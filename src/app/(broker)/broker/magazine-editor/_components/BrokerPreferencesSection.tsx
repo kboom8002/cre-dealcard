@@ -92,7 +92,7 @@ export function BrokerPreferencesSection({
               <span>
                 {savingPrefs || isAiClustering
                   ? "맞춤 설정 반영 중…"
-                  : "내 설정 저장 · 맞춤 이슈 갱신"}
+                  : "설정 저장 · 맞춤 이슈 다시 고르기"}
               </span>
             </button>
           </div>

@@ -320,10 +320,17 @@ export function InboxListColumn({
     </>
   );
 
+  const isRawEmpty =
+    threads.length === 0 &&
+    !searchQuery.trim() &&
+    activeFilter === "all" &&
+    !hotOnly;
+
   return (
     <WorkspaceListPanel
       testId="inbox-list-slot"
-      bodyLabel={<>목록 {filteredThreads.length}건</>}
+      hideControls={isRawEmpty}
+      bodyLabel={isRawEmpty ? undefined : <>목록 {filteredThreads.length}건</>}
       controls={listControls}
     >
       {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- delegates Enter/Space keyboard activation for semantic <button data-list-row="simple"> items in JSDOM & browsers */}
@@ -346,20 +353,20 @@ export function InboxListColumn({
         {threads.length === 0 ? (
           <div
             data-testid="inbox-empty-state"
-            className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center"
+            className="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white p-5 text-center shadow-2xs"
           >
-            <p className="text-base font-bold text-slate-900">
+            <p className="text-base font-bold text-[#1D1D1F] break-keep">
               아직 도착한 요청이 없어요. 딜카드를 보내면 고객의 IM 요청이 여기에 모입니다.
             </p>
-            <p className="mt-1.5 text-sm text-slate-600">
-              관심 고객을 직접 등록하거나 엑셀·연락처 명단을 한 번에 불러와 맞춤 자료를 발송해 보세요.
+            <p className="mt-1.5 text-sm text-[#515154] break-keep">
+              관심 고객을 등록하거나 연락처 명단을 불러와 맞춤 자료를 보내 보세요.
             </p>
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+            <div className="mt-4 flex w-full flex-col gap-2">
               <button
                 type="button"
                 onClick={onOpenNewClientModal}
                 data-testid="empty-state-add-client-btn"
-                className="inline-flex min-h-[48px] items-center justify-center rounded-xl bg-slate-900 px-5 py-3 text-base font-bold text-white shadow-xs transition hover:bg-slate-800 cursor-pointer"
+                className="inline-flex min-h-[48px] w-full items-center justify-center rounded-xl bg-[#1D4ED8] px-4 py-2.5 text-base font-bold text-white shadow-xs transition hover:bg-[#1E40AF] cursor-pointer"
               >
                 + 고객 직접 등록
               </button>
@@ -367,7 +374,7 @@ export function InboxListColumn({
                 type="button"
                 onClick={onOpenBulkImportModal}
                 data-testid="inbox-empty-bulk-import-btn"
-                className="inline-flex min-h-[48px] items-center justify-center rounded-xl border border-blue-300 bg-blue-50 px-5 py-3 text-base font-bold text-blue-950 shadow-2xs transition hover:bg-blue-100 cursor-pointer"
+                className="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-[#1D1D1F] transition hover:bg-slate-50 cursor-pointer"
               >
                 📋 엑셀·명단 대량 등록
               </button>

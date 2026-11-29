@@ -103,7 +103,7 @@ function LineRepairHint({
           onClick={() => onApply(a.repaired)}
           className="min-h-[48px] px-3 py-1 rounded-lg bg-red-100 hover:bg-red-200 text-red-900 border border-red-300 text-sm font-extrabold transition cursor-pointer shrink-0"
         >
-          적용
+          {TERMS.applyEdit}
         </button>
       )}
     </div>
@@ -117,6 +117,8 @@ export interface Card4ConfirmCardProps {
   onSave?: () => void;
   onOpenPreSend?: () => void;
   onFocusUnit?: (unitId: string) => void;
+  /** Optional contextual action slot rendered inline on the right of Section 1 header */
+  headerActionsSlot?: React.ReactNode;
   isSaving?: boolean;
   isDirty?: boolean;
   className?: string;
@@ -189,6 +191,7 @@ export function Card4ConfirmCard({
   onChange,
   onOpenPreSend,
   onFocusUnit,
+  headerActionsSlot,
   className = '',
 }: Card4ConfirmCardProps) {
   const [aiHeadlineBusy, setAiHeadlineBusy] = useState(false);
@@ -726,20 +729,21 @@ export function Card4ConfirmCard({
       onClickCapture={handleClickCapture}
     >
       {/* ══════════════════════════════════════════════════════════════════
-       * SECTION 1: 어떤 매물인가요?
+       * SECTION 1: 매물 유형
        * ══════════════════════════════════════════════════════════════════ */}
       <section
         data-testid="card4-section-posture"
         className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden"
       >
-        <div className="bg-[#F8FAFC] border-b border-slate-200 px-5 py-3.5 flex flex-wrap items-center justify-between gap-2">
+        <div className="bg-[#F8FAFC] border-b border-slate-200 px-5 py-3 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-base font-extrabold text-slate-900">
             {TERMS.postureSectionTitle}
           </h3>
+          {headerActionsSlot}
         </div>
 
-        <div className="p-5" data-testid="card4-posture-chips">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3" role="group" aria-label={TERMS.postureSectionTitle}>
+        <div className="p-4 sm:p-5" data-testid="card4-posture-chips">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5" role="group" aria-label={TERMS.postureSectionTitle}>
             {POSTURE_IDS.map((id) => {
               const opt = POSTURE_LABELS[id];
               const active = currentPosture === id;
@@ -750,7 +754,7 @@ export function Card4ConfirmCard({
                   aria-pressed={active}
                   data-testid={`card4-posture-chip-${id}`}
                   onClick={() => handlePostureChange(id)}
-                  className={`min-h-[64px] px-4 py-3.5 rounded-xl border-2 text-left transition cursor-pointer ${
+                  className={`min-h-[56px] px-4 py-3 rounded-xl border-2 text-left transition cursor-pointer ${
                     active
                       ? 'bg-blue-50/90 text-blue-950 border-blue-500 ring-1 ring-blue-500/25 shadow-2xs'
                       : 'bg-[#F8FAFC] text-slate-800 border-slate-200 hover:bg-slate-100'
@@ -760,11 +764,11 @@ export function Card4ConfirmCard({
                     {opt.title}
                   </div>
                   <div
-                    className={`text-sm mt-1 break-keep ${
+                    className={`text-sm mt-0.5 break-keep ${
                       active ? 'text-blue-800' : 'text-slate-600'
                     }`}
                   >
-                    {opt.subtitle} · {opt.areaRuleNote}
+                    {opt.subtitle}
                   </div>
                 </button>
               );
@@ -814,13 +818,13 @@ export function Card4ConfirmCard({
             </div>
           )}
 
-          {/* 4-Item Thumbnail Input Grid (2x2) */}
+          {/* 4-Item Thumbnail Input Grid (2x2 — flattened 2-layer container) */}
           <div
             data-testid="card4-og-quadrant-grid"
-            className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 p-4 rounded-xl bg-[#F8FAFC] text-slate-900 border border-slate-200"
+            className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-slate-900"
           >
             {/* Item 1: 지역 */}
-            <div className="p-3.5 rounded-lg bg-white border border-slate-200 shadow-2xs space-y-1.5">
+            <div className="space-y-1.5">
               <label
                 htmlFor="card4-region-input"
                 className="block text-sm font-bold text-slate-700"
@@ -833,13 +837,13 @@ export function Card4ConfirmCard({
                 data-testid="card4-region-input"
                 value={card4.region}
                 onChange={(e) => handleFieldChange('region', e.target.value)}
-                className="w-full min-h-[48px] px-3 text-[18px] font-extrabold text-slate-900 bg-white rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-600 transition"
+                className="w-full min-h-[48px] px-3.5 text-[18px] font-extrabold text-slate-900 bg-white rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-600 transition"
                 placeholder="예: 서초구 잠원동"
               />
             </div>
 
             {/* Item 2: 용도 */}
-            <div className="p-3.5 rounded-lg bg-white border border-slate-200 shadow-2xs space-y-1.5">
+            <div className="space-y-1.5">
               <label
                 htmlFor="card4-use-input"
                 className="block text-sm font-bold text-slate-700"
@@ -852,13 +856,13 @@ export function Card4ConfirmCard({
                 data-testid="card4-use-input"
                 value={card4.use}
                 onChange={(e) => handleFieldChange('use', e.target.value)}
-                className="w-full min-h-[48px] px-3 text-[18px] font-extrabold text-slate-900 bg-white rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-600 transition"
+                className="w-full min-h-[48px] px-3.5 text-[18px] font-extrabold text-slate-900 bg-white rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-600 transition"
                 placeholder="예: 근린생활시설"
               />
             </div>
 
             {/* Item 3: 면적 (연면적 / 토지면적) */}
-            <div className="p-3.5 rounded-lg bg-white border border-slate-200 shadow-2xs space-y-1.5">
+            <div className="space-y-1.5">
               <label
                 htmlFor="card4-area-input"
                 className="block text-sm font-bold text-slate-700"
@@ -871,13 +875,13 @@ export function Card4ConfirmCard({
                 data-testid="card4-area-input"
                 value={currentArea}
                 onChange={(e) => handleFieldChange('area', e.target.value)}
-                className="w-full min-h-[48px] px-3 text-[18px] font-extrabold text-slate-900 bg-white rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-600 transition"
+                className="w-full min-h-[48px] px-3.5 text-[18px] font-extrabold text-slate-900 bg-white rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-600 transition"
                 placeholder={postureInfo.areaPlaceholder}
               />
             </div>
 
             {/* Item 4: 가격 */}
-            <div className="p-3.5 rounded-lg bg-white border border-slate-200 shadow-2xs space-y-1.5">
+            <div className="space-y-1.5">
               <label
                 htmlFor="card4-priceband-input"
                 className="block text-sm font-bold text-slate-700"
@@ -896,7 +900,7 @@ export function Card4ConfirmCard({
                     handleFieldChange('priceBand', norm);
                   }
                 }}
-                className="w-full min-h-[48px] px-3 text-[18px] font-extrabold text-slate-900 bg-white rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-600 transition"
+                className="w-full min-h-[48px] px-3.5 text-[18px] font-extrabold text-slate-900 bg-white rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-600 transition"
                 placeholder="예: 80~90억"
               />
               {priceBandCheck && (
@@ -981,7 +985,7 @@ export function Card4ConfirmCard({
                   onClick={handleApplySuggestedHeadline}
                   className="min-h-[44px] px-3.5 py-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-sm font-bold transition cursor-pointer shrink-0"
                 >
-                  적용
+                  {TERMS.applySuggestion}
                 </button>
               </div>
             )}

@@ -2,6 +2,7 @@
 
 import React from "react";
 import { PreviewEditableUnit } from "@/components/workspace/preview-sync/PreviewEditableUnit";
+import { TERMS } from "@/lib/ux/lexicon";
 import {
   type InboxAlimtalkTemplateId,
   type InboxThreadItem,
@@ -115,7 +116,7 @@ export function InboxPreviewColumn({
       {!activeThread ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-5 text-center">
           <p className="text-base font-semibold text-slate-700">
-            고객을 선택하거나 새로 등록하면 요약 정보와 상담 기록이 표시됩니다.
+            열람 횟수 · 통화 메모 · 보낸 링크 잠금 관리가 이곳에 표시됩니다.
           </p>
         </div>
       ) : (
@@ -433,7 +434,7 @@ export function InboxPreviewColumn({
                 }`}
               >
                 {activeThread.status === "revoked"
-                  ? "링크 잠김"
+                  ? TERMS.linkLockedBadge
                   : activeThread.hasCorrectionNotice
                   ? "정정 게시 중"
                   : !hasLinkTarget
@@ -463,7 +464,7 @@ export function InboxPreviewColumn({
                     onClick={onUnlockLink}
                     className="inline-flex min-h-[48px] w-full items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
                   >
-                    링크 다시 열기
+                    {TERMS.unlockLink}
                   </button>
                 </div>
               ) : !confirmLockOpen ? (
@@ -475,7 +476,7 @@ export function InboxPreviewColumn({
                     onClick={onOpenConfirmLock}
                     className="inline-flex min-h-[48px] w-full items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-[#1D1D1F] transition hover:border-rose-300 hover:text-rose-700 hover:bg-rose-50/40 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                   >
-                    보낸 링크 잠그기
+                    {TERMS.closeLink}
                   </button>
                 </div>
               ) : (

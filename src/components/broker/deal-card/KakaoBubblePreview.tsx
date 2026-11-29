@@ -21,6 +21,69 @@ import { PreviewEditableUnit } from '@/components/workspace/preview-sync/Preview
 import { normalizePriceBandInput } from '@/lib/deal-card/price-band';
 import { TERMS } from '@/lib/ux/lexicon';
 
+export type DealCardPreviewViewFilter = 'all' | 'bubble' | 'detail';
+
+export interface DealCardPreviewModeTabsProps {
+  viewFilter: DealCardPreviewViewFilter;
+  onChange: (next: DealCardPreviewViewFilter) => void;
+}
+
+export function DealCardPreviewModeTabs({
+  viewFilter,
+  onChange,
+}: DealCardPreviewModeTabsProps) {
+  return (
+    <div
+      role="tablist"
+      aria-label="미리보기 화면 전환"
+      className="inline-flex max-w-full overflow-hidden rounded-[12px] ios-segmented-track bg-[#767680]/[0.11] p-[3px] border border-white/60 text-sm shrink-0"
+    >
+      <button
+        type="button"
+        role="tab"
+        aria-selected={viewFilter === 'all'}
+        data-testid="preview-mode-all"
+        onClick={() => onChange('all')}
+        className={`min-h-[44px] px-2.5 py-1 rounded-[9px] font-semibold transition cursor-pointer whitespace-nowrap shrink-0 ${
+          viewFilter === 'all'
+            ? 'ios-segmented-pill bg-white text-[#0055D4]'
+            : 'text-[#3A3A3C] hover:text-[#1D1D1F]'
+        }`}
+      >
+        전체
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={viewFilter === 'bubble'}
+        data-testid="preview-mode-kakao"
+        onClick={() => onChange('bubble')}
+        className={`min-h-[44px] px-2.5 py-1 rounded-[9px] font-semibold transition cursor-pointer whitespace-nowrap shrink-0 ${
+          viewFilter === 'bubble'
+            ? 'ios-segmented-pill bg-white text-[#0055D4]'
+            : 'text-[#3A3A3C] hover:text-[#1D1D1F]'
+        }`}
+      >
+        {TERMS.previewBubbleTab}
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={viewFilter === 'detail'}
+        data-testid="preview-mode-postit"
+        onClick={() => onChange('detail')}
+        className={`min-h-[44px] px-2.5 py-1 rounded-[9px] font-semibold transition cursor-pointer whitespace-nowrap shrink-0 ${
+          viewFilter === 'detail'
+            ? 'ios-segmented-pill bg-white text-[#0055D4]'
+            : 'text-[#3A3A3C] hover:text-[#1D1D1F]'
+        }`}
+      >
+        {TERMS.previewRecipientTab}
+      </button>
+    </div>
+  );
+}
+
 export interface KakaoBubblePreviewProps {
   card4: Card4Data;
   dealId?: string;
@@ -29,6 +92,9 @@ export interface KakaoBubblePreviewProps {
   brokerPhone?: string;
   activeUnitId?: string | null;
   onActivateUnit?: (unitId: string) => void;
+  viewFilter?: DealCardPreviewViewFilter;
+  onViewFilterChange?: (next: DealCardPreviewViewFilter) => void;
+  hideModeTabs?: boolean;
   className?: string;
 }
 
@@ -45,9 +111,18 @@ export function KakaoBubblePreview({
   brokerPhone,
   activeUnitId = null,
   onActivateUnit,
+  viewFilter: controlledViewFilter,
+  onViewFilterChange,
+  hideModeTabs = false,
   className = '',
 }: KakaoBubblePreviewProps) {
-  const [viewFilter, setViewFilter] = useState<'all' | 'bubble' | 'detail'>('all');
+  const [internalViewFilter, setInternalViewFilter] =
+    useState<DealCardPreviewViewFilter>('all');
+  const viewFilter = controlledViewFilter ?? internalViewFilter;
+  const setViewFilter = (next: DealCardPreviewViewFilter) => {
+    setInternalViewFilter(next);
+    onViewFilterChange?.(next);
+  };
   const [previewHint, setPreviewHint] = useState<string | null>(null);
   const previewHintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -127,64 +202,19 @@ export function KakaoBubblePreview({
 
   return (
     <div
-      className={`w-full max-w-full min-w-0 overflow-hidden flex flex-col items-center bg-slate-100 rounded-2xl border border-slate-300 p-3.5 space-y-4 ${className}`}
+      className={`w-full max-w-full min-w-0 overflow-hidden flex flex-col items-center ${
+        hideModeTabs
+          ? 'space-y-3'
+          : 'bg-slate-100 rounded-2xl border border-slate-300 p-3.5 space-y-4'
+      } ${className}`}
       data-testid="kakao-bubble-preview"
     >
-      {/* Top Controls: View Filter */}
-      <div className="w-full min-w-0 flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
-        <span className="text-sm font-extrabold text-slate-800 shrink-0">
-          미리보기
-        </span>
-
-        <div
-          role="tablist"
-          aria-label="미리보기 화면 전환"
-          className="inline-flex max-w-full overflow-hidden rounded-[12px] bg-slate-200 p-[3px] border border-slate-300 text-sm"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={viewFilter === 'all'}
-            data-testid="preview-mode-all"
-            onClick={() => setViewFilter('all')}
-            className={`min-h-[44px] px-3 py-1.5 rounded-[9px] font-bold transition cursor-pointer ${
-              viewFilter === 'all'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            전체
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={viewFilter === 'bubble'}
-            data-testid="preview-mode-kakao"
-            onClick={() => setViewFilter('bubble')}
-            className={`min-h-[44px] px-3 py-1.5 rounded-[9px] font-bold transition cursor-pointer ${
-              viewFilter === 'bubble'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            {TERMS.previewBubbleTab}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={viewFilter === 'detail'}
-            data-testid="preview-mode-postit"
-            onClick={() => setViewFilter('detail')}
-            className={`min-h-[44px] px-3 py-1.5 rounded-[9px] font-bold transition cursor-pointer ${
-              viewFilter === 'detail'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            {TERMS.previewRecipientTab}
-          </button>
+      {/* Top Controls: View Filter (omitted when hoisted into WorkspaceShell previewTabSlot) */}
+      {!hideModeTabs && (
+        <div className="w-full min-w-0 flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
+          <DealCardPreviewModeTabs viewFilter={viewFilter} onChange={setViewFilter} />
         </div>
-      </div>
+      )}
 
       {/* 1. KakaoTalk Bubble Preview */}
       {viewFilter !== 'detail' && (

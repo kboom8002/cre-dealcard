@@ -150,11 +150,17 @@ export function EditionListSidebar({
       </p>
     ) : null;
 
+  const isRawEmpty =
+    editions.length === 0 &&
+    !editionSearchQuery.trim() &&
+    editionCadenceFilter === "all" &&
+    editionStatusFilter === "all";
+
   return (
     <WorkspaceListPanel
       testId="magazine-list-slot"
       className="text-slate-900"
-      bodyLabel={<>지난 뉴스레터 {visibleEditions.length}건</>}
+      bodyLabel={isRawEmpty ? undefined : <>지난 뉴스레터 {visibleEditions.length}건</>}
       controls={
         <>
           <button
@@ -207,93 +213,99 @@ export function EditionListSidebar({
             </div>
           </div>
 
-          <div className="relative">
-            <Search
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              value={editionSearchQuery}
-              onChange={(e) => onChangeEditionSearchQuery(e.target.value)}
-              placeholder="제목 또는 날짜 검색..."
-              aria-label="이전 호 제목 또는 날짜 검색"
-              data-testid="edition-search-input"
-              className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white pl-9 pr-3 py-1.5 text-base font-semibold text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none"
-            />
-          </div>
+          <div
+            data-testid="edition-list-progressive-tools"
+            data-progressive-hidden={isRawEmpty ? "true" : "false"}
+            className={isRawEmpty ? "hidden" : "space-y-2"}
+          >
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={editionSearchQuery}
+                onChange={(e) => onChangeEditionSearchQuery(e.target.value)}
+                placeholder="제목 또는 날짜 검색..."
+                aria-label="이전 호 제목 또는 날짜 검색"
+                data-testid="edition-search-input"
+                className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white pl-9 pr-3 py-1.5 text-base font-semibold text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none"
+              />
+            </div>
 
-          <ListToolbar
-            viewMode={listViewMode}
-            onViewModeChange={onChangeListViewMode}
-            activeFilters={editionActiveFilters}
-            filterPanel={
-              <>
-                <div className="space-y-1">
-                  <p className="px-0.5 text-sm font-bold text-slate-600">상태</p>
-                  <div
-                    role="group"
-                    aria-label="발행 상태별 보기"
-                    className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1"
-                  >
-                    {(
-                      [
-                        { key: "all", label: "전체" },
-                        { key: "draft", label: "작성 중" },
-                        { key: "published", label: "발행됨" },
-                      ] as const
-                    ).map((st) => (
-                      <button
-                        key={st.key}
-                        type="button"
-                        data-testid={`edition-status-filter-${st.key}`}
-                        aria-pressed={editionStatusFilter === st.key}
-                        onClick={() => onChangeEditionStatusFilter(st.key)}
-                        className={`min-h-[44px] rounded-lg px-2 py-1 text-sm font-bold transition ${
-                          editionStatusFilter === st.key
-                            ? "bg-white text-slate-900 shadow-2xs"
-                            : "text-slate-600 hover:text-slate-900"
-                        }`}
-                      >
-                        {st.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="space-y-1">
-                  <p className="px-0.5 text-sm font-bold text-slate-600">주기</p>
-                  <div
-                    role="tablist"
-                    aria-label="이전 호 주기별 보기"
-                    className="flex flex-wrap gap-1.5"
-                  >
-                    {filterTabs.map((tab) => {
-                      const activeFilter = editionCadenceFilter === tab.key;
-                      return (
+            <ListToolbar
+              viewMode={listViewMode}
+              onViewModeChange={onChangeListViewMode}
+              activeFilters={editionActiveFilters}
+              filterPanel={
+                <>
+                  <div className="space-y-1">
+                    <p className="px-0.5 text-sm font-bold text-slate-600">상태</p>
+                    <div
+                      role="group"
+                      aria-label="발행 상태별 보기"
+                      className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1"
+                    >
+                      {(
+                        [
+                          { key: "all", label: "전체" },
+                          { key: "draft", label: "작성 중" },
+                          { key: "published", label: "발행됨" },
+                        ] as const
+                      ).map((st) => (
                         <button
-                          key={tab.key}
+                          key={st.key}
                           type="button"
-                          role="tab"
-                          aria-selected={activeFilter}
-                          data-testid={`edition-filter-${tab.key}`}
-                          data-active-pill={activeFilter ? "true" : undefined}
-                          onClick={() => onChangeEditionCadenceFilter(tab.key)}
-                          className={`min-h-[44px] rounded-lg border px-2.5 py-1 text-sm font-bold transition ${
-                            activeFilter
-                              ? "border-blue-500 bg-blue-50/90 text-blue-950"
-                              : "border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200"
+                          data-testid={`edition-status-filter-${st.key}`}
+                          aria-pressed={editionStatusFilter === st.key}
+                          onClick={() => onChangeEditionStatusFilter(st.key)}
+                          className={`min-h-[44px] rounded-lg px-2 py-1 text-sm font-bold transition ${
+                            editionStatusFilter === st.key
+                              ? "bg-white text-slate-900 shadow-2xs"
+                              : "text-slate-600 hover:text-slate-900"
                           }`}
                         >
-                          {tab.label}
+                          {st.label}
                         </button>
-                      );
-                    })}
+                      ))}
+                    </div>
                   </div>
-                </div>
-              </>
-            }
-          />
+
+                  <div className="space-y-1">
+                    <p className="px-0.5 text-sm font-bold text-slate-600">주기</p>
+                    <div
+                      role="tablist"
+                      aria-label="이전 호 주기별 보기"
+                      className="flex flex-wrap gap-1.5"
+                    >
+                      {filterTabs.map((tab) => {
+                        const activeFilter = editionCadenceFilter === tab.key;
+                        return (
+                          <button
+                            key={tab.key}
+                            type="button"
+                            role="tab"
+                            aria-selected={activeFilter}
+                            data-testid={`edition-filter-${tab.key}`}
+                            data-active-pill={activeFilter ? "true" : undefined}
+                            onClick={() => onChangeEditionCadenceFilter(tab.key)}
+                            className={`min-h-[44px] rounded-lg border px-2.5 py-1 text-sm font-bold transition ${
+                              activeFilter
+                                ? "border-blue-500 bg-blue-50/90 text-blue-950"
+                                : "border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200"
+                            }`}
+                          >
+                            {tab.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </>
+              }
+            />
+          </div>
         </>
       }
     >

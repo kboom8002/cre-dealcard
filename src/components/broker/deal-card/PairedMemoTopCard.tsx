@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { RotateCw, Sparkles } from "lucide-react";
 import type { DealCardGenerationSource } from "@/lib/deal-card/card4-schema";
+import { TERMS } from "@/lib/ux/lexicon";
 
 export interface PairedMemoTopCardProps {
   mode: "capture" | "paired";
@@ -58,26 +59,46 @@ export function PairedMemoTopCard({
       }`}
     >
       {/* Header Row */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-base font-extrabold text-[#1D1D1F]">
             {isCaptureMode ? "매물 메모로 10초 만에 만들기" : "원본 매물 메모"}
           </h2>
-          {!isCaptureMode && (
-            <span
-              data-testid="paired-memo-origin-badge"
-              className="px-2.5 py-0.5 rounded-full bg-slate-100 text-[#515154] border border-slate-200 text-sm font-semibold"
-            >
-              {generationSource === "ai_memo" ? "AI 메모 생성" : "직접 작성"}
+          {!isCaptureMode && generationSource === "manual" && (
+            <span data-testid="paired-memo-origin-badge" className="sr-only">
+              직접 작성
             </span>
           )}
-          <span className="text-sm font-medium text-[#6E6E73]">
-            · 나만 보는 비공개
-          </span>
+          {isCaptureMode ? (
+            <span className="text-sm font-medium text-[#6E6E73]">
+              · 나만 보는 비공개
+            </span>
+          ) : memoSaveStatus === "saving" ? (
+            <span
+              data-testid="paired-memo-save-status"
+              className="text-sm font-semibold text-[#1D4ED8]"
+            >
+              · 메모 저장 중…
+            </span>
+          ) : memoSaveStatus === "saved" ? (
+            <span
+              data-testid="paired-memo-save-status"
+              className="text-sm font-semibold text-[#047857]"
+            >
+              · 메모 저장됨 ✓
+            </span>
+          ) : (
+            <span
+              data-testid="paired-memo-save-status"
+              className="text-sm font-medium text-[#515154]"
+            >
+              · {TERMS.privateMemoMeta}
+            </span>
+          )}
         </div>
 
         {/* Header Helper Actions */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             data-testid="dealcard-open-memo-import-btn"
@@ -178,7 +199,7 @@ export function PairedMemoTopCard({
                       onClick={onFillSample}
                       className="min-h-[44px] px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-[#1D1D1F] border border-slate-200 text-sm font-bold transition cursor-pointer whitespace-nowrap"
                     >
-                      예시 채우기
+                      {TERMS.sampleFill}
                     </button>
                   )}
                   {onSkipMemoManual && (
@@ -195,23 +216,7 @@ export function PairedMemoTopCard({
               )}
             </div>
           ) : (
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-              <div className="text-sm text-[#515154] font-medium flex items-center gap-2">
-                {memoSaveStatus === "saving" ? (
-                  <span data-testid="paired-memo-save-status" className="text-[#1D4ED8] font-semibold">
-                    메모 저장 중…
-                  </span>
-                ) : memoSaveStatus === "saved" ? (
-                  <span data-testid="paired-memo-save-status" className="text-[#059669] font-semibold">
-                    메모 저장됨
-                  </span>
-                ) : (
-                  <span data-testid="paired-memo-save-status">
-                    원본 메모는 나만 보며 자동 저장됩니다
-                  </span>
-                )}
-              </div>
-
+            <div className="mt-2.5 flex justify-end">
               <button
                 type="button"
                 data-testid="dealcard-reparse-memo-btn"

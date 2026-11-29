@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { Sparkles } from "lucide-react";
 import { copyText } from "@/lib/ux/clipboard";
+import { TERMS } from "@/lib/ux/lexicon";
 import { formatListDate } from "@/lib/workspace/list-date";
 import {
   ALIMTALK_EARLY_ACCESS_NOTICE,
@@ -26,6 +27,7 @@ export type { InboxAlimtalkTemplateId };
 
 export interface InboxEditorColumnProps {
   activeThread: InboxThreadItem | null;
+  hasAnyThreads?: boolean;
   activeEditorTab?: InboxEditorTabType;
   inlineActionError: string | null;
   busyAction: string | null;
@@ -75,6 +77,7 @@ export interface InboxEditorColumnProps {
 
 export function InboxEditorColumn({
   activeThread,
+  hasAnyThreads = false,
   inlineActionError,
   busyAction,
   lastIssuedUrl = "",
@@ -161,10 +164,12 @@ export function InboxEditorColumn({
       {!activeThread ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-xs">
           <h2 className="text-lg font-bold text-slate-900">
-            선택된 고객이 없습니다
+            {hasAnyThreads ? "고객을 고르거나 새로 등록해 주세요" : "첫 고객을 등록해 보세요"}
           </h2>
           <p className="mt-2 text-base text-slate-600">
-            고객 목록에서 대상을 선택하거나 [+ 고객 등록] 버튼을 눌러 새 고객을 추가해 보세요.
+            {hasAnyThreads
+              ? "딜카드·IM 전용 링크 발송과 승인 응대를 바로 시작할 수 있어요."
+              : "고객 연락처를 등록하거나 명단을 불러오면 전용 링크 발송을 바로 시작할 수 있어요."}
           </p>
           <button
             type="button"
@@ -468,12 +473,9 @@ export function InboxEditorColumn({
                   data-testid="inbox-revoked-card"
                   className="space-y-3 rounded-2xl border-2 border-rose-300 bg-rose-50/70 p-5 shadow-xs"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="inline-flex items-center rounded-md bg-rose-200 px-2.5 py-1 text-sm font-extrabold text-rose-950">
                       🔒 보낸 링크 잠김
-                    </span>
-                    <span className="text-sm font-semibold text-rose-900">
-                      열람 차단 중
                     </span>
                   </div>
                   <p className="text-base text-slate-800">
@@ -486,7 +488,7 @@ export function InboxEditorColumn({
                     onClick={() => onUnlockLink?.()}
                     className="inline-flex min-h-[48px] w-full items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-3 text-base font-extrabold text-slate-900 shadow-2xs transition hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
                   >
-                    🔓 링크 다시 열기
+                    🔓 {TERMS.unlockLink}
                   </button>
                 </div>
               ) : (

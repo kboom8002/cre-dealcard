@@ -78,6 +78,10 @@ import {
 import { DealCardListColumn } from "./_components/DealCardListColumn";
 import { DealCardEditorColumn } from "./_components/DealCardEditorColumn";
 import { DealCardPreviewColumn } from "./_components/DealCardPreviewColumn";
+import {
+  DealCardPreviewModeTabs,
+  type DealCardPreviewViewFilter,
+} from "@/components/broker/deal-card/KakaoBubblePreview";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -277,6 +281,8 @@ function DealCardsWorkspaceInner() {
   const [dirtySentIds, setDirtySentIds] = useState<Set<string>>(() => new Set());
   const [pendingDeleteModal, setPendingDeleteModal] =
     useState<DealCardPendingDeleteTarget | null>(null);
+  const [previewViewFilter, setPreviewViewFilter] =
+    useState<DealCardPreviewViewFilter>("all");
 
   const memoTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const memoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -2989,6 +2995,9 @@ function DealCardsWorkspaceInner() {
       activeUnitId={activeDealCardUnitId}
       selectedMemoOnly={selectedMemoOnly}
       publishError={publishError}
+      viewFilter={previewViewFilter}
+      onViewFilterChange={setPreviewViewFilter}
+      hideModeTabs={true}
       onStartInput={() => {
         if (typeof window !== "undefined" && window.innerWidth < 1280) {
           window.dispatchEvent(new CustomEvent("workspace:focus-editor"));
@@ -3015,31 +3024,39 @@ function DealCardsWorkspaceInner() {
   );
 
   const primaryActionSlot = (
-    <button
-      type="button"
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={() => {
-        if (selectedMemoOnly) {
-          showUndoToast({
-            message: "먼저 [✨ 메모로 딜카드 생성하기]를 눌러 딜카드를 생성해 주세요.",
-          });
-          return;
-        }
-        if (!resolvedActiveIdRef.current) {
-          showUndoToast({
-            message: "먼저 매물 메모창에 매물을 입력해 딜카드를 만들어 주세요.",
-          });
-          memoTextareaRef.current?.focus();
-          return;
-        }
-        setPublishError(null);
-        setIsPreSendOpen(true);
-      }}
-      data-testid="workspace-primary-send-btn"
-      className="w-full min-h-[56px] rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-extrabold text-lg flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer"
-    >
-      <span>{TERMS.sendKakao}</span>
-    </button>
+    <div className="space-y-1.5">
+      <p
+        data-testid="dealcard-presend-blind-reassurance"
+        className="text-center text-sm font-semibold text-[#515154]"
+      >
+        🔒 번지수·비공개 메모는 고객에게 노출되지 않습니다
+      </p>
+      <button
+        type="button"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => {
+          if (selectedMemoOnly) {
+            showUndoToast({
+              message: "먼저 [✨ 메모로 딜카드 생성하기]를 눌러 딜카드를 생성해 주세요.",
+            });
+            return;
+          }
+          if (!resolvedActiveIdRef.current) {
+            showUndoToast({
+              message: "먼저 매물 메모창에 매물을 입력해 딜카드를 만들어 주세요.",
+            });
+            memoTextareaRef.current?.focus();
+            return;
+          }
+          setPublishError(null);
+          setIsPreSendOpen(true);
+        }}
+        data-testid="workspace-primary-send-btn"
+        className="w-full min-h-[56px] rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-extrabold text-lg flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer"
+      >
+        <span>{TERMS.sendKakao}</span>
+      </button>
+    </div>
   );
 
   const isActiveSavedOnServer = Boolean(
@@ -3097,8 +3114,16 @@ function DealCardsWorkspaceInner() {
       <WorkspaceShell
         workspace="dealcards"
         listTitle="딜카드 선택"
-        editorTitle="내용 입력"
-        previewTitle="미리보기 · 보내기"
+        editorTitle={TERMS.editorTitle}
+        previewTitle={TERMS.customerPreviewTitle}
+        previewTabSlot={
+          !isDealCardPreGeneration ? (
+            <DealCardPreviewModeTabs
+              viewFilter={previewViewFilter}
+              onChange={setPreviewViewFilter}
+            />
+          ) : undefined
+        }
         listSlot={listSlot}
         editorSlot={editorSlot}
         editorHeaderActions={editorHeaderActions}

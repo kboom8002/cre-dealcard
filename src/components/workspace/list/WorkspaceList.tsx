@@ -18,6 +18,8 @@ export interface WorkspaceListPanelProps {
   testId?: string;
   /** Sticky control zone content (primary button, search, toolbar) */
   controls: React.ReactNode;
+  /** Progressive Disclosure: hide the entire control zone when raw list has 0 items and no active query/filter */
+  hideControls?: boolean;
   /** List body header label, e.g. "목록 12건" */
   bodyLabel?: React.ReactNode;
   /** Optional right side of the body header (e.g. "최신순") */
@@ -33,6 +35,7 @@ export interface WorkspaceListPanelProps {
 export function WorkspaceListPanel({
   testId,
   controls,
+  hideControls = false,
   bodyLabel,
   bodyLabelRight,
   children,
@@ -42,7 +45,12 @@ export function WorkspaceListPanel({
     <div data-testid={testId} className={`-m-3 flex min-h-full flex-col ${className}`}>
       <div
         data-testid="ws-list-control-zone"
-        className="lg:sticky lg:top-0 z-10 mb-2 space-y-2.5 border-b-2 border-slate-300 bg-white px-3.5 pb-3 pt-3 shadow-[0_8px_14px_-10px_rgba(15,23,42,0.28)]"
+        data-progressive-hidden={hideControls ? "true" : "false"}
+        className={
+          hideControls
+            ? "hidden"
+            : "lg:sticky lg:top-0 z-10 mb-1.5 space-y-2 border-b border-slate-200/90 bg-white px-3.5 pb-2.5 pt-2.5 shadow-[0_6px_12px_-10px_rgba(15,23,42,0.18)]"
+        }
       >
         {controls}
       </div>

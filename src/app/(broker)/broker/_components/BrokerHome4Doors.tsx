@@ -201,12 +201,12 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3.5 min-w-0">
-              <span className="flex items-center justify-center w-11 h-11 rounded-2xl bg-[#1D1D1F] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_2px_8px_rgba(15,23,42,0.18)] shrink-0">
+              <span className="flex items-center justify-center min-w-[44px] min-h-[44px] w-[44px] h-[44px] rounded-2xl bg-[#1D1D1F] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_2px_8px_rgba(15,23,42,0.18)] shrink-0">
                 <Sparkles className="w-5 h-5 text-[#FFAA00]" aria-hidden="true" />
               </span>
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-bold px-2.5 py-0.5 bg-[#007AFF]/10 text-[#0040DD] border border-[#007AFF]/22 rounded-full">
+                  <span className="text-sm font-bold px-2.5 py-0.5 bg-[#007AFF]/10 text-[#0055D4] border border-[#007AFF]/22 rounded-full">
                     이어서 하기
                   </span>
                   <span className="text-sm text-[#515154] font-medium">
@@ -221,7 +221,7 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
 
             <Link
               href={resumeItem.href}
-              className="inline-flex items-center justify-center gap-1.5 px-4.5 py-2.5 min-h-[48px] rounded-2xl bg-gradient-to-b from-[#1A88FF] to-[#007AFF] hover:brightness-105 text-white font-semibold text-base shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_4px_12px_rgba(0,122,255,0.28)] transition-all whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center gap-1.5 px-4.5 py-2.5 min-h-[48px] rounded-2xl bg-[#1D4ED8] bg-gradient-to-b from-[#1A88FF] to-[#007AFF] hover:from-[#007AFF] hover:to-[#0062CC] text-white font-semibold text-base shadow-xs transition-all whitespace-nowrap shrink-0"
             >
               <span>편집 계속하기</span>
               <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />

@@ -2,7 +2,10 @@
 
 import React, { useEffect, useRef } from "react";
 import Link from "next/link";
-import { KakaoBubblePreview } from "@/components/broker/deal-card/KakaoBubblePreview";
+import {
+  KakaoBubblePreview,
+  type DealCardPreviewViewFilter,
+} from "@/components/broker/deal-card/KakaoBubblePreview";
 import { PreviewCausalityBar } from "@/components/workspace/preview-sync/PreviewCausalityBar";
 import { PreviewPregenerationCard } from "@/components/workspace/preview-sync/PreviewPregenerationCard";
 import type { PreviewLifecycleState } from "@/components/workspace/preview-sync/useEditorPreviewSync";
@@ -21,6 +24,9 @@ export interface DealCardPreviewColumnProps {
   activeUnitId: string | null;
   selectedMemoOnly: UnconvertedMemoItem | null;
   publishError?: { message: string; code?: string } | null;
+  viewFilter?: DealCardPreviewViewFilter;
+  onViewFilterChange?: (next: DealCardPreviewViewFilter) => void;
+  hideModeTabs?: boolean;
   onStartInput: () => void;
   onResyncPublished: () => void;
   onSkipMemoManual: () => void;
@@ -39,6 +45,9 @@ export function DealCardPreviewColumn({
   activeUnitId,
   selectedMemoOnly,
   publishError,
+  viewFilter,
+  onViewFilterChange,
+  hideModeTabs = false,
   onStartInput,
   onResyncPublished,
   onSkipMemoManual,
@@ -74,19 +83,22 @@ export function DealCardPreviewColumn({
   };
 
   return (
-    <div className="space-y-4" data-testid="dealcard-preview-slot">
+    <div className="space-y-3" data-testid="dealcard-preview-slot">
       <div
         onClickCapture={(e) => {
           void handleLivePreviewClickCapture(e);
         }}
         className={
           lifecycle === "published_dirty"
-            ? "sticky -top-4 z-20 -mx-4 -mt-4 bg-[#F5F5F7] px-4 pt-3 pb-2 shadow-[0_6px_12px_-8px_rgba(15,23,42,0.18)]"
+            ? "sticky -top-3 z-20 -mx-3 -mt-3 bg-[#F5F5F7] px-3 pt-2.5 pb-2 shadow-[0_6px_12px_-8px_rgba(15,23,42,0.18)]"
+            : lifecycle === "live_draft"
+            ? "sr-only"
             : ""
         }
       >
         <PreviewCausalityBar
           lifecycle={lifecycle}
+          compactLiveDraft
           onStartInput={onStartInput}
           startButtonLabel="매물 메모 입력하기"
           onResyncPublished={onResyncPublished}
@@ -173,10 +185,17 @@ export function DealCardPreviewColumn({
           brokerName={brokerProfile?.displayName}
           brokerSpecialty={brokerProfile?.company}
           brokerPhone={sanitizeBrokerPhone(brokerProfile?.phone)}
-          activeUnitId={activeUnitId}
+          activeUnitId={activeDealCardUnitIdCompat(activeUnitId)}
           onActivateUnit={onActivateUnit}
+          viewFilter={viewFilter}
+          onViewFilterChange={onViewFilterChange}
+          hideModeTabs={hideModeTabs}
         />
       )}
     </div>
   );
+}
+
+function activeDealCardUnitIdCompat(unitId: string | null): string | null {
+  return unitId;
 }

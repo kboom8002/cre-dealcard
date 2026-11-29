@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { BookOpen, HelpCircle, MessageSquareWarning, PlayCircle } from "lucide-react";
 import { useSeniorHelp } from "@/components/help/SeniorHelpContext";
+import { TERMS } from "@/lib/ux/lexicon";
 
 export type HelpWorkspaceKey =
   | "home"
@@ -101,14 +102,14 @@ export function WorkspaceHelpButton({
         className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 min-h-[44px] rounded-xl ios-glass-pill bg-white/88 hover:bg-white border border-slate-900/[0.10] text-sm sm:text-base font-semibold text-[#1D1D1F] transition-colors cursor-pointer whitespace-nowrap shrink-0"
       >
         <HelpCircle className="h-4 w-4 text-[#515154] shrink-0" aria-hidden="true" />
-        <span>사용법</span>
+        <span>{TERMS.helpButton}</span>
       </button>
 
       {open && (
         <div
           role="menu"
           data-testid="workspace-help-menu"
-          aria-label="사용법 및 도움말 메뉴"
+          aria-label="사용법 안내 메뉴"
           className="absolute right-0 top-full mt-2 w-60 max-w-[calc(100vw-24px)] sm:w-60 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-lg z-50 space-y-0.5 text-[#1D1D1F]"
         >
           <button

@@ -2656,8 +2656,8 @@ function ImWorkspaceInner() {
       <WorkspaceShell
         workspace="im"
         listTitle="매물 선택"
-        editorTitle="내용 입력"
-        previewTitle="미리보기 · 발행"
+        editorTitle={TERMS.editorTitle}
+        previewTitle={TERMS.customerPreviewTitle}
         editorHeaderActions={
           <ImEditorHeaderActions
             currentItem={currentItem}

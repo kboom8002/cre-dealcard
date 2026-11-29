@@ -429,25 +429,27 @@ export function ImEditorPanels({
         </div>
       )}
 
-      {/* Top 4 Primary Tabs */}
+      {/* Top 4 Primary Tabs (Slimmed 1-line Step Bar) */}
       <div
         role="tablist"
         aria-label="IM 작성 단계"
         data-testid="im-editor-primary-tabs"
-        className="sticky top-2 z-10 grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1.5 rounded-xl bg-slate-100 border border-slate-200"
+        className="sticky top-2 z-10 grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 rounded-xl bg-slate-100/95 backdrop-blur-md border border-slate-200"
       >
         {(
           [
             {
               id: "specs",
-              label: "1단계 표지·기본정보",
-              sub: "제목·주소·희망가",
+              label: "1. 기본정보",
+              fullStepLabel: "1단계 표지·기본정보",
+              sub: "주소·매매가",
               done: Boolean(address.trim() && askingPriceManwon > 0),
             },
             {
               id: "rentroll",
-              label: "2단계 층별 임대현황",
-              sub: `총 ${rentRoll.length}층·엑셀 불러오기`,
+              label: "2. 임대현황",
+              fullStepLabel: "2단계 층별 임대현황",
+              sub: `${rentRoll.length}개 층`,
               done: rentRoll.some(
                 (r) =>
                   (r.depositManwon || 0) > 0 ||
@@ -457,15 +459,17 @@ export function ImEditorPanels({
             },
             {
               id: "axios_brief",
-              label: "3단계 장점 3가지",
-              sub: "장점 3가지·중개의견",
+              label: "3. 핵심장점",
+              fullStepLabel: "3단계 장점 3가지",
+              sub: "장점·의견",
               done:
                 axiosHighlights.filter((h) => h.headline.trim().length > 0).length >= 3,
             },
             {
               id: "media_publish",
-              label: "4단계 사진·위치·만들기",
-              sub: `사진 ${photoNames.length}장`,
+              label: "4. 사진·발행",
+              fullStepLabel: "4단계 사진·위치·만들기",
+              sub: photoNames.length > 0 ? `사진 ${photoNames.length}장` : "사진 선택·발행",
               done: photoNames.length > 0 || currentItem?.status === "published",
             },
           ] as const
@@ -482,84 +486,77 @@ export function ImEditorPanels({
                 onClearActionAlert();
                 onChangeEditorTab(tab.id);
               }}
-              className={`min-h-[56px] px-3 py-2 rounded-lg text-left transition-all cursor-pointer min-w-0 overflow-hidden border ${
+              className={`min-h-[44px] px-2.5 py-1.5 rounded-lg transition-all cursor-pointer min-w-0 overflow-hidden border flex items-center justify-between gap-1 ${
                 isActive
-                  ? "bg-white text-[#1D1D1F] border-[#1D4ED8] ring-1 ring-[#1D4ED8]/20 shadow-xs"
+                  ? "bg-white text-[#1D1D1F] border-[#1D4ED8] ring-1 ring-[#1D4ED8]/20 shadow-2xs"
                   : "bg-transparent border-transparent text-[#515154] hover:bg-white/70 hover:text-[#1D1D1F]"
               }`}
             >
-              <div className="flex items-center justify-between gap-1">
-                <span className="text-sm font-extrabold leading-tight break-keep">
-                  {tab.label}
+              <span aria-hidden="true" className="text-sm font-extrabold leading-tight break-keep">
+                {tab.label}
+              </span>
+              <span className="sr-only">
+                {tab.fullStepLabel} ({tab.sub})
+              </span>
+              {tab.done && (
+                <span
+                  aria-label="완료"
+                  className="text-sm font-extrabold text-[#047857] shrink-0"
+                >
+                  ✓
                 </span>
-                {tab.done && (
-                  <span
-                    aria-label="완료"
-                    className="text-sm font-extrabold text-[#059669] shrink-0"
-                  >
-                    ✓
-                  </span>
-                )}
-              </div>
-              <div
-                className={`text-sm mt-0.5 font-medium break-keep ${
-                  isActive ? "text-[#1D4ED8]" : "text-[#6E6E73]"
-                }`}
-              >
-                {tab.sub}
-              </div>
+              )}
             </button>
           );
         })}
       </div>
 
-      {/* ── TAB 1 PANEL: ① 표지·핵심제원 ── */}
+      {/* ── TAB 1 PANEL: ① 표지·핵심제원 (Flattened 2-layer container) ── */}
       <div
         data-testid="im-tab-panel-specs"
         className={
           activeEditorTab === "specs"
-            ? "bg-white rounded-xl border border-[#CBD5E1] p-5 sm:p-6 shadow-sm space-y-5 block"
+            ? "space-y-4 block"
             : "hidden"
         }
       >
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3">
-          <h2 className="text-xl font-extrabold text-[#0F172A]">건물 기본 정보</h2>
-          {activeEditorTab === "specs" && selectedItemActionsNode}
-        </div>
+        {activeEditorTab === "specs" && selectedItemActionsNode ? (
+          <div className="flex justify-end">{selectedItemActionsNode}</div>
+        ) : null}
 
         {showSampleBanner && (
           <div
             data-testid="im-sample-seed-banner"
-            className="px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-300 flex flex-wrap items-center justify-between gap-3"
+            className="px-3.5 py-2.5 rounded-2xl bg-amber-50 border border-amber-300 flex flex-wrap items-center justify-between gap-2.5"
           >
             <div className="text-sm font-semibold text-amber-950">
-              💡 처음 둘러보기를 위한 <strong>[체험 예시]</strong> 매물입니다. 실제 매물과 혼동하지 않도록 새 매물을 추가해 주세요.
+              💡 <strong>[체험 예시]</strong> 마포구 서교동 샘플 매물입니다.
             </div>
             <button
               type="button"
               data-testid="im-reset-sample-btn"
               onClick={onCreateNew}
-              className="min-h-[44px] px-4 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-sm font-extrabold transition cursor-pointer shrink-0 whitespace-nowrap"
+              className="min-h-[44px] px-3.5 py-1.5 rounded-xl bg-white hover:bg-amber-100 text-amber-950 border border-amber-400 text-sm font-extrabold transition cursor-pointer shrink-0 whitespace-nowrap"
             >
-              🔄 새 매물 입력
+              새 매물 입력
             </button>
           </div>
         )}
 
         {/* 카드 A: 매물 유형 및 표지 제목 */}
-        <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-slate-200 space-y-4">
+        <div className="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200 shadow-2xs space-y-4">
           <div
             className="space-y-2.5"
             data-testid="im-posture-selector-section"
             onFocusCapture={() => onNotifyEditorFocus("im-unit-cover")}
           >
-            <span className="block text-base font-extrabold text-[#0F172A]">
-              어떤 매물인가요?
+            <span className="block text-base font-extrabold text-[#1D1D1F]">
+              {TERMS.postureSectionTitle}
             </span>
             <div
               className="grid grid-cols-1 sm:grid-cols-3 gap-2.5"
               role="group"
-              aria-label="어떤 매물인가요?"
+              aria-label={TERMS.postureSectionTitle}
             >
               {(
                 [
@@ -567,19 +564,19 @@ export function ImEditorPanels({
                     id: "core_income",
                     norm: "income",
                     title: "임대수익용",
-                    desc: "안정적인 월세 수익",
+                    desc: "안정 월세 · 만실 수익",
                   },
                   {
                     id: "owner_occupier",
                     norm: "owner_occupied",
                     title: "사옥용",
-                    desc: "직접 입주·주차·접근성",
+                    desc: "직접 입주 · 주차 · 가시성",
                   },
                   {
                     id: "development",
                     norm: "development",
                     title: "신축·개발용",
-                    desc: "리모델링·신축·토지 활용",
+                    desc: "리모델링 · 신축 · 토지가치",
                   },
                 ] as const
               ).map((opt) => {
@@ -592,21 +589,16 @@ export function ImEditorPanels({
                     onClick={() => onChangePosture(opt.id)}
                     className={`min-h-[56px] px-4 py-3 rounded-xl border-2 text-left transition cursor-pointer ${
                       active
-                        ? "bg-blue-50 text-blue-950 border-blue-600 ring-1 ring-blue-200 shadow-2xs"
-                        : "bg-white text-slate-900 border-slate-200 hover:border-slate-300 hover:bg-slate-50"
+                        ? "bg-blue-50/90 text-blue-950 border-blue-500 ring-1 ring-blue-500/25 shadow-2xs"
+                        : "bg-[#F8FAFC] text-slate-800 border-slate-200 hover:bg-slate-100"
                     }`}
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-1 text-base font-extrabold">
-                      <span className="break-keep">{opt.title}</span>
-                      {active && (
-                        <span className="shrink-0 whitespace-nowrap text-sm font-extrabold px-1.5 py-0.5 rounded bg-blue-600 text-white">
-                          ✓ 선택
-                        </span>
-                      )}
+                    <div className="text-base font-extrabold break-keep">
+                      {opt.title}
                     </div>
                     <div
-                      className={`text-sm mt-0.5 ${
-                        active ? "text-blue-800 font-semibold" : "text-slate-600"
+                      className={`text-sm mt-0.5 break-keep ${
+                        active ? "text-blue-800" : "text-slate-600"
                       }`}
                     >
                       {opt.desc}
@@ -618,13 +610,13 @@ export function ImEditorPanels({
           </div>
 
           <div
-            className="space-y-1.5 pt-2 border-t border-slate-200/80"
+            className="space-y-1.5 pt-3 border-t border-slate-100"
             data-testid="im-cover-title-section"
             onFocusCapture={() => onNotifyEditorFocus("im-unit-cover")}
           >
             <label
               htmlFor="im-title-single-line-input"
-              className="block text-base font-bold text-[#0F172A]"
+              className="block text-base font-bold text-[#1D1D1F]"
             >
               표지 제목
             </label>
@@ -635,14 +627,14 @@ export function ImEditorPanels({
               value={imTitle}
               onChange={(e) => onChangeTitle(e.target.value)}
               placeholder="비워 두면 주소에 맞춰 자동 입력됩니다 (예: 마포구 서교동 근생빌딩)"
-              className="w-full min-h-[48px] px-3.5 text-lg font-extrabold rounded-xl bg-white border border-slate-300 focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/20 outline-none shadow-2xs"
+              className="w-full min-h-[48px] px-3.5 text-lg font-extrabold rounded-xl bg-white border border-slate-300 focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/20 outline-none"
             />
           </div>
         </div>
 
         {/* 카드 B: 희망 매매가 (억 · 만원 기본 + 원 단위 보조 + 단위 오기 가드) */}
         <div
-          className="p-4 rounded-2xl bg-[#F8FAFC] border border-slate-200 space-y-3"
+          className="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200 shadow-2xs space-y-3"
           data-testid="im-price-section"
           onFocusCapture={() => onNotifyEditorFocus("im-unit-cover")}
         >
@@ -848,7 +840,7 @@ export function ImEditorPanels({
 
         {/* 카드 C: 건물 주소 및 공부 제원 */}
         <div
-          className="p-4 rounded-2xl border border-slate-200 bg-[#F8FAFC] space-y-4"
+          className="p-4 sm:p-5 rounded-2xl border border-slate-200 bg-white shadow-2xs space-y-4"
         >
           <div
             className="space-y-1.5"
@@ -959,7 +951,7 @@ export function ImEditorPanels({
                         type="button"
                         onClick={() => handleRemoveSecondaryLot({ lotLabel: lot.label })}
                         aria-label={`${lot.label} 번지 제외`}
-                        className="ml-0.5 inline-flex min-h-[44px] min-w-[44px] h-11 w-11 items-center justify-center rounded text-slate-500 hover:bg-slate-200 hover:text-slate-900 cursor-pointer"
+                        className="ml-0.5 inline-flex min-h-[44px] min-w-[44px] h-[44px] w-[44px] items-center justify-center rounded text-slate-500 hover:bg-slate-200 hover:text-slate-900 cursor-pointer"
                       >
                         ×
                       </button>
@@ -1018,7 +1010,7 @@ export function ImEditorPanels({
                               })
                             }
                             aria-label={`${jibunLabel} 번지 제외`}
-                            className="ml-0.5 inline-flex min-h-[44px] min-w-[44px] h-11 w-11 items-center justify-center rounded text-slate-500 hover:bg-blue-100 hover:text-[#991B1B] cursor-pointer"
+                            className="ml-0.5 inline-flex min-h-[44px] min-w-[44px] h-[44px] w-[44px] items-center justify-center rounded text-slate-500 hover:bg-blue-100 hover:text-[#991B1B] cursor-pointer"
                           >
                             ×
                           </button>

@@ -62,7 +62,7 @@ export function ImBottomActionBar({
           disabled={isGenerating}
           aria-busy={isGenerating}
           onClick={onQuickGenerate}
-          className={`w-full min-h-[48px] xl:min-h-[52px] px-3.5 md:px-4 py-2.5 text-white rounded-xl md:rounded-2xl font-extrabold text-base leading-snug break-keep text-center transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-xs disabled:opacity-50 ${
+          className={`w-full min-h-[48px] md:min-h-[56px] px-3.5 md:px-4 py-2.5 text-white rounded-xl md:rounded-2xl font-extrabold text-base leading-snug break-keep text-center transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-xs disabled:opacity-50 ${
             previewLifecycle === "published_dirty"
               ? "bg-[#B45309] hover:bg-[#92400E]"
               : "bg-[#1D4ED8] hover:bg-[#1E40AF]"
@@ -92,7 +92,7 @@ export function ImBottomActionBar({
 
       <div
         data-testid="im-secondary-actions-row"
-        className="grid grid-cols-3 gap-1.5 md:gap-2"
+        className="grid grid-cols-3 gap-1.5"
       >
         <button
           type="button"
@@ -106,7 +106,7 @@ export function ImBottomActionBar({
             previewLifecycle === "pre_generation"
           }
           onClick={onDownloadPptx}
-          className={`min-h-[44px] px-2 py-2 bg-white text-[#1D1D1F] border border-slate-300 rounded-xl font-bold text-sm leading-tight break-keep text-center hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1 cursor-pointer ${
+          className={`min-h-[44px] px-2 py-1.5 bg-white/88 text-[#3A3A3C] hover:text-[#1D1D1F] border border-slate-200/90 rounded-xl font-semibold text-sm leading-tight break-keep text-center hover:bg-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1 cursor-pointer ${
             previewLifecycle === "pre_generation" ? "opacity-50" : ""
           }`}
         >
@@ -127,7 +127,7 @@ export function ImBottomActionBar({
             !onDownloadPdf
           }
           onClick={onDownloadPdf}
-          className={`min-h-[44px] px-2 py-2 bg-white text-[#1D1D1F] border border-slate-300 rounded-xl font-bold text-sm leading-tight break-keep text-center hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1 cursor-pointer ${
+          className={`min-h-[44px] px-2 py-1.5 bg-white/88 text-[#3A3A3C] hover:text-[#1D1D1F] border border-slate-200/90 rounded-xl font-semibold text-sm leading-tight break-keep text-center hover:bg-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1 cursor-pointer ${
             previewLifecycle === "pre_generation" ? "opacity-50" : ""
           }`}
         >
@@ -142,7 +142,7 @@ export function ImBottomActionBar({
           disabled={isProvisioningSheet}
           aria-busy={isProvisioningSheet}
           onClick={onOpenStudio}
-          className="min-h-[44px] px-2 py-2 bg-white text-[#1D1D1F] border border-slate-300 rounded-xl font-bold text-sm leading-tight break-keep text-center hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1 cursor-pointer"
+          className="min-h-[44px] px-2 py-1.5 bg-white/88 text-[#3A3A3C] hover:text-[#1D1D1F] border border-slate-200/90 rounded-xl font-semibold text-sm leading-tight break-keep text-center hover:bg-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1 cursor-pointer"
         >
           <span>
             {isProvisioningSheet ? "준비 중…" : "발표자료 꾸미기"}

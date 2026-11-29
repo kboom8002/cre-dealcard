@@ -335,6 +335,23 @@ test.describe("G-UX-01, G-UX-02 & G-UX-05: Multi-Scale Workspace Physics & Kakao
             res.primaryActionVisible,
             `[${ws.key} ${vp.name} ${scale}] primaryActionSlot must remain visible`
           ).toBe(true);
+
+          if (vp.width === 1440 && scale === "compact") {
+            // G-UX-07: Desktop Column 3 Above-the-Fold Chrome Budget
+            const col3Metrics = await page.evaluate(() => {
+              const col3 = document.querySelector<HTMLElement>('[data-testid="workspace-col-preview"]');
+              if (!col3) return null;
+              const scrollBody = col3.querySelector<HTMLElement>(".overflow-y-auto");
+              return {
+                scrollTopY: scrollBody ? Math.round(scrollBody.getBoundingClientRect().top) : 999,
+              };
+            });
+            expect(col3Metrics, `[${ws.key}] Column 3 preview dock must exist on desktop`).not.toBeNull();
+            expect(
+              col3Metrics!.scrollTopY,
+              `[${ws.key}] Column 3 preview scroll area must start <= 150px from viewport top`
+            ).toBeLessThanOrEqual(150);
+          }
         }
       }
     }

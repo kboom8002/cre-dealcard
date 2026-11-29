@@ -216,9 +216,6 @@ export function AxiosIssuesEditorPanel({
                 </span>
               )}
             </div>
-            <p className="mt-1 text-sm font-medium text-slate-600">
-              분야별 핵심 뉴스를 매수자가 바로 이해할 수 있는 쉬운 말로 정리했습니다.
-            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -264,7 +261,7 @@ export function AxiosIssuesEditorPanel({
             >
               <Sparkles className="w-4 h-4 text-blue-700" aria-hidden="true" />
               <span>
-                {isAiClustering ? "AI 맞춤 이슈 생성 중..." : "AI 핵심 이슈 5선 자동 재구성"}
+                {isAiClustering ? "AI 맞춤 이슈 생성 중..." : "AI로 이슈 5선 다시 고르기"}
               </span>
             </button>
           </div>

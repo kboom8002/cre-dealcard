@@ -2145,7 +2145,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
             type="button"
             data-testid="inbox-load-retry-btn"
             onClick={() => void refreshInboxFromServer()}
-            className="min-h-[36px] rounded-lg border border-amber-400 bg-white px-3 py-1 text-sm font-bold text-amber-900 hover:bg-amber-100 cursor-pointer"
+            className="min-h-[44px] rounded-lg border border-amber-400 bg-white px-3 py-1 text-sm font-bold text-amber-900 hover:bg-amber-100 cursor-pointer"
           >
             다시 시도
           </button>
@@ -2190,6 +2190,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
         editorSlot={
           <InboxEditorColumn
             activeThread={activeThread}
+            hasAnyThreads={threads.length > 0}
             inlineActionError={inlineActionError}
             busyAction={busyAction}
             lastIssuedUrl={
@@ -2280,19 +2281,17 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
         mobileStartOnList={mobileStayOnList}
       />
 
-      {bulkImportOpen ? (
-        <ContactBulkImportModal
-          open={bulkImportOpen}
-          onOpenChange={setBulkImportOpen}
-          onImported={async (res) => {
-            await refreshInboxFromServer({ switchToAllOnImport: true });
-            showUndoToast({
-              message: `명단 ${res.importedCount + res.updatedCount}건을 고객 소통함에 등록했습니다.`,
-              variant: "success",
-            });
-          }}
-        />
-      ) : null}
+      <ContactBulkImportModal
+        open={bulkImportOpen}
+        onOpenChange={setBulkImportOpen}
+        onImported={async (res) => {
+          await refreshInboxFromServer({ switchToAllOnImport: true });
+          showUndoToast({
+            message: `명단 ${res.importedCount + res.updatedCount}건을 고객 소통함에 등록했습니다.`,
+            variant: "success",
+          });
+        }}
+      />
 
       <ConfirmDeleteModal
         isOpen={Boolean(pendingDeleteClient)}

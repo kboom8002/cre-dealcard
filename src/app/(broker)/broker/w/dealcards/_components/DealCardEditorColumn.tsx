@@ -8,6 +8,7 @@ import { PairedMemoTopCard } from "@/components/broker/deal-card/PairedMemoTopCa
 import type { PreviewLifecycleState } from "@/components/workspace/preview-sync/useEditorPreviewSync";
 import type { Card4Data, DealCardGenerationSource } from "@/lib/deal-card/card4-schema";
 import type { UnconvertedMemoItem } from "@/lib/deal-card/memo-pairing";
+import { TERMS } from "@/lib/ux/lexicon";
 import type { BuildingListItem } from "./dealcards-types";
 
 export interface DealCardEditorColumnProps {
@@ -221,49 +222,6 @@ export function DealCardEditorColumn({
         textareaRef={memoTextareaRef}
       />
 
-      {!isAwaitingMemoGeneration && (
-        <div
-          data-testid="dealcard-editor-toolbar"
-          className="px-3.5 py-2.5 rounded-2xl bg-white border border-slate-200 flex flex-wrap items-center justify-between gap-2.5"
-        >
-          <span className="text-sm font-bold text-[#3A3A3C]">
-            블라인드 딜카드 편집
-          </span>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {isBlankCard && (
-              <button
-                type="button"
-                data-testid="dealcard-fill-sample-btn"
-                onClick={onFillSample}
-                className="min-h-[44px] px-3.5 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-[#1D1D1F] border border-slate-300 text-sm font-bold transition cursor-pointer"
-              >
-                예시 채우기
-              </button>
-            )}
-
-            {activeItem && (
-              <a
-                href={`/broker/w/im?buildingId=${encodeURIComponent(activeItem.id)}`}
-                data-testid="dealcard-open-im-link"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={(e) => {
-                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
-                    return;
-                  }
-                  e.preventDefault();
-                  onOpenImForBuilding(activeItem.id);
-                }}
-                className="min-h-[44px] px-3.5 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-[#1D1D1F] border border-slate-300 text-sm font-bold transition cursor-pointer inline-flex items-center gap-1.5"
-              >
-                <span>이 매물로 IM 편집</span>
-                <ArrowRight className="h-4 w-4 text-[#515154]" aria-hidden="true" />
-              </a>
-            )}
-          </div>
-        </div>
-      )}
-
       <div
         data-testid="dealcard-card4-stage"
         data-collapsed={isAwaitingMemoGeneration ? "true" : "false"}
@@ -293,6 +251,44 @@ export function DealCardEditorColumn({
           memoText={activeMemoText}
           onChange={(next) => onCardChange(editorTargetId, next)}
           onFocusUnit={onFocusEditorUnit}
+          headerActionsSlot={
+            !isAwaitingMemoGeneration && (isBlankCard || activeItem) ? (
+              <div
+                data-testid="dealcard-editor-toolbar"
+                className="flex flex-wrap items-center gap-2"
+              >
+                {isBlankCard && (
+                  <button
+                    type="button"
+                    data-testid="dealcard-fill-sample-btn"
+                    onClick={onFillSample}
+                    className="min-h-[44px] px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-[#1D1D1F] border border-slate-300 text-sm font-bold transition cursor-pointer"
+                  >
+                    {TERMS.sampleFill}
+                  </button>
+                )}
+
+                {activeItem && (
+                  <a
+                    href={`/broker/w/im?buildingId=${encodeURIComponent(activeItem.id)}`}
+                    data-testid="dealcard-open-im-link"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={(e) => {
+                      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+                        return;
+                      }
+                      e.preventDefault();
+                      onOpenImForBuilding(activeItem.id);
+                    }}
+                    className="min-h-[44px] px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-[#1D1D1F] border border-slate-300 text-sm font-bold transition cursor-pointer inline-flex items-center gap-1.5"
+                  >
+                    <span>이 매물로 IM 편집</span>
+                    <ArrowRight className="h-4 w-4 text-[#515154]" aria-hidden="true" />
+                  </a>
+                )}
+              </div>
+            ) : undefined
+          }
         />
       </div>
     </div>

@@ -10,6 +10,7 @@ export interface ImDeckReadinessBarProps {
   hasRentRollRow: boolean;
   photoCount: number;
   onFocusEditorUnit?: (unitId: string) => void;
+  trailingSlot?: React.ReactNode;
 }
 
 interface ReadinessItem {
@@ -31,6 +32,7 @@ export function ImDeckReadinessBar({
   hasRentRollRow,
   photoCount,
   onFocusEditorUnit,
+  trailingSlot,
 }: ImDeckReadinessBarProps) {
   const gfaVal = Number(String(gfaSqm ?? "").replace(/[^0-9.]/g, ""));
   const landVal = Number(String(landAreaSqm ?? "").replace(/[^0-9.]/g, ""));
@@ -74,10 +76,10 @@ export function ImDeckReadinessBar({
   return (
     <div
       data-testid="im-deck-readiness-bar"
-      className="rounded-xl border border-slate-200 bg-white px-3 py-2 space-y-1.5"
+      className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 space-y-1"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 min-h-[36px]">
+        <div className="flex items-center gap-1.5">
           <span className="text-sm font-bold text-[#1D1D1F]">
             준비도
           </span>
@@ -85,29 +87,30 @@ export function ImDeckReadinessBar({
             data-testid="im-deck-readiness-count"
             className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-sm font-bold ${
               allReady
-                ? "bg-slate-100 text-[#059669]"
+                ? "bg-slate-100 text-[#047857]"
                 : "bg-amber-50 text-amber-950 border border-amber-200"
             }`}
           >
             {readyCount}/5 채워짐
           </span>
         </div>
+        {trailingSlot && <div className="shrink-0">{trailingSlot}</div>}
       </div>
 
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
         {items.map((item) => (
           <button
             key={item.key}
             type="button"
             data-testid={`im-readiness-chip-${item.key}`}
             onClick={() => onFocusEditorUnit?.(item.unitId)}
-            className={`inline-flex min-h-[44px] items-center gap-1 rounded-lg border px-2.5 py-1 text-sm font-bold transition cursor-pointer ${
+            className={`inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-lg border px-2 py-1 text-sm font-bold whitespace-nowrap transition cursor-pointer ${
               item.ready
                 ? "border-slate-200 bg-slate-50 text-[#515154] hover:bg-slate-100"
                 : "border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100"
             }`}
           >
-            <span aria-hidden="true" className={item.ready ? "text-[#059669]" : "text-amber-700"}>
+            <span aria-hidden="true" className={item.ready ? "text-[#047857]" : "text-amber-700"}>
               {item.ready ? "✓" : "+"}
             </span>
             <span>{item.label}</span>

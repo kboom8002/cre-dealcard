@@ -37,7 +37,7 @@ import { shareKakaoFeed, getSiteOrigin } from "@/lib/kakao/share";
 import { kstParts, toKstDate, todayKst } from "@/lib/magazine/kst";
 import { buildOgImageUrl, resolvePublicBaseUrl } from "@/lib/magazine/share-urls";
 import { NEWSLETTER_CADENCE_META, deriveCadenceIssueMeta, normalizeNewsletterCadence, parseCadenceAnchor, type NewsletterCadence } from "@/lib/magazine/newsletter-cadence";
-import type { HonestSaveState } from "@/lib/ux/lexicon";
+import { TERMS, type HonestSaveState } from "@/lib/ux/lexicon";
 import {
   LEGACY_DRAFT_STORAGE_KEY, SLOT_DRAFT_PREFIX, appendTargetSegmentToUrl, buildApiErrorStatusBanner,
   buildDefaultEditorSections, buildSafePublicUrl, clearLastActiveSlotKey, isBrokerMismatch,
@@ -3566,17 +3566,20 @@ function MagazineEditorWorkspace() {
   const previewSlot = (
     <div
       data-testid="magazine-preview-slot"
-      className="p-4 sm:p-5 space-y-4 text-slate-900"
+      className="space-y-3 text-slate-900"
     >
       <div
         className={
           previewLifecycle === "published_dirty"
-            ? "sticky -top-4 z-20 -mx-4 -mt-4 bg-[#F5F5F7] px-4 pt-3 pb-2 shadow-[0_6px_12px_-8px_rgba(15,23,42,0.18)]"
+            ? "sticky -top-3 z-20 -mx-3 -mt-3 bg-[#F5F5F7] px-3 pt-2.5 pb-2 shadow-[0_6px_12px_-8px_rgba(15,23,42,0.18)]"
+            : previewLifecycle === "live_draft"
+            ? "sr-only"
             : ""
         }
       >
         <PreviewCausalityBar
           lifecycle={previewLifecycle}
+          compactLiveDraft
           onResyncPublished={() => void handleServerSave({ saveAsDraft: false })}
           isSyncing={sending || saveState === "saving"}
           liveUrl={isPublished ? activeReaderPreviewUrl : null}
@@ -3725,8 +3728,8 @@ function MagazineEditorWorkspace() {
       <WorkspaceShell
         workspace="magazine"
         listTitle="뉴스레터 선택"
-        editorTitle="내용 입력"
-        previewTitle="미리보기 · 발행"
+        editorTitle={TERMS.editorTitle}
+        previewTitle={TERMS.customerPreviewTitle}
         selectedBuildingId={editionId ?? `draft:${effectiveSlotSlug}`}
         selectedLabel={`${autoMeta.yearMonthLabel} 뉴스레터`}
         saveState={saveState}

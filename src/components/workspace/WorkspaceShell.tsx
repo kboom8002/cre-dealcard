@@ -205,7 +205,7 @@ export function WorkspaceShell({
   selectedLabel,
   onBuildingSelect,
   navBadges,
-  mobileTabLabels = { editor: "채우기", preview: "미리보기" },
+  mobileTabLabels = { editor: "입력", preview: "미리보기" },
   previewDrawerLabel = "미리보기",
   mobileStartOnList = false,
   children,
@@ -1127,7 +1127,7 @@ export function WorkspaceShell({
           }`}
         >
           {/* Preview Header */}
-          <div className="min-h-14 py-1.5 border-b border-slate-900/[0.06] px-3 flex flex-wrap items-center justify-between gap-1.5 shrink-0 bg-white/72 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]">
+          <div className="min-h-[52px] py-1 border-b border-slate-900/[0.06] px-3 flex flex-wrap items-center justify-between gap-1.5 shrink-0 bg-white/72 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]">
             <div className="flex items-center gap-2 min-w-0">
               <button
                 type="button"
@@ -1151,11 +1151,15 @@ export function WorkspaceShell({
               >
                 ‹ 목록
               </button>
-              <h2 className={`${previewTabSlot ? "text-sm" : "text-base sm:text-lg"} font-bold text-[#1D1D1F] tracking-tight whitespace-nowrap`}>
+              <h2
+                className={`${
+                  previewTabSlot ? "xl:sr-only text-sm" : "text-base sm:text-lg"
+                } font-bold text-[#1D1D1F] tracking-tight whitespace-nowrap`}
+              >
                 {previewTitle}
               </h2>
             </div>
-            <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
+            <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
               {previewTabSlot}
               {isPreviewDrawerOpen && (
                 <button
@@ -1193,7 +1197,7 @@ export function WorkspaceShell({
           </div>
 
           {/* Real Preview Content (single scroll container) */}
-          <div className="flex-1 overflow-y-auto p-4 bg-[#F5F5F7]/65">
+          <div className="flex-1 overflow-y-auto p-3 bg-[#F5F5F7]/65">
             {previewSlot}
           </div>
 
@@ -1201,7 +1205,7 @@ export function WorkspaceShell({
           {primaryActionSlot && (
             <div
               data-testid="workspace-primary-action-container"
-              className="p-4 border-t border-slate-900/[0.07] bg-white/82 backdrop-blur-2xl shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]"
+              className="p-3 border-t border-slate-900/[0.07] bg-white/82 backdrop-blur-2xl shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]"
             >
               {primaryActionSlot}
             </div>

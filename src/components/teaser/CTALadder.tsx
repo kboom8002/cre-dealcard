@@ -112,7 +112,7 @@ export function CTALadder({
               })
             }
             className="flex w-full"
-            callClassName="w-full min-h-[52px] bg-emerald-600 hover:bg-emerald-500 text-white text-base font-extrabold py-3 px-4 rounded-xl transition-all flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20 active:scale-95 cursor-pointer"
+            callClassName="w-full min-h-[52px] bg-[#047857] hover:bg-[#065F46] text-white text-base font-extrabold py-3 px-4 rounded-xl transition-all flex items-center justify-center gap-2 shadow-lg shadow-emerald-900/15 active:scale-95 cursor-pointer"
             renderCallContent={<span>{TERMS.recipientCallCta}</span>}
           />
         ) : (
@@ -120,7 +120,7 @@ export function CTALadder({
             type="button"
             onClick={handleCallPhoneUnavailable}
             data-testid="public-dealcard-call-btn"
-            className="min-h-[52px] bg-emerald-600 hover:bg-emerald-500 text-white text-base font-extrabold py-3 px-4 rounded-xl transition-all flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20 active:scale-95 cursor-pointer"
+            className="min-h-[52px] bg-[#047857] hover:bg-[#065F46] text-white text-base font-extrabold py-3 px-4 rounded-xl transition-all flex items-center justify-center gap-2 shadow-lg shadow-emerald-900/15 active:scale-95 cursor-pointer"
           >
             <span>{TERMS.recipientCallCta}</span>
           </button>

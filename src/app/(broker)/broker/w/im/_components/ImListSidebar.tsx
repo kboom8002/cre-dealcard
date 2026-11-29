@@ -55,11 +55,13 @@ export function ImListSidebar({
     postureFilter !== "all"
       ? IM_POSTURE_FILTER_TABS.find((tab) => tab.id === postureFilter)
       : undefined;
+  const isRawEmpty =
+    filteredItems.length === 0 && !searchQuery.trim() && postureFilter === "all";
 
   return (
     <WorkspaceListPanel
       testId="im-list-slot"
-      bodyLabel={<>보유 IM 목록 {filteredItems.length}건</>}
+      bodyLabel={isRawEmpty ? undefined : <>보유 IM 목록 {filteredItems.length}건</>}
       controls={
         <>
           <button
@@ -71,69 +73,75 @@ export function ImListSidebar({
             <span>+ 새 IM 만들기</span>
           </button>
 
-          <div>
-            <label htmlFor="im-search-input" className="sr-only">
-              IM 검색
-            </label>
-            <input
-              id="im-search-input"
-              type="text"
-              value={searchQuery}
-              onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="매물 이름 또는 주소로 찾기..."
-              className="w-full min-h-[48px] px-3.5 bg-white text-base rounded-2xl border border-slate-900/[0.12] focus:border-[#007AFF] focus:ring-4 focus:ring-[#007AFF]/18 outline-none transition-all"
+          <div
+            data-testid="im-list-progressive-tools"
+            data-progressive-hidden={isRawEmpty ? "true" : "false"}
+            className={isRawEmpty ? "hidden" : "space-y-2"}
+          >
+            <div>
+              <label htmlFor="im-search-input" className="sr-only">
+                IM 검색
+              </label>
+              <input
+                id="im-search-input"
+                type="text"
+                value={searchQuery}
+                onChange={(e) => onSearchChange(e.target.value)}
+                placeholder="매물 이름 또는 주소로 찾기..."
+                className="w-full min-h-[48px] px-3.5 bg-white text-base rounded-2xl border border-slate-900/[0.12] focus:border-[#007AFF] focus:ring-4 focus:ring-[#007AFF]/18 outline-none transition-all"
+              />
+            </div>
+
+            <ListToolbar
+              viewMode={viewMode}
+              onViewModeChange={onViewModeChange}
+              activeFilters={
+                activeImPostureTab
+                  ? [
+                      {
+                        key: "im-posture",
+                        label: activeImPostureTab.label,
+                        onClear: () => onPostureFilterChange("all"),
+                      },
+                    ]
+                  : []
+              }
+              filterPanel={
+                <div className="space-y-1.5">
+                  <p className="px-0.5 text-sm font-bold text-[#3A3A3C]">
+                    {TERMS.postureSectionTitle}
+                  </p>
+                  <div
+                    role="tablist"
+                    aria-label="매물 유형별 IM 보기"
+                    data-testid="im-posture-switcher"
+                    className="grid grid-cols-4 gap-1 p-[3px] rounded-[12px] overflow-hidden ios-segmented-track bg-[#767680]/[0.11] border border-white/60"
+                  >
+                    {IM_POSTURE_FILTER_TABS.map((tab) => {
+                      const active = postureFilter === tab.id;
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={active}
+                          data-testid={`im-posture-tab-${tab.id}`}
+                          onClick={() => onPostureFilterChange(tab.id)}
+                          className={`min-h-[44px] px-1.5 py-1 rounded-[9px] text-sm font-semibold flex items-center justify-center transition-all cursor-pointer ${
+                            active
+                              ? "ios-segmented-pill bg-white text-[#0055D4]"
+                              : "text-[#3A3A3C] hover:text-[#1D1D1F]"
+                          }`}
+                        >
+                          {tab.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              }
             />
           </div>
-
-          <ListToolbar
-            viewMode={viewMode}
-            onViewModeChange={onViewModeChange}
-            activeFilters={
-              activeImPostureTab
-                ? [
-                    {
-                      key: "im-posture",
-                      label: activeImPostureTab.label,
-                      onClear: () => onPostureFilterChange("all"),
-                    },
-                  ]
-                : []
-            }
-            filterPanel={
-              <div className="space-y-1.5">
-                <p className="px-0.5 text-sm font-bold text-[#3A3A3C]">
-                  매물 유형
-                </p>
-                <div
-                  role="tablist"
-                  aria-label="매물 유형별 IM 보기"
-                  data-testid="im-posture-switcher"
-                  className="grid grid-cols-4 gap-1 p-[3px] rounded-[12px] overflow-hidden ios-segmented-track bg-[#767680]/[0.11] border border-white/60"
-                >
-                  {IM_POSTURE_FILTER_TABS.map((tab) => {
-                    const active = postureFilter === tab.id;
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={active}
-                        data-testid={`im-posture-tab-${tab.id}`}
-                        onClick={() => onPostureFilterChange(tab.id)}
-                        className={`min-h-[44px] px-1.5 py-1 rounded-[9px] text-sm font-semibold flex items-center justify-center transition-all cursor-pointer ${
-                          active
-                            ? "ios-segmented-pill bg-white text-[#0055D4]"
-                            : "text-[#3A3A3C] hover:text-[#1D1D1F]"
-                        }`}
-                      >
-                        {tab.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            }
-          />
         </>
       }
     >

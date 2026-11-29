@@ -18,6 +18,8 @@ export interface PreviewCausalityBarProps {
   liveLinkTestId?: string;
   /** Optional auxiliary action (e.g. 전체화면 링크) shown inline on the right */
   auxActionSlot?: React.ReactNode;
+  /** Suppresses the standalone white status box in live_draft state to eliminate duplicate "미리보기" chrome */
+  compactLiveDraft?: boolean;
 }
 
 export function PreviewCausalityBar({
@@ -31,6 +33,7 @@ export function PreviewCausalityBar({
   liveUrlLabel = "고객 화면 열기 ↗",
   liveLinkTestId,
   auxActionSlot,
+  compactLiveDraft = false,
 }: PreviewCausalityBarProps) {
   if (lifecycle === "pre_generation") {
     return (
@@ -130,6 +133,34 @@ export function PreviewCausalityBar({
             {liveUrlLabel}
           </a>
         )}
+      </div>
+    );
+  }
+
+  if (compactLiveDraft) {
+    if (!auxActionSlot) {
+      return (
+        <div
+          data-testid="preview-causality-bar"
+          data-lifecycle="live_draft"
+          role="status"
+          aria-live="polite"
+          className="sr-only"
+        >
+          실시간 미리보기
+        </div>
+      );
+    }
+    return (
+      <div
+        data-testid="preview-causality-bar"
+        data-lifecycle="live_draft"
+        role="status"
+        aria-live="polite"
+        className="flex items-center justify-end gap-2"
+      >
+        <span className="sr-only">실시간 미리보기</span>
+        <div className="shrink-0">{auxActionSlot}</div>
       </div>
     );
   }

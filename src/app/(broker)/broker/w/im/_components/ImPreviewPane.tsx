@@ -55,7 +55,7 @@ export function ImPreviewTabSwitcher({
         role="tab"
         aria-selected={previewTab === "mobile"}
         onClick={() => onChangePreviewTab("mobile")}
-        className={`min-h-[44px] px-3.5 py-1 text-sm font-semibold rounded-[9px] transition-all cursor-pointer shrink-0 ${
+        className={`min-h-[44px] px-2.5 py-1 text-sm font-semibold rounded-[9px] transition-all cursor-pointer whitespace-nowrap shrink-0 ${
           previewTab === "mobile"
             ? "ios-segmented-pill bg-white text-[#0055D4]"
             : "text-[#3A3A3C] hover:text-[#1D1D1F]"
@@ -68,7 +68,7 @@ export function ImPreviewTabSwitcher({
         role="tab"
         aria-selected={previewTab === "pptx"}
         onClick={() => onChangePreviewTab("pptx")}
-        className={`min-h-[44px] px-3.5 py-1 text-sm font-semibold rounded-[9px] transition-all cursor-pointer shrink-0 ${
+        className={`min-h-[44px] px-2.5 py-1 text-sm font-semibold rounded-[9px] transition-all cursor-pointer whitespace-nowrap shrink-0 ${
           previewTab === "pptx"
             ? "ios-segmented-pill bg-white text-[#0055D4]"
             : "text-[#3A3A3C] hover:text-[#1D1D1F]"
@@ -193,39 +193,49 @@ export function ImPreviewPane({
     const idx = visibleSectionOrder.indexOf(id);
     return idx >= 0 ? String(idx + 1).padStart(2, "0") : "";
   };
+  const fullscreenLinkEl = (
+    <a
+      href={`/im-lite/${encodeURIComponent(currentItem?.buildingId || "bld-01")}${
+        currentItem?.documentId
+          ? `?doc=${encodeURIComponent(currentItem.documentId)}`
+          : ""
+      }`}
+      target="_blank"
+      rel="noopener noreferrer"
+      data-testid="im-open-fullscreen-link"
+      aria-disabled={
+        isProvisioningSheet || previewLifecycle === "pre_generation"
+      }
+      onClick={onOpenFullscreen}
+      className={`min-h-[44px] text-sm font-bold text-[#1D4ED8] hover:underline inline-flex items-center gap-1 px-2 whitespace-nowrap ${
+        isProvisioningSheet
+          ? "opacity-50 pointer-events-none"
+          : previewLifecycle === "pre_generation"
+          ? "opacity-50"
+          : ""
+      }`}
+    >
+      <span>큰 화면 ↗</span>
+    </a>
+  );
+  const isCompactLiveDraft = previewLifecycle === "live_draft";
+
   return (
-    <div className="w-full min-w-0 max-w-sm mx-auto p-3 sm:p-3.5 space-y-3.5 overflow-x-hidden" data-testid="im-preview-slot">
-      <div className="sticky top-0 z-20 bg-[#F5F5F7]/95 backdrop-blur-md py-1 -my-1">
+    <div className="w-full min-w-0 max-w-sm mx-auto space-y-2.5 overflow-x-hidden" data-testid="im-preview-slot">
+      <div
+        className={
+          isCompactLiveDraft
+            ? "sr-only"
+            : "sticky top-0 z-20 bg-[#F5F5F7]/95 backdrop-blur-md py-1 -my-1"
+        }
+      >
         <PreviewCausalityBar
           lifecycle={previewLifecycle}
+          compactLiveDraft
           onResyncPublished={onQuickGenerate}
           resyncButtonLabel="변경사항 IM에 다시 반영하기"
           isSyncing={isGenerating}
-          auxActionSlot={
-            <a
-              href={`/im-lite/${encodeURIComponent(currentItem?.buildingId || "bld-01")}${
-                currentItem?.documentId
-                  ? `?doc=${encodeURIComponent(currentItem.documentId)}`
-                  : ""
-              }`}
-              target="_blank"
-              rel="noopener noreferrer"
-              data-testid="im-open-fullscreen-link"
-              aria-disabled={
-                isProvisioningSheet || previewLifecycle === "pre_generation"
-              }
-              onClick={onOpenFullscreen}
-              className={`min-h-[44px] text-sm font-bold text-[#1D4ED8] hover:underline inline-flex items-center gap-1 px-2 whitespace-nowrap ${
-                isProvisioningSheet
-                  ? "opacity-50 pointer-events-none"
-                  : previewLifecycle === "pre_generation"
-                  ? "opacity-50"
-                  : ""
-              }`}
-            >
-              <span>큰 화면 ↗</span>
-            </a>
-          }
+          auxActionSlot={!isCompactLiveDraft ? fullscreenLinkEl : undefined}
         />
       </div>
 
@@ -265,6 +275,7 @@ export function ImPreviewPane({
         )}
         photoCount={photoEntries.length}
         onFocusEditorUnit={onFocusEditorUnit}
+        trailingSlot={isCompactLiveDraft ? fullscreenLinkEl : undefined}
       />
 
       {previewLifecycle === "pre_generation" ? (

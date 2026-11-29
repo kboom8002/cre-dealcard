@@ -35,6 +35,8 @@
     "golden:canary": "node scripts/golden-snapshot/run-canary-prod.mjs",
     "golden:canary:dry": "node scripts/golden-snapshot/run-canary-prod.mjs --dry-run",
     "qa:redpen-insights": "npx tsx scripts/extract-beta-redpen-insights.ts",
+    "ppgt:ux:sync": "npx tsx scripts/qa/sync-broker-ux-ppgt-ssot.ts",
+    "ppgt:ux": "npx tsx scripts/qa/run-broker-ux-ppgt.ts",
     "test:ux-golden": "npx playwright test e2e/workspace-ux-physics-and-inapp.auth.spec.ts --workers=1"
   },
   "dependencies": {

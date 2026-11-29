@@ -9,7 +9,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
-import { BANNED_UI_TERMS } from '@/lib/ux/lexicon';
+import { BANNED_UI_TERMS, TERMS } from '@/lib/ux/lexicon';
 
 const ROOT = process.cwd();
 
@@ -166,5 +166,34 @@ describe('UX lexicon guard (사용자 대면 금지어)', () => {
       if (m) hits.push(`"${m[0]}" → ${use}`);
     }
     expect(hits, `${rel}:\n${hits.join('\n')}`).toEqual([]);
+  });
+});
+
+describe('4-Door UX Lexicon Unification & Minimal Essential De-cluttering (CW-01 ~ CW-06)', () => {
+  it('TERMS SSOT holds unified 4-door action & header labels', () => {
+    expect(TERMS.postureSectionTitle).toBe('매물 유형');
+    expect(TERMS.sampleFill).toBe('예시 넣기');
+    expect(TERMS.closeLink).toBe('보낸 링크 잠그기');
+    expect(TERMS.unlockLink).toBe('링크 다시 열기');
+    expect(TERMS.helpButton).toBe('사용법');
+    expect(TERMS.customerPreviewTitle).toBe('고객 화면 미리보기');
+  });
+
+  it('eliminates cross-door micro-copy drift and self-promotional badges', () => {
+    const checkFiles = [
+      'src/components/broker/deal-card/PairedMemoTopCard.tsx',
+      'src/components/broker/deal-card/Card4ConfirmCard.tsx',
+      'src/app/(broker)/broker/w/im/_components/ImEditorPanels.tsx',
+      'src/app/(broker)/broker/w/inbox/_components/InboxEditorColumn.tsx',
+      'src/app/(broker)/broker/w/inbox/_components/InboxPreviewColumn.tsx',
+      'src/components/workspace/WorkspaceHelpButton.tsx',
+    ];
+    for (const rel of checkFiles) {
+      const code = stripNonUiCode(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
+      expect(code, rel).not.toContain('예시 채우기');
+      expect(code, rel).not.toContain('어떤 매물인가요?');
+      expect(code, rel).not.toContain('선택된 고객이 없습니다');
+      expect(code, rel).not.toContain('AI 메모 생성');
+    }
   });
 });

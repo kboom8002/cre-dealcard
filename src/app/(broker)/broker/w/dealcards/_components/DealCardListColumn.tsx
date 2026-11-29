@@ -402,10 +402,17 @@ export function DealCardListColumn({
     );
   };
 
+  const isRawEmpty =
+    totalVisibleCount === 0 &&
+    !searchQuery.trim() &&
+    originGroupFilter === "all" &&
+    postureFilter === "all" &&
+    hiddenNonDealMemoCount === 0;
+
   return (
     <WorkspaceListPanel
       testId="dealcard-airtable-list"
-      bodyLabel={<>내 딜카드 목록 {totalVisibleCount}건</>}
+      bodyLabel={isRawEmpty ? undefined : <>내 딜카드 목록 {totalVisibleCount}건</>}
       controls={
         <>
           <button
@@ -418,87 +425,93 @@ export function DealCardListColumn({
             <span>새 딜카드 만들기</span>
           </button>
 
-          <div className="relative">
-            <label htmlFor="dealcard-search-input" className="sr-only">
-              딜카드 및 원본 메모 검색
-            </label>
-            <input
-              id="dealcard-search-input"
-              data-testid="dealcard-search-input"
-              type="text"
-              value={searchQuery}
-              onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="지역, 용도, 번지·원본 메모로 찾기..."
-              className="w-full min-h-[48px] px-3.5 rounded-2xl bg-white/92 border border-slate-900/[0.12] text-base text-[#1D1D1F] placeholder:text-[#6E6E73] focus:outline-none focus:border-[#007AFF] focus:ring-4 focus:ring-[#007AFF]/18 transition-all"
+          <div
+            data-testid="dealcard-list-progressive-tools"
+            data-progressive-hidden={isRawEmpty ? "true" : "false"}
+            className={isRawEmpty ? "hidden" : "space-y-2"}
+          >
+            <div className="relative">
+              <label htmlFor="dealcard-search-input" className="sr-only">
+                딜카드 및 원본 메모 검색
+              </label>
+              <input
+                id="dealcard-search-input"
+                data-testid="dealcard-search-input"
+                type="text"
+                value={searchQuery}
+                onChange={(e) => onSearchChange(e.target.value)}
+                placeholder="지역, 용도, 번지·원본 메모로 찾기..."
+                className="w-full min-h-[48px] px-3.5 rounded-2xl bg-white/92 border border-slate-900/[0.12] text-base text-[#1D1D1F] placeholder:text-[#6E6E73] focus:outline-none focus:border-[#007AFF] focus:ring-4 focus:ring-[#007AFF]/18 transition-all"
+              />
+            </div>
+
+            <ListToolbar
+              viewMode={viewMode}
+              onViewModeChange={onViewModeChange}
+              activeFilters={activeListFilters}
+              filterPanel={
+                <>
+                  <p className="px-1 text-sm font-bold text-[#3A3A3C]">생성 방식</p>
+                  <div
+                    role="tablist"
+                    aria-label="생성 방식 및 메모 그룹별 보기"
+                    data-testid="dealcard-group-switcher"
+                    className="flex flex-wrap gap-1 p-1 rounded-2xl ios-segmented-track bg-[#767680]/[0.11] border border-white/60"
+                  >
+                    {ORIGIN_GROUP_TABS.map((tab) => {
+                      const active = originGroupFilter === tab.id;
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={active}
+                          data-testid={`dealcard-group-tab-${tab.id}`}
+                          onClick={() => onOriginGroupFilterChange(tab.id)}
+                          className={`min-h-[44px] flex-1 min-w-[68px] px-2 py-1 rounded-xl text-sm font-semibold leading-snug break-keep text-center flex items-center justify-center transition-all cursor-pointer ${
+                            active
+                              ? "ios-segmented-pill bg-white text-[#0055D4]"
+                              : "text-[#3A3A3C] hover:text-[#1D1D1F]"
+                          }`}
+                        >
+                          {tab.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <p className="px-1 pt-1 text-sm font-bold text-[#3A3A3C]">매물 유형</p>
+                  <div
+                    role="tablist"
+                    aria-label="매물 유형별 보기"
+                    data-testid="dealcard-posture-switcher"
+                    className="grid grid-cols-3 gap-1 p-1 rounded-2xl ios-segmented-track bg-[#767680]/[0.11] border border-white/60"
+                  >
+                    {POSTURE_FILTER_TABS.map((tab) => {
+                      const active = postureFilter === tab.id;
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={active}
+                          data-testid={`dealcard-posture-tab-${tab.id}`}
+                          onClick={() => onPostureFilterChange(tab.id)}
+                          className={`min-h-[44px] px-2 py-1 rounded-xl text-sm font-semibold leading-snug break-keep text-center flex items-center justify-center transition-all cursor-pointer ${
+                            active
+                              ? "ios-segmented-pill bg-white text-[#0055D4]"
+                              : "text-[#3A3A3C] hover:text-[#1D1D1F]"
+                          }`}
+                        >
+                          {tab.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              }
             />
           </div>
-
-          <ListToolbar
-            viewMode={viewMode}
-            onViewModeChange={onViewModeChange}
-            activeFilters={activeListFilters}
-            filterPanel={
-              <>
-                <p className="px-1 text-sm font-bold text-[#3A3A3C]">생성 방식</p>
-                <div
-                  role="tablist"
-                  aria-label="생성 방식 및 메모 그룹별 보기"
-                  data-testid="dealcard-group-switcher"
-                  className="flex flex-wrap gap-1 p-1 rounded-2xl ios-segmented-track bg-[#767680]/[0.11] border border-white/60"
-                >
-                  {ORIGIN_GROUP_TABS.map((tab) => {
-                    const active = originGroupFilter === tab.id;
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={active}
-                        data-testid={`dealcard-group-tab-${tab.id}`}
-                        onClick={() => onOriginGroupFilterChange(tab.id)}
-                        className={`min-h-[44px] flex-1 min-w-[68px] px-2 py-1 rounded-xl text-sm font-semibold leading-snug break-keep text-center flex items-center justify-center transition-all cursor-pointer ${
-                          active
-                            ? "ios-segmented-pill bg-white text-[#0055D4]"
-                            : "text-[#3A3A3C] hover:text-[#1D1D1F]"
-                        }`}
-                      >
-                        {tab.label}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <p className="px-1 pt-1 text-sm font-bold text-[#3A3A3C]">매물 유형</p>
-                <div
-                  role="tablist"
-                  aria-label="매물 유형별 보기"
-                  data-testid="dealcard-posture-switcher"
-                  className="grid grid-cols-3 gap-1 p-1 rounded-2xl ios-segmented-track bg-[#767680]/[0.11] border border-white/60"
-                >
-                  {POSTURE_FILTER_TABS.map((tab) => {
-                    const active = postureFilter === tab.id;
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={active}
-                        data-testid={`dealcard-posture-tab-${tab.id}`}
-                        onClick={() => onPostureFilterChange(tab.id)}
-                        className={`min-h-[44px] px-2 py-1 rounded-xl text-sm font-semibold leading-snug break-keep text-center flex items-center justify-center transition-all cursor-pointer ${
-                          active
-                            ? "ios-segmented-pill bg-white text-[#0055D4]"
-                            : "text-[#3A3A3C] hover:text-[#1D1D1F]"
-                        }`}
-                      >
-                        {tab.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </>
-            }
-          />
         </>
       }
     >

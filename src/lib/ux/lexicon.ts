@@ -96,13 +96,21 @@ export const TERMS = {
   docRequest: '자료 요청',
   sendDocs: '자료 보내기',
   reject: '거절',
-  closeLink: '링크 닫기',
+  closeLink: '보낸 링크 잠그기',
+  unlockLink: '링크 다시 열기',
+  linkLockedBadge: '링크 잠김',
   memo: '메모',
-  // 공통
+  // 공통 셸 · 마이크로카피 SSOT
   call: '전화하기',
   requestIm: 'IM 요청하기',
   aiWrite: 'AI로 쓰기',
   sampleFill: '예시 넣기',
+  helpButton: '사용법',
+  customerPreviewTitle: '고객 화면 미리보기',
+  editorTitle: '내용 입력',
+  privateMemoMeta: '나만 보는 비공개 · 자동 저장',
+  applyEdit: '다듬기 반영',
+  applySuggestion: '추천 제목 넣기',
   more: '더보기',
 } as const;
 

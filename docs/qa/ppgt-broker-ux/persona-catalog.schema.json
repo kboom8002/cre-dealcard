@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://credeal.net/schemas/ppgt-broker-ux-persona-catalog.v1.json",
+  "title": "CRE DealCard Broker & Recipient UI/UX Parametric Persona Catalog",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "calibrationStatus",
+    "axes",
+    "dimensionCatalog",
+    "personas"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0.0"
+    },
+    "calibrationStatus": {
+      "const": "exploratory_sandbox"
+    },
+    "prohibitedDimensionPattern": {
+      "type": "string",
+      "const": "political|ideolog|partisan|religion|ethnic|race|sexual|health|medical|biometric|credit_score|vote"
+    },
+    "axes": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "U1_first10s_clarity",
+          "U2_visual_ergonomics",
+          "U3_flow_resilience",
+          "C1_provenance_honesty",
+          "C2_artifact_shareability",
+          "C3_safe_domain_fit"
+        ]
+      },
+      "minItems": 6,
+      "maxItems": 6
+    },
+    "dimensionCatalog": {
+      "type": "array",
+      "minItems": 22,
+      "maxItems": 24,
+      "items": {
+        "type": "object",
+        "required": [
+          "dimensionId",
+          "category",
+          "labelKo",
+          "lowAnchorKo",
+          "highAnchorKo",
+          "mappedAxes"
+        ],
+        "properties": {
+          "dimensionId": {
+            "type": "string"
+          },
+          "category": {
+            "enum": [
+              "general_consumer",
+              "cre_domain_extension"
+            ]
+          },
+          "labelKo": {
+            "type": "string"
+          },
+          "lowAnchorKo": {
+            "type": "string"
+          },
+          "highAnchorKo": {
+            "type": "string"
+          },
+          "mappedAxes": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "U1_first10s_clarity",
+                "U2_visual_ergonomics",
+                "U3_flow_resilience",
+                "C1_provenance_honesty",
+                "C2_artifact_shareability",
+                "C3_safe_domain_fit"
+              ]
+            },
+            "minItems": 1
+          }
+        }
+      }
+    },
+    "personas": {
+      "type": "array",
+      "minItems": 8,
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "nameKo",
+          "archetypeKo",
+          "betaCohortGroup",
+          "status",
+          "populationShare",
+          "populationShareMetadata",
+          "gtmTier",
+          "gtmWeight",
+          "syntheticLabelRequired",
+          "individualTargetingProhibited",
+          "routingAxes",
+          "viewportProfile",
+          "targetRoute",
+          "stableDimensions",
+          "transientState",
+          "attractors",
+          "falsificationCriteriaKo"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^BRK-UX-\\d{2}$"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "evidence_pending",
+              "provisional",
+              "survey_pending",
+              "calibrated"
+            ]
+          },
+          "populationShare": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "populationShareMetadata": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "syntheticLabelRequired": {
+            "const": true
+          },
+          "individualTargetingProhibited": {
+            "const": true
+          }
+        }
+      }
+    }
+  }
+}
