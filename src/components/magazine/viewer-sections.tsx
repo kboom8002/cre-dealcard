@@ -634,10 +634,10 @@ export function TaxClinicSection({
 // ── 전달하기(ForwardSection)는 클립보드/공유 API 가 필요해 클라이언트 섬 `ForwardSection.tsx` 로 분리 (U-06) ──
 
 
-// ── 중개사 연락처 간소화 바 (이름 + 원터치 전화 걸기, 부수 링크/아바타 제거) ──────────────
+// ── 어드바이저 연락처 시그니처 바 (인장 · 소속 · 원터치 전화 걸기, 금지 지역칩/외부링크 미노출) ──────────────
 export function BrokerProfileSection({
   name,
-  company: _company,
+  company,
   photoUrl: _photoUrl,
   specialties: _specialties,
   slug: _slug,
@@ -664,11 +664,31 @@ export function BrokerProfileSection({
 }) {
   const safePhone = sanitizeStatutoryField(phone, "phone");
   const formattedPhone = formatPhoneDisplay(safePhone);
+  const safeCompany = sanitizeStatutoryField(company, "officeName");
+  const monogram = Array.from(
+    (name || safeCompany || "중").replace(/^(?:\(주\)|㈜|주식회사|담당|대표)\s*/u, "").trim(),
+  )[0] || "중";
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm" style={{ wordBreak: "keep-all" }}>
+    <div
+      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-300 border-t-[3px] border-t-[#0F172A] bg-white px-4 py-3.5 shadow-xs break-keep [overflow-wrap:anywhere]"
+      style={{ wordBreak: "keep-all" }}
+    >
       <h2 className="sr-only">담당 중개사</h2>
-      <p className="text-body font-bold text-slate-900">{name}</p>
+      <div className="flex items-center gap-3 min-w-0">
+        <div
+          aria-hidden="true"
+          className="h-10 w-10 shrink-0 rounded-full bg-[#0F172A] border-2 border-[#FBBF24] flex items-center justify-center text-sm font-extrabold text-white"
+        >
+          {monogram}
+        </div>
+        <div className="min-w-0">
+          <p className="text-body font-extrabold text-[#0F172A] leading-snug">{name}</p>
+          {safeCompany && (
+            <p className="text-sm font-semibold text-slate-700 leading-snug">{safeCompany}</p>
+          )}
+        </div>
+      </div>
       {safePhone && formattedPhone ? (
         <div data-track="cta_click" className="inline-flex items-center">
           <PhoneActionButton
@@ -676,20 +696,20 @@ export function BrokerProfileSection({
             variant="compact"
             showFormattedNumber={false}
             desktopCopyOnly={true}
-            callClassName="inline-flex min-h-12 items-center gap-1.5 rounded-xl px-2.5 py-1.5 font-mono text-[17px] font-extrabold text-indigo-800 tabular-nums hover:bg-indigo-50 transition-colors"
+            callClassName="inline-flex min-h-12 items-center gap-1.5 rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-1.5 text-[16px] font-extrabold text-[#0F172A] tabular-nums hover:bg-slate-100 transition-colors"
             renderCallContent={
               <>
                 <span aria-hidden="true">📞</span>
-                <span>{formattedPhone}</span>
+                <span className="tabular-nums">{formattedPhone}</span>
               </>
             }
             fallbackLabel={
               <>
                 <span aria-hidden="true">📞</span>
-                <span>{formattedPhone}</span>
+                <span className="tabular-nums">{formattedPhone}</span>
               </>
             }
-            fallbackClassName="font-mono text-[17px] font-extrabold text-indigo-800 tabular-nums"
+            fallbackClassName="text-[16px] font-extrabold text-[#0F172A] tabular-nums"
           />
         </div>
       ) : null}
@@ -697,7 +717,7 @@ export function BrokerProfileSection({
   );
 }
 
-// ── 뉴스레터 하단 법정 표시의무 안내 (공인중개사법 제18조의2 — 상시 가시 노출, text-sm 준수) ──
+// ── 뉴스레터 하단 어드바이저 법정 표시의무 시그니처 (공인중개사법 제18조의2 — 상시 가시 노출, text-sm 준수) ──
 export function BrokerStatutoryFooter({
   company,
   officeAddress,
@@ -741,23 +761,32 @@ export function BrokerStatutoryFooter({
     <section
       data-testid="magazine-broker-statutory-disclosure"
       aria-label="중개사무소 법정 표시사항"
-      className="rounded-xl border border-slate-200/80 bg-white/70 px-3.5 py-3 text-sm text-slate-600"
+      className="rounded-2xl border border-slate-300 border-t-[3px] border-t-[#0F172A] bg-white px-4 py-3.5 text-sm text-slate-700 break-keep [overflow-wrap:anywhere] tabular-nums"
       style={{ wordBreak: "keep-all" }}
     >
-      <p className="text-sm font-semibold text-slate-700">중개사무소 법정 표시사항</p>
-      <div className="mt-2 border-t border-slate-200/70 pt-2">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm font-bold text-[#0F172A]">중개사무소 법정 표시사항</p>
+        {statutory.officeRegNumber && (
+          <span className="rounded-md border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-sm font-bold text-emerald-900">
+            공인중개사
+          </span>
+        )}
+      </div>
+      <div className="mt-2.5 border-t border-slate-200 pt-2.5">
         {statutory.hasAny || cleanDisplayName ? (
-          <dl className="space-y-1 text-sm">
+          <dl className="space-y-1.5 text-sm tabular-nums">
             {statutory.items.map((item) => (
-              <div key={item.key} className="flex flex-wrap items-baseline gap-x-2">
-                <dt className="shrink-0 font-semibold text-slate-600">{item.label}</dt>
-                <dd className="text-slate-800">{item.value}</dd>
+              <div key={item.key} className="flex flex-wrap items-baseline gap-x-2.5">
+                <dt className="w-16 shrink-0 font-bold text-slate-600">{item.label}</dt>
+                <dd className="min-w-0 flex-1 font-semibold text-[#0F172A] break-keep [overflow-wrap:anywhere] tabular-nums">
+                  {item.value}
+                </dd>
               </div>
             ))}
             {cleanDisplayName && cleanDisplayName !== statutory.representativeName && (
-              <div className="flex flex-wrap items-baseline gap-x-2">
-                <dt className="shrink-0 font-semibold text-slate-600">담당</dt>
-                <dd className="text-slate-800">{cleanDisplayName}</dd>
+              <div className="flex flex-wrap items-baseline gap-x-2.5">
+                <dt className="w-16 shrink-0 font-bold text-slate-600">담당</dt>
+                <dd className="min-w-0 flex-1 font-semibold text-[#0F172A]">{cleanDisplayName}</dd>
               </div>
             )}
           </dl>

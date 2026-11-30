@@ -872,9 +872,9 @@ function ShowcaseDeliverableViewerInner({
                     data-testid={`showcase-font-${opt.id}`}
                     onClick={() => applyFontScale(opt.id)}
                     aria-pressed={active}
-                    className={`ios-segmented-pill min-h-[44px] px-3.5 text-[15px] font-bold transition-colors cursor-pointer ${
+                    className={`min-h-[44px] px-3.5 rounded-[9px] text-[15px] font-bold transition-colors cursor-pointer ${
                       active
-                        ? "bg-slate-900 text-white shadow-2xs"
+                        ? "ios-segmented-pill bg-slate-900 text-white shadow-2xs"
                         : "bg-transparent text-slate-800 hover:bg-white/80"
                     }`}
                   >
@@ -903,9 +903,9 @@ function ShowcaseDeliverableViewerInner({
                   data-testid="showcase-view-mobile"
                   onClick={() => setMobileOrOgMode("mobile")}
                   aria-pressed={mobileOrOgMode === "mobile"}
-                  className={`ios-segmented-pill min-h-[44px] px-4 text-[15px] font-extrabold transition-colors cursor-pointer ${
+                  className={`min-h-[44px] px-4 rounded-[9px] text-[15px] font-extrabold transition-colors cursor-pointer ${
                     mobileOrOgMode === "mobile"
-                      ? "bg-indigo-700 text-white shadow-2xs"
+                      ? "ios-segmented-pill bg-indigo-700 text-white shadow-2xs"
                       : "bg-transparent text-slate-800 hover:bg-white/80"
                   }`}
                 >
@@ -916,9 +916,9 @@ function ShowcaseDeliverableViewerInner({
                   data-testid="showcase-view-og"
                   onClick={() => setMobileOrOgMode("og")}
                   aria-pressed={mobileOrOgMode === "og"}
-                  className={`ios-segmented-pill min-h-[44px] px-4 text-[15px] font-extrabold transition-colors cursor-pointer ${
+                  className={`min-h-[44px] px-4 rounded-[9px] text-[15px] font-extrabold transition-colors cursor-pointer ${
                     mobileOrOgMode === "og"
-                      ? "bg-indigo-700 text-white shadow-2xs"
+                      ? "ios-segmented-pill bg-indigo-700 text-white shadow-2xs"
                       : "bg-transparent text-slate-800 hover:bg-white/80"
                   }`}
                 >
@@ -1018,9 +1018,9 @@ function ShowcaseDeliverableViewerInner({
                   data-testid="showcase-im-mode-grid"
                   onClick={() => setImViewMode("grid")}
                   aria-pressed={imViewMode === "grid"}
-                  className={`ios-segmented-pill min-h-[44px] px-3.5 text-[15px] font-extrabold transition-colors cursor-pointer ${
+                  className={`min-h-[44px] px-3.5 rounded-[9px] text-[15px] font-extrabold transition-colors cursor-pointer ${
                     imViewMode === "grid"
-                      ? "bg-indigo-700 text-white shadow-2xs"
+                      ? "ios-segmented-pill bg-indigo-700 text-white shadow-2xs"
                       : "bg-transparent text-slate-800 hover:bg-white/80"
                   }`}
                 >
@@ -1031,9 +1031,9 @@ function ShowcaseDeliverableViewerInner({
                   data-testid="showcase-im-mode-single"
                   onClick={() => setImViewMode("single")}
                   aria-pressed={imViewMode === "single"}
-                  className={`ios-segmented-pill min-h-[44px] px-3.5 text-[15px] font-extrabold transition-colors cursor-pointer ${
+                  className={`min-h-[44px] px-3.5 rounded-[9px] text-[15px] font-extrabold transition-colors cursor-pointer ${
                     imViewMode === "single"
-                      ? "bg-indigo-700 text-white shadow-2xs"
+                      ? "ios-segmented-pill bg-indigo-700 text-white shadow-2xs"
                       : "bg-transparent text-slate-800 hover:bg-white/80"
                   }`}
                 >
@@ -1044,9 +1044,9 @@ function ShowcaseDeliverableViewerInner({
                   data-testid="showcase-im-mode-mobile"
                   onClick={() => setImViewMode("mobile")}
                   aria-pressed={imViewMode === "mobile"}
-                  className={`ios-segmented-pill min-h-[44px] px-3.5 text-[15px] font-extrabold transition-colors cursor-pointer ${
+                  className={`min-h-[44px] px-3.5 rounded-[9px] text-[15px] font-extrabold transition-colors cursor-pointer ${
                     imViewMode === "mobile"
-                      ? "bg-indigo-700 text-white shadow-2xs"
+                      ? "ios-segmented-pill bg-indigo-700 text-white shadow-2xs"
                       : "bg-transparent text-slate-800 hover:bg-white/80"
                   }`}
                 >
@@ -1057,9 +1057,9 @@ function ShowcaseDeliverableViewerInner({
                   data-testid="showcase-im-mode-split"
                   onClick={() => setImViewMode("split")}
                   aria-pressed={imViewMode === "split"}
-                  className={`ios-segmented-pill min-h-[44px] px-3.5 text-[15px] font-extrabold transition-colors cursor-pointer ${
+                  className={`min-h-[44px] px-3.5 rounded-[9px] text-[15px] font-extrabold transition-colors cursor-pointer ${
                     imViewMode === "split"
-                      ? "bg-indigo-700 text-white shadow-2xs"
+                      ? "ios-segmented-pill bg-indigo-700 text-white shadow-2xs"
                       : "bg-transparent text-slate-800 hover:bg-white/80"
                   }`}
                 >

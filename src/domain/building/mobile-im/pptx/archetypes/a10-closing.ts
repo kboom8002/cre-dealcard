@@ -173,10 +173,11 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
 
   let afterBrokerY = brokerSectionY;
   if (hasBrokerInfo) {
-    L.sub(slide, M, brokerSectionY, CW, '담당 중개사', true);
+    L.sub(slide, M, brokerSectionY, CW, '담당 매각자문 · 중개사무소 법정 표시사항', true);
     const contactY = brokerSectionY + 0.34;
-    const contactH = isBasicClosing ? (closingLine ? 1.95 : 2.25) : 1.55;
+    const contactH = isBasicClosing ? (closingLine ? 1.92 : 2.18) : 1.55;
 
+    // Outer Advisor Signature Card container
     slide.addShape('roundRect', {
       x: M, y: contactY, w: CW, h: contactH,
       rectRadius: 0.06,
@@ -184,51 +185,147 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
       line: { color: C.brass, width: 0.9 },
     });
 
-    const repPart = broker.representativeName ? `대표자 ${broker.representativeName}` : '';
-    const staffPart =
-      broker.name && broker.name !== broker.representativeName
-        ? `담당 ${broker.name}${broker.title ? ` ${broker.title}` : ''}`
-        : !broker.representativeName && broker.name
-        ? [broker.name, broker.title].filter(Boolean).join(' ')
-        : '';
-    const nameLine = [repPart, staffPart].filter(Boolean).join('    ');
+    // Left vertical brass signature seal bar
+    slide.addShape('rect', {
+      x: M + 0.18,
+      y: contactY + 0.18,
+      w: 0.06,
+      h: contactH - 0.36,
+      fill: { color: C.brass },
+      line: { color: C.brass, width: 0 },
+    });
+
+    const primaryAdvisorName =
+      broker.name || broker.representativeName || broker.company || '담당 공인중개사';
+    const roleBadgeText = broker.title
+      ? broker.title
+      : broker.registrationNo
+        ? '개업공인중개사 · 매각자문'
+        : '전담 자문';
     const contactLine = [
       broker.phone ? `☎ ${broker.phone}` : '',
       broker.email ? `✉ ${broker.email}` : '',
-    ].filter(Boolean).join('    ');
-    const companyLine = [
-      broker.company ? `${broker.company}` : '',
-      broker.registrationNo ? `등록번호: ${broker.registrationNo}` : '',
-    ].filter(Boolean).join('    ');
-    const addressLine = broker.officeAddress ? `소재지: ${broker.officeAddress}` : '';
+    ].filter(Boolean).join('   ');
 
-    const cardLines: Array<{ text: string; fontSize: number; bold: boolean; color: string }> = [
-      ...(nameLine ? [{ text: nameLine, fontSize: 13.5, bold: true, color: 'FFFFFF' }] : []),
-      ...(contactLine ? [{ text: contactLine, fontSize: 11, bold: false, color: CD.body }] : []),
-      ...(companyLine ? [{ text: companyLine, fontSize: 10.5, bold: false, color: CD.mute }] : []),
-      ...(addressLine ? [{ text: addressLine, fontSize: 10, bold: false, color: CD.mute }] : []),
+    const statutoryPairs: Array<{ k: string; v: string }> = [
+      ...(broker.company ? [{ k: '상호', v: broker.company }] : []),
+      ...(broker.representativeName ? [{ k: '대표자', v: broker.representativeName }] : []),
+      ...(broker.registrationNo ? [{ k: '등록번호', v: broker.registrationNo }] : []),
+      ...(broker.officeAddress ? [{ k: '소재지', v: broker.officeAddress }] : []),
+      ...(broker.phone && !contactLine ? [{ k: '연락처', v: broker.phone }] : []),
     ];
 
-    const textW = logoImg ? CW - 2.10 : CW - 0.56;
-    const rowStep = cardLines.length <= 3 ? Math.min(0.44, (contactH - 0.24) / Math.max(1, cardLines.length)) : Math.min(0.38, (contactH - 0.20) / cardLines.length);
-    const contentH = cardLines.length * rowStep;
-    const startLineY = contactY + Math.max(0.12, (contactH - contentH) / 2);
+    const usableTotalW = logoImg ? CW - 2.15 : CW - 0.56;
+    const hasRightLedger = statutoryPairs.length >= 2;
+    const leftColX = M + 0.36;
+    const leftColW = hasRightLedger ? usableTotalW * 0.44 : usableTotalW;
+    const rightColX = leftColX + leftColW + 0.30;
+    const rightColW = hasRightLedger ? Math.max(2.8, usableTotalW - leftColW - 0.30) : 0;
 
-    cardLines.forEach((line, idx) => {
-      slide.addText(line.text, {
-        x: M + 0.28,
-        y: startLineY + idx * rowStep,
-        w: textW,
-        h: Math.max(0.24, rowStep - 0.04),
+    // Left Column: Advisor Seal & Direct Contact
+    const leftPadTop = contactY + (isBasicClosing ? 0.28 : 0.20);
+    slide.addText(roleBadgeText, {
+      x: leftColX,
+      y: leftPadTop,
+      w: leftColW,
+      h: 0.24,
+      fontFace: KR,
+      fontSize: 9.5,
+      bold: true,
+      color: C.brass,
+      valign: 'middle',
+      shrinkText: true,
+      margin: 0,
+    });
+
+    slide.addText(primaryAdvisorName, {
+      x: leftColX,
+      y: leftPadTop + 0.26,
+      w: leftColW,
+      h: 0.40,
+      fontFace: KR,
+      fontSize: 15,
+      bold: true,
+      color: 'FFFFFF',
+      valign: 'middle',
+      shrinkText: true,
+      margin: 0,
+    });
+
+    if (contactLine) {
+      slide.addText(contactLine, {
+        x: leftColX,
+        y: leftPadTop + 0.72,
+        w: leftColW,
+        h: 0.32,
         fontFace: KR,
-        fontSize: line.fontSize,
-        bold: line.bold,
-        color: line.color,
+        fontSize: 11,
+        bold: true,
+        color: CD.body,
         valign: 'middle',
         shrinkText: true,
         margin: 0,
       });
-    });
+    }
+
+    if (!hasRightLedger && statutoryPairs.length === 1) {
+      slide.addText(`${statutoryPairs[0].k}: ${statutoryPairs[0].v}`, {
+        x: leftColX,
+        y: leftPadTop + 1.06,
+        w: leftColW,
+        h: 0.28,
+        fontFace: KR,
+        fontSize: 10,
+        color: CD.mute,
+        valign: 'middle',
+        shrinkText: true,
+        margin: 0,
+      });
+    }
+
+    // Right Column: Vertical divider + Statutory 5-Item Ledger
+    if (hasRightLedger && rightColW > 0) {
+      slide.addShape('rect', {
+        x: leftColX + leftColW + 0.12,
+        y: contactY + 0.22,
+        w: 0.012,
+        h: contactH - 0.44,
+        fill: { color: '334155' },
+        line: { color: '334155', width: 0 },
+      });
+
+      const stepH = Math.min(0.34, (contactH - 0.32) / statutoryPairs.length);
+      const ledgerStartY = contactY + Math.max(0.16, (contactH - statutoryPairs.length * stepH) / 2);
+      const labelW = 0.78;
+      statutoryPairs.forEach((pair, idx) => {
+        const ry = ledgerStartY + idx * stepH;
+        slide.addText(pair.k, {
+          x: rightColX,
+          y: ry,
+          w: labelW,
+          h: Math.max(0.22, stepH - 0.02),
+          fontFace: KR,
+          fontSize: 9.5,
+          bold: true,
+          color: CD.mute,
+          valign: 'middle',
+          margin: 0,
+        });
+        slide.addText(pair.v, {
+          x: rightColX + labelW,
+          y: ry,
+          w: Math.max(1.5, rightColW - labelW),
+          h: Math.max(0.22, stepH - 0.02),
+          fontFace: KR,
+          fontSize: 10,
+          bold: pair.k === '상호' || pair.k === '등록번호',
+          color: 'FFFFFF',
+          valign: 'middle',
+          shrinkText: true,
+          margin: 0,
+        });
+      });
+    }
 
     if (logoImg) {
       slide.addImage({

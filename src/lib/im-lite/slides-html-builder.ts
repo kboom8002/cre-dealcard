@@ -24,6 +24,7 @@ export function buildSlidesHtmlExport(params: {
     phone?: string;
     officeAddress?: string;
     licenseNumber?: string;
+    representativeName?: string;
   };
   generatedAt?: string;
   qrDataUri?: string;
@@ -141,7 +142,7 @@ export function buildSlidesHtmlExport(params: {
 <style>
   @page { size: 13.333in 7.5in landscape; margin: 0; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { background: #E2E8F0; font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; color: #0F172A; }
+  body { background: #E2E8F0; font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; color: #0F172A; font-variant-numeric: tabular-nums; word-break: keep-all; overflow-wrap: anywhere; }
   .im-slide-page {
     width: 1280px;
     height: 720px;
@@ -156,6 +157,7 @@ export function buildSlidesHtmlExport(params: {
     page-break-after: always;
     break-after: page;
     border: 1px solid #CBD5E1;
+    font-variant-numeric: tabular-nums;
   }
   .im-slide-page.cover {
     background: #0F172A;
@@ -202,8 +204,8 @@ export function buildSlidesHtmlExport(params: {
       <div class="kpi-grid">
         <div class="kpi-box"><div class="lbl">매각 희망가</div><div class="val">${escapeHtml(String(askPrice))}</div></div>
         <div class="kpi-box"><div class="lbl">현행 임대수익률</div><div class="val">${escapeHtml(grossYield)}</div></div>
-        <div class="kpi-box"><div class="lbl">대지면적</div><div class="val">${landSqm > 0 ? `${landSqm.toLocaleString()}㎡` : '-'}</div></div>
-        <div class="kpi-box"><div class="lbl">연면적</div><div class="val">${gfaSqm > 0 ? `${gfaSqm.toLocaleString()}㎡` : '-'}</div></div>
+        <div class="kpi-box"><div class="lbl">대지면적</div><div class="val">${landSqm > 0 ? `${landSqm.toLocaleString()}㎡ (약 ${Math.round(landSqm * 0.3025 * 10) / 10}평)` : '-'}</div></div>
+        <div class="kpi-box"><div class="lbl">연면적</div><div class="val">${gfaSqm > 0 ? `${gfaSqm.toLocaleString()}㎡ (약 ${Math.round(gfaSqm * 0.3025 * 10) / 10}평)` : '-'}</div></div>
       </div>
       <div style="display:grid;gap:12px;">
         ${points.slice(0, 3).map((pt: any) => `
@@ -237,14 +239,23 @@ export function buildSlidesHtmlExport(params: {
   </section>` : ''}
 
   <section class="im-slide-page">
-    <div class="slide-head"><span class="kicker">CONTACT &amp; DISCLAIMER</span><h2>문의 및 유의사항</h2></div>
+    <div class="slide-head"><span class="kicker">ADVISOR &amp; STATUTORY DISCLOSURE</span><h2>문의 및 유의사항</h2></div>
     <div class="slide-body" style="justify-content:center;gap:24px;">
-      <div class="kpi-box" style="display:flex;justify-content:space-between;align-items:center;">
-        <div>
-          <div class="lbl">담당 공인중개사</div>
-          <div class="val" style="font-size:26px;margin-bottom:8px;">${escapeHtml(brokerInfo.displayName)}</div>
-          <p class="sub-note">${escapeHtml([brokerInfo.company, brokerInfo.phone, brokerInfo.licenseNumber].filter(Boolean).join(' · '))}</p>
-          ${brokerInfo.officeAddress ? `<p class="sub-note" style="margin-top:4px;">${escapeHtml(brokerInfo.officeAddress)}</p>` : ''}
+      <div class="kpi-box" style="display:flex;justify-content:space-between;align-items:center;border-top:4px solid #0F172A;">
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <div class="lbl">전담 매각자문 · 중개사무소 법정 표시사항</div>
+          <div class="val" style="font-size:26px;margin-bottom:4px;">${escapeHtml(brokerInfo.displayName)}</div>
+          <p class="sub-note" style="font-size:15px;color:#0F172A;">${escapeHtml(
+            [
+              brokerInfo.company ? `상호 ${brokerInfo.company}` : '',
+              brokerInfo.representativeName ? `대표자 ${brokerInfo.representativeName}` : '',
+              brokerInfo.licenseNumber ? `등록번호 ${brokerInfo.licenseNumber}` : '',
+              brokerInfo.phone ? `연락처 ${brokerInfo.phone}` : '',
+            ]
+              .filter(Boolean)
+              .join(' · '),
+          )}</p>
+          ${brokerInfo.officeAddress ? `<p class="sub-note" style="font-size:14px;">소재지 ${escapeHtml(brokerInfo.officeAddress)}</p>` : ''}
         </div>
         ${qrDataUri ? `<img src="${qrDataUri}" alt="모바일 IM QR" style="width:110px;height:110px;border-radius:8px;" />` : ''}
       </div>

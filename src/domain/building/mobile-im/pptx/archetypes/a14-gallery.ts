@@ -29,12 +29,14 @@ export function normalizeCaptionForCompare(s: string | undefined | null): string
   return String(s ?? '').replace(/[\d\s()（）\[\]{}·ㆍ.,:;!?/\\\-_~]+/g, '');
 }
 
-/** 캡션이 칩 라벨과 동일하거나 서로 포함 관계(정규화 기준)이면 중복 */
+/** 캡션이 칩 라벨과 동일하거나 라벨의 단순 부분 문자열(예: '외관' ⊂ '건물 외관')이면 중복.
+ *  단, 캡션이 라벨보다 구체적인 설명(예: '지하 자주식 주차장', '1층 로비·승강기 홀')을 담고 있으면 보존한다. */
 export function isCaptionRedundantWithLabel(caption: string | undefined | null, label: string | undefined | null): boolean {
   const nc = normalizeCaptionForCompare(caption);
   const nl = normalizeCaptionForCompare(label);
   if (!nc || !nl) return false;
-  return nc.includes(nl) || nl.includes(nc);
+  if (nc === nl) return true;
+  return nl.includes(nc);
 }
 
 /** 칩과 구분되는 실제 정보를 담은 캡션인지 */
@@ -226,35 +228,21 @@ export async function buildA14Gallery(input: ArchetypeInput): Promise<ArchetypeO
 
     const meta = matchedMetas[metaIdx] || {};
 
-    // D11a: 실제 캡션이 있으면 캡션만, 캡션이 없을 때만 칩(분류 라벨). 전 사진이 같은 분류면 칩 생략.
+    // 모든 사진 설명 위치를 하단 오버레이 바로 100% 일원화 (좌상단·좌하단 위치 파편화 원천 제거)
     const realCaption = hasRealCaption(meta.caption, meta.label);
-    const showChip = !!meta.label && !realCaption && !allSameCategory;
+    const bottomCaptionText = realCaption
+      ? String(meta.caption).trim()
+      : (!allSameCategory && meta.label ? String(meta.label).trim() : '');
 
-    // 3. 카테고리 배지 (실제 사진 좌상단 모서리에 정확히 부착)
-    if (showChip && meta.label) {
-      const badgeW = Math.min(Math.max(0.6, dw - 0.16), Math.max(0.9, meta.label.length * 0.14 + 0.25));
-      slide.addShape('rect', {
-        x: dx + 0.08, y: dy + 0.08, w: badgeW, h: 0.26,
-        fill: { color: '10161F', transparency: 20 },
-      });
-      slide.addText(meta.label, {
-        x: dx + 0.08, y: dy + 0.08, w: badgeW, h: 0.26,
-        fontFace: KR, fontSize: 9, color: 'FFFFFF', bold: true, // D30 m-4: 최소 캡션 9pt
-        align: 'center', valign: 'middle', margin: 0,
-      });
-    }
-
-    // 4. 캡션 바 (하단 오버레이) — 실제 사진 폭(dw)에 정렬 (세로형 사진 폭이 좁을 때 2줄 래핑 시 캡션 바 높이 자동 확장)
-    if (realCaption) {
-      const capText = String(meta.caption).trim();
+    if (bottomCaptionText) {
       const capTextW = Math.max(0.4, dw - 0.24);
       const estCharsPerLine = Math.max(4, Math.floor((capTextW * 72) / (9 * 1.05)));
-      const estLines = Math.ceil(capText.length / estCharsPerLine);
+      const estLines = Math.ceil(bottomCaptionText.length / estCharsPerLine);
       const captionH = estLines >= 2 ? 0.44 : 0.32;
       const safeCapText =
         estLines > 2
-          ? `${capText.slice(0, Math.max(4, estCharsPerLine * 2 - 2))}…`
-          : capText;
+          ? `${bottomCaptionText.slice(0, Math.max(4, estCharsPerLine * 2 - 2))}…`
+          : bottomCaptionText;
       slide.addShape('rect', {
         x: dx, y: dy + dh - captionH, w: dw, h: captionH,
         fill: { color: '000000', transparency: 40 },

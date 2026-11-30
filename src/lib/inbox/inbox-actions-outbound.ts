@@ -166,6 +166,7 @@ async function resolveBrokerMeta(supabase: ServiceSupabase, userId: string) {
   let brokerAddress = '';
   let brokerEmail = '';
   let brokerRegNumber = '';
+  let brokerRepresentativeName = '';
   let brokerSlug = '';
   let subscriptionInfo: { tier: 'free' | 'pro' | 'premium'; isPaid: boolean; status: string } = {
     tier: 'free',
@@ -195,12 +196,13 @@ async function resolveBrokerMeta(supabase: ServiceSupabase, userId: string) {
     try {
       const bpQ = looseDb
         .from('broker_profiles')
-        .select('office_address, office_reg_number, contact_email, slug');
+        .select('office_address, office_reg_number, representative_name, contact_email, slug');
       const bpEq = typeof bpQ.eq === 'function' ? bpQ.eq('user_id', userId) : bpQ;
       const bp = (await maybeSingleRow(bpEq)).data;
       if (bp) {
         if (bp.office_address) brokerAddress = String(bp.office_address).trim();
         if (bp.office_reg_number) brokerRegNumber = String(bp.office_reg_number).trim();
+        if (bp.representative_name) brokerRepresentativeName = String(bp.representative_name).trim();
         if (bp.contact_email) brokerEmail = String(bp.contact_email).trim();
         if (bp.slug) brokerSlug = String(bp.slug).trim();
         if (brokerName === '담당 중개인' && bp.display_name) brokerName = String(bp.display_name).trim() || brokerName;
@@ -211,7 +213,17 @@ async function resolveBrokerMeta(supabase: ServiceSupabase, userId: string) {
       // non-blocking
     }
   }
-  return { brokerName, brokerCompany, brokerPhone, brokerAddress, brokerEmail, brokerRegNumber, brokerSlug, subscriptionInfo };
+  return {
+    brokerName,
+    brokerCompany,
+    brokerPhone,
+    brokerAddress,
+    brokerEmail,
+    brokerRegNumber,
+    brokerRepresentativeName,
+    brokerSlug,
+    subscriptionInfo,
+  };
 }
 
 async function checkEmailDeliveryEligibility(params: {
@@ -788,7 +800,12 @@ export async function handleOutboundChannelAction(params: {
   if (action === 'prepare_copy_bundle') {
     const bundle = buildInboxCopyBundle({
       brokerName: brokerMeta.brokerName,
-      brokerPhone: brokerMeta.brokerPhone,
+      brokerPhone: publishGate.statutory.phone || brokerMeta.brokerPhone,
+      brokerCompany: publishGate.statutory.company || brokerMeta.brokerCompany,
+      brokerAddress: publishGate.statutory.officeAddress || brokerMeta.brokerAddress,
+      brokerRegNumber: publishGate.statutory.officeRegNumber || brokerMeta.brokerRegNumber,
+      representativeName:
+        publishGate.statutory.representativeName || brokerMeta.brokerRepresentativeName,
       clientName,
       buildingTitle,
       shareUrl: fullShareUrl,
@@ -851,10 +868,13 @@ export async function handleOutboundChannelAction(params: {
     const emailRes = await sendInboxClientEmail({
       toEmail: clientEmail,
       brokerName: brokerMeta.brokerName,
-      brokerCompany: brokerMeta.brokerCompany,
-      brokerPhone: brokerMeta.brokerPhone,
-      brokerAddress: brokerMeta.brokerAddress,
+      brokerCompany: publishGate.statutory.company || brokerMeta.brokerCompany,
+      brokerPhone: publishGate.statutory.phone || brokerMeta.brokerPhone,
+      brokerAddress: publishGate.statutory.officeAddress || brokerMeta.brokerAddress,
       brokerEmail: brokerMeta.brokerEmail,
+      brokerRegNumber: publishGate.statutory.officeRegNumber || brokerMeta.brokerRegNumber,
+      representativeName:
+        publishGate.statutory.representativeName || brokerMeta.brokerRepresentativeName,
       brokerId: brokerMeta.brokerSlug || userId,
       subscriberId: resolvedSubId,
       clientName,

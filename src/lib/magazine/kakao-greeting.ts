@@ -15,20 +15,24 @@ export interface BuildNewsletterKakaoGreetingParams {
 }
 
 function summarizeBriefingSnippet(rawBody?: string): string {
-  const cleaned = String(rawBody || "")
+  const lines = String(rawBody || "")
     .replace(/\r\n?/g, "\n")
     .split("\n")
     .map((line) => line.replace(/^[•·▪▸\-*#>\s]+/, "").trim())
-    .filter(Boolean)
-    .slice(0, 2)
-    .join(" ");
+    .filter(Boolean);
 
-  if (!cleaned) return "";
-  if (cleaned.length <= 90) return cleaned;
-  const cut = cleaned.slice(0, 89);
+  if (lines.length === 0) return "";
+  if (lines.length >= 2 && `${lines[0]} · ${lines[1]}`.length <= 92) {
+    return `${lines[0]} · ${lines[1]}`;
+  }
+  const first = lines[0];
+  if (first.length <= 90) return first;
+  const cut = first.slice(0, 88);
   const lastSpace = cut.lastIndexOf(" ");
-  const bounded = lastSpace >= 50 ? cut.slice(0, lastSpace) : cut;
-  return `${bounded.trimEnd()}…`;
+  const bounded = (lastSpace >= 50 ? cut.slice(0, lastSpace) : cut)
+    .replace(/(?:의|및|을|를|은|는|과|와|에서|으로)$/u, "")
+    .trimEnd();
+  return bounded;
 }
 
 export function buildNewsletterKakaoGreeting({

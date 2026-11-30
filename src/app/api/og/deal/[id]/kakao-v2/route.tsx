@@ -33,8 +33,19 @@ const QUADRANT_TEXT_BASE_STYLE = {
   letterSpacing: '-0.02em',
 };
 
+const QUADRANT_LABEL_STYLE = {
+  fontSize: '22px',
+  fontWeight: 700,
+  letterSpacing: '0.06em',
+  color: '#94A3B8',
+  marginBottom: '10px',
+};
+
 function getQuadrantFontSize(text: string, defaultSize: 64 | 68 = 64): string {
   const len = text.trim().length;
+  if (len > 18) return '38px';
+  if (len > 14) return '42px';
+  if (len > 12) return '46px';
   if (len > 10) return '52px';
   if (len > 7) return '58px';
   return `${defaultSize}px`;
@@ -558,6 +569,7 @@ export async function GET(
           flexDirection: 'column',
           backgroundColor: '#0F172A',
           backgroundImage: 'radial-gradient(circle at 20% 20%, #1E293B 0%, #0F172A 100%)',
+          borderTop: '6px solid #FBBF24',
           color: '#FFFFFF',
           fontFamily: '"Noto Sans KR", sans-serif',
         }}
@@ -568,7 +580,7 @@ export async function GET(
             display: 'flex',
             flex: 1,
             width: '100%',
-            borderBottom: '3px solid rgba(148, 163, 184, 0.28)',
+            borderBottom: '3px solid rgba(148, 163, 184, 0.34)',
           }}
         >
           {/* Quadrant 1: 권역 */}
@@ -576,14 +588,16 @@ export async function GET(
             style={{
               flex: 1,
               display: 'flex',
+              flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'center',
-              padding: '24px 36px',
-              borderRight: '3px solid rgba(148, 163, 184, 0.28)',
+              padding: '22px 36px',
+              borderRight: '3px solid rgba(148, 163, 184, 0.34)',
               textAlign: 'center',
               overflow: 'hidden',
             }}
           >
+            <span style={QUADRANT_LABEL_STYLE}>지역</span>
             <span
               style={{
                 ...QUADRANT_TEXT_BASE_STYLE,
@@ -600,13 +614,15 @@ export async function GET(
             style={{
               flex: 1,
               display: 'flex',
+              flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'center',
-              padding: '24px 36px',
+              padding: '22px 36px',
               textAlign: 'center',
               overflow: 'hidden',
             }}
           >
+            <span style={{ ...QUADRANT_LABEL_STYLE, color: '#7DD3FC' }}>용도</span>
             <span
               style={{
                 ...QUADRANT_TEXT_BASE_STYLE,
@@ -632,18 +648,21 @@ export async function GET(
             style={{
               flex: 1,
               display: 'flex',
+              flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'center',
-              padding: '24px 36px',
-              borderRight: '3px solid rgba(148, 163, 184, 0.28)',
+              padding: '22px 36px',
+              borderRight: '3px solid rgba(148, 163, 184, 0.34)',
               textAlign: 'center',
               overflow: 'hidden',
             }}
           >
+            <span style={QUADRANT_LABEL_STYLE}>규모</span>
             <span
               style={{
                 ...QUADRANT_TEXT_BASE_STYLE,
                 fontSize: getQuadrantFontSize(displayArea, 64),
+                fontVariantNumeric: 'tabular-nums',
                 color: '#E2E8F0',
               }}
             >
@@ -656,17 +675,20 @@ export async function GET(
             style={{
               flex: 1,
               display: 'flex',
+              flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'center',
-              padding: '24px 36px',
+              padding: '22px 36px',
               textAlign: 'center',
               overflow: 'hidden',
             }}
           >
+            <span style={{ ...QUADRANT_LABEL_STYLE, color: '#FDE68A' }}>희망 매매가 구간</span>
             <span
               style={{
                 ...QUADRANT_TEXT_BASE_STYLE,
                 fontSize: getQuadrantFontSize(displayPriceBand, 68),
+                fontVariantNumeric: 'tabular-nums',
                 color: '#FBBF24',
               }}
             >

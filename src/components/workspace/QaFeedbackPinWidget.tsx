@@ -874,7 +874,7 @@ export function QaFeedbackPinWidget({
                   setPanelOpen(false);
                   setMinimized(true);
                 }}
-                className="min-h-[44px] px-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[15px] font-bold cursor-pointer whitespace-nowrap"
+                className="min-h-[44px] px-2.5 rounded-xl border border-sky-300 bg-sky-100 hover:bg-sky-200 text-sky-900 text-[15px] font-bold cursor-pointer whitespace-nowrap"
               >
                 접기
               </button>
@@ -1274,11 +1274,11 @@ export function QaFeedbackPinWidget({
               }}
               aria-label="검수 핀 접기"
               style={{
-                backgroundColor: "#1E293B",
-                color: "#F8FAFC",
-                borderColor: "#475569",
+                backgroundColor: "#E0F2FE",
+                color: "#0C4A6E",
+                borderColor: "#7DD3FC",
               }}
-              className="min-h-[48px] px-3 rounded-full shadow-lg border text-[14px] font-bold cursor-pointer transition whitespace-nowrap"
+              className="min-h-[48px] px-3.5 rounded-full shadow-lg border-2 border-sky-300 bg-sky-100 hover:bg-sky-200 text-[14px] font-extrabold text-sky-950 cursor-pointer transition whitespace-nowrap"
             >
               접기
             </button>

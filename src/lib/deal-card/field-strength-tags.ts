@@ -15,33 +15,33 @@ export interface FieldStrengthTag {
 }
 
 const COMMON_FIELD_TAGS: readonly FieldStrengthTag[] = [
-  { id: 'ext_design', label: '디자인 우수한 외관', axis: 'exterior' },
-  { id: 'loc_corner', label: '코너 입지 가시성', axis: 'location' },
-  { id: 'land_south', label: '정방형 남향 토지', axis: 'exterior' },
-  { id: 'cond_remodel', label: '내부 최근 올수리', axis: 'condition' },
-  { id: 'cond_elev', label: '승강기 완비 건물', axis: 'condition' },
-  { id: 'cond_parking', label: '자주식 여유 주차', axis: 'condition' },
+  { id: 'ext_design', label: '전면 통창·석재 마감 외관', axis: 'exterior' },
+  { id: 'loc_corner', label: '코너 접면 전 층 가시성 확보', axis: 'location' },
+  { id: 'land_south', label: '정방형 남향 필지 설계 유리', axis: 'exterior' },
+  { id: 'cond_remodel', label: '내외관 리모델링 수선비 절감', axis: 'condition' },
+  { id: 'cond_elev', label: '승강기 운행 전 층 접근 편리', axis: 'condition' },
+  { id: 'cond_parking', label: '자주식 주차 공간 확보 건물', axis: 'condition' },
 ] as const;
 
 const POSTURE_FIELD_TAGS: Readonly<
   Record<DealCardPosture, readonly FieldStrengthTag[]>
 > = {
   income: [
-    { id: 'inc_subway', label: '역세권 도보 5분 내', axis: 'location' },
-    { id: 'inc_1f_retail', label: '1층 우량 근생 입점', axis: 'usage' },
-    { id: 'inc_full', label: '전 층 만실 안정 임차', axis: 'usage' },
+    { id: 'inc_subway', label: '역세권 도보권 상권 배후수요', axis: 'location' },
+    { id: 'inc_1f_retail', label: '1층 핵심 근생 장기 임차 중', axis: 'usage' },
+    { id: 'inc_full', label: '전 층 만실 안정적 월세 구조', axis: 'usage' },
     ...COMMON_FIELD_TAGS,
   ],
   owner_occupied: [
-    { id: 'own_movein', label: '전 층 즉시 입주 가능', axis: 'usage' },
-    { id: 'own_sign', label: '사옥 단독 간판 가능', axis: 'exterior' },
-    { id: 'own_road', label: '대로변 법인 접근성', axis: 'location' },
+    { id: 'own_movein', label: '희망 층 명도·즉시 입주 협의', axis: 'usage' },
+    { id: 'own_sign', label: '사옥 단독 명칭·간판 설치 가능', axis: 'exterior' },
+    { id: 'own_road', label: '대로변 가시성·방문 동선 편리', axis: 'location' },
     ...COMMON_FIELD_TAGS,
   ],
   value_add: [
-    { id: 'dev_road', label: '전면 도로폭 여유', axis: 'location' },
-    { id: 'dev_far', label: '신축 용적률 활용', axis: 'usage' },
-    { id: 'dev_evict', label: '명도 협의 완료', axis: 'usage' },
+    { id: 'dev_road', label: '전면 도로폭 확보 차량 진출입', axis: 'location' },
+    { id: 'dev_far', label: '잔여 용적률 활용 증축·신축', axis: 'usage' },
+    { id: 'dev_evict', label: '전 층 명도 일정 협의 수월', axis: 'usage' },
     ...COMMON_FIELD_TAGS,
   ],
 };

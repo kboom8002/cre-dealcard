@@ -897,6 +897,16 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
             fontSize: fitted.fontSize,
             bold,
             ...(isDiff ? { italic: true } : {}),
+            ...(isSummary
+              ? {
+                  border: [
+                    { type: 'solid' as const, color: C.ink, pt: 0.85 },
+                    { type: 'solid' as const, color: C.line, pt: 0.3 },
+                    { type: 'solid' as const, color: C.ink, pt: 0.6 },
+                    { type: 'solid' as const, color: C.line, pt: 0.3 },
+                  ],
+                }
+              : {}),
             align: isNumericRentRollHeader(HEADERS[cIdx]) ? 'right' : ((cIdx === 1 || HEADERS[cIdx] === RENTROLL_NOTE_HEADER) ? 'left' : 'center'),
             fontFace: KR,
             margin: cellMargin,

@@ -73,6 +73,9 @@ const nextConfig: NextConfig = {
     minimumCacheTTL: 3600,
     localPatterns: [
       {
+        pathname: "/api/public/map/**",
+      },
+      {
         pathname: "/api/public/map/static",
       },
       {

@@ -567,7 +567,7 @@ export class MobileImPptxRenderer {
 
       if (isBasicPreset) {
         const ssotCover = input.doc.body?.ssot_summary ?? {};
-        dataMap['cover'].address = ssotCover.address ?? input.doc.body?.resolved_address ?? '';
+        dataMap['cover'].address = dualAddrForDeck.singleLine || ssotCover.address || input.doc.body?.resolved_address || '';
         const manuallyOverriddenCover = Boolean(input.doc.body?.manual_cover_title || input.doc.body?.cover_title_override);
         if (!manuallyOverriddenCover && (!rawCoverTitle || /기타|매각|Basic IM|^$/i.test(rawCoverTitle) || !/\d+\s*(?:억|만)/.test(rawCoverTitle))) {
           const formattedTitle = formatBasicCoverTitle({

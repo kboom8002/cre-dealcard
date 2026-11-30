@@ -13,12 +13,14 @@ interface PhotoGalleryProps {
   photos?: MobileIMDocument["photos"];
   coordinates?: MobileIMDocument["coordinates"];
   blindName: string;
+  addressQuery?: string;
 }
 
 export function PhotoGallery({
   photos,
   coordinates,
   blindName,
+  addressQuery,
 }: PhotoGalleryProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const lightboxRef = useRef<HTMLDivElement>(null);
@@ -58,9 +60,37 @@ export function PhotoGallery({
     const el = scrollRef.current;
     const scrollLeft = el.scrollLeft;
     const itemWidth = el.offsetWidth * 0.85;
-    const idx = Math.round(scrollLeft / itemWidth);
+    const idx = Math.max(0, Math.min(sortedItems.length - 1, Math.round(scrollLeft / itemWidth)));
     setActiveIdx(idx);
-  }, []);
+  }, [sortedItems.length]);
+
+  const scrollToSlide = useCallback(
+    (targetIdx: number) => {
+      if (sortedItems.length <= 1) return;
+      const clamped =
+        targetIdx < 0
+          ? sortedItems.length - 1
+          : targetIdx >= sortedItems.length
+            ? 0
+            : targetIdx;
+      setActiveIdx(clamped);
+      const container = scrollRef.current;
+      if (!container) return;
+      const targetChild = container.children[clamped] as HTMLElement | undefined;
+      if (targetChild) {
+        const left = Math.max(
+          0,
+          targetChild.offsetLeft - (container.clientWidth - targetChild.clientWidth) / 2,
+        );
+        if (typeof container.scrollTo === "function") {
+          container.scrollTo({ left, behavior: "smooth" });
+        } else {
+          container.scrollLeft = left;
+        }
+      }
+    },
+    [sortedItems.length],
+  );
 
   const openLightbox = (idx: number) => {
     setLightboxIdx(idx);
@@ -164,103 +194,140 @@ export function PhotoGallery({
   return (
     <>
       <div className="mb-5">
-        {/* Horizontal scroll gallery */}
-        <div
-          ref={scrollRef}
-          onScroll={handleScroll}
-          className="flex gap-3 overflow-x-auto snap-x snap-mandatory scrollbar-hide pb-2"
-          style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
-        >
-          {sortedItems.map((item, i) => (
-            <div
-              key={i}
-              role={item.type !== "map" ? "button" : undefined}
-              tabIndex={item.type !== "map" ? 0 : undefined}
-              aria-label={
-                item.type !== "map" ? `${item.label || "매물 사진"} 크게 보기` : undefined
-              }
-              className={`relative shrink-0 ${
-                sortedItems.length === 1 ? "w-full" : "w-[88%] sm:w-[78%]"
-              } snap-center rounded-2xl overflow-hidden border border-neutral-800 bg-neutral-900 ${
-                item.type !== "map" ? "cursor-pointer" : ""
-              } shadow-lg`}
-              onClick={() => item.type !== "map" && openLightbox(i)}
-              onKeyDown={(e) => {
-                if (item.type === "map") return;
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  openLightbox(i);
-                }
-              }}
-            >
-              {/* Map embed or photo */}
-              {item.type === "map" && coordinates ? (
-                <div className="relative w-full aspect-[16/10] sm:aspect-[16/9] bg-neutral-800">
-                  <KakaoStaticMap
-                    lat={coordinates.lat}
-                    lng={coordinates.lng}
-                    name={blindName}
-                    mapUrl={item.url}
-                  />
-                </div>
-              ) : (
-                <div className="relative w-full aspect-[16/10] sm:aspect-[16/9] bg-neutral-800">
-                  <Image
-                    src={item.url}
-                    alt={item.label}
-                    fill
-                    className="object-cover"
-                    sizes="(max-width: 768px) 88vw, 78vw"
-                    loading="lazy"
-                  />
-                </div>
-              )}
-
-              {/* Type badge (top-left) */}
-              <div className="absolute top-3 left-3">
-                <span className="px-2 py-1 bg-black/60 backdrop-blur-sm text-white text-sm font-bold rounded-lg border border-white/10">
-                  {item.label}
-                </span>
-              </div>
-
-              {/* Counter (top-right) */}
-              <div className="absolute top-3 right-3">
-                <span className="px-2 py-1 bg-black/60 backdrop-blur-sm text-white text-sm font-medium rounded-lg border border-white/10">
-                  {i + 1} / {sortedItems.length}
-                </span>
-              </div>
-
-              {/* Caption overlay (bottom) */}
-              {item.caption && item.caption.trim() !== (item.label || "").trim() && (
-                <div className="absolute bottom-0 left-0 right-0 px-3 py-2.5 bg-gradient-to-t from-black/80 via-black/40 to-transparent">
-                  <p className="text-white text-sm leading-snug line-clamp-2">
-                    {item.caption}
-                  </p>
-                </div>
-              )}
-
-              {/* Overflow indicator on last item */}
-              {i === sortedItems.length - 1 && overflowCount > 0 && (
-                <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
-                  <span className="text-white text-lg font-bold">
-                    +{overflowCount}장 더보기
-                  </span>
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-
-        {/* Dot indicators */}
-        {sortedItems.length > 1 && (
-          <div className="flex justify-center gap-1.5 mt-2">
-            {sortedItems.map((_, i) => (
+        {/* Horizontal scroll gallery + Desktop Prev/Next Controls */}
+        <div className="relative group/gallery">
+          <div
+            ref={scrollRef}
+            onScroll={handleScroll}
+            className="flex gap-3 overflow-x-auto snap-x snap-mandatory scrollbar-hide pb-2"
+            style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
+          >
+            {sortedItems.map((item, i) => (
               <div
                 key={i}
-                className={`w-1.5 h-1.5 rounded-full transition-all duration-200 ${
-                  i === activeIdx ? "bg-primary w-4" : "bg-neutral-700"
-                }`}
-              />
+                role={item.type !== "map" ? "button" : undefined}
+                tabIndex={item.type !== "map" ? 0 : undefined}
+                aria-label={
+                  item.type !== "map" ? `${item.label || "매물 사진"} 크게 보기` : undefined
+                }
+                className={`relative shrink-0 ${
+                  sortedItems.length === 1 ? "w-full" : "w-[88%] sm:w-[78%]"
+                } snap-center rounded-2xl overflow-hidden border border-neutral-800 bg-neutral-900 ${
+                  item.type !== "map" ? "cursor-pointer" : ""
+                } shadow-lg`}
+                onClick={() => item.type !== "map" && openLightbox(i)}
+                onKeyDown={(e) => {
+                  if (item.type === "map") return;
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    openLightbox(i);
+                  }
+                }}
+              >
+                {/* Map embed or photo */}
+                {item.type === "map" && coordinates ? (
+                  <div className="relative w-full aspect-[16/10] sm:aspect-[16/9] bg-neutral-800">
+                    <KakaoStaticMap
+                      lat={coordinates.lat}
+                      lng={coordinates.lng}
+                      name={blindName}
+                      mapUrl={item.url}
+                      addressQuery={addressQuery}
+                    />
+                  </div>
+                ) : (
+                  <div className="relative w-full aspect-[16/10] sm:aspect-[16/9] bg-neutral-800">
+                    <Image
+                      src={item.url}
+                      alt={item.label}
+                      fill
+                      unoptimized={item.url.startsWith("/api/") || item.url.startsWith("data:")}
+                      className="object-cover"
+                      sizes="(max-width: 768px) 88vw, 78vw"
+                      loading="lazy"
+                    />
+                  </div>
+                )}
+
+                {/* Type badge (top-left) */}
+                <div className="absolute top-3 left-3">
+                  <span className="px-2 py-1 bg-black/60 backdrop-blur-sm text-white text-sm font-bold rounded-lg border border-white/10">
+                    {item.label}
+                  </span>
+                </div>
+
+                {/* Counter (top-right) */}
+                <div className="absolute top-3 right-3">
+                  <span className="px-2 py-1 bg-black/60 backdrop-blur-sm text-white text-sm font-medium rounded-lg border border-white/10 tabular-nums">
+                    {i + 1} / {sortedItems.length}
+                  </span>
+                </div>
+
+                {/* Caption overlay (bottom) */}
+                {item.caption && item.caption.trim() !== (item.label || "").trim() && (
+                  <div className="absolute bottom-0 left-0 right-0 px-3 py-2.5 bg-gradient-to-t from-black/80 via-black/40 to-transparent">
+                    <p className="text-white text-sm leading-snug line-clamp-2">
+                      {item.caption}
+                    </p>
+                  </div>
+                )}
+
+                {/* Overflow indicator on last item */}
+                {i === sortedItems.length - 1 && overflowCount > 0 && (
+                  <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+                    <span className="text-white text-lg font-bold">
+                      +{overflowCount}장 더보기
+                    </span>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {sortedItems.length > 1 && (
+            <>
+              <button
+                type="button"
+                data-testid="photo-gallery-prev-btn"
+                aria-label="이전 사진으로 이동"
+                onClick={() => scrollToSlide(activeIdx - 1)}
+                className="absolute left-2 top-1/2 -translate-y-1/2 z-20 min-h-11 min-w-11 w-11 h-11 rounded-full bg-slate-900/75 hover:bg-slate-900 text-white border border-white/25 shadow-lg flex items-center justify-center text-xl font-bold cursor-pointer transition"
+              >
+                ‹
+              </button>
+              <button
+                type="button"
+                data-testid="photo-gallery-next-btn"
+                aria-label="다음 사진으로 이동"
+                onClick={() => scrollToSlide(activeIdx + 1)}
+                className="absolute right-2 top-1/2 -translate-y-1/2 z-20 min-h-11 min-w-11 w-11 h-11 rounded-full bg-slate-900/75 hover:bg-slate-900 text-white border border-white/25 shadow-lg flex items-center justify-center text-xl font-bold cursor-pointer transition"
+              >
+                ›
+              </button>
+            </>
+          )}
+        </div>
+
+        {/* Clickable Dot indicators */}
+        {sortedItems.length > 1 && (
+          <div className="flex justify-center items-center gap-1 mt-1" role="tablist" aria-label="사진 순서 선택">
+            {sortedItems.map((item, i) => (
+              <button
+                key={i}
+                type="button"
+                role="tab"
+                aria-selected={i === activeIdx}
+                aria-label={`${i + 1}번째 ${item.type === "map" ? "위치 지도" : item.label || "사진"} 보기`}
+                data-testid={`photo-gallery-dot-${i}`}
+                onClick={() => scrollToSlide(i)}
+                className="min-h-11 min-w-7 flex items-center justify-center px-1 cursor-pointer"
+              >
+                <span
+                  className={`h-2 rounded-full transition-all duration-200 ${
+                    i === activeIdx ? "bg-[#1D4ED8] w-5" : "bg-slate-300 hover:bg-slate-400 w-2"
+                  }`}
+                />
+              </button>
             ))}
           </div>
         )}
@@ -338,6 +405,7 @@ export function PhotoGallery({
                     lat={coordinates.lat}
                     lng={coordinates.lng}
                     name={blindName}
+                    addressQuery={addressQuery}
                   />
                 </div>
               </div>
@@ -346,6 +414,10 @@ export function PhotoGallery({
                 src={sortedItems[lightboxIdx].url}
                 alt={sortedItems[lightboxIdx]?.label || ""}
                 fill
+                unoptimized={
+                  sortedItems[lightboxIdx].url.startsWith("/api/") ||
+                  sortedItems[lightboxIdx].url.startsWith("data:")
+                }
                 className="object-contain"
                 sizes="100vw"
                 priority

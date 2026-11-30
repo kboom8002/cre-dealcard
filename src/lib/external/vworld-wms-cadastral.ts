@@ -176,6 +176,7 @@ export async function fetchParcelPolygonByBox(
   lng: number,
   apiKey: string,
   radiusM = 20,
+  expectedPnu?: string,
 ): Promise<{ rings: Array<[number, number][]>; resolvedPnu: string | null } | null> {
   try {
     const dLat = radiusM / 111320;
@@ -219,12 +220,24 @@ export async function fetchParcelPolygonByBox(
 
     if (collectedFeatures.length === 0) return null;
 
-    // 도로('도')·하천('천') 등 비대지 지목 필지 제외
+    // 도로('도')·하천('천')·구거('구') 등 비대지 지목 필지는 절대 본건으로 하이라이트하지 않음
     const candidates = collectedFeatures.filter((f) => {
       const jibun = String(f?.properties?.jibun || '').trim();
       return !jibun || !NON_BUILDING_JIBUN_SUFFIX_RE.test(jibun);
     });
-    const pool = candidates.length > 0 ? candidates : collectedFeatures;
+    if (candidates.length === 0) return null;
+
+    // expectedPnu(19자리)가 제공된 경우 산여부+본번+부번(뒤 9자리)이 일치하는 필지만 허용 (타인 인접 필지 오인 원천 차단)
+    const cleanExpectedPnu = typeof expectedPnu === 'string' && /^\d{19}$/.test(expectedPnu.trim())
+      ? expectedPnu.trim()
+      : null;
+    const pool = cleanExpectedPnu
+      ? candidates.filter((f) => {
+          const fp = typeof f?.properties?.pnu === 'string' ? f.properties.pnu.trim() : '';
+          return /^\d{19}$/.test(fp) && fp.slice(10, 19) === cleanExpectedPnu.slice(10, 19);
+        })
+      : candidates;
+    if (pool.length === 0) return null;
 
     const targetMerc = toEpsg3857(lat, lng);
     let best: { rings: Array<[number, number][]>; resolvedPnu: string | null; dist: number; contains: boolean } | null = null;
@@ -390,16 +403,18 @@ export async function fetchCadastralMapImage(
       }
     }
 
-    // G-08 Self-Healing: PNU 조회 실패(폐지 지번/오매핑 PNU) 또는 취득 폴리곤이 실좌표에서 >250m 이탈 시 BOX 공간 폴백
+    // G-08 Self-Healing: PNU 조회 실패(법정동코드 개편 등) 시 동일 본번·부번 일치 조건으로 BOX 공간 폴백 시도.
+    // 정식 19자리 PNU로 이미 폴리곤(rings3857)을 취득했는데 입력 좌표만 개략치여서 괴리가 발생한 경우에는
+    // 검증된 PNU 폴리곤을 유지하고 마커 중심(center)을 실제 필지 중심으로 보정한다.
     const initialCentroid = rings3857.length > 0 ? ringsCentroid(rings3857) : null;
     const isCentroidOutlier = Boolean(
       initialCentroid && Math.hypot(initialCentroid.x - center.x, initialCentroid.y - center.y) > 250 * meterToUnit
     );
     if (rings3857.length === 0 || isCentroidOutlier) {
       if (isCentroidOutlier) {
-        log.warn('[vworld-wfs] PNU 폴리곤 중심이 입력 좌표와 250m 이상 괴리 — BOX 공간 폴백 시도');
+        log.warn('[vworld-wfs] PNU 폴리곤 중심이 입력 좌표와 250m 이상 괴리 — 동일 본번·부번 검증 BOX 폴백 확인');
       }
-      const boxFallback = await fetchParcelPolygonByBox(lat, lng, apiKey, 20);
+      const boxFallback = await fetchParcelPolygonByBox(lat, lng, apiKey, 25, allPnus[0]);
       if (boxFallback && boxFallback.rings.length > 0) {
         rings3857.length = 0;
         for (const ring of boxFallback.rings) {
@@ -413,6 +428,9 @@ export async function fetchCadastralMapImage(
           );
         }
         resolvedPnu = boxFallback.resolvedPnu;
+      } else if (isCentroidOutlier && initialCentroid) {
+        center.x = initialCentroid.x;
+        center.y = initialCentroid.y;
       }
     }
 

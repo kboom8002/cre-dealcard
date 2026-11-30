@@ -24,6 +24,16 @@ export async function checkAndSendIMViewAlert(
   input: IMViewAlertInput
 ): Promise<boolean> {
   try {
+    // 0. QA 검수 쇼룸 고정 UUID(5c0ca5e0-*) 및 qa=1 점검 세션에서는 실브로커 알림톡·SMS 발송 차단
+    if (
+      /^5c0ca5e0-/i.test(String(input.buildingId || '').trim()) ||
+      /[?&]qa=1(?:&|$)/i.test(String(input.referrer || '')) ||
+      /\/qa-(?:tester|broker|showcase)\b/i.test(String(input.referrer || ''))
+    ) {
+      log.info(`[IM View Alert] Suppressed live broker alert for QA/showcase session (${input.buildingId})`);
+      return false;
+    }
+
     // 1. 매물 소유 브로커 조회
     const { data: building, error: bError } = await supabase
       .from('building_ssot_lite')

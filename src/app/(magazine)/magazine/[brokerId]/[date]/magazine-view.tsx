@@ -192,11 +192,20 @@ export function MagazineView({
   //  섹션 렌더러 (제목 + 시장브리핑 + 이슈 + 매물 + 연락처 + 뉴스레터 신청)
   // ═══════════════════════════════════════════════════════════════════
 
+  const cadenceMastheadLabel =
+    editionKind === "daily"
+      ? "일간 데스크 브리프"
+      : editionKind === "monthly"
+      ? "월간 자산관리 리포트"
+      : editionKind === "special"
+      ? "정책·세무 스페셜 브리프"
+      : "주간 자산관리 레터";
+
   const renderAiBriefing = () => (
     <Section>
       <div
         data-testid="viewer-market-briefing"
-        className="overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+        className="overflow-hidden rounded-2xl border border-slate-300 border-t-[3px] border-t-[#0F172A] bg-white p-4 sm:p-5 shadow-xs break-keep [overflow-wrap:anywhere] tabular-nums"
       >
         <RichBriefing text={briefingText} />
       </div>
@@ -212,41 +221,46 @@ export function MagazineView({
   const renderFeaturedDeals = () => (
     <Section>
       <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center rounded-lg bg-amber-100 border border-amber-300 px-2.5 py-0.5 text-sm font-extrabold text-amber-950">
-              딜카드 추천 매물
-            </span>
-            {featuredDeals.length > 1 && (
-              <span
-                data-deals-counter=""
-                data-deals-total={featuredDeals.length}
-                className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-sm font-bold text-amber-900"
-              >
-                1 / {featuredDeals.length}
+        <div className="rounded-xl border border-amber-200 bg-amber-50/60 px-3.5 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center rounded-lg bg-[#0F172A] px-2.5 py-0.5 text-sm font-extrabold text-amber-300">
+                딜카드 추천 매물
               </span>
+              {featuredDeals.length > 1 && (
+                <span
+                  data-deals-counter=""
+                  data-deals-total={featuredDeals.length}
+                  className="rounded-full border border-amber-300 bg-white px-2.5 py-0.5 text-sm font-bold text-amber-950 tabular-nums"
+                >
+                  1 / {featuredDeals.length}
+                </span>
+              )}
+            </div>
+            {featuredDeals.length > 1 && (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  data-carousel-dir="prev"
+                  aria-label="이전 매물 보기"
+                  className="inline-flex h-11 min-h-11 min-w-11 items-center justify-center rounded-xl border border-amber-300 bg-white px-2.5 text-sm font-bold text-amber-950 hover:bg-amber-50"
+                >
+                  ◀ 이전
+                </button>
+                <button
+                  type="button"
+                  data-carousel-dir="next"
+                  aria-label="다음 매물 보기"
+                  className="inline-flex h-11 min-h-11 min-w-11 items-center justify-center rounded-xl border border-amber-300 bg-white px-2.5 text-sm font-bold text-amber-950 hover:bg-amber-50"
+                >
+                  다음 ▶
+                </button>
+              </div>
             )}
           </div>
-          {featuredDeals.length > 1 && (
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                data-carousel-dir="prev"
-                aria-label="이전 매물 보기"
-                className="inline-flex h-11 min-h-11 min-w-11 items-center justify-center rounded-xl border border-amber-300 bg-white px-2.5 text-sm font-bold text-amber-950 hover:bg-amber-50"
-              >
-                ◀ 이전
-              </button>
-              <button
-                type="button"
-                data-carousel-dir="next"
-                aria-label="다음 매물 보기"
-                className="inline-flex h-11 min-h-11 min-w-11 items-center justify-center rounded-xl border border-amber-300 bg-white px-2.5 text-sm font-bold text-amber-950 hover:bg-amber-50"
-              >
-                다음 ▶
-              </button>
-            </div>
-          )}
+          <p className="mt-1.5 text-sm font-medium text-slate-700 break-keep [overflow-wrap:anywhere]">
+            위 시장 흐름에 맞춰 공적장부와 임대 조건을 검증한 블라인드 선별 매물입니다.
+          </p>
         </div>
 
         <ul
@@ -359,12 +373,12 @@ export function MagazineView({
                       </span>
                     </div>
                     <div className="flex items-center justify-center border-r border-slate-400/25 px-3 py-2 text-center">
-                      <span className="line-clamp-2 text-base font-extrabold text-slate-200 leading-snug">
+                      <span className="line-clamp-2 text-base font-extrabold text-slate-200 leading-snug tabular-nums">
                         {quadArea}
                       </span>
                     </div>
                     <div className="flex items-center justify-center px-3 py-2 text-center">
-                      <span className="line-clamp-2 text-[17px] font-extrabold text-amber-400 leading-snug">
+                      <span className="line-clamp-2 text-[17px] font-extrabold text-amber-400 leading-snug tabular-nums">
                         {priceDisplay}
                       </span>
                     </div>
@@ -546,14 +560,14 @@ export function MagazineView({
       className="min-h-screen w-full bg-[#FAF9F5] text-slate-900"
       style={{ "--accent": accent, "--foreground": "#0F172A" } as React.CSSProperties}
     >
-      <Wrapper id={preview ? undefined : "magazine-main"} className="mx-auto max-w-[440px] px-4 pb-12">
+      <Wrapper id={preview ? undefined : "magazine-main"} className="mx-auto max-w-[440px] px-4 pb-12 break-keep [overflow-wrap:anywhere] tabular-nums">
 
-        {/* ── HERO / COVER (깔끔한 발행인 · 날짜 · 자연 줄바꿈 제목) ─────────────────── */}
+        {/* ── HERO / COVER (PB 웰스 레터 마스트헤드 · 발행주기 · 날짜 · 자연 줄바꿈 제목) ─────────────────── */}
         <header
           className={
             coverImageUrl
-              ? "relative mb-4 overflow-hidden rounded-2xl bg-slate-900 px-4 pb-5 pt-8 text-white"
-              : "relative overflow-hidden bg-[#FAF9F5] px-1 pb-5 pt-8 text-slate-900"
+              ? "relative mb-5 overflow-hidden rounded-2xl bg-slate-900 px-4 pb-5 pt-7 text-white"
+              : "relative mb-4 overflow-hidden border-b-2 border-[#0F172A] bg-[#FAF9F5] px-1 pb-5 pt-7 text-slate-900"
           }
           data-section-id="cover"
         >
@@ -562,59 +576,75 @@ export function MagazineView({
               {/* 표지는 첫 화면(LCP) — 우선 로드, 크기 명시로 레이아웃 이동 방지. 임의 외부 URL 이라 next/image 대신 <img>. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={coverImageUrl} alt="" width={440} height={320} decoding="async" fetchPriority="high" className="absolute inset-0 h-full w-full object-cover" />
-              <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(15,23,42,0.78) 0%, rgba(15,23,42,0.92) 100%)" }} />
+              <div className="absolute inset-0 bg-slate-950/85" />
             </>
           )}
 
-          {/* Broker row */}
-          <div className="relative mb-5 flex items-center gap-2.5">
-            <InitialAvatar name={brokerName} size={40} decorative />
-            <div>
-              <p className={coverImageUrl ? "text-sm font-bold text-white" : "text-sm font-bold text-slate-900"}>
-                {brokerName}
-              </p>
-              {broker.company && (
-                <p className={coverImageUrl ? "text-sm text-slate-200" : "text-sm text-slate-700"}>
-                  {broker.company}
-                </p>
-              )}
-            </div>
-          </div>
-
-          {/* Date + Clean Break-Keep Title */}
-          <div className="relative">
-            <p
+          {/* Editorial Masthead Bar */}
+          <div className="relative mb-3.5 flex flex-wrap items-center justify-between gap-2 border-b border-slate-300/70 pb-2.5">
+            <span
               className={
                 coverImageUrl
-                  ? "mb-1.5 flex flex-wrap items-center gap-2 text-sm text-slate-200"
-                  : "mb-1.5 flex flex-wrap items-center gap-2 text-sm text-slate-700"
+                  ? "inline-flex items-center rounded-md bg-white/15 px-2.5 py-0.5 text-sm font-extrabold text-amber-300"
+                  : "inline-flex items-center rounded-md bg-[#0F172A] px-2.5 py-0.5 text-sm font-extrabold text-white"
               }
             >
-              <time dateTime={date}>{dateLabel}</time>
-              {showMarketTempBadge && (
+              {cadenceMastheadLabel}
+            </span>
+            <time
+              dateTime={date}
+              className={
+                coverImageUrl
+                  ? "text-sm font-semibold text-slate-200 tabular-nums"
+                  : "text-sm font-semibold text-slate-700 tabular-nums"
+              }
+            >
+              {dateLabel}
+            </time>
+          </div>
+
+          {/* Clean Break-Keep Title + Market Stance */}
+          <div className="relative">
+            {showMarketTempBadge && (
+              <p className="mb-2 flex flex-wrap items-center gap-2 text-sm">
                 <span
                   data-testid="viewer-market-temp-badge"
                   className={
                     coverImageUrl
                       ? "inline-flex items-center rounded-full border border-white/25 bg-white/15 px-2.5 py-0.5 text-sm font-bold text-white"
-                      : "inline-flex items-center rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-sm font-bold text-slate-800"
+                      : "inline-flex items-center rounded-full border border-slate-300 bg-white px-2.5 py-0.5 text-sm font-bold text-slate-800"
                   }
                 >
                   시장 분위기: {rawMarketTemp}
                 </span>
-              )}
-            </p>
+              </p>
+            )}
             <h1
               data-single-line-title="true"
               title={title}
               className={
                 coverImageUrl
-                  ? "mb-1.5 break-keep text-xl sm:text-2xl font-extrabold leading-snug tracking-tight text-white"
-                  : "mb-1.5 break-keep text-xl sm:text-2xl font-extrabold leading-snug tracking-tight text-slate-900"
+                  ? "mb-4 break-keep [overflow-wrap:anywhere] tabular-nums text-xl sm:text-2xl font-extrabold leading-snug tracking-tight text-white"
+                  : "mb-4 break-keep [overflow-wrap:anywhere] tabular-nums text-xl sm:text-2xl font-extrabold leading-snug tracking-tight text-[#0F172A]"
               }
             >
               {title}
             </h1>
+          </div>
+
+          {/* Advisor Byline Row */}
+          <div className="relative flex items-center gap-2.5 pt-1">
+            <InitialAvatar name={brokerName} size={40} decorative />
+            <div>
+              <p className={coverImageUrl ? "text-sm font-extrabold text-white" : "text-sm font-extrabold text-[#0F172A]"}>
+                {brokerName}
+              </p>
+              {broker.company && (
+                <p className={coverImageUrl ? "text-sm text-slate-200" : "text-sm font-medium text-slate-700"}>
+                  {broker.company}
+                </p>
+              )}
+            </div>
           </div>
         </header>
 

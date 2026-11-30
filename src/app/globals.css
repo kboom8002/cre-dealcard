@@ -1154,24 +1154,26 @@
     0 1px 2px 0 rgba(15, 23, 42, 0.04);
 }
 
-.ios-segmented-track {
-  background-color: rgba(118, 118, 128, 0.11);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(255, 255, 255, 0.65);
-  border-radius: 12px !important;
-  padding: 3px !important;
-  overflow: hidden;
-  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05);
-}
+@layer components {
+  .ios-segmented-track {
+    background-color: rgba(118, 118, 128, 0.11);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, 0.65);
+    border-radius: 12px !important;
+    padding: 3px !important;
+    overflow: hidden;
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05);
+  }
 
-.ios-segmented-pill {
-  background-color: #FFFFFF;
-  border-radius: 9px !important;
-  box-shadow:
-    inset 0 0.5px 0 0 rgba(255, 255, 255, 1),
-    0 3px 8px 0 rgba(15, 23, 42, 0.12),
-    0 1px 1px 0 rgba(15, 23, 42, 0.04);
+  .ios-segmented-pill {
+    background-color: #FFFFFF;
+    border-radius: 9px !important;
+    box-shadow:
+      inset 0 0.5px 0 0 rgba(255, 255, 255, 1),
+      0 3px 8px 0 rgba(15, 23, 42, 0.12),
+      0 1px 1px 0 rgba(15, 23, 42, 0.04);
+  }
 }
 
 /* 10. Senior Typography Scaling & Touch Targets (WP-P2-01 & Wave 5 WP-15) */

@@ -674,9 +674,8 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
           (_m, yy, mm) => `'${yy}.${String(mm).padStart(2, '0')}`,
         );
       }
-      const compactVal =
-        valText.length > 48 ? `${valText.slice(0, 47).trimEnd()}…` : valText;
-      const valueFontSize = compactVal.length > 33 ? 8.0 : 8.5;
+      const compactVal = valText;
+      const valueFontSize = compactVal.length > 44 ? 7.5 : compactVal.length > 33 ? 8.0 : 8.5;
       return [
         {
           text: String(label),
@@ -720,14 +719,14 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
   // ─────────────────────────────────────────────────────────────
   // 좌측 중단: ■ 토지이용계획 (토지이용계획확인원 2~3행 양식)
   // ─────────────────────────────────────────────────────────────
-  const section2Y = 3.24;
+  const section2Y = 3.06;
   L.sub(s, leftX, section2Y, leftW, '■ 토지이용계획');
 
   const confirm: LandUseRegulationSummary =
     d.landUseConfirm || synthesizeLandUseConfirmFromSnapshot(d.enrichment, d.ssot, d.pnu);
 
   const hasMultiParcelTable = Array.isArray(d.parcelRows) && d.parcelRows.length >= 2;
-  const planTableY = 3.56;
+  const planTableY = 3.38;
   const maxPlanBottomY = hasMultiParcelTable ? 5.18 : 6.26;
   const availPlanH = maxPlanBottomY - planTableY;
 
@@ -1111,6 +1110,8 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
         bold: true,
         color: C.ink2,
         valign: 'middle',
+        shrinkText: true,
+        wrap: false,
         margin: 0,
       });
       curX += swatchW + labelW + 0.18;

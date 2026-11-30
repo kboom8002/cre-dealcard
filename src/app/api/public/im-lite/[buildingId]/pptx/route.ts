@@ -545,24 +545,47 @@ export async function GET(
   let resolvedPnu = String(doc.body?.ssot_summary?.pnu || doc.body?.pnu || buildingRow?.pnu || '').trim() || null;
 
   const isDangsanAddr = /당산|양평/.test(rawAddr);
+  const isExactDangsan1147Addr = /(당산동5가\s*11-47|영신로\s*259)/.test(rawAddr);
   const isDangsanCoord =
     coordLat != null &&
     coordLng != null &&
     Math.abs(coordLat - 37.5342) < 0.0005 &&
     Math.abs(coordLng - 126.9022) < 0.0005;
+  const isDrifted4DecSeedCoord =
+    coordLat != null &&
+    coordLng != null &&
+    ((isExactDangsan1147Addr &&
+      Math.abs(coordLat - 37.5342) < 0.00005 &&
+      Math.abs(coordLng - 126.9022) < 0.00005) ||
+      (/서초동\s*1364-28/.test(rawAddr) &&
+        Math.abs(coordLat - 37.4836) < 0.0005 &&
+        Math.abs(coordLng - 127.0357) < 0.0005) ||
+      (/보정동\s*1208-4/.test(rawAddr) &&
+        Math.abs(coordLat - 37.3228) < 0.0005 &&
+        Math.abs(coordLng - 127.1107) < 0.0005));
   const isDangsanPnu = resolvedPnu === '1156011500100110047';
-  if (!isDangsanAddr && (isDangsanCoord || isDangsanPnu)) {
+  if ((!isDangsanAddr && (isDangsanCoord || isDangsanPnu)) || isDrifted4DecSeedCoord) {
     coordLat = null;
     coordLng = null;
-    resolvedPnu = null;
+    if (!isDangsanAddr) {
+      resolvedPnu = null;
+      if (doc.body?.pnu === '1156011500100110047') delete doc.body.pnu;
+      if (doc.body?.ssot_summary?.pnu === '1156011500100110047') delete doc.body.ssot_summary.pnu;
+    }
     if (doc.body?.coordinates) delete doc.body.coordinates;
     if (doc.body?.ssot_summary?.coordinates) delete doc.body.ssot_summary.coordinates;
-    if (doc.body?.pnu === '1156011500100110047') delete doc.body.pnu;
-    if (doc.body?.ssot_summary?.pnu === '1156011500100110047') delete doc.body.ssot_summary.pnu;
     if (doc.body?.enrichment?.cadastralMapImage) delete doc.body.enrichment.cadastralMapImage;
   }
 
-  if ((!coordLat || !coordLng) && rawAddr) {
+  let existingRoadAddr = String(
+    doc.body?.ssot_summary?.road_address || buildingRow?.road_address || ''
+  ).trim();
+  let existingJibunAddr = String(
+    doc.body?.ssot_summary?.jibun_address || buildingRow?.jibun_address || ''
+  ).trim();
+  const hasValidRoadAddr = /[가-힣0-9]+(?:로|길)\s+\d+/.test(existingRoadAddr);
+
+  if ((!coordLat || !coordLng || !hasValidRoadAddr) && rawAddr) {
     try {
       const { resolveAddress } = await import('@/lib/external/address-resolver');
       const geoRes = await Promise.race([
@@ -570,12 +593,18 @@ export async function GET(
         new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500)),
       ]);
       if (geoRes) {
-        if (geoRes.lat && geoRes.lng) {
+        if ((!coordLat || !coordLng) && geoRes.lat && geoRes.lng) {
           coordLat = geoRes.lat;
           coordLng = geoRes.lng;
         }
         if (!resolvedPnu && geoRes.pnu) {
           resolvedPnu = geoRes.pnu;
+        }
+        if (!hasValidRoadAddr && geoRes.roadAddress) {
+          existingRoadAddr = geoRes.roadAddress;
+        }
+        if (!existingJibunAddr && geoRes.jibunAddress) {
+          existingJibunAddr = geoRes.jibunAddress;
         }
       }
     } catch {
@@ -593,6 +622,16 @@ export async function GET(
     doc.body.pnu = resolvedPnu;
     if (doc.body.ssot_summary && typeof doc.body.ssot_summary === 'object') {
       doc.body.ssot_summary.pnu = resolvedPnu;
+    }
+  }
+  if (existingRoadAddr && /[가-힣0-9]+(?:로|길)\s+\d+/.test(existingRoadAddr)) {
+    if (doc.body.ssot_summary && typeof doc.body.ssot_summary === 'object') {
+      doc.body.ssot_summary.road_address = existingRoadAddr;
+    }
+  }
+  if (existingJibunAddr) {
+    if (doc.body.ssot_summary && typeof doc.body.ssot_summary === 'object' && !doc.body.ssot_summary.jibun_address) {
+      doc.body.ssot_summary.jibun_address = existingJibunAddr;
     }
   }
 

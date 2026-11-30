@@ -27,7 +27,12 @@ export const ACCENT: Record<string, string> = {
 
 export function clip(s: string, max: number): string {
   const chars = Array.from(s);
-  return chars.length <= max ? s : `${chars.slice(0, max - 1).join('').trimEnd()}…`;
+  if (chars.length <= max) return s;
+  const rawSlice = chars.slice(0, max - 1).join('').trimEnd();
+  const lastSpace = rawSlice.lastIndexOf(' ');
+  const bounded = lastSpace >= Math.floor(max * 0.65) ? rawSlice.slice(0, lastSpace).trimEnd() : rawSlice;
+  const cleanTail = bounded.replace(/[·,:：/-]+$/u, '').trimEnd();
+  return `${cleanTail}…`;
 }
 
 const FONT_FAMILY = '"Noto Sans KR", "Geist", sans-serif';
@@ -40,7 +45,7 @@ function BrandMark({ size }: { size: number }) {
         width: `${size}px`,
         height: `${size}px`,
         borderRadius: `${Math.round(size / 5)}px`,
-        background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
+        background: 'linear-gradient(135deg, #FBBF24, #D97706)',
       }}
     />
   );
@@ -128,8 +133,9 @@ function BrokerFooter({
             width: `${Math.round(72 * scale)}px`,
             height: `${Math.round(72 * scale)}px`,
             borderRadius: '50%',
-            background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
-            color: '#fff',
+            background: '#1E293B',
+            border: '3px solid #FBBF24',
+            color: '#FFFFFF',
             fontSize: `${Math.max(30, Math.round(32 * scale))}px`,
             fontWeight: 900,
           }}
@@ -141,12 +147,12 @@ function BrokerFooter({
             <div style={{ display: 'flex', alignItems: 'baseline', gap: '14px' }}>
               {name ? <span style={{ fontSize: `${nameSize}px`, fontWeight: 900, color: '#ffffff' }}>{name}</span> : null}
               {company ? (
-                <span style={{ fontSize: `${subSize}px`, color: '#e2e8f0', fontWeight: 600 }}>{company}</span>
+                <span style={{ fontSize: `${subSize}px`, color: '#cbd5e1', fontWeight: 600 }}>{company}</span>
               ) : null}
             </div>
           ) : null}
           {phone ? (
-            <span style={{ fontSize: `${subSize}px`, color: '#c7d2fe', fontWeight: 700 }}>{phone}</span>
+            <span style={{ fontSize: `${subSize}px`, color: '#FBBF24', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{phone}</span>
           ) : null}
         </div>
       </div>
@@ -243,8 +249,8 @@ function PageBg({ children, width, height, vertical }: { children: React.ReactNo
         position: 'relative',
         overflow: 'hidden',
         background: vertical
-          ? 'linear-gradient(180deg, #090a10 0%, #0f121d 50%, #06070b 100%)'
-          : 'linear-gradient(135deg, #0f111a 0%, #060810 100%)',
+          ? 'linear-gradient(180deg, #0F172A 0%, #1E293B 50%, #090D16 100%)'
+          : 'linear-gradient(135deg, #0F172A 0%, #090D16 100%)',
         fontFamily: FONT_FAMILY,
         color: '#ffffff',
       }}
@@ -253,11 +259,22 @@ function PageBg({ children, width, height, vertical }: { children: React.ReactNo
         style={{
           display: 'flex',
           position: 'absolute',
+          top: '0px',
+          left: '0px',
+          width: `${width}px`,
+          height: '6px',
+          background: 'linear-gradient(90deg, #FBBF24 0%, #93C5FD 100%)',
+        }}
+      />
+      <div
+        style={{
+          display: 'flex',
+          position: 'absolute',
           top: '-120px',
           left: '15%',
           width: '700px',
           height: '500px',
-          background: 'radial-gradient(ellipse, rgba(99,102,241,0.22), transparent 70%)',
+          background: 'radial-gradient(ellipse, rgba(251,191,36,0.12), transparent 70%)',
         }}
       />
       {children}
@@ -306,19 +323,45 @@ export function NeutralImage({ width, height }: { width: number; height: number 
 }
 
 export function OgImage({ m, t, width, height }: { m: ImageModel; t: Translate; width: number; height: number }) {
-  const headline = clip(t(m.headline, 'CRE Market Briefing'), 58);
+  const headline = clip(t(m.headline, 'CRE Market Briefing'), 56);
   const headlineFontSize = headline.length > 32 ? '50px' : '60px';
+  const rawCadence = m.cadence as string | undefined;
+  const cadenceLabelKo =
+    rawCadence === 'daily'
+      ? '일간 브리핑'
+      : rawCadence === 'monthly'
+        ? '월간 브리핑'
+        : rawCadence === 'special'
+          ? '호외 브리핑'
+          : '주간 브리핑';
+  const cadenceBadge = t(cadenceLabelKo, 'BRIEFING');
   return (
     <PageBg width={width} height={height}>
       <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', flex: 1, padding: '48px 60px' }}>
         {/* 1. 매거진 헤더 (카카오 링크 영역 날짜·도메인 중복 방지) */}
-        <div style={{ display: 'flex', justifyContent: 'flex-start', alignItems: 'center' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <BrandMark size={20} />
-            <span style={{ color: '#E2E8F0', fontSize: '30px', fontWeight: 800, letterSpacing: '1.5px' }}>
+            <span style={{ color: '#F8FAFC', fontSize: '30px', fontWeight: 800, letterSpacing: '1.5px' }}>
               {t('CRE 매거진', 'CRE MAGAZINE')}
             </span>
           </div>
+          {cadenceBadge ? (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                padding: '8px 20px',
+                borderRadius: '999px',
+                background: 'rgba(251,191,36,0.14)',
+                border: '1px solid rgba(251,191,36,0.45)',
+              }}
+            >
+              <span style={{ color: '#FBBF24', fontSize: '24px', fontWeight: 800 }}>
+                {cadenceBadge}
+              </span>
+            </div>
+          ) : null}
         </div>
 
         {/* 2. 대형 2줄 타이틀 (복잡한 배지·통계 제거) */}

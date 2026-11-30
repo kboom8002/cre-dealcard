@@ -32,8 +32,8 @@ export function briefingParaToSafeHtml(para: string): string {
   return escapeHtml(para)
     .replace(/\*\*(.*?)\*\*/g, '<strong class="text-slate-900 font-bold">$1</strong>')
     .replace(/「(.*?)」/g, '<strong class="text-slate-900 font-bold">「$1」</strong>')
-    .replace(/(\d[\d,.]+%)/g, '<span class="text-indigo-800 font-bold font-mono">$1</span>')
-    .replace(/(\d[\d,.]+억)/g, '<span class="text-emerald-800 font-bold">$1</span>');
+    .replace(/(\d[\d,.]*\s*(?:%p|%))/g, '<span class="text-indigo-900 font-extrabold tabular-nums">$1</span>')
+    .replace(/(\d[\d,.]*\s*(?:억(?:\s*[\d,]+\s*만)?|만\s*원))/g, '<span class="text-emerald-900 font-extrabold tabular-nums">$1</span>');
 }
 
 /** 브리핑/테마 본문. 독자 본문 16px(text-reader). 뷸렛(`• `) 개조식은 `<ul><li>` 목록으로 렌더하며, 강조 span 은 이스케이프 후 고정 태그로만 만든다. */
@@ -45,18 +45,18 @@ export function RichBriefing({ text }: { text: string }) {
     return (
       <ul
         data-testid="viewer-market-briefing-bullets"
-        className="list-none m-0 p-0 space-y-2.5"
+        className="list-none m-0 p-0 space-y-2.5 tabular-nums"
       >
         {parsedBullets.items.map((item, i) => (
           <li
             key={i}
-            className="flex items-start gap-2 text-reader leading-relaxed text-slate-800"
+            className="flex items-start gap-2.5 text-reader leading-relaxed text-slate-800 break-keep [overflow-wrap:anywhere] tabular-nums"
           >
-            <span aria-hidden="true" className="font-extrabold text-[#1D4ED8] shrink-0">
+            <span aria-hidden="true" className="font-extrabold text-[#0F172A] shrink-0">
               •
             </span>
             <span
-              className="break-keep"
+              className="break-keep [overflow-wrap:anywhere] tabular-nums"
               dangerouslySetInnerHTML={{ __html: briefingParaToSafeHtml(item) }}
             />
           </li>
@@ -66,14 +66,16 @@ export function RichBriefing({ text }: { text: string }) {
   }
   const paras = cleaned.split(/\n{1,2}/).filter(Boolean);
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 tabular-nums">
       {paras.map((para, i) => {
         const isHeading =
           /^■\s+/.test(para.trim()) ||
           /^[\u{1F300}-\u{1FFFF}\u{2600}-\u{27FF}]/u.test(para) ||
           /^\*\*.*\*\*$/.test(para.trim());
         const html = briefingParaToSafeHtml(para);
-        const cls = isHeading ? "pt-1 text-title font-extrabold leading-snug text-slate-900" : "text-reader leading-relaxed text-slate-800";
+        const cls = isHeading
+          ? "pt-1 text-title font-extrabold leading-snug text-slate-900 break-keep [overflow-wrap:anywhere] tabular-nums"
+          : "text-reader leading-relaxed text-slate-800 break-keep [overflow-wrap:anywhere] tabular-nums";
         // html 은 escapeHtml 로 전체 이스케이프된 뒤 고정 strong/span 태그만 삽입됨
         return <p key={i} className={cls} dangerouslySetInnerHTML={{ __html: html }} />;
       })}

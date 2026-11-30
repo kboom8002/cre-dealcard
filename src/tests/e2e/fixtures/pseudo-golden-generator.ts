@@ -575,7 +575,7 @@ export function buildPseudoGoldenScenarios(): PseudoGoldenScenario[] {
       pnu: '1156011500100110047',
       posture: 'income',
       buildingName: '당산 코너 메디컬빌딩',
-      coordinates: { lat: 37.5342, lng: 126.9022 },
+      coordinates: { lat: 37.530533, lng: 126.904339 },
       bottomSheet: r1BottomSheet,
       photos: r1Photos,
       ssotExtra: {
@@ -636,7 +636,7 @@ export function buildPseudoGoldenScenarios(): PseudoGoldenScenario[] {
       pnu: '1156011500100110047',
       posture: 'income',
       buildingName: '당산 밸류업 메디컬타워',
-      coordinates: { lat: 37.5342, lng: 126.9022 },
+      coordinates: { lat: 37.530533, lng: 126.904339 },
       bottomSheet: r3BottomSheet,
       photos: r3Photos,
       ssotExtra: {
@@ -674,7 +674,7 @@ export function buildPseudoGoldenScenarios(): PseudoGoldenScenario[] {
       pnu: '1156011500100110047',
       posture: 'income',
       buildingName: '당산 참좋은 메디컬센터',
-      coordinates: { lat: 37.5342, lng: 126.9022 },
+      coordinates: { lat: 37.530533, lng: 126.904339 },
       bottomSheet: r4BottomSheet,
       photos: r4Photos,
       ssotExtra: {
@@ -710,7 +710,7 @@ export function buildPseudoGoldenScenarios(): PseudoGoldenScenario[] {
       pnu: '1165010800113640028',
       posture: 'income',
       buildingName: '서초 남부순환로 프라임빌딩',
-      coordinates: { lat: 37.4836, lng: 127.0357 },
+      coordinates: { lat: 37.485665, lng: 127.030521 },
       bottomSheet: r5BottomSheet,
       photos: r5Photos,
       ssotExtra: {
@@ -718,7 +718,7 @@ export function buildPseudoGoldenScenarios(): PseudoGoldenScenario[] {
         far_pct: 296.6,
         arch_area_sqm: 285.5,
         structure: '철근콘크리트구조',
-        road_condition: '남부순환로347길 코너 접면',
+        road_condition: '서운로6길 코너 접면',
       },
       docBodyExtra: {
         rent_roll_meta: {
@@ -747,7 +747,7 @@ export function buildPseudoGoldenScenarios(): PseudoGoldenScenario[] {
       pnu: '1165010800113640028',
       posture: 'owner_occupied',
       buildingName: '서초 단독 사옥 타워',
-      coordinates: { lat: 37.4836, lng: 127.0357 },
+      coordinates: { lat: 37.485665, lng: 127.030521 },
       bottomSheet: r6BottomSheet,
       photos: r6Photos,
       ssotExtra: {
@@ -755,7 +755,7 @@ export function buildPseudoGoldenScenarios(): PseudoGoldenScenario[] {
         far_pct: 296.6,
         arch_area_sqm: 285.5,
         structure: '철근콘크리트구조',
-        road_condition: '남부순환로347길 코너 접면',
+        road_condition: '서운로6길 코너 접면',
       },
       docBodyExtra: {
         broker_extras: {
@@ -788,7 +788,7 @@ export function buildPseudoGoldenScenarios(): PseudoGoldenScenario[] {
       pnu: '1156011500100110047',
       posture: 'income',
       buildingName: '당산 전세복합 메디컬빌딩',
-      coordinates: { lat: 37.5342, lng: 126.9022 },
+      coordinates: { lat: 37.530533, lng: 126.904339 },
       bottomSheet: r7BottomSheet,
       photos: [],
       ssotExtra: {
@@ -818,7 +818,7 @@ export function buildPseudoGoldenScenarios(): PseudoGoldenScenario[] {
       pnu: '1165010800113640028',
       posture: 'income',
       buildingName: '서초 시그니처 타워',
-      coordinates: { lat: 37.4836, lng: 127.0357 },
+      coordinates: { lat: 37.485665, lng: 127.030521 },
       bottomSheet: r5BottomSheet,
       photos: r8Photos,
       ssotExtra: {
@@ -826,7 +826,7 @@ export function buildPseudoGoldenScenarios(): PseudoGoldenScenario[] {
         far_pct: 296.6,
         arch_area_sqm: 285.5,
         structure: '철근콘크리트구조',
-        road_condition: '남부순환로347길 코너 접면',
+        road_condition: '서운로6길 코너 접면',
       },
       oracle: computeOracle({
         caseId: 'R8_SINGLE_PHOTO_AND_BROKEN_URL',

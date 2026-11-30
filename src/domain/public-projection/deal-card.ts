@@ -87,6 +87,7 @@ export const PublicDealCardSchema = z.object({
     urgencyTag: z.enum(['urgent', 'reviewing', 'flexible']).nullable(),
   }).strict(),
   dealPoints: z.array(z.string()),
+  pointProvenance: z.array(z.enum(['public', 'broker', 'ai'])),
   threeTierSpecs: z.object({
     commonSpecs: z.array(SpecRowSchema),
     buildingSpecs: z.array(SpecRowSchema),
@@ -414,6 +415,14 @@ export function toPublicDealCard(input: ToPublicDealCardInput): PublicDealCard {
   const dealPoints = rawDealPoints
     .filter((p: unknown): p is string => typeof p === 'string' && p.length > 0)
     .map(clean);
+  const rawProvPoints = Array.isArray(asRecord(card4.provenance).points)
+    ? (asRecord(card4.provenance).points as unknown[])
+    : [];
+  const pointProvenance: Array<'public' | 'broker' | 'ai'> = dealPoints.map((_, idx) => {
+    const pv = rawProvPoints[idx];
+    if (pv === 'public' || pv === 'broker' || pv === 'ai') return pv;
+    return 'broker';
+  });
 
   // ── Posture widget inputs (minimal, derived numbers only) ──
   const parsedBand = parseLegacyBand(
@@ -632,6 +641,7 @@ export function toPublicDealCard(input: ToPublicDealCardInput): PublicDealCard {
       urgencyTag,
     },
     dealPoints,
+    pointProvenance,
     threeTierSpecs: {
       commonSpecs: sanitizeSpecList(rawThreeTier.commonSpecs),
       buildingSpecs: sanitizeSpecList(rawThreeTier.buildingSpecs),

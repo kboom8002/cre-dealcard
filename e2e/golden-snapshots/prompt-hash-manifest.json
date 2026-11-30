@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-26T10:33:32.622Z",
-  "aggregateSha256": "347e4a1ff524abb11f6a882fe51580c9e61cef7ebea7ac4db0a38194199f86bf",
+  "updatedAt": "2026-11-29T02:52:00.056Z",
+  "aggregateSha256": "0c515cd43ef3b0068876a3ef8d5408ac1e3f6a2eed9f5817f3ff12decda2e274",
   "files": {
     "src/ai/model-selector.ts": "708f3142c39ea6555df31fb836e194055154b835614892e51e8484568f973e20",
-    "src/ai/prompts/broker-deal-card.ts": "c359ba84fad2ae91985ab0f463deae940dc8167c84178cf24ed48f565e0ea3c1",
+    "src/ai/prompts/broker-deal-card.ts": "00588d4f51bf24f7eced399708a5b1982468057419306228748a610aa9120bab",
     "src/ai/prompts/buyer-intent.ts": "72bd976d53267104c83a3a1eb808fc310f6a3d1f5bf8914b20a4640f76bb1fcd",
     "src/ai/prompts/campaign-copy.ts": "475936df3255b23b3984d527db5ff7e4b12053f794b203403b62faab08246f8e",
     "src/ai/prompts/deal-curiosity-report.ts": "b4c3d3faf637bed5c09fcacf54442854a04e8f3eb62e6dc2ec9dd7d740160249",
@@ -13,7 +13,7 @@
     "src/ai/prompts/inquiry-qualifier.ts": "e0b5531e4b6596917204fa985a4ff46f146ccfa238995a2d4b0cf9d4adf6e4ad",
     "src/ai/prompts/lease-deal-card.ts": "64867d9975fbb5d288b71111e15b967615c206782260e2f2354c527d88c22542",
     "src/ai/prompts/leasing-page-writer.ts": "441a37ab00119c441f201905f7c895892b2f8f9f5068b36b9174a97db0791f38",
-    "src/ai/prompts/magazine-taskflow.ts": "db15dc019b0c162a2d9bdb659e7a62054f0d4c56b6315f90b755974a08338bbc",
+    "src/ai/prompts/magazine-taskflow.ts": "5a9feb1f07121bdfe609d5915d9f67de85799fe2bf80d3793128746acd72b346",
     "src/ai/prompts/memo-router.ts": "1f0fbdab91b8ef91aa4a735cb3ded699b0e1e906f1c084832efd187ba2eeab52",
     "src/ai/prompts/schedule-advisor.ts": "9059d14703541eea9b294800589535e8222193ae33949175eef575f000e939f7",
     "src/ai/prompts/snapshot-agent.ts": "601cd7ef95d308f056b9546a405710976cea6f02b3cf0ffd65a44fd1cab9af09",

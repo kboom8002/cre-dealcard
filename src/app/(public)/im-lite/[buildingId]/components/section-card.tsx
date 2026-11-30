@@ -95,14 +95,16 @@ function TableFromLines({ lines }: { lines: string[] }) {
   const headers = parseRow(header);
 
   return (
-    <div className="overflow-x-auto my-4 rounded-xl border border-slate-200 bg-white shadow-xs">
-      <table className="w-full text-sm sm:text-base">
+    <div className="overflow-x-auto my-4 rounded-xl border border-slate-200 bg-white shadow-xs tabular-nums">
+      <table className="w-full text-[15px] sm:text-base tabular-nums">
         <thead>
           <tr className="border-b border-slate-200 bg-slate-50">
             {headers.map((h, i) => (
               <th
                 key={i}
-                className="text-left text-slate-700 font-bold px-3.5 py-3 text-sm"
+                className={`text-slate-700 font-bold px-3.5 py-3 text-[15px] break-keep ${
+                  i === 0 ? "sticky left-0 z-10 bg-slate-50 text-left" : "text-left"
+                }`}
               >
                 <InlineMarkdown text={h} />
               </th>
@@ -115,14 +117,25 @@ function TableFromLines({ lines }: { lines: string[] }) {
               key={ri}
               className="border-b border-slate-200 last:border-0 hover:bg-slate-50/80 transition-colors"
             >
-              {parseRow(row).map((cell, ci) => (
-                <td
-                  key={ci}
-                  className="px-3.5 py-2.5 text-slate-800 leading-relaxed font-normal"
-                >
-                  <InlineMarkdown text={cell} />
-                </td>
-              ))}
+              {parseRow(row).map((cell, ci) => {
+                const isNumeric = /^[+-]?\s*[\d,.]+(?:\s*(?:%|%p|억|만|만원|원|평|㎡|대|층|건|년))?$/.test(
+                  cell.replace(/\*\*/g, "").trim(),
+                );
+                return (
+                  <td
+                    key={ci}
+                    className={`px-3.5 py-2.5 text-slate-800 leading-relaxed ${
+                      ci === 0
+                        ? "sticky left-0 z-10 bg-white font-semibold break-keep"
+                        : isNumeric
+                        ? "text-right tabular-nums whitespace-nowrap font-medium"
+                        : "font-normal break-keep [overflow-wrap:anywhere] tabular-nums"
+                    }`}
+                  >
+                    <InlineMarkdown text={cell} />
+                  </td>
+                );
+              })}
             </tr>
           ))}
         </tbody>

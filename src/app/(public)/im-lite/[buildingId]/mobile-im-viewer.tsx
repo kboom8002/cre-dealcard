@@ -36,6 +36,7 @@ import {
   ShareButton,
 } from "./components";
 import { PhoneActionButton } from "@/components/common/PhoneActionButton";
+import { AdvisorSignatureCard } from "@/components/legal/AdvisorSignatureCard";
 
 const IMInquiryBottomSheet = dynamic(
   () =>
@@ -58,6 +59,7 @@ import {
 } from "@/lib/legal/broker-statutory-disclosure";
 import { ReaderFontScaleToggle } from "@/components/ui/ReaderFontScaleToggle";
 import { formatPnuLotShortLabel } from "@/lib/address/multi-parcel-format";
+import { resolveDualLineAddress } from "@/domain/building/mobile-im/pptx/address-display";
 
 export { isInAppWebView, buildKakaoExternalOpenUrl };
 
@@ -1591,6 +1593,65 @@ export function MobileIMViewer({
     | null
     | undefined;
 
+  const viewerDualAddr = useMemo(() => {
+    const ssotSummaryObj = (initialDoc as any)?.ssotSummary || (initialDoc as any)?.ssot_summary || {};
+    const enrichObj = (initialDoc as any)?.enrichment || (ssotData as any)?.enrichment || {};
+    const layersObj = (ssotData as any)?.layers || {};
+    const rawPrimaryAddr =
+      overviewSec?.data?.address ||
+      coverSec?.data?.address ||
+      basicDoc.facts.address ||
+      basicDoc.metadata.address ||
+      "";
+    const roadCandidate =
+      ssotSummaryObj?.road_address ||
+      ssotSummaryObj?.roadAddress ||
+      (initialDoc as any)?.roadAddress ||
+      (initialDoc as any)?.road_address ||
+      (ssotData as any)?.road_address ||
+      enrichObj?.buildingRegister?.newPlatPlc ||
+      rawPrimaryAddr;
+    const jibunCandidate =
+      ssotSummaryObj?.jibun_address ||
+      ssotSummaryObj?.jibunAddress ||
+      (initialDoc as any)?.jibunAddress ||
+      (initialDoc as any)?.jibun_address ||
+      (ssotData as any)?.jibun_address ||
+      (ssotData as any)?.raw_address ||
+      layersObj?.location?.raw_address ||
+      layersObj?.location?.address ||
+      enrichObj?.buildingRegister?.platPlc ||
+      rawPrimaryAddr;
+    const pnuCandidate =
+      ssotSummaryObj?.pnu ||
+      (initialDoc as any)?.pnu ||
+      (ssotData as any)?.pnu ||
+      layersObj?.location?.pnu ||
+      layersObj?.location?.canonical_pnu ||
+      enrichObj?.buildingRegister?.mainPnu;
+    return resolveDualLineAddress({
+      roadAddress: roadCandidate,
+      jibunAddress: jibunCandidate,
+      pnu: pnuCandidate,
+      parcelCount: multiParcels.length >= 2 ? multiParcels.length : undefined,
+      landUsePlan: enrichObj?.landUsePlan,
+      buildingRegister: enrichObj?.buildingRegister,
+    });
+  }, [initialDoc, ssotData, overviewSec, coverSec, basicDoc, multiParcels.length]);
+
+  const canonicalDisplayAddress =
+    viewerDualAddr.singleLine ||
+    overviewSec?.data?.address ||
+    coverSec?.data?.address ||
+    basicDoc.facts.address ||
+    basicDoc.metadata.address;
+
+  const verifiedMapAddressQuery =
+    viewerDualAddr.fullJibunLine ||
+    viewerDualAddr.roadLine ||
+    canonicalDisplayAddress ||
+    "";
+
   if (isRevoked) {
     return (
       <div
@@ -1655,17 +1716,17 @@ export function MobileIMViewer({
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
             <ReaderFontScaleToggle variant="light" />
 
             {/* Version Switcher Dropdown (Broker Preview Only when real previousVersion exists) */}
             {isBrokerPreview ? (
               v1Doc ? (
-                <div className="flex items-center gap-2" data-testid="version-switcher-bar">
+                <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full" data-testid="version-switcher-bar">
                   <select
                     value={selectedVersion}
                     onChange={(e) => setSelectedVersion(e.target.value as "v1" | "v2")}
-                    className="min-h-[44px] px-2.5 py-1 text-[max(16px,1rem)] font-bold bg-[#FAF9F5] border border-[#64748B] rounded-lg text-[#0F172A] outline-none cursor-pointer"
+                    className="min-h-[44px] px-2.5 py-1 text-[max(16px,1rem)] font-bold bg-[#FAF9F5] border border-[#64748B] rounded-lg text-[#0F172A] outline-none cursor-pointer max-w-full"
                     data-testid="version-switcher"
                   >
                     <option value="v1">v1 (이전 버전)</option>
@@ -1683,11 +1744,11 @@ export function MobileIMViewer({
                 </div>
               ) : null
             ) : hasVerifiedPublicLedger ? (
-              <span className="text-sm font-bold text-[#065F46] bg-[#ECFDF5] border border-[#A7F3D0] px-2.5 py-1 rounded-lg shrink-0">
+              <span className="text-sm font-bold text-[#065F46] bg-[#ECFDF5] border border-[#A7F3D0] px-2.5 py-1 rounded-lg max-w-full break-keep">
                 ✓ 공적장부·실거래 검증필
               </span>
             ) : (
-              <span className="text-sm font-semibold text-[#475569] bg-[#F8FAFC] border border-[#CBD5E1] px-2.5 py-1 rounded-lg shrink-0">
+              <span className="text-sm font-semibold text-[#475569] bg-[#F8FAFC] border border-[#CBD5E1] px-2.5 py-1 rounded-lg max-w-full break-keep">
                 중개인 입력 기준 · 공적장부 대조 예정
               </span>
             )}
@@ -1820,10 +1881,10 @@ export function MobileIMViewer({
             )}
           </div>
 
-          {/* Cover photo or dark gradient box locked to dark theme */}
+          {/* Cover photo or prestige dark slate box locked to dark theme */}
           <div
             data-theme-lock="dark"
-            className="relative w-full min-h-[208px] bg-gradient-to-br from-[#1E293B] to-[#0F172A] rounded-md flex flex-col items-center justify-center text-white p-6 text-center overflow-hidden"
+            className="relative w-full min-h-[212px] bg-[#0F172A] border-t-4 border-t-[#FBBF24] rounded-xl flex flex-col items-center justify-center text-white p-6 text-center overflow-hidden tabular-nums"
           >
             {hasRenderableCoverPhoto && (
               // eslint-disable-next-line @next/next/no-img-element
@@ -1833,35 +1894,37 @@ export function MobileIMViewer({
                 className="absolute inset-0 w-full h-full object-cover opacity-30 pointer-events-none"
               />
             )}
-            <div className="relative z-10 flex flex-col items-center justify-center">
-              <span className="text-4xl mb-2">🏢</span>
-              <h1 className="text-2xl sm:text-3xl font-black leading-tight text-white">
+            <div className="relative z-10 flex flex-col items-center justify-center max-w-full">
+              <span className="inline-flex items-center rounded-md border border-amber-400/45 bg-slate-900/90 px-3 py-0.5 text-[15px] font-bold tracking-wider text-[#FBBF24] mb-3">
+                INVESTMENT MEMORANDUM
+              </span>
+              <h1 className="text-2xl sm:text-3xl font-black leading-snug text-white break-keep [overflow-wrap:anywhere] tabular-nums">
                 {coverSec?.data?.title || basicDoc.metadata.title}
               </h1>
-              <p className="text-base text-[#CBD5E1] mt-1">
-                {coverSec?.data?.address || basicDoc.metadata.address}
+              <p className="text-base text-[#CBD5E1] mt-1.5 break-keep [overflow-wrap:anywhere]">
+                {canonicalDisplayAddress}
               </p>
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3 pt-2">
-            <div className="p-3.5 bg-[#FAF9F5] rounded-md border border-[#E2E8F0]">
-              <span className="text-sm font-semibold text-[#64748B] block">매매 희망가</span>
+            <div className="p-3.5 bg-[#FAF9F5] rounded-xl border border-[#E2E8F0]">
+              <span className="text-[15px] font-semibold text-[#64748B] block">매매 희망가</span>
               <strong className="text-xl font-extrabold text-[#0F172A] tabular-nums">
                 {priceLabel}
               </strong>
             </div>
-            <div className="p-3.5 bg-[#FAF9F5] rounded-md border border-[#E2E8F0]">
+            <div className="p-3.5 bg-[#FAF9F5] rounded-xl border border-[#E2E8F0]">
               {(coverSec?.data?.grossYieldPct ?? basicDoc.facts.valuation.grossYieldPct) > 0 ? (
                 <>
-                  <span className="text-sm font-semibold text-[#64748B] block">예상 총수익률</span>
+                  <span className="text-[15px] font-semibold text-[#64748B] block">예상 총수익률</span>
                   <strong className="text-xl font-extrabold text-[#065F46] tabular-nums">
                     {(coverSec?.data?.grossYieldPct ?? basicDoc.facts.valuation.grossYieldPct).toFixed(2)}%
                   </strong>
                 </>
               ) : (
                 <>
-                  <span className="text-sm font-semibold text-[#64748B] block">토지 평당가</span>
+                  <span className="text-[15px] font-semibold text-[#64748B] block">토지 평당가</span>
                   <strong className="text-xl font-extrabold text-[#065F46] tabular-nums">
                     {Math.round(pricePerPyeongLandWon / 10000).toLocaleString()}만원/평
                   </strong>
@@ -1875,9 +1938,9 @@ export function MobileIMViewer({
             realBrokerRegistrationNo ||
             realBrokerOfficeAddress ||
             realBrokerPhone) && (
-            <p
+            <div
               data-testid="mobile-im-cover-statutory"
-              className="text-sm text-[#475569] border-t border-[#E2E8F0] pt-3 leading-relaxed break-keep"
+              className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] px-3.5 py-2.5 text-[15px] text-[#334155] leading-relaxed break-keep [overflow-wrap:anywhere] tabular-nums"
             >
               {[
                 realBrokerOfficeName,
@@ -1891,7 +1954,7 @@ export function MobileIMViewer({
               ]
                 .filter(Boolean)
                 .join(" · ")}
-            </p>
+            </div>
           )}
         </section>
 
@@ -1959,10 +2022,10 @@ export function MobileIMViewer({
           <h2 className="text-xl font-extrabold text-[#0F172A]">건축물 개요</h2>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-base">
-            <div className="flex justify-between p-2.5 border-b border-[#F1F5F9]">
-              <span className="text-[#64748B]">소재지</span>
-              <span className="font-bold text-[#0F172A]">
-                {overviewSec?.data?.address || basicDoc.facts.address}
+            <div className="flex justify-between gap-3 p-2.5 border-b border-[#F1F5F9]">
+              <span className="text-[#64748B] shrink-0">소재지</span>
+              <span className="font-bold text-[#0F172A] text-right break-keep">
+                {canonicalDisplayAddress}
               </span>
             </div>
             <div className="flex justify-between p-2.5 border-b border-[#F1F5F9]">
@@ -1980,7 +2043,7 @@ export function MobileIMViewer({
             </div>
             <div className="flex justify-between p-2.5 border-b border-[#F1F5F9]">
               <span className="text-[#64748B]">층수</span>
-              <span className="font-bold text-[#0F172A]">
+              <span className="font-bold text-[#0F172A] tabular-nums">
                 {basicDoc.facts.building.floorsAbove > 0 || basicDoc.facts.building.floorsBelow > 0
                   ? `지상 ${basicDoc.facts.building.floorsAbove}층 / 지하 ${basicDoc.facts.building.floorsBelow}층`
                   : "공적장부 확인 필요"}
@@ -2024,7 +2087,7 @@ export function MobileIMViewer({
                           ? "주차"
                           : "승강기"}
                       </span>
-                      <span className="font-bold text-[#0F172A]">
+                      <span className="font-bold text-[#0F172A] tabular-nums">
                         {resolvedParking > 0 && resolvedElevators > 0
                           ? `${resolvedParking}대 / ${resolvedElevators}대`
                           : resolvedParking > 0
@@ -2055,8 +2118,8 @@ export function MobileIMViewer({
 
           <h2 className="text-xl font-extrabold text-[#0F172A]">교통 및 입지 환경</h2>
           <div className="p-4 bg-[#FAF9F5] rounded-md border border-[#E2E8F0] space-y-2.5">
-            <p className="text-base font-semibold text-[#0F172A]">
-              {basicDoc.facts.address} · {locationTransport}
+            <p className="text-base font-semibold text-[#0F172A] break-keep">
+              {canonicalDisplayAddress} · {locationTransport}
             </p>
             {locationRoad && (
               <p className="text-sm text-[#334155]">
@@ -2092,7 +2155,8 @@ export function MobileIMViewer({
                 <KakaoStaticMap
                   lat={Number(initialDoc.coordinates.lat)}
                   lng={Number(initialDoc.coordinates.lng)}
-                  name={basicDoc.metadata.title || basicDoc.facts.address || "본건"}
+                  name={basicDoc.metadata.title || canonicalDisplayAddress || "본건"}
+                  addressQuery={verifiedMapAddressQuery}
                 />
               </div>
             )}
@@ -2234,7 +2298,7 @@ export function MobileIMViewer({
             <span className="text-sm font-extrabold text-[#1D4ED8] bg-[#EFF6FF] px-3 py-1 rounded-full border border-[#BFDBFE]">
               {sectionNoById["06_rentroll"] ?? "05"} 층별 임대차 상세
             </span>
-            <span className="text-sm text-[#065F46] font-bold">
+            <span className="text-[15px] text-[#065F46] font-bold tabular-nums">
               월 수익 합계: {monthlyRentDisplayManwon.toLocaleString()}만원
               {typeof occupancyRatePct === "number" && rentRows.length > 0
                 ? ` · 임대율 ${occupancyRatePct.toFixed(1).replace(/\.0$/, "")}%`
@@ -2244,15 +2308,15 @@ export function MobileIMViewer({
 
           <h2 className="text-xl font-extrabold text-[#0F172A]">층별 임대차 현황</h2>
 
-          <div className="overflow-x-auto rounded-md border border-[#CBD5E1]">
-            <table className="w-full text-left text-sm">
+          <div className="overflow-x-auto rounded-xl border border-[#CBD5E1] tabular-nums">
+            <table className="w-full text-left text-[15px] tabular-nums">
               <thead className="bg-[#FAF9F5] border-b border-[#CBD5E1] font-bold text-[#0F172A]">
                 <tr>
-                  <th className="py-2 px-2 sm:px-3 whitespace-nowrap">층</th>
-                  <th className="py-2 px-2 sm:px-3">업종/용도</th>
-                  <th className="py-2 px-2 sm:px-3 text-right whitespace-nowrap">보증금(만)</th>
-                  <th className="py-2 px-2 sm:px-3 text-right whitespace-nowrap">월세(만)</th>
-                  <th className="py-2 px-2 sm:px-3 text-right whitespace-nowrap">만기</th>
+                  <th className="sticky left-0 z-10 bg-[#FAF9F5] py-2.5 px-2.5 sm:px-3 whitespace-nowrap">층</th>
+                  <th className="py-2.5 px-2.5 sm:px-3">업종/용도</th>
+                  <th className="py-2.5 px-2.5 sm:px-3 text-right whitespace-nowrap">보증금(만)</th>
+                  <th className="py-2.5 px-2.5 sm:px-3 text-right whitespace-nowrap">월세(만)</th>
+                  <th className="py-2.5 px-2.5 sm:px-3 text-right whitespace-nowrap">만기</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E2E8F0]">
@@ -2307,15 +2371,15 @@ export function MobileIMViewer({
                             : "hover:bg-[#F8FAFC]"
                         }
                       >
-                        <td className="py-2 px-2 sm:px-3 font-bold text-[#0F172A] whitespace-nowrap">{floorLabel}</td>
-                        <td className="py-2 px-2 sm:px-3 text-[#334155] break-keep">{useLabel}</td>
-                        <td className="py-2 px-2 sm:px-3 text-right tabular-nums font-semibold text-[#0F172A] whitespace-nowrap">
+                        <td className="sticky left-0 z-10 bg-white py-2 px-2.5 sm:px-3 font-bold text-[#0F172A] whitespace-nowrap tabular-nums">{floorLabel}</td>
+                        <td className="py-2 px-2.5 sm:px-3 text-[#334155] break-keep [overflow-wrap:anywhere]">{useLabel}</td>
+                        <td className="py-2 px-2.5 sm:px-3 text-right tabular-nums font-semibold text-[#0F172A] whitespace-nowrap">
                           {depManwon.toLocaleString()}
                         </td>
-                        <td className="py-2 px-2 sm:px-3 text-right tabular-nums font-bold text-[#1D4ED8] whitespace-nowrap">
+                        <td className="py-2 px-2.5 sm:px-3 text-right tabular-nums font-bold text-[#1D4ED8] whitespace-nowrap">
                           {rentManwon.toLocaleString()}
                         </td>
-                        <td className="py-2 px-2 sm:px-3 text-right tabular-nums text-[#475569] whitespace-nowrap">{expiryLabel}</td>
+                        <td className="py-2 px-2.5 sm:px-3 text-right tabular-nums text-[#475569] whitespace-nowrap">{expiryLabel}</td>
                       </tr>
                     );
                   })
@@ -2644,6 +2708,7 @@ export function MobileIMViewer({
                 photos={galleryPhotos as any}
                 coordinates={initialDoc?.coordinates}
                 blindName={basicDoc.metadata.title}
+                addressQuery={verifiedMapAddressQuery}
               />
             </div>
           )}
@@ -2664,59 +2729,48 @@ export function MobileIMViewer({
           </div>
 
           <h2 className="text-xl font-extrabold text-[#0F172A]">담당 중개사무소</h2>
-          <div className="p-4 bg-[#FAF9F5] rounded-md border border-[#E2E8F0] space-y-1.5 text-base">
-            <p className="font-extrabold text-[#0F172A]">{brokerOfficeName}</p>
-            {(realBrokerRepresentative || realBrokerAssignee || realBrokerRegistrationNo) && (
-              <p className="text-[#475569]">
-                {[
-                  realBrokerRepresentative
-                    ? `대표 공인중개사: ${realBrokerRepresentative}`
-                    : "",
-                  realBrokerAssignee && realBrokerAssignee !== realBrokerRepresentative
-                    ? `담당: ${realBrokerAssignee}`
-                    : "",
-                  realBrokerRegistrationNo ? `등록번호: ${realBrokerRegistrationNo}` : "",
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
-            )}
-            {realBrokerOfficeAddress && (
-              <p className="text-[#475569]" data-testid="mobile-im-broker-office-address">
-                소재지: {realBrokerOfficeAddress}
-              </p>
-            )}
-            <div className="flex flex-wrap items-center gap-2 text-[#1D4ED8] font-bold">
-              <span>연락처:</span>
+          <AdvisorSignatureCard
+            eyebrowLabel="전담 매각자문 · 중개사무소 법정 표시사항"
+            brokerName={realBrokerAssignee || realBrokerRepresentative || brokerOfficeName || "담당 공인중개사"}
+            brokerPhone={realBrokerPhone || undefined}
+            officeName={realBrokerOfficeName || brokerOfficeName || undefined}
+            officeAddress={realBrokerOfficeAddress || undefined}
+            officeRegNumber={realBrokerRegistrationNo || undefined}
+            representativeName={realBrokerRepresentative || undefined}
+            isLicensed={Boolean(realBrokerRegistrationNo)}
+            officeAddressTestId="mobile-im-broker-office-address"
+            actionSlot={
               <PhoneActionButton
                 phone={realBrokerPhone}
                 variant="compact"
                 showFormattedNumber={false}
                 className="inline-flex flex-wrap items-center gap-2"
-                callClassName="inline-flex min-h-[44px] items-center gap-1 text-base font-bold text-[#1D4ED8] hover:underline"
-                copyClassName="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1 text-sm font-bold text-[#0F172A] hover:bg-slate-50 cursor-pointer"
-                renderCallContent={<span>{realBrokerPhone}</span>}
+                callClassName="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-1.5 text-[15px] font-extrabold text-[#0F172A] hover:bg-slate-100 tabular-nums"
+                copyClassName="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[#CBD5E1] bg-white px-2.5 py-1 text-[15px] font-bold text-[#0F172A] hover:bg-slate-50 cursor-pointer"
+                renderCallContent={<span className="tabular-nums">📞 {realBrokerPhone}</span>}
                 fallbackLabel={
                   <span className="text-[#64748B] font-semibold">문의 시 안내</span>
                 }
-                fallbackClassName="inline-flex items-center text-base font-semibold text-[#64748B]"
+                fallbackClassName="inline-flex items-center text-[15px] font-semibold text-[#64748B]"
               />
-            </div>
-            {isBrokerPreview && isMissingBrokerContact && (
-              <div
-                data-testid="mobile-im-broker-profile-nudge"
-                className="mt-2 pt-2 border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2 text-sm text-[#475569]"
-              >
-                <span>중개사무소 상호·소재지·등록번호·대표자·연락처를 입력하면 고객 열람본에 자동 반영됩니다.</span>
-                <Link
-                  href="/broker/profile"
-                  className="font-bold text-[#1D4ED8] hover:underline shrink-0"
+            }
+            footerSlot={
+              isBrokerPreview && isMissingBrokerContact ? (
+                <div
+                  data-testid="mobile-im-broker-profile-nudge"
+                  className="pt-2.5 border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2 text-[15px] text-[#475569]"
                 >
-                  내 프로필에서 설정하기 →
-                </Link>
-              </div>
-            )}
-          </div>
+                  <span>중개사무소 상호·소재지·등록번호·대표자·연락처를 입력하면 고객 열람본에 자동 반영됩니다.</span>
+                  <Link
+                    href="/broker/profile"
+                    className="font-bold text-[#1D4ED8] hover:underline shrink-0"
+                  >
+                    내 프로필에서 설정하기 →
+                  </Link>
+                </div>
+              ) : null
+            }
+          />
 
           <p className="text-sm text-[#64748B] leading-relaxed pt-2">
             {contactDisclaimer}

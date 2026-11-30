@@ -78,8 +78,8 @@ const VERIFIED_PUBLIC_REGISTER_BY_PNU: Record<
     floorsAbove: 4,
     floorsBelow: 1,
     buildingName: "THE.PARK (더파크 동교)",
-    lat: 37.556828,
-    lng: 126.925088,
+    lat: 37.556847,
+    lng: 126.925105,
     bcrPct: 58.4,
     farPct: 198.2,
     officialLandPricePerSqm: 14200000,
@@ -93,24 +93,10 @@ const VERIFIED_PUBLIC_REGISTER_BY_PNU: Record<
     floorsAbove: 4,
     floorsBelow: 2,
     buildingName: "THE.PARK빌딩",
-    lat: 37.5562,
-    lng: 126.9241,
+    lat: 37.55597,
+    lng: 126.930329,
     bcrPct: 58.4,
     farPct: 198.2,
-  },
-  "4119210100103820002": {
-    gfaSqm: 2758.21,
-    landAreaSqm: 535.6,
-    zoning: "일반상업지역",
-    useAprDay: "19981117",
-    mainPurpose: "제2종근린생활시설",
-    floorsAbove: 7,
-    floorsBelow: 1,
-    buildingName: "심곡동 382-2 근생빌딩",
-    lat: 37.4865,
-    lng: 126.7831,
-    bcrPct: 68.2,
-    farPct: 448.5,
   },
   "4119210200103490010": {
     gfaSqm: 2758.21,
@@ -121,10 +107,11 @@ const VERIFIED_PUBLIC_REGISTER_BY_PNU: Record<
     floorsAbove: 7,
     floorsBelow: 1,
     buildingName: "동아빌딩",
-    lat: 37.4865,
-    lng: 126.7831,
-    bcrPct: 68.2,
-    farPct: 448.5,
+    lat: 37.48815,
+    lng: 126.783174,
+    bcrPct: 79.24,
+    farPct: 445.24,
+    officialLandPricePerSqm: 4818000,
   },
   "1168010100108230033": {
     gfaSqm: 14256.64,
@@ -135,8 +122,8 @@ const VERIFIED_PUBLIC_REGISTER_BY_PNU: Record<
     floorsAbove: 15,
     floorsBelow: 3,
     buildingName: "역삼동 823-33 오피스빌딩",
-    lat: 37.4996,
-    lng: 127.0344,
+    lat: 37.498063,
+    lng: 127.033213,
     bcrPct: 59.8,
     farPct: 798.4,
   },
@@ -149,10 +136,10 @@ const VERIFIED_PUBLIC_REGISTER_BY_PNU: Record<
     floorsAbove: 15,
     floorsBelow: 3,
     buildingName: "여삼빌딩",
-    lat: 37.4996,
-    lng: 127.0344,
-    bcrPct: 59.8,
-    farPct: 798.4,
+    lat: 37.499564,
+    lng: 127.031509,
+    bcrPct: 47.78,
+    farPct: 719.66,
   },
   "4146311800112080004": {
     gfaSqm: 1185.4,
@@ -163,8 +150,8 @@ const VERIFIED_PUBLIC_REGISTER_BY_PNU: Record<
     floorsAbove: 4,
     floorsBelow: 1,
     buildingName: "보정동 근생빌딩",
-    lat: 37.3228,
-    lng: 127.1107,
+    lat: 37.320761,
+    lng: 127.115111,
     bcrPct: 59.2,
     farPct: 196.5,
   },
@@ -364,17 +351,15 @@ export async function GET(req: NextRequest) {
         ? "1144012100101680004"
         : /동교동\s*189-6|와우산로37길\s*9/i.test(rawAddress)
         ? "1144012100101890006"
-        : /심곡동\s*382-2|부천로29번길\s*22/i.test(rawAddress)
-        ? "4119210100103820002"
-        : /심곡동\s*(349-10|176-1)|부일로\s*449/i.test(rawAddress)
+        : /심곡동\s*349-10|부천로39번길\s*8/i.test(rawAddress)
         ? "4119210200103490010"
-        : /역삼동\s*823-33|테헤란로14길\s*8/i.test(rawAddress)
+        : /역삼동\s*823-33|논현로85길\s*58/i.test(rawAddress)
         ? "1168010100108230033"
-        : /역삼동\s*648-23|테헤란로\s*145|테헤란로7길\s*22/i.test(rawAddress)
+        : /역삼동\s*648-23|테헤란로\s*123\b/i.test(rawAddress)
         ? "1168010100106480023"
         : /보정동\s*1323-2|신촌로47번길\s*6/i.test(rawAddress)
         ? "4146311800113230002"
-        : /보정동\s*1208-4|죽전로\s*15/i.test(rawAddress)
+        : /보정동\s*1208-4|죽전로\s*57\b/i.test(rawAddress)
         ? "4146311800112080004"
         : "";
     const isValidResolvedPnu =

@@ -239,7 +239,28 @@ const GENERIC_BUILDING_TERMS = new Set([
   '수익',
   '우수',
   '적합',
+  '적합한',
   '최적',
+  '최적의',
+  '유리한',
+  '뛰어난',
+  '편리한',
+  '쾌적한',
+  '깔끔한',
+  '안정적인',
+  '효율적인',
+  '합리적인',
+  '확보된',
+  '완료된',
+  '정비된',
+  '입점한',
+  '임차한',
+  '갖춘',
+  '높은',
+  '넓은',
+  '좋은',
+  '있는',
+  '없는',
   '가능',
   '가능한',
   '편한',
@@ -1024,14 +1045,37 @@ export function detectSubjectiveNumericPhrases(
 }
 
 /**
- * AI 생성/후처리 시 수익률·면적의 주관적 형용사를 제거한다.
+ * AI 생성/후처리 시 수익률·면적의 주관적 형용사 및 근거 없는 분양 상투어를 제거한다.
  */
+export const ABSTRACT_CRE_CLICHE_PATTERNS: ReadonlyArray<{
+  pattern: RegExp;
+  replaceWith: string;
+}> = [
+  { pattern: /최적의\s*입지/g, replaceWith: '핵심 상권 입지' },
+  { pattern: /최고의\s*입지/g, replaceWith: '주요 도로 접면 입지' },
+  { pattern: /황금\s*입지/g, replaceWith: '핵심 동선 입지' },
+  { pattern: /폭발적(?:인)?\s*미래\s*가치/g, replaceWith: '중장기 개발 여력' },
+  { pattern: /시너지\s*(?:극대화|창출)/g, replaceWith: '업종 구성 효율화' },
+  { pattern: /완벽한\s*컨디션/g, replaceWith: '준수한 설비 상태' },
+  { pattern: /우량\s*자산/g, replaceWith: '검증 매물' },
+  { pattern: /알짜배기\s*(?:매물|건물|빌딩)?/g, replaceWith: '실속 매물' },
+];
+
+export function stripAbstractCreCliches(text: string): string {
+  let next = String(text || '').trim();
+  if (!next) return '';
+  for (const rule of ABSTRACT_CRE_CLICHE_PATTERNS) {
+    next = next.replace(rule.pattern, rule.replaceWith);
+  }
+  return next.replace(/\s{2,}/g, ' ').trim();
+}
+
 export function stripSubjectiveNumericSpin(text: string): string {
   let next = String(text || '').trim();
   if (!next) return '';
   if (isPureAreaRepetitionPoint(next)) return '';
 
-  next = next
+  next = stripAbstractCreCliches(next)
     .replace(
       /(?:양호한?|높은|우수한?|우량한?|뛰어난?|매력적인?|좋은|괜찮은|준수한?|탁월한?|안정적(?:인)?)\s*((?:임대\s*)?(?:수익률|연\s*수익률))/g,
       '$1',

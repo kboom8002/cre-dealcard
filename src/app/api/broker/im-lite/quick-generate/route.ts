@@ -326,16 +326,47 @@ export async function POST(req: NextRequest) {
   const isTestEnv = process.env.NODE_ENV === 'test' || Boolean(process.env.VITEST);
   defaultPhotos = await offloadLargeInlinePhotosToStorage({ photos: defaultPhotos, userId, buildingId, isTestEnv });
 
-  const resolvedPnu = sanitizedRawPnu || knownMatch?.pnu || existingPnu || '';
-  const resolvedCoords = sanitizedRawCoords
+  let resolvedPnu = sanitizedRawPnu || knownMatch?.pnu || existingPnu || '';
+  let resolvedCoords = sanitizedRawCoords
     ? sanitizedRawCoords
     : knownMatch
       ? { lat: knownMatch.lat, lng: knownMatch.lng }
       : existingCoords
         ? existingCoords
         : undefined;
-  const resolvedRoadAddress = knownMatch?.roadAddress || existingRoadAddress || cleanAddress;
-  const resolvedJibunAddress = knownMatch?.jibunAddress || existingJibunAddress || cleanAddress;
+  let resolvedRoadAddress = knownMatch?.roadAddress || existingRoadAddress || '';
+  let resolvedJibunAddress = knownMatch?.jibunAddress || existingJibunAddress || '';
+
+  const hasRoadToken = (s: string) => /[가-힣0-9]+(?:로|길)\s+\d+/.test(s);
+  if (
+    !isTestEnv &&
+    cleanPrimaryAddr &&
+    (!resolvedPnu || !resolvedCoords || !hasRoadToken(resolvedRoadAddress))
+  ) {
+    try {
+      const { resolveAddress } = await import('@/lib/external/address-resolver');
+      const liveGeo = await Promise.race([
+        resolveAddress(cleanPrimaryAddr),
+        new Promise<null>((r) => setTimeout(() => r(null), 2000)),
+      ]);
+      if (liveGeo) {
+        if (!resolvedPnu && liveGeo.pnu) resolvedPnu = liveGeo.pnu;
+        if (!resolvedCoords && liveGeo.lat && liveGeo.lng) {
+          resolvedCoords = { lat: liveGeo.lat, lng: liveGeo.lng };
+        }
+        if (!hasRoadToken(resolvedRoadAddress) && liveGeo.roadAddress) {
+          resolvedRoadAddress = liveGeo.roadAddress;
+        }
+        if (!resolvedJibunAddress && liveGeo.jibunAddress) {
+          resolvedJibunAddress = liveGeo.jibunAddress;
+        }
+      }
+    } catch {
+      // Non-blocking address resolution fallback
+    }
+  }
+  if (!resolvedRoadAddress) resolvedRoadAddress = cleanAddress;
+  if (!resolvedJibunAddress) resolvedJibunAddress = cleanAddress;
 
   const {
     resolvedAllPnus,

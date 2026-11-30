@@ -94,6 +94,10 @@ function formatInboxEmailFromHeader(brokerName: string, rawFrom?: string): strin
 export interface InboxCopyBundleInput {
   brokerName: string;
   brokerPhone?: string | null;
+  brokerCompany?: string | null;
+  brokerAddress?: string | null;
+  brokerRegNumber?: string | null;
+  representativeName?: string | null;
   clientName: string;
   buildingTitle: string;
   shareUrl: string;
@@ -137,6 +141,14 @@ export function buildInboxCopyBundle(input: InboxCopyBundleInput): InboxCopyBund
   const headlineLine = headlineTrimmed ? `\n핵심 요약: ${headlineTrimmed}` : '';
   const briefParagraph = input.brief?.trim() ? input.brief.trim() : '';
   const phoneLine = input.brokerPhone?.trim() ? `\n문의 연락처: ${input.brokerPhone.trim()}` : '';
+  const statutoryMetaParts = [
+    input.brokerCompany?.trim() ? `상호 ${input.brokerCompany.trim()}` : '',
+    input.representativeName?.trim() ? `대표자 ${input.representativeName.trim()}` : '',
+    input.brokerRegNumber?.trim() ? `등록번호 ${input.brokerRegNumber.trim()}` : '',
+    input.brokerAddress?.trim() ? `소재지 ${input.brokerAddress.trim()}` : '',
+  ].filter(Boolean);
+  const statutoryLine =
+    statutoryMetaParts.length > 0 ? `\n${statutoryMetaParts.join(' · ')}` : '';
 
   const subject = `[${brokerName} 중개인] ${buildingTitle} ${assetLabel} 전달드립니다`;
   const alreadyGreeted = hasGreetingInBrief(briefParagraph, clientName);
@@ -147,16 +159,16 @@ export function buildInboxCopyBundle(input: InboxCopyBundleInput): InboxCopyBund
         '',
         `▶ 자료 바로 보기: ${input.shareUrl}`,
         '',
-        `모바일에서도 로그인 없이 바로 열람 가능하며, 궁금하신 점은 편하게 회신해 주세요.${phoneLine}`,
+        `모바일·PC에서 별도 로그인 없이 열람하실 수 있으며, 세부 검토 사항은 편히 회신해 주십시오.${phoneLine}${statutoryLine}`,
       ].join('\n')
     : [
         `${clientName}님, 안녕하세요. ${brokerName} 중개인입니다.`,
-        `요청·상담하신 [${buildingTitle}] ${assetLabel} 자료 링크를 보내드립니다.${headlineLine}`,
+        `요청·상담하신 [${buildingTitle}] ${assetLabel} 전용 열람 링크를 보내드립니다.${headlineLine}`,
         ...(briefParagraph ? ['', briefParagraph] : []),
         '',
         `▶ 자료 바로 보기: ${input.shareUrl}`,
         '',
-        `모바일에서도 로그인 없이 바로 열람 가능하며, 궁금하신 점은 편하게 회신해 주세요.${phoneLine}`,
+        `모바일·PC에서 별도 로그인 없이 열람하실 수 있으며, 세부 검토 사항은 편히 회신해 주십시오.${phoneLine}${statutoryLine}`,
       ].join('\n');
 
   return {
@@ -275,6 +287,8 @@ export interface SendInboxClientEmailInput {
   brokerPhone?: string | null;
   brokerAddress?: string | null;
   brokerEmail?: string | null;
+  brokerRegNumber?: string | null;
+  representativeName?: string | null;
   brokerId?: string | null;
   subscriberId?: string | null;
   clientName: string;
@@ -353,6 +367,8 @@ export async function sendInboxClientEmail(
   const brokerPhoneClean = (input.brokerPhone || '').trim();
   const brokerAddressClean = (input.brokerAddress || '').trim();
   const brokerEmailClean = (input.brokerEmail || '').trim();
+  const brokerRegClean = (input.brokerRegNumber || '').trim();
+  const brokerRepClean = (input.representativeName || '').trim();
   const senderIdentity = brokerCompanyClean || brokerNameClean;
 
   let shareOrigin: string | null = null;
@@ -476,40 +492,44 @@ export async function sendInboxClientEmail(
   const safePhone = brokerPhoneClean ? escapeHtml(brokerPhoneClean) : '';
   const safeAddress = brokerAddressClean ? escapeHtml(brokerAddressClean) : '';
   const safeBrokerEmail = brokerEmailClean ? escapeHtml(brokerEmailClean) : '';
+  const safeRegNo = brokerRegClean ? escapeHtml(brokerRegClean) : '';
+  const safeRepName = brokerRepClean ? escapeHtml(brokerRepClean) : '';
   const safeUrl = escapeHtml(input.shareUrl);
   const safeUnsubUrl = resolvedUnsubscribeUrl ? escapeHtml(resolvedUnsubscribeUrl) : '';
   const headerBrandLine = safeCompany ? `${safeCompany} · ${safeBroker}` : safeBroker;
 
   const footerHtml =
     deliveryPurpose === 'marketing_outreach'
-      ? `<div style="margin:0;padding-top:16px;border-top:1px solid #e2e8f0;font-size:13px;line-height:1.7;color:#64748b;">
-      <p style="margin:0 0 6px;">
-        발신자: ${safeSenderIdentity}${safePhone ? ` · 연락처: ${safePhone}` : ''}${safeAddress ? ` · 소재지: ${safeAddress}` : ''}${safeBrokerEmail ? ` · 전자우편: ${safeBrokerEmail}` : ''}
+      ? `<div style="margin:0;padding:14px 16px;background:#f8fafc;border:1px solid #e2e8f0;border-top:3px solid #0f172a;border-radius:10px;font-size:14px;line-height:1.7;color:#475569;font-variant-numeric:tabular-nums;">
+      <p style="margin:0 0 6px;color:#0f172a;font-weight:600;">
+        발신자: ${safeSenderIdentity}${safeRepName ? ` · 대표자: ${safeRepName}` : ''}${safeRegNo ? ` · 등록번호: ${safeRegNo}` : ''}${safePhone ? ` · 연락처: ${safePhone}` : ''}${safeAddress ? ` · 소재지: ${safeAddress}` : ''}${safeBrokerEmail ? ` · 전자우편: ${safeBrokerEmail}` : ''}
       </p>
       <p style="margin:0;">
         본 메일은 정보통신망법에 따라 수신에 동의하신 고객님께 발송된 광고성 안내 메일입니다.${
           safeUnsubUrl
-            ? `<br/><a href="${safeUnsubUrl}" style="color:#2563eb;font-weight:700;text-decoration:underline;">무료 수신거부 (1클릭 해지)</a>`
+            ? `<br/><a href="${safeUnsubUrl}" style="display:inline-block;margin-top:6px;padding:8px 14px;border:1px solid #cbd5e1;border-radius:8px;background:#ffffff;color:#1d4ed8;font-weight:700;text-decoration:underline;">무료 수신거부 (1클릭 해지)</a>`
             : ''
         }
       </p>
     </div>`
-      : `<p style="margin:0;padding-top:16px;border-top:1px solid #e2e8f0;font-size:13px;line-height:1.6;color:#64748b;">
-      발신: ${safeBroker}${safeCompany ? ` (${safeCompany})` : ''}${safePhone ? ` · ${safePhone}` : ''}${safeAddress ? ` · ${safeAddress}` : ''}${safeBrokerEmail ? ` · ${safeBrokerEmail}` : ''}<br/>
-      본 메일은 상담·자료 요청 고객님께 1:1로 전달된 매물 안내 메일입니다.
-    </p>`;
+      : `<div style="margin:0;padding:14px 16px;background:#f8fafc;border:1px solid #e2e8f0;border-top:3px solid #0f172a;border-radius:10px;font-size:14px;line-height:1.7;color:#475569;font-variant-numeric:tabular-nums;">
+      <p style="margin:0 0 4px;color:#0f172a;font-weight:600;">
+        발신: ${safeBroker}${safeCompany ? ` (${safeCompany})` : ''}${safeRepName ? ` · 대표자 ${safeRepName}` : ''}${safeRegNo ? ` · 등록번호 ${safeRegNo}` : ''}${safePhone ? ` · ${safePhone}` : ''}${safeAddress ? ` · ${safeAddress}` : ''}${safeBrokerEmail ? ` · ${safeBrokerEmail}` : ''}
+      </p>
+      <p style="margin:0;">본 메일은 상담·자료 요청 고객님께 1:1로 전달된 매물 안내 메일입니다.</p>
+    </div>`;
 
   const html = `<!doctype html>
 <html lang="ko">
-<body style="margin:0;padding:24px;background:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,'Noto Sans KR',sans-serif;color:#0f172a;">
-  <div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;padding:28px;">
-    <p style="margin:0 0 8px;font-size:13px;font-weight:700;color:#2563eb;">${headerBrandLine}</p>
+<body style="margin:0;padding:24px;background:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,'Noto Sans KR',sans-serif;color:#0f172a;word-break:keep-all;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;">
+  <div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #cbd5e1;border-top:4px solid #0f172a;border-radius:16px;padding:28px;">
+    <p style="margin:0 0 8px;font-size:14px;font-weight:700;color:#0f172a;">${headerBrandLine}</p>
     <h1 style="margin:0 0 16px;font-size:20px;line-height:1.45;color:#0f172a;">${emailHeadingText}</h1>
-    ${safeHeadline ? `<p style="margin:0 0 16px;padding:12px 14px;background:#f1f5f9;border-radius:10px;font-size:15px;line-height:1.6;color:#1e293b;">${safeHeadline}</p>` : ''}
+    ${safeHeadline ? `<p style="margin:0 0 16px;padding:12px 14px;background:#f8fafc;border-left:3px solid #0f172a;border-radius:8px;font-size:15px;line-height:1.6;color:#1e293b;font-weight:600;">${safeHeadline}</p>` : ''}
     ${safeBriefHtml ? `<p style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#1e293b;">${safeBriefHtml}</p>` : ''}
-    <p style="margin:0 0 20px;font-size:15px;line-height:1.65;color:#334155;">아래 버튼을 누르시면 회원가입이나 별도 앱 설치 없이 모바일·PC에서 바로 확인하실 수 있습니다.</p>
+    <p style="margin:0 0 20px;font-size:15px;line-height:1.65;color:#334155;">아래 버튼을 누르시면 회원가입이나 별도 앱 설치 없이 모바일·PC에서 전용 자료를 바로 열람하실 수 있습니다.</p>
     <div style="margin:0 0 24px;">
-      <a href="${safeUrl}" style="display:inline-block;padding:14px 22px;background:#1d4ed8;color:#ffffff;text-decoration:none;border-radius:12px;font-size:16px;font-weight:700;">매물 자료 바로 보기 →</a>
+      <a href="${safeUrl}" style="display:inline-block;padding:14px 22px;background:#0f172a;color:#ffffff;text-decoration:none;border-radius:12px;font-size:16px;font-weight:700;">매물 자료 바로 보기 →</a>
     </div>
     ${footerHtml}
   </div>

@@ -453,11 +453,15 @@ export function renderMagazineEmail(input: MagazineEmailInput): MagazineEmailRen
 
   if (tax.html) blocks.push(tax.html);
 
-  // 푸터: 전송자 명칭·연락처·주소·전자우편·대표자·등록번호, 수신동의 안내, 수신거부 버튼(48px 이상 터치 영역)
+  // 푸터: 어드바이저 시그니처 카드 + 수신동의 안내 + 수신거부 버튼(48px 이상 터치 영역)
+  const senderSignatureHtml =
+    `<div style="background-color:${COLORS.panelBg};border:1px solid ${COLORS.border};border-top:3px solid ${COLORS.text};padding:14px 16px;margin-bottom:12px;font-variant-numeric:tabular-nums;">` +
+    `<div style="font-size:15px;font-weight:bold;color:${COLORS.text};margin-bottom:4px;">중개사무소 법정 표시사항 · 전담 자문</div>` +
+    `<div style="font-size:14px;line-height:1.75;color:${COLORS.text};font-variant-numeric:tabular-nums;">` +
+    `전송자: ${escapeHtml(broker)}${officeName && officeName !== broker ? ` · 상호 ${escapeHtml(officeName)}` : ''}${repName ? ` · 대표자 ${escapeHtml(repName)}` : ''}${regNo ? ` · 중개사무소 등록번호 ${escapeHtml(regNo)}` : ''}${contact ? ` · 연락처 ${escapeHtml(contact)}` : ''}${address ? ` · 소재지 ${escapeHtml(address)}` : ''}${email ? ` · 전자우편 ${escapeHtml(email)}` : ''}` +
+    `</div></div>`;
+
   const footerLines: string[] = [];
-  footerLines.push(
-    `전송자: ${escapeHtml(broker)}${officeName && officeName !== broker ? ` · 상호 ${escapeHtml(officeName)}` : ''}${contact ? ` · 연락처 ${escapeHtml(contact)}` : ''}${address ? ` · ${escapeHtml(address)}` : ''}${email ? ` · 전자우편 ${escapeHtml(email)}` : ''}${repName ? ` · 대표자 ${escapeHtml(repName)}` : ''}${regNo ? ` · 중개사무소 등록번호 ${escapeHtml(regNo)}` : ''}`,
-  );
   footerLines.push(
     consentDateKo
       ? `이 메일은 ${escapeHtml(consentDateKo)} 광고성 정보 수신에 동의하신 분께 발송되었습니다.`
@@ -468,7 +472,7 @@ export function renderMagazineEmail(input: MagazineEmailInput): MagazineEmailRen
       `<a href="${escapeHtml(unsubUrl)}" target="_blank" style="display:inline-block;margin-top:8px;padding:12px 20px;border:1px solid ${COLORS.muted};background-color:${COLORS.cardBg};color:${COLORS.link};font-family:${FONT};font-size:15px;font-weight:bold;line-height:1.4;text-decoration:underline;">수신거부</a>`,
   );
   blocks.push(
-    `<tr><td class="mag-pad" style="padding:20px 28px 24px;border-top:1px solid ${COLORS.border};font-family:${FONT};font-size:14px;line-height:1.8;color:${COLORS.muted};word-break:keep-all;">${footerLines.join('<br>')}</td></tr>`,
+    `<tr><td class="mag-pad" style="padding:20px 28px 24px;border-top:1px solid ${COLORS.border};font-family:${FONT};font-size:14px;line-height:1.8;color:${COLORS.muted};word-break:keep-all;font-variant-numeric:tabular-nums;">${senderSignatureHtml}${footerLines.join('<br>')}</td></tr>`,
   );
 
   const html = `<!DOCTYPE html>
@@ -482,7 +486,7 @@ export function renderMagazineEmail(input: MagazineEmailInput): MagazineEmailRen
 <meta name="supported-color-schemes" content="light">
 <title>${escapeHtml(subject)}</title>
 <style type="text/css">
-  body, table, td, div, p, a { word-break: keep-all; overflow-wrap: break-word; }
+  body, table, td, div, p, a { word-break: keep-all; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
   @media only screen and (max-width: 600px) {
     .mag-container { width: 100% !important; max-width: 100% !important; }
     .mag-pad { padding-left: 18px !important; padding-right: 18px !important; }

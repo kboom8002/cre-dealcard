@@ -1528,9 +1528,13 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
   }
 
   const card = projectPublic(id, data);
-  const { hero, broker, cta, og } = card;
+  const { hero, broker, cta, og, threeTierSpecs, pointProvenance } = card;
   const useDisplay = card.postureWidget.assetType || "상업용 매물";
   const areaDisplay = hero.bandedArea || "—";
+  const hasThreeTierSpecs =
+    threeTierSpecs.commonSpecs.length > 0 ||
+    threeTierSpecs.buildingSpecs.length > 0 ||
+    threeTierSpecs.purposeSpecs.length > 0;
 
   // 데이터 최소성 검사
   if (!card.hasMinimalData && !isPreviewMode) {
@@ -1580,93 +1584,116 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
           <ReaderFontScaleToggle variant="light" />
         </div>
 
-        {/* 상단 4항목 요약 (지역 · 용도 · 면적 · 가격) + 한 줄 제목 */}
+        {/* 상단 프레스티지 다크 히어로: 4항목 요약 (지역 · 용도 · 면적 · 가격) + 한 줄 제목 */}
         <section
           data-testid="public-dealcard-4fact-header"
-          className="rounded-xl bg-white border border-slate-300 p-4 space-y-3 shadow-sm"
+          data-theme-lock="dark"
+          className="rounded-2xl bg-[#0F172A] border border-slate-700 border-t-[4px] border-t-[#FBBF24] p-4 space-y-3 shadow-sm text-white break-keep [overflow-wrap:anywhere] tabular-nums"
         >
-          <div className="grid grid-cols-2 gap-2 text-center text-base font-extrabold">
-            <div className="py-2.5 px-3 rounded-lg bg-slate-100 text-slate-950 border border-slate-200 break-keep">
+          <div className="flex items-center justify-between gap-2 pb-1 border-b border-slate-700/80">
+            <span className="inline-flex items-center rounded-md bg-slate-800 border border-slate-600 px-2.5 py-0.5 text-[15px] font-bold text-[#93C5FD]">
+              {hero.postureLabel || "블라인드 매물"}
+            </span>
+            <span className="text-[15px] font-semibold text-slate-300">
+              기밀보호 요약본
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-2 text-center text-base font-extrabold tabular-nums">
+            <div className="py-2.5 px-3 rounded-xl bg-slate-800/90 text-[#F8FAFC] border border-slate-700 break-keep">
               {hero.regionLabel || "—"}
             </div>
-            <div className="py-2.5 px-3 rounded-lg bg-sky-50 text-sky-900 border border-sky-200 break-keep">
+            <div className="py-2.5 px-3 rounded-xl bg-slate-800/90 text-[#38BDF8] border border-slate-700 break-keep">
               {useDisplay}
             </div>
-            <div className="py-2.5 px-3 rounded-lg bg-slate-100 text-slate-900 border border-slate-200 break-keep">
+            <div className="py-2.5 px-3 rounded-xl bg-slate-800/90 text-[#E2E8F0] border border-slate-700 break-keep tabular-nums">
               {areaDisplay}
             </div>
-            <div className="py-2.5 px-3 rounded-lg bg-amber-50 text-amber-900 border border-amber-200 break-keep">
+            <div className="py-2.5 px-3 rounded-xl bg-slate-800/90 text-[#FBBF24] border border-amber-400/35 break-keep tabular-nums">
               {hero.bandedPrice || "—"}
             </div>
           </div>
-          {/* 한 줄 제목: 중개사 편집기 card4.headline 이 1순위 (toPublicDealCard og.title) — 18자 교정 · 줄바꿈 안전 */}
+          {/* 한 줄 제목: 중개사 편집기 card4.headline 이 1순위 (toPublicDealCard og.title) — 어절 경계 교정 · 줄바꿈 안전 */}
           <DealCardLineText
             as="h1"
             testId="public-dealcard-title"
             text={og.title || hero.title}
-            className="text-lg font-extrabold text-slate-950 text-center pt-1"
+            className="text-lg font-extrabold text-white text-center pt-1 tabular-nums"
           />
         </section>
 
-        {/* ① 장점 3줄 (18자 이내 제목 3줄만 깔끔하게 표시) */}
+        {/* ① 장점 3줄 (어절 경계 완결 체언형 3줄 + 검증 출처 배지) */}
         {(() => {
           const dp = card.dealPoints.slice(0, 3);
           const postItStyles = [
             {
-              bg: "#FEF9C3",
-              border: "#FDE047",
-              badgeBg: "#FEF08A",
-              badgeText: "#854D0E",
+              bg: "#F8FAFC",
+              border: "#0F172A",
+              badgeBg: "#0F172A",
+              badgeText: "#FBBF24",
               label: "01",
             },
             {
-              bg: "#E0F2FE",
-              border: "#7DD3FC",
-              badgeBg: "#BAE6FD",
-              badgeText: "#075985",
+              bg: "#F8FAFC",
+              border: "#0369A1",
+              badgeBg: "#E0F2FE",
+              badgeText: "#0C4A6E",
               label: "02",
             },
             {
-              bg: "#DCFCE7",
-              border: "#86EFAC",
-              badgeBg: "#BBF7D0",
-              badgeText: "#166534",
+              bg: "#F8FAFC",
+              border: "#047857",
+              badgeBg: "#DCFCE7",
+              badgeText: "#064E3B",
               label: "03",
             },
           ];
+          const provLabels: Record<"public" | "broker" | "ai", string> = {
+            public: "공적장부 확인",
+            broker: "현장 확인",
+            ai: "핵심 정리",
+          };
           return dp.length > 0 ? (
             <div
               data-testid="public-dealcard-points"
-              className="rounded-xl bg-white border border-slate-300 p-4 space-y-3 shadow-sm"
+              className="rounded-2xl bg-white border border-slate-300 p-4 space-y-3 shadow-xs tabular-nums"
             >
-              <div className="flex items-center justify-between">
-                <p className="text-base font-extrabold text-amber-800 tracking-wide">
+              <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+                <p className="text-base font-extrabold text-[#0F172A] tracking-tight">
                   장점 3줄
                 </p>
+                <span className="text-[15px] font-semibold text-slate-600">
+                  핵심 검토 포인트
+                </span>
               </div>
               <ul className="space-y-2.5">
                 {dp.map((pt: string, i: number) => {
                   const tone = postItStyles[i % postItStyles.length];
-                  // 하드 절단(slice) 금지: 어절 경계 18자 교정 (copy-limits SSOT)
+                  const provKey = pointProvenance[i] ?? "broker";
+                  // 하드 절단(slice) 금지: 어절 경계 교정 (copy-limits SSOT)
                   const cleanTitle = repairDealCardLine(pt) || "—";
                   return (
                     <li
                       key={i}
                       data-testid={`public-dealcard-postit-${i}`}
-                      style={{ backgroundColor: tone.bg, borderColor: tone.border }}
-                      className="rounded-lg border border-l-4 px-4 py-3.5 shadow-sm text-slate-900 flex items-center gap-3"
+                      style={{ backgroundColor: tone.bg, borderLeftColor: tone.border }}
+                      className="rounded-xl border border-slate-200 border-l-4 px-3.5 py-3 text-slate-900 flex flex-col gap-1.5"
                     >
-                      <span
-                        style={{ backgroundColor: tone.badgeBg, color: tone.badgeText }}
-                        className="text-sm font-extrabold px-2.5 py-0.5 rounded-md tracking-tight shrink-0"
-                      >
-                        {tone.label}
-                      </span>
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          style={{ backgroundColor: tone.badgeBg, color: tone.badgeText }}
+                          className="text-[15px] font-extrabold px-2.5 py-0.5 rounded-md tracking-tight shrink-0 tabular-nums"
+                        >
+                          {tone.label}
+                        </span>
+                        <span className="text-[15px] font-semibold text-slate-600">
+                          {provLabels[provKey]}
+                        </span>
+                      </div>
                       <DealCardLineText
                         testId={`public-dealcard-postit-text-${i}`}
                         text={cleanTitle}
                         preRepaired
-                        className="flex-1 text-base font-extrabold text-slate-950"
+                        className="text-base font-extrabold text-[#0F172A] tabular-nums"
                       />
                     </li>
                   );
@@ -1675,6 +1702,47 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
             </div>
           ) : null;
         })()}
+
+        {/* ①-B 블라인드 3단 표준 제원 (공통 · 건물 · 투자 목적 핵심 지표, 상세 지번 비노출) */}
+        {hasThreeTierSpecs ? (
+          <section
+            data-testid="public-dealcard-3tier-specs"
+            className="rounded-2xl bg-white border border-slate-300 p-4 space-y-3.5 shadow-xs text-[#0F172A] break-keep [overflow-wrap:anywhere] tabular-nums"
+          >
+            <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+              <h2 className="text-base font-extrabold text-[#0F172A] tracking-tight">
+                매물 기초 제원
+              </h2>
+              <span className="text-[15px] font-semibold text-slate-600">
+                건축물대장 · 중개사 확인
+              </span>
+            </div>
+            {[
+              { title: "토지 · 용도", rows: threeTierSpecs.commonSpecs },
+              { title: "건물 현황", rows: threeTierSpecs.buildingSpecs },
+              { title: "투자 목적 핵심 지표", rows: threeTierSpecs.purposeSpecs },
+            ]
+              .filter((group) => group.rows.length > 0)
+              .map((group) => (
+                <div key={group.title} className="space-y-1.5">
+                  <p className="text-[15px] font-bold text-slate-700">{group.title}</p>
+                  <dl className="rounded-xl bg-[#F8FAFC] border border-slate-200 divide-y divide-slate-200 text-[15px] tabular-nums">
+                    {group.rows.map((row) => (
+                      <div
+                        key={`${group.title}-${row.label}`}
+                        className="flex items-baseline justify-between gap-3 px-3 py-2 break-keep [overflow-wrap:anywhere]"
+                      >
+                        <dt className="font-semibold text-slate-600 shrink-0">{row.label}</dt>
+                        <dd className="font-bold text-[#0F172A] text-right tabular-nums break-keep [overflow-wrap:anywhere]">
+                          {row.value}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              ))}
+          </section>
+        ) : null}
 
         {/* ② 담당 중개사 프로필 & 전화하기 단추 (TrustLine) */}
         <TrustLine

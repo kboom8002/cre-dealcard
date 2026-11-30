@@ -1405,19 +1405,37 @@ export async function fetchIMData(
     const coordLngGuard = Number(document.body.coordinates?.lng ?? ssotSummary.coordinates?.lng ?? 0) || null;
     const resolvedPnuGuard = String(ssotSummary.pnu || document.body.pnu || "").trim() || null;
     const isDangsanAddr = /당산|양평/.test(rawAddrForGuard);
+    const isExactDangsan1147Addr = /(당산동5가\s*11-47|영신로\s*259)/.test(rawAddrForGuard);
     const isDangsanCoord =
       coordLatGuard != null &&
       coordLngGuard != null &&
       Math.abs(coordLatGuard - 37.5342) < 0.0005 &&
       Math.abs(coordLngGuard - 126.9022) < 0.0005;
+    const isDrifted4DecSeedCoord =
+      coordLatGuard != null &&
+      coordLngGuard != null &&
+      ((isExactDangsan1147Addr &&
+        Math.abs(coordLatGuard - 37.5342) < 0.00005 &&
+        Math.abs(coordLngGuard - 126.9022) < 0.00005) ||
+        (/서초동\s*1364-28/.test(rawAddrForGuard) &&
+          Math.abs(coordLatGuard - 37.4836) < 0.0005 &&
+          Math.abs(coordLngGuard - 127.0357) < 0.0005) ||
+        (/보정동\s*1208-4/.test(rawAddrForGuard) &&
+          Math.abs(coordLatGuard - 37.3228) < 0.0005 &&
+          Math.abs(coordLngGuard - 127.1107) < 0.0005));
     const isDangsanPnu = resolvedPnuGuard === "1156011500100110047";
-    if (rawAddrForGuard && !isDangsanAddr && (isDangsanCoord || isDangsanPnu)) {
+    if (
+      rawAddrForGuard &&
+      ((!isDangsanAddr && (isDangsanCoord || isDangsanPnu)) || isDrifted4DecSeedCoord)
+    ) {
       if (document.body.coordinates) delete document.body.coordinates;
       if (document.body.ssot_summary?.coordinates) delete document.body.ssot_summary.coordinates;
       if (ssotSummary.coordinates) delete ssotSummary.coordinates;
-      if (document.body.pnu === "1156011500100110047") delete document.body.pnu;
-      if (document.body.ssot_summary?.pnu === "1156011500100110047") delete document.body.ssot_summary.pnu;
-      if (ssotSummary.pnu === "1156011500100110047") delete ssotSummary.pnu;
+      if (!isDangsanAddr) {
+        if (document.body.pnu === "1156011500100110047") delete document.body.pnu;
+        if (document.body.ssot_summary?.pnu === "1156011500100110047") delete document.body.ssot_summary.pnu;
+        if (ssotSummary.pnu === "1156011500100110047") delete ssotSummary.pnu;
+      }
       if (document.body.enrichment?.cadastralMapImage) delete document.body.enrichment.cadastralMapImage;
       if ((enriched as any)?.cadastralMapImage) delete (enriched as any).cadastralMapImage;
     }

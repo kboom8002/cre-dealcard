@@ -15,16 +15,18 @@ describe('a14 caption ↔ chip redundancy', () => {
     expect(normalizeCaptionForCompare('건물 외관 (1)')).toBe('건물외관');
   });
 
-  it('identical, contained, containing → redundant', () => {
+  it('identical or shorter subset → redundant; richer descriptive caption → preserved', () => {
     expect(isCaptionRedundantWithLabel('건물 외관', '건물 외관')).toBe(true);
     expect(isCaptionRedundantWithLabel('건물 외관 1', '건물 외관')).toBe(true); // 숫자 접미
     expect(isCaptionRedundantWithLabel('외관', '건물 외관')).toBe(true);        // 캡션 ⊂ 라벨
-    expect(isCaptionRedundantWithLabel('건물 외관(정면)', '건물 외관')).toBe(true); // 라벨 ⊂ 캡션
+    expect(isCaptionRedundantWithLabel('건물 외관(정면)', '건물 외관')).toBe(false); // '정면' 추가 정보 보존
   });
 
-  it('informative captions are kept', () => {
+  it('informative captions are kept (never dropped into top-left category badge)', () => {
     expect(isCaptionRedundantWithLabel('건물 정면 (B1~5F, 벽돌 구조)', '건물 외관')).toBe(false);
-    expect(hasRealCaption('자주식 주차장 (8대)', '주차장')).toBe(false); // '주차장' ⊂ 캡션 → 칩과 중복 취급
+    expect(hasRealCaption('자주식 주차장 (8대)', '주차장')).toBe(true);
+    expect(hasRealCaption('지하 자주식 주차장', '주차장')).toBe(true);
+    expect(hasRealCaption('1층 로비·승강기 홀', '1층 로비')).toBe(true);
     expect(hasRealCaption('옥상 테라스 조경 (야간 조명)', '건물 외관')).toBe(true);
   });
 

@@ -863,7 +863,7 @@ function QaBrokerSignoffInner() {
         {/* 실습 도우미 바로가기 (3·4회차 직접 조작 대비) */}
         <section
           data-testid="broker-practice-helpers"
-          className="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          className="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-4 flex flex-col gap-3"
         >
           <div className="space-y-0.5">
             <h2 className="text-base font-extrabold text-slate-950">
@@ -1001,9 +1001,9 @@ function QaBrokerSignoffInner() {
                     persistLocal({ ...state, selectedSessionId: sess.id })
                   }
                   aria-pressed={selected}
-                  className={`ios-segmented-pill min-h-[44px] px-3 py-2 text-sm font-extrabold transition-colors cursor-pointer ${
+                  className={`min-h-[44px] px-3 py-2 rounded-[9px] text-sm font-extrabold transition-colors cursor-pointer ${
                     selected
-                      ? "bg-slate-900 text-white shadow-2xs"
+                      ? "ios-segmented-pill bg-slate-900 text-white shadow-2xs"
                       : "bg-transparent text-slate-800 hover:bg-white/80"
                   }`}
                 >

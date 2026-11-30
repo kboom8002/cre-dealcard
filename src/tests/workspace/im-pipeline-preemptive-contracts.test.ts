@@ -79,7 +79,7 @@ describe("IM Pipeline Preemptive Producer-Consumer Contracts (PC-A1 ~ PC-F3)", (
       const testAddresses = [
         { addr: "서울특별시 마포구 동교동 168-4", expectedPnu: "1144012100101680004", minFloorsAbove: 4 },
         { addr: "서울특별시 마포구 동교동 189-6", expectedPnu: "1144012100101890006", minFloorsAbove: 4 },
-        { addr: "경기도 부천시 원미구 심곡동 382-2", expectedPnu: "4119210100103820002", minFloorsAbove: 7 },
+        { addr: "경기도 부천시 원미구 심곡동 349-10", expectedPnu: "4119210200103490010", minFloorsAbove: 7 },
         { addr: "서울특별시 강남구 역삼동 823-33", expectedPnu: "1168010100108230033", minFloorsAbove: 15 },
         { addr: "경기도 용인시 기흥구 보정동 1208-4", expectedPnu: "4146311800112080004", minFloorsAbove: 4 },
       ];
@@ -286,7 +286,7 @@ describe("IM Pipeline Preemptive Producer-Consumer Contracts (PC-A1 ~ PC-F3)", (
         id: "im-boundary-15",
         buildingId: "bld-boundary-15",
         title: "15행 경계 테스트 빌딩",
-        address: "경기도 부천시 원미구 심곡동 382-2",
+        address: "경기도 부천시 원미구 심곡동 349-10",
         askingPriceManwon: 680000,
         gfaSqm: 2758.21,
         landAreaSqm: 535.6,
@@ -302,7 +302,7 @@ describe("IM Pipeline Preemptive Producer-Consumer Contracts (PC-A1 ~ PC-F3)", (
         },
         building: {
           name: "15행 경계 테스트 빌딩",
-          address: "경기도 부천시 원미구 심곡동 382-2",
+          address: "경기도 부천시 원미구 심곡동 349-10",
         },
         preset: "credeal_basic",
       });

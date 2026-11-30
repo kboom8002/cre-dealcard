@@ -19,6 +19,7 @@ interface LiveDealCardPreviewCardProps {
   dealPoints?: string[];
   areaSignal?: string;
   assetType?: string;
+  areaLabel?: string;
   priceBand?: string;
   kakaoText?: string;
   status?: "draft" | "sent" | "published" | "archived" | string;
@@ -34,6 +35,7 @@ export function LiveDealCardPreviewCard({
   dealPoints = [],
   areaSignal,
   assetType,
+  areaLabel,
   priceBand,
   kakaoText,
   status,
@@ -217,7 +219,8 @@ export function LiveDealCardPreviewCard({
             ) : (
               <div
                 data-testid="live-dealcard-inline-og-fallback"
-                className="w-full h-full grid grid-cols-2 grid-rows-2 bg-slate-900 text-white select-none"
+                data-theme-lock="dark"
+                className="w-full h-full grid grid-cols-2 grid-rows-2 bg-[#0F172A] text-white select-none tabular-nums"
               >
                 <div className="flex items-center justify-center p-3 border-b border-r border-slate-700/60 text-center">
                   <span className="text-base sm:text-lg font-extrabold text-slate-50 break-keep">
@@ -230,12 +233,12 @@ export function LiveDealCardPreviewCard({
                   </span>
                 </div>
                 <div className="flex items-center justify-center p-3 border-r border-slate-700/60 text-center">
-                  <span className="text-sm sm:text-base font-bold text-slate-200 break-keep">
-                    블라인드 보호
+                  <span className="text-sm sm:text-base font-bold text-slate-200 break-keep tabular-nums">
+                    {areaLabel?.trim() || "블라인드 보호"}
                   </span>
                 </div>
                 <div className="flex items-center justify-center p-3 text-center">
-                  <span className="text-base sm:text-lg font-extrabold text-amber-400 break-keep">
+                  <span className="text-base sm:text-lg font-extrabold text-amber-400 break-keep tabular-nums">
                     {safePriceLabel}
                   </span>
                 </div>

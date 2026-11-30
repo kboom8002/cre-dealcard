@@ -281,6 +281,52 @@ export function PreSendConfirmationSheet({
     }
   };
 
+  const buildKakaoSummaryText = (targetPublicUrl: string): string => {
+    const specLine = [card4.region, card4.use, card4.area, card4.priceBand]
+      .map((s) => (s || '').trim())
+      .filter(Boolean)
+      .join(' · ');
+    const validPts = (card4.points || [])
+      .map((p) => (p || '').trim())
+      .filter(Boolean)
+      .slice(0, 3);
+    const lines: string[] = [
+      `[블라인드 매물 안내] ${headlineDisplay}`,
+      ...(specLine ? [specLine] : []),
+      ...validPts.map((p) => `• ${p}`),
+      `▶ 매물 요약 바로 보기: ${targetPublicUrl}`,
+    ];
+    return lines.join('\n');
+  };
+
+  const handleCopySummary = async () => {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    setActionFeedback(null);
+    onClearPublishError?.();
+    try {
+      const published = onCopyLink ? (await Promise.resolve(onCopyLink())) !== false : true;
+      if (!published) {
+        setFeedbackTone('error');
+        setActionFeedback('링크를 발행할 수 없어 복사하지 않았습니다. 아래 안내를 먼저 확인해 주세요.');
+        return;
+      }
+      const { publicUrl: targetPublicUrl } = await resolveShareUrls();
+      setPublishedShareUrl(targetPublicUrl);
+      const ok = await copyText(buildKakaoSummaryText(targetPublicUrl));
+      if (ok) {
+        setFeedbackTone('info');
+        setActionFeedback('✓ 카톡 3줄 요약문과 링크를 함께 복사했어요.');
+        onAfterCopy?.();
+      } else {
+        setFeedbackTone('error');
+        setActionFeedback(COPY_FAILED_MESSAGE);
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const handleKakaoSend = async () => {
     if (isSubmitting) return;
     setIsSubmitting(true);
@@ -301,7 +347,7 @@ export function PreSendConfirmationSheet({
         imageUrl: targetOgImageUrl,
         url: targetPublicUrl,
         buttonTitle: '자세히 보기',
-        fallbackText: `${headlineDisplay}\n${targetPublicUrl}`,
+        fallbackText: buildKakaoSummaryText(targetPublicUrl),
       });
 
       if (outcome === 'kakao') {
@@ -578,15 +624,27 @@ export function PreSendConfirmationSheet({
             <span>{isSubmitting ? '발행 확인 중…' : '카카오톡으로 보내기'}</span>
           </button>
 
-          <button
-            type="button"
-            data-testid="presend-copy-btn"
-            onClick={handleCopy}
-            disabled={!isAllValid || isSubmitting}
-            className="w-full min-h-[48px] px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-base font-semibold transition active:scale-[0.98] disabled:opacity-40 flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <span>{TERMS.copyLink}</span>
-          </button>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button
+              type="button"
+              data-testid="presend-copy-summary-btn"
+              onClick={handleCopySummary}
+              disabled={!isAllValid || isSubmitting}
+              className="w-full min-h-[48px] px-4 py-2.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-900 text-base font-bold transition active:scale-[0.98] disabled:opacity-40 flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <span>요약문+링크 복사</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="presend-copy-btn"
+              onClick={handleCopy}
+              disabled={!isAllValid || isSubmitting}
+              className="w-full min-h-[48px] px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-base font-semibold transition active:scale-[0.98] disabled:opacity-40 flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <span>{TERMS.copyLink}</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>

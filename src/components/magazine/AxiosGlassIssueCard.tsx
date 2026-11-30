@@ -91,25 +91,34 @@ export function AxiosGlassIssueCard({
       ? source.trim()
       : "";
 
+  // Fact(1문장) → So What(2문장) 시각 위계 분리 (내부 라벨 노출 없이 한 문단 안에서 리듬 구분)
+  const splitIdx = brief ? brief.search(/(?<=[다요죠음됨]\.)\s+/) : -1;
+  const factSentence =
+    brief && splitIdx > 0 ? brief.slice(0, splitIdx).trim() : brief?.trim() || "";
+  const soWhatSentence =
+    brief && splitIdx > 0 ? brief.slice(splitIdx).trim() : "";
+
   return (
     <li
       data-testid={cardTestId}
       data-postit-tone={tone}
       data-card-style="glass"
       data-contrast-tier="wcag-aaa"
-      className="relative isolate overflow-hidden rounded-3xl border"
+      className="relative isolate overflow-hidden rounded-2xl border tabular-nums [overflow-wrap:anywhere]"
       style={{
         backgroundColor: "#FFFFFF",
-        borderColor: "#E2E8F0",
-        boxShadow: "0 1px 2px rgba(15, 23, 42, 0.04)",
+        borderColor: "#CBD5E1",
+        borderLeftWidth: "4px",
+        borderLeftColor: meta.glassAccent,
+        boxShadow: "0 1px 3px rgba(15, 23, 42, 0.05)",
         color: meta.titleColor,
       }}
     >
       {/* 프로스티드 글래스 패널 (그라데이션 테두리·오브 제거) */}
       <div
-        className={`relative rounded-[1.35rem] backdrop-blur-xl ${s.pad}`}
+        className={`relative rounded-[0.95rem] ${s.pad}`}
         style={{
-          backgroundColor: "rgba(255, 255, 255, 0.96)",
+          backgroundColor: "#FFFFFF",
         }}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -152,7 +161,7 @@ export function AxiosGlassIssueCard({
           data-axios-headline-lines="2"
           data-max-chars={AXIOS_TITLE_MAX_CHARS}
           title={title}
-          className={`mt-3 break-keep font-extrabold tracking-[-0.02em] text-slate-900 ${s.title}`}
+          className={`mt-3 break-keep [overflow-wrap:anywhere] tabular-nums font-extrabold tracking-[-0.02em] text-slate-900 ${s.title}`}
           style={{
             color: meta.titleColor,
             wordBreak: "keep-all",
@@ -162,20 +171,27 @@ export function AxiosGlassIssueCard({
           {title}
         </TitleTag>
 
-        {/* AXIOS 부제형 상세 해설 — 96자(수치·근거 + 시사점) 예산 · #1E293B 12:1+ 고대비 · 자연 줄바꿈 · 잘림 없음 */}
+        {/* AXIOS 부제형 상세 해설 — 96자(수치·근거 Fact + 행동 함의 So What) 예산 · 고대비 · 잘림 없음 */}
         {brief && (
           <p
             data-testid={briefTestId}
             data-axios-brief-lines="3"
             data-max-chars={AXIOS_BRIEF_MAX_CHARS}
-            className={`mt-2 break-keep font-medium text-slate-800 ${s.brief}`}
+            className={`mt-2 break-keep [overflow-wrap:anywhere] tabular-nums font-medium text-slate-800 ${s.brief}`}
             style={{
               color: meta.bodyColor,
               wordBreak: "keep-all",
               textShadow: BRIEF_TEXT_SHADOW,
             }}
           >
-            {brief}
+            {soWhatSentence ? (
+              <>
+                <span className="font-semibold text-slate-900">{factSentence}</span>{" "}
+                <span className="font-medium text-slate-700">{soWhatSentence}</span>
+              </>
+            ) : (
+              brief
+            )}
           </p>
         )}
 

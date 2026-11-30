@@ -57,6 +57,12 @@ const TONE_REPLACEMENTS: ReadonlyArray<{ pattern: RegExp; replaceWith: string }>
   { pattern: /신축·밸류업/g, replaceWith: '신축·리모델링' },
   { pattern: /밸류업\s*여지/g, replaceWith: '건축·수익 개선 여지' },
   { pattern: /밸류업/g, replaceWith: '가치 개선' },
+  { pattern: /시너지\s*(?:극대화|창출)/g, replaceWith: '임차 구성 효율화' },
+  { pattern: /폭발적(?:인)?\s*미래\s*가치/g, replaceWith: '중장기 가치 개선 여력' },
+  { pattern: /최적의\s*입지/g, replaceWith: '역세권·도로 접면 여건' },
+  { pattern: /최고의\s*입지/g, replaceWith: '핵심 도로 접면 입지' },
+  { pattern: /완벽한\s*컨디션/g, replaceWith: '정비된 설비 상태' },
+  { pattern: /황금\s*입지/g, replaceWith: '상업 주동선 입지' },
 ];
 
 /**

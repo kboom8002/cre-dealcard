@@ -141,13 +141,13 @@ const TONE_STANCE_PROMPT_RULES: Readonly<
   positive: {
     label: TONE_STANCE_META.positive.label,
     headlineRule:
-      "회복 신호·금리 완화·실수요 유입·선점 기회 어휘를 자연스럽게 앞세우십시오(단, 원금 보장·무조건 상승 등 단정 금지어는 절대 금지).",
+      "회복 신호·금리 안착·실수요 유입 흐름을 차분한 PB 레터 어조로 앞세우십시오(단, 원금 보장·무조건 상승·급등·대박 등 과장·단정 금지어는 절대 금지).",
     briefingRule:
-      "1줄차에는 매수·답사 문의 활기를, 2줄차에는 거래 회복·금리 완화·낮은 공실 등 우호적 수치·근거를 우선 배치하고, 3줄차에는 우량 조건 매물 선점 체크포인트를 명사형 개조식(줄당 44자 이내)으로 정리하십시오.",
+      "1줄차에는 매수·답사 문의 회복 흐름을, 2줄차에는 실거래·금리·임대 안정 등 검증된 수치·근거를 배치하고, 3줄차에는 대지 가치와 임차 안정성이 확인된 매물 점검 기준을 명사형 개조식(줄당 44자 이내)으로 정리하십시오.",
     clusterSoWhatRule:
-      "1문장은 원문 수치·사실을 왜곡 없이 그대로 적고, 2문장(매수자 시사점)은 이자 절감·임차 호조·가치 회복 등 매수·보유 기회 요인을 중심으로 밝고 긍정적으로 해석하십시오.",
+      "1문장은 원문 수치·사실을 왜곡 없이 그대로 적고, 2문장(건물주·매수자 행동 함의)은 대출이자 부담 완화·임차 수요 회복에 따른 실수요 점검 포인트를 차분하고 정중하게 해석하십시오.",
     dealCommentRule:
-      "상권 회복 수혜, 안정적인 현금흐름, 향후 가치 상승 및 우량 조건 선점 매력을 자신감 있고 정중하게 부각하십시오.",
+      "도로 접면·역세권 동선·임차 업종 안정성 등 검증된 물리 팩트와 현금흐름 매력을 과장 없이 담백하게 부각하십시오.",
   },
   neutral: {
     label: TONE_STANCE_META.neutral.label,
@@ -259,6 +259,7 @@ const COMMON_COPY_WARNINGS = [
   "[No-Internal-Labels] '핵심 팩트:', '브로커 임플리케이션:', '추천 액션:', 'Why it matters:', 파이프('|'), 마크다운(#, **, -), 코드펜스, 이모지를 출력하지 마십시오.",
   "[No-Gossip] 연예인·정치인·사생활·자택 경매·아파트 시세 등 상업용 부동산(빌딩·근생·오피스·상가) 본질과 무관한 소재를 절대 언급하지 마십시오.",
   "[No-Truncation] 말줄임표('…', '...')로 끝내거나 조사·관형형·미완결 보조용언('~의', '~에', '~을', '~한', '~하는', '~따른', '~해선', '~해서는', '~할 수', '~하면', '~해야', '~및')으로 끝나는 잘린 문장, 또는 어색한 단문('~있음.', '~안 됨.', '~해야 함.', '~수준임.')을 절대 출력하지 마십시오. 글자 수가 넘치면 수식어를 빼서 처음부터 완결된 문장으로 다시 쓰십시오.",
+  "[PB-Measured-Tone] '최적의 입지', '폭발적인 미래가치', '시너지 극대화', '완벽한 컨디션', '황금 입지', '대박' 같은 근거 없는 분양 상투어를 배제하고, [검증된 금리·실거래 팩트 → 건물주·매수자 행동 함의(So What) → 선별 매물 기준 연결] 흐름의 프라이빗 웰스 레터 품격을 유지하십시오.",
 ] as const;
 
 export function buildTf8DraftPrompt(
@@ -657,9 +658,9 @@ export function repairDraftOutputBlock(
     ? cleanField(rawCandidate.briefingTitle, 30, "", false, "title")
     : "";
   const defaultFallbackBullets = [
-    `• ${regionLabel} 역세권 알짜 빌딩 중심 실수요 매수 문의 지속`,
-    `• 세입자 계약 안정성과 대출 조건 병행 검토 흐름`,
-    `• 입지·임대 현황 우수한 매물 우선 비교 점검 권장`,
+    `• ${regionLabel} 역세권 코너 근생 중심 실수요 매수 문의 지속`,
+    `• 임차 계약 안정성과 담보대출 금리 조건 병행 검토 흐름`,
+    `• 공적장부·임대 현황 검증된 선별 매물 비교 점검 권장`,
   ].join("\n");
   const rawBriefingBody = cleanField(
     rawCandidate.briefingBody,
@@ -961,12 +962,7 @@ export function repairCommentOutputBlock(
 
   let finalComment = repairedText.replace(/…|\.{2,}/g, "").trim();
   if (finalComment.length > 150) {
-    const sliced = finalComment.slice(0, 148);
-    const lastSpace = sliced.lastIndexOf(" ");
-    const base = (lastSpace >= 95 ? sliced.slice(0, lastSpace) : sliced)
-      .replace(/[,·:：…-]+$/, "")
-      .trim();
-    finalComment = /[.!?。]$/.test(base) ? base : `${base}.`;
+    finalComment = condenseKoreanParagraph(finalComment, 150);
   }
 
   const output: MagazineCommentOutput = {

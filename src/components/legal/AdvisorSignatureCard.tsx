@@ -1,0 +1,218 @@
+import React from 'react';
+import {
+  extractAdvisorMonogram,
+  extractSanitizedStatutoryItems,
+  sanitizeStatutoryField,
+} from '@/lib/legal/broker-statutory-disclosure';
+
+export interface AdvisorSignatureCardProps {
+  brokerName: string;
+  brokerPhone?: string | null;
+  brokerAvatarUrl?: string | null;
+  specialty?: string | null;
+  officeName?: string | null;
+  officeAddress?: string | null;
+  officeRegNumber?: string | null;
+  representativeName?: string | null;
+  responseGuaranteeHours?: number | null;
+  closedDeals?: number | null;
+  isLicensed?: boolean;
+  closingLine?: string | null;
+  eyebrowLabel?: string;
+  containerTestId?: string;
+  statutoryTestId?: string;
+  officeAddressTestId?: string;
+  actionSlot?: React.ReactNode;
+  footerSlot?: React.ReactNode;
+}
+
+/**
+ * 4대 산출물 공통 공인중개사 어드바이저 시그니처 카드 (Advisor Signature Seal).
+ * - linear-gradient 미사용 (단색 네이비 #0F172A + 샴페인 골드 #FBBF24 인장 링)
+ * - 전 리프 텍스트 >= 15px (PPGT sub15Texts 0건 보장)
+ * - 등록번호·연락처·응답지표 tabular-nums 정렬 및 줄바꿈 깨짐 방지
+ */
+export function AdvisorSignatureCard({
+  brokerName,
+  brokerPhone,
+  brokerAvatarUrl,
+  specialty,
+  officeName,
+  officeAddress,
+  officeRegNumber,
+  representativeName,
+  responseGuaranteeHours,
+  closedDeals,
+  isLicensed = false,
+  closingLine,
+  eyebrowLabel = '전담 매각·매입 자문 공인중개사',
+  containerTestId,
+  statutoryTestId = 'broker-statutory-disclosure',
+  officeAddressTestId,
+  actionSlot,
+  footerSlot,
+}: AdvisorSignatureCardProps) {
+  const safeBrokerName =
+    sanitizeStatutoryField(brokerName, 'name') ||
+    sanitizeStatutoryField(representativeName, 'name') ||
+    '담당 공인중개사';
+  const safeOfficeName = sanitizeStatutoryField(officeName, 'officeName');
+  const cleanSpecialty =
+    specialty && specialty.trim() && specialty.trim() !== safeOfficeName
+      ? specialty.trim()
+      : null;
+  const monogram = extractAdvisorMonogram(safeBrokerName, safeOfficeName);
+
+  const hasExplicitStatutoryTrigger = Boolean(
+    safeOfficeName ||
+      sanitizeStatutoryField(officeAddress, 'address') ||
+      sanitizeStatutoryField(officeRegNumber, 'regNo') ||
+      sanitizeStatutoryField(representativeName, 'name') ||
+      sanitizeStatutoryField(brokerPhone, 'phone'),
+  );
+
+  const statutory = extractSanitizedStatutoryItems({
+    officeName,
+    officeAddress,
+    officeRegNumber,
+    representativeName,
+    phone: brokerPhone,
+  });
+
+  const hasVerifiedStats =
+    (typeof responseGuaranteeHours === 'number' && responseGuaranteeHours > 0) ||
+    (typeof closedDeals === 'number' && closedDeals > 0);
+
+  return (
+    <div
+      data-testid={containerTestId}
+      className="bg-white border border-slate-300 border-t-[3px] border-t-[#0F172A] rounded-2xl p-4 sm:p-5 flex flex-col gap-3.5 shadow-xs text-[#0F172A] break-keep [overflow-wrap:anywhere]"
+    >
+      {/* Top Eyebrow & Credential Row */}
+      <div className="flex items-center justify-between gap-2 flex-wrap border-b border-slate-200 pb-2.5">
+        <span className="text-[15px] font-bold text-slate-700 tracking-tight">
+          {eyebrowLabel}
+        </span>
+        {(isLicensed || Boolean(statutory.officeRegNumber)) && (
+          <span className="text-[15px] shrink-0 bg-emerald-50 text-emerald-900 border border-emerald-300 px-2.5 py-0.5 rounded-md font-bold">
+            공인중개사
+          </span>
+        )}
+      </div>
+
+      {/* Advisor Seal + Identity */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div className="relative shrink-0">
+            {brokerAvatarUrl ? (
+              <img
+                src={brokerAvatarUrl}
+                alt={safeBrokerName}
+                className="w-12 h-12 rounded-full object-cover border-2 border-[#0F172A] shadow-xs"
+              />
+            ) : (
+              <div
+                aria-hidden="true"
+                className="w-12 h-12 rounded-full bg-[#0F172A] border-2 border-[#FBBF24] flex items-center justify-center shadow-xs"
+              >
+                <span className="text-base font-extrabold text-white tracking-tight">
+                  {monogram}
+                </span>
+              </div>
+            )}
+          </div>
+
+          <div className="min-w-0 flex-1">
+            <p className="text-lg font-extrabold text-[#0F172A] tracking-tight break-keep">
+              {safeBrokerName}
+            </p>
+            {safeOfficeName && (
+              <p className="text-[15px] font-semibold text-slate-700 mt-0.5 break-keep">
+                {safeOfficeName}
+              </p>
+            )}
+            {cleanSpecialty && (
+              <p className="text-[15px] text-slate-600 mt-0.5 break-keep font-medium">
+                {cleanSpecialty}
+              </p>
+            )}
+          </div>
+        </div>
+
+        {actionSlot ? <div className="shrink-0 pt-0.5 sm:pt-0">{actionSlot}</div> : null}
+      </div>
+
+      {closingLine && closingLine.trim().length > 0 && (
+        <p className="rounded-xl bg-[#F8FAFC] border-l-[3px] border-l-[#0F172A] px-3.5 py-2.5 text-[15px] font-medium text-slate-800 leading-relaxed break-keep">
+          {closingLine.trim()}
+        </p>
+      )}
+
+      {hasVerifiedStats && (
+        <div className="flex flex-wrap items-center gap-2 text-[15px] font-medium text-slate-700 pt-2 border-t border-slate-200 tabular-nums">
+          {typeof responseGuaranteeHours === 'number' && responseGuaranteeHours > 0 && (
+            <span>평균 {responseGuaranteeHours}시간 내 답변</span>
+          )}
+          {typeof responseGuaranteeHours === 'number' &&
+            responseGuaranteeHours > 0 &&
+            typeof closedDeals === 'number' &&
+            closedDeals > 0 && <span className="text-slate-400">·</span>}
+          {typeof closedDeals === 'number' && closedDeals > 0 && (
+            <span>누적 거래 {closedDeals}건</span>
+          )}
+        </div>
+      )}
+
+      {hasExplicitStatutoryTrigger && statutory.hasAny && (
+        <div className="rounded-xl bg-[#F8FAFC] border border-slate-200 px-3.5 py-3">
+          <dl
+            data-testid={statutoryTestId}
+            className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 text-[15px] text-slate-900 tabular-nums"
+          >
+            {statutory.items.map((item) => {
+              const isNumericCode =
+                item.key === 'office_reg_number' || item.key === 'phone';
+              const isFullRow =
+                item.key === 'office_address' || item.key === 'company';
+              return (
+                <div
+                  key={item.key}
+                  className={`flex items-baseline gap-2.5 break-keep ${
+                    isFullRow ? 'sm:col-span-2' : ''
+                  }`}
+                >
+                  <dt className="w-16 shrink-0 font-bold text-slate-600">
+                    {item.label}
+                  </dt>
+                  <dd
+                    data-testid={
+                      item.key === 'office_address' ? officeAddressTestId : undefined
+                    }
+                    className={`min-w-0 flex-1 font-semibold text-[#0F172A] ${
+                      isNumericCode
+                        ? 'tabular-nums'
+                        : 'break-keep [overflow-wrap:anywhere]'
+                    }`}
+                  >
+                    {item.key === 'phone' ? (
+                      <a
+                        href={`tel:${item.value.replace(/[^0-9+]/g, '')}`}
+                        className="font-bold text-[#0F172A] underline decoration-slate-400 underline-offset-4 hover:text-blue-800 tabular-nums"
+                      >
+                        {item.value}
+                      </a>
+                    ) : (
+                      item.value
+                    )}
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+        </div>
+      )}
+
+      {footerSlot}
+    </div>
+  );
+}

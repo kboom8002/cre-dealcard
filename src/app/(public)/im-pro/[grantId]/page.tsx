@@ -5,6 +5,28 @@ import { checkConsentGate, getRequiredConsentTier } from '@/domain/building/cons
 import { formatKrPhoneInput } from '@/lib/magazine/phone-input';
 import { ReaderFontScaleToggle } from '@/components/ui/ReaderFontScaleToggle';
 import { MarkdownRenderer } from '@/app/(public)/im-lite/[buildingId]/components/section-card';
+import { AdvisorSignatureCard } from '@/components/legal/AdvisorSignatureCard';
+import { DISPLAY_LABEL_MAP, getDisplayLabel } from '@/domain/building/im-core/display-label';
+
+const PRO_PROVENANCE_ALIAS: Record<string, string> = {
+  public_data: 'registry',
+  public_verified: 'registry',
+  broker_input: 'broker',
+  broker_stated: 'broker',
+  derived_rule: 'derived',
+  ai_inferred: 'assumed',
+  ai_interpreted: 'assumed',
+};
+
+function formatProProvenanceToken(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  const mappedKey = PRO_PROVENANCE_ALIAS[trimmed] || trimmed;
+  if (mappedKey in DISPLAY_LABEL_MAP) {
+    return getDisplayLabel(mappedKey);
+  }
+  return trimmed;
+}
 
 interface ProIMData {
   ok: boolean;
@@ -770,24 +792,31 @@ export default function ProIMViewerPage({ params }: { params: Promise<{ grantId:
         {/* IM Sections */}
         {sections.map((section: any, i: number) => {
           const provLabel = Array.isArray(section.provenance)
-            ? section.provenance
-                .map((p: any) => (typeof p === 'string' ? p : p?.label || p?.source || ''))
-                .filter(Boolean)
-                .join(', ')
+            ? Array.from(
+                new Set(
+                  section.provenance
+                    .map((p: any) =>
+                      formatProProvenanceToken(
+                        typeof p === 'string' ? p : String(p?.label || p?.source || ''),
+                      ),
+                    )
+                    .filter(Boolean),
+                ),
+              ).join(' · ')
             : typeof section.provenance === 'string'
-            ? section.provenance
+            ? formatProProvenanceToken(section.provenance)
             : '';
           return (
-            <div key={i} className="bg-white border border-[#CBD5E1] rounded-xl p-5 shadow-xs">
+            <div key={i} className="bg-white border border-[#CBD5E1] rounded-xl p-5 shadow-xs tabular-nums break-keep [overflow-wrap:anywhere]">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <h2 className="text-base font-extrabold text-[#0F172A]">{section.title}</h2>
                 {provLabel && (
-                  <span className="text-sm bg-[#FAF9F5] border border-[#E2E8F0] text-[#475569] px-2.5 py-0.5 rounded">
-                    출처: {provLabel}
+                  <span className="text-[15px] font-semibold bg-[#F8FAFC] border border-[#CBD5E1] text-[#334155] px-2.5 py-0.5 rounded-md">
+                    {provLabel}
                   </span>
                 )}
               </div>
-              <div className="prose prose-slate prose-sm max-w-none text-sm text-[#334155] leading-relaxed">
+              <div className="prose prose-slate prose-sm max-w-none text-[15px] text-[#334155] leading-relaxed tabular-nums">
                 <MarkdownRenderer content={String(section.markdown || section.content || '')} />
               </div>
             </div>
@@ -877,10 +906,28 @@ export default function ProIMViewerPage({ params }: { params: Promise<{ grantId:
           </div>
         )}
 
+        {/* Advisor Signature & Statutory Disclosure */}
+        {(() => {
+          const bp = data.imDocument?.brokerProfile || data.imDocument?.broker_profile || null;
+          if (!bp) return null;
+          return (
+            <AdvisorSignatureCard
+              eyebrowLabel="전담 매각자문 · 중개사무소 법정 표시사항"
+              brokerName={bp.displayName || bp.display_name || bp.representativeName || '담당 공인중개사'}
+              brokerPhone={bp.phone}
+              officeName={bp.company || bp.officeName}
+              officeAddress={bp.officeAddress || bp.office_address}
+              officeRegNumber={bp.officeRegNumber || bp.office_reg_number || bp.registrationNo}
+              representativeName={bp.representativeName || bp.representative_name}
+              isLicensed={Boolean(bp.officeRegNumber || bp.office_reg_number || bp.registrationNo)}
+            />
+          );
+        })()}
+
         {/* Disclaimer */}
-        <div className="bg-white border border-[#E2E8F0] rounded-xl p-4 text-sm text-[#64748B] space-y-1">
-          <p>⚠️ 본 문서는 AI가 생성한 정보를 포함하며, 투자 조언이 아닙니다.</p>
-          <p>실제 투자 시 독립적인 전문가 검토를 반드시 받으시기 바랍니다.</p>
+        <div className="bg-white border border-[#E2E8F0] rounded-xl p-4 text-[15px] text-[#64748B] space-y-1 break-keep">
+          <p>본 문서는 공적장부 및 중개사 확인 자료를 기초로 작성된 기관 검토용 보고서이며, 투자 권유나 수익 보장을 의미하지 않습니다.</p>
+          <p>최종 매매 의사결정 시 현장 실사 및 법률·세무 전문가의 독립적인 검토를 병행하시기 바랍니다.</p>
         </div>
       </main>
     </div>

@@ -1,14 +1,14 @@
 /**
  * @file address-display.ts
- * @description R4 — 도로명 + 지번 병기 주소 해석기 (Basic IM 물건 개요·토지 정보·입지 정보 공용)
+ * @description R4 — 지번 우선 + 도로명 병기 주소 해석기 (Basic IM 표지·물건 개요·토지 정보·입지 정보·모바일 IM 공용)
  *
  * 원칙:
- * 1. 도로명주소와 지번주소가 모두 확인되면:
- *    - twoLine:    `도로명주소\n(지번: 동/리 지번 [외 N필지])`
- *    - singleLine: `도로명주소 (지번: 동/리 지번 [외 N필지])`
+ * 1. 지번주소와 도로명주소가 모두 확인되면 지적도(번지수) 기준으로 우선 표기한다:
+ *    - twoLine:    `시도 시군구 동/리 번지 [외 N필지]\n(도로명 건물번호)`
+ *    - singleLine: `시도 시군구 동/리 번지 [외 N필지] (도로명 건물번호)`
  * 2. 지번주소가 명시 필드에 없더라도 19자리 PNU의 본번·부번·산 여부와
  *    중개인 메모/본문 텍스트 내 지번 표기가 100% 일치하면 결정론적으로 복원한다.
- * 3. 확인되지 않은 지번은 절대 추정·생성하지 않으며 단일 줄로 폴백한다 (Rule 34).
+ * 3. 확인되지 않은 지번이나 도로명은 절대 추정·생성하지 않으며 단일 줄로 폴백한다 (Rule 34).
  */
 
 interface ParsedJibun {
@@ -44,12 +44,53 @@ export interface DualLineAddressInput {
 export interface DualLineAddressResult {
   roadLine: string;
   jibunLine: string | null;
+  fullJibunLine?: string | null;
+  shortRoadLine?: string | null;
   twoLine: string;
   singleLine: string;
 }
 
 const PARCEL_SUFFIX_RE = /\s+외\s+(\d+)\s*필지\s*$/;
-const ROAD_TOKEN_RE = /[가-힣0-9]+(?:로|길)\s+\d+/;
+const ROAD_TOKEN_RE = /[가-힣0-9]+(?:로|길)\s+\d+(?:-\d+)?/;
+const SIDO_PREFIX_RE =
+  /^(?:서울특별시|서울시|서울|부산광역시|부산시|부산|대구광역시|대구시|대구|인천광역시|인천시|인천|광주광역시|광주시|광주|대전광역시|대전시|대전|울산광역시|울산시|울산|세종특별자치시|세종시|세종|경기도|경기|강원특별자치도|강원도|강원|충청북도|충북|충청남도|충남|전북특별자치도|전라북도|전북|전라남도|전남|경상북도|경북|경상남도|경남|제주특별자치도|제주도|제주)\s+/;
+
+/**
+ * 전체 주소(도로명 또는 지번)에서 `시도 + 시군구(+ 읍/면)` 행정구역 접두부를 추출한다.
+ * 예: `"경기도 용인시 기흥구 죽전로 57"` → `"경기도 용인시 기흥구"`
+ */
+function extractAdminPrefix(addr: string): string {
+  const trimmed = String(addr || '').trim();
+  if (!trimmed) return '';
+  const roadMatch = ROAD_TOKEN_RE.exec(trimmed);
+  if (roadMatch && roadMatch.index > 0) {
+    return trimmed.slice(0, roadMatch.index).trim();
+  }
+  const sidoMatch = SIDO_PREFIX_RE.exec(trimmed);
+  const restAfterSido = sidoMatch ? trimmed.slice(sidoMatch[0].length) : trimmed;
+  const sigunguMatch = /^((?:[가-힣]+(?:시|군|구)\s+)+)/.exec(restAfterSido);
+  if (sidoMatch && sigunguMatch) {
+    return `${sidoMatch[0].trim()} ${sigunguMatch[1].trim()}`.trim();
+  }
+  if (sigunguMatch) {
+    return sigunguMatch[1].trim();
+  }
+  return sidoMatch ? sidoMatch[0].trim() : '';
+}
+
+/**
+ * 도로명주소에서 앞쪽 시·도/시·군·구 행정구역 접두를 제거해 `죽전로 57`, `서운로6길 22` 형태의 간결한 도로명을 반환한다.
+ */
+function toShortRoad(road: string): string {
+  const trimmed = String(road || '').trim();
+  if (!trimmed) return '';
+  const m = /([가-힣0-9]+(?:로|길)\s+\d+(?:-\d+)?(?:\s+[가-힣0-9-]+)?)$/.exec(trimmed);
+  if (m) return m[1].trim();
+  return trimmed
+    .replace(SIDO_PREFIX_RE, '')
+    .replace(/^(?:[가-힣]+(?:시|군|구)\s+)+/, '')
+    .trim();
+}
 
 function stripParcelSuffix(addr: string): { clean: string; inferredCount: number | null } {
   const trimmed = String(addr || '').trim();
@@ -155,11 +196,38 @@ export function resolveDualLineAddress(input: DualLineAddressInput): DualLineAdd
   const br = input.buildingRegister ?? {};
   const lup = input.landUsePlan ?? {};
 
-  // 1. 도로명 후보 추출
-  const rawRoadInput = String(input.roadAddress || br.newPlatPlc || '').trim();
-  const { clean: strippedRoad, inferredCount: roadInferredCount } = stripParcelSuffix(rawRoadInput);
-  // 괄호 안 법정동/건물명 부기 제거한 깔끔한 도로명
-  const cleanRoad = strippedRoad.replace(/\s*\([^)]*\)\s*$/, '').trim();
+  // 1. 도로명 후보 추출 (roadAddress가 지번 전용 문자열일 때는 건축물대장 newPlatPlc 도로명 폴백 활용)
+  const normalizeRoadCandidate = (raw: unknown): { clean: string; inferredCount: number | null; raw: string } => {
+    const s = String(raw || '').trim();
+    const { clean: stripped, inferredCount } = stripParcelSuffix(s);
+    const noParen = stripped
+      .replace(/\s*\([^)]*\)\s*$/, '')
+      .replace(/([가-힣0-9]+(?:로|길)\s+\d+(?:-\d+)?)번지$/, '$1')
+      .trim();
+    return { clean: noParen, inferredCount, raw: s };
+  };
+  const primaryRoadCand = normalizeRoadCandidate(input.roadAddress);
+  const brRoadCand = normalizeRoadCandidate(br.newPlatPlc);
+  const primaryHasRoadToken = Boolean(primaryRoadCand.clean) && ROAD_TOKEN_RE.test(primaryRoadCand.clean);
+  const brHasRoadToken = Boolean(brRoadCand.clean) && ROAD_TOKEN_RE.test(brRoadCand.clean);
+
+  const rawRoadInput = primaryHasRoadToken
+    ? primaryRoadCand.raw
+    : brHasRoadToken
+      ? brRoadCand.raw
+      : primaryRoadCand.raw || brRoadCand.raw;
+  const cleanRoad = primaryHasRoadToken
+    ? primaryRoadCand.clean
+    : brHasRoadToken
+      ? brRoadCand.clean
+      : primaryRoadCand.clean || brRoadCand.clean;
+  const roadInferredCount = primaryRoadCand.inferredCount ?? brRoadCand.inferredCount;
+  const jibunFromRoadProp =
+    !primaryHasRoadToken &&
+    Boolean(primaryRoadCand.clean) &&
+    Boolean(parseJibunAddress(primaryRoadCand.clean))
+      ? primaryRoadCand.clean
+      : '';
 
   // 2. 명시적 지번 후보 추출 (공부/SSoT 정본 vs landUsePlan 폴백 분리)
   const lupCombined =
@@ -189,13 +257,20 @@ export function resolveDualLineAddress(input: DualLineAddressInput): DualLineAdd
 
   const roadLine = roadLooksLikeJibunOnly ? '' : cleanRoad;
   let resolvedJibun: string | null = null;
+  let rawFullJibunSource = '';
 
   if (cleanAuthJibun && !ROAD_TOKEN_RE.test(cleanAuthJibun)) {
     resolvedJibun = toShortJibun(cleanAuthJibun);
+    rawFullJibunSource = cleanAuthJibun;
+  } else if (jibunFromRoadProp) {
+    resolvedJibun = toShortJibun(jibunFromRoadProp);
+    rawFullJibunSource = jibunFromRoadProp;
   } else if (roadLooksLikeJibunOnly) {
     resolvedJibun = toShortJibun(cleanRoad);
+    rawFullJibunSource = cleanRoad;
   } else if (cleanLupJibun && !ROAD_TOKEN_RE.test(cleanLupJibun)) {
     resolvedJibun = toShortJibun(cleanLupJibun);
+    rawFullJibunSource = cleanLupJibun;
   } else {
     const searchTexts: Array<string | null | undefined> = [
       ...(input.memoTexts ?? []),
@@ -210,23 +285,37 @@ export function resolveDualLineAddress(input: DualLineAddressInput): DualLineAdd
       ? Math.floor(input.parcelCount)
       : (roadInferredCount ?? jibunInferredCount ?? 1);
 
-  // 도로명과 지번이 모두 존재하고 서로 다른 경우
-  if (roadLine && resolvedJibun && roadLine !== resolvedJibun) {
+  const adminPrefix = extractAdminPrefix(rawFullJibunSource) || extractAdminPrefix(roadLine);
+  const fullJibunBase = resolvedJibun
+    ? (rawFullJibunSource && extractAdminPrefix(rawFullJibunSource)
+        ? rawFullJibunSource
+        : (adminPrefix ? `${adminPrefix} ${resolvedJibun}` : resolvedJibun))
+    : null;
+
+  // 지번과 도로명이 모두 존재하고 서로 다른 경우 → 지적도 기준: `지번주소 (도로명)`
+  if (roadLine && resolvedJibun && fullJibunBase && roadLine !== resolvedJibun) {
     const jibunWithParcel = appendLotParcelSuffix(resolvedJibun, effectiveParcelCount);
+    const fullJibunWithParcel = appendLotParcelSuffix(fullJibunBase, effectiveParcelCount);
+    const shortRoad = toShortRoad(roadLine) || roadLine;
     return {
       roadLine,
       jibunLine: jibunWithParcel,
-      twoLine: `${roadLine}\n(지번: ${jibunWithParcel})`,
-      singleLine: `${roadLine} (지번: ${jibunWithParcel})`,
+      fullJibunLine: fullJibunWithParcel,
+      shortRoadLine: shortRoad,
+      twoLine: `${fullJibunWithParcel}\n(${shortRoad})`,
+      singleLine: `${fullJibunWithParcel} (${shortRoad})`,
     };
   }
 
-  // 도로명만 있거나 지번만 있는 경우
-  const fallbackBase = roadLine || resolvedJibun || cleanRoad || strippedRoad || '';
+  // 지번만 있거나 도로명만 있는 경우 (정식 시·도/시·군·구 보존)
+  const fallbackBase = fullJibunBase || roadLine || cleanRoad || stripParcelSuffix(rawRoadInput).clean || '';
   const fallbackWithParcel = fallbackBase ? appendLotParcelSuffix(fallbackBase, effectiveParcelCount) : '';
+  const shortJibunFallback = resolvedJibun ? appendLotParcelSuffix(resolvedJibun, effectiveParcelCount) : null;
   return {
-    roadLine: fallbackWithParcel,
-    jibunLine: resolvedJibun ? fallbackWithParcel : null,
+    roadLine: roadLine ? appendLotParcelSuffix(roadLine, effectiveParcelCount) : fallbackWithParcel,
+    jibunLine: shortJibunFallback,
+    fullJibunLine: fullJibunBase ? appendLotParcelSuffix(fullJibunBase, effectiveParcelCount) : null,
+    shortRoadLine: roadLine ? toShortRoad(roadLine) : null,
     twoLine: fallbackWithParcel,
     singleLine: fallbackWithParcel,
   };

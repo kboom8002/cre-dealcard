@@ -388,3 +388,62 @@ export function formatBrokerStatutoryDisclosureLines(
   const { items } = extractSanitizedStatutoryItems(input);
   return items.map((item) => `${item.label}: ${item.value}`);
 }
+
+/**
+ * 어드바이저 인장(Monogram Seal)용 1글자 이니셜 추출.
+ * '(주)', '주식회사', '담당', '전담' 등 일반 접두어를 건너뛰고 대표 한글/영문 1글자를 반환한다.
+ */
+export function extractAdvisorMonogram(
+  name?: string | null,
+  officeName?: string | null,
+): string {
+  const candidates = [name, officeName];
+  for (const raw of candidates) {
+    const clean = sanitizeStatutoryField(raw)
+      ?.replace(/^(?:\(주\)|㈜|주식회사|유한회사|전담|담당|대표)\s*/u, '')
+      .trim();
+    if (clean && clean.length > 0) {
+      const ch = Array.from(clean)[0];
+      if (ch && /[가-힣A-Za-z0-9]/.test(ch)) {
+        return ch.toUpperCase();
+      }
+    }
+  }
+  return '중';
+}
+
+/**
+ * 카톡·이메일 발송문 하단에 첨부할 공인중개사 법정 5항목 정형 시그니처 텍스트 블록 생성.
+ */
+export function formatAdvisorStatutoryTextBlock(
+  input: BrokerStatutoryInput & { advisorName?: string | null },
+): string {
+  const statutory = extractSanitizedStatutoryItems(input);
+  const advisor = sanitizeStatutoryField(input.advisorName, 'name');
+  if (!statutory.hasAny && !advisor) return '';
+
+  const lines: string[] = [];
+  const headerParts = [
+    statutory.officeName,
+    statutory.representativeName
+      ? `대표 공인중개사 ${statutory.representativeName}`
+      : advisor
+        ? `담당 공인중개사 ${advisor}`
+        : null,
+  ].filter(Boolean);
+
+  if (headerParts.length > 0) {
+    lines.push(headerParts.join(' · '));
+  }
+  const regAndPhone = [
+    statutory.officeRegNumber ? `등록번호 ${statutory.officeRegNumber}` : null,
+    statutory.phone ? `연락처 ${statutory.phone}` : null,
+  ].filter(Boolean);
+  if (regAndPhone.length > 0) {
+    lines.push(regAndPhone.join(' · '));
+  }
+  if (statutory.officeAddress) {
+    lines.push(`소재지 ${statutory.officeAddress}`);
+  }
+  return lines.join('\n');
+}

@@ -112,15 +112,15 @@ export function generateInvestorCopyBlock(params: InvestorCopyParams): InvestorC
       const roeBasis = (financials?.loanAmountBil ?? 0) > 0 ? '(NOI−이자)÷순투자금' : 'NOI÷순투자금';
 
       return {
-        headline: `${areaSignal} 안정 임대수익형 자산 (매도 희망가 ${priceBand})`,
+        headline: `${areaSignal} 임대수익형 빌딩 (매도 희망가 ${priceBand})`,
         investmentPoints: [
-          landRatio !== null ? `토지 평가액 비중 ${landRatio}% 수준으로 토지 평가액 기반 하방 안정성 확보` : null,
-          `임차인(Tenant) 분산 기반 공실 위험 완화 및 ${monthlyNet} 수준의 안정적 월 현금흐름`,
-          leveragedYield !== null ? `선순위 대출 및 임대보증금 레버리지 활용 시 자기자본수익률(${roeBasis}) ${leveragedYield}% 추정` : null,
+          landRatio !== null ? `토지 평가액 비중 ${landRatio}% 구조로 대지 가치 기반 하방 경직성 확보` : null,
+          `층별 업종 분산을 통한 공실 위험 완화 및 ${monthlyNet} 규모의 월 현금흐름 시현`,
+          leveragedYield !== null ? `선순위 담보대출 및 임대보증금 활용 시 자기자본수익률(${roeBasis}) ${leveragedYield}% 산출` : null,
         ].filter(Boolean) as [string, string, string],
         keyRisk: vacancyPct && vacancyPct > 10 
-          ? `일부 공실(${vacancyPct}%) 발생 → 전속 MD 개편 및 렌트프리(무상임대) 협의를 통해 임대 안정화 추진` 
-          : '향후 금리 변동 위험 → 고정금리 대출 승계 및 임대료 물가연동 인상 조항 검토 권장',
+          ? `일부 공실(${vacancyPct}%) 발생 → 층별 임차 업종 재편 및 인테리어 지원금(TI) / 렌트프리(무상임대) 협의를 통한 임대 안정화 추진` 
+          : '향후 금리 변동 위험 → 고정금리 조건 비교 및 재계약 시 임대료 인상 조항 점검 권장',
         cashFlowSummary: {
           // Wave 9.3 (b안): 지표마다 산출 기준을 병기 — 실투자금(취득비용 포함) / 순투자금(매매가−보증금−대출)
           totalInvestment: `실투자금(취득비용 포함) ${equityReq}`,
@@ -133,41 +133,42 @@ export function generateInvestorCopyBlock(params: InvestorCopyParams): InvestorC
     case 'owner_occupied': {
       const savings = financials?.ownVsLeaseSavingsBil 
         ? `연간 약 ${financials.ownVsLeaseSavingsBil}억 원` 
-        : '연간 수억 원 수준';
+        : '연간 임차료 지출분';
       const breakeven = financials?.breakevenYears 
         ? `약 ${financials.breakevenYears}년` 
         : '산출 불가 (데이터 부족)';
+      void breakeven;
 
       return {
-        headline: `${areaSignal} 법인 본사 사옥 실입주 최적화 자산 (기업 위상 제고)`,
+        headline: `${areaSignal} 법인 단독 사옥 실사용 적합 자산 (사옥 단독 명칭 표기 가능)`,
         investmentPoints: [
-          `임차료 지출 소멸 및 자가 전환을 통해 ${savings}의 실질 비용 절감 효과`,
-          `감가상각비 손비 인정 및 대출 이자비용 처리를 통한 법인세 절세 효과 기대`,
-          `사옥 매입을 통한 기업 신용도 제고 및 중장기 사업 기반 자산 확보`,
+          `자가 사옥 전환을 통해 외부 임차료 지출을 절감(${savings})하고 고정 영업 거점 확보`,
+          `건물 감가상각비 및 차입 이자비용 손금 산입을 통한 법인 세무 효율화 가능`,
+          `사옥 단독 명칭 표기(간판 설치권) 확보 및 향후 유휴 층 임대 병행 운용 가능`,
         ],
         keyRisk: buildingAge && buildingAge > 15 
-          ? `건물 연식(${buildingAge}년 경과) → 입주 전 파사드 개선 및 인테리어 리모델링 설계 병행 권장` 
-          : '기존 임차인 명도 일정 → 매매계약 특약에 잔금 전 명도 완료 조건 명기 권장',
+          ? `건물 연식(${buildingAge}년 경과) → 입주 전 외관 파사드 및 설비 점검·수선 예산 사전 반영 권장` 
+          : '기존 임차인 명도 일정 → 매매계약 특약에 잔금 전 명도 완료 일정 명기 권장',
       };
     }
 
     case 'trading': {
       const discount = financials?.marketDiscountPct 
-        ? `인근 대비 ${financials.marketDiscountPct}% 가격 경쟁력` 
-        : '시세 대비 가격 경쟁력';
+        ? `인근 대비 ${financials.marketDiscountPct}% 매입 단가 여력` 
+        : '인근 실거래 대비 매입 단가 비교 검토';
       const targetGain = financials?.targetCapitalGainBil 
         ? `약 ${financials.targetCapitalGainBil}억 원` 
-        : '목표 자본이득 기대';
+        : '목표 매각차익 시나리오';
       const hpr = financials?.targetHprPct ? `${financials.targetHprPct}%` : '산출 불가';
 
       return {
-        headline: `${areaSignal} 권역 실거래 대비 ${discount} 가치개선(Value-add) 매각 대상 자산`,
+        headline: `${areaSignal} 실거래 비교 기반 가치개선(리모델링·임차재편) 대상 자산`,
         investmentPoints: [
-          `인근 유사 거래사례 대비 3.3㎡당 단가 ${discount} 구간으로 매입 완충 여력 확보`,
-          `외관 파사드 개선 및 임차인(Tenant) 재구성을 통한 단기 자산가치 제고 도모 가능`,
-          `2~3년 보유 후 목표 매각 시 ${targetGain} 수준의 매각차익(HPR ${hpr}) 기대`,
+          `인근 유사 실거래 사례 대비 3.3㎡당 단가(${discount}) 기준 매입 안전마진 검토`,
+          `외관 파사드 정비 및 핵심 층 임차 업종 재편을 통한 임대수익률 개선 가능`,
+          `보유 기간 중 임대 정상화 완료 후 매각 시 ${targetGain}(보유기간 수익률 ${hpr}) 시나리오 검토`,
         ],
-        keyRisk: '단기 시장 경기 주기 변동 위험 → 매입 즉시 가치개선 착수 및 매각 주관사 조기 선정을 통한 자본회수 구조 구축',
+        keyRisk: '단기 거래시장 변동 위험 → 매입 직후 공정·임대 일정 관리 및 보수적 차입 비율 유지 권장',
       };
     }
 
@@ -175,34 +176,34 @@ export function generateInvestorCopyBlock(params: InvestorCopyParams): InvestorC
       const devProfit = financials?.devProfitMarginPct ? `${financials.devProfitMarginPct}%` : '산출 불가';
       const landPyeong = financials?.landPricePerPyeong 
         ? `3.3㎡당 ${financials.landPricePerPyeong.toLocaleString()}만원` 
-        : '경쟁력 있는 3.3㎡당 토지가';
+        : '대지면적 기준 토지 단가';
 
       return {
-        headline: `${areaSignal} 신축 개발 및 용적률 활용 부지 (${zoningDistrict || '용도지역 양호'})`,
+        headline: `${areaSignal} 신축·증축 검토 부지 (${zoningDistrict || '용도지역 공부 확인'})`,
         investmentPoints: [
-          `대지 가치 중심 평가 기준 ${landPyeong}으로 신축 개발 사업성 양호`,
-          `법정 용적률 상한을 활용한 연면적 최적화 기획으로 개발 후 자산가치 제고 도모`,
-          `신축 후 분양 또는 통매각 시 예상 개발 이익률 ${devProfit} 수준의 개발 사업수지 목표`,
+          `대지 단가(${landPyeong}) 및 전면 접도 여건 기반 신축·리모델링 사업성 검토`,
+          `공부상 용도지역 및 건축 한도를 활용한 기준층 전용면적·연면적 효율화 기획 가능`,
+          `준공 후 통임대·매각 시 예상 개발 이익률(${devProfit}) 기준 사업수지 시나리오 수립`,
         ],
-        keyRisk: '인허가 지연 및 건축 공사비 변동 위험 → 책임준공 확약 시공사 매칭 및 확정공사비 계약 체결 권장',
+        keyRisk: '인허가 기간 및 건축 공사비 변동 위험 → 착공 전 도급 단가 확정 및 명도 일정 선행 관리 권장',
       };
     }
 
     case 'operating': {
       const gopMargin = financials?.gopMarginPct ? `${financials.gopMarginPct}%` : '산출 불가';
-      const annualGop = financials?.annualGopBil ? `약 ${financials.annualGopBil}억 원` : '연간 안정적 영업이익';
+      const annualGop = financials?.annualGopBil ? `약 ${financials.annualGopBil}억 원` : '연간 실질 영업이익';
       const revpar = financials?.revparKrw 
-        ? `RevPAR ${(financials.revparKrw / 10000).toFixed(1)}만원` 
-        : '안정적 객실/영업 수입';
+        ? `객실당 매출 ${(financials.revparKrw / 10000).toFixed(1)}만원` 
+        : '직영 영업 현금흐름';
 
       return {
-        headline: `${areaSignal} 직영 운영 및 현금창출형 특화 자산 (${revpar})`,
+        headline: `${areaSignal} 직영 운영 현금흐름 자산 (${revpar})`,
         investmentPoints: [
-          `영업 총매출 대비 GOP 마진율 ${gopMargin} 달성으로 ${annualGop} 수준의 실질 영업이익 확보`,
-          `전문 위탁 운영사 매칭 또는 직영 운영 효율화를 통한 연 순수익률(GOP Cap Rate) 제고`,
-          `상권 및 계절 수요 방어를 위한 차별화된 F&B/부대시설 운영을 통한 복합 수익 창출`,
+          `영업 매출 대비 마진율(${gopMargin}) 기준 ${annualGop} 규모의 실질 영업이익 (GOP) 산출`,
+          `전문 위탁 운영 또는 직영 원가율 개선을 통한 연 순수익률 (Cap Rate) 제고 여력`,
+          `비수기 수요 보완을 위한 저층부 식음·근생 복합 구성을 통한 현금흐름 변동성 완화`,
         ],
-        keyRisk: '운영비(인건비/관리비) 상승 위험 → 무인 자동화 시스템 도입 및 운영 경비 표준화 관리 권장',
+        keyRisk: '인건비·에너지 비용 변동 위험 → 설비 효율화 및 표준 운영원가 관리 체계 도입 권장',
       };
     }
   }

@@ -228,7 +228,7 @@ function getSupabaseAdmin() {
 }
 
 test.describe.serial("Gate 1: Output-First 22종 MECE E2E Golden Suite", () => {
-  test.setTimeout(600_000);
+  test.setTimeout(900_000);
 
   test.afterAll(async () => {
     try {
@@ -871,15 +871,24 @@ test.describe.serial("Gate 1: Output-First 22종 MECE E2E Golden Suite", () => {
         for (const file of pngFiles) {
           const storagePath = `qa-showcase/${scenario.id.toLowerCase()}/${file}`;
           const fileBuf = fs.readFileSync(path.join(pngDir, file));
-          const { error: upErr } = await adminSupabase.storage
-            .from("building_photos")
-            .upload(storagePath, fileBuf, {
-              contentType: "image/png",
-              upsert: true,
-            });
-          if (upErr) {
+          let lastUpErr: { message?: string } | null = null;
+          for (let attempt = 1; attempt <= 3; attempt++) {
+            const { error: upErr } = await adminSupabase.storage
+              .from("building_photos")
+              .upload(storagePath, fileBuf, {
+                contentType: "image/png",
+                upsert: true,
+              });
+            if (!upErr) {
+              lastUpErr = null;
+              break;
+            }
+            lastUpErr = upErr;
+            await new Promise((r) => setTimeout(r, 1000 * attempt));
+          }
+          if (lastUpErr) {
             throw new Error(
-              `${scenario.id} Storage upload failed (${storagePath}): ${upErr.message}`
+              `${scenario.id} Storage upload failed (${storagePath}): ${lastUpErr.message}`
             );
           }
           const { data: pubData } = adminSupabase.storage

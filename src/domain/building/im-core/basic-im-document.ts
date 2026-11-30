@@ -156,14 +156,16 @@ export function buildBasicImDocument(
         ? facts.points
         : [
             hasVerifiedZoning
-              ? `${facts.land.zoning} 입지의 우수한 자산 가치 보존성`
-              : '우수한 입지 여건 및 자산 가치 보존성',
+              ? `${facts.land.zoning} 대지 ${facts.land.landAreaSqm.toLocaleString()}㎡(${facts.land.landAreaPyeong}평) 기반 토지 하방 가치 확보`
+              : `대지 ${facts.land.landAreaSqm.toLocaleString()}㎡(${facts.land.landAreaPyeong}평) 기반 물리적 토지 가치 확보`,
             hasRentIncome
-              ? `현재 연 임대수익 ${(facts.rent.annualRentKrw / 10000).toLocaleString()}만원 기반의 안정적 현금흐름`
+              ? `현행 연 임대수익 ${(facts.rent.annualRentKrw / 10000).toLocaleString()}만원(임대율 ${facts.rent.occupancyRatePct.toFixed(0)}%) 기반 현금흐름 시현`
               : hasVerifiedFloors
-              ? `지상 ${facts.building.floorsAbove}층·지하 ${facts.building.floorsBelow}층 단독 사옥 및 밸류애드 활용 적격 스펙`
-              : '단독 사옥 및 밸류애드 활용 적격 스펙',
-            `향후 리포지셔닝 및 임대료 현실화 잠재력`,
+              ? `지상 ${facts.building.floorsAbove}층·지하 ${facts.building.floorsBelow}층 규모로 사옥 실사용 및 층별 업종 재편 용이`
+              : '단독 건물 구조로 사옥 실사용 및 층별 임차 구성 개편 용이',
+            facts.building.floorAreaRatioPct > 0
+              ? `현황 용적률 ${facts.building.floorAreaRatioPct}% 및 임대차 만기 도래 시점 활용한 단계적 임대조건 현실화 여력`
+              : '임대차 재구성 및 내외관 정비를 통한 단계적 수익 개선 여력',
           ],
     },
   };
@@ -206,11 +208,11 @@ export function buildBasicImDocument(
     subtitle: 'Location & Accessibility',
     data: {
       roadConditions: facts.land.roadConditions,
-      transportAccessibility: '역세권 도보 접근성 우수 및 간선도로 인접',
+      transportAccessibility: '인근 대중교통 동선 및 주요 간선도로 연계 여건 확보',
       poiList: [
-        '인근 지하철역 도보 접근 가능',
-        '상업 및 업무 복합 밀집 권역 내 위치',
-        '풍부한 직장인 및 유동인구 배후수요',
+        '지하철·버스 정류장 도보권 통근 및 방문 동선 확보',
+        '근린상업 및 업무시설 밀집 권역 내 배후 임차 수요 형성',
+        '전면 도로 접면 가시성을 활용한 근생·오피스 임차 선호 구조',
       ],
     },
   };

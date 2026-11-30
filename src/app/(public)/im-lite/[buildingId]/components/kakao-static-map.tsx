@@ -7,11 +7,25 @@ interface KakaoStaticMapProps {
   lng: number;
   name: string;
   mapUrl?: string;
+  addressQuery?: string;
 }
 
-export function KakaoStaticMap({ lat, lng, name, mapUrl }: KakaoStaticMapProps) {
-  const kakaoMapLink = `https://map.kakao.com/link/map/${encodeURIComponent(name)},${lat},${lng}`;
-  const naverMapLink = `https://map.naver.com/p/search/${lat},${lng}`;
+function stripAddressParenthetical(addr?: string): string {
+  if (!addr) return "";
+  return addr
+    .replace(/\s*\([^)]*\)\s*/g, " ")
+    .replace(/\s+외\s+\d+\s*필지\s*$/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function KakaoStaticMap({ lat, lng, name, mapUrl, addressQuery }: KakaoStaticMapProps) {
+  const cleanAddrQuery = stripAddressParenthetical(addressQuery);
+  const kakaoLabel = cleanAddrQuery || name;
+  const kakaoMapLink = `https://map.kakao.com/link/map/${encodeURIComponent(kakaoLabel)},${lat},${lng}`;
+  const naverMapLink = cleanAddrQuery
+    ? `https://map.naver.com/p/search/${encodeURIComponent(cleanAddrQuery)}`
+    : `https://map.naver.com/p/search/${lat},${lng}`;
   
   const effectiveMapUrl = mapUrl || (lat && lng ? `/api/public/map/static?lat=${lat}&lng=${lng}&w=768&h=384` : undefined);
 
