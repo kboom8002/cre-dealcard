@@ -67,6 +67,7 @@ import {
   SAMPLE_MEMO_TEXT,
   UNCONVERTED_MEMO_STORAGE_KEY,
   allowInitialDemoSeed,
+  computeDealCardListTier,
   hydrateItem,
   isSampleDealCardItem,
   runHybridMemoGenerationApi,
@@ -86,6 +87,7 @@ import {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type HydratedDealCardItem = BuildingListItem & {
+  version?: number;
   hasUnpublishedEdits?: boolean;
   updatedAtIso?: string;
   canonicalId?: string;
@@ -210,6 +212,15 @@ function sortDealCardsNewestFirst(list: BuildingListItem[]): BuildingListItem[] 
 
 function pickNewestDealCard(list: BuildingListItem[]): BuildingListItem | null {
   if (list.length === 0) return null;
+  const populated = list.filter(
+    (it) =>
+      !isBlankStarterDealCard(it) &&
+      !it.awaitingMemoGeneration &&
+      !(INITIAL_IDS.has(it.id) && (it.card4?.card4_version || 1) <= 1 && it.status !== "sent")
+  );
+  if (populated.length > 0) {
+    return sortDealCardsNewestFirst(populated)[0] ?? null;
+  }
   return sortDealCardsNewestFirst(list)[0] ?? null;
 }
 
@@ -291,6 +302,7 @@ function DealCardsWorkspaceInner() {
   const initialBuildingIdParamRef = useRef<string | null>(buildingIdParam);
   const initialMemoIdParamRef = useRef<string | null>(memoIdParam);
   const lastSyncedQueryIdRef = useRef<string | null>(null);
+  const pendingRouteQueryIdRef = useRef<string | null>(null);
   const buildingIdParamRef = useRef<string | null>(buildingIdParam);
   buildingIdParamRef.current = buildingIdParam;
   const canonicalPromotionAttemptedRef = useRef<Set<string>>(new Set());
@@ -632,8 +644,14 @@ function DealCardsWorkspaceInner() {
               }
             }
             if (rawSrv?.id) {
-              const srvVer = rawSrv.card4?.card4_version;
+              const srvVer =
+                typeof (rawSrv as { version?: unknown }).version === "number"
+                  ? (rawSrv as { version: number }).version
+                  : rawSrv.card4?.card4_version;
               if (typeof srvVer === "number") {
+                for (const aid of aliasIds) {
+                  if (aid !== rawSrv.id) serverVersionByIdRef.current.delete(aid);
+                }
                 serverVersionByIdRef.current.set(rawSrv.id, srvVer);
               }
               if (aliasIds.some((aid) => userEditedIdsRef.current.has(aid))) {
@@ -892,8 +910,21 @@ function DealCardsWorkspaceInner() {
   useEffect(() => {
     if (selectedMemoOnly) return;
     if (!buildingIdParam) {
+      if (pendingRouteQueryIdRef.current) return;
       lastSyncedQueryIdRef.current = null;
       return;
+    }
+    if (pendingRouteQueryIdRef.current) {
+      if (buildingIdParam === pendingRouteQueryIdRef.current) {
+        pendingRouteQueryIdRef.current = null;
+        lastSyncedQueryIdRef.current = buildingIdParam;
+        return;
+      }
+      if (buildingIdParam === lastSyncedQueryIdRef.current || lastSyncedQueryIdRef.current === null) {
+        lastSyncedQueryIdRef.current = buildingIdParam;
+        return;
+      }
+      pendingRouteQueryIdRef.current = null;
     }
     if (buildingIdParam === lastSyncedQueryIdRef.current) {
       return;
@@ -905,6 +936,7 @@ function DealCardsWorkspaceInner() {
       lastSyncedQueryIdRef.current = matched.id;
       setSelectedId(matched.id);
       if (matched.id !== buildingIdParam) {
+        pendingRouteQueryIdRef.current = matched.id;
         router.replace(
           `/broker/w/dealcards?buildingId=${encodeURIComponent(matched.id)}&tab=editor`
         );
@@ -917,6 +949,7 @@ function DealCardsWorkspaceInner() {
         (userInteractedRef.current ? activeItem : null) ?? pickNewestDealCard(items);
       if (fallback) {
         setSelectedId(fallback.id);
+        pendingRouteQueryIdRef.current = fallback.id;
         router.replace(
           `/broker/w/dealcards?buildingId=${encodeURIComponent(fallback.id)}&tab=editor`
         );
@@ -1049,10 +1082,11 @@ function DealCardsWorkspaceInner() {
       const shouldReplaceUrl =
         opts?.replaceUrl ??
         (buildingIdParamRef.current === oldId ||
+          pendingRouteQueryIdRef.current === oldId ||
           lastSyncedQueryIdRef.current === oldId ||
           urlQueryId === oldId);
       if (shouldReplaceUrl) {
-        lastSyncedQueryIdRef.current = canonicalUuid;
+        pendingRouteQueryIdRef.current = canonicalUuid;
         router.replace(
           `/broker/w/dealcards?buildingId=${encodeURIComponent(canonicalUuid)}&tab=editor`
         );
@@ -1260,8 +1294,15 @@ function DealCardsWorkspaceInner() {
               }
             }
             if (hydrated?.id) {
-              if (typeof hydrated.card4?.card4_version === "number") {
-                serverVersionByIdRef.current.set(hydrated.id, hydrated.card4.card4_version);
+              const srvVer =
+                typeof (hydrated as { version?: unknown }).version === "number"
+                  ? (hydrated as { version: number }).version
+                  : hydrated.card4?.card4_version;
+              if (typeof srvVer === "number") {
+                for (const aid of aliasIds) {
+                  if (aid !== hydrated.id) serverVersionByIdRef.current.delete(aid);
+                }
+                serverVersionByIdRef.current.set(hydrated.id, srvVer);
               }
               if (aliasIds.some((aid) => userEditedIdsRef.current.has(aid))) {
                 for (const aid of aliasIds) {
@@ -1437,15 +1478,21 @@ function DealCardsWorkspaceInner() {
         generationSource?: DealCardGenerationSource;
         awaitingMemoGeneration?: boolean;
       }
-    ) => {
-      if (!targetId) return;
-      userEditedIdsRef.current.add(targetId);
-      const existingItem = itemsRef.current.find((it) => it.id === targetId);
+    ): Card4Data | undefined => {
+      if (!targetId) return undefined;
+      const existingItem = itemsRef.current.find(
+        (it) =>
+          it.id === targetId ||
+          (it as HydratedDealCardItem).legacyId === targetId ||
+          (it as HydratedDealCardItem).canonicalId === targetId
+      );
+      const effectiveTargetId = existingItem?.id || targetId;
+      userEditedIdsRef.current.add(effectiveTargetId);
       if (existingItem?.status === "sent") {
         setDirtySentIds((prev) => {
-          if (prev.has(targetId)) return prev;
+          if (prev.has(effectiveTargetId)) return prev;
           const next = new Set(prev);
-          next.add(targetId);
+          next.add(effectiveTargetId);
           return next;
         });
       }
@@ -1470,17 +1517,19 @@ function DealCardsWorkspaceInner() {
         delete withMeta.generationSource;
       }
 
-      if (targetId === resolvedActiveIdRef.current) {
+      if (effectiveTargetId === resolvedActiveIdRef.current) {
         setCurrentCard4(withMeta);
-        setSyncedBuildingId(targetId);
+        setSyncedBuildingId(effectiveTargetId);
         currentCard4Ref.current = withMeta;
       }
 
-      setItems((prev) => {
-        const activeUid = currentUserIdRef.current;
-        const nowIso = new Date().toISOString();
-        const next = prev.map((it) =>
-          it.id === targetId
+      const activeUid = currentUserIdRef.current;
+      const nowIso = new Date().toISOString();
+      const applyUpdate = (list: BuildingListItem[]): BuildingListItem[] =>
+        list.map((it) =>
+          it.id === effectiveTargetId ||
+          (it as HydratedDealCardItem).legacyId === targetId ||
+          (it as HydratedDealCardItem).canonicalId === targetId
             ? ({
                 ...it,
                 ...(activeUid ? { ownerUserId: activeUid } : {}),
@@ -1508,14 +1557,22 @@ function DealCardsWorkspaceInner() {
               } as BuildingListItem)
             : it
         );
+
+      const syncNext = applyUpdate(itemsRef.current);
+      itemsRef.current = syncNext;
+      persistItems(syncNext, activeUid);
+
+      setItems((prev) => {
+        const next = applyUpdate(prev);
         itemsRef.current = next;
         persistItems(next, activeUid);
         return next;
       });
 
-      if (targetId !== resolvedActiveIdRef.current) {
-        void performServerSave({ id: targetId, data: withMeta }).catch(() => {});
+      if (effectiveTargetId !== resolvedActiveIdRef.current) {
+        void performServerSave({ id: effectiveTargetId, data: withMeta }).catch(() => {});
       }
+      return withMeta;
     },
     [persistItems, performServerSave]
   );
@@ -1706,6 +1763,7 @@ function DealCardsWorkspaceInner() {
           });
           setItems((prev) => {
             const next = [newDealCardItem, ...prev];
+            itemsRef.current = next;
             persistItems(next);
             return next;
           });
@@ -1732,7 +1790,17 @@ function DealCardsWorkspaceInner() {
             .then(async (res) => {
               if (!res.ok) return;
               const json = await res.json().catch(() => null);
+              const savedVersion =
+                typeof json?.version === "number"
+                  ? json.version
+                  : typeof json?.card4?.card4_version === "number"
+                  ? json.card4.card4_version
+                  : undefined;
               const promotedUuid = extractCanonicalUuid(json, newId);
+              const effectiveId = promotedUuid && promotedUuid !== newId ? promotedUuid : newId;
+              if (savedVersion !== undefined) {
+                serverVersionByIdRef.current.set(effectiveId, savedVersion);
+              }
               if (promotedUuid && promotedUuid !== newId) {
                 promoteLegacyDealCardId(newId, promotedUuid, {
                   savedSnapshot: cardWithMeta,
@@ -1746,7 +1814,7 @@ function DealCardsWorkspaceInner() {
             })
             .catch(() => {});
 
-          lastSyncedQueryIdRef.current = newId;
+          pendingRouteQueryIdRef.current = newId;
           router.replace(`/broker/w/dealcards?buildingId=${encodeURIComponent(newId)}&tab=editor`);
           setJustRefilledTick((prev) => prev + 1);
           setTimeout(() => {
@@ -1786,21 +1854,21 @@ function DealCardsWorkspaceInner() {
           card4_version: prevCard4Snapshot.card4_version || rawGenerated.card4_version || 1,
         };
 
-        handleCardChangeFor(targetId, generatedCard4, {
-          memoText: rawText,
-          pairedMemoId: targetItem?.pairedMemoId,
-          generationSource: "ai_memo",
-          awaitingMemoGeneration: false,
-        });
-        autosaveRef.current.cancelPending(targetId);
-
-        const syncedCardPayload =
-          itemsRef.current.find((it) => it.id === targetId)?.card4 ?? {
+        const syncedCardPayload: Card4Data =
+          handleCardChangeFor(targetId, generatedCard4, {
+            memoText: rawText,
+            pairedMemoId: targetItem?.pairedMemoId,
+            generationSource: "ai_memo",
+            awaitingMemoGeneration: false,
+          }) ?? {
             ...generatedCard4,
             generationSource: "ai_memo" as const,
             ...(targetItem?.pairedMemoId ? { pairedMemoId: targetItem.pairedMemoId } : {}),
             card4_version: (prevCard4Snapshot.card4_version || 1) + 1,
           };
+        autosaveRef.current.cancelPending(targetId);
+
+        const knownExpectedVersion = serverVersionByIdRef.current.get(targetId);
 
         void fetch("/api/broker/workspace/summary", {
           method: "PATCH",
@@ -1809,6 +1877,9 @@ function DealCardsWorkspaceInner() {
             action: "upsert",
             buildingId: targetId,
             card4: syncedCardPayload,
+            ...(typeof knownExpectedVersion === "number"
+              ? { expectedVersion: knownExpectedVersion }
+              : {}),
             memoText: rawText,
             pairedMemoId: targetItem?.pairedMemoId,
             generationSource: "ai_memo",
@@ -1820,10 +1891,19 @@ function DealCardsWorkspaceInner() {
               autosaveRef.current.markDirty(targetId);
               return;
             }
+            const savedVersion =
+              typeof json?.version === "number"
+                ? json.version
+                : typeof json?.card4?.card4_version === "number"
+                ? json.card4.card4_version
+                : undefined;
             const promotedUuid = !UUID_RE.test(targetId)
               ? extractCanonicalUuid(json, targetId)
               : null;
             const effectiveId = promotedUuid || targetId;
+            if (savedVersion !== undefined) {
+              serverVersionByIdRef.current.set(effectiveId, savedVersion);
+            }
             if (promotedUuid) {
               promoteLegacyDealCardId(targetId, promotedUuid, {
                 savedSnapshot: syncedCardPayload,
@@ -2196,8 +2276,11 @@ function DealCardsWorkspaceInner() {
     setJustRefilledTick(0);
     setSelectedMemoOnlyId(null);
     setMemoSaveStatus("idle");
+    const syncCreatedList = [newItem, ...itemsRef.current];
+    itemsRef.current = syncCreatedList;
+    persistItems(syncCreatedList);
     setItems((prev) => {
-      const next = [newItem, ...prev];
+      const next = prev.some((it) => it.id === newId) ? prev : [newItem, ...prev];
       itemsRef.current = next;
       persistItems(next);
       return next;
@@ -2205,7 +2288,7 @@ function DealCardsWorkspaceInner() {
     setSelectedId(newId);
     setCurrentCard4({ ...EMPTY_CARD4, generationSource: "ai_memo" });
     setSyncedBuildingId(newId);
-    lastSyncedQueryIdRef.current = newId;
+    pendingRouteQueryIdRef.current = newId;
     router.replace(`/broker/w/dealcards?buildingId=${encodeURIComponent(newId)}&tab=editor`);
     setTimeout(() => {
       memoTextareaRef.current?.focus();
@@ -2240,11 +2323,12 @@ function DealCardsWorkspaceInner() {
     );
     showUndoToast({
       message: "예시 메모와 딜카드 내용을 채웠어요",
-      undoAction: () =>
-        handleCardChangeFor(targetId, prevSnapshot, {
+      undoAction: () => {
+        void handleCardChangeFor(targetId, prevSnapshot, {
           memoText: prevMemo,
           awaitingMemoGeneration: prevAwaiting,
-        }),
+        });
+      },
     });
   };
 
@@ -2289,7 +2373,9 @@ function DealCardsWorkspaceInner() {
 
     showUndoToast({
       message: "위치가 드러나는 표현을 자동으로 가렸어요",
-      undoAction: () => handleCardChangeFor(targetId, prevSnapshot),
+      undoAction: () => {
+        void handleCardChangeFor(targetId, prevSnapshot);
+      },
     });
   }, [handleCardChangeFor, showUndoToast]);
 
@@ -2326,11 +2412,12 @@ function DealCardsWorkspaceInner() {
       showUndoToast({
         message: "불러온 메모로 딜카드 항목을 채우고 원본 메모를 연결했어요",
         variant: "success",
-        undoAction: () =>
-          handleCardChangeFor(targetId, prevSnapshot, {
+        undoAction: () => {
+          void handleCardChangeFor(targetId, prevSnapshot, {
             memoText: prevMemo,
             awaitingMemoGeneration: prevAwaiting,
-          }),
+          });
+        },
       });
     },
     [handleCardChangeFor, handleMemoTextChange, selectedMemoOnly, showUndoToast]
@@ -2375,16 +2462,22 @@ function DealCardsWorkspaceInner() {
       },
     } as HydratedDealCardItem;
     userInteractedRef.current = true;
+    resolvedActiveIdRef.current = newId;
     setSelectedMemoOnlyId(null);
+    const syncClonedList = [cloned, ...itemsRef.current];
+    itemsRef.current = syncClonedList;
+    persistItems(syncClonedList);
     setItems((prev) => {
-      const next = [cloned, ...prev];
+      const next = prev.some((it) => it.id === newId) ? prev : [cloned, ...prev];
+      itemsRef.current = next;
       persistItems(next);
       return next;
     });
     setSelectedId(newId);
     setCurrentCard4(cloned.card4);
     setSyncedBuildingId(newId);
-    lastSyncedQueryIdRef.current = newId;
+    pendingRouteQueryIdRef.current = newId;
+    router.replace(`/broker/w/dealcards?buildingId=${encodeURIComponent(newId)}&tab=editor`);
     void fetch("/api/broker/workspace/summary", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -2399,7 +2492,17 @@ function DealCardsWorkspaceInner() {
       .then(async (res) => {
         if (!res.ok) return;
         const json = await res.json().catch(() => null);
+        const savedVersion =
+          typeof json?.version === "number"
+            ? json.version
+            : typeof json?.card4?.card4_version === "number"
+            ? json.card4.card4_version
+            : undefined;
         const promotedUuid = extractCanonicalUuid(json, newId);
+        const effectiveId = promotedUuid && promotedUuid !== newId ? promotedUuid : newId;
+        if (savedVersion !== undefined) {
+          serverVersionByIdRef.current.set(effectiveId, savedVersion);
+        }
         if (promotedUuid && promotedUuid !== newId) {
           promoteLegacyDealCardId(newId, promotedUuid, { savedSnapshot: cloned.card4 });
         } else {
@@ -2700,15 +2803,12 @@ function DealCardsWorkspaceInner() {
     })
     .slice()
     .sort((a, b) => {
-      const getTier = (it: BuildingListItem) => {
-        const isPureSample =
-          INITIAL_IDS.has(it.id) &&
-          (it.card4?.card4_version || 1) <= 1 &&
-          it.status !== "sent";
-        if (isPureSample) return 2;
-        return it.status === "sent" ? 1 : 0;
+      const tierOpts = {
+        activeId: resolvedActiveId,
+        userInteracted: userInteractedRef.current,
       };
-      const tierDiff = getTier(a) - getTier(b);
+      const tierDiff =
+        computeDealCardListTier(a, tierOpts) - computeDealCardListTier(b, tierOpts);
       if (tierDiff !== 0) return tierDiff;
       const tb =
         Date.parse((b as HydratedDealCardItem).updatedAtIso || "") || toListTime(b.updatedAt);

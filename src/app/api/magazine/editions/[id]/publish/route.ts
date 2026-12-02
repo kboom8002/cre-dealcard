@@ -103,7 +103,17 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (!edition) return notFoundResponse();
 
     // 폼 payload: content 는 느슨한 초안 검증, 나머지는 허용 컬럼만 (타 키 무시)
-    const { content: payloadContent, ...payloadColumns } = parsed.data.payload ?? {};
+    const { content: payloadContent, ...rawPayloadColumns } = parsed.data.payload ?? {};
+    const payloadColumns = {
+      ...rawPayloadColumns,
+      ...(Array.isArray(rawPayloadColumns.featured_deal_ids)
+        ? {
+            featured_deal_ids: rawPayloadColumns.featured_deal_ids.filter((dealId) =>
+              isUuid(dealId)
+            ),
+          }
+        : {}),
+    };
     if (payloadContent !== undefined) {
       const draft = parseEditionContentDraft(payloadContent);
       if (!draft.ok) {

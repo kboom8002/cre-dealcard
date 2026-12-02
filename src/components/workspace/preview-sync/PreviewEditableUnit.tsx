@@ -74,12 +74,14 @@ export function PreviewEditableUnit({
     >
       <span
         aria-hidden="true"
+        data-active-pill={isActive ? "true" : undefined}
+        style={isActive ? { color: "#FFFFFF" } : undefined}
         className={`pointer-events-none absolute z-20 inline-flex items-center px-2.5 py-0.5 rounded-full text-sm font-bold transition-opacity shadow-sm whitespace-nowrap ${
           badgePosition === "inside" ? "right-1.5 top-1.5" : "right-3 -top-3"
         } ${
           isActive
             ? "opacity-100 bg-[#0055D4] text-white border border-[#0040AA]"
-            : "opacity-0 group-hover/unit:opacity-100 group-focus-within/unit:opacity-100 bg-white text-[#0040DD] border border-[#007AFF]/45"
+            : "opacity-0 group-hover/unit:opacity-100 group-focus-within/unit:opacity-100 group-has-[[data-preview-unit-id]:hover]/unit:opacity-0 group-has-[[data-preview-unit-id]:focus-within]/unit:opacity-0 bg-white text-[#0040DD] border border-[#007AFF]/45"
         }`}
       >
         {isActive ? activeBadgeText : badgeText}

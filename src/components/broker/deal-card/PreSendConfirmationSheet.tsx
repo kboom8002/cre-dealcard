@@ -225,7 +225,7 @@ export function PreSendConfirmationSheet({
     return {
       publicUrl: `${safeOrigin}/dc/${effectiveId}`,
       ogImageUrl: `${safeOrigin}/api/og/deal/${effectiveId}/kakao-v2${
-        card4.card4_hash ? `?v=${card4.card4_hash}` : ''
+        card4.card4_hash ? `?v=sz2-${card4.card4_hash}` : '?v=sz2'
       }`,
     };
   };

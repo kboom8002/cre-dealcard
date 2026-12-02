@@ -29,7 +29,11 @@ let sdkPromise: Promise<boolean> | null = null;
 
 export function ensureKakaoSdk(): Promise<boolean> {
   if (typeof window === 'undefined') return Promise.resolve(false);
-  const appKey = process.env.NEXT_PUBLIC_KAKAO_APP_KEY;
+  const rawAppKey = process.env.NEXT_PUBLIC_KAKAO_APP_KEY;
+  const appKey =
+    typeof rawAppKey === 'string'
+      ? rawAppKey.trim().replace(/^["']+|["']+$/g, '').trim()
+      : '';
   if (!appKey) return Promise.resolve(false);
 
   const initIfNeeded = (): boolean => {
@@ -66,6 +70,16 @@ export function ensureKakaoSdk(): Promise<boolean> {
     }, 0);
   });
   return sdkPromise;
+}
+
+if (
+  typeof window !== 'undefined' &&
+  typeof document !== 'undefined' &&
+  process.env.NODE_ENV !== 'test'
+) {
+  setTimeout(() => {
+    void ensureKakaoSdk().catch(() => false);
+  }, 0);
 }
 
 export interface KakaoFeedShareInput {

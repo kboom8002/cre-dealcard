@@ -616,7 +616,7 @@ export async function handleGetWorkspaceSummary(ctx: GetSummaryContext) {
     if (wsItem.status === "archived" || wsItem.deletedAt) continue;
     if (wsItem.kind === "dealcard") {
       mergeWorkspaceDealCard(wsItem, dealcards);
-      if (!wsItem.buildingId && wsItem.legacyId) {
+      if (!wsItem.buildingId && wsItem.legacyId && !isUuid(wsItem.id)) {
         const merged = dealcards.find((dc) => dc.canonicalId === wsItem.id);
         if (merged) merged.id = wsItem.legacyId;
       }
@@ -625,7 +625,13 @@ export async function handleGetWorkspaceSummary(ctx: GetSummaryContext) {
 
   const finalDealcards = dealcards
     .filter((dc) => {
-      if (deletedBuildingIds.has(dc.id) || (dc.canonicalId && deletedBuildingIds.has(dc.canonicalId))) return false;
+      if (
+        deletedBuildingIds.has(dc.id) ||
+        (dc.canonicalId && deletedBuildingIds.has(dc.canonicalId)) ||
+        (dc.legacyId && deletedBuildingIds.has(dc.legacyId))
+      ) {
+        return false;
+      }
       if (allowMemStore && isDealCardDeleted(dc.id) && !restoredOrActiveBuildingIds.has(dc.id)) return false;
       return true;
     })

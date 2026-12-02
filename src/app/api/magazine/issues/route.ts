@@ -1035,13 +1035,15 @@ export async function POST(request: NextRequest) {
       target_segment: data.targetSegment ?? "all",
     };
 
+    const uuidFeaturedDealIds = (data.featuredDealIds ?? []).filter((id) => isUuid(id));
+
     const editionUpdate: Record<string, unknown> = {
       title: nextStatus === "draft" ? headlineText : effectiveHeadline,
       market_temp: data.marketTemp ?? null,
       field_note: fieldNote,
       theme_title: cleanedBriefingTitle || null,
       theme_body_md: cleanedBriefingBody || effectiveBriefing,
-      featured_deal_ids: data.featuredDealIds ?? [],
+      featured_deal_ids: uuidFeaturedDealIds,
       target_segments: [data.targetSegment ?? "all"],
       status: nextStatus,
       published_at: resolvedPublishedAt,

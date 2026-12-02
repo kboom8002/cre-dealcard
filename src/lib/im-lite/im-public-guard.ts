@@ -70,19 +70,34 @@ export async function resolveWorkspaceImGuard(
   buildingId: string
 ): Promise<WorkspaceImGuardResult> {
   const cleanId = String(buildingId || '').trim();
+  const altImId = cleanId
+    ? cleanId.startsWith('im-')
+      ? cleanId.slice(3)
+      : `im-${cleanId}`
+    : '';
   let governanceUnavailable = false;
   const [item, projectionRes, dbShareRevoked] = await Promise.all([
     supabase
-      ? getWorkspaceItemByAnyId(supabase, cleanId, 'im').catch((err) => {
-          if (!isPreCutoverSchemaError(err)) governanceUnavailable = true;
-          return null;
-        })
+      ? getWorkspaceItemByAnyId(supabase, cleanId, 'im')
+          .then((found) =>
+            found || (altImId ? getWorkspaceItemByAnyId(supabase, altImId, 'im') : null)
+          )
+          .catch((err) => {
+            if (!isPreCutoverSchemaError(err)) governanceUnavailable = true;
+            return null;
+          })
       : Promise.resolve(null),
     supabase
-      ? getPublicWorkspaceProjection(supabase, cleanId, 'im').catch((err) => {
-          if (!isPreCutoverSchemaError(err)) governanceUnavailable = true;
-          return null;
-        })
+      ? getPublicWorkspaceProjection(supabase, cleanId, 'im')
+          .then((found) =>
+            found?.projection || !altImId
+              ? found
+              : getPublicWorkspaceProjection(supabase, altImId, 'im')
+          )
+          .catch((err) => {
+            if (!isPreCutoverSchemaError(err)) governanceUnavailable = true;
+            return null;
+          })
       : Promise.resolve(null),
     isBuildingShareLinkRevokedAsync(cleanId, supabase, { strict: true }).catch((err) => {
       if (!isPreCutoverSchemaError(err)) governanceUnavailable = true;

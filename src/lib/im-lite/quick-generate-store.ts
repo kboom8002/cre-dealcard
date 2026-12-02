@@ -1671,11 +1671,20 @@ export async function resolveOrSynthesizeQuickImRecord(
         (docId ? DEMO_SEED_LEGACY_IDS.has(String(docId).trim()) : false);
       skipSharedDemoUnscopedLookup = isSharedDemoSeed && !ownerId;
 
+      const cleanBid = String(buildingId || '').trim();
+      const altImBid = cleanBid
+        ? cleanBid.startsWith('im-')
+          ? cleanBid.slice(3)
+          : `im-${cleanBid}`
+        : '';
       const wsItem = skipSharedDemoUnscopedLookup
         ? null
-        : (await getWorkspaceItemByAnyId(dbClient, buildingId, 'im', ownerId).catch(() => null)) ||
+        : (await getWorkspaceItemByAnyId(dbClient, cleanBid, 'im', ownerId).catch(() => null)) ||
+          (altImBid
+            ? await getWorkspaceItemByAnyId(dbClient, altImBid, 'im', ownerId).catch(() => null)
+            : null) ||
           (docId ? await getWorkspaceItemByAnyId(dbClient, docId, 'im', ownerId).catch(() => null) : null) ||
-          (await getWorkspaceItemByAnyId(dbClient, buildingId, 'dealcard', ownerId).catch(() => null));
+          (await getWorkspaceItemByAnyId(dbClient, cleanBid, 'dealcard', ownerId).catch(() => null));
       if (wsItem) {
         if (wsItem.deletedAt || wsItem.status === 'archived') {
           return null;

@@ -1,0 +1,1200 @@
+<!doctype html>
+<html lang="ko" data-fs="2" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>크리딜 고객 제안 자료 현장 설득력 자문서 (자문 대표님용)</title>
+<meta name="description" content="수백억 빌딩 매매 현장의 눈높이로 크리딜 제안 자료 4종의 설득력과 품격을 살펴봐 주시는 자문 안내서">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@600;700;900&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root {
+  --bg: #F5F1E8;
+  --surface: #FFFDF8;
+  --surface-2: #EFE9DC;
+  --surface-3: #E5DEC9;
+  --ink: #1A1916;
+  --ink-2: #37332D;
+  --muted: #625C52;
+  --line: #D8CEBA;
+  --brand: #18335F;
+  --brand-2: #234B8E;
+  --brand-soft: #E6ECF7;
+  --on-brand: #FFFFFF;
+  --accent: #8A580A;
+  --accent-soft: #F9EED2;
+  --gold: #C5932C;
+  --ok: #126E39;
+  --ok-bg: #E4F4E8;
+  --warn: #9E2A22;
+  --warn-bg: #FDECE9;
+  --hold: #8A5200;
+  --hold-bg: #FFF3D6;
+  --shadow-1: 0 1px 3px rgba(45,32,10,.06), 0 4px 12px rgba(45,32,10,.05);
+  --shadow-2: 0 4px 18px rgba(45,32,10,.10);
+  --r: 18px;
+  --fs: 19px;
+  --maxw: 760px;
+  --head: 68px;
+  --side: 280px;
+  --sans: "Pretendard Variable", Pretendard, "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", system-ui, sans-serif;
+  --serif: "Noto Serif KR", "Batang", "바탕", Georgia, serif;
+}
+:root[data-theme="dark"] {
+  --bg: #12151C;
+  --surface: #1A1F29;
+  --surface-2: #232936;
+  --surface-3: #2D3546;
+  --ink: #F2EFE8;
+  --ink-2: #D8D3C8;
+  --muted: #A6A093;
+  --line: #363E4F;
+  --brand: #9AB8F5;
+  --brand-2: #B4CBFA;
+  --brand-soft: #1E2B45;
+  --on-brand: #0E1626;
+  --accent: #F2C36B;
+  --accent-soft: #3A2E16;
+  --gold: #E3B655;
+  --ok: #7AD696;
+  --ok-bg: #143220;
+  --warn: #FFA299;
+  --warn-bg: #3C1B19;
+  --hold: #F6CF75;
+  --hold-bg: #382A12;
+  --shadow-1: 0 2px 8px rgba(0,0,0,.35);
+  --shadow-2: 0 8px 26px rgba(0,0,0,.45);
+}
+html[data-fs="1"] { --fs: 17px; }
+html[data-fs="2"] { --fs: 19px; }
+html[data-fs="3"] { --fs: 22px; }
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: calc(var(--head) + 20px); -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: var(--fs);
+  line-height: 1.85;
+  letter-spacing: -0.01em;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; border-radius: 8px; }
+
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  min-height: var(--head);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 18px;
+  background: var(--surface);
+  border-bottom: 1.5px solid var(--line);
+  box-shadow: var(--shadow-1);
+}
+.brand { display: flex; align-items: center; gap: 11px; text-decoration: none; color: var(--ink); }
+.mark {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: #18335F;
+  border: 2px solid #F6D27A;
+  color: #F6D27A;
+  display: grid;
+  place-items: center;
+  font-weight: 900;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+.brand-txt b { display: block; font-family: var(--serif); font-size: 17.5px; line-height: 1.25; }
+.brand-txt small { display: block; font-size: 13.5px; color: var(--accent); font-weight: 700; }
+
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.seg {
+  display: inline-flex;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+.seg button {
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font-weight: 800;
+  min-height: 44px;
+  padding: 0 13px;
+  font-size: 15px;
+}
+.seg button[aria-pressed="true"] { background: var(--brand); color: var(--on-brand); }
+.ibtn {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 750;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+}
+.ibtn[aria-pressed="true"] { background: var(--brand); color: var(--on-brand); border-color: var(--brand); }
+.launch-btn {
+  background: #18335F;
+  color: #F6D27A;
+  border-color: #18335F;
+  font-weight: 850;
+}
+:root[data-theme="dark"] .launch-btn {
+  background: var(--brand);
+  color: var(--on-brand);
+  border-color: var(--brand);
+}
+.menu-btn { display: none; }
+
+.layout {
+  display: grid;
+  grid-template-columns: var(--side) minmax(0, 1fr);
+  min-height: calc(100vh - var(--head));
+}
+.side {
+  position: sticky;
+  top: var(--head);
+  height: calc(100vh - var(--head));
+  overflow-y: auto;
+  border-right: 1px solid var(--line);
+  padding: 18px 14px 60px;
+  background: var(--surface-2);
+}
+.meter {
+  padding: 15px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  margin-bottom: 16px;
+}
+.meter-top { display: flex; justify-content: space-between; font-size: 15px; font-weight: 800; }
+.meter-bar { height: 10px; border-radius: 99px; background: var(--surface-3); overflow: hidden; margin: 9px 0 6px; }
+.meter-bar i { display: block; height: 100%; width: 0%; background: var(--gold); transition: width .3s ease; }
+.meter-sub { font-size: 13.5px; color: var(--muted); font-weight: 700; }
+
+.side-h { font-size: 14px; color: var(--muted); font-weight: 800; margin: 16px 8px 8px; }
+.toc { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+.toc a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 11px;
+  border-radius: 12px;
+  text-decoration: none;
+  color: var(--ink);
+  font-size: 15.5px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.toc a:hover { background: var(--surface); }
+.toc a.active {
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+  border: 1.5px solid var(--brand);
+}
+.toc .no {
+  min-width: 34px;
+  height: 30px;
+  padding: 0 7px;
+  border-radius: 9px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  display: inline-grid;
+  place-items: center;
+  font-size: 13.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.toc a.active .no { background: var(--brand); color: var(--on-brand); border-color: var(--brand); }
+
+main { padding: 28px 26px 130px; min-width: 0; }
+.wrap { max-width: var(--maxw); margin: 0 auto; }
+
+/* 서신형 첫 인사 */
+.letter-hero {
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  border-top: 6px solid #18335F;
+  border-radius: 22px;
+  padding: 34px 34px 30px;
+  box-shadow: var(--shadow-2);
+  margin-bottom: 34px;
+}
+.letter-kicker {
+  display: inline-block;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--accent);
+  background: var(--accent-soft);
+  padding: 4px 12px;
+  border-radius: 99px;
+}
+.letter-hero h1 {
+  font-family: var(--serif);
+  font-size: clamp(25px, 3.3vw, 33px);
+  line-height: 1.42;
+  margin: 14px 0 14px;
+}
+.letter-body { color: var(--ink-2); margin: 0 0 18px; }
+.change-box {
+  background: var(--surface-2);
+  border-left: 4px solid var(--gold);
+  border-radius: 0 14px 14px 0;
+  padding: 16px 20px;
+  margin: 18px 0;
+}
+.change-box b { display: block; margin-bottom: 8px; color: var(--ink); }
+.change-box ol { margin: 0; padding-left: 22px; }
+.change-box li { margin-bottom: 6px; }
+.hero-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 16px 0 18px;
+}
+.hero-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 46px;
+  padding: 0 18px;
+  border-radius: 12px;
+  font-weight: 850;
+  font-size: 15.5px;
+  text-decoration: none;
+}
+.hero-links .primary-link { background: #18335F; color: #F6D27A; }
+.hero-links .secondary-link { background: var(--brand-soft); color: var(--brand); border: 1.5px solid color-mix(in srgb, var(--brand) 30%, transparent); }
+
+.ui {
+  display: inline-block;
+  padding: 1px 9px;
+  border-radius: 7px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  border: 1px solid color-mix(in srgb, var(--brand) 25%, transparent);
+  font-weight: 800;
+  font-size: .92em;
+}
+
+.chapter { padding-top: 22px; margin-bottom: 44px; }
+.ch-head { border-top: 3px double var(--line); padding-top: 26px; margin-bottom: 20px; }
+.ch-badge {
+  display: inline-block;
+  padding: 4px 13px;
+  border-radius: 99px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 800;
+  font-size: 15px;
+}
+.ch-head h2 {
+  font-family: var(--serif);
+  font-size: clamp(23px, 2.8vw, 30px);
+  line-height: 1.42;
+  margin: 12px 0 10px;
+}
+.ch-lead { margin: 0; padding-left: 15px; border-left: 4px solid var(--gold); color: var(--ink-2); }
+
+.card {
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  border-radius: 20px;
+  padding: 24px 26px;
+  margin-bottom: 20px;
+  box-shadow: var(--shadow-1);
+}
+.card-tag {
+  display: inline-block;
+  background: #18335F;
+  color: #F6D27A;
+  font-weight: 800;
+  font-size: 14.5px;
+  padding: 4px 12px;
+  border-radius: 99px;
+  margin-bottom: 10px;
+}
+.card h3 { margin: 0 0 6px; font-size: 1.14em; font-weight: 850; line-height: 1.45; }
+.card-sub { margin: 0 0 14px; color: var(--muted); font-size: .93em; }
+
+.how-line {
+  background: var(--brand-soft);
+  border-left: 5px solid var(--brand-2);
+  border-radius: 11px;
+  padding: 11px 15px;
+  font-size: .93em;
+  margin-bottom: 16px;
+}
+
+.field { margin-bottom: 14px; }
+.field label { display: block; font-size: 15.5px; font-weight: 800; color: var(--ink-2); margin-bottom: 6px; }
+.field input, .field textarea {
+  width: 100%;
+  background: var(--surface-2);
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: .95em;
+  line-height: 1.65;
+}
+.field textarea { min-height: 88px; resize: vertical; }
+
+/* 3단 큰 신호등 단추 */
+.verdict-stack { display: grid; gap: 9px; margin: 12px 0 16px; }
+.v-btn {
+  min-height: 54px;
+  padding: 12px 16px;
+  border-radius: 13px;
+  border: 2px solid var(--line);
+  background: var(--surface-2);
+  font-weight: 850;
+  font-size: .95em;
+  text-align: left;
+}
+.v-btn.ok.on { background: var(--ok-bg); color: var(--ok); border-color: var(--ok); }
+.v-btn.mid.on { background: var(--hold-bg); color: var(--hold); border-color: var(--hold); }
+.v-btn.ng.on { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); }
+
+/* 보기 단추 모음 */
+.chip-wrap { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 16px; }
+.chip {
+  min-height: 44px;
+  padding: 6px 14px;
+  border-radius: 99px;
+  border: 1.5px solid var(--line);
+  background: var(--surface-2);
+  font-size: .9em;
+  font-weight: 750;
+}
+.chip.on { background: var(--brand); color: var(--on-brand); border-color: var(--brand); }
+
+/* 뺄 말 / 더할 내용 상자 */
+.two-pens {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+  margin-top: 12px;
+}
+.pen-card {
+  border-radius: 15px;
+  padding: 16px;
+  border: 1.5px solid var(--line);
+}
+.pen-card.minus { background: color-mix(in srgb, var(--warn-bg) 42%, var(--surface)); border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); }
+.pen-card.plus { background: color-mix(in srgb, var(--brand-soft) 55%, var(--surface)); border-color: color-mix(in srgb, var(--brand) 45%, var(--line)); }
+.pen-card label { display: block; font-weight: 850; font-size: .94em; margin-bottom: 8px; }
+.pen-card.minus label { color: var(--warn); }
+.pen-card.plus label { color: var(--brand); }
+.pen-card textarea {
+  width: 100%;
+  min-height: 86px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  border-radius: 11px;
+  padding: 10px 13px;
+  font-size: .93em;
+  line-height: 1.65;
+}
+
+.big-cta-btn {
+  width: 100%;
+  min-height: 62px;
+  border-radius: 15px;
+  border: 0;
+  background: #18335F;
+  color: #F6D27A;
+  font-size: 1.06em;
+  font-weight: 900;
+  margin-bottom: 12px;
+}
+.how-send-box {
+  background: var(--accent-soft);
+  border-radius: 14px;
+  padding: 15px 18px;
+  margin-bottom: 18px;
+  font-size: .93em;
+}
+.how-send-box ol { margin: 6px 0 0; padding-left: 22px; }
+.paper-preview {
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  border-radius: 16px;
+  padding: 20px 22px;
+  white-space: pre-wrap;
+  font-size: .92em;
+  line-height: 1.8;
+}
+
+/* 한 항목씩 크게 보기 */
+.focus-bar { display: none; }
+body.focus-mode .letter-hero { display: none; }
+body.focus-mode .chapter { display: none; }
+body.focus-mode .chapter.cur-ch { display: block; }
+body.focus-mode .unit-card { display: none; }
+body.focus-mode .unit-card.cur-step { display: block; }
+body.focus-mode .focus-bar {
+  display: flex;
+  position: fixed;
+  left: var(--side);
+  right: 0;
+  bottom: 0;
+  z-index: 45;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 12px 18px;
+  background: var(--surface);
+  border-top: 1.5px solid var(--line);
+  box-shadow: 0 -6px 20px rgba(0,0,0,.08);
+}
+.focus-bar button {
+  min-height: 52px;
+  min-width: 136px;
+  padding: 0 20px;
+  border-radius: 13px;
+  border: 1.5px solid var(--line);
+  background: var(--surface-2);
+  font-weight: 850;
+}
+.focus-bar .next-btn { background: var(--brand); color: var(--on-brand); border-color: var(--brand); }
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 30px;
+  transform: translate(-50%, 16px);
+  background: #1A1916;
+  color: #FFFDF8;
+  padding: 13px 24px;
+  border-radius: 999px;
+  font-weight: 800;
+  font-size: 16px;
+  opacity: 0;
+  pointer-events: none;
+  transition: all .22s ease;
+  z-index: 100;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.scrim { display: none; }
+
+@media (max-width: 1020px) {
+  .layout { grid-template-columns: 1fr; }
+  .side {
+    position: fixed;
+    left: 0;
+    top: var(--head);
+    bottom: 0;
+    width: min(310px, 86vw);
+    z-index: 48;
+    transform: translateX(-104%);
+    transition: transform .25s ease;
+    box-shadow: var(--shadow-2);
+  }
+  body.nav-open .side { transform: translateX(0); }
+  body.nav-open .scrim { display: block; position: fixed; inset: var(--head) 0 0 0; background: rgba(0,0,0,.35); z-index: 47; }
+  .menu-btn { display: inline-flex; }
+  body.focus-mode .focus-bar { left: 0; }
+}
+@media (max-width: 640px) {
+  main { padding: 18px 14px 120px; }
+  .letter-hero, .card { padding: 22px 18px; }
+}
+@media print {
+  .top, .side, .focus-bar, .big-cta-btn, .hero-links { display: none !important; }
+  .layout { display: block; }
+  body, .card, .paper-preview { background: #FFF !important; color: #000 !important; box-shadow: none !important; }
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div style="display:flex;align-items:center;gap:10px;">
+    <button type="button" class="ibtn menu-btn" id="menuBtn">☰ 차례</button>
+    <a class="brand" href="#top">
+      <span class="mark">자문</span>
+      <span class="brand-txt">
+        <b>고객 제안 자료 현장 설득력 자문서</b>
+        <small>자문 대표님 전용 · 자동 저장</small>
+      </span>
+    </a>
+  </div>
+
+  <div class="tools">
+    <a class="ibtn launch-btn" href="https://www.credeal.net/broker" target="_blank" rel="noopener noreferrer">🚀 크리딜 열기 ↗</a>
+    <button type="button" class="ibtn" id="focusBtn" aria-pressed="false">📖 한 장씩 크게 보기</button>
+    <div class="seg" role="group" aria-label="글자 크기 조절">
+      <button type="button" data-fs-btn="1" aria-pressed="false">보통</button>
+      <button type="button" data-fs-btn="2" aria-pressed="true">크게</button>
+      <button type="button" data-fs-btn="3" aria-pressed="false">특대</button>
+    </div>
+    <button type="button" class="ibtn" id="themeBtn" aria-pressed="false">🌙 어두운 화면</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="side" id="sideNav" aria-label="자문서 차례">
+    <div class="meter">
+      <div class="meter-top"><span>매물 판단 현황</span><span id="meterTxt">0 / 3건</span></div>
+      <div class="meter-bar"><i id="meterFill"></i></div>
+      <div class="meter-sub">편하신 항목만 골라 적으셔도 됩니다</div>
+    </div>
+
+    <div class="side-h">살펴보실 순서</div>
+    <ul class="toc" id="tocList">
+      <li><a href="#ch1" class="active" data-toc="ch1"><span class="no">1</span><span>주력 매물 3건 넣어 보고 판단하기</span></a></li>
+      <li><a href="#ch2" data-toc="ch2"><span class="no">2</span><span>자료 4종에서 뺄 말과 더할 내용</span></a></li>
+      <li><a href="#ch3" data-toc="ch3"><span class="no">3</span><span>30분 대화 질문 &amp; 단골 고객 반응</span></a></li>
+      <li><a href="#ch4" data-toc="ch4"><span class="no">4</span><span>자문 의견 카톡으로 보내기</span></a></li>
+    </ul>
+  </aside>
+
+  <div class="scrim" id="scrim"></div>
+
+  <main id="top">
+    <div class="wrap">
+
+      <section class="letter-hero">
+        <span class="letter-kicker">자문 대표님께 올리는 말씀</span>
+        <h1>회장님·법인 대표님께 손대지 않고<br>바로 보내도 손색없는지 살펴봐 주십시오</h1>
+        <p class="letter-body">대표님, 안녕하십니까. 지난번 현장의 예리한 시각으로 짚어 주신 조언 덕분에 고객께 전달되는 브리핑 자료 네 가지를 처음부터 다시 다듬었습니다. 잔잔한 오타나 숫자 검수는 저희 기획팀이 따로 맡고 있으니, 대표님께서는 오직 <strong>"실제 큰손 매수 고객께 이 자료를 보냈을 때 믿음이 가고 마음이 움직이겠는가"</strong>만 편하게 말씀해 주시면 됩니다.</p>
+
+        <div class="change-box">
+          <b>지난번보다 이렇게 달라졌습니다</b>
+          <ol>
+            <li><em>"최적의 입지, 폭발적 미래가치"</em> 같은 흔한 광고 문구를 모두 덜어내고, <strong>공적장부 수치와 도로·용적률 조건</strong>으로 담백하게 설명합니다.</li>
+            <li>제안서의 모든 주소 표기를 지적도 기준인 <strong>지번주소 (도로명)</strong> 순으로 통일하고, 연속지적도 본건 경계선과 현장 사진 하단 설명 바를 반듯하게 정돈했습니다.</li>
+            <li>모든 자료 맨 아래에 <strong>공인중개사법 필수 5가지 명함 표시</strong>가 격식 있게 자동으로 들어가도록 통일했습니다.</li>
+          </ol>
+        </div>
+
+        <div class="hero-links">
+          <a class="primary-link" href="https://www.credeal.net/broker" target="_blank" rel="noopener noreferrer">🚀 크리딜 작업공간 새 창 열기 ↗</a>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:18px;">
+          <div class="field" style="margin:0;">
+            <label for="advisorName">자문 주시는 대표님 성함</label>
+            <input id="advisorName" type="text" placeholder="예: 박준영 대표공인중개사" data-meta="advisorName">
+          </div>
+          <div class="field" style="margin:0;">
+            <label for="advisorFirm">중개법인 / 주력 활동 지역</label>
+            <input id="advisorFirm" type="text" placeholder="예: 한성빌딩부동산중개법인 (강남·마포)" data-meta="advisorFirm">
+          </div>
+        </div>
+      </section>
+
+      <!-- 제1장 -->
+      <section class="chapter cur-ch" id="ch1">
+        <header class="ch-head">
+          <span class="ch-badge">제1장 · 주력 매물 3건 실전 판단 (약 10분)</span>
+          <h2>현재 브리핑 중이신 매물 2~3건을 넣어 보시고 솔직한 느낌을 골라 주세요</h2>
+          <p class="ch-lead">크리딜 상단 <span class="ui">📄 딜카드</span> → 좌측 <span class="ui">＋ 새 딜카드 만들기</span>에서 매물을 넣고, 상단 <span class="ui">📊 IM</span> → <span class="ui">IM 만들기</span> → <span class="ui">PPTX 받기</span>까지 열어보신 뒤 평소 직접 만드시던 제안서와 견주어 보아 주십시오.</p>
+        </header>
+        <div id="dealsWrap"></div>
+      </section>
+
+      <!-- 제2장 -->
+      <section class="chapter" id="ch2">
+        <header class="ch-head">
+          <span class="ch-badge">제2장 · 자료별 뺄 말과 더 넣을 내용 (약 10분)</span>
+          <h2>현장 전문가 눈에 거슬리는 말과 꼭 보태야 할 핵심 조건을 짚어 주세요</h2>
+          <p class="ch-lead">긴 글을 쓰실 필요 없이 아래 보기 단추를 누르시거나, 떠오르는 단어 한두 개만 짧게 적어 주셔도 문장 만드는 규칙에 바로 반영하겠습니다.</p>
+        </header>
+        <div id="pinWrap"></div>
+      </section>
+
+      <!-- 제3장 -->
+      <section class="chapter" id="ch3">
+        <header class="ch-head">
+          <span class="ch-badge">제3장 · 30분 대화 주제 5가지 &amp; 단골 고객 반응</span>
+          <h2>함께 화면을 보며 여쭐 다섯 가지 질문입니다</h2>
+          <p class="ch-lead">직접 적으셔도 좋고, 전화나 화면 공유 미팅 때 편하게 말씀만 들려주시면 저희가 옆에서 그대로 받아적겠습니다.</p>
+        </header>
+        <div id="qWrap"></div>
+
+        <article class="card unit-card">
+          <span class="card-tag">선택 사항 · 단골 고객 시범 발송</span>
+          <h3>평소 편하게 소통하시는 단골 매수 고객 두세 분께 보내 보셨나요?</h3>
+          <p class="card-sub">부동산뉴스 소식지나 매물 요약 카드를 카톡으로 먼저 보내 보셨을 때 어떤 답장이나 질문이 돌아왔는지 들려주시면 큰 도움이 됩니다.</p>
+          <div class="field" style="margin:0;">
+            <textarea id="vipReply" placeholder="예: '요즘 소식지 깔끔하게 보내시네요', '아래 마포 코너 물건 상세 제안서 좀 보내주세요' 등 돌아온 반응" data-meta="vipReply"></textarea>
+          </div>
+        </article>
+      </section>
+
+      <!-- 제4장 -->
+      <section class="chapter" id="ch4">
+        <header class="ch-head">
+          <span class="ch-badge">제4장 · 자문 의견 한 번에 보내기</span>
+          <h2>표시해 주신 소중한 의견이 아래 종이에 정리되었습니다</h2>
+          <p class="ch-lead">남색 단추를 한 번 누르신 뒤 카카오톡 대화방에 붙여 넣어 보내주시면 감사하겠습니다.</p>
+        </header>
+
+        <button type="button" class="big-cta-btn" id="copyBtn">💬 작성한 자문 의견 한 번에 복사하기</button>
+
+        <div class="how-send-box">
+          <strong>카카오톡으로 보내시는 방법</strong>
+          <ol>
+            <li>위 남색 <strong>[작성한 자문 의견 한 번에 복사하기]</strong> 단추를 누릅니다.</li>
+            <li>카카오톡에서 담당자 대화방을 엽니다.</li>
+            <li>글씨 입력칸을 길게 눌러 <strong>[붙여넣기]</strong>(컴퓨터는 <strong>Ctrl + V</strong>)를 누른 뒤 전송해 주십시오.</li>
+          </ol>
+        </div>
+
+        <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px;">
+          <button type="button" class="ibtn" id="saveFileBtn">💾 문서 파일(.txt)로 저장</button>
+          <button type="button" class="ibtn" onclick="window.print()">🖨️ 종이로 인쇄</button>
+          <button type="button" class="ibtn" id="resetBtn" style="margin-left:auto;color:var(--warn);">🔄 처음부터 다시 적기</button>
+        </div>
+
+        <div class="paper-preview" id="summaryPaper"></div>
+      </section>
+
+    </div>
+  </main>
+</div>
+
+<div class="focus-bar" id="focusBar">
+  <button type="button" id="prevBtn">← 이전 장</button>
+  <div id="focusPos" style="font-weight:800;font-size:15.5px;">1 / 13</div>
+  <button type="button" class="next-btn" id="nextBtn">다음 장 →</button>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite">복사되었습니다.</div>
+
+<script>
+(function() {
+  var STORAGE_KEY = 'credeal_v2_doc2_toptier';
+
+  var DEAL_SLOTS = [
+    {
+      id: 'd1',
+      tag: '첫 번째 매물 · 임대수익용 꼬마·근생빌딩',
+      title: '월세 수익과 빈 층 임대 전환 수익률이 중요한 수익형 빌딩',
+      placeholder: '예: 마포구 동교동 코너 근생빌딩 (70~80억대)'
+    },
+    {
+      id: 'd2',
+      tag: '두 번째 매물 · 법인 사옥용 빌딩',
+      title: '회사가 직접 입주해 쓸 건물 (대로변 가시성 · 주차 대수 · 명도 조건 중심)',
+      placeholder: '예: 서초구 서초동 사옥용 빌딩 (200억대)'
+    },
+    {
+      id: 'd3',
+      tag: '세 번째 매물 · 신축 부지 · 리모델링 건물',
+      title: '새로 짓거나 고쳐서 가치를 높일 매물 (대지 면적 · 용적률 여력 · 도로 조건 중심)',
+      placeholder: '예: 마포구 대흥동 역세권 코너 부지 (70~80억대)'
+    }
+  ];
+
+  var DELIVERABLES = [
+    {
+      id: 'news',
+      tag: '자료 ① · 주간·월간 부동산뉴스 소식지',
+      title: '금리·실거래 소식과 아래 추천 매물을 묶어 보내는 고객 안부 소식지',
+      how: '확인 방법: 상단 <span class="ui">📰 부동산뉴스</span>에서 한마디와 추천 매물을 골라 오른쪽 미리보기로 읽어 봅니다.',
+      chips: ['자산관리 편지처럼 품격 있음', '카톡 요약 그림이 한눈에 들어옴', '기사 요약 글을 조금 더 짧게 희망', '현장 실거래 분위기 한 줄 추가 희망', '아래 매물 소개 연결이 자연스러움']
+    },
+    {
+      id: 'dealcard',
+      tag: '자료 ② · 카카오톡 매물 요약 카드 (딜카드)',
+      title: '상세 번지를 가린 채 매수 고객의 관심을 끄는 첫 3줄 요약 카드',
+      how: '확인 방법: <span class="ui">📄 딜카드</span> 생성 후 오른쪽 미리보기의 <span class="ui">받는 화면</span> 탭과 내 카톡 "나와의 채팅"에 뜬 4칸 그림 카드를 봅니다.',
+      chips: ['번지 노출 걱정이 없어 안심됨', '핵심 장점 3줄이 눈에 잘 들어옴', '도로 접면·코너 조건이 더 돋보이길 희망', '평당 가격이나 수익률 강조 보강 희망', '카톡 4칸 카드가 단정하고 깔끔함']
+    },
+    {
+      id: 'im',
+      tag: '자료 ③ · 모바일 웹 제안서 & 파워포인트(PPTX) 9장 제안서',
+      title: '지번 (도로명) 병기, 공적장부 수치, 층별 임대 현황표, 연속지적도가 담긴 정식 제안서',
+      how: '확인 방법: 상단 <span class="ui">📊 IM</span>에서 <span class="ui">IM 링크 복사</span>로 웹 화면을 열고, <span class="ui">PPTX 받기</span>로 받은 파일(1쪽~9쪽)을 파워포인트에서 열어 봅니다.',
+      chips: ['손대지 않고 바로 손님께 보내도 됨', '지번 (도로명) 통일과 지적도가 정확함', '임대 내역표와 수익률 숫자가 정확함', '일부 표의 글씨가 조금 더 크면 좋겠음', '현장 사진 하단 설명 배치가 깔끔함']
+    },
+    {
+      id: 'sig',
+      tag: '자료 ④ · 열람 승인 안내문 & 중개사무소 법정 명함 표시',
+      title: '상세 제안서를 열어줄 때 보내는 안내 인사말과 하단 법정 5가지 표시사항',
+      how: '확인 방법: 상단 <span class="ui">💬 고객 소통</span>의 <span class="ui">자료 보내기</span> 안내 문구와 각 화면 맨 아래쪽 중개사무소 명함 상자를 읽어 봅니다.',
+      chips: ['법정 5가지 표시가 다 들어가 안심됨', '명함 상자 디자인이 반듯하고 믿음직함', '고객 안내 인사말이 정중함', '인사말 어조를 조금 더 부드럽게 희망']
+    }
+  ];
+
+  var QUESTIONS = [
+    {
+      id: 'q1',
+      tag: '대화 주제 1 · 첫인상 비교',
+      title: '지난번 보셨던 자료와 비교했을 때 가장 먼저 눈에 띄게 좋아진 점은 무엇입니까?',
+      sub: '광고 전단지 같은 느낌이 사라졌는지, 지번 (도로명) 표기와 숫자 줄맞춤의 신뢰감이 올라갔는지 여쭙습니다.'
+    },
+    {
+      id: 'q2',
+      tag: '대화 주제 2 · 주소 보안과 매력도의 균형',
+      title: '다른 중개사가 이 요약 카드를 봤을 때 번지를 알아낼 수 없으면서도, 실제 매수 손님은 눌러보고 싶어질까요?',
+      sub: '번지 보호와 매수자 호기심 유발 사이의 균형이 알맞은지 여쭙습니다.'
+    },
+    {
+      id: 'q3',
+      tag: '대화 주제 3 · 파워포인트 제안서에서 손보고 싶은 한 곳',
+      title: '내려받은 파워포인트 9장을 내일 당장 200억대 법인 대표님 미팅에 가져가신다면, 딱 어느 쪽을 손보시겠습니까?',
+      sub: '대표님께서 파워포인트를 열어 직접 고치고 싶어지는 페이지가 있다면 그 번호를 알려주십시오.'
+    },
+    {
+      id: 'q4',
+      tag: '대화 주제 4 · 부동산뉴스 소식지 활용성',
+      title: '그동안 빈손으로 연락드리기 어색했던 건물주·자산가 고객께 이 소식지를 정기적으로 보내실 마음이 드십니까?',
+      sub: '보내기를 망설이게 하는 부분이 하나라도 남아 있다면 편하게 짚어 주십시오.'
+    },
+    {
+      id: 'q5',
+      tag: '대화 주제 5 · 다른 중개사 대표님들께 공개하기 전 마지막 조언',
+      title: '이제 주변 개업공인중개사 열 분께 이대로 열어드려도 괜찮겠습니까, 아니면 꼭 한 가지는 더 고치고 여는 것이 좋을까요?',
+      sub: '가장 먼저 손봐야 할 한 가지를 말씀해 주시면 최우선으로 반영하겠습니다.'
+    }
+  ];
+
+  var DEFAULT_STATE = {
+    meta: { advisorName: '', advisorFirm: '', vipReply: '' },
+    deals: {
+      d1: { name: '', verdict: '', delta: '', note: '' },
+      d2: { name: '', verdict: '', delta: '', note: '' },
+      d3: { name: '', verdict: '', delta: '', note: '' }
+    },
+    pins: {
+      news: { chips: [], minus: '', plus: '' },
+      dealcard: { chips: [], minus: '', plus: '' },
+      im: { chips: [], minus: '', plus: '' },
+      sig: { chips: [], minus: '', plus: '' }
+    },
+    answers: { q1: '', q2: '', q3: '', q4: '', q5: '' },
+    fs: '2',
+    theme: 'light',
+    focusIdx: 0
+  };
+
+  var state = loadState();
+
+  function loadState() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return JSON.parse(JSON.stringify(DEFAULT_STATE));
+      return Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE)), JSON.parse(raw));
+    } catch (e) {
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+  }
+
+  function saveState() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    updateSummary();
+  }
+
+  function esc(s) {
+    return String(s || '').replace(/[&<>"']/g, function(c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+
+  function toast(msg) {
+    var el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function() { el.classList.remove('show'); }, 2400);
+  }
+
+  function copyText(txt, msg) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(function() { toast(msg); }).catch(function() { fbCopy(txt, msg); });
+    } else { fbCopy(txt, msg); }
+  }
+
+  function fbCopy(txt, msg) {
+    var ta = document.createElement('textarea');
+    ta.value = txt;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); toast(msg); } catch (e) {}
+    document.body.removeChild(ta);
+  }
+
+  function renderAll() {
+    document.getElementById('dealsWrap').innerHTML = DEAL_SLOTS.map(function(s) {
+      var d = state.deals[s.id] || { name: '', verdict: '', delta: '', note: '' };
+      return (
+        '<article class="card unit-card">' +
+          '<span class="card-tag">' + esc(s.tag) + '</span>' +
+          '<h3>' + esc(s.title) + '</h3>' +
+          '<div class="field" style="margin-top:12px;">' +
+            '<label>넣어 보신 매물 이름 또는 동네 (상세 번지는 안 적으셔도 됩니다)</label>' +
+            '<input type="text" placeholder="' + esc(s.placeholder) + '" value="' + esc(d.name) + '" data-deal-in="' + s.id + '" data-f="name">' +
+          '</div>' +
+          '<div style="font-weight:850;margin:14px 0 8px;">지금 이대로 회장님·법인 대표님께 바로 보내도 괜찮겠습니까?</div>' +
+          '<div class="verdict-stack">' +
+            '<button type="button" class="v-btn ok ' + (d.verdict === 'OK' ? 'on' : '') + '" data-verdict="' + s.id + '" data-val="OK">🟢 예, 따로 손대지 않고 바로 보내도 좋겠습니다</button>' +
+            '<button type="button" class="v-btn mid ' + (d.verdict === 'MID' ? 'on' : '') + '" data-verdict="' + s.id + '" data-val="MID">🟡 대체로 좋으나 한두 군데만 다듬으면 좋겠습니다</button>' +
+            '<button type="button" class="v-btn ng ' + (d.verdict === 'NG' ? 'on' : '') + '" data-verdict="' + s.id + '" data-val="NG">🔴 아직 실제 고객께 보내기에는 보완이 필요합니다</button>' +
+          '</div>' +
+          '<div style="font-weight:800;font-size:.92em;color:var(--muted);">지난번 보셨을 때와 비교하면 어떠신가요?</div>' +
+          '<div class="chip-wrap">' +
+            ['훨씬 격식 있고 믿음직해짐', '숫자와 설명이 탄탄해짐', '지난번과 비슷함', '아쉬운 부분이 남아 있음'].map(function(lb) {
+              return '<button type="button" class="chip ' + (d.delta === lb ? 'on' : '') + '" data-delta="' + s.id + '" data-val="' + esc(lb) + '">' + esc(lb) + '</button>';
+            }).join('') +
+          '</div>' +
+          '<div class="field" style="margin-bottom:0;">' +
+            '<label>이 매물 자료에서 가장 마음에 들었던 점이나 아쉬웠던 점 한 줄</label>' +
+            '<input type="text" placeholder="편하게 적어 주세요" value="' + esc(d.note) + '" data-deal-in="' + s.id + '" data-f="note">' +
+          '</div>' +
+        '</article>'
+      );
+    }).join('');
+
+    document.getElementById('pinWrap').innerHTML = DELIVERABLES.map(function(it) {
+      var p = state.pins[it.id] || { chips: [], minus: '', plus: '' };
+      return (
+        '<article class="card unit-card">' +
+          '<span class="card-tag">' + esc(it.tag) + '</span>' +
+          '<h3>' + esc(it.title) + '</h3>' +
+          '<div class="how-line">' + it.how + '</div>' +
+          '<div style="font-weight:800;font-size:.92em;color:var(--ink-2);">느끼신 점을 편하게 눌러 주세요 (여러 개 선택 가능)</div>' +
+          '<div class="chip-wrap">' +
+            it.chips.map(function(ch) {
+              var on = p.chips.indexOf(ch) >= 0;
+              return '<button type="button" class="chip ' + (on ? 'on' : '') + '" data-pchip="' + it.id + '" data-val="' + esc(ch) + '">' + (on ? '✓ ' : '+ ') + esc(ch) + '</button>';
+            }).join('') +
+          '</div>' +
+          '<div class="two-pens">' +
+            '<div class="pen-card minus">' +
+              '<label>🔴 빼면 좋을 어색한 표현 (현장에서는 잘 안 쓰는 말)</label>' +
+              '<textarea placeholder="예: ~가 기대됩니다 같은 막연한 맺음말 대신 주변 실거래 평당가 비교로 끝내면 좋겠습니다." data-ptext="' + it.id + '" data-f="minus">' + esc(p.minus) + '</textarea>' +
+            '</div>' +
+            '<div class="pen-card plus">' +
+              '<label>🔵 더 넣으면 좋을 핵심 조건 (매수 손님이 꼭 물어보는 내용)</label>' +
+              '<textarea placeholder="예: 사옥 건물은 즉시 입주 가능한 층수와 자주식 주차 대수가 첫 장에 더 크게 보이면 좋겠습니다." data-ptext="' + it.id + '" data-f="plus">' + esc(p.plus) + '</textarea>' +
+            '</div>' +
+          '</div>' +
+        '</article>'
+      );
+    }).join('');
+
+    document.getElementById('qWrap').innerHTML = QUESTIONS.map(function(q) {
+      return (
+        '<article class="card unit-card">' +
+          '<span class="card-tag">' + esc(q.tag) + '</span>' +
+          '<h3>' + esc(q.title) + '</h3>' +
+          '<p class="card-sub">' + esc(q.sub) + '</p>' +
+          '<div class="field" style="margin:0;">' +
+            '<textarea placeholder="대표님 고견을 짧게 적어 주시거나 미팅 때 편히 말씀해 주세요." data-q="' + q.id + '">' + esc(state.answers[q.id] || '') + '</textarea>' +
+          '</div>' +
+        '</article>'
+      );
+    }).join('');
+
+    if (document.body.classList.contains('focus-mode')) applyFocus();
+  }
+
+  function buildSummary() {
+    var vLabel = {
+      OK: '🟢 손대지 않고 바로 발송 가능',
+      MID: '🟡 한두 군데만 다듬으면 발송 가능',
+      NG: '🔴 보완 후 발송 권장'
+    };
+    var lines = [];
+    lines.push('[크리딜 고객 제안 자료 4종 — 자문 대표님 검토 의견]');
+    lines.push('• 자문 대표님: ' + (state.meta.advisorName || '(미기재)') + (state.meta.advisorFirm ? ' / ' + state.meta.advisorFirm : ''));
+    lines.push('');
+    lines.push('1. 주력 매물 3건 실전 발송 판단');
+    DEAL_SLOTS.forEach(function(s) {
+      var d = state.deals[s.id];
+      lines.push('• ' + s.tag + (d.name ? ' [' + d.name + ']' : '') + ': ' + (vLabel[d.verdict] || '미선택') + (d.delta ? ' (' + d.delta + ')' : ''));
+      if (d.note) lines.push('  └ 한 줄 의견: ' + d.note);
+    });
+    lines.push('');
+    lines.push('2. 자료별 뺄 말과 더 넣을 핵심 조건');
+    DELIVERABLES.forEach(function(it) {
+      var p = state.pins[it.id];
+      if (p.chips.length || p.minus || p.plus) {
+        lines.push('• ' + it.tag);
+        if (p.chips.length) lines.push('  - 선택 의견: ' + p.chips.join(', '));
+        if (p.minus) lines.push('  - 🔴 빼면 좋을 표현: ' + p.minus);
+        if (p.plus) lines.push('  - 🔵 더 넣을 내용: ' + p.plus);
+      }
+    });
+    lines.push('');
+    lines.push('3. 5가지 대화 질문 답변 및 단골 고객 반응');
+    QUESTIONS.forEach(function(q) {
+      var a = state.answers[q.id];
+      if (a && a.trim()) lines.push('• ' + q.title + '\n  → ' + a.trim());
+    });
+    if (state.meta.vipReply && state.meta.vipReply.trim()) {
+      lines.push('• [단골 고객 시범 발송 반응]: ' + state.meta.vipReply.trim());
+    }
+    return lines.join('\n');
+  }
+
+  function updateSummary() {
+    var cnt = DEAL_SLOTS.filter(function(s) { return !!state.deals[s.id].verdict; }).length;
+    document.getElementById('meterTxt').textContent = cnt + ' / 3건 완료';
+    document.getElementById('meterFill').style.width = Math.round((cnt / 3) * 100) + '%';
+    document.getElementById('summaryPaper').textContent = buildSummary();
+  }
+
+  function getUnits() {
+    return Array.prototype.slice.call(document.querySelectorAll('.unit-card'));
+  }
+
+  function applyFocus() {
+    var units = getUnits();
+    if (!units.length) return;
+    if (state.focusIdx < 0) state.focusIdx = 0;
+    if (state.focusIdx >= units.length) state.focusIdx = units.length - 1;
+    document.querySelectorAll('.chapter').forEach(function(c) { c.classList.remove('cur-ch'); });
+    units.forEach(function(u) { u.classList.remove('cur-step'); });
+    var cur = units[state.focusIdx];
+    cur.classList.add('cur-step');
+    var ch = cur.closest('.chapter');
+    if (ch) {
+      ch.classList.add('cur-ch');
+      setActiveToc(ch.id);
+    }
+    document.getElementById('focusPos').textContent = (state.focusIdx + 1) + ' / ' + units.length + '번째 카드';
+    document.getElementById('prevBtn').disabled = state.focusIdx === 0;
+    document.getElementById('nextBtn').textContent = state.focusIdx === units.length - 1 ? '마무리 화면 보기 →' : '다음 장 →';
+  }
+
+  document.getElementById('focusBtn').addEventListener('click', function() {
+    var on = !document.body.classList.contains('focus-mode');
+    document.body.classList.toggle('focus-mode', on);
+    this.setAttribute('aria-pressed', on ? 'true' : 'false');
+    this.textContent = on ? '📄 전체 이어 보기' : '📖 한 장씩 크게 보기';
+    if (on) applyFocus();
+    else updateTocOnScroll();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  document.getElementById('prevBtn').addEventListener('click', function() {
+    state.focusIdx--;
+    saveState();
+    applyFocus();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  document.getElementById('nextBtn').addEventListener('click', function() {
+    var units = getUnits();
+    if (state.focusIdx >= units.length - 1) {
+      document.body.classList.remove('focus-mode');
+      document.getElementById('focusBtn').setAttribute('aria-pressed', 'false');
+      document.getElementById('focusBtn').textContent = '📖 한 장씩 크게 보기';
+      setActiveToc('ch4');
+      document.getElementById('ch4').scrollIntoView({ behavior: 'smooth' });
+      return;
+    }
+    state.focusIdx++;
+    saveState();
+    applyFocus();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  document.body.addEventListener('click', function(e) {
+    var vb = e.target.closest('[data-verdict]');
+    if (vb) {
+      var id = vb.getAttribute('data-verdict');
+      var val = vb.getAttribute('data-val');
+      state.deals[id].verdict = state.deals[id].verdict === val ? '' : val;
+      saveState();
+      renderAll();
+      return;
+    }
+    var db = e.target.closest('[data-delta]');
+    if (db) {
+      var did = db.getAttribute('data-delta');
+      var dv = db.getAttribute('data-val');
+      state.deals[did].delta = state.deals[did].delta === dv ? '' : dv;
+      saveState();
+      renderAll();
+      return;
+    }
+    var pc = e.target.closest('[data-pchip]');
+    if (pc) {
+      var pid = pc.getAttribute('data-pchip');
+      var pv = pc.getAttribute('data-val');
+      var arr = state.pins[pid].chips;
+      var i = arr.indexOf(pv);
+      if (i >= 0) arr.splice(i, 1); else arr.push(pv);
+      saveState();
+      renderAll();
+      return;
+    }
+    var fsb = e.target.closest('[data-fs-btn]');
+    if (fsb) {
+      var fs = fsb.getAttribute('data-fs-btn');
+      state.fs = fs;
+      document.documentElement.setAttribute('data-fs', fs);
+      document.querySelectorAll('[data-fs-btn]').forEach(function(b) {
+        b.setAttribute('aria-pressed', b === fsb ? 'true' : 'false');
+      });
+      saveState();
+      updateTocOnScroll();
+    }
+  });
+
+  document.body.addEventListener('input', function(e) {
+    if (e.target.matches('[data-deal-in]')) {
+      state.deals[e.target.getAttribute('data-deal-in')][e.target.getAttribute('data-f')] = e.target.value;
+      saveState();
+    } else if (e.target.matches('[data-ptext]')) {
+      state.pins[e.target.getAttribute('data-ptext')][e.target.getAttribute('data-f')] = e.target.value;
+      saveState();
+    } else if (e.target.matches('[data-q]')) {
+      state.answers[e.target.getAttribute('data-q')] = e.target.value;
+      saveState();
+    }
+  });
+
+  document.querySelectorAll('[data-meta]').forEach(function(el) {
+    var k = el.getAttribute('data-meta');
+    el.value = state.meta[k] || '';
+    el.addEventListener('input', function() {
+      state.meta[k] = el.value;
+      saveState();
+    });
+  });
+
+  document.getElementById('themeBtn').addEventListener('click', function() {
+    var next = state.theme === 'light' ? 'dark' : 'light';
+    state.theme = next;
+    document.documentElement.setAttribute('data-theme', next);
+    this.setAttribute('aria-pressed', next === 'dark' ? 'true' : 'false');
+    this.textContent = next === 'dark' ? '☀️ 밝은 종이 화면' : '🌙 어두운 화면';
+    saveState();
+  });
+
+  document.getElementById('menuBtn').addEventListener('click', function() { document.body.classList.toggle('nav-open'); });
+  document.getElementById('scrim').addEventListener('click', function() { document.body.classList.remove('nav-open'); });
+  document.getElementById('tocList').addEventListener('click', function(e) {
+    var a = e.target.closest('a');
+    if (!a) return;
+    document.body.classList.remove('nav-open');
+    document.body.classList.remove('focus-mode');
+    document.getElementById('focusBtn').setAttribute('aria-pressed', 'false');
+    document.getElementById('focusBtn').textContent = '📖 한 장씩 크게 보기';
+
+    var targetId = a.getAttribute('data-toc') || (a.getAttribute('href') || '').replace('#', '');
+    setActiveToc(targetId);
+
+    isTocClickScrolling = true;
+    clearTimeout(tocScrollTimer);
+    tocScrollTimer = setTimeout(function() {
+      isTocClickScrolling = false;
+    }, 650);
+  });
+
+  document.getElementById('copyBtn').addEventListener('click', function() {
+    copyText(buildSummary(), '자문 의견이 복사되었습니다! 카카오톡 대화방에 붙여 넣어 보내주십시오.');
+  });
+
+  document.getElementById('saveFileBtn').addEventListener('click', function() {
+    var blob = new Blob([buildSummary()], { type: 'text/plain;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = '크리딜_자문대표님_검토의견.txt';
+    a.click();
+    URL.revokeObjectURL(a.href);
+    toast('파일로 저장되었습니다.');
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', function() {
+    if (!confirm('적어 두신 내용을 모두 지우고 처음부터 다시 시작하시겠습니까?')) return;
+    localStorage.removeItem(STORAGE_KEY);
+    location.reload();
+  });
+
+  document.documentElement.setAttribute('data-fs', state.fs || '2');
+  document.querySelectorAll('[data-fs-btn]').forEach(function(b) {
+    b.setAttribute('aria-pressed', b.getAttribute('data-fs-btn') === (state.fs || '2') ? 'true' : 'false');
+  });
+  document.documentElement.setAttribute('data-theme', state.theme || 'light');
+  document.getElementById('themeBtn').setAttribute('aria-pressed', state.theme === 'dark' ? 'true' : 'false');
+  document.getElementById('themeBtn').textContent = state.theme === 'dark' ? '☀️ 밝은 종이 화면' : '🌙 어두운 화면';
+
+  // 스크롤 위치에 따라 왼쪽 목차 자동 선택 (Scroll Spy)
+  var isTocClickScrolling = false;
+  var tocScrollTimer = null;
+
+  function setActiveToc(chapterId) {
+    if (!chapterId) return;
+    document.querySelectorAll('#tocList a').forEach(function(link) {
+      var targetId = link.getAttribute('data-toc') || (link.getAttribute('href') || '').replace('#', '');
+      link.classList.toggle('active', targetId === chapterId);
+    });
+  }
+
+  function updateTocOnScroll() {
+    if (document.body.classList.contains('focus-mode') || isTocClickScrolling) return;
+
+    var chapters = Array.prototype.slice.call(document.querySelectorAll('.chapter[id]'));
+    if (!chapters.length) return;
+
+    var atBottom = (window.innerHeight + window.scrollY) >= (document.documentElement.scrollHeight - 24);
+    if (atBottom) {
+      setActiveToc(chapters[chapters.length - 1].id);
+      return;
+    }
+
+    var header = document.querySelector('.top');
+    var offset = (header ? header.offsetHeight : 68) + 120;
+    var scrollPos = window.scrollY + offset;
+
+    var currentId = chapters[0].id;
+    for (var i = 0; i < chapters.length; i++) {
+      if (chapters[i].offsetTop <= scrollPos) {
+        currentId = chapters[i].id;
+      } else {
+        break;
+      }
+    }
+    setActiveToc(currentId);
+  }
+
+  var scrollTicking = false;
+  window.addEventListener('scroll', function() {
+    if (!scrollTicking) {
+      window.requestAnimationFrame(function() {
+        updateTocOnScroll();
+        scrollTicking = false;
+      });
+      scrollTicking = true;
+    }
+  }, { passive: true });
+  window.addEventListener('resize', updateTocOnScroll, { passive: true });
+
+  renderAll();
+  updateSummary();
+  updateTocOnScroll();
+})();
+</script>
+</body>
+</html>

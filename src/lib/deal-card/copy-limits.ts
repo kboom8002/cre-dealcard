@@ -416,7 +416,7 @@ const FEATURE_RULES: ReadonlyArray<{ re: RegExp; label: string }> = [
   { re: /사옥/, label: '사옥 적합' },
 ];
 
-const POSTURE_HEADLINE_POOL: Readonly<Record<string, readonly string[]>> = {
+export const POSTURE_HEADLINE_POOL: Readonly<Record<string, readonly string[]>> = {
   income: [
     '만실 기반 안정 임대수익 빌딩',
     '현금흐름 검증된 수익형 근생',

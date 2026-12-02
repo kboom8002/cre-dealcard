@@ -1900,7 +1900,12 @@ function ImWorkspaceInner() {
 
   const resolveExportTarget = async (actionLabel: string) => {
     const existingBid = currentItem?.buildingId || "";
-    if (!UUID_REGEX.test(existingBid) || currentItem?.isDirty || currentItem?.hasUnpublishedEdits) {
+    if (
+      !UUID_REGEX.test(existingBid) ||
+      !currentItem?.documentId ||
+      currentItem?.isDirty ||
+      currentItem?.hasUnpublishedEdits
+    ) {
       return ensureProvisionedImTarget(actionLabel);
     }
     return { buildingId: existingBid, documentId: currentItem?.documentId };
@@ -1911,16 +1916,28 @@ function ImWorkspaceInner() {
     if (isProvisioningSheet || isDownloadingPptx) return;
     const target = await resolveExportTarget("PPTX 내려받기");
     if (!target?.buildingId) return;
-    const { buildingId: targetBuildingId, documentId: targetDocId } = target;
 
-    const docQs = targetDocId
-      ? `&doc=${encodeURIComponent(targetDocId)}&doc_id=${encodeURIComponent(targetDocId)}`
-      : "";
-    const url = `/api/public/im-lite/${encodeURIComponent(targetBuildingId)}/pptx?direct=1${docQs}`;
+    const buildPptxUrl = (bId: string, docId?: string | null) => {
+      const docQs = docId
+        ? `&doc=${encodeURIComponent(docId)}&doc_id=${encodeURIComponent(docId)}`
+        : "";
+      return `/api/public/im-lite/${encodeURIComponent(bId)}/pptx?direct=1${docQs}`;
+    };
 
     setIsDownloadingPptx(true);
     try {
-      const res = await fetch(url, { cache: "no-store" });
+      let res = await fetch(buildPptxUrl(target.buildingId, target.documentId), {
+        cache: "no-store",
+      });
+      if (res.status === 404) {
+        const reprovisioned = await ensureProvisionedImTarget("PPTX 내려받기");
+        if (reprovisioned?.buildingId) {
+          res = await fetch(
+            buildPptxUrl(reprovisioned.buildingId, reprovisioned.documentId),
+            { cache: "no-store" }
+          );
+        }
+      }
       if (!res.ok) {
         setActionAlert("PPTX 파일을 생성하지 못했습니다. 잠시 후 다시 시도해 주세요.");
         return;

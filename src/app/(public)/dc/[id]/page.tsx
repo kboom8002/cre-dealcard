@@ -1449,7 +1449,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     | Record<string, unknown>
     | undefined;
   const card4Hash = typeof teaserCard4?.card4_hash === "string" ? teaserCard4.card4_hash : undefined;
-  const absoluteOgImage = `${siteUrl}/api/og/deal/${id}/kakao-v2${card4Hash ? `?v=${encodeURIComponent(card4Hash)}` : ''}`;
+  const absoluteOgImage = `${siteUrl}/api/og/deal/${id}/kakao-v2${card4Hash ? `?v=sz2-${encodeURIComponent(card4Hash)}` : '?v=sz2'}`;
 
   return {
     title: { absolute: `${ogTitle} | 크리딜 (CREDEAL)` },

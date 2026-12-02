@@ -566,134 +566,151 @@ export async function GET(
           width: '100%',
           height: '100%',
           display: 'flex',
-          flexDirection: 'column',
-          backgroundColor: '#0F172A',
-          backgroundImage: 'radial-gradient(circle at 20% 20%, #1E293B 0%, #0F172A 100%)',
-          borderTop: '6px solid #FBBF24',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '38px 56px',
+          backgroundColor: '#0B1220',
+          backgroundImage: 'radial-gradient(circle at 50% 0%, #172554 0%, #0B1220 75%)',
           color: '#FFFFFF',
           fontFamily: '"Noto Sans KR", sans-serif',
         }}
       >
-        {/* Top Row: Q1 (권역) | Q2 (용도) */}
+        {/* Unified Safe-Zone Card Frame (prevents Kakao URL scraper 4-panel collage crop) */}
         <div
           style={{
-            display: 'flex',
-            flex: 1,
             width: '100%',
-            borderBottom: '3px solid rgba(148, 163, 184, 0.34)',
+            height: '100%',
+            display: 'flex',
+            flexDirection: 'column',
+            backgroundColor: '#0F172A',
+            borderRadius: '28px',
+            border: '2px solid rgba(148, 163, 184, 0.32)',
+            borderTop: '8px solid #FBBF24',
+            padding: '18px 28px',
+            overflow: 'hidden',
           }}
         >
-          {/* Quadrant 1: 권역 */}
+          {/* Top Row: Q1 (권역) | Q2 (용도) */}
           <div
             style={{
-              flex: 1,
               display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: '22px 36px',
-              borderRight: '3px solid rgba(148, 163, 184, 0.34)',
-              textAlign: 'center',
-              overflow: 'hidden',
+              flex: 1,
+              width: '100%',
+              borderBottom: '2px solid rgba(148, 163, 184, 0.24)',
             }}
           >
-            <span style={QUADRANT_LABEL_STYLE}>지역</span>
-            <span
+            {/* Quadrant 1: 권역 */}
+            <div
               style={{
-                ...QUADRANT_TEXT_BASE_STYLE,
-                fontSize: getQuadrantFontSize(displayRegion, 64),
-                color: '#F8FAFC',
+                flex: 1,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: '16px 28px',
+                borderRight: '2px solid rgba(148, 163, 184, 0.24)',
+                textAlign: 'center',
+                overflow: 'hidden',
               }}
             >
-              {displayRegion}
-            </span>
+              <span style={QUADRANT_LABEL_STYLE}>지역</span>
+              <span
+                style={{
+                  ...QUADRANT_TEXT_BASE_STYLE,
+                  fontSize: getQuadrantFontSize(displayRegion, 64),
+                  color: '#F8FAFC',
+                }}
+              >
+                {displayRegion}
+              </span>
+            </div>
+
+            {/* Quadrant 2: 용도 */}
+            <div
+              style={{
+                flex: 1,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: '16px 28px',
+                textAlign: 'center',
+                overflow: 'hidden',
+              }}
+            >
+              <span style={{ ...QUADRANT_LABEL_STYLE, color: '#7DD3FC' }}>용도</span>
+              <span
+                style={{
+                  ...QUADRANT_TEXT_BASE_STYLE,
+                  fontSize: getQuadrantFontSize(displayUse, 64),
+                  color: '#38BDF8',
+                }}
+              >
+                {displayUse}
+              </span>
+            </div>
           </div>
 
-          {/* Quadrant 2: 용도 */}
+          {/* Bottom Row: Q3 (면적: 연면적/토지면적) | Q4 (금액구간) */}
           <div
             style={{
-              flex: 1,
               display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: '22px 36px',
-              textAlign: 'center',
-              overflow: 'hidden',
+              flex: 1,
+              width: '100%',
             }}
           >
-            <span style={{ ...QUADRANT_LABEL_STYLE, color: '#7DD3FC' }}>용도</span>
-            <span
+            {/* Quadrant 3: 면적 (포스처별 연면적 or 토지면적) */}
+            <div
               style={{
-                ...QUADRANT_TEXT_BASE_STYLE,
-                fontSize: getQuadrantFontSize(displayUse, 64),
-                color: '#38BDF8',
+                flex: 1,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: '16px 28px',
+                borderRight: '2px solid rgba(148, 163, 184, 0.24)',
+                textAlign: 'center',
+                overflow: 'hidden',
               }}
             >
-              {displayUse}
-            </span>
-          </div>
-        </div>
+              <span style={QUADRANT_LABEL_STYLE}>규모</span>
+              <span
+                style={{
+                  ...QUADRANT_TEXT_BASE_STYLE,
+                  fontSize: getQuadrantFontSize(displayArea, 64),
+                  fontVariantNumeric: 'tabular-nums',
+                  color: '#E2E8F0',
+                }}
+              >
+                {displayArea}
+              </span>
+            </div>
 
-        {/* Bottom Row: Q3 (면적: 연면적/토지면적) | Q4 (금액구간) */}
-        <div
-          style={{
-            display: 'flex',
-            flex: 1,
-            width: '100%',
-          }}
-        >
-          {/* Quadrant 3: 면적 (포스처별 연면적 or 토지면적) */}
-          <div
-            style={{
-              flex: 1,
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: '22px 36px',
-              borderRight: '3px solid rgba(148, 163, 184, 0.34)',
-              textAlign: 'center',
-              overflow: 'hidden',
-            }}
-          >
-            <span style={QUADRANT_LABEL_STYLE}>규모</span>
-            <span
+            {/* Quadrant 4: 금액구간 */}
+            <div
               style={{
-                ...QUADRANT_TEXT_BASE_STYLE,
-                fontSize: getQuadrantFontSize(displayArea, 64),
-                fontVariantNumeric: 'tabular-nums',
-                color: '#E2E8F0',
+                flex: 1,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: '16px 28px',
+                textAlign: 'center',
+                overflow: 'hidden',
               }}
             >
-              {displayArea}
-            </span>
-          </div>
-
-          {/* Quadrant 4: 금액구간 */}
-          <div
-            style={{
-              flex: 1,
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: '22px 36px',
-              textAlign: 'center',
-              overflow: 'hidden',
-            }}
-          >
-            <span style={{ ...QUADRANT_LABEL_STYLE, color: '#FDE68A' }}>희망 매매가 구간</span>
-            <span
-              style={{
-                ...QUADRANT_TEXT_BASE_STYLE,
-                fontSize: getQuadrantFontSize(displayPriceBand, 68),
-                fontVariantNumeric: 'tabular-nums',
-                color: '#FBBF24',
-              }}
-            >
-              {displayPriceBand}
-            </span>
+              <span style={{ ...QUADRANT_LABEL_STYLE, color: '#FDE68A' }}>희망 매매가 구간</span>
+              <span
+                style={{
+                  ...QUADRANT_TEXT_BASE_STYLE,
+                  fontSize: getQuadrantFontSize(displayPriceBand, 68),
+                  fontVariantNumeric: 'tabular-nums',
+                  color: '#FBBF24',
+                }}
+              >
+                {displayPriceBand}
+              </span>
+            </div>
           </div>
         </div>
       </div>

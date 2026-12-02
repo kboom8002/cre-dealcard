@@ -162,7 +162,7 @@ export function NewsletterPreviewCard({
               기준
             </span>
           </div>
-          <div className="pt-2 space-y-4">
+          <div className="pt-3.5 space-y-4">
             {monthlyCharts.slice(0, 2).map((chart, idx) => (
               <PreviewEditableUnit
                 key={chart.id || idx}
@@ -232,7 +232,7 @@ export function NewsletterPreviewCard({
           data-testid="preview-axios-postit-section"
           className="space-y-3"
         >
-          <div className="space-y-4">
+          <div className="pt-2 space-y-4">
             {unitIssues.slice(0, 5).map((issue, idx) => {
               const chMeta =
                 issue.channel && NEWS_CHANNEL_MAP[issue.channel as NewsChannelId]
@@ -289,14 +289,22 @@ export function NewsletterPreviewCard({
           label="추천 매물 고르기"
           isActive={activeUnitId === "nl-unit-deals"}
           onActivate={onFocusEditorUnit}
-          className="rounded-xl space-y-3 px-2.5 pt-2 pb-2 -mx-2.5"
+          className="rounded-xl space-y-3 px-2.5 pt-3.5 pb-2 -mx-2.5"
         >
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-base font-extrabold text-slate-900">
+              추천 매물
+            </h3>
+            <span className="text-sm font-bold text-slate-600">
+              {selectedDeals.length}건
+            </span>
+          </div>
           {selectedDeals.length === 0 ? (
             <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-sm font-medium text-slate-600">
               선택된 추천 매물이 아직 없습니다.
             </div>
           ) : (
-            <ul className="space-y-2.5">
+            <ul className="pt-2 space-y-4">
               {selectedDeals.map((deal) => {
                 const quadRegion =
                   (deal.areaSignal && deal.areaSignal.trim()) ||
@@ -318,43 +326,45 @@ export function NewsletterPreviewCard({
                       label={`${deal.title} 추천글`}
                       isActive={activeUnitId === `nl-unit-deal-${deal.id}`}
                       onActivate={onFocusEditorUnit}
-                      className="overflow-hidden rounded-2xl border-2 border-amber-300 bg-white"
+                      className="block rounded-2xl"
                     >
-                      <div
-                        data-testid={`preview-deal-blind-grid-${deal.id}`}
-                        className="grid grid-cols-2 grid-rows-2 bg-[#0F172A] text-white"
-                      >
-                        <div className="flex items-center justify-center border-b border-r border-slate-400/25 px-3 py-2 text-center">
-                          <span className="line-clamp-1 text-sm font-extrabold text-slate-50">
-                            {quadRegion}
+                      <div className="overflow-hidden rounded-2xl border-2 border-amber-300 bg-white">
+                        <div
+                          data-testid={`preview-deal-blind-grid-${deal.id}`}
+                          className="grid grid-cols-2 grid-rows-2 bg-[#0F172A] text-white"
+                        >
+                          <div className="flex items-center justify-center border-b border-r border-slate-400/25 px-3 py-2 text-center">
+                            <span className="line-clamp-1 text-sm font-extrabold text-slate-50">
+                              {quadRegion}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-center border-b border-slate-400/25 px-3 py-2 text-center">
+                            <span className="line-clamp-1 text-sm font-extrabold text-sky-400">
+                              {quadUse}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-center border-r border-slate-400/25 px-3 py-2 text-center">
+                            <span className="line-clamp-1 text-sm font-extrabold text-slate-200">
+                              {quadArea}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-center px-3 py-2 text-center">
+                            <span className="line-clamp-1 text-sm font-extrabold text-amber-400">
+                              {quadPrice}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="flex items-center justify-between gap-2 bg-amber-50/90 px-3.5 py-2.5 border-t border-amber-200">
+                          <p className="min-w-0 flex-1 line-clamp-1 text-sm font-extrabold text-slate-900">
+                            {dealComments[deal.id]?.trim() ||
+                              (deal.yield && deal.yield !== "-"
+                                ? `연 수익률 ${deal.yield} · 핵심 상권 추천 매물`
+                                : "핵심 상권 매물 · 딜카드에서 세부 특징 확인")}
+                          </p>
+                          <span className="shrink-0 rounded-lg bg-amber-500 px-2.5 py-1 text-sm font-extrabold text-slate-950">
+                            {deal.hasIm === true ? "IM · 딜카드" : "딜카드 보기"}
                           </span>
                         </div>
-                        <div className="flex items-center justify-center border-b border-slate-400/25 px-3 py-2 text-center">
-                          <span className="line-clamp-1 text-sm font-extrabold text-sky-400">
-                            {quadUse}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-center border-r border-slate-400/25 px-3 py-2 text-center">
-                          <span className="line-clamp-1 text-sm font-extrabold text-slate-200">
-                            {quadArea}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-center px-3 py-2 text-center">
-                          <span className="line-clamp-1 text-sm font-extrabold text-amber-400">
-                            {quadPrice}
-                          </span>
-                        </div>
-                      </div>
-                      <div className="flex items-center justify-between gap-2 bg-amber-50/90 px-3.5 py-2.5 border-t border-amber-200">
-                        <p className="min-w-0 flex-1 line-clamp-1 text-sm font-extrabold text-slate-900">
-                          {dealComments[deal.id]?.trim() ||
-                            (deal.yield && deal.yield !== "-"
-                              ? `연 수익률 ${deal.yield} · 핵심 상권 추천 매물`
-                              : "핵심 상권 매물 · 딜카드에서 세부 특징 확인")}
-                        </p>
-                        <span className="shrink-0 rounded-lg bg-amber-500 px-2.5 py-1 text-sm font-extrabold text-slate-950">
-                          {deal.hasIm === true ? "IM · 딜카드" : "딜카드 보기"}
-                        </span>
                       </div>
                     </PreviewEditableUnit>
                   </li>

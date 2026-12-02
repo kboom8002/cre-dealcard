@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>[운영자 전용 별책] 1차·2차 베타 테스터 카톡 발송 안내문 모음</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root {
+  --bg: #F5F1E8; --surface: #FFFDF8; --surface-2: #EFE9DC;
+  --ink: #1A1916; --ink-2: #37332D; --muted: #625C52; --line: #D8CEBA;
+  --brand: #18335F; --accent: #8A580A; --accent-soft: #F9EED2;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-family: "Pretendard Variable", Pretendard, "Malgun Gothic", sans-serif;
+  font-size: 18px; line-height: 1.8; word-break: keep-all;
+}
+.wrap { max-width: 760px; margin: 0 auto; padding: 36px 20px 80px; }
+.head {
+  background: #18335F; color: #FFF; border-radius: 20px; padding: 28px 30px; margin-bottom: 24px;
+}
+.head small { color: #F6D27A; font-weight: 800; font-size: 14.5px; }
+.head h1 { margin: 8px 0 6px; font-size: 25px; line-height: 1.35; }
+.head p { margin: 0; color: #DCE3F2; font-size: 16px; }
+.canon-box {
+  margin-top: 14px; padding: 12px 16px; border-radius: 12px;
+  background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.2);
+  font-size: 15px; color: #FFF8E7;
+}
+.card {
+  background: var(--surface); border: 1.5px solid var(--line); border-radius: 18px;
+  padding: 24px; margin-bottom: 18px;
+}
+.row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+.tag { background: var(--accent-soft); color: var(--accent); font-weight: 800; font-size: 14.5px; padding: 4px 12px; border-radius: 99px; }
+.btn {
+  min-height: 44px; padding: 0 16px; border-radius: 10px; border: 0;
+  background: var(--brand); color: #FFF; font-weight: 800; font-size: 15.5px; cursor: pointer;
+}
+.msg {
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px;
+  padding: 15px 18px; white-space: pre-wrap; font-size: 16.5px; line-height: 1.75; margin: 0;
+}
+.toast {
+  position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 14px);
+  background: #1A1916; color: #FFF; padding: 12px 22px; border-radius: 99px;
+  font-weight: 800; opacity: 0; pointer-events: none; transition: all .2s;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="head">
+    <small>운영자 전용 발송 시트 (테스터에게는 보내지 않는 파일)</small>
+    <h1>1차·2차 테스터 카카오톡 발송 안내문 모음 (v2 통합 정본)</h1>
+    <p>문서 01·02·03 모두 라이브 4대 작업공간 명칭(📰 부동산뉴스 · 📄 딜카드 · 📊 IM · 💬 고객 소통), 크리딜 바로가기 단추, 스크롤 연동 목차(Scroll Spy)가 적용되어 있습니다.</p>
+    <div class="canon-box">
+      📂 <strong>정본 폴더:</strong> <code>docs/beta-test/</code> 내 <code>01</code>(기획자용) · <code>02</code>(자문 대표님용) · <code>03</code>(일반 중개사 10인용)
+    </div>
+  </header>
+
+  <section class="card">
+    <div class="row">
+      <span class="tag">1차 · 기획자님께 [01-stage1-planner-qa-kit.html] 전달 시</span>
+      <button type="button" class="btn" data-copy="m1">📋 안내문 복사하기</button>
+    </div>
+    <p class="msg" id="m1">위원님 안녕하세요! 제안해 주신 목차 자동 추적(Scroll Spy) 기능을 반영하고, 실제 크리딜 작업공간 버튼 명칭과 지번 (도로명)·지적도·큰 글씨(21px) 점검 기준까지 모두 정합화한 최신 사전 점검표를 보내드립니다.
+
+일반 중개사 열 분께 열어드리기 전에 숫자와 주소 보호, 지적도 일치에 빈틈이 없는지 점검을 부탁드립니다.
+함께 보내드리는 [01-stage1-planner-qa-kit.html] 파일을 열어 상단 [🚀 크리딜 열기 ↗]를 누르신 뒤, 순서대로 [이상 없음 / 고쳐야 함] 단추만 눌러 맨 아래 [점검 결과 한 번에 복사하기]로 이 대화방에 붙여 넣어 주시면 바로 반영하겠습니다. 늘 세심하게 짚어 주셔서 감사드립니다!</p>
+  </section>
+
+  <section class="card">
+    <div class="row">
+      <span class="tag">1차 · 자문 대표님께 [02-stage1-toptier-broker-kit.html] 전달 시</span>
+      <button type="button" class="btn" data-copy="m2">📋 안내문 복사하기</button>
+    </div>
+    <p class="msg" id="m2">대표님 안녕하십니까! 지난번 짚어 주신 현장 조언을 바탕으로 제안서의 모든 주소를 지적도 기준인 '지번 (도로명)' 순으로 통일하고, 요약 카드·파워포인트 9장 제안서·부동산뉴스 소식지의 문장과 구성을 한층 품격 있게 다듬었습니다.
+
+주변 개업중개사 대표님들께 공개하기 전에 가장 눈높이가 높으신 대표님께 먼저 자문을 구하고 싶습니다.
+오타나 기능 점검은 전혀 신경 쓰지 않으셔도 되고요, 현재 브리핑 중이신 주력 매물 두세 건만 넣어보시고 "이제 따로 손대지 않고 회장님·법인 대표님께 바로 보내도 괜찮겠는지"만 냉정하게 봐주시면 됩니다.
+
+첨부해 드린 [02-stage1-toptier-broker-kit.html] 파일을 열어 상단 [🚀 크리딜 열기 ↗]로 가볍게 살펴봐 주셔도 좋고, 편하신 시간 30분만 내어주시면 화면을 함께 보며 말씀만 편히 들려주셔도 제가 다 받아적겠습니다!</p>
+  </section>
+
+  <section class="card">
+    <div class="row">
+      <span class="tag">2차 · 일반 중개사 10분께 [03-stage2-general-brokers-mission-kit.html] 배포 시</span>
+      <button type="button" class="btn" data-copy="m3">📋 시작 안내문 복사하기</button>
+    </div>
+    <p class="msg" id="m3">대표님 안녕하십니까! 바쁘신 중에도 크리딜 실전 체험에 함께해 주셔서 진심으로 감사드립니다.
+
+복잡한 프로그램 공부 없이, 대표님께서 지금 실제로 매각을 진행 중이신 매물 두 건을 그대로 넣어 카톡 요약 카드와 9장짜리 파워포인트 제안서를 만들어 손님께 보내보시는 과정입니다.
+크리딜에 넣으신 매물은 대표님만 보시는 개인 전용 보관함에 저장되어 다른 중개사나 외부 검색에 절대 노출되지 않으며, 첫 카톡 카드에는 상세 번지가 자동으로 가려지고 법정 표시사항 5가지도 알아서 인쇄되니 안심하고 써보셔도 됩니다.
+
+함께 보내드린 [03-stage2-general-brokers-mission-kit.html] 파일을 휴대폰이나 컴퓨터에서 누르시면 큰 글씨 안내판과 [🚀 크리딜 열기 ↗] 단추가 열립니다. 손님께 바로 복사해 보내실 수 있는 카톡 인사말도 안에 들어 있으니 차근차근 따라 해보시고 궁금한 점은 언제든 편하게 말씀해 주십시오!</p>
+  </section>
+
+  <section class="card">
+    <div class="row">
+      <span class="tag">2차 · 4일 차 안부 및 고친 파워포인트 파일 회수 안내</span>
+      <button type="button" class="btn" data-copy="m4">📋 중간 안부 복사하기</button>
+    </div>
+    <p class="msg" id="m4">대표님 안녕하십니까! 내 매물로 카카오톡 '나와의 채팅'에 요약 카드를 먼저 보내보시는 첫째 단계는 잘 되어가시는지요?
+
+혹시 [📊 IM → PPTX 받기]로 내려받으신 파워포인트 제안서를 열어서 직접 글씨 크기나 표, 문구를 손봐서 쓰신 파일이 있다면 번거롭게 설명 적으실 필요 없이 그 고치신 파일을 이 대화방에 그대로 올려주십시오! 대표님께서 손보신 모양 그대로 자동으로 나오게 개선해 드리겠습니다.</p>
+  </section>
+</div>
+<div class="toast" id="toast">안내문이 복사되었습니다.</div>
+<script>
+function fbCopy(txt, done) {
+  var ta = document.createElement('textarea');
+  ta.value = txt;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); done(); } catch (e) {}
+  document.body.removeChild(ta);
+}
+document.body.addEventListener('click', function(e) {
+  var b = e.target.closest('[data-copy]');
+  if (!b) return;
+  var txt = document.getElementById(b.getAttribute('data-copy')).textContent;
+  var showToast = function() {
+    var t = document.getElementById('toast');
+    t.classList.add('show');
+    setTimeout(function() { t.classList.remove('show'); }, 2200);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).then(showToast).catch(function() { fbCopy(txt, showToast); });
+  } else {
+    fbCopy(txt, showToast);
+  }
+});
+</script>
+</body>
+</html>

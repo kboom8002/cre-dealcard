@@ -939,7 +939,10 @@ export async function PATCH(request: NextRequest) {
     const updates: Record<string, unknown> = {};
     for (const key of UPDATE_FIELDS) {
       if (parsed.data[key] !== undefined) {
-        updates[key] = parsed.data[key];
+        updates[key] =
+          key === "featured_deal_ids" && Array.isArray(parsed.data.featured_deal_ids)
+            ? parsed.data.featured_deal_ids.filter((dealId) => isUuid(dealId))
+            : parsed.data[key];
       }
     }
 

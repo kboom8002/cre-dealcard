@@ -17,11 +17,28 @@ import {
   resolveCanonicalAssetUse,
   resolveCanonicalDealSummary,
 } from "@/lib/deal-card/canonical-summary";
+import { isDemoSeedDisabledForProd } from "@/lib/og/deal-public-guard";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const FAKE_TEST_IMAGE_PREFIX = "/test-" + "images/";
+
+function expandDealAliasKeys(userId: string, ...rawValues: unknown[]): string[] {
+  const out = new Set<string>();
+  for (const val of rawValues) {
+    if (typeof val !== "string") continue;
+    const clean = val.trim();
+    if (!clean || clean === userId) continue;
+    out.add(clean);
+    if (clean.startsWith("im-") && clean.length > 3) {
+      out.add(clean.slice(3));
+    } else {
+      out.add(`im-${clean}`);
+    }
+  }
+  return Array.from(out);
+}
 
 function isRealPhotoUrl(url: unknown): url is string {
   if (typeof url !== "string") return false;
@@ -177,22 +194,52 @@ export async function GET(request: NextRequest) {
   const customCard4ByBuildingId = new Map<string, { card4: Record<string, unknown>; updatedAt: string }>();
   let pendingDeals: Array<Record<string, unknown>> = [];
 
+  let wsItems: WorkspaceItemRecord[] = [];
   try {
-    const [actRes, bpRes] = await Promise.all([
-      supabase
-        .from("activity_events")
-        .select("id, event_type, entity_id, metadata, created_at")
-        .eq("actor_id", userId)
-        .in("event_type", [
-          "im_upserted",
-          "im_deleted",
-          "im_restored",
-          "dealcard_upserted",
-          "dealcard_deleted",
-          "dealcard_restored",
-        ])
-        .order("created_at", { ascending: false })
-        .limit(80),
+    const wsRes = await listWorkspaceItemsForOwner(supabase, {
+      ownerId: userId,
+      isAdmin,
+      limit: 200,
+    });
+    if (wsRes.tableAvailable && Array.isArray(wsRes.items)) {
+      wsItems = wsRes.items;
+    }
+  } catch {
+    wsItems = [];
+  }
+
+  try {
+    const actQuery = supabase
+      .from("activity_events")
+      .select("id, event_type, entity_id, metadata, created_at")
+      .eq("actor_id", userId)
+      .in("event_type", [
+        "im_upserted",
+        "im_deleted",
+        "im_restored",
+        "dealcard_upserted",
+        "dealcard_deleted",
+        "dealcard_restored",
+      ])
+      .order("created_at", { ascending: false })
+      .limit(160);
+
+    const lifecycleTombstoneQuery = supabase
+      .from("activity_events")
+      .select("id, event_type, entity_id, metadata, created_at")
+      .eq("actor_id", userId)
+      .in("event_type", [
+        "im_deleted",
+        "im_restored",
+        "dealcard_deleted",
+        "dealcard_restored",
+      ])
+      .order("created_at", { ascending: false })
+      .limit(500);
+
+    const [actRes, tombRes, bpRes] = await Promise.all([
+      Promise.resolve(actQuery).catch(() => ({ data: null })),
+      Promise.resolve(lifecycleTombstoneQuery).catch(() => ({ data: null })),
       supabase
         .from("broker_profiles")
         .select("pending_magazine_deals")
@@ -205,29 +252,45 @@ export async function GET(request: NextRequest) {
         .pending_magazine_deals;
     }
 
-    for (const act of actRes?.data ?? []) {
+    const seenEventIds = new Set<string>();
+    const combinedActs = [...(actRes?.data ?? []), ...(tombRes?.data ?? [])]
+      .filter((row) => {
+        if (!row || typeof row !== "object") return false;
+        const rk = row.id
+          ? String(row.id)
+          : `${row.event_type}:${row.entity_id}:${row.created_at}`;
+        if (seenEventIds.has(rk)) return false;
+        seenEventIds.add(rk);
+        return true;
+      })
+      .sort(
+        (a, b) =>
+          (Date.parse(String(b.created_at || "")) || 0) -
+          (Date.parse(String(a.created_at || "")) || 0)
+      );
+
+    for (const act of combinedActs) {
       const meta = (act.metadata && typeof act.metadata === "object" ? act.metadata : {}) as Record<string, unknown>;
       const bId = String(meta.building_id || (meta.im_item as Record<string, unknown> | undefined)?.buildingId || act.entity_id || "").trim();
       const imKey = String(meta.im_id || (meta.im_item as Record<string, unknown> | undefined)?.id || bId).trim();
 
       if (act.event_type === "im_deleted" || act.event_type === "dealcard_deleted") {
-        if (imKey && !activeIds.has(imKey)) deletedIds.add(imKey);
-        if (bId && bId !== userId && !activeIds.has(bId)) deletedIds.add(bId);
+        for (const k of expandDealAliasKeys(userId, imKey, bId)) {
+          if (!activeIds.has(k)) deletedIds.add(k);
+        }
         continue;
       }
 
       if (act.event_type === "im_upserted" || act.event_type === "im_restored") {
         if (imKey && !deletedIds.has(imKey) && (!bId || !deletedIds.has(bId))) {
-          activeIds.add(imKey);
-          activeImIds.add(imKey);
-          if (bId && bId !== userId) {
-            activeIds.add(bId);
-            activeImIds.add(bId);
+          for (const k of expandDealAliasKeys(userId, imKey, bId)) {
+            activeIds.add(k);
+            activeImIds.add(k);
           }
           if (meta.im_item && typeof meta.im_item === "object") {
             const imItem = meta.im_item as Record<string, unknown>;
             const targetKey = bId && bId !== userId ? bId : imKey;
-            if (targetKey && !customImByBuildingId.has(targetKey)) {
+            if (targetKey && !isDemoSeedDisabledForProd(targetKey) && !customImByBuildingId.has(targetKey)) {
               customImByBuildingId.set(targetKey, {
                 item: imItem,
                 updatedAt: String(act.created_at || ""),
@@ -239,9 +302,11 @@ export async function GET(request: NextRequest) {
       }
 
       if (act.event_type === "dealcard_upserted" || act.event_type === "dealcard_restored") {
-        if (bId && bId !== userId && !deletedIds.has(bId)) {
-          activeIds.add(bId);
-          activeDealCardIds.add(bId);
+        if (bId && bId !== userId && !deletedIds.has(bId) && !isDemoSeedDisabledForProd(bId)) {
+          for (const k of expandDealAliasKeys(userId, bId)) {
+            activeIds.add(k);
+            activeDealCardIds.add(k);
+          }
           if (meta.card4 && typeof meta.card4 === "object" && !customCard4ByBuildingId.has(bId)) {
             customCard4ByBuildingId.set(bId, {
               card4: meta.card4 as Record<string, unknown>,
@@ -255,7 +320,33 @@ export async function GET(request: NextRequest) {
     // Non-blocking fallback when mocked in unit tests
   }
 
-  const rows = (buildingsData ?? []).filter((b) => !deletedIds.has(String(b.id)));
+  const activeWsKeys = new Set<string>();
+  for (const ws of wsItems) {
+    if (ws.deletedAt || ws.status === "archived") continue;
+    if (
+      isDemoSeedDisabledForProd(ws.id) ||
+      (ws.buildingId && isDemoSeedDisabledForProd(ws.buildingId)) ||
+      (ws.legacyId && isDemoSeedDisabledForProd(ws.legacyId))
+    ) {
+      continue;
+    }
+    const wsAliases = expandDealAliasKeys(userId, ws.id, ws.buildingId, ws.legacyId);
+    if (wsAliases.some((k) => deletedIds.has(k) && !activeIds.has(k))) continue;
+    wsAliases.forEach((k) => activeWsKeys.add(k));
+  }
+  for (const ws of wsItems) {
+    if (!ws.deletedAt && ws.status !== "archived") continue;
+    for (const k of expandDealAliasKeys(userId, ws.id, ws.buildingId, ws.legacyId)) {
+      if (!activeWsKeys.has(k)) {
+        deletedIds.add(k);
+      }
+    }
+  }
+
+  const rows = (buildingsData ?? []).filter((b) => {
+    const idStr = String(b.id);
+    return !deletedIds.has(idStr) && !isDemoSeedDisabledForProd(idStr);
+  });
   const allBuildingUuids = Array.from(
     new Set(
       [
@@ -483,24 +574,19 @@ export async function GET(request: NextRequest) {
   });
 
   // 2-B. Merge canonical workspace_items (dealcard & im) with safe pre-cutover fallback
-  let wsItems: WorkspaceItemRecord[] = [];
-  try {
-    const wsRes = await listWorkspaceItemsForOwner(supabase, {
-      ownerId: userId,
-      isAdmin,
-    });
-    if (wsRes.tableAvailable && Array.isArray(wsRes.items)) {
-      wsItems = wsRes.items;
-    }
-  } catch {
-    wsItems = [];
-  }
-
   const wsImIds = new Set<string>();
   const wsDealCardIds = new Set<string>();
   for (const ws of wsItems) {
     if (ws.deletedAt || ws.status === "archived") continue;
-    const keys = [ws.buildingId, ws.legacyId, ws.id].filter((x): x is string => Boolean(x));
+    if (
+      isDemoSeedDisabledForProd(ws.id) ||
+      (ws.buildingId && isDemoSeedDisabledForProd(ws.buildingId)) ||
+      (ws.legacyId && isDemoSeedDisabledForProd(ws.legacyId))
+    ) {
+      continue;
+    }
+    const keys = expandDealAliasKeys(userId, ws.buildingId, ws.legacyId, ws.id);
+    if (keys.some((k) => deletedIds.has(k))) continue;
     if (ws.kind === "im") keys.forEach((k) => wsImIds.add(k));
     else if (ws.kind === "dealcard") keys.forEach((k) => wsDealCardIds.add(k));
   }
@@ -514,31 +600,72 @@ export async function GET(request: NextRequest) {
   const wsAliasToCanonical = new Map<string, string>();
   for (const ws of wsItems) {
     if (ws.deletedAt || ws.status === "archived") continue;
-    const primary = String(ws.buildingId || ws.legacyId || ws.id).trim();
-    if (primary && ws.legacyId) {
-      wsAliasToCanonical.set(ws.legacyId, primary);
+    const primary = String(
+      ws.buildingId || (isUuid(ws.id) ? ws.id : "") || ws.legacyId || ws.id
+    ).trim();
+    if (primary) {
+      for (const alias of expandDealAliasKeys(userId, ws.legacyId, ws.id)) {
+        if (!wsAliasToCanonical.has(alias)) {
+          wsAliasToCanonical.set(alias, primary);
+        }
+      }
     }
   }
 
   for (const ws of wsItems) {
     if (ws.deletedAt || ws.status === "archived") continue;
-    const rawWsKey = String(ws.buildingId || ws.legacyId || ws.id).trim();
-    const wsKey = wsAliasToCanonical.get(rawWsKey) || rawWsKey;
-    if (!wsKey || deletedIds.has(wsKey) || deletedIds.has(rawWsKey) || deletedIds.has(ws.id)) continue;
-
+    if (
+      isDemoSeedDisabledForProd(ws.id) ||
+      (ws.buildingId && isDemoSeedDisabledForProd(ws.buildingId)) ||
+      (ws.legacyId && isDemoSeedDisabledForProd(ws.legacyId))
+    ) {
+      continue;
+    }
     const draftObj = (ws.draftPayload ?? {}) as Record<string, unknown>;
     const snapObj = (ws.publishedSnapshot ?? {}) as Record<string, unknown>;
+    const nestedImObj =
+      draftObj.imItem && typeof draftObj.imItem === "object"
+        ? (draftObj.imItem as Record<string, unknown>)
+        : null;
+
+    if (ws.kind === "dealcard" && draftObj.awaitingMemoGeneration === true) {
+      const c4Check = ((draftObj.card4 || snapObj.card4) ?? {}) as Record<string, unknown>;
+      if (
+        !String(c4Check.region || ws.address || "").trim() &&
+        !String(c4Check.priceBand || ws.priceBand || "").trim()
+      ) {
+        continue;
+      }
+    }
+
+    const rawWsKey = String(
+      ws.buildingId || (isUuid(ws.id) ? ws.id : "") || ws.legacyId || ws.id
+    ).trim();
+    const wsKey = wsAliasToCanonical.get(rawWsKey) || rawWsKey;
+    const allWsAliases = expandDealAliasKeys(
+      userId,
+      wsKey,
+      rawWsKey,
+      ws.id,
+      ws.buildingId,
+      ws.legacyId,
+      nestedImObj?.id,
+      nestedImObj?.buildingId,
+      draftObj.buildingId,
+      snapObj.buildingId
+    );
+    if (!wsKey || allWsAliases.some((k) => deletedIds.has(k))) continue;
+
     const wsPublished = ws.status === "published" || ws.status === "sent";
     const wsStatus = wsPublished ? "published" : ws.status === "revoked" ? "revoked" : "draft";
 
-    const existingIdx = buildings.findIndex(
-      (b) =>
-        b.id === wsKey ||
-        b.id === rawWsKey ||
-        b.id === ws.id ||
-        (ws.buildingId && b.id === ws.buildingId) ||
-        (ws.legacyId && (b.id === ws.legacyId || (b as Record<string, unknown>).legacy_id === ws.legacyId))
-    );
+    const existingIdx = buildings.findIndex((b) => {
+      const bLegacy = String((b as Record<string, unknown>).legacy_id || "");
+      return (
+        allWsAliases.includes(String(b.id || "")) ||
+        (bLegacy.length > 0 && allWsAliases.includes(bLegacy))
+      );
+    });
     if (existingIdx >= 0) {
       const existing = buildings[existingIdx];
       const isStaleLegacyTwin = Boolean(
@@ -627,27 +754,15 @@ export async function GET(request: NextRequest) {
         existing.posture = imMetrics.posture;
         existing.asset_type = imMetrics.resolved_use;
       }
-      seenIds.add(wsKey);
-      seenIds.add(ws.id);
-      if (ws.buildingId) seenIds.add(ws.buildingId);
-      if (ws.legacyId) seenIds.add(ws.legacyId);
+      allWsAliases.forEach((k) => seenIds.add(k));
       continue;
     }
 
-    if (
-      seenIds.has(wsKey) ||
-      seenIds.has(rawWsKey) ||
-      (ws.buildingId && seenIds.has(ws.buildingId)) ||
-      (ws.legacyId && seenIds.has(ws.legacyId))
-    ) {
+    if (allWsAliases.some((k) => seenIds.has(k))) {
       continue;
     }
 
-    seenIds.add(wsKey);
-    seenIds.add(rawWsKey);
-    seenIds.add(ws.id);
-    if (ws.buildingId) seenIds.add(ws.buildingId);
-    if (ws.legacyId) seenIds.add(ws.legacyId);
+    allWsAliases.forEach((k) => seenIds.add(k));
 
     if (ws.kind === "dealcard") {
       const c4 = ((draftObj.card4 || snapObj.card4) ?? {}) as Record<string, unknown>;
@@ -755,8 +870,14 @@ export async function GET(request: NextRequest) {
 
   // 3. Merge customImByBuildingId entries that were not in building_ssot_lite rows
   for (const [bId, entry] of customImByBuildingId.entries()) {
-    if (seenIds.has(bId) || deletedIds.has(bId)) continue;
-    seenIds.add(bId);
+    const imAliases = expandDealAliasKeys(userId, bId, entry.item.id, entry.item.buildingId);
+    if (
+      isDemoSeedDisabledForProd(bId) ||
+      imAliases.some((k) => seenIds.has(k) || deletedIds.has(k))
+    ) {
+      continue;
+    }
+    imAliases.forEach((k) => seenIds.add(k));
     const it = entry.item;
     const addr = String(it.address || "서울 핵심 권역").trim();
     const title = String(it.title || it.buildingName || addr).trim();
@@ -799,8 +920,14 @@ export async function GET(request: NextRequest) {
 
   // 3-B. Merge customCard4ByBuildingId entries (newly created DealCards in /broker/w/dealcards)
   for (const [bId, entry] of customCard4ByBuildingId.entries()) {
-    if (seenIds.has(bId) || deletedIds.has(bId)) continue;
-    seenIds.add(bId);
+    const dcAliases = expandDealAliasKeys(userId, bId);
+    if (
+      isDemoSeedDisabledForProd(bId) ||
+      dcAliases.some((k) => seenIds.has(k) || deletedIds.has(k))
+    ) {
+      continue;
+    }
+    dcAliases.forEach((k) => seenIds.add(k));
     const c4 = entry.card4;
     const region = String(c4.region || "서울 핵심 권역").trim();
     const dcMetrics = computeBuildingCardMetrics({
@@ -843,8 +970,15 @@ export async function GET(request: NextRequest) {
   // 4. Merge pending_magazine_deals from broker_profiles
   for (const pd of pendingDeals) {
     const pId = String(pd.building_id || pd.buildingId || pd.id || "").trim();
-    if (!pId || seenIds.has(pId) || deletedIds.has(pId)) continue;
-    seenIds.add(pId);
+    const pdAliases = expandDealAliasKeys(userId, pId);
+    if (
+      !pId ||
+      isDemoSeedDisabledForProd(pId) ||
+      pdAliases.some((k) => seenIds.has(k) || deletedIds.has(k))
+    ) {
+      continue;
+    }
+    pdAliases.forEach((k) => seenIds.add(k));
     const addr = String(pd.address || pd.region || "서울 핵심 권역").trim();
     const title = String(pd.title || pd.building_name || addr).trim();
     const rawPrice = pd.sale_price ?? pd.asking_price ?? pd.price;
@@ -900,14 +1034,15 @@ export async function GET(request: NextRequest) {
   const ownedQuickRecords = allQuickRecords.filter((rec) => rec.ownerId === userId);
   const appendQuickRecords = (records: typeof allQuickRecords) => {
     for (const rec of records) {
+      const recAliases = expandDealAliasKeys(userId, rec.buildingId);
       if (
-        seenIds.has(rec.buildingId) ||
-        deletedIds.has(rec.buildingId) ||
+        isDemoSeedDisabledForProd(rec.buildingId) ||
+        recAliases.some((k) => seenIds.has(k) || deletedIds.has(k)) ||
         isDealCardDeleted(rec.buildingId)
       ) {
         continue;
       }
-      seenIds.add(rec.buildingId);
+      recAliases.forEach((k) => seenIds.add(k));
       const region = rec.card4?.region || rec.address || "서울 핵심 권역";
       const recMetrics = computeBuildingCardMetrics({
         posture: rec.posture || rec.card4?.posture || "core_income",

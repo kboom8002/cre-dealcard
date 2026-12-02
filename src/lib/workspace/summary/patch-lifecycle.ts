@@ -433,8 +433,12 @@ export async function handlePatchWorkspaceLifecycle(
   }
 
   if (action === "restore" || action === "restore_dealcard") {
+    let restoredId: string | undefined;
+    let restoredVersion: number | undefined;
     try {
-      await restoreWorkspaceItem(supabase, { id: buildingId, userId, isAdmin, kind: "dealcard" });
+      const restoreRes = await restoreWorkspaceItem(supabase, { id: buildingId, userId, isAdmin, kind: "dealcard" });
+      restoredId = restoreRes.item?.id;
+      restoredVersion = restoreRes.item?.version;
     } catch (err) {
       return repoErrorResponse(err);
     }
@@ -467,7 +471,14 @@ export async function handlePatchWorkspaceLifecycle(
     } catch {
       // Ignore
     }
-    return NextResponse.json({ ok: true, action: "restore", buildingId, persisted: true });
+    return NextResponse.json({
+      ok: true,
+      id: restoredId || buildingId,
+      action: "restore",
+      buildingId,
+      persisted: true,
+      ...(typeof restoredVersion === "number" ? { version: restoredVersion } : {}),
+    });
   }
 
   if (action === "mark_sent" || action === "publish_dealcard") {
@@ -537,12 +548,17 @@ export async function handlePatchWorkspaceLifecycle(
       );
     }
     if (card4) {
+      const incomingCard4Version =
+        typeof card4.card4_version === "number" && card4.card4_version > 0
+          ? card4.card4_version
+          : undefined;
       const normalizedSent = normalizeDealCardCopy(card4, { fillHeadline: true });
       const normalizedSentCandidates = normalizeCard4PointCandidates(card4.pointCandidates);
       const { pointCandidates: _rawSentCandidates, ...restNormalizedSent } = normalizedSent;
       void _rawSentCandidates;
       persistedSentCard4 = {
         ...restNormalizedSent,
+        ...(incomingCard4Version ? { card4_version: incomingCard4Version } : {}),
         ...(normalizedSentCandidates && normalizedSentCandidates.length > 0
           ? { pointCandidates: normalizedSentCandidates }
           : {}),
@@ -595,6 +611,7 @@ export async function handlePatchWorkspaceLifecycle(
     }
 
     let wsCanonicalId: string | undefined;
+    let savedVersion: number | undefined;
     try {
       const stateRes = await updateWorkspaceItemState(supabase, {
         id: buildingId,
@@ -613,6 +630,7 @@ export async function handlePatchWorkspaceLifecycle(
       });
       if (stateRes.item) {
         wsCanonicalId = stateRes.item.id;
+        savedVersion = stateRes.item.version;
       } else if (persistedSentCard4) {
         const verifiedSsotBuildingId =
           isUuid(buildingId) && ctx.buildingExistsInSsot !== false ? buildingId : null;
@@ -630,6 +648,7 @@ export async function handlePatchWorkspaceLifecycle(
           publishedSnapshot: { card4: persistedSentCard4, brokerProfile: brokerProfileMeta || null },
         });
         wsCanonicalId = upRes.item?.id;
+        savedVersion = upRes.item?.version;
       } else {
         return NextResponse.json(
           {
@@ -641,6 +660,12 @@ export async function handlePatchWorkspaceLifecycle(
           },
           { status: 404 }
         );
+      }
+      if (typeof savedVersion === "number" && persistedSentCard4) {
+        persistedSentCard4 = {
+          ...persistedSentCard4,
+          card4_version: Math.max(savedVersion, persistedSentCard4.card4_version || 1),
+        };
       }
       if (isUuid(buildingId)) {
         await syncLegacyBuildingPublishedStatus(supabase, buildingId);
@@ -692,6 +717,7 @@ export async function handlePatchWorkspaceLifecycle(
       buildingId,
       status: "sent",
       persisted: true,
+      ...(typeof savedVersion === "number" ? { version: savedVersion } : {}),
       ...(persistedSentCard4 ? { card4: persistedSentCard4 } : {}),
     });
   }
@@ -744,9 +770,11 @@ export async function handlePatchWorkspaceLifecycle(
     const imId = String(body?.imId || buildingId);
     const imItem = body?.imItem && typeof body.imItem === "object" ? body.imItem : undefined;
     let restoredSnapshot: Record<string, unknown> | null = null;
+    let restoredVersion: number | undefined;
     try {
       const restoreRes = await restoreWorkspaceItem(supabase, { id: imId, userId, isAdmin, kind: "im" });
       restoredSnapshot = restoreRes.item?.publishedSnapshot ?? null;
+      restoredVersion = restoreRes.item?.version;
     } catch (err) {
       return repoErrorResponse(err);
     }
@@ -804,7 +832,14 @@ export async function handlePatchWorkspaceLifecycle(
     } catch {
       // Ignore
     }
-    return NextResponse.json({ ok: true, action: "restore_im", buildingId, imId, persisted: true });
+    return NextResponse.json({
+      ok: true,
+      action: "restore_im",
+      buildingId,
+      imId,
+      persisted: true,
+      ...(typeof restoredVersion === "number" ? { version: restoredVersion } : {}),
+    });
   }
 
   if (action === "revoke_link") {
@@ -915,6 +950,7 @@ export async function handlePatchWorkspaceLifecycle(
         buildingId,
         correctionNotice: notice,
         persisted: true,
+        ...(typeof stateRes.item?.version === "number" ? { version: stateRes.item.version } : {}),
       });
     } catch (err) {
       return repoErrorResponse(err);

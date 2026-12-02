@@ -386,7 +386,7 @@ export function Card4ConfirmCard({
         const nextHeadline = repairDealCardLine(data.result.headline);
         recentHeadlinesRef.current = [...recentHeadlinesRef.current.slice(-7), nextHeadline];
         commitForCard({
-          ...prevSnapshot,
+          ...card4Ref.current,
           headline: nextHeadline,
         });
         if (isMountedRef.current && Array.isArray(data.warnings) && data.warnings.length > 0) {
@@ -394,29 +394,30 @@ export function Card4ConfirmCard({
         }
         showUndoToast({
           message: 'AI가 한 줄 제목을 작성했어요',
-          undoAction: () => commitForCard(prevSnapshot),
+          undoAction: () => commitForCard({ ...card4Ref.current, headline: prevSnapshot.headline }),
         });
       } else if (isMountedRef.current) {
         setAiFeedback(data?.error?.message || 'AI가 잠시 쉬고 있어요. 잠시 후 다시 눌러 주세요.');
       }
     } catch {
       // Fallback for offline/unit test environment
+      const latestForFallback = card4Ref.current;
       const fallbackHeadline = pickFreshDealCardHeadline(
         {
-          posture: currentPosture,
-          points: prevSnapshot.points,
-          headline: currentHeadline,
+          posture: latestForFallback.posture ?? currentPosture,
+          points: latestForFallback.points,
+          headline: latestForFallback.headline ?? currentHeadline,
         },
         avoidHeadlines,
       );
       recentHeadlinesRef.current = [...recentHeadlinesRef.current.slice(-7), fallbackHeadline];
       commitForCard({
-        ...prevSnapshot,
+        ...latestForFallback,
         headline: fallbackHeadline,
       });
       showUndoToast({
         message: '한 줄 제목을 추천했어요',
-        undoAction: () => commitForCard(prevSnapshot),
+        undoAction: () => commitForCard({ ...card4Ref.current, headline: prevSnapshot.headline }),
       });
     } finally {
       if (isMountedRef.current) {
@@ -611,9 +612,10 @@ export function Card4ConfirmCard({
               .filter((c: Card4PointCandidate) => c.text.length > 0)
               .slice(0, 8)
           : [];
+        const latest = card4Ref.current;
         commitForCard({
-          ...prevSnapshot,
-          ...(typeof data.result.headline === 'string' && !currentHeadline.trim()
+          ...latest,
+          ...(typeof data.result.headline === 'string' && !(latest.headline ?? '').trim()
             ? { headline: repairDealCardLine(data.result.headline) }
             : {}),
           points: nextPts,
@@ -628,20 +630,32 @@ export function Card4ConfirmCard({
             nextCandidates.length >= 6
               ? `AI가 장점 ${nextCandidates.length}개를 추천하고 상위 3개를 채웠어요`
               : 'AI가 장점 3줄을 작성했어요',
-          undoAction: () => commitForCard(prevSnapshot),
+          undoAction: () =>
+            commitForCard({
+              ...card4Ref.current,
+              points: prevSnapshot.points,
+              ...(prevSnapshot.pointCandidates ? { pointCandidates: prevSnapshot.pointCandidates } : {}),
+            }),
         });
       } else if (isMountedRef.current) {
         setAiFeedback(data?.error?.message || 'AI가 잠시 쉬고 있어요. 잠시 후 다시 눌러 주세요.');
       }
     } catch {
-      const reclustered = reclusterDealCardPointsAsAxios(prevSnapshot);
+      const latest = card4Ref.current;
+      const reclustered = reclusterDealCardPointsAsAxios(latest);
       commitForCard({
+        ...latest,
         ...reclustered,
-        ...(prevSnapshot.area !== undefined ? { area: prevSnapshot.area } : {}),
+        ...(latest.area !== undefined ? { area: latest.area } : {}),
       });
       showUndoToast({
         message: '장점 3줄을 추천했어요',
-        undoAction: () => commitForCard(prevSnapshot),
+        undoAction: () =>
+          commitForCard({
+            ...card4Ref.current,
+            points: prevSnapshot.points,
+            ...(prevSnapshot.pointCandidates ? { pointCandidates: prevSnapshot.pointCandidates } : {}),
+          }),
       });
     } finally {
       if (isMountedRef.current) {

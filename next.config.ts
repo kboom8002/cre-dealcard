@@ -52,7 +52,7 @@ function buildCspPolicy(frameAncestors: "'none'" | "'self'"): string {
     "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",
-    "form-action 'self'",
+    "form-action 'self' https://sharer.kakao.com https://*.kakao.com",
   ].join("; ");
 }
 

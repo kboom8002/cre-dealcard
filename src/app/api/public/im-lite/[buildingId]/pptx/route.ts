@@ -330,11 +330,9 @@ export async function GET(
   const quickRec =
     latestDeletedTime > 0
       ? null
-      : memoryFallbackAllowed
-      ? (await resolveOrSynthesizeQuickImRecord(buildingId, supabase, docId, {
+      : (await resolveOrSynthesizeQuickImRecord(buildingId, supabase, docId, {
           publishedOnly: !prelimPrivileged,
-        })) || safeMemRec
-      : null;
+        })) || (memoryFallbackAllowed ? safeMemRec : null);
 
   // Check if latest lifecycle event in activity_events is im_deleted and newer than dbDoc?.updated_at
   if (latestDeletedTime > 0) {

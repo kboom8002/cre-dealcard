@@ -241,30 +241,59 @@ export function hydrateCard4(card4: Card4Data): Card4Data {
   return normalized;
 }
 
-export function hydrateItem<T extends { card4: Card4Data; memoText?: string | null }>(item: T): T {
+export function hydrateItem<
+  T extends { card4: Card4Data; memoText?: string | null; awaitingMemoGeneration?: boolean }
+>(item: T): T {
   let card4 = hydrateCard4(item.card4);
-  if (!(card4.area || "").trim() && item.memoText?.trim()) {
-    const parsedFromMemo = parseMemoIntoCard4(item.memoText, card4);
-    const summary = resolveCanonicalDealSummary({
-      posture: card4.posture ?? parsedFromMemo.posture,
-      region: card4.region || parsedFromMemo.region,
-      mainPurpose: parsedFromMemo.use,
-      existingUse: card4.use,
-      explicitAreaLabel: parsedFromMemo.area,
-      gfaPyeong: card4.gfaPyung ?? parsedFromMemo.gfaPyung,
-      landPyeong: card4.landAreaPyung ?? parsedFromMemo.landAreaPyung,
-      brokerHeadline: card4.headline || parsedFromMemo.headline,
-    });
-    const recoveredArea = summary.areaLabel || (parsedFromMemo.area || "").trim();
-    if (
-      recoveredArea ||
-      parsedFromMemo.gfaPyung !== undefined ||
-      parsedFromMemo.landAreaPyung !== undefined
-    ) {
+  if (!item.awaitingMemoGeneration && item.memoText?.trim()) {
+    const missingRegion = !(card4.region || "").trim();
+    const missingPrice = !(card4.priceBand || "").trim();
+    const missingArea = !(card4.area || "").trim();
+    const missingPoints = card4.points.every((p) => !(p || "").trim());
+    if (missingRegion || missingPrice || missingArea || missingPoints) {
+      const parsedFromMemo = parseMemoIntoCard4(item.memoText, card4);
+      const summary = resolveCanonicalDealSummary({
+        posture: card4.posture ?? parsedFromMemo.posture,
+        region: card4.region || parsedFromMemo.region,
+        mainPurpose: parsedFromMemo.use,
+        existingUse: card4.use,
+        explicitAreaLabel: parsedFromMemo.area,
+        gfaPyeong: card4.gfaPyung ?? parsedFromMemo.gfaPyung,
+        landPyeong: card4.landAreaPyung ?? parsedFromMemo.landAreaPyung,
+        brokerHeadline: card4.headline || parsedFromMemo.headline,
+      });
+      const recoveredArea = missingArea
+        ? summary.areaLabel || (parsedFromMemo.area || "").trim()
+        : card4.area;
+      const recoveredRegion = missingRegion
+        ? (parsedFromMemo.region || "").trim()
+        : card4.region;
+      const recoveredPrice = missingPrice
+        ? (parsedFromMemo.priceBand || "").trim()
+        : card4.priceBand;
+      const recoveredPoints =
+        missingPoints && parsedFromMemo.points.some((p) => (p || "").trim().length > 0)
+          ? parsedFromMemo.points
+          : card4.points;
+      const recoveredHeadline =
+        !(card4.headline || "").trim() && (parsedFromMemo.headline || "").trim()
+          ? parsedFromMemo.headline
+          : card4.headline;
+      const recoveredCandidates =
+        (!card4.pointCandidates || card4.pointCandidates.length === 0) &&
+        parsedFromMemo.pointCandidates &&
+        parsedFromMemo.pointCandidates.length > 0
+          ? parsedFromMemo.pointCandidates
+          : card4.pointCandidates;
       card4 = {
         ...card4,
-        ...(recoveredArea ? { area: recoveredArea } : {}),
+        ...(recoveredRegion ? { region: recoveredRegion } : {}),
         ...(card4.use?.trim() ? {} : { use: summary.use }),
+        ...(recoveredArea ? { area: recoveredArea } : {}),
+        ...(recoveredPrice ? { priceBand: recoveredPrice } : {}),
+        points: recoveredPoints,
+        ...(recoveredHeadline ? { headline: recoveredHeadline } : {}),
+        ...(recoveredCandidates ? { pointCandidates: recoveredCandidates } : {}),
         ...(card4.gfaPyung === undefined && parsedFromMemo.gfaPyung !== undefined
           ? { gfaPyung: parsedFromMemo.gfaPyung }
           : {}),
@@ -327,6 +356,52 @@ export function describeDealCardStatus(item: BuildingListItem) {
       ? "새 메모 · 딜카드 작성 중"
       : item.title || "새 딜카드";
   return { itemBlind, isCardReady, statusTitle, simpleStatus, rowTitle };
+}
+
+export function isBlankDealCardDraft(item: BuildingListItem | null | undefined): boolean {
+  if (!item) return false;
+  const hasTitle = Boolean(item.title?.trim() && item.title.trim() !== "새 딜카드");
+  const hasTopFields = Boolean(
+    item.region?.trim() ||
+      item.use?.trim() ||
+      item.priceBand?.trim() ||
+      item.memoText?.trim()
+  );
+  const c4 = item.card4;
+  const hasCard4Fields = Boolean(
+    c4?.region?.trim() ||
+      c4?.use?.trim() ||
+      c4?.area?.trim() ||
+      c4?.priceBand?.trim() ||
+      c4?.headline?.trim() ||
+      c4?.points?.some((p) => Boolean(p?.trim()))
+  );
+  return !hasTitle && !hasTopFields && !hasCard4Fields;
+}
+
+/**
+ * 딜카드 선택 목록 우선순위 티어:
+ *  - Tier 0: 입력된 미발송 딜카드(준비 완료/내용 있는 초안) 또는 사용자가 방금 선택한 활성 카드
+ *  - Tier 1: 발송 완료(보냄) 딜카드
+ *  - Tier 2: 아직 내용이 없는 빈 '새 딜카드' / 메모 생성 전(awaitingMemoGeneration) 껍데기
+ *  - Tier 3: 초기 체험용 순수 샘플(bld-01)
+ */
+export function computeDealCardListTier(
+  it: BuildingListItem,
+  opts?: { activeId?: string | null; userInteracted?: boolean }
+): number {
+  if (opts?.userInteracted && opts.activeId && it.id === opts.activeId) {
+    return 0;
+  }
+  const isPureSample =
+    INITIAL_IDS.has(it.id) &&
+    (it.card4?.card4_version || 1) <= 1 &&
+    it.status !== "sent";
+  if (isPureSample) return 3;
+  if (Boolean(it.awaitingMemoGeneration) || isBlankDealCardDraft(it)) {
+    return 2;
+  }
+  return it.status === "sent" ? 1 : 0;
 }
 
 export async function runHybridMemoGenerationApi(

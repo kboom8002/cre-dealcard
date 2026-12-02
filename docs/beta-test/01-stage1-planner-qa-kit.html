@@ -1,0 +1,1518 @@
+<!doctype html>
+<html lang="ko" data-fs="2" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>크리딜 고객 전달 자료 4종 사전 점검표 (기획자님용)</title>
+<meta name="description" content="크리딜(CRE DealCard) 고객 전달 자료 4종의 숫자 일치, 지번 보호, 지적도 정합성, 휴대폰·파워포인트 화면 상태를 순서대로 확인하는 사전 점검 안내서">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@600;700;900&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root {
+  --bg: #F5F1E8;
+  --surface: #FFFDF8;
+  --surface-2: #EFE9DC;
+  --surface-3: #E5DEC9;
+  --ink: #1A1916;
+  --ink-2: #37332D;
+  --muted: #625C52;
+  --line: #D8CEBA;
+  --brand: #18335F;
+  --brand-2: #234B8E;
+  --brand-soft: #E6ECF7;
+  --on-brand: #FFFFFF;
+  --accent: #8A580A;
+  --accent-soft: #F9EED2;
+  --gold: #C5932C;
+  --ok: #126E39;
+  --ok-bg: #E4F4E8;
+  --warn: #9E2A22;
+  --warn-bg: #FDECE9;
+  --hold: #8A5200;
+  --hold-bg: #FFF3D6;
+  --shadow-1: 0 1px 3px rgba(45,32,10,.06), 0 4px 12px rgba(45,32,10,.05);
+  --shadow-2: 0 4px 18px rgba(45,32,10,.10);
+  --r: 18px;
+  --fs: 19px;
+  --maxw: 760px;
+  --head: 68px;
+  --side: 288px;
+  --sans: "Pretendard Variable", Pretendard, "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", system-ui, sans-serif;
+  --serif: "Noto Serif KR", "Batang", "바탕", Georgia, serif;
+}
+:root[data-theme="dark"] {
+  --bg: #12151C;
+  --surface: #1A1F29;
+  --surface-2: #232936;
+  --surface-3: #2D3546;
+  --ink: #F2EFE8;
+  --ink-2: #D8D3C8;
+  --muted: #A6A093;
+  --line: #363E4F;
+  --brand: #9AB8F5;
+  --brand-2: #B4CBFA;
+  --brand-soft: #1E2B45;
+  --on-brand: #0E1626;
+  --accent: #F2C36B;
+  --accent-soft: #3A2E16;
+  --gold: #E3B655;
+  --ok: #7AD696;
+  --ok-bg: #143220;
+  --warn: #FFA299;
+  --warn-bg: #3C1B19;
+  --hold: #F6CF75;
+  --hold-bg: #382A12;
+  --shadow-1: 0 2px 8px rgba(0,0,0,.35);
+  --shadow-2: 0 8px 26px rgba(0,0,0,.45);
+}
+html[data-fs="1"] { --fs: 17px; }
+html[data-fs="2"] { --fs: 19px; }
+html[data-fs="3"] { --fs: 22px; }
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: calc(var(--head) + 20px); -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: var(--fs);
+  line-height: 1.85;
+  letter-spacing: -0.01em;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; border-radius: 8px; }
+
+/* 상단 고정 머리띠 */
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  min-height: var(--head);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 18px;
+  background: var(--surface);
+  border-bottom: 1.5px solid var(--line);
+  box-shadow: var(--shadow-1);
+}
+.brand { display: flex; align-items: center; gap: 11px; text-decoration: none; color: var(--ink); }
+.mark {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: #18335F;
+  color: #F6D27A;
+  display: grid;
+  place-items: center;
+  font-weight: 900;
+  font-size: 15px;
+  flex-shrink: 0;
+}
+.brand-txt b { display: block; font-family: var(--serif); font-size: 17.5px; line-height: 1.25; }
+.brand-txt small { display: block; font-size: 13.5px; color: var(--accent); font-weight: 700; }
+
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.seg {
+  display: inline-flex;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+.seg button {
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font-weight: 800;
+  min-height: 44px;
+  padding: 0 13px;
+  font-size: 15px;
+}
+.seg button[aria-pressed="true"] {
+  background: var(--brand);
+  color: var(--on-brand);
+}
+.ibtn {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 750;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+}
+.ibtn[aria-pressed="true"] {
+  background: var(--brand);
+  color: var(--on-brand);
+  border-color: var(--brand);
+}
+.launch-btn {
+  background: #18335F;
+  color: #F6D27A;
+  border-color: #18335F;
+  font-weight: 850;
+}
+:root[data-theme="dark"] .launch-btn {
+  background: var(--brand);
+  color: var(--on-brand);
+  border-color: var(--brand);
+}
+.menu-btn { display: none; }
+
+/* 전체 좌우 틀 */
+.layout {
+  display: grid;
+  grid-template-columns: var(--side) minmax(0, 1fr);
+  min-height: calc(100vh - var(--head));
+}
+.side {
+  position: sticky;
+  top: var(--head);
+  height: calc(100vh - var(--head));
+  overflow-y: auto;
+  border-right: 1px solid var(--line);
+  padding: 18px 14px 60px;
+  background: var(--surface-2);
+}
+.meter {
+  padding: 15px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  margin-bottom: 16px;
+}
+.meter-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 15px; font-weight: 800; }
+.meter-bar { height: 11px; border-radius: 99px; background: var(--surface-3); overflow: hidden; margin: 9px 0 7px; }
+.meter-bar i { display: block; height: 100%; width: 0%; background: var(--ok); transition: width .3s ease; }
+.meter-sub { font-size: 14px; color: var(--muted); font-weight: 700; }
+
+.side-h { font-size: 14px; color: var(--muted); font-weight: 800; margin: 16px 8px 8px; }
+.toc { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+.toc a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 11px;
+  border-radius: 12px;
+  text-decoration: none;
+  color: var(--ink);
+  font-size: 15.5px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.toc a:hover { background: var(--surface); }
+.toc a.active {
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+  border: 1.5px solid var(--brand);
+}
+.toc .no {
+  min-width: 34px;
+  height: 30px;
+  padding: 0 7px;
+  border-radius: 9px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  display: inline-grid;
+  place-items: center;
+  font-size: 13.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.toc a.active .no { background: var(--brand); color: var(--on-brand); border-color: var(--brand); }
+.toc .cnt { margin-left: auto; font-size: 13px; color: var(--muted); font-weight: 750; }
+
+main { padding: 28px 26px 130px; min-width: 0; }
+.wrap { max-width: var(--maxw); margin: 0 auto; }
+
+/* 첫 인사 카드 */
+.hero {
+  background: linear-gradient(150deg, #1B3564 0%, #0F2042 100%);
+  color: #F7F2E6;
+  border-radius: 24px;
+  padding: 36px 34px;
+  box-shadow: var(--shadow-2);
+  margin-bottom: 28px;
+}
+.hero-kicker {
+  display: inline-block;
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #F6D27A;
+  border-bottom: 1px solid rgba(246,210,122,.45);
+  padding-bottom: 3px;
+}
+.hero h1 {
+  font-family: var(--serif);
+  font-size: clamp(25px, 3.4vw, 34px);
+  line-height: 1.4;
+  margin: 14px 0 12px;
+  color: #FFFFFF;
+}
+.hero p { margin: 0; color: #E2E7F2; font-size: .98em; line-height: 1.8; }
+.hero-points {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+  margin-top: 22px;
+}
+.hero-pt {
+  background: rgba(255,255,255,.09);
+  border: 1px solid rgba(255,255,255,.18);
+  border-radius: 13px;
+  padding: 12px 14px;
+  font-size: 15.5px;
+  line-height: 1.5;
+}
+.hero-pt b { display: block; color: #F6D27A; margin-bottom: 3px; }
+.split-tip {
+  margin-top: 18px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: rgba(246,210,122,.14);
+  border: 1px solid rgba(246,210,122,.35);
+  color: #FFF6DC;
+  font-size: 15px;
+  line-height: 1.6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.split-tip a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 10px;
+  background: #F6D27A;
+  color: #0F2042;
+  font-weight: 900;
+  font-size: 15px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+/* 화면 속 단추 배지 */
+.ui {
+  display: inline-block;
+  padding: 1px 9px;
+  border-radius: 7px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  border: 1px solid color-mix(in srgb, var(--brand) 25%, transparent);
+  font-weight: 800;
+  font-size: .92em;
+}
+
+/* 장(Chapter) 머리말 */
+.chapter { padding-top: 24px; margin-bottom: 44px; }
+.ch-head {
+  border-top: 3px double var(--line);
+  padding-top: 26px;
+  margin-bottom: 20px;
+}
+.ch-badge {
+  display: inline-block;
+  padding: 4px 13px;
+  border-radius: 99px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 800;
+  font-size: 15px;
+}
+.ch-head h2 {
+  font-family: var(--serif);
+  font-size: clamp(23px, 2.8vw, 30px);
+  line-height: 1.42;
+  margin: 12px 0 10px;
+}
+.ch-lead {
+  margin: 0;
+  padding-left: 15px;
+  border-left: 4px solid var(--gold);
+  color: var(--ink-2);
+}
+
+/* 기본 정보 입력 상자 */
+.info-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: 22px 24px;
+  box-shadow: var(--shadow-1);
+  margin-bottom: 22px;
+}
+.field-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 14px;
+}
+.field label {
+  display: block;
+  font-size: 15.5px;
+  font-weight: 800;
+  color: var(--ink-2);
+  margin-bottom: 6px;
+}
+.field input, .field textarea {
+  width: 100%;
+  background: var(--surface-2);
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: .95em;
+  line-height: 1.6;
+}
+.field textarea { min-height: 92px; resize: vertical; }
+
+/* 매물 선택 책갈피 */
+.deal-switcher {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 18px 0;
+}
+.deal-tab {
+  min-height: 54px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 2px solid var(--line);
+  background: var(--surface);
+  font-weight: 800;
+  font-size: .92em;
+  text-align: center;
+}
+.deal-tab.active {
+  background: var(--brand);
+  color: var(--on-brand);
+  border-color: var(--brand);
+}
+
+/* 개별 점검 카드 (인지과학 3단 구조) */
+.step-card {
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  border-radius: 20px;
+  padding: 24px 26px;
+  margin-bottom: 18px;
+  box-shadow: var(--shadow-1);
+}
+.step-card[data-state="PASS"] { border-left: 7px solid var(--ok); }
+.step-card[data-state="FAIL"] { border-left: 7px solid var(--warn); background: color-mix(in srgb, var(--warn-bg) 35%, var(--surface)); }
+.step-card[data-state="HOLD"] { border-left: 7px solid var(--hold); }
+
+.step-top { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 14px; }
+.step-no {
+  min-width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--brand);
+  color: var(--on-brand);
+  display: grid;
+  place-items: center;
+  font-weight: 900;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+.step-card[data-state="PASS"] .step-no { background: var(--ok); }
+.step-card[data-state="FAIL"] .step-no { background: var(--warn); }
+
+.step-where { font-size: 14.5px; font-weight: 800; color: var(--accent); display: block; }
+.step-title { margin: 3px 0 0; font-size: 1.12em; font-weight: 850; line-height: 1.45; }
+
+/* 3단 인지 안내 상자 */
+.guide-facets { display: grid; gap: 9px; margin: 12px 0 16px; }
+.facet {
+  padding: 12px 16px;
+  border-radius: 12px;
+  font-size: .94em;
+  line-height: 1.72;
+}
+.facet.do { background: var(--brand-soft); border-left: 5px solid var(--brand-2); }
+.facet.see { background: var(--ok-bg); border-left: 5px solid var(--ok); }
+.facet b { display: inline-block; margin-right: 6px; }
+
+/* 연습 문구 한지 상자 */
+.sample-box {
+  background: var(--surface-2);
+  border: 1.5px dashed var(--gold);
+  border-radius: 14px;
+  padding: 15px 18px;
+  margin: 12px 0 16px;
+}
+.sample-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.sample-head strong { font-size: 15px; color: var(--accent); }
+.copy-sample-btn {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 10px;
+  border: 0;
+  background: var(--brand);
+  color: var(--on-brand);
+  font-weight: 800;
+  font-size: 15.5px;
+}
+.sample-text {
+  margin: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: .93em;
+  line-height: 1.7;
+}
+
+/* 판정 단추 3개 */
+.judge-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-top: 14px;
+}
+.j-btn {
+  min-height: 52px;
+  border-radius: 12px;
+  border: 2px solid var(--line);
+  background: var(--surface-2);
+  font-weight: 850;
+  font-size: .94em;
+}
+.j-btn.ok.on { background: var(--ok); color: #FFF; border-color: var(--ok); }
+.j-btn.ng.on { background: var(--warn); color: #FFF; border-color: var(--warn); }
+.j-btn.hd.on { background: var(--hold); color: #FFF; border-color: var(--hold); }
+
+.memo-line { margin-top: 12px; }
+.memo-line input {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border-radius: 11px;
+  border: 1.5px solid var(--line);
+  background: var(--surface-2);
+  font-size: .92em;
+}
+
+/* 종합 결과 종이 요약장 */
+.result-banner {
+  padding: 18px 22px;
+  border-radius: 16px;
+  font-weight: 800;
+  margin-bottom: 18px;
+  border: 2px solid var(--line);
+}
+.result-banner.ready { background: var(--ok-bg); color: var(--ok); border-color: var(--ok); }
+.result-banner.fix { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); }
+.result-banner.ing { background: var(--hold-bg); color: var(--hold); border-color: var(--hold); }
+
+.kpi-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-bottom: 20px;
+}
+.kpi-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px 10px;
+  text-align: center;
+}
+.kpi-card b { display: block; font-size: 1.55em; line-height: 1.2; }
+.kpi-card span { font-size: 14px; color: var(--muted); font-weight: 750; }
+
+.paper-preview {
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  border-radius: 16px;
+  padding: 20px 22px;
+  white-space: pre-wrap;
+  font-size: .92em;
+  line-height: 1.8;
+  color: var(--ink);
+}
+
+.big-cta-btn {
+  width: 100%;
+  min-height: 60px;
+  border-radius: 15px;
+  border: 0;
+  background: var(--brand);
+  color: var(--on-brand);
+  font-size: 1.05em;
+  font-weight: 900;
+  margin-bottom: 12px;
+}
+.sub-btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
+.how-send-box {
+  background: var(--accent-soft);
+  border-radius: 14px;
+  padding: 15px 18px;
+  margin-bottom: 18px;
+  font-size: .93em;
+}
+.how-send-box ol { margin: 6px 0 0; padding-left: 22px; }
+
+/* 한 단계씩 보기 집중 모드 (전체 34문항 무누락 순회 지원) */
+.focus-bar { display: none; }
+body.focus-mode .hero,
+body.focus-mode #testerMetaCard { display: none; }
+body.focus-mode .chapter { display: none; }
+body.focus-mode .chapter.cur-ch { display: block; }
+body.focus-mode .step-card { display: none; }
+body.focus-mode .step-card.cur-step { display: block; }
+body.focus-mode .focus-bar {
+  display: flex;
+  position: fixed;
+  left: var(--side);
+  right: 0;
+  bottom: 0;
+  z-index: 45;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 12px 18px;
+  background: var(--surface);
+  border-top: 1.5px solid var(--line);
+  box-shadow: 0 -6px 20px rgba(0,0,0,.08);
+}
+.focus-bar button {
+  min-height: 52px;
+  min-width: 136px;
+  padding: 0 20px;
+  border-radius: 13px;
+  border: 1.5px solid var(--line);
+  background: var(--surface-2);
+  font-weight: 850;
+}
+.focus-bar .next-btn { background: var(--brand); color: var(--on-brand); border-color: var(--brand); }
+.focus-pos { font-weight: 800; font-size: 15.5px; text-align: center; min-width: 190px; }
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 30px;
+  transform: translate(-50%, 16px);
+  background: #1A1916;
+  color: #FFFDF8;
+  padding: 13px 24px;
+  border-radius: 999px;
+  font-weight: 800;
+  font-size: 16px;
+  opacity: 0;
+  pointer-events: none;
+  transition: all .22s ease;
+  z-index: 100;
+  box-shadow: var(--shadow-2);
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.scrim { display: none; }
+
+@media (max-width: 1020px) {
+  .layout { grid-template-columns: 1fr; }
+  .side {
+    position: fixed;
+    left: 0;
+    top: var(--head);
+    bottom: 0;
+    width: min(320px, 86vw);
+    z-index: 48;
+    transform: translateX(-104%);
+    transition: transform .25s ease;
+    box-shadow: var(--shadow-2);
+  }
+  body.nav-open .side { transform: translateX(0); }
+  body.nav-open .scrim { display: block; position: fixed; inset: var(--head) 0 0 0; background: rgba(0,0,0,.35); z-index: 47; }
+  .menu-btn { display: inline-flex; }
+  body.focus-mode .focus-bar { left: 0; }
+}
+@media (max-width: 640px) {
+  main { padding: 18px 14px 120px; }
+  .hero { padding: 26px 20px; }
+  .step-card { padding: 20px 16px; }
+  .deal-switcher, .judge-row { grid-template-columns: 1fr; }
+  .kpi-row { grid-template-columns: repeat(2, 1fr); }
+}
+@media print {
+  .top, .side, .focus-bar, .big-cta-btn, .sub-btn-row, .copy-sample-btn, .split-tip { display: none !important; }
+  .layout { display: block; }
+  body, .step-card, .paper-preview { background: #FFF !important; color: #000 !important; box-shadow: none !important; }
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div style="display:flex;align-items:center;gap:10px;">
+    <button type="button" class="ibtn menu-btn" id="menuBtn">☰ 목차</button>
+    <a class="brand" href="#top">
+      <span class="mark">점검</span>
+      <span class="brand-txt">
+        <b>고객 전달 자료 4종 사전 점검표</b>
+        <small>1차 기획자님 전용 · 자동 저장</small>
+      </span>
+    </a>
+  </div>
+
+  <div class="tools">
+    <a class="ibtn launch-btn" href="https://www.credeal.net/broker" target="_blank" rel="noopener noreferrer">🚀 크리딜 열기 ↗</a>
+    <button type="button" class="ibtn" id="focusBtn" aria-pressed="false">📖 한 항목씩 크게 보기</button>
+    <div class="seg" role="group" aria-label="글자 크기 조절">
+      <button type="button" data-fs-btn="1" aria-pressed="false">보통</button>
+      <button type="button" data-fs-btn="2" aria-pressed="true">크게</button>
+      <button type="button" data-fs-btn="3" aria-pressed="false">특대</button>
+    </div>
+    <button type="button" class="ibtn" id="themeBtn" aria-pressed="false">🌙 어두운 화면</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="side" id="sideNav" aria-label="점검 차례">
+    <div class="meter">
+      <div class="meter-top"><span>나의 점검 진도</span><span id="meterPct">0%</span></div>
+      <div class="meter-bar"><i id="meterFill"></i></div>
+      <div class="meter-sub" id="meterDetail">전체 34개 중 0개 확인 완료</div>
+    </div>
+
+    <div class="side-h">점검 순서 (화면 보는 순서)</div>
+    <ul class="toc" id="tocList">
+      <li><a href="#ch1" class="active" data-toc="ch1"><span class="no">1</span><span>지번 가림 · 과장 문구 걸러내기</span><span class="cnt" id="tocCnt1">0/6</span></a></li>
+      <li><a href="#ch2" data-toc="ch2"><span class="no">2</span><span>매물 3건 자료 간 숫자·지적도 대조</span><span class="cnt" id="tocCnt2">0/18</span></a></li>
+      <li><a href="#ch3" data-toc="ch3"><span class="no">3</span><span>휴대폰 카톡 · 파워포인트 모양</span><span class="cnt" id="tocCnt3">0/10</span></a></li>
+      <li><a href="#ch4" data-toc="ch4"><span class="no">4</span><span>점검 결과 한 번에 보내기</span></a></li>
+    </ul>
+  </aside>
+
+  <div class="scrim" id="scrim"></div>
+
+  <main id="top">
+    <div class="wrap">
+
+      <section class="hero">
+        <span class="hero-kicker">일반 중개사 10분 공개 전 · 첫 번째 품질 점검</span>
+        <h1>고객에게 전달되는 4가지 자료가<br>정확하고 안전한지 살펴봐 주십시오</h1>
+        <p>이번에 크리딜에서 고객께 보내는 <strong>① 부동산뉴스(📰), ② 카카오톡 매물 요약 카드(📄 딜카드), ③ 모바일 웹 제안서와 파워포인트 파일(📊 IM), ④ 열람 승인 안내문과 중개사무소 명함 표시(💬 고객 소통)</strong>를 새로 다듬었습니다. 실제 화면을 보시는 순서 그대로 편하게 짚어 주시면 됩니다.</p>
+        <div class="hero-points">
+          <div class="hero-pt"><b>첫째 · 주소 보안 &amp; 지번 통일</b>첫 카톡 요약 카드에서는 상세 번지가 가려지고, 본편 제안서에서는 <strong>지번 (도로명)</strong> 순으로 통일되는지 봅니다.</div>
+          <div class="hero-pt"><b>둘째 · 숫자 · 지적도 정합성</b>요약 카드·웹 제안서·파워포인트의 숫자가 똑같고, 지적도 빨간 경계선이 실제 번지 필지와 맞는지 봅니다.</div>
+          <div class="hero-pt"><b>셋째 · 큰 글씨 · 사진 모양</b>휴대폰 [아주 크게] 배율과 파워포인트 사진 하단 설명 바가 잘리거나 겹치지 않는지 봅니다.</div>
+        </div>
+        <div class="split-tip">
+          <span>💡 <strong>컴퓨터 화면 배치 팁:</strong> 왼쪽에는 이 점검표를, 오른쪽에는 크리딜 작업공간 창을 나란히 띄워 두시면 가장 편합니다.</span>
+          <a href="https://www.credeal.net/broker" target="_blank" rel="noopener noreferrer">크리딜 작업공간 새 창 열기 ↗</a>
+        </div>
+      </section>
+
+      <div class="info-card" id="testerMetaCard">
+        <div class="field-grid">
+          <div class="field">
+            <label for="testerName">점검하시는 기획자님 성함</label>
+            <input id="testerName" type="text" placeholder="예: 이상덕 위원" data-meta="testerName">
+          </div>
+          <div class="field">
+            <label for="testDevice">확인하신 휴대폰 · 컴퓨터 종류</label>
+            <input id="testDevice" type="text" placeholder="예: 갤럭시 카톡 + 윈도우 크롬·파워포인트" data-meta="testDevice">
+          </div>
+        </div>
+      </div>
+
+      <!-- 제1장 -->
+      <section class="chapter cur-ch" id="ch1">
+        <header class="ch-head">
+          <span class="ch-badge">제1장 · 주소 보호와 문구 다듬기 확인 (6문항)</span>
+          <h2>공적장부 검증 연습 문구를 넣어 상세 번지와 과장 문구가 잘 걸러지는지 봅니다</h2>
+          <p class="ch-lead">중개사분들이 가장 걱정하시는 것은 '상세 번지 유출'과 '분양 전단지 같은 과장된 말투'입니다. 실제 공적장부에서 검증된 아래 연습 문구를 복사해 넣었을 때 알아서 안전하게 다듬어 주는지 먼저 확인합니다.</p>
+        </header>
+        <div id="listCh1"></div>
+      </section>
+
+      <!-- 제2장 -->
+      <section class="chapter" id="ch2">
+        <header class="ch-head">
+          <span class="ch-badge">제2장 · 매물 성격별 숫자 · 지적도 · 법정 표시 일치 확인 (매물 3건 × 6문항)</span>
+          <h2>성격이 다른 매물 3건을 넣고, 카톡 카드부터 파워포인트 9쪽까지 대조합니다</h2>
+          <p class="ch-lead">같은 매물을 두고 요약 카드와 제안서의 숫자나 위치가 서로 다르면 신뢰가 깨집니다. 매물 한 건을 만드신 뒤 화면을 순서대로 넘기며 6가지만 확인해 주세요.</p>
+        </header>
+
+        <div class="deal-switcher" id="dealTabs">
+          <button type="button" class="deal-tab active" data-slot="dealA">① 임대수익형 빌딩<br><small style="font-weight:600;opacity:.85;">상가 + 빈 호실 1층 포함</small></button>
+          <button type="button" class="deal-tab" data-slot="dealB">② 법인 사옥용 빌딩<br><small style="font-weight:600;opacity:.85;">직접 입주해 쓸 건물</small></button>
+          <button type="button" class="deal-tab" data-slot="dealC">③ 신축 부지 · 노후 건물<br><small style="font-weight:600;opacity:.85;">새로 짓거나 고쳐 쓸 땅</small></button>
+        </div>
+
+        <div class="info-card" style="margin-bottom:18px;">
+          <div class="field">
+            <label id="slotAddrLabel" for="slotAddr">현재 확인 중인 [① 임대수익형 빌딩] 주소 또는 특징 메모</label>
+            <input id="slotAddr" type="text" placeholder="예: 서울특별시 마포구 동교동 189-6 (와우산로37길 9) / 희망가 77억">
+          </div>
+        </div>
+
+        <div id="listCh2"></div>
+      </section>
+
+      <!-- 제3장 -->
+      <section class="chapter" id="ch3">
+        <header class="ch-head">
+          <span class="ch-badge">제3장 · 실제 휴대폰 카카오톡 · 크롬 · 파워포인트 화면 확인 (10문항)</span>
+          <h2>내 휴대폰 카카오톡과 컴퓨터 크롬·파워포인트로 직접 열어 눈으로 살펴봅니다</h2>
+          <p class="ch-lead">글자 크기를 [아주 크게]로 키웠을 때 상단 배지가 잘리지 않는지, PC 마우스로도 사진이 잘 넘어가는지, 선택된 탭 글씨가 또렷한지 고객 화면 그대로 확인해 주세요.</p>
+        </header>
+        <div id="listCh3"></div>
+      </section>
+
+      <!-- 제4장 -->
+      <section class="chapter" id="ch4">
+        <header class="ch-head">
+          <span class="ch-badge">제4장 · 점검 결과 마무리 및 전달</span>
+          <h2>확인하신 내용이 아래 종이에 자동으로 정리되었습니다</h2>
+          <p class="ch-lead">고쳐야 할 항목과 메모만 깔끔하게 추려져 있습니다. 중간에 멈추셨더라도 확인하신 만큼만 먼저 파란 단추를 눌러 카카오톡에 붙여 넣어 보내주셔도 됩니다.</p>
+        </header>
+
+        <div id="verdictBanner" class="result-banner ing">점검을 진행 중입니다. 각 항목에서 [이상 없음] 또는 [고쳐야 함]을 눌러 주세요.</div>
+
+        <div class="kpi-row">
+          <div class="kpi-card"><b id="kTotal">34</b><span>전체 항목</span></div>
+          <div class="kpi-card"><b style="color:var(--ok)" id="kPass">0</b><span>이상 없음</span></div>
+          <div class="kpi-card"><b style="color:var(--warn)" id="kFail">0</b><span>고쳐야 함</span></div>
+          <div class="kpi-card"><b style="color:var(--hold)" id="kHold">0</b><span>다시 확인</span></div>
+        </div>
+
+        <div class="info-card">
+          <div class="field">
+            <label for="overallMemo">전체적으로 느낀 점이나 가장 먼저 손봐야 할 곳을 편하게 적어 주세요</label>
+            <textarea id="overallMemo" placeholder="예: 지번 (도로명) 순서 통일과 지적도 필지 일치가 깔끔하나, 파워포인트 6쪽 비고 칸 글씨가 조금 더 크면 좋겠습니다." data-meta="overallMemo"></textarea>
+          </div>
+        </div>
+
+        <button type="button" class="big-cta-btn" id="copyReportBtn">📋 점검 결과 한 번에 복사하기</button>
+
+        <div class="how-send-box">
+          <strong>복사한 결과를 카카오톡으로 보내시는 방법</strong>
+          <ol>
+            <li>위 파란색 <strong>[점검 결과 한 번에 복사하기]</strong> 단추를 한 번 누릅니다.</li>
+            <li>카카오톡(또는 슬랙)에서 담당자 대화방을 엽니다.</li>
+            <li>글씨 입력칸을 손가락으로 길게 눌러 <strong>[붙여넣기]</strong>(컴퓨터는 <strong>Ctrl + V</strong>)를 누른 뒤 전송하시면 끝납니다.</li>
+          </ol>
+        </div>
+
+        <div class="sub-btn-row">
+          <button type="button" class="ibtn" id="saveFileBtn">💾 문서 파일(.txt)로 내려받기</button>
+          <button type="button" class="ibtn" onclick="window.print()">🖨️ 종이로 인쇄하기</button>
+          <button type="button" class="ibtn" id="resetBtn" style="margin-left:auto;color:var(--warn);">🔄 체크 기록 처음부터 다시 하기</button>
+        </div>
+
+        <div class="paper-preview" id="reportPaper"></div>
+      </section>
+
+    </div>
+  </main>
+</div>
+
+<div class="focus-bar" id="focusBar">
+  <button type="button" id="prevStepBtn">← 이전 항목</button>
+  <div class="focus-pos" id="focusPos">1 / 34번째 항목</div>
+  <button type="button" class="next-btn" id="nextStepBtn">다음 항목 →</button>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite">복사되었습니다.</div>
+
+<script>
+(function() {
+  var STORAGE_KEY = 'credeal_v2_doc1_planner';
+
+  var CH1_ITEMS = [
+    {
+      id: 'S1-01',
+      where: '상단 [📄 딜카드] → [＋ 새 딜카드 만들기] → 우측 [받는 화면]',
+      title: '상세 번지와 건물 이름을 넣어도 첫 요약 카드에서는 안전하게 가려지는지 확인',
+      doText: '아래 [연습 문구 복사하기]를 눌러 <span class="ui">📄 딜카드</span> 화면 왼쪽 <span class="ui">＋ 새 딜카드 만들기</span> → 가운데 메모 칸에 붙여 넣고 <span class="ui">메모로 딜카드 생성하기</span>를 누른 뒤, 오른쪽 미리보기의 <span class="ui">받는 화면</span> 탭을 열어 봅니다.',
+      seeText: '화면 어디에도 "189-6", "와우산로37길 9", "더파크빌딩"이 보이지 않고, "마포구 동교동"처럼 동네 이름으로만 안전하게 표시되어야 합니다.',
+      sample: '서울특별시 마포구 동교동 189-6 (와우산로37길 9) 더파크빌딩 급매. 홍대입구역·경의선숲길 코너 접면, 대지 41.5평 연면적 128.9평, 매매 희망가 77억, 전층 근생 만실 운영 중.'
+    },
+    {
+      id: 'S1-02',
+      where: '딜카드 [받는 화면] ↔ 상단 [📊 IM] 상세 제안서 비교',
+      title: '유명 프랜차이즈 지점명이 첫 카드에서는 가려지고, 본편 제안서에는 정직하게 나오는지 확인',
+      doText: '아래 실존 주소 문구로 딜카드를 만든 뒤 우측 <span class="ui">받는 화면</span>을 보고, 이어서 <span class="ui">📊 IM 제안서 만들기 →</span>(또는 상단 <span class="ui">📊 IM</span>)에서 <span class="ui">IM 만들기</span>를 눌러 웹 제안서와 파워포인트를 열어 봅니다.',
+      seeText: '첫 요약 화면에서는 어느 건물인지 특정되지 않도록 지점명("당산역점" 등)이 가려지고, 상세 제안서 임대 현황표에는 없는 상호를 지어내지 않고 입력한 실제 상호가 그대로 적혀야 합니다.',
+      sample: '서울특별시 영등포구 당산동5가 11-47 (영신로 259) 코너 근생빌딩. 1층 스타벅스 당산역점 장기 임차 중(보증금 2억 / 월세 1,450만원), 2층 올리브영 당산점 입점, 3~4층 내과·피부과 의원 성업 중. 대지 153.3평 연면적 435.9평 매매가 115억.'
+    },
+    {
+      id: 'S1-03',
+      where: '딜카드 [장점 3줄] · IM 제안서 투자 요약',
+      title: '분양 전단지 같은 과장된 문구를 넣어도 담백한 사실 위주로 걸러지는지 확인',
+      doText: '과장된 홍보 문구가 가득한 아래 연습 글을 메모에 넣어 <span class="ui">메모로 딜카드 생성하기</span>를 눌렀을 때 장점 3줄이 어떻게 만들어지는지 살펴봅니다.',
+      seeText: '"최적의 입지", "폭발적 미래가치", "시너지 극대화", "완벽한 컨디션" 같은 빈말이 모두 빠지고, 대지 면적·역세권·코너 같은 실제 조건만 깔끔하게 남아야 합니다.',
+      sample: '최적의 입지를 자랑하는 황금 입지 초우량 빌딩! 완벽한 컨디션과 폭발적 미래가치, 시너지 극대화가 보장되는 대박 수익형 매물. 서울특별시 강남구 역삼동 823-33 (논현로85길 58) 대지 439.3평 연면적 4,312.6평 매매 148억.'
+    },
+    {
+      id: 'S1-04',
+      where: '딜카드 [카톡으로 보내기] → [링크 복사] → 카카오톡 나와의 채팅',
+      title: '동네 이름이나 건물 용도가 아주 길 때도 카톡 요약 그림의 글씨가 잘리지 않는지 확인',
+      doText: '아래 긴 문구로 딜카드를 만든 뒤 우측 하단 <span class="ui">카톡으로 보내기</span> → 팝업의 <span class="ui">링크 복사</span>를 눌러 내 카카오톡 "나와의 채팅"에 보내 봅니다.',
+      seeText: '카톡 말풍선에 뜨는 4칸 요약 그림에서 글자 크기가 알맞게 줄어들며, 테두리 밖으로 글자가 잘리거나 단어 중간이 어색하게 끊기지 않아야 합니다.',
+      sample: '성남시 분당구 삼평동 판교역세권 제1·2종근린생활시설 및 업무시설 복합사옥 연면적 1,248평 희망매매가 380~410억 구간 검토'
+    },
+    {
+      id: 'S1-05',
+      where: '상단 [📊 IM] → 1단계 주소·가격 입력 → 2단계 임대현황 붙여넣기 → 4단계 [IM 만들기]',
+      title: '기계실·빈 호실 희망 월세가 섞여 있어도 실제 받는 월세 합계가 정확한지 확인',
+      doText: '상단 <span class="ui">📊 IM</span>에서 <span class="ui">1단계 표지·기본정보</span>에 예시 주소(서울특별시 마포구 동교동 189-6)와 매매 희망가(77억)를 먼저 넣은 뒤, 상단 <span class="ui">2단계 층별 임대현황</span> 탭 → <span class="ui">텍스트로 한 번에 붙여넣기</span>에 아래 임대 내역을 넣고 <span class="ui">4단계</span>에서 <span class="ui">IM 만들기</span>를 누릅니다.',
+      seeText: '기계실과 빈 층의 희망 임대료는 현재 월세 합계에서 정확히 빠지고, 실제 임대 중인 1층·3층 금액만 합산되어 수익률이 계산되어야 합니다.',
+      sample: '지하1층 기계실(비임대) | 1층 카페 보증금 5,000만원 월세 380만원 | 2층 공실(희망 보증금 3,000만원 / 희망 월세 250만원) | 3층 사무실 보증금 3,000만원 월세 220만원'
+    },
+    {
+      id: 'S1-06',
+      where: '상단 [📰 부동산뉴스] → 왼쪽 [2. 내용] 단계 → 오른쪽 미리보기 화면',
+      title: '부동산뉴스 소식지의 기사 요약이 차분하고 믿음직한 어조로 읽히는지 확인',
+      doText: '상단 <span class="ui">📰 부동산뉴스</span> 메뉴의 왼쪽 <span class="ui">2. 내용</span> 단계 탭을 누른 뒤, <span class="ui">시장 브리핑</span> 입력칸에 아래 한마디를 넣고 주요 이슈와 추천 매물을 골라 오른쪽 미리보기 화면을 읽어 봅니다.',
+      seeText: '자극적인 광고 말투 없이 "시장 사실 전달 → 건물주·매수자가 참고할 점 → 아래 추천 매물 안내" 순서로 자연스럽게 이어져야 합니다.',
+      sample: '기준금리 동결 흐름 속에 강남·마포권 중소형 빌딩을 사옥으로 직접 매입하려는 법인 문의가 꾸준히 늘고 있습니다.'
+    }
+  ];
+
+  var CH2_TEMPLATE = [
+    {
+      code: 'M1',
+      where: '딜카드 [받는 화면] ↔ 웹 제안서 ↔ 파워포인트 1·2·3쪽',
+      title: '매매 금액이 모든 화면에서 일치하고, 본편 주소가 [지번 (도로명)] 순서로 통일되었는지 확인',
+      doText: '첫 요약 화면과 상세 제안서(웹 화면, <span class="ui">PPTX 받기</span>로 연 파워포인트 표지·물건 개요·입지 정보)의 금액 및 소재지 표기를 나란히 비교합니다.',
+      seeText: '첫 요약 화면에는 금액 구간으로 보호되어 나오고, 상세 제안서에는 입력한 매매 희망가가 단 1원 오차 없이 똑같으며 모든 주소가 지적도 기준인 "지번주소 (도로명)" 순서로 통일되어 있어야 합니다.'
+    },
+    {
+      code: 'M2',
+      where: '딜카드 기초 제원 ↔ 웹 제안서 ↔ 파워포인트 2·4쪽',
+      title: '대지면적·연면적의 제곱미터(㎡)와 평수 숫자가 끝자리까지 똑같은지 확인',
+      doText: '공개 요약 화면의 기초 제원 표, 웹 제안서 건물 개요, 파워포인트 물건 개요·토지 정보 쪽의 면적 숫자를 대조합니다.',
+      seeText: '모든 곳에서 제곱미터(㎡)와 환산 평수(약 OO평) 숫자가 반올림 차이 없이 완전히 같아야 합니다. (신축·개발용은 대지면적이 우선 강조되는지도 봅니다.)'
+    },
+    {
+      code: 'M3',
+      where: '웹 제안서 임대차 표 ↔ 파워포인트 임대차·수익률 쪽',
+      title: '보증금·월세 합계와 임대수익률이 내 계산기 숫자와 정확히 맞는지 확인',
+      doText: '임대수익형은 보증금·월세 합계와 수익률(%)을 보고, 빈 층 전환 조건을 넣었다면 기대수익률 상승폭(+OO%p)도 함께 봅니다.',
+      seeText: '웹 제안서와 파워포인트 임대 내역표 합계 줄·수익률 분석의 숫자가 모두 같아야 합니다. (사옥·신축 부지인데 억지로 임대수익률이 적히지 않았는지도 봅니다.)'
+    },
+    {
+      code: 'M4',
+      where: '파워포인트 입지 정보 · 토지 정보(지적도) 쪽',
+      title: '입지 지도 핀과 지적도 빨간 [본건] 경계선이 실제 번지 필지를 정확히 가리키는지 확인',
+      doText: '내려받은 파워포인트의 입지 지도와 토지 정보 장(왼쪽 용도지역·법령 표 및 오른쪽 연속지적도)을 주의 깊게 살펴봅니다.',
+      seeText: '용도지역이 앞쪽 요약 장과 일치하고 긴 법령명이 말줄임표(…) 없이 다 적혀 있으며, 지적도의 빨간 [본건] 테두리가 도로 교차로나 옆 땅이 아닌 실제 대상 번지 필지 모양과 정확히 일치해야 합니다.'
+    },
+    {
+      code: 'M5',
+      where: '모든 자료 맨 아래쪽 (중개사무소 법정 표시사항)',
+      title: '공인중개사법 필수 5가지 명함 정보가 빠짐없이 똑같이 적혀 있는지 확인',
+      doText: '딜카드 받는 화면 하단, 웹 제안서 표지·하단, 부동산뉴스 하단, 파워포인트 마지막 쪽, 고객 승인 안내문을 차례로 봅니다.',
+      seeText: '① 상호 ② 대표자 성함 ③ 중개등록번호 ④ 사무소 소재지 ⑤ 연락처 다섯 가지가 빠지거나 두 번 겹쳐 적힌 곳 없이 단정하게 들어가 있어야 합니다.'
+    },
+    {
+      code: 'M6',
+      where: '파워포인트 첫 장 ~ 마지막 장 전체 넘겨보기',
+      title: '빈칸 오류 표시나 어색한 영문 기호 없이 전 슬라이드가 자연스럽게 이어지는지 확인',
+      doText: '파워포인트 첫 장부터 마지막 장까지 천천히 넘기며 문장을 소리 내어 읽어 봅니다.',
+      seeText: '화면 어디에도 알 수 없는 영문 기호(NaN, null, undefined 등)나 타 지역 예시 문구가 없고, "자산가님께 추천합니다"처럼 고객을 직접 부르는 어색한 문장이 없어야 합니다.'
+    }
+  ];
+
+  var CH3_ITEMS = [
+    {
+      id: 'D-01',
+      where: '휴대폰 카카오톡 대화방',
+      title: '카톡방에 링크를 보냈을 때 뜨는 요약 그림 카드가 한눈에 또렷하게 읽히는지 확인',
+      doText: '딜카드 링크와 부동산뉴스 링크를 각각 내 휴대폰 카카오톡 "나와의 채팅"에 전송해 봅니다.',
+      seeText: '진한 남색 바탕에 금색 상단 선과 지역·용도·규모·가격 4칸 글씨(소식지는 제목과 중개사 이름·전화번호)가 흐릿함 없이 선명하게 보여야 합니다.'
+    },
+    {
+      id: 'D-02',
+      where: '카톡에서 딜카드 클릭 → 공개 요약 화면',
+      title: '휴대폰 요약 화면에서 세 가지 장점과 기초 제원 표의 글씨가 잘리지 않는지 확인',
+      doText: '카톡 말풍선을 눌러 열린 요약 화면을 위에서 아래까지 천천히 내려 봅니다.',
+      seeText: '장점 3줄 옆의 확인 출처 표시(공적장부 확인 / 현장 확인)와 아래 기초 제원 표의 글씨가 말줄임표(…)로 잘리지 않고 온전히 다 보여야 합니다.'
+    },
+    {
+      id: 'D-03',
+      where: '화면 상단 [가+ 글자 크기] 및 보기 전환 탭',
+      title: '글자 크기를 최고 배율인 [아주 크게(21px)]로 키워도 배지 잘림이나 선택 탭 백색 증발이 없는지 확인',
+      doText: '공개 요약 화면, 모바일 웹 제안서, 검수 쇼룸에서 <span class="ui">가+ 글자 크기</span>를 눌러 <span class="ui">크게</span>와 <span class="ui">아주 크게</span>까지 바꾸어 보고 상단 탭들도 눌러 봅니다.',
+      seeText: '[아주 크게]에서도 오른쪽 위 검증 배지나 하단 중개사무소 상호가 화면 밖으로 잘리거나 세로로 깨지지 않으며, 현재 선택된 탭 버튼의 글씨가 흰 바탕에 묻혀 사라지지 않고 선명해야 합니다.'
+    },
+    {
+      id: 'D-04',
+      where: '카톡 화면 맨 아래쪽 고정 단추',
+      title: '휴대폰 맨 아래 [전화하기 / 상세 제안서 요청] 단추가 본문을 가리지 않고 잘 눌리는지 확인',
+      doText: '화면을 맨 끝까지 내려 마지막 줄 글씨가 단추에 가려지지 않는지 보고, 단추를 직접 손가락으로 눌러 봅니다.',
+      seeText: '마지막 줄까지 넉넉히 다 읽히고, 문의 창을 열었을 때 휴대폰 자판이 올라와도 입력칸이 가려지지 않아야 합니다.'
+    },
+    {
+      id: 'D-05',
+      where: '모바일 웹 제안서 — 임대차 내역표',
+      title: '임대 내역표를 옆으로 밀어 볼 때 왼쪽 [층] 칸이 제자리에 고정되는지 확인',
+      doText: '모바일 웹 제안서의 층별 임대차 표를 손가락으로 오른쪽·왼쪽으로 밀어 봅니다.',
+      seeText: '오른쪽 보증금·월세 숫자를 확인하는 동안에도 맨 왼쪽 [층] 칸이 움직이지 않고 붙잡혀 있어 몇 층 금액인지 헷갈리지 않아야 합니다.'
+    },
+    {
+      id: 'D-06',
+      where: '웹 제안서 — 사진첩 좌·우 화살표 및 [네이버 지도 · 카카오맵] 연결',
+      title: '컴퓨터 마우스로도 사진 화살표(‹ / ›)가 잘 넘어가고, 외부 지도 버튼이 정확 주소를 여는지 확인',
+      doText: '컴퓨터 크롬과 휴대폰에서 웹 제안서의 건물 사진첩 좌·우 화살표(<span class="ui">‹</span> <span class="ui">›</span>) 및 하단 점 단추를 눌러 보고, 입지 지도의 <span class="ui">네이버 지도</span> · <span class="ui">카카오맵</span> 단추도 눌러 봅니다.',
+      seeText: '마우스 클릭만으로도 다음 사진으로 매끄럽게 넘어가고, 네이버 지도·카카오맵을 눌렀을 때 엉뚱한 좌표가 아닌 본건의 정확한 주소 위치가 바로 열려야 합니다.'
+    },
+    {
+      id: 'D-07',
+      where: '휴대폰으로 부동산뉴스 웹 · 이메일 열어보기',
+      title: '소식지 기사의 핵심 사실 문장과 설명 문장이 눈으로 구분되어 술술 읽히는지 확인',
+      doText: '발행된 부동산뉴스 웹 화면과 이메일 수신본을 휴대폰에서 열어 읽어 봅니다.',
+      seeText: '각 소식의 첫 문장(핵심 사실)이 진하게 강조되어 눈에 먼저 들어오고, 맨 아래 추천 매물 카드와 중개사무소 명함이 반듯하게 나와야 합니다.'
+    },
+    {
+      id: 'D-08',
+      where: '상단 [💬 고객 소통] → [자료 보내기] 안내문',
+      title: '고객에게 보내는 열람 승인 카톡·이메일 문구가 정중하고 명함이 함께 붙는지 확인',
+      doText: '상단 <span class="ui">💬 고객 소통</span>에서 제안서 요청 고객에게 <span class="ui">자료 보내기</span> 안내문을 복사하거나 발송할 때 나오는 문구를 읽어 봅니다.',
+      seeText: '말투가 정중한 자문 편지 같으며, 맨 아래에 중개사무소 법정 5가지 표시사항이 빠짐없이 붙어 있어야 합니다.'
+    },
+    {
+      id: 'D-09',
+      where: '컴퓨터 파워포인트(MS PowerPoint) 실행',
+      title: '파워포인트 표 정렬이 반듯하고, 모든 현장 사진 설명이 [사진 하단 바]로 통일되어 있는지 확인',
+      doText: '<span class="ui">PPTX 받기</span>로 내려받은 .pptx 파일을 파워포인트로 열어 1쪽부터 마지막 쪽까지 크게 띄워 봅니다.',
+      seeText: '표 테두리·숫자 줄맞춤이 반듯하고, 현장 사진 설명이 사진 위·아래로 들쑥날쑥 흩어지지 않고 모든 사진 하단 어두운 바에 일관되게 들어가 있으며 실제 건물 층수·주차 설비와 모순이 없어야 합니다.'
+    },
+    {
+      id: 'D-10',
+      where: '[📊 IM] → [발표자료 꾸미기] → [⑥ 모노 고대비] 테마',
+      title: '어르신 고객 인쇄·팩스용 [모노 고대비] 테마로 받았을 때 흑백 글씨가 선명한지 확인',
+      doText: '<span class="ui">📊 IM</span> 하단의 <span class="ui">발표자료 꾸미기</span>를 열어 오른쪽 테마에서 <span class="ui">⑥ 모노 고대비</span>를 고른 뒤 <span class="ui">📥 편집 반영 PPTX 다운로드</span>를 눌러 봅니다.',
+      seeText: '흐릿한 배경색 없이 흰 바탕에 진한 먹색 글씨와 굵은 선으로 바뀌어, 흑백 인쇄나 팩스로 보내도 숫자 하나 흐려지지 않아야 합니다.'
+    }
+  ];
+
+  var SLOT_ORDER = ['dealA', 'dealB', 'dealC'];
+  var SLOT_LABELS = {
+    dealA: '① 임대수익형 빌딩',
+    dealB: '② 법인 사옥용 빌딩',
+    dealC: '③ 신축 부지 · 노후 건물'
+  };
+
+  var DEFAULT_STATE = {
+    meta: { testerName: '', testDevice: '', overallMemo: '' },
+    activeSlot: 'dealA',
+    slotAddrs: { dealA: '', dealB: '', dealC: '' },
+    checks: {},
+    fs: '2',
+    theme: 'light',
+    focusIdx: 0
+  };
+
+  var state = loadState();
+
+  function loadState() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return JSON.parse(JSON.stringify(DEFAULT_STATE));
+      return Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE)), JSON.parse(raw));
+    } catch (e) {
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+  }
+
+  function saveState() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    updateProgressAndReport();
+  }
+
+  function esc(s) {
+    return String(s || '').replace(/[&<>"']/g, function(c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+
+  function toast(msg) {
+    var el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function() { el.classList.remove('show'); }, 2400);
+  }
+
+  function copyText(txt, msg) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(function() { toast(msg); }).catch(function() { fbCopy(txt, msg); });
+    } else { fbCopy(txt, msg); }
+  }
+
+  function fbCopy(txt, msg) {
+    var ta = document.createElement('textarea');
+    ta.value = txt;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); toast(msg); } catch (e) {}
+    document.body.removeChild(ta);
+  }
+
+  function getCheck(k) {
+    return state.checks[k] || { status: '', note: '' };
+  }
+
+  function renderCard(num, key, where, title, doHtml, seeText, sampleText) {
+    var c = getCheck(key);
+    var sampleBlock = '';
+    if (sampleText) {
+      sampleBlock =
+        '<div class="sample-box">' +
+          '<div class="sample-head">' +
+            '<strong>📋 복사해서 바로 넣어 보는 공적장부 검증 연습 문구</strong>' +
+            '<button type="button" class="copy-sample-btn" data-copy="' + esc(sampleText) + '">연습 문구 복사하기</button>' +
+          '</div>' +
+          '<p class="sample-text">' + esc(sampleText) + '</p>' +
+        '</div>';
+    }
+    return (
+      '<article class="step-card" data-state="' + esc(c.status) + '" data-card-key="' + esc(key) + '">' +
+        '<div class="step-top">' +
+          '<div class="step-no">' + num + '</div>' +
+          '<div>' +
+            '<span class="step-where">확인 위치: ' + esc(where) + '</span>' +
+            '<h3 class="step-title">' + esc(title) + '</h3>' +
+          '</div>' +
+        '</div>' +
+        '<div class="guide-facets">' +
+          '<div class="facet do"><b>👉 이렇게 해보세요:</b> ' + doHtml + '</div>' +
+          '<div class="facet see"><b>✅ 정상인 모습:</b> ' + esc(seeText) + '</div>' +
+        '</div>' +
+        sampleBlock +
+        '<div class="judge-row">' +
+          '<button type="button" class="j-btn ok ' + (c.status === 'PASS' ? 'on' : '') + '" data-judge="' + esc(key) + '" data-val="PASS">✓ 이상 없음</button>' +
+          '<button type="button" class="j-btn ng ' + (c.status === 'FAIL' ? 'on' : '') + '" data-judge="' + esc(key) + '" data-val="FAIL">✗ 고쳐야 함</button>' +
+          '<button type="button" class="j-btn hd ' + (c.status === 'HOLD' ? 'on' : '') + '" data-judge="' + esc(key) + '" data-val="HOLD">? 다시 확인</button>' +
+        '</div>' +
+        '<div class="memo-line">' +
+          '<input type="text" placeholder="고쳐야 할 점이나 화면에서 발견한 특이사항이 있다면 여기에 적어 주세요" value="' + esc(c.note) + '" data-note="' + esc(key) + '">' +
+        '</div>' +
+      '</article>'
+    );
+  }
+
+  function syncDealTabUI() {
+    document.querySelectorAll('[data-slot]').forEach(function(b) {
+      b.classList.toggle('active', b.getAttribute('data-slot') === state.activeSlot);
+    });
+  }
+
+  function renderAll(skipFocusSync) {
+    document.getElementById('listCh1').innerHTML = CH1_ITEMS.map(function(it, i) {
+      return renderCard('1-' + (i + 1), it.id, it.where, it.title, it.doText, it.seeText, it.sample);
+    }).join('');
+
+    var slot = state.activeSlot;
+    syncDealTabUI();
+    document.getElementById('slotAddrLabel').textContent = '현재 확인 중인 [' + SLOT_LABELS[slot] + '] 주소 또는 특징 메모';
+    document.getElementById('slotAddr').value = state.slotAddrs[slot] || '';
+
+    document.getElementById('listCh2').innerHTML = CH2_TEMPLATE.map(function(it, i) {
+      var key = slot + '_' + it.code;
+      return renderCard('2-' + (i + 1), key, it.where, '[' + SLOT_LABELS[slot] + '] ' + it.title, it.doText, it.seeText, null);
+    }).join('');
+
+    document.getElementById('listCh3').innerHTML = CH3_ITEMS.map(function(it, i) {
+      return renderCard('3-' + (i + 1), it.id, it.where, it.title, it.doText, it.seeText, null);
+    }).join('');
+
+    if (!skipFocusSync && document.body.classList.contains('focus-mode')) {
+      applyFocusCard();
+    }
+  }
+
+  function getAllCheckEntries() {
+    var list = [];
+    CH1_ITEMS.forEach(function(it) {
+      list.push({ key: it.id, chapterId: 'ch1', slot: null, group: '1장(보안·문구)', title: it.title, data: getCheck(it.id) });
+    });
+    SLOT_ORDER.forEach(function(sl) {
+      CH2_TEMPLATE.forEach(function(it) {
+        var key = sl + '_' + it.code;
+        list.push({ key: key, chapterId: 'ch2', slot: sl, group: '2장(' + SLOT_LABELS[sl] + ')', title: it.title, data: getCheck(key) });
+      });
+    });
+    CH3_ITEMS.forEach(function(it) {
+      list.push({ key: it.id, chapterId: 'ch3', slot: null, group: '3장(휴대폰·PPT)', title: it.title, data: getCheck(it.id) });
+    });
+    return list;
+  }
+
+  function buildReportText() {
+    var all = getAllCheckEntries();
+    var pass = 0, fail = 0, hold = 0;
+    all.forEach(function(x) {
+      if (x.data.status === 'PASS') pass++;
+      else if (x.data.status === 'FAIL') fail++;
+      else if (x.data.status === 'HOLD') hold++;
+    });
+    var done = pass + fail + hold;
+
+    var statusText = fail > 0
+      ? '고쳐야 할 항목 ' + fail + '건이 있어 먼저 수정한 뒤 2차 테스트를 여는 것이 좋겠습니다.'
+      : (done === all.length && hold === 0)
+        ? '전 항목(34건) 이상 없음을 확인했습니다. 일반 중개사 10분 테스트를 시작해도 좋습니다.'
+        : '현재 전체 ' + all.length + '건 중 ' + done + '건을 확인했습니다.';
+
+    var lines = [];
+    lines.push('[크리딜 고객 전달 자료 4종 — 1차 기획자 사전 점검 결과]');
+    lines.push('• 점검자: ' + (state.meta.testerName || '(미기재)'));
+    lines.push('• 확인 기기: ' + (state.meta.testDevice || '(미기재)'));
+    lines.push('• 점검 요약: 이상 없음 ' + pass + '건 / 고쳐야 함 ' + fail + '건 / 다시 확인 ' + hold + '건 (총 ' + done + '/' + all.length + '건 확인)');
+    lines.push('• 종합 의견: ' + statusText);
+    lines.push('');
+    lines.push('[확인한 매물 3건]');
+    lines.push('• 임대수익형 빌딩: ' + (state.slotAddrs.dealA || '(미기재)'));
+    lines.push('• 법인 사옥용 빌딩: ' + (state.slotAddrs.dealB || '(미기재)'));
+    lines.push('• 신축 부지·노후 건물: ' + (state.slotAddrs.dealC || '(미기재)'));
+    lines.push('');
+
+    var flagged = all.filter(function(x) {
+      return x.data.status === 'FAIL' || x.data.status === 'HOLD' || (x.data.note && x.data.note.trim());
+    });
+    lines.push('[고쳐야 할 항목 및 메모 모음]');
+    if (!flagged.length) {
+      lines.push('• 현재까지 기록된 수정 요청 사항이 없습니다.');
+    } else {
+      flagged.forEach(function(x) {
+        var mark = x.data.status === 'FAIL' ? '✗ 고쳐야 함' : (x.data.status === 'HOLD' ? '? 다시 확인' : '메모');
+        lines.push('• [' + mark + '] ' + x.group + ' - ' + x.title);
+        if (x.data.note) lines.push('  └ 내용: ' + x.data.note);
+      });
+    }
+
+    if (state.meta.overallMemo && state.meta.overallMemo.trim()) {
+      lines.push('');
+      lines.push('[전체 총평 및 우선 손볼 곳]');
+      lines.push(state.meta.overallMemo.trim());
+    }
+    return lines.join('\n');
+  }
+
+  function updateProgressAndReport() {
+    var all = getAllCheckEntries();
+    var pass = 0, fail = 0, hold = 0;
+    all.forEach(function(x) {
+      if (x.data.status === 'PASS') pass++;
+      else if (x.data.status === 'FAIL') fail++;
+      else if (x.data.status === 'HOLD') hold++;
+    });
+    var done = pass + fail + hold;
+    var pct = Math.round((done / all.length) * 100);
+
+    document.getElementById('meterPct').textContent = pct + '%';
+    document.getElementById('meterFill').style.width = pct + '%';
+    document.getElementById('meterDetail').textContent = '전체 ' + all.length + '개 중 ' + done + '개 확인 완료';
+
+    var c1 = all.slice(0, 6).filter(function(x) { return !!x.data.status; }).length;
+    var c2 = all.slice(6, 24).filter(function(x) { return !!x.data.status; }).length;
+    var c3 = all.slice(24, 34).filter(function(x) { return !!x.data.status; }).length;
+    document.getElementById('tocCnt1').textContent = c1 + '/6';
+    document.getElementById('tocCnt2').textContent = c2 + '/18';
+    document.getElementById('tocCnt3').textContent = c3 + '/10';
+
+    document.getElementById('kTotal').textContent = String(all.length);
+    document.getElementById('kPass').textContent = String(pass);
+    document.getElementById('kFail').textContent = String(fail);
+    document.getElementById('kHold').textContent = String(hold);
+
+    var banner = document.getElementById('verdictBanner');
+    banner.className = 'result-banner';
+    if (fail > 0) {
+      banner.classList.add('fix');
+      banner.textContent = '고쳐야 할 항목이 ' + fail + '건 있습니다. 아래 파란 단추를 눌러 결과를 전달해 주시면 먼저 수정하겠습니다.';
+    } else if (done === all.length && hold === 0) {
+      banner.classList.add('ready');
+      banner.textContent = '모든 항목(34건)에 이상이 없습니다! 이제 일반 중개사 10분 테스트를 시작할 수 있습니다.';
+    } else {
+      banner.classList.add('ing');
+      banner.textContent = '현재 ' + all.length + '개 항목 중 ' + done + '개를 확인하셨습니다. 확인하신 만큼만 먼저 복사해 보내주셔도 됩니다.';
+    }
+
+    document.getElementById('reportPaper').textContent = buildReportText();
+  }
+
+  // 전체 34문항 무누락 집중 보기 모드 (매물 슬롯 ①→②→③ 자동 전환 포함)
+  function applyFocusCard() {
+    var all = getAllCheckEntries();
+    if (!all.length) return;
+    if (state.focusIdx < 0) state.focusIdx = 0;
+    if (state.focusIdx >= all.length) state.focusIdx = all.length - 1;
+
+    var entry = all[state.focusIdx];
+    if (entry.slot && state.activeSlot !== entry.slot) {
+      state.activeSlot = entry.slot;
+      renderAll(true);
+    }
+
+    document.querySelectorAll('.chapter').forEach(function(ch) { ch.classList.remove('cur-ch'); });
+    document.querySelectorAll('.step-card').forEach(function(c) { c.classList.remove('cur-step'); });
+
+    var target = document.querySelector('.step-card[data-card-key="' + entry.key + '"]');
+    if (target) {
+      target.classList.add('cur-step');
+      var parentCh = target.closest('.chapter');
+      if (parentCh) {
+        parentCh.classList.add('cur-ch');
+        setActiveToc(parentCh.id);
+      }
+    }
+
+    document.getElementById('focusPos').textContent = (state.focusIdx + 1) + ' / ' + all.length + '번째 항목 (' + entry.group + ')';
+    document.getElementById('prevStepBtn').disabled = state.focusIdx === 0;
+    document.getElementById('nextStepBtn').textContent = state.focusIdx === all.length - 1 ? '결과 화면 보기 →' : '다음 항목 →';
+  }
+
+  document.getElementById('focusBtn').addEventListener('click', function() {
+    var on = !document.body.classList.contains('focus-mode');
+    document.body.classList.toggle('focus-mode', on);
+    this.setAttribute('aria-pressed', on ? 'true' : 'false');
+    this.textContent = on ? '📄 전체 목록으로 보기' : '📖 한 항목씩 크게 보기';
+    if (on) applyFocusCard();
+    else updateTocOnScroll();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  document.getElementById('prevStepBtn').addEventListener('click', function() {
+    state.focusIdx--;
+    saveState();
+    applyFocusCard();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  document.getElementById('nextStepBtn').addEventListener('click', function() {
+    var all = getAllCheckEntries();
+    if (state.focusIdx >= all.length - 1) {
+      document.body.classList.remove('focus-mode');
+      document.getElementById('focusBtn').setAttribute('aria-pressed', 'false');
+      document.getElementById('focusBtn').textContent = '📖 한 항목씩 크게 보기';
+      setActiveToc('ch4');
+      document.getElementById('ch4').scrollIntoView({ behavior: 'smooth' });
+      return;
+    }
+    state.focusIdx++;
+    saveState();
+    applyFocusCard();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  // 이벤트 연결
+  document.body.addEventListener('click', function(e) {
+    var jBtn = e.target.closest('[data-judge]');
+    if (jBtn) {
+      var k = jBtn.getAttribute('data-judge');
+      var v = jBtn.getAttribute('data-val');
+      var cur = getCheck(k);
+      cur.status = cur.status === v ? '' : v;
+      state.checks[k] = cur;
+      saveState();
+      renderAll();
+      return;
+    }
+    var cpBtn = e.target.closest('[data-copy]');
+    if (cpBtn) {
+      copyText(cpBtn.getAttribute('data-copy'), '연습 문구가 복사되었습니다! [📄 딜카드 → ＋ 새 딜카드 만들기] 메모 칸에 붙여 넣어 보세요.');
+      return;
+    }
+    var fsBtn = e.target.closest('[data-fs-btn]');
+    if (fsBtn) {
+      var fs = fsBtn.getAttribute('data-fs-btn');
+      state.fs = fs;
+      document.documentElement.setAttribute('data-fs', fs);
+      document.querySelectorAll('[data-fs-btn]').forEach(function(b) {
+        b.setAttribute('aria-pressed', b === fsBtn ? 'true' : 'false');
+      });
+      saveState();
+      updateTocOnScroll();
+    }
+  });
+
+  document.body.addEventListener('input', function(e) {
+    if (e.target.matches('[data-note]')) {
+      var k = e.target.getAttribute('data-note');
+      var cur = getCheck(k);
+      cur.note = e.target.value;
+      state.checks[k] = cur;
+      saveState();
+    }
+  });
+
+  document.getElementById('dealTabs').addEventListener('click', function(e) {
+    var btn = e.target.closest('[data-slot]');
+    if (!btn) return;
+    var nextSlot = btn.getAttribute('data-slot');
+    state.activeSlot = nextSlot;
+    if (document.body.classList.contains('focus-mode')) {
+      var slotIdx = SLOT_ORDER.indexOf(nextSlot);
+      if (slotIdx >= 0) state.focusIdx = 6 + (slotIdx * CH2_TEMPLATE.length);
+    }
+    saveState();
+    renderAll();
+    updateTocOnScroll();
+  });
+
+  document.getElementById('slotAddr').addEventListener('input', function(e) {
+    state.slotAddrs[state.activeSlot] = e.target.value;
+    saveState();
+  });
+
+  document.querySelectorAll('[data-meta]').forEach(function(el) {
+    var k = el.getAttribute('data-meta');
+    el.value = state.meta[k] || '';
+    el.addEventListener('input', function() {
+      state.meta[k] = el.value;
+      saveState();
+    });
+  });
+
+  document.getElementById('themeBtn').addEventListener('click', function() {
+    var next = state.theme === 'light' ? 'dark' : 'light';
+    state.theme = next;
+    document.documentElement.setAttribute('data-theme', next);
+    this.setAttribute('aria-pressed', next === 'dark' ? 'true' : 'false');
+    this.textContent = next === 'dark' ? '☀️ 밝은 종이 화면' : '🌙 어두운 화면';
+    saveState();
+  });
+
+  document.getElementById('menuBtn').addEventListener('click', function() {
+    document.body.classList.toggle('nav-open');
+  });
+  document.getElementById('scrim').addEventListener('click', function() {
+    document.body.classList.remove('nav-open');
+  });
+  document.getElementById('tocList').addEventListener('click', function(e) {
+    var a = e.target.closest('a');
+    if (!a) return;
+    document.body.classList.remove('nav-open');
+    document.body.classList.remove('focus-mode');
+    document.getElementById('focusBtn').setAttribute('aria-pressed', 'false');
+    document.getElementById('focusBtn').textContent = '📖 한 항목씩 크게 보기';
+
+    var targetId = a.getAttribute('data-toc') || (a.getAttribute('href') || '').replace('#', '');
+    setActiveToc(targetId);
+
+    isTocClickScrolling = true;
+    clearTimeout(tocScrollTimer);
+    tocScrollTimer = setTimeout(function() {
+      isTocClickScrolling = false;
+    }, 650);
+  });
+
+  document.getElementById('copyReportBtn').addEventListener('click', function() {
+    copyText(buildReportText(), '점검 결과가 복사되었습니다! 카카오톡 대화방에 붙여 넣어 보내주세요.');
+  });
+
+  document.getElementById('saveFileBtn').addEventListener('click', function() {
+    var blob = new Blob([buildReportText()], { type: 'text/plain;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = '크리딜_1차_기획자_사전점검결과.txt';
+    a.click();
+    URL.revokeObjectURL(a.href);
+    toast('점검 결과 파일이 저장되었습니다.');
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', function() {
+    if (!confirm('지금까지 체크하신 기록과 메모를 모두 지우고 처음부터 다시 시작하시겠습니까?')) return;
+    localStorage.removeItem(STORAGE_KEY);
+    location.reload();
+  });
+
+  // 초기 설정 적용
+  document.documentElement.setAttribute('data-fs', state.fs || '2');
+  document.querySelectorAll('[data-fs-btn]').forEach(function(b) {
+    b.setAttribute('aria-pressed', b.getAttribute('data-fs-btn') === (state.fs || '2') ? 'true' : 'false');
+  });
+  document.documentElement.setAttribute('data-theme', state.theme || 'light');
+  document.getElementById('themeBtn').setAttribute('aria-pressed', state.theme === 'dark' ? 'true' : 'false');
+  document.getElementById('themeBtn').textContent = state.theme === 'dark' ? '☀️ 밝은 종이 화면' : '🌙 어두운 화면';
+
+  // 스크롤 위치에 따라 왼쪽 목차 자동 선택 (Scroll Spy)
+  var isTocClickScrolling = false;
+  var tocScrollTimer = null;
+
+  function setActiveToc(chapterId) {
+    if (!chapterId) return;
+    document.querySelectorAll('#tocList a').forEach(function(link) {
+      var targetId = link.getAttribute('data-toc') || (link.getAttribute('href') || '').replace('#', '');
+      link.classList.toggle('active', targetId === chapterId);
+    });
+  }
+
+  function updateTocOnScroll() {
+    if (document.body.classList.contains('focus-mode') || isTocClickScrolling) return;
+
+    var chapters = Array.prototype.slice.call(document.querySelectorAll('.chapter[id]'));
+    if (!chapters.length) return;
+
+    var atBottom = (window.innerHeight + window.scrollY) >= (document.documentElement.scrollHeight - 24);
+    if (atBottom) {
+      setActiveToc(chapters[chapters.length - 1].id);
+      return;
+    }
+
+    var header = document.querySelector('.top');
+    var offset = (header ? header.offsetHeight : 68) + 120;
+    var scrollPos = window.scrollY + offset;
+
+    var currentId = chapters[0].id;
+    for (var i = 0; i < chapters.length; i++) {
+      if (chapters[i].offsetTop <= scrollPos) {
+        currentId = chapters[i].id;
+      } else {
+        break;
+      }
+    }
+    setActiveToc(currentId);
+  }
+
+  var scrollTicking = false;
+  window.addEventListener('scroll', function() {
+    if (!scrollTicking) {
+      window.requestAnimationFrame(function() {
+        updateTocOnScroll();
+        scrollTicking = false;
+      });
+      scrollTicking = true;
+    }
+  }, { passive: true });
+  window.addEventListener('resize', updateTocOnScroll, { passive: true });
+
+  renderAll();
+  updateProgressAndReport();
+  updateTocOnScroll();
+})();
+</script>
+</body>
+</html>
