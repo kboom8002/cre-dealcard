@@ -331,6 +331,7 @@ export function NewsletterPreviewCard({
                       <div className="overflow-hidden rounded-2xl border-2 border-amber-300 bg-white">
                         <div
                           data-testid={`preview-deal-blind-grid-${deal.id}`}
+                          data-theme-lock="dark"
                           className="grid grid-cols-2 grid-rows-2 bg-[#0F172A] text-white"
                         >
                           <div className="flex items-center justify-center border-b border-r border-slate-400/25 px-3 py-2 text-center">

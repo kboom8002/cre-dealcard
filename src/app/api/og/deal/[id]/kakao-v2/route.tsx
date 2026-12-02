@@ -43,12 +43,12 @@ const QUADRANT_LABEL_STYLE = {
 
 function getQuadrantFontSize(text: string, defaultSize: 64 | 68 = 64): string {
   const len = text.trim().length;
-  if (len > 18) return '38px';
-  if (len > 14) return '42px';
-  if (len > 12) return '46px';
-  if (len > 10) return '52px';
-  if (len > 7) return '58px';
-  return `${defaultSize}px`;
+  if (len > 16) return '32px';
+  if (len > 13) return '36px';
+  if (len > 10) return '40px';
+  if (len > 8) return '44px';
+  if (len > 6) return '52px';
+  return defaultSize === 68 ? '62px' : '58px';
 }
 
 function extractRegion(address?: string | null): string {

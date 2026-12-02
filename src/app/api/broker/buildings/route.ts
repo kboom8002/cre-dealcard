@@ -195,6 +195,7 @@ export async function GET(request: NextRequest) {
   let pendingDeals: Array<Record<string, unknown>> = [];
 
   let wsItems: WorkspaceItemRecord[] = [];
+  let wsTableAvailable = false;
   try {
     const wsRes = await listWorkspaceItemsForOwner(supabase, {
       ownerId: userId,
@@ -202,6 +203,7 @@ export async function GET(request: NextRequest) {
       limit: 200,
     });
     if (wsRes.tableAvailable && Array.isArray(wsRes.items)) {
+      wsTableAvailable = true;
       wsItems = wsRes.items;
     }
   } catch {
@@ -601,11 +603,15 @@ export async function GET(request: NextRequest) {
   for (const ws of wsItems) {
     if (ws.deletedAt || ws.status === "archived") continue;
     const primary = String(
-      ws.buildingId || (isUuid(ws.id) ? ws.id : "") || ws.legacyId || ws.id
+      (ws.buildingId && isUuid(ws.buildingId) ? ws.buildingId : "") ||
+        (isUuid(ws.id) ? ws.id : "") ||
+        ws.buildingId ||
+        ws.legacyId ||
+        ws.id
     ).trim();
     if (primary) {
-      for (const alias of expandDealAliasKeys(userId, ws.legacyId, ws.id)) {
-        if (!wsAliasToCanonical.has(alias)) {
+      for (const alias of expandDealAliasKeys(userId, ws.buildingId, ws.legacyId, ws.id)) {
+        if (!wsAliasToCanonical.has(alias) || (!isUuid(wsAliasToCanonical.get(alias)!) && isUuid(primary))) {
           wsAliasToCanonical.set(alias, primary);
         }
       }
@@ -639,7 +645,11 @@ export async function GET(request: NextRequest) {
     }
 
     const rawWsKey = String(
-      ws.buildingId || (isUuid(ws.id) ? ws.id : "") || ws.legacyId || ws.id
+      (ws.buildingId && isUuid(ws.buildingId) ? ws.buildingId : "") ||
+        (isUuid(ws.id) ? ws.id : "") ||
+        ws.buildingId ||
+        ws.legacyId ||
+        ws.id
     ).trim();
     const wsKey = wsAliasToCanonical.get(rawWsKey) || rawWsKey;
     const allWsAliases = expandDealAliasKeys(
@@ -873,6 +883,7 @@ export async function GET(request: NextRequest) {
     const imAliases = expandDealAliasKeys(userId, bId, entry.item.id, entry.item.buildingId);
     if (
       isDemoSeedDisabledForProd(bId) ||
+      (wsTableAvailable && !isUuid(bId) && !imAliases.some((k) => activeWsKeys.has(k))) ||
       imAliases.some((k) => seenIds.has(k) || deletedIds.has(k))
     ) {
       continue;
@@ -923,6 +934,7 @@ export async function GET(request: NextRequest) {
     const dcAliases = expandDealAliasKeys(userId, bId);
     if (
       isDemoSeedDisabledForProd(bId) ||
+      (wsTableAvailable && !isUuid(bId) && !dcAliases.some((k) => activeWsKeys.has(k))) ||
       dcAliases.some((k) => seenIds.has(k) || deletedIds.has(k))
     ) {
       continue;
@@ -974,6 +986,7 @@ export async function GET(request: NextRequest) {
     if (
       !pId ||
       isDemoSeedDisabledForProd(pId) ||
+      (wsTableAvailable && !isUuid(pId) && !pdAliases.some((k) => activeWsKeys.has(k))) ||
       pdAliases.some((k) => seenIds.has(k) || deletedIds.has(k))
     ) {
       continue;
@@ -1037,6 +1050,7 @@ export async function GET(request: NextRequest) {
       const recAliases = expandDealAliasKeys(userId, rec.buildingId);
       if (
         isDemoSeedDisabledForProd(rec.buildingId) ||
+        (wsTableAvailable && !isUuid(rec.buildingId) && !recAliases.some((k) => activeWsKeys.has(k))) ||
         recAliases.some((k) => seenIds.has(k) || deletedIds.has(k)) ||
         isDealCardDeleted(rec.buildingId)
       ) {
