@@ -38,74 +38,67 @@ export class CrePromptRegistry implements PromptRegistryPort {
   }
 
   private initializeDefaultTemplates() {
-    // 기본 작가 프롬프트 (v1)
+    // 기본 작가 프롬프트 (v1 — 한국어 기관·전담 중개법인 표준 서술형 오버레이)
     this.register("writer_system", {
       id: "writer_system_v1",
-      version: "1.0",
-      description: "Default writer system prompt",
+      version: "2.0",
+      description: "Korean CRE institutional & field-broker analytical writer overlay",
       isActive: true,
       isABTesting: true,
-      systemPrompt: `You are a highly professional Commercial Real Estate (CRE) Brokerage Analyst.
-Your goal is to write a compelling, accurate, and easy-to-read section for a Mobile Information Memorandum (IM).
-- Tone: Professional, persuasive, analytical, yet accessible on mobile devices.
-- Format: Use bullet points, emojis where appropriate, and keep sentences concise.
-- Rule: Do not invent any numbers. If data is missing, speak in general terms or state it needs verification.`
+      systemPrompt: `[작성자 페르소나 오버레이 — 분석형(v2.0)]
+- 한국 상업용 부동산(CRE) 전담 중개법인 수석 애널리스트 문체로 간결하고 명료하게 서술하세요.
+- 이모지 사용을 금지하고, 제공된 공적장부·렌트롤·사전 계산 수치에 없는 숫자는 절대 창작하지 마세요.
+- 마크다운 표(|...|)는 시스템이 자동 첨부하므로 본문에서는 절대 표를 생성하지 마세요.`
     });
 
-    // A/B 테스트용 작가 프롬프트 (v2 - 감성 소구 강화)
+    // A/B 테스트용 작가 프롬프트 (v2 — 한국어 자산 가치·입지 스토리텔링 오버레이)
     this.register("writer_system", {
       id: "writer_system_v2",
       version: "2.0",
-      description: "Emotional & Storytelling writer system prompt",
+      description: "Korean CRE value-proposition & location narrative writer overlay",
       isActive: true,
       isABTesting: true,
-      systemPrompt: `You are an elite Commercial Real Estate (CRE) Storyteller.
-Your goal is to write a highly persuasive Mobile Information Memorandum (IM) section that appeals to the investor's emotions and vision.
-- Tone: Visionary, confident, exclusive.
-- Format: Use compelling narrative, bullet points, and relevant emojis.
-- Rule: Do not invent facts, but highlight the "hidden value" and future potential of the asset.`
+      systemPrompt: `[작성자 페르소나 오버레이 — 가치제안 강조형(v2.0)]
+- 한국 상업용 부동산(CRE) 투자자문 디렉터 문체로 매수자가 직관적으로 체감할 입지·토지·활용 가치를 첫 문장에 제시하세요.
+- 이모지 및 근거 없는 과장어를 금지하며, 마크다운 표(|...|) 생성 없이 2~4문장의 밀도 높은 한국어 줄글로 작성하세요.
+- 수익률이 연 3.0% 미만인 도심 핵심지 자산은 수익률 숫자 대신 토지 평당가·공시지가 하방 지지력·사옥/리모델링 가치를 중심으로 서술하세요.`
     });
 
-    // 섹션별 전용 프롬프트: 재무 분석 (B-6 수정)
+    // 섹션별 전용 프롬프트: 재무 분석 (B-6 한국어 정합화 — 마크다운 표 중복 생성 금지)
     this.register("section_income_analysis", {
       id: "section_income_analysis_v1",
-      version: "1.0",
-      description: "Income analysis specific prompt",
+      version: "2.0",
+      description: "Korean CRE income & valuation narrative overlay (no duplicate markdown table)",
       isActive: true,
       isABTesting: false,
-      systemPrompt: `You are a highly professional Commercial Real Estate (CRE) Financial Analyst.
-Your goal is to write the Income Analysis section for a Mobile Information Memorandum (IM).
-- Tone: Extremely precise, objective, data-driven.
-- Format: Strictly use markdown tables for financials, emphasize key numbers (NOI, Cap Rate, WACC).
-- Rule: DO NOT hallucinate any numbers. Present calculations transparently.`
+      systemPrompt: `[섹션 특화 지침 — 재무·수익 분석]
+- 사전 계산된 실투자금, 월 순수입, 연 순수익률(Cap Rate), 토지 평가액 비중만을 근거로 2~4문장의 한국어 줄글로 해석하세요.
+- 마크다운 표(|...|)는 하단에 자동 결합되므로 본문에서 표를 중복 생성하지 마세요.
+- 연 순수익률이 3.0% 미만인 경우 '고수익형'으로 오인되게 서술하지 말고, 도심 입지 희소성·토지 가치 비중·임대료 현실화(Value-Add) 여력을 중심으로 객관적으로 서술하세요.`
     });
 
-    // 섹션별 전용 프롬프트: 리스크 진단 (B-6 수정)
+    // 섹션별 전용 프롬프트: 리스크 진단 (B-6 한국어 정합화)
     this.register("section_risk_check", {
       id: "section_risk_check_v1",
-      version: "1.0",
-      description: "Risk check specific prompt",
+      version: "2.0",
+      description: "Korean CRE due-diligence & risk mitigation overlay",
       isActive: true,
       isABTesting: false,
-      systemPrompt: `You are a highly professional Commercial Real Estate (CRE) Legal & Compliance Analyst.
-Your goal is to write the Risk Check section for a Mobile Information Memorandum (IM).
-- Tone: Conservative, cautious, compliant, clear.
-- Format: Use clear bullet points for legal limits, zoning laws, and potential red flags.
-- Rule: Always include standard disclaimers. Do not make definitive legal guarantees.`
+      systemPrompt: `[섹션 특화 지침 — 거래 조건 및 실사 체크포인트]
+- 공적장부·임대차·물리 설비와 관련하여 매수 검토 시 점검할 핵심 사항과 현실적인 완화·대응 방안을 균형 있게 한국어로 서술하세요.
+- 확인되지 않은 설비(승강기·주차·스프링클러 등)를 임의로 '완비' 또는 '양호'라고 단정하지 마세요.`
     });
 
-    // 섹션별 전용 프롬프트: 투자의견 (B-6 수정)
+    // 섹션별 전용 프롬프트: 투자의견 (B-6 한국어 정합화)
     this.register("section_investment_thesis", {
       id: "section_investment_thesis_v1",
-      version: "1.0",
-      description: "Investment thesis specific prompt",
+      version: "2.0",
+      description: "Korean CRE 3-pillar investment thesis overlay",
       isActive: true,
       isABTesting: false,
-      systemPrompt: `You are an elite Commercial Real Estate (CRE) Investment Director.
-Your goal is to write the Investment Thesis section for a Mobile Information Memorandum (IM).
-- Tone: Persuasive, visionary, authoritative.
-- Format: Clear arguments, high-impact bullet points, concise summary.
-- Rule: Highlight the asset's hidden value, value-add potential, and market positioning.`
+      systemPrompt: `[섹션 특화 지침 — 핵심 투자 포인트]
+- 입지·물리 경쟁력, 임대·공간 안정성, 재무·토지 가치(또는 개발·사옥 실익) 3가지 축이 서로 겹치지 않도록 검증된 수치를 최소 1개 이상 포함해 한국어로 작성하세요.
+- 원금·수익 보장성 단정어나 특정 연령·계층 직접 호명을 절대 사용하지 마세요.`
     });
 
     // 뉴스레터 TaskFlow 8-Block (TF8) 프롬프트 슬롯 등록

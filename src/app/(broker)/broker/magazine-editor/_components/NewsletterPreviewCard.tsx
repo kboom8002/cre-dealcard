@@ -261,6 +261,8 @@ export function NewsletterPreviewCard({
                       index={idx}
                       tone={issue.memoTone}
                       title={copy.title || issue.title}
+                      subtitle={issue.subtitle}
+                      bullets={issue.bullets}
                       brief={copy.brief}
                       size="preview"
                       channelEmoji={chMeta.emoji}

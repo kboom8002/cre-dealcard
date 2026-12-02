@@ -89,6 +89,8 @@ export const axiosUnitIssueSchema = z
   .object({
     id: z.string().min(1).max(200),
     title: z.string().min(1).max(200),
+    subtitle: z.string().max(120).optional(),
+    bullets: z.array(z.string().min(1).max(160)).max(5).optional(),
     brief: z.string().min(1).max(2000),
     memoTone: postItToneSchema,
     channel: z.string().max(80).optional(),

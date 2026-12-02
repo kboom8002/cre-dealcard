@@ -701,42 +701,46 @@ export function RentRollGrid({
       )}
 
       {/* Unified Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] px-3.5 py-2.5 text-[#475569] text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#F8FAFC] border border-[#CBD5E1] px-3 py-2 text-[#475569] text-sm">
         <span className="font-bold text-[#334155]">
-          엑셀형 입력 (최고층 → 지하층 · 1줄 1호실)
+          층별 임대차 표 (최고층 → 지하층)
         </span>
         <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            data-testid="rent-roll-paste-btn"
-            onClick={handleClickPasteFromClipboard}
-            className="min-h-[44px] px-3 py-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-sm font-extrabold cursor-pointer shadow-2xs transition"
-          >
-            📋 표 붙여넣기
-          </button>
           <button
             type="button"
             data-testid="rent-roll-ai-parse-btn"
             aria-expanded={isAiDrawerOpen}
             onClick={() => setIsAiDrawerOpen((p) => !p)}
-            className={`min-h-[44px] px-3 py-1.5 rounded-xl border text-sm font-extrabold cursor-pointer transition ${
+            className={`min-h-[44px] px-3 py-1.5 rounded-md border text-sm font-bold cursor-pointer transition ${
               isAiDrawerOpen
-                ? "bg-purple-700 text-white border-purple-700"
-                : "bg-purple-50 hover:bg-purple-100 text-purple-900 border-purple-200"
+                ? "bg-[#1D1D1F] text-white border-[#1D1D1F]"
+                : "bg-[#1E293B] hover:bg-[#1D1D1F] text-white border-[#1E293B]"
             }`}
           >
-            ✨ 텍스트·메모 AI 채우기
+            ✨ AI 메모 채우기
+          </button>
+          <button
+            type="button"
+            data-testid="rent-roll-paste-btn"
+            onClick={handleClickPasteFromClipboard}
+            className="min-h-[44px] px-3 py-1.5 rounded-md bg-white hover:bg-[#F1F5F9] border border-[#CBD5E1] text-[#1D1D1F] text-sm font-bold cursor-pointer transition"
+          >
+            📋 표 붙여넣기
           </button>
           {extraToolbarAction}
+          <span
+            aria-hidden="true"
+            className="hidden sm:inline-block h-5 w-px bg-[#CBD5E1] mx-0.5"
+          />
           <button
             type="button"
             data-testid="rent-roll-exclusive-toggle"
             aria-pressed={showExclusiveCol}
             onClick={() => setShowExclusiveArea((prev) => !prev)}
-            className={`min-h-[44px] px-3 py-1.5 rounded-xl border text-sm font-bold cursor-pointer shrink-0 transition ${
+            className={`min-h-[44px] px-3 py-1.5 rounded-md border text-sm font-bold cursor-pointer shrink-0 transition ${
               showExclusiveCol
-                ? "bg-slate-800 text-white border-slate-800"
-                : "bg-white hover:bg-slate-50 border-[#CBD5E1] text-[#334155]"
+                ? "bg-[#1E293B] text-white border-[#1E293B]"
+                : "bg-white hover:bg-[#F1F5F9] border-[#CBD5E1] text-[#334155]"
             }`}
           >
             전용면적(㎡)
@@ -745,7 +749,7 @@ export function RentRollGrid({
             type="button"
             data-testid="rent-roll-add-floor-btn"
             onClick={handleAddRow}
-            className="min-h-[44px] px-3 py-1.5 rounded-xl bg-white hover:bg-blue-50 border border-[#CBD5E1] text-[#1D4ED8] text-sm font-extrabold cursor-pointer shrink-0 transition"
+            className="min-h-[44px] px-3 py-1.5 rounded-md bg-white hover:bg-[#F1F5F9] border border-[#CBD5E1] text-[#1D4ED8] text-sm font-bold cursor-pointer shrink-0 transition"
           >
             + 층 추가
           </button>
@@ -756,39 +760,37 @@ export function RentRollGrid({
       {isAiDrawerOpen && (
         <div
           data-testid="rent-roll-ai-drawer"
-          className="rounded-xl border-2 border-purple-200 bg-purple-50/60 p-3.5 space-y-2.5"
+          className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] p-3.5 space-y-2.5"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-sm font-extrabold text-purple-950">
-              매도인 문자·카톡·메모 또는 표 데이터를 그대로 붙여넣으면 층별 임대차 현황표로 자동 정리합니다
-            </span>
-            <span className="text-sm font-semibold text-purple-700">
-              예: &quot;1층 카페 5000/400, 2층 사무실 3000/200, 3층 공실&quot;
+            <span className="text-sm font-bold text-[#1D1D1F]">
+              문자·카톡·메모 또는 표 데이터를 붙여넣으면 층별 임대차표로 자동 정리합니다
             </span>
           </div>
           <textarea
             rows={3}
             data-testid="rent-roll-ai-textarea"
+            data-v4-input="true"
             value={aiRawText}
             onChange={(e) => {
               setAiRawText(e.target.value);
               setPendingAiRows(null);
             }}
-            placeholder="예: B1 주점 5,000/450 관리비 30, 1F 스타벅스 보증금 1억 월세 800, 2F 의원 5000/350, 3F 공실"
-            className="w-full rounded-xl border border-purple-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-purple-500"
+            placeholder="예: 1층 카페 5000/400, 2층 사무실 3000/200, 3층 공실"
+            className="w-full rounded-md border border-[#94A3B8] bg-white px-3 py-2 text-sm font-semibold text-[#1D1D1F] outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
           />
           {detectedTablePreview && (
             <div
               data-testid="rent-roll-ai-table-detected"
-              className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-900"
+              className="rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-900"
             >
-              ✓ 표 형식 자동 인식: {detectedTablePreview.rows.length}개 호실 즉시 반영 가능 (AI 호출 없이 바로 적용 · {detectedTablePreview.summaryMessage})
+              ✓ 표 형식 자동 인식: {detectedTablePreview.rows.length}개 호실 즉시 반영 가능 ({detectedTablePreview.summaryMessage})
             </div>
           )}
           {pendingAiRows && (
             <div
               data-testid="rent-roll-ai-overwrite-confirm"
-              className="rounded-lg border border-amber-300 bg-amber-50 p-3 space-y-2 text-sm text-amber-950"
+              className="rounded-md border border-amber-300 bg-amber-50 p-3 space-y-2 text-sm text-amber-950"
             >
               <p className="font-bold">
                 ⚠️ 기존에 입력된 임대차 내역({rows.length}행)을 새로 인식한{" "}
@@ -798,7 +800,7 @@ export function RentRollGrid({
                 <button
                   type="button"
                   onClick={() => setPendingAiRows(null)}
-                  className="min-h-[44px] px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700 text-sm font-bold cursor-pointer"
+                  className="min-h-[44px] px-3 py-1.5 rounded-md bg-white border border-[#CBD5E1] text-[#334155] text-sm font-bold cursor-pointer"
                 >
                   취소
                 </button>
@@ -808,7 +810,7 @@ export function RentRollGrid({
                   onClick={() =>
                     applyParsedAiRows(pendingAiRows.rows, pendingAiRows.source)
                   }
-                  className="min-h-[44px] px-3.5 py-1.5 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-sm font-extrabold cursor-pointer"
+                  className="min-h-[44px] px-3.5 py-1.5 rounded-md bg-amber-700 hover:bg-amber-800 text-white text-sm font-bold cursor-pointer"
                 >
                   기존 표 덮어쓰기 ({pendingAiRows.rows.length}행)
                 </button>
@@ -822,7 +824,7 @@ export function RentRollGrid({
                 setPendingAiRows(null);
                 setIsAiDrawerOpen(false);
               }}
-              className="min-h-[44px] px-3.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700 text-sm font-bold cursor-pointer"
+              className="min-h-[44px] px-3.5 py-1.5 rounded-md bg-white border border-[#CBD5E1] text-[#334155] text-sm font-bold cursor-pointer"
             >
               닫기
             </button>
@@ -831,7 +833,7 @@ export function RentRollGrid({
               data-testid="rent-roll-ai-submit-btn"
               disabled={isAiParsing}
               onClick={handleParseAiText}
-              className="min-h-[44px] px-4 py-1.5 rounded-lg bg-purple-700 hover:bg-purple-800 disabled:opacity-50 text-white text-sm font-extrabold cursor-pointer"
+              className="min-h-[44px] px-4 py-1.5 rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] disabled:opacity-50 text-white text-sm font-bold cursor-pointer"
             >
               {detectedTablePreview
                 ? `표 ${detectedTablePreview.rows.length}행 바로 채우기`
@@ -848,12 +850,12 @@ export function RentRollGrid({
         ref={gridRef}
         role="grid"
         aria-label="층별 임대차 현황 입력표"
-        className="overflow-hidden rounded-2xl border-2 border-[#CBD5E1] bg-white shadow-sm"
+        className="overflow-hidden rounded-lg border border-[#CBD5E1] bg-white"
       >
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1080px] border-collapse text-sm">
             <thead>
-              <tr className="bg-[#0F172A] text-white text-sm font-extrabold">
+              <tr className="bg-[#1E293B] text-white text-sm font-bold">
                 <th className="py-2.5 px-1.5 text-center min-w-[64px] border-r border-slate-700">층</th>
                 <th className="py-2.5 px-1.5 text-center min-w-[88px] border-r border-slate-700">호실</th>
                 <th className="py-2.5 px-2 text-left min-w-[130px] border-r border-slate-700">임차인</th>
@@ -1236,7 +1238,7 @@ export function RentRollGrid({
 
                     {/* Status Pills */}
                     <td className="p-1 min-w-[144px] border-r border-[#E2E8F0]">
-                      <div className="inline-flex rounded-lg border border-[#CBD5E1] p-0.5 bg-[#FAF9F5]">
+                      <div className="inline-flex rounded-md border border-[#CBD5E1] p-0.5 bg-[#F1F5F9]">
                         {(["occupied", "vacant", "owner"] as const).map((st) => {
                           const isCur = row.status === st;
                           const label =
@@ -1246,14 +1248,14 @@ export function RentRollGrid({
                               key={st}
                               type="button"
                               onClick={() => handleStatusChange(idx, st)}
-                              className={`min-h-[44px] px-2 py-1 text-sm font-extrabold rounded-md transition-colors cursor-pointer ${
+                              className={`min-h-[44px] px-2 py-1 text-sm font-bold rounded transition-colors cursor-pointer ${
                                 isCur
                                   ? st === "vacant"
                                     ? "bg-amber-600 text-white"
                                     : st === "owner"
-                                    ? "bg-slate-700 text-white"
-                                    : "bg-[#0F172A] text-white"
-                                  : "text-[#475569] hover:text-[#0F172A]"
+                                    ? "bg-slate-600 text-white"
+                                    : "bg-[#1E293B] text-white"
+                                  : "text-[#475569] hover:text-[#1D1D1F]"
                               }`}
                             >
                               {label}

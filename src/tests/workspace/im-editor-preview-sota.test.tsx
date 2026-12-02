@@ -406,7 +406,7 @@ describe("IM Workspace SOTA Minimalist Editor & Bidirectional Preview Sync (P1)"
     expect(eokInput).not.toBeNull();
     expect(manInput).not.toBeNull();
     expect(srPriceInput).not.toBeNull();
-    expect(wonInput.compareDocumentPosition(gfaInput) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(gfaInput.compareDocumentPosition(wonInput) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(gfaInput.compareDocumentPosition(landInput) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     await act(async () => {

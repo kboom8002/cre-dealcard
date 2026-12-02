@@ -46,6 +46,28 @@ const DROP_TAIL_TOKENS = new Set([
 const MULTI_CHAR_PARTICLES = ['에서', '으로', '에게', '부터', '까지', '처럼', '보다', '이며', '이고'];
 const SINGLE_CHAR_PARTICLES = new Set(['이', '가', '은', '는', '을', '를', '의', '에', '로', '와', '과', '한', '된', '할', '던', '고', '며', '인']);
 
+/**
+ * 글자 수 강제 절단 시 문미에 단독 1음절로 남아 비문을 유발하는 불완전 한자어/용언 어근.
+ * 예: "출퇴근 편"(편리), "명도 협"(협의), "오피스 수요 흡수 용"(용이), "사옥 적"(적합)
+ */
+const DANGLING_MONO_STEMS = new Set([
+  '편', '협', '용', '가', '적', '양', '우', '확', '인', '완', '보', '수', '임', '매', '접', '근', '변', '권', '유',
+]);
+
+const MONO_STEM_COMPLETION_RULES: ReadonlyArray<{ prevRe: RegExp; stem: string; full: string }> = [
+  { prevRe: /(?:출퇴근|접근|이동|동선|교통|이용)$/, stem: '편', full: '편리' },
+  { prevRe: /(?:명도|가격|조건|일정|입주|임대)$/, stem: '협', full: '협의' },
+  { prevRe: /(?:흡수|확보|활용|진입|전환|분할|유치|접근)$/, stem: '용', full: '용이' },
+  { prevRe: /(?:입주|주차|협의|신축|전환|활용|매입)$/, stem: '가', full: '가능' },
+  { prevRe: /(?:사옥|투자|임대|신축|개발|업종|근생)$/, stem: '적', full: '적합' },
+  { prevRe: /(?:리모델링|신축|준공|정비|명도|수리|임대)$/, stem: '완', full: '완료' },
+  { prevRe: /(?:주차|가시성|동선|수익|임차|대지|면적)$/, stem: '확', full: '확보' },
+  { prevRe: /(?:상태|관리|컨디션|외관|설비|수익)$/, stem: '양', full: '양호' },
+  { prevRe: /(?:입지|가시성|접근성|채광|외관|수익성|효율)$/, stem: '우', full: '우수' },
+];
+
+const POLARITY_TAIL_NOUNS = new Set(['없음', '무', '불요', '면제', '제로']);
+
 function isWhitelistedNoun(token: string): boolean {
   if (NOUN_ENDING_WHITELIST.some((w) => token.endsWith(w))) return true;
   if (
@@ -58,24 +80,26 @@ function isWhitelistedNoun(token: string): boolean {
   return false;
 }
 
-/** 마지막 어절이 조사/관형어로 끝나 문장이 잘려 보이는지 판정. */
+/** 마지막 어절이 조사/관형어 또는 절단된 1음절 어근으로 끝나 문장이 잘려 보이는지 판정. */
 export function endsWithDanglingParticle(text: string | null | undefined): boolean {
   const tokens = String(text ?? '').trim().split(/\s+/).filter(Boolean);
   const last = tokens[tokens.length - 1];
   if (!last) return false;
   if (DROP_TAIL_TOKENS.has(last)) return true;
+  const chars = Array.from(last);
+  if (chars.length === 1) {
+    return DANGLING_MONO_STEMS.has(chars[0]);
+  }
   if (isWhitelistedNoun(last)) return false;
   if (MULTI_CHAR_PARTICLES.some((p) => last.length > p.length && last.endsWith(p))) return true;
-  const chars = Array.from(last);
-  if (chars.length < 2) return false;
   const tail = chars[chars.length - 1];
   if (!SINGLE_CHAR_PARTICLES.has(tail)) return false;
   // 숫자/영문 뒤 '인'·'고' 등은 판단 보류 (예: "2인")
   return /[가-힣]/.test(chars[chars.length - 2]);
 }
 
-/** 끝 어절의 조사/관형어를 걷어 완결 체언으로 만든다. */
-function stripDanglingTail(text: string): string {
+/** 끝 어절의 조사/관형어·절단 1음절 어근을 걷어 완결 체언으로 만든다. */
+function stripDanglingTail(text: string, maxChars: number = DEAL_CARD_LINE_MAX): string {
   let tokens = text.trim().split(/\s+/).filter(Boolean);
   for (let guard = 0; guard < 6 && tokens.length > 0; guard++) {
     const joined = tokens.join(' ');
@@ -85,12 +109,27 @@ function stripDanglingTail(text: string): string {
       tokens = tokens.slice(0, -1);
       continue;
     }
+    const chars = Array.from(last);
+    if (chars.length === 1 && DANGLING_MONO_STEMS.has(chars[0])) {
+      const prev = tokens.length >= 2 ? tokens[tokens.length - 2] : '';
+      const matchedCompletion = MONO_STEM_COMPLETION_RULES.find(
+        (r) => r.stem === chars[0] && r.prevRe.test(prev),
+      );
+      if (matchedCompletion) {
+        const completedCandidate = [...tokens.slice(0, -1), matchedCompletion.full].join(' ');
+        if (countDealCardChars(completedCandidate) <= maxChars) {
+          tokens[tokens.length - 1] = matchedCompletion.full;
+          continue;
+        }
+      }
+      tokens = tokens.slice(0, -1);
+      continue;
+    }
     const multi = MULTI_CHAR_PARTICLES.find((p) => last.length > p.length && last.endsWith(p));
     if (multi) {
       tokens[tokens.length - 1] = last.slice(0, -multi.length);
       continue;
     }
-    const chars = Array.from(last);
     const tail = chars[chars.length - 1];
     const stem = chars.slice(0, -1).join('');
     if (tail === '은' || tail === '는' || tail === '던' || tail === '할' || tail === '고' || tail === '며') {
@@ -207,6 +246,31 @@ function compactConjunctions(s: string): string {
     .replace(/\s*·\s*/g, '·');
 }
 
+/**
+ * 글자 수 초과 시에만 작동하는 현장 중개 단축 어휘 무손실 압축기.
+ * 이미 max 이하인 중개인 원문은 절대 건드리지 않는다.
+ */
+export function compressBrokerPhraseLossless(input: string, maxChars: number = DEAL_CARD_LINE_MAX): string {
+  let s = input.replace(/\s+/g, ' ').trim();
+  const replacements: ReadonlyArray<readonly [RegExp, string]> = [
+    [/지하철\s*도보\s*(\d+\s*분)\s*(?:이내|거리)?/g, '역세권 도보 $1'],
+    [/도보\s*(\d+\s*분)\s*이내\s*역세권/g, '역세권 도보 $1'],
+    [/공실\s*없이\s*전\s*층\s*(?:임대|운영)(?:\s*중)?/g, '전 층 만실 운영'],
+    [/추가\s*수선비\s*부담\s*없음/g, '수선 부담 없음'],
+    [/내외관\s*리모델링\s*완료(?:해|되어)?/g, '내외관 리모델링·'],
+    [/임직원\s*출퇴근(?:이)?\s*편리(?:한)?/g, '출퇴근 편리'],
+    [/즉시\s*입주\s*가능한?\s*단독\s*사옥/g, '즉시 입주 단독사옥'],
+    [/명도\s*협의\s*완료(?:\s*건물|\s*매물)?/g, '명도 협의 완료'],
+    [/엘리베이터/g, '승강기'],
+    [/(\d)\s+(분|초|층|평|㎡|억|만|원|년|대|호|실|%)/g, '$1$2'],
+  ];
+  for (const [re, rep] of replacements) {
+    if (countDealCardChars(s) <= maxChars) break;
+    s = s.replace(re, rep).replace(/\s*·\s*/g, '·').replace(/\s+/g, ' ').trim();
+  }
+  return s;
+}
+
 export interface RepairDealCardLineOptions {
   max?: number;
   /** 교정 결과가 비었을 때 사용할 대체 문구 (이 문구도 교정된다). */
@@ -216,6 +280,7 @@ export interface RepairDealCardLineOptions {
 /**
  * 딜카드 한 줄 문구를 ≤max 자의 완결 체언형으로 교정한다 (결정적·멱등).
  * - 이미 짧고 완결된 문구는 그대로 둔다(중개사 원문 존중).
+ * - 부정/극성 체언("없음", "무", "불요")만 단독 탈락시켜 의미가 뒤집히는 현상을 차단한다.
  */
 export function repairDealCardLine(
   raw: string | null | undefined,
@@ -227,7 +292,12 @@ export function repairDealCardLine(
 
   s = rewritePredicateEnding(s);
   s = compactConjunctions(s);
-  s = stripDanglingTail(s);
+  s = stripDanglingTail(s, max);
+
+  if (countDealCardChars(s) > max) {
+    s = compressBrokerPhraseLossless(s, max);
+    s = stripDanglingTail(s, max);
+  }
 
   if (countDealCardChars(s) > max) {
     let tokens = stripInnerParticles(s.split(/\s+/).filter(Boolean));
@@ -237,13 +307,24 @@ export function repairDealCardLine(
       s = tokens.join(' ');
     }
     while (countDealCardChars(s) > max && tokens.length > 1) {
-      tokens = tokens.slice(0, -1);
-      s = stripDanglingTail(tokens.join(' '));
+      const lastTok = tokens[tokens.length - 1];
+      if (POLARITY_TAIL_NOUNS.has(lastTok) && tokens.length >= 3) {
+        // "추가 수선비 없음"에서 "없음"만 잘려 "추가 수선비"로 의미가 역전되지 않도록 부정구 전체를 함께 제거
+        let dropCount = 2;
+        const modifierCandidate = tokens[tokens.length - 3];
+        if (modifierCandidate && /^(?:추가|별도|초기|공실|명도|수선|임차|권리금)$/.test(modifierCandidate) && tokens.length >= 4) {
+          dropCount = 3;
+        }
+        tokens = tokens.slice(0, -dropCount);
+      } else {
+        tokens = tokens.slice(0, -1);
+      }
+      s = stripDanglingTail(tokens.join(' '), max);
       tokens = s.split(/\s+/).filter(Boolean);
     }
     if (countDealCardChars(s) > max) {
       // 띄어쓰기 없는 단일 덩어리: 최후 수단으로 코드포인트 절단 후 꼬리 정리
-      s = stripDanglingTail(Array.from(s).slice(0, max).join('').trim());
+      s = stripDanglingTail(Array.from(s).slice(0, max).join('').trim(), max);
     }
   }
 
@@ -449,7 +530,12 @@ export function deriveDealCardHeadlineCandidates(src: DealCardHeadlineSource): s
   const posture = src.posture || 'income';
   const joined = (src.points || []).filter(Boolean).join(' ');
   const yieldMatch = joined.match(/(\d+(?:\.\d+)?)\s*%(대)?/);
-  const yieldStr = yieldMatch ? `${yieldMatch[1]}%${yieldMatch[2] ?? ''}` : null;
+  const yieldNum = yieldMatch ? parseFloat(yieldMatch[1]) : NaN;
+  // 저수익(<3.5%) 수치는 한 줄 제목에 전면 노출하지 않고 입지·만실·토지 강점으로 피벗한다
+  const yieldStr =
+    yieldMatch && Number.isFinite(yieldNum) && yieldNum >= 3.5
+      ? `${yieldMatch[1]}%${yieldMatch[2] ?? ''}`
+      : null;
 
   const features: string[] = [];
   for (const rule of FEATURE_RULES) {

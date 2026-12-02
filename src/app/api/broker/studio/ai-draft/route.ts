@@ -10,6 +10,8 @@ import {
   normalizePreferredChannels,
   normalizePreferredRegions,
 } from "@/domain/magazine/broker-preferences";
+import { extractArticleNumericEvidence } from "@/domain/magazine/issue-clustering";
+import { loadRecentExternalNewsPool } from "@/lib/magazine/external-news-service";
 import { requireBroker } from "@/lib/auth-guard";
 import {
   charLength,
@@ -185,14 +187,30 @@ export async function POST(req: NextRequest) {
   ]);
   const preferredChannels = normalizePreferredChannels(input.preferredChannels);
 
+  // 클라이언트에서 뉴스 근거가 비어 넘어오면 최신 external_news 실수집 헤드라인·수치를 자동 보강해 공허한 상투적 표지 제목을 방지한다
+  let effectiveNewsTitles = (input.newsTitles ?? []).filter(Boolean);
+  let effectiveNewsEvidence = (input.newsEvidence ?? []).filter(Boolean);
+  if (effectiveNewsTitles.length === 0) {
+    const liveNews = await loadRecentExternalNewsPool(10);
+    if (liveNews.length > 0) {
+      effectiveNewsTitles = liveNews.slice(0, 5).map((n) => n.title);
+      if (effectiveNewsEvidence.length === 0) {
+        effectiveNewsEvidence = liveNews
+          .slice(0, 5)
+          .flatMap((n) => extractArticleNumericEvidence({ title: n.title, summary: n.summary }))
+          .slice(0, 6);
+      }
+    }
+  }
+
   const contextParts = [
     input.monthLabel,
     input.regionFocus ?? "",
     ...preferredRegions,
     ...(input.dealTitles ?? []),
     ...(input.dealSummaries ?? []),
-    ...(input.newsTitles ?? []),
-    ...(input.newsEvidence ?? []),
+    ...effectiveNewsTitles,
+    ...effectiveNewsEvidence,
     input.monthlyStatsSummary ?? "",
     input.currentHeadline ?? "",
     input.currentBriefing ?? "",
@@ -206,9 +224,9 @@ export async function POST(req: NextRequest) {
     preferredRegions,
     preferredChannels,
     dealTitles: input.dealTitles,
-    newsTitles: input.newsTitles,
+    newsTitles: effectiveNewsTitles,
     dealSummaries: input.dealSummaries,
-    newsEvidence: input.newsEvidence,
+    newsEvidence: effectiveNewsEvidence,
     monthlyStatsSummary: input.monthlyStatsSummary,
     voicePreset: input.voicePreset,
     toneStance: input.toneStance,

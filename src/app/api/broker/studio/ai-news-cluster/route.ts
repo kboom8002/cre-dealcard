@@ -11,6 +11,10 @@ import {
   normalizePreferredRegions,
 } from "@/domain/magazine/broker-preferences";
 import { clusterArticlesIntoFiveIssues } from "@/domain/magazine/issue-clustering";
+import {
+  isNonCuratedLiveArticle,
+  loadRecentExternalNewsPool,
+} from "@/lib/magazine/external-news-service";
 import { CURATED_CHANNEL_POOL, type NewsPoolItem } from "@/domain/magazine/news-channels";
 import { AxiosClusterOutputSchema } from "@/ai/schemas/magazine-taskflow";
 import type { AxiosUnitIssue } from "@/domain/magazine/types";
@@ -120,12 +124,25 @@ export async function POST(req: NextRequest) {
   const preferredRegions = normalizePreferredRegions(parsed.data.preferredRegions);
   const preferredChannels = normalizePreferredChannels(parsed.data.preferredChannels);
   const dealTitles = parsed.data.dealTitles ?? [];
-  const articles: NewsPoolItem[] = parsed.data.articles ?? [];
+  const clientArticles: NewsPoolItem[] = parsed.data.articles ?? [];
+  const clientRealArticles = clientArticles.filter(isNonCuratedLiveArticle);
+
+  // 클라이언트가 초기 냉간 진입 등으로 실수집 기사를 보내지 못한 경우 서버가 직접 최신 external_news를 적재한다
+  const serverFallbackArticles =
+    clientRealArticles.length < 5 ? await loadRecentExternalNewsPool(35) : [];
+  const seenUrlsOrTitles = new Set<string>();
+  const effectiveArticles: NewsPoolItem[] = [];
+  for (const item of [...clientRealArticles, ...serverFallbackArticles, ...clientArticles]) {
+    const k = String(item.url || item.id || item.title).trim();
+    if (!k || seenUrlsOrTitles.has(k)) continue;
+    seenUrlsOrTitles.add(k);
+    effectiveArticles.push(item);
+  }
 
   const toneStance = parsed.data.toneStance ?? "positive";
 
-  // 1. 결정론적 가중치 클러스터링 베이스라인 (가십 노이즈 제거 + 권역/채널/거래온도 가중치 적용)
-  const baselineClusters = clusterArticlesIntoFiveIssues(articles, {
+  // 1. 결정론적 단일 이벤트 클러스터링 베이스라인 (가십 노이즈 제거 + 권역/채널/거래온도 가중치 적용)
+  const baselineClusters = clusterArticlesIntoFiveIssues(effectiveArticles, {
     cadence: parsed.data.cadence ?? "monthly",
     preferredRegions,
     preferredChannels,
@@ -133,12 +150,14 @@ export async function POST(req: NextRequest) {
     toneStance,
   });
 
-  // 2. TaskFlow TF8 프롬프트 생성
+  // 2. TaskFlow TF8 프롬프트 생성 — 실수집 기사가 5건 이상이면 정적 큐레이션 에세이 풀을 섞지 않는다
   const cadence = parsed.data.cadence ?? "monthly";
+  const realCount = effectiveArticles.filter(isNonCuratedLiveArticle).length;
   const { systemPrompt, userPrompt, factBookContext } = buildTf8AxiosClusterPrompt({
     cadence,
     cadenceLabel: cadence,
-    sourceArticles: [...articles, ...CURATED_CHANNEL_POOL],
+    sourceArticles:
+      realCount >= 5 ? effectiveArticles : [...effectiveArticles, ...CURATED_CHANNEL_POOL],
     preferredRegions,
     preferredChannels,
     dealTitles,
@@ -153,7 +172,7 @@ export async function POST(req: NextRequest) {
         userPrompt,
         model: getModel("terra"),
         temperature: 0.35,
-        maxTokens: 2048,
+        maxTokens: 2800,
         responseFormat: "json_object",
       },
       { allowMock: false, timeoutMs: 25_000 },

@@ -28,17 +28,21 @@ export class OpenAIProvider implements LLMProvider {
 
     const isReasoningModel =
       model.includes("o1") ||
+      model.includes("o3") ||
+      model.includes("o4") ||
+      model.includes("gpt-5") ||
       model.includes("terra") ||
       model.includes("sol") ||
       model.includes("luna") ||
-      model.includes("gpt-6.1") ||
-      model.includes("gpt-5.6");
+      model.includes("gpt-6");
+    // 추론 모델은 내부 reasoning_tokens가 max_completion_tokens를 함께 소비하므로 출력 절단 방지를 위해 3배 버퍼 부여
+    const requestedTokens = params.maxTokens ?? 2048;
     const firstTokenBudget = isReasoningModel
-      ? Math.min(Math.max(params.maxTokens ?? 2048, 1024), 4096)
-      : (params.maxTokens ?? 2048);
+      ? Math.min(Math.max(requestedTokens * 3, 3072), 8192)
+      : requestedTokens;
     const retryTokenBudget = isReasoningModel
-      ? Math.min(firstTokenBudget * 2, 4096)
-      : (params.maxTokens ?? 2048);
+      ? Math.min(Math.max(firstTokenBudget * 2, 6144), 12288)
+      : requestedTokens;
 
     const attemptChat = async (tokenBudget: number) => {
       const requestBody: OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming = {
@@ -48,7 +52,7 @@ export class OpenAIProvider implements LLMProvider {
           { role: "user", content: params.userPrompt },
         ],
         response_format: params.responseFormat === "json_object" ? { type: "json_object" } : undefined,
-        temperature: isReasoningModel ? 1 : (params.temperature ?? 0.7),
+        ...(isReasoningModel ? {} : { temperature: params.temperature ?? 0.7 }),
         max_completion_tokens: tokenBudget,
       };
       const response = await this.openai.chat.completions.create(

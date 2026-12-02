@@ -215,6 +215,7 @@ export function DealCardEditorColumn({
         onSaveMemoOnly={onSaveMemoOnly}
         onSkipMemoManual={onSkipMemoManual}
         onFillSample={!selectedMemoOnly ? onFillSample : undefined}
+        showSampleFill={!isAwaitingMemoGeneration && isBlankCard && !selectedMemoOnly}
         onOpenMemoImportModal={onOpenMemoImportModal}
         isGenerating={isGeneratingFromMemo}
         memoSaveStatus={memoSaveStatus}
@@ -249,47 +250,40 @@ export function DealCardEditorColumn({
           key={editorTargetId || "memo-only"}
           card4={effectiveCard4}
           memoText={activeMemoText}
+          onPrivateAddressSave={(addr) => {
+            const cleanAddr = addr.trim();
+            if (!cleanAddr) return;
+            if ((activeMemoText || "").includes(cleanAddr)) return;
+            const prefix = (activeMemoText || "").trim();
+            onMemoTextChange(prefix ? `${prefix}\n[지번 메모] ${cleanAddr}` : `[지번 메모] ${cleanAddr}`);
+          }}
           onChange={(next) => onCardChange(editorTargetId, next)}
           onFocusUnit={onFocusEditorUnit}
-          headerActionsSlot={
-            !isAwaitingMemoGeneration && (isBlankCard || activeItem) ? (
-              <div
-                data-testid="dealcard-editor-toolbar"
-                className="flex flex-wrap items-center gap-2"
-              >
-                {isBlankCard && (
-                  <button
-                    type="button"
-                    data-testid="dealcard-fill-sample-btn"
-                    onClick={onFillSample}
-                    className="min-h-[44px] px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-[#1D1D1F] border border-slate-300 text-sm font-bold transition cursor-pointer"
-                  >
-                    {TERMS.sampleFill}
-                  </button>
-                )}
-
-                {activeItem && (
-                  <a
-                    href={`/broker/w/im?buildingId=${encodeURIComponent(activeItem.id)}`}
-                    data-testid="dealcard-open-im-link"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={(e) => {
-                      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
-                        return;
-                      }
-                      e.preventDefault();
-                      onOpenImForBuilding(activeItem.id);
-                    }}
-                    className="min-h-[44px] px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-[#1D1D1F] border border-slate-300 text-sm font-bold transition cursor-pointer inline-flex items-center gap-1.5"
-                  >
-                    <span>이 매물로 IM 편집</span>
-                    <ArrowRight className="h-4 w-4 text-[#515154]" aria-hidden="true" />
-                  </a>
-                )}
-              </div>
-            ) : undefined
-          }
         />
+
+        {!isAwaitingMemoGeneration && activeItem && (
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5">
+            <span className="text-sm font-medium text-[#475569]">
+              딜카드 확인이 끝나면 상세 제안서(IM)로 바로 이어갈 수 있습니다.
+            </span>
+            <a
+              href={`/broker/w/im?buildingId=${encodeURIComponent(activeItem.id)}`}
+              data-testid="dealcard-open-im-link"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+                  return;
+                }
+                e.preventDefault();
+                onOpenImForBuilding(activeItem.id);
+              }}
+              className="min-h-[44px] px-3 py-1.5 rounded-md bg-white hover:bg-slate-100 text-[#0F172A] border border-[#CBD5E1] text-sm font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 shrink-0"
+            >
+              <span>이 매물로 IM 편집</span>
+              <ArrowRight className="h-4 w-4 text-[#475569]" aria-hidden="true" />
+            </a>
+          </div>
+        )}
       </div>
     </div>
   );

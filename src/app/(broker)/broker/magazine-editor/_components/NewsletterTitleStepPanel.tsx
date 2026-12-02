@@ -114,6 +114,33 @@ export function NewsletterTitleStepPanel({
       aria-labelledby="newsletter-tab-title"
       className="space-y-4"
     >
+      <div onFocusCapture={() => onNotifyEditorFocus("nl-unit-ai-draft")}>
+        <MagazineQuickDraftCard
+          monthLabel={yearMonthLabel}
+          cadence={cadence}
+          regionFocus={regionFocus}
+          onChangeRegionFocus={onChangeRegionFocus}
+          toneStance={toneStance}
+          onChangeToneStance={onChangeToneStance}
+          onReclusterWithTone={onReclusterWithTone}
+          isReclustering={isAiClustering}
+          preferredRegions={preferredRegions}
+          preferredChannels={preferredChannels}
+          dealTitles={selectedDealTitles}
+          newsTitles={unitIssueTitles}
+          dealSummaries={selectedDealSummaries}
+          newsEvidence={unitIssueEvidence}
+          monthlyStatsSummary={monthlyStatsSummary}
+          currentDraft={{
+            headline,
+            summary,
+            briefingTitle,
+            briefingBody,
+          }}
+          onApplyDraft={onApplyDraft}
+        />
+      </div>
+
       <div
         onFocusCapture={(e) => {
           const target = e.target as HTMLElement | null;
@@ -143,33 +170,6 @@ export function NewsletterTitleStepPanel({
         />
       </div>
 
-      <div onFocusCapture={() => onNotifyEditorFocus("nl-unit-ai-draft")}>
-        <MagazineQuickDraftCard
-          monthLabel={yearMonthLabel}
-          cadence={cadence}
-          regionFocus={regionFocus}
-          onChangeRegionFocus={onChangeRegionFocus}
-          toneStance={toneStance}
-          onChangeToneStance={onChangeToneStance}
-          onReclusterWithTone={onReclusterWithTone}
-          isReclustering={isAiClustering}
-          preferredRegions={preferredRegions}
-          preferredChannels={preferredChannels}
-          dealTitles={selectedDealTitles}
-          newsTitles={unitIssueTitles}
-          dealSummaries={selectedDealSummaries}
-          newsEvidence={unitIssueEvidence}
-          monthlyStatsSummary={monthlyStatsSummary}
-          currentDraft={{
-            headline,
-            summary,
-            briefingTitle,
-            briefingBody,
-          }}
-          onApplyDraft={onApplyDraft}
-        />
-      </div>
-
       <BrokerPreferencesSection
         preferredRegions={preferredRegions}
         preferredChannels={preferredChannels}
@@ -189,7 +189,7 @@ export function NewsletterTitleStepPanel({
           type="button"
           data-testid="next-to-content-btn"
           onClick={onNextToContent}
-          className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-[#1D1D1F] px-5 py-3 text-base font-extrabold text-white transition hover:bg-[#2C2C2E]"
+          className="inline-flex min-h-[48px] items-center gap-2 rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] px-5 py-2.5 text-base font-bold text-white transition cursor-pointer"
         >
           <span>다음: 내용 작성하기</span>
           <ArrowRight className="h-5 w-5" aria-hidden="true" />

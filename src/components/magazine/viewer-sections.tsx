@@ -364,6 +364,8 @@ export function NewsSection({
           id: u.id || `issue-${idx + 1}`,
           tone,
           title: cleanedTitle,
+          subtitle: u.subtitle,
+          bullets: u.bullets,
           brief: cleanedBrief,
           topic,
           channelMeta,
@@ -390,6 +392,8 @@ export function NewsSection({
           id: `news-${idx + 1}`,
           tone,
           title: cleanedTitle,
+          subtitle: undefined as string | undefined,
+          bullets: undefined as string[] | undefined,
           brief: cleanedBrief,
           topic,
           channelMeta,
@@ -409,6 +413,8 @@ export function NewsSection({
             index={i}
             tone={card.tone}
             title={card.title}
+            subtitle={card.subtitle}
+            bullets={card.bullets}
             brief={card.brief}
             size="viewer"
             channelEmoji={card.channelMeta?.emoji}

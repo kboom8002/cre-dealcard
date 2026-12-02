@@ -3,6 +3,11 @@
 import React from "react";
 import { Building2 } from "lucide-react";
 import { AiCommentRecommendButton } from "@/components/broker/studio/AiCommentRecommendButton";
+import {
+  EditorSectionCard,
+  FieldGroupWell,
+} from "@/components/workspace/EditorPrimitives";
+import { WORKBENCH_V4 } from "@/components/workspace/tokens";
 import type { NewsletterToneStance } from "@/domain/magazine/news-channels";
 
 export interface AssignableDealItem {
@@ -37,34 +42,33 @@ export function DealSlotAssigner({
   toneStance = "positive",
 }: DealSlotAssignerProps) {
   return (
-    <section
+    <EditorSectionCard
       data-testid="deal-slot-assigner"
-      aria-label="뉴스레터 추천 매물 고르기"
-      className="rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-2xs space-y-4"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Building2 className="h-5 w-5 text-blue-700" aria-hidden="true" />
-          <h3 className="text-base font-extrabold text-slate-900">
-            추천 매물 고르기
-          </h3>
-        </div>
-        <span className="rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-sm font-bold text-blue-900">
+      ariaLabel="뉴스레터 추천 매물 고르기"
+      title={
+        <span className="inline-flex items-center gap-2">
+          <Building2 className="h-4 w-4 text-[#1D4ED8]" aria-hidden="true" />
+          <span>추천 매물 고르기</span>
+        </span>
+      }
+      headerAction={
+        <span className="rounded border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-sm font-bold text-[#1D4ED8]">
           선택됨 {selectedDealIds.length}건
         </span>
-      </div>
-
+      }
+      bodyClassName="p-4 space-y-3"
+    >
       {deals.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center space-y-1">
-          <p className="text-base font-bold text-slate-800">
+        <div className="rounded-lg border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-5 text-center space-y-1">
+          <p className="text-base font-bold text-[#1D1D1F]">
             아직 등록된 매물이 없습니다
           </p>
-          <p className="text-sm font-medium text-slate-600">
+          <p className="text-sm font-medium text-[#515154]">
             매물 카드 작업공간에서 매물을 등록하면 이곳에서 바로 선택해 넣을 수 있습니다.
           </p>
         </div>
       ) : (
-        <ul className="space-y-3">
+        <ul className="space-y-2.5">
           {deals.map((deal) => {
             const isSelected = selectedDealIds.includes(deal.id);
             const currentComment = dealComments[deal.id] ?? "";
@@ -77,10 +81,10 @@ export function DealSlotAssigner({
               <li
                 key={deal.id}
                 data-testid={`deal-slot-item-${deal.id}`}
-                className={`rounded-2xl border p-4 transition-all space-y-3 ${
+                className={`rounded-lg border p-3.5 transition-all space-y-2.5 ${
                   isSelected
-                    ? "border-blue-600 bg-blue-50/40 shadow-2xs"
-                    : "border-slate-200 bg-white hover:bg-slate-50"
+                    ? WORKBENCH_V4.choiceActive
+                    : "border-[#CBD5E1] bg-white hover:bg-[#F8FAFC]"
                 }`}
               >
                 <label
@@ -94,9 +98,9 @@ export function DealSlotAssigner({
                       checked={isSelected}
                       onChange={() => onToggleDeal(deal.id)}
                       aria-label={`${deal.title} 매물 선택`}
-                      className="h-5 w-5 shrink-0 rounded border-slate-300 text-blue-700 focus:ring-blue-600"
+                      className="h-5 w-5 shrink-0 rounded border-[#94A3B8] text-[#1D4ED8] focus:ring-[#1D4ED8]"
                     />
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-md border border-[#CBD5E1] bg-[#F1F5F9]">
                       {deal.photoUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
@@ -106,16 +110,16 @@ export function DealSlotAssigner({
                         />
                       ) : (
                         <Building2
-                          className="h-6 w-6 text-slate-500"
+                          className="h-6 w-6 text-[#515154]"
                           aria-hidden="true"
                         />
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-base font-extrabold text-slate-900">
+                      <p className="break-keep text-[15px] font-bold text-[#1D1D1F]">
                         {deal.title}
                       </p>
-                      <p className="truncate text-sm font-medium text-slate-600">
+                      <p className="break-keep text-sm font-medium text-[#515154]">
                         {deal.address} · 매매가 {deal.price}
                         {deal.yield && deal.yield !== "-" ? ` · 연 수익률 ${deal.yield}` : ""}
                       </p>
@@ -124,10 +128,10 @@ export function DealSlotAssigner({
 
                   <span
                     aria-hidden="true"
-                    className={`shrink-0 inline-flex min-h-[44px] items-center rounded-xl border px-3.5 py-1.5 text-sm font-extrabold transition ${
+                    className={`shrink-0 inline-flex min-h-[44px] items-center rounded-md border px-3 py-1.5 text-sm font-bold transition ${
                       isSelected
-                        ? "border-blue-500 bg-blue-50/90 text-blue-950"
-                        : "border-slate-300 bg-white text-slate-800"
+                        ? "border-[#1E293B] bg-[#1E293B] text-white"
+                        : "border-[#CBD5E1] bg-white text-[#1D1D1F]"
                     }`}
                   >
                     {isSelected ? "✓ 선택됨" : "+ 담기"}
@@ -135,14 +139,10 @@ export function DealSlotAssigner({
                 </label>
 
                 {isSelected && onChangeDealComment && (
-                  <div className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <label
-                        htmlFor={commentInputId}
-                        className="text-sm font-extrabold text-slate-800"
-                      >
-                        이 매물 한 줄 추천글
-                      </label>
+                  <FieldGroupWell
+                    label="이 매물 한 줄 추천글"
+                    htmlFor={commentInputId}
+                    headerAction={
                       <AiCommentRecommendButton
                         currentValue={currentComment}
                         fallbackContext={fallbackSeed}
@@ -150,30 +150,36 @@ export function DealSlotAssigner({
                         dealContext={{
                           title: deal.title,
                           region: deal.areaSignal || deal.address,
-                          posture: deal.assetType,
+                          posture:
+                            (deal as { posture?: string }).posture || deal.assetType,
                           priceBand: deal.priceBand || (deal.price !== "-" ? deal.price : undefined),
                           area: deal.areaLabel,
+                          points: Array.isArray((deal as { points?: string[] }).points)
+                            ? (deal as { points?: string[] }).points
+                            : undefined,
                         }}
                         onChangeValue={(next) => onChangeDealComment(deal.id, next)}
                         label="AI로 추천글 쓰기"
                         ariaLabel={`${deal.title} AI로 추천글 쓰기`}
                       />
-                    </div>
+                    }
+                  >
                     <input
                       id={commentInputId}
                       type="text"
+                      data-v4-input="true"
                       value={currentComment}
                       onChange={(e) => onChangeDealComment(deal.id, e.target.value)}
                       placeholder="예: 역세권 도보 3분 코너 건물로 임차 수요가 꾸준합니다."
-                      className="w-full min-h-[48px] rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base font-medium text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none"
+                      className={`w-full ${WORKBENCH_V4.inputWell}`}
                     />
-                  </div>
+                  </FieldGroupWell>
                 )}
               </li>
             );
           })}
         </ul>
       )}
-    </section>
+    </EditorSectionCard>
   );
 }

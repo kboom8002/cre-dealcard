@@ -857,17 +857,22 @@ export function enforceNominalBulletStyle(rawText: string): string {
       [/전망\s*됩니다$/u, '전망'],
       [/제시\s*됩니다$/u, '제시'],
       [/평가\s*됩니다$/u, '평가'],
+      [/(?:이|가)?\s*없습니다$/u, ' 없음'],
+      [/(?:이|가)?\s*있습니다$/u, ' 보유'],
       [/(?:이|가)?\s*높습니다$/u, ' 우수'],
       [/(?:이|가)?\s*낮습니다$/u, ' 낮음'],
       [/(?:이|가)?\s*많습니다$/u, ' 풍부'],
+      [/(?:이|가)?\s*적습니다$/u, ' 적음'],
+      [/(?:이|가)?\s*좋습니다$/u, ' 우수'],
+      [/(?:이|가)?\s*넓습니다$/u, ' 넓음'],
+      [/(?:이|가)?\s*크지\s*않습니다$/u, ' 부담 적음'],
+      [/(?:이|가)?\s*돋보입니다$/u, ' 우수'],
       [/([가-힣0-9]+)\s*(?:되어|돼)\s*있습니다$/u, '$1 완료'],
       [/할\s*수\s*있습니다$/u, '가능'],
       [/수\s*있습니다$/u, '가능'],
-      [/([가-힣0-9]+)입니다$/u, '$1'],
-      [/([가-힣0-9]+)됩니다$/u, '$1'],
-      [/([가-힣0-9]+)합니다$/u, '$1'],
-      [/습니다$/u, ''],
-      [/ㅂ니다$/u, ''],
+      [/([가-힣0-9]{2,})입니다$/u, '$1'],
+      [/([가-힣0-9]{2,})됩니다$/u, '$1'],
+      [/([가-힣0-9]{2,})합니다$/u, '$1'],
     ];
 
     for (const [re, repl] of rules) {
@@ -988,6 +993,7 @@ export function buildDeterministicImPointsFallback(
         ? `${verifiedTenantNames.slice(0, 2).join('·')} 등 임차 운용`
         : `${regionLabel} 핵심 상권 임차 수요 견고`;
     const activeYield = netYieldPct > 0 ? netYieldPct : grossYieldPct;
+    const isAttractiveYield = activeYield >= 3.0;
 
     rawPoints = [
       {
@@ -996,7 +1002,7 @@ export function buildDeterministicImPointsFallback(
           gfaSqm > 0
             ? `연면적 ${gfaSqm.toLocaleString()}㎡(약 ${gfaPyeong}평) `
             : ''
-        }근생·업무 빌딩으로 상시 배후 유동수요 흡입력 우수`,
+        }근생·업무 빌딩으로 상시 배후 유동수요 탄탄`,
       },
       {
         title: tenantHighlight.slice(0, 26),
@@ -1010,16 +1016,22 @@ export function buildDeterministicImPointsFallback(
       },
       {
         title:
-          activeYield > 0
+          isAttractiveYield
             ? `연 수익률 ${activeYield.toFixed(2)}% · 토지 가치 겸비`
-            : `${zoningLabel} 토지 하방 안정성 확보`,
+            : landPricePerPyeongManwon > 0
+              ? `토지 평당 ${landPricePerPyeongManwon.toLocaleString()}만원 하방 안정성`
+              : `${zoningLabel} 토지 자산가치·가치개선 여력`,
         body: `${
           askingPriceEokText ? `매매 희망가 ${askingPriceEokText}` : '본건 매매 조건'
         }${
           landPricePerPyeongManwon > 0
             ? `(토지 평당 ${landPricePerPyeongManwon.toLocaleString()}만원)`
             : ''
-        } 기준 임대 수익과 중장기 토지 자산가치 보존 동시 기대`,
+        } 기준 ${
+          isAttractiveYield
+            ? '안정적 임대 현금흐름과 중장기 토지 자산가치 보존 동시 기대'
+            : '임대차 재구조화(Re-leasing) 여력 및 중장기 토지 자산가치 보존 기대'
+        }`,
       },
     ];
   }

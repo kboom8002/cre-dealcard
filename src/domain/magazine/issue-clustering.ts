@@ -924,11 +924,21 @@ function normalizeTelegraphicEnding(clause: string, maxBodyChars?: number): stri
   if (/(?:보임|돋보임|선보임)$/.test(clause)) {
     return choose(clause.replace(/임$/, '입니다'), clause.replace(/임$/, '인다'));
   }
-  if (/늘어남$/.test(clause)) {
-    return choose(clause.replace(/남$/, '납니다'), clause.replace(/남$/, '난다'));
+  // "-짐" 명사형 어미("부담이 커짐", "금리가 낮아짐", "격차가 벌어짐" 등)가 "커짐입니다"로 오결합되는 비문 원천 차단
+  if (/(?:커짐|작아짐|높아짐|낮아짐|좁혀짐|벌어짐|이어짐|나아짐|떨어짐|밝혀짐|알려짐|길어짐|짧아짐|무거워짐|가벼워짐|어려워짐|수월해짐|유리해짐|불리해짐|뚜렷해짐|심해짐|붉어짐)$/.test(clause)) {
+    return choose(clause.replace(/짐$/, '졌습니다'), clause.replace(/짐$/, '졌다'));
+  }
+  if (/(?:늘어남|나타남|드러남|생겨남|피어남)$/.test(clause)) {
+    return choose(clause.replace(/남$/, '났습니다'), clause.replace(/남$/, '났다'));
   }
   if (/줄어듦$/.test(clause)) {
-    return choose(clause.replace(/듦$/, '듭니다'), clause.replace(/듦$/, '든다'));
+    return choose(clause.replace(/듦$/, '들었습니다'), clause.replace(/듦$/, '들었다'));
+  }
+  if (/(?:확인\s*후\s*중개|조건\s*확인\s*필요|사전\s*점검\s*필요)$/.test(clause)) {
+    return choose(
+      clause.replace(/확인\s*후\s*중개$/, '사전 조건 확인이 필요합니다').replace(/필요$/, '필요합니다'),
+      clause.replace(/확인\s*후\s*중개$/, '사전 확인이 필요하다').replace(/필요$/, '필요하다'),
+    );
   }
   return null;
 }
@@ -1203,15 +1213,19 @@ export function formatAxiosTwoLineBrief(
     if (!sentences.some((x) => x.replace(/\s+/g, '') === key)) sentences.push(condensed);
   };
 
+  const COACHING_ACTION_SEGMENT_RE =
+    /(?:검토하세요|확인하세요|활용하세요|제안하세요|안내하세요|점검하세요|확인\s*후\s*중개|브리핑에\s*활용|성사율을?\s*높)/;
+
   const segments = raw
     ? raw
         .split('|')
         .map((seg) => seg.replace(INTERNAL_LABEL_RE, '').replace(/\s+/g, ' ').trim())
-        .filter(Boolean)
+        .filter((seg) => seg.length > 0 && !COACHING_ACTION_SEGMENT_RE.test(seg))
     : [];
   for (const seg of segments) {
     for (const s of splitKoreanSentences(seg)) {
       if (sentences.length >= 3) break;
+      if (COACHING_ACTION_SEGMENT_RE.test(s)) continue;
       pushCondensed(s);
     }
   }
@@ -1222,7 +1236,7 @@ export function formatAxiosTwoLineBrief(
       ?.replace(INTERNAL_LABEL_RE, '')
       .trim();
     const first = secRaw ? splitKoreanSentences(secRaw)[0] : undefined;
-    if (first) pushCondensed(first);
+    if (first && !COACHING_ACTION_SEGMENT_RE.test(first)) pushCondensed(first);
   }
 
   if (sentences.length === 0) {
@@ -1248,6 +1262,84 @@ export function formatAxiosTwoLineBrief(
     }
   }
   return joined;
+}
+
+export const AXIOS_SUBTITLE_MAX_CHARS = 32;
+export const AXIOS_BULLET_MAX_CHARS = 46;
+
+const PREACHY_BULLET_RE =
+  /(?:검토하세요|확인하세요|활용하세요|제안하세요|안내하세요|확인\s*후\s*중개|점검\s*권장|살필\s*시점|브리핑에\s*활용)/;
+
+/**
+ * 저널리즘 이슈 카드용 1줄 핵심 부제(10~32자, 말줄임표 없음, 명사형 압축) 정제기.
+ * 예: "기준금리 3.25%, 올해 세 번째 인상" / "강남 소형 오피스 공실률 2.6% 기록"
+ */
+export function formatAxiosIssueSubtitle(raw: unknown, title?: string, maxChars = AXIOS_SUBTITLE_MAX_CHARS): string {
+  if (typeof raw !== 'string' || !raw.trim()) return '';
+  const cleaned = formatSingleLineTitle(
+    raw
+      .replace(INTERNAL_LABEL_RE, '')
+      .split('|')[0]
+      ?.replace(/(?:했습니다|됐습니다|되었습니다|나타났습니다|밝혔습니다|전망입니다|분석입니다|진단했습니다|있습니다)\.?$/, '') ?? '',
+    maxChars,
+  );
+  if (!cleaned || charLength(cleaned) < 6) return '';
+  const norm = (s: string) => s.replace(/[\s,·.'"`]/g, '');
+  if (title && norm(cleaned) === norm(title)) return '';
+  return cleaned;
+}
+
+/**
+ * 저널리즘 이슈 카드용 핵심 팩트 불릿(최대 3줄, 각 46자 이내, 훈계·설교 배제) 추출·정제기.
+ */
+export function formatAxiosIssueBullets(
+  rawBulletsOrSummary: unknown,
+  opts: { secondarySummary?: string; title?: string; maxBullets?: number } = {},
+): string[] {
+  const maxBullets = opts.maxBullets ?? 3;
+  const normKey = (s: string) => s.replace(/[\s,·.'"`]/g, '').replace(/(?:입니다|합니다|됩니다|있습니다|했다|됐다)$/, '');
+  const titleNorm = normKey(opts.title ?? '');
+  const out: string[] = [];
+  const seen = new Set<string>();
+
+  const pushFactBullet = (rawLine: string) => {
+    if (out.length >= maxBullets) return;
+    const stripped = decodeBasicEntities(rawLine)
+      .replace(/^[•·\-*▪▸\d.)]+\s*/, '')
+      .replace(INTERNAL_LABEL_RE, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!stripped || PREACHY_BULLET_RE.test(stripped)) return;
+    const concise = nominalizeBriefingClause(stripped);
+    const fitted = compressKoreanTitle(stripWrappingQuotes(concise), AXIOS_BULLET_MAX_CHARS);
+    if (!fitted || charLength(fitted) < 8) return;
+    const k = normKey(fitted);
+    if (!k || k === titleNorm || seen.has(k)) return;
+    seen.add(k);
+    out.push(fitted);
+  };
+
+  if (Array.isArray(rawBulletsOrSummary)) {
+    for (const item of rawBulletsOrSummary) {
+      if (typeof item === 'string') pushFactBullet(item);
+    }
+    return out;
+  }
+
+  if (typeof rawBulletsOrSummary === 'string' && rawBulletsOrSummary.trim()) {
+    const parts = rawBulletsOrSummary
+      .split(/\||\n/)
+      .flatMap((seg) => splitKoreanSentences(seg));
+    for (const part of parts) {
+      pushFactBullet(part);
+    }
+  }
+  if (opts.secondarySummary && out.length < maxBullets) {
+    for (const part of splitKoreanSentences(opts.secondarySummary.split('|')[0] ?? '')) {
+      pushFactBullet(part);
+    }
+  }
+  return out;
 }
 
 /**
@@ -1333,7 +1425,9 @@ export function clusterArticlesIntoFiveIssues(
     const text = `${item.title ?? ''} ${item.summary ?? ''}`;
     let score = typeof item.importance_score === 'number' ? item.importance_score : 6;
 
-    if (isUserProvided) score += 10;
+    // 실수집 기사(external_news / 실시간 RSS)를 정적 큐레이션 폴백보다 압도적으로 우선 배치
+    if (isUserProvided && !/^curated-/i.test(id)) score += 25;
+    else score -= 12;
     if (preferredIdSet.has(id)) score += 100;
     if (preferredChannelSet.has(ch)) score += 15;
 
@@ -1469,23 +1563,9 @@ export function clusterArticlesIntoFiveIssues(
       usedIds.add(String(primary.id ?? primary.title));
 
       const related: NewsPoolItem[] = [];
-      // 1) 전 채널에서 동일 사건 중복 보도 자동 병합 (복수 출처 표기 + 5선 다양성 확보)
+      // 1카드 = 1단일 핵심 뉴스 이벤트 원칙: 동일 사건 중복 보도(areArticlesSameEvent)만 병합하고
+      // 서로 다른 사건의 기사를 단지 같은 광역 topic이라는 이유로 뒤섞지 않는다.
       collectSameEventArticles(primary, related);
-
-      // 2) 후보 기사가 충분할 때만 동일 토픽 보조 기사를 추가 병합
-      const canMergeRelated =
-        totalPreferredCandidates - usedIds.size >= ISSUE_CARD_COUNT - clusters.length;
-      if (canMergeRelated && related.length < 2) {
-        for (let i = 1; i < list.length && related.length < 2; i++) {
-          const cand = list[i];
-          const candKey = String(cand.id ?? cand.title);
-          if (usedIds.has(candKey)) continue;
-          if (cand.topic && cand.topic === primary.topic) {
-            related.push(cand);
-            usedIds.add(candKey);
-          }
-        }
-      }
 
       clusters.push({ primary, related, channel: ch });
       addedInPass = true;
@@ -1524,7 +1604,7 @@ export function clusterArticlesIntoFiveIssues(
     );
   }
 
-  // 3. 각 클러스터를 AXIOS 카드뉴스형 2줄 헤드라인 + 2줄 부제 브리프 + 포스트잇 5톤으로 변환
+  // 3. 각 클러스터를 저널리즘 2단 헤드라인 + 1줄 부제 + 핵심 팩트 불릿 + 호환 브리프 + 포스트잇 5톤으로 변환
   return clusters.slice(0, ISSUE_CARD_COUNT).map((cluster, idx) => {
     const { primary, related, channel } = cluster;
     const memoTone = POST_IT_TONES[idx % POST_IT_TONES.length];
@@ -1535,6 +1615,19 @@ export function clusterArticlesIntoFiveIssues(
       secondarySummary: related[0]?.cardBrief || related[0]?.summary,
       title,
       channel,
+    });
+    const numericEv = extractArticleNumericEvidence({
+      title: primary.title,
+      summary: primary.summary,
+    });
+    const subtitle = formatAxiosIssueSubtitle(
+      numericEv.length >= 2 ? `${numericEv[0]}, ${numericEv[1]}` : primary.summary || brief,
+      title,
+    );
+    const bullets = formatAxiosIssueBullets(primary.summary || primary.cardBrief, {
+      secondarySummary: related[0]?.summary,
+      title,
+      maxBullets: 3,
     });
 
     const rawSources = [primary.source, ...related.map((r) => r.source)]
@@ -1550,6 +1643,8 @@ export function clusterArticlesIntoFiveIssues(
     return {
       id: String(primary.id ?? `issue-${idx + 1}`),
       title,
+      ...(subtitle ? { subtitle } : {}),
+      ...(bullets.length > 0 ? { bullets } : {}),
       brief,
       memoTone,
       channel,
@@ -1593,6 +1688,13 @@ export function resolveUnitIssuesFromData(
         channel: typeof r.channel === 'string' ? r.channel : '',
       });
       const brief = formatAxiosTwoLineBrief(r.brief ?? r.summary, { title, channel });
+      const subtitle =
+        typeof r.subtitle === 'string' && r.subtitle.trim()
+          ? formatAxiosIssueSubtitle(r.subtitle, title)
+          : undefined;
+      const bullets = Array.isArray(r.bullets)
+        ? formatAxiosIssueBullets(r.bullets, { title, maxBullets: 3 })
+        : undefined;
       const toneRaw = typeof r.memoTone === 'string' ? r.memoTone : '';
       const memoTone: PostItTone = (POST_IT_TONES as readonly string[]).includes(toneRaw)
         ? (toneRaw as PostItTone)
@@ -1608,6 +1710,8 @@ export function resolveUnitIssuesFromData(
       valid.push({
         id: typeof r.id === 'string' && r.id.trim() ? r.id.trim() : `issue-${valid.length + 1}`,
         title,
+        ...(subtitle ? { subtitle } : {}),
+        ...(bullets && bullets.length > 0 ? { bullets } : {}),
         brief,
         memoTone,
         channel,

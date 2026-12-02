@@ -163,54 +163,60 @@ export function EditionListSidebar({
       bodyLabel={isRawEmpty ? undefined : <>지난 뉴스레터 {visibleEditions.length}건</>}
       controls={
         <>
-          <button
-            type="button"
-            data-testid="new-newsletter-btn"
-            onClick={onStartNewThisMonth}
-            className="w-full min-h-[48px] rounded-xl bg-blue-700 px-4 py-2.5 text-base font-extrabold text-white shadow-xs transition hover:bg-blue-800 flex items-center justify-center gap-2"
+          <div
+            data-testid="edition-cadence-create-well"
+            className="space-y-2.5 rounded-md border border-[#CBD5E1] bg-[#F8FAFC] p-2.5"
           >
-            <FilePlus2 className="h-5 w-5" aria-hidden="true" />
-            <span>{cadenceMeta.newButtonLabel}</span>
-          </button>
-          <h2
-            data-testid="current-issue-label"
-            className="truncate px-1 text-sm font-bold text-slate-600"
-          >
-            {yearMonthLabel} 뉴스레터
-          </h2>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="shrink-0 whitespace-nowrap text-sm font-bold text-slate-700">
-              발행 주기
-            </span>
-            <div
-              role="radiogroup"
-              aria-label="뉴스레터 발행 주기 선택"
-              data-testid="quickstart-cadence-selector"
-              className="grid min-w-[180px] flex-1 grid-cols-3 gap-1 rounded-xl border border-slate-200 bg-slate-50 p-0.5"
-            >
-              {NEWSLETTER_CADENCES.map((key) => {
-                const meta = NEWSLETTER_CADENCE_META[key];
-                const selected = cadence === key;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    data-testid={`quickstart-cadence-${key}`}
-                    onClick={() => onChangeCadence(key)}
-                    className={`min-h-[44px] rounded-lg px-2 py-1.5 text-sm font-extrabold whitespace-nowrap transition ${
-                      selected
-                        ? "border border-blue-500 bg-blue-50/90 text-blue-950 shadow-2xs"
-                        : "border border-transparent bg-transparent text-slate-700 hover:bg-white"
-                    }`}
-                  >
-                    {meta.label}
-                  </button>
-                );
-              })}
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <span className="shrink-0 whitespace-nowrap text-sm font-semibold text-[#334155]">
+                발행 주기
+              </span>
+              <div
+                role="radiogroup"
+                aria-label="뉴스레터 발행 주기 선택"
+                data-testid="quickstart-cadence-selector"
+                className="grid min-w-0 flex-1 grid-cols-3 gap-0.5 ios-segmented-track rounded-md border border-[#CBD5E1] bg-slate-100 p-[3px]"
+              >
+                {NEWSLETTER_CADENCES.map((key) => {
+                  const meta = NEWSLETTER_CADENCE_META[key];
+                  const selected = cadence === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      data-testid={`quickstart-cadence-${key}`}
+                      onClick={() => onChangeCadence(key)}
+                      className={`min-h-[44px] rounded px-2 py-1 text-sm font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                        selected
+                          ? "ios-segmented-pill bg-white text-[#0F172A] shadow-2xs"
+                          : "border border-transparent bg-transparent text-[#475569] hover:text-[#0F172A]"
+                      }`}
+                    >
+                      {meta.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
+
+            <h2
+              data-testid="current-issue-label"
+              className="truncate px-0.5 text-sm font-semibold text-[#475569]"
+            >
+              {yearMonthLabel} 뉴스레터
+            </h2>
+
+            <button
+              type="button"
+              data-testid="new-newsletter-btn"
+              onClick={onStartNewThisMonth}
+              className="w-full min-h-[48px] rounded-md bg-[#1E293B] px-4 py-2.5 text-base font-bold text-white shadow-2xs transition-colors hover:bg-[#1D1D1F] flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <FilePlus2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{cadenceMeta.newButtonLabel}</span>
+            </button>
           </div>
 
           <div
@@ -220,7 +226,7 @@ export function EditionListSidebar({
           >
             <div className="relative">
               <Search
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400"
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500"
                 aria-hidden="true"
               />
               <input
@@ -230,7 +236,7 @@ export function EditionListSidebar({
                 placeholder="제목 또는 날짜 검색..."
                 aria-label="이전 호 제목 또는 날짜 검색"
                 data-testid="edition-search-input"
-                className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white pl-9 pr-3 py-1.5 text-base font-semibold text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none"
+                className="w-full min-h-[44px] rounded-md border border-[#94A3B8] bg-white pl-9 pr-3 py-1.5 text-base font-medium text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/20 focus:outline-none transition-colors"
               />
             </div>
 
@@ -241,11 +247,11 @@ export function EditionListSidebar({
               filterPanel={
                 <>
                   <div className="space-y-1">
-                    <p className="px-0.5 text-sm font-bold text-slate-600">상태</p>
+                    <p className="px-0.5 text-sm font-semibold text-[#334155]">상태</p>
                     <div
                       role="group"
                       aria-label="발행 상태별 보기"
-                      className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1"
+                      className="grid grid-cols-3 gap-0.5 ios-segmented-track rounded-md bg-slate-100 p-[3px]"
                     >
                       {(
                         [
@@ -260,10 +266,10 @@ export function EditionListSidebar({
                           data-testid={`edition-status-filter-${st.key}`}
                           aria-pressed={editionStatusFilter === st.key}
                           onClick={() => onChangeEditionStatusFilter(st.key)}
-                          className={`min-h-[44px] rounded-lg px-2 py-1 text-sm font-bold transition ${
+                          className={`min-h-[44px] rounded px-2 py-1 text-sm font-bold transition-colors cursor-pointer ${
                             editionStatusFilter === st.key
-                              ? "bg-white text-slate-900 shadow-2xs"
-                              : "text-slate-600 hover:text-slate-900"
+                              ? "ios-segmented-pill bg-white text-[#0F172A] shadow-2xs"
+                              : "text-[#475569] hover:text-[#0F172A]"
                           }`}
                         >
                           {st.label}
@@ -273,7 +279,7 @@ export function EditionListSidebar({
                   </div>
 
                   <div className="space-y-1">
-                    <p className="px-0.5 text-sm font-bold text-slate-600">주기</p>
+                    <p className="px-0.5 text-sm font-semibold text-[#334155]">주기</p>
                     <div
                       role="tablist"
                       aria-label="이전 호 주기별 보기"
@@ -288,12 +294,11 @@ export function EditionListSidebar({
                             role="tab"
                             aria-selected={activeFilter}
                             data-testid={`edition-filter-${tab.key}`}
-                            data-active-pill={activeFilter ? "true" : undefined}
                             onClick={() => onChangeEditionCadenceFilter(tab.key)}
-                            className={`min-h-[44px] rounded-lg border px-2.5 py-1 text-sm font-bold transition ${
+                            className={`min-h-[44px] rounded-md border px-2.5 py-1 text-sm font-bold transition-colors cursor-pointer ${
                               activeFilter
-                                ? "border-blue-500 bg-blue-50/90 text-blue-950"
-                                : "border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200"
+                                ? "border-[#1D4ED8] bg-blue-50 text-[#1D4ED8]"
+                                : "border-[#CBD5E1] bg-white text-[#334155] hover:bg-slate-50"
                             }`}
                           >
                             {tab.label}
@@ -374,36 +379,51 @@ export function EditionListSidebar({
                         onSelectExistingEdition(ed);
                       }
                     }}
-                    className={`w-full min-h-[48px] rounded-xl border p-3 text-left transition flex items-start gap-3 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+                    className={`group relative w-full min-h-[68px] rounded-lg border p-3 pl-4 text-left transition-colors flex items-start gap-3 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] ${
                       isCurrent
-                        ? "border-blue-600 bg-blue-50/70 text-slate-900"
-                        : "border-slate-200 bg-white text-slate-800 hover:bg-slate-50"
+                        ? "border-[#1D4ED8] bg-blue-50/50 text-[#0F172A]"
+                        : "border-[#E2E8F0] bg-white text-[#0F172A] hover:border-[#CBD5E1] hover:bg-[#F8FAFC]"
                     }`}
                   >
+                    {isCurrent && (
+                      <span aria-hidden="true" className="absolute inset-y-2 left-0 w-[3px] bg-[#1D4ED8]" />
+                    )}
                     <ListThumbnail
                       fallbackText={edCadenceLabel}
                       alt={`${editionDisplayTitle(ed)} 표지`}
                     />
                     <div className="min-w-0 flex-1 space-y-2">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-base font-bold text-slate-900 truncate">
+                        <span className="text-base font-bold text-[#0F172A] truncate">
                           {editionDisplayTitle(ed)}
                         </span>
-                        <span className="shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-sm font-bold text-slate-700">
+                        <span
+                          className={`shrink-0 rounded border px-2 py-0.5 text-sm font-semibold ${
+                            ed.status === "published"
+                              ? "border-emerald-200 bg-emerald-50 text-[#047857]"
+                              : "border-[#CBD5E1] bg-slate-100 text-[#475569]"
+                          }`}
+                        >
                           {ed.status === "published" ? "발행됨" : "작성 중"}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-sm font-medium text-slate-600 truncate">
+                      <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#E2E8F0]">
+                        <p className="text-sm font-medium text-[#475569] truncate">
                           <span
                             data-testid={`edition-cadence-badge-${ed.id}`}
-                            className="mr-1 rounded bg-blue-50 px-1.5 py-0.5 text-sm font-extrabold text-blue-800"
+                            className="mr-1.5 rounded border border-[#CBD5E1] bg-[#F8FAFC] px-1.5 py-0.5 text-sm font-bold text-[#334155]"
                           >
                             {edCadenceLabel}
                           </span>
                           {ed.slug} · 추천 매물 {ed.dealCount}건
                         </p>
-                        <div className="flex items-center gap-0.5 shrink-0">
+                        <div
+                          className={`flex items-center gap-0.5 shrink-0 transition-opacity ${
+                            isCurrent
+                              ? "opacity-100"
+                              : "opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+                          }`}
+                        >
                           <RowIconActionButton
                             testId={`edition-duplicate-btn-${ed.id}`}
                             label={`${ed.title || ed.slug} 복제`}

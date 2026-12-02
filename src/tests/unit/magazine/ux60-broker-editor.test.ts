@@ -736,7 +736,7 @@ describe('Track 2 회귀 검증 (P0-1, P0-2, P1-5, P1-9)', () => {
     expect(editorSrc).toContain('syncUrlParams(saved.savedEditionId ?? editionId, cadence, { nextStep: "send" })');
     expect(editorSrc).toContain('patchEditionRegionFocusRequest');
     expect(editorSrc).toContain('syncServerRegionFocusMap');
-    expect(editorSrc).toContain('{activeStep !== "history" && (');
+    expect(editorSrc).not.toContain('magazine-insights-open-btn');
   });
 
   it('P1-9: hydrateMonthlyChartsFromDbRows JS 폴백도 N >= 3 미만 월의 평당가 중앙값을 표본 부족으로 억제한다', () => {

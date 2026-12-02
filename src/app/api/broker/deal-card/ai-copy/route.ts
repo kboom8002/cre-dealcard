@@ -16,6 +16,8 @@ import { safeParseAIResponse } from '@/ai/utils/ai-response-parser';
 import {
   buildDealCardCopyPrompt,
   buildDealCardCopyRepairPrompt,
+  isDisqualifiedDealCardStrength,
+  rewriteDealCardBlindPlaceholders,
   type DealCardCopyMode,
 } from '@/ai/prompts/broker-deal-card';
 import {
@@ -29,6 +31,8 @@ import {
   stripSubjectiveNumericSpin,
   validateBlindPoints,
 } from '@/lib/deal-card/blind-guard';
+import { parseKoreanPriceKrw } from '@/lib/deal-card/price-band';
+import { enrichDealCardPublicFacts } from '@/lib/deal-card/public-fact-enricher';
 import { getMarketDefaults } from '@/domain/ontology/market-data-provider';
 import { getCapRateBenchmark } from '@/domain/ontology/market-defaults';
 import {
@@ -151,28 +155,85 @@ export async function POST(req: NextRequest) {
   try {
     const input = parsed.data;
     const defaults = await getMarketDefaults().catch(() => null);
-    const regionText = String(input.region || '');
+
+    // 지번·도로명이 비공개 조회 문자열로 전달된 경우 공공데이터(건축물대장·토지·공시지가·역세권) 실시간 보강
+    const inferredAskKrw = input.priceBand ? parseKoreanPriceKrw(input.priceBand) ?? undefined : undefined;
+    const publicEnrichment = input.privateAddressQuery
+      ? await enrichDealCardPublicFacts({
+          addressQuery: input.privateAddressQuery,
+          askingPriceKrw: inferredAskKrw,
+          hintUse: input.use,
+          timeoutMs: 4500,
+        }).catch(() => null)
+      : null;
+
+    const effectiveRegion =
+      input.region?.trim() || publicEnrichment?.facts.regionDongLabel || '';
+    const effectiveUse =
+      input.use?.trim() || publicEnrichment?.facts.mainUseLabel || '';
+
+    const regionText = String(effectiveRegion || '');
     const sigunguBench =
       defaults?.capRateBenchmarks
         ? Object.entries(defaults.capRateBenchmarks).find(([k]) => regionText.includes(k))?.[1]
         : getCapRateBenchmark(regionText);
 
-    const sanitizedFacts = input.facts
-      ? {
-          ...input.facts,
-          ...(sigunguBench && Number.isFinite(sigunguBench)
-            ? { regionalBenchmarkYieldPct: sigunguBench }
-            : {}),
-          ...(input.facts.memoSummary
-            ? {
-                memoSummary:
-                  cleanBlindPoints([input.facts.memoSummary])[0]?.trim() || "",
-              }
-            : {}),
-        }
-      : sigunguBench && Number.isFinite(sigunguBench)
-      ? { regionalBenchmarkYieldPct: sigunguBench }
-      : undefined;
+    const mergedRawFacts = {
+      ...(publicEnrichment?.facts
+        ? {
+            ...(publicEnrichment.facts.zoning ? { zoning: publicEnrichment.facts.zoning } : {}),
+            ...(publicEnrichment.facts.landPyeong ? { landPyeong: publicEnrichment.facts.landPyeong } : {}),
+            ...(publicEnrichment.facts.gfaPyeong ? { gfaPyeong: publicEnrichment.facts.gfaPyeong } : {}),
+            ...(publicEnrichment.facts.completionYear
+              ? { completionYear: publicEnrichment.facts.completionYear }
+              : {}),
+            ...(publicEnrichment.facts.hasElevator ? { hasElevator: true } : {}),
+            ...(publicEnrichment.facts.parkingCount
+              ? { parkingCount: publicEnrichment.facts.parkingCount }
+              : {}),
+            ...(publicEnrichment.facts.parkingType
+              ? { parkingType: publicEnrichment.facts.parkingType }
+              : {}),
+            ...(publicEnrichment.facts.subwayWalkMinutes
+              ? { subwayWalkMinutes: publicEnrichment.facts.subwayWalkMinutes }
+              : {}),
+            ...(publicEnrichment.facts.stationCountNearby
+              ? { stationCountNearby: publicEnrichment.facts.stationCountNearby }
+              : {}),
+            ...(publicEnrichment.facts.roadContact
+              ? { roadContact: publicEnrichment.facts.roadContact }
+              : {}),
+            ...(publicEnrichment.facts.landShape ? { landShape: publicEnrichment.facts.landShape } : {}),
+            ...(publicEnrichment.facts.officialLandCoveragePct
+              ? { officialLandCoveragePct: publicEnrichment.facts.officialLandCoveragePct }
+              : {}),
+          }
+        : {}),
+      ...(input.facts ?? {}),
+    };
+
+    const hasCompetitiveYield =
+      typeof mergedRawFacts.yieldPct === 'number' &&
+      mergedRawFacts.yieldPct >= 3.5 &&
+      sigunguBench !== undefined &&
+      Number.isFinite(sigunguBench) &&
+      mergedRawFacts.yieldPct > sigunguBench;
+
+    const sanitizedFacts =
+      Object.keys(mergedRawFacts).length > 0 || hasCompetitiveYield
+        ? {
+            ...mergedRawFacts,
+            ...(hasCompetitiveYield ? { regionalBenchmarkYieldPct: sigunguBench } : {}),
+            ...(mergedRawFacts.memoSummary
+              ? {
+                  memoSummary:
+                    rewriteDealCardBlindPlaceholders(
+                      cleanBlindPoints([mergedRawFacts.memoSummary])[0]?.trim() || '',
+                    ),
+                }
+              : {}),
+          }
+        : undefined;
     const postureInfo = POSTURE_LABELS[input.posture];
     const avoidList = Array.from(
       new Set(
@@ -188,8 +249,8 @@ export async function POST(req: NextRequest) {
       mode: input.mode,
       postureTitle: postureInfo.title,
       postureSubtitle: postureInfo.subtitle,
-      region: input.region,
-      use: input.use,
+      region: effectiveRegion,
+      use: effectiveUse,
       area: input.area,
       priceBand: input.priceBand,
       currentHeadline: input.currentHeadline,
@@ -219,24 +280,34 @@ export async function POST(req: NextRequest) {
       warnings.add(WARN_FALLBACK);
     }
 
-    /** 결정적 후처리: 근거 → 블라인드 → (제목) 칩 중복 → 18자 교정 → 엄격 검증. 실패 시 '' */
+    /** 결정적 후처리: 근거 → 블라인드 → 비장점/미검증 스펙 차단 → (제목) 칩 중복 → 22자 교정 → 엄격 검증 */
     const finalizeLine = (rawLine: string | undefined, isHeadline: boolean): string => {
       const text = String(rawLine ?? '').trim();
       if (!text) return '';
       const { cleaned, stripped } = stripUngroundedNumbers(text, prompt.factContext);
       if (stripped.length > 0) warnings.add(WARN_NUMBERS);
-      let line = humanizeSeniorBrokerTone(cleanBlindPoints([cleaned || ''])[0] || '');
+      let line = humanizeSeniorBrokerTone(
+        rewriteDealCardBlindPlaceholders(cleanBlindPoints([cleaned || ''])[0] || ''),
+      );
       line = stripSubjectiveNumericSpin(line);
-      if (isHeadline) line = stripChipRepetition(line, { region: input.region, use: input.use });
+      if (isHeadline) line = stripChipRepetition(line, { region: effectiveRegion, use: effectiveUse });
       const repaired = repairDealCardLine(line);
       if (repaired !== line.trim()) warnings.add(WARN_REPAIRED);
       const blind = validateBlindPoints([repaired]);
-      const safe = blind.isValid ? repaired : repairDealCardLine(blind.cleanedPoints[0] || '');
-      return isCompleteDealCardLine(safe) ? safe : '';
+      const safe = rewriteDealCardBlindPlaceholders(
+        blind.isValid ? repaired : repairDealCardLine(blind.cleanedPoints[0] || ''),
+      );
+      if (!isCompleteDealCardLine(safe)) return '';
+      if (!isHeadline && isDisqualifiedDealCardStrength(safe, prompt.factContext)) {
+        return '';
+      }
+      return safe;
     };
 
     const currentRepaired = repairDealCardPoints(
-      (input.currentPoints || []).map((p) => stripUngroundedNumbers(p, prompt.factContext).cleaned),
+      (input.currentPoints || [])
+        .map((p) => stripUngroundedNumbers(p, prompt.factContext).cleaned)
+        .filter((p) => !isDisqualifiedDealCardStrength(p, prompt.factContext)),
     );
     const result: DealCardAiCopyResponse['result'] = {};
 
@@ -269,10 +340,14 @@ export async function POST(req: NextRequest) {
         pushCandidate(alt, undefined, false);
       }
 
-      // 2. FactBook 기반 결정적 후보 & 현장 태그 보충 (최소 6개 보장)
+      // 2. 공공데이터 실조회 검증 후보 + FactBook 기반 결정적 후보 보충
+      for (const pubCand of publicEnrichment?.verifiedCandidates ?? []) {
+        pushCandidate(pubCand.text, pubCand.axis, candidatePool.length < 3);
+      }
+
       const f = sanitizedFacts;
       const factDerivedRaw: Array<{ text: string; axis: DealCardPointAxis }> = [];
-      if (f && 'yieldPct' in f && typeof f.yieldPct === 'number') {
+      if (f && 'yieldPct' in f && typeof f.yieldPct === 'number' && f.yieldPct >= 3.5) {
         const bench =
           'regionalBenchmarkYieldPct' in f && typeof f.regionalBenchmarkYieldPct === 'number'
             ? f.regionalBenchmarkYieldPct
@@ -292,12 +367,18 @@ export async function POST(req: NextRequest) {
         factDerivedRaw.push({ text: `1층 ${f.anchorCategory} 입점`, axis: 'tenant' });
       }
       if (f && 'subwayWalkMinutes' in f && typeof f.subwayWalkMinutes === 'number') {
-        factDerivedRaw.push({ text: `역 도보 ${f.subwayWalkMinutes}분 초역세권`, axis: 'location' });
+        factDerivedRaw.push({
+          text:
+            f.subwayWalkMinutes <= 4
+              ? `역 도보 ${f.subwayWalkMinutes}분 초역세권`
+              : `역 도보 ${f.subwayWalkMinutes}분 역세권`,
+          axis: 'location',
+        });
       }
       if (f?.roadContact) {
         factDerivedRaw.push({ text: `${f.roadContact} 가시성 우수`, axis: 'scarcity' });
       }
-      if (f && 'parkingCount' in f && typeof f.parkingCount === 'number') {
+      if (f && 'parkingCount' in f && typeof f.parkingCount === 'number' && f.parkingCount >= 2) {
         const pType = 'parkingType' in f && f.parkingType ? `${f.parkingType} ` : '';
         factDerivedRaw.push({ text: `${pType}주차 ${f.parkingCount}대 확보`, axis: 'building' });
       }
@@ -306,19 +387,48 @@ export async function POST(req: NextRequest) {
       }
       if (f && 'remodelingYear' in f && typeof f.remodelingYear === 'number') {
         factDerivedRaw.push({ text: `${f.remodelingYear}년 올리모델링 완료`, axis: 'building' });
-      } else if (f?.completionYear) {
-        factDerivedRaw.push({ text: `${f.completionYear}년 준공 양호 상태`, axis: 'building' });
+      } else if (f?.completionYear && new Date().getFullYear() - f.completionYear <= 10) {
+        factDerivedRaw.push({ text: `${f.completionYear}년 준공 컨디션 양호`, axis: 'building' });
       }
       if (f && 'farPotential' in f && typeof f.farPotential === 'string') {
         factDerivedRaw.push({ text: `${f.farPotential}·개발 여력`, axis: 'value' });
       }
+      if (f && 'zoning' in f && typeof f.zoning === 'string') {
+        const shortZ = f.zoning.replace(/^제/, '').replace(/지역$/, '');
+        factDerivedRaw.push({ text: `${shortZ} 토지 활용 유리`, axis: 'value' });
+      }
 
-      const postureTags = getFieldStrengthTagsForPosture(input.posture, f?.memoSummary).map((tag) => ({
-        text: tag.label,
-        axis: inferAxisFromText(tag.label, 0),
-      }));
+      // 미검증 물리 스펙(통창·석재·승강기·주차)을 허위로 채우지 않는 포스처별 안전 현장 문구만 후보 보충에 사용
+      const safePostureFallbacks: Record<string, Array<{ text: string; axis: DealCardPointAxis }>> = {
+        income: [
+          { text: '배후 상권 임차 수요 탄탄', axis: 'location' },
+          { text: '공실 부담 적은 근생 입지', axis: 'tenant' },
+          { text: '안정적 월세 현금흐름 구조', axis: 'yield' },
+          { text: '상권 동선 접면 가시성 확보', axis: 'scarcity' },
+          { text: '중장기 토지 자산가치 탄탄', axis: 'value' },
+          { text: '다층 근생·업종 구성 유리', axis: 'building' },
+        ],
+        owner_occupied: [
+          { text: '단독 사옥 활용 적합한 구조', axis: 'value' },
+          { text: '임직원 출퇴근·방문 동선 편리', axis: 'location' },
+          { text: '입주 시기·명도 조건 협의 가능', axis: 'tenant' },
+          { text: '사옥 간판 노출 가시성 우수', axis: 'scarcity' },
+          { text: '사옥 사용·임대수익 병행 가능', axis: 'yield' },
+          { text: '층별 독립 업무공간 구획 유리', axis: 'building' },
+        ],
+        value_add: [
+          { text: '신축·리모델링 가치개선 유망', axis: 'value' },
+          { text: '업종 재구성·임대료 개선 여지', axis: 'yield' },
+          { text: '배후 업무·상업 수요 탄탄', axis: 'location' },
+          { text: '전면 가시성 살린 외관 개선 유리', axis: 'scarcity' },
+          { text: '명도 및 사업 일정 협의 가능', axis: 'tenant' },
+          { text: '토지 활용도 높은 알짜 필지', axis: 'building' },
+        ],
+      };
 
-      for (const item of [...factDerivedRaw, ...postureTags]) {
+      const postureSafeList = safePostureFallbacks[input.posture] ?? safePostureFallbacks.income;
+
+      for (const item of [...factDerivedRaw, ...postureSafeList]) {
         if (candidatePool.length >= targetCandidateCount) break;
         pushCandidate(item.text, item.axis, false);
       }
@@ -423,6 +533,26 @@ export async function POST(req: NextRequest) {
       ok: true,
       result,
       source,
+      ...(publicEnrichment?.matched
+        ? {
+            enrichedMeta: {
+              matched: true,
+              sourceBadges: publicEnrichment.sourceBadges,
+              ...(publicEnrichment.facts.regionDongLabel
+                ? { regionDongLabel: publicEnrichment.facts.regionDongLabel }
+                : {}),
+              ...(publicEnrichment.facts.mainUseLabel
+                ? { mainUseLabel: publicEnrichment.facts.mainUseLabel }
+                : {}),
+              ...(publicEnrichment.facts.landPyeong
+                ? { landPyeong: publicEnrichment.facts.landPyeong }
+                : {}),
+              ...(publicEnrichment.facts.gfaPyeong
+                ? { gfaPyeong: publicEnrichment.facts.gfaPyeong }
+                : {}),
+            },
+          }
+        : {}),
       ...(warnings.size > 0 ? { warnings: [...warnings] } : {}),
     };
     return NextResponse.json(body);

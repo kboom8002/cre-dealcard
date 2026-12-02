@@ -56,6 +56,27 @@ export const AxiosIssueItemSchema = z.object({
       },
       { message: "이슈 제목이 미완결 서술어·조사·말줄임으로 잘려 있습니다." },
     ),
+  subtitle: z
+    .string()
+    .min(6)
+    .max(36)
+    .refine((val) => !/…|\.\.\./.test(val), {
+      message: "이슈 부제에 말줄임표를 사용할 수 없습니다.",
+    })
+    .optional(),
+  bullets: z
+    .array(
+      z
+        .string()
+        .min(8)
+        .max(52)
+        .refine((val) => !/…|\.\.\./.test(val), {
+          message: "팩트 불릿에 말줄임표를 사용할 수 없습니다.",
+        }),
+    )
+    .min(2)
+    .max(3)
+    .optional(),
   brief: z
     .string()
     .min(28)

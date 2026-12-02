@@ -615,7 +615,11 @@ export function WorkspaceShell({
       }
       setIsPreviewDrawerOpen(true);
     };
-    const handleFocusEditor = () => {
+    const handleFocusEditor = (event: Event) => {
+      const detail = (event as CustomEvent<{ unitId?: string }> | undefined)?.detail;
+      if (detail?.unitId === "ib-unit-history") {
+        return;
+      }
       if (typeof window !== "undefined" && window.innerWidth < 1024) {
         handleSelectTab("editor");
       }
@@ -740,6 +744,9 @@ export function WorkspaceShell({
   useEffect(() => {
     const handleFocusEditor = (evt: Event) => {
       const detail = (evt as CustomEvent<{ unitId?: string; label?: string }>).detail;
+      if (detail?.unitId === "ib-unit-history") {
+        return;
+      }
       setIsPreviewDrawerOpen(false);
       if (mobileView !== "editor" || searchParams.get("tab") === "preview") {
         suppressListQueryRef.current = true;
@@ -793,21 +800,21 @@ export function WorkspaceShell({
       <div
         data-testid="workspace-shell"
         data-workspace={workspace}
-        className="flex flex-col h-[100dvh] bg-[#F5F5F7] text-[#1D1D1F] overflow-hidden"
+        className="flex flex-col h-[100dvh] bg-[#F1F5F9] text-[#0F172A] overflow-hidden"
       >
         {/* ── Aria Live Announcement Region ── */}
         <div className="sr-only" role="status" aria-live="polite">
           {ariaAnnouncement || (activeBuildingId && !selectedLabel ? `선택된 매물: ${activeBuildingId}` : "")}
         </div>
 
-        {/* ── Fixed 56px Topbar (Apple iOS Floating Frosted Chrome) ── */}
+        {/* ── Fixed 56px Topbar ── */}
         <header
           data-testid="workspace-topbar"
-          className="h-14 shrink-0 ios-glass-chrome bg-white/75 backdrop-blur-2xl backdrop-saturate-[190%] border-b border-slate-900/[0.075] px-2.5 sm:px-4 flex items-center justify-between gap-1.5 sm:gap-2 z-30 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_4px_20px_-4px_rgba(15,23,42,0.04)]"
+          className="h-14 shrink-0 bg-white border-b border-[#CBD5E1] px-2.5 sm:px-4 flex items-center justify-between gap-1.5 sm:gap-2 z-30 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
         >
           <nav
             aria-label="작업공간 메뉴"
-            className="hidden sm:flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar min-w-0 flex-1 bg-[#767680]/[0.08] p-1 rounded-2xl border border-white/60 shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)] max-w-fit"
+            className="hidden sm:flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar min-w-0 flex-1 bg-slate-100 p-1 rounded-lg border border-[#CBD5E1] max-w-fit"
           >
             {WS_TOPBAR_LINKS.map((link) => {
               const isActive =
@@ -822,7 +829,7 @@ export function WorkspaceShell({
 
               const activeClass =
                 link.id === "home"
-                  ? "bg-[#1D1D1F] text-white shadow-xs"
+                  ? "bg-[#1E293B] text-white shadow-xs"
                   : WORKSPACE_IDENTITY[link.id as WorkspaceServiceId].activePillClass;
 
               return (
@@ -833,10 +840,10 @@ export function WorkspaceShell({
                   data-testid={`workspace-nav-${link.id}`}
                   data-active-pill={isActive ? "true" : undefined}
                   aria-current={isActive ? "page" : undefined}
-                  className={`relative px-2.5 sm:px-3.5 py-1.5 min-h-[44px] rounded-xl text-sm sm:text-base font-semibold flex items-center gap-1 sm:gap-1.5 transition-all whitespace-nowrap shrink-0 ${
+                  className={`relative px-2.5 sm:px-3.5 py-1.5 min-h-[44px] rounded-md text-sm sm:text-base font-semibold flex items-center gap-1 sm:gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
                     isActive
                       ? activeClass
-                      : "text-[#3A3A3C] hover:text-[#1D1D1F] hover:bg-white/60"
+                      : "text-[#334155] hover:text-[#0F172A] hover:bg-white/80"
                   }`}
                 >
                   {link.label}
@@ -854,15 +861,13 @@ export function WorkspaceShell({
             })}
           </nav>
 
-          {/* Right tools / indicators (Translucent Glass Pills — accessible on both <768px mobile & desktop) */}
+          {/* Right tools / indicators */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 ml-auto sm:ml-0">
-            {/* Compact <1280px font-scale cycling button (prevents 768-1279px nav clipping, min-h-[44px]) */}
             <MobileFontScaleButton />
 
-            {/* Desktop >=1280px 1-capsule Font Scale Stepper (가- / 현재 / 가+) */}
             <FontScaleToggle
               variant="stepper"
-              className="hidden xl:inline-flex items-center ios-segmented-track bg-[#767680]/[0.10] p-[3px] rounded-[12px] overflow-hidden border border-white/60 gap-0.5 shrink-0"
+              className="hidden xl:inline-flex items-center ios-segmented-track bg-slate-100 p-[3px] rounded-md overflow-hidden border border-[#CBD5E1] gap-0.5 shrink-0"
             />
 
             <WorkspaceHelpButton workspace={workspace as HelpWorkspaceKey} />
@@ -871,7 +876,7 @@ export function WorkspaceShell({
               href="/broker/profile"
               prefetch={false}
               data-testid="workspace-nav-profile"
-              className="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 min-h-[44px] rounded-xl ios-glass-pill bg-white/78 hover:bg-white/95 border border-slate-900/[0.08] text-[15px] sm:text-base font-semibold text-[#1D1D1F] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_1px_2px_rgba(15,23,42,0.04)] transition-all whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 min-h-[44px] rounded-md bg-white hover:bg-slate-50 border border-[#CBD5E1] text-[15px] sm:text-base font-semibold text-[#0F172A] shadow-2xs transition-colors whitespace-nowrap shrink-0"
             >
               <span>내 프로필</span>
             </Link>
@@ -888,11 +893,11 @@ export function WorkspaceShell({
           } as React.CSSProperties
         }
       >
-        {/* ── Column 1: 목록 (Frosted Sidebar, draggable width, 72px rail collapse on lg+ only) ── */}
+        {/* ── Column 1: 목록 ── */}
         <aside
           data-testid="workspace-col-list"
           data-col-width={isRailCollapsed ? 72 : listColWidth}
-          className={`shrink-0 border-r border-slate-900/[0.075] bg-white/68 backdrop-blur-2xl backdrop-saturate-[180%] flex flex-col ${
+          className={`shrink-0 border-r border-[#CBD5E1] bg-white flex flex-col ${
             activeResizer ? "" : "transition-colors duration-200"
           } z-20 ${
             mobileView !== "list" ? "hidden lg:flex" : "flex w-full pb-16 lg:pb-0"
@@ -902,10 +907,10 @@ export function WorkspaceShell({
               : "lg:w-[var(--ws-list-w)]"
           }`}
         >
-          {/* List Header — mobile (<1024px) always renders listTitle regardless of isRailCollapsed */}
-          <div className="min-h-[56px] border-b border-slate-900/[0.06] px-4 flex items-center justify-between gap-2 shrink-0 bg-white/72 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]">
+          {/* List Header */}
+          <div className="min-h-[52px] border-b border-[#CBD5E1] px-4 flex items-center justify-between gap-2 shrink-0 bg-white">
             <h2
-              className={`text-lg font-bold text-[#1D1D1F] tracking-tight whitespace-nowrap truncate ${
+              className={`text-lg font-bold text-[#0F172A] tracking-tight whitespace-nowrap truncate ${
                 isRailCollapsed ? "lg:hidden" : ""
               }`}
             >
@@ -916,14 +921,13 @@ export function WorkspaceShell({
               onClick={() => setIsRailCollapsed(!isRailCollapsed)}
               data-testid="workspace-rail-toggle"
               aria-label={isRailCollapsed ? "목록 펼치기" : "목록 접기 (레일)"}
-              className="hidden lg:flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl hover:bg-black/[0.05] text-[#3A3A3C] text-base font-semibold transition-colors cursor-pointer ml-auto"
+              className="hidden lg:flex items-center justify-center min-w-[44px] min-h-[44px] rounded-md hover:bg-slate-100 text-[#334155] text-base font-semibold transition-colors cursor-pointer ml-auto"
               title={isRailCollapsed ? "목록 펼치기" : "목록 접기"}
             >
               {isRailCollapsed ? "▶" : "◀"}
             </button>
           </div>
 
-          {/* List Content — rail compact only on lg+ (>=1024px); <1024px always renders full listSlot */}
           {isRailCollapsed && (
             <div
               className="hidden lg:flex flex-1 flex-col items-center py-4 gap-3"
@@ -932,7 +936,7 @@ export function WorkspaceShell({
               <button
                 type="button"
                 onClick={() => setIsRailCollapsed(false)}
-                className="min-w-[48px] min-h-[48px] rounded-xl ios-glass-pill bg-white/85 border border-slate-900/[0.08] text-[#1D1D1F] font-semibold text-base flex items-center justify-center hover:bg-white transition-all cursor-pointer"
+                className="min-w-[48px] min-h-[48px] rounded-md bg-white border border-[#CBD5E1] text-[#0F172A] font-semibold text-base flex items-center justify-center hover:bg-slate-50 transition-colors cursor-pointer"
                 title="목록 펼치기"
                 aria-label="목록 펼치기"
               >
@@ -950,7 +954,7 @@ export function WorkspaceShell({
 
         {renderResizer("left")}
 
-        {/* ── Column 2: 채우기 (Main Studio Canvas, min 420px, flex-1) ── */}
+        {/* ── Column 2: 채우기 ── */}
         <main
           data-testid="workspace-col-editor"
           className={`flex-1 flex flex-col min-w-0 lg:min-w-[420px] bg-transparent overflow-y-auto ${
@@ -962,7 +966,7 @@ export function WorkspaceShell({
           }`}
         >
           {/* Editor Header — aligned on the exact same max-w-4xl horizontal axis as Editor Body */}
-          <div className="min-h-14 py-1.5 border-b border-slate-900/[0.07] px-3 sm:px-5 flex items-center shrink-0 bg-white/78 backdrop-blur-2xl backdrop-saturate-[190%] sticky top-0 z-10 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_2px_12px_-2px_rgba(15,23,42,0.03)]">
+          <div className="min-h-[52px] py-1 border-b border-[#CBD5E1] px-3 sm:px-5 flex items-center shrink-0 bg-white sticky top-0 z-10 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
             <div className="w-full max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 min-w-0">
               <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                 <button
@@ -983,11 +987,11 @@ export function WorkspaceShell({
                     params.set("tab", "list");
                     router.replace(`${pathname}?${params.toString()}`);
                   }}
-                  className="lg:hidden px-2.5 sm:px-3 min-h-[44px] sm:min-h-[48px] rounded-xl ios-glass-pill bg-white/80 border border-slate-900/[0.08] text-sm sm:text-base font-semibold text-[#1D1D1F] hover:bg-white whitespace-nowrap shrink-0 cursor-pointer"
+                  className="lg:hidden px-2.5 sm:px-3 min-h-[44px] sm:min-h-[48px] rounded-md bg-white border border-[#CBD5E1] text-sm sm:text-base font-semibold text-[#0F172A] hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   ‹ 목록
                 </button>
-                <h2 className="text-base sm:text-xl font-bold text-[#1D1D1F] tracking-tight whitespace-nowrap truncate">
+                <h2 className="text-base sm:text-lg font-bold text-[#0F172A] tracking-tight whitespace-nowrap truncate">
                   {editorTitle}
                 </h2>
               </div>
@@ -999,8 +1003,8 @@ export function WorkspaceShell({
                     data-save-state={saveState}
                     role="status"
                     aria-live="polite"
-                    className={`flex items-center gap-1.5 text-sm sm:text-base font-semibold px-2.5 sm:px-3 py-1 border shrink-0 ${
-                      saveState === "conflict" ? "flex-wrap rounded-2xl" : "rounded-full whitespace-nowrap"
+                    className={`flex items-center gap-1.5 text-sm font-semibold px-2.5 py-1 border shrink-0 ${
+                      saveState === "conflict" ? "flex-wrap rounded-md" : "rounded whitespace-nowrap"
                     } ${saveTone}`}
                   >
                     <span className="truncate max-w-[140px] sm:max-w-none">{renderedSaveStatus}</span>
@@ -1010,7 +1014,7 @@ export function WorkspaceShell({
                   onManualSync && (
                     <div
                       aria-hidden="true"
-                      className="invisible pointer-events-none select-none flex items-center gap-1.5 text-sm sm:text-base font-semibold px-2.5 sm:px-3 py-1 rounded-full border whitespace-nowrap shrink-0"
+                      className="invisible pointer-events-none select-none flex items-center gap-1.5 text-sm font-semibold px-2.5 py-1 rounded border whitespace-nowrap shrink-0"
                     >
                       <span>저장됨 · 방금</span>
                     </div>
@@ -1033,10 +1037,10 @@ export function WorkspaceShell({
                     disabled={isSyncing}
                     onClick={() => void onManualSync()}
                     title="최신 내용 다시 불러오기"
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[44px] rounded-xl ios-glass-pill bg-white/80 hover:bg-white border border-slate-900/[0.08] text-sm font-semibold text-[#1D1D1F] transition-all cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[44px] rounded-md bg-white hover:bg-slate-50 border border-[#CBD5E1] text-sm font-semibold text-[#0F172A] transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
                   >
                     <RefreshCw
-                      className={`h-4 w-4 ${isSyncing ? "animate-spin text-[#1D4ED8]" : "text-[#515154]"}`}
+                      className={`h-4 w-4 ${isSyncing ? "animate-spin text-[#1D4ED8]" : "text-[#475569]"}`}
                       aria-hidden="true"
                     />
                     <span>{isSyncing ? "동기화 중..." : "동기화"}</span>
@@ -1048,7 +1052,7 @@ export function WorkspaceShell({
                   data-testid="workspace-editor-preview-drawer-btn"
                   onClick={() => setIsPreviewDrawerOpen(!isPreviewDrawerOpen)}
                   aria-expanded={isPreviewDrawerOpen}
-                  className="hidden lg:inline-flex xl:hidden items-center gap-1 px-3 py-1.5 min-h-[44px] rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-sm font-semibold text-[#1D1D1F] transition-all cursor-pointer shrink-0"
+                  className="hidden lg:inline-flex xl:hidden items-center gap-1 px-3 py-1.5 min-h-[44px] rounded-md border border-[#CBD5E1] bg-white hover:bg-slate-50 text-sm font-semibold text-[#0F172A] transition-colors cursor-pointer shrink-0"
                 >
                   <span>
                     {isPreviewDrawerOpen ? `${previewDrawerLabel} 닫기` : `${previewDrawerLabel} 열기`}
@@ -1056,13 +1060,13 @@ export function WorkspaceShell({
                 </button>
 
                 {mobileView === "editor" && (
-                  <div className="lg:hidden flex items-center ios-segmented-track bg-[#767680]/[0.11] p-[3px] rounded-[12px] overflow-hidden border border-white/60 shrink-0">
+                  <div className="lg:hidden flex items-center ios-segmented-track bg-slate-100 p-[3px] rounded-md overflow-hidden border border-[#CBD5E1] shrink-0">
                     <button
                       type="button"
                       data-testid="mobile-tab-editor"
                       onClick={() => handleSelectTab("editor")}
                       aria-pressed={true}
-                      className="px-3 min-h-[44px] text-sm font-semibold rounded-[9px] transition-all ios-segmented-pill bg-white text-[#0055D4]"
+                      className="px-3 min-h-[44px] text-sm font-semibold rounded transition-all ios-segmented-pill bg-white text-[#1D4ED8]"
                     >
                       {mobileTabLabels.editor}
                     </button>
@@ -1071,7 +1075,7 @@ export function WorkspaceShell({
                       data-testid="mobile-tab-preview"
                       onClick={() => handleSelectTab("preview")}
                       aria-pressed={false}
-                      className="px-3 min-h-[44px] text-sm font-semibold rounded-[9px] transition-all text-[#3A3A3C]"
+                      className="px-3 min-h-[44px] text-sm font-semibold rounded transition-all text-[#334155]"
                     >
                       {mobileTabLabels.preview}
                     </button>
@@ -1090,7 +1094,7 @@ export function WorkspaceShell({
           {primaryActionSlot && (
             <div
               data-testid="workspace-primary-action-mirror"
-              className="xl:hidden sticky bottom-0 z-10 p-3 border-t border-slate-900/[0.075] bg-white/82 backdrop-blur-2xl backdrop-saturate-[190%] shadow-[inset_0_1px_0_rgba(255,255,255,0.88)]"
+              className="xl:hidden sticky bottom-0 z-10 p-3 border-t border-[#CBD5E1] bg-white"
             >
               {primaryActionSlot}
             </div>
@@ -1112,11 +1116,11 @@ export function WorkspaceShell({
           />
         )}
 
-        {/* ── Column 3: 확인하고 보내기 (Frosted Preview Dock, draggable width) ── */}
+        {/* ── Column 3: 확인하고 보내기 ── */}
         <aside
           data-testid="workspace-col-preview"
           data-col-width={previewColWidth}
-          className={`shrink-0 border-l border-slate-900/[0.075] bg-white/76 backdrop-blur-2xl backdrop-saturate-[185%] flex-col z-20 ${
+          className={`shrink-0 border-l border-[#CBD5E1] bg-white flex-col z-20 ${
             mobileView === "preview"
               ? isPreviewDrawerOpen
                 ? "flex w-full fixed inset-x-0 top-14 bottom-0 lg:left-auto lg:right-0 lg:z-40 lg:w-[var(--ws-preview-w)] lg:shadow-[0_24px_48px_rgba(15,23,42,0.16)] xl:static xl:inset-auto xl:z-auto xl:w-[var(--ws-preview-w)] xl:shadow-none"
@@ -1127,7 +1131,7 @@ export function WorkspaceShell({
           }`}
         >
           {/* Preview Header */}
-          <div className="min-h-[52px] py-1 border-b border-slate-900/[0.06] px-3 flex flex-wrap items-center justify-between gap-1.5 shrink-0 bg-white/72 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]">
+          <div className="min-h-[52px] py-1 border-b border-[#CBD5E1] px-3 flex flex-wrap items-center justify-between gap-1.5 shrink-0 bg-white">
             <div className="flex items-center gap-2 min-w-0">
               <button
                 type="button"
@@ -1147,14 +1151,14 @@ export function WorkspaceShell({
                   params.set("tab", "list");
                   router.replace(`${pathname}?${params.toString()}`);
                 }}
-                className="lg:hidden px-2.5 sm:px-3 min-h-[44px] sm:min-h-[48px] rounded-xl ios-glass-pill bg-white/80 border border-slate-900/[0.08] text-sm sm:text-base font-semibold text-[#1D1D1F] hover:bg-white whitespace-nowrap shrink-0 cursor-pointer"
+                className="lg:hidden px-2.5 sm:px-3 min-h-[44px] sm:min-h-[48px] rounded-md bg-white border border-[#CBD5E1] text-sm sm:text-base font-semibold text-[#0F172A] hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 ‹ 목록
               </button>
               <h2
                 className={`${
                   previewTabSlot ? "xl:sr-only text-sm" : "text-base sm:text-lg"
-                } font-bold text-[#1D1D1F] tracking-tight whitespace-nowrap`}
+                } font-bold text-[#0F172A] tracking-tight whitespace-nowrap`}
               >
                 {previewTitle}
               </h2>
@@ -1166,19 +1170,19 @@ export function WorkspaceShell({
                   type="button"
                   onClick={() => setIsPreviewDrawerOpen(false)}
                   aria-label={`${previewDrawerLabel} 닫기`}
-                  className="hidden lg:inline-flex xl:hidden px-2.5 min-h-[44px] items-center justify-center rounded-xl ios-glass-pill bg-white/85 border border-slate-900/[0.08] text-[#1D1D1F] text-sm font-semibold hover:bg-white cursor-pointer"
+                  className="hidden lg:inline-flex xl:hidden px-2.5 min-h-[44px] items-center justify-center rounded-md bg-white border border-[#CBD5E1] text-[#0F172A] text-sm font-semibold hover:bg-slate-50 cursor-pointer"
                 >
                   ✕ 닫기
                 </button>
               )}
               {mobileView === "preview" && (
-                <div className="lg:hidden flex items-center ios-segmented-track bg-[#767680]/[0.11] p-[3px] rounded-[12px] overflow-hidden border border-white/60 shrink-0">
+                <div className="lg:hidden flex items-center ios-segmented-track bg-slate-100 p-[3px] rounded-md overflow-hidden border border-[#CBD5E1] shrink-0">
                   <button
                     type="button"
                     data-testid="mobile-tab-editor"
                     onClick={() => handleSelectTab("editor")}
                     aria-pressed={false}
-                    className="px-3 min-h-[44px] text-sm font-semibold rounded-[9px] transition-all text-[#3A3A3C]"
+                    className="px-3 min-h-[44px] text-sm font-semibold rounded transition-all text-[#334155]"
                   >
                     {mobileTabLabels.editor}
                   </button>
@@ -1187,7 +1191,7 @@ export function WorkspaceShell({
                     data-testid="mobile-tab-preview"
                     onClick={() => handleSelectTab("preview")}
                     aria-pressed={true}
-                    className="px-3 min-h-[44px] text-sm font-semibold rounded-[9px] transition-all ios-segmented-pill bg-white text-[#0055D4]"
+                    className="px-3 min-h-[44px] text-sm font-semibold rounded transition-all ios-segmented-pill bg-white text-[#1D4ED8]"
                   >
                     {mobileTabLabels.preview}
                   </button>
@@ -1197,7 +1201,7 @@ export function WorkspaceShell({
           </div>
 
           {/* Real Preview Content (single scroll container) */}
-          <div className="flex-1 overflow-y-auto p-3 bg-[#F5F5F7]/65">
+          <div className="flex-1 overflow-y-auto p-3 bg-[#F1F5F9]">
             {previewSlot}
           </div>
 
@@ -1205,7 +1209,7 @@ export function WorkspaceShell({
           {primaryActionSlot && (
             <div
               data-testid="workspace-primary-action-container"
-              className="p-3 border-t border-slate-900/[0.07] bg-white/82 backdrop-blur-2xl shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]"
+              className="p-3 border-t border-[#CBD5E1] bg-white shrink-0"
             >
               {primaryActionSlot}
             </div>

@@ -10,7 +10,7 @@ import {
   WorkspaceListPanel,
   type ActiveFilterChip,
 } from "@/components/workspace/list/WorkspaceList";
-import { Copy, Trash2 } from "lucide-react";
+import { Copy, Search, Trash2 } from "lucide-react";
 import type { ListViewMode } from "@/components/workspace/list/useListViewMode";
 import {
   classifyDealCardOriginGroup,
@@ -104,11 +104,11 @@ export function DealCardListColumn({
       ? []
       : filteredDealCards;
   const simpleListEntries: SimpleListEntry[] = [
-    ...simpleListDealCards.map(
-      (item): SimpleListEntry => ({ kind: "dealcard", key: `dc:${item.id}`, item })
-    ),
     ...(includeMemosInSimpleList ? filteredUnconvertedMemos : []).map(
       (memo): SimpleListEntry => ({ kind: "memo", key: `memo:${memo.id}`, memo })
+    ),
+    ...simpleListDealCards.map(
+      (item): SimpleListEntry => ({ kind: "dealcard", key: `dc:${item.id}`, item })
     ),
   ];
 
@@ -224,29 +224,29 @@ export function DealCardListColumn({
             onSelectDealCard(item.id);
           }
         }}
-        className={`relative min-h-[68px] p-2.5 rounded-2xl border transition-all cursor-pointer flex flex-col justify-center ios-glass-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007AFF] ${
+        className={`group relative min-h-[68px] p-3 pl-4 rounded-lg border transition-colors cursor-pointer flex flex-col justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] ${
           isSelected
-            ? "ios-glass-card-active bg-white/95 border-[#007AFF] shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_8px_20px_-4px_rgba(0,122,255,0.14)] ring-2 ring-[#007AFF]/20"
-            : "bg-white/82 border-slate-900/[0.075] hover:bg-white/95"
+            ? "bg-blue-50/50 border-[#1D4ED8] shadow-[0_1px_2px_rgba(29,78,216,0.08)]"
+            : "bg-white border-[#E2E8F0] hover:border-[#CBD5E1] hover:bg-[#F8FAFC]"
         }`}
       >
         {isSelected && (
-          <div className="absolute left-0 top-2.5 bottom-2.5 w-1.5 bg-[#007AFF] rounded-r-full" />
+          <div className="absolute left-0 top-2 bottom-2 w-[3px] bg-[#1D4ED8]" />
         )}
 
-        <div className="flex items-start gap-1.5 pl-1.5">
+        <div className="flex items-start gap-2.5">
           <ListThumbnail
             src={thumbSrc}
             fallbackText={thumbFallback}
             alt={`${item.title || "딜카드"} 카톡 미리보기`}
           />
           <div className="min-w-0 flex-1">
-            <div className="flex items-center justify-between gap-2 pl-2">
+            <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                 {isSample && (
                   <span
                     data-testid="dealcard-list-sample-badge"
-                    className="inline-flex shrink-0 items-center rounded-md border border-amber-300 bg-amber-100 px-2 py-0.5 text-sm font-extrabold text-amber-950"
+                    className="inline-flex shrink-0 items-center rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-sm font-bold text-[#B45309]"
                   >
                     [체험 예시]
                   </span>
@@ -254,8 +254,8 @@ export function DealCardListColumn({
                 <h3
                   data-single-line-title="true"
                   title={item.card4.headline || item.title}
-                  className={`text-base break-keep ${
-                    isSelected ? "font-bold text-[#0040DD]" : "font-bold text-[#1D1D1F]"
+                  className={`text-base break-keep font-bold ${
+                    isSelected ? "text-[#1D4ED8]" : "text-[#0F172A]"
                   }`}
                 >
                   {item.awaitingMemoGeneration && !item.region
@@ -274,14 +274,14 @@ export function DealCardListColumn({
                     ? "필수 항목 입력 완료 — [카톡으로 보내기]를 누르면 '보냄'으로 전환됩니다"
                     : "권역·용도·면적·가격대와 장점 1개 이상을 입력하면 '준비 완료'가 됩니다"
                 }
-                className={`text-sm px-2.5 py-0.5 rounded-full font-semibold shrink-0 border ${
+                className={`text-sm px-2 py-0.5 rounded font-semibold shrink-0 border ${
                   !itemBlind.isValid
-                    ? "bg-[#FF2D55]/12 text-[#C8102E] border-[#FF2D55]/25"
+                    ? "bg-rose-50 text-[#B91C1C] border-rose-200"
                     : item.status === "sent"
-                    ? "bg-[#28CD41]/12 text-[#116B22] border-[#28CD41]/25"
+                    ? "bg-emerald-50 text-[#047857] border-emerald-200"
                     : isCardReady
-                    ? "bg-[#007AFF]/12 text-[#0040DD] border-[#007AFF]/25"
-                    : "bg-[#767680]/10 text-[#3A3A3C] border-slate-900/[0.08]"
+                    ? "bg-blue-50 text-[#1D4ED8] border-blue-200"
+                    : "bg-slate-100 text-[#475569] border-[#CBD5E1]"
                 }`}
               >
                 {!itemBlind.isValid
@@ -297,22 +297,28 @@ export function DealCardListColumn({
             {memoPreview && (
               <p
                 data-testid={`dealcard-paired-memo-preview-${item.id}`}
-                className="pl-2 mt-1 text-sm text-[#515154] bg-slate-100/85 px-2.5 py-0.5 rounded-lg border border-slate-200/80 break-keep"
+                className="mt-1.5 text-sm text-[#475569] bg-[#F8FAFC] px-2.5 py-1 rounded border border-[#E2E8F0] break-keep"
               >
                 📝 {memoPreview}
               </p>
             )}
 
-            <div className="mt-1.5 pt-1 border-t border-slate-200/70 flex flex-wrap items-center justify-between gap-2 pl-2">
-              <div className="flex items-center gap-1.5 min-w-0 flex-wrap text-sm text-[#515154] font-medium">
-                <span className="font-bold text-[#1D1D1F]">
+            <div className="mt-1.5 pt-1.5 border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 min-w-0 flex-wrap text-sm text-[#475569] font-medium">
+                <span className="font-bold text-[#0F172A]">
                   {item.priceBand || "가격 미입력"}
                 </span>
                 <span>·</span>
                 <span>{postureLabel}</span>
               </div>
 
-              <div className="flex items-center gap-0.5 shrink-0">
+              <div
+                className={`flex items-center gap-0.5 shrink-0 transition-opacity ${
+                  isSelected
+                    ? "opacity-100"
+                    : "opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+                }`}
+              >
                 <RowIconActionButton
                   testId={`dealcard-duplicate-${item.id}`}
                   label={`${rowTitle} 복제`}
@@ -356,27 +362,27 @@ export function DealCardListColumn({
             onSelectUnconvertedMemo(memo);
           }
         }}
-        className={`relative min-h-[68px] p-2.5 rounded-2xl border transition-all cursor-pointer flex flex-col justify-center ios-glass-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007AFF] ${
+        className={`group relative min-h-[68px] p-3 pl-4 rounded-lg border transition-colors cursor-pointer flex flex-col justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] ${
           isSelected
-            ? "ios-glass-card-active bg-white/95 border-[#007AFF] shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_8px_20px_-4px_rgba(0,122,255,0.14)] ring-2 ring-[#007AFF]/20"
-            : "bg-amber-50/45 border-amber-300/70 hover:bg-white/95"
+            ? "bg-blue-50/50 border-[#1D4ED8] shadow-[0_1px_2px_rgba(29,78,216,0.08)]"
+            : "bg-amber-50/40 border-amber-200 hover:border-amber-300 hover:bg-amber-50/70"
         }`}
       >
         {isSelected && (
-          <div className="absolute left-0 top-2.5 bottom-2.5 w-1.5 bg-[#007AFF] rounded-r-full" />
+          <div className="absolute left-0 top-2 bottom-2 w-[3px] bg-[#1D4ED8]" />
         )}
 
-        <div className="flex items-start justify-between gap-2 pl-2">
-          <p className="text-sm font-bold text-[#1D1D1F] break-keep leading-snug">
+        <div className="flex items-start justify-between gap-2">
+          <p className="text-sm font-bold text-[#0F172A] break-keep leading-snug">
             📝 {preview || "빈 메모"}
           </p>
-          <span className="text-sm px-2 py-0.5 rounded-full font-semibold shrink-0 bg-amber-100 text-amber-900 border border-amber-300">
+          <span className="text-sm px-2 py-0.5 rounded font-semibold shrink-0 bg-amber-50 text-[#B45309] border border-amber-200">
             미생성
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 pl-2 mt-1.5">
-          <span className="text-sm text-[#515154] font-medium">{badgeLabel}</span>
+        <div className="flex flex-wrap items-center justify-between gap-2 mt-2 pt-1.5 border-t border-amber-200/70">
+          <span className="text-sm text-[#475569] font-medium">{badgeLabel}</span>
           <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
@@ -385,7 +391,7 @@ export function DealCardListColumn({
                 e.stopPropagation();
                 onGenerateFromMemo(memo);
               }}
-              className="min-h-[44px] text-sm font-bold px-3 py-1 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white cursor-pointer"
+              className="min-h-[44px] text-sm font-bold px-3 py-1 rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] text-white cursor-pointer"
             >
               딜카드 생성
             </button>
@@ -419,10 +425,9 @@ export function DealCardListColumn({
             type="button"
             onClick={onCreateNew}
             data-testid="workspace-new-dealcard-btn"
-            className="w-full min-h-[52px] rounded-2xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-semibold text-base flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer"
+            className="w-full min-h-[48px] rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] text-white font-bold text-base flex items-center justify-center gap-2 shadow-2xs transition-colors cursor-pointer"
           >
-            <span>＋</span>
-            <span>새 딜카드 만들기</span>
+            <span>+ 새 딜카드 만들기</span>
           </button>
 
           <div
@@ -434,14 +439,18 @@ export function DealCardListColumn({
               <label htmlFor="dealcard-search-input" className="sr-only">
                 딜카드 및 원본 메모 검색
               </label>
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500"
+                aria-hidden="true"
+              />
               <input
                 id="dealcard-search-input"
                 data-testid="dealcard-search-input"
-                type="text"
+                type="search"
                 value={searchQuery}
                 onChange={(e) => onSearchChange(e.target.value)}
-                placeholder="지역, 용도, 번지·원본 메모로 찾기..."
-                className="w-full min-h-[48px] px-3.5 rounded-2xl bg-white/92 border border-slate-900/[0.12] text-base text-[#1D1D1F] placeholder:text-[#6E6E73] focus:outline-none focus:border-[#007AFF] focus:ring-4 focus:ring-[#007AFF]/18 transition-all"
+                placeholder="지역, 용도, 번지·원본 메모 검색..."
+                className="w-full min-h-[44px] pl-9 pr-3 rounded-md bg-white border border-[#94A3B8] text-base font-medium text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/20 transition-colors"
               />
             </div>
 
@@ -451,12 +460,12 @@ export function DealCardListColumn({
               activeFilters={activeListFilters}
               filterPanel={
                 <>
-                  <p className="px-1 text-sm font-bold text-[#3A3A3C]">생성 방식</p>
+                  <p className="px-0.5 text-sm font-semibold text-[#334155]">생성 방식</p>
                   <div
                     role="tablist"
                     aria-label="생성 방식 및 메모 그룹별 보기"
                     data-testid="dealcard-group-switcher"
-                    className="flex flex-wrap gap-1 p-1 rounded-2xl ios-segmented-track bg-[#767680]/[0.11] border border-white/60"
+                    className="flex flex-wrap gap-0.5 p-[3px] rounded-md ios-segmented-track bg-slate-100 border border-[#CBD5E1]"
                   >
                     {ORIGIN_GROUP_TABS.map((tab) => {
                       const active = originGroupFilter === tab.id;
@@ -468,10 +477,10 @@ export function DealCardListColumn({
                           aria-selected={active}
                           data-testid={`dealcard-group-tab-${tab.id}`}
                           onClick={() => onOriginGroupFilterChange(tab.id)}
-                          className={`min-h-[44px] flex-1 min-w-[68px] px-2 py-1 rounded-xl text-sm font-semibold leading-snug break-keep text-center flex items-center justify-center transition-all cursor-pointer ${
+                          className={`min-h-[44px] flex-1 min-w-[68px] px-2 py-1 rounded text-sm font-bold leading-snug break-keep text-center flex items-center justify-center transition-colors cursor-pointer ${
                             active
-                              ? "ios-segmented-pill bg-white text-[#0055D4]"
-                              : "text-[#3A3A3C] hover:text-[#1D1D1F]"
+                              ? "ios-segmented-pill bg-white text-[#0F172A] shadow-2xs"
+                              : "text-[#475569] hover:text-[#0F172A]"
                           }`}
                         >
                           {tab.label}
@@ -480,12 +489,12 @@ export function DealCardListColumn({
                     })}
                   </div>
 
-                  <p className="px-1 pt-1 text-sm font-bold text-[#3A3A3C]">매물 유형</p>
+                  <p className="px-0.5 pt-1 text-sm font-semibold text-[#334155]">매물 유형</p>
                   <div
                     role="tablist"
                     aria-label="매물 유형별 보기"
                     data-testid="dealcard-posture-switcher"
-                    className="grid grid-cols-3 gap-1 p-1 rounded-2xl ios-segmented-track bg-[#767680]/[0.11] border border-white/60"
+                    className="grid grid-cols-3 gap-0.5 p-[3px] rounded-md ios-segmented-track bg-slate-100 border border-[#CBD5E1]"
                   >
                     {POSTURE_FILTER_TABS.map((tab) => {
                       const active = postureFilter === tab.id;
@@ -497,10 +506,10 @@ export function DealCardListColumn({
                           aria-selected={active}
                           data-testid={`dealcard-posture-tab-${tab.id}`}
                           onClick={() => onPostureFilterChange(tab.id)}
-                          className={`min-h-[44px] px-2 py-1 rounded-xl text-sm font-semibold leading-snug break-keep text-center flex items-center justify-center transition-all cursor-pointer ${
+                          className={`min-h-[44px] px-2 py-1 rounded text-sm font-bold leading-snug break-keep text-center flex items-center justify-center transition-colors cursor-pointer ${
                             active
-                              ? "ios-segmented-pill bg-white text-[#0055D4]"
-                              : "text-[#3A3A3C] hover:text-[#1D1D1F]"
+                              ? "ios-segmented-pill bg-white text-[#0F172A] shadow-2xs"
+                              : "text-[#475569] hover:text-[#0F172A]"
                           }`}
                         >
                           {tab.label}
@@ -519,16 +528,16 @@ export function DealCardListColumn({
         {totalVisibleCount === 0 && searchQuery.trim() ? (
           <div
             data-testid="dealcard-empty-search"
-            className="p-5 rounded-2xl bg-white/92 border border-slate-200 text-center space-y-3"
+            className="p-5 rounded-lg bg-white border border-[#CBD5E1] text-center space-y-3"
           >
-            <p className="text-sm font-bold text-[#1D1D1F] break-keep">
+            <p className="text-sm font-bold text-[#0F172A] break-keep">
               &lsquo;{searchQuery.trim()}&rsquo; 검색 결과와 일치하는 메모·딜카드가 없습니다.
             </p>
             <button
               type="button"
               data-testid="dealcard-clear-search-btn"
               onClick={() => onSearchChange("")}
-              className="min-h-[44px] px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-sm font-bold transition cursor-pointer"
+              className="min-h-[44px] px-4 py-2 rounded-md bg-slate-100 hover:bg-slate-200 text-[#0F172A] border border-[#CBD5E1] text-sm font-semibold transition-colors cursor-pointer"
             >
               검색어 지우기
             </button>
@@ -536,15 +545,15 @@ export function DealCardListColumn({
         ) : totalVisibleCount === 0 && postureFilter !== "all" ? (
           <div
             data-testid="dealcard-empty-filter"
-            className="p-5 rounded-2xl bg-white/92 border border-slate-200 text-center space-y-3"
+            className="p-5 rounded-lg bg-white border border-[#CBD5E1] text-center space-y-3"
           >
-            <p className="text-sm font-bold text-[#1D1D1F] break-keep">
+            <p className="text-sm font-bold text-[#0F172A] break-keep">
               선택한 유형의 딜카드가 아직 없습니다.
             </p>
             <button
               type="button"
               onClick={() => onPostureFilterChange("all")}
-              className="min-h-[44px] px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-sm font-bold transition cursor-pointer"
+              className="min-h-[44px] px-4 py-2 rounded-md bg-slate-100 hover:bg-slate-200 text-[#0F172A] border border-[#CBD5E1] text-sm font-semibold transition-colors cursor-pointer"
             >
               전체 보기
             </button>
@@ -567,7 +576,7 @@ export function DealCardListColumn({
             ) : (
               <p
                 data-testid="dealcard-empty-simple"
-                className="px-3 py-4 rounded-xl bg-white border border-slate-200 text-sm font-semibold text-[#515154] text-center"
+                className="px-3 py-4 rounded-lg bg-white border border-[#CBD5E1] text-sm font-semibold text-[#475569] text-center"
               >
                 목록이 비어 있습니다.
               </p>
@@ -577,7 +586,7 @@ export function DealCardListColumn({
                 type="button"
                 data-testid="toggle-other-memos-btn"
                 onClick={onToggleShowOtherMemos}
-                className="w-full min-h-[44px] px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-sm font-semibold transition cursor-pointer"
+                className="w-full min-h-[44px] px-3 py-1.5 rounded-md bg-white hover:bg-slate-50 text-[#334155] border border-[#CBD5E1] text-sm font-semibold transition-colors cursor-pointer"
               >
                 {showOtherMemos
                   ? "매수 조건·일정 메모 숨기기"
@@ -587,35 +596,6 @@ export function DealCardListColumn({
           </>
         ) : (
           <>
-            {(originGroupFilter === "all" || originGroupFilter === "ai_memo") && (
-              <div
-                data-testid="dealcard-group-section-ai_memo"
-                className="space-y-2"
-              >
-                <button
-                  type="button"
-                  onClick={() => onToggleGroupCollapse("ai_memo")}
-                  aria-expanded={!collapsedGroups.ai_memo}
-                  className="w-full min-h-[44px] flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-[#1D1D1F] text-sm font-bold transition cursor-pointer"
-                >
-                  <span>AI 메모 생성 딜카드 ({aiMemoDealCards.length}건)</span>
-                  <span>{collapsedGroups.ai_memo ? "▸" : "▾"}</span>
-                </button>
-                {!collapsedGroups.ai_memo &&
-                  (aiMemoDealCards.length > 0 ? (
-                    <div className="space-y-2.5">
-                      {aiMemoDealCards.map((item) => renderDealCardRow(item))}
-                    </div>
-                  ) : (
-                    originGroupFilter === "ai_memo" && (
-                      <p className="px-3 py-4 rounded-2xl bg-white border border-slate-200 text-sm text-[#515154] text-center break-keep">
-                        메모로 생성한 딜카드가 아직 없습니다.
-                      </p>
-                    )
-                  ))}
-              </div>
-            )}
-
             {(originGroupFilter === "all" || originGroupFilter === "unconverted_memo") && (
               <div
                 data-testid="dealcard-group-section-unconverted_memo"
@@ -625,7 +605,7 @@ export function DealCardListColumn({
                   type="button"
                   onClick={() => onToggleGroupCollapse("unconverted_memo")}
                   aria-expanded={!collapsedGroups.unconverted_memo}
-                  className="w-full min-h-[44px] flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-[#1D1D1F] text-sm font-bold transition cursor-pointer"
+                  className="w-full min-h-[44px] flex items-center justify-between px-3 py-1.5 rounded-md bg-white border border-[#CBD5E1] hover:bg-slate-50 text-[#0F172A] text-sm font-bold transition-colors cursor-pointer"
                 >
                   <span>딜카드 미생성 메모 ({filteredUnconvertedMemos.length}건)</span>
                   <span>{collapsedGroups.unconverted_memo ? "▸" : "▾"}</span>
@@ -635,7 +615,7 @@ export function DealCardListColumn({
                     {filteredUnconvertedMemos.length > 0 ? (
                       filteredUnconvertedMemos.map((memo) => renderUnconvertedMemoRow(memo))
                     ) : (
-                      <p className="px-3 py-3 rounded-2xl bg-white border border-slate-200 text-sm text-[#515154] text-center break-keep">
+                      <p className="px-3 py-3 rounded-lg bg-white border border-[#CBD5E1] text-sm text-[#475569] text-center break-keep">
                         보관 중인 미생성 매물 메모가 없습니다.
                       </p>
                     )}
@@ -645,7 +625,7 @@ export function DealCardListColumn({
                         type="button"
                         data-testid="toggle-other-memos-btn"
                         onClick={onToggleShowOtherMemos}
-                        className="w-full min-h-[44px] px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold transition cursor-pointer"
+                        className="w-full min-h-[44px] px-3 py-1.5 rounded-md bg-white hover:bg-slate-50 border border-[#CBD5E1] text-[#334155] text-sm font-semibold transition-colors cursor-pointer"
                       >
                         {showOtherMemos
                           ? "매수 조건·일정 메모 숨기기"
@@ -654,6 +634,35 @@ export function DealCardListColumn({
                     )}
                   </div>
                 )}
+              </div>
+            )}
+
+            {(originGroupFilter === "all" || originGroupFilter === "ai_memo") && (
+              <div
+                data-testid="dealcard-group-section-ai_memo"
+                className="space-y-2"
+              >
+                <button
+                  type="button"
+                  onClick={() => onToggleGroupCollapse("ai_memo")}
+                  aria-expanded={!collapsedGroups.ai_memo}
+                  className="w-full min-h-[44px] flex items-center justify-between px-3 py-1.5 rounded-md bg-white border border-[#CBD5E1] hover:bg-slate-50 text-[#0F172A] text-sm font-bold transition-colors cursor-pointer"
+                >
+                  <span>AI 메모 생성 딜카드 ({aiMemoDealCards.length}건)</span>
+                  <span>{collapsedGroups.ai_memo ? "▸" : "▾"}</span>
+                </button>
+                {!collapsedGroups.ai_memo &&
+                  (aiMemoDealCards.length > 0 ? (
+                    <div className="space-y-2">
+                      {aiMemoDealCards.map((item) => renderDealCardRow(item))}
+                    </div>
+                  ) : (
+                    originGroupFilter === "ai_memo" && (
+                      <p className="px-3 py-4 rounded-lg bg-white border border-[#CBD5E1] text-sm text-[#475569] text-center break-keep">
+                        메모로 생성한 딜카드가 아직 없습니다.
+                      </p>
+                    )
+                  ))}
               </div>
             )}
 
@@ -667,18 +676,18 @@ export function DealCardListColumn({
                     type="button"
                     onClick={() => onToggleGroupCollapse("manual")}
                     aria-expanded={!collapsedGroups.manual}
-                    className="w-full min-h-[44px] flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-[#1D1D1F] text-sm font-bold transition cursor-pointer"
+                    className="w-full min-h-[44px] flex items-center justify-between px-3 py-1.5 rounded-md bg-white border border-[#CBD5E1] hover:bg-slate-50 text-[#0F172A] text-sm font-bold transition-colors cursor-pointer"
                   >
                     <span>직접 작성 딜카드 ({manualDealCards.length}건)</span>
                     <span>{collapsedGroups.manual ? "▸" : "▾"}</span>
                   </button>
                   {!collapsedGroups.manual &&
                     (manualDealCards.length > 0 ? (
-                      <div className="space-y-2.5">
+                      <div className="space-y-2">
                         {manualDealCards.map((item) => renderDealCardRow(item))}
                       </div>
                     ) : (
-                      <p className="px-3 py-4 rounded-2xl bg-white/80 border border-slate-200 text-sm text-[#515154] text-center break-keep">
+                      <p className="px-3 py-4 rounded-lg bg-white border border-[#CBD5E1] text-sm text-[#475569] text-center break-keep">
                         메모 없이 직접 입력한 딜카드가 아직 없습니다.
                       </p>
                     ))}

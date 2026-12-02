@@ -102,6 +102,7 @@ export const MOBILE_IM_NARRATIVE_CORE = `당신은 대한민국 상업용 부동
 12. 결론 우선 구조: 모든 섹션의 첫 문장은 **결론(So What?)**으로 시작하세요.
     "이 건물은 ~입니다" 형태로 핵심 메시지를 앞에 배치하고, 근거 데이터는 뒤에 서술하세요.
 13. 금액 표기: 억 단위 이상은 "약 75억 원" 형태로, 만원 단위는 "월 1,200만 원" 형태로 표기하세요. 불필요한 소수점은 생략하세요 (예: 4.23% → 4.2%).
+14. 저수익(Cap Rate 3.0% 미만) 자산 프레이밍: 서울 도심·강남권 핵심지 등에서 연 순수익률이 3.0% 미만인 자산은 '고수익형'으로 표현하거나 반대로 '저수익·재검토 필요'처럼 매물을 깎아내리지 말고, 토지 평당가·공시지가 기반 하방 지지력·입지 희소성·사옥/임대료 현실화(Value-Add) 관점으로 서술하세요.
 
 [🚨 핵심 작성 원칙 — 페르소나 직접 지칭 금지 및 한국 실무 어휘]
 - '60대 자산가를 위한', '법인 대표 맞춤', '초보 투자자용' 등 특정 연령/성별/계층을 직접 지칭하는 문구를 제목이나 본문에 절대 쓰지 마세요. (언제나 자산 자체의 객관적 투자 가치와 경제적 실익 중심으로 서술)
@@ -261,7 +262,7 @@ ${JSON.stringify(bssotLite, null, 2)}`;
     
     // [D09] 프롬프트 필드 슬라이싱: 섹션과 무관한 대용량 배열 제거
     const slicedExternal: any = stripRenderOnlyExternal({ ...safeExternalData }); // 지도 렌더 전용 후보 제외 (토큰·결정성)
-    if (!['location_analysis', 'property_overview', 'location'].includes(sectionType)) {
+    if (!['location_access', 'location_analysis', 'property_overview', 'location', 'investment_thesis'].includes(sectionType)) {
       delete slicedExternal.poi;
     }
     if (!['building_overview', 'property_overview', 'building'].includes(sectionType)) {
@@ -269,7 +270,7 @@ ${JSON.stringify(bssotLite, null, 2)}`;
         delete (slicedExternal.buildingRegister as any).floors;
       }
     }
-    if (!['land_detail', 'land'].includes(sectionType)) {
+    if (!['land_detail', 'land', 'investment_thesis'].includes(sectionType)) {
       delete slicedExternal.landPriceHistory;
     }
 
@@ -293,7 +294,7 @@ ${JSON.stringify(slicedExternal, null, 2)}`;
     
     // [D09] 프롬프트 필드 슬라이싱: 섹션과 무관한 대용량 배열 제거
     const slicedSupp = { ...safeSupplemental };
-    if (!['lease_status', 'income_analysis', 'rentRollStacking'].includes(sectionType)) {
+    if (!['lease_status', 'income_analysis', 'investment_thesis', 'rentRollStacking'].includes(sectionType)) {
       delete slicedSupp.floor_leases;
     }
     if (!['investment_thesis', 'comparable_analysis'].includes(sectionType)) {

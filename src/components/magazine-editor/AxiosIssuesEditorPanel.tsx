@@ -192,24 +192,24 @@ export function AxiosIssuesEditorPanel({
   return (
     <div data-testid="axios-issues-editor-panel" className="space-y-4">
       {/* 상단 설명 & 1-Click AI 재구성 바 */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs space-y-3">
+      <div className="rounded-[10px] border border-[#CBD5E1] bg-white p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <Newspaper className="w-4 h-4 text-blue-700" aria-hidden="true" />
-              <h2 className="text-base font-extrabold text-slate-900">
+              <Newspaper className="w-4 h-4 text-[#1D4ED8]" aria-hidden="true" />
+              <h2 className="text-base font-bold text-[#1D1D1F]">
                 {cadenceLabel} 핵심 이슈 브리핑
               </h2>
-              <span className="rounded-full bg-blue-50 border border-blue-200 px-2.5 py-0.5 text-sm font-extrabold text-blue-800 whitespace-nowrap">
-                {issues.length > 0 ? `${issues.length}건 구성됨` : "미작성"}
+              <span className="rounded bg-[#F1F5F9] border border-[#CBD5E1] px-2 py-0.5 text-sm font-bold text-[#334155] whitespace-nowrap">
+                {issues.length > 0 ? `${issues.length}건` : "미작성"}
               </span>
               {issues.length > 0 && (
                 <span
                   data-testid="axios-source-freshness-badge"
                   className={
                     isCuratedFallbackPoolOnly(issues)
-                      ? "rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-sm font-bold text-amber-800 whitespace-nowrap"
-                      : "rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-sm font-bold text-emerald-800 whitespace-nowrap"
+                      ? "rounded bg-amber-50 border border-amber-200 px-2 py-0.5 text-sm font-bold text-amber-900 whitespace-nowrap"
+                      : "rounded bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-sm font-bold text-[#047857] whitespace-nowrap"
                   }
                 >
                   {isCuratedFallbackPoolOnly(issues) ? "참고 예시" : "실시간 기사 반영"}
@@ -218,16 +218,16 @@ export function AxiosIssuesEditorPanel({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
             <button
               type="button"
               data-testid="refresh-live-news-btn"
               disabled={isRefreshingLive}
               onClick={() => void handleRefreshAllLive()}
-              className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-60 px-3 py-2 text-sm font-extrabold text-slate-800 transition-colors whitespace-nowrap cursor-pointer"
+              className="min-h-[44px] inline-flex items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] disabled:opacity-60 px-3 py-1.5 text-sm font-bold text-[#334155] transition-colors whitespace-nowrap cursor-pointer"
             >
               <RefreshCw
-                className={`w-4 h-4 text-slate-700 ${isRefreshingLive ? "animate-spin" : ""}`}
+                className={`w-4 h-4 text-[#515154] ${isRefreshingLive ? "animate-spin" : ""}`}
                 aria-hidden="true"
               />
               <span>{isRefreshingLive ? "뉴스 불러오는 중..." : "최신 뉴스 새로고침"}</span>
@@ -237,7 +237,7 @@ export function AxiosIssuesEditorPanel({
                 type="button"
                 data-testid="open-broker-prefs-from-issues-btn"
                 onClick={onOpenPreferences}
-                className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 px-3.5 py-2 text-sm font-extrabold text-slate-800 transition-colors whitespace-nowrap cursor-pointer"
+                className="min-h-[44px] inline-flex items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] px-3 py-1.5 text-sm font-bold text-[#334155] transition-colors whitespace-nowrap cursor-pointer"
               >
                 <span>맞춤 상권·분야 변경</span>
               </button>
@@ -247,7 +247,7 @@ export function AxiosIssuesEditorPanel({
                 type="button"
                 data-testid="undo-recluster-issues-btn"
                 onClick={onUndoRecluster}
-                className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 px-3 py-2 text-sm font-extrabold text-amber-900 transition-colors whitespace-nowrap cursor-pointer"
+                className="min-h-[44px] inline-flex items-center gap-1.5 rounded-md border border-amber-300 bg-amber-50 hover:bg-amber-100 px-3 py-1.5 text-sm font-bold text-amber-950 transition-colors whitespace-nowrap cursor-pointer"
               >
                 <span>이전 이슈 복원</span>
               </button>
@@ -257,9 +257,9 @@ export function AxiosIssuesEditorPanel({
               data-testid="recluster-five-issues-btn"
               disabled={isAiClustering}
               onClick={() => void handleReclusterAll()}
-              className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border-2 border-blue-300 bg-blue-50 hover:bg-blue-100 disabled:opacity-60 px-3.5 py-2 text-sm font-extrabold text-blue-900 shadow-2xs transition-colors whitespace-nowrap cursor-pointer"
+              className="min-h-[44px] inline-flex items-center gap-1.5 rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] disabled:opacity-50 px-3.5 py-2 text-sm font-bold text-white transition-colors whitespace-nowrap cursor-pointer"
             >
-              <Sparkles className="w-4 h-4 text-blue-700" aria-hidden="true" />
+              <Sparkles className="w-4 h-4 text-white/90" aria-hidden="true" />
               <span>
                 {isAiClustering ? "AI 맞춤 이슈 생성 중..." : "AI로 이슈 5선 다시 고르기"}
               </span>
@@ -273,7 +273,7 @@ export function AxiosIssuesEditorPanel({
         <div
           data-testid="axios-fallback-pool-notice"
           role="status"
-          className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm font-medium text-amber-900"
+          className="rounded-md border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm font-medium text-amber-950"
         >
           참고 예시 카드(실시간 기사 아님)가 표시 중입니다. 상단 &lsquo;최신 뉴스 새로고침&rsquo;을 눌러 실시간 기사를 불러오거나 직접 수정해 주세요.
         </div>
@@ -283,26 +283,26 @@ export function AxiosIssuesEditorPanel({
       {issues.length === 0 ? (
         <div
           data-testid="axios-issues-empty-state"
-          className="rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/80 p-6 text-center space-y-3"
+          className="rounded-[10px] border border-dashed border-[#94A3B8] bg-[#F8FAFC] p-5 text-center space-y-3"
         >
-          <p className="text-base font-extrabold text-slate-900">
+          <p className="text-base font-bold text-[#1D1D1F]">
             아직 등록된 핵심 시장 이슈가 없습니다
           </p>
-          <p className="text-sm font-medium text-slate-600">
-            아래 버튼을 누르면 내 권역·관심 분야 기사를 바탕으로 핵심 이슈 5선을 바로 채워 넣습니다.
+          <p className="text-sm font-medium text-[#515154]">
+            내 권역·관심 분야 기사를 바탕으로 핵심 이슈 5선을 바로 채워 넣습니다.
           </p>
           <button
             type="button"
             data-testid="seed-five-issues-empty-btn"
             onClick={handleSeedInitialIssues}
-            className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-blue-700 bg-blue-700 hover:bg-blue-800 px-4 py-2.5 text-sm font-extrabold text-white shadow-xs transition-colors"
+            className="min-h-[44px] inline-flex items-center gap-1.5 rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] px-4 py-2 text-sm font-bold text-white transition-colors cursor-pointer"
           >
             <Sparkles className="w-4 h-4" aria-hidden="true" />
             <span>핵심 이슈 5선 자동 채우기</span>
           </button>
         </div>
       ) : (
-        <div className="space-y-3.5">
+        <div className="space-y-3">
           {issues.map((issue, idx) => {
             const toneMeta = POST_IT_TONE_META[issue.memoTone] ?? POST_IT_TONE_META.amber;
             const isSwapping = swappingIndex === idx;
@@ -326,11 +326,9 @@ export function AxiosIssuesEditorPanel({
                 key={`${issue.id}-${idx}`}
                 data-testid={`axios-issue-card-editor-${idx}`}
                 style={{
-                  backgroundColor: toneMeta.cardBg,
-                  borderColor: toneMeta.cardBorder,
                   borderLeftColor: toneMeta.accentBar,
                 }}
-                className="rounded-2xl border-2 border-l-[6px] p-4 shadow-2xs transition-all space-y-3"
+                className="rounded-lg border border-[#CBD5E1] border-l-[3px] bg-[#F8FAFC] p-3.5 transition-all space-y-2.5"
               >
                 {/* 카드 상단 메타 바: 이슈 분야 선택 배지 + 짧은 출처 + 보조 도구 접기/펼치기 */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -338,17 +336,14 @@ export function AxiosIssuesEditorPanel({
                     <select
                       aria-label="이슈 분야 선택"
                       data-testid={`axios-issue-channel-${idx}`}
+                      data-v4-input="true"
                       value={channelForIssue}
                       onChange={(e) =>
                         handleUpdateIssue(idx, {
                           channel: e.target.value as SpecificNewsChannelId,
                         })
                       }
-                      style={{
-                        backgroundColor: toneMeta.badgeBg,
-                        color: toneMeta.badgeText,
-                      }}
-                      className="min-h-[44px] rounded-full border border-slate-300/60 px-3 py-1.5 text-sm font-extrabold cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                      className="min-h-[44px] rounded-md border border-[#CBD5E1] bg-white px-2.5 py-1 text-sm font-bold text-[#1D1D1F] cursor-pointer focus:border-[#1D4ED8] focus:outline-none"
                     >
                       {NEWS_CHANNELS.filter((ch) => ch.id !== "all").map((ch) => (
                         <option key={ch.id} value={ch.id}>
@@ -359,7 +354,7 @@ export function AxiosIssuesEditorPanel({
                     {shortSource && (
                       <span
                         data-testid={`axios-editor-issue-source-${idx}`}
-                        className="inline-flex items-center rounded-full border border-slate-200 bg-white/90 px-2.5 py-1 text-sm font-semibold text-slate-600"
+                        className="inline-flex items-center rounded border border-[#CBD5E1] bg-white px-2 py-0.5 text-sm font-medium text-[#515154]"
                       >
                         {shortSource}
                       </span>
@@ -378,9 +373,9 @@ export function AxiosIssuesEditorPanel({
                         setExpandedToolsIdx(idx);
                       }
                     }}
-                    className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white/90 hover:bg-white px-3 py-1.5 text-sm font-extrabold text-slate-800 cursor-pointer"
+                    className="min-h-[44px] inline-flex items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-white hover:bg-[#F1F5F9] px-3 py-1.5 text-sm font-bold text-[#334155] cursor-pointer"
                   >
-                    <span>{isToolsOpen ? "카드 색상·순서·교체 ▴" : "카드 색상·순서·교체 ▾"}</span>
+                    <span>{isToolsOpen ? "색상·순서·교체 ▴" : "색상·순서·교체 ▾"}</span>
                   </button>
                 </div>
 
@@ -388,7 +383,7 @@ export function AxiosIssuesEditorPanel({
                 <div
                   className={
                     isToolsOpen
-                      ? "flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-300/80 bg-white/90 p-2.5"
+                      ? "flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#CBD5E1] bg-white p-2.5"
                       : "hidden"
                   }
                 >
@@ -397,7 +392,7 @@ export function AxiosIssuesEditorPanel({
                     aria-label="카드 강조색 선택"
                     className="flex flex-wrap items-center gap-1"
                   >
-                    <Palette className="w-4 h-4 text-slate-500 mx-1" aria-hidden="true" />
+                    <Palette className="w-4 h-4 text-[#515154] mx-1" aria-hidden="true" />
                     {POST_IT_TONES.map((t) => {
                       const m = POST_IT_TONE_META[t];
                       const selected = issue.memoTone === t;
@@ -409,10 +404,10 @@ export function AxiosIssuesEditorPanel({
                           aria-label={m.label}
                           aria-pressed={selected}
                           onClick={() => handleUpdateIssue(idx, { memoTone: t as PostItTone })}
-                          className={`min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl border transition cursor-pointer ${
+                          className={`min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-md border transition cursor-pointer ${
                             selected
-                              ? "border-slate-900 bg-slate-100 shadow-2xs"
-                              : "border-transparent hover:bg-slate-50"
+                              ? "border-[#1E293B] bg-[#F1F5F9]"
+                              : "border-transparent hover:bg-[#F8FAFC]"
                           }`}
                         >
                           <span
@@ -436,7 +431,7 @@ export function AxiosIssuesEditorPanel({
                       disabled={idx === 0}
                       aria-label={`이슈 ${idx + 1} 위로 이동`}
                       onClick={() => handleMoveIssue(idx, -1)}
-                      className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+                      className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-md border border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F8FAFC] disabled:opacity-40 cursor-pointer"
                     >
                       <ArrowUp className="w-4 h-4" aria-hidden="true" />
                     </button>
@@ -445,7 +440,7 @@ export function AxiosIssuesEditorPanel({
                       disabled={idx === issues.length - 1}
                       aria-label={`이슈 ${idx + 1} 아래로 이동`}
                       onClick={() => handleMoveIssue(idx, 1)}
-                      className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+                      className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-md border border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F8FAFC] disabled:opacity-40 cursor-pointer"
                     >
                       <ArrowDown className="w-4 h-4" aria-hidden="true" />
                     </button>
@@ -455,7 +450,7 @@ export function AxiosIssuesEditorPanel({
                         setSwappingIndex(isSwapping ? null : idx);
                         if (!isSwapping) setExpandedToolsIdx(idx);
                       }}
-                      className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 px-3 py-2 text-sm font-extrabold text-slate-800 cursor-pointer"
+                      className="min-h-[44px] inline-flex items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] px-3 py-1.5 text-sm font-bold text-[#334155] cursor-pointer"
                     >
                       <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>{isSwapping ? "닫기" : "교체"}</span>
@@ -470,9 +465,9 @@ export function AxiosIssuesEditorPanel({
                         handleUpdateIssue(idx, { brief: refined });
                         editorToast.success(`${AXIOS_BRIEF_MAX_CHARS}자 이내 상세 해설로 읽기 쉽게 정돈했습니다.`);
                       }}
-                      className="min-h-[44px] px-3 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-sm font-extrabold text-blue-800 cursor-pointer"
+                      className="min-h-[44px] px-3 rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] text-sm font-bold text-white cursor-pointer"
                     >
-                      ✨ {AXIOS_BRIEF_MAX_CHARS}자 자동 다듬기
+                      ✨ {AXIOS_BRIEF_MAX_CHARS}자 다듬기
                     </button>
                   </div>
                 </div>
@@ -482,13 +477,13 @@ export function AxiosIssuesEditorPanel({
                   <div className="flex items-center justify-between">
                     <label
                       htmlFor={`axios-issue-title-${idx}`}
-                      className="text-sm font-extrabold text-slate-800"
+                      className="text-sm font-bold text-[#334155]"
                     >
-                      이슈 제목 (2줄 권장 · {AXIOS_TITLE_MAX_CHARS}자 이내)
+                      이슈 제목 ({AXIOS_TITLE_MAX_CHARS}자 이내)
                     </label>
                     <span
                       data-testid={`axios-issue-title-count-${idx}`}
-                      className={`text-sm font-bold ${titleOver ? "text-rose-700" : "text-slate-600"}`}
+                      className={`text-sm font-bold tabular-nums ${titleOver ? "text-[#991B1B]" : "text-[#515154]"}`}
                     >
                       {titleLen}/{AXIOS_TITLE_MAX_CHARS}자
                     </span>
@@ -496,6 +491,7 @@ export function AxiosIssuesEditorPanel({
                   <input
                     id={`axios-issue-title-${idx}`}
                     type="text"
+                    data-v4-input="true"
                     value={issue.title}
                     aria-invalid={titleOver}
                     onChange={(e) =>
@@ -509,32 +505,56 @@ export function AxiosIssuesEditorPanel({
                         editorToast.success(`제목을 ${AXIOS_TITLE_MAX_CHARS}자 이내 완결된 문장으로 다듬었습니다.`);
                       }
                     }}
-                    placeholder={`매수자·건물주도 바로 이해할 수 있는 쉬운 제목 (${AXIOS_TITLE_MAX_CHARS}자 이내)`}
-                    className={`w-full min-h-[48px] rounded-xl border bg-white/95 px-3.5 py-2.5 text-base font-extrabold text-slate-900 placeholder:text-slate-400 focus:outline-none ${
+                    placeholder={`쉬운 제목 (${AXIOS_TITLE_MAX_CHARS}자 이내)`}
+                    className={`w-full min-h-[48px] rounded-md border bg-white px-3.5 py-2 text-[17px] font-bold text-[#1D1D1F] placeholder:text-slate-400 focus:outline-none focus:ring-2 ${
                       titleOver
-                        ? "border-rose-500 focus:border-rose-600"
-                        : "border-slate-300/90 focus:border-blue-600"
+                        ? "border-rose-500 focus:border-rose-600 focus:ring-rose-500/20"
+                        : "border-[#94A3B8] focus:border-[#1D4ED8] focus:ring-[#1D4ED8]/15"
                     }`}
                   />
                   {titleOver && (
-                    <p role="status" className="text-sm font-bold text-rose-700">
-                      {AXIOS_TITLE_MAX_CHARS}자를 넘으면 3줄 이상으로 길어질 수 있어요. 입력칸을 벗어나면 자동으로 다듬어 드려요.
+                    <p role="status" className="text-sm font-bold text-[#991B1B]">
+                      {AXIOS_TITLE_MAX_CHARS}자를 넘으면 3줄 이상으로 길어질 수 있어요.
                     </p>
                   )}
                 </div>
 
-                {/* 상세 해설 입력 (3줄 권장 · 74자 예산 · text-base >=17px) */}
+                {/* 한 줄 핵심 부제 입력 (선택 · 32자 이내) */}
+                <div className="space-y-1">
+                  <label
+                    htmlFor={`axios-issue-subtitle-${idx}`}
+                    className="text-sm font-bold text-[#334155]"
+                  >
+                    핵심 부제 (선택 · 32자 이내)
+                  </label>
+                  <input
+                    id={`axios-issue-subtitle-${idx}`}
+                    type="text"
+                    data-testid={`axios-issue-subtitle-${idx}`}
+                    data-v4-input="true"
+                    value={issue.subtitle ?? ""}
+                    onChange={(e) =>
+                      handleUpdateIssue(idx, {
+                        subtitle: e.target.value.replace(/[\r\n]+/g, " ").slice(0, 40),
+                      })
+                    }
+                    placeholder="예: 기준금리 3.25%, 올해 세 번째 인상"
+                    className="w-full min-h-[44px] rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 text-sm font-bold text-[#334155] placeholder:text-slate-400 focus:border-[#1D4ED8] focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/15"
+                  />
+                </div>
+
+                {/* 상세 해설 입력 (3줄 권장 · 74자 예산) */}
                 <div className="space-y-1">
                   <div className="flex items-center justify-between gap-2">
                     <label
                       htmlFor={`axios-issue-brief-${idx}`}
-                      className="text-sm font-extrabold text-slate-800"
+                      className="text-sm font-bold text-[#334155]"
                     >
-                      상세 해설 (3줄 권장 · {AXIOS_BRIEF_MAX_CHARS}자 이내)
+                      상세 해설 ({AXIOS_BRIEF_MAX_CHARS}자 이내)
                     </label>
                     <span
                       data-testid={`axios-issue-brief-count-${idx}`}
-                      className={`text-sm font-bold ${briefOver ? "text-rose-700" : "text-slate-600"}`}
+                      className={`text-sm font-bold tabular-nums ${briefOver ? "text-[#991B1B]" : "text-[#515154]"}`}
                     >
                       {briefLen}/{AXIOS_BRIEF_MAX_CHARS}자
                     </span>
@@ -542,6 +562,7 @@ export function AxiosIssuesEditorPanel({
                   <textarea
                     id={`axios-issue-brief-${idx}`}
                     rows={3}
+                    data-v4-input="true"
                     value={issue.brief}
                     aria-invalid={briefOver}
                     onChange={(e) => handleUpdateIssue(idx, { brief: e.target.value })}
@@ -555,20 +576,20 @@ export function AxiosIssuesEditorPanel({
                         });
                       }
                     }}
-                    placeholder={`제목에 이어 매수자에게 어떤 의미인지 3줄 이내로 쉽게 풀어 적어주세요 (${AXIOS_BRIEF_MAX_CHARS}자 이내)`}
-                    className={`w-full rounded-xl border bg-white/95 p-3 text-base font-medium leading-relaxed text-slate-800 placeholder:text-slate-400 focus:outline-none resize-y ${
+                    placeholder={`매수자에게 어떤 의미인지 3줄 이내로 적어 주세요 (${AXIOS_BRIEF_MAX_CHARS}자 이내)`}
+                    className={`w-full rounded-md border bg-white p-3 text-base font-medium leading-relaxed text-[#1D1D1F] placeholder:text-slate-400 focus:outline-none focus:ring-2 resize-y ${
                       briefOver
-                        ? "border-rose-500 focus:border-rose-600"
-                        : "border-slate-300/90 focus:border-blue-600"
+                        ? "border-rose-500 focus:border-rose-600 focus:ring-rose-500/20"
+                        : "border-[#94A3B8] focus:border-[#1D4ED8] focus:ring-[#1D4ED8]/15"
                     }`}
                   />
                 </div>
 
                 {/* 기사 교체 드로어 */}
                 {isSwapping && (
-                  <div className="rounded-xl border border-slate-300 bg-white p-3.5 space-y-2.5">
+                  <div className="rounded-md border border-[#CBD5E1] bg-white p-3 space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-sm font-extrabold text-slate-900">
+                      <span className="text-sm font-bold text-[#1D1D1F]">
                         다른 뉴스 기사로 이 이슈 교체
                       </span>
                       <div className="flex flex-wrap gap-1.5">
@@ -582,10 +603,10 @@ export function AxiosIssuesEditorPanel({
                                 onRefreshLiveChannel(ch.id);
                               }
                             }}
-                            className={`min-h-[44px] px-3 py-1.5 rounded-xl text-sm font-bold cursor-pointer ${
+                            className={`min-h-[44px] px-2.5 py-1 rounded-md text-sm font-bold cursor-pointer border ${
                               channelFilter === ch.id
-                                ? "bg-blue-700 text-white"
-                                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                                ? "bg-[#1E293B] border-[#1E293B] text-white"
+                                : "bg-white border-[#CBD5E1] text-[#334155] hover:bg-[#F8FAFC]"
                             }`}
                           >
                             {ch.emoji} {ch.shortLabel}
@@ -593,21 +614,21 @@ export function AxiosIssuesEditorPanel({
                         ))}
                       </div>
                     </div>
-                    <div className="max-h-56 overflow-y-auto divide-y divide-slate-100">
+                    <div className="max-h-56 overflow-y-auto divide-y divide-[#E2E8F0]">
                       {candidatePool.slice(0, 10).map((cand, cIdx) => (
                         <button
                           key={String(cand.id ?? cIdx)}
                           type="button"
                           onClick={() => handleReplaceSingleIssue(idx, cand)}
-                          className="w-full min-h-[44px] text-left py-2.5 px-2.5 hover:bg-blue-50 rounded-xl transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                          className="w-full min-h-[44px] text-left py-2 px-2 hover:bg-[#F8FAFC] rounded transition-colors flex items-center justify-between gap-2 cursor-pointer"
                         >
                           <div className="min-w-0 flex-1">
-                            <p className="text-sm font-bold text-slate-900 truncate">{cand.title}</p>
+                            <p className="text-sm font-bold text-[#1D1D1F] truncate">{cand.title}</p>
                             {cand.source && (
-                              <p className="text-sm text-slate-500 truncate">{cand.source}</p>
+                              <p className="text-sm text-[#515154] truncate">{cand.source}</p>
                             )}
                           </div>
-                          <span className="shrink-0 rounded-lg bg-blue-50 border border-blue-200 px-3 py-1 text-sm font-extrabold text-blue-700">
+                          <span className="shrink-0 rounded border border-[#CBD5E1] bg-[#F8FAFC] px-2.5 py-1 text-sm font-bold text-[#1D1D1F]">
                             선택
                           </span>
                         </button>

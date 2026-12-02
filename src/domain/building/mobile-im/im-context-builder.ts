@@ -327,7 +327,14 @@ export async function buildIMContext(
     (sectionCtx.numericalAnchors as Record<string, unknown>)['vacancyPct'] = undefined;
   }
 
-  const sysPromptText = (activeSysPrompt ? activeSysPrompt.systemPrompt : buildPostureAwareSystemPrompt(posture)) + "\n" + logisticsOverlay;
+  const basePostureSysPrompt = buildPostureAwareSystemPrompt(posture);
+  const sysPromptText = [
+    basePostureSysPrompt,
+    activeSysPrompt?.systemPrompt ?? "",
+    logisticsOverlay,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
   const promptVariantId = activeSysPrompt?.id ?? "default";
   log.info(`[mobile-im-writer] Prompt variant: ${promptVariantId} (v${activeSysPrompt?.version ?? "0"}), isLogistics=${isLogistics}, posture=${posture}`);
 

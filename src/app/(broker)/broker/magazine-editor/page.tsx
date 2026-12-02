@@ -1438,6 +1438,10 @@ function MagazineEditorWorkspace() {
     }
 
     void loadInitialWorkspace();
+    // 실브라우저 진입 시 최신 수집 뉴스(external_news)를 백그라운드로 적재하여 정적 에세이 폴백 대신 진짜 뉴스를 즉시 공급한다
+    if (typeof navigator !== "undefined" && !/jsdom/i.test(navigator.userAgent || "")) {
+      void handleRefreshLiveChannel("all");
+    }
     return () => {
       mounted = false;
     };
@@ -2645,7 +2649,28 @@ function MagazineEditorWorkspace() {
         () => null,
       )) as { ok: true; items?: NewsPoolItem[] } | null;
       if (json?.ok && Array.isArray(json.items) && json.items.length > 0) {
-        setNewsPool((prev) => mergeIncomingNewsPool(prev, json.items ?? [], channel));
+        const incoming = json.items;
+        setNewsPool((prev) => {
+          const merged = mergeIncomingNewsPool(prev, incoming, channel);
+          // 아직 사용자가 이슈를 직접 편집하지 않았거나 정적 폴백만 있던 경우 최신 기사 풀로 즉시 재구성
+          setUnitIssues((curIssues) => {
+            const isCuratedOnly =
+              curIssues.length === 0 ||
+              curIssues.every((iss) => /^curated-/i.test(String(iss.id ?? "")));
+            if (!isCuratedOnly) return curIssues;
+            const nextClustered = clusterArticlesIntoFiveIssues(merged, {
+              cadence,
+              preferredRegions,
+              preferredChannels,
+              dealKeywords: deals
+                .filter((d) => selectedDealIds.includes(d.id))
+                .map((d) => d.title),
+              toneStance,
+            });
+            return nextClustered.length > 0 ? nextClustered : curIssues;
+          });
+          return merged;
+        });
       }
     } catch {
       setStatusBanner({
@@ -3110,9 +3135,9 @@ function MagazineEditorWorkspace() {
   const editorSlot = (
     <div
       data-testid="magazine-editor-slot"
-      className="p-4 sm:p-6 space-y-5 text-slate-900"
+      className="space-y-4 text-[#1D1D1F]"
     >
-      <div data-testid="magazine-three-column-layout" className="space-y-5">
+      <div data-testid="magazine-three-column-layout" className="space-y-4">
         <div
           data-testid="editor-mode-bar"
           className="space-y-2"
@@ -3120,7 +3145,7 @@ function MagazineEditorWorkspace() {
           <div
             role="tablist"
             aria-label="뉴스레터 작성 4단계"
-            className="grid w-full grid-cols-2 sm:grid-cols-4 gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-2xs"
+            className="grid w-full grid-cols-2 sm:grid-cols-4 gap-1 rounded-lg border border-[#CBD5E1] bg-slate-200/75 p-1"
           >
             {STEP_TABS.map((tab) => {
               const selected = activeStep === tab.key;
@@ -3142,61 +3167,21 @@ function MagazineEditorWorkspace() {
                   aria-controls={`newsletter-panel-${tab.key}`}
                   data-testid={`step-tab-${tab.key}`}
                   onClick={() => handleSelectStep(tab.key)}
-                  className={`min-h-[48px] rounded-xl px-2.5 py-2 text-base font-extrabold transition flex flex-wrap items-center justify-center gap-1.5 overflow-hidden cursor-pointer ${
+                  className={`min-h-[44px] rounded-md px-2.5 py-1.5 text-sm font-bold transition-colors flex items-center justify-center gap-1 overflow-hidden cursor-pointer ${
                     selected
-                      ? "border-2 border-blue-500 bg-blue-50/90 text-blue-950 shadow-2xs"
-                      : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
+                      ? "bg-white text-[#0F172A] shadow-2xs border border-[#CBD5E1]"
+                      : "text-[#475569] hover:text-[#0F172A] hover:bg-white/60 border border-transparent"
                   }`}
                 >
-                  <span className="break-keep">{tab.label}</span>
+                  <span className="truncate">{tab.label}</span>
                   {isDone && (
-                    <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-sm font-bold text-emerald-900 shrink-0">
-                      완료
+                    <span className="text-[#047857] shrink-0" aria-label="완료">
+                      ✓<span className="sr-only">완료</span>
                     </span>
                   )}
                 </button>
               );
             })}
-          </div>
-
-          <div className="flex flex-wrap items-center justify-end gap-2 min-h-[48px]">
-
-            {activeStep !== "history" && (
-              <button
-                type="button"
-                data-testid="magazine-insights-open-btn"
-                onClick={() => handleSelectStep("history")}
-                className="inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-bold text-slate-800 shadow-2xs transition hover:bg-slate-50 shrink-0 cursor-pointer"
-              >
-                <BarChart3 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>구독자·성과</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              data-testid="newsletter-draft-save-btn"
-              disabled={saveState === "saving"}
-              onClick={() => void handleDraftSaveClick()}
-              className={`inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-extrabold shadow-2xs transition disabled:opacity-60 ${
-                isPublished && previewLifecycle === "published_dirty"
-                  ? "border-amber-400 bg-amber-50 text-amber-950 hover:bg-amber-100"
-                  : isPublished && previewLifecycle === "published_clean"
-                    ? "border-emerald-200 bg-emerald-50/70 text-emerald-900 hover:bg-emerald-100/70"
-                    : "border-slate-300 bg-white text-slate-800 hover:bg-slate-50"
-              }`}
-            >
-              <Save className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>
-                {saveState === "saving"
-                  ? "저장 중…"
-                  : isPublished
-                    ? previewLifecycle === "published_dirty"
-                      ? "발행본에 수정 반영"
-                      : "저장됨 ✓"
-                    : "임시저장"}
-              </span>
-            </button>
           </div>
         </div>
 
@@ -3212,15 +3197,15 @@ function MagazineEditorWorkspace() {
         {isPublished && activeReaderPreviewUrl && activeStep !== "send" && (
           <div
             data-testid="newsletter-inline-live-bar"
-            className="xl:hidden flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-2xs"
+            className="xl:hidden flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-2.5"
           >
             <div className="min-w-0 flex-1 space-y-0.5">
-              <p className="text-sm font-bold text-slate-900">
+              <p className="text-sm font-bold text-[#1D1D1F]">
                 {previewLifecycle === "published_dirty"
                   ? "발행본에 아직 반영되지 않은 수정이 있습니다"
                   : "공개 독자 화면 링크"}
               </p>
-              <p className="truncate font-mono text-sm text-slate-600">
+              <p className="truncate font-mono text-sm text-[#515154]">
                 {activeReaderPreviewUrl}
               </p>
             </div>
@@ -3231,7 +3216,7 @@ function MagazineEditorWorkspace() {
                   data-testid="newsletter-inline-resync-btn"
                   disabled={sending || saveState === "saving"}
                   onClick={() => void handleServerSave({ saveAsDraft: false })}
-                  className="min-h-[44px] rounded-xl bg-slate-900 px-3 py-2 text-sm font-extrabold text-white hover:bg-slate-800 disabled:opacity-60 cursor-pointer"
+                  className="min-h-[44px] rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] px-3 py-1.5 text-sm font-bold text-white disabled:opacity-50 cursor-pointer"
                 >
                   발행본에 수정 반영
                 </button>
@@ -3630,25 +3615,53 @@ function MagazineEditorWorkspace() {
     />
   );
 
-  const editorHeaderActions = selectedSavedEdition ? (
-    <>
-      <EditorHeaderActionButton
-        testId="newsletter-header-duplicate-btn"
-        label="복제"
-        title={`${editionDisplayTitle(selectedSavedEdition)} 복제`}
-        icon={<Copy className="h-4 w-4" aria-hidden="true" />}
-        onClick={(e) => handleDuplicateEdition(selectedSavedEdition, e)}
-      />
-      <EditorHeaderActionButton
-        testId="newsletter-header-delete-btn"
-        label="삭제"
-        title={`${editionDisplayTitle(selectedSavedEdition)} 삭제`}
-        tone="danger"
-        icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
-        onClick={(e) => handleRequestDeleteEdition(selectedSavedEdition, e)}
-      />
-    </>
-  ) : undefined;
+  const editorHeaderActions = (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <button
+        type="button"
+        data-testid="newsletter-draft-save-btn"
+        disabled={saveState === "saving"}
+        onClick={() => void handleDraftSaveClick()}
+        className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-bold transition disabled:opacity-60 cursor-pointer whitespace-nowrap ${
+          isPublished && previewLifecycle === "published_dirty"
+            ? "border-amber-400 bg-amber-50 text-amber-950 hover:bg-amber-100"
+            : isPublished && previewLifecycle === "published_clean"
+              ? "border-emerald-300 bg-emerald-50 text-[#047857] hover:bg-emerald-100"
+              : "border-[#CBD5E1] bg-white text-[#1D1D1F] hover:bg-[#F8FAFC]"
+        }`}
+      >
+        <Save className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <span>
+          {saveState === "saving"
+            ? "저장 중…"
+            : isPublished
+              ? previewLifecycle === "published_dirty"
+                ? "발행본에 수정 반영"
+                : "저장됨 ✓"
+              : "임시저장"}
+        </span>
+      </button>
+      {selectedSavedEdition && (
+        <>
+          <EditorHeaderActionButton
+            testId="newsletter-header-duplicate-btn"
+            label="복제"
+            title={`${editionDisplayTitle(selectedSavedEdition)} 복제`}
+            icon={<Copy className="h-4 w-4" aria-hidden="true" />}
+            onClick={(e) => handleDuplicateEdition(selectedSavedEdition, e)}
+          />
+          <EditorHeaderActionButton
+            testId="newsletter-header-delete-btn"
+            label="삭제"
+            title={`${editionDisplayTitle(selectedSavedEdition)} 삭제`}
+            tone="danger"
+            icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
+            onClick={(e) => handleRequestDeleteEdition(selectedSavedEdition, e)}
+          />
+        </>
+      )}
+    </div>
+  );
 
   const handleManualSync = useCallback(
     async (opts?: { silent?: boolean }) => {

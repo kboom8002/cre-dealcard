@@ -111,3 +111,46 @@ export function getSeniorFontSize(scale: SeniorFontScaleKey = "normal"): string 
 export function enforceMinCaptionSize(sizePx: number): number {
   return Math.max(14, sizePx);
 }
+
+/**
+ * CRE DealCard v4 Precision Workbench Design Tokens (P-BRK-01 ~ P-BRK-07)
+ * - 3-tier tonal surface depth: canvas (#F1F5F9) -> section card (#FFFFFF) -> field group well (#F8FAFC) -> input well (#FFFFFF + #94A3B8 border)
+ * - 4-tier low-R geometry: 10px card / 8px group / 6px button & input / 4px badge
+ * - 3-tier action hierarchy: Tier 1 (#1D4ED8 Col 3) / Tier 2 (#1E293B Col 1&2 Core AI & Lookup) / Tier 3 (White Utility)
+ */
+export const WORKBENCH_V4 = {
+  canvasBg: "bg-[#F1F5F9]",
+  sectionCard:
+    "rounded-[10px] border border-[#CBD5E1] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.05)] overflow-hidden",
+  sectionHeader:
+    "bg-[#F8FAFC] border-b border-[#E2E8F0] px-4 py-3 flex flex-wrap items-center justify-between gap-2",
+  sectionTitle: "text-base font-bold text-[#0F172A] tracking-tight",
+  fieldGroup:
+    "rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 space-y-2.5",
+  fieldLabel: "block text-sm font-semibold text-[#334155]",
+  fieldHint: "text-sm font-normal text-[#64748B]",
+  inputWell:
+    "w-full min-h-[44px] rounded-md border border-[#94A3B8] bg-white px-3.5 py-2 text-[17px] font-bold text-[#0F172A] placeholder:text-[15px] placeholder:font-normal placeholder:text-[#94A3B8] hover:border-[#64748B] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/20 focus:outline-none transition-colors",
+  textareaWell:
+    "w-full rounded-md border border-[#94A3B8] bg-white px-3.5 py-2.5 text-[16px] font-semibold text-[#0F172A] placeholder:text-[15px] placeholder:font-normal placeholder:text-[#94A3B8] leading-relaxed hover:border-[#64748B] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/20 focus:outline-none transition-colors resize-y",
+  tier1Send:
+    "w-full min-h-[56px] rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-bold text-base shadow-xs transition-colors cursor-pointer disabled:opacity-50",
+  tier2Action:
+    "inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] disabled:opacity-45 disabled:cursor-not-allowed text-white px-3.5 py-2 text-sm font-bold shadow-2xs transition-colors cursor-pointer whitespace-nowrap",
+  tier3Utility:
+    "inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md border border-[#CBD5E1] bg-white hover:bg-slate-100 disabled:opacity-45 disabled:cursor-not-allowed text-[#334155] px-3 py-1.5 text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap",
+  choiceIdle:
+    "border border-[#CBD5E1] bg-white text-[#334155] hover:border-[#94A3B8] hover:bg-slate-50 rounded-md",
+  choiceActive:
+    "border-2 border-[#1D4ED8] bg-blue-50/75 text-[#0F172A] ring-1 ring-[#1D4ED8]/20 rounded-md",
+  badgeNeutral:
+    "inline-flex items-center rounded border border-[#CBD5E1] bg-slate-100 px-2 py-0.5 text-sm font-semibold text-[#334155]",
+  badgeReady:
+    "inline-flex items-center rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-sm font-semibold text-[#1D4ED8]",
+  badgeSent:
+    "inline-flex items-center rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-sm font-semibold text-[#047857]",
+  badgeWarn:
+    "inline-flex items-center rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-sm font-semibold text-[#B45309]",
+  badgeDanger:
+    "inline-flex items-center rounded border border-rose-200 bg-rose-50 px-2 py-0.5 text-sm font-semibold text-[#B91C1C]",
+} as const;

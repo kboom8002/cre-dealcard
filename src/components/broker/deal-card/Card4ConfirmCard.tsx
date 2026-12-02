@@ -36,7 +36,11 @@ import {
   pickFreshDealCardHeadline,
   repairDealCardLine,
 } from '@/lib/deal-card/copy-limits';
-import { extractMemoStructuredFacts } from '@/lib/deal-card/memo-pairing';
+import {
+  countVerifiedStrengthSignals,
+  extractAddressQueryFromMemo,
+  extractMemoStructuredFacts,
+} from '@/lib/deal-card/memo-pairing';
 import { POSTURE_LABELS, TERMS } from '@/lib/ux/lexicon';
 import {
   formatPriceRange,
@@ -45,6 +49,12 @@ import {
   validateBlindPriceBand,
 } from '@/lib/deal-card/price-band';
 import { showUndoToast } from '@/components/workspace/UndoConfirmToast';
+import {
+  EditorSectionCard,
+  FieldGroupWell,
+  GenerativeActionButton,
+} from '@/components/workspace/EditorPrimitives';
+import { WORKBENCH_V4 } from '@/components/workspace/tokens';
 
 /**
  * 입력 변경 시 18자 처리 규칙:
@@ -113,6 +123,8 @@ function LineRepairHint({
 export interface Card4ConfirmCardProps {
   card4: Card4Data;
   memoText?: string;
+  /** 보강용으로 입력한 지번을 중개인 비공개 메모에만 안전하게 병합 (고객 공개 카드에는 절대 비노출) */
+  onPrivateAddressSave?: (addressQuery: string) => void;
   onChange: (updated: Card4Data) => void;
   onSave?: () => void;
   onOpenPreSend?: () => void;
@@ -188,6 +200,7 @@ const POSTURE_IDS: DealCardPosture[] = ['income', 'owner_occupied', 'value_add']
 export function Card4ConfirmCard({
   card4,
   memoText,
+  onPrivateAddressSave,
   onChange,
   onOpenPreSend,
   onFocusUnit,
@@ -198,6 +211,9 @@ export function Card4ConfirmCard({
   const [aiPointsBusy, setAiPointsBusy] = useState(false);
   const [aiFeedback, setAiFeedback] = useState<string | null>(null);
   const [focusedPointIdx, setFocusedPointIdx] = useState<0 | 1 | 2 | null>(null);
+  const [privateAddressInput, setPrivateAddressInput] = useState('');
+  const [showAddressInputManual, setShowAddressInputManual] = useState(false);
+  const [publicSourceBadges, setPublicSourceBadges] = useState<string[]>([]);
 
   const isMountedRef = useRef(true);
   const card4Ref = useRef(card4);
@@ -244,6 +260,21 @@ export function Card4ConfirmCard({
   );
 
   const memoFacts = useMemo(() => extractMemoStructuredFacts(memoText || ''), [memoText]);
+  const detectedMemoAddress = useMemo(
+    () => extractAddressQueryFromMemo(memoText || ''),
+    [memoText],
+  );
+  const verifiedMemoSignalCount = useMemo(
+    () => countVerifiedStrengthSignals(memoFacts),
+    [memoFacts],
+  );
+  const shouldPromptAddressBar = Boolean(
+    showAddressInputManual ||
+      (!detectedMemoAddress &&
+        publicSourceBadges.length === 0 &&
+        verifiedMemoSignalCount < 2 &&
+        hasCardContent),
+  );
 
   const priceBandCheck = useMemo(() => {
     const raw = (card4.priceBand || '').trim();
@@ -555,13 +586,21 @@ export function Card4ConfirmCard({
     });
   };
 
-  const handleAiRecluster = async () => {
+  const handleAiRecluster = async (explicitAddressQuery?: string) => {
     const prevSnapshot: Card4Data = {
       ...card4,
       points: [...card4.points] as [string, string, string],
       ...(card4.pointCandidates ? { pointCandidates: [...card4.pointCandidates] } : {}),
     };
     const commitForCard = onChange;
+    const effectivePrivateAddress =
+      (typeof explicitAddressQuery === 'string' && explicitAddressQuery.trim()) ||
+      privateAddressInput.trim() ||
+      detectedMemoAddress ||
+      '';
+    if (effectivePrivateAddress && onPrivateAddressSave && effectivePrivateAddress !== detectedMemoAddress) {
+      onPrivateAddressSave(effectivePrivateAddress);
+    }
     const avoidPoints = Array.from(
       new Set(
         [
@@ -589,6 +628,7 @@ export function Card4ConfirmCard({
           currentPoints: prevSnapshot.points,
           ...(avoidPoints.length > 0 ? { avoidPoints } : {}),
           candidateCount: 6,
+          ...(effectivePrivateAddress ? { privateAddressQuery: effectivePrivateAddress } : {}),
           ...(Object.keys(memoFacts).length > 0 ? { facts: memoFacts } : {}),
         }),
       });
@@ -612,9 +652,38 @@ export function Card4ConfirmCard({
               .filter((c: Card4PointCandidate) => c.text.length > 0)
               .slice(0, 8)
           : [];
+        const enrichedMeta = data.enrichedMeta as
+          | {
+              matched?: boolean;
+              sourceBadges?: string[];
+              regionDongLabel?: string;
+              mainUseLabel?: string;
+              landPyeong?: number;
+              gfaPyeong?: number;
+            }
+          | undefined;
+        if (isMountedRef.current && Array.isArray(enrichedMeta?.sourceBadges) && enrichedMeta.sourceBadges.length > 0) {
+          setPublicSourceBadges(enrichedMeta.sourceBadges);
+          setShowAddressInputManual(false);
+        }
         const latest = card4Ref.current;
+        const resolvedAreaFromPublic =
+          !(latest.area ?? '').trim()
+            ? currentPosture === 'value_add' && enrichedMeta?.landPyeong
+              ? `토지면적 ${Math.round(enrichedMeta.landPyeong)}평`
+              : enrichedMeta?.gfaPyeong
+                ? `연면적 ${Math.round(enrichedMeta.gfaPyeong)}평`
+                : latest.area
+            : latest.area;
         commitForCard({
           ...latest,
+          ...(!(latest.region ?? '').trim() && enrichedMeta?.regionDongLabel
+            ? { region: enrichedMeta.regionDongLabel }
+            : {}),
+          ...(!(latest.use ?? '').trim() && enrichedMeta?.mainUseLabel
+            ? { use: enrichedMeta.mainUseLabel }
+            : {}),
+          ...(resolvedAreaFromPublic !== undefined ? { area: resolvedAreaFromPublic } : {}),
           ...(typeof data.result.headline === 'string' && !(latest.headline ?? '').trim()
             ? { headline: repairDealCardLine(data.result.headline) }
             : {}),
@@ -627,9 +696,11 @@ export function Card4ConfirmCard({
         }
         showUndoToast({
           message:
-            nextCandidates.length >= 6
-              ? `AI가 장점 ${nextCandidates.length}개를 추천하고 상위 3개를 채웠어요`
-              : 'AI가 장점 3줄을 작성했어요',
+            enrichedMeta?.matched
+              ? '공공데이터를 조회해 검증된 현장 장점 3줄을 채웠어요'
+              : nextCandidates.length >= 6
+                ? `AI가 장점 ${nextCandidates.length}개를 추천하고 상위 3개를 채웠어요`
+                : 'AI가 장점 3줄을 작성했어요',
           undoAction: () =>
             commitForCard({
               ...card4Ref.current,
@@ -736,7 +807,7 @@ export function Card4ConfirmCard({
 
   return (
     <div
-      className={`space-y-6 ${className}`}
+      className={`space-y-4 ${className}`}
       data-testid="card4-confirm-card"
       data-canvas-mode="zero-tab-single"
       onFocusCapture={handleFocusCapture}
@@ -745,19 +816,17 @@ export function Card4ConfirmCard({
       {/* ══════════════════════════════════════════════════════════════════
        * SECTION 1: 매물 유형
        * ══════════════════════════════════════════════════════════════════ */}
-      <section
+      <EditorSectionCard
         data-testid="card4-section-posture"
-        className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden"
+        title={TERMS.postureSectionTitle}
+        headerAction={headerActionsSlot}
       >
-        <div className="bg-[#F8FAFC] border-b border-slate-200 px-5 py-3 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-base font-extrabold text-slate-900">
-            {TERMS.postureSectionTitle}
-          </h3>
-          {headerActionsSlot}
-        </div>
-
-        <div className="p-4 sm:p-5" data-testid="card4-posture-chips">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5" role="group" aria-label={TERMS.postureSectionTitle}>
+        <div data-testid="card4-posture-chips">
+          <div
+            className="grid grid-cols-1 sm:grid-cols-3 gap-2.5"
+            role="group"
+            aria-label={TERMS.postureSectionTitle}
+          >
             {POSTURE_IDS.map((id) => {
               const opt = POSTURE_LABELS[id];
               const active = currentPosture === id;
@@ -768,18 +837,16 @@ export function Card4ConfirmCard({
                   aria-pressed={active}
                   data-testid={`card4-posture-chip-${id}`}
                   onClick={() => handlePostureChange(id)}
-                  className={`min-h-[56px] px-4 py-3 rounded-xl border-2 text-left transition cursor-pointer ${
-                    active
-                      ? 'bg-blue-50/90 text-blue-950 border-blue-500 ring-1 ring-blue-500/25 shadow-2xs'
-                      : 'bg-[#F8FAFC] text-slate-800 border-slate-200 hover:bg-slate-100'
+                  className={`min-h-[54px] px-3.5 py-2.5 rounded-md border text-left transition cursor-pointer ${
+                    active ? WORKBENCH_V4.choiceActive : WORKBENCH_V4.choiceIdle
                   }`}
                 >
-                  <div className="text-base font-extrabold break-keep">
+                  <div className="text-[15px] font-bold text-[#1D1D1F] break-keep">
                     {opt.title}
                   </div>
                   <div
                     className={`text-sm mt-0.5 break-keep ${
-                      active ? 'text-blue-800' : 'text-slate-600'
+                      active ? 'text-[#1E40AF] font-semibold' : 'text-[#515154]'
                     }`}
                   >
                     {opt.subtitle}
@@ -789,59 +856,54 @@ export function Card4ConfirmCard({
             })}
           </div>
         </div>
-      </section>
+      </EditorSectionCard>
 
       {/* ══════════════════════════════════════════════════════════════════
        * SECTION 2: 카톡 썸네일 & 한 줄 제목
        * ══════════════════════════════════════════════════════════════════ */}
-      <section
-        data-testid="card4-section-og-editor"
-        className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden"
+      <EditorSectionCard
+        testId="card4-section-og-editor"
+        title={TERMS.thumbnailSectionTitle}
+        bodyClassName="space-y-4"
       >
-        <div className="bg-[#F8FAFC] border-b border-slate-200 px-5 py-3.5 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-base font-extrabold text-slate-900">
-            {TERMS.thumbnailSectionTitle}
-          </h3>
-        </div>
-
-        <div className="p-5 space-y-5">
-          {/* Dong -> Gu Fallback Notice */}
-          {validation.requiresDongToGuFallback && (
-            <div
-              className="p-3.5 bg-amber-50 rounded-xl border border-amber-300 text-amber-900 text-base flex items-start gap-2.5"
-              role="alert"
-            >
-              <span className="text-lg" aria-hidden="true">⚠</span>
-              <div className="flex-1">
-                <p className="font-semibold text-base">지역 표시 안내</p>
-                <p className="text-sm text-amber-800 mt-0.5">
-                  {validation.fallbackRegionNotice ||
-                    '건물 위치가 특정되지 않도록 구 단위 표기를 권장합니다.'}
-                </p>
-                {validation.suggestedRegion && validation.suggestedRegion !== card4.region && (
-                  <button
-                    type="button"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => handleFieldChange('region', validation.suggestedRegion!)}
-                    className="mt-2 min-h-[48px] text-sm font-semibold px-4 py-2 bg-amber-200 hover:bg-amber-300 text-amber-900 rounded-lg transition-colors cursor-pointer"
-                  >
-                    &apos;{validation.suggestedRegion}&apos;로 바꾸기
-                  </button>
-                )}
-              </div>
+        {/* Dong -> Gu Fallback Notice */}
+        {validation.requiresDongToGuFallback && (
+          <div
+            className="p-3 bg-amber-50 rounded-lg border border-amber-300 text-amber-950 text-sm flex items-start gap-2.5"
+            role="alert"
+          >
+            <span className="text-base leading-6" aria-hidden="true">⚠</span>
+            <div className="flex-1">
+              <p className="font-bold">지역 표시 안내</p>
+              <p className="text-sm text-amber-900 mt-0.5">
+                {validation.fallbackRegionNotice ||
+                  '건물 위치가 특정되지 않도록 구 단위 표기를 권장합니다.'}
+              </p>
+              {validation.suggestedRegion && validation.suggestedRegion !== card4.region && (
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => handleFieldChange('region', validation.suggestedRegion!)}
+                  className="mt-2 min-h-[44px] text-sm font-bold px-3.5 py-1.5 bg-amber-200 hover:bg-amber-300 text-amber-950 rounded-md transition-colors cursor-pointer"
+                >
+                  &apos;{validation.suggestedRegion}&apos;로 바꾸기
+                </button>
+              )}
             </div>
-          )}
+          </div>
+        )}
 
-          {/* 4-Item Thumbnail Input Grid (2x2 — flattened 2-layer container) */}
+        {/* Group A: 4-Item Thumbnail Input Grid (2x2) — 팩트를 먼저 확정 */}
+        <FieldGroupWell label="카톡 4칸 기본 제원" testId="card4-og-quadrant-well">
           <div
             data-testid="card4-og-quadrant-grid"
-            className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-slate-900"
+            className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[#1D1D1F]"
           >
             {/* Item 1: 지역 */}
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <label
                 htmlFor="card4-region-input"
-                className="block text-sm font-bold text-slate-700"
+                className={WORKBENCH_V4.fieldLabel}
               >
                 {TERMS.regionLabel}
               </label>
@@ -849,18 +911,19 @@ export function Card4ConfirmCard({
                 id="card4-region-input"
                 type="text"
                 data-testid="card4-region-input"
+                data-v4-input="true"
                 value={card4.region}
                 onChange={(e) => handleFieldChange('region', e.target.value)}
-                className="w-full min-h-[48px] px-3.5 text-[18px] font-extrabold text-slate-900 bg-white rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-600 transition"
+                className={`w-full ${WORKBENCH_V4.inputWell}`}
                 placeholder="예: 서초구 잠원동"
               />
             </div>
 
             {/* Item 2: 용도 */}
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <label
                 htmlFor="card4-use-input"
-                className="block text-sm font-bold text-slate-700"
+                className={WORKBENCH_V4.fieldLabel}
               >
                 {TERMS.useLabel}
               </label>
@@ -868,18 +931,19 @@ export function Card4ConfirmCard({
                 id="card4-use-input"
                 type="text"
                 data-testid="card4-use-input"
+                data-v4-input="true"
                 value={card4.use}
                 onChange={(e) => handleFieldChange('use', e.target.value)}
-                className="w-full min-h-[48px] px-3.5 text-[18px] font-extrabold text-slate-900 bg-white rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-600 transition"
+                className={`w-full ${WORKBENCH_V4.inputWell}`}
                 placeholder="예: 근린생활시설"
               />
             </div>
 
             {/* Item 3: 면적 (연면적 / 토지면적) */}
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <label
                 htmlFor="card4-area-input"
-                className="block text-sm font-bold text-slate-700"
+                className={WORKBENCH_V4.fieldLabel}
               >
                 {postureInfo.areaFieldLabel}
               </label>
@@ -887,18 +951,19 @@ export function Card4ConfirmCard({
                 id="card4-area-input"
                 type="text"
                 data-testid="card4-area-input"
+                data-v4-input="true"
                 value={currentArea}
                 onChange={(e) => handleFieldChange('area', e.target.value)}
-                className="w-full min-h-[48px] px-3.5 text-[18px] font-extrabold text-slate-900 bg-white rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-600 transition"
+                className={`w-full ${WORKBENCH_V4.inputWell}`}
                 placeholder={postureInfo.areaPlaceholder}
               />
             </div>
 
             {/* Item 4: 가격 */}
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <label
                 htmlFor="card4-priceband-input"
-                className="block text-sm font-bold text-slate-700"
+                className={WORKBENCH_V4.fieldLabel}
               >
                 {TERMS.priceLabel}
               </label>
@@ -906,6 +971,7 @@ export function Card4ConfirmCard({
                 id="card4-priceband-input"
                 type="text"
                 data-testid="card4-priceband-input"
+                data-v4-input="true"
                 value={card4.priceBand}
                 onChange={(e) => handleFieldChange('priceBand', e.target.value)}
                 onBlur={() => {
@@ -914,14 +980,14 @@ export function Card4ConfirmCard({
                     handleFieldChange('priceBand', norm);
                   }
                 }}
-                className="w-full min-h-[48px] px-3.5 text-[18px] font-extrabold text-slate-900 bg-white rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-600 transition"
+                className={`w-full ${WORKBENCH_V4.inputWell}`}
                 placeholder="예: 80~90억"
               />
               {priceBandCheck && (
                 <div className="pt-1 space-y-1.5" role="status">
                   <p
                     data-testid="card4-priceband-warning"
-                    className="text-sm font-bold text-amber-800 break-keep"
+                    className="text-sm font-bold text-[#92400E] break-keep"
                   >
                     ⚠ {priceBandCheck.reason || '구간 형태(예: 70~80억)로 적어 주세요.'}
                   </p>
@@ -931,7 +997,7 @@ export function Card4ConfirmCard({
                       data-testid="card4-priceband-convert-btn"
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => handleFieldChange('priceBand', priceBandCheck.suggested!)}
-                      className="min-h-[44px] px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 text-sm font-extrabold transition cursor-pointer"
+                      className="min-h-[44px] px-3 py-1.5 rounded-md bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 text-sm font-bold transition cursor-pointer"
                     >
                       {priceBandCheck.suggested} 구간으로 변환
                     </button>
@@ -940,159 +1006,207 @@ export function Card4ConfirmCard({
               )}
             </div>
           </div>
+        </FieldGroupWell>
 
-          {/* 한 줄 제목 (18자 이내) */}
-          <div className="space-y-2 pt-1">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <label
-                htmlFor="card4-headline-input"
-                className="text-base font-extrabold text-slate-900"
-              >
-                {TERMS.headlineLabel} ({DEAL_CARD_LINE_MAX}자 이내)
-              </label>
+        {/* Group B: 한 줄 제목 — 4칸 제원 기반으로 핵심 카피를 요약하거나 AI로 작성 */}
+        <FieldGroupWell
+          label={`${TERMS.headlineLabel} (${DEAL_CARD_LINE_MAX}자 이내)`}
+          htmlFor="card4-headline-input"
+          headerAction={
+            <GenerativeActionButton
+              testId="card4-ai-headline-btn"
+              busy={aiHeadlineBusy}
+              busyLabel={TERMS.aiWriting}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={handleAiHeadlineGenerate}
+            >
+              {TERMS.aiWriteButton}
+            </GenerativeActionButton>
+          }
+        >
+          <div className="flex items-center gap-2">
+            <input
+              id="card4-headline-input"
+              type="text"
+              data-testid="card4-headline-input"
+              data-single-line-title="true"
+              data-v4-input="true"
+              aria-describedby="card4-headline-counter"
+              aria-invalid={!assessDealCardLine(currentHeadline).ok && currentHeadline.trim().length > 0}
+              value={currentHeadline}
+              onChange={(e) => handleHeadlineChange(e.target.value)}
+              onBlur={handleHeadlineBlur}
+              className={`w-full ${WORKBENCH_V4.inputWell}`}
+              placeholder={`핵심 장점을 ${DEAL_CARD_LINE_MAX}자 이내로 적어 주세요`}
+            />
+            <LineCounter text={currentHeadline} testId="card4-headline-counter" id="card4-headline-counter" />
+          </div>
+          <LineRepairHint
+            text={currentHeadline}
+            testId="card4-headline-repair-hint"
+            onApply={(repaired) => onChange({ ...card4, headline: repaired })}
+          />
+          {suggestedHeadline && (
+            <div
+              data-testid="card4-headline-suggestion"
+              className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-md bg-white border border-[#CBD5E1]"
+            >
+              <p className="text-sm font-bold text-[#1D1D1F] break-keep">
+                추천 제목: <span data-testid="card4-headline-suggestion-text">{suggestedHeadline}</span>
+              </p>
               <button
                 type="button"
-                data-testid="card4-ai-headline-btn"
-                disabled={aiHeadlineBusy}
-                aria-busy={aiHeadlineBusy}
+                data-testid="card4-headline-suggestion-apply"
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={handleAiHeadlineGenerate}
-                className="min-h-[44px] px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 disabled:opacity-60 text-[#1D1D1F] text-sm font-bold transition cursor-pointer flex items-center gap-1.5"
+                onClick={handleApplySuggestedHeadline}
+                className="min-h-[44px] px-3.5 py-1.5 rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] text-white text-sm font-bold transition cursor-pointer shrink-0"
               >
-                <Sparkles className="h-4 w-4 text-[#1D4ED8] shrink-0" aria-hidden="true" />
-                <span>{aiHeadlineBusy ? TERMS.aiWriting : TERMS.aiWriteButton}</span>
+                {TERMS.applySuggestion}
               </button>
             </div>
-            <div className="flex items-center gap-2">
-              <input
-                id="card4-headline-input"
-                type="text"
-                data-testid="card4-headline-input"
-                data-single-line-title="true"
-                aria-describedby="card4-headline-counter"
-                aria-invalid={!assessDealCardLine(currentHeadline).ok && currentHeadline.trim().length > 0}
-                value={currentHeadline}
-                onChange={(e) => handleHeadlineChange(e.target.value)}
-                onBlur={handleHeadlineBlur}
-                className="w-full min-h-[48px] px-3.5 text-[18px] font-extrabold text-slate-900 bg-white rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-600"
-                placeholder={`지역·용도 반복 없이 핵심 장점을 ${DEAL_CARD_LINE_MAX}자 이내로 적어 주세요`}
-              />
-              <LineCounter text={currentHeadline} testId="card4-headline-counter" id="card4-headline-counter" />
-            </div>
-            <LineRepairHint
-              text={currentHeadline}
-              testId="card4-headline-repair-hint"
-              onApply={(repaired) => onChange({ ...card4, headline: repaired })}
-            />
-            {suggestedHeadline && (
-              <div
-                data-testid="card4-headline-suggestion"
-                className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200"
-              >
-                <p className="text-sm font-bold text-[#1D1D1F] break-keep">
-                  추천 제목: <span data-testid="card4-headline-suggestion-text">{suggestedHeadline}</span>
+          )}
+          {headerFieldViolations.length > 0 && (
+            <div className="space-y-1 pt-0.5" role="alert">
+              {headerFieldViolations.map((v, idx) => (
+                <p key={idx} className="text-sm text-[#991B1B] font-bold">
+                  ⚠ {v.reason}
                 </p>
-                <button
-                  type="button"
-                  data-testid="card4-headline-suggestion-apply"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={handleApplySuggestedHeadline}
-                  className="min-h-[44px] px-3.5 py-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-sm font-bold transition cursor-pointer shrink-0"
-                >
-                  {TERMS.applySuggestion}
-                </button>
-              </div>
-            )}
-            {headerFieldViolations.length > 0 && (
-              <div className="space-y-1 pt-1" role="alert">
-                {headerFieldViolations.map((v, idx) => (
-                  <p key={idx} className="text-sm text-red-700 font-bold">
-                    ⚠ {v.reason}
-                  </p>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      </section>
+              ))}
+            </div>
+          )}
+        </FieldGroupWell>
+      </EditorSectionCard>
 
       {/* ══════════════════════════════════════════════════════════════════
        * SECTION 3: 장점 3줄 (각 18자 이내)
        * ══════════════════════════════════════════════════════════════════ */}
-      <section
-        data-testid="card4-section-detail-points"
-        className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden"
-      >
-        <div className="bg-[#F8FAFC] border-b border-slate-200 px-5 py-3.5 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-base font-extrabold text-slate-900">
-            {TERMS.pointsSectionTitle} (각 {DEAL_CARD_LINE_MAX}자 이내)
-          </h3>
-          <button
-            type="button"
-            data-testid="card4-ai-recluster-btn"
-            disabled={aiPointsBusy}
-            aria-busy={aiPointsBusy}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={handleAiRecluster}
-            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 disabled:opacity-60 text-[#1D1D1F] text-sm font-bold transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
-          >
-            <Sparkles className="h-4 w-4 text-[#1D4ED8] shrink-0" aria-hidden="true" />
-            <span>
-              {aiPointsBusy
-                ? TERMS.aiWriting
-                : backupPointCandidates.length > 0
-                  ? 'AI 장점 다시 추천'
-                  : 'AI로 6개 추천'}
-            </span>
-          </button>
-        </div>
-
-        <div className="p-5 space-y-3">
-          {numericSpinWarnings.length > 0 && (
-            <div
-              data-testid="card4-numeric-spin-advisory"
-              role="status"
-              className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-sm font-bold space-y-1"
-            >
-              <p>{numericSpinWarnings[0].reason}</p>
-            </div>
-          )}
-
-          {aiFeedback && (
-            <div
-              role="alert"
-              className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-sm font-semibold"
-            >
-              {aiFeedback}
-            </div>
-          )}
-
-          {(!validation.isValid || headerFieldViolations.length > 0) && (
-            <div
-              data-testid="card4-blind-alert"
-              role="alert"
-              className="p-3.5 rounded-xl bg-rose-50 border-2 border-rose-300 text-rose-950 flex flex-wrap items-center justify-between gap-3"
-            >
-              <div className="space-y-0.5">
-                <p className="text-base font-extrabold text-rose-900">
-                  건물 위치가 드러날 수 있는 단어가 있습니다
-                </p>
-                <p className="text-sm font-semibold text-rose-800">
-                  번지·건물명·상호 등 비공개 정보를 안전한 표현으로 바꿀 수 있습니다
-                </p>
-              </div>
+      <EditorSectionCard
+        testId="card4-section-detail-points"
+        title={`${TERMS.pointsSectionTitle} (각 ${DEAL_CARD_LINE_MAX}자 이내)`}
+        headerAction={
+          <div className="flex flex-wrap items-center gap-2">
+            {!shouldPromptAddressBar && (
               <button
                 type="button"
-                data-testid="card4-blind-clean-btn"
+                data-testid="card4-toggle-address-enrich-btn"
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={handleAutoClean}
-                className="min-h-[48px] px-4 py-2 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-sm font-extrabold shadow-xs transition cursor-pointer shrink-0"
+                onClick={() => setShowAddressInputManual((prev) => !prev)}
+                className={WORKBENCH_V4.tier3Utility}
               >
-                자동으로 가리기
+                지번으로 공공데이터 장점 보강
               </button>
-            </div>
-          )}
+            )}
+            <GenerativeActionButton
+              testId="card4-ai-recluster-btn"
+              busy={aiPointsBusy}
+              busyLabel={TERMS.aiWriting}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => void handleAiRecluster()}
+            >
+              {backupPointCandidates.length > 0 ? 'AI 장점 다시 추천' : 'AI로 6개 추천'}
+            </GenerativeActionButton>
+          </div>
+        }
+        bodyClassName="space-y-3.5"
+      >
+        {publicSourceBadges.length > 0 && (
+          <div
+            data-testid="card4-public-source-badges"
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-sm font-semibold text-emerald-950"
+          >
+            <span>
+              ✓ 공공데이터 검증 반영됨 ({publicSourceBadges.join(' · ')}) · 원문 지번은 고객 카드에서 숨겼어요
+            </span>
+          </div>
+        )}
 
+        {shouldPromptAddressBar && (
+          <div
+            data-testid="dealcard-address-enrich-bar"
+            className="rounded-lg border border-sky-200 bg-sky-50/70 p-3 space-y-2"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <p className="text-sm font-bold text-[#0F172A] break-keep">
+                메모 내용이 짧아 지번이나 도로명을 알려주시면 대장·토지·역세권 장점을 자동으로 뽑아드려요
+              </p>
+              <span className="text-xs font-bold text-[#0369A1] bg-white px-2 py-0.5 rounded border border-sky-200">
+                고객 카드 절대 비노출
+              </span>
+            </div>
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              <input
+                type="text"
+                data-testid="dealcard-address-enrich-input"
+                value={privateAddressInput}
+                onChange={(e) => setPrivateAddressInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && privateAddressInput.trim() && !aiPointsBusy) {
+                    e.preventDefault();
+                    void handleAiRecluster(privateAddressInput);
+                  }
+                }}
+                placeholder="예: 강남구 역삼동 735-12 또는 테헤란로 152 (나만 보는 비공개)"
+                className={`flex-1 ${WORKBENCH_V4.inputWell}`}
+              />
+              <GenerativeActionButton
+                testId="dealcard-address-enrich-btn"
+                disabled={!privateAddressInput.trim()}
+                busy={aiPointsBusy}
+                busyLabel="공공데이터 조회 중…"
+                onClick={() => void handleAiRecluster(privateAddressInput)}
+              >
+                공공데이터로 장점 도출
+              </GenerativeActionButton>
+            </div>
+          </div>
+        )}
+        {numericSpinWarnings.length > 0 && (
+          <div
+            data-testid="card4-numeric-spin-advisory"
+            role="status"
+            className="p-3 rounded-lg bg-amber-50 border border-amber-300 text-amber-950 text-sm font-bold space-y-1"
+          >
+            <p>{numericSpinWarnings[0].reason}</p>
+          </div>
+        )}
+
+        {aiFeedback && (
+          <div
+            role="alert"
+            className="p-3 rounded-lg bg-amber-50 border border-amber-300 text-amber-950 text-sm font-semibold"
+          >
+            {aiFeedback}
+          </div>
+        )}
+
+        {(!validation.isValid || headerFieldViolations.length > 0) && (
+          <div
+            data-testid="card4-blind-alert"
+            role="alert"
+            className="p-3.5 rounded-lg bg-rose-50 border border-rose-300 text-rose-950 flex flex-wrap items-center justify-between gap-3"
+          >
+            <div className="space-y-0.5">
+              <p className="text-sm font-bold text-[#991B1B]">
+                건물 위치가 드러날 수 있는 단어가 있습니다
+              </p>
+              <p className="text-sm font-medium text-rose-900">
+                번지·건물명·상호 등 비공개 정보를 안전한 표현으로 바꿀 수 있습니다
+              </p>
+            </div>
+            <button
+              type="button"
+              data-testid="card4-blind-clean-btn"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={handleAutoClean}
+              className="min-h-[44px] px-4 py-2 rounded-md bg-[#991B1B] hover:bg-rose-900 text-white text-sm font-bold transition cursor-pointer shrink-0"
+            >
+              자동으로 가리기
+            </button>
+          </div>
+        )}
+
+        <div className="space-y-2.5">
           {([0, 1, 2] as const).map((idx) => {
             const ptText = card4.points[idx] || '';
             const ptTone: DealCardPointTone = card4.pointTones?.[idx] || DEFAULT_TONES[idx];
@@ -1110,14 +1224,14 @@ export function Card4ConfirmCard({
                 style={{
                   borderLeftColor: toneStyle.dotHex,
                 }}
-                className={`rounded-xl border border-slate-200 border-l-4 bg-white p-3.5 space-y-2 transition ${
-                  isSlotFocused ? 'ring-2 ring-[#1D4ED8]/30 border-[#1D4ED8]/40' : ''
+                className={`rounded-lg border border-[#CBD5E1] border-l-[3px] bg-[#F8FAFC] p-3 space-y-1.5 transition ${
+                  isSlotFocused ? 'ring-2 ring-[#1D4ED8]/25 border-[#1D4ED8]/50 bg-white' : ''
                 }`}
               >
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-2">
                   <label
                     htmlFor={`card4-point-input-${idx}`}
-                    className="font-bold px-2.5 py-1 rounded-md bg-slate-100 text-[#1D1D1F] text-sm shrink-0 inline-flex items-center gap-1.5"
+                    className="font-bold px-2 py-1 rounded bg-[#E2E8F0] text-[#1D1D1F] text-sm shrink-0 inline-flex items-center gap-1.5"
                   >
                     <span
                       aria-hidden="true"
@@ -1131,6 +1245,7 @@ export function Card4ConfirmCard({
                     type="text"
                     data-testid={`card4-point-input-${idx}`}
                     data-single-line-title="true"
+                    data-v4-input="true"
                     aria-describedby={`card4-point-counter-${idx}`}
                     value={ptText}
                     onFocus={() => {
@@ -1139,11 +1254,11 @@ export function Card4ConfirmCard({
                     }}
                     onChange={(e) => handlePointChange(idx, e.target.value)}
                     onBlur={(e) => handlePointBlur(idx, e)}
-                    className={`w-full min-h-[48px] px-3.5 text-[18px] font-extrabold text-slate-950 rounded-lg border ${
+                    className={`w-full ${WORKBENCH_V4.inputWell} ${
                       pointViolations.length > 0
-                        ? 'border-red-400 bg-red-50/60 focus:ring-red-500'
-                        : 'border-slate-300 bg-white focus:ring-blue-600'
-                    } focus:outline-none focus:ring-2 transition`}
+                        ? 'border-red-500 bg-red-50/70 focus:border-red-600 focus:ring-red-500/20'
+                        : ''
+                    }`}
                     placeholder={`장점 ${idx + 1} (${DEAL_CARD_LINE_MAX}자 이내로 적어 주세요)`}
                   />
                   <LineCounter
@@ -1168,7 +1283,7 @@ export function Card4ConfirmCard({
                     {pointViolations.map((violation, vIdx) => (
                       <p
                         key={vIdx}
-                        className="text-sm text-red-700 flex items-center gap-1 font-bold pl-1"
+                        className="text-sm text-[#991B1B] flex items-center gap-1 font-bold pl-1"
                       >
                         <span aria-hidden="true">⚠</span>
                         <span>{violation.reason}</span>
@@ -1179,120 +1294,123 @@ export function Card4ConfirmCard({
               </div>
             );
           })}
+        </div>
 
-          {/* AI 예비 장점 후보 (3+개 양방향 스왑 트레이) */}
-          {backupPointCandidates.length > 0 && (
-            <div
-              data-testid="card4-ai-candidates-tray"
-              className="rounded-xl border border-slate-200 bg-[#F8FAFC] p-3.5 space-y-2.5"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm font-extrabold text-[#1D1D1F] break-keep">
-                  추가 장점 후보 {backupPointCandidates.length}개
-                </p>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {backupPointCandidates.map((cand, cIdx) => {
-                  const axisLabel = cand.axis ? DEAL_CARD_POINT_AXIS_LABELS[cand.axis] : '추천 후보';
-                  return (
-                    <div
-                      key={`${cand.text}-${cIdx}`}
-                      data-testid={`card4-ai-candidate-${cIdx}`}
-                      className="rounded-xl border border-slate-200 bg-white p-3 space-y-2"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-sm font-bold text-[#515154] shrink-0">
-                          {axisLabel}
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => handleSwapCandidatePoint(cand)}
-                        className="w-full text-left text-base font-extrabold text-[#1D1D1F] hover:text-[#1D4ED8] transition cursor-pointer break-keep"
-                      >
-                        {cand.text}
-                      </button>
-                      <div className="flex flex-wrap gap-1.5 pt-0.5">
-                        {([0, 1, 2] as const).map((slot) => {
-                          const isFocusedSlot = focusedPointIdx === slot;
-                          return (
-                            <button
-                              key={slot}
-                              type="button"
-                              data-testid={`card4-swap-candidate-${cIdx}-to-${slot}`}
-                              onMouseDown={(e) => e.preventDefault()}
-                              onClick={() => handleSwapCandidatePoint(cand, slot)}
-                              className={`min-h-[44px] px-2.5 py-1 rounded-lg border text-sm font-bold transition cursor-pointer ${
-                                isFocusedSlot
-                                  ? 'border-[#1D4ED8] bg-[#1D4ED8] text-white'
-                                  : 'border-slate-300 bg-white text-[#1D1D1F] hover:bg-slate-50'
-                              }`}
-                            >
-                              {slot + 1}번 교체
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* 현장 장점 원클릭 추천 태그칩 */}
-          <div
-            data-testid="dealcard-strength-tag-chips"
-            className="rounded-xl border border-slate-200 bg-[#F8FAFC] p-3 space-y-2"
+        {/* AI 예비 장점 후보 (3+개 양방향 스왑 트레이) */}
+        {backupPointCandidates.length > 0 && (
+          <FieldGroupWell
+            testId="card4-ai-candidates-tray"
+            label={`추가 장점 후보 ${backupPointCandidates.length}개`}
           >
-            <p
-              data-testid="dealcard-strength-tag-caption"
-              className="text-sm font-bold text-[#3A3A3C]"
-            >
-              {focusedPointIdx !== null
-                ? `빠른 장점 추가 · 장점 ${focusedPointIdx + 1}`
-                : '빠른 장점 추가'}
+            <p className="text-sm font-medium text-[#515154]">
+              위 장점 1~3번 중 바꿀 번호를 눌러 교체하세요
             </p>
-            <div className="flex flex-wrap gap-1.5">
-              {availableStrengthTags.map((tag) => {
-                const alreadyAdded = card4.points.some((p) => p.trim() === tag.label);
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {backupPointCandidates.map((cand, cIdx) => {
+                const axisLabel = cand.axis ? DEAL_CARD_POINT_AXIS_LABELS[cand.axis] : '추천 후보';
                 return (
-                  <button
-                    key={tag.id}
-                    type="button"
-                    data-testid={`dealcard-strength-chip-${tag.id}`}
-                    aria-pressed={alreadyAdded}
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => handleApplyStrengthTag(tag.label)}
-                    className={`min-h-[44px] px-3.5 py-1.5 rounded-lg border text-sm font-bold transition cursor-pointer ${
-                      alreadyAdded
-                        ? 'border-[#1D4ED8] bg-[#1D4ED8] text-white'
-                        : 'border-slate-300 bg-white text-[#1D1D1F] hover:bg-slate-50'
-                    }`}
+                  <div
+                    key={`${cand.text}-${cIdx}`}
+                    data-testid={`card4-ai-candidate-${cIdx}`}
+                    className="rounded-md border border-[#CBD5E1] bg-white p-2.5 space-y-2"
                   >
-                    + {tag.label}
-                  </button>
+                    <span className="inline-flex items-center rounded bg-[#F1F5F9] px-2 py-0.5 text-sm font-semibold text-[#515154]">
+                      {axisLabel}
+                    </span>
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => handleSwapCandidatePoint(cand)}
+                      className="w-full min-h-[44px] text-left text-[15px] font-bold text-[#1D1D1F] hover:text-[#1D4ED8] transition cursor-pointer break-keep flex items-center"
+                    >
+                      {cand.text}
+                    </button>
+                    <div className="flex flex-wrap gap-1.5">
+                      {([0, 1, 2] as const).map((slot) => {
+                        const isFocusedSlot = focusedPointIdx === slot;
+                        return (
+                          <button
+                            key={slot}
+                            type="button"
+                            data-testid={`card4-swap-candidate-${cIdx}-to-${slot}`}
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={() => handleSwapCandidatePoint(cand, slot)}
+                            className={`min-h-[44px] px-3 py-1 rounded-md border text-sm font-bold transition cursor-pointer ${
+                              isFocusedSlot
+                                ? 'border-[#1E293B] bg-[#1E293B] text-white'
+                                : 'border-[#CBD5E1] bg-white text-[#1D1D1F] hover:bg-[#F8FAFC]'
+                            }`}
+                          >
+                            {slot + 1}번
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 );
               })}
             </div>
+          </FieldGroupWell>
+        )}
+
+        {/* 현장 장점 원클릭 추천 태그칩 */}
+        <FieldGroupWell testId="dealcard-strength-tag-chips">
+          {(() => {
+            const emptySlotIdx = card4.points.findIndex((p) => !p || !p.trim());
+            const fallbackSlotIdx = lastFocusedPointIdxRef.current ?? 2;
+            const captionText =
+              focusedPointIdx !== null
+                ? `빠른 장점 추가 · 장점 ${focusedPointIdx + 1}`
+                : emptySlotIdx >= 0
+                  ? `빠른 장점 추가 · 빈 칸(장점 ${emptySlotIdx + 1})에 입력`
+                  : `빠른 장점 추가 · 장점 ${fallbackSlotIdx + 1} 교체`;
+            return (
+              <p
+                data-testid="dealcard-strength-tag-caption"
+                className="text-sm font-bold text-[#334155]"
+              >
+                {captionText}
+              </p>
+            );
+          })()}
+          <div className="flex flex-wrap gap-1.5">
+            {availableStrengthTags.map((tag) => {
+              const alreadyAdded = card4.points.some((p) => p.trim() === tag.label);
+              return (
+                <button
+                  key={tag.id}
+                  type="button"
+                  data-testid={`dealcard-strength-chip-${tag.id}`}
+                  aria-pressed={alreadyAdded}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => handleApplyStrengthTag(tag.label)}
+                  className={`min-h-[44px] px-3 py-1.5 rounded-md border text-sm font-bold transition cursor-pointer ${
+                    alreadyAdded
+                      ? 'border-[#1E293B] bg-[#1E293B] text-white'
+                      : 'border-[#CBD5E1] bg-white text-[#1D1D1F] hover:bg-[#F1F5F9]'
+                  }`}
+                >
+                  + {tag.label}
+                </button>
+              );
+            })}
           </div>
-        </div>
+        </FieldGroupWell>
 
         {onOpenPreSend && (
-          <div className="px-5 py-4 bg-slate-50 border-t border-slate-200 flex justify-end">
+          <div className="pt-3 border-t border-[#E2E8F0] flex justify-end">
             <button
               type="button"
               onMouseDown={(e) => e.preventDefault()}
               onClick={onOpenPreSend}
               disabled={!validation.isValid || headerFieldViolations.length > 0}
-              className="min-h-[48px] px-6 py-2.5 rounded-xl bg-blue-600 text-white text-base font-bold shadow-sm hover:bg-blue-700 transition active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 cursor-pointer"
+              className="min-h-[48px] px-6 py-2.5 rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-base font-bold transition active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 cursor-pointer"
             >
               <span>{TERMS.sendKakao}</span>
             </button>
           </div>
         )}
-      </section>
+      </EditorSectionCard>
     </div>
   );
 }

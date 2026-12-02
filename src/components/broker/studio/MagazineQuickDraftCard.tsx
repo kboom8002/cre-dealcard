@@ -205,13 +205,13 @@ export function MagazineQuickDraftCard({
     <section
       data-testid="magazine-quick-draft-card"
       aria-label="AI로 뉴스레터 초안 쓰기"
-      className="rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-2xs space-y-3.5"
+      className="rounded-[10px] border border-[#CBD5E1] bg-white overflow-hidden text-[#1D1D1F]"
     >
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="bg-[#F8FAFC] border-b border-[#E2E8F0] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="space-y-0.5 min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-[#1D4ED8] shrink-0" aria-hidden="true" />
-            <h3 className="text-base font-extrabold text-[#1D1D1F] break-keep">
+            <Sparkles className="h-4 w-4 text-[#1D4ED8] shrink-0" aria-hidden="true" />
+            <h3 className="text-base font-bold text-[#1D1D1F] break-keep">
               {cadence === "daily"
                 ? "오늘 일간 뉴스레터 AI 초안"
                 : cadence === "weekly"
@@ -230,144 +230,147 @@ export function MagazineQuickDraftCard({
           onClick={handleAiDraft}
           disabled={loading}
           aria-busy={loading}
-          className="w-full sm:w-auto inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-base font-extrabold text-[#1D1D1F] hover:bg-slate-50 disabled:opacity-60 cursor-pointer shrink-0"
+          className="w-full sm:w-auto inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] px-4 py-2 text-sm font-bold text-white disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap transition-colors"
         >
           {loading ? (
             <>
-              <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
               <span>AI가 쓰는 중…</span>
             </>
           ) : (
             <>
-              <Sparkles className="h-5 w-5" aria-hidden="true" />
+              <Sparkles className="h-4 w-4 text-white/90" aria-hidden="true" />
               <span>AI로 초안 쓰기</span>
             </>
           )}
         </button>
       </div>
 
-      <div className="pt-3 border-t border-slate-200/80 space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <label
-            htmlFor="quick-draft-region-focus"
-            className="text-sm font-bold text-[#1D1D1F]"
-          >
-            이번 호 중점 지역·주제 (선택)
-          </label>
-          <button
-            type="button"
-            data-testid="toggle-ai-draft-tone-btn"
-            aria-expanded={isToneOpen}
-            onClick={() => setIsToneOpen((prev) => !prev)}
-            className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 px-3 py-1.5 text-sm font-bold text-slate-800 transition cursor-pointer"
-          >
-            <span>
-              시황 톤: {TONE_STANCE_META[effectiveToneStance].label} · 말투:{" "}
-              {VOICE_PRESET_OPTIONS.find((v) => v.id === voicePreset)?.label ?? "담백·신뢰형"}
-            </span>
-            <span aria-hidden="true">{isToneOpen ? "▴" : "▾"}</span>
-          </button>
-        </div>
-        <div className="relative">
-          <input
-            id="quick-draft-region-focus"
-            type="text"
-            value={effectiveRegion}
-            onChange={(e) => handleRegionChange(e.target.value)}
-            placeholder="예: 강남·서초 역세권 사옥형 빌딩"
-            className="w-full min-h-[48px] rounded-xl border border-slate-300 bg-white pl-3.5 pr-12 py-2.5 text-base font-medium text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-          />
-          {effectiveRegion.length > 0 && (
+      <div className="p-4 space-y-3">
+        <div className="rounded-lg bg-[#F8FAFC] border border-[#CBD5E1] p-3.5 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label
+              htmlFor="quick-draft-region-focus"
+              className="text-sm font-bold text-[#334155]"
+            >
+              이번 호 중점 지역·주제 (선택)
+            </label>
             <button
               type="button"
-              data-testid="clear-region-focus-btn"
-              aria-label="입력 지우기"
-              title="입력 지우기"
-              onClick={() => handleRegionChange("")}
-              className="absolute right-1 top-1/2 -translate-y-1/2 z-10 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
+              data-testid="toggle-ai-draft-tone-btn"
+              aria-expanded={isToneOpen}
+              onClick={() => setIsToneOpen((prev) => !prev)}
+              className="min-h-[44px] inline-flex items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-white hover:bg-[#F1F5F9] px-3 py-1.5 text-sm font-bold text-[#334155] transition cursor-pointer"
             >
-              <span aria-hidden="true" className="text-lg font-bold leading-none">
-                ×
+              <span>
+                시황 톤: {TONE_STANCE_META[effectiveToneStance].label} · 말투:{" "}
+                {VOICE_PRESET_OPTIONS.find((v) => v.id === voicePreset)?.label ?? "담백·신뢰형"}
               </span>
+              <span aria-hidden="true">{isToneOpen ? "▴" : "▾"}</span>
             </button>
-          )}
-        </div>
+          </div>
+          <div className="relative">
+            <input
+              id="quick-draft-region-focus"
+              type="text"
+              data-v4-input="true"
+              value={effectiveRegion}
+              onChange={(e) => handleRegionChange(e.target.value)}
+              placeholder="예: 강남·서초 역세권 사옥형 빌딩"
+              className="w-full min-h-[48px] rounded-md border border-[#94A3B8] bg-white pl-3.5 pr-12 py-2.5 text-[17px] font-bold text-[#1D1D1F] placeholder:text-slate-400 focus:border-[#1D4ED8] focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/15"
+            />
+            {effectiveRegion.length > 0 && (
+              <button
+                type="button"
+                data-testid="clear-region-focus-btn"
+                aria-label="입력 지우기"
+                title="입력 지우기"
+                onClick={() => handleRegionChange("")}
+                className="absolute right-1 top-1/2 -translate-y-1/2 z-10 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md text-[#515154] hover:bg-slate-100 hover:text-[#1D1D1F] cursor-pointer"
+              >
+                <span aria-hidden="true" className="text-lg font-bold leading-none">
+                  ×
+                </span>
+              </button>
+            )}
+          </div>
 
-        <div className={isToneOpen ? "pt-2 space-y-2.5 border-t border-slate-100" : "hidden"}>
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="거래 온도 선택">
-                <span className="text-sm font-bold text-slate-700 mr-1">거래 온도:</span>
-                {TONE_STANCE_OPTIONS.map((opt) => {
-                  const active = effectiveToneStance === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      data-testid={`ai-draft-tone-${opt.id}`}
-                      aria-pressed={active}
-                      onClick={() => handleToneStanceChange(opt.id)}
-                      className={`min-h-[44px] rounded-xl border px-3 py-1.5 text-sm font-extrabold transition cursor-pointer ${
-                        active
-                          ? "border-blue-600 bg-blue-50 text-blue-950 shadow-2xs"
-                          : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
-                      }`}
-                    >
-                      <span aria-hidden="true" className="mr-1">
-                        {opt.badge}
-                      </span>
-                      <span>{opt.label}</span>
-                    </button>
-                  );
-                })}
+          <div className={isToneOpen ? "pt-2.5 space-y-2.5 border-t border-[#E2E8F0]" : "hidden"}>
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="거래 온도 선택">
+                  <span className="text-sm font-bold text-[#334155] mr-1">거래 온도:</span>
+                  {TONE_STANCE_OPTIONS.map((opt) => {
+                    const active = effectiveToneStance === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        data-testid={`ai-draft-tone-${opt.id}`}
+                        aria-pressed={active}
+                        onClick={() => handleToneStanceChange(opt.id)}
+                        className={`min-h-[44px] rounded-md border px-3 py-1.5 text-sm font-bold transition cursor-pointer ${
+                          active
+                            ? "border-[#1D4ED8] bg-blue-50/90 text-[#1E3A8A] ring-1 ring-[#1D4ED8]/20"
+                            : "border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F1F5F9]"
+                        }`}
+                      >
+                        <span aria-hidden="true" className="mr-1">
+                          {opt.badge}
+                        </span>
+                        <span>{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {onReclusterWithTone && (
+                  <button
+                    type="button"
+                    data-testid="ai-recluster-by-tone-btn"
+                    disabled={isReclustering}
+                    onClick={() => onReclusterWithTone(effectiveToneStance)}
+                    className="min-h-[44px] rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 text-sm font-bold text-[#1D1D1F] hover:bg-[#F1F5F9] disabled:opacity-60 transition cursor-pointer"
+                  >
+                    {isReclustering ? "이슈 재구성 중…" : "이 온도로 이슈 5선 맞추기"}
+                  </button>
+                )}
               </div>
-              {onReclusterWithTone && (
-                <button
-                  type="button"
-                  data-testid="ai-recluster-by-tone-btn"
-                  disabled={isReclustering}
-                  onClick={() => onReclusterWithTone(effectiveToneStance)}
-                  className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm font-extrabold text-slate-800 hover:bg-slate-100 disabled:opacity-60 transition cursor-pointer"
-                >
-                  {isReclustering ? "이슈 재구성 중…" : "이 온도로 이슈 5선 맞추기"}
-                </button>
-              )}
+              <p className="text-sm font-medium text-[#515154]">
+                {TONE_STANCE_META[effectiveToneStance].description}
+              </p>
             </div>
-            <p className="text-sm font-medium text-slate-600">
-              {TONE_STANCE_META[effectiveToneStance].description}
-            </p>
-          </div>
 
-          <div className="pt-1 flex flex-wrap items-center gap-1.5" role="group" aria-label="브리핑 말투 선택">
-            <span className="text-sm font-bold text-slate-700 mr-1">말투:</span>
-            {VOICE_PRESET_OPTIONS.map((opt) => {
-              const active = voicePreset === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  data-testid={`ai-draft-voice-${opt.id}`}
-                  aria-pressed={active}
-                  onClick={() => setVoicePreset(opt.id)}
-                  className={`min-h-[44px] rounded-xl border px-3 py-1.5 text-sm font-bold transition cursor-pointer ${
-                    active
-                      ? "border-blue-600 bg-blue-50 text-blue-950"
-                      : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
+            <div className="pt-1 flex flex-wrap items-center gap-1.5" role="group" aria-label="브리핑 말투 선택">
+              <span className="text-sm font-bold text-[#334155] mr-1">말투:</span>
+              {VOICE_PRESET_OPTIONS.map((opt) => {
+                const active = voicePreset === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    data-testid={`ai-draft-voice-${opt.id}`}
+                    aria-pressed={active}
+                    onClick={() => setVoicePreset(opt.id)}
+                    className={`min-h-[44px] rounded-md border px-3 py-1.5 text-sm font-bold transition cursor-pointer ${
+                      active
+                        ? "border-[#1E293B] bg-[#1E293B] text-white"
+                        : "border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F1F5F9]"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
-      </div>
 
-      {errorMessage && (
-        <p role="alert" className="text-sm font-bold text-rose-700">
-          {errorMessage}
-        </p>
-      )}
+        {errorMessage && (
+          <p role="alert" className="text-sm font-bold text-[#991B1B]">
+            {errorMessage}
+          </p>
+        )}
+      </div>
     </section>
   );
 }

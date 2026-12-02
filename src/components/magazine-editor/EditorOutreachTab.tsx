@@ -548,14 +548,8 @@ function SubscriberManagement({ brokerSlug, brokerName, baseUrl, sendDayLabel, s
 }
 
 // ══════════════════════════════════════════════════════════════
-// 아웃리치 패널 — 동작하지 않는 버튼은 숨기고 준비 중임을 정직하게 안내 (T1-22, T2-29a)
+// 아웃리치 패널 — 실제 동작 가능한 공유·속보 액션만 제공
 // ══════════════════════════════════════════════════════════════
-
-const PLANNED_OUTREACH = [
-  { icon: Building2, title: '매각준비도 진단 발송', desc: '건물 소유주에게 매각 준비 상태와 보완점을 전달' },
-  { icon: Share2, title: '공동중개 제안', desc: '협력 중개사에게 내 매물 리스트를 공유' },
-  { icon: Link2, title: '벤더 연결', desc: '인테리어·대출·세무 등 협력 벤더 리스트 공유' },
-];
 
 function OutreachPanel({
   activeDealId,
@@ -577,7 +571,7 @@ function OutreachPanel({
   return (
     <div className="space-y-3">
       {brokerSlug && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3">
           <div>
             <p className="text-sm font-bold text-amber-950">💬 카카오톡 단톡방·문자 발송용 인사말 복사</p>
             <p className="text-sm text-amber-900">이번 주 소식지 주소와 무료 구독 신청 링크가 포함된 안부 인사말을 복사합니다.</p>
@@ -597,7 +591,7 @@ function OutreachPanel({
                 () => toast.error('복사에 실패했습니다. 다시 시도해 주세요.'),
               );
             }}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#FEE500] px-3 py-2 text-sm font-extrabold text-[#191919] hover:bg-[#FEE500]/90 transition-colors"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md bg-[#FEE500] px-3 py-2 text-sm font-bold text-[#191919] hover:bg-[#FEE500]/90 transition-colors cursor-pointer"
           >
             <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
             인사말 + 링크 복사
@@ -605,46 +599,28 @@ function OutreachPanel({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3">
         <div>
-          <p className="text-sm font-bold text-rose-950">⚡ 긴급 매물 속보 (지금 바로 사용 가능)</p>
+          <p className="text-sm font-bold text-rose-950">⚡ 긴급 매물 속보</p>
           <p className="text-sm text-rose-900">급매·신규 매물 소식을 관심 구독자에게 즉시 발송합니다.</p>
         </div>
         {activeDealId && onOpenSpecial ? (
           <button
             type="button"
             onClick={onOpenSpecial}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-rose-700 px-3 py-2 text-sm font-bold text-white hover:bg-rose-800 transition-colors"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md bg-[#1E293B] px-3 py-2 text-sm font-bold text-white hover:bg-[#1D1D1F] transition-colors cursor-pointer"
           >
             ⚡ 긴급 매물 속보 만들기
           </button>
         ) : (
           <Link
             href="/broker"
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-rose-700 px-3 py-2 text-sm font-bold text-white hover:bg-rose-800 transition-colors"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md bg-[#1E293B] px-3 py-2 text-sm font-bold text-white hover:bg-[#1D1D1F] transition-colors"
           >
             ⚡ 긴급 매물 속보 만들기
           </Link>
         )}
       </div>
-
-      <EmptyState
-        title="추가 아웃리치 기능은 준비 중이에요"
-        description="아래 기능은 아직 제공되지 않아 버튼을 숨겼어요. 제공되면 이곳에서 바로 사용할 수 있습니다."
-        className="border-slate-300 bg-white [&_p]:text-slate-900 [&>p:nth-of-type(2)]:text-slate-600"
-      />
-      <ul className="space-y-2" aria-label="준비 중인 아웃리치 기능">
-        {PLANNED_OUTREACH.map(({ icon: Icon, title, desc }) => (
-          <li key={title} className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-3">
-            <Icon className="mt-0.5 h-4 w-4 shrink-0 text-slate-600" aria-hidden="true" />
-            <div>
-              <p className="text-sm font-bold text-slate-900">{title}</p>
-              <p className="text-sm text-slate-700">{desc}</p>
-            </div>
-            <span className="ml-auto shrink-0 rounded-full border border-slate-300 bg-slate-100 px-2.5 py-0.5 text-sm font-medium text-slate-700">준비 중</span>
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }

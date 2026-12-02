@@ -16,6 +16,10 @@ import { m2ToPyeong } from "@/domain/building/im-core/facts/area";
 import { formatPriceRange, parseKoreanPriceKrw, validateBlindPriceBand } from "./price-band";
 import { cleanBlindPoints, validateBlindPoints } from "./blind-guard";
 import {
+  isDisqualifiedDealCardStrength,
+  rewriteDealCardBlindPlaceholders,
+} from "@/ai/prompts/broker-deal-card";
+import {
   DEAL_CARD_LINE_MAX,
   deriveDealCardHeadline,
   repairDealCardLine,
@@ -242,6 +246,57 @@ export function extractMemoStructuredFacts(memoText: string): ExtractedMemoFacts
   }
 
   return facts;
+}
+
+const MEMO_PARCEL_ADDRESS_RE =
+  /((?:(?:서울(?:특별시|시)?|부산(?:광역시|시)?|대구(?:광역시|시)?|인천(?:광역시|시)?|광주(?:광역시|시)?|대전(?:광역시|시)?|울산(?:광역시|시)?|세종(?:특별자치시|시)?|경기(?:도)?|강원(?:특별자치도|도)?|충북|충남|전북|전남|경북|경남|제주(?:특별자치도|도)?)\s+)?(?:[가-힣]{1,6}(?:시|구|군)\s+)?[가-힣0-9]{1,8}(?:동(?:\d+가)?|읍|면|리|\d+가)\s+(?:산\s*)?\d{1,5}(?:-\d{1,5})?(?:\s*번지)?)/;
+
+const MEMO_ROAD_ADDRESS_RE =
+  /((?:(?:서울(?:특별시|시)?|부산(?:광역시|시)?|대구(?:광역시|시)?|인천(?:광역시|시)?|광주(?:광역시|시)?|대전(?:광역시|시)?|울산(?:광역시|시)?|세종(?:특별자치시|시)?|경기(?:도)?)\s+)?(?:[가-힣]{1,6}(?:시|구|군)\s+)?[가-힣0-9]{2,12}(?:대로|로|길)(?:\s*\d{1,4}(?:번)?길)?\s+\d{1,5}(?:-\d{1,5})?)/;
+
+/**
+ * 메모 텍스트에서 공공데이터 조회가 가능한 지번주소 또는 도로명주소 후보를 추출한다 (Pure 클라이언트/서버 공용).
+ */
+export function extractAddressQueryFromMemo(memoText?: string | null): string | null {
+  const text = String(memoText ?? "").replace(/\s+/g, " ").trim();
+  if (!text) return null;
+
+  const parcelHit = text.match(MEMO_PARCEL_ADDRESS_RE);
+  if (parcelHit?.[1]) {
+    const candidate = parcelHit[1].replace(/\s*번지$/, "").trim();
+    if (!/(?:층|분|초|평|㎡|억|만|원|%|호선|번출구)$/.test(candidate)) {
+      return candidate;
+    }
+  }
+
+  const roadHit = text.match(MEMO_ROAD_ADDRESS_RE);
+  if (roadHit?.[1]) {
+    const candidate = roadHit[1].trim();
+    if (!/(?:층|분|초|평|㎡|억|만|원|%|차선|차로|m)$/i.test(candidate)) {
+      return candidate;
+    }
+  }
+
+  return null;
+}
+
+/**
+ * 추출된 메모 사실 중 실제 장점 도출에 사용할 수 있는 검증 신호 개수를 반환한다 (저수익·단순층수 제외).
+ */
+export function countVerifiedStrengthSignals(facts: ExtractedMemoFacts): number {
+  let count = 0;
+  if (typeof facts.yieldPct === "number" && facts.yieldPct >= 3.5) count++;
+  if (facts.occupancyStatus) count++;
+  if (facts.anchorCategory) count++;
+  if (typeof facts.subwayWalkMinutes === "number") count++;
+  if (facts.roadContact) count++;
+  if (typeof facts.parkingCount === "number" && facts.parkingCount >= 2) count++;
+  if (facts.hasElevator) count++;
+  if (facts.remodelingYear || (facts.completionYear && new Date().getFullYear() - facts.completionYear <= 8)) {
+    count++;
+  }
+  if (facts.farPotential || facts.zoning) count++;
+  return count;
 }
 
 export interface ExtractedMemoExactDetails {
@@ -747,7 +802,7 @@ export function parseMemoIntoCard4(
       continue;
     }
     // 주소+건물명+희망가 헤더 절(마스킹 후 ●●●/OO-OO/OO번지 잔존 또는 단순 행정동 인근 표기)은 장점 문구로 부적합하므로 제외
-    const cleaned = cleanBlindPoints([clause])[0]?.trim() || "";
+    const cleaned = rewriteDealCardBlindPlaceholders(cleanBlindPoints([clause])[0]?.trim() || "");
     if (
       !cleaned ||
       cleaned.includes("●●●") ||
@@ -770,6 +825,7 @@ export function parseMemoIntoCard4(
       !repaired.includes("●●●") &&
       !repaired.includes("OO-OO") &&
       !repaired.includes("OO번지") &&
+      !isDisqualifiedDealCardStrength(repaired, sanitizedForClauses) &&
       repaired !== region &&
       repaired !== use &&
       !candidatePoints.includes(repaired)

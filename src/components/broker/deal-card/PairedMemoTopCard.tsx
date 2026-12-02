@@ -1,9 +1,15 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { RotateCw, Sparkles } from "lucide-react";
 import type { DealCardGenerationSource } from "@/lib/deal-card/card4-schema";
 import { TERMS } from "@/lib/ux/lexicon";
+import {
+  EditorSectionCard,
+  FieldGroupWell,
+  GenerativeActionButton,
+} from "@/components/workspace/EditorPrimitives";
+import { WORKBENCH_V4 } from "@/components/workspace/tokens";
 
 export interface PairedMemoTopCardProps {
   mode: "capture" | "paired";
@@ -13,6 +19,7 @@ export interface PairedMemoTopCardProps {
   onSaveMemoOnly?: () => void;
   onSkipMemoManual?: () => void;
   onFillSample?: () => void;
+  showSampleFill?: boolean;
   onOpenMemoImportModal: () => void;
   isGenerating: boolean;
   memoSaveStatus?: "idle" | "saving" | "saved";
@@ -28,6 +35,7 @@ export function PairedMemoTopCard({
   onSaveMemoOnly,
   onSkipMemoManual,
   onFillSample,
+  showSampleFill = false,
   onOpenMemoImportModal,
   isGenerating,
   memoSaveStatus = "idle",
@@ -35,6 +43,14 @@ export function PairedMemoTopCard({
   textareaRef,
 }: PairedMemoTopCardProps) {
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const prevModeRef = useRef(mode);
+  useEffect(() => {
+    if (prevModeRef.current === "capture" && mode === "paired" && memoText.trim().length > 0) {
+      setIsCollapsed(true);
+    }
+    prevModeRef.current = mode;
+  }, [mode, memoText]);
+
   const hasMemo = memoText.trim().length > 0;
   const isCaptureMode = mode === "capture";
 
@@ -48,63 +64,51 @@ export function PairedMemoTopCard({
   };
 
   return (
-    <section
+    <EditorSectionCard
       data-testid="paired-memo-top-card"
-      data-memo-mode={mode}
-      aria-label="원본 매물 메모 및 딜카드 생성"
-      className={`rounded-2xl border bg-white transition-all ${
-        isCaptureMode
-          ? "p-5 border-slate-300 shadow-xs"
-          : "p-4 border-slate-200 shadow-2xs"
-      }`}
-    >
-      {/* Header Row */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-base font-extrabold text-[#1D1D1F]">
-            {isCaptureMode ? "매물 메모로 10초 만에 만들기" : "원본 매물 메모"}
-          </h2>
+      memoMode={isCaptureMode ? "capture" : "paired"}
+      ariaLabel="원본 매물 메모 및 딜카드 생성"
+      title={isCaptureMode ? "매물 메모로 10초 만에 만들기" : "원본 매물 메모"}
+      meta={
+        <>
           {!isCaptureMode && generationSource === "manual" && (
             <span data-testid="paired-memo-origin-badge" className="sr-only">
               직접 작성
             </span>
           )}
-          {isCaptureMode ? (
-            <span className="text-sm font-medium text-[#6E6E73]">
-              · 나만 보는 비공개
-            </span>
-          ) : memoSaveStatus === "saving" ? (
-            <span
-              data-testid="paired-memo-save-status"
-              className="text-sm font-semibold text-[#1D4ED8]"
-            >
-              · 메모 저장 중…
-            </span>
-          ) : memoSaveStatus === "saved" ? (
-            <span
-              data-testid="paired-memo-save-status"
-              className="text-sm font-semibold text-[#047857]"
-            >
-              · 메모 저장됨 ✓
-            </span>
-          ) : (
-            <span
-              data-testid="paired-memo-save-status"
-              className="text-sm font-medium text-[#515154]"
-            >
-              · {TERMS.privateMemoMeta}
+          <span
+            data-testid={!isCaptureMode ? "paired-memo-save-status" : undefined}
+            className="text-sm font-medium text-[#64748B]"
+          >
+            {isCaptureMode
+              ? "· 나만 보는 비공개"
+              : memoSaveStatus === "saving"
+              ? "· 메모 저장 중…"
+              : `· ${TERMS.privateMemoMeta}`}
+          </span>
+        </>
+      }
+      headerAction={
+        <>
+          {!isCaptureMode && showSampleFill && onFillSample && (
+            <span data-testid="dealcard-editor-toolbar" className="contents">
+              <button
+                type="button"
+                data-testid="dealcard-fill-sample-btn"
+                onClick={onFillSample}
+                className={WORKBENCH_V4.tier3Utility}
+              >
+                {TERMS.sampleFill}
+              </button>
             </span>
           )}
-        </div>
 
-        {/* Header Helper Actions */}
-        <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             data-testid="dealcard-open-memo-import-btn"
             onMouseDown={(e) => e.preventDefault()}
             onClick={onOpenMemoImportModal}
-            className="min-h-[44px] px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-[#1D1D1F] border border-slate-300 text-sm font-bold transition cursor-pointer inline-flex items-center"
+            className={WORKBENCH_V4.tier3Utility}
           >
             저장 메모 불러오기
           </button>
@@ -115,67 +119,75 @@ export function PairedMemoTopCard({
               data-testid="dealcard-memo-collapse-btn"
               onClick={() => setIsCollapsed((prev) => !prev)}
               aria-expanded={!isCollapsed}
-              className="min-h-[44px] px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-[#3A3A3C] border border-slate-300 text-sm font-semibold transition cursor-pointer"
+              className={WORKBENCH_V4.tier3Utility}
             >
-              {isCollapsed ? "펼치기 ▾" : "접기 ▴"}
+              {isCollapsed ? "펼쳐서 수정 ▾" : "접기 ▴"}
             </button>
           )}
-        </div>
-      </div>
-
-      {/* Collapsed 1-line summary when user manually collapses in paired mode */}
+        </>
+      }
+      bodyClassName={isCaptureMode ? "p-4 space-y-3" : "p-3.5 space-y-2.5"}
+    >
+      {/* Collapsed 1-line summary */}
       {!isCaptureMode && isCollapsed ? (
         <div
           data-testid="paired-memo-collapsed-summary"
-          onClick={() => setIsCollapsed(false)}
-          className="mt-3 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-[#3A3A3C] cursor-pointer hover:bg-slate-100 transition"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2"
         >
-          {hasMemo
-            ? memoText.replace(/\s+/g, " ").trim()
-            : "번지·소유주·특약 메모를 남겨두세요."}
+          <button
+            type="button"
+            onClick={() => setIsCollapsed(false)}
+            className="min-h-[44px] flex-1 min-w-0 text-left text-sm font-medium text-[#334155] truncate cursor-pointer hover:text-[#0F172A]"
+          >
+            {hasMemo
+              ? memoText.replace(/\s+/g, " ").trim()
+              : "번지·소유주·특약 메모를 남겨두세요."}
+          </button>
+          <GenerativeActionButton
+            testId="dealcard-reparse-memo-btn"
+            disabled={!hasMemo}
+            busy={isGenerating}
+            busyLabel="다시 채우는 중…"
+            icon={<RotateCw className="h-4 w-4" aria-hidden="true" />}
+            onClick={onGenerateFromMemo}
+          >
+            메모로 다시 채우기
+          </GenerativeActionButton>
         </div>
       ) : (
-        <>
-          {/* Memo Input Textarea */}
-          <div className="mt-3">
-            <label htmlFor="dealcard-top-memo-input" className="sr-only">
-              원본 매물 메모 입력
-            </label>
-            <textarea
-              ref={textareaRef}
-              id="dealcard-top-memo-input"
-              data-testid="dealcard-top-memo-textarea"
-              value={memoText}
-              onChange={(e) => onMemoTextChange(e.target.value)}
-              onKeyDown={handleKeyDown}
-              rows={isCaptureMode ? 5 : 3}
-              placeholder="예: 마포구 서교동 395-12 코너 근생빌딩, 1층 스타벅스 입점, 대지 90평 / 연면적 280평, 매매가 85억, 홍대입구역 도보 3분 전층 만실 (김사장님 010-1234-5678)"
-              className={`w-full p-3.5 rounded-xl bg-white border text-base text-[#1D1D1F] placeholder:text-[#6E6E73] leading-relaxed focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/20 transition resize-y ${
-                isCaptureMode
-                  ? "min-h-[132px] border-slate-300"
-                  : "min-h-[88px] border-slate-300"
-              }`}
-            />
-          </div>
+        <FieldGroupWell>
+          <label htmlFor="dealcard-top-memo-input" className="sr-only">
+            원본 매물 메모 입력
+          </label>
+          <textarea
+            ref={textareaRef}
+            id="dealcard-top-memo-input"
+            data-testid="dealcard-top-memo-textarea"
+            data-v4-input="true"
+            value={memoText}
+            onChange={(e) => onMemoTextChange(e.target.value)}
+            onKeyDown={handleKeyDown}
+            rows={isCaptureMode ? 5 : 3}
+            placeholder="예: 서교동 395-12 코너 근생, 연면적 280평, 매매가 85억, 전층 만실"
+            className={`${WORKBENCH_V4.textareaWell} ${
+              isCaptureMode ? "min-h-[128px]" : "min-h-[84px]"
+            }`}
+          />
 
-          {/* Footer Action Bar: 2 grouped clusters (primary memo actions vs secondary helper shortcuts) */}
           {isCaptureMode ? (
-            <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="pt-1 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  data-testid="dealcard-generate-from-memo-btn"
-                  disabled={!hasMemo || isGenerating}
+                <GenerativeActionButton
+                  size="lg"
+                  testId="dealcard-generate-from-memo-btn"
+                  disabled={!hasMemo}
+                  busy={isGenerating}
+                  busyLabel="메모로 딜카드 만드는 중…"
+                  icon={<Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />}
                   onClick={onGenerateFromMemo}
-                  className="min-h-[48px] px-5 py-2.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-45 disabled:cursor-not-allowed text-white text-base font-extrabold shadow-xs transition cursor-pointer inline-flex items-center gap-2"
                 >
-                  <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>
-                    {isGenerating
-                      ? "메모로 딜카드 만드는 중…"
-                      : "메모로 딜카드 생성하기"}
-                  </span>
-                </button>
+                  메모로 딜카드 생성하기
+                </GenerativeActionButton>
 
                 {onSaveMemoOnly && (
                   <button
@@ -183,7 +195,7 @@ export function PairedMemoTopCard({
                     data-testid="dealcard-save-memo-only-btn"
                     disabled={!hasMemo || isGenerating}
                     onClick={onSaveMemoOnly}
-                    className="min-h-[48px] px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 disabled:opacity-45 disabled:cursor-not-allowed text-[#1D1D1F] border border-slate-300 text-sm font-bold transition cursor-pointer"
+                    className={WORKBENCH_V4.tier3Utility}
                   >
                     메모만 저장해두기
                   </button>
@@ -191,13 +203,13 @@ export function PairedMemoTopCard({
               </div>
 
               {(onFillSample || onSkipMemoManual) && (
-                <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-slate-50/80 p-1">
+                <div className="inline-flex flex-wrap items-center gap-1 rounded-md border border-[#CBD5E1] bg-white p-1">
                   {onFillSample && (
                     <button
                       type="button"
                       data-testid="dealcard-fill-sample-btn"
                       onClick={onFillSample}
-                      className="min-h-[44px] px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-[#1D1D1F] border border-slate-200 text-sm font-bold transition cursor-pointer whitespace-nowrap"
+                      className="min-h-[44px] px-3 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[#0F172A] text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
                     >
                       {TERMS.sampleFill}
                     </button>
@@ -207,7 +219,7 @@ export function PairedMemoTopCard({
                       type="button"
                       data-testid="dealcard-skip-memo-manual-btn"
                       onClick={onSkipMemoManual}
-                      className="min-h-[44px] px-3 py-1.5 rounded-lg bg-transparent hover:bg-white text-[#515154] text-sm font-bold transition cursor-pointer whitespace-nowrap"
+                      className="min-h-[44px] px-3 py-1 rounded bg-transparent hover:bg-slate-100 text-[#475569] text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
                     >
                       메모 없이 직접 입력
                     </button>
@@ -216,23 +228,28 @@ export function PairedMemoTopCard({
               )}
             </div>
           ) : (
-            <div className="mt-2.5 flex justify-end">
-              <button
-                type="button"
-                data-testid="dealcard-reparse-memo-btn"
-                disabled={!hasMemo || isGenerating}
-                onClick={onGenerateFromMemo}
-                className="min-h-[44px] px-3.5 py-1.5 rounded-xl bg-white hover:bg-slate-50 disabled:opacity-45 disabled:cursor-not-allowed text-[#1D1D1F] border border-slate-300 text-sm font-bold transition cursor-pointer inline-flex items-center gap-1.5 shrink-0"
-              >
-                <RotateCw className="h-4 w-4 text-[#1D4ED8]" aria-hidden="true" />
-                <span>
-                  {isGenerating ? "다시 채우는 중…" : "메모로 다시 채우기"}
+            <div className="pt-1 flex flex-wrap items-center justify-between gap-2">
+              {!hasMemo ? (
+                <span className="text-sm font-medium text-[#515154]">
+                  메모를 적으면 4칸 제원과 장점을 다시 채울 수 있습니다
                 </span>
-              </button>
+              ) : (
+                <span />
+              )}
+              <GenerativeActionButton
+                testId="dealcard-reparse-memo-btn"
+                disabled={!hasMemo}
+                busy={isGenerating}
+                busyLabel="다시 채우는 중…"
+                icon={<RotateCw className="h-4 w-4" aria-hidden="true" />}
+                onClick={onGenerateFromMemo}
+              >
+                메모로 다시 채우기
+              </GenerativeActionButton>
             </div>
           )}
-        </>
+        </FieldGroupWell>
       )}
-    </section>
+    </EditorSectionCard>
   );
 }

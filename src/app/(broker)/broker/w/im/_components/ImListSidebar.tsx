@@ -1,8 +1,7 @@
 "use client";
 
 import React from "react";
-import { Copy, Trash2 } from "lucide-react";
-import { formatPriceRange } from "@/lib/deal-card/price-band";
+import { Copy, Search, Trash2 } from "lucide-react";
 import { IM_POSTURE_LABELS, TERMS } from "@/lib/ux/lexicon";
 import type { ListViewMode } from "@/components/workspace/list/useListViewMode";
 import {
@@ -68,7 +67,7 @@ export function ImListSidebar({
             type="button"
             data-testid="im-create-new-btn"
             onClick={onCreateNew}
-            className="w-full min-h-[52px] px-4 py-3 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white rounded-2xl font-semibold text-base transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-xs"
+            className="w-full min-h-[48px] px-4 py-2.5 bg-[#1E293B] hover:bg-[#1D1D1F] text-white rounded-md font-bold text-base transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-2xs"
           >
             <span>+ 새 IM 만들기</span>
           </button>
@@ -78,17 +77,21 @@ export function ImListSidebar({
             data-progressive-hidden={isRawEmpty ? "true" : "false"}
             className={isRawEmpty ? "hidden" : "space-y-2"}
           >
-            <div>
+            <div className="relative">
               <label htmlFor="im-search-input" className="sr-only">
                 IM 검색
               </label>
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500"
+                aria-hidden="true"
+              />
               <input
                 id="im-search-input"
-                type="text"
+                type="search"
                 value={searchQuery}
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder="매물 이름 또는 주소로 찾기..."
-                className="w-full min-h-[48px] px-3.5 bg-white text-base rounded-2xl border border-slate-900/[0.12] focus:border-[#007AFF] focus:ring-4 focus:ring-[#007AFF]/18 outline-none transition-all"
+                className="w-full min-h-[44px] pl-9 pr-3 py-1.5 bg-white text-base font-medium text-[#0F172A] placeholder:text-[#94A3B8] rounded-md border border-[#94A3B8] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/20 focus:outline-none transition-colors"
               />
             </div>
 
@@ -108,14 +111,14 @@ export function ImListSidebar({
               }
               filterPanel={
                 <div className="space-y-1.5">
-                  <p className="px-0.5 text-sm font-bold text-[#3A3A3C]">
+                  <p className="px-0.5 text-sm font-semibold text-[#334155]">
                     {TERMS.postureSectionTitle}
                   </p>
                   <div
                     role="tablist"
                     aria-label="매물 유형별 IM 보기"
                     data-testid="im-posture-switcher"
-                    className="grid grid-cols-4 gap-1 p-[3px] rounded-[12px] overflow-hidden ios-segmented-track bg-[#767680]/[0.11] border border-white/60"
+                    className="grid grid-cols-4 gap-0.5 p-[3px] rounded-md overflow-hidden ios-segmented-track bg-slate-100 border border-[#CBD5E1]"
                   >
                     {IM_POSTURE_FILTER_TABS.map((tab) => {
                       const active = postureFilter === tab.id;
@@ -127,10 +130,10 @@ export function ImListSidebar({
                           aria-selected={active}
                           data-testid={`im-posture-tab-${tab.id}`}
                           onClick={() => onPostureFilterChange(tab.id)}
-                          className={`min-h-[44px] px-1.5 py-1 rounded-[9px] text-sm font-semibold flex items-center justify-center transition-all cursor-pointer ${
+                          className={`min-h-[44px] px-1.5 py-1 rounded text-sm font-bold flex items-center justify-center transition-colors cursor-pointer ${
                             active
-                              ? "ios-segmented-pill bg-white text-[#0055D4]"
-                              : "text-[#3A3A3C] hover:text-[#1D1D1F]"
+                              ? "ios-segmented-pill bg-white text-[#0F172A] shadow-2xs"
+                              : "text-[#475569] hover:text-[#0F172A]"
                           }`}
                         >
                           {tab.label}
@@ -148,9 +151,9 @@ export function ImListSidebar({
       {filteredItems.length === 0 ? (
         <div
           data-testid="im-empty-list-state"
-          className="p-5 rounded-2xl bg-white border border-slate-200 text-center space-y-3"
+          className="p-5 rounded-lg bg-white border border-[#CBD5E1] text-center space-y-3"
         >
-          <p className="text-sm font-bold text-[#1D1D1F] break-keep">
+          <p className="text-sm font-bold text-[#0F172A] break-keep">
             등록된 물건이 없습니다
           </p>
           {searchQuery.trim() && (
@@ -158,7 +161,7 @@ export function ImListSidebar({
               type="button"
               data-testid="im-clear-search-btn"
               onClick={() => onSearchChange("")}
-              className="min-h-[44px] px-4 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-sm font-bold transition cursor-pointer"
+              className="min-h-[44px] px-4 py-1.5 rounded-md bg-slate-100 hover:bg-slate-200 text-[#0F172A] border border-[#CBD5E1] text-sm font-semibold transition-colors cursor-pointer"
             >
               검색어 지우기
             </button>
@@ -186,7 +189,7 @@ export function ImListSidebar({
                   isSample ? (
                     <span
                       data-testid={`im-sample-badge-${item.id}`}
-                      className="inline-flex items-center rounded-md bg-amber-100 border border-amber-300 px-1.5 py-0.5 text-sm font-extrabold text-amber-950 shrink-0"
+                      className="inline-flex items-center rounded bg-amber-50 border border-amber-200 px-1.5 py-0.5 text-sm font-bold text-[#B45309] shrink-0"
                     >
                       [체험 예시]
                     </span>
@@ -216,13 +219,23 @@ export function ImListSidebar({
           }}
         />
       ) : (
-        <div className="space-y-2.5" role="list">
+        <div className="space-y-2" role="list">
           {filteredItems.map((item) => {
             const isSelected = item.id === selectedItemId;
             const isSample = isSampleSeedImItem(item);
             const itemPostureLabel =
               IM_POSTURE_LABELS[item.investmentPosture || "core_income"] ||
               "임대수익용";
+            const priceLabel =
+              item.askingPriceManwon && item.askingPriceManwon > 0
+                ? item.askingPriceManwon >= 10000
+                  ? `${Math.floor(item.askingPriceManwon / 10000).toLocaleString("ko-KR")}억${
+                      item.askingPriceManwon % 10000 > 0
+                        ? ` ${(item.askingPriceManwon % 10000).toLocaleString("ko-KR")}만`
+                        : ""
+                    } 원`
+                  : `${item.askingPriceManwon.toLocaleString("ko-KR")}만 원`
+                : "가격 미입력";
 
             return (
               <div
@@ -240,16 +253,16 @@ export function ImListSidebar({
                     onSelectItem(item.id);
                   }
                 }}
-                className={`w-full min-h-[68px] p-2.5 rounded-2xl border text-left transition-all cursor-pointer relative ios-glass-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007AFF] ${
+                className={`group relative w-full min-h-[68px] p-3 pl-4 rounded-lg border text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] ${
                   isSelected
-                    ? "ios-glass-card-active bg-white/95 border-[#007AFF] shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_8px_20px_-4px_rgba(0,122,255,0.14)] ring-2 ring-[#007AFF]/20"
-                    : "bg-white/82 border-slate-900/[0.075] hover:bg-white/95"
+                    ? "bg-blue-50/50 border-[#1D4ED8] shadow-[0_1px_2px_rgba(29,78,216,0.08)]"
+                    : "bg-white border-[#E2E8F0] hover:border-[#CBD5E1] hover:bg-[#F8FAFC]"
                 }`}
               >
                 {isSelected && (
-                  <div className="absolute left-0 top-2.5 bottom-2.5 w-1.5 bg-[#007AFF] rounded-r-full" />
+                  <div className="absolute left-0 top-2 bottom-2 w-[3px] bg-[#1D4ED8]" />
                 )}
-                <div className="flex items-start gap-2.5 pl-2">
+                <div className="flex items-start gap-2.5">
                   <ListThumbnail
                     src={
                       resolveRenderablePhotoSrc(item.photos?.[0]) ||
@@ -264,7 +277,7 @@ export function ImListSidebar({
                         {isSample && (
                           <span
                             data-testid={`im-sample-badge-${item.id}`}
-                            className="inline-flex items-center rounded-md bg-amber-100 border border-amber-300 px-1.5 py-0.5 text-sm font-extrabold text-amber-950 shrink-0"
+                            className="inline-flex items-center rounded bg-amber-50 border border-amber-200 px-1.5 py-0.5 text-sm font-bold text-[#B45309] shrink-0"
                           >
                             [체험 예시]
                           </span>
@@ -272,16 +285,16 @@ export function ImListSidebar({
                         <span
                           data-single-line-title="true"
                           title={item.title}
-                          className="font-bold text-base text-[#1D1D1F] break-keep truncate"
+                          className="font-bold text-base text-[#0F172A] break-keep truncate"
                         >
                           {item.title || "새 IM"}
                         </span>
                       </div>
                       <span
-                        className={`text-sm font-semibold px-2.5 py-0.5 rounded-full shrink-0 border ${
+                        className={`text-sm font-semibold px-2 py-0.5 rounded shrink-0 border ${
                           item.status === "published"
-                            ? "bg-[#28CD41]/12 text-[#116B22] border-[#28CD41]/25"
-                            : "bg-[#FF9500]/12 text-[#8A4B00] border-[#FF9500]/25"
+                            ? "bg-emerald-50 text-[#047857] border-emerald-200"
+                            : "bg-slate-100 text-[#475569] border-[#CBD5E1]"
                         }`}
                       >
                         {item.status === "published"
@@ -289,24 +302,26 @@ export function ImListSidebar({
                           : TERMS.statusDraft}
                       </span>
                     </div>
-                    <p className="text-sm text-[#515154] break-keep">
+                    <p className="text-sm text-[#475569] break-keep">
                       {item.address || "주소 미입력"}
                     </p>
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold text-[#1D1D1F] mt-1.5 pt-1.5 border-t border-slate-900/[0.06]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold text-[#0F172A] mt-1.5 pt-1.5 border-t border-[#E2E8F0]">
                       <div className="flex items-center gap-2">
-                        <span>
-                          {item.askingPriceManwon && item.askingPriceManwon > 0
-                            ? formatPriceRange(item.askingPriceManwon * 10000)
-                            : "가격 미입력"}
-                        </span>
+                        <span className="tabular-nums">{priceLabel}</span>
                         <span>·</span>
-                        <span className="text-[#116B22]">
+                        <span className={item.grossYieldPct > 0 ? "text-[#047857]" : "text-[#475569]"}>
                           {item.grossYieldPct > 0
                             ? `수익률 ${item.grossYieldPct}%`
                             : itemPostureLabel}
                         </span>
                       </div>
-                      <div className="flex items-center gap-1.5">
+                      <div
+                        className={`flex items-center gap-0.5 transition-opacity ${
+                          isSelected
+                            ? "opacity-100"
+                            : "opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+                        }`}
+                      >
                         <RowIconActionButton
                           testId={`im-duplicate-${item.id}`}
                           label={`${item.title || "새 IM"} 복제`}

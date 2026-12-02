@@ -48,9 +48,7 @@ const FUNCTIONAL_REPLACEMENTS: Record<string, (match: string, ...groups: string[
 
 export const HARDCODED_TERM_RULES: ReplacementRule[] = [
   // F-10: D56 용어 정합 및 금지어/과장표현/페르소나 정제
-  { id: 'd56_fully_leased', pattern: /만실/g, replacement: '임대가능면적 전부 계약 중', category: 'CRE용어' },
-  { id: 'd56_super_station', pattern: /초역세권/g, replacement: '역세권 도보권', category: 'CRE용어' },
-  { id: 'd56_station_area', pattern: /(?<!초)역세권(?!\s*(?:\([^)]*도보|도보권|도보))/g, replacement: '역세권(도보 5분 이내)', category: 'CRE용어' },
+  // 주의: 현장 표준어인 '만실', '초역세권', '역세권', '평당가', '우량'을 파괴하던 과잉 규칙은 제거함
   { id: 'd56_value_up', pattern: /밸류업|밸류애드/g, replacement: '가치개선(Value-add)', category: 'CRE용어' },
 
   // Rule 1: 페르소나 직접 지칭 금지 (Implicit Persona Principle)
@@ -75,17 +73,11 @@ export const HARDCODED_TERM_RULES: ReplacementRule[] = [
   { id: 'd56_build_year', pattern: /준공년도/g, replacement: '건축연도', category: '건물' },
   { id: 'd56_asking_price_term', pattern: /매매\s*희망가|매각\s*희망가/g, replacement: '매도 희망가', category: '거래' },
   { id: 'd56_asking_price_num', pattern: /매매가(?=\s*[\d,]+억|\s*협의)/g, replacement: '매도 희망가', category: '거래' },
-  { id: 'd56_price_per_pyeong', pattern: /평당가/g, replacement: '3.3㎡당 가격', category: '가격' },
   { id: 'd56_loi', pattern: /투자의향서(?!\s*\(LOI\))/g, replacement: '매입의향서(LOI)', category: '거래' },
   { id: 'd56_illegal_building_exact', pattern: /불법\s*건축물/g, replacement: '위반건축물', category: '법률' },
   { id: 'd56_renewal', pattern: /리뉴얼/g, replacement: '시설개선', category: '건물상태' },
 
   // D56 금지어/과장표현 필터
-  { id: 'd56_prime_tenant', pattern: /우량\s*임차인/g, replacement: '안정적 임차인(우수 신용도)', category: 'CRE용어' },
-  { id: 'd56_prime_tenant_eng', pattern: /우량\s*테넌트/g, replacement: '안정적 임차인(우수 신용도)', category: 'CRE용어' },
-  { id: 'd56_prime_asset', pattern: /우량\s*자산/g, replacement: '안정적 자산', category: 'CRE용어' },
-  { id: 'd56_prime_property', pattern: /우량\s*부동산/g, replacement: '상업용 부동산', category: 'CRE용어' },
-  { id: 'd56_prime', pattern: /(?<!신용등급\s*)우량/g, replacement: '안정적', category: 'CRE용어' },
   { id: 'd56_maximize_profit', pattern: /(수익(?:성)?|가치|마진|효율(?:성)?)\s*극대화/g, replacement: '$1 제고', category: '과장표현' },
   { id: 'd56_maximize_general', pattern: /극대화/g, replacement: '최적화', category: '과장표현' },
   { id: 'd56_safety_margin', pattern: /안전\s*마진/g, replacement: '가격 완충 여력', category: '과장표현' },
@@ -208,7 +200,29 @@ async function getTerminologyRules(): Promise<ReplacementRule[]> {
       category: string;
     }
 
-    const rules: ReplacementRule[] = (data as DbRuleRow[]).map(r => {
+    const BLOCKED_DB_RULE_IDS = new Set([
+      'd56_fully_leased',
+      'd56_super_station',
+      'd56_station_area',
+      'd56_price_per_pyeong',
+      'd56_prime',
+      'd56_prime_tenant',
+      'd56_prime_tenant_eng',
+      'd56_prime_asset',
+      'd56_prime_property',
+    ]);
+
+    const isDestructiveDbRule = (r: DbRuleRow): boolean => {
+      if (BLOCKED_DB_RULE_IDS.has(r.id)) return true;
+      if (r.replacement.includes('임대가능면적 전부 계약 중')) return true;
+      if (r.replacement.includes('역세권(도보 5분 이내)')) return true;
+      if (r.pattern === '만실' || r.pattern === '초역세권' || r.pattern === '평당가') return true;
+      return false;
+    };
+
+    const rules: ReplacementRule[] = (data as DbRuleRow[])
+      .filter((r) => !isDestructiveDbRule(r))
+      .map(r => {
       // Regex 패턴 복원
       const regexFlags = 'g';
       const patternRegex = r.is_regex ? new RegExp(r.pattern, regexFlags) : new RegExp(escapeRegExp(r.pattern), regexFlags);

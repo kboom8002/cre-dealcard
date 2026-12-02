@@ -268,7 +268,7 @@ export function NewsletterSendStepPanel({
               type="button"
               data-testid="step3-empty-subscriber-bulk-btn"
               onClick={() => setIsBulkImportOpen(true)}
-              className="w-full sm:w-auto inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#1D4ED8] px-5 py-3 text-base font-extrabold text-white shadow-xs transition hover:bg-[#1E40AF] cursor-pointer"
+              className="w-full sm:w-auto inline-flex min-h-[48px] items-center justify-center gap-2 rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] px-4 py-2 text-sm font-bold text-white transition cursor-pointer"
             >
               <span>엑셀·명단으로 구독자 등록</span>
             </button>
@@ -287,180 +287,184 @@ export function NewsletterSendStepPanel({
       {/* 2. 어떻게 보낼까요? */}
       <section
         aria-label="2. 발송 방식"
-        className="rounded-2xl border border-slate-200 bg-white p-5 text-[#1D1D1F] shadow-2xs space-y-4"
+        className="rounded-[10px] border border-[#CBD5E1] bg-white overflow-hidden text-[#1D1D1F]"
       >
-        <h3 className="text-base font-extrabold text-[#1D1D1F]">
-          2. 발송 방식 및 공유
-        </h3>
-
-        <div
-          role="radiogroup"
-          aria-label="발송 방식 선택"
-          data-testid="send-mode-selector"
-          className="grid grid-cols-1 sm:grid-cols-3 gap-2.5"
-        >
-          {SEND_MODE_OPTIONS.map((opt) => {
-            const selected = sendMode === opt.id;
-            const Icon =
-              opt.id === "now"
-                ? Send
-                : opt.id === "schedule_0830"
-                  ? CalendarClock
-                  : Link2;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                data-testid={`send-mode-${opt.id === "schedule_0830" ? "schedule" : opt.id === "web_only" ? "web-only" : "now"}`}
-                onClick={() => updateSendMode(opt.id)}
-                className={`min-h-[48px] rounded-xl border p-3.5 text-left transition flex flex-col justify-between gap-1.5 cursor-pointer ${
-                  selected
-                    ? "border-blue-600 bg-blue-50/80 text-blue-950 shadow-2xs"
-                    : "border-slate-200 bg-white text-slate-800 hover:bg-slate-50"
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-sm font-extrabold text-slate-900">
-                    <Icon className="h-4 w-4 text-blue-700 shrink-0" aria-hidden="true" />
-                    <span>{opt.label}</span>
-                  </span>
-                  {selected && (
-                    <Check className="h-4 w-4 text-blue-700 shrink-0" aria-hidden="true" />
-                  )}
-                </div>
-                <span className="text-sm font-medium text-slate-600 leading-snug">
-                  {opt.description}
-                </span>
-              </button>
-            );
-          })}
+        <div className="bg-[#F8FAFC] border-b border-[#E2E8F0] px-4 py-3">
+          <h3 className="text-base font-bold text-[#1D1D1F]">
+            2. 발송 방식 및 공유
+          </h3>
         </div>
 
-        {sendMode === "schedule_0830" && (
-          <p className="rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-sm font-semibold text-amber-950">
-            오전 08:30 예약 발송 선택됨: 웹에 먼저 공개해 두고, 야간 제한 시간(21:00~08:00 KST)을 피해 오전 08:30 정규 시간에 맞춰 안전하게 전달됩니다.
-          </p>
-        )}
-        {sendMode === "web_only" && (
-          <p className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-800">
-            웹 링크만 발행 선택됨: 구독자에게 자동 이메일을 보내지 않고, 공개 독자 링크만 생성해 바로 복사·공유할 수 있습니다.
-          </p>
-        )}
-
-        {isPastPublished && onChangeRepublishAsToday && (
+        <div className="p-4 space-y-3.5">
           <div
             role="radiogroup"
-            aria-label="과거 발행본 수정·재발행 기준 선택"
-            data-testid="past-published-date-mode-selector"
-            className="rounded-xl border border-blue-200 bg-blue-50/60 p-3.5 space-y-2"
+            aria-label="발송 방식 선택"
+            data-testid="send-mode-selector"
+            className="grid grid-cols-1 sm:grid-cols-3 gap-2.5"
           >
-            <p className="text-sm font-extrabold text-slate-900">
-              과거 발행본 수정 · 재발행 방식
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <button
-                type="button"
-                role="radio"
-                aria-checked={!republishAsToday}
-                data-testid="past-published-keep-date-btn"
-                onClick={() => onChangeRepublishAsToday(false)}
-                className={`min-h-[44px] rounded-xl border px-3 py-2 text-left text-sm font-bold transition cursor-pointer ${
-                  !republishAsToday
-                    ? "border-blue-600 bg-white text-blue-950 shadow-2xs"
-                    : "border-slate-200 bg-white/70 text-slate-700 hover:bg-white"
-                }`}
-              >
-                기존 발행일 유지하며 수정 반영
-              </button>
-              <button
-                type="button"
-                role="radio"
-                aria-checked={republishAsToday}
-                data-testid="past-published-republish-today-btn"
-                onClick={() => onChangeRepublishAsToday(true)}
-                className={`min-h-[44px] rounded-xl border px-3 py-2 text-left text-sm font-bold transition cursor-pointer ${
-                  republishAsToday
-                    ? "border-blue-600 bg-white text-blue-950 shadow-2xs"
-                    : "border-slate-200 bg-white/70 text-slate-700 hover:bg-white"
-                }`}
-              >
-                오늘 날짜로 재발행
-              </button>
-            </div>
+            {SEND_MODE_OPTIONS.map((opt) => {
+              const selected = sendMode === opt.id;
+              const Icon =
+                opt.id === "now"
+                  ? Send
+                  : opt.id === "schedule_0830"
+                    ? CalendarClock
+                    : Link2;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  data-testid={`send-mode-${opt.id === "schedule_0830" ? "schedule" : opt.id === "web_only" ? "web-only" : "now"}`}
+                  onClick={() => updateSendMode(opt.id)}
+                  className={`min-h-[48px] rounded-md border p-3 text-left transition flex flex-col justify-between gap-1.5 cursor-pointer ${
+                    selected
+                      ? "border-[#1D4ED8] bg-blue-50/90 text-[#1E3A8A] ring-1 ring-[#1D4ED8]/20"
+                      : "border-[#CBD5E1] bg-[#F8FAFC] text-[#1D1D1F] hover:bg-white"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-sm font-bold text-[#1D1D1F]">
+                      <Icon className="h-4 w-4 text-[#1D4ED8] shrink-0" aria-hidden="true" />
+                      <span>{opt.label}</span>
+                    </span>
+                    {selected && (
+                      <Check className="h-4 w-4 text-[#1D4ED8] shrink-0" aria-hidden="true" />
+                    )}
+                  </div>
+                  <span className="text-sm font-medium text-[#515154] leading-snug">
+                    {opt.description}
+                  </span>
+                </button>
+              );
+            })}
           </div>
-        )}
 
-        {isPublished && publicUrl && (
-          <div
-            data-testid="step3-published-url-banner"
-            aria-label="발행된 공개 독자 링크"
-            className="rounded-2xl border border-slate-200 bg-[#F8FAFC] p-3.5 text-[#1D1D1F] space-y-2"
-          >
-            <p className="text-sm font-bold flex items-center gap-1.5">
-              <span aria-hidden="true" className="inline-block w-2 h-2 rounded-full bg-[#059669]" />
-              <span>공개 독자 링크</span>
+          {sendMode === "schedule_0830" && (
+            <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-950">
+              오전 08:30 예약 발송 선택됨: 웹 공개 후 야간 제한 시간(21:00~08:00 KST)을 피해 오전 08:30에 전달됩니다.
             </p>
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
-              <span
-                data-testid="step3-published-url-text"
-                className="min-w-0 flex-1 break-all font-mono text-sm font-semibold text-[#1D1D1F] select-all"
-              >
-                {publicUrl}
-              </span>
-              <a
-                href={publicUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                data-testid="step3-published-open-btn"
-                className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-bold text-[#1D1D1F] hover:bg-slate-50 whitespace-nowrap shrink-0"
-              >
-                <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                <span>열기 ↗</span>
-              </a>
-            </div>
-          </div>
-        )}
-
-        <div className={`grid grid-cols-1 ${onCopyKakaoGreeting ? "sm:grid-cols-3" : "sm:grid-cols-2"} gap-3`}>
-          <button
-            type="button"
-            data-testid="kakao-share-btn"
-            onClick={onKakaoGreetingOrShare}
-            className="min-h-[48px] rounded-xl bg-[#FEE500] border border-[#F5DC00] px-4 py-3 text-base font-extrabold text-[#191919] hover:bg-[#F7DE00] flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <MessageCircle className="h-5 w-5" aria-hidden="true" />
-            <span>카톡으로 공유</span>
-          </button>
-
-          {onCopyKakaoGreeting && (
-            <button
-              type="button"
-              data-testid="copy-kakao-greeting-btn"
-              onClick={onCopyKakaoGreeting}
-              className="min-h-[48px] rounded-xl border border-slate-300 bg-white px-4 py-3 text-base font-bold text-[#1D1D1F] hover:bg-slate-50 flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <Copy className="h-5 w-5" aria-hidden="true" />
-              <span>카카오톡 인사말 + 링크 복사</span>
-            </button>
+          )}
+          {sendMode === "web_only" && (
+            <p className="rounded-md border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-2 text-sm font-semibold text-[#334155]">
+              웹 링크만 발행 선택됨: 이메일을 보내지 않고 공개 독자 링크만 생성합니다.
+            </p>
           )}
 
-          <button
-            type="button"
-            data-testid="copy-link-btn"
-            onClick={onCopyLink}
-            className="min-h-[48px] rounded-xl border border-slate-300 bg-white px-4 py-3 text-base font-bold text-[#1D1D1F] hover:bg-slate-50 flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <Copy className="h-5 w-5" aria-hidden="true" />
-            <span>링크 복사</span>
-          </button>
+          {isPastPublished && onChangeRepublishAsToday && (
+            <div
+              role="radiogroup"
+              aria-label="과거 발행본 수정·재발행 기준 선택"
+              data-testid="past-published-date-mode-selector"
+              className="rounded-md border border-[#CBD5E1] bg-[#F8FAFC] p-3 space-y-2"
+            >
+              <p className="text-sm font-bold text-[#1D1D1F]">
+                과거 발행본 수정 · 재발행 방식
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={!republishAsToday}
+                  data-testid="past-published-keep-date-btn"
+                  onClick={() => onChangeRepublishAsToday(false)}
+                  className={`min-h-[44px] rounded-md border px-3 py-2 text-left text-sm font-bold transition cursor-pointer ${
+                    !republishAsToday
+                      ? "border-[#1E293B] bg-[#1E293B] text-white"
+                      : "border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F1F5F9]"
+                  }`}
+                >
+                  기존 발행일 유지하며 수정 반영
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={republishAsToday}
+                  data-testid="past-published-republish-today-btn"
+                  onClick={() => onChangeRepublishAsToday(true)}
+                  className={`min-h-[44px] rounded-md border px-3 py-2 text-left text-sm font-bold transition cursor-pointer ${
+                    republishAsToday
+                      ? "border-[#1E293B] bg-[#1E293B] text-white"
+                      : "border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F1F5F9]"
+                  }`}
+                >
+                  오늘 날짜로 재발행
+                </button>
+              </div>
+            </div>
+          )}
+
+          {isPublished && publicUrl && (
+            <div
+              data-testid="step3-published-url-banner"
+              aria-label="발행된 공개 독자 링크"
+              className="rounded-md border border-[#CBD5E1] bg-[#F8FAFC] p-3 text-[#1D1D1F] space-y-2"
+            >
+              <p className="text-sm font-bold flex items-center gap-1.5">
+                <span aria-hidden="true" className="inline-block w-2 h-2 rounded-full bg-[#047857]" />
+                <span>공개 독자 링크</span>
+              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#CBD5E1] bg-white px-3 py-2">
+                <span
+                  data-testid="step3-published-url-text"
+                  className="min-w-0 flex-1 break-all font-mono text-sm font-semibold text-[#1D1D1F] select-all"
+                >
+                  {publicUrl}
+                </span>
+                <a
+                  href={publicUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="step3-published-open-btn"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 text-sm font-bold text-[#1D1D1F] hover:bg-[#F8FAFC] whitespace-nowrap shrink-0"
+                >
+                  <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                  <span>열기 ↗</span>
+                </a>
+              </div>
+            </div>
+          )}
+
+          <div className={`grid grid-cols-1 ${onCopyKakaoGreeting ? "sm:grid-cols-3" : "sm:grid-cols-2"} gap-2.5`}>
+            <button
+              type="button"
+              data-testid="kakao-share-btn"
+              onClick={onKakaoGreetingOrShare}
+              className="min-h-[48px] rounded-md bg-[#FEE500] border border-[#EAB308]/40 px-4 py-2.5 text-base font-bold text-[#191919] hover:bg-[#F7DE00] flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <MessageCircle className="h-5 w-5" aria-hidden="true" />
+              <span>카톡으로 공유</span>
+            </button>
+
+            {onCopyKakaoGreeting && (
+              <button
+                type="button"
+                data-testid="copy-kakao-greeting-btn"
+                onClick={onCopyKakaoGreeting}
+                className="min-h-[48px] rounded-md border border-[#CBD5E1] bg-white px-4 py-2.5 text-base font-bold text-[#1D1D1F] hover:bg-[#F8FAFC] flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Copy className="h-5 w-5" aria-hidden="true" />
+                <span>인사말 + 링크 복사</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              data-testid="copy-link-btn"
+              onClick={onCopyLink}
+              className="min-h-[48px] rounded-md border border-[#CBD5E1] bg-white px-4 py-2.5 text-base font-bold text-[#1D1D1F] hover:bg-[#F8FAFC] flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Copy className="h-5 w-5" aria-hidden="true" />
+              <span>링크 복사</span>
+            </button>
+          </div>
         </div>
       </section>
 
       {/* 3. 발송 실행 */}
       <section aria-label="3. 발송 실행" className="space-y-4">
-        <h3 className="text-base font-extrabold text-[#1D1D1F]">
+        <h3 className="text-base font-bold text-[#1D1D1F]">
           3. 발송 실행
         </h3>
 
@@ -468,7 +472,7 @@ export function NewsletterSendStepPanel({
           <section
             data-testid="distribute-outcome-card"
             aria-label="발송 처리 결과"
-            className={`rounded-2xl border p-4 space-y-2 ${
+            className={`rounded-lg border p-4 space-y-2 ${
               distributeOutcome.tone === "success"
                 ? "border-emerald-300 bg-emerald-50 text-emerald-950"
                 : distributeOutcome.tone === "error"
@@ -478,7 +482,7 @@ export function NewsletterSendStepPanel({
                     : "border-amber-300 bg-amber-50 text-amber-950"
             }`}
           >
-            <p className="text-base font-extrabold">{distributeOutcome.title}</p>
+            <p className="text-base font-bold">{distributeOutcome.title}</p>
             <p className="text-sm font-medium">{distributeOutcome.message}</p>
             <div className="flex flex-wrap gap-2 text-sm font-bold">
               <span>발송 {distributeOutcome.sent}건</span>
@@ -505,7 +509,7 @@ export function NewsletterSendStepPanel({
               type="button"
               data-testid="newsletter-step3-back-btn"
               onClick={onBackToContent}
-              className="inline-flex min-h-[48px] items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-base font-bold text-slate-800 hover:bg-slate-50 cursor-pointer"
+              className="inline-flex min-h-[48px] items-center gap-2 rounded-md border border-[#CBD5E1] bg-white px-4 py-2.5 text-base font-bold text-[#334155] hover:bg-[#F8FAFC] cursor-pointer"
             >
               <ArrowLeft className="h-5 w-5" aria-hidden="true" />
               <span>이전: 내용 수정하기</span>
@@ -515,9 +519,9 @@ export function NewsletterSendStepPanel({
               type="button"
               data-testid="newsletter-step3-go-history-btn"
               onClick={() => onJumpToStep("history")}
-              className="inline-flex min-h-[48px] items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-base font-bold text-slate-800 hover:bg-slate-50 cursor-pointer"
+              className="inline-flex min-h-[48px] items-center gap-2 rounded-md border border-[#CBD5E1] bg-white px-4 py-2.5 text-base font-bold text-[#334155] hover:bg-[#F8FAFC] cursor-pointer"
             >
-              <History className="h-4 w-4 text-blue-700" aria-hidden="true" />
+              <History className="h-4 w-4 text-[#1D4ED8]" aria-hidden="true" />
               <span>4. 발송·수신확인 내역 보기 →</span>
             </button>
           </div>
@@ -528,7 +532,7 @@ export function NewsletterSendStepPanel({
             onClick={handlePrimaryStep3Execute}
             disabled={sending}
             aria-busy={sending}
-            className="hidden xl:inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-blue-700 px-6 py-3 text-base font-extrabold text-white shadow-sm transition hover:bg-blue-800 disabled:opacity-60 cursor-pointer"
+            className="hidden xl:inline-flex min-h-[52px] items-center justify-center gap-2 rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] px-6 py-3 text-base font-bold text-white transition disabled:opacity-50 cursor-pointer"
           >
             {sending ? (
               <>

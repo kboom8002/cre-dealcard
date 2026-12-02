@@ -255,11 +255,7 @@ export function NewsletterPrimaryActionButton({
       }
       disabled={sending || saveState === "saving"}
       aria-busy={sending || saveState === "saving"}
-      className={`w-full inline-flex min-h-[56px] items-center justify-center gap-2 rounded-2xl px-6 py-3 text-base font-extrabold text-white shadow-sm transition disabled:opacity-60 cursor-pointer ${
-        isPublished && previewLifecycle === "published_dirty"
-          ? "bg-[#B45309] hover:bg-[#92400E]"
-          : "bg-[#1D4ED8] hover:bg-[#1E40AF]"
-      }`}
+      className="w-full inline-flex min-h-[56px] items-center justify-center gap-2 rounded-md px-6 py-3 text-base font-bold text-white transition disabled:opacity-60 cursor-pointer bg-[#1D4ED8] hover:bg-[#1E40AF]"
     >
       {sending ||
       (isPublished && previewLifecycle === "published_dirty" && saveState === "saving") ? (

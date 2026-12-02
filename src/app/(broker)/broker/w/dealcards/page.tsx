@@ -2409,6 +2409,18 @@ function DealCardsWorkspaceInner() {
         generationSource: "ai_memo",
         awaitingMemoGeneration: false,
       });
+
+      // 불러온 메모에 대해 비차단으로 AI + 공공데이터(지번 포함 시) 고도화 생성을 즉시 이어서 반영
+      void runHybridMemoGenerationApi(trimmed, base)
+        .then((hybridCard4) => {
+          if (!hybridCard4 || resolvedActiveIdRef.current !== targetId) return;
+          handleCardChangeFor(targetId, hybridCard4, {
+            memoText: trimmed,
+            generationSource: "ai_memo",
+            awaitingMemoGeneration: false,
+          });
+        })
+        .catch(() => {});
       showUndoToast({
         message: "불러온 메모로 딜카드 항목을 채우고 원본 메모를 연결했어요",
         variant: "success",
@@ -3152,7 +3164,7 @@ function DealCardsWorkspaceInner() {
           setIsPreSendOpen(true);
         }}
         data-testid="workspace-primary-send-btn"
-        className="w-full min-h-[56px] rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-extrabold text-lg flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer"
+        className="w-full min-h-[56px] rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-bold text-base flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer"
       >
         <span>{TERMS.sendKakao}</span>
       </button>

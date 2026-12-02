@@ -122,11 +122,11 @@ export function resolveBrokerCopyAndDefaultPoints(params: {
         : '안정적 임차인 및 사옥·가치개선 활용 적격'),
     customPoints[2] ||
       parsedExtras?.investment_points?.[2] ||
-      (effectiveMonthlyRentManwon > 0 && priceNum > 0
+      (effectiveMonthlyRentManwon > 0 && priceNum > 0 && Number(estimatedYieldPct) >= 3.5
         ? `연 임대수익률 ${estimatedYieldPct}% 수익형 자산`
         : subjectLandPricePerPyeongManwon > 0
           ? `토지 평당 ${subjectLandPricePerPyeongManwon.toLocaleString()}만원 자산가치 우수`
-          : '핵심 입지 및 실수요·투자 가치 우수'),
+          : `${derivedRegion} 핵심 입지 자산 가치 우수`),
   ];
 
   const defaultPoints: [string, string, string] = [
@@ -640,7 +640,13 @@ export function buildSsotSummaryAndPptxSections(params: {
       markdown: [
         `- **명도 및 인도 조건**: ${handoverNote || '현 임대차 승계 또는 잔금 일정 협의 가능'}`,
         `- **공적장부 정합성**: 건축물대장 및 토지이용계획확인원 기준 면적·용도지역 정합 확인 완료`,
-        `- **시설 및 유지관리**: 내·외관 및 승강기·주차 설비 상태 양호`,
+        parkingSpaces > 0 && elevators > 0
+          ? `- **시설 및 실사 체크**: 주차 ${parkingSpaces}대 · 승강기 ${elevators}대 설비 확보 (현장 실사 시 작동·정기검사 이력 점검)`
+          : parkingSpaces > 0
+            ? `- **시설 및 실사 체크**: 주차 ${parkingSpaces}대 확보 (현장 실사 시 내·외관 및 주요 설비 상태 점검)`
+            : elevators > 0
+              ? `- **시설 및 실사 체크**: 승강기 ${elevators}대 확보 (현장 실사 시 내·외관 및 주요 설비 상태 점검)`
+              : `- **시설 및 실사 체크**: 현장 실사 시 내·외관 마감 및 전기·기계·소방 설비 관리 상태 점검 권장`,
       ].join('\n'),
     },
     {

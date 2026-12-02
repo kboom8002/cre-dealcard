@@ -83,13 +83,12 @@ describe("Apple iOS SOTA 'Cupertino Daylight & Spatial Liquid Glass' Design Syst
     expect(globalsCss).not.toContain("background-color: #EFF6FF !important;");
   });
 
-  it("LG-04: WorkspaceShell, BrokerSeniorLayout, and WorkspaceBottomNav adopt Frosted Glass Chrome & Segmented Controls", () => {
-    // Positive assertions
-    expect(workspaceShell).toContain("ios-glass-chrome");
-    expect(workspaceShell).toContain("ios-glass-pill");
+  it("LG-04: WorkspaceShell adopts CREDEAL v4 Precision Workbench and BrokerSeniorLayout/BottomNav keep Frosted Glass Chrome", () => {
+    // Positive assertions (v4 Precision Workbench for WorkspaceShell)
+    expect(workspaceShell).toContain("bg-[#F1F5F9]");
+    expect(workspaceShell).toContain("border-[#CBD5E1]");
     expect(workspaceShell).toContain("ios-segmented-track");
     expect(workspaceShell).toContain("ios-segmented-pill");
-    expect(workspaceShell).toContain("bg-[#F5F5F7]");
 
     expect(brokerSeniorLayout).toContain("ios-glass-chrome");
     expect(brokerSeniorLayout).toContain("ios-glass-pill");

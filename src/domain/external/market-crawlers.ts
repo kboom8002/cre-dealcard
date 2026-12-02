@@ -315,7 +315,7 @@ async function scoreNewsBatch(items: RawNewsItem[]): Promise<ScoredNews[]> {
   return out;
 }
 
-// LLM 강화 요약: 1줄 40자 → 3줄 브로커 관점 요약 (원문에 없는 수치 생성 금지)
+// LLM 강화 요약: 원문 수치·발표 주체 중심 객관 팩트 요약 (원문에 없는 수치 및 브로커 설교 문구 생성 금지)
 async function enhancedSummarize(title: string, content: string): Promise<string> {
   try {
     const aiRes = await callLLM(
@@ -328,9 +328,13 @@ async function enhancedSummarize(title: string, content: string): Promise<string
       },
       { allowMock: false },
     );
-    return cleanNewsText(aiRes.content) || content.slice(0, 150);
+    const cleaned = cleanNewsText(aiRes.content)
+      .replace(/(?:핵심\s*팩트|브로커\s*임플리케이션|추천\s*액션)\s*[:：]\s*/gi, "")
+      .replace(/\s*\|\s*/g, " ")
+      .trim();
+    return cleaned || content.slice(0, 240);
   } catch {
-    return content.slice(0, 150);
+    return content.slice(0, 240);
   }
 }
 

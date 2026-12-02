@@ -569,11 +569,13 @@ export async function generateSingleSection(
 
     const registry = CrePromptRegistry.getInstance();
     const sectionSpecificPrompt = registry.getActivePrompt(`section_${sectionType}`);
-    let effectiveSysPrompt = sectionSpecificPrompt ? sectionSpecificPrompt.systemPrompt : ctx.sysPromptText;
-    if (fewShotBlock && !sectionSpecificPrompt) {
+    let effectiveSysPrompt = sectionSpecificPrompt
+      ? `${ctx.sysPromptText}\n\n${sectionSpecificPrompt.systemPrompt}`
+      : ctx.sysPromptText;
+    if (fewShotBlock) {
       effectiveSysPrompt = effectiveSysPrompt.replace(
-        /\[참고 예시 — Golden IM 스타일\][\s\S]*$/,
-        "[참고 예시는 유저 프롬프트의 5번 '승인된 Golden IM 예시 (Few-shot 참조)' 섹션에서 제공됩니다. 해당 스타일을 따르세요.]",
+        /\[참고 예시 — (?:포스처 맞춤 )?Golden IM 스타일\][\s\S]*?(?=\n\n\[|$)/,
+        "[참고 예시는 유저 프롬프트의 '승인된 Golden IM 예시 (Few-shot 참조)' 섹션에서 제공됩니다. 해당 스타일을 따르세요.]",
       );
     }
 

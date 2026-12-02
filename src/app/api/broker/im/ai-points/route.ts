@@ -30,6 +30,7 @@ import {
   polishImCopyWithLexicon,
   validateImGeneratedCopy,
 } from '@/domain/building/mobile-im/workspace-ai-enhancer';
+import { normalizeTerminology } from '@/domain/building/mobile-im/terminology-normalizer';
 
 const log = createModuleLogger('im-ai-points');
 
@@ -265,9 +266,22 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    const expandedAllowlistContext = `${factSheet.numberAllowlistContext}\n${normalizeTerminology(factSheet.numberAllowlistContext).text}`;
     const warnings: string[] = [];
     const finalPoints = await Promise.all(
       candidatePoints.slice(0, 3).map(async (pt, idx) => {
+        // 1차로 원본 LLM 문구 기준 미근거 숫자를 점검하고, 이후 평→㎡ 자동 병기 등 후처리를 적용
+        const prePolishUngrounded = findNumbersNotInContext(
+          `${pt.title} ${pt.body}`,
+          expandedAllowlistContext,
+        );
+        if (prePolishUngrounded.length > 0) {
+          warnings.push(
+            `미근거 수치(${prePolishUngrounded.join(', ')})가 감지되어 검증된 SSOT 수치 문구로 자동 보정되었습니다.`,
+          );
+          return deterministicFallback[idx];
+        }
+
         const polishedTitle = enforceNominalBulletStyle(
           await polishImCopyWithLexicon(pt.title, {
             tenantPoolSource: factSheet.tenantPoolObjects,
@@ -283,10 +297,14 @@ export async function POST(req: NextRequest) {
           }),
         );
 
-        // 2차 교정 후에도 미근거 숫자가 남아 있으면 해당 슬롯만 결정론적 SSOT 문구로 무결점 대체
+        // 2차 교정 후에도 미근거 숫자가 남아 있으면(평→㎡ 자동 변환 제외) 결정론적 SSOT 문구로 대체
+        const strippedSqmConversions = `${polishedTitle} ${polishedBody}`.replace(
+          /\(약\s*[\d,.]+\s*㎡\)/g,
+          '',
+        );
         const residualUngrounded = findNumbersNotInContext(
-          `${polishedTitle} ${polishedBody}`,
-          factSheet.numberAllowlistContext,
+          strippedSqmConversions,
+          expandedAllowlistContext,
         );
         if (residualUngrounded.length > 0) {
           warnings.push(

@@ -302,7 +302,7 @@ export function ImPreviewPane({
       ) : previewTab === "mobile" ? (
         <div
           data-testid="im-mobile-preview-frame"
-          className="bg-[#FAF9F5] rounded-[20px] border-2 border-[#334155] p-3 pt-4 shadow-md flex flex-col"
+          className="bg-[#F8FAFC] rounded-[20px] border-2 border-[#334155] p-3 pt-4 shadow-md flex flex-col"
         >
           <div data-testid="im-mobile-preview-scroll" className="space-y-4">
             {/* Section Cover */}
@@ -427,9 +427,9 @@ export function ImPreviewPane({
                 {secNo("03")} 건축물 개요
               </span>
               <div className="grid grid-cols-2 gap-2 text-sm">
-                <div className="p-2.5 bg-[#FAF9F5] rounded-lg border border-slate-200/70">
-                  <span className="text-sm text-slate-500 block">연면적</span>
-                  <strong className="text-slate-900">
+                <div className="p-2.5 bg-[#F8FAFC] rounded-md border border-[#CBD5E1]">
+                  <span className="text-sm text-[#515154] block">연면적</span>
+                  <strong className="text-[#1D1D1F]">
                     {gfaSqm
                       ? `${gfaSqm}㎡ (약 ${Math.round(
                           m2ToPyeong(Number(String(gfaSqm || "").replace(/,/g, "")))
@@ -437,9 +437,9 @@ export function ImPreviewPane({
                       : "—"}
                   </strong>
                 </div>
-                <div className="p-2.5 bg-[#FAF9F5] rounded-lg border border-slate-200/70">
-                  <span className="text-sm text-slate-500 block">사용승인일</span>
-                  <strong className="text-slate-900">{completionDate || "—"}</strong>
+                <div className="p-2.5 bg-[#F8FAFC] rounded-md border border-[#CBD5E1]">
+                  <span className="text-sm text-[#515154] block">사용승인일</span>
+                  <strong className="text-[#1D1D1F]">{completionDate || "—"}</strong>
                 </div>
               </div>
             </PreviewEditableUnit>
@@ -459,7 +459,7 @@ export function ImPreviewPane({
               <span className="text-sm font-bold text-[#515154] bg-slate-100 px-2.5 py-0.5 rounded inline-block">
                 {secNo("04")} 입지 및 교통
               </span>
-              <p className="text-sm font-semibold text-slate-900 break-keep">
+              <p className="text-sm font-semibold text-[#1D1D1F] break-keep">
                 {address || "주소 미입력"}
               </p>
               {typeof lat === "number" && typeof lng === "number" && Number.isFinite(lat) && Number.isFinite(lng) && (
@@ -492,9 +492,9 @@ export function ImPreviewPane({
                 )}
               </div>
               <div className="grid grid-cols-2 gap-2 text-sm">
-                <div className="p-2.5 bg-[#FAF9F5] rounded-lg border border-slate-200/70">
-                  <span className="text-sm text-slate-500 block">대지면적</span>
-                  <strong className="text-slate-900">
+                <div className="p-2.5 bg-[#F8FAFC] rounded-md border border-[#CBD5E1]">
+                  <span className="text-sm text-[#515154] block">대지면적</span>
+                  <strong className="text-[#1D1D1F]">
                     {landAreaSqm
                       ? `${landAreaSqm}㎡ (약 ${Math.round(
                           m2ToPyeong(Number(String(landAreaSqm || "").replace(/,/g, "")))
@@ -502,9 +502,9 @@ export function ImPreviewPane({
                       : "—"}
                   </strong>
                 </div>
-                <div className="p-2.5 bg-[#FAF9F5] rounded-lg border border-slate-200/70">
-                  <span className="text-sm text-slate-500 block">용도지역</span>
-                  <strong className="text-slate-900 block break-keep">
+                <div className="p-2.5 bg-[#F8FAFC] rounded-md border border-[#CBD5E1]">
+                  <span className="text-sm text-[#515154] block">용도지역</span>
+                  <strong className="text-[#1D1D1F] block break-keep">
                     {zoning || "—"}
                   </strong>
                 </div>
@@ -512,7 +512,7 @@ export function ImPreviewPane({
               {cadastralImageUrl && (
                 <div className="pt-1">
                   {failedCadastralUrl === cadastralImageUrl ? (
-                    <div className="w-full rounded-lg border border-slate-200 bg-[#F8F5EB] px-3 py-4 text-center text-sm text-slate-500">
+                    <div className="w-full rounded-md border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-4 text-center text-sm text-[#515154]">
                       지적도 미리보기를 불러올 수 없습니다.
                     </div>
                   ) : (
@@ -692,13 +692,13 @@ export function ImPreviewPane({
                   {compRows.slice(0, 4).map((c, idx) => (
                     <div
                       key={idx}
-                      className="flex items-center justify-between gap-2 p-2 rounded-lg bg-[#FAF9F5] border border-slate-200"
+                      className="flex items-center justify-between gap-2 p-2 rounded-md bg-[#F8FAFC] border border-[#CBD5E1]"
                     >
                       <div className="min-w-0">
-                        <div className="font-bold text-slate-900 truncate">{c.location || "인근 사례"}</div>
-                        {c.note && <div className="text-slate-500 truncate">{c.note}</div>}
+                        <div className="font-bold text-[#1D1D1F] truncate">{c.location || "인근 사례"}</div>
+                        {c.note && <div className="text-[#515154] truncate">{c.note}</div>}
                       </div>
-                      <div className="font-extrabold text-[#1D4ED8] shrink-0">
+                      <div className="font-bold text-[#1D4ED8] shrink-0">
                         {c.price_eok ? `${c.price_eok}억` : ""}
                         {c.land_price_per_pyeong_manwon
                           ? ` · 평당 ${Number(c.land_price_per_pyeong_manwon).toLocaleString()}만`
@@ -785,10 +785,10 @@ export function ImPreviewPane({
             <button
               type="button"
               onClick={() => onChangeSlideFilter("all")}
-              className={`min-h-[44px] px-3.5 py-1.5 rounded-lg text-sm font-extrabold shrink-0 cursor-pointer ${
+              className={`min-h-[44px] px-3.5 py-1.5 rounded-md text-sm font-bold shrink-0 cursor-pointer ${
                 activeSlideFilter === "all"
-                  ? "bg-[#0F172A] text-white"
-                  : "bg-white text-slate-700 border border-slate-300"
+                  ? "bg-[#1E293B] text-white"
+                  : "bg-white text-[#334155] border border-[#CBD5E1]"
               }`}
             >
               전체 {basicImSlides.length}면

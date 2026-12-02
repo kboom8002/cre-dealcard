@@ -702,7 +702,13 @@ function buildSeedRecord(params: SeedSpec): StoredQuickImRecord {
         `| 건폐율 / 용적률 | ${bcrPct}% / ${farPct}% |`,
         `| 사용승인일 | ${params.completionDate} |`,
         ...(parkingSpaces > 0 || elevators > 0
-          ? [`| 주차 / 승강기 | 자주식 ${parkingSpaces}대 / 승용 ${elevators}대 |`]
+          ? [
+              parkingSpaces > 0 && elevators > 0
+                ? `| 주차 / 승강기 | 총 ${parkingSpaces}대 / 승용 ${elevators}대 |`
+                : parkingSpaces > 0
+                  ? `| 주차 | 총 ${parkingSpaces}대 |`
+                  : `| 승강기 | 승용 ${elevators}대 |`,
+            ]
           : []),
         ``,
         `- **핵심 입지**: ${params.points[0]}`,
@@ -780,7 +786,13 @@ function buildSeedRecord(params: SeedSpec): StoredQuickImRecord {
       markdown: [
         `- **명도 및 인도 조건**: ${params.handoverNote || '현 임대차 승계 또는 잔금 일정 협의 가능'}`,
         `- **공적장부 정합성**: 건축물대장 및 토지이용계획확인원 기준 면적·용도지역 정합 확인 완료`,
-        `- **시설 및 유지관리**: 내·외관 및 승강기·주차 설비 상태 양호`,
+        parkingSpaces > 0 && elevators > 0
+          ? `- **시설 및 실사 체크**: 주차 ${parkingSpaces}대 · 승강기 ${elevators}대 설비 확보 (현장 실사 시 작동·정기검사 이력 점검)`
+          : parkingSpaces > 0
+            ? `- **시설 및 실사 체크**: 주차 ${parkingSpaces}대 확보 (현장 실사 시 내·외관 및 주요 설비 상태 점검)`
+            : elevators > 0
+              ? `- **시설 및 실사 체크**: 승강기 ${elevators}대 확보 (현장 실사 시 내·외관 및 주요 설비 상태 점검)`
+              : `- **시설 및 실사 체크**: 현장 실사 시 내·외관 마감 및 전기·기계·소방 설비 관리 상태 점검 권장`,
       ].join('\n'),
     },
     {

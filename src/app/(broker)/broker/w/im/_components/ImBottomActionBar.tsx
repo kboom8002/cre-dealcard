@@ -62,11 +62,7 @@ export function ImBottomActionBar({
           disabled={isGenerating}
           aria-busy={isGenerating}
           onClick={onQuickGenerate}
-          className={`w-full min-h-[48px] md:min-h-[56px] px-3.5 md:px-4 py-2.5 text-white rounded-xl md:rounded-2xl font-extrabold text-base leading-snug break-keep text-center transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-xs disabled:opacity-50 ${
-            previewLifecycle === "published_dirty"
-              ? "bg-[#B45309] hover:bg-[#92400E]"
-              : "bg-[#1D4ED8] hover:bg-[#1E40AF]"
-          }`}
+          className="w-full min-h-[48px] md:min-h-[56px] px-3.5 md:px-4 py-2.5 text-white rounded-md font-bold text-base leading-snug break-keep text-center transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 bg-[#1D4ED8] hover:bg-[#1E40AF]"
         >
           <span>{generateButtonLabel}</span>
         </button>
@@ -77,10 +73,10 @@ export function ImBottomActionBar({
             data-testid="im-copy-share-link-btn"
             disabled={isProvisioningSheet || isGenerating}
             onClick={onCopyShareLink}
-            className={`w-full min-h-[44px] sm:min-h-[48px] xl:min-h-[44px] px-3 py-2 rounded-xl md:rounded-2xl xl:rounded-xl font-bold text-sm leading-tight break-keep text-center transition-colors flex items-center justify-center gap-1.5 cursor-pointer border ${
+            className={`w-full min-h-[44px] sm:min-h-[48px] xl:min-h-[44px] px-3 py-2 rounded-md font-bold text-sm leading-tight break-keep text-center transition-colors flex items-center justify-center gap-1.5 cursor-pointer border ${
               isShareLinkCopied
                 ? "bg-[#047857] text-white border-[#047857]"
-                : "bg-white text-[#1D1D1F] border-slate-300 hover:bg-slate-50"
+                : "bg-white text-[#1D1D1F] border-[#CBD5E1] hover:bg-[#F8FAFC]"
             }`}
           >
             <span>
@@ -106,7 +102,7 @@ export function ImBottomActionBar({
             previewLifecycle === "pre_generation"
           }
           onClick={onDownloadPptx}
-          className={`min-h-[44px] px-2 py-1.5 bg-white/88 text-[#3A3A3C] hover:text-[#1D1D1F] border border-slate-200/90 rounded-xl font-semibold text-sm leading-tight break-keep text-center hover:bg-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1 cursor-pointer ${
+          className={`min-h-[44px] px-2 py-1.5 bg-white text-[#334155] hover:text-[#1D1D1F] border border-[#CBD5E1] rounded-md font-semibold text-sm leading-tight break-keep text-center hover:bg-[#F8FAFC] disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1 cursor-pointer ${
             previewLifecycle === "pre_generation" ? "opacity-50" : ""
           }`}
         >
@@ -127,7 +123,7 @@ export function ImBottomActionBar({
             !onDownloadPdf
           }
           onClick={onDownloadPdf}
-          className={`min-h-[44px] px-2 py-1.5 bg-white/88 text-[#3A3A3C] hover:text-[#1D1D1F] border border-slate-200/90 rounded-xl font-semibold text-sm leading-tight break-keep text-center hover:bg-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1 cursor-pointer ${
+          className={`min-h-[44px] px-2 py-1.5 bg-white text-[#334155] hover:text-[#1D1D1F] border border-[#CBD5E1] rounded-md font-semibold text-sm leading-tight break-keep text-center hover:bg-[#F8FAFC] disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1 cursor-pointer ${
             previewLifecycle === "pre_generation" ? "opacity-50" : ""
           }`}
         >
@@ -142,7 +138,7 @@ export function ImBottomActionBar({
           disabled={isProvisioningSheet}
           aria-busy={isProvisioningSheet}
           onClick={onOpenStudio}
-          className="min-h-[44px] px-2 py-1.5 bg-white/88 text-[#3A3A3C] hover:text-[#1D1D1F] border border-slate-200/90 rounded-xl font-semibold text-sm leading-tight break-keep text-center hover:bg-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1 cursor-pointer"
+          className="min-h-[44px] px-2 py-1.5 bg-white text-[#334155] hover:text-[#1D1D1F] border border-[#CBD5E1] rounded-md font-semibold text-sm leading-tight break-keep text-center hover:bg-[#F8FAFC] disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1 cursor-pointer"
         >
           <span>
             {isProvisioningSheet ? "준비 중…" : "발표자료 꾸미기"}

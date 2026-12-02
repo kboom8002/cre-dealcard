@@ -23,6 +23,8 @@ export interface AxiosGlassIssueCardProps {
   index: number;
   tone: PostItTone;
   title: string;
+  subtitle?: string;
+  bullets?: readonly string[];
   brief: string;
   size?: AxiosGlassCardSize;
   channelEmoji?: string;
@@ -63,9 +65,11 @@ const TITLE_TEXT_SHADOW = "0 1px 0 rgba(255, 255, 255, 0.88)";
 const BRIEF_TEXT_SHADOW = "0 1px 0 rgba(255, 255, 255, 0.72)";
 
 export function AxiosGlassIssueCard({
-  index: _index,
+  index,
   tone,
   title,
+  subtitle,
+  bullets,
   brief,
   size = "viewer",
   channelEmoji,
@@ -86,10 +90,15 @@ export function AxiosGlassIssueCard({
   const s = SIZE_CLASS[size];
   const TitleTag = titleAs;
   const categoryText = channelLabel?.trim() || topic?.trim() || "";
+  const indexBadgeSuffix = Number.isFinite(index) ? ` ${String(index + 1).padStart(2, "0")}` : "";
   const cleanSource =
     source && source.trim() && source.trim() !== "AI 클러스터링 종합"
       ? source.trim()
       : "";
+  const cleanSubtitle = typeof subtitle === "string" ? subtitle.trim() : "";
+  const cleanBullets = Array.isArray(bullets)
+    ? bullets.map((b) => String(b ?? "").trim()).filter(Boolean).slice(0, 3)
+    : [];
 
   // Fact(1문장) → So What(2문장) 시각 위계 분리 (내부 라벨 노출 없이 한 문단 안에서 리듬 구분)
   const splitIdx = brief ? brief.search(/(?<=[다요죠음됨]\.)\s+/) : -1;
@@ -114,9 +123,9 @@ export function AxiosGlassIssueCard({
         color: meta.titleColor,
       }}
     >
-      {/* 프로스티드 글래스 패널 (그라데이션 테두리·오브 제거) */}
+      {/* 프로스티드 글래스 패널 */}
       <div
-        className={`relative rounded-[0.95rem] ${s.pad}`}
+        className={`relative backdrop-blur-xl rounded-[0.95rem] ${s.pad}`}
         style={{
           backgroundColor: "#FFFFFF",
         }}
@@ -141,7 +150,7 @@ export function AxiosGlassIssueCard({
                   }}
                 />
                 {channelEmoji && <span aria-hidden="true">{channelEmoji}</span>}
-                <span>{categoryText}</span>
+                <span>{`${categoryText}${indexBadgeSuffix}`}</span>
               </span>
             )}
           </div>
@@ -171,13 +180,42 @@ export function AxiosGlassIssueCard({
           {title}
         </TitleTag>
 
-        {/* AXIOS 부제형 상세 해설 — 96자(수치·근거 Fact + 행동 함의 So What) 예산 · 고대비 · 잘림 없음 */}
+        {/* 저널리즘 1줄 핵심 부제 ("비티의 인사이트 노트" 스타일 컬러 부제) */}
+        {cleanSubtitle && (
+          <p
+            data-testid="axios-postit-subtitle"
+            className="mt-1.5 break-keep [overflow-wrap:anywhere] tabular-nums text-sm font-bold leading-snug"
+            style={{
+              color: meta.metaColor,
+              wordBreak: "keep-all",
+            }}
+          >
+            {cleanSubtitle}
+          </p>
+        )}
+
+        {/* 수치·주체 중심 3줄 핵심 팩트 불릿 */}
+        {cleanBullets.length >= 2 && (
+          <ul
+            data-testid="axios-postit-bullets"
+            className="mt-2 space-y-1 border-l-2 pl-2.5 text-sm font-medium leading-[1.5] text-slate-700"
+            style={{ borderColor: meta.glassPillBorder }}
+          >
+            {cleanBullets.map((line, bIdx) => (
+              <li key={bIdx} className="break-keep [overflow-wrap:anywhere] tabular-nums">
+                {line}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {/* AXIOS 부제형 상세 해설 — 96자 예산 · 고대비 · 잘림 없음 */}
         {brief && (
           <p
             data-testid={briefTestId}
             data-axios-brief-lines="3"
             data-max-chars={AXIOS_BRIEF_MAX_CHARS}
-            className={`mt-2 break-keep [overflow-wrap:anywhere] tabular-nums font-medium text-slate-800 ${s.brief}`}
+            className={`${cleanBullets.length >= 2 ? "mt-2 pt-1.5 border-t border-slate-100" : "mt-2"} break-keep [overflow-wrap:anywhere] tabular-nums font-medium text-slate-800 ${s.brief}`}
             style={{
               color: meta.bodyColor,
               wordBreak: "keep-all",

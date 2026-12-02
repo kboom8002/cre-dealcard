@@ -1,0 +1,232 @@
+"use client";
+
+import React from "react";
+import { WORKBENCH_V4 } from "./tokens";
+
+export interface EditorSectionCardProps {
+  title?: React.ReactNode;
+  meta?: React.ReactNode;
+  headerAction?: React.ReactNode;
+  testId?: string;
+  "data-testid"?: string;
+  id?: string;
+  ariaLabel?: string;
+  memoMode?: "capture" | "paired";
+  className?: string;
+  bodyClassName?: string;
+  children: React.ReactNode;
+}
+
+export function EditorSectionCard({
+  title,
+  meta,
+  headerAction,
+  testId,
+  "data-testid": dataTestId,
+  id,
+  ariaLabel,
+  memoMode,
+  className = "",
+  bodyClassName = "p-4 space-y-3.5",
+  children,
+}: EditorSectionCardProps) {
+  return (
+    <section
+      id={id}
+      data-testid={dataTestId ?? testId}
+      data-memo-mode={memoMode}
+      aria-label={ariaLabel}
+      className={`${WORKBENCH_V4.sectionCard} ${className}`}
+    >
+      {(title || meta || headerAction) && (
+        <div className={WORKBENCH_V4.sectionHeader}>
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            {title && (
+              <h3 className={WORKBENCH_V4.sectionTitle}>{title}</h3>
+            )}
+            {meta && <span className={WORKBENCH_V4.fieldHint}>{meta}</span>}
+          </div>
+          {headerAction && (
+            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+              {headerAction}
+            </div>
+          )}
+        </div>
+      )}
+      <div className={bodyClassName}>{children}</div>
+    </section>
+  );
+}
+
+export interface FieldGroupWellProps {
+  label?: React.ReactNode;
+  htmlFor?: string;
+  meta?: React.ReactNode;
+  headerAction?: React.ReactNode;
+  testId?: string;
+  "data-testid"?: string;
+  id?: string;
+  className?: string;
+  children: React.ReactNode;
+}
+
+export function FieldGroupWell({
+  label,
+  htmlFor,
+  meta,
+  headerAction,
+  testId,
+  "data-testid": dataTestId,
+  id,
+  className = "",
+  children,
+}: FieldGroupWellProps) {
+  return (
+    <div
+      id={id}
+      data-testid={dataTestId ?? testId}
+      className={`${WORKBENCH_V4.fieldGroup} ${className}`}
+    >
+      {(label || meta || headerAction) && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            {label &&
+              (htmlFor ? (
+                <label htmlFor={htmlFor} className={WORKBENCH_V4.fieldLabel}>
+                  {label}
+                </label>
+              ) : (
+                <span className={WORKBENCH_V4.fieldLabel}>{label}</span>
+              ))}
+            {meta && <span className={WORKBENCH_V4.fieldHint}>{meta}</span>}
+          </div>
+          {headerAction && (
+            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+              {headerAction}
+            </div>
+          )}
+        </div>
+      )}
+      {children}
+    </div>
+  );
+}
+
+export interface GenerativeActionButtonProps {
+  children: React.ReactNode;
+  icon?: React.ReactNode;
+  busy?: boolean;
+  busyLabel?: string;
+  disabled?: boolean;
+  testId?: string;
+  "data-testid"?: string;
+  ariaLabel?: string;
+  title?: string;
+  size?: "md" | "lg";
+  onClick?: (e: React.MouseEvent<HTMLButtonElement>) => void;
+  onMouseDown?: (e: React.MouseEvent<HTMLButtonElement>) => void;
+  className?: string;
+}
+
+export function GenerativeActionButton({
+  children,
+  icon,
+  busy = false,
+  busyLabel,
+  disabled = false,
+  testId,
+  "data-testid": dataTestId,
+  ariaLabel,
+  title,
+  size = "md",
+  onClick,
+  onMouseDown,
+  className = "",
+}: GenerativeActionButtonProps) {
+  const sizeClass =
+    size === "lg" ? "min-h-[48px] px-4 py-2.5 text-base" : "min-h-[44px] px-3.5 py-2 text-sm";
+  return (
+    <button
+      type="button"
+      data-testid={dataTestId ?? testId}
+      aria-label={ariaLabel}
+      aria-busy={busy}
+      title={title}
+      disabled={disabled || busy}
+      onMouseDown={onMouseDown}
+      onClick={onClick}
+      className={`inline-flex items-center justify-center gap-1.5 rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] disabled:opacity-45 disabled:cursor-not-allowed text-white font-bold shadow-2xs transition-colors cursor-pointer whitespace-nowrap shrink-0 ${sizeClass} ${className}`}
+    >
+      {icon}
+      <span>{busy && busyLabel ? busyLabel : children}</span>
+    </button>
+  );
+}
+
+export interface WorkspaceStepTab {
+  key: string;
+  label: string;
+  srLabel?: string;
+  id?: string;
+  testId?: string;
+  controlsId?: string;
+  done?: boolean;
+}
+
+export interface WorkspaceStepBarProps {
+  tabs: readonly WorkspaceStepTab[];
+  activeKey: string;
+  onSelect: (key: string) => void;
+  ariaLabel: string;
+  testId?: string;
+  "data-testid"?: string;
+  className?: string;
+}
+
+export function WorkspaceStepBar({
+  tabs,
+  activeKey,
+  onSelect,
+  ariaLabel,
+  testId,
+  "data-testid": dataTestId,
+  className = "",
+}: WorkspaceStepBarProps) {
+  return (
+    <div
+      role="tablist"
+      aria-label={ariaLabel}
+      data-testid={dataTestId ?? testId}
+      className={`grid w-full grid-cols-2 sm:grid-cols-4 gap-1 rounded-lg border border-[#CBD5E1] bg-slate-200/75 p-1 ${className}`}
+    >
+      {tabs.map((tab) => {
+        const active = tab.key === activeKey;
+        return (
+          <button
+            key={tab.key}
+            type="button"
+            role="tab"
+            id={tab.id}
+            aria-selected={active}
+            aria-controls={tab.controlsId}
+            data-testid={tab.testId}
+            onClick={() => onSelect(tab.key)}
+            className={`min-h-[44px] rounded-md px-2.5 py-1.5 text-sm font-bold whitespace-nowrap transition-colors flex items-center justify-center gap-1 cursor-pointer ${
+              active
+                ? "bg-white text-[#0F172A] shadow-2xs border border-[#CBD5E1]"
+                : "text-[#475569] hover:text-[#0F172A] hover:bg-white/60 border border-transparent"
+            }`}
+          >
+            <span className="truncate">{tab.label}</span>
+            {tab.srLabel ? <span className="sr-only">{tab.srLabel}</span> : null}
+            {tab.done && (
+              <span className="text-[#047857] shrink-0" aria-label="완료">
+                ✓
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

@@ -415,12 +415,16 @@ async function tryRefineWithSotaLlm(params: {
     currentText.trim() ? currentText.trim() : '(초안 없음 — 본건 SSOT 제원을 바탕으로 신규 작성)',
   ].join('\n');
 
-  const numberAllowlistContext = [
+  const rawAllowlistContext = [
     JSON.stringify(overrides),
     JSON.stringify(buildingContext),
     currentText,
     '1 2 3 10 100',
   ].join('\n');
+  const { normalizeTerminology } = await import(
+    '@/domain/building/mobile-im/terminology-normalizer'
+  );
+  const numberAllowlistContext = `${rawAllowlistContext}\n${normalizeTerminology(rawAllowlistContext).text}`;
 
   let repairFeedback = '';
   for (let attempt = 1; attempt <= 2; attempt++) {
@@ -472,8 +476,9 @@ async function tryRefineWithSotaLlm(params: {
         }),
       );
       if (!polished) return null;
-      // 2차 시도 후에도 미근거 숫자가 남아 있으면 안전하게 결정론적 폴백으로 이관
-      if (findNumbersNotInContext(polished, numberAllowlistContext).length > 0) {
+      // 2차 시도 후에도 미근거 숫자가 남아 있으면(평→㎡ 자동 변환 제외) 안전하게 결정론적 폴백으로 이관
+      const strippedSqmPolished = polished.replace(/\(약\s*[\d,.]+\s*㎡\)/g, '');
+      if (findNumbersNotInContext(strippedSqmPolished, numberAllowlistContext).length > 0) {
         return null;
       }
       return polished;

@@ -7,6 +7,7 @@ import {
 } from "@/lib/deal-card/card4-schema";
 import { resolveCanonicalDealSummary } from "@/lib/deal-card/canonical-summary";
 import {
+  extractAddressQueryFromMemo,
   extractMemoStructuredFacts,
   parseMemoIntoCard4,
   type UnconvertedMemoItem,
@@ -410,10 +411,11 @@ export async function runHybridMemoGenerationApi(
 ): Promise<Card4Data> {
   const slotMapped = parseMemoIntoCard4(rawMemoText, baseCard4);
   const structuredFacts = extractMemoStructuredFacts(rawMemoText);
+  const detectedAddressQuery = extractAddressQueryFromMemo(rawMemoText);
 
   try {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 12000);
+    const timeoutId = setTimeout(() => controller.abort(), 14000);
     const res = await fetch("/api/broker/deal-card/ai-copy", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -427,6 +429,7 @@ export async function runHybridMemoGenerationApi(
         priceBand: slotMapped.priceBand,
         currentHeadline: slotMapped.headline || "",
         currentPoints: slotMapped.points,
+        ...(detectedAddressQuery ? { privateAddressQuery: detectedAddressQuery } : {}),
         facts: structuredFacts,
       }),
     });
@@ -435,10 +438,38 @@ export async function runHybridMemoGenerationApi(
     if (res.ok) {
       const aiJson = await res.json().catch(() => null);
       if (aiJson?.ok && aiJson?.result) {
+        const enrichedMeta = aiJson.enrichedMeta as
+          | {
+              matched?: boolean;
+              regionDongLabel?: string;
+              mainUseLabel?: string;
+              landPyeong?: number;
+              gfaPyeong?: number;
+            }
+          | undefined;
+
+        const resolvedRegion =
+          slotMapped.region && slotMapped.region !== "서울 핵심 권역"
+            ? slotMapped.region
+            : enrichedMeta?.regionDongLabel || slotMapped.region;
+        const resolvedUse =
+          slotMapped.use || enrichedMeta?.mainUseLabel || "근린생활시설";
+        const resolvedGfaPyung = slotMapped.gfaPyung ?? enrichedMeta?.gfaPyeong;
+        const resolvedLandPyung = slotMapped.landAreaPyung ?? enrichedMeta?.landPyeong;
+        const resolvedArea =
+          slotMapped.area ||
+          (slotMapped.posture === "value_add" && resolvedLandPyung
+            ? `토지면적 ${Math.round(resolvedLandPyung)}평`
+            : resolvedGfaPyung
+              ? `연면적 ${Math.round(resolvedGfaPyung)}평`
+              : resolvedLandPyung
+                ? `토지면적 ${Math.round(resolvedLandPyung)}평`
+                : slotMapped.area);
+
         const factContext = [
-          slotMapped.region,
-          slotMapped.use,
-          slotMapped.area,
+          resolvedRegion,
+          resolvedUse,
+          resolvedArea,
           slotMapped.priceBand,
           structuredFacts.yieldPct ? `수익률 ${structuredFacts.yieldPct}%` : "",
           structuredFacts.memoSummary,
@@ -493,8 +524,8 @@ export async function runHybridMemoGenerationApi(
             ).cleaned;
             const maskedH = cleanBlindPoints([groundedH])[0] || "";
             const noChipH = stripChipRepetition(maskedH, {
-              region: slotMapped.region,
-              use: slotMapped.use,
+              region: resolvedRegion,
+              use: resolvedUse,
             });
             const repairedH = repairDealCardLine(noChipH);
             if (isCompleteDealCardLine(repairedH)) {
@@ -505,6 +536,11 @@ export async function runHybridMemoGenerationApi(
 
         return {
           ...slotMapped,
+          region: resolvedRegion,
+          use: resolvedUse,
+          ...(resolvedArea !== undefined ? { area: resolvedArea } : {}),
+          ...(resolvedGfaPyung !== undefined ? { gfaPyung: resolvedGfaPyung } : {}),
+          ...(resolvedLandPyung !== undefined ? { landAreaPyung: resolvedLandPyung } : {}),
           headline:
             nextHeadline ||
             deriveDealCardHeadline({

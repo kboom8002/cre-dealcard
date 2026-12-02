@@ -159,7 +159,7 @@ export function AiCommentRecommendButton({
       disabled={loading}
       aria-busy={loading}
       aria-label={ariaLabel ?? label}
-      className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2 text-sm font-extrabold text-blue-900 transition hover:bg-blue-100 disabled:opacity-60"
+      className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] px-3.5 py-2 text-sm font-bold text-white transition disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap"
     >
       {loading ? (
         <>
@@ -168,7 +168,7 @@ export function AiCommentRecommendButton({
         </>
       ) : (
         <>
-          <Sparkles className="h-4 w-4 text-blue-700" aria-hidden="true" />
+          <Sparkles className="h-4 w-4 text-white/90" aria-hidden="true" />
           <span>{label}</span>
         </>
       )}

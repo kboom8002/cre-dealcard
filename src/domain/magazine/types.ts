@@ -297,12 +297,16 @@ export type EditionContentKind = 'weekly' | 'special' | 'daily' | 'monthly';
 
 export type PostItTone = 'amber' | 'sky' | 'mint' | 'lavender' | 'peach';
 
-/** AXIOS형 단위 이슈 (와이드 포스트잇 메모 카드 1건) */
+/** AXIOS형 단위 이슈 (와이드 포스트잇 메모 카드 1건 — 저널리즘 단일 이벤트 표준) */
 export interface AxiosUnitIssue {
   id: string;
-  /** 이슈 제목 1줄 (큰 폰트, 한 줄 표시) */
+  /** 이슈 주제목 (대조·인과형 저널리즘 2줄 권장 헤드라인, 44자 이내) */
   title: string;
-  /** 클러스터링 AI 재구성 요약 브리프 (2~4문장) */
+  /** 핵심 변화 1줄 부제 (12~32자, 예: "기준금리 3.25%, 올해 세 번째 인상") */
+  subtitle?: string;
+  /** 주체·수치 중심 핵심 팩트 불릿 (최대 3줄, 각 줄 설교·훈계 문구 금지) */
+  bullets?: string[];
+  /** 하위 호환 및 상세 해설 브리프 (완결 평서문, 96자 이내) */
   brief: string;
   /** 와이드 포스트잇 박스 배경 색상 톤 */
   memoTone: PostItTone;

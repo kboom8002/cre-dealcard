@@ -36,6 +36,8 @@ export const dealCardAiCopyRequestSchema = z.object({
   currentPoints: z.array(z.string().trim().max(120)).max(5).optional().default([]),
   avoidPoints: z.array(z.string().trim().max(100)).max(12).optional().default([]),
   candidateCount: z.number().int().min(3).max(8).optional().default(6),
+  /** 중개인 전용 비공개 지번/도로명 조회 문자열 — 공공데이터 보강에만 사용되며 고객 공개 카드에 저장되지 않음 */
+  privateAddressQuery: z.string().trim().max(200).optional(),
   facts: z
     .object({
       yieldPct: z.number().positive().optional(),
@@ -45,8 +47,13 @@ export const dealCardAiCopyRequestSchema = z.object({
       roadContact: z.string().trim().max(300).optional(),
       roadWidthMeters: z.number().positive().optional(),
       subwayWalkMinutes: z.number().int().positive().optional(),
+      stationCountNearby: z.number().int().positive().optional(),
       floorsLabel: z.string().trim().max(300).optional(),
       zoning: z.string().trim().max(300).optional(),
+      landPyeong: z.number().positive().optional(),
+      gfaPyeong: z.number().positive().optional(),
+      landShape: z.string().trim().max(120).optional(),
+      officialLandCoveragePct: z.number().positive().optional(),
       parkingCount: z.number().int().positive().optional(),
       parkingType: z.enum(['자주식', '기계식']).optional(),
       hasElevator: z.boolean().optional(),
@@ -83,6 +90,14 @@ export interface DealCardAiCopyResponse {
     headline?: string;
     points?: [string, string, string];
     pointCandidates?: DealCardPointCandidate[];
+  };
+  enrichedMeta?: {
+    matched: boolean;
+    sourceBadges: string[];
+    regionDongLabel?: string;
+    mainUseLabel?: string;
+    landPyeong?: number;
+    gfaPyeong?: number;
   };
   warnings?: string[];
   /** 'llm' = AI 생성 + 결정적 교정, 'fallback' = AI 실패 시 입력 기반 결정적 문구 */

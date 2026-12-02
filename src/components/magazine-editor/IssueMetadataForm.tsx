@@ -179,261 +179,268 @@ export function IssueMetadataForm({
     <section
       data-testid="issue-metadata-form"
       aria-label="뉴스레터 표지 기본 정보"
-      className="rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-2xs space-y-5"
+      className="rounded-[10px] border border-[#CBD5E1] bg-white overflow-hidden text-[#1D1D1F]"
     >
-      {/* 1. 표지 제목 (최상단 배치 — 첫 화면에서 스크롤 없이 즉시 입력) */}
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <label
-            htmlFor="newsletter-headline-input"
-            className="flex items-center gap-2 text-base font-extrabold text-slate-900"
-          >
-            <FileText className="h-5 w-5 text-blue-700" aria-hidden="true" />
-            <span>표지 제목</span>
-          </label>
-          <span
-            data-testid="auto-issue-badge"
-            className="rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-sm font-bold text-[#3A3A3C]"
-          >
-            {cadence === "monthly"
-              ? `${autoMeta.yearMonthLabel} · 제${autoMeta.issueNumber}호`
-              : `${cadenceMeta.yearMonthLabel} · ${cadenceMeta.rangeLabel}`}
-          </span>
-        </div>
-        <div className="relative">
-          <input
-            id="newsletter-headline-input"
-            type="text"
-            value={headline}
-            onChange={(e) => onChangeHeadline(formatSingleLineTitle(e.target.value, 50))}
-            placeholder="예: 금리 인하 기대감 속 강남 중소형 빌딩 매수 흐름"
-            className="w-full min-h-[48px] whitespace-nowrap overflow-hidden text-ellipsis rounded-xl border border-slate-300 bg-white pl-4 pr-12 py-3 text-base font-bold text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-          />
-          {headline.length > 0 && (
-            <button
-              type="button"
-              data-testid="clear-headline-btn"
-              aria-label="입력 지우기"
-              title="입력 지우기"
-              onClick={() => onChangeHeadline("")}
-              className="absolute right-1 top-1/2 -translate-y-1/2 z-10 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
-            >
-              <span aria-hidden="true" className="text-lg font-bold leading-none">
-                ×
-              </span>
-            </button>
-          )}
-        </div>
-        {headlineTooLong && (
-          <p
-            role="status"
-            data-testid="headline-length-hint"
-            className="text-sm font-bold text-amber-800"
-          >
-            제목이 길어요 – 45자 이내로 줄이면 모바일에서 한눈에 들어옵니다
-          </p>
-        )}
-
-        {/* 자주 활용되는 제목 (중개인명 + 제목명) 1-Click 추천 선택 */}
-        <div
-          data-testid="newsletter-title-presets"
-          className="pt-1.5 space-y-2"
+      <div className="bg-[#F8FAFC] border-b border-[#E2E8F0] px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+        <label
+          htmlFor="newsletter-headline-input"
+          className="flex items-center gap-2 text-base font-bold text-[#1D1D1F]"
         >
-          <p className="text-sm font-bold text-slate-600">
-            추천 제목
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {titlePresets.map((preset, idx) => {
-              const selected = headline.trim() === preset;
-              return (
-                <button
-                  key={preset}
-                  type="button"
-                  data-testid={`title-preset-chip-${idx}`}
-                  onClick={() => onChangeHeadline(formatSingleLineTitle(preset, 50))}
-                  className={`min-h-[44px] rounded-xl border px-3 py-2 text-left text-sm font-bold transition-colors cursor-pointer ${
-                    selected
-                      ? "border-blue-600 bg-blue-50 text-blue-900"
-                      : "border-slate-300 bg-slate-50 text-slate-800 hover:bg-slate-100"
-                  }`}
-                >
-                  {preset}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+          <FileText className="h-4 w-4 text-[#1D4ED8]" aria-hidden="true" />
+          <span>표지 제목</span>
+        </label>
+        <span
+          data-testid="auto-issue-badge"
+          className="rounded border border-[#CBD5E1] bg-white px-2.5 py-0.5 text-sm font-bold text-[#334155]"
+        >
+          {cadence === "monthly"
+            ? `${autoMeta.yearMonthLabel} · 제${autoMeta.issueNumber}호`
+            : `${cadenceMeta.yearMonthLabel} · ${cadenceMeta.rangeLabel}`}
+        </span>
       </div>
 
-      {/* 3. 발행 호수 · 날짜 설정 (발행 주기 일간/주간/월간은 1열 1곳 SSOT) */}
-      <div className="space-y-3 pt-3 border-t border-slate-100">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <Calendar className="h-5 w-5 text-[#1D4ED8] shrink-0" aria-hidden="true" />
-            <span className="text-sm font-extrabold text-[#1D1D1F]">
-              발행 호수:{" "}
-              <span className="text-[#1D4ED8]">
-                {NEWSLETTER_CADENCE_META[cadence].label} ·{" "}
-                {cadence === "monthly" ? autoMeta.yearMonthLabel : cadenceMeta.yearMonthLabel}
-              </span>
-            </span>
-          </div>
-          <button
-            type="button"
-            id="newsletter-issue-schedule-toggle"
-            data-testid="toggle-issue-schedule-btn"
-            aria-expanded={isScheduleOpen}
-            onClick={() => setIsScheduleOpen((prev) => !prev)}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm font-bold text-[#1D1D1F] hover:bg-slate-100 transition cursor-pointer shrink-0"
-          >
-            <span>{isScheduleOpen ? "날짜 접기 ▴" : "날짜 변경 ▾"}</span>
-          </button>
-        </div>
-
-        <div className={isScheduleOpen ? "space-y-3 pt-1" : "hidden"}>
-          {cadence === "monthly" ? (
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label
-                  htmlFor="newsletter-issue-year"
-                  className="block text-sm font-bold text-slate-700 mb-1"
-                >
-                  발행 연도
-                </label>
-                <select
-                  id="newsletter-issue-year"
-                  value={autoMeta.year}
-                  onChange={(e) => handleYearChange(Number(e.target.value))}
-                  className="w-full min-h-[48px] rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base font-bold text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                >
-                  {YEAR_OPTIONS.map((y) => (
-                    <option key={y} value={y}>
-                      {y}년
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="newsletter-issue-month"
-                  className="block text-sm font-bold text-slate-700 mb-1"
-                >
-                  발행 월
-                </label>
-                <select
-                  id="newsletter-issue-month"
-                  value={autoMeta.month}
-                  onChange={(e) => handleMonthChange(Number(e.target.value))}
-                  className="w-full min-h-[48px] rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base font-bold text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                >
-                  {MONTH_OPTIONS.map((m) => (
-                    <option key={m} value={m}>
-                      {m}월
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-          ) : (
-            <div>
-              <label
-                htmlFor="newsletter-issue-date"
-                className="block text-sm font-bold text-slate-700 mb-1"
-              >
-                {cadence === "weekly" ? "발행 주 선택 (그 주의 아무 날짜나 고르세요)" : "발행일 선택"}
-              </label>
-              <input
-                id="newsletter-issue-date"
-                data-testid="newsletter-issue-date"
-                type="date"
-                value={cadenceMeta.cadence === "weekly" ? (issueDate ?? cadenceMeta.dateStr) : cadenceMeta.dateStr}
-                onChange={(e) => onChangeIssueDate?.(e.target.value)}
-                className="w-full min-h-[48px] rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base font-bold text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-              />
-              {cadence === "weekly" && (
-                <p className="mt-1 text-sm font-medium text-slate-600">
-                  {cadenceMeta.rangeLabel} (월~일) 한 주 소식을 담습니다.
-                </p>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* 4. 시장 분위기 배지 선택 (선택 사항 — 접기/펼치기, 내부 DOM 항상 유지) */}
-      {onChangeMarketTemp && (
-        <div className="space-y-2.5 pt-1 border-t border-slate-100">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <button
-              type="button"
-              data-testid="toggle-market-temp-btn"
-              aria-expanded={isMoodOpen}
-              onClick={() => setIsMoodOpen((prev) => !prev)}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm font-extrabold text-slate-800 hover:bg-slate-100 transition cursor-pointer"
-            >
-              <span>
-                {marketTemp
-                  ? `표지 분위기 · ${marketTemp}`
-                  : "표지 분위기 (선택)"}
-              </span>
-              <span aria-hidden="true">{isMoodOpen ? "▴" : "▾"}</span>
-            </button>
-            {marketTemp && (
+      <div className="p-4 space-y-3.5">
+        {/* 1. 표지 제목 */}
+        <div className="rounded-lg bg-[#F8FAFC] border border-[#CBD5E1] p-3.5 space-y-2.5">
+          <div className="relative">
+            <input
+              id="newsletter-headline-input"
+              type="text"
+              data-v4-input="true"
+              value={headline}
+              onChange={(e) => onChangeHeadline(formatSingleLineTitle(e.target.value, 50))}
+              placeholder="예: 금리 인하 기대감 속 강남 중소형 빌딩 매수 흐름"
+              className="w-full min-h-[48px] whitespace-nowrap overflow-hidden text-ellipsis rounded-md border border-[#94A3B8] bg-white pl-3.5 pr-12 py-2.5 text-[17px] font-bold text-[#1D1D1F] placeholder:text-slate-400 focus:border-[#1D4ED8] focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/15"
+            />
+            {headline.length > 0 && (
               <button
                 type="button"
-                onClick={() => onChangeMarketTemp(null)}
-                className="min-h-[44px] rounded-xl px-3 text-sm font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                data-testid="clear-headline-btn"
+                aria-label="입력 지우기"
+                title="입력 지우기"
+                onClick={() => onChangeHeadline("")}
+                className="absolute right-1 top-1/2 -translate-y-1/2 z-10 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md text-[#515154] hover:bg-slate-100 hover:text-[#1D1D1F] cursor-pointer"
               >
-                선택 해제
+                <span aria-hidden="true" className="text-lg font-bold leading-none">
+                  ×
+                </span>
               </button>
             )}
           </div>
-          <label
-            htmlFor="newsletter-show-market-temp-badge"
-            data-testid="show-market-temp-badge-label"
-            className="inline-flex min-h-[44px] items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2 text-sm font-bold text-slate-800 cursor-pointer select-none hover:bg-slate-100"
-          >
-            <input
-              id="newsletter-show-market-temp-badge"
-              data-testid="show-market-temp-badge-checkbox"
-              type="checkbox"
-              checked={Boolean(showMarketTempBadge)}
-              onChange={(e) => onChangeShowMarketTempBadge?.(e.target.checked)}
-              className="h-4 w-4 rounded border-slate-400 accent-blue-600"
-            />
-            <span>표지에 시장 분위기 배지 표시</span>
-          </label>
-          <div className={isMoodOpen ? "pt-1" : "hidden"}>
-            <div
-              role="group"
-              aria-label="이번 달 시장 분위기 선택"
-              className="grid grid-cols-2 sm:grid-cols-5 gap-2"
+          {headlineTooLong && (
+            <p
+              role="status"
+              data-testid="headline-length-hint"
+              className="text-sm font-bold text-[#92400E]"
             >
-              {MARKET_TEMP_LIST.map((temp) => {
-                const cfg = MARKET_TEMP_CONFIG[temp];
-                const isSelected = marketTemp === temp;
+              제목이 길어요 – 45자 이내로 줄이면 모바일에서 한눈에 들어옵니다
+            </p>
+          )}
+
+          {/* 자주 활용되는 제목 1-Click 추천 선택 */}
+          <div
+            data-testid="newsletter-title-presets"
+            className="pt-1 space-y-1.5"
+          >
+            <p className="text-sm font-bold text-[#334155]">
+              추천 제목
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {titlePresets.map((preset, idx) => {
+                const selected = headline.trim() === preset;
                 return (
                   <button
-                    key={temp}
+                    key={preset}
                     type="button"
-                    aria-pressed={isSelected}
-                    onClick={() => onChangeMarketTemp(isSelected ? null : temp)}
-                    className={`min-h-[48px] rounded-xl border px-3 py-2 text-sm font-extrabold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                      isSelected
-                        ? "border-blue-600 bg-blue-50 text-blue-950 shadow-2xs"
-                        : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                    data-testid={`title-preset-chip-${idx}`}
+                    onClick={() => onChangeHeadline(formatSingleLineTitle(preset, 50))}
+                    className={`min-h-[44px] rounded-md border px-3 py-1.5 text-left text-sm font-bold transition-colors cursor-pointer ${
+                      selected
+                        ? "border-[#1E293B] bg-[#1E293B] text-white"
+                        : "border-[#CBD5E1] bg-white text-[#1D1D1F] hover:bg-[#F1F5F9]"
                     }`}
                   >
-                    <span aria-hidden="true">{cfg.emoji}</span>
-                    <span>{temp}</span>
+                    {preset}
                   </button>
                 );
               })}
             </div>
           </div>
         </div>
-      )}
+
+        {/* 2. 발행 호수 · 날짜 설정 */}
+        <div className="rounded-lg bg-[#F8FAFC] border border-[#CBD5E1] p-3.5 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <Calendar className="h-4 w-4 text-[#1D4ED8] shrink-0" aria-hidden="true" />
+              <span className="text-sm font-bold text-[#1D1D1F]">
+                발행 호수:{" "}
+                <span className="text-[#1D4ED8]">
+                  {NEWSLETTER_CADENCE_META[cadence].label} ·{" "}
+                  {cadence === "monthly" ? autoMeta.yearMonthLabel : cadenceMeta.yearMonthLabel}
+                </span>
+              </span>
+            </div>
+            <button
+              type="button"
+              id="newsletter-issue-schedule-toggle"
+              data-testid="toggle-issue-schedule-btn"
+              aria-expanded={isScheduleOpen}
+              onClick={() => setIsScheduleOpen((prev) => !prev)}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 text-sm font-bold text-[#334155] hover:bg-[#F1F5F9] transition cursor-pointer shrink-0"
+            >
+              <span>{isScheduleOpen ? "날짜 접기 ▴" : "날짜 변경 ▾"}</span>
+            </button>
+          </div>
+
+          <div className={isScheduleOpen ? "space-y-3 pt-1" : "hidden"}>
+            {cadence === "monthly" ? (
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label
+                    htmlFor="newsletter-issue-year"
+                    className="block text-sm font-bold text-[#334155] mb-1"
+                  >
+                    발행 연도
+                  </label>
+                  <select
+                    id="newsletter-issue-year"
+                    data-v4-input="true"
+                    value={autoMeta.year}
+                    onChange={(e) => handleYearChange(Number(e.target.value))}
+                    className="w-full min-h-[48px] rounded-md border border-[#94A3B8] bg-white px-3 py-2 text-base font-bold text-[#1D1D1F] focus:border-[#1D4ED8] focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/15"
+                  >
+                    {YEAR_OPTIONS.map((y) => (
+                      <option key={y} value={y}>
+                        {y}년
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="newsletter-issue-month"
+                    className="block text-sm font-bold text-[#334155] mb-1"
+                  >
+                    발행 월
+                  </label>
+                  <select
+                    id="newsletter-issue-month"
+                    data-v4-input="true"
+                    value={autoMeta.month}
+                    onChange={(e) => handleMonthChange(Number(e.target.value))}
+                    className="w-full min-h-[48px] rounded-md border border-[#94A3B8] bg-white px-3 py-2 text-base font-bold text-[#1D1D1F] focus:border-[#1D4ED8] focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/15"
+                  >
+                    {MONTH_OPTIONS.map((m) => (
+                      <option key={m} value={m}>
+                        {m}월
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            ) : (
+              <div>
+                <label
+                  htmlFor="newsletter-issue-date"
+                  className="block text-sm font-bold text-[#334155] mb-1"
+                >
+                  {cadence === "weekly" ? "발행 주 선택 (그 주의 아무 날짜나 고르세요)" : "발행일 선택"}
+                </label>
+                <input
+                  id="newsletter-issue-date"
+                  data-testid="newsletter-issue-date"
+                  data-v4-input="true"
+                  type="date"
+                  value={cadenceMeta.cadence === "weekly" ? (issueDate ?? cadenceMeta.dateStr) : cadenceMeta.dateStr}
+                  onChange={(e) => onChangeIssueDate?.(e.target.value)}
+                  className="w-full min-h-[48px] rounded-md border border-[#94A3B8] bg-white px-3 py-2 text-base font-bold text-[#1D1D1F] focus:border-[#1D4ED8] focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/15"
+                />
+                {cadence === "weekly" && (
+                  <p className="mt-1 text-sm font-medium text-[#515154]">
+                    {cadenceMeta.rangeLabel} (월~일) 한 주 소식을 담습니다.
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* 3. 시장 분위기 배지 선택 */}
+        {onChangeMarketTemp && (
+          <div className="rounded-lg bg-[#F8FAFC] border border-[#CBD5E1] p-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                data-testid="toggle-market-temp-btn"
+                aria-expanded={isMoodOpen}
+                onClick={() => setIsMoodOpen((prev) => !prev)}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 text-sm font-bold text-[#334155] hover:bg-[#F1F5F9] transition cursor-pointer"
+              >
+                <span>
+                  {marketTemp
+                    ? `표지 분위기 · ${marketTemp}`
+                    : "표지 분위기 (선택)"}
+                </span>
+                <span aria-hidden="true">{isMoodOpen ? "▴" : "▾"}</span>
+              </button>
+              {marketTemp && (
+                <button
+                  type="button"
+                  onClick={() => onChangeMarketTemp(null)}
+                  className="min-h-[44px] rounded-md px-3 text-sm font-bold text-[#515154] hover:bg-white cursor-pointer"
+                >
+                  선택 해제
+                </button>
+              )}
+            </div>
+            <label
+              htmlFor="newsletter-show-market-temp-badge"
+              data-testid="show-market-temp-badge-label"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 text-sm font-bold text-[#334155] cursor-pointer select-none hover:bg-[#F1F5F9]"
+            >
+              <input
+                id="newsletter-show-market-temp-badge"
+                data-testid="show-market-temp-badge-checkbox"
+                type="checkbox"
+                checked={Boolean(showMarketTempBadge)}
+                onChange={(e) => onChangeShowMarketTempBadge?.(e.target.checked)}
+                className="h-4 w-4 rounded border-[#94A3B8] accent-[#1D4ED8]"
+              />
+              <span>표지에 시장 분위기 배지 표시</span>
+            </label>
+            <div className={isMoodOpen ? "pt-1" : "hidden"}>
+              <div
+                role="group"
+                aria-label="이번 달 시장 분위기 선택"
+                className="grid grid-cols-2 sm:grid-cols-5 gap-2"
+              >
+                {MARKET_TEMP_LIST.map((temp) => {
+                  const cfg = MARKET_TEMP_CONFIG[temp];
+                  const isSelected = marketTemp === temp;
+                  return (
+                    <button
+                      key={temp}
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() => onChangeMarketTemp(isSelected ? null : temp)}
+                      className={`min-h-[44px] rounded-md border px-3 py-2 text-sm font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                        isSelected
+                          ? "border-[#1E293B] bg-[#1E293B] text-white"
+                          : "border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F1F5F9]"
+                      }`}
+                    >
+                      <span aria-hidden="true">{cfg.emoji}</span>
+                      <span>{temp}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
     </section>
   );
 }

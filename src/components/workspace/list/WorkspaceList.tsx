@@ -49,22 +49,22 @@ export function WorkspaceListPanel({
         className={
           hideControls
             ? "hidden"
-            : "lg:sticky lg:top-0 z-10 mb-1.5 space-y-2 border-b border-slate-200/90 bg-white px-3.5 pb-2.5 pt-2.5 shadow-[0_6px_12px_-10px_rgba(15,23,42,0.18)]"
+            : "lg:sticky lg:top-0 z-10 mb-1.5 space-y-2 border-b border-[#CBD5E1] bg-white px-3.5 pb-2.5 pt-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
         }
       >
         {controls}
       </div>
-      <div data-testid="ws-list-body" className="flex-1 bg-[#F2F2F7] px-3 pb-6 pt-2.5">
+      <div data-testid="ws-list-body" className="flex-1 bg-[#F1F5F9] px-3 pb-6 pt-2.5">
         {(bodyLabel || bodyLabelRight) && (
           <div className="flex items-center justify-between gap-2 px-1 pb-1.5">
             <span
               data-testid="ws-list-body-label"
-              className="text-sm font-bold text-[#3A3A3C]"
+              className="text-sm font-semibold text-[#334155]"
             >
               {bodyLabel}
             </span>
             {bodyLabelRight ? (
-              <span className="text-sm font-semibold text-[#6E6E73]">{bodyLabelRight}</span>
+              <span className="text-sm font-semibold text-[#64748B]">{bodyLabelRight}</span>
             ) : null}
           </div>
         )}
@@ -88,12 +88,12 @@ export function ListViewToggle({ mode, onChange }: ListViewToggleProps) {
   ];
   return (
     <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
-      <span className="text-sm font-semibold text-[#3A3A3C] whitespace-nowrap">보기</span>
+      <span className="text-sm font-semibold text-[#334155] whitespace-nowrap">보기</span>
       <div
         role="group"
         aria-label="목록 보기 방식"
         data-testid="ws-list-view-toggle"
-        className="inline-flex max-w-full items-center ios-segmented-track rounded-[12px] border border-slate-300 bg-slate-100 p-[3px] overflow-hidden"
+        className="inline-flex max-w-full items-center ios-segmented-track rounded-md border border-[#CBD5E1] bg-slate-100 p-[3px] overflow-hidden"
       >
         {options.map((opt) => {
           const active = mode === opt.id;
@@ -104,10 +104,10 @@ export function ListViewToggle({ mode, onChange }: ListViewToggleProps) {
               aria-pressed={active}
               data-testid={`ws-list-view-${opt.id}`}
               onClick={() => onChange(opt.id)}
-              className={`min-h-[44px] rounded-[9px] px-2.5 sm:px-3 text-sm font-bold whitespace-nowrap transition-colors cursor-pointer ${
+              className={`min-h-[44px] rounded px-2.5 sm:px-3 text-sm font-bold whitespace-nowrap transition-colors cursor-pointer ${
                 active
-                  ? "ios-segmented-pill bg-white text-[#0040DD] shadow-[0_1px_3px_rgba(15,23,42,0.18)]"
-                  : "text-[#3A3A3C] hover:text-[#1D1D1F]"
+                  ? "ios-segmented-pill bg-white text-[#0F172A] shadow-2xs"
+                  : "text-[#475569] hover:text-[#0F172A]"
               }`}
             >
               {opt.label}
@@ -165,15 +165,15 @@ export function ListToolbar({
               aria-expanded={open}
               aria-controls={panelId}
               onClick={() => setOpen((v) => !v)}
-              className={`inline-flex min-h-[44px] items-center gap-1 rounded-xl border px-3 text-sm font-bold whitespace-nowrap transition-colors cursor-pointer ${
+              className={`inline-flex min-h-[44px] items-center gap-1 rounded-md border px-3 text-sm font-bold whitespace-nowrap transition-colors cursor-pointer ${
                 open || activeCount > 0
-                  ? "border-[#007AFF] bg-[#EAF3FF] text-[#0040DD]"
-                  : "border-slate-300 bg-white text-[#1D1D1F] hover:bg-slate-50"
+                  ? "border-[#1D4ED8] bg-blue-50 text-[#1D4ED8]"
+                  : "border-[#CBD5E1] bg-white text-[#334155] hover:bg-slate-50"
               }`}
             >
               <span>{filterLabel}</span>
               {activeCount > 0 ? (
-                <span className="inline-flex min-h-[22px] min-w-[22px] items-center justify-center rounded-full bg-[#0055D4] px-1.5 text-sm font-bold text-white">
+                <span className="inline-flex min-h-[22px] min-w-[22px] items-center justify-center rounded bg-[#1D4ED8] px-1.5 text-sm font-bold text-white">
                   {activeCount}
                 </span>
               ) : null}
@@ -192,7 +192,7 @@ export function ListToolbar({
               data-testid={`ws-list-active-filter-${f.key}`}
               onClick={f.onClear}
               aria-label={`${f.label} 필터 해제`}
-              className="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-[#007AFF]/30 bg-[#EAF3FF] px-3 text-sm font-semibold text-[#0040DD] cursor-pointer hover:bg-[#DCEBFF]"
+              className="inline-flex min-h-[44px] items-center gap-1 rounded border border-blue-200 bg-blue-50 px-3 text-sm font-semibold text-[#1D4ED8] cursor-pointer hover:bg-blue-100"
             >
               <span>{f.label}</span>
               <span aria-hidden="true">✕</span>
@@ -206,7 +206,7 @@ export function ListToolbar({
           id={panelId}
           data-testid="ws-list-filter-panel"
           hidden={!open}
-          className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-2.5"
+          className="space-y-2 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-2.5"
         >
           {filterPanel}
         </div>
@@ -220,12 +220,12 @@ export function ListToolbar({
 export type ListStatusTone = "draft" | "ready" | "sent" | "warn" | "action" | "muted";
 
 const TONE_STYLES: Record<ListStatusTone, { text: string; dot: string; mark: string }> = {
-  draft: { text: "text-[#515154]", dot: "border-2 border-[#8E8E93] bg-transparent", mark: "" },
-  ready: { text: "text-[#0040DD]", dot: "bg-[#007AFF]", mark: "" },
-  sent: { text: "text-[#116B22]", dot: "bg-[#28A745]", mark: "" },
-  warn: { text: "text-[#C8102E]", dot: "bg-[#FF2D55]", mark: "▲ " },
-  action: { text: "text-[#8A4B00]", dot: "bg-[#FF9500]", mark: "" },
-  muted: { text: "text-[#6E6E73]", dot: "bg-[#C7C7CC]", mark: "" },
+  draft: { text: "text-[#475569]", dot: "border-2 border-[#64748B] bg-transparent", mark: "" },
+  ready: { text: "text-[#1D4ED8]", dot: "bg-[#1D4ED8]", mark: "" },
+  sent: { text: "text-[#047857]", dot: "bg-[#047857]", mark: "" },
+  warn: { text: "text-[#B91C1C]", dot: "bg-[#B91C1C]", mark: "▲ " },
+  action: { text: "text-[#B45309]", dot: "bg-[#B45309]", mark: "" },
+  muted: { text: "text-[#64748B]", dot: "bg-[#94A3B8]", mark: "" },
 };
 
 export interface SimpleListRowStatus {
@@ -272,10 +272,10 @@ export function SimpleListRow({
   const effectiveNow = now ?? mountNowRef.current;
   const tone = status ? TONE_STYLES[status.tone] : null;
   const dateLabel = formatListDate(date, effectiveNow);
-  const sharedClassName = `group relative flex w-full min-h-[3.5rem] cursor-pointer flex-col justify-center gap-0.5 overflow-hidden rounded-xl border py-2.5 pl-4 pr-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[#007AFF]/60 ${
+  const sharedClassName = `group relative flex w-full min-h-[3.5rem] cursor-pointer flex-col justify-center gap-0.5 overflow-hidden rounded-lg border py-2.5 pl-4 pr-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[#1D4ED8]/40 ${
     selected
-      ? "border-[#007AFF] bg-[#EAF3FF] shadow-[0_2px_8px_rgba(0,122,255,0.16)]"
-      : "border-slate-200 bg-white hover:border-slate-300 hover:bg-[#FAFAFC]"
+      ? "border-[#1D4ED8] bg-blue-50/50 shadow-[0_1px_2px_rgba(29,78,216,0.08)]"
+      : "border-[#E2E8F0] bg-white hover:border-[#CBD5E1] hover:bg-[#F8FAFC]"
   }`;
 
   const primaryContent = (
@@ -285,7 +285,7 @@ export function SimpleListRow({
           data-single-line-title="true"
           title={title}
           className={`ws-simple-row-title block w-full min-w-0 truncate text-base font-bold break-keep ${
-            selected ? "text-[#0040DD]" : "text-[#1D1D1F]"
+            selected ? "text-[#1D4ED8]" : "text-[#0F172A]"
           }`}
         >
           {selected && (
@@ -313,12 +313,12 @@ export function SimpleListRow({
                 </span>
               </span>
             )}
-            {meta ? <span className="min-w-0 max-w-full text-[#6E6E73]">{meta}</span> : null}
+            {meta ? <span className="min-w-0 max-w-full text-[#64748B]">{meta}</span> : null}
           </div>
         )}
         <span
           data-testid={`${testId}-date`}
-          className="ml-auto max-w-full text-sm font-semibold tabular-nums text-[#6E6E73]"
+          className="ml-auto max-w-full text-sm font-semibold tabular-nums text-[#64748B]"
         >
           {dateLabel}
         </span>
@@ -342,7 +342,7 @@ export function SimpleListRow({
         className={sharedClassName}
       >
         {selected && (
-          <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1.5 bg-[#007AFF]" />
+          <span aria-hidden="true" className="absolute inset-y-0 left-0 w-[3px] bg-[#1D4ED8]" />
         )}
         <div className="flex w-full items-center justify-between gap-1.5 min-w-0">
           <button
@@ -351,7 +351,7 @@ export function SimpleListRow({
               e.stopPropagation();
               onSelect();
             }}
-            className="flex-1 min-w-0 overflow-hidden text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007AFF] rounded-lg"
+            className="flex-1 min-w-0 overflow-hidden text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] rounded"
           >
             {primaryContent}
           </button>
@@ -360,7 +360,7 @@ export function SimpleListRow({
             className={`flex shrink-0 items-center gap-0.5 transition-opacity ${
               selected
                 ? "opacity-100"
-                : "opacity-100 sm:opacity-70 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+                : "opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
             }`}
           >
             {actions}
@@ -382,7 +382,7 @@ export function SimpleListRow({
       className={sharedClassName}
     >
       {selected && (
-        <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1.5 bg-[#007AFF]" />
+        <span aria-hidden="true" className="absolute inset-y-0 left-0 w-[3px] bg-[#1D4ED8]" />
       )}
       <div className="flex w-full items-center justify-between gap-1.5 min-w-0">
         {primaryContent}
@@ -456,7 +456,7 @@ export function ListThumbnail({ src, fallbackText, alt }: ListThumbnailProps) {
   return (
     <div
       data-testid="ws-list-thumbnail"
-      className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-100"
+      className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-md border border-[#CBD5E1] bg-slate-100"
     >
       {showImg ? (
         // eslint-disable-next-line @next/next/no-img-element
@@ -469,7 +469,7 @@ export function ListThumbnail({ src, fallbackText, alt }: ListThumbnailProps) {
           className="h-full w-full object-cover"
         />
       ) : (
-        <span aria-hidden="true" className="text-sm font-bold text-[#3A3A3C] break-keep text-center leading-tight px-1">
+        <span aria-hidden="true" className="text-sm font-bold text-[#334155] break-keep text-center leading-tight px-1">
           {fallbackText.slice(0, 2) || "·"}
         </span>
       )}
@@ -507,7 +507,7 @@ export function SelectedItemActions({
           type="button"
           data-testid="ws-selected-duplicate-btn"
           onClick={onDuplicate}
-          className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3.5 text-sm font-bold text-[#1D1D1F] hover:bg-slate-50 cursor-pointer whitespace-nowrap"
+          className="min-h-[44px] rounded-md border border-[#CBD5E1] bg-white px-3.5 text-sm font-semibold text-[#0F172A] hover:bg-slate-50 cursor-pointer whitespace-nowrap"
         >
           {duplicateLabel}
         </button>
@@ -517,7 +517,7 @@ export function SelectedItemActions({
           type="button"
           data-testid="ws-selected-delete-btn"
           onClick={onDelete}
-          className="min-h-[44px] rounded-xl border border-[#FF2D55]/30 bg-[#FF2D55]/[0.06] px-3.5 text-sm font-bold text-[#C8102E] hover:bg-[#FF2D55]/[0.12] cursor-pointer whitespace-nowrap"
+          className="min-h-[44px] rounded-md border border-rose-300 bg-rose-50 px-3.5 text-sm font-semibold text-[#B91C1C] hover:bg-rose-100 cursor-pointer whitespace-nowrap"
         >
           {deleteLabel}
         </button>
@@ -549,8 +549,8 @@ export function RowIconActionButton({
 }: RowIconActionButtonProps) {
   const toneClass =
     tone === "danger"
-      ? "text-slate-500 hover:bg-rose-50 hover:text-rose-600 focus-visible:ring-rose-500/40"
-      : "text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus-visible:ring-[#007AFF]/50";
+      ? "text-slate-500 hover:bg-rose-50 hover:text-[#B91C1C] focus-visible:ring-rose-500/40"
+      : "text-slate-500 hover:bg-slate-100 hover:text-[#0F172A] focus-visible:ring-[#1D4ED8]/40";
   return (
     <button
       type="button"
@@ -562,7 +562,7 @@ export function RowIconActionButton({
         e.stopPropagation();
         onClick(e);
       }}
-      className={`inline-flex h-[44px] w-[44px] min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 ${toneClass} ${className}`}
+      className={`inline-flex h-[44px] w-[44px] min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-md transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 ${toneClass} ${className}`}
     >
       {icon}
     </button>
@@ -592,8 +592,8 @@ export function EditorHeaderActionButton({
 }: EditorHeaderActionButtonProps) {
   const toneClass =
     tone === "danger"
-      ? "border-slate-200 bg-white text-slate-700 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700"
-      : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900";
+      ? "border-[#CBD5E1] bg-white text-[#334155] hover:border-rose-300 hover:bg-rose-50 hover:text-[#B91C1C]"
+      : "border-[#CBD5E1] bg-white text-[#334155] hover:bg-slate-50 hover:text-[#0F172A]";
   return (
     <button
       type="button"
@@ -602,7 +602,7 @@ export function EditorHeaderActionButton({
       title={title || label}
       disabled={disabled}
       onClick={onClick}
-      className={`inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm font-bold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007AFF] ${toneClass} ${className}`}
+      className={`inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] ${toneClass} ${className}`}
     >
       {icon}
       <span>{label}</span>

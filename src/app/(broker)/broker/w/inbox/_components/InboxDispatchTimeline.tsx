@@ -62,14 +62,14 @@ export function InboxDispatchTimeline({
 
   return (
     <div
-      className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
+      className="space-y-4 rounded-[10px] border border-[#CBD5E1] bg-white p-4 shadow-2xs"
       data-testid="inbox-tab-panel-history"
     >
       {(isBounced || isComplained) && (
         <div
           role="alert"
           data-testid="inbox-email-bounce-warning"
-          className={`rounded-xl border px-4 py-3 text-sm font-bold ${
+          className={`rounded-lg border px-4 py-3 text-sm font-bold ${
             isBounced
               ? "border-rose-300 bg-rose-50 text-rose-900"
               : "border-amber-300 bg-amber-50 text-amber-950"
@@ -90,7 +90,7 @@ export function InboxDispatchTimeline({
       <div>
         <label
           htmlFor="inbox-call-note-input"
-          className="mb-1.5 block text-sm font-extrabold text-slate-900"
+          className="mb-1.5 block text-sm font-bold text-[#334155]"
         >
           ✍️ 통화 · 상담 메모 남기기
         </label>
@@ -98,6 +98,7 @@ export function InboxDispatchTimeline({
           <input
             id="inbox-call-note-input"
             data-testid="inbox-call-note-input"
+            data-v4-input="true"
             type="text"
             value={callNote}
             onChange={(e) => onCallNoteChange(e.target.value)}
@@ -108,14 +109,14 @@ export function InboxDispatchTimeline({
               }
             }}
             placeholder="예: 금주 금요일 오후 현장 답사 희망"
-            className="min-h-[48px] flex-1 min-w-0 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 focus:border-blue-600 focus:outline-none"
+            className="min-h-[48px] flex-1 min-w-0 rounded-md border border-[#94A3B8] bg-white px-3.5 py-2 text-base font-medium text-[#1D1D1F] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 focus:outline-none"
           />
           <button
             type="button"
             data-testid="save-call-note-btn"
             disabled={Boolean(busyAction)}
             onClick={onSaveCallNote}
-            className="inline-flex min-h-[48px] shrink-0 items-center justify-center rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+            className="inline-flex min-h-[48px] shrink-0 items-center justify-center rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] px-4 py-2 text-sm font-bold text-white disabled:opacity-50 cursor-pointer whitespace-nowrap"
           >
             메모 저장
           </button>
@@ -123,15 +124,15 @@ export function InboxDispatchTimeline({
       </div>
 
       {/* 통합 활동 타임라인 필터 */}
-      <div className="border-t border-slate-200 pt-3 space-y-3">
+      <div className="border-t border-[#E2E8F0] pt-3 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-base font-extrabold text-slate-900">
+          <h3 className="text-base font-bold text-[#1D1D1F]">
             🕒 통합 활동 기록
           </h3>
           {(isBounced || isComplained) && (
             <span
               data-testid="inbox-history-delivery-status-badge"
-              className={`inline-flex items-center rounded-md px-2.5 py-0.5 text-sm font-bold ${
+              className={`inline-flex items-center rounded px-2.5 py-0.5 text-sm font-bold ${
                 isBounced
                   ? "border border-rose-300 bg-rose-100 text-rose-900"
                   : "border border-amber-300 bg-amber-100 text-amber-950"
@@ -163,10 +164,10 @@ export function InboxDispatchTimeline({
                 aria-pressed={active}
                 data-testid={`inbox-timeline-filter-${flt.key}`}
                 onClick={() => setActivityFilter(flt.key)}
-                className={`inline-flex min-h-[44px] items-center justify-center rounded-xl border px-3 py-1.5 text-sm font-bold transition-colors cursor-pointer ${
+                className={`inline-flex min-h-[44px] items-center justify-center rounded-md border px-3 py-1.5 text-sm font-bold transition-colors cursor-pointer ${
                   active
-                    ? "border-blue-600 bg-blue-50 text-blue-900"
-                    : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                    ? "border-[#1D4ED8] bg-blue-50 text-[#1D4ED8]"
+                    : "border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F8FAFC]"
                 }`}
               >
                 {flt.label}
@@ -178,9 +179,9 @@ export function InboxDispatchTimeline({
         {/* 발송 감사 타임라인 */}
         {showDispatch && (
           <div className="space-y-2" data-testid="inbox-dispatch-audit-timeline">
-            <h4 className="text-sm font-bold text-slate-700">자료 발송 내역</h4>
+            <h4 className="text-sm font-bold text-[#334155]">자료 발송 내역</h4>
             {dispatchHistory.length === 0 ? (
-              <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
+              <p className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] p-3 text-sm text-[#515154]">
                 아직 발송·복사 내역이 없습니다. 이메일 발송이나 카톡 문구·링크 복사 시 이곳에 기록됩니다.
               </p>
             ) : (
@@ -190,45 +191,45 @@ export function InboxDispatchTimeline({
                   const statusBadge = formatDispatchStatusBadge(item.status);
                   const channelCls =
                     item.channel === "email"
-                      ? "border border-blue-200 bg-blue-50 text-blue-900"
+                      ? "border border-blue-200 bg-blue-50 text-[#1E3A8A]"
                       : item.channel === "newsletter"
-                      ? "border border-purple-200 bg-purple-50 text-purple-900"
+                      ? "border border-[#CBD5E1] bg-[#F1F5F9] text-[#334155]"
                       : item.channel === "import"
-                      ? "border border-teal-200 bg-teal-50 text-teal-900"
-                      : "border border-slate-300 bg-white text-slate-800";
+                      ? "border border-emerald-200 bg-emerald-50 text-[#047857]"
+                      : "border border-[#CBD5E1] bg-white text-[#1D1D1F]";
 
                   return (
                     <li
                       key={item.id}
                       data-testid={`inbox-dispatch-item-${item.id}`}
-                      className="flex flex-wrap items-start justify-between gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3"
+                      className="flex flex-wrap items-start justify-between gap-2.5 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] p-3"
                     >
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span
                             data-testid={`dispatch-channel-badge-${item.id}`}
-                            className={`inline-flex items-center rounded-md px-2 py-0.5 text-sm font-bold ${channelCls}`}
+                            className={`inline-flex items-center rounded px-2 py-0.5 text-sm font-bold ${channelCls}`}
                           >
                             {channelLabel}
                           </span>
                           <span
                             data-testid={`dispatch-status-badge-${item.id}`}
                             data-dispatch-status={item.status}
-                            className={`inline-flex items-center rounded-md px-2 py-0.5 text-sm font-bold ${statusBadge.cls}`}
+                            className={`inline-flex items-center rounded px-2 py-0.5 text-sm font-bold ${statusBadge.cls}`}
                           >
                             {statusBadge.label}
                           </span>
                         </div>
-                        <p className="text-sm font-semibold text-slate-900 break-words">
+                        <p className="text-sm font-semibold text-[#1D1D1F] break-words">
                           {item.title}
                         </p>
                         {item.bounceReason && (
-                          <p className="text-sm font-medium text-rose-700">
+                          <p className="text-sm font-medium text-[#991B1B]">
                             사유: {item.bounceReason}
                           </p>
                         )}
                       </div>
-                      <span className="shrink-0 text-sm text-slate-500 whitespace-nowrap">
+                      <span className="shrink-0 text-sm text-[#515154] whitespace-nowrap">
                         {formatListDate(item.createdAt)}
                       </span>
                     </li>
@@ -241,20 +242,20 @@ export function InboxDispatchTimeline({
 
         {/* 열람 및 상담 기록 */}
         {showEvents && (
-          <div className="space-y-2 border-t border-slate-100 pt-3">
-            <h4 className="text-sm font-bold text-slate-700">열람 및 상담 기록</h4>
+          <div className="space-y-2 border-t border-[#E2E8F0] pt-3">
+            <h4 className="text-sm font-bold text-[#334155]">열람 및 상담 기록</h4>
             <ul className="space-y-2">
               {filteredEvents.length === 0 ? (
                 <li
                   data-testid="inbox-events-empty"
-                  className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600"
+                  className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] p-3 text-sm text-[#515154]"
                 >
-                  <p className="font-semibold text-slate-700">
+                  <p className="font-semibold text-[#334155]">
                     {activityFilter === "memo"
                       ? "아직 저장된 통화·상담 메모가 없습니다."
                       : "아직 열람 및 상담 기록이 없습니다."}
                   </p>
-                  <p className="mt-0.5 text-sm text-slate-500">
+                  <p className="mt-0.5 text-sm text-[#515154]">
                     자료 발송이나 통화 메모를 남기면 시간순으로 기록됩니다.
                   </p>
                 </li>
@@ -262,7 +263,7 @@ export function InboxDispatchTimeline({
                 filteredEvents.map((ev) => (
                   <li
                     key={ev.id}
-                    className="flex items-start justify-between gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3"
+                    className="flex items-start justify-between gap-2.5 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] p-3"
                   >
                     <div className="min-w-0 flex-1 space-y-0.5">
                       <p className="text-sm font-medium text-slate-900 break-words">
