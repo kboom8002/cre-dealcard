@@ -213,17 +213,19 @@ describe('CASE-01 (마포구 동교동 189-6, 77억) IM 고도화 통합 회귀 
     expect(slideTexts[1]).not.toContain('연면적(총)');
     expect(slideTexts[1]).toContain('980.5㎡');
 
-    // Slide 4 (입지): 4대 등급 카드 제거 및 '입지 요약' 콜아웃 타이틀 제거
+    // Slide 4 (입지): 4단계 시장·입지 시그널 단추 복원 및 '입지 요약' 중복 콜아웃 제거
     const locIdx = slideTexts.findIndex((t) => t.includes('입지 정보'));
     expect(locIdx).toBeGreaterThan(0);
-    expect(slideTexts[locIdx]).not.toContain('도보 접근성');
-    expect(slideTexts[locIdx]).not.toContain('상권 활성화');
+    expect(slideTexts[locIdx]).toContain('역세권 · 도보');
+    expect(slideTexts[locIdx]).toContain('권역 지가 · 시장');
     expect(slideTexts[locIdx]).not.toContain('입지 요약');
 
-    // Slide 5 (토지): A27 줄바꿈 개선
-    const landIdx = slideTexts.findIndex((t) => t.includes('■ 토지이용계획'));
+    // Slide 5 (토지): A27 오픈 룰 소제목 및 정식 국토계획법 라벨(오라클·Rule 64 정합) 적용
+    const landIdx = slideTexts.findIndex(
+      (t) => t.includes('토지개요') && t.includes('토지이용계획')
+    );
     expect(landIdx).toBeGreaterThan(0);
-    expect(slideTexts[landIdx]).toContain('관한 법률」 지역·지구등');
+    expect(slideTexts[landIdx]).toContain('「국토의 계획 및 이용에 관한 법률」');
 
     // Slide 6 & 6-2: 층별 임대차 현황 + 기대수익률 임대차 현황(이탤릭·FDF8EC diff, 스타벅스/카페 비고 중복 제거)
     const rrIdx = slideTexts.findIndex((t) => t.includes('층별 임대차 현황'));
@@ -235,7 +237,9 @@ describe('CASE-01 (마포구 동교동 189-6, 77억) IM 고도화 통합 회귀 
     expect(slideXmls[expIdx]).toMatch(/i="1"/);
 
     // Slide 7 (수익률): 마포구 최근 5년 연평균 지가변동률 +3.29%
-    const yieldIdx = slideTexts.findIndex((t) => t.includes('현행 임대수익률'));
+    const yieldIdx = slideTexts.findIndex(
+      (t) => t.includes('투자수익률 분석') || t.includes('임대수익률 (매매가−보증금 대비)')
+    );
     expect(yieldIdx).toBeGreaterThan(0);
     expect(slideTexts[yieldIdx]).toContain('서울 마포구 최근 5년 연평균 지가변동률');
     expect(slideTexts[yieldIdx]).toContain('+3.29%');

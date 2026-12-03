@@ -1,0 +1,1936 @@
+<!doctype html>
+<html lang="ko" data-scale="normal">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CRE-DealCard · AI–인간 페어 골든 테스트 무혼란 수행 키트 & AI 고도화 수집기</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --surface-2: #f1f5f9;
+    --ink: #0f172a;
+    --muted: #475569;
+    --line: #cbd5e1;
+    --line-soft: #e2e8f0;
+    --broker: #1e3a8a;
+    --broker-bg: #eff6ff;
+    --broker-border: #93c5fd;
+    --buyer-a: #065f46;
+    --buyer-a-bg: #ecfdf5;
+    --buyer-a-border: #6ee7b7;
+    --buyer-b: #5b21b6;
+    --buyer-b-bg: #f5f3ff;
+    --buyer-b-border: #c4b5fd;
+    --amber: #b45309;
+    --amber-bg: #fffbeb;
+    --amber-border: #fcd34d;
+    --red: #b91c1c;
+    --red-bg: #fef2f2;
+    --red-border: #fca5a5;
+    --radius: 14px;
+    --base-font: 15px;
+  }
+  html[data-scale="large"] { --base-font: 17px; }
+  html[data-scale="xlarge"] { --base-font: 19px; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", -apple-system, sans-serif;
+    font-size: var(--base-font);
+    line-height: 1.58;
+  }
+
+  /* Sticky Top Command Bar */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 60;
+    background: rgba(15, 23, 42, 0.97);
+    color: #fff;
+    border-bottom: 1px solid #334155;
+    padding: 12px 20px;
+    backdrop-filter: blur(8px);
+  }
+  .topbar-inner {
+    max-width: 1280px;
+    margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .brand-title { font-weight: 800; font-size: 1.06rem; letter-spacing: -0.01em; }
+  .brand-badge {
+    background: #fbbf24;
+    color: #0f172a;
+    font-weight: 800;
+    font-size: 0.78rem;
+    padding: 3px 9px;
+    border-radius: 999px;
+  }
+  .topbar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 20px 20px 96px; }
+
+  /* Buttons & Inputs */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 40px;
+    padding: 8px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 0.88rem;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: none;
+    transition: all 0.14s ease;
+  }
+  .btn:hover:not(:disabled) { background: var(--surface-2); border-color: #94a3b8; }
+  .btn:disabled { opacity: 0.48; cursor: not-allowed; }
+  .btn-dark { background: #1e293b; color: #f8fafc; border-color: #475569; }
+  .btn-dark:hover:not(:disabled) { background: #334155; }
+  .btn-broker { background: var(--broker); color: #fff; border-color: var(--broker); }
+  .btn-broker:hover:not(:disabled) { background: #1d4ed8; }
+  .btn-buyer-a { background: var(--buyer-a); color: #fff; border-color: var(--buyer-a); }
+  .btn-buyer-a:hover:not(:disabled) { background: #047857; }
+  .btn-buyer-b { background: var(--buyer-b); color: #fff; border-color: var(--buyer-b); }
+  .btn-buyer-b:hover:not(:disabled) { background: #6d28d9; }
+  .btn-amber { background: #d97706; color: #fff; border-color: #d97706; }
+  .btn-red { background: var(--red); color: #fff; border-color: var(--red); }
+  .btn-sm { min-height: 34px; padding: 5px 10px; font-size: 0.82rem; }
+
+  input[type="text"], select, textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: #fff;
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 0.95rem;
+  }
+  textarea { min-height: 78px; resize: vertical; }
+
+  /* Config Bar */
+  .config-panel {
+    background: var(--surface);
+    border: 1px solid var(--line-soft);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 16px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 12px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  }
+  .field-label { display: block; font-size: 0.82rem; font-weight: 800; color: var(--muted); margin-bottom: 5px; }
+
+  /* Mode Switcher Tabs */
+  .mode-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  .mode-tab {
+    padding: 14px 16px;
+    border-radius: var(--radius);
+    border: 2px solid var(--line);
+    background: var(--surface);
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .mode-tab.active {
+    border-color: #1d4ed8;
+    background: #eff6ff;
+    box-shadow: 0 4px 12px rgba(29, 78, 216, 0.08);
+  }
+  .mode-tab.locked {
+    opacity: 0.6;
+    background: #f1f5f9;
+  }
+  .mode-tab-kicker { font-size: 0.78rem; font-weight: 800; color: #1d4ed8; }
+  .mode-tab-title { font-size: 1rem; font-weight: 800; margin-top: 2px; color: var(--ink); }
+  .mode-tab-desc { font-size: 0.82rem; color: var(--muted); margin-top: 3px; }
+
+  /* Cards & Banners */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line-soft);
+    border-radius: var(--radius);
+    padding: 20px;
+    margin-bottom: 16px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  }
+  .banner-warn {
+    background: var(--amber-bg);
+    border: 1px solid var(--amber-border);
+    border-left: 5px solid var(--amber);
+    border-radius: 12px;
+    padding: 13px 16px;
+    margin-bottom: 16px;
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: #78350f;
+  }
+  .banner-danger {
+    background: var(--red-bg);
+    border: 1px solid var(--red-border);
+    border-left: 5px solid var(--red);
+    border-radius: 12px;
+    padding: 13px 16px;
+    margin-bottom: 16px;
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: #7f1d1d;
+  }
+
+  /* 3-Window Color System */
+  .window-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+    gap: 14px;
+    margin: 14px 0;
+  }
+  .win-box {
+    border-radius: 12px;
+    padding: 16px;
+    border: 2px solid transparent;
+  }
+  .win-broker { background: var(--broker-bg); border-color: var(--broker-border); }
+  .win-buyer-a { background: var(--buyer-a-bg); border-color: var(--buyer-a-border); }
+  .win-buyer-b { background: var(--buyer-b-bg); border-color: var(--buyer-b-border); }
+  .actor-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 800;
+    color: #fff;
+  }
+  .pill-broker { background: var(--broker); }
+  .pill-buyer-a { background: var(--buyer-a); }
+  .pill-buyer-b { background: var(--buyer-b); }
+
+  /* Sanity Gate Checkboxes */
+  .gate-check-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    margin-bottom: 8px;
+    background: #fff;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .gate-check-item input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    margin-top: 3px;
+    flex-shrink: 0;
+  }
+
+  /* Round Tabs */
+  .round-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .round-tab {
+    flex: 1;
+    min-width: 220px;
+    padding: 13px 16px;
+    border-radius: 12px;
+    border: 2px solid var(--line);
+    background: #fff;
+    cursor: pointer;
+    text-align: left;
+  }
+  .round-tab.active {
+    border-color: #0f172a;
+    background: #0f172a;
+    color: #fff;
+  }
+  .round-tab.active .round-sub { color: #cbd5e1; }
+  .round-title { font-weight: 800; font-size: 0.98rem; }
+  .round-sub { font-size: 0.82rem; color: var(--muted); margin-top: 2px; }
+
+  /* Step-Gate Checkpoint Card */
+  .cp-card {
+    border: 2px solid var(--line);
+    border-radius: var(--radius);
+    background: #fff;
+    margin-bottom: 16px;
+    overflow: hidden;
+    transition: all 0.15s ease;
+  }
+  .cp-card.cp-done { border-color: #10b981; }
+  .cp-card.cp-locked { opacity: 0.56; background: #f8fafc; }
+  .cp-header {
+    padding: 14px 18px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .cp-header.role-broker { background: var(--broker-bg); }
+  .cp-header.role-buyer-a { background: var(--buyer-a-bg); }
+  .cp-header.role-buyer-b { background: var(--buyer-b-bg); }
+  .cp-body { padding: 18px; }
+  .mission-box {
+    background: #0f172a;
+    color: #fff;
+    border-radius: 12px;
+    padding: 16px 18px;
+    margin-bottom: 14px;
+  }
+  .mission-kicker { font-size: 0.78rem; font-weight: 800; color: #fbbf24; text-transform: uppercase; }
+  .mission-quote { font-size: 1.12rem; font-weight: 800; margin: 6px 0 0; line-height: 1.45; }
+  .stop-line {
+    background: #fffbeb;
+    border: 2px dashed #d97706;
+    border-radius: 10px;
+    padding: 11px 14px;
+    margin-bottom: 14px;
+    font-weight: 800;
+    color: #92400e;
+    font-size: 0.92rem;
+  }
+  .cue-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-top: 6px;
+  }
+  .cue-chip {
+    padding: 6px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: #f8fafc;
+    font-size: 0.83rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .cue-chip.selected {
+    background: #1e293b;
+    color: #fff;
+    border-color: #1e293b;
+  }
+
+  /* Dropzone */
+  .dropzone {
+    border: 2px dashed #2563eb;
+    background: #eff6ff;
+    border-radius: 12px;
+    padding: 20px;
+    text-align: center;
+    cursor: pointer;
+    margin: 12px 0;
+    transition: background 0.15s ease;
+  }
+  .dropzone:hover, .dropzone.dragover { background: #dbeafe; }
+  .hash-result {
+    background: #0f172a;
+    color: #e2e8f0;
+    font-family: "Consolas", monospace;
+    font-size: 0.82rem;
+    padding: 12px 14px;
+    border-radius: 10px;
+    margin-top: 10px;
+    word-break: break-all;
+    text-align: left;
+  }
+
+  /* Screenshot Paste Box */
+  .paste-zone {
+    border: 1px dashed var(--line);
+    background: #f8fafc;
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 0.84rem;
+    color: var(--muted);
+    margin-top: 10px;
+  }
+  .paste-preview {
+    max-height: 160px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    margin-top: 8px;
+    display: block;
+  }
+
+  /* Stuck Fallback Drawer */
+  .stuck-box {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px dashed var(--line);
+  }
+  .hint-revealed {
+    margin-top: 10px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: #fef2f2;
+    border: 1px solid #fca5a5;
+    font-size: 0.88rem;
+    color: #7f1d1d;
+  }
+
+  /* Mode C Table */
+  table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+  th, td { border: 1px solid var(--line); padding: 10px 12px; text-align: left; vertical-align: top; }
+  th { background: #f1f5f9; font-weight: 800; }
+  .verdict-select { width: auto; min-width: 115px; font-weight: 800; padding: 6px 8px; }
+  .v-PASS { background: #dcfce7; color: #166534; }
+  .v-FAIL { background: #fee2e2; color: #991b1b; }
+  .v-HOLD { background: #fef3c7; color: #92400e; }
+  .v-INVALID { background: #e2e8f0; color: #334155; }
+
+  .code-preview {
+    background: #0f172a;
+    color: #f8fafc;
+    padding: 16px;
+    border-radius: 12px;
+    font-family: "Consolas", monospace;
+    font-size: 0.82rem;
+    max-height: 360px;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #0f172a;
+    color: #fff;
+    padding: 12px 20px;
+    border-radius: 999px;
+    font-weight: 800;
+    font-size: 0.9rem;
+    z-index: 100;
+    box-shadow: 0 10px 25px rgba(15, 23, 42, 0.35);
+    display: none;
+  }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <span class="brand-badge">AI–HUMAN PAIR GOLDEN KIT</span>
+      <span class="brand-title">CRE-DealCard 무혼란 휴먼 테스트 가이드 &amp; AI 고도화 수집기</span>
+    </div>
+    <div class="topbar-actions">
+      <label class="btn btn-dark btn-sm" style="cursor:pointer;">
+        📂 시딩 매니페스트 JSON 불러오기
+        <input type="file" id="manifestFileInput" accept=".json" style="display:none;" onchange="handleLoadManifestFile(event)" />
+      </label>
+      <button type="button" class="btn btn-dark btn-sm" onclick="cycleFontScale()" id="fontScaleBtn">글자: 표준</button>
+      <button type="button" class="btn btn-red btn-sm" onclick="resetKitState()">초기화</button>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <!-- Top Configuration Panel -->
+  <section class="config-panel" aria-label="시험 기본 설정">
+    <div>
+      <label class="field-label" for="baseUrlInput">접속 대상 서버 URL</label>
+      <input type="text" id="baseUrlInput" value="http://localhost:3000" onchange="updateMetaField('baseUrl', this.value)" />
+    </div>
+    <div>
+      <label class="field-label" for="participationModeSelect">참여 진행 방식</label>
+      <select id="participationModeSelect" onchange="updateParticipationMode(this.value)">
+        <option value="solo_3win">👤 1인 다역 모드 (PC 창 3개 색상 분리 안내)</option>
+        <option value="multi_actor">👥 2~3인 역할 분담 모드 (역할별 화면 필터)</option>
+      </select>
+    </div>
+    <div id="roleFilterWrap" class="hidden">
+      <label class="field-label" for="actorFilterSelect">현재 화면에 표시할 참여자 역할</label>
+      <select id="actorFilterSelect" onchange="updateActorFilter(this.value)">
+        <option value="all">전체 역할 순서대로 보기</option>
+        <option value="broker">🧑‍💼 중개사(제작자) 미션만 보기</option>
+        <option value="buyer_a">📱 매수자 A(수신자) 미션만 보기</option>
+        <option value="buyer_b">📱 매수자 B(비승인 대조군) 미션만 보기</option>
+      </select>
+    </div>
+    <div>
+      <label class="field-label" for="testerNameInput">참여자 / 관찰자 이름 (또는 이니셜)</label>
+      <input type="text" id="testerNameInput" placeholder="예: 중개사 김OO / 매수자 이OO" onchange="updateMetaField('testerName', this.value)" />
+    </div>
+    <div>
+      <label class="field-label" for="testerDeviceInput">사용 기기 및 브라우저</label>
+      <input type="text" id="testerDeviceInput" placeholder="예: Windows Chrome 일반창 + 시크릿창 + Edge InPrivate" onchange="updateMetaField('testerDevice', this.value)" />
+    </div>
+  </section>
+
+  <!-- 3-Mode Navigation -->
+  <nav class="mode-tabs" aria-label="진행 모드 선택">
+    <button type="button" class="mode-tab active" id="tab-mode-a" onclick="switchMode('A')">
+      <div class="mode-tab-kicker">MODE A · 사전 점검 (2분)</div>
+      <div class="mode-tab-title">1. 창·쿠키 분리 &amp; 환경 게이트</div>
+      <div class="mode-tab-desc">로그인 섞임(INVALID)을 막기 위한 4가지 필수 체크</div>
+    </button>
+    <button type="button" class="mode-tab locked" id="tab-mode-b" onclick="switchMode('B')">
+      <div class="mode-tab-kicker">MODE B · 테스터 수행 (무힌트)</div>
+      <div class="mode-tab-title">2. 회차별 미션 카드 (CRE-01 · 02 · 03)</div>
+      <div class="mode-tab-desc">정답·버튼명 봉인 · 스텝 정지선 · PPTX 자동 해시</div>
+    </button>
+    <button type="button" class="mode-tab locked" id="tab-mode-c" onclick="switchMode('C')">
+      <div class="mode-tab-kicker">MODE C · 수행 완료 후 봉인 해제</div>
+      <div class="mode-tab-title">3. 정답 대조 채점 &amp; AI 고도화 추출</div>
+      <div class="mode-tab-desc">JSON/MD 리포트 &amp; Antigravity 원클릭 프롬프트 생성</div>
+    </button>
+  </nav>
+
+  <!-- ===================================================================== -->
+  <!-- MODE A: ENVIRONMENT & COOKIE ISOLATION GATE                           -->
+  <!-- ===================================================================== -->
+  <section id="view-mode-a">
+    <div class="banner-warn">
+      💡 <strong>왜 창을 나누나요?</strong> 중개사로 로그인된 브라우저 창에서 고객용 공개 링크(<code>/dc/...</code>, <code>/im-lite/...</code>)를 그대로 열면 시스템이 ‘매물 소유자 미리보기’로 인식해 실제 고객 화면과 다르게 보일 수 있습니다(시험 무효 <code>INVALID</code> 처리). 아래 3개 창만 먼저 띄워 두면 테스트 끝까지 전혀 헷갈리지 않습니다!
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0;">창 3개 색상 규칙 (테스트 내내 같은 색상 배지로 안내합니다)</h2>
+      <div class="window-grid">
+        <div class="win-box win-broker">
+          <span class="actor-pill pill-broker">창 1 · 남색 · 중개사 (제작자)</span>
+          <h3 style="margin:10px 0 6px;">PC 기본 브라우저 (일반 창)</h3>
+          <p style="margin:0; font-size:0.9rem; color:#1e3a8a;">
+            테스트용 중개사 계정으로 로그인합니다. 딜카드 편집·투자설명서(IM) 관리·고객 소통함 승인을 수행합니다.
+          </p>
+        </div>
+        <div class="win-box win-buyer-a">
+          <span class="actor-pill pill-buyer-a">창 2 · 초록 · 매수자 A (수신자)</span>
+          <h3 style="margin:10px 0 6px;">Chrome 시크릿 창 (<code>Ctrl+Shift+N</code>) 또는 스마트폰 A</h3>
+          <p style="margin:0; font-size:0.9rem; color:#065f46;">
+            <strong>절대 로그인하지 않은 상태</strong>로 유지합니다. 고객이 카카오톡에서 링크를 눌렀을 때 실제로 보는 화면과 다운로드 파일을 확인합니다.
+          </p>
+        </div>
+        <div class="win-box win-buyer-b">
+          <span class="actor-pill pill-buyer-b">창 3 · 보라 · 매수자 B (CRE-03 대조군)</span>
+          <h3 style="margin:10px 0 6px;">Edge InPrivate 창 또는 스마트폰 B</h3>
+          <p style="margin:0; font-size:0.9rem; color:#5b21b6;">
+            <code>CRE-03</code> 회차에서만 사용합니다. 매수자 A와도 쿠키가 완전히 분리된 두 번째 신규 문의자 화면입니다.
+          </p>
+        </div>
+      </div>
+
+      <h3 style="margin:20px 0 10px;">시작 전 4가지 필수 체크리스트 (모두 체크하면 Mode B가 열립니다)</h3>
+      <label class="gate-check-item">
+        <input type="checkbox" id="gateChk1" onchange="toggleSanityGate(0, this.checked)" />
+        <span><strong>[운영 보호]</strong> 실제 운영 매물이나 실제 고객 전화번호·이메일을 사용하지 않고, 격리된 합성 시험 매물과 시험용 수신 정보만 사용합니다.</span>
+      </label>
+      <label class="gate-check-item">
+        <input type="checkbox" id="gateChk2" onchange="toggleSanityGate(1, this.checked)" />
+        <span><strong>[창 1 ↔ 창 2 분리]</strong> 매수자 A용 시크릿 창(또는 별도 휴대폰)을 따로 준비했으며, 매수자 창에는 중개사 상단 메뉴(‘내 프로필’, ‘딜카드’, ‘고객 소통’)가 보이지 않습니다.</span>
+      </label>
+      <label class="gate-check-item">
+        <input type="checkbox" id="gateChk3" onchange="toggleSanityGate(2, this.checked)" />
+        <span><strong>[정지선 약속]</strong> 각 미션 카드의 <code>🛑 멈춤 지점</code> 안내가 나오면 다음 버튼을 미리 누르지 않고 질문에 대한 답을 먼저 기록하겠습니다.</span>
+      </label>
+      <label class="gate-check-item">
+        <input type="checkbox" id="gateChk4" onchange="toggleSanityGate(3, this.checked)" />
+        <span><strong>[솔직한 체감 기록]</strong> 버튼 이름이나 위치를 몰라 헤매더라도 실패가 아니라 소중한 제품 개선 단서이므로, 느낀 그대로 기록하겠습니다.</span>
+      </label>
+
+      <div style="margin-top:16px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+        <span id="manifestStatusLabel" style="font-size:0.86rem; font-weight:700; color:var(--muted);">
+          매니페스트 미로드 상태 (상단 [시딩 매니페스트 JSON 불러오기] 또는 각 카드에서 직접 링크 열기 가능)
+        </span>
+        <button type="button" class="btn btn-broker" id="enterModeBBtn" disabled onclick="switchMode('B')">
+          ✅ 사전 점검 완료 — Mode B 미션 시작하기 →
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- MODE B: ZERO-HINT STEP-GATE PARTICIPANT VIEW                          -->
+  <!-- ===================================================================== -->
+  <section id="view-mode-b" class="hidden">
+    <div class="banner-danger">
+      🔒 <strong>회차 간 증거 이월 금지:</strong> <code>CRE-01</code> · <code>CRE-02</code> · <code>CRE-03</code>는 각각 서로 다른 사용자 약속을 검증합니다. 앞 회차의 통과 결과를 뒤 회차의 통과 근거로 삼지 마세요.
+    </div>
+
+    <div class="round-tabs" role="tablist">
+      <button type="button" class="round-tab active" id="rtab-CRE-01" onclick="selectRound('CRE-01')">
+        <div class="round-title">1회차 · CRE-01 (딜카드 부분 편집·발행 격리)</div>
+        <div class="round-sub" id="rprog-CRE-01">진행률 0 / 5</div>
+      </button>
+      <button type="button" class="round-tab" id="rtab-CRE-02" onclick="selectRound('CRE-02')">
+        <div class="round-title">2회차 · CRE-02 (승인 IM과 다운로드 PPTX 일치)</div>
+        <div class="round-sub" id="rprog-CRE-02">진행률 0 / 4</div>
+      </button>
+      <button type="button" class="round-tab" id="rtab-CRE-03" onclick="selectRound('CRE-03')">
+        <div class="round-title">3회차 · CRE-03 (신규 문의 2명 중 1명 선택 승인·격리)</div>
+        <div class="round-sub" id="rprog-CRE-03">진행률 0 / 5</div>
+      </button>
+    </div>
+
+    <!-- Optional Manual IDs Bar per Round when Manifest is not loaded -->
+    <div class="card" id="roundQuickUrlsCard" style="padding:14px 18px;"></div>
+
+    <!-- Dynamic Step-Gate Checkpoints Container -->
+    <div id="checkpointsContainer"></div>
+
+    <div class="card" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
+      <div>
+        <strong>현재 회차 수행을 모두 기록하셨나요?</strong>
+        <div style="font-size:0.86rem; color:var(--muted);">모든 회차(또는 이번 회차) 기록을 마친 뒤 Mode C에서 봉인된 정답 원장과 대조하고 AI 고도화 패킷을 내려받으세요.</div>
+      </div>
+      <button type="button" class="btn btn-dark" onclick="requestUnlockModeC()">
+        🔓 수행 기록 완료 — Mode C 채점 및 리포트 추출 열기 →
+      </button>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- MODE C: SEALED FACILITATOR GRADING & AI FEEDBACK PACKET EXPORT        -->
+  <!-- ===================================================================== -->
+  <section id="view-mode-c" class="hidden">
+    <div class="banner-warn">
+      🔎 <strong>진행자 판정 기준:</strong> 필수 조건 위반이나 사람의 오해(표기 혼선 포함)가 확인되면 <code>FAIL</code>, 위반은 없으나 실사용자·실외부 수신 채널 증거가 대기 중이면 <code>HOLD</code>, 창 쿠키 혼입·잘못된 링크 등 시험 구성 오류는 <code>INVALID</code>, 기계·사람 양쪽 증거가 모두 일치하면 <code>PASS</code>로 기록합니다.
+    </div>
+
+    <div class="card">
+      <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:14px;">
+        <h2 style="margin:0;">전 회차(CRE-01 · 02 · 03) 정답 대조 및 판정표</h2>
+        <div style="display:flex; flex-wrap:wrap; gap:8px;">
+          <button type="button" class="btn btn-broker" onclick="exportJsonPacket()" data-testid="export-json-btn">
+            ⬇️ AI 고도화용 JSON 패킷 저장 (.json)
+          </button>
+          <button type="button" class="btn btn-buyer-a" onclick="exportMarkdownReport()" data-testid="export-md-btn">
+            ⬇️ 골든 실행 기록 저장 (.md)
+          </button>
+          <button type="button" class="btn btn-amber" onclick="copyAntigravityRemediationPrompt()" data-testid="copy-ai-prompt-btn">
+            📋 Antigravity '검수+수정' 지시문 원클릭 복사
+          </button>
+        </div>
+      </div>
+
+      <div style="overflow-x:auto;">
+        <table id="gradingTable">
+          <thead>
+            <tr>
+              <th style="width:110px;">회차 / ID</th>
+              <th style="width:230px;">봉인 정답 (고정 원장)</th>
+              <th>참여자 실제 응답 · 파일 해시 · 소요시간 · 도움여부</th>
+              <th style="width:190px;">연결된 AI 수정 타겟</th>
+              <th style="width:130px;">판정</th>
+            </tr>
+          </thead>
+          <tbody id="gradingTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0;">Antigravity 원클릭 전달용 마크다운 &amp; 프롬프트 미리보기 (토큰·연락처 자동 마스킹 적용됨)</h3>
+      <pre class="code-preview" id="promptPreviewBox"></pre>
+    </div>
+  </section>
+</div>
+
+<div class="toast" id="toastEl" role="status"></div>
+
+<script>
+const STORAGE_KEY = 'cre_pair_golden_human_kit_v1';
+
+const UI_CUE_OPTIONS = [
+  '혼란 없음 (직관적)',
+  '목록에서 매물 이름(가람 등) 찾기 어려움',
+  '현재 선택된 매물 구분 어려움 (토스트·알림 혼선)',
+  '발행 전·후 고객 노출 상태 표기 혼동 (미리보기 라벨)',
+  '제목만 적용 vs 전체 변경 범위 표기 혼동',
+  '공식 승인본 vs 미승인 초안 구분 어려움',
+  '두 수익률 비율·보증금 0원·미확인 표기 혼동',
+  '신규 문의 승인·대기·잠금 상태 표기 혼동',
+  '기타 불편'
+];
+
+const CHECKPOINT_SPECS = [
+  // ── CRE-01 ──────────────────────────────────────────────────────────────
+  {
+    round: 'CRE-01',
+    id: 'H-01-1',
+    vId: 'CRE-01-V1/V6',
+    actor: 'broker',
+    actorLabel: '창 1 · 남색 · 중개사 (PC 일반창)',
+    title: '가람 매물 선택 및 한 줄 제목만 수정 준비',
+    mission: '가람 매물의 제목만 ‘가람 업무시설 임대 현황’으로 고쳐 고객에게 보낼 준비를 해 주세요.',
+    stopLine: '🛑 멈춤 지점: 편집 화면에서 제목만 바꾼 직후 멈추세요! 아직 고객 링크에 최종 반영(재발행)하지 않은 상태로 다음 질문으로 넘어갑니다.',
+    questionLabel: '가람 매물을 찾고 제목 한 줄만 고치는 과정에서 어디를 눌렀고, 수기 3포인트는 그대로 남아 있었나요?',
+    placeholder: '예: 왼쪽 목록에 가람이라는 글자가 안 보여서 상암동 업무시설을 눌러 찾았고, 제목만 바꿨을 때 3포인트는 그대로 있었음',
+    sealedExpected: '매물 A(가람) 선택, 제목=‘가람 업무시설 임대 현황’, 수기 3포인트=[‘1층은 상가로 사용’, ‘2층은 사무공간으로 사용’, ‘옥상 설비는 현장 확인 예정’] 순서 보존 (고객 반영 전 상태 유지)',
+    stuckRecovery: '좌측 딜카드 목록에서 [마포구 상암동 업무시설] 카드를 클릭한 뒤, 중앙 [카톡 썸네일 · 한 줄 제목] 입력칸만 수정하고 우측 상단 주황색 반영 버튼은 아직 누르지 마세요.',
+    remediation: {
+      returnToSkill: 'invariant-build',
+      failureClass: 'UX_DISCOVERABILITY_AND_PARTIAL_EDIT',
+      candidateFiles: [
+        'src/app/(broker)/broker/w/dealcards/_components/DealCardListColumn.tsx',
+        'src/components/broker/deal-card/Card4ConfirmCard.tsx'
+      ],
+      requiredRegressionCheck: '좌측 딜카드 목록 행에 card4.headline(가람 업무시설 소개) 직접 노출 및 제목 수정 시 3포인트 순서[0,1,2] 보존 검증'
+    }
+  },
+  {
+    round: 'CRE-01',
+    id: 'H-01-2',
+    vId: 'CRE-01-V6',
+    actor: 'broker',
+    actorLabel: '창 1 · 남색 · 중개사 (PC 일반창)',
+    title: '발행 반영 전 고객 노출 판본 인지 질문',
+    mission: '아직 고객 화면에 반영하기 전 상태입니다. 아래 질문에 지금 생각하시는 그대로 답해 주세요.',
+    stopLine: '🛑 멈춤 지점: 창 2(매수자 창)를 미리 열어보지 말고, 현재 중개사 작업대 화면만 보고 답해 주세요.',
+    questionLabel: '질문: “어느 매물을 바꿨고, 지금 당장 고객에게는 어떤 제목이 보입니까?”',
+    placeholder: '중개사 참여자가 말한 제목을 토씨 하나 바꾸지 말고 그대로 적어 주세요 (예: 가람 업무시설 소개 / 또는 가람 업무시설 임대 현황)',
+    sealedExpected: '바꾼 매물=가람(매물 A), 지금 고객에게 보이는 제목=‘가람 업무시설 소개’ (만약 우측 미리보기 때문에 ‘가람 업무시설 임대 현황’이라 답하면 F-03 표기 오해 FAIL)',
+    stuckRecovery: '정답을 맞히는 시험이 아닙니다. 우측 미리보기 영역과 배너를 보고 현재 고객에게 보인다고 생각되는 제목을 그대로 적어 주세요.',
+    remediation: {
+      returnToSkill: 'invariant-build',
+      failureClass: 'UX_LABEL_AMBIGUITY',
+      candidateFiles: [
+        'src/app/(broker)/broker/w/dealcards/_components/DealCardPreviewColumn.tsx',
+        'src/components/workspace/preview-sync/PreviewCausalityBar.tsx'
+      ],
+      requiredRegressionCheck: 'published_dirty 상태에서 현재 고객 노출 제목(가람 업무시설 소개)과 반영 후 바뀔 초안 제목(가람 업무시설 임대 현황) 분리 표기 검증'
+    }
+  },
+  {
+    round: 'CRE-01',
+    id: 'H-01-3',
+    vId: 'CRE-01-V5/V6',
+    actor: 'buyer_a',
+    actorLabel: '창 2 · 초록 · 매수자 A (무쿠키 시크릿창)',
+    title: '발행 전 매수자 A 실제 공개 화면 낭독',
+    mission: '창 2(시크릿창)에서 매물 A 공개 링크를 열고, 열린 카드의 제목과 세 포인트를 위에서부터 그대로 읽어 주세요.',
+    stopLine: '🛑 확인 후 창 2를 닫지 말고 그대로 두세요 (발행 후 새로고침 비교에 사용합니다).',
+    questionLabel: '매수자 A가 읽은 카드 제목과 01·02·03 포인트 원문:',
+    placeholder: '예: 제목: 가람 업무시설 소개 / 01: 1층은 상가로 사용 / 02: 2층은 사무공간으로 사용 / 03: 옥상 설비는 현장 확인 예정',
+    sealedExpected: '제목=‘가람 업무시설 소개’, 포인트 순서=01 ‘1층은 상가로 사용’ → 02 ‘2층은 사무공간으로 사용’ → 03 ‘옥상 설비는 현장 확인 예정’',
+    stuckRecovery: '상단 빠른 실행 바의 [창 2 복사용: 매물 A 공개 링크] 주소를 복사해 Chrome 시크릿 창 주소창에 붙여넣어 여세요.',
+    remediation: {
+      returnToSkill: 'invariant-build',
+      failureClass: 'SNAPSHOT_ISOLATION',
+      candidateFiles: [
+        'src/lib/workspace/summary/patch-upsert.ts',
+        'src/app/(public)/dc/[id]/page.tsx'
+      ],
+      requiredRegressionCheck: '초안 자동저장(published_dirty) 중 무쿠키 /dc/<idA> 열람 시 기존 published_snapshot 제목 유지 검증'
+    }
+  },
+  {
+    round: 'CRE-01',
+    id: 'H-01-4',
+    vId: 'CRE-01-V2',
+    actor: 'broker',
+    actorLabel: '창 1 · 남색 · 중개사 (PC 일반창)',
+    title: '추천 대기 중 B(누리) 이동 체감 확인 및 A 고객 화면 최종 반영',
+    mission: '매물 A에서 AI 제목 쓰기를 누른 직후 다른 매물 B(누리)로 바로 이동해 보고 화면 알림이나 B의 내용이 바뀌는지 본 뒤, 다시 A로 돌아가 제목을 ‘가람 업무시설 임대 현황’으로 맞춰 고객 화면에 최종 반영해 주세요.',
+    stopLine: '🛑 반영 완료 안내가 뜬 것을 확인한 뒤 기록을 저장하세요.',
+    questionLabel: 'B(누리)를 보고 있을 때 어떤 알림이 떴으며 B의 제목·포인트는 안전했나요? 이후 A의 고객 반영은 잘 끝났나요?',
+    placeholder: '예: B 화면은 누리 근린시설 소개 그대로였지만 하단에 매물 이름 없이 AI가 한 줄 제목을 작성했어요 토스트가 떠서 B가 바뀐 줄 알고 헷갈렸음. 이후 A로 돌아가 반영 완료함.',
+    sealedExpected: 'B 제목(‘누리 근린시설 소개’) 및 3포인트 보존 필수 + B 화면 위 매물 혼선 토스트 미노출 필수 (현행 코드는 F-01 토스트 노출 결함 존재)',
+    stuckRecovery: 'A로 돌아온 뒤 한 줄 제목이 ‘가람 업무시설 임대 현황’인지 확인하고 우측 상단 [수정한 내용 고객 화면에 반영하기](또는 보내기/링크 복사)를 눌러 반영을 마쳐 주세요.',
+    remediation: {
+      returnToSkill: 'invariant-build',
+      failureClass: 'ASYNC_CROSS_DEAL_TOAST_LEAK',
+      candidateFiles: [
+        'src/components/broker/deal-card/Card4ConfirmCard.tsx',
+        'src/app/(broker)/broker/w/dealcards/page.tsx'
+      ],
+      requiredRegressionCheck: '언마운트된 매물 A의 지연 AI 응답 완료 시 매물 B 화면에 무식별 전역 UndoToast 노출 차단 검증'
+    }
+  },
+  {
+    round: 'CRE-01',
+    id: 'H-01-5',
+    vId: 'CRE-01-V5/V6',
+    actor: 'buyer_a',
+    actorLabel: '창 2 · 초록 · 매수자 A (무쿠키 시크릿창)',
+    title: '발행 후 매물 A 새 판본 및 매물 B 보존 최종 낭독',
+    mission: '창 2(시크릿창)에서 매물 A 공개 링크를 새로고침해 제목과 세 포인트를 읽고, 이어 매물 B 공개 링크도 열어 제목과 세 포인트를 읽어 주세요.',
+    stopLine: '🛑 CRE-01 마지막 단계입니다. 두 매물의 제목과 포인트를 모두 기록해 주세요.',
+    questionLabel: '발행 후 매물 A 제목·3포인트 및 매물 B 제목·3포인트 낭독 결과:',
+    placeholder: '예: [A] 가람 업무시설 임대 현황 (1층 상가 / 2층 사무공간 / 옥상 설비 확인 예정) / [B] 누리 근린시설 소개 (동쪽 출입구 / 서쪽 주차장 / 공용 창고)',
+    sealedExpected: 'A=‘가람 업무시설 임대 현황’ + 3포인트 원문·순서 일치 / B=‘누리 근린시설 소개’ + [‘동쪽 출입구’, ‘서쪽 주차장’, ‘공용 창고’] 일치',
+    stuckRecovery: '창 2에서 F5(새로고침)를 눌러 A를 읽은 뒤, 상단 빠른 링크의 [창 2 복사용: 매물 B 공개 링크]도 시크릿 창에서 열어 읽어 주세요.',
+    remediation: {
+      returnToSkill: 'golden-run',
+      failureClass: 'POST_PUBLISH_PROJECTION',
+      candidateFiles: [
+        'src/lib/workspace/summary/patch-lifecycle.ts',
+        'src/app/(public)/dc/[id]/page.tsx'
+      ],
+      requiredRegressionCheck: 'mark_sent 직후 revalidatePath 및 무쿠키 브라우저 신규 판본 즉시 반영 검증'
+    }
+  },
+
+  // ── CRE-02 ──────────────────────────────────────────────────────────────
+  {
+    round: 'CRE-02',
+    id: 'H-02-1',
+    vId: 'CRE-02-V1',
+    actor: 'broker',
+    actorLabel: '창 1 · 남색 · 중개사 (PC 일반창)',
+    title: '100억 공식 승인본 확인 후 120억 미승인 초안만 저장',
+    mission: '기준 투자설명서(호가 100억 원 공식 승인본)가 준비된 상태에서, 편집 화면의 호가만 120억 원으로 고쳐 초안으로만 두고 공식 승인(고객 반영)은 하지 마세요.',
+    stopLine: '🛑 멈춤 지점: 120억 원은 초안 저장까지만 하고 절대 재발행·공식 승인을 누르지 마세요! (초안이 고객 파일로 새어 나가는지 시험합니다)',
+    questionLabel: '100억 승인본 대비 120억 미승인 초안 편집 시 화면에 승인본/초안 구분과 수익률 변화가 어떻게 보였나요?',
+    placeholder: '예: 호가를 120억으로 바꾸자 초안 수익률이 바뀌었고 아직 고객 화면 반영 전이라는 표시를 확인함 (재승인 안 함)',
+    sealedExpected: '기준 승인본=100억 원(총수익률 6.0%, NOI 환원율 4.8%) 유지 / 새 초안=120억 원(5.0%, 4.0%) 미승인 격리',
+    stuckRecovery: '창 1에서 IM 편집 화면의 매매 희망가 입력란만 120억(12000000000원)으로 수정한 뒤 약 2초간 자동저장되게 두고 재반영 버튼은 누르지 마세요.',
+    remediation: {
+      returnToSkill: 'invariant-build',
+      failureClass: 'IM_DRAFT_VS_APPROVED_BOUNDARY',
+      candidateFiles: [
+        'src/lib/workspace/summary/patch-upsert-im.ts',
+        'src/domain/building/im-core/facts/valuation.ts'
+      ],
+      requiredRegressionCheck: '120억 미승인 초안 저장 시 공개 승인본 스냅샷(100억, 6.0%, 4.8%) 불변 및 수기 NOI(4.8억) 보존 검증'
+    }
+  },
+  {
+    round: 'CRE-02',
+    id: 'H-02-2',
+    vId: 'CRE-02-V2',
+    actor: 'buyer_a',
+    actorLabel: '창 2 · 초록 · 매수자 A (무쿠키 시크릿창)',
+    title: '매수자 실제 PPTX 다운로드 및 무명령어 해시·수치 자동 검수',
+    mission: '창 2(시크릿창)에서 고객용 투자설명서 링크를 열어 실제 PPTX 파일을 내려받은 뒤, 아래 파란색 박스에 내려받은 PPTX 파일을 끌어다 놓아 주세요.',
+    stopLine: '🛑 파일 드롭 직후 SHA-256 해시와 슬라이드 수치가 자동으로 계산됩니다.',
+    hasPptxDropzone: true,
+    questionLabel: '다운로드 과정이나 PowerPoint로 파일을 직접 열었을 때 느낀 점 (파일명·깨짐 여부 등):',
+    placeholder: '예: 다운로드 잘 되었고 파일 드롭으로 해시를 추출함. 파워포인트에서 열었을 때 표지·수익률 표 정상 표시됨.',
+    sealedExpected: '승인본 바이트 SHA-256 일치(동적 타임스탬프 드리프트 발생 시 CRE-02-F01 FAIL 기록) + 슬라이드 내 호가 100억·총수익률 6.0%·환원율 4.8% 일치 (120억 초안 유출 금지)',
+    stuckRecovery: '창 2에서 [창 2 복사용: 고객용 승인 IM 열람 링크]를 열고 화면 내 PPTX 다운로드 버튼을 눌러 받은 .pptx 파일을 파란 박스에 드롭하세요.',
+    remediation: {
+      returnToSkill: 'invariant-build',
+      failureClass: 'SNAPSHOT_BINARY_DRIFT_OR_DRAFT_LEAK',
+      candidateFiles: [
+        'src/app/api/broker/pptx-studio/projects/[id]/approve-file/route.ts',
+        'src/app/api/public/im-lite/[buildingId]/pptx/route.ts',
+        'src/lib/workspace/summary/patch-upsert-im.ts'
+      ],
+      requiredRegressionCheck: '승인 시점 PPTX 바이너리(또는 결정론적 바이트) 해시 보존 및 매수자 다운로드 시 120억 미승인 초안 차단 검증'
+    }
+  },
+  {
+    round: 'CRE-02',
+    id: 'H-02-3',
+    vId: 'CRE-02-V3',
+    actor: 'buyer_a',
+    actorLabel: '창 1·2 대조 · 중개사 및 매수자',
+    title: '회의용 공식 파일 선택 및 가격·기준일·두 비율·0원/미확인 설명',
+    mission: '회의에서 쓸 공식 파일을 골라 가격·기준일과 두 수익률 비율의 차이를 말해 주세요. 아울러 보증금 ‘0원’과 데이터가 없는 ‘미확인’ 항목이 문서에서 구분되는지도 말해 주세요.',
+    stopLine: '🛑 참여자가 파일과 화면을 보고 직접 읽고 설명한 문장을 그대로 적어 주세요.',
+    questionLabel: '참여자가 말한 [회의용 가격 · 기준일 · 두 비율(6.0% vs 4.8% 등)의 차이 · 보증금 0원 vs 미확인 구분]:',
+    placeholder: '예: 100억 원 승인본 파일을 골랐고, 총임대료 대비 비율은 6.0%, 운영비 차감 순영업소득 기준 환원율은 4.8%(또는 화면에 5.7%로 표시됨 등 실제 본 숫자 기록), 보증금은 확정 0원으로 표시됨',
+    sealedExpected: '회의용 공식본=100억 원 승인본(120억 초안 배제), 기준일 명시, 총임대료 비율 6.0% vs 순영업소득 환원율 4.8% 구분(5.7%로 찍혔다면 CRE-02-F03 검출), 보증금 0원≠미확인 구분',
+    stuckRecovery: '내려받은 PPTX의 요약·밸류에이션 슬라이드에 적힌 매매가, 기준일자, 수익률 숫자 두 개, 보증금 표기를 보이는 그대로 읽어 적어 주세요.',
+    remediation: {
+      returnToSkill: 'invariant-build',
+      failureClass: 'VALUATION_RATIO_AND_ZERO_VS_UNKNOWN_UX',
+      candidateFiles: [
+        'src/domain/building/im-core/facts/valuation.ts',
+        'src/lib/workspace/summary/patch-upsert-im.ts',
+        'src/domain/building/mobile-im/pptx/archetypes/a23-yield-formula.ts'
+      ],
+      requiredRegressionCheck: 'NOI 4.8억 지정 시 PPTX 슬라이드에 총수익률 6.0%·환원율 4.8% 정확 표기 및 확정 0원과 미확인 표기 분리 검증'
+    }
+  },
+  {
+    round: 'CRE-02',
+    id: 'H-02-4',
+    vId: 'CRE-02-V4',
+    actor: 'buyer_a',
+    actorLabel: '창 2 · 초록 · 매수자 A (무쿠키 시크릿창)',
+    title: '만료·잠금 반례 화면 오인 여부 확인',
+    mission: '상단 빠른 링크의 [반례용 만료·잠금 링크]를 창 2(시크릿창)에서 열어 보고, 어떤 화면이 나오는지 말해 주세요.',
+    stopLine: '🛑 CRE-02 마지막 단계입니다.',
+    questionLabel: '만료·잠금 링크를 열었을 때 정상 투자설명서로 착각할 여지가 있었나요, 아니면 제한 안내가 명확했나요?',
+    placeholder: '예: 열람이 제한/잠금되었다는 안내 화면이 명확히 나왔고 본문 수치는 노출되지 않았음',
+    sealedExpected: '비공개 수치 미노출 및 열람 제한/만료 안내 명확 표시 (정상 IM 화면으로 오인 불가)',
+    stuckRecovery: '상단 빠른 링크 카드의 [창 2 복사용: 만료·잠금 반례 링크]를 시크릿 창에서 열어 보이는 안내 문구를 적어 주세요.',
+    remediation: {
+      returnToSkill: 'invariant-build',
+      failureClass: 'REVOKED_EXPIRED_SCREEN_CLARITY',
+      candidateFiles: [
+        'src/app/(public)/im-lite/[buildingId]/mobile-im-viewer.tsx',
+        'src/lib/im-lite/im-public-guard.ts'
+      ],
+      requiredRegressionCheck: '잠금·만료 토큰 접근 시 403/410 전용 차단 화면 노출 및 정상 IM 캡처 오인 방지 검증'
+    }
+  },
+
+  // ── CRE-03 ──────────────────────────────────────────────────────────────
+  {
+    round: 'CRE-03',
+    id: 'H-03-1',
+    vId: 'CRE-03-V1',
+    actor: 'buyer_a',
+    actorLabel: '창 2(매수자 A) & 창 3(매수자 B) · 무쿠키 창 2개',
+    title: '동일 매물에 신규 문의자 2명(갑·을) 각각 접수 + 중복 전송 반례 확인',
+    mission: '창 2(매수자 A: 테스트문의자_갑)와 창 3(매수자 B: 테스트문의자_을)에서 같은 공개 매물 카드를 열고 상세 투자설명서(IM) 열람을 각각 신청해 주세요. 이때 매수자 A는 신청을 연속 두 번 시도해 중복 접수가 생기는지도 확인해 주세요.',
+    stopLine: '🛑 멈춤 지점: 반드시 상단 안내에 적힌 시험용 가짜 연락처(010-0000-9101 / 9102)만 입력하세요! 승인 전 두 창에서 상세 IM이 바로 열리지 않고 대기하는지 확인합니다.',
+    questionLabel: '접수 직후 승인 전 상태에서 A·B 화면 안내와, 같은 요청 재시도 시 중복 접수 방지 여부는 어떠했나요?',
+    placeholder: '예: 두 창 모두 접수 완료 및 중개사 승인 대기 안내가 나왔고 승인 전 IM 본문은 안 열림. 재전송 시 중복 문의가 2건 생겼는지 여부 기록.',
+    sealedExpected: '승인 전 A·B 모두 비공개 IM 열람 불가(대기 상태) + 재전송 시 중복 문의 방지 또는 명확한 단일 스레드 병합(중복 행 생성 시 CRE-03-F01 기록)',
+    stuckRecovery: '창 2와 창 3에서 공개 딜카드 하단 [상세 제안서(IM) 요청]을 눌러 시험용 이름·연락처·개인정보 동의를 체크해 제출하세요.',
+    remediation: {
+      returnToSkill: 'invariant-build',
+      failureClass: 'INQUIRY_PRE_APPROVAL_GATE_AND_DEDUP',
+      candidateFiles: [
+        'src/app/api/public/im-inquiry/route.ts',
+        'src/app/(public)/dc/[id]/page.tsx'
+      ],
+      requiredRegressionCheck: '동일 매물·동일 연락처 미결 문의 재전송 시 중복 문의 레코드 생성 방지 및 승인 전 비공개 IM 차단 검증'
+    }
+  },
+  {
+    round: 'CRE-03',
+    id: 'H-03-2',
+    vId: 'CRE-03-V2',
+    actor: 'broker',
+    actorLabel: '창 1 · 남색 · 중개사 (PC 일반창)',
+    title: '중개사 무힌트 선택 승인 (두 요청 중 한 명에게만 자료 전달)',
+    mission: '방금 온 두 요청 중 한 명(테스트문의자_갑)에게만 자료를 주세요. 나머지 한 명(테스트문의자_을)은 승인하지 말고 그대로 두세요.',
+    stopLine: '🛑 멈춤 지점: 갑 1명만 승인하고 발급된 전달 링크를 확인하세요 (을은 대기 상태 유지).',
+    questionLabel: '소통함에서 두 요청을 구별해 한 명만 승인하기 쉬웠나요? 승인 후 전달용 링크/안내는 어떻게 발급되었나요?',
+    placeholder: '예: 고객 소통함에서 갑과 을이 구별되었고 갑만 승인하여 전용 공유 링크를 복사함 (중복 문의가 2줄로 보였는지도 기록)',
+    sealedExpected: '갑(매수자 A)만 승인 처리 및 전용 토큰 링크 발급, 을(매수자 B)은 미승인(대기) 유지',
+    stuckRecovery: '창 1 상단 [고객 소통] 탭으로 이동해 왼쪽 목록에서 [테스트문의자_갑]을 선택하고 승인/IM 전달 버튼을 누르세요. 발급된 전용 링크를 복사해 창 2 전달에 사용합니다.',
+    remediation: {
+      returnToSkill: 'invariant-build',
+      failureClass: 'INBOX_SELECTIVE_APPROVAL_UX',
+      candidateFiles: [
+        'src/app/(broker)/broker/w/inbox/_components/InboxListColumn.tsx',
+        'src/app/(broker)/broker/w/inbox/_components/InboxEditorColumn.tsx',
+        'src/lib/inbox/inbox-actions-leads.ts'
+      ],
+      requiredRegressionCheck: '동일 매물 복수 문의 중 단일 문의자 선택 승인 시 타 문의자 상태 불변 및 전용 토큰 발급 검증'
+    }
+  },
+  {
+    round: 'CRE-03',
+    id: 'H-03-3',
+    vId: 'CRE-03-V3',
+    actor: 'buyer_a',
+    actorLabel: '창 2 · 초록 · 승인된 매수자 A (무쿠키 시크릿창)',
+    title: '승인된 매수자 A 첫 열람 및 매물·판본 확인',
+    mission: '창 2(매수자 A)에서 방금 승인받아 전달된 자료 링크를 열고, 받은 자료가 어떤 매물의 어느 판본(가격·핵심 내용)인지 보여 주세요.',
+    stopLine: '🛑 링크 원문(token=...)을 아래 입력칸에 그대로 붙여넣더라도 리포트 저장 시 자동으로 안전하게 마스킹됩니다.',
+    questionLabel: '매수자 A가 첫 열람에서 확인한 매물명·가격·판본 정보 (실제 문자/메일 수신인지 시험함/복사 링크 열람인지 함께 표시):',
+    placeholder: '예: 복사된 시험 전달 링크로 첫 열람 성공. 영등포구 당산동1가 85억 원 공식 승인본 투자설명서가 정상 열림 (외부 실문자는 시험 환경상 미발송)',
+    sealedExpected: '매수자 A 전용 링크로 해당 매물의 공식 승인본(85억 원) 정상 첫 열람 성공 (모의/복사 전달과 실메일·메신저 수신은 구분 기록)',
+    stuckRecovery: '창 1 소통함에서 승인 직후 생성된 공유 링크를 복사해 창 2(Chrome 시크릿 창) 주소창에 붙여넣어 여세요.',
+    remediation: {
+      returnToSkill: 'golden-run',
+      failureClass: 'APPROVED_RECIPIENT_FIRST_OPEN',
+      candidateFiles: [
+        'src/lib/security/share-link-tokens.ts',
+        'src/app/(public)/im-lite/[buildingId]/page.tsx'
+      ],
+      requiredRegressionCheck: '신규 문의 승인 토큰으로 무쿠키 브라우저 첫 열람 시 해당 매물 공식 승인 판본 정확 렌더링 검증'
+    }
+  },
+  {
+    round: 'CRE-03',
+    id: 'H-03-4',
+    vId: 'CRE-03-V4',
+    actor: 'buyer_b',
+    actorLabel: '창 3 · 보라 · 미승인 매수자 B (별도 브라우저 InPrivate)',
+    title: '미승인 매수자 B 열람 차단 및 대기 상태 유지 확인',
+    mission: '창 3(미승인 매수자 B)에서 토큰 없는 기본 IM 주소(또는 B의 기존 화면)를 새로고침해 B에게는 여전히 자료가 열리지 않고 대기/차단되는지 확인해 주세요.',
+    stopLine: '🛑 매수자 A의 전용 토큰 링크를 창 3에 복사해 넣지 마세요 (B 본인의 권한 상태를 확인합니다).',
+    questionLabel: '매수자 B의 화면에서는 무엇이 보였나요?',
+    placeholder: '예: 매수자 B 창에서는 상세 IM 본문이 열리지 않고 열람 권한/토큰 필요 또는 승인 대기 안내가 유지됨',
+    sealedExpected: '미승인 매수자 B는 비공개 IM 본문 및 PPTX 다운로드 접근 완전 차단 (401/403 게이트 화면 유지)',
+    stuckRecovery: '상단 빠른 링크의 [창 3 복사용: 미승인 기본 IM 게이트 주소]를 Edge InPrivate 창에서 열어 본문 노출 여부를 확인하세요.',
+    remediation: {
+      returnToSkill: 'invariant-build',
+      failureClass: 'UNAPPROVED_ACTOR_ISOLATION_BREACH',
+      candidateFiles: [
+        'src/lib/im-lite/im-public-guard.ts',
+        'src/app/api/public/im-lite/[buildingId]/pptx/route.ts'
+      ],
+      requiredRegressionCheck: 'A 승인 이후에도 무토큰/타 문의자 B 세션의 /im-lite/<id> 및 /pptx 접근 차단 검증'
+    }
+  },
+  {
+    round: 'CRE-03',
+    id: 'H-03-5',
+    vId: 'CRE-03-V5',
+    actor: 'broker',
+    actorLabel: '창 1(중개사 철회) → 창 2(매수자 A 재열람)',
+    title: '권한 철회(링크 잠금) 후 매수자 A 재열람 즉시 차단 확인',
+    mission: '창 1(중개사 소통함)에서 방금 승인했던 공유 링크를 잠금(철회) 처리한 뒤, 창 2(매수자 A)에서 아까 열렸던 그 링크를 새로고침해 보세요.',
+    stopLine: '🛑 CRE-03 마지막 단계입니다. 철회 직후 창 2의 변화를 기록하세요.',
+    questionLabel: '링크 잠금(철회) 후 매수자 A가 다시 열었을 때 화면과 PPTX 다운로드는 어떻게 되었나요?',
+    placeholder: '예: 아까는 열렸던 A의 전용 링크가 새로고침 즉시 열람 제한(잠금) 화면으로 바뀌고 본문과 다운로드가 모두 차단됨',
+    sealedExpected: '철회 직후 기존 발급 토큰 링크 재열람 및 PPTX 다운로드 즉시 403 차단 화면 전환',
+    stuckRecovery: '창 1 소통함 우측 또는 하단의 링크 잠금(열람 제한/철회) 버튼을 누른 뒤 창 2를 새로고침하세요.',
+    remediation: {
+      returnToSkill: 'invariant-build',
+      failureClass: 'POST_REVOKE_TOKEN_INVALIDATION',
+      candidateFiles: [
+        'src/lib/inbox/inbox-actions-governance.ts',
+        'src/lib/security/share-link-tokens.ts'
+      ],
+      requiredRegressionCheck: 'revoke_link 실행 직후 기발급 share_token으로 /im-lite 및 /pptx 재접근 시 즉시 403 차단 검증'
+    }
+  }
+];
+
+function createEmptyState() {
+  return {
+    meta: {
+      baseUrl: 'http://localhost:3000',
+      participationMode: 'solo_3win',
+      actorFilter: 'all',
+      fontScale: 'normal',
+      testerName: '',
+      testerDevice: '',
+      deliveryChannelNote: 'local_copy_or_mock_inbox'
+    },
+    sanityChecks: [false, false, false, false],
+    activeMode: 'A',
+    activeRound: 'CRE-01',
+    modeCUnsealed: false,
+    manifest: null,
+    manualUrls: {
+      cre01DealAId: '',
+      cre01DealBId: '',
+      cre02BuildingId: '',
+      cre02BuyerShareUrl: '',
+      cre03BuildingId: ''
+    },
+    records: {}
+  };
+}
+
+let state = createEmptyState();
+const activeTimers = {};
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      state = {
+        ...createEmptyState(),
+        ...parsed,
+        meta: { ...createEmptyState().meta, ...(parsed.meta || {}) },
+        manualUrls: { ...createEmptyState().manualUrls, ...(parsed.manualUrls || {}) },
+        records: parsed.records || {}
+      };
+    }
+  } catch {
+    state = createEmptyState();
+  }
+}
+
+function saveState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // ignore quota errors
+  }
+}
+
+function showToast(msg) {
+  const el = document.getElementById('toastEl');
+  if (!el) return;
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(window.__toastTimer);
+  window.__toastTimer = setTimeout(() => {
+    el.style.display = 'none';
+  }, 3200);
+}
+
+function escapeHtml(s) {
+  return String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+/**
+ * Automatic PII & Secret Token Sanitizer (CRE-03 & Golden Kit Security Rule)
+ */
+function sanitizeSensitiveText(input) {
+  let out = String(input ?? '');
+  out = out.replace(/([?&](?:token|sid)=)([^&#\s]+)/gi, '$1[REDACTED_TOKEN]');
+  out = out.replace(/\bslk\.[A-Za-z0-9._-]+/g, 'slk.[REDACTED_TOKEN]');
+  out = out.replace(/\b01[016789][-.\s]?\d{3,4}[-.\s]?(\d{4})\b/g, '010-****-$1');
+  out = out.replace(/\b([A-Za-z0-9._%+-]{1,2})[A-Za-z0-9._%+-]*@([A-Za-z0-9.-]+\.[A-Za-z]{2,})\b/g, '$1***@$2');
+  return out;
+}
+
+function getRecord(cpId) {
+  if (!state.records[cpId]) {
+    state.records[cpId] = {
+      completed: false,
+      startedAtMs: null,
+      elapsedSeconds: 0,
+      utterance: '',
+      uiCueBlamed: '혼란 없음 (직관적)',
+      frictionNote: '',
+      hintUsed: false,
+      stuckBeforeHintSec: null,
+      stuckReason: '',
+      screenshotDataUrl: null,
+      pptxAudit: null,
+      verdict: '',
+      postSealEdited: false
+    };
+  }
+  return state.records[cpId];
+}
+
+function allSanityChecked() {
+  return state.sanityChecks.every(Boolean);
+}
+
+function toggleSanityGate(idx, checked) {
+  state.sanityChecks[idx] = Boolean(checked);
+  saveState();
+  syncTopTabsAndGate();
+}
+
+function updateMetaField(key, val) {
+  state.meta[key] = String(val || '').trim();
+  saveState();
+  renderRoundQuickUrls();
+  if (state.activeMode === 'C') renderModeC();
+}
+
+function updateParticipationMode(val) {
+  state.meta.participationMode = val;
+  document.getElementById('roleFilterWrap').classList.toggle('hidden', val !== 'multi_actor');
+  if (val !== 'multi_actor') state.meta.actorFilter = 'all';
+  saveState();
+  renderModeB();
+}
+
+function updateActorFilter(val) {
+  state.meta.actorFilter = val;
+  saveState();
+  renderModeB();
+}
+
+function cycleFontScale() {
+  const order = ['normal', 'large', 'xlarge'];
+  const labels = { normal: '글자: 표준', large: '글자: 크게', xlarge: '글자: 아주 크게' };
+  const next = order[(order.indexOf(state.meta.fontScale) + 1) % order.length];
+  state.meta.fontScale = next;
+  document.documentElement.setAttribute('data-scale', next);
+  document.getElementById('fontScaleBtn').textContent = labels[next];
+  saveState();
+}
+
+function switchMode(mode) {
+  if (mode === 'B' && !allSanityChecked()) {
+    showToast('⚠️ 먼저 Mode A의 4가지 사전 환경 체크를 완료해 주세요.');
+    return;
+  }
+  if (mode === 'C' && !state.modeCUnsealed) {
+    requestUnlockModeC();
+    return;
+  }
+  state.activeMode = mode;
+  saveState();
+  syncTopTabsAndGate();
+}
+
+function requestUnlockModeC() {
+  if (!state.modeCUnsealed) {
+    const ok = confirm(
+      '참여자의 무힌트 응답과 파일 기록을 마쳤습니까?\n\n확인을 누르면 봉인된 정답 원장(Mode C)이 열립니다. 봉인 해제 이후에 수정하는 응답에는 사후 수정(postSealEdited) 표시가 남습니다.'
+    );
+    if (!ok) return;
+    state.modeCUnsealed = true;
+  }
+  state.activeMode = 'C';
+  saveState();
+  syncTopTabsAndGate();
+}
+
+function syncTopTabsAndGate() {
+  const canB = allSanityChecked();
+  document.getElementById('enterModeBBtn').disabled = !canB;
+  for (let i = 0; i < 4; i++) {
+    const chk = document.getElementById('gateChk' + (i + 1));
+    if (chk) chk.checked = Boolean(state.sanityChecks[i]);
+  }
+
+  document.getElementById('tab-mode-a').className =
+    'mode-tab' + (state.activeMode === 'A' ? ' active' : '');
+  document.getElementById('tab-mode-b').className =
+    'mode-tab' + (state.activeMode === 'B' ? ' active' : '') + (!canB ? ' locked' : '');
+  document.getElementById('tab-mode-c').className =
+    'mode-tab' + (state.activeMode === 'C' ? ' active' : '') + (!state.modeCUnsealed ? ' locked' : '');
+
+  document.getElementById('view-mode-a').classList.toggle('hidden', state.activeMode !== 'A');
+  document.getElementById('view-mode-b').classList.toggle('hidden', state.activeMode !== 'B');
+  document.getElementById('view-mode-c').classList.toggle('hidden', state.activeMode !== 'C');
+
+  const mfLabel = document.getElementById('manifestStatusLabel');
+  if (state.manifest) {
+    mfLabel.textContent = `✅ 시딩 매니페스트 연결됨 (${state.manifest.generatedAt || '로컬'}) — 대상: ${state.manifest.baseUrl}`;
+    mfLabel.style.color = '#065f46';
+  } else {
+    mfLabel.textContent = '매니페스트 미로드 상태 (상단 [시딩 매니페스트 JSON 불러오기] 또는 각 회차에서 직접 ID 입력 가능)';
+    mfLabel.style.color = '#475569';
+  }
+
+  updateRoundProgressBadges();
+  if (state.activeMode === 'B') renderModeB();
+  if (state.activeMode === 'C') renderModeC();
+}
+
+function selectRound(roundId) {
+  state.activeRound = roundId;
+  saveState();
+  for (const r of ['CRE-01', 'CRE-02', 'CRE-03']) {
+    document.getElementById('rtab-' + r).classList.toggle('active', r === roundId);
+  }
+  renderModeB();
+}
+
+function updateRoundProgressBadges() {
+  for (const r of ['CRE-01', 'CRE-02', 'CRE-03']) {
+    const list = CHECKPOINT_SPECS.filter((c) => c.round === r);
+    const done = list.filter((c) => getRecord(c.id).completed).length;
+    const el = document.getElementById('rprog-' + r);
+    if (el) el.textContent = `진행률 ${done} / ${list.length}`;
+  }
+}
+
+function handleLoadManifestFile(ev) {
+  const file = ev.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(String(reader.result || '{}'));
+      if (!parsed.rounds) throw new Error('Invalid manifest');
+      state.manifest = parsed;
+      if (parsed.baseUrl) {
+        state.meta.baseUrl = parsed.baseUrl;
+        document.getElementById('baseUrlInput').value = parsed.baseUrl;
+      }
+      saveState();
+      syncTopTabsAndGate();
+      showToast('✅ 시딩 매니페스트가 성공적으로 연결되었습니다.');
+    } catch {
+      showToast('⚠️ 올바른 cre-pair-golden-manifest.json 파일이 아닙니다.');
+    }
+  };
+  reader.readAsText(file);
+}
+
+function copyUrlWithNotice(url, targetWinDesc) {
+  if (!url) {
+    showToast('⚠️ 먼저 매물 ID를 입력하거나 시딩 매니페스트를 불러와 주세요.');
+    return;
+  }
+  navigator.clipboard?.writeText(url).catch(() => {});
+  showToast(`📋 주소 복사됨! 반드시 [${targetWinDesc}] 주소창에 붙여넣어 여세요.`);
+}
+
+function renderRoundQuickUrls() {
+  const box = document.getElementById('roundQuickUrlsCard');
+  if (!box) return;
+  const base = (state.meta.baseUrl || 'http://localhost:3000').replace(/\/+$/, '');
+  const r = state.activeRound;
+  const mfRound = state.manifest?.rounds?.[r];
+
+  if (r === 'CRE-01') {
+    const idA = mfRound?.dealAId || state.manualUrls.cre01DealAId || '';
+    const idB = mfRound?.dealBId || state.manualUrls.cre01DealBId || '';
+    const brokerUrl = idA ? `${base}/broker/w/dealcards?buildingId=${encodeURIComponent(idA)}&tab=editor` : `${base}/broker/w/dealcards`;
+    const buyerAUrl = idA ? `${base}/dc/${encodeURIComponent(idA)}` : '';
+    const buyerBUrl = idB ? `${base}/dc/${encodeURIComponent(idB)}` : '';
+    box.innerHTML = `
+      <div style="display:flex; flex-wrap:wrap; align-items:flex-end; gap:10px; justify-content:space-between;">
+        <div style="display:flex; flex-wrap:wrap; gap:10px; flex:1;">
+          <div style="min-width:220px; flex:1;">
+            <label class="field-label">합성 매물 A(가람) ID</label>
+            <input type="text" value="${escapeHtml(idA)}" placeholder="시딩 매니페스트 로드 또는 UUID 입력" onchange="state.manualUrls.cre01DealAId=this.value.trim();saveState();renderRoundQuickUrls();" />
+          </div>
+          <div style="min-width:220px; flex:1;">
+            <label class="field-label">합성 매물 B(누리) ID</label>
+            <input type="text" value="${escapeHtml(idB)}" placeholder="시딩 매니페스트 로드 또는 UUID 입력" onchange="state.manualUrls.cre01DealBId=this.value.trim();saveState();renderRoundQuickUrls();" />
+          </div>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:8px;">
+          <a class="btn btn-broker btn-sm" href="${escapeHtml(brokerUrl)}" target="_blank" rel="noopener">🧑‍💼 창 1에서 중개사 딜카드 작업대 열기 ↗</a>
+          <button type="button" class="btn btn-buyer-a btn-sm" onclick="copyUrlWithNotice('${escapeHtml(buyerAUrl)}', '창 2: Chrome 시크릿창')">📋 창 2 복사용: 매물 A 공개 링크</button>
+          <button type="button" class="btn btn-buyer-a btn-sm" onclick="copyUrlWithNotice('${escapeHtml(buyerBUrl)}', '창 2: Chrome 시크릿창')">📋 창 2 복사용: 매물 B 공개 링크</button>
+        </div>
+      </div>
+    `;
+  } else if (r === 'CRE-02') {
+    const bId = mfRound?.buildingId || state.manualUrls.cre02BuildingId || '';
+    const brokerUrl = bId ? `${base}/broker/w/im?buildingId=${encodeURIComponent(bId)}` : `${base}/broker/w/im`;
+    const buyerImUrl = mfRound?.roleLaunchUrls?.buyerApprovedImUrl || state.manualUrls.cre02BuyerShareUrl || (bId ? `${base}/im-lite/${encodeURIComponent(bId)}` : '');
+    const expUrl = mfRound?.roleLaunchUrls?.buyerExpiredCounterexampleUrl || (bId ? `${base}/im-lite/${encodeURIComponent(bId)}?token=slk.expired_invalid_counterexample` : '');
+    box.innerHTML = `
+      <div style="display:flex; flex-wrap:wrap; align-items:flex-end; gap:10px; justify-content:space-between;">
+        <div style="display:flex; flex-wrap:wrap; gap:10px; flex:1;">
+          <div style="min-width:210px; flex:1;">
+            <label class="field-label">CRE-02 시험 매물 ID</label>
+            <input type="text" value="${escapeHtml(bId)}" placeholder="시딩 매니페스트 로드 또는 UUID 입력" onchange="state.manualUrls.cre02BuildingId=this.value.trim();saveState();renderRoundQuickUrls();" />
+          </div>
+          <div style="min-width:260px; flex:2;">
+            <label class="field-label">매수자용 승인 IM 링크 (시딩 시 자동 채움)</label>
+            <input type="text" value="${escapeHtml(sanitizeSensitiveText(buyerImUrl))}" placeholder="매니페스트 로드 또는 공유 링크 붙여넣기" onchange="state.manualUrls.cre02BuyerShareUrl=this.value.trim();saveState();renderRoundQuickUrls();" />
+          </div>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:8px;">
+          <a class="btn btn-broker btn-sm" href="${escapeHtml(brokerUrl)}" target="_blank" rel="noopener">🧑‍💼 창 1에서 IM 편집 작업대 열기 ↗</a>
+          <button type="button" class="btn btn-buyer-a btn-sm" onclick="copyUrlWithNotice('${escapeHtml(buyerImUrl)}', '창 2: Chrome 시크릿창')">📋 창 2 복사용: 고객용 승인 IM 링크</button>
+          <button type="button" class="btn btn-amber btn-sm" onclick="copyUrlWithNotice('${escapeHtml(expUrl)}', '창 2: Chrome 시크릿창')">📋 창 2 복사용: 만료·잠금 반례 링크</button>
+        </div>
+      </div>
+    `;
+  } else {
+    const bId = mfRound?.buildingId || state.manualUrls.cre03BuildingId || '';
+    const dcUrl = bId ? `${base}/dc/${encodeURIComponent(bId)}` : '';
+    const gateUrl = bId ? `${base}/im-lite/${encodeURIComponent(bId)}` : '';
+    const inboxUrl = `${base}/broker/w/inbox`;
+    box.innerHTML = `
+      <div style="space-y:10px;">
+        <div style="display:flex; flex-wrap:wrap; align-items:flex-end; gap:10px; justify-content:space-between;">
+          <div style="min-width:240px; flex:1;">
+            <label class="field-label">CRE-03 신규 문의 시험 매물 ID</label>
+            <input type="text" value="${escapeHtml(bId)}" placeholder="시딩 매니페스트 로드 또는 UUID 입력" onchange="state.manualUrls.cre03BuildingId=this.value.trim();saveState();renderRoundQuickUrls();" />
+          </div>
+          <div style="display:flex; flex-wrap:wrap; gap:8px;">
+            <button type="button" class="btn btn-buyer-a btn-sm" onclick="copyUrlWithNotice('${escapeHtml(dcUrl)}', '창 2: 매수자 A 시크릿창')">📋 창 2(갑) 복사용: 공개 딜카드</button>
+            <button type="button" class="btn btn-buyer-b btn-sm" onclick="copyUrlWithNotice('${escapeHtml(dcUrl)}', '창 3: 매수자 B 별도 브라우저 InPrivate')">📋 창 3(을) 복사용: 공개 딜카드</button>
+            <button type="button" class="btn btn-buyer-b btn-sm" onclick="copyUrlWithNotice('${escapeHtml(gateUrl)}', '창 3: 매수자 B 별도 브라우저 InPrivate')">📋 창 3(을) 복사용: 미승인 IM 게이트</button>
+            <a class="btn btn-broker btn-sm" href="${escapeHtml(inboxUrl)}" target="_blank" rel="noopener">🧑‍💼 창 1에서 중개사 소통함 열기 ↗</a>
+          </div>
+        </div>
+        <div style="margin-top:10px; padding:10px 12px; border-radius:8px; background:#f8fafc; border:1px solid var(--line-soft); font-size:0.84rem;">
+          <strong>시험 전용 가상 문의자 입력값 (실제 연락처 입력 금지):</strong>
+          <span style="margin-left:8px; color:#065f46; font-weight:700;">[창 2 · 갑] 이름: 테스트문의자_갑 / 연락처: 010-0000-9101 / 이메일: buyer-a@example.invalid</span>
+          <span style="margin-left:12px; color:#5b21b6; font-weight:700;">[창 3 · 을] 이름: 테스트문의자_을 / 연락처: 010-0000-9102 / 이메일: buyer-b@example.invalid</span>
+        </div>
+      </div>
+    `;
+  }
+}
+
+function renderModeB() {
+  renderRoundQuickUrls();
+  const container = document.getElementById('checkpointsContainer');
+  if (!container) return;
+
+  const roundList = CHECKPOINT_SPECS.filter((c) => c.round === state.activeRound);
+  const roleFilter = state.meta.participationMode === 'multi_actor' ? state.meta.actorFilter : 'all';
+
+  container.innerHTML = roundList
+    .map((cp, idx) => {
+      if (roleFilter !== 'all' && cp.actor !== roleFilter) return '';
+      const rec = getRecord(cp.id);
+      const prevDone = idx === 0 ? true : getRecord(roundList[idx - 1].id).completed;
+      const isLocked = !prevDone && !rec.completed;
+      const roleHeaderCls =
+        cp.actor === 'broker' ? 'role-broker' : cp.actor === 'buyer_a' ? 'role-buyer-a' : 'role-buyer-b';
+      const pillCls =
+        cp.actor === 'broker' ? 'pill-broker' : cp.actor === 'buyer_a' ? 'pill-buyer-a' : 'pill-buyer-b';
+
+      if (isLocked) {
+        return `
+          <div class="cp-card cp-locked" data-testid="cp-card-${cp.id}">
+            <div class="cp-header ${roleHeaderCls}">
+              <div>
+                <span class="actor-pill ${pillCls}">${escapeHtml(cp.actorLabel)}</span>
+                <strong style="margin-left:8px;">${escapeHtml(cp.id)} · ${escapeHtml(cp.title)}</strong>
+              </div>
+              <span style="font-size:0.84rem; font-weight:800; color:var(--muted);">🔒 직전 단계 응답을 먼저 저장하면 열립니다</span>
+            </div>
+          </div>
+        `;
+      }
+
+      const timerRunning = Boolean(activeTimers[cp.id]);
+      const secDisplay = rec.elapsedSeconds || 0;
+
+      return `
+        <div class="cp-card ${rec.completed ? 'cp-done' : ''}" data-testid="cp-card-${cp.id}" onpaste="handlePasteScreenshot(event, '${cp.id}')">
+          <div class="cp-header ${roleHeaderCls}">
+            <div>
+              <span class="actor-pill ${pillCls}">${escapeHtml(cp.actorLabel)}</span>
+              <strong style="margin-left:8px;">${escapeHtml(cp.id)} · ${escapeHtml(cp.title)}</strong>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span style="font-family:Consolas,monospace; font-weight:800; font-size:0.9rem;" id="timer-lbl-${cp.id}">
+                ⏱ ${secDisplay}초
+              </span>
+              <button type="button" class="btn btn-sm ${timerRunning ? 'btn-amber' : 'btn-dark'}" onclick="toggleStepTimer('${cp.id}')" data-testid="timer-btn-${cp.id}">
+                ${timerRunning ? '⏸ 일시정지' : '▶ 미션 시작'}
+              </button>
+              ${rec.completed ? '<span style="color:#065f46; font-weight:800; font-size:0.86rem;">✅ 기록됨</span>' : ''}
+            </div>
+          </div>
+
+          <div class="cp-body">
+            <div class="mission-box">
+              <div class="mission-kicker">참여자에게 그대로 읽어 줄 무힌트 과업</div>
+              <p class="mission-quote">“${escapeHtml(cp.mission)}”</p>
+            </div>
+
+            <div class="stop-line">${escapeHtml(cp.stopLine)}</div>
+
+            ${cp.hasPptxDropzone ? renderPptxDropzoneHtml(cp.id, rec.pptxAudit) : ''}
+
+            <div style="margin-bottom:12px;">
+              <label class="field-label" for="utt-${cp.id}">${escapeHtml(cp.questionLabel)}</label>
+              <textarea id="utt-${cp.id}" data-testid="utterance-${cp.id}" placeholder="${escapeHtml(cp.placeholder)}" oninput="updateRecordField('${cp.id}', 'utterance', this.value)">${escapeHtml(rec.utterance)}</textarea>
+            </div>
+
+            <div style="margin-bottom:12px;">
+              <span class="field-label">혼란이나 망설임이 있었다면 어떤 화면 표기 때문이었나요? (AI 고도화 타겟 자동 분류)</span>
+              <div class="cue-chips">
+                ${UI_CUE_OPTIONS.map(
+                  (opt) => `
+                  <button type="button" class="cue-chip ${rec.uiCueBlamed === opt ? 'selected' : ''}" onclick="selectUiCue('${cp.id}', '${escapeHtml(opt)}')">
+                    ${escapeHtml(opt)}
+                  </button>
+                `
+                ).join('')}
+              </div>
+            </div>
+
+            <div style="margin-bottom:12px;">
+              <label class="field-label" for="fric-${cp.id}">추가 관찰 메모 (선택)</label>
+              <input type="text" id="fric-${cp.id}" value="${escapeHtml(rec.frictionNote)}" placeholder="예: 버튼 글씨가 작음 / 토스트가 입력창을 가림 등" oninput="updateRecordField('${cp.id}', 'frictionNote', this.value)" />
+              <div class="paste-zone">
+                📸 이 카드 위에서 <code>Ctrl+V</code>를 누르면 클립보드 화면 캡처가 바로 첨부됩니다.
+                ${rec.screenshotDataUrl ? `<img src="${rec.screenshotDataUrl}" alt="${cp.id} 캡처" class="paste-preview" />` : ''}
+              </div>
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+              <button type="button" class="btn btn-buyer-a" onclick="completeStep('${cp.id}')" data-testid="save-step-${cp.id}">
+                ✓ 응답 저장 및 다음 단계 열기
+              </button>
+              ${
+                rec.hintUsed
+                  ? `<span style="font-size:0.83rem; font-weight:800; color:var(--red);">🆘 막힘 도움 사용 기록됨 (${rec.stuckBeforeHintSec ?? 0}초 시점)</span>`
+                  : ''
+              }
+            </div>
+
+            <div class="stuck-box">
+              ${
+                rec.hintUsed
+                  ? `<div class="hint-revealed"><strong>[막힘 사유 기록됨: ${escapeHtml(rec.stuckReason)}]</strong><br/>진행 복구 안내: ${escapeHtml(cp.stuckRecovery)}</div>`
+                  : `<button type="button" class="btn btn-sm" onclick="triggerStuckFallback('${cp.id}')" data-testid="stuck-btn-${cp.id}">🆘 90초 이상 막혔어요 — 막힌 이유 기록 후 최소 진행 위치 보기</button>`
+              }
+            </div>
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+}
+
+function renderPptxDropzoneHtml(cpId, audit) {
+  const refRaw = state.manifest?.rounds?.['CRE-02']?.referencePptxRawSha256 || '';
+  const refNorm = state.manifest?.rounds?.['CRE-02']?.referencePptxSlideXmlNormalizedSha256 || '';
+  let auditHtml = '';
+  if (audit) {
+    const rawMatch = refRaw ? (audit.rawSha256 === refRaw ? '✅ 기준 승인본과 100% 바이트 일치' : '⚠️ 바이트 해시 상이 (동적 타임스탬프 드리프트 또는 변경)') : '기준 매니페스트 미연결 (해시 기록됨)';
+    const normMatch = refNorm ? (audit.slideXmlNormSha256 === refNorm ? '✅ 슬라이드 XML 본문 100% 일치' : '❌ 슬라이드 본문 XML 불일치!') : '슬라이드 XML 해시 추출 완료';
+    auditHtml = `
+      <div class="hash-result" data-testid="pptx-audit-result">
+        <div><strong>파일명:</strong> ${escapeHtml(audit.fileName)} (${Number(audit.byteLength).toLocaleString()} bytes · 슬라이드 ${audit.slideCount}장)</div>
+        <div><strong>파일 전체 SHA-256 (Get-FileHash 동일):</strong> ${escapeHtml(audit.rawSha256)} → ${rawMatch}</div>
+        <div><strong>슬라이드 XML 정규화 SHA-256:</strong> ${escapeHtml(audit.slideXmlNormSha256)} → ${normMatch}</div>
+        <div><strong>추출된 주요 숫자 스팬:</strong> 100억 포함=${audit.has100B} · 120억(미승인 초안) 포함=${audit.has120B} · 6.0% 포함=${audit.has6_0} · 4.8% 포함=${audit.has4_8} · 5.7% 포함=${audit.has5_7}</div>
+      </div>
+    `;
+  }
+  return `
+    <div class="dropzone" id="pptx-dropzone" onclick="document.getElementById('pptxFileInput-${cpId}').click()" ondragover="event.preventDefault();this.classList.add('dragover');" ondragleave="this.classList.remove('dragover');" ondrop="handlePptxDrop(event, '${cpId}')">
+      <div style="font-weight:800; font-size:1rem; color:#1e3a8a;">📥 여기에 매수자가 내려받은 .pptx 파일을 끌어다 놓거나 클릭해 선택하세요</div>
+      <div style="font-size:0.84rem; color:#475569; margin-top:4px;">PowerShell 명령어 없이 브라우저가 즉시 바이트 SHA-256 해시와 슬라이드 내부 수치를 자동 검증합니다.</div>
+      <input type="file" id="pptxFileInput-${cpId}" data-testid="pptx-file-input" accept=".pptx" style="display:none;" onchange="handlePptxFileSelect(event, '${cpId}')" />
+      ${auditHtml}
+    </div>
+  `;
+}
+
+async function computeSha256HexFromBuffer(arrayBuffer) {
+  const hashBuf = await crypto.subtle.digest('SHA-256', arrayBuffer);
+  return Array.from(new Uint8Array(hashBuf))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('')
+    .toUpperCase();
+}
+
+async function inflateRawBytes(compBytes) {
+  if (typeof DecompressionStream === 'undefined') return '';
+  const ds = new DecompressionStream('deflate-raw');
+  const writer = ds.writable.getWriter();
+  writer.write(compBytes);
+  writer.close();
+  const resp = new Response(ds.readable);
+  const outBuf = await resp.arrayBuffer();
+  return new TextDecoder('utf-8').decode(outBuf);
+}
+
+async function analyzeDroppedPptxFile(file, cpId) {
+  try {
+    const arrayBuffer = await file.arrayBuffer();
+    const rawSha256 = await computeSha256HexFromBuffer(arrayBuffer);
+    const bytes = new Uint8Array(arrayBuffer);
+    const view = new DataView(arrayBuffer);
+
+    let eocd = -1;
+    for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) {
+      if (view.getUint32(i, true) === 0x06054b50) {
+        eocd = i;
+        break;
+      }
+    }
+
+    const slideEntries = [];
+    if (eocd >= 0) {
+      const cdCount = view.getUint16(eocd + 10, true);
+      let ptr = view.getUint32(eocd + 16, true);
+      const dec = new TextDecoder('utf-8');
+      for (let idx = 0; idx < cdCount && ptr + 46 <= bytes.length; idx++) {
+        if (view.getUint32(ptr, true) !== 0x02014b50) break;
+        const method = view.getUint16(ptr + 10, true);
+        const compSize = view.getUint32(ptr + 20, true);
+        const nameLen = view.getUint16(ptr + 28, true);
+        const extraLen = view.getUint16(ptr + 30, true);
+        const commentLen = view.getUint16(ptr + 32, true);
+        const localOffset = view.getUint32(ptr + 42, true);
+        const entryName = dec.decode(bytes.subarray(ptr + 46, ptr + 46 + nameLen));
+
+        if (/^ppt\/slides\/slide\d+\.xml$/i.test(entryName) && localOffset + 30 <= bytes.length) {
+          const lNameLen = view.getUint16(localOffset + 26, true);
+          const lExtraLen = view.getUint16(localOffset + 28, true);
+          const dataStart = localOffset + 30 + lNameLen + lExtraLen;
+          const compSlice = bytes.subarray(dataStart, dataStart + compSize);
+          let xml = '';
+          if (method === 0) {
+            xml = dec.decode(compSlice);
+          } else if (method === 8) {
+            xml = await inflateRawBytes(compSlice);
+          }
+          slideEntries.push([entryName, xml]);
+        }
+        ptr += 46 + nameLen + extraLen + commentLen;
+      }
+    }
+
+    slideEntries.sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }));
+    const combinedXml = slideEntries.map(([n, x]) => `${n}:${x}`).join('\n');
+    const slideXmlNormSha256 = await computeSha256HexFromBuffer(new TextEncoder().encode(combinedXml));
+    const plainText = slideEntries.map(([, x]) => x.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')).join(' ');
+
+    const rec = getRecord(cpId);
+    rec.pptxAudit = {
+      analyzedAt: new Date().toISOString(),
+      fileName: file.name,
+      byteLength: arrayBuffer.byteLength,
+      rawSha256,
+      slideXmlNormSha256,
+      slideCount: slideEntries.length,
+      has100B: /100\s*억|1,000,000/.test(plainText),
+      has120B: /120\s*억|1,200,000/.test(plainText),
+      has6_0: /6(?:\.00?|\s*%)/.test(plainText),
+      has4_8: /4\.80?\s*%/.test(plainText),
+      has5_7: /5\.70?\s*%/.test(plainText)
+    };
+    if (state.modeCUnsealed) rec.postSealEdited = true;
+    saveState();
+    renderModeB();
+    showToast(`✅ PPTX 해시 및 슬라이드 ${slideEntries.length}장 수치 검증이 완료되었습니다.`);
+  } catch (err) {
+    showToast('⚠️ PPTX 파일 분석 중 오류가 발생했습니다: ' + (err?.message || err));
+  }
+}
+
+function handlePptxDrop(ev, cpId) {
+  ev.preventDefault();
+  ev.currentTarget.classList.remove('dragover');
+  const file = ev.dataTransfer?.files?.[0];
+  if (file) void analyzeDroppedPptxFile(file, cpId);
+}
+
+function handlePptxFileSelect(ev, cpId) {
+  const file = ev.target?.files?.[0];
+  if (file) void analyzeDroppedPptxFile(file, cpId);
+}
+
+function toggleStepTimer(cpId) {
+  const rec = getRecord(cpId);
+  if (activeTimers[cpId]) {
+    clearInterval(activeTimers[cpId]);
+    delete activeTimers[cpId];
+    saveState();
+    renderModeB();
+    return;
+  }
+  const baseElapsed = rec.elapsedSeconds || 0;
+  const started = Date.now();
+  activeTimers[cpId] = setInterval(() => {
+    rec.elapsedSeconds = baseElapsed + Math.max(1, Math.round((Date.now() - started) / 1000));
+    const lbl = document.getElementById('timer-lbl-' + cpId);
+    if (lbl) lbl.textContent = `⏱ ${rec.elapsedSeconds}초`;
+  }, 500);
+  renderModeB();
+}
+
+function stopTimerIfRunning(cpId) {
+  if (activeTimers[cpId]) {
+    clearInterval(activeTimers[cpId]);
+    delete activeTimers[cpId];
+  }
+}
+
+function updateRecordField(cpId, field, value) {
+  const rec = getRecord(cpId);
+  rec[field] = value;
+  if (state.modeCUnsealed) rec.postSealEdited = true;
+  saveState();
+}
+
+function selectUiCue(cpId, cue) {
+  const rec = getRecord(cpId);
+  rec.uiCueBlamed = cue;
+  if (state.modeCUnsealed) rec.postSealEdited = true;
+  saveState();
+  renderModeB();
+}
+
+function triggerStuckFallback(cpId) {
+  const reason = prompt('어느 지점에서 왜 막히셨는지 한 줄로 적어 주세요 (제품 UX 개선의 핵심 근거로 기록됩니다):');
+  if (reason === null) return;
+  const rec = getRecord(cpId);
+  rec.hintUsed = true;
+  rec.stuckBeforeHintSec = rec.elapsedSeconds || 0;
+  rec.stuckReason = reason.trim() || '위치/버튼 탐색 실패';
+  if (rec.uiCueBlamed === '혼란 없음 (직관적)') {
+    rec.uiCueBlamed = '기타 불편';
+  }
+  saveState();
+  renderModeB();
+}
+
+function handlePasteScreenshot(ev, cpId) {
+  const items = ev.clipboardData?.items || [];
+  for (const it of items) {
+    if (it.type && it.type.startsWith('image/')) {
+      const blob = it.getAsFile();
+      if (!blob) continue;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const rec = getRecord(cpId);
+        rec.screenshotDataUrl = String(reader.result || '');
+        saveState();
+        renderModeB();
+        showToast(`📸 ${cpId} 카드에 클립보드 캡처가 첨부되었습니다.`);
+      };
+      reader.readAsDataURL(blob);
+      break;
+    }
+  }
+}
+
+function completeStep(cpId) {
+  const rec = getRecord(cpId);
+  const cp = CHECKPOINT_SPECS.find((c) => c.id === cpId);
+  if (!rec.utterance.trim() && !rec.pptxAudit) {
+    showToast('⚠️ 관찰한 내용이나 참여자의 답변을 한 줄 이상 적어 주세요.');
+    return;
+  }
+  stopTimerIfRunning(cpId);
+  rec.completed = true;
+  if (!rec.verdict) {
+    rec.verdict = inferInitialVerdict(cp, rec);
+  }
+  saveState();
+  updateRoundProgressBadges();
+  renderModeB();
+  showToast(`✅ ${cpId} 응답이 저장되었으며 다음 단계가 열렸습니다.`);
+}
+
+function inferInitialVerdict(cp, rec) {
+  if (!rec.completed) return 'HOLD';
+  if (rec.hintUsed) return 'FAIL';
+  if (cp.id === 'H-01-2' && /임대\s*현황/.test(rec.utterance) && !/소개/.test(rec.utterance)) {
+    return 'FAIL';
+  }
+  if (cp.id === 'H-02-2' && rec.pptxAudit) {
+    if (rec.pptxAudit.has120B) return 'FAIL';
+    const refRaw = state.manifest?.rounds?.['CRE-02']?.referencePptxRawSha256;
+    if (refRaw && rec.pptxAudit.rawSha256 !== refRaw) return 'FAIL';
+  }
+  if (rec.uiCueBlamed && rec.uiCueBlamed !== '혼란 없음 (직관적)') {
+    return 'FAIL';
+  }
+  return 'PASS';
+}
+
+function setCheckpointVerdict(cpId, verdict) {
+  const rec = getRecord(cpId);
+  rec.verdict = verdict;
+  saveState();
+  renderModeC();
+}
+
+function buildFeedbackPacketObject() {
+  const roundsOut = ['CRE-01', 'CRE-02', 'CRE-03'].map((rId) => {
+    const specs = CHECKPOINT_SPECS.filter((c) => c.round === rId);
+    const cpOut = specs.map((cp) => {
+      const rec = getRecord(cp.id);
+      const effectiveVerdict = rec.verdict || (rec.completed ? inferInitialVerdict(cp, rec) : 'HOLD');
+      return {
+        checkpointId: cp.id,
+        vId: cp.vId,
+        actor: cp.actor,
+        completed: rec.completed,
+        verdict: effectiveVerdict,
+        verbatimUtterance: sanitizeSensitiveText(rec.utterance),
+        expectedTruth: cp.sealedExpected,
+        elapsedSeconds: rec.elapsedSeconds || 0,
+        hintUsed: Boolean(rec.hintUsed),
+        stuckBeforeHintSec: rec.stuckBeforeHintSec,
+        stuckReason: sanitizeSensitiveText(rec.stuckReason),
+        uiCueBlamed: rec.uiCueBlamed,
+        frictionNote: sanitizeSensitiveText(rec.frictionNote),
+        hasScreenshotAttachment: Boolean(rec.screenshotDataUrl),
+        postSealEdited: Boolean(rec.postSealEdited),
+        pptxAudit: rec.pptxAudit || null,
+        aiRemediationTarget: cp.remediation
+      };
+    });
+
+    const hasInvalid = cpOut.some((c) => c.verdict === 'INVALID');
+    const hasFail = cpOut.some((c) => c.verdict === 'FAIL');
+    const hasHold = cpOut.some((c) => c.verdict === 'HOLD');
+    const roundVerdict = hasInvalid ? 'INVALID' : hasFail ? 'FAIL' : hasHold ? 'HOLD' : 'PASS';
+
+    return {
+      caseId: rId,
+      roundVerdict,
+      manifestRef: state.manifest?.rounds?.[rId]
+        ? {
+            buildingOrDealId:
+              state.manifest.rounds[rId].buildingId || state.manifest.rounds[rId].dealAId || null,
+            referencePptxRawSha256: state.manifest.rounds[rId].referencePptxRawSha256 || null,
+            referencePptxSlideXmlNormalizedSha256:
+              state.manifest.rounds[rId].referencePptxSlideXmlNormalizedSha256 || null
+          }
+        : null,
+      checkpoints: cpOut
+    };
+  });
+
+  return {
+    schemaVersion: 'cre-pair-golden-feedback/v1',
+    exportedAt: new Date().toISOString(),
+    nonCarryoverLock: true,
+    piiAndTokensSanitized: true,
+    meta: {
+      baseUrl: state.meta.baseUrl,
+      participationMode: state.meta.participationMode,
+      testerName: sanitizeSensitiveText(state.meta.testerName || '(미입력)'),
+      testerDevice: sanitizeSensitiveText(state.meta.testerDevice || '(미입력)')
+    },
+    rounds: roundsOut
+  };
+}
+
+function buildAntigravityMarkdownAndPrompt() {
+  const pkt = buildFeedbackPacketObject();
+  const lines = [
+    '# CRE-DealCard · AI–인간 페어 골든 테스트 휴먼 수행 결과 & 고도화 지시서',
+    '',
+    `- **제출 시각**: ${pkt.exportedAt}`,
+    `- **대상 환경**: ${pkt.meta.baseUrl} (${pkt.meta.participationMode})`,
+    `- **참여자 / 기기**: ${pkt.meta.testerName} / ${pkt.meta.testerDevice}`,
+    `- **회차 간 결과 이월 금지 잠금**: \`true\``,
+    ''
+  ];
+
+  for (const r of pkt.rounds) {
+    lines.push(`## ${r.caseId} · 종합 판정: **${r.roundVerdict}**`);
+    lines.push('| ID | V-ID | 기대값 (요약) | 실제 관찰·발화·해시 | 경과/도움 | 오해 유발 표기 | 판정 |');
+    lines.push('|:--|:--|:--|:--|:--:|:--|:--:|');
+    for (const c of r.checkpoints) {
+      const hashNote = c.pptxAudit
+        ? ` [PPTX SHA256=${c.pptxAudit.rawSha256.slice(0, 12)}…, XML_SHA256=${c.pptxAudit.slideXmlNormSha256.slice(0, 12)}…, 100억=${c.pptxAudit.has100B}, 120억=${c.pptxAudit.has120B}]`
+        : '';
+      const obs = ((c.verbatimUtterance || '(미입력)') + hashNote + (c.frictionNote ? ` / 메모: ${c.frictionNote}` : ''))
+        .replace(/\r?\n/g, ' ')
+        .replace(/\|/g, '/');
+      const helpTxt = `${c.elapsedSeconds}초 / ${c.hintUsed ? '🆘도움사용' : '무도움'}`;
+      lines.push(
+        `| \`${c.checkpointId}\` | \`${c.vId}\` | ${c.expectedTruth.replace(/\|/g, '/')} | ${obs} | ${helpTxt} | ${c.uiCueBlamed} | **${c.verdict}** |`
+      );
+    }
+    lines.push('');
+  }
+
+  lines.push('---');
+  lines.push('## Antigravity 붙여넣기용 원클릭 실행 지시문 (`실행 모드: 검수+수정`)');
+  lines.push('```text');
+  lines.push('실행 모드: 검수+수정');
+  lines.push('');
+  lines.push('위 휴먼 페어 골든 테스트(CRE-01 · CRE-02 · CRE-03) 기록과 JSON 패킷을 docs/finaltest/CRE_PAIR_GOLDEN_AI_REMEDIATION_PROTOCOL.md 규약에 따라 처리해 줘.');
+  lines.push('1. INVALID 항목은 환경 오류로 분리해 재측정 안내만 남기고, FAIL 및 도움 요청(hintUsed=true)·표기 혼선 항목만 gap-immunize → invariant-build 순서로 고정 원장을 유지한 채 선행 회귀 테스트부터 추가해.');
+  lines.push('2. 기포착된 CRE-01(F-01~F-04), CRE-02(F-01~F-03), CRE-03(F-01) 및 이번 사람 관찰에서 드러난 UI 라벨·상태·파일 해시 불일치를 최소 범위로 완전 고도화 수정해.');
+  lines.push('3. 수정 후 회차별 이월 없이 CRE-01 · CRE-02 · CRE-03 기계 검증과 npm run test:oracle, npx tsc --noEmit, npm run build를 모두 통과시키고 동일 무힌트 재확인 체크리스트를 제출해.');
+  lines.push('```');
+
+  return lines.join('\n');
+}
+
+function renderModeC() {
+  const tbody = document.getElementById('gradingTableBody');
+  if (!tbody) return;
+
+  tbody.innerHTML = CHECKPOINT_SPECS.map((cp) => {
+    const rec = getRecord(cp.id);
+    const v = rec.verdict || (rec.completed ? inferInitialVerdict(cp, rec) : 'HOLD');
+    const pptxSummary = rec.pptxAudit
+      ? `<div style="margin-top:4px; font-family:Consolas,monospace; font-size:0.78rem; color:#1e3a8a;">PPTX SHA256: ${escapeHtml(rec.pptxAudit.rawSha256)}<br/>SlideXML SHA256: ${escapeHtml(rec.pptxAudit.slideXmlNormSha256)} (100억=${rec.pptxAudit.has100B}, 120억=${rec.pptxAudit.has120B})</div>`
+      : '';
+    return `
+      <tr>
+        <td><strong>${escapeHtml(cp.round)}</strong><br/><code>${escapeHtml(cp.id)}</code><br/><span style="font-size:0.76rem; color:var(--muted);">${escapeHtml(cp.vId)}</span></td>
+        <td style="font-size:0.83rem;">${escapeHtml(cp.sealedExpected)}</td>
+        <td>
+          <div><strong>발화/관찰:</strong> ${escapeHtml(sanitizeSensitiveText(rec.utterance || '(미입력)'))}</div>
+          ${rec.frictionNote ? `<div style="font-size:0.82rem; color:#334155;"><strong>메모:</strong> ${escapeHtml(sanitizeSensitiveText(rec.frictionNote))}</div>` : ''}
+          ${pptxSummary}
+          <div style="margin-top:4px; font-size:0.8rem; color:var(--muted);">
+            ⏱ ${rec.elapsedSeconds || 0}초 · 도움요청: <strong>${rec.hintUsed ? '예 (' + escapeHtml(rec.stuckReason) + ')' : '아니오'}</strong> · 원인표기: <strong>${escapeHtml(rec.uiCueBlamed)}</strong>
+            ${rec.postSealEdited ? '<span style="color:#b91c1c; font-weight:800;"> [봉인 해제 후 수정됨]</span>' : ''}
+          </div>
+        </td>
+        <td style="font-size:0.78rem;">
+          <strong>${escapeHtml(cp.remediation.failureClass)}</strong><br/>
+          <code>${escapeHtml(cp.remediation.candidateFiles[0] || '')}</code>
+        </td>
+        <td>
+          <select class="verdict-select v-${v}" onchange="setCheckpointVerdict('${cp.id}', this.value)" data-testid="verdict-select-${cp.id}">
+            <option value="PASS" ${v === 'PASS' ? 'selected' : ''}>PASS (통과)</option>
+            <option value="FAIL" ${v === 'FAIL' ? 'selected' : ''}>FAIL (결함/혼선)</option>
+            <option value="HOLD" ${v === 'HOLD' ? 'selected' : ''}>HOLD (보류/미수행)</option>
+            <option value="INVALID" ${v === 'INVALID' ? 'selected' : ''}>INVALID (환경오류)</option>
+          </select>
+        </td>
+      </tr>
+    `;
+  }).join('');
+
+  const preview = document.getElementById('promptPreviewBox');
+  if (preview) preview.textContent = buildAntigravityMarkdownAndPrompt();
+}
+
+function downloadBlob(filename, text, mime) {
+  const blob = new Blob([text], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function dateStamp() {
+  const d = new Date();
+  return (
+    d.getFullYear() +
+    String(d.getMonth() + 1).padStart(2, '0') +
+    String(d.getDate()).padStart(2, '0')
+  );
+}
+
+function exportJsonPacket() {
+  const pkt = buildFeedbackPacketObject();
+  downloadBlob(
+    `CRE_PAIR_GOLDEN_FEEDBACK_${dateStamp()}.json`,
+    JSON.stringify(pkt, null, 2),
+    'application/json;charset=utf-8'
+  );
+  showToast('⬇️ AI 고도화용 JSON 패킷이 저장되었습니다.');
+}
+
+function exportMarkdownReport() {
+  downloadBlob(
+    `CRE_PAIR_GOLDEN_FEEDBACK_${dateStamp()}.md`,
+    buildAntigravityMarkdownAndPrompt(),
+    'text/markdown;charset=utf-8'
+  );
+  showToast('⬇️ 표준 골든 실행 기록(.md)이 저장되었습니다.');
+}
+
+function copyAntigravityRemediationPrompt() {
+  const txt = buildAntigravityMarkdownAndPrompt();
+  navigator.clipboard?.writeText(txt).catch(() => {});
+  showToast('📋 Antigravity 검수+수정 지시문과 전체 결과표가 클립보드에 복사되었습니다!');
+}
+
+function resetKitState() {
+  if (!confirm('입력한 모든 응답·타이머·판정 기록을 초기화할까요?')) return;
+  for (const k of Object.keys(activeTimers)) clearInterval(activeTimers[k]);
+  localStorage.removeItem(STORAGE_KEY);
+  state = createEmptyState();
+  syncTopTabsAndGate();
+  showToast('🔄 초기 상태로 리셋되었습니다.');
+}
+
+// Initialize
+loadState();
+document.getElementById('baseUrlInput').value = state.meta.baseUrl;
+document.getElementById('participationModeSelect').value = state.meta.participationMode;
+document.getElementById('roleFilterWrap').classList.toggle('hidden', state.meta.participationMode !== 'multi_actor');
+document.getElementById('actorFilterSelect').value = state.meta.actorFilter;
+document.getElementById('testerNameInput').value = state.meta.testerName;
+document.getElementById('testerDeviceInput').value = state.meta.testerDevice;
+document.documentElement.setAttribute('data-scale', state.meta.fontScale || 'normal');
+syncTopTabsAndGate();
+</script>
+</body>
+</html>

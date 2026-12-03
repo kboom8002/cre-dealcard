@@ -106,9 +106,11 @@ export async function buildA14Gallery(input: ArchetypeInput): Promise<ArchetypeO
       warnings.push('도면 이미지 로딩 실패 — 지구단위계획·도면 면 생략');
       return { slide: undefined as any, warnings, suppress: true };
     }
+    const fbMx = L.getMarginX();
+    const fbCw = L.getContentW();
     const slide = L.light(input.pres);
     L.head(slide, input.slideNum, input.data.kicker || 'Gallery', input.data.title || '현장 사진');
-    L.fallbackCard(slide, M, 1.50, CW, 5.00, {
+    L.fallbackCard(slide, fbMx, 1.50, fbCw, 5.00, {
       badge: '현장 실사 예정',
       badgeKind: 'info',
       title: '건축물 현황 및 물리적 실사 점검 안내',
@@ -183,10 +185,14 @@ export async function buildA14Gallery(input: ArchetypeInput): Promise<ArchetypeO
   const slide = L.light(input.pres);
   L.head(slide, input.slideNum, kicker, title);
 
+  const editionId = L.getEditionId();
+  const isComfort = editionId === 'heritage_comfort';
+  const mx = L.getMarginX();
+  const cw = L.getContentW();
   const count = optimized.length;
-  const startY = 1.35;
-  const maxAvailableH = 5.15; // y: 1.35 ~ 6.50 (안전 여백 확보)
-  const gap = 0.14;
+  const startY = editionId === 'swiss_minimal_modern' || editionId === 'editorial_monograph' ? 1.44 : 1.35;
+  const maxAvailableH = editionId === 'swiss_minimal_modern' || editionId === 'editorial_monograph' ? 5.04 : 5.15;
+  const gap = editionId === 'swiss_minimal_modern' ? 0.22 : 0.14;
 
   const fallbackLayoutForCount: GalleryLayoutType =
     count === 1 ? 'FULL_WIDE' :
@@ -235,21 +241,22 @@ export async function buildA14Gallery(input: ArchetypeInput): Promise<ArchetypeO
       : (!allSameCategory && meta.label ? String(meta.label).trim() : '');
 
     if (bottomCaptionText) {
+      const capFs = isComfort ? 10.0 : 9;
       const capTextW = Math.max(0.4, dw - 0.24);
-      const estCharsPerLine = Math.max(4, Math.floor((capTextW * 72) / (9 * 1.05)));
+      const estCharsPerLine = Math.max(4, Math.floor((capTextW * 72) / (capFs * 1.05)));
       const estLines = Math.ceil(bottomCaptionText.length / estCharsPerLine);
-      const captionH = estLines >= 2 ? 0.44 : 0.32;
+      const captionH = estLines >= 2 ? 0.46 : isComfort ? 0.36 : 0.32;
       const safeCapText =
         estLines > 2
-          ? `${bottomCaptionText.slice(0, Math.max(4, estCharsPerLine * 2 - 2))}…`
+          ? `${bottomCaptionText.slice(0, Math.max(4, estCharsPerLine * 2 - 2))}`
           : bottomCaptionText;
       slide.addShape('rect', {
         x: dx, y: dy + dh - captionH, w: dw, h: captionH,
-        fill: { color: '000000', transparency: 40 },
+        fill: { color: isComfort ? '18202C' : '000000', transparency: isComfort ? 14 : 40 },
       });
       slide.addText(safeCapText, {
         x: dx + 0.12, y: dy + dh - captionH, w: capTextW, h: captionH,
-        fontFace: KR, fontSize: 9, color: 'FFFFFF', // D30 m-4: 최소 캡션 9pt
+        fontFace: KR, fontSize: capFs, bold: isComfort, color: 'FFFFFF',
         valign: 'middle', margin: 0,
       });
     }
@@ -257,41 +264,32 @@ export async function buildA14Gallery(input: ArchetypeInput): Promise<ArchetypeO
 
   // ── 레이아웃 분기 렌더링 ──
   if (layout === 'FULL_WIDE' || count === 1) {
-    // 1장: 대형 풀와이드
-    const imgW = CW;
+    const imgW = cw;
     const imgH = maxAvailableH;
-    renderPhotoCard(optimized[0], 0, M, startY, imgW, imgH);
+    renderPhotoCard(optimized[0], 0, mx, startY, imgW, imgH);
   } else if (layout === 'DUAL_LANDSCAPE' || layout === 'DUAL_PORTRAIT' || count === 2) {
-    // 2장: 좌우 50:50 분할
-    const imgW = (CW - gap) / 2;
+    const imgW = (cw - gap) / 2;
     const imgH = maxAvailableH;
     optimized.forEach((img, i) => {
-      const x = M + i * (imgW + gap);
+      const x = mx + i * (imgW + gap);
       renderPhotoCard(img, i, x, startY, imgW, imgH);
     });
   } else if (layout === 'ONE_LARGE_TWO_SMALL_H' || count === 3) {
-    // 3장: 좌측 대형(62%) + 우측 상하 2장(38%)
-    const leftW = (CW - gap) * 0.60;
-    const rightW = (CW - gap) * 0.40;
+    const leftW = (cw - gap) * 0.60;
+    const rightW = (cw - gap) * 0.40;
     const smallH = (maxAvailableH - gap) / 2;
 
-    // 좌측 대형 메인 사진
-    renderPhotoCard(optimized[0], 0, M, startY, leftW, maxAvailableH);
-
-    // 우측 상단 소형 사진
-    renderPhotoCard(optimized[1], 1, M + leftW + gap, startY, rightW, smallH);
-
-    // 우측 하단 소형 사진
+    renderPhotoCard(optimized[0], 0, mx, startY, leftW, maxAvailableH);
+    renderPhotoCard(optimized[1], 1, mx + leftW + gap, startY, rightW, smallH);
     if (optimized[2]) {
-      renderPhotoCard(optimized[2], 2, M + leftW + gap, startY + smallH + gap, rightW, smallH);
+      renderPhotoCard(optimized[2], 2, mx + leftW + gap, startY + smallH + gap, rightW, smallH);
     }
   } else if (layout === 'GRID_2X3' || count >= 5) {
-    // 5~6장: 3열 x 2행 균등 그리드 (5장일 때 하단 2장은 중앙 대칭 배치하여 우하단 빈칸 해소)
     const cols = 3;
     const rows = 2;
-    const imgW = (CW - gap * 2) / cols;
+    const imgW = (cw - gap * 2) / cols;
     const imgH = (maxAvailableH - gap) / rows;
-    const row1CenteredStartX = M + (CW - (imgW * 2 + gap)) / 2;
+    const row1CenteredStartX = mx + (cw - (imgW * 2 + gap)) / 2;
 
     optimized.forEach((img, i) => {
       if (i >= 6) return;
@@ -299,22 +297,21 @@ export async function buildA14Gallery(input: ArchetypeInput): Promise<ArchetypeO
       const row = Math.floor(i / cols);
       const x = (count === 5 && row === 1)
         ? row1CenteredStartX + (i - 3) * (imgW + gap)
-        : M + col * (imgW + gap);
+        : mx + col * (imgW + gap);
       const y = startY + row * (imgH + gap);
       renderPhotoCard(img, i, x, y, imgW, imgH);
     });
   } else {
-    // 4장: 2열 x 2행 균등 그리드 (GRID_2X2)
     const cols = 2;
     const rows = 2;
-    const imgW = (CW - gap) / cols;
+    const imgW = (cw - gap) / cols;
     const imgH = (maxAvailableH - gap) / rows;
 
     optimized.forEach((img, i) => {
       if (i >= 4) return;
       const col = i % cols;
       const row = Math.floor(i / cols);
-      const x = M + col * (imgW + gap);
+      const x = mx + col * (imgW + gap);
       const y = startY + row * (imgH + gap);
       renderPhotoCard(img, i, x, y, imgW, imgH);
     });

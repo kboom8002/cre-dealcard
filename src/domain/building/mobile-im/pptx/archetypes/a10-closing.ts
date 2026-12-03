@@ -24,15 +24,46 @@ export interface ArchetypeOutput {
  * A09 Process + A10 Closing 통합 — 깔끔한 단일 마감 슬라이드
  */
 export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeOutput> {
-  const slide = L.dark(input.pres);
+  const editionId = L.getEditionId();
+  const edSpec = L.getEditionSpec();
+  const isComfort = editionId === 'heritage_comfort';
+  const isSwiss = editionId === 'swiss_minimal_modern';
+  const useLightClosing = isComfort || isSwiss;
+  const mx = L.getMarginX();
+  const cw = L.getContentW();
+
+  const slide = useLightClosing ? L.light(input.pres) : L.dark(input.pres);
   const warnings: string[] = [];
-  L.headD(slide, input.slideNum, input.data.kicker || 'DISCLAIMER', input.data.title || '표기 기준 및 면책');
+  if (useLightClosing) {
+    L.head(slide, input.slideNum, input.data.kicker || 'DISCLAIMER', input.data.title || '표기 기준 및 면책');
+  } else {
+    L.headD(slide, input.slideNum, input.data.kicker || 'DISCLAIMER', input.data.title || '표기 기준 및 면책');
+  }
   const isBasicClosing =
     THEME_META.presetId === 'credeal_basic' ||
     input.data?.isBasicIm === true ||
     input.data?.preset === 'credeal_basic' ||
     input.data?.title === '문의 및 유의사항';
-  
+
+  const cardBg = useLightClosing ? edSpec.surfaceHex : CD.block;
+  const cardBorder = useLightClosing ? C.line : CD.border;
+  const primaryFg = useLightClosing ? C.ink : 'FFFFFF';
+  const bodyFg = useLightClosing ? C.body : CD.body;
+  const muteFg = useLightClosing ? C.mute : CD.mute;
+  const accentFg = useLightClosing
+    ? C.brass
+    : editionId === 'editorial_monograph'
+      ? 'F4A261'
+      : editionId === 'deal_sheet_compact'
+        ? 'FBBF24'
+        : C.brass;
+  const circleFill = useLightClosing ? C.brass : accentFg;
+  const circleTextFg = useLightClosing
+    ? 'FFFFFF'
+    : editionId === 'institutional_standard'
+      ? 'FFFFFF'
+      : '0B1120';
+
   // ── 상단: 다음 단계 (프로세스 3단계 가로 바) ──
   const processSteps = [
     { num: '01', title: '관심 표명', desc: '담당 중개사에게 초기 관심 표명 및 상담 요청' },
@@ -41,53 +72,61 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
   ];
 
   const stepGap = 0.16;
-  const stepW = L.col(3, stepGap);
+  const stepW = (cw - stepGap * 2) / 3;
   const stepY = 1.60;
-  const stepH = 0.72;
+  const stepH = isComfort ? 0.78 : 0.72;
 
   processSteps.forEach((s, i) => {
-    const x = L.colX(i, stepW, stepGap);
-    
+    const x = mx + i * (stepW + stepGap);
+
     // 배경
-    slide.addShape('roundRect', {
-      x, y: stepY, w: stepW, h: stepH,
-      rectRadius: 0.04,
-      fill: { color: CD.block },
-    });
-    
+    if (isSwiss) {
+      slide.addShape('line', {
+        x, y: stepY, w: stepW, h: 0,
+        line: { color: C.ink, width: 1.0 },
+      });
+    } else {
+      slide.addShape(isComfort ? 'rect' : 'roundRect', {
+        x, y: stepY, w: stepW, h: stepH,
+        ...(isComfort ? {} : { rectRadius: 0.04 }),
+        fill: { color: cardBg },
+        ...(useLightClosing ? { line: { color: cardBorder, width: 0.75 } } : {}),
+      });
+    }
+
     // 번호 원
     slide.addShape('ellipse', {
-      x: x + 0.12, y: stepY + 0.12, w: 0.48, h: 0.48,
-      fill: { color: C.brass },
+      x: x + 0.12, y: stepY + (stepH - 0.48) / 2, w: 0.48, h: 0.48,
+      fill: { color: circleFill },
     });
     slide.addText(s.num, {
-      x: x + 0.12, y: stepY + 0.12, w: 0.48, h: 0.48,
+      x: x + 0.12, y: stepY + (stepH - 0.48) / 2, w: 0.48, h: 0.48,
       align: 'center', valign: 'middle',
-      fontFace: NUM, fontSize: 14, bold: true, color: 'FFFFFF', margin: 0,
+      fontFace: NUM, fontSize: 14, bold: true, color: circleTextFg, margin: 0,
     });
-    
+
     // 타이틀 + 설명 (번호 옆에 인라인)
     slide.addText(s.title, {
       x: x + 0.72, y: stepY + 0.10, w: stepW - 0.84, h: 0.26,
-      fontFace: KR, fontSize: 11, bold: true, color: 'FFFFFF', margin: 0,
+      fontFace: KR, fontSize: isComfort ? 11.5 : 11, bold: true, color: primaryFg, margin: 0,
     });
     slide.addText(s.desc, {
-      x: x + 0.72, y: stepY + 0.36, w: stepW - 0.84, h: 0.28,
-      fontFace: KR, fontSize: 9, color: CD.mute, margin: 0, valign: 'top',
+      x: x + 0.72, y: stepY + 0.37, w: stepW - 0.84, h: 0.32,
+      fontFace: KR, fontSize: isComfort ? 9.8 : 9, color: muteFg, margin: 0, valign: 'top', shrinkText: true,
     });
-    
+
     // 화살표 (마지막 제외)
     if (i < 2) {
       slide.addText('→', {
         x: x + stepW, y: stepY + 0.15, w: stepGap, h: 0.42,
         align: 'center', valign: 'middle',
-        fontFace: KR, fontSize: 16, color: C.brass, margin: 0,
+        fontFace: KR, fontSize: 16, color: accentFg, margin: 0,
       });
     }
   });
 
   // ── 중앙: 한 줄 매수 제안(closingLine) + 담당 중개사 와이드 카드 ──
-  const sectionY = stepY + stepH + (isBasicClosing ? 0.42 : 0.22);
+  const sectionY = stepY + stepH + (isBasicClosing ? 0.38 : 0.22);
 
   const closingLine = String(
     (input.data as any)?.closingLine ?? (input.data?.brokerContact as any)?.closingLine ?? ''
@@ -96,18 +135,19 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
   let brokerSectionY = sectionY;
   if (closingLine) {
     const quoteH = isBasicClosing ? 0.58 : 0.46;
-    slide.addShape('roundRect', {
-      x: M, y: sectionY, w: CW, h: quoteH,
-      rectRadius: 0.05,
-      fill: { color: CD.block },
+    slide.addShape(isComfort || isSwiss ? 'rect' : 'roundRect', {
+      x: mx, y: sectionY, w: cw, h: quoteH,
+      ...(isComfort || isSwiss ? {} : { rectRadius: 0.05 }),
+      fill: { color: cardBg },
+      ...(useLightClosing ? { line: { color: cardBorder, width: 0.7 } } : {}),
     });
     slide.addShape('rect', {
-      x: M, y: sectionY, w: 0.06, h: quoteH,
-      fill: { color: C.brass },
+      x: mx, y: sectionY, w: 0.06, h: quoteH,
+      fill: { color: accentFg },
     });
     slide.addText(closingLine, {
-      x: M + 0.22, y: sectionY + 0.06, w: CW - 0.40, h: quoteH - 0.12,
-      fontFace: KR, fontSize: 10.5, bold: true, color: 'FFFFFF',
+      x: mx + 0.22, y: sectionY + 0.06, w: cw - 0.40, h: quoteH - 0.12,
+      fontFace: KR, fontSize: isComfort ? 11.5 : 10.5, bold: true, color: primaryFg,
       margin: 0, valign: 'middle', shrinkText: true,
     });
     brokerSectionY = sectionY + quoteH + 0.18;
@@ -173,26 +213,26 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
 
   let afterBrokerY = brokerSectionY;
   if (hasBrokerInfo) {
-    L.sub(slide, M, brokerSectionY, CW, '담당 매각자문 · 중개사무소 법정 표시사항', true);
+    L.sub(slide, mx, brokerSectionY, cw, '담당 매각자문 · 중개사무소 법정 표시사항', !useLightClosing);
     const contactY = brokerSectionY + 0.34;
     const contactH = isBasicClosing ? (closingLine ? 1.92 : 2.18) : 1.55;
 
     // Outer Advisor Signature Card container
-    slide.addShape('roundRect', {
-      x: M, y: contactY, w: CW, h: contactH,
-      rectRadius: 0.06,
-      fill: { color: CD.block },
-      line: { color: C.brass, width: 0.9 },
+    slide.addShape(isComfort || isSwiss ? 'rect' : 'roundRect', {
+      x: mx, y: contactY, w: cw, h: contactH,
+      ...(isComfort || isSwiss ? {} : { rectRadius: 0.06 }),
+      fill: { color: cardBg },
+      line: { color: isSwiss ? C.line : accentFg, width: 0.9 },
     });
 
     // Left vertical brass signature seal bar
     slide.addShape('rect', {
-      x: M + 0.18,
+      x: mx + 0.18,
       y: contactY + 0.18,
       w: 0.06,
       h: contactH - 0.36,
-      fill: { color: C.brass },
-      line: { color: C.brass, width: 0 },
+      fill: { color: accentFg },
+      line: { color: accentFg, width: 0 },
     });
 
     const primaryAdvisorName =
@@ -215,9 +255,9 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
       ...(broker.phone && !contactLine ? [{ k: '연락처', v: broker.phone }] : []),
     ];
 
-    const usableTotalW = logoImg ? CW - 2.15 : CW - 0.56;
+    const usableTotalW = logoImg ? cw - 2.15 : cw - 0.56;
     const hasRightLedger = statutoryPairs.length >= 2;
-    const leftColX = M + 0.36;
+    const leftColX = mx + 0.36;
     const leftColW = hasRightLedger ? usableTotalW * 0.44 : usableTotalW;
     const rightColX = leftColX + leftColW + 0.30;
     const rightColW = hasRightLedger ? Math.max(2.8, usableTotalW - leftColW - 0.30) : 0;
@@ -230,9 +270,9 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
       w: leftColW,
       h: 0.24,
       fontFace: KR,
-      fontSize: 9.5,
+      fontSize: isComfort ? 10.0 : 9.5,
       bold: true,
-      color: C.brass,
+      color: accentFg,
       valign: 'middle',
       shrinkText: true,
       margin: 0,
@@ -242,11 +282,11 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
       x: leftColX,
       y: leftPadTop + 0.26,
       w: leftColW,
-      h: 0.40,
+      h: 0.42,
       fontFace: KR,
-      fontSize: 15,
+      fontSize: isComfort ? 16.5 : 15,
       bold: true,
-      color: 'FFFFFF',
+      color: primaryFg,
       valign: 'middle',
       shrinkText: true,
       margin: 0,
@@ -257,11 +297,11 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
         x: leftColX,
         y: leftPadTop + 0.72,
         w: leftColW,
-        h: 0.32,
+        h: 0.34,
         fontFace: KR,
-        fontSize: 11,
+        fontSize: isComfort ? 12.5 : 11,
         bold: true,
-        color: CD.body,
+        color: bodyFg,
         valign: 'middle',
         shrinkText: true,
         margin: 0,
@@ -271,12 +311,12 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
     if (!hasRightLedger && statutoryPairs.length === 1) {
       slide.addText(`${statutoryPairs[0].k}: ${statutoryPairs[0].v}`, {
         x: leftColX,
-        y: leftPadTop + 1.06,
+        y: leftPadTop + 1.08,
         w: leftColW,
         h: 0.28,
         fontFace: KR,
-        fontSize: 10,
-        color: CD.mute,
+        fontSize: isComfort ? 10.5 : 10,
+        color: muteFg,
         valign: 'middle',
         shrinkText: true,
         margin: 0,
@@ -290,13 +330,13 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
         y: contactY + 0.22,
         w: 0.012,
         h: contactH - 0.44,
-        fill: { color: '334155' },
-        line: { color: '334155', width: 0 },
+        fill: { color: useLightClosing ? C.line : '334155' },
+        line: { color: useLightClosing ? C.line : '334155', width: 0 },
       });
 
-      const stepH = Math.min(0.34, (contactH - 0.32) / statutoryPairs.length);
+      const stepH = Math.min(0.35, (contactH - 0.32) / statutoryPairs.length);
       const ledgerStartY = contactY + Math.max(0.16, (contactH - statutoryPairs.length * stepH) / 2);
-      const labelW = 0.78;
+      const labelW = isComfort ? 0.84 : 0.78;
       statutoryPairs.forEach((pair, idx) => {
         const ry = ledgerStartY + idx * stepH;
         slide.addText(pair.k, {
@@ -305,9 +345,9 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
           w: labelW,
           h: Math.max(0.22, stepH - 0.02),
           fontFace: KR,
-          fontSize: 9.5,
+          fontSize: isComfort ? 10.0 : 9.5,
           bold: true,
-          color: CD.mute,
+          color: muteFg,
           valign: 'middle',
           margin: 0,
         });
@@ -317,9 +357,9 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
           w: Math.max(1.5, rightColW - labelW),
           h: Math.max(0.22, stepH - 0.02),
           fontFace: KR,
-          fontSize: 10,
+          fontSize: isComfort ? 10.8 : 10,
           bold: pair.k === '상호' || pair.k === '등록번호',
-          color: 'FFFFFF',
+          color: primaryFg,
           valign: 'middle',
           shrinkText: true,
           margin: 0,
@@ -330,7 +370,7 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
     if (logoImg) {
       slide.addImage({
         data: logoImg.base64,
-        x: M + CW - 1.75,
+        x: mx + cw - 1.75,
         y: contactY + (contactH - 0.85) / 2,
         w: 1.45,
         h: 0.85,
@@ -341,7 +381,7 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
   } else if (logoImg) {
     slide.addImage({
       data: logoImg.base64,
-      x: M + CW - 1.45,
+      x: mx + cw - 1.45,
       y: brokerSectionY + 0.20,
       w: 1.45,
       h: 0.85,
@@ -355,13 +395,13 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
     const singleLineDisclaimer =
       '※ 면책 안내: 본 자료는 매수 검토 참고용이며 공부 및 현장 실사를 통해 최종 확인하시기 바랍니다.';
     slide.addText(singleLineDisclaimer, {
-      x: M,
+      x: mx,
       y: 6.44,
-      w: CW,
+      w: cw,
       h: 0.28,
       fontFace: KR,
-      fontSize: 8,
-      color: CD.mute,
+      fontSize: isComfort ? 9.6 : 8,
+      color: muteFg,
       align: 'left',
       valign: 'middle',
       shrinkText: true,
@@ -386,24 +426,24 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
     ).trim();
 
     const legalStartY = Math.max(afterBrokerY, hasBrokerInfo ? 4.55 : 2.65);
-    L.sub(slide, M, legalStartY, CW, '데이터 출처 표기 및 법적 면책 고지', true);
+    L.sub(slide, mx, legalStartY, cw, '데이터 출처 표기 및 법적 면책 고지', !useLightClosing);
 
     const badgeGap = 0.12;
     const badgeCount = Math.min(badges.length, 5);
-    const badgeW = (CW - badgeGap * (badgeCount - 1)) / badgeCount;
+    const badgeW = (cw - badgeGap * (badgeCount - 1)) / badgeCount;
     const badgeY = legalStartY + 0.34;
     const badgeH = 0.86;
 
     badges.slice(0, 5).forEach((b, idx) => {
-      const bx = M + idx * (badgeW + badgeGap);
-      slide.addShape('roundRect', {
+      const bx = mx + idx * (badgeW + badgeGap);
+      slide.addShape(isComfort || isSwiss ? 'rect' : 'roundRect', {
         x: bx,
         y: badgeY,
         w: badgeW,
         h: badgeH,
-        rectRadius: 0.04,
-        fill: { color: CD.block },
-        line: { color: CD.border, width: 0.6 },
+        ...(isComfort || isSwiss ? {} : { rectRadius: 0.04 }),
+        fill: { color: cardBg },
+        line: { color: cardBorder, width: 0.6 },
       });
       slide.addText(String(b.label || ''), {
         x: bx + 0.10,
@@ -411,9 +451,9 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
         w: badgeW - 0.20,
         h: 0.26,
         fontFace: KR,
-        fontSize: 9.5,
+        fontSize: isComfort ? 9.8 : 9.5,
         bold: true,
-        color: C.brass,
+        color: accentFg,
         margin: 0,
         shrinkText: true,
       });
@@ -424,8 +464,8 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
           w: badgeW - 0.20,
           h: 0.44,
           fontFace: KR,
-          fontSize: 8,
-          color: CD.mute,
+          fontSize: isComfort ? 9.6 : 8,
+          color: muteFg,
           valign: 'top',
           margin: 0,
           shrinkText: true,
@@ -435,30 +475,30 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
 
     const discY = Math.min(badgeY + badgeH + 0.16, 6.00);
     const discH = Math.min(0.68, 6.70 - discY);
-    slide.addShape('roundRect', {
-      x: M,
+    slide.addShape(isComfort || isSwiss ? 'rect' : 'roundRect', {
+      x: mx,
       y: discY,
-      w: CW,
+      w: cw,
       h: discH,
-      rectRadius: 0.04,
-      fill: { color: CD.block },
-      line: { color: CD.border, width: 0.6 },
+      ...(isComfort || isSwiss ? {} : { rectRadius: 0.04 }),
+      fill: { color: cardBg },
+      line: { color: cardBorder, width: 0.6 },
     });
     slide.addText(disclaimerText, {
-      x: M + 0.20,
+      x: mx + 0.20,
       y: discY + 0.06,
-      w: CW - 0.40,
+      w: cw - 0.40,
       h: discH - 0.12,
       fontFace: KR,
-      fontSize: 8.8,
-      color: CD.body,
+      fontSize: isComfort ? 9.6 : 8.8,
+      color: bodyFg,
       valign: 'middle',
       shrinkText: true,
       margin: 0,
     });
   }
 
-  if (input.watermarkText) L.watermark(slide, input.watermarkText, true);
-  L.foot(slide, input.slideNum, input.docno, true);
+  if (input.watermarkText) L.watermark(slide, input.watermarkText, !useLightClosing);
+  L.foot(slide, input.slideNum, input.docno, !useLightClosing);
   return { slide, warnings };
 }

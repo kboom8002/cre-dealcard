@@ -13,6 +13,10 @@ import {
   walkMinutesOf,
   type MergedSubwayStation,
 } from './location-poi-selector';
+import {
+  computeLandPriceRateStats,
+  getRegionalLandPriceRateSeries,
+} from '@/lib/external/rone-api';
 
 export interface BuildBasicLocationRightParams {
   ssot?: any;
@@ -55,6 +59,9 @@ export function computeLocationFourGrades(params: {
   convCount?: number;
   aptHouseholds?: number;
   facilityLabels?: string[];
+  address?: string | null;
+  pnu?: string | null;
+  sigunguCode?: string | null;
   manualOverrides?: Partial<Record<LocationGradeKey, LocationGradeLevel>> | null;
 }): LocationGradeItem[] {
   const {
@@ -67,31 +74,38 @@ export function computeLocationFourGrades(params: {
     convCount = 0,
     aptHouseholds = 0,
     facilityLabels = [],
+    address,
+    pnu,
+    sigunguCode,
     manualOverrides,
   } = params;
 
   const primarySt = mergedStations[0];
   let walkAuto: LocationGradeLevel = '보통';
-  let walkBasis = '인근 역세권 도보권';
+  let walkBasis = '역세권 도보 접근';
   if (primarySt) {
-    walkBasis = `${primarySt.formattedName} 도보 ${primarySt.walkMinutes}분`;
+    walkBasis = `${primarySt.baseName} 도보 ${primarySt.walkMinutes}분`;
     if (primarySt.walkMinutes <= 5) walkAuto = '우수';
     else if (primarySt.walkMinutes <= 10) walkAuto = '양호';
     else if (primarySt.walkMinutes <= 15) walkAuto = '보통';
     else walkAuto = '보완 필요';
   } else {
     walkAuto = '보완 필요';
-    walkBasis = '인근 버스 정류장 도보 이용';
+    walkBasis = '버스 정류장 도보 이용';
   }
 
   let transitAuto: LocationGradeLevel = '보통';
   const lineCount = primarySt?.lines?.length ?? 0;
   const transitParts = [
-    lineCount >= 2 ? `${primarySt?.baseName ?? ''} ${lineCount}개 노선 환승`.trim() : '',
-    roadSummaryShort || '',
-    arterialSummary || icSpotName || '',
+    lineCount >= 2
+      ? `${lineCount}개 노선 환승`
+      : mergedStations.length >= 2
+        ? `${mergedStations.length}개 역세권`
+        : '',
+    roadSummaryShort ? roadSummaryShort.replace(/\(.*?\)/g, '') : '',
+    arterialSummary ? arterialSummary.replace(/\s*진입\s*용이$/, '') : icSpotName || '',
   ].filter(Boolean);
-  const transitBasis = transitParts.slice(0, 2).join(' · ') || '간선도로 및 버스 노선 연계';
+  const transitBasis = transitParts.slice(0, 2).join(' · ') || '간선도로·버스 연계';
   if ((lineCount >= 2 && (arterialSummary || icSpotName || roadSummaryShort)) || mergedStations.length >= 2) {
     transitAuto = '우수';
   } else if (primarySt || roadSummaryShort || arterialSummary) {
@@ -101,26 +115,49 @@ export function computeLocationFourGrades(params: {
   const commercialPoiCount = foodCount + cafeCount + convCount;
   let commercialAuto: LocationGradeLevel = '보통';
   const commercialParts = [
-    commercialPoiCount > 0 ? `500m 음식·카페·편의점 ${commercialPoiCount}곳` : '',
-    aptHouseholds > 0 ? `배후 아파트 ${aptHouseholds.toLocaleString('ko-KR')}세대` : '',
+    commercialPoiCount > 0 ? `주변 상가 ${commercialPoiCount.toLocaleString('ko-KR')}곳` : '',
+    aptHouseholds > 0 ? `${aptHouseholds.toLocaleString('ko-KR')}세대 배후` : '',
   ].filter(Boolean);
-  const commercialBasis = commercialParts[0] || '주변 근린생활·업무 배후';
+  const commercialBasis = commercialParts.slice(0, 2).join(' · ') || '근린·업무 배후 형성';
   if (commercialPoiCount >= 40 || aptHouseholds >= 2000) commercialAuto = '우수';
   else if (commercialPoiCount >= 15 || aptHouseholds >= 800) commercialAuto = '양호';
   else if (commercialPoiCount > 0 || aptHouseholds > 0) commercialAuto = '보통';
   else commercialAuto = '보완 필요';
 
-  let amenityAuto: LocationGradeLevel = '보통';
-  const topFacility = facilityLabels[0]?.replace(/\s+도보.*$/, '').replace(/\s+\(약.*$/, '') || '';
-  const amenityBasis = topFacility ? `${topFacility} 등 편의시설` : '생활·금융·의료 인프라';
-  if (facilityLabels.length >= 2 && convCount >= 5) amenityAuto = '우수';
-  else if (facilityLabels.length >= 1 || convCount >= 2) amenityAuto = '양호';
+  // 4번째 축: 권역 지가·시장 시그널 (한국부동산원 R-ONE 최근 5년 지가변동률 우선 연동, 미조회 시 생활인프라 폴백)
+  let marketAuto: LocationGradeLevel = '보통';
+  let marketBasis = '권역 상업·업무 인프라';
+  const roneSeries =
+    pnu || sigunguCode || address
+      ? getRegionalLandPriceRateSeries({
+          pnu: pnu || undefined,
+          sigunguCode: sigunguCode || undefined,
+          address: address || undefined,
+        })
+      : null;
+
+  if (roneSeries && Array.isArray(roneSeries.points) && roneSeries.points.length >= 2) {
+    const last5 = roneSeries.points.slice(-5);
+    const stats = computeLandPriceRateStats(last5);
+    const rate = stats.geometricMeanPct;
+    const shortRegion = roneSeries.regionName.replace(/^서울(?:특별시)?\s+/, '');
+    marketBasis = `${shortRegion} 지가 연 ${rate >= 0 ? '+' : ''}${rate.toFixed(2)}%`;
+    if (rate >= 3.0) marketAuto = '우수';
+    else if (rate >= 1.5) marketAuto = '양호';
+    else if (rate >= 0) marketAuto = '보통';
+    else marketAuto = '보완 필요';
+  } else {
+    const topFacility = facilityLabels[0]?.replace(/\s+도보.*$/, '').replace(/\s+\(약.*$/, '') || '';
+    marketBasis = topFacility ? `${topFacility} 등 인프라` : '생활·금융·업무 인프라';
+    if (facilityLabels.length >= 2 && convCount >= 5) marketAuto = '우수';
+    else if (facilityLabels.length >= 1 || convCount >= 2) marketAuto = '양호';
+  }
 
   const defs: Array<{ key: LocationGradeKey; label: string; autoGrade: LocationGradeLevel; basis: string }> = [
-    { key: 'walk', label: '도보 접근성', autoGrade: walkAuto, basis: walkBasis },
-    { key: 'transit', label: '광역 접근성', autoGrade: transitAuto, basis: transitBasis },
-    { key: 'commercial', label: '상권 활성화', autoGrade: commercialAuto, basis: commercialBasis },
-    { key: 'amenity', label: '편의시설', autoGrade: amenityAuto, basis: amenityBasis },
+    { key: 'walk', label: '역세권 · 도보', autoGrade: walkAuto, basis: walkBasis },
+    { key: 'transit', label: '도로 · 광역망', autoGrade: transitAuto, basis: transitBasis },
+    { key: 'commercial', label: '배후 · 상권수요', autoGrade: commercialAuto, basis: commercialBasis },
+    { key: 'amenity', label: '권역 지가 · 시장', autoGrade: marketAuto, basis: marketBasis },
   ];
 
   return defs.map((d) => {
@@ -670,6 +707,14 @@ export function buildBasicLocationRightData(
         }
       : undefined;
 
+  const resolvedPnu = String(
+    ssot?.pnu ||
+      building?.pnu ||
+      buildingRegister?.mainPnu ||
+      landUsePlan?.pnu ||
+      '',
+  ).trim();
+
   const locationGrades = computeLocationFourGrades({
     mergedStations,
     roadSummaryShort,
@@ -680,6 +725,8 @@ export function buildBasicLocationRightData(
     convCount,
     aptHouseholds,
     facilityLabels,
+    address: roadAddress || jibunAddress || twoLineAddress || '',
+    pnu: resolvedPnu || undefined,
     manualOverrides: brokerExtras?.location_grades ?? null,
   });
 

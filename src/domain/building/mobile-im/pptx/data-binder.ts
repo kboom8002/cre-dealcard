@@ -206,6 +206,10 @@ export function bindSectionData(
   const collectedDeficiencies: string[] = [];
 
   if (!doc.sections || doc.sections.length === 0) {
+    if (Array.isArray(doc.body?.floor_leases) && doc.body.floor_leases.length > 0) {
+      result['rentRoll'] = { title: '층별 임대차 현황', content: '', tables: [], metrics: {}, _derived: true };
+      bindRentRollTable(doc, '', result);
+    }
     return result;
   }
 

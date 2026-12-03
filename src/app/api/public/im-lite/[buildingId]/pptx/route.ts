@@ -90,6 +90,7 @@ export async function GET(
   const token = searchParams.get('token')?.trim() || null;
   const requestedTierParam = searchParams.get('tier');
   const presetParam = searchParams.get('preset');
+  const editionParam = searchParams.get('editorialEdition') || searchParams.get('edition');
 
   if (isDemoSeedDisabledForProd(buildingId)) {
     return NextResponse.json({ error: 'Building not found' }, { status: 404 });
@@ -847,9 +848,29 @@ export async function GET(
       ? watermarkParam === 'true' || (watermarkParam !== 'false' && Boolean(searchParams.get('requester')))
       : watermarkParam === 'true' || Boolean(searchParams.get('requester'));
 
+    const { isEditorialEditionId } = await import('@/domain/building/mobile-im/pptx/pptx-theme');
+    const resolvedEditorialEdition = isEditorialEditionId(editionParam)
+      ? editionParam
+      : isEditorialEditionId(body?._studioThemeOverrides?.editorialEdition)
+        ? body._studioThemeOverrides.editorialEdition
+        : isEditorialEditionId(body?.editorialEdition)
+          ? body.editorialEdition
+          : undefined;
+    const renderBody = resolvedEditorialEdition
+      ? {
+          ...body,
+          editorialEdition: resolvedEditorialEdition,
+          _studioThemeOverrides: {
+            ...(body?._studioThemeOverrides || {}),
+            editorialEdition: resolvedEditorialEdition,
+          },
+        }
+      : body;
+
     const result = await renderer.render({
       buildingId,
       preset: resolvedPreset,
+      editorialEdition: resolvedEditorialEdition,
       visualPreset: isBasicIM ? (isCustomPresetId ? 'credeal_basic' : visualPreset) : undefined,
       brandAccent,
       logoUrl: brandLogoUrl,
@@ -862,7 +883,7 @@ export async function GET(
       docno: body.docno ?? `IM-${buildingId.substring(0, 6).toUpperCase()}`,
       doc: {
         title: doc.title || body.buildingName || 'Mobile IM',
-        body,
+        body: renderBody,
         sections: body.sections,
       },
       building: building || undefined,

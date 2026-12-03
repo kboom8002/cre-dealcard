@@ -437,9 +437,9 @@ export async function fetchCadastralMapImage(
     // ── 뷰포트 산출: 1순위 필지 맞춤 (합집합 ≥15% 점유, 전 필지 여백 내 포함, 중앙 정렬) ──
     const viewport = rings3857.length > 0
       ? computeParcelViewport(rings3857, w, h, {
-          targetCoverage: 0.06,
-          marginRatio: 0.12,
-          minViewWidthM: 100,
+          targetCoverage: allPnus.length > 1 ? 0.15 : 0.18,
+          marginRatio: 0.14,
+          minViewWidthM: 75,
           unitsPerMeter: meterToUnit,
         })
       : null;
@@ -547,7 +547,22 @@ export async function fetchCadastralMapImage(
     if (zoningAttempt && zoningAttempt.res.ok && zoningAttempt.contentType.includes('image')) {
       try {
         const zBuf = Buffer.from(await zoningAttempt.res.arrayBuffer());
-        if (isPngBuffer(zBuf)) zoningBuffer = zBuf;
+        if (isPngBuffer(zBuf)) {
+          if (sharp) {
+            try {
+              // 분홍·노랑 용도지역 해칭이 지적선·지번 가독성을 해치지 않도록 알파 불투명도를 42% 소프트 틴트로 정제
+              zoningBuffer = await sharp(zBuf)
+                .ensureAlpha()
+                .linear([1, 1, 1, 0.42], [0, 0, 0, 0])
+                .png()
+                .toBuffer();
+            } catch {
+              zoningBuffer = zBuf;
+            }
+          } else {
+            zoningBuffer = zBuf;
+          }
+        }
       } catch {
         zoningBuffer = null;
       }

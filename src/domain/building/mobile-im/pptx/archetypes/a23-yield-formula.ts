@@ -2,7 +2,7 @@ import type PptxGenJS from 'pptxgenjs';
 import * as L from '../imlib';
 import { C, M, CW, KR, NUM, SAFE_BOTTOM } from '../imlib';
 import type { ProvenanceKind } from '../imlib';
-import { SQM_RATIO } from '@/lib/utils/area-conversion';
+import { SQM_RATIO, formatPyeong } from '@/lib/utils/area-conversion';
 import { fmtFixed } from '@/lib/format/safe-number';
 import {
   YIELD_LABELS,
@@ -73,13 +73,14 @@ export function renderVerticalLandPriceChart(
   },
 ): void {
   const { x, y, w, h, title, sourceText } = params;
+  const isComfort = L.getEditionId() === 'heritage_comfort';
   const pts = params.points.slice(-5);
   slide.addText(title, {
     x, y, w, h: 0.22,
-    fontFace: KR, fontSize: 9.0, bold: true, color: C.ink2, valign: 'middle', margin: 0,
+    fontFace: KR, fontSize: isComfort ? 9.8 : 9.0, bold: true, color: C.ink2, valign: 'middle', margin: 0,
   });
 
-  const footerH = 0.20;
+  const footerH = isComfort ? 0.22 : 0.20;
   const xLabelH = 0.24;
   const valLabelH = 0.22;
   const plotTop = y + 0.26 + valLabelH;
@@ -116,20 +117,20 @@ export function renderVerticalLandPriceChart(
 
     slide.addText(pt.formattedLabel, {
       x: slotX + 0.02, y: Math.max(y + 0.22, barY - valLabelH), w: slotW - 0.04, h: valLabelH,
-      fontFace: NUM, fontSize: 8.8, bold: true, color: isLatest ? C.brass : C.ink,
+      fontFace: NUM, fontSize: isComfort ? 9.6 : 8.8, bold: true, color: isLatest ? C.brass : C.ink,
       align: 'center', valign: 'bottom', shrinkText: true, margin: 0,
     });
 
     slide.addText(String(pt.year), {
       x: slotX + 0.02, y: plotBottom + 0.03, w: slotW - 0.04, h: xLabelH,
-      fontFace: NUM, fontSize: 8.8, bold: isLatest, color: isLatest ? C.ink : C.mute,
+      fontFace: NUM, fontSize: isComfort ? 9.6 : 8.8, bold: isLatest, color: isLatest ? C.ink : C.mute,
       align: 'center', valign: 'top', margin: 0,
     });
   });
 
   slide.addText(sourceText, {
     x, y: y + h - footerH, w, h: footerH,
-    fontSize: 8.0, color: '8A8A8A', fontFace: KR, valign: 'middle', shrinkText: true, margin: 0,
+    fontSize: isComfort ? 9.6 : 8.5, color: C.mute, fontFace: KR, valign: 'middle', shrinkText: true, margin: 0,
   });
 }
 
@@ -199,11 +200,26 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
       ? explicitOfficialSqm
       : 0;
 
-  // ── 좌우 패널 분할 (상단 카드: y = 1.45..5.60, 하단 밴드: y = 5.70..6.34, 각주: y = 6.46..6.70) ──
-  const leftW = 5.55;
-  const gap = 0.28;
-  const rightX = M + leftW + gap; // 0.62 + 5.55 + 0.28 = 6.45
-  const rightW = CW - leftW - gap; // 12.09 - 5.55 - 0.28 = 6.26
+  const editionId = L.getEditionId();
+  const edSpec = L.getEditionSpec();
+  const isComfort = editionId === 'heritage_comfort';
+  const isSwiss = editionId === 'swiss_minimal_modern';
+  const isDark = edSpec.isDarkCanvas;
+  const mx = L.getMarginX();
+  const cw = L.getContentW();
+  const layoutVariant = String(d.layoutVariant || '').trim();
+  const isDualYield = layoutVariant === 'dual_yield' || layoutVariant === 'A23_DUAL_YIELD';
+
+  // ── 좌우 패널 분할 (상단 카드: y = 1.45..5.31, 하단 밴드: y = 5.40..6.34, 각주: y = 6.42..6.66) ──
+  const gap = editionId === 'deal_sheet_compact' ? 0.24 : 0.28;
+  const leftW =
+    editionId === 'institutional_standard' && !isDualYield
+      ? 5.55
+      : isDualYield
+        ? Number(((cw - gap) * 0.50).toFixed(2))
+        : Number(((cw - gap) * 0.465).toFixed(2));
+  const rightX = Number((mx + leftW + gap).toFixed(2));
+  const rightW = Number((cw - leftW - gap).toFixed(2));
 
   const rawCap = typeof capRateAsIs === 'number' ? capRateAsIs : parseFloat(String(capRateAsIs));
   const numCapRate = Number.isFinite(rawCap) && rawCap > 0
@@ -285,26 +301,45 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
     (inclOther != null ? secondaryRowH : 0) +
     (hasStabilized ? secondaryRowH + captionH : 0);
 
-  const availForKpi = Math.max(1.2, cardH - (padTop + yieldBgH + afterYield + padBottom));
-  const rowH = Math.max(0.24, Math.min(0.36, availForKpi / Math.max(1, kpiRows.length)));
+  const reservedBottomStripH = 0.88;
+  const availForKpi = Math.max(
+    0.96,
+    cardH - (padTop + yieldBgH + afterYield + padBottom + reservedBottomStripH),
+  );
+  const rowH = Math.max(0.24, Math.min(0.32, availForKpi / Math.max(1, kpiRows.length)));
 
   // ══════════════════════════════════════════════════════════════
   // 좌측 패널: 수익률 히어로 + 핵심 재무 지표 카드
   // ══════════════════════════════════════════════════════════════
-  slide.addShape('roundRect', {
-    x: M, y: cardY, w: leftW, h: cardH,
-    fill: { color: 'FFFFFF' },
-    line: { color: C.line, width: 1 },
-    rectRadius: 0.08,
+  const cardSurfaceHex = edSpec.surfaceHex;
+  const heroBoxFill = isDark ? '1E2D4A' : '18202C';
+  const heroGoldOnDark = isDark
+    ? C.brass
+    : editionId === 'swiss_minimal_modern'
+      ? '60A5FA'
+      : editionId === 'heritage_comfort'
+        ? 'F3C969'
+        : editionId === 'editorial_monograph'
+          ? 'F4A261'
+          : editionId === 'deal_sheet_compact'
+            ? 'FBBF24'
+            : C.brass;
+
+  slide.addShape(isSwiss || isComfort ? 'rect' : 'roundRect', {
+    x: mx, y: cardY, w: leftW, h: cardH,
+    fill: { color: cardSurfaceHex },
+    line: { color: C.line, width: isComfort ? 0.9 : 0.75 },
+    ...(isSwiss || isComfort ? {} : { rectRadius: 0.08 }),
   });
 
   const yieldBgY = cardY + padTop;
-  const boxX = M + 0.22;
+  const boxX = mx + 0.22;
   const boxW = leftW - 0.44;
-  slide.addShape('roundRect', {
+  slide.addShape(isSwiss ? 'rect' : 'roundRect', {
     x: boxX, y: yieldBgY, w: boxW, h: yieldBgH,
-    fill: { color: C.ink },
-    rectRadius: 0.08,
+    fill: { color: editionId === 'institutional_standard' ? C.ink : heroBoxFill },
+    ...(isDark ? { line: { color: C.brass, width: 0.9 } } : {}),
+    ...(isSwiss ? {} : { rectRadius: 0.08 }),
   });
 
   const yLabelX = boxX + 0.18;
@@ -312,16 +347,42 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
   const yValX = boxX + boxW - yValW - 0.14;
   const yLabelW = yValX - yLabelX - 0.05;
   let yRowY = yieldBgY + boxPad;
+  const heroSubFs = isComfort ? 9.6 : 8.0;
 
-  if (hasTrueStabilized) {
+  if (isDualYield && (hasStabilized || inclOther != null)) {
+    // ── Dual Yield 변형 (A23_DUAL_YIELD): 현행 vs 안정화/기타포함 수익률 좌우 병렬 비교 히어로 ──
+    const halfBoxW = (boxW - 0.36) / 2;
+    const secondaryYieldVal = hasStabilized ? stabVal : (inclOther ?? numCapRate);
+    const secondaryYieldLbl = hasStabilized ? (stabLabel || '안정화 수익률') : YIELD_LABELS.grossInclOtherIncome;
+    slide.addText('현행 임대수익률', {
+      x: yLabelX, y: yRowY, w: halfBoxW, h: 0.22,
+      color: 'E2E8F0', fontFace: KR, fontSize: isComfort ? 9.8 : 9.2, bold: true, valign: 'middle', margin: 0,
+    });
+    slide.addText(fmtFixed(numCapRate, 2, '%'), {
+      x: yLabelX, y: yRowY + 0.22, w: halfBoxW, h: Math.max(0.34, yieldBgH - boxPad * 2 - 0.24),
+      color: 'FFFFFF', fontFace: NUM, fontSize: 21, bold: true, valign: 'middle', margin: 0,
+    });
+    slide.addShape('line', {
+      x: boxX + boxW / 2, y: yRowY + 0.04, w: 0, h: Math.max(0.32, yieldBgH - boxPad * 2 - 0.08),
+      line: { color: '475569', width: 0.75 },
+    });
+    slide.addText(secondaryYieldLbl, {
+      x: boxX + boxW / 2 + 0.14, y: yRowY, w: halfBoxW, h: 0.22,
+      color: heroGoldOnDark, fontFace: KR, fontSize: isComfort ? 9.8 : 9.2, bold: true, valign: 'middle', shrinkText: true, margin: 0,
+    });
+    slide.addText(fmtFixed(secondaryYieldVal, 2, '%'), {
+      x: boxX + boxW / 2 + 0.14, y: yRowY + 0.22, w: halfBoxW, h: Math.max(0.34, yieldBgH - boxPad * 2 - 0.24),
+      color: heroGoldOnDark, fontFace: NUM, fontSize: 22, bold: true, valign: 'middle', margin: 0,
+    });
+  } else if (hasTrueStabilized) {
     // ① 히어로: 안정화 기대수익률 (broker_plan / market_rent / target_rent)
     slide.addText(stabLabel, {
       x: yLabelX, y: yRowY, w: yLabelW, h: primaryRowH,
-      color: 'FFFFFF', fontFace: KR, fontSize: 11, bold: true, valign: 'middle', shrinkText: true, margin: 0,
+      color: 'FFFFFF', fontFace: KR, fontSize: isComfort ? 11.2 : 11, bold: true, valign: 'middle', shrinkText: true, margin: 0,
     });
     slide.addText(fmtFixed(stabVal, 2, '%'), {
       x: yValX, y: yRowY, w: yValW, h: primaryRowH,
-      color: C.brass, fontFace: NUM, fontSize: 24, bold: true,
+      color: heroGoldOnDark, fontFace: NUM, fontSize: 24, bold: true,
       align: 'right', valign: 'middle', margin: 0,
     });
     yRowY += primaryRowH;
@@ -338,7 +399,7 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
         : `산식: 기대 연임대료 ${newAnnualMan.toLocaleString()}만 ÷ (매매가 − 기대 보증금 ${newDepBil}억)`;
       slide.addText(formulaLine, {
         x: yLabelX, y: yRowY, w: boxW - 0.34, h: formulaSubH,
-        color: 'CBD5E1', fontFace: KR, fontSize: 8, valign: 'middle', shrinkText: true, margin: 0,
+        color: 'CBD5E1', fontFace: KR, fontSize: heroSubFs, valign: 'middle', shrinkText: true, margin: 0,
       });
       yRowY += formulaSubH;
     }
@@ -346,7 +407,7 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
     // ② 보조: 현행 임대수익률 (매매가−보증금 대비)
     slide.addText(`현행 ${YIELD_LABELS.grossNetOfDeposit}`, {
       x: yLabelX, y: yRowY, w: yLabelW, h: secondaryRowH,
-      color: 'E2E8F0', fontFace: KR, fontSize: 9.5, valign: 'middle', shrinkText: true, margin: 0,
+      color: 'E2E8F0', fontFace: KR, fontSize: isComfort ? 9.8 : 9.5, valign: 'middle', shrinkText: true, margin: 0,
     });
     slide.addText(fmtFixed(numCapRate, 2, '%'), {
       x: yValX, y: yRowY, w: yValW, h: secondaryRowH,
@@ -358,11 +419,11 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
     if (inclOther != null) {
       slide.addText(YIELD_LABELS.grossInclOtherIncome, {
         x: yLabelX, y: yRowY, w: yLabelW, h: secondaryRowH,
-        color: 'E2E8F0', fontFace: KR, fontSize: 9.5, valign: 'middle', shrinkText: true, margin: 0,
+        color: 'E2E8F0', fontFace: KR, fontSize: isComfort ? 9.8 : 9.5, valign: 'middle', shrinkText: true, margin: 0,
       });
       slide.addText(fmtFixed(inclOther, 2, '%'), {
         x: yValX, y: yRowY, w: yValW, h: secondaryRowH,
-        color: C.brass, fontFace: NUM, fontSize: 13.5, bold: true,
+        color: heroGoldOnDark, fontFace: NUM, fontSize: 13.5, bold: true,
         align: 'right', valign: 'middle', margin: 0,
       });
       yRowY += secondaryRowH;
@@ -371,18 +432,18 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
     if (stabCaption) {
       slide.addText(`◇ 분석가정: ${stabCaption}`, {
         x: yLabelX, y: yRowY, w: boxW - 0.34, h: captionH,
-        color: 'E8E0C8', fontFace: KR, fontSize: 8, valign: 'top', shrinkText: true, margin: 0,
+        color: 'E8E0C8', fontFace: KR, fontSize: heroSubFs, valign: 'top', shrinkText: true, margin: 0,
       });
     }
   } else {
     // ① 히어로: 현행 임대수익률 (매매가−보증금 대비)
     slide.addText(YIELD_LABELS.grossNetOfDeposit, {
       x: yLabelX, y: yRowY, w: yLabelW, h: primaryRowH,
-      color: 'FFFFFF', fontFace: KR, fontSize: 10.5, bold: true, valign: 'middle', shrinkText: true, margin: 0,
+      color: 'FFFFFF', fontFace: KR, fontSize: isComfort ? 11.0 : 10.5, bold: true, valign: 'middle', shrinkText: true, margin: 0,
     });
     slide.addText(fmtFixed(numCapRate, 2, '%'), {
       x: yValX, y: yRowY, w: yValW, h: primaryRowH,
-      color: C.brass, fontFace: NUM, fontSize: 24, bold: true,
+      color: heroGoldOnDark, fontFace: NUM, fontSize: 24, bold: true,
       align: 'right', valign: 'middle', margin: 0,
     });
     yRowY += primaryRowH;
@@ -390,11 +451,11 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
     if (inclOther != null) {
       slide.addText(YIELD_LABELS.grossInclOtherIncome, {
         x: yLabelX, y: yRowY, w: yLabelW, h: secondaryRowH,
-        color: 'FFFFFF', fontFace: KR, fontSize: 9.5, valign: 'middle', shrinkText: true, margin: 0,
+        color: 'FFFFFF', fontFace: KR, fontSize: isComfort ? 9.8 : 9.5, valign: 'middle', shrinkText: true, margin: 0,
       });
       slide.addText(fmtFixed(inclOther, 2, '%'), {
         x: yValX, y: yRowY, w: yValW, h: secondaryRowH,
-        color: C.brass, fontFace: NUM, fontSize: 14, bold: true,
+        color: heroGoldOnDark, fontFace: NUM, fontSize: 14, bold: true,
         align: 'right', valign: 'middle', margin: 0,
       });
       yRowY += secondaryRowH;
@@ -403,11 +464,11 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
     if (hasStabilized) {
       slide.addText(stabLabel, {
         x: yLabelX, y: yRowY, w: yLabelW, h: secondaryRowH,
-        color: 'FFFFFF', fontFace: KR, fontSize: 9.5, valign: 'middle', shrinkText: true, margin: 0,
+        color: 'FFFFFF', fontFace: KR, fontSize: isComfort ? 9.8 : 9.5, valign: 'middle', shrinkText: true, margin: 0,
       });
       slide.addText(fmtFixed(stabVal, 2, '%'), {
         x: yValX, y: yRowY, w: yValW, h: secondaryRowH,
-        color: C.brass, fontFace: NUM, fontSize: 14, bold: true,
+        color: heroGoldOnDark, fontFace: NUM, fontSize: 14, bold: true,
         align: 'right', valign: 'middle', margin: 0,
       });
     }
@@ -415,14 +476,14 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
 
   // ── 핵심 재무 지표 행 ──
   let rowY = yieldBgY + yieldBgH + afterYield;
-  const labelX = M + 0.28;
-  const valueX = M + leftW - 2.65;
-  const rowFs = rowH < 0.30 ? 9.5 : 10.5;
+  const labelX = mx + 0.28;
+  const valueX = mx + leftW - 2.65;
+  const rowFs = isComfort ? 11.0 : rowH < 0.30 ? 9.5 : 10.5;
 
   for (let rowIdx = 0; rowIdx < kpiRows.length; rowIdx++) {
     const [lbl, value, highlight] = kpiRows[rowIdx];
     slide.addText(lbl, {
-      x: labelX, y: rowY, w: 2.85, h: rowH,
+      x: labelX, y: rowY, w: Math.max(2.2, leftW - 2.98), h: rowH,
       color: C.mute, fontFace: KR, fontSize: rowFs, valign: 'middle', shrinkText: true, margin: 0,
     });
     const hasKoreanGlyph = /[가-힣]/.test(value);
@@ -433,8 +494,8 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
     });
     if (rowIdx < kpiRows.length - 1) {
       slide.addShape('line', {
-        x: M + 0.22, y: rowY + rowH, w: leftW - 0.44, h: 0,
-        line: { color: 'E8E8E8', width: 0.5 },
+        x: mx + 0.22, y: rowY + rowH, w: leftW - 0.44, h: 0,
+        line: { color: C.line, width: 0.55 },
       });
     }
     rowY += rowH;
@@ -445,9 +506,101 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
   // ══════════════════════════════════════════════════════════════
   const fmtPyeongPrice = (wonPerPyeong: number): string => {
     if (!Number.isFinite(wonPerPyeong) || wonPerPyeong <= 0) return '-';
-    if (wonPerPyeong >= 100_000_000) return `${(wonPerPyeong / 100_000_000).toFixed(2)}억/평`;
-    return `${Math.round(wonPerPyeong / 10_000).toLocaleString()}만/평`;
+    const manPerPy = Math.round(wonPerPyeong / 10_000);
+    if (wonPerPyeong >= 100_000_000) {
+      return `${(wonPerPyeong / 100_000_000).toFixed(2)}억/평 (${manPerPy.toLocaleString()}만)`;
+    }
+    return `${manPerPy.toLocaleString()}만 원/평`;
   };
+
+  // ── 좌측 카드 하단 요약 스트립: 실투자금 비중 · 연면적 평당가/회수배수 (좌·우 카드 내부 밀도 완벽 균형) ──
+  const grossFloorAreaSqm = Number(d.grossFloorAreaSqm ?? d.ssot?.total_gross_area_sqm ?? 0);
+  const leftStripY = Math.max(rowY + 0.10, 4.30);
+  const leftStripH = Math.max(0.68, Math.min(0.86, cardY + cardH - 0.14 - leftStripY));
+  if (leftStripY + leftStripH <= cardY + cardH - 0.08) {
+    const sGap = 0.12;
+    const sCellW = (boxW - sGap) / 2;
+    const eqSharePct = askingPrice > 0 && netInvestment > 0 ? (netInvestment / askingPrice) * 100 : null;
+    const depSharePct = askingPrice > 0 && totalDeposit >= 0 ? (totalDeposit / askingPrice) * 100 : null;
+    const gfaPerPyWon = grossFloorAreaSqm > 0 && askingPrice > 0 ? (askingPrice / grossFloorAreaSqm) * SQM_RATIO : 0;
+    const grmMultiple = annualRent > 0 && netInvestment > 0 ? netInvestment / annualRent : 0;
+
+    const leftStripCells: Array<{ label: string; value: string; sub: string }> = [
+      {
+        label: '실투자금 비중 (보증금 차감)',
+        value: eqSharePct != null ? `${eqSharePct.toFixed(1)}%` : '-',
+        sub: depSharePct != null ? `보증금 비중 ${depSharePct.toFixed(1)}%` : '매매가 기준',
+      },
+      gfaPerPyWon > 0
+        ? {
+            label: '연면적 평당 매매가',
+            value: fmtPyeongPrice(gfaPerPyWon),
+            sub: `연면적 ${formatPyeong(grossFloorAreaSqm, 1)}평 기준`,
+          }
+        : grmMultiple > 0
+          ? {
+              label: '실투자금 회수배수',
+              value: `${grmMultiple.toFixed(1)}배`,
+              sub: '연간 임대수입 대비',
+            }
+          : {
+              label: '임대 운용 구조',
+              value: '신규 임차 구성 가능',
+              sub: '즉시 입주 · 리포지셔닝',
+            },
+    ];
+
+    leftStripCells.forEach((sc, idx) => {
+      const scX = boxX + idx * (sCellW + sGap);
+      slide.addShape(isSwiss || isComfort ? 'rect' : 'roundRect', {
+        x: scX,
+        y: leftStripY,
+        w: sCellW,
+        h: leftStripH,
+        fill: { color: C.tint },
+        line: { color: C.line, width: 0.6 },
+        ...(isSwiss || isComfort ? {} : { rectRadius: 0.05 }),
+      });
+      slide.addText(sc.label, {
+        x: scX + 0.10,
+        y: leftStripY + 0.06,
+        w: sCellW - 0.20,
+        h: 0.20,
+        fontFace: KR,
+        fontSize: isComfort ? 9.6 : 8.8,
+        bold: true,
+        color: C.slate,
+        valign: 'middle',
+        shrinkText: true,
+        margin: 0,
+      });
+      slide.addText(sc.value, {
+        x: scX + 0.10,
+        y: leftStripY + 0.27,
+        w: sCellW - 0.20,
+        h: 0.28,
+        fontFace: KR,
+        fontSize: isComfort ? 11.5 : 11.2,
+        bold: true,
+        color: C.ink,
+        valign: 'middle',
+        shrinkText: true,
+        margin: 0,
+      });
+      slide.addText(sc.sub, {
+        x: scX + 0.10,
+        y: leftStripY + leftStripH - 0.24,
+        w: sCellW - 0.20,
+        h: 0.20,
+        fontFace: KR,
+        fontSize: isComfort ? 9.6 : 8.3,
+        color: C.mute,
+        valign: 'middle',
+        shrinkText: true,
+        margin: 0,
+      });
+    });
+  }
 
   const hasRoneSeries = Boolean(roneSeries && roneSeries.points && roneSeries.points.length >= 2);
   const showRichRightCard = hasRoneSeries || hasLandHistory;
@@ -476,11 +629,11 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
     const innerX = rightX + 0.20;
     const innerW = rightW - 0.40;
 
-    slide.addShape('roundRect', {
+    slide.addShape(isSwiss || isComfort ? 'rect' : 'roundRect', {
       x: rightX, y: chartY, w: rightW, h: chartH,
-      fill: { color: C.bg || 'FFFFFF' },
-      line: { color: C.line, width: 0.75 },
-      rectRadius: 0.08,
+      fill: { color: cardSurfaceHex },
+      line: { color: C.line, width: isComfort ? 0.9 : 0.75 },
+      ...(isSwiss || isComfort ? {} : { rectRadius: 0.08 }),
     });
 
     const landHistoryPoints = hasLandHistory ? landPriceHistory.history.slice(-5) : [];
@@ -490,17 +643,27 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
       : `최근 ${landHistoryYearCount}개년 지가 추이 및 토지 평당 매매가`;
     slide.addText(headerTitle, {
       x: innerX, y: chartY + 0.09, w: innerW - 1.55, h: 0.26,
-      color: C.ink, fontFace: KR, fontSize: 11.5, bold: true, valign: 'middle', shrinkText: true, margin: 0,
+      color: C.ink, fontFace: KR, fontSize: isComfort ? 11.8 : 11.5, bold: true, valign: 'middle', shrinkText: true, margin: 0,
     });
+    const roneBadgeFill = isDark
+      ? '1E2D4A'
+      : hasRoneSeries
+        ? 'EFF6FF'
+        : 'FEF3C7';
+    const roneBadgeColor = isDark
+      ? (hasRoneSeries ? '93C5FD' : C.brass)
+      : hasRoneSeries
+        ? C.navy
+        : C.brass;
     slide.addShape('roundRect', {
-      x: rightX + rightW - 1.65, y: chartY + 0.11, w: 1.45, h: 0.22,
-      fill: { color: hasRoneSeries ? 'EFF6FF' : 'FEF3C7' },
-      line: { color: hasRoneSeries ? C.navy : C.brass, width: 0.5 },
+      x: rightX + rightW - 1.68, y: chartY + 0.11, w: 1.48, h: isComfort ? 0.25 : 0.22,
+      fill: { color: roneBadgeFill },
+      line: { color: roneBadgeColor, width: 0.55 },
       rectRadius: 0.04,
     });
     slide.addText(hasRoneSeries ? '한국부동산원 R-ONE' : '공공 통계 기준', {
-      x: rightX + rightW - 1.65, y: chartY + 0.11, w: 1.45, h: 0.22,
-      color: hasRoneSeries ? C.navy : C.brass, fontFace: KR, fontSize: 8.0, bold: true,
+      x: rightX + rightW - 1.68, y: chartY + 0.11, w: 1.48, h: isComfort ? 0.25 : 0.22,
+      color: roneBadgeColor, fontFace: KR, fontSize: isComfort ? 9.6 : 8.0, bold: true,
       align: 'center', valign: 'middle', shrinkText: true, margin: 0,
     });
 
@@ -534,19 +697,27 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
 
     kpiStripCells.forEach((cell, idx) => {
       const cx = innerX + idx * (stripCellW + stripGap);
-      slide.addShape('roundRect', {
+      const cellFill = isDark
+        ? (cell.accent ? '262012' : '18243E')
+        : editionId === 'institutional_standard'
+          ? (cell.accent ? 'FFFBEB' : 'F8FAFC')
+          : (cell.accent ? (edSpec.themePatch.accentT || C.tint) : C.tint);
+      const cellValColor = isDark
+        ? (cell.accent ? C.brass : C.ink)
+        : (cell.accent ? (C.brassD || C.brass) : C.ink);
+      slide.addShape(isSwiss || isComfort ? 'rect' : 'roundRect', {
         x: cx, y: stripY, w: stripCellW, h: stripH,
-        fill: { color: cell.accent ? 'FFFBEB' : 'F8FAFC' },
-        line: { color: cell.accent ? C.brass : C.line, width: cell.accent ? 0.75 : 0.5 },
-        rectRadius: 0.05,
+        fill: { color: cellFill },
+        line: { color: cell.accent ? C.brass : C.line, width: cell.accent ? 0.75 : 0.55 },
+        ...(isSwiss || isComfort ? {} : { rectRadius: 0.05 }),
       });
       slide.addText(cell.label, {
         x: cx + 0.08, y: stripY + 0.05, w: stripCellW - 0.16, h: 0.18,
-        fontFace: KR, fontSize: 8.2, color: C.mute, align: 'center', valign: 'middle', shrinkText: true, margin: 0,
+        fontFace: KR, fontSize: isComfort ? 9.6 : 9.0, bold: true, color: C.slate, align: 'center', valign: 'middle', shrinkText: true, margin: 0,
       });
       slide.addText(cell.value, {
         x: cx + 0.08, y: stripY + 0.24, w: stripCellW - 0.16, h: 0.28,
-        fontFace: KR, fontSize: 10.2, bold: true, color: cell.accent ? C.brass : C.ink,
+        fontFace: KR, fontSize: isComfort ? 11.2 : 10.8, bold: true, color: cellValColor,
         align: 'center', valign: 'middle', shrinkText: true, margin: 0,
       });
     });
@@ -589,75 +760,135 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
   }
 
   // ══════════════════════════════════════════════════════════════
-  // 하단 요약 밴드: 현행 임대수익률 ↔ 기대수익률 산출 기준 (단순 합산 기대수익률 제거)
+  // 하단 브리핑 밴드: 상단 수치 단순 복붙을 배제하고 '월 현금흐름 · 밸류업' ↔ '실투자가치 · 권역 시장성' 해석 제공
   // ══════════════════════════════════════════════════════════════
-  if (hasStabilized || numCapRate > 0) {
-    slide.addShape('roundRect', {
-      x: M, y: bandY, w: CW, h: bandH,
-      fill: { color: 'F8FAFC' },
+  if (hasStabilized || numCapRate > 0 || askingPrice > 0) {
+    slide.addShape(isSwiss || isComfort ? 'rect' : 'roundRect', {
+      x: mx, y: bandY, w: cw, h: bandH,
+      fill: { color: C.tint },
       line: { color: C.line, width: 0.9 },
-      rectRadius: 0.08,
+      ...(isSwiss || isComfort ? {} : { rectRadius: 0.08 }),
+    });
+    slide.addShape('rect', {
+      x: mx, y: bandY + 0.10, w: 0.05, h: bandH - 0.20,
+      fill: { color: isDark ? C.brass : C.ink },
+      line: { color: isDark ? C.brass : C.ink, width: 0 },
     });
 
-    const leftBoxW = 5.45;
-    const rightBoxX = M + leftBoxW + 0.35;
-    const rightBoxW = CW - leftBoxW - 0.53;
+    const leftBoxW = Number(((cw - 0.53) * 0.48).toFixed(2));
+    const rightBoxX = mx + leftBoxW + 0.35;
+    const rightBoxW = cw - leftBoxW - 0.53;
+    const bandSubFs = isComfort ? 10.0 : 9.5;
 
     slide.addShape('line', {
-      x: M + leftBoxW + 0.17, y: bandY + 0.14, w: 0, h: bandH - 0.28,
+      x: mx + leftBoxW + 0.17, y: bandY + 0.14, w: 0, h: bandH - 0.28,
       line: { color: C.line, width: 0.75 },
     });
 
-    slide.addText('현행 임대수익률 (보증금 차감 실투자금 기준)', {
-      x: M + 0.18, y: bandY + 0.08, w: leftBoxW - 0.20, h: 0.26,
-      fontFace: KR, fontSize: 10.5, bold: true, color: C.ink2, valign: 'middle', shrinkText: true, margin: 0,
-    });
-    slide.addText(numCapRate > 0 ? fmtFixed(numCapRate, 2, '%') : '공실 상태 (현행 임대수입 0원)', {
-      x: M + 0.18, y: bandY + 0.36, w: leftBoxW - 0.20, h: 0.48,
-      fontFace: numCapRate > 0 ? NUM : KR,
-      fontSize: numCapRate > 0 ? 18.0 : 12.5,
-      bold: true,
-      color: numCapRate > 0 ? C.ink : C.mute,
-      valign: 'middle',
-      margin: 0,
+    const monthlyRentMan = annualRent > 0 ? Math.round(annualRent / 12 / 10_000) : 0;
+    const yieldDelta = hasTrueStabilized && numCapRate > 0 && stabVal > numCapRate ? stabVal - numCapRate : 0;
+
+    if (hasTrueStabilized && stabVal > 0) {
+      slide.addText('임대 정상화 밸류업 브리핑', {
+        x: mx + 0.20, y: bandY + 0.09, w: leftBoxW - 0.24, h: 0.24,
+        fontFace: KR, fontSize: 10.2, bold: true, color: isDark ? C.brass : (C.brassD || C.brass), valign: 'middle', shrinkText: true, margin: 0,
+      });
+      const upsideHeadline =
+        yieldDelta > 0
+          ? `전환 후 수익률 +${yieldDelta.toFixed(2)}%p 개선 여력`
+          : monthlyRentMan > 0
+            ? `현행 월 ${monthlyRentMan.toLocaleString('ko-KR')}만원 현금흐름 + 전환 업사이드`
+            : '공실·자가사용분 신규 우량 임차 재구성 가능';
+      const upsideSub = stabCaption || '공실·전환 호실 임대 정상화 반영 시 현금흐름 확대 기대';
+      slide.addText(upsideHeadline, {
+        x: mx + 0.20, y: bandY + 0.34, w: leftBoxW - 0.24, h: 0.28,
+        fontFace: KR, fontSize: 12.5, bold: true, color: C.ink, valign: 'middle', shrinkText: true, margin: 0,
+      });
+      slide.addText(upsideSub, {
+        x: mx + 0.20, y: bandY + 0.62, w: leftBoxW - 0.24, h: 0.24,
+        fontFace: KR, fontSize: bandSubFs, bold: false, color: C.body, valign: 'middle', shrinkText: true, margin: 0,
+      });
+    } else {
+      slide.addText('월간 현금흐름 · 임대 운용 핵심', {
+        x: mx + 0.20, y: bandY + 0.09, w: leftBoxW - 0.24, h: 0.24,
+        fontFace: KR, fontSize: 10.2, bold: true, color: C.ink2, valign: 'middle', shrinkText: true, margin: 0,
+      });
+      const cashHeadline =
+        monthlyRentMan > 0
+          ? `월 임대수입 약 ${monthlyRentMan.toLocaleString('ko-KR')}만원 창출`
+          : '전 층 즉시 명도 · 신규 임차 구성 가능';
+      const vacNum = Number(d.vacancyPct ?? 0);
+      const cashSub =
+        vacNum > 0
+          ? '잔여 공실 호실 신규 임대 완료 시 추가 현금흐름·수익률 상승 여력 보유'
+          : monthlyRentMan > 0
+            ? '승계 보증금 차감 실질 투자금 기준 안정적 현금흐름 확보'
+            : '사옥 직접 입주 또는 업종 리포지셔닝에 유리한 구조';
+      slide.addText(cashHeadline, {
+        x: mx + 0.20, y: bandY + 0.34, w: leftBoxW - 0.24, h: 0.28,
+        fontFace: KR, fontSize: 13.0, bold: true, color: C.ink, valign: 'middle', shrinkText: true, margin: 0,
+      });
+      slide.addText(cashSub, {
+        x: mx + 0.20, y: bandY + 0.62, w: leftBoxW - 0.24, h: 0.24,
+        fontFace: KR, fontSize: bandSubFs, bold: false, color: C.body, valign: 'middle', shrinkText: true, margin: 0,
+      });
+    }
+
+    const netLandPyeongPrice =
+      landAreaSqm > 0 && netInvestment > 0 ? (netInvestment / landAreaSqm) * SQM_RATIO : 0;
+    const gfaSqmVal = Number(d.gfaSqm ?? d.totalGrossAreaSqm ?? d.ssot?.total_gross_area_sqm ?? 0);
+    const gfaPyeongPrice =
+      gfaSqmVal > 0 && askingPrice > 0 ? (askingPrice / gfaSqmVal) * SQM_RATIO : 0;
+
+    slide.addText('토지 실투자가치 · 권역 시장성', {
+      x: rightBoxX, y: bandY + 0.09, w: rightBoxW, h: 0.24,
+      fontFace: KR, fontSize: 10.2, bold: true, color: isDark ? C.brass : (C.navy || C.ink2), valign: 'middle', shrinkText: true, margin: 0,
     });
 
-    if (roneSeries) {
+    if (roneSeries && roneSeries.points.length >= 2) {
       const bandLast5 = roneSeries.points.slice(-5);
-      const bandLast5Stats = computeLandPriceRateStats(bandLast5);
-      const periodRange = bandLast5.length >= 2
-        ? `${bandLast5[0].year}~${bandLast5[bandLast5.length - 1].year}`
-        : `${bandLast5.length}개년`;
-      slide.addText(`${roneSeries.regionName} 최근 ${bandLast5.length}년 연평균 지가변동률 (한국부동산원 R-ONE)`, {
-        x: rightBoxX, y: bandY + 0.08, w: rightBoxW, h: 0.26,
-        fontFace: KR, fontSize: 10.5, bold: true, color: C.navy || C.ink2, valign: 'middle', shrinkText: true, margin: 0,
+      const posCount = bandLast5.filter((p) => p.ratePct > 0).length;
+      const unitCompare =
+        gfaPyeongPrice > 0
+          ? `연면적 평당 ${fmtPyeongPrice(gfaPyeongPrice)}`
+          : netLandPyeongPrice > 0
+            ? `보증금 차감 토지 ${fmtPyeongPrice(netLandPyeongPrice)}`
+            : '권역 핵심 상업·업무 입지';
+      const trendLabel =
+        posCount === bandLast5.length
+          ? `최근 ${bandLast5.length}년 연속 지가 상승 권역`
+          : `최근 ${bandLast5.length}년 중 ${posCount}개년 상승 권역`;
+      slide.addText(`${unitCompare} · ${trendLabel}`, {
+        x: rightBoxX, y: bandY + 0.34, w: rightBoxW, h: 0.28,
+        fontFace: KR, fontSize: 12.0, bold: true, color: C.ink, valign: 'middle', shrinkText: true, margin: 0,
       });
-      slide.addText(`연평균 +${bandLast5Stats.geometricMeanPct.toFixed(2)}% (${periodRange} 누적 +${bandLast5Stats.cumulativePct.toFixed(1)}%)`, {
-        x: rightBoxX, y: bandY + 0.36, w: rightBoxW, h: 0.48,
-        fontFace: KR, fontSize: 14.5, bold: true, color: C.ink, valign: 'middle', shrinkText: true, margin: 0,
+      slide.addText('임대 현금흐름과 중장기 토지 자본가치 하방 경직성을 동시에 확보', {
+        x: rightBoxX, y: bandY + 0.62, w: rightBoxW, h: 0.24,
+        fontFace: KR, fontSize: bandSubFs, bold: false, color: C.body, valign: 'middle', shrinkText: true, margin: 0,
       });
-    } else if (hasStabilized) {
-      slide.addText(stabLabel || YIELD_LABELS.stabilizedBrokerPlan, {
-        x: rightBoxX, y: bandY + 0.08, w: rightBoxW, h: 0.26,
-        fontFace: KR, fontSize: 10.5, bold: true, color: C.brass, valign: 'middle', shrinkText: true, margin: 0,
+    } else {
+      const fallbackHeadline =
+        netLandPyeongPrice > 0
+          ? `실투자금 기준 토지 ${fmtPyeongPrice(netLandPyeongPrice)}`
+          : '권역 지가 추이 및 토지 자산가치 방어력 보유';
+      slide.addText(fallbackHeadline, {
+        x: rightBoxX, y: bandY + 0.34, w: rightBoxW, h: 0.28,
+        fontFace: KR, fontSize: 12.0, bold: true, color: C.ink, valign: 'middle', shrinkText: true, margin: 0,
       });
-      slide.addText(
-        stabCaption || '공실·자가사용 정상화 시 임대수익률 추정 (실제 임대 조건에 따라 변동)',
-        {
-          x: rightBoxX, y: bandY + 0.36, w: rightBoxW, h: 0.48,
-          fontFace: KR, fontSize: 11, bold: false, color: C.ink2, valign: 'middle', shrinkText: true, margin: 0,
-        },
-      );
+      slide.addText('보증금 승계 반영 실질 매입 단가 및 주변 거래사례 비교 검토 권장', {
+        x: rightBoxX, y: bandY + 0.62, w: rightBoxW, h: 0.24,
+        fontFace: KR, fontSize: bandSubFs, bold: false, color: C.body, valign: 'middle', shrinkText: true, margin: 0,
+      });
     }
   }
 
-  // ── 각주: 보증금 승계 및 산출 기준 (8pt, Cap Rate 문구 배제) ──
+  // ── 각주: 보증금 승계 및 산출 기준 (고대비 보장, Cap Rate 문구 배제) ──
   const footnoteText = yieldSet
     ? yieldFootnote(yieldSet.assumptions)
     : '※ 보증금 승계 가정. 임대수익률은 운영비 차감 전(제세공과금 포함) 기준, 기대수익률은 공실·자가사용 임대 전환 가정치입니다.';
   slide.addText(footnoteText, {
-    x: M, y: footY, w: CW, h: FOOTNOTE_H,
-    fontSize: 8, color: '8A8A8A', fontFace: KR, valign: 'middle', shrinkText: true, margin: 0,
+    x: mx, y: footY, w: cw, h: FOOTNOTE_H,
+    fontSize: isComfort ? 9.6 : 8.5, color: C.mute, fontFace: KR, valign: 'middle', shrinkText: true, margin: 0,
   });
 
   if (input.watermarkText) L.watermark(slide, input.watermarkText, false);

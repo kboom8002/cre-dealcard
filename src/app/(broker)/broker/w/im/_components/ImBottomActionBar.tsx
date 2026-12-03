@@ -2,6 +2,11 @@
 
 import React from "react";
 import type { PreviewLifecycleState } from "@/components/workspace/preview-sync";
+import {
+  EDITORIAL_EDITION_IDS,
+  EDITORIAL_EDITION_SPECS,
+  type EditorialEditionId,
+} from "@/domain/building/mobile-im/pptx/pptx-theme";
 
 export interface ImBottomActionBarProps {
   isGenerating: boolean;
@@ -11,6 +16,8 @@ export interface ImBottomActionBarProps {
   isShareLinkCopied?: boolean;
   previewLifecycle: PreviewLifecycleState;
   generateButtonLabel: string;
+  selectedEdition?: EditorialEditionId;
+  onChangeEdition?: (edition: EditorialEditionId) => void;
   onQuickGenerate: () => void;
   onCopyShareLink?: () => void;
   onDownloadPptx: (e: React.MouseEvent<HTMLElement>) => void;
@@ -34,6 +41,8 @@ export function ImBottomActionBar({
   isShareLinkCopied = false,
   previewLifecycle,
   generateButtonLabel,
+  selectedEdition = "institutional_standard",
+  onChangeEdition,
   onQuickGenerate,
   onCopyShareLink,
   onDownloadPptx,
@@ -85,6 +94,30 @@ export function ImBottomActionBar({
           </button>
         )}
       </div>
+
+      {onChangeEdition && (
+        <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-[#F8FAFC] border border-[#E2E8F0]">
+          <label
+            htmlFor="im-pptx-edition-select"
+            className="text-xs font-bold text-[#334155] whitespace-nowrap shrink-0"
+          >
+            PPTX 지면 에디션
+          </label>
+          <select
+            id="im-pptx-edition-select"
+            data-testid="im-pptx-edition-select"
+            value={selectedEdition}
+            onChange={(e) => onChangeEdition(e.target.value as EditorialEditionId)}
+            className="min-h-[34px] flex-1 max-w-[230px] px-2 py-1 rounded border border-[#CBD5E1] bg-white text-xs font-bold text-[#0F172A] cursor-pointer"
+          >
+            {EDITORIAL_EDITION_IDS.map((edId) => (
+              <option key={edId} value={edId}>
+                {EDITORIAL_EDITION_SPECS[edId].label}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
 
       <div
         data-testid="im-secondary-actions-row"

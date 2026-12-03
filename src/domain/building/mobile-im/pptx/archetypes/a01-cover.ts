@@ -2,8 +2,10 @@ import type PptxGenJS from 'pptxgenjs';
 import * as L from '../imlib';
 import { C, M, CW, W, KR, TITLE_KR, NUM, CD, THEME_META } from '../imlib';
 import type { ProvenanceKind } from '../imlib';
-import { optimizeImageForPptx } from '../utils/image-optimizer';
+import { optimizeImageForPptx, isNonPhotoGraphic } from '../utils/image-optimizer';
+import { addImageFit } from '../utils/image-fit';
 import { coverCropRatio, CROP_WARN_THRESHOLD } from '../utils/layout-physics';
+import { sanitizeCoverTitleText } from '../pptx-renderer';
 
 export interface ArchetypeInput {
   pres: PptxGenJS;
@@ -34,22 +36,35 @@ function isBasicCoverMode(input: ArchetypeInput): boolean {
   );
 }
 
-/** institutional_masses — 우상단 매스 3개 + 황동 액센트 (golden_institutional 기본) */
-function coverInstitutionalMasses(slide: any, input: ArchetypeInput): void {
+/** institutional_masses — 우상단 매스 3개 + 황동 액센트 (golden_institutional 기본 / Basic 하이브리드 건축 프레임) */
+function coverInstitutionalMasses(slide: any, input: ArchetypeInput, imgAdded: boolean = false): void {
   const isBasic = isBasicCoverMode(input);
-  // 매스 3개 (우상단 장식 블록) — Basic 은 스킨별 ink 계열 토큰 사용 (기본 스킨은 기존 값과 동일)
-  slide.addShape('rect', {
-    x: 9.05, y: 0, w: 1.55, h: 4.42,
-    fill: { color: isBasic ? C.ink : '1A2030' },
-  });
-  slide.addShape('rect', {
-    x: 10.70, y: 0.95, w: 1.25, h: 3.47,
-    fill: { color: isBasic ? C.ink2 : '161D2B' },
-  });
-  slide.addShape('rect', {
-    x: 12.05, y: 1.85, w: 1.28, h: 2.57,
-    fill: { color: isBasic ? C.ink3 : '2E2718' },
-  });
+  // 사진 미부착 시에만 우상단 건축 매스 장식 배치 (사진 부착 시 사진 프레임을 가리지 않도록 생략)
+  if (!imgAdded) {
+    slide.addShape('rect', {
+      x: 9.05, y: 0, w: 1.55, h: 4.42,
+      fill: { color: isBasic ? C.ink : '1A2030' },
+    });
+    slide.addShape('rect', {
+      x: 10.70, y: 0.95, w: 1.25, h: 3.47,
+      fill: { color: isBasic ? C.ink2 : '161D2B' },
+    });
+    slide.addShape('rect', {
+      x: 12.05, y: 1.85, w: 1.28, h: 2.57,
+      fill: { color: isBasic ? C.ink3 : '2E2718' },
+    });
+    if (isBasic) {
+      // 정밀 건축 루버/기준선 디테일 (사진 미보유 매물 시 기관급 건축 도면 무드 부여)
+      slide.addShape('line', {
+        x: 8.50, y: 4.42, w: 4.833, h: 0,
+        line: { color: C.brass, width: 0.75 },
+      });
+      slide.addShape('line', {
+        x: 10.65, y: 0.40, w: 0, h: 6.70,
+        line: { color: CD.border || '2E6E82', width: 0.6 },
+      });
+    }
+  }
 
   // 워드마크 (Pro IM 전용 — Basic IM은 하단 중개법인 브랜딩 블록에 집중)
   if (!isBasic) {
@@ -208,33 +223,59 @@ function renderCommonCoverContent(
   const rawKicker = d.kicker && d.kicker !== '표지' ? d.kicker : 'INVESTMENT MEMORANDUM';
   const displayKicker =
     rawKicker === 'INVESTMENT MEMORANDUM'
-      ? '매각 투자설명서 · INVESTMENT MEMORANDUM'
+      ? '매각 투자설명서  ·  INVESTMENT MEMORANDUM'
       : rawKicker;
   const kickerIsKorean = /[가-힣]/.test(displayKicker);
-  const titleText = d.title || '투자설명서';
+  const rawTitleCandidate = String(d.title || '투자설명서');
+  const titleText = isBasicCover ? (sanitizeCoverTitleText(rawTitleCandidate) || rawTitleCandidate) : rawTitleCandidate;
   const titleLen = titleText.length;
   const fontSize = titleLen > 35 ? 20 : titleLen > 27 ? 22 : titleLen > 20 ? 25 : titleLen > 14 ? 30 : 38;
   const titleH = titleLen > 14 ? 1.15 : 0.80;
 
-  // R1: Basic IM 표지 — 제목 + 중개법인 브랜딩 집중 (주소·태그·매각 희망가 박스 비표시)
+  // R1 + VIM-M01: Basic IM 표지 — 중복 행정구역 제거 및 괄호 제원 의도적 행 분리로 고립 음절('억)') 원천 차단
   if (isBasicCover) {
-    const basicKickerY = 2.45;
+    const basicTitleW = centerAlign ? CW : 7.42;
+    const basicKickerY = 2.32;
     slide.addText(displayKicker, {
-      x, y: basicKickerY, w: titleW, h: 0.30,
-      fontSize: kickerIsKorean ? 10.5 : 10, bold: true, color: C.brass,
-      fontFace: kickerIsKorean ? KR : NUM, charSpacing: kickerIsKorean ? 1.2 : 2.5, margin: 0, align,
+      x, y: basicKickerY, w: basicTitleW, h: 0.28,
+      fontSize: kickerIsKorean ? 10.0 : 9.5, bold: true, color: C.brass,
+      fontFace: kickerIsKorean ? KR : NUM, charSpacing: kickerIsKorean ? 1.4 : 2.5, margin: 0, align,
     });
 
     slide.addShape('rect', {
-      x: centerAlign ? (W - 0.90) / 2 : x, y: basicKickerY + 0.35, w: 0.90, h: 0.04,
+      x: centerAlign ? (W - 1.10) / 2 : x, y: basicKickerY + 0.34, w: 1.10, h: 0.035,
       fill: { color: C.brass },
     });
 
-    slide.addText(titleText, {
-      x, y: basicKickerY + 0.49, w: titleW, h: titleH,
-      fontSize, bold: true, color: 'FFFFFF',
-      fontFace: TITLE_KR, margin: 0, align, shrinkText: true, lineSpacingMultiple: 1.0,
-    });
+    const parenMatch = titleText.match(/^(.*?)\s*(\([^()]+\))\s*$/);
+    if (parenMatch && parenMatch[1].trim().length > 0) {
+      const mainTitle = parenMatch[1].trim();
+      const parenMeta = parenMatch[2].trim();
+      const mainFs = mainTitle.length > 22 ? 23 : mainTitle.length > 16 ? 27 : 31;
+      const metaFs = Math.max(16, mainFs - 8);
+      slide.addText(
+        [
+          {
+            text: `${mainTitle} `,
+            options: { fontFace: TITLE_KR, fontSize: mainFs, bold: true, color: 'FFFFFF', breakLine: true },
+          },
+          {
+            text: parenMeta,
+            options: { fontFace: TITLE_KR, fontSize: metaFs, bold: true, color: CD.accentText || 'F6F1E4' },
+          },
+        ] as any,
+        {
+          x, y: basicKickerY + 0.48, w: basicTitleW, h: 1.38,
+          margin: 0, align, valign: 'top', shrinkText: true, lineSpacingMultiple: 1.18,
+        },
+      );
+    } else {
+      slide.addText(titleText, {
+        x, y: basicKickerY + 0.48, w: basicTitleW, h: 1.25,
+        fontSize, bold: true, color: 'FFFFFF',
+        fontFace: TITLE_KR, margin: 0, align, shrinkText: true, lineSpacingMultiple: 1.12,
+      });
+    }
 
     // 하단 중개법인·담당자 브랜딩 블록 (y = 5.55)
     slide.addShape('rect', {
@@ -471,20 +512,618 @@ function renderCommonCoverContent(
 // A1 — 표지 (dark) — coverStyle에 따라 레이아웃 분기
 // ═══════════════════════════════════════════════════════
 
+async function renderEditionBasicCover(
+  input: ArchetypeInput,
+  warnings: string[],
+): Promise<ReturnType<PptxGenJS['addSlide']> | null> {
+  const editionId = L.getEditionId();
+  if (editionId === 'institutional_standard') return null;
+
+  const d = input.data ?? {};
+  const mx = L.getMarginX();
+  const cw = L.getContentW();
+  const edSpec = L.getEditionSpec();
+
+  const DUMMY_BROKER_VALUES = new Set([
+    '담당 공인중개사',
+    '전담 부동산중개법인',
+    '크리딜 파트너 중개법인',
+    '11560-2023-00412',
+    '02-558-7700',
+    '-',
+  ]);
+  const cleanBrokerVal = (v: unknown) => {
+    const s = String(v || '').trim();
+    return !s || DUMMY_BROKER_VALUES.has(s) ? '' : s;
+  };
+
+  const rawTitleCandidate = String(d.title || '투자설명서');
+  const titleText = sanitizeCoverTitleText(rawTitleCandidate) || rawTitleCandidate;
+  const parenMatch = titleText.match(/^(.*?)\s*(\([^()]+\))\s*$/);
+  const mainTitle = parenMatch && parenMatch[1].trim() ? parenMatch[1].trim() : titleText;
+  const parenMeta = parenMatch && parenMatch[1].trim() ? parenMatch[2].trim() : '';
+
+  const companyName = cleanBrokerVal(d.companyName);
+  const brokerName = cleanBrokerVal(d.brokerName);
+  const representativeName = cleanBrokerVal(
+    d.representativeName ||
+      (d as Record<string, unknown>).representative_name ||
+      (input.data?.brokerContact as Record<string, unknown> | undefined)?.representativeName ||
+      (input.data?.brokerContact as Record<string, unknown> | undefined)?.representative_name ||
+      (d as Record<string, any>)?.brokerOffice?.representativeName ||
+      (d as Record<string, any>)?.brokerOffice?.representative,
+  );
+  const brokerPhone = cleanBrokerVal(d.brokerPhone || d.phone);
+  const registrationNo = cleanBrokerVal(d.registrationNo || input.data?.brokerContact?.registrationNo);
+  const officeAddress = cleanBrokerVal(
+    d.officeAddress ||
+      (d as Record<string, unknown>).office_address ||
+      (d as Record<string, unknown>).brokerOfficeAddress ||
+      (input.data?.brokerContact as Record<string, unknown> | undefined)?.officeAddress ||
+      (input.data?.brokerContact as Record<string, unknown> | undefined)?.office_address ||
+      (d as Record<string, any>)?.brokerOffice?.officeAddress,
+  );
+  const docDate = String(d.documentDate || '').trim();
+  const cleanBrokerName = brokerName.replace(/^담당\s*(?:자)?\s*[:：]?\s*/, '').trim();
+  const cleanRepName = representativeName.replace(/^대표\s*(?:자)?\s*[:：]?\s*/, '').trim();
+  const primaryBrand = companyName || brokerName || '매각 투자설명서';
+  const summaryItems: Array<{ label: string; value: string }> = Array.isArray(d.coverSummaryItems)
+    ? d.coverSummaryItems
+    : [];
+
+  const secondaryParts = [
+    cleanRepName && !DUMMY_BROKER_VALUES.has(cleanRepName) ? `대표자 ${cleanRepName}` : '',
+    companyName && cleanBrokerName && !DUMMY_BROKER_VALUES.has(cleanBrokerName) && cleanBrokerName !== cleanRepName
+      ? `담당 ${cleanBrokerName}`
+      : '',
+    docDate,
+    brokerPhone,
+    registrationNo ? `등록번호 ${registrationNo}` : '',
+    officeAddress ? `소재지 ${officeAddress}` : '',
+  ].filter(Boolean);
+
+  let coverImg: Awaited<ReturnType<typeof optimizeImageForPptx>> | null = null;
+  if (d.coverImageUrl) {
+    try {
+      const opt = await optimizeImageForPptx(String(d.coverImageUrl), 1800, 86, 900);
+      if (opt && !isNonPhotoGraphic(opt)) {
+        coverImg = opt;
+      }
+    } catch {
+      warnings.push('에디션 표지 외관 사진 최적화 실패 — 그래픽 프레임 대체');
+    }
+  }
+
+  const placeCoverPhoto = (
+    slide: any,
+    slot: { x: number; y: number; w: number; h: number },
+    framedBg?: string,
+  ) => {
+    if (!coverImg) return false;
+    if (framedBg) {
+      slide.addShape('rect', {
+        x: slot.x, y: slot.y, w: slot.w, h: slot.h,
+        fill: { color: framedBg },
+        line: { color: C.line, width: 0.7 },
+      });
+    }
+    const isPortrait = coverImg.width && coverImg.height ? coverImg.height / coverImg.width > 1.38 : false;
+    if (isPortrait) {
+      addImageFit(slide, coverImg.base64, slot, coverImg.width, coverImg.height, 'contain');
+    } else {
+      slide.addImage({
+        data: coverImg.base64,
+        x: slot.x, y: slot.y, w: slot.w, h: slot.h,
+        sizing: { type: 'cover', w: slot.w, h: slot.h },
+      });
+    }
+    return true;
+  };
+
+  // ① 스위스 미니멀 모던: 밝은 알라바스터 50:50 프레임리스 모노그래프 스플릿 표지
+  if (editionId === 'swiss_minimal_modern') {
+    const slide = L.light(input.pres);
+    const leftW = 5.80;
+    const rightX = 6.95;
+    const rightW = W - rightX;
+
+    slide.addText('00  —  ARCHITECTURAL INVESTMENT MEMORANDUM', {
+      x: mx, y: 0.68, w: leftW, h: 0.22,
+      fontFace: NUM, fontSize: 9.0, bold: true, color: C.mute, charSpacing: 1.8, margin: 0,
+    });
+    slide.addShape('line', {
+      x: mx, y: 0.96, w: leftW, h: 0,
+      line: { color: C.ink, width: 0.75 },
+    });
+
+    const mainFs = mainTitle.length > 22 ? 23 : mainTitle.length > 16 ? 27 : 31;
+    if (parenMeta) {
+      slide.addText(
+        [
+          { text: `${mainTitle} `, options: { fontFace: TITLE_KR, fontSize: mainFs, bold: true, color: C.ink, breakLine: true } },
+          { text: parenMeta, options: { fontFace: TITLE_KR, fontSize: Math.max(16, mainFs - 8), bold: false, color: C.mute } },
+        ] as any,
+        { x: mx, y: 2.05, w: leftW, h: 1.50, margin: 0, valign: 'top', shrinkText: true, lineSpacingMultiple: 1.16 },
+      );
+    } else {
+      slide.addText(titleText, {
+        x: mx, y: 2.05, w: leftW, h: 1.35,
+        fontFace: TITLE_KR, fontSize: mainFs, bold: true, color: C.ink, margin: 0, shrinkText: true, lineSpacingMultiple: 1.14,
+      });
+    }
+    slide.addShape('line', {
+      x: mx, y: 3.72, w: 0.90, h: 0,
+      line: { color: C.brass, width: 2.2 },
+    });
+
+    if (summaryItems.length > 0) {
+      const colW = leftW / summaryItems.length;
+      summaryItems.forEach((it, idx) => {
+        const ix = mx + idx * colW;
+        slide.addText(it.label, {
+          x: ix, y: 4.18, w: colW - 0.14, h: 0.22,
+          fontFace: KR, fontSize: 9.0, bold: true, color: C.mute, margin: 0,
+        });
+        slide.addText(it.value, {
+          x: ix, y: 4.42, w: colW - 0.14, h: 0.34,
+          fontFace: KR, fontSize: 13.5, bold: true, color: C.ink, margin: 0, shrinkText: true,
+        });
+      });
+    }
+
+    slide.addShape('line', {
+      x: mx, y: 5.58, w: leftW, h: 0,
+      line: { color: C.line, width: 0.6 },
+    });
+    slide.addText(primaryBrand, {
+      x: mx, y: 5.70, w: leftW, h: 0.32,
+      fontFace: KR, fontSize: 13.5, bold: true, color: C.ink, margin: 0,
+    });
+    if (secondaryParts.length > 0) {
+      slide.addText(secondaryParts.join('  ·  '), {
+        x: mx, y: 6.06, w: leftW, h: 0.44,
+        fontFace: KR, fontSize: 9.2, color: C.mute, margin: 0, shrinkText: true, lineSpacingMultiple: 1.18,
+      });
+    }
+
+    if (!placeCoverPhoto(slide, { x: rightX, y: 0, w: rightW, h: 7.5 }, C.tint)) {
+      slide.addShape('rect', { x: rightX, y: 0, w: rightW, h: 7.5, fill: { color: 'EFEFF1' } });
+      slide.addShape('line', { x: rightX + 0.90, y: 0, w: 0, h: 7.5, line: { color: C.line, width: 0.6 } });
+      slide.addShape('line', { x: rightX, y: 3.75, w: rightW, h: 0, line: { color: C.line, width: 0.6 } });
+      slide.addShape('rect', { x: rightX + 0.90, y: 2.25, w: 3.60, h: 3.00, line: { color: C.ink, width: 1.0 } });
+    }
+    if (input.watermarkText) L.watermark(slide, input.watermarkText, false);
+    L.foot(slide, input.slideNum, input.docno, false);
+    return slide;
+  }
+
+  // ② 프레스티지 컴포트: 저눈부심 한지 아이보리(#FAF7F0) + 정통 명조 + 표지 3대 요약 원장 리본 (Rule 1 준수)
+  if (editionId === 'heritage_comfort') {
+    const slide = L.light(input.pres);
+    // 이중 클래식 도시에 프레임
+    slide.addShape('rect', {
+      x: 0.38, y: 0.32, w: W - 0.76, h: 6.50,
+      line: { color: C.brass, width: 1.2 },
+    });
+    slide.addShape('rect', {
+      x: 0.45, y: 0.39, w: W - 0.90, h: 6.36,
+      line: { color: C.line, width: 0.55 },
+    });
+
+    const hasPhoto = Boolean(coverImg);
+    const leftX = 0.78;
+    const leftW = hasPhoto ? 7.15 : W - 1.56;
+
+    slide.addText('부동산 매각 투자설명서', {
+      x: leftX, y: 0.82, w: leftW, h: 0.32,
+      fontFace: KR, fontSize: 12.0, bold: true, color: C.brass, margin: 0,
+    });
+    slide.addShape('line', {
+      x: leftX, y: 1.20, w: 1.60, h: 0,
+      line: { color: C.brass, width: 1.8 },
+    });
+
+    const mainFs = mainTitle.length > 22 ? 24 : mainTitle.length > 16 ? 27 : 31;
+    if (parenMeta) {
+      slide.addText(
+        [
+          { text: `${mainTitle} `, options: { fontFace: TITLE_KR, fontSize: mainFs, bold: true, color: C.ink, breakLine: true } },
+          { text: parenMeta, options: { fontFace: KR, fontSize: Math.max(16, mainFs - 8), bold: true, color: C.brass } },
+        ] as any,
+        { x: leftX, y: 1.48, w: leftW, h: 1.55, margin: 0, valign: 'top', shrinkText: true, lineSpacingMultiple: 1.22 },
+      );
+    } else {
+      slide.addText(titleText, {
+        x: leftX, y: 1.48, w: leftW, h: 1.45,
+        fontFace: TITLE_KR, fontSize: mainFs, bold: true, color: C.ink, margin: 0, shrinkText: true, lineSpacingMultiple: 1.20,
+      });
+    }
+
+    if (summaryItems.length > 0) {
+      const boxY = 3.36;
+      const boxH = 1.26;
+      slide.addShape('rect', {
+        x: leftX, y: boxY, w: leftW, h: boxH,
+        fill: { color: edSpec.surfaceHex },
+        line: { color: C.line, width: 0.85 },
+      });
+      slide.addShape('rect', {
+        x: leftX, y: boxY, w: leftW, h: 0.05,
+        fill: { color: C.brass },
+      });
+      const cellW = leftW / summaryItems.length;
+      summaryItems.forEach((it, idx) => {
+        const cx = leftX + idx * cellW;
+        if (idx > 0) {
+          slide.addShape('line', {
+            x: cx, y: boxY + 0.16, w: 0, h: boxH - 0.32,
+            line: { color: C.line, width: 0.6 },
+          });
+        }
+        slide.addText(it.label, {
+          x: cx + 0.16, y: boxY + 0.18, w: cellW - 0.32, h: 0.28,
+          fontFace: KR, fontSize: 11.0, bold: true, color: C.slate, margin: 0, shrinkText: true,
+        });
+        slide.addText(it.value, {
+          x: cx + 0.16, y: boxY + 0.54, w: cellW - 0.32, h: 0.50,
+          fontFace: KR, fontSize: 15.5, bold: true, color: idx === 0 ? C.brass : C.ink, margin: 0, shrinkText: true,
+        });
+      });
+    }
+
+    slide.addShape('line', {
+      x: leftX, y: 5.08, w: leftW, h: 0,
+      line: { color: C.line, width: 0.7 },
+    });
+    slide.addText(primaryBrand, {
+      x: leftX, y: 5.22, w: leftW, h: 0.40,
+      fontFace: TITLE_KR, fontSize: 16.5, bold: true, color: C.ink, margin: 0,
+    });
+    if (secondaryParts.length > 0) {
+      slide.addText(secondaryParts.join('  |  '), {
+        x: leftX, y: 5.68, w: leftW, h: 0.58,
+        fontFace: KR, fontSize: 11.0, bold: true, color: C.body, margin: 0, shrinkText: true, lineSpacingMultiple: 1.22,
+      });
+    }
+
+    if (hasPhoto) {
+      const fSlot = { x: 8.22, y: 0.78, w: 4.32, h: 5.56 };
+      slide.addShape('rect', {
+        x: fSlot.x - 0.08, y: fSlot.y - 0.08, w: fSlot.w + 0.16, h: fSlot.h + 0.16,
+        fill: { color: edSpec.surfaceHex },
+        line: { color: C.brass, width: 0.9 },
+      });
+      placeCoverPhoto(slide, fSlot);
+    }
+
+    if (input.watermarkText) L.watermark(slide, input.watermarkText, false);
+    L.foot(slide, input.slideNum, input.docno, false);
+    return slide;
+  }
+
+  // ③ 아키텍처 매거진: 웜 스톤(#F6F4EF) 브로드시트 마스트헤드 표지
+  if (editionId === 'editorial_monograph') {
+    const slide = L.light(input.pres);
+    slide.addShape('line', { x: mx, y: 0.52, w: cw, h: 0, line: { color: C.ink, width: 1.4 } });
+    slide.addShape('line', { x: mx, y: 0.57, w: cw, h: 0, line: { color: C.ink, width: 0.5 } });
+    slide.addText('COMMERCIAL PROPERTY MONOGRAPH', {
+      x: mx, y: 0.64, w: cw * 0.65, h: 0.24,
+      fontFace: NUM, fontSize: 9.5, bold: true, color: C.brass, charSpacing: 2.2, margin: 0,
+    });
+    slide.addText(docDate || 'INVESTMENT EDITION', {
+      x: mx + cw * 0.65, y: 0.64, w: cw * 0.35, h: 0.24,
+      fontFace: NUM, fontSize: 9.0, bold: true, color: C.mute, align: 'right', margin: 0,
+    });
+    slide.addShape('line', { x: mx, y: 0.95, w: cw, h: 0, line: { color: C.line, width: 0.6 } });
+
+    const leftW = 6.20;
+    const rightX = mx + leftW + 0.42;
+    const rightW = cw - leftW - 0.42;
+    const mainFs = mainTitle.length > 22 ? 23 : mainTitle.length > 16 ? 27 : 31;
+
+    slide.addText(mainTitle, {
+      x: mx, y: 1.48, w: leftW, h: 1.35,
+      fontFace: TITLE_KR, fontSize: mainFs, bold: true, color: C.ink, margin: 0, shrinkText: true, lineSpacingMultiple: 1.18,
+    });
+    if (parenMeta) {
+      slide.addText(parenMeta, {
+        x: mx, y: 2.86, w: leftW, h: 0.38,
+        fontFace: KR, fontSize: 14.5, bold: true, color: C.brass, margin: 0,
+      });
+    }
+
+    if (summaryItems.length > 0) {
+      let sy = 3.55;
+      summaryItems.forEach((it) => {
+        slide.addShape('line', { x: mx, y: sy, w: leftW, h: 0, line: { color: C.line, width: 0.55 } });
+        slide.addText(it.label, {
+          x: mx, y: sy + 0.06, w: leftW * 0.42, h: 0.34,
+          fontFace: KR, fontSize: 10.0, bold: true, color: C.mute, valign: 'middle', margin: 0,
+        });
+        slide.addText(it.value, {
+          x: mx + leftW * 0.42, y: sy + 0.06, w: leftW * 0.58, h: 0.34,
+          fontFace: KR, fontSize: 12.5, bold: true, color: C.ink, align: 'right', valign: 'middle', margin: 0, shrinkText: true,
+        });
+        sy += 0.46;
+      });
+    }
+
+    slide.addText(primaryBrand, {
+      x: mx, y: 5.58, w: leftW, h: 0.34,
+      fontFace: TITLE_KR, fontSize: 14.5, bold: true, color: C.ink, margin: 0,
+    });
+    if (secondaryParts.length > 0) {
+      slide.addText(secondaryParts.join('  ·  '), {
+        x: mx, y: 5.96, w: leftW, h: 0.44,
+        fontFace: KR, fontSize: 9.5, color: C.mute, margin: 0, shrinkText: true,
+      });
+    }
+
+    if (!placeCoverPhoto(slide, { x: rightX, y: 1.24, w: rightW, h: 5.20 }, C.tint)) {
+      slide.addShape('rect', {
+        x: rightX, y: 1.24, w: rightW, h: 5.20,
+        fill: { color: C.tint }, line: { color: C.line, width: 0.7 },
+      });
+      slide.addShape('rect', {
+        x: rightX + 0.32, y: 1.56, w: rightW - 0.64, h: 4.56,
+        line: { color: C.brass, width: 0.8 },
+      });
+    }
+    if (input.watermarkText) L.watermark(slide, input.watermarkText, false);
+    L.foot(slide, input.slideNum, input.docno, false);
+    return slide;
+  }
+
+  // ④ 소버린 다크 프라이빗: 딥 옵시디언(#0B1120) 벤토 시네마틱 표지
+  if (editionId === 'sovereign_dark_prestige') {
+    const slide = L.light(input.pres);
+    slide.addShape('rect', { x: 0, y: 0, w: W, h: 0.05, fill: { color: C.brass } });
+    const leftW = coverImg ? 7.30 : cw;
+
+    slide.addShape('roundRect', {
+      x: mx, y: 0.72, w: 2.85, h: 0.30, rectRadius: 0.06,
+      fill: { color: CD.accentBg || '262012' }, line: { color: C.brass, width: 0.7 },
+    });
+    slide.addText('PRIVATE INVESTMENT BRIEF', {
+      x: mx, y: 0.72, w: 2.85, h: 0.30,
+      fontFace: NUM, fontSize: 8.8, bold: true, color: C.brass, charSpacing: 1.6, align: 'center', valign: 'middle', margin: 0,
+    });
+
+    const mainFs = mainTitle.length > 22 ? 24 : mainTitle.length > 16 ? 28 : 32;
+    slide.addText(mainTitle, {
+      x: mx, y: 1.45, w: leftW, h: 1.35,
+      fontFace: TITLE_KR, fontSize: mainFs, bold: true, color: 'F8FAFC', margin: 0, shrinkText: true, lineSpacingMultiple: 1.15,
+    });
+    if (parenMeta) {
+      slide.addText(parenMeta, {
+        x: mx, y: 2.82, w: leftW, h: 0.36,
+        fontFace: KR, fontSize: 15, bold: true, color: C.brass, margin: 0,
+      });
+    }
+
+    if (summaryItems.length > 0) {
+      const tileGap = 0.16;
+      const tileW = (leftW - tileGap * (summaryItems.length - 1)) / summaryItems.length;
+      summaryItems.forEach((it, idx) => {
+        const tx = mx + idx * (tileW + tileGap);
+        slide.addShape('roundRect', {
+          x: tx, y: 3.55, w: tileW, h: 1.18, rectRadius: 0.07,
+          fill: { color: edSpec.surfaceHex }, line: { color: C.line, width: 0.75 },
+        });
+        slide.addText(it.label, {
+          x: tx + 0.14, y: 3.70, w: tileW - 0.28, h: 0.24,
+          fontFace: KR, fontSize: 9.2, bold: true, color: C.mute, margin: 0, shrinkText: true,
+        });
+        slide.addText(it.value, {
+          x: tx + 0.14, y: 4.04, w: tileW - 0.28, h: 0.46,
+          fontFace: KR, fontSize: 14.5, bold: true, color: idx === 0 ? C.brass : 'F8FAFC', margin: 0, shrinkText: true,
+        });
+      });
+    }
+
+    slide.addShape('line', { x: mx, y: 5.42, w: leftW, h: 0, line: { color: C.line, width: 0.65 } });
+    slide.addText(primaryBrand, {
+      x: mx, y: 5.56, w: leftW, h: 0.36,
+      fontFace: KR, fontSize: 15, bold: true, color: 'F8FAFC', margin: 0,
+    });
+    if (secondaryParts.length > 0) {
+      slide.addText(secondaryParts.join('  |  '), {
+        x: mx, y: 5.98, w: leftW, h: 0.46,
+        fontFace: KR, fontSize: 9.8, color: C.mute, margin: 0, shrinkText: true,
+      });
+    }
+
+    if (coverImg) {
+      const pSlot = { x: 8.32, y: 0.72, w: 4.38, h: 5.75 };
+      slide.addShape('roundRect', {
+        x: pSlot.x - 0.06, y: pSlot.y - 0.06, w: pSlot.w + 0.12, h: pSlot.h + 0.12,
+        rectRadius: 0.08, fill: { color: edSpec.surfaceHex }, line: { color: C.brass, width: 0.85 },
+      });
+      placeCoverPhoto(slide, pSlot);
+    }
+    if (input.watermarkText) L.watermark(slide, input.watermarkText, true);
+    L.foot(slide, input.slideNum, input.docno, false);
+    return slide;
+  }
+
+  // ⑤ 투자심의 팩트시트: 스틸 네이비 상단 배너 + 우측 IC Deal Ticket 요약 원장 표지
+  if (editionId === 'deal_sheet_compact') {
+    const slide = L.light(input.pres);
+    slide.addShape('rect', { x: 0, y: 0, w: W, h: 1.08, fill: { color: C.ink } });
+    slide.addShape('rect', { x: 0, y: 1.08, w: W, h: 0.05, fill: { color: C.brass } });
+    slide.addText('INVESTMENT COMMITTEE FACT SHEET  ·  투 자 심 의 자 료', {
+      x: mx, y: 0.28, w: cw * 0.72, h: 0.24,
+      fontFace: KR, fontSize: 10.0, bold: true, color: 'E0F2FE', margin: 0,
+    });
+    slide.addText(input.docno || '', {
+      x: mx + cw * 0.72, y: 0.28, w: cw * 0.28, h: 0.24,
+      fontFace: NUM, fontSize: 9.5, bold: true, color: 'CBD5E1', align: 'right', margin: 0,
+    });
+    slide.addText(primaryBrand, {
+      x: mx, y: 0.56, w: cw, h: 0.32,
+      fontFace: KR, fontSize: 13.5, bold: true, color: 'FFFFFF', margin: 0,
+    });
+
+    const leftW = 7.10;
+    const rightX = mx + leftW + 0.36;
+    const rightW = cw - leftW - 0.36;
+    const mainFs = mainTitle.length > 22 ? 22 : mainTitle.length > 16 ? 26 : 29;
+
+    slide.addText('TARGET ASSET MEMORANDUM', {
+      x: mx, y: 1.56, w: leftW, h: 0.22,
+      fontFace: NUM, fontSize: 9.0, bold: true, color: C.brass, charSpacing: 1.6, margin: 0,
+    });
+    slide.addText(mainTitle, {
+      x: mx, y: 1.84, w: leftW, h: 1.20,
+      fontFace: TITLE_KR, fontSize: mainFs, bold: true, color: C.ink, margin: 0, shrinkText: true, lineSpacingMultiple: 1.15,
+    });
+    if (parenMeta) {
+      slide.addText(parenMeta, {
+        x: mx, y: 3.06, w: leftW, h: 0.34,
+        fontFace: KR, fontSize: 14.0, bold: true, color: C.brass, margin: 0,
+      });
+    }
+
+    if (summaryItems.length > 0) {
+      const tblRows = [
+        [
+          { text: '핵심 심의 항목', options: { fill: { color: C.ink }, color: 'FFFFFF', bold: true, fontSize: 9.8, fontFace: KR, margin: [4, 8, 4, 8] } },
+          { text: '검토 기준 수치', options: { fill: { color: C.ink }, color: 'FFFFFF', bold: true, fontSize: 9.8, fontFace: KR, align: 'right', margin: [4, 8, 4, 8] } },
+        ],
+        ...summaryItems.map((it, idx) => [
+          {
+            text: it.label,
+            options: {
+              fill: { color: idx % 2 === 0 ? 'FFFFFF' : 'F1F5F9' },
+              color: C.slate, bold: true, fontSize: 10.0, fontFace: KR,
+              border: { type: 'solid', color: C.line, pt: 0.5 }, margin: [4, 8, 4, 8],
+            },
+          },
+          {
+            text: it.value,
+            options: {
+              fill: { color: idx % 2 === 0 ? 'FFFFFF' : 'F1F5F9' },
+              color: idx === 0 ? C.brass : C.ink, bold: true, fontSize: 11.5, fontFace: KR, align: 'right',
+              border: { type: 'solid', color: C.line, pt: 0.5 }, margin: [4, 8, 4, 8],
+            },
+          },
+        ]),
+      ];
+      slide.addTable(tblRows as any, {
+        x: mx, y: 3.66, w: leftW, colW: [2.50, leftW - 2.50], rowH: 0.38,
+      });
+    }
+
+    if (secondaryParts.length > 0) {
+      slide.addText(secondaryParts.join('  |  '), {
+        x: mx, y: 5.88, w: leftW, h: 0.44,
+        fontFace: KR, fontSize: 9.5, color: C.mute, margin: 0, shrinkText: true,
+      });
+    }
+
+    if (!placeCoverPhoto(slide, { x: rightX, y: 1.56, w: rightW, h: 4.78 }, C.tint)) {
+      slide.addShape('rect', {
+        x: rightX, y: 1.56, w: rightW, h: 4.78,
+        fill: { color: C.tint }, line: { color: C.line, width: 0.7 },
+      });
+      slide.addText('ASSET SNAPSHOT\n건축물대장 · 토지공부 기준', {
+        x: rightX, y: 1.56, w: rightW, h: 4.78,
+        fontFace: KR, fontSize: 10.5, bold: true, color: C.mute, align: 'center', valign: 'middle', margin: 0,
+      });
+    }
+    if (input.watermarkText) L.watermark(slide, input.watermarkText, false);
+    L.foot(slide, input.slideNum, input.docno, false);
+    return slide;
+  }
+
+  return null;
+}
+
 export async function buildA01Cover(input: ArchetypeInput): Promise<ArchetypeOutput> {
+  const warnings: string[] = [];
+  if (isBasicCoverMode(input) && L.getEditionId() !== 'institutional_standard') {
+    const editionCoverSlide = await renderEditionBasicCover(input, warnings);
+    if (editionCoverSlide) {
+      if (input.data?.logoUrl) {
+        try {
+          const logo = await optimizeImageForPptx(input.data.logoUrl as string, 200, 90);
+          if (logo) {
+            editionCoverSlide.addImage({
+              data: logo.base64,
+              x: L.getMarginX(), y: 0.32,
+              w: 1.15, h: 0.36,
+              sizing: { type: 'contain', w: 1.15, h: 0.36 },
+            });
+          }
+        } catch {
+          warnings.push('로고 이미지 로딩 실패');
+        }
+      }
+      return { slide: editionCoverSlide, warnings };
+    }
+  }
+
   const slide = L.dark(input.pres);
   if (THEME_META.presetId === 'credeal_basic') {
     slide.background = { fill: CD.card || '0A1620' };
   }
-  const warnings: string[] = [];
   const style = THEME_META.coverStyle;
 
   // ── Step 1: Cover image attempt (determines fallback need) ──
   let imgAdded = false;
-  // Basic IM 표지: 스펙 §2 "건물 사진을 넣지 않는다" — 추상 실루엣만 사용
+  // VIM-M06: Basic IM 조건부 하이브리드 건축 표지 — 유효 외관 실물 사진이 있으면 우측 건축 프레임에 정제 배치, 없으면 건축 기하학 폴백
   const isBasicPreset = isBasicCoverMode(input);
-  
-  if (!isBasicPreset) {
+
+  if (isBasicPreset && input.data?.coverImageUrl) {
+    try {
+      const img = await optimizeImageForPptx(String(input.data.coverImageUrl), 1800, 86, 900);
+      if (img && !isNonPhotoGraphic(img)) {
+        // 우측 건축 프레임 배경 패널
+        slide.addShape('rect', {
+          x: 8.32, y: 0, w: W - 8.32, h: 7.5,
+          fill: { color: C.ink || '132A3A' },
+        });
+        slide.addShape('line', {
+          x: 8.32, y: 0.44, w: 0, h: 6.62,
+          line: { color: C.brass, width: 0.9 },
+        });
+        const frameX = 8.60;
+        const frameY = 0.62;
+        const frameW = 4.12;
+        const frameH = 5.92;
+        slide.addShape('rect', {
+          x: frameX, y: frameY, w: frameW, h: frameH,
+          fill: { color: '081119' },
+          line: { color: C.brass, width: 0.85 },
+        });
+
+        const photoSlot = { x: frameX + 0.08, y: frameY + 0.08, w: frameW - 0.16, h: frameH - 0.46 };
+        const isPortraitPhoto = img.width && img.height ? img.height / img.width > 1.38 : false;
+        if (isPortraitPhoto) {
+          addImageFit(slide, img.base64, photoSlot, img.width, img.height, 'contain');
+        } else {
+          slide.addImage({
+            data: img.base64,
+            x: photoSlot.x, y: photoSlot.y, w: photoSlot.w, h: photoSlot.h,
+            sizing: { type: 'cover', w: photoSlot.w, h: photoSlot.h },
+          });
+        }
+        const rawCap = String(input.data?.coverPhotoCaption || '').trim();
+        const capLabel =
+          rawCap && rawCap !== '건물 외관' && !/^(?:img|image|photo|dsc)/i.test(rawCap)
+            ? `${rawCap}  |  PROPERTY EXTERIOR`
+            : '대상 자산 외관 전경  |  PROPERTY EXTERIOR';
+        slide.addText(capLabel, {
+          x: frameX + 0.14, y: frameY + frameH - 0.34, w: frameW - 0.28, h: 0.28,
+          fontFace: KR, fontSize: 8.5, bold: true, color: CD.body || 'E2E8F0',
+          valign: 'middle', align: 'right', shrinkText: true, margin: 0,
+        });
+        imgAdded = true;
+      }
+    } catch {
+      warnings.push('Basic 표지 외관 사진 최적화 실패, 건축 기하학 그래픽 폴백 사용');
+    }
+  } else if (!isBasicPreset) {
     if (input.data?.coverImageUrl) {
       try {
         const img = await optimizeImageForPptx(input.data.coverImageUrl as string, 2400 /* 13.333" × 180dpi */, 85);
@@ -576,7 +1215,7 @@ export async function buildA01Cover(input: ArchetypeInput): Promise<ArchetypeOut
       break;
     case 'institutional_masses':
     default:
-      coverInstitutionalMasses(slide, input);
+      coverInstitutionalMasses(slide, input, imgAdded);
       break;
   }
 

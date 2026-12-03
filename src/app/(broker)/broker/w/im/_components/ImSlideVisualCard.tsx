@@ -3,6 +3,12 @@
 import React from "react";
 import type { RentRollRowItem } from "@/lib/rent-roll/tsv-parser";
 import {
+  LOCATION_SIGNAL_META,
+  resolveClientLocationSignals,
+  type LocationGradeKey,
+  type LocationGradeValue,
+} from "@/domain/building/mobile-im/broker-extras";
+import {
   resolveRenderablePhotoSrc,
   type BasicImSlideSummary,
   type ImAxiosHighlight,
@@ -36,6 +42,8 @@ export interface ImSlideVisualCardProps {
   gfaSqm: string;
   totalRentManwon: number;
   brokerageName: string;
+  address?: string;
+  locationGrades?: Partial<Record<LocationGradeKey, LocationGradeValue>>;
 }
 
 export function ImSlideVisualCard({
@@ -52,6 +60,8 @@ export function ImSlideVisualCard({
   gfaSqm,
   totalRentManwon,
   brokerageName,
+  address,
+  locationGrades,
 }: ImSlideVisualCardProps) {
   const semanticId = slide.id || slide.no;
   const slideUnitId = slide.unitId || SLIDE_NO_TO_UNIT_ID[semanticId] || "im-unit-cover";
@@ -61,6 +71,8 @@ export function ImSlideVisualCard({
   const coverSrc = photoEntries[0]
     ? resolveRenderablePhotoSrc(photoEntries[0])
     : undefined;
+  const locationSignals =
+    semanticId === "04" ? resolveClientLocationSignals(locationGrades, address) : [];
 
   return (
     <div
@@ -222,6 +234,39 @@ export function ImSlideVisualCard({
                     ? `용도지역: ${zoning || "미입력"}`
                     : `월임대료 ${totalRentManwon.toLocaleString()}만원`}
                 </span>
+              </div>
+            )}
+            {semanticId === "04" && locationSignals.length === 4 && (
+              <div
+                data-testid="im-slide-location-signals"
+                className="grid grid-cols-2 gap-1 pt-0.5"
+              >
+                {locationSignals.map((sig) => {
+                  const meta = LOCATION_SIGNAL_META[sig.grade];
+                  return (
+                    <div
+                      key={sig.key}
+                      style={{
+                        backgroundColor: meta.cardBg,
+                        borderColor: meta.cardBorder,
+                      }}
+                      className="rounded border px-1.5 py-0.5 flex items-center justify-between gap-1 text-[11px]"
+                    >
+                      <span className="font-bold text-[#0F172A] truncate">
+                        {sig.label}
+                      </span>
+                      <span
+                        style={{
+                          backgroundColor: meta.pillBg,
+                          color: meta.pillText,
+                        }}
+                        className="font-extrabold px-1.5 rounded-full shrink-0"
+                      >
+                        {sig.grade}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>

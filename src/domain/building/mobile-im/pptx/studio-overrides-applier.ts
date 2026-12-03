@@ -5,7 +5,14 @@
  *
  * 일반 파이프라인(_studio* 필드가 없을 때)에는 일절 관여하지 않아 골든 테스트 불변성을 100% 보장합니다.
  */
-import { PPTX_PRESET_TEMPLATES, PRIME_TEMPLATE_ALIASES, type PptxThemeTokens } from './pptx-theme';
+import {
+  PPTX_PRESET_TEMPLATES,
+  PRIME_TEMPLATE_ALIASES,
+  applyEditorialEdition,
+  getEditorialEditionSpec,
+  isEditorialEditionId,
+  type PptxThemeTokens,
+} from './pptx-theme';
 import { applyBasicBrand } from './brand-skin';
 import type { SlideSpec } from './deck-sequencer';
 import { buildBrokerCompsData } from './broker-extras-slides';
@@ -45,13 +52,22 @@ export function applyStudioThemeOverrides(
   const themeOv = docBody._studioThemeOverrides;
   const hf = docBody._studioHeaderFooter;
   const coverLayoutType = docBody?._studioSlideTitles?.cover?.layoutType;
-  if (!themeOv && !hf && !coverLayoutType) return baseTheme;
+  const rawBodyEdition = docBody.editorialEdition;
+  if (!themeOv && !hf && !coverLayoutType && !rawBodyEdition) return baseTheme;
 
   let out: PptxThemeTokens = { ...baseTheme };
 
-  // 1. Visual Preset Palette (supports all Basic & Pro templates in Studio while keeping presetId='credeal_basic' and 맑은 고딕)
   const vp = themeOv?.visualPreset;
-  if (vp && typeof vp === 'string' && vp !== 'credeal_basic') {
+  const explicitEditionCandidate =
+    themeOv?.editorialEdition ??
+    rawBodyEdition ??
+    (isEditorialEditionId(vp) ? vp : undefined);
+  const hasNonStandardEdition =
+    isEditorialEditionId(explicitEditionCandidate) &&
+    explicitEditionCandidate !== 'institutional_standard';
+
+  // 1. Visual Preset Palette (supports Basic & Pro color skins while preserving non-standard Editorial Edition canvas)
+  if (vp && typeof vp === 'string' && vp !== 'credeal_basic' && !isEditorialEditionId(vp)) {
     const aliasId = PRIME_TEMPLATE_ALIASES[vp] || vp;
     const tpl = PPTX_PRESET_TEMPLATES[vp] || PPTX_PRESET_TEMPLATES[aliasId];
     if (tpl) {
@@ -60,8 +76,7 @@ export function applyStudioThemeOverrides(
           (out as any)[k] = (tpl as any)[k];
         }
       }
-      // Ensure white-slide background for Basic IM body slides even if a dark template was picked
-      if (out.bg !== 'FFFFFF') {
+      if (!hasNonStandardEdition && out.bg !== 'FFFFFF') {
         out.bg = 'FFFFFF';
         out.tint = 'F8FAFC';
         out.body = '1E293B';
@@ -71,22 +86,45 @@ export function applyStudioThemeOverrides(
     }
   }
 
-  // 2. Brand Accent Color override
+  // 1b. Apply 6-Edition SOTA Editorial Design + Layout System
+  if (explicitEditionCandidate) {
+    out = applyEditorialEdition(out, explicitEditionCandidate);
+  }
+
+  // 2. Brand Accent Color override (preserves non-standard edition paper/dark canvas & typography)
   if (themeOv?.brandAccent && typeof themeOv.brandAccent === 'string') {
-    out = applyBasicBrand({ ...out, presetId: 'credeal_basic' }, themeOv.brandAccent);
+    const edSpec = getEditorialEditionSpec(out.editorialEdition);
+    if (!hasNonStandardEdition) {
+      out = applyBasicBrand({ ...out, presetId: 'credeal_basic' }, themeOv.brandAccent);
+    } else if (!edSpec.isDarkCanvas) {
+      const branded = applyBasicBrand({ ...out, presetId: 'credeal_basic' }, themeOv.brandAccent);
+      out = {
+        ...out,
+        accent: branded.accent,
+        accentD: branded.accentD,
+        accentL: branded.accentL,
+        accentT: branded.accentT,
+        accentSoft: branded.accentSoft,
+      };
+    }
   }
 
   // 3. CoverStyle & LayoutStyle overrides
-  if (themeOv?.coverStyle) {
+  if (!hasNonStandardEdition) {
+    if (themeOv?.coverStyle) {
+      out.coverStyle = themeOv.coverStyle;
+    }
+    if (themeOv?.layoutStyle) {
+      out.layoutStyle = themeOv.layoutStyle;
+    }
+  } else if (themeOv?.coverStyle && themeOv.coverStyle !== 'institutional_masses') {
     out.coverStyle = themeOv.coverStyle;
   }
-  if (coverLayoutType === 'A01_SPLIT' && (!themeOv?.coverStyle || themeOv.coverStyle === 'institutional_masses')) {
+
+  if (coverLayoutType === 'A01_SPLIT') {
     out.coverStyle = 'split';
-  } else if (coverLayoutType === 'A01_HERO' && (!themeOv?.coverStyle || themeOv.coverStyle === 'institutional_masses')) {
+  } else if (coverLayoutType === 'A01_HERO') {
     out.coverStyle = 'hero_dark';
-  }
-  if (themeOv?.layoutStyle) {
-    out.layoutStyle = themeOv.layoutStyle;
   }
 
   // 4. Header & Footer branding overrides

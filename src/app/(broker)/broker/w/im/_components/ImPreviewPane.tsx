@@ -12,7 +12,13 @@ import {
   type PreviewLifecycleState,
 } from "@/components/workspace/preview-sync";
 import { m2ToPyeong } from "@/domain/building/im-core/facts/area";
-import type { BrokerCompRowForm } from "@/domain/building/mobile-im/broker-extras";
+import {
+  LOCATION_SIGNAL_META,
+  resolveClientLocationSignals,
+  type BrokerCompRowForm,
+  type LocationGradeKey,
+  type LocationGradeValue,
+} from "@/domain/building/mobile-im/broker-extras";
 import { KakaoStaticMap } from "@/app/(public)/im-lite/[buildingId]/components/kakao-static-map";
 import { ImDeckReadinessBar } from "./ImDeckReadinessBar";
 import {
@@ -110,6 +116,7 @@ export interface ImPreviewPaneProps {
   expectedRentManwon?: number;
   expectedYieldPct?: number;
   compRows?: BrokerCompRowForm[];
+  locationGrades?: Partial<Record<LocationGradeKey, LocationGradeValue>>;
   lat?: number;
   lng?: number;
   cadastralImageUrl?: string;
@@ -155,6 +162,7 @@ export function ImPreviewPane({
   expectedRentManwon = 0,
   expectedYieldPct = 0,
   compRows = [],
+  locationGrades = {},
   lat,
   lng,
   cadastralImageUrl,
@@ -462,6 +470,37 @@ export function ImPreviewPane({
               <p className="text-sm font-semibold text-[#1D1D1F] break-keep">
                 {address || "주소 미입력"}
               </p>
+              <div
+                data-testid="im-preview-location-signals"
+                className="grid grid-cols-2 gap-1.5 pt-0.5"
+              >
+                {resolveClientLocationSignals(locationGrades, address).map((sig) => {
+                  const meta = LOCATION_SIGNAL_META[sig.grade];
+                  return (
+                    <div
+                      key={sig.key}
+                      style={{
+                        backgroundColor: meta.cardBg,
+                        borderColor: meta.cardBorder,
+                      }}
+                      className="rounded-md border px-2 py-1.5 flex items-center justify-between gap-1"
+                    >
+                      <span className="text-xs font-extrabold text-[#0F172A] truncate">
+                        {sig.label}
+                      </span>
+                      <span
+                        style={{
+                          backgroundColor: meta.pillBg,
+                          color: meta.pillText,
+                        }}
+                        className="text-[11px] font-extrabold px-1.5 py-0.5 rounded-full shrink-0"
+                      >
+                        {sig.grade}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
               {typeof lat === "number" && typeof lng === "number" && Number.isFinite(lat) && Number.isFinite(lng) && (
                 <div className="h-32 rounded-lg overflow-hidden border border-slate-200">
                   <KakaoStaticMap lat={lat} lng={lng} name={cleanCoverTitle || address || "본건"} />

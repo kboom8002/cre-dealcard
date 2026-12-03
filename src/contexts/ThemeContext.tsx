@@ -4,6 +4,10 @@ import React, { createContext, useContext, useState, useMemo, useCallback, useEf
 import {
   PPTX_PRESET_TEMPLATES,
   PRIME_TEMPLATE_ALIASES,
+  applyEditorialEdition,
+  isEditorialEditionId,
+  resolveEditorialEditionId,
+  type EditorialEditionId,
   type PptxThemeTokens,
 } from '@/domain/building/mobile-im/pptx/pptx-theme';
 import { deriveBrandSkin } from '@/domain/building/mobile-im/pptx/brand-skin';
@@ -99,6 +103,7 @@ export const STUDIO_BUILTIN_PRESETS: StudioPresetOption[] = [
 
 interface ThemeContextValue {
   presetId: string;
+  editorialEdition: EditorialEditionId;
   tokens: PptxThemeTokens;
   brandAccent: string;
   coverStyle: PptxThemeTokens['coverStyle'];
@@ -106,11 +111,13 @@ interface ThemeContextValue {
   headerFooterConfig: HeaderFooterConfig;
   presets: StudioPresetOption[];
   setPreset: (presetId: string) => void;
+  setEditorialEdition: (editionId: EditorialEditionId) => void;
   setBrandAccent: (hex: string) => void;
   setCoverStyle: (style: PptxThemeTokens['coverStyle']) => void;
   setLayoutStyle: (style: PptxThemeTokens['layoutStyle']) => void;
   setHeaderFooterConfig: (patch: Partial<HeaderFooterConfig>) => void;
   hydrateFromProject: (project: {
+    editorialEdition?: EditorialEditionId;
     visualPreset?: string;
     brandAccent?: string;
     coverStyle?: PptxThemeTokens['coverStyle'];
@@ -125,11 +132,14 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 export function ThemeProvider({
   children,
   initialPresetId = 'credeal_basic',
+  initialEditorialEdition = 'institutional_standard',
   onThemeChange,
 }: {
   children: React.ReactNode;
   initialPresetId?: string;
+  initialEditorialEdition?: EditorialEditionId;
   onThemeChange?: (patch: {
+    editorialEdition?: EditorialEditionId;
     visualPreset?: string;
     brandAccent?: string;
     coverStyle?: PptxThemeTokens['coverStyle'];
@@ -138,6 +148,9 @@ export function ThemeProvider({
   }) => void;
 }) {
   const [presetId, setPresetIdState] = useState<string>(initialPresetId);
+  const [editorialEdition, setEditorialEditionState] = useState<EditorialEditionId>(
+    resolveEditorialEditionId(initialEditorialEdition)
+  );
   const [brandAccent, setBrandAccentState] = useState<string>('');
   const [coverStyle, setCoverStyleState] = useState<PptxThemeTokens['coverStyle']>('institutional_masses');
   const [layoutStyle, setLayoutStyleState] = useState<PptxThemeTokens['layoutStyle']>('classic');
@@ -204,18 +217,44 @@ export function ThemeProvider({
       logoUrl: headerFooterConfig.logoUrl || baseTpl.logoUrl,
     };
 
+    if (editorialEdition !== 'institutional_standard') {
+      merged = applyEditorialEdition(merged, editorialEdition);
+    } else {
+      merged.editorialEdition = 'institutional_standard';
+    }
+
     if (brandAccent) {
       const derived = deriveBrandSkin(brandAccent);
       if (derived) {
-        merged = {
-          ...merged,
-          ...derived.palette,
-        };
+        if (editorialEdition === 'institutional_standard') {
+          merged = {
+            ...merged,
+            ...derived.palette,
+          };
+        } else {
+          merged = {
+            ...merged,
+            accent: derived.palette.accent ?? merged.accent,
+            accentD: derived.palette.accentD ?? merged.accentD,
+            accentL: derived.palette.accentL ?? merged.accentL,
+            accentT: derived.palette.accentT ?? merged.accentT,
+            accentSoft: derived.palette.accentSoft ?? merged.accentSoft,
+          };
+        }
       }
     }
 
     return merged;
-  }, [presetId, customPresets, brandAccent, coverStyle, layoutStyle, headerFooterConfig]);
+  }, [presetId, editorialEdition, customPresets, brandAccent, coverStyle, layoutStyle, headerFooterConfig]);
+
+  const setEditorialEdition = useCallback(
+    (nextEdition: EditorialEditionId) => {
+      const resolved = resolveEditorialEditionId(nextEdition);
+      setEditorialEditionState(resolved);
+      onThemeChange?.({ editorialEdition: resolved });
+    },
+    [onThemeChange]
+  );
 
   const setPreset = useCallback(
     (nextId: string) => {
@@ -273,12 +312,16 @@ export function ThemeProvider({
 
   const hydrateFromProject = useCallback(
     (project: {
+      editorialEdition?: EditorialEditionId;
       visualPreset?: string;
       brandAccent?: string;
       coverStyle?: PptxThemeTokens['coverStyle'];
       layoutStyle?: PptxThemeTokens['layoutStyle'];
       headerFooter?: HeaderFooterConfig;
     }) => {
+      if (project.editorialEdition && isEditorialEditionId(project.editorialEdition)) {
+        setEditorialEditionState(project.editorialEdition);
+      }
       if (project.visualPreset) setPresetIdState(project.visualPreset);
       if (project.brandAccent !== undefined) setBrandAccentState(project.brandAccent);
       if (project.coverStyle) setCoverStyleState(project.coverStyle);
@@ -333,6 +376,7 @@ export function ThemeProvider({
   const value = useMemo<ThemeContextValue>(
     () => ({
       presetId,
+      editorialEdition,
       tokens,
       brandAccent,
       coverStyle,
@@ -340,6 +384,7 @@ export function ThemeProvider({
       headerFooterConfig,
       presets,
       setPreset,
+      setEditorialEdition,
       setBrandAccent,
       setCoverStyle,
       setLayoutStyle,
@@ -349,6 +394,7 @@ export function ThemeProvider({
     }),
     [
       presetId,
+      editorialEdition,
       tokens,
       brandAccent,
       coverStyle,
@@ -356,6 +402,7 @@ export function ThemeProvider({
       headerFooterConfig,
       presets,
       setPreset,
+      setEditorialEdition,
       setBrandAccent,
       setCoverStyle,
       setLayoutStyle,

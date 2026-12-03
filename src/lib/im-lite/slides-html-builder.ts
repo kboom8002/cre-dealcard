@@ -3,7 +3,11 @@ import {
   resolveAreaInputUnit,
   sqmToInputUnit,
 } from '@/domain/building/mobile-im/rentroll-meta';
+import { LOCATION_SIGNAL_META } from '@/domain/building/mobile-im/broker-extras';
 import { planGallerySlides } from '@/domain/building/mobile-im/pptx/gallery-planner';
+import { computeLocationFourGrades } from '@/domain/building/mobile-im/pptx/location-facts-builder';
+import { mergeSubwayLinesFromSpots } from '@/domain/building/mobile-im/pptx/location-poi-selector';
+import { triageLandUseRegulations } from '@/lib/external/land-use-api';
 import { resolveCanonicalAxiosHighlights } from '@/lib/im-lite/axios-highlights-normalizer';
 import type { InvestmentPosture } from '@/domain/ontology';
 
@@ -391,7 +395,7 @@ export function buildSlidesHtmlExport(params: {
     </section>
   `);
 
-  // ── 03 입지 및 교통 여건 (Location & Access) ──
+  // ── 03 입지 및 교통 여건 (Location & Access — Open Table + 4-Stage Signal Stepper, Zero Duplicate Bullets) ──
   const coords = content?.coordinates ?? ssot?.coordinates;
   const hasValidCoords =
     coords &&
@@ -407,13 +411,53 @@ export function buildSlidesHtmlExport(params: {
     ? `${nearestSt.name}${nearestSt.walkMinutes ? ` 도보 약 ${nearestSt.walkMinutes}분` : ''}${nearestSt.distanceM ? ` (직선 약 ${Number(nearestSt.distanceM).toLocaleString()}m)` : ''}`
     : '';
   const poiCounts = enrichment?.locationPoi?.poiCounts;
+  const foodCnt = Number(poiCounts?.restaurant ?? poiCounts?.food ?? 0);
+  const cafeCnt = Number(poiCounts?.cafe ?? 0);
+  const convCnt = Number(poiCounts?.convenience ?? 0);
+  const aptHouseholdsCnt = Number(
+    typeof enrichment?.locationPoi?.apartmentHouseholds === 'number'
+      ? enrichment.locationPoi.apartmentHouseholds
+      : enrichment?.locationPoi?.apartmentHouseholds?.totalHouseholds ?? 0,
+  );
   const poiLine =
-    poiCounts && Number(poiCounts.cafe || 0) + Number(poiCounts.restaurant || 0) > 0
-      ? `반경 500m 내 음식점·카페 ${Number(poiCounts.restaurant || 0) + Number(poiCounts.cafe || 0)}개소${
-          Number(poiCounts.busStop || 0) > 0 ? ` · 버스정류장 ${Number(poiCounts.busStop)}개소` : ''
+    foodCnt + cafeCnt > 0
+      ? `반경 500m 내 음식점·카페 ${(foodCnt + cafeCnt).toLocaleString()}개소${
+          Number(poiCounts?.busStop || 0) > 0 ? ` · 버스정류장 ${Number(poiCounts.busStop)}개소` : ''
         } 분포`
       : '주변 업무·근린상업 시설 및 생활 편의 인프라 인접 권역';
   const locNote = String(content?.broker_extras?.location_note || '').trim();
+
+  const mergedStationsForHtml = mergeSubwayLinesFromSpots(
+    nearestSt,
+    Array.isArray(enrichment?.locationPoi?.keySpots) ? enrichment.locationPoi.keySpots : [],
+    Array.isArray(enrichment?.locationPoi?.candidateSpots) ? enrichment.locationPoi.candidateSpots : [],
+    [],
+  );
+  const rawPnuForSignal = String(content?.pnu ?? ssot?.pnu ?? parcels[0]?.pnu ?? '').replace(/\D/g, '');
+  const prebuiltGrades = Array.isArray(content?.pptx_sections?.location?.right?.locationGrades)
+    ? content.pptx_sections.location.right.locationGrades
+    : null;
+  const resolvedHtmlSignals =
+    prebuiltGrades && prebuiltGrades.length === 4
+      ? prebuiltGrades
+      : computeLocationFourGrades({
+          mergedStations: mergedStationsForHtml,
+          roadSummaryShort: roadAddr || lup?.roadAccess || undefined,
+          foodCount: foodCnt,
+          cafeCount: cafeCnt,
+          convCount: convCnt,
+          aptHouseholds: aptHouseholdsCnt,
+          address: roadAddr || addr,
+          pnu: /^\d{19}$/.test(rawPnuForSignal) ? rawPnuForSignal : undefined,
+          manualOverrides: content?.broker_extras?.location_grades ?? null,
+        });
+
+  const locSpecRows: Array<[string, string]> = [
+    ['소재지', roadAddr && roadAddr !== addr ? `${addr} (${roadAddr})` : addr],
+    ['대중교통', stLine || '인근 주요 간선도로 및 대중교통 정류장 이용이 편리한 입지'],
+    ['배후·상권', poiLine],
+    ...(locNote ? [['중개사 입지 메모', locNote] as [string, string]] : []),
+  ];
 
   bodySlidesHtml.push((slideNo) => `
     <section class="im-slide-page" data-slide-key="location">
@@ -428,28 +472,45 @@ export function buildSlidesHtmlExport(params: {
                 </div>`
               : ''
           }
-          <div style="display:flex;flex-direction:column;gap:12px;justify-content:center;">
-            <div class="point-card">
-              <h3>소재지 및 도로 여건</h3>
-              <p>${escapeHtml(roadAddr ? `${addr} (${roadAddr})` : addr)}</p>
-            </div>
-            <div class="point-card">
-              <h3>대중교통 접근성</h3>
-              <p>${escapeHtml(stLine || '인근 주요 간선도로 및 대중교통 정류장 이용이 편리한 입지')}</p>
-            </div>
-            <div class="point-card">
-              <h3>배후 상권 및 임차 수요</h3>
-              <p>${escapeHtml(locNote || poiLine)}</p>
+          <div style="display:flex;flex-direction:column;gap:14px;justify-content:space-between;">
+            <table class="slide-table kv-table open-rule-table">
+              <thead><tr><th colspan="2" style="text-align:left;">입지 및 접근성 제원</th></tr></thead>
+              <tbody>
+                ${locSpecRows
+                  .map(
+                    ([k, v]) =>
+                      `<tr><th>${escapeHtml(k)}</th><td style="text-align:left;font-weight:${k === '소재지' || k === '대중교통' ? '700' : '500'};">${escapeHtml(v)}</td></tr>`,
+                  )
+                  .join('')}
+              </tbody>
+            </table>
+            <div data-location-signals="true" style="display:flex;flex-direction:column;gap:8px;">
+              <div style="border-top:2px solid #0F172A;padding-top:6px;font-size:14px;font-weight:800;color:#0F172A;">입지 · 시장 4단계 시그널</div>
+              <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;">
+                ${resolvedHtmlSignals
+                  .map((sig: any) => {
+                    const gKey = (sig.grade || '양호') as keyof typeof LOCATION_SIGNAL_META;
+                    const meta = LOCATION_SIGNAL_META[gKey] || LOCATION_SIGNAL_META['양호'];
+                    return `<div style="background:${meta.cardBg};border:1px solid ${meta.cardBorder};border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:5px;">
+                      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                        <span style="font-size:13.5px;font-weight:800;color:#0F172A;">${escapeHtml(String(sig.label || ''))}</span>
+                        <span style="background:${meta.pillBg};color:${meta.pillText};font-size:12px;font-weight:800;padding:2px 8px;border-radius:999px;white-space:nowrap;">${escapeHtml(String(sig.grade || '양호'))} ${meta.dots}</span>
+                      </div>
+                      <div style="font-size:12.5px;color:#334155;font-weight:600;">${escapeHtml(String(sig.basis || ''))}${sig.isManual ? ' · 중개사 지정' : ''}</div>
+                    </div>`;
+                  })
+                  .join('')}
+              </div>
             </div>
           </div>
         </div>
       </div>
-      <div class="slide-foot"><span>입지 및 배후 상권 현황</span><span>${escapeHtml(addr)} · ${slideNo}</span></div>
+      <div class="slide-foot"><span>© 카카오맵 · 한국부동산원 R-ONE 지가변동률 기준</span><span>${escapeHtml(addr)} · ${slideNo}</span></div>
     </section>
   `);
 
-  // ── 04 토지이용계획 및 지적도 (Land & Cadastral) ──
-  const rawPnu = String(content?.pnu ?? ssot?.pnu ?? parcels[0]?.pnu ?? '').replace(/\D/g, '');
+  // ── 04 토지이용계획 및 지적도 (Land & Cadastral — 2-Tier Legal Triage) ──
+  const rawPnu = rawPnuForSignal;
   const pnuList: string[] = [];
   if (/^\d{19}$/.test(rawPnu)) pnuList.push(rawPnu);
   if (Array.isArray(content?.pnus)) {
@@ -475,7 +536,21 @@ export function buildSlidesHtmlExport(params: {
     officialPriceSqm > 0
       ? `${officialPriceSqm.toLocaleString()}원/㎡ (평당 약 ${Math.round((officialPriceSqm * 3.305785) / 10000).toLocaleString()}만원)`
       : '국토교통부 개별공시지가 고시 기준';
-  const otherLaws = String(lup?.etcLawAreaDstrcNm || content?.broker_extras?.regulation_note || '토지이음 공적장부 기준 확인').trim();
+  const rawOtherLaws = String(lup?.etcLawAreaDstrcNm || content?.broker_extras?.regulation_note || '').trim();
+  const triagedLaws = triageLandUseRegulations(rawOtherLaws);
+  const otherLawsHtml =
+    triagedLaws.primaryText || triagedLaws.secondaryText
+      ? [
+          triagedLaws.primaryText
+            ? `<div style="font-weight:700;color:#0F172A;">${escapeHtml(triagedLaws.primaryText)}</div>`
+            : '',
+          triagedLaws.secondaryText
+            ? `<div style="font-size:12px;color:#52606D;margin-top:3px;">${escapeHtml(triagedLaws.secondaryText)}</div>`
+            : '',
+        ]
+          .filter(Boolean)
+          .join('')
+      : escapeHtml(rawOtherLaws || '토지이음 공적장부 기준 확인');
 
   bodySlidesHtml.push((slideNo) => `
     <section class="im-slide-page" data-slide-key="land">
@@ -483,7 +558,7 @@ export function buildSlidesHtmlExport(params: {
       <div class="slide-body">
         <div class="${cadastralSrc ? 'split-2col' : ''}" style="flex:1;align-items:stretch;">
           <div style="display:flex;flex-direction:column;gap:14px;">
-            <table class="slide-table kv-table">
+            <table class="slide-table kv-table open-rule-table">
               <thead><tr><th colspan="2" style="text-align:left;">토지 개요 및 공적 규제</th></tr></thead>
               <tbody>
                 <tr><th>지번 소재지</th><td style="text-align:left;font-weight:600;">${escapeHtml(jibunAddr)}</td></tr>
@@ -491,7 +566,7 @@ export function buildSlidesHtmlExport(params: {
                 <tr><th>대지면적</th><td style="text-align:left;font-weight:700;">${landSqm > 0 ? `${landSqm.toLocaleString()}㎡ (${(landSqm * 0.3025).toFixed(1)}평)${parcelCount > 1 ? ` · ${parcelCount}필지 합계` : ''}` : '-'}</td></tr>
                 <tr><th>개별공시지가</th><td style="text-align:left;">${escapeHtml(officialPriceDisplay)}</td></tr>
                 <tr><th>국토계획법 지역·지구</th><td style="text-align:left;font-weight:700;">${escapeHtml(zoning)}</td></tr>
-                <tr><th>타 법령 지역·지구등</th><td style="text-align:left;">${escapeHtml(otherLaws)}</td></tr>
+                <tr><th>타 법령 지역·지구등</th><td style="text-align:left;">${otherLawsHtml}</td></tr>
               </tbody>
             </table>
           </div>
@@ -850,6 +925,10 @@ export function buildSlidesHtmlExport(params: {
   .slide-table th { background: #0F172A; color: #FFFFFF; padding: 9px 12px; font-weight: 800; border: 1px solid #CBD5E1; }
   .slide-table td { padding: 8px 12px; border: 1px solid #CBD5E1; text-align: center; color: #1E293B; }
   .slide-table.kv-table tbody th { width: 165px; background: #F8FAFC; color: #334155; text-align: left; font-weight: 800; }
+  .slide-table.open-rule-table { border-top: 2px solid #0F172A; border-bottom: 1.5px solid #0F172A; }
+  .slide-table.open-rule-table thead th { background: transparent; color: #0F172A; border: none; border-bottom: 1.5px solid #0F172A; padding: 8px 10px; font-size: 15px; }
+  .slide-table.open-rule-table tbody th, .slide-table.open-rule-table tbody td { border-left: none; border-right: none; border-top: none; border-bottom: 1px solid #E2E8F0; }
+  .slide-table.open-rule-table tbody tr:last-child th, .slide-table.open-rule-table tbody tr:last-child td { border-bottom: none; }
   .slide-table.compact-table th, .slide-table.compact-table td { padding: 6px 10px; font-size: 12.5px; }
   .sub-note { font-size: 13px; color: #475569; font-weight: 600; }
   .photo-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }

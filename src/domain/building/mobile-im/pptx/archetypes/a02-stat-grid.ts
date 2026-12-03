@@ -60,9 +60,41 @@ export function normalizeSummaryLabel(label: string): string {
   return label.replace(/,\s*기준:.*?\)/, ')');
 }
 
+/** B1/F10, B2/12F 등 비표준 층수 축약을 'B1F / 10F' 표준 표기로 정규화 */
+export function normalizeFloorScaleDisplay(rawVal: string): string {
+  return String(rawVal || '').replace(
+    /\bB(\d+)F?\s*\/\s*F?(\d+)F?\b/gi,
+    (_m, below, above) => `B${below}F / ${above}F`,
+  );
+}
+
+/**
+ * 요약 슬라이드 내 단독 ㎡ 표기(예: '1개 호실 · 422㎡', '대지면적 518.7㎡')에
+ * 한국 중개인 표준인 평(㎡) 병기를 자동 보충한다. 이미 주변에 '평'이 병기된 경우는 유지한다.
+ */
+export function enrichBareSqmWithPyeong(text: string): string {
+  if (!text || !text.includes('㎡')) return text;
+  return text.replace(/(\d[\d,]*(?:\.\d+)?)\s*㎡/g, (match, numStr, offset, fullStr) => {
+    const windowStart = Math.max(0, Number(offset) - 18);
+    const windowEnd = Math.min(fullStr.length, Number(offset) + match.length + 18);
+    const nearby = fullStr.slice(windowStart, windowEnd);
+    if (nearby.includes('평') || nearby.includes('/㎡') || nearby.includes('당')) {
+      return match;
+    }
+    const sqmVal = Number(String(numStr).replace(/,/g, ''));
+    if (!Number.isFinite(sqmVal) || sqmVal <= 0) return match;
+    return `${formatPyeong(sqmVal, 1)}평 (${numStr}㎡)`;
+  });
+}
+
 export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
   const slide = L.light(input.pres);
   const warnings: string[] = [];
+  const editionId = L.getEditionId();
+  const edSpec = L.getEditionSpec();
+  const mx = L.getMarginX();
+  const cw = L.getContentW();
+  const layoutVariant = String(input.data?.layoutVariant || '').trim();
   
   L.head(slide, input.slideNum, input.data.kicker || 'SECTION', input.data.title || '제목');
   
@@ -106,21 +138,34 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
       leadSentence = leadSentence.replace(/,?\s*희망가\s*\d+\s*억\s*대/g, '').replace(/\d+\s*억\s*대/g, '');
     }
 
-    const leadFit = L.fitTextToBox(leadSentence, CW * 0.85, 0.54, { minFontSize: 12, maxFontSize: 15, targetLines: 2 });
-    const leadH = Math.max(0.28, (leadFit.lines.length * leadFit.fontSize * 1.30) / 72);
-    slide.addText(leadFit.displayText, {
-      x: M, y: 1.28, w: CW, h: leadH,
-      color: C.ink, fontFace: KR, fontSize: leadFit.fontSize, bold: true,
-      shrinkText: true,
-      margin: 0,
-    });
-    // Brass 강조선
-    const lineY = 1.28 + leadH + 0.08;
-    slide.addShape('line', {
-      x: M, y: lineY, w: CW, h: 0,
-      line: { color: C.brass, width: 1.5 },
-    });
-    startY = lineY + 0.15;
+    // Basic IM 동어 반복 억제: 하단 6대 KPI 카드에 이미 표시되는 대지면적·연면적·희망가 수치 구절이 리드 문장에 단순 나열된 경우 핵심 포지셔닝 문장만 남김
+    if (L.THEME_META.presetId === 'credeal_basic') {
+      leadSentence = leadSentence
+        .replace(/,\s*대지면적\s*[\d,.]+\s*(?:㎡|평)(?:\s*\([^)]*\))?/g, '')
+        .replace(/,\s*연면적\s*[\d,.]+\s*(?:㎡|평)(?:\s*\([^)]*\))?/g, '')
+        .replace(/,\s*(?:매매|매각)?\s*희망가\s*[\d,.]+\s*억\s*원?/g, '')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+    }
+
+    if (editionId !== 'editorial_monograph') {
+      const minLeadFs = editionId === 'heritage_comfort' ? 12.2 : 11.5;
+      const maxLeadFs = editionId === 'heritage_comfort' ? 14.0 : 13.5;
+      const leadFit = L.fitTextToBox(leadSentence, cw * 0.90, 0.52, { minFontSize: minLeadFs, maxFontSize: maxLeadFs, targetLines: 2 });
+      const leadH = Math.max(0.30, (leadFit.lines.length * leadFit.fontSize * 1.32) / 72);
+      slide.addText(leadFit.displayText, {
+        x: mx, y: 1.26, w: cw, h: leadH,
+        color: C.ink2, fontFace: KR, fontSize: leadFit.fontSize, bold: true,
+        shrinkText: true,
+        margin: 0,
+      });
+      const lineY = 1.26 + leadH + 0.07;
+      slide.addShape('line', {
+        x: mx, y: lineY, w: cw, h: 0,
+        line: { color: editionId === 'swiss_minimal_modern' ? C.line : C.brass, width: editionId === 'swiss_minimal_modern' ? 0.6 : 1.5 },
+      });
+      startY = lineY + 0.14;
+    }
   }
   
   // Stat grid
@@ -281,75 +326,9 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
     }
   }
 
-  // D41: 메트릭 수에 따라 카드 높이 조정 — 5개 이상이면 컴팩트 모드
-  const isCompact = metrics.length > 4;
-  const cardH = isCompact ? 1.06 : 1.36;
-  const gap = 0.16;
-  const cols = metrics.length === 6 ? 3 : Math.max(2, Math.min(4, metrics.length || 4));
-
-  if (metrics.length > 0) {
-    // Stat cards: 6개 지표 시 3열 x 2행 최적 배분
-    const cardW = L.col(cols, gap);
-    
-    for (let i = 0; i < Math.min(8, metrics.length); i++) {
-      const m = metrics[i];
-      if (!m) continue;
-      const row = Math.floor(i / cols);
-      const colIdx = i % cols;
-      const x = L.colX(colIdx, cardW, gap);
-      const y = startY + row * (cardH + gap);
-      
-      // Wave 9.3 (b안): 요약 카드 라벨에 산출 기준을 짧게 병기
-      //   "연 순수익률(Cap Rate, 기준: 순영업소득 ÷ 매매가격)" → "Cap Rate (NOI÷매매가)"
-      //   "실투자금" → "실투자금 (취득비용 포함)" (equityRequiredBil = 총취득원가 − 보증금 − 대출)
-      const cleanLabel = normalizeSummaryLabel(String(m.label || ''));
-
-      L.stat(slide, x, y, cardW,
-        cleanLabel,
-        String(m.value || '').replace(/\s*\([^()]*미기재[^()]*\)/g, '').trim(),
-        String(m.unit || ''),
-        String(m.sub || '').replace(/\s*\([^()]*미기재[^()]*\)/g, '').replace(/^[^()]*미기재[^()]*$/, '').trim(),
-        { h: cardH }
-      );
-    }
-  } else {
-    // metrics도 없으면 content를 L.rows()로 렌더링
-    if (input.data.content) {
-      const lines = String(input.data.content).split('\n')
-        .map((l: string) => l.trim())
-        .filter((l: string) => l.length > 5 && !l.startsWith('#') && !l.startsWith('|')
-          && !(/"[^"]+"\s*:/.test(l) && /^\{/.test(l))); // D-JSON-LEAK
-      const rowEntries: [string, string][] = lines.slice(0, 10).map((l: string) => {
-        const stripped = l.replace(/\*\*(.*?)\*\*/g, '$1').replace(/[`\[\]]/g, '');
-        return [stripped, ''] as [string, string];
-      });
-      if (rowEntries.length > 0) {
-        L.rows(slide, M, startY, CW, rowEntries, { rh: 0.36, fs: 12 });
-      }
-    }
-  }
-  
-  if (metrics.length === 0 && !input.data.content) {
-    // Placeholder stat cards when no data available
-    const placeholders = [
-      { label: '매각 희망가', value: '—', unit: '' },
-      { label: '총 수익률', value: '—', unit: '' },
-      { label: '연면적', value: '—', unit: '' },
-      { label: '공실률', value: '—', unit: '' },
-    ];
-    const gap = 0.20;
-    const cardW = L.col(4, gap);
-    for (let i = 0; i < 4; i++) {
-      const x = L.colX(i, cardW, gap);
-      L.stat(slide, x, startY, cardW, placeholders[i].label, placeholders[i].value, '', '', { h: 1.4, vs: 20 });
-    }
-    warnings.push('Summary 메트릭 데이터 없음 — 플레이스홀더 표시');
-  }
-
-  // 투자 핵심 포인트 (KPI 카드 아래 풍부한 3대 투자 포인트 렌더링)
+  // 투자 핵심 포인트 선행 추출 (에디션별·구도별 통합 렌더링을 위해 먼저 정규화)
   let keyPoints: string[] = input.data.keyPoints || input.data.heroCard?.keyPoints || [];
   keyPoints = keyPoints.flatMap(pt => String(pt).split(/\n+(?=[0-9]+[\.)]|[-•·])/)).map(s => s.trim().replace(/^([0-9]+[\.)]|[-•·])\s*/, '')).filter(Boolean);
-  // D-JSON-LEAK: keyPoints에서 JSON 리터럴 제거
   keyPoints = keyPoints.filter(pt => !/^\{["\s]/.test(pt.trim()) || !/"[^"]+"\s*:/.test(pt));
   if (keyPoints.length === 0 && input.data.content) {
     const bullets = String(input.data.content).split('\n')
@@ -360,15 +339,10 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
     keyPoints.push(...bullets);
   }
 
-  // D33 M-D G43: highlights ↔ 제원 중복 방지 — 제원 텍스트 필터링
   const SPEC_TERMS = /^(대지면적|연면적|건축규모|용적률|건폐율|지상|지하|총\s*층수|주차|승강기|엘리베이터)\s*[:：]/;
-  // D42 SOTA: 내적 독백 및 단순 행정 체크리스트 문구 필터링 (Rule 1 & Rule 2 준수)
   const INTERNAL_MONOLOGUE = /(내적|사료됨|판단됨|실사\s*점검|정밀\s*진단|공부\s*확인|권리관계\s*정밀|검토(\s*필요)?$|안정적\s*수요\s*검토|의견으로는|자료입니다|수준의\s*가격대)/;
-  // 검증 가능한 구체적 앵커(숫자, 역, 도로, 지표 등)가 있는 문장만 인정 ('월세', '만', '임대수익', '권역', '업종' 등 보강)
   const VERIFIABLE_ANCHOR = /(역|도보|호선|도로|접면|대로|%|Cap|억|만\s*원?|월세|임대수익|실투자금|평당|평|㎡|공실|만실|사옥|임대료|임차|업종|분산|우량|호실|수익률|지분|공시지가|용적률|준공|준공업|상업지역|주거지역|권역|리모델링|코너|랜드마크|실전검증|수동편집)/i;
   const hasExplicitBrokerAxiosPoints = Boolean((input.data as any).hasExplicitBrokerAxiosPoints);
-  // 2026-10-05: 템플릿 상투 문구(premium-template-engine 폴백) 및 리드 문장과 같은 포인트 제거 (Rule 4)
-  // 2026-12-03 V3-02: 중개인 직접 입력 또는 AI 확정 axios_highlights는 VERIFIABLE_ANCHOR / leadSentence 유사도로 임의 삭제·밀림 처리하지 않음
   const filteredKP = keyPoints
     .filter((pt) => {
       const trimmed = pt.trim();
@@ -388,9 +362,12 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
       hasExplicitBrokerAxiosPoints ? true : arr.findIndex((o) => isNearDuplicate(o, pt)) === i
     );
   keyPoints.length = 0;
-  keyPoints.push(...filteredKP);
+  keyPoints.push(
+    ...(hasExplicitBrokerAxiosPoints
+      ? filteredKP
+      : filteredKP.map((pt) => enrichBareSqmWithPyeong(normalizeFloorScaleDisplay(pt)))),
+  );
 
-  // 기본 폴백 3대 투자 포인트 — SOTA 중개인 투자 하이라이트 (검증 가능 수치 중심)
   if (keyPoints.length < 3) {
     const area = input.data.areaSignal || input.data.heroCard?.areaSignal || '도심 비즈니스 권역';
     const ssotFb = input.data.ssot_summary ?? {};
@@ -416,7 +393,6 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
       (landSqmFb > 0 ? formatPyeong(landSqmFb, 1) : '') ||
       (metrics.find((m) => m.label.includes('대지면적'))?.value ?? '');
 
-    // G5 앵커: 역명 및 도보분 동적 결합
     const locPoi = input.data.enrichment?.locationPoi ?? input.data.locationPoi;
     const nearestSt = locPoi?.nearestStation;
     const rawSt = input.data.station_name || hero?.nearestStation || nearestSt?.name || nearestSt?.stationName || '';
@@ -457,64 +433,625 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
     }
   }
 
-  // D41: KPI 카드 높이에 따라 하이라이트 시작 위치 동적 계산
+  const preparedMetrics = metrics.slice(0, 8).filter(Boolean).map((m: any) => {
+    const cleanLabel = normalizeSummaryLabel(String(m.label || ''));
+    const rawCardVal = String(m.value || '').replace(/\s*\([^()]*미기재[^()]*\)/g, '').trim();
+    const rawCardSub = String(m.sub || '')
+      .replace(/\s*\([^()]*미기재[^()]*\)/g, '')
+      .replace(/^[^()]*미기재[^()]*$/, '')
+      .trim();
+    const isAreaMainCard = /대지면적|연면적|건축면적/.test(cleanLabel) && /\d/.test(rawCardSub);
+    const normCardVal = normalizeFloorScaleDisplay(
+      isAreaMainCard ? rawCardVal : enrichBareSqmWithPyeong(rawCardVal),
+    );
+    const normCardSub = normalizeFloorScaleDisplay(
+      isAreaMainCard ? rawCardSub : enrichBareSqmWithPyeong(rawCardSub),
+    );
+    return {
+      cleanLabel,
+      normCardVal: normCardVal || '-',
+      unit: String(m.unit || ''),
+      normCardSub,
+    };
+  });
+
+  const splitHighlightHierarchy = (rawPt: string): { head: string; tail: string } => {
+    const clean = String(rawPt || '').trim();
+    const dashMatch = clean.match(/^([^—–]{2,12})\s*[—–]\s*(.+)$/);
+    if (dashMatch) {
+      const [, tag, rest] = dashMatch;
+      const subSplit = rest.match(/^(.{6,28}?)\s*(?:[,·]|(?=\())\s*(.+)$/);
+      if (subSplit) {
+        return { head: `${tag.trim()} · ${subSplit[1].trim()}`, tail: ` — ${subSplit[2].trim()}` };
+      }
+      return { head: `${tag.trim()} — ${rest.trim()}`, tail: '' };
+    }
+    const sepMatch = clean.match(/^(.{6,30}?)\s*(?:[—–:]|\s·\s|,\s+)\s*(.+)$/);
+    if (sepMatch) {
+      return { head: sepMatch[1].trim(), tail: `  ·  ${sepMatch[2].trim()}` };
+    }
+    return { head: clean, tail: '' };
+  };
+
+  const hasBrokerInput = input.data.hasBrokerInput === true || Boolean(input.data.brokerProvenanceNote);
+
+  // ══════════════════════════════════════════════════════════════════════
+  // [VMP-M05] 슬라이드별 세부 구도: A02_EXECUTIVE (1×4 상단 KPI 리본 + 2열 대형 테제 카드)
+  // ══════════════════════════════════════════════════════════════════════
+  if (layoutVariant === 'executive' && preparedMetrics.length > 0) {
+    const ribbonCols = Math.min(4, preparedMetrics.length);
+    const rGap = 0.16;
+    const rW = (cw - rGap * (ribbonCols - 1)) / ribbonCols;
+    const rH = 1.12;
+    for (let i = 0; i < ribbonCols; i++) {
+      const pm = preparedMetrics[i];
+      L.stat(slide, mx + i * (rW + rGap), startY, rW, pm.cleanLabel, pm.normCardVal, pm.unit, pm.normCardSub, { h: rH });
+    }
+    const thesisTop = startY + rH + 0.24;
+    L.sub(slide, mx, thesisTop, cw, '핵심 투자 포인트');
+    const cardTop = thesisTop + 0.36;
+    const topPts = keyPoints.slice(0, 3);
+    if (topPts.length > 0) {
+      const colGap = 0.20;
+      const halfW = (cw - colGap) / 2;
+      const topCardH = topPts.length >= 3 ? 1.18 : 2.20;
+      topPts.slice(0, 2).forEach((pt, idx) => {
+        const cx = mx + idx * (halfW + colGap);
+        const { head, tail } = splitHighlightHierarchy(pt);
+        slide.addShape('rect', {
+          x: cx, y: cardTop, w: halfW, h: topCardH,
+          fill: { color: edSpec.surfaceHex }, line: { color: C.line, width: 0.7 },
+        });
+        slide.addShape('rect', { x: cx, y: cardTop, w: halfW, h: 0.05, fill: { color: idx === 0 ? C.brass : C.ink } });
+        slide.addText(`POINT 0${idx + 1}`, {
+          x: cx + 0.18, y: cardTop + 0.12, w: halfW - 0.36, h: 0.22,
+          fontFace: NUM, fontSize: 9.5, bold: true, color: C.brass, margin: 0,
+        });
+        slide.addText(
+          tail
+            ? [
+                { text: head, options: { fontFace: KR, fontSize: 12.0, bold: true, color: C.ink } },
+                { text: tail, options: { fontFace: KR, fontSize: 10.5, bold: false, color: C.body } },
+              ]
+            : [{ text: head, options: { fontFace: KR, fontSize: 12.0, bold: true, color: C.ink } }],
+          { x: cx + 0.18, y: cardTop + 0.38, w: halfW - 0.36, h: topCardH - 0.46, valign: 'middle', shrinkText: true, margin: 0 },
+        );
+      });
+      if (topPts[2]) {
+        const y3 = cardTop + topCardH + 0.14;
+        const h3 = Math.min(0.96, 6.42 - y3);
+        const { head, tail } = splitHighlightHierarchy(topPts[2]);
+        slide.addShape('rect', {
+          x: mx, y: y3, w: cw, h: h3,
+          fill: { color: C.tint }, line: { color: C.line, width: 0.7 },
+        });
+        slide.addShape('rect', { x: mx, y: y3, w: 0.06, h: h3, fill: { color: C.ink } });
+        slide.addText(`POINT 03  |  ${head}${tail}`, {
+          x: mx + 0.20, y: y3 + 0.08, w: cw - 0.36, h: h3 - 0.16,
+          fontFace: KR, fontSize: 11.5, bold: true, color: C.ink, valign: 'middle', shrinkText: true, margin: 0,
+        });
+      }
+    }
+    if (input.watermarkText) L.watermark(slide, input.watermarkText, edSpec.isDarkCanvas);
+    L.foot(slide, input.slideNum, input.docno);
+    return { slide, warnings };
+  }
+
+  // ══════════════════════════════════════════════════════════════════════
+  // [VMP-M01] 신규 5종 SOTA 지면 편집 에디션별 전용 요약(01 Summary) 위상 렌더링
+  // ══════════════════════════════════════════════════════════════════════
+  if (editionId !== 'institutional_standard' && preparedMetrics.length > 0) {
+    // ① 스위스 미니멀 모던: 무박스 수평 헤어라인 스탯 + 3단 수직 매거진 칼럼
+    if (editionId === 'swiss_minimal_modern') {
+      const sCols = preparedMetrics.length >= 6 ? 3 : Math.min(4, preparedMetrics.length);
+      const sGapX = 0.32;
+      const sGapY = 0.18;
+      const sCardW = (cw - sGapX * (sCols - 1)) / sCols;
+      const sCardH = 1.04;
+      preparedMetrics.slice(0, 6).forEach((pm, i) => {
+        const r = Math.floor(i / sCols);
+        const c = i % sCols;
+        L.stat(
+          slide,
+          mx + c * (sCardW + sGapX),
+          startY + r * (sCardH + sGapY),
+          sCardW,
+          pm.cleanLabel,
+          pm.normCardVal,
+          pm.unit,
+          pm.normCardSub,
+          { h: sCardH },
+        );
+      });
+      const rowsUsed = Math.ceil(Math.min(6, preparedMetrics.length) / sCols);
+      const colTop = Math.max(startY + rowsUsed * (sCardH + sGapY) + 0.14, 4.16);
+      L.sub(slide, mx, colTop, cw, '핵심 투자 포인트');
+      const vGap = 0.34;
+      const vColW = (cw - vGap * 2) / 3;
+      const vStartY = colTop + 0.38;
+      const vColH = Math.max(1.20, 6.42 - vStartY);
+      keyPoints.slice(0, 3).forEach((pt, idx) => {
+        const vx = mx + idx * (vColW + vGap);
+        if (idx > 0) {
+          slide.addShape('line', {
+            x: vx - vGap / 2, y: vStartY, w: 0, h: vColH,
+            line: { color: C.line, width: 0.5 },
+          });
+        }
+        slide.addText(`0${idx + 1}`, {
+          x: vx, y: vStartY, w: vColW, h: 0.36,
+          fontFace: NUM, fontSize: 18, bold: true, color: C.brass, margin: 0,
+        });
+        const { head, tail } = splitHighlightHierarchy(pt);
+        slide.addText(
+          tail
+            ? [
+                { text: `${head}\n`, options: { fontFace: KR, fontSize: 11.0, bold: true, color: C.ink } },
+                { text: tail.replace(/^\s*[—·]\s*/, ''), options: { fontFace: KR, fontSize: 9.8, bold: false, color: C.body } },
+              ]
+            : [{ text: head, options: { fontFace: KR, fontSize: 11.0, bold: true, color: C.ink } }],
+          {
+            x: vx, y: vStartY + 0.40, w: vColW, h: vColH - 0.44,
+            valign: 'top', shrinkText: true, lineSpacingMultiple: 1.24, margin: 0,
+          },
+        );
+      });
+      if (input.watermarkText) L.watermark(slide, input.watermarkText, false);
+      L.foot(slide, input.slideNum, input.docno);
+      return { slide, warnings };
+    }
+
+    // ② 프레스티지 컴포트: 2×2 특대형 4대 핵심 원장 카드(24.5pt) + 여유형 3단 고배율 포인트(12pt+)
+    if (editionId === 'heritage_comfort') {
+      // 4대 핵심 의사결정 지표 엄선 (매매가 · 실투자금 · 수익률 · 대지/연면적 병합)
+      const askM = preparedMetrics.find((m) => /매매|희망가|매각/.test(m.cleanLabel));
+      const eqM = preparedMetrics.find((m) => /실투자금/.test(m.cleanLabel));
+      const yldM = preparedMetrics.find((m) => /수익률|Cap/i.test(m.cleanLabel));
+      const landM = preparedMetrics.find((m) => /대지/.test(m.cleanLabel));
+      const gfaM = preparedMetrics.find((m) => /연면적/.test(m.cleanLabel));
+      const areaCombined =
+        landM && gfaM
+          ? {
+              cleanLabel: '대지면적 · 연면적',
+              normCardVal: `${landM.normCardVal} / ${gfaM.normCardVal}`,
+              unit: '',
+              normCardSub: [landM.normCardSub, gfaM.normCardSub].filter(Boolean).join(' · '),
+            }
+          : (landM || gfaM);
+      const curated4 = [askM, eqM, yldM, areaCombined].filter(Boolean) as typeof preparedMetrics;
+      for (const extra of preparedMetrics) {
+        if (curated4.length >= 4) break;
+        if (!curated4.includes(extra) && extra !== landM && extra !== gfaM) curated4.push(extra);
+      }
+
+      const hGapX = 0.22;
+      const hGapY = 0.14;
+      const hCardW = (cw - hGapX) / 2;
+      const hCardH = 1.08;
+      curated4.slice(0, 4).forEach((pm, i) => {
+        const r = Math.floor(i / 2);
+        const c = i % 2;
+        L.stat(
+          slide,
+          mx + c * (hCardW + hGapX),
+          startY + r * (hCardH + hGapY),
+          hCardW,
+          pm.cleanLabel,
+          pm.normCardVal,
+          pm.unit,
+          pm.normCardSub,
+          { h: hCardH, vs: 24.5, labelFontSize: 11.5 },
+        );
+      });
+
+      const hlY = startY + 2 * hCardH + hGapY + 0.16;
+      L.sub(slide, mx, hlY, cw, '핵심 투자 포인트');
+      const cardStart = hlY + 0.36;
+      const maxBot = hasBrokerInput ? 6.26 : 6.48;
+      const pts = keyPoints.slice(0, 3);
+      const pGap = 0.08;
+      const pH = Math.max(0.46, Math.min(0.60, (maxBot - cardStart - pGap * Math.max(0, pts.length - 1)) / Math.max(1, pts.length)));
+
+      pts.forEach((pt, idx) => {
+        const ry = cardStart + idx * (pH + pGap);
+        slide.addShape('rect', {
+          x: mx, y: ry, w: cw, h: pH,
+          fill: { color: edSpec.surfaceHex },
+          line: { color: C.line, width: 0.8 },
+        });
+        slide.addShape('rect', {
+          x: mx, y: ry, w: 0.56, h: pH,
+          fill: { color: idx === 0 ? C.brass : C.ink2 },
+        });
+        slide.addText(`${idx + 1}`, {
+          x: mx, y: ry, w: 0.56, h: pH,
+          fontFace: L.TITLE_KR, fontSize: 13.0, bold: true, color: 'FAF7F0', align: 'center', valign: 'middle', margin: 0,
+        });
+        const { head, tail } = splitHighlightHierarchy(pt);
+        slide.addText(
+          tail
+            ? [
+                { text: head, options: { fontFace: KR, fontSize: 11.8, bold: true, color: C.ink } },
+                { text: tail, options: { fontFace: KR, fontSize: 11.0, bold: false, color: C.body } },
+              ]
+            : [{ text: head, options: { fontFace: KR, fontSize: 11.8, bold: true, color: C.ink } }],
+          {
+            x: mx + 0.72, y: ry + 0.03, w: cw - 0.88, h: pH - 0.06,
+            valign: 'middle', shrinkText: true, lineSpacingMultiple: 1.20, margin: 0,
+          },
+        );
+      });
+
+      if (hasBrokerInput) {
+        const provNote = typeof input.data.brokerProvenanceNote === 'string' && input.data.brokerProvenanceNote.trim()
+          ? input.data.brokerProvenanceNote.trim()
+          : '● 중개인입력 · 일부 지표(시세 비교·임차 경과연수·전환 가정)는 중개인 제공 자료를 포함합니다.';
+        slide.addText(provNote, {
+          x: mx, y: 6.36, w: cw, h: 0.24,
+          color: C.mute, fontFace: KR, fontSize: 9.6, margin: 0, valign: 'middle',
+        });
+      }
+      if (input.watermarkText) L.watermark(slide, input.watermarkText, false);
+      L.foot(slide, input.slideNum, input.docno);
+      return { slide, warnings };
+    }
+
+    // ③ 아키텍처 매거진: 좌측 에디토리얼 리드 레일(Pull-Quote + 테제 노트) + 우측 2×3 린넨 스탯 그리드
+    if (editionId === 'editorial_monograph') {
+      const railW = 4.35;
+      const stageGap = 0.38;
+      const stageX = mx + railW + stageGap;
+      const stageW = cw - railW - stageGap;
+      const topContentY = 1.38;
+
+      slide.addShape('line', {
+        x: mx + railW + stageGap / 2, y: topContentY, w: 0, h: 5.05,
+        line: { color: C.line, width: 0.6 },
+      });
+
+      slide.addText('EDITORIAL NOTE', {
+        x: mx, y: topContentY, w: railW, h: 0.22,
+        fontFace: NUM, fontSize: 9.0, bold: true, color: C.brass, charSpacing: 1.6, margin: 0,
+      });
+      const pullQuote = leadSentence || keyPoints[0] || '핵심 상업·업무 권역 소재 우량 수익형 자산';
+      slide.addText(`“${pullQuote}”`, {
+        x: mx, y: topContentY + 0.28, w: railW, h: 1.18,
+        fontFace: L.TITLE_KR, fontSize: 13.5, bold: true, color: C.ink,
+        valign: 'top', shrinkText: true, lineSpacingMultiple: 1.28, margin: 0,
+      });
+      slide.addShape('line', {
+        x: mx, y: topContentY + 1.56, w: railW, h: 0,
+        line: { color: C.brass, width: 1.2 },
+      });
+
+      const numerals = ['I.', 'II.', 'III.'];
+      keyPoints.slice(0, 3).forEach((pt, idx) => {
+        const py = topContentY + 1.74 + idx * 1.08;
+        const { head, tail } = splitHighlightHierarchy(pt);
+        slide.addText(numerals[idx] || `${idx + 1}.`, {
+          x: mx, y: py, w: 0.42, h: 0.30,
+          fontFace: L.TITLE_KR, fontSize: 12.5, bold: true, color: C.brass, margin: 0,
+        });
+        slide.addText(
+          tail
+            ? [
+                { text: head, options: { fontFace: KR, fontSize: 10.8, bold: true, color: C.ink } },
+                { text: tail, options: { fontFace: KR, fontSize: 9.8, bold: false, color: C.body } },
+              ]
+            : [{ text: head, options: { fontFace: KR, fontSize: 10.8, bold: true, color: C.ink } }],
+          {
+            x: mx + 0.44, y: py, w: railW - 0.44, h: 0.96,
+            valign: 'top', shrinkText: true, lineSpacingMultiple: 1.20, margin: 0,
+          },
+        );
+      });
+
+      const mCols = 2;
+      const mGapX = 0.20;
+      const mGapY = 0.18;
+      const mCardW = (stageW - mGapX) / mCols;
+      const mCardH = 1.54;
+      preparedMetrics.slice(0, 6).forEach((pm, i) => {
+        const r = Math.floor(i / mCols);
+        const c = i % mCols;
+        L.stat(
+          slide,
+          stageX + c * (mCardW + mGapX),
+          topContentY + r * (mCardH + mGapY),
+          mCardW,
+          pm.cleanLabel,
+          pm.normCardVal,
+          pm.unit,
+          pm.normCardSub,
+          { h: mCardH },
+        );
+      });
+      if (input.watermarkText) L.watermark(slide, input.watermarkText, false);
+      L.foot(slide, input.slideNum, input.docno);
+      return { slide, warnings };
+    }
+
+    // ④ 소버린 다크 프라이빗: 비대칭 다크 벤토 대시보드 (좌 1 Hero 타일 + 우 4 서브 타일 + 다크 골드 테제)
+    if (editionId === 'sovereign_dark_prestige') {
+      const heroW = 4.25;
+      const bGap = 0.18;
+      const rightGridX = mx + heroW + bGap;
+      const rightGridW = cw - heroW - bGap;
+      const subW = (rightGridW - bGap) / 2;
+      const subH = 1.06;
+      const heroH = subH * 2 + bGap;
+
+      const heroMetric = preparedMetrics[0];
+      const sixthMetric = preparedMetrics[5];
+      slide.addShape('roundRect', {
+        x: mx, y: startY, w: heroW, h: heroH, rectRadius: 0.08,
+        fill: { color: '16213A' }, line: { color: C.brass, width: 1.0 },
+      });
+      slide.addText(heroMetric.cleanLabel, {
+        x: mx + 0.22, y: startY + 0.18, w: heroW - 0.44, h: 0.26,
+        fontFace: KR, fontSize: 10.5, bold: true, color: C.brass, margin: 0,
+      });
+      slide.addText(heroMetric.normCardVal, {
+        x: mx + 0.22, y: startY + 0.52, w: heroW - 0.44, h: 0.68,
+        fontFace: KR, fontSize: 28, bold: true, color: 'F8FAFC', shrinkText: true, margin: 0,
+      });
+      if (sixthMetric) {
+        slide.addShape('line', {
+          x: mx + 0.22, y: startY + 1.38, w: heroW - 0.44, h: 0,
+          line: { color: C.line, width: 0.6 },
+        });
+        slide.addText(`${sixthMetric.cleanLabel}  ·  ${sixthMetric.normCardVal}`, {
+          x: mx + 0.22, y: startY + 1.50, w: heroW - 0.44, h: 0.42,
+          fontFace: KR, fontSize: 11.0, bold: true, color: C.green, shrinkText: true, margin: 0,
+        });
+      }
+
+      preparedMetrics.slice(1, 5).forEach((pm, idx) => {
+        const r = Math.floor(idx / 2);
+        const c = idx % 2;
+        L.stat(
+          slide,
+          rightGridX + c * (subW + bGap),
+          startY + r * (subH + bGap),
+          subW,
+          pm.cleanLabel,
+          pm.normCardVal,
+          pm.unit,
+          pm.normCardSub,
+          { h: subH },
+        );
+      });
+
+      const hlTop = startY + heroH + 0.16;
+      L.sub(slide, mx, hlTop, cw, '핵심 투자 포인트');
+      const stripStart = hlTop + 0.34;
+      const stripH = 0.52;
+      const stripGap = 0.08;
+      keyPoints.slice(0, 3).forEach((pt, idx) => {
+        const ry = stripStart + idx * (stripH + stripGap);
+        if (ry + stripH <= 6.52) {
+          slide.addShape('roundRect', {
+            x: mx, y: ry, w: cw, h: stripH, rectRadius: 0.06,
+            fill: { color: edSpec.surfaceHex }, line: { color: C.line, width: 0.7 },
+          });
+          slide.addShape('roundRect', {
+            x: mx + 0.14, y: ry + 0.10, w: 0.46, h: stripH - 0.20, rectRadius: 0.05,
+            fill: { color: '262012' }, line: { color: C.brass, width: 0.7 },
+          });
+          slide.addText(`0${idx + 1}`, {
+            x: mx + 0.14, y: ry + 0.10, w: 0.46, h: stripH - 0.20,
+            fontFace: NUM, fontSize: 10.0, bold: true, color: C.brass, align: 'center', valign: 'middle', margin: 0,
+          });
+          const { head, tail } = splitHighlightHierarchy(pt);
+          slide.addText(
+            tail
+              ? [
+                  { text: head, options: { fontFace: KR, fontSize: 11.2, bold: true, color: 'F8FAFC' } },
+                  { text: tail, options: { fontFace: KR, fontSize: 10.0, bold: false, color: C.body } },
+                ]
+              : [{ text: head, options: { fontFace: KR, fontSize: 11.2, bold: true, color: 'F8FAFC' } }],
+            { x: mx + 0.74, y: ry + 0.04, w: cw - 0.90, h: stripH - 0.08, valign: 'middle', shrinkText: true, margin: 0 },
+          );
+        }
+      });
+      if (input.watermarkText) L.watermark(slide, input.watermarkText, true);
+      L.foot(slide, input.slideNum, input.docno);
+      return { slide, warnings };
+    }
+
+    // ⑤ 투자심의 팩트시트: 상단 1×6 고밀도 KPI 스트립 + 하단 2열 투자심의 매트릭스
+    if (editionId === 'deal_sheet_compact') {
+      const stripCount = Math.min(6, preparedMetrics.length);
+      const cGap = 0.10;
+      const cCardW = (cw - cGap * (stripCount - 1)) / stripCount;
+      const cCardH = 1.08;
+      for (let i = 0; i < stripCount; i++) {
+        const pm = preparedMetrics[i];
+        const compactLabel = pm.cleanLabel.replace(/\s*\((?:매매가|보증금)[^)]*\)/g, '').trim();
+        L.stat(
+          slide,
+          mx + i * (cCardW + cGap),
+          startY,
+          cCardW,
+          compactLabel,
+          pm.normCardVal,
+          pm.unit,
+          pm.normCardSub,
+          { h: cCardH, vs: 17.5, labelFontSize: 9.2 },
+        );
+      }
+
+      const matTop = startY + cCardH + 0.22;
+      const matGap = 0.28;
+      const leftMatW = cw * 0.62;
+      const rightMatX = mx + leftMatW + matGap;
+      const rightMatW = cw - leftMatW - matGap;
+
+      L.sub(slide, mx, matTop, leftMatW, '핵심 투자 포인트');
+      const ptStart = matTop + 0.34;
+      const ptH = 0.88;
+      const ptGap = 0.10;
+      keyPoints.slice(0, 3).forEach((pt, idx) => {
+        const ry = ptStart + idx * (ptH + ptGap);
+        if (ry + ptH <= 6.52) {
+          slide.addShape('rect', {
+            x: mx, y: ry, w: leftMatW, h: ptH,
+            fill: { color: idx % 2 === 0 ? 'FFFFFF' : 'F8FAFC' },
+            line: { color: C.line, width: 0.6 },
+          });
+          slide.addShape('rect', { x: mx, y: ry, w: 0.42, h: ptH, fill: { color: C.ink } });
+          slide.addText(`0${idx + 1}`, {
+            x: mx, y: ry, w: 0.42, h: ptH,
+            fontFace: NUM, fontSize: 10.5, bold: true, color: 'FFFFFF', align: 'center', valign: 'middle', margin: 0,
+          });
+          const { head, tail } = splitHighlightHierarchy(pt);
+          slide.addText(
+            tail
+              ? [
+                  { text: head, options: { fontFace: KR, fontSize: 11.0, bold: true, color: C.ink } },
+                  { text: tail, options: { fontFace: KR, fontSize: 9.8, bold: false, color: C.body } },
+                ]
+              : [{ text: head, options: { fontFace: KR, fontSize: 11.0, bold: true, color: C.ink } }],
+            { x: mx + 0.56, y: ry + 0.06, w: leftMatW - 0.70, h: ptH - 0.12, valign: 'middle', shrinkText: true, margin: 0 },
+          );
+        }
+      });
+
+      L.sub(slide, rightMatX, matTop, rightMatW, '심의 체크 원장');
+      const summaryLedgerRows: L.RowEntry[] = preparedMetrics.slice(0, 6).map((pm) => [
+        pm.cleanLabel.replace(/\s*\((?:매매가|보증금)[^)]*\)/g, '').trim(),
+        pm.normCardVal,
+      ]);
+      L.rows(slide, rightMatX, ptStart, rightMatW, summaryLedgerRows, {
+        rh: 0.44,
+        fs: 10.0,
+        labRatio: 0.44,
+        openTableStyle: true,
+      });
+
+      if (input.watermarkText) L.watermark(slide, input.watermarkText, false);
+      L.foot(slide, input.slideNum, input.docno);
+      return { slide, warnings };
+    }
+  }
+
+  // ══════════════════════════════════════════════════════════════════════
+  // 기준본 (institutional_standard) — 기존 골든 오라클 100% 보존 경로
+  // ══════════════════════════════════════════════════════════════════════
+  const isCompact = metrics.length > 4;
+  const cardH = isCompact ? 1.06 : 1.36;
+  const gap = 0.16;
+  const cols = metrics.length === 6 ? 3 : Math.max(2, Math.min(4, metrics.length || 4));
+
+  if (metrics.length > 0) {
+    const cardW = L.col(cols, gap);
+    for (let i = 0; i < preparedMetrics.length; i++) {
+      const pm = preparedMetrics[i];
+      const row = Math.floor(i / cols);
+      const colIdx = i % cols;
+      const x = L.colX(colIdx, cardW, gap);
+      const y = startY + row * (cardH + gap);
+      L.stat(slide, x, y, cardW, pm.cleanLabel, pm.normCardVal, pm.unit, pm.normCardSub, { h: cardH });
+    }
+  } else {
+    if (input.data.content) {
+      const lines = String(input.data.content).split('\n')
+        .map((l: string) => l.trim())
+        .filter((l: string) => l.length > 5 && !l.startsWith('#') && !l.startsWith('|')
+          && !(/"[^"]+"\s*:/.test(l) && /^\{/.test(l)));
+      const rowEntries: [string, string][] = lines.slice(0, 10).map((l: string) => {
+        const stripped = l.replace(/\*\*(.*?)\*\*/g, '$1').replace(/[`\[\]]/g, '');
+        return [stripped, ''] as [string, string];
+      });
+      if (rowEntries.length > 0) {
+        L.rows(slide, M, startY, CW, rowEntries, { rh: 0.36, fs: 12 });
+      }
+    }
+  }
+  
+  if (metrics.length === 0 && !input.data.content) {
+    const placeholders = [
+      { label: '매각 희망가', value: '—', unit: '' },
+      { label: '총 수익률', value: '—', unit: '' },
+      { label: '연면적', value: '—', unit: '' },
+      { label: '공실률', value: '—', unit: '' },
+    ];
+    const pGap = 0.20;
+    const cardW = L.col(4, pGap);
+    for (let i = 0; i < 4; i++) {
+      const x = L.colX(i, cardW, pGap);
+      L.stat(slide, x, startY, cardW, placeholders[i].label, placeholders[i].value, '', '', { h: 1.4, vs: 20 });
+    }
+    warnings.push('Summary 메트릭 데이터 없음 — 플레이스홀더 표시');
+  }
+
   const kpiRows = Math.ceil(Math.min(8, metrics.length || 4) / cols);
   const kpiEndY = startY + kpiRows * (cardH + gap);
   const hlStartY = Math.max(kpiEndY + 0.10, 3.50);
 
-  // D41: 남은 공간에 따라 하이라이트 행 크기 자동 조절
-  const hasBrokerInput = input.data.hasBrokerInput === true || Boolean(input.data.brokerProvenanceNote);
   const hlMaxBottom = hasBrokerInput ? 6.32 : 6.48;
-  const availableH = hlMaxBottom - hlStartY - 0.34; // 헤더(0.34) 제외
+  const availableH = hlMaxBottom - hlStartY - 0.34;
   const numPoints = Math.min(3, keyPoints.length);
-  // 행 높이를 남은 공간에 맞춰 동적 계산 (최소 0.44, 최대 0.64)
   const maxRowH = Math.min(0.66, availableH / Math.max(1, numPoints) - 0.06);
   const rowH = Math.max(0.44, maxRowH);
   const rowGap = Math.max(0.05, Math.min(0.12, (availableH - numPoints * rowH) / Math.max(1, numPoints - 1)));
 
   if (keyPoints.length > 0 && hlStartY < 5.8) {
-    // 3대 핵심 투자 포인트 헤더
-    slide.addText('3대 핵심 투자 포인트 (Investment Highlights)', {
-      x: M, y: hlStartY, w: CW, h: 0.28,
-      color: C.brassD, fontFace: KR, fontSize: 12.0, bold: true, margin: 0,
-    });
+    L.sub(slide, M, hlStartY, CW, '핵심 투자 포인트');
 
-    const hlFontSize = rowH < 0.50 ? 10 : 11.0;
+    const headFontSize = rowH < 0.50 ? 11.0 : L.IM_EDITORIAL_SCALE.L3_HEADLINE;
+    const detailFontSize = rowH < 0.50 ? 9.8 : 10.2;
 
     keyPoints.slice(0, 3).forEach((pt, idx) => {
       const ry = hlStartY + 0.34 + idx * (rowH + rowGap);
-      // D41: y 경계를 6.50까지 유지하여 푸터와 충분한 여백 확보
       if (ry + rowH <= (hasBrokerInput ? 6.36 : 6.56)) {
-        // 배경 박스
         slide.addShape('roundRect', {
           x: M, y: ry, w: CW, h: rowH,
           rectRadius: 0.05,
-          fill: { color: 'F8F9FA' },
-          line: { color: 'E2E8F0', width: 0.6 },
+          fill: { color: C.tint },
+          line: { color: C.line, width: 0.6 },
+        });
+        slide.addShape('rect', {
+          x: M, y: ry + 0.06, w: 0.05, h: Math.max(0.16, rowH - 0.12),
+          fill: { color: idx === 0 ? C.brass : C.ink },
+          line: { color: idx === 0 ? C.brass : C.ink, width: 0 },
         });
 
-        // 좌측 번호 태그
-        const tagH = Math.min(rowH - 0.16, 0.38);
+        const tagH = Math.min(rowH - 0.16, 0.34);
         slide.addShape('roundRect', {
-          x: M + 0.12, y: ry + (rowH - tagH) / 2, w: 0.45, h: tagH,
+          x: M + 0.16, y: ry + (rowH - tagH) / 2, w: 0.44, h: tagH,
           rectRadius: 0.04,
-          fill: { color: C.brassT },
-          line: { color: C.brassL, width: 0.5 },
+          fill: { color: idx === 0 ? C.brass : C.ink },
+          line: { color: idx === 0 ? C.brass : C.ink, width: 0 },
         });
         slide.addText(`0${idx + 1}`, {
-          x: M + 0.12, y: ry + (rowH - tagH) / 2, w: 0.45, h: tagH,
-          fontSize: 10, bold: true, color: C.brassD, fontFace: NUM,
+          x: M + 0.16, y: ry + (rowH - tagH) / 2, w: 0.44, h: tagH,
+          fontSize: 10, bold: true, color: 'FFFFFF', fontFace: NUM,
           align: 'center', valign: 'middle', margin: 0,
         });
 
-        // 우측 내용 텍스트: 말줄임('...') 금지 — 폰트 자동 맞춤(최대 2줄)으로 전체 문장 표시
-        const ptFit = L.fitTextToBox(pt, (CW - 0.85) * 0.84, rowH - 0.06, {
-          minFontSize: 9.0, maxFontSize: hlFontSize, targetLines: 2, allowTruncate: false,
+        const ptFit = L.fitTextToBox(pt, (CW - 0.88) * 0.86, rowH - 0.06, {
+          minFontSize: L.IM_EDITORIAL_SCALE.L4_MIN_FLOOR,
+          maxFontSize: headFontSize,
+          targetLines: 2,
+          allowTruncate: false,
         });
-        slide.addText(pt, {
-          x: M + 0.70, y: ry + 0.03, w: CW - 0.85, h: rowH - 0.06,
-          color: C.ink, fontFace: KR, fontSize: ptFit.fontSize,
-          margin: 0, valign: 'middle', shrinkText: true,
+        const effectiveHeadFs = Math.max(L.IM_EDITORIAL_SCALE.L4_MIN_FLOOR, ptFit.fontSize);
+        const effectiveDetailFs = Math.max(L.IM_EDITORIAL_SCALE.L4_MIN_FLOOR, Math.min(detailFontSize, effectiveHeadFs - 0.8));
+        const { head, tail } = splitHighlightHierarchy(pt);
+
+        const textRuns = tail
+          ? [
+              { text: head, options: { fontFace: KR, fontSize: effectiveHeadFs, bold: true, color: C.ink } },
+              { text: tail, options: { fontFace: KR, fontSize: effectiveDetailFs, bold: false, color: C.body } },
+            ]
+          : [
+              { text: head, options: { fontFace: KR, fontSize: effectiveHeadFs, bold: true, color: C.ink } },
+            ];
+
+        slide.addText(textRuns, {
+          x: M + 0.72, y: ry + 0.03, w: CW - 0.86, h: rowH - 0.06,
+          margin: 0, valign: 'middle', shrinkText: true, lineSpacingMultiple: 1.15,
         });
       }
     });
@@ -530,7 +1067,6 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
       });
     }
   } else {
-    // Callouts 폴백
     const callouts = input.data.callouts || [];
     const calloutY = hlStartY;
     callouts.forEach((co: any, i: number) => {

@@ -1,9 +1,73 @@
 import { createModuleLogger } from '@/lib/logger';
 const log = createModuleLogger('pptx-theme');
 
+export const EDITORIAL_EDITION_IDS = [
+  'institutional_standard',
+  'swiss_minimal_modern',
+  'heritage_comfort',
+  'editorial_monograph',
+  'sovereign_dark_prestige',
+  'deal_sheet_compact',
+] as const;
+
+export type EditorialEditionId = (typeof EDITORIAL_EDITION_IDS)[number];
+
+export interface EditorialEditionScale {
+  L1_TITLE: number;
+  L2_SUBHEAD: number;
+  L3_KPI_VALUE: number;
+  L3_HEADLINE: number;
+  L4_SPEC_LABEL: number;
+  L4_SPEC_VALUE: number;
+  L4_MIN_FLOOR: number;
+  L5_CAPTION: number;
+  L5_MIN_FLOOR: number;
+}
+
+export interface EditorialEditionSpec {
+  id: EditorialEditionId;
+  label: string;
+  englishSubLabel: string;
+  /** 중개사 전용 스튜디오 추천 맥락 (Rule 1: 슬라이드 본문·매수자 뷰에는 절대 미노출) */
+  brokerGuidance: string;
+  badgeSummary: string;
+  isDarkCanvas: boolean;
+  marginX: number;
+  surfaceHex: string;
+  tableHeaderBg: string;
+  tableHeaderFg: string;
+  tableEvenRowBg: string;
+  tableOddRowBg: string;
+  headerGrammar:
+    | 'prime_kicker'
+    | 'swiss_index'
+    | 'korean_chapter'
+    | 'magazine_masthead'
+    | 'dark_bento_header'
+    | 'ic_deal_ribbon';
+  summaryTopology:
+    | 'grid_3x2_cards'
+    | 'hairline_strip_3col'
+    | 'hero_2x2_ledger'
+    | 'rail_pullquote_split'
+    | 'dark_bento_asymmetric'
+    | 'compact_1x6_matrix';
+  tableGrammar:
+    | 'tinted_label_open'
+    | 'hairline_no_box'
+    | 'full_grid_ledger'
+    | 'editorial_ruled'
+    | 'dark_terminal_zebra'
+    | 'ic_navy_financial';
+  scale: EditorialEditionScale;
+  themePatch: Partial<PptxThemeTokens>;
+}
+
 export interface PptxThemeTokens {
   presetId: string;
   presetName: string;
+  /** 6종 SOTA 지면 편집 디자인+레이아웃 에디션 (미지정 시 institutional_standard) */
+  editorialEdition?: EditorialEditionId;
 
   // 무체색
   ink: string;
@@ -796,8 +860,8 @@ export const PPTX_PRESET_TEMPLATES: Record<string, PptxThemeTokens> = {
     darkBlock: '132A3A',
     darkBorder: '2E6E82',
     darkBody: 'E2E8F0',
-    darkMute: '8A9AA3',
-    darkFaint: '5B6B73',
+    darkMute: '94A3B8',
+    darkFaint: '94A3B8',
     darkAccentBg: '8B6508',
     darkAccentBorder: 'B8860B',
     darkAccentText: 'F6F1E4',
@@ -993,4 +1057,436 @@ export function validatePresetAccessibility(preset: PptxThemeTokens): string[] {
     }
   }
   return issues;
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// §E: 6종 SOTA 지면 편집 디자인 + 레이아웃 에디션 레지스트리 (VMP-SOTA-20261204)
+// ══════════════════════════════════════════════════════════════════════
+
+export const EDITORIAL_EDITION_SPECS: Record<EditorialEditionId, EditorialEditionSpec> = {
+  institutional_standard: {
+    id: 'institutional_standard',
+    label: '기관 표준 프라임',
+    englishSubLabel: 'Institutional Prime',
+    brokerGuidance: '일반 법인·자산운용사·수익형 빌딩 정석 브리핑 (CBRE·JLL 표준 6-KPI · 비대칭 구성)',
+    badgeSummary: '정석 6-KPI · 표준 여백',
+    isDarkCanvas: false,
+    marginX: 0.62,
+    surfaceHex: 'FFFFFF',
+    tableHeaderBg: '132A3A',
+    tableHeaderFg: 'FFFFFF',
+    tableEvenRowBg: 'FFFFFF',
+    tableOddRowBg: 'F3F6F7',
+    headerGrammar: 'prime_kicker',
+    summaryTopology: 'grid_3x2_cards',
+    tableGrammar: 'tinted_label_open',
+    scale: {
+      L1_TITLE: 22.0,
+      L2_SUBHEAD: 12.0,
+      L3_KPI_VALUE: 20.0,
+      L3_HEADLINE: 11.5,
+      L4_SPEC_LABEL: 10.0,
+      L4_SPEC_VALUE: 10.5,
+      L4_MIN_FLOOR: 9.5,
+      L5_CAPTION: 8.5,
+      L5_MIN_FLOOR: 8.0,
+    },
+    themePatch: {
+      editorialEdition: 'institutional_standard',
+    },
+  },
+
+  swiss_minimal_modern: {
+    id: 'swiss_minimal_modern',
+    label: '스위스 미니멀 모던',
+    englishSubLabel: 'Architectural Minimal',
+    brokerGuidance: '신축·리모델링 꼬마빌딩·디자인 사옥·패밀리오피스 추천 (광폭 여백 · 무박스 헤어라인 · 3단 칼럼)',
+    badgeSummary: '광폭 여백 · 무박스 헤어라인',
+    isDarkCanvas: false,
+    marginX: 0.80,
+    surfaceHex: 'FAFAFA',
+    tableHeaderBg: '111827',
+    tableHeaderFg: 'FAFAFA',
+    tableEvenRowBg: 'FAFAFA',
+    tableOddRowBg: 'F4F4F5',
+    headerGrammar: 'swiss_index',
+    summaryTopology: 'hairline_strip_3col',
+    tableGrammar: 'hairline_no_box',
+    scale: {
+      L1_TITLE: 23.5,
+      L2_SUBHEAD: 11.5,
+      L3_KPI_VALUE: 27.0,
+      L3_HEADLINE: 11.5,
+      L4_SPEC_LABEL: 9.8,
+      L4_SPEC_VALUE: 10.5,
+      L4_MIN_FLOOR: 9.5,
+      L5_CAPTION: 8.8,
+      L5_MIN_FLOOR: 8.5,
+    },
+    themePatch: {
+      editorialEdition: 'swiss_minimal_modern',
+      ink: '111827',
+      ink2: '1F2937',
+      ink3: '374151',
+      slate: '3F3F46',
+      body: '27272A',
+      mute: '52525B',
+      mute2: '52525B',
+      line: 'D4D4D8',
+      line2: 'E4E4E7',
+      bg: 'FAFAFA',
+      tint: 'F4F4F5',
+      accent: '1D4ED8',
+      accentD: '1E40AF',
+      accentL: 'DBEAFE',
+      accentT: 'EFF6FF',
+      accentSoft: 'BFDBFE',
+      green: '0F766E',
+      greenL: 'CCFBF1',
+      red: 'B91C1C',
+      redL: 'FEE2E2',
+      amber: 'B45309',
+      amberL: 'FEF3C7',
+      blue: '1D4ED8',
+      blueL: 'DBEAFE',
+      violet: '4F46E5',
+      violetL: 'E0E7FF',
+      darkCard: '111827',
+      darkBlock: '1F2937',
+      darkBorder: '374151',
+      darkBody: 'F4F4F5',
+      darkMute: 'A1A1AA',
+      darkFaint: 'A1A1AA',
+      darkAccentBg: '1E3A8A',
+      darkAccentBorder: '3B82F6',
+      darkAccentText: 'DBEAFE',
+      titleFont: '맑은 고딕',
+      bodyFont: '맑은 고딕',
+      coverStyle: 'split',
+      layoutStyle: 'minimal',
+    },
+  },
+
+  heritage_comfort: {
+    id: 'heritage_comfort',
+    label: '프레스티지 컴포트',
+    englishSubLabel: 'Heritage Private Comfort',
+    brokerGuidance: '개인 고액자산가 대면 A4 인쇄 브리핑 최적화 (저눈부심 한지 미색 · 큰 활자 11.5pt+ · 정통 4면 격자 원장)',
+    badgeSummary: '고배율 11.5pt+ · 한지 미색 · AAA 대비',
+    isDarkCanvas: false,
+    marginX: 0.62,
+    surfaceHex: 'FFFDF9',
+    tableHeaderBg: '222D3D',
+    tableHeaderFg: 'FAF7F0',
+    tableEvenRowBg: 'FFFDF9',
+    tableOddRowBg: 'F4EFE4',
+    headerGrammar: 'korean_chapter',
+    summaryTopology: 'hero_2x2_ledger',
+    tableGrammar: 'full_grid_ledger',
+    scale: {
+      L1_TITLE: 24.0,
+      L2_SUBHEAD: 13.0,
+      L3_KPI_VALUE: 24.5,
+      L3_HEADLINE: 12.2,
+      L4_SPEC_LABEL: 11.2,
+      L4_SPEC_VALUE: 11.5,
+      L4_MIN_FLOOR: 11.0,
+      L5_CAPTION: 9.8,
+      L5_MIN_FLOOR: 9.5,
+    },
+    themePatch: {
+      editorialEdition: 'heritage_comfort',
+      ink: '18202C',
+      ink2: '222D3D',
+      ink3: '2D3B4E',
+      slate: '334155',
+      body: '1E293B',
+      mute: '3F4B5B',
+      mute2: '475569',
+      line: 'B8AFA0',
+      line2: 'DDD5C7',
+      bg: 'FAF7F0',
+      tint: 'F2ECE1',
+      accent: '6B4415',
+      accentD: '54340E',
+      accentL: 'E8DEC8',
+      accentT: 'F5EFE2',
+      accentSoft: 'C8B89A',
+      green: '1B4D3E',
+      greenL: 'E2EFEA',
+      red: '8B2626',
+      redL: 'F8E6E6',
+      amber: '6E470B',
+      amberL: 'F6ECD9',
+      blue: '1E3A5F',
+      blueL: 'E4ECF5',
+      violet: '4C336E',
+      violetL: 'EDE6F5',
+      darkCard: '18202C',
+      darkBlock: '222D3D',
+      darkBorder: '3D4B5E',
+      darkBody: 'FAF7F0',
+      darkMute: 'CBD5E1',
+      darkFaint: 'CBD5E1',
+      darkAccentBg: '3B2A14',
+      darkAccentBorder: 'B89158',
+      darkAccentText: 'F5EFE2',
+      titleFont: '바탕',
+      bodyFont: '맑은 고딕',
+      coverStyle: 'institutional_masses',
+      layoutStyle: 'executive',
+    },
+  },
+
+  editorial_monograph: {
+    id: 'editorial_monograph',
+    label: '아키텍처 매거진',
+    englishSubLabel: 'Editorial Monograph',
+    brokerGuidance: '코너 상가·리테일 플래그십·부티크·문화복합 자산 추천 (웜 스톤 지면 · 인덱스 레일 · 비주얼 화보형)',
+    badgeSummary: '매거진 레일 · 세리프+고딕',
+    isDarkCanvas: false,
+    marginX: 0.68,
+    surfaceHex: 'FAF9F5',
+    tableHeaderBg: '292724',
+    tableHeaderFg: 'F6F4EF',
+    tableEvenRowBg: 'FAF9F5',
+    tableOddRowBg: 'EFECE4',
+    headerGrammar: 'magazine_masthead',
+    summaryTopology: 'rail_pullquote_split',
+    tableGrammar: 'editorial_ruled',
+    scale: {
+      L1_TITLE: 23.0,
+      L2_SUBHEAD: 12.0,
+      L3_KPI_VALUE: 22.0,
+      L3_HEADLINE: 11.8,
+      L4_SPEC_LABEL: 10.0,
+      L4_SPEC_VALUE: 10.6,
+      L4_MIN_FLOOR: 9.5,
+      L5_CAPTION: 8.8,
+      L5_MIN_FLOOR: 8.5,
+    },
+    themePatch: {
+      editorialEdition: 'editorial_monograph',
+      ink: '171614',
+      ink2: '292724',
+      ink3: '3D3A36',
+      slate: '4A453E',
+      body: '262421',
+      mute: '57524A',
+      mute2: '57524A',
+      line: 'CFC8BA',
+      line2: 'E2DDD2',
+      bg: 'F6F4EF',
+      tint: 'EBE7DD',
+      accent: '8C2D19',
+      accentD: '6E2111',
+      accentL: 'F2DBD5',
+      accentT: 'F9EFEA',
+      accentSoft: 'DFB8AE',
+      green: '2D5A43',
+      greenL: 'E3EFE8',
+      red: '8C2D19',
+      redL: 'F7E4DF',
+      amber: '8A5A19',
+      amberL: 'F6ECDC',
+      blue: '2C4C66',
+      blueL: 'E4ECF2',
+      violet: '5C3D6E',
+      violetL: 'EFE6F4',
+      darkCard: '1C1A17',
+      darkBlock: '292724',
+      darkBorder: '4A453E',
+      darkBody: 'F6F4EF',
+      darkMute: 'CBC4B8',
+      darkFaint: 'CBC4B8',
+      darkAccentBg: '4A1D13',
+      darkAccentBorder: 'B85D43',
+      darkAccentText: 'F9EFEA',
+      titleFont: '바탕',
+      bodyFont: '맑은 고딕',
+      coverStyle: 'split',
+      layoutStyle: 'open_frame',
+    },
+  },
+
+  sovereign_dark_prestige: {
+    id: 'sovereign_dark_prestige',
+    label: '소버린 다크 프라이빗',
+    englishSubLabel: 'Sovereign Dark Bento',
+    brokerGuidance: '회의실 대형 TV·아이패드 디지털 피칭 및 프라임 오피스·클럽딜 VVIP 브리핑 (옵시디언 다크 벤토)',
+    badgeSummary: '다크 옵시디언 · 벤토 대시보드',
+    isDarkCanvas: true,
+    marginX: 0.62,
+    surfaceHex: '131C31',
+    tableHeaderBg: '1E2D4A',
+    tableHeaderFg: 'F8FAFC',
+    tableEvenRowBg: '131C31',
+    tableOddRowBg: '18243E',
+    headerGrammar: 'dark_bento_header',
+    summaryTopology: 'dark_bento_asymmetric',
+    tableGrammar: 'dark_terminal_zebra',
+    scale: {
+      L1_TITLE: 22.5,
+      L2_SUBHEAD: 12.0,
+      L3_KPI_VALUE: 24.0,
+      L3_HEADLINE: 11.5,
+      L4_SPEC_LABEL: 10.0,
+      L4_SPEC_VALUE: 10.5,
+      L4_MIN_FLOOR: 9.5,
+      L5_CAPTION: 8.8,
+      L5_MIN_FLOOR: 8.5,
+    },
+    themePatch: {
+      editorialEdition: 'sovereign_dark_prestige',
+      ink: 'F8FAFC',
+      ink2: 'E2E8F0',
+      ink3: 'CBD5E1',
+      slate: 'CBD5E1',
+      body: 'E2E8F0',
+      mute: '94A3B8',
+      mute2: '94A3B8',
+      line: '263554',
+      line2: '1E293B',
+      bg: '0B1120',
+      tint: '131C31',
+      accent: 'D4AF37',
+      accentD: 'EAB308',
+      accentL: '3B3216',
+      accentT: '1A243B',
+      accentSoft: '5C4B1E',
+      green: '34D399',
+      greenL: '102C26',
+      red: 'F87171',
+      redL: '31181E',
+      amber: 'FBBF24',
+      amberL: '2F2412',
+      blue: '60A5FA',
+      blueL: '152642',
+      violet: 'A78BFA',
+      violetL: '251D3D',
+      darkCard: '131C31',
+      darkBlock: '18243E',
+      darkBorder: '2B3D63',
+      darkBody: 'E2E8F0',
+      darkMute: '94A3B8',
+      darkFaint: '94A3B8',
+      darkAccentBg: '262012',
+      darkAccentBorder: 'D4AF37',
+      darkAccentText: 'FDE68A',
+      titleFont: '맑은 고딕',
+      bodyFont: '맑은 고딕',
+      coverStyle: 'hero_dark',
+      layoutStyle: 'modern',
+    },
+  },
+
+  deal_sheet_compact: {
+    id: 'deal_sheet_compact',
+    label: '투자심의 팩트시트',
+    englishSubLabel: 'IC Deal-Sheet Compact',
+    brokerGuidance: '사옥 매입 법인 재무팀·자산운용사·금융권 투자심의위원회(IC) 보고 최적화 (상단 딜 리본 · 고밀도 원장)',
+    badgeSummary: '상단 딜 리본 · 고밀도 심의표',
+    isDarkCanvas: false,
+    marginX: 0.52,
+    surfaceHex: 'F8FAFC',
+    tableHeaderBg: '0F2942',
+    tableHeaderFg: 'FFFFFF',
+    tableEvenRowBg: 'FFFFFF',
+    tableOddRowBg: 'F1F5F9',
+    headerGrammar: 'ic_deal_ribbon',
+    summaryTopology: 'compact_1x6_matrix',
+    tableGrammar: 'ic_navy_financial',
+    scale: {
+      L1_TITLE: 21.0,
+      L2_SUBHEAD: 11.5,
+      L3_KPI_VALUE: 18.5,
+      L3_HEADLINE: 11.0,
+      L4_SPEC_LABEL: 9.8,
+      L4_SPEC_VALUE: 10.2,
+      L4_MIN_FLOOR: 9.5,
+      L5_CAPTION: 8.5,
+      L5_MIN_FLOOR: 8.0,
+    },
+    themePatch: {
+      editorialEdition: 'deal_sheet_compact',
+      ink: '0F2942',
+      ink2: '1E3A5F',
+      ink3: '334E68',
+      slate: '334155',
+      body: '1E293B',
+      mute: '475569',
+      mute2: '475569',
+      line: 'CBD5E1',
+      line2: 'E2E8F0',
+      bg: 'FFFFFF',
+      tint: 'F1F5F9',
+      accent: '0F4C81',
+      accentD: '0A365C',
+      accentL: 'DBEAFE',
+      accentT: 'F0F6FC',
+      accentSoft: '93C5FD',
+      green: '0F766E',
+      greenL: 'E6FFFA',
+      red: 'B91C1C',
+      redL: 'FEF2F2',
+      amber: 'B45309',
+      amberL: 'FFFBEB',
+      blue: '0F4C81',
+      blueL: 'EFF6FF',
+      violet: '4338CA',
+      violetL: 'EEF2FF',
+      darkCard: '0F2942',
+      darkBlock: '163554',
+      darkBorder: '2B4C7E',
+      darkBody: 'F1F5F9',
+      darkMute: 'CBD5E1',
+      darkFaint: 'CBD5E1',
+      darkAccentBg: '0A365C',
+      darkAccentBorder: '38BDF8',
+      darkAccentText: 'E0F2FE',
+      titleFont: '맑은 고딕',
+      bodyFont: '맑은 고딕',
+      coverStyle: 'corporate_card',
+      layoutStyle: 'classic',
+    },
+  },
+};
+
+export function isEditorialEditionId(value: unknown): value is EditorialEditionId {
+  return (
+    typeof value === 'string' &&
+    (EDITORIAL_EDITION_IDS as readonly string[]).includes(value)
+  );
+}
+
+export function resolveEditorialEditionId(value: unknown): EditorialEditionId {
+  return isEditorialEditionId(value) ? value : 'institutional_standard';
+}
+
+export function getEditorialEditionSpec(value?: unknown): EditorialEditionSpec {
+  return EDITORIAL_EDITION_SPECS[resolveEditorialEditionId(value)];
+}
+
+export function applyEditorialEdition(
+  base: PptxThemeTokens,
+  editionInput: unknown,
+): PptxThemeTokens {
+  const editionId = resolveEditorialEditionId(editionInput);
+  if (editionId === 'institutional_standard') {
+    return {
+      ...base,
+      editorialEdition: 'institutional_standard',
+    };
+  }
+  const spec = EDITORIAL_EDITION_SPECS[editionId];
+  return {
+    ...base,
+    ...spec.themePatch,
+    presetId: base.presetId,
+    presetName: `${base.presetName} · ${spec.label}`,
+    companyName: base.companyName,
+    companyTagline: base.companyTagline,
+    logoUrl: base.logoUrl,
+    editorialEdition: editionId,
+  };
 }

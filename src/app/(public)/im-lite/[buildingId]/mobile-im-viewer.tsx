@@ -22,6 +22,10 @@ import {
   sumLeasedRentRoll,
 } from "@/domain/building/mobile-im/lease-vacancy";
 import { buildYieldSetFromBody } from "@/domain/building/mobile-im/yield-set";
+import {
+  LOCATION_SIGNAL_META,
+  resolveClientLocationSignals,
+} from "@/domain/building/mobile-im/broker-extras";
 import { FlatProfileCard } from "@/components/broker/flat-profile-card";
 import { HeroCard } from "./hero-card";
 import { DCFHeatmap } from "./dcf-heatmap";
@@ -2144,6 +2148,72 @@ export function MobileIMViewer({
               </div>
             )}
           </div>
+          {(() => {
+            const prebuiltGrades = Array.isArray(
+              initialDoc?.pptx_sections?.location?.right?.locationGrades
+            )
+              ? initialDoc.pptx_sections.location.right.locationGrades
+              : null;
+            const viewerSignals =
+              prebuiltGrades && prebuiltGrades.length === 4
+                ? prebuiltGrades.map((g: any) => ({
+                    key: String(g.key || ""),
+                    label: String(g.label || ""),
+                    grade: (g.grade || "양호") as keyof typeof LOCATION_SIGNAL_META,
+                    dots:
+                      LOCATION_SIGNAL_META[
+                        (g.grade || "양호") as keyof typeof LOCATION_SIGNAL_META
+                      ]?.dots || "●●●○",
+                    basis: String(g.basis || ""),
+                  }))
+                : resolveClientLocationSignals(
+                    initialDoc?.broker_extras?.location_grades ?? null,
+                    canonicalDisplayAddress
+                  ).map((s) => ({ ...s, basis: "" }));
+            return (
+              <div
+                data-testid="mobile-im-location-signal-grid"
+                className="grid grid-cols-2 gap-2.5"
+              >
+                {viewerSignals.map((sig: any) => {
+                  const meta =
+                    LOCATION_SIGNAL_META[
+                      sig.grade as keyof typeof LOCATION_SIGNAL_META
+                    ] || LOCATION_SIGNAL_META["양호"];
+                  return (
+                    <div
+                      key={sig.key || sig.label}
+                      style={{
+                        backgroundColor: meta.cardBg,
+                        borderColor: meta.cardBorder,
+                      }}
+                      className="rounded-lg border p-3 flex flex-col gap-1"
+                    >
+                      <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                        <span className="text-sm font-extrabold text-[#0F172A]">
+                          {sig.label}
+                        </span>
+                        <span
+                          style={{
+                            backgroundColor: meta.pillBg,
+                            color: meta.pillText,
+                          }}
+                          className="text-xs font-extrabold px-2 py-0.5 rounded-full whitespace-nowrap"
+                        >
+                          {sig.grade} {meta.dots}
+                        </span>
+                      </div>
+                      {sig.basis && (
+                        <span className="text-xs font-semibold text-[#334155]">
+                          {sig.basis}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })()}
           {Number.isFinite(Number(initialDoc?.coordinates?.lat)) &&
             Number.isFinite(Number(initialDoc?.coordinates?.lng)) &&
             Number(initialDoc?.coordinates?.lat) > 0 &&

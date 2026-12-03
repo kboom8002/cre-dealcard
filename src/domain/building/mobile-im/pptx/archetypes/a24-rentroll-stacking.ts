@@ -302,11 +302,21 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
     return { warnings, suppress: true };
   }
 
+  const editionId = L.getEditionId();
+  const edSpec = L.getEditionSpec();
+  const isComfort = editionId === 'heritage_comfort';
+  const isSwiss = editionId === 'swiss_minimal_modern';
+  const isDark = edSpec.isDarkCanvas;
+  const mx = L.getMarginX();
+  const cw = L.getContentW();
+  const layoutVariant = String(data.layoutVariant || '').trim();
+  const isTableFocus = layoutVariant === 'table_focus' || layoutVariant === 'A24_TABLE_FOCUS';
+
   const slide = light(input.pres);
   L.head(slide, input.slideNum, input.data.kicker || 'Rent Roll', input.data.title || '임대차 현황');
 
   if (stackingData.length === 0 && tableRows.length === 0) {
-    L.fallbackCard(slide, M, 1.62, CW, 4.80, {
+    L.fallbackCard(slide, mx, 1.62, cw, 4.80, {
       badge: '임대차 확인 안내',
       badgeKind: 'brass',
       title: '임대차 계약 및 임대현황 확인 안내',
@@ -328,7 +338,7 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
   // ─── 공통 프레임 ───
   // 표와 스태킹 도식의 상단(헤더 행)·하단(합계 행)을 정렬한다.
   // Rule 65: 스태킹 플랜 ≤ 2.2", 렌트롤 표 ≥ 9.0"
-  const topY = 1.80;
+  const topY = isTableFocus ? 2.22 : 1.80;
   // 중개인 입력 '매입 후 전략' (broker-extras-slides.applyBrokerRentRollPlan) — 있으면 하단에 박스 영역을 예약
   const brokerPlan: string[] = Array.isArray(data.brokerPostAcquisitionPlan)
     ? data.brokerPostAcquisitionPlan.map((s: any) => String(s ?? '').trim()).filter(Boolean).slice(0, 4)
@@ -336,15 +346,15 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
   const planBoxH = brokerPlan.length > 0 ? 0.34 + brokerPlan.length * 0.22 + 0.08 : 0;
   // v1.5 §9.1 각주: body.rentroll_checks 의 계산된 사실(V06·V07~V09)만 8pt 한 줄 — 있을 때만 하단 영역(SAFE_BOTTOM 이내)을 예약
   const factsNote = typeof data.rentrollFactsNote === 'string' ? data.rentrollFactsNote.trim() : '';
-  const factsH = factsNote ? 0.20 : 0;
+  const factsH = factsNote ? (isComfort ? 0.24 : 0.20) : 0;
   const bottomLimit = 6.62 - factsH - (planBoxH > 0 ? planBoxH + 0.10 : 0); // SAFE_BOTTOM(6.75) 이내
-  var spX = M;
-  const hideStackingPlan = Boolean(data.hideStackingPlan);
+  var spX = mx;
+  const hideStackingPlan = Boolean(data.hideStackingPlan) || isTableFocus || isComfort;
   const spW = hideStackingPlan ? 0 : 2.20;
   const gap = hideStackingPlan ? 0 : 0.25;
-  const tbX = hideStackingPlan ? M : M + spW + gap;
-  const tbW = hideStackingPlan ? CW : CW - spW - gap; // ≈ 9.64" (전폭 모드 시 12.093")
-  var spX = M;
+  const tbX = hideStackingPlan ? mx : mx + spW + gap;
+  const tbW = hideStackingPlan ? cw : cw - spW - gap; // ≈ 9.64" (전폭 모드 시 cw)
+  var spX = mx;
 
   // binder(rent-roll-table-builder / core-binders)가 만든 R2 10열(+선택 비고 11열) 표인지 — 단위(㎡|평·만원)가 확정된 표
   // 면적 머리글은 '임대면적(㎡)'|'임대면적(평)' — stem 접두어로 비교 (완전 일치 금지)
@@ -455,14 +465,50 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
   // to stay balanced (<30% bottom blank) while keeping >=10-row decks bit-for-bit identical.
   const maxRowH = totalRenderRows <= 9 ? 0.45 : 0.36;
   const rowH = hasTable ? Math.max(0.22, Math.min(maxRowH, tableBudgetH / totalRenderRows)) : 0.32;
-  const bodyFontSize = hideStackingPlan
-    ? (rowH >= 0.34 ? 10.5 : rowH >= 0.28 ? 9.5 : rowH >= 0.24 ? 8.5 : 8)
-    : (rowH >= 0.32 ? 8.5 : rowH >= 0.28 ? 8 : rowH >= 0.25 ? 7.5 : 7);
-  const headerFontSize = hideStackingPlan
-    ? (rowH >= 0.30 ? 10.5 : bodyFontSize + 0.5)
-    : (rowH >= 0.30 ? 9 : bodyFontSize + 0.5);
+  const bodyFontSize = isComfort
+    ? (rowH >= 0.34 ? 11.0 : 10.2)
+    : hideStackingPlan
+      ? (rowH >= 0.34 ? 10.5 : rowH >= 0.28 ? 9.5 : rowH >= 0.24 ? 8.5 : 8)
+      : (rowH >= 0.32 ? 8.5 : rowH >= 0.28 ? 8 : rowH >= 0.25 ? 7.5 : 7);
+  const headerFontSize = isComfort
+    ? 11.0
+    : hideStackingPlan
+      ? (rowH >= 0.30 ? 10.5 : bodyFontSize + 0.5)
+      : (rowH >= 0.30 ? 9 : bodyFontSize + 0.5);
+  const minCellPt = isComfort ? 9.6 : rowH >= 0.32 ? 8.0 : 7.0;
   const summaryInDisplay = hasTable && isSummaryRowOf(displayRows[displayRows.length - 1]);
   const bodyRowCount = displayRows.length - (summaryInDisplay ? 1 : 0);
+
+  if (isTableFocus && hasTable) {
+    // A24_TABLE_FOCUS: 전폭 상세 렌트롤 테이블 상단에 임대차 핵심 요약 배너 배치
+    const summaryRowRef = displayRows.find((r: any) => isSummaryRowOf(r));
+    const totalRoomsLabel = summaryRowRef?.[1] ? String(summaryRowRef[1]) : `${bodyRowCount}개 호실`;
+    const depSumLabel = summaryRowRef?.[5] && summaryRowRef[5] !== '-' ? `${summaryRowRef[5]}만원` : '-';
+    const rentSumLabel = summaryRowRef?.[6] && summaryRowRef[6] !== '-' ? `${summaryRowRef[6]}만원` : '-';
+    const stripCells = [
+      { label: '집계 호실', value: totalRoomsLabel },
+      { label: '보증금 합계', value: depSumLabel },
+      { label: '월 임대료 합계', value: rentSumLabel },
+    ];
+    const cellGap = 0.16;
+    const cellW = (cw - cellGap * 2) / 3;
+    stripCells.forEach((sc, idx) => {
+      const cx = mx + idx * (cellW + cellGap);
+      slide.addShape('rect', {
+        x: cx, y: 1.44, w: cellW, h: 0.44,
+        fill: { color: isDark ? edSpec.surfaceHex : C.tint },
+        line: { color: C.line, width: 0.65 },
+      });
+      slide.addText(sc.label, {
+        x: cx + 0.14, y: 1.44, w: cellW * 0.44, h: 0.44,
+        fontFace: KR, fontSize: isComfort ? 10.0 : 9.2, bold: true, color: C.mute, valign: 'middle', margin: 0,
+      });
+      slide.addText(sc.value, {
+        x: cx + cellW * 0.44, y: 1.44, w: cellW * 0.52, h: 0.44,
+        fontFace: KR, fontSize: isComfort ? 11.2 : 10.5, bold: true, color: C.ink, align: 'right', valign: 'middle', margin: 0,
+      });
+    });
+  }
 
   // --- Left Panel: Stacking Plan ---
   // R8: 스태킹 도식 바 내부에는 임차인 상호나 면적 수치 대신 정규화된 건물용도 카테고리(근린생활/업무/교육 등)만 표시
@@ -603,22 +649,24 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
     const barsTop = bodyTop + spPad;
 
     // 헤더 띠 (표 헤더 행과 동일 높이·색) — 단위 명시
+    const spHeaderBg = isDark ? edSpec.tableHeaderBg : isSwiss ? C.bg : C.ink;
+    const spHeaderFg = isDark ? edSpec.tableHeaderFg : isSwiss ? C.ink : C.bg;
     slide.addShape('rect', {
       x: spX, y: topY, w: spW, h: bandH,
-      fill: { color: C.ink }, line: { color: C.ink, width: 0.5 },
+      fill: { color: spHeaderBg }, line: { color: isSwiss ? C.line : spHeaderBg, width: 0.6 },
     });
     const stripTitle = stackingStripTitle(areaUnit);
-    const stripMaxPt = bandH < 0.26 ? Math.min(headerFontSize, 7.5) : headerFontSize;
+    const stripMaxPt = bandH < 0.26 ? Math.min(headerFontSize, 8.0) : headerFontSize;
     slide.addText(stripTitle, {
       x: spX, y: topY, w: spW, h: bandH,
-      fontSize: fitSingleLine(stripTitle, spW * 0.80, stripMaxPt, 6.5, true).fontSize,
-      bold: true, color: C.bg, align: 'center', valign: 'middle', fontFace: KR, margin: 0, wrap: false,
+      fontSize: fitSingleLine(stripTitle, spW * 0.84, stripMaxPt, rowH >= 0.30 ? 8.0 : 6.5, true).fontSize,
+      bold: true, color: spHeaderFg, align: 'center', valign: 'middle', fontFace: KR, margin: 0, wrap: false,
     });
 
     // 스태킹 본문 패널 배경·테두리 — 상하 여백과 시각적 경계 제공
     slide.addShape('rect', {
       x: spX, y: bodyTop, w: spW, h: panelBodyH,
-      fill: { color: 'FAFBFD' }, line: { color: C.line, width: 0.5 },
+      fill: { color: isDark ? edSpec.surfaceHex : isSwiss ? C.bg : 'FAFBFD' }, line: { color: C.line, width: 0.55 },
     });
 
     // R8: 건물용도 카테고리 색상 및 범례 수집
@@ -655,7 +703,7 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
     const barGap = hPerFloor >= 0.36 ? 0.045 : 0.035;
     const barH = Math.max(0.10, hPerFloor - barGap * 2);
     const labelBasePt = Math.min(hPerFloor >= 0.40 ? 8.5 : hPerFloor >= 0.30 ? 8 : 7.5, (barH * 72) / 1.15);
-    const labelMinPt = Math.min(STACK_MIN_PT, labelBasePt);
+    const labelMinPt = Math.min(hPerFloor >= 0.30 ? 8.0 : STACK_MIN_PT, labelBasePt);
 
     groups.forEach((group, idx) => {
       const rowY = barsTop + bodyH - (idx + 1) * hPerFloor;
@@ -743,8 +791,8 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
         line: { color: '94A3B8', width: 1.25, dashType: 'dash' as const },
       });
       slide.addText('GL', {
-        x: spX + spW + 0.03, y: groundY - 0.08, w: 0.20, h: 0.16,
-        fontSize: 6.5, color: '64748B', fontFace: KR, align: 'left', valign: 'middle', bold: true, margin: 0, wrap: false,
+        x: spX + spW + 0.02, y: groundY - 0.09, w: 0.22, h: 0.18,
+        fontSize: 8.0, color: isDark ? C.mute : '64748B', fontFace: KR, align: 'left', valign: 'middle', bold: true, margin: 0, wrap: false,
       });
     }
 
@@ -753,11 +801,11 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
     const legendY = bodyTop + panelBodyH + legendGap;
     const legendH = Math.max(0.20, bandH - legendGap);
     type LegendItem = { label: string; fill: string; border: string; text: string; vacant?: boolean };
-    const legendPt = bandH < 0.26 ? 6.5 : 7;
+    const legendPt = bandH < 0.26 ? 7.5 : 8.0;
     const legendItems: LegendItem[] = [
       ...usedCategories.map((cat) => {
         const pal = STACKING_USE_PALETTE[cat] || STACKING_USE_PALETTE['근린생활'];
-        return { label: cat, fill: pal.fill, border: pal.border, text: pal.text, vacant: false };
+        return { label: cat, fill: pal.fill, border: pal.border, text: isDark ? C.body : pal.text, vacant: false };
       }),
       ...(hasVacant
         ? [
@@ -765,7 +813,7 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
               label: '공실',
               fill: STACKING_USE_PALETTE['공실'].fill,
               border: STACKING_USE_PALETTE['공실'].border,
-              text: STACKING_USE_PALETTE['공실'].text,
+              text: isDark ? 'FCA5A5' : STACKING_USE_PALETTE['공실'].text,
               vacant: true,
             },
           ]
@@ -836,11 +884,40 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
     const usable = (w: number) => Math.max(0.1, (w - hPadIn) * (rowH < 0.26 ? 0.84 : 0.94));
 
     // Header
+    const tblHeaderFill = isSwiss
+      ? C.bg
+      : editionId === 'institutional_standard'
+        ? C.ink
+        : edSpec.tableHeaderBg;
+    const tblHeaderFg = isSwiss
+      ? C.ink
+      : editionId === 'institutional_standard'
+        ? C.bg
+        : edSpec.tableHeaderFg;
+    const noSideBorder = { type: 'none' as const, pt: 0, color: C.bg };
     tableData.push(HEADERS.map((h, cIdx) => {
-      const fitted = fitSingleLine(h, usable(colW[cIdx] ?? 0.8), headerFontSize, 7, true);
+      const fitted = fitSingleLine(h, usable(colW[cIdx] ?? 0.8), headerFontSize, minCellPt, true);
       return {
         text: fitted.text,
-        options: { fill: C.ink, color: C.bg, fontSize: fitted.fontSize, bold: true, align: 'center', margin: cellMargin }
+        options: {
+          fill: tblHeaderFill,
+          color: tblHeaderFg,
+          fontSize: fitted.fontSize,
+          bold: true,
+          align: 'center',
+          fontFace: KR,
+          margin: cellMargin,
+          ...(isSwiss
+            ? {
+                border: [
+                  { type: 'solid' as const, color: C.ink, pt: 1.0 },
+                  noSideBorder,
+                  { type: 'solid' as const, color: C.ink, pt: 1.0 },
+                  noSideBorder,
+                ],
+              }
+            : {}),
+        }
       };
     }));
 
@@ -851,8 +928,18 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
       const isVacant = !isSummary && row.slice(0, 3).some((c: any) => String(c || '').includes('공실'));
       const isSelfUse = row.some((c: any) => /자가|자가사용/.test(String(c || '')));
 
-      const fill = isSummary ? C.tint : (isVacant ? 'FBEFE8' : (isSelfUse ? C.tint : (i % 2 === 0 ? C.bg : 'F3F6F7')));
-      const color = isVacant ? 'B05A2E' : (isSummary ? C.ink : (isSelfUse ? C.slate : '2B2B2B'));
+      const fill = isDark
+        ? (isSummary ? '1E2D4A' : isVacant ? '2C1A1D' : isSelfUse ? '18243E' : i % 2 === 0 ? edSpec.tableOddRowBg : edSpec.tableEvenRowBg)
+        : isSwiss
+          ? (isSummary ? C.tint : isVacant ? 'FBEFE8' : C.bg)
+          : isComfort
+            ? (isSummary ? C.tint : isVacant ? 'FBEFE8' : i % 2 === 0 ? edSpec.surfaceHex : edSpec.tableEvenRowBg)
+            : (isSummary ? C.tint : (isVacant ? 'FBEFE8' : (isSelfUse ? C.tint : (i % 2 === 0 ? C.bg : 'F3F6F7'))));
+      const color = isDark
+        ? (isVacant ? 'FCA5A5' : isSummary ? C.brass : isSelfUse ? C.slate : C.body)
+        : isComfort
+          ? (isVacant ? C.red : C.ink)
+          : (isVacant ? 'B05A2E' : (isSummary ? C.ink : (isSelfUse ? C.slate : '2B2B2B')));
       const bold = isSummary || isVacant;
 
       let matchedBaseline: string[] | undefined;
@@ -867,11 +954,11 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
       }
 
       const mappedRow = cellTexts[i].map((text, cIdx) => {
-        let fitted = fitSingleLine(text, usable(colW[cIdx] ?? 0.8), bodyFontSize, Math.min(7, bodyFontSize), bold);
+        let fitted = fitSingleLine(text, usable(colW[cIdx] ?? 0.8), bodyFontSize, Math.min(minCellPt, bodyFontSize), bold);
         const isTextCol = ['임차인', '용도', '업종', RENTROLL_NOTE_HEADER].includes(HEADERS[cIdx]);
         if (fitted.truncated && isTextCol && rowH >= 0.30) {
-          // D7: 한 줄로 안 들어가는 텍스트 열은 최대 2줄(≤7.5pt)로 전체 표기 — 말줄임은 최후 수단
-          for (let pt = Math.min(bodyFontSize, 7.5); pt >= 7 - 1e-6; pt -= 0.5) {
+          const wrapFloorPt = Math.max(minCellPt, 7);
+          for (let pt = Math.min(bodyFontSize, Math.max(minCellPt, 7.5)); pt >= wrapFloorPt - 1e-6; pt -= 0.5) {
             if (L.simulateTextWrap(text, usable(colW[cIdx] ?? 0.8), pt).lines.length <= 2) {
               fitted = { text, fontSize: pt, truncated: false };
               break;
@@ -892,21 +979,30 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
         return {
           text: fitted.text,
           options: {
-            fill: isDiff ? 'FDF8EC' : fill,
-            color: isDiff ? '8E6A20' : color,
+            fill: isDiff ? (isDark ? '292313' : 'FDF8EC') : fill,
+            color: isDiff ? (isDark ? 'FBBF24' : '8E6A20') : color,
             fontSize: fitted.fontSize,
             bold,
             ...(isDiff ? { italic: true } : {}),
-            ...(isSummary
+            ...(isSwiss
               ? {
                   border: [
-                    { type: 'solid' as const, color: C.ink, pt: 0.85 },
-                    { type: 'solid' as const, color: C.line, pt: 0.3 },
-                    { type: 'solid' as const, color: C.ink, pt: 0.6 },
-                    { type: 'solid' as const, color: C.line, pt: 0.3 },
+                    { type: 'solid' as const, color: isSummary ? C.ink : C.line, pt: isSummary ? 0.85 : 0.55 },
+                    noSideBorder,
+                    { type: 'solid' as const, color: isSummary ? C.ink : C.line, pt: isSummary ? 0.85 : 0.55 },
+                    noSideBorder,
                   ],
                 }
-              : {}),
+              : isSummary
+                ? {
+                    border: [
+                      { type: 'solid' as const, color: C.ink, pt: 0.85 },
+                      { type: 'solid' as const, color: C.line, pt: isComfort ? 0.75 : 0.5 },
+                      { type: 'solid' as const, color: C.ink, pt: 0.6 },
+                      { type: 'solid' as const, color: C.line, pt: isComfort ? 0.75 : 0.5 },
+                    ],
+                  }
+                : {}),
             align: isNumericRentRollHeader(HEADERS[cIdx]) ? 'right' : ((cIdx === 1 || HEADERS[cIdx] === RENTROLL_NOTE_HEADER) ? 'left' : 'center'),
             fontFace: KR,
             margin: cellMargin,
@@ -918,26 +1014,28 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
 
     slide.addTable(tableData, {
       x: tbX, y: topY, w: tbW, h: totalRenderRows * rowH, colW,
-      border: { type: 'solid', color: C.line, pt: 0.3 },
+      ...(isSwiss ? {} : { border: { type: 'solid', color: C.line, pt: isComfort ? 0.75 : 0.5 } }),
       rowH,
       valign: 'middle',
       autoPage: false,
     });
 
     // 단위 표기 (binder가 ㎡·만원으로 확정한 R2 표일 때만) — 좌측 공통 비고 상자(0~62% 폭)와 겹치지 않도록 우측 36% 폭에만 배치
+    const captionFs = isComfort ? 9.6 : 8.5;
+    const captionMinFs = isComfort ? 9.6 : 8.0;
     if (isR2BinderTable) {
       slide.addText(rentRollUnitCaption(areaUnit), {
         x: tbX + tbW * 0.64, y: topY - 0.26, w: tbW * 0.36, h: 0.22,
-        fontSize: 8, color: '7A8794', align: 'right', valign: 'bottom', fontFace: KR, margin: 0,
+        fontSize: captionFs, color: C.mute, align: 'right', valign: 'bottom', fontFace: KR, margin: 0,
       });
     }
     // v1.5 §9.1 각주 — 계산된 사실(V06·V07~V09)만. 한 줄(축소 맞춤), SAFE_BOTTOM 이내
     if (factsNote) {
-      const factsW = CW;
-      const fitted = fitSingleLine(factsNote, factsW, 8, 6.5, false);
+      const factsW = cw;
+      const fitted = fitSingleLine(factsNote, factsW, captionFs, captionMinFs, false);
       slide.addText(fitted.text, {
-        x: M, y: 6.62 - factsH + 0.01, w: factsW, h: factsH - 0.02,
-        fontSize: fitted.fontSize, color: '7A8794', align: 'left', valign: 'middle', fontFace: KR, margin: 0, wrap: false,
+        x: mx, y: 6.62 - factsH + 0.01, w: factsW, h: factsH - 0.02,
+        fontSize: Math.max(captionMinFs, fitted.fontSize), color: C.mute, align: 'left', valign: 'middle', fontFace: KR, margin: 0, wrap: false, shrinkText: true,
       });
     }
     // 전 호실 공통 비고(binder 가 열에서 분리) — 단위 표기 줄 왼쪽에 1회만 표기
@@ -964,19 +1062,19 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
     const effectiveCommonNote = rawCommonNote || (hasAnyDiff ? '현행 대비 변경 항목은 이탤릭·음영으로 표기됩니다.' : '');
     if (effectiveCommonNote || occupancyCaption) {
       const noteText = effectiveCommonNote ? `비고(공통): ${effectiveCommonNote}` : occupancyCaption;
-      const fittedNote = fitSingleLine(noteText, tbW * 0.62, 8, 6.5, false);
+      const fittedNote = fitSingleLine(noteText, tbW * 0.62, captionFs, captionMinFs, false);
       slide.addText(fittedNote.text, {
         x: tbX, y: topY - 0.26, w: tbW * 0.62, h: 0.22,
-        fontSize: fittedNote.fontSize, color: hasAnyDiff ? '8E6A20' : '7A8794',
+        fontSize: Math.max(captionMinFs, fittedNote.fontSize), color: hasAnyDiff ? (isDark ? 'FBBF24' : '8E6A20') : C.mute,
         ...(hasAnyDiff ? { italic: true } : {}),
-        align: 'left', valign: 'bottom', fontFace: KR, margin: 0, wrap: false,
+        align: 'left', valign: 'bottom', fontFace: KR, margin: 0, wrap: false, shrinkText: true,
       });
     }
 
     if (truncated) {
       slide.addText(`(전체 ${totalCount - 1}건 중 ${maxRowsToFit - 1}건 표시)`, {
         x: tbX, y: topY + totalRenderRows * rowH + 0.03, w: tbW, h: 0.18,
-        fontSize: Math.max(bodyFontSize - 1, 7), color: '7A8794', align: 'right', fontFace: KR, margin: 0
+        fontSize: Math.max(bodyFontSize - 1, captionMinFs), color: C.mute, align: 'right', fontFace: KR, margin: 0
       });
     }
   }
@@ -986,7 +1084,7 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
       typeof data.brokerPostAcquisitionTitle === 'string' && data.brokerPostAcquisitionTitle.trim()
         ? data.brokerPostAcquisitionTitle.trim()
         : '매입 후 전략 · 중개인입력';
-    L.callout(slide, M, bottomLimit + 0.10, CW, planBoxH, 'brass', planTitle, brokerPlan.join('\n'));
+    L.callout(slide, mx, bottomLimit + 0.10, cw, planBoxH, 'brass', planTitle, brokerPlan.join('\n'));
   }
 
   if (input.watermarkText) L.watermark(slide, input.watermarkText, false);

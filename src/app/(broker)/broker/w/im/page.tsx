@@ -88,6 +88,7 @@ import {
 } from "./_components/ImEditorHeaderActions";
 import { ImWorkspaceModals } from "./_components/ImWorkspaceModals";
 import { useImServerHydration } from "./_hooks/useImServerHydration";
+import type { EditorialEditionId } from "@/domain/building/mobile-im/pptx/pptx-theme";
 
 export {
   isHeicLikeFile,
@@ -346,6 +347,8 @@ function ImWorkspaceInner() {
   }, [items, selectedId]);
 
   const [imTitle, setImTitle] = useState<string>(currentItem?.title || "");
+  const [selectedPptxEdition, setSelectedPptxEdition] =
+    useState<EditorialEditionId>("institutional_standard");
   const [address, setAddress] = useState<string>(currentItem?.address || "");
   const [askingPriceManwon, setAskingPriceManwon] = useState<number>(
     currentItem?.askingPriceManwon ?? 0
@@ -1909,7 +1912,11 @@ function ImWorkspaceInner() {
     if (isProvisioningSheet) return;
     const target = await ensureProvisionedImTarget("10면 슬라이드 편집");
     if (target) {
-      router.push("/broker/basic-im-studio/" + target.buildingId);
+      const editionQs =
+        selectedPptxEdition && selectedPptxEdition !== "institutional_standard"
+          ? `?edition=${encodeURIComponent(selectedPptxEdition)}`
+          : "";
+      router.push("/broker/basic-im-studio/" + target.buildingId + editionQs);
     }
   };
 
@@ -1936,7 +1943,11 @@ function ImWorkspaceInner() {
       const docQs = docId
         ? `&doc=${encodeURIComponent(docId)}&doc_id=${encodeURIComponent(docId)}`
         : "";
-      return `/api/public/im-lite/${encodeURIComponent(bId)}/pptx?direct=1${docQs}`;
+      const editionQs =
+        selectedPptxEdition && selectedPptxEdition !== "institutional_standard"
+          ? `&editorialEdition=${encodeURIComponent(selectedPptxEdition)}`
+          : "";
+      return `/api/public/im-lite/${encodeURIComponent(bId)}/pptx?direct=1${docQs}${editionQs}`;
     };
 
     setIsDownloadingPptx(true);
@@ -2690,6 +2701,8 @@ function ImWorkspaceInner() {
       gfaSqm={gfaSqm}
       totalRentManwon={totalRentManwon}
       brokerageName={brokerageName}
+      address={address}
+      locationGrades={brokerExtrasForm.locationGrades}
     />
   );
 
@@ -2869,6 +2882,15 @@ function ImWorkspaceInner() {
               setBrokerExtrasForm(nextForm);
               syncCurrentItemPatch({ brokerExtrasForm: nextForm });
             }}
+            locationGrades={brokerExtrasForm.locationGrades}
+            onChangeLocationGrades={(nextLocationGrades) => {
+              const nextForm = {
+                ...brokerExtrasForm,
+                locationGrades: nextLocationGrades,
+              };
+              setBrokerExtrasForm(nextForm);
+              syncCurrentItemPatch({ brokerExtrasForm: nextForm });
+            }}
             axiosHighlights={axiosHighlights}
             onChangeAxiosHighlights={(next) => {
               setAxiosHighlights(next);
@@ -2949,6 +2971,7 @@ function ImWorkspaceInner() {
             expectedRentManwon={expectedRentManwon}
             expectedYieldPct={expectedYieldPct}
             compRows={brokerExtrasForm.compRows || []}
+            locationGrades={brokerExtrasForm.locationGrades}
             lat={currentItem?.lat}
             lng={currentItem?.lng}
             parcels={parcels ?? currentItem?.parcels}
@@ -2979,6 +3002,8 @@ function ImWorkspaceInner() {
             isShareLinkCopied={isShareLinkCopied}
             previewLifecycle={previewLifecycle}
             generateButtonLabel={generateButtonLabel}
+            selectedEdition={selectedPptxEdition}
+            onChangeEdition={setSelectedPptxEdition}
             onQuickGenerate={handleQuickGenerate}
             onCopyShareLink={handleCopyImShareLink}
             onDownloadPptx={handleDownloadPptx}

@@ -8,6 +8,7 @@ import {
 import { resolveOrSynthesizeQuickImRecord } from '@/lib/im-lite/quick-generate-store';
 import { createServiceClient } from '@/lib/supabase/service';
 import type { ReleaseTier } from '@/domain/building/im-core/release-tier';
+import { isEditorialEditionId } from '@/domain/building/mobile-im/pptx/pptx-theme';
 
 export const maxDuration = 300;
 
@@ -27,6 +28,8 @@ export async function GET(
 
   const { id } = await params;
   const searchParams = req.nextUrl.searchParams;
+  const queryEditorialEdition =
+    searchParams.get('editorialEdition') || searchParams.get('edition') || undefined;
   const queryVisualPreset = searchParams.get('visualPreset') || searchParams.get('preset') || undefined;
   const queryBrandAccent = searchParams.get('brandAccent') || undefined;
   const queryCoverStyle = searchParams.get('coverStyle') || undefined;
@@ -199,6 +202,13 @@ export async function GET(
         closingOv.officeAddress || coverOv.officeAddress || broker?.office_address || '',
     };
 
+    const effectiveEditorialEdition = isEditorialEditionId(queryEditorialEdition)
+      ? queryEditorialEdition
+      : isEditorialEditionId(project.editorialEdition)
+        ? project.editorialEdition
+        : isEditorialEditionId(baseBody?._studioThemeOverrides?.editorialEdition)
+          ? baseBody._studioThemeOverrides.editorialEdition
+          : undefined;
     const effectiveVisualPreset = queryVisualPreset || project.visualPreset || 'credeal_basic';
     const effectiveBrandAccent = queryBrandAccent || project.brandAccent || undefined;
     const coverLayoutType = studioSlideTitles['cover']?.layoutType;
@@ -215,6 +225,7 @@ export async function GET(
       ...studioDocBody,
       ...studioSlideOverrides,
       preset: 'credeal_basic',
+      ...(effectiveEditorialEdition ? { editorialEdition: effectiveEditorialEdition } : {}),
       _studioSlideOverrides: studioSlideOverrides,
       _studioInitialOverrides: initialOverrides,
       _studioSlideTitles: studioSlideTitles,
@@ -222,6 +233,7 @@ export async function GET(
       _studioSlideOrder: studioSlideOrder,
       _studioHeaderFooter: effectiveHeaderFooter,
       _studioThemeOverrides: {
+        ...(effectiveEditorialEdition ? { editorialEdition: effectiveEditorialEdition } : {}),
         visualPreset: effectiveVisualPreset,
         brandAccent: effectiveBrandAccent,
         coverStyle: effectiveCoverStyle,
@@ -361,6 +373,7 @@ export async function GET(
     const result = await renderer.render({
       buildingId: project.dealId,
       preset: 'credeal_basic',
+      editorialEdition: effectiveEditorialEdition,
       visualPreset: effectiveVisualPreset,
       brandAccent: effectiveBrandAccent,
       logoUrl: effectiveHeaderFooter?.logoUrl || undefined,

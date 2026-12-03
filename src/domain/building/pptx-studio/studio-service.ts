@@ -11,6 +11,10 @@ import type { StudioStage } from './project/types';
 import type { HeaderFooterConfig } from '../mobile-im/pptx/header-footer';
 import { DEFAULT_HEADER_FOOTER } from '../mobile-im/pptx/header-footer';
 import { parseStationName, formatStationLabel } from '../mobile-im/pptx/binder/station-name';
+import {
+  isEditorialEditionId,
+  type EditorialEditionId,
+} from '../mobile-im/pptx/pptx-theme';
 
 const STUDIO_UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isStudioUuid = (val: unknown): val is string =>
@@ -67,6 +71,7 @@ export interface PptxProject {
   version: number;
   title: string;
   themeId: string;
+  editorialEdition?: EditorialEditionId;
   visualPreset?: string;
   brandAccent?: string;
   coverStyle?: 'institutional_masses' | 'split' | 'hero_dark' | 'corporate_card' | 'obsidian_glow';
@@ -626,6 +631,16 @@ export class PptxStudioService {
       };
     });
 
+    const savedThemeOverrides =
+      docBody?._studioThemeOverrides && typeof docBody._studioThemeOverrides === 'object'
+        ? (docBody._studioThemeOverrides as Record<string, unknown>)
+        : {};
+    const initialEdition = isEditorialEditionId(savedThemeOverrides.editorialEdition)
+      ? savedThemeOverrides.editorialEdition
+      : isEditorialEditionId(docBody?.editorialEdition)
+        ? docBody.editorialEdition
+        : undefined;
+
     const project: PptxProject = {
       id: projectId,
       dealId: buildingId,
@@ -634,6 +649,7 @@ export class PptxStudioService {
       version: 1,
       title,
       themeId: 'credeal_basic',
+      ...(initialEdition ? { editorialEdition: initialEdition } : {}),
       visualPreset: docBody?.preset || 'credeal_basic',
       coverStyle: 'institutional_masses',
       layoutStyle: 'classic',
@@ -930,6 +946,7 @@ export class PptxStudioService {
     projectId: string,
     themePatch: {
       themeId?: string;
+      editorialEdition?: EditorialEditionId;
       visualPreset?: string;
       brandAccent?: string;
       coverStyle?: PptxProject['coverStyle'];
@@ -948,6 +965,9 @@ export class PptxStudioService {
     }
 
     if (themePatch.themeId !== undefined) project.themeId = themePatch.themeId;
+    if (themePatch.editorialEdition !== undefined && isEditorialEditionId(themePatch.editorialEdition)) {
+      project.editorialEdition = themePatch.editorialEdition;
+    }
     if (themePatch.visualPreset !== undefined) project.visualPreset = themePatch.visualPreset;
     if (themePatch.brandAccent !== undefined) project.brandAccent = themePatch.brandAccent;
     if (themePatch.coverStyle !== undefined) project.coverStyle = themePatch.coverStyle;
@@ -1305,11 +1325,32 @@ export class PptxStudioService {
       }
 
       const studioOverridesByKey: Record<string, Record<string, unknown>> = {};
+      const studioSlideTitlesByKey: Record<string, { title?: string; kicker?: string; layoutType?: string }> = {};
+      const studioHiddenDataKeys: string[] = [];
+      const studioSlideOrder: string[] = [];
       for (const sl of project.slides || []) {
+        if (sl.dataKey) {
+          studioSlideOrder.push(sl.dataKey);
+          studioSlideTitlesByKey[sl.dataKey] = {
+            ...(sl.title ? { title: sl.title } : {}),
+            ...(sl.kicker ? { kicker: sl.kicker } : {}),
+            ...(sl.layoutType ? { layoutType: sl.layoutType } : {}),
+          };
+          if (sl.hidden) {
+            studioHiddenDataKeys.push(sl.dataKey);
+          }
+        }
         if (sl.dataKey && sl.slideOverrides && Object.keys(sl.slideOverrides).length > 0) {
           studioOverridesByKey[sl.dataKey] = { ...sl.slideOverrides };
         }
       }
+      const syncedThemeOverrides: Record<string, unknown> = {
+        ...(project.editorialEdition ? { editorialEdition: project.editorialEdition } : {}),
+        ...(project.visualPreset ? { visualPreset: project.visualPreset } : {}),
+        ...(project.brandAccent ? { brandAccent: project.brandAccent } : {}),
+        ...(project.coverStyle ? { coverStyle: project.coverStyle } : {}),
+        ...(project.layoutStyle ? { layoutStyle: project.layoutStyle } : {}),
+      };
       const coverOv = studioOverridesByKey.cover || {};
       const overviewOv = studioOverridesByKey.overview || {};
       const rrOv = studioOverridesByKey.rentroll || studioOverridesByKey.rentRoll || {};
@@ -1371,6 +1412,15 @@ export class PptxStudioService {
               ...(Array.isArray(rrOv.tenantData) && rrOv.tenantData.length > 0
                 ? { rentRoll: rrOv.tenantData, floor_leases: rrOv.tenantData }
                 : {}),
+              ...(Object.keys(syncedThemeOverrides).length > 0
+                ? { _studioThemeOverrides: syncedThemeOverrides }
+                : {}),
+              ...(project.editorialEdition ? { editorialEdition: project.editorialEdition } : {}),
+              _studioSlideTitles: studioSlideTitlesByKey,
+              _studioSlideOverrides: stripHeavyBase64ForDb(studioOverridesByKey),
+              _studioHiddenDataKeys: studioHiddenDataKeys,
+              _studioSlideOrder: studioSlideOrder,
+              ...(project.headerFooter ? { _studioHeaderFooter: project.headerFooter } : {}),
             };
             await supabase
               .from('document_objects')
@@ -1429,6 +1479,7 @@ export class PptxStudioService {
               version: project.version,
               title: project.title,
               themeId: project.themeId,
+              editorialEdition: project.editorialEdition,
               visualPreset: project.visualPreset,
               brandAccent: project.brandAccent,
               coverStyle: project.coverStyle,

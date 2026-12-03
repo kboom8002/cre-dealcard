@@ -73,9 +73,10 @@ function addTargetLabel(
     line: { color, width: 0 },
     rotate: above ? 180 : 0,
   });
+  const labelFs = L.getEditionId() === 'heritage_comfort' ? 9.8 : 9.5;
   slide.addText('본건', {
     x, y, w, h,
-    fontSize: 9.5, bold: true, color: 'FFFFFF', align: 'center', valign: 'middle', fontFace: KR, margin: 0,
+    fontSize: labelFs, bold: true, color: 'FFFFFF', align: 'center', valign: 'middle', fontFace: KR, margin: 0,
   });
 }
 
@@ -149,32 +150,39 @@ function addPoiLegend(
     cells.push({ kind: 'walk', text: `도보 ${meta.walkCircle.minutes}분 반경 (약 ${meta.walkCircle.radiusM}m)` });
   }
   if (cells.length === 0) return;
+  const isHeritage = L.getEditionId() === 'heritage_comfort';
+  const isDarkCanvas = L.isDarkCanvasEdition();
+  const minPoiFs = isHeritage ? 9.6 : 8.0;
+  const maxPoiFs = isHeritage ? 10.0 : 8.8;
   const cols = 2;
   const colW = w / cols;
-  const rowH = 0.21;
+  const rowH = isHeritage ? 0.24 : 0.21;
   cells.slice(0, 6).forEach((cell, i) => {
     const cx = x + (i % cols) * colW;
     const cy = y + Math.floor(i / cols) * rowH;
     if (cell.kind === 'poi') {
       slide.addShape('ellipse', {
-        x: cx, y: cy + 0.025, w: 0.17, h: 0.17,
+        x: cx, y: cy + 0.025, w: 0.19, h: 0.19,
         fill: { color: cell.fill },
         line: { color: 'FFFFFF', width: 0.75 },
       });
       slide.addText(String(cell.n), {
-        x: cx, y: cy + 0.025, w: 0.17, h: 0.17,
-        fontSize: 7.5, bold: true, color: 'FFFFFF', align: 'center', valign: 'middle', fontFace: KR, margin: 0,
+        x: cx, y: cy + 0.025, w: 0.19, h: 0.19,
+        fontSize: minPoiFs, bold: true, color: 'FFFFFF', align: 'center', valign: 'middle', fontFace: KR, margin: 0,
       });
     } else {
       slide.addText('╌', {
-        x: cx, y: cy, w: 0.17, h: rowH,
+        x: cx, y: cy, w: 0.19, h: rowH,
         fontSize: 10, bold: true, color: C.brass, align: 'center', valign: 'middle', fontFace: KR, margin: 0,
       });
     }
-    const poiFitted = fitSingleLine(cell.text, colW - 0.26, 8.5, 6.5, false);
-    slide.addText(poiFitted.text, {
-      x: cx + 0.22, y: cy, w: colW - 0.26, h: rowH,
-      fontSize: poiFitted.fontSize, color: '1E293B', valign: 'middle', fontFace: KR, margin: 0, wrap: false,
+    const poiFitted = fitSingleLine(cell.text, colW - 0.26, maxPoiFs, minPoiFs, false);
+    const cleanPoiText = poiFitted.text.replace(/…$/u, '');
+    slide.addText(cleanPoiText, {
+      x: cx + 0.23, y: cy, w: colW - 0.26, h: rowH,
+      fontSize: Math.max(minPoiFs, poiFitted.fontSize),
+      color: isDarkCanvas ? C.body : '1E293B',
+      valign: 'middle', fontFace: KR, margin: 0, wrap: false, shrinkText: true,
     });
   });
 }
@@ -186,9 +194,10 @@ function addMacroTransitLabels(
   slot: { x: number; y: number; w: number; h: number },
 ): void {
   if (!Array.isArray(labels) || labels.length === 0) return;
+  const minMacroFs = L.getEditionId() === 'heritage_comfort' ? 9.6 : 8.0;
   for (const lbl of labels) {
     if (!lbl?.text) continue;
-    const fs = lbl.fontSizePt || 7.5;
+    const fs = Math.max(minMacroFs, lbl.fontSizePt || minMacroFs);
     const minSingleLineW = (lbl.text.length * fs * 0.62) / 72 + 0.14;
     const w = Math.min(
       slot.w - 0.08,
@@ -211,13 +220,15 @@ function addMacroTransitLabels(
     const rawY = anchorY - h * 0.65;
     const y = Math.max(slot.y + 0.02, Math.min(slot.y + slot.h - h - 0.02, rawY));
 
+    const rawLblColor = String(lbl.color || 'FFFFFF').replace(/^#/, '').toUpperCase();
+    const safeMacroColor = rawLblColor === '64748B' ? '94A3B8' : rawLblColor;
     slide.addText(lbl.text, {
       x,
       y,
       w,
       h,
       fontSize: fs,
-      color: String(lbl.color || 'FFFFFF').replace(/^#/, ''),
+      color: safeMacroColor,
       bold: Boolean(lbl.bold),
       align: lbl.align || 'left',
       valign: 'middle',
@@ -231,12 +242,30 @@ function addMacroTransitLabels(
 export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeOutput> {
   const slide = L.light(input.pres);
   const warnings: string[] = [];
+  const editionId = L.getEditionId();
+  const edSpec = L.getEditionSpec();
+  const scale = L.getEditorialScale();
+  const mx = L.getMarginX();
+  const cw = L.getContentW();
+  const layoutVariant = String(input.data?.layoutVariant || '').trim();
+  const isTransitFocus = layoutVariant === 'transit_focus';
+
   L.head(slide, input.slideNum, input.data.kicker || 'SECTION', input.data.title || '제목');
 
-  const mapW = 5.60;
-  const gap = 0.40;
-  const textX = M + mapW + gap;
-  const textW = CW - mapW - gap;
+  const gap = editionId === 'deal_sheet_compact' ? 0.30 : 0.40;
+  const mapW =
+    editionId === 'institutional_standard'
+      ? (isTransitFocus ? 6.45 : 5.60)
+      : isTransitFocus
+        ? Math.round((cw - gap) * 0.56 * 1000) / 1000
+        : editionId === 'swiss_minimal_modern' || editionId === 'editorial_monograph'
+          ? 5.85
+          : editionId === 'deal_sheet_compact'
+            ? 5.30
+            : 5.60;
+  const textX = Math.round((mx + mapW + gap) * 1000) / 1000;
+  const textW = Math.round((cw - mapW - gap) * 1000) / 1000;
+  const mapX = mx;
 
   // ── 좌측: 지도 ──
   let poiLegendRendered = false;
@@ -263,12 +292,12 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
   if (brokerMapUrl) {
     const optBroker = await optimizeImageForPptx(brokerMapUrl, 1600, 85);
     if (optBroker) {
-      const slot = { x: M, y: MAP_Y, w: mapW, h: MAP_H };
-      slide.addShape('rect', { ...slot, fill: { color: 'F3F1EC' }, line: { color: 'E2DED3', width: 0.75 } });
+      const slot = { x: mapX, y: MAP_Y, w: mapW, h: MAP_H };
+      slide.addShape('rect', { ...slot, fill: { color: edSpec.isDarkCanvas ? '131C31' : 'F3F1EC' }, line: { color: C.line, width: 0.75 } });
       addImageFit(slide, optBroker.base64, slot, optBroker.width, optBroker.height, 'contain');
       slide.addText(String(input.data?.brokerMapCaption || '● 위치도 (중개인 제공)'), {
-        x: M, y: MAP_Y + MAP_H + 0.06, w: mapW, h: 0.22,
-        fontFace: KR, fontSize: 9, color: '5B6B73', margin: 0, valign: 'middle',
+        x: mapX, y: MAP_Y + MAP_H + 0.06, w: mapW, h: 0.24,
+        fontFace: KR, fontSize: editionId === 'heritage_comfort' ? 9.6 : 9, color: C.mute, margin: 0, valign: 'middle',
       });
       brokerMapDrawn = true;
     } else {
@@ -284,7 +313,7 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
       optimizedMacro?.base64 ||
       (/^(?:data:)?image\/(?:png|jpeg|jpg);base64,/i.test(macroTransitImg) ? macroTransitImg : null);
     if (safeMacroData) {
-      const slot = { x: M, y: MAP_Y, w: mapW, h: MAP_H };
+      const slot = { x: mapX, y: MAP_Y, w: mapW, h: MAP_H };
       slide.addImage({ data: safeMacroData, ...slot });
       let labelsToDraw = explicitMacroLabels;
       if (!labelsToDraw) {
@@ -305,12 +334,9 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
       }
     }
   } else if (input.data?.cadastralImage) {
-    // 0-2차: 지적도 이미지가 직접 전달된 경우 (V-World WMS)
-    // 슬롯 종횡비 중앙 크롭 + 네이티브 '본건' 라벨 (이미지 내 영문 TARGET 라벨 제거 — Rule 66)
-    await placeCadastralImage(slide, String(input.data.cadastralImage), { x: M, y: MAP_Y, w: mapW, h: MAP_H });
+    await placeCadastralImage(slide, String(input.data.cadastralImage), { x: mapX, y: MAP_Y, w: mapW, h: MAP_H });
   } else if (input.data.title?.includes('토지') || input.data.kicker?.includes('토지') || input.data.title?.includes('지적도')) {
-    // 지적도 슬라이드인데 V-World 이미지가 없는 경우 Fallback
-    L.fallbackCard(slide, M, MAP_Y, mapW, MAP_H, {
+    L.fallbackCard(slide, mapX, MAP_Y, mapW, MAP_H, {
       badge: '공적장부 열람 대상',
       badgeKind: 'brass',
       title: '지적 및 토지이용계획 열람 안내',
@@ -327,8 +353,6 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
   } else {
     let mapImg: { base64: string; overlayMeta?: LocationMapOverlayMeta } | null = null;
 
-    // 1차: 카카오 Static Map + POI 오버레이 (최우선 — 도보 반경/랜드마크 표시)
-    // 포스처/자산유형 맞춤 POI 3~5건 정밀 선별 (location-poi-selector, 실조회 후보만 사용)
     if (coords) {
       try {
         mapImg = await generateStaticMapPlaceholder(
@@ -345,12 +369,10 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
       }
     }
 
-    // 1.5차: POI 오버레이 실패 시 카카오 지도 URL 폴백
     if (!mapImg && mapImageUrl) {
       mapImg = await fetchKakaoMapImage(mapImageUrl, 1120, 840);
     }
 
-    // 2차: 고해상도(1600x1200, 266 DPI) 인메모리 Macro Transit Engine 벡터 다이어그램 자동 합성
     const targetAddress = input.data?.address || input.data?.resolved_address || areaOrAddress;
     const hasLocationSignal = Boolean(coords || (targetAddress && targetAddress !== '서울'));
     let autoTransitLabels: MacroTransitLabel[] | null = null;
@@ -377,10 +399,9 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
     }
 
     if (mapImg) {
-      const slot = { x: M, y: MAP_Y, w: mapW, h: MAP_H };
+      const slot = { x: mapX, y: MAP_Y, w: mapW, h: MAP_H };
       slide.addImage({ data: mapImg.base64, ...slot });
 
-      // [Rule 66 준수] 입지 지도 한글 오버레이 및 범례 (PptxGenJS 네이티브 셰이프로 서버리스 CJK 폰트 두부 원천 방지)
       const isLocationSlide = Boolean(
         input.data.title?.includes('입지') ||
         input.data.kicker?.includes('입지') ||
@@ -388,54 +409,51 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
         input.data.kicker?.includes('SECTION')
       );
       const overlayMeta = mapImg.overlayMeta;
+      const pinColor = edSpec.isDarkCanvas ? '1E293B' : C.ink;
       if (autoTransitLabels && autoTransitLabels.length > 0) {
         addMacroTransitLabels(slide, autoTransitLabels, slot);
       } else if (isLocationSlide && overlayMeta) {
-        // [Rule 66] 핀 위 네이티브 '본건' 라벨 (이미지 내 TARGET 텍스트 제거, 단일 표시)
-        const tx = M + overlayMeta.target.x * mapW;
+        const tx = mapX + overlayMeta.target.x * mapW;
         const ty = MAP_Y + overlayMeta.target.y * MAP_H;
         const topY = MAP_Y + overlayMeta.targetTopY * MAP_H;
-        addTargetLabel(slide, tx, topY, ty + 0.05, slot, C.ink);
-        // 지도 하단(지도 바깥) 번호 범례: 마커 번호 = 범례 번호, 명칭 + 도보 시간
-        addPoiLegend(slide, overlayMeta, M, MAP_Y + MAP_H + 0.06, mapW);
+        addTargetLabel(slide, tx, topY, ty + 0.05, slot, pinColor);
+        addPoiLegend(slide, overlayMeta, mapX, MAP_Y + MAP_H + 0.06, mapW);
         poiLegendRendered = overlayMeta.pois.length > 0;
       } else if (isLocationSlide) {
-        // 1. 좌측 하단 반투명 범례 카드 (도보 권역 및 대상지 안내)
+        const legFs = editionId === 'heritage_comfort' ? 9.6 : 8.5;
         slide.addShape('roundRect', {
-          x: M + 0.15, y: MAP_Y + MAP_H - 0.45, w: 3.50, h: 0.35,
+          x: mapX + 0.15, y: MAP_Y + MAP_H - 0.45, w: 3.65, h: 0.36,
           fill: { color: 'FFFFFF', transparency: 10 },
           line: { color: 'CBD5E1', width: 0.8 },
           rectRadius: 0.04
         });
         slide.addText([
-          { text: '★ ', options: { color: C.brass, fontSize: 9, bold: true } },
-          { text: '대상 자산(본건)   ', options: { color: '1E293B', fontSize: 8.5, bold: true } },
-          { text: '╌ ', options: { color: C.brass, fontSize: 10, bold: true } },
-          { text: '도보 5분 반경 (약 400m)', options: { color: '475569', fontSize: 8.5 } }
+          { text: '★ ', options: { color: 'B45309', fontSize: legFs, bold: true } },
+          { text: '대상 자산(본건)   ', options: { color: '1E293B', fontSize: legFs, bold: true } },
+          { text: '╌ ', options: { color: 'B45309', fontSize: legFs + 0.5, bold: true } },
+          { text: '도보 5분 반경 (약 400m)', options: { color: '475569', fontSize: legFs } }
         ], {
-          x: M + 0.20, y: MAP_Y + MAP_H - 0.43, w: 3.40, h: 0.30,
+          x: mapX + 0.20, y: MAP_Y + MAP_H - 0.43, w: 3.55, h: 0.32,
           fontFace: KR, valign: 'middle'
         });
 
-        // 2. 지도 중심부 핀 라벨 한글 뱃지 ('★ 본건')
-        const pinBadgeW = 0.90;
-        const pinBadgeH = 0.24;
-        const pinBadgeX = M + (mapW - pinBadgeW) / 2;
+        const pinBadgeW = 0.92;
+        const pinBadgeH = 0.25;
+        const pinBadgeX = mapX + (mapW - pinBadgeW) / 2;
         const pinBadgeY = MAP_Y + (MAP_H / 2) + 0.22;
         slide.addShape('roundRect', {
           x: pinBadgeX, y: pinBadgeY, w: pinBadgeW, h: pinBadgeH,
-          fill: { color: C.ink },
+          fill: { color: pinColor },
           line: { color: 'FFFFFF', width: 1 },
           rectRadius: 0.04
         });
         slide.addText('★ 본건', {
           x: pinBadgeX, y: pinBadgeY, w: pinBadgeW, h: pinBadgeH,
-          fontSize: 9, bold: true, color: 'FFFFFF', align: 'center', valign: 'middle', fontFace: KR
+          fontSize: editionId === 'heritage_comfort' ? 9.6 : 9, bold: true, color: 'FFFFFF', align: 'center', valign: 'middle', fontFace: KR
         });
       }
     } else {
-      // 지도 데이터 미제공 시 Macro Location Overview Fallback Card 렌더링 (슬라이드 드롭 방지)
-      L.fallbackCard(slide, M, MAP_Y, mapW, MAP_H, {
+      L.fallbackCard(slide, mapX, MAP_Y, mapW, MAP_H, {
         badge: '권역 입지 분석',
         badgeKind: 'info',
         title: '교통망 및 입지 인프라 실사 안내',
@@ -457,8 +475,8 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
     warnings.push('[BL-2] 지도 좌표와 이미지 URL 모두 없음');
   }
 
-  // ── 우측: 텍스트 데이터 ──
-  let y = 1.62;
+  // ── 우측: 텍스트 데이터 (상단 = 객관 실측 오픈보더 표, 하단 요약 = 4단계 시장·입지 시그널 단추 2×2) ──
+  let y = 1.50;
   const left = input.data.left || {};
   const right = input.data.right || {};
 
@@ -466,29 +484,30 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
   const cleanSub = subText ? stripMarkdown(subText).trim() : '';
   if (cleanSub && !/^입지\s*요약$/.test(cleanSub)) {
     L.sub(slide, textX, y, textW, cleanSub);
-    y += 0.35;
+    y += 0.34;
   }
 
-  // R2-G1 정제: 입지 4대 주관 등급 카드(도보 접근성/광역 접근성/상권 활성화/편의시설)는 제거하고 객관 입지 행 + 콜아웃에 집중
+  const locationGrades: Array<{ key?: string; label: string; grade: string; basis?: string }> =
+    Array.isArray(right.locationGrades) && right.locationGrades.length === 4 ? right.locationGrades : [];
+  const hasFourSignalButtons = locationGrades.length === 4;
+
   let rightRows = (right.rows ?? [])
     // 지도 번호 범례에 랜드마크가 표시되면 keySpots 파생 랜드마크 행은 제거 (Rule 4 비중복)
     .filter((r: any) => !(poiLegendRendered && Array.isArray(r) && POI_DERIVED_ROW_LABELS.has(String(r[0] ?? ''))))
-    .slice(0, 7);
+    .slice(0, hasFourSignalButtons ? 5 : 7);
   if (rightRows.length === 0 && input.data.content) {
     // 마크다운 콘텐츠에서 키-값 불릿을 동적 추출 (Rule 26: 특정 지역명 하드코딩 금지)
     const contentText = String(input.data.content);
     const autoRows: RowEntry[] = [];
-    // 패턴 1: "키워드: 설명" 형태 불릿
     const kvMatches = contentText.match(/(?:^|\n)\s*[-•*]\s*(.+?)[:：]\s*(.+)/g);
     if (kvMatches) {
-      for (const m of kvMatches.slice(0, 7)) {
+      for (const m of kvMatches.slice(0, hasFourSignalButtons ? 5 : 7)) {
         const parts = m.replace(/^\s*[-•*]\s*/, '').split(/[:：]\s*/);
         if (parts.length >= 2 && parts[0].length <= 20 && parts[1].length >= 5) {
           autoRows.push([parts[0].trim(), parts[1].trim().substring(0, 60)]);
         }
       }
     }
-    // 패턴 2: 키-값이 없으면 짧은 문장에서 추출
     if (autoRows.length < 2) {
       const sentences = contentText.split(/[.。\n]/).filter(s => s.trim().length >= 10 && s.trim().length <= 60);
       for (const s of sentences.slice(0, 3)) {
@@ -502,14 +521,13 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
   }
 
   if (rightRows.length > 0) {
-    // 마크다운 헤더/링크 태그 제거 강화
     function cleanMarkdownDeep(text: string): string {
       return text
-        .replace(/^#{1,6}\s*/gm, '')        // ### 헤더 제거
-        .replace(/\[([^\]]*)\]/g, '$1')      // [건물] → 건물  
-        .replace(/\*\*([^*]*)\*\*/g, '$1')    // **bold** → bold
-        .replace(/\*([^*]*)\*/g, '$1')        // *italic* → italic
-        .replace(/`([^`]*)`/g, '$1')          // `code` → code
+        .replace(/^#{1,6}\s*/gm, '')
+        .replace(/\[([^\]]*)\]/g, '$1')
+        .replace(/\*\*([^*]*)\*\*/g, '$1')
+        .replace(/\*([^*]*)\*/g, '$1')
+        .replace(/`([^`]*)`/g, '$1')
         .trim();
     }
 
@@ -530,19 +548,21 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
     }) as RowEntry[];
 
     const numRows = safeRows.length;
-    const hasCallout = Boolean(right.callout);
-    let rowH = 0.50;
-    let fs = 12.0;
-    if (numRows >= 6 || (numRows >= 5 && hasCallout)) {
-      rowH = 0.38;
-      fs = 11.0;
-    } else if (numRows >= 4 && hasCallout) {
-      rowH = 0.42;
-      fs = 11.5;
+    const hasBottomBlock = hasFourSignalButtons || Boolean(right.callout);
+    let rowH = editionId === 'heritage_comfort' ? 0.44 : 0.44;
+    const fs = scale.L4_SPEC_VALUE;
+    if (numRows >= 6 || (numRows >= 5 && hasBottomBlock)) {
+      rowH = 0.36;
+    } else if (numRows >= 4 && hasBottomBlock) {
+      rowH = 0.40;
     }
 
-    y = L.rows(slide, textX, y, textW, safeRows, { rh: rowH, fs });
-    y += 0.14;
+    y = L.rows(slide, textX, y, textW, safeRows, {
+      rh: rowH,
+      fs,
+      openTableStyle: true,
+    });
+    y += 0.18;
   }
 
   if (rightRows.length === 0) {
@@ -553,44 +573,165 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
       ['대중교통', '지하철 및 간선버스 노선 인접'],
       ['주변 인프라', '업무 및 상업 편의시설 밀집'],
     ];
-    y = L.rows(slide, textX, y, textW, defaultRows, { rh: 0.38, fs: 11 });
-    y += 0.2;
+    y = L.rows(slide, textX, y, textW, defaultRows, { rh: 0.38, fs: scale.L4_SPEC_VALUE, openTableStyle: true });
+    y += 0.18;
     warnings.push('입지 데이터 없음 — 기본 프레임 표시');
   }
 
-  if (right.callout && y < 5.75) {
-    const c = right.callout;
-    // 우측 표에 이미 동일한 문장이 들어간 경우(예: 마크다운 불릿이 표와 콜아웃 양쪽에 매핑된 경우) 비중복 핵심 요약으로 정제
-    const rawBody = String(c.body ?? '').trim();
-    const rowValuesNorm = (right.rows ?? []).map((r: any) =>
-      String(r?.[1] ?? '').replace(/\s+/g, '')
-    ).filter(Boolean);
-    const bodyLinesArr = rawBody.split('\n').map(l =>
-      l.trim().replace(/^([•·\-*]\s*)(?:철도\s*교통망|가로·편의성|상권·배후지|대중교통|도로·접근성|배후·상권)[:：]\s*/, '$1')
-    ).filter(Boolean);
-    const nonDuplicateLines = bodyLinesArr.filter(line => {
-      const stripped = line.replace(/^[•·\-*]\s*[^:：]+[:：]\s*/, '').replace(/^[•·\-*]\s*/, '').replace(/\s+/g, '');
-      return !rowValuesNorm.some((rv: string) => rv === stripped);
+  // ── 우측 하단 요약 지면: 합의된 4단계 시장·입지 시그널 단추 ──
+  if (hasFourSignalButtons && y <= 4.75) {
+    const gGapX = 0.16;
+    const gGapY = 0.12;
+    const cardW = (textW - gGapX) / 2;
+    const maxBottomForSignals = left.source ? 6.02 : 6.28;
+    const availSignalH = Math.max(1.44, maxBottomForSignals - y);
+    const cardH = Math.min(0.80, Math.max(0.66, (availSignalH - gGapY) / 2));
+
+    const signalStyles: Record<
+      string,
+      { bg: string; border: string; bar: string; pillBg: string; pillFg: string; dots: string; ratio: number }
+    > = edSpec.isDarkCanvas
+      ? {
+          우수: { bg: '112928', border: '2A6F68', bar: '34D399', pillBg: '0F5248', pillFg: 'F8FAFC', dots: '●●●●', ratio: 1.0 },
+          양호: { bg: '13243A', border: '315B8A', bar: '60A5FA', pillBg: '1E3A5F', pillFg: 'F8FAFC', dots: '●●●○', ratio: 0.75 },
+          보통: { bg: '262012', border: '785D1F', bar: 'FBBF24', pillBg: '6B4E12', pillFg: 'F8FAFC', dots: '●●○○', ratio: 0.50 },
+          '보완 필요': { bg: '2C171B', border: '7F343D', bar: 'F87171', pillBg: '7F2626', pillFg: 'F8FAFC', dots: '●○○○', ratio: 0.25 },
+        }
+      : editionId === 'heritage_comfort'
+        ? {
+            우수: { bg: 'FFFDF9', border: '8EA89E', bar: '1B4D3E', pillBg: '1B4D3E', pillFg: 'FFFFFF', dots: '●●●●', ratio: 1.0 },
+            양호: { bg: 'FFFDF9', border: '9AAEC4', bar: '1E3A5F', pillBg: '1E3A5F', pillFg: 'FFFFFF', dots: '●●●○', ratio: 0.75 },
+            보통: { bg: 'FFFDF9', border: 'C8B48A', bar: '6B4415', pillBg: '6B4415', pillFg: 'FFFFFF', dots: '●●○○', ratio: 0.50 },
+            '보완 필요': { bg: 'FFFDF9', border: 'CFA29A', bar: '8B2626', pillBg: '8B2626', pillFg: 'FFFFFF', dots: '●○○○', ratio: 0.25 },
+          }
+        : {
+            우수: { bg: 'F2F9F8', border: '92C5BF', bar: '0F766E', pillBg: '0F4C5C', pillFg: 'FFFFFF', dots: '●●●●', ratio: 1.0 },
+            양호: { bg: 'F4F8FC', border: 'ADC5DE', bar: '2B5B84', pillBg: '1E3A5F', pillFg: 'FFFFFF', dots: '●●●○', ratio: 0.75 },
+            보통: { bg: 'FBF8F1', border: 'DFC98B', bar: 'B8860B', pillBg: '8B6508', pillFg: 'FFFFFF', dots: '●●○○', ratio: 0.50 },
+            '보완 필요': { bg: 'FDF6F3', border: 'E0B5A2', bar: 'B05A2E', pillBg: '9B3B24', pillFg: 'FFFFFF', dots: '●○○○', ratio: 0.25 },
+          };
+
+    const axisTitleFs = editionId === 'heritage_comfort' ? 11.0 : 10.2;
+    const pillFs = editionId === 'heritage_comfort' ? 9.8 : 9.5;
+    const dotFs = editionId === 'heritage_comfort' ? 9.6 : 8.8;
+    const basisFs = editionId === 'heritage_comfort' ? 9.8 : 9.5;
+
+    locationGrades.forEach((item, idx) => {
+      const colIdx = idx % 2;
+      const rowIdx = Math.floor(idx / 2);
+      const gx = textX + colIdx * (cardW + gGapX);
+      const gy = y + rowIdx * (cardH + gGapY);
+      const gradeLabel = String(item.grade || '보통').trim();
+      const st = signalStyles[gradeLabel] ?? signalStyles['보통'];
+      const pillW = gradeLabel.length >= 4 ? 0.94 : 0.68;
+      const pillH = 0.25;
+      const basisRaw = String(item.basis || '').replace(/…/g, '').trim();
+
+      if (editionId === 'swiss_minimal_modern') {
+        // 무박스 스위스 리니어 게이지 바 + 4단계 도트 정합 유지
+        slide.addShape('line', { x: gx, y: gy, w: cardW, h: 0, line: { color: C.line, width: 0.55 } });
+        slide.addText(String(item.label || ''), {
+          x: gx, y: gy + 0.06, w: cardW - 0.85, h: 0.24,
+          fontFace: KR, fontSize: 10.0, bold: true, color: C.ink, valign: 'middle', shrinkText: true, margin: 0,
+        });
+        slide.addText(gradeLabel, {
+          x: gx + cardW - 0.82, y: gy + 0.06, w: 0.82, h: 0.24,
+          fontFace: KR, fontSize: 9.5, bold: true, color: C.brass, align: 'right', valign: 'middle', margin: 0,
+        });
+        slide.addShape('rect', { x: gx, y: gy + 0.34, w: cardW, h: 0.05, fill: { color: C.line2 } });
+        slide.addShape('rect', { x: gx, y: gy + 0.34, w: cardW * st.ratio, h: 0.05, fill: { color: C.brass } });
+        slide.addText(
+          [
+            { text: `${st.dots} `, options: { fontFace: KR, fontSize: 8.8, bold: true, color: C.brass } },
+            { text: basisRaw, options: { fontFace: KR, fontSize: 9.5, bold: false, color: C.body } },
+          ],
+          { x: gx, y: gy + 0.42, w: cardW, h: 0.26, valign: 'middle', shrinkText: true, margin: 0 },
+        );
+        return;
+      }
+
+      if (editionId === 'heritage_comfort' || editionId === 'deal_sheet_compact') {
+        slide.addShape('rect', {
+          x: gx, y: gy, w: cardW, h: cardH,
+          fill: { color: st.bg }, line: { color: st.border, width: 0.8 },
+        });
+      } else {
+        slide.addShape('roundRect', {
+          x: gx, y: gy, w: cardW, h: cardH,
+          fill: { color: st.bg }, line: { color: st.border, width: 0.75 }, rectRadius: 0.05,
+        });
+      }
+      slide.addShape('rect', {
+        x: gx, y: gy + 0.06, w: 0.05, h: Math.max(0.20, cardH - 0.12),
+        fill: { color: st.bar }, line: { color: st.bar, width: 0 },
+      });
+
+      slide.addText(String(item.label || ''), {
+        x: gx + 0.14, y: gy + 0.08, w: Math.max(0.80, cardW - pillW - 0.30), h: 0.26,
+        fontFace: KR, fontSize: axisTitleFs, bold: true, color: C.ink, valign: 'middle', shrinkText: true, margin: 0,
+      });
+
+      slide.addShape('roundRect', {
+        x: gx + cardW - pillW - 0.10, y: gy + 0.08, w: pillW, h: pillH,
+        fill: { color: st.pillBg }, line: { color: st.pillBg, width: 0 }, rectRadius: 0.12,
+      });
+      slide.addText(gradeLabel, {
+        x: gx + cardW - pillW - 0.10, y: gy + 0.08, w: pillW, h: pillH,
+        fontFace: KR, fontSize: pillFs, bold: true, color: st.pillFg,
+        align: 'center', valign: 'middle', shrinkText: true, margin: 0,
+      });
+
+      slide.addText(
+        [
+          { text: `${st.dots} `, options: { fontFace: KR, fontSize: dotFs, bold: true, color: st.bar } },
+          { text: basisRaw, options: { fontFace: KR, fontSize: basisFs, bold: false, color: C.body } },
+        ],
+        {
+          x: gx + 0.14, y: gy + Math.max(0.36, cardH - 0.36), w: cardW - 0.24, h: 0.28,
+          valign: 'middle', shrinkText: true, margin: 0,
+        },
+      );
     });
-    const body = nonDuplicateLines.length > 0
-      ? nonDuplicateLines.join('\n')
-      : bodyLinesArr.map(l => l.replace(/^[•·\-*]\s*[^:：]+[:：]\s*/, '')).join(' · ');
 
-    const rawCalloutTitle = String(c.title ?? '').trim();
-    const effectiveCalloutTitle = /^입지\s*요약$/.test(rawCalloutTitle) ? '' : rawCalloutTitle;
+    y += cardH * 2 + gGapY + 0.08;
+  } else if (right.callout && y < 5.75) {
+    // Pro IM 등 비-4단계 시그널 슬라이드: 어절·숫자 토큰 중복률(>35%) 기반 동어 반복 완전 차단
+    const c = right.callout;
+    const rawBody = String(c.body ?? '').trim();
+    const tokenizeMeaningful = (txt: string): string[] =>
+      (txt.match(/[가-힣A-Za-z0-9]{2,}/g) ?? []).filter((t) => !/^(역세권|접면|인접|형성|기준|약)$/.test(t));
+    const rowTokenSet = new Set<string>(
+      (right.rows ?? []).flatMap((r: any) => tokenizeMeaningful(String(r?.[1] ?? ''))),
+    );
+    const bodyLinesArr = rawBody
+      .split('\n')
+      .map((l) =>
+        l
+          .trim()
+          .replace(/^([•·\-*]\s*)(?:철도\s*교통망|가로·편의성|상권·배후지|대중교통|도로·접근성|배후·상권)[:：]\s*/, '$1'),
+      )
+      .filter(Boolean);
+    const nonDuplicateLines = bodyLinesArr.filter((line) => {
+      const toks = tokenizeMeaningful(line);
+      if (toks.length === 0) return false;
+      const overlap = toks.filter((t) => rowTokenSet.has(t)).length / toks.length;
+      return overlap <= 0.35;
+    });
 
-    // CJK 기준 줄당 글자 수 계산 (callout 내부 패딩 0.36인치 제거)
-    const effectiveW = textW - 0.36;
-    const cjkCharsPerLine = Math.max(10, Math.floor(effectiveW / 0.19));
-    const bodyLines = Math.max(1, Math.ceil(body.length / cjkCharsPerLine));
-    // 높이 = 타이틀여부(0.36 or 0.14) + 줄수 × 줄높이(0.24) + 하단패딩(0.12)
-    const calloutH = Math.min(1.85, Math.max(0.62, (effectiveCalloutTitle ? 0.36 : 0.14) + bodyLines * 0.24 + 0.12));
-    // left.source가 있으면 note 공간 확보 및 SAFE_BOTTOM(6.50") 준수
-    const maxAvailable = (left.source ? 6.04 : 6.32) - y;
-    if (maxAvailable >= 0.62) {
-      const finalH = Math.min(calloutH, maxAvailable);
-      L.callout(slide, textX, y, textW, finalH, c.kind ?? 'info', effectiveCalloutTitle, body);
-      y += finalH + 0.08;
+    if (nonDuplicateLines.length > 0) {
+      const body = nonDuplicateLines.join('\n');
+      const rawCalloutTitle = String(c.title ?? '').trim();
+      const effectiveCalloutTitle = /^입지\s*요약$/.test(rawCalloutTitle) ? '' : rawCalloutTitle;
+      const effectiveW = textW - 0.36;
+      const cjkCharsPerLine = Math.max(10, Math.floor(effectiveW / 0.19));
+      const bodyLines = Math.max(1, Math.ceil(body.length / cjkCharsPerLine));
+      const calloutH = Math.min(1.85, Math.max(0.62, (effectiveCalloutTitle ? 0.36 : 0.14) + bodyLines * 0.24 + 0.12));
+      const maxAvailable = (left.source ? 6.04 : 6.32) - y;
+      if (maxAvailable >= 0.62) {
+        const finalH = Math.min(calloutH, maxAvailable);
+        L.callout(slide, textX, y, textW, finalH, c.kind ?? 'info', effectiveCalloutTitle, body);
+        y += finalH + 0.08;
+      }
     }
   }
 

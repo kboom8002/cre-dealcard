@@ -26,19 +26,42 @@ export interface ArchetypeOutput {
 export async function buildA04Asymmetric75(input: ArchetypeInput): Promise<ArchetypeOutput> {
   const slide = L.light(input.pres);
   const warnings: string[] = [];
+  const editionId = L.getEditionId();
+  const edSpec = L.getEditionSpec();
+  const scale = L.getEditorialScale();
+  const mx = L.getMarginX();
+  const cw = L.getContentW();
+  const layoutVariant = String(input.data?.layoutVariant || '').trim();
+
   L.head(slide, input.slideNum, input.data.kicker || 'SECTION', input.data.title || '제목');
-  
-  const lw = 7.5;
-  const gap = 0.393;
-  const rw = CW - lw - gap;
-  const rx = M + lw + gap;
+
+  const isWideSpec = layoutVariant === 'wide_spec';
+  const photoOnLeft =
+    !isWideSpec &&
+    (editionId === 'swiss_minimal_modern' || editionId === 'editorial_monograph');
+
+  const gap = editionId === 'deal_sheet_compact' ? 0.30 : 0.393;
+  const lw =
+    editionId === 'institutional_standard'
+      ? (isWideSpec ? 8.35 : 7.5)
+      : isWideSpec
+        ? Math.round((cw - gap) * 0.69 * 1000) / 1000
+        : photoOnLeft
+          ? Math.round((cw - gap) * 0.54 * 1000) / 1000
+          : editionId === 'deal_sheet_compact'
+            ? 7.85
+            : 7.45;
+  const rw = Math.round((cw - lw - gap) * 1000) / 1000;
+  const specX = photoOnLeft ? Math.round((mx + rw + gap) * 1000) / 1000 : mx;
+  const rx = photoOnLeft ? mx : Math.round((mx + lw + gap) * 1000) / 1000;
+  const dividerX = photoOnLeft ? mx + rw + gap / 2 : mx + lw + gap / 2;
   
   const left = input.data.left || {};
   const right = input.data.right || {};
   
-  // 좌측: 부제
+  // 좌측(또는 스펙 컬럼): 부제
   if (left.sub) {
-    L.sub(slide, M, 1.50, lw, left.sub);
+    L.sub(slide, specX, 1.50, lw, left.sub);
   }
   
   // D2 Fix: right.rows(용도지역, 건폐율/용적률, 주차/승강기, 도로 등)가 있으면 left.rows와 통합 렌더링
@@ -54,7 +77,7 @@ export async function buildA04Asymmetric75(input: ArchetypeInput): Promise<Arche
     }
   }
 
-  // 좌측: rows → L.rows() (key-value 쌍)
+  // 스펙 컬럼: rows → L.rows() (key-value 쌍)
   let leftContentBottom = 1.80;
   if (rawSourceRows.length > 0) {
     const rowEntries: [string, string][] = (rawSourceRows.map((r: any[]) => {
@@ -69,21 +92,28 @@ export async function buildA04Asymmetric75(input: ArchetypeInput): Promise<Arche
         return [k, v] as [string, string];
       }
       return [stripMarkdown(String(r[0] || '')), ''] as [string, string];
-    }) as [string, string][]).filter(([k, v]: [string, string]) => {
+    }) as [string, string][]).filter(([k]: [string, string]) => {
       if (!k || k.includes('항목') || k.includes('내용')) return false;
       if (input.data.priceTable && (k.includes('매매') || k.includes('매각') || k.includes('희망가'))) return false;
       return true;
     });
 
     if (rowEntries.length > 0) {
-      // D5: 행 상한 11 (매각가 박스 동반 시에도). 11행×0.30" = 3.30" → 1.80+3.30+0.12 = 5.22 → 가격박스(최대 1.10") 하단 6.32" < SAFE_BOTTOM(6.75")
-      const maxRows = 11;
-      const rowHeight = rowEntries.length <= 6 ? 0.44 : rowEntries.length <= 9 ? 0.36 : 0.30;
-      const fontSize = rowEntries.length <= 6 ? 13.5 : rowEntries.length <= 9 ? 12 : 11;
-      leftContentBottom = L.rows(slide, M, 1.80, lw, prioritizeSpecRows(rowEntries, maxRows), { rh: rowHeight, fs: fontSize });
+      const maxRows = editionId === 'heritage_comfort' ? 9 : 11;
+      const curated = prioritizeSpecRows(rowEntries, maxRows);
+      const rowHeight =
+        editionId === 'heritage_comfort'
+          ? (curated.length <= 7 ? 0.42 : 0.37)
+          : (rowEntries.length <= 6 ? 0.42 : rowEntries.length <= 9 ? 0.35 : 0.30);
+      const fontSize = scale.L4_SPEC_VALUE;
+      leftContentBottom = L.rows(slide, specX, 1.82, lw, curated, {
+        rh: rowHeight,
+        fs: fontSize,
+        openTableStyle: true,
+      });
     } else {
       const fallbackTitle = `${input.data.title || left.sub || '세부 정보'} 요약`;
-      L.callout(slide, M, 1.80, lw, 1.8, 'info', fallbackTitle,
+      L.callout(slide, specX, 1.80, lw, 1.8, 'info', fallbackTitle,
         '• 등기부등본 갑구·을구 권리관계 공적장부 대조\n• 건축물대장 주요 용도 및 위반건축물 여부 확인\n• 현장 실사를 통한 물리적 하자 및 하자보수 이력 점검');
       leftContentBottom = 1.80 + 1.8;
     }
@@ -111,24 +141,23 @@ export async function buildA04Asymmetric75(input: ArchetypeInput): Promise<Arche
       const count = Math.min(contentRows.length, maxRows);
       const rowHeight = contentRows.length <= 6 ? 0.42 : contentRows.length <= 9 ? 0.36 : 0.30;
       const fontSize = contentRows.length <= 6 ? 13.5 : contentRows.length <= 9 ? 12 : 11;
-      L.rows(slide, M, 1.80, lw, contentRows.slice(0, maxRows), { rh: rowHeight, fs: fontSize });
+      L.rows(slide, specX, 1.80, lw, contentRows.slice(0, maxRows), { rh: rowHeight, fs: fontSize });
       leftContentBottom = 1.80 + count * rowHeight;
     } else {
       const fallbackTitle = `${input.data.title || left.sub || '세부 정보'} 요약`;
-      L.callout(slide, M, 1.80, lw, 1.8, 'info', fallbackTitle,
+      L.callout(slide, specX, 1.80, lw, 1.8, 'info', fallbackTitle,
         '• 등기부등본 갑구·을구 권리관계 공적장부 대조\n• 건축물대장 주요 용도 및 위반건축물 여부 확인\n• 현장 실사를 통한 물리적 하자 및 하자보수 이력 점검');
       leftContentBottom = 1.80 + 1.8;
     }
   } else {
     const fallbackTitle = `${input.data.title || left.sub || '세부 정보'} 요약`;
-    L.callout(slide, M, 1.80, lw, 1.8, 'info', fallbackTitle,
+    L.callout(slide, specX, 1.80, lw, 1.8, 'info', fallbackTitle,
       '• 등기부등본 갑구·을구 권리관계 공적장부 대조\n• 건축물대장 주요 용도 및 위반건축물 여부 확인\n• 현장 실사를 통한 물리적 하자 및 하자보수 이력 점검');
     leftContentBottom = 1.80 + 1.8;
   }
   
-  // 좌측 컬럼 실제 하단 (우측 하이라이트 박스 하단 정렬 기준 — SAFE_BOTTOM 6.55" 이내 확보)
+  // 스펙 컬럼 실제 하단
   let leftColumnBottom = leftContentBottom;
-  // 매각가 박스는 우측 하이라이트 박스와 하단 정렬하기 위해 우측 레이아웃 산출 후 그린다
   let drawPriceBox: ((alignBottom?: number) => void) | null = null;
   if (input.data.priceTable) {
     const hasPrice2 = !!input.data.priceTable2;
@@ -140,54 +169,67 @@ export async function buildA04Asymmetric75(input: ArchetypeInput): Promise<Arche
       ? Math.min(6.52 - priceBoxH, Math.max(pyDefault, alignBottom - priceBoxH))
       : pyDefault;
 
-    // 매각가 테이블 (금색 테두리 박스)
-    slide.addShape('rect', {
-      x: M, y: py, w: lw, h: priceBoxH,
-      fill: { color: C.brassT },
-      line: { color: C.brass, width: 1.2 }
-    });
+    if (editionId === 'swiss_minimal_modern') {
+      slide.addShape('line', { x: specX, y: py, w: lw, h: 0, line: { color: C.brass, width: 1.5 } });
+      slide.addShape('line', { x: specX, y: py + priceBoxH, w: lw, h: 0, line: { color: C.ink, width: 0.8 } });
+    } else {
+      slide.addShape('rect', {
+        x: specX, y: py, w: lw, h: priceBoxH,
+        fill: { color: edSpec.isDarkCanvas ? '18243E' : C.brassT },
+        line: { color: C.brass, width: 1.2 }
+      });
+    }
 
-    const padX = 0.20;
+    const padX = editionId === 'swiss_minimal_modern' ? 0.04 : 0.20;
     const innerW = lw - padX * 2;
-    const labW = innerW * 0.42;
-    const valW = innerW * 0.58;
-    const labX = M + padX;
+    const labW = innerW * 0.34;
+    const valW = innerW * 0.66;
+    const labX = specX + padX;
     const valX = labX + labW;
+    const valAccentColor = edSpec.isDarkCanvas ? C.brass : (C.brassD || C.brass);
 
     // 첫 번째 행: 매각가
     slide.addText(input.data.priceTable.label, {
       x: labX, y: py, w: labW, h: 0.55,
-      fontFace: KR, fontSize: 12, bold: true, color: C.ink, valign: 'middle', align: 'left', margin: 0
+      fontFace: KR, fontSize: editionId === 'heritage_comfort' ? 12.0 : 11.5, bold: true, color: C.ink, valign: 'middle', align: 'left', margin: 0
     });
     slide.addText(input.data.priceTable.value, {
       x: valX, y: py, w: valW, h: 0.55,
-      fontFace: KR, fontSize: 16, bold: true, color: C.brass, valign: 'middle', align: 'right', margin: 0
+      fontFace: KR, fontSize: editionId === 'heritage_comfort' ? 16.5 : 15.5, bold: true, color: valAccentColor, valign: 'middle', align: 'right', shrinkText: true, margin: 0
     });
 
-    // 두 번째 행: 토지평당가 (있을 경우)
+    // 두 번째 행: 토지·연면적 평당단가 (있을 경우)
     if (input.data.priceTable2) {
       const py2 = py + 0.55;
+      const p2Val = String(input.data.priceTable2.value || '');
+      const p2Fs =
+        editionId === 'heritage_comfort'
+          ? (p2Val.length > 26 ? 11.2 : 12.0)
+          : (p2Val.length > 26 ? 10.8 : p2Val.length > 20 ? 11.5 : 12.5);
       slide.addShape('line', {
-        x: M + 0.15, y: py2, w: lw - 0.30, h: 0,
-        line: { color: C.brassS, width: 0.5 }
+        x: specX + (editionId === 'swiss_minimal_modern' ? 0 : 0.15),
+        y: py2,
+        w: lw - (editionId === 'swiss_minimal_modern' ? 0 : 0.30),
+        h: 0,
+        line: { color: edSpec.isDarkCanvas ? C.line : C.brassS, width: 0.6 }
       });
       slide.addText(input.data.priceTable2.label, {
         x: labX, y: py2, w: labW, h: 0.50,
-        fontFace: KR, fontSize: 11, bold: true, color: C.ink, valign: 'middle', align: 'left', margin: 0
+        fontFace: KR, fontSize: editionId === 'heritage_comfort' ? 11.2 : 10.5, bold: true, color: C.ink2 || C.ink, valign: 'middle', align: 'left', margin: 0
       });
-      slide.addText(input.data.priceTable2.value, {
+      slide.addText(p2Val, {
         x: valX, y: py2, w: valW, h: 0.50,
-        fontFace: KR, fontSize: 13, bold: false, color: C.brass, valign: 'middle', align: 'right', margin: 0
+        fontFace: KR, fontSize: p2Fs, bold: true, color: valAccentColor, valign: 'middle', align: 'right', shrinkText: true, margin: 0
       });
     }
     };
   }
   let rightBottomForAlign: number | undefined;
 
-  // Brass 수직 구분선 (하단 여백 확보를 위해 6.50"까지만 연장)
+  // 수직 구분선
   slide.addShape('line', {
-    x: M + lw + gap / 2, y: 1.50, w: 0, h: 5.00,
-    line: { color: C.brass, width: 0.7 },
+    x: dividerX, y: 1.50, w: 0, h: 5.00,
+    line: { color: editionId === 'swiss_minimal_modern' ? C.line : C.brass, width: 0.7 },
   });
 
   // ── 우측: 사진 + 콜아웃 (사진 우선) ──
@@ -295,18 +337,26 @@ export async function buildA04Asymmetric75(input: ArchetypeInput): Promise<Arche
     }
     const calloutTitle = (input.data.kicker || '').includes('Eviction') || (input.data.title || '').includes('명도') ? '명도 리스크 관리' : '자산 하이라이트';
 
-    // ── 레이아웃: 하이라이트 박스는 내용 높이에 맞추고, 좌측 매각가 박스 하단과 정렬 ──
-    const photoTop = 1.80;
+    // ── 레이아웃: 좌측 제원표·가격박스 상하단(1.50" ~ leftColumnBottom)과 우측 외관 사진 프레임 1:1 정렬 ──
+    const photoTop = 1.50;
     const lineH = 0.28;
     const boxH = calloutLines.length > 0 ? 0.14 + 0.26 + 0.06 + calloutLines.length * lineH + 0.10 : 0;
-    const minPhotoH = 2.40;
-    const boxBottom = Math.min(6.52, Math.max(leftColumnBottom, photoTop + minPhotoH + (boxH > 0 ? 0.15 + boxH : 0)));
+    const minPhotoH = 2.60;
+    const boxBottom = Math.min(6.48, Math.max(leftColumnBottom, photoTop + minPhotoH + (boxH > 0 ? 0.15 + boxH : 0)));
     const boxY = boxBottom - boxH;
     const photoH = (boxH > 0 ? boxY - 0.15 : boxBottom) - photoTop;
     rightBottomForAlign = boxBottom;
 
-    // 사진: 원본 픽셀 비율 100% 보존 — 세로형 빌딩 사진일 때 거대한 베이지색 레터박스 대신 실제 그려진 사진(drawn) 외곽에만 깔끔한 테두리 프레임 적용
+    // 우측 컬럼 전체 높이 기준 건축 매트 프레임 (세로형 사진에서도 좌·우 컬럼 상하단 베이스라인 완벽 일치)
     const photoBox = { x: rx, y: photoTop, w: rw, h: photoH };
+    slide.addShape('rect', {
+      x: photoBox.x,
+      y: photoBox.y,
+      w: photoBox.w,
+      h: photoBox.h,
+      fill: { color: C.tint },
+      line: { color: C.line, width: 0.75 },
+    });
     const fitPlan = addImageFit(slide, photoImg.base64, photoBox, photoImg.width, photoImg.height, 'auto');
     slide.addShape('rect', {
       x: fitPlan.drawn.x,
@@ -315,20 +365,27 @@ export async function buildA04Asymmetric75(input: ArchetypeInput): Promise<Arche
       h: fitPlan.drawn.h,
       line: { color: C.line, width: 0.75 },
     });
-    if (typeof input.data.photoCaption === 'string' && input.data.photoCaption.trim()) {
+    const effectivePhotoCaption =
+      typeof input.data.photoCaption === 'string' && input.data.photoCaption.trim()
+        ? input.data.photoCaption.trim()
+        : THEME_META.presetId === 'credeal_basic'
+          ? '대상 자산 외관 및 도로 접면 현황'
+          : '';
+    if (effectivePhotoCaption) {
+      const capFs = editionId === 'heritage_comfort' ? 9.8 : 8.5;
       slide.addShape('rect', {
         x: fitPlan.drawn.x,
-        y: fitPlan.drawn.y + fitPlan.drawn.h - 0.30,
+        y: fitPlan.drawn.y + fitPlan.drawn.h - 0.32,
         w: fitPlan.drawn.w,
-        h: 0.30,
-        fill: { color: '0F172A', transparency: 18 },
+        h: 0.32,
+        fill: { color: '0F172A', transparency: 16 },
       });
-      slide.addText(input.data.photoCaption.trim(), {
+      slide.addText(effectivePhotoCaption, {
         x: fitPlan.drawn.x + 0.12,
-        y: fitPlan.drawn.y + fitPlan.drawn.h - 0.30,
+        y: fitPlan.drawn.y + fitPlan.drawn.h - 0.32,
         w: Math.max(0.5, fitPlan.drawn.w - 0.24),
-        h: 0.30,
-        fontFace: KR, fontSize: 8.5, bold: true, color: 'FFFFFF', valign: 'middle', shrinkText: true, margin: 0,
+        h: 0.32,
+        fontFace: KR, fontSize: capFs, bold: true, color: 'FFFFFF', valign: 'middle', shrinkText: true, margin: 0,
       });
     }
 

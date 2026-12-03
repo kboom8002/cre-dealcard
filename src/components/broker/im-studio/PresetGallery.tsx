@@ -3,7 +3,13 @@
 import React, { useState } from 'react';
 import { useTheme, type StudioPresetOption } from '@/contexts/ThemeContext';
 import { deriveBrandSkin, contrastRatio } from '@/domain/building/mobile-im/pptx/brand-skin';
-import type { PptxThemeTokens } from '@/domain/building/mobile-im/pptx/pptx-theme';
+import {
+  EDITORIAL_EDITION_IDS,
+  EDITORIAL_EDITION_SPECS,
+  type EditorialEditionId,
+  type EditorialEditionSpec,
+  type PptxThemeTokens,
+} from '@/domain/building/mobile-im/pptx/pptx-theme';
 
 const COVER_STYLE_OPTIONS: Array<{
   id: PptxThemeTokens['coverStyle'];
@@ -125,15 +131,199 @@ function PresetMiniPreview({ preset, isSelected }: { preset: StudioPresetOption;
   );
 }
 
+function EditionMiniWireframe({
+  spec,
+  isSelected,
+}: {
+  spec: EditorialEditionSpec;
+  isSelected: boolean;
+}) {
+  const tp = spec.themePatch;
+  const bgHex = `#${tp.bg || 'FFFFFF'}`;
+  const surfaceHex = `#${spec.surfaceHex || 'FFFFFF'}`;
+  const inkHex = `#${tp.ink || '142238'}`;
+  const accentHex = `#${tp.accent || 'B98A2E'}`;
+  const lineHex = `#${tp.line || 'CBD5E1'}`;
+  const muteHex = `#${tp.mute || '64748B'}`;
+
+  return (
+    <div
+      className={`group relative rounded-xl border-2 p-3 text-left transition-all cursor-pointer ${
+        isSelected
+          ? 'border-[#1D4ED8] bg-[#EFF6FF] shadow-md ring-2 ring-[#1D4ED8]/20'
+          : 'border-[#CBD5E1] bg-white hover:border-[#64748B] hover:shadow-sm'
+      }`}
+    >
+      {/* 16:9 True Editorial Layout Wireframe */}
+      <div
+        className="w-full aspect-[16/9] rounded-lg overflow-hidden border border-black/10 mb-2.5 p-2 flex flex-col justify-between relative shadow-inner"
+        style={{ backgroundColor: bgHex }}
+      >
+        {/* Header Bar */}
+        <div className="flex items-center justify-between pb-1" style={{ borderBottom: `1px solid ${lineHex}` }}>
+          <div className="flex items-center gap-1">
+            <span className="inline-block w-3 h-1 rounded-xs" style={{ backgroundColor: accentHex }} />
+            <span
+              className="text-[10px] font-extrabold tracking-tight"
+              style={{
+                color: inkHex,
+                fontFamily: tp.titleFont === '바탕' ? 'Georgia, serif' : 'sans-serif',
+              }}
+            >
+              {spec.id === 'heritage_comfort' ? '제1장 · 핵심 요약' : spec.englishSubLabel}
+            </span>
+          </div>
+          {spec.id === 'deal_sheet_compact' && (
+            <span
+              className="px-1 py-0.5 rounded-xs text-[8px] font-bold text-white"
+              style={{ backgroundColor: inkHex }}
+            >
+              IC RIBBON
+            </span>
+          )}
+        </div>
+
+        {/* Distinct Body Topology per Edition */}
+        {spec.id === 'swiss_minimal_modern' ? (
+          <div className="flex-1 flex flex-col justify-between pt-1.5 gap-1">
+            <div className="grid grid-cols-3 gap-1.5 border-b pb-1" style={{ borderColor: lineHex }}>
+              {[0, 1, 2].map(i => (
+                <div key={i} className="border-t pt-0.5" style={{ borderColor: i === 0 ? accentHex : inkHex }}>
+                  <div className="h-2 w-3/4 rounded-xs" style={{ backgroundColor: i === 0 ? accentHex : inkHex }} />
+                </div>
+              ))}
+            </div>
+            <div className="grid grid-cols-3 gap-1.5 flex-1">
+              {[0, 1, 2].map(i => (
+                <div key={i} className="border-t pt-1 space-y-0.5" style={{ borderColor: lineHex }}>
+                  <div className="h-1 w-full rounded-xs" style={{ backgroundColor: muteHex }} />
+                  <div className="h-1 w-4/5 rounded-xs opacity-60" style={{ backgroundColor: muteHex }} />
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : spec.id === 'heritage_comfort' ? (
+          <div className="flex-1 flex flex-col justify-between pt-1 gap-1">
+            <div className="grid grid-cols-2 gap-1">
+              {[0, 1, 2, 3].map(i => (
+                <div
+                  key={i}
+                  className="px-1.5 py-1 border flex items-center justify-between"
+                  style={{ backgroundColor: surfaceHex, borderColor: lineHex }}
+                >
+                  <div className="h-1.5 w-1/3 rounded-xs" style={{ backgroundColor: muteHex }} />
+                  <div className="h-2 w-2/5 rounded-xs" style={{ backgroundColor: i === 0 ? accentHex : inkHex }} />
+                </div>
+              ))}
+            </div>
+            <div className="px-1.5 py-1 border flex items-center gap-1.5" style={{ backgroundColor: surfaceHex, borderColor: lineHex }}>
+              <span className="w-2.5 h-2.5 inline-block shrink-0" style={{ backgroundColor: accentHex }} />
+              <div className="h-1.5 w-4/5 rounded-xs" style={{ backgroundColor: inkHex }} />
+            </div>
+          </div>
+        ) : spec.id === 'editorial_monograph' ? (
+          <div className="flex-1 grid grid-cols-12 gap-1.5 pt-1">
+            <div className="col-span-5 pr-1 border-r flex flex-col justify-between" style={{ borderColor: lineHex }}>
+              <div className="h-2 w-full rounded-xs" style={{ backgroundColor: accentHex }} />
+              <div className="space-y-1">
+                <div className="h-1 w-full rounded-xs" style={{ backgroundColor: inkHex }} />
+                <div className="h-1 w-5/6 rounded-xs" style={{ backgroundColor: muteHex }} />
+              </div>
+            </div>
+            <div className="col-span-7 grid grid-cols-2 gap-1">
+              {[0, 1, 2, 3].map(i => (
+                <div key={i} className="p-1 border" style={{ backgroundColor: surfaceHex, borderColor: lineHex }}>
+                  <div className="h-1.5 w-3/4 rounded-xs" style={{ backgroundColor: inkHex }} />
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : spec.id === 'sovereign_dark_prestige' ? (
+          <div className="flex-1 grid grid-cols-12 gap-1 pt-1">
+            <div
+              className="col-span-5 rounded-md p-1.5 border flex flex-col justify-between"
+              style={{ backgroundColor: '#16213A', borderColor: accentHex }}
+            >
+              <div className="h-1 w-1/2 rounded-xs" style={{ backgroundColor: accentHex }} />
+              <div className="h-2.5 w-4/5 rounded-xs bg-white" />
+            </div>
+            <div className="col-span-7 grid grid-cols-2 gap-1">
+              {[0, 1, 2, 3].map(i => (
+                <div key={i} className="rounded-md p-1 border" style={{ backgroundColor: surfaceHex, borderColor: lineHex }}>
+                  <div className="h-1.5 w-3/5 rounded-xs bg-slate-200" />
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : spec.id === 'deal_sheet_compact' ? (
+          <div className="flex-1 flex flex-col justify-between pt-1 gap-1">
+            <div className="grid grid-cols-6 gap-0.5">
+              {[0, 1, 2, 3, 4, 5].map(i => (
+                <div key={i} className="p-0.5 border" style={{ backgroundColor: surfaceHex, borderColor: lineHex }}>
+                  <div className="h-1.5 w-full rounded-xs" style={{ backgroundColor: i === 0 ? accentHex : inkHex }} />
+                </div>
+              ))}
+            </div>
+            <div className="grid grid-cols-12 gap-1 flex-1">
+              <div className="col-span-7 border p-1 space-y-0.5 bg-white" style={{ borderColor: lineHex }}>
+                <div className="h-1 w-full rounded-xs" style={{ backgroundColor: inkHex }} />
+                <div className="h-1 w-4/5 rounded-xs" style={{ backgroundColor: muteHex }} />
+              </div>
+              <div className="col-span-5 border p-1 space-y-0.5" style={{ backgroundColor: surfaceHex, borderColor: lineHex }}>
+                <div className="h-1 w-full rounded-xs" style={{ backgroundColor: accentHex }} />
+                <div className="h-1 w-3/4 rounded-xs" style={{ backgroundColor: inkHex }} />
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="flex-1 flex flex-col justify-between pt-1 gap-1">
+            <div className="grid grid-cols-3 gap-1">
+              {[0, 1, 2].map(i => (
+                <div key={i} className="p-1 rounded-sm border bg-slate-50" style={{ borderColor: lineHex }}>
+                  <div className="h-1.5 w-2/3 rounded-xs" style={{ backgroundColor: i === 0 ? '#B98A2E' : '#142238' }} />
+                </div>
+              ))}
+            </div>
+            <div className="space-y-0.5">
+              <div className="h-2 w-full rounded-xs border bg-white" style={{ borderColor: lineHex }} />
+              <div className="h-2 w-full rounded-xs border bg-white" style={{ borderColor: lineHex }} />
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="flex items-start justify-between gap-1 mb-0.5">
+        <span className="text-sm font-extrabold text-[#0F172A] break-keep leading-snug">
+          {spec.label}
+        </span>
+        {isSelected ? (
+          <span className="shrink-0 px-1.5 py-0.5 text-xs font-extrabold rounded bg-[#1D4ED8] text-white">
+            적용됨
+          </span>
+        ) : (
+          <span className="shrink-0 px-1.5 py-0.5 text-xs font-bold rounded bg-[#F1F5F9] text-[#334155]">
+            {spec.badgeSummary.split(' · ')[0]}
+          </span>
+        )}
+      </div>
+      <p className="text-xs text-[#475569] line-clamp-2 font-medium break-keep leading-snug">
+        {spec.brokerGuidance}
+      </p>
+    </div>
+  );
+}
+
 export function PresetGallery() {
   const {
     presetId,
+    editorialEdition,
     tokens,
     brandAccent,
     coverStyle,
     layoutStyle,
     presets,
     setPreset,
+    setEditorialEdition,
     setBrandAccent,
     setCoverStyle,
     setLayoutStyle,
@@ -165,8 +355,38 @@ export function PresetGallery() {
 
   return (
     <div className="space-y-6 text-[#0F172A]">
+      {/* 0. SOTA 6종 지면 편집 디자인 + 레이아웃 에디션 */}
+      <section data-testid="studio-editorial-edition-gallery">
+        <div className="mb-2.5">
+          <h4 className="text-sm font-extrabold uppercase tracking-wider text-[#0F172A]">
+            📐 지면 편집 디자인 · 레이아웃 에디션 (6종)
+          </h4>
+          <p className="text-sm text-[#475569] mt-0.5">
+            매수자 성향(A4 인쇄 브리핑 · 미니멀 건축 · 다크 피칭 · 투자심의)에 맞춰 여백·서체·그리드·표 문법 전체를 전환합니다.
+          </p>
+        </div>
+        <div className="grid grid-cols-2 gap-2.5">
+          {EDITORIAL_EDITION_IDS.map((edId: EditorialEditionId) => {
+            const spec = EDITORIAL_EDITION_SPECS[edId];
+            const active = editorialEdition === edId;
+            return (
+              <button
+                key={edId}
+                type="button"
+                data-testid={`edition-card-${edId}`}
+                onClick={() => setEditorialEdition(edId)}
+                aria-pressed={active}
+                className="min-h-[44px] w-full text-left block cursor-pointer"
+              >
+                <EditionMiniWireframe spec={spec} isSelected={active} />
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
       {/* 1. Basic IM 표준 스킨 갤러리 */}
-      <section>
+      <section className="pt-3 border-t border-[#E2E8F0]">
         <div className="flex items-center justify-between mb-2.5">
           <div>
             <h4 className="text-sm font-extrabold uppercase tracking-wider text-[#0F172A]">

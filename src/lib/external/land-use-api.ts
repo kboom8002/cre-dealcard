@@ -373,6 +373,128 @@ export function classifyLandUseAttrFields(
   };
 }
 
+export interface TriagedLandUseRegulations {
+  /** 거래·인허가 핵심 행위제한 항목 (10pt Bold 표기 대상) */
+  tier1Items: Array<{ text: string; isCritical: boolean }>;
+  /** 수도권·도시 일괄 기본규제 항목 (1줄 요약 대상) */
+  tier2Items: string[];
+  /** 상단 핵심 규제 문자열 */
+  primaryText: string;
+  /** 하단 일괄 기본규제 요약 문자열 (말줄임표 '…' 미사용) */
+  secondaryText: string;
+  /** 단일 텍스트 결합본 (HTML/일반 셀 폴백용) */
+  combinedText: string;
+}
+
+const URBAN_BOILERPLATE_NAME_RE =
+  /^(가축사육제한구역|대공방어협조구역.*|과밀억제권역|성장관리권역|자연보전권역|\(?한강\)?폐기물매립시설\s*설치제한지역|상대보호구역|제한보호구역.*|비행안전.*구역)$/;
+
+function tier1ActionablePriority(cleanText: string): number {
+  if (/토지거래계약|토지거래허가/.test(cleanText)) return 10;
+  if (/\(저촉\)|절대보호구역|개발행위허가제한|건축선/.test(cleanText)) return 20;
+  if (/지구단위계획|정비구역|재정비촉진|특별계획|개발진흥지구|특별건축/.test(cleanText)) return 30;
+  if (/최고높이|고도지구|방화지구|경관지구|중점경관|역사문화환경|문화유산|문화재|개발제한구역/.test(cleanText)) return 40;
+  if (/\(접합\)/.test(cleanText)) return 50;
+  return 60;
+}
+
+/**
+ * 토지이용계획 '다른 법령 등에 따른 지역·지구등' 원문을 중개 실무 가독성 기준으로 2단 트리아지합니다.
+ * - 모든 `<법률명>` 부기를 제거하여 280자+ 깨알 텍스트 난독 현상을 원천 해소합니다.
+ * - Tier 1 (핵심 행위제한): 토지거래허가구역·지구단위·최고높이제한·저촉 구역 등 실제 거래·건축 제한사항을 최상단에 배치합니다.
+ * - Tier 2 (도시 일괄 기본규제): 가축사육·대공방어·과밀억제·폐기물매립 등 상투 규제를 하단 1줄로 요약합니다.
+ */
+export function triageLandUseRegulations(
+  input: Pick<LandUseRegulationSummary, 'otherLaws' | 'otherItems'> | string | null | undefined,
+): TriagedLandUseRegulations {
+  const rawTokens: string[] = [];
+  if (typeof input === 'string') {
+    for (const part of input.split(/\s*,\s*/)) {
+      if (part.trim()) rawTokens.push(part.trim());
+    }
+  } else if (input) {
+    if (Array.isArray(input.otherItems) && input.otherItems.length > 0) {
+      for (const item of input.otherItems) {
+        const suffix = item.conflict && item.conflict !== '포함' ? `(${item.conflict})` : '';
+        rawTokens.push(`${item.name}${suffix}`);
+      }
+    } else if (input.otherLaws) {
+      for (const part of String(input.otherLaws).split(/\s*,\s*/)) {
+        if (part.trim()) rawTokens.push(part.trim());
+      }
+    }
+  }
+
+  // <법률명> 제거 및 동일 구역명 중복 병합 ((저촉) > (접합) > 일반 우선)
+  const byBaseName = new Map<string, { base: string; conflict: string; full: string }>();
+  for (const tok of rawTokens) {
+    const withoutLaw = tok.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+    if (!withoutLaw || withoutLaw === '지정되지않음' || withoutLaw === '-') continue;
+    const conflictMatch = withoutLaw.match(/^(.*?)\s*\((저촉|접합|접함|포함)\)\s*$/);
+    const base = (conflictMatch ? conflictMatch[1] : withoutLaw).trim();
+    const rawConflict = conflictMatch ? conflictMatch[2] : '';
+    const conflict = rawConflict === '접함' ? '접합' : rawConflict === '포함' ? '' : rawConflict;
+    const full = conflict ? `${base}(${conflict})` : base;
+    const prev = byBaseName.get(base);
+    const rank = (c: string) => (c === '저촉' ? 3 : c === '접합' ? 2 : 1);
+    if (!prev || rank(conflict) > rank(prev.conflict)) {
+      byBaseName.set(base, { base, conflict, full });
+    }
+  }
+
+  const tier1Raw: Array<{ text: string; isCritical: boolean; prio: number }> = [];
+  const tier2Items: string[] = [];
+
+  for (const item of byBaseName.values()) {
+    // '상대보호구역' 단독(포함)이고 이미 '교육환경보호구역(저촉)' 등이 있으면 기본규제로 분류
+    const isBoilerplate =
+      !item.conflict && URBAN_BOILERPLATE_NAME_RE.test(item.base);
+    if (isBoilerplate) {
+      tier2Items.push(item.full);
+    } else {
+      const prio = tier1ActionablePriority(item.full);
+      const isCritical = prio <= 20;
+      tier1Raw.push({ text: item.full, isCritical, prio });
+    }
+  }
+
+  tier1Raw.sort((a, b) => a.prio - b.prio);
+
+  // 만약 필지에 Tier 1 규제가 0건이고 Tier 2만 존재하면 상위 2건을 Tier 1으로 승격해 빈 셀 방지
+  if (tier1Raw.length === 0 && tier2Items.length > 0) {
+    const promoted = tier2Items.splice(0, 2);
+    for (const p of promoted) {
+      tier1Raw.push({ text: p, isCritical: false, prio: 70 });
+    }
+  }
+
+  const tier1Items = tier1Raw.map(({ text, isCritical }) => ({ text, isCritical }));
+  const primaryText = tier1Items.map((i) => i.text).join(' · ');
+
+  let secondaryText = '';
+  if (tier2Items.length === 1) {
+    secondaryText = `도시 기본규제: ${tier2Items[0]}`;
+  } else if (tier2Items.length >= 2) {
+    const sampleNames = tier2Items
+      .slice(0, 2)
+      .map((s) => s.replace(/^\(한강\)폐기물매립시설\s*설치제한지역$/, '한강폐기물매립제한').replace(/\(위탁고도[^)]*\)/g, ''))
+      .join(' · ');
+    secondaryText =
+      tier2Items.length > 2
+        ? `외 도시 기본규제 ${tier2Items.length}건 (${sampleNames} 등)`
+        : `도시 기본규제: ${tier2Items.join(' · ')}`;
+  }
+
+  const combinedText = [primaryText, secondaryText].filter(Boolean).join('\n');
+  return {
+    tier1Items,
+    tier2Items,
+    primaryText,
+    secondaryText,
+    combinedText,
+  };
+}
+
 /**
  * PNU(19자리)로 V-World 토지이용계획속성(`getLandUseAttr`)을 조회하여
  * 토지이용계획확인원 표준 3행 구조(`국계법` / `다른 법령` / `시행령 제9조제4항`)로 반환합니다.

@@ -371,13 +371,13 @@ describe('D9 / R10 — A23 하단 문구 및 운영+자본수익률 밴드: 근�
     expect(xml).toContain('2025');
   });
 
-  it('[Negative Pair] 근거가 전혀 없으면 수익성 참고 카드와 현행 임대수익률 밴드만 렌더 (공시지가·토지 비중 불릿 없음)', async () => {
+  it('[Negative Pair] 근거가 전혀 없으면 수익성 참고 카드와 월간 현금흐름 브리핑 밴드만 렌더 (공시지가·토지 비중 불릿 및 수치 복붙 없음)', async () => {
     const xml = await renderA23({
       annualRent: BASE.annualRentKrw, totalDeposit: BASE.depositKrw, askingPrice: BASE.askingPriceKrw, capRateAsIs: 3.33,
     });
     expect(xml).not.toContain('개별공시지가 연평균');
     expect(xml).not.toContain('토지 가치 비중');
-    expect(xml).toContain('현행 임대수익률 (보증금 차감 실투자금 기준)');
+    expect(xml).toContain('월간 현금흐름 · 임대 운용 핵심');
     expect(xml).toContain('3.33%');
   });
 

@@ -95,7 +95,7 @@ describe('Round 2 Wave 2 — IM 표지·표스타일·렌트롤·입지4등급·
     expect(idxB1).toBeLessThan(idxB2);
   });
 
-  it('4. computeLocationFourGrades + A06은 4대 등급(도보·광역·상권·편의시설) 수동 오버라이드 및 2×2 네이티브 카드를 렌더링한다', async () => {
+  it('4. computeLocationFourGrades + A06은 4단계 시장·입지 시그널 단추(역세권·도로·배후·권역지가) 수동 오버라이드 및 2×2 네이티브 카드를 렌더링하고 중복 불릿을 배제한다', async () => {
     const rightData = buildBasicLocationRightData({
       twoLineAddress: '서울 강남구 역삼동 700-1',
       externalPoi: {
@@ -109,6 +109,7 @@ describe('Round 2 Wave 2 — IM 표지·표스타일·렌트롤·입지4등급·
     });
     expect(rightData.locationGrades).toHaveLength(4);
     expect(rightData.locationGrades.find((g) => g.key === 'walk')?.grade).toBe('우수');
+    expect(rightData.locationGrades.find((g) => g.key === 'amenity')?.grade).toBe('우수');
     expect(rightData.locationGrades.find((g) => g.key === 'commercial')).toMatchObject({
       grade: '보통',
       isManual: true,
@@ -132,9 +133,16 @@ describe('Round 2 Wave 2 — IM 표지·표스타일·렌트롤·입지4등급·
     });
     const buf = (await pres.write({ outputType: 'nodebuffer' })) as Buffer;
     const xml = new AdmZip(buf).getEntries().find((e) => e.entryName.includes('slide1.xml'))?.getData().toString('utf-8') || '';
-    // 주관적 4대 등급 2x2 배지 카드는 슬라이드에서 제거되고 객관 입지 지표만 렌더링한다
-    expect(xml).not.toContain('도보 접근성');
-    expect(xml).not.toContain('상권 활성화');
+    // 우측 하단 2×2 4단계 시그널 단추가 복원되고 상단 스펙 표와 중복되는 불릿 박스는 렌더링하지 않는다
+    expect(xml).toContain('역세권 · 도보');
+    expect(xml).toContain('도로 · 광역망');
+    expect(xml).toContain('배후 · 상권수요');
+    expect(xml).toContain('권역 지가 · 시장');
+    expect(xml).toContain('>우수<');
+    expect(xml).toContain('●●●●');
+    expect(xml).toContain('>보통<');
+    expect(xml).toContain('●●○○');
+    expect(xml).not.toContain('철도 교통망:');
     expect(xml).toContain('강남');
   });
 

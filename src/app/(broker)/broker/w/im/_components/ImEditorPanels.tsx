@@ -26,7 +26,14 @@ import {
   removeSecondaryLotFromAddress,
   splitMultiParcelAddressPure,
 } from "@/lib/address/multi-parcel-format";
-import type { BrokerCompRowForm } from "@/domain/building/mobile-im/broker-extras";
+import {
+  LOCATION_SIGNAL_AXES,
+  LOCATION_SIGNAL_LEVELS,
+  LOCATION_SIGNAL_META,
+  type BrokerCompRowForm,
+  type LocationGradeKey,
+  type LocationGradeValue,
+} from "@/domain/building/mobile-im/broker-extras";
 import type { ImPostitStyle } from "./ImPreviewPane";
 import {
   UUID_REGEX,
@@ -89,6 +96,10 @@ export interface ImEditorPanelsProps {
   onChangeZoning: (next: string) => void;
   completionDate: string;
   onChangeCompletionDate: (next: string) => void;
+  locationGrades?: Partial<Record<LocationGradeKey, LocationGradeValue>>;
+  onChangeLocationGrades?: (
+    next: Partial<Record<LocationGradeKey, LocationGradeValue>>
+  ) => void;
 
   // Step 2: Rent Roll
   rentRoll: RentRollRowItem[];
@@ -190,6 +201,8 @@ export function ImEditorPanels({
   onChangeZoning,
   completionDate,
   onChangeCompletionDate,
+  locationGrades = {},
+  onChangeLocationGrades,
   rentRoll,
   onChangeRentRoll,
   expectedRentRoll = [],
@@ -702,6 +715,108 @@ export function ImEditorPanels({
                             </button>
                           )}
                         </span>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {onChangeLocationGrades && (
+                <div
+                  data-testid="im-location-signal-panel"
+                  className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] p-3 space-y-2.5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="text-sm font-extrabold text-[#0F172A]">
+                        입지 · 시장 4단계 시그널 단추
+                      </span>
+                      <span className="ml-2 text-xs font-semibold text-[#475569]">
+                        기본값은 공공데이터 자동 산정 · 클릭 시 중개사 판단 우선 반영
+                      </span>
+                    </div>
+                    {Object.keys(locationGrades).length > 0 && (
+                      <button
+                        type="button"
+                        data-testid="im-location-signal-reset-btn"
+                        onClick={() => onChangeLocationGrades({})}
+                        className="min-h-[36px] px-2.5 py-1 rounded-md border border-[#CBD5E1] bg-white text-xs font-bold text-[#334155] hover:bg-slate-100 cursor-pointer"
+                      >
+                        자동 산정으로 초기화
+                      </button>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {LOCATION_SIGNAL_AXES.map((ax) => {
+                      const currentVal = locationGrades[ax.key];
+                      return (
+                        <div
+                          key={ax.key}
+                          data-testid={`im-location-signal-axis-${ax.key}`}
+                          className="rounded-md border border-[#E2E8F0] bg-white p-2.5 space-y-1.5"
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-sm font-extrabold text-[#0F172A]">
+                              {ax.label}
+                            </span>
+                            <span className="text-xs font-semibold text-[#64748B]">
+                              {currentVal ? `${currentVal} 지정됨` : "자동"}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap gap-1">
+                            <button
+                              type="button"
+                              data-testid={`im-location-signal-btn-${ax.key}-auto`}
+                              aria-pressed={!currentVal}
+                              onClick={() => {
+                                const next = { ...locationGrades };
+                                delete next[ax.key];
+                                onChangeLocationGrades(next);
+                              }}
+                              className={`min-h-[36px] px-2 py-1 rounded text-xs font-bold border transition cursor-pointer ${
+                                !currentVal
+                                  ? "bg-[#0F172A] text-white border-[#0F172A]"
+                                  : "bg-slate-50 text-[#475569] border-[#CBD5E1] hover:bg-slate-100"
+                              }`}
+                            >
+                              자동
+                            </button>
+                            {LOCATION_SIGNAL_LEVELS.map((lvl) => {
+                              const isSelected = currentVal === lvl;
+                              const meta = LOCATION_SIGNAL_META[lvl];
+                              return (
+                                <button
+                                  key={lvl}
+                                  type="button"
+                                  data-testid={`im-location-signal-btn-${ax.key}-${lvl}`}
+                                  aria-pressed={isSelected}
+                                  onClick={() =>
+                                    onChangeLocationGrades({
+                                      ...locationGrades,
+                                      [ax.key]: lvl,
+                                    })
+                                  }
+                                  style={
+                                    isSelected
+                                      ? {
+                                          backgroundColor: meta.pillBg,
+                                          color: meta.pillText,
+                                          borderColor: meta.pillBg,
+                                        }
+                                      : undefined
+                                  }
+                                  className={`min-h-[36px] px-2 py-1 rounded text-xs font-bold border transition cursor-pointer ${
+                                    isSelected
+                                      ? ""
+                                      : "bg-white text-[#1E293B] border-[#CBD5E1] hover:bg-slate-50"
+                                  }`}
+                                >
+                                  {lvl}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
                       );
                     })}
                   </div>

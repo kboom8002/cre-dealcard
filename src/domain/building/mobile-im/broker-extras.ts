@@ -57,6 +57,93 @@ export interface AcquisitionPlanUnit {
 export type LocationGradeKey = 'walk' | 'transit' | 'commercial' | 'amenity';
 export type LocationGradeValue = '우수' | '양호' | '보통' | '보완 필요';
 
+export const LOCATION_SIGNAL_AXES: ReadonlyArray<{
+  key: LocationGradeKey;
+  label: string;
+  shortHint: string;
+}> = [
+  { key: 'walk', label: '역세권 · 도보', shortHint: '지하철 도보 시간' },
+  { key: 'transit', label: '도로 · 광역망', shortHint: '접면도로·간선망' },
+  { key: 'commercial', label: '배후 · 상권수요', shortHint: '상가·배후세대' },
+  { key: 'amenity', label: '권역 지가 · 시장', shortHint: '지가변동·인프라' },
+] as const;
+
+export const LOCATION_SIGNAL_LEVELS: readonly LocationGradeValue[] = [
+  '우수',
+  '양호',
+  '보통',
+  '보완 필요',
+] as const;
+
+export const LOCATION_SIGNAL_META: Record<
+  LocationGradeValue,
+  { dots: string; pillBg: string; pillText: string; cardBorder: string; cardBg: string }
+> = {
+  우수: {
+    dots: '●●●●',
+    pillBg: '#065F46',
+    pillText: '#FFFFFF',
+    cardBorder: '#A7F3D0',
+    cardBg: '#ECFDF5',
+  },
+  양호: {
+    dots: '●●●○',
+    pillBg: '#1D4ED8',
+    pillText: '#FFFFFF',
+    cardBorder: '#BFDBFE',
+    cardBg: '#EFF6FF',
+  },
+  보통: {
+    dots: '●●○○',
+    pillBg: '#475569',
+    pillText: '#FFFFFF',
+    cardBorder: '#CBD5E1',
+    cardBg: '#F8FAFC',
+  },
+  '보완 필요': {
+    dots: '●○○○',
+    pillBg: '#B45309',
+    pillText: '#FFFFFF',
+    cardBorder: '#FDE68A',
+    cardBg: '#FFFBEB',
+  },
+};
+
+/** 클라이언트 미리보기용 경량 4단계 시그널 해석기 (수동 선택 우선, 미선택 시 주소 유무 기반 기본값) */
+export function resolveClientLocationSignals(
+  overrides?: Partial<Record<LocationGradeKey, LocationGradeValue>> | null,
+  address?: string | null,
+): Array<{
+  key: LocationGradeKey;
+  label: string;
+  grade: LocationGradeValue;
+  dots: string;
+  isManual: boolean;
+}> {
+  const hasSeoulCore = /(강남구|서초구|용산구|성동구|마포구|영등포구|송파구|중구|종로구)/.test(
+    String(address || ''),
+  );
+  const autoDefaults: Record<LocationGradeKey, LocationGradeValue> = {
+    walk: hasSeoulCore ? '우수' : '양호',
+    transit: '양호',
+    commercial: hasSeoulCore ? '우수' : '양호',
+    amenity: hasSeoulCore ? '우수' : '양호',
+  };
+  return LOCATION_SIGNAL_AXES.map((ax) => {
+    const manual = overrides?.[ax.key];
+    const isValidManual =
+      manual === '우수' || manual === '양호' || manual === '보통' || manual === '보완 필요';
+    const grade = isValidManual ? manual : autoDefaults[ax.key];
+    return {
+      key: ax.key,
+      label: ax.label,
+      grade,
+      dots: LOCATION_SIGNAL_META[grade].dots,
+      isManual: Boolean(isValidManual),
+    };
+  });
+}
+
 export interface BrokerExtras {
   investment_points?: string[];
   closing_line?: string;

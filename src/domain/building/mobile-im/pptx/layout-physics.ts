@@ -13,6 +13,21 @@
 export * from './utils/layout-physics';
 
 /**
+ * Malgun Gothic (맑은 고딕) CJK safety width multiplier (+8%):
+ * Windows PowerPoint substitutes '맑은 고딕' when 'Pretendard' is not installed locally,
+ * expanding Hangul glyph advance widths by ~6–8%. Dividing container fit width by 1.08
+ * prevents unexpected line wraps when brokers edit or present on standard Windows PCs.
+ */
+export const MALGUN_GOTHIC_WIDTH_SAFETY_FACTOR = 1.08;
+
+export function getSafeFitWidthInches(widthInches: number, fontFace?: string): number {
+  if (widthInches <= 0) return 0;
+  const f = String(fontFace || '').toLowerCase();
+  const isMalgunOrDefault = !f || f.includes('맑은') || f.includes('malgun') || f.includes('pretendard');
+  return isMalgunOrDefault ? widthInches / MALGUN_GOTHIC_WIDTH_SAFETY_FACTOR : widthInches;
+}
+
+/**
  * Returns physical character width in inches based on typographic class.
  *
  * Metrics:

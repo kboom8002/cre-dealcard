@@ -8,7 +8,14 @@
  * 단위: 인치 (pptxgenjs 기본)
  */
 import type PptxGenJS from 'pptxgenjs';
-import type { PptxThemeTokens } from './pptx-theme';
+import {
+  getEditorialEditionSpec,
+  resolveEditorialEditionId,
+  type EditorialEditionId,
+  type EditorialEditionScale,
+  type EditorialEditionSpec,
+  type PptxThemeTokens,
+} from './pptx-theme';
 import { textH as computeTextH, fitTextToBox, fitTableCell, getCharWidthInches, simulateTextWrap } from './layout-physics';
 import { shortenWithoutEllipsis } from './text-budget';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -23,11 +30,51 @@ export const M = 0.62;     // 좌우 표준 안전 마진 (SSoT 정본: im.budge
 export const CW = 12.093;  // 콘텐츠 폭 = W - M*2 (13.333 - 1.24 = 12.093)
 export const SAFE_BOTTOM = 6.75; // 안전 지면 하한 (푸터 침범 차단)
 
+export function getEditionId(): EditorialEditionId {
+  const store = ActiveThemeStore.getStore();
+  return resolveEditorialEditionId(
+    store?.THEME_META?.editorialEdition ?? store?.theme?.editorialEdition ?? rawTHEME_META.editorialEdition,
+  );
+}
+
+export function getEditionSpec(): EditorialEditionSpec {
+  return getEditorialEditionSpec(getEditionId());
+}
+
+export function isDarkCanvasEdition(): boolean {
+  return getEditionSpec().isDarkCanvas;
+}
+
+export function getMarginX(): number {
+  const ed = getEditionId();
+  return ed === 'institutional_standard' ? M : getEditorialEditionSpec(ed).marginX;
+}
+
+export function getContentW(): number {
+  const ed = getEditionId();
+  if (ed === 'institutional_standard') return CW;
+  const mx = getEditorialEditionSpec(ed).marginX;
+  return Math.round((W - mx * 2) * 1000) / 1000;
+}
+
+export function getEditorialScale(): EditorialEditionScale {
+  return getEditionSpec().scale;
+}
+
+export function setDealRibbonText(text: string): void {
+  const store = ActiveThemeStore.getStore();
+  if (store) {
+    store.THEME_META.dealRibbonText = text;
+  } else {
+    rawTHEME_META.dealRibbonText = text;
+  }
+}
+
 /** §6 컬럼 패턴 — 컬럼 폭 계산 */
-export const col = (n: number, gap: number): number => (CW - gap * (n - 1)) / n;
+export const col = (n: number, gap: number): number => (getContentW() - gap * (n - 1)) / n;
 
 /** §6 컬럼 패턴 — i번째 컬럼 x 좌표 */
-export const colX = (i: number, w: number, gap: number): number => M + i * (w + gap);
+export const colX = (i: number, w: number, gap: number): number => getMarginX() + i * (w + gap);
 
 /** §6.1 표준 2컬럼 분할 바운더리 */
 export interface TwoColBounds {
@@ -49,31 +96,55 @@ export function split2Col(
   h: number,
   customGap?: number
 ): TwoColBounds {
-  let lw = 7.30;
+  const mx = getMarginX();
+  const cw = getContentW();
+  let lw = Math.round(cw * 0.604 * 1000) / 1000;
   let gap = customGap ?? 0.40;
 
-  switch (preset) {
-    case '60_40':
-      lw = 7.30;
-      gap = customGap ?? 0.40;
-      break;
-    case '50_50':
-      gap = customGap ?? 0.40;
-      lw = customGap !== undefined ? Math.floor(((CW - gap) / 2) * 1000) / 1000 : 5.846;
-      break;
-    case '45_55':
-      lw = 5.45;
-      gap = customGap ?? 0.28;
-      break;
-    case 'stacking':
-      lw = 3.40;
-      gap = customGap ?? 0.30;
-      break;
+  if (getEditionId() === 'institutional_standard') {
+    lw = 7.30;
+    switch (preset) {
+      case '60_40':
+        lw = 7.30;
+        gap = customGap ?? 0.40;
+        break;
+      case '50_50':
+        gap = customGap ?? 0.40;
+        lw = customGap !== undefined ? Math.floor(((CW - gap) / 2) * 1000) / 1000 : 5.846;
+        break;
+      case '45_55':
+        lw = 5.45;
+        gap = customGap ?? 0.28;
+        break;
+      case 'stacking':
+        lw = 3.40;
+        gap = customGap ?? 0.30;
+        break;
+    }
+  } else {
+    switch (preset) {
+      case '60_40':
+        gap = customGap ?? 0.40;
+        lw = Math.round((cw - gap) * 0.62 * 1000) / 1000;
+        break;
+      case '50_50':
+        gap = customGap ?? 0.40;
+        lw = Math.floor(((cw - gap) / 2) * 1000) / 1000;
+        break;
+      case '45_55':
+        gap = customGap ?? 0.28;
+        lw = Math.round((cw - gap) * 0.46 * 1000) / 1000;
+        break;
+      case 'stacking':
+        gap = customGap ?? 0.30;
+        lw = 3.20;
+        break;
+    }
   }
 
-  const rw = Math.round((CW - lw - gap) * 1000) / 1000;
-  const left = { x: M, y, w: lw, h };
-  const right = { x: Math.round((M + lw + gap) * 1000) / 1000, y, w: rw, h };
+  const rw = Math.round((cw - lw - gap) * 1000) / 1000;
+  const left = { x: mx, y, w: lw, h };
+  const right = { x: Math.round((mx + lw + gap) * 1000) / 1000, y, w: rw, h };
 
   return { left, right, gap };
 }
@@ -105,6 +176,8 @@ export interface ActiveThemeContext {
     companyName: string;
     companyTagline: string;
     presetId: string;
+    editorialEdition: EditorialEditionId;
+    dealRibbonText?: string;
   };
   PV: Record<ProvenanceKind, [string, string, string]>;
 }
@@ -176,8 +249,8 @@ const rawC: Record<string, string> = {
   ink3:  '27333F',
   slate: '2E3A4A',
   body:  '2B3440',
-  mute:  '7A8794',
-  mute2: '9AA5B1',
+  mute:  '52606D',
+  mute2: '64748B',
   line:  'DDE3E8',
   line2: 'EEF1F4',
   bg:    'FFFFFF',
@@ -364,12 +437,16 @@ const rawTHEME_META: {
   companyName: string;
   companyTagline: string;
   presetId: string;
+  editorialEdition: EditorialEditionId;
+  dealRibbonText?: string;
 } = {
   coverStyle: 'institutional_masses',
   layoutStyle: 'classic',
   companyName: '크리딜',
   companyTagline: '상업용 부동산 투자 플랫폼',
   presetId: 'golden_institutional',
+  editorialEdition: 'institutional_standard',
+  dealRibbonText: undefined,
 };
 
 export const THEME_META = createThemeProxy(rawTHEME_META, ctx => ctx.THEME_META);
@@ -439,11 +516,13 @@ export function buildThemeContext(theme: PptxThemeTokens): ActiveThemeContext {
   const themeTITLE_KR = theme.titleFont || themeKR;
 
   const themeMeta = {
-    coverStyle:     theme.coverStyle,
-    layoutStyle:    theme.layoutStyle,
-    companyName:    theme.companyName,
-    companyTagline: theme.companyTagline,
-    presetId:       theme.presetId,
+    coverStyle:       theme.coverStyle,
+    layoutStyle:      theme.layoutStyle,
+    companyName:      theme.companyName,
+    companyTagline:   theme.companyTagline,
+    presetId:         theme.presetId,
+    editorialEdition: resolveEditorialEditionId(theme.editorialEdition),
+    dealRibbonText:   undefined as string | undefined,
   };
 
   const themePV: Record<ProvenanceKind, [string, string, string]> = {
@@ -544,11 +623,12 @@ export function setActiveTheme(theme: PptxThemeTokens): void {
 
   // ── 메타 ──
   Object.assign(targetMeta, {
-    coverStyle:     theme.coverStyle,
-    layoutStyle:    theme.layoutStyle,
-    companyName:    theme.companyName,
-    companyTagline: theme.companyTagline,
-    presetId:       theme.presetId,
+    coverStyle:       theme.coverStyle,
+    layoutStyle:      theme.layoutStyle,
+    companyName:      theme.companyName,
+    companyTagline:   theme.companyTagline,
+    presetId:         theme.presetId,
+    editorialEdition: resolveEditorialEditionId(theme.editorialEdition),
   });
 
   // ── PV (provenance 배지) 색상 갱신 — D29 M-5 정본 9종 ──
@@ -615,7 +695,7 @@ export function light(pres: PptxGenJS): Slide {
 /** 어두운 슬라이드 생성 */
 export function dark(pres: PptxGenJS): Slide {
   const s = pres.addSlide();
-  s.background = { fill: C.ink };
+  s.background = { fill: isDarkCanvasEdition() ? C.bg : C.ink };
   return s;
 }
 
@@ -646,11 +726,269 @@ function fitTitleHeader(cleanTitle: string, titleW: number, initialFs: number, d
 }
 
 /**
- * Basic IM(credeal_basic): 슬라이드 제목 위 소형 키커(예: '요약' / '요약', 'Land & Cadastral' / '토지 정보')는
- * 큰 제목과 중복되므로 표시하지 않는다. 번호 배지와 큰 제목만 수직 정렬한다.
+ * Basic IM(credeal_basic): 한글 소형 키커('요약'/'요약')의 동어 반복을 막으면서
+ * CBRE/JLL 급 프라임 기관용 영문 섹션 마이크로 키커를 매핑한다.
  */
 export function isKickerSuppressed(): boolean {
   return THEME_META.presetId === 'credeal_basic';
+}
+
+export function resolveInstitutionalMicroKicker(rawKicker: string, cleanTitle: string): string {
+  const t = `${rawKicker || ''} ${cleanTitle || ''}`.trim();
+  const pageFraction = cleanTitle.match(/\((\d+\/\d+)\)/)?.[1];
+  const suffix = pageFraction ? ` (${pageFraction})` : '';
+
+  if (/기대수익률\s*임대차|Expected\s*Rent\s*Roll/i.test(t)) return `PRO-FORMA RENT ROLL${suffix}`;
+  if (/임대차|렌트롤|스태킹|Rent\s*Roll|Stacking/i.test(t)) return `RENT ROLL & TENANCY${suffix}`;
+  if (/요약|핵심\s*투자\s*지표|Executive\s*Summary|Summary/i.test(t)) return 'EXECUTIVE SUMMARY';
+  if (/물건\s*개요|건축물\s*개요|자산\s*개요|Property\s*Overview|Building/i.test(t)) return 'PROPERTY OVERVIEW';
+  if (/입지|접근성|교통|Location/i.test(t)) return 'LOCATION & ACCESSIBILITY';
+  if (/토지|용도지역|지적|Land|Zoning/i.test(t)) return 'LAND & ZONING REGULATION';
+  if (/수익률|밸류에이션|재무|Yield|Valuation/i.test(t)) return 'YIELD & VALUATION';
+  if (/사진|전경|갤러리|Gallery|Photo/i.test(t)) return `PROPERTY GALLERY${suffix}`;
+  if (/문의|유의사항|면책|Closing|Disclaimer/i.test(t)) return 'INQUIRY & DISCLAIMER';
+  if (/시세|거래\s*사례|실거래|Comparable/i.test(t)) return 'MARKET COMPARABLES';
+  if (/매입\s*후|전략|밸류애드|Value/i.test(t)) return 'VALUE-ADD STRATEGY';
+
+  const asciiOnly = String(rawKicker || '').trim();
+  if (asciiOnly && /^[A-Za-z0-9\s&·/\-()]+$/.test(asciiOnly)) {
+    return asciiOnly.toUpperCase();
+  }
+  return 'INVESTMENT MEMORANDUM';
+}
+
+export function resolveKoreanChapterLabel(numStr: string, rawKicker: string, cleanTitle: string): string {
+  const t = `${rawKicker || ''} ${cleanTitle || ''}`.trim();
+  const chNum = Number(numStr);
+  const chPrefix = Number.isFinite(chNum) && chNum > 0 ? `제${chNum}장` : '';
+
+  let korSection = '매각 브리핑';
+  if (/요약|핵심\s*투자|Summary/i.test(t)) korSection = '핵심 투자 요약';
+  else if (/물건\s*개요|건축물|자산\s*개요|Overview/i.test(t)) korSection = '건축물 및 매매 개요';
+  else if (/입지|접근성|교통|Location/i.test(t)) korSection = '입지 및 교통 여건';
+  else if (/토지|용도지역|지적|Land/i.test(t)) korSection = '토지 및 공법 현황';
+  else if (/임대차|렌트롤|스태킹|Rent\s*Roll/i.test(t)) korSection = '층별 임대차 현황';
+  else if (/수익률|밸류에이션|재무|Yield/i.test(t)) korSection = '매매가 및 수익 구조';
+  else if (/시세|거래\s*사례|실거래|Comparable/i.test(t)) korSection = '주변 시세 및 실거래 비교';
+  else if (/사진|전경|갤러리|Gallery/i.test(t)) korSection = '현장 실사 사진첩';
+  else if (/문의|유의사항|면책|Closing/i.test(t)) korSection = '담당 중개사무소 안내';
+
+  return chPrefix ? `${chPrefix}  ·  ${korSection}` : korSection;
+}
+
+function renderNonStandardEditionHeader(
+  s: Slide,
+  numStr: string,
+  cleanKicker: string,
+  cleanTitle: string,
+  sub?: string,
+  onDark?: boolean,
+): boolean {
+  const editionId = getEditionId();
+  if (editionId === 'institutional_standard') return false;
+
+  const spec = getEditionSpec();
+  const mx = getMarginX();
+  const cw = getContentW();
+  const scale = spec.scale;
+  const microKicker = resolveInstitutionalMicroKicker(cleanKicker, cleanTitle);
+  const titleColor = onDark && !spec.isDarkCanvas ? 'FFFFFF' : C.ink;
+  const subColor = onDark && !spec.isDarkCanvas ? CD.mute : C.mute;
+
+  switch (spec.headerGrammar) {
+    case 'swiss_index': {
+      const safeHeaderW = cw / 1.08;
+      const { titleFit, isTwoLine, titleH } = fitTitleHeader(cleanTitle, safeHeaderW, scale.L1_TITLE, 0.42);
+      const indexLeft = numStr ? `${numStr}  —  ${microKicker}` : microKicker;
+      s.addText(indexLeft, {
+        x: mx, y: 0.38, w: cw * 0.72, h: 0.20,
+        fontFace: NUM, fontSize: 9.2, bold: true, color: C.mute, charSpacing: 1.5, valign: 'middle', margin: 0,
+      });
+      s.addText('ARCHITECTURAL BRIEF', {
+        x: mx + cw * 0.72, y: 0.38, w: cw * 0.28, h: 0.20,
+        fontFace: NUM, fontSize: 8.8, bold: false, color: C.mute, charSpacing: 1.5, align: 'right', valign: 'middle', margin: 0,
+      });
+      const titleY = 0.60;
+      s.addText(titleFit.displayText, {
+        x: mx, y: titleY, w: cw, h: titleH,
+        fontSize: titleFit.fontSize, bold: true, color: titleColor,
+        fontFace: TITLE_KR, valign: 'middle', margin: 0, shrinkText: true,
+      });
+      const subY = isTwoLine ? Math.max(1.03, titleY + titleH + 0.03) : 1.03;
+      if (sub) {
+        s.addText(sub, {
+          x: mx, y: subY, w: cw, h: 0.22,
+          fontSize: 10.2, color: subColor, fontFace: KR, valign: 'middle', margin: 0,
+        });
+      }
+      const ruleY = sub ? subY + 0.24 : (isTwoLine ? titleY + titleH + 0.06 : 1.08);
+      s.addShape('line', {
+        x: mx, y: ruleY, w: cw, h: 0,
+        line: { color: onDark && !spec.isDarkCanvas ? CD.border : C.ink, width: 0.6 },
+      });
+      return true;
+    }
+
+    case 'korean_chapter': {
+      const safeHeaderW = cw / 1.08;
+      const { titleFit, isTwoLine, titleH } = fitTitleHeader(cleanTitle, safeHeaderW, scale.L1_TITLE, 0.44);
+      const chapterLabel = resolveKoreanChapterLabel(numStr, cleanKicker, cleanTitle);
+      s.addText(chapterLabel, {
+        x: mx, y: 0.36, w: cw, h: 0.24,
+        fontFace: KR, fontSize: 10.5, bold: true,
+        color: onDark ? (CD.accentText || 'F5EFE2') : C.brass,
+        valign: 'middle', margin: 0,
+      });
+      const titleY = 0.62;
+      s.addText(titleFit.displayText, {
+        x: mx, y: titleY, w: cw, h: titleH,
+        fontSize: titleFit.fontSize, bold: true, color: titleColor,
+        fontFace: TITLE_KR, valign: 'middle', margin: 0, shrinkText: true,
+      });
+      const subY = isTwoLine ? Math.max(1.06, titleY + titleH + 0.03) : 1.06;
+      if (sub) {
+        s.addText(sub, {
+          x: mx, y: subY, w: cw, h: 0.24,
+          fontSize: 11.2, color: subColor, fontFace: KR, valign: 'middle', margin: 0,
+        });
+      }
+      const ruleY = sub ? subY + 0.26 : (isTwoLine ? titleY + titleH + 0.05 : 1.10);
+      s.addShape('line', {
+        x: mx, y: ruleY, w: cw, h: 0,
+        line: { color: onDark ? C.brass : C.brass, width: 1.2 },
+      });
+      s.addShape('line', {
+        x: mx, y: ruleY + 0.035, w: cw, h: 0,
+        line: { color: onDark ? CD.border : C.line, width: 0.5 },
+      });
+      return true;
+    }
+
+    case 'magazine_masthead': {
+      const mastAccent = onDark && !spec.isDarkCanvas ? (CD.accentText || 'F4A261') : C.brass;
+      s.addShape('line', {
+        x: mx, y: 0.34, w: cw, h: 0,
+        line: { color: onDark ? CD.border : C.ink, width: 0.85 },
+      });
+      const mastLeft = numStr ? `SECTION ${numStr}  ·  ${microKicker}` : microKicker;
+      s.addText(mastLeft, {
+        x: mx, y: 0.39, w: cw * 0.70, h: 0.20,
+        fontFace: NUM, fontSize: 9.0, bold: true, color: mastAccent, charSpacing: 1.8, valign: 'middle', margin: 0,
+      });
+      s.addText('PROPERTY MONOGRAPH', {
+        x: mx + cw * 0.70, y: 0.39, w: cw * 0.30, h: 0.20,
+        fontFace: NUM, fontSize: 8.8, bold: true, color: onDark ? CD.mute : C.mute, charSpacing: 1.5, align: 'right', valign: 'middle', margin: 0,
+      });
+      const safeHeaderW = cw / 1.08;
+      const { titleFit, isTwoLine, titleH } = fitTitleHeader(cleanTitle, safeHeaderW, scale.L1_TITLE, 0.42);
+      const titleY = 0.61;
+      s.addText(titleFit.displayText, {
+        x: mx, y: titleY, w: cw, h: titleH,
+        fontSize: titleFit.fontSize, bold: true, color: titleColor,
+        fontFace: TITLE_KR, valign: 'middle', margin: 0, shrinkText: true,
+      });
+      const ruleY = isTwoLine ? titleY + titleH + 0.05 : 1.08;
+      s.addShape('line', {
+        x: mx, y: ruleY, w: cw, h: 0,
+        line: { color: onDark ? CD.border : C.line, width: 0.55 },
+      });
+      s.addShape('rect', {
+        x: mx, y: ruleY - 0.015, w: 1.80, h: 0.03,
+        fill: { color: mastAccent },
+      });
+      return true;
+    }
+
+    case 'dark_bento_header': {
+      const pillW = numStr ? 0.48 : 0;
+      if (numStr) {
+        s.addShape('roundRect', {
+          x: mx, y: 0.37, w: pillW, h: 0.22,
+          rectRadius: 0.05,
+          fill: { color: CD.accentBg || '262012' },
+          line: { color: C.brass, width: 0.6 },
+        });
+        s.addText(numStr, {
+          x: mx, y: 0.37, w: pillW, h: 0.22,
+          fontFace: NUM, fontSize: 9.2, bold: true, color: C.brass, align: 'center', valign: 'middle', margin: 0,
+        });
+      }
+      s.addText(microKicker, {
+        x: mx + (numStr ? pillW + 0.12 : 0), y: 0.37, w: cw - pillW - 0.12, h: 0.22,
+        fontFace: NUM, fontSize: 9.0, bold: true, color: C.brass, charSpacing: 2.0, valign: 'middle', margin: 0,
+      });
+      const safeHeaderW = cw / 1.08;
+      const { titleFit, isTwoLine, titleH } = fitTitleHeader(cleanTitle, safeHeaderW, scale.L1_TITLE, 0.42);
+      const titleY = 0.62;
+      s.addText(titleFit.displayText, {
+        x: mx, y: titleY, w: cw, h: titleH,
+        fontSize: titleFit.fontSize, bold: true, color: 'F8FAFC',
+        fontFace: TITLE_KR, valign: 'middle', margin: 0, shrinkText: true,
+      });
+      const ruleY = isTwoLine ? titleY + titleH + 0.05 : 1.09;
+      s.addShape('line', {
+        x: mx, y: ruleY, w: cw, h: 0,
+        line: { color: C.line, width: 0.6 },
+      });
+      s.addShape('line', {
+        x: mx, y: ruleY, w: 1.60, h: 0,
+        line: { color: C.brass, width: 1.6 },
+      });
+      return true;
+    }
+
+    case 'ic_deal_ribbon': {
+      const ribbonText = THEME_META.dealRibbonText;
+      const hasRibbon = Boolean(ribbonText && !onDark);
+      const ribbonW = hasRibbon ? 4.65 : 0;
+      const availTitleW = hasRibbon ? cw - ribbonW - 0.22 : cw;
+      const safeHeaderW = availTitleW / 1.08;
+      const { titleFit, isTwoLine, titleH } = fitTitleHeader(cleanTitle, safeHeaderW, scale.L1_TITLE, 0.40);
+
+      const kickerLabel = numStr ? `${numStr}  |  ${microKicker}` : microKicker;
+      s.addText(kickerLabel, {
+        x: mx, y: 0.36, w: availTitleW, h: 0.20,
+        fontFace: NUM, fontSize: 8.8, bold: true, color: onDark && !spec.isDarkCanvas ? (CD.accentText || 'E0F2FE') : C.brass, charSpacing: 1.6, valign: 'middle', margin: 0,
+      });
+      const titleY = 0.58;
+      s.addText(titleFit.displayText, {
+        x: mx, y: titleY, w: availTitleW, h: titleH,
+        fontSize: titleFit.fontSize, bold: true, color: titleColor,
+        fontFace: TITLE_KR, valign: 'middle', margin: 0, shrinkText: true,
+      });
+
+      if (hasRibbon && ribbonText) {
+        const rx = mx + cw - ribbonW;
+        s.addShape('rect', {
+          x: rx, y: 0.38, w: ribbonW, h: 0.56,
+          fill: { color: C.brassT || 'F0F6FC' },
+          line: { color: C.brass, width: 0.75 },
+        });
+        s.addShape('rect', {
+          x: rx, y: 0.38, w: 0.05, h: 0.56,
+          fill: { color: C.ink },
+        });
+        s.addText('IC DEAL TICKET', {
+          x: rx + 0.14, y: 0.41, w: ribbonW - 0.22, h: 0.18,
+          fontFace: NUM, fontSize: 8.2, bold: true, color: C.brass, charSpacing: 1.2, valign: 'middle', margin: 0,
+        });
+        s.addText(ribbonText, {
+          x: rx + 0.14, y: 0.60, w: ribbonW - 0.22, h: 0.30,
+          fontFace: KR, fontSize: 9.5, bold: true, color: C.ink, valign: 'middle', shrinkText: true, margin: 0,
+        });
+      }
+
+      const ruleY = isTwoLine ? titleY + titleH + 0.05 : 1.06;
+      s.addShape('line', {
+        x: mx, y: ruleY, w: cw, h: 0,
+        line: { color: onDark ? CD.border : C.ink, width: 1.2 },
+      });
+      return true;
+    }
+
+    default:
+      return false;
+  }
 }
 
 /** §5 밝은 슬라이드 제목 블록 — layoutStyle 분기 */
@@ -673,6 +1011,10 @@ export function head(
   const cleanTitle = sanitizeText(title) || '개요';
   const cleanKicker = sanitizeText(kicker) || kicker;
   const hideKicker = isKickerSuppressed();
+
+  if (renderNonStandardEditionHeader(s, numStr, cleanKicker, cleanTitle, sub, false)) {
+    return;
+  }
 
   switch (style) {
     // ── modern: 좌측 액센트 세로 바 + 좌정렬 ──
@@ -875,9 +1217,56 @@ export function head(
       break;
     }
 
-    // ── classic: 황동 원 + 좌정렬 (기본값) ──
+    // ── classic: credeal_basic 프라임 마이크로 키커 에디토리얼 헤더 / 기타 프리셋 클래식 헤더 ──
     case 'classic':
     default: {
+      if (THEME_META.presetId === 'credeal_basic') {
+        const titleW = CW;
+        const safeHeaderW = titleW / 1.08;
+        const { titleFit, isTwoLine, titleH } = fitTitleHeader(cleanTitle, safeHeaderW, IM_EDITORIAL_SCALE.L1_TITLE, 0.40);
+        const microKicker = resolveInstitutionalMicroKicker(cleanKicker, cleanTitle);
+        const kickerY = 0.38;
+        const titleY = 0.60;
+        const subY = isTwoLine ? Math.max(1.02, titleY + titleH + 0.03) : 1.02;
+        const ruleY = sub ? subY + 0.24 : (isTwoLine ? titleY + titleH + 0.05 : 1.08);
+
+        const kickerRuns = numStr
+          ? [
+              { text: numStr, options: { fontFace: NUM, fontSize: 9.0, bold: true, color: C.brassD || C.brass, charSpacing: 1.5 } },
+              { text: '   |   ', options: { fontFace: NUM, fontSize: 8.5, bold: false, color: C.slate } },
+              { text: microKicker, options: { fontFace: NUM, fontSize: 8.5, bold: true, color: C.slate, charSpacing: 2.0 } },
+            ]
+          : [
+              { text: microKicker, options: { fontFace: NUM, fontSize: 8.5, bold: true, color: C.slate, charSpacing: 2.0 } },
+            ];
+
+        s.addText(kickerRuns as any, {
+          x: M, y: kickerY, w: titleW, h: 0.20,
+          valign: 'middle', margin: 0,
+        });
+        s.addText(titleFit.displayText, {
+          x: M, y: titleY, w: titleW, h: titleH,
+          fontSize: titleFit.fontSize, bold: true, color: C.ink,
+          fontFace: TITLE_KR, valign: 'middle', margin: 0, shrinkText: true,
+        });
+        if (sub) {
+          s.addText(sub, {
+            x: M, y: subY, w: titleW, h: 0.22,
+            fontSize: 10.2, color: C.mute,
+            fontFace: KR, valign: 'middle', margin: 0,
+          });
+        }
+        s.addShape('line', {
+          x: M, y: ruleY, w: CW, h: 0,
+          line: { color: C.line, width: 0.6 },
+        });
+        s.addShape('line', {
+          x: M, y: ruleY, w: 1.35, h: 0,
+          line: { color: C.brass, width: 1.6 },
+        });
+        break;
+      }
+
       const titleW = CW - 0.62;
       const { titleFit, isTwoLine, titleH } = fitTitleHeader(cleanTitle, titleW, 23, 0.40);
       // 키커 미표시 시: 번호 원(중심 y=0.71)과 제목 중심을 일치
@@ -940,6 +1329,10 @@ export function headD(
   const cleanTitle = sanitizeText(title) || '개요';
   const cleanKicker = sanitizeText(kicker) || kicker;
   const hideKicker = isKickerSuppressed();
+
+  if (renderNonStandardEditionHeader(s, numStr, cleanKicker, cleanTitle, sub, true)) {
+    return;
+  }
 
   switch (style) {
     case 'modern': {
@@ -1045,6 +1438,53 @@ export function headD(
     }
     case 'classic':
     default: {
+      if (THEME_META.presetId === 'credeal_basic') {
+        const titleW = CW;
+        const safeHeaderW = titleW / 1.08;
+        const { titleFit, isTwoLine, titleH } = fitTitleHeader(cleanTitle, safeHeaderW, IM_EDITORIAL_SCALE.L1_TITLE, 0.42);
+        const microKicker = resolveInstitutionalMicroKicker(cleanKicker, cleanTitle);
+        const kickerY = 0.38;
+        const titleY = 0.60;
+        const subY = isTwoLine ? Math.max(1.04, titleY + titleH + 0.03) : 1.04;
+        const ruleY = sub ? subY + 0.24 : (isTwoLine ? titleY + titleH + 0.05 : 1.08);
+
+        const kickerRuns = numStr
+          ? [
+              { text: numStr, options: { fontFace: NUM, fontSize: 9.0, bold: true, color: C.brass, charSpacing: 1.5 } },
+              { text: '   |   ', options: { fontFace: NUM, fontSize: 8.5, bold: false, color: CD.mute } },
+              { text: microKicker, options: { fontFace: NUM, fontSize: 8.5, bold: true, color: CD.mute, charSpacing: 2.0 } },
+            ]
+          : [
+              { text: microKicker, options: { fontFace: NUM, fontSize: 8.5, bold: true, color: CD.mute, charSpacing: 2.0 } },
+            ];
+
+        s.addText(kickerRuns as any, {
+          x: M, y: kickerY, w: titleW, h: 0.20,
+          valign: 'middle', margin: 0,
+        });
+        s.addText(titleFit.displayText, {
+          x: M, y: titleY, w: titleW, h: titleH,
+          fontSize: titleFit.fontSize, bold: true, color: 'FFFFFF',
+          fontFace: TITLE_KR, valign: 'middle', margin: 0, shrinkText: true,
+        });
+        if (sub) {
+          s.addText(sub, {
+            x: M, y: subY, w: titleW, h: 0.22,
+            fontSize: 10.2, color: CD.mute,
+            fontFace: KR, valign: 'middle', margin: 0,
+          });
+        }
+        s.addShape('line', {
+          x: M, y: ruleY, w: CW, h: 0,
+          line: { color: CD.border, width: 0.6 },
+        });
+        s.addShape('line', {
+          x: M, y: ruleY, w: 1.35, h: 0,
+          line: { color: C.brass, width: 1.6 },
+        });
+        break;
+      }
+
       const titleW = CW - 0.62;
       const { titleFit, isTwoLine, titleH } = fitTitleHeader(cleanTitle, titleW, 24, 0.46);
       const titleY = hideKicker ? Math.max(0.42, 0.71 - titleH / 2) : 0.72;
@@ -1075,6 +1515,46 @@ export function foot(
   const safeDocno = (docno != null && docno !== 'undefined' && docno !== 'null') ? docno : '';
   const showPage = typeof page === 'number' && Number.isFinite(page) && page > 0;
   const pageText = showPage ? String(page) : '';
+  const editionId = getEditionId();
+  if (editionId !== 'institutional_standard') {
+    const spec = getEditionSpec();
+    const mx = getMarginX();
+    const cw = getContentW();
+    const footFs = editionId === 'heritage_comfort' ? 9.8 : Math.max(8.8, spec.scale.L5_CAPTION);
+    const footColor = onDark && !spec.isDarkCanvas ? CD.mute : C.mute;
+    const ruleColor = onDark && !spec.isDarkCanvas ? CD.border : C.line;
+
+    if (!onDark || spec.isDarkCanvas) {
+      s.addShape('line', {
+        x: mx, y: 6.92, w: cw, h: 0,
+        line: { color: ruleColor, width: 0.55 },
+      });
+    }
+    const leftFootText = safeDocno
+      ? `${THEME_META.companyName || 'CREDEAL'}   ·   ${safeDocno}`
+      : `${THEME_META.companyName || 'CREDEAL'}`;
+    s.addText(leftFootText, {
+      x: mx, y: 6.98, w: cw - 1.2, h: 0.26,
+      fontSize: footFs, color: footColor, fontFace: KR, valign: 'middle', margin: 0,
+    });
+    if (showPage) {
+      const formattedPage =
+        editionId === 'heritage_comfort'
+          ? `${pageText}면`
+          : pageText.padStart(2, '0');
+      s.addText(formattedPage, {
+        x: mx + cw - 1.1, y: 6.98, w: 1.1, h: 0.26,
+        align: 'right', valign: 'middle',
+        fontSize: editionId === 'heritage_comfort' ? 10.0 : footFs,
+        bold: true,
+        color: onDark && !spec.isDarkCanvas ? (CD.accentText || 'F8FAFC') : (C.brassD || C.brass),
+        fontFace: editionId === 'heritage_comfort' ? KR : NUM,
+        margin: 0,
+      });
+    }
+    return;
+  }
+
   const textColor = onDark ? CD.faint : C.mute;
   const style = THEME_META.layoutStyle;
 
@@ -1095,10 +1575,10 @@ export function foot(
       break;
     }
     case 'executive': {
-      // 중앙 정렬 + 상단 라인
+      // 중앙 정렬 + 상단 라인 (인쇄 안전 ≥ 0.5pt)
       s.addShape('line', {
         x: M, y: 6.94, w: CW, h: 0,
-        line: { color: C.brass, width: 0.3 },
+        line: { color: C.brass, width: 0.5 },
       });
       s.addText(safeDocno, {
         x: M, y: 7.00, w: CW * 0.5, h: 0.22,
@@ -1166,17 +1646,23 @@ export function foot(
     }
     case 'classic':
     default: {
+      if (THEME_META.presetId === 'credeal_basic' && !onDark) {
+        s.addShape('line', {
+          x: M, y: 6.92, w: CW, h: 0,
+          line: { color: C.line, width: 0.5 },
+        });
+      }
       const classicText = safeDocno
         ? `${THEME_META.companyName || 'CREDEAL'}   |   ${safeDocno}`
         : `${THEME_META.companyName || 'CREDEAL'}`;
       s.addText(classicText, {
         x: M, y: 6.98, w: 8, h: 0.24,
-        fontSize: 8, color: textColor, fontFace: KR, margin: 0,
+        fontSize: 8.5, color: textColor, fontFace: KR, margin: 0,
       });
       if (showPage) {
-        s.addText(pageText, {
+        s.addText(pageText.padStart(2, '0'), {
           x: W - M - 1.0, y: 6.98, w: 1.0, h: 0.24,
-          align: 'right', fontSize: 9, bold: true, color: C.brass, fontFace: NUM, margin: 0,
+          align: 'right', fontSize: 9, bold: true, color: onDark ? C.brass : (C.brassD || C.brass), fontFace: NUM, margin: 0,
         });
       }
       break;
@@ -1184,24 +1670,50 @@ export function foot(
   }
 }
 
-/** Pro 워터마크 */
+/** 워터마크 (발행 차단 경고는 중앙 고시인성, 일반 수신자 워터마크는 차트·지도 침범을 막는 하단 여백 저간섭 배치) */
 export function watermark(
   s: Slide,
   text: string,
   onDark?: boolean,
 ): void {
+  const isBlockingAlert = String(text || '').trim().startsWith('⚠');
+  if (isBlockingAlert) {
+    s.addText(text, {
+      x: 1.5, y: 2.5, w: 10, h: 2.5,
+      align: 'center', valign: 'middle',
+      fontSize: 32, bold: true,
+      color: onDark ? 'FCA5A5' : 'DC2626',
+      transparency: 76,
+      rotate: -28,
+      fontFace: KR, margin: 0,
+    });
+    return;
+  }
   s.addText(text, {
-    x: 1.5, y: 2.5, w: 10, h: 2.5,
+    x: 2.6, y: 6.58, w: 8.1, h: 0.30,
     align: 'center', valign: 'middle',
-    fontSize: 36, bold: true,
-    color: onDark ? '1A2636' : 'E8ECF0',
-    transparency: 85,
-    rotate: -30,
+    fontSize: 11, bold: true,
+    color: onDark ? '334155' : 'CBD5E1',
+    transparency: 88,
+    rotate: -6,
     fontFace: KR, margin: 0,
   });
 }
 
-/** §8.1 섹션 소제목 h=0.26 */
+/** §8.1 편집 디자인 5단계 타이포그래피 위계 정본 (IM_EDITORIAL_SCALE) */
+export const IM_EDITORIAL_SCALE = {
+  L1_TITLE: 22.0,
+  L2_SUBHEAD: 12.0,
+  L3_KPI_VALUE: 20.0,
+  L3_HEADLINE: 11.5,
+  L4_SPEC_LABEL: 10.0,
+  L4_SPEC_VALUE: 10.5,
+  L4_MIN_FLOOR: 9.5,
+  L5_CAPTION: 8.5,
+  L5_MIN_FLOOR: 8.0,
+} as const;
+
+/** §8.1 섹션 소제목 h=0.28 (관공서식 ■ 기호 자동 제거 + 상단 투톤 편집 룰) */
 export function sub(
   s: Slide,
   x: number,
@@ -1210,15 +1722,37 @@ export function sub(
   text: string,
   onDark?: boolean,
 ): void {
-  s.addText(text, {
-    x, y, w, h: 0.26,
-    fontSize: 11, bold: true,
-    color: onDark ? 'FFFFFF' : C.ink,
-    fontFace: KR, margin: 0,
+  const cleanText = String(text || '').replace(/^[■▪□▶•·\s]+/u, '').trim();
+  const editionId = getEditionId();
+  const spec = getEditionSpec();
+  const scale = spec.scale;
+  const ruleY = Math.max(0.36, y - 0.04);
+  const accentRuleW = Math.min(w, editionId === 'swiss_minimal_modern' ? 0.85 : 1.35);
+  const useDark = Boolean(onDark) && !spec.isDarkCanvas;
+
+  s.addShape('line', {
+    x, y: ruleY, w, h: 0,
+    line: { color: useDark ? CD.border : C.line, width: 0.5 },
+  });
+  if (editionId !== 'swiss_minimal_modern') {
+    s.addShape('line', {
+      x, y: ruleY, w: accentRuleW, h: 0,
+      line: {
+        color: useDark || spec.isDarkCanvas ? C.brass : (editionId === 'heritage_comfort' || editionId === 'editorial_monograph' ? C.brass : C.ink),
+        width: 1.4,
+      },
+    });
+  }
+  s.addText(cleanText, {
+    x, y, w, h: editionId === 'heritage_comfort' ? 0.30 : 0.28,
+    fontSize: scale.L2_SUBHEAD, bold: true,
+    color: useDark ? 'FFFFFF' : C.ink,
+    fontFace: editionId === 'heritage_comfort' || editionId === 'editorial_monograph' ? TITLE_KR : KR,
+    valign: 'middle', margin: 0,
   });
 }
 
-/** §8.1 주석 h=0.42 */
+/** §8.1 주석 h=0.42 (최소 8.5pt 고대비 C.mute 보장) */
 export function note(
   s: Slide,
   x: number,
@@ -1227,11 +1761,62 @@ export function note(
   text: string,
   onDark?: boolean,
 ): void {
+  const spec = getEditionSpec();
+  const useDark = Boolean(onDark) && !spec.isDarkCanvas;
   s.addText(text, {
     x, y, w, h: 0.42,
-    fontSize: 11, color: onDark ? CD.faint : C.mute2,
+    fontSize: spec.scale.L5_CAPTION, color: useDark ? CD.mute : C.mute,
     fontFace: KR, margin: 0, lineSpacingMultiple: 1.25,
   });
+}
+
+/**
+ * 스탯 카드 복합 문자열 정규화:
+ * "공실 2개 호실 · 191평 (25.3%)" 처럼 괄호 대표 비율과 부연 설명이 섞여 특정 카드만 12pt로 축소되는 현상을 방지한다.
+ * 대표 값("공실 25.3%" / "만실 (0%)")은 20pt Bold 그리드 리듬을 유지하고, 호실·평수 내역은 subText로 보존한다.
+ */
+export function splitStatValueAndSub(
+  rawValue: string,
+  rawSub: string,
+): { mainValue: string; mergedSub: string } {
+  const val = String(rawValue ?? '').trim();
+  const subTxt = String(rawSub ?? '').trim();
+  if (!val || val.length <= 11) {
+    return { mainValue: val, mergedSub: subTxt };
+  }
+
+  // 패턴 1: "공실 2개 호실 · 191평 (25.3%)" 또는 "임대중 8개 호실 (100%)"
+  const prefixDetailPct = val.match(/^(공실|만실|임대중)\s+(.+?)\s*\((\d+(?:\.\d+)?%)\)$/);
+  if (prefixDetailPct) {
+    const [, stateWord, detailPart, pctPart] = prefixDetailPct;
+    const mainValue = `${stateWord} ${pctPart}`;
+    const detailClean = detailPart.trim();
+    const mergedSub = subTxt
+      ? (subTxt.includes(detailClean) ? subTxt : `${detailClean} · ${subTxt}`)
+      : detailClean;
+    return { mainValue, mergedSub };
+  }
+
+  // 패턴 2: "만실 운영 (공실 0%)" / "만실 운영 중 (0%)"
+  const fullOccMatch = val.match(/^만실[^()]*\((?:공실\s*)?(0(?:\.0+)?%)\)$/);
+  if (fullOccMatch) {
+    return {
+      mainValue: `만실 (${fullOccMatch[1]})`,
+      mergedSub: subTxt || '전 호실 임대 운영 중',
+    };
+  }
+
+  // 패턴 3: "25.3% (2/12호실)" → 메인 "25.3%", 보조 "2/12호실"
+  const leadingValParen = val.match(/^(\d[\d,.]*\s*(?:%|억\s*원?|만\s*원?|평|㎡))\s*\(([^()]+)\)$/);
+  if (leadingValParen && leadingValParen[1].length <= 10) {
+    const [, headVal, parenDetail] = leadingValParen;
+    const mergedSub = subTxt
+      ? (subTxt.includes(parenDetail.trim()) ? subTxt : `${parenDetail.trim()} · ${subTxt}`)
+      : parenDetail.trim();
+    return { mainValue: headVal.trim(), mergedSub };
+  }
+
+  return { mainValue: val, mergedSub: subTxt };
 }
 
 // ════════════════════════════════════════
@@ -1262,53 +1847,116 @@ export function stat(
   subText: string,
   opt: StatOpts = {},
 ): void {
+  const editionId = getEditionId();
+  const edSpec = getEditionSpec();
+  const scale = edSpec.scale;
   const h = opt.h ?? 1.28;
-  const fill = opt.fill ?? (opt.onDark ? CD.card : C.tint);
-  const lineCol = opt.lineCol ?? (opt.onDark ? CD.border : C.line);
-  const valCol = opt.valCol ?? (opt.onDark ? 'FFFFFF' : C.ink);
-  const labCol = opt.labCol ?? (opt.onDark ? CD.mute : C.mute);
-  const subCol = opt.subCol ?? (opt.onDark ? CD.faint : C.mute);
+  const useDark = Boolean(opt.onDark) && !edSpec.isDarkCanvas;
+  const fill = opt.fill ?? (useDark ? CD.card : (editionId === 'heritage_comfort' || editionId === 'editorial_monograph' ? edSpec.surfaceHex : C.tint));
+  const lineCol = opt.lineCol ?? (useDark ? CD.border : C.line);
+  const valCol = opt.valCol ?? (useDark ? 'FFFFFF' : C.ink);
+  const labCol = opt.labCol ?? (useDark ? CD.mute : C.mute);
+  const subCol = opt.subCol ?? (useDark ? CD.faint : C.mute);
+  const padX = editionId === 'swiss_minimal_modern' ? 0.04 : 0.18;
 
-  // 카드 배경
-  s.addShape('roundRect', {
-    x, y, w, h,
-    rectRadius: 0.06,
-    fill: { color: fill },
-    line: { color: lineCol, width: 0.5 },
-  });
+  // 에디션별 컨테이너 조형 분기 (No-Box 스위스 헤어라인 vs 프레스티지 원장 vs 다크 벤토 vs 표준 라운드 카드)
+  if (editionId === 'swiss_minimal_modern' && !opt.onDark) {
+    s.addShape('line', {
+      x, y, w: Math.min(w, 0.72), h: 0,
+      line: { color: C.brass, width: 1.8 },
+    });
+    s.addShape('line', {
+      x, y: y + h, w, h: 0,
+      line: { color: lineCol, width: 0.55 },
+    });
+  } else if (editionId === 'heritage_comfort' && !opt.onDark) {
+    s.addShape('rect', {
+      x, y, w, h,
+      fill: { color: fill },
+      line: { color: lineCol, width: 0.85 },
+    });
+    s.addShape('rect', {
+      x, y, w, h: 0.045,
+      fill: { color: C.brass },
+    });
+  } else if (editionId === 'deal_sheet_compact' && !opt.onDark) {
+    s.addShape('rect', {
+      x, y, w, h,
+      fill: { color: fill },
+      line: { color: lineCol, width: 0.6 },
+    });
+    s.addShape('rect', {
+      x, y, w, h: 0.035,
+      fill: { color: C.ink },
+    });
+  } else if (editionId === 'editorial_monograph' && !opt.onDark) {
+    s.addShape('rect', {
+      x, y, w, h,
+      fill: { color: fill },
+      line: { color: lineCol, width: 0.55 },
+    });
+    s.addShape('rect', {
+      x, y: y + 0.08, w: 0.04, h: Math.max(0.20, h - 0.16),
+      fill: { color: C.brass },
+    });
+  } else {
+    s.addShape('roundRect', {
+      x, y, w, h,
+      rectRadius: 0.06,
+      fill: { color: fill },
+      line: { color: lineCol, width: edSpec.isDarkCanvas ? 0.7 : 0.5 },
+    });
+    if (edSpec.isDarkCanvas) {
+      s.addShape('line', {
+        x: x + 0.14, y, w: Math.min(w - 0.28, 0.90), h: 0,
+        line: { color: C.brass, width: 1.5 },
+      });
+    }
+  }
 
-  // Dynamic label font fitting
+  const { mainValue: normalizedVal, mergedSub: normalizedSub } = splitStatValueAndSub(value, subText);
+
   const labelLen = label?.length ?? 0;
-  const labelW = w - 0.36;
-  const safeFitW = Math.max(0.60, labelW * 0.82);
+  const labelW = w - padX * 2;
+  const safeFitW = Math.max(0.60, labelW * 0.84);
+  const labelMinFs = editionId === 'heritage_comfort' ? 10.5 : 8.5;
+  const defaultLabelMaxFs =
+    editionId === 'heritage_comfort'
+      ? 11.5
+      : labelLen <= 14 ? scale.L4_SPEC_LABEL : labelLen <= 20 ? 9.0 : 8.5;
   const labelFit = fitTextToBox(label, safeFitW, 0.38, {
-    minFontSize: 7.5,
-    maxFontSize: opt.labelFontSize ?? (labelLen <= 12 ? 9.5 : labelLen <= 18 ? 8.5 : 7.5),
+    minFontSize: labelMinFs,
+    maxFontSize: opt.labelFontSize ?? defaultLabelMaxFs,
     targetLines: 2,
     lineSpacingMultiple: 1.15,
   });
   const labelH = Math.max(0.22, Math.min(0.36, (labelFit.lines.length * labelFit.fontSize * 1.28) / 72));
-  const labelY = y + 0.10;
+  const labelY = y + (editionId === 'heritage_comfort' ? 0.11 : 0.09);
 
-  // 라벨
   s.addText(labelFit.displayText, {
-    x: x + 0.18, y: labelY, w: labelW, h: labelH,
-    fontSize: labelFit.fontSize, color: labCol, fontFace: KR, margin: 0,
+    x: x + padX, y: labelY, w: labelW, h: labelH,
+    fontSize: labelFit.fontSize, bold: true, color: useDark ? labCol : (C.slate || labCol), fontFace: KR, margin: 0,
     shrinkText: true,
   });
 
-  // M-5: 값 상자를 라벨 높이 아래에서 시작 (겹침 방지)
   const valY = labelY + labelH + 0.01;
 
-  // 값 — Dynamic font fitting (Rule 62 다단계 길이 상한 + OpenXML/PowerPoint 내부 마진 감안 82% 안전 폭 기준 1줄 우선 피팅)
-  const safeValue = value != null ? String(value) : '';
+  const safeValue = normalizedVal != null ? String(normalizedVal) : '';
   const hasKoreanVal = /[\uAC00-\uD7AF]/.test(safeValue);
   const valLen = safeValue.length;
-  const dynamicVs = valLen <= 6 ? 22 : valLen <= 10 ? 18 : valLen <= 16 ? 14 : valLen <= 24 ? 12 : 10;
-  const baseVs = Math.min(opt.vs ?? 25, dynamicVs);
-  // D7(b): 값은 '…' 절단 금지 — 1줄(min 10pt) → 불가 시 2줄(min 9pt) 폴백
-  let valFit = fitTextToBox(safeValue || '-', safeFitW, 0.44, {
-    minFontSize: 10,
+  const dynamicVs =
+    valLen <= 10
+      ? scale.L3_KPI_VALUE
+      : valLen <= 15
+        ? Math.max(16, scale.L4_MIN_FLOOR + 4.5)
+        : valLen <= 22
+          ? Math.max(13, scale.L4_MIN_FLOOR + 2.0)
+          : Math.max(11, scale.L4_MIN_FLOOR);
+  const baseVs = opt.vs != null ? Math.min(opt.vs, dynamicVs) : dynamicVs;
+  const minValSingle = editionId === 'heritage_comfort' ? 13.0 : 11;
+  const minValTwoLine = editionId === 'heritage_comfort' ? 11.2 : 9.5;
+  let valFit = fitTextToBox(safeValue || '-', safeFitW, 0.46, {
+    minFontSize: minValSingle,
     maxFontSize: baseVs,
     targetLines: 1,
     lineSpacingMultiple: 1.0,
@@ -1317,8 +1965,8 @@ export function stat(
   let valTwoLine = false;
   if (valFit.lines.length > 1) {
     valFit = fitTextToBox(safeValue, safeFitW, 0.56, {
-      minFontSize: 9,
-      maxFontSize: Math.min(baseVs, 13.5),
+      minFontSize: minValTwoLine,
+      maxFontSize: Math.min(baseVs, editionId === 'heritage_comfort' ? 16.0 : 14.0),
       targetLines: 2,
       lineSpacingMultiple: 1.0,
       allowTruncate: false,
@@ -1328,57 +1976,54 @@ export function stat(
   const neededValH = ((valTwoLine ? 2 : 1) * valFit.fontSize * 1.30) / 72;
   const valH = valTwoLine
     ? Math.max(0.50, Math.min(0.58, neededValH))
-    : Math.max(0.38, Math.min(0.46, neededValH));
+    : Math.max(0.38, Math.min(0.48, neededValH));
 
   s.addText(valFit.displayText || '-', {
-    x: x + 0.18, y: valY, w: labelW, h: valH,
+    x: x + padX, y: valY, w: labelW, h: valH,
     fontSize: valFit.fontSize, bold: true, color: valCol,
     fontFace: hasKoreanVal ? (ActiveThemeStore.getStore()?.KR ?? KR) : NUM, margin: 0,
     shrinkText: true, lineSpacingMultiple: 1.0,
   });
 
-  // 단위 (값 옆)
   if (unit) {
     s.addText(unit, {
-      x: x + 0.18, y: y + 0.72, w: w - 0.36, h: 0.20,
-      fontSize: 8.8, color: labCol, fontFace: KR, margin: 0,
+      x: x + padX, y: y + 0.72, w: w - padX * 2, h: 0.20,
+      fontSize: editionId === 'heritage_comfort' ? 9.8 : 8.8, color: labCol, fontFace: KR, margin: 0,
     });
   }
 
-  // 보조 텍스트 — Dynamic subText Y position offset
-  if (subText) {
+  if (normalizedSub) {
     const minSubOffset = h <= 1.12 ? 0.72 : 0.80;
     const subY = Math.max(y + minSubOffset, valY + valH + 0.01);
     const availableSubH = Math.max(0.28, h - (subY - y) - 0.03);
     const subOpts = {
-      minFontSize: 7.0,
-      maxFontSize: 8.8,
+      minFontSize: editionId === 'heritage_comfort' ? 9.6 : scale.L5_MIN_FLOOR,
+      maxFontSize: editionId === 'heritage_comfort' ? 10.2 : Math.max(8.8, scale.L5_CAPTION),
       targetLines: 2,
       lineSpacingMultiple: 1.15,
     };
-    let subFit = fitTextToBox(subText, safeFitW, availableSubH, { ...subOpts, allowTruncate: false });
+    let subFit = fitTextToBox(normalizedSub, safeFitW, availableSubH, { ...subOpts, allowTruncate: false });
     const subOverflow = (f: ReturnType<typeof fitTextToBox>) =>
       f.lines.length > 2 || f.requiredHeight > availableSubH + 0.02;
     if (subOverflow(subFit)) {
-      // 절/문장 경계(· , ; / 。 .)에서 자른 가장 긴 접두를 우선 사용
       const cuts: number[] = [];
       const re = /[·,;/。]\s*|\.(?=\s)|\s+[-–—]\s+/g;
       let m: RegExpExecArray | null;
-      while ((m = re.exec(subText)) !== null) {
+      while ((m = re.exec(normalizedSub)) !== null) {
         const end = m.index;
         if (end > 0) cuts.push(end);
       }
       let picked: ReturnType<typeof fitTextToBox> | null = null;
       for (let i = cuts.length - 1; i >= 0; i--) {
-        const cand = subText.slice(0, cuts[i]).replace(/[\s·,;/-]+$/, '');
+        const cand = normalizedSub.slice(0, cuts[i]).replace(/[\s·,;/-]+$/, '');
         if (cand.length < 4) continue;
         const f = fitTextToBox(cand, safeFitW, availableSubH, { ...subOpts, allowTruncate: false });
         if (!subOverflow(f)) { picked = f; break; }
       }
-      subFit = picked ?? fitTextToBox(subText, safeFitW, availableSubH, { ...subOpts, allowTruncate: true });
+      subFit = picked ?? fitTextToBox(normalizedSub, safeFitW, availableSubH, { ...subOpts, allowTruncate: false });
     }
-    s.addText(subFit.displayText, {
-      x: x + 0.18, y: subY, w: w - 0.36, h: availableSubH,
+    s.addText(subFit.displayText.replace(/…/g, ''), {
+      x: x + padX, y: subY, w: w - padX * 2, h: availableSubH,
       fontSize: subFit.fontSize, color: subCol, fontFace: KR, margin: 0,
       lineSpacingMultiple: 1.15,
       shrinkText: true,
@@ -1394,6 +2039,8 @@ export interface RowOpts {
   fs?: number;
   onDark?: boolean;
   labRatio?: number; // 커스텀 라벨 컬럼 너비 비율 (기본: 배지 없음 0.28, 배지 있음 0.30)
+  /** 상·하단 네이비 오픈 보더 + 좌측 라벨 컬럼 틴트 배경 (개요·입지·토지 표 통일 문법) */
+  openTableStyle?: boolean;
 }
 
 /** §8.2 행 목록 — 반환: 다음 요소 y */
@@ -1405,13 +2052,25 @@ export function rows(
   list: RowEntry[],
   opt: RowOpts = {},
 ): number {
-  const rh = opt.rh ?? 0.315;
-  const fs = opt.fs ?? 10.5;
-  const labColor = opt.onDark ? CD.mute : C.mute;
-  const valColor = opt.onDark ? 'FFFFFF' : C.ink;
+  const editionId = getEditionId();
+  const edSpec = getEditionSpec();
+  const scale = edSpec.scale;
+  const rh = opt.rh ?? (editionId === 'heritage_comfort' ? 0.36 : 0.315);
+  const fs = opt.fs ?? scale.L4_SPEC_VALUE;
+  const useDark = Boolean(opt.onDark) && !edSpec.isDarkCanvas;
+  const openStyle = opt.openTableStyle ?? (!useDark && THEME_META.presetId === 'credeal_basic');
+  const isNoBoxSwiss = editionId === 'swiss_minimal_modern' && !useDark;
+  const isFullLedger = editionId === 'heritage_comfort' && !useDark;
+  const isDarkZebra = edSpec.isDarkCanvas;
+  const isIcZebra = editionId === 'deal_sheet_compact' && !useDark;
 
-  // R4: 값에 '\n'(도로명+지번 2줄 병기 등)이 포함된 행은 높이를 확보하되,
-  // 전체 행 합산 높이가 기존 예산(list.length * rh)을 초과하여 하단 가격박스/SAFE_BOTTOM과 충돌하지 않도록 단줄 행 높이를 미세 조정한다.
+  const labColor = useDark ? CD.mute : (isNoBoxSwiss ? C.mute : (openStyle ? C.ink2 : C.slate));
+  const valColor = useDark ? 'FFFFFF' : C.ink;
+  const minSpecFs =
+    editionId === 'heritage_comfort'
+      ? scale.L4_MIN_FLOOR
+      : (rh >= 0.28 ? scale.L4_MIN_FLOOR : 8.8);
+
   let computedRowHeights: number[];
   if (Array.isArray(opt.rowHeights) && opt.rowHeights.length > 0) {
     computedRowHeights = list.map((_, idx) => opt.rowHeights![idx] ?? rh);
@@ -1420,14 +2079,15 @@ export function rows(
     const multiCount = isMulti.filter(Boolean).length;
     const singleCount = list.length - multiCount;
     if (multiCount > 0) {
-      const targetMultiRh = Math.max(rh, 0.42);
+      const targetMultiRh = Math.max(rh, editionId === 'heritage_comfort' ? 0.46 : 0.42);
       const totalBudget = list.length * rh;
       if (singleCount > 0 && totalBudget >= 2.80) {
         const remainForSingles = totalBudget - multiCount * targetMultiRh;
-        const singleRh = Math.max(0.26, remainForSingles / singleCount);
+        const singleFloor = editionId === 'heritage_comfort' ? 0.31 : 0.26;
+        const singleRh = Math.max(singleFloor, remainForSingles / singleCount);
         const adjustedMultiRh = singleCount * singleRh + multiCount * targetMultiRh <= totalBudget + 0.001
           ? targetMultiRh
-          : Math.max(rh, (totalBudget - singleCount * 0.26) / multiCount);
+          : Math.max(rh, (totalBudget - singleCount * singleFloor) / multiCount);
         computedRowHeights = isMulti.map(m => (m ? adjustedMultiRh : singleRh));
       } else {
         computedRowHeights = isMulti.map(m => (m ? targetMultiRh : rh));
@@ -1437,11 +2097,28 @@ export function rows(
     }
   }
 
-  // 라벨 컬럼 비율 최적화: 기본 0.28로 축소하여 주소/긴 값 컬럼(0.72) 너비 최대 확보
   const hasBadge = list.some(r => r[2]);
-  const labRatio = opt.labRatio ?? (hasBadge ? 0.30 : 0.28);
+  const labRatio = opt.labRatio ?? (hasBadge ? 0.30 : (editionId === 'heritage_comfort' ? 0.30 : 0.28));
   const labW = w * labRatio;
   const valW = hasBadge ? w * (0.78 - labRatio) : w * (1.0 - labRatio);
+  const totalHeight = computedRowHeights.reduce((acc, hVal) => acc + hVal, 0);
+
+  if (isFullLedger && list.length > 0) {
+    // 정통 4면 격자 외곽 테두리
+    s.addShape('rect', {
+      x, y, w, h: totalHeight,
+      fill: { color: edSpec.surfaceHex },
+      line: { color: C.line, width: 0.8 },
+    });
+  } else if (openStyle && list.length > 0) {
+    s.addShape('line', {
+      x, y, w, h: 0,
+      line: {
+        color: isDarkZebra || editionId === 'editorial_monograph' ? C.brass : C.ink,
+        width: isIcZebra ? 1.4 : 1.1,
+      },
+    });
+  }
 
   let currentY = y;
 
@@ -1450,60 +2127,99 @@ export function rows(
     const rowH = computedRowHeights[i] ?? rh;
     const [label, value, badge, valCol] = row;
 
-    // 값이 없는 단일 텍스트/불릿 행인 경우 전체 너비(w) 사용
     if (!value || value.trim() === '') {
       const labelW = hasBadge ? w * 0.78 : w;
       const labelFit = fitTextToBox(label, labelW - 0.05, rowH, {
-        minFontSize: 8.5,
+        minFontSize: minSpecFs,
         maxFontSize: fs,
         targetLines: 1,
         allowTruncate: true,
       });
       s.addText(labelFit.displayText, {
         x, y: ry, w: labelW, h: rowH,
-        fontSize: labelFit.fontSize, color: opt.onDark ? 'FFFFFF' : C.ink, fontFace: KR,
+        fontSize: labelFit.fontSize, color: useDark ? 'FFFFFF' : C.ink, fontFace: KR,
         valign: 'middle', margin: 0, lineSpacingMultiple: 1.15,
         shrinkText: true,
       });
     } else {
-      // 라벨
-      const labelFit = fitTextToBox(label, labW - 0.05, rowH, {
-        minFontSize: 8.5,
-        maxFontSize: fs,
+      if (isDarkZebra) {
+        const zFill = i % 2 === 0 ? edSpec.tableEvenRowBg : edSpec.tableOddRowBg;
+        s.addShape('rect', {
+          x, y: ry, w, h: rowH,
+          fill: { color: zFill },
+          line: { color: zFill, width: 0 },
+        });
+      } else if (isIcZebra) {
+        const zFill = i % 2 === 0 ? edSpec.tableEvenRowBg : edSpec.tableOddRowBg;
+        s.addShape('rect', {
+          x, y: ry, w, h: rowH,
+          fill: { color: zFill },
+          line: { color: zFill, width: 0 },
+        });
+      } else if (isFullLedger) {
+        s.addShape('rect', {
+          x, y: ry, w: labW, h: rowH,
+          fill: { color: C.tint },
+          line: { color: C.line, width: 0.65 },
+        });
+      } else if (openStyle && !isNoBoxSwiss) {
+        s.addShape('rect', {
+          x, y: ry, w: labW, h: rowH,
+          fill: { color: C.tint },
+          line: { color: C.tint, width: 0 },
+        });
+      }
+
+      const useInset = openStyle && !isNoBoxSwiss;
+      const labelMaxFs = Math.min(fs, scale.L4_SPEC_LABEL + 0.5);
+      const labelMinFs = editionId === 'heritage_comfort' ? scale.L4_MIN_FLOOR : Math.min(minSpecFs, 9.0);
+      const labelFit = fitTextToBox(label, labW - (useInset ? 0.16 : 0.06), rowH, {
+        minFontSize: labelMinFs,
+        maxFontSize: labelMaxFs,
         targetLines: 1,
         allowTruncate: true,
       });
       s.addText(labelFit.displayText, {
-        x, y: ry, w: labW, h: rowH,
-        fontSize: labelFit.fontSize, color: labColor, fontFace: KR,
+        x: useInset ? x + 0.08 : x, y: ry, w: useInset ? labW - 0.12 : labW, h: rowH,
+        fontSize: labelFit.fontSize, bold: openStyle, color: labColor, fontFace: KR,
         valign: 'middle', margin: 0, lineSpacingMultiple: 1.15,
         shrinkText: true,
       });
 
-      // 값 — Dynamic font fitting (D7: 2줄 허용 후에도 넘칠 때만 '…')
       const hasExplicitNewline = value.includes('\n');
-      const valMaxFs = hasExplicitNewline ? Math.min(fs, 10.0) : fs;
-      const valLineSpacing = hasExplicitNewline ? 1.12 : 1.15;
-      const valOpts = { minFontSize: 8.5, maxFontSize: valMaxFs, targetLines: 2, lineSpacingMultiple: valLineSpacing };
-      let valFit = fitTextToBox(value, valW - 0.05, rowH, { ...valOpts, allowTruncate: true });
+      const valMaxFs = hasExplicitNewline
+        ? Math.min(fs, editionId === 'heritage_comfort' ? 11.2 : 10.2)
+        : Math.min(fs, scale.L4_SPEC_VALUE + 0.5);
+      const valLineSpacing = hasExplicitNewline ? 1.12 : (editionId === 'heritage_comfort' ? 1.22 : 1.15);
+      const valPadX = useInset ? 0.12 : 0.04;
+      const valEffectiveW = valW - valPadX - 0.05;
+      const valOpts = { minFontSize: minSpecFs, maxFontSize: valMaxFs, targetLines: 2, lineSpacingMultiple: valLineSpacing };
+      let valFit = fitTextToBox(value, valEffectiveW, rowH, { ...valOpts, allowTruncate: true });
       if (valFit.wasTruncated) {
-        // 본문 말줄임('…') 금지(골든 오라클): 문장/절/단어 경계로 줄여 최소 글꼴 2줄에 들어가는 가장 긴 후보를 채택
         for (let budget = value.length - 1; budget >= 8; budget -= 4) {
           const cand = shortenWithoutEllipsis(value, budget);
           if (!cand) continue;
-          const f = fitTextToBox(cand, valW - 0.05, rowH, { ...valOpts, allowTruncate: false });
+          const f = fitTextToBox(cand, valEffectiveW, rowH, { ...valOpts, allowTruncate: false });
           if (f.lines.length <= 2 && f.requiredHeight <= rowH + 0.01) { valFit = f; break; }
         }
       }
+      const alignRight = isNoBoxSwiss || isIcZebra;
       s.addText(valFit.displayText, {
-        x: x + labW, y: ry, w: valW, h: rowH,
+        x: x + labW + valPadX, y: ry, w: valW - valPadX - (alignRight ? 0.06 : 0), h: rowH,
         fontSize: valFit.fontSize, bold: true, color: valCol ?? valColor, fontFace: KR,
+        align: alignRight && !hasExplicitNewline && value.length <= 26 ? 'right' : 'left',
         valign: 'middle', margin: 0, lineSpacingMultiple: valLineSpacing,
         shrinkText: true,
       });
+
+      if (isIcZebra) {
+        s.addShape('line', {
+          x: x + labW, y: ry, w: 0, h: rowH,
+          line: { color: C.line, width: 0.5 },
+        });
+      }
     }
 
-    // 배지 (선택)
     if (badge) {
       const pvKey = badge.startsWith('✓') ? 'registry'
         : badge.startsWith('★') ? 'expert'
@@ -1514,22 +2230,31 @@ export function rows(
       const [, fg, bg] = PV[pvKey as ProvenanceKind] ?? PV.assumed;
       s.addText(badge, {
         x: x + w * 0.80, y: ry + 0.04, w: w * 0.20, h: rowH - 0.08,
-        fontSize: 9, bold: true, color: fg, fontFace: KR,
+        fontSize: editionId === 'heritage_comfort' ? 9.6 : 9, bold: true, color: fg, fontFace: KR,
         fill: { color: bg },
         valign: 'middle', align: 'center', margin: 0,
       });
     }
 
-    // 구분선
     if (i < list.length - 1) {
       s.addShape('line', {
         x, y: ry + rowH, w, h: 0,
-        line: { color: opt.onDark ? CD.border : C.line, width: 0.3 },
+        line: {
+          color: useDark ? CD.border : C.line,
+          width: isFullLedger ? 0.70 : (openStyle ? 0.55 : 0.5),
+        },
       });
     }
 
     currentY += rowH;
   });
+
+  if (openStyle && !isFullLedger && list.length > 0) {
+    s.addShape('line', {
+      x, y: currentY, w, h: 0,
+      line: { color: isDarkZebra ? C.line : C.ink, width: isIcZebra ? 1.1 : 0.85 },
+    });
+  }
 
   return currentY;
 }
@@ -1623,22 +2348,37 @@ export function styledTable(
   colW: number[],
   opt: StyledTableOpts = {},
 ): number {
-  const rh = opt.rh ?? 0.28;
-  const bfs = opt.bfs ?? UNIFIED_TABLE_STYLE.bodyFontSize;
-  const hfs = opt.hfs ?? UNIFIED_TABLE_STYLE.headerFontSize;
-  const isDark = opt.onDark ?? false;
+  const editionId = getEditionId();
+  const edSpec = getEditionSpec();
+  const rh = opt.rh ?? (editionId === 'heritage_comfort' ? 0.34 : 0.28);
+  const bfs = opt.bfs ?? (editionId === 'heritage_comfort' ? 11.0 : UNIFIED_TABLE_STYLE.bodyFontSize);
+  const hfs = opt.hfs ?? (editionId === 'heritage_comfort' ? 11.0 : UNIFIED_TABLE_STYLE.headerFontSize);
+  const isDark = Boolean(opt.onDark) && !edSpec.isDarkCanvas;
   const cellMargin = getDynamicTableMargin(rh);
 
-  const headerBg = isDark ? CD.block : C.ink;
-  const headerFg = isDark ? CD.mute : 'FFFFFF';
-  const cellBg = isDark ? C.ink2 : C.bg;
+  const headerBg =
+    editionId !== 'institutional_standard' && !isDark
+      ? edSpec.tableHeaderBg
+      : (isDark ? CD.block : C.ink);
+  const headerFg =
+    editionId !== 'institutional_standard' && !isDark
+      ? edSpec.tableHeaderFg
+      : (isDark ? CD.mute : 'FFFFFF');
+  const cellBg =
+    editionId !== 'institutional_standard' && !isDark
+      ? edSpec.tableEvenRowBg
+      : (isDark ? C.ink2 : C.bg);
+  const oddRowBg =
+    editionId !== 'institutional_standard' && !isDark
+      ? edSpec.tableOddRowBg
+      : (isDark ? CD.block : C.tint);
   const cellFg = isDark ? CD.body : C.body;
   const borderColor = isDark ? CD.border : C.line;
-  const borderPt = opt.borderPt ?? 0.3;
+  const borderPt = opt.borderPt ?? (editionId === 'heritage_comfort' ? 0.75 : 0.5);
 
   const regularBorder = { type: 'solid' as const, pt: borderPt, color: borderColor };
   const summaryBorder: [any, any, any, any] = [
-    { type: 'solid', pt: 0.5, color: borderColor },
+    { type: 'solid', pt: Math.max(0.5, borderPt), color: borderColor },
     { type: 'solid', pt: borderPt, color: borderColor },
     { type: 'solid', pt: borderPt, color: borderColor },
     { type: 'solid', pt: borderPt, color: borderColor },
@@ -1656,7 +2396,8 @@ export function styledTable(
       return {
         text: fitted.text,
         options: {
-          fontSize: fitted.fontSize, bold: true, color: headerFg, fontFace: KR,
+          fontSize: Math.max(editionId === 'heritage_comfort' ? 9.8 : 7.5, fitted.fontSize),
+          bold: true, color: headerFg, fontFace: KR,
           fill: { color: headerBg },
           border: regularBorder,
           valign: 'middle' as const, margin: cellMargin,
@@ -1678,12 +2419,12 @@ export function styledTable(
       const color = isStr
         ? (isSummary ? (isDark ? CD.body : C.ink) : (cIdx === 0 ? (isDark ? 'FFFFFF' : C.ink) : cellFg))
         : (cell.c ?? (isSummary ? (isDark ? CD.body : C.ink) : (cIdx === 0 ? (isDark ? 'FFFFFF' : C.ink) : cellFg)));
-      const defaultBg = rIdx % 2 === 0 ? cellBg : (isDark ? CD.block : C.tint);
+      const defaultBg = rIdx % 2 === 0 ? cellBg : oddRowBg;
       let fillColor = isStr ? defaultBg : (cell.fill ?? defaultBg);
       if (isSummary) {
         fillColor = (!isStr && cell.fill && cell.fill !== 'F1F5F9' && cell.fill !== '#F1F5F9')
           ? cell.fill
-          : (isDark ? '2A303C' : 'F1F5F9');
+          : (edSpec.isDarkCanvas ? '1E2D4A' : (isDark ? '2A303C' : (editionId === 'heritage_comfort' ? 'ECE4D4' : 'F1F5F9')));
       }
       const ff = (isStr ? false : cell.num) ? NUM : KR;
 
@@ -1695,7 +2436,8 @@ export function styledTable(
       return {
         text: fitted.text,
         options: {
-          fontSize: fitted.fontSize, bold: isBold, color, fontFace: ff,
+          fontSize: Math.max(editionId === 'heritage_comfort' ? 9.8 : 7.5, fitted.fontSize),
+          bold: isBold, color, fontFace: ff,
           fill: { color: fillColor.replace(/^#/, '') },
           border: isSummary ? summaryBorder : regularBorder,
           valign: 'middle' as const, margin: cellMarginToUse,
@@ -1877,7 +2619,7 @@ export function card(
       s.addShape('rect', {
         x, y, w, h,
         fill: { color: fill },
-        line: { color: lineCol, width: 0.3 },
+        line: { color: lineCol, width: 0.55 },
       });
       s.addShape('rect', {
         x, y, w, h: 0.04,
@@ -1908,7 +2650,7 @@ export function card(
       s.addShape('rect', {
         x, y, w, h,
         fill: { color: fill },
-        line: { color: lineCol, width: 0.3 },
+        line: { color: lineCol, width: 0.55 },
       });
       s.addShape('rect', {
         x, y, w: 0.05, h,
@@ -2156,7 +2898,7 @@ export function fallbackCard(
   s.addText(badgeText, {
     x: x + padX, y: y + padY, w: badgeW, h: badgeH,
     align: 'center', valign: 'middle',
-    fontSize: 8.5, bold: true, color: badgeFg,
+    fontSize: getEditionId() === 'heritage_comfort' ? 9.6 : 8.5, bold: true, color: badgeFg,
     fontFace: KR, margin: 0,
   });
 
@@ -2166,7 +2908,7 @@ export function fallbackCard(
   const cleanTitle = (opts.title || '').trim();
   s.addText(cleanTitle, {
     x: x + padX, y: titleY, w: innerW, h: titleH,
-    fontSize: 12, bold: true, color: isDark ? 'FFFFFF' : C.ink,
+    fontSize: getEditionId() === 'heritage_comfort' ? 13 : 12, bold: true, color: isDark && !isDarkCanvasEdition() ? 'FFFFFF' : C.ink,
     fontFace: TITLE_KR, margin: 0, valign: 'middle',
   });
 
@@ -2176,15 +2918,15 @@ export function fallbackCard(
   const cleanLead = (opts.leadText || '').trim();
   s.addText(cleanLead, {
     x: x + padX, y: leadY, w: innerW, h: leadH,
-    fontSize: 9.5, color: isDark ? CD.mute : C.slate,
+    fontSize: getEditionId() === 'heritage_comfort' ? 10.2 : 9.5, color: isDark && !isDarkCanvasEdition() ? CD.mute : C.slate,
     fontFace: KR, margin: 0, valign: 'top', lineSpacingMultiple: 1.15,
   });
 
-  // 5. 구분선
+  // 5. 구분선 (인쇄 안전 ≥ 0.5pt)
   const divY = leadY + leadH + 0.06;
   s.addShape('line', {
     x: x + padX, y: divY, w: innerW, h: 0,
-    line: { color: borderCol, width: 0.4 },
+    line: { color: borderCol, width: 0.55 },
   });
 
   // 6. 실사 점검 체크리스트
@@ -2209,7 +2951,7 @@ export function fallbackCard(
     const itemBoxH = Math.max(0.22, itemSlotH - 0.04);
     s.addText(cleanItem, {
       x: x + padX + 0.18, y: itemY, w: textW, h: itemBoxH,
-      fontSize: 9.2, color: isDark ? CD.body : C.body,
+      fontSize: getEditionId() === 'heritage_comfort' ? 10.0 : 9.2, color: isDark && !isDarkCanvasEdition() ? CD.body : C.body,
       fontFace: KR, margin: 0, valign: 'top', lineSpacingMultiple: 1.12,
     });
   });

@@ -15,23 +15,27 @@ import { SeniorTermTooltip } from '@/components/help/SeniorTermTooltip';
 function BasicImStudioInner({
   buildingId,
   initialPresetParam,
+  initialEditionParam,
   project,
   setProject,
 }: {
   buildingId: string;
   initialPresetParam?: string | null;
+  initialEditionParam?: string | null;
   project: PptxProject | null;
   setProject: React.Dispatch<React.SetStateAction<PptxProject | null>>;
 }) {
   const router = useRouter();
   const {
     presetId,
+    editorialEdition,
     tokens,
     brandAccent,
     coverStyle,
     layoutStyle,
     headerFooterConfig,
     hydrateFromProject,
+    setEditorialEdition,
   } = useTheme();
 
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -96,12 +100,16 @@ function BasicImStudioInner({
           setProject(proj);
           hydrateSlides(proj.slides || []);
           hydrateFromProject({
+            editorialEdition: (initialEditionParam as any) || proj.editorialEdition,
             visualPreset: initialPresetParam || proj.visualPreset || 'credeal_basic',
             brandAccent: proj.brandAccent,
             coverStyle: proj.coverStyle,
             layoutStyle: proj.layoutStyle,
             headerFooter: proj.headerFooter,
           });
+          if (initialEditionParam && initialEditionParam !== proj.editorialEdition) {
+            setEditorialEdition(initialEditionParam as any);
+          }
         } else if (!cancelled) {
           toast.error(data.error || 'Basic IM 스튜디오 로드에 실패했습니다.');
         }
@@ -382,6 +390,7 @@ function BasicImStudioInner({
         await flushAllDirtySlides();
       }
       const qs = new URLSearchParams({
+        editorialEdition,
         visualPreset: presetId,
         coverStyle,
         layoutStyle,
@@ -401,13 +410,13 @@ function BasicImStudioInner({
       a.download = `${project.title || 'Basic_IM'}_편집본.pptx`;
       a.click();
       URL.revokeObjectURL(url);
-      toast.success('📥 편집 내용과 테마가 반영된 PPTX 다운로드가 완료되었습니다!');
+      toast.success('📥 편집 내용과 지면 에디션이 반영된 PPTX 다운로드가 완료되었습니다!');
     } catch (err: any) {
       toast.error(err.message || '다운로드 중 오류가 발생했습니다.');
     } finally {
       setDownloading(false);
     }
-  }, [project, dirtySlideIds.size, flushAllDirtySlides, presetId, coverStyle, layoutStyle, brandAccent, headerFooterConfig]);
+  }, [project, dirtySlideIds.size, flushAllDirtySlides, editorialEdition, presetId, coverStyle, layoutStyle, brandAccent, headerFooterConfig]);
 
   const handleDownloadPdf = useCallback(async () => {
     if (!project) return;
@@ -977,6 +986,7 @@ export default function BasicImStudioPage({
   const { buildingId } = use(params);
   const searchParams = useSearchParams();
   const initialPresetParam = searchParams.get('preset');
+  const initialEditionParam = searchParams.get('edition') || searchParams.get('editorialEdition');
   const [project, setProject] = useState<PptxProject | null>(null);
 
   const handleThemePersist = useCallback(
@@ -1010,11 +1020,13 @@ export default function BasicImStudioPage({
   return (
     <ThemeProvider
       initialPresetId={initialPresetParam || 'credeal_basic'}
+      initialEditorialEdition={(initialEditionParam as any) || 'institutional_standard'}
       onThemeChange={handleThemePersist}
     >
       <BasicImStudioInner
         buildingId={buildingId}
         initialPresetParam={initialPresetParam}
+        initialEditionParam={initialEditionParam}
         project={project}
         setProject={setProject}
       />
