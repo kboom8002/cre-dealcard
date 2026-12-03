@@ -958,7 +958,7 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
       );
       if (leasableRows.length > 0 && vacantRows.length > 0) {
         const vacPct = Math.round((vacantRows.length / leasableRows.length) * 1000) / 10;
-        occupancyCaption = `임대 현황: 임대가능 ${leasableRows.length}개 호실 중 공실 ${vacantRows.length}건 (공실률 ${vacPct.toFixed(1)}%)`;
+        occupancyCaption = `임대 현황: 임대가능 ${leasableRows.length}개 호실 중 공실 ${vacantRows.length}건 (호실 기준 ${vacPct.toFixed(1)}%)`;
       }
     }
     const effectiveCommonNote = rawCommonNote || (hasAnyDiff ? '현행 대비 변경 항목은 이탤릭·음영으로 표기됩니다.' : '');

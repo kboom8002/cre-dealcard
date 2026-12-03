@@ -519,7 +519,42 @@ export async function getAggregatedBrokerHomeData(
     }
   }
 
-  const [profileRes, brokerRow, buildingsRes, activityRes, wsRes] = await Promise.all([
+  const HOME_LIFECYCLE_TOMBSTONE_TYPES = [
+    "dealcard_deleted",
+    "deal_deleted",
+    "dealcard_restored",
+    "im_deleted",
+    "im_restored",
+  ];
+  const SAMPLE_SEED_LEGACY_SET = new Set([
+    "bld-01",
+    "bld-02",
+    "bld-03",
+    "im-doc-01",
+    "im-doc-02",
+    "im-doc-03",
+  ]);
+  const normalizeImBuildingAlias = (raw?: string | null): string => {
+    const s = String(raw || "").trim();
+    const m = s.match(/^im-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i);
+    return m ? m[1] : s;
+  };
+
+  let lifecycleQuery: any = dbClient
+    .from("activity_events")
+    .select("id, entity_type, event_type, entity_id, actor_id, metadata, created_at")
+    .or(`actor_id.eq.${userId},broker_id.eq.${userId}`);
+  if (lifecycleQuery && typeof lifecycleQuery.in === "function") {
+    lifecycleQuery = lifecycleQuery.in("event_type", HOME_LIFECYCLE_TOMBSTONE_TYPES);
+  }
+  if (lifecycleQuery && typeof lifecycleQuery.order === "function") {
+    lifecycleQuery = lifecycleQuery.order("created_at", { ascending: false });
+  }
+  if (lifecycleQuery && typeof lifecycleQuery.limit === "function") {
+    lifecycleQuery = lifecycleQuery.limit(500);
+  }
+
+  const [profileRes, brokerRow, buildingsRes, activityRes, lifecycleRes, wsRes] = await Promise.all([
     dbClient
       .from("profiles")
       .select("display_name, photo_url, role, company, phone")
@@ -539,7 +574,15 @@ export async function getAggregatedBrokerHomeData(
       .or(`actor_id.eq.${userId},broker_id.eq.${userId}`)
       .order("created_at", { ascending: false })
       .limit(100),
-    listWorkspaceItemsForOwner(dbClient, { ownerId: userId, limit: 200 }).catch(() => ({
+    safeResolveList<ActivityEventRow>(lifecycleQuery, 500).catch(() => ({
+      data: [] as ActivityEventRow[],
+      error: null,
+    })),
+    listWorkspaceItemsForOwner(dbClient, {
+      ownerId: userId,
+      limit: 200,
+      includeArchived: true,
+    }).catch(() => ({
       items: [] as WorkspaceItemRecord[],
       tableAvailable: false,
     })),
@@ -590,7 +633,26 @@ export async function getAggregatedBrokerHomeData(
   };
 
   const allowMem = allowDealPublicMemoryFallback();
-  const activities = (activityRes.data || []) as ActivityEventRow[];
+  const rawActivities = (activityRes.data || []) as ActivityEventRow[];
+  const activities = (() => {
+    const seen = new Set<string>();
+    const combined: ActivityEventRow[] = [];
+    for (const row of [...rawActivities, ...(lifecycleRes.data || [])]) {
+      if (!row || typeof row !== "object") continue;
+      const metaObj = (row.metadata && typeof row.metadata === "object" ? row.metadata : {}) as Record<string, unknown>;
+      const key = row.id
+        ? String(row.id)
+        : `${row.event_type || ""}:${row.entity_id || ""}:${row.created_at || ""}:${metaObj.building_id || metaObj.im_id || ""}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      combined.push(row);
+    }
+    combined.sort(
+      (a, b) =>
+        new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime(),
+    );
+    return combined;
+  })();
   const deletedBuildingIds = new Set<string>();
   const restoredOrActiveBuildingIds = new Set<string>();
   const customUpsertedBuildings = new Map<string, MergedBuildingRow>();
@@ -602,10 +664,15 @@ export async function getAggregatedBrokerHomeData(
       act.metadata && typeof act.metadata === "object" ? act.metadata : {}
     ) as Record<string, unknown>;
     const bId = String(meta.building_id || act.entity_id || "").trim();
+    const canonicalMetaId = typeof meta.canonical_id === "string" ? meta.canonical_id.trim() : "";
+    const legacyMetaId = typeof meta.legacy_id === "string" ? meta.legacy_id.trim() : "";
+    const imMetaId = typeof meta.im_id === "string" ? meta.im_id.trim() : "";
     if (!bId || bId === userId) continue;
 
     if (act.event_type === "dealcard_deleted" || act.event_type === "deal_deleted") {
-      if (!restoredOrActiveBuildingIds.has(bId)) deletedBuildingIds.add(bId);
+      for (const alias of [bId, canonicalMetaId, legacyMetaId].filter(Boolean)) {
+        if (!restoredOrActiveBuildingIds.has(alias)) deletedBuildingIds.add(alias);
+      }
     } else if (
       act.event_type === "dealcard_restored" ||
       act.event_type === "dealcard_upserted"
@@ -625,33 +692,90 @@ export async function getAggregatedBrokerHomeData(
         }
       }
     } else if (act.event_type === "im_deleted") {
-      if (!restoredImIds.has(bId)) deletedImIds.add(bId);
+      for (const alias of [bId, imMetaId, normalizeImBuildingAlias(imMetaId)].filter(Boolean)) {
+        if (!restoredImIds.has(alias)) deletedImIds.add(alias);
+      }
     } else if (act.event_type === "im_restored" || act.event_type === "im_upserted") {
-      if (!deletedImIds.has(bId)) restoredImIds.add(bId);
+      const normImBld = normalizeImBuildingAlias(imMetaId || bId);
+      if (!deletedImIds.has(bId) && !deletedImIds.has(normImBld)) {
+        restoredImIds.add(normImBld || bId);
+      }
     }
   }
 
-  // Canonical workspace_items (dealcard & im) for this owner, excluding deleted/archived
-  const wsItems = (wsRes.items || []).filter((item) => item.ownerId === userId);
+  // Canonical workspace_items (dealcard & im) for this owner
+  const wsItemsAll = (wsRes.items || []).filter((item) => item.ownerId === userId);
+  const wsItems = wsItemsAll.filter((item) => !item.deletedAt && item.status !== "archived");
+  const activeDealAliasSet = new Set<string>();
+  const activeImAliasSet = new Set<string>();
+  for (const activeIt of wsItems) {
+    const rawAliases = [
+      activeIt.id,
+      activeIt.buildingId,
+      activeIt.legacyId,
+      activeIt.kind === "im" ? normalizeImBuildingAlias(activeIt.legacyId) : "",
+    ].filter((x): x is string => Boolean(x));
+    if (activeIt.kind === "im") {
+      rawAliases.forEach((k) => activeImAliasSet.add(k));
+    } else if (activeIt.kind === "dealcard") {
+      rawAliases.forEach((k) => activeDealAliasSet.add(k));
+    }
+  }
+  for (const item of wsItemsAll) {
+    if (item.deletedAt || item.status === "archived") {
+      const aliases = [
+        item.id,
+        item.buildingId,
+        item.legacyId,
+        item.kind === "im" ? normalizeImBuildingAlias(item.legacyId) : "",
+      ].filter((x): x is string => Boolean(x));
+      if (item.kind === "im") {
+        aliases.forEach((k) => {
+          if (!activeImAliasSet.has(k)) deletedImIds.add(k);
+        });
+      } else if (item.kind === "dealcard") {
+        aliases.forEach((k) => {
+          if (!activeDealAliasSet.has(k)) deletedBuildingIds.add(k);
+        });
+      }
+    }
+  }
+
   const canonicalDealMap = new Map<string, MergedBuildingRow>();
   const seenDealAliases = new Set<string>();
   const canonicalImRows: MergedBuildingRow[] = [];
   const seenImKeys = new Set<string>();
 
   for (const item of wsItems) {
-    const aliases = [item.id, item.buildingId, item.legacyId].filter(
-      (x): x is string => Boolean(x),
-    );
-    if (item.deletedAt || item.status === "archived") {
-      if (item.kind === "im") {
-        aliases.forEach((k) => deletedImIds.add(k));
-      } else {
-        aliases.forEach((k) => deletedBuildingIds.add(k));
-      }
+    if (
+      (item.legacyId && SAMPLE_SEED_LEGACY_SET.has(item.legacyId)) ||
+      SAMPLE_SEED_LEGACY_SET.has(item.id) ||
+      (item.buildingId && SAMPLE_SEED_LEGACY_SET.has(item.buildingId))
+    ) {
       continue;
     }
+    const normalizedImLegacyBld =
+      item.kind === "im" ? normalizeImBuildingAlias(item.legacyId) : "";
+    const aliases = [
+      item.id,
+      item.buildingId,
+      item.legacyId,
+      normalizedImLegacyBld,
+    ].filter((x): x is string => Boolean(x));
 
-    const canonicalKey = item.buildingId || item.legacyId || item.id;
+    const canonicalKey =
+      item.buildingId ||
+      (normalizedImLegacyBld && normalizedImLegacyBld !== item.legacyId
+        ? normalizedImLegacyBld
+        : "") ||
+      item.legacyId ||
+      item.id;
+    if (item.kind === "dealcard" && aliases.some((a) => deletedBuildingIds.has(a))) {
+      continue;
+    }
+    if (item.kind === "im" && aliases.some((a) => deletedImIds.has(a))) {
+      continue;
+    }
     const row: MergedBuildingRow = {
       id: canonicalKey,
       address: item.address || undefined,
@@ -668,8 +792,10 @@ export async function getAggregatedBrokerHomeData(
         seenImKeys.add(canonicalKey);
         aliases.forEach((k) => seenImKeys.add(k));
         canonicalImRows.push(row);
+      } else {
+        aliases.forEach((k) => seenImKeys.add(k));
       }
-    } else {
+    } else if (item.kind === "dealcard") {
       if (!canonicalDealMap.has(canonicalKey)) {
         canonicalDealMap.set(canonicalKey, row);
         aliases.forEach((k) => seenDealAliases.add(k));
@@ -742,6 +868,7 @@ export async function getAggregatedBrokerHomeData(
 
   const activeDealcards = Array.from(mergedBuildingMap.values())
     .filter((b) => {
+      if (SAMPLE_SEED_LEGACY_SET.has(b.id)) return false;
       if (deletedBuildingIds.has(b.id)) return false;
       if (allowMem && isDealCardDeleted(b.id) && !restoredOrActiveBuildingIds.has(b.id)) {
         return false;

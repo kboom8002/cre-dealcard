@@ -2,9 +2,10 @@
 
 /**
  * Client-side 16:9 Landscape Slide PDF Exporter
- * - Renders /api/public/im-lite/[buildingId]/export?format=slides inside a hidden sandboxed iframe
- *   and exports every .im-slide-page to a crisp 13.333in × 7.5in landscape PDF via jsPDF + html2canvas.
- * - Dynamically imports jsPDF & html2canvas so SSR bundles stay clean.
+ * - Renders /api/public/im-lite/[buildingId]/export?format=slides inside a hidden iframe
+ *   and exports every .im-slide-page (1:1 DeckPlan parity with PPTX) to a crisp 13.333in × 7.5in
+ *   landscape PDF via jsPDF + html2canvas.
+ * - Waits for slide images (maps, cadastral, gallery) to finish loading before capture.
  */
 
 export interface ExportSlidesPdfParams {
@@ -25,6 +26,28 @@ export function normalizePdfFilename(name?: string | null): string {
     .replace(/\s+/g, "_")
     .trim();
   return `${cleaned || "CREDEAL_IM"}_투자설명서.pdf`;
+}
+
+async function waitForSlideImages(root: ParentNode, timeoutMs = 5000): Promise<void> {
+  const imgs = Array.from(root.querySelectorAll<HTMLImageElement>("img"));
+  if (imgs.length === 0) return;
+  await Promise.race([
+    Promise.allSettled(
+      imgs.map(
+        (img) =>
+          new Promise<void>((resolve) => {
+            if (img.complete) {
+              resolve();
+              return;
+            }
+            const done = () => resolve();
+            img.addEventListener("load", done, { once: true });
+            img.addEventListener("error", done, { once: true });
+          })
+      )
+    ),
+    new Promise<void>((resolve) => window.setTimeout(resolve, timeoutMs)),
+  ]);
 }
 
 export async function exportSlidesToLandscapePdf({
@@ -78,6 +101,8 @@ export async function exportSlidesToLandscapePdf({
       throw new Error("SLIDES_DOCUMENT_UNAVAILABLE");
     }
 
+    await waitForSlideImages(iframeDoc, 6000);
+
     const slideNodes = Array.from(iframeDoc.querySelectorAll<HTMLElement>(".im-slide-page"));
     if (slideNodes.length === 0) {
       throw new Error("NO_SLIDE_PAGES_FOUND");
@@ -92,17 +117,34 @@ export async function exportSlidesToLandscapePdf({
 
     for (let i = 0; i < slideNodes.length; i += 1) {
       const node = slideNodes[i];
-      const canvas = await html2canvas(node, {
-        scale: 1.5,
-        useCORS: true,
-        allowTaint: true,
-        backgroundColor: "#FAF9F5",
-        width: 1280,
-        height: 720,
-        windowWidth: 1280,
-        windowHeight: 720,
-        logging: false,
-      });
+      const isCover = node.classList.contains("cover");
+      const bgColor = isCover ? "#0F172A" : "#FAF9F5";
+      let canvas: HTMLCanvasElement;
+      try {
+        canvas = await html2canvas(node, {
+          scale: 2,
+          useCORS: true,
+          allowTaint: false,
+          backgroundColor: bgColor,
+          width: 1280,
+          height: 720,
+          windowWidth: 1280,
+          windowHeight: 720,
+          logging: false,
+        });
+      } catch {
+        canvas = await html2canvas(node, {
+          scale: 1.5,
+          useCORS: true,
+          allowTaint: true,
+          backgroundColor: bgColor,
+          width: 1280,
+          height: 720,
+          windowWidth: 1280,
+          windowHeight: 720,
+          logging: false,
+        });
+      }
       const imgData = canvas.toDataURL("image/jpeg", 0.92);
       if (i > 0) {
         pdf.addPage([13.333, 7.5], "landscape");

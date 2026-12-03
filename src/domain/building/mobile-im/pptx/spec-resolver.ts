@@ -56,7 +56,7 @@ export interface OverviewFallbackSources {
   memo?: { floorsAbove?: number; floorsBelow?: number; completionYear?: number } | null;
 }
 
-const MISSING_RE = /^(?:-|–|—|n\/a|na|null|undefined|미기재|미상|미확인|확인\s*필요|\[[^\]]*미기재\])$/i;
+const MISSING_RE = /^(?:-|–|—|n\/a|na|null|undefined|미기재|미상|미확인|확인\s*필요|\[[^\]]*미기재\]|0(?:\.0+)?%\s*\/\s*0(?:\.0+)?%|0(?:\.0+)?%\s*\/\s*-|-\s*\/\s*0(?:\.0+)?%|승용\s*0대|0대\s*\/\s*0대)$/i;
 
 /** 값이 비었거나 '-', '확인 필요', '[용도 미기재]' 등 의미 없는 플레이스홀더인지 */
 export function isMissingSpecValue(v: unknown): boolean {

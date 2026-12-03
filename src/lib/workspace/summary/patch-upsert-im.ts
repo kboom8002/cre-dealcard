@@ -20,6 +20,10 @@ import {
   synthesizeQuickRecordFromImItem,
 } from "@/lib/im-lite/quick-generate-store";
 import {
+  formatCanonicalHighlightKeyPoints,
+  resolveCanonicalAxiosHighlights,
+} from "@/lib/im-lite/axios-highlights-normalizer";
+import {
   getWorkspaceItemByAnyId,
   upsertWorkspaceItem,
   WorkspaceRepositoryError,
@@ -232,10 +236,21 @@ export async function handlePatchWorkspaceImUpsert(
   const capRatePct = computeNoiCapRatePct(monthlyRentTotalManwon, askingPriceManwonNum);
 
   let existingWsItem = null;
+  const imPrefixUuidMatch = imId.match(
+    /^im-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i
+  );
+  const inferredBuildingUuid = isUuid(buildingId)
+    ? buildingId
+    : imPrefixUuidMatch
+      ? imPrefixUuidMatch[1]
+      : "";
   try {
-    const primaryKey = isUuid(imId) ? imId : buildingId;
+    const primaryKey = isUuid(imId) ? imId : inferredBuildingUuid || buildingId;
     const ownerScope = isAdmin ? undefined : userId;
     existingWsItem = await getWorkspaceItemByAnyId(supabase, primaryKey, "im", ownerScope);
+    if (!existingWsItem && imId && imId !== primaryKey) {
+      existingWsItem = await getWorkspaceItemByAnyId(supabase, imId, "im", ownerScope);
+    }
     if (!existingWsItem && isUuid(buildingId) && buildingId !== primaryKey) {
       existingWsItem = await getWorkspaceItemByAnyId(supabase, buildingId, "im", ownerScope);
     }
@@ -328,10 +343,20 @@ export async function handlePatchWorkspaceImUpsert(
     }
   }
 
+  const canonicalIncomingHighlights = resolveCanonicalAxiosHighlights(
+    imItem.axiosHighlights,
+    imItem.axios_highlights
+  );
   const nextItem: Record<string, any> = {
     ...imItem,
+    ...(canonicalIncomingHighlights
+      ? {
+          axiosHighlights: canonicalIncomingHighlights,
+          axios_highlights: canonicalIncomingHighlights,
+        }
+      : {}),
     id: imId,
-    buildingId,
+    buildingId: inferredBuildingUuid || buildingId,
     ...(incomingRealPhotos.length > 0
       ? { photos: incomingRealPhotos }
       : photosExplicitlyCleared
@@ -349,10 +374,14 @@ export async function handlePatchWorkspaceImUpsert(
 
   let canonicalId = isUuid(imId) ? imId : buildingId;
   let savedVersion: number | undefined;
+  let wsResTableAvailable = false;
   try {
     const draftPayloadData = { ...nextItem, imId, brokerProfile: brokerProfileMeta || null };
+    const effectiveBldCandidate = inferredBuildingUuid || buildingId;
     const verifiedSsotBuildingId =
-      isUuid(buildingId) && ctx.buildingExistsInSsot !== false ? buildingId : null;
+      isUuid(effectiveBldCandidate) && ctx.buildingExistsInSsot !== false
+        ? effectiveBldCandidate
+        : null;
     const wsRes = await upsertWorkspaceItem(supabase, {
       id: existingWsItem?.id || (isUuid(imId) ? imId : undefined),
       legacyId: isUuid(imId)
@@ -380,6 +409,7 @@ export async function handlePatchWorkspaceImUpsert(
         ? { expectedVersion: effectiveExpectedVersion }
         : {}),
     });
+    wsResTableAvailable = Boolean(wsRes.tableAvailable);
     if (wsRes.item?.id) canonicalId = wsRes.item.id;
     if (typeof wsRes.item?.version === "number") savedVersion = wsRes.item.version;
   } catch (err) {
@@ -390,27 +420,33 @@ export async function handlePatchWorkspaceImUpsert(
     synthesizeQuickRecordFromImItem(buildingId, nextItem, brokerProfileMeta, undefined, userId);
   }
 
-  try {
-    const evRes = await supabase.from("activity_events").insert({
-      actor_id: userId,
-      event_type: "im_upserted",
-      entity_type: "building",
-      entity_id: isUuid(buildingId) ? buildingId : userId,
-      metadata: {
-        building_id: buildingId,
-        im_id: imId,
-        status: shouldPublishSnapshot ? "published" : "draft",
-        hasUnpublishedEdits: !shouldPublishSnapshot && Boolean(isDraftEdit),
-        im_item: sanitizeImItemForActivityMetadata(nextItem),
-        broker_profile: brokerProfileMeta ? stripHeavyBase64ForDb(brokerProfileMeta) : brokerProfileMeta,
-      },
-    });
-    if (evRes?.error && strictDbMode()) {
-      return NextResponse.json({ ok: false, error: evRes.error.message }, { status: 500 });
-    }
-  } catch {
-    if (strictDbMode()) {
-      return NextResponse.json({ ok: false, error: "IM 이력 저장 실패" }, { status: 500 });
+  // P-09: Skip flooding activity_events on repeated draft autosaves when canonical workspace_items
+  // already persisted the update; still log initial creation, publish transitions, and pre-cutover fallbacks.
+  const shouldLogActivityEvent =
+    !wsResTableAvailable || !existingWsItem || shouldPublishSnapshot;
+  if (shouldLogActivityEvent) {
+    try {
+      const evRes = await supabase.from("activity_events").insert({
+        actor_id: userId,
+        event_type: "im_upserted",
+        entity_type: "building",
+        entity_id: isUuid(buildingId) ? buildingId : userId,
+        metadata: {
+          building_id: buildingId,
+          im_id: imId,
+          status: shouldPublishSnapshot ? "published" : "draft",
+          hasUnpublishedEdits: !shouldPublishSnapshot && Boolean(isDraftEdit),
+          im_item: sanitizeImItemForActivityMetadata(nextItem),
+          broker_profile: brokerProfileMeta ? stripHeavyBase64ForDb(brokerProfileMeta) : brokerProfileMeta,
+        },
+      });
+      if (evRes?.error && strictDbMode()) {
+        return NextResponse.json({ ok: false, error: evRes.error.message }, { status: 500 });
+      }
+    } catch {
+      if (strictDbMode()) {
+        return NextResponse.json({ ok: false, error: "IM 이력 저장 실패" }, { status: 500 });
+      }
     }
   }
 
@@ -517,23 +553,10 @@ async function updateLegacyImDocumentAndBuilding(params: {
         ? []
         : prevRealPhotos;
 
-    const cleanHighlights = Array.isArray(imItem.axiosHighlights)
-      ? imItem.axiosHighlights
-          .map((h: any, idx: number) => {
-            if (typeof h === "string" && h.trim().length > 0) {
-              return { headline: h.trim(), brief: "", tone: idx === 1 ? "sky" : idx === 2 ? "mint" : "amber" };
-            }
-            if (h && typeof h === "object" && typeof h.headline === "string" && h.headline.trim().length > 0) {
-              return {
-                headline: h.headline.trim(),
-                brief: typeof h.brief === "string" ? h.brief.trim() : "",
-                tone: h.tone === "sky" || h.tone === "mint" ? h.tone : idx === 1 ? "sky" : idx === 2 ? "mint" : "amber",
-              };
-            }
-            return null;
-          })
-          .filter(Boolean)
-      : undefined;
+    const cleanHighlights = resolveCanonicalAxiosHighlights(
+      imItem.axiosHighlights,
+      imItem.axios_highlights
+    );
 
     const normalizedFloorLeases = Array.isArray(imItem.rentRoll)
       ? imItem.rentRoll.map((r: any, idx: number) => {
@@ -614,7 +637,9 @@ async function updateLegacyImDocumentAndBuilding(params: {
       nextTotalDepositManwon
     );
     const nextCapRatePct = computeNoiCapRatePct(nextMonthlyRentManwon, effectiveAskManwon);
-    const cleanKeyPoints = cleanHighlights ? cleanHighlights.map((h: any) => h.headline).filter(Boolean) : undefined;
+    const cleanKeyPoints = cleanHighlights
+      ? formatCanonicalHighlightKeyPoints(cleanHighlights)
+      : undefined;
     const resolvedPnu = imItem.pnu || prevSsot.pnu || prevBody.pnu;
     const resolvedCoordinates =
       imItem.coordinates ||
@@ -691,6 +716,7 @@ async function updateLegacyImDocumentAndBuilding(params: {
       investment_posture: imItem.investmentPosture || prevBody.investment_posture,
       handover_note: imItem.handoverNote ?? prevBody.handover_note,
       axios_highlights: cleanHighlights && cleanHighlights.length > 0 ? cleanHighlights : prevBody.axios_highlights,
+      axiosHighlights: cleanHighlights && cleanHighlights.length > 0 ? cleanHighlights : prevBody.axiosHighlights ?? prevBody.axios_highlights,
       rent_roll: Array.isArray(imItem.rentRoll) ? imItem.rentRoll : prevBody.rent_roll,
       ...(incomingExpectedRentRoll !== undefined
         ? { expected_rent_roll: incomingExpectedRentRoll }

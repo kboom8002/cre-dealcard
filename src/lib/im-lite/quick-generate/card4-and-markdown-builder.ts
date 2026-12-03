@@ -99,17 +99,27 @@ export function resolveBrokerCopyAndDefaultPoints(params: {
   const subjectLandPricePerPyeongManwon =
     priceNum > 0 ? Math.round(priceNum / subjectLandPyeongEarly) : 0;
 
-  const axiosHeadlinePoints = Array.isArray(body.axiosHighlights)
+  const rawIncomingHighlights = Array.isArray(body.axiosHighlights)
     ? body.axiosHighlights
-        .map((h: any) => (typeof h?.headline === 'string' ? h.headline.trim() : ''))
-        .filter((s: string) => s.length > 0 && !DEFAULT_SAMPLE_HEADLINES.has(s))
-    : [];
-  const customPoints = Array.isArray(body.investmentPoints)
-    ? body.investmentPoints.filter(
-        (p: unknown): p is string =>
-          typeof p === 'string' && p.trim().length > 0 && !DEFAULT_SAMPLE_HEADLINES.has(p.trim()),
-      )
-    : axiosHeadlinePoints;
+    : Array.isArray(body.axios_highlights)
+      ? body.axios_highlights
+      : [];
+  const axiosHeadlinePoints = rawIncomingHighlights
+    .map((h: any) =>
+      typeof h === 'string'
+        ? h.trim()
+        : typeof h?.headline === 'string'
+          ? h.headline.trim()
+          : '',
+    )
+    .filter((s: string) => s.length > 0 && !DEFAULT_SAMPLE_HEADLINES.has(s));
+  const customPoints =
+    Array.isArray(body.investmentPoints) && body.investmentPoints.length > 0
+      ? body.investmentPoints.filter(
+          (p: unknown): p is string =>
+            typeof p === 'string' && p.trim().length > 0 && !DEFAULT_SAMPLE_HEADLINES.has(p.trim()),
+        )
+      : axiosHeadlinePoints;
 
   const rawDefaultPoints: [string, string, string] = [
     customPoints[0] ||
@@ -205,11 +215,29 @@ export function buildInitialCard4AndSizeSignal(params: {
   } = params;
 
   const priceBand = formatPriceRange(priceNum * 10000);
+  const hasExplicitThirdPoint = Boolean(
+    (Array.isArray(body.axiosHighlights) &&
+      typeof body.axiosHighlights[2]?.headline === 'string' &&
+      body.axiosHighlights[2].headline.trim().length > 0 &&
+      !DEFAULT_SAMPLE_HEADLINES.has(body.axiosHighlights[2].headline.trim())) ||
+      (Array.isArray(body.axios_highlights) &&
+        typeof body.axios_highlights[2]?.headline === 'string' &&
+        body.axios_highlights[2].headline.trim().length > 0 &&
+        !DEFAULT_SAMPLE_HEADLINES.has(body.axios_highlights[2].headline.trim())) ||
+      (Array.isArray(body.investmentPoints) &&
+        typeof body.investmentPoints[2] === 'string' &&
+        body.investmentPoints[2].trim().length > 0 &&
+        !DEFAULT_SAMPLE_HEADLINES.has(body.investmentPoints[2].trim())),
+  );
   const points: [string, string, string] = [
     repairDealCardLine(defaultPoints[0]) || defaultPoints[0].slice(0, 18),
     repairDealCardLine(defaultPoints[1]) || defaultPoints[1].slice(0, 18),
     repairDealCardLine(
-      grossYieldPct > 0 ? `연 임대수익률 ${grossYieldPct.toFixed(2)}%` : defaultPoints[2],
+      hasExplicitThirdPoint
+        ? defaultPoints[2]
+        : grossYieldPct > 0
+          ? `연 임대수익률 ${grossYieldPct.toFixed(2)}%`
+          : defaultPoints[2],
     ) || defaultPoints[2].slice(0, 18),
   ];
 
@@ -450,7 +478,7 @@ export function buildSsotSummaryAndPptxSections(params: {
     parking_total: parkingSpaces,
     parking_count: parkingSpaces,
     elevator_count: elevators,
-    main_usage: rawMainPurposeInput || '제1·2종 근린생활시설',
+    main_usage: rawMainPurposeInput || canonicalUse || '근린생활시설',
     structure: '철근콘크리트구조',
     official_land_price_per_sqm: effectiveOfficialLandPriceWonSqm,
     ...(resolvedParcels ? { parcels: resolvedParcels } : {}),
@@ -680,10 +708,17 @@ export function buildSsotSummaryAndPptxSections(params: {
     });
   }
 
-  const normalizedAxiosHighlights = Array.isArray(body.axiosHighlights)
-    ? body.axiosHighlights.slice(0, 3).map((h: any, idx: number) => {
-        const rawHl = String(h?.headline || defaultPoints[idx] || '');
-        const rawBr = String(h?.brief || '');
+  const rawAxiosSource = Array.isArray(body.axiosHighlights)
+    ? body.axiosHighlights
+    : Array.isArray(body.axios_highlights)
+      ? body.axios_highlights
+      : null;
+  const normalizedAxiosHighlights = rawAxiosSource
+    ? rawAxiosSource.slice(0, 3).map((h: any, idx: number) => {
+        const rawHl = String(
+          (typeof h === 'string' ? h : h?.headline) || defaultPoints[idx] || '',
+        );
+        const rawBr = String(typeof h === 'object' && h ? h?.brief || '' : '');
         return {
           headline:
             polishImCopyWithLexiconSync(rawHl, {

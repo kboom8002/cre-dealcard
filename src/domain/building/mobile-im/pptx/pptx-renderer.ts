@@ -112,7 +112,27 @@ export function formatBasicCoverTitle(params: {
   const locPrefix = [sigunguToken, dongToken].filter(Boolean).join(' ');
 
   const shortPurpose = normalizeBasicCoverPurpose(params.mainPurpose);
-  const rawBldgName = String(params.buildingName ?? '').trim();
+  const rawBldgNameCollapsed = String(params.buildingName ?? '')
+    .replace(COVER_SIDO_PREFIX_RE, '')
+    .replace(/\s+/g, ' ')
+    .replace(/\s+(?:좋은\s*선택지|추천\s*매물|급매물?)\s*$/i, '')
+    .trim();
+  // Strip leading region tokens from buildingName when they duplicate sigunguToken / dongToken (e.g. "영등포구 양평동 더레드빌딩")
+  const dongStem = dongToken.replace(/\d+가$/, '');
+  const rawNameTokens = rawBldgNameCollapsed.split(' ').filter(Boolean);
+  while (rawNameTokens.length > 1) {
+    const headTok = rawNameTokens[0];
+    const headStem = headTok.replace(/\d+가$/, '');
+    if (
+      (sigunguToken && headTok === sigunguToken) ||
+      (dongToken && (headTok === dongToken || (dongStem.length >= 2 && headStem === dongStem)))
+    ) {
+      rawNameTokens.shift();
+    } else {
+      break;
+    }
+  }
+  const rawBldgName = rawNameTokens.join(' ').trim();
   const invalidBldgNames = new Set(['', '기타', '미분류', '미상', '-', '건물', '빌딩']);
   const buildingLabel = !invalidBldgNames.has(rawBldgName)
     ? rawBldgName
@@ -120,7 +140,7 @@ export function formatBasicCoverTitle(params: {
 
   const priceStr = formatBasicCoverPrice(params.askingPriceKrw, params.askingPriceManwon);
   const metaParts = [shortPurpose, priceStr].filter(Boolean);
-  const head = [locPrefix, buildingLabel].filter(Boolean).join(' ').trim();
+  const head = [locPrefix, buildingLabel].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
   return metaParts.length > 0 ? `${head} (${metaParts.join(', ')})` : head;
 }
 
@@ -331,7 +351,19 @@ export class MobileImPptxRenderer {
           ? mappedPosture
           : 'income'
       ) as InvestmentPosture;
-      const resolvedPhotos = resolvePhotos(input.doc.body, input.buildingId);
+      const sanitizeDeckPhotoCaption = (rawCap?: string | null): string => {
+        const s = String(rawCap ?? '').trim();
+        if (!s) return '';
+        return s
+          .replace(/\.[^.]+$/, '')
+          .replace(/^(?:(?:v\d+|ver\d+|case\d+|deal\d+|img|dsc|pic|photo|shot)[_-\s]+\d*[_-\s]*)/i, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+      };
+      const resolvedPhotos = resolvePhotos(input.doc.body, input.buildingId).map((p) => ({
+        ...p,
+        ...(p.caption ? { caption: sanitizeDeckPhotoCaption(p.caption) || p.caption } : {}),
+      }));
       const gallerySpecs = planGallerySlides(resolvedPhotos, posture, theme.presetId);
       // D4: 위치도/지구단위계획도/도면은 문서 이미지 — 대표·외관 사진 후보에서 제외 (전용 면으로 렌더)
       const realPhotos = resolvedPhotos.filter(p => !BROKER_IMAGE_CATEGORIES.has(String(p.category || (p as any).type || '').toLowerCase()));
@@ -684,9 +716,30 @@ export class MobileImPptxRenderer {
             return c;
           };
           // D5: LLM 표의 '-' / 공란 / '확인 필요' 행은 값이 없는 행이므로 제거 (실값 병합을 막거나 '-' 행으로 남지 않도록)
-          dataMap['building'].left.rows = dataMap['building'].left.rows.filter(
-            (r: string[]) => !isMissingSpecValue(r?.[1]),
-          );
+          const isManualUnverifiedRegister =
+            ssot.building_register_source === 'manual' || !enrichment?.buildingRegister;
+          dataMap['building'].left.rows = dataMap['building'].left.rows
+            .filter((r: string[]) => {
+              if (isMissingSpecValue(r?.[1])) return false;
+              const grp = specGroup(String(r?.[0] ?? ''));
+              // P-04: 6층 이상 건축물 또는 건축물대장 미매칭 상태에서 '승용 0대'가 포함된 구형 행은 제거하여 '주차: 총 N대'로 대체
+              if (
+                grp === '#주차승강기' &&
+                /승용\s*0대/.test(String(r?.[1] ?? '')) &&
+                ((overviewSpecs.floorsAbove ?? 0) >= 6 || isManualUnverifiedRegister)
+              ) {
+                return false;
+              }
+              return true;
+            })
+            .map((r: string[]) => {
+              const grp = specGroup(String(r?.[0] ?? ''));
+              const valStr = String(r?.[1] ?? '').trim();
+              if (grp === '#준공' && /^\d{4}-01-01$/.test(valStr) && isManualUnverifiedRegister) {
+                return [r[0], `${valStr.slice(0, 4)}년`];
+              }
+              return r;
+            });
           // Rule 4: 제원 표에는 제원만 — LLM 이 '**자산 하이라이트**: • …' 같은 서술형 항목을 key-value 로 써서
           // 좌측 표에 하이라이트가 한 번 더(말줄임 포함) 렌더되던 문제 제거. 하이라이트는 우측 박스가 정본.
           // 그룹 병합 '이전'에 실행해야 서술형 행이 제원 그룹(예: #준공)을 선점해 공부 값을 막는 일이 없다.
@@ -1490,18 +1543,24 @@ export class MobileImPptxRenderer {
         if (summaryFacts.lease?.reconcileWarning) warnings.push(`[LEASE-RECONCILE] ${summaryFacts.lease.reconcileWarning}`);
         if (Array.isArray(hl.warnings)) warnings.push(...hl.warnings);
         if (hl.points.length > 0) dataMap['summary'].keyPoints = hl.points;
-        const customAxiosPoints = Array.isArray(input.doc.body?.axios_highlights)
+        const rawCustomAxios = Array.isArray(input.doc.body?.axios_highlights) && input.doc.body.axios_highlights.length > 0
           ? input.doc.body.axios_highlights
-              .map((h: any) => {
-                const head = String(h?.headline || '').trim();
-                const brief = String(h?.brief || '').trim();
-                if (!head) return '';
-                return brief && !head.includes(brief) ? `${head} — ${brief}` : head;
-              })
-              .filter(Boolean)
-          : [];
+          : Array.isArray(input.doc.body?.axiosHighlights)
+            ? input.doc.body.axiosHighlights
+            : [];
+        const customAxiosPoints = rawCustomAxios
+          .map((h: any) => {
+            if (typeof h === 'string') return h.trim();
+            const head = String(h?.headline || '').trim();
+            const brief = String(h?.brief || '').trim();
+            if (!head && !brief) return '';
+            if (!head) return brief;
+            return brief && !head.includes(brief) ? `${head} — ${brief}` : head;
+          })
+          .filter(Boolean);
         if (customAxiosPoints.length > 0) {
           dataMap['summary'].keyPoints = customAxiosPoints.slice(0, 3);
+          (dataMap['summary'] as any).hasExplicitBrokerAxiosPoints = true;
         }
         if (hl.lead) dataMap['summary'].leadSentence = hl.lead;
         else if (isBoilerplateHighlight(String(dataMap['summary'].leadSentence ?? ''))) dataMap['summary'].leadSentence = '';

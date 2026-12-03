@@ -175,7 +175,7 @@ export function ImSlideVisualCard({
               ))}
             </div>
           </div>
-        ) : semanticId === "09" && photoEntries.length > 0 ? (
+        ) : (semanticId === "09" || semanticId === "09-2") && photoEntries.length > 0 ? (
           <div className="space-y-1">
             <p
               data-single-line-title="true"
@@ -185,18 +185,23 @@ export function ImSlideVisualCard({
               {slide.summary}
             </p>
             <div className="grid grid-cols-3 gap-1.5">
-              {photoEntries.slice(0, 3).map((pe, idx) => {
-                const pSrc = resolveRenderablePhotoSrc(pe);
-                return pSrc ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    key={idx}
-                    src={pSrc}
-                    alt={pe.name}
-                    className="w-full h-10 object-cover rounded border border-slate-200"
-                  />
-                ) : null;
-              })}
+              {(semanticId === "09-2"
+                ? photoEntries.filter((p) => String(p.category || "").toLowerCase() !== "exterior")
+                : photoEntries
+              )
+                .slice(0, 3)
+                .map((pe, idx) => {
+                  const pSrc = resolveRenderablePhotoSrc(pe);
+                  return pSrc ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      key={idx}
+                      src={pSrc}
+                      alt={pe.name}
+                      className="w-full h-10 object-cover rounded border border-slate-200"
+                    />
+                  ) : null;
+                })}
             </div>
           </div>
         ) : (

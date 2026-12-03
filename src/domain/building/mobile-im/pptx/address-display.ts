@@ -189,6 +189,8 @@ function resolveVerifiedJibunFromPnuAndTexts(
 
 function appendLotParcelSuffix(address: string, count: number): string {
   if (!address || count <= 1 || /필지/.test(address)) return address;
+  const hasExplicitMultiLots = /\d+(?:-\d+)?\s*[,/·]\s*(?:산\s*)?\d+/.test(address);
+  if (hasExplicitMultiLots) return address;
   return `${address} 외 ${count - 1}필지`;
 }
 

@@ -699,8 +699,18 @@ function buildSeedRecord(params: SeedSpec): StoredQuickImRecord {
         `| 연면적 | ${params.gfaSqm.toLocaleString()}㎡ (${facts.building.totalGrossAreaPyeong}평) |`,
         `| 용도지역 | ${params.zoning} |`,
         `| 건축규모 | 지하 ${floorsBelow}층 / 지상 ${floorsAbove}층 |`,
-        `| 건폐율 / 용적률 | ${bcrPct}% / ${farPct}% |`,
-        `| 사용승인일 | ${params.completionDate} |`,
+        ...(bcrPct > 0 || farPct > 0
+          ? [`| 건폐율 / 용적률 | ${bcrPct > 0 ? `${bcrPct}%` : '-'} / ${farPct > 0 ? `${farPct}%` : '-'} |`]
+          : []),
+        ...(params.completionDate && params.completionDate !== '-'
+          ? [
+              `| 사용승인일 | ${
+                /^\d{4}-01-01$/.test(String(params.completionDate).trim())
+                  ? `${String(params.completionDate).trim().slice(0, 4)}년`
+                  : params.completionDate
+              } |`,
+            ]
+          : []),
         ...(parkingSpaces > 0 || elevators > 0
           ? [
               parkingSpaces > 0 && elevators > 0

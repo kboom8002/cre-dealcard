@@ -364,13 +364,29 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
   const SPEC_TERMS = /^(대지면적|연면적|건축규모|용적률|건폐율|지상|지하|총\s*층수|주차|승강기|엘리베이터)\s*[:：]/;
   // D42 SOTA: 내적 독백 및 단순 행정 체크리스트 문구 필터링 (Rule 1 & Rule 2 준수)
   const INTERNAL_MONOLOGUE = /(내적|사료됨|판단됨|실사\s*점검|정밀\s*진단|공부\s*확인|권리관계\s*정밀|검토(\s*필요)?$|안정적\s*수요\s*검토|의견으로는|자료입니다|수준의\s*가격대)/;
-  // 검증 가능한 구체적 앵커(숫자, 역, 도로, 지표 등)가 있는 문장만 인정
-  const VERIFIABLE_ANCHOR = /(역|도보|호선|도로|접면|대로|%|Cap|억|평|㎡|공실|만실|사옥|임대료|임차|호실|수익률|지분|공시지가|용적률|준공|리모델링|코너|랜드마크|실전검증|수동편집)/i;
+  // 검증 가능한 구체적 앵커(숫자, 역, 도로, 지표 등)가 있는 문장만 인정 ('월세', '만', '임대수익', '권역', '업종' 등 보강)
+  const VERIFIABLE_ANCHOR = /(역|도보|호선|도로|접면|대로|%|Cap|억|만\s*원?|월세|임대수익|실투자금|평당|평|㎡|공실|만실|사옥|임대료|임차|업종|분산|우량|호실|수익률|지분|공시지가|용적률|준공|준공업|상업지역|주거지역|권역|리모델링|코너|랜드마크|실전검증|수동편집)/i;
+  const hasExplicitBrokerAxiosPoints = Boolean((input.data as any).hasExplicitBrokerAxiosPoints);
   // 2026-10-05: 템플릿 상투 문구(premium-template-engine 폴백) 및 리드 문장과 같은 포인트 제거 (Rule 4)
-  // 2026-11-21: 제목만 남은 단문(<8자, 예: '기대수익률') 제거
-  const filteredKP = keyPoints.filter(pt => pt.trim().length >= 8 && !SPEC_TERMS.test(pt.trim()) && !INTERNAL_MONOLOGUE.test(pt.trim()) && VERIFIABLE_ANCHOR.test(pt.trim())
-    && !isBoilerplateHighlight(pt) && !(leadSentence && isNearDuplicate(leadSentence, pt)))
-    .filter((pt, i, arr) => arr.findIndex(o => isNearDuplicate(o, pt)) === i);
+  // 2026-12-03 V3-02: 중개인 직접 입력 또는 AI 확정 axios_highlights는 VERIFIABLE_ANCHOR / leadSentence 유사도로 임의 삭제·밀림 처리하지 않음
+  const filteredKP = keyPoints
+    .filter((pt) => {
+      const trimmed = pt.trim();
+      if (hasExplicitBrokerAxiosPoints) {
+        return trimmed.length >= 4 && !SPEC_TERMS.test(trimmed) && !INTERNAL_MONOLOGUE.test(trimmed);
+      }
+      return (
+        trimmed.length >= 8 &&
+        !SPEC_TERMS.test(trimmed) &&
+        !INTERNAL_MONOLOGUE.test(trimmed) &&
+        VERIFIABLE_ANCHOR.test(trimmed) &&
+        !isBoilerplateHighlight(pt) &&
+        !(leadSentence && isNearDuplicate(leadSentence, pt))
+      );
+    })
+    .filter((pt, i, arr) =>
+      hasExplicitBrokerAxiosPoints ? true : arr.findIndex((o) => isNearDuplicate(o, pt)) === i
+    );
   keyPoints.length = 0;
   keyPoints.push(...filteredKP);
 

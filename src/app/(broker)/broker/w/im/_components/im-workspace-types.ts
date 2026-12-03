@@ -373,7 +373,7 @@ export function buildImItemFromDealCardRecord(dc: any): ImListItem | null {
       : gfaPyung > 0
       ? String(Math.round(pyeongToM2(gfaPyung) * 10) / 10)
       : "",
-    completionDate: exact.completionYear ? `${exact.completionYear}-01-01` : "",
+    completionDate: exact.completionYear ? String(exact.completionYear) : "",
     landAreaSqm: exact.landAreaSqm
       ? String(exact.landAreaSqm)
       : landPyung > 0
@@ -518,16 +518,26 @@ export function formatPhoneHyphen(raw: string): string {
   return `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7, 11)}`;
 }
 
+export function sanitizePhotoCaptionPrefix(raw: string): string {
+  return String(raw || "")
+    .replace(/\.[^.]+$/, "")
+    .replace(
+      /^(?:(?:v\d+|ver\d+|case\d+|deal\d+|img|dsc|pic|photo|shot)[_-\s]*\d*[_-\s]*|\d+[_-\s]*)+/i,
+      ""
+    )
+    .replace(/^(외관|내부|전경|실내)[_-\s]+(?=(외관|내부|전경|실내))/, "")
+    .replace(/[_-]+/g, " ")
+    .replace(/\s*(세로형|가로형)\s*/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 export function inferPhotoCategoryFromFilename(
   filename: string,
   idx: number
 ): { category: string; caption: string } {
-  const base = filename
-    .replace(/\.[^.]+$/, "")
-    .replace(/^[0-9]+[_-\s]*/, "")
-    .replace(/[_-]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  void idx;
+  const base = sanitizePhotoCaptionPrefix(filename);
   if (/외관|전경|파사드|exterior|facade|front/i.test(filename)) {
     return { category: "exterior", caption: base || "건물 전면 외관" };
   }
@@ -1232,16 +1242,52 @@ export function buildBasicImSlides(params: {
           },
         ]
       : []),
-    {
-      id: "09",
-      unitId: "im-unit-photos",
-      title: "현장 사진 및 지적도",
-      summary:
-        photoEntries.length > 0
-          ? `첨부 사진 ${photoEntries.length}장 (${photoEntries.map((p) => p.name).join(", ")})`
-          : "외관 사진 및 지적도",
-      metric: `${photoEntries.length}개 파일`,
-    },
+    ...(() => {
+      const isExtEntry = (pe: ImPhotoEntry, idx: number) => {
+        const cat = String(pe.category || "").toLowerCase();
+        if (cat === "exterior" || cat === "surrounding") return true;
+        if (!cat && idx === 0) return true;
+        return false;
+      };
+      const extEntries = photoEntries.filter((p, idx) => isExtEntry(p, idx));
+      const intEntries = photoEntries.filter((p, idx) => !isExtEntry(p, idx));
+      if (extEntries.length >= 2 && intEntries.length >= 2) {
+        return [
+          {
+            id: "09",
+            unitId: "im-unit-photos",
+            title: "외부·전경 사진",
+            summary: `외부 사진 ${extEntries.length}장 (${extEntries
+              .map((p) => sanitizePhotoCaptionPrefix(p.caption || p.name) || p.name)
+              .join(", ")})`,
+            metric: `${extEntries.length}개 파일`,
+          },
+          {
+            id: "09-2",
+            unitId: "im-unit-photos",
+            title: "내부·층별 사진",
+            summary: `내부 사진 ${intEntries.length}장 (${intEntries
+              .map((p) => sanitizePhotoCaptionPrefix(p.caption || p.name) || p.name)
+              .join(", ")})`,
+            metric: `${intEntries.length}개 파일`,
+          },
+        ];
+      }
+      return [
+        {
+          id: "09",
+          unitId: "im-unit-photos",
+          title: "현장 사진 및 지적도",
+          summary:
+            photoEntries.length > 0
+              ? `첨부 사진 ${photoEntries.length}장 (${photoEntries
+                  .map((p) => sanitizePhotoCaptionPrefix(p.caption || p.name) || p.name)
+                  .join(", ")})`
+              : "외관 사진 및 지적도",
+          metric: `${photoEntries.length}개 파일`,
+        },
+      ];
+    })(),
     {
       id: "10",
       unitId: "im-unit-broker",
@@ -1374,13 +1420,8 @@ export function buildAddedPhotoEntries(
   return files.map((f, idx) => {
     const inferred = inferPhotoCategoryFromFilename(f.name, baseOffset + idx);
     const resolvedCategory = forcedCategory || inferred.category;
-    const rawBaseName = f.name
-      .replace(/\.[^.]+$/, "")
-      .replace(/^[0-9]+[_-\s]*/, "")
-      .replace(/^(외관|내부|전경|실내)[_-\s]*/, "")
-      .replace(/[_-]+/g, " ")
-      .replace(/\s*(세로형|가로형)\s*/g, " ")
-      .replace(/\s+/g, " ")
+    const rawBaseName = sanitizePhotoCaptionPrefix(f.name)
+      .replace(/^(외관|내부|전경|실내)[_-\s]+(?=(외관|내부|전경|실내))/, "")
       .trim();
     const hasMeaningfulKoreanName =
       /[가-힣]{2,}/.test(rawBaseName) &&

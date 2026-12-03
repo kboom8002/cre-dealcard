@@ -215,12 +215,24 @@ export function HeroCard({ data }: HeroCardProps) {
           <div className="mb-2 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] px-4 py-3">
             <p className="text-sm font-bold text-[#1D4ED8] mb-2"><span aria-hidden="true">💡</span> 3대 핵심 투자 포인트</p>
             <ul className="space-y-1.5 text-sm text-[#0F172A] leading-relaxed">
-              {data.keyPoints.map((pt, idx) => (
-                <li key={idx} className="flex items-start gap-2">
-                  <span className="text-[#1D4ED8] font-bold text-sm mt-0.5 shrink-0">0{idx + 1}</span>
-                  <span className="font-medium">{pt}</span>
-                </li>
-              ))}
+              {data.keyPoints.map((pt, idx) => {
+                const emParts = String(pt).split(/\s+—\s+/);
+                const headPart = emParts[0]?.trim() || "";
+                const briefPart = emParts.length > 1 ? emParts.slice(1).join(" — ").trim() : "";
+                return (
+                  <li key={idx} className="flex items-start gap-2">
+                    <span className="text-[#1D4ED8] font-bold text-sm mt-0.5 shrink-0">0{idx + 1}</span>
+                    {briefPart ? (
+                      <div className="min-w-0">
+                        <span className="font-bold text-[#0F172A]">{headPart}</span>
+                        <p className="text-xs sm:text-sm text-[#334155] mt-0.5 leading-snug">{briefPart}</p>
+                      </div>
+                    ) : (
+                      <span className="font-medium">{pt}</span>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           </div>
         ) : (

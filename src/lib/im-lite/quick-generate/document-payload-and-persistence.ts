@@ -23,6 +23,7 @@ import {
 import { mergeExistingCompanionCard4 } from './card4-and-markdown-builder';
 import type { DbBrokerProfileSnapshot } from './existing-building-resolver';
 import { filterPersistedPhotosForDb } from './photo-storage-offload';
+import { formatCanonicalHighlightKeyPoints } from '@/lib/im-lite/axios-highlights-normalizer';
 
 export async function evaluateQuickGeneratePublishGate(params: {
   body: Record<string, any>;
@@ -331,7 +332,12 @@ export function assembleQuickGenerateFullDocBody(params: {
       : {}),
     ssot_summary: ssotSummary,
     ...(mergedEnrichment ? { enrichment: mergedEnrichment } : {}),
-    ...(normalizedAxiosHighlights ? { axios_highlights: normalizedAxiosHighlights } : {}),
+    ...(normalizedAxiosHighlights
+      ? {
+          axios_highlights: normalizedAxiosHighlights,
+          axiosHighlights: normalizedAxiosHighlights,
+        }
+      : {}),
     ...(handoverNote ? { handover_note: String(handoverNote) } : {}),
     heroCard: {
       assetType: canonicalUse,
@@ -349,7 +355,10 @@ export function assembleQuickGenerateFullDocBody(params: {
       zoningDistrict: effectiveZoning,
       parkingCount: parkingSpaces,
       elevatorCount: elevators,
-      keyPoints: defaultPoints,
+      keyPoints: (() => {
+        const formatted = formatCanonicalHighlightKeyPoints(normalizedAxiosHighlights);
+        return formatted.length > 0 ? formatted : defaultPoints;
+      })(),
     },
     photos_v2: defaultPhotos,
     photos: defaultPhotos,
@@ -653,6 +662,12 @@ export async function persistDocumentWorkspaceAndCompanionDealCard(params: {
 
   const imWorkspacePayload: Record<string, any> = {
     ...dbDocBody,
+    ...(dbDocBody?.axios_highlights || dbDocBody?.axiosHighlights
+      ? {
+          axios_highlights: dbDocBody.axios_highlights ?? dbDocBody.axiosHighlights,
+          axiosHighlights: dbDocBody.axiosHighlights ?? dbDocBody.axios_highlights,
+        }
+      : {}),
     title: resolvedTitle,
     address: cleanAddress,
     askingPriceManwon: priceNum,
@@ -682,7 +697,7 @@ export async function persistDocumentWorkspaceAndCompanionDealCard(params: {
     ssot_summary: ssotSummary,
   };
 
-  await upsertWorkspaceItem(supabase, {
+  const savedImWs = await upsertWorkspaceItem(supabase, {
     id: documentId,
     buildingId,
     ownerId: persistedOwnerId,
@@ -698,6 +713,27 @@ export async function persistDocumentWorkspaceAndCompanionDealCard(params: {
       : {}),
     docHash: basicImDoc.docHash,
   });
+
+  // Self-heal any orphan legacy `im-${buildingId}` duplicate row for this building so
+  // old camelCase payloads never shadow the newly generated IM (V3-01 & P-01).
+  try {
+    const legacyImAlias = `im-${buildingId}`;
+    const cleanupIso = new Date().toISOString();
+    const wsTbl = supabase.from('workspace_items');
+    if (savedImWs.item?.id && typeof wsTbl?.update === 'function') {
+      const cleanupQ = wsTbl
+        .update({ status: 'archived', deleted_at: cleanupIso, updated_at: cleanupIso })
+        ?.eq?.('owner_id', persistedOwnerId)
+        ?.eq?.('kind', 'im')
+        ?.eq?.('legacy_id', legacyImAlias)
+        ?.neq?.('id', savedImWs.item.id);
+      if (cleanupQ && typeof cleanupQ.then === 'function') {
+        await cleanupQ;
+      }
+    }
+  } catch {
+    // Non-blocking cleanup
+  }
 
   let existingDealCardWs: WorkspaceItemRecord | null = preResolvedDealCardWs;
   if (!existingDealCardWs) {
@@ -716,7 +752,12 @@ export async function persistDocumentWorkspaceAndCompanionDealCard(params: {
         : null);
   }
 
-  if (!linkedExistingLegacyDealCard || existingDealCardWs) {
+  const companionDealCardAlreadyDeleted = Boolean(
+    existingDealCardWs &&
+      (existingDealCardWs.status === 'archived' || Boolean(existingDealCardWs.deletedAt)),
+  );
+
+  if ((!linkedExistingLegacyDealCard || existingDealCardWs) && !companionDealCardAlreadyDeleted) {
     const companionCard4 = existingDealCardWs
       ? mergeExistingCompanionCard4({
           existingWs: existingDealCardWs,

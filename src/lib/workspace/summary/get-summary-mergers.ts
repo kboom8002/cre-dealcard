@@ -5,6 +5,7 @@ import {
 import { normalizeDealCardCopy } from "@/lib/deal-card/copy-limits";
 import { classifyDealCardOriginGroup } from "@/lib/deal-card/memo-pairing";
 import { isDealCardSent } from "@/lib/im-lite/quick-generate-store";
+import { resolveCanonicalAxiosHighlights } from "@/lib/im-lite/axios-highlights-normalizer";
 import { brokerExtrasToForm } from "@/domain/building/mobile-im/broker-extras";
 import type { WorkspaceItemRecord } from "@/lib/workspace/workspace-repository";
 import {
@@ -123,10 +124,29 @@ export function mergeWorkspaceIm(
 ) {
   const payload = (wsItem.draftPayload || {}) as Record<string, any>;
   const imObj = (payload.imItem && typeof payload.imItem === "object" ? payload.imItem : payload) as Record<string, any>;
+  const stripImPrefixUuid = (raw?: string | null): string => {
+    const s = String(raw || "").trim();
+    const m = s.match(/^im-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i);
+    return m ? m[1] : "";
+  };
+  const inferredBldUuid =
+    stripImPrefixUuid(wsItem.legacyId) ||
+    stripImPrefixUuid(imObj.id) ||
+    stripImPrefixUuid(imObj.buildingId);
   const preferredId = String(imObj.id || wsItem.legacyId || wsItem.id);
-  const preferredBldId = String(wsItem.buildingId || imObj.buildingId || wsItem.legacyId || wsItem.id);
+  const preferredBldId = String(
+    wsItem.buildingId || imObj.buildingId || inferredBldUuid || wsItem.legacyId || wsItem.id
+  );
   const imAliasIds = new Set(
-    [wsItem.id, wsItem.buildingId, wsItem.legacyId, imObj.id, imObj.buildingId]
+    [
+      wsItem.id,
+      wsItem.buildingId,
+      wsItem.legacyId,
+      imObj.id,
+      imObj.buildingId,
+      inferredBldUuid,
+      preferredBldId ? `im-${preferredBldId}` : "",
+    ]
       .map((v) => (typeof v === "string" ? v.trim() : ""))
       .filter(Boolean)
   );
@@ -182,9 +202,17 @@ export function mergeWorkspaceIm(
     resolvedBrokerExtras,
     (prevItem as any)?.brokerExtrasForm
   );
+  const resolvedAxiosHighlights = resolveCanonicalAxiosHighlights(
+    imObj.axiosHighlights,
+    imObj.axios_highlights,
+    payload.axiosHighlights,
+    payload.axios_highlights,
+    prevItem?.axiosHighlights
+  );
   const mapped: ImSummaryItem = {
     ...(prevItem || ({} as any)),
     ...imObj,
+    ...(resolvedAxiosHighlights ? { axiosHighlights: resolvedAxiosHighlights } : {}),
     ...(photos ? { photos } : {}),
     ...(resolvedExpectedRentRoll ? { expectedRentRoll: resolvedExpectedRentRoll } : {}),
     ...(resolvedExpectedRentRollMeta ? { expectedRentRollMeta: resolvedExpectedRentRollMeta } : {}),
@@ -316,11 +344,12 @@ export function mergeQuickRecordIntoLists(
     zoning: qRec.specs?.zoning || undefined,
     completionDate: qRec.specs?.completionDate || undefined,
     handoverNote: qRec.specs?.handoverNote || undefined,
-    axiosHighlights: Array.isArray((qRec.docBody as any)?.axios_highlights)
-      ? (qRec.docBody as any).axios_highlights
-      : Array.isArray(qDocBody.axios_highlights)
-      ? qDocBody.axios_highlights
-      : undefined,
+    axiosHighlights: resolveCanonicalAxiosHighlights(
+      (qRec.docBody as any)?.axiosHighlights,
+      (qRec.docBody as any)?.axios_highlights,
+      qDocBody.axiosHighlights,
+      qDocBody.axios_highlights
+    ),
     brokerName: cleanBrokerField(qRec.brokerProfile?.displayName || qRec.basicImDoc?.facts?.brokerOffice?.representative, brokerProfile?.displayName),
     brokerageName: cleanBrokerField(qRec.brokerProfile?.company || qRec.basicImDoc?.facts?.brokerOffice?.name, brokerProfile?.company),
     brokerPhone: cleanBrokerField(qRec.brokerProfile?.phone || qRec.basicImDoc?.facts?.brokerOffice?.phone, brokerProfile?.phone),
@@ -492,7 +521,12 @@ export function mapDocumentRowToImSummary(
     zoning: ssotSummary.zoning || undefined,
     completionDate: ssotSummary.completion_date || undefined,
     handoverNote: d.handover_note || d.body?.handover_note || ssotSummary.handover_note || undefined,
-    axiosHighlights: Array.isArray(d.axios_highlights ?? d.body?.axios_highlights) ? (d.axios_highlights ?? d.body?.axios_highlights) : undefined,
+    axiosHighlights: resolveCanonicalAxiosHighlights(
+      d.axiosHighlights,
+      d.axios_highlights,
+      d.body?.axiosHighlights,
+      d.body?.axios_highlights
+    ),
     brokerName: cleanBrokerField(brokerContact?.brokerName || brokerContact?.name),
     brokerageName: cleanBrokerField(brokerContact?.brokerageName || brokerContact?.company),
     brokerPhone: cleanBrokerField(brokerContact?.brokerPhone || brokerContact?.phone),

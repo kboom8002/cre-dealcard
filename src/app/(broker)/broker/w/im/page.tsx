@@ -884,6 +884,8 @@ function ImWorkspaceInner() {
   const [isManualSyncing, setIsManualSyncing] = useState(false);
   const manualSyncBusyRef = useRef(false);
   const lastAutoSyncPullAtRef = useRef(0);
+  const lastPublishGraceUntilRef = useRef(0);
+  const inFlightDeletedImIdsRef = useRef<Set<string>>(new Set());
   const autosaveRef = useRef(autosave);
   useEffect(() => {
     autosaveRef.current = autosave;
@@ -944,6 +946,12 @@ function ImWorkspaceInner() {
         const matchedLocalIds = new Set<string>();
         const nextList: ImListItem[] = [];
         for (const srv of serverList) {
+          if (
+            inFlightDeletedImIdsRef.current.has(srv.id) ||
+            (srv.buildingId && inFlightDeletedImIdsRef.current.has(srv.buildingId))
+          ) {
+            continue;
+          }
           const loc =
             localById.get(srv.id) ||
             (srv.buildingId ? localByBuildingId.get(srv.buildingId) : undefined);
@@ -991,7 +999,7 @@ function ImWorkspaceInner() {
         itemsRef.current = sortedNext;
         setItems(sortedNext);
         persistImItems(sortedNext, uid);
-        if (!autosaveRef.current.dirty) {
+        if (!autosaveRef.current.dirty && Date.now() > lastPublishGraceUntilRef.current) {
           const updatedSelected = sortedNext.find(
             (it) => it.id === selectedIdRef.current
           );
@@ -1021,6 +1029,7 @@ function ImWorkspaceInner() {
       if (document.visibilityState === "hidden") return;
       if (autosaveRef.current.dirty) return;
       const nowMs = Date.now();
+      if (nowMs < lastPublishGraceUntilRef.current) return;
       if (nowMs - lastAutoSyncPullAtRef.current < 2500) return;
       lastAutoSyncPullAtRef.current = nowMs;
       void handleManualSync({ silent: true });
@@ -1789,13 +1798,13 @@ function ImWorkspaceInner() {
     const targetId = currentItem?.id || selectedIdRef.current;
     const originItem = currentItem;
     await waitForPendingPhotoCompressions();
-    await autosave.flush();
     const existingBid = originItem?.buildingId || "";
     const existingDocId = originItem?.documentId;
     const reqAddress = address.trim();
     const reqPrice = askingPriceManwon;
 
     if (!reqAddress || !reqPrice || reqPrice <= 0) {
+      await autosave.flush();
       if (UUID_REGEX.test(existingBid)) {
         return { buildingId: existingBid, documentId: existingDocId };
       }
@@ -1803,6 +1812,10 @@ function ImWorkspaceInner() {
       setActionAlert(`${actionLabel} 기능을 쓰려면 주소와 희망 매매가를 먼저 입력해 주세요.`);
       return null;
     }
+
+    // Cancel any debounced draft autosave before quick-generate persists the full authoritative state
+    // so parallel upsert_im + quick-generate calls never collide and leave a red '저장 안 됨' badge (V3-05).
+    (autosave as { cancelPending?: () => void }).cancelPending?.();
 
     const cleanProvisionTitle = imTitle.trim() === "새 IM" ? "" : imTitle.trim();
     const { buildingId: resolvedBid, legacyBuildingId: legacyBidForProvision } =
@@ -1849,6 +1862,8 @@ function ImWorkspaceInner() {
           },
           targetId
         );
+        lastPublishGraceUntilRef.current = Date.now() + 4000;
+        autosave.markClean();
         return { buildingId: targetBid, documentId: targetDocId };
       }
       if (res.status === 422 && (data?.code === "STATUTORY_DISCLOSURE_INCOMPLETE" || data?.missingLabels)) {
@@ -2258,13 +2273,14 @@ function ImWorkspaceInner() {
             pendingUrlBuildingIdRef.current = nextUrlBldId;
             replaceBuildingQueryUrl(nextUrlBldId, true);
           }
+          lastPublishGraceUntilRef.current = Date.now() + 4000;
           autosave.markClean();
           if (typeof window !== "undefined") {
             window.dispatchEvent(new CustomEvent("workspace:open-preview"));
           }
         }
         showUndoToast({
-          message: "IM과 딜카드를 만들었어요! 미리보기 화면에서 확인하거나 내려받을 수 있습니다.",
+          message: "IM과 딜카드를 만들었어요! 오른쪽 미리보기 화면에서 확인하거나 바로 내려받을 수 있습니다.",
           variant: "success",
         });
       } else if (selectedIdRef.current === targetId) {
@@ -2318,6 +2334,12 @@ function ImWorkspaceInner() {
   };
 
   const executeDeleteIm = (target: ImListItem) => {
+    const targetImAliases = [target.id, target.buildingId].filter(
+      (v): v is string => Boolean(v && v.trim())
+    );
+    for (const aid of targetImAliases) {
+      inFlightDeletedImIdsRef.current.add(aid);
+    }
     const prevItems = [...items];
     const prevSelectedId = selectedId;
     const remaining = sortImWorkspaceItems(items.filter((it) => it.id !== target.id));
@@ -2343,6 +2365,9 @@ function ImWorkspaceInner() {
       applyItemToFormState(next[0]);
     }
     const rollbackDeleteIm = () => {
+      for (const aid of targetImAliases) {
+        inFlightDeletedImIdsRef.current.delete(aid);
+      }
       itemsRef.current = prevItems;
       setItems(prevItems);
       persistImItems(prevItems);

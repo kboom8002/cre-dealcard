@@ -178,8 +178,9 @@ export function formatParcelCountLabel(count: number): string {
   return count > 1 ? `${count}필지 통합` : '';
 }
 
-/** 주소 뒤에 필지 수 표기를 덧붙인다. 이미 '필지'가 표기돼 있거나 단일 필지면 원문 유지. */
+/** 주소 뒤에 필지 수 표기를 덧붙인다. 이미 '필지'가 표기돼 있거나 다필지 지번이 나열된 경우 또는 단일 필지면 원문 유지. */
 export function withParcelCountSuffix(address: string, count: number): string {
   if (!address || count <= 1 || /필지/.test(address)) return address;
+  if (/\d+(?:-\d+)?\s*[,/·]\s*(?:산\s*)?\d+/.test(address)) return address;
   return `${address} (${formatParcelCountLabel(count)})`;
 }

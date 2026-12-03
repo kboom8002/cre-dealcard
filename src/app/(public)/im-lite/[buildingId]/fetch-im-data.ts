@@ -1623,20 +1623,33 @@ export async function fetchIMData(
           const s = ssotSummary;
           const existing = document.body.heroCard;
           const askDisplay = existing?.askingPriceDisplay || s.price_band || (s.asking_price_manwon ? `${(s.asking_price_manwon / 10000).toFixed(1)}억 원` : '');
+          const rawBodyAxios =
+            Array.isArray(document.body.axios_highlights) && document.body.axios_highlights.length > 0
+              ? document.body.axios_highlights
+              : Array.isArray(document.body.axiosHighlights) && document.body.axiosHighlights.length > 0
+                ? document.body.axiosHighlights
+                : null;
+          const formattedBodyAxios = rawBodyAxios ? formatAxiosHighlights(rawBodyAxios) : [];
           if (existing) {
             // D39: existing.keyPoints에 마크다운 표(|)나 거대 블록이 유출되었는지 필터링
-            let cleanedExistingPoints = existing.keyPoints;
+            let cleanedExistingPoints =
+              formattedBodyAxios.length > 0 ? formattedBodyAxios : existing.keyPoints;
             if (Array.isArray(cleanedExistingPoints) && cleanedExistingPoints.length > 0) {
               cleanedExistingPoints = cleanedExistingPoints
                 .filter((p: string) => typeof p === 'string' && !p.startsWith('|') && !p.startsWith('>') && !p.includes('종합 가치 제안'))
                 .map((p: string) => p.replace(/\*\*/g, '').trim())
-                .filter((p: string) => p.length > 8);
+                .filter((p: string) => p.length > 5);
               if (cleanedExistingPoints.length === 0) cleanedExistingPoints = undefined;
             }
             return {
               ...existing,
               askingPriceDisplay: askDisplay,
-              ...(cleanedExistingPoints ? { keyPoints: cleanedExistingPoints } : {}),
+              ...(cleanedExistingPoints
+                ? {
+                    keyPoints: cleanedExistingPoints,
+                    keyInvestmentPoint: cleanedExistingPoints[0],
+                  }
+                : {}),
             };
           }
           const sections = rawDocSections;
@@ -2001,8 +2014,14 @@ export async function fetchIMData(
         if (it.investmentPosture || it.posture) {
           (mappedResult.heroCard as any).posture = it.investmentPosture || it.posture;
         }
-        if (Array.isArray(it.axiosHighlights)) {
-          const cleanPts = formatAxiosHighlights(it.axiosHighlights);
+        const rawOverlayAxios =
+          Array.isArray(it.axiosHighlights) && it.axiosHighlights.length > 0
+            ? it.axiosHighlights
+            : Array.isArray(it.axios_highlights) && it.axios_highlights.length > 0
+              ? it.axios_highlights
+              : null;
+        if (rawOverlayAxios) {
+          const cleanPts = formatAxiosHighlights(rawOverlayAxios);
           if (cleanPts.length > 0) {
             mappedResult.heroCard.keyPoints = cleanPts;
             mappedResult.heroCard.keyInvestmentPoint = cleanPts[0];
