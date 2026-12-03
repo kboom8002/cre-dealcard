@@ -171,14 +171,38 @@ export async function DELETE(
           markDealCardDeleted(id);
           deleteQuickImRecord(id);
         }
+        const linkedUuids = new Set<string>();
+        if (wsItem.buildingId && /^[0-9a-f-]{36}$/i.test(wsItem.buildingId)) {
+          linkedUuids.add(wsItem.buildingId);
+        }
+        for (const u of delRes.linkedBuildingIds || []) {
+          if (/^[0-9a-f-]{36}$/i.test(u)) linkedUuids.add(u);
+        }
+        for (const bUuid of linkedUuids) {
+          markDealCardDeleted(bUuid);
+          deleteQuickImRecord(bUuid);
+          try {
+            await service
+              .from("building_ssot_lite")
+              .update({ status: "archived" })
+              .eq("id", bUuid)
+              .eq("owner_id", user.id);
+          } catch {
+            // Non-blocking
+          }
+        }
 
         try {
           await service.from("activity_events").insert({
             actor_id: user.id,
             event_type: "dealcard_deleted",
             entity_type: "building",
-            entity_id: wsItem.id,
-            metadata: { building_id: wsItem.id },
+            entity_id: wsItem.buildingId || wsItem.id,
+            metadata: {
+              building_id: wsItem.buildingId || wsItem.id,
+              canonical_id: wsItem.id,
+              ...(wsItem.legacyId ? { legacy_id: wsItem.legacyId } : {}),
+            },
           });
         } catch {
           // Non-blocking
@@ -215,20 +239,23 @@ export async function DELETE(
     // 0. WP-7.3C P2: canonical workspace_items soft-delete FIRST (while ownership is
     //    still resolvable) and never swallow unexpected failures — a surviving
     //    published workspace row would keep the public /dc card alive.
+    let deletedWsItem: { id?: string; buildingId?: string | null; legacyId?: string | null } | null = null;
     try {
-      await softDeleteWorkspaceItem(service, {
+      const delPrimary = await softDeleteWorkspaceItem(service, {
         id: targetBuildingId,
         userId: user.id,
         isAdmin: guard.role === "admin",
         kind: "dealcard",
       });
+      deletedWsItem = delPrimary.item;
       if (id !== targetBuildingId) {
-        await softDeleteWorkspaceItem(service, {
+        const delSecondary = await softDeleteWorkspaceItem(service, {
           id,
           userId: user.id,
           isAdmin: guard.role === "admin",
           kind: "dealcard",
         });
+        if (!deletedWsItem) deletedWsItem = delSecondary.item;
       }
     } catch (err) {
       if (!isMissingRelationOrColumnError(err)) {
@@ -286,7 +313,15 @@ export async function DELETE(
         event_type: "dealcard_deleted",
         entity_type: "building",
         entity_id: targetBuildingId,
-        metadata: { building_id: targetBuildingId },
+        metadata: {
+          building_id: targetBuildingId,
+          ...(deletedWsItem?.id ? { canonical_id: deletedWsItem.id } : {}),
+          ...(deletedWsItem?.legacyId
+            ? { legacy_id: deletedWsItem.legacyId }
+            : id !== targetBuildingId
+              ? { legacy_id: id }
+              : {}),
+        },
       });
     } catch {
       // Non-blocking

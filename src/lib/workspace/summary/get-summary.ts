@@ -144,7 +144,12 @@ export async function handleGetWorkspaceSummary(ctx: GetSummaryContext) {
   if (memoQuery && typeof memoQuery.limit === "function") memoQuery = memoQuery.limit(60);
 
   const [wsRes, bldRes, actRes, lifecycleActRes, memoRes] = await Promise.all([
-    listWorkspaceItemsForOwner(supabase, { ownerId: userId, isAdmin, limit: 200 }).catch(() => ({
+    listWorkspaceItemsForOwner(supabase, {
+      ownerId: userId,
+      isAdmin,
+      limit: 500,
+      includeArchived: true,
+    }).catch(() => ({
       items: [] as WorkspaceItemRecord[],
       tableAvailable: false,
     })),
@@ -366,7 +371,7 @@ export async function handleGetWorkspaceSummary(ctx: GetSummaryContext) {
     })
     .map((d) => mapDocumentRowToImSummary(d, buildings, realPhotosByBuildingId));
 
-  // Parse activity events (user-scoped)
+  // Parse activity events (user-scoped) + pre-register tombstones from archived/soft-deleted workspace_items
   const deletedBuildingIds = new Set<string>();
   const restoredOrActiveBuildingIds = new Set<string>();
   const sentBuildingIds = new Set<string>();
@@ -380,9 +385,42 @@ export async function handleGetWorkspaceSummary(ctx: GetSummaryContext) {
   const restoredOrActiveImIds = new Set<string>();
   const customImUpsertedByKey = new Map<string, { item: Record<string, any>; updatedAt: string }>();
 
+  const activeWsDealAliases = new Set<string>();
+  const activeWsDealUpdatedMs = new Map<string, number>();
+  const activeWsImAliases = new Set<string>();
+  for (const wsIt of wsRes.items) {
+    if (wsIt.status === "archived" || wsIt.deletedAt) continue;
+    const aliases = [wsIt.id, wsIt.buildingId, wsIt.legacyId].filter((v): v is string => Boolean(v));
+    const updMs = new Date(wsIt.updatedAt || 0).getTime();
+    if (wsIt.kind === "dealcard") {
+      for (const a of aliases) {
+        activeWsDealAliases.add(a);
+        const prevMs = activeWsDealUpdatedMs.get(a) ?? 0;
+        if (updMs > prevMs) activeWsDealUpdatedMs.set(a, updMs);
+      }
+    } else if (wsIt.kind === "im") {
+      aliases.forEach((a) => activeWsImAliases.add(a));
+    }
+  }
+  for (const wsIt of wsRes.items) {
+    if (wsIt.status !== "archived" && !wsIt.deletedAt) continue;
+    const aliases = [wsIt.id, wsIt.buildingId, wsIt.legacyId].filter((v): v is string => Boolean(v));
+    if (wsIt.kind === "dealcard") {
+      for (const a of aliases) {
+        if (!activeWsDealAliases.has(a)) deletedBuildingIds.add(a);
+      }
+    } else if (wsIt.kind === "im") {
+      for (const a of aliases) {
+        if (!activeWsImAliases.has(a)) deletedImIds.add(a);
+      }
+    }
+  }
+
   for (const act of mergedActivityEvents) {
     const meta = (act.metadata as Record<string, any>) || {};
     const bId = String(meta.building_id || act.entity_id || "").trim();
+    const metaCanonicalId = typeof meta.canonical_id === "string" ? meta.canonical_id.trim() : "";
+    const metaLegacyId = typeof meta.legacy_id === "string" ? meta.legacy_id.trim() : "";
     const imKey = String(meta.im_id || meta.building_id || act.entity_id || "").trim();
     const memoIdKey = String(meta.memo_id || act.id || "").trim();
 
@@ -457,17 +495,29 @@ export async function handleGetWorkspaceSummary(ctx: GetSummaryContext) {
       }
       continue;
     }
-    if (!bId || bId === userId) continue;
+    const dcAliases = Array.from(
+      new Set([bId, metaCanonicalId, metaLegacyId].filter((v) => Boolean(v) && v !== userId))
+    );
+    if (dcAliases.length === 0) continue;
 
     if (act.event_type === "dealcard_deleted") {
-      if (!restoredOrActiveBuildingIds.has(bId)) deletedBuildingIds.add(bId);
+      const actMs = new Date(act.created_at || 0).getTime();
+      for (const alias of dcAliases) {
+        const activeWsMs = activeWsDealUpdatedMs.get(alias);
+        if (typeof activeWsMs === "number" && actMs > 0 && activeWsMs > actMs + 2000) {
+          continue;
+        }
+        if (!restoredOrActiveBuildingIds.has(alias)) deletedBuildingIds.add(alias);
+      }
     } else if (act.event_type === "dealcard_restored" || act.event_type === "dealcard_upserted") {
-      if (!deletedBuildingIds.has(bId)) {
-        restoredOrActiveBuildingIds.add(bId);
-        if (typeof meta.paired_memo_id === "string" && meta.paired_memo_id) {
+      if (!dcAliases.some((alias) => deletedBuildingIds.has(alias))) {
+        for (const alias of dcAliases) {
+          restoredOrActiveBuildingIds.add(alias);
+        }
+        if (typeof meta.paired_memo_id === "string" && meta.paired_memo_id && bId && bId !== userId) {
           actConvertedMemoToBuilding.set(meta.paired_memo_id, bId);
         }
-        if (meta.card4 && !customUpsertedByBuilding.has(bId)) {
+        if (meta.card4 && bId && bId !== userId && !customUpsertedByBuilding.has(bId)) {
           customUpsertedByBuilding.set(bId, {
             card4: meta.card4 as Card4Data,
             updatedAt: act.created_at,
@@ -479,6 +529,8 @@ export async function handleGetWorkspaceSummary(ctx: GetSummaryContext) {
               meta.generation_source === "ai_memo" || meta.generation_source === "manual"
                 ? meta.generation_source
                 : undefined,
+            ...(metaCanonicalId ? { canonicalId: metaCanonicalId } : {}),
+            ...(metaLegacyId ? { legacyId: metaLegacyId } : {}),
           });
           if (allowMemStore && !isUuid(bId)) {
             updateQuickImCard4(bId, meta.card4 as Card4Data, {
@@ -489,7 +541,9 @@ export async function handleGetWorkspaceSummary(ctx: GetSummaryContext) {
         }
       }
     } else if (act.event_type === "dealcard_sent") {
-      sentBuildingIds.add(bId);
+      for (const alias of dcAliases) {
+        sentBuildingIds.add(alias);
+      }
     }
   }
 

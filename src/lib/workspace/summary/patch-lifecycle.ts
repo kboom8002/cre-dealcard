@@ -389,32 +389,75 @@ export async function handlePatchWorkspaceLifecycle(
   }
 
   if (action === "delete" || action === "delete_dealcard") {
+    let delLinkedBldIds: string[] = [];
+    let delWsItem: { id?: string; buildingId?: string | null; legacyId?: string | null } | null = null;
     try {
-      await softDeleteWorkspaceItem(supabase, { id: buildingId, userId, isAdmin, kind: "dealcard" });
+      const delRes = await softDeleteWorkspaceItem(supabase, {
+        id: buildingId,
+        userId,
+        isAdmin,
+        kind: "dealcard",
+      });
+      delWsItem = delRes.item;
+      delLinkedBldIds = delRes.linkedBuildingIds || [];
     } catch (err) {
       return repoErrorResponse(err);
     }
-    if (allowMemStore) markDealCardDeleted(buildingId);
-
-    if (isUuid(buildingId) && uuidOwnerVerified) {
-      const nowIso = new Date().toISOString();
-      await Promise.allSettled([
-        supabase.from("building_ssot_lite").update({ status: "archived", updated_at: nowIso }).eq("id", buildingId),
-        supabase.from("building_signal_cards").update({ status: "archived", updated_at: nowIso }).eq("building_id", buildingId),
-        supabase
-          .from("document_objects")
-          .update({ status: "archived", updated_at: nowIso })
-          .eq("building_id", buildingId)
-          .eq("document_type", "blind_teaser"),
-      ]);
+    if (allowMemStore) {
+      markDealCardDeleted(buildingId);
+      if (delWsItem?.id) markDealCardDeleted(delWsItem.id);
+      if (delWsItem?.buildingId) markDealCardDeleted(delWsItem.buildingId);
+      if (delWsItem?.legacyId) markDealCardDeleted(delWsItem.legacyId);
     }
+
+    const uuidsToArchive = new Set<string>();
+    if (isUuid(buildingId) && uuidOwnerVerified) uuidsToArchive.add(buildingId);
+    for (const linkedUuid of delLinkedBldIds) {
+      if (isUuid(linkedUuid)) uuidsToArchive.add(linkedUuid);
+    }
+    if (uuidsToArchive.size > 0) {
+      const nowIso = new Date().toISOString();
+      for (const targetUuid of uuidsToArchive) {
+        let bldUpdate = supabase
+          .from("building_ssot_lite")
+          .update({ status: "archived", updated_at: nowIso })
+          .eq("id", targetUuid);
+        if (!isAdmin && typeof (bldUpdate as any)?.eq === "function") {
+          bldUpdate = (bldUpdate as any).eq("owner_id", userId);
+        }
+        await Promise.allSettled([
+          bldUpdate,
+          supabase
+            .from("building_signal_cards")
+            .update({ status: "archived", updated_at: nowIso })
+            .eq("building_id", targetUuid),
+          supabase
+            .from("document_objects")
+            .update({ status: "archived", updated_at: nowIso })
+            .eq("building_id", targetUuid)
+            .eq("document_type", "blind_teaser"),
+        ]);
+      }
+    }
+    const primaryEntityUuid =
+      (isUuid(buildingId) && buildingId) ||
+      (delWsItem?.buildingId && isUuid(delWsItem.buildingId) ? delWsItem.buildingId : "") ||
+      userId;
     try {
       const evRes = await supabase.from("activity_events").insert({
         actor_id: userId,
         event_type: "dealcard_deleted",
         entity_type: "building",
-        entity_id: isUuid(buildingId) ? buildingId : userId,
-        metadata: { building_id: buildingId },
+        entity_id: primaryEntityUuid,
+        metadata: {
+          building_id: delWsItem?.buildingId || buildingId,
+          ...(delWsItem?.id ? { canonical_id: delWsItem.id } : {}),
+          ...(delWsItem?.legacyId
+            ? { legacy_id: delWsItem.legacyId }
+            : !isUuid(buildingId)
+              ? { legacy_id: buildingId }
+              : {}),
+        },
       });
       if (evRes?.error && strictDbMode()) {
         return NextResponse.json({ ok: false, error: evRes.error.message }, { status: 500 });
@@ -426,6 +469,9 @@ export async function handlePatchWorkspaceLifecycle(
     }
     try {
       revalidatePath(`/dc/${buildingId}`);
+      if (delWsItem?.buildingId && delWsItem.buildingId !== buildingId) {
+        revalidatePath(`/dc/${delWsItem.buildingId}`);
+      }
     } catch {
       // Ignore outside request context
     }
@@ -724,10 +770,18 @@ export async function handlePatchWorkspaceLifecycle(
 
   if (action === "delete_im") {
     const imId = String(body?.imId || buildingId);
+    const linkedImBldIds = new Set<string>();
+    if (isUuid(buildingId) && uuidOwnerVerified) linkedImBldIds.add(buildingId);
     try {
-      await softDeleteWorkspaceItem(supabase, { id: imId, userId, isAdmin, kind: "im" });
+      const del1 = await softDeleteWorkspaceItem(supabase, { id: imId, userId, isAdmin, kind: "im" });
+      for (const u of del1.linkedBuildingIds || []) {
+        if (isUuid(u)) linkedImBldIds.add(u);
+      }
       if (buildingId !== imId) {
-        await softDeleteWorkspaceItem(supabase, { id: buildingId, userId, isAdmin, kind: "im" });
+        const del2 = await softDeleteWorkspaceItem(supabase, { id: buildingId, userId, isAdmin, kind: "im" });
+        for (const u of del2.linkedBuildingIds || []) {
+          if (isUuid(u)) linkedImBldIds.add(u);
+        }
       }
     } catch (err) {
       return repoErrorResponse(err);
@@ -735,14 +789,19 @@ export async function handlePatchWorkspaceLifecycle(
     if (allowMemStore) {
       deleteQuickImRecord(buildingId);
       if (imId && imId !== buildingId) deleteQuickImRecord(imId);
+      for (const u of linkedImBldIds) deleteQuickImRecord(u);
     }
-    if (isUuid(buildingId) && uuidOwnerVerified) {
+    for (const targetImBldUuid of linkedImBldIds) {
       try {
-        await supabase
+        let docUpd = supabase
           .from("document_objects")
           .update({ status: "archived", updated_at: new Date().toISOString() })
-          .eq("building_id", buildingId)
+          .eq("building_id", targetImBldUuid)
           .in("document_type", ["mobile_im", "im_lite", "im_lite_draft"]);
+        if (!isAdmin && !uuidOwnerVerified && typeof (docUpd as any)?.eq === "function") {
+          docUpd = (docUpd as any).eq("owner_id", userId);
+        }
+        await docUpd;
       } catch {
         // Non-blocking
       }

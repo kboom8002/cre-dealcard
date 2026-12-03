@@ -465,6 +465,12 @@ export async function handlePatchWorkspaceUpsert(
       entity_id: isUuid(buildingId) ? buildingId : userId,
       metadata: {
         building_id: buildingId,
+        ...(canonicalId ? { canonical_id: canonicalId } : {}),
+        ...(!isUuid(buildingId)
+          ? { legacy_id: buildingId }
+          : existingWs?.legacyId
+            ? { legacy_id: existingWs.legacyId }
+            : {}),
         status: isExplicitPublish ? wsStatus : "draft",
         ...(preservePublishedState ? { has_unpublished_edits: true } : {}),
         card4: outCard4,

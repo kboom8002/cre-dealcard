@@ -255,15 +255,31 @@ export async function getWorkspaceItemByAnyId(
   const isUuidKey = isUuidStr(cleanId);
   if (isUuidKey) {
     if (typeof q?.or === 'function') {
-      q = q.or(`id.eq.${cleanId},building_id.eq.${cleanId},legacy_id.eq.${cleanId}`);
+      const orClauses = [
+        `id.eq.${cleanId}`,
+        `building_id.eq.${cleanId}`,
+        `legacy_id.eq.${cleanId}`,
+        ...(kind === 'im' ? [`legacy_id.eq.im-${cleanId}`] : []),
+      ];
+      q = q.or(orClauses.join(','));
     } else if (typeof q?.eq === 'function') {
       q = q.eq('id', cleanId);
     }
     if (ownerId && isUuidStr(ownerId) && typeof q?.eq === 'function') {
       q = q.eq('owner_id', ownerId);
     }
-  } else if (typeof q?.eq === 'function') {
-    q = q.eq('legacy_id', cleanId);
+  } else {
+    const imPrefixedUuid =
+      kind === 'im'
+        ? cleanId.match(/^im-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i)?.[1]
+        : undefined;
+    if (imPrefixedUuid && typeof q?.or === 'function') {
+      q = q.or(
+        `legacy_id.eq.${cleanId},building_id.eq.${imPrefixedUuid},id.eq.${imPrefixedUuid}`
+      );
+    } else if (typeof q?.eq === 'function') {
+      q = q.eq('legacy_id', cleanId);
+    }
     if (ownerId && isUuidStr(ownerId) && typeof q?.eq === 'function') {
       q = q.eq('owner_id', ownerId);
     }
@@ -275,7 +291,7 @@ export async function getWorkspaceItemByAnyId(
     q = q.order('updated_at', { ascending: false });
   }
   if (typeof q?.limit === 'function') {
-    q = q.limit(1);
+    q = q.limit(10);
   }
   if (!q || typeof q.then !== 'function') {
     if (typeof q?.maybeSingle === 'function') {
@@ -299,7 +315,10 @@ export async function getWorkspaceItemByAnyId(
 
   const rows = Array.isArray(res?.data) ? res.data : res?.data ? [res.data] : [];
   if (rows.length === 0) return null;
-  return mapRow(rows[0]);
+  // Prefer an active (non-deleted, non-archived) sibling row when duplicates exist;
+  // fall back to rows[0] when all matching rows are archived (so restoreWorkspaceItem still works).
+  const activeRow = rows.find((r) => !r?.deleted_at && r?.status !== 'archived');
+  return mapRow(activeRow || rows[0]);
 }
 
 export async function listWorkspaceItemsForOwner(
@@ -310,6 +329,7 @@ export async function listWorkspaceItemsForOwner(
     isAdmin?: boolean;
     limit?: number;
     offset?: number;
+    includeArchived?: boolean;
   }
 ): Promise<{ items: WorkspaceItemRecord[]; tableAvailable: boolean }> {
   const db = asDbClient(supabase);
@@ -326,7 +346,7 @@ export async function listWorkspaceItemsForOwner(
   const table = db.from('workspace_items');
   let q: DbQueryLike | undefined = typeof table.select === 'function' ? table.select('*') : table;
 
-  if (typeof q?.is === 'function') {
+  if (!params.includeArchived && typeof q?.is === 'function') {
     q = q.is('deleted_at', null);
   }
   if (!params.isAdmin && typeof q?.eq === 'function') {
@@ -657,7 +677,7 @@ export async function upsertWorkspaceItem(
     version: input.version ?? (existing ? existing.version + 1 : 1),
     doc_hash: input.docHash ?? existing?.docHash ?? null,
     revoked_at: nextStatus === 'revoked' ? existing?.revokedAt || nowIso : null,
-    deleted_at: null,
+    deleted_at: nextStatus === 'archived' ? existing?.deletedAt || nowIso : null,
     updated_at: nowIso,
   };
 
@@ -792,12 +812,17 @@ export async function softDeleteWorkspaceItem(
     kind?: WorkspaceItemKind;
     requireExisting?: boolean;
   }
-): Promise<{ deleted: boolean; item: WorkspaceItemRecord | null; tableAvailable: boolean }> {
+): Promise<{
+  deleted: boolean;
+  item: WorkspaceItemRecord | null;
+  tableAvailable: boolean;
+  linkedBuildingIds?: string[];
+}> {
   const db = asDbClient(supabase);
   if (!db) {
-    return { deleted: false, item: null, tableAvailable: false };
+    return { deleted: false, item: null, tableAvailable: false, linkedBuildingIds: [] };
   }
-  const { existingItem } = await assertLegacyOrDbOwnership(db, {
+  const { existingItem, ownerId: resolvedOwnerId } = await assertLegacyOrDbOwnership(db, {
     id: params.id,
     userId: params.userId,
     isAdmin: params.isAdmin,
@@ -805,10 +830,66 @@ export async function softDeleteWorkspaceItem(
     requireExisting: params.requireExisting,
   });
   if (!existingItem) {
-    return { deleted: false, item: null, tableAvailable: !cachedWorkspaceTableUnavailable };
+    const fallbackLinked = isUuidStr(params.id) ? [params.id.trim()] : [];
+    return {
+      deleted: false,
+      item: null,
+      tableAvailable: !cachedWorkspaceTableUnavailable,
+      linkedBuildingIds: fallbackLinked,
+    };
   }
 
   const nowIso = new Date().toISOString();
+  const aliasSet = new Set<string>();
+  const addAlias = (v?: string | null) => {
+    const s = String(v || '').trim();
+    if (!s) return;
+    aliasSet.add(s);
+    const imMatch = s.match(/^im-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i);
+    if (imMatch) aliasSet.add(imMatch[1]);
+    if (isUuidStr(s) && params.kind === 'im') aliasSet.add(`im-${s}`);
+  };
+  addAlias(params.id);
+  addAlias(existingItem.id);
+  addAlias(existingItem.buildingId);
+  addAlias(existingItem.legacyId);
+
+  const linkedBuildingIdsSet = new Set<string>();
+  if (existingItem.buildingId && isUuidStr(existingItem.buildingId)) {
+    linkedBuildingIdsSet.add(existingItem.buildingId);
+  }
+  if (isUuidStr(params.id)) {
+    linkedBuildingIdsSet.add(params.id.trim());
+  }
+
+  // Sweep any active sibling duplicate rows for the same owner & kind so 1 delete removes all aliases
+  const siblingIdsToDelete = new Set<string>([existingItem.id]);
+  try {
+    const effectiveOwner = existingItem.ownerId || resolvedOwnerId || params.userId;
+    if (effectiveOwner) {
+      const siblingRes = await listWorkspaceItemsForOwner(db, {
+        ownerId: effectiveOwner,
+        kind: params.kind ?? existingItem.kind,
+        isAdmin: false,
+        limit: 200,
+      });
+      for (const sib of siblingRes.items) {
+        const sibMatches =
+          aliasSet.has(sib.id) ||
+          (sib.buildingId && aliasSet.has(sib.buildingId)) ||
+          (sib.legacyId && aliasSet.has(sib.legacyId));
+        if (sibMatches) {
+          siblingIdsToDelete.add(sib.id);
+          if (sib.buildingId && isUuidStr(sib.buildingId)) {
+            linkedBuildingIdsSet.add(sib.buildingId);
+          }
+        }
+      }
+    }
+  } catch {
+    // Non-blocking sibling scan fallback
+  }
+
   const baseTable = db.from('workspace_items');
   const writeQ = typeof baseTable.update === 'function'
     ? baseTable.update({ status: 'archived', deleted_at: nowIso, updated_at: nowIso })?.eq?.('id', existingItem.id)
@@ -816,12 +897,31 @@ export async function softDeleteWorkspaceItem(
   const res = await executeMutationSingle(writeQ);
   if (res?.error) {
     if (canFallbackPreCutover(res.error)) {
-      return { deleted: false, item: null, tableAvailable: false };
+      return { deleted: false, item: null, tableAvailable: false, linkedBuildingIds: [] };
     }
     throw new WorkspaceRepositoryError(500, 'DB_WRITE_FAILED', res.error.message || '삭제 처리에 실패했습니다.');
   }
+
+  for (const extraSibId of siblingIdsToDelete) {
+    if (extraSibId === existingItem.id) continue;
+    try {
+      const sibTbl = db.from('workspace_items');
+      const sibQ = typeof sibTbl.update === 'function'
+        ? sibTbl.update({ status: 'archived', deleted_at: nowIso, updated_at: nowIso })?.eq?.('id', extraSibId)
+        : null;
+      await executeMutationSingle(sibQ);
+    } catch {
+      // Non-blocking extra sibling cleanup
+    }
+  }
+
   const savedRow = toSingleRow(res?.data);
-  return { deleted: true, item: savedRow ? mapRow(savedRow) : null, tableAvailable: true };
+  return {
+    deleted: true,
+    item: savedRow ? mapRow(savedRow) : existingItem,
+    tableAvailable: true,
+    linkedBuildingIds: Array.from(linkedBuildingIdsSet),
+  };
 }
 
 export async function restoreWorkspaceItem(

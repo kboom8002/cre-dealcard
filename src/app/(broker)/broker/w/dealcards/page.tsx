@@ -347,8 +347,17 @@ function DealCardsWorkspaceInner() {
     []
   );
 
+  const syncedServerIdsRef = useRef<Set<string>>(syncedServerIds);
+  syncedServerIdsRef.current = syncedServerIds;
+
+  const isServerBackedDealCardItem = useCallback((item: HydratedDealCardItem): boolean => {
+    const aliases = getDealCardAliasIds(item);
+    return aliases.some((aid) => UUID_RE.test(aid) || syncedServerIdsRef.current.has(aid));
+  }, []);
+
   const markServerSynced = useCallback((id: string) => {
     if (!id) return;
+    syncedServerIdsRef.current.add(id);
     setSyncedServerIds((prev) => {
       if (prev.has(id)) return prev;
       const next = new Set(prev);
@@ -359,6 +368,7 @@ function DealCardsWorkspaceInner() {
 
   const unmarkServerSynced = useCallback((id: string) => {
     if (!id) return;
+    syncedServerIdsRef.current.delete(id);
     setSyncedServerIds((prev) => {
       if (!prev.has(id)) return prev;
       const next = new Set(prev);
@@ -668,6 +678,7 @@ function DealCardsWorkspaceInner() {
             }
           }
           if (serverIds.size > 0) {
+            for (const id of serverIds) syncedServerIdsRef.current.add(id);
             setSyncedServerIds((prev) => {
               const next = new Set(prev);
               for (const id of serverIds) next.add(id);
@@ -714,7 +725,14 @@ function DealCardsWorkspaceInner() {
                 }
               }
             }
-            const mergedServer: BuildingListItem[] = data.dealcards.map(
+            const mergedServer: BuildingListItem[] = (data.dealcards as HydratedDealCardItem[])
+              .filter(
+                (rawSrv) =>
+                  !getDealCardAliasIds(rawSrv).some((aid) =>
+                    inFlightDeletedIdsRef.current.has(aid)
+                  )
+              )
+              .map(
               (rawSrv: HydratedDealCardItem) => {
                 const srvHydrated = hydrateDealCardItem(rawSrv) as HydratedDealCardItem;
                 const srv: HydratedDealCardItem = resolvedUid
@@ -796,17 +814,24 @@ function DealCardsWorkspaceInner() {
               }
             );
 
-            const unsyncedLocals = safePrev.filter(
-              (loc) =>
-                !(loc.ownerUserId && resolvedUid && loc.ownerUserId !== resolvedUid) &&
-                !getDealCardAliasIds(loc as HydratedDealCardItem).some((aid) =>
-                  serverIds.has(aid)
-                ) &&
-                (!INITIAL_IDS.has(loc.id) ||
-                  userEditedIdsRef.current.has(loc.id) ||
-                  (userInteractedRef.current && loc.id === resolvedActiveIdRef.current) ||
-                  (loc.card4.card4_version || 1) > 1)
-            );
+            const unsyncedLocals = safePrev.filter((loc) => {
+              const locAliases = getDealCardAliasIds(loc as HydratedDealCardItem);
+              if (loc.ownerUserId && resolvedUid && loc.ownerUserId !== resolvedUid) return false;
+              if (locAliases.some((aid) => inFlightDeletedIdsRef.current.has(aid))) return false;
+              if (locAliases.some((aid) => serverIds.has(aid))) return false;
+              if (
+                isServerBackedDealCardItem(loc as HydratedDealCardItem) &&
+                !locAliases.some((aid) => userEditedIdsRef.current.has(aid))
+              ) {
+                return false;
+              }
+              return (
+                !INITIAL_IDS.has(loc.id) ||
+                userEditedIdsRef.current.has(loc.id) ||
+                (userInteractedRef.current && loc.id === resolvedActiveIdRef.current) ||
+                (loc.card4.card4_version || 1) > 1
+              );
+            });
 
             const finalMerged = sortDealCardsNewestFirst([...unsyncedLocals, ...mergedServer]);
             if (finalMerged.length > 0) {
@@ -840,34 +865,21 @@ function DealCardsWorkspaceInner() {
               return finalMerged;
             }
 
-            const emptyFallback = allowInitialDemoSeed()
-              ? sortDealCardsNewestFirst(INITIAL_BUILDINGS.map((it) => hydrateDealCardItem(it)))
-              : [];
-            if (
-              switchedAccount ||
-              prev.some(
-                (loc) => Boolean(loc.ownerUserId && resolvedUid && loc.ownerUserId !== resolvedUid)
-              )
-            ) {
-              const switchedFallback =
-                switchedAccount && !allowInitialDemoSeed() ? [] : emptyFallback;
-              itemsRef.current = switchedFallback;
-              const newestSwitched = pickNewestDealCard(switchedFallback);
-              if (newestSwitched) {
-                setSelectedId(newestSwitched.id);
-                setCurrentCard4(newestSwitched.card4);
-                setSyncedBuildingId(newestSwitched.id);
-              } else {
-                setSelectedId(null);
-                setCurrentCard4(EMPTY_CARD4);
-                setSyncedBuildingId("");
-              }
-              return switchedFallback;
-            }
-
-            if (safePrev.length > 0) return safePrev;
-            if (emptyFallback.length === 0) {
-              itemsRef.current = [];
+            const emptyFallback =
+              allowInitialDemoSeed() &&
+              !userInteractedRef.current &&
+              inFlightDeletedIdsRef.current.size === 0
+                ? sortDealCardsNewestFirst(INITIAL_BUILDINGS.map((it) => hydrateDealCardItem(it)))
+                : [];
+            itemsRef.current = emptyFallback;
+            persistItems(emptyFallback, resolvedUid);
+            const newestEmpty = pickNewestDealCard(emptyFallback);
+            if (newestEmpty) {
+              setSelectedId(newestEmpty.id);
+              setCurrentCard4(newestEmpty.card4);
+              setSyncedBuildingId(newestEmpty.id);
+            } else {
+              resolvedActiveIdRef.current = null;
               setSelectedId(null);
               setCurrentCard4(EMPTY_CARD4);
               setSyncedBuildingId("");
@@ -965,6 +977,12 @@ function DealCardsWorkspaceInner() {
     ): string => {
       if (!oldId || !canonicalUuid || oldId === canonicalUuid || !UUID_RE.test(canonicalUuid)) {
         return oldId || canonicalUuid;
+      }
+      if (
+        inFlightDeletedIdsRef.current.has(oldId) ||
+        inFlightDeletedIdsRef.current.has(canonicalUuid)
+      ) {
+        return oldId;
       }
 
       autosaveActionsRef.current.cancelPending(oldId);
@@ -1120,6 +1138,9 @@ function DealCardsWorkspaceInner() {
       expectedVersion?: number | string | null;
     }) => {
       if (!id) throw new Error("Missing buildingId");
+      if (inFlightDeletedIdsRef.current.has(id)) {
+        return { version: payloadCard4.card4_version ?? 1 };
+      }
       const matchedItem = itemsRef.current.find((it) => it.id === id);
       if (
         matchedItem?.awaitingMemoGeneration &&
@@ -1174,6 +1195,18 @@ function DealCardsWorkspaceInner() {
           : undefined;
       const promotedUuid = !UUID_RE.test(id) ? extractCanonicalUuid(data, id) : null;
       const effectiveId = promotedUuid || id;
+      if (
+        inFlightDeletedIdsRef.current.has(id) ||
+        inFlightDeletedIdsRef.current.has(effectiveId)
+      ) {
+        inFlightDeletedIdsRef.current.add(effectiveId);
+        void fetch("/api/broker/workspace/summary", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "delete", buildingId: effectiveId }),
+        }).catch(() => {});
+        return { version: savedVersion ?? payloadCard4.card4_version ?? 1 };
+      }
       if (savedVersion !== undefined) {
         serverVersionByIdRef.current.set(effectiveId, savedVersion);
       }
@@ -1246,6 +1279,7 @@ function DealCardsWorkspaceInner() {
   const [isManualSyncing, setIsManualSyncing] = useState(false);
   const manualSyncBusyRef = useRef(false);
   const lastAutoSyncPullAtRef = useRef(0);
+  const inFlightDeletedIdsRef = useRef<Set<string>>(new Set());
 
   const handleManualSync = useCallback(
     async (opts?: { silent?: boolean }) => {
@@ -1283,10 +1317,13 @@ function DealCardsWorkspaceInner() {
         const uid = currentUserIdRef.current;
         const serverAliasIds = new Set<string>();
         const serverAliasToCanonical = new Map<string, string>();
-        const serverList: HydratedDealCardItem[] = data.dealcards.map(
-          (rawSrv: HydratedDealCardItem) => {
+        const serverList: HydratedDealCardItem[] = data.dealcards
+          .map((rawSrv: HydratedDealCardItem) => {
             const hydrated = hydrateDealCardItem(rawSrv) as HydratedDealCardItem;
             const aliasIds = getDealCardAliasIds(hydrated);
+            if (aliasIds.some((aid) => inFlightDeletedIdsRef.current.has(aid))) {
+              return null;
+            }
             for (const aid of aliasIds) {
               serverAliasIds.add(aid);
               if (hydrated?.id) {
@@ -1312,8 +1349,8 @@ function DealCardsWorkspaceInner() {
               }
             }
             return uid ? { ...hydrated, ownerUserId: uid } : hydrated;
-          }
-        );
+          })
+          .filter((v: HydratedDealCardItem | null): v is HydratedDealCardItem => Boolean(v));
         const mergedNext: BuildingListItem[] = [];
         const localMap = new Map<string, HydratedDealCardItem>();
         for (const loc of itemsRef.current as HydratedDealCardItem[]) {
@@ -1369,12 +1406,16 @@ function DealCardsWorkspaceInner() {
         }
         for (const loc of itemsRef.current as HydratedDealCardItem[]) {
           const aliases = getDealCardAliasIds(loc);
+          if (aliases.some((aid) => inFlightDeletedIdsRef.current.has(aid))) continue;
+          if (aliases.some((aid) => serverAliasIds.has(aid))) continue;
+          if (INITIAL_IDS.has(loc.id)) continue;
           if (
-            !aliases.some((aid) => serverAliasIds.has(aid)) &&
-            !INITIAL_IDS.has(loc.id)
+            isServerBackedDealCardItem(loc) &&
+            !aliases.some((aid) => userEditedIdsRef.current.has(aid))
           ) {
-            mergedNext.push(loc);
+            continue;
           }
+          mergedNext.push(loc);
         }
         if (mergedNext.length > 0) {
           const sortedMergedNext = sortDealCardsNewestFirst(mergedNext);
@@ -1408,6 +1449,14 @@ function DealCardsWorkspaceInner() {
               setSyncedBuildingId(matched.id);
             }
           }
+        } else if (!allowInitialDemoSeed() || userInteractedRef.current || inFlightDeletedIdsRef.current.size > 0) {
+          itemsRef.current = [];
+          setItems([]);
+          persistItems([], uid);
+          resolvedActiveIdRef.current = null;
+          setSelectedId(null);
+          setCurrentCard4(EMPTY_CARD4);
+          setSyncedBuildingId("");
         }
       } catch {
         if (!opts?.silent) {
@@ -2530,93 +2579,64 @@ function DealCardsWorkspaceInner() {
   };
 
   const executeDeleteItem = (target: BuildingListItem) => {
-    (autosave as { cancelPending?: (k?: string) => void }).cancelPending?.(target.id);
-    unmarkServerSynced(target.id);
+    const targetAliases = getDealCardAliasIds(target as HydratedDealCardItem);
+    const wasServerBacked = isServerBackedDealCardItem(target as HydratedDealCardItem);
+    for (const aid of targetAliases) {
+      (autosave as { cancelPending?: (k?: string) => void }).cancelPending?.(aid);
+      unmarkServerSynced(aid);
+      userEditedIdsRef.current.delete(aid);
+      inFlightDeletedIdsRef.current.add(aid);
+    }
 
-    const prevSnapshot = [...items];
-    const remaining = items.filter((it) => it.id !== target.id);
-    const isDeletingOnlyBlankStarter =
-      remaining.length === 0 && isBlankStarterDealCard(target);
-    const isDeletingOnlyPopulated =
-      remaining.length === 0 && !isDeletingOnlyBlankStarter;
+    const prevSnapshot = [...itemsRef.current];
+    const remaining = prevSnapshot.filter(
+      (it) =>
+        !getDealCardAliasIds(it as HydratedDealCardItem).some((aid) =>
+          targetAliases.includes(aid)
+        )
+    );
+    const isUnsavedBlankStarter = isBlankStarterDealCard(target) && !wasServerBacked;
+    const prevSelectedId = resolvedActiveId;
+    userInteractedRef.current = true;
+    itemsRef.current = remaining;
+    setItems(remaining);
+    persistItems(remaining);
 
-    if (isDeletingOnlyBlankStarter) {
-      const nowIso = new Date().toISOString();
-      const clearedCard: BuildingListItem = {
-        ...target,
-        title: "새 딜카드",
-        region: "",
-        use: "",
-        priceBand: "",
-        status: "draft",
-        updatedAt: nowIso,
-        updatedAtIso: nowIso,
-        card4: { ...EMPTY_CARD4, generationSource: "ai_memo" },
-        memoText: "",
-        pairedMemoId: undefined,
-        generationSource: "ai_memo",
-        awaitingMemoGeneration: true,
-      } as HydratedDealCardItem;
-      const clearedList = [clearedCard];
-      userInteractedRef.current = true;
-      userEditedIdsRef.current.delete(target.id);
-      itemsRef.current = clearedList;
-      setItems(clearedList);
-      persistItems(clearedList);
+    if (remaining.length === 0) {
+      resolvedActiveIdRef.current = null;
+      pendingRouteQueryIdRef.current = null;
+      lastSyncedQueryIdRef.current = null;
       setSelectedMemoOnlyId(null);
-      setSelectedId(clearedCard.id);
-      setCurrentCard4(clearedCard.card4);
-      setSyncedBuildingId(clearedCard.id);
+      setSelectedId(null);
+      setCurrentCard4({ ...EMPTY_CARD4, generationSource: "ai_memo" });
+      setSyncedBuildingId("");
       setMemoSaveStatus("idle");
+      router.replace("/broker/w/dealcards?tab=editor");
+    } else if (targetAliases.includes(resolvedActiveId || "")) {
+      const nextActive = pickNewestDealCard(remaining) ?? remaining[0];
+      if (nextActive) {
+        resolvedActiveIdRef.current = nextActive.id;
+        setSelectedId(nextActive.id);
+        setCurrentCard4(nextActive.card4);
+        setSyncedBuildingId(nextActive.id);
+        router.replace(
+          `/broker/w/dealcards?buildingId=${encodeURIComponent(nextActive.id)}&tab=editor`
+        );
+      }
+    }
+
+    if (isUnsavedBlankStarter) {
       showUndoToast({
-        message: "빈 작성 화면으로 초기화했습니다.",
+        message: "빈 딜카드를 목록에서 삭제했어요.",
         variant: "success",
       });
       return;
     }
 
-    const fallbackNowIso = new Date().toISOString();
-    const nextList: BuildingListItem[] =
-      remaining.length > 0
-        ? remaining
-        : [
-            {
-              id: `bld-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-              ...(currentUserIdRef.current
-                ? { ownerUserId: currentUserIdRef.current }
-                : {}),
-              title: "새 딜카드",
-              region: "",
-              use: "",
-              priceBand: "",
-              status: "draft",
-              updatedAt: fallbackNowIso,
-              updatedAtIso: fallbackNowIso,
-              card4: { ...EMPTY_CARD4, generationSource: "ai_memo" },
-              memoText: "",
-              generationSource: "ai_memo",
-              awaitingMemoGeneration: true,
-            } as HydratedDealCardItem,
-          ];
-    const prevSelectedId = resolvedActiveId;
-    userInteractedRef.current = true;
-    itemsRef.current = nextList;
-    setItems(nextList);
-    persistItems(nextList);
-
-    const nextActive =
-      target.id === resolvedActiveId ? pickNewestDealCard(nextList) ?? nextList[0] : null;
-    if (nextActive) {
-      resolvedActiveIdRef.current = nextActive.id;
-      setSelectedId(nextActive.id);
-      setCurrentCard4(nextActive.card4);
-      setSyncedBuildingId(nextActive.id);
-      router.replace(
-        `/broker/w/dealcards?buildingId=${encodeURIComponent(nextActive.id)}&tab=editor`
-      );
-    }
-
     const rollbackDelete = () => {
+      for (const aid of targetAliases) {
+        inFlightDeletedIdsRef.current.delete(aid);
+      }
       userInteractedRef.current = true;
       itemsRef.current = prevSnapshot;
       setItems(prevSnapshot);
@@ -2645,10 +2665,11 @@ function DealCardsWorkspaceInner() {
           throw new Error(`Delete failed (${res.status})`);
         }
         showUndoToast({
-          message: isDeletingOnlyPopulated
-            ? `'${target.title || "새 딜카드"}' 삭제 완료 — 새 딜카드 입력 화면으로 초기화되었습니다.`
-            : `'${target.title}' 딜카드를 삭제했어요`,
+          message: `'${target.title || "새 딜카드"}' 딜카드를 삭제했어요`,
           undoAction: () => {
+            for (const aid of targetAliases) {
+              inFlightDeletedIdsRef.current.delete(aid);
+            }
             userInteractedRef.current = true;
             itemsRef.current = prevSnapshot;
             setItems(prevSnapshot);
@@ -2894,12 +2915,10 @@ function DealCardsWorkspaceInner() {
     !effectiveCard4.use?.trim() &&
     !effectiveCard4.priceBand?.trim();
 
-  const isSingleUntouchedStarter = Boolean(
-    items.length === 1 && items[0] && isBlankStarterDealCard(items[0])
-  );
+  const isSingleUntouchedStarter = false;
 
   const isAwaitingMemoGeneration = Boolean(
-    selectedMemoOnly || activeItem?.awaitingMemoGeneration
+    selectedMemoOnly || !activeItem || activeItem?.awaitingMemoGeneration
   );
 
   const activeMemoText = selectedMemoOnly
