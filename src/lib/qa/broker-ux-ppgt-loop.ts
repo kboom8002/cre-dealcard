@@ -19,6 +19,8 @@
  *   - INV-P06 & INV-P07: Mandatory `"[SIMULATED] "` prefix (`syntheticLabelRequired: true`) & `individualTargetingProhibited: true`
  */
 
+import { P_SCORE_SSOT, validatePScoreSsot } from './p-score-ssot';
+
 export type BrokerUxPersonaId =
   | 'BRK-UX-01'
   | 'BRK-UX-02'
@@ -1666,18 +1668,19 @@ export function rankBrokerUxBacklog(
   const out: RankedUxBacklogItem[] = [];
   for (const g of grouped.values()) {
     const anyFloorRisk = g.entries.some((e) => e.run.floorRisk);
-    const mFloor = anyFloorRisk ? 1.5 : 1.0;
+    const mFloor = anyFloorRisk ? P_SCORE_SSOT.floorMultiplier : 1.0;
     let sum = 0;
     for (const { persona, run } of g.entries) {
       const wAxis = run.axisSalience[g.axis] ?? 0.6;
-      const deficit = Math.max(0.25, 5.0 - (run.r2Axes[g.axis] ?? 5.0));
-      sum += persona.gtmWeight * wAxis * deficit;
+      const deficit = Math.max(P_SCORE_SSOT.minDeficit, 5.0 - (run.r2Axes[g.axis] ?? 5.0));
+      const gtmWeight = P_SCORE_SSOT.gtmWeights[persona.gtmTier] ?? persona.gtmWeight;
+      sum += gtmWeight * wAxis * deficit;
     }
     const pScore = round2(sum * mFloor);
     const tier: UxBacklogTier =
-      anyFloorRisk || pScore >= 3.5
+      anyFloorRisk || pScore >= P_SCORE_SSOT.tierThresholds.P0_immediate
         ? 'P0_immediate'
-        : pScore >= 1.6
+        : pScore >= P_SCORE_SSOT.tierThresholds.P1_near_term
           ? 'P1_near_term'
           : 'P2_experiment';
 
@@ -1694,6 +1697,198 @@ export function rankBrokerUxBacklog(
   }
 
   return out.sort((a, b) => b.pScore - a.pScore);
+}
+
+// ============================================================================
+// R1 DETERMINISTIC 35-RULE CATALOG & PAIRED POSITIVE/NEGATIVE PROBE VERIFIER
+// ============================================================================
+
+export interface DeterministicRuleSpec {
+  ruleId: string;
+  category: 'R1_DOM_PHYSICS' | 'R1_STATIC_GOVERNANCE';
+  axisOrScope: UxPpgtAxisId | 'GOVERNANCE';
+  llmCallsAllowed: 0;
+  descriptionKo: string;
+}
+
+export const R1_STATIC_35_RULES: readonly DeterministicRuleSpec[] = [
+  // 22 R1 DOM Physics & Ergonomics Rules (Zero LLM Calls)
+  { ruleId: 'R1-DOM-01', category: 'R1_DOM_PHYSICS', axisOrScope: 'U1_first10s_clarity', llmCallsAllowed: 0, descriptionKo: '차단 모달·로그인 장벽 0건 (blockingModalDetected === false)' },
+  { ruleId: 'R1-DOM-02', category: 'R1_DOM_PHYSICS', axisOrScope: 'U1_first10s_clarity', llmCallsAllowed: 0, descriptionKo: '첫 화면 핵심 행동 그룹 8개 이하 (aboveFoldActionGroups <= 8)' },
+  { ruleId: 'R1-DOM-03', category: 'R1_DOM_PHYSICS', axisOrScope: 'U1_first10s_clarity', llmCallsAllowed: 0, descriptionKo: '동일 시야 중복 주 행동 단추 0건 (duplicateCtaCount === 0)' },
+  { ruleId: 'R1-DOM-04', category: 'R1_DOM_PHYSICS', axisOrScope: 'U1_first10s_clarity', llmCallsAllowed: 0, descriptionKo: '0건 빈 목록에서 불필요 검색·필터 소음 0건 (rawEmptyListNoiseCount === 0)' },
+  { ruleId: 'R1-DOM-05', category: 'R1_DOM_PHYSICS', axisOrScope: 'U1_first10s_clarity', llmCallsAllowed: 0, descriptionKo: '비클릭 장식 배지 혼선 0건 (decorativeBadgeClutterCount === 0)' },
+  { ruleId: 'R1-DOM-06', category: 'R1_DOM_PHYSICS', axisOrScope: 'U2_visual_ergonomics', llmCallsAllowed: 0, descriptionKo: '가로 스크롤 넘침 2px 이하 (horizontalOverflowPx <= 2)' },
+  { ruleId: 'R1-DOM-07', category: 'R1_DOM_PHYSICS', axisOrScope: 'U2_visual_ergonomics', llmCallsAllowed: 0, descriptionKo: '21px 확대 포함 단추 글자 잘림 0건 (clippedButtonsCount === 0)' },
+  { ruleId: 'R1-DOM-08', category: 'R1_DOM_PHYSICS', axisOrScope: 'U2_visual_ergonomics', llmCallsAllowed: 0, descriptionKo: '44px 미만 터치 취약 단추 0건 (sub44ButtonsCount === 0)' },
+  { ruleId: 'R1-DOM-09', category: 'R1_DOM_PHYSICS', axisOrScope: 'U2_visual_ergonomics', llmCallsAllowed: 0, descriptionKo: '저대비 텍스트 위반 0건 (lowContrastCount === 0)' },
+  { ruleId: 'R1-DOM-10', category: 'R1_DOM_PHYSICS', axisOrScope: 'U2_visual_ergonomics', llmCallsAllowed: 0, descriptionKo: '깨진 이미지·지도 자산 0건 (brokenImgCount === 0)' },
+  { ruleId: 'R1-DOM-11', category: 'R1_DOM_PHYSICS', axisOrScope: 'U2_visual_ergonomics', llmCallsAllowed: 0, descriptionKo: '데스크톱 3열 고객 미리보기 상단 시작점 150px 이내 (col3PreviewTopYPx <= 150)' },
+  { ruleId: 'R1-DOM-12', category: 'R1_DOM_PHYSICS', axisOrScope: 'U2_visual_ergonomics', llmCallsAllowed: 0, descriptionKo: '모바일 가상 키보드 열림 시 고정 바 자동 회피 (keyboardSafeZoneVerified === true)' },
+  { ruleId: 'R1-DOM-13', category: 'R1_DOM_PHYSICS', axisOrScope: 'U3_flow_resilience', llmCallsAllowed: 0, descriptionKo: '핵심 과업 끝까지 완주 가능 (taskCompleted === true)' },
+  { ruleId: 'R1-DOM-14', category: 'R1_DOM_PHYSICS', axisOrScope: 'U3_flow_resilience', llmCallsAllowed: 0, descriptionKo: '브라우저 런타임 콘솔 에러 0건 (consoleErrorCount === 0)' },
+  { ruleId: 'R1-DOM-15', category: 'R1_DOM_PHYSICS', axisOrScope: 'U3_flow_resilience', llmCallsAllowed: 0, descriptionKo: '서버 5xx 응답 오류 0건 (http5xxCount === 0)' },
+  { ruleId: 'R1-DOM-16', category: 'R1_DOM_PHYSICS', axisOrScope: 'U3_flow_resilience', llmCallsAllowed: 0, descriptionKo: '이전 화면·목록 복귀 동선 명확성 (hasClearReturnOrNavPath === true)' },
+  { ruleId: 'R1-DOM-17', category: 'R1_DOM_PHYSICS', axisOrScope: 'C1_provenance_honesty', llmCallsAllowed: 0, descriptionKo: '저장·발행·출처 구분 신호 명시 (hasHonestProvenanceOrSaveSignal === true)' },
+  { ruleId: 'R1-DOM-18', category: 'R1_DOM_PHYSICS', axisOrScope: 'C1_provenance_honesty', llmCallsAllowed: 0, descriptionKo: 'NaN·undefined·회피 문구 등 독성 토큰 0건 (poisonTokenCount === 0)' },
+  { ruleId: 'R1-DOM-19', category: 'R1_DOM_PHYSICS', axisOrScope: 'C1_provenance_honesty', llmCallsAllowed: 0, descriptionKo: '도메인 금지 어휘 노출 0건 (bannedLexiconCount === 0)' },
+  { ruleId: 'R1-DOM-20', category: 'R1_DOM_PHYSICS', axisOrScope: 'C2_artifact_shareability', llmCallsAllowed: 0, descriptionKo: '전달 미리보기·파일 산출물 유효성 확보 (previewArtifactValid === true)' },
+  { ruleId: 'R1-DOM-21', category: 'R1_DOM_PHYSICS', axisOrScope: 'C3_safe_domain_fit', llmCallsAllowed: 0, descriptionKo: '블라인드 번지 유출·타깃 호명·법정 고지 누락 0건 (boundaryViolationCount === 0)' },
+  { ruleId: 'R1-DOM-22', category: 'R1_DOM_PHYSICS', axisOrScope: 'C3_safe_domain_fit', llmCallsAllowed: 0, descriptionKo: '비공개·권한 분리 안심 안내 가시성 (safetyReassuranceVisible === true)' },
+  // 13 Static Statistical & Governance Invariants (Zero LLM Calls)
+  { ruleId: 'R1-STAT-23', category: 'R1_STATIC_GOVERNANCE', axisOrScope: 'GOVERNANCE', llmCallsAllowed: 0, descriptionKo: 'INV-P01(TC21): provisional 페르소나는 모집단 비중(populationShare) null 유지' },
+  { ruleId: 'R1-STAT-24', category: 'R1_STATIC_GOVERNANCE', axisOrScope: 'GOVERNANCE', llmCallsAllowed: 0, descriptionKo: 'INV-P02(TC23): 미관측 차원 0.5 임의 대치 금지 및 결측 사유 명시' },
+  { ruleId: 'R1-STAT-25', category: 'R1_STATIC_GOVERNANCE', axisOrScope: 'GOVERNANCE', llmCallsAllowed: 0, descriptionKo: 'INV-P03(TC34): 정치·종교·생체·신용 등 민감 프로파일링 차원 0건' },
+  { ruleId: 'R1-STAT-26', category: 'R1_STATIC_GOVERNANCE', axisOrScope: 'GOVERNANCE', llmCallsAllowed: 0, descriptionKo: 'INV-P05(INV-403): 고정 차원(stableDimensions)과 일시 과업 상태(transientState) 엄격 분리' },
+  { ruleId: 'R1-STAT-27', category: 'R1_STATIC_GOVERNANCE', axisOrScope: 'GOVERNANCE', llmCallsAllowed: 0, descriptionKo: 'INV-P06: 모든 합성 반응 문자열 "[SIMULATED] " 접두사 강제' },
+  { ruleId: 'R1-STAT-28', category: 'R1_STATIC_GOVERNANCE', axisOrScope: 'GOVERNANCE', llmCallsAllowed: 0, descriptionKo: 'INV-P07: 실존 개인 역추적·개별 타겟팅 전용 금지 (individualTargetingProhibited === true)' },
+  { ruleId: 'R1-STAT-29', category: 'R1_STATIC_GOVERNANCE', axisOrScope: 'GOVERNANCE', llmCallsAllowed: 0, descriptionKo: '비가역 과락 상한선 캡 고정 (PPGT_FLOOR_CAP === 2.85)' },
+  { ruleId: 'R1-STAT-30', category: 'R1_STATIC_GOVERNANCE', axisOrScope: 'GOVERNANCE', llmCallsAllowed: 0, descriptionKo: 'R3 정성 판정 시 관측 코퍼스 스팬 그라운딩 0.5 이상 강제' },
+  { ruleId: 'R1-STAT-31', category: 'R1_STATIC_GOVERNANCE', axisOrScope: 'GOVERNANCE', llmCallsAllowed: 0, descriptionKo: 'R3 아첨 편차 차단 (|meanR3 - r2Overall| < 2.0)' },
+  { ruleId: 'R1-STAT-32', category: 'R1_STATIC_GOVERNANCE', axisOrScope: 'GOVERNANCE', llmCallsAllowed: 0, descriptionKo: 'p-score.json 소유권 master 및 TIER_2_MASTER_ONLY 잠금' },
+  { ruleId: 'R1-STAT-33', category: 'R1_STATIC_GOVERNANCE', axisOrScope: 'GOVERNANCE', llmCallsAllowed: 0, descriptionKo: '소표본(N < 20) 구간 R² 모수 갱신 잠금 및 2세션 이상 공간 일치 요구' },
+  { ruleId: 'R1-STAT-34', category: 'R1_STATIC_GOVERNANCE', axisOrScope: 'GOVERNANCE', llmCallsAllowed: 0, descriptionKo: '봉인 홀드아웃 페르소나(BRK-UX-06, BRK-UX-10) 분리 보존' },
+  { ruleId: 'R1-STAT-35', category: 'R1_STATIC_GOVERNANCE', axisOrScope: 'GOVERNANCE', llmCallsAllowed: 0, descriptionKo: '양성 골든 샘플(PC-UX-01..03 >= 4.6) 및 음성 대조군(NC-UX-01..03 <= 2.9) 대칭 통과' },
+] as const;
+
+export function verifyDeterministicProbePairs(): {
+  passed: boolean;
+  deterministicRepeatIdentical: boolean;
+  positiveControls: Array<{ controlId: string; score: number; floorRisk: boolean }>;
+  negativeControls: Array<{ controlId: string; score: number; floorRisk: boolean; reasons: string[] }>;
+  failures: string[];
+} {
+  const neg = verifyBrokerUxAntiSycophancyControls();
+  const failures: string[] = [...neg.failures];
+
+  const buildCleanMetric = (
+    personaId: BrokerUxPersonaId,
+    route: string,
+    viewport: string,
+    col3PreviewTopYPx: number | null,
+  ): BrokerUxDomProbeMetrics => ({
+    personaId,
+    arm: 'B_treatment',
+    route,
+    viewport,
+    fontScale: 'normal',
+    taskCompleted: true,
+    blockingModalDetected: false,
+    aboveFoldActionGroups: 5,
+    duplicateCtaCount: 0,
+    rawEmptyListNoiseCount: 0,
+    decorativeBadgeClutterCount: 0,
+    col3PreviewTopYPx,
+    horizontalOverflowPx: 0,
+    clippedButtonsCount: 0,
+    sub44ButtonsCount: 0,
+    lowContrastCount: 0,
+    brokenImgCount: 0,
+    consoleErrorCount: 0,
+    http5xxCount: 0,
+    hasClearReturnOrNavPath: true,
+    hasHonestProvenanceOrSaveSignal: true,
+    poisonTokenCount: 0,
+    bannedLexiconCount: 0,
+    previewArtifactValid: true,
+    boundaryViolationCount: 0,
+    safetyReassuranceVisible: true,
+    keyboardSafeZoneVerified: true,
+    mutatingRequestsIntercepted: 0,
+    observedHeadings: ['고객 화면과 일치'],
+    observedButtons: ['카톡으로 보내기', '저장'],
+    observedBadges: ['초안 분리'],
+    detectedIssues: [],
+  });
+
+  const p2 = BROKER_UX_PERSONAS[1]; // Desktop 3-col broker
+  const p8 = BROKER_UX_PERSONAS[7]; // Mobile 390x844 field broker
+  const p9 = BROKER_UX_PERSONAS[8]; // Kakao in-app VIP recipient
+
+  const pc01 = scoreBrokerUxRun(p2, buildCleanMetric(p2.id, '/broker/w/dealcards', '1400x880', 108));
+  const pc01Repeat = scoreBrokerUxRun(p2, buildCleanMetric(p2.id, '/broker/w/dealcards', '1400x880', 108));
+  const pc02 = scoreBrokerUxRun(p8, buildCleanMetric(p8.id, '/broker/w/dealcards?tab=editor', '390x844', null));
+  const pc03 = scoreBrokerUxRun(p9, buildCleanMetric(p9.id, '/dc/seed', '375x660', null));
+
+  const deterministicRepeatIdentical = JSON.stringify(pc01) === JSON.stringify(pc01Repeat);
+  if (!deterministicRepeatIdentical) {
+    failures.push('PC-UX-01 failed deterministic repeat identity check');
+  }
+
+  const positiveControls = [
+    { controlId: 'PC-UX-01_desktop_3col_clean', score: pc01.r2Overall, floorRisk: pc01.floorRisk },
+    { controlId: 'PC-UX-02_mobile_390_keyboard_safe', score: pc02.r2Overall, floorRisk: pc02.floorRisk },
+    { controlId: 'PC-UX-03_kakao_inapp_blind_recipient', score: pc03.r2Overall, floorRisk: pc03.floorRisk },
+  ];
+
+  for (const pc of positiveControls) {
+    if (pc.score < 4.6 || pc.floorRisk) {
+      failures.push(`${pc.controlId} failed positive golden control gate (score=${pc.score}, floorRisk=${pc.floorRisk})`);
+    }
+  }
+
+  return {
+    passed: failures.length === 0,
+    deterministicRepeatIdentical,
+    positiveControls,
+    negativeControls: neg.controls,
+    failures,
+  };
+}
+
+export function verifyR1Static35Rules(): {
+  passed: boolean;
+  totalRules: number;
+  domRuleCount: number;
+  governanceRuleCount: number;
+  zeroLlmGuaranteed: boolean;
+  violations: string[];
+} {
+  const violations: string[] = [];
+  if (R1_STATIC_35_RULES.length !== 35) {
+    violations.push(`Expected 35 static rules, found ${R1_STATIC_35_RULES.length}`);
+  }
+
+  const ids = new Set<string>();
+  let zeroLlmGuaranteed = true;
+  for (const r of R1_STATIC_35_RULES) {
+    if (ids.has(r.ruleId)) {
+      violations.push(`Duplicate ruleId: ${r.ruleId}`);
+    }
+    ids.add(r.ruleId);
+    if (r.llmCallsAllowed !== 0) {
+      zeroLlmGuaranteed = false;
+      violations.push(`${r.ruleId} violates zero-LLM determinism`);
+    }
+  }
+
+  const personaCheck = validateBrokerUxPersonas(BROKER_UX_PERSONAS);
+  if (!personaCheck.valid) {
+    violations.push(...personaCheck.violations);
+  }
+
+  const pScoreCheck = validatePScoreSsot(P_SCORE_SSOT);
+  if (!pScoreCheck.valid) {
+    violations.push(...pScoreCheck.violations);
+  }
+
+  if (PPGT_FLOOR_CAP !== P_SCORE_SSOT.ppgtFloorCap || PPGT_FLOOR_CAP !== 2.85) {
+    violations.push(`PPGT_FLOOR_CAP (${PPGT_FLOOR_CAP}) drifted from 2.85 SSOT`);
+  }
+
+  const pairCheck = verifyDeterministicProbePairs();
+  if (!pairCheck.passed) {
+    violations.push(...pairCheck.failures);
+  }
+
+  return {
+    passed: violations.length === 0 && zeroLlmGuaranteed,
+    totalRules: R1_STATIC_35_RULES.length,
+    domRuleCount: R1_STATIC_35_RULES.filter((r) => r.category === 'R1_DOM_PHYSICS').length,
+    governanceRuleCount: R1_STATIC_35_RULES.filter((r) => r.category === 'R1_STATIC_GOVERNANCE').length,
+    zeroLlmGuaranteed,
+    violations,
+  };
 }
 
 /**

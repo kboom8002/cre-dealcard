@@ -37,6 +37,8 @@
     "qa:redpen-insights": "npx tsx scripts/extract-beta-redpen-insights.ts",
     "ppgt:ux:sync": "npx tsx scripts/qa/sync-broker-ux-ppgt-ssot.ts",
     "ppgt:ux": "npx tsx scripts/qa/run-broker-ux-ppgt.ts",
+    "loop:evolve": "npx tsx scripts/qa/run-self-evolving-loop.ts",
+    "loop:evolve:dry": "npx tsx scripts/qa/run-self-evolving-loop.ts --dry-run",
     "test:ux-golden": "npx playwright test e2e/workspace-ux-physics-and-inapp.auth.spec.ts --workers=1"
   },
   "dependencies": {

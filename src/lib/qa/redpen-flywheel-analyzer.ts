@@ -56,7 +56,12 @@ export interface QaFlywheelByodDiffMetadata {
 
 export interface QaFlywheelActivityEvent {
   id?: string;
-  event_type: 'qa_pin_created' | 'qa_byod_anonymized_diff' | string;
+  event_type:
+    | 'qa_pin_created'
+    | 'qa_byod_anonymized_diff'
+    | 'qa_zero_hint_telemetry'
+    | 'qa_hitl_arbiter_decision'
+    | string;
   entity_type?: string | null;
   actor_id?: string | null;
   actor_role?: string | null;

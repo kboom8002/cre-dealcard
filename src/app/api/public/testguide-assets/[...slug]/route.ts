@@ -92,20 +92,14 @@ export async function GET(
     const kitId = decodeURIComponent(slug[1] || '').trim().toLowerCase();
     const kitMap: Record<
       string,
-      { relPaths: string[]; downloadName: string }
+      { fileName: string; downloadName: string }
     > = {
       planner: {
-        relPaths: [
-          'docs/01-stage1-planner-qa-kit-v2.html',
-          'credeal/ssot/qa-kits/01-stage1-planner-qa-kit-v2.html',
-        ],
+        fileName: '01-stage1-planner-qa-kit-v2.html',
         downloadName: '크리딜_출시전_통합품질점검_안내서_기획자용.html',
       },
       broker: {
-        relPaths: [
-          'docs/03-stage2-general-brokers-mission-kit-v2.html',
-          'credeal/ssot/qa-kits/03-stage2-general-brokers-mission-kit-v2.html',
-        ],
+        fileName: '03-stage2-general-brokers-mission-kit-v2.html',
         downloadName: '크리딜_실전체험_안내서_대표공인중개사용.html',
       },
     };
@@ -113,9 +107,23 @@ export async function GET(
     if (!matchedKit) {
       return NextResponse.json({ error: 'Kit not found' }, { status: 404 });
     }
-    const absKitPath = matchedKit.relPaths
-      .map((rel) => path.join(process.cwd(), rel))
-      .find((abs) => fs.existsSync(abs));
+    const devDocsPath = path.join(
+      /*turbopackIgnore: true*/ process.cwd(),
+      'docs',
+      matchedKit.fileName
+    );
+    const bundledSsotPath = path.join(
+      process.cwd(),
+      'credeal',
+      'ssot',
+      'qa-kits',
+      matchedKit.fileName
+    );
+    const absKitPath = fs.existsSync(devDocsPath)
+      ? devDocsPath
+      : fs.existsSync(bundledSsotPath)
+      ? bundledSsotPath
+      : null;
     if (!absKitPath) {
       return NextResponse.json({ error: 'Kit file missing' }, { status: 404 });
     }

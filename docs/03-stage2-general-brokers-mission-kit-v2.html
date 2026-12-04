@@ -685,6 +685,13 @@ body.focus-mode .focus-bar {
           <span>💡 <strong>시작하기:</strong> 컴퓨터에서는 왼쪽에 이 안내서를, 오른쪽에 크리딜 창을 나란히 띄워 두시면 가장 편합니다.</span>
           <a href="https://www.credeal.net/broker" target="_blank" rel="noopener noreferrer">크리딜 작업공간 새 창 열기 ↗</a>
         </div>
+        <div class="split-tip" style="margin-top:10px;background:var(--ok-bg);">
+          <span>🔒 <strong>익명 사용성 안내:</strong> 화면을 더 편하게 다듬기 위해 단계 완료·도움말 펼침 여부만 익명으로 기록되며, 직접 적으신 성함·매물·답변 문구는 서버로 자동 전송되지 않습니다.</span>
+          <label style="display:inline-flex;align-items:center;gap:7px;font-weight:850;cursor:pointer;">
+            <input type="checkbox" id="telemetryConsentChk" checked style="width:20px;height:20px;accent-color:#126E39;">
+            <span>익명 단계 완료 신호 보내기</span>
+          </label>
+        </div>
       </section>
 
       <!-- 준비 장 -->
@@ -993,6 +1000,7 @@ body.focus-mode .focus-bar {
     prep: { p1: false, p2: false },
     missions: { m1: false, m2: false, m3: false, m4: false },
     hintsOpened: { h1: false, h2: false, h3: false },
+    telemetryConsent: true,
     q1: '',
     q2: [],
     fs: '2',
@@ -1012,6 +1020,7 @@ body.focus-mode .focus-bar {
         prep: Object.assign({}, DEFAULT_STATE.prep, parsed.prep || {}),
         missions: Object.assign({}, DEFAULT_STATE.missions, parsed.missions || {}),
         hintsOpened: Object.assign({}, DEFAULT_STATE.hintsOpened, parsed.hintsOpened || {}),
+        telemetryConsent: parsed.telemetryConsent !== false,
         q1: parsed.q1 || '',
         q2: Array.isArray(parsed.q2) ? parsed.q2 : [],
         fs: parsed.fs || '2',
@@ -1283,11 +1292,58 @@ body.focus-mode .focus-bar {
     });
   });
 
+  var consentChk = document.getElementById('telemetryConsentChk');
+  if (consentChk) {
+    consentChk.checked = state.telemetryConsent !== false;
+    consentChk.addEventListener('change', function() {
+      state.telemetryConsent = !!consentChk.checked;
+      saveState();
+      toast(state.telemetryConsent ? '익명 단계 완료 신호가 켜졌습니다.' : '익명 신호 전송이 꺼졌습니다 (Opt-out).');
+    });
+  }
+
+  function sendZeroHintBeacon() {
+    try {
+      if (state.telemetryConsent === false) return;
+      if (window.location.protocol !== 'http:' && window.location.protocol !== 'https:') return;
+      var hints = [];
+      if (state.hintsOpened.h1) hints.push('1단계(제목수정)');
+      if (state.hintsOpened.h2) hints.push('2단계(제안서수익률)');
+      if (state.hintsOpened.h3) hints.push('3단계(승인·소식지)');
+      var verdicts = {};
+      ['m1', 'm2', 'm3', 'm4'].forEach(function(m) {
+        if (state.missions[m]) verdicts[m] = 'PASS';
+      });
+      var vw = window.innerWidth || 1280;
+      var viewportBucket = vw < 640 ? 'mobile' : (vw < 1100 ? 'tablet' : 'desktop');
+      var payload = JSON.stringify({
+        mode: 'zero_hint_telemetry',
+        cohort: 'beta-1',
+        actorRole: 'broker',
+        guideKind: 'broker_kit',
+        consentGranted: true,
+        viewportBucket: viewportBucket,
+        hintsOpened: hints,
+        stepVerdicts: verdicts
+      });
+      var endpoint = '/api/public/qa-workbench' + (window.location.search || '');
+      fetch(endpoint, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: payload,
+        keepalive: true
+      }).catch(function() {});
+    } catch (e) {}
+  }
+
   document.getElementById('copyCertBtn').addEventListener('click', function() {
+    sendZeroHintBeacon();
     copyText(buildCert(), '완료 확인서가 복사되었습니다! 카카오톡 담당자 대화방에 붙여 넣어 보내주세요.');
   });
 
   document.getElementById('saveFileBtn').addEventListener('click', function() {
+    sendZeroHintBeacon();
     var blob = new Blob(['\uFEFF' + buildCert()], { type: 'text/plain;charset=utf-8' });
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');

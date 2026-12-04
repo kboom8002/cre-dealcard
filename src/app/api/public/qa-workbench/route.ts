@@ -103,6 +103,17 @@ import {
 import { createModuleLogger } from "@/lib/logger";
 import { validateBlindPoints, cleanBlindPoints } from "@/lib/deal-card/blind-guard";
 import { parseTsvRentRoll } from "@/lib/rent-roll/tsv-parser";
+import {
+  buildBuiltInEvolutionSeedEvents,
+  renderEvolutionBriefMarkdown,
+  sanitizeZeroHintTelemetry,
+  scrubTelemetryString,
+  synthesizeSelfEvolvingLoopReport,
+  type GovernanceTier,
+  type HitlDecisionChoice,
+} from "@/lib/qa/self-evolving-loop";
+import { P_SCORE_CONFIG_SHA256 } from "@/lib/qa/p-score-ssot";
+import type { QaFlywheelActivityEvent } from "@/lib/qa/redpen-flywheel-analyzer";
 
 export const dynamic = "force-dynamic";
 
@@ -190,6 +201,22 @@ declare global {
   var __CRE_QA_WORKBENCH_SESSIONS__: Map<string, StoredQaSessionSnapshot> | undefined;
   // eslint-disable-next-line no-var
   var __CRE_QA_WORKBENCH_PINS__: QaFeedbackPin[] | undefined;
+  // eslint-disable-next-line no-var
+  var __CRE_QA_EVOLUTION_EVENTS__: QaFlywheelActivityEvent[] | undefined;
+}
+
+function getMemoryEvolutionEvents(): QaFlywheelActivityEvent[] {
+  if (!globalThis.__CRE_QA_EVOLUTION_EVENTS__) {
+    globalThis.__CRE_QA_EVOLUTION_EVENTS__ = [];
+  }
+  return globalThis.__CRE_QA_EVOLUTION_EVENTS__;
+}
+
+function pushMemoryEvolutionEvent(ev: QaFlywheelActivityEvent): void {
+  const store = getMemoryEvolutionEvents();
+  const next = [...store, ev];
+  globalThis.__CRE_QA_EVOLUTION_EVENTS__ =
+    next.length > 300 ? next.slice(next.length - 300) : next;
 }
 
 function getMemorySessionStore(): Map<string, StoredQaSessionSnapshot> {
@@ -908,6 +935,98 @@ export async function GET(req: NextRequest) {
     return brokerUser?.id
       ? createQaForbiddenResponse("매니페스트 및 관리자 조회는 QA 액세스 키가 필요합니다.")
       : createQaGateDeniedResponse();
+  }
+
+  if (
+    queryMode === "evolution_loop" ||
+    req.nextUrl.searchParams.get("view") === "evolution_loop"
+  ) {
+    const cohort =
+      (req.nextUrl.searchParams.get("cohort") || "beta-1")
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]/g, "-")
+        .slice(0, 32) || "beta-1";
+    const useSeedFallback = req.nextUrl.searchParams.get("useSeed") !== "0";
+    const keyRole = resolveQaKeyRole(req);
+    const canDecideHitl =
+      keyRole === "master" ||
+      keyRole === "tester" ||
+      (!isQaApiGateEnforced() && keyRole !== "broker");
+    const canDecideTier2 =
+      keyRole === "master" || (!isQaApiGateEnforced() && keyRole !== "broker" && keyRole !== "tester");
+
+    const supabase = tryCreateServiceClient();
+    const dbEvents: QaFlywheelActivityEvent[] = [];
+    if (supabase) {
+      try {
+        const { data: rows } = await supabase
+          .from("activity_events")
+          .select("id, event_type, entity_type, actor_id, actor_role, created_at, metadata")
+          .in("event_type", [
+            "qa_zero_hint_telemetry",
+            "qa_pin_created",
+            "qa_byod_anonymized_diff",
+            "qa_hitl_arbiter_decision",
+            "qa_tier2_governance_audit",
+          ])
+          .order("created_at", { ascending: true })
+          .limit(400);
+        if (Array.isArray(rows)) {
+          for (const row of rows) {
+            if (row && typeof row.event_type === "string") {
+              dbEvents.push(row as QaFlywheelActivityEvent);
+            }
+          }
+        }
+      } catch {
+        // Fall back to memory/seed events cleanly
+      }
+    }
+
+    const memEvents = getMemoryEvolutionEvents();
+    const seenIds = new Set<string>();
+    const mergedLive: QaFlywheelActivityEvent[] = [];
+    for (const ev of [...dbEvents, ...memEvents]) {
+      const dedupeKey = ev.id
+        ? `id:${ev.id}`
+        : `${ev.event_type}:${ev.created_at || ""}:${JSON.stringify(ev.metadata || {}).slice(0, 120)}`;
+      if (seenIds.has(dedupeKey)) continue;
+      seenIds.add(dedupeKey);
+      mergedLive.push(ev);
+    }
+
+    const hasSignalEvents = mergedLive.some(
+      (ev) =>
+        ev.event_type === "qa_zero_hint_telemetry" ||
+        ev.event_type === "qa_pin_created" ||
+        ev.event_type === "qa_byod_anonymized_diff"
+    );
+
+    const effectiveEvents =
+      !hasSignalEvents && useSeedFallback
+        ? [...buildBuiltInEvolutionSeedEvents(cohort), ...mergedLive]
+        : mergedLive;
+    const dataSource: "live_activity_events" | "seed_fixture" = hasSignalEvents
+      ? "live_activity_events"
+      : "seed_fixture";
+
+    const report = synthesizeSelfEvolvingLoopReport({
+      events: effectiveEvents,
+      cohort,
+      dataSource,
+    });
+    const briefMarkdown = renderEvolutionBriefMarkdown(report);
+
+    return NextResponse.json({
+      ok: true,
+      keyRole,
+      canDecideHitl,
+      canDecideTier2,
+      pScoreConfigSha256: P_SCORE_CONFIG_SHA256,
+      report,
+      briefMarkdown,
+    });
   }
 
   if (queryMode === "showcase") {
@@ -3976,11 +4095,265 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    // ════════════════════════════════════════════════════════════════════════
+    // MODE 7: "zero_hint_telemetry" (Consent-First Zero-Content Friction Signal)
+    // ════════════════════════════════════════════════════════════════════════
+    if (mode === "zero_hint_telemetry") {
+      const brokerUser = await resolveOptionalBrokerUser(req);
+      if (isEnforcedWithoutKey) {
+        return brokerUser?.id
+          ? createQaForbiddenResponse("무설문 텔레메트리 저장은 QA 액세스 키가 필요합니다.")
+          : createQaGateDeniedResponse();
+      }
+      if (!hasQaApiAccess(req, brokerUser) || !hasQaWriteAuthorization(req, brokerUser)) {
+        return NextResponse.json(
+          { ok: false, error: "QA 액세스 키 또는 중개사 로그인이 필요합니다." },
+          { status: 401 }
+        );
+      }
+
+      // Explicit Opt-Out (`High #8`): never store when participant opted out
+      if (body.consentGranted === false) {
+        return NextResponse.json({
+          ok: true,
+          saved: false,
+          skippedByOptOut: true,
+          telemetry: null,
+        });
+      }
+
+      const keyRole = resolveQaKeyRole(req);
+      const inferredActorRole: "planner" | "broker" | "tester" =
+        body.actorRole === "planner" || body.actorRole === "broker" || body.actorRole === "tester"
+          ? body.actorRole
+          : keyRole === "broker"
+          ? "broker"
+          : keyRole === "master"
+          ? "planner"
+          : "tester";
+
+      // Strict Zero-Content extraction: `shortAnswers` & `deviceLabel` are dropped at API ingress
+      const sanitized = sanitizeZeroHintTelemetry(
+        {
+          sessionId: body.sessionId,
+          cohort: body.cohort,
+          actorRole: inferredActorRole,
+          guideKind: body.guideKind,
+          consentGranted: true,
+          viewportBucket: body.viewportBucket,
+          hintsOpened: body.hintsOpened,
+          stepVerdicts: body.stepVerdicts,
+          hesitationCount: body.hesitationCount,
+          misclickCount: body.misclickCount,
+          submittedAt: body.submittedAt,
+        },
+        "beta-1"
+      );
+
+      const evRecord: QaFlywheelActivityEvent = {
+        id: `zh_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        event_type: "qa_zero_hint_telemetry",
+        entity_type: "qa_evolution",
+        actor_id: null,
+        actor_role: `qa_${sanitized.actorRole}`,
+        created_at: sanitized.submittedAt || new Date().toISOString(),
+        metadata: sanitized as unknown as Record<string, unknown>,
+      };
+      pushMemoryEvolutionEvent(evRecord);
+
+      const supabase = tryCreateServiceClient();
+      let saved = false;
+      if (supabase) {
+        try {
+          const insRes = await supabase.from("activity_events").insert({
+            actor_id: null,
+            actor_role: evRecord.actor_role,
+            entity_type: "qa_evolution",
+            event_type: "qa_zero_hint_telemetry",
+            entity_id: null,
+            metadata: sanitized,
+          });
+          saved = !insRes?.error;
+        } catch {
+          saved = false;
+        }
+      }
+
+      return NextResponse.json({
+        ok: true,
+        saved,
+        skippedByOptOut: false,
+        telemetry: sanitized,
+      });
+    }
+
+    // ════════════════════════════════════════════════════════════════════════
+    // MODE 8: "hitl_arbiter_decision" (Tier 1 1-Tap vs Tier 2 Master Audit)
+    // ════════════════════════════════════════════════════════════════════════
+    if (mode === "hitl_arbiter_decision") {
+      const brokerUser = await resolveOptionalBrokerUser(req);
+      if (isEnforcedWithoutKey) {
+        return createQaForbiddenResponse("최소 HITL 판정 승인은 기획자·검수자 QA 키가 필요합니다.");
+      }
+      if (!hasQaApiAccess(req, brokerUser) || !hasQaWriteAuthorization(req, brokerUser)) {
+        return NextResponse.json(
+          { ok: false, error: "기획자·검수자 QA 액세스 키가 필요합니다." },
+          { status: 401 }
+        );
+      }
+
+      const rawAgendaId = typeof body.agendaId === "string" ? body.agendaId.trim() : "";
+      if (!/^[A-Za-z0-9가-힣_-]{4,80}$/.test(rawAgendaId)) {
+        return NextResponse.json(
+          { ok: false, error: "유효한 안건 ID(agendaId)가 필요합니다." },
+          { status: 400 }
+        );
+      }
+
+      const rawChoice = body.choice;
+      if (
+        rawChoice !== "APPROVED_OPTION_A" &&
+        rawChoice !== "APPROVED_OPTION_B" &&
+        rawChoice !== "TIER2_DIRECTION_APPROVED" &&
+        rawChoice !== "HOLD_DEFERRED"
+      ) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error:
+              "유효한 choice('APPROVED_OPTION_A' | 'APPROVED_OPTION_B' | 'TIER2_DIRECTION_APPROVED' | 'HOLD_DEFERRED')가 필요합니다.",
+          },
+          { status: 400 }
+        );
+      }
+
+      const isTier2Request =
+        body.governanceTier === "TIER_2_SPEC_DISCOVERY" ||
+        rawChoice === "TIER2_DIRECTION_APPROVED" ||
+        rawAgendaId.startsWith("EVO-SPEC-") ||
+        rawAgendaId.startsWith("PSCORE-");
+      const governanceTier: GovernanceTier = isTier2Request
+        ? "TIER_2_SPEC_DISCOVERY"
+        : "TIER_1_ONE_TAP";
+
+      const keyRole = resolveQaKeyRole(req);
+      if (keyRole === "broker") {
+        return NextResponse.json(
+          {
+            ok: false,
+            code: "FORBIDDEN_ARBITER_ROLE",
+            error:
+              "중개인 베타 키로는 정책 판정(Tier 1/2)을 확정할 수 없습니다. 기획자·검수자 키로 승인해 주세요.",
+          },
+          { status: 403 }
+        );
+      }
+
+      // Tier 2 (`SPEC_DEFICIT` & `p-score.json` governance) is locked strictly to `master` (`Low #2` & `High #2`)
+      if (isTier2Request && keyRole !== "master") {
+        return NextResponse.json(
+          {
+            ok: false,
+            code: "FORBIDDEN_TIER2_MASTER_ONLY",
+            error:
+              "기획 결손(SPEC_DEFICIT) 및 P-Score 가중치 거버넌스(Tier 2)는 마스터 기획자 키(QA_ACCESS_KEY)로만 승인할 수 있습니다.",
+          },
+          { status: 403 }
+        );
+      }
+
+      if (!isTier2Request && isQaApiGateEnforced() && keyRole !== "master" && keyRole !== "tester") {
+        return NextResponse.json(
+          {
+            ok: false,
+            code: "FORBIDDEN_ARBITER_ROLE",
+            error: "기획자(master) 또는 검수자(tester) 키만 Tier 1 판정을 확정할 수 있습니다.",
+          },
+          { status: 403 }
+        );
+      }
+
+      const rationaleNote = body.rationaleNote
+        ? scrubTelemetryString(body.rationaleNote, 160)
+        : null;
+      if (isTier2Request && rawChoice === "TIER2_DIRECTION_APPROVED" && !rationaleNote) {
+        return NextResponse.json(
+          {
+            ok: false,
+            code: "TIER2_RATIONALE_REQUIRED",
+            error: "Tier 2 기획 결손 방향 확정 시에는 설계 사유(rationaleNote) 기록이 필수입니다.",
+          },
+          { status: 400 }
+        );
+      }
+
+      const choice: HitlDecisionChoice = rawChoice;
+      const cohort =
+        (typeof body.cohort === "string" ? body.cohort : "beta-1")
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9_-]/g, "-")
+          .slice(0, 32) || "beta-1";
+      const decidedAt = new Date().toISOString();
+      const decidedByRole: "master" | "tester" = keyRole === "master" ? "master" : "tester";
+
+      const decisionMeta = {
+        agendaId: rawAgendaId,
+        cohort,
+        governanceTier,
+        choice,
+        decidedByRole,
+        decidedByName: body.decidedByName ? scrubTelemetryString(body.decidedByName, 40) : null,
+        rationaleNote,
+        pScoreConfigSha256: P_SCORE_CONFIG_SHA256,
+        decidedAt,
+      };
+
+      const targetEventType = isTier2Request
+        ? "qa_tier2_governance_audit"
+        : "qa_hitl_arbiter_decision";
+
+      pushMemoryEvolutionEvent({
+        id: `dec_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        event_type: targetEventType,
+        entity_type: "qa_evolution",
+        actor_id: null,
+        actor_role: `qa_${decidedByRole}`,
+        created_at: decidedAt,
+        metadata: decisionMeta,
+      });
+
+      const supabase = tryCreateServiceClient();
+      let saved = false;
+      if (supabase) {
+        try {
+          const insRes = await supabase.from("activity_events").insert({
+            actor_id: null,
+            actor_role: `qa_${decidedByRole}`,
+            entity_type: "qa_evolution",
+            event_type: targetEventType,
+            entity_id: null,
+            metadata: decisionMeta,
+          });
+          saved = !insRes?.error;
+        } catch {
+          saved = false;
+        }
+      }
+
+      return NextResponse.json({
+        ok: true,
+        saved,
+        eventType: targetEventType,
+        decision: decisionMeta,
+      });
+    }
+
     return NextResponse.json(
       {
         ok: false,
         error:
-          "지원하지 않는 mode입니다. ('sync' | 'submit' | 'probe' | 'seed_axis456' | 'pin' | 'auto_probe_all' | 'byod_anonymized_snapshot')",
+          "지원하지 않는 mode입니다. ('sync' | 'submit' | 'probe' | 'seed_axis456' | 'pin' | 'auto_probe_all' | 'byod_anonymized_snapshot' | 'zero_hint_telemetry' | 'hitl_arbiter_decision')",
       },
       { status: 400 }
     );

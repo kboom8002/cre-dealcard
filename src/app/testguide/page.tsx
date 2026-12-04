@@ -3,6 +3,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { setStoredQaAccessKey } from "@/lib/qa/qa-client-auth";
+import { SelfEvolvingHitlPanel } from "./_components/SelfEvolvingHitlPanel";
 import {
   TESTGUIDE_DEALS,
   NEWSLETTER_COPY_PRESETS,
@@ -196,6 +197,7 @@ export default function TestGuidePage() {
     { id: 3, dealCode: "Mission H-3", location: "", description: "", severity: "S2" },
   ]);
   const [zeroHintObs, setZeroHintObs] = useState<ZeroHintObservation>(INITIAL_ZERO_HINT);
+  const [telemetryConsent, setTelemetryConsent] = useState<boolean>(true);
 
   const handleSelectTab = useCallback((nextTab: ActiveTabId) => {
     setActiveTab(nextTab);
@@ -235,6 +237,9 @@ export default function TestGuidePage() {
           if (parsed.zeroHintObs && typeof parsed.zeroHintObs === "object") {
             setZeroHintObs((prev) => ({ ...prev, ...parsed.zeroHintObs }));
           }
+          if (typeof parsed.telemetryConsent === "boolean") {
+            setTelemetryConsent(parsed.telemetryConsent);
+          }
         }
       } catch {
         // ignore
@@ -248,12 +253,12 @@ export default function TestGuidePage() {
     try {
       window.localStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ testerName, metrics, checkMap, defects, zeroHintObs })
+        JSON.stringify({ testerName, metrics, checkMap, defects, zeroHintObs, telemetryConsent })
       );
     } catch {
       // ignore
     }
-  }, [testerName, metrics, checkMap, defects, zeroHintObs]);
+  }, [testerName, metrics, checkMap, defects, zeroHintObs, telemetryConsent]);
 
   // Stopwatch interval
   useEffect(() => {
@@ -1076,24 +1081,64 @@ export default function TestGuidePage() {
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                 <span className="text-xs sm:text-sm text-slate-600">
-                  💡 적어 두신 답변과 도움말 열람 여부는 브라우저에 자동 저장되며 최종 리포트 복사 시 함께 포함됩니다.
+                  💡 적어 두신 서술 답변은 브라우저에만 저장(서버 미전송)되어 아래 복사 단추를 누르실 때만 클립보드에 담깁니다.
                 </span>
                 <button
                   type="button"
                   data-testid="copy-cognitive-4step-notes-btn"
-                  onClick={() =>
+                  onClick={() => {
                     handleCopy(
                       generateScorecardMarkdown(),
                       "통합 베타 체감·관찰 기록",
                       "cognitive-4step-copy"
-                    )
-                  }
+                    );
+                    if (process.env.NODE_ENV !== "test" && telemetryConsent) {
+                      const hintsOpened = Object.entries(zeroHintObs.hintsUsed || {})
+                        .filter(([, v]) => Boolean(v))
+                        .map(([k]) => k);
+                      const vw = typeof window !== "undefined" ? window.innerWidth : 1280;
+                      const viewportBucket =
+                        vw < 640 ? "mobile" : vw < 1100 ? "tablet" : "desktop";
+                      void fetch(`/api/public/qa-workbench${qaQuerySuffix}`, {
+                        method: "POST",
+                        credentials: "include",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          mode: "zero_hint_telemetry",
+                          cohort: "beta-1",
+                          guideKind: "web_testguide",
+                          consentGranted: true,
+                          viewportBucket,
+                          hintsOpened,
+                          hesitationCount: currentTimerMetric.hesitations,
+                          misclickCount: currentTimerMetric.misclicks,
+                        }),
+                      }).catch(() => undefined);
+                    }
+                  }}
                   className="min-h-[42px] px-4 py-2 rounded-xl bg-[#18335F] hover:bg-slate-800 text-white text-sm font-extrabold cursor-pointer transition"
                 >
                   📋 4단계 체감·관찰 기록 한 번에 복사하기
                 </button>
               </div>
             </section>
+
+            {/* Minimum-HITL Self-Evolving Loop Arbiter Board */}
+            <SelfEvolvingHitlPanel
+              qaQuerySuffix={qaQuerySuffix}
+              testerName={testerName}
+              telemetryConsent={telemetryConsent}
+              onToggleTelemetryConsent={(next) => {
+                setTelemetryConsent(next);
+                showToast(
+                  next
+                    ? "✓ 익명 단계 완료·도움말 기록이 켜졌습니다 (입력 문구는 미전송)."
+                    : "⏸ 익명 사용성 기록이 꺼졌습니다 (Opt-out 적용)."
+                );
+              }}
+              onCopyText={handleCopy}
+              onToast={showToast}
+            />
 
             {/* v6.0 Role-Based Entry Hub */}
             <section

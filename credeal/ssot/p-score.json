@@ -1,0 +1,45 @@
+{
+  "schemaVersion": "p-score-ssot/v1",
+  "version": "1.0.0",
+  "ownerRole": "master",
+  "mutationTier": "TIER_2_MASTER_ONLY",
+  "formula": "sum_{p in Affected(b)} (gtmWeight[p] * axisSalience[p,a] * max(minDeficit, 5.0 - r2Score[p,a])) * (anyFloorRisk ? floorMultiplier : 1.0)",
+  "gtmWeights": {
+    "P0_conversion": 1.5,
+    "P0_viral": 1.5,
+    "P1_retention": 1.2,
+    "OPS_foundation": 1.2,
+    "P2_expansion": 1.0
+  },
+  "minDeficit": 0.25,
+  "floorMultiplier": 1.5,
+  "ppgtFloorCap": 2.85,
+  "tierThresholds": {
+    "P0_immediate": 3.5,
+    "P1_near_term": 1.6
+  },
+  "calibrationPolicy": {
+    "smallNThreshold": 20,
+    "minSpatialCoLocationSessions": 2,
+    "topKAxes": 2,
+    "residualThreshold": 0.85,
+    "sealedHoldoutPersonas": [
+      "BRK-UX-06",
+      "BRK-UX-10"
+    ]
+  },
+  "hitlGovernance": {
+    "maxActiveTier1Cards": 3,
+    "goldenHoldTolerance": 0.05,
+    "tier1EstimatedMinutesPerCard": 0.5
+  },
+  "sharedBlastRadiusPatterns": [
+    "WorkspaceShell.tsx",
+    "globals.css",
+    "pptx-renderer.ts",
+    "share-link-tokens.ts",
+    "auth-guard.ts",
+    "proxy.ts",
+    "p-score.json"
+  ]
+}
