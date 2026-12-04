@@ -97,12 +97,20 @@ npm run loop:evolve -- --cohort all
 부동산 뉴스레터는 단순 금칙어 차단을 넘어 **독자 눈높이(전문용어 무장벽·내 건물 실익 `So-What`·모바일 첫 60자 완결 훅)**와 **중개인 요구(기조·문체 변별력·수기 입력 100% 보존·시장 스토리↔추천 매물 브릿지)**를 결정론적 오라클(`R1-NL-COPY-01~08`)과 슬롯별 무원문 수정률(`qa_byod_anonymized_diff`)로 지속 검증합니다.
 
 ```powershell
-# 1. 10대 이중 행위자 페르소나(6 중개사 + 4 독자) 채점 및 실제 카피 비교 쇼케이스 생성 ($0)
+# 1. 10대 이중 행위자 페르소나(6 중개사 + 4 독자) 채점 및 6대 실전 시나리오 전수 쇼케이스 생성 ($0)
 npm run ppgt:newsletter
 
-# 2. 12-카세트 반사실(Counterfactual) 매트릭스 및 CRE-01 수기 보존 골든 오라클 단독 실행
+# 2. 인간 중개인용 인터랙티브 카피 빨간펜 검수 보드(HTML 키트 + SSOT 미러) 빌드
+npm run ppgt:newsletter:kit
+
+# 3. 오프라인 검수 보드에서 다운로드한 피드백 JSON을 공진화 루프에 즉시 투입
+npx tsx scripts/qa/run-self-evolving-loop.ts --fixture credeal-newsletter-copy-feedback.json --dry-run
+
+# 4. 12-카세트 반사실(Counterfactual) 매트릭스 및 빨간펜 루프 직결 골든 오라클 단독 실행
 npx vitest run src/tests/golden/newsletter-editorial-craft-oracle.test.ts
 ```
+
+- **인간 중개인 휴먼 피드백 수집 보드**: [`docs/04-newsletter-copy-redpen-kit-v2.html`](../04-newsletter-copy-redpen-kit-v2.html) (웹 서빙: `/api/public/testguide-assets/kits/newsletter-copy?qaKey=...`)를 전달하면 현업 중개인이 **6대 실전·경계 시나리오 × 전 구성 요소(22개 블록)**를 보며 ① 슬롯별 3초 신호등 판정(`PASS`/`EDIT`/`FAIL` + 사유 칩), ② 본문 드래그 빨간펜 구절 교정(`원문 → 현업 표현`), ③ 블라인드 A/B 1탭 투표를 수행하여 온라인(`/api/public/qa-workbench` `newsletter_copy_review_batch`) 또는 JSON 파일로 공진화 루프에 직결할 수 있습니다.
 
 - **Track 1 (Tier 0 / Tier 1 빠른 순환)**: 후처리 포매터([`issue-clustering.ts`](../../src/domain/magazine/issue-clustering.ts)), 매물 브릿지([`deal-bridge-composer.ts`](../../src/domain/magazine/deal-bridge-composer.ts)), 알림톡·이메일 첫 60자 훅([`editorial-copy-contract.ts`](../../src/domain/magazine/editorial-copy-contract.ts))은 프롬프트 해시를 흔들지 않고 즉시 수선·개선됩니다. 중개인 발행 시 슬롯(`headline`, `briefing`, `unit_issue_brief`, `chart_note`, `deal_bridge`) 재수정률이 `40%` 이상 누적되면 구체 문장 예시가 포함된 **Concrete Copy A/B 1-Tap 카드**가 보드에 자동 생성됩니다(원문 텍스트 수집 `0바이트`).
 - **Track 2 (Tier 2 Master 승인 + 프롬프트 해시 가드)**: [`magazine-taskflow.ts`](../../src/ai/prompts/magazine-taskflow.ts)는 [`credeal/ssot/p-score.json`](../../credeal/ssot/p-score.json)의 `sharedBlastRadiusPatterns`에 등록되어 있으므로, 원천 프롬프트 수정이 필요할 때는 12-카세트 전후 비교표를 확인한 뒤 마스터 승인 하에 `npm run golden:prompt-hash:update`를 수행합니다.

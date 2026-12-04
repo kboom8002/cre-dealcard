@@ -113,6 +113,10 @@ import {
   type HitlDecisionChoice,
 } from "@/lib/qa/self-evolving-loop";
 import { P_SCORE_CONFIG_SHA256 } from "@/lib/qa/p-score-ssot";
+import {
+  convertBrokerCopyReviewSubmissionToEvents,
+  type BrokerCopyReviewSubmission,
+} from "@/lib/qa/newsletter-copy-review-pack";
 import type { QaFlywheelActivityEvent } from "@/lib/qa/redpen-flywheel-analyzer";
 
 export const dynamic = "force-dynamic";
@@ -4349,11 +4353,74 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    // ════════════════════════════════════════════════════════════════════════
+    // MODE 9: "newsletter_copy_review_batch" (Broker Copy Red-Pen Review Board -> Co-Evolution Loop)
+    // ════════════════════════════════════════════════════════════════════════
+    if (mode === "newsletter_copy_review_batch") {
+      const brokerUser = await resolveOptionalBrokerUser(req);
+      if (isEnforcedWithoutKey) {
+        return brokerUser?.id
+          ? createQaForbiddenResponse("뉴스레터 카피 검수 제출은 QA 액세스 키가 필요합니다.")
+          : createQaGateDeniedResponse();
+      }
+      if (!hasQaApiAccess(req, brokerUser) || !hasQaWriteAuthorization(req, brokerUser)) {
+        return NextResponse.json(
+          { ok: false, error: "QA 액세스 키 또는 중개사 로그인이 필요합니다." },
+          { status: 401 }
+        );
+      }
+
+      if (body.consentGranted === false) {
+        return NextResponse.json({
+          ok: true,
+          saved: false,
+          skippedByOptOut: true,
+          eventCount: 0,
+        });
+      }
+
+      const loopEvents = convertBrokerCopyReviewSubmissionToEvents(
+        body as unknown as BrokerCopyReviewSubmission
+      );
+      for (const ev of loopEvents) {
+        pushMemoryEvolutionEvent(ev);
+      }
+
+      const supabase = tryCreateServiceClient();
+      let savedCount = 0;
+      if (supabase && loopEvents.length > 0) {
+        try {
+          const rows = loopEvents.map((ev) => ({
+            actor_id: null,
+            actor_role: ev.actor_role ?? "qa_broker",
+            entity_type: ev.entity_type ?? "qa_evolution",
+            event_type: ev.event_type,
+            entity_id: null,
+            metadata: ev.metadata ?? {},
+          }));
+          const insRes = await supabase.from("activity_events").insert(rows);
+          if (!insRes?.error) {
+            savedCount = rows.length;
+          }
+        } catch {
+          savedCount = 0;
+        }
+      }
+
+      return NextResponse.json({
+        ok: true,
+        saved: savedCount > 0,
+        savedCount,
+        skippedByOptOut: false,
+        eventCount: loopEvents.length,
+      });
+    }
+
     return NextResponse.json(
       {
         ok: false,
         error:
-          "지원하지 않는 mode입니다. ('sync' | 'submit' | 'probe' | 'seed_axis456' | 'pin' | 'auto_probe_all' | 'byod_anonymized_snapshot' | 'zero_hint_telemetry' | 'hitl_arbiter_decision')",
+          "지원하지 않는 mode입니다. ('sync' | 'submit' | 'probe' | 'seed_axis456' | 'pin' | 'auto_probe_all' | 'byod_anonymized_snapshot' | 'zero_hint_telemetry' | 'hitl_arbiter_decision' | 'newsletter_copy_review_batch')",
       },
       { status: 400 }
     );

@@ -102,6 +102,14 @@ export async function GET(
         fileName: '03-stage2-general-brokers-mission-kit-v2.html',
         downloadName: '크리딜_실전체험_안내서_대표공인중개사용.html',
       },
+      'newsletter-copy': {
+        fileName: '04-newsletter-copy-redpen-kit-v2.html',
+        downloadName: '크리딜_부동산뉴스_카피빨간펜_검수보드_중개사용.html',
+      },
+      newsletter: {
+        fileName: '04-newsletter-copy-redpen-kit-v2.html',
+        downloadName: '크리딜_부동산뉴스_카피빨간펜_검수보드_중개사용.html',
+      },
     };
     const matchedKit = kitMap[kitId];
     if (!matchedKit) {

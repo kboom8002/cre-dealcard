@@ -47,6 +47,9 @@ async function main() {
     verifyNewsletterAntiSycophancyControls,
     verifyNewsletterCopyControlPairs,
   } = await import('../../src/lib/qa/newsletter-ppgt-personas');
+  const { buildNewsletterCopyReviewPacks } = await import(
+    '../../src/lib/qa/newsletter-copy-review-pack'
+  );
 
   const buildShowcaseEditions = () => {
   const baseIssues = [
@@ -378,6 +381,39 @@ async function main() {
     kakaoRendered.text.split('\n').slice(0, 6).join('\n'),
     '```',
     '',
+    '---',
+    '',
+    '## 5. 인간 중개인 검수용 6대 실전·경계 시나리오 × 전 구성 요소 전문 (`Full Review Pack`)',
+    '',
+    '> 인터랙티브 빨간펜 검수 보드: `docs/04-newsletter-copy-redpen-kit-v2.html` (`/api/public/testguide-assets/kits/newsletter-copy`)',
+    '',
+    ...(() => {
+      const { packs, abVoteItems } = buildNewsletterCopyReviewPacks();
+      const lines: string[] = [];
+      for (const pack of packs) {
+        lines.push(`### ${pack.titleKo}`);
+        lines.push(`- **대상 독자**: ${pack.targetAudienceKo} | **주기·기조**: ${pack.cadenceLabelKo} · ${pack.stanceAndVoiceKo}`);
+        lines.push(`- **중점 검수 포인트**: ${pack.focusCheckKo}`);
+        lines.push('');
+        for (const slot of pack.slots) {
+          lines.push(`#### ${slot.labelKo} (\`${slot.canonicalSlot}\`)`);
+          lines.push(`- *검수 질문*: ${slot.evaluationPromptKo}`);
+          lines.push('```text');
+          lines.push(...slot.copyLines);
+          lines.push('```');
+          lines.push('');
+        }
+      }
+      lines.push('### 블라인드 카피 A/B 선호 투표 문항 (Tier 1 직결)');
+      lines.push('');
+      for (const vote of abVoteItems) {
+        lines.push(`- **\`${vote.agendaId}\` — ${vote.questionKo}**`);
+        lines.push(`  - **${vote.optionALabel}**: ${vote.optionACopy.replace(/\n/g, ' / ')}`);
+        lines.push(`  - **${vote.optionBLabel}**: ${vote.optionBCopy.replace(/\n/g, ' / ')}`);
+      }
+      lines.push('');
+      return lines;
+    })(),
   ];
 
   const jsonPath = path.join(OUT_DIR, 'newsletter-copy-showcase-report.json');

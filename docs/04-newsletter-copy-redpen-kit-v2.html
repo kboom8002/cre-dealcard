@@ -1,0 +1,1998 @@
+<!doctype html>
+<html lang="ko" data-fs="2" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>크리딜 부동산 뉴스 카피 상용화 빨간펜 검수 보드 (대표공인중개사·검수자용)</title>
+<meta name="description" content="6대 실전·경계 시나리오의 8대 뉴스레터 구성 요소 카피 전문을 대표공인중개사 눈높이에서 신호등 판정·빨간펜 교정·A/B 투표로 평가하여 공진화 루프 v2.2에 직결하는 검수 보드">
+<style>
+:root {
+  --bg: #F5F1E8;
+  --surface: #FFFDF8;
+  --surface-2: #EFE9DC;
+  --surface-3: #E5DEC9;
+  --ink: #1A1916;
+  --ink-2: #37332D;
+  --muted: #5C564C;
+  --line: #D4C9B4;
+  --brand: #18335F;
+  --brand-soft: #E6ECF7;
+  --on-brand: #FFFFFF;
+  --accent: #7D4E06;
+  --accent-soft: #F9EED2;
+  --ok: #126E39;
+  --ok-bg: #E3F5E8;
+  --edit: #8A4F08;
+  --edit-bg: #FEF3DC;
+  --warn: #9E2A22;
+  --warn-bg: #FDECE9;
+  --fs: 18.5px;
+  --head: 72px;
+  --sans: "Pretendard Variable", Pretendard, "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", system-ui, sans-serif;
+  --serif: "Noto Serif KR", "Batang", "바탕", Georgia, serif;
+}
+:root[data-theme="dark"] {
+  --bg: #12151C;
+  --surface: #1A1F29;
+  --surface-2: #232936;
+  --surface-3: #2D3546;
+  --ink: #F2EFE8;
+  --ink-2: #D8D3C8;
+  --muted: #ACA699;
+  --line: #363E4F;
+  --brand: #9AB8F5;
+  --brand-soft: #1E2B45;
+  --on-brand: #0E1626;
+  --accent: #F2C36B;
+  --accent-soft: #3A2E16;
+  --ok: #7AD696;
+  --ok-bg: #143220;
+  --edit: #F8C978;
+  --edit-bg: #3A2A12;
+  --warn: #FFA299;
+  --warn-bg: #3C1B19;
+}
+html[data-fs="1"] { --fs: 16.5px; }
+html[data-fs="2"] { --fs: 18.5px; }
+html[data-fs="3"] { --fs: 21.5px; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 92px; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: var(--fs);
+  line-height: 1.75;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  min-height: var(--head);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 20px;
+  background: var(--surface);
+  border-bottom: 1.5px solid var(--line);
+}
+.brand-wrap { display: flex; align-items: center; gap: 12px; }
+.mark {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #18335F;
+  color: #F6D27A;
+  display: grid;
+  place-items: center;
+  font-weight: 900;
+  font-size: 15px;
+}
+.brand-title { font-weight: 800; font-size: 1.02em; line-height: 1.25; }
+.brand-sub { font-size: 0.78em; color: var(--accent); font-weight: 700; }
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.seg {
+  display: inline-flex;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+.seg button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  font-size: 0.85em;
+  font-weight: 700;
+}
+.seg button.active {
+  background: var(--brand);
+  color: var(--on-brand);
+}
+.theme-btn {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line);
+  background: var(--surface-2);
+  font-size: 0.85em;
+  font-weight: 700;
+}
+.layout {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 22px 18px 80px;
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 24px;
+}
+@media (max-width: 960px) {
+  .layout { grid-template-columns: 1fr; }
+  .side { position: static !important; }
+}
+.side {
+  position: sticky;
+  top: 90px;
+  align-self: start;
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  border-radius: 18px;
+  padding: 16px;
+}
+.progress-box {
+  background: var(--brand-soft);
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 14px;
+  font-size: 0.85em;
+}
+.progress-box b { display: block; color: var(--brand); margin-bottom: 4px; }
+.toc-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  text-decoration: none;
+  color: var(--ink-2);
+  font-size: 0.85em;
+  font-weight: 650;
+}
+.toc-link.active, .toc-link:hover {
+  background: var(--surface-2);
+  color: var(--brand);
+  font-weight: 800;
+}
+.toc-num {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: var(--surface-3);
+  font-size: 0.78em;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+.consent-banner {
+  background: var(--ok-bg);
+  border: 1.5px solid var(--ok);
+  border-radius: 16px;
+  padding: 16px 18px;
+  margin-bottom: 22px;
+}
+.consent-banner label {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.consent-banner input[type="checkbox"] { width: 22px; height: 22px; }
+.guide-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin-bottom: 24px;
+}
+.guide-step {
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  padding: 14px 16px;
+  font-size: 0.88em;
+}
+.guide-step b { display: block; color: var(--brand); margin-bottom: 4px; }
+.chapter { margin-bottom: 36px; }
+.pack-header {
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  border-left: 6px solid var(--brand);
+  border-radius: 16px;
+  padding: 18px 20px;
+  margin-bottom: 16px;
+}
+.pack-meta { font-size: 0.8em; font-weight: 800; color: var(--accent); }
+.pack-header h2 { margin: 6px 0; font-size: 1.25em; line-height: 1.35; }
+.pack-sub { margin: 0 0 12px; color: var(--muted); font-size: 0.9em; }
+.focus-callout {
+  background: var(--accent-soft);
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 0.88em;
+}
+.slot-card, .ab-card {
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  border-radius: 18px;
+  padding: 18px 20px;
+  margin-bottom: 16px;
+}
+.slot-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.slot-badge {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 0.75em;
+  font-weight: 800;
+}
+.slot-title { margin: 6px 0 4px; font-size: 1.06em; }
+.slot-status {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 0.78em;
+  font-weight: 800;
+}
+.slot-prompt { margin: 6px 0 10px; color: var(--ink-2); font-size: 0.9em; font-weight: 650; }
+.copy-specimen {
+  background: var(--surface-2);
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  padding: 14px 16px;
+}
+.copy-specimen pre, .ab-copy {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: keep-all;
+  font-family: var(--sans);
+  font-size: 0.96em;
+  line-height: 1.78;
+}
+.specimen-tip { font-size: 0.78em; color: var(--muted); margin: 6px 0 12px; }
+.verdict-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.v-btn {
+  min-height: 46px;
+  padding: 8px 16px;
+  border-radius: 12px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  font-weight: 800;
+  font-size: 0.88em;
+}
+.v-pass.selected { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
+.v-edit.selected { background: var(--edit-bg); border-color: var(--edit); color: var(--edit); }
+.v-fail.selected { background: var(--warn-bg); border-color: var(--warn); color: var(--warn); }
+.friction-drawer {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.drawer-label { font-size: 0.84em; font-weight: 800; margin-bottom: 8px; }
+.reason-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.reason-chip {
+  min-height: 44px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  font-size: 0.82em;
+  font-weight: 700;
+}
+.reason-chip.selected {
+  background: var(--warn-bg);
+  border-color: var(--warn);
+  color: var(--warn);
+}
+.redpen-box {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line);
+}
+.redpen-header { font-size: 0.84em; font-weight: 800; color: var(--accent); margin-bottom: 8px; }
+.redpen-inputs {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto;
+  gap: 8px;
+  align-items: center;
+}
+@media (max-width: 780px) {
+  .redpen-inputs { grid-template-columns: 1fr; }
+  .rp-arrow { display: none; }
+}
+.rp-in {
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  font-size: 0.86em;
+}
+.rp-add-btn, .hold-btn {
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1.5px solid var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-weight: 800;
+  font-size: 0.84em;
+}
+.rp-list { list-style: none; padding: 0; margin: 8px 0 0; display: flex; flex-direction: column; gap: 6px; }
+.rp-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  font-size: 0.84em;
+}
+.rp-del {
+  min-height: 36px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 0.82em;
+  font-weight: 700;
+}
+.ab-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-top: 12px;
+}
+@media (max-width: 780px) {
+  .ab-grid { grid-template-columns: 1fr; }
+}
+.ab-opt {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1.5px solid var(--line);
+  background: var(--surface-2);
+}
+.ab-opt-title { font-weight: 800; font-size: 0.88em; color: var(--brand); }
+.ab-btn.selected {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--on-brand);
+}
+.submit-panel {
+  background: var(--surface);
+  border: 2px solid var(--brand);
+  border-radius: 20px;
+  padding: 22px;
+}
+.submit-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.cta-primary {
+  min-height: 50px;
+  padding: 10px 20px;
+  border-radius: 14px;
+  border: 0;
+  background: var(--brand);
+  color: var(--on-brand);
+  font-weight: 900;
+  font-size: 0.95em;
+}
+.cta-secondary {
+  min-height: 50px;
+  padding: 10px 18px;
+  border-radius: 14px;
+  border: 1.5px solid var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-weight: 800;
+  font-size: 0.92em;
+}
+.toast {
+  position: fixed;
+  bottom: 22px;
+  right: 22px;
+  z-index: 90;
+  max-width: 420px;
+  padding: 12px 18px;
+  border-radius: 12px;
+  background: #18335F;
+  color: #FFFFFF;
+  font-weight: 800;
+  font-size: 0.88em;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand-wrap">
+    <div class="mark">CRE</div>
+    <div>
+      <div class="brand-title">부동산 뉴스 카피 상용화 빨간펜 검수 보드</div>
+      <div class="brand-sub">6대 실전·경계 시나리오 × 전 구성 요소 · Co-Evolution Loop v2.2 직결</div>
+    </div>
+  </div>
+  <div class="tools">
+    <div class="seg" role="group" aria-label="글자 크기 조절">
+      <button type="button" data-fs-btn="1">보통</button>
+      <button type="button" data-fs-btn="2" class="active">크게</button>
+      <button type="button" data-fs-btn="3">특대</button>
+    </div>
+    <button type="button" class="theme-btn" id="themeToggleBtn">🌙 다크 모드</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="side">
+    <div class="progress-box">
+      <b>📊 실시간 검수 진행률</b>
+      <div id="progressSummary">슬롯 판정 0 / 22 · 빨간펜 0건 · A/B 0 / 3</div>
+    </div>
+    <nav aria-label="시나리오 목차">
+      <a href="#PACK-01" data-toc="PACK-01" class="toc-link active"><span class="toc-num">01</span><span>주간 표준호 (4050 매수 대기자 · 선별 매수)</span></a>
+        <a href="#PACK-02" data-toc="PACK-02" class="toc-link"><span class="toc-num">02</span><span>6070 은퇴 건물주 간편판 (simple 모드 · 영문 약어 0건)</span></a>
+        <a href="#PACK-03" data-toc="PACK-03" class="toc-link"><span class="toc-num">03</span><span>월간 권역 통계 리포트 (법인 대표 · VIP 자산가용)</span></a>
+        <a href="#PACK-04" data-toc="PACK-04" class="toc-link"><span class="toc-num">04</span><span>기조·문체 3종 반사실 대조 (긍정 vs 중립 vs 보수)</span></a>
+        <a href="#PACK-05" data-toc="PACK-05" class="toc-link"><span class="toc-num">05</span><span>까다로운 매물 브릿지 경계 사례 3종 (Stress Pack)</span></a>
+        <a href="#PACK-06" data-toc="PACK-06" class="toc-link"><span class="toc-num">06</span><span>긴급 호외 속보 (special · 금통위/세법 당일 발송용)</span></a>
+        <a href="#AB-VOTE" data-toc="AB-VOTE" class="toc-link"><span class="toc-num">07</span><span>블라인드 카피 A/B 선택 (3문항)</span></a>
+        <a href="#SUBMIT-BOX" data-toc="SUBMIT-BOX" class="toc-link"><span class="toc-num">08</span><span>공진화 루프 전송 · JSON 저장</span></a>
+    </nav>
+  </aside>
+
+  <main>
+    <div class="consent-banner">
+      <div><b>🔒 개인정보·원문 비수집 원칙 (Consent-First Zero-Content)</b>: 성함이나 별도 서술형 메모는 서버로 전송되지 않으며, <b>슬롯별 신호등 판정·사유 코드·직접 적어주신 빨간펜 표현 쌍·A/B 선택</b>만 공진화 루프 품질 개선 신호로 활용됩니다.</div>
+      <label>
+        <input type="checkbox" id="consentChk" checked>
+        <span>익명 카피 품질 신호를 공진화 루프로 보내는 것에 동의합니다 (언제든 체크 해제 가능)</span>
+      </label>
+    </div>
+
+    <div class="guide-steps">
+      <div class="guide-step"><b>1단계 · 3초 신호등 판정</b>내 고객에게 내 이름으로 보낼 수 있는지 <b>[바로 발송 / 다듬기 / 불가]</b>만 눌러주세요.</div>
+      <div class="guide-step"><b>2단계 · 빨간펜 구절 교정</b>거슬리는 표현을 마우스로 드래그한 뒤 <b>현업에서 실제 쓰시는 말투</b>로 한 줄만 알려주세요.</div>
+      <div class="guide-step"><b>3단계 · 블라인드 A/B 투표</b>마지막 3개 A/B 문항을 찍고 하단 <b>[전송 / JSON 다운로드]</b>를 누르면 루프에 즉시 반영됩니다.</div>
+    </div>
+
+    
+    <section class="chapter" id="PACK-01">
+      <div class="pack-header">
+        <div class="pack-meta">주간 정기호 (weekly · standard) · 중립(선별 매수) · 차분한 자산관리 자문(calm_advisor)</div>
+        <h2>팩 1 · 주간 표준호 (4050 매수 대기자 · 선별 매수)</h2>
+        <p class="pack-sub">가장 많이 발송되는 주간 기본형 — 8대 구성 요소 전문 검수</p>
+        <div class="focus-callout">
+          <b>🎯 대상 독자:</b> 강남·성수 50~100억대 첫 빌딩·사옥 검토 매수자 (40~50대)<br>
+          <b>🧭 중점 검수 포인트:</b> 전문용어 첫 등장 한글 병기가 자연스러운지, 5대 이슈 카드 2번째 문장이 매수자 실익을 짚어주는지 확인해 주세요.
+        </div>
+      </div>
+      
+      <article class="slot-card" id="slot-p1_headline" data-slot-card="p1_headline" data-pack-id="PACK-01" data-canonical-slot="headline">
+        <div class="slot-head">
+          <div>
+            <span class="slot-badge">headline</span>
+            <h3 class="slot-title">① 커버 헤드라인 &amp; 서브헤드라인</h3>
+          </div>
+          <span class="slot-status" id="status-p1_headline">미검수</span>
+        </div>
+        <p class="slot-prompt">🔎 고객이 카톡·메일에서 제목만 보고도 열어볼 만큼 권역과 핵심 주제가 선명합니까?</p>
+        <div class="copy-specimen" data-specimen="p1_headline"><pre>[제목] 12월 1주 강남·성수 중소형 빌딩 선별 매수세와 대출 조건 점검
+[부제] 금리 동결기, 역세권 근생·사옥 매수자가 잔금 전 먼저 따져봐야 할 3가지 기준
+[시장 온도 배지] 🟨 선별 매수</pre></div>
+        <div class="specimen-tip">💡 위 카피 상자에서 어색한 구절을 마우스로 드래그하면 아래 <b>빨간펜 원문 칸</b>에 자동으로 채워집니다.</div>
+
+        <div class="verdict-bar" role="group" aria-label="① 커버 헤드라인 &amp; 서브헤드라인 판정">
+          <button type="button" class="v-btn v-pass" data-verdict-btn="p1_headline" data-verdict="PASS">👍 내 이름으로 바로 발송 가능</button>
+          <button type="button" class="v-btn v-edit" data-verdict-btn="p1_headline" data-verdict="EDIT">✏️ 표현 다듬기 필요</button>
+          <button type="button" class="v-btn v-fail" data-verdict-btn="p1_headline" data-verdict="FAIL">🚫 고객에게 못 보냄</button>
+        </div>
+
+        <div class="friction-drawer" id="drawer-p1_headline" hidden>
+          <div class="drawer-label">어떤 점이 아쉬우셨나요? (해당하는 항목 모두 클릭)</div>
+          <div class="reason-grid"><button type="button" class="reason-chip" data-slot-reason="p1_headline" data-reason-code="ai_stiff_tone">번역투·AI 티가 남</button><button type="button" class="reason-chip" data-slot-reason="p1_headline" data-reason-code="jargon_barrier">독자에게 용어가 어려움</button><button type="button" class="reason-chip" data-slot-reason="p1_headline" data-reason-code="weak_grounding">수치·근거가 추상적임</button><button type="button" class="reason-chip" data-slot-reason="p1_headline" data-reason-code="too_salesy">영업·광고 느낌이 강함</button><button type="button" class="reason-chip" data-slot-reason="p1_headline" data-reason-code="lacks_field_sense">실제 중개 현장감과 다름</button><button type="button" class="reason-chip" data-slot-reason="p1_headline" data-reason-code="awkward_length">문장이 길거나 호흡이 끊김</button></div>
+        </div>
+
+        <div class="redpen-box">
+          <div class="redpen-header">
+            <span>🖊️ 빨간펜 핀포인트 구절 교정 (선택 사항 · 현업 말투로 1줄만 고쳐주세요)</span>
+          </div>
+          <div class="redpen-inputs">
+            <input type="text" class="rp-in" id="rp-orig-p1_headline" maxlength="120" placeholder="어색한 원문 구절 (위 본문 드래그 시 자동 입력)">
+            <span class="rp-arrow" aria-hidden="true">→</span>
+            <input type="text" class="rp-in" id="rp-sugg-p1_headline" maxlength="120" placeholder="현업에서 실제 쓰시는 자연스러운 표현">
+            <button type="button" class="rp-add-btn" data-rp-add="p1_headline">+ 교정 추가</button>
+          </div>
+          <ul class="rp-list" id="rp-list-p1_headline"></ul>
+        </div>
+      </article>
+
+      <article class="slot-card" id="slot-p1_briefing" data-slot-card="p1_briefing" data-pack-id="PACK-01" data-canonical-slot="briefing">
+        <div class="slot-head">
+          <div>
+            <span class="slot-badge">briefing</span>
+            <h3 class="slot-title">② 3줄 핵심 시장 브리핑 (ai_briefing)</h3>
+          </div>
+          <span class="slot-status" id="status-p1_briefing">미검수</span>
+        </div>
+        <p class="slot-prompt">🔎 [1행 현장 분위기 → 2행 검증 지표 → 3행 행동 기준] 흐름이 현업 중개사 말투처럼 자연스럽습니까?</p>
+        <div class="copy-specimen" data-specimen="p1_briefing"><pre>• 금리 동결 이후 강남·성수 역세권 근생 빌딩을 중심으로 사옥·임대 겸용 실수요 문의가 회복되고 있습니다.
+• 순영업소득(NOI) 기준 연 임대수익률(Cap Rate) 4.3% 내외와 담보인정비율(LTV) 한도 충족 여부가 실제 거래 성사를 가르고 있습니다.
+• 추격 매수보다 주변 실거래 단가와 기존 임차인 만기 일정을 대조해 선별 접근하시기 바랍니다.</pre></div>
+        <div class="specimen-tip">💡 위 카피 상자에서 어색한 구절을 마우스로 드래그하면 아래 <b>빨간펜 원문 칸</b>에 자동으로 채워집니다.</div>
+
+        <div class="verdict-bar" role="group" aria-label="② 3줄 핵심 시장 브리핑 (ai_briefing) 판정">
+          <button type="button" class="v-btn v-pass" data-verdict-btn="p1_briefing" data-verdict="PASS">👍 내 이름으로 바로 발송 가능</button>
+          <button type="button" class="v-btn v-edit" data-verdict-btn="p1_briefing" data-verdict="EDIT">✏️ 표현 다듬기 필요</button>
+          <button type="button" class="v-btn v-fail" data-verdict-btn="p1_briefing" data-verdict="FAIL">🚫 고객에게 못 보냄</button>
+        </div>
+
+        <div class="friction-drawer" id="drawer-p1_briefing" hidden>
+          <div class="drawer-label">어떤 점이 아쉬우셨나요? (해당하는 항목 모두 클릭)</div>
+          <div class="reason-grid"><button type="button" class="reason-chip" data-slot-reason="p1_briefing" data-reason-code="ai_stiff_tone">번역투·AI 티가 남</button><button type="button" class="reason-chip" data-slot-reason="p1_briefing" data-reason-code="jargon_barrier">독자에게 용어가 어려움</button><button type="button" class="reason-chip" data-slot-reason="p1_briefing" data-reason-code="weak_grounding">수치·근거가 추상적임</button><button type="button" class="reason-chip" data-slot-reason="p1_briefing" data-reason-code="too_salesy">영업·광고 느낌이 강함</button><button type="button" class="reason-chip" data-slot-reason="p1_briefing" data-reason-code="lacks_field_sense">실제 중개 현장감과 다름</button><button type="button" class="reason-chip" data-slot-reason="p1_briefing" data-reason-code="awkward_length">문장이 길거나 호흡이 끊김</button></div>
+        </div>
+
+        <div class="redpen-box">
+          <div class="redpen-header">
+            <span>🖊️ 빨간펜 핀포인트 구절 교정 (선택 사항 · 현업 말투로 1줄만 고쳐주세요)</span>
+          </div>
+          <div class="redpen-inputs">
+            <input type="text" class="rp-in" id="rp-orig-p1_briefing" maxlength="120" placeholder="어색한 원문 구절 (위 본문 드래그 시 자동 입력)">
+            <span class="rp-arrow" aria-hidden="true">→</span>
+            <input type="text" class="rp-in" id="rp-sugg-p1_briefing" maxlength="120" placeholder="현업에서 실제 쓰시는 자연스러운 표현">
+            <button type="button" class="rp-add-btn" data-rp-add="p1_briefing">+ 교정 추가</button>
+          </div>
+          <ul class="rp-list" id="rp-list-p1_briefing"></ul>
+        </div>
+      </article>
+
+      <article class="slot-card" id="slot-p1_issues" data-slot-card="p1_issues" data-pack-id="PACK-01" data-canonical-slot="unit_issue_brief">
+        <div class="slot-head">
+          <div>
+            <span class="slot-badge">unit_issue_brief</span>
+            <h3 class="slot-title">③ Axios 5대 채널 단위 이슈 카드 (5장 전문)</h3>
+          </div>
+          <span class="slot-status" id="status-p1_issues">미검수</span>
+        </div>
+        <p class="slot-prompt">🔎 단순 뉴스 요약에 그치지 않고, 건물주·매수자에게 왜 중요한지(2번째 문장)가 설득력 있게 읽힙니까?</p>
+        <div class="copy-specimen" data-specimen="p1_issues"><pre>[카드 01 · 부동산·빌딩 (한국경제)] 강남·성수 역세권 근생 빌딩 실수요 거래량 완만한 회복
+   └ 강남·성수 50억~100억대 근생 빌딩을 중심으로 사옥 겸용 실수요 문의가 전월 대비 늘어났습니다. 매수 검토 시 기존 임차인의 잔여 만기와 임대료 현실화 여지를 함께 확인하시면 유리합니다.
+[카드 02 · 경제·금리 (매일경제)] 한은 기준금리 동결 속 시중은행 담보대출 우대금리 차별화
+   └ 한국은행 기준금리 동결 이후 은행권 우량 담보대출 금리가 차주 신용과 담보인정비율(LTV)에 따라 분화되고 있습니다. 잔금 전 은행별 부채상환비율(DSCR) 심사 기준과 이자 부담을 미리 비교해 현금흐름 여유를 확보해야 합니다.
+[카드 03 · 상권·트렌드 (서울경제)] 피부과·약국 등 메디컬 업종 역세권 코너 장기 임차 선호
+   └ 경기를 덜 타는 병의원·약국 업종이 역세권 코너 건물 1~3층으로 꾸준히 유입되고 있습니다. 승강기 유무와 1층 출입구 가시성을 갖추면 공실 위험을 낮추고 안정적인 월세를 유지하기 좋습니다.
+[카드 04 · 절세·상속 (조선비즈)] 상업용 꼬마빌딩 증여·상속 감정평가 기준 사전 점검 필수
+   └ 고가 수익형 부동산 승계 시 감정평가 기준에 따라 예상 세액 차이가 크게 벌어집니다. 계약 전 개인·법인 명의 유불리와 과거 대수선 공사비 영수증 증빙을 미리 챙기시는 것이 안전합니다.
+[카드 05 · 문화·공간 (헤럴드경제)] 준공 30년 노후 근생 외관 리모델링으로 우량 사옥 임차 유치
+   └ 신축 공사비 부담이 이어지면서 골조가 튼튼한 노후 건물의 외벽·출입구 수선이 실속형 대안으로 부상했습니다. 시설 보수비(CapEx) 투입 대비 예상 임대료 상승 폭을 보수적으로 따져보시기 바랍니다.</pre></div>
+        <div class="specimen-tip">💡 위 카피 상자에서 어색한 구절을 마우스로 드래그하면 아래 <b>빨간펜 원문 칸</b>에 자동으로 채워집니다.</div>
+
+        <div class="verdict-bar" role="group" aria-label="③ Axios 5대 채널 단위 이슈 카드 (5장 전문) 판정">
+          <button type="button" class="v-btn v-pass" data-verdict-btn="p1_issues" data-verdict="PASS">👍 내 이름으로 바로 발송 가능</button>
+          <button type="button" class="v-btn v-edit" data-verdict-btn="p1_issues" data-verdict="EDIT">✏️ 표현 다듬기 필요</button>
+          <button type="button" class="v-btn v-fail" data-verdict-btn="p1_issues" data-verdict="FAIL">🚫 고객에게 못 보냄</button>
+        </div>
+
+        <div class="friction-drawer" id="drawer-p1_issues" hidden>
+          <div class="drawer-label">어떤 점이 아쉬우셨나요? (해당하는 항목 모두 클릭)</div>
+          <div class="reason-grid"><button type="button" class="reason-chip" data-slot-reason="p1_issues" data-reason-code="ai_stiff_tone">번역투·AI 티가 남</button><button type="button" class="reason-chip" data-slot-reason="p1_issues" data-reason-code="jargon_barrier">독자에게 용어가 어려움</button><button type="button" class="reason-chip" data-slot-reason="p1_issues" data-reason-code="weak_grounding">수치·근거가 추상적임</button><button type="button" class="reason-chip" data-slot-reason="p1_issues" data-reason-code="too_salesy">영업·광고 느낌이 강함</button><button type="button" class="reason-chip" data-slot-reason="p1_issues" data-reason-code="lacks_field_sense">실제 중개 현장감과 다름</button><button type="button" class="reason-chip" data-slot-reason="p1_issues" data-reason-code="awkward_length">문장이 길거나 호흡이 끊김</button></div>
+        </div>
+
+        <div class="redpen-box">
+          <div class="redpen-header">
+            <span>🖊️ 빨간펜 핀포인트 구절 교정 (선택 사항 · 현업 말투로 1줄만 고쳐주세요)</span>
+          </div>
+          <div class="redpen-inputs">
+            <input type="text" class="rp-in" id="rp-orig-p1_issues" maxlength="120" placeholder="어색한 원문 구절 (위 본문 드래그 시 자동 입력)">
+            <span class="rp-arrow" aria-hidden="true">→</span>
+            <input type="text" class="rp-in" id="rp-sugg-p1_issues" maxlength="120" placeholder="현업에서 실제 쓰시는 자연스러운 표현">
+            <button type="button" class="rp-add-btn" data-rp-add="p1_issues">+ 교정 추가</button>
+          </div>
+          <ul class="rp-list" id="rp-list-p1_issues"></ul>
+        </div>
+      </article>
+
+      <article class="slot-card" id="slot-p1_field_note" data-slot-card="p1_field_note" data-pack-id="PACK-01" data-canonical-slot="field_note">
+        <div class="slot-head">
+          <div>
+            <span class="slot-badge">field_note</span>
+            <h3 class="slot-title">④ 중개사 현장 노트 (5칸 Q&amp;A)</h3>
+          </div>
+          <span class="slot-status" id="status-p1_field_note">미검수</span>
+        </div>
+        <p class="slot-prompt">🔎 현장에서 매수자·매도자를 직접 만나는 대표중개사의 체감 온도가 잘 살아 있습니까?</p>
+        <div class="copy-specimen" data-specimen="p1_field_note"><pre>Q. 이번 주 현장을 한 문장으로 요약하면? → &quot;급매가 소진된 역세권 코너는 호가가 단단해졌고, 이면 노후 상가는 가격 조정이 이어집니다.&quot;
+• 매수자 반응: 대출 한도(담보인정비율)가 나오는 50억~70억대 사옥 겸용 물건에는 법인 실수요자가 빠르게 움직입니다.
+• 매도자 반응: 임대수익이 안정적인 건물주는 호가를 유지하나, 공실이 생긴 보유자는 협상에 열려 있습니다.
+• 중개사 한마디: 표시 수익률 숫자만 보지 마시고 기존 세입자 만기 일정과 외관 수선비 여유를 함께 보셔야 실패가 없습니다.</pre></div>
+        <div class="specimen-tip">💡 위 카피 상자에서 어색한 구절을 마우스로 드래그하면 아래 <b>빨간펜 원문 칸</b>에 자동으로 채워집니다.</div>
+
+        <div class="verdict-bar" role="group" aria-label="④ 중개사 현장 노트 (5칸 Q&amp;A) 판정">
+          <button type="button" class="v-btn v-pass" data-verdict-btn="p1_field_note" data-verdict="PASS">👍 내 이름으로 바로 발송 가능</button>
+          <button type="button" class="v-btn v-edit" data-verdict-btn="p1_field_note" data-verdict="EDIT">✏️ 표현 다듬기 필요</button>
+          <button type="button" class="v-btn v-fail" data-verdict-btn="p1_field_note" data-verdict="FAIL">🚫 고객에게 못 보냄</button>
+        </div>
+
+        <div class="friction-drawer" id="drawer-p1_field_note" hidden>
+          <div class="drawer-label">어떤 점이 아쉬우셨나요? (해당하는 항목 모두 클릭)</div>
+          <div class="reason-grid"><button type="button" class="reason-chip" data-slot-reason="p1_field_note" data-reason-code="ai_stiff_tone">번역투·AI 티가 남</button><button type="button" class="reason-chip" data-slot-reason="p1_field_note" data-reason-code="jargon_barrier">독자에게 용어가 어려움</button><button type="button" class="reason-chip" data-slot-reason="p1_field_note" data-reason-code="weak_grounding">수치·근거가 추상적임</button><button type="button" class="reason-chip" data-slot-reason="p1_field_note" data-reason-code="too_salesy">영업·광고 느낌이 강함</button><button type="button" class="reason-chip" data-slot-reason="p1_field_note" data-reason-code="lacks_field_sense">실제 중개 현장감과 다름</button><button type="button" class="reason-chip" data-slot-reason="p1_field_note" data-reason-code="awkward_length">문장이 길거나 호흡이 끊김</button></div>
+        </div>
+
+        <div class="redpen-box">
+          <div class="redpen-header">
+            <span>🖊️ 빨간펜 핀포인트 구절 교정 (선택 사항 · 현업 말투로 1줄만 고쳐주세요)</span>
+          </div>
+          <div class="redpen-inputs">
+            <input type="text" class="rp-in" id="rp-orig-p1_field_note" maxlength="120" placeholder="어색한 원문 구절 (위 본문 드래그 시 자동 입력)">
+            <span class="rp-arrow" aria-hidden="true">→</span>
+            <input type="text" class="rp-in" id="rp-sugg-p1_field_note" maxlength="120" placeholder="현업에서 실제 쓰시는 자연스러운 표현">
+            <button type="button" class="rp-add-btn" data-rp-add="p1_field_note">+ 교정 추가</button>
+          </div>
+          <ul class="rp-list" id="rp-list-p1_field_note"></ul>
+        </div>
+      </article>
+
+      <article class="slot-card" id="slot-p1_deals" data-slot-card="p1_deals" data-pack-id="PACK-01" data-canonical-slot="deal_bridge">
+        <div class="slot-head">
+          <div>
+            <span class="slot-badge">deal_bridge</span>
+            <h3 class="slot-title">⑤ 추천 매물 브릿지 코멘트 (2선)</h3>
+          </div>
+          <span class="slot-status" id="status-p1_deals">미검수</span>
+        </div>
+        <p class="slot-prompt">🔎 매물 카드가 뜬금없는 광고처럼 보이지 않고, 이번 호 시장 브리핑과 자연스럽게 이어집니까?</p>
+        <div class="copy-specimen" data-specimen="p1_deals"><pre>[매물 1] 역삼역 도보 4분 코너 근생 (강남구 역삼동 · 68억)
+   └ 선별 거래 장세에서 순영업소득(NOI) 기준 연 임대수익률(Cap Rate) 4.35%와 임차 구성을 함께 확인해 볼 역삼역 도보 4분 근린생활시설입니다.
+[매물 2] 교대역 도보 5분 메디컬 근생 (서초구 서초동 · 82억)
+   └ 실수요·임대 겸용 관점에서 제3종일반주거지역 입지와 현장 임차 구성을 비교 점검해 볼 교대역 도보 5분 근린생활시설입니다.</pre></div>
+        <div class="specimen-tip">💡 위 카피 상자에서 어색한 구절을 마우스로 드래그하면 아래 <b>빨간펜 원문 칸</b>에 자동으로 채워집니다.</div>
+
+        <div class="verdict-bar" role="group" aria-label="⑤ 추천 매물 브릿지 코멘트 (2선) 판정">
+          <button type="button" class="v-btn v-pass" data-verdict-btn="p1_deals" data-verdict="PASS">👍 내 이름으로 바로 발송 가능</button>
+          <button type="button" class="v-btn v-edit" data-verdict-btn="p1_deals" data-verdict="EDIT">✏️ 표현 다듬기 필요</button>
+          <button type="button" class="v-btn v-fail" data-verdict-btn="p1_deals" data-verdict="FAIL">🚫 고객에게 못 보냄</button>
+        </div>
+
+        <div class="friction-drawer" id="drawer-p1_deals" hidden>
+          <div class="drawer-label">어떤 점이 아쉬우셨나요? (해당하는 항목 모두 클릭)</div>
+          <div class="reason-grid"><button type="button" class="reason-chip" data-slot-reason="p1_deals" data-reason-code="ai_stiff_tone">번역투·AI 티가 남</button><button type="button" class="reason-chip" data-slot-reason="p1_deals" data-reason-code="jargon_barrier">독자에게 용어가 어려움</button><button type="button" class="reason-chip" data-slot-reason="p1_deals" data-reason-code="weak_grounding">수치·근거가 추상적임</button><button type="button" class="reason-chip" data-slot-reason="p1_deals" data-reason-code="too_salesy">영업·광고 느낌이 강함</button><button type="button" class="reason-chip" data-slot-reason="p1_deals" data-reason-code="lacks_field_sense">실제 중개 현장감과 다름</button><button type="button" class="reason-chip" data-slot-reason="p1_deals" data-reason-code="awkward_length">문장이 길거나 호흡이 끊김</button></div>
+        </div>
+
+        <div class="redpen-box">
+          <div class="redpen-header">
+            <span>🖊️ 빨간펜 핀포인트 구절 교정 (선택 사항 · 현업 말투로 1줄만 고쳐주세요)</span>
+          </div>
+          <div class="redpen-inputs">
+            <input type="text" class="rp-in" id="rp-orig-p1_deals" maxlength="120" placeholder="어색한 원문 구절 (위 본문 드래그 시 자동 입력)">
+            <span class="rp-arrow" aria-hidden="true">→</span>
+            <input type="text" class="rp-in" id="rp-sugg-p1_deals" maxlength="120" placeholder="현업에서 실제 쓰시는 자연스러운 표현">
+            <button type="button" class="rp-add-btn" data-rp-add="p1_deals">+ 교정 추가</button>
+          </div>
+          <ul class="rp-list" id="rp-list-p1_deals"></ul>
+        </div>
+      </article>
+
+      <article class="slot-card" id="slot-p1_tax_poll" data-slot-card="p1_tax_poll" data-pack-id="PACK-01" data-canonical-slot="tax_poll_extra">
+        <div class="slot-head">
+          <div>
+            <span class="slot-badge">tax_poll_extra</span>
+            <h3 class="slot-title">⑥ 세무 클리닉 &amp; 독자 참여 투표</h3>
+          </div>
+          <span class="slot-status" id="status-p1_tax_poll">미검수</span>
+        </div>
+        <p class="slot-prompt">🔎 독자가 부담 없이 클릭해 매수·매도 의향을 드러낼 만한 투표 질문입니까?</p>
+        <div class="copy-specimen" data-specimen="p1_tax_poll"><pre>[세무 클리닉] 꼬마빌딩 법인 매수 vs 개인 매수, 2026년 대출·취득세 기준 무엇이 유리할까? → 법인은 이자 비용 처리와 부채 활용에 유리하나 과밀억제권역 중과 여부 사전 확인이 필수입니다. (일반 정보이며 세무 자문이 아닙니다.)
+[독자 투표] 내년 상반기 빌딩 시장, 가장 먼저 점검하고 싶은 주제는?
+   ① 50억~100억대 역세권 실수요 매물  ② 보유 건물 임대차 재계약·수선  ③ 증여·법인 전환 절세 점검</pre></div>
+        <div class="specimen-tip">💡 위 카피 상자에서 어색한 구절을 마우스로 드래그하면 아래 <b>빨간펜 원문 칸</b>에 자동으로 채워집니다.</div>
+
+        <div class="verdict-bar" role="group" aria-label="⑥ 세무 클리닉 &amp; 독자 참여 투표 판정">
+          <button type="button" class="v-btn v-pass" data-verdict-btn="p1_tax_poll" data-verdict="PASS">👍 내 이름으로 바로 발송 가능</button>
+          <button type="button" class="v-btn v-edit" data-verdict-btn="p1_tax_poll" data-verdict="EDIT">✏️ 표현 다듬기 필요</button>
+          <button type="button" class="v-btn v-fail" data-verdict-btn="p1_tax_poll" data-verdict="FAIL">🚫 고객에게 못 보냄</button>
+        </div>
+
+        <div class="friction-drawer" id="drawer-p1_tax_poll" hidden>
+          <div class="drawer-label">어떤 점이 아쉬우셨나요? (해당하는 항목 모두 클릭)</div>
+          <div class="reason-grid"><button type="button" class="reason-chip" data-slot-reason="p1_tax_poll" data-reason-code="ai_stiff_tone">번역투·AI 티가 남</button><button type="button" class="reason-chip" data-slot-reason="p1_tax_poll" data-reason-code="jargon_barrier">독자에게 용어가 어려움</button><button type="button" class="reason-chip" data-slot-reason="p1_tax_poll" data-reason-code="weak_grounding">수치·근거가 추상적임</button><button type="button" class="reason-chip" data-slot-reason="p1_tax_poll" data-reason-code="too_salesy">영업·광고 느낌이 강함</button><button type="button" class="reason-chip" data-slot-reason="p1_tax_poll" data-reason-code="lacks_field_sense">실제 중개 현장감과 다름</button><button type="button" class="reason-chip" data-slot-reason="p1_tax_poll" data-reason-code="awkward_length">문장이 길거나 호흡이 끊김</button></div>
+        </div>
+
+        <div class="redpen-box">
+          <div class="redpen-header">
+            <span>🖊️ 빨간펜 핀포인트 구절 교정 (선택 사항 · 현업 말투로 1줄만 고쳐주세요)</span>
+          </div>
+          <div class="redpen-inputs">
+            <input type="text" class="rp-in" id="rp-orig-p1_tax_poll" maxlength="120" placeholder="어색한 원문 구절 (위 본문 드래그 시 자동 입력)">
+            <span class="rp-arrow" aria-hidden="true">→</span>
+            <input type="text" class="rp-in" id="rp-sugg-p1_tax_poll" maxlength="120" placeholder="현업에서 실제 쓰시는 자연스러운 표현">
+            <button type="button" class="rp-add-btn" data-rp-add="p1_tax_poll">+ 교정 추가</button>
+          </div>
+          <ul class="rp-list" id="rp-list-p1_tax_poll"></ul>
+        </div>
+      </article>
+
+      <article class="slot-card" id="slot-p1_delivery" data-slot-card="p1_delivery" data-pack-id="PACK-01" data-canonical-slot="mobile_hook_60">
+        <div class="slot-head">
+          <div>
+            <span class="slot-badge">mobile_hook_60</span>
+            <h3 class="slot-title">⑦ 카카오 알림톡 · 이메일 · OG 카드 전달문 전문</h3>
+          </div>
+          <span class="slot-status" id="status-p1_delivery">미검수</span>
+        </div>
+        <p class="slot-prompt">🔎 실제 VIP 고객 휴대폰에 도착했을 때 첫 줄 훅부터 법정 표기까지 군더더기가 없습니까?</p>
+        <div class="copy-specimen" data-specimen="p1_delivery"><pre>[모바일 첫 60자 훅] 금리 동결 이후 강남·성수 역세권 근생 빌딩을 중심으로 사옥·임대 겸용 실수요 문의가 회복되고 있습니다.
+[이메일 제목] (광고) [김도윤 대표중개사] 12월 1주 강남·성수 중소형 빌딩 선별 매수세와 대출 조건 점검
+[카카오 알림톡 전문]
+(광고) 김도윤 대표중개사
+이현우님, 이번 주 매거진이 도착했습니다.
+12월 1주 강남·성수 중소형 빌딩 선별 매수세와 대출 조건 점검
+
+금리 동결 이후 강남·성수 역세권 근생 빌딩을 중심으로 사옥·임대 겸용 실수요 문의가 회복되고 있습니다.
+
+▶ 매거진 보기: https://credeal.kr/magazine/hanseong-cre/2026-12-05
+▶ 전화 상담: 02-555-2026
+
+발신: 김도윤 대표중개사 (02-555-2026)
+상호 한성빌딩부동산중개법인 · 대표 김도윤 · 소재지 서울특별시 강남구 테헤란로 152, 8층 · 등록번호 11680-2024-00987
+수신 동의하신 분께 발송됩니다.
+수신거부: https://credeal.kr/unsubscribe?t=pack-01</pre></div>
+        <div class="specimen-tip">💡 위 카피 상자에서 어색한 구절을 마우스로 드래그하면 아래 <b>빨간펜 원문 칸</b>에 자동으로 채워집니다.</div>
+
+        <div class="verdict-bar" role="group" aria-label="⑦ 카카오 알림톡 · 이메일 · OG 카드 전달문 전문 판정">
+          <button type="button" class="v-btn v-pass" data-verdict-btn="p1_delivery" data-verdict="PASS">👍 내 이름으로 바로 발송 가능</button>
+          <button type="button" class="v-btn v-edit" data-verdict-btn="p1_delivery" data-verdict="EDIT">✏️ 표현 다듬기 필요</button>
+          <button type="button" class="v-btn v-fail" data-verdict-btn="p1_delivery" data-verdict="FAIL">🚫 고객에게 못 보냄</button>
+        </div>
+
+        <div class="friction-drawer" id="drawer-p1_delivery" hidden>
+          <div class="drawer-label">어떤 점이 아쉬우셨나요? (해당하는 항목 모두 클릭)</div>
+          <div class="reason-grid"><button type="button" class="reason-chip" data-slot-reason="p1_delivery" data-reason-code="ai_stiff_tone">번역투·AI 티가 남</button><button type="button" class="reason-chip" data-slot-reason="p1_delivery" data-reason-code="jargon_barrier">독자에게 용어가 어려움</button><button type="button" class="reason-chip" data-slot-reason="p1_delivery" data-reason-code="weak_grounding">수치·근거가 추상적임</button><button type="button" class="reason-chip" data-slot-reason="p1_delivery" data-reason-code="too_salesy">영업·광고 느낌이 강함</button><button type="button" class="reason-chip" data-slot-reason="p1_delivery" data-reason-code="lacks_field_sense">실제 중개 현장감과 다름</button><button type="button" class="reason-chip" data-slot-reason="p1_delivery" data-reason-code="awkward_length">문장이 길거나 호흡이 끊김</button></div>
+        </div>
+
+        <div class="redpen-box">
+          <div class="redpen-header">
+            <span>🖊️ 빨간펜 핀포인트 구절 교정 (선택 사항 · 현업 말투로 1줄만 고쳐주세요)</span>
+          </div>
+          <div class="redpen-inputs">
+            <input type="text" class="rp-in" id="rp-orig-p1_delivery" maxlength="120" placeholder="어색한 원문 구절 (위 본문 드래그 시 자동 입력)">
+            <span class="rp-arrow" aria-hidden="true">→</span>
+            <input type="text" class="rp-in" id="rp-sugg-p1_delivery" maxlength="120" placeholder="현업에서 실제 쓰시는 자연스러운 표현">
+            <button type="button" class="rp-add-btn" data-rp-add="p1_delivery">+ 교정 추가</button>
+          </div>
+          <ul class="rp-list" id="rp-list-p1_delivery"></ul>
+        </div>
+      </article>
+    </section>
+
+    <section class="chapter" id="PACK-02">
+      <div class="pack-header">
+        <div class="pack-meta">주간 간편호 (weekly · simple) · 선별 매수 · 정중하고 따뜻한 자문 서신체</div>
+        <h2>팩 2 · 6070 은퇴 건물주 간편판 (simple 모드 · 영문 약어 0건)</h2>
+        <p class="pack-sub">팩 1과 동일한 원천 소식을 60~70대 건물주 눈높이 우리말로 변환한 판본</p>
+        <div class="focus-callout">
+          <b>🎯 대상 독자:</b> 상가·근생 빌딩 보유 60~70대 은퇴 자산가 (큰 글씨 모바일 열람)<br>
+          <b>🧭 중점 검수 포인트:</b> 영문 약어(NOI, LTV, DSCR, CapEx)를 우리말로 풀었을 때 어색하거나 가벼워 보이지 않는지 팩 1과 비교해 주세요.
+        </div>
+      </div>
+      
+      <article class="slot-card" id="slot-p2_headline" data-slot-card="p2_headline" data-pack-id="PACK-02" data-canonical-slot="headline">
+        <div class="slot-head">
+          <div>
+            <span class="slot-badge">headline</span>
+            <h3 class="slot-title">① 간편판 커버 헤드라인</h3>
+          </div>
+          <span class="slot-status" id="status-p2_headline">미검수</span>
+        </div>
+        <p class="slot-prompt">🔎 어르신 건물주가 한눈에 이해할 수 있으면서도 자산관리 소식지의 품격이 느껴집니까?</p>
+        <div class="copy-specimen" data-specimen="p2_headline"><pre>[제목] 역세권 알짜 상가빌딩 실수요 문의와 임대차·대출 점검 포인트</pre></div>
+        <div class="specimen-tip">💡 위 카피 상자에서 어색한 구절을 마우스로 드래그하면 아래 <b>빨간펜 원문 칸</b>에 자동으로 채워집니다.</div>
+
+        <div class="verdict-bar" role="group" aria-label="① 간편판 커버 헤드라인 판정">
+          <button type="button" class="v-btn v-pass" data-verdict-btn="p2_headline" data-verdict="PASS">👍 내 이름으로 바로 발송 가능</button>
+          <button type="button" class="v-btn v-edit" data-verdict-btn="p2_headline" data-verdict="EDIT">✏️ 표현 다듬기 필요</button>
+          <button type="button" class="v-btn v-fail" data-verdict-btn="p2_headline" data-verdict="FAIL">🚫 고객에게 못 보냄</button>
+        </div>
+
+        <div class="friction-drawer" id="drawer-p2_headline" hidden>
+          <div class="drawer-label">어떤 점이 아쉬우셨나요? (해당하는 항목 모두 클릭)</div>
+          <div class="reason-grid"><button type="button" class="reason-chip" data-slot-reason="p2_headline" data-reason-code="ai_stiff_tone">번역투·AI 티가 남</button><button type="button" class="reason-chip" data-slot-reason="p2_headline" data-reason-code="jargon_barrier">독자에게 용어가 어려움</button><button type="button" class="reason-chip" data-slot-reason="p2_headline" data-reason-code="weak_grounding">수치·근거가 추상적임</button><button type="button" class="reason-chip" data-slot-reason="p2_headline" data-reason-code="too_salesy">영업·광고 느낌이 강함</button><button type="button" class="reason-chip" data-slot-reason="p2_headline" data-reason-code="lacks_field_sense">실제 중개 현장감과 다름</button><button type="button" class="reason-chip" data-slot-reason="p2_headline" data-reason-code="awkward_length">문장이 길거나 호흡이 끊김</button></div>
+        </div>
+
+        <div class="redpen-box">
+          <div class="redpen-header">
+            <span>🖊️ 빨간펜 핀포인트 구절 교정 (선택 사항 · 현업 말투로 1줄만 고쳐주세요)</span>
+          </div>
+          <div class="redpen-inputs">
+            <input type="text" class="rp-in" id="rp-orig-p2_headline" maxlength="120" placeholder="어색한 원문 구절 (위 본문 드래그 시 자동 입력)">
+            <span class="rp-arrow" aria-hidden="true">→</span>
+            <input type="text" class="rp-in" id="rp-sugg-p2_headline" maxlength="120" placeholder="현업에서 실제 쓰시는 자연스러운 표현">
+            <button type="button" class="rp-add-btn" data-rp-add="p2_headline">+ 교정 추가</button>
+          </div>
+          <ul class="rp-list" id="rp-list-p2_headline"></ul>
+        </div>
+      </article>
+
+      <article class="slot-card" id="slot-p2_briefing" data-slot-card="p2_briefing" data-pack-id="PACK-02" data-canonical-slot="briefing">
+        <div class="slot-head">
+          <div>
+            <span class="slot-badge">briefing</span>
+            <h3 class="slot-title">② 간편판 3줄 요약 브리핑 (영문 약어 0건)</h3>
+          </div>
+          <span class="slot-status" id="status-p2_briefing">미검수</span>
+        </div>
+        <p class="slot-prompt">🔎 &quot;세전 순임대수입&quot;, &quot;대출 한도&quot; 등 풀어쓴 표현이 6070 건물주에게 매끄럽게 읽힙니까?</p>
+        <div class="copy-specimen" data-specimen="p2_briefing"><pre>• 금리 동결 이후 강남·성수 역세권 근생 빌딩을 중심으로 사옥·임대 겸용 실수요 문의가 회복되고 있습니다.
+• 세전 순임대수입 기준 연 임대수익률 4.3% 내외와 대출 한도 충족 여부가 실제 거래 성사를 가르고 있습니다.
+• 추격 매수보다 주변 실거래 단가와 기존 임차인 만기 일정을 대조해 선별 접근하시기 바랍니다.</pre></div>
+        <div class="specimen-tip">💡 위 카피 상자에서 어색한 구절을 마우스로 드래그하면 아래 <b>빨간펜 원문 칸</b>에 자동으로 채워집니다.</div>
+
+        <div class="verdict-bar" role="group" aria-label="② 간편판 3줄 요약 브리핑 (영문 약어 0건) 판정">
+          <button type="button" class="v-btn v-pass" data-verdict-btn="p2_briefing" data-verdict="PASS">👍 내 이름으로 바로 발송 가능</button>
+          <button type="button" class="v-btn v-edit" data-verdict-btn="p2_briefing" data-verdict="EDIT">✏️ 표현 다듬기 필요</button>
+          <button type="button" class="v-btn v-fail" data-verdict-btn="p2_briefing" data-verdict="FAIL">🚫 고객에게 못 보냄</button>
+        </div>
+
+        <div class="friction-drawer" id="drawer-p2_briefing" hidden>
+          <div class="drawer-label">어떤 점이 아쉬우셨나요? (해당하는 항목 모두 클릭)</div>
+          <div class="reason-grid"><button type="button" class="reason-chip" data-slot-reason="p2_briefing" data-reason-code="ai_stiff_tone">번역투·AI 티가 남</button><button type="button" class="reason-chip" data-slot-reason="p2_briefing" data-reason-code="jargon_barrier">독자에게 용어가 어려움</button><button type="button" class="reason-chip" data-slot-reason="p2_briefing" data-reason-code="weak_grounding">수치·근거가 추상적임</button><button type="button" class="reason-chip" data-slot-reason="p2_briefing" data-reason-code="too_salesy">영업·광고 느낌이 강함</button><button type="button" class="reason-chip" data-slot-reason="p2_briefing" data-reason-code="lacks_field_sense">실제 중개 현장감과 다름</button><button type="button" class="reason-chip" data-slot-reason="p2_briefing" data-reason-code="awkward_length">문장이 길거나 호흡이 끊김</button></div>
+        </div>
+
+        <div class="redpen-box">
+          <div class="redpen-header">
+            <span>🖊️ 빨간펜 핀포인트 구절 교정 (선택 사항 · 현업 말투로 1줄만 고쳐주세요)</span>
+          </div>
+          <div class="redpen-inputs">
+            <input type="text" class="rp-in" id="rp-orig-p2_briefing" maxlength="120" placeholder="어색한 원문 구절 (위 본문 드래그 시 자동 입력)">
+            <span class="rp-arrow" aria-hidden="true">→</span>
+            <input type="text" class="rp-in" id="rp-sugg-p2_briefing" maxlength="120" placeholder="현업에서 실제 쓰시는 자연스러운 표현">
+            <button type="button" class="rp-add-btn" data-rp-add="p2_briefing">+ 교정 추가</button>
+          </div>
+          <ul class="rp-list" id="rp-list-p2_briefing"></ul>
+        </div>
+      </article>
+
+      <article class="slot-card" id="slot-p2_issues" data-slot-card="p2_issues" data-pack-id="PACK-02" data-canonical-slot="unit_issue_brief">
+        <div class="slot-head">
+          <div>
+            <span class="slot-badge">unit_issue_brief</span>
+            <h3 class="slot-title">③ 간편판 주요 뉴스 3선 카드</h3>
+          </div>
+          <span class="slot-status" id="status-p2_issues">미검수</span>
+        </div>
+        <p class="slot-prompt">🔎 5장 대신 핵심 3장으로 줄이고 전문용어를 모두 없앤 호흡이 시니어 독자에게 적당합니까?</p>
+        <div class="copy-specimen" data-specimen="p2_issues"><pre>[뉴스 01 · 부동산·빌딩 (한국경제)] 강남·성수 역세권 근생 빌딩 실수요 거래량 완만한 회복
+   └ 강남·성수 50억~100억대 근생 빌딩을 중심으로 사옥 겸용 실수요 문의가 전월 대비 늘어났습니다. 매수 검토 시 기존 임차인의 잔여 만기와 임대료 현실화 여지를 함께 확인하시면 유리합니다.
+[뉴스 02 · 경제·금리 (매일경제)] 한은 기준금리 동결 속 시중은행 담보대출 우대금리 차별화
+   └ 한국은행 기준금리 동결 이후 은행권 우량 담보대출 금리가 차주 신용과 대출 한도 비율에 따라 분화되고 있습니다. 잔금 전 은행별 이자 감당 여력 심사 기준과 이자 부담을 미리 비교해 현금흐름 여유를 확보해야 합니다.
+[뉴스 03 · 상권·트렌드 (서울경제)] 피부과·약국 등 메디컬 업종 역세권 코너 장기 임차 선호
+   └ 경기를 덜 타는 병의원·약국 업종이 역세권 코너 건물 1~3층으로 꾸준히 유입되고 있습니다. 승강기 유무와 1층 출입구 가시성을 갖추면 공실 위험을 낮추고 안정적인 월세를 유지하기 좋습니다.</pre></div>
+        <div class="specimen-tip">💡 위 카피 상자에서 어색한 구절을 마우스로 드래그하면 아래 <b>빨간펜 원문 칸</b>에 자동으로 채워집니다.</div>
+
+        <div class="verdict-bar" role="group" aria-label="③ 간편판 주요 뉴스 3선 카드 판정">
+          <button type="button" class="v-btn v-pass" data-verdict-btn="p2_issues" data-verdict="PASS">👍 내 이름으로 바로 발송 가능</button>
+          <button type="button" class="v-btn v-edit" data-verdict-btn="p2_issues" data-verdict="EDIT">✏️ 표현 다듬기 필요</button>
+          <button type="button" class="v-btn v-fail" data-verdict-btn="p2_issues" data-verdict="FAIL">🚫 고객에게 못 보냄</button>
+        </div>
+
+        <div class="friction-drawer" id="drawer-p2_issues" hidden>
+          <div class="drawer-label">어떤 점이 아쉬우셨나요? (해당하는 항목 모두 클릭)</div>
+          <div class="reason-grid"><button type="button" class="reason-chip" data-slot-reason="p2_issues" data-reason-code="ai_stiff_tone">번역투·AI 티가 남</button><button type="button" class="reason-chip" data-slot-reason="p2_issues" data-reason-code="jargon_barrier">독자에게 용어가 어려움</button><button type="button" class="reason-chip" data-slot-reason="p2_issues" data-reason-code="weak_grounding">수치·근거가 추상적임</button><button type="button" class="reason-chip" data-slot-reason="p2_issues" data-reason-code="too_salesy">영업·광고 느낌이 강함</button><button type="button" class="reason-chip" data-slot-reason="p2_issues" data-reason-code="lacks_field_sense">실제 중개 현장감과 다름</button><button type="button" class="reason-chip" data-slot-reason="p2_issues" data-reason-code="awkward_length">문장이 길거나 호흡이 끊김</button></div>
+        </div>
+
+        <div class="redpen-box">
+          <div class="redpen-header">
+            <span>🖊️ 빨간펜 핀포인트 구절 교정 (선택 사항 · 현업 말투로 1줄만 고쳐주세요)</span>
+          </div>
+          <div class="redpen-inputs">
+            <input type="text" class="rp-in" id="rp-orig-p2_issues" maxlength="120" placeholder="어색한 원문 구절 (위 본문 드래그 시 자동 입력)">
+            <span class="rp-arrow" aria-hidden="true">→</span>
+            <input type="text" class="rp-in" id="rp-sugg-p2_issues" maxlength="120" placeholder="현업에서 실제 쓰시는 자연스러운 표현">
+            <button type="button" class="rp-add-btn" data-rp-add="p2_issues">+ 교정 추가</button>
+          </div>
+          <ul class="rp-list" id="rp-list-p2_issues"></ul>
+        </div>
+      </article>
+
+      <article class="slot-card" id="slot-p2_field_note" data-slot-card="p2_field_note" data-pack-id="PACK-02" data-canonical-slot="field_note">
+        <div class="slot-head">
+          <div>
+            <span class="slot-badge">field_note</span>
+            <h3 class="slot-title">④ 중개사의 이번 주 한마디 (단일 큰 글씨 인용 카드)</h3>
+          </div>
+          <span class="slot-status" id="status-p2_field_note">미검수</span>
+        </div>
+        <p class="slot-prompt">🔎 5칸 Q&amp;A 대신 대표중개사의 짧은 인사 겸 한마디 카드가 부담 없이 신뢰를 줍니까?</p>
+        <div class="copy-specimen" data-specimen="p2_field_note"><pre>&quot;요즘 현장에서는 지하철역 가까운 알짜 상가빌딩의 세입자 구성과 월세 안정성을 가장 먼저 살펴보십니다. 보유 건물의 재계약 조건이나 주변 시세가 궁금하시면 언제든 편히 전화 주시기 바랍니다.&quot;</pre></div>
+        <div class="specimen-tip">💡 위 카피 상자에서 어색한 구절을 마우스로 드래그하면 아래 <b>빨간펜 원문 칸</b>에 자동으로 채워집니다.</div>
+
+        <div class="verdict-bar" role="group" aria-label="④ 중개사의 이번 주 한마디 (단일 큰 글씨 인용 카드) 판정">
+          <button type="button" class="v-btn v-pass" data-verdict-btn="p2_field_note" data-verdict="PASS">👍 내 이름으로 바로 발송 가능</button>
+          <button type="button" class="v-btn v-edit" data-verdict-btn="p2_field_note" data-verdict="EDIT">✏️ 표현 다듬기 필요</button>
+          <button type="button" class="v-btn v-fail" data-verdict-btn="p2_field_note" data-verdict="FAIL">🚫 고객에게 못 보냄</button>
+        </div>
+
+        <div class="friction-drawer" id="drawer-p2_field_note" hidden>
+          <div class="drawer-label">어떤 점이 아쉬우셨나요? (해당하는 항목 모두 클릭)</div>
+          <div class="reason-grid"><button type="button" class="reason-chip" data-slot-reason="p2_field_note" data-reason-code="ai_stiff_tone">번역투·AI 티가 남</button><button type="button" class="reason-chip" data-slot-reason="p2_field_note" data-reason-code="jargon_barrier">독자에게 용어가 어려움</button><button type="button" class="reason-chip" data-slot-reason="p2_field_note" data-reason-code="weak_grounding">수치·근거가 추상적임</button><button type="button" class="reason-chip" data-slot-reason="p2_field_note" data-reason-code="too_salesy">영업·광고 느낌이 강함</button><button type="button" class="reason-chip" data-slot-reason="p2_field_note" data-reason-code="lacks_field_sense">실제 중개 현장감과 다름</button><button type="button" class="reason-chip" data-slot-reason="p2_field_note" data-reason-code="awkward_length">문장이 길거나 호흡이 끊김</button></div>
+        </div>
+
+        <div class="redpen-box">
+          <div class="redpen-header">
+            <span>🖊️ 빨간펜 핀포인트 구절 교정 (선택 사항 · 현업 말투로 1줄만 고쳐주세요)</span>
+          </div>
+          <div class="redpen-inputs">
+            <input type="text" class="rp-in" id="rp-orig-p2_field_note" maxlength="120" placeholder="어색한 원문 구절 (위 본문 드래그 시 자동 입력)">
+            <span class="rp-arrow" aria-hidden="true">→</span>
+            <input type="text" class="rp-in" id="rp-sugg-p2_field_note" maxlength="120" placeholder="현업에서 실제 쓰시는 자연스러운 표현">
+            <button type="button" class="rp-add-btn" data-rp-add="p2_field_note">+ 교정 추가</button>
+          </div>
+          <ul class="rp-list" id="rp-list-p2_field_note"></ul>
+        </div>
+      </article>
+
+      <article class="slot-card" id="slot-p2_deals" data-slot-card="p2_deals" data-pack-id="PACK-02" data-canonical-slot="deal_bridge">
+        <div class="slot-head">
+          <div>
+            <span class="slot-badge">deal_bridge</span>
+            <h3 class="slot-title">⑤ 간편판 추천 매물 브릿지 (우리말 전환)</h3>
+          </div>
+          <span class="slot-status" id="status-p2_deals">미검수</span>
+        </div>
+        <p class="slot-prompt">🔎 괄호 영문 표기 없이도 매물의 수익성과 안정성이 명확히 전달됩니까?</p>
+        <div class="copy-specimen" data-specimen="p2_deals"><pre>[추천 매물] 역삼역 도보 4분 코너 근생 (강남구 역삼동 · 68억)
+   └ 선별 거래 장세에서 세전 순임대수입 기준 연 임대수익률 4.35%와 임차 구성을 함께 확인해 볼 역삼역 도보 4분 근린생활시설입니다.</pre></div>
+        <div class="specimen-tip">💡 위 카피 상자에서 어색한 구절을 마우스로 드래그하면 아래 <b>빨간펜 원문 칸</b>에 자동으로 채워집니다.</div>
+
+        <div class="verdict-bar" role="group" aria-label="⑤ 간편판 추천 매물 브릿지 (우리말 전환) 판정">
+          <button type="button" class="v-btn v-pass" data-verdict-btn="p2_deals" data-verdict="PASS">👍 내 이름으로 바로 발송 가능</button>
+          <button type="button" class="v-btn v-edit" data-verdict-btn="p2_deals" data-verdict="EDIT">✏️ 표현 다듬기 필요</button>
+          <button type="button" class="v-btn v-fail" data-verdict-btn="p2_deals" data-verdict="FAIL">🚫 고객에게 못 보냄</button>
+        </div>
+
+        <div class="friction-drawer" id="drawer-p2_deals" hidden>
+          <div class="drawer-label">어떤 점이 아쉬우셨나요? (해당하는 항목 모두 클릭)</div>
+          <div class="reason-grid"><button type="button" class="reason-chip" data-slot-reason="p2_deals" data-reason-code="ai_stiff_tone">번역투·AI 티가 남</button><button type="button" class="reason-chip" data-slot-reason="p2_deals" data-reason-code="jargon_barrier">독자에게 용어가 어려움</button><button type="button" class="reason-chip" data-slot-reason="p2_deals" data-reason-code="weak_grounding">수치·근거가 추상적임</button><button type="button" class="reason-chip" data-slot-reason="p2_deals" data-reason-code="too_salesy">영업·광고 느낌이 강함</button><button type="button" class="reason-chip" data-slot-reason="p2_deals" data-reason-code="lacks_field_sense">실제 중개 현장감과 다름</button><button type="button" class="reason-chip" data-slot-reason="p2_deals" data-reason-code="awkward_length">문장이 길거나 호흡이 끊김</button></div>
+        </div>
+
+        <div class="redpen-box">
+          <div class="redpen-header">
+            <span>🖊️ 빨간펜 핀포인트 구절 교정 (선택 사항 · 현업 말투로 1줄만 고쳐주세요)</span>
+          </div>
+          <div class="redpen-inputs">
+            <input type="text" class="rp-in" id="rp-orig-p2_deals" maxlength="120" placeholder="어색한 원문 구절 (위 본문 드래그 시 자동 입력)">
+            <span class="rp-arrow" aria-hidden="true">→</span>
+            <input type="text" class="rp-in" id="rp-sugg-p2_deals" maxlength="120" placeholder="현업에서 실제 쓰시는 자연스러운 표현">
+            <button type="button" class="rp-add-btn" data-rp-add="p2_deals">+ 교정 추가</button>
+          </div>
+          <ul class="rp-list" id="rp-list-p2_deals"></ul>
+        </div>
+      </article>
+    </section>
+
+    <section class="chapter" id="PACK-03">
+      <div class="pack-header">
+        <div class="pack-meta">월간 정기호 (monthly · standard) · 선별 매수 · 데이터·지표 근거 중심</div>
+        <h2>팩 3 · 월간 권역 통계 리포트 (법인 대표 · VIP 자산가용)</h2>
+        <p class="pack-sub">국토부·한국은행 통계 차트 2선 해설 및 데이터 기반 브리핑 검수</p>
+        <div class="focus-callout">
+          <b>🎯 대상 독자:</b> 사옥 매입 검토 법인 대표 및 100억대 이상 빌딩 보유자<br>
+          <b>🧭 중점 검수 포인트:</b> 월간 통계 차트 2선의 해설 문장이 제목 동어반복 없이 실제 투자 의사결정에 도움을 주는지 확인해 주세요.
+        </div>
+      </div>
+      
+      <article class="slot-card" id="slot-p3_headline" data-slot-card="p3_headline" data-pack-id="PACK-03" data-canonical-slot="headline">
+        <div class="slot-head">
+          <div>
+            <span class="slot-badge">headline</span>
+            <h3 class="slot-title">① 월간호 커버 헤드라인</h3>
+          </div>
+          <span class="slot-status" id="status-p3_headline">미검수</span>
+        </div>
+        <p class="slot-prompt">🔎 주간 소식지와 구별되는 월간 자산관리 리포트다운 무게감이 있습니까?</p>
+        <div class="copy-specimen" data-specimen="p3_headline"><pre>[제목] 12월 강남·서초 상업용 빌딩 월간 실거래 및 공실·금리 분석 리포트
+[부제] 연말 법인 사옥 매수세 유입 구간과 권역별 임대수익률 스프레드 점검</pre></div>
+        <div class="specimen-tip">💡 위 카피 상자에서 어색한 구절을 마우스로 드래그하면 아래 <b>빨간펜 원문 칸</b>에 자동으로 채워집니다.</div>
+
+        <div class="verdict-bar" role="group" aria-label="① 월간호 커버 헤드라인 판정">
+          <button type="button" class="v-btn v-pass" data-verdict-btn="p3_headline" data-verdict="PASS">👍 내 이름으로 바로 발송 가능</button>
+          <button type="button" class="v-btn v-edit" data-verdict-btn="p3_headline" data-verdict="EDIT">✏️ 표현 다듬기 필요</button>
+          <button type="button" class="v-btn v-fail" data-verdict-btn="p3_headline" data-verdict="FAIL">🚫 고객에게 못 보냄</button>
+        </div>
+
+        <div class="friction-drawer" id="drawer-p3_headline" hidden>
+          <div class="drawer-label">어떤 점이 아쉬우셨나요? (해당하는 항목 모두 클릭)</div>
+          <div class="reason-grid"><button type="button" class="reason-chip" data-slot-reason="p3_headline" data-reason-code="ai_stiff_tone">번역투·AI 티가 남</button><button type="button" class="reason-chip" data-slot-reason="p3_headline" data-reason-code="jargon_barrier">독자에게 용어가 어려움</button><button type="button" class="reason-chip" data-slot-reason="p3_headline" data-reason-code="weak_grounding">수치·근거가 추상적임</button><button type="button" class="reason-chip" data-slot-reason="p3_headline" data-reason-code="too_salesy">영업·광고 느낌이 강함</button><button type="button" class="reason-chip" data-slot-reason="p3_headline" data-reason-code="lacks_field_sense">실제 중개 현장감과 다름</button><button type="button" class="reason-chip" data-slot-reason="p3_headline" data-reason-code="awkward_length">문장이 길거나 호흡이 끊김</button></div>
+        </div>
+
+        <div class="redpen-box">
+          <div class="redpen-header">
+            <span>🖊️ 빨간펜 핀포인트 구절 교정 (선택 사항 · 현업 말투로 1줄만 고쳐주세요)</span>
+          </div>
+          <div class="redpen-inputs">
+            <input type="text" class="rp-in" id="rp-orig-p3_headline" maxlength="120" placeholder="어색한 원문 구절 (위 본문 드래그 시 자동 입력)">
+            <span class="rp-arrow" aria-hidden="true">→</span>
+            <input type="text" class="rp-in" id="rp-sugg-p3_headline" maxlength="120" placeholder="현업에서 실제 쓰시는 자연스러운 표현">
+            <button type="button" class="rp-add-btn" data-rp-add="p3_headline">+ 교정 추가</button>
+          </div>
+          <ul class="rp-list" id="rp-list-p3_headline"></ul>
+        </div>
+      </article>
+
+      <article class="slot-card" id="slot-p3_charts" data-slot-card="p3_charts" data-pack-id="PACK-03" data-canonical-slot="chart_note">
+        <div class="slot-head">
+          <div>
+            <span class="slot-badge">chart_note</span>
+            <h3 class="slot-title">② 월간 핵심 통계 차트 2선 &amp; 중개사 해석 노트</h3>
+          </div>
+          <span class="slot-status" id="status-p3_charts">미검수</span>
+        </div>
+        <p class="slot-prompt">🔎 차트 수치 요약과 중개사 1줄 해석(시사점)이 전문가 리포트 수준입니까?</p>
+        <div class="copy-specimen" data-specimen="p3_charts"><pre>[통계 차트 01] 강남·서초 매수·신축 검토용 표준 건축단가 및 조달 기준 (담보대출 평균 · 권장 LTV: 연 5.2% · LTV 60% · 취득세 등 부대비용 약 5.8%)
+   └ [해석 노트] 전월 대비 강남권 중소형 빌딩 실거래 단가가 하방 경직성을 보이며 역세권 코너 자산 위주로 선별 체결이 이어집니다.
+   └ [매수자 시사점] 사옥 리모델링이나 신축 검토 시 대출 한도(LTV)와 철근콘크리트 표준 건축단가를 합산해 총 취득원가를 보수적으로 점검하세요.
+[통계 차트 02] 강남·서초 조달금리 기준 참고치 vs 기대 임대수익률 (강남·서초 대출금리 · 기대수익률: 금리 5.20% · 수익률 3.7% · 이자 부담이 수익률보다 1.50%p 높음)
+   └ [해석 노트] 기준금리 동결 이후 담보대출 금리 상단이 진정되면서 순영업소득(NOI) 방어력이 검증된 자산의 매수 검토가 늘고 있습니다.
+   └ [매수자 시사점] 강남·서초 기대 임대수익률(연 3.7%)이 은행 대출금리(연 5.20%)보다 연 1.50% 낮아, 현금 비중을 60% 이상 두고 접근해야 매달 이자 역전 부담을 피할 수 있습니다.</pre></div>
+        <div class="specimen-tip">💡 위 카피 상자에서 어색한 구절을 마우스로 드래그하면 아래 <b>빨간펜 원문 칸</b>에 자동으로 채워집니다.</div>
+
+        <div class="verdict-bar" role="group" aria-label="② 월간 핵심 통계 차트 2선 &amp; 중개사 해석 노트 판정">
+          <button type="button" class="v-btn v-pass" data-verdict-btn="p3_charts" data-verdict="PASS">👍 내 이름으로 바로 발송 가능</button>
+          <button type="button" class="v-btn v-edit" data-verdict-btn="p3_charts" data-verdict="EDIT">✏️ 표현 다듬기 필요</button>
+          <button type="button" class="v-btn v-fail" data-verdict-btn="p3_charts" data-verdict="FAIL">🚫 고객에게 못 보냄</button>
+        </div>
+
+        <div class="friction-drawer" id="drawer-p3_charts" hidden>
+          <div class="drawer-label">어떤 점이 아쉬우셨나요? (해당하는 항목 모두 클릭)</div>
+          <div class="reason-grid"><button type="button" class="reason-chip" data-slot-reason="p3_charts" data-reason-code="ai_stiff_tone">번역투·AI 티가 남</button><button type="button" class="reason-chip" data-slot-reason="p3_charts" data-reason-code="jargon_barrier">독자에게 용어가 어려움</button><button type="button" class="reason-chip" data-slot-reason="p3_charts" data-reason-code="weak_grounding">수치·근거가 추상적임</button><button type="button" class="reason-chip" data-slot-reason="p3_charts" data-reason-code="too_salesy">영업·광고 느낌이 강함</button><button type="button" class="reason-chip" data-slot-reason="p3_charts" data-reason-code="lacks_field_sense">실제 중개 현장감과 다름</button><button type="button" class="reason-chip" data-slot-reason="p3_charts" data-reason-code="awkward_length">문장이 길거나 호흡이 끊김</button></div>
+        </div>
+
+        <div class="redpen-box">
+          <div class="redpen-header">
+            <span>🖊️ 빨간펜 핀포인트 구절 교정 (선택 사항 · 현업 말투로 1줄만 고쳐주세요)</span>
+          </div>
+          <div class="redpen-inputs">
+            <input type="text" class="rp-in" id="rp-orig-p3_charts" maxlength="120" placeholder="어색한 원문 구절 (위 본문 드래그 시 자동 입력)">
+            <span class="rp-arrow" aria-hidden="true">→</span>
+            <input type="text" class="rp-in" id="rp-sugg-p3_charts" maxlength="120" placeholder="현업에서 실제 쓰시는 자연스러운 표현">
+            <button type="button" class="rp-add-btn" data-rp-add="p3_charts">+ 교정 추가</button>
+          </div>
+          <ul class="rp-list" id="rp-list-p3_charts"></ul>
+        </div>
+      </article>
+
+      <article class="slot-card" id="slot-p3_briefing" data-slot-card="p3_briefing" data-pack-id="PACK-03" data-canonical-slot="briefing">
+        <div class="slot-head">
+          <div>
+            <span class="slot-badge">briefing</span>
+            <h3 class="slot-title">③ 월간 종합 3줄 브리핑</h3>
+          </div>
+          <span class="slot-status" id="status-p3_briefing">미검수</span>
+        </div>
+        <p class="slot-prompt">🔎 한 달간의 거래량·공실·금리 흐름을 압축한 요약으로 손색이 없습니까?</p>
+        <div class="copy-specimen" data-specimen="p3_briefing"><pre>• 11~12월 강남·서초 권역은 급매 소진 이후 우량 사옥·메디컬 빌딩 중심의 선별 거래 장세가 정착되었습니다.
+• 한국은행 기준금리 동결 속에 순영업소득(NOI) 기준 연 임대수익률(Cap Rate) 4.0~4.5% 구간 자산이 거래의 중심축을 이룹니다.
+• 연초 매수·매각을 계획하신다면 최근 3개월 인근 실거래 단가와 감정평가 예상액을 미리 대조해 두시기 바랍니다.</pre></div>
+        <div class="specimen-tip">💡 위 카피 상자에서 어색한 구절을 마우스로 드래그하면 아래 <b>빨간펜 원문 칸</b>에 자동으로 채워집니다.</div>
+
+        <div class="verdict-bar" role="group" aria-label="③ 월간 종합 3줄 브리핑 판정">
+          <button type="button" class="v-btn v-pass" data-verdict-btn="p3_briefing" data-verdict="PASS">👍 내 이름으로 바로 발송 가능</button>
+          <button type="button" class="v-btn v-edit" data-verdict-btn="p3_briefing" data-verdict="EDIT">✏️ 표현 다듬기 필요</button>
+          <button type="button" class="v-btn v-fail" data-verdict-btn="p3_briefing" data-verdict="FAIL">🚫 고객에게 못 보냄</button>
+        </div>
+
+        <div class="friction-drawer" id="drawer-p3_briefing" hidden>
+          <div class="drawer-label">어떤 점이 아쉬우셨나요? (해당하는 항목 모두 클릭)</div>
+          <div class="reason-grid"><button type="button" class="reason-chip" data-slot-reason="p3_briefing" data-reason-code="ai_stiff_tone">번역투·AI 티가 남</button><button type="button" class="reason-chip" data-slot-reason="p3_briefing" data-reason-code="jargon_barrier">독자에게 용어가 어려움</button><button type="button" class="reason-chip" data-slot-reason="p3_briefing" data-reason-code="weak_grounding">수치·근거가 추상적임</button><button type="button" class="reason-chip" data-slot-reason="p3_briefing" data-reason-code="too_salesy">영업·광고 느낌이 강함</button><button type="button" class="reason-chip" data-slot-reason="p3_briefing" data-reason-code="lacks_field_sense">실제 중개 현장감과 다름</button><button type="button" class="reason-chip" data-slot-reason="p3_briefing" data-reason-code="awkward_length">문장이 길거나 호흡이 끊김</button></div>
+        </div>
+
+        <div class="redpen-box">
+          <div class="redpen-header">
+            <span>🖊️ 빨간펜 핀포인트 구절 교정 (선택 사항 · 현업 말투로 1줄만 고쳐주세요)</span>
+          </div>
+          <div class="redpen-inputs">
+            <input type="text" class="rp-in" id="rp-orig-p3_briefing" maxlength="120" placeholder="어색한 원문 구절 (위 본문 드래그 시 자동 입력)">
+            <span class="rp-arrow" aria-hidden="true">→</span>
+            <input type="text" class="rp-in" id="rp-sugg-p3_briefing" maxlength="120" placeholder="현업에서 실제 쓰시는 자연스러운 표현">
+            <button type="button" class="rp-add-btn" data-rp-add="p3_briefing">+ 교정 추가</button>
+          </div>
+          <ul class="rp-list" id="rp-list-p3_briefing"></ul>
+        </div>
+      </article>
+    </section>
+
+    <section class="chapter" id="PACK-04">
+      <div class="pack-header">
+        <div class="pack-meta">동일 주간 입력 3종 변주 · 긍정(수익률형) vs 중립(차분한 자문) vs 보수(현장 방어형)</div>
+        <h2>팩 4 · 기조·문체 3종 반사실 대조 (긍정 vs 중립 vs 보수)</h2>
+        <p class="pack-sub">똑같은 뉴스·매물을 넣었을 때 중개사가 선택한 시각에 따라 카피가 제대로 갈리는지 대조</p>
+        <div class="focus-callout">
+          <b>🎯 대상 독자:</b> 중개사 설정(기조 3단계 × 문체 프리셋) 변별력 검증<br>
+          <b>🧭 중점 검수 포인트:</b> 단순 어미만 바꾼 것이 아니라, 긍정·중립·보수 각각의 투자 관점과 매물 추천 논리가 분명히 구별되는지 평가해 주세요.
+        </div>
+      </div>
+      
+      <article class="slot-card" id="slot-p4_headlines" data-slot-card="p4_headlines" data-pack-id="PACK-04" data-canonical-slot="headline">
+        <div class="slot-head">
+          <div>
+            <span class="slot-badge">headline</span>
+            <h3 class="slot-title">① 동일 뉴스 풀 → 기조별 헤드라인 3종 대조</h3>
+          </div>
+          <span class="slot-status" id="status-p4_headlines">미검수</span>
+        </div>
+        <p class="slot-prompt">🔎 내가 이번 주 시장을 보는 시각(활기/선별/관망)을 골랐을 때 각각의 제목이 내 의도를 대변합니까?</p>
+        <div class="copy-specimen" data-specimen="p4_headlines"><pre>[긍정 · 적극 매수] 이번 주 강남·성수 역세권 빌딩 실수요 유입과 대수선 가치 제고 기회
+[중립 · 선별 매수] 이번 주 강남·성수 중소형 빌딩 입지별 옥석 가리기와 대출 한도 점검
+[보수 · 신중 관망] 이번 주 이면 상권 공실 경계와 보수적 현금흐름 방어 기준 점검</pre></div>
+        <div class="specimen-tip">💡 위 카피 상자에서 어색한 구절을 마우스로 드래그하면 아래 <b>빨간펜 원문 칸</b>에 자동으로 채워집니다.</div>
+
+        <div class="verdict-bar" role="group" aria-label="① 동일 뉴스 풀 → 기조별 헤드라인 3종 대조 판정">
+          <button type="button" class="v-btn v-pass" data-verdict-btn="p4_headlines" data-verdict="PASS">👍 내 이름으로 바로 발송 가능</button>
+          <button type="button" class="v-btn v-edit" data-verdict-btn="p4_headlines" data-verdict="EDIT">✏️ 표현 다듬기 필요</button>
+          <button type="button" class="v-btn v-fail" data-verdict-btn="p4_headlines" data-verdict="FAIL">🚫 고객에게 못 보냄</button>
+        </div>
+
+        <div class="friction-drawer" id="drawer-p4_headlines" hidden>
+          <div class="drawer-label">어떤 점이 아쉬우셨나요? (해당하는 항목 모두 클릭)</div>
+          <div class="reason-grid"><button type="button" class="reason-chip" data-slot-reason="p4_headlines" data-reason-code="ai_stiff_tone">번역투·AI 티가 남</button><button type="button" class="reason-chip" data-slot-reason="p4_headlines" data-reason-code="jargon_barrier">독자에게 용어가 어려움</button><button type="button" class="reason-chip" data-slot-reason="p4_headlines" data-reason-code="weak_grounding">수치·근거가 추상적임</button><button type="button" class="reason-chip" data-slot-reason="p4_headlines" data-reason-code="too_salesy">영업·광고 느낌이 강함</button><button type="button" class="reason-chip" data-slot-reason="p4_headlines" data-reason-code="lacks_field_sense">실제 중개 현장감과 다름</button><button type="button" class="reason-chip" data-slot-reason="p4_headlines" data-reason-code="awkward_length">문장이 길거나 호흡이 끊김</button></div>
+        </div>
+
+        <div class="redpen-box">
+          <div class="redpen-header">
+            <span>🖊️ 빨간펜 핀포인트 구절 교정 (선택 사항 · 현업 말투로 1줄만 고쳐주세요)</span>
+          </div>
+          <div class="redpen-inputs">
+            <input type="text" class="rp-in" id="rp-orig-p4_headlines" maxlength="120" placeholder="어색한 원문 구절 (위 본문 드래그 시 자동 입력)">
+            <span class="rp-arrow" aria-hidden="true">→</span>
+            <input type="text" class="rp-in" id="rp-sugg-p4_headlines" maxlength="120" placeholder="현업에서 실제 쓰시는 자연스러운 표현">
+            <button type="button" class="rp-add-btn" data-rp-add="p4_headlines">+ 교정 추가</button>
+          </div>
+          <ul class="rp-list" id="rp-list-p4_headlines"></ul>
+        </div>
+      </article>
+
+      <article class="slot-card" id="slot-p4_deal_bridges" data-slot-card="p4_deal_bridges" data-pack-id="PACK-04" data-canonical-slot="deal_bridge">
+        <div class="slot-head">
+          <div>
+            <span class="slot-badge">deal_bridge</span>
+            <h3 class="slot-title">② 동일 매물(역삼역 68억 근생) → 기조별 브릿지 코멘트 3종 대조</h3>
+          </div>
+          <span class="slot-status" id="status-p4_deal_bridges">미검수</span>
+        </div>
+        <p class="slot-prompt">🔎 같은 매물이라도 호수의 시장 기조에 맞춰 추천 근거가 설득력 있게 달라집니까?</p>
+        <div class="copy-specimen" data-specimen="p4_deal_bridges"><pre>[긍정 기조 브릿지] 수요 회복 기조 속에서 순영업소득(NOI) 기준 연 임대수익률(Cap Rate) 4.35%와 임대 재구성 여력을 함께 점검해 볼 역삼역 도보 4분 근린생활시설입니다.
+[중립 기조 브릿지] 선별 거래 장세에서 순영업소득(NOI) 기준 연 임대수익률(Cap Rate) 4.35%와 임차 구성을 함께 확인해 볼 역삼역 도보 4분 근린생활시설입니다.
+[보수 기조 브릿지] 보수적 시장 국면에서 순영업소득(NOI) 기준 연 임대수익률(Cap Rate) 4.35% 기반의 현금흐름 방어력을 우선 확인해 볼 역삼역 도보 4분 근린생활시설입니다.</pre></div>
+        <div class="specimen-tip">💡 위 카피 상자에서 어색한 구절을 마우스로 드래그하면 아래 <b>빨간펜 원문 칸</b>에 자동으로 채워집니다.</div>
+
+        <div class="verdict-bar" role="group" aria-label="② 동일 매물(역삼역 68억 근생) → 기조별 브릿지 코멘트 3종 대조 판정">
+          <button type="button" class="v-btn v-pass" data-verdict-btn="p4_deal_bridges" data-verdict="PASS">👍 내 이름으로 바로 발송 가능</button>
+          <button type="button" class="v-btn v-edit" data-verdict-btn="p4_deal_bridges" data-verdict="EDIT">✏️ 표현 다듬기 필요</button>
+          <button type="button" class="v-btn v-fail" data-verdict-btn="p4_deal_bridges" data-verdict="FAIL">🚫 고객에게 못 보냄</button>
+        </div>
+
+        <div class="friction-drawer" id="drawer-p4_deal_bridges" hidden>
+          <div class="drawer-label">어떤 점이 아쉬우셨나요? (해당하는 항목 모두 클릭)</div>
+          <div class="reason-grid"><button type="button" class="reason-chip" data-slot-reason="p4_deal_bridges" data-reason-code="ai_stiff_tone">번역투·AI 티가 남</button><button type="button" class="reason-chip" data-slot-reason="p4_deal_bridges" data-reason-code="jargon_barrier">독자에게 용어가 어려움</button><button type="button" class="reason-chip" data-slot-reason="p4_deal_bridges" data-reason-code="weak_grounding">수치·근거가 추상적임</button><button type="button" class="reason-chip" data-slot-reason="p4_deal_bridges" data-reason-code="too_salesy">영업·광고 느낌이 강함</button><button type="button" class="reason-chip" data-slot-reason="p4_deal_bridges" data-reason-code="lacks_field_sense">실제 중개 현장감과 다름</button><button type="button" class="reason-chip" data-slot-reason="p4_deal_bridges" data-reason-code="awkward_length">문장이 길거나 호흡이 끊김</button></div>
+        </div>
+
+        <div class="redpen-box">
+          <div class="redpen-header">
+            <span>🖊️ 빨간펜 핀포인트 구절 교정 (선택 사항 · 현업 말투로 1줄만 고쳐주세요)</span>
+          </div>
+          <div class="redpen-inputs">
+            <input type="text" class="rp-in" id="rp-orig-p4_deal_bridges" maxlength="120" placeholder="어색한 원문 구절 (위 본문 드래그 시 자동 입력)">
+            <span class="rp-arrow" aria-hidden="true">→</span>
+            <input type="text" class="rp-in" id="rp-sugg-p4_deal_bridges" maxlength="120" placeholder="현업에서 실제 쓰시는 자연스러운 표현">
+            <button type="button" class="rp-add-btn" data-rp-add="p4_deal_bridges">+ 교정 추가</button>
+          </div>
+          <ul class="rp-list" id="rp-list-p4_deal_bridges"></ul>
+        </div>
+      </article>
+    </section>
+
+    <section class="chapter" id="PACK-05">
+      <div class="pack-header">
+        <div class="pack-meta">매물 유형별 특수 브릿지 검증 · 과장·확정수익 금칙어 0건 + 매물별 대안 가치 소구</div>
+        <h2>팩 5 · 까다로운 매물 브릿지 경계 사례 3종 (Stress Pack)</h2>
+        <p class="pack-sub">저수익률 사옥 · 공실/노후 밸류업 · 임대료 비공개 블라인드 매물 카피 검수</p>
+        <div class="focus-callout">
+          <b>🎯 대상 독자:</b> 약점·정보 제한이 있는 실제 현장 매물을 과장 없이 매력화해야 하는 중개인<br>
+          <b>🧭 중점 검수 포인트:</b> 수익률이 낮거나 공실·비공개 매물일 때 고객에게 민망하지 않으면서도 상담 문의를 끌어낼 수 있는 문장인지 봐주세요.
+        </div>
+      </div>
+      
+      <article class="slot-card" id="slot-p5_low_yield_hq" data-slot-card="p5_low_yield_hq" data-pack-id="PACK-05" data-canonical-slot="deal_bridge">
+        <div class="slot-head">
+          <div>
+            <span class="slot-badge">deal_bridge</span>
+            <h3 class="slot-title">① [경계 사례 A] 표면 수익률 2.3% 초역세권 사옥용 빌딩 (수익률 약점 보완)</h3>
+          </div>
+          <span class="slot-status" id="status-p5_low_yield_hq">미검수</span>
+        </div>
+        <p class="slot-prompt">🔎 낮은 수익률 숫자를 억지로 포장하지 않고 사옥 실사용·입지 희소성으로 설득력 있게 풀었습니까?</p>
+        <div class="copy-specimen" data-specimen="p5_low_yield_hq"><pre>[매물 조건] 논현역 도보 3분 · 매매가 95억 · 현재 보증금 차감 수익률 2.3% · 전 층 명도 협의 가능
+[생성 브릿지] 당장 임대수익률 숫자보다 강남대로 이면 초역세권 사옥 입지와 전 층 즉시 입주(명도 협의) 가치를 우선 검토하시는 법인 실수요께 적합한 자산입니다.</pre></div>
+        <div class="specimen-tip">💡 위 카피 상자에서 어색한 구절을 마우스로 드래그하면 아래 <b>빨간펜 원문 칸</b>에 자동으로 채워집니다.</div>
+
+        <div class="verdict-bar" role="group" aria-label="① [경계 사례 A] 표면 수익률 2.3% 초역세권 사옥용 빌딩 (수익률 약점 보완) 판정">
+          <button type="button" class="v-btn v-pass" data-verdict-btn="p5_low_yield_hq" data-verdict="PASS">👍 내 이름으로 바로 발송 가능</button>
+          <button type="button" class="v-btn v-edit" data-verdict-btn="p5_low_yield_hq" data-verdict="EDIT">✏️ 표현 다듬기 필요</button>
+          <button type="button" class="v-btn v-fail" data-verdict-btn="p5_low_yield_hq" data-verdict="FAIL">🚫 고객에게 못 보냄</button>
+        </div>
+
+        <div class="friction-drawer" id="drawer-p5_low_yield_hq" hidden>
+          <div class="drawer-label">어떤 점이 아쉬우셨나요? (해당하는 항목 모두 클릭)</div>
+          <div class="reason-grid"><button type="button" class="reason-chip" data-slot-reason="p5_low_yield_hq" data-reason-code="ai_stiff_tone">번역투·AI 티가 남</button><button type="button" class="reason-chip" data-slot-reason="p5_low_yield_hq" data-reason-code="jargon_barrier">독자에게 용어가 어려움</button><button type="button" class="reason-chip" data-slot-reason="p5_low_yield_hq" data-reason-code="weak_grounding">수치·근거가 추상적임</button><button type="button" class="reason-chip" data-slot-reason="p5_low_yield_hq" data-reason-code="too_salesy">영업·광고 느낌이 강함</button><button type="button" class="reason-chip" data-slot-reason="p5_low_yield_hq" data-reason-code="lacks_field_sense">실제 중개 현장감과 다름</button><button type="button" class="reason-chip" data-slot-reason="p5_low_yield_hq" data-reason-code="awkward_length">문장이 길거나 호흡이 끊김</button></div>
+        </div>
+
+        <div class="redpen-box">
+          <div class="redpen-header">
+            <span>🖊️ 빨간펜 핀포인트 구절 교정 (선택 사항 · 현업 말투로 1줄만 고쳐주세요)</span>
+          </div>
+          <div class="redpen-inputs">
+            <input type="text" class="rp-in" id="rp-orig-p5_low_yield_hq" maxlength="120" placeholder="어색한 원문 구절 (위 본문 드래그 시 자동 입력)">
+            <span class="rp-arrow" aria-hidden="true">→</span>
+            <input type="text" class="rp-in" id="rp-sugg-p5_low_yield_hq" maxlength="120" placeholder="현업에서 실제 쓰시는 자연스러운 표현">
+            <button type="button" class="rp-add-btn" data-rp-add="p5_low_yield_hq">+ 교정 추가</button>
+          </div>
+          <ul class="rp-list" id="rp-list-p5_low_yield_hq"></ul>
+        </div>
+      </article>
+
+      <article class="slot-card" id="slot-p5_vacancy_valueadd" data-slot-card="p5_vacancy_valueadd" data-pack-id="PACK-05" data-canonical-slot="deal_bridge">
+        <div class="slot-head">
+          <div>
+            <span class="slot-badge">deal_bridge</span>
+            <h3 class="slot-title">② [경계 사례 B] 준공 32년 · 2개 층 공실 노후 근생 (리모델링·밸류업 관점)</h3>
+          </div>
+          <span class="slot-status" id="status-p5_vacancy_valueadd">미검수</span>
+        </div>
+        <p class="slot-prompt">🔎 노후·공실 상태를 숨기지 않으면서도 대수선·임차 재구성 기회로 정직하게 연결했습니까?</p>
+        <div class="copy-specimen" data-specimen="p5_vacancy_valueadd"><pre>[매물 조건] 합정역 도보 5분 · 매매가 46억 · 준공 1994년 · 지상 2~3층 공실
+[생성 브릿지] 기존 2~3층이 비어 있어 명도 부담 없이 외관·출입구 시설 보수비(CapEx)만 집중 투입해 우량 사옥·메디컬 임차로 재구성하기 좋은 합정역 역세권 근생입니다.</pre></div>
+        <div class="specimen-tip">💡 위 카피 상자에서 어색한 구절을 마우스로 드래그하면 아래 <b>빨간펜 원문 칸</b>에 자동으로 채워집니다.</div>
+
+        <div class="verdict-bar" role="group" aria-label="② [경계 사례 B] 준공 32년 · 2개 층 공실 노후 근생 (리모델링·밸류업 관점) 판정">
+          <button type="button" class="v-btn v-pass" data-verdict-btn="p5_vacancy_valueadd" data-verdict="PASS">👍 내 이름으로 바로 발송 가능</button>
+          <button type="button" class="v-btn v-edit" data-verdict-btn="p5_vacancy_valueadd" data-verdict="EDIT">✏️ 표현 다듬기 필요</button>
+          <button type="button" class="v-btn v-fail" data-verdict-btn="p5_vacancy_valueadd" data-verdict="FAIL">🚫 고객에게 못 보냄</button>
+        </div>
+
+        <div class="friction-drawer" id="drawer-p5_vacancy_valueadd" hidden>
+          <div class="drawer-label">어떤 점이 아쉬우셨나요? (해당하는 항목 모두 클릭)</div>
+          <div class="reason-grid"><button type="button" class="reason-chip" data-slot-reason="p5_vacancy_valueadd" data-reason-code="ai_stiff_tone">번역투·AI 티가 남</button><button type="button" class="reason-chip" data-slot-reason="p5_vacancy_valueadd" data-reason-code="jargon_barrier">독자에게 용어가 어려움</button><button type="button" class="reason-chip" data-slot-reason="p5_vacancy_valueadd" data-reason-code="weak_grounding">수치·근거가 추상적임</button><button type="button" class="reason-chip" data-slot-reason="p5_vacancy_valueadd" data-reason-code="too_salesy">영업·광고 느낌이 강함</button><button type="button" class="reason-chip" data-slot-reason="p5_vacancy_valueadd" data-reason-code="lacks_field_sense">실제 중개 현장감과 다름</button><button type="button" class="reason-chip" data-slot-reason="p5_vacancy_valueadd" data-reason-code="awkward_length">문장이 길거나 호흡이 끊김</button></div>
+        </div>
+
+        <div class="redpen-box">
+          <div class="redpen-header">
+            <span>🖊️ 빨간펜 핀포인트 구절 교정 (선택 사항 · 현업 말투로 1줄만 고쳐주세요)</span>
+          </div>
+          <div class="redpen-inputs">
+            <input type="text" class="rp-in" id="rp-orig-p5_vacancy_valueadd" maxlength="120" placeholder="어색한 원문 구절 (위 본문 드래그 시 자동 입력)">
+            <span class="rp-arrow" aria-hidden="true">→</span>
+            <input type="text" class="rp-in" id="rp-sugg-p5_vacancy_valueadd" maxlength="120" placeholder="현업에서 실제 쓰시는 자연스러운 표현">
+            <button type="button" class="rp-add-btn" data-rp-add="p5_vacancy_valueadd">+ 교정 추가</button>
+          </div>
+          <ul class="rp-list" id="rp-list-p5_vacancy_valueadd"></ul>
+        </div>
+      </article>
+
+      <article class="slot-card" id="slot-p5_blind_no_rent" data-slot-card="p5_blind_no_rent" data-pack-id="PACK-05" data-canonical-slot="deal_bridge">
+        <div class="slot-head">
+          <div>
+            <span class="slot-badge">deal_bridge</span>
+            <h3 class="slot-title">③ [경계 사례 C] 소유주 요청 임대료 비공개 · 블라인드 매물 (데이터 공백 대응)</h3>
+          </div>
+          <span class="slot-status" id="status-p5_blind_no_rent">미검수</span>
+        </div>
+        <p class="slot-prompt">🔎 임대료·수익률 데이터가 비어 있을 때도 빈약해 보이지 않고 전문적인 상담 유도가 됩니까?</p>
+        <div class="copy-specimen" data-specimen="p5_blind_no_rent"><pre>[매물 조건] 성수역 도보 6분 · 준공업지역 · 매매가 75억 · 임대 내역 비공개(상담 시 공개)
+[생성 브릿지] 실수요·임대 겸용 관점에서 준공업지역 입지와 현장 임차 구성을 비교 점검해 볼 성수역 도보 6분 사옥형 꼬마빌딩입니다.</pre></div>
+        <div class="specimen-tip">💡 위 카피 상자에서 어색한 구절을 마우스로 드래그하면 아래 <b>빨간펜 원문 칸</b>에 자동으로 채워집니다.</div>
+
+        <div class="verdict-bar" role="group" aria-label="③ [경계 사례 C] 소유주 요청 임대료 비공개 · 블라인드 매물 (데이터 공백 대응) 판정">
+          <button type="button" class="v-btn v-pass" data-verdict-btn="p5_blind_no_rent" data-verdict="PASS">👍 내 이름으로 바로 발송 가능</button>
+          <button type="button" class="v-btn v-edit" data-verdict-btn="p5_blind_no_rent" data-verdict="EDIT">✏️ 표현 다듬기 필요</button>
+          <button type="button" class="v-btn v-fail" data-verdict-btn="p5_blind_no_rent" data-verdict="FAIL">🚫 고객에게 못 보냄</button>
+        </div>
+
+        <div class="friction-drawer" id="drawer-p5_blind_no_rent" hidden>
+          <div class="drawer-label">어떤 점이 아쉬우셨나요? (해당하는 항목 모두 클릭)</div>
+          <div class="reason-grid"><button type="button" class="reason-chip" data-slot-reason="p5_blind_no_rent" data-reason-code="ai_stiff_tone">번역투·AI 티가 남</button><button type="button" class="reason-chip" data-slot-reason="p5_blind_no_rent" data-reason-code="jargon_barrier">독자에게 용어가 어려움</button><button type="button" class="reason-chip" data-slot-reason="p5_blind_no_rent" data-reason-code="weak_grounding">수치·근거가 추상적임</button><button type="button" class="reason-chip" data-slot-reason="p5_blind_no_rent" data-reason-code="too_salesy">영업·광고 느낌이 강함</button><button type="button" class="reason-chip" data-slot-reason="p5_blind_no_rent" data-reason-code="lacks_field_sense">실제 중개 현장감과 다름</button><button type="button" class="reason-chip" data-slot-reason="p5_blind_no_rent" data-reason-code="awkward_length">문장이 길거나 호흡이 끊김</button></div>
+        </div>
+
+        <div class="redpen-box">
+          <div class="redpen-header">
+            <span>🖊️ 빨간펜 핀포인트 구절 교정 (선택 사항 · 현업 말투로 1줄만 고쳐주세요)</span>
+          </div>
+          <div class="redpen-inputs">
+            <input type="text" class="rp-in" id="rp-orig-p5_blind_no_rent" maxlength="120" placeholder="어색한 원문 구절 (위 본문 드래그 시 자동 입력)">
+            <span class="rp-arrow" aria-hidden="true">→</span>
+            <input type="text" class="rp-in" id="rp-sugg-p5_blind_no_rent" maxlength="120" placeholder="현업에서 실제 쓰시는 자연스러운 표현">
+            <button type="button" class="rp-add-btn" data-rp-add="p5_blind_no_rent">+ 교정 추가</button>
+          </div>
+          <ul class="rp-list" id="rp-list-p5_blind_no_rent"></ul>
+        </div>
+      </article>
+    </section>
+
+    <section class="chapter" id="PACK-06">
+      <div class="pack-header">
+        <div class="pack-meta">호외 특집 (special) · 신속 브리핑 · 핵심 결론 직결형</div>
+        <h2>팩 6 · 긴급 호외 속보 (special · 금통위/세법 당일 발송용)</h2>
+        <p class="pack-sub">굵직한 정책·금리 발표 당일 VIP 고객에게 먼저 보내는 1분 속보 호흡 검수</p>
+        <div class="focus-callout">
+          <b>🎯 대상 독자:</b> 잔금·대출 만기를 앞둔 보유 건물주 및 대기 매수자 전체<br>
+          <b>🧭 중점 검수 포인트:</b> 정기호와 다르게 군더더기 없이 당장 확인해야 할 행동 지침을 빠르게 짚어주는지 평가해 주세요.
+        </div>
+      </div>
+      
+      <article class="slot-card" id="slot-p6_headline_brief" data-slot-card="p6_headline_brief" data-pack-id="PACK-06" data-canonical-slot="briefing">
+        <div class="slot-head">
+          <div>
+            <span class="slot-badge">briefing</span>
+            <h3 class="slot-title">① 호외 제목 &amp; 3줄 긴급 핵심 요약</h3>
+          </div>
+          <span class="slot-status" id="status-p6_headline_brief">미검수</span>
+        </div>
+        <p class="slot-prompt">🔎 정책·금리 발표 당일 내 고객에게 가장 먼저 카톡으로 쏴주기에 손색없는 속보 완성도입니까?</p>
+        <div class="copy-specimen" data-specimen="p6_headline_brief"><pre>[호외 제목] [긴급 점검] 한국은행 기준금리 동결 발표와 중소형 빌딩 대출 금리 영향
+• 오늘 금융통화위원회가 기준금리를 동결하면서 연말 빌딩 담보대출 시장의 급격한 금리 변동 우려가 일단락되었습니다.
+• 다만 은행별 가산금리와 부채상환비율(DSCR) 심사 기조에 따라 실제 적용 금리는 최대 0.5%p 이상 차이가 벌어집니다.
+• 3개월 내 잔금 또는 기존 대출 만기를 앞두셨다면 주거래은행 외 2곳 이상의 대환 조건을 미리 비교해 두시기 바랍니다.</pre></div>
+        <div class="specimen-tip">💡 위 카피 상자에서 어색한 구절을 마우스로 드래그하면 아래 <b>빨간펜 원문 칸</b>에 자동으로 채워집니다.</div>
+
+        <div class="verdict-bar" role="group" aria-label="① 호외 제목 &amp; 3줄 긴급 핵심 요약 판정">
+          <button type="button" class="v-btn v-pass" data-verdict-btn="p6_headline_brief" data-verdict="PASS">👍 내 이름으로 바로 발송 가능</button>
+          <button type="button" class="v-btn v-edit" data-verdict-btn="p6_headline_brief" data-verdict="EDIT">✏️ 표현 다듬기 필요</button>
+          <button type="button" class="v-btn v-fail" data-verdict-btn="p6_headline_brief" data-verdict="FAIL">🚫 고객에게 못 보냄</button>
+        </div>
+
+        <div class="friction-drawer" id="drawer-p6_headline_brief" hidden>
+          <div class="drawer-label">어떤 점이 아쉬우셨나요? (해당하는 항목 모두 클릭)</div>
+          <div class="reason-grid"><button type="button" class="reason-chip" data-slot-reason="p6_headline_brief" data-reason-code="ai_stiff_tone">번역투·AI 티가 남</button><button type="button" class="reason-chip" data-slot-reason="p6_headline_brief" data-reason-code="jargon_barrier">독자에게 용어가 어려움</button><button type="button" class="reason-chip" data-slot-reason="p6_headline_brief" data-reason-code="weak_grounding">수치·근거가 추상적임</button><button type="button" class="reason-chip" data-slot-reason="p6_headline_brief" data-reason-code="too_salesy">영업·광고 느낌이 강함</button><button type="button" class="reason-chip" data-slot-reason="p6_headline_brief" data-reason-code="lacks_field_sense">실제 중개 현장감과 다름</button><button type="button" class="reason-chip" data-slot-reason="p6_headline_brief" data-reason-code="awkward_length">문장이 길거나 호흡이 끊김</button></div>
+        </div>
+
+        <div class="redpen-box">
+          <div class="redpen-header">
+            <span>🖊️ 빨간펜 핀포인트 구절 교정 (선택 사항 · 현업 말투로 1줄만 고쳐주세요)</span>
+          </div>
+          <div class="redpen-inputs">
+            <input type="text" class="rp-in" id="rp-orig-p6_headline_brief" maxlength="120" placeholder="어색한 원문 구절 (위 본문 드래그 시 자동 입력)">
+            <span class="rp-arrow" aria-hidden="true">→</span>
+            <input type="text" class="rp-in" id="rp-sugg-p6_headline_brief" maxlength="120" placeholder="현업에서 실제 쓰시는 자연스러운 표현">
+            <button type="button" class="rp-add-btn" data-rp-add="p6_headline_brief">+ 교정 추가</button>
+          </div>
+          <ul class="rp-list" id="rp-list-p6_headline_brief"></ul>
+        </div>
+      </article>
+
+      <article class="slot-card" id="slot-p6_kakao_full" data-slot-card="p6_kakao_full" data-pack-id="PACK-06" data-canonical-slot="mobile_hook_60">
+        <div class="slot-head">
+          <div>
+            <span class="slot-badge">mobile_hook_60</span>
+            <h3 class="slot-title">② 호외 카카오 알림톡 발송 원문 전문</h3>
+          </div>
+          <span class="slot-status" id="status-p6_kakao_full">미검수</span>
+        </div>
+        <p class="slot-prompt">🔎 &quot;부동산 호외 브리핑이 도착했습니다&quot; 인사말부터 요약·링크·법정 표기까지 바로 발송 가능한 수준입니까?</p>
+        <div class="copy-specimen" data-specimen="p6_kakao_full"><pre>(광고) 김도윤 대표중개사
+정태호님, 부동산 호외 브리핑이 도착했습니다.
+[긴급 점검] 한국은행 기준금리 동결 발표와 중소형 빌딩 대출 금리 영향
+
+금통위 기준금리 동결 직후 시중은행 우대금리 조건이 재편되고 있어 잔금·대환 예정 건물주의 금리 비교가 중요해졌습니다.
+
+▶ 매거진 보기: https://credeal.kr/magazine/hanseong-cre/2026-12-05
+▶ 전화 상담: 02-555-2026
+
+발신: 김도윤 대표중개사 (02-555-2026)
+상호 한성빌딩부동산중개법인 · 대표 김도윤 · 소재지 서울특별시 강남구 테헤란로 152, 8층 · 등록번호 11680-2024-00987
+수신 동의하신 분께 발송됩니다.
+수신거부: https://credeal.kr/unsubscribe?t=pack-06</pre></div>
+        <div class="specimen-tip">💡 위 카피 상자에서 어색한 구절을 마우스로 드래그하면 아래 <b>빨간펜 원문 칸</b>에 자동으로 채워집니다.</div>
+
+        <div class="verdict-bar" role="group" aria-label="② 호외 카카오 알림톡 발송 원문 전문 판정">
+          <button type="button" class="v-btn v-pass" data-verdict-btn="p6_kakao_full" data-verdict="PASS">👍 내 이름으로 바로 발송 가능</button>
+          <button type="button" class="v-btn v-edit" data-verdict-btn="p6_kakao_full" data-verdict="EDIT">✏️ 표현 다듬기 필요</button>
+          <button type="button" class="v-btn v-fail" data-verdict-btn="p6_kakao_full" data-verdict="FAIL">🚫 고객에게 못 보냄</button>
+        </div>
+
+        <div class="friction-drawer" id="drawer-p6_kakao_full" hidden>
+          <div class="drawer-label">어떤 점이 아쉬우셨나요? (해당하는 항목 모두 클릭)</div>
+          <div class="reason-grid"><button type="button" class="reason-chip" data-slot-reason="p6_kakao_full" data-reason-code="ai_stiff_tone">번역투·AI 티가 남</button><button type="button" class="reason-chip" data-slot-reason="p6_kakao_full" data-reason-code="jargon_barrier">독자에게 용어가 어려움</button><button type="button" class="reason-chip" data-slot-reason="p6_kakao_full" data-reason-code="weak_grounding">수치·근거가 추상적임</button><button type="button" class="reason-chip" data-slot-reason="p6_kakao_full" data-reason-code="too_salesy">영업·광고 느낌이 강함</button><button type="button" class="reason-chip" data-slot-reason="p6_kakao_full" data-reason-code="lacks_field_sense">실제 중개 현장감과 다름</button><button type="button" class="reason-chip" data-slot-reason="p6_kakao_full" data-reason-code="awkward_length">문장이 길거나 호흡이 끊김</button></div>
+        </div>
+
+        <div class="redpen-box">
+          <div class="redpen-header">
+            <span>🖊️ 빨간펜 핀포인트 구절 교정 (선택 사항 · 현업 말투로 1줄만 고쳐주세요)</span>
+          </div>
+          <div class="redpen-inputs">
+            <input type="text" class="rp-in" id="rp-orig-p6_kakao_full" maxlength="120" placeholder="어색한 원문 구절 (위 본문 드래그 시 자동 입력)">
+            <span class="rp-arrow" aria-hidden="true">→</span>
+            <input type="text" class="rp-in" id="rp-sugg-p6_kakao_full" maxlength="120" placeholder="현업에서 실제 쓰시는 자연스러운 표현">
+            <button type="button" class="rp-add-btn" data-rp-add="p6_kakao_full">+ 교정 추가</button>
+          </div>
+          <ul class="rp-list" id="rp-list-p6_kakao_full"></ul>
+        </div>
+      </article>
+    </section>
+
+    <section class="chapter" id="AB-VOTE">
+      <div class="pack-header">
+        <div class="pack-meta">Tier 1 · 기본 프리셋 결정 투표</div>
+        <h2>07 · 블라인드 카피 스타일 A/B 선호 투표 (3문항)</h2>
+        <p class="pack-sub">실제 VIP 건물주·매수자 카카오톡에 발송할 때 더 반응이 좋을 쪽을 1탭으로 골라주세요.</p>
+      </div>
+      
+      <article class="ab-card" data-ab-card="EVO-BYOD-NEWSLETTER-HEADLINE">
+        <div class="slot-head">
+          <div>
+            <span class="slot-badge">블라인드 A/B 01 · headline</span>
+            <h3 class="slot-title">주간 뉴스레터 기본 커버 제목으로 VIP 고객 반응이 더 좋을 스타일은 어느 쪽입니까?</h3>
+          </div>
+          <span class="slot-status" id="ab-status-EVO-BYOD-NEWSLETTER-HEADLINE">미선택</span>
+        </div>
+        <div class="ab-grid">
+          <div class="ab-opt">
+            <div class="ab-opt-title">안건 A · 권역·핵심 지표 직결형 (신문 헤드라인 스타일)</div>
+            <pre class="ab-copy">12월 1주 강남·성수 중소형 빌딩 선별 매수세와 대출 한도 점검</pre>
+            <button type="button" class="v-btn ab-btn" data-ab-btn="EVO-BYOD-NEWSLETTER-HEADLINE" data-choice="APPROVED_OPTION_A">✓ 안건 A 스타일 선택</button>
+          </div>
+          <div class="ab-opt">
+            <div class="ab-opt-title">안건 B · 건물주 의사결정 화두·질문형 (자문 레터 스타일)</div>
+            <pre class="ab-copy">금리 동결기, 역세권 빌딩 매수·재계약 전에 무엇부터 챙겨야 할까</pre>
+            <button type="button" class="v-btn ab-btn" data-ab-btn="EVO-BYOD-NEWSLETTER-HEADLINE" data-choice="APPROVED_OPTION_B">✓ 안건 B 스타일 선택</button>
+          </div>
+        </div>
+        <div style="margin-top:10px;text-align:right;">
+          <button type="button" class="hold-btn" data-ab-btn="EVO-BYOD-NEWSLETTER-HEADLINE" data-choice="HOLD_DEFERRED">⏸ 둘 다 비슷함 / 판단 보류</button>
+        </div>
+      </article>
+
+      <article class="ab-card" data-ab-card="EVO-BYOD-NEWSLETTER-BRIEFING">
+        <div class="slot-head">
+          <div>
+            <span class="slot-badge">블라인드 A/B 02 · briefing</span>
+            <h3 class="slot-title">상단 3줄 시장 브리핑의 기본 문장 호흡은 어느 쪽이 더 읽기 편합니까?</h3>
+          </div>
+          <span class="slot-status" id="ab-status-EVO-BYOD-NEWSLETTER-BRIEFING">미선택</span>
+        </div>
+        <div class="ab-grid">
+          <div class="ab-opt">
+            <div class="ab-opt-title">안건 A · 3단 개조식 불릿 (• 현장 흐름 / • 검증 지표 / • 점검 기준)</div>
+            <pre class="ab-copy">• 강남·성수 역세권 근생 중심으로 사옥 실수요 문의가 회복 중입니다.
+• 순영업소득(NOI) 기준 연 임대수익률(Cap Rate) 4.3% 내외가 거래 기준선입니다.
+• 주변 실거래 단가와 기존 임차인 만기 일정을 대조해 선별 접근하세요.</pre>
+            <button type="button" class="v-btn ab-btn" data-ab-btn="EVO-BYOD-NEWSLETTER-BRIEFING" data-choice="APPROVED_OPTION_A">✓ 안건 A 스타일 선택</button>
+          </div>
+          <div class="ab-opt">
+            <div class="ab-opt-title">안건 B · 정중한 서신형 줄글 3문장 (50~70대 자산가 예우 톤)</div>
+            <pre class="ab-copy">이번 주 강남·성수 현장에서는 역세권 알짜 근생 빌딩을 찾는 실수요 문의가 꾸준히 이어지고 있습니다. 세전 순임대수입이 안정적이고 대출 한도 여유가 있는 50억~80억대 자산부터 차분히 거래가 성사되는 분위기입니다. 매수를 검토하실 때는 표시 수익률뿐 아니라 세입자 만기 일정과 건물 수선 상태를 함께 살펴보시길 권해 드립니다.</pre>
+            <button type="button" class="v-btn ab-btn" data-ab-btn="EVO-BYOD-NEWSLETTER-BRIEFING" data-choice="APPROVED_OPTION_B">✓ 안건 B 스타일 선택</button>
+          </div>
+        </div>
+        <div style="margin-top:10px;text-align:right;">
+          <button type="button" class="hold-btn" data-ab-btn="EVO-BYOD-NEWSLETTER-BRIEFING" data-choice="HOLD_DEFERRED">⏸ 둘 다 비슷함 / 판단 보류</button>
+        </div>
+      </article>
+
+      <article class="ab-card" data-ab-card="EVO-BYOD-NEWSLETTER-DEALBRIDGE">
+        <div class="slot-head">
+          <div>
+            <span class="slot-badge">블라인드 A/B 03 · deal_bridge</span>
+            <h3 class="slot-title">수기 코멘트가 비어 있을 때 추천 매물 카드에 자동 생성할 기본 브릿지 톤은 어느 쪽이 좋습니까?</h3>
+          </div>
+          <span class="slot-status" id="ab-status-EVO-BYOD-NEWSLETTER-DEALBRIDGE">미선택</span>
+        </div>
+        <div class="ab-grid">
+          <div class="ab-opt">
+            <div class="ab-opt-title">안건 A · 검증 수익률·수치 대조형 브릿지</div>
+            <pre class="ab-copy">선별 거래 장세에서 순영업소득(NOI) 기준 연 임대수익률(Cap Rate) 4.35%와 임차 구성을 함께 확인해 볼 역삼역 도보 4분 근린생활시설입니다.</pre>
+            <button type="button" class="v-btn ab-btn" data-ab-btn="EVO-BYOD-NEWSLETTER-DEALBRIDGE" data-choice="APPROVED_OPTION_A">✓ 안건 A 스타일 선택</button>
+          </div>
+          <div class="ab-opt">
+            <div class="ab-opt-title">안건 B · 입지·임차 안정성 중심 담백형 브릿지 (수익률 숫자 비강조)</div>
+            <pre class="ab-copy">이번 호에 살펴본 핵심 상권 선호 흐름에 부합하며, 역세권 도보 접근성과 우량 임차 안정성을 실사 기준으로 점검하기 좋은 역삼동 근생 빌딩입니다.</pre>
+            <button type="button" class="v-btn ab-btn" data-ab-btn="EVO-BYOD-NEWSLETTER-DEALBRIDGE" data-choice="APPROVED_OPTION_B">✓ 안건 B 스타일 선택</button>
+          </div>
+        </div>
+        <div style="margin-top:10px;text-align:right;">
+          <button type="button" class="hold-btn" data-ab-btn="EVO-BYOD-NEWSLETTER-DEALBRIDGE" data-choice="HOLD_DEFERRED">⏸ 둘 다 비슷함 / 판단 보류</button>
+        </div>
+      </article>
+    </section>
+
+    <section class="chapter submit-panel" id="SUBMIT-BOX">
+      <h2 style="margin-top:0;">08 · 검수 완료 및 공진화 루프(Co-Evolution Loop) 피드백 전달</h2>
+      <p style="margin:6px 0 10px;">웹 서버에서 열람 중이시면 <b>[🚀 공진화 루프로 바로 전송 + 카톡 요약 복사]</b> 버튼 하나로 서버 반영과 확인서 복사가 동시에 완료됩니다. 파일로 열어보신 경우 <b>[💾 루프 주입용 JSON 다운로드]</b> 파일을 전달해 주시면 <code>npm run loop:evolve -- --fixture 파일명.json</code>으로 즉시 투입됩니다.</p>
+      <div class="submit-actions">
+        <button type="button" class="cta-primary" id="submitAndCopyBtn">🚀 공진화 루프로 바로 전송 + 카톡 요약 복사</button>
+        <button type="button" class="cta-secondary" id="downloadJsonBtn">💾 루프 주입용 JSON 파일 다운로드</button>
+        <button type="button" class="hold-btn" id="resetAllBtn">🔄 전체 초기화</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="toast" id="toastBox" hidden></div>
+
+<script>
+(function() {
+  var STORAGE_KEY = 'credeal_nl_copy_redpen_v22';
+  var P_SCORE_SHA256 = "249edf058d0cde9f25bf6db6e5f397c8e44e25ede4cbadeb00c85a947c3ba7bb";
+  var TOTAL_SLOTS = 22;
+  var TOTAL_AB = 3;
+
+  var DEFAULT_STATE = {
+    fs: '2',
+    theme: 'light',
+    consent: true,
+    sessionId: 'nl-copy-' + Math.random().toString(36).slice(2, 10),
+    verdicts: {},
+    reasons: {},
+    redpens: {},
+    abVotes: {}
+  };
+
+  var state = loadState();
+
+  function loadState() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return JSON.parse(JSON.stringify(DEFAULT_STATE));
+      var parsed = JSON.parse(raw);
+      return Object.assign({}, JSON.parse(JSON.stringify(DEFAULT_STATE)), parsed);
+    } catch (e) {
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+  }
+
+  function saveState() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+  }
+
+  function toast(msg) {
+    var el = document.getElementById('toastBox');
+    if (!el) return;
+    el.textContent = msg;
+    el.hidden = false;
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function() { el.hidden = true; }, 3200);
+  }
+
+  function syncUI() {
+    document.documentElement.setAttribute('data-fs', state.fs || '2');
+    document.documentElement.setAttribute('data-theme', state.theme || 'light');
+    document.querySelectorAll('[data-fs-btn]').forEach(function(b) {
+      b.classList.toggle('active', b.getAttribute('data-fs-btn') === (state.fs || '2'));
+    });
+    var tBtn = document.getElementById('themeToggleBtn');
+    if (tBtn) tBtn.textContent = state.theme === 'dark' ? '☀️ 라이트 모드' : '🌙 다크 모드';
+    var cChk = document.getElementById('consentChk');
+    if (cChk) cChk.checked = state.consent !== false;
+
+    var judgedCount = 0;
+    var rpTotal = 0;
+    document.querySelectorAll('[data-slot-card]').forEach(function(card) {
+      var slotId = card.getAttribute('data-slot-card');
+      var v = state.verdicts[slotId] || null;
+      if (v) judgedCount += 1;
+      var stEl = document.getElementById('status-' + slotId);
+      if (stEl) {
+        stEl.textContent = v === 'PASS' ? '👍 발송 가능' : (v === 'EDIT' ? '✏️ 다듬기 필요' : (v === 'FAIL' ? '🚫 발송 불가' : '미검수'));
+      }
+      card.querySelectorAll('[data-verdict-btn]').forEach(function(btn) {
+        btn.classList.toggle('selected', btn.getAttribute('data-verdict') === v);
+      });
+      var drawer = document.getElementById('drawer-' + slotId);
+      if (drawer) drawer.hidden = !(v === 'EDIT' || v === 'FAIL');
+
+      var slotReasons = state.reasons[slotId] || [];
+      card.querySelectorAll('[data-slot-reason]').forEach(function(chip) {
+        var code = chip.getAttribute('data-reason-code');
+        chip.classList.toggle('selected', slotReasons.indexOf(code) !== -1);
+      });
+
+      var listEl = document.getElementById('rp-list-' + slotId);
+      var pairs = state.redpens[slotId] || [];
+      rpTotal += pairs.length;
+      if (listEl) {
+        listEl.innerHTML = '';
+        pairs.forEach(function(pair, idx) {
+          var li = document.createElement('li');
+          li.className = 'rp-item';
+          var span = document.createElement('span');
+          span.textContent = '“' + pair.orig + '”  →  “' + pair.sugg + '”';
+          var del = document.createElement('button');
+          del.type = 'button';
+          del.className = 'rp-del';
+          del.textContent = '삭제';
+          del.addEventListener('click', function() {
+            state.redpens[slotId].splice(idx, 1);
+            saveState();
+            syncUI();
+          });
+          li.appendChild(span);
+          li.appendChild(del);
+          listEl.appendChild(li);
+        });
+      }
+    });
+
+    var abCount = 0;
+    document.querySelectorAll('[data-ab-card]').forEach(function(card) {
+      var agendaId = card.getAttribute('data-ab-card');
+      var choice = state.abVotes[agendaId] || null;
+      if (choice) abCount += 1;
+      var st = document.getElementById('ab-status-' + agendaId);
+      if (st) {
+        st.textContent = choice === 'APPROVED_OPTION_A' ? '안건 A 선택됨' : (choice === 'APPROVED_OPTION_B' ? '안건 B 선택됨' : (choice === 'HOLD_DEFERRED' ? '보류' : '미선택'));
+      }
+      card.querySelectorAll('[data-ab-btn]').forEach(function(btn) {
+        btn.classList.toggle('selected', btn.getAttribute('data-choice') === choice);
+      });
+    });
+
+    var prog = document.getElementById('progressSummary');
+    if (prog) {
+      prog.textContent = '슬롯 판정 ' + judgedCount + ' / ' + TOTAL_SLOTS + ' · 빨간펜 ' + rpTotal + '건 · A/B ' + abCount + ' / ' + TOTAL_AB;
+    }
+  }
+
+  document.querySelectorAll('[data-fs-btn]').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      state.fs = btn.getAttribute('data-fs-btn') || '2';
+      saveState();
+      syncUI();
+    });
+  });
+
+  document.getElementById('themeToggleBtn').addEventListener('click', function() {
+    state.theme = state.theme === 'dark' ? 'light' : 'dark';
+    saveState();
+    syncUI();
+  });
+
+  document.getElementById('consentChk').addEventListener('change', function(e) {
+    state.consent = !!e.target.checked;
+    saveState();
+    toast(state.consent ? '익명 카피 품질 신호 전송이 켜졌습니다.' : '신호 전송이 꺼졌습니다 (Opt-out).');
+  });
+
+  document.querySelectorAll('[data-verdict-btn]').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      var slotId = btn.getAttribute('data-verdict-btn');
+      var verdict = btn.getAttribute('data-verdict');
+      state.verdicts[slotId] = verdict;
+      saveState();
+      syncUI();
+    });
+  });
+
+  document.querySelectorAll('[data-slot-reason]').forEach(function(chip) {
+    chip.addEventListener('click', function() {
+      var slotId = chip.getAttribute('data-slot-reason');
+      var code = chip.getAttribute('data-reason-code');
+      var arr = state.reasons[slotId] || [];
+      var idx = arr.indexOf(code);
+      if (idx === -1) arr.push(code);
+      else arr.splice(idx, 1);
+      state.reasons[slotId] = arr;
+      saveState();
+      syncUI();
+    });
+  });
+
+  // 본문 드래그 시 해당 슬롯 빨간펜 원문 자동 채움
+  document.querySelectorAll('[data-specimen]').forEach(function(box) {
+    box.addEventListener('mouseup', function() {
+      var slotId = box.getAttribute('data-specimen');
+      var sel = window.getSelection ? String(window.getSelection()).trim() : '';
+      if (sel && sel.length >= 2 && sel.length <= 100) {
+        var origInput = document.getElementById('rp-orig-' + slotId);
+        if (origInput) {
+          origInput.value = sel.replace(/\s+/g, ' ');
+          var suggInput = document.getElementById('rp-sugg-' + slotId);
+          if (suggInput) suggInput.focus();
+          toast('선택한 구절이 빨간펜 원문 칸에 입력되었습니다.');
+        }
+      }
+    });
+  });
+
+  document.querySelectorAll('[data-rp-add]').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      var slotId = btn.getAttribute('data-rp-add');
+      var origEl = document.getElementById('rp-orig-' + slotId);
+      var suggEl = document.getElementById('rp-sugg-' + slotId);
+      var orig = origEl ? origEl.value.trim() : '';
+      var sugg = suggEl ? suggEl.value.trim() : '';
+      if (!orig || !sugg || orig === sugg) {
+        toast('어색한 원문 구절과 현업 대체 표현을 모두 입력해 주세요.');
+        return;
+      }
+      if (!state.redpens[slotId]) state.redpens[slotId] = [];
+      state.redpens[slotId].push({ orig: orig, sugg: sugg });
+      origEl.value = '';
+      suggEl.value = '';
+      if (!state.verdicts[slotId]) state.verdicts[slotId] = 'EDIT';
+      saveState();
+      syncUI();
+      toast('빨간펜 교정 쌍이 추가되었습니다.');
+    });
+  });
+
+  document.querySelectorAll('[data-ab-btn]').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      var agendaId = btn.getAttribute('data-ab-btn');
+      var choice = btn.getAttribute('data-choice');
+      state.abVotes[agendaId] = choice;
+      saveState();
+      syncUI();
+    });
+  });
+
+  function collectSubmissionPayload() {
+    var vw = window.innerWidth || 1280;
+    var viewportBucket = vw < 640 ? 'mobile' : (vw < 1100 ? 'tablet' : 'desktop');
+    var slotVerdicts = [];
+    var redpenPairs = [];
+    document.querySelectorAll('[data-slot-card]').forEach(function(card) {
+      var slotId = card.getAttribute('data-slot-card');
+      var packId = card.getAttribute('data-pack-id');
+      var canonicalSlot = card.getAttribute('data-canonical-slot');
+      var v = state.verdicts[slotId];
+      if (v) {
+        slotVerdicts.push({
+          slotId: slotId,
+          packId: packId,
+          canonicalSlot: canonicalSlot,
+          verdict: v,
+          reasons: state.reasons[slotId] || []
+        });
+      }
+      var pairs = state.redpens[slotId] || [];
+      pairs.forEach(function(p) {
+        var firstReason = (state.reasons[slotId] && state.reasons[slotId][0]) || 'lacks_field_sense';
+        redpenPairs.push({
+          packId: packId,
+          canonicalSlot: canonicalSlot,
+          originalText: p.orig,
+          suggestedText: p.sugg,
+          reasonCategory: firstReason
+        });
+      });
+    });
+
+    var abVotes = Object.keys(state.abVotes).map(function(agendaId) {
+      return { agendaId: agendaId, choice: state.abVotes[agendaId] };
+    });
+
+    return {
+      mode: 'newsletter_copy_review_batch',
+      sessionId: state.sessionId,
+      cohort: 'beta-nl-copy',
+      consentGranted: state.consent !== false,
+      viewportBucket: viewportBucket,
+      slotVerdicts: slotVerdicts,
+      redpenPairs: redpenPairs,
+      abVotes: abVotes,
+      submittedAt: new Date().toISOString()
+    };
+  }
+
+  function buildLoopEventsArray(sub) {
+    if (sub.consentGranted === false) return [];
+    var nowIso = sub.submittedAt;
+    var events = [];
+    var evalSet = {};
+    var editSet = {};
+    var fieldsMeta = {};
+    var packVerdicts = {};
+
+    sub.slotVerdicts.forEach(function(sv) {
+      evalSet[sv.canonicalSlot] = true;
+      var needs = sv.verdict === 'EDIT' || sv.verdict === 'FAIL';
+      if (needs) editSet[sv.canonicalSlot] = true;
+      var prev = fieldsMeta[sv.canonicalSlot] || { edited: false, reasons: [] };
+      fieldsMeta[sv.canonicalSlot] = {
+        edited: prev.edited || needs,
+        reasons: prev.reasons.concat(sv.reasons || [])
+      };
+      if (sv.verdict === 'FAIL') packVerdicts[sv.packId] = 'FAIL';
+      else if (sv.verdict === 'EDIT' && packVerdicts[sv.packId] !== 'FAIL') packVerdicts[sv.packId] = 'HOLD';
+      else if (!packVerdicts[sv.packId]) packVerdicts[sv.packId] = 'PASS';
+    });
+
+    var evalKeys = Object.keys(evalSet);
+    var editKeys = Object.keys(editSet);
+    if (evalKeys.length > 0) {
+      events.push({
+        id: 'byod_' + sub.sessionId,
+        event_type: 'qa_byod_anonymized_diff',
+        entity_type: 'magazine_copy_review',
+        actor_role: 'qa_broker',
+        created_at: nowIso,
+        metadata: {
+          sessionId: sub.sessionId,
+          cohort: sub.cohort,
+          surface: 'newsletter',
+          evaluatedFields: evalKeys,
+          editedFields: editKeys,
+          fields: fieldsMeta
+        }
+      });
+      events.push({
+        id: 'zh_' + sub.sessionId,
+        event_type: 'qa_zero_hint_telemetry',
+        entity_type: 'qa_evolution',
+        actor_role: 'qa_broker',
+        created_at: nowIso,
+        metadata: {
+          sessionId: sub.sessionId,
+          cohort: sub.cohort,
+          actorRole: 'broker',
+          guideKind: 'broker_kit',
+          consentGranted: true,
+          viewportBucket: sub.viewportBucket,
+          hintsOpened: editKeys.map(function(s) { return '2단계(뉴스카피:' + s + ')'; }),
+          stepVerdicts: packVerdicts,
+          hesitationCount: 0,
+          misclickCount: 0,
+          submittedAt: nowIso
+        }
+      });
+    }
+
+    sub.redpenPairs.forEach(function(p, idx) {
+      events.push({
+        id: 'rp_' + sub.sessionId + '_' + (idx + 1),
+        event_type: 'qa_pin_created',
+        entity_type: 'qa_pin',
+        actor_role: 'qa_broker',
+        created_at: nowIso,
+        metadata: {
+          id: 'rp_' + sub.sessionId + '_' + (idx + 1),
+          sessionId: sub.sessionId,
+          cohort: sub.cohort,
+          surface: 'newsletter',
+          routePath: '/broker/w/newsletter',
+          targetLabel: 'newsletter:' + p.canonicalSlot,
+          pinMode: 'redpen',
+          authorRole: 'broker',
+          severity: 'major',
+          originalText: p.originalText,
+          suggestedText: p.suggestedText,
+          reasonCategory: p.reasonCategory,
+          createdAt: nowIso
+        }
+      });
+    });
+
+    sub.abVotes.forEach(function(v, idx) {
+      events.push({
+        id: 'ab_' + sub.sessionId + '_' + (idx + 1),
+        event_type: 'qa_hitl_arbiter_decision',
+        entity_type: 'qa_evolution_agenda',
+        actor_role: 'qa_tester',
+        created_at: nowIso,
+        metadata: {
+          agendaId: v.agendaId,
+          cohort: sub.cohort,
+          governanceTier: 'TIER_1_ONE_TAP',
+          choice: v.choice,
+          decidedByRole: 'tester',
+          pScoreConfigSha256: P_SCORE_SHA256,
+          decidedAt: nowIso
+        }
+      });
+    });
+
+    return events;
+  }
+
+  function buildKakaoSummary(sub) {
+    var passCnt = sub.slotVerdicts.filter(function(x) { return x.verdict === 'PASS'; }).length;
+    var editCnt = sub.slotVerdicts.filter(function(x) { return x.verdict === 'EDIT'; }).length;
+    var failCnt = sub.slotVerdicts.filter(function(x) { return x.verdict === 'FAIL'; }).length;
+    var lines = [
+      '[크리딜 부동산 뉴스 카피 검수 완료 요약]',
+      '• 세션: ' + sub.sessionId,
+      '• 슬롯 판정: 바로발송 ' + passCnt + '건 / 다듬기 ' + editCnt + '건 / 발송불가 ' + failCnt + '건',
+      '• 빨간펜 구절 교정: ' + sub.redpenPairs.length + '건',
+      '• 블라인드 A/B 선택: ' + sub.abVotes.length + '건'
+    ];
+    sub.redpenPairs.slice(0, 5).forEach(function(p, i) {
+      lines.push('  ' + (i + 1) + ') [' + p.canonicalSlot + '] "' + p.originalText + '" → "' + p.suggestedText + '"');
+    });
+    return lines.join('\n');
+  }
+
+  document.getElementById('submitAndCopyBtn').addEventListener('click', function() {
+    var sub = collectSubmissionPayload();
+    if (sub.consentGranted && (window.location.protocol === 'http:' || window.location.protocol === 'https:')) {
+      var endpoint = '/api/public/qa-workbench' + (window.location.search || '');
+      fetch(endpoint, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(sub),
+        keepalive: true
+      }).catch(function() {});
+    }
+    var summary = buildKakaoSummary(sub);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(summary).then(function() {
+        toast('공진화 루프 전송 및 카톡 요약 복사가 완료되었습니다!');
+      }).catch(function() {
+        toast('공진화 루프 신호가 준비되었습니다.');
+      });
+    } else {
+      toast('공진화 루프 신호가 준비되었습니다.');
+    }
+  });
+
+  document.getElementById('downloadJsonBtn').addEventListener('click', function() {
+    var sub = collectSubmissionPayload();
+    var events = buildLoopEventsArray(sub);
+    var blob = new Blob([JSON.stringify(events, null, 2)], { type: 'application/json;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'credeal-newsletter-copy-feedback-' + sub.sessionId + '.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function() { URL.revokeObjectURL(url); }, 2000);
+    toast('공진화 루프 주입용 JSON 파일(' + events.length + '개 이벤트)이 다운로드되었습니다.');
+  });
+
+  document.getElementById('resetAllBtn').addEventListener('click', function() {
+    if (!confirm('선택하신 신호등 판정과 빨간펜 교정 내역을 모두 초기화할까요?')) return;
+    state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+    saveState();
+    syncUI();
+    toast('초기화되었습니다.');
+  });
+
+  syncUI();
+})();
+</script>
+</body>
+</html>

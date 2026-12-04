@@ -14,6 +14,8 @@
  *     Zero-Content 슬롯별 수정률(`qa_byod_anonymized_diff`), `magazine-taskflow.ts` Tier 2 블라스트 반경 가드 검증.
  */
 
+import fs from 'node:fs';
+import path from 'node:path';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
@@ -68,6 +70,10 @@ import {
   verifyNewsletterCopyControlPairs,
 } from '@/lib/qa/newsletter-ppgt-personas';
 import { isSharedBlastRadiusFile } from '@/lib/qa/p-score-ssot';
+import {
+  buildNewsletterCopyReviewPacks,
+  convertBrokerCopyReviewSubmissionToEvents,
+} from '@/lib/qa/newsletter-copy-review-pack';
 import { synthesizeSelfEvolvingLoopReport } from '@/lib/qa/self-evolving-loop';
 
 const GOLD_BROKER = {
@@ -583,5 +589,113 @@ describe('부동산 뉴스(매거진) 구성·카피 상용화 골든 스위트 
     expect(briefingCard?.hitlOptions?.optionALabel).toContain('3단 개조식 압축');
     expect(dealBridgeCard?.governanceTier).toBe('TIER_1_ONE_TAP');
     expect(dealBridgeCard?.targetFiles).toContain('src/domain/magazine/deal-bridge-composer.ts');
+  });
+
+  it('6. [Human Broker Red-Pen Review Board -> Co-Evolution Loop] 6대 시나리오 키트 미러링 및 빨간펜·신호등·A/B 피드백이 루프 안건으로 직결된다', () => {
+    const { packs, abVoteItems } = buildNewsletterCopyReviewPacks();
+    expect(packs).toHaveLength(6);
+    expect(abVoteItems).toHaveLength(3);
+
+    const coveredSlots = new Set(packs.flatMap((p) => p.slots.map((s) => s.canonicalSlot)));
+    for (const requiredSlot of [
+      'headline',
+      'briefing',
+      'unit_issue_brief',
+      'chart_note',
+      'field_note',
+      'deal_bridge',
+      'tax_poll_extra',
+      'mobile_hook_60',
+    ] as const) {
+      expect(coveredSlots.has(requiredSlot), `missing slot ${requiredSlot}`).toBe(true);
+    }
+
+    // HTML 키트 바이트 단위 미러링 검증 (docs/ <-> credeal/ssot/qa-kits/)
+    const docsKit = fs.readFileSync(
+      path.resolve(process.cwd(), 'docs/04-newsletter-copy-redpen-kit-v2.html'),
+      'utf8',
+    );
+    const ssotKit = fs.readFileSync(
+      path.resolve(process.cwd(), 'credeal/ssot/qa-kits/04-newsletter-copy-redpen-kit-v2.html'),
+      'utf8',
+    );
+    expect(docsKit).toBe(ssotKit);
+    expect(docsKit).toContain('newsletter_copy_review_batch');
+
+    // Opt-out 준수 검증
+    expect(
+      convertBrokerCopyReviewSubmissionToEvents({
+        consentGranted: false,
+        slotVerdicts: [{ slotId: 'p1_headline', packId: 'PACK-01', canonicalSlot: 'headline', verdict: 'FAIL' }],
+      }),
+    ).toEqual([]);
+
+    // 중개인 2인 검수 시뮬레이션 -> 빨간펜 용어 승격 + 슬롯 재수정률(>=40%) + A/B 투표 반영 검증
+    const broker1Events = convertBrokerCopyReviewSubmissionToEvents({
+      sessionId: 'brk-rev-1',
+      cohort: 'beta-nl-copy',
+      consentGranted: true,
+      slotVerdicts: [
+        { slotId: 'p1_headline', packId: 'PACK-01', canonicalSlot: 'headline', verdict: 'PASS' },
+        {
+          slotId: 'p1_deals',
+          packId: 'PACK-01',
+          canonicalSlot: 'deal_bridge',
+          verdict: 'EDIT',
+          reasons: ['lacks_field_sense'],
+        },
+      ],
+      redpenPairs: [
+        {
+          packId: 'PACK-01',
+          canonicalSlot: 'deal_bridge',
+          originalText: '임차 구성을 함께 확인해 볼',
+          suggestedText: '세입자 만기와 월세 조건을 꼼꼼히 따져볼',
+          reasonCategory: 'lacks_field_sense',
+        },
+      ],
+      abVotes: [{ agendaId: 'EVO-BYOD-NEWSLETTER-DEALBRIDGE', choice: 'APPROVED_OPTION_B' }],
+    });
+
+    const broker2Events = convertBrokerCopyReviewSubmissionToEvents({
+      sessionId: 'brk-rev-2',
+      cohort: 'beta-nl-copy',
+      consentGranted: true,
+      slotVerdicts: [
+        { slotId: 'p1_headline', packId: 'PACK-01', canonicalSlot: 'headline', verdict: 'PASS' },
+        {
+          slotId: 'p5_low_yield_hq',
+          packId: 'PACK-05',
+          canonicalSlot: 'deal_bridge',
+          verdict: 'EDIT',
+          reasons: ['ai_stiff_tone'],
+        },
+      ],
+      redpenPairs: [
+        {
+          packId: 'PACK-05',
+          canonicalSlot: 'deal_bridge',
+          originalText: '임차 구성을 함께 확인해 볼',
+          suggestedText: '세입자 만기와 월세 조건을 꼼꼼히 따져볼',
+          reasonCategory: 'ai_stiff_tone',
+        },
+      ],
+    });
+
+    const report = synthesizeSelfEvolvingLoopReport({
+      cohort: 'beta-nl-copy',
+      dataSource: 'seed_fixture',
+      events: [...broker1Events, ...broker2Events],
+    });
+
+    expect(report.safetyGuards.passed).toBe(true);
+    expect(report.telemetrySummary.redpenPromotionCandidates).toBeGreaterThanOrEqual(1);
+    expect(report.telemetrySummary.p0PromptTuningFields).toBeGreaterThanOrEqual(1);
+
+    const dealAgenda = report.agendas.find(
+      (a) => a.agendaId === 'EVO-BYOD-NEWSLETTER-DEALBRIDGE',
+    );
+    expect(dealAgenda?.appliedDecision?.choice).toBe('APPROVED_OPTION_B');
+    expect(dealAgenda?.readyForExecution).toBe(true);
   });
 });
