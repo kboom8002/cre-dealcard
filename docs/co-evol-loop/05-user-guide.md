@@ -92,6 +92,21 @@ npm run loop:evolve -- --cohort all
    npm run build
    ```
 
+### 3. 부동산 뉴스(매거진) 구성·카피 상용화 골든 스위트 & 공진화 루프 운영 (v2.2)
+
+부동산 뉴스레터는 단순 금칙어 차단을 넘어 **독자 눈높이(전문용어 무장벽·내 건물 실익 `So-What`·모바일 첫 60자 완결 훅)**와 **중개인 요구(기조·문체 변별력·수기 입력 100% 보존·시장 스토리↔추천 매물 브릿지)**를 결정론적 오라클(`R1-NL-COPY-01~08`)과 슬롯별 무원문 수정률(`qa_byod_anonymized_diff`)로 지속 검증합니다.
+
+```powershell
+# 1. 10대 이중 행위자 페르소나(6 중개사 + 4 독자) 채점 및 실제 카피 비교 쇼케이스 생성 ($0)
+npm run ppgt:newsletter
+
+# 2. 12-카세트 반사실(Counterfactual) 매트릭스 및 CRE-01 수기 보존 골든 오라클 단독 실행
+npx vitest run src/tests/golden/newsletter-editorial-craft-oracle.test.ts
+```
+
+- **Track 1 (Tier 0 / Tier 1 빠른 순환)**: 후처리 포매터([`issue-clustering.ts`](../../src/domain/magazine/issue-clustering.ts)), 매물 브릿지([`deal-bridge-composer.ts`](../../src/domain/magazine/deal-bridge-composer.ts)), 알림톡·이메일 첫 60자 훅([`editorial-copy-contract.ts`](../../src/domain/magazine/editorial-copy-contract.ts))은 프롬프트 해시를 흔들지 않고 즉시 수선·개선됩니다. 중개인 발행 시 슬롯(`headline`, `briefing`, `unit_issue_brief`, `chart_note`, `deal_bridge`) 재수정률이 `40%` 이상 누적되면 구체 문장 예시가 포함된 **Concrete Copy A/B 1-Tap 카드**가 보드에 자동 생성됩니다(원문 텍스트 수집 `0바이트`).
+- **Track 2 (Tier 2 Master 승인 + 프롬프트 해시 가드)**: [`magazine-taskflow.ts`](../../src/ai/prompts/magazine-taskflow.ts)는 [`credeal/ssot/p-score.json`](../../credeal/ssot/p-score.json)의 `sharedBlastRadiusPatterns`에 등록되어 있으므로, 원천 프롬프트 수정이 필요할 때는 12-카세트 전후 비교표를 확인한 뒤 마스터 승인 하에 `npm run golden:prompt-hash:update`를 수행합니다.
+
 ---
 
 ## E. 자주 묻는 질문 (Troubleshooting FAQ)

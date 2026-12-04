@@ -18,6 +18,7 @@ import {
   deriveFallbackHeadline,
   type EditionFormat,
 } from '@/lib/magazine/simple-format';
+import { computeKoreanTokenJaccard } from '@/domain/magazine/editorial-copy-contract';
 
 // ── 상수 ───────────────────────────────────────────────────────────
 /** 입력 후 이 시간 동안 추가 입력이 없으면 저장 (debounce) */
@@ -660,4 +661,111 @@ export function describeDistributeOutcome(res: unknown): { kind: 'sent' | 'block
   }
   const sent = isRecord(res.result) && typeof res.result.sentCount === 'number' ? res.result.sentCount : null;
   return { kind: 'sent', message: sent === null ? '발행 및 발송 요청이 완료되었습니다.' : `발행 완료 · ${sent}명에게 발송했습니다.` };
+}
+
+// ── Co-Evolution Loop v2.2 Zero-Content 슬롯별 수정률(BYOD Diff) 집계 ──
+
+export type NewsletterByodSlotKey =
+  | 'headline'
+  | 'briefing'
+  | 'unit_issue_brief'
+  | 'chart_note'
+  | 'deal_bridge';
+
+export type EditRatioBucket = 'none' | 'light' | 'heavy';
+
+export interface NewsletterZeroContentByodDiff {
+  surface: 'newsletter';
+  evaluatedFields: NewsletterByodSlotKey[];
+  editedFields: NewsletterByodSlotKey[];
+  fields: Record<string, { edited: boolean; editRatioBucket: EditRatioBucket }>;
+  anyEdited: boolean;
+}
+
+function extractSlotCorpus(raw: unknown): Record<NewsletterByodSlotKey, string> {
+  const c = isRecord(raw) ? raw : {};
+  const unitIssues = recArr(c.unitIssues);
+  const charts = recArr(c.monthlyCharts);
+  const deals =
+    recArr(c.featured_deals).length > 0
+      ? recArr(c.featured_deals)
+      : recArr(c.featuredDeals).length > 0
+        ? recArr(c.featuredDeals)
+        : recArr(c.dealHighlights);
+
+  return {
+    headline: str(c.headline).trim(),
+    briefing: str(c.briefing || c.ai_briefing).trim(),
+    unit_issue_brief: unitIssues
+      .map((u) => str(u.brief || u.cardBrief || u.summary).trim())
+      .filter(Boolean)
+      .join(' '),
+    chart_note: charts
+      .map((ch) => str(ch.brokerNote || ch.summary || ch.commentary).trim())
+      .filter(Boolean)
+      .join(' '),
+    deal_bridge: deals
+      .map((d) => str(d.investmentPoint || d.comment || d.brokerComment).trim())
+      .filter(Boolean)
+      .join(' '),
+  };
+}
+
+/**
+ * 초안 기준본(`baselineContent`)과 발행본(`publishedContent`) 사이의 슬롯별 수정 여부만
+ * 원문 텍스트(0바이트) 없이 추출한다 (`High #8` Zero-Content Privacy 준수).
+ */
+export function buildNewsletterZeroContentByodDiff(
+  baselineContent: unknown,
+  publishedContent: unknown,
+): NewsletterZeroContentByodDiff {
+  const before = extractSlotCorpus(baselineContent);
+  const after = extractSlotCorpus(publishedContent);
+
+  const evaluatedFields: NewsletterByodSlotKey[] = [];
+  const editedFields: NewsletterByodSlotKey[] = [];
+  const fields: Record<string, { edited: boolean; editRatioBucket: EditRatioBucket }> = {};
+
+  const slots: readonly NewsletterByodSlotKey[] = [
+    'headline',
+    'briefing',
+    'unit_issue_brief',
+    'chart_note',
+    'deal_bridge',
+  ];
+
+  for (const slot of slots) {
+    const b = before[slot];
+    const a = after[slot];
+    if (!b && !a) continue;
+    evaluatedFields.push(slot);
+
+    const normB = b.replace(/\s+/g, ' ').trim();
+    const normA = a.replace(/\s+/g, ' ').trim();
+    if (normB === normA) {
+      fields[slot] = { edited: false, editRatioBucket: 'none' };
+      continue;
+    }
+
+    const jaccard = b && a ? computeKoreanTokenJaccard(b, a) : 0;
+    const dissimilarity = 1 - jaccard;
+    // 공백·구두점 다듬기 수준(< 0.12)은 실질 재작성으로 세지 않아 노이즈 방지
+    const edited = dissimilarity >= 0.12 || !b || !a;
+    const bucket: EditRatioBucket = !edited
+      ? 'none'
+      : dissimilarity >= 0.45
+        ? 'heavy'
+        : 'light';
+
+    if (edited) editedFields.push(slot);
+    fields[slot] = { edited, editRatioBucket: bucket };
+  }
+
+  return {
+    surface: 'newsletter',
+    evaluatedFields,
+    editedFields,
+    fields,
+    anyEdited: editedFields.length > 0,
+  };
 }

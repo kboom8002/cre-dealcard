@@ -14,6 +14,7 @@
  */
 import { MARKET_TEMP_CONFIG, type MarketTemperature } from './types';
 import { formatShortIssueSource, parseMarketBriefingBullets } from './issue-clustering';
+import { buildMobileLead60CharHook, glossStandardReaderCopy } from './editorial-copy-contract';
 import { decodeEntities, escapeHtml, safePersonName, safeTemplateVar, stripTags } from '@/lib/magazine/escape';
 import { sanitizeStatutoryField } from '@/lib/legal/broker-statutory-disclosure';
 import { maskAddress } from '@/lib/magazine/pii';
@@ -142,17 +143,9 @@ function isSupportedTemp(v: string): v is MarketTemperature {
   return Object.prototype.hasOwnProperty.call(MARKET_TEMP_CONFIG, v);
 }
 
-/** 영문 CRE 약어(Cap Rate, NOI) 첫 등장 시 한글 병기 자동 확장 (C-13) */
+/** 영문 CRE 약어(Cap Rate, NOI, LTV, DSCR 등) 첫 등장 시 한글 병기 자동 확장 (C-13 · R1-NL-COPY-04) */
 export function expandCreTermsFirstOccurrence(text: string): string {
-  if (!text) return text;
-  let out = text;
-  if (!/임대수익률\s*\(\s*Cap\s*Rate\s*\)/i.test(out)) {
-    out = out.replace(/\bCap\s*Rate\b/i, '연 임대수익률(Cap Rate)');
-  }
-  if (!/순영업소득\s*\(\s*NOI\s*\)/i.test(out)) {
-    out = out.replace(/\bNOI\b/, '순영업소득(NOI)');
-  }
-  return out;
+  return glossStandardReaderCopy(text);
 }
 
 // ───────────────────────── 섹션 빌더 ─────────────────────────
@@ -353,7 +346,16 @@ export function renderMagazineEmail(input: MagazineEmailInput): MagazineEmailRen
     .replace(/^\s*[•·▪▸\-*]\s+/gm, '')
     .replace(/\n+/g, ' ')
     .trim();
-  const preheaderRaw = pt(preheaderSource, 90);
+  const preheaderHook =
+    preheaderSource.length > 56
+      ? buildMobileLead60CharHook({
+          headline: title,
+          briefing: headlineText,
+          marketTemp: tempKey,
+          maxChars: 54,
+        })
+      : pt(preheaderSource, 56);
+  const preheaderRaw = pt(preheaderHook || preheaderSource, 90);
   const preheader = `(광고) ${preheaderRaw}`.trim();
 
   const viewOrigin = new URL(viewUrl).origin;

@@ -6,7 +6,11 @@ import { requireBrokerContext, assertOwnsRow, notFoundResponse, jsonError } from
 import { resolveBroker } from "@/lib/magazine/resolve-broker";
 import { toKstDate, todayKst } from "@/lib/magazine/kst";
 import { GENERIC_ERROR_MESSAGE } from "@/lib/magazine/user-message";
-import { normalizeContentForPublish, needsQualityReview } from "@/lib/magazine/edition-save";
+import {
+  buildNewsletterZeroContentByodDiff,
+  normalizeContentForPublish,
+  needsQualityReview,
+} from "@/lib/magazine/edition-save";
 import { runNewsletterContentSuitabilityGate } from "@/domain/magazine/quality-gate";
 import { sanitizeBrokerPhone } from "@/lib/magazine/public-page-data";
 import { isUuid } from "@/lib/magazine/slug";
@@ -423,6 +427,28 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           metadata: { issue_date: issueDate, slug: ctx.slug, broker_id: ctx.userId },
         })
         .then(() => undefined, () => undefined);
+
+      if (payloadContent !== undefined && edition.content && typeof edition.content === "object") {
+        const byodDiff = buildNewsletterZeroContentByodDiff(edition.content, content);
+        if (byodDiff.evaluatedFields.length > 0) {
+          await supabase
+            .from("activity_events")
+            .insert({
+              actor_id: ctx.userId,
+              entity_type: "magazine",
+              entity_id: edition.id,
+              event_type: "qa_byod_anonymized_diff",
+              metadata: {
+                sessionId: `nl-pub-${edition.id}`,
+                surface: "newsletter",
+                evaluatedFields: byodDiff.evaluatedFields,
+                editedFields: byodDiff.editedFields,
+                fields: byodDiff.fields,
+              },
+            })
+            .then(() => undefined, () => undefined);
+        }
+      }
     }
 
     const origin = request.nextUrl?.origin || getCanonicalSiteUrl();

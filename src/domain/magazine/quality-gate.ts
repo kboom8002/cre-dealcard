@@ -19,6 +19,11 @@ import { FORBIDDEN_SOLICITATION_PHRASES } from '@/ai/prompts/magazine-taskflow';
 import { hasReaderTextLeak } from '@/lib/magazine/llm-guard';
 import { CURATED_CHANNEL_POOL, isCreRelevantArticle } from './news-channels';
 import { isDanglingKoreanWord } from './issue-clustering';
+import {
+  evaluateNewsletterEditorialCraft,
+  type NewsletterCopyFormatMode,
+  type NewsletterEditorialCraftReport,
+} from './editorial-copy-contract';
 
 // ── 타입 정의 ──────────────────────────────────────────────────────
 
@@ -391,6 +396,8 @@ export interface NewsletterSuitabilityResult {
   gossipIssueTitles: string[];
   truncatedFields: string[];
   cadenceMismatches: string[];
+  /** 결정론적 구성·카피 크래프트 8대 규칙(`R1-NL-COPY-01~08`) 상세 채점 결과 */
+  editorialCraft: NewsletterEditorialCraftReport;
 }
 
 const INTERNAL_READER_LABEL_RE =
@@ -500,7 +507,11 @@ function collectSuitabilityTextEntries(
  */
 export function runNewsletterContentSuitabilityGate(
   content: Record<string, unknown>,
-  opts: { cadence?: string | null } = {},
+  opts: {
+    cadence?: string | null;
+    formatMode?: NewsletterCopyFormatMode;
+    toneStance?: 'positive' | 'neutral' | 'negative' | null;
+  } = {},
 ): NewsletterSuitabilityResult {
   const safeContent = asSuitabilityRecord(content) ?? {};
   const cadence = normalizeNewsletterCadence(opts.cadence, safeContent.kind);
@@ -662,6 +673,12 @@ export function runNewsletterContentSuitabilityGate(
   const isFallbackCuratedOnly =
     issueRecords.length > 0 && issueRecords.every((item) => isCuratedFallbackEntry(item));
 
+  const editorialCraft = evaluateNewsletterEditorialCraft(safeContent, {
+    cadence,
+    formatMode: opts.formatMode,
+    toneStance: opts.toneStance ?? null,
+  });
+
   return {
     passed: hardViolations.length === 0 && reviewWarnings.length === 0,
     hardViolations: Array.from(new Set(hardViolations)),
@@ -672,5 +689,6 @@ export function runNewsletterContentSuitabilityGate(
     gossipIssueTitles: Array.from(new Set(gossipIssueTitles)),
     truncatedFields: Array.from(new Set(truncatedFields)),
     cadenceMismatches: Array.from(new Set(cadenceMismatches)),
+    editorialCraft,
   };
 }

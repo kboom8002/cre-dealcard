@@ -229,8 +229,22 @@ export const MARKET_BRIEFING_LINE_MAX_CHARS = 44;
 export const MARKET_BRIEFING_MAX_CHARS = 150;
 
 const BUYER_JARGON_REPLACEMENTS: ReadonlyArray<readonly [RegExp, string]> = [
-  [/자기자본\s*수익률(?:\s*\(ROE\))?/gi, '내 돈 대비 실제 수익률'],
+  [/자기자본\s*수익률(?:\s*\(ROE\))?|\bROE\b/gi, '내 돈 대비 실제 수익률'],
   [/표면\s*수익률(?:\s*\(Cap\s*Rate\))?/gi, '단순 연 월세 수익률'],
+  [/연\s*임대수익률\s*\(\s*Cap\s*Rate\s*\)/gi, '연 임대수익률'],
+  [/순영업소득(?:\s*\(\s*NOI\s*\))?|\bNOI\b/g, '세전 순임대수입'],
+  [/담보인정비율(?:\s*\(\s*LTV\s*\))?\s*한도|\bLTV\s*한도/g, '대출 한도'],
+  [/담보인정비율(?:\s*\(\s*LTV\s*\))?|\bLTV\b/g, '대출 한도 비율'],
+  [/부채상환비율(?:\s*\(\s*DSCR\s*\))?\s*여력|\bDSCR\s*여력/g, '이자 감당 여력'],
+  [/부채상환비율(?:\s*\(\s*DSCR\s*\))?|\bDSCR\b/g, '이자 감당 여력'],
+  [/부실채권(?:\s*\(\s*NPL\s*\))?|\bNPL\b/g, '경매·부실 채권'],
+  [/(?:부동산\s*)?개발금융(?:\s*\(\s*PF\s*\))?|프로젝트\s*파이낸싱(?:\s*\(\s*PF\s*\))?|(?<![A-Za-z])PF(?![A-Za-z])/g, '개발 사업 대출'],
+  [/전년\s*(?:동기\s*)?대비\s*\(\s*YoY\s*\)|\bYoY\b/gi, '전년 대비'],
+  [/전분기\s*대비\s*\(\s*QoQ\s*\)|\bQoQ\b/gi, '전분기 대비'],
+  [/(\d+(?:\.\d+)?)\s*bp(?:\s*\(\s*베이시스포인트\s*\))?\b/gi, '$1베이시스포인트'],
+  [/\bOpEx\b/gi, '건물 운영 경비'],
+  [/\bIRR\b/g, '연평균 복합 수익률'],
+  [/\bWALE\b/g, '평균 잔여 임대기간'],
   [/금리\s*스프레드/gi, '은행 대출금리 차이'],
   [/스프레드/gi, '금리 차이'],
   [/조달\s*금리/gi, '대출 이자율'],
@@ -248,7 +262,7 @@ const BUYER_JARGON_REPLACEMENTS: ReadonlyArray<readonly [RegExp, string]> = [
   [/밸류업\s*여지/gi, '건축·수익 개선 여지'],
   [/밸류업/gi, '가치 제고'],
   [/캡레이트|Cap\s*Rate/gi, '연 임대수익률'],
-  [/캡익스|\bCapEx\b/gi, '시설 보수비'],
+  [/시설\s*보수비\s*\(\s*CapEx\s*\)|캡익스|\bCapEx\b/gi, '시설 보수비'],
   [/AI\s*인텔리전스/gi, '시장 분석'],
   [/큐레이션/gi, '맞춤 선별'],
   [/(?:신중한|면밀한)\s*검토/gi, '현장 확인'],
@@ -502,7 +516,7 @@ function dietHeadlineProse(text: string, maxChars: number): string {
  * 1) 괄호 보조설명 제거 → 2) '및/그리고' 가운뎃점 축약 → 3) 조사·따옴표·문미 서술구 다이어트
  * → 4) 쉼표·대시 완결 절 조합 → 5) 어절 경계 누적 + 매달린 어절 제거. 말줄임표(…)는 절대 붙이지 않는다.
  */
-function compressKoreanTitle(input: string, maxChars: number): string {
+export function compressKoreanTitle(input: string, maxChars: number): string {
   let s = input.replace(/\s+/g, ' ').trim();
   if (!s) return '';
   if (charLength(s) <= maxChars) return tidyTitleTail(s, Math.min(8, charLength(s)));

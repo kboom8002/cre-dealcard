@@ -10,6 +10,8 @@ import { resolveCanonicalAssetUse, toPositiveNumber } from '@/lib/deal-card/cano
 import { buildYieldSetFromBody } from '@/domain/building/mobile-im/yield-set';
 import { maskAddressForPublic } from '@/lib/magazine/public-page-data';
 import { createModuleLogger } from '@/lib/logger';
+import { composeStoryToDealBridge } from './deal-bridge-composer';
+import type { NewsletterCopyFormatMode } from './editorial-copy-contract';
 
 const log = createModuleLogger('magazine-deal-adapter');
 
@@ -272,6 +274,11 @@ export interface AdaptBuildingParams {
     photoUrl?: string;
     [key: string]: unknown;
   } | null;
+  editionContext?: {
+    toneStance?: 'positive' | 'neutral' | 'negative' | null;
+    marketTemp?: string | null;
+    formatMode?: NewsletterCopyFormatMode;
+  } | null;
 }
 
 /**
@@ -279,7 +286,7 @@ export interface AdaptBuildingParams {
  * rich MagazineDealItem.
  */
 export function adaptBuildingToMagazineDeal(params: AdaptBuildingParams): MagazineDealItem {
-  const { building, imDoc, pendingSnippet } = params;
+  const { building, imDoc, pendingSnippet, editionContext } = params;
   const layers = (building.layers && typeof building.layers === 'object' ? building.layers : {}) as Record<string, unknown>;
   const body = (imDoc?.body && typeof imDoc.body === 'object' ? imDoc.body : {}) as Record<string, unknown>;
   const ssotSummary = (body.ssot_summary && typeof body.ssot_summary === 'object' ? body.ssot_summary : {}) as Record<string, unknown>;
@@ -410,11 +417,19 @@ export function adaptBuildingToMagazineDeal(params: AdaptBuildingParams): Magazi
     }
   }
 
-  if (!investmentPoint) {
-    investmentPoint = `${areaSignal ? `${areaSignal} ` : ''}핵심 상권 ${assetType}`;
-  } else if (EXPLICIT_ADDR_RE.test(investmentPoint)) {
-    investmentPoint = maskAddressForPublic(investmentPoint);
-  }
+  investmentPoint = composeStoryToDealBridge({
+    existingInvestmentPoint: investmentPoint ?? null,
+    areaSignal,
+    address,
+    assetType,
+    grossYieldNetOfDeposit,
+    noiCapRate,
+    zoning,
+    floors,
+    toneStance: editionContext?.toneStance ?? null,
+    marketTemp: editionContext?.marketTemp ?? null,
+    formatMode: editionContext?.formatMode ?? 'standard',
+  });
 
   // 6. Router & IM Link
   const imUrl = `/im-lite/${id}`;

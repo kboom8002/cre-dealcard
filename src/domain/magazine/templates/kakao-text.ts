@@ -5,6 +5,7 @@
  */
 import { decodeEntities, safePersonName, safeTemplateVar, stripTags } from '@/lib/magazine/escape';
 import { sanitizeStatutoryField } from '@/lib/legal/broker-statutory-disclosure';
+import { buildMobileLead60CharHook, glossStandardReaderCopy } from '../editorial-copy-contract';
 import { clip } from './format';
 import { MagazineRenderError, type MagazineKakaoRendered } from './types';
 import type { MagazineEmailInput } from '../email-template';
@@ -17,15 +18,7 @@ function plain(s: unknown, max: number): string {
 }
 
 function expandKakaoCreTerms(text: string): string {
-  if (!text) return text;
-  let out = text;
-  if (!/임대수익률\s*\(\s*Cap\s*Rate\s*\)/i.test(out)) {
-    out = out.replace(/\bCap\s*Rate\b/i, '연 임대수익률(Cap Rate)');
-  }
-  if (!/순영업소득\s*\(\s*NOI\s*\)/i.test(out)) {
-    out = out.replace(/\bNOI\b/, '순영업소득(NOI)');
-  }
-  return out;
+  return glossStandardReaderCopy(text);
 }
 
 function resolveKakaoArrivalPhrase(cadence?: string | null): string {
@@ -80,7 +73,15 @@ export function renderMagazineKakaoText(input: MagazineEmailInput): MagazineKaka
   const fixedLen = [...head, '', ...tail].join('\n').length + 2; // 요약 앞뒤 개행 여유
   const room = Math.max(0, Math.min(160, KAKAO_MAX_LENGTH - fixedLen - 10));
   const rawHeadline = typeof input.edition.headline === 'string' ? expandKakaoCreTerms(input.edition.headline) : input.edition.headline;
-  const summary = room >= 20 ? plain(rawHeadline, room) : '';
+  const candidateSummary =
+    typeof rawHeadline === 'string' && rawHeadline.length > room && room >= 24
+      ? buildMobileLead60CharHook({
+          headline: title,
+          briefing: rawHeadline,
+          maxChars: Math.min(58, room),
+        })
+      : rawHeadline;
+  const summary = room >= 20 ? plain(candidateSummary, room) : '';
 
   const text = [...head, ...(summary ? ['', summary] : []), '', ...tail].join('\n');
   if (text.length > KAKAO_MAX_LENGTH) {

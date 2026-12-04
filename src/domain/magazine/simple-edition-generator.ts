@@ -24,6 +24,7 @@ import {
   SIMPLE_NEWS_LIMIT,
 } from '@/lib/magazine/simple-format';
 import { runMagazineQualityGate } from './quality-gate';
+import { compressKoreanTitle, humanizeBuyerCopy } from './issue-clustering';
 import { createModuleLogger } from '@/lib/logger';
 
 const log = createModuleLogger('simple-edition-generator');
@@ -226,8 +227,8 @@ export async function generateSimpleEditionSummary(
       : deriveFallbackKeywords(input);
 
     return {
-      headline: out.headline,
-      briefing: out.briefing,
+      headline: compressKoreanTitle(humanizeBuyerCopy(out.headline), 42) || humanizeBuyerCopy(out.headline),
+      briefing: humanizeBuyerCopy(out.briefing),
       marketTemp: resolvedTemp,
       keywords: cleanedKeywords.length > 0 ? cleanedKeywords : deriveFallbackKeywords(input),
       usedFallback: false,

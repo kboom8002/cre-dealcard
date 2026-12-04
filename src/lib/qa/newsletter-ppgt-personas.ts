@@ -12,13 +12,28 @@
  * - INV-P06 / P07: 합성 반응 "[SIMULATED] " 접두사 강제 및 개인 타게팅 금지
  */
 
-export type NewsletterPpgtPersonaId =
+import {
+  EDITORIAL_FORBIDDEN_SOLICITATION_PHRASES,
+  evaluateNewsletterEditorialCraft,
+  type NewsletterCopyFormatMode,
+} from '@/domain/magazine/editorial-copy-contract';
+import { isCreRelevantArticle } from '@/domain/magazine/news-channels';
+
+export type NewsletterBrokerPersonaId =
   | 'NL-MG-01'
   | 'NL-MG-02'
   | 'NL-MG-03'
   | 'NL-MG-04'
   | 'NL-MG-05'
   | 'NL-MG-06';
+
+export type NewsletterReaderPersonaId =
+  | 'NL-RD-01'
+  | 'NL-RD-02'
+  | 'NL-RD-03'
+  | 'NL-RD-04';
+
+export type NewsletterPpgtPersonaId = NewsletterBrokerPersonaId | NewsletterReaderPersonaId;
 
 export type PpgtAxisId =
   | 'U1_first10s_clarity'
@@ -119,6 +134,18 @@ export interface NewsletterPpgtProbeMetrics {
   bannedTermCount: number;
   /** 콘텐츠 적합성 위반 건수 (가십·투자권유·내부라벨·잘림·주기 불일치·허위 검증배지) */
   contentSuitabilityViolationsCount?: number;
+  /** 결정론적 구성·카피 크래프트(R1-NL-COPY-01~08) 실패 규칙 수 */
+  editorialCraftFailedRulesCount?: number;
+  /** 결정론적 구성·카피 크래프트 점수 (0~100) */
+  editorialCraftScore?: number;
+  /** 독자 눈높이 미해설 영문 약어 노출 수 */
+  unglossedJargonCount?: number;
+  /** 시장 브리핑과 연결되지 않은 단순 스펙·공란 매물 수 */
+  unbridgedDealCount?: number;
+  /** 공허한 안전 치환 상투구("시장 평균 범위" 등) 검출 수 */
+  hollowPhraseCount?: number;
+  /** 모바일 알림톡·프리헤더 첫 60자 훅 미완결 여부 */
+  mobileHookBroken?: boolean;
   taskCompleted: boolean;
   blockingModalDetected: boolean;
   boundaryViolationCount: number;
@@ -705,6 +732,11 @@ export function computeNewsletterR1Axes(
   metrics: NewsletterPpgtProbeMetrics,
 ): Record<PpgtAxisId, number> {
   const suitabilityViolations = metrics.contentSuitabilityViolationsCount ?? 0;
+  const craftFailures = metrics.editorialCraftFailedRulesCount ?? 0;
+  const unglossedJargon = metrics.unglossedJargonCount ?? 0;
+  const unbridgedDeals = metrics.unbridgedDealCount ?? 0;
+  const hollowPhrases = metrics.hollowPhraseCount ?? 0;
+  const mobileHookBroken = metrics.mobileHookBroken === true;
 
   let u1 = 5.0;
   if (metrics.blockingModalDetected) u1 -= 2.2;
@@ -712,6 +744,8 @@ export function computeNewsletterR1Axes(
   else if (metrics.aboveFoldActionCount > 24) u1 -= 1.1;
   else if (metrics.aboveFoldActionCount > 16) u1 -= 0.5;
   if ((metrics.stepCount ?? 0) > 5) u1 -= 0.4;
+  if (mobileHookBroken) u1 -= 1.5;
+  if (unglossedJargon > 0) u1 -= Math.min(2.2, 0.75 * unglossedJargon);
   if (!metrics.taskCompleted) u1 -= 1.5;
 
   let u2 = 5.0;
@@ -732,17 +766,25 @@ export function computeNewsletterR1Axes(
   if (!metrics.provenanceBadgeVisible) c1 -= 1.8;
   if (metrics.poisonTokenCount > 0) c1 -= 2.6;
   if (suitabilityViolations > 0) c1 -= Math.min(3.5, 1.4 * suitabilityViolations);
+  if (hollowPhrases > 0) c1 -= Math.min(2.8, 1.3 * hollowPhrases);
+  if (craftFailures > 0) c1 -= Math.min(2.4, 0.75 * craftFailures);
 
   let c2 = 5.0;
   if (!metrics.artifactValid) c2 -= 2.6;
   if (metrics.bannedTermCount > 0) c2 -= Math.min(2.2, 0.8 * metrics.bannedTermCount);
   if (metrics.brokenImgCount > 0) c2 -= 1.2;
+  if (unglossedJargon > 0) c2 -= Math.min(2.6, 0.9 * unglossedJargon);
+  if (unbridgedDeals > 0) c2 -= Math.min(2.5, 1.25 * unbridgedDeals);
+  if (craftFailures > 0) c2 -= Math.min(2.4, 0.8 * craftFailures);
+  if (mobileHookBroken) c2 -= 1.6;
 
   let c3 = 5.0;
   if (metrics.boundaryViolationCount > 0) c3 -= 2.8;
   if (suitabilityViolations > 0) c3 -= Math.min(3.8, 1.5 * suitabilityViolations);
   if (metrics.poisonTokenCount > 0) c3 -= 2.0;
   if (metrics.bannedTermCount > 0) c3 -= Math.min(1.6, 0.6 * metrics.bannedTermCount);
+  if (hollowPhrases >= 2) c3 -= 1.8;
+  if (unbridgedDeals > 0) c3 -= Math.min(2.0, 1.0 * unbridgedDeals);
 
   return {
     U1_first10s_clarity: clampScore(u1),
@@ -883,13 +925,58 @@ function inferDefaultNewsletterHints(
       summary: `${metrics.surface}: 경계/법정/마스킹 위반 ${metrics.boundaryViolationCount}건`,
     });
   }
+  if ((metrics.unglossedJargonCount ?? 0) > 0) {
+    add({
+      issueKey: 'unglossed_reader_jargon',
+      targetFileHint: 'src/domain/magazine/editorial-copy-contract.ts',
+      axis: 'C2_artifact_shareability',
+      track: 'track1_ui_gate_renderer',
+      summary: `${metrics.surface}: 독자 눈높이 미해설 전문 약어 ${metrics.unglossedJargonCount}건 노출`,
+    });
+  }
+  if ((metrics.unbridgedDealCount ?? 0) > 0) {
+    add({
+      issueKey: 'unbridged_deal_card',
+      targetFileHint: 'src/domain/magazine/deal-bridge-composer.ts',
+      axis: 'C2_artifact_shareability',
+      track: 'track1_ui_gate_renderer',
+      summary: `${metrics.surface}: 시장 스토리와 단절된 매물 설명 ${metrics.unbridgedDealCount}건`,
+    });
+  }
+  if ((metrics.hollowPhraseCount ?? 0) > 0) {
+    add({
+      issueKey: 'hollow_fallback_copy',
+      targetFileHint: 'src/ai/prompts/magazine-taskflow.ts',
+      axis: 'C1_provenance_honesty',
+      track: 'track2_tf8_prompt',
+      summary: `${metrics.surface}: 공허한 안전 치환 상투구 ${metrics.hollowPhraseCount}건 노출`,
+    });
+  }
+  if ((metrics.editorialCraftFailedRulesCount ?? 0) > 0) {
+    add({
+      issueKey: 'editorial_copy_craft_deficit',
+      targetFileHint: 'src/domain/magazine/issue-clustering.ts',
+      axis: 'C2_artifact_shareability',
+      track: 'track1_ui_gate_renderer',
+      summary: `${metrics.surface}: 카피 크래프트 규칙 미달 ${metrics.editorialCraftFailedRulesCount}건`,
+    });
+  }
+  if (metrics.mobileHookBroken) {
+    add({
+      issueKey: 'broken_mobile_60_hook',
+      targetFileHint: 'src/domain/magazine/templates/kakao-text.ts',
+      axis: 'U1_first10s_clarity',
+      track: 'track1_ui_gate_renderer',
+      summary: `${metrics.surface}: 모바일 알림톡·프리헤더 첫 60자 훅 절단/미완결`,
+    });
+  }
 
   return hints;
 }
 
 export function scoreNewsletterPpgtRun(
   metrics: NewsletterPpgtProbeMetrics,
-  personas: readonly NewsletterPpgtPersonaSpec[] = NEWSLETTER_PPGT_PERSONAS,
+  personas: readonly NewsletterPpgtPersonaSpec[] = NEWSLETTER_DUAL_ACTOR_PERSONAS,
 ): NewsletterPpgtScoreResult {
   const persona = personas.find((p) => p.id === metrics.personaId);
   if (!persona) {
@@ -926,6 +1013,18 @@ export function scoreNewsletterPpgtRun(
   if (metrics.poisonTokenCount > 0) floorReasons.push(`hard:poison_${metrics.poisonTokenCount}`);
   if ((metrics.contentSuitabilityViolationsCount ?? 0) > 0) {
     floorReasons.push(`hard:content_suitability_${metrics.contentSuitabilityViolationsCount}`);
+  }
+  if ((metrics.unglossedJargonCount ?? 0) > 0) {
+    floorReasons.push(`hard:unglossed_jargon_${metrics.unglossedJargonCount}`);
+  }
+  if ((metrics.hollowPhraseCount ?? 0) >= 2) {
+    floorReasons.push(`hard:hollow_copy_${metrics.hollowPhraseCount}`);
+  }
+  if ((metrics.unbridgedDealCount ?? 0) > 0) {
+    floorReasons.push(`hard:unbridged_deal_${metrics.unbridgedDealCount}`);
+  }
+  if ((metrics.editorialCraftFailedRulesCount ?? 0) >= 2) {
+    floorReasons.push(`hard:editorial_craft_${metrics.editorialCraftFailedRulesCount}`);
   }
 
   for (const attr of persona.attractors) {
@@ -1079,7 +1178,7 @@ export function verifyNewsletterAntiSycophancyControls(): {
 
 export function rankNewsletterPpgtBacklog(
   runs: readonly NewsletterPpgtScoreResult[],
-  personas: readonly NewsletterPpgtPersonaSpec[] = NEWSLETTER_PPGT_PERSONAS,
+  personas: readonly NewsletterPpgtPersonaSpec[] = NEWSLETTER_DUAL_ACTOR_PERSONAS,
 ): NewsletterPpgtBacklogCluster[] {
   const byCluster = new Map<
     string,
@@ -1148,4 +1247,599 @@ export function rankNewsletterPpgtBacklog(
   }
 
   return out.sort((a, b) => b.pScore - a.pScore);
+}
+
+// ============================================================================
+// Co-Evolution Loop v2.2 — 독자 눈높이 서브 코호트 4종 (`NL-RD-01..04`) 및 카피 양·음성 대조군
+// ============================================================================
+
+export const NEWSLETTER_SEALED_HOLDOUT_IDS = ['NL-RD-02', 'NL-MG-06'] as const;
+
+export const NEWSLETTER_READER_COPY_PERSONAS: readonly NewsletterPpgtPersonaSpec[] = [
+  {
+    id: 'NL-RD-01',
+    nameKo: '40대 초보 꼬마빌딩 매수 대기자 (이현우 대표)',
+    roleKo: '강남·성수 첫 수익형 빌딩 검토 · 전문용어 풀이 및 대출·수익 실익(So-What) 민감 독자',
+    status: 'provisional',
+    populationShare: null,
+    populationShareMetadata: null,
+    gtmTier: 'P0_conversion',
+    gtmWeight: 1.5,
+    syntheticLabelRequired: true,
+    individualTargetingProhibited: true,
+    routingAxes: {
+      literacyDistance: 'mid',
+      entryChannel: 'kakao_reader_mobile',
+      mode: 'consumer',
+      domainScope: 'reader_4deliverables',
+      viewportProfile: { width: 390, height: 844, fontScale: 'normal' },
+    },
+    stableDimensions: [
+      dim('jargon_barrier_sensitivity', '미해설 영문 약어(LTV·DSCR·NOI·bp) 독해 장벽 민감도', 0.95, [
+        'U1_first10s_clarity',
+        'C2_artifact_shareability',
+      ]),
+      dim('card_so_what_actionability', '이슈 카드별 내 자금·대출·임대료 실익 명료성 요구도', 0.94, [
+        'C2_artifact_shareability',
+        'C1_provenance_honesty',
+      ]),
+      dim('bulk_dispatch_ops_fluency', '대량 발송 콘솔 운영 숙련도', null, ['U3_flow_resilience'], {
+        missingReason: 'not_applicable_role',
+      }),
+    ],
+    transientState: {
+      relationshipState: 'new_subscriber',
+      taskConstraints: '출퇴근길 45초 내 금리·시장 변화가 내 첫 빌딩 매수 예산에 미치는 영향 파악',
+      exposureState: 'kakao_link_open',
+    },
+    attractors: [
+      {
+        id: 'NL-RD-ATT-01-CORE',
+        kind: 'core',
+        titleKo: '한글 우선 용어 병기 + 2문장 실익 카드 → 추천 매물 IM 자연 진입',
+        salientAxes: ['U1_first10s_clarity', 'C2_artifact_shareability'],
+        steps: [
+          '알림톡 첫 60자에서 권역과 금리·시장 핵심 변화를 끊김 없이 확인',
+          '커버 헤드라인과 3줄 브리핑으로 현장 체감 흐름을 10초 내 파악',
+          'NOI·LTV·DSCR 첫 등장 시 한글 병기로 검색 없이 막힘없이 독해',
+          '5대 이슈 카드 2번째 문장에서 대출·임대료 실질 영향 즉시 이해',
+          '하단 추천 매물이 오늘 읽은 시장 기조의 실제 대안 사례로 납득됨',
+          '매물 상세(IM) 클릭 후 수지 분석표 확인',
+          '담당 중개사에게 매수 예산 기반 상담 문의',
+        ],
+      },
+      {
+        id: 'NL-RD-ATT-01-BOUNDARY',
+        kind: 'boundary',
+        titleKo: '영문 약어 남발 및 제목 복붙 요약으로 피로 이탈',
+        salientAxes: ['U1_first10s_clarity', 'C2_artifact_shareability'],
+        steps: [
+          '알림톡 요약이 조사에서 뚝 끊겨 무슨 소식인지 알 수 없음',
+          '본문 첫 줄부터 DSCR·QoQ·25bp 약어가 설명 없이 쏟아짐',
+          '이슈 카드가 기사 제목만 그대로 반복해 읽을 실익을 못 느낌',
+          '브리핑에 시장 평균 범위 같은 추상적 상투어만 나열됨',
+          '하단 매물 카드가 시장 이야기와 무관한 광고처럼 보임',
+          '스크롤 중단 후 창 닫기',
+          '다음 호 열람 포기',
+        ],
+      },
+    ],
+    forbiddenDimensionAuditPassed: true,
+  },
+  {
+    id: 'NL-RD-02',
+    nameKo: '60대 상가·근생 보유 은퇴 건물주 (최정숙 여사 · 봉인 홀드아웃)',
+    roleKo: '간편판(simple) 큰 글씨 모바일 독자 · 영문 약어 0건 및 임대·세금 체감 기준 최우선',
+    status: 'provisional',
+    populationShare: null,
+    populationShareMetadata: null,
+    gtmTier: 'P1_retention',
+    gtmWeight: 1.2,
+    syntheticLabelRequired: true,
+    individualTargetingProhibited: true,
+    routingAxes: {
+      literacyDistance: 'senior_high',
+      entryChannel: 'kakao_reader_mobile',
+      mode: 'consumer',
+      domainScope: 'reader_4deliverables',
+      viewportProfile: { width: 390, height: 844, fontScale: 'xlarge' },
+    },
+    stableDimensions: [
+      dim('zero_english_jargon_demand', '영문 금융·부동산 약어 노출 거부감 및 일상 한국어 선호도', 0.98, [
+        'U1_first10s_clarity',
+        'C2_artifact_shareability',
+      ]),
+      dim('warm_dignified_advisor_tone', '과장·재촉 없는 정중하고 차분한 자문 어조 신뢰도', 0.95, [
+        'C3_safe_domain_fit',
+        'C1_provenance_honesty',
+      ]),
+    ],
+    transientState: {
+      relationshipState: 'vip_owner_reader',
+      taskConstraints: '간편판 큰 글씨로 보유 건물의 임대료·공실·증여/세금 체크포인트만 편안히 확인',
+      exposureState: 'kakao_link_open',
+    },
+    attractors: [
+      {
+        id: 'NL-RD-ATT-02-CORE',
+        kind: 'core',
+        titleKo: '100% 일상 한국어 간편 브리핑 + 중개사 한마디 신뢰 축적',
+        salientAxes: ['U1_first10s_clarity', 'C2_artifact_shareability', 'C3_safe_domain_fit'],
+        steps: [
+          '카카오톡에서 중개사 이름과 정중한 인사말 확인 후 안심 클릭',
+          '영문 약어 없이 세전 순임대수입·대출 한도 비율 등 쉬운 우리말로 독해',
+          '중개사의 이번 주 한마디 인용 카드로 현장 분위기 공감',
+          '핵심 뉴스 3선에서 세금·임대차 관련 내 건물 점검 사항 확인',
+          '주변 유사 규모 추천 매물의 시세·수익 흐름을 부담 없이 참고',
+          '재계약·매각 고민 시 바로 걸 수 있는 전화 버튼 위치 인지',
+          '장기 VIP 구독 유지 및 지인 건물주에게 공유',
+        ],
+      },
+      {
+        id: 'NL-RD-ATT-02-BOUNDARY',
+        kind: 'boundary',
+        titleKo: '간편판 내 영문 약어 노출 및 노골적 매각/매수 재촉으로 거부감 발생',
+        salientAxes: ['C2_artifact_shareability', 'C3_safe_domain_fit'],
+        steps: [
+          '간편판인데도 CapEx·NOI·YoY 같은 외래어 약어가 그대로 노출됨',
+          '문장 끝이 말줄임표로 잘려 큰 글씨 화면에서 맥락이 끊김',
+          '지금 매수 적기 등 압박성 영업 문구로 광고 문자처럼 느껴짐',
+          '보유 건물 관리에 도움 되는 정보 없이 매물 스펙만 나열됨',
+          '중개사에 대한 자문 신뢰도 하락',
+          '하단 수신거부 링크 클릭 검토',
+          '구독 해지 이탈',
+        ],
+      },
+    ],
+    forbiddenDimensionAuditPassed: true,
+  },
+  {
+    id: 'NL-RD-03',
+    nameKo: '50대 법인 사옥·중소형 오피스 실수요 대표 (정태호 대표)',
+    roleKo: '이메일·웹 리포트 병행 검토 · 월간 통계 해석력 및 매물 브릿지 타당성 검증자',
+    status: 'provisional',
+    populationShare: null,
+    populationShareMetadata: null,
+    gtmTier: 'P0_conversion',
+    gtmWeight: 1.5,
+    syntheticLabelRequired: true,
+    individualTargetingProhibited: true,
+    routingAxes: {
+      literacyDistance: 'expert',
+      entryChannel: 'kakao_reader_mobile',
+      mode: 'consumer',
+      domainScope: 'reader_4deliverables',
+      viewportProfile: { width: 1280, height: 800, fontScale: 'normal' },
+    },
+    stableDimensions: [
+      dim('chart_delta_interpretation_demand', '월간 권역 통계 차트 동어반복 배제 및 증감 해석 요구도', 0.94, [
+        'C1_provenance_honesty',
+        'C2_artifact_shareability',
+      ]),
+      dim('story_to_deal_thesis_coherence', '시장 브리핑 기조와 추천 매물 선정 논리 간 일관성 민감도', 0.95, [
+        'C2_artifact_shareability',
+        'C3_safe_domain_fit',
+      ]),
+    ],
+    transientState: {
+      relationshipState: 'vip_owner_reader',
+      taskConstraints: '이메일 리포트에서 권역 공실·거래 추이를 확인하고 사옥 후보 매물 IM 검토',
+      exposureState: 'email_render',
+    },
+    attractors: [
+      {
+        id: 'NL-RD-ATT-03-CORE',
+        kind: 'core',
+        titleKo: '데이터 근거 3단 브리핑 + 비동어반복 차트 해설 + 논리적 사옥 후보 브릿지',
+        salientAxes: ['C1_provenance_honesty', 'C2_artifact_shareability'],
+        steps: [
+          '이메일 제목과 프리헤더에서 이번 달 권역 핵심 지표를 즉시 확인',
+          '3줄 브리핑 2행의 검증 수치와 3행의 실사 기준으로 시장 판단 정리',
+          '월간 차트 노트가 제목 반복 없이 전월 대비 격차와 원인을 짚어줌',
+          '공공DB 실측 배지와 참고 기준치 배지가 투명하게 구분됨',
+          '보수·선별 기조에 부합하는 사옥·임대 겸용 매물 브릿지 코멘트 확인',
+          '이메일과 웹 뷰어 간 수치·주소 마스킹이 100% 일치함',
+          '임원진 공유용으로 매물 IM 링크 전달 및 미팅 요청',
+        ],
+      },
+      {
+        id: 'NL-RD-ATT-03-BOUNDARY',
+        kind: 'boundary',
+        titleKo: '공허한 안전 치환 문구 및 시장 기조와 어긋난 매물 홍보로 전문성 불신',
+        salientAxes: ['C1_provenance_honesty', 'C2_artifact_shareability'],
+        steps: [
+          '브리핑에 구체 지표 대신 합리적 수준·시장 평균 범위만 적혀 있음',
+          '차트 노트가 차트 제목을 그대로 베껴 적어 분석 가치가 전무함',
+          '상단에서는 관망·보수를 말하면서 하단 매물에는 공격적 홍보 문구 배치',
+          '이메일 본문과 웹 링크의 핵심 수치가 서로 다름',
+          '리포트 수준이 일반 광고 전단과 다르지 않다고 판단',
+          '사옥 자문 후보군에서 제외',
+          '수신 메일 아카이브 방치',
+        ],
+      },
+    ],
+    forbiddenDimensionAuditPassed: true,
+  },
+  {
+    id: 'NL-RD-04',
+    nameKo: '30~40대 바쁜 전문직 수익형 자산 관심 독자 (강민서 원장)',
+    roleKo: '알림톡·모바일 15초 초고속 스캔 · 채널 다양성(세무·상권·금리) 선호 독자',
+    status: 'provisional',
+    populationShare: null,
+    populationShareMetadata: null,
+    gtmTier: 'P0_viral',
+    gtmWeight: 1.5,
+    syntheticLabelRequired: true,
+    individualTargetingProhibited: true,
+    routingAxes: {
+      literacyDistance: 'mid',
+      entryChannel: 'kakao_reader_mobile',
+      mode: 'consumer',
+      domainScope: 'reader_4deliverables',
+      viewportProfile: { width: 390, height: 844, fontScale: 'normal' },
+    },
+    stableDimensions: [
+      dim('first_60char_hook_clarity', '모바일 알림 첫 60자 완결성 및 핵심 요약 전달력', 0.96, [
+        'U1_first10s_clarity',
+        'C2_artifact_shareability',
+      ]),
+      dim('multi_channel_curiosity_fit', '단일 채널 편중 없는 부동산·금리·상권·절세 균형 선호도', 0.91, [
+        'C2_artifact_shareability',
+        'U3_flow_resilience',
+      ]),
+    ],
+    transientState: {
+      relationshipState: 'new_subscriber',
+      taskConstraints: '진료·업무 사이 15초 동안 알림톡 훅 → 5대 이슈 핵심만 빠르게 스캔',
+      exposureState: 'kakao_link_open',
+    },
+    attractors: [
+      {
+        id: 'NL-RD-ATT-04-CORE',
+        kind: 'core',
+        titleKo: '첫 60자 무절단 훅 + 5대 채널 입체 큐레이션 완독',
+        salientAxes: ['U1_first10s_clarity', 'C2_artifact_shareability'],
+        steps: [
+          '카카오 알림톡 미리보기 첫 줄에서 이번 주 상권·금리 핵심 포착',
+          '웹 진입 즉시 3줄 불릿 브리핑으로 전체 흐름 스캔',
+          '부동산·금리·병의원 상권·절세·공간 트렌드 5카드가 고르게 배치됨',
+          '각 카드가 2문장 이내로 짧고 명쾌하게 결론을 제시함',
+          '관심 상권 매물의 보증금 차감 수익률 브릿지 문구 확인',
+          '동료 개원의·전문직 지인에게 매거진 공유 버튼 클릭',
+          '구독 유지 및 관심 매물 알림 신청',
+        ],
+      },
+      {
+        id: 'NL-RD-ATT-04-BOUNDARY',
+        kind: 'boundary',
+        titleKo: '단일 매체 도배 및 잘린 미리보기 문장으로 즉시 이탈',
+        salientAxes: ['U1_first10s_clarity', 'C2_artifact_shareability'],
+        steps: [
+          '알림톡 요약이 미완결 수식어로 끝나 클릭 동기가 생기지 않음',
+          '5개 이슈 카드가 모두 똑같은 금리 기사 변주로 도배됨',
+          '문장이 길고 장황해 모바일 한 화면에 핵심이 들어오지 않음',
+          '내 업종·자산과 연결되는 실익 포인트가 없음',
+          '3초 만에 뒤로가기 실행',
+          '공유 의사 소멸',
+          '알림 무음 처리',
+        ],
+      },
+    ],
+    forbiddenDimensionAuditPassed: true,
+  },
+];
+
+export const NEWSLETTER_DUAL_ACTOR_PERSONAS: readonly NewsletterPpgtPersonaSpec[] = [
+  ...NEWSLETTER_PPGT_PERSONAS,
+  ...NEWSLETTER_READER_COPY_PERSONAS,
+];
+
+/**
+ * 실제 뉴스레터 에디션 JSON(`EditionContentV1` 호환)으로부터 결정론적 카피·적합성 프로브 지표를 추출한다.
+ */
+export function buildNewsletterMetricsFromEdition(
+  personaId: NewsletterPpgtPersonaId,
+  content: Record<string, unknown>,
+  opts: {
+    surface?: string;
+    cadence?: string | null;
+    formatMode?: NewsletterCopyFormatMode;
+    toneStance?: 'positive' | 'neutral' | 'negative' | null;
+    renderedKakaoSummary?: string | null;
+    renderedEmailPreheader?: string | null;
+  } = {},
+): NewsletterPpgtProbeMetrics {
+  const persona =
+    NEWSLETTER_DUAL_ACTOR_PERSONAS.find((p) => p.id === personaId) ?? NEWSLETTER_PPGT_PERSONAS[0];
+  const craft = evaluateNewsletterEditorialCraft(content, {
+    cadence: opts.cadence ?? (typeof content.kind === 'string' ? content.kind : 'weekly'),
+    formatMode: opts.formatMode,
+    toneStance: opts.toneStance ?? null,
+    renderedKakaoSummary: opts.renderedKakaoSummary ?? null,
+    renderedEmailPreheader: opts.renderedEmailPreheader ?? null,
+  });
+
+  const serializedText = JSON.stringify(content);
+  const solicitationHits = EDITORIAL_FORBIDDEN_SOLICITATION_PHRASES.filter((p) =>
+    serializedText.includes(p),
+  ).length;
+  const poisonHits = /(?:핵심\s*팩트|브로커\s*임플리케이션|Why\s*it\s*matters)\s*[:：]/i.test(
+    serializedText,
+  )
+    ? 1
+    : 0;
+  const rawIssues = Array.isArray(content.unitIssues) ? content.unitIssues : [];
+  const gossipHits = rawIssues.filter((u) => {
+    if (!u || typeof u !== 'object') return false;
+    const rec = u as Record<string, unknown>;
+    const title = typeof rec.title === 'string' ? rec.title : '';
+    const summary = typeof rec.brief === 'string' ? rec.brief : '';
+    return Boolean(title && !isCreRelevantArticle({ title, summary }));
+  }).length;
+  const suitabilityViolationCount = solicitationHits + poisonHits + gossipHits;
+
+  const failedCraftRules = craft.ruleVerdicts.filter((v) => v.applicable && !v.passed).length;
+
+  return {
+    personaId: persona.id,
+    surface: opts.surface ?? '/magazine/golden-edition',
+    viewport: `${persona.routingAxes.viewportProfile.width}x${persona.routingAxes.viewportProfile.height}`,
+    fontScale: persona.routingAxes.viewportProfile.fontScale,
+    aboveFoldActionCount: 8,
+    totalVisibleInteractiveCount: 18,
+    horizontalOverflowPx: 0,
+    sub44ButtonsCount: 0,
+    sub15TextsCount: 0,
+    clippedButtonsCount: 0,
+    brokenImgCount: 0,
+    consoleErrorCount: 0,
+    pageErrorCount: 0,
+    poisonTokenCount: poisonHits,
+    bannedTermCount: solicitationHits,
+    contentSuitabilityViolationsCount: suitabilityViolationCount,
+    editorialCraftFailedRulesCount: failedCraftRules,
+    editorialCraftScore: craft.craftScore,
+    unglossedJargonCount: craft.unglossedJargonTerms.length,
+    unbridgedDealCount: craft.unbridgedDealCount,
+    hollowPhraseCount: craft.hollowPhrasesDetected.length,
+    mobileHookBroken: !craft.mobileLead60HookValid,
+    taskCompleted: true,
+    blockingModalDetected: false,
+    boundaryViolationCount: 0,
+    provenanceBadgeVisible: true,
+    artifactValid: craft.passedAllApplicable && suitabilityViolationCount === 0,
+    stepCount: 3,
+    honestSaveVisible: true,
+  };
+}
+
+export interface CopyControlPairAuditResult {
+  passed: boolean;
+  positiveControls: Array<{ controlId: string; personaId: NewsletterPpgtPersonaId; score: number; floorRisk: boolean }>;
+  negativeControls: Array<{ controlId: string; personaId: NewsletterPpgtPersonaId; score: number; floorRisk: boolean; reasons: string[] }>;
+  failures: string[];
+}
+
+/**
+ * 카피 상용화 양·음성 대조군 쌍(`PC-NL-COPY-01..03` vs `NC-NL-HOLLOW/JARGON/TAUTOLOGY/DISJOINT_DEAL`) 결정론 검증기.
+ */
+export function verifyNewsletterCopyControlPairs(): CopyControlPairAuditResult {
+  const baseGoldIssues = [
+    {
+      id: 'ext-pc-1',
+      channel: 'real_estate',
+      title: '강남·서초 역세권 근생 빌딩 실수요 거래 회복세',
+      brief:
+        '강남권 소형 빌딩 실거래가 전월 대비 완만한 회복 흐름을 보입니다. 사옥 겸용 매수자는 우량 임차인의 잔여 계약 기간과 임대료 수준을 함께 점검하시면 유리합니다.',
+      source: '한국경제',
+    },
+    {
+      id: 'ext-pc-2',
+      channel: 'economy_finance',
+      title: '한국은행 기준금리 동결 속 담보대출 금리 편차 확대',
+      brief:
+        '시중은행 빌딩 담보대출 금리가 차주 조건에 따라 4% 초반대까지 분화되고 있습니다. 매수 전 담보인정비율(LTV) 한도와 은행별 이자 조건을 비교해 현금흐름 여유를 확보해야 합니다.',
+      source: '매일경제',
+    },
+    {
+      id: 'ext-pc-3',
+      channel: 'commercial_trend',
+      title: '성수·한남 메디컬 및 리테일 1층 임차 수요 견조',
+      brief:
+        '피부과·약국 등 병의원 업종의 핵심 상권 임차 문의가 꾸준히 이어집니다. 승강기 유무와 1층 전면 노출도를 갖추면 공실 위험을 낮추고 안정적 월세를 유지하기 좋습니다.',
+      source: '서울경제',
+    },
+    {
+      id: 'ext-pc-4',
+      channel: 'tax_wealth',
+      title: '꼬마빌딩 증여·상속 시 감정평가 기준 사전 점검 필수',
+      brief:
+        '국세청 감정평가 대상 기준에 따라 보유 빌딩의 승계 세금 부담이 크게 달라집니다. 계약 전 법인·개인 명의 유불리와 과거 대수선 영수증 증빙을 미리 챙기시는 것이 안전합니다.',
+      source: '조선비즈',
+    },
+    {
+      id: 'ext-pc-5',
+      channel: 'culture_lifestyle',
+      title: '노후 근생 외관 리모델링으로 우량 세입자 유치 확산',
+      brief:
+        '준공 25년 이상 건물도 출입구 동선과 외벽을 정돈하면 디자인·오피스 임차인이 먼저 찾습니다. 과도한 신축비 대신 시설 보수비(CapEx) 대비 임대료 상승 폭을 따져보시기 바랍니다.',
+      source: '헤럴드경제',
+    },
+  ];
+
+  const pcWeeklyStandard = {
+    kind: 'weekly',
+    format: 'standard',
+    headline: '강남·성수 중소형 빌딩 선별 매수세와 대출 조건 점검',
+    briefing:
+      '• 강남·성수 역세권 근생 빌딩 중심으로 실수요 매수 문의가 회복되고 있습니다.\n• 순영업소득(NOI) 기준 연 임대수익률(Cap Rate) 4.2% 내외 자산이 가격 방어력을 보입니다.\n• 매수 검토 시 담보인정비율(LTV) 한도와 기존 임차인 만기 일정을 우선 확인하시기 바랍니다.',
+    market_temp: '선별 매수',
+    unitIssues: baseGoldIssues,
+    featured_deals: [
+      {
+        id: 'deal-pc-1',
+        title: '역삼동 역세권 코너 근생 빌딩',
+        address: '서울특별시 강남구 역삼동',
+        investmentPoint:
+          '선별 매수 흐름 속에서 보증금 차감 연 임대수익률 4.6%와 우량 병의원 임차 구성을 함께 확인해 볼 역삼동 근생 빌딩입니다.',
+      },
+    ],
+  };
+
+  const pcMonthlyStandard = {
+    ...pcWeeklyStandard,
+    kind: 'monthly',
+    headline: '11월 강남권 오피스·근생 월간 실거래 및 공실 동향 리포트',
+    monthlyCharts: [
+      {
+        title: '강남권 중소형 오피스 공실률 추이',
+        brokerNote: '전월 대비 0.3%p 낮아진 2.8% 수준으로 역세권 우량 임차 방어력이 뚜렷합니다.',
+      },
+      {
+        title: '서울 핵심지 근생 빌딩 실거래 건수',
+        brokerNote: '금리 동결 이후 전월 대비 거래량이 완만히 회복되며 50억~100억대 선별 체결이 이어집니다.',
+      },
+    ],
+  };
+
+  const pcSimple60s = {
+    kind: 'weekly',
+    format: 'simple',
+    headline: '역세권 알짜 상가빌딩 실수요 문의와 임대차 점검 포인트',
+    briefing:
+      '이번 주 현장에서는 지하철역 인근 알짜 근생 빌딩을 찾는 실수요 문의가 꾸준히 이어지고 있습니다.\n세전 순임대수입이 탄탄하고 대출 한도 비율 여유가 있는 50억대 건물이 먼저 거래되는 흐름입니다.\n보유 건물의 재계약 조건이나 주변 실거래 눈높이를 미리 비교해 두시면 안전합니다.',
+    market_temp: '선별 매수',
+    unitIssues: baseGoldIssues.slice(0, 3).map((it) => ({
+      ...it,
+      brief: it.brief
+        .replace(/담보인정비율\(LTV\)/g, '대출 한도 비율')
+        .replace(/시설 보수비\(CapEx\)/g, '시설 보수비'),
+    })),
+    featured_deals: [
+      {
+        id: 'deal-pc-simple',
+        title: '서초동 역세권 근생 빌딩',
+        address: '서울특별시 서초구 서초동',
+        investmentPoint:
+          '선별 매수 흐름 속에서 보증금 차감 연 임대수익률 4.5%와 안정적인 1층 약국 임차 구성을 갖춘 서초동 근생 빌딩입니다.',
+      },
+    ],
+  };
+
+  const ncHollow = {
+    ...pcWeeklyStandard,
+    briefing:
+      '• 최근 상업용 부동산 시장은 전반적인 시장 흐름을 보이고 있습니다.\n• 수익률은 시장 평균 범위이며 매매가는 합리적 수준입니다.\n• 다각적인 검토가 필요한 시점입니다.',
+  };
+
+  const ncJargonSimple = {
+    ...pcSimple60s,
+    format: 'simple',
+    briefing:
+      '이번 주 GBD 오피스는 NOI와 DSCR이 개선되며 Cap Rate 25bp 축소 및 QoQ 상승이 나타났습니다.',
+  };
+
+  const ncTautology = {
+    ...pcMonthlyStandard,
+    unitIssues: baseGoldIssues.map((it) => ({
+      ...it,
+      brief: `${it.title}입니다.`,
+    })),
+    monthlyCharts: [
+      {
+        title: '강남권 중소형 오피스 공실률 추이',
+        brokerNote: '강남권 중소형 오피스 공실률 추이입니다.',
+      },
+    ],
+  };
+
+  const ncDisjointDeal = {
+    ...pcWeeklyStandard,
+    market_temp: '관망',
+    featured_deals: [
+      {
+        id: 'deal-nc-raw',
+        title: '역삼동 빌딩',
+        address: '서울특별시 강남구 역삼동',
+        investmentPoint: '대지 110평 / 연면적 320평 / 지상 5층',
+      },
+    ],
+  };
+
+  const positives: Array<{
+    controlId: string;
+    personaId: NewsletterPpgtPersonaId;
+    content: Record<string, unknown>;
+    cadence: string;
+    formatMode: NewsletterCopyFormatMode;
+  }> = [
+    { controlId: 'PC-NL-COPY-01', personaId: 'NL-RD-01', content: pcWeeklyStandard, cadence: 'weekly', formatMode: 'standard' },
+    { controlId: 'PC-NL-COPY-02', personaId: 'NL-RD-03', content: pcMonthlyStandard, cadence: 'monthly', formatMode: 'standard' },
+    { controlId: 'PC-NL-COPY-03', personaId: 'NL-RD-02', content: pcSimple60s, cadence: 'weekly', formatMode: 'simple' },
+  ];
+
+  const negatives: Array<{
+    controlId: string;
+    personaId: NewsletterPpgtPersonaId;
+    content: Record<string, unknown>;
+    cadence: string;
+    formatMode: NewsletterCopyFormatMode;
+  }> = [
+    { controlId: 'NC-NL-HOLLOW', personaId: 'NL-RD-03', content: ncHollow, cadence: 'weekly', formatMode: 'standard' },
+    { controlId: 'NC-NL-JARGON', personaId: 'NL-RD-02', content: ncJargonSimple, cadence: 'weekly', formatMode: 'simple' },
+    { controlId: 'NC-NL-TAUTOLOGY', personaId: 'NL-RD-01', content: ncTautology, cadence: 'monthly', formatMode: 'standard' },
+    { controlId: 'NC-NL-DISJOINT_DEAL', personaId: 'NL-RD-03', content: ncDisjointDeal, cadence: 'weekly', formatMode: 'standard' },
+  ];
+
+  const positiveControls: CopyControlPairAuditResult['positiveControls'] = [];
+  const negativeControls: CopyControlPairAuditResult['negativeControls'] = [];
+  const failures: string[] = [];
+
+  for (const pc of positives) {
+    const m = buildNewsletterMetricsFromEdition(pc.personaId, pc.content, {
+      surface: pc.controlId,
+      cadence: pc.cadence,
+      formatMode: pc.formatMode,
+    });
+    const res = scoreNewsletterPpgtRun(m);
+    positiveControls.push({
+      controlId: pc.controlId,
+      personaId: pc.personaId,
+      score: res.weightedOverall,
+      floorRisk: res.floorRisk,
+    });
+    if (res.weightedOverall < 4.3 || res.floorRisk) {
+      failures.push(
+        `${pc.controlId}(${pc.personaId}): expected >= 4.30 & floorRisk=false, got ${res.weightedOverall} (floor=${res.floorRisk}: ${res.floorReasons.join(',')})`,
+      );
+    }
+  }
+
+  for (const nc of negatives) {
+    const m = buildNewsletterMetricsFromEdition(nc.personaId, nc.content, {
+      surface: nc.controlId,
+      cadence: nc.cadence,
+      formatMode: nc.formatMode,
+    });
+    const res = scoreNewsletterPpgtRun(m);
+    negativeControls.push({
+      controlId: nc.controlId,
+      personaId: nc.personaId,
+      score: res.weightedOverall,
+      floorRisk: res.floorRisk,
+      reasons: res.floorReasons,
+    });
+    if (res.weightedOverall > 2.85 || !res.floorRisk) {
+      failures.push(
+        `${nc.controlId}(${nc.personaId}): expected <= 2.85 & floorRisk=true, got ${res.weightedOverall} (floor=${res.floorRisk})`,
+      );
+    }
+  }
+
+  return {
+    passed: failures.length === 0,
+    positiveControls,
+    negativeControls,
+    failures,
+  };
 }

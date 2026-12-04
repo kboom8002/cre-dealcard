@@ -47,6 +47,7 @@ import {
   resolveDealCoverPhoto,
   resolveDealPhotoUrls,
 } from './deal-adapter';
+import { glossStandardReaderCopy } from './editorial-copy-contract';
 
 import { createModuleLogger } from '@/lib/logger';
 const log = createModuleLogger('weekly-generator');
@@ -1042,7 +1043,8 @@ export const generateWeeklyMagazine = async (params: GenerateWeeklyParams): Prom
   };
 
   // 6. 콘텐츠 구성 (없는 섹션은 키 자체를 만들지 않는다)
-  const briefingText = output.ai_briefing;
+  const seenGlossTerms = new Set<string>();
+  const briefingText = glossStandardReaderCopy(output.ai_briefing, seenGlossTerms);
   const headline =
     briefingText
       .split('\n')
@@ -1137,6 +1139,10 @@ export const generateWeeklyMagazine = async (params: GenerateWeeklyParams): Prom
           status: d.status,
         },
         imDoc: d.imDoc,
+        editionContext: {
+          marketTemp: cover.marketTemp,
+          formatMode: 'standard',
+        },
       });
       return adapted as unknown as Record<string, unknown>;
     });

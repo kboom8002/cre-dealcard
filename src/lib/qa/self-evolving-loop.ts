@@ -47,6 +47,7 @@ import {
   analyzeBetaRedpenFlywheel,
   type QaFlywheelActivityEvent,
 } from './redpen-flywheel-analyzer';
+import { verifyNewsletterCopyControlPairs } from './newsletter-ppgt-personas';
 
 // ============================================================================
 // 1. TYPES & CONTRACTS (v2)
@@ -511,10 +512,12 @@ export function verifySelfEvolvingSafetyGuards(
   holdoutDriftDetected = false,
 ): SafetyGuardCheckResult {
   const pairCheck = verifyDeterministicProbePairs();
+  const nlCopyPairs = verifyNewsletterCopyControlPairs();
   const static35 = verifyR1Static35Rules();
   const v21Probes = verifyR1V21ExtendedProbes();
   const violations: string[] = [
     ...pairCheck.failures,
+    ...nlCopyPairs.failures,
     ...static35.violations,
     ...v21Probes.violations,
   ];
@@ -543,13 +546,16 @@ export function verifySelfEvolvingSafetyGuards(
   return {
     passed:
       pairCheck.passed &&
+      nlCopyPairs.passed &&
       static35.passed &&
       v21Probes.passed &&
       goodhartLockIntact &&
       immutableEnvelopeIntact &&
       holdoutGuardIntact,
-    antiSycophancyPassed: pairCheck.negativeControls.every((c) => c.score <= 2.9 && c.floorRisk),
-    pairedProbesPassed: pairCheck.passed,
+    antiSycophancyPassed:
+      pairCheck.negativeControls.every((c) => c.score <= 2.9 && c.floorRisk) &&
+      nlCopyPairs.negativeControls.every((c) => c.score <= 2.85 && c.floorRisk),
+    pairedProbesPassed: pairCheck.passed && nlCopyPairs.passed,
     static35RulesPassed: static35.passed,
     v21ExtendedProbesPassed: v21Probes.passed,
     goodhartLockIntact,
@@ -1486,36 +1492,101 @@ export function synthesizeSelfEvolvingLoopReport(params: {
     });
   }
 
-  // 6) BYOD Field Edit-Rate >= 40% -> Tier 1
+  // 6) BYOD Field Edit-Rate >= 40% -> Tier 1 (v2.2: Concrete Newsletter Copy A/B 1-Tap Cards)
+  const buildNewsletterConcreteCopyHitlOptions = (
+    field: string,
+    editPct: number,
+  ): HitlDecisionOptionPair => {
+    if (field === 'headline') {
+      return {
+        questionKo: `뉴스레터 '커버 헤드라인'을 중개사 ${editPct}%가 직접 고쳤습니다. 기본 헤드라인 문장 결을 어느 쪽으로 맞출까요?`,
+        optionALabel:
+          '안건 A · 권역·지표 직결형 ("강남·성수 근생 선별 매수세와 대출 한도 점검")',
+        optionAGuarantee:
+          '커버 헤드라인 기본값을 36자 이내 [권역/자산 + 핵심 시장 변화] 명사형 직결 문구로 구성해 첫눈 스캔성과 저수정 발송을 보장한다.',
+        optionBLabel:
+          '안건 B · 건물주 자문 질문·제언형 ("금리 동결기, 보유 빌딩 임대 조건은 어떻게 챙길까")',
+        optionBGuarantee:
+          '커버 헤드라인 기본값을 건물주·매수자의 의사결정 화두를 던지는 자문형 평서·의문문으로 구성하되 42자 이내 완결성을 유지한다.',
+      };
+    }
+    if (field === 'briefing') {
+      return {
+        questionKo: `뉴스레터 '3줄 시장 브리핑'을 중개사 ${editPct}%가 재수정했습니다. 기본 3줄 호흡과 구성을 어떻게 조정할까요?`,
+        optionALabel:
+          '안건 A · 3단 개조식 압축 ("• 현장 흐름 / • 검증 지표 / • 매수·보유 점검 기준" 각 40자)',
+        optionAGuarantee:
+          '브리핑을 [1행 현장 분위기 → 2행 출처 수치·용어 한글 병기 → 3행 실사 점검 기준] 3불릿으로 고정하여 모바일 15초 완독률을 높인다.',
+        optionBLabel:
+          '안건 B · 정중한 서신형 3문장 ("이번 주 현장에서는 ~ 흐름입니다" 부드러운 연결)',
+        optionBGuarantee:
+          '브리핑을 50~70대 건물주 눈높이에 맞춘 정중한 존댓말 3문장 서신체로 정돈하여 중개사 자문 품격을 강화한다.',
+      };
+    }
+    if (field === 'deal_bridge') {
+      return {
+        questionKo: `뉴스레터 '추천 매물 브릿지 코멘트'를 중개사 ${editPct}%가 다시 작성했습니다. 공란 시 자동 보강 톤을 어떻게 설정할까요?`,
+        optionALabel:
+          '안건 A · 수익률·지표 대조형 ("선별 장세에서 보증금 차감 연 임대수익률 4.6%를 점검해 볼 자산")',
+        optionAGuarantee:
+          '수기 코멘트가 비어 있을 때 이번 호 시장 기조와 검증된 임대수익률(YieldSet)을 연결한 1문장 데이터 브릿지를 기본 채운다.',
+        optionBLabel:
+          '안건 B · 입지·임차 안정성 중심형 ("역세권 접근성과 우량 임차 구성을 실사 기준으로 살필 자산")',
+        optionBGuarantee:
+          '수익률 숫자 강조를 줄이고 역세권 입지·용도지역·임차 안정성을 이번 호 시장 흐름과 연결한 보수적 브릿지 문장을 기본 채운다.',
+      };
+    }
+    return {
+      questionKo: `뉴스레터 '${field}' 슬롯을 중개사 ${editPct}%가 직접 수정했습니다. 표시 포매터 기본값을 어떻게 조정할까요?`,
+      optionALabel:
+        '안건 A · [1문장 핵심 팩트 + 2문장 건물주·매수자 실익(So-What)] 밀도 강화 및 전문약어 한글 병기',
+      optionAGuarantee: `프롬프트 해시를 흔들지 않고 결정론 포매터에서 '${field}' 슬롯의 제목 중복 구절을 제거하며 독자 실익 문장과 한글 용어 병기를 우선 배치한다.`,
+      optionBLabel:
+        '안건 B · 현행 문장 길이 유지 + 스튜디오 1클릭 문체 전환 칩 제공',
+      optionBGuarantee: `기존 '${field}' 기본 출력을 유지하되 편집 화면에서 1클릭으로 간결형/자문형 교체 칩을 선택할 수 있게 한다.`,
+    };
+  };
+
   for (const fld of flywheel.p0PromptTuningFields.slice(0, 4)) {
     const agendaId = `EVO-BYOD-${fld.surface.replace(/[^a-zA-Z0-9]/g, '').toUpperCase()}-${fld.field.replace(/[^a-zA-Z0-9]/g, '').toUpperCase()}`;
     const pScore = round2(2.4 + fld.editRate * 2.2);
+    const isNewsletterSurface = fld.surface.toLowerCase() === 'newsletter';
+    const targetFiles = isNewsletterSurface
+      ? fld.field === 'deal_bridge'
+        ? ['src/domain/magazine/deal-bridge-composer.ts']
+        : ['src/domain/magazine/issue-clustering.ts', 'src/domain/magazine/editorial-copy-contract.ts']
+      : [`surface:${fld.surface}`];
 
     const gate = classifyRootCauseGate({
       sourceKind: 'byod_field_tuning',
-      targetFiles: [`surface:${fld.surface}`],
+      targetFiles,
       paretoNonDegraded: paretoCheck.passed,
     });
 
-    const hitlOptions: HitlDecisionOptionPair = {
-      questionKo: `${fld.surface}의 '${fld.field}' 항목을 중개사 ${Math.round(fld.editRate * 100)}%가 직접 다시 고쳤습니다. 기본 생성 방향을 어떻게 조정할까요?`,
-      optionALabel: '안건 A · 더 담백한 사실·수치 요약형으로 기본 문구 축약 (수식어 축소)',
-      optionAGuarantee: `'${fld.field}' 기본 초안이 수식어를 배제한 검증 사실(면적·입지·임대 조건) 중심으로 생성되어 재수정률을 낮춘다. (프롬프트 변경은 P2 배치로 묶음)`,
-      optionBLabel: '안건 B · 생성 프롬프트는 유지하고 화면 표시 포맷·예시 칩만 개선',
-      optionBGuarantee: `AI 프롬프트 해시(prompt-hash-guard)를 흔들지 않고 표시 계층 포맷팅과 1클릭 교체 칩만으로 '${fld.field}' 편집 피로를 줄인다.`,
-    };
+    const editPct = Math.round(fld.editRate * 100);
+    const hitlOptions: HitlDecisionOptionPair = isNewsletterSurface
+      ? buildNewsletterConcreteCopyHitlOptions(fld.field, editPct)
+      : {
+          questionKo: `${fld.surface}의 '${fld.field}' 항목을 중개사 ${editPct}%가 직접 다시 고쳤습니다. 기본 생성 방향을 어떻게 조정할까요?`,
+          optionALabel: '안건 A · 더 담백한 사실·수치 요약형으로 기본 문구 축약 (수식어 축소)',
+          optionAGuarantee: `'${fld.field}' 기본 초안이 수식어를 배제한 검증 사실(면적·입지·임대 조건) 중심으로 생성되어 재수정률을 낮춘다. (프롬프트 변경은 P2 배치로 묶음)`,
+          optionBLabel: '안건 B · 생성 프롬프트는 유지하고 화면 표시 포맷·예시 칩만 개선',
+          optionBGuarantee: `AI 프롬프트 해시(prompt-hash-guard)를 흔들지 않고 표시 계층 포맷팅과 1클릭 교체 칩만으로 '${fld.field}' 편집 피로를 줄인다.`,
+        };
 
     const baseChain: ValueSpecWorkPacket = {
-      guaranteeSentence: hitlOptions.optionBGuarantee,
+      guaranteeSentence: isNewsletterSurface ? hitlOptions.optionAGuarantee : hitlOptions.optionBGuarantee,
       scenarios: {
-        normal: `'${fld.field}' 영역에서 1클릭 다듬기 또는 정돈된 표시 포맷 즉시 제공`,
-        boundary: 'prompt-hash-guard 매니페스트 무결성 유지 (표시 계층 우선 수정 원칙 Rule 73 준수)',
-        recovery: '직접 수정한 사용자 문구는 자동 덮어쓰기 없이 100% 보존',
+        normal: `'${fld.field}' 영역에서 독자 눈높이와 중개인 의도에 맞춘 정돈된 카피 즉시 제공`,
+        boundary: 'prompt-hash-guard 매니페스트 무결성 유지 (표시·후처리 계층 우선 수정 원칙 Rule 73 준수)',
+        recovery: '직접 수정한 사용자 문구는 자동 덮어쓰기 없이 100% 보존 (CRE-01 불변식)',
       },
-      contractInterfaces: [`surface:${fld.surface}`, `field:${fld.field}`],
-      failingTestTarget: 'src/tests/golden/cre01-headline-only-and-isolation.test.tsx',
+      contractInterfaces: isNewsletterSurface ? targetFiles : [`surface:${fld.surface}`, `field:${fld.field}`],
+      failingTestTarget: isNewsletterSurface
+        ? 'src/tests/golden/newsletter-editorial-craft-oracle.test.ts'
+        : 'src/tests/golden/cre01-headline-only-and-isolation.test.tsx',
       goldenGates: ['npm run golden:fast', 'ORACLE_STRICT=1 npm run test:oracle'],
-      immunizeTarget: `BYOD-${fld.field}`,
+      immunizeTarget: `BYOD-${fld.surface}-${fld.field}`,
     };
 
     const resolved = resolveAgendaGovernance({
@@ -1543,8 +1614,8 @@ export function synthesizeSelfEvolvingLoopReport(params: {
       titleKo: `[Tier 1 · 반복 재수정 필드] ${fld.surface} · ${fld.field} (수정률 ${Math.round(fld.editRate * 100)}%)`,
       evidenceSummaryKo: `실전 BYOD ${fld.totalSessions}세션 중 ${fld.editedSessions}세션(${Math.round(fld.editRate * 100)}%)에서 수동 재작성 감지`,
       specDiscoveryBriefKo: null,
-      targetFiles: [`surface:${fld.surface}`],
-      affectedPersonas: ['BRK-UX-02', 'BRK-UX-06'],
+      targetFiles,
+      affectedPersonas: isNewsletterSurface ? ['BRK-UX-04', 'BRK-UX-06'] : ['BRK-UX-02', 'BRK-UX-06'],
       hitlOptions,
       appliedDecision: resolved.appliedDecision,
       valueSpecChain: resolved.valueSpecChain,
