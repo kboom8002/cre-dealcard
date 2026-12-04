@@ -2,6 +2,44 @@
 
 import React, { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import Image from "next/image";
+
+/**
+ * Rewrites loopback dev/seed URLs (`http://localhost:3000/vibe-bg/...`) to safe relative paths
+ * and flags non-Supabase external/data/api URLs as `unoptimized` so `next/image` never crashes
+ * public `/im-lite/[buildingId]` rendering (`ERR-53FE` immunity).
+ */
+export function normalizePublicImPhotoUrl(rawUrl: string): string {
+  const trimmed = String(rawUrl || "").trim();
+  if (!trimmed) return "";
+  const loopbackMatch = trimmed.match(/^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?(\/.*)$/i);
+  if (loopbackMatch) {
+    return loopbackMatch[1];
+  }
+  return trimmed;
+}
+
+export function isUnoptimizedPublicImPhoto(src: string): boolean {
+  const normalized = normalizePublicImPhotoUrl(src);
+  if (!normalized) return true;
+  if (
+    normalized.startsWith("/api/") ||
+    normalized.startsWith("/vibe-bg/") ||
+    normalized.startsWith("data:") ||
+    normalized.startsWith("blob:")
+  ) {
+    return true;
+  }
+  if (/^https?:\/\//i.test(normalized)) {
+    try {
+      const host = new URL(normalized).hostname.toLowerCase();
+      if (host.endsWith(".supabase.co")) return false;
+    } catch {
+      return true;
+    }
+    return true;
+  }
+  return false;
+}
 import {
   FOCUSABLE_SELECTOR,
   getFocusableTrapTarget,
@@ -238,10 +276,10 @@ export function PhotoGallery({
                 ) : (
                   <div className="relative w-full aspect-[16/10] sm:aspect-[16/9] bg-neutral-800">
                     <Image
-                      src={item.url}
+                      src={normalizePublicImPhotoUrl(item.url)}
                       alt={item.label}
                       fill
-                      unoptimized={item.url.startsWith("/api/") || item.url.startsWith("data:")}
+                      unoptimized={isUnoptimizedPublicImPhoto(item.url)}
                       className="object-cover"
                       sizes="(max-width: 768px) 88vw, 78vw"
                       loading="lazy"
@@ -411,13 +449,10 @@ export function PhotoGallery({
               </div>
             ) : sortedItems[lightboxIdx]?.url ? (
               <Image
-                src={sortedItems[lightboxIdx].url}
+                src={normalizePublicImPhotoUrl(sortedItems[lightboxIdx].url)}
                 alt={sortedItems[lightboxIdx]?.label || ""}
                 fill
-                unoptimized={
-                  sortedItems[lightboxIdx].url.startsWith("/api/") ||
-                  sortedItems[lightboxIdx].url.startsWith("data:")
-                }
+                unoptimized={isUnoptimizedPublicImPhoto(sortedItems[lightboxIdx].url)}
                 className="object-contain"
                 sizes="100vw"
                 priority

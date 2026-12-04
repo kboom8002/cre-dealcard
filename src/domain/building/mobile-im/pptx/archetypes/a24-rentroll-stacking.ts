@@ -1055,8 +1055,27 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
         r.slice(0, 3).some((c: any) => String(c || '').includes('공실')),
       );
       if (leasableRows.length > 0 && vacantRows.length > 0) {
-        const vacPct = Math.round((vacantRows.length / leasableRows.length) * 1000) / 10;
-        occupancyCaption = `임대 현황: 임대가능 ${leasableRows.length}개 호실 중 공실 ${vacantRows.length}건 (호실 기준 ${vacPct.toFixed(1)}%)`;
+        const unitVacPct = Math.round((vacantRows.length / leasableRows.length) * 1000) / 10;
+        const leaseAreaColIdx = HEADERS.findIndex((h) => /임대면적|면적/.test(String(h || '')));
+        const parseAreaNum = (cell: unknown): number => {
+          const n = parseFloat(String(cell ?? '').replace(/[^0-9.]/g, ''));
+          return Number.isFinite(n) && n > 0 ? n : 0;
+        };
+        const leasableAreaSum =
+          leaseAreaColIdx >= 0
+            ? leasableRows.reduce((s: number, r: any) => s + parseAreaNum(r?.[leaseAreaColIdx]), 0)
+            : 0;
+        const vacantAreaSum =
+          leaseAreaColIdx >= 0
+            ? vacantRows.reduce((s: number, r: any) => s + parseAreaNum(r?.[leaseAreaColIdx]), 0)
+            : 0;
+        const areaVacPct =
+          leasableAreaSum > 0 ? Math.round((vacantAreaSum / leasableAreaSum) * 1000) / 10 : null;
+        if (areaVacPct !== null && Math.abs(areaVacPct - unitVacPct) >= 0.5) {
+          occupancyCaption = `임대 현황: 임대가능 ${leasableRows.length}개 호실 중 공실 ${vacantRows.length}건 (면적 기준 ${areaVacPct.toFixed(1)}% · 호실 기준 ${unitVacPct.toFixed(1)}%)`;
+        } else {
+          occupancyCaption = `임대 현황: 임대가능 ${leasableRows.length}개 호실 중 공실 ${vacantRows.length}건 (호실 기준 ${unitVacPct.toFixed(1)}%)`;
+        }
       }
     }
     const effectiveCommonNote = rawCommonNote || (hasAnyDiff ? '현행 대비 변경 항목은 이탤릭·음영으로 표기됩니다.' : '');

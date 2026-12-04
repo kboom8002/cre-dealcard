@@ -1156,26 +1156,57 @@ export async function GET(
 
   const content = doc.body as any;
   const formatParam = searchParams.get('format');
+  const autoprint = searchParams.get('autoprint') === '1';
 
-  const html = formatParam === 'slides'
-    ? buildSlidesHtmlExport({
-        buildingId,
-        title: doc.title ?? 'CREDEAL 모바일 투자설명서',
-        content,
-        building,
-        brokerInfo,
-        generatedAt: (content?.generated_at as string) ?? doc.created_at,
-        qrDataUri,
-      })
-    : buildHtmlExport({
-        buildingId,
-        title: doc.title ?? 'CREDEAL 모바일 투자설명서',
-        content,
-        building,
-        brokerInfo,
-        generatedAt: (content?.generated_at as string) ?? doc.created_at,
-        qrDataUri,
+  let html: string | null = null;
+  if (formatParam === 'slides') {
+    try {
+      const { resolveImLiteRenderRequest } = await import('@/lib/im-lite/resolve-im-pptx-input');
+      const { MobileImPptxRenderer, resolveDeckVisualAssetsForPdf } = await import(
+        '@/domain/building/mobile-im/pptx/pptx-renderer'
+      );
+      const { renderPreparedDeckToVectorHtml } = await import(
+        '@/domain/building/mobile-im/pdf/basic-im-vector-html'
+      );
+      const resolved = await resolveImLiteRenderRequest(req, buildingId, {
+        rateLimitBucket: 'public_im_pdf',
+        labelKo: '슬라이드 미리보기',
       });
+      if (resolved.ok) {
+        const deck = await new MobileImPptxRenderer().prepareDeck(resolved.pptxInput);
+        await resolveDeckVisualAssetsForPdf(deck);
+        html = await renderPreparedDeckToVectorHtml(deck, {
+          embedFonts: true,
+          autoprint,
+        });
+      }
+    } catch {
+      html = null;
+    }
+  }
+
+  if (!html) {
+    html =
+      formatParam === 'slides'
+        ? buildSlidesHtmlExport({
+            buildingId,
+            title: doc.title ?? 'CREDEAL 모바일 투자설명서',
+            content,
+            building,
+            brokerInfo,
+            generatedAt: (content?.generated_at as string) ?? doc.created_at,
+            qrDataUri,
+          })
+        : buildHtmlExport({
+            buildingId,
+            title: doc.title ?? 'CREDEAL 모바일 투자설명서',
+            content,
+            building,
+            brokerInfo,
+            generatedAt: (content?.generated_at as string) ?? doc.created_at,
+            qrDataUri,
+          });
+  }
 
   return new NextResponse(html, {
     headers: {

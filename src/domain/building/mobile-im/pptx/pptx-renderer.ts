@@ -207,7 +207,10 @@ export function formatBasicCoverTitle(params: {
     : (shortPurpose === '빌딩' ? '상업용 빌딩' : `${shortPurpose} 빌딩`);
 
   const priceStr = formatBasicCoverPrice(params.askingPriceKrw, params.askingPriceManwon);
-  const metaParts = [shortPurpose, priceStr].filter(Boolean);
+  const labelAlreadyHasPurpose =
+    shortPurpose !== '빌딩' &&
+    new RegExp(shortPurpose.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(buildingLabel);
+  const metaParts = [labelAlreadyHasPurpose ? '' : shortPurpose, priceStr].filter(Boolean);
   const head = [locPrefix, buildingLabel].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
   const assembled = metaParts.length > 0 ? `${head} (${metaParts.join(', ')})` : head;
   return sanitizeCoverTitleText(assembled);
@@ -275,6 +278,20 @@ export interface MobileImPptxInput {
   editorialEdition?: EditorialEditionId;
   /** 입지도 랜드마크 풀 오프라인 픽스처 (렌더 경로 전용, LLM 프롬프트와 무관) */
   landmarkPoolFixture?: import('@/lib/external/landmark-pool').LandmarkPool | null;
+}
+
+export interface PreparedSlideDeck {
+  sequence: SlideSpec[];
+  dataMap: Record<string, import('./data-binder').SectionData & Record<string, any>>;
+  theme: PptxThemeTokens;
+  docno: string;
+  isBasicPreset: boolean;
+  watermarkText?: string;
+  blockedWarning?: string;
+  warnings: string[];
+  editorialEdition?: EditorialEditionId;
+  dealRibbonText?: string;
+  input: MobileImPptxInput;
 }
 
 export interface MobileImPptxOutput {
@@ -425,66 +442,17 @@ function computeApprovedRenderCacheKey(input: MobileImPptxInput): string | null 
 }
 
 export class MobileImPptxRenderer {
-  async render(input: MobileImPptxInput): Promise<MobileImPptxOutput> {
-    const cacheKey = computeApprovedRenderCacheKey(input);
-    if (cacheKey) {
-      const cached = approvedPptxBinaryCache.get(cacheKey);
-      if (cached) {
-        return {
-          ...cached,
-          buffer: Buffer.from(cached.buffer),
-          warnings: [...cached.warnings],
-        };
-      }
-    }
-
-    const releaseSlot = await acquirePptxRenderSlot();
-    try {
-      const rendered = await this._renderInternal(input);
-      if (cacheKey) {
-        if (approvedPptxBinaryCache.size >= MAX_APPROVED_PPTX_CACHE_ENTRIES) {
-          const oldestKey = approvedPptxBinaryCache.keys().next().value;
-          if (oldestKey) approvedPptxBinaryCache.delete(oldestKey);
-        }
-        approvedPptxBinaryCache.set(cacheKey, {
-          ...rendered,
-          buffer: Buffer.from(rendered.buffer),
-          warnings: [...rendered.warnings],
-        });
-      }
-      return rendered;
-    } finally {
-      releaseSlot();
-    }
-  }
-
-  async _renderInternal(input: MobileImPptxInput): Promise<MobileImPptxOutput> {
-    // D-03: 구형 PPTX 렌더러 직접 호출 차단 가드 (PPTX Studio 전환 시 활성화)
-    if (process.env.DEPRECATE_LEGACY_WRITES === 'true') {
-      throw new Error(
-        'LEGACY_PPTX_RENDERER_DEPRECATED: 구형 MobileImPptxRenderer.render()는 폐기되었습니다. ' +
-        'PPTX Studio API(/api/broker/pptx-studio/projects)를 통해 독립 프로젝트를 생성하십시오.'
-      );
-    }
+  async prepareDeck(input: MobileImPptxInput): Promise<PreparedSlideDeck> {
     const warnings: string[] = [];
-    resetFallbackTracker(); // D33 BL-F: 렌더 시작 시 폴백 중복 추적기 초기화
-
-    // 골디락스: D등급 전면 차단 (tier 무관)
     if (input.grade === 'D') {
       throw new Error('[G30] D등급은 IM을 발행할 수 없습니다. 데이터를 보강해주세요.');
     }
-
-    const pres = new PptxGenJS();
-    // §2 — 반드시 슬라이드 추가 전에 설정
-    pres.layout = 'LAYOUT_WIDE';
 
     const resolvedTheme: PptxThemeTokens = await getPptxThemeAsync(
       input.preset ?? DEFAULT_PPTX_PRESET,
       input.supabase
     );
-    // Basic IM 시각 스킨: credeal_basic 일 때만 색상 팔레트 교체 (시퀀스·레이아웃·글꼴 불변)
     const skinned: PptxThemeTokens = applyBasicSkin(resolvedTheme, input.visualPreset);
-    // 브랜드 컬러: 기본 스킨(credeal_basic)일 때만 회사 기본 프리셋 대표색으로 팔레트 파생 (명시 선택한 내장 스킨이 우선)
     const baseTheme: PptxThemeTokens = (!input.visualPreset || input.visualPreset === 'credeal_basic')
       ? applyBasicBrand(skinned, input.brandAccent)
       : skinned;
@@ -496,15 +464,12 @@ export class MobileImPptxRenderer {
       : baseTheme;
     const theme: PptxThemeTokens = applyStudioThemeOverrides(editionedBase, input.doc?.body);
 
-    // G5: 커스텀 프리셋의 logo_url을 input.logoUrl에 폴백 머지
     const resolvedLogoUrl = input.logoUrl ?? theme.logoUrl;
     if (resolvedLogoUrl && !input.logoUrl) {
       input = { ...input, logoUrl: resolvedLogoUrl };
     }
 
-    // ★ 핵심: 테마 토큰을 C/CD/KR에 주입 — 이후 모든 아키타입이 프리셋 색상 사용
     return await withThemeIsolation(theme, async () => {
-    try {
       // ── 0. 사진 메타 도출 및 갤러리 플래닝 (v0.6.0) ──
       const rawPosture = String(
         input.posture
@@ -1469,16 +1434,16 @@ export class MobileImPptxRenderer {
           }
         }
 
-        // 기대수익률 임대차 현황 별도 슬라이드(6-2p) 바인딩
+        // 기대수익률 임대차 현황 별도 슬라이드(6-2p) 바인딩 (단일 면적 단위 변환 준수, Rule 74)
         if (sequenceInput.hasExpectedRentRoll && Array.isArray(input.doc.body?.expected_rent_roll)) {
           const expRaw = input.doc.body.expected_rent_roll as any[];
-          const toNumStr = (v: unknown) => {
-            const n = Number(String(v ?? '').replace(/,/g, ''));
-            if (Number.isFinite(n) && n > 0) {
-              return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-            }
-            return v === 0 || String(v).trim() === '0' ? '0' : '-';
-          };
+          const rawExpMeta = (input.doc.body?.expected_rent_roll_meta ?? input.doc.body?.rent_roll_meta) as any;
+          const expAreaUnit: 'sqm' | 'pyeong' =
+            (dataMap['rentRoll'] as any)?.areaInputUnit === 'pyeong' ||
+            resolveAreaInputUnit(rawExpMeta) === 'pyeong' ||
+            rawExpMeta?.areaInputUnit === 'pyeong'
+              ? 'pyeong'
+              : 'sqm';
           const baselineRows = Array.isArray((dataMap['rentRoll'] as any)?.fullTableRowsForStacking)
             ? ((dataMap['rentRoll'] as any).fullTableRowsForStacking as any[][])
             : Array.isArray((dataMap['rentRoll'] as any)?.tableRows)
@@ -1488,39 +1453,71 @@ export class MobileImPptxRenderer {
             const n = Number(String(v ?? '').replace(/,/g, ''));
             return Number.isFinite(n) && n > 0;
           };
+          const formatSqmInTargetUnit = (rawSqm: unknown, alreadyConvertedFallback: unknown): string => {
+            if (hasPositiveArea(rawSqm)) {
+              const sqmVal = Number(String(rawSqm).replace(/,/g, ''));
+              const valInUnit = expAreaUnit === 'pyeong' ? sqmToPyeong(sqmVal) : sqmVal;
+              return valInUnit.toLocaleString('en-US', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              });
+            }
+            if (hasPositiveArea(alreadyConvertedFallback)) {
+              const n = Number(String(alreadyConvertedFallback).replace(/,/g, ''));
+              return n.toLocaleString('en-US', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              });
+            }
+            return '-';
+          };
           const expRows = sortRentRollTopDown(
             expRaw.map((r: any, idx: number) => {
               if (Array.isArray(r)) return r;
-              const rowFloor = String(r.floor ?? '-').trim();
+              const rawFloor = String(r.floor ?? '-').trim();
+              const rowUnitLabel = String(r.unitLabel ?? r.unit_label ?? r.unit ?? '').trim();
               const rowTenant = String(r.tenantName ?? r.tenant_name ?? r.tenant ?? '').trim();
+              const floorHeadToken = rawFloor.split(/\s+/)[0] || rawFloor;
               const matchedBase =
-                baselineRows.find(
-                  (br) =>
-                    Array.isArray(br) &&
-                    String(br[0] ?? '').trim() === rowFloor &&
-                    (!rowTenant || String(br[1] ?? '').trim() === rowTenant),
-                ) ||
-                baselineRows.find((br) => Array.isArray(br) && String(br[0] ?? '').trim() === rowFloor) ||
+                baselineRows.find((br) => {
+                  if (!Array.isArray(br)) return false;
+                  const bFloor = String(br[0] ?? '').trim();
+                  return (
+                    (bFloor === rawFloor || bFloor.startsWith(`${floorHeadToken} `)) &&
+                    (!rowTenant || String(br[1] ?? '').trim() === rowTenant)
+                  );
+                }) ||
+                baselineRows.find((br) => {
+                  if (!Array.isArray(br)) return false;
+                  const bFloor = String(br[0] ?? '').trim();
+                  return bFloor === rawFloor || bFloor.startsWith(`${floorHeadToken} `);
+                }) ||
                 (expRaw.length === baselineRows.length ? baselineRows[idx] : undefined);
+              const displayFloor =
+                rowUnitLabel && !rawFloor.includes(rowUnitLabel)
+                  ? `${rawFloor} ${rowUnitLabel}`.trim()
+                  : matchedBase?.[0] &&
+                      String(matchedBase[0]).startsWith(`${rawFloor} `) &&
+                      !rawFloor.includes('호')
+                    ? String(matchedBase[0])
+                    : rawFloor;
               const rawLeaseSqm = r.leasableAreaSqm ?? r.areaSqm ?? r.area_sqm ?? r.area_m2 ?? '';
               const rawExclSqm = r.exclusiveAreaSqm ?? r.exclusive_area_sqm ?? '';
-              const leaseSqm = hasPositiveArea(rawLeaseSqm) ? rawLeaseSqm : (matchedBase?.[3] ?? '');
-              const exclSqm = hasPositiveArea(rawExclSqm) ? rawExclSqm : (matchedBase?.[4] ?? '');
               const dep = Number(r.depositManwon ?? r.deposit_manwon ?? 0) || 0;
               const rent = Number(r.monthlyRentManwon ?? r.rent_manwon ?? r.monthlyRent ?? 0) || 0;
               const mgmt = Number(r.managementFeeManwon ?? r.mgmt_fee_manwon ?? 0) || 0;
-              const totalM = rent + mgmt;
+              const totalM = mgmt > 0 ? rent + mgmt : rent;
               const tenantStr = String(r.tenantName ?? r.tenant_name ?? r.tenant ?? '공실 임대 예정').trim();
               let sectorStr = String(r.sector ?? r.use ?? r.purpose ?? '-').trim();
               if (tenantStr && sectorStr.startsWith(`${tenantStr} / `)) {
                 sectorStr = sectorStr.slice(tenantStr.length + 3).trim() || '-';
               }
               return [
-                rowFloor,
+                displayFloor,
                 tenantStr,
                 sectorStr,
-                toNumStr(leaseSqm),
-                toNumStr(exclSqm),
+                formatSqmInTargetUnit(rawLeaseSqm, matchedBase?.[3]),
+                formatSqmInTargetUnit(rawExclSqm, matchedBase?.[4]),
                 dep > 0 ? dep.toLocaleString('en-US') : '-',
                 rent > 0 ? rent.toLocaleString('en-US') : '-',
                 mgmt > 0 ? mgmt.toLocaleString('en-US') : '-',
@@ -1529,18 +1526,31 @@ export class MobileImPptxRenderer {
               ];
             }),
           );
-          const defaultHead = ['층', '임차인', '용도', '임대면적(㎡)', '전용면적(㎡)', '보증금(만원)', '월임대료(만원)', '관리비(만원)', '월합계(만원)', '만기일'];
+          const unitColSuffix = expAreaUnit === 'pyeong' ? '평' : '㎡';
+          const defaultHead = [
+            '층',
+            '임차인',
+            '용도',
+            `임대면적(${unitColSuffix})`,
+            `전용면적(${unitColSuffix})`,
+            '보증금(만원)',
+            '월임대료(만원)',
+            '관리비(만원)',
+            '월합계(만원)',
+            '만기일',
+          ];
+          const resolvedExpHead = (dataMap['rentRoll'] as any)?.tableHead ?? defaultHead;
           dataMap['expectedRentRoll'] = {
             kicker: 'Expected Rent Roll',
             title: '기대수익률 임대차 현황',
             content: '',
             metrics: {},
-            tableHead: (dataMap['rentRoll'] as any)?.tableHead ?? defaultHead,
+            tableHead: resolvedExpHead,
             tableRows: expRows,
             baselineRows,
-            tables: [{ headers: (dataMap['rentRoll'] as any)?.tableHead ?? defaultHead, rows: expRows }],
+            tables: [{ headers: resolvedExpHead, rows: expRows }],
             hideStackingPlan: true,
-            areaInputUnit: (dataMap['rentRoll'] as any)?.areaInputUnit ?? resolveAreaInputUnit(input.doc.body?.rent_roll_meta),
+            areaInputUnit: expAreaUnit,
             commonNote: '현행 대비 전환·개선 가정에 따라 변경된 셀은 이탤릭·음영으로 표시됩니다. (공실 해소·리모델링 등)',
           };
         }
@@ -1915,6 +1925,7 @@ export class MobileImPptxRenderer {
       // Basic IM Studio 오버라이드 (표시/숨김, 슬라이드 순서, 텍스트·수치 편집) 반영 — 일반 경로에는 무영향
       sequence = applyStudioSlideOverrides(sequence, dataMap, input.doc?.body);
 
+      let computedRibbonText: string | undefined;
       if (theme.editorialEdition && theme.editorialEdition !== 'institutional_standard') {
         const sumMetrics: Array<{ label?: string; value?: string } | null> = Array.isArray(dataMap['summary']?.metrics)
           ? (dataMap['summary'].metrics as Array<{ label?: string; value?: string } | null>)
@@ -1939,7 +1950,8 @@ export class MobileImPptxRenderer {
           yieldDisp && yieldDisp !== '-' ? `수익률 ${yieldDisp}` : (gfaDisp ? `연면적 ${gfaDisp}` : ''),
         ].filter(Boolean);
         if (ribbonParts.length > 0) {
-          setDealRibbonText(ribbonParts.join('  ·  '));
+          computedRibbonText = ribbonParts.join('  ·  ');
+          setDealRibbonText(computedRibbonText);
         }
 
         if (dataMap['cover']) {
@@ -2011,6 +2023,89 @@ export class MobileImPptxRenderer {
           }
         }
       }
+
+      return {
+        sequence,
+        dataMap: dataMap as PreparedSlideDeck['dataMap'],
+        theme,
+        docno,
+        isBasicPreset,
+        watermarkText,
+        blockedWarning,
+        warnings,
+        editorialEdition: theme.editorialEdition,
+        dealRibbonText: computedRibbonText,
+        input,
+      };
+    });
+  }
+
+  async render(input: MobileImPptxInput): Promise<MobileImPptxOutput> {
+    const cacheKey = computeApprovedRenderCacheKey(input);
+    if (cacheKey) {
+      const cached = approvedPptxBinaryCache.get(cacheKey);
+      if (cached) {
+        return {
+          ...cached,
+          buffer: Buffer.from(cached.buffer),
+          warnings: [...cached.warnings],
+        };
+      }
+    }
+
+    const releaseSlot = await acquirePptxRenderSlot();
+    try {
+      const rendered = await this._renderInternal(input);
+      if (cacheKey) {
+        if (approvedPptxBinaryCache.size >= MAX_APPROVED_PPTX_CACHE_ENTRIES) {
+          const oldestKey = approvedPptxBinaryCache.keys().next().value;
+          if (oldestKey) approvedPptxBinaryCache.delete(oldestKey);
+        }
+        approvedPptxBinaryCache.set(cacheKey, {
+          ...rendered,
+          buffer: Buffer.from(rendered.buffer),
+          warnings: [...rendered.warnings],
+        });
+      }
+      return rendered;
+    } finally {
+      releaseSlot();
+    }
+  }
+
+  async _renderInternal(input: MobileImPptxInput): Promise<MobileImPptxOutput> {
+    if (process.env.DEPRECATE_LEGACY_WRITES === 'true') {
+      throw new Error(
+        'LEGACY_PPTX_RENDERER_DEPRECATED: 구형 MobileImPptxRenderer.render()는 폐기되었습니다. ' +
+        'PPTX Studio API(/api/broker/pptx-studio/projects)를 통해 독립 프로젝트를 생성하십시오.'
+      );
+    }
+    resetFallbackTracker();
+
+    const prepared = await this.prepareDeck(input);
+    const {
+      sequence,
+      dataMap,
+      theme,
+      docno,
+      isBasicPreset,
+      watermarkText,
+      blockedWarning,
+      warnings,
+      dealRibbonText,
+    } = prepared;
+    input = prepared.input;
+
+    const pres = new PptxGenJS();
+    pres.layout = 'LAYOUT_WIDE';
+
+    return await withThemeIsolation(theme, async () => {
+    try {
+      if (dealRibbonText) setDealRibbonText(dealRibbonText);
+
+      // ── 3. 아키타입별 슬라이드 생성 (Cover=무번호, 본문=01..N) ──
+      const slides: any[] = [];
+      let bodyPageNum = 0;
 
       for (const spec of sequence) {
         if (spec.suppress) continue;
@@ -2279,4 +2374,137 @@ export class MobileImPptxRenderer {
 
 export async function generatePptx(input: MobileImPptxInput): Promise<MobileImPptxOutput> {
   return new MobileImPptxRenderer().render(input);
+}
+
+/**
+ * PDF 단일 SSOT 렌더러용 이미지·지도 시각 자산 동기화 헬퍼:
+ * - Slide 4 (location): PPTX A06과 동일한 Sharp 번호 마커+도보반경 PNG 및 범례 메타(overlayMeta) 생성
+ * - Slide 5 (land): 지적도 PNG data URI 및 본건 마커 비율 좌표(markerMeta) 추출
+ * - 사진(cover/building/gallery*): 상대 경로(/test-images 등)를 data URI로 인라인화해 Headless Chromium 오프라인 렌더 보장
+ */
+export async function resolveDeckVisualAssetsForPdf(deck: PreparedSlideDeck): Promise<void> {
+  const { optimizeImageForPptx, generateStaticMapPlaceholder, fetchKakaoMapImage } = await import(
+    './utils/image-optimizer'
+  );
+  const { readMapMarkerMeta } = await import('@/lib/external/map-overlay-meta');
+
+  const toInlineDataUri = async (rawUrl?: string | null): Promise<string | null> => {
+    const s = String(rawUrl ?? '').trim();
+    if (!s) return null;
+    if (/^data:image\/(?:png|jpeg|jpg|webp|gif);base64,/i.test(s)) return s;
+    try {
+      const opt = await optimizeImageForPptx(s, 1400, 86);
+      if (opt?.base64) {
+        return opt.base64.startsWith('data:') ? opt.base64 : `data:${opt.base64}`;
+      }
+    } catch {
+      // keep raw URL fallback for HTTP(S) images if optimization fails
+    }
+    return /^https?:\/\//i.test(s) ? s : null;
+  };
+
+  // 1. Cover & Building photos
+  const cover = deck.dataMap['cover'];
+  if (cover?.coverImageUrl) {
+    const resolved = await toInlineDataUri(cover.coverImageUrl);
+    if (resolved) cover.resolvedCoverImageUri = resolved;
+  }
+  const bldg = deck.dataMap['building'];
+  if (bldg?.photoUrl) {
+    const resolved = await toInlineDataUri(bldg.photoUrl);
+    if (resolved) bldg.resolvedPhotoUri = resolved;
+  }
+
+  // 2. Gallery photos (gallery, gallery_0, gallery_1, ...)
+  for (const key of Object.keys(deck.dataMap)) {
+    if (key !== 'gallery' && !key.startsWith('gallery_')) continue;
+    const g = deck.dataMap[key];
+    if (!g) continue;
+    const rawList: any[] = Array.isArray(g.photos) && g.photos.length > 0
+      ? g.photos
+      : Array.isArray(g.photoUrls)
+        ? g.photoUrls.map((url: string) => ({ url }))
+        : [];
+    if (rawList.length > 0) {
+      const resolvedPhotos = await Promise.all(
+        rawList.slice(0, 6).map(async (p: any) => {
+          const rawUrl = typeof p === 'string' ? p : String(p?.url || '');
+          const uri = await toInlineDataUri(rawUrl);
+          return {
+            ...(typeof p === 'object' && p ? p : { url: rawUrl }),
+            resolvedUri: uri || rawUrl,
+          };
+        })
+      );
+      g.resolvedPhotos = resolvedPhotos;
+    }
+  }
+
+  // 3. Location map (A06 exact parity with Sharp numbered POI + vector walk-circle PNG)
+  const loc = deck.dataMap['location'];
+  if (loc) {
+    const locAny = loc as Record<string, any>;
+    const coords = loc.coordinates ?? null;
+    const rawSpots = Array.isArray(loc.poiSpots) ? loc.poiSpots : [];
+    const poiSpots = rawSpots
+      .filter((p) => Number.isFinite(p?.lat) && Number.isFinite(p?.lng))
+      .map((p) => ({
+        name: String(p.name || '주변 지점'),
+        lat: Number(p.lat),
+        lng: Number(p.lng),
+        category: (p.category ?? 'landmark') as 'subway' | 'landmark' | 'hospital' | 'university' | 'shopping' | 'public',
+        ...(p.distanceM !== undefined ? { distanceM: p.distanceM } : {}),
+      }));
+    const areaOrAddress = loc.address || loc.areaSignal || loc.left?.sub || '서울';
+    let mapRes: { base64: string; overlayMeta?: any } | null = null;
+    if (coords?.lat && coords?.lng) {
+      try {
+        mapRes = await generateStaticMapPlaceholder(areaOrAddress, 1120, 840, coords, poiSpots, {
+          posture: locAny.posture ?? null,
+          assetType: locAny.assetType ?? null,
+          candidates: Array.isArray(locAny.poiCandidates) ? locAny.poiCandidates : null,
+          mentionTexts: Array.isArray(locAny.mentionTexts) ? locAny.mentionTexts : null,
+        });
+      } catch {
+        mapRes = null;
+      }
+    }
+    if (!mapRes && loc.mapImageUrl) {
+      try {
+        mapRes = await fetchKakaoMapImage(loc.mapImageUrl, 1120, 840);
+      } catch {
+        mapRes = null;
+      }
+    }
+    if (!mapRes) {
+      try {
+        mapRes = await generateStaticMapPlaceholder(areaOrAddress, 1120, 840, null, poiSpots, {
+          posture: locAny.posture ?? null,
+          assetType: locAny.assetType ?? null,
+        });
+      } catch {
+        mapRes = null;
+      }
+    }
+    if (mapRes?.base64) {
+      loc.resolvedMapDataUri = mapRes.base64.startsWith('data:')
+        ? mapRes.base64
+        : `data:${mapRes.base64}`;
+      if (mapRes.overlayMeta) {
+        loc.resolvedOverlayMeta = mapRes.overlayMeta;
+      }
+    }
+  }
+
+  // 4. Land & Cadastral map
+  const land = deck.dataMap['land'];
+  if (land) {
+    const cadSrc = land.cadastralImage || land.zoningMapImage || land.mapImageUrl || null;
+    if (typeof cadSrc === 'string' && cadSrc.trim()) {
+      const markerMeta = readMapMarkerMeta(cadSrc);
+      if (markerMeta) land.resolvedCadastralMarkerMeta = markerMeta;
+      const resolvedCad = await toInlineDataUri(cadSrc);
+      if (resolvedCad) land.resolvedCadastralDataUri = resolvedCad;
+    }
+  }
 }

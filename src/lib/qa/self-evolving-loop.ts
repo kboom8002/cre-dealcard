@@ -29,6 +29,7 @@ import {
   scoreBrokerUxRun,
   verifyDeterministicProbePairs,
   verifyR1Static35Rules,
+  verifyR1V21ExtendedProbes,
   type BrokerUxDomProbeMetrics,
   type BrokerUxPersonaId,
   type BrokerUxScoreResult,
@@ -218,10 +219,29 @@ export interface SafetyGuardCheckResult {
   antiSycophancyPassed: boolean;
   pairedProbesPassed: boolean;
   static35RulesPassed: boolean;
+  v21ExtendedProbesPassed?: boolean;
   goodhartLockIntact: boolean;
   immutableEnvelopeIntact: boolean;
   holdoutGuardIntact: boolean;
   violations: string[];
+}
+
+export interface OperationalAnomalyItem {
+  kind: 'runtime_error' | 'autosave_burst';
+  code: string;
+  boundaryOrSurface: string;
+  eventCount: number;
+  distinctSessions: number;
+  promotedToAgenda: boolean;
+  noteKo: string;
+}
+
+export interface OperationalFrictionSummary {
+  clientErrorEvents: number;
+  uniqueErrorRefs: string[];
+  autosaveBurstCount: number;
+  promotedOperationalAgendas: number;
+  observedAnomalies: OperationalAnomalyItem[];
 }
 
 export interface SelfEvolvingLoopReport {
@@ -232,6 +252,7 @@ export interface SelfEvolvingLoopReport {
   smallNConcordance: SmallNConcordanceSummary;
   sealedHoldout: SealedHoldoutSummary;
   loopMetaKpis: LoopMetaKpis;
+  operationalFriction: OperationalFrictionSummary;
   telemetrySummary: {
     zeroHintSessions: number;
     skippedOptOutSessions: number;
@@ -386,6 +407,7 @@ export interface RootCauseGateInput {
   sourceKind:
     | 'ppgt_issue'
     | 'ergonomic_step_fail'
+    | 'operational_runtime_error'
     | 'calibration_blindspot'
     | 'redpen_lexicon'
     | 'byod_field_tuning'
@@ -427,7 +449,11 @@ export function classifyRootCauseGate(input: RootCauseGateInput): RootCauseGateO
     };
   }
 
-  if (input.sourceKind === 'ppgt_issue' || input.sourceKind === 'ergonomic_step_fail') {
+  if (
+    input.sourceKind === 'ppgt_issue' ||
+    input.sourceKind === 'ergonomic_step_fail' ||
+    input.sourceKind === 'operational_runtime_error'
+  ) {
     if (sharedBlastRadius || !input.paretoNonDegraded) {
       return {
         rootCauseCategory: 'SPEC_DEFICIT',
@@ -486,7 +512,12 @@ export function verifySelfEvolvingSafetyGuards(
 ): SafetyGuardCheckResult {
   const pairCheck = verifyDeterministicProbePairs();
   const static35 = verifyR1Static35Rules();
-  const violations: string[] = [...pairCheck.failures, ...static35.violations];
+  const v21Probes = verifyR1V21ExtendedProbes();
+  const violations: string[] = [
+    ...pairCheck.failures,
+    ...static35.violations,
+    ...v21Probes.violations,
+  ];
 
   let goodhartLockIntact = true;
   let immutableEnvelopeIntact = true;
@@ -513,12 +544,14 @@ export function verifySelfEvolvingSafetyGuards(
     passed:
       pairCheck.passed &&
       static35.passed &&
+      v21Probes.passed &&
       goodhartLockIntact &&
       immutableEnvelopeIntact &&
       holdoutGuardIntact,
     antiSycophancyPassed: pairCheck.negativeControls.every((c) => c.score <= 2.9 && c.floorRisk),
     pairedProbesPassed: pairCheck.passed,
     static35RulesPassed: static35.passed,
+    v21ExtendedProbesPassed: v21Probes.passed,
     goodhartLockIntact,
     immutableEnvelopeIntact,
     holdoutGuardIntact,
@@ -681,6 +714,15 @@ export function synthesizeSelfEvolvingLoopReport(params: {
   let skippedOptOutSessions = 0;
   const decisionMap = new Map<string, HitlArbiterDecisionRecord>();
   const specDeficitPins: Array<{ id: string; summary: string; surface: string }> = [];
+  const runtimeErrorBuckets = new Map<
+    string,
+    { code: string; boundary: string; pathHint: string; count: number; sessionKeys: Set<string> }
+  >();
+  const imUpsertTimestampsByEntity = new Map<
+    string,
+    { timestamps: number[]; actorKeys: Set<string> }
+  >();
+  let clientErrorEventsCount = 0;
 
   for (const ev of params.events) {
     if (!ev || typeof ev !== 'object') continue;
@@ -758,6 +800,41 @@ export function synthesizeSelfEvolvingLoopReport(params: {
               ? meta.decidedAt
               : ev.created_at || new Date().toISOString(),
         });
+      }
+    } else if (
+      ev.event_type === 'client_error_reported' ||
+      ev.event_type === 'system_error'
+    ) {
+      clientErrorEventsCount += 1;
+      const rawRef = String(meta.client_error_ref || meta.ref_code || 'ERR-UNKNOWN')
+        .trim()
+        .split('-').slice(0, 2).join('-');
+      const boundary = scrubTelemetryString(meta.boundary || 'public', 64) || 'public';
+      const pathHint = scrubTelemetryString(meta.path || meta.url || '/', 80) || '/';
+      const sessionKey = String(
+        meta.sessionId || ev.actor_id || `${ev.created_at?.slice(0, 16) || 'anon'}-${pathHint}`,
+      );
+      const bucket = runtimeErrorBuckets.get(rawRef) ?? {
+        code: rawRef,
+        boundary,
+        pathHint,
+        count: 0,
+        sessionKeys: new Set<string>(),
+      };
+      bucket.count += 1;
+      bucket.sessionKeys.add(sessionKey);
+      runtimeErrorBuckets.set(rawRef, bucket);
+    } else if (ev.event_type === 'im_upserted') {
+      const entityKey = String(ev.entity_id || meta.buildingId || ev.actor_id || 'im-entity');
+      const ts = ev.created_at ? Date.parse(ev.created_at) : NaN;
+      if (Number.isFinite(ts)) {
+        const entry = imUpsertTimestampsByEntity.get(entityKey) ?? {
+          timestamps: [],
+          actorKeys: new Set<string>(),
+        };
+        entry.timestamps.push(ts);
+        if (ev.actor_id) entry.actorKeys.add(String(ev.actor_id));
+        imUpsertTimestampsByEntity.set(entityKey, entry);
       }
     }
   }
@@ -1474,6 +1551,115 @@ export function synthesizeSelfEvolvingLoopReport(params: {
     });
   }
 
+  // 7) Operational Friction Adapter (v2.1: Runtime Error Refs & IM Autosave Bursts)
+  const observedAnomalies: OperationalAnomalyItem[] = [];
+  let promotedOperationalAgendas = 0;
+  let autosaveBurstCount = 0;
+
+  for (const [entityKey, rec] of imUpsertTimestampsByEntity.entries()) {
+    const sorted = [...rec.timestamps].sort((a, b) => a - b);
+    let maxIn30Min = 0;
+    let left = 0;
+    for (let right = 0; right < sorted.length; right += 1) {
+      while (sorted[right] - sorted[left] > 30 * 60 * 1000) {
+        left += 1;
+      }
+      maxIn30Min = Math.max(maxIn30Min, right - left + 1);
+    }
+    if (maxIn30Min >= 8) {
+      autosaveBurstCount += 1;
+      const distinctSessions = Math.max(1, rec.actorKeys.size);
+      const promoted = distinctSessions >= minCoLoc;
+      observedAnomalies.push({
+        kind: 'autosave_burst',
+        code: `BURST-IM-${scrubTelemetryString(entityKey, 24)}`,
+        boundaryOrSurface: 'workspace:im',
+        eventCount: maxIn30Min,
+        distinctSessions,
+        promotedToAgenda: promoted,
+        noteKo: `30분 내 im_upserted ${maxIn30Min}회 집중 발생 (${distinctSessions}세션) — 포커스 동기화·keepalive 점검 신호`,
+      });
+    }
+  }
+
+  for (const bucket of runtimeErrorBuckets.values()) {
+    const distinctSessions = bucket.sessionKeys.size;
+    const promoted = distinctSessions >= minCoLoc;
+    observedAnomalies.push({
+      kind: 'runtime_error',
+      code: bucket.code,
+      boundaryOrSurface: bucket.boundary,
+      eventCount: bucket.count,
+      distinctSessions,
+      promotedToAgenda: promoted,
+      noteKo: `${bucket.boundary} 경계 런타임 오류 ${bucket.code} (${bucket.count}회 / ${distinctSessions}세션)`,
+    });
+
+    if (promoted) {
+      promotedOperationalAgendas += 1;
+      const agendaId = `EVO-OPS-${bucket.code.replace(/[^A-Za-z0-9]/g, '').toUpperCase()}`;
+      const targetFile = bucket.boundary.includes('im-lite')
+        ? 'src/app/(public)/im-lite/[buildingId]/components/photo-gallery.tsx'
+        : `boundary:${bucket.boundary}`;
+      const gate = classifyRootCauseGate({
+        sourceKind: 'operational_runtime_error',
+        targetFiles: [targetFile],
+        paretoNonDegraded: paretoCheck.passed,
+      });
+      const baseChain: ValueSpecWorkPacket = {
+        guaranteeSentence: `${bucket.boundary} 공개/작업 경계에서 ${bucket.code} 런타임 예외 없이 정상 화면이 렌더링된다.`,
+        scenarios: {
+          normal: `${bucket.boundary} 진입 시 이미지·데이터 경계가 안전하게 정규화되어 크래시 0건 보장`,
+          boundary: '로컬 개발 시드 URL 또는 외부 미등록 이미지 호스트 포함 시에도 unoptimized 안전 폴백 동작',
+          recovery: '예기치 않은 데이터 누락 시 빈 플레이스홀더로 우아하게 복구',
+        },
+        contractInterfaces: [targetFile],
+        failingTestTarget: 'src/tests/unit/audit-261204-immunity.test.ts',
+        goldenGates: ['npm run preflight', 'npm run golden:fast', 'npm run typecheck'],
+        immunizeTarget: `OPS-${bucket.code}`,
+      };
+      const resolved = resolveAgendaGovernance({
+        agendaId,
+        gate,
+        baseChain,
+      });
+      rawAgendas.push({
+        agendaId,
+        rootCauseCategory: gate.rootCauseCategory,
+        governanceTier: gate.governanceTier,
+        track: gate.track,
+        status: resolved.status,
+        autoSpecAllowed: gate.autoSpecAllowed,
+        sharedBlastRadius: gate.sharedBlastRadius,
+        paretoNonDegraded: paretoCheck.passed,
+        readyForExecution: resolved.readyForExecution,
+        axis: 'U3_flow_resilience',
+        pScore: round2(3.6 + Math.min(1.4, distinctSessions * 0.3)),
+        coLocatedSessions: distinctSessions,
+        calibrationResidual: null,
+        calibrationBlindspot: false,
+        titleKo: `[실운영 런타임 방어] ${bucket.boundary} · ${bucket.code} (${distinctSessions}세션 반복)`,
+        evidenceSummaryKo: `운영 로그에서 ${bucket.code} 예외가 ${distinctSessions}개 독립 세션(총 ${bucket.count}회)에서 반복 관측됨`,
+        specDiscoveryBriefKo:
+          gate.governanceTier === 'TIER_2_SPEC_DISCOVERY'
+            ? '공통 코어 경계 파급 검토 후 수선 필요'
+            : null,
+        targetFiles: [targetFile],
+        affectedPersonas: ['BRK-UX-09', 'BRK-UX-10'],
+        appliedDecision: resolved.appliedDecision,
+        valueSpecChain: resolved.valueSpecChain,
+      });
+    }
+  }
+
+  const operationalFriction: OperationalFrictionSummary = {
+    clientErrorEvents: clientErrorEventsCount,
+    uniqueErrorRefs: Array.from(runtimeErrorBuckets.keys()).sort(),
+    autosaveBurstCount,
+    promotedOperationalAgendas,
+    observedAnomalies,
+  };
+
   // Sort all agendas by P-Score descending
   rawAgendas.sort((a, b) => b.pScore - a.pScore || a.agendaId.localeCompare(b.agendaId));
 
@@ -1556,6 +1742,7 @@ export function synthesizeSelfEvolvingLoopReport(params: {
     smallNConcordance,
     sealedHoldout,
     loopMetaKpis,
+    operationalFriction,
     telemetrySummary: {
       zeroHintSessions: zeroHintList.length,
       skippedOptOutSessions,
@@ -1693,11 +1880,22 @@ export function renderEvolutionBriefMarkdown(report: SelfEvolvingLoopReport): st
   for (const c of report.axisCalibrations) {
     const resStr = c.calibrationResidual !== null ? `${c.calibrationResidual}` : '-';
     const flag = c.calibrationBlindspot ? '⚠️ 보정 대상(>=2세션)' : '정상';
-    lines.push(
-      `| ${c.axisLabelKo} | ${c.syntheticMeanR2} | ${c.coLocatedFrictionSessions}/${c.observedSampleCount} | ${Math.round(c.observedFrictionRate * 100)}% | ${resStr} | ${c.bayesianCalibratedMean} | ${flag} |`,
-    );
-  }
-  lines.push('');
+      lines.push(
+        `| ${c.axisLabelKo} | ${c.syntheticMeanR2} | ${c.coLocatedFrictionSessions}/${c.observedSampleCount} | ${Math.round(c.observedFrictionRate * 100)}% | ${resStr} | ${c.bayesianCalibratedMean} | ${flag} |`,
+      );
+    }
+    lines.push('');
+
+    if (report.operationalFriction.observedAnomalies.length > 0) {
+      lines.push('### 1-B. 실운영 마찰·이상 징후 관측 (`Operational Friction` — 소표본 n=1 가드 준수)');
+      lines.push('');
+      for (const anom of report.operationalFriction.observedAnomalies) {
+        lines.push(
+          `- **\`${anom.code}\`** (\`${anom.boundaryOrSurface}\`): ${anom.noteKo} → ${anom.promotedToAgenda ? '**안건 자동 승격(>=2세션)**' : '_관측 기록 유지(단일 세션 n=1 가드)_'}`,
+        );
+      }
+      lines.push('');
+    }
 
   lines.push('## 2. PR 초안 준비 큐 (`READY_FOR_PR_DRAFT` / 승인 완료 — 머지는 사람)');
   lines.push('');

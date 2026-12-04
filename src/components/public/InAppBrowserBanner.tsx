@@ -74,7 +74,7 @@ export function InAppBrowserBanner({
           type="button"
           data-testid="open-external-browser-btn"
           onClick={() => void handleOpenExternal()}
-          className="min-h-[44px] rounded-xl bg-slate-900 px-3.5 py-2 text-sm font-extrabold text-white hover:bg-slate-800 transition-colors cursor-pointer"
+          className="min-h-[44px] rounded-xl bg-[#0F172A] px-3.5 py-2 text-sm font-extrabold text-white hover:bg-[#1E293B] transition-colors cursor-pointer"
         >
           외부 브라우저(Safari/Chrome)로 열기
         </button>

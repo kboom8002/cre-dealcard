@@ -67,6 +67,7 @@ export interface ImEditorPanelsProps {
   onChangePosture: (postureId: string) => void;
   imTitle: string;
   onChangeTitle: (next: string) => void;
+  ledgerBuildingNameHint?: string | null;
   address: string;
   onChangeAddress: (next: string) => void;
   pnu?: string;
@@ -173,6 +174,7 @@ export function ImEditorPanels({
   onChangePosture,
   imTitle,
   onChangeTitle,
+  ledgerBuildingNameHint,
   address,
   onChangeAddress,
   pnu,
@@ -458,7 +460,7 @@ export function ImEditorPanels({
           onClearActionAlert();
           onChangeEditorTab(key as ImEditorTabKey);
         }}
-        className="sticky top-2 z-10"
+        className="sticky top-0 z-20 bg-[#F1F5F9]/95 backdrop-blur-sm py-1.5 -mx-1 px-1"
         tabs={[
           {
             key: "specs",
@@ -728,10 +730,10 @@ export function ImEditorPanels({
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <span className="text-sm font-extrabold text-[#0F172A]">
+                      <span className="text-sm font-extrabold text-[#1E293B]">
                         입지 · 시장 4단계 시그널 단추
                       </span>
-                      <span className="ml-2 text-xs font-semibold text-[#475569]">
+                      <span className="ml-2 text-sm font-semibold text-[#475569]">
                         기본값은 공공데이터 자동 산정 · 클릭 시 중개사 판단 우선 반영
                       </span>
                     </div>
@@ -740,7 +742,7 @@ export function ImEditorPanels({
                         type="button"
                         data-testid="im-location-signal-reset-btn"
                         onClick={() => onChangeLocationGrades({})}
-                        className="min-h-[36px] px-2.5 py-1 rounded-md border border-[#CBD5E1] bg-white text-xs font-bold text-[#334155] hover:bg-slate-100 cursor-pointer"
+                        className="min-h-[44px] px-3 py-1.5 rounded-md border border-[#CBD5E1] bg-white text-sm font-bold text-[#334155] hover:bg-slate-100 cursor-pointer"
                       >
                         자동 산정으로 초기화
                       </button>
@@ -756,14 +758,14 @@ export function ImEditorPanels({
                           className="rounded-md border border-[#E2E8F0] bg-white p-2.5 space-y-1.5"
                         >
                           <div className="flex items-center justify-between gap-1">
-                            <span className="text-sm font-extrabold text-[#0F172A]">
+                            <span className="text-sm font-extrabold text-[#1E293B]">
                               {ax.label}
                             </span>
-                            <span className="text-xs font-semibold text-[#64748B]">
+                            <span className="text-sm font-semibold text-[#64748B]">
                               {currentVal ? `${currentVal} 지정됨` : "자동"}
                             </span>
                           </div>
-                          <div className="flex flex-wrap gap-1">
+                          <div className="flex flex-wrap gap-1.5">
                             <button
                               type="button"
                               data-testid={`im-location-signal-btn-${ax.key}-auto`}
@@ -773,9 +775,9 @@ export function ImEditorPanels({
                                 delete next[ax.key];
                                 onChangeLocationGrades(next);
                               }}
-                              className={`min-h-[36px] px-2 py-1 rounded text-xs font-bold border transition cursor-pointer ${
+                              className={`min-h-[44px] px-2.5 py-1.5 rounded text-sm font-bold border transition cursor-pointer ${
                                 !currentVal
-                                  ? "bg-[#0F172A] text-white border-[#0F172A]"
+                                  ? "bg-[#1E293B] text-white border-[#1E293B]"
                                   : "bg-slate-50 text-[#475569] border-[#CBD5E1] hover:bg-slate-100"
                               }`}
                             >
@@ -805,7 +807,7 @@ export function ImEditorPanels({
                                         }
                                       : undefined
                                   }
-                                  className={`min-h-[36px] px-2 py-1 rounded text-xs font-bold border transition cursor-pointer ${
+                                  className={`min-h-[44px] px-2.5 py-1.5 rounded text-sm font-bold border transition cursor-pointer ${
                                     isSelected
                                       ? ""
                                       : "bg-white text-[#1E293B] border-[#CBD5E1] hover:bg-slate-50"
@@ -1243,6 +1245,29 @@ export function ImEditorPanels({
                 placeholder="비워 두면 주소에 맞춰 자동 입력됩니다 (예: 마포구 서교동 근생빌딩)"
                 className={`w-full ${WORKBENCH_V4.inputWell}`}
               />
+              {ledgerBuildingNameHint && imTitle.trim() !== ledgerBuildingNameHint && (
+                <div
+                  data-testid="im-ledger-building-name-chip"
+                  className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700"
+                >
+                  <div className="min-w-0">
+                    <span className="font-bold text-slate-900">
+                      건축물대장 표제부 명칭: {ledgerBuildingNameHint}
+                    </span>
+                    <span className="ml-1.5 text-slate-600">
+                      · 실제 건물명(간판명)이 다르면 원하는 표지 제목을 그대로 유지·입력하세요.
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="im-apply-ledger-name-btn"
+                    onClick={() => onChangeTitle(ledgerBuildingNameHint)}
+                    className="shrink-0 rounded border border-slate-300 bg-white px-2.5 py-1 text-sm font-bold text-slate-800 hover:bg-slate-100 cursor-pointer"
+                  >
+                    표제부 명칭 적용
+                  </button>
+                </div>
+              )}
             </FieldGroupWell>
           </div>
         </EditorSectionCard>

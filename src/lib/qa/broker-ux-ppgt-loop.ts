@@ -1226,6 +1226,8 @@ export interface BrokerUxDomProbeMetrics {
   safetyReassuranceVisible: boolean;
   keyboardSafeZoneVerified: boolean;
   mutatingRequestsIntercepted: number;
+  /** v2.1 Dynamic scroll probe: true if sticky editor header collides with WorkspaceStepBar */
+  stickyHeaderOverlapDetected?: boolean;
   observedHeadings: readonly string[];
   observedButtons: readonly string[];
   observedBadges: readonly string[];
@@ -1291,6 +1293,9 @@ export function computeUxR1Axes(m: BrokerUxDomProbeMetrics): Record<UxPpgtAxisId
   }
   if (!m.keyboardSafeZoneVerified) {
     u2 -= 1.6;
+  }
+  if (m.stickyHeaderOverlapDetected) {
+    u2 -= 1.5;
   }
 
   // U3: Flow Resilience (task completed, 0 console/5xx errors, clear nav/return path)
@@ -1913,4 +1918,84 @@ export function computeBayesianCalibration(params: {
         )
       : round2(params.priorMean);
   return { effectiveN, calibratedMean };
+}
+
+/**
+ * Co-Evolution Loop v2.1 Extended Deterministic Sensors (Zero LLM Calls):
+ * Captures time/interaction-axis ergonomics & Single-SSOT deliverable parity
+ * uncovered by real broker/tester sessions (261204 Sangdeok audit).
+ */
+export const R1_V21_DYNAMIC_AND_ARTIFACT_RULES: readonly DeterministicRuleSpec[] = [
+  {
+    ruleId: 'R1-DYN-01',
+    category: 'R1_DOM_PHYSICS',
+    axisOrScope: 'U2_visual_ergonomics',
+    llmCallsAllowed: 0,
+    descriptionKo: '스크롤 후 상단 고정 헤더와 단계 이동 바 비겹침 (stickyHeaderOverlapDetected !== true)',
+  },
+  {
+    ruleId: 'R1-DYN-02',
+    category: 'R1_DOM_PHYSICS',
+    axisOrScope: 'U3_flow_resilience',
+    llmCallsAllowed: 0,
+    descriptionKo: '56KB 초과 대용량 페이로드 탭 전환 시 keepalive 자동 해제로 Failed to fetch 차단',
+  },
+  {
+    ruleId: 'R1-DYN-03',
+    category: 'R1_DOM_PHYSICS',
+    axisOrScope: 'U3_flow_resilience',
+    llmCallsAllowed: 0,
+    descriptionKo: '포커스 복귀 시 동일 스냅샷 무음 스킵 및 60초 쓰로틀로 과잉 재저장 루프 차단',
+  },
+  {
+    ruleId: 'R1-DYN-04',
+    category: 'R1_DOM_PHYSICS',
+    axisOrScope: 'U1_first10s_clarity',
+    llmCallsAllowed: 0,
+    descriptionKo: '점검 안내서 해시(#ch2) 진입·클릭 시 스크롤 위치 및 좌측 목차 활성 동기화',
+  },
+  {
+    ruleId: 'R1-ART-01',
+    category: 'R1_STATIC_GOVERNANCE',
+    axisOrScope: 'C2_artifact_shareability',
+    llmCallsAllowed: 0,
+    descriptionKo: 'PPTX와 Vector PDF가 단일 PreparedSlideDeck SSOT 및 선택 가능한 한글 벡터 텍스트·6에디션 명도비를 1:1 보장',
+  },
+  {
+    ruleId: 'R1-ART-02',
+    category: 'R1_STATIC_GOVERNANCE',
+    axisOrScope: 'U3_flow_resilience',
+    llmCallsAllowed: 0,
+    descriptionKo: '공개 모바일 IM 뷰어 next/image 로컬/외부 호스트 안전 정규화로 ERR-53FE 렌더 예외 차단',
+  },
+];
+
+export function verifyR1V21ExtendedProbes(): {
+  passed: boolean;
+  totalRules: number;
+  zeroLlmGuaranteed: boolean;
+  violations: string[];
+} {
+  const violations: string[] = [];
+  if (R1_V21_DYNAMIC_AND_ARTIFACT_RULES.length !== 6) {
+    violations.push(
+      `Expected 6 v2.1 dynamic/artifact rules, found ${R1_V21_DYNAMIC_AND_ARTIFACT_RULES.length}`,
+    );
+  }
+  const seen = new Set<string>();
+  let zeroLlmGuaranteed = true;
+  for (const r of R1_V21_DYNAMIC_AND_ARTIFACT_RULES) {
+    if (seen.has(r.ruleId)) violations.push(`Duplicate v2.1 ruleId: ${r.ruleId}`);
+    seen.add(r.ruleId);
+    if (r.llmCallsAllowed !== 0) {
+      zeroLlmGuaranteed = false;
+      violations.push(`${r.ruleId} violates zero-LLM determinism`);
+    }
+  }
+  return {
+    passed: violations.length === 0 && zeroLlmGuaranteed,
+    totalRules: R1_V21_DYNAMIC_AND_ARTIFACT_RULES.length,
+    zeroLlmGuaranteed,
+    violations,
+  };
 }

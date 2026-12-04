@@ -227,14 +227,48 @@ export function chooseWalkCircle(metersPerPx: number, canvasH: number): { minute
   return null;
 }
 
-/** 도보 반경 원 SVG (ASCII 라벨 "Nmin") */
+const WALK_MIN_LETTER_GLYPHS: Record<'m' | 'i' | 'n', string> = {
+  m: '<path d="M0.6 9.6 L0.6 2.8 M0.6 4.4 C1.4 2.8 3.2 2.8 3.4 4.4 L3.4 9.6 M3.4 4.4 C4.2 2.8 6.0 2.8 6.2 4.4 L6.2 9.6"/>',
+  i: '<path d="M1.8 0.9 L1.8 1.4 M1.8 3.3 L1.8 9.6"/>',
+  n: '<path d="M0.8 9.6 L0.8 2.8 M0.8 4.4 C1.8 2.6 4.6 2.6 5.0 4.6 L5.0 9.6"/>',
+};
+
+/** 도보 반경 원 SVG (폰트 비의존 벡터 스트로크 라벨 "Nmin", Rule 66 준수) */
 export function buildWalkCircleSvg(canvasW: number, canvasH: number, cx: number, cy: number, radiusPx: number, minutes: number, accent = 'B8860B'): Buffer {
   const rgb = [0, 2, 4].map((i) => parseInt(accent.slice(i, i + 2), 16));
+  const safeMin = Math.max(1, Math.min(99, Math.round(minutes)));
+  const digits = String(safeMin).split('').map((ch) => Number(ch));
+  // 각 글리프는 높이 10px 기준 scale=1.05; 숫자폭 ~7.5px, m ~8px, i ~4.5px, n ~6.5px
+  const scale = 1.05;
+  const digitW = 7.5;
+  const totalContentW = digits.length * digitW + 2 + 8 + 4.2 + 6.2;
+  const pillW = Math.max(54, Math.ceil(totalContentW + 16));
+  const pillH = 20;
+  const pillX = Math.round(cx - pillW / 2);
+  const pillY = Math.round(cy - radiusPx - 1);
+  let cursorX = cx - totalContentW / 2;
+  const baselineY = pillY + 5;
+  const pieces: string[] = [];
+  for (const d of digits) {
+    pieces.push(
+      `<g transform="translate(${cursorX.toFixed(1)} ${baselineY.toFixed(1)}) scale(${scale})">${digitGlyph(d)}</g>`,
+    );
+    cursorX += digitW;
+  }
+  cursorX += 2.0;
+  pieces.push(`<g transform="translate(${cursorX.toFixed(1)} ${baselineY.toFixed(1)}) scale(${scale})">${WALK_MIN_LETTER_GLYPHS.m}</g>`);
+  cursorX += 8.0;
+  pieces.push(`<g transform="translate(${cursorX.toFixed(1)} ${baselineY.toFixed(1)}) scale(${scale})">${WALK_MIN_LETTER_GLYPHS.i}</g>`);
+  cursorX += 4.2;
+  pieces.push(`<g transform="translate(${cursorX.toFixed(1)} ${baselineY.toFixed(1)}) scale(${scale})">${WALK_MIN_LETTER_GLYPHS.n}</g>`);
+
   return Buffer.from(`
     <svg width="${canvasW}" height="${canvasH}" viewBox="0 0 ${canvasW} ${canvasH}" xmlns="http://www.w3.org/2000/svg">
       <circle cx="${cx}" cy="${cy}" r="${radiusPx}" fill="rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, 0.07)" stroke="#${accent}" stroke-width="1.8" stroke-dasharray="8,5"/>
-      <rect x="${cx - 30}" y="${cy - radiusPx - 1}" width="60" height="20" rx="4" fill="#${accent}" opacity="0.9"/>
-      <text x="${cx}" y="${cy - radiusPx + 13}" font-size="11" font-weight="bold" fill="#FFFFFF" text-anchor="middle" font-family="Arial">${minutes}min</text>
+      <rect x="${pillX}" y="${pillY}" width="${pillW}" height="${pillH}" rx="4" fill="#${accent}" opacity="0.92"/>
+      <g fill="none" stroke="#FFFFFF" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
+        ${pieces.join('')}
+      </g>
     </svg>
   `);
 }

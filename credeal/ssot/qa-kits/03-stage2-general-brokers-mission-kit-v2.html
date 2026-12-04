@@ -272,7 +272,7 @@ main { padding: 28px 24px 130px; }
   font-size: .91em;
 }
 
-.chapter { padding-top: 22px; margin-bottom: 42px; }
+.chapter { padding-top: 22px; margin-bottom: 42px; scroll-margin-top: calc(var(--head) + 20px); }
 .ch-head { border-top: 3px double var(--line); padding-top: 24px; margin-bottom: 18px; }
 .ch-badge {
   display: inline-block;
@@ -1285,10 +1285,44 @@ body.focus-mode .focus-bar {
   document.getElementById('scrim').addEventListener('click', function() {
     document.body.classList.remove('nav-open');
   });
+  function jumpToChapter(id, behavior) {
+    if (!id) return;
+    var el = document.getElementById(id);
+    if (!el || !el.classList.contains('chapter')) return;
+    if (document.body.classList.contains('focus-mode')) {
+      if (id === 'ch5') {
+        document.body.classList.remove('focus-mode');
+        var fb = document.getElementById('focusBtn');
+        fb.setAttribute('aria-pressed', 'false');
+        fb.textContent = '📖 한 단계씩 크게 보기';
+        setActiveToc('ch5');
+        el.scrollIntoView({ behavior: behavior || 'smooth', block: 'start' });
+        return;
+      }
+      var allUnits = getUnits();
+      var firstUnit = el.querySelector('.unit-card');
+      var idx = firstUnit ? allUnits.indexOf(firstUnit) : -1;
+      if (idx >= 0) {
+        state.focusIdx = idx;
+        saveState();
+        applyFocus();
+        window.scrollTo({ top: 0, behavior: behavior || 'smooth' });
+        return;
+      }
+    }
+    setActiveToc(id);
+    el.scrollIntoView({ behavior: behavior || 'smooth', block: 'start' });
+  }
+
   document.querySelectorAll('[data-toc]').forEach(function(a) {
-    a.addEventListener('click', function() {
+    a.addEventListener('click', function(e) {
+      e.preventDefault();
       document.body.classList.remove('nav-open');
-      setActiveToc(a.getAttribute('data-toc'));
+      var targetId = a.getAttribute('data-toc');
+      if (targetId) {
+        try { history.replaceState(null, '', '#' + targetId); } catch (err) {}
+        jumpToChapter(targetId, 'smooth');
+      }
     });
   });
 
@@ -1365,6 +1399,33 @@ body.focus-mode .focus-bar {
   });
 
   syncUI();
+
+  if (typeof IntersectionObserver !== 'undefined') {
+    var chObserver = new IntersectionObserver(function(entries) {
+      if (document.body.classList.contains('focus-mode')) return;
+      entries.forEach(function(entry) {
+        if (entry.isIntersecting && entry.target && entry.target.id) {
+          setActiveToc(entry.target.id);
+        }
+      });
+    }, { rootMargin: '-90px 0px -65% 0px', threshold: 0 });
+    document.querySelectorAll('.chapter[id]').forEach(function(ch) {
+      chObserver.observe(ch);
+    });
+  }
+
+  function handleInitialOrHashChange(behavior) {
+    var hashId = (window.location.hash || '').replace(/^#/, '').trim();
+    if (hashId && document.getElementById(hashId)) {
+      requestAnimationFrame(function() {
+        jumpToChapter(hashId, behavior);
+      });
+    }
+  }
+  handleInitialOrHashChange('auto');
+  window.addEventListener('hashchange', function() {
+    handleInitialOrHashChange('smooth');
+  });
 })();
 </script>
 </body>

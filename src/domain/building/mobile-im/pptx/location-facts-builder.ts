@@ -96,17 +96,20 @@ export function computeLocationFourGrades(params: {
 
   let transitAuto: LocationGradeLevel = '보통';
   const lineCount = primarySt?.lines?.length ?? 0;
+  const walkableStations = mergedStations.filter((s) =>
+    Number.isFinite(s.distanceM) && s.distanceM > 0 ? s.distanceM <= 1000 : s.walkMinutes <= 12,
+  );
   const transitParts = [
     lineCount >= 2
       ? `${lineCount}개 노선 환승`
-      : mergedStations.length >= 2
-        ? `${mergedStations.length}개 역세권`
+      : walkableStations.length >= 2
+        ? `${walkableStations.length}개 역세권`
         : '',
     roadSummaryShort ? roadSummaryShort.replace(/\(.*?\)/g, '') : '',
     arterialSummary ? arterialSummary.replace(/\s*진입\s*용이$/, '') : icSpotName || '',
   ].filter(Boolean);
   const transitBasis = transitParts.slice(0, 2).join(' · ') || '간선도로·버스 연계';
-  if ((lineCount >= 2 && (arterialSummary || icSpotName || roadSummaryShort)) || mergedStations.length >= 2) {
+  if ((lineCount >= 2 && (arterialSummary || icSpotName || roadSummaryShort)) || walkableStations.length >= 2) {
     transitAuto = '우수';
   } else if (primarySt || roadSummaryShort || arterialSummary) {
     transitAuto = '양호';
@@ -618,12 +621,14 @@ export function buildBasicLocationRightData(
   const cafeCount = Number(poiCounts.cafe ?? 0);
   const convCount = Number(poiCounts.convenience ?? 0);
 
-  if (foodCount > 0 || cafeCount > 0) {
+  if (foodCount > 0 || cafeCount > 0 || convCount > 0) {
     const countTokens: string[] = [];
     if (foodCount > 0) countTokens.push(`음식점 ${foodCount.toLocaleString('ko-KR')}`);
-    if (cafeCount > 0) countTokens.push(`카페 ${cafeCount.toLocaleString('ko-KR')}곳`);
-    else if (convCount > 0) countTokens.push(`편의점 ${convCount.toLocaleString('ko-KR')}곳`);
-    const joinedCounts = countTokens.join('·').replace(/곳$/, '') + '곳';
+    if (cafeCount > 0) countTokens.push(`카페 ${cafeCount.toLocaleString('ko-KR')}`);
+    if (convCount > 0) countTokens.push(`편의점 ${convCount.toLocaleString('ko-KR')}`);
+    const totalCommercial = foodCount + cafeCount + convCount;
+    const totalSuffix = totalCommercial > 0 ? ` (총 ${totalCommercial.toLocaleString('ko-KR')}곳)` : '';
+    const joinedCounts = countTokens.join('·').replace(/곳$/, '') + '곳' + totalSuffix;
     catchmentParts.push(`반경 500m ${joinedCounts}`);
   }
 

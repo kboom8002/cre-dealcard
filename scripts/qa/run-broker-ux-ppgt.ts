@@ -167,17 +167,31 @@ async function resolvePublicSeedUrls(): Promise<{ dcUrl: string; imUrl: string }
     }
   }
 
-  if (imUrl && !imUrl.includes('token=')) {
-    const imBid = imUrl.split('/im-lite/')[1]?.split('?')[0]?.trim();
+  if (!imUrl || !imUrl.includes('token=')) {
+    const imBid = imUrl ? imUrl.split('/im-lite/')[1]?.split('?')[0]?.trim() : '';
     if (imBid) {
       const { data: linkRow } = await admin
-        .from('share_links')
+        .from('im_share_links')
         .select('token')
         .eq('building_id', imBid)
+        .eq('status', 'active')
+        .order('created_at', { ascending: false })
         .limit(1)
         .maybeSingle();
       if (linkRow?.token) {
         imUrl = `/im-lite/${imBid}?token=${encodeURIComponent(String(linkRow.token))}`;
+      }
+    }
+    if (!imUrl || !imUrl.includes('token=')) {
+      const { data: fallbackLink } = await admin
+        .from('im_share_links')
+        .select('building_id, token')
+        .eq('status', 'active')
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (fallbackLink?.building_id && fallbackLink?.token) {
+        imUrl = `/im-lite/${fallbackLink.building_id}?token=${encodeURIComponent(String(fallbackLink.token))}`;
       }
     }
   }
@@ -275,10 +289,31 @@ async function probePageDom(
 
   const domSnapshot = await page.evaluate(
     ({ vpW, vpH, isPublic }) => {
+      let colorCanvasCtx: CanvasRenderingContext2D | null = null;
       const parseRgba = (str: string): [number, number, number, number] => {
+        if (!str || str === 'transparent' || str === 'rgba(0, 0, 0, 0)') return [0, 0, 0, 0];
         const m = str.match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,/\s]+([\d.]+))?\s*\)/i);
-        if (!m) return [0, 0, 0, 0];
-        return [Number(m[1]), Number(m[2]), Number(m[3]), m[4] !== undefined ? Number(m[4]) : 1];
+        if (m) {
+          return [Number(m[1]), Number(m[2]), Number(m[3]), m[4] !== undefined ? Number(m[4]) : 1];
+        }
+        try {
+          if (!colorCanvasCtx) {
+            const c = document.createElement('canvas');
+            c.width = 1;
+            c.height = 1;
+            colorCanvasCtx = c.getContext('2d', { willReadFrequently: true });
+          }
+          if (colorCanvasCtx) {
+            colorCanvasCtx.clearRect(0, 0, 1, 1);
+            colorCanvasCtx.fillStyle = str;
+            colorCanvasCtx.fillRect(0, 0, 1, 1);
+            const d = colorCanvasCtx.getImageData(0, 0, 1, 1).data;
+            return [d[0], d[1], d[2], Number((d[3] / 255).toFixed(3))];
+          }
+        } catch {
+          // ignore unsupported color syntax
+        }
+        return [0, 0, 0, 0];
       };
       const srgbToLin = (c: number) => {
         const s = c / 255;
@@ -690,6 +725,29 @@ async function probePageDom(
     safetyReassuranceVisible: domSnapshot.safetyReassuranceVisible,
     keyboardSafeZoneVerified: extra.keyboardSafeZoneVerified,
     mutatingRequestsIntercepted: extra.mutatingRequestsIntercepted,
+    stickyHeaderOverlapDetected: await page
+      .evaluate(() => {
+        const scroller =
+          document.querySelector<HTMLElement>('[data-testid="workspace-editor-scroll"]') ||
+          document.querySelector<HTMLElement>('[data-testid="workspace-col-editor"]');
+        if (!scroller || scroller.scrollHeight <= scroller.clientHeight + 24) return false;
+        const prevTop = scroller.scrollTop;
+        scroller.scrollTop = Math.min(200, scroller.scrollHeight - scroller.clientHeight);
+        const col = document.querySelector<HTMLElement>('[data-testid="workspace-col-editor"]');
+        const header = col?.querySelector<HTMLElement>(':scope > div, :scope > header');
+        const stepBar = col?.querySelector<HTMLElement>('[role="tablist"], [data-testid="workspace-step-bar"]');
+        let overlapped = false;
+        if (header && stepBar && header !== stepBar && !header.contains(stepBar)) {
+          const hr = header.getBoundingClientRect();
+          const sr = stepBar.getBoundingClientRect();
+          if (hr.height > 0 && sr.height > 0 && sr.top < hr.bottom - 2 && sr.bottom > hr.top + 2) {
+            overlapped = true;
+          }
+        }
+        scroller.scrollTop = prevTop;
+        return overlapped;
+      })
+      .catch(() => false),
     observedHeadings: domSnapshot.observedHeadings,
     observedButtons: domSnapshot.observedButtons,
     observedBadges: domSnapshot.observedBadges,

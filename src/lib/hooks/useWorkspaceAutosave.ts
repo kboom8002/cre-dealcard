@@ -41,7 +41,9 @@ export interface UseWorkspaceAutosaveOptions<T> {
   onError?: (error: Error) => void;
 }
 
-export interface UseWorkspaceAutosaveResult {
+export const MAX_KEEPALIVE_BYTES = 56_000;
+
+export interface UseWorkspaceAutosaveResult<T = unknown> {
   status: WorkspaceAutosaveStatus;
   lastSavedAt: Date | null;
   error: Error | null;
@@ -49,8 +51,8 @@ export interface UseWorkspaceAutosaveResult {
   isOnline: boolean;
   /** Immediately flushes pending changes */
   flush: () => Promise<boolean>;
-  /** Manually marks current state as clean */
-  markClean: () => void;
+  /** Manually marks current (or supplied) state as clean */
+  markClean(overrideCleanData?: T): void;
   /** Marks target (or active) key dirty again and un-cancels it (e.g., after Undo Delete) */
   markDirty: (targetKey?: string) => void;
   /** Cancels pending/queued/auto-flush saves for target (or active) key (e.g., on Delete) */
@@ -68,7 +70,7 @@ interface FailedSaveEntry<T> {
 
 export function useWorkspaceAutosave<T>(
   options: UseWorkspaceAutosaveOptions<T>
-): UseWorkspaceAutosaveResult {
+): UseWorkspaceAutosaveResult<T> {
   const {
     id,
     ready = true,
@@ -233,6 +235,11 @@ export function useWorkspaceAutosave<T>(
           : latestDataByIdRef.current.get(flushedKey) ?? storedFailed?.data ?? dataRef.current;
 
       const jsonToSave = JSON.stringify(payloadData);
+      const payloadBytes =
+        typeof TextEncoder !== 'undefined'
+          ? new TextEncoder().encode(jsonToSave).length
+          : jsonToSave.length * 2;
+      const allowKeepalive = keepalive && payloadBytes <= MAX_KEEPALIVE_BYTES;
       const versionToSend = ignoreConflict
         ? null
         : overrideExpectedVersion !== undefined
@@ -252,7 +259,7 @@ export function useWorkspaceAutosave<T>(
             id: flushedKey,
             data: payloadData,
             expectedVersion: versionToSend,
-            ...(keepalive ? { keepalive: true } : {}),
+            ...(allowKeepalive ? { keepalive: true } : {}),
           });
 
           if (cancelledKeysRef.current.has(flushedKey)) {
@@ -423,18 +430,25 @@ export function useWorkspaceAutosave<T>(
     return executeSave(false);
   }, [executeSave]);
 
-  // Mark clean (e.g. after initial fetch)
-  const markClean = useCallback(() => {
+  // Mark clean (e.g. after initial fetch or authoritative server provision)
+  const markClean = useCallback((overrideCleanData?: T) => {
     if (pendingSaveTimerRef.current) {
       clearTimeout(pendingSaveTimerRef.current);
       pendingSaveTimerRef.current = null;
       pendingTimerKeyRef.current = null;
     }
-    const cleanJson = JSON.stringify(dataRef.current);
+    const cleanTarget = overrideCleanData !== undefined ? overrideCleanData : dataRef.current;
+    if (overrideCleanData !== undefined) {
+      dataRef.current = overrideCleanData;
+    }
+    const cleanJson = JSON.stringify(cleanTarget);
     lastSavedJsonRef.current = cleanJson;
     if (activeKeyRef.current) {
       failedSavesByKeyRef.current.delete(activeKeyRef.current);
       lastSavedJsonByKeyRef.current.set(activeKeyRef.current, cleanJson);
+      if (overrideCleanData !== undefined) {
+        latestDataByIdRef.current.set(activeKeyRef.current, overrideCleanData);
+      }
     }
     if (isMountedRef.current) {
       setStatus('saved');
@@ -638,18 +652,19 @@ export function useWorkspaceAutosave<T>(
     }, debounceMs);
   }, [currentJson, ready, enabled, id, debounceMs, executeSave]);
 
-  // 30s Periodic save fallback if dirty
+  // 30s Periodic save fallback if dirty or self-healing retry after transient error
   useEffect(() => {
     if (!ready || !enabled || intervalMs <= 0) return;
 
     intervalTimerRef.current = setInterval(() => {
       const currentKey = activeKeyRef.current;
       if (!currentKey || cancelledKeysRef.current.has(currentKey)) return;
-      if (
+      const failedEntry = failedSavesByKeyRef.current.get(currentKey);
+      const hasUnsavedDiff =
         lastSavedJsonRef.current !== null &&
-        lastSavedJsonRef.current !== JSON.stringify(dataRef.current) &&
-        !inFlightPromiseRef.current
-      ) {
+        lastSavedJsonRef.current !== JSON.stringify(dataRef.current);
+      const hasRecoverableFailure = Boolean(failedEntry && !failedEntry.isConflict);
+      if ((hasUnsavedDiff || hasRecoverableFailure) && !inFlightPromiseRef.current) {
         void executeSave(false, currentKey);
       }
     }, intervalMs);

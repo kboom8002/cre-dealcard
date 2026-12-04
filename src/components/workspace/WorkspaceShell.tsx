@@ -958,7 +958,7 @@ export function WorkspaceShell({
         {/* ── Column 2: 채우기 ── */}
         <main
           data-testid="workspace-col-editor"
-          className={`flex-1 flex flex-col min-w-0 lg:min-w-[420px] bg-transparent overflow-y-auto ${
+          className={`flex-1 flex flex-col min-w-0 lg:min-w-[420px] bg-transparent overflow-hidden ${
             mobileView === "list"
               ? "hidden lg:flex"
               : mobileView === "preview"
@@ -967,7 +967,7 @@ export function WorkspaceShell({
           }`}
         >
           {/* Editor Header — aligned on the exact same max-w-4xl horizontal axis as Editor Body */}
-          <div className="min-h-[52px] py-1 border-b border-[#CBD5E1] px-3 sm:px-5 flex items-center shrink-0 bg-white sticky top-0 z-10 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <div className="min-h-[52px] py-1 border-b border-[#CBD5E1] px-3 sm:px-5 flex items-center shrink-0 bg-white relative z-30 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
             <div className="w-full max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 min-w-0">
               <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                 <button
@@ -1086,16 +1086,18 @@ export function WorkspaceShell({
             </div>
           </div>
 
-          {/* Editor Body */}
-          <div className="flex-1 p-3 sm:p-5 max-w-4xl w-full mx-auto pb-8">
-            {editorSlot || children}
+          {/* Editor Body (dedicated scroll area below fixed top bar so sticky step tabs never overlap header) */}
+          <div data-testid="workspace-editor-scroll" className="flex-1 min-h-0 overflow-y-auto">
+            <div className="p-3 sm:p-5 max-w-4xl w-full mx-auto pb-8">
+              {editorSlot || children}
+            </div>
           </div>
 
           {/* Primary action mirror when Column 3 is hidden (<1280px desktop, mobile editor) */}
           {primaryActionSlot && (
             <div
               data-testid="workspace-primary-action-mirror"
-              className="xl:hidden sticky bottom-0 z-10 p-3 border-t border-[#CBD5E1] bg-white"
+              className="xl:hidden shrink-0 z-20 p-3 border-t border-[#CBD5E1] bg-white"
             >
               {primaryActionSlot}
             </div>

@@ -63,6 +63,7 @@ export interface QaFlywheelActivityEvent {
     | 'qa_hitl_arbiter_decision'
     | string;
   entity_type?: string | null;
+  entity_id?: string | null;
   actor_id?: string | null;
   actor_role?: string | null;
   created_at?: string;

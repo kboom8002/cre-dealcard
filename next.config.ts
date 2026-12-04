@@ -98,7 +98,7 @@ const nextConfig: NextConfig = {
     optimizeCss: true,
     optimizePackageImports: ["lucide-react", "motion", "recharts", "date-fns"],
   },
-  serverExternalPackages: ['sharp', 'pdf-parse', 'heic-convert', 'heic-decode', 'libheif-js'],
+  serverExternalPackages: ['sharp', 'pdf-parse', 'heic-convert', 'heic-decode', 'libheif-js', '@sparticuz/chromium', 'puppeteer-core'],
   outputFileTracingExcludes: {
     "*": [
       "./docs/**",
@@ -124,6 +124,8 @@ const nextConfig: NextConfig = {
     "/api/og/**": ["./public/fonts/**"],
     "/api/magazine/**": ["./public/fonts/**"],
     "/api/public/qa-sample-kit": ["./public/test-images/**", "./public/CREDEAL_rentroll_template_v1.5.xlsx"],
+    "/api/public/im-lite/**": ["./public/fonts/**"],
+    "/api/public/im-lite/*/pdf": ["./node_modules/@sparticuz/chromium/bin/**", "./public/fonts/**"],
     "/api/**": ["./credeal/ssot/**"],
   },
   async redirects() {

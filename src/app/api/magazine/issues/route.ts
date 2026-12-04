@@ -352,9 +352,9 @@ export async function POST(request: NextRequest) {
           const wsQueryPromise = Promise.resolve(
             supabase
               .from("workspace_items")
-              .select("id, broker_id, building_id, item_type, status, published_snapshot")
+              .select("id, owner_id, building_id, kind, status, published_snapshot")
               .in("building_id", uuidDealIds)
-              .eq("item_type", "dealcard")
+              .eq("kind", "dealcard")
               .eq("status", "published")
           ).catch(() => ({ data: [] as unknown[] }));
 
@@ -379,11 +379,11 @@ export async function POST(request: NextRequest) {
           }
           if (Array.isArray((wsRes as { data?: unknown })?.data)) {
             for (const wRow of (wsRes as { data: Array<Record<string, unknown>> }).data) {
-              if (String(wRow.item_type ?? "dealcard") !== "dealcard") continue;
+              if (String(wRow.kind ?? "dealcard") !== "dealcard") continue;
               if (wRow.status && String(wRow.status) !== "published") continue;
               const bId = String(wRow.building_id || "");
               if (!bId || wsCard4ByBuildingId.has(bId)) continue;
-              const wOwner = wRow.broker_id ? String(wRow.broker_id) : "";
+              const wOwner = wRow.owner_id ? String(wRow.owner_id) : "";
               if (
                 !(ctx as { isAdmin?: boolean }).isAdmin &&
                 wOwner &&

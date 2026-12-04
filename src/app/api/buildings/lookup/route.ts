@@ -432,12 +432,21 @@ export async function GET(req: NextRequest) {
       verifiedFallback?.floorsBelow ||
       null;
 
+    const registerBuildingName =
+      bldReg?.buildingName && bldReg.buildingName.trim() ? bldReg.buildingName.trim() : null;
     const buildingName =
-      (bldReg?.buildingName && bldReg.buildingName.trim() ? bldReg.buildingName.trim() : null) ||
+      registerBuildingName ||
       ssotSummary.building_name ||
       ssotBldReg.buildingName ||
       verifiedFallback?.buildingName ||
       null;
+    const buildingNameSource = registerBuildingName
+      ? "building_register"
+      : ssotSummary.building_name || ssotBldReg.buildingName
+      ? "ssot"
+      : verifiedFallback?.buildingName
+      ? "verified_fallback"
+      : null;
 
     if (!gfaSqm && !landAreaSqm && !zoning && !completionDate) {
       return NextResponse.json(
@@ -650,9 +659,23 @@ export async function GET(req: NextRequest) {
       verifiedFallback?.farPct ??
       null;
 
+    const cleanSingleJibun = (addr?: string | null): string => {
+      const s = String(addr || "").replace(/\s+/g, " ").trim();
+      if (!s) return "";
+      // Remove accidental trailing building name attached after a single lot (e.g., "양평동4가 117 더 레드 빌딩" -> "양평동4가 117")
+      const m = s.match(/^(.*?(?:동\d*가?|리|읍|면)\s+(?:산\s*)?\d+(?:-\d+)?)\s+(?!외\b|번지\b)([가-힣A-Za-z].*)$/);
+      if (m && !/\d+(?:-\d+)?/.test(m[2])) {
+        return m[1].trim();
+      }
+      return s;
+    };
+
     const parcelSummaryOut = resolvedParcels ? summarizeParcels(resolvedParcels) : null;
     const baseJibunForCanonical =
-      resolved?.jibunAddress || bldReg?.platPlc || primaryAddress || rawAddress;
+      cleanSingleJibun(resolved?.jibunAddress) ||
+      cleanSingleJibun(bldReg?.platPlc) ||
+      primaryAddress ||
+      rawAddress;
     const canonicalMultiParcelAddress =
       candidatePnus.length >= 2 && baseJibunForCanonical
         ? appendSecondaryLotsToAddress(
@@ -667,7 +690,11 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       ok: true,
-      address: resolved?.jibunAddress || resolved?.roadAddress || ssotRow?.raw_address || rawAddress,
+      address:
+        cleanSingleJibun(resolved?.jibunAddress) ||
+        resolved?.roadAddress ||
+        ssotRow?.raw_address ||
+        rawAddress,
       pnu: resolvedMainLotPnuOverride || effectivePnu || null,
       ...(candidatePnus.length >= 2 ? { pnus: candidatePnus } : {}),
       ...(resolvedParcels ? { parcels: resolvedParcels } : {}),
@@ -690,6 +717,8 @@ export async function GET(req: NextRequest) {
       floorsBelow,
       floors: bldReg?.floors && bldReg.floors.length > 0 ? bldReg.floors : undefined,
       buildingName,
+      registerBuildingName,
+      buildingNameSource,
       parkingSpaces,
       elevators,
       officialLandPricePerSqm,

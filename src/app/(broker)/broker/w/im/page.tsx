@@ -97,6 +97,17 @@ export {
   parseKrwInputToManwon,
 };
 
+export function stripVolatileAutosaveFields(
+  item: ImListItem | undefined
+): Omit<ImListItem, "updatedAt" | "updatedAtIso" | "isDirty"> | undefined {
+  if (!item) return undefined;
+  const { updatedAt: _u1, updatedAtIso: _u2, isDirty: _d, ...rest } = item;
+  void _u1;
+  void _u2;
+  void _d;
+  return rest;
+}
+
 export function mintUniqueFreshImIds(): {
   id: string;
   buildingId: string;
@@ -179,6 +190,7 @@ function ImWorkspaceInner() {
   const [pendingDeleteIm, setPendingDeleteIm] = useState<ImListItem | null>(null);
   const [isAiPointsBusy, setIsAiPointsBusy] = useState(false);
   const [isLookingUpAddress, setIsLookingUpAddress] = useState(false);
+  const [ledgerBuildingNameHint, setLedgerBuildingNameHint] = useState<string | null>(null);
   const [actionAlert, setActionAlert] = useState<string | null>(null);
   const [actionAlertCode, setActionAlertCode] = useState<string | null>(null);
   const [photoEntries, setPhotoEntries] = useState<ImPhotoEntry[]>([]);
@@ -437,6 +449,7 @@ function ImWorkspaceInner() {
 
   const applyItemToFormState = useCallback((item: ImListItem) => {
     setImTitle(item.title || "");
+    setLedgerBuildingNameHint(null);
     setAddress(item.address || "");
     setAskingPriceManwon(item.askingPriceManwon ?? 0);
     setWonInputFocused(false);
@@ -646,12 +659,24 @@ function ImWorkspaceInner() {
     return 0;
   }, [askingPriceManwon, totalRentManwon, totalDepositManwon, rentRoll.length, investmentPosture, currentItem]);
 
-  const autosave = useWorkspaceAutosave<ImListItem | undefined>({
+  const autosaveData = useMemo(
+    () => stripVolatileAutosaveFields(currentItem),
+    [currentItem]
+  );
+
+  const autosave = useWorkspaceAutosave<
+    ReturnType<typeof stripVolatileAutosaveFields> | undefined
+  >({
     id: selectedId || null,
     ready: isHydrated,
-    data: currentItem,
+    enabled:
+      isHydrated &&
+      !isProvisioningSheet &&
+      !isDownloadingPdf &&
+      !isDownloadingPptx,
+    data: autosaveData,
     debounceMs: 900,
-    onSave: async ({ data: draftItem }) => {
+    onSave: async ({ data: draftItem, keepalive }) => {
       if (!draftItem) return;
       const hasMeaningfulTitle = Boolean(
         draftItem.title?.trim() && draftItem.title.trim() !== "새 IM"
@@ -689,7 +714,7 @@ function ImWorkspaceInner() {
       }
       const targetBid = draftItem.buildingId || draftItem.id;
       const sanitizedDraft: ImListItem = {
-        ...draftItem,
+        ...(draftItem as ImListItem),
         ...(Array.isArray(draftItem.photos)
           ? {
               photos: sanitizePhotosForSync(draftItem.photos),
@@ -707,6 +732,7 @@ function ImWorkspaceInner() {
       const res = await fetch("/api/broker/workspace/summary", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
+        ...(keepalive ? { keepalive: true } : {}),
         body: JSON.stringify({
           action: "upsert_im",
           buildingId: targetBid,
@@ -715,8 +741,18 @@ function ImWorkspaceInner() {
           ...(photosExplicitlyCleared ? { photosExplicitlyCleared: true } : {}),
         }),
       });
+      const resJson = await res.json().catch(() => null);
       if (!res.ok) {
-        throw new Error("IM save failed");
+        const err = new Error(
+          typeof resJson?.error === "string" && resJson.error.trim()
+            ? resJson.error
+            : "IM save failed"
+        ) as Error & { status?: number; serverVersion?: number | string };
+        err.status = res.status;
+        if (resJson?.serverVersion !== undefined) {
+          err.serverVersion = resJson.serverVersion;
+        }
+        throw err;
       }
       try {
         const activeUid = currentUserIdRef.current;
@@ -773,6 +809,10 @@ function ImWorkspaceInner() {
       } catch {
         // ignore storage errors
       }
+      return {
+        ...(resJson?.version !== undefined ? { version: resJson.version } : {}),
+        savedData: draftItem,
+      };
     },
   });
 
@@ -999,16 +1039,33 @@ function ImWorkspaceInner() {
           }
         }
         const sortedNext = sortImWorkspaceItems(nextList);
+        const currentSelectedPrev = baseLocal.find((it) => it.id === selectedIdRef.current);
+        const currentSelectedNext = sortedNext.find((it) => it.id === selectedIdRef.current);
+        const prevListKey = baseLocal
+          .map((it) => `${it.id}:${it.buildingId || ""}:${it.status}:${it.hasUnpublishedEdits ? 1 : 0}`)
+          .join("|");
+        const nextListKey = sortedNext
+          .map((it) => `${it.id}:${it.buildingId || ""}:${it.status}:${it.hasUnpublishedEdits ? 1 : 0}`)
+          .join("|");
+        const selectedFingerprintSame =
+          JSON.stringify(stripVolatileAutosaveFields(currentSelectedPrev)) ===
+          JSON.stringify(stripVolatileAutosaveFields(currentSelectedNext));
+
+        if (opts?.silent && prevListKey === nextListKey && selectedFingerprintSame) {
+          return;
+        }
+
         itemsRef.current = sortedNext;
         setItems(sortedNext);
         persistImItems(sortedNext, uid);
-        if (!autosaveRef.current.dirty && Date.now() > lastPublishGraceUntilRef.current) {
-          const updatedSelected = sortedNext.find(
-            (it) => it.id === selectedIdRef.current
-          );
-          if (updatedSelected && !updatedSelected.isDirty) {
-            applyItemToFormState(updatedSelected);
-          }
+        if (
+          !autosaveRef.current.dirty &&
+          Date.now() > lastPublishGraceUntilRef.current &&
+          currentSelectedNext &&
+          !currentSelectedNext.isDirty &&
+          !(opts?.silent && selectedFingerprintSame)
+        ) {
+          applyItemToFormState(currentSelectedNext);
         }
       } catch {
         if (!opts?.silent) {
@@ -1031,9 +1088,10 @@ function ImWorkspaceInner() {
     const pullIfIdle = () => {
       if (document.visibilityState === "hidden") return;
       if (autosaveRef.current.dirty) return;
+      if (isProvisioningSheet || isDownloadingPdf || isDownloadingPptx) return;
       const nowMs = Date.now();
       if (nowMs < lastPublishGraceUntilRef.current) return;
-      if (nowMs - lastAutoSyncPullAtRef.current < 2500) return;
+      if (nowMs - lastAutoSyncPullAtRef.current < 60_000) return;
       lastAutoSyncPullAtRef.current = nowMs;
       void handleManualSync({ silent: true });
     };
@@ -1049,7 +1107,7 @@ function ImWorkspaceInner() {
       window.removeEventListener("focus", pullIfIdle);
       window.removeEventListener("storage", handleStorage);
     };
-  }, [handleManualSync]);
+  }, [handleManualSync, isProvisioningSheet, isDownloadingPdf, isDownloadingPptx]);
 
   const filteredItems = useMemo(() => {
     return sortImWorkspaceItems(
@@ -1213,10 +1271,15 @@ function ImWorkspaceInner() {
           typeof rawMainPurpose === "string" && rawMainPurpose.trim()
             ? rawMainPurpose.trim()
             : originItem?.mainPurpose;
+        const fetchedRegisterName =
+          typeof (data.registerBuildingName ?? data.buildingName ?? data.bldNm) === "string"
+            ? String(data.registerBuildingName ?? data.buildingName ?? data.bldNm).trim()
+            : "";
         const nextBuildingName =
           typeof (data.buildingName ?? data.bldNm) === "string"
             ? String(data.buildingName ?? data.bldNm).trim()
             : "";
+        const isRawLedgerTitleOnly = data.buildingNameSource === "building_register";
         const rawBcr = Number(data.bcrPct ?? data.bcRat);
         const nextBcrPct =
           Number.isFinite(rawBcr) && rawBcr > 0 ? rawBcr : originItem?.bcrPct;
@@ -1272,6 +1335,7 @@ function ImWorkspaceInner() {
             setBuildingRegisterFloors(data.floors);
           }
           setParcels(nextParcels);
+          setLedgerBuildingNameHint(fetchedRegisterName || null);
         }
 
         const isSampleOrigin =
@@ -1302,23 +1366,33 @@ function ImWorkspaceInner() {
           ...(isDifferentFromSample ? { isSample: false } : {}),
         };
 
-        if (
-          nextBuildingName &&
-          (!originTitle.trim() ||
+        const isBlankOrDefaultTitle =
+          !originTitle.trim() ||
+          originTitle === "마포구 서교동 꼬마빌딩" ||
+          originTitle === "영등포구 양평동 꼬마빌딩" ||
+          originTitle === "새 IM";
+
+        if (isBlankOrDefaultTitle) {
+          if (nextBuildingName && !isRawLedgerTitleOnly) {
+            if (isStillSelected) setImTitle(nextBuildingName);
+            patch.title = nextBuildingName;
+          } else if (
             originTitle === "마포구 서교동 꼬마빌딩" ||
-            originTitle === "영등포구 양평동 꼬마빌딩" ||
-            originTitle === "새 IM")
-        ) {
-          if (isStillSelected) setImTitle(nextBuildingName);
-          patch.title = nextBuildingName;
+            originTitle === "영등포구 양평동 꼬마빌딩"
+          ) {
+            // Do not keep misleading sample title or blindly overwrite with outdated ledger bldNm
+            if (isStillSelected) setImTitle("");
+            patch.title = "";
+          }
         } else if (
           isSampleOrigin &&
           isDifferentFromSample &&
           (originTitle === "마포구 서교동 꼬마빌딩" ||
             originTitle === "영등포구 양평동 꼬마빌딩")
         ) {
-          if (isStillSelected) setImTitle(nextBuildingName);
-          patch.title = nextBuildingName;
+          const replacement = !isRawLedgerTitleOnly && nextBuildingName ? nextBuildingName : "";
+          if (isStillSelected) setImTitle(replacement);
+          patch.title = replacement;
         }
 
         const liveRentRoll = isStillSelected
@@ -1854,19 +1928,24 @@ function ImWorkspaceInner() {
             ? data.documentId
             : existingDocId;
         const persistedAsDraft = data?.publishStatus === "draft";
-        syncCurrentItemPatch(
-          {
-            buildingId: targetBid,
-            ...(targetDocId ? { documentId: targetDocId } : {}),
-            isDirty: false,
-            ...(originItem?.status === "published" && !persistedAsDraft
-              ? { hasUnpublishedEdits: false }
-              : {}),
-          },
-          targetId
-        );
+        const provisionPatch: Partial<ImListItem> = {
+          buildingId: targetBid,
+          ...(targetDocId ? { documentId: targetDocId } : {}),
+          isDirty: false,
+          ...(originItem?.status === "published" && !persistedAsDraft
+            ? { hasUnpublishedEdits: false }
+            : {}),
+        };
+        const nextCleanItem: ImListItem | undefined = originItem
+          ? {
+              ...originItem,
+              ...provisionPatch,
+              ...(cleanProvisionTitle ? { title: cleanProvisionTitle } : {}),
+            }
+          : undefined;
+        syncCurrentItemPatch(provisionPatch, targetId);
         lastPublishGraceUntilRef.current = Date.now() + 4000;
-        autosave.markClean();
+        autosave.markClean(stripVolatileAutosaveFields(nextCleanItem));
         return { buildingId: targetBid, documentId: targetDocId };
       }
       if (res.status === 422 && (data?.code === "STATUTORY_DISCLOSURE_INCOMPLETE" || data?.missingLabels)) {
@@ -2009,6 +2088,7 @@ function ImWorkspaceInner() {
         buildingId: targetBuildingId,
         docId: targetDocId,
         filename: imTitle || currentItem?.title || "투자설명서",
+        editorialEdition: selectedPptxEdition,
       });
       if (res.ok) {
         showUndoToast({
@@ -2763,6 +2843,7 @@ function ImWorkspaceInner() {
               setImTitle(next);
               syncCurrentItemPatch({ title: next });
             }}
+            ledgerBuildingNameHint={ledgerBuildingNameHint}
             address={address}
             onChangeAddress={(nextVal) => {
               const didChangeAddr = nextVal.trim() !== address.trim();

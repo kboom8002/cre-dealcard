@@ -63,16 +63,25 @@ function parseArgs(argv: string[]): LoopCliArgs {
 }
 
 function loadOptionalCachedPpgtRuns(cwd: string): BrokerUxScoreResult[] | undefined {
-  const candidatePath = path.resolve(
-    cwd,
-    'artifacts/qa/ppgt-broker-ux/ppgt-broker-ux-report.json',
-  );
-  if (!fs.existsSync(candidatePath)) return undefined;
+  const candidates = [
+    path.resolve(cwd, 'artifacts/qa/ppgt-broker-ux/broker-ux-ppgt-report.json'),
+    path.resolve(cwd, 'artifacts/qa/ppgt-broker-ux/ppgt-broker-ux-report.json'),
+  ];
+  const candidatePath = candidates.find((p) => fs.existsSync(p));
+  if (!candidatePath) return undefined;
   try {
     const raw = JSON.parse(fs.readFileSync(candidatePath, 'utf8')) as {
+      armBRuns?: Array<{ score?: BrokerUxScoreResult } | BrokerUxScoreResult>;
       treatmentRuns?: BrokerUxScoreResult[];
       runs?: BrokerUxScoreResult[];
     };
+    if (Array.isArray(raw.armBRuns) && raw.armBRuns.length > 0) {
+      return raw.armBRuns.map((entry) =>
+        entry && typeof entry === 'object' && 'score' in entry && entry.score
+          ? entry.score
+          : (entry as BrokerUxScoreResult),
+      );
+    }
     if (Array.isArray(raw.treatmentRuns) && raw.treatmentRuns.length > 0) {
       return raw.treatmentRuns;
     }
@@ -121,22 +130,25 @@ async function loadEvents(args: LoopCliArgs, cwd: string): Promise<{
   const supabase = createClient(sbUrl, sbKey, { auth: { persistSession: false } });
   const { data, error } = await supabase
     .from('activity_events')
-    .select('id, event_type, entity_type, actor_id, actor_role, created_at, metadata')
+    .select('id, event_type, entity_type, entity_id, actor_id, actor_role, created_at, metadata')
     .in('event_type', [
       'qa_zero_hint_telemetry',
       'qa_pin_created',
       'qa_byod_anonymized_diff',
       'qa_hitl_arbiter_decision',
       'qa_tier2_governance_audit',
+      'client_error_reported',
+      'system_error',
+      'im_upserted',
     ])
-    .order('created_at', { ascending: true })
+    .order('created_at', { ascending: false })
     .limit(500);
 
   if (error) {
     throw new Error(`[self-evolving-loop] Supabase 조회 실패: ${error.message}`);
   }
 
-  const rows = Array.isArray(data) ? (data as QaFlywheelActivityEvent[]) : [];
+  const rows = Array.isArray(data) ? ([...(data as QaFlywheelActivityEvent[])].reverse()) : [];
   if (rows.length === 0) {
     return {
       events: buildBuiltInEvolutionSeedEvents(args.cohort),
@@ -189,6 +201,7 @@ async function main(): Promise<void> {
   console.log(`   - PR Draft Ready Queue (Tier 0+): ${report.readyForBuildQueue.length}`);
   console.log(`   - Active Tier 1 1-Tap (<=3):      ${report.awaitingHitlQueue.length} (Deferred: ${report.deferredBacklogQueue.length})`);
   console.log(`   - Tier 2 Spec Deficit Queue:      ${report.tier2SpecQueue.length}`);
+  console.log(`   - Operational Anomalies Observed: ${report.operationalFriction.observedAnomalies.length} (Bursts=${report.operationalFriction.autosaveBurstCount}, ErrorRefs=${report.operationalFriction.uniqueErrorRefs.join(',') || 'none'})`);
   console.log(`   - JSON Queue: ${jsonPath}`);
   console.log(`   - MD Brief:   ${mdPath}`);
 }
