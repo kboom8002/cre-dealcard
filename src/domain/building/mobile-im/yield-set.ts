@@ -568,10 +568,30 @@ export function buildYieldSetFromBody(body: Record<string, any> | null | undefin
   const askKrw = (numOrNull(ssot.asking_price_manwon ?? b.asking_price_manwon) ?? 0) * 10_000;
   const depositKrw = numOrNull(fin.depositKrw) ?? (numOrNull(ssot.total_deposit_manwon) ?? 0) * 10_000;
   const finRentKrw = (numOrNull(fin.annualRentBil) ?? 0) * 1e8;
-  const annualRentKrw = finRentKrw > 0 ? finRentKrw : (numOrNull(ssot.monthly_rent_total_krw) ?? 0) * 12;
+  const ssotMonthlyRentKrw =
+    numOrNull(ssot.monthly_rent_total_krw) ??
+    (numOrNull(ssot.monthly_rent_total_manwon) != null
+      ? Number(ssot.monthly_rent_total_manwon) * 10_000
+      : 0);
+  const annualRentKrw =
+    finRentKrw > 0
+      ? finRentKrw
+      : numOrNull(ssot.annual_rent_krw) ?? ssotMonthlyRentKrw * 12;
 
-  const noiBaseKrw = numOrNull(fin.noiBaseKrw) ?? numOrNull(fin.annualNoi?.base);
-  const noiCapRatePct = numOrNull(fin.capRate?.base) ?? numOrNull(hero.capRateBase);
+  const explicitSsotNoiKrw =
+    numOrNull(ssot.noi_krw) ??
+    (numOrNull(ssot.noi_manwon) != null ? Number(ssot.noi_manwon) * 10_000 : null);
+  const noiBaseKrw =
+    numOrNull(fin.noiBaseKrw) ?? numOrNull(fin.annualNoi?.base) ?? explicitSsotNoiKrw;
+  const derivedExplicitCapRate =
+    explicitSsotNoiKrw != null && explicitSsotNoiKrw > 0 && askKrw > 0
+      ? Number(((explicitSsotNoiKrw / askKrw) * 100).toFixed(2))
+      : null;
+  const noiCapRatePct =
+    numOrNull(fin.capRate?.base) ??
+    derivedExplicitCapRate ??
+    (explicitSsotNoiKrw != null ? numOrNull(ssot.cap_rate_pct) : null) ??
+    numOrNull(hero.capRateBase);
 
   let reservePct = numOrNull(fin.vacancyReservePct) ?? numOrNull(hero.vacancyReservePct);
   if (reservePct == null) {
@@ -581,12 +601,16 @@ export function buildYieldSetFromBody(body: Record<string, any> | null | undefin
   }
 
   let opexPct = numOrNull(fin.opexPct) ?? numOrNull(hero.opexPct);
-  if (opexPct == null && annualRentKrw > 0 && noiBaseKrw != null && noiBaseKrw > 0 && reservePct != null) {
-    const opexKrw = annualRentKrw * (1 - reservePct / 100) - noiBaseKrw;
+  if (opexPct == null && annualRentKrw > 0 && noiBaseKrw != null && noiBaseKrw > 0) {
+    const effReserve = reservePct ?? 0;
+    const opexKrw = annualRentKrw * (1 - effReserve / 100) - noiBaseKrw;
     if (opexKrw >= 0) opexPct = parseFloat(((opexKrw / annualRentKrw) * 100).toFixed(1));
   }
 
-  const opexSource: OpexSource = (fin.opexSource ?? hero.opexSource) === 'user' ? 'user' : 'assumed';
+  const opexSource: OpexSource =
+    (fin.opexSource ?? hero.opexSource) === 'user' || explicitSsotNoiKrw != null
+      ? 'user'
+      : 'assumed';
   const vacPct = numOrNull(ssot.vacancy_pct);
 
   const structuredUnits =

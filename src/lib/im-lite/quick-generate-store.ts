@@ -1,6 +1,6 @@
 import type { BasicImDocument } from '@/domain/building/im-core/basic-im-document';
 import { buildBasicImDocument } from '@/domain/building/im-core/basic-im-document';
-import { extractPureBuildingFacts } from '@/domain/building/im-core/facts';
+import { extractPureBuildingFacts, extractValuationFacts } from '@/domain/building/im-core/facts';
 import { m2ToPyeong, pyeongToM2, SQM_RATIO } from '@/domain/building/im-core/facts/area';
 import { isRealProductionRuntime } from '@/lib/env';
 import { TEST_PARCEL_FIXTURES } from '@/lib/im-lite/test-parcel-fixtures';
@@ -43,6 +43,9 @@ export interface SeedSpec {
   use: string;
   priceBand: string;
   askingPriceManwon: number;
+  noiManwon?: number;
+  noiKrw?: number;
+  approvedAt?: string;
   posture: string;
   points: [string, string, string];
   gfaSqm: number;
@@ -78,6 +81,9 @@ export interface StoredQuickImRecord {
   address: string;
   buildingName: string;
   askingPriceManwon: number;
+  noiManwon?: number;
+  noiKrw?: number;
+  approvedAt?: string;
   posture: string;
   pnu?: string;
   lat?: number;
@@ -429,6 +435,19 @@ function buildSeedRecord(params: SeedSpec): StoredQuickImRecord {
   };
 
   const facts = extractPureBuildingFacts(rawFacts);
+  const explicitNoiKrw =
+    Number(params.noiKrw ?? (params.noiManwon != null ? Number(params.noiManwon) * 10_000 : 0)) || 0;
+  if (explicitNoiKrw > 0) {
+    facts.valuation = extractValuationFacts(
+      facts.transaction.askingPriceKrw,
+      facts.rent.depositTotalKrw,
+      facts.rent.monthlyRentTotalKrw,
+      facts.rent.maintenanceFeeMonthlyKrw,
+      facts.transaction.expectedLoanKrw,
+      4.5,
+      { noiBaseKrw: explicitNoiKrw }
+    );
+  }
   const basicImDoc = buildBasicImDocument({
     buildingId: params.buildingId,
     documentId: params.documentId,
@@ -669,6 +688,13 @@ function buildSeedRecord(params: SeedSpec): StoredQuickImRecord {
     vacancy_signal: vacancyRatePct === 0 ? '만실' : `공실률 ${vacancyRatePct}%`,
     cap_rate_pct: basicImDoc.facts.valuation.capRatePct,
     gross_yield_pct: basicImDoc.facts.valuation.grossYieldPct,
+    ...(explicitNoiKrw > 0
+      ? {
+          noi_krw: explicitNoiKrw,
+          noi_manwon: Math.round((explicitNoiKrw / 10_000) * 100) / 100,
+          net_yield_pct: basicImDoc.facts.valuation.capRatePct,
+        }
+      : {}),
     investment_posture:
       params.posture === 'owner_occupier' || params.posture === 'owner_occupied'
         ? 'owner_occupied'
@@ -845,6 +871,16 @@ function buildSeedRecord(params: SeedSpec): StoredQuickImRecord {
     posture: ssotSummary.investment_posture,
     dataGrade: 'A',
     basicImDocument: basicImDoc,
+    ...(params.approvedAt ? { approved_at: params.approvedAt } : {}),
+    ...(explicitNoiKrw > 0
+      ? {
+          financials: {
+            noiBaseKrw: explicitNoiKrw,
+            capRate: { base: basicImDoc.facts.valuation.capRatePct },
+            opexSource: 'user',
+          },
+        }
+      : {}),
     card4,
     rent_roll: params.rentRoll,
     floor_leases: mappedFloorLeases,
@@ -1481,6 +1517,20 @@ export function synthesizeQuickRecordFromImItem(
     ) || 0;
   const resolvedParcels = imItem.parcels || ssot.parcels || basicFacts?.land?.parcels;
   const resolvedHandoverNote = imItem.handoverNote ?? imItem.handover_note ?? ssot.handover_note;
+  const resolvedNoiManwon =
+    Number(
+      imItem.noiManwon ??
+        imItem.noi_manwon ??
+        ssot.noi_manwon ??
+        (Number(imItem.noiKrw ?? imItem.noi_krw ?? ssot.noi_krw ?? imItem.financials?.noiBaseKrw) > 0
+          ? Number(imItem.noiKrw ?? imItem.noi_krw ?? ssot.noi_krw ?? imItem.financials?.noiBaseKrw) / 10_000
+          : 0)
+    ) || undefined;
+  const resolvedApprovedAt =
+    typeof (imItem.approvedAt || imItem.approved_at || ssot.approved_at) === 'string' &&
+    String(imItem.approvedAt || imItem.approved_at || ssot.approved_at).trim()
+      ? String(imItem.approvedAt || imItem.approved_at || ssot.approved_at).trim()
+      : undefined;
 
   const rec = buildSeedRecord({
     buildingId,
@@ -1496,6 +1546,8 @@ export function synthesizeQuickRecordFromImItem(
       : undefined,
     priceBand,
     askingPriceManwon,
+    ...(resolvedNoiManwon ? { noiManwon: resolvedNoiManwon } : {}),
+    ...(resolvedApprovedAt ? { approvedAt: resolvedApprovedAt } : {}),
     posture,
     isSynthesized: true,
     bcrPct: resolvedBcrPct,

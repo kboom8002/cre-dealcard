@@ -204,6 +204,32 @@ export async function createGateRequest(
   }
   const resolvedBrokerOwnerId = resolvedOwnerId || wsProj?.ownerId || quickRec?.ownerId || null;
 
+  // Deduplicate rapid duplicate submissions for the same building + normalized requester phone while still open ('submitted')
+  const incomingParsedReason = input.reason ? parseGateRequestReason(input.reason) : null;
+  const incomingPhoneDigits = String(incomingParsedReason?.requesterPhone || '').replace(/\D/g, '');
+  if (incomingPhoneDigits.length >= 9) {
+    try {
+      const { data: openGateRows } = await supabase
+        .from("gate_requests")
+        .select("id, reason, status")
+        .eq("building_id", targetBuildingId)
+        .eq("status", "submitted")
+        .order("created_at", { ascending: false })
+        .limit(20);
+      if (Array.isArray(openGateRows)) {
+        for (const row of openGateRows) {
+          const existingParsed = row?.reason ? parseGateRequestReason(String(row.reason)) : null;
+          const existingDigits = String(existingParsed?.requesterPhone || '').replace(/\D/g, '');
+          if (existingDigits === incomingPhoneDigits && row?.id) {
+            return { gateRequestId: String(row.id), status: "submitted" };
+          }
+        }
+      }
+    } catch {
+      // Non-blocking fallback if select chain unavailable in mock
+    }
+  }
+
   const baseGatePayload = {
     building_id: targetBuildingId,
     requester_id: requesterId,

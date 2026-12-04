@@ -597,7 +597,7 @@ function resolveLegacyEventPublication(matchingActs: LegacyDealCardActivityEvent
   isExplicitlySent: boolean;
 } {
   const verifiedActs = matchingActs.filter(isVerifiedLifecycleActivityEvent);
-  const matched =
+  const latestWithCard4 =
     verifiedActs.find(
       (a) =>
         (a?.event_type === "dealcard_upserted" ||
@@ -612,7 +612,13 @@ function resolveLegacyEventPublication(matchingActs: LegacyDealCardActivityEvent
     latestTransition?.event_type === "dealcard_sent" ||
     (latestTransition?.event_type !== "dealcard_deleted" &&
       latestTransition?.event_type !== "dealcard_restored" &&
-      ["sent", "published"].includes(String(matched?.metadata?.status || "")));
+      ["sent", "published"].includes(String(latestWithCard4?.metadata?.status || "")));
+  const matched =
+    isExplicitlySent &&
+    latestTransition?.event_type === "dealcard_sent" &&
+    Boolean(latestTransition?.metadata?.card4)
+      ? latestTransition
+      : latestWithCard4;
   return { matched, isExplicitlySent };
 }
 

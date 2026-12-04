@@ -7,6 +7,7 @@ import {
   setBuildingRevokedState,
 } from '@/lib/im-lite/quick-generate-store';
 import {
+  hasOtherActiveShareTokensForBuilding,
   restoreShareLinkToken,
   revokeShareLinkToken,
 } from '@/lib/security/share-link-tokens';
@@ -91,11 +92,25 @@ export async function handleLinkRevokeAction(params: {
 
   if (revoked) {
     if (shareToken || buildingId) {
+      let revokeScope: 'thread' | 'building' = 'building';
+      if (shareToken) {
+        if (body?.scope === 'thread') {
+          revokeScope = 'thread';
+        } else if (body?.scope === 'building') {
+          revokeScope = 'building';
+        } else if (buildingId) {
+          const otherActive = await hasOtherActiveShareTokensForBuilding(buildingId, shareToken);
+          if (otherActive) {
+            revokeScope = 'thread';
+          }
+        }
+      }
       const revokeRes = await revokeShareLinkToken({
         token: shareToken || undefined,
         buildingId: buildingId || undefined,
         brokerId: userId,
         threadId: threadId || undefined,
+        scope: revokeScope,
         reason: body?.reason ? String(body.reason) : 'broker_revoked',
         isAdmin,
       });

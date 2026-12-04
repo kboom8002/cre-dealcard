@@ -280,6 +280,7 @@ export function WorkspaceShell({
           return (
             <button
               type="button"
+              data-testid="workspace-save-retry-btn"
               onClick={onRetrySave}
               className="inline-flex items-center min-h-[44px] px-2.5 rounded-lg underline decoration-2 underline-offset-2 text-rose-800 font-extrabold cursor-pointer"
             >

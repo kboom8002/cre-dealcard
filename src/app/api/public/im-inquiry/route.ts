@@ -241,93 +241,124 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 1. DB에 문의 레코드 저장 (im_inquiry_requests + activity_events 이중 영속화)
+    // 1. DB에 문의 레코드 저장 (동일 매물 + 동일 전화번호의 미처리 문의 중복 생성 방지 + 이중 영속화)
     let inquiryId: string | undefined;
     let inquirySaved = false;
+    let deduplicated = false;
 
-    const baseInsertPayload = {
-      building_id: rawBuildingId,
-      doc_id: docId && isUuid(docId) ? docId : null,
-      broker_user_id: effectiveBrokerId,
-      requester_name: cleanName,
-      requester_phone: cleanPhone,
-      requester_email: cleanEmail,
-      message: cleanMessage,
-      source: "im_cta",
-    };
-
-    const fullInsertPayload = cleanCompany
-      ? { ...baseInsertPayload, requester_company: cleanCompany }
-      : baseInsertPayload;
-
-    let { data: inquiry, error: insertErr } = await supabase
-      .from("im_inquiry_requests")
-      .insert(fullInsertPayload)
-      .select("id")
-      .single();
-
-    if (
-      insertErr &&
-      cleanCompany &&
-      (String(insertErr.code || "") === "42703" ||
-        String(insertErr.code || "") === "PGRST204" ||
-        /does not exist|schema cache|requester_company/i.test(
-          String(insertErr.message || "")
-        ))
-    ) {
-      const retryRes = await supabase
+    try {
+      const { data: existingOpenInq } = await supabase
         .from("im_inquiry_requests")
-        .insert(baseInsertPayload)
-        .select("id")
-        .single();
-      inquiry = retryRes.data;
-      insertErr = retryRes.error;
+        .select("id, status")
+        .eq("building_id", rawBuildingId)
+        .eq("requester_phone", cleanPhone)
+        .in("status", ["pending", "submitted", "broker_review"])
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (existingOpenInq?.id) {
+        inquiryId = String(existingOpenInq.id);
+        inquirySaved = true;
+        deduplicated = true;
+        if (cleanMessage) {
+          await supabase
+            .from("im_inquiry_requests")
+            .update({ message: cleanMessage, requester_name: cleanName })
+            .eq("id", inquiryId);
+        }
+      }
+    } catch {
+      // Fall through to normal insert if status column or lookup unavailable
     }
 
-    if (!insertErr && inquiry?.id) {
-      inquiryId = String(inquiry.id);
-      inquirySaved = true;
-    } else if (insertErr) {
-      // PII(이름·전화번호·이메일)는 절대 로그에 기록하지 않음
-      log.warn("[im-inquiry] im_inquiry_requests insert degraded:", {
+    if (!deduplicated) {
+      const baseInsertPayload = {
         building_id: rawBuildingId,
-        code: insertErr.code || "UNKNOWN",
-      });
+        doc_id: docId && isUuid(docId) ? docId : null,
+        broker_user_id: effectiveBrokerId,
+        requester_name: cleanName,
+        requester_phone: cleanPhone,
+        requester_email: cleanEmail,
+        message: cleanMessage,
+        source: "im_cta",
+      };
+
+      const fullInsertPayload = cleanCompany
+        ? { ...baseInsertPayload, requester_company: cleanCompany }
+        : baseInsertPayload;
+
+      let { data: inquiry, error: insertErr } = await supabase
+        .from("im_inquiry_requests")
+        .insert(fullInsertPayload)
+        .select("id")
+        .single();
+
+      if (
+        insertErr &&
+        cleanCompany &&
+        (String(insertErr.code || "") === "42703" ||
+          String(insertErr.code || "") === "PGRST204" ||
+          /does not exist|schema cache|requester_company/i.test(
+            String(insertErr.message || "")
+          ))
+      ) {
+        const retryRes = await supabase
+          .from("im_inquiry_requests")
+          .insert(baseInsertPayload)
+          .select("id")
+          .single();
+        inquiry = retryRes.data;
+        insertErr = retryRes.error;
+      }
+
+      if (!insertErr && inquiry?.id) {
+        inquiryId = String(inquiry.id);
+        inquirySaved = true;
+      } else if (insertErr) {
+        // PII(이름·전화번호·이메일)는 절대 로그에 기록하지 않음
+        log.warn("[im-inquiry] im_inquiry_requests insert degraded:", {
+          building_id: rawBuildingId,
+          code: insertErr.code || "UNKNOWN",
+        });
+      }
     }
 
     const fallbackId = inquiryId || `inq-${Date.now()}`;
-    let eventSaved = false;
-    try {
-      const { error: evErr } = await supabase.from("activity_events").insert({
-        actor_id: null,
-        actor_role: "anonymous",
-        event_type: "gate_request_created",
-        entity_type: "building",
-        entity_id: isUuid(rawBuildingId)
-          ? rawBuildingId
-          : isUuid(effectiveBrokerId)
-          ? effectiveBrokerId
-          : null,
-        metadata: {
-          gate_request_id: fallbackId,
-          source: "im_inquiry",
-          building_id: rawBuildingId,
-          broker_id: effectiveBrokerId,
-          requester_name: cleanName,
-          requester_phone: cleanPhone,
-          requester_email: cleanEmail,
-          requester_company: cleanCompany,
-          company: cleanCompany,
-          message: cleanMessage || "상세 IM 열람을 신청했습니다.",
-          requested_level: "G2",
-          privacy_agreed: true,
-        },
-      });
-      if (!evErr) {
-        eventSaved = true;
+    let eventSaved = deduplicated;
+    if (!deduplicated) {
+      try {
+        const { error: evErr } = await supabase.from("activity_events").insert({
+          actor_id: null,
+          actor_role: "anonymous",
+          event_type: "gate_request_created",
+          entity_type: "building",
+          entity_id: isUuid(rawBuildingId)
+            ? rawBuildingId
+            : isUuid(effectiveBrokerId)
+            ? effectiveBrokerId
+            : null,
+          metadata: {
+            gate_request_id: fallbackId,
+            source: "im_inquiry",
+            building_id: rawBuildingId,
+            broker_id: effectiveBrokerId,
+            requester_name: cleanName,
+            requester_phone: cleanPhone,
+            requester_email: cleanEmail,
+            requester_company: cleanCompany,
+            company: cleanCompany,
+            message: cleanMessage || "상세 IM 열람을 신청했습니다.",
+            requested_level: "G2",
+            privacy_agreed: true,
+          },
+        });
+        if (!evErr) {
+          eventSaved = true;
+        }
+      } catch {
+        eventSaved = false;
       }
-    } catch {
-      eventSaved = false;
     }
 
     if (!inquirySaved && !eventSaved) {
@@ -398,6 +429,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       ok: true,
       inquiry_id: fallbackId,
+      deduplicated,
       notification_sent: notifSent,
       message: "상세 IM 신청이 접수되었습니다. 담당 중개인이 곧 연락드리겠습니다.",
     });

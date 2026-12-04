@@ -853,7 +853,12 @@ export function MobileIMViewer({
     }
 
     // Align Cap Rate / NOI / Gross Yield with FinancialCalculator / YieldSet SSoT when claims exist
-    if (initialDoc?.financials || initialDoc?.heroCard) {
+    if (
+      initialDoc?.financials ||
+      initialDoc?.heroCard ||
+      ssotSummary?.noi_krw != null ||
+      ssotSummary?.noi_manwon != null
+    ) {
       const yieldSet = buildYieldSetFromBody({
         ...(initialDoc || {}),
         asking_price_manwon: baseAskingManwon || undefined,
@@ -1207,22 +1212,27 @@ export function MobileIMViewer({
       : basicDoc.facts.rent.monthlyRentTotalManwon;
 
   const ssotYieldSet = useMemo(() => {
-    if (!initialDoc?.financials && !initialDoc?.heroCard) return null;
-    const ssotSummary = (initialDoc as any)?.ssot_summary || (initialDoc as any)?.ssotSummary || {};
+    const mergedSsotSummary = {
+      ...(ssotData && typeof ssotData === "object" ? ssotData : {}),
+      ...((initialDoc as any)?.ssot_summary || (initialDoc as any)?.ssotSummary || {}),
+    } as Record<string, any>;
+    const hasExplicitSsotNoi =
+      mergedSsotSummary.noi_krw != null || mergedSsotSummary.noi_manwon != null;
+    if (!initialDoc?.financials && !initialDoc?.heroCard && !hasExplicitSsotNoi) return null;
     return buildYieldSetFromBody({
       ...(initialDoc || {}),
       asking_price_manwon: askingManwon || undefined,
       ssot_summary: {
-        ...ssotSummary,
-        asking_price_manwon: ssotSummary?.asking_price_manwon ?? (askingManwon || undefined),
+        ...mergedSsotSummary,
+        asking_price_manwon: mergedSsotSummary?.asking_price_manwon ?? (askingManwon || undefined),
         total_deposit_manwon:
-          ssotSummary?.total_deposit_manwon ??
+          mergedSsotSummary?.total_deposit_manwon ??
           (leasedRentRollSummary?.sums.depositManwon ?? basicDoc.facts.rent.depositTotalManwon),
         monthly_rent_total_krw:
-          ssotSummary?.monthly_rent_total_krw ?? monthlyRentDisplayManwon * 10000,
+          mergedSsotSummary?.monthly_rent_total_krw ?? monthlyRentDisplayManwon * 10000,
       },
     });
-  }, [initialDoc, askingManwon, leasedRentRollSummary, basicDoc.facts.rent.depositTotalManwon, monthlyRentDisplayManwon]);
+  }, [initialDoc, ssotData, askingManwon, leasedRentRollSummary, basicDoc.facts.rent.depositTotalManwon, monthlyRentDisplayManwon]);
 
   const annualRentKrw =
     leasedRentRollSummary != null
@@ -2414,10 +2424,21 @@ export function MobileIMViewer({
                             : r.status === "owner"
                             ? "자가사용"
                             : "임대중");
+                    const hasExplicitDep =
+                      (r.depositManwon !== undefined && r.depositManwon !== null && r.depositManwon !== "") ||
+                      (r.deposit_manwon !== undefined && r.deposit_manwon !== null && r.deposit_manwon !== "") ||
+                      (r.depositKrw !== undefined && r.depositKrw !== null && r.depositKrw !== "");
                     const depManwon =
-                      r.depositManwon !== undefined
+                      r.depositManwon !== undefined && r.depositManwon !== null && r.depositManwon !== ""
                         ? Number(r.depositManwon)
+                        : r.deposit_manwon !== undefined && r.deposit_manwon !== null && r.deposit_manwon !== ""
+                        ? Number(r.deposit_manwon)
                         : Math.round((Number(r.depositKrw) || 0) / 10000);
+                    const depCellText = !hasExplicitDep
+                      ? r.status === "vacant"
+                        ? "-"
+                        : "미확인"
+                      : depManwon.toLocaleString();
                     const rentManwon =
                       r.monthlyRentManwon !== undefined
                         ? Number(r.monthlyRentManwon)
@@ -2444,7 +2465,7 @@ export function MobileIMViewer({
                         <td className="sticky left-0 z-10 bg-white py-2 px-2.5 sm:px-3 font-bold text-[#0F172A] whitespace-nowrap tabular-nums">{floorLabel}</td>
                         <td className="py-2 px-2.5 sm:px-3 text-[#334155] break-keep [overflow-wrap:anywhere]">{useLabel}</td>
                         <td className="py-2 px-2.5 sm:px-3 text-right tabular-nums font-semibold text-[#0F172A] whitespace-nowrap">
-                          {depManwon.toLocaleString()}
+                          {depCellText}
                         </td>
                         <td className="py-2 px-2.5 sm:px-3 text-right tabular-nums font-bold text-[#1D4ED8] whitespace-nowrap">
                           {rentManwon.toLocaleString()}
@@ -2610,6 +2631,33 @@ export function MobileIMViewer({
                 {(netAnnualOperatingIncomeKrw / 10000).toLocaleString()}만 원
               </strong>
             </div>
+            {(() => {
+              const rawSsotDep = (ssotData as Record<string, any> | undefined)?.total_deposit_manwon ??
+                (initialDoc as Record<string, any> | undefined)?.ssot_summary?.total_deposit_manwon;
+              const hasConfirmedTotalDep =
+                (rawSsotDep !== undefined && rawSsotDep !== null && rawSsotDep !== "" && Number.isFinite(Number(rawSsotDep))) ||
+                (rentRows.length > 0 &&
+                  rentRows.some(
+                    (r: any) =>
+                      (r.depositManwon !== undefined && r.depositManwon !== null && r.depositManwon !== "") ||
+                      (r.deposit_manwon !== undefined && r.deposit_manwon !== null && r.deposit_manwon !== "")
+                  ));
+              const totalDepManwonVal =
+                rawSsotDep !== undefined && rawSsotDep !== null && rawSsotDep !== ""
+                  ? Number(rawSsotDep)
+                  : Number(leasedRentRollSummary?.sums.depositManwon ?? basicDoc.facts.rent.depositTotalManwon ?? 0) || 0;
+              const totalDepLabel = !hasConfirmedTotalDep
+                ? "미확인"
+                : totalDepManwonVal === 0
+                ? "0원"
+                : `${totalDepManwonVal.toLocaleString()}만 원`;
+              return (
+                <div className="flex justify-between text-base" data-testid="mobile-im-deposit-summary-row">
+                  <span className="text-[#334155]">임대보증금 총액</span>
+                  <strong className="text-[#0F172A] tabular-nums">{totalDepLabel}</strong>
+                </div>
+              );
+            })()}
             {!isIncomeSectionLocked && typeof estimatedEquityKrw === "number" && estimatedEquityKrw > 0 && (
               <div className="flex justify-between text-base">
                 <span className="text-[#334155]">예상 자기자본 (실투자금)</span>
@@ -2638,7 +2686,11 @@ export function MobileIMViewer({
                   </div>
                   {showCapRateSub && (
                     <div className="flex justify-between text-sm text-[#475569]">
-                      <span>순수익률 (운영비 차감 추정 Cap Rate)</span>
+                      <span>
+                        {ssotYieldSet?.assumptions.opexSource === "user"
+                          ? "순영업소득 환원율 (NOI 기준 Cap Rate)"
+                          : "순수익률 (운영비 차감 추정 Cap Rate)"}
+                      </span>
                       <span className="font-semibold tabular-nums">
                         {capRatePct.toFixed(2)}%
                       </span>

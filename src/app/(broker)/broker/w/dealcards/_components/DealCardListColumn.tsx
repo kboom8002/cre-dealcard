@@ -157,12 +157,25 @@ export function DealCardListColumn({
       (item as BuildingListItem & { updatedAtIso?: string }).updatedAtIso || item.updatedAt;
     const { statusTitle, simpleStatus, rowTitle } = describeDealCardStatus(item);
     const isSample = isSampleDealCardItem(item, syncedServerIds);
+    const cleanHeadline = (item.card4.headline || "").trim();
+    const hasDistinctHeadline = Boolean(cleanHeadline && cleanHeadline !== rowTitle);
+    const displaySimpleTitle = hasDistinctHeadline
+      ? rowTitle.includes("(사본)") && !cleanHeadline.includes("(사본)")
+        ? `${cleanHeadline} (사본)`
+        : cleanHeadline
+      : rowTitle;
+    const displaySimpleMeta = [
+      isSample ? "[체험 예시]" : null,
+      hasDistinctHeadline ? rowTitle : null,
+    ]
+      .filter(Boolean)
+      .join(" · ") || undefined;
     return (
       <SimpleListRow
         testId={`dealcard-item-${item.id}`}
-        title={rowTitle}
+        title={displaySimpleTitle}
         date={itemDate}
-        meta={isSample ? "[체험 예시]" : undefined}
+        meta={displaySimpleMeta}
         status={{
           ...simpleStatus,
           testId: `dealcard-status-badge-${item.id}`,
@@ -175,13 +188,13 @@ export function DealCardListColumn({
           <>
             <RowIconActionButton
               testId={`dealcard-duplicate-${item.id}`}
-              label={`${rowTitle} 복제`}
+              label={`${displaySimpleTitle} 복제`}
               icon={<Copy className="h-4 w-4" aria-hidden="true" />}
               onClick={(e) => onDuplicateItem(item, e)}
             />
             <RowIconActionButton
               testId={`dealcard-delete-${item.id}`}
-              label={`${rowTitle} ${isSingleUntouchedStarter ? "입력 비우기" : "삭제"}`}
+              label={`${displaySimpleTitle} ${isSingleUntouchedStarter ? "입력 비우기" : "삭제"}`}
               tone="danger"
               icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
               onClick={(e) => onDeleteItem(item, e)}
@@ -260,8 +273,17 @@ export function DealCardListColumn({
                 >
                   {item.awaitingMemoGeneration && !item.region
                     ? "새 메모 · 딜카드 작성 중"
-                    : item.title || "새 딜카드"}
+                    : (item.card4.headline || "").trim() || item.title || "새 딜카드"}
                 </h3>
+                {Boolean(
+                  (item.card4.headline || "").trim() &&
+                    item.title &&
+                    (item.card4.headline || "").trim() !== item.title
+                ) && (
+                  <span className="text-sm font-medium text-[#475569] break-keep">
+                    · {item.title}
+                  </span>
+                )}
               </div>
               <span
                 data-testid={`dealcard-status-badge-${item.id}`}

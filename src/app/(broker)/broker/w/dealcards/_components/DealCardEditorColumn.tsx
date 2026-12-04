@@ -37,6 +37,7 @@ export interface DealCardEditorColumnProps {
   onSkipMemoManual: () => void;
   onOpenMemoImportModal: () => void;
   onCardChange: (targetId: string, next: Card4Data) => void;
+  onHeadlineOnlyChange?: (targetId: string, headline: string) => void;
   onFocusEditorUnit: (unitId: string) => void;
   onOpenImForBuilding: (buildingId: string) => void;
   justRefilledTick?: number;
@@ -68,6 +69,7 @@ export function DealCardEditorColumn({
   onSkipMemoManual,
   onOpenMemoImportModal,
   onCardChange,
+  onHeadlineOnlyChange,
   onFocusEditorUnit,
   onOpenImForBuilding,
   justRefilledTick = 0,
@@ -258,6 +260,11 @@ export function DealCardEditorColumn({
             onMemoTextChange(prefix ? `${prefix}\n[지번 메모] ${cleanAddr}` : `[지번 메모] ${cleanAddr}`);
           }}
           onChange={(next) => onCardChange(editorTargetId, next)}
+          onHeadlineOnlyChange={
+            onHeadlineOnlyChange
+              ? (headline) => onHeadlineOnlyChange(editorTargetId, headline)
+              : undefined
+          }
           onFocusUnit={onFocusEditorUnit}
         />
 

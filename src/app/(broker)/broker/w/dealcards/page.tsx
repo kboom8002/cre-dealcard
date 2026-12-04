@@ -144,17 +144,27 @@ function isValidIsoTimestamp(raw?: string | null): raw is string {
 
 function hydrateDealCardItem(raw: HydratedDealCardItem): HydratedDealCardItem {
   const base = (raw?.card4 ? hydrateItem(raw) : raw) as HydratedDealCardItem;
-  const iso = isValidIsoTimestamp(base.updatedAtIso)
-    ? base.updatedAtIso
-    : isValidIsoTimestamp(base.updatedAt)
-    ? base.updatedAt
+  const isCleanSent =
+    (base.status === "sent" || String(base.status || "") === "published") &&
+    !base.hasUnpublishedEdits;
+  const ensuredPublishedHeadline =
+    base.publishedHeadline?.trim() ||
+    (isCleanSent && base.card4?.headline?.trim() ? base.card4.headline.trim() : undefined);
+  const withPub =
+    ensuredPublishedHeadline && ensuredPublishedHeadline !== base.publishedHeadline
+      ? { ...base, publishedHeadline: ensuredPublishedHeadline }
+      : base;
+  const iso = isValidIsoTimestamp(withPub.updatedAtIso)
+    ? withPub.updatedAtIso
+    : isValidIsoTimestamp(withPub.updatedAt)
+    ? withPub.updatedAt
     : undefined;
-  if (!iso) return base;
-  if (base.updatedAt === iso && base.updatedAtIso === iso) {
-    return base;
+  if (!iso) return withPub;
+  if (withPub.updatedAt === iso && withPub.updatedAtIso === iso) {
+    return withPub;
   }
   return {
-    ...base,
+    ...withPub,
     updatedAt: iso,
     updatedAtIso: iso,
   };
@@ -1626,6 +1636,29 @@ function DealCardsWorkspaceInner() {
     [persistItems, performServerSave]
   );
 
+  const handleHeadlineOnlyChangeFor = useCallback(
+    (targetId: string, headline: string) => {
+      if (!targetId) return;
+      const existingItem = itemsRef.current.find(
+        (it) =>
+          it.id === targetId ||
+          (it as HydratedDealCardItem).legacyId === targetId ||
+          (it as HydratedDealCardItem).canonicalId === targetId
+      );
+      const baseCard4 =
+        targetId === resolvedActiveIdRef.current
+          ? currentCard4Ref.current
+          : existingItem?.card4;
+      if (!baseCard4) return;
+      handleCardChangeFor(targetId, {
+        ...baseCard4,
+        points: [...baseCard4.points] as [string, string, string],
+        headline,
+      });
+    },
+    [handleCardChangeFor]
+  );
+
   const ensureDraftItemForActiveWorkspace = useCallback(
     (opts?: {
       awaitingMemoGeneration?: boolean;
@@ -2217,6 +2250,7 @@ function DealCardsWorkspaceInner() {
       });
       setItems((prev) => {
         const nowIso = new Date().toISOString();
+        const latestHeadline = (currentCard4Ref.current.headline || "").trim();
         const next = prev.map((it) =>
           it.id === effectiveId || it.id === targetId
             ? ({
@@ -2226,6 +2260,7 @@ function DealCardsWorkspaceInner() {
                 updatedAt: nowIso,
                 updatedAtIso: nowIso,
                 hasUnpublishedEdits: false,
+                ...(latestHeadline ? { publishedHeadline: latestHeadline } : {}),
               } as BuildingListItem)
             : it
         );
@@ -3101,6 +3136,9 @@ function DealCardsWorkspaceInner() {
       onSkipMemoManual={handleSkipMemoManual}
       onOpenMemoImportModal={() => setIsMemoModalOpen(true)}
       onCardChange={(targetId, next) => handleCardChangeFor(targetId, next)}
+      onHeadlineOnlyChange={(targetId, headline) =>
+        handleHeadlineOnlyChangeFor(targetId, headline)
+      }
       onFocusEditorUnit={notifyDealCardEditorFocus}
       onOpenImForBuilding={(buildingId) => {
         void handleFlushSave();
@@ -3115,6 +3153,7 @@ function DealCardsWorkspaceInner() {
       liveUrl={dealCardLiveUrl}
       isPreGeneration={isDealCardPreGeneration}
       effectiveCard4={effectiveCard4}
+      publishedHeadline={activeItem?.publishedHeadline ?? null}
       dealId={
         liveCanonicalId ||
         (activeItem as HydratedDealCardItem | null)?.buildingId ||
@@ -3273,6 +3312,10 @@ function DealCardsWorkspaceInner() {
         selectedLabel={
           selectedMemoOnly
             ? "미생성 매물 메모"
+            : activeItem?.card4?.headline?.trim() &&
+              activeItem.title &&
+              activeItem.card4.headline.trim() !== activeItem.title
+            ? `${activeItem.card4.headline.trim()} · ${activeItem.title}`
             : activeItem?.title || "새 딜카드"
         }
       />

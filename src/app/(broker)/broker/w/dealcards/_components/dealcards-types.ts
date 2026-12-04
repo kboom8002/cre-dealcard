@@ -33,6 +33,8 @@ export interface BuildingListItem {
   status: "draft" | "sent" | "archived";
   updatedAt: string;
   card4: Card4Data;
+  /** 마지막으로 고객 공개 링크에 반영된 제목 스냅샷 (published_dirty 상태 비교용) */
+  publishedHeadline?: string;
   /** 중개사 전용 비공개 원본 메모 — 고객 카톡·공유 링크(/dc/[id])·썸네일에는 절대 노출되지 않음 */
   memoText?: string;
   pairedMemoId?: string;

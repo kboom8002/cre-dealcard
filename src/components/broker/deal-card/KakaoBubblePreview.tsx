@@ -95,6 +95,7 @@ export interface KakaoBubblePreviewProps {
   viewFilter?: DealCardPreviewViewFilter;
   onViewFilterChange?: (next: DealCardPreviewViewFilter) => void;
   hideModeTabs?: boolean;
+  lifecycle?: 'pre_generation' | 'live_draft' | 'published_clean' | 'published_dirty';
   className?: string;
 }
 
@@ -114,6 +115,7 @@ export function KakaoBubblePreview({
   viewFilter: controlledViewFilter,
   onViewFilterChange,
   hideModeTabs = false,
+  lifecycle,
   className = '',
 }: KakaoBubblePreviewProps) {
   const [internalViewFilter, setInternalViewFilter] =
@@ -384,7 +386,9 @@ export function KakaoBubblePreview({
         >
           <div className="px-4 py-3 bg-white border-b border-slate-200 flex items-center justify-between">
             <span className="text-sm font-extrabold text-slate-900">
-              고객이 카톡에서 눌렀을 때 보는 화면
+              {lifecycle === 'published_dirty'
+                ? '반영 후 고객이 보게 될 미리보기 (현재 고객 화면은 이전 제목 유지)'
+                : '고객이 카톡에서 눌렀을 때 보는 화면'}
             </span>
           </div>
 

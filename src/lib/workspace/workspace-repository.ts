@@ -1027,6 +1027,23 @@ export async function updateWorkspaceItemState(
     }
     if (params.publishedSnapshot !== undefined) {
       patch.published_snapshot = params.publishedSnapshot;
+      if (
+        (params.status === 'published' || params.status === 'sent') &&
+        params.publishedSnapshot &&
+        typeof params.publishedSnapshot === 'object' &&
+        targetItem.draftPayload &&
+        typeof targetItem.draftPayload === 'object'
+      ) {
+        const prevDraft = targetItem.draftPayload as Record<string, unknown>;
+        const pubObj = params.publishedSnapshot as Record<string, unknown>;
+        if (prevDraft.hasUnpublishedEdits === true || pubObj.card4) {
+          patch.draft_payload = {
+            ...prevDraft,
+            hasUnpublishedEdits: false,
+            ...(pubObj.card4 ? { card4: pubObj.card4 } : {}),
+          };
+        }
+      }
     }
     if (effectiveKind === 'dealcard' && patch.published_snapshot && typeof patch.published_snapshot === 'object') {
       patch.published_snapshot = buildSanitizedDealCardPublicSnapshot(

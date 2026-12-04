@@ -6,6 +6,7 @@
  * imlib.ts 컴포넌트 + 아키타입 레지스트리 + 덱 시퀀서로 동작.
  */
 import PptxGenJS from 'pptxgenjs';
+import { createHash } from 'crypto';
 import {
   getPptxTheme,
   getPptxThemeAsync,
@@ -349,11 +350,109 @@ async function acquirePptxRenderSlot(): Promise<() => void> {
   };
 }
 
+const MAX_APPROVED_PPTX_CACHE_ENTRIES = 24;
+const approvedPptxBinaryCache = new Map<string, MobileImPptxOutput>();
+
+function computeApprovedRenderCacheKey(input: MobileImPptxInput): string | null {
+  if (process.env.PPTX_DISABLE_BINARY_CACHE === '1') return null;
+  if (process.env.DEPRECATE_LEGACY_WRITES === 'true') return null;
+  if (input.grade === 'D') return null;
+  if (input.watermark) return null;
+  const body = (input.doc?.body ?? {}) as Record<string, any>;
+  const approvedAt = typeof body.approved_at === 'string' ? body.approved_at.trim() : '';
+  if (!approvedAt) return null;
+
+  const ssot = (body.ssot_summary ?? {}) as Record<string, any>;
+  const signaturePayload = {
+    buildingId: input.buildingId ?? null,
+    isPro: Boolean(input.isPro),
+    preset: input.preset ?? null,
+    editorialEdition:
+      input.editorialEdition ??
+      body?._studioThemeOverrides?.editorialEdition ??
+      body?.editorialEdition ??
+      null,
+    visualPreset: input.visualPreset ?? null,
+    brandAccent: input.brandAccent ?? null,
+    logoUrl: input.logoUrl ?? null,
+    posture: input.posture ?? ssot.investment_posture ?? null,
+    grade: input.grade ?? null,
+    incomeArchetype: input.incomeArchetype ?? null,
+    hasViolation: Boolean(input.hasViolation),
+    hasJointCollateral: Boolean(input.hasJointCollateral),
+    releaseTier: input.releaseTier ?? null,
+    docno: input.docno ?? body.docno ?? null,
+    title: input.doc?.title ?? body.buildingName ?? null,
+    approvedAt,
+    asOfDate: body.as_of_date ?? ssot.as_of_date ?? null,
+    selfAudit: process.env.PPTX_SELF_AUDIT === 'true',
+    invariantMode: process.env.IM_INVARIANT_MODE ?? null,
+    ssotCore: {
+      askingPriceManwon: ssot.asking_price_manwon ?? null,
+      askingPriceKrw: ssot.asking_price_krw ?? null,
+      grossYieldPct: ssot.gross_yield_pct ?? ssot.gross_yield ?? null,
+      capRatePct: ssot.cap_rate_pct ?? ssot.cap_rate ?? null,
+      noiKrw: ssot.noi_krw ?? null,
+      monthlyRentKrw: ssot.monthly_rent_total_krw ?? null,
+      totalDepositManwon: ssot.total_deposit_manwon ?? null,
+      gfaSqm: ssot.total_gross_area_sqm ?? null,
+      landAreaSqm: ssot.land_area_sqm ?? null,
+      address: ssot.address ?? input.building?.address ?? null,
+      pnu: ssot.pnu ?? body.pnu ?? input.building?.pnu ?? null,
+      pnus: ssot.pnus ?? body.pnus ?? null,
+    },
+    parcels: Array.isArray(body.parcels)
+      ? body.parcels.map((p: any) => [p?.pnu ?? null, p?.jibun ?? null, p?.areaSqm ?? p?.area_sqm ?? null])
+      : [],
+    floorLeases: Array.isArray(body.floor_leases)
+      ? body.floor_leases.map((f: any) => [
+          f?.floor ?? null,
+          f?.tenant_name ?? f?.tenantName ?? null,
+          f?.deposit_manwon ?? f?.depositManwon ?? null,
+          f?.monthly_rent_manwon ?? f?.monthlyRentManwon ?? null,
+          f?.status ?? null,
+        ])
+      : [],
+    photos: Array.isArray(body.photos_v2)
+      ? body.photos_v2.map((p: any) => [p?.url ?? null, p?.role ?? null, p?.caption ?? null])
+      : [],
+    broker: input.broker ?? null,
+    studioSlideOverrides: body._studioSlideOverrides ?? null,
+    studioThemeOverrides: body._studioThemeOverrides ?? null,
+  };
+
+  return createHash('sha256').update(JSON.stringify(signaturePayload)).digest('hex');
+}
+
 export class MobileImPptxRenderer {
   async render(input: MobileImPptxInput): Promise<MobileImPptxOutput> {
+    const cacheKey = computeApprovedRenderCacheKey(input);
+    if (cacheKey) {
+      const cached = approvedPptxBinaryCache.get(cacheKey);
+      if (cached) {
+        return {
+          ...cached,
+          buffer: Buffer.from(cached.buffer),
+          warnings: [...cached.warnings],
+        };
+      }
+    }
+
     const releaseSlot = await acquirePptxRenderSlot();
     try {
-      return await this._renderInternal(input);
+      const rendered = await this._renderInternal(input);
+      if (cacheKey) {
+        if (approvedPptxBinaryCache.size >= MAX_APPROVED_PPTX_CACHE_ENTRIES) {
+          const oldestKey = approvedPptxBinaryCache.keys().next().value;
+          if (oldestKey) approvedPptxBinaryCache.delete(oldestKey);
+        }
+        approvedPptxBinaryCache.set(cacheKey, {
+          ...rendered,
+          buffer: Buffer.from(rendered.buffer),
+          warnings: [...rendered.warnings],
+        });
+      }
+      return rendered;
     } finally {
       releaseSlot();
     }
@@ -697,9 +796,18 @@ export class MobileImPptxRenderer {
           ? `${Number((rawCoverAsk / 10000).toFixed(2)).toLocaleString('ko-KR', { maximumFractionDigits: 2 })}억 원`
           : (ssotCover.price_band && !String(ssotCover.price_band).includes('Infinity') ? ssotCover.price_band : '');
         dataMap['cover'].askingPrice = safeCoverAsk;
-        const rawDocDate = input.doc.body?.approved_at ?? input.doc.body?.generated_at ?? (input.doc as any)?.created_at;
-        const parsedDocDate = rawDocDate ? new Date(rawDocDate) : new Date();
-        const safeDocDate = Number.isNaN(parsedDocDate.getTime()) ? new Date() : parsedDocDate;
+        const rawDocDate =
+          input.doc.body?.approved_at ??
+          input.doc.body?.as_of_date ??
+          input.doc.body?.ssot_summary?.as_of_date ??
+          input.doc.body?.generated_at ??
+          (input.doc as any)?.updated_at ??
+          (input.doc as any)?.created_at ??
+          '2026-01-01T00:00:00.000Z';
+        const parsedDocDate = new Date(rawDocDate);
+        const safeDocDate = Number.isNaN(parsedDocDate.getTime())
+          ? new Date('2026-01-01T00:00:00.000Z')
+          : parsedDocDate;
         dataMap['cover'].documentDate = safeDocDate.toISOString().slice(0, 10).replace(/-/g, '.');
         (dataMap['cover'] as any).isBasicIm = true;
         (dataMap['cover'] as any).brokerPhone = input.broker?.phone ?? '';
@@ -2063,11 +2171,21 @@ export class MobileImPptxRenderer {
         throw new Error(`[G38] 수익률 정합 위반: basis='${yieldObj.basis}'인데 deductions가 비어있습니다. NOI를 주장하면서 공제 항목이 없으면 총임대료와 구분 불가합니다.`);
       }
 
-      // ── 5. 출력 ──
-      const buffer = (await pres.write({
+      // ── 5. 출력 (승인 시각/기준일 기반 결정론적 OpenXML ZIP 타임스탬프 고정) ──
+      const rawBuffer = (await pres.write({
         outputType: 'nodebuffer',
         compression: true,
       })) as Buffer;
+      const canonicalZipIso =
+        input.doc?.body?.approved_at ??
+        input.doc?.body?.as_of_date ??
+        input.doc?.body?.ssot_summary?.as_of_date ??
+        input.doc?.body?.generated_at ??
+        (input.doc as any)?.updated_at ??
+        (input.doc as any)?.created_at ??
+        '2026-01-01T00:00:00.000Z';
+      const { canonicalizePptxZipTimestamps } = await import('./deterministic-zip');
+      const buffer = await canonicalizePptxZipTimestamps(rawBuffer, canonicalZipIso);
 
       // ── 6. 셀프 검증 (D35 §4: 렌더 후 산출물 자체 파싱 → 게이트 검증) ──
       let auditReport: MobileImPptxOutput['auditReport'];

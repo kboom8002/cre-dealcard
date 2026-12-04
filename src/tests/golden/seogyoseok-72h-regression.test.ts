@@ -349,7 +349,7 @@ describe('서교석 중개인 72h 리뷰 전수 회귀 검증 (DealCard · Newsl
         preferredRegions: ['강남·서초'],
         cadence: 'weekly',
         candidateIssues: issues,
-        sourceArticles: realArticles.filter((a) => !a.id.startsWith('curated-')),
+        sourceArticles: realArticles.filter((a) => !String(a.id || '').startsWith('curated-')),
       });
       expect(clusterPrompt.systemPrompt).toContain('subtitle');
       expect(clusterPrompt.systemPrompt).toContain('bullets');

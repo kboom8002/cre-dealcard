@@ -13,7 +13,7 @@ describe("CREDEAL v4 Precision Workbench Guard", () => {
     const css = readRel("src/app/globals.css");
     expect(css).not.toMatch(/\.broker-paper-theme\s+\.border-slate-200/);
     expect(css).not.toMatch(/\.broker-paper-theme\s+\.border-2\b/);
-    expect(css).not.toMatch(/\.broker-paper-theme\s+\.font-extrabold\s*\{[^}]*font-weight:\s*600/s);
+    expect(css).not.toMatch(/\.broker-paper-theme\s+\.font-extrabold\s*\{[^}]*font-weight:\s*600/);
     expect(css).toContain('data-v4-input="true"');
   });
 

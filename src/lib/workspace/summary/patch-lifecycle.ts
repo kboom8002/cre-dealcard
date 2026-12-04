@@ -572,8 +572,8 @@ export async function handlePatchWorkspaceLifecycle(
           );
         }
         const existingCard4 =
-          (existingForGate?.publishedSnapshot as Record<string, unknown> | null)?.card4 ??
-          (existingForGate?.draftPayload as Record<string, unknown> | null)?.card4;
+          (existingForGate?.draftPayload as Record<string, unknown> | null)?.card4 ??
+          (existingForGate?.publishedSnapshot as Record<string, unknown> | null)?.card4;
         if (existingCard4 && typeof existingCard4 === "object") {
           gateCard4 = existingCard4 as Partial<Card4Data>;
         }
@@ -593,13 +593,14 @@ export async function handlePatchWorkspaceLifecycle(
         { status: contentGate.status }
       );
     }
-    if (card4) {
+    const sourceSentCard4 = (card4 || gateCard4) as Card4Data | undefined;
+    if (sourceSentCard4) {
       const incomingCard4Version =
-        typeof card4.card4_version === "number" && card4.card4_version > 0
-          ? card4.card4_version
+        typeof sourceSentCard4.card4_version === "number" && sourceSentCard4.card4_version > 0
+          ? sourceSentCard4.card4_version
           : undefined;
-      const normalizedSent = normalizeDealCardCopy(card4, { fillHeadline: true });
-      const normalizedSentCandidates = normalizeCard4PointCandidates(card4.pointCandidates);
+      const normalizedSent = normalizeDealCardCopy(sourceSentCard4, { fillHeadline: true });
+      const normalizedSentCandidates = normalizeCard4PointCandidates(sourceSentCard4.pointCandidates);
       const { pointCandidates: _rawSentCandidates, ...restNormalizedSent } = normalizedSent;
       void _rawSentCandidates;
       persistedSentCard4 = {
@@ -608,8 +609,8 @@ export async function handlePatchWorkspaceLifecycle(
         ...(normalizedSentCandidates && normalizedSentCandidates.length > 0
           ? { pointCandidates: normalizedSentCandidates }
           : {}),
-        ...(card4.pointTones ? { pointTones: card4.pointTones } : {}),
-        ...(card4.pointBriefs ? { pointBriefs: card4.pointBriefs } : {}),
+        ...(sourceSentCard4.pointTones ? { pointTones: sourceSentCard4.pointTones } : {}),
+        ...(sourceSentCard4.pointBriefs ? { pointBriefs: sourceSentCard4.pointBriefs } : {}),
       };
       if (isUuid(buildingId) && uuidOwnerVerified) {
         try {
@@ -627,8 +628,8 @@ export async function handlePatchWorkspaceLifecycle(
               ...(normalizedSentCandidates !== undefined
                 ? { pointCandidates: normalizedSentCandidates }
                 : {}),
-              ...(card4.pointTones ? { pointTones: card4.pointTones } : {}),
-              ...(card4.pointBriefs ? { pointBriefs: card4.pointBriefs } : {}),
+              ...(sourceSentCard4.pointTones ? { pointTones: sourceSentCard4.pointTones } : {}),
+              ...(sourceSentCard4.pointBriefs ? { pointBriefs: sourceSentCard4.pointBriefs } : {}),
               provenance: persistedSentCard4.provenance,
             },
             userId,
@@ -640,8 +641,8 @@ export async function handlePatchWorkspaceLifecycle(
               ...(preservedCandidates && preservedCandidates.length > 0
                 ? { pointCandidates: preservedCandidates }
                 : {}),
-              ...(card4.pointTones ? { pointTones: card4.pointTones } : {}),
-              ...(card4.pointBriefs ? { pointBriefs: card4.pointBriefs } : {}),
+              ...(sourceSentCard4.pointTones ? { pointTones: sourceSentCard4.pointTones } : {}),
+              ...(sourceSentCard4.pointBriefs ? { pointBriefs: sourceSentCard4.pointBriefs } : {}),
             };
           }
         } catch {

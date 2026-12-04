@@ -35,6 +35,7 @@ export function ContactGateModal({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const submittingRef = useRef(false);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
@@ -111,6 +112,8 @@ export function ContactGateModal({
       return;
     }
 
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setIsSubmitting(true);
     try {
       const defaultMsg = hasImDoc
@@ -188,6 +191,7 @@ export function ContactGateModal({
     } catch {
       setErrorMessage("네트워크 연결을 확인한 뒤 다시 눌러 주세요.");
     } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
     }
   };

@@ -210,12 +210,41 @@ function buildHtmlExport({
     return '#2563eb';
   };
 
-  const archetype = heroCard.assetType || building?.asset_type || '상업용 빌딩';
-  const region = heroCard.areaSignal || building?.area_signal || '핵심 권역';
-  const askingPrice = heroCard.askingPriceDisplay || building?.price_band || '별도문의';
-  const capRate = heroCard.capRateBase ? `${heroCard.capRateBase}%` : (content?.financials?.capRate ? `${content.financials.capRate}%` : '-');
-  const area = heroCard.grossAreaPyeong ? `${heroCard.grossAreaPyeong}평` : (heroCard.areaPyeong ? `${heroCard.areaPyeong}평` : '-');
-  const vacancy = heroCard.vacancy || (content?.financials?.vacancyPct != null ? `${content.financials.vacancyPct}%` : '-');
+  const ssot = (content?.ssot_summary && typeof content.ssot_summary === 'object' ? content.ssot_summary : {}) as Record<string, any>;
+  const askManwon = Number(ssot.asking_price_manwon ?? content?.asking_price_manwon ?? 0);
+  const formattedSsotAsk =
+    Number.isFinite(askManwon) && askManwon > 0
+      ? askManwon >= 10_000
+        ? `${Number((askManwon / 10_000).toFixed(askManwon % 10_000 === 0 ? 0 : 1)).toLocaleString('ko-KR')}억 원`
+        : `${Math.round(askManwon).toLocaleString()}만 원`
+      : '';
+  const archetype = heroCard.assetType || ssot.main_purpose || ssot.main_usage || building?.asset_type || '상업용 빌딩';
+  const region = heroCard.areaSignal || ssot.area_signal || building?.area_signal || '핵심 권역';
+  const askingPrice = heroCard.askingPriceDisplay || formattedSsotAsk || building?.price_band || '별도문의';
+  const grossYieldVal = Number(ssot.gross_yield_pct ?? heroCard.grossYieldPct ?? 0);
+  const capRateVal = Number(ssot.cap_rate_pct ?? heroCard.capRateBase ?? content?.financials?.capRate?.base ?? content?.financials?.capRate ?? 0);
+  const capRate =
+    grossYieldVal > 0 && capRateVal > 0 && Math.abs(grossYieldVal - capRateVal) >= 0.02
+      ? `총임대 ${grossYieldVal.toFixed(1)}% / 순영업(NOI) ${capRateVal.toFixed(1)}%`
+      : capRateVal > 0
+      ? `${capRateVal.toFixed(1)}%`
+      : grossYieldVal > 0
+      ? `${grossYieldVal.toFixed(1)}%`
+      : '-';
+  const hasExplicitTotalDep =
+    ssot.total_deposit_manwon !== undefined &&
+    ssot.total_deposit_manwon !== null &&
+    ssot.total_deposit_manwon !== '' &&
+    Number.isFinite(Number(ssot.total_deposit_manwon));
+  const totalDepositDisplay = !hasExplicitTotalDep
+    ? '미확인'
+    : Number(ssot.total_deposit_manwon) === 0
+    ? '0원'
+    : Number(ssot.total_deposit_manwon) >= 10_000
+    ? `${Number((Number(ssot.total_deposit_manwon) / 10_000).toFixed(1))}억 원`
+    : `${Math.round(Number(ssot.total_deposit_manwon)).toLocaleString()}만 원`;
+  const area = heroCard.grossAreaPyeong ? `${heroCard.grossAreaPyeong}평` : (heroCard.areaPyeong ? `${heroCard.areaPyeong}평` : (ssot.total_gross_area_sqm ? `${ssot.total_gross_area_sqm}㎡` : '-'));
+  const vacancy = heroCard.vacancy || ssot.vacancy_signal || (ssot.vacancy_pct != null ? `${ssot.vacancy_pct}%` : (content?.financials?.vacancyPct != null ? `${content.financials.vacancyPct}%` : '-'));
   const grade = heroCard.grade || content?.readiness_grade || 'A등급';
 
   const hiddenSectionSet = new Set<string>(
@@ -682,9 +711,9 @@ function buildHtmlExport({
     <div class="hero-badge">${escapeHtml(archetype)} · ${escapeHtml(region)}</div>
     <div class="hero-grid">
       <div class="metric"><span class="label">매매 희망가</span><span class="value">${escapeHtml(askingPrice)}</span></div>
-      <div class="metric"><span class="label">Cap Rate</span><span class="value">${escapeHtml(capRate)}</span></div>
-      <div class="metric"><span class="label">연면적</span><span class="value">${escapeHtml(area)}</span></div>
-      <div class="metric"><span class="label">공실률</span><span class="value">${escapeHtml(vacancy)}</span></div>
+      <div class="metric"><span class="label">수익률 / 환원율</span><span class="value">${escapeHtml(capRate)}</span></div>
+      <div class="metric"><span class="label">임대보증금</span><span class="value">${escapeHtml(totalDepositDisplay)}</span></div>
+      <div class="metric"><span class="label">연면적 · 공실</span><span class="value">${escapeHtml(`${area} · ${vacancy}`)}</span></div>
     </div>
   </div>
 

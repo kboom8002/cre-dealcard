@@ -344,11 +344,21 @@ export async function POST(request: NextRequest) {
       let dbBuildings: Array<Record<string, unknown>> = [];
       const docPhotosByBuildingId = new Map<string, string>();
       const docMetaByBuildingId = new Map<string, Record<string, unknown>>();
+      const wsCard4ByBuildingId = new Map<string, Record<string, unknown>>();
       const uuidDealIds = dealIds.filter((id) => isUuid(id));
 
       if (uuidDealIds.length > 0) {
         try {
-          const [bRes, dRes] = await Promise.all([
+          const wsQueryPromise = Promise.resolve(
+            supabase
+              .from("workspace_items")
+              .select("id, broker_id, building_id, item_type, status, published_snapshot")
+              .in("building_id", uuidDealIds)
+              .eq("item_type", "dealcard")
+              .eq("status", "published")
+          ).catch(() => ({ data: [] as unknown[] }));
+
+          const [bRes, dRes, wsRes] = await Promise.all([
             supabase
               .from("building_ssot_lite")
               .select("id, owner_id, raw_address, area_signal, asset_type, price_band, fit_summary, layers")
@@ -362,9 +372,38 @@ export async function POST(request: NextRequest) {
               .neq("status", "archived")
               .order("created_at", { ascending: false })
               .limit(30),
+            wsQueryPromise,
           ]);
           if (Array.isArray(bRes?.data)) {
             dbBuildings = bRes.data as Array<Record<string, unknown>>;
+          }
+          if (Array.isArray((wsRes as { data?: unknown })?.data)) {
+            for (const wRow of (wsRes as { data: Array<Record<string, unknown>> }).data) {
+              if (String(wRow.item_type ?? "dealcard") !== "dealcard") continue;
+              if (wRow.status && String(wRow.status) !== "published") continue;
+              const bId = String(wRow.building_id || "");
+              if (!bId || wsCard4ByBuildingId.has(bId)) continue;
+              const wOwner = wRow.broker_id ? String(wRow.broker_id) : "";
+              if (
+                !(ctx as { isAdmin?: boolean }).isAdmin &&
+                wOwner &&
+                !ctx.brokerKeys.includes(wOwner) &&
+                wOwner !== ctx.userId
+              ) {
+                continue;
+              }
+              const pubSnap =
+                wRow.published_snapshot && typeof wRow.published_snapshot === "object"
+                  ? (wRow.published_snapshot as Record<string, unknown>)
+                  : null;
+              const c4 =
+                pubSnap?.card4 && typeof pubSnap.card4 === "object"
+                  ? (pubSnap.card4 as Record<string, unknown>)
+                  : null;
+              if (c4) {
+                wsCard4ByBuildingId.set(bId, c4);
+              }
+            }
           }
           if (Array.isArray(dRes?.data)) {
             for (const dRow of dRes.data as Array<Record<string, unknown>>) {
@@ -420,7 +459,24 @@ export async function POST(request: NextRequest) {
           }
         }
 
-        const comment = commentsMap[dId]?.trim() || String(snap.investmentPoint ?? snap.point ?? "").trim();
+        const wsCard4 = wsCard4ByBuildingId.get(dId);
+        const explicitDealCardHeadline = String(
+          snap.headline ?? wsCard4?.headline ?? qRec?.card4?.headline ?? ""
+        ).trim();
+        const safeBlindHeadline = explicitDealCardHeadline
+          ? /\d+-\d+|(?:대로|번길|로|길)\s+\d+(?!\s*일대)/.test(explicitDealCardHeadline)
+            ? maskAddressForPublic(explicitDealCardHeadline) || ""
+            : explicitDealCardHeadline
+          : "";
+        const wsPoints = Array.isArray(wsCard4?.points) ? wsCard4.points : [];
+        const firstPublishedPoint =
+          typeof wsPoints[0] === "string" ? wsPoints[0].trim() : "";
+
+        const comment =
+          commentsMap[dId]?.trim() ||
+          String(snap.investmentPoint ?? snap.point ?? "").trim() ||
+          safeBlindHeadline ||
+          firstPublishedPoint;
 
         const layers = (dbRow?.layers && typeof dbRow.layers === "object" ? (dbRow.layers as Record<string, unknown>) : {}) || {};
         const dealTerms = (layers.deal_terms && typeof layers.deal_terms === "object" ? (layers.deal_terms as Record<string, unknown>) : {}) || {};
@@ -445,20 +501,26 @@ export async function POST(request: NextRequest) {
           qRec?.address ||
           String(docSsot.address ?? locationLayer.road_address ?? locationLayer.address ?? dbRow?.raw_address ?? dbRow?.address ?? dbRow?.area_signal ?? "").trim();
         const safeAddr = maskAddressForPublic(sanitizeDealAddress(rawAddr)) || "수도권 역세권";
-        const rawAreaSignal = String(qRec?.card4?.region || dbRow?.area_signal || docSsot.area_signal || safeAddr);
+        const rawAreaSignal = String(wsCard4?.region || qRec?.card4?.region || dbRow?.area_signal || docSsot.area_signal || safeAddr);
         const safeAreaSignal = maskAddressForPublic(sanitizeDealAddress(rawAreaSignal)) || safeAddr;
 
         const resolvedAssetType = resolveCanonicalAssetUse({
-          mainPurpose: docSsot.main_purpose ?? qBuildingFacts.mainPurpose ?? buildingLayer.main_purpose,
+          mainPurpose:
+            wsCard4?.use ??
+            snap.mainPurpose ??
+            snap.main_purpose ??
+            docSsot.main_purpose ??
+            qBuildingFacts.mainPurpose ??
+            buildingLayer.main_purpose,
           assetType: qRec?.card4?.use ?? dbRow?.asset_type ?? docSsot.asset_type,
           existingUse: snap.assetType,
           fallbackUse: "수익형 근생빌딩",
         });
 
-        const snapTitle = String(snap.title ?? "").trim();
+        const snapTitle = String(snap.title ?? snap.headline ?? "").trim();
         const rawTitle = resolveCanonicalDealHeadline({
           brokerHeadline: snapTitle && snapTitle !== "추천 매물" ? snapTitle : undefined,
-          card4Headline: qRec?.card4?.headline,
+          card4Headline: (wsCard4?.headline as string | undefined) ?? qRec?.card4?.headline,
           ogTitle: docSsot.og_title,
           existingHeadline:
             qRec?.buildingName ||
@@ -498,13 +560,18 @@ export async function POST(request: NextRequest) {
           snap.priceBand.trim() !== "가격 협의"
             ? snap.priceBand.trim()
             : null;
-        const card4PriceBand =
-          typeof qRec?.card4?.priceBand === "string" &&
-          qRec.card4.priceBand.trim() &&
-          qRec.card4.priceBand.trim() !== "-" &&
-          qRec.card4.priceBand.trim() !== "가격 문의" &&
-          qRec.card4.priceBand.trim() !== "가격 협의"
+        const rawCard4Band =
+          typeof wsCard4?.priceBand === "string" && wsCard4.priceBand.trim()
+            ? wsCard4.priceBand.trim()
+            : typeof qRec?.card4?.priceBand === "string"
             ? qRec.card4.priceBand.trim()
+            : "";
+        const card4PriceBand =
+          rawCard4Band &&
+          rawCard4Band !== "-" &&
+          rawCard4Band !== "가격 문의" &&
+          rawCard4Band !== "가격 협의"
+            ? rawCard4Band
             : null;
         const dbPriceBand =
           typeof dbRow?.price_band === "string" &&

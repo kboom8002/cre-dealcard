@@ -20,6 +20,10 @@ export interface PreviewCausalityBarProps {
   auxActionSlot?: React.ReactNode;
   /** Suppresses the standalone white status box in live_draft state to eliminate duplicate "미리보기" chrome */
   compactLiveDraft?: boolean;
+  /** Currently published customer-facing title in published_dirty state */
+  publishedTitle?: string | null;
+  /** Pending unpublished draft title in published_dirty state */
+  draftTitle?: string | null;
 }
 
 export function PreviewCausalityBar({
@@ -34,6 +38,8 @@ export function PreviewCausalityBar({
   liveLinkTestId,
   auxActionSlot,
   compactLiveDraft = false,
+  publishedTitle,
+  draftTitle,
 }: PreviewCausalityBarProps) {
   if (lifecycle === "pre_generation") {
     return (
@@ -69,6 +75,9 @@ export function PreviewCausalityBar({
   }
 
   if (lifecycle === "published_dirty") {
+    const cleanPublishedTitle = publishedTitle?.trim() || "";
+    const cleanDraftTitle = draftTitle?.trim() || "";
+    const showTitleComparison = Boolean(cleanPublishedTitle || cleanDraftTitle);
     return (
       <div
         data-testid="preview-causality-bar"
@@ -78,10 +87,29 @@ export function PreviewCausalityBar({
         className="rounded-xl border-2 border-amber-400 bg-amber-50 px-3.5 py-2.5 flex flex-col items-stretch gap-2"
       >
         <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0 space-y-0.5">
+          <div className="min-w-0 space-y-1">
             <p className="text-sm font-extrabold text-amber-950 break-keep">
               고친 내용이 아직 고객 화면에는 반영 전입니다
             </p>
+            {showTitleComparison && (
+              <div
+                data-testid="preview-causality-title-diff"
+                className="rounded-lg border border-amber-300/90 bg-white/90 px-2.5 py-1.5 text-sm leading-snug text-slate-900 space-y-0.5"
+              >
+                {cleanPublishedTitle && (
+                  <p className="break-keep">
+                    <span className="font-bold text-emerald-800">지금 고객에게 보이는 제목:</span>{" "}
+                    <span className="font-extrabold">「{cleanPublishedTitle}」</span>
+                  </p>
+                )}
+                {cleanDraftTitle && cleanDraftTitle !== cleanPublishedTitle && (
+                  <p className="break-keep">
+                    <span className="font-bold text-amber-900">반영 후 바뀔 초안 제목:</span>{" "}
+                    <span className="font-extrabold">「{cleanDraftTitle}」</span>
+                  </p>
+                )}
+              </div>
+            )}
             <p className="text-sm text-amber-900 break-keep">
               아래 버튼을 누르면 고객 링크에도 적용됩니다
             </p>

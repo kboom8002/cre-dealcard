@@ -19,6 +19,7 @@ export interface DealCardPreviewColumnProps {
   liveUrl: string | null;
   isPreGeneration: boolean;
   effectiveCard4: Card4Data;
+  publishedHeadline?: string | null;
   dealId?: string;
   brokerProfile: BrokerProfileSummary | null;
   activeUnitId: string | null;
@@ -40,6 +41,7 @@ export function DealCardPreviewColumn({
   liveUrl,
   isPreGeneration,
   effectiveCard4,
+  publishedHeadline,
   dealId,
   brokerProfile,
   activeUnitId,
@@ -99,6 +101,8 @@ export function DealCardPreviewColumn({
         <PreviewCausalityBar
           lifecycle={lifecycle}
           compactLiveDraft
+          publishedTitle={publishedHeadline}
+          draftTitle={effectiveCard4.headline}
           onStartInput={onStartInput}
           startButtonLabel="매물 메모 입력하기"
           onResyncPublished={onResyncPublished}
@@ -190,6 +194,7 @@ export function DealCardPreviewColumn({
           viewFilter={viewFilter}
           onViewFilterChange={onViewFilterChange}
           hideModeTabs={hideModeTabs}
+          lifecycle={lifecycle}
         />
       )}
     </div>

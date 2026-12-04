@@ -69,6 +69,18 @@ export function mergeWorkspaceDealCard(wsItem: WorkspaceItemRecord, dealcards: A
       : matchedEntries.find((m) => typeof m.memoText === "string")?.memoText;
   const fallbackPairedMemoId =
     payload.pairedMemoId || matchedEntries.find((m) => m.pairedMemoId)?.pairedMemoId;
+  const pubSnapObj =
+    wsItem.publishedSnapshot && typeof wsItem.publishedSnapshot === "object"
+      ? (wsItem.publishedSnapshot as Record<string, any>)
+      : null;
+  const pubSnapCard4 =
+    pubSnapObj?.card4 && typeof pubSnapObj.card4 === "object"
+      ? (pubSnapObj.card4 as Partial<Card4Data>)
+      : null;
+  const isWsSent = wsItem.status === "sent" || wsItem.status === "published";
+  const resolvedPublishedHeadline =
+    (typeof pubSnapCard4?.headline === "string" && pubSnapCard4.headline.trim()) ||
+    (isWsSent && !payload.hasUnpublishedEdits ? mergedCard4.headline : undefined);
   const mapped = {
     id: preferredId,
     canonicalId: wsItem.id,
@@ -78,11 +90,12 @@ export function mergeWorkspaceDealCard(wsItem: WorkspaceItemRecord, dealcards: A
     region: mergedCard4.region,
     use: mergedCard4.use,
     priceBand: wsItem.priceBand || mergedCard4.priceBand,
-    status: wsItem.status === "sent" || wsItem.status === "published" ? ("sent" as const) : ("draft" as const),
+    status: isWsSent ? ("sent" as const) : ("draft" as const),
     updatedAt: formatRelativeTime(wsItem.updatedAt),
     updatedAtIso: wsItem.updatedAt,
     ...(typeof wsItem.version === "number" ? { version: wsItem.version } : {}),
     hasUnpublishedEdits: Boolean(payload.hasUnpublishedEdits),
+    ...(resolvedPublishedHeadline ? { publishedHeadline: resolvedPublishedHeadline } : {}),
     card4: mergedCard4,
     ...(typeof fallbackMemoText === "string" ? { memoText: fallbackMemoText } : {}),
     ...(fallbackPairedMemoId ? { pairedMemoId: fallbackPairedMemoId } : {}),

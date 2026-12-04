@@ -322,9 +322,10 @@ export async function GET(
     buildingOwnerId,
     dbDoc?.owner_id ?? wsGuard.ownerId
   );
+  const publishedOnlyForRequest = Boolean(token) || !prelimPrivileged;
   const safeMemRec =
     memRec &&
-    !prelimPrivileged &&
+    publishedOnlyForRequest &&
     ((memRec as any).status === 'draft' || (memRec as any).hasUnpublishedEdits === true)
       ? undefined
       : memRec;
@@ -332,7 +333,7 @@ export async function GET(
     latestDeletedTime > 0
       ? null
       : (await resolveOrSynthesizeQuickImRecord(buildingId, supabase, docId, {
-          publishedOnly: !prelimPrivileged,
+          publishedOnly: publishedOnlyForRequest,
         })) || (memoryFallbackAllowed ? safeMemRec : null);
 
   // Check if latest lifecycle event in activity_events is im_deleted and newer than dbDoc?.updated_at
@@ -363,7 +364,7 @@ export async function GET(
   let doc: any = null;
   const wsActivePayload =
     wsGuard.snapshot ||
-    (wsGuard.item?.draftPayload && isOwnerOrAdmin(viewer, buildingOwnerId, wsGuard.ownerId)
+    (!publishedOnlyForRequest && wsGuard.item?.draftPayload && isOwnerOrAdmin(viewer, buildingOwnerId, wsGuard.ownerId)
       ? wsGuard.item.draftPayload
       : null);
   const wsDocBody =
@@ -401,8 +402,25 @@ export async function GET(
         ? dbBody.basicImDocument
         : primary.basicImDocument || secondary.basicImDocument;
 
+    const canonicalApprovedAt =
+      dbBody.approved_at ||
+      qrBody.approved_at ||
+      (wsGuard.snapshot as Record<string, any> | null)?.approvedAt ||
+      (wsGuard.snapshot as Record<string, any> | null)?.approved_at ||
+      dbDoc.updated_at ||
+      dbDoc.created_at ||
+      quickRec.updatedAt ||
+      quickRec.createdAt;
+    const canonicalAsOfDate =
+      dbBody.as_of_date ||
+      qrBody.as_of_date ||
+      dbBody.ssot_summary?.as_of_date ||
+      qrBody.ssot_summary?.as_of_date;
+
     const mergedBody: Record<string, any> = {
       ...mergedTop,
+      ...(canonicalApprovedAt ? { approved_at: canonicalApprovedAt, generated_at: canonicalApprovedAt } : {}),
+      ...(canonicalAsOfDate ? { as_of_date: canonicalAsOfDate } : {}),
       ...(resolvedBasicImDocument ? { basicImDocument: resolvedBasicImDocument } : {}),
       ssot_summary: {
         ...mergedSsot,
@@ -856,7 +874,7 @@ export async function GET(
         : isEditorialEditionId(body?.editorialEdition)
           ? body.editorialEdition
           : undefined;
-    const renderBody = resolvedEditorialEdition
+    const renderBody: Record<string, any> = resolvedEditorialEdition
       ? {
           ...body,
           editorialEdition: resolvedEditorialEdition,
@@ -865,7 +883,20 @@ export async function GET(
             editorialEdition: resolvedEditorialEdition,
           },
         }
-      : body;
+      : { ...body };
+    const fallbackCanonicalIso =
+      renderBody?.approved_at ||
+      (wsGuard.snapshot as Record<string, any> | null)?.approvedAt ||
+      (wsGuard.snapshot as Record<string, any> | null)?.approved_at ||
+      dbDoc?.updated_at ||
+      dbDoc?.created_at ||
+      wsGuard.item?.updatedAt ||
+      renderBody?.as_of_date ||
+      renderBody?.ssot_summary?.as_of_date ||
+      '2026-01-01T00:00:00.000Z';
+    if (renderBody && typeof renderBody === 'object' && !renderBody.approved_at) {
+      renderBody.approved_at = fallbackCanonicalIso;
+    }
 
     const result = await renderer.render({
       buildingId,
@@ -885,7 +916,19 @@ export async function GET(
         title: doc.title || body.buildingName || 'Mobile IM',
         body: renderBody,
         sections: body.sections,
-      },
+        created_at:
+          body.approved_at ||
+          body.as_of_date ||
+          body.ssot_summary?.as_of_date ||
+          doc.updated_at ||
+          doc.created_at ||
+          '2026-01-01T00:00:00.000Z',
+        updated_at:
+          body.approved_at ||
+          doc.updated_at ||
+          doc.created_at ||
+          '2026-01-01T00:00:00.000Z',
+      } as any,
       building: building || undefined,
       broker: effectiveBroker || undefined,
       watermark: shouldWatermark
@@ -908,8 +951,9 @@ export async function GET(
       ).replace(/_+/g, '_').replace(/^_|_$/g, '') + `_${effectiveTier === 'pro' ? 'Pro_IM' : 'Basic_IM'}.pptx`;
 
     if (!quickRec?.fullDocBody && searchParams.get('direct') !== '1') {
-      const timestamp = Date.now();
-      const filePath = `im-pptx/${buildingId}/${effectiveTier}_${timestamp}.pptx`;
+      const { createHash } = await import('crypto');
+      const contentHash16 = createHash('sha256').update(result.buffer).digest('hex').slice(0, 16);
+      const filePath = `im-pptx/${buildingId}/${effectiveTier}_${contentHash16}.pptx`;
 
       const { error: uploadError } = await supabase.storage
         .from('Exports')

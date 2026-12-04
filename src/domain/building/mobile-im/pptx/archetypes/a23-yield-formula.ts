@@ -173,8 +173,20 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
     });
 
   // ── 금액 포맷터 ──
+  const hasExplicitUserNoi =
+    yieldSet?.assumptions.opexSource === 'user' &&
+    yieldSet.noiCapRate != null &&
+    Number.isFinite(yieldSet.noiCapRate) &&
+    yieldSet.noiCapRate > 0;
+  const userNoiCapRate = hasExplicitUserNoi ? Number(yieldSet!.noiCapRate) : 0;
+  const userNoiBaseKrw =
+    hasExplicitUserNoi && yieldSet?.noiBaseKrw != null && Number.isFinite(yieldSet.noiBaseKrw)
+      ? Number(yieldSet.noiBaseKrw)
+      : 0;
+
   const fmtManwon = (v: number) => {
     if (!isFinite(v) || isNaN(v)) return '0원';
+    if (v === 0 && hasExplicitUserNoi) return '0원';
     if (v >= 100_000_000) {
       return `${Number((v / 100_000_000).toFixed(1)).toLocaleString('ko-KR', {
         minimumFractionDigits: 1,
@@ -268,12 +280,14 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
   const kpiRows: Array<[string, string, boolean]> = planSummary
     ? [
         ['연간 임대수입 (현행 → 기대)', `${fmtManwon(annualRent)} → ${fmtManwon(planSummary.newAnnualRentKrw)}`, false],
+        ...(userNoiBaseKrw > 0 ? ([['연간 순영업소득', fmtManwon(userNoiBaseKrw), false]] as Array<[string, string, boolean]>) : []),
         ['임대보증금 총액 (현행 → 기대)', `${fmtManwon(totalDeposit)} → ${fmtManwon(planSummary.newDepositKrw)}`, false],
         ['매각 희망가', fmtManwon(askingPrice), false],
         ['실투자금 (매매가−보증금)', `${fmtManwon(netInvestment)} → ${fmtManwon(planSummary.newNetPurchaseKrw)}`, true],
       ]
     : [
         ['연간 임대수입', fmtManwon(annualRent), false],
+        ...(userNoiBaseKrw > 0 ? ([['연간 순영업소득', fmtManwon(userNoiBaseKrw), false]] as Array<[string, string, boolean]>) : []),
         ['승계 보증금', fmtManwon(totalDeposit), false],
         ['매각 희망가', fmtManwon(askingPrice), false],
         ['보증금 차감 매입가 (매매가−보증금)', fmtManwon(netInvestment), true],
@@ -298,6 +312,7 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
     boxPad * 2 +
     primaryRowH +
     formulaSubH +
+    (hasExplicitUserNoi ? secondaryRowH : 0) +
     (inclOther != null ? secondaryRowH : 0) +
     (hasStabilized ? secondaryRowH + captionH : 0);
 
@@ -447,6 +462,19 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
       align: 'right', valign: 'middle', margin: 0,
     });
     yRowY += primaryRowH;
+
+    if (hasExplicitUserNoi) {
+      slide.addText('순영업소득 환원율 (운영비 차감)', {
+        x: yLabelX, y: yRowY, w: yLabelW, h: secondaryRowH,
+        color: 'E2E8F0', fontFace: KR, fontSize: isComfort ? 9.8 : 9.5, valign: 'middle', shrinkText: true, margin: 0,
+      });
+      slide.addText(fmtFixed(userNoiCapRate, 2, '%'), {
+        x: yValX, y: yRowY, w: yValW, h: secondaryRowH,
+        color: heroGoldOnDark, fontFace: NUM, fontSize: 14, bold: true,
+        align: 'right', valign: 'middle', margin: 0,
+      });
+      yRowY += secondaryRowH;
+    }
 
     if (inclOther != null) {
       slide.addText(YIELD_LABELS.grossInclOtherIncome, {

@@ -21,6 +21,7 @@ export interface IssueShareLinkInput {
   brokerId?: string | null;
   recipientId?: string | null;
   ttlDays?: number;
+  expiresAt?: string | null;
   kind?: ShareLinkKind;
   channel?: ShareLinkChannel | null;
 }
@@ -311,12 +312,18 @@ export async function issueShareLinkToken(
   const recipientId = input.recipientId ? String(input.recipientId).trim() : null;
   const kind: ShareLinkKind = input.kind === 'dealcard' ? 'dealcard' : 'im';
   const channel: ShareLinkChannel | null = input.channel ?? null;
+  const explicitExpMs =
+    typeof input.expiresAt === 'string' && input.expiresAt.trim()
+      ? Date.parse(input.expiresAt.trim())
+      : NaN;
   const rawTtl =
     typeof input.ttlDays === 'number' && Number.isFinite(input.ttlDays)
       ? input.ttlDays
       : 30;
   const ttlDays = Math.min(Math.max(rawTtl, 1), 90);
-  const expiresAtMs = Date.now() + ttlDays * 86_400_000;
+  const expiresAtMs = Number.isFinite(explicitExpMs)
+    ? explicitExpMs
+    : Date.now() + ttlDays * 86_400_000;
   const expiresAt = new Date(expiresAtMs).toISOString();
 
   const payload: SignedPayload = {
@@ -749,6 +756,49 @@ export async function revokeShareLinkToken(
     buildingId: resolvedBuildingId || undefined,
     revokedAt,
   };
+}
+
+export async function hasOtherActiveShareTokensForBuilding(
+  buildingId: string,
+  excludeToken: string
+): Promise<boolean> {
+  const cleanBld = String(buildingId || '').trim();
+  const cleanExclude = String(excludeToken || '').trim();
+  if (!cleanBld || !cleanExclude) return false;
+
+  const store = getTokenStore();
+  const nowMs = Date.now();
+  for (const entry of Object.values(store.tokens)) {
+    if (!entry || entry.token === cleanExclude) continue;
+    if (entry.buildingId !== cleanBld) continue;
+    if (entry.status === 'revoked' || store.revokedTokens[entry.token]) continue;
+    const expMs = entry.expiresAt ? Date.parse(entry.expiresAt) : 0;
+    if (expMs > 0 && expMs <= nowMs) continue;
+    return true;
+  }
+
+  try {
+    const supabase = asShareDbClient(createServiceClient());
+    const table = supabase?.from('im_share_links');
+    if (table && typeof table.select === 'function') {
+      const q = table
+        .select('token, status, expires_at')
+        ?.eq?.('building_id', cleanBld);
+      const res = q && typeof q.then === 'function' ? await q : null;
+      const rows = Array.isArray(res?.data) ? res.data : [];
+      for (const r of rows) {
+        const tok = String((r as any)?.token || '').trim();
+        if (!tok || tok === cleanExclude) continue;
+        if (String((r as any)?.status || '') === 'revoked' || store.revokedTokens[tok]) continue;
+        const expMs = (r as any)?.expires_at ? Date.parse(String((r as any).expires_at)) : 0;
+        if (expMs > 0 && expMs <= nowMs) continue;
+        return true;
+      }
+    }
+  } catch {
+    // non-blocking fallback
+  }
+  return false;
 }
 
 export function resolveShareTokenBuildingId(token?: string | null): string {

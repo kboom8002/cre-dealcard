@@ -65,13 +65,38 @@ export function buildSanitizedImPublicSnapshot<T extends Record<string, unknown>
   return stripPrivateImFields(payload, 0) as Record<string, unknown>;
 }
 
-/** NOI 기반 자본환원율(Cap Rate %, 표준 OPEX 5% 차감 / 매매가 — extractValuationFacts SSoT 정합) */
+function extractExplicitNoiManwon(src?: Record<string, any> | null): number | null {
+  if (!src || typeof src !== "object") return null;
+  const rawManwon = src.noiManwon ?? src.noi_manwon;
+  if (rawManwon !== undefined && rawManwon !== null && rawManwon !== "") {
+    const n = Number(rawManwon);
+    if (Number.isFinite(n) && n > 0) return n;
+  }
+  const rawKrw = src.noiKrw ?? src.noi_krw ?? src.financials?.noiBaseKrw;
+  if (rawKrw !== undefined && rawKrw !== null && rawKrw !== "") {
+    const k = Number(rawKrw);
+    if (Number.isFinite(k) && k > 0) return Math.round((k / 10_000) * 100) / 100;
+  }
+  return null;
+}
+
+/** NOI 기반 자본환원율(Cap Rate %, 명시적 NOI 우선 / 미지정 시 표준 OPEX 5% 차감 — extractValuationFacts SSoT 정합) */
 export function computeNoiCapRatePct(
   monthlyRentManwon: number,
   askingPriceManwon: number,
-  opexRate = 0.05
+  opexRate = 0.05,
+  explicitNoiManwon?: number | null
 ): number {
-  if (!(askingPriceManwon > 0) || !(monthlyRentManwon > 0)) return 0;
+  if (!(askingPriceManwon > 0)) return 0;
+  if (
+    explicitNoiManwon !== undefined &&
+    explicitNoiManwon !== null &&
+    Number.isFinite(explicitNoiManwon) &&
+    explicitNoiManwon > 0
+  ) {
+    return Math.round(((explicitNoiManwon / askingPriceManwon) * 100) * 100) / 100;
+  }
+  if (!(monthlyRentManwon > 0)) return 0;
   const annualRentKrw = monthlyRentManwon * 10_000 * 12;
   const annualOpexKrw = Math.round(annualRentKrw * Math.max(0, opexRate));
   const annualNoiKrw = Math.max(0, annualRentKrw - annualOpexKrw);
@@ -233,7 +258,6 @@ export async function handlePatchWorkspaceImUpsert(
     askingPriceManwonNum,
     totalDepositManwon
   );
-  const capRatePct = computeNoiCapRatePct(monthlyRentTotalManwon, askingPriceManwonNum);
 
   let existingWsItem = null;
   const imPrefixUuidMatch = imId.match(
@@ -257,6 +281,24 @@ export async function handlePatchWorkspaceImUpsert(
   } catch {
     existingWsItem = null;
   }
+
+  const directExplicitNoiManwon = extractExplicitNoiManwon(imItem);
+  const prevWsDraft = (existingWsItem?.draftPayload ?? null) as Record<string, any> | null;
+  const prevWsPub = (existingWsItem?.publishedSnapshot ?? null) as Record<string, any> | null;
+  const prevWsRentManwon = Number(
+    prevWsDraft?.monthlyRentTotalManwon ?? prevWsPub?.monthlyRentTotalManwon ?? 0
+  );
+  const preservedWsNoiManwon =
+    directExplicitNoiManwon ??
+    ((rawRentRoll.length === 0 || Math.abs(monthlyRentTotalManwon - prevWsRentManwon) < 0.01)
+      ? extractExplicitNoiManwon(prevWsDraft) ?? extractExplicitNoiManwon(prevWsPub)
+      : null);
+  const capRatePct = computeNoiCapRatePct(
+    monthlyRentTotalManwon,
+    askingPriceManwonNum,
+    0.05,
+    preservedWsNoiManwon
+  );
 
   const isDraftEdit =
     action !== "publish_im" &&
@@ -316,13 +358,17 @@ export async function handlePatchWorkspaceImUpsert(
       existingWsItem.version !== effectiveExpectedVersion
   );
 
+  const publishApprovedAtIso = shouldPublishSnapshot
+    ? String(imItem.approvedAt || imItem.approved_at || new Date().toISOString())
+    : undefined;
+
   if (isUuid(buildingId) && uuidOwnerVerified && !hasPreflightVersionConflict) {
     try {
       await updateLegacyImDocumentAndBuilding({
         supabase,
         buildingId,
         imId,
-        imItem,
+        imItem: publishApprovedAtIso ? { ...imItem, approvedAt: publishApprovedAtIso } : imItem,
         incomingRealPhotos,
         photosExplicitlyCleared,
         brokerProfileMeta,
@@ -364,11 +410,18 @@ export async function handlePatchWorkspaceImUpsert(
       : {}),
     status: shouldPublishSnapshot ? "published" : isDraftEdit ? "draft" : imItem.status || nextWsStatus,
     hasUnpublishedEdits: shouldPublishSnapshot ? false : Boolean(imItem.hasUnpublishedEdits),
+    ...(publishApprovedAtIso ? { approvedAt: publishApprovedAtIso, approved_at: publishApprovedAtIso } : {}),
     monthlyRentTotalManwon,
     totalDepositManwon,
     vacancyPct,
     capRatePct,
     grossYieldPct,
+    ...(preservedWsNoiManwon !== null
+      ? {
+          noiManwon: preservedWsNoiManwon,
+          noiKrw: Math.round(preservedWsNoiManwon * 10_000),
+        }
+      : {}),
     isDirty: false,
   };
 
@@ -519,11 +572,10 @@ async function updateLegacyImDocumentAndBuilding(params: {
     candidateDocs[0] ||
     null;
 
-  const isDraftUpdateToPublishedDoc =
+  const isDraftUpdate =
     !isPublishAction &&
-    (imItem.hasUnpublishedEdits === true || imItem.status === "draft") &&
-    latestDoc?.status === "published";
-  if (isDraftUpdateToPublishedDoc) {
+    (imItem.hasUnpublishedEdits === true || imItem.status === "draft");
+  if (isDraftUpdate && latestDoc) {
     return;
   }
 
@@ -636,7 +688,18 @@ async function updateLegacyImDocumentAndBuilding(params: {
       effectiveAskManwon,
       nextTotalDepositManwon
     );
-    const nextCapRatePct = computeNoiCapRatePct(nextMonthlyRentManwon, effectiveAskManwon);
+    const explicitDocNoiManwon =
+      extractExplicitNoiManwon(imItem) ??
+      (!hasRentRollUpdate ||
+      Math.abs(nextMonthlyRentManwon - Number(prevSsot.monthly_rent_total_manwon ?? 0)) < 0.01
+        ? extractExplicitNoiManwon(prevSsot) ?? extractExplicitNoiManwon(prevBody)
+        : null);
+    const nextCapRatePct = computeNoiCapRatePct(
+      nextMonthlyRentManwon,
+      effectiveAskManwon,
+      0.05,
+      explicitDocNoiManwon
+    );
     const cleanKeyPoints = cleanHighlights
       ? formatCanonicalHighlightKeyPoints(cleanHighlights)
       : undefined;
@@ -687,8 +750,12 @@ async function updateLegacyImDocumentAndBuilding(params: {
       return prevBody.broker_extras;
     })();
 
+    const nextApprovedAt = isPublishAction
+      ? String(prevBody.approved_at || imItem.approvedAt || imItem.approved_at || new Date().toISOString())
+      : prevBody.approved_at;
     const nextBody = {
       ...prevBody,
+      ...(nextApprovedAt ? { approved_at: nextApprovedAt } : {}),
       heroTitle: imItem.title || prevBody.heroTitle,
       ...(resolvedPnu ? { pnu: resolvedPnu } : {}),
       ...(incomingPnus && incomingPnus.length > 0
@@ -755,10 +822,28 @@ async function updateLegacyImDocumentAndBuilding(params: {
         ...prevHero,
         posture: imItem.investmentPosture || prevHero.posture,
         capRateBase: nextCapRatePct || prevHero.capRateBase,
+        ...(explicitDocNoiManwon !== null ? { opexSource: "user" } : {}),
         keyPoints: cleanKeyPoints && cleanKeyPoints.length > 0 ? cleanKeyPoints : prevHero.keyPoints,
         ...(imItem.parkingTotal !== undefined ? { parkingCount: Number(imItem.parkingTotal) } : {}),
         ...(imItem.elevatorCount !== undefined ? { elevatorCount: Number(imItem.elevatorCount) } : {}),
       },
+      ...(explicitDocNoiManwon !== null
+        ? {
+            financials: {
+              ...(prevBody.financials && typeof prevBody.financials === "object"
+                ? prevBody.financials
+                : {}),
+              noiBaseKrw: Math.round(explicitDocNoiManwon * 10_000),
+              capRate: {
+                ...(prevBody.financials?.capRate && typeof prevBody.financials.capRate === "object"
+                  ? prevBody.financials.capRate
+                  : {}),
+                base: nextCapRatePct,
+              },
+              opexSource: "user",
+            },
+          }
+        : {}),
       ssot_summary: {
         ...prevSsot,
         address: imItem.address || prevSsot.address,
@@ -774,6 +859,7 @@ async function updateLegacyImDocumentAndBuilding(params: {
         asking_price_manwon: effectiveAskManwon || prevSsot.asking_price_manwon,
         monthly_rent_total_manwon: nextMonthlyRentManwon,
         monthly_rent_total_krw: nextMonthlyRentManwon * 10000,
+        annual_rent_krw: nextMonthlyRentManwon * 10000 * 12,
         total_deposit_manwon: nextTotalDepositManwon,
         total_deposit_krw: nextTotalDepositManwon * 10000,
         vacancy_pct: nextVacancyPct,
@@ -781,6 +867,13 @@ async function updateLegacyImDocumentAndBuilding(params: {
         vacancy_signal: nextVacancyPct === 0 ? "만실" : `공실률 ${nextVacancyPct}%`,
         cap_rate_pct: nextCapRatePct,
         gross_yield_pct: nextGrossYieldPct,
+        ...(explicitDocNoiManwon !== null
+          ? {
+              noi_manwon: explicitDocNoiManwon,
+              noi_krw: Math.round(explicitDocNoiManwon * 10_000),
+              net_yield_pct: nextCapRatePct,
+            }
+          : {}),
         total_gross_area_sqm: imItem.gfaSqm ? Number(String(imItem.gfaSqm).replace(/,/g, "")) : prevSsot.total_gross_area_sqm,
         land_area_sqm: imItem.landAreaSqm ? Number(String(imItem.landAreaSqm).replace(/,/g, "")) : prevSsot.land_area_sqm,
         zoning: imItem.zoning || prevSsot.zoning,
@@ -818,7 +911,7 @@ async function updateLegacyImDocumentAndBuilding(params: {
     if (docErr) throw new Error(docErr.message || "IM 문서 저장에 실패했습니다.");
   }
 
-  if (askingPriceManwonNum > 0) {
+  if (askingPriceManwonNum > 0 && !isDraftUpdate) {
     const nextPriceBand = formatPriceRange(askingPriceManwonNum * 10_000);
     const { data: bldRow } = await supabase
       .from("building_ssot_lite")

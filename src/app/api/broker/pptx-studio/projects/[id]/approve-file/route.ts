@@ -61,21 +61,8 @@ export async function POST(
     }
 
     const body = await req.json().catch(() => ({}));
-    let fileHash = body.fileHash;
-    if (!fileHash) {
-      // Compute SHA-256 hash from project slides and publish metadata
-      const binaryPayload = Buffer.from(JSON.stringify({
-        projectId: project.id,
-        dealId: project.dealId,
-        title: project.title,
-        themeId: project.themeId,
-        slides: project.slides,
-        editorialApprovedBy: project.editorialApprovedBy,
-      }));
-      fileHash = `sha256:${createHash('sha256').update(binaryPayload).digest('hex')}`;
-    }
-
-    const fileUrl = body.fileUrl || `/api/broker/pptx-studio/projects/${project.id}/download`;
+    let fileHash: string | undefined =
+      typeof body.fileHash === 'string' && body.fileHash.trim() ? body.fileHash.trim() : undefined;
 
     // P0-SEC: 승인 대상 문서를 정확히 1건으로 확정한다 (fail-closed).
     // 이전: .or(building_id.eq.X,id.eq.X).maybeSingle() 이 2건 이상이면 null → 게이트 생략 →
@@ -83,6 +70,8 @@ export async function POST(
     const { createServiceClient } = await import('@/lib/supabase/service');
     const supabaseClient: any = createServiceClient();
     const dealId = project.dealId;
+    const brokerDownloadUrl = `/api/broker/pptx-studio/projects/${project.id}/download`;
+    const fileUrl = body.fileUrl || `/api/public/im-lite/${encodeURIComponent(dealId)}/pptx`;
 
     // 소유자 문서 기준: 일반 브로커는 본인, admin 은 매물 소유자의 문서
     let targetOwnerId: string | null = studioGuard ? (studioGuard.user?.id ?? null) : brokerId;
@@ -103,6 +92,9 @@ export async function POST(
       );
     }
     const targetDoc = target.doc;
+    const approvedAtIso =
+      (targetDoc.body && typeof targetDoc.body === 'object' && (targetDoc.body as any).approved_at) ||
+      new Date().toISOString();
 
     // Enforce Rule 15: Run approval gate BEFORE recording S70 file approval in ledger (대상 문서 1건, 예외 시 fail-closed)
     try {
@@ -117,33 +109,48 @@ export async function POST(
         }
       } else if (docBody.ssot_summary || docBody.sections) {
         const ssot = docBody.ssot_summary || {};
-        if (ssot.asking_price || ssot.price) {
+        const resolvedAsk =
+          ssot.asking_price ??
+          ssot.price ??
+          ssot.asking_price_krw ??
+          (ssot.asking_price_manwon ? Number(ssot.asking_price_manwon) * 10_000 : undefined);
+        if (resolvedAsk) {
           registry.register({
             subject: 'asking_price',
-            value: ssot.asking_price || ssot.price,
+            value: resolvedAsk,
             evidence: [],
             provenance: 'broker',
-            asOf: new Date().toISOString(),
+            asOf: approvedAtIso,
             status: 'reconciled',
           });
         }
-        if (ssot.total_area || ssot.gross_area) {
+        const resolvedArea =
+          ssot.total_area ??
+          ssot.gross_area ??
+          ssot.total_gross_area_sqm ??
+          ssot.land_area_sqm;
+        if (resolvedArea) {
           registry.register({
             subject: 'total_area',
-            value: ssot.total_area || ssot.gross_area,
+            value: resolvedArea,
             evidence: [],
             provenance: 'public_api',
-            asOf: new Date().toISOString(),
+            asOf: approvedAtIso,
             status: 'reconciled',
           });
         }
-        if (ssot.gross_yield || ssot.cap_rate) {
+        const resolvedYield =
+          ssot.gross_yield ??
+          ssot.cap_rate ??
+          ssot.gross_yield_pct ??
+          ssot.cap_rate_pct;
+        if (resolvedYield) {
           registry.register({
             subject: 'gross_yield',
-            value: ssot.gross_yield || ssot.cap_rate,
+            value: resolvedYield,
             evidence: [],
             provenance: 'broker',
-            asOf: new Date().toISOString(),
+            asOf: approvedAtIso,
             status: 'reconciled',
           });
         }
@@ -180,6 +187,61 @@ export async function POST(
       );
     }
 
+    const slideJsonHash = `sha256:${createHash('sha256')
+      .update(
+        Buffer.from(
+          JSON.stringify({
+            projectId: project.id,
+            dealId: project.dealId,
+            title: project.title,
+            themeId: project.themeId,
+            slides: project.slides,
+            editorialApprovedBy: project.editorialApprovedBy,
+          })
+        )
+      )
+      .digest('hex')}`;
+
+    if (!fileHash) {
+      const docBodyForRender: Record<string, any> = {
+        ...(targetDoc.body ?? {}),
+        approved_at: approvedAtIso,
+      };
+      const { MobileImPptxRenderer } = await import(
+        '@/domain/building/mobile-im/pptx/pptx-renderer'
+      );
+      const renderer = new MobileImPptxRenderer();
+      const postureForRender =
+        docBodyForRender.investment_posture ??
+        docBodyForRender.ssot_summary?.investment_posture ??
+        'income';
+      const gradeForRender =
+        docBodyForRender.dataGrade ??
+        docBodyForRender.dataCompleteness?.qualityGrade ??
+        docBodyForRender.grade ??
+        'B';
+      const renderedPptx = await renderer.render({
+        buildingId: dealId,
+        preset: (docBodyForRender.preset as any) || 'credeal_basic',
+        posture: postureForRender,
+        grade: gradeForRender === 'D' ? 'C' : gradeForRender,
+        releaseTier: docBodyForRender.releaseTier || 'fact_om',
+        docno:
+          docBodyForRender.docno ??
+          `IM-${String(dealId || 'UNKNOWN').substring(0, 6).toUpperCase()}`,
+        doc: {
+          title:
+            project.title ||
+            String(docBodyForRender.title || docBodyForRender.buildingName || 'Basic IM'),
+          body: docBodyForRender,
+          sections: Array.isArray(docBodyForRender.sections) ? docBodyForRender.sections : [],
+          created_at: approvedAtIso,
+          updated_at: approvedAtIso,
+        } as any,
+      });
+      fileHash = `sha256:${createHash('sha256').update(renderedPptx.buffer).digest('hex')}`;
+    }
+
     const approvalService = new StudioApprovalService(createPersistentApprovalLedger());
     const { fileApproval, release } = await approvalService.approveFile(
       project,
@@ -199,15 +261,16 @@ export async function POST(
         .from('document_objects')
         .update({
           status: 'published',
-          content: {
-            ...(targetDoc.content || {}),
+          body: {
+            ...(targetDoc.body || {}),
             approval_stage: 'S70_FILE_APPROVAL',
             approval_target_hash: fileHash,
             pptx_file_hash: fileHash,
+            slide_json_hash: slideJsonHash,
             pptx_download_url: fileUrl,
-            approved_at: new Date().toISOString(),
+            approved_at: approvedAtIso,
           },
-          updated_at: new Date().toISOString(),
+          updated_at: approvedAtIso,
         })
         .eq('id', targetDoc.id);
       if (publishErr) {
@@ -222,7 +285,7 @@ export async function POST(
         approvalEvent: fileApproval,
         releaseRecord: release,
         fileUrl,
-        timestamp: new Date().toISOString(),
+        timestamp: approvedAtIso,
       });
     } catch (syncErr) {
       log.warn('[approve-file] Sync to document_objects/broadcast failed (non-blocking):', syncErr);
@@ -234,7 +297,9 @@ export async function POST(
       stage: 'S70_FILE_APPROVAL',
       fileApprovedBy: brokerId,
       artifactFileHash: fileHash,
+      slideJsonHash,
       publicUrl: fileUrl,
+      brokerDownloadUrl,
       publishedDocumentId: targetDoc.id,
       status: 'PUBLISHED',
       fileApproval,

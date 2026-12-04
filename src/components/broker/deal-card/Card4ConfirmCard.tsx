@@ -126,6 +126,8 @@ export interface Card4ConfirmCardProps {
   /** 보강용으로 입력한 지번을 중개인 비공개 메모에만 안전하게 병합 (고객 공개 카드에는 절대 비노출) */
   onPrivateAddressSave?: (addressQuery: string) => void;
   onChange: (updated: Card4Data) => void;
+  /** 비동기 제목 생성 완료 시 대상 매물의 최신 스냅샷 기준으로 headline만 원자 갱신 */
+  onHeadlineOnlyChange?: (headline: string) => void;
   onSave?: () => void;
   onOpenPreSend?: () => void;
   onFocusUnit?: (unitId: string) => void;
@@ -202,6 +204,7 @@ export function Card4ConfirmCard({
   memoText,
   onPrivateAddressSave,
   onChange,
+  onHeadlineOnlyChange,
   onOpenPreSend,
   onFocusUnit,
   headerActionsSlot,
@@ -216,13 +219,17 @@ export function Card4ConfirmCard({
   const [publicSourceBadges, setPublicSourceBadges] = useState<string[]>([]);
 
   const isMountedRef = useRef(true);
+  const aiHeadlineInFlightRef = useRef(false);
+  const aiPointsInFlightRef = useRef(false);
   const card4Ref = useRef(card4);
   const onChangeRef = useRef(onChange);
+  const onHeadlineOnlyChangeRef = useRef(onHeadlineOnlyChange);
   const blurTimersRef = useRef<Array<ReturnType<typeof setTimeout>>>([]);
   const lastFocusedPointIdxRef = useRef<0 | 1 | 2 | null>(null);
   const recentHeadlinesRef = useRef<string[]>([]);
   card4Ref.current = card4;
   onChangeRef.current = onChange;
+  onHeadlineOnlyChangeRef.current = onHeadlineOnlyChange;
 
   useEffect(() => {
     recentHeadlinesRef.current = [];
@@ -384,8 +391,18 @@ export function Card4ConfirmCard({
   };
 
   const handleAiHeadlineGenerate = async () => {
+    if (aiHeadlineInFlightRef.current) return;
+    aiHeadlineInFlightRef.current = true;
     const prevSnapshot: Card4Data = { ...card4, points: [...card4.points] as [string, string, string] };
     const commitForCard = onChange;
+    const commitHeadlineOnly = onHeadlineOnlyChange;
+    const applyHeadline = (headlineValue: string) => {
+      if (commitHeadlineOnly) {
+        commitHeadlineOnly(headlineValue);
+      } else {
+        commitForCard({ ...card4Ref.current, headline: headlineValue });
+      }
+    };
     const avoidHeadlines = Array.from(
       new Set(
         [currentHeadline, ...recentHeadlinesRef.current]
@@ -416,17 +433,16 @@ export function Card4ConfirmCard({
       if (res.ok && data?.ok && typeof data.result?.headline === 'string') {
         const nextHeadline = repairDealCardLine(data.result.headline);
         recentHeadlinesRef.current = [...recentHeadlinesRef.current.slice(-7), nextHeadline];
-        commitForCard({
-          ...card4Ref.current,
-          headline: nextHeadline,
-        });
-        if (isMountedRef.current && Array.isArray(data.warnings) && data.warnings.length > 0) {
-          setAiFeedback(String(data.warnings[0]));
+        applyHeadline(nextHeadline);
+        if (isMountedRef.current) {
+          if (Array.isArray(data.warnings) && data.warnings.length > 0) {
+            setAiFeedback(String(data.warnings[0]));
+          }
+          showUndoToast({
+            message: 'AI가 한 줄 제목을 작성했어요',
+            undoAction: () => applyHeadline(prevSnapshot.headline ?? ''),
+          });
         }
-        showUndoToast({
-          message: 'AI가 한 줄 제목을 작성했어요',
-          undoAction: () => commitForCard({ ...card4Ref.current, headline: prevSnapshot.headline }),
-        });
       } else if (isMountedRef.current) {
         setAiFeedback(data?.error?.message || 'AI가 잠시 쉬고 있어요. 잠시 후 다시 눌러 주세요.');
       }
@@ -442,15 +458,15 @@ export function Card4ConfirmCard({
         avoidHeadlines,
       );
       recentHeadlinesRef.current = [...recentHeadlinesRef.current.slice(-7), fallbackHeadline];
-      commitForCard({
-        ...latestForFallback,
-        headline: fallbackHeadline,
-      });
-      showUndoToast({
-        message: '한 줄 제목을 추천했어요',
-        undoAction: () => commitForCard({ ...card4Ref.current, headline: prevSnapshot.headline }),
-      });
+      applyHeadline(fallbackHeadline);
+      if (isMountedRef.current) {
+        showUndoToast({
+          message: '한 줄 제목을 추천했어요',
+          undoAction: () => applyHeadline(prevSnapshot.headline ?? ''),
+        });
+      }
     } finally {
+      aiHeadlineInFlightRef.current = false;
       if (isMountedRef.current) {
         setAiHeadlineBusy(false);
       }
@@ -587,6 +603,8 @@ export function Card4ConfirmCard({
   };
 
   const handleAiRecluster = async (explicitAddressQuery?: string) => {
+    if (aiPointsInFlightRef.current) return;
+    aiPointsInFlightRef.current = true;
     const prevSnapshot: Card4Data = {
       ...card4,
       points: [...card4.points] as [string, string, string],
@@ -691,23 +709,25 @@ export function Card4ConfirmCard({
           ...(nextCandidates.length > 0 ? { pointCandidates: nextCandidates } : {}),
           provenance: { points: ['ai', 'ai', 'ai'] },
         });
-        if (isMountedRef.current && Array.isArray(data.warnings) && data.warnings.length > 0) {
-          setAiFeedback(String(data.warnings[0]));
+        if (isMountedRef.current) {
+          if (Array.isArray(data.warnings) && data.warnings.length > 0) {
+            setAiFeedback(String(data.warnings[0]));
+          }
+          showUndoToast({
+            message:
+              enrichedMeta?.matched
+                ? '공공데이터를 조회해 검증된 현장 장점 3줄을 채웠어요'
+                : nextCandidates.length >= 6
+                  ? `AI가 장점 ${nextCandidates.length}개를 추천하고 상위 3개를 채웠어요`
+                  : 'AI가 장점 3줄을 작성했어요',
+            undoAction: () =>
+              commitForCard({
+                ...card4Ref.current,
+                points: prevSnapshot.points,
+                ...(prevSnapshot.pointCandidates ? { pointCandidates: prevSnapshot.pointCandidates } : {}),
+              }),
+          });
         }
-        showUndoToast({
-          message:
-            enrichedMeta?.matched
-              ? '공공데이터를 조회해 검증된 현장 장점 3줄을 채웠어요'
-              : nextCandidates.length >= 6
-                ? `AI가 장점 ${nextCandidates.length}개를 추천하고 상위 3개를 채웠어요`
-                : 'AI가 장점 3줄을 작성했어요',
-          undoAction: () =>
-            commitForCard({
-              ...card4Ref.current,
-              points: prevSnapshot.points,
-              ...(prevSnapshot.pointCandidates ? { pointCandidates: prevSnapshot.pointCandidates } : {}),
-            }),
-        });
       } else if (isMountedRef.current) {
         setAiFeedback(data?.error?.message || 'AI가 잠시 쉬고 있어요. 잠시 후 다시 눌러 주세요.');
       }
@@ -719,16 +739,19 @@ export function Card4ConfirmCard({
         ...reclustered,
         ...(latest.area !== undefined ? { area: latest.area } : {}),
       });
-      showUndoToast({
-        message: '장점 3줄을 추천했어요',
-        undoAction: () =>
-          commitForCard({
-            ...card4Ref.current,
-            points: prevSnapshot.points,
-            ...(prevSnapshot.pointCandidates ? { pointCandidates: prevSnapshot.pointCandidates } : {}),
-          }),
-      });
+      if (isMountedRef.current) {
+        showUndoToast({
+          message: '장점 3줄을 추천했어요',
+          undoAction: () =>
+            commitForCard({
+              ...card4Ref.current,
+              points: prevSnapshot.points,
+              ...(prevSnapshot.pointCandidates ? { pointCandidates: prevSnapshot.pointCandidates } : {}),
+            }),
+        });
+      }
     } finally {
+      aiPointsInFlightRef.current = false;
       if (isMountedRef.current) {
         setAiPointsBusy(false);
       }

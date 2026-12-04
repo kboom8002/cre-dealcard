@@ -359,11 +359,23 @@ export function bindRentRollTable(
     const askingManwon = ssot.asking_price_manwon ?? doc.body?.asking_price_manwon;
     const vacancySignal = ssot.vacancy_signal || ssot.vacancy_status;
 
-    // ssot에 월세 또는 보증금 데이터가 있으면 합성 가능
-    if (monthlyRentKrw || depositManwon) {
+    const hasConfirmedDeposit =
+      depositManwon !== undefined &&
+      depositManwon !== null &&
+      depositManwon !== '' &&
+      Number.isFinite(Number(depositManwon));
+    // ssot에 월세 또는 확인된 보증금(확정 0원 포함) 데이터가 있으면 합성 가능
+    if (monthlyRentKrw || hasConfirmedDeposit) {
       const monthlyRentManwon = monthlyRentKrw ? Math.round(monthlyRentKrw / 10000) : 0;
       const annualRentEok = monthlyRentKrw ? Number((monthlyRentKrw * 12 / 100000000).toFixed(2)) : '-';
-      const depositEok = depositManwon ? Number((depositManwon / 10000).toFixed(2)) : '-';
+      const depNum = hasConfirmedDeposit ? Number(depositManwon) : NaN;
+      const depositDisplay = !hasConfirmedDeposit
+        ? '미확인'
+        : depNum === 0
+        ? '0원'
+        : depNum >= 10000
+        ? `${Number((depNum / 10000).toFixed(2))}억 원`
+        : `${Math.round(depNum).toLocaleString()}만 원`;
 
       // 마크다운 서술에서 공실 층수 추출 (예: "2층·4층·5층 등 총 3개 층 공실")
       const vacantMatch = cleanMarkdown.match(/(\d+)\s*개?\s*층?\s*공실/);
@@ -371,10 +383,15 @@ export function bindRentRollTable(
 
       const summaryRows: string[][] = [
         ['월 임대료 합계', `${monthlyRentManwon.toLocaleString()}만 원`, '연간', `약 ${annualRentEok}억 원`],
-        ['보증금 합계', depositManwon ? `${depositEok}억 원` : '미확인', '공실 현황', vacancySignal || `${vacantCount}개 층 공실`],
+        ['보증금 합계', depositDisplay, '공실 현황', vacancySignal || `${vacantCount}개 층 공실`],
       ];
       if (askingManwon) {
-        summaryRows.push(['매각 희망가', `${Number((askingManwon / 10000).toFixed(2))}억 원`, '총보증금 대비', depositManwon && askingManwon ? `${((depositManwon / askingManwon) * 100).toFixed(1)}%` : '-']);
+        const depRatioDisplay = !hasConfirmedDeposit
+          ? '미확인'
+          : depNum === 0
+          ? '0.0%'
+          : `${((depNum / Number(askingManwon)) * 100).toFixed(1)}%`;
+        summaryRows.push(['매각 희망가', `${Number((askingManwon / 10000).toFixed(2))}억 원`, '총보증금 대비', depRatioDisplay]);
       }
 
       result['rentRoll'].tableRows = summaryRows;

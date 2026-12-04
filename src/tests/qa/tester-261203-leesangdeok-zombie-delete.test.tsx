@@ -221,6 +221,7 @@ describe("2026-12-03 Tester 이상덕 DealCard Zombie Deletion Audit Regressions
       supabase: client as any,
       userId: TESTER_UID,
       role: "broker",
+      action: "upsert",
       buildingId: legacyId,
       body: {
         action: "upsert",
@@ -237,7 +238,7 @@ describe("2026-12-03 Tester 이상덕 DealCard Zombie Deletion Audit Regressions
         },
         generationSource: "ai_memo",
       },
-      brokerProfileMeta: null,
+      brokerProfileMeta: undefined,
       uuidOwnerVerified: false,
       buildingExistsInSsot: false,
     });
@@ -254,7 +255,7 @@ describe("2026-12-03 Tester 이상덕 DealCard Zombie Deletion Audit Regressions
       action: "delete",
       buildingId: canonicalUuid,
       body: { action: "delete", buildingId: canonicalUuid },
-      brokerProfileMeta: null,
+      brokerProfileMeta: undefined,
       uuidOwnerVerified: false,
     });
     expect(delRes).not.toBeNull();
@@ -412,7 +413,7 @@ describe("2026-12-03 Tester 이상덕 DealCard Zombie Deletion Audit Regressions
     });
 
     expect(summary.dealcards).toHaveLength(1);
-    expect(summary.dealcards[0].id).toBe(DELETED_SERVER_UUID);
+    expect((summary.dealcards[0] as Record<string, unknown>).id).toBe(DELETED_SERVER_UUID);
   });
 
   it("[Z-04 & Z-05] client prunes server-deleted UUIDs from localStorage and leaves a 0-item list after deleting the last card", async () => {

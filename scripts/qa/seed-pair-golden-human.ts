@@ -20,6 +20,7 @@ import * as dotenv from 'dotenv';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as zlib from 'zlib';
+import { seedSyntheticDealAndPublishedIm } from '../../e2e/helpers/seed-synthetic-im';
 
 dotenv.config({ path: path.resolve(process.cwd(), '.env.local') });
 
@@ -372,13 +373,44 @@ async function main() {
     // 2. Seed CRE-02: Official 100억 IM (Gross 6.0%, NOI 4.8억 -> Cap 4.8%) + Reference PPTX
     // ═════════════════════════════════════════════════════════════════════════
     console.log('🌱 [CRE-02] Seeding Official 100억 Approved IM & archiving reference PPTX...');
-    const cre02GenRes = await brokerCtx.request.post(`${baseUrl}/api/broker/im-lite/quick-generate`, {
-      data: {
+    const profRes = await brokerCtx.request.get(`${baseUrl}/api/broker/profile`);
+    const profJson = await profRes.json().catch(() => ({}));
+    const brokerUserId = String(profJson?.data?.id || profJson?.data?.broker?.user_id || '').trim();
+    const sbUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const sbKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const admin =
+      sbUrl && sbKey ? createClient(sbUrl, sbKey, { auth: { persistSession: false } }) : null;
+
+    const approvedAtIso = new Date().toISOString();
+    const asOfDateStr = approvedAtIso.slice(0, 10);
+
+    const seededCre02 = await seedSyntheticDealAndPublishedIm({
+      brokerCtx,
+      admin,
+      baseUrl,
+      brokerUserId,
+      spec: {
+        prefix: 'cre02-human',
         title: '[합성시험-CRE02] 동교동 기준빌딩 투자설명서',
         buildingName: '동교동 합성기준빌딩',
         address: '서울특별시 마포구 동교동 189-6',
-        posture: 'income',
+        region: '마포구 동교동',
+        use: '업무시설',
+        priceBand: '95~105억',
         askingPriceManwon: 1_000_000, // 100억 원
+        noiManwon: 48_000, // 4.8억 원 -> 4.8% Cap Rate, 6.0% Gross Yield
+        gfaSqm: 520,
+        landAreaSqm: 240,
+        zoning: '제2종일반주거지역',
+        floorsAbove: 5,
+        floorsBelow: 1,
+        completionDate: '2018-06-15',
+        approvedAtIso,
+        asOfDate: asOfDateStr,
+        docno: 'IM-CRE02H-V1',
+        card4Headline: '동교동 수익형 업무시설 안내',
+        card4AreaLabel: '연면적 157평',
+        card4Points: ['전실 임대 운용 중', '역세권 도보 접근성 우수', '상세 임대차 내역 문의 시 공개'],
         rentRoll: [
           {
             floor: '1F',
@@ -400,150 +432,27 @@ async function main() {
           },
         ],
       },
-      timeout: 90_000,
     });
-    if (!cre02GenRes.ok()) {
-      throw new Error(`CRE-02 quick-generate failed: ${cre02GenRes.status()} ${await cre02GenRes.text()}`);
-    }
-    const cre02GenJson = await cre02GenRes.json();
-    const cre02BuildingId = String(cre02GenJson?.buildingId || cre02GenJson?.id || '').trim();
-    const cre02DocId = String(cre02GenJson?.documentId || cre02GenJson?.docId || '').trim();
+    const cre02BuildingId = seededCre02.buildingId;
+    const cre02DocId = seededCre02.docId;
     if (cre02BuildingId) createdBuildingIds.push(cre02BuildingId);
     if (cre02DocId) createdDocIds.push(cre02DocId);
 
-    // Enforce exact CRE-02 synthetic ledger NOI = 4.8억 (4.8% Cap Rate, 6.0% Gross Yield, Deposit 0원, As-Of Date) in DB
-    const approvedAtIso = new Date().toISOString();
-    const asOfDateStr = approvedAtIso.slice(0, 10);
     let slideJsonSha256 = '';
-    const sbUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const sbKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-    if (sbUrl && sbKey && cre02DocId && UUID_RE.test(cre02DocId)) {
-      const admin = createClient(sbUrl, sbKey, { auth: { persistSession: false } });
+    if (admin && cre02DocId && UUID_RE.test(cre02DocId)) {
       const { data: docRow } = await admin
         .from('document_objects')
         .select('id, body')
         .eq('id', cre02DocId)
         .maybeSingle();
       if (docRow?.body && typeof docRow.body === 'object') {
-        const prevBody = docRow.body as Record<string, any>;
-        const patchedBody = {
-          ...prevBody,
-          approved_at: approvedAtIso,
-          as_of_date: asOfDateStr,
-          ssot_summary: {
-            ...(prevBody.ssot_summary || {}),
-            asking_price_krw: 10_000_000_000,
-            asking_price_manwon: 1_000_000,
-            total_deposit_manwon: 0,
-            monthly_rent_total_manwon: 5_000,
-            annual_rent_krw: 600_000_000,
-            noi_krw: 480_000_000,
-            noi_manwon: 48_000,
-            gross_yield_pct: 6.0,
-            cap_rate_pct: 4.8,
-            net_yield_pct: 4.8,
-            as_of_date: asOfDateStr,
-          },
-        };
-        await admin
-          .from('document_objects')
-          .update({ status: 'published', body: patchedBody, updated_at: approvedAtIso })
-          .eq('id', cre02DocId);
+        const bodyObj = docRow.body as Record<string, any>;
         slideJsonSha256 = sha256Hex(
           JSON.stringify({
-            ssot_summary: patchedBody.ssot_summary,
-            sections: patchedBody.sections || [],
+            ssot_summary: bodyObj.ssot_summary,
+            sections: bodyObj.sections || [],
           })
         );
-      }
-    }
-
-    // Officially publish CRE-02 IM via canonical workspace summary action: 'publish_im' so workspace_items.published_snapshot is sealed!
-    if (cre02BuildingId) {
-      const pub02Res = await brokerCtx.request.patch(`${baseUrl}/api/broker/workspace/summary`, {
-        data: {
-          action: 'publish_im',
-          buildingId: cre02BuildingId,
-          imId: `im-${cre02BuildingId}`,
-          imItem: {
-            id: `im-${cre02BuildingId}`,
-            buildingId: cre02BuildingId,
-            title: '[합성시험-CRE02] 동교동 기준빌딩 투자설명서',
-            address: '서울특별시 마포구 동교동 189-6',
-            askingPriceManwon: 1_000_000,
-            gfaSqm: 520,
-            landAreaSqm: 240,
-            zoning: '제2종일반주거지역',
-            mainUse: '업무시설',
-            usage: '업무시설',
-            floors: '지하1층 / 지상5층',
-            floorsAbove: 5,
-            floorsBelow: 1,
-            completionDate: '2018-06-15',
-            status: 'published',
-            hasUnpublishedEdits: false,
-            rentRoll: [
-              {
-                floor: '1F',
-                tenantName: '합성 리테일 A',
-                use: '근린생활시설',
-                areaSqm: 260,
-                depositManwon: 0,
-                monthlyRentManwon: 2500,
-                status: 'occupied',
-              },
-              {
-                floor: '2F',
-                tenantName: '합성 오피스 B',
-                use: '업무시설',
-                areaSqm: 260,
-                depositManwon: 0,
-                monthlyRentManwon: 2500,
-                status: 'occupied',
-              },
-            ],
-          },
-        },
-      });
-      if (!pub02Res.ok()) {
-        throw new Error(`CRE-02 publish_im failed: ${pub02Res.status()} ${await pub02Res.text()}`);
-      }
-      // Re-apply exact NOI = 4.8억 / Cap = 4.8% override after publish_im (since patch-upsert-im F-03 writes 5.7% OPEX default!)
-      if (sbUrl && sbKey && cre02DocId && UUID_RE.test(cre02DocId)) {
-        const admin = createClient(sbUrl, sbKey, { auth: { persistSession: false } });
-        const { data: docRow2 } = await admin
-          .from('document_objects')
-          .select('id, body')
-          .eq('id', cre02DocId)
-          .maybeSingle();
-        if (docRow2?.body && typeof docRow2.body === 'object') {
-          const b2 = docRow2.body as Record<string, any>;
-          await admin
-            .from('document_objects')
-            .update({
-              status: 'published',
-              body: {
-                ...b2,
-                approved_at: approvedAtIso,
-                as_of_date: asOfDateStr,
-                ssot_summary: {
-                  ...(b2.ssot_summary || {}),
-                  asking_price_krw: 10_000_000_000,
-                  asking_price_manwon: 1_000_000,
-                  total_deposit_manwon: 0,
-                  monthly_rent_total_manwon: 5_000,
-                  annual_rent_krw: 600_000_000,
-                  noi_krw: 480_000_000,
-                  noi_manwon: 48_000,
-                  gross_yield_pct: 6.0,
-                  cap_rate_pct: 4.8,
-                  net_yield_pct: 4.8,
-                  as_of_date: asOfDateStr,
-                },
-              },
-            })
-            .eq('id', cre02DocId);
-        }
       }
     }
 
@@ -590,21 +499,36 @@ async function main() {
     const pptxInspection = inspectPptxZipBuffer(pptxBuf);
 
     // Counterexample URL for H-02-4 uses an invalid/expired token string so it renders the
-    // 403 revoked/expired gate screen without triggering inbox-actions-governance.ts:94-101
-    // (CRE-03-F03 bug where passing buildingId to revoke_link omits scope:'thread' and locks the whole building).
+    // 403 revoked/expired gate screen without locking the whole building.
     const cre02RevokedToken = 'slk.expired_counterexample_invalid_token';
 
     // ═════════════════════════════════════════════════════════════════════════
     // 3. Seed CRE-03: 1 Deal + Gated Official IM for 2 Competing New Inquiries
     // ═════════════════════════════════════════════════════════════════════════
     console.log('🌱 [CRE-03] Seeding Inquiry Isolation Deal & Gated IM...');
-    const cre03GenRes = await brokerCtx.request.post(`${baseUrl}/api/broker/im-lite/quick-generate`, {
-      data: {
+    const seededCre03 = await seedSyntheticDealAndPublishedIm({
+      brokerCtx,
+      admin,
+      baseUrl,
+      brokerUserId,
+      spec: {
+        prefix: 'cre03-human',
         title: '[합성시험-CRE03] 당산동 신규문의 격리검증 빌딩',
         buildingName: '당산동 문의격리시험빌딩',
         address: '서울특별시 영등포구 당산동1가 72-1',
-        posture: 'income',
+        region: '영등포구 당산동1가',
+        use: '근린생활시설',
+        priceBand: '80~90억',
         askingPriceManwon: 850_000, // 85억 원
+        gfaSqm: 480,
+        landAreaSqm: 220,
+        zoning: '준공업지역',
+        floorsAbove: 4,
+        floorsBelow: 1,
+        completionDate: '2016-09-20',
+        card4Headline: '당산 역세권 임대수익 빌딩',
+        card4AreaLabel: '연면적 145평',
+        card4Points: ['1층 근린생활시설 성업', '2층 오피스 안정 임대', '역세권 가시성 우수'],
         rentRoll: [
           {
             floor: '1F',
@@ -626,62 +550,11 @@ async function main() {
           },
         ],
       },
-      timeout: 90_000,
     });
-    if (!cre03GenRes.ok()) {
-      throw new Error(`CRE-03 quick-generate failed: ${cre03GenRes.status()}`);
-    }
-    const cre03Json = await cre03GenRes.json();
-    const cre03BuildingId = String(cre03Json?.buildingId || cre03Json?.id || '').trim();
-    const cre03DocId = String(cre03Json?.documentId || cre03Json?.docId || '').trim();
+    const cre03BuildingId = seededCre03.buildingId;
+    const cre03DocId = seededCre03.docId;
     if (cre03BuildingId) createdBuildingIds.push(cre03BuildingId);
     if (cre03DocId) createdDocIds.push(cre03DocId);
-
-    // Publish CRE-03 official IM & DealCard so anonymous Buyers A & B can view /dc/<id> and submit inquiries, while /im-lite/<id> stays token-gated!
-    if (cre03BuildingId) {
-      await brokerCtx.request.patch(`${baseUrl}/api/broker/workspace/summary`, {
-        data: {
-          action: 'publish_im',
-          buildingId: cre03BuildingId,
-          imId: `im-${cre03BuildingId}`,
-          imItem: {
-            id: `im-${cre03BuildingId}`,
-            buildingId: cre03BuildingId,
-            title: '[합성시험-CRE03] 당산동 신규문의 격리검증 빌딩',
-            address: '서울특별시 영등포구 당산동1가 72-1',
-            askingPriceManwon: 850_000,
-            gfaSqm: 480,
-            landAreaSqm: 220,
-            zoning: '준공업지역',
-            mainUse: '근린생활시설',
-            usage: '근린생활시설',
-            floors: '지하1층 / 지상4층',
-            floorsAbove: 4,
-            floorsBelow: 1,
-            completionDate: '2016-09-20',
-            status: 'published',
-            hasUnpublishedEdits: false,
-          },
-        },
-      });
-    }
-    if (cre03BuildingId) {
-      await brokerCtx.request.patch(`${baseUrl}/api/broker/workspace/summary`, {
-        data: {
-          action: 'mark_sent',
-          buildingId: cre03BuildingId,
-          card4: {
-            posture: 'income',
-            region: '영등포구 당산동1가',
-            use: '근린생활시설',
-            area: '연면적 145평',
-            priceBand: '80~90억',
-            headline: '당산 역세권 임대수익 빌딩',
-            points: ['1층 근린생활시설 성업', '2층 오피스 안정 임대', '역세권 가시성 우수'],
-          },
-        },
-      });
-    }
 
     const manifest = {
       schemaVersion: 'cre-pair-golden-manifest/v1',
