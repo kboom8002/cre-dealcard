@@ -43,6 +43,22 @@ interface DefectEntry {
   severity: "S0" | "S1" | "S2" | "S3";
 }
 
+interface ZeroHintObservation {
+  ansCre01: string;
+  ansCre02: string;
+  ansCre03: string;
+  ansStep5: string;
+  hintsUsed: Record<string, boolean>;
+}
+
+const INITIAL_ZERO_HINT: ZeroHintObservation = {
+  ansCre01: "",
+  ansCre02: "",
+  ansCre03: "",
+  ansStep5: "",
+  hintsUsed: {},
+};
+
 const STORAGE_KEY = "credeal-testguide-state-v4";
 
 const INITIAL_METRICS: Record<TimerTargetId, DealMetrics> = {
@@ -179,6 +195,7 @@ export default function TestGuidePage() {
     { id: 2, dealCode: "Mission H-2", location: "", description: "", severity: "S2" },
     { id: 3, dealCode: "Mission H-3", location: "", description: "", severity: "S2" },
   ]);
+  const [zeroHintObs, setZeroHintObs] = useState<ZeroHintObservation>(INITIAL_ZERO_HINT);
 
   const handleSelectTab = useCallback((nextTab: ActiveTabId) => {
     setActiveTab(nextTab);
@@ -215,6 +232,9 @@ export default function TestGuidePage() {
           if (Array.isArray(parsed.defects) && parsed.defects.length > 0) {
             setDefects(parsed.defects);
           }
+          if (parsed.zeroHintObs && typeof parsed.zeroHintObs === "object") {
+            setZeroHintObs((prev) => ({ ...prev, ...parsed.zeroHintObs }));
+          }
         }
       } catch {
         // ignore
@@ -228,12 +248,12 @@ export default function TestGuidePage() {
     try {
       window.localStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ testerName, metrics, checkMap, defects })
+        JSON.stringify({ testerName, metrics, checkMap, defects, zeroHintObs })
       );
     } catch {
       // ignore
     }
-  }, [testerName, metrics, checkMap, defects]);
+  }, [testerName, metrics, checkMap, defects, zeroHintObs]);
 
   // Stopwatch interval
   useEffect(() => {
@@ -441,8 +461,39 @@ export default function TestGuidePage() {
       }
     }
 
+    const usedHintKeys = Object.entries(zeroHintObs.hintsUsed || {})
+      .filter(([, v]) => Boolean(v))
+      .map(([k]) => k);
+    if (
+      zeroHintObs.ansCre01.trim() ||
+      zeroHintObs.ansCre02.trim() ||
+      zeroHintObs.ansCre03.trim() ||
+      zeroHintObs.ansStep5.trim() ||
+      usedHintKeys.length > 0
+    ) {
+      lines.push(``);
+      lines.push(`## 5. 무힌트 4단계 자율 체험 & 실기기 관찰 기록`);
+      lines.push(
+        `- **펼쳐 본 위치 도움말**: ${
+          usedHintKeys.length > 0 ? usedHintKeys.join(", ") : "도움말 펼침 없이 스스로 완료"
+        }`
+      );
+      if (zeroHintObs.ansCre01.trim()) {
+        lines.push(`- **[1단계 · 제목 수정과 공개 경계]**: ${zeroHintObs.ansCre01.trim()}`);
+      }
+      if (zeroHintObs.ansCre02.trim()) {
+        lines.push(`- **[2단계 · 승인 파일과 두 수익률]**: ${zeroHintObs.ansCre02.trim()}`);
+      }
+      if (zeroHintObs.ansCre03.trim()) {
+        lines.push(`- **[3단계 · 손님별 승인·회수와 소식지]**: ${zeroHintObs.ansCre03.trim()}`);
+      }
+      if (zeroHintObs.ansStep5.trim()) {
+        lines.push(`- **[4단계 · 6종 디자인과 스마트폰 자판]**: ${zeroHintObs.ansStep5.trim()}`);
+      }
+    }
+
     return lines.join("\n");
-  }, [testerName, metrics, checkMap, defects]);
+  }, [testerName, metrics, checkMap, defects, zeroHintObs]);
 
   const handleDownloadScorecardMd = useCallback(() => {
     const md = generateScorecardMarkdown();
@@ -537,14 +588,14 @@ export default function TestGuidePage() {
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <h1 className="text-base sm:text-lg font-extrabold text-slate-900 leading-tight">
-                    CRE DealCard [AI 1st — 인간 2nd] 상용화 검수 워크벤치
+                    크리딜(CRE DealCard) 기획자 · 대표공인중개사 통합 베타 검수 안내서
                   </h1>
                   <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-sm font-extrabold">
-                    v6.0 통합 허브 · 3-Ring & PG-01~12 자동 방역 완료
+                    인지과학 4단계 구성 · 무힌트 자율 체험 + 접기식 도움말
                   </span>
                 </div>
-                <p className="text-sm text-slate-500">
-                  역할별 검수 포털(1호 중개인 베타 · 내부 테스터 전수 · 3-Ring Hybrid AI 골든 스위트)로 즉시 진입하거나 15분 핵심 UX·품격 검수를 수행하세요.
+                <p className="text-sm text-slate-600">
+                  복잡한 숫자 검증은 시스템이 자동으로 마쳤습니다. 처음 쓰는 분의 눈높이에서 먼저 설명 없이 써보시고, 막힐 때만 도움말을 펼쳐 편하게 의견을 남겨 주세요.
                 </p>
               </div>
             </div>
@@ -777,6 +828,273 @@ export default function TestGuidePage() {
         {/* ──────── TAB 0: OVERVIEW & HUMAN 2ND 15-MIN FAST-TRACK ──────── */}
         {activeTab === "overview" && (
           <div className="space-y-6">
+            {/* Cognitive-Science Unified Planner & Broker Beta Guide Hub */}
+            <section
+              data-testid="cognitive-unified-beta-hub"
+              className="bg-[#FFFDF8] rounded-2xl border-2 border-[#18335F] p-6 shadow-xs space-y-5"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
+                <div className="space-y-1.5 max-w-3xl">
+                  <span className="inline-block px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs sm:text-sm font-extrabold">
+                    인지과학 4단 편집 · 큰 글씨 역할별 안내서 통합본
+                  </span>
+                  <h2 className="text-xl sm:text-2xl font-extrabold text-slate-950 leading-snug">
+                    먼저 설명 없이 해보고, 막힐 때만 도움말을 여는 실전 안내서
+                  </h2>
+                  <p className="text-sm sm:text-base text-slate-700 leading-relaxed">
+                    기획자님과 대표공인중개사님이 각각 편하게 보실 수 있도록 큰 글씨 전용 안내서 두 권으로 다듬었습니다. 아래 단추로 새 창에서 크게 여시거나, 바로 이 화면에서 4단계 핵심 과업을 진행하실 수 있습니다.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <a
+                    href={`/api/public/testguide-assets/kits/planner${qaQuerySuffix}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-testid="open-planner-html-kit"
+                    className="min-h-[44px] px-4 py-2 rounded-xl bg-[#18335F] hover:bg-slate-800 text-amber-200 text-sm font-extrabold inline-flex items-center gap-1.5 shadow-xs transition"
+                  >
+                    📘 기획자용 통합 점검표 (16문항) 열기 ↗
+                  </a>
+                  <a
+                    href={`/api/public/testguide-assets/kits/broker${qaQuerySuffix}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-testid="open-broker-html-kit"
+                    className="min-h-[44px] px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-extrabold inline-flex items-center gap-1.5 shadow-xs transition"
+                  >
+                    📙 대표중개사용 실전 체험 안내서 열기 ↗
+                  </a>
+                </div>
+              </div>
+
+              <details className="rounded-xl bg-emerald-50/80 border border-emerald-200 px-4 py-3 text-sm text-slate-800">
+                <summary className="cursor-pointer font-extrabold text-emerald-900 select-none">
+                  🛡️ 컴퓨터가 이미 자동으로 검증을 마친 영역 (일일이 숫자를 대조하지 않으셔도 됩니다) ▾
+                </summary>
+                <ul className="mt-2 pt-2 border-t border-emerald-200/80 list-disc pl-5 space-y-1 text-slate-700 leading-relaxed">
+                  <li>
+                    <strong>승인 제안서 원본 일치:</strong> 중개사가 승인한 파워포인트 파일과 손님이 내려받는 파일이 글자·표·용량까지 100% 동일한 파일로 전달됩니다.
+                  </li>
+                  <li>
+                    <strong>초안과 고객 화면 분리:</strong> 이미 보낸 카드나 승인된 제안서의 제목·가격을 작업실에서 고쳐 보더라도 다시 발행하기 전에는 손님 화면에 절대 섞이지 않습니다.
+                  </li>
+                  <li>
+                    <strong>수신자별 독립 통제:</strong> 두 분 이상 문의하셨을 때 승인한 손님께만 열리며, 특정 손님의 링크만 잠가도 다른 승인 손님의 유효한 링크는 그대로 유지됩니다.
+                  </li>
+                </ul>
+              </details>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* Step 1: CRE-01 */}
+                <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="px-2.5 py-0.5 rounded-md bg-[#18335F] text-white text-xs font-extrabold">
+                      1단계 · 요약 카드 편집과 공개 경계
+                    </span>
+                    <a
+                      href="/broker/w/dealcards?qa=1"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs font-extrabold text-blue-700 hover:underline"
+                    >
+                      딜카드 작업실 열기 ↗
+                    </a>
+                  </div>
+                  <p className="text-sm font-bold text-slate-900 leading-relaxed">
+                    🎯 목표: 매물 하나의 <strong>제목만 다른 문구로 바꾸어</strong> 고객에게 보낼 준비를 해 보세요. (기존 장점 3줄의 문장과 순서가 그대로 지켜지는지 함께 봅니다.)
+                  </p>
+                  <details
+                    className="rounded-lg bg-slate-50 border border-dashed border-slate-300 px-3 py-2 text-xs sm:text-sm text-slate-700"
+                    onToggle={(e) => {
+                      if ((e.currentTarget as HTMLDetailsElement).open) {
+                        setZeroHintObs((prev) => ({
+                          ...prev,
+                          hintsUsed: { ...prev.hintsUsed, "1단계(제목수정)": true },
+                        }));
+                      }
+                    }}
+                  >
+                    <summary className="cursor-pointer font-bold text-slate-800">
+                      💡 막히셨나요? 위치 도움말 펼치기
+                    </summary>
+                    <p className="mt-1.5 leading-relaxed">
+                      왼쪽 목록에서 매물을 고른 뒤 가운데 편집창의 [제목] 칸만 고칩니다. 오른쪽 미리보기 상단 안내줄과 시크릿 창(손님 화면)을 비교한 뒤 하단 보내기 단추로 반영합니다.
+                    </p>
+                  </details>
+                  <input
+                    type="text"
+                    aria-label="1단계 확인 질문 답변"
+                    value={zeroHintObs.ansCre01}
+                    onChange={(e) =>
+                      setZeroHintObs((prev) => ({ ...prev, ansCre01: e.target.value }))
+                    }
+                    placeholder="질문: 제목만 고치고 다시 보내기 직전, 고객에게는 어느 제목이 보입니까?"
+                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900"
+                  />
+                </div>
+
+                {/* Step 2: CRE-02 */}
+                <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="px-2.5 py-0.5 rounded-md bg-[#18335F] text-white text-xs font-extrabold">
+                      2단계 · 승인한 제안서 파일과 두 수익률
+                    </span>
+                    <a
+                      href="/broker/w/im?qa=1"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs font-extrabold text-blue-700 hover:underline"
+                    >
+                      IM 작업실 열기 ↗
+                    </a>
+                  </div>
+                  <p className="text-sm font-bold text-slate-900 leading-relaxed">
+                    🎯 목표: 회의에 쓸 제안서 파일(.pptx)과 모바일 제안서를 열어 <strong>매매가와 두 가지 수익률(연간 임대료 비율 · 순수익 환원율)의 차이</strong>를 확인해 보세요.
+                  </p>
+                  <details
+                    className="rounded-lg bg-slate-50 border border-dashed border-slate-300 px-3 py-2 text-xs sm:text-sm text-slate-700"
+                    onToggle={(e) => {
+                      if ((e.currentTarget as HTMLDetailsElement).open) {
+                        setZeroHintObs((prev) => ({
+                          ...prev,
+                          hintsUsed: { ...prev.hintsUsed, "2단계(제안서수익률)": true },
+                        }));
+                      }
+                    }}
+                  >
+                    <summary className="cursor-pointer font-bold text-slate-800">
+                      💡 막히셨나요? 위치 도움말 펼치기
+                    </summary>
+                    <p className="mt-1.5 leading-relaxed">
+                      IM 작업실 하단 바에서 제안서를 생성·발행한 뒤 [PPTX 받기]로 파일을 열어 수익률 분석 장과 임대차 표(무보증 0원 표기 포함)를 살펴봅니다.
+                    </p>
+                  </details>
+                  <input
+                    type="text"
+                    aria-label="2단계 확인 질문 답변"
+                    value={zeroHintObs.ansCre02}
+                    onChange={(e) =>
+                      setZeroHintObs((prev) => ({ ...prev, ansCre02: e.target.value }))
+                    }
+                    placeholder="질문: 가격과 두 수익률의 차이, 보증금 0원 표기가 설명하기 편하게 적혀 있었나요?"
+                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900"
+                  />
+                </div>
+
+                {/* Step 3: CRE-03 & Newsletter */}
+                <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="px-2.5 py-0.5 rounded-md bg-[#18335F] text-white text-xs font-extrabold">
+                      3단계 · 원하는 손님만 승인 · 소식지 순서
+                    </span>
+                    <a
+                      href="/broker/w/inbox?qa=1"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs font-extrabold text-emerald-700 hover:underline"
+                    >
+                      고객 소통함 열기 ↗
+                    </a>
+                  </div>
+                  <p className="text-sm font-bold text-slate-900 leading-relaxed">
+                    🎯 목표: 문의하신 손님 중 <strong>원하는 한 분만 승인(또는 개별 잠금)</strong>해 보시고, 부동산뉴스 소식지에 <strong>추천 매물 순서를 정해</strong> 발행해 보세요.
+                  </p>
+                  <details
+                    className="rounded-lg bg-slate-50 border border-dashed border-slate-300 px-3 py-2 text-xs sm:text-sm text-slate-700"
+                    onToggle={(e) => {
+                      if ((e.currentTarget as HTMLDetailsElement).open) {
+                        setZeroHintObs((prev) => ({
+                          ...prev,
+                          hintsUsed: { ...prev.hintsUsed, "3단계(승인·소식지)": true },
+                        }));
+                      }
+                    }}
+                  >
+                    <summary className="cursor-pointer font-bold text-slate-800">
+                      💡 막히셨나요? 위치 도움말 펼치기
+                    </summary>
+                    <p className="mt-1.5 leading-relaxed">
+                      공개 딜카드 하단에서 문의를 남기면 [고객 소통]에 접수됩니다. 승인한 손님만 제안서가 열리며, [부동산뉴스]에서는 체크한 매물 순서와 제목 그대로 수신본이 만들어집니다.
+                    </p>
+                  </details>
+                  <input
+                    type="text"
+                    aria-label="3단계 확인 질문 답변"
+                    value={zeroHintObs.ansCre03}
+                    onChange={(e) =>
+                      setZeroHintObs((prev) => ({ ...prev, ansCre03: e.target.value }))
+                    }
+                    placeholder="관찰 메모: 승인·잠금 흐름이나 소식지 매물 순서에서 헷갈린 점이 있었나요?"
+                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900"
+                  />
+                </div>
+
+                {/* Step 4: STEP-05 6 Designs & Real Phone Keyboard */}
+                <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="px-2.5 py-0.5 rounded-md bg-[#18335F] text-white text-xs font-extrabold">
+                      4단계 · 6종 편집 디자인 & 실제 휴대폰 자판
+                    </span>
+                    <span className="text-xs font-extrabold text-amber-800 bg-amber-100 px-2 py-0.5 rounded">
+                      실물 스마트폰 권장
+                    </span>
+                  </div>
+                  <p className="text-sm font-bold text-slate-900 leading-relaxed">
+                    🎯 목표: 필지가 여러 개인 매물에서 <strong>6가지 제안서 편집 디자인</strong>을 비교해 보시고, <strong>실제 스마트폰 자판이 올라온 채로</strong> 문의·저장을 눌러 보세요.
+                  </p>
+                  <details
+                    className="rounded-lg bg-slate-50 border border-dashed border-slate-300 px-3 py-2 text-xs sm:text-sm text-slate-700"
+                    onToggle={(e) => {
+                      if ((e.currentTarget as HTMLDetailsElement).open) {
+                        setZeroHintObs((prev) => ({
+                          ...prev,
+                          hintsUsed: { ...prev.hintsUsed, "4단계(6종디자인·휴대폰)": true },
+                        }));
+                      }
+                    }}
+                  >
+                    <summary className="cursor-pointer font-bold text-slate-800">
+                      💡 막히셨나요? 위치 도움말 펼치기
+                    </summary>
+                    <p className="mt-1.5 leading-relaxed">
+                      IM 편집 스튜디오에서 기본형·스위스 모던·헤리티지·모노그래프·다크 프레스티지·1장 요약형을 전환해 표·지적도 잘림을 보고, 카카오톡 인앱 브라우저에서 자판 열림 상태를 확인합니다.
+                    </p>
+                  </details>
+                  <input
+                    type="text"
+                    aria-label="4단계 확인 질문 답변"
+                    value={zeroHintObs.ansStep5}
+                    onChange={(e) =>
+                      setZeroHintObs((prev) => ({ ...prev, ansStep5: e.target.value }))
+                    }
+                    placeholder="관찰 메모: 확인하신 스마트폰 기종과 자판·디자인 체감을 적어 주세요"
+                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <span className="text-xs sm:text-sm text-slate-600">
+                  💡 적어 두신 답변과 도움말 열람 여부는 브라우저에 자동 저장되며 최종 리포트 복사 시 함께 포함됩니다.
+                </span>
+                <button
+                  type="button"
+                  data-testid="copy-cognitive-4step-notes-btn"
+                  onClick={() =>
+                    handleCopy(
+                      generateScorecardMarkdown(),
+                      "통합 베타 체감·관찰 기록",
+                      "cognitive-4step-copy"
+                    )
+                  }
+                  className="min-h-[42px] px-4 py-2 rounded-xl bg-[#18335F] hover:bg-slate-800 text-white text-sm font-extrabold cursor-pointer transition"
+                >
+                  📋 4단계 체감·관찰 기록 한 번에 복사하기
+                </button>
+              </div>
+            </section>
+
             {/* v6.0 Role-Based Entry Hub */}
             <section
               data-testid="testguide-role-entry-hub"

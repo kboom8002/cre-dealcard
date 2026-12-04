@@ -1,0 +1,1315 @@
+<!doctype html>
+<html lang="ko" data-fs="2" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>크리딜 내 매물로 바로 써보는 실전 체험 안내서 (대표공인중개사님용)</title>
+<meta name="description" content="복잡한 설명서를 읽지 않고도 내 매물로 카톡 요약 카드, 6가지 디자인의 9장 제안서, 손님별 열람 승인과 부동산뉴스 소식지까지 직접 경험해 보시는 큰 글씨 안내서">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@600;700;900&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root {
+  --bg: #F5F1E8;
+  --surface: #FFFDF8;
+  --surface-2: #EFE9DC;
+  --surface-3: #E5DEC9;
+  --ink: #1A1916;
+  --ink-2: #37332D;
+  --muted: #625C52;
+  --line: #D8CEBA;
+  --brand: #18335F;
+  --brand-2: #234B8E;
+  --brand-soft: #E6ECF7;
+  --on-brand: #FFFFFF;
+  --accent: #8A580A;
+  --accent-soft: #F9EED2;
+  --gold: #C5932C;
+  --ok: #126E39;
+  --ok-bg: #E4F4E8;
+  --warn: #9E2A22;
+  --warn-bg: #FDECE9;
+  --shadow-1: 0 1px 3px rgba(45,32,10,.06), 0 4px 12px rgba(45,32,10,.05);
+  --shadow-2: 0 4px 18px rgba(45,32,10,.10);
+  --r: 20px;
+  --fs: 19.5px;
+  --maxw: 780px;
+  --head: 68px;
+  --side: 286px;
+  --sans: "Pretendard Variable", Pretendard, "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", system-ui, sans-serif;
+  --serif: "Noto Serif KR", "Batang", "바탕", Georgia, serif;
+}
+:root[data-theme="dark"] {
+  --bg: #12151C;
+  --surface: #1A1F29;
+  --surface-2: #232936;
+  --surface-3: #2D3546;
+  --ink: #F2EFE8;
+  --ink-2: #D8D3C8;
+  --muted: #A6A093;
+  --line: #363E4F;
+  --brand: #9AB8F5;
+  --brand-2: #B4CBFA;
+  --brand-soft: #1E2B45;
+  --on-brand: #0E1626;
+  --accent: #F2C36B;
+  --accent-soft: #3A2E16;
+  --gold: #E3B655;
+  --ok: #7AD696;
+  --ok-bg: #143220;
+  --warn: #FFA299;
+  --warn-bg: #3C1B19;
+  --shadow-1: 0 2px 8px rgba(0,0,0,.35);
+  --shadow-2: 0 8px 26px rgba(0,0,0,.45);
+}
+html[data-fs="1"] { --fs: 17.5px; }
+html[data-fs="2"] { --fs: 19.5px; }
+html[data-fs="3"] { --fs: 22.5px; }
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: calc(var(--head) + 20px); -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: var(--fs);
+  line-height: 1.86;
+  letter-spacing: -0.01em;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; border-radius: 8px; }
+
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  min-height: var(--head);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 18px;
+  background: var(--surface);
+  border-bottom: 1.5px solid var(--line);
+  box-shadow: var(--shadow-1);
+}
+.brand { display: flex; align-items: center; gap: 11px; text-decoration: none; color: var(--ink); }
+.mark {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: #18335F;
+  color: #F6D27A;
+  display: grid;
+  place-items: center;
+  font-weight: 900;
+  font-size: 15px;
+  flex-shrink: 0;
+}
+.brand-txt b { display: block; font-family: var(--serif); font-size: 17.5px; line-height: 1.25; }
+.brand-txt small { display: block; font-size: 13.5px; color: var(--accent); font-weight: 750; }
+
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.seg {
+  display: inline-flex;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+.seg button {
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font-weight: 800;
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 15px;
+}
+.seg button[aria-pressed="true"] { background: var(--brand); color: var(--on-brand); }
+.ibtn {
+  min-height: 44px;
+  padding: 0 15px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 750;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+}
+.ibtn[aria-pressed="true"] { background: var(--brand); color: var(--on-brand); border-color: var(--brand); }
+.launch-btn { background: #18335F; color: #F6D27A; border-color: #18335F; font-weight: 850; }
+:root[data-theme="dark"] .launch-btn { background: var(--brand); color: var(--on-brand); border-color: var(--brand); }
+.menu-btn { display: none; }
+
+.layout {
+  display: grid;
+  grid-template-columns: var(--side) minmax(0, 1fr);
+  min-height: calc(100vh - var(--head));
+}
+.side {
+  position: sticky;
+  top: var(--head);
+  height: calc(100vh - var(--head));
+  overflow-y: auto;
+  padding: 20px 16px 32px;
+  background: var(--surface);
+  border-right: 1.5px solid var(--line);
+}
+.meter {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px 15px;
+  margin-bottom: 18px;
+}
+.meter-top { display: flex; justify-content: space-between; font-weight: 850; font-size: 15px; margin-bottom: 8px; }
+.meter-bar { height: 10px; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
+.meter-bar i { display: block; height: 100%; width: 0%; background: var(--ok); transition: width .25s ease; }
+.meter-sub { font-size: 13.5px; color: var(--muted); margin-top: 7px; font-weight: 650; }
+
+.side-h { font-size: 13.5px; font-weight: 850; color: var(--muted); margin: 12px 6px 8px; }
+.toc { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.toc a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  text-decoration: none;
+  color: var(--ink-2);
+  font-size: 15px;
+  font-weight: 750;
+  border: 1px solid transparent;
+}
+.toc a:hover { background: var(--surface-2); }
+.toc a.active { background: var(--brand-soft); color: var(--brand); border-color: color-mix(in srgb, var(--brand) 30%, transparent); font-weight: 850; }
+.toc a.done .no { background: var(--ok); color: #FFF; }
+.toc .no {
+  min-width: 34px;
+  height: 27px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--surface-3);
+  display: inline-grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 850;
+  flex-shrink: 0;
+}
+.toc a.active .no { background: var(--brand); color: var(--on-brand); }
+
+main { padding: 28px 24px 130px; }
+.wrap { max-width: var(--maxw); margin: 0 auto; }
+
+.hero {
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  border-radius: 22px;
+  padding: 30px 30px 26px;
+  margin-bottom: 24px;
+  box-shadow: var(--shadow-1);
+}
+.hero-kicker {
+  display: inline-block;
+  padding: 4px 13px;
+  border-radius: 99px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 14.5px;
+  font-weight: 850;
+}
+.hero h1 {
+  font-family: var(--serif);
+  font-size: clamp(24px, 3vw, 33px);
+  line-height: 1.38;
+  margin: 12px 0 12px;
+}
+.hero p { margin: 0 0 18px; color: var(--ink-2); }
+.safe-row { display: grid; gap: 10px; margin-bottom: 18px; }
+.safe-item {
+  background: var(--surface-2);
+  border-radius: 14px;
+  padding: 13px 16px;
+  font-size: .94em;
+  line-height: 1.74;
+}
+.safe-item b { color: var(--brand); display: block; margin-bottom: 2px; }
+
+.split-tip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--brand-soft);
+  border-radius: 13px;
+  padding: 13px 16px;
+  font-size: .93em;
+}
+.split-tip a { font-weight: 850; color: var(--brand); text-decoration: underline; }
+
+.ui {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 7px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  border: 1px solid color-mix(in srgb, var(--brand) 25%, transparent);
+  font-weight: 800;
+  font-size: .91em;
+}
+
+.chapter { padding-top: 22px; margin-bottom: 42px; }
+.ch-head { border-top: 3px double var(--line); padding-top: 24px; margin-bottom: 18px; }
+.ch-badge {
+  display: inline-block;
+  padding: 4px 13px;
+  border-radius: 99px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 800;
+  font-size: 15px;
+}
+.ch-head h2 {
+  font-family: var(--serif);
+  font-size: clamp(23px, 2.8vw, 30px);
+  line-height: 1.42;
+  margin: 11px 0 9px;
+}
+.ch-lead { margin: 0; padding-left: 16px; border-left: 4px solid var(--gold); color: var(--ink-2); }
+
+.card {
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  border-radius: var(--r);
+  padding: 26px 28px;
+  margin-bottom: 22px;
+  box-shadow: var(--shadow-1);
+}
+.card.done-card {
+  border-color: var(--ok);
+  border-width: 2px;
+  background: color-mix(in srgb, var(--ok-bg) 30%, var(--surface));
+}
+
+.todo-item {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 15px 16px;
+  border-radius: 14px;
+  border: 1.5px solid var(--line);
+  background: var(--surface-2);
+  margin-bottom: 11px;
+  cursor: pointer;
+}
+.todo-item.on { background: var(--ok-bg); border-color: var(--ok); }
+.todo-item input[type="checkbox"] {
+  width: 25px;
+  height: 25px;
+  margin-top: 4px;
+  accent-color: #126E39;
+  flex-shrink: 0;
+}
+
+.step-badge-row { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+.big-num {
+  min-width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background: var(--brand);
+  color: var(--on-brand);
+  display: grid;
+  place-items: center;
+  font-weight: 900;
+  font-size: 20px;
+  flex-shrink: 0;
+}
+.done-card .big-num { background: var(--ok); }
+.step-kicker { display: block; font-size: 14.5px; font-weight: 800; color: var(--accent); }
+.step-h3 { margin: 2px 0 0; font-size: 1.16em; font-weight: 850; line-height: 1.4; }
+
+/* 무힌트 목표 상자 */
+.goal-box {
+  background: var(--brand-soft);
+  border-left: 5px solid var(--brand);
+  border-radius: 14px;
+  padding: 16px 18px;
+  margin-bottom: 14px;
+}
+.goal-box b { display: block; color: var(--brand); margin-bottom: 4px; font-size: .96em; }
+.goal-box p { margin: 0; line-height: 1.76; }
+
+/* 막혔을 때만 펼쳐 보는 점진적 힌트 상자 */
+details.hint-fold {
+  background: var(--surface-2);
+  border: 1.5px dashed var(--line);
+  border-radius: 14px;
+  padding: 13px 17px;
+  margin-bottom: 15px;
+}
+details.hint-fold summary {
+  cursor: pointer;
+  font-weight: 850;
+  color: var(--brand-2);
+  font-size: .94em;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+details.hint-fold .hint-steps {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.num-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  counter-reset: st;
+  display: grid;
+  gap: 9px;
+}
+.num-steps li {
+  counter-increment: st;
+  position: relative;
+  padding: 11px 15px 11px 48px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  line-height: 1.74;
+  font-size: .94em;
+}
+.num-steps li::before {
+  content: counter(st);
+  position: absolute;
+  left: 12px;
+  top: 13px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--brand);
+  color: var(--on-brand);
+  display: grid;
+  place-items: center;
+  font-weight: 850;
+  font-size: 14px;
+}
+
+.result-tip {
+  background: var(--ok-bg);
+  border-left: 5px solid var(--ok);
+  border-radius: 12px;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  font-size: .93em;
+}
+
+/* 직후 체감 질문 줄 */
+.quick-ask {
+  background: var(--surface-2);
+  border-radius: 13px;
+  padding: 13px 15px;
+  margin-bottom: 14px;
+  border: 1px solid var(--line);
+}
+.quick-ask label { display: block; font-weight: 850; font-size: .92em; margin-bottom: 7px; color: var(--ink); }
+.quick-ask input {
+  width: 100%;
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 13px;
+  font-size: .92em;
+}
+
+.say-box {
+  background: var(--accent-soft);
+  border: 1.5px solid color-mix(in srgb, var(--gold) 45%, var(--line));
+  border-radius: 15px;
+  padding: 15px 17px;
+  margin-bottom: 14px;
+}
+.say-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+.say-head strong { font-size: .94em; color: var(--accent); }
+.copy-say-btn {
+  min-height: 42px;
+  padding: 0 15px;
+  border-radius: 10px;
+  border: 0;
+  background: var(--brand);
+  color: var(--on-brand);
+  font-weight: 850;
+  font-size: 15px;
+}
+.say-text {
+  margin: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 12px 15px;
+  font-size: .93em;
+  line-height: 1.74;
+}
+
+.done-step-btn {
+  width: 100%;
+  min-height: 56px;
+  border-radius: 14px;
+  border: 2px solid var(--ok);
+  background: var(--surface);
+  color: var(--ok);
+  font-weight: 900;
+  font-size: 1em;
+  margin-top: 6px;
+}
+.done-step-btn.on { background: var(--ok); color: #FFFFFF; }
+
+.choice-stack { display: grid; gap: 10px; margin: 10px 0 20px; }
+.choice-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; margin: 10px 0 20px; }
+.c-btn {
+  min-height: 52px;
+  padding: 11px 15px;
+  border-radius: 13px;
+  border: 2px solid var(--line);
+  background: var(--surface-2);
+  font-weight: 800;
+  font-size: .93em;
+  text-align: left;
+}
+.c-btn.on { background: var(--brand); color: var(--on-brand); border-color: var(--brand); }
+
+.field { margin-bottom: 16px; }
+.field label { display: block; font-weight: 850; font-size: .94em; margin-bottom: 6px; color: var(--ink-2); }
+.field input, .field textarea {
+  width: 100%;
+  background: var(--surface-2);
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 15px;
+  font-size: .95em;
+  line-height: 1.65;
+}
+.field textarea { min-height: 88px; resize: vertical; }
+
+.pptx-help {
+  background: var(--brand-soft);
+  border-left: 5px solid var(--brand-2);
+  border-radius: 0 14px 14px 0;
+  padding: 16px 20px;
+  margin: 20px 0;
+  font-size: .93em;
+}
+.big-cta-btn {
+  width: 100%;
+  min-height: 60px;
+  border-radius: 15px;
+  border: 0;
+  background: #18335F;
+  color: #F6D27A;
+  font-size: 1.05em;
+  font-weight: 900;
+  margin-bottom: 14px;
+}
+.sub-btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
+.how-send-box { background: var(--accent-soft); border-radius: 14px; padding: 15px 18px; margin-bottom: 18px; font-size: .92em; }
+.how-send-box ol { margin: 6px 0 0; padding-left: 22px; }
+.paper-preview {
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  border-radius: 16px;
+  padding: 20px 22px;
+  white-space: pre-wrap;
+  font-size: .91em;
+  line-height: 1.8;
+}
+
+.focus-bar { display: none; }
+body.focus-mode .hero { display: none; }
+body.focus-mode .chapter { display: none; }
+body.focus-mode .chapter.cur-ch { display: block; }
+body.focus-mode .unit-card { display: none; }
+body.focus-mode .unit-card.cur-step { display: block; }
+body.focus-mode .focus-bar {
+  display: flex;
+  position: fixed;
+  left: var(--side);
+  right: 0;
+  bottom: 0;
+  z-index: 45;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 12px 18px;
+  background: var(--surface);
+  border-top: 1.5px solid var(--line);
+  box-shadow: 0 -6px 20px rgba(0,0,0,.08);
+}
+.focus-bar button {
+  min-height: 52px;
+  min-width: 136px;
+  padding: 0 18px;
+  border-radius: 13px;
+  border: 1.5px solid var(--line);
+  background: var(--surface-2);
+  font-weight: 850;
+}
+.focus-bar .next-btn { background: var(--brand); color: var(--on-brand); border-color: var(--brand); }
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 30px;
+  transform: translate(-50%, 16px);
+  background: #1A1916;
+  color: #FFFDF8;
+  padding: 13px 24px;
+  border-radius: 999px;
+  font-weight: 850;
+  font-size: 15.5px;
+  opacity: 0;
+  pointer-events: none;
+  transition: all .22s ease;
+  z-index: 100;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.scrim { display: none; }
+
+@media (max-width: 1020px) {
+  .layout { grid-template-columns: 1fr; }
+  .side {
+    position: fixed;
+    left: 0;
+    top: var(--head);
+    bottom: 0;
+    width: min(310px, 86vw);
+    z-index: 48;
+    transform: translateX(-104%);
+    transition: transform .25s ease;
+    box-shadow: var(--shadow-2);
+  }
+  body.nav-open .side { transform: translateX(0); }
+  body.nav-open .scrim { display: block; position: fixed; inset: var(--head) 0 0 0; background: rgba(0,0,0,.35); z-index: 47; }
+  .menu-btn { display: inline-flex; }
+  body.focus-mode .focus-bar { left: 0; }
+}
+@media (max-width: 640px) {
+  main { padding: 18px 14px 120px; }
+  .hero, .card { padding: 22px 18px; }
+}
+@media print {
+  .top, .side, .focus-bar, .big-cta-btn, .sub-btn-row, .split-tip { display: none !important; }
+  .layout { display: block; }
+  body, .card, .paper-preview { background: #FFF !important; color: #000 !important; box-shadow: none !important; }
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div style="display:flex;align-items:center;gap:10px;">
+    <button type="button" class="ibtn menu-btn" id="menuBtn">☰ 차례</button>
+    <a class="brand" href="#top">
+      <span class="mark">실전</span>
+      <span class="brand-txt">
+        <b>내 매물로 바로 써보는 실전 체험 안내서</b>
+        <small>대표공인중개사님 전용 · 무힌트 자율 체험 + 접기식 도움말</small>
+      </span>
+    </a>
+  </div>
+
+  <div class="tools">
+    <a class="ibtn launch-btn" href="https://www.credeal.net/broker" target="_blank" rel="noopener noreferrer">🚀 크리딜 열기 ↗</a>
+    <a class="ibtn" href="https://www.credeal.net/testguide" target="_blank" rel="noopener noreferrer">🧭 웹 안내 허브</a>
+    <button type="button" class="ibtn" id="focusBtn" aria-pressed="false">📖 한 단계씩 크게 보기</button>
+    <div class="seg" role="group" aria-label="글자 크기 조절">
+      <button type="button" data-fs-btn="1" aria-pressed="false">보통</button>
+      <button type="button" data-fs-btn="2" aria-pressed="true">크게</button>
+      <button type="button" data-fs-btn="3" aria-pressed="false">특대</button>
+    </div>
+    <button type="button" class="ibtn" id="themeBtn" aria-pressed="false">🌙 어두운 화면</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="side" id="sideNav" aria-label="안내서 차례">
+    <div class="meter">
+      <div class="meter-top"><span>나의 진행률</span><span id="meterPct">0%</span></div>
+      <div class="meter-bar"><i id="meterFill"></i></div>
+      <div class="meter-sub" id="meterSub">4단계 중 0단계 완료</div>
+    </div>
+
+    <div class="side-h">실전 흐름 따라가기</div>
+    <ul class="toc" id="tocList">
+      <li><a href="#ch0" class="active" data-toc="ch0"><span class="no">준비</span><span>시작 전 내 명함 확인 (1분)</span></a></li>
+      <li><a href="#ch1" id="tocM1" data-toc="ch1"><span class="no">1</span><span>제목 다듬고 내 카톡에 보내기</span></a></li>
+      <li><a href="#ch2" id="tocM2" data-toc="ch2"><span class="no">2</span><span>9장 제안서 · 두 수익률과 6종 디자인</span></a></li>
+      <li><a href="#ch3" id="tocM3" data-toc="ch3"><span class="no">3</span><span>원하는 손님만 승인 · 소식지 발송</span></a></li>
+      <li><a href="#ch4" id="tocM4" data-toc="ch4"><span class="no">4</span><span>내 휴대폰 자판에서 눌러보기</span></a></li>
+      <li><a href="#ch5" data-toc="ch5"><span class="no">마무리</span><span>완료 확인서 카톡 전송 (1분)</span></a></li>
+    </ul>
+  </aside>
+
+  <div class="scrim" id="scrim"></div>
+
+  <main id="top">
+    <div class="wrap">
+
+      <section class="hero">
+        <span class="hero-kicker">설명서를 외우지 않아도 손에 익는 실전 체험</span>
+        <h1>평소 수첩에 적어두신 매물 메모 그대로,<br>먼저 설명 없이 편하게 눌러 보세요</h1>
+        <p>좋은 도구는 긴 사용 설명서가 없어도 어디를 누를지 한눈에 보여야 합니다. 대표님께서 보유하신 실제 매물로 <strong>먼저 도움말을 펼치지 않고 목표만 보고 진행해 보시고</strong>, 혹시 10초 이상 망설여지는 곳이 있을 때만 아래 도움말 상자를 열어 봐 주십시오. 대표님이 잠시 멈칫하셨던 그 지점이 저희가 가장 먼저 고쳐야 할 곳입니다.</p>
+
+        <div class="safe-row">
+          <div class="safe-item"><b>안심 1 · 다시 보내기 전까지는 손님 화면이 절대 바뀌지 않습니다</b>작업실에서 제목이나 금액을 고쳐 보셔도 대표님이 직접 [보내기/승인]을 누르시기 전까지는 손님께 열린 화면에 섞이지 않습니다.</div>
+          <div class="safe-item"><b>안심 2 · 상세 번지 자동 보호 &amp; 공인중개사법 5가지 명함 자동 인쇄</b>첫 카톡 요약 카드에서는 번지가 자동으로 가려지고, 모든 자료 하단에는 상호·대표자·등록번호·소재지·연락처가 빠짐없이 찍힙니다.</div>
+          <div class="safe-item"><b>안심 3 · 허락하신 손님 한 분께만 열리고 언제든 잠글 수 있습니다</b>문의하신 여러 손님 중 승인해 드린 분께만 제안서가 열리며, 특정 손님 링크를 잠가도 다른 손님의 열람은 그대로 유지됩니다.</div>
+        </div>
+
+        <div class="split-tip">
+          <span>💡 <strong>시작하기:</strong> 컴퓨터에서는 왼쪽에 이 안내서를, 오른쪽에 크리딜 창을 나란히 띄워 두시면 가장 편합니다.</span>
+          <a href="https://www.credeal.net/broker" target="_blank" rel="noopener noreferrer">크리딜 작업공간 새 창 열기 ↗</a>
+        </div>
+      </section>
+
+      <!-- 준비 장 -->
+      <section class="chapter cur-ch" id="ch0">
+        <header class="ch-head">
+          <span class="ch-badge">시작 전 준비 · 딱 1분만 확인해 주세요</span>
+          <h2>내 사무소 명함 정보와 실제 매물 메모를 준비합니다</h2>
+          <p class="ch-lead">제안서 표지와 마지막 장에 대표님 성함과 중개사무소 정보가 자동으로 인쇄되므로, 시작 전에 한 번만 확인해 주시면 됩니다.</p>
+        </header>
+
+        <article class="card unit-card">
+          <label class="todo-item" data-prep="p1">
+            <input type="checkbox">
+            <div>
+              <strong>1. 내 사무소 법정 표시사항 5가지 확인하기</strong><br>
+              <span style="color:var(--ink-2);font-size:.93em;">크리딜 오른쪽 위 <strong>내 프로필</strong>에서 상호, 대표자 성함, 등록번호, 사무소 주소, 전화번호가 맞는지 확인합니다.</span>
+            </div>
+          </label>
+
+          <label class="todo-item" data-prep="p2">
+            <input type="checkbox">
+            <div>
+              <strong>2. 지금 매각을 진행 중인 내 매물 1~2건 준비하기</strong><br>
+              <span style="color:var(--ink-2);font-size:.93em;">매물 주소(필지가 여러 개여도 좋습니다), 희망 매매가, 층별 보증금·월세 메모, 건물 사진이 있으면 충분합니다.</span>
+            </div>
+          </label>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:18px;">
+            <div class="field" style="margin:0;">
+              <label for="brokerName">참여하시는 대표님(실장님) 성함</label>
+              <input id="brokerName" type="text" placeholder="예: 홍길동 대표공인중개사" data-meta="brokerName">
+            </div>
+            <div class="field" style="margin:0;">
+              <label for="officeName">중개사무소 상호</label>
+              <input id="officeName" type="text" placeholder="예: 대성빌딩공인중개사사무소" data-meta="officeName">
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- 1단계 -->
+      <section class="chapter" id="ch1">
+        <header class="ch-head">
+          <span class="ch-badge">첫째 단계 · 요약 카드 만들고 제목만 다듬어 보기</span>
+          <h2>수첩 메모로 카드를 만든 뒤, 제목만 한 번 바꾸어 내 카톡에 보내봅니다</h2>
+          <p class="ch-lead">손님께 바로 가는 것이 아니라 대표님의 카카오톡 ‘나와의 채팅’에서 먼저 확인하시는 단계입니다.</p>
+        </header>
+
+        <article class="card unit-card" id="card-m1">
+          <div class="step-badge-row">
+            <div class="big-num">1</div>
+            <div>
+              <span class="step-kicker">스스로 먼저 해보기</span>
+              <h3 class="step-h3">요약 카드를 발행한 뒤, 제목만 다른 표현으로 고쳐 손님 화면과 비교하기</h3>
+            </div>
+          </div>
+
+          <div class="goal-box">
+            <b>🎯 오늘 해보실 목표 (먼저 도움말을 열지 않고 진행해 보세요)</b>
+            <p>내 매물로 요약 카드(딜카드)를 만들어 ‘나와의 채팅’에 한 번 보내신 뒤, 다시 작업실로 돌아와 <strong>매물 제목만 다른 문구로 바꾸어 고객에게 다시 보낼 준비</strong>를 해 보세요.</p>
+          </div>
+
+          <details class="hint-fold" data-hint-track="h1">
+            <summary>
+              <span>💡 혹시 어디를 눌러야 할지 망설여지셨나요? (눌러서 단계별 위치 도움말 펼치기)</span>
+              <span>▾</span>
+            </summary>
+            <div class="hint-steps">
+              <ol class="num-steps">
+                <li>상단 <span class="ui">📄 딜카드</span> 메뉴 → 왼쪽 <span class="ui">＋ 새 딜카드 만들기</span>를 누르고 매물 메모를 넣어 카드를 만듭니다.</li>
+                <li>오른쪽 미리보기 위쪽의 <span class="ui">받는 화면</span>에서 상세 번지가 가려졌는지 본 뒤, 오른쪽 아래 <span class="ui">카톡으로 보내기</span> → <span class="ui">링크 복사</span>로 내 카톡 ‘나와의 채팅’에 붙여 넣습니다.</li>
+                <li>가운데 편집창의 <strong>제목 칸만 다른 문구로 고친 직후</strong> 아래 장점 3줄이 그대로 남아 있는지 보고, 오른쪽 미리보기 상단 안내줄을 확인한 뒤 다시 보내기를 마칩니다.</li>
+              </ol>
+            </div>
+          </details>
+
+          <div class="result-tip">
+            <strong>✅ 눈으로 확인하실 포인트:</strong> 제목만 고쳤을 때 내가 적어 둔 <strong>세 줄의 장점이 글자나 순서 변경 없이 그대로 유지</strong>되어야 하며, 다시 보내기를 누르기 전까지는 손님 화면에 이전 제목이 안전하게 유지됩니다.
+          </div>
+
+          <div class="quick-ask">
+            <label for="ansM1">✍️ 짧은 확인 질문: 제목만 고치고 아직 다시 보내기 직전일 때, 손님 화면에는 어느 제목이 보이던가요?</label>
+            <input id="ansM1" type="text" placeholder="보신 그대로 편하게 적어 주세요 (예: 다시 보내기 전이라 이전 제목이 보였습니다)" data-meta="ansM1">
+          </div>
+
+          <button type="button" class="done-step-btn" data-mission="m1">⬜ 첫째 단계 해봤습니다 (눌러서 완료 표시)</button>
+        </article>
+      </section>
+
+      <!-- 2단계 -->
+      <section class="chapter" id="ch2">
+        <header class="ch-head">
+          <span class="ch-badge">둘째 단계 · 9장 제안서와 6가지 편집 디자인 살펴보기</span>
+          <h2>승인한 제안서 파일을 직접 열어 가격과 두 가지 수익률, 표·지도 마감을 봅니다</h2>
+          <p class="ch-lead">회의 자리에 그대로 가져갈 수 있는 수준인지 대표님의 눈높이로 냉정하게 살펴봐 주십시오.</p>
+        </header>
+
+        <article class="card unit-card" id="card-m2">
+          <div class="step-badge-row">
+            <div class="big-num">2</div>
+            <div>
+              <span class="step-kicker">스스로 먼저 해보기</span>
+              <h3 class="step-h3">파워포인트 제안서를 내려받아 가격·두 가지 수익률과 6종 디자인 확인하기</h3>
+            </div>
+          </div>
+
+          <div class="goal-box">
+            <b>🎯 오늘 해보실 목표 (먼저 도움말을 열지 않고 진행해 보세요)</b>
+            <p>같은 매물의 상세 제안서(IM)를 만들어 <strong>마음에 드는 편집 디자인을 고르고 파일을 내려받은 뒤</strong>, 실제 파워포인트로 열어 <strong>매매가와 두 가지 수익률의 차이, 연속지적도 경계선, 보증금 표기</strong>가 손님께 설명하기 편한지 확인해 보세요.</p>
+          </div>
+
+          <details class="hint-fold" data-hint-track="h2">
+            <summary>
+              <span>💡 혹시 어디를 눌러야 할지 망설여지셨나요? (눌러서 단계별 위치 도움말 펼치기)</span>
+              <span>▾</span>
+            </summary>
+            <div class="hint-steps">
+              <ol class="num-steps">
+                <li>상단 <span class="ui">📊 IM</span> 메뉴에서 매물 주소·희망 매매가·층별 임대 내역을 확인하고 제안서를 생성·발행합니다.</li>
+                <li>오른쪽 미리보기 또는 <span class="ui">발표자료 꾸미기</span>에서 새로 추가된 <strong>6가지 편집 디자인</strong>(기본형, 스위스 모던, 헤리티지, 모노그래프, 다크 프레스티지, 인쇄용 고대비 등)을 눌러 비교해 봅니다.</li>
+                <li><span class="ui">PPTX 받기</span>로 내려받은 파일을 열어 매매가, <strong>연간 총임대료 대비 비율</strong>과 <strong>비용을 뺀 순영업소득 기준 환원율</strong>이 명확히 적혀 있는지, 필지가 여러 개이거나 주소가 길 때도 표와 지적도가 잘리지 않는지 봅니다.</li>
+              </ol>
+            </div>
+          </details>
+
+          <div class="result-tip">
+            <strong>✅ 눈으로 확인하실 포인트:</strong> 무보증(보증금 0원) 호실은 빈칸이나 ‘미확인’이 아닌 <strong>‘0원’</strong>으로 정직하게 적히고, 작업실에서 초안 가격을 시험 삼아 고쳐 보더라도 다시 발행하기 전에는 손님용 파일에 섞이지 않습니다.
+          </div>
+
+          <div class="quick-ask">
+            <label for="ansM2">✍️ 짧은 확인 질문: 내려받으신 파일의 가격·두 가지 수익률 표시나 6종 디자인 중 가장 좋았거나 아쉬웠던 점은 무엇인가요?</label>
+            <input id="ansM2" type="text" placeholder="예: 임대료 비율과 순수익 비율이 나란히 있어 손님께 설명하기 좋았습니다" data-meta="ansM2">
+          </div>
+
+          <button type="button" class="done-step-btn" data-mission="m2">⬜ 둘째 단계 해봤습니다 (눌러서 완료 표시)</button>
+        </article>
+      </section>
+
+      <!-- 3단계 -->
+      <section class="chapter" id="ch3">
+        <header class="ch-head">
+          <span class="ch-badge">셋째 단계 · 손님별 열람 승인과 단골 소식지 보내기</span>
+          <h2>원하는 손님께만 제안서를 열어 드리고, 단골 고객용 소식지도 발행해 봅니다</h2>
+          <p class="ch-lead">손님께 어떤 인사말과 함께 보내면 좋을지 고민하실 필요 없도록 정중한 인사말 네 가지를 함께 준비했습니다.</p>
+        </header>
+
+        <article class="card unit-card" id="card-m3">
+          <div class="step-badge-row">
+            <div class="big-num">3</div>
+            <div>
+              <span class="step-kicker">스스로 먼저 해보기</span>
+              <h3 class="step-h3">문의 손님 열람 승인·잠금 해보기 &amp; 추천 매물 순서 정해 소식지 만들기</h3>
+            </div>
+          </div>
+
+          <div class="goal-box">
+            <b>🎯 오늘 해보실 목표 (먼저 도움말을 열지 않고 진행해 보세요)</b>
+            <p>① 요약 카드에서 문의를 남겨 <strong>고객 소통함에서 승인·링크 잠금</strong>을 다뤄 보시고, ② <strong>부동산뉴스 소식지에 내 추천 매물 두 건을 원하는 순서로 골라</strong> 발행해 보세요.</p>
+          </div>
+
+          <details class="hint-fold" data-hint-track="h3">
+            <summary>
+              <span>💡 혹시 어디를 눌러야 할지 망설여지셨나요? (눌러서 단계별 위치 도움말 펼치기)</span>
+              <span>▾</span>
+            </summary>
+            <div class="hint-steps">
+              <ol class="num-steps">
+                <li>요약 카드 링크 하단의 문의 단추로 시험 문의를 남긴 뒤, 상단 <span class="ui">💬 고객 소통</span>에서 해당 손님만 <strong>승인</strong>해 제안서 링크가 열리는지 확인합니다. (특정 손님 링크만 잠가도 다른 승인 손님의 링크는 그대로 열립니다.)</li>
+                <li>상단 <span class="ui">📰 부동산뉴스</span>에서 이번 주 인사말 한 줄과 소개할 내 매물 1~2건을 순서대로 체크한 뒤 발행해 소식지 매물 순서와 도착 화면을 확인합니다.</li>
+              </ol>
+            </div>
+          </details>
+
+          <div class="say-box">
+            <div class="say-head">
+              <strong>💬 매수 문의 손님께 처음 요약 카드를 보낼 때 쓰는 인사말</strong>
+              <button type="button" class="copy-say-btn" data-copy-id="say1">인사말 복사하기</button>
+            </div>
+            <p class="say-text" id="say1">안녕하세요, 찾으시던 조건에 잘 맞는 알짜 매물이 접수되어 요약 카드로 먼저 안내해 드립니다. 주소 보안상 동네 위치와 핵심 조건만 먼저 담았으며, 살펴보시고 말씀 주시면 건축물대장과 층별 임대 내역이 정리된 상세 제안서를 바로 열어 드리겠습니다.</p>
+          </div>
+
+          <div class="say-box">
+            <div class="say-head">
+              <strong>💬 격식 있게 모시는 단골 건물주·대표님께 소식지를 보낼 때 쓰는 인사말</strong>
+              <button type="button" class="copy-say-btn" data-copy-id="say3a">격식형 복사하기</button>
+            </div>
+            <p class="say-text" id="say3a">평안하신지요. 최근 금리 흐름과 중소형 빌딩 실거래 동향을 한눈에 보실 수 있도록 이달의 부동산 브리핑 소식지를 정리해 보내드립니다. 아래쪽에는 저희 사무소에서 엄선한 비공개 추천 매물 요약도 함께 실었으니 가볍게 살펴보시고 궁금하신 점 있으시면 언제든 연락 주십시오.</p>
+          </div>
+
+          <div class="say-box">
+            <div class="say-head">
+              <strong>💬 편하게 지내는 단골 사장님께 소식지를 보낼 때 쓰는 인사말</strong>
+              <button type="button" class="copy-say-btn" data-copy-id="say3b">단골형 복사하기</button>
+            </div>
+            <p class="say-text" id="say3b">그동안 잘 지내셨지요? 요즘 빌딩 시장 분위기와 알아두시면 좋은 세무·금리 소식을 보기 쉽게 정리해 카톡으로 보내드립니다. 소식지 아래쪽에 조건 괜찮은 매물도 함께 넣어 두었으니 시간 나실 때 편하게 읽어보시고 언제 차 한잔하시러 들러 주세요.</p>
+          </div>
+
+          <button type="button" class="done-step-btn" data-mission="m3">⬜ 셋째 단계 해봤습니다 (눌러서 완료 표시)</button>
+        </article>
+      </section>
+
+      <!-- 4단계 -->
+      <section class="chapter" id="ch4">
+        <header class="ch-head">
+          <span class="ch-badge">넷째 단계 · 실제 내 휴대폰에서 1분 마감 확인</span>
+          <h2>손에 쥐신 스마트폰 카카오톡에서 자판이 올라온 채로 한 번 눌러 봅니다</h2>
+          <p class="ch-lead">현장 이동 중에 휴대폰으로 급히 고치거나 손님이 카톡 안에서 문의를 남기실 때 불편함이 없는지 확인하는 마지막 단계입니다.</p>
+        </header>
+
+        <article class="card unit-card" id="card-m4">
+          <div class="step-badge-row">
+            <div class="big-num">4</div>
+            <div>
+              <span class="step-kicker">실제 스마트폰 체감 확인</span>
+              <h3 class="step-h3">휴대폰 자판이 올라온 상태에서 문의·저장이 가려지지 않는지 확인하기</h3>
+            </div>
+          </div>
+
+          <div class="goal-box">
+            <b>🎯 오늘 해보실 목표</b>
+            <p>대표님의 스마트폰 카카오톡 ‘나와의 채팅’에 보낸 링크를 눌러 열어 보시고, <strong>글자를 입력하느라 아래쪽 자판이 올라온 상태에서도 [문의 남기기]나 [저장] 단추가 가려지지 않고 잘 눌리는지</strong> 확인해 주세요.</p>
+          </div>
+
+          <div class="result-tip">
+            <strong>✅ 눈으로 확인하실 포인트:</strong> 휴대폰 상단 <span class="ui">가+ 글자 크기</span>를 크게 키워도 글씨가 겹치지 않고, 임대 내역표를 옆으로 밀어 볼 때 왼쪽 [층] 칸이 제자리에 고정되어 몇 층 월세인지 한눈에 보입니다.
+          </div>
+
+          <button type="button" class="done-step-btn" data-mission="m4">⬜ 넷째 단계(휴대폰 확인)까지 해봤습니다</button>
+        </article>
+      </section>
+
+      <!-- 마무리 장 -->
+      <section class="chapter" id="ch5">
+        <header class="ch-head">
+          <span class="ch-badge">마무리 · 1분 완료 확인 및 현장 의견</span>
+          <h2>써보시며 느낀 점을 단추로 골라 카카오톡으로 보내주세요</h2>
+          <p class="ch-lead">긴 설문을 적으실 필요 없이 보기 단추만 누르시고 맨 아래 남색 단추를 누르면 완료 확인서가 자동으로 복사됩니다.</p>
+        </header>
+
+        <article class="card unit-card">
+          <div style="font-weight:900;margin-bottom:8px;">질문 1. 오늘 진행해 보실 때 단계별 도움말 없이도 화면을 찾기 쉬우셨나요? (하나만 선택)</div>
+          <div class="choice-stack">
+            <button type="button" class="c-btn" data-q1="도움말을 거의 열지 않고 스스로 바로 찾았습니다">🟢 도움말을 열지 않고도 누를 곳이 한눈에 보였습니다</button>
+            <button type="button" class="c-btn" data-q1="한두 군데 멈칫하여 접기식 도움말을 참고했습니다">🟡 한두 군데 잠시 망설여져 도움말을 펼쳐 보았습니다</button>
+            <button type="button" class="c-btn" data-q1="단추 위치나 용어가 헷갈려 옆의 도움이 필요했습니다">🟠 어디를 눌러야 할지 헷갈려 설명이 더 필요했습니다</button>
+          </div>
+
+          <div style="font-weight:900;margin-bottom:8px;">질문 2. 쓰시면서 좋았던 점이나 손봤으면 하는 점을 해당하는 대로 모두 눌러 주세요 (여러 개 선택 가능)</div>
+          <div class="choice-grid">
+            <button type="button" class="c-btn" data-q2="손님께 바로 보내도 될 만큼 깔끔함">👍 손님께 바로 보내도 될 만큼 자료가 깔끔함</button>
+            <button type="button" class="c-btn" data-q2="보내기 전 초안과 고객 화면 구분이 안심됨">🛡️ 보내기 전 초안과 손님 화면이 구분되어 안심됨</button>
+            <button type="button" class="c-btn" data-q2="6가지 제안서 디자인 선택폭이 좋음">🎨 6가지 제안서 디자인 중 고를 수 있어 좋음</button>
+            <button type="button" class="c-btn" data-q2="수익률·면적 숫자를 조금 더 손보고 싶음">🔢 수익률이나 면적 표시 방식을 조금 다듬고 싶음</button>
+            <button type="button" class="c-btn" data-q2="문장이 내 평소 중개 말투와 조금 다름">✏️ 설명 문구가 내 평소 말투와 조금 달랐음</button>
+            <button type="button" class="c-btn" data-q2="휴대폰 화면이나 글씨 배치를 손보면 좋겠음">📱 휴대폰 화면이나 단추 배치를 더 키우면 좋겠음</button>
+          </div>
+
+          <div class="field">
+            <label for="confuseMemo">질문 3. 화면에서 가장 망설여졌던 단추 이름이나 어색했던 문구가 있었다면 적어 주세요 (선택 사항)</label>
+            <textarea id="confuseMemo" placeholder="예: 다시 보내기 단추 이름이 처음엔 눈에 잘 안 들어왔습니다 / 소식지 매물 고르는 순서는 아주 편했습니다" data-meta="confuseMemo"></textarea>
+          </div>
+
+          <div class="pptx-help">
+            <strong>💡 대표님께 드리는 가장 소중한 부탁 말씀</strong><br>
+            내려받으신 <strong>파워포인트(PPTX) 파일을 직접 열어 글씨 크기나 표, 문구를 고쳐서 쓰신 파일</strong>이 있다면, 번거롭게 글로 설명하실 필요 없이 <strong>그 고치신 파일을 담당자 카카오톡 대화방에 그대로 올려주십시오!</strong> 대표님께서 손보신 모양 그대로 자동으로 나오게 반영해 드리겠습니다.
+          </div>
+
+          <button type="button" class="big-cta-btn" id="copyCertBtn">📋 완료 확인서 한 번에 복사하기</button>
+
+          <div class="how-send-box">
+            <strong>복사한 완료 확인서를 담당자에게 보내시는 방법</strong>
+            <ol>
+              <li>위 남색 <strong>[완료 확인서 한 번에 복사하기]</strong> 단추를 한 번 누릅니다.</li>
+              <li>카카오톡에서 크리딜 담당자 대화방을 열고 <strong>붙여넣기(Ctrl + V)</strong> 후 전송하시면 완료됩니다!</li>
+            </ol>
+          </div>
+
+          <div class="sub-btn-row">
+            <button type="button" class="ibtn" id="saveFileBtn">💾 완료 확인서 파일(.txt)로 저장</button>
+            <button type="button" class="ibtn" onclick="window.print()">🖨️ 종이로 인쇄하기</button>
+            <button type="button" class="ibtn" id="resetBtn" style="margin-left:auto;color:var(--warn);">🔄 체크 기록 초기화</button>
+          </div>
+
+          <div class="paper-preview" id="certPaper"></div>
+        </article>
+      </section>
+
+    </div>
+  </main>
+</div>
+
+<div class="focus-bar" id="focusBar">
+  <button type="button" id="prevBtn">← 이전 단계</button>
+  <div id="focusPos" style="font-weight:850;font-size:16px;">1 / 6</div>
+  <button type="button" class="next-btn" id="nextBtn">다음 단계 →</button>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite">복사되었습니다!</div>
+
+<script>
+(function() {
+  var STORAGE_KEY = 'credeal_v3_doc3_brokers_unified';
+
+  var DEFAULT_STATE = {
+    meta: { brokerName: '', officeName: '', ansM1: '', ansM2: '', confuseMemo: '' },
+    prep: { p1: false, p2: false },
+    missions: { m1: false, m2: false, m3: false, m4: false },
+    hintsOpened: { h1: false, h2: false, h3: false },
+    q1: '',
+    q2: [],
+    fs: '2',
+    theme: 'light',
+    focusIdx: 0
+  };
+
+  var state = loadState();
+
+  function loadState() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return JSON.parse(JSON.stringify(DEFAULT_STATE));
+      var parsed = JSON.parse(raw);
+      return {
+        meta: Object.assign({}, DEFAULT_STATE.meta, parsed.meta || {}),
+        prep: Object.assign({}, DEFAULT_STATE.prep, parsed.prep || {}),
+        missions: Object.assign({}, DEFAULT_STATE.missions, parsed.missions || {}),
+        hintsOpened: Object.assign({}, DEFAULT_STATE.hintsOpened, parsed.hintsOpened || {}),
+        q1: parsed.q1 || '',
+        q2: Array.isArray(parsed.q2) ? parsed.q2 : [],
+        fs: parsed.fs || '2',
+        theme: parsed.theme || 'light',
+        focusIdx: parsed.focusIdx || 0
+      };
+    } catch (e) {
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+  }
+
+  function saveState() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    syncUI();
+  }
+
+  function toast(msg) {
+    var el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function() { el.classList.remove('show'); }, 2500);
+  }
+
+  function copyText(txt, msg) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(function() { toast(msg); }).catch(function() { fbCopy(txt, msg); });
+    } else { fbCopy(txt, msg); }
+  }
+
+  function fbCopy(txt, msg) {
+    var ta = document.createElement('textarea');
+    ta.value = txt;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); toast(msg); } catch (e) {}
+    document.body.removeChild(ta);
+  }
+
+  function buildCert() {
+    var keys = ['m1', 'm2', 'm3', 'm4'];
+    var cnt = keys.filter(function(k) { return !!state.missions[k]; }).length;
+    var openedList = [];
+    if (state.hintsOpened.h1) openedList.push('1단계(요약카드·제목수정)');
+    if (state.hintsOpened.h2) openedList.push('2단계(제안서·6종디자인)');
+    if (state.hintsOpened.h3) openedList.push('3단계(문의승인·소식지)');
+
+    var lines = [];
+    lines.push('[크리딜 대표공인중개사 실전 체험 — 완료 확인 및 현장 의견]');
+    lines.push('• 참여 대표님: ' + (state.meta.brokerName || '(성함 미기재)') + (state.meta.officeName ? ' (' + state.meta.officeName + ')' : ''));
+    lines.push('• 진행 현황: 4단계 중 ' + cnt + '단계 완료');
+    lines.push('  - 1단계 (요약 카드 발행 및 제목만 다듬기): ' + (state.missions.m1 ? '완료' : '진행 전'));
+    lines.push('  - 2단계 (9장 제안서 · 두 수익률 및 6종 디자인 확인): ' + (state.missions.m2 ? '완료' : '진행 전'));
+    lines.push('  - 3단계 (문의 손님 개별 승인 및 부동산뉴스 발행): ' + (state.missions.m3 ? '완료' : '진행 전'));
+    lines.push('  - 4단계 (실제 스마트폰 자판 열림 상태 확인): ' + (state.missions.m4 ? '완료' : '진행 전'));
+    lines.push('• 무힌트 자율 진행 체감: ' + (state.q1 || '(미선택)'));
+    lines.push('• 펼쳐 본 위치 도움말: ' + (openedList.length ? openedList.join(', ') : '도움말 펼침 없이 스스로 완료'));
+    if (state.meta.ansM1 && state.meta.ansM1.trim()) {
+      lines.push('• [1단계 답변] 다시 보내기 전 손님 화면 제목 인식: ' + state.meta.ansM1.trim());
+    }
+    if (state.meta.ansM2 && state.meta.ansM2.trim()) {
+      lines.push('• [2단계 답변] 가격·두 수익률 및 디자인 소감: ' + state.meta.ansM2.trim());
+    }
+    lines.push('• 좋았던 점 / 개선 희망 사항: ' + (state.q2.length ? state.q2.join(', ') : '(미선택)'));
+    if (state.meta.confuseMemo && state.meta.confuseMemo.trim()) {
+      lines.push('• 망설였던 문구 / 추가 의견: ' + state.meta.confuseMemo.trim());
+    }
+    return lines.join('\n');
+  }
+
+  function syncUI() {
+    document.querySelectorAll('[data-prep]').forEach(function(lbl) {
+      var k = lbl.getAttribute('data-prep');
+      var cb = lbl.querySelector('input');
+      cb.checked = !!state.prep[k];
+      lbl.classList.toggle('on', !!state.prep[k]);
+    });
+
+    var stepNames = { m1: '첫째 단계', m2: '둘째 단계', m3: '셋째 단계', m4: '넷째 단계(휴대폰 확인)' };
+    var cnt = 0;
+    ['m1', 'm2', 'm3', 'm4'].forEach(function(m, idx) {
+      var done = !!state.missions[m];
+      if (done) cnt++;
+      var card = document.getElementById('card-' + m);
+      var btn = document.querySelector('[data-mission="' + m + '"]');
+      var tocLink = document.getElementById('tocM' + (idx + 1));
+      if (card) card.classList.toggle('done-card', done);
+      if (tocLink) tocLink.classList.toggle('done', done);
+      if (btn) {
+        btn.classList.toggle('on', done);
+        btn.textContent = done ? '✅ ' + stepNames[m] + ' 완료되었습니다!' : '⬜ ' + stepNames[m] + ' 해봤습니다 (눌러서 완료 표시)';
+      }
+    });
+
+    var pct = Math.round((cnt / 4) * 100);
+    document.getElementById('meterPct').textContent = pct + '%';
+    document.getElementById('meterFill').style.width = pct + '%';
+    document.getElementById('meterSub').textContent = cnt === 4 ? '🎉 4단계를 모두 마치셨습니다!' : '4단계 중 ' + cnt + '단계 완료';
+
+    document.querySelectorAll('[data-q1]').forEach(function(b) {
+      b.classList.toggle('on', b.getAttribute('data-q1') === state.q1);
+    });
+    document.querySelectorAll('[data-q2]').forEach(function(b) {
+      b.classList.toggle('on', state.q2.indexOf(b.getAttribute('data-q2')) >= 0);
+    });
+
+    document.getElementById('certPaper').textContent = buildCert();
+  }
+
+  function setActiveToc(id) {
+    document.querySelectorAll('[data-toc]').forEach(function(a) {
+      a.classList.toggle('active', a.getAttribute('data-toc') === id);
+    });
+  }
+
+  function getUnits() {
+    return Array.prototype.slice.call(document.querySelectorAll('.unit-card'));
+  }
+
+  function applyFocus() {
+    var units = getUnits();
+    if (!units.length) return;
+    if (state.focusIdx < 0) state.focusIdx = 0;
+    if (state.focusIdx >= units.length) state.focusIdx = units.length - 1;
+    document.querySelectorAll('.chapter').forEach(function(c) { c.classList.remove('cur-ch'); });
+    units.forEach(function(u) { u.classList.remove('cur-step'); });
+    var cur = units[state.focusIdx];
+    cur.classList.add('cur-step');
+    var ch = cur.closest('.chapter');
+    if (ch) {
+      ch.classList.add('cur-ch');
+      setActiveToc(ch.id);
+    }
+    var titles = ['시작 전 명함 점검', '1단계 · 요약 카드 & 제목 다듬기', '2단계 · 9장 제안서 & 6종 디자인', '3단계 · 손님 승인 & 소식지', '4단계 · 내 휴대폰 자판 확인', '마무리 · 완료 확인서 전송'];
+    document.getElementById('focusPos').textContent = titles[state.focusIdx] || ((state.focusIdx + 1) + ' / ' + units.length);
+    document.getElementById('prevBtn').disabled = state.focusIdx === 0;
+    document.getElementById('nextBtn').textContent = state.focusIdx === units.length - 1 ? '전체 보기 종료' : '다음 단계 →';
+  }
+
+  document.documentElement.setAttribute('data-fs', state.fs || '2');
+  document.documentElement.setAttribute('data-theme', state.theme || 'light');
+  document.querySelectorAll('[data-fs-btn]').forEach(function(b) {
+    b.setAttribute('aria-pressed', b.getAttribute('data-fs-btn') === state.fs ? 'true' : 'false');
+  });
+  document.getElementById('themeBtn').setAttribute('aria-pressed', state.theme === 'dark' ? 'true' : 'false');
+
+  document.querySelectorAll('[data-hint-track]').forEach(function(det) {
+    det.addEventListener('toggle', function() {
+      if (det.open) {
+        var hk = det.getAttribute('data-hint-track');
+        state.hintsOpened[hk] = true;
+        saveState();
+      }
+    });
+  });
+
+  document.querySelectorAll('[data-prep]').forEach(function(lbl) {
+    var k = lbl.getAttribute('data-prep');
+    var cb = lbl.querySelector('input');
+    cb.addEventListener('change', function() {
+      state.prep[k] = cb.checked;
+      saveState();
+    });
+  });
+
+  document.querySelectorAll('[data-meta]').forEach(function(el) {
+    var k = el.getAttribute('data-meta');
+    el.value = state.meta[k] || '';
+    el.addEventListener('input', function() {
+      state.meta[k] = el.value;
+      saveState();
+    });
+  });
+
+  document.body.addEventListener('click', function(e) {
+    var mb = e.target.closest('[data-mission]');
+    if (mb) {
+      var m = mb.getAttribute('data-mission');
+      state.missions[m] = !state.missions[m];
+      saveState();
+      if (state.missions[m]) toast('단계 완료가 기록되었습니다!');
+      return;
+    }
+    var cb = e.target.closest('[data-copy-id]');
+    if (cb) {
+      var target = document.getElementById(cb.getAttribute('data-copy-id'));
+      copyText(target.textContent, '인사말이 복사되었습니다! 손님 카카오톡 대화방에 붙여 넣어 보세요.');
+      return;
+    }
+    var q1b = e.target.closest('[data-q1]');
+    if (q1b) {
+      var v1 = q1b.getAttribute('data-q1');
+      state.q1 = state.q1 === v1 ? '' : v1;
+      saveState();
+      return;
+    }
+    var q2b = e.target.closest('[data-q2]');
+    if (q2b) {
+      var v2 = q2b.getAttribute('data-q2');
+      var idx = state.q2.indexOf(v2);
+      if (idx >= 0) state.q2.splice(idx, 1); else state.q2.push(v2);
+      saveState();
+      return;
+    }
+    var fsb = e.target.closest('[data-fs-btn]');
+    if (fsb) {
+      state.fs = fsb.getAttribute('data-fs-btn');
+      document.documentElement.setAttribute('data-fs', state.fs);
+      document.querySelectorAll('[data-fs-btn]').forEach(function(b) {
+        b.setAttribute('aria-pressed', b === fsb ? 'true' : 'false');
+      });
+      saveState();
+      return;
+    }
+  });
+
+  document.getElementById('themeBtn').addEventListener('click', function() {
+    state.theme = state.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', state.theme);
+    this.setAttribute('aria-pressed', state.theme === 'dark' ? 'true' : 'false');
+    this.textContent = state.theme === 'dark' ? '☀️ 밝은 화면' : '🌙 어두운 화면';
+    saveState();
+  });
+
+  document.getElementById('focusBtn').addEventListener('click', function() {
+    var on = !document.body.classList.contains('focus-mode');
+    document.body.classList.toggle('focus-mode', on);
+    this.setAttribute('aria-pressed', on ? 'true' : 'false');
+    this.textContent = on ? '📄 전체 한눈에 보기' : '📖 한 단계씩 크게 보기';
+    if (on) applyFocus();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  document.getElementById('prevBtn').addEventListener('click', function() {
+    state.focusIdx--;
+    saveState();
+    applyFocus();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  document.getElementById('nextBtn').addEventListener('click', function() {
+    var units = getUnits();
+    if (state.focusIdx >= units.length - 1) {
+      document.body.classList.remove('focus-mode');
+      document.getElementById('focusBtn').setAttribute('aria-pressed', 'false');
+      document.getElementById('focusBtn').textContent = '📖 한 단계씩 크게 보기';
+      setActiveToc('ch5');
+      document.getElementById('ch5').scrollIntoView({ behavior: 'smooth' });
+      return;
+    }
+    state.focusIdx++;
+    saveState();
+    applyFocus();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  document.getElementById('menuBtn').addEventListener('click', function() {
+    document.body.classList.toggle('nav-open');
+  });
+  document.getElementById('scrim').addEventListener('click', function() {
+    document.body.classList.remove('nav-open');
+  });
+  document.querySelectorAll('[data-toc]').forEach(function(a) {
+    a.addEventListener('click', function() {
+      document.body.classList.remove('nav-open');
+      setActiveToc(a.getAttribute('data-toc'));
+    });
+  });
+
+  document.getElementById('copyCertBtn').addEventListener('click', function() {
+    copyText(buildCert(), '완료 확인서가 복사되었습니다! 카카오톡 담당자 대화방에 붙여 넣어 보내주세요.');
+  });
+
+  document.getElementById('saveFileBtn').addEventListener('click', function() {
+    var blob = new Blob(['\uFEFF' + buildCert()], { type: 'text/plain;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = '크리딜_실전체험_완료확인서_' + (state.meta.brokerName || '대표공인중개사') + '.txt';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function() { URL.revokeObjectURL(url); }, 2000);
+    toast('파일(.txt)로 저장되었습니다.');
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', function() {
+    if (!confirm('기록하신 체크 표시와 답변을 모두 처음 상태로 되돌릴까요?')) return;
+    state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+    saveState();
+    document.querySelectorAll('[data-meta]').forEach(function(el) { el.value = ''; });
+    toast('초기화되었습니다.');
+  });
+
+  syncUI();
+})();
+</script>
+</body>
+</html>

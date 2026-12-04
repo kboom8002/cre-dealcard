@@ -87,6 +87,52 @@ export async function GET(
 
   const kind = slug[0];
 
+  // 0. Standalone Cognitive-Science HTML Beta Kits (/api/public/testguide-assets/kits/[planner|broker])
+  if (kind === 'kits') {
+    const kitId = decodeURIComponent(slug[1] || '').trim().toLowerCase();
+    const kitMap: Record<
+      string,
+      { relPaths: string[]; downloadName: string }
+    > = {
+      planner: {
+        relPaths: [
+          'docs/01-stage1-planner-qa-kit-v2.html',
+          'credeal/ssot/qa-kits/01-stage1-planner-qa-kit-v2.html',
+        ],
+        downloadName: '크리딜_출시전_통합품질점검_안내서_기획자용.html',
+      },
+      broker: {
+        relPaths: [
+          'docs/03-stage2-general-brokers-mission-kit-v2.html',
+          'credeal/ssot/qa-kits/03-stage2-general-brokers-mission-kit-v2.html',
+        ],
+        downloadName: '크리딜_실전체험_안내서_대표공인중개사용.html',
+      },
+    };
+    const matchedKit = kitMap[kitId];
+    if (!matchedKit) {
+      return NextResponse.json({ error: 'Kit not found' }, { status: 404 });
+    }
+    const absKitPath = matchedKit.relPaths
+      .map((rel) => path.join(process.cwd(), rel))
+      .find((abs) => fs.existsSync(abs));
+    if (!absKitPath) {
+      return NextResponse.json({ error: 'Kit file missing' }, { status: 404 });
+    }
+    const htmlContent = fs.readFileSync(absKitPath, 'utf8');
+    const isDownload = req.nextUrl.searchParams.get('download') === '1';
+    const kitHeaders: Record<string, string> = {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Robots-Tag': 'noindex, nofollow',
+    };
+    if (isDownload) {
+      kitHeaders['Content-Disposition'] =
+        `attachment; filename="credeal-${kitId}-guide.html"; filename*=UTF-8''${encodeURIComponent(matchedKit.downloadName)}`;
+    }
+    return new NextResponse(htmlContent, { status: 200, headers: kitHeaders });
+  }
+
   // 1. CSV Rent Roll download (/api/public/testguide-assets/csv/[filename])
   if (kind === 'csv') {
     const filename = decodeURIComponent(slug[1] || '');
