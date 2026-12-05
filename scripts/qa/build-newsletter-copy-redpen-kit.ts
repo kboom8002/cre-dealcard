@@ -159,8 +159,8 @@ async function main() {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>크리딜 부동산 뉴스 카피 상용화 빨간펜 검수 보드 (대표공인중개사·검수자용)</title>
-<meta name="description" content="6대 실전·경계 시나리오의 8대 뉴스레터 구성 요소 카피 전문을 대표공인중개사 눈높이에서 신호등 판정·빨간펜 교정·A/B 투표로 평가하여 공진화 루프 v2.2에 직결하는 검수 보드">
+<title>크리딜 부동산 뉴스 카피 상용화 빨간펜 검수 보드 v2.3 (대표공인중개사·검수자용)</title>
+<meta name="description" content="마스터 로드맵(WP-M1~M7)·Playbook v0.5·Repo Kit T01~T18 반영 6대 실전·경계 시나리오의 8대 뉴스레터 구성 요소 카피 전문을 대표공인중개사 눈높이에서 평가하는 검수 보드">
 <style>
 :root {
   --bg: #F5F1E8;
@@ -601,8 +601,8 @@ button { cursor: pointer; }
   <div class="brand-wrap">
     <div class="mark">CRE</div>
     <div>
-      <div class="brand-title">부동산 뉴스 카피 상용화 빨간펜 검수 보드</div>
-      <div class="brand-sub">6대 실전·경계 시나리오 × 전 구성 요소 · Co-Evolution Loop v2.2 직결</div>
+      <div class="brand-title">부동산 뉴스 카피 상용화 빨간펜 검수 보드 v2.3</div>
+      <div class="brand-sub">마스터 로드맵 WP-M1~M7 · Playbook v0.5 · R1-NL-COPY-01~10 반영</div>
     </div>
   </div>
   <div class="tools">

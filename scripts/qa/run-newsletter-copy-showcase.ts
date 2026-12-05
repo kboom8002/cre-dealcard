@@ -195,7 +195,7 @@ async function main() {
     schemaVersion: 1,
     kind: 'weekly',
     format: 'simple',
-    headline: humanizeBuyerCopy('역세권 알짜 상가빌딩 실수요 문의와 임대차·대출 점검 포인트'),
+    headline: humanizeBuyerCopy('역세권 우량 상가빌딩 실수요 문의와 임대차·대출 점검 포인트'),
     briefing: humanizeBuyerCopy(standardMonthly.briefing),
     market_temp: '선별 매수',
     unitIssues: baseIssues.slice(0, 3).map((u) => ({

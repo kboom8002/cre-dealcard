@@ -13,16 +13,23 @@
 import { adaptBuildingToMagazineDeal } from '@/domain/magazine/deal-adapter';
 import { composeStoryToDealBridge } from '@/domain/magazine/deal-bridge-composer';
 import {
+  applyReaderGlossary,
   buildMobileLead60CharHook,
   glossStandardReaderCopy,
 } from '@/domain/magazine/editorial-copy-contract';
 import {
+  measureMobileSubjectFit,
   renderMagazineEmail,
   renderMagazineKakaoText,
 } from '@/domain/magazine/email-template';
 import { humanizeBuyerCopy } from '@/domain/magazine/issue-clustering';
+import { buildMonthlyDashboard } from '@/domain/magazine/monthly-dashboard';
 import { buildDefaultMonthlyGraphicPair } from '@/domain/magazine/monthly-stats-hydration';
+import { buildSegmentTailoredPromptAndReply } from '@/domain/magazine/personalized-insert';
+import { resolveToneDecision } from '@/domain/magazine/tone-signal-engine';
+import { formatReaderMarketStatusLabel } from '@/domain/magazine/types';
 import type { NewsletterByodSlotKey } from '@/lib/magazine/edition-save';
+import { buildNewsletterKakaoGreeting } from '@/lib/magazine/kakao-greeting';
 import { P_SCORE_CONFIG_SHA256 } from './p-score-ssot';
 import type { QaFlywheelActivityEvent } from './redpen-flywheel-analyzer';
 
@@ -133,32 +140,32 @@ export function buildNewsletterCopyReviewPacks(): {
 } {
   const rawFiveIssues = [
     {
-      channelLabel: '부동산·빌딩 (한국경제)',
+      channelLabel: '[C1 시세·거래] 부동산·빌딩 (한국경제)',
       title: '강남·성수 역세권 근생 빌딩 실수요 거래량 완만한 회복',
       brief:
-        '강남·성수 50억~100억대 근생 빌딩을 중심으로 사옥 겸용 실수요 문의가 전월 대비 늘어났습니다. 매수 검토 시 기존 임차인의 잔여 만기와 임대료 현실화 여지를 함께 확인하시면 유리합니다.',
+        '강남·성수 50억~100억대 근생 빌딩을 중심으로 사옥 겸용 실수요 문의가 전달보다 늘어났습니다. 매수 검토 시 기존 임차인의 잔여 만기와 임대료 현실화 여지를 함께 확인하시면 유리합니다.',
     },
     {
-      channelLabel: '경제·금리 (매일경제)',
-      title: '한은 기준금리 동결 속 시중은행 담보대출 우대금리 차별화',
+      channelLabel: '[C2 금리·대출 · 필수] 경제·금리 (매일경제)',
+      title: '한은 기준금리 3.25% 동결 속 담보대출 우대금리 차별화',
       brief: glossStandardReaderCopy(
         '한국은행 기준금리 동결 이후 은행권 우량 담보대출 금리가 차주 신용과 LTV에 따라 분화되고 있습니다. 잔금 전 은행별 DSCR 심사 기준과 이자 부담을 미리 비교해 현금흐름 여유를 확보해야 합니다.',
       ),
     },
     {
-      channelLabel: '상권·트렌드 (서울경제)',
-      title: '피부과·약국 등 메디컬 업종 역세권 코너 장기 임차 선호',
+      channelLabel: '[C3 공실·상권 · 반대신호(V-53)] 상권·트렌드 (서울경제)',
+      title: '이면 노후 상가 공실 장기화 주의 vs 역세권 메디컬 임차 집중',
       brief:
-        '경기를 덜 타는 병의원·약국 업종이 역세권 코너 건물 1~3층으로 꾸준히 유입되고 있습니다. 승강기 유무와 1층 출입구 가시성을 갖추면 공실 위험을 낮추고 안정적인 월세를 유지하기 좋습니다.',
+        '병의원·약국 업종이 역세권 코너 건물 1~3층에 집중되는 반면, 유동인구가 적은 이면 상가는 임대료 정체와 공실 부담(임대 가능 면적 기준)이 남아 있습니다. 승강기 유무와 1층 가시성, 실제 월세 수납 내역을 반드시 확인하세요.',
     },
     {
-      channelLabel: '절세·상속 (조선비즈)',
-      title: '상업용 꼬마빌딩 증여·상속 감정평가 기준 사전 점검 필수',
+      channelLabel: '[C8 세제·승계] 절세·상속 (조선비즈)',
+      title: '상업용 꼬마빌딩 증여·상속 사후 감정평가 기준 사전 점검 필수',
       brief:
-        '고가 수익형 부동산 승계 시 감정평가 기준에 따라 예상 세액 차이가 크게 벌어집니다. 계약 전 개인·법인 명의 유불리와 과거 대수선 공사비 영수증 증빙을 미리 챙기시는 것이 안전합니다.',
+        '2026년 6월 대법원 판례 이후 시가·기준시가 차이가 큰 수익형 빌딩(차이 5억원 이상 또는 10% 이상)은 과세관청 사후 감정평가 대상이 될 수 있습니다. 계약 전 개인·법인 명의 유불리와 과거 대수선 공사비 증빙을 미리 챙기시는 것이 안전합니다.',
     },
     {
-      channelLabel: '문화·공간 (헤럴드경제)',
+      channelLabel: '[쉬어가기] 문화·공간 (헤럴드경제)',
       title: '준공 30년 노후 근생 외관 리모델링으로 우량 사옥 임차 유치',
       brief: glossStandardReaderCopy(
         '신축 공사비 부담이 이어지면서 골조가 튼튼한 노후 건물의 외벽·출입구 수선이 실속형 대안으로 부상했습니다. CapEx 투입 대비 예상 임대료 상승 폭을 보수적으로 따져보시기 바랍니다.',
@@ -182,7 +189,7 @@ export function buildNewsletterCopyReviewPacks(): {
       },
     },
     imDoc: null,
-    editionContext: { toneStance: 'neutral', marketTemp: '선별 매수', formatMode: 'standard' },
+    editionContext: { toneStance: 'neutral', marketTemp: '선별 거래', formatMode: 'standard' },
   });
 
   const dealMedical = adaptBuildingToMagazineDeal({
@@ -200,7 +207,7 @@ export function buildNewsletterCopyReviewPacks(): {
       },
     },
     imDoc: null,
-    editionContext: { toneStance: 'neutral', marketTemp: '선별 매수', formatMode: 'standard' },
+    editionContext: { toneStance: 'neutral', marketTemp: '선별 거래', formatMode: 'standard' },
   });
 
   const stdBriefing = glossStandardReaderCopy(
@@ -210,6 +217,10 @@ export function buildNewsletterCopyReviewPacks(): {
       '• 추격 매수보다 주변 실거래 단가와 기존 임차인 만기 일정을 대조해 선별 접근하시기 바랍니다.',
     ].join('\n'),
   );
+
+  const readerLabelPositive = formatReaderMarketStatusLabel('적극 매수'); // '거래 활발'
+  const readerLabelNeutral = formatReaderMarketStatusLabel('선별 매수'); // '선별 거래'
+  const readerLabelNegative = formatReaderMarketStatusLabel('관망'); // '보합·관망'
 
   const stdEmail = renderMagazineEmail({
     brokerName: '김도윤 대표중개사',
@@ -221,9 +232,11 @@ export function buildNewsletterCopyReviewPacks(): {
     subscriberName: '이현우',
     edition: {
       cadence: 'weekly',
-      title: '12월 1주 강남·성수 중소형 빌딩 선별 매수세와 대출 조건 점검',
+      issueSerialNumber: 12,
+      showMarketTempBadge: true,
+      title: '12월 1주 강남·성수 중소형 빌딩 선별 거래와 대출 조건 점검',
       headline: stdBriefing,
-      marketTemp: '선별 매수',
+      marketTemp: readerLabelNeutral,
       date: '2026-12-05',
       url: 'https://credeal.kr/magazine/hanseong-cre/2026-12-05',
       deals: [
@@ -239,6 +252,8 @@ export function buildNewsletterCopyReviewPacks(): {
     isAd: true,
   });
 
+  const stdSubjectFit = measureMobileSubjectFit('[자문 제12호] 강남·성수 빌딩 선별 거래 점검');
+
   const stdKakao = renderMagazineKakaoText({
     brokerName: '김도윤 대표중개사',
     officeName: '한성빌딩부동산중개법인',
@@ -249,9 +264,9 @@ export function buildNewsletterCopyReviewPacks(): {
     subscriberName: '이현우',
     edition: {
       cadence: 'weekly',
-      title: '12월 1주 강남·성수 중소형 빌딩 선별 매수세와 대출 조건 점검',
+      title: '[자문 제12호] 12월 1주 강남·성수 중소형 빌딩 선별 거래와 대출 조건 점검',
       headline: stdBriefing,
-      marketTemp: '선별 매수',
+      marketTemp: readerLabelNeutral,
       date: '2026-12-05',
       url: 'https://credeal.kr/magazine/hanseong-cre/2026-12-05',
     },
@@ -259,39 +274,56 @@ export function buildNewsletterCopyReviewPacks(): {
     isAd: true,
   });
 
-  // ── PACK-01: 주간 표준호 (8대 요소 전체) ──
+  const vipKakaoQuickShare = buildNewsletterKakaoGreeting({
+    headline: '[자문 제12호] 강남·성수 역세권 근생 선별 거래 흐름과 사후 감정평가 점검',
+    briefingBody: stdBriefing,
+    publicUrl: 'https://credeal.kr/m/hanseong-261205',
+    brokerName: '김도윤 대표중개사',
+    brokerOffice: '한성빌딩부동산중개법인',
+    brokerPhone: '02-555-2026',
+    cadence: 'weekly',
+    honorificPreset: 'ceo',
+    recipientName: '이현우',
+  });
+
+  const purposePrompts = {
+    rental: buildSegmentTailoredPromptAndReply({ tier: 'tier1_individual_30_100', purpose: 'rental_income' }),
+    selfUse: buildSegmentTailoredPromptAndReply({ tier: 'tier2_corp_100_500', purpose: 'self_use' }),
+  };
+
+  // ── PACK-01: 주간 표준호 (8대 요소 전체 · WP-M1~M7 기준 반영) ──
   const pack01: CopyReviewScenarioPack = {
     packId: 'PACK-01',
-    titleKo: '팩 1 · 주간 표준호 (4050 매수 대기자 · 선별 매수)',
-    subtitleKo: '가장 많이 발송되는 주간 기본형 — 8대 구성 요소 전문 검수',
+    titleKo: '팩 1 · 주간 표준호 (4050 매수 대기자 · 선별 거래 · [자문 제12호])',
+    subtitleKo: '가장 많이 발송되는 주간 기본형 — 중립 시장 라벨 · C1~C8 · 반대 신호 보존 · VIP 카톡팩 포함 검수',
     targetAudienceKo: '강남·성수 50~100억대 첫 빌딩·사옥 검토 매수자 (40~50대)',
     cadenceLabelKo: '주간 정기호 (weekly · standard)',
-    stanceAndVoiceKo: '중립(선별 매수) · 차분한 자산관리 자문(calm_advisor)',
-    focusCheckKo: '전문용어 첫 등장 한글 병기가 자연스러운지, 5대 이슈 카드 2번째 문장이 매수자 실익을 짚어주는지 확인해 주세요.',
+    stanceAndVoiceKo: `기본 중립(${readerLabelNeutral}) · 차분한 자산관리 자문(calm_advisor)`,
+    focusCheckKo: '전문용어 첫 등장 한글 병기, 과장 은유 23종 0건, 5대 이슈 중 반대 신호(V-53) 보존 및 매수 목적별 회신 문구 자연스러움을 확인해 주세요.',
     slots: [
       {
         slotId: 'p1_headline',
         canonicalSlot: 'headline',
-        labelKo: '① 커버 헤드라인 & 서브헤드라인',
-        evaluationPromptKo: '고객이 카톡·메일에서 제목만 보고도 열어볼 만큼 권역과 핵심 주제가 선명합니까?',
+        labelKo: '① 커버 헤드라인 & [자문 제N호] 28자 모바일 노출 검증',
+        evaluationPromptKo: '고객이 카톡·메일에서 28자 이내 핵심만 보고도 열어볼 만큼 권역·핵심 변수가 선명하며 금지 은유가 없습니까?',
         copyLines: [
-          '[제목] 12월 1주 강남·성수 중소형 빌딩 선별 매수세와 대출 조건 점검',
+          `[이메일 제목 · ${stdSubjectFit.length}자 / 28자 기준 fit=${stdSubjectFit.fitsFirstLine ? 'OK' : 'LONG'}] ${stdEmail.subject}`,
           '[부제] 금리 동결기, 역세권 근생·사옥 매수자가 잔금 전 먼저 따져봐야 할 3가지 기준',
-          '[시장 온도 배지] 🟨 선별 매수',
+          `[독자 시장 상태 배지 (명시 Opt-in 시)] ${readerLabelNeutral}`,
         ],
       },
       {
         slotId: 'p1_briefing',
         canonicalSlot: 'briefing',
         labelKo: '② 3줄 핵심 시장 브리핑 (ai_briefing)',
-        evaluationPromptKo: '[1행 현장 분위기 → 2행 검증 지표 → 3행 행동 기준] 흐름이 현업 중개사 말투처럼 자연스럽습니까?',
+        evaluationPromptKo: '[1행 현장 흐름 → 2행 검증 지표 → 3행 행동 기준] 구조와 AI 문체 표지 배제(M-01~M-14)가 현업 중개사처럼 자연스럽습니까?',
         copyLines: stdBriefing.split('\n'),
       },
       {
         slotId: 'p1_issues',
         canonicalSlot: 'unit_issue_brief',
-        labelKo: '③ Axios 5대 채널 단위 이슈 카드 (5장 전문)',
-        evaluationPromptKo: '단순 뉴스 요약에 그치지 않고, 건물주·매수자에게 왜 중요한지(2번째 문장)가 설득력 있게 읽힙니까?',
+        labelKo: '③ C1~C8 분류 단위 이슈 카드 5선 (필수 소식 고정 + 반대 신호 보존)',
+        evaluationPromptKo: '금리 필수 소식이 1~2번에 유지되고, 낙관 기사 틈에도 이면 상권 공실(반대 신호)이 균형 있게 실려 있습니까?',
         copyLines: rawFiveIssues.map(
           (it, idx) => `[카드 0${idx + 1} · ${it.channelLabel}] ${it.title}\n   └ ${it.brief}`,
         ),
@@ -299,10 +331,10 @@ export function buildNewsletterCopyReviewPacks(): {
       {
         slotId: 'p1_field_note',
         canonicalSlot: 'field_note',
-        labelKo: '④ 중개사 현장 노트 (5칸 Q&A)',
-        evaluationPromptKo: '현장에서 매수자·매도자를 직접 만나는 대표중개사의 체감 온도가 잘 살아 있습니까?',
+        labelKo: '④ 중개사 현장 노트 (사실·수치 근거 기반 Q&A)',
+        evaluationPromptKo: '금지 은유 23종이나 무증빙 1인칭 취재 가장(T15) 없이 현장감이 살아 있습니까?',
         copyLines: [
-          'Q. 이번 주 현장을 한 문장으로 요약하면? → "급매가 소진된 역세권 코너는 호가가 단단해졌고, 이면 노후 상가는 가격 조정이 이어집니다."',
+          'Q. 이번 주 현장을 한 문장으로 요약하면? → "역세권 코너는 호가가 유지되고, 이면 노후 상가는 거래가 조정이 이어집니다."',
           '• 매수자 반응: 대출 한도(담보인정비율)가 나오는 50억~70억대 사옥 겸용 물건에는 법인 실수요자가 빠르게 움직입니다.',
           '• 매도자 반응: 임대수익이 안정적인 건물주는 호가를 유지하나, 공실이 생긴 보유자는 협상에 열려 있습니다.',
           '• 중개사 한마디: 표시 수익률 숫자만 보지 마시고 기존 세입자 만기 일정과 외관 수선비 여유를 함께 보셔야 실패가 없습니다.',
@@ -311,8 +343,8 @@ export function buildNewsletterCopyReviewPacks(): {
       {
         slotId: 'p1_deals',
         canonicalSlot: 'deal_bridge',
-        labelKo: '⑤ 추천 매물 브릿지 코멘트 (2선)',
-        evaluationPromptKo: '매물 카드가 뜬금없는 광고처럼 보이지 않고, 이번 호 시장 브리핑과 자연스럽게 이어집니까?',
+        labelKo: '⑤ 추천 매물 브릿지 코멘트 (2선 · 기조 단정 앞머리 배제)',
+        evaluationPromptKo: '근거 없는 단정 앞머리 없이 이번 호 시장 흐름과 매물 검증 지표(NOI·임차 구성)가 자연스럽게 이어집니까?',
         copyLines: [
           `[매물 1] 역삼역 도보 4분 코너 근생 (강남구 역삼동 · 68억)\n   └ ${dealCore.investmentPoint}`,
           `[매물 2] 교대역 도보 5분 메디컬 근생 (서초구 서초동 · 82억)\n   └ ${dealMedical.investmentPoint}`,
@@ -321,23 +353,28 @@ export function buildNewsletterCopyReviewPacks(): {
       {
         slotId: 'p1_tax_poll',
         canonicalSlot: 'tax_poll_extra',
-        labelKo: '⑥ 세무 클리닉 & 독자 참여 투표',
-        evaluationPromptKo: '독자가 부담 없이 클릭해 매수·매도 의향을 드러낼 만한 투표 질문입니까?',
+        labelKo: '⑥ 2026 세무·여신 클리닉 & 4대 매수 목적별 서류 회신 안내',
+        evaluationPromptKo: '토지거래허가구역 LTV 40%, 2026.06 사후 감정평가(5억/10%), 2026.05 상임법 관리비 공개 및 목적별 1:1 회신 문구가 설득력 있습니까?',
         copyLines: [
-          '[세무 클리닉] 꼬마빌딩 법인 매수 vs 개인 매수, 2026년 대출·취득세 기준 무엇이 유리할까? → 법인은 이자 비용 처리와 부채 활용에 유리하나 과밀억제권역 중과 여부 사전 확인이 필수입니다. (일반 정보이며 세무 자문이 아닙니다.)',
-          '[독자 투표] 내년 상반기 빌딩 시장, 가장 먼저 점검하고 싶은 주제는?',
-          '   ① 50억~100억대 역세권 실수요 매물  ② 보유 건물 임대차 재계약·수선  ③ 증여·법인 전환 절세 점검',
+          '[2026 세무·여신 클리닉 (?target=buyer/seller 모두 노출)]',
+          '  • 토지거래허가구역 지정 지역 내 신규 취급 시 대출 담보인정비율(LTV) 최대 40% 제한 및 복합건물 주택분 법인 취득세 12~13.4% 중과 여부를 사전 확인해야 합니다.',
+          '  • 2026년 6월 대법원 판례에 따라 시가·기준시가 차액 5억원 이상(또는 10%+) 자산은 사후 감정평가 대상이 될 수 있으며, 2026년 5월 시행 상임법 §19조의2 관리비 내역 공개 의무도 계약 전 점검 대상입니다. (일반 정보이며 세무 자문이 아닙니다.)',
+          `[매수 목적별 단일 확인 서류 회신 — 임대소득형(Tier 1)] ${purposePrompts.rental.replyPrompt}`,
+          `[매수 목적별 단일 확인 서류 회신 — 사옥실사용(Tier 2)] ${purposePrompts.selfUse.replyPrompt}`,
+          '[독자 투표] 내년 상반기 빌딩 시장, 가장 먼저 점검하고 싶은 주제는? ① 50억~100억 역세권 실수요 매물 ② 임대차 재계약·수선 ③ 증여·사후 감정평가 대비',
         ],
       },
       {
         slotId: 'p1_delivery',
         canonicalSlot: 'mobile_hook_60',
-        labelKo: '⑦ 카카오 알림톡 · 이메일 · OG 카드 전달문 전문',
-        evaluationPromptKo: '실제 VIP 고객 휴대폰에 도착했을 때 첫 줄 훅부터 법정 표기까지 군더더기가 없습니까?',
+        labelKo: '⑦ 1:1 VIP 카톡 복붙팩 · 알림톡 · 이메일(주기 하향 안내 포함)',
+        evaluationPromptKo: 'VIP 1:1 카톡 인사말(호칭+/m/ 단축링크)부터 이메일 수신거부(완전 해지 vs 월 1회만 받기)까지 군더더기가 없습니까?',
         copyLines: [
-          `[모바일 첫 60자 훅] ${buildMobileLead60CharHook({ headline: '12월 1주 강남·성수 중소형 빌딩 선별 매수세와 대출 조건 점검', briefing: stdBriefing })}`,
+          `[1:1 VIP 카톡 복붙팩 (ceo 프리셋 + /m/ 단축링크)]\n${vipKakaoQuickShare}`,
+          `[모바일 첫 60자 훅] ${buildMobileLead60CharHook({ headline: '12월 1주 강남·성수 중소형 빌딩 선별 거래와 대출 조건 점검', briefing: stdBriefing })}`,
           `[이메일 제목] ${stdEmail.subject}`,
-          `[카카오 알림톡 전문]\n${stdKakao.text}`,
+          '[이메일 수신설정] 완전 수신거부 또는 "월 1회 핵심 요약본만 받기" 주기 하향 선택 지원',
+          `[카카오 브랜드메시지 전문]\n${stdKakao.text}`,
         ],
       },
     ],
@@ -359,99 +396,126 @@ export function buildNewsletterCopyReviewPacks(): {
       },
     },
     imDoc: null,
-    editionContext: { toneStance: 'neutral', marketTemp: '선별 매수', formatMode: 'simple' },
+    editionContext: { toneStance: 'neutral', marketTemp: '선별 거래', formatMode: 'simple' },
   });
 
+  const simpleBriefing = applyReaderGlossary(humanizeBuyerCopy(stdBriefing), 'simple');
   const pack02: CopyReviewScenarioPack = {
     packId: 'PACK-02',
-    titleKo: '팩 2 · 6070 은퇴 건물주 간편판 (simple 모드 · 영문 약어 0건)',
-    subtitleKo: '팩 1과 동일한 원천 소식을 60~70대 건물주 눈높이 우리말로 변환한 판본',
-    targetAudienceKo: '상가·근생 빌딩 보유 60~70대 은퇴 자산가 (큰 글씨 모바일 열람)',
-    cadenceLabelKo: '주간 간편호 (weekly · simple)',
-    stanceAndVoiceKo: '선별 매수 · 정중하고 따뜻한 자문 서신체',
-    focusCheckKo: '영문 약어(NOI, LTV, DSCR, CapEx)를 우리말로 풀었을 때 어색하거나 가벼워 보이지 않는지 팩 1과 비교해 주세요.',
+    titleKo: '팩 2 · 6070 건물주 PB 3칸 자문체 & 간편판 (pb_advisory_6070 · simple)',
+    subtitleKo: '영문 약어·전월 대비·과장 은어 0건 — [무슨 일 / 매수자에게는 / 확인할 것] 3칸 구조 & 큰 글씨(16→20px) 검수',
+    targetAudienceKo: '상가·근생 빌딩 보유 60~70대 자산가 (30~100억 Tier 1 · 큰 글씨 모바일 & 1p 인쇄 브리프)',
+    cadenceLabelKo: '주간 간편호 (weekly · simple · pb_advisory_6070)',
+    stanceAndVoiceKo: `${readerLabelNeutral} · 정중하고 명료한 PB 자문 서신체`,
+    focusCheckKo: '① 영문 약어와 금지 수식어·전월 대비를 우리말로 풀었을 때 품격이 유지되는지, ② [무슨 일→매수자에게는→확인할 것] 3칸 호흡이 편한지 봐주세요.',
     slots: [
       {
         slotId: 'p2_headline',
         canonicalSlot: 'headline',
-        labelKo: '① 간편판 커버 헤드라인',
+        labelKo: '① 간편판 커버 헤드라인 & [글자 크게 보기 +] 뷰어 안내',
         evaluationPromptKo: '어르신 건물주가 한눈에 이해할 수 있으면서도 자산관리 소식지의 품격이 느껴집니까?',
         copyLines: [
-          `[제목] ${humanizeBuyerCopy('역세권 알짜 상가빌딩 실수요 문의와 임대차·대출 점검 포인트')}`,
+          `[제목] ${applyReaderGlossary(humanizeBuyerCopy('역세권 우량 상가빌딩 실수요 문의와 임대차·대출 점검 포인트'), 'simple')}`,
+          '[모바일 시니어 가독성] 웹 상단 [글자 크게 보기 +] (16→18→20px) + VIP 고객 1페이지 인쇄용 진단 브리프 연계',
         ],
       },
       {
         slotId: 'p2_briefing',
         canonicalSlot: 'briefing',
-        labelKo: '② 간편판 3줄 요약 브리핑 (영문 약어 0건)',
-        evaluationPromptKo: '"세전 순임대수입", "대출 한도" 등 풀어쓴 표현이 6070 건물주에게 매끄럽게 읽힙니까?',
-        copyLines: humanizeBuyerCopy(stdBriefing).split('\n'),
+        labelKo: '② 간편판 3줄 요약 브리핑 (영문 약어 · "전월 대비" 0건)',
+        evaluationPromptKo: '"세전 순임대수입", "대출 한도", "전달보다" 등 순한글 표현이 6070 건물주에게 자연스럽게 읽힙니까?',
+        copyLines: simpleBriefing.split('\n'),
       },
       {
         slotId: 'p2_issues',
         canonicalSlot: 'unit_issue_brief',
-        labelKo: '③ 간편판 주요 뉴스 3선 카드',
-        evaluationPromptKo: '5장 대신 핵심 3장으로 줄이고 전문용어를 모두 없앤 호흡이 시니어 독자에게 적당합니까?',
-        copyLines: rawFiveIssues.slice(0, 3).map(
-          (it, idx) =>
-            `[뉴스 0${idx + 1} · ${it.channelLabel}] ${humanizeBuyerCopy(it.title)}\n   └ ${humanizeBuyerCopy(it.brief)}`,
-        ),
+        labelKo: '③ PB 3칸 자문 구조 ([무슨 일 / 매수자에게는 / 확인할 것]) 카드 3선',
+        evaluationPromptKo: '사실과 원화 환산(예: 50억 대출 시 연 1,250만 원), 구체적 확인 대상(은행·세무사·수납표) 3칸 구분이 명쾌합니까?',
+        copyLines: [
+          '[카드 01 · 기준금리 (한국은행)]\n  • 무슨 일: 한국은행이 기준금리를 연 3.25%로 유지했습니다.\n  • 매수자에게는: 시중은행 대출금리가 0.25%p 움직일 때 50억 원을 빌리면 한 해 이자가 약 1,250만 원 달라집니다.\n  • 확인할 것: 잔금이나 갈아타기를 앞두셨다면 거래 은행과 타 은행 두 곳의 현재 금리와 한도를 비교해 보십시오.',
+          ...rawFiveIssues.slice(0, 2).map(
+            (it, idx) =>
+              `[카드 0${idx + 2} · ${it.channelLabel}]\n  • 무슨 일: ${applyReaderGlossary(humanizeBuyerCopy(it.title), 'simple')}\n  • 매수자에게는: ${applyReaderGlossary(humanizeBuyerCopy(it.brief), 'simple')}`,
+          ),
+        ],
       },
       {
         slotId: 'p2_field_note',
         canonicalSlot: 'field_note',
         labelKo: '④ 중개사의 이번 주 한마디 (단일 큰 글씨 인용 카드)',
-        evaluationPromptKo: '5칸 Q&A 대신 대표중개사의 짧은 인사 겸 한마디 카드가 부담 없이 신뢰를 줍니까?',
+        evaluationPromptKo: '대표중개사의 짧은 인사 겸 한마디 카드가 과장 없이 신뢰를 줍니까?',
         copyLines: [
-          '"요즘 현장에서는 지하철역 가까운 알짜 상가빌딩의 세입자 구성과 월세 안정성을 가장 먼저 살펴보십니다. 보유 건물의 재계약 조건이나 주변 시세가 궁금하시면 언제든 편히 전화 주시기 바랍니다."',
+          '"요즘 현장에서는 지하철역 가까운 우량 상가빌딩의 세입자 구성과 월세 수납 안정성을 가장 먼저 살펴보십니다. 보유 건물의 재계약 조건이나 주변 실거래 시세가 궁금하시면 언제든 편히 전화 주시기 바랍니다."',
         ],
       },
       {
         slotId: 'p2_deals',
         canonicalSlot: 'deal_bridge',
-        labelKo: '⑤ 간편판 추천 매물 브릿지 (우리말 전환)',
-        evaluationPromptKo: '괄호 영문 표기 없이도 매물의 수익성과 안정성이 명확히 전달됩니까?',
+        labelKo: '⑤ 간편판 추천 매물 브릿지 & 1p 비공개 진단 브리프 연결',
+        evaluationPromptKo: '괄호 영문 표기 없이도 매물 수익성과 [1페이지 인쇄용 진단 브리프] 안내가 정중하게 읽힙니까?',
         copyLines: [
-          `[추천 매물] 역삼역 도보 4분 코너 근생 (강남구 역삼동 · 68억)\n   └ ${simpleDealBridge.investmentPoint}`,
+          `[추천 매물] 역삼역 도보 4분 코너 근생 (강남구 역삼동 · 68억)\n   └ ${applyReaderGlossary(simpleDealBridge.investmentPoint, 'simple')}`,
+          '[말미 비압박 안내] 검토 중인 지번이 있으시면 세입자 월세 수납표 기준으로 1페이지 약식 진단표를 정리해 드립니다.',
         ],
       },
     ],
   };
 
-  // ── PACK-03: 월간 데이터 심층 리포트 (통계 차트 2선 중심) ──
+  // ── PACK-03: 월간 데이터 심층 리포트 (통계 차트 · HTML 표 · 톤 불변 점검표) ──
   const monthlyCharts = buildDefaultMonthlyGraphicPair('gbd', 'molit_bok');
+  const monthlyDashboard = buildMonthlyDashboard({
+    flowSummary:
+      '12월 강남·서초 상업용 빌딩 시장은 금리 고점 부담이 남은 가운데 핵심 역세권 사옥·메디컬 중심의 선별 거래가 이어졌습니다.',
+    rowsByCategory: {
+      C1: { status: '엇갈림', summaryText: '300억 이상 증가 vs 100~300억 관망 (해제·지분·보류 별도 분리)', metricValue: '890건' },
+      C2: { status: '부담 커짐', summaryText: '기업대출(BECBLA02)과 전체 신규대출(BECBLA01) 분리 표기', metricValue: '연 4.6%' },
+      C3: { status: '부담 줄어듦', summaryText: '강남권 오피스 공실률(임대 가능 면적 기준) 2%대 후반 방어', metricValue: '2.8%' },
+      C8: { status: '지켜볼 것', summaryText: '2026.06 사후 감정평가 및 상임법 §19의2 관리비 공개 적용', metricValue: '5억/10%' },
+    },
+    upcomingSchedule: [
+      { id: 'sch-1', title: '한국은행 금융통화위원회 통화정책방향 회의', dateYmd: '2026-12-18', certainty: 'confirmed', org: '한국은행' },
+      { id: 'sch-2', title: '상가임대차법 관리비 공개 표준서식 안내', dateYmd: '2026-12-29', certainty: 'expected', org: '국토교통부' },
+    ],
+  });
+
   const pack03: CopyReviewScenarioPack = {
     packId: 'PACK-03',
-    titleKo: '팩 3 · 월간 권역 통계 리포트 (법인 대표 · VIP 자산가용)',
-    subtitleKo: '국토부·한국은행 통계 차트 2선 해설 및 데이터 기반 브리핑 검수',
-    targetAudienceKo: '사옥 매입 검토 법인 대표 및 100억대 이상 빌딩 보유자',
+    titleKo: '팩 3 · 월간 권역 통계 리포트 (법인 대표 · Tier 2 · HTML 표 & 톤 불변 점검표)',
+    subtitleKo: '국토부 예산대별(30~500억) 자체 집계 · ECOS BECBLA01/02 분리 · 30일 신고 시차 주의문 · 전 분류 점검표 검수',
+    targetAudienceKo: '사옥 매입 검토 법인 대표 및 100억~500억대 빌딩 보유자 (Tier 2)',
     cadenceLabelKo: '월간 정기호 (monthly · standard)',
-    stanceAndVoiceKo: '선별 매수 · 데이터·지표 근거 중심',
-    focusCheckKo: '월간 통계 차트 2선의 해설 문장이 제목 동어반복 없이 실제 투자 의사결정에 도움을 주는지 확인해 주세요.',
+    stanceAndVoiceKo: `${readerLabelNeutral} · 데이터·모집단·스냅샷 근거 중심`,
+    focusCheckKo: '차트 아래 HTML 표(confirmed_zero vs 결측 구분)·30일 신고 시차 주의문·전 분류 점검표가 법인 의사결정에 실용적인지 확인해 주세요.',
     slots: [
       {
         slotId: 'p3_headline',
         canonicalSlot: 'headline',
-        labelKo: '① 월간호 커버 헤드라인',
+        labelKo: '① 월간호 커버 헤드라인 & 영업일 마감 스냅샷(18:00 KST)',
         evaluationPromptKo: '주간 소식지와 구별되는 월간 자산관리 리포트다운 무게감이 있습니까?',
         copyLines: [
           '[제목] 12월 강남·서초 상업용 빌딩 월간 실거래 및 공실·금리 분석 리포트',
-          '[부제] 연말 법인 사옥 매수세 유입 구간과 권역별 임대수익률 스프레드 점검',
+          '[부제] 영업일 18:00 마감 스냅샷 고정 · 100억~500억 법인 사옥 매수 구간 및 ECOS 금리 분리 점검',
         ],
       },
       {
         slotId: 'p3_charts',
         canonicalSlot: 'chart_note',
-        labelKo: '② 월간 핵심 통계 차트 2선 & 중개사 해석 노트',
-        evaluationPromptKo: '차트 수치 요약과 중개사 1줄 해석(시사점)이 전문가 리포트 수준입니까?',
-        copyLines: monthlyCharts.map(
-          (ch, idx) =>
-            `[통계 차트 0${idx + 1}] ${ch.title} (${ch.highlightMetric.label}: ${ch.highlightMetric.value} · ${ch.highlightMetric.deltaText})\n   └ [해석 노트] ${
-              idx === 0
-                ? '전월 대비 강남권 중소형 빌딩 실거래 단가가 하방 경직성을 보이며 역세권 코너 자산 위주로 선별 체결이 이어집니다.'
-                : '기준금리 동결 이후 담보대출 금리 상단이 진정되면서 순영업소득(NOI) 방어력이 검증된 자산의 매수 검토가 늘고 있습니다.'
-            }\n   └ [매수자 시사점] ${ch.buyerImplication}`,
-        ),
+        labelKo: '② 월간 핵심 통계 차트 2선 · HTML 표 병기 & 30일 시차 주의문',
+        evaluationPromptKo: '이미지 차단 환경에서도 차트 하단 HTML 수치표·30일 신고 시차 주의문·해설 노트가 명료하게 읽힙니까?',
+        copyLines: [
+          ...monthlyCharts.map(
+            (ch, idx) =>
+              `[통계 차트 0${idx + 1}] ${ch.title} (${ch.highlightMetric.label}: ${ch.highlightMetric.value} · ${ch.highlightMetric.deltaText})\n   └ [해석 노트] ${
+                idx === 0
+                  ? '전월 대비 강남권 중소형 빌딩 실거래 단가가 하방 경직성을 보이며 역세권 코너 자산 위주로 선별 체결이 이어집니다.'
+                  : '예금은행 기업대출 금리(BECBLA02)와 전체 신규취급액 대출금리(BECBLA01)를 분리 확인해 순영업소득(NOI) 방어력을 따져야 합니다.'
+              }\n   └ [매수자 시사점] ${ch.buyerImplication}\n   └ [하단 HTML 표 & 주의] 해제·지분제외 건수 분리 표기 | 주의: 최근 달은 실거래 신고 기한(계약 후 30일) 전이라 추후 건수가 늘어날 수 있습니다.`,
+          ),
+          '[톤 불변 전 분류 점검표 (MonthlyDashboard · @media print 지원)]',
+          ...monthlyDashboard.checklistRows.slice(0, 4).map(
+            (r) => `  • ${r.categoryLabel}: [${r.status}] ${r.metricValue ? `(${r.metricValue}) ` : ''}${r.summaryText}`,
+          ),
+        ],
       },
       {
         slotId: 'p3_briefing',
@@ -461,64 +525,72 @@ export function buildNewsletterCopyReviewPacks(): {
         copyLines: [
           '• 11~12월 강남·서초 권역은 급매 소진 이후 우량 사옥·메디컬 빌딩 중심의 선별 거래 장세가 정착되었습니다.',
           '• 한국은행 기준금리 동결 속에 순영업소득(NOI) 기준 연 임대수익률(Cap Rate) 4.0~4.5% 구간 자산이 거래의 중심축을 이룹니다.',
-          '• 연초 매수·매각을 계획하신다면 최근 3개월 인근 실거래 단가와 감정평가 예상액을 미리 대조해 두시기 바랍니다.',
+          '• 연초 매수·매각을 계획하신다면 최근 3개월 인근 실거래 단가와 2026.06 사후 감정평가 기준을 미리 대조해 두시기 바랍니다.',
         ],
       },
     ],
   };
 
-  // ── PACK-04: 동일 입력 기조·문체 3종 블라인드 대조 (긍정 vs 중립 vs 보수) ──
+  // ── PACK-04: 사실 고정형 거래 온도 & 기조 3종 대조 (WP-M4) ──
+  const toneHoldDecision = resolveToneDecision({
+    intent: 'positive',
+    signals: [{ id: 'sig-rate-up', indicator: 'base_rate', direction: 'up', temp: 'cool', mustCarry: true }],
+    hasFeaturedDeals: true,
+    narrowScopeTitle: '강남 역세권 코너 근생 실수요 문의 동향',
+  });
+
   const bridgePositive = composeStoryToDealBridge({
     areaSignal: '역삼역 도보 4분',
     assetType: '근린생활시설',
     noiCapRate: 4.35,
     toneStance: 'positive',
-    marketTemp: '적극 매수',
+    marketTemp: readerLabelPositive,
   });
   const bridgeNeutral = composeStoryToDealBridge({
     areaSignal: '역삼역 도보 4분',
     assetType: '근린생활시설',
     noiCapRate: 4.35,
     toneStance: 'neutral',
-    marketTemp: '선별 매수',
+    marketTemp: readerLabelNeutral,
   });
   const bridgeNegative = composeStoryToDealBridge({
     areaSignal: '역삼역 도보 4분',
     assetType: '근린생활시설',
     noiCapRate: 4.35,
     toneStance: 'negative',
-    marketTemp: '관망',
+    marketTemp: readerLabelNegative,
   });
 
   const pack04: CopyReviewScenarioPack = {
     packId: 'PACK-04',
-    titleKo: '팩 4 · 기조·문체 3종 반사실 대조 (긍정 vs 중립 vs 보수)',
-    subtitleKo: '똑같은 뉴스·매물을 넣었을 때 중개사가 선택한 시각에 따라 카피가 제대로 갈리는지 대조',
-    targetAudienceKo: '중개사 설정(기조 3단계 × 문체 프리셋) 변별력 검증',
-    cadenceLabelKo: '동일 주간 입력 3종 변주',
-    stanceAndVoiceKo: '긍정(수익률형) vs 중립(차분한 자문) vs 보수(현장 방어형)',
-    focusCheckKo: '단순 어미만 바꾼 것이 아니라, 긍정·중립·보수 각각의 투자 관점과 매물 추천 논리가 분명히 구별되는지 평가해 주세요.',
+    titleKo: '팩 4 · 사실 고정형 거래 온도 & 기조 3종 대조 (중립 기본값 · 안전 강등 · tone.ack)',
+    subtitleKo: '수치 왜곡 없이 편집 관점(긍정/중립/보수) 전환 시 변별력 및 하락장 긍정 톤 안전 강등(V-66) 검증',
+    targetAudienceKo: '중개사 설정(기조 3단계 × 객관 신호 혼합 비율) 변별력·신뢰성 검증',
+    cadenceLabelKo: '동일 주간 입력 3종 변주 + 안전 강등 가드',
+    stanceAndVoiceKo: `${readerLabelPositive} vs ${readerLabelNeutral}(기본) vs ${readerLabelNegative}`,
+    focusCheckKo: '독자 라벨이 권유어 없이 객관적이며, 하락 신호만 있을 때 중립으로 자동 낮추고 tone.ack 서명을 요구하는 장치가 합리적인지 봐주세요.',
     slots: [
       {
         slotId: 'p4_headlines',
         canonicalSlot: 'headline',
-        labelKo: '① 동일 뉴스 풀 → 기조별 헤드라인 3종 대조',
-        evaluationPromptKo: '내가 이번 주 시장을 보는 시각(활기/선별/관망)을 골랐을 때 각각의 제목이 내 의도를 대변합니까?',
+        labelKo: '① 동일 뉴스 풀 → 기조별 헤드라인 3종 & 안전 강등(no_warm_signal) 안내',
+        evaluationPromptKo: '독자에게 "적극 매수"처럼 떠미는 표현 없이 상태만 짚어주며, 기조 전환과 안전 가드가 자연스럽습니까?',
         copyLines: [
-          '[긍정 · 적극 매수] 이번 주 강남·성수 역세권 빌딩 실수요 유입과 대수선 가치 제고 기회',
-          '[중립 · 선별 매수] 이번 주 강남·성수 중소형 빌딩 입지별 옥석 가리기와 대출 한도 점검',
-          '[보수 · 신중 관망] 이번 주 이면 상권 공실 경계와 보수적 현금흐름 방어 기준 점검',
+          `[긍정 관점 · 독자 라벨 '${readerLabelPositive}'] 이번 주 강남·성수 역세권 빌딩 실수요 유입과 대수선 가치 검토`,
+          `[중립 관점(기본) · 독자 라벨 '${readerLabelNeutral}'] 이번 주 강남·성수 중소형 빌딩 입지별 옥석 가리기와 대출 한도 점검`,
+          `[보수 관점 · 독자 라벨 '${readerLabelNegative}'] 이번 주 이면 상권 공실 경계와 보수적 현금흐름 방어 기준 점검`,
+          `[안전 강등 시뮬레이션] 하락 신호(cool=1) 상태에서 긍정 선택 시 → applied='${toneHoldDecision.applied}', limitedBy='${toneHoldDecision.limitedBy}', gap=${toneHoldDecision.gap}, requiresAck=${toneHoldDecision.requiresAck} (대안 제목: "${toneHoldDecision.suggestedNarrowTitle ?? '범위 축소 권고'}")`,
         ],
       },
       {
         slotId: 'p4_deal_bridges',
         canonicalSlot: 'deal_bridge',
         labelKo: '② 동일 매물(역삼역 68억 근생) → 기조별 브릿지 코멘트 3종 대조',
-        evaluationPromptKo: '같은 매물이라도 호수의 시장 기조에 맞춰 추천 근거가 설득력 있게 달라집니까?',
+        evaluationPromptKo: '기조 단정 앞머리("수요 회복 기조 속에서") 없이도 각 관점의 매물 체크포인트가 분명히 구별됩니까?',
         copyLines: [
-          `[긍정 기조 브릿지] ${bridgePositive}`,
-          `[중립 기조 브릿지] ${bridgeNeutral}`,
-          `[보수 기조 브릿지] ${bridgeNegative}`,
+          `[긍정 관점 브릿지] ${bridgePositive}`,
+          `[중립 관점 브릿지] ${bridgeNeutral}`,
+          `[보수 관점 브릿지] ${bridgeNegative}`,
         ],
       },
     ],
@@ -530,7 +602,7 @@ export function buildNewsletterCopyReviewPacks(): {
     assetType: '사옥형 꼬마빌딩',
     zoning: '준공업지역',
     toneStance: 'neutral',
-    marketTemp: '선별 매수',
+    marketTemp: '선별 거래',
   });
 
   const pack05: CopyReviewScenarioPack = {
@@ -589,7 +661,7 @@ export function buildNewsletterCopyReviewPacks(): {
       title: '[긴급 점검] 한국은행 기준금리 동결 발표와 중소형 빌딩 대출 금리 영향',
       headline:
         '금통위 기준금리 동결 직후 시중은행 우대금리 조건이 재편되고 있어 잔금·대환 예정 건물주의 금리 비교가 중요해졌습니다.',
-      marketTemp: '선별 매수',
+      marketTemp: '선별 거래',
       date: '2026-12-05',
       url: 'https://credeal.kr/magazine/hanseong-cre/2026-12-05',
     },
@@ -599,23 +671,24 @@ export function buildNewsletterCopyReviewPacks(): {
 
   const pack06: CopyReviewScenarioPack = {
     packId: 'PACK-06',
-    titleKo: '팩 6 · 긴급 호외 속보 (special · 금통위/세법 당일 발송용)',
-    subtitleKo: '굵직한 정책·금리 발표 당일 VIP 고객에게 먼저 보내는 1분 속보 호흡 검수',
+    titleKo: '팩 6 · 긴급 호외 속보 (special) & 무소식 주간 정직 고지(R-CAD-04)',
+    subtitleKo: '굵직한 정책·금리 발표 당일 1분 속보 호흡 및 확정 소식 0건 주간 정직 안내 검수',
     targetAudienceKo: '잔금·대출 만기를 앞둔 보유 건물주 및 대기 매수자 전체',
-    cadenceLabelKo: '호외 특집 (special)',
-    stanceAndVoiceKo: '신속 브리핑 · 핵심 결론 직결형',
-    focusCheckKo: '정기호와 다르게 군더더기 없이 당장 확인해야 할 행동 지침을 빠르게 짚어주는지 평가해 주세요.',
+    cadenceLabelKo: '호외 특집 (special) · 무소식 주간 템플릿',
+    stanceAndVoiceKo: '신속 브리핑 · 원화 이자 환산(CV-A1) · 과장 0건',
+    focusCheckKo: '금리 변동 시 실제 연 이자 차이 원화 환산이 명확하며, 변동 소식이 없는 주간에 억지 기사를 채우지 않는 고지가 믿음직합니까?',
     slots: [
       {
         slotId: 'p6_headline_brief',
         canonicalSlot: 'briefing',
-        labelKo: '① 호외 제목 & 3줄 긴급 핵심 요약',
-        evaluationPromptKo: '정책·금리 발표 당일 내 고객에게 가장 먼저 카톡으로 쏴주기에 손색없는 속보 완성도입니까?',
+        labelKo: '① 호외 제목 · 원화 환산 브리핑 · 무소식 주간 정직 고지',
+        evaluationPromptKo: '정책·금리 발표 당일 고객에게 바로 보낼 속보 완성도와 소식 없는 주의 정직한 안내 문구가 만족스럽습니까?',
         copyLines: [
-          '[호외 제목] [긴급 점검] 한국은행 기준금리 동결 발표와 중소형 빌딩 대출 금리 영향',
-          '• 오늘 금융통화위원회가 기준금리를 동결하면서 연말 빌딩 담보대출 시장의 급격한 금리 변동 우려가 일단락되었습니다.',
-          '• 다만 은행별 가산금리와 부채상환비율(DSCR) 심사 기조에 따라 실제 적용 금리는 최대 0.5%p 이상 차이가 벌어집니다.',
-          '• 3개월 내 잔금 또는 기존 대출 만기를 앞두셨다면 주거래은행 외 2곳 이상의 대환 조건을 미리 비교해 두시기 바랍니다.',
+          '[호외 제목] [자문 호외] 한국은행 기준금리 변동과 50억 대출 연 이자 영향',
+          '• 오늘 금융통화위원회가 기준금리를 0.25%p 조정하면서 50억 원 대출 기준 연간 이자 부담이 약 1,250만 원 달라지는 구간에 들어섰습니다.',
+          '• 다만 은행별 가산금리와 부채상환비율(DSCR) 심사 기조에 따라 실제 적용 금리는 0.5%p 이상 차이가 벌어집니다.',
+          '• 3개월 내 잔금 또는 만기를 앞두셨다면 주거래은행 외 2곳의 대환 조건을 비교해 두시기 바랍니다.',
+          '[참고 · 확정 소식 0건 주간 정직 고지 (R-CAD-04)] "이번 주에는 매수 판단을 바꿀 확정 소식이 없었습니다. 다음 주 금통위 및 실거래 집계 일정을 안내해 드립니다."',
         ],
       },
       {
@@ -633,22 +706,22 @@ export function buildNewsletterCopyReviewPacks(): {
     {
       agendaId: 'EVO-BYOD-NEWSLETTER-HEADLINE',
       slot: 'headline',
-      questionKo: '주간 뉴스레터 기본 커버 제목으로 VIP 고객 반응이 더 좋을 스타일은 어느 쪽입니까?',
-      optionALabel: '안건 A · 권역·핵심 지표 직결형 (신문 헤드라인 스타일)',
-      optionACopy: '12월 1주 강남·성수 중소형 빌딩 선별 매수세와 대출 한도 점검',
-      optionBLabel: '안건 B · 건물주 의사결정 화두·질문형 (자문 레터 스타일)',
-      optionBCopy: '금리 동결기, 역세권 빌딩 매수·재계약 전에 무엇부터 챙겨야 할까',
+      questionKo: '주간 뉴스레터 [자문 제N호] 커버 제목으로 VIP 고객 반응이 더 좋을 스타일은 어느 쪽입니까?',
+      optionALabel: '안건 A · 권역·핵심 지표 직결형 (신문 헤드라인 스타일 · 28자 이내)',
+      optionACopy: '[자문 제12호] 강남·성수 빌딩 선별 거래와 대출 한도 점검',
+      optionBLabel: '안건 B · 건물주 의사결정 화두·질문형 (PB 자문 레터 스타일)',
+      optionBCopy: '[자문 제12호] 금리 동결기, 빌딩 매수·재계약 무엇부터 볼까',
     },
     {
       agendaId: 'EVO-BYOD-NEWSLETTER-BRIEFING',
       slot: 'briefing',
-      questionKo: '상단 3줄 시장 브리핑의 기본 문장 호흡은 어느 쪽이 더 읽기 편합니까?',
+      questionKo: '상단 시장 브리핑 및 핵심 소식 구성으로 6070 고객에게 더 읽기 편한 형식은 어느 쪽입니까?',
       optionALabel: '안건 A · 3단 개조식 불릿 (• 현장 흐름 / • 검증 지표 / • 점검 기준)',
       optionACopy:
         '• 강남·성수 역세권 근생 중심으로 사옥 실수요 문의가 회복 중입니다.\n• 순영업소득(NOI) 기준 연 임대수익률(Cap Rate) 4.3% 내외가 거래 기준선입니다.\n• 주변 실거래 단가와 기존 임차인 만기 일정을 대조해 선별 접근하세요.',
-      optionBLabel: '안건 B · 정중한 서신형 줄글 3문장 (50~70대 자산가 예우 톤)',
+      optionBLabel: '안건 B · PB 3칸 자문 구조 ([무슨 일 → 매수자에게는 → 확인할 것])',
       optionBCopy:
-        '이번 주 강남·성수 현장에서는 역세권 알짜 근생 빌딩을 찾는 실수요 문의가 꾸준히 이어지고 있습니다. 세전 순임대수입이 안정적이고 대출 한도 여유가 있는 50억~80억대 자산부터 차분히 거래가 성사되는 분위기입니다. 매수를 검토하실 때는 표시 수익률뿐 아니라 세입자 만기 일정과 건물 수선 상태를 함께 살펴보시길 권해 드립니다.',
+        '무슨 일: 이번 주 강남·성수 현장에서는 역세권 우량 근생 빌딩을 찾는 실수요 문의가 전달보다 늘었습니다. 매수자에게는: 세전 순임대수입과 대출 한도 여유가 있는 50억~80억대 자산부터 차분히 거래가 성사되는 흐름입니다. 확인할 것: 세입자 만기 일정과 건물 수선 상태를 수납표와 함께 비교해 보십시오.',
     },
     {
       agendaId: 'EVO-BYOD-NEWSLETTER-DEALBRIDGE',
