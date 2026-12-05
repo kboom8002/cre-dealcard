@@ -545,7 +545,11 @@ describe("4. 뉴스레터 거래 온도 3단계(긍정 기본값 · 중립 · �
 
     const posBearCount = posIssues.filter((u) => u.id.includes("-bear-")).length;
     const negBearCount = negIssues.filter((u) => u.id.includes("-bear-")).length;
-    expect(posBearCount).toBe(0);
+    // WP-M4 (V-NL-M4-01 / V-53): 긍정 기조에서도 상위 4슬롯은 호재·중립 중심으로 선별하되,
+    // 반대 부호(점검/보수) 신호 1건을 5번째 슬롯에 보존하여 확증편향을 방지한다.
+    const posTop4BearCount = posIssues.slice(0, 4).filter((u) => u.id.includes("-bear-")).length;
+    expect(posTop4BearCount).toBe(0);
+    expect(posBearCount).toBe(1);
     expect(negBearCount).toBeGreaterThanOrEqual(4);
   });
 

@@ -38,6 +38,8 @@ export interface SubscribeRequest {
   email?: string | null;
   channel: SubscribeChannel;
   tags?: string[];
+  budgetEntityTier?: 'tier1_individual_30_100' | 'tier2_corp_100_500' | null;
+  buyerPurpose?: 'rental_income' | 'self_use' | 'value_add' | 'family_hold' | null;
   referrer?: string | null;
   source?: string | null;
   consent?: Partial<SubscribeConsent>;
@@ -55,6 +57,8 @@ export interface ValidatedSubscribeInput {
   email: string | null;
   channel: SubscribeChannel;
   tags: string[];
+  budgetEntityTier?: 'tier1_individual_30_100' | 'tier2_corp_100_500' | null;
+  buyerPurpose?: 'rental_income' | 'self_use' | 'value_add' | 'family_hold' | null;
   referrer: string | null;
   source: SubscribeSource;
   consent: { privacy: true; marketing: true; age14: true; night: boolean };
@@ -79,6 +83,8 @@ export const subscribeRequestSchema = z.object({
     .array(z.string({ error: '관심 태그 형식이 올바르지 않습니다.' }).max(MAX_TAG_LEN, '관심 태그 형식이 올바르지 않습니다.'))
     .max(MAX_TAGS, '관심 태그는 20개까지 선택할 수 있습니다.')
     .optional(),
+  budgetEntityTier: z.enum(['tier1_individual_30_100', 'tier2_corp_100_500']).nullish(),
+  buyerPurpose: z.enum(['rental_income', 'self_use', 'value_add', 'family_hold']).nullish(),
   referrer: z.string({ error: '요청 형식이 올바르지 않습니다.' }).max(MAX_REFERRER, '요청 형식이 올바르지 않습니다.').nullish(),
   source: z.string({ error: '요청 형식이 올바르지 않습니다.' }).max(30, '요청 형식이 올바르지 않습니다.').nullish(),
   consent: z
@@ -180,6 +186,18 @@ export function validateSubscribeInput(raw: SubscribeRequest, deps: ValidateDeps
       email,
       channel: raw.channel,
       tags,
+      budgetEntityTier:
+        raw.budgetEntityTier === 'tier1_individual_30_100' ||
+        raw.budgetEntityTier === 'tier2_corp_100_500'
+          ? raw.budgetEntityTier
+          : null,
+      buyerPurpose:
+        raw.buyerPurpose === 'rental_income' ||
+        raw.buyerPurpose === 'self_use' ||
+        raw.buyerPurpose === 'value_add' ||
+        raw.buyerPurpose === 'family_hold'
+          ? raw.buyerPurpose
+          : null,
       referrer: sanitizeReferrer(raw.referrer),
       source: sanitizeSource(raw.source),
       consent: { privacy: true, marketing: true, age14: true, night: c.night === true },

@@ -15,6 +15,8 @@ export interface SubscribePayload {
   channel: 'kakao' | 'email' | 'both';
   source: string;
   tags?: string[];
+  budgetEntityTier?: 'tier1_individual_30_100' | 'tier2_corp_100_500';
+  buyerPurpose?: 'rental_income' | 'self_use' | 'value_add' | 'family_hold';
   referrer?: string;
   consent: { privacy: boolean; marketing: boolean; age14: boolean; night: boolean };
 }

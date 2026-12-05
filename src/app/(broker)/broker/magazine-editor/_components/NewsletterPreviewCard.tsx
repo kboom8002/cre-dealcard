@@ -22,10 +22,11 @@ import {
   NEWS_CHANNEL_MAP,
   type NewsChannelId,
 } from "@/domain/magazine/news-channels";
-import type {
-  AxiosUnitIssue,
-  MarketTemperature,
-  MonthlyRegionalChart,
+import {
+  formatReaderMarketStatusLabel,
+  type AxiosUnitIssue,
+  type MarketTemperature,
+  type MonthlyRegionalChart,
 } from "@/domain/magazine/types";
 import type { NewsletterCadence } from "@/lib/magazine/newsletter-cadence";
 import {
@@ -119,7 +120,7 @@ export function NewsletterPreviewCard({
             </span>
             {showMarketTempBadge && marketTemp && (
               <span className="rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-sm font-bold text-slate-800">
-                시장 분위기: {marketTemp}
+                시장 분위기: {formatReaderMarketStatusLabel(marketTemp)}
               </span>
             )}
           </div>

@@ -166,8 +166,8 @@ describe('타깃·섹션 순서·on/off (DC-9, DC-10)', () => {
     expect(isSectionEnabled(undefined, 'poll')).toBe(true);
   });
 
-  it('세무는 buyer 타깃에게 숨김', () => {
-    expect(taxVisibleForTarget('buyer')).toBe(false);
+  it('V-NL-M1-02: 세무 클리닉은 all·buyer·seller 타깃 모두에 노출한다', () => {
+    expect(taxVisibleForTarget('buyer')).toBe(true);
     expect(taxVisibleForTarget('seller')).toBe(true);
     expect(taxVisibleForTarget('all')).toBe(true);
   });

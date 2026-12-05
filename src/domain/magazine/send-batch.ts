@@ -11,6 +11,12 @@ import { hashEmailForSuppression, loadSuppressedEmailHashesForBroker } from '@/l
 import { maskAddress, redactPiiInText } from '@/lib/magazine/pii';
 import type { MagazineDbClient } from './types';
 import { formatShortIssueSource } from './issue-clustering';
+import {
+  buildSegmentCacheKey,
+  extractSubscriberInterestTags,
+  generatePersonalizedInsert,
+  isPersonalizedInsertEnabled,
+} from './personalized-insert';
 import { renderMagazineEmail, renderMagazineKakaoText, type MagazineEmailInput } from './email-template';
 import type { MagazineDealInput } from './templates/types';
 import { buildListUnsubscribeHeaders, buildUnsubscribeUrl, issueUnsubToken } from './unsub-token';
@@ -630,6 +636,7 @@ export interface RunContext {
   edition: MagazineEmailInput['edition'];
   kakaoTemplateId: string;
   gateDeps?: GateDeps;
+  segmentInsertsBySubId?: ReadonlyMap<string, string>;
 }
 
 /**
@@ -648,6 +655,7 @@ export function appendSid(url: string, subscriberId: string, brokerKey: string):
 }
 
 export function renderFor(ctx: RunContext, t: PlannedTarget, unsubscribeUrl: string): GateRendered {
+  const personalizedInsert = ctx.segmentInsertsBySubId?.get(t.sub.id);
   const base: MagazineEmailInput = {
     brokerName: ctx.broker.senderName ?? '',
     officeName: ctx.broker.officeName ?? undefined,
@@ -657,6 +665,7 @@ export function renderFor(ctx: RunContext, t: PlannedTarget, unsubscribeUrl: str
     officeRegNumber: ctx.broker.officeRegNumber ?? undefined,
     representativeName: ctx.broker.representativeName ?? undefined,
     subscriberName: t.sub.subscriber_name ?? undefined,
+    ...(personalizedInsert ? { personalizedInsert } : {}),
     edition: { ...ctx.edition, url: appendSid(ctx.edition.url, t.sub.id, ctx.broker.slug) },
     unsubscribeUrl,
     isAd: true as const,
@@ -852,6 +861,63 @@ export async function runTargets(
       ...ctx,
       edition: mergeHydratedEdition(ctx.edition, hydrated),
     };
+  }
+
+  // WP-P1-3: 고유 세그먼트 단위로만 개인화 인서트 사전 워밍업 (구독자 N명이어도 O(고유 세그먼트) 호출 고정)
+  if (
+    isPersonalizedInsertEnabled() &&
+    resolvedTargets.some((t) => t.channel === 'email') &&
+    effectiveCtx.edition.topNews &&
+    effectiveCtx.edition.topNews.length > 0
+  ) {
+    const newsForInsert = effectiveCtx.edition.topNews
+      .map((n) => ({ title: n.title ?? '', source: n.source }))
+      .filter((n) => n.title.trim().length > 0);
+
+    if (newsForInsert.length > 0) {
+      const uniqueSegments = new Map<string, ReturnType<typeof extractSubscriberInterestTags>>();
+      const subSegmentKeys = new Map<string, string>();
+
+      for (const t of resolvedTargets) {
+        if (t.channel !== 'email') continue;
+        const subRow = t.sub as SubscriberRow;
+        const tags = extractSubscriberInterestTags(subRow.interest_profile);
+        if (!tags) continue;
+        const segKey = buildSegmentCacheKey(effectiveCtx.editionKey, tags);
+        if (!segKey) continue;
+        subSegmentKeys.set(t.sub.id, segKey);
+        if (!uniqueSegments.has(segKey)) {
+          uniqueSegments.set(segKey, tags);
+        }
+      }
+
+      if (uniqueSegments.size > 0) {
+        const segmentResults = new Map<string, string>();
+        for (const [segKey, tags] of uniqueSegments.entries()) {
+          if (!tags) continue;
+          const insight = await generatePersonalizedInsert(
+            tags,
+            {
+              theme_title: effectiveCtx.edition.title,
+              ai_briefing: effectiveCtx.edition.headline,
+            },
+            newsForInsert,
+          );
+          if (insight.trim()) {
+            segmentResults.set(segKey, insight.trim());
+          }
+        }
+
+        if (segmentResults.size > 0) {
+          const bySub = new Map<string, string>();
+          for (const [subId, segKey] of subSegmentKeys.entries()) {
+            const val = segmentResults.get(segKey);
+            if (val) bySub.set(subId, val);
+          }
+          effectiveCtx = { ...effectiveCtx, segmentInsertsBySubId: bySub };
+        }
+      }
+    }
   }
 
   for (let i = 0; i < resolvedTargets.length; i += concurrency) {

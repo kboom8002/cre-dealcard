@@ -39,6 +39,8 @@ export interface HotLead {
   totalViews: number;
   lastActiveAt: string | null;
   recentSections: string[];
+  viewedDealTitles?: string[];
+  simulatedRoi?: boolean;
 }
 
 export interface KpiNotice {

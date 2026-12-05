@@ -9,11 +9,27 @@
  *
  * 이 모듈의 함수는 sendGate 안에서만 호출한다. 키가 없으면 호출하지 말고 `NO_PROVIDER`로 차단할 것.
  */
+import crypto from 'node:crypto';
 import { Resend } from 'resend';
 import { sendKakaoAlimtalk } from '@/lib/notification/notification-service';
 import { createModuleLogger } from '@/lib/logger';
+import type { KakaoMessageClass } from './templates/kakao-template-codes';
 
 const log = createModuleLogger('magazine-send-providers');
+const SOLAPI_SEND_MANY_URL = 'https://api.solapi.com/messages/v4/send-many';
+
+export type KakaoAdMode = 'friendtalk' | 'lms' | 'alimtalk_approved';
+
+export function getMagazineKakaoAdMode(): KakaoAdMode {
+  const raw = (process.env.MAGAZINE_KAKAO_AD_MODE ?? '').trim().toLowerCase();
+  if (raw === 'lms') return 'lms';
+  if (raw === 'alimtalk_approved') return 'alimtalk_approved';
+  return 'friendtalk';
+}
+
+export function hasKakaoDoiTemplate(): boolean {
+  return Boolean(process.env.SOLAPI_DOI_TEMPLATE_ID?.trim());
+}
 
 /** 이메일 provider(Resend) 키 존재 여부. 런타임 조회. */
 export function hasEmailProvider(): boolean {
@@ -148,21 +164,191 @@ export interface KakaoSendInput {
   phone: string;
   templateId: string;
   variables: Record<string, string>;
-  /** 템플릿 매핑이 없는 templateId는 notification-service가 이 문구를 본문으로 쓴다 */
+  /** 템플릿 매핑이 없는 templateId는 최종 본문 텍스트를 그대로 사용한다 */
   text: string;
+}
+
+export interface SolapiV4BuildInput {
+  messageClass: KakaoMessageClass;
+  to: string;
+  from: string;
+  pfId: string;
+  templateId?: string;
+  text: string;
+  subject?: string;
+  variables?: Record<string, string>;
+  disableSms?: boolean;
+}
+
+function cleanSolapiPhone(raw: string): string {
+  const digits = raw.replace(/[^0-9]/g, '');
+  if (digits.startsWith('82') && digits.length >= 11) {
+    return `0${digits.slice(2)}`;
+  }
+  return digits;
+}
+
+export function buildSolapiV4AuthHeader(
+  apiKey: string,
+  apiSecret: string,
+  now: Date = new Date(),
+  saltOverride?: string,
+): string {
+  const dateIso = now.toISOString();
+  const salt = saltOverride ?? crypto.randomBytes(16).toString('hex');
+  const signature = crypto
+    .createHmac('sha256', apiSecret)
+    .update(`${dateIso}${salt}`, 'utf8')
+    .digest('hex');
+  return `HMAC-SHA256 apiKey=${apiKey}, date=${dateIso}, salt=${salt}, signature=${signature}`;
+}
+
+export function buildSolapiV4RequestBody(input: SolapiV4BuildInput): {
+  messages: Array<Record<string, unknown>>;
+} {
+  const to = cleanSolapiPhone(input.to);
+  const from = cleanSolapiPhone(input.from);
+
+  if (input.messageClass === 'lms_ad') {
+    return {
+      messages: [
+        {
+          to,
+          from,
+          type: 'LMS',
+          subject: input.subject || '(광고) 부동산 매거진 안내',
+          text: input.text,
+        },
+      ],
+    };
+  }
+
+  if (input.messageClass === 'friendtalk_ad') {
+    return {
+      messages: [
+        {
+          to,
+          from,
+          type: 'CTA',
+          text: input.text,
+          kakaoOptions: {
+            pfId: input.pfId,
+            adFlag: true,
+            disableSms: input.disableSms ?? true,
+          },
+        },
+      ],
+    };
+  }
+
+  // alimtalk_doi (정보성 알림톡 또는 사전 승인된 알림톡)
+  return {
+    messages: [
+      {
+        to,
+        from,
+        type: 'ATA',
+        text: input.text,
+        kakaoOptions: {
+          pfId: input.pfId,
+          templateId: input.templateId ?? '',
+          disableSms: input.disableSms ?? false,
+          ...(input.variables && Object.keys(input.variables).length > 0
+            ? { variables: input.variables }
+            : {}),
+        },
+      },
+    ],
+  };
+}
+
+export async function sendSolapiV4Message(
+  input: Omit<SolapiV4BuildInput, 'from' | 'pfId'> & { from?: string; pfId?: string },
+  opts?: { fetchImpl?: typeof fetch },
+): Promise<ProviderResult> {
+  if (!hasKakaoProvider()) return { ok: false, error: 'NO_PROVIDER: SOLAPI keys missing' };
+  const apiKey = process.env.SOLAPI_API_KEY!.trim();
+  const apiSecret = process.env.SOLAPI_API_SECRET!.trim();
+  const senderPhone = (input.from ?? process.env.SOLAPI_SENDER_PHONE ?? '').trim();
+  const pfId = (input.pfId ?? process.env.SOLAPI_PFID ?? '').trim();
+
+  if (input.messageClass === 'alimtalk_doi' && !input.templateId?.trim()) {
+    return { ok: false, error: 'NO_PROVIDER: SOLAPI templateId missing for ATA' };
+  }
+
+  const body = buildSolapiV4RequestBody({
+    ...input,
+    from: senderPhone,
+    pfId,
+  });
+  const authHeader = buildSolapiV4AuthHeader(apiKey, apiSecret);
+  const fetchFn = opts?.fetchImpl ?? globalThis.fetch;
+
+  try {
+    const res = await fetchFn(SOLAPI_SEND_MANY_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: authHeader,
+      },
+      body: JSON.stringify(body),
+    });
+
+    const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    if (!res.ok) {
+      const errMsg = String(json.errorMessage ?? json.message ?? `HTTP ${res.status}`);
+      log.error('Solapi v4 HTTP error', { status: res.status, message: errMsg });
+      return { ok: false, error: errMsg };
+    }
+
+    const groupInfo =
+      json.groupInfo && typeof json.groupInfo === 'object'
+        ? (json.groupInfo as Record<string, unknown>)
+        : null;
+    const messageId =
+      typeof groupInfo?.groupId === 'string'
+        ? groupInfo.groupId
+        : typeof json.groupId === 'string'
+          ? json.groupId
+          : null;
+    return { ok: true, messageId };
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    log.error('Solapi v4 send exception', { message });
+    return { ok: false, error: message };
+  }
 }
 
 export async function sendKakaoProvider(input: KakaoSendInput): Promise<ProviderResult> {
   if (!hasKakaoProvider()) return { ok: false, error: 'NO_PROVIDER: SOLAPI keys missing' };
-  try {
-    const ok = await sendKakaoAlimtalk({
-      recipientPhone: input.phone,
-      templateId: input.templateId,
-      variables: input.variables,
-      fallbackSms: input.text,
-    });
-    return ok ? { ok: true, messageId: null } : { ok: false, error: 'SOLAPI send returned false' };
-  } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  if (process.env.MAGAZINE_SOLAPI_USE_LEGACY_SERVICE === 'true') {
+    try {
+      const ok = await sendKakaoAlimtalk({
+        recipientPhone: input.phone,
+        templateId: input.templateId,
+        variables: input.variables,
+        fallbackSms: input.text,
+      });
+      return ok ? { ok: true, messageId: null } : { ok: false, error: 'SOLAPI send returned false' };
+    } catch (e) {
+      return { ok: false, error: e instanceof Error ? e.message : String(e) };
+    }
   }
+
+  const adMode = getMagazineKakaoAdMode();
+  const messageClass: KakaoMessageClass =
+    adMode === 'lms'
+      ? 'lms_ad'
+      : adMode === 'alimtalk_approved'
+        ? 'alimtalk_doi'
+        : 'friendtalk_ad';
+
+  return sendSolapiV4Message({
+    messageClass,
+    to: input.phone,
+    templateId: input.templateId,
+    variables: input.variables,
+    text: input.text,
+    disableSms: adMode !== 'lms',
+  });
 }

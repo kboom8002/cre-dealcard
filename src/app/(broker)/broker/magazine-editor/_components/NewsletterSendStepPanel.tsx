@@ -24,6 +24,11 @@ import {
 } from "@/components/workspace/inbox/ContactBulkImportModal";
 import { MAGAZINE_SEND_DAY_LABEL } from "@/lib/magazine/schedule-labels";
 import { isQuietHoursKst } from "@/lib/magazine/kst";
+import {
+  buildNewsletterKakaoGreeting,
+  KAKAO_HONORIFIC_OPTIONS,
+  type KakaoHonorificPreset,
+} from "@/lib/magazine/kakao-greeting";
 import type { DistributeOutcomeCardData } from "./distribute-result-helper";
 import type { NewsletterStepKey } from "./magazine-workspace-types";
 
@@ -47,6 +52,11 @@ export interface NewsletterSendStepPanelProps {
   republishAsToday?: boolean;
   onChangeRepublishAsToday?: (next: boolean) => void;
   publicUrl?: string | null;
+  shortPublicUrl?: string | null;
+  brokerName?: string;
+  brokerOffice?: string;
+  brokerPhone?: string;
+  cadence?: "daily" | "weekly" | "monthly";
   distributeOutcome?: DistributeOutcomeCardData | null;
   quietHoursNow?: boolean;
   sendRuntimeStatus?: {
@@ -107,6 +117,11 @@ export function NewsletterSendStepPanel({
   republishAsToday = false,
   onChangeRepublishAsToday,
   publicUrl = null,
+  shortPublicUrl = null,
+  brokerName,
+  brokerOffice,
+  brokerPhone,
+  cadence = "weekly",
   distributeOutcome = null,
   quietHoursNow,
   sendRuntimeStatus = null,
@@ -126,9 +141,59 @@ export function NewsletterSendStepPanel({
   const [scheduleRecommendedToast, setScheduleRecommendedToast] = useState(false);
   const [localSendMode, setLocalSendMode] = useState<SendDeliveryMode>("now");
   const [clientQuietHours, setClientQuietHours] = useState(false);
+  const [honorificPreset, setHonorificPreset] = useState<KakaoHonorificPreset>("ceo");
+  const [useShortUrl, setUseShortUrl] = useState(true);
+  const [vipCopied, setVipCopied] = useState(false);
   useEffect(() => {
     setClientQuietHours(isQuietHoursKst(new Date()));
   }, []);
+
+  const derivedShortUrl = React.useMemo(() => {
+    if (shortPublicUrl) return shortPublicUrl;
+    if (!publicUrl) return null;
+    try {
+      const parsed = new URL(publicUrl, "https://credeal.net");
+      const parts = parsed.pathname.split("/").filter(Boolean);
+      // /magazine/{broker}/{editionLabel} -> /m/{editionLabel}
+      if (parts.length >= 3 && parts[0] === "magazine") {
+        return `${parsed.origin}/m/${encodeURIComponent(parts[2])}`;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }, [publicUrl, shortPublicUrl]);
+
+  const effectiveVipUrl =
+    (useShortUrl && derivedShortUrl ? derivedShortUrl : publicUrl) ||
+    "https://credeal.net (발행 후 링크 자동 반영)";
+
+  const vipGreetingText = React.useMemo(
+    () =>
+      buildNewsletterKakaoGreeting({
+        headline,
+        briefingBody,
+        publicUrl: effectiveVipUrl,
+        brokerName,
+        brokerOffice,
+        brokerPhone,
+        cadence,
+        honorificPreset,
+      }),
+    [headline, briefingBody, effectiveVipUrl, brokerName, brokerOffice, brokerPhone, cadence, honorificPreset],
+  );
+
+  const handleCopyVipGreeting = async () => {
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(vipGreetingText);
+      }
+      setVipCopied(true);
+      setTimeout(() => setVipCopied(false), 2500);
+    } catch {
+      onCopyKakaoGreeting?.();
+    }
+  };
   const sendMode = controlledSendMode ?? localSendMode;
   const updateSendMode = (nextMode: SendDeliveryMode) => {
     setLocalSendMode(nextMode);
@@ -457,6 +522,88 @@ export function NewsletterSendStepPanel({
             >
               <Copy className="h-5 w-5" aria-hidden="true" />
               <span>링크 복사</span>
+            </button>
+          </div>
+
+          {/* WP-P0-4: 시니어 중개사 전용 VIP 단골 1:1 카톡 복붙·공유 팩 */}
+          <div
+            data-testid="vip-kakao-quick-pack"
+            aria-label="VIP 단골 1:1 카톡 바로 전달"
+            className="rounded-lg border border-amber-300/80 bg-[#FFFDF5] p-3.5 space-y-3 text-[#1D1D1F]"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-sm font-extrabold text-[#1D1D1F]">
+                  VIP 단골 1:1 카톡 바로 전달 (복붙 팩)
+                </p>
+                <p className="text-xs font-medium text-[#515154]">
+                  자동 발송이 꺼져 있거나 등록 구독자가 없어도 호칭 맞춤 인사말을 바로 복사해 보낼 수 있습니다.
+                </p>
+              </div>
+              {derivedShortUrl && (
+                <button
+                  type="button"
+                  data-testid="vip-short-url-toggle"
+                  aria-pressed={useShortUrl}
+                  onClick={() => setUseShortUrl((prev) => !prev)}
+                  className={`min-h-[44px] rounded-md border px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+                    useShortUrl
+                      ? "border-[#1E293B] bg-[#1E293B] text-white"
+                      : "border-[#CBD5E1] bg-white text-[#334155]"
+                  }`}
+                >
+                  {useShortUrl ? "단축 링크(/m/) 사용 중" : "전체 주소 사용 중"}
+                </button>
+              )}
+            </div>
+
+            <div role="radiogroup" aria-label="고객 호칭 선택" className="flex flex-wrap gap-2">
+              {KAKAO_HONORIFIC_OPTIONS.map((opt) => {
+                const active = honorificPreset === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    data-testid={`vip-honorific-chip-${opt.id}`}
+                    onClick={() => setHonorificPreset(opt.id)}
+                    className={`min-h-[44px] rounded-full border px-3.5 py-1.5 text-sm font-bold transition cursor-pointer ${
+                      active
+                        ? "border-[#1D4ED8] bg-blue-50 text-[#1E3A8A]"
+                        : "border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F8FAFC]"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <pre
+              data-testid="vip-kakao-preview-text"
+              className="whitespace-pre-wrap break-words rounded-md border border-amber-200 bg-white p-3 font-sans text-sm font-medium leading-relaxed text-[#1D1D1F]"
+            >
+              {vipGreetingText}
+            </pre>
+
+            <button
+              type="button"
+              data-testid="vip-kakao-copy-btn"
+              onClick={handleCopyVipGreeting}
+              className="w-full min-h-[48px] rounded-md bg-[#FEE500] hover:bg-[#F7DE00] border border-[#EAB308]/50 px-4 py-2.5 text-base font-extrabold text-[#191919] flex items-center justify-center gap-2 cursor-pointer"
+            >
+              {vipCopied ? (
+                <>
+                  <Check className="h-5 w-5 text-emerald-700" aria-hidden="true" />
+                  <span>복사 완료! 카톡 대화창에 붙여넣기 하세요</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="h-5 w-5" aria-hidden="true" />
+                  <span>호칭 맞춤 인사말 + 링크 한 번에 복사</span>
+                </>
+              )}
             </button>
           </div>
         </div>

@@ -297,7 +297,8 @@ describe('Four-Day Audit Remediation Regression Suite (Waves 1–3)', () => {
         />,
       );
       expect(viewerShownHtml).toContain('viewer-market-temp-badge');
-      expect(viewerShownHtml).toContain('시장 분위기: 적극 매수');
+      expect(viewerShownHtml).toContain('시장 분위기: 거래 활발');
+      expect(viewerShownHtml).not.toContain('적극 매수');
     });
   });
 

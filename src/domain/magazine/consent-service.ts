@@ -168,7 +168,7 @@ export function mergeInterest(existing: unknown, incoming: unknown): unknown {
 
 function buildInterestProfile(
   existing: unknown,
-  input: Pick<ValidatedSubscribeInput, 'tags' | 'referrer'> & { origin: SubscribeSource },
+  input: Pick<ValidatedSubscribeInput, 'tags' | 'referrer' | 'budgetEntityTier' | 'buyerPurpose'> & { origin: SubscribeSource },
 ): Record<string, unknown> {
   // DC-9 저장 규칙: interest_profile.tags = { regions, assetTypes } (tags.ts). 레거시 평탄 배열은 그룹으로 변환해 병합한다.
   const base: Record<string, unknown> = isPlainObject(existing) ? { ...existing } : {};
@@ -177,6 +177,8 @@ function buildInterestProfile(
   if (typeof base.origin !== 'string') incoming.origin = input.origin; // 최초 유입 출처는 재구독해도 보존
   const groups = normalizeTagGroups(input.tags);
   if (groups.regions.length || groups.assetTypes.length) incoming.tags = groups;
+  if (input.budgetEntityTier) incoming.budgetEntityTier = input.budgetEntityTier;
+  if (input.buyerPurpose) incoming.buyerPurpose = input.buyerPurpose;
   if (input.referrer) incoming.referrer = input.referrer;
   const merged = mergeInterest(base, incoming);
   return isPlainObject(merged) ? merged : { ...incoming };
@@ -253,8 +255,20 @@ export type RecordOptInOutcome = 'created' | 'updated' | 'resubscribe_pending' |
 export type PendingReason = 'NO_EMAIL_CONFIRM_CHANNEL';
 
 /** 신청 입력만으로 판단(공개 응답이 기존 구독 여부를 드러내지 않도록 저장된 행은 보지 않는다). */
-export function pendingReasonForInput(input: { email?: string | null; channel: SubscribeChannel }): PendingReason | null {
-  return input.email && (input.channel === 'email' || input.channel === 'both') ? null : 'NO_EMAIL_CONFIRM_CHANNEL';
+export function pendingReasonForInput(input: {
+  email?: string | null;
+  phone?: string | null;
+  channel: SubscribeChannel;
+}): PendingReason | null {
+  if (input.email && (input.channel === 'email' || input.channel === 'both')) return null;
+  if (
+    input.phone &&
+    (input.channel === 'kakao' || input.channel === 'both') &&
+    Boolean(process.env.SOLAPI_DOI_TEMPLATE_ID?.trim())
+  ) {
+    return null;
+  }
+  return 'NO_EMAIL_CONFIRM_CHANNEL';
 }
 
 /** 저장된 구독자 행 기준(소유자 UI용): confirmed면 null, pending이면 확인 채널 유무로 사유 도출. */
@@ -626,9 +640,19 @@ export interface EmailMessage {
   fromName?: string | null;
 }
 
+export interface KakaoDoiMessage {
+  phone: string;
+  templateId: string;
+  text: string;
+  variables: Record<string, string>;
+  confirmUrl: string;
+}
+
 export interface SendOptInDeps {
   /** 기본: Resend 직접 호출(키 없으면 NO_PROVIDER). 테스트에서는 mock 주입. */
   sendEmail?: (msg: EmailMessage) => Promise<{ ok: boolean; noProvider?: boolean }>;
+  /** 카카오 단독 구독자용 정보성 알림톡 발송기 (테스트 mock 주입 가능). */
+  sendKakaoDoi?: (msg: KakaoDoiMessage) => Promise<{ ok: boolean; noProvider?: boolean }>;
 }
 
 /** 확인 링크 URL 생성: /api/public/magazine/confirm?t=...&b=... (절대 https URL 검증 포함) */
@@ -660,16 +684,31 @@ async function defaultSendEmail(msg: EmailMessage): Promise<{ ok: boolean; noPro
   return { ok: true };
 }
 
+async function defaultSendKakaoDoi(msg: KakaoDoiMessage): Promise<{ ok: boolean; noProvider?: boolean }> {
+  const { hasKakaoProvider, sendSolapiV4Message } = await import('./send-providers');
+  if (!hasKakaoProvider()) return { ok: false, noProvider: true };
+  const res = await sendSolapiV4Message({
+    messageClass: 'alimtalk_doi',
+    to: msg.phone,
+    templateId: msg.templateId,
+    text: msg.text,
+    variables: msg.variables,
+    disableSms: false,
+  });
+  return { ok: res.ok };
+}
+
 /**
  * 구독 확인 메시지 발송.
  *  - MAGAZINE_SEND_ENABLED=true **그리고** dry-run 해제일 때만 실제 발송. 아니면 보내지 않고 사유 반환(구독자는 pending 유지).
  *  - allowlist(canary)가 설정된 경우 목록 밖 수신자에게는 보내지 않는다.
- *  - 이메일 채널만 지원. 카카오 전용 구독은 알림톡 확인 템플릿 승인 전까지 CHANNEL_NOT_AVAILABLE.
+ *  - 이메일 우선 발송. 이메일이 없는 카카오 전용 구독은 SOLAPI_DOI_TEMPLATE_ID 설정 시 정보성 알림톡으로 발송, 미설정 시 CHANNEL_NOT_AVAILABLE.
  */
 export async function sendOptInConfirmation(
   params: {
     channel: SubscribeChannel;
     email?: string | null;
+    phone?: string | null;
     brokerSlug: string;
     brokerName?: string | null;
     brokerContact?: string | null;
@@ -680,16 +719,72 @@ export async function sendOptInConfirmation(
 ): Promise<SendOptInResult> {
   if (!isMagazineSendEnabled()) return { sent: false, reason: 'SEND_DISABLED' };
   if (isMagazineSendDryRun()) return { sent: false, reason: 'DRY_RUN' };
-  if (!params.email || (params.channel !== 'email' && params.channel !== 'both')) {
+
+  const allow = getMagazineSendAllowlist();
+  const canUseEmail = Boolean(params.email && (params.channel === 'email' || params.channel === 'both'));
+  if (canUseEmail && params.email) {
+    if (allow.size > 0 && !allow.has(params.email.toLowerCase())) {
+      return { sent: false, reason: 'NOT_ALLOWLISTED' };
+    }
+
+    let rendered;
+    try {
+      const confirmUrl = buildConfirmUrl(params.token, params.brokerSlug);
+      rendered = renderOptInConfirmEmail({
+        brokerName: params.brokerName,
+        brokerContact: params.brokerContact,
+        subscriberName: params.subscriberName,
+        confirmUrl,
+        ttlDays: CONFIRM_TOKEN_TTL_DAYS,
+      });
+    } catch (err) {
+      log.error('[consent] 확인 메일 렌더 실패', {
+        message: redactPiiInText(err instanceof Error ? err.message : '').slice(0, 200),
+      });
+      return { sent: false, reason: 'INVALID_URL' };
+    }
+
+    try {
+      const r = await (deps.sendEmail ?? defaultSendEmail)({
+        to: params.email,
+        fromName: params.brokerName ?? null,
+        ...rendered,
+      });
+      if (r.noProvider) return { sent: false, reason: 'NO_PROVIDER' };
+      return r.ok ? { sent: true } : { sent: false, reason: 'FAILED' };
+    } catch (err) {
+      log.error('[consent] 확인 메일 발송 예외', {
+        message: redactPiiInText(err instanceof Error ? err.message : '').slice(0, 200),
+      });
+      return { sent: false, reason: 'FAILED' };
+    }
+  }
+
+  const doiTemplateId = (process.env.SOLAPI_DOI_TEMPLATE_ID ?? '').trim();
+  const canUseKakaoDoi = Boolean(
+    params.phone && (params.channel === 'kakao' || params.channel === 'both') && doiTemplateId,
+  );
+  if (!canUseKakaoDoi || !params.phone) {
     return { sent: false, reason: 'CHANNEL_NOT_AVAILABLE' };
   }
-  const allow = getMagazineSendAllowlist();
-  if (allow.size > 0 && !allow.has(params.email.toLowerCase())) return { sent: false, reason: 'NOT_ALLOWLISTED' };
 
-  let rendered;
+  const cleanDigits = params.phone.replace(/[^0-9]/g, '');
+  const e164Candidate = cleanDigits.startsWith('0') ? `+82${cleanDigits.slice(1)}` : `+${cleanDigits}`;
+  if (
+    allow.size > 0 &&
+    !allow.has(params.phone.trim()) &&
+    !allow.has(cleanDigits) &&
+    !allow.has(e164Candidate)
+  ) {
+    return { sent: false, reason: 'NOT_ALLOWLISTED' };
+  }
+
+  let confirmUrl: string;
+  let renderedKakao: { text: string; variables: Record<string, string> };
   try {
-    const confirmUrl = buildConfirmUrl(params.token, params.brokerSlug);
-    rendered = renderOptInConfirmEmail({
+    confirmUrl = buildConfirmUrl(params.token, params.brokerSlug);
+    const { renderOptInConfirmKakaoText } = await import('./templates/opt-in-confirm-kakao');
+    renderedKakao = renderOptInConfirmKakaoText({
       brokerName: params.brokerName,
       brokerContact: params.brokerContact,
       subscriberName: params.subscriberName,
@@ -697,20 +792,26 @@ export async function sendOptInConfirmation(
       ttlDays: CONFIRM_TOKEN_TTL_DAYS,
     });
   } catch (err) {
-    log.error('[consent] 확인 메일 렌더 실패', { message: redactPiiInText(err instanceof Error ? err.message : '').slice(0, 200) });
+    log.error('[consent] 확인 알림톡 렌더 실패', {
+      message: redactPiiInText(err instanceof Error ? err.message : '').slice(0, 200),
+    });
     return { sent: false, reason: 'INVALID_URL' };
   }
 
   try {
-    const r = await (deps.sendEmail ?? defaultSendEmail)({
-      to: params.email,
-      fromName: params.brokerName ?? null,
-      ...rendered,
+    const r = await (deps.sendKakaoDoi ?? defaultSendKakaoDoi)({
+      phone: params.phone,
+      templateId: doiTemplateId,
+      text: renderedKakao.text,
+      variables: renderedKakao.variables,
+      confirmUrl,
     });
     if (r.noProvider) return { sent: false, reason: 'NO_PROVIDER' };
     return r.ok ? { sent: true } : { sent: false, reason: 'FAILED' };
   } catch (err) {
-    log.error('[consent] 확인 메일 발송 예외', { message: redactPiiInText(err instanceof Error ? err.message : '').slice(0, 200) });
+    log.error('[consent] 확인 알림톡 발송 예외', {
+      message: redactPiiInText(err instanceof Error ? err.message : '').slice(0, 200),
+    });
     return { sent: false, reason: 'FAILED' };
   }
 }

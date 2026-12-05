@@ -1,14 +1,69 @@
 // src/lib/external/bok-ecos-api.ts
 // 한국은행 ECOS 경제통계시스템 Open API — 예금은행 가중평균금리 (월간)
-// 통계표: 121Y006 (예금은행 대출금리 - 신규취급액 기준), 항목: BECBLA02 (기업대출)
+// 통계표: 121Y006 (예금은행 대출금리 - 신규취급액 기준)
+// 항목: BECBLA02 (기업대출 평균금리) / BECBLA01 (신규취급액 기준 전체 대출평균금리)
 import { createModuleLogger } from '@/lib/logger';
 
 const logger = createModuleLogger('bok-ecos-api');
 
+export type BokEcosSeriesKind = 'corporate_loan_rate' | 'total_new_loan_rate';
+
+export const BOK_ECOS_SERIES_REGISTRY: Readonly<
+  Record<
+    'BECBLA01' | 'BECBLA02',
+    {
+      statCode: '121Y006';
+      itemCode: 'BECBLA01' | 'BECBLA02';
+      seriesKind: BokEcosSeriesKind;
+      canonicalLabel: string;
+      forbiddenKeywords: readonly string[];
+    }
+  >
+> = {
+  BECBLA02: {
+    statCode: '121Y006',
+    itemCode: 'BECBLA02',
+    seriesKind: 'corporate_loan_rate',
+    canonicalLabel: '예금은행 기업대출 평균금리 (신규취급액 기준)',
+    forbiddenKeywords: ['전체 대출평균', '가계대출'],
+  },
+  BECBLA01: {
+    statCode: '121Y006',
+    itemCode: 'BECBLA01',
+    seriesKind: 'total_new_loan_rate',
+    canonicalLabel: '예금은행 신규취급액 전체 대출평균 금리',
+    forbiddenKeywords: ['기업대출 전용'],
+  },
+};
+
+/**
+ * T08: BOK ECOS 원천 항목 코드(BECBLA01 vs BECBLA02)와 선언된 차트 라벨의 교차 사용을 차단한다.
+ */
+export function assertBokSeriesLabelMatchesCode(
+  itemCode: 'BECBLA01' | 'BECBLA02',
+  declaredLabel: string,
+): { valid: boolean; error: string | null } {
+  const spec = BOK_ECOS_SERIES_REGISTRY[itemCode];
+  const label = (declaredLabel ?? '').trim();
+  if (!label) {
+    return { valid: false, error: `ECOS 항목 ${itemCode}에 라벨이 없습니다.` };
+  }
+  for (const bad of spec.forbiddenKeywords) {
+    if (label.includes(bad)) {
+      return {
+        valid: false,
+        error: `BOK ECOS 항목 ${itemCode}(${spec.canonicalLabel})에 잘못된 계열 라벨("${declaredLabel}")이 지정되었습니다 (T08).`,
+      };
+    }
+  }
+  return { valid: true, error: null };
+}
+
 export interface BokMonthlyLoanRatePoint {
   ym: string; // "YYYYMM"
   periodLabel: string; // 예: "26.09"
-  corporateLoanRatePct: number; // 예: 4.62
+  corporateLoanRatePct: number; // 예: 4.62 (BECBLA02)
+  totalNewLoanRatePct?: number; // 예: 4.55 (BECBLA01)
 }
 
 interface CacheEntry {
@@ -38,6 +93,7 @@ function formatPeriodLabel(ym: string): string {
  */
 export async function fetchBokMonthlyLoanRates(
   months = 6,
+  itemCode: 'BECBLA02' | 'BECBLA01' = 'BECBLA02',
 ): Promise<BokMonthlyLoanRatePoint[]> {
   const apiKey = (
     process.env.BOK_ECOS_API_KEY ||
@@ -50,7 +106,7 @@ export async function fetchBokMonthlyLoanRates(
   }
 
   const safeMonths = Math.max(2, Math.min(12, Math.floor(months)));
-  const cacheKey = `121Y006:BECBLA02:${safeMonths}`;
+  const cacheKey = `121Y006:${itemCode}:${safeMonths}`;
   const nowMs = Date.now();
   const cached = ecosCache.get(cacheKey);
   if (cached && cached.expiresAt > nowMs) {
@@ -61,7 +117,7 @@ export async function fetchBokMonthlyLoanRates(
   // 한국은행 월간 금리는 전월말~익월 중순 공표 지연이 있어 +3개월 여유 구간으로 조회
   const startYm = shiftYearMonth(now, -(safeMonths + 3));
   const endYm = shiftYearMonth(now, 0);
-  const url = `https://ecos.bok.or.kr/api/StatisticSearch/${encodeURIComponent(apiKey)}/json/kr/1/24/121Y006/M/${startYm}/${endYm}/BECBLA02`;
+  const url = `https://ecos.bok.or.kr/api/StatisticSearch/${encodeURIComponent(apiKey)}/json/kr/1/24/121Y006/M/${startYm}/${endYm}/${itemCode}`;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 5000);
@@ -97,10 +153,12 @@ export async function fetchBokMonthlyLoanRates(
       const val = parseFloat(String(row?.DATA_VALUE ?? '').trim());
       if (!/^\d{6}$/.test(ym) || !Number.isFinite(val)) continue;
       if (val < 0.5 || val > 25) continue;
+      const roundedVal = Math.round(val * 100) / 100;
       parsed.push({
         ym,
         periodLabel: formatPeriodLabel(ym),
-        corporateLoanRatePct: Math.round(val * 100) / 100,
+        corporateLoanRatePct: roundedVal,
+        ...(itemCode === 'BECBLA01' ? { totalNewLoanRatePct: roundedVal } : {}),
       });
     }
 

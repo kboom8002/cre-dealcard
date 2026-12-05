@@ -87,9 +87,12 @@ describe('MagazineView 렌더 스모크', () => {
     expect(all.indexOf('featured_deals')).toBeLessThan(all.indexOf('broker_profile'));
   });
 
-  it('모바일 간소화 원칙에 따라 tax_clinic 유틸리티 카드도 뷰어에서 비노출한다', () => {
-    expect(sectionIds(render(FULL, { target: 'buyer' }))).not.toContain('tax_clinic');
-    expect(sectionIds(render(FULL))).not.toContain('tax_clinic');
+  it('V-NL-M1-02: tax_clinic 데이터가 있으면 buyer/all 타깃 뷰어 모두에 노출된다(없거나 비활성이면 생략)', () => {
+    expect(sectionIds(render(FULL, { target: 'buyer' }))).toContain('tax_clinic');
+    expect(sectionIds(render(FULL))).toContain('tax_clinic');
+    const withoutTax = { ...FULL } as Record<string, unknown>;
+    delete withoutTax.tax_clinic;
+    expect(sectionIds(render(withoutTax, { target: 'buyer' }))).not.toContain('tax_clinic');
   });
 
   it('sections[].enabled=false 인 섹션은 렌더하지 않는다', () => {

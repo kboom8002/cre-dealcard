@@ -10,6 +10,12 @@ import { postSubscribe } from '@/components/magazine/subscribe-api';
 import { hasLocalBrokerSubscribed, markBrokerSubscribed } from '@/lib/magazine/subscriber-local-state';
 import { digitsOnly, formatKrPhoneInput, isPlausiblePhoneDigits } from '@/lib/magazine/phone-input';
 import { MAGAZINE_SEND_DAY_LABEL } from '@/lib/magazine/schedule-labels';
+import {
+  BUDGET_ENTITY_TIER_OPTIONS,
+  BUYER_PURPOSE_OPTIONS,
+  type BudgetEntityTier,
+  type BuyerPurposeKind,
+} from '@/components/magazine/buyer-purpose-meta';
 
 type Channel = 'kakao' | 'email' | 'both';
 
@@ -71,6 +77,8 @@ export function SubscribeCard({
   const [email, setEmail] = useState('');
   const [followUpEmail, setFollowUpEmail] = useState('');
   const [name, setName] = useState('');
+  const [budgetEntityTier, setBudgetEntityTier] = useState<BudgetEntityTier | null>(null);
+  const [buyerPurpose, setBuyerPurpose] = useState<BuyerPurposeKind | null>(null);
   const [consent, setConsent] = useState<ConsentState>(EMPTY_CONSENT);
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [alreadySubscribedLocally, setAlreadySubscribedLocally] = useState(false);
@@ -134,6 +142,8 @@ export function SubscribeCard({
       email: sendEmail ? trimmedEmail : undefined,
       name: name.trim() || undefined,
       channel: effectiveChannel,
+      ...(budgetEntityTier ? { budgetEntityTier } : {}),
+      ...(buyerPurpose ? { buyerPurpose } : {}),
       source,
       referrer: refParam || undefined,
       consent: toConsentPayload(consent),
@@ -780,6 +790,55 @@ export function SubscribeCard({
               />
             </div>
           )}
+
+          {/* M7.1 선택형 예산·주체 2계층 & 4대 매수 목적 칩 (건너뛰기 가능) */}
+          <fieldset className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+            <legend className="px-1 text-[13px] font-bold text-slate-700">
+              맞춤 리포트 기준 (선택 · 건너뛰기 가능)
+            </legend>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="예산 및 매수 주체">
+              {BUDGET_ENTITY_TIER_OPTIONS.map((opt) => {
+                const active = budgetEntityTier === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    data-testid={`subscribe-tier-${opt.id}`}
+                    aria-pressed={active}
+                    onClick={() => setBudgetEntityTier(active ? null : opt.id)}
+                    className={`min-h-10 rounded-lg border px-2.5 py-1 text-[13px] font-bold transition-colors ${
+                      active
+                        ? 'border-indigo-700 bg-indigo-700 text-white'
+                        : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-100'
+                    }`}
+                  >
+                    {opt.shortLabel}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="주요 매수 목적">
+              {BUYER_PURPOSE_OPTIONS.map((opt) => {
+                const active = buyerPurpose === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    data-testid={`subscribe-purpose-${opt.id}`}
+                    aria-pressed={active}
+                    onClick={() => setBuyerPurpose(active ? null : opt.id)}
+                    className={`min-h-10 rounded-lg border px-2.5 py-1 text-[13px] font-bold transition-colors ${
+                      active
+                        ? 'border-slate-900 bg-slate-900 text-white'
+                        : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-100'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
 
           <ConsentCheckboxes value={consent} onChange={setConsent} idPrefix={`sc-${source}`} />
           <p className="text-[14px] text-slate-700 leading-snug break-keep">

@@ -1172,7 +1172,7 @@ const INTERNAL_LABEL_RE =
 
 const CONCISE_CHANNEL_FALLBACKS: Readonly<Record<SpecificNewsChannelId, readonly [string, string]>> = {
   real_estate: [
-    '지하철역 가까운 알짜 빌딩으로 실사용과 임대 목적의 매수 문의가 꾸준히 모이고 있습니다.',
+    '지하철역 가까운 중소형 빌딩으로 실사용과 임대 목적의 매수 문의가 꾸준히 모이고 있습니다.',
     '단순 월세 수익뿐 아니라 세입자 계약 기간과 건물 수리 상태를 함께 살피시면 더욱 안전합니다.',
   ],
   economy_finance: [
@@ -1464,11 +1464,9 @@ export function clusterArticlesIntoFiveIssues(
     if (opts.toneStance === 'positive') {
       if (sentiment === 'bullish') score += 22;
       else if (sentiment === 'neutral') score += 2;
-      else score -= 20;
     } else if (opts.toneStance === 'negative') {
       if (sentiment === 'bearish') score += 28;
       else if (sentiment === 'neutral') score += 4;
-      else score -= 24;
     } else if (opts.toneStance === 'neutral') {
       if (sentiment === 'neutral') score += 8;
       else if (sentiment === 'bullish') score += 5;
@@ -1599,7 +1597,7 @@ export function clusterArticlesIntoFiveIssues(
     clusters.push({ primary: entry.item, related, channel: entry.channel });
   }
 
-  // 거래 온도(positive/negative) 설정 시 1번 대표 카드가 목표 온도와 부합하도록 정렬
+  // 거래 온도(positive/negative) 설정 시 비필수 슬롯에서 1번 카드가 목표 온도와 부합하도록 정렬
   if (opts.toneStance === 'negative') {
     const rank = (s: 'bullish' | 'neutral' | 'bearish') =>
       s === 'bearish' ? 0 : s === 'neutral' ? 1 : 2;
@@ -1618,8 +1616,42 @@ export function clusterArticlesIntoFiveIssues(
     );
   }
 
+  // M4.2 V-54: 필수 소식(기준금리·확정 대출/세법 규제)은 어떤 톤에서도 1번 또는 2번 슬롯에 유지
+  const isMustCarryCluster = (c: { primary: NewsPoolItem }): boolean => {
+    if (c.primary.mustCarry === true) return true;
+    const t = `${c.primary.title ?? ''} ${c.primary.summary ?? ''}`;
+    if (c.primary.channel === 'culture_lifestyle') return false;
+    return /기준금리.*(?:인상|인하|동결)|금통위.*기준금리|시행.*(?:상임법|지방세|종부세|취득세)/.test(t);
+  };
+  const mustCarryClusters = clusters.filter(isMustCarryCluster);
+  const nonMustCarryClusters = clusters.filter((c) => !isMustCarryCluster(c));
+  const orderedClusters = [...mustCarryClusters.slice(0, 2), ...nonMustCarryClusters, ...mustCarryClusters.slice(2)];
+
+  // M4.2 V-53: 반대 신호가 후보에 있으면 top-5 안에 최소 1개 이상 보존 (5번째 슬롯 교체)
+  if (
+    orderedClusters.length >= ISSUE_CARD_COUNT &&
+    (opts.toneStance === 'positive' || opts.toneStance === 'negative')
+  ) {
+    const oppositeSent = opts.toneStance === 'positive' ? 'bearish' : 'bullish';
+    const topFive = orderedClusters.slice(0, ISSUE_CARD_COUNT);
+    const hasCounter = topFive.some((c) => inferCreArticleSentiment(c.primary) === oppositeSent);
+    if (!hasCounter) {
+      const counterCandidate = orderedClusters
+        .slice(ISSUE_CARD_COUNT)
+        .find((c) => inferCreArticleSentiment(c.primary) === oppositeSent) ??
+        pool.find((p) => p.sentiment === oppositeSent && !usedIds.has(String(p.item.id ?? p.item.title)));
+      if (counterCandidate) {
+        const replacement =
+          'primary' in counterCandidate
+            ? counterCandidate
+            : { primary: counterCandidate.item, related: [], channel: counterCandidate.channel };
+        orderedClusters[ISSUE_CARD_COUNT - 1] = replacement;
+      }
+    }
+  }
+
   // 3. 각 클러스터를 저널리즘 2단 헤드라인 + 1줄 부제 + 핵심 팩트 불릿 + 호환 브리프 + 포스트잇 5톤으로 변환
-  return clusters.slice(0, ISSUE_CARD_COUNT).map((cluster, idx) => {
+  return orderedClusters.slice(0, ISSUE_CARD_COUNT).map((cluster, idx) => {
     const { primary, related, channel } = cluster;
     const memoTone = POST_IT_TONES[idx % POST_IT_TONES.length];
     const title =
@@ -1668,6 +1700,7 @@ export function clusterArticlesIntoFiveIssues(
       ...(typeof primary.url === 'string' && /^https?:\/\//i.test(primary.url.trim())
         ? { url: primary.url.trim() }
         : {}),
+      ...(isMustCarryCluster(cluster) ? { mustCarry: true } : {}),
       articleCount: 1 + related.length,
     };
   });

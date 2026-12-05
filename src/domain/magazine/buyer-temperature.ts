@@ -276,6 +276,9 @@ export interface TemperatureResult {
   /** 마지막 열람(이벤트 page_view 또는 profile.lastEngagedAt) — 없으면 null */
   lastEngagedAt: string | null;
   lastActivityAt: string | null;
+  /** M7.2 누적 10회+ 오픈 또는 계산기+자료문의 조합 VIP 핵심 자문 승격 */
+  isVipAdvisoryTarget?: boolean;
+  vipBadgeLabel?: string;
 }
 
 function tierForScore(score: number): TemperatureTierConfig {
@@ -325,6 +328,11 @@ export function computeBuyerTemperature(input: TemperatureInput): TemperatureRes
     reason = 'stale_cooling';
   }
 
+  const isVipAdvisoryTarget =
+    (input.events ?? []).filter((e) => e.event_type === 'page_view').length >= 10 ||
+    (profile.readArticleCount ?? 0) >= 10 ||
+    (cross.counts.calc_simulate > 0 && cross.counts.im_request > 0);
+
   return {
     tier,
     composite,
@@ -334,6 +342,43 @@ export function computeBuyerTemperature(input: TemperatureInput): TemperatureRes
     counts: cross.counts,
     lastEngagedAt: hasEngagement ? new Date(lastEngagedMs).toISOString() : null,
     lastActivityAt: cross.lastActivityAt,
+    isVipAdvisoryTarget,
+    ...(isVipAdvisoryTarget ? { vipBadgeLabel: '🏛️ VIP 핵심 자문 대상' } : {}),
+  };
+}
+
+export interface MeaningfulReplyMetrics {
+  uniqueDelivered: number;
+  uniqueMeaningfulRepliers: number;
+  meaningfulReplyRatePct: number;
+  offlineInquiryCount: number;
+  totalWithOfflineCount: number;
+}
+
+/**
+ * T18: 단순 오픈율(Apple MPP 착시)과 분리된 '정상 도달 고유 수신자 대비 유효 회신율'.
+ * 예: 10명 정상 도달, ['demo-a', 'demo-a', 'demo-b'] 3건 회신 -> 고유 회신자 2명 -> 20%.
+ */
+export function computeMeaningfulReplyMetrics(input: {
+  deliveredRecipientIds: readonly string[];
+  meaningfulReplierIds: readonly string[];
+  offlineInquiryCount?: number;
+}): MeaningfulReplyMetrics {
+  const deliveredSet = new Set(input.deliveredRecipientIds.map((s) => s.trim()).filter(Boolean));
+  const replierSet = new Set(input.meaningfulReplierIds.map((s) => s.trim()).filter(Boolean));
+  const uniqueDelivered = deliveredSet.size;
+  const uniqueMeaningfulRepliers = replierSet.size;
+  const meaningfulReplyRatePct =
+    uniqueDelivered > 0
+      ? Math.round((uniqueMeaningfulRepliers / uniqueDelivered) * 1000) / 10
+      : 0;
+  const offlineInquiryCount = Math.max(0, Math.floor(input.offlineInquiryCount ?? 0));
+  return {
+    uniqueDelivered,
+    uniqueMeaningfulRepliers,
+    meaningfulReplyRatePct,
+    offlineInquiryCount,
+    totalWithOfflineCount: uniqueMeaningfulRepliers + offlineInquiryCount,
   };
 }
 

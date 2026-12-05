@@ -12,6 +12,11 @@ import {
   computeRoi,
   type RoiInputs,
 } from "@/components/magazine/roi-calc";
+import {
+  BUYER_ENTITY_OPTIONS,
+  computeRtiAndCorpTaxSim,
+  type BuyerEntityKind,
+} from "@/components/magazine/cre-financing-tax-sim";
 
 export interface RoiCalculatorProps {
   /** 매물 기본 매입가 (원, optional prefill) */
@@ -248,6 +253,21 @@ export function RoiCalculator({
 
   // 계산 엔진은 roi-calc.ts(순수 함수) — 식 변경 금지
   const result = useMemo(() => computeRoi(inputs), [inputs]);
+  const [buyerEntity, setBuyerEntity] = useState<BuyerEntityKind>("individual");
+  const [isLandPermitZone, setIsLandPermitZone] = useState(false);
+  const [residentialAreaRatioPct, setResidentialAreaRatioPct] = useState(0);
+  const [rentFreeMonths, setRentFreeMonths] = useState(0);
+  const rtiTaxSim = useMemo(
+    () =>
+      computeRtiAndCorpTaxSim({
+        ...inputs,
+        buyerEntity,
+        isLandPermitZone,
+        residentialAreaRatioPct,
+        rentFreeMonths,
+      }),
+    [inputs, buyerEntity, isLandPermitZone, residentialAreaRatioPct, rentFreeMonths],
+  );
   const { vacancyFloors, totalFloors } = inputs;
 
   // 색은 보조 — 모든 지표는 숫자/부호/라벨 텍스트로도 구분된다 (Daylight Paper 고대비 잉크)
@@ -424,6 +444,166 @@ export function RoiCalculator({
           </p>
         </div>
       )}
+
+      {/* WP-P1-5: 개인 vs 법인 대출한도(RTI 1.5배)·취득세 중과 비교 */}
+      <details
+        className="group rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-1"
+        data-testid="roi-rti-corp-tax-panel"
+        onToggle={(e) => {
+          if ((e.currentTarget as HTMLDetailsElement).open && !touched.current.has("rti_corp_tax")) {
+            touched.current.add("rti_corp_tax");
+            onInteract?.("rti_corp_tax");
+          }
+        }}
+      >
+        <summary className="flex min-h-12 cursor-pointer items-center justify-between text-sm font-bold text-slate-900 hover:text-blue-800">
+          <span>개인 vs 법인 대출한도(RTI)·취득세 비교 ▾</span>
+          <span className="rounded-md bg-white px-2 py-0.5 text-xs font-bold text-slate-700 border border-slate-200">
+            RTI {rtiTaxSim.rtiRatio >= 99 ? "무차입" : `${rtiTaxSim.rtiRatio.toFixed(2)}배`}
+          </span>
+        </summary>
+        <div className="mt-2 pb-3 space-y-3 text-sm text-slate-800">
+          <div role="radiogroup" aria-label="매수 주체 선택" className="grid grid-cols-1 gap-2">
+            {BUYER_ENTITY_OPTIONS.map((opt) => {
+              const selected = buyerEntity === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  data-testid={`roi-entity-${opt.id}`}
+                  onClick={() => {
+                    setBuyerEntity(opt.id);
+                    if (!touched.current.has("rti_corp_tax")) {
+                      touched.current.add("rti_corp_tax");
+                    }
+                    onInteract?.("rti_corp_tax");
+                  }}
+                  className={`min-h-[44px] rounded-lg border px-3 py-2 text-left transition cursor-pointer ${
+                    selected
+                      ? "border-blue-700 bg-blue-50 text-slate-950"
+                      : "border-slate-300 bg-white text-slate-800 hover:bg-slate-50"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold">{opt.label}</span>
+                    <span
+                      className={`rounded px-2 py-0.5 text-xs font-extrabold ${
+                        opt.id === "corp_overcrowded_under5y"
+                          ? "bg-rose-100 text-rose-900"
+                          : "bg-emerald-100 text-emerald-900"
+                      }`}
+                    >
+                      {opt.taxBadge}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-xs text-slate-700 leading-snug">{opt.description}</p>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 rounded-lg border border-slate-200 bg-white p-2.5 text-sm">
+            <label className="flex min-h-12 cursor-pointer items-center gap-2 font-semibold text-slate-800">
+              <input
+                type="checkbox"
+                data-testid="roi-land-permit-toggle"
+                checked={isLandPermitZone}
+                onChange={(e) => setIsLandPermitZone(e.target.checked)}
+                className="h-4 w-4 rounded border-slate-300"
+              />
+              <span>토지거래허가구역 (LTV 40%)</span>
+            </label>
+            <label className="flex min-h-12 items-center justify-between gap-2 font-semibold text-slate-800">
+              <span>주택 면적(%)</span>
+              <input
+                type="number"
+                min={0}
+                max={100}
+                value={residentialAreaRatioPct}
+                onChange={(e) => setResidentialAreaRatioPct(Math.min(100, Math.max(0, Number(e.target.value) || 0)))}
+                className="min-h-10 w-16 rounded border border-slate-300 px-2 text-right font-bold"
+              />
+            </label>
+            <label className="flex min-h-12 items-center justify-between gap-2 font-semibold text-slate-800">
+              <span>무상임대(개월)</span>
+              <input
+                type="number"
+                min={0}
+                max={12}
+                value={rentFreeMonths}
+                onChange={(e) => setRentFreeMonths(Math.min(12, Math.max(0, Number(e.target.value) || 0)))}
+                className="min-h-10 w-16 rounded border border-slate-300 px-2 text-right font-bold"
+              />
+            </label>
+          </div>
+
+          <dl className="space-y-1.5 rounded-lg border border-slate-200 bg-white p-3">
+            <Row
+              dt="개인 비주거용 RTI (1.50배 기준)"
+              dd={
+                <span
+                  data-testid="roi-rti-verdict"
+                  className={`font-extrabold ${rtiTaxSim.rtiPassed ? "text-emerald-800" : "text-rose-800"}`}
+                >
+                  {rtiTaxSim.rtiRatio >= 99
+                    ? "무차입 (해당 없음)"
+                    : `${rtiTaxSim.rtiRatio.toFixed(2)}배 (${rtiTaxSim.rtiPassed ? "기준 충족" : "한도 미달 주의"})`}
+                </span>
+              }
+            />
+            <Row
+              dt="RTI 1.50배 기준 적정 대출 상한"
+              dd={<span className="font-bold text-slate-900">{formatPriceKo(rtiTaxSim.maxLoanForRti150)}</span>}
+            />
+            {!rtiTaxSim.rtiPassed && rtiTaxSim.rtiShortfallEquityWon > 0 && (
+              <Row
+                dt="RTI 충족을 위한 추가 자기자본"
+                dd={
+                  <span className="font-bold text-rose-800">
+                    +{formatPriceKo(rtiTaxSim.rtiShortfallEquityWon)}
+                  </span>
+                }
+              />
+            )}
+            <Row
+              dt={`예상 취득세 등 합계 (${rtiTaxSim.acquisitionTaxRatePct.toFixed(1)}%)`}
+              dd={<span className="font-extrabold text-slate-900">{formatManwonInt(rtiTaxSim.acquisitionTaxWon)}</span>}
+            />
+            {rtiTaxSim.surchargeDeltaWon > 0 && (
+              <Row
+                dt="일반세율(4.6%) 대비 중과 추가액"
+                dd={
+                  <span className="font-extrabold text-rose-800" data-testid="roi-corp-surcharge-delta">
+                    +{formatManwonInt(rtiTaxSim.surchargeDeltaWon)}
+                  </span>
+                }
+              />
+            )}
+            <Row
+              dt={`적용 LTV 상한(${rtiTaxSim.effectiveLtvCapPct}%) · 보증금 차감 실필요 자기자본`}
+              dd={<span className="font-bold text-slate-900">{formatPriceKo(rtiTaxSim.actualRequiredEquityWon)}</span>}
+            />
+            {rtiTaxSim.mixedUseCorpTaxAlert && rtiTaxSim.mixedUseCorpAcqTaxWon !== undefined && (
+              <Row
+                dt="복합건물 법인 주택분 중과(12~13.4%) 주의 합계"
+                dd={<span className="font-extrabold text-rose-800">{formatManwonInt(rtiTaxSim.mixedUseCorpAcqTaxWon)}</span>}
+              />
+            )}
+            {rtiTaxSim.effectiveCapRatePct !== undefined && rentFreeMonths > 0 && (
+              <Row
+                dt="무상임대 반영 실효 Cap Rate"
+                dd={<span className="font-bold text-indigo-800">{pct(rtiTaxSim.effectiveCapRatePct)} (명목 {pct(rtiTaxSim.nominalCapRatePct ?? 0)})</span>}
+              />
+            )}
+          </dl>
+
+          <p className="text-xs leading-relaxed text-slate-700" data-testid="roi-rti-tax-disclaimer">
+            {rtiTaxSim.disclaimer}
+          </p>
+        </div>
+      </details>
 
       {/* 상세 내역 */}
       <details className="group">

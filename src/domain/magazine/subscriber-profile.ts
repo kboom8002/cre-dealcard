@@ -5,6 +5,21 @@
  * @see docs/credal_v3/SDD-magazine.md MG-B2
  */
 
+import type {
+  BudgetEntityTier,
+  BuyerPurposeKind,
+  BuyerJourneyStage,
+} from '@/components/magazine/buyer-purpose-meta';
+
+export {
+  BUDGET_ENTITY_TIER_OPTIONS,
+  BUYER_PURPOSE_OPTIONS,
+  buildPurposeDocumentReplyPrompt,
+  type BudgetEntityTier,
+  type BuyerPurposeKind,
+  type BuyerJourneyStage,
+} from '@/components/magazine/buyer-purpose-meta';
+
 export type SubscriberSegment = 'investor' | 'seller' | 'owner';
 
 export interface InterestProfile {
@@ -16,6 +31,10 @@ export interface InterestProfile {
   lastEngagedAt: string;
   topics?: string[];
   hobbies?: string[];
+  budgetEntityTier?: BudgetEntityTier;
+  buyerPurpose?: BuyerPurposeKind;
+  buyerJourneyStage?: BuyerJourneyStage;
+  preferredCadence?: 'daily' | 'weekly' | 'monthly';
 }
 
 export interface SubscriberProfile {

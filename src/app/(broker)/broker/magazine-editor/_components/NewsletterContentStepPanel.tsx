@@ -9,6 +9,7 @@ import {
 } from "@/components/magazine-editor/DealSlotAssigner";
 import { AxiosIssuesEditorPanel } from "@/components/magazine-editor/AxiosIssuesEditorPanel";
 import { AiCommentRecommendButton } from "@/components/broker/studio/AiCommentRecommendButton";
+import { VoiceToBriefingButton } from "@/components/broker/studio/VoiceToBriefingButton";
 import {
   MONTHLY_REGION_PRESETS,
   type MonthlyRegionKey,
@@ -34,6 +35,12 @@ import type {
   AxiosUnitIssue,
   MonthlyRegionalChart,
 } from "@/domain/magazine/types";
+import {
+  resolveToneDecision,
+  type ClassifiedMarketSignal,
+  type ToneAckSignature,
+} from "@/domain/magazine/tone-signal-engine";
+import { classifyEventCategory } from "@/domain/magazine/event-taxonomy-c1-c8";
 import type { NewsletterCadence } from "@/lib/magazine/newsletter-cadence";
 
 export interface NewsletterContentStepPanelProps {
@@ -80,6 +87,8 @@ export interface NewsletterContentStepPanelProps {
   onNotifyEditorFocus: (unitId: string) => void;
   onBackToTitle: () => void;
   onNextToSend: () => void;
+  toneAck?: ToneAckSignature | null;
+  onChangeToneAck?: (next: ToneAckSignature | null) => void;
 }
 
 export function NewsletterContentStepPanel({
@@ -123,10 +132,43 @@ export function NewsletterContentStepPanel({
   onNotifyEditorFocus,
   onBackToTitle,
   onNextToSend,
+  toneAck,
+  onChangeToneAck,
 }: NewsletterContentStepPanelProps) {
   const [localStatTuneOpen, setLocalStatTuneOpen] = React.useState<boolean>(() =>
     monthlyCharts.some((c) => c.sourceMode === "broker_custom"),
   );
+  const toneDecision = React.useMemo(() => {
+    const signals: ClassifiedMarketSignal[] = unitIssues.map((u, idx) => ({
+      id: u.id || `issue-${idx}`,
+      indicator:
+        classifyEventCategory(`${u.title} ${u.brief}`) === "C5"
+          ? "base_rate"
+          : classifyEventCategory(`${u.title} ${u.brief}`) === "C2"
+            ? "rent"
+            : "deals",
+      direction:
+        u.sentiment === "bullish"
+          ? "up"
+          : u.sentiment === "bearish"
+            ? "down"
+            : "mixed",
+      temp:
+        u.sentiment === "bullish"
+          ? "warm"
+          : u.sentiment === "bearish"
+            ? "cool"
+            : "none",
+      mustCarry: u.mustCarry,
+    }));
+    return resolveToneDecision({
+      intent: toneStance,
+      signals,
+      hasFeaturedDeals: selectedDeals.length > 0,
+      narrowScopeTitle: regionFocus ? `${regionFocus} 일부 권역 선별 거래 사례` : null,
+      ack: toneAck ?? null,
+    });
+  }, [unitIssues, toneStance, selectedDeals.length, regionFocus, toneAck]);
   const isStatTuneOpen =
     statTuneOpen !== undefined ? statTuneOpen : localStatTuneOpen;
   const handleToggleStatTune = () => {
@@ -191,6 +233,21 @@ export function NewsletterContentStepPanel({
                 : "hidden"
             }
           >
+            <VoiceToBriefingButton
+              cadence={cadence}
+              toneStance={toneStance}
+              fallbackContext={
+                [
+                  yearMonthLabel,
+                  regionFocus,
+                  headline,
+                  ...unitIssues.slice(0, 3).map((u) => `${u.title} (${u.brief})`),
+                ]
+                  .filter(Boolean)
+                  .join(" / ") || "이번 호 상업용 빌딩 시장 분위기"
+              }
+              onApplyBriefing={(clean) => onChangeBriefingBody(clean)}
+            />
             <AiCommentRecommendButton
               mode="market_briefing"
               cadence={cadence}
@@ -298,7 +355,7 @@ export function NewsletterContentStepPanel({
                     }
                   }}
                   placeholder={
-                    "• 역세권 알짜 빌딩 중심 실사용·안정 임대 매수 문의 지속\n• 담보대출 금리 안정세 속 우량 세입자 장기계약 건물 선호\n• 코너·가시성 우수 매물 우선 검토 및 임대 조건 사전 점검"
+                    "• 역세권 임대수익형 빌딩 중심 실사용·안정 임대 매수 문의 지속\n• 담보대출 금리 안정세 속 우량 세입자 장기계약 건물 선호\n• 코너·가시성 우수 매물 우선 검토 및 임대 조건 사전 점검"
                   }
                   className="w-full rounded-md border border-[#94A3B8] bg-white p-3.5 text-base font-medium leading-relaxed text-[#1D1D1F] placeholder:text-slate-400 focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 focus:outline-none resize-y"
                 />
@@ -332,7 +389,43 @@ export function NewsletterContentStepPanel({
         />
       </div>
 
-      {/* 3. 핵심 시장 이슈 5선 */}
+      {/* 3. 핵심 시장 이슈 5선 + M4 톤·근거 경고 배너 */}
+      {toneDecision.requiresAck && (
+        <div
+          data-testid="tone-ack-warning"
+          role="alert"
+          className="rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-3 text-sm text-amber-950 space-y-2"
+        >
+          <p className="font-bold">
+            {toneDecision.gap === 2
+              ? "수집된 시장 신호와 요청 톤이 2단계 어긋납니다. 근거 확인 서명 후 발송할 수 있습니다."
+              : "추천 매물이 동봉된 호수에 긍정 톤이 적용되었습니다. 반대 근거 병기 여부를 확인해 주세요."}
+          </p>
+          {toneDecision.suggestedNarrowTitle && (
+            <p className="text-xs font-semibold text-amber-900">
+              범위 축소 대안 제목 제안: {toneDecision.suggestedNarrowTitle}
+            </p>
+          )}
+          {onChangeToneAck && (
+            <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 font-bold">
+              <input
+                type="checkbox"
+                data-testid="tone-ack-checkbox"
+                checked={Boolean(toneAck?.by)}
+                onChange={(e) =>
+                  onChangeToneAck(
+                    e.target.checked
+                      ? { by: "broker-studio", at: new Date().toISOString() }
+                      : null,
+                  )
+                }
+                className="h-4 w-4 rounded border-amber-400"
+              />
+              <span>시장 반대 근거 및 필수 소식 확인 완료 (발행 서명)</span>
+            </label>
+          )}
+        </div>
+      )}
       {isSectionEnabled("news_curation") && (
         <div
           onFocusCapture={(e) => {

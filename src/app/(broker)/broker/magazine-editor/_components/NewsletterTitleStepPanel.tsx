@@ -16,6 +16,7 @@ import type {
 } from "@/domain/magazine/news-channels";
 import type { MarketTemperature } from "@/domain/magazine/types";
 import type { NewsletterCadence } from "@/lib/magazine/newsletter-cadence";
+import { measureMobileSubjectFit } from "@/domain/magazine/email-template";
 import { BrokerPreferencesSection } from "./BrokerPreferencesSection";
 
 export interface NewsletterTitleStepPanelProps {
@@ -61,6 +62,7 @@ export interface NewsletterTitleStepPanelProps {
   onApplyDraft: (next: MagazineDraftSnapshot) => void;
   onNotifyEditorFocus: (unitId: string) => void;
   onNextToContent: () => void;
+  issueSerialNumber?: number;
 }
 
 export function NewsletterTitleStepPanel({
@@ -106,7 +108,14 @@ export function NewsletterTitleStepPanel({
   onApplyDraft,
   onNotifyEditorFocus,
   onNextToContent,
+  issueSerialNumber,
 }: NewsletterTitleStepPanelProps) {
+  const serialBadge =
+    typeof issueSerialNumber === "number" && issueSerialNumber > 0
+      ? `[자문 제${Math.floor(issueSerialNumber)}호] `
+      : "";
+  const fullEmailSubjectPreview = `(광고) [${brokerName || "중개사"}] ${serialBadge}${headline.trim() || yearMonthLabel}`;
+  const mobileGauge = measureMobileSubjectFit(fullEmailSubjectPreview, 28);
   return (
     <div
       id="newsletter-panel-title"
@@ -168,6 +177,32 @@ export function NewsletterTitleStepPanel({
           onChangeShowMarketTempBadge={onChangeShowMarketTempBadge}
           toneStance={toneStance}
         />
+        <div
+          data-testid="mobile-subject-fit-gauge"
+          className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            {serialBadge && (
+              <span className="shrink-0 rounded-md bg-[#0F172A] px-2 py-0.5 text-xs font-extrabold text-amber-300">
+                {serialBadge.trim()}
+              </span>
+            )}
+            <span className="truncate font-semibold text-slate-700">
+              스마트폰 첫 줄(28자): <span className="text-slate-900">{mobileGauge.previewText}</span>
+            </span>
+          </div>
+          <span
+            className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${
+              mobileGauge.fitsFirstLine
+                ? "bg-emerald-100 text-emerald-900"
+                : "bg-amber-100 text-amber-900"
+            }`}
+          >
+            {mobileGauge.fitsFirstLine
+              ? `적정 (${mobileGauge.length}/28자)`
+              : `주의 · 줄바꿈 (${mobileGauge.length}/28자)`}
+          </span>
+        </div>
       </div>
 
       <BrokerPreferencesSection

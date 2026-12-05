@@ -241,7 +241,7 @@ export function buildNewsletterTitlePresets(
         `${prefix} 오늘 빌딩 공실·수지 점검 리포트`,
         `${prefix} 관망기 꼭 따져볼 상가·빌딩 동향`,
         `${prefix} 오늘 아침 보수적 매수 체크포인트`,
-        `${prefix} 조정기 방어형 알짜 빌딩 브리핑`,
+        `${prefix} 조정기 방어형 우량 빌딩 브리핑`,
       ];
     }
     if (cadence === "weekly") {
@@ -256,14 +256,14 @@ export function buildNewsletterTitlePresets(
       `${prefix} ${m}월 빌딩 공실·수지 신중 점검`,
       `${prefix} 관망기 건물주·매수자 점검 리포트`,
       `${prefix} ${m}월 보수적 빌딩 시장 분석`,
-      `${prefix} 조정기 방어형 알짜 빌딩 브리핑`,
+      `${prefix} 조정기 방어형 우량 빌딩 브리핑`,
     ];
   }
 
   if (toneStance === "positive") {
     if (cadence === "daily") {
       return [
-        `${prefix} 오늘 아침 알짜 빌딩 선점 소식`,
+        `${prefix} 오늘 아침 우량 빌딩 선점 소식`,
         `${prefix} 매수 활기 도는 오늘의 빌딩 브리핑`,
         `${prefix} 오늘 눈여겨볼 역세권 추천 빌딩`,
         `${prefix} 금리 완화 흐름 속 일간 빌딩 동향`,
@@ -271,14 +271,14 @@ export function buildNewsletterTitlePresets(
     }
     if (cadence === "weekly") {
       return [
-        `${prefix} 이번 주 알짜 빌딩 선점 브리핑`,
+        `${prefix} 이번 주 우량 빌딩 선점 브리핑`,
         `${prefix} 매수 문의 늘어난 주간 빌딩 소식`,
         `${prefix} 이번 주 눈여겨볼 추천 빌딩 리포트`,
         `${prefix} 회복 흐름 타는 주간 빌딩 핵심 동향`,
       ];
     }
     return [
-      `${prefix} ${m}월 알짜 빌딩 선점 브리핑`,
+      `${prefix} ${m}월 우량 빌딩 선점 브리핑`,
       `${prefix} 매수 활기 도는 이달의 빌딩 소식`,
       `${prefix} ${m}월 눈여겨볼 추천 빌딩 리포트`,
       `${prefix} 회복 흐름 속 상업용 빌딩 동향`,
@@ -288,7 +288,7 @@ export function buildNewsletterTitlePresets(
   if (cadence === "daily") {
     return [
       `${prefix} 오늘의 빌딩 시장 브리핑`,
-      `${prefix} 오늘 아침 알짜 빌딩 소식`,
+      `${prefix} 오늘 아침 우량 빌딩 소식`,
       `${prefix} 매수자 맞춤 일간 빌딩 리포트`,
       `${prefix} 오늘의 상가·빌딩 핵심 동향`,
     ];
@@ -296,14 +296,14 @@ export function buildNewsletterTitlePresets(
   if (cadence === "weekly") {
     return [
       `${prefix} 이번 주 빌딩 시장 브리핑`,
-      `${prefix} 주간 알짜 빌딩·시장 소식`,
+      `${prefix} 주간 우량 빌딩·시장 소식`,
       `${prefix} 이번 주 매수자 체크포인트`,
       `${prefix} 주간 상업용 빌딩 핵심 동향`,
     ];
   }
   return [
     `${prefix} ${m}월 빌딩 시장 브리핑`,
-    `${prefix} 이달의 알짜 빌딩·시장 소식`,
+    `${prefix} 이달의 우량 빌딩·시장 소식`,
     `${prefix} 매수자 맞춤 빌딩 시장 리포트`,
     `${prefix} ${m}월 상업용 빌딩 핵심 동향`,
   ];

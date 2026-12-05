@@ -290,8 +290,8 @@ export const POST = withPublicGuard<AnalyticsEventBody>({
   }
 
 
-  // 7) 핫리드 알림 — 서버 계산 점수로만
-  if (subscriber && broker?.userId && kind && ['page_view', 'im_request', 'phone_click', 'listing_click', 'poll_vote', 'inquiry'].includes(kind)) {
+  // 7) 핫리드 알림 — 서버 계산 점수로만 ('calc_simulate' 고관여 이벤트 포함)
+  if (subscriber && broker?.userId && kind && ['page_view', 'im_request', 'phone_click', 'listing_click', 'poll_vote', 'calc_simulate', 'inquiry'].includes(kind)) {
     try {
       await maybeSendHotLeadAlert(supabase, { subscriber, brokerKeys, brokerUserId: broker.userId, brokerSlug: broker.slug });
     } catch (err) {
@@ -303,6 +303,34 @@ export const POST = withPublicGuard<AnalyticsEventBody>({
 });
 
 // ───────────────────────────────────────────────────────────────────
+
+const VIEWED_DEAL_UUID_RE = /\/(?:im-lite|dc)\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i;
+const PLAIN_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function extractViewedBuildingIds(events: ReadonlyArray<unknown>): string[] {
+  const seen = new Set<string>();
+  for (const raw of events) {
+    if (!raw || typeof raw !== 'object') continue;
+    const ev = raw as Record<string, unknown>;
+    if (typeof ev.target_url === 'string') {
+      const m = ev.target_url.match(VIEWED_DEAL_UUID_RE);
+      if (m?.[1]) seen.add(m[1].toLowerCase());
+    }
+    const metaOuter =
+      ev.metadata && typeof ev.metadata === 'object' ? (ev.metadata as Record<string, unknown>) : null;
+    const metaInner =
+      metaOuter?.meta && typeof metaOuter.meta === 'object'
+        ? (metaOuter.meta as Record<string, unknown>)
+        : metaOuter;
+    for (const candidate of [metaInner?.building_id, metaInner?.deal_id, metaOuter?.building_id]) {
+      if (typeof candidate === 'string' && PLAIN_UUID_RE.test(candidate.trim())) {
+        seen.add(candidate.trim().toLowerCase());
+      }
+    }
+    if (seen.size >= 10) break;
+  }
+  return Array.from(seen);
+}
 
 interface AlertDeps {
   subscriber: { id: string; interest_profile: unknown; subscribed_at: string | null };
@@ -350,13 +378,43 @@ async function maybeSendHotLeadAlert(
 
   const touchpoints = ['magazine_view'];
   if (temp.counts.im_request > 0) touchpoints.push('magazine_to_im_click');
+  if (temp.counts.calc_simulate > 0) touchpoints.push('magazine_roi_simulate');
+  const buildingsViewed = extractViewedBuildingIds(events);
   const { checkAndSendHotLeadAlert } = await import('@/domain/notification/hot-lead-alert');
   const sent = await checkAndSendHotLeadAlert(
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     supabase as any,
     deps.brokerSlug,
-    { score: temp.composite, isHotLead: true, touchpoints, channelCount: 1, buildingsViewed: [] },
+    { score: temp.composite, isHotLead: true, touchpoints, channelCount: 1, buildingsViewed },
     `sub:${deps.subscriber.id}`,
   );
+  if (sent) {
+    // WP-P1-5: 핫리드 알림 최초 발송 시 인박스 CRM(broker_clients)에 매물 컨텍스트 비차단 동기화
+    try {
+      const subRowRes = await supabase
+        .from('magazine_subscribers')
+        .select('subscriber_name, subscriber_phone, subscriber_email')
+        .eq('id', deps.subscriber.id)
+        .maybeSingle();
+      const subContact = subRowRes?.data as
+        | { subscriber_name?: string | null; subscriber_phone?: string | null; subscriber_email?: string | null }
+        | null;
+      if (subContact && (subContact.subscriber_phone || subContact.subscriber_email)) {
+        const { upsertBrokerClientFromInbound } = await import('@/lib/inbox/upsert-broker-client');
+        await upsertBrokerClientFromInbound({
+          supabase,
+          brokerUserId: deps.brokerUserId,
+          name: subContact.subscriber_name,
+          phone: subContact.subscriber_phone,
+          email: subContact.subscriber_email,
+          buildingId: buildingsViewed[0] ?? null,
+          clientRole: 'buyer',
+          source: 'newsletter_hot_lead',
+        });
+      }
+    } catch {
+      // non-blocking CRM enrichment
+    }
+  }
   return sent ? 'sent' : 'skipped';
 }

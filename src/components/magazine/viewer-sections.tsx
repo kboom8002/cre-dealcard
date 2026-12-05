@@ -367,6 +367,13 @@ export function NewsSection({
           subtitle: u.subtitle,
           bullets: u.bullets,
           brief: cleanedBrief,
+          what: typeof u.what === "string" && u.what.trim() ? u.what.trim() : undefined,
+          meaning: typeof u.meaning === "string" && u.meaning.trim() ? u.meaning.trim() : undefined,
+          check: typeof u.check === "string" && u.check.trim() ? u.check.trim() : undefined,
+          canonicalBody:
+            typeof u.canonicalBody === "string" && u.canonicalBody.trim()
+              ? u.canonicalBody.trim()
+              : undefined,
           topic,
           channelMeta,
           source: sourceText,
@@ -395,6 +402,10 @@ export function NewsSection({
           subtitle: undefined as string | undefined,
           bullets: undefined as string[] | undefined,
           brief: cleanedBrief,
+          what: undefined as string | undefined,
+          meaning: undefined as string | undefined,
+          check: undefined as string | undefined,
+          canonicalBody: undefined as string | undefined,
           topic,
           channelMeta,
           source: formatShortIssueSource({ source: n.source, url: safeUrl }),
@@ -416,6 +427,10 @@ export function NewsSection({
             subtitle={card.subtitle}
             bullets={card.bullets}
             brief={card.brief}
+            what={card.what}
+            meaning={card.meaning}
+            check={card.check}
+            canonicalBody={card.canonicalBody}
             size="viewer"
             channelEmoji={card.channelMeta?.emoji}
             channelLabel={card.channelMeta?.shortLabel || card.topic || "부동산·시장"}

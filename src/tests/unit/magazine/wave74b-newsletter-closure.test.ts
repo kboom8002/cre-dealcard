@@ -802,11 +802,16 @@ describe('[P2-1..3] KST date mapping, dynamic OG share URLs & LOC budget', () =>
       process.cwd(),
       'src/components/magazine-editor/EditorOutreachTab.tsx',
     );
-    const editorSrc = fs.readFileSync(editorPagePath, 'utf8');
+    const editorPageOnlySrc = fs.readFileSync(editorPagePath, 'utf8');
+    const editorDispatchHookSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/app/(broker)/broker/magazine-editor/_hooks/useNewsletterPublishAndDispatch.ts'),
+      'utf8',
+    );
+    const editorSrc = `${editorPageOnlySrc}\n${editorDispatchHookSrc}`;
     const outreachSrc = fs.readFileSync(outreachTabPath, 'utf8');
 
-    const lineCount = editorSrc.split(/\r?\n/).length;
-    expect(lineCount).toBeLessThanOrEqual(3790);
+    const lineCount = editorPageOnlySrc.split(/\r?\n/).length;
+    expect(lineCount).toBeLessThanOrEqual(850);
     expect(editorSrc).toContain('buildOgImageUrl');
     expect(editorSrc).toContain('resolvePublicBaseUrl');
     expect(editorSrc).not.toContain('/og-default.png');

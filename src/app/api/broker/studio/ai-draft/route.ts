@@ -11,7 +11,10 @@ import {
   normalizePreferredRegions,
 } from "@/domain/magazine/broker-preferences";
 import { extractArticleNumericEvidence } from "@/domain/magazine/issue-clustering";
+import { filterPoolForExternalLlmInput } from "@/domain/magazine/publish-rights-gate";
+import { loadBrokerStyleProfile } from "@/domain/magazine/broker-style-memory";
 import { loadRecentExternalNewsPool } from "@/lib/magazine/external-news-service";
+import { createServiceClient } from "@/lib/supabase/service";
 import { requireBroker } from "@/lib/auth-guard";
 import {
   charLength,
@@ -191,7 +194,9 @@ export async function POST(req: NextRequest) {
   let effectiveNewsTitles = (input.newsTitles ?? []).filter(Boolean);
   let effectiveNewsEvidence = (input.newsEvidence ?? []).filter(Boolean);
   if (effectiveNewsTitles.length === 0) {
-    const liveNews = await loadRecentExternalNewsPool(10);
+    const liveNews = filterPoolForExternalLlmInput(
+      await loadRecentExternalNewsPool(10) as unknown as Array<Record<string, unknown>>,
+    ) as unknown as Awaited<ReturnType<typeof loadRecentExternalNewsPool>>;
     if (liveNews.length > 0) {
       effectiveNewsTitles = liveNews.slice(0, 5).map((n) => n.title);
       if (effectiveNewsEvidence.length === 0) {
@@ -217,6 +222,23 @@ export async function POST(req: NextRequest) {
   ].filter(Boolean);
   const inputContext = contextParts.join(" ");
 
+  let styleProfile: Awaited<ReturnType<typeof loadBrokerStyleProfile>> = null;
+  if (auth.user?.id) {
+    try {
+      styleProfile = await loadBrokerStyleProfile(createServiceClient(), auth.user.id);
+    } catch {
+      styleProfile = null;
+    }
+  }
+
+  const effectiveVoicePreset =
+    input.voicePreset ?? styleProfile?.preferredVoicePreset ?? undefined;
+  const rawBodyObj = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const explicitToneProvided = typeof rawBodyObj.toneStance === "string" && rawBodyObj.toneStance.trim().length > 0;
+  const effectiveToneStance = explicitToneProvided
+    ? input.toneStance
+    : (styleProfile?.preferredToneStance ?? input.toneStance);
+
   const tf8 = buildTf8DraftPrompt({
     monthLabel: input.monthLabel,
     cadence: input.cadence,
@@ -228,17 +250,22 @@ export async function POST(req: NextRequest) {
     dealSummaries: input.dealSummaries,
     newsEvidence: effectiveNewsEvidence,
     monthlyStatsSummary: input.monthlyStatsSummary,
-    voicePreset: input.voicePreset,
-    toneStance: input.toneStance,
+    voicePreset: effectiveVoicePreset,
+    toneStance: effectiveToneStance,
     currentHeadline: input.currentHeadline,
     currentBriefing: input.currentBriefing,
   });
 
-  const avoidList = (input.avoidHeadlines ?? [])
-    .map((item) => item.trim())
-    .filter(Boolean)
-    .slice(0, 8);
-  const temperature = avoidList.length === 0 ? 0.4 : avoidList.length === 1 ? 0.72 : 0.85;
+  const mergedAvoidCandidates = [
+    ...(input.avoidHeadlines ?? []),
+    ...(styleProfile?.recentHeadlines ?? []),
+    ...(styleProfile?.avoidPhrases ?? []),
+  ];
+  const avoidList = Array.from(
+    new Set(mergedAvoidCandidates.map((item) => item.trim()).filter(Boolean)),
+  ).slice(0, 8);
+  const clientProvidedAvoidCount = (input.avoidHeadlines ?? []).filter((x) => x.trim()).length;
+  const temperature = clientProvidedAvoidCount === 0 ? 0.4 : clientProvidedAvoidCount === 1 ? 0.72 : 0.85;
   const userPromptWithAvoid =
     avoidList.length > 0
       ? `${tf8.userPrompt}\n\n[중복 표현 금지 — 아래 이전에 사용한 제목·표현과 겹치지 않는 새로운 어휘와 문장 구조로 작성하세요]\n${avoidList.map((item, idx) => `${idx + 1}. ${item}`).join("\n")}`

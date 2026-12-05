@@ -732,7 +732,11 @@ describe('Track 2 회귀 검증 (P0-1, P0-2, P1-5, P1-9)', () => {
   });
 
   it('P1-5: magazine-editor/page.tsx 가 ?step= · regionFocus 영속화 및 Step 4 상단 버튼 중복 억제를 적용한다', () => {
-    const editorSrc = readSrc('app/(broker)/broker/magazine-editor/page.tsx');
+    const editorSrc = [
+      readSrc('app/(broker)/broker/magazine-editor/page.tsx'),
+      readSrc('app/(broker)/broker/magazine-editor/_hooks/useNewsletterStudioDraftState.ts'),
+      readSrc('app/(broker)/broker/magazine-editor/_hooks/useNewsletterPublishAndDispatch.ts'),
+    ].join('\n');
     expect(editorSrc).toContain('syncUrlParams(saved.savedEditionId ?? editionId, cadence, { nextStep: "send" })');
     expect(editorSrc).toContain('patchEditionRegionFocusRequest');
     expect(editorSrc).toContain('syncServerRegionFocusMap');

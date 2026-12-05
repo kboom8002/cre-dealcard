@@ -22,6 +22,8 @@ export type MonthlyChartType =
   | 'kosis_commercial_vitality'
   | 'bok_loan_rate_cap_spread'
   | 'molit_price_band_mix'
+  | 'molit_priceband_counts'
+  | 'bok_total_new_loan_rate'
   | 'reference_cost_financing';
 
 export const MONTHLY_STATS_PREPARING_LABEL = '통계 준비 중' as const;
@@ -127,6 +129,18 @@ export const MONTHLY_CHART_TYPE_META: Readonly<
     authority: '국토교통부 실거래가 공개시스템 (상업·업무용)',
     buyerReason: '50억 미만·50~100억·100억+ 어느 가격대에 매수 거래가 몰리는지 확인합니다.',
   },
+  molit_priceband_counts: {
+    chartType: 'molit_priceband_counts',
+    shortTitle: '국토부 예산 구간별(30~100 / 100~300 / 300~500억) 계약 건수',
+    authority: '국토교통부 실거래가 공개시스템 (해제·지분 제외 통건물 집계)',
+    buyerReason: '예산대별 실거래 건수 변화와 미집계·결측 여부를 분리해 확인합니다.',
+  },
+  bok_total_new_loan_rate: {
+    chartType: 'bok_total_new_loan_rate',
+    shortTitle: '한국은행 신규취급액 전체 대출 vs 기업대출 금리 비교',
+    authority: '한국은행 ECOS 경제통계시스템 (BECBLA01 · BECBLA02 분리 조회)',
+    buyerReason: '예금은행 신규취급액 전체 평균과 기업대출 평균금리의 차이를 구분해 봅니다.',
+  },
   reference_cost_financing: {
     chartType: 'reference_cost_financing',
     shortTitle: '표준 건축단가 및 담보·조달 금리 참고치',
@@ -147,6 +161,8 @@ interface RegionChartDataset {
   commercialVitality: PlaceholderChartBase;
   bokLoanRateSpread: PlaceholderChartBase;
   molitPriceBandMix: PlaceholderChartBase;
+  molitPriceBandCounts: PlaceholderChartBase;
+  bokTotalNewLoanRate: PlaceholderChartBase;
 }
 
 function buildPlaceholderChartBase(params: {
@@ -216,6 +232,19 @@ function createRegionPlaceholderDataset(regionShortLabel: string): RegionChartDa
       authorityLabel: '국토교통부 실거래가 공개시스템 (통계 준비 중)',
       unit: '%',
     }),
+    molitPriceBandCounts: buildPlaceholderChartBase({
+      title: `${regionShortLabel} 30~500억 구간별 통건물 계약 건수`,
+      subtitle: '해제·지분 제외 통건물 기준 (30~100억 · 100~300억 · 300~500억 이하)',
+      authorityLabel: '국토교통부 실거래가 공개시스템 (통계 준비 중)',
+      unit: '건',
+    }),
+    bokTotalNewLoanRate: buildPlaceholderChartBase({
+      title: `${regionShortLabel} 신규취급액 전체 대출 vs 기업대출 금리`,
+      subtitle: '한국은행 ECOS BECBLA01(전체) vs BECBLA02(기업대출) 분리 비교',
+      authorityLabel: '한국은행 ECOS 경제통계시스템 (통계 준비 중)',
+      unit: '%',
+      secondaryUnit: '%',
+    }),
   };
 }
 
@@ -269,7 +298,11 @@ export function getMonthlyChartsForRegion(
               ? dataset.bokLoanRateSpread
               : type === 'molit_price_band_mix'
                 ? dataset.molitPriceBandMix
-                : dataset.commercialVitality;
+                : type === 'molit_priceband_counts'
+                  ? dataset.molitPriceBandCounts
+                  : type === 'bok_total_new_loan_rate'
+                    ? dataset.bokTotalNewLoanRate
+                    : dataset.commercialVitality;
 
     return {
       id: `${regionKey}-${type}`,

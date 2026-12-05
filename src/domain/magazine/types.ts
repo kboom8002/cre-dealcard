@@ -34,29 +34,48 @@ export const MARKET_TEMP_CONFIG: Record<MarketTemperature, MarketTempConfig> = {
   '적극 매수': {
     emoji: '🟩',
     color: '#10b981',
-    description: '강한 매수 신호 — 거래량 급증, 매물 소진 빠름',
+    description: '거래 활발 국면 — 거래량 증가와 매수 문의 유입이 관측됩니다',
   },
   '선별 매수': {
     emoji: '🟨',
     color: '#f59e0b',
-    description: '선별적 기회 존재 — 입지·가격 따져 진입 가능',
+    description: '선별 거래 국면 — 입지·조건에 따라 거래가 나뉘고 있습니다',
   },
   '관망': {
     emoji: '🟦',
     color: '#3b82f6',
-    description: '관망 국면 — 뚜렷한 방향 없이 거래 위축',
+    description: '보합·관망 국면 — 매수·매도 눈높이 조정이 이어지고 있습니다',
   },
   '조정 대기': {
     emoji: '🟧',
     color: '#f97316',
-    description: '조정 진행 중 — 급매 나올 수 있으나 하락 리스크 상존',
+    description: '가격 조정 국면 — 호가·거래 조건 조정이 일부 관측됩니다',
   },
   '위기 경계': {
     emoji: '🟥',
     color: '#ef4444',
-    description: '시장 위기 경계 — 금리·경기 악재 집중, 신규 투자 보류 권고',
+    description: '거래 위축 국면 — 금리·공실 등 리스크 지표를 함께 점검해야 합니다',
   },
 };
+
+/** 독자 노출용 객관적 시장 상태 라벨 (V-NL-M1-02: 권유성 문구 "적극 매수/보류 권고" 차단) */
+export const READER_MARKET_STATUS_LABELS: Readonly<Record<MarketTemperature, string>> = {
+  '적극 매수': '거래 활발',
+  '선별 매수': '선별 거래',
+  '관망': '보합·관망',
+  '조정 대기': '가격 조정',
+  '위기 경계': '거래 위축',
+};
+
+export function formatReaderMarketStatusLabel(temp: MarketTemperature | string | null | undefined): string {
+  if (typeof temp !== 'string') return '';
+  const trimmed = temp.trim();
+  if (!trimmed) return '';
+  if (Object.prototype.hasOwnProperty.call(READER_MARKET_STATUS_LABELS, trimmed)) {
+    return READER_MARKET_STATUS_LABELS[trimmed as MarketTemperature];
+  }
+  return trimmed;
+}
 
 // ── 에디션 상태 ────────────────────────────────────────────────────
 export const EDITION_STATUSES = [
@@ -308,6 +327,38 @@ export interface AxiosUnitIssue {
   bullets?: string[];
   /** 하위 호환 및 상세 해설 브리프 (완결 평서문, 96자 이내) */
   brief: string;
+  /** 3칸 Bottom-Up 정본: 무슨 일 (사실·비교기준만) */
+  what?: string;
+  /** 3칸 Bottom-Up 정본: 매수자에게는 (코드 환산 원화 + 반대 근거) */
+  meaning?: string;
+  /** 3칸 Bottom-Up 정본: 확인할 것 (서류·담당자 확인 행동) */
+  check?: string;
+  /** 어절 절삭 없는 3~6문장 자연 존댓말 정본 본문 */
+  canonicalBody?: string;
+  /** 카드·모바일·카카오 파생 단문 요약 */
+  mobileCardBrief?: string;
+  /** C1~C8 통합 사건 주분류 코드 */
+  primaryCategory?: 'C1' | 'C2' | 'C3' | 'C4' | 'C5' | 'C6' | 'C7' | 'C8' | 'culture_lifestyle';
+  /** 정보 성격 (사실 / 제도변화 / 전망 / 사례) */
+  infoNature?: 'fact' | 'rule_change' | 'outlook' | 'case';
+  /** 법령·고시 진행 단계 */
+  legalStage?: 'proposed' | 'committee' | 'passed' | 'promulgated' | 'effective';
+  /** 정정 고시 일자 (YYYY-MM-DD) */
+  correctedNoticeDate?: string;
+  /** 필수 소식 락 여부 (기준금리·확정 대출/세법 규제) */
+  mustCarry?: boolean;
+  /** 문장별 근거 factId 배열 */
+  claimFactIds?: string[];
+  /** 원출처 기관/언론사 */
+  originOrg?: string;
+  /** 원문 발행일 (YYYY-MM-DD) */
+  publishedAtYmd?: string;
+  /** 모집단·분모 라벨 (예: 임대 가능 면적 기준, 한국부동산원 6층+ 일반빌딩) */
+  populationLabel?: string;
+  /** 자산 규모 구분 */
+  scaleCategory?: string;
+  /** 자산 라이선스/권원 구분 */
+  licenseKind?: string;
   /** 와이드 포스트잇 박스 배경 색상 톤 */
   memoTone: PostItTone;
   channel?: string;
@@ -337,7 +388,11 @@ export type MonthlyRegionalChartType =
   | 'kosis_commercial_vitality'
   | 'bok_loan_rate_cap_spread'
   | 'molit_price_band_mix'
+  | 'molit_priceband_counts'
+  | 'bok_total_new_loan_rate'
   | 'reference_cost_financing';
+
+export type MonthlySeriesCompletenessStatus = 'complete' | 'confirmed_zero' | 'missing' | 'partial';
 
 export interface MonthlyChartReferenceLine {
   label: string;
@@ -369,6 +424,13 @@ export interface MonthlyRegionalChart {
   isPlaceholder?: boolean;
   placeholderNotice?: string;
   sourceMode?: MonthlyChartSourceMode;
+  completenessStatus?: MonthlySeriesCompletenessStatus;
+  cancelledCount?: number;
+  shareDealExcludedCount?: number;
+  holdCount?: number;
+  snapshotId?: string;
+  cutoffKst?: string;
+  vintage?: string;
   privateResearchNote?: string;
   privateResearchSource?: string;
 }
@@ -443,6 +505,12 @@ export interface EditionContentV1 {
   unitIssues?: AxiosUnitIssue[];
   monthlyCharts?: MonthlyRegionalChart[];
   monthlyRegion?: string;
+  issueSerialNumber?: number;
+  editorialFormatPreset?: 'axios_5card' | 'pb_advisory_6070';
+  monthlyDashboard?: Record<string, unknown>;
+  cutoffKst?: string;
+  snapshotId?: string;
+  zeroNewsNotice?: string;
   /** 세무 클리닉 — 근거·면책이 있을 때만 존재. 없으면 키 자체가 없다(섹션 생략). */
   tax_clinic?: import('./tax-clinic-generator').TaxClinicScenario;
   generation: EditionGenerationMeta;

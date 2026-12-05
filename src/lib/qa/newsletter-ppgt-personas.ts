@@ -1705,9 +1705,9 @@ export function verifyNewsletterCopyControlPairs(): CopyControlPairAuditResult {
   const pcSimple60s = {
     kind: 'weekly',
     format: 'simple',
-    headline: '역세권 알짜 상가빌딩 실수요 문의와 임대차 점검 포인트',
+    headline: '역세권 우량 상가빌딩 실수요 문의와 임대차 점검 포인트',
     briefing:
-      '이번 주 현장에서는 지하철역 인근 알짜 근생 빌딩을 찾는 실수요 문의가 꾸준히 이어지고 있습니다.\n세전 순임대수입이 탄탄하고 대출 한도 비율 여유가 있는 50억대 건물이 먼저 거래되는 흐름입니다.\n보유 건물의 재계약 조건이나 주변 실거래 눈높이를 미리 비교해 두시면 안전합니다.',
+      '이번 주 현장에서는 지하철역 인근 우량 근생 빌딩을 찾는 실수요 문의가 꾸준히 이어지고 있습니다.\n세전 순임대수입이 탄탄하고 대출 한도 비율 여유가 있는 50억대 건물이 먼저 거래되는 흐름입니다.\n보유 건물의 재계약 조건이나 주변 실거래 눈높이를 미리 비교해 두시면 안전합니다.',
     market_temp: '선별 매수',
     unitIssues: baseGoldIssues.slice(0, 3).map((it) => ({
       ...it,

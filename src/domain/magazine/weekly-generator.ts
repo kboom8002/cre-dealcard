@@ -48,6 +48,13 @@ import {
   resolveDealPhotoUrls,
 } from './deal-adapter';
 import { glossStandardReaderCopy } from './editorial-copy-contract';
+import { clusterArticlesIntoFiveIssues } from './issue-clustering';
+import {
+  generatePersonalizedInsert,
+  __resetInsertCacheForTests,
+} from './personalized-insert';
+
+export { generatePersonalizedInsert, __resetInsertCacheForTests };
 
 import { createModuleLogger } from '@/lib/logger';
 const log = createModuleLogger('weekly-generator');
@@ -692,6 +699,8 @@ export const buildPromptFacts = (input: {
 // ── LLM 콘텐츠 생성 ───────────────────────────────────────────────
 
 const llmOutputSchema = z.object({
+  headline: zReaderText(4, 52).nullish(),
+  briefing_bullets: z.array(zReaderText(4, 60)).max(5).nullish(),
   ai_briefing: zReaderText(40, 2500),
   theme_title: zReaderText(3, 60),
   theme_body_md: zReaderText(40, 2000),
@@ -729,7 +738,13 @@ ${params.cover.coverKeywords.length ? `커버 키워드: ${params.cover.coverKey
 
 결과를 JSON으로만 반환:
 {
-  "ai_briefing": "주간 AI 브리핑 본문 (마크다운, 3-5문단, 각 문단 이모지 섹션 헤딩, 400-900자)",
+  "headline": "금주 호수를 대표하는 저널리즘 헤드라인 (36자 이내, 명사·완결형)",
+  "briefing_bullets": [
+    "핵심 시장 변화 1줄 요약 (44자 이내, 명사형 개조식)",
+    "금리·수급·거래 흐름 1줄 요약 (44자 이내, 명사형 개조식)",
+    "매수·임대차 실무 점검 포인트 (44자 이내, 명사형 개조식)"
+  ],
+  "ai_briefing": "주간 AI 브리핑 본문 (마크다운, 3-5문단, 400-900자)",
   "theme_title": "금주의 테마 제목 (15-25자)",
   "theme_body_md": "테마 본문 마크다운 (300-700자)",
   "poll": {"question": "독자에게 묻는 20자 내외 질문", "choices": ["선택지1", "선택지2", "선택지3"]},
@@ -752,111 +767,7 @@ ${params.cover.coverKeywords.length ? `커버 키워드: ${params.cover.coverKey
   return { output: data as LlmOutput, response };
 };
 
-// ── 개인화 인서트 (구독자 세그먼트 단위 캐시) ──────────────────────────
-
-interface InsertCacheEntry {
-  value: string;
-  at: number;
-}
-const INSERT_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
-const INSERT_CACHE_MAX = 500;
-const insertCache = new Map<string, InsertCacheEntry>();
-
-/** 테스트 전용 */
-export function __resetInsertCacheForTests(): void {
-  insertCache.clear();
-}
-
-const insertSchema = z.object({ insight: zReaderText(10, 260) });
-
-const dealsBlock = (deals: Array<{ blindName: string }>): string => {
-  const top = deals.slice(0, 3);
-  if (top.length === 0) return '';
-  // 내부 매칭 등급·점수는 독자에게 노출하지 않는다 (M2-16)
-  return `🎯 이번 주 대표님을 위한 맞춤 추천 매물:\n${top.map((d) => `• ${d.blindName}`).join('\n')}`;
-};
-
-/**
- * 구독자 관심사(권역, 자산유형, 토픽)에 맞춘 2~3줄 개인화 인서트.
- *
- * - 근거(뉴스)가 없으면 LLM 인서트를 **생략**한다(이전: 테마 제목만으로 생성 → 근거 없는 문장).
- * - 구독자당 LLM 호출 금지: 같은 세그먼트(권역·자산·토픽·뉴스 조합)는 캐시된 1회 결과를 재사용한다 (M2-16).
- * - Mock/실패/수치 불일치 → 인서트 생략(빈 문자열). 일반 문구 폴백 없음.
- * - 취미 등 개인 속성은 프롬프트와 캐시에서 제외한다(세그먼트 캐시 공유 시 노출 방지).
- */
-export async function generatePersonalizedInsert(
-  interestTags: { regions?: string[]; assetTypes?: string[]; topics?: string[]; hobbies?: string[] },
-  editionSummary: { theme_title?: string; ai_briefing?: string },
-  recentNews?: Array<{ title: string; source?: string }>,
-  subscriberMatchedDeals?: Array<{ blindName: string; grade: string; score: number }>,
-): Promise<string> {
-  const deals = dealsBlock(subscriberMatchedDeals ?? []);
-  const regions = interestTags?.regions ?? [];
-  const assets = interestTags?.assetTypes ?? [];
-  const topics = interestTags?.topics ?? [];
-  if (!interestTags || (regions.length === 0 && topics.length === 0 && assets.length === 0)) return deals;
-
-  const news = (recentNews ?? []).filter((n) => n && typeof n.title === 'string' && n.title.trim().length > 0);
-  if (news.length === 0) return deals; // 근거 없음 → LLM 인서트 생략
-
-  const regionKeys = regions.flatMap((r) => {
-    const code = normalizePulseRegion(r);
-    return deriveRegionKeywords([r], code);
-  });
-  const matched = news.filter((n) => regionKeys.some((k) => n.title.includes(k))).slice(0, 3);
-  const grounding = (matched.length > 0 ? matched : news.slice(0, 3)).map((n) => decodeEntities(n.title).trim());
-
-  const key = [
-    editionSummary?.theme_title ?? '',
-    [...regions].sort().join(','),
-    [...assets].sort().join(','),
-    [...topics].sort().join(','),
-    grounding.join('|'),
-  ].join('#');
-  const cached = insertCache.get(key);
-  if (cached && Date.now() - cached.at < INSERT_CACHE_TTL_MS) {
-    return cached.value ? [cached.value, deals].filter(Boolean).join('\n\n') : deals;
-  }
-
-  const regionsStr = regions.join(', ') || '미지정';
-  const assetsStr = assets.join(', ') || '미지정';
-  const topicsStr = topics.join(', ') || '미지정';
-
-  let insight = '';
-  try {
-    const { data, response } = await callMagazineJson(
-      {
-        label: 'weekly.insert',
-        tier: 'luna',
-        temperature: 0.3,
-        maxTokens: 250,
-        systemPrompt: `당신은 상업용 부동산 중개사의 고객 안내 비서입니다.
-고객 관심 정보: 희망 권역 ${regionsStr} / 관심 자산 ${assetsStr} / 관심 분야 ${topicsStr}
-아래 "관련 뉴스 제목"만 근거로, 이번 주 이 고객이 주목할 점을 2~3줄(120자 내외) 존댓말로 요약하십시오.
-JSON 으로만 반환: {"insight": "..."}`,
-        userPrompt: `관련 뉴스 제목:\n${grounding.map((t) => `- ${t}`).join('\n')}`,
-      },
-      insertSchema,
-    );
-    if (!response.isMock) {
-      const text = data.insight;
-      const qg = runMagazineQualityGate(text, { facts: grounding });
-      if (qg.passed) insight = text;
-      else log.warn('[generatePersonalizedInsert] QG 불합격 — 인서트 생략', qg.issues.slice(0, 2));
-    }
-  } catch (err) {
-    log.warn('[generatePersonalizedInsert] 생성 실패 — 인서트 생략', err instanceof Error ? err.message : String(err));
-  }
-
-  if (insertCache.size >= INSERT_CACHE_MAX) {
-    const oldest = insertCache.keys().next().value;
-    if (oldest !== undefined) insertCache.delete(oldest);
-  }
-  // 실패(빈 값)도 TTL 동안 캐시해 구독자 수만큼 재호출하지 않는다(비용 폭증 방지).
-  insertCache.set(key, { value: insight, at: Date.now() });
-
-  return [insight, deals].filter(Boolean).join('\n\n');
-}
+// ── 개인화 인서트: ./personalized-insert.ts 로 분리 후 상단에서 re-export (WP-P1-3) ──
 
 // ── 메인: 주간 매거진 생성 ─────────────────────────────────────────
 
@@ -1044,13 +955,24 @@ export const generateWeeklyMagazine = async (params: GenerateWeeklyParams): Prom
 
   // 6. 콘텐츠 구성 (없는 섹션은 키 자체를 만들지 않는다)
   const seenGlossTerms = new Set<string>();
-  const briefingText = glossStandardReaderCopy(output.ai_briefing, seenGlossTerms);
+  const aiBriefingFull = glossStandardReaderCopy(output.ai_briefing, seenGlossTerms);
+  const studioBullets = Array.isArray(output.briefing_bullets)
+    ? output.briefing_bullets
+        .map((b) => glossStandardReaderCopy(sanitizeReaderText(b), seenGlossTerms))
+        .filter((b) => b.length >= 4)
+        .slice(0, 3)
+    : [];
+  const briefingText = studioBullets.length >= 2 ? studioBullets.join('\n') : aiBriefingFull;
   const headline =
-    briefingText
+    (typeof output.headline === 'string' && output.headline.trim().length >= 4
+      ? sanitizeReaderText(output.headline).slice(0, 44).trim()
+      : null) ??
+    aiBriefingFull
       .split('\n')
       .find((l) => l.trim().length > 5)
       ?.replace(/^[#*\-\s>]+/, '')
-      .trim() ?? `${regionLabel ? `${regionLabel} ` : ''}CRE 주간 브리핑`;
+      .trim() ??
+    `${regionLabel ? `${regionLabel} ` : ''}CRE 주간 브리핑`;
   const editionTitle = `${regionLabel ? `${regionLabel} ` : ''}주간 CRE 매거진 — ${label}`;
 
   const teaserCards = generateMagazineTeaserCards(
@@ -1073,7 +995,7 @@ export const generateWeeklyMagazine = async (params: GenerateWeeklyParams): Prom
     weekLabel: label,
     headline,
     briefing: briefingText,
-    ai_briefing: briefingText, // 하위호환
+    ai_briefing: aiBriefingFull, // 하위호환 상세 본문 보존
     broker: {
       name: brokerCtx.profile.display_name ?? '',
       slug: brokerCtx.broker.slug ?? brokerId,
@@ -1108,14 +1030,37 @@ export const generateWeeklyMagazine = async (params: GenerateWeeklyParams): Prom
 
   if (output.poll) content.poll = { question: output.poll.question, choices: output.poll.choices };
   if (sources.news.length) {
-    content.topNews = sources.news.slice(0, 6).map((n) => ({
+    const sanitizedNews = sources.news.slice(0, 6).map((n) => ({
       id: n.id,
-      title: n.title,
-      summary: n.summary,
+      title: sanitizeReaderText(n.title),
+      summary: sanitizeReaderText(n.summary),
       source: n.source,
       sentiment: n.sentiment,
       topic: n.topic,
     }));
+    content.topNews = sanitizedNews;
+
+    // WP-P1-1: Track B 스튜디오 즉시 호환용 AXIOS 5선(unitIssues) 자동 클러스터링
+    const clusteredIssues = clusterArticlesIntoFiveIssues(
+      sources.news.map((n) => ({
+        id: n.id,
+        title: sanitizeReaderText(n.title),
+        summary: sanitizeReaderText(n.summary),
+        source: n.source,
+        topic: n.topic ?? undefined,
+        sentiment: (
+          n.sentiment === 'positive'
+            ? 'bullish'
+            : n.sentiment === 'negative'
+              ? 'bearish'
+              : 'neutral'
+        ) as 'bullish' | 'bearish' | 'neutral',
+      })),
+      { preferredRegions: regions },
+    );
+    if (clusteredIssues.length > 0) {
+      content.unitIssues = clusteredIssues;
+    }
   }
   if (sources.transactions.length) content.recentTransactions = sources.transactions.slice(0, 5) as unknown as Array<Record<string, unknown>>;
   if (sources.sentiment) {

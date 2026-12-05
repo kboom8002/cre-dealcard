@@ -9,6 +9,8 @@ export interface LeadForBriefing {
   totalViews: number;
   recentSections: string[];
   interest_tags?: { regions?: string[]; assetTypes?: string[]; topics?: string[] };
+  viewedDealTitles?: string[];
+  simulatedRoi?: boolean;
 }
 
 /** 고객 이름 호칭 — 비어 있으면 '고객님' (이름을 지어내지 않는다) */
@@ -35,6 +37,13 @@ export function buildBriefingTemplate(lead: LeadForBriefing): string {
   const tags = [...(lead.interest_tags?.regions ?? []), ...(lead.interest_tags?.assetTypes ?? [])].slice(0, 3);
   if (tags.length > 0) {
     lines.push(`등록해 주신 관심 분야(${tags.join(', ')})와 관련해 궁금하신 점이 있으신지 여쭙고 싶습니다.`);
+  }
+  if ((lead.viewedDealTitles && lead.viewedDealTitles.length > 0) || lead.simulatedRoi) {
+    const focusItems = [
+      ...(lead.viewedDealTitles ?? []).slice(0, 2),
+      ...(lead.simulatedRoi ? ['수지·취득세 계산기'] : []),
+    ];
+    lines.push(`이번 호의 [${focusItems.join(', ')}] 항목도 함께 살펴보셔서 실무 조건 검토에 도움 드릴 부분이 있을지 확인차 연락드렸습니다.`);
   }
   lines.push('지금 통화 가능하실까요? 어려우시면 편한 시간을 알려 주세요.');
   return lines.join('\n');

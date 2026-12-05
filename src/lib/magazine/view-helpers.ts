@@ -77,9 +77,9 @@ export function parseViewerTarget(raw: string | string[] | null | undefined): Vi
   return 'all';
 }
 
-/** 세무 섹션은 전체/매도 타깃에게만 노출 (매수 타깃에는 숨김). */
+/** 세무 섹션은 전체·매수·매도 타깃 모두에 노출한다 (V-NL-M1-02). */
 export function taxVisibleForTarget(target: ViewerTarget): boolean {
-  return target === 'all' || target === 'seller';
+  return target === 'all' || target === 'buyer' || target === 'seller';
 }
 
 export const VIEWER_SECTION_IDS = [
@@ -382,12 +382,27 @@ export function sanitizeDealAddress(address: unknown): string {
 // ─────────────────────────────────────────────────────────────
 
 export const MARKET_TEMP_VIEW: Readonly<Record<string, { emoji: string; color: string; description: string }>> = {
-  '적극 매수': { emoji: '🟩', color: '#10b981', description: '강한 매수 신호 — 거래량 급증, 매물 소진 빠름' },
-  '선별 매수': { emoji: '🟨', color: '#f59e0b', description: '선별적 기회 존재 — 입지·가격 따져 진입 가능' },
-  '관망': { emoji: '🟦', color: '#3b82f6', description: '관망 국면 — 뚜렷한 방향 없이 거래 위축' },
-  '조정 대기': { emoji: '🟧', color: '#f97316', description: '조정 진행 중 — 급매 나올 수 있으나 하락 리스크 상존' },
-  '위기 경계': { emoji: '🟥', color: '#ef4444', description: '시장 위기 경계 — 금리·경기 악재 집중, 신규 투자 보류 권고' },
+  '적극 매수': { emoji: '🟩', color: '#10b981', description: '거래 활발 국면 — 거래량 증가와 매수 문의 유입이 관측됩니다' },
+  '선별 매수': { emoji: '🟨', color: '#f59e0b', description: '선별 거래 국면 — 입지·조건에 따라 거래가 나뉘고 있습니다' },
+  '관망': { emoji: '🟦', color: '#3b82f6', description: '보합·관망 국면 — 매수·매도 눈높이 조정이 이어지고 있습니다' },
+  '조정 대기': { emoji: '🟧', color: '#f97316', description: '가격 조정 국면 — 호가·거래 조건 조정이 일부 관측됩니다' },
+  '위기 경계': { emoji: '🟥', color: '#ef4444', description: '거래 위축 국면 — 금리·공실 등 리스크 지표를 함께 점검해야 합니다' },
 };
+
+const READER_MARKET_STATUS_VIEW_LABELS: Readonly<Record<string, string>> = {
+  '적극 매수': '거래 활발',
+  '선별 매수': '선별 거래',
+  '관망': '보합·관망',
+  '조정 대기': '가격 조정',
+  '위기 경계': '거래 위축',
+};
+
+export function formatReaderMarketStatusLabel(temp: string | null | undefined): string {
+  if (typeof temp !== 'string') return '';
+  const trimmed = temp.trim();
+  if (!trimmed) return '';
+  return READER_MARKET_STATUS_VIEW_LABELS[trimmed] ?? trimmed;
+}
 
 // ─────────────────────────────────────────────────────────────
 // 용어집 (U2-17: Cap Rate·NOI·GBD·NPL 첫 등장 시 탭 가능한 설명)

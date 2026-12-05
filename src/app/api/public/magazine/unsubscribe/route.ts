@@ -422,6 +422,11 @@ export async function GET(request: Request) {
     `${brandHtml}
       <h1>매거진 수신 거부</h1>
       <p>더 이상 이 중개사의 매거진을 받지 않으시겠습니까?<br>수신 거부 시 카카오톡과 이메일로 발송되는 주간 매거진이 모두 중단됩니다.<br>아래 버튼을 누르면 즉시 수신 거부가 처리됩니다.</p>
+      <form method="POST" action="/api/public/magazine/unsubscribe" style="margin-bottom: 10px;">
+        <input type="hidden" name="t" value="${escapeHtml(token)}">
+        <input type="hidden" name="action" value="downgrade_monthly">
+        <button type="submit" style="background-color:#f8fafc;color:#0f172a;border:1px solid #cbd5e1;">메일이 너무 잦으신가요? 월 1회 핵심 요약본만 받기</button>
+      </form>
       <form method="POST" action="/api/public/magazine/unsubscribe">
         <input type="hidden" name="t" value="${escapeHtml(token)}">
         <button type="submit">수신 거부하기</button>
@@ -438,6 +443,7 @@ export async function POST(request: Request) {
   try {
     const url = new URL(request.url);
     let token = tokenFromUrl(url);
+    let postAction = "";
 
     // form post / One-Click(urlencoded) 또는 json post 모두 대응
     const contentType = request.headers.get("content-type") || "";
@@ -448,13 +454,16 @@ export async function POST(request: Request) {
           const f = formData.get("t") ?? formData.get("token");
           token = typeof f === "string" ? f : "";
         }
+        const act = formData.get("action");
+        postAction = typeof act === "string" ? act.trim() : "";
       } else if (contentType.includes("application/json")) {
         asJson = true;
-        const body = (await request.json()) as { token?: unknown; t?: unknown } | null;
+        const body = (await request.json()) as { token?: unknown; t?: unknown; action?: unknown } | null;
         if (!token) {
           const b = body?.t ?? body?.token;
           token = typeof b === "string" ? b : "";
         }
+        postAction = typeof body?.action === "string" ? body.action.trim() : "";
       }
     } catch {
       return failureResponse("MALFORMED", asJson);
@@ -503,7 +512,7 @@ export async function POST(request: Request) {
 
     const { data: sub, error: subErr } = await supabase
       .from("magazine_subscribers")
-      .select("id, broker_id, status, subscriber_email")
+      .select("id, broker_id, status, subscriber_email, interest_profile")
       .eq("id", cleanSubId)
       .maybeSingle();
     if (subErr) {
@@ -518,6 +527,64 @@ export async function POST(request: Request) {
       if (!match.matches) {
         log.warn("[Unsubscribe POST] broker binding mismatch", { subscriberId });
         return failureResponse("BINDING_MISMATCH", asJson);
+      }
+
+      if (postAction === "downgrade_monthly") {
+        const existingProfile =
+          (sub as { interest_profile?: unknown }).interest_profile &&
+          typeof (sub as { interest_profile?: unknown }).interest_profile === "object" &&
+          !Array.isArray((sub as { interest_profile?: unknown }).interest_profile)
+            ? ((sub as { interest_profile: Record<string, unknown> }).interest_profile)
+            : {};
+        const nextProfile = {
+          ...existingProfile,
+          preferredCadence: "monthly",
+          cadenceDowngradedAt: nowIso,
+        };
+        const { error: downErr } = await supabase
+          .from("magazine_subscribers")
+          .update({ interest_profile: nextProfile })
+          .eq("id", cleanSubId);
+        if (downErr && !isMissingColumnError(downErr)) {
+          log.error("[Unsubscribe POST] downgrade_monthly update error:", downErr.message);
+          return failureResponse("NO_SECRET", asJson);
+        }
+
+        if (match.brokerUserId && isUuid(match.brokerUserId)) {
+          await supabase
+            .from("activity_events")
+            .insert({
+              actor_id: match.brokerUserId,
+              actor_role: "system",
+              event_type: "magazine_cadence_downgraded",
+              entity_type: "magazine_subscribers",
+              entity_id: cleanSubId,
+              metadata: { subscriber_id: cleanSubId, preferred_cadence: "monthly" },
+            })
+            .then(() => undefined, () => undefined);
+        }
+
+        if (asJson) {
+          return NextResponse.json({
+            ok: true,
+            action: "downgrade_monthly",
+            preferredCadence: "monthly",
+          });
+        }
+        const brand = match.displayName ? `<p class="brand">${escapeHtml(match.displayName)} 매거진</p>` : "";
+        const viewerHref =
+          match.brokerSlug && match.brokerSlug !== "broker"
+            ? `/magazine/${encodeURIComponent(match.brokerSlug)}`
+            : "/magazine";
+        return page(
+          "월 1회 수신으로 변경 완료",
+          `${brand}
+            <h1>월 1회 핵심 요약본만 받도록 변경했습니다</h1>
+            <p>일간·주간 알림은 중단하고, 매월 1회 핵심 요약 매거진만 보내드립니다.</p>
+            <div>
+              <a class="action-link" href="${escapeHtml(viewerHref)}">매거진 보러 가기</a>
+            </div>`,
+        );
       }
 
       const subEmail = normalizeSuppressionEmail((sub as { subscriber_email?: string | null }).subscriber_email);

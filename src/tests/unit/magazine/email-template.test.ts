@@ -57,7 +57,7 @@ describe('renderMagazineEmail — 법정 요건(§50, 시행령 §61)', () => {
     expect(r.text).toContain(`수신거부: ${unsubUrl}`);
     expect(r.html).toContain('수신거부');
     // footer: 전송자 명칭·연락처·주소, 수신동의 안내(일자)
-    expect(r.html).toContain('전송자: 김중개 · 연락처 02-123-4567 · 서울 성동구 성수이로 1');
+    expect(r.html).toContain('전송자: 김중개 · 연락처 02-123-4567 · 소재지 서울 성동구 성수이로 1');
     expect(r.html).toContain('2026년 9월 1일 광고성 정보 수신에 동의');
     expect(r.text.startsWith('(광고)')).toBe(true);
   });
@@ -179,9 +179,13 @@ describe('renderMagazineEmail — 표시 데이터', () => {
     expect(r.html).toContain('거래일 2026.09.28');
   });
 
-  it('지원하지 않는 market_temp 라벨은 숨기고 지원 라벨은 표시', () => {
-    expect(renderMagazineEmail(input({}, { marketTemp: '과열 주의(임의)' })).html).not.toContain('시장 상태');
-    expect(renderMagazineEmail(input({}, { marketTemp: '관망' })).html).toContain('시장 상태: 관망');
+  it('지원하지 않는 market_temp 라벨은 숨기고 지원 라벨은 객관적 독자 라벨로 명시 노출 시 표시', () => {
+    expect(renderMagazineEmail(input({}, { marketTemp: '과열 주의(임의)', showMarketTempBadge: true })).html).not.toContain('시장 상태');
+    expect(renderMagazineEmail(input({}, { marketTemp: '관망' })).html).not.toContain('시장 상태');
+    expect(renderMagazineEmail(input({}, { marketTemp: '관망', showMarketTempBadge: true })).html).toContain('시장 상태: 보합·관망');
+    const aggressive = renderMagazineEmail(input({}, { marketTemp: '적극 매수', showMarketTempBadge: true }));
+    expect(aggressive.html).toContain('시장 상태: 거래 활발');
+    expect(aggressive.html).not.toContain('적극 매수');
   });
 
   it('세무 클리닉: 생성기 타입(title/scenario/comparison/conclusion)을 읽어 표시 + 면책, 사칭 문구 없음 (M2-10②, DC-13)', () => {

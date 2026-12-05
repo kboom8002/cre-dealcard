@@ -11,6 +11,7 @@ import {
   normalizePreferredRegions,
 } from "@/domain/magazine/broker-preferences";
 import { clusterArticlesIntoFiveIssues } from "@/domain/magazine/issue-clustering";
+import { filterPoolForExternalLlmInput } from "@/domain/magazine/publish-rights-gate";
 import {
   isNonCuratedLiveArticle,
   loadRecentExternalNewsPool,
@@ -124,7 +125,9 @@ export async function POST(req: NextRequest) {
   const preferredRegions = normalizePreferredRegions(parsed.data.preferredRegions);
   const preferredChannels = normalizePreferredChannels(parsed.data.preferredChannels);
   const dealTitles = parsed.data.dealTitles ?? [];
-  const clientArticles: NewsPoolItem[] = parsed.data.articles ?? [];
+  const clientArticles: NewsPoolItem[] = filterPoolForExternalLlmInput(
+    (parsed.data.articles ?? []) as unknown as Array<Record<string, unknown>>,
+  ) as unknown as NewsPoolItem[];
   const clientRealArticles = clientArticles.filter(isNonCuratedLiveArticle);
 
   // 클라이언트가 초기 냉간 진입 등으로 실수집 기사를 보내지 못한 경우 서버가 직접 최신 external_news를 적재한다
@@ -153,11 +156,15 @@ export async function POST(req: NextRequest) {
   // 2. TaskFlow TF8 프롬프트 생성 — 실수집 기사가 5건 이상이면 정적 큐레이션 에세이 풀을 섞지 않는다
   const cadence = parsed.data.cadence ?? "monthly";
   const realCount = effectiveArticles.filter(isNonCuratedLiveArticle).length;
+  const rawSourcePool =
+    realCount >= 5 ? effectiveArticles : [...effectiveArticles, ...CURATED_CHANNEL_POOL];
+  const filteredSourceArticles = filterPoolForExternalLlmInput(
+    rawSourcePool as unknown as Array<Record<string, unknown>>,
+  ) as unknown as NewsPoolItem[];
   const { systemPrompt, userPrompt, factBookContext } = buildTf8AxiosClusterPrompt({
     cadence,
     cadenceLabel: cadence,
-    sourceArticles:
-      realCount >= 5 ? effectiveArticles : [...effectiveArticles, ...CURATED_CHANNEL_POOL],
+    sourceArticles: filteredSourceArticles,
     preferredRegions,
     preferredChannels,
     dealTitles,

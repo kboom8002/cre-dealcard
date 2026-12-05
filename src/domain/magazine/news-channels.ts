@@ -71,7 +71,7 @@ export function normalizeNewsletterToneStance(
 }
 
 const CRE_BULLISH_SIGNAL_RE =
-  /반등|회복|완화|인하|돌파|활발|급증|확대|호조|만실|선호|수혜|최고가|흥행|모이는|늘어|커져|껑충|유리/g;
+  /반등|회복|완화|인하|돌파|활발|급증|확대|호조|만실|선호|수혜|최고가|흥행|모이는|늘어|커져|상승|유리/g;
 const CRE_BEARISH_SIGNAL_RE =
   /위축|급감|침체|공실\s*증가|공실률\s*상승|공실\s*우려|공실\s*경고|하락|경매|유찰|연체|이자\s*부담|역마진|동결|과세\s*강화|감정평가\s*확대|공사비\s*급등|공사비\s*상승|양극화|급매|관망세|주의|경계|냉각|멈춰/g;
 
@@ -394,6 +394,8 @@ export type NewsPoolItem = {
   importance_score?: number;
   topic?: string;
   channel?: string;
+  /** 필수 소식 여부 (기준금리·확정 대출/세제 규제 — 톤 무관 1~2번 슬롯 유지) */
+  mustCarry?: boolean;
 };
 
 /**
@@ -523,7 +525,7 @@ export const CURATED_CHANNEL_POOL: readonly CuratedChannelNewsItem[] = [
   {
     id: "curated-re-1",
     title: "역세권 중소형 빌딩, 회사 사옥이나 안정적 임대용으로 찾는 매수자 늘어",
-    cardTitle: "역세권 알짜 빌딩, 실사용과 안정 임대 찾는 매수자 늘어",
+    cardTitle: "역세권 중소형 빌딩, 실사용과 안정 임대 찾는 매수자 늘어",
     cardBrief: "단순 월세 수익률보다 세입자 계약 상태와 건물 수리 여건을 따져 고르면 가치가 오래갑니다.",
     summary:
       "강남·성수·마포 역세권 빌딩에 법인 사옥 겸 임대용 매수 문의가 모이고 있습니다. 당장의 단순 월세 수익률보다 기존 세입자 계약 조건과 건물 수리 여건을 함께 챙기시면 좋습니다.",
@@ -581,7 +583,7 @@ export const CURATED_CHANNEL_POOL: readonly CuratedChannelNewsItem[] = [
   {
     id: "curated-eco-2",
     title: "주식·금융 시장 흔들릴수록 자산가들은 도심 월세 나오는 빌딩 선호",
-    cardTitle: "금융시장 출렁일수록 도심 알짜 빌딩으로 모이는 시중 자금",
+    cardTitle: "금융시장 출렁일수록 도심 임대수익형 빌딩으로 모이는 시중 자금",
     cardBrief: "주가 변동과 달리 도심 실물 건물은 물가를 따라가며 매달 꾸준한 월세 수입을 기대할 수 있습니다.",
     summary:
       "주식이나 채권 시장의 등락이 커지면서 자산가들이 서울 도심 중소형 빌딩에 다시 관심을 두고 있습니다. 실물 자산은 인플레이션을 방어하며 안정적인 현금 흐름을 지켜 줍니다.",
@@ -669,7 +671,7 @@ export const CURATED_CHANNEL_POOL: readonly CuratedChannelNewsItem[] = [
   {
     id: "curated-cul-2",
     title: "붉은 벽돌과 햇볕 드는 마당, 오래된 골목 건물을 명소로 바꾸는 외관 수리",
-    cardTitle: "벽돌 외관과 마당 손본 오래된 건물, 골목 명소로 값어치 껑충",
+    cardTitle: "벽돌 외관과 마당 손본 오래된 건물, 골목 상권 내 임대 문의 늘어",
     cardBrief: "큰 신축 비용을 들이지 않고 외관과 1층 출입구만 감각적으로 고쳐도 월세 수준이 눈에 띄게 올라갑니다.",
     summary:
       "낡은 외벽을 붉은 벽돌과 큰 창으로 손보고 채광을 살린 골목 건물이 큰 인기를 끌고 있습니다. 큰돈 들여 새로 짓지 않고 외관만 잘 다듬어도 이면도로 건물 임대료가 올라갑니다.",
@@ -686,7 +688,7 @@ export const CURATED_CHANNEL_POOL: readonly CuratedChannelNewsItem[] = [
     cardTitle: "여유 있는 건물주 자산가, 건강관리·공연·미식 여가 관심 높아져",
     cardBrief: "건물 임대 관리는 번거롭지 않게 맡기고 건강한 일상과 문화생활을 누리려는 자산가가 늘고 있습니다.",
     summary:
-      "활동적인 시니어 자산가들 사이에서 정기 건강검진과 클래식 공연, 계절 미식 기행에 대한 관심이 높습니다. 번거로운 관리 부담이 적은 알짜 빌딩이 여가 시간을 지켜 줍니다.",
+      "활동적인 시니어 자산가들 사이에서 정기 건강검진과 클래식 공연, 계절 미식 기행에 대한 관심이 높습니다. 번거로운 관리 부담이 적은 안정 임차 건물이 여가 시간을 지켜 줍니다.",
     source: "서경 라이프·웰니스",
     url: "https://www.sedaily.com/NewsList/GH01",
     sentiment: "neutral",

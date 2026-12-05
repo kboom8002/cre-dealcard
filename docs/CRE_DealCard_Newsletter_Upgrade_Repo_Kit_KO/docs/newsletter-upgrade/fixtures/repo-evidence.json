@@ -1,0 +1,622 @@
+{
+  "snapshotDateKst": "2026-12-05",
+  "localHeadRef": "refs/heads/main",
+  "localHead": "96d68b08a3a3aabf5a8d64d8b1533370c559d489",
+  "scope": "working_tree_static_read",
+  "deploymentVerified": false,
+  "productTestsRun": false,
+  "files": [
+    {
+      "path": "src/app/(broker)/broker/w/newsletter/page.tsx",
+      "sha256": "e07623facea80046a74e1dc674f2f312cd5cb30bfb489d02882fc78f78dbaf9e",
+      "locators": [
+        {
+          "symbolOrLiteral": "function NewsletterWorkspacePage",
+          "line": 11
+        }
+      ]
+    },
+    {
+      "path": "src/app/(broker)/broker/magazine-editor/page.tsx",
+      "sha256": "cec1f0a285771967438e3d53fb3526fe68af1bf63ae7720e28f18a9c209ca8c7",
+      "locators": [
+        {
+          "symbolOrLiteral": "useState<NewsletterToneStance>",
+          "line": 187
+        },
+        {
+          "symbolOrLiteral": "fetch(\"/api/magazine/issues\"",
+          "line": 1773
+        },
+        {
+          "symbolOrLiteral": "/publish`",
+          "line": 1911
+        }
+      ]
+    },
+    {
+      "path": "src/app/(broker)/broker/magazine-editor/_components/magazine-workspace-types.ts",
+      "sha256": "3081fd29c6054d7f7932245f0b2dbb6233af8748f71c2bc4da09984c76c39534",
+      "locators": [
+        {
+          "symbolOrLiteral": "function mapToneStanceToMarketTemp",
+          "line": 81
+        },
+        {
+          "symbolOrLiteral": "function mapMarketTempToToneStance",
+          "line": 89
+        }
+      ]
+    },
+    {
+      "path": "src/app/(broker)/broker/magazine-editor/_lib/edition-payload.ts",
+      "sha256": "7de32933d3544421ba9d4591560f15c2f524e6b287aa031214a438804908d30e",
+      "locators": [
+        {
+          "symbolOrLiteral": "tone_stance:",
+          "line": 358
+        },
+        {
+          "symbolOrLiteral": "summary: input.summary.trim()",
+          "line": 305
+        }
+      ]
+    },
+    {
+      "path": "src/app/(broker)/broker/magazine-editor/_hooks/useNewsletterServerDraftSync.ts",
+      "sha256": "46f782dba5585caf819eb0ac163f43c0c4c70bb615b56c9c1d4fdfb21f6216af",
+      "locators": [
+        {
+          "symbolOrLiteral": "useNewsletterServerDraftSync",
+          "line": 61
+        }
+      ]
+    },
+    {
+      "path": "src/domain/magazine/news-channels.ts",
+      "sha256": "6446fcc61e9ebbf279694a55b5d4b77af6b1b683e3fbe834695a20267ea15fd5",
+      "locators": [
+        {
+          "symbolOrLiteral": "export type NewsChannelId",
+          "line": 12
+        },
+        {
+          "symbolOrLiteral": "export type NewsletterToneStance",
+          "line": 26
+        },
+        {
+          "symbolOrLiteral": "function normalizeNewsletterToneStance",
+          "line": 65
+        }
+      ]
+    },
+    {
+      "path": "src/domain/magazine/issue-clustering.ts",
+      "sha256": "fe3c66ea842ac4464c6fa336c729e6a6371257e1dda3513b93445262d60b90a5",
+      "locators": [
+        {
+          "symbolOrLiteral": "ISSUE_CARD_COUNT = 5",
+          "line": 5
+        },
+        {
+          "symbolOrLiteral": "function clusterArticlesIntoFiveIssues",
+          "line": 1401
+        },
+        {
+          "symbolOrLiteral": "if (opts.toneStance === 'positive')",
+          "line": 1464
+        }
+      ]
+    },
+    {
+      "path": "src/domain/magazine/external-news-loader.ts",
+      "sha256": "6bca39060c8240fb741d13e499d8213d8b4a503dbf1ffaebf161c6ecda74d62c",
+      "locators": [
+        {
+          "symbolOrLiteral": "function loadRecentExternalNewsPoolFromDb",
+          "line": 23
+        },
+        {
+          "symbolOrLiteral": ".from('external_news')",
+          "line": 29
+        },
+        {
+          "symbolOrLiteral": "const rawSummary",
+          "line": 44
+        }
+      ]
+    },
+    {
+      "path": "src/domain/magazine/quality-gate.ts",
+      "sha256": "30a92e1d5faca7aaff6265904d830eb5abef464296e27cef92a4dbda3aacaea7",
+      "locators": [
+        {
+          "symbolOrLiteral": "runNewsletterContentSuitabilityGate",
+          "line": 508
+        },
+        {
+          "symbolOrLiteral": "const isFallbackCuratedOnly",
+          "line": 673
+        }
+      ]
+    },
+    {
+      "path": "src/domain/magazine/editorial-copy-contract.ts",
+      "sha256": "1c6fae68377276ff23870ecc0c41fa68261383a57757e836196a8da544ce3059",
+      "locators": [
+        {
+          "symbolOrLiteral": "function evaluateNewsletterEditorialCraft",
+          "line": 389
+        },
+        {
+          "symbolOrLiteral": "function evaluateCounterfactualStanceDiscrimination",
+          "line": 884
+        }
+      ]
+    },
+    {
+      "path": "src/domain/magazine/buyer-temperature.ts",
+      "sha256": "e2388fc63727779925ac944fb963e482388ee7d2b4493c024cfe5426fff9b7b1",
+      "locators": [
+        {
+          "symbolOrLiteral": "function computeBuyerTemperature",
+          "line": 288
+        }
+      ]
+    },
+    {
+      "path": "src/ai/prompts/magazine-taskflow.ts",
+      "sha256": "46b07f0119b0937aa290878c9b697475101a25d876cf9cd15ded1edff958753e",
+      "locators": [
+        {
+          "symbolOrLiteral": "function buildTf8DraftPrompt",
+          "line": 267
+        },
+        {
+          "symbolOrLiteral": "function buildTf8AxiosClusterPrompt",
+          "line": 390
+        },
+        {
+          "symbolOrLiteral": "function repairUngroundedNumbers",
+          "line": 80
+        }
+      ]
+    },
+    {
+      "path": "src/app/api/broker/studio/ai-draft/route.ts",
+      "sha256": "8f66f5e565b4dd228520f186f83fb5b956cb7f0aefc3de0279591a5c0cd6feed",
+      "locators": [
+        {
+          "symbolOrLiteral": "const tf8 = buildTf8DraftPrompt",
+          "line": 220
+        }
+      ]
+    },
+    {
+      "path": "src/app/api/broker/studio/ai-news-cluster/route.ts",
+      "sha256": "8281d56db3924f6ab29ae3a8e80925d45e6fd22da8af9b818270767ea886edb6",
+      "locators": [
+        {
+          "symbolOrLiteral": "const serverFallbackArticles",
+          "line": 131
+        },
+        {
+          "symbolOrLiteral": "buildTf8AxiosClusterPrompt({",
+          "line": 156
+        }
+      ]
+    },
+    {
+      "path": "src/app/api/broker/studio/ai-comment/route.ts",
+      "sha256": "f8fa6e860b1c3a919ab2c067b5626fe905af64b5f655182b628e92f3ba7eb9f2",
+      "locators": [
+        {
+          "symbolOrLiteral": "buildTf8BriefingPolishPrompt",
+          "line": 5
+        }
+      ]
+    },
+    {
+      "path": "src/domain/magazine/edition-content.schema.ts",
+      "sha256": "dc07b4a7475ddda01594153e589712af5ce850a79323137f84adfc061205a036",
+      "locators": [
+        {
+          "symbolOrLiteral": "const monthlyRegionalChartSchema",
+          "line": 105
+        },
+        {
+          "symbolOrLiteral": "const editionContentV1Schema",
+          "line": 152
+        }
+      ]
+    },
+    {
+      "path": "src/lib/magazine/edition-save.ts",
+      "sha256": "cb4f3adf8fc096e5e17dd4bfdf1e16672f140f9db221d50657f2e4615f19f95a",
+      "locators": [
+        {
+          "symbolOrLiteral": "function normalizeContentForPublish",
+          "line": 474
+        },
+        {
+          "symbolOrLiteral": "function formFromEdition",
+          "line": 299
+        }
+      ]
+    },
+    {
+      "path": "src/app/api/magazine/issues/route.ts",
+      "sha256": "f565b20883b8946b1a9d815c019138430847387e98daef43e284e1908d44868d",
+      "locators": [
+        {
+          "symbolOrLiteral": "export async function POST",
+          "line": 145
+        },
+        {
+          "symbolOrLiteral": "const nextStatus:",
+          "line": 1022
+        },
+        {
+          "symbolOrLiteral": ".from(\"magazine_issues\")",
+          "line": 1169
+        }
+      ]
+    },
+    {
+      "path": "src/app/api/magazine/editions/[id]/publish/route.ts",
+      "sha256": "6dfb525e3cacd02de9ec59c7aa55c5c6482e2383040caed2d268044c9fad83e1",
+      "locators": [
+        {
+          "symbolOrLiteral": "export async function POST",
+          "line": 87
+        },
+        {
+          "symbolOrLiteral": "const suitability = runNewsletterContentSuitabilityGate",
+          "line": 233
+        }
+      ]
+    },
+    {
+      "path": "src/app/api/magazine/editions/route.ts",
+      "sha256": "a481742b9575341b96c76923547d8f43c572568fcb1060c58ebe1d58d7986db7",
+      "locators": [
+        {
+          "symbolOrLiteral": "export async function PATCH",
+          "line": 902
+        },
+        {
+          "symbolOrLiteral": "Direct publish via PATCH is disallowed",
+          "line": 926
+        }
+      ]
+    },
+    {
+      "path": "src/app/api/broker/magazine/distribute/route.ts",
+      "sha256": "a837a07495b5cf700005b6214cef4a1bcf0ddf91bbb501eb6806dbaa55dcc860",
+      "locators": [
+        {
+          "symbolOrLiteral": "export async function POST",
+          "line": 26
+        },
+        {
+          "symbolOrLiteral": "EDITION_NOT_PUBLISHED",
+          "line": 130
+        }
+      ]
+    },
+    {
+      "path": "src/app/api/broker/magazine/special/route.ts",
+      "sha256": "dfe087c3f7b918e13b65ca7412d2f449c17d3574e6b4c92138b75c4b63dd7b0a",
+      "locators": [
+        {
+          "symbolOrLiteral": "await generateSpecialEdition",
+          "line": 222
+        },
+        {
+          "symbolOrLiteral": "await distributeSpecialEdition",
+          "line": 298
+        }
+      ]
+    },
+    {
+      "path": "src/domain/magazine/weekly-generator.ts",
+      "sha256": "b4c911687ae06ef5804a600852b27f86b99f703ee0952750d50ba7c257eb59cd",
+      "locators": [
+        {
+          "symbolOrLiteral": "const generateWeeklyMagazine",
+          "line": 963
+        },
+        {
+          "symbolOrLiteral": "const status: EditionStatus",
+          "line": 1161
+        }
+      ]
+    },
+    {
+      "path": "src/domain/magazine/special-edition-generator.ts",
+      "sha256": "838bf068cca962ad4d461b0b2f53f98dd3a8804ef26f359d75156d2cc77e9f31",
+      "locators": [
+        {
+          "symbolOrLiteral": "async function generateSpecialEdition",
+          "line": 86
+        },
+        {
+          "symbolOrLiteral": "status: passed ?",
+          "line": 289
+        }
+      ]
+    },
+    {
+      "path": "src/domain/magazine/distribute-queue.ts",
+      "sha256": "89e7fc05c883d8b241ae1468c1766806e7bad396ae948a8164fc58c11a2c5c61",
+      "locators": [
+        {
+          "symbolOrLiteral": "WORKER_DEFAULT_BATCH_SIZE",
+          "line": 57
+        },
+        {
+          "symbolOrLiteral": "sendGate",
+          "line": 41
+        }
+      ]
+    },
+    {
+      "path": "src/domain/magazine/send-gate.ts",
+      "sha256": "494f25f7401c04a4453976dc25aa44514ccac2e540d2b5e7567961baed56a1bf",
+      "locators": [
+        {
+          "symbolOrLiteral": "DISPATCH_LEDGER_TABLE",
+          "line": 37
+        },
+        {
+          "symbolOrLiteral": "function sendGate",
+          "line": 308
+        }
+      ]
+    },
+    {
+      "path": "src/lib/magazine/get-published-issue.ts",
+      "sha256": "814f6c7d2170df863a6581afd26af4e2dc304a05764c31d23d20255677c7f020",
+      "locators": [
+        {
+          "symbolOrLiteral": "function getPublishedIssue",
+          "line": 34
+        }
+      ]
+    },
+    {
+      "path": "src/app/(magazine)/magazine/[brokerId]/[date]/magazine-view.tsx",
+      "sha256": "3b854bfabaebacac8712e77c7d70095c5d2aba8a0c3031c803730a1e0920e8ec",
+      "locators": [
+        {
+          "symbolOrLiteral": "MagazineView",
+          "line": 2
+        }
+      ]
+    },
+    {
+      "path": "src/domain/magazine/email-template.tsx",
+      "sha256": "18363c983113dc65891261b76c93984421932a9b4439a07d667f0652d25a0785",
+      "locators": [
+        {
+          "symbolOrLiteral": "function renderMagazineEmail",
+          "line": 301
+        }
+      ]
+    },
+    {
+      "path": "src/domain/magazine/templates/kakao-text.ts",
+      "sha256": "f17ad6567c92a847cca7b26e48ce40196bf21c35208eeda1c360c42c99ab49d9",
+      "locators": [
+        {
+          "symbolOrLiteral": "function renderMagazineKakaoText",
+          "line": 32
+        }
+      ]
+    },
+    {
+      "path": "src/lib/magazine/newsletter-cadence.ts",
+      "sha256": "e6c10e96634d5e543d1657a7c18674a338520ea4d9e3d7e61c0714dedb1d7144",
+      "locators": [
+        {
+          "symbolOrLiteral": "function deriveCadenceIssueMeta",
+          "line": 102
+        },
+        {
+          "symbolOrLiteral": "function getDefaultSectionsForCadence",
+          "line": 209
+        }
+      ]
+    },
+    {
+      "path": "src/app/api/cron/weekly-magazine/route.ts",
+      "sha256": "cb5e3020c394113660f2d9978450d9a28ff5dc694bce43de26f11d682b594e92",
+      "locators": [
+        {
+          "symbolOrLiteral": "await generateWeeklyMagazine",
+          "line": 173
+        }
+      ]
+    },
+    {
+      "path": "src/app/api/broker/magazine/monthly-stats/route.ts",
+      "sha256": "a6192b55e137def4ac73220fd566502fa63dfee33295b997d9a46b394da7bccb",
+      "locators": [
+        {
+          "symbolOrLiteral": "get_monthly_regional_tx_stats",
+          "line": 59
+        },
+        {
+          "symbolOrLiteral": "fetchBokMonthlyLoanRates(6)",
+          "line": 103
+        },
+        {
+          "symbolOrLiteral": ".limit(500)",
+          "line": 82
+        }
+      ]
+    },
+    {
+      "path": "src/domain/magazine/monthly-stats-hydration.ts",
+      "sha256": "c30766e7084965394fc9a353066c0d5f25322a9b3f8c55c867c0153f07e8bf58",
+      "locators": [
+        {
+          "symbolOrLiteral": "MONTHLY_GRAPHIC_PAIR_PRESETS",
+          "line": 52
+        },
+        {
+          "symbolOrLiteral": "function hydrateMonthlyChartsFromRpcRows",
+          "line": 940
+        }
+      ]
+    },
+    {
+      "path": "src/domain/magazine/monthly-stats-charts.ts",
+      "sha256": "aa716a0cc3bda5f27735c1a1fb65bca5ec55c490c67f678fa7fc01c431474957",
+      "locators": [
+        {
+          "symbolOrLiteral": "export type MonthlyChartType",
+          "line": 18
+        }
+      ]
+    },
+    {
+      "path": "src/lib/external/bok-ecos-api.ts",
+      "sha256": "780202ebb4af74b7a3f99bc970e108487e74a58ede235b6d8d15232bb89f2987",
+      "locators": [
+        {
+          "symbolOrLiteral": "function fetchBokMonthlyLoanRates",
+          "line": 39
+        },
+        {
+          "symbolOrLiteral": "/BECBLA02",
+          "line": 64
+        }
+      ]
+    },
+    {
+      "path": "src/lib/external/real-transaction-api.ts",
+      "sha256": "20a5aa6e4d4409400dec604b802f2e8c7269fde4091bf3d9fa5ed7eba7d2bcbd",
+      "locators": [
+        {
+          "symbolOrLiteral": "fetchMonthlyWholeBuildingTransactions",
+          "line": 275
+        }
+      ]
+    },
+    {
+      "path": "supabase/migrations/20261117000003_dispatch_queue_and_monthly_stats_rpc.sql",
+      "sha256": "378a6305a09f65ed850c059a7f4cfc4f957227319eace076e4f6574706f9d61c",
+      "locators": [
+        {
+          "symbolOrLiteral": "CREATE OR REPLACE FUNCTION public.get_monthly_regional_tx_stats",
+          "line": 60
+        }
+      ]
+    },
+    {
+      "path": "src/app/(broker)/broker/magazine-editor/_components/NewsletterContentStepPanel.tsx",
+      "sha256": "86d18d77cbd655297847fbbe19fb89a2e4f9aed4f4f8506f57ba47b0e52195ef",
+      "locators": [
+        {
+          "symbolOrLiteral": "MONTHLY_GRAPHIC_PAIR_PRESETS",
+          "line": 17
+        }
+      ]
+    },
+    {
+      "path": "src/components/magazine-editor/MonthlyStatsEditorPanel.tsx",
+      "sha256": "6976b5df07021270c05bf097b20d8121f7421f339bfebe332f3991174c0fb09b",
+      "locators": [
+        {
+          "symbolOrLiteral": "function MonthlyStatsEditorPanel",
+          "line": 55
+        }
+      ]
+    },
+    {
+      "path": "src/tests/golden/newsletter-editorial-craft-oracle.test.ts",
+      "sha256": "a8524c36ae67c1b1a1673560983742b7aac5b02e4677c3f5df9d26301302ff99",
+      "locators": [
+        {
+          "symbolOrLiteral": "Counterfactual Discrimination",
+          "line": 299
+        }
+      ]
+    },
+    {
+      "path": "src/tests/workspace/newsletter-monthly-charts-and-cadence-audit.test.tsx",
+      "sha256": "ea9ecd8e36b42f1ced160923f9d2c1010729ec64d3efebd97479d9fe0a087de2",
+      "locators": [
+        {
+          "symbolOrLiteral": "[T5]",
+          "line": 271
+        }
+      ]
+    },
+    {
+      "path": "src/tests/workspace/newsletter-70s-buyer-overhaul.test.tsx",
+      "sha256": "6d0444be8b2a3ab5770ca982f9138f4285115cec27dcfe21e60e66b42d2e28d5",
+      "locators": [
+        {
+          "symbolOrLiteral": "3줄·44자",
+          "line": 108
+        }
+      ]
+    },
+    {
+      "path": "src/tests/workspace/newsletter-full-pipeline-hardening.test.tsx",
+      "sha256": "d2c68244c0924c7f767e7f75d024fd6676232ba1b14589f9a5bb2d71b2e415ad",
+      "locators": [
+        {
+          "symbolOrLiteral": "[Pillar-A]",
+          "line": 405
+        }
+      ]
+    },
+    {
+      "path": "src/tests/security/newsletter-statutory-queue.test.ts",
+      "sha256": "c74e4c5945afe536e15a7389a5979e048f5c9e822fd88c12f3d5541720ce9e8e",
+      "locators": [
+        {
+          "symbolOrLiteral": "Newsletter Statutory Disclosure",
+          "line": 55
+        }
+      ]
+    },
+    {
+      "path": "docs/finaltest/NEWSLETTER_HUMAN_REVIEW_PACKET.md",
+      "sha256": "230a120fd15d673a92b4b0d4ee27401ea9b251ba3f9ba2db6e953e18cd30f9f8",
+      "locators": [
+        {
+          "symbolOrLiteral": "Human 2nd",
+          "line": 1
+        }
+      ]
+    },
+    {
+      "path": "AGENTS.md",
+      "sha256": "e3447d84251880fb34cfae09131cb4c57471529bbfe60976a3245793cf621627",
+      "locators": [
+        {
+          "symbolOrLiteral": "node_modules/next/dist/docs",
+          "line": 4
+        }
+      ]
+    },
+    {
+      "path": "vercel.json",
+      "sha256": "13a3a5535dcfdc6f4f5af66ca3784093cf1ace7137a5d8e31d4605554b07d76b",
+      "locators": [
+        {
+          "symbolOrLiteral": "/api/cron/weekly-magazine",
+          "line": 43
+        },
+        {
+          "symbolOrLiteral": "/api/cron/magazine-dispatch-worker",
+          "line": 70
+        }
+      ]
+    }
+  ]
+}

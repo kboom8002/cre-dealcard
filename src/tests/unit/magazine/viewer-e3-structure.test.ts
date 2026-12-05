@@ -45,6 +45,7 @@ describe('U-06 서버 셸 / 클라이언트 섬 분리', () => {
     'components/magazine/ViewerBottomBar.tsx',
     'components/magazine/SubscribeCard.tsx',
     'components/magazine/MagazineRouteEffects.tsx',
+    'components/magazine/ReaderFontScaleToggle.tsx',
     'components/magazine/PreviewReceiver.tsx',
     'hooks/use-magazine-analytics.ts',
   ];

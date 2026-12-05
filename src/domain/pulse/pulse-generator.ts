@@ -1,33 +1,33 @@
 /**
- * Pulse Generator — 주간 CRE 펄스 자동 생성
+ * Pulse Generator — 주간 CRE 펄스 자동 생성 (WP-P1-1: llm-guard + getModel('terra') 강제)
  *
  * 1. CRESignalAggregator로 5축 시그널 집계
- * 2. LLM API로 한국어 요약 + 핵심 포인트 생성
+ * 2. callMagazineJson(tier: 'terra')으로 한국어 요약 + 핵심 포인트 생성 (Mock/에러 오염 차단)
  * 3. cre_pulses 테이블에 저장
  */
 
+import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { CRESignalAggregator, getWeekLabel } from "./cre-signal-aggregator";
 import type { CRESignalSnapshot } from "./cre-signal-aggregator";
-import { callLLM as centralCallLLM } from "@/ai/llm-client";
+import { callMagazineJson, zReaderText } from "@/lib/magazine/llm-guard";
+import { createModuleLogger } from "@/lib/logger";
 
-import { createModuleLogger } from '@/lib/logger';
-const log = createModuleLogger('pulse-generator');
-
+const log = createModuleLogger("pulse-generator");
 
 const REGIONS = ["gbd", "ybd", "cbd", "seongsu", "pangyo", "mapo", "jongno", "hongdae"] as const;
 
 const REGION_LABELS: Record<string, string> = {
-  gbd: "GBD(강남권역)", ybd: "YBD(여의도)", cbd: "CBD(광화문)",
-  seongsu: "성수", pangyo: "판교", mapo: "마포", jongno: "종로", hongdae: "홍대",
+  gbd: "GBD(강남권역)",
+  ybd: "YBD(여의도)",
+  cbd: "CBD(광화문)",
+  seongsu: "성수",
+  pangyo: "판교",
+  mapo: "마포",
+  jongno: "종로",
+  hongdae: "홍대",
 };
 
-// ── 트렌드 이모지 ──────────────────────────────────────────────
-function trendEmoji(trend: string) {
-  return trend === "up" ? "📈" : trend === "down" ? "📉" : "➡️";
-}
-
-// ── LLM 프롬프트 ──────────────────────────────────────────────
 function buildSummaryPrompt(snapshot: CRESignalSnapshot): string {
   return `당신은 한국 상업용 부동산 시장 분석가입니다.
 다음 주간 시그널 데이터를 분석하여, ${REGION_LABELS[snapshot.region] ?? snapshot.region} 권역의 주간 시장 펄스 요약을 작성하세요.
@@ -49,36 +49,31 @@ JSON으로 응답하세요:
 }`;
 }
 
-// ── LLM 호출 ──────────────────────────────────────────────────
+const pulseOutputSchema = z.object({
+  summary: zReaderText(10, 400),
+  keyFindings: z.array(zReaderText(2, 120)).min(1).max(6),
+  seoTitle: zReaderText(4, 80),
+});
+
 async function callLLM(prompt: string): Promise<{
   summary: string;
   keyFindings: string[];
   seoTitle: string;
 }> {
-  try {
-    const result = await centralCallLLM({
+  const { data } = await callMagazineJson(
+    {
+      label: "pulse.weekly_summary",
       systemPrompt: "당신은 한국 상업용 부동산 시장 분석가입니다. 주간 시그널 데이터를 요약해야 합니다.",
       userPrompt: prompt,
-      model: "gpt-5.6-terra",
-      responseFormat: "json_object",
-      temperature: 0.7,
-    });
-    return JSON.parse(result.content);
-  } catch (e) {
-    log.error("[PulseGenerator] LLM call failed, using fallback:", e);
-    return {
-      summary: "이번 주 시장 펄스 분석이 준비되었습니다. 상세 시그널은 본문을 확인하세요.",
-      keyFindings: [
-        "수요·공급 시그널 데이터 집계 완료",
-        "가격 gap 및 체감 시그널 분석",
-        "상세 트렌드 방향 확인 필요",
-      ],
-      seoTitle: "CRE 주간 시장 펄스",
-    };
-  }
+      tier: "terra",
+      temperature: 0.5,
+      maxTokens: 900,
+    },
+    pulseOutputSchema,
+  );
+  return data;
 }
 
-// ── Pulse 생성기 ──────────────────────────────────────────────
 export async function generateWeeklyPulse(
   supabase: SupabaseClient,
   region: string,
@@ -86,7 +81,6 @@ export async function generateWeeklyPulse(
   const aggregator = new CRESignalAggregator(supabase);
   const snapshot = await aggregator.generateWeeklySnapshot(region);
 
-  // LLM 요약
   const prompt = buildSummaryPrompt(snapshot);
   const llmResult = await callLLM(prompt);
 
@@ -116,7 +110,6 @@ export async function generateWeeklyPulse(
   return { id: data.id, pulseScore: data.pulse_score };
 }
 
-/** 전체 권역 주간 펄스 일괄 생성 */
 export async function generateAllWeeklyPulses(
   supabase: SupabaseClient,
 ): Promise<{ region: string; id: string; pulseScore: number }[]> {

@@ -33,6 +33,10 @@ import {
   resolveUnitIssuesFromData,
 } from "@/domain/magazine/issue-clustering";
 import {
+  evaluateUnifiedPublishGate,
+  projectPublicEditionContent,
+} from "@/domain/magazine/publish-rights-gate";
+import {
   normalizePreferredChannels,
   normalizePreferredRegions,
 } from "@/domain/magazine/broker-preferences";
@@ -1050,6 +1054,42 @@ export async function POST(request: NextRequest) {
           { status: 422 }
         );
       }
+
+      const publishRightsGate = evaluateUnifiedPublishGate({
+        content: {
+          ...normalized.content,
+          headline: effectiveHeadline,
+          briefing: effectiveBriefing,
+          ai_briefing: effectiveBriefing,
+          ...(newsExplicitlyEnabled && resolvedUnitIssues.length > 0
+            ? { unitIssues: resolvedUnitIssues }
+            : {}),
+          featured_deals: hydratedDeals,
+        },
+        cadence: editionType,
+        surface: "public_web",
+        isCorrection: targetAlreadyPublished,
+      });
+      if (!publishRightsGate.passed) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error: {
+              code: publishRightsGate.code ?? "PUBLISH_RIGHTS_BLOCKED",
+              message:
+                publishRightsGate.hardBlocks[0] ??
+                publishRightsGate.reviewWarnings[0] ??
+                "발행 권원·정책 기준을 충족하지 못했습니다.",
+            },
+            issues:
+              publishRightsGate.hardBlocks.length > 0
+                ? publishRightsGate.hardBlocks
+                : publishRightsGate.reviewWarnings,
+            remediationHints: publishRightsGate.remediationHints,
+          },
+          { status: publishRightsGate.httpStatus }
+        );
+      }
     }
 
     const resolvedPublishedAt =
@@ -1164,14 +1204,15 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // 3. 공개 뷰어 테이블(magazine_issues) 동기화 (실제 발행본만 반영)
+    // 3. 공개 뷰어 테이블(magazine_issues) 동기화 (실제 발행본만 반영, 내부 권리 메타 제거 T13)
+    const publicFinalContent = projectPublicEditionContent(finalContent);
     let { error: issueErr } = await supabase
       .from("magazine_issues")
       .upsert(
         {
           broker_id: brokerSlug,
           issue_date: issueDate,
-          content: finalContent,
+          content: publicFinalContent,
           updated_at: nowIso,
         },
         { onConflict: "broker_id,issue_date" }
@@ -1187,7 +1228,7 @@ export async function POST(request: NextRequest) {
           {
             broker_id: brokerSlug,
             issue_date: issueDate,
-            content: finalContent,
+            content: publicFinalContent,
           },
           { onConflict: "broker_id,issue_date" }
         );

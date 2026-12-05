@@ -1,0 +1,100 @@
+{
+  "edition": "2026-12-review",
+  "cutoffKst": "2026-12-03T18:00:00+09:00",
+  "deliveryStatus": "training_only",
+  "trade": {
+    "datasetKind": "synthetic",
+    "region": "가상 가온구",
+    "asset": "일반건물 전체 소유권",
+    "metric": "계약 건수",
+    "unit": "건",
+    "origin": "이 묶음을 위해 작성한 가상 수치",
+    "periods": [
+      "2026-09",
+      "2026-10"
+    ],
+    "bands": [
+      {
+        "minKrw": 5000000000,
+        "maxExclusiveKrw": 10000000000,
+        "counts": [
+          24,
+          20
+        ]
+      },
+      {
+        "minKrw": 10000000000,
+        "maxExclusiveKrw": 30000000000,
+        "counts": [
+          13,
+          15
+        ]
+      }
+    ],
+    "rightsUse": "training_only",
+    "image": "assets/monthly-contracts.png"
+  },
+  "loan": {
+    "datasetKind": "reported_facts",
+    "geography": "전국 예금은행",
+    "series": "신규취급액 기준 대출평균 · 전체",
+    "timeUnit": "M",
+    "unit": "연 %",
+    "table": "121Y006",
+    "candidateItemCode": "BECBLA01",
+    "codeStatus": "verify_official_item_metadata_before_production",
+    "collection": "월별 발표문과 수록본 대조. ECOS API 6행 직접 취득본 아님",
+    "points": [
+      {
+        "month": "2026-05",
+        "ratePct": "4.19",
+        "rateBp": 419,
+        "sourceId": "S36",
+        "publishedOn": "2026-06-26",
+        "url": "https://www.bok.or.kr/portal/bbs/B0000501/view.do?depth=201264&menuNo=201264&nttId=11062275&programType=newsData&relate=Y"
+      },
+      {
+        "month": "2026-06",
+        "ratePct": "4.31",
+        "rateBp": 431,
+        "sourceId": "S37",
+        "publishedOn": "2026-07-29",
+        "url": "https://eiec.kdi.re.kr/policy/materialView.do?num=284769"
+      },
+      {
+        "month": "2026-07",
+        "ratePct": "4.27",
+        "rateBp": 427,
+        "sourceId": "S38",
+        "publishedOn": "2026-08-27",
+        "url": "https://eiec.kdi.re.kr/policy/materialView.do?num=285788&pg=&pp=20&topic=O"
+      },
+      {
+        "month": "2026-08",
+        "ratePct": "4.40",
+        "rateBp": 440,
+        "sourceId": "S39",
+        "publishedOn": "2026-09-30",
+        "url": "https://www.bok.or.kr/portal/bbs/B0000501/view.do?menuNo=200690&nttId=11065098"
+      },
+      {
+        "month": "2026-09",
+        "ratePct": "4.57",
+        "rateBp": 457,
+        "sourceId": "S40",
+        "publishedOn": "2026-10-29",
+        "url": "https://www.bok.or.kr/portal/bbs/B0000501/view.do?menuNo=201264&nttId=11066053&programType=newsData"
+      },
+      {
+        "month": "2026-10",
+        "ratePct": "4.64",
+        "rateBp": 464,
+        "sourceId": "S13",
+        "publishedOn": "2026-11-25",
+        "url": "https://www.bok.or.kr/portal/bbs/B0000501/view.do?menuNo=201264&nttId=11066953"
+      }
+    ],
+    "rightsUse": "internal_reference_pending_operational_series_validation",
+    "image": "assets/monthly-loan-rates.png"
+  }
+}

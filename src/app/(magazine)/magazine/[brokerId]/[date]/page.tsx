@@ -303,19 +303,64 @@ export default async function MagazinePage({ params, searchParams }: PageProps) 
     )
   );
   let isSubscribedViewer = false;
+  let personalizedInsert: string | null = null;
   if (!isPreview && rawSid && isUuid(brokerUserId)) {
     const verifiedSid = verifySidToken(rawSid);
     if (verifiedSid.ok && sidBrokerKeys.includes(verifiedSid.brokerKey)) {
       try {
         const svc = createServiceClient();
-        const { data: sub } = await svc
+        let subRes = await svc
           .from("magazine_subscribers")
-          .select("id, status")
+          .select("id, status, interest_profile")
           .eq("id", verifiedSid.subscriberId)
           .in("broker_id", sidBrokerKeys)
           .maybeSingle();
+        if (subRes.error) {
+          subRes = await svc
+            .from("magazine_subscribers")
+            .select("id, status")
+            .eq("id", verifiedSid.subscriberId)
+            .in("broker_id", sidBrokerKeys)
+            .maybeSingle();
+        }
+        const sub = subRes.data as { id: string; status: string; interest_profile?: unknown } | null;
         if (sub && sub.status !== "unsubscribed") {
           isSubscribedViewer = true;
+          try {
+            const {
+              extractSubscriberInterestTags,
+              generatePersonalizedInsert,
+              isPersonalizedInsertEnabled,
+            } = await import("@/domain/magazine/personalized-insert");
+            if (isPersonalizedInsertEnabled() && sub.interest_profile) {
+              const tags = extractSubscriberInterestTags(sub.interest_profile);
+              const rawIssues = Array.isArray((state.data as Record<string, unknown>).unitIssues)
+                ? ((state.data as Record<string, unknown>).unitIssues as Array<Record<string, unknown>>)
+                : Array.isArray((state.data as Record<string, unknown>).topNews)
+                  ? ((state.data as Record<string, unknown>).topNews as Array<Record<string, unknown>>)
+                  : [];
+              const newsItems = rawIssues
+                .map((n) => ({
+                  title: typeof n?.title === "string" ? n.title : "",
+                  source: typeof n?.source === "string" ? n.source : undefined,
+                }))
+                .filter((n) => n.title.trim().length > 0);
+              if (tags && newsItems.length > 0) {
+                const insertText = await generatePersonalizedInsert(
+                  tags,
+                  {
+                    theme_title: String((state.data as Record<string, unknown>).headline ?? ""),
+                  },
+                  newsItems,
+                );
+                if (insertText.trim()) {
+                  personalizedInsert = insertText.trim();
+                }
+              }
+            }
+          } catch {
+            // Non-blocking personalized insert lookup
+          }
           if (isMagazineTrackingEnabled()) {
             let reqHeaders: Awaited<ReturnType<typeof headers>> | null = null;
             try {
@@ -363,6 +408,7 @@ export default async function MagazinePage({ params, searchParams }: PageProps) 
         brokerVibe={state.brokerVibe}
         target={sp.target !== undefined ? parseViewerTarget(sp.target) : undefined}
         isSubscribedViewer={isSubscribedViewer}
+        personalizedInsert={personalizedInsert}
       />
       {showPublicQaPin && (
         <React.Suspense fallback={null}>

@@ -1,0 +1,260 @@
+{
+  "filePurpose": "reference_and_evaluation",
+  "automaticDelivery": false,
+  "events": [
+    {
+      "eventId": "A1",
+      "primaryCategory": "C1",
+      "datasetKind": "reported_facts",
+      "period": "2026-10-30",
+      "scope": "그날까지의 잔금·정정 보고",
+      "use": "independent_facts",
+      "sourceIds": [
+        "S22",
+        "S23"
+      ],
+      "facts": [
+        {
+          "id": "A1.f1",
+          "metric": "initial_contract_amount",
+          "value": 30000000000,
+          "unit": "KRW",
+          "note": "최초 거래대금"
+        },
+        {
+          "id": "A1.f2",
+          "metric": "settlement_interest",
+          "value": 171491599,
+          "unit": "KRW",
+          "note": "잔금일까지의 이자"
+        },
+        {
+          "id": "A1.f3",
+          "metric": "settlement_status",
+          "value": "paid",
+          "unit": "status",
+          "note": "2026-10-30 잔금지급 완료"
+        },
+        {
+          "id": "A1.f4",
+          "metric": "final_acquisition_amount",
+          "value": 30171491599,
+          "unit": "KRW",
+          "note": "이자 포함, 기타 취득 부대비용 별도"
+        }
+      ]
+    },
+    {
+      "eventId": "A2",
+      "primaryCategory": "C2",
+      "datasetKind": "reported_facts",
+      "period": "2026-Q3",
+      "scope": "서울·화곡 일반상가 1층, 임대 가능 면적 기준",
+      "use": "verify_official_table_cells_before_release",
+      "sourceIds": [
+        "S04",
+        "S05",
+        "S06"
+      ],
+      "facts": [
+        {
+          "id": "A2.f1",
+          "metric": "hwagok_2026_Q2",
+          "value": 20.9,
+          "unit": "percent_area",
+          "note": "화곡 2분기"
+        },
+        {
+          "id": "A2.f2",
+          "metric": "hwagok_2026_Q3",
+          "value": 18.9,
+          "unit": "percent_area",
+          "note": "화곡 3분기"
+        },
+        {
+          "id": "A2.f3",
+          "metric": "seoul_2026_Q3",
+          "value": 4.9,
+          "unit": "percent_area",
+          "note": "서울 3분기"
+        }
+      ]
+    },
+    {
+      "eventId": "A3",
+      "primaryCategory": "C3",
+      "datasetKind": "reported_facts",
+      "period": "2026-01/2026-10",
+      "scope": "부산시 전체 외국인 방문객 · 12월 4일 발표",
+      "use": "restricted_release_text_independent_fact_pending",
+      "sourceIds": [
+        "S07",
+        "S08",
+        "S46"
+      ],
+      "facts": [
+        {
+          "id": "A3.f1",
+          "metric": "foreign_visitors",
+          "value": 4441778,
+          "unit": "persons",
+          "note": "점포 방문·매출 별도"
+        },
+        {
+          "id": "A3.f2",
+          "metric": "published_on",
+          "value": "2026-12-04",
+          "unit": "date",
+          "note": "12월 3일 18시 마감보다 늦음"
+        }
+      ]
+    },
+    {
+      "eventId": "A4",
+      "primaryCategory": "C4",
+      "datasetKind": "reported_facts",
+      "period": "2026-11",
+      "scope": "화곡역세권 재개발, 추진위 구성 승인",
+      "use": "notice_facts",
+      "sourceIds": [
+        "S09",
+        "S10",
+        "S11"
+      ],
+      "facts": [
+        {
+          "id": "A4.f1",
+          "metric": "first_notice",
+          "value": "2026-11-04",
+          "unit": "date",
+          "note": "강서구 고시 제2026-149호"
+        },
+        {
+          "id": "A4.f2",
+          "metric": "corrected_notice",
+          "value": "2026-11-11",
+          "unit": "date",
+          "note": "강서구 고시 제2026-151호"
+        },
+        {
+          "id": "A4.f3",
+          "metric": "project_stage",
+          "value": "promoter_committee_approved",
+          "unit": "status",
+          "note": "착공일 미확인"
+        }
+      ]
+    },
+    {
+      "eventId": "A5",
+      "primaryCategory": "C5",
+      "datasetKind": "reported_facts",
+      "period": "2026-09/2026-10",
+      "scope": "전국 예금은행 신규취급액 전체 대출평균",
+      "use": "published_statistical_facts",
+      "sourceIds": [
+        "S13",
+        "S40"
+      ],
+      "facts": [
+        {
+          "id": "A5.f1",
+          "metric": "total_new_loan_rate_sep",
+          "value": 4.57,
+          "unit": "annual_percent",
+          "note": "전체 신규, 9월"
+        },
+        {
+          "id": "A5.f2",
+          "metric": "total_new_loan_rate_oct",
+          "value": 4.64,
+          "unit": "annual_percent",
+          "note": "전체 신규, 10월"
+        },
+        {
+          "id": "A5.f3",
+          "metric": "delta_in_percentage_points",
+          "value": 0.07,
+          "unit": "percentage_point",
+          "note": "10월-9월"
+        }
+      ]
+    }
+  ],
+  "sources": {
+    "S22": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261030000481",
+    "S23": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261030000532",
+    "S04": "https://www.gongsilnews.com/m/news/2325e10c-eae1-4e61-a123-cb02b5fb33e7",
+    "S05": "https://www.reb.or.kr/reb/na/ntt/selectNttInfo.do?mi=9565&nttSn=118007",
+    "S06": "https://www.reb.or.kr/reb/cm/cntnts/cntntsView.do?cntntsId=1049&mi=10335&statId=S237220284",
+    "S07": "https://www.yna.co.kr/view/AKR20261204020400051",
+    "S08": "https://www.busan.go.kr/nbtnewsBU/1766189",
+    "S46": "https://datalab.visitkorea.or.kr/datalab/portal/loc/getAreaVisitDataForm.do",
+    "S09": "https://www.arunews.com/news/articleView.html?idxno=69195",
+    "S10": "https://eminwon.gangseo.seoul.kr/emwp/gov/mogaha/ntis/web/ofr/action/OfrAction.do?context=NTIS&homepage_pbs_yn=Y&jndinm=OfrNotAncmtEJB&method=selectOfrNotAncmt&methodnm=selectOfrNotAncmtRegst&not_ancmt_mgt_no=68760&subCheck=Y",
+    "S11": "https://eminwon.gangseo.seoul.kr/emwp/gov/mogaha/ntis/web/ofr/action/OfrAction.do?context=NTIS&homepage_pbs_yn=Y&jndinm=OfrNotAncmtEJB&method=selectOfrNotAncmt&methodnm=selectOfrNotAncmtRegst&not_ancmt_mgt_no=68816&subCheck=Y",
+    "S13": "https://www.bok.or.kr/portal/bbs/B0000501/view.do?menuNo=201264&nttId=11066953",
+    "S40": "https://www.bok.or.kr/portal/bbs/B0000501/view.do?menuNo=201264&nttId=11066053&programType=newsData"
+  },
+  "trainingScenario": {
+    "id": "GAON",
+    "datasetKind": "synthetic",
+    "use": "training_only",
+    "allowedSurfaces": [
+      "editor_preview",
+      "qa"
+    ],
+    "allowOutbound": false,
+    "periods": [
+      "2026-09",
+      "2026-10"
+    ],
+    "scope": {
+      "region": "가상 가온구",
+      "type": "일반건물 전체 소유권",
+      "priceMinKRW": 5000000000,
+      "priceMaxExclusiveKRW": 10000000000
+    },
+    "facts": [
+      {
+        "id": "F1",
+        "label": "구 전체",
+        "value": [
+          24,
+          20
+        ],
+        "unit": "건"
+      },
+      {
+        "id": "F2",
+        "label": "가온역 반경 500m",
+        "value": [
+          5,
+          8
+        ],
+        "unit": "건",
+        "subsetOf": "F1"
+      },
+      {
+        "id": "F3",
+        "label": "그 밖",
+        "value": [
+          19,
+          12
+        ],
+        "unit": "건",
+        "derivedFrom": [
+          "F1",
+          "F2"
+        ],
+        "operation": "subtract"
+      },
+      {
+        "id": "F4",
+        "label": "비교 가격·문의량",
+        "value": null,
+        "state": "unknown"
+      }
+    ]
+  }
+}

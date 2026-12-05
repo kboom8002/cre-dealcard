@@ -608,14 +608,14 @@ function OutreachPanel({
           <button
             type="button"
             onClick={onOpenSpecial}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md bg-[#1E293B] px-3 py-2 text-sm font-bold text-white hover:bg-[#1D1D1F] transition-colors cursor-pointer"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md bg-slate-900 px-3 py-2 text-sm font-bold text-white hover:bg-slate-800 transition-colors cursor-pointer"
           >
             ⚡ 긴급 매물 속보 만들기
           </button>
         ) : (
           <Link
             href="/broker"
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md bg-[#1E293B] px-3 py-2 text-sm font-bold text-white hover:bg-[#1D1D1F] transition-colors"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md bg-slate-900 px-3 py-2 text-sm font-bold text-white hover:bg-slate-800 transition-colors"
           >
             ⚡ 긴급 매물 속보 만들기
           </Link>

@@ -23,6 +23,10 @@ import {
 } from './types';
 import { generateMagazineTeaserCards } from './magazine-teaser-cards';
 import { runMagazineQualityGate } from './quality-gate';
+import {
+  evaluateUnifiedPublishGate,
+  projectPublicEditionContent,
+} from './publish-rights-gate';
 import { callMagazineJson, zReaderText } from '@/lib/magazine/llm-guard';
 import { todayKst } from '@/lib/magazine/kst';
 import { SLUG_RE, isUuid } from '@/lib/magazine/slug';
@@ -199,10 +203,22 @@ export async function generateSpecialEdition(params: GenerateSpecialEditionParam
   const headline = nonEmpty(urgentHeadline) ?? out.headline;
   const briefing = out.briefing;
 
-  // 5. 품질 게이트 — 입력 사실에 없는 숫자는 불합격
+  // 5. 품질 + 단일 권원 게이트 — 입력 사실에 없는 숫자 또는 권원 위반 시 needs_review (우회 불가)
   const qg = runMagazineQualityGate(`${headline}\n${briefing}`, { facts: factLines });
-  const passed = qg.passed && !response.isMock;
-  if (!passed) log.warn(`[SpecialEditionGenerator] QG 불합격 → needs_review (${buildingId.slice(0, 8)})`, qg.issues.slice(0, 3));
+  const preRightsGate = evaluateUnifiedPublishGate({
+    content: {
+      schemaVersion: 1,
+      kind: 'special',
+      headline,
+      briefing,
+      ai_briefing: briefing,
+      generation: { isMock: response.isMock },
+    },
+    cadence: 'special',
+    surface: 'public_web',
+  });
+  const passed = qg.passed && !response.isMock && preRightsGate.passed;
+  if (!passed) log.warn(`[SpecialEditionGenerator] QG/권원 게이트 불합격 → needs_review (${buildingId.slice(0, 8)})`, [...qg.issues, ...preRightsGate.hardBlocks].slice(0, 3));
 
   // 6. 에디션 라벨 / 콘텐츠
   const issueDate = todayKst();
@@ -271,6 +287,7 @@ export async function generateSpecialEdition(params: GenerateSpecialEditionParam
     urgentNote: brokerNote,
     isSpecial: true,
   };
+  const sanitizedContent = projectPublicEditionContent(content);
 
   const editionRow = {
     broker_id: brokerSlug,
@@ -280,10 +297,10 @@ export async function generateSpecialEdition(params: GenerateSpecialEditionParam
     market_temp: null,
     cover_keywords: keywords,
     cover_image_url: coverImage,
-    theme_title: content.theme_title,
+    theme_title: sanitizedContent.theme_title,
     theme_body_md: briefing,
     theme_asset_types: assetTypes,
-    content,
+    content: sanitizedContent,
     featured_deal_ids: [buildingId],
     target_segments: [building.assetType, building.areaSignal].filter((k): k is string => !!k),
     status: passed ? EDITION_STATUS_PUBLISHED : EDITION_STATUS_NEEDS_REVIEW,

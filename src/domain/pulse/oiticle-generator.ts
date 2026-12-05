@@ -1,8 +1,7 @@
 /**
- * Oiticle Generator — CRE 인사이트 롱폼 콘텐츠 자동 생성
+ * Oiticle Generator — CRE 인사이트 롱폼 콘텐츠 자동 생성 (WP-P1-1: llm-guard + getModel('terra') 강제)
  *
- * LLM API 호출로 8유형 오이티클 초안을 생성.
- * 중개인/벤더 기고도 지원 (author_type: broker | vendor).
+ * callMagazineLlm(tier: 'terra')으로 8유형 오이티클 초안을 생성하며, 프로덕션 Mock/에러 문자열 저장을 원천 차단합니다.
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -12,30 +11,23 @@ import {
   type OiticleTypeCode,
   type OiticleAuthorType,
 } from "./oiticle-types";
-import { callLLM as centralCallLLM } from "@/ai/llm-client";
+import { callMagazineLlm } from "@/lib/magazine/llm-guard";
+import { createModuleLogger } from "@/lib/logger";
 
-import { createModuleLogger } from '@/lib/logger';
-const log = createModuleLogger('oiticle-generator');
+const log = createModuleLogger("oiticle-generator");
 
-
-// ── LLM 호출 (pulse-generator와 동일 패턴) ─────────────────────
 async function callLLM(prompt: string): Promise<string> {
-  try {
-    const result = await centralCallLLM({
-      systemPrompt: "당신은 한국 상업용 부동산 시장 분석가이며, 유능한 콘텐츠 에디터입니다.",
-      userPrompt: prompt,
-      model: "gpt-5.6-terra",
-      temperature: 0.7,
-      maxTokens: 4096,
-    });
-    return result.content;
-  } catch (e) {
-    log.error("[OiticleGenerator] LLM call failed:", e);
-    return "LLM 호출 중 오류가 발생하여 콘텐츠를 생성할 수 없습니다.";
-  }
+  const result = await callMagazineLlm({
+    label: "oiticle.body",
+    systemPrompt: "당신은 한국 상업용 부동산 시장 분석가이며, 유능한 콘텐츠 에디터입니다.",
+    userPrompt: prompt,
+    tier: "terra",
+    temperature: 0.6,
+    maxTokens: 4096,
+  });
+  return result.content;
 }
 
-// ── 메타데이터 추출 프롬프트 ────────────────────────────────────
 function buildMetaPrompt(body: string, title: string): string {
   return `다음 글에서 SEO 메타데이터를 JSON으로 추출하세요:
 
@@ -51,20 +43,15 @@ function buildMetaPrompt(body: string, title: string): string {
 }`;
 }
 
-// ── 오이티클 생성 인터페이스 ─────────────────────────────────────
 export interface GenerateOiticleInput {
   type: OiticleTypeCode;
-  topic?: string;              // LG, TX 등 주제 기반 유형용
+  topic?: string;
   region?: string;
   dataSnapshot?: Record<string, unknown>;
   sourcePulseId?: string;
-
-  // 기고자 정보 (broker/vendor 기고 시)
   authorType?: OiticleAuthorType;
   authorId?: string;
   authorName?: string;
-
-  // 직접 작성 본문 (기고 시)
   manualBody?: string;
   manualTitle?: string;
 }
@@ -76,7 +63,6 @@ export interface GenerateOiticleResult {
   status: string;
 }
 
-// ── 메인 생성 함수 ──────────────────────────────────────────────
 export async function generateOiticle(
   supabase: SupabaseClient,
   input: GenerateOiticleInput,
@@ -92,11 +78,9 @@ export async function generateOiticle(
   let tags: string[] = [];
 
   if (input.manualBody && input.manualTitle) {
-    // ── 중개인/벤더 직접 기고 ──────────────────────────────
     title = input.manualTitle;
     bodyMd = input.manualBody;
 
-    // LLM으로 메타데이터만 추출
     const metaPrompt = buildMetaPrompt(bodyMd, title);
     try {
       const metaRaw = await callLLM(metaPrompt);
@@ -111,7 +95,6 @@ export async function generateOiticle(
       seoDescription = excerpt;
     }
   } else {
-    // ── AI 자동 생성 ──────────────────────────────────────
     const prompt = typeDef.promptTemplate
       .replace("{{region}}", input.region ?? "전체")
       .replace("{{period}}", new Date().toISOString().slice(0, 7))
@@ -127,16 +110,14 @@ export async function generateOiticle(
 
     bodyMd = await callLLM(fullPrompt);
 
-    // 제목 추출
     const h1Match = bodyMd.match(/^#\s+(.+)$/m);
     title = h1Match?.[1] ?? `${typeDef.emoji} ${typeDef.label}`;
 
-    // 메타데이터 추출
     try {
       const metaPrompt = buildMetaPrompt(bodyMd, title);
       const metaRaw = await callLLM(metaPrompt);
       const metaJson = JSON.parse(metaRaw);
-      excerpt = metaJson.excerpt ?? bodyMd.slice(0, 150);
+      excerpt = metaJson.excerpt ?? bodyMd.replace(/^#.+\n/, "").trim().slice(0, 150);
       seoTitle = metaJson.seoTitle ?? title;
       seoDescription = metaJson.seoDescription ?? excerpt;
       tags = metaJson.tags ?? typeDef.seoKeywords;
@@ -149,13 +130,9 @@ export async function generateOiticle(
   }
 
   const slug = generateOiticleSlug(input.type, title, input.region);
-
-  // 작성자 정보
   const authorType = input.authorType ?? "ai";
   const authorName = input.authorName ?? "DealCard AI";
   const authorId = input.authorId ?? null;
-
-  // 기고 콘텐츠는 review 상태, AI 생성은 draft
   const status = authorType === "ai" ? "draft" : "review";
 
   const { data, error } = await supabase
@@ -185,7 +162,6 @@ export async function generateOiticle(
   return data;
 }
 
-/** 월간 시세 분석 오이티클 일괄 생성 (8개 권역) */
 export async function generateMonthlyMarketOiticles(
   supabase: SupabaseClient,
 ): Promise<GenerateOiticleResult[]> {
@@ -193,7 +169,6 @@ export async function generateMonthlyMarketOiticles(
   const results: GenerateOiticleResult[] = [];
 
   for (const region of REGIONS) {
-    // 최신 펄스 데이터 가져오기
     const { data: pulse } = await supabase
       .from("cre_pulses")
       .select("id, signals, pulse_score, trend")

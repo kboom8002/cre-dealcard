@@ -247,8 +247,9 @@ export interface Tf8DraftPromptInput {
   monthlyStatsSummary?: string;
   /** 중개사 화법 프리셋 */
   voicePreset?: NewsletterVoicePreset;
-  /** 거래 온도 프리셋 (기본값: 'positive' 긍정적) */
+  /** 거래 온도 프리셋 (axios_5card 기본값 'positive', pb_advisory_6070 기본값 'neutral') */
   toneStance?: NewsletterToneStance;
+  editorialFormatPreset?: "axios_5card" | "pb_advisory_6070";
   currentHeadline?: string;
   currentBriefing?: string;
 }
@@ -286,7 +287,11 @@ export function buildTf8DraftPrompt(
   const cadence = resolveCadence(input.cadence, input.monthLabel);
   const cad = CADENCE_PROMPT_META[cadence];
   const voice = VOICE_PRESET_GUIDANCE[input.voicePreset ?? "calm_advisor"] ?? VOICE_PRESET_GUIDANCE.calm_advisor;
-  const stanceKey = normalizeNewsletterToneStance(input.toneStance, "positive");
+  const isPbAdvisory = input.editorialFormatPreset === "pb_advisory_6070";
+  const stanceKey = normalizeNewsletterToneStance(
+    input.toneStance,
+    isPbAdvisory ? "neutral" : "positive",
+  );
   const stance = TONE_STANCE_PROMPT_RULES[stanceKey];
 
   const knowledgeLines = [
@@ -324,10 +329,16 @@ export function buildTf8DraftPrompt(
       `[3-Bullet-Executive-Brief] briefingBody는 줄바꿈(\\n)으로 나눈 정확히 3줄 개조식 뷸렛 목록으로 작성하십시오. 각 줄은 반드시 \`• \`로 시작하고(앞에 '현장 분위기 :' 같은 부연 라벨 절대 금지), 서술형('~합니다/~입니다/~다') 대신 간결한 명사형('~지속', '~선호', '~점검 권장', '~완화' 등, 마침표 없음)으로 끝내며, 뷸렛 기호를 제외한 줄당 본문 길이는 반드시 44자 이내로 맞추십시오:\n  1줄: '${cad.period}' 시점과 제목 권역을 일치시킨 실제 문의·매수 흐름 (명사 종결, 44자 이내)\n  2줄: FactBook의 뉴스·통계에 있는 검증 수치(평당·연·대비 등 기준 단위 필수 포함)와 변수 (명사 종결, 44자 이내)\n  3줄: 추천 매물과 연결한 매수·보유 핵심 체크포인트 (명사 종결, 44자 이내)`,
       "[Natural-Korean-Particles] 줄의 맨 끝만 명사형으로 맺고, 문장 중간의 자연스러운 조사('~을/를 위한', '~이/가 확인된', '~에 따른')는 생략하지 마십시오 ('우량 매물 선점 위한' ❌ → '우량 매물 선점을 위한' ✅, '감정평가 세금' ❌ → '상속·증여 감정평가 세액' ✅).",
       `[Field-Broker-Cover-Headline] 표지 제목(headline)은 실제 상업용 빌딩 중개인이 고객에게 카톡·레터로 건네는 생생한 1인칭 브리핑 문장이어야 합니다. 'OO 중개사의 ...' 같은 어색한 3인칭 자기호칭이나 '선별 매수와 보유 점검', '시장 동향 및 대응 전략', '보유 자산 점검' 같은 관료적 상투어를 절대 쓰지 마십시오. 반드시 FactBook의 핵심 뉴스 변수(금리·거래량·공실·세제 등) + 주력 권역을 결합해 [${cad.headlineFlavor}] 결이 살아나게 쓰십시오(예: "금리 동결 속 강남·역삼 꼬마빌딩 매수 타이밍", "거래 반등한 성수·강남, 공실 없는 코너 근생 선별", "대출금리 인하기 서초·논현 사옥용 빌딩 실거래 흐름"). 제목 권역명과 본문 1줄차 권역명을 정확히 일치시키십시오.`,
+      `[Cadence-Headline-Identity] 발행 주기(${cad.label})의 고유 정체성(${cad.headlineFlavor})이 표지 제목에 드러나도록 작성하고, 본문 1줄차 권역·시점('${cad.period}')과 정확히 일치시키십시오.`,
       `[Tone-Temperature-Framing] 현재 설정된 거래 온도는 [${stance.label}] 입니다. 수치는 절대 왜곡하지 않되, 제목은 (${stance.headlineRule}), 본문 3줄은 (${stance.briefingRule}) 방향으로 일관되게 프레이밍하십시오.`,
       "[70s-Buyer-Plain-Korean] '금리 스프레드', '조달 금리', '자기자본수익률', '표면 수익률', '밸류애드', '리파이낸싱', '레버리지', '명도' 같은 어려운 전문용어·외래어 대신 '은행 대출금리 차이', '대출 이자', '내 돈 대비 실제 수익', '단순 연 월세 수익', '건물 수리·세입자 개선', '대출 갈아타기', '기존 세입자 퇴거 협의' 등 쉬운 일상어를 쓰십시오.",
       "[Char-Budget] headline 36자 이내(공백 포함), briefingBody " + cad.bodyRange + ". summary와 briefingTitle은 빈 문자열(\"\")로 두십시오.",
       `[Cadence-Consistency] ${cad.label} 뉴스레터이므로 '${cad.period}' 기간 표현만 사용하고, 다른 주기 표현(예: 일간인데 '이번 달')을 섞지 마십시오.`,
+      ...(isPbAdvisory
+        ? [
+            "[Bottom-Up-Generation-Order (D-09)] 반드시 ① 핵심 기사 본문(items: what 무슨 일 → meaning 매수자에게는 → check 확인할 것) ② 요약 줄(leadLines) ③ 이번 호 한 줄(verdict ≤45자) ④ 1번 기사 기반 제목(subjectBody ≤28자) 순서로 합성하며, 제목·요약 줄의 모든 수치는 본문에도 존재해야 합니다(V-26).",
+          ]
+        : []),
     ],
     outputContract: [
       "반드시 아래 JSON 객체만 반환하십시오 (추가 설명·코드펜스 금지):",
@@ -353,7 +364,7 @@ export function buildTf8DraftPrompt(
       "[V] 체크리스트로 글자 수(줄당 ≤44자)·3줄 줄바꿈·명사형 종결·쉬운 용어·미출처 숫자 0건·금지어를 검증한 뒤 JSON만 출력합니다.",
     ],
     examples: [
-      "✅ headline (26자): \"역세권 알짜 빌딩, 실수요 중심 선별 매수 흐름\"",
+      "✅ headline (26자): \"역세권 임대수익형 빌딩, 실수요 중심 선별 매수 흐름\"",
       "✅ briefingBody (담백·신뢰형 3줄 명사형 개조식):\n\"• 강남·성수 역세권 만실 올근생 중심 실수요 매수 문의 지속\\n• 대출 금리 안정 기대 속 공실 부담 적은 코너 건물 선호\\n• 추천 매물 임대 조건 및 수리 여건 사전 비교 점검 권장\"",
       "✅ briefingBody (실속·수익형 3줄 명사형 개조식 — FactBook에 수치가 있을 때):\n\"• 성수 권역 연 4%대 안정 월세 수익형 근생 빌딩 문의 활발\\n• 3분기 거래량 14% 증가·공실률 2.8% 유지로 임대 안정성 부각\\n• 권역 평균 대비 수익 우수한 추천 매물 조건표 우선 확인 권장\"",
       "❌ briefingBody: \"■ 이번 달 동향\\n이번 주 문의가 이어지고 있습니다. 금리가 안정세입니다.\" (■ 소제목·서술형 어미·줄바꿈 누락 금지)",
@@ -1006,4 +1017,54 @@ export function repairCommentOutputBlock(
   });
 
   return { comment: output.comment, warnings, envelope };
+}
+
+// ── M5.3 국소 핀포인트 재작성 & 무소식 주간 정직 고지 템플릿 ──
+
+export function buildPinpointElementRewritePrompt(input: {
+  elementPath: string;
+  badText: string;
+  ruleId: string;
+  rewriteExamples: Array<{ before: string; after: string | null; why?: string }>;
+}): { systemPrompt: string; userPrompt: string } {
+  const examples = input.rewriteExamples
+    .slice(0, 3)
+    .map(
+      (ex, i) =>
+        `예시 ${i + 1}) 수정 전: "${ex.before}" → 수정 후: "${ex.after ?? "(삭제)"}"${ex.why ? ` (사유: ${ex.why})` : ""}`,
+    )
+    .join("\n");
+
+  return {
+    systemPrompt:
+      "당신은 한국 경제부 데스크 교열 에디터입니다. 통과한 다른 카드나 문장은 건드리지 말고, 지정된 단일 요소 1개만 규칙 위반 없이 담백한 존댓말 평서문으로 교정하세요. 새 숫자 창작은 절대 금지합니다.",
+    userPrompt: [
+      `교정 대상 경로: ${input.elementPath}`,
+      `위반 규칙: ${input.ruleId}`,
+      `원문: "${input.badText}"`,
+      examples ? `참고 교정 사례:\n${examples}` : "",
+      `위 원문만 규칙에 맞게 다듬어 한 문단으로 반환하세요.`,
+    ]
+      .filter(Boolean)
+      .join("\n\n"),
+  };
+}
+
+export function buildZeroNewsWeeklyNotice(nextScheduleText?: string): {
+  headline: string;
+  briefing: string;
+  zeroNewsNotice: string;
+} {
+  const scheduleLine = nextScheduleText?.trim()
+    ? `다음 주요 일정: ${nextScheduleText.trim()}`
+    : "주요 금리·세법·실거래 지표가 공표되는 대로 바로 정리해 보내드리겠습니다.";
+  return {
+    headline: "이번 주에는 매수 판단을 바꿀 확정 소식이 없었습니다",
+    zeroNewsNotice: `이번 주에는 매수 판단을 바꿀 확정 소식이 없었습니다. ${scheduleLine}`,
+    briefing: [
+      "• 이번 주에는 매수·대출·세금 조건을 바꾸는 신규 확정 발표가 없었습니다.",
+      `• ${scheduleLine}`,
+      "• 기존 보유 건물 및 검토 매물의 등기·임대차 조건은 변화 없이 유지됩니다.",
+    ].join("\n"),
+  };
 }

@@ -123,6 +123,7 @@ export const POST = withPublicGuard<SubscribeRequest>({
     const s = await sendOptInConfirmation({
       channel: input.channel,
       email: input.email,
+      phone: input.phone,
       brokerSlug,
       brokerName: broker.displayName,
       brokerContact,

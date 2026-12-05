@@ -15,6 +15,12 @@ import { postSubscribe } from '@/components/magazine/subscribe-api';
 import { markBrokerSubscribed } from '@/lib/magazine/subscriber-local-state';
 import { digitsOnly, formatKrPhoneInput, isPlausiblePhoneDigits } from '@/lib/magazine/phone-input';
 import { REGION_LABELS, ASSET_LABELS } from '@/lib/magazine/tags';
+import {
+  BUDGET_ENTITY_TIER_OPTIONS,
+  BUYER_PURPOSE_OPTIONS,
+  type BudgetEntityTier,
+  type BuyerPurposeKind,
+} from '@/components/magazine/buyer-purpose-meta';
 
 interface SubscribeFormClientProps {
   /** 정규(canonical) slug — 서버가 해석한 값 */
@@ -64,6 +70,8 @@ export function SubscribeFormClient({
   const [followUpError, setFollowUpError] = useState('');
   const [selectedRegions, setSelectedRegions] = useState<string[]>([]);
   const [selectedAssets, setSelectedAssets] = useState<string[]>([]);
+  const [budgetEntityTier, setBudgetEntityTier] = useState<BudgetEntityTier | null>(null);
+  const [buyerPurpose, setBuyerPurpose] = useState<BuyerPurposeKind | null>(null);
   const [consent, setConsent] = useState<ConsentState>(EMPTY_CONSENT);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<FormResult | null>(null);
@@ -115,6 +123,8 @@ export function SubscribeFormClient({
       channel,
       source: initialSource || 'qr_card',
       tags: [...selectedRegions, ...selectedAssets],
+      ...(budgetEntityTier ? { budgetEntityTier } : {}),
+      ...(buyerPurpose ? { buyerPurpose } : {}),
       referrer: referrer || undefined,
       consent: toConsentPayload(consent),
     });
@@ -163,6 +173,8 @@ export function SubscribeFormClient({
       channel: 'both',
       source: initialSource || 'qr_card',
       tags: [...selectedRegions, ...selectedAssets],
+      ...(budgetEntityTier ? { budgetEntityTier } : {}),
+      ...(buyerPurpose ? { buyerPurpose } : {}),
       referrer: referrer || undefined,
       consent: toConsentPayload(consent),
     });
@@ -422,6 +434,62 @@ export function SubscribeFormClient({
                 }`}
               >
                 {isSelected ? '✓ ' : ''}{a}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 3-1. 예산·매수 주체 2계층 선택 (M7.1) */}
+      <div className="space-y-2" role="group" aria-labelledby="sub-tier-label">
+        <p id="sub-tier-label" className="text-label font-semibold text-slate-900">
+          예산·매수 주체 (선택 · 건너뛰기 가능)
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {BUDGET_ENTITY_TIER_OPTIONS.map(opt => {
+            const isSelected = budgetEntityTier === opt.id;
+            return (
+              <button
+                type="button"
+                key={opt.id}
+                data-testid={`subscribe-page-tier-${opt.id}`}
+                aria-pressed={isSelected}
+                onClick={() => setBudgetEntityTier(isSelected ? null : opt.id)}
+                className={`${CHIP_BASE} ${
+                  isSelected
+                    ? 'border-indigo-700 bg-indigo-700 text-white font-bold'
+                    : 'border-slate-300 bg-white text-slate-800 hover:border-slate-400 hover:bg-slate-50'
+                }`}
+              >
+                {isSelected ? '✓ ' : ''}{opt.shortLabel}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 3-2. 주요 매수 목적 선택 (M7.1) */}
+      <div className="space-y-2" role="group" aria-labelledby="sub-purpose-label">
+        <p id="sub-purpose-label" className="text-label font-semibold text-slate-900">
+          주요 매수 목적 (선택)
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {BUYER_PURPOSE_OPTIONS.map(opt => {
+            const isSelected = buyerPurpose === opt.id;
+            return (
+              <button
+                type="button"
+                key={opt.id}
+                data-testid={`subscribe-page-purpose-${opt.id}`}
+                aria-pressed={isSelected}
+                onClick={() => setBuyerPurpose(isSelected ? null : opt.id)}
+                className={`${CHIP_BASE} ${
+                  isSelected
+                    ? 'border-slate-900 bg-slate-900 text-white font-bold'
+                    : 'border-slate-300 bg-white text-slate-800 hover:border-slate-400 hover:bg-slate-50'
+                }`}
+              >
+                {isSelected ? '✓ ' : ''}{opt.label}
               </button>
             );
           })}

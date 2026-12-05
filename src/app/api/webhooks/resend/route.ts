@@ -10,7 +10,30 @@ import { maskEmail, redactPiiInText } from '@/lib/magazine/pii';
 const SVIX_TIMESTAMP_TOLERANCE_SEC = 300;
 /** svix-id 중복 검사 창 — Svix 재전송 스케줄(최대 약 하루+)을 넉넉히 덮는 3일 */
 const SVIX_DUPLICATE_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
-/** 대상 조회 상한(같은 이메일의 행이 비정상적으로 많아도 무한 스캔하지 않는다) */
+const WEBHOOK_AUDIT_EVENT_TYPES = [
+  'email_bounced',
+  'email_complained',
+  'email_delivered',
+  'email_opened',
+  'email_clicked',
+];
+
+function sanitizeWebhookClickUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 1024) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+    // sid / token 쿼리는 원장·분석 URL 에 평문 노출하지 않도록 제거
+    parsed.searchParams.delete('sid');
+    parsed.searchParams.delete('t');
+    parsed.searchParams.delete('token');
+    return parsed.toString().slice(0, 500);
+  } catch {
+    return null;
+  }
+}
 const RECIPIENT_MATCH_LIMIT = 100;
 
 /**
@@ -269,7 +292,9 @@ export async function POST(req: NextRequest) {
   if (
     eventType !== 'email.bounced' &&
     eventType !== 'email.complained' &&
-    eventType !== 'email.delivered'
+    eventType !== 'email.delivered' &&
+    eventType !== 'email.opened' &&
+    eventType !== 'email.clicked'
   ) {
     return NextResponse.json({
       ok: true,
@@ -339,7 +364,7 @@ export async function POST(req: NextRequest) {
       jsonDupSupported = true;
     }
     if (typeof fastDupQ.in === 'function') {
-      fastDupQ = fastDupQ.in('event_type', ['email_bounced', 'email_complained', 'email_delivered']);
+      fastDupQ = fastDupQ.in('event_type', WEBHOOK_AUDIT_EVENT_TYPES);
     }
     if (typeof fastDupQ.gte === 'function') {
       fastDupQ = fastDupQ.gte('created_at', dupWindowStartIso);
@@ -368,7 +393,7 @@ export async function POST(req: NextRequest) {
         .from('activity_events')
         .select('id, metadata');
       if (typeof dupQ.in === 'function') {
-        dupQ = dupQ.in('event_type', ['email_bounced', 'email_complained', 'email_delivered']);
+        dupQ = dupQ.in('event_type', WEBHOOK_AUDIT_EVENT_TYPES);
       }
       if (typeof dupQ.gte === 'function') {
         dupQ = dupQ.gte('created_at', dupWindowStartIso);
@@ -399,18 +424,35 @@ export async function POST(req: NextRequest) {
 
   const isBounceOrComplaint =
     eventType === 'email.bounced' || eventType === 'email.complained';
+  const isOpenOrClick =
+    eventType === 'email.opened' || eventType === 'email.clicked';
   const deliveryStatus: 'bounced' | 'complained' | 'ok' =
     eventType === 'email.complained'
       ? 'complained'
       : eventType === 'email.bounced'
         ? 'bounced'
         : 'ok';
-  const auditEventType: 'email_bounced' | 'email_complained' | 'email_delivered' =
+  const auditEventType:
+    | 'email_bounced'
+    | 'email_complained'
+    | 'email_delivered'
+    | 'email_opened'
+    | 'email_clicked' =
     eventType === 'email.complained'
       ? 'email_complained'
       : eventType === 'email.bounced'
         ? 'email_bounced'
-        : 'email_delivered';
+        : eventType === 'email.opened'
+          ? 'email_opened'
+          : eventType === 'email.clicked'
+            ? 'email_clicked'
+            : 'email_delivered';
+
+  const clickObj = asRecord(data.click);
+  const sanitizedClickUrl =
+    eventType === 'email.clicked'
+      ? sanitizeWebhookClickUrl(clickObj.link ?? data.link ?? data.url)
+      : null;
 
   const bounceObj = asRecord(data.bounce);
   const complaintObj = asRecord(data.complaint);
@@ -428,15 +470,97 @@ export async function POST(req: NextRequest) {
 
   let updatedClients = 0;
   let updatedSubscribers = 0;
+  let updatedDispatchLogs = 0;
   let recordedEvents = 0;
+  const dispatchMatchedBrokerIds = new Set<string>();
+  const dispatchBrokerThreadMap = new Map<string, string>();
+
+  // WP-P0-3: Correlate magazine_dispatch_logs by provider_msg_id (= Resend email_id)
+  if (emailId && (eventType === 'email.delivered' || isOpenOrClick)) {
+    try {
+      let logQ: LooseQuery = looseDb
+        .from('magazine_dispatch_logs')
+        .select('id, edition_id, subscriber_id, broker_id, provider_msg_id, delivered_at, opened_at, clicked_at, open_count, click_count');
+      if (typeof logQ.eq === 'function') logQ = logQ.eq('provider_msg_id', emailId);
+      if (typeof logQ.limit === 'function') logQ = logQ.limit(5);
+      let logRes = await logQ;
+      if (logRes?.error && isIgnorableSchemaError(logRes.error)) {
+        let baseQ: LooseQuery = looseDb
+          .from('magazine_dispatch_logs')
+          .select('id, edition_id, subscriber_id, broker_id, provider_msg_id');
+        if (typeof baseQ.eq === 'function') baseQ = baseQ.eq('provider_msg_id', emailId);
+        if (typeof baseQ.limit === 'function') baseQ = baseQ.limit(5);
+        logRes = await baseQ;
+      }
+
+      const logRows = Array.isArray(logRes?.data) ? logRes.data : [];
+      for (const rawRow of logRows) {
+        const dRow = asRecord(rawRow);
+        const logId = String(dRow.id || '').trim();
+        const editionId = String(dRow.edition_id || '').trim();
+        const subId = String(dRow.subscriber_id || '').trim();
+        const bId = String(dRow.broker_id || '').trim();
+        if (isUuid(bId)) {
+          dispatchMatchedBrokerIds.add(bId);
+          if (subId && !dispatchBrokerThreadMap.has(bId)) {
+            dispatchBrokerThreadMap.set(bId, `sub_${subId}`);
+          }
+        }
+
+        if (logId) {
+          const prevOpenCount = typeof dRow.open_count === 'number' && Number.isFinite(dRow.open_count) ? dRow.open_count : 0;
+          const prevClickCount = typeof dRow.click_count === 'number' && Number.isFinite(dRow.click_count) ? dRow.click_count : 0;
+          const patch: Record<string, unknown> =
+            eventType === 'email.opened'
+              ? {
+                  opened_at: typeof dRow.opened_at === 'string' && dRow.opened_at ? dRow.opened_at : occurredAt,
+                  open_count: prevOpenCount + 1,
+                }
+              : eventType === 'email.clicked'
+                ? {
+                    clicked_at: typeof dRow.clicked_at === 'string' && dRow.clicked_at ? dRow.clicked_at : occurredAt,
+                    click_count: prevClickCount + 1,
+                  }
+                : {
+                    delivered_at: typeof dRow.delivered_at === 'string' && dRow.delivered_at ? dRow.delivered_at : occurredAt,
+                  };
+
+          const updLog = await supabase.from('magazine_dispatch_logs').update(patch).eq('id', logId);
+          if (!updLog?.error || isIgnorableSchemaError(updLog.error)) {
+            updatedDispatchLogs += 1;
+          }
+        }
+
+        if (isOpenOrClick && isUuid(editionId) && isUuid(subId)) {
+          const isImLink = Boolean(sanitizedClickUrl && /\/im-lite\//i.test(sanitizedClickUrl));
+          await supabase.from('magazine_analytics_events').insert({
+            edition_id: editionId,
+            subscriber_id: subId,
+            visitor_id: `email_${subId.replace(/-/g, '').slice(0, 16)}`,
+            event_type: eventType === 'email.clicked' ? 'click' : 'page_view',
+            section_id: 'email_dispatch',
+            target_url: sanitizedClickUrl,
+            metadata: {
+              source: 'resend_webhook',
+              kind: eventType === 'email.clicked' ? (isImLink ? 'im_request' : 'listing_click') : 'page_view',
+              svix_id: cleanSvixId,
+            },
+            created_at: occurredAt,
+          });
+        }
+      }
+    } catch {
+      // non-blocking if magazine_dispatch_logs or analytics table unavailable
+    }
+  }
 
   for (const email of recipients) {
     const emailHash = hashEmailForSuppression(email);
-    const matchedBrokerIds = new Set<string>();
+    const matchedBrokerIds = new Set<string>(dispatchMatchedBrokerIds);
     const brokerSlugsToResolve = new Set<string>();
     // WP-7.4E P1-2: keep per-broker thread & building attribution maps instead of
     // overwriting a single shared matchedThreadId from the first tenant row.
-    const brokerThreadMap = new Map<string, string>();
+    const brokerThreadMap = new Map<string, string>(dispatchBrokerThreadMap);
     const slugThreadMap = new Map<string, string>();
     const matchedSentThreadByBroker = new Map<string, string>();
     const matchedBuildingByBroker = new Map<string, string>();
@@ -727,6 +851,7 @@ export async function POST(req: NextRequest) {
         email_id: emailId,
         svix_id: cleanSvixId,
         thread_id: perBrokerThreadId,
+        ...(sanitizedClickUrl ? { click_url: sanitizedClickUrl } : {}),
         ...(bounceReason ? { reason: redactPiiInText(bounceReason) } : {}),
       };
       const insRes = await supabase.from('activity_events').insert({
@@ -753,6 +878,7 @@ export async function POST(req: NextRequest) {
     recipients,
     updatedClients,
     updatedSubscribers,
+    updatedDispatchLogs,
     recordedEvents,
   });
 }

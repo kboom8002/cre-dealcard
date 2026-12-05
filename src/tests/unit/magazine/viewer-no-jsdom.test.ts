@@ -41,7 +41,7 @@ describe("briefingParaToSafeHtml", () => {
   });
   it("퍼센트·억 강조 마크업은 유지된다", () => {
     const html = briefingParaToSafeHtml("공실률 3.5% 하락, 거래액 120억");
-    expect(html).toContain('<span class="text-indigo-800 font-bold font-mono">3.5%</span>');
-    expect(html).toContain('<span class="text-emerald-800 font-bold">120억</span>');
+    expect(html).toContain('<span class="text-indigo-900 font-extrabold tabular-nums">3.5%</span>');
+    expect(html).toContain('<span class="text-emerald-900 font-extrabold tabular-nums">120억</span>');
   });
 });

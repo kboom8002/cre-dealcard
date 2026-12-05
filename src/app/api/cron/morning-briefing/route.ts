@@ -16,6 +16,7 @@ import {
   fetchConstructionPermits,
   fetchCommercialTransactions,
 } from '@/domain/external/gov-premium-apis';
+import { resolveActiveBrokerRegions } from '@/domain/external/active-region-resolver';
 import { createModuleLogger } from '@/lib/logger';
 import { acquireCronIdempotencySlot, verifyCronRequest } from '@/lib/security/cron-auth';
 
@@ -25,24 +26,33 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
 
 const BATCH_SIZE = 5;
+const TIME_BUDGET_MS = 250_000;
 
 async function runBoundedBatches<T>(
   tasks: Array<() => Promise<T>>,
-  batchSize = BATCH_SIZE,
-): Promise<T[]> {
+  opts: { batchSize?: number; startedAt?: number; budgetMs?: number } = {},
+): Promise<{ results: T[]; skippedForBudget: number }> {
+  const batchSize = opts.batchSize ?? BATCH_SIZE;
   const results: T[] = [];
+  let skippedForBudget = 0;
+
   for (let i = 0; i < tasks.length; i += batchSize) {
+    if (opts.startedAt && opts.budgetMs && Date.now() - opts.startedAt >= opts.budgetMs) {
+      skippedForBudget += tasks.length - i;
+      log.warn(`[cron/morning-briefing] Time budget (${opts.budgetMs}ms) reached, skipping remaining ${skippedForBudget} tasks.`);
+      break;
+    }
     const batch = tasks.slice(i, i + batchSize);
     const batchResults = await Promise.all(batch.map((task) => task()));
     results.push(...batchResults);
   }
-  return results;
+  return { results, skippedForBudget };
 }
 
 /**
  * GET /api/cron/morning-briefing
  * Vercel Cron: UTC 23:00 (KST 08:00) 매일 자동 실행
- * 모든 외부 데이터를 유계 동시성(배치 5)으로 수집하여 DB에 저장합니다.
+ * 활성 브로커 주력 권역(최대 8대 권역) 및 실존 PNU 기반으로 공공 데이터를 유계 동시성(배치 5) 수집합니다.
  */
 export async function GET(request: NextRequest) {
   const authFailure = verifyCronRequest(request);
@@ -63,9 +73,7 @@ export async function GET(request: NextRequest) {
     }
 
     // 1. 뉴스 크롤링 + AI 요약 (배치 크기 5로 동시성 제한)
-    const [news, reports, sentiments, youtube, auctions, rentals] = (await runBoundedBatches<
-      unknown[]
-    >(
+    const { results: crawlerResults } = await runBoundedBatches<unknown[]>(
       [
         () => crawlCreNews(supabase),
         () => ingestGlobalReports(supabase),
@@ -74,8 +82,10 @@ export async function GET(request: NextRequest) {
         () => crawlAuctions(supabase),
         () => computeRentalMarketRates(supabase),
       ],
-      BATCH_SIZE,
-    )) as [unknown[], unknown[], unknown[], unknown[], unknown[], unknown[]];
+      { batchSize: BATCH_SIZE, startedAt, budgetMs: TIME_BUDGET_MS },
+    );
+    const [news = [], reports = [], sentiments = [], youtube = [], auctions = [], rentals = []] =
+      crawlerResults;
 
     // 2. 보유 건물 중 대표 1개 (에너지 등급용 — 건물 없으면 생략, 가짜 UUID 금지)
     const { data: buildings } = await supabase
@@ -84,36 +94,41 @@ export async function GET(request: NextRequest) {
       .limit(1);
     const targetBuildingId = buildings?.[0]?.id ?? null;
 
-    // 3. 정부 API — 3개 권역 (배치 크기 5로 동시성 제한)
+    // 3. WP-P1-2: 활성 브로커 주력 권역 동적 해석 (폴백 스위치 MORNING_BRIEFING_DYNAMIC_REGIONS 지원)
+    const useDynamicRegions = process.env.MORNING_BRIEFING_DYNAMIC_REGIONS !== 'false';
+    const { regions: activeRegions, realBuildingPnus } = useDynamicRegions
+      ? await resolveActiveBrokerRegions(supabase, { minRegions: 5, maxRegions: 8, maxRealPnus: 5 })
+      : {
+          regions: [
+            { presetId: 'gbd', label: '강남·서초', lawdCd: '11680', districtCode: 'D002', brokerCount: 0 },
+            { presetId: 'seongsu', label: '성수·왕십리', lawdCd: '11200', districtCode: 'D001', brokerCount: 0 },
+            { presetId: 'ybd', label: '여의도·영등포', lawdCd: '11560', districtCode: 'D003', brokerCount: 0 },
+          ],
+          realBuildingPnus: [] as string[],
+        };
+
+    const currentYear = new Date().getUTCFullYear();
     const govTasks: Array<() => Promise<unknown>> = [
-      () => fetchRentalTrend(supabase, 'gbd'),
-      () => fetchRentalTrend(supabase, 'seongsu'),
-      () => fetchRentalTrend(supabase, 'ybd'),
+      ...activeRegions.map((r) => () => fetchRentalTrend(supabase, r.presetId)),
       ...(targetBuildingId ? [() => fetchEnergyRating(supabase, targetBuildingId)] : []),
-      () => fetchCommercialDistrict(supabase, 'D001'), // 성수
-      () => fetchCommercialDistrict(supabase, 'D002'), // 강남
-      () => fetchCommercialDistrict(supabase, 'D003'), // 여의도
-      // 공시지가 3개 권역 × 2년치
-      () => fetchOfficialLandPrice(supabase, '1168010100101230045', 2026), // GBD
-      () => fetchOfficialLandPrice(supabase, '1120011400100450012', 2026), // 성수
-      () => fetchOfficialLandPrice(supabase, '1156011000100340001', 2026), // 여의도
-      () => fetchOfficialLandPrice(supabase, '1168010100101230045', 2025),
-      () => fetchOfficialLandPrice(supabase, '1120011400100450012', 2025),
-      () => fetchOfficialLandPrice(supabase, '1156011000100340001', 2025),
-      // 건축허가 3개 권역
-      () => fetchConstructionPermits(supabase, 'gbd'),
-      () => fetchConstructionPermits(supabase, 'seongsu'),
-      () => fetchConstructionPermits(supabase, 'ybd'),
-      // 실거래 ETL — 3개 권역 (당월)
-      () => fetchCommercialTransactions(supabase, 'gbd'),
-      () => fetchCommercialTransactions(supabase, 'seongsu'),
-      () => fetchCommercialTransactions(supabase, 'ybd'),
+      ...activeRegions.map((r) => () => fetchCommercialDistrict(supabase, r.districtCode)),
+      // 공시지가: 실제 building_ssot_lite PNU가 존재하는 경우에만 조회 (가짜 PNU 호출 금지)
+      ...realBuildingPnus.flatMap((pnu) => [
+        () => fetchOfficialLandPrice(supabase, pnu, currentYear),
+        () => fetchOfficialLandPrice(supabase, pnu, currentYear - 1),
+      ]),
+      ...activeRegions.map((r) => () => fetchConstructionPermits(supabase, r.presetId)),
+      ...activeRegions.map((r) => () => fetchCommercialTransactions(supabase, r.presetId)),
     ];
 
-    await runBoundedBatches(govTasks, BATCH_SIZE);
+    const { skippedForBudget } = await runBoundedBatches(govTasks, {
+      batchSize: BATCH_SIZE,
+      startedAt,
+      budgetMs: TIME_BUDGET_MS,
+    });
 
     const elapsedMs = Date.now() - startedAt;
-    log.info(`[cron/morning-briefing] Completed in ${elapsedMs}ms`);
+    log.info(`[cron/morning-briefing] Completed in ${elapsedMs}ms across ${activeRegions.length} regions`);
 
     return NextResponse.json({
       success: true,
@@ -126,6 +141,9 @@ export async function GET(request: NextRequest) {
         youtubeFetched: youtube.length,
         auctionsFetched: auctions.length,
         rentalsFetched: rentals.length,
+        activeRegions: activeRegions.map((r) => r.presetId),
+        realPnusQueried: realBuildingPnus.length,
+        skippedForBudget,
         govApisTriggered: true,
         transactionsFetched: true,
       },

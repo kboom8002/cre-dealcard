@@ -26,6 +26,12 @@ export interface AxiosGlassIssueCardProps {
   subtitle?: string;
   bullets?: readonly string[];
   brief: string;
+  /** 3칸 Bottom-Up 정본 (pb_advisory_6070): 무슨 일 / 매수자에게는 / 확인할 것 */
+  what?: string;
+  meaning?: string;
+  check?: string;
+  /** 어절 절삭 없는 정본 본문 */
+  canonicalBody?: string;
   size?: AxiosGlassCardSize;
   channelEmoji?: string;
   channelLabel?: string;
@@ -71,6 +77,10 @@ export function AxiosGlassIssueCard({
   subtitle,
   bullets,
   brief,
+  what,
+  meaning,
+  check,
+  canonicalBody,
   size = "viewer",
   channelEmoji,
   channelLabel,
@@ -209,8 +219,33 @@ export function AxiosGlassIssueCard({
           </ul>
         )}
 
-        {/* AXIOS 부제형 상세 해설 — 96자 예산 · 고대비 · 잘림 없음 */}
-        {brief && (
+        {/* 3칸 Bottom-Up 정본(pb_advisory_6070) 또는 AXIOS 부제형 상세 해설 — 잘림 없음 */}
+        {what || meaning || check ? (
+          <div
+            data-testid={briefTestId}
+            className="mt-2.5 space-y-2 border-t border-slate-100 pt-2 text-[16px] leading-[1.6] text-slate-900 break-keep [overflow-wrap:anywhere] tabular-nums"
+            style={{ fontSize: "var(--reader-font-size, 16px)", lineHeight: "var(--reader-line-height, 1.6)" }}
+          >
+            {what && (
+              <p>
+                <span className="font-extrabold text-slate-900">무슨 일: </span>
+                <span>{what}</span>
+              </p>
+            )}
+            {meaning && (
+              <p>
+                <span className="font-extrabold text-slate-900">매수자에게는: </span>
+                <span>{meaning}</span>
+              </p>
+            )}
+            {check && (
+              <p className="rounded-lg bg-slate-50 px-2.5 py-1.5 text-[15px] font-semibold text-slate-800">
+                <span className="font-extrabold text-slate-900">확인할 것: </span>
+                <span>{check}</span>
+              </p>
+            )}
+          </div>
+        ) : (canonicalBody || brief) ? (
           <p
             data-testid={briefTestId}
             data-axios-brief-lines="3"
@@ -220,9 +255,13 @@ export function AxiosGlassIssueCard({
               color: meta.bodyColor,
               wordBreak: "keep-all",
               textShadow: BRIEF_TEXT_SHADOW,
+              fontSize: "var(--reader-font-size, undefined)",
+              lineHeight: "var(--reader-line-height, undefined)",
             }}
           >
-            {soWhatSentence ? (
+            {canonicalBody ? (
+              canonicalBody
+            ) : soWhatSentence ? (
               <>
                 <span className="font-semibold text-slate-900">{factSentence}</span>{" "}
                 <span className="font-medium text-slate-700">{soWhatSentence}</span>
@@ -231,7 +270,7 @@ export function AxiosGlassIssueCard({
               brief
             )}
           </p>
-        )}
+        ) : null}
 
         {safeUrl && (
           <div

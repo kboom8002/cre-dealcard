@@ -1,10 +1,12 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Check, Copy, Phone } from 'lucide-react';
+import { Check, Copy, FileText, Phone } from 'lucide-react';
 import { toast } from 'sonner';
 import { Modal } from '@/components/ui/modal';
+import { VipDiagnosticBriefPrintModal } from '@/components/broker/studio/VipDiagnosticBriefPrintModal';
 import { formatKrPhoneDisplay } from '@/lib/magazine/phone-input';
+import { maskAddressForPublic } from '@/lib/magazine/public-page-data';
 import { formatKstDateTime, honorific, type LeadForBriefing } from './analytics-text';
 import type { HotLead } from './types';
 
@@ -122,6 +124,20 @@ export function buildSeniorBriefingTemplate(
     lines.push(`관심 두신 지역·자산(${tags.join(', ')})과 관련해 추가로 검토하실 만한 매물이나 궁금하신 점이 있으신지 여쭙고 싶습니다.`);
   }
 
+  const maskedDeals = (lead.viewedDealTitles ?? [])
+    .map((t) => maskAddressForPublic(t.trim()))
+    .filter(Boolean)
+    .slice(0, 2);
+  if (maskedDeals.length > 0 || lead.simulatedRoi) {
+    const highlights = [
+      ...maskedDeals,
+      ...(lead.simulatedRoi ? ['수지·취득세 시뮬레이터'] : []),
+    ];
+    lines.push(
+      `특히 이번 호의 [${highlights.join(' · ')}] 항목을 면밀히 살펴보신 것으로 확인되어 대출 한도나 임대 조건 등 궁금하신 점을 안내해 드리고자 합니다.`,
+    );
+  }
+
   lines.push('지금 통화 가능하실까요? 어려우시면 편한 시간을 알려 주세요.');
   return lines.join('\n');
 }
@@ -138,6 +154,7 @@ interface Props {
  */
 export function CallBriefingModal({ lead, onClose, brokerDisplayName }: Props) {
   const [copied, setCopied] = useState<'phone' | 'script' | null>(null);
+  const [vipModalOpen, setVipModalOpen] = useState(false);
 
   const copy = async (kind: 'phone' | 'script', text: string) => {
     try {
@@ -255,7 +272,16 @@ export function CallBriefingModal({ lead, onClose, brokerDisplayName }: Props) {
           </div>
 
           {/* ── 하단 액션 ── */}
-          <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-slate-200 pt-3">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-200 pt-3">
+            <button
+              type="button"
+              data-testid="open-vip-diagnostic-brief-btn"
+              onClick={() => setVipModalOpen(true)}
+              className="inline-flex min-h-[48px] items-center gap-2 rounded-xl border border-indigo-300 bg-indigo-50 px-4 py-2.5 text-sm font-extrabold text-indigo-950 hover:bg-indigo-100 transition-colors"
+            >
+              <FileText className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>1페이지 약식 진단 브리프 출력</span>
+            </button>
             <button
               type="button"
               onClick={() => copy('script', script)}
@@ -269,6 +295,13 @@ export function CallBriefingModal({ lead, onClose, brokerDisplayName }: Props) {
               <span>문구 복사</span>
             </button>
           </div>
+          <VipDiagnosticBriefPrintModal
+            open={vipModalOpen}
+            onClose={() => setVipModalOpen(false)}
+            subscriberName={lead.subscriber_name}
+            targetAddress={lead.viewedDealTitles?.[0] ?? ''}
+            brokerName={brokerDisplayName ?? undefined}
+          />
         </div>
       ) : null}
     </Modal>

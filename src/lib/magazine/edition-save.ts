@@ -463,6 +463,19 @@ export type NormalizeForPublishResult =
   | { ok: true; content: Record<string, unknown> }
   | { ok: false; code: 'EMPTY_HEADLINE' | 'EMPTY_BODY' | 'MOCK_CONTENT' | 'INVALID_CONTENT'; issues: string[] };
 
+const LEGACY_INTERNAL_LABEL_PIPE_RE =
+  /\s*\|\s*(?=(?:브로커\s*)?임플리케이션\s*[:：]|Why\s*it\s*matters\s*[:：]|Bottom\s*line\s*[:：])/gi;
+const LEGACY_INTERNAL_LABEL_RE =
+  /(핵심\s*팩트|브로커\s*임플리케이션|임플리케이션|Why\s*it\s*matters|Bottom\s*line)\s*[:：|]\s*/gi;
+
+function stripLegacyInternalReaderLabels(raw: string): string {
+  return raw
+    .replace(LEGACY_INTERNAL_LABEL_PIPE_RE, '. ')
+    .replace(LEGACY_INTERNAL_LABEL_RE, '')
+    .replace(/\.{2,}\s+/g, '. ')
+    .trim();
+}
+
 const MARKET_TEMPS = ['적극 매수', '선별 매수', '관망', '조정 대기', '위기 경계'];
 
 /**
@@ -584,6 +597,39 @@ export function normalizeContentForPublish(input: NormalizeForPublishInput): Nor
   for (const dealKey of ['featured_deals', 'featuredDeals', 'dealHighlights'] as const) {
     if (Array.isArray(normalized[dealKey])) {
       normalized[dealKey] = maskDealItems(normalized[dealKey]);
+    }
+  }
+
+  if (Array.isArray(normalized.unitIssues)) {
+    normalized.unitIssues = normalized.unitIssues.map((raw) => {
+      if (!isRecord(raw)) return raw;
+      const next: Record<string, unknown> = { ...raw };
+      for (const field of ['brief', 'cardBrief', 'summary', 'whyMatters', 'brokerImplication'] as const) {
+        if (typeof next[field] === 'string' && next[field]) {
+          next[field] = stripLegacyInternalReaderLabels(next[field] as string);
+        }
+      }
+      if (Array.isArray(next.bullets)) {
+        next.bullets = next.bullets.map((b) =>
+          typeof b === 'string' ? stripLegacyInternalReaderLabels(b) : b,
+        );
+      }
+      return next;
+    });
+  }
+
+  for (const newsKey of ['topNews', 'news_pool'] as const) {
+    if (Array.isArray(normalized[newsKey])) {
+      normalized[newsKey] = (normalized[newsKey] as unknown[]).map((raw) => {
+        if (!isRecord(raw)) return raw;
+        const next: Record<string, unknown> = { ...raw };
+        for (const field of ['summary', 'brief', 'cardBrief'] as const) {
+          if (typeof next[field] === 'string' && next[field]) {
+            next[field] = stripLegacyInternalReaderLabels(next[field] as string);
+          }
+        }
+        return next;
+      });
     }
   }
 

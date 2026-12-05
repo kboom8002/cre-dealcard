@@ -21,11 +21,13 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { InitialAvatar } from "@/components/magazine/InitialAvatar";
 import { TrackingNotice } from "@/components/magazine/TrackingNotice";
 import { DealInquirySheet } from "@/components/magazine/DealInquirySheet";
+import { ReaderFontScaleToggle } from "@/components/magazine/ReaderFontScaleToggle";
 import { ViewerTrackProvider } from "@/components/magazine/viewer-track";
 import { Section, RichBriefing } from "@/components/magazine/viewer-primitives";
 import {
   FieldNoteSection,
   NewsSection,
+  TaxClinicSection,
   BrokerProfileSection,
   BrokerStatutoryFooter,
 } from "@/components/magazine/viewer-sections";
@@ -41,12 +43,14 @@ import {
   buildMagazineTitle,
   cleanScoreText,
   formatPriceKo,
+  formatReaderMarketStatusLabel,
   hasAnyViewerContent,
   hasScoreEvidence,
   isSectionEnabled,
   parseViewerTarget,
   pickTopNews,
   sanitizeDealAddress,
+  taxVisibleForTarget,
 } from "@/lib/magazine/view-helpers";
 
 // ── Types ────────────────────────────────────────────────────────────
@@ -69,6 +73,8 @@ interface MagazineViewProps {
   target?: string;
   /** 발송 링크(?sid=) 검증으로 확인된 기존 활성 구독자 여부 — true 시 하단 신청 폼 숨김 */
   isSubscribedViewer?: boolean;
+  /** WP-P1-3: ?sid= 서명 검증을 통과한 활성 구독자에게만 표시되는 맞춤 권역 브리핑 */
+  personalizedInsert?: string | null;
 }
 
 export type MagazineData = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -81,7 +87,7 @@ function strArray(v: unknown): string[] {
 
 // ── Main Component ───────────────────────────────────────────────────
 export function MagazineView({
-  data, brokerId, brokerSlug = null, date, dateLabel: dateLabelProp, brokerVibe, preview = false, target: targetProp, isSubscribedViewer = false,
+  data, brokerId, brokerSlug = null, date, dateLabel: dateLabelProp, brokerVibe, preview = false, target: targetProp, isSubscribedViewer = false, personalizedInsert = null,
 }: MagazineViewProps) {
   const broker = (data.broker as Record<string, any>) ?? {}; // eslint-disable-line @typescript-eslint/no-explicit-any
   const brokerName: string = typeof broker.name === "string" && broker.name.trim() ? broker.name : "중개사";
@@ -416,32 +422,80 @@ export function MagazineView({
   const sectionNode = (id: string): React.ReactNode => {
     switch (id) {
       case "market_data":
-        return editionKind === "monthly" && validMonthlyCharts.length > 0 ? (
+        return editionKind === "monthly" && (validMonthlyCharts.length > 0 || data.monthlyDashboard) ? (
           <Section>
             <div
               data-testid="monthly-regional-charts-section"
               className="space-y-3"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-base font-extrabold text-slate-900">
-                  이달의 주요 시장 그래프 {validMonthlyCharts.length}선
-                </h2>
-                <span className="text-sm font-semibold text-slate-700">
-                  {validMonthlyCharts[0]?.regionLabel ?? "주요 권역"}
-                </span>
-              </div>
-              <div className="space-y-3.5">
-                {validMonthlyCharts.map((chart, idx) => (
-                  <MonthlyGlassStatCard
-                    key={chart.id || idx}
-                    index={idx}
-                    chart={chart}
-                    size="viewer"
-                    cardTestId={`viewer-monthly-chart-card-${idx}`}
-                    sourceTestId={`viewer-monthly-chart-source-${idx}`}
-                  />
-                ))}
-              </div>
+              {validMonthlyCharts.length > 0 && (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="text-base font-extrabold text-slate-900">
+                      이달의 주요 시장 그래프 {validMonthlyCharts.length}선
+                    </h2>
+                    <span className="text-sm font-semibold text-slate-700">
+                      {validMonthlyCharts[0]?.regionLabel ?? "주요 권역"}
+                    </span>
+                  </div>
+                  <div className="space-y-3.5">
+                    {validMonthlyCharts.map((chart, idx) => (
+                      <MonthlyGlassStatCard
+                        key={chart.id || idx}
+                        index={idx}
+                        chart={chart}
+                        size="viewer"
+                        cardTestId={`viewer-monthly-chart-card-${idx}`}
+                        sourceTestId={`viewer-monthly-chart-source-${idx}`}
+                      />
+                    ))}
+                  </div>
+                </>
+              )}
+              {data.monthlyDashboard && typeof data.monthlyDashboard === "object" && (
+                <div
+                  data-testid="monthly-dashboard-checklist"
+                  className="rounded-2xl border border-slate-300 bg-white p-4 space-y-3"
+                >
+                  <h3 className="text-base font-extrabold text-slate-900">
+                    이달의 전 분류 점검표 (톤 불변)
+                  </h3>
+                  {typeof (data.monthlyDashboard as { flowSummary?: unknown }).flowSummary === "string" && (
+                    <p className="text-sm leading-relaxed text-slate-800">
+                      {(data.monthlyDashboard as { flowSummary: string }).flowSummary}
+                    </p>
+                  )}
+                  {Array.isArray((data.monthlyDashboard as { checklistRows?: unknown }).checklistRows) && (
+                    <ul className="divide-y divide-slate-200 text-sm">
+                      {((data.monthlyDashboard as { checklistRows: Array<{ categoryCode: string; categoryLabel: string; status: string; summaryText: string; metricValue?: string }> }).checklistRows).map((row) => (
+                        <li key={row.categoryCode} className="py-2 flex items-start justify-between gap-2">
+                          <div className="min-w-0 flex-1">
+                            <span className="font-extrabold text-slate-900">{row.categoryLabel}</span>
+                            <p className="text-slate-700 text-xs mt-0.5">{row.summaryText}</p>
+                          </div>
+                          <span className="shrink-0 rounded-full border border-slate-300 bg-slate-50 px-2 py-0.5 text-xs font-bold text-slate-900">
+                            {row.status}{row.metricValue ? ` · ${row.metricValue}` : ""}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {Array.isArray((data.monthlyDashboard as { upcomingSchedule?: unknown }).upcomingSchedule) &&
+                    ((data.monthlyDashboard as { upcomingSchedule: Array<{ id: string; dateYmd: string; title: string; certainty?: string }> }).upcomingSchedule).length > 0 && (
+                      <div className="border-t border-slate-200 pt-2">
+                        <p className="text-xs font-extrabold text-slate-700 mb-1">앞으로의 일정</p>
+                        <ul className="space-y-1 text-xs text-slate-700">
+                          {((data.monthlyDashboard as { upcomingSchedule: Array<{ id: string; dateYmd: string; title: string; certainty?: string }> }).upcomingSchedule).map((sch) => (
+                            <li key={sch.id}>
+                              • {sch.dateYmd}: {sch.title}
+                              {sch.certainty === "expected" && !sch.title.includes("예상") ? " (예상)" : ""}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                </div>
+              )}
             </div>
           </Section>
         ) : null;
@@ -457,6 +511,15 @@ export function MagazineView({
         ) : null;
       case "featured_deals":
         return featuredDeals.length > 0 ? renderFeaturedDeals() : null;
+      case "tax_clinic":
+        return data.tax_clinic && typeof data.tax_clinic === "object" && taxVisibleForTarget(target) ? (
+          <Section>
+            <TaxClinicSection
+              taxClinic={data.tax_clinic as Record<string, unknown>}
+              telHref={brokerPhone ? `tel:${brokerPhone.replace(/[^0-9+]/g, "")}` : null}
+            />
+          </Section>
+        ) : null;
       case "broker_profile":
         return (
           <Section>
@@ -500,13 +563,14 @@ export function MagazineView({
     }
   };
 
-  // 통일 5단계 + 월간 상단 그래프 2선 + 최소 옵트인 구조
+  // 통일 5단계 + 월간 상단 그래프 2선 + 세무(데이터 시 전 타깃 노출) + 최소 옵트인 구조
   const UNIFIED_VIEWER_ORDER: readonly string[] = [
     "market_data",
     "ai_briefing",
     "field_note",
     "news_curation",
     "featured_deals",
+    "tax_clinic",
     "broker_profile",
     "subscribe_cta",
   ];
@@ -516,6 +580,7 @@ export function MagazineView({
     "field_note",
     "featured_deals",
     "news_curation",
+    "tax_clinic",
     "broker_profile",
     "subscribe_cta",
   ];
@@ -525,6 +590,7 @@ export function MagazineView({
     "field_note",
     "news_curation",
     "featured_deals",
+    "tax_clinic",
     "broker_profile",
     "subscribe_cta",
   ];
@@ -560,7 +626,8 @@ export function MagazineView({
       className="min-h-screen w-full bg-[#FAF9F5] text-slate-900"
       style={{ "--accent": accent, "--foreground": "#0F172A" } as React.CSSProperties}
     >
-      <Wrapper id={preview ? undefined : "magazine-main"} className="mx-auto max-w-[440px] px-4 pb-12 break-keep [overflow-wrap:anywhere] tabular-nums">
+      <Wrapper id={preview ? undefined : "magazine-main"} data-magazine-viewer-root="" className="mx-auto max-w-[440px] px-4 pb-12 break-keep [overflow-wrap:anywhere] tabular-nums">
+        <style>{`@media print { body, #magazine-main { background: #ffffff !important; color: #000000 !important; max-width: 100% !important; } .no-print { display: none !important; } a[href^="http"]::after { content: " (" attr(href) ")"; font-size: 11px; color: #334155; } }`}</style>
 
         {/* ── HERO / COVER (PB 웰스 레터 마스트헤드 · 발행주기 · 날짜 · 자연 줄바꿈 제목) ─────────────────── */}
         <header
@@ -615,7 +682,7 @@ export function MagazineView({
                       : "inline-flex items-center rounded-full border border-slate-300 bg-white px-2.5 py-0.5 text-sm font-bold text-slate-800"
                   }
                 >
-                  시장 분위기: {rawMarketTemp}
+                  시장 분위기: {formatReaderMarketStatusLabel(rawMarketTemp)}
                 </span>
               </p>
             )}
@@ -647,6 +714,23 @@ export function MagazineView({
             </div>
           </div>
         </header>
+
+        {!preview && <ReaderFontScaleToggle />}
+
+        {isSubscribedViewer && !preview && personalizedInsert && personalizedInsert.trim().length > 0 && (
+          <aside
+            data-testid="subscriber-personalized-insert"
+            aria-label="구독자 맞춤 브리핑"
+            className="mb-5 rounded-xl border border-blue-200 bg-blue-50/70 p-4 text-slate-900"
+          >
+            <p className="mb-1 text-xs font-extrabold tracking-tight text-blue-900">
+              맞춤 권역 브리핑
+            </p>
+            <p className="whitespace-pre-line text-[15px] font-medium leading-relaxed text-slate-900">
+              {personalizedInsert}
+            </p>
+          </aside>
+        )}
 
         {/* ── SECTIONS ──────────────────────────────────────────── */}
         {isEmpty ? (

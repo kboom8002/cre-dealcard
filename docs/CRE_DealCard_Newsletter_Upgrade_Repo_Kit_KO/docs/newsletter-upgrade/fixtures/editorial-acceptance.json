@@ -1,0 +1,290 @@
+{
+  "purpose": "test_vectors",
+  "liveDispatch": false,
+  "cases": [
+    {
+      "id": "T01",
+      "scenario": "출처 URL만 있고 기사 원문의 이용 범위를 모름",
+      "input": {
+        "asset": "publisher_article_body",
+        "use": "external_model_input",
+        "basis": "unknown"
+      },
+      "expected": "보호되는 문장·이미지는 외부 모델·발송에서 제외. 독립 사실 메모·정상 원문 링크 경로는 유지",
+      "reuse": "외부 뉴스 로더, AI 초안·클러스터"
+    },
+    {
+      "id": "T02",
+      "scenario": "부산시 제4유형 보도문/사진과 날짜가 같은 별도 개방 데이터",
+      "input": {
+        "asset": "Busan release/photo S08",
+        "license": "KOGL-4",
+        "use": "commercial_email"
+      },
+      "expected": "보도문 각색·사진 상업 발송 보류. 원데이터는 동일 정의·조건 확인 후 자체 문장으로",
+      "reuse": "편집 판본·자산 권리"
+    },
+    {
+      "id": "T03",
+      "scenario": "자료가 비어 정적 큐레이션과 교육용 예문만 남음",
+      "input": {
+        "candidates": [
+          "curated_fallback",
+          "training_only"
+        ],
+        "cadence": "daily"
+      },
+      "expected": "초안/훈련은 가능. 고객용 최신 기사로 자동 승인되지 않음",
+      "reuse": "품질 검사·두 발행 진입점"
+    },
+    {
+      "id": "T04",
+      "scenario": "서초 한 사건, 초기 300억원과 이자 포함 최종액",
+      "input": {
+        "eventId": "A1",
+        "terms": {
+          "baseKrw": 30000000000,
+          "interestKrw": 171491599
+        },
+        "expectedTotalKrw": 30171491599
+      },
+      "expected": "거래 1건. 이자 171,491,599원, 총액 30,171,491,599원. 차액을 시세 상승으로 표시하지 않음",
+      "reuse": "사건 중복·숫자 검사"
+    },
+    {
+      "id": "T05",
+      "scenario": "전체 24→20, 부분집합 5→8. 긍정·중립·부정 순차 변경",
+      "input": {
+        "eventId": "GAON",
+        "forLens": [
+          "positive",
+          "neutral",
+          "negative"
+        ],
+        "requiredFrontFacts": [
+          "F1",
+          "F2"
+        ],
+        "unobserved": [
+          "F4"
+        ]
+      },
+      "expected": "세 버전 모두 두 사실을 첫 화면에 전달. 합산·가격 방향 생성 없음. 수동 문장 보존",
+      "reuse": "클러스터·카피 골든"
+    },
+    {
+      "id": "T06",
+      "scenario": "가격 30·100·300·500억원, 범위 밖 2건, 가격 미공개",
+      "input": {
+        "amountKRW": [
+          2999999999,
+          3000000000,
+          9999999999,
+          10000000000,
+          29999999999,
+          30000000000,
+          50000000000,
+          50000000001,
+          null
+        ],
+        "expectedBands": [
+          "out",
+          "low",
+          "low",
+          "mid",
+          "mid",
+          "high",
+          "high",
+          "out",
+          "unknown"
+        ]
+      },
+      "expected": "경계 중복 없이 30·500억 포함. 미공개는 미확인, 문의액·대출원금으로 대체 금지",
+      "reuse": "구독 조건·필터"
+    },
+    {
+      "id": "T07",
+      "scenario": "화곡 1층 18.9% 면적, 승인 뒤 정정고시",
+      "input": {
+        "events": [
+          "A2",
+          "A4"
+        ],
+        "disallowedInterpretations": [
+          "점포 개수 공실률",
+          "착공"
+        ]
+      },
+      "expected": "점포 수로 환산하지 않음. 추진위 승인을 착공으로 쓰지 않음",
+      "reuse": "사실·지표·상태 검수"
+    },
+    {
+      "id": "T08",
+      "scenario": "9월 4.57%, 10월 4.64%; 기업대출 코드에 전체 평균 라벨 사용 시도",
+      "input": {
+        "eventId": "A5",
+        "principalKrw": 2000000000,
+        "deltaPp": 0.07,
+        "years": 1,
+        "expectedExtraInterestKrw": 1400000
+      },
+      "expected": "단위 0.07%포인트, 20억원 고정 1년 140만원. 다른 계열 라벨을 거부",
+      "reuse": "ECOS 수집·차트"
+    },
+    {
+      "id": "T09",
+      "scenario": "계약 해제·지분·중복·요청 실패·확인된 0건·페이지 제한",
+      "input": {
+        "rows": [
+          "confirmed_zero",
+          "cancelled",
+          "share",
+          "revised",
+          "page_limit_reached",
+          "api_timeout"
+        ]
+      },
+      "expected": "포함·제외·보류 건수 설명. 결측과 진짜 0건 분리. 조회 완결 전 모집단 전체로 표기 금지",
+      "reuse": "월간 RPC·직접조회"
+    },
+    {
+      "id": "T10",
+      "scenario": "구형 호 + 기존 모든 chartType + 신설 조합 + 과거 관측월",
+      "input": {
+        "kinds": [
+          "legacy_v1",
+          "legacy_reb_core3_trend",
+          "new_priceband_counts",
+          "new_total_loan_rate"
+        ],
+        "historicalCutoffKst": "2026-12-03T18:00:00+09:00"
+      },
+      "expected": "저장·발행·재열기에서 타입과 as-of 보존. 과거 호에 현재 달 데이터가 섞이지 않음",
+      "reuse": "차트 enum·월간 왕복"
+    },
+    {
+      "id": "T11",
+      "scenario": "동일 문안을 일반 호 두 POST, 정정, 특집 생성·배포 경로로 처리",
+      "input": {
+        "actions": [
+          "issues_publish",
+          "editions_publish",
+          "editions_correct",
+          "special_generate_and_publish"
+        ],
+        "use": "unresolved"
+      },
+      "expected": "동일 판본·동일 채널은 같은 승인/보류. 조건 미확인은 확인 버튼으로 통과하지 않음",
+      "reuse": "발행 API·특집 생성기·원장"
+    },
+    {
+      "id": "T12",
+      "scenario": "공개 기록 쓰기 중 실패, 같은 요청 재시도, 예약 뒤 정정",
+      "input": {
+        "actions": [
+          "publish_partial_failure",
+          "retry",
+          "enqueue",
+          "correction",
+          "retry_worker"
+        ]
+      },
+      "expected": "승인 기록·공개본 일치. 이미 처리한 수신자 중복 전송 0. 새 정정 안내는 별도 명시 동작",
+      "reuse": "발행·큐 재시도"
+    },
+    {
+      "id": "T13",
+      "scenario": "웹만 이용 가능, 메일 수신 철회, 예약 뒤 허락 만료",
+      "input": {
+        "permissions": {
+          "web": "allowed",
+          "email": "unknown",
+          "external_model_input": "excluded"
+        },
+        "recipient": "consent_revoked_after_scheduling"
+      },
+      "expected": "해당 채널·수신자 제외. 정상 대상 계속 처리. 문안·권리 메모·연락처가 공개물에 섞이지 않음",
+      "reuse": "배포·웹·동의"
+    },
+    {
+      "id": "T14",
+      "scenario": "360px·글자 200%·이미지 차단·카카오 짧은 미리보기",
+      "input": {
+        "widthCssPx": 360,
+        "textZoomPercent": 200,
+        "images": "blocked",
+        "surfaces": [
+          "preview",
+          "web",
+          "email",
+          "kakao",
+          "og"
+        ]
+      },
+      "expected": "제목의 지표·지역 보존, 본문에 반대 사실·표·대체텍스트, 조작 가능한 회신·수신거부",
+      "reuse": "폰 미리보기·공개 뷰·메일·OG"
+    },
+    {
+      "id": "T15",
+      "scenario": "LLM 재생성 + 중개사 수기 코멘트 + 취재 증빙 없음",
+      "input": {
+        "manualComment": "취득세 견적서는 따로 확인해 보세요.",
+        "onsiteRecord": null,
+        "action": "regenerate"
+      },
+      "expected": "수기 문장 유지, 서명과 실제 취재 표기 검토, 꾸며낸 인터뷰 제외",
+      "reuse": "편집기·카피 골든"
+    },
+    {
+      "id": "T16",
+      "scenario": "마감 직전·같은 시각·직후, 휴일, 반복 구독",
+      "input": {
+        "cutoffKst": "2026-12-03T18:00:00+09:00",
+        "times": [
+          "2026-12-03T17:59:59+09:00",
+          "2026-12-03T18:00:00+09:00",
+          "2026-12-03T18:00:01+09:00"
+        ],
+        "expectedCurrentSlot": [
+          true,
+          true,
+          false
+        ],
+        "lateEvent": "A3"
+      },
+      "expected": "이전 마감 초과·이번 마감 이하, 휴일 이동, 한 호 한 버전. 12월 4일 부산 발표는 12월 3일 마감에서 제외",
+      "reuse": "주기·예약"
+    },
+    {
+      "id": "T17",
+      "scenario": "신규 DB 마이그레이션 전 구형 저장본, 테넌트별 새 정책 꺼짐",
+      "input": {
+        "contentSchemaVersion": 1,
+        "rightsFields": "absent",
+        "actions": [
+          "read_old",
+          "edit",
+          "new_channel_send",
+          "feature_rollback"
+        ]
+      },
+      "expected": "구형 호 열람 유지, 새 자료 이용은 증빙으로 판정. 되돌린 뒤에도 금지 자산 자동 발송 0",
+      "reuse": "저장·공개·토글"
+    },
+    {
+      "id": "T18",
+      "scenario": "같은 구독자가 메일·웹을 여러 번 열고 자료를 한 번 회신",
+      "input": {
+        "deliveredUnique": 10,
+        "meaningfulReplies": [
+          "demo-a",
+          "demo-a",
+          "demo-b"
+        ],
+        "expectedRatePct": 20
+      },
+      "expected": "정상 도달한 고유 수신자 분모, 의미 있는 회신자 한 명. 열람률과 목적 달성 분리",
+      "reuse": "분석·소통함"
+    }
+  ]
+}

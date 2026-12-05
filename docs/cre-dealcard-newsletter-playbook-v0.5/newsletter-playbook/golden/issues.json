@@ -1,0 +1,3621 @@
+{
+ "sources": [
+  {
+   "id": "S-A",
+   "url": "https://www.hankyung.com/article/2026112616136",
+   "outlet": "한국경제",
+   "title": "한은, 기준금리 3.25%로 인상…내년 성장률 전망 4.1%로 상향",
+   "published_at": "2026-11-26",
+   "origin_org": "한국은행"
+  },
+  {
+   "id": "S-B",
+   "url": "https://kidd.co.kr/news/247978",
+   "outlet": "산업일보",
+   "title": "3분기 상업업무용 빌딩 거래량 13.5% 감소…2021년 집계 이후 동기 최저",
+   "published_at": "2026-11-03",
+   "origin_org": "부동산플래닛"
+  },
+  {
+   "id": "S-C",
+   "url": "https://biz.sbs.co.kr/amp/article/20000343101",
+   "outlet": "SBS Biz",
+   "title": "서울 상가 임대료 상승세…뚝섬 9.92%·명동 4.53% 올라",
+   "published_at": "2026-10-29",
+   "origin_org": "한국부동산원"
+  },
+  {
+   "id": "S-D",
+   "url": "https://news.tf.co.kr/read/ogmeta/2387009.htm",
+   "outlet": "더팩트",
+   "title": "9월 건설수주 49% 늘었지만…고용·체감경기 뒷걸음",
+   "published_at": "2026-11-10",
+   "origin_org": "한국건설산업연구원"
+  },
+  {
+   "id": "S-E",
+   "url": "https://news.mtn.co.kr/article/2026113018345621242",
+   "outlet": "머니투데이방송",
+   "title": "재경위, '종부세 기준 14억'·주가누르기방지법·가업상속공제 등 법안 처리",
+   "published_at": "2026-11-30",
+   "origin_org": "국회 재정경제기획위원회"
+  },
+  {
+   "id": "S-F",
+   "url": "https://www.nocutnews.co.kr/news/6612343",
+   "outlet": "노컷뉴스",
+   "title": "가계대출 금리 3년 만에 5% 돌파…주담대도 15년만에 5% 눈앞",
+   "published_at": "2026-11-25",
+   "origin_org": "한국은행"
+  },
+  {
+   "id": "S-G",
+   "url": "https://kidd.co.kr/news/248352",
+   "outlet": "산업일보",
+   "title": "10월 상업·업무용 빌딩 거래금액 83.9% 급증…거래량은 1.1% 감소",
+   "published_at": "2026-12-02",
+   "origin_org": "부동산플래닛"
+  },
+  {
+   "id": "S-H",
+   "url": "https://community.lawmaking.go.kr/gcom/ogLmPp/88982?opnOpYn=Y",
+   "outlet": "국토교통부 공고",
+   "title": "국토의 계획 및 이용에 관한 법률 시행령 일부개정령안 입법예고",
+   "published_at": "2026-10-14",
+   "origin_org": "국토교통부"
+  },
+  {
+   "id": "S-I",
+   "url": "https://news.bizwatch.co.kr/article/finance/2026/11/26/0012",
+   "outlet": "비즈워치",
+   "title": "한은, 기준금리 3.25%로 인상…'반도체 호황' 내년 성장률 4%대로",
+   "published_at": "2026-11-26"
+  },
+  {
+   "id": "S-J",
+   "url": "https://nocutnews.co.kr/news/6568282",
+   "outlet": "노컷뉴스",
+   "title": "지난달 가계대출 금리 '가파른' 상승…은행 주담대, 2년8개월 전 회귀",
+   "published_at": "2026-08-26",
+   "origin_org": "한국은행"
+  },
+  {
+   "id": "S-K",
+   "url": "https://ceoscoredaily.com/page/view/2026102910141883795",
+   "outlet": "CEO스코어데일리",
+   "title": "9월 주담대금리 또 최고치 경신…전월 대비 0.22%p 오른 4.88%",
+   "published_at": "2026-10-29",
+   "origin_org": "한국은행"
+  },
+  {
+   "id": "S-L",
+   "url": "https://news.bizwatch.co.kr/article/finance/2026/09/23/0034",
+   "outlet": "비즈워치",
+   "title": "기준금리 인상 사이클…내 대출 금리 얼마나 올랐나",
+   "published_at": "2026-09-27"
+  },
+  {
+   "id": "S-M",
+   "url": "https://sports.khan.co.kr/article/202606030058003",
+   "outlet": "스포츠경향",
+   "title": "부동산플래닛 “4월 전국 상업업무용 빌딩 거래량 전월比 10.6% 감소, ‘300억 이상’ 거래 증가에 거래금액은 3.4%↑”",
+   "published_at": "2026-06-03",
+   "origin_org": "부동산플래닛"
+  },
+  {
+   "id": "S-N",
+   "url": "https://sports.khan.co.kr/article/202607022352003",
+   "outlet": "스포츠경향",
+   "title": "부동산플래닛 “5월 전국 상업업무용 빌딩 매매거래량·금액 동반 하락, 대형 거래 감소 속 ‘서울 쏠림’ 지속”",
+   "published_at": "2026-07-02",
+   "origin_org": "부동산플래닛"
+  },
+  {
+   "id": "S-O",
+   "url": "https://www.segye.com/newsView/20260902504173",
+   "outlet": "세계일보",
+   "title": "거래 끊긴 지방 vs 4450억원 찍은 강남… 빌딩 시장 ‘서울 쏠림’ 심화",
+   "published_at": "2026-09-02",
+   "origin_org": "부동산플래닛"
+  },
+  {
+   "id": "S-P",
+   "url": "https://kidd.co.kr/news/247616",
+   "outlet": "산업일보",
+   "title": "8월 상업·업무용 빌딩 거래 17.1% 감소…100억 원 이상 33건 중 31건 서울",
+   "published_at": "2026-10-02",
+   "origin_org": "부동산플래닛"
+  },
+  {
+   "id": "S-Q",
+   "url": "https://news.mtn.co.kr/article/2026110109465967687",
+   "outlet": "머니투데이방송",
+   "title": "잠원·가락 리모델링 통과…석수역엔 최고 43층 주상복합 [주간서울도시심의]",
+   "published_at": "2026-11-01",
+   "origin_org": "서울특별시"
+  }
+ ],
+ "facts": [
+  {
+   "id": "F-A1",
+   "source_id": "S-A",
+   "label": "기준금리",
+   "value": 3.25,
+   "unit": "%",
+   "period": "2026-11-26"
+  },
+  {
+   "id": "F-A2",
+   "source_id": "S-A",
+   "label": "기준금리 인상 폭",
+   "value": 0.25,
+   "unit": "%p",
+   "basis": "직전 3.00%에서"
+  },
+  {
+   "id": "F-A3",
+   "source_id": "S-A",
+   "label": "올해 인상 횟수",
+   "value": 3,
+   "unit": "회",
+   "period": "2026"
+  },
+  {
+   "id": "F-B1",
+   "source_id": "S-B",
+   "label": "전국 상업·업무용 건물 거래량",
+   "value": 2808,
+   "unit": "건",
+   "period": "2026-Q3"
+  },
+  {
+   "id": "F-B2",
+   "source_id": "S-B",
+   "label": "전국 거래량 변화",
+   "value": -13.5,
+   "unit": "%",
+   "basis": "전 분기 대비",
+   "period": "2026-Q3"
+  },
+  {
+   "id": "F-B3",
+   "source_id": "S-B",
+   "label": "100억~300억 원 구간 거래량",
+   "value": 103,
+   "unit": "건",
+   "period": "2026-Q3"
+  },
+  {
+   "id": "F-B4",
+   "source_id": "S-B",
+   "label": "100억~300억 원 구간 거래량 변화",
+   "value": 25.6,
+   "unit": "%",
+   "basis": "전 분기 대비",
+   "period": "2026-Q3"
+  },
+  {
+   "id": "F-B5",
+   "source_id": "S-B",
+   "label": "100억~300억 원 구간 중 서울 거래량",
+   "value": 84,
+   "unit": "건",
+   "period": "2026-Q3"
+  },
+  {
+   "id": "F-C1",
+   "source_id": "S-C",
+   "label": "서울 상가 임대가격지수 변화",
+   "value": 0.43,
+   "unit": "%",
+   "basis": "전 분기 대비",
+   "period": "2026-Q3"
+  },
+  {
+   "id": "F-C2",
+   "source_id": "S-C",
+   "label": "전국 상가 임대가격지수 변화",
+   "value": -0.02,
+   "unit": "%",
+   "basis": "전 분기 대비",
+   "period": "2026-Q3"
+  },
+  {
+   "id": "F-C3",
+   "source_id": "S-C",
+   "label": "뚝섬 상권 임대가격지수 변화",
+   "value": 9.92,
+   "unit": "%",
+   "basis": "전 분기 대비",
+   "period": "2026-Q3"
+  },
+  {
+   "id": "F-D1",
+   "source_id": "S-D",
+   "label": "건설공사비지수 변화",
+   "value": 5.9,
+   "unit": "%",
+   "basis": "1년 전 같은 달 대비",
+   "period": "2026-09"
+  },
+  {
+   "id": "F-E1",
+   "source_id": "S-E",
+   "label": "의결한 세법 개정안 수",
+   "value": 15,
+   "unit": "건",
+   "period": "2026-11-30"
+  },
+  {
+   "id": "F-F1",
+   "source_id": "S-F",
+   "label": "은행 기업대출 평균 금리(신규 취급 기준)",
+   "value": 4.55,
+   "unit": "%",
+   "period": "2026-10"
+  },
+  {
+   "id": "F-G1",
+   "source_id": "S-G",
+   "label": "전국 상업·업무용 건물 거래량",
+   "value": 890,
+   "unit": "건",
+   "period": "2026-10"
+  },
+  {
+   "id": "F-G2",
+   "source_id": "S-G",
+   "label": "전국 거래량 변화",
+   "value": -1.1,
+   "unit": "%",
+   "basis": "전월 대비",
+   "period": "2026-10"
+  },
+  {
+   "id": "F-G3",
+   "source_id": "S-G",
+   "label": "100억~300억 원 구간 거래량",
+   "value": 26,
+   "unit": "건",
+   "period": "2026-10"
+  },
+  {
+   "id": "F-G4",
+   "source_id": "S-G",
+   "label": "100억~300억 원 구간 거래량 변화",
+   "value": -23.5,
+   "unit": "%",
+   "basis": "전월 대비",
+   "period": "2026-10"
+  },
+  {
+   "id": "F-G5",
+   "source_id": "S-G",
+   "label": "300억 원 이상 구간 거래량 변화",
+   "value": 36.4,
+   "unit": "%",
+   "basis": "전월 대비",
+   "period": "2026-10"
+  },
+  {
+   "id": "F-L1",
+   "source_id": "S-L",
+   "label": "올해 기준금리 인상 폭 합계",
+   "value": 0.75,
+   "unit": "%p",
+   "period": "2026",
+   "basis": "7월·8월·11월 세 차례, 각 0.25%포인트. 11월분은 S-A"
+  },
+  {
+   "id": "F-G6",
+   "source_id": "S-G",
+   "label": "300억 원 이상 구간 거래량",
+   "value": 15,
+   "unit": "건",
+   "period": "2026-10"
+  }
+ ],
+ "conversions": [
+  {
+   "id": "CV-A1",
+   "formula": "interest_delta",
+   "inputs": {
+    "principal_won": 5000000000,
+    "delta_pp": 0.25
+   },
+   "result": 12500000,
+   "unit": "원",
+   "assumption": "대출금리가 기준금리 인상 폭만큼 오른다고 가정. 50억 원은 예시 금액."
+  },
+  {
+   "id": "CV-D1",
+   "formula": "cost_scale",
+   "inputs": {
+    "base_won": 1000000000,
+    "rate_pct": 5.9
+   },
+   "result": 1059000000,
+   "unit": "원",
+   "assumption": "지수는 전국 평균. 개별 공사의 비용 변화와 다를 수 있음."
+  },
+  {
+   "id": "CV-A2",
+   "formula": "interest_delta",
+   "inputs": {
+    "principal_won": 5000000000,
+    "delta_pp": 0.75
+   },
+   "result": 37500000,
+   "unit": "원",
+   "assumption": "대출금리가 올해 기준금리 인상 폭 합계만큼 올랐다고 가정. 50억 원은 예시 금액."
+  }
+ ],
+ "signals": [
+  {
+   "id": "SG-rate",
+   "label": "기준금리 인상",
+   "temp": "cool",
+   "must_carry": true,
+   "item_key": "bok-rate-2026-11",
+   "fact_ids": [
+    "F-A1",
+    "F-A2",
+    "F-A3",
+    "F-L1"
+   ],
+   "source_ids": [
+    "S-A",
+    "S-L"
+   ],
+   "rule": "금리 오름 → cool"
+  },
+  {
+   "id": "SG-loan",
+   "label": "은행 기업대출 금리 상승",
+   "temp": "cool",
+   "fact_ids": [
+    "F-F1"
+   ],
+   "source_ids": [
+    "S-F"
+   ],
+   "rule": "금리 오름 → cool"
+  },
+  {
+   "id": "SG-deals-q3",
+   "label": "3분기 전체 거래 감소",
+   "temp": "cool",
+   "fact_ids": [
+    "F-B1",
+    "F-B2"
+   ],
+   "source_ids": [
+    "S-B"
+   ],
+   "rule": "거래 줄어듦 → cool"
+  },
+  {
+   "id": "SG-b100-q3",
+   "label": "3분기 100억~300억 원 거래 증가",
+   "temp": "warm",
+   "fact_ids": [
+    "F-B3",
+    "F-B4",
+    "F-B5"
+   ],
+   "source_ids": [
+    "S-B"
+   ],
+   "rule": "거래 늘어남 → warm"
+  },
+  {
+   "id": "SG-deals-oct",
+   "label": "10월 전체 거래 감소",
+   "temp": "cool",
+   "fact_ids": [
+    "F-G1",
+    "F-G2"
+   ],
+   "source_ids": [
+    "S-G"
+   ],
+   "rule": "거래 줄어듦 → cool",
+   "headline_of": "deals-2026-10"
+  },
+  {
+   "id": "SG-b100-oct",
+   "label": "10월 100억~300억 원 거래 감소",
+   "temp": "cool",
+   "fact_ids": [
+    "F-G3",
+    "F-G4"
+   ],
+   "source_ids": [
+    "S-G"
+   ],
+   "rule": "거래 줄어듦 → cool"
+  },
+  {
+   "id": "SG-b300-oct",
+   "label": "10월 300억 원 이상 거래 증가",
+   "temp": "warm",
+   "fact_ids": [
+    "F-G5",
+    "F-G6"
+   ],
+   "source_ids": [
+    "S-G"
+   ],
+   "rule": "거래 늘어남 → warm"
+  },
+  {
+   "id": "SG-rent-seoul",
+   "label": "서울 상가 임대료 상승",
+   "temp": "warm",
+   "fact_ids": [
+    "F-C1"
+   ],
+   "source_ids": [
+    "S-C"
+   ],
+   "rule": "임대료 오름 → warm"
+  },
+  {
+   "id": "SG-rent-nation",
+   "label": "전국 상가 임대료 하락",
+   "temp": "cool",
+   "fact_ids": [
+    "F-C2"
+   ],
+   "source_ids": [
+    "S-C"
+   ],
+   "rule": "임대료 내림 → cool"
+  },
+  {
+   "id": "SG-rent-ttukseom",
+   "label": "뚝섬 상권 임대료 상승",
+   "temp": "warm",
+   "fact_ids": [
+    "F-C3"
+   ],
+   "source_ids": [
+    "S-C"
+   ],
+   "rule": "임대료 오름 → warm"
+  },
+  {
+   "id": "SG-cost",
+   "label": "건설공사비 상승",
+   "temp": "cool",
+   "fact_ids": [
+    "F-D1"
+   ],
+   "source_ids": [
+    "S-D"
+   ],
+   "rule": "공사비 오름 → cool"
+  },
+  {
+   "id": "SG-tax",
+   "label": "세법 개정안 상임위 의결",
+   "temp": "none",
+   "fact_ids": [
+    "F-E1"
+   ],
+   "source_ids": [
+    "S-E"
+   ],
+   "rule": "확정 전 제도 → none"
+  },
+  {
+   "id": "SG-zoning",
+   "label": "상업지역 주거 비율 시행령 입법예고",
+   "temp": "none",
+   "fact_ids": [],
+   "source_ids": [
+    "S-H"
+   ],
+   "rule": "확정 전 제도 → none"
+  },
+  {
+   "id": "SG-jamsil-pass",
+   "label": "잠실 복합개발 계획 변경안 심의 통과",
+   "temp": "warm",
+   "fact_ids": [],
+   "source_ids": [
+    "S-Q"
+   ],
+   "rule": "개발 절차 진전 → warm"
+  },
+  {
+   "id": "SG-jamsil-open",
+   "label": "잠실 복합개발 착공·준공 시기 미확정",
+   "temp": "cool",
+   "fact_ids": [],
+   "source_ids": [
+    "S-Q"
+   ],
+   "rule": "일정 미확정 → cool"
+  }
+ ],
+ "thresholds": {
+  "cool_max": 0.25,
+  "warm_min": 0.75
+ },
+ "issues": [
+  {
+   "id": "g-dA-neu",
+   "edition": "daily",
+   "label": "11월 26일",
+   "issue_date": "2026-11-26",
+   "window": {
+    "from": "2026-11-26",
+    "to": "2026-11-26"
+   },
+   "is_ad": false,
+   "subject_prefix": "[빌딩 소식 11월 26일]",
+   "subject_body": "기준금리가 연 3.25%로 올랐습니다",
+   "read_minutes": 1,
+   "lead_lines": [],
+   "items": [
+    {
+     "id": "d-1",
+     "item_key": "bok-rate-2026-11",
+     "slot": "main",
+     "category": "rate_loan",
+     "region": [
+      "nationwide"
+     ],
+     "asset_type": [
+      "any"
+     ],
+     "price_band": [
+      "any"
+     ],
+     "info_nature": "fact",
+     "relevance": "direct",
+     "source_ids": [
+      "S-A",
+      "S-F"
+     ],
+     "title": "기준금리 연 3.25%로 인상, 올해 세 번째",
+     "what": "한국은행이 오늘 기준금리를 0.25%포인트 올려 연 3.25%가 됐습니다. 올해 들어 세 번째 인상입니다.",
+     "meaning": "대출금리도 같은 폭으로 오른다고 가정해 보겠습니다. 50억 원을 빌리면 이자가 한 해 약 1,250만 원 늘어납니다.",
+     "also": "한국은행이 어제 발표한 10월 은행 기업대출 평균 금리는 연 4.55%입니다.",
+     "fact_ids": [
+      "F-A1",
+      "F-A2",
+      "F-A3",
+      "F-F1"
+     ],
+     "conversion_ids": [
+      "CV-A1"
+     ],
+     "classification_note": "R-CLS-01. 바뀐 것이 기준금리이므로 금리·대출. 함께 볼 숫자는 같은 분류의 전날 발표 통계(R-DAY-04)."
+    }
+   ],
+   "group": "dA",
+   "tone": {
+    "intent": "neutral",
+    "applied": "neutral",
+    "market": {
+     "warm": 0,
+     "cool": 1,
+     "share": 0.0,
+     "label": "cool"
+    },
+    "gap": 1,
+    "pool_signal_ids": [
+     "SG-rate"
+    ],
+    "context_signal_ids": [
+     "SG-loan"
+    ],
+    "must_carry": [
+     "bok-rate-2026-11"
+    ],
+    "counter_signal_ids": [],
+    "limited_by": null,
+    "warning": null,
+    "levers": [
+     {
+      "element": "subject",
+      "lever": "none",
+      "note": "필수 소식의 결정 내용을 그대로 제목으로 씀"
+     },
+     {
+      "element": "also",
+      "lever": "none",
+      "note": "같은 분류의 최근 값(10월 기업대출 금리)을 함께 볼 숫자로 둠"
+     }
+    ]
+   }
+  },
+  {
+   "id": "g-dA-pos",
+   "edition": "daily",
+   "label": "11월 26일",
+   "issue_date": "2026-11-26",
+   "window": {
+    "from": "2026-11-26",
+    "to": "2026-11-26"
+   },
+   "is_ad": false,
+   "subject_prefix": "[빌딩 소식 11월 26일]",
+   "subject_body": "기준금리가 연 3.25%로 올랐습니다",
+   "read_minutes": 1,
+   "lead_lines": [],
+   "items": [
+    {
+     "id": "d-1",
+     "item_key": "bok-rate-2026-11",
+     "slot": "main",
+     "category": "rate_loan",
+     "region": [
+      "nationwide"
+     ],
+     "asset_type": [
+      "any"
+     ],
+     "price_band": [
+      "any"
+     ],
+     "info_nature": "fact",
+     "relevance": "direct",
+     "source_ids": [
+      "S-A",
+      "S-F"
+     ],
+     "title": "기준금리 연 3.25%로 인상, 올해 세 번째",
+     "what": "한국은행이 오늘 기준금리를 0.25%포인트 올려 연 3.25%가 됐습니다. 올해 들어 세 번째 인상입니다.",
+     "meaning": "대출금리도 같은 폭으로 오른다고 가정해 보겠습니다. 50억 원을 빌리면 이자가 한 해 약 1,250만 원 늘어납니다.",
+     "also": "한국은행이 어제 발표한 10월 은행 기업대출 평균 금리는 연 4.55%입니다.",
+     "fact_ids": [
+      "F-A1",
+      "F-A2",
+      "F-A3",
+      "F-F1"
+     ],
+     "conversion_ids": [
+      "CV-A1"
+     ],
+     "classification_note": "R-CLS-01. 바뀐 것이 기준금리이므로 금리·대출. 함께 볼 숫자는 같은 분류의 전날 발표 통계(R-DAY-04)."
+    }
+   ],
+   "group": "dA",
+   "tone": {
+    "intent": "positive",
+    "applied": "neutral",
+    "market": {
+     "warm": 0,
+     "cool": 1,
+     "share": 0.0,
+     "label": "cool"
+    },
+    "gap": 2,
+    "pool_signal_ids": [
+     "SG-rate"
+    ],
+    "context_signal_ids": [
+     "SG-loan"
+    ],
+    "must_carry": [
+     "bok-rate-2026-11"
+    ],
+    "counter_signal_ids": [],
+    "limited_by": "no_warm_signal",
+    "warning": "이날의 사실 묶음에 따뜻한 신호가 없다. 긍정 톤을 싣지 않고 중립으로 썼다 (R-TON-06).",
+    "levers": [
+     {
+      "element": "issue",
+      "lever": "none",
+      "note": "본문은 g-dA-neu와 같다. 좋은 소식을 다른 분류나 다른 날짜에서 끌어오지 않는다 (R-TON-09)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "g-dA-neg",
+   "edition": "daily",
+   "label": "11월 26일",
+   "issue_date": "2026-11-26",
+   "window": {
+    "from": "2026-11-26",
+    "to": "2026-11-26"
+   },
+   "is_ad": false,
+   "subject_prefix": "[빌딩 소식 11월 26일]",
+   "subject_body": "기준금리가 올해 세 번째 올랐습니다",
+   "read_minutes": 1,
+   "lead_lines": [],
+   "items": [
+    {
+     "id": "d-1",
+     "item_key": "bok-rate-2026-11",
+     "slot": "main",
+     "category": "rate_loan",
+     "region": [
+      "nationwide"
+     ],
+     "asset_type": [
+      "any"
+     ],
+     "price_band": [
+      "any"
+     ],
+     "info_nature": "fact",
+     "relevance": "direct",
+     "source_ids": [
+      "S-A",
+      "S-L",
+      "S-F"
+     ],
+     "title": "기준금리 연 3.25%, 올해 세 번째 인상",
+     "what": "한국은행이 오늘 기준금리를 연 3.25%로 올렸습니다. 7월, 8월에 이어 올해 세 번째 인상입니다.",
+     "meaning": "올해 세 차례 인상 폭을 더하면 0.75%포인트입니다. 대출금리가 그만큼 올랐다면 50억 원의 이자는 한 해 약 3,750만 원 늘어난 셈입니다.",
+     "also": "한국은행이 어제 발표한 10월 은행 기업대출 평균 금리는 연 4.55%입니다.",
+     "fact_ids": [
+      "F-A1",
+      "F-A3",
+      "F-L1",
+      "F-F1"
+     ],
+     "conversion_ids": [
+      "CV-A2"
+     ],
+     "classification_note": "중립과 같은 결정. 인상 폭 합계는 7월·8월(S-L)과 11월(S-A)의 인상 폭을 더한 값이라 시작 값 확인이 필요 없다 (R-MON-05)."
+    }
+   ],
+   "group": "dA",
+   "tone": {
+    "intent": "negative",
+    "applied": "negative",
+    "market": {
+     "warm": 0,
+     "cool": 1,
+     "share": 0.0,
+     "label": "cool"
+    },
+    "gap": 0,
+    "pool_signal_ids": [
+     "SG-rate"
+    ],
+    "context_signal_ids": [
+     "SG-loan"
+    ],
+    "must_carry": [
+     "bok-rate-2026-11"
+    ],
+    "counter_signal_ids": [],
+    "limited_by": null,
+    "warning": null,
+    "levers": [
+     {
+      "element": "subject",
+      "lever": "select",
+      "note": "같은 결정에서 '올해 세 번째'를 주어 자리에 세움. 평가어는 넣지 않음"
+     },
+     {
+      "element": "meaning",
+      "lever": "baseline",
+      "note": "이번 인상 폭 대신 올해 세 차례 인상 폭의 합(0.75%포인트)으로 환산"
+     },
+     {
+      "element": "also",
+      "lever": "none",
+      "note": "중립과 같은 값"
+     }
+    ]
+   }
+  },
+  {
+   "edition": "daily",
+   "label": "12월 2일",
+   "issue_date": "2026-12-02",
+   "window": {
+    "from": "2026-12-02",
+    "to": "2026-12-02"
+   },
+   "is_ad": false,
+   "subject_prefix": "[빌딩 소식 12월 2일]",
+   "read_minutes": 1,
+   "lead_lines": [],
+   "id": "g-dB-neu",
+   "group": "dB",
+   "subject_body": "10월 건물 거래가 1.1% 줄었습니다",
+   "tone": {
+    "intent": "neutral",
+    "applied": "neutral",
+    "market": {
+     "warm": 1,
+     "cool": 2,
+     "share": 0.33,
+     "label": "mixed"
+    },
+    "gap": 0,
+    "pool_signal_ids": [
+     "SG-deals-oct",
+     "SG-b100-oct",
+     "SG-b300-oct"
+    ],
+    "context_signal_ids": [
+     "SG-b100-q3",
+     "SG-deals-q3"
+    ],
+    "must_carry": [],
+    "counter_signal_ids": [],
+    "limited_by": null,
+    "warning": null,
+    "levers": [
+     {
+      "element": "subject",
+      "lever": "none",
+      "note": "통계의 대표값(전체 거래 변화)을 제목으로 씀"
+     },
+     {
+      "element": "what",
+      "lever": "none",
+      "note": "늘어난 구간과 줄어든 구간을 한 문장에 나란히 둠"
+     }
+    ]
+   },
+   "items": [
+    {
+     "item_key": "deals-2026-10",
+     "slot": "main",
+     "category": "price_deal",
+     "region": [
+      "nationwide"
+     ],
+     "asset_type": [
+      "any"
+     ],
+     "price_band": [
+      "b100_300",
+      "b300_500"
+     ],
+     "info_nature": "fact",
+     "relevance": "direct",
+     "id": "dB-neu-1",
+     "source_ids": [
+      "S-G",
+      "S-B"
+     ],
+     "conversion_ids": [],
+     "title": "10월 거래 890건, 가격대별 흐름은 엇갈려",
+     "what": "10월 전국 상업·업무용 건물 거래는 890건으로 전달보다 1.1% 줄었습니다. 300억 원 이상은 36.4% 늘었고, 100억~300억 원은 23.5% 줄었습니다.",
+     "meaning": "100억~300억 원 구간의 10월 거래는 26건뿐입니다. 건수가 적어 한 달 수치는 크게 출렁입니다.",
+     "also": "부동산플래닛 집계로 이 구간은 3분기에 전 분기보다 25.6% 늘었습니다.",
+     "fact_ids": [
+      "F-G1",
+      "F-G2",
+      "F-G5",
+      "F-G4",
+      "F-G3",
+      "F-B4"
+     ],
+     "classification_note": "주어가 거래량이므로 시세·거래. 전체 수치를 제목과 첫 문장에 둠."
+    }
+   ]
+  },
+  {
+   "edition": "daily",
+   "label": "12월 2일",
+   "issue_date": "2026-12-02",
+   "window": {
+    "from": "2026-12-02",
+    "to": "2026-12-02"
+   },
+   "is_ad": false,
+   "subject_prefix": "[빌딩 소식 12월 2일]",
+   "read_minutes": 1,
+   "lead_lines": [],
+   "id": "g-dB-pos",
+   "group": "dB",
+   "subject_body": "300억 원 이상 거래가 늘었습니다",
+   "tone": {
+    "intent": "positive",
+    "applied": "positive",
+    "market": {
+     "warm": 1,
+     "cool": 2,
+     "share": 0.33,
+     "label": "mixed"
+    },
+    "gap": 1,
+    "pool_signal_ids": [
+     "SG-deals-oct",
+     "SG-b100-oct",
+     "SG-b300-oct"
+    ],
+    "context_signal_ids": [
+     "SG-b100-q3",
+     "SG-deals-q3"
+    ],
+    "must_carry": [],
+    "counter_signal_ids": [
+     "SG-deals-oct",
+     "SG-b100-oct"
+    ],
+    "limited_by": null,
+    "warning": null,
+    "levers": [
+     {
+      "element": "subject",
+      "lever": "select",
+      "note": "늘어난 구간(300억 원 이상)을 제목으로 고름. 수치는 본문에 둠"
+     },
+     {
+      "element": "title",
+      "lever": "place",
+      "note": "늘어난 수치를 앞에, 전체 수치를 뒤에 둠"
+     },
+     {
+      "element": "what",
+      "lever": "place",
+      "note": "첫 문장에 늘어난 구간, 둘째 문장에 대표값(전체 감소)"
+     },
+     {
+      "element": "meaning",
+      "lever": "implication",
+      "note": "거래 사례가 늘었다는 실용적 뜻을 먼저 쓰고, 줄어든 구간을 이어 씀"
+     },
+     {
+      "element": "also",
+      "lever": "select",
+      "note": "같은 분류의 따뜻한 값(3분기 100억~300억 원 증가)을 고름"
+     }
+    ]
+   },
+   "items": [
+    {
+     "item_key": "deals-2026-10",
+     "slot": "main",
+     "category": "price_deal",
+     "region": [
+      "nationwide"
+     ],
+     "asset_type": [
+      "any"
+     ],
+     "price_band": [
+      "b100_300",
+      "b300_500"
+     ],
+     "info_nature": "fact",
+     "relevance": "direct",
+     "id": "dB-pos-1",
+     "source_ids": [
+      "S-G",
+      "S-B"
+     ],
+     "conversion_ids": [],
+     "title": "300억 원 이상 36.4% 늘고 전체는 1.1% 줄어",
+     "what": "300억 원 이상 건물 거래는 10월에 15건, 전달보다 36.4% 늘었습니다. 상업·업무용 건물 전체 거래는 890건으로 1.1% 줄었습니다.",
+     "meaning": "300억 원 이상을 보시는 분께는 비교할 거래 사례가 늘었습니다. 100억~300억 원은 26건으로 23.5% 줄어 가격대마다 흐름이 다릅니다.",
+     "also": "부동산플래닛 집계로 100억~300억 원은 3분기에 전 분기보다 25.6% 늘었습니다.",
+     "fact_ids": [
+      "F-G5",
+      "F-G6",
+      "F-G1",
+      "F-G2",
+      "F-G3",
+      "F-G4",
+      "F-B4"
+     ],
+     "classification_note": "긍정 톤. 늘어난 구간을 앞에 두되 전체 수치와 줄어든 구간을 같은 항목에 실음."
+    }
+   ]
+  },
+  {
+   "edition": "daily",
+   "label": "12월 2일",
+   "issue_date": "2026-12-02",
+   "window": {
+    "from": "2026-12-02",
+    "to": "2026-12-02"
+   },
+   "is_ad": false,
+   "subject_prefix": "[빌딩 소식 12월 2일]",
+   "read_minutes": 1,
+   "lead_lines": [],
+   "id": "g-dB-neg",
+   "group": "dB",
+   "subject_body": "100억~300억 원대 거래가 줄었습니다",
+   "tone": {
+    "intent": "negative",
+    "applied": "negative",
+    "market": {
+     "warm": 1,
+     "cool": 2,
+     "share": 0.33,
+     "label": "mixed"
+    },
+    "gap": 1,
+    "pool_signal_ids": [
+     "SG-deals-oct",
+     "SG-b100-oct",
+     "SG-b300-oct"
+    ],
+    "context_signal_ids": [
+     "SG-b100-q3",
+     "SG-deals-q3"
+    ],
+    "must_carry": [],
+    "counter_signal_ids": [
+     "SG-b300-oct"
+    ],
+    "limited_by": null,
+    "warning": null,
+    "levers": [
+     {
+      "element": "subject",
+      "lever": "select",
+      "note": "줄어든 구간(100억~300억 원)을 제목으로 고름"
+     },
+     {
+      "element": "title",
+      "lever": "place",
+      "note": "줄어든 수치 둘을 나란히 둠"
+     },
+     {
+      "element": "what",
+      "lever": "place",
+      "note": "첫 문장에 줄어든 구간, 둘째 문장에 대표값(전체 감소)"
+     },
+     {
+      "element": "meaning",
+      "lever": "implication",
+      "note": "거래 사례가 줄었다는 뜻을 먼저 쓰고, 늘어난 구간을 이어 씀"
+     },
+     {
+      "element": "also",
+      "lever": "select",
+      "note": "같은 분류의 차가운 값(3분기 전체 감소)을 고름"
+     }
+    ]
+   },
+   "items": [
+    {
+     "item_key": "deals-2026-10",
+     "slot": "main",
+     "category": "price_deal",
+     "region": [
+      "nationwide"
+     ],
+     "asset_type": [
+      "any"
+     ],
+     "price_band": [
+      "b100_300",
+      "b300_500"
+     ],
+     "info_nature": "fact",
+     "relevance": "direct",
+     "id": "dB-neg-1",
+     "source_ids": [
+      "S-G",
+      "S-B"
+     ],
+     "conversion_ids": [],
+     "title": "100억~300억 원 23.5% 줄어, 전체도 감소",
+     "what": "100억~300억 원 건물 거래는 10월에 26건, 전달보다 23.5% 줄었습니다. 상업·업무용 건물 전체 거래도 890건으로 1.1% 줄었습니다.",
+     "meaning": "이 구간을 보시는 분께는 비교할 거래 사례가 줄었습니다. 300억 원 이상은 15건으로 36.4% 늘어 가격대마다 흐름이 다릅니다.",
+     "also": "부동산플래닛 집계로 3분기 전체 거래는 전 분기보다 13.5% 줄었습니다.",
+     "fact_ids": [
+      "F-G3",
+      "F-G4",
+      "F-G1",
+      "F-G2",
+      "F-G5",
+      "F-G6",
+      "F-B2"
+     ],
+     "classification_note": "부정 톤. 줄어든 구간을 앞에 두되 늘어난 구간을 같은 항목에 실음."
+    }
+   ]
+  },
+  {
+   "id": "g-w-neu",
+   "edition": "weekly",
+   "label": "12월 1주",
+   "issue_date": "2026-12-03",
+   "window": {
+    "from": "2026-11-26",
+    "to": "2026-12-02"
+   },
+   "is_ad": false,
+   "subject_prefix": "[빌딩 소식 12월 1주]",
+   "subject_body": "기준금리가 연 3.25%로 올랐습니다",
+   "read_minutes": 2,
+   "verdict": "기준금리가 올랐고, 10월 건물 거래는 가격대별로 엇갈렸습니다.",
+   "lead_lines": [
+    "기준금리가 연 3.25%로 올라 이자 부담이 커집니다.",
+    "10월 건물 거래는 890건으로 전달보다 조금 줄었습니다."
+   ],
+   "items": [
+    {
+     "id": "w-1",
+     "item_key": "bok-rate-2026-11",
+     "slot": "main",
+     "category": "rate_loan",
+     "region": [
+      "nationwide"
+     ],
+     "asset_type": [
+      "any"
+     ],
+     "price_band": [
+      "any"
+     ],
+     "info_nature": "fact",
+     "relevance": "direct",
+     "source_ids": [
+      "S-A"
+     ],
+     "title": "기준금리 연 3.25%로 인상, 올해 세 번째",
+     "what": "한국은행이 11월 26일 기준금리를 연 3.25%로 올렸습니다. 인상 폭은 0.25%포인트이고, 올해 들어 세 번째 인상입니다.",
+     "meaning": "대출금리도 같은 폭으로 오른다고 가정해 보겠습니다. 50억 원을 빌리면 이자가 한 해 약 1,250만 원 늘어납니다.",
+     "check": "실제 대출금리는 은행과 조건에 따라 다릅니다. 거래 은행에 지금 금리와 한도를 물어보십시오.",
+     "fact_ids": [
+      "F-A1",
+      "F-A2",
+      "F-A3"
+     ],
+     "conversion_ids": [
+      "CV-A1"
+     ],
+     "classification_note": "R-CLS-01. 일간(11월 26일)에서 올려 씀. '오늘'을 날짜로 바꿈(R-CAD-09)."
+    },
+    {
+     "id": "w-2",
+     "item_key": "deals-2026-10",
+     "slot": "main",
+     "category": "price_deal",
+     "region": [
+      "nationwide"
+     ],
+     "asset_type": [
+      "any"
+     ],
+     "price_band": [
+      "b100_300",
+      "b300_500"
+     ],
+     "info_nature": "fact",
+     "relevance": "direct",
+     "source_ids": [
+      "S-G",
+      "S-B"
+     ],
+     "title": "10월 거래 890건, 가격대별 흐름은 엇갈려",
+     "what": "10월 전국 상업·업무용 건물 거래는 890건으로 전달보다 1.1% 줄었습니다. 300억 원 이상은 36.4% 늘었고, 100억~300억 원은 23.5% 줄었습니다.",
+     "meaning": "3분기에 전 분기보다 25.6% 늘었던 100억~300억 원 구간이 10월에는 줄었습니다. 이 구간의 10월 거래는 26건뿐이라 한 달 수치는 크게 출렁입니다.",
+     "check": "한 달 수치보다 석 달 이상의 흐름과, 보고 계신 지역의 실제 거래 사례를 확인하십시오.",
+     "fact_ids": [
+      "F-G1",
+      "F-G2",
+      "F-G3",
+      "F-G4",
+      "F-G5",
+      "F-B4"
+     ],
+     "conversion_ids": [],
+     "classification_note": "주어가 거래량이므로 시세·거래. 300억 원 이상 구간에는 500억 초과가 섞여 있음. 거래금액과 최고가 거래액은 매체마다 달라 싣지 않음(R-SRC-05)."
+    },
+    {
+     "id": "w-3",
+     "item_key": "tax-bill-2026",
+     "slot": "brief",
+     "category": "tax_succession",
+     "region": [
+      "nationwide"
+     ],
+     "asset_type": [
+      "any"
+     ],
+     "price_band": [
+      "any"
+     ],
+     "info_nature": "rule_change",
+     "legal_stage": "committee",
+     "relevance": "indirect",
+     "source_ids": [
+      "S-E"
+     ],
+     "title": "국회 상임위, 세법 개정안 의결",
+     "what": "국회 재정경제기획위원회가 11월 30일 세법 개정안 15건을 의결했습니다. 부동산 쪽은 주택 세금이 중심이며, 본회의 통과 여부는 확인이 필요합니다.",
+     "fact_ids": [
+      "F-E1"
+     ],
+     "conversion_ids": [],
+     "classification_note": "세금 제도 변경. 상업용 건물 조항은 기사에서 확인되지 않아 indirect. 단계는 기사 시점의 상임위 의결."
+    }
+   ],
+   "calendar": [
+    {
+     "date_label": "12월 8~9일(현지 시각)",
+     "title": "미국 연준 금리 결정 회의",
+     "certainty": "confirmed",
+     "source_id": "S-I"
+    }
+   ],
+   "group": "w",
+   "tone": {
+    "intent": "neutral",
+    "applied": "neutral",
+    "market": {
+     "warm": 1,
+     "cool": 3,
+     "share": 0.25,
+     "label": "mixed"
+    },
+    "gap": 0,
+    "pool_signal_ids": [
+     "SG-rate",
+     "SG-deals-oct",
+     "SG-b100-oct",
+     "SG-b300-oct",
+     "SG-tax"
+    ],
+    "context_signal_ids": [
+     "SG-b100-q3"
+    ],
+    "must_carry": [
+     "bok-rate-2026-11"
+    ],
+    "counter_signal_ids": [],
+    "limited_by": null,
+    "warning": null,
+    "levers": [
+     {
+      "element": "subject",
+      "lever": "none",
+      "note": "필수 소식(기준금리 결정)을 제목으로 씀"
+     },
+     {
+      "element": "verdict",
+      "lever": "none",
+      "note": "필수 소식과 둘째 소식을 한 문장에 나란히 둠"
+     },
+     {
+      "element": "items",
+      "lever": "none",
+      "note": "거래 항목에서 늘어난 구간과 줄어든 구간을 한 문장에 나란히 둠"
+     }
+    ]
+   }
+  },
+  {
+   "id": "g-w-pos",
+   "edition": "weekly",
+   "label": "12월 1주",
+   "issue_date": "2026-12-03",
+   "window": {
+    "from": "2026-11-26",
+    "to": "2026-12-02"
+   },
+   "is_ad": false,
+   "subject_prefix": "[빌딩 소식 12월 1주]",
+   "subject_body": "300억 원 이상 거래가 늘었습니다",
+   "read_minutes": 2,
+   "verdict": "300억 원 이상 거래가 늘었고, 기준금리는 연 3.25%로 올랐습니다.",
+   "lead_lines": [
+    "10월 300억 원 이상 건물 거래가 36.4% 늘었습니다.",
+    "기준금리가 연 3.25%로 올라 이자 부담이 커집니다."
+   ],
+   "items": [
+    {
+     "id": "wp-1",
+     "item_key": "deals-2026-10",
+     "slot": "main",
+     "category": "price_deal",
+     "region": [
+      "nationwide"
+     ],
+     "asset_type": [
+      "any"
+     ],
+     "price_band": [
+      "b100_300",
+      "b300_500"
+     ],
+     "info_nature": "fact",
+     "relevance": "direct",
+     "source_ids": [
+      "S-G",
+      "S-B"
+     ],
+     "title": "300억 원 이상 36.4% 늘고 전체는 1.1% 줄어",
+     "what": "300억 원 이상 건물 거래는 10월에 15건, 전달보다 36.4% 늘었습니다. 상업·업무용 건물 전체 거래는 890건으로 1.1% 줄었습니다.",
+     "meaning": "300억 원 이상을 보시는 분께는 비교할 거래 사례가 늘었습니다. 100억~300억 원은 26건으로 23.5% 줄어 가격대마다 흐름이 다릅니다.",
+     "check": "보고 계신 가격대의 최근 거래 사례를 중개인에게 받아 보십시오.",
+     "fact_ids": [
+      "F-G5",
+      "F-G6",
+      "F-G1",
+      "F-G2",
+      "F-G3",
+      "F-G4"
+     ],
+     "conversion_ids": [],
+     "classification_note": "긍정 톤. 일간(12월 2일)의 긍정 판에서 올려 씀."
+    },
+    {
+     "id": "wp-2",
+     "item_key": "bok-rate-2026-11",
+     "slot": "main",
+     "category": "rate_loan",
+     "region": [
+      "nationwide"
+     ],
+     "asset_type": [
+      "any"
+     ],
+     "price_band": [
+      "any"
+     ],
+     "info_nature": "fact",
+     "relevance": "direct",
+     "source_ids": [
+      "S-A"
+     ],
+     "title": "기준금리 연 3.25%로 인상, 올해 세 번째",
+     "what": "한국은행이 11월 26일 기준금리를 연 3.25%로 올렸습니다. 인상 폭은 0.25%포인트이고, 올해 들어 세 번째 인상입니다.",
+     "meaning": "대출금리도 같은 폭으로 오른다고 가정해 보겠습니다. 50억 원을 빌리면 이자가 한 해 약 1,250만 원 늘어납니다.",
+     "check": "실제 대출금리는 은행과 조건에 따라 다릅니다. 거래 은행에 지금 금리와 한도를 물어보십시오.",
+     "fact_ids": [
+      "F-A1",
+      "F-A2",
+      "F-A3"
+     ],
+     "conversion_ids": [
+      "CV-A1"
+     ],
+     "classification_note": "R-CLS-01. 일간(11월 26일)에서 올려 씀. '오늘'을 날짜로 바꿈(R-CAD-09)."
+    },
+    {
+     "id": "wp-3",
+     "item_key": "tax-bill-2026",
+     "slot": "brief",
+     "category": "tax_succession",
+     "region": [
+      "nationwide"
+     ],
+     "asset_type": [
+      "any"
+     ],
+     "price_band": [
+      "any"
+     ],
+     "info_nature": "rule_change",
+     "legal_stage": "committee",
+     "relevance": "indirect",
+     "source_ids": [
+      "S-E"
+     ],
+     "title": "국회 상임위, 세법 개정안 의결",
+     "what": "국회 재정경제기획위원회가 11월 30일 세법 개정안 15건을 의결했습니다. 부동산 쪽은 주택 세금이 중심이며, 본회의 통과 여부는 확인이 필요합니다.",
+     "fact_ids": [
+      "F-E1"
+     ],
+     "conversion_ids": [],
+     "classification_note": "세금 제도 변경. 상업용 건물 조항은 기사에서 확인되지 않아 indirect. 단계는 기사 시점의 상임위 의결."
+    }
+   ],
+   "calendar": [
+    {
+     "date_label": "12월 8~9일(현지 시각)",
+     "title": "미국 연준 금리 결정 회의",
+     "certainty": "confirmed",
+     "source_id": "S-I"
+    }
+   ],
+   "group": "w",
+   "tone": {
+    "intent": "positive",
+    "applied": "positive",
+    "market": {
+     "warm": 1,
+     "cool": 3,
+     "share": 0.25,
+     "label": "mixed"
+    },
+    "gap": 1,
+    "pool_signal_ids": [
+     "SG-rate",
+     "SG-deals-oct",
+     "SG-b100-oct",
+     "SG-b300-oct",
+     "SG-tax"
+    ],
+    "context_signal_ids": [
+     "SG-b100-q3"
+    ],
+    "must_carry": [
+     "bok-rate-2026-11"
+    ],
+    "counter_signal_ids": [
+     "SG-rate",
+     "SG-deals-oct",
+     "SG-b100-oct"
+    ],
+    "limited_by": null,
+    "warning": null,
+    "levers": [
+     {
+      "element": "subject",
+      "lever": "select",
+      "note": "기간 안에 발표된 따뜻한 신호(300억 원 이상 증가)를 제목으로 고름"
+     },
+     {
+      "element": "verdict",
+      "lever": "place",
+      "note": "따뜻한 신호를 앞 절에, 필수 소식(금리 인상)을 뒤 절에 둠. 필수 소식은 빼지 못함 (R-TON-07)"
+     },
+     {
+      "element": "order",
+      "lever": "place",
+      "note": "거래 항목을 1번, 금리 항목을 2번에 둠"
+     },
+     {
+      "element": "item 1",
+      "lever": "place",
+      "note": "늘어난 구간을 첫 문장에, 대표값(전체 감소)을 둘째 문장에 둠"
+     },
+     {
+      "element": "item 1 meaning",
+      "lever": "implication",
+      "note": "거래 사례가 늘었다는 뜻을 먼저 쓰고 줄어든 구간을 이어 씀"
+     },
+     {
+      "element": "item 1 check",
+      "lever": "action",
+      "note": "사례를 받아 보는 행동을 권함. 매수 권유가 아님"
+     },
+     {
+      "element": "item 2",
+      "lever": "none",
+      "note": "필수 소식은 중립과 글자까지 같음. 환산을 빼지 않음"
+     }
+    ]
+   }
+  },
+  {
+   "id": "g-w-neg",
+   "edition": "weekly",
+   "label": "12월 1주",
+   "issue_date": "2026-12-03",
+   "window": {
+    "from": "2026-11-26",
+    "to": "2026-12-02"
+   },
+   "is_ad": false,
+   "subject_prefix": "[빌딩 소식 12월 1주]",
+   "subject_body": "금리는 오르고 거래는 줄었습니다",
+   "read_minutes": 2,
+   "verdict": "기준금리가 올해 세 번째 올랐고, 10월 건물 거래도 줄었습니다.",
+   "lead_lines": [
+    "기준금리가 올해 세 번째로 올라 연 3.25%가 됐습니다.",
+    "10월 100억~300억 원 건물 거래가 23.5% 줄었습니다."
+   ],
+   "items": [
+    {
+     "id": "wn-1",
+     "item_key": "bok-rate-2026-11",
+     "slot": "main",
+     "category": "rate_loan",
+     "region": [
+      "nationwide"
+     ],
+     "asset_type": [
+      "any"
+     ],
+     "price_band": [
+      "any"
+     ],
+     "info_nature": "fact",
+     "relevance": "direct",
+     "source_ids": [
+      "S-A",
+      "S-L"
+     ],
+     "title": "기준금리 올해 0.75%포인트 올라 연 3.25%",
+     "what": "한국은행이 11월 26일 기준금리를 연 3.25%로 올렸습니다. 7월, 8월에 이어 올해 세 번째 인상입니다.",
+     "meaning": "올해 세 차례 인상 폭을 더하면 0.75%포인트입니다. 대출금리가 그만큼 올랐다면 50억 원의 이자는 한 해 약 3,750만 원 늘어난 셈입니다.",
+     "check": "대출을 쓰실 계획이면 거래 은행에서 지금 금리로 이자를 다시 계산해 보십시오.",
+     "fact_ids": [
+      "F-A1",
+      "F-A3",
+      "F-L1"
+     ],
+     "conversion_ids": [
+      "CV-A2"
+     ],
+     "classification_note": "부정 톤. 필수 소식의 결정 내용은 그대로 두고 인상 폭 합계와 그 환산을 더함."
+    },
+    {
+     "id": "wn-2",
+     "item_key": "deals-2026-10",
+     "slot": "main",
+     "category": "price_deal",
+     "region": [
+      "nationwide"
+     ],
+     "asset_type": [
+      "any"
+     ],
+     "price_band": [
+      "b100_300",
+      "b300_500"
+     ],
+     "info_nature": "fact",
+     "relevance": "direct",
+     "source_ids": [
+      "S-G",
+      "S-B"
+     ],
+     "title": "100억~300억 원 23.5% 줄어, 전체도 감소",
+     "what": "100억~300억 원 건물 거래는 10월에 26건, 전달보다 23.5% 줄었습니다. 상업·업무용 건물 전체 거래도 890건으로 1.1% 줄었습니다.",
+     "meaning": "3분기에 25.6% 늘었던 구간이 10월에는 줄었습니다. 300억 원 이상은 15건으로 36.4% 늘어 가격대마다 흐름이 다릅니다.",
+     "check": "한 달 수치보다 석 달 이상의 거래 사례를 중개인에게 받아 확인하십시오.",
+     "fact_ids": [
+      "F-G3",
+      "F-G4",
+      "F-G1",
+      "F-G2",
+      "F-B4",
+      "F-G5",
+      "F-G6"
+     ],
+     "conversion_ids": [],
+     "classification_note": "부정 톤. 일간(12월 2일)의 부정 판에서 올려 씀."
+    },
+    {
+     "id": "wn-3",
+     "item_key": "tax-bill-2026",
+     "slot": "brief",
+     "category": "tax_succession",
+     "region": [
+      "nationwide"
+     ],
+     "asset_type": [
+      "any"
+     ],
+     "price_band": [
+      "any"
+     ],
+     "info_nature": "rule_change",
+     "legal_stage": "committee",
+     "relevance": "indirect",
+     "source_ids": [
+      "S-E"
+     ],
+     "title": "국회 상임위, 세법 개정안 의결",
+     "what": "국회 재정경제기획위원회가 11월 30일 세법 개정안 15건을 의결했습니다. 부동산 쪽은 주택 세금이 중심이며, 본회의 통과 여부는 확인이 필요합니다.",
+     "fact_ids": [
+      "F-E1"
+     ],
+     "conversion_ids": [],
+     "classification_note": "세금 제도 변경. 상업용 건물 조항은 기사에서 확인되지 않아 indirect. 단계는 기사 시점의 상임위 의결."
+    }
+   ],
+   "calendar": [
+    {
+     "date_label": "12월 8~9일(현지 시각)",
+     "title": "미국 연준 금리 결정 회의",
+     "certainty": "confirmed",
+     "source_id": "S-I"
+    }
+   ],
+   "group": "w",
+   "tone": {
+    "intent": "negative",
+    "applied": "negative",
+    "market": {
+     "warm": 1,
+     "cool": 3,
+     "share": 0.25,
+     "label": "mixed"
+    },
+    "gap": 1,
+    "pool_signal_ids": [
+     "SG-rate",
+     "SG-deals-oct",
+     "SG-b100-oct",
+     "SG-b300-oct",
+     "SG-tax"
+    ],
+    "context_signal_ids": [
+     "SG-b100-q3"
+    ],
+    "must_carry": [
+     "bok-rate-2026-11"
+    ],
+    "counter_signal_ids": [
+     "SG-b300-oct",
+     "SG-b100-q3"
+    ],
+    "limited_by": null,
+    "warning": null,
+    "levers": [
+     {
+      "element": "subject",
+      "lever": "select",
+      "note": "차가운 신호 둘(금리 인상, 전체 거래 감소)을 한 제목에 묶음"
+     },
+     {
+      "element": "verdict",
+      "lever": "select",
+      "note": "'올해 세 번째'와 '거래도'로 이어짐을 드러냄"
+     },
+     {
+      "element": "item 1 meaning",
+      "lever": "baseline",
+      "note": "올해 세 차례 인상 폭의 합으로 환산"
+     },
+     {
+      "element": "item 2",
+      "lever": "place",
+      "note": "줄어든 구간을 첫 문장에, 늘어난 구간을 '매수자에게는'의 둘째 문장에 둠"
+     },
+     {
+      "element": "item 2 check",
+      "lever": "action",
+      "note": "한 달 수치로 판단하지 말고 석 달 사례를 확인하게 함"
+     }
+    ]
+   }
+  },
+  {
+   "id": "g-m-neu",
+   "edition": "monthly",
+   "label": "12월호",
+   "issue_date": "2026-12-04",
+   "window": {
+    "from": "2026-11-01",
+    "to": "2026-12-03"
+   },
+   "is_ad": false,
+   "subject_prefix": "[빌딩 소식 12월호]",
+   "subject_body": "금리는 오르고 거래는 줄었습니다",
+   "read_minutes": 4,
+   "verdict": "기준금리와 공사비는 올랐고, 거래는 줄어든 가운데 가격대별로 엇갈렸습니다.",
+   "trend": "기준금리는 7월, 8월에 이어 11월에도 올라 연 3.25%가 됐습니다. 거래는 3분기에 13.5% 줄었고 10월에도 1.1% 줄었습니다. 서울 상가 임대료는 3분기에 올랐지만 오른 곳은 일부 상권에 몰려 있습니다.",
+   "lead_lines": [
+    "기준금리가 올해 세 번째로 올라 연 3.25%가 됐습니다.",
+    "건물 거래는 3분기에 이어 10월에도 줄었습니다."
+   ],
+   "items": [
+    {
+     "id": "m-1",
+     "item_key": "bok-rate-2026-11",
+     "slot": "main",
+     "category": "rate_loan",
+     "region": [
+      "nationwide"
+     ],
+     "asset_type": [
+      "any"
+     ],
+     "price_band": [
+      "any"
+     ],
+     "info_nature": "fact",
+     "relevance": "direct",
+     "source_ids": [
+      "S-A",
+      "S-F"
+     ],
+     "title": "기준금리 연 3.25%, 올해 세 번째 인상",
+     "what": "한국은행이 11월 26일 기준금리를 연 3.25%로 올렸습니다. 7월, 8월에 이어 올해 세 번째 인상입니다. 인상 전인 10월의 은행 기업대출 평균 금리는 연 4.55%였습니다.",
+     "meaning": "대출금리도 같은 폭으로 오른다고 가정해 보겠습니다. 50억 원을 빌리면 이자가 한 해 약 1,250만 원 늘어납니다.",
+     "check": "실제 대출금리는 은행과 조건에 따라 다릅니다. 거래 은행에 지금 금리와 한도를 물어보십시오.",
+     "fact_ids": [
+      "F-A1",
+      "F-A3",
+      "F-F1"
+     ],
+     "conversion_ids": [
+      "CV-A1"
+     ],
+     "classification_note": "주간(12월 1주)에서 올려 씀. 월간은 올해 흐름과 대출금리 통계를 함께 놓음. 올해 누적 환산은 시작 값을 출처에서 확인하지 못해 쓰지 않음(R-MON-05)."
+    },
+    {
+     "id": "m-2",
+     "item_key": "deals-2026-10",
+     "slot": "main",
+     "category": "price_deal",
+     "region": [
+      "nationwide"
+     ],
+     "asset_type": [
+      "any"
+     ],
+     "price_band": [
+      "b100_300"
+     ],
+     "info_nature": "fact",
+     "relevance": "direct",
+     "source_ids": [
+      "S-G",
+      "S-B"
+     ],
+     "title": "거래 감소 이어져, 가격대별 흐름은 엇갈려",
+     "what": "전국 상업·업무용 건물 거래는 3분기에 전 분기보다 13.5% 줄었습니다. 10월 거래는 890건으로 전달보다 1.1% 줄었습니다.",
+     "meaning": "100억~300억 원 구간은 3분기에 25.6% 늘었다가 10월에는 23.5% 줄었습니다. 10월 이 구간 거래는 26건뿐이라 한 달 수치로 판단하기 어렵습니다.",
+     "check": "보고 계신 지역과 가격대의 최근 석 달 거래 사례를 확인하십시오.",
+     "fact_ids": [
+      "F-B2",
+      "F-G1",
+      "F-G2",
+      "F-B4",
+      "F-G4",
+      "F-G3"
+     ],
+     "conversion_ids": [],
+     "classification_note": "분기 통계(11월 3일 발표)와 월 통계(12월 2일 발표)를 한 항목으로 묶음(R-FMT-21, R-MON-06)."
+    },
+    {
+     "id": "m-3",
+     "item_key": "cost-2026-09",
+     "slot": "brief",
+     "category": "ops_valueup",
+     "region": [
+      "nationwide"
+     ],
+     "asset_type": [
+      "any"
+     ],
+     "price_band": [
+      "any"
+     ],
+     "info_nature": "fact",
+     "relevance": "indirect",
+     "source_ids": [
+      "S-D"
+     ],
+     "title": "공사비, 1년 전보다 5.9% 올라",
+     "what": "9월 건설공사비지수가 1년 전보다 5.9% 올랐습니다. 1년 전 10억 원이던 공사가 지금은 약 10억 5,900만 원인 셈입니다(단순 환산).",
+     "fact_ids": [
+      "F-D1"
+     ],
+     "conversion_ids": [
+      "CV-D1"
+     ],
+     "classification_note": "R-CLS-05. 건설 경기 기사지만 공사비지수가 리모델링·신축 비용에 닿아 indirect. 그 사실만 뽑음."
+    },
+    {
+     "id": "m-4",
+     "item_key": "tax-bill-2026",
+     "slot": "brief",
+     "category": "tax_succession",
+     "region": [
+      "nationwide"
+     ],
+     "asset_type": [
+      "any"
+     ],
+     "price_band": [
+      "any"
+     ],
+     "info_nature": "rule_change",
+     "legal_stage": "committee",
+     "relevance": "indirect",
+     "source_ids": [
+      "S-E"
+     ],
+     "title": "국회 상임위, 세법 개정안 의결",
+     "what": "국회 재정경제기획위원회가 11월 30일 세법 개정안 15건을 의결했습니다. 부동산 쪽은 주택 세금이 중심이며, 본회의 통과 여부는 확인이 필요합니다.",
+     "fact_ids": [
+      "F-E1"
+     ],
+     "conversion_ids": [],
+     "classification_note": "주간에서 올려 씀. 본회의 통과 여부를 확인하지 못해 단계를 그대로 둠. V-24 경고 대상."
+    },
+    {
+     "id": "m-5",
+     "item_key": "zoning-decree-2026",
+     "slot": "brief",
+     "category": "law_dispute",
+     "region": [
+      "nationwide"
+     ],
+     "asset_type": [
+      "any"
+     ],
+     "price_band": [
+      "any"
+     ],
+     "info_nature": "rule_change",
+     "legal_stage": "proposed",
+     "relevance": "direct",
+     "source_ids": [
+      "S-H"
+     ],
+     "title": "상업지역 주거 비율 개정안, 의견 접수 끝나",
+     "what": "상업지역 복합건물의 주택 비율 상한을 조례로 더 넓히게 하는 시행령 개정안입니다. 의견 접수는 11월 24일까지였고, 확정된 내용은 아닙니다.",
+     "fact_ids": [],
+     "conversion_ids": [],
+     "classification_note": "R-CLS-02. 전국 공통 제도이므로 법·규제. 입법예고 단계. 숫자 없이 방향만 전함."
+    }
+   ],
+   "dashboard": [
+    {
+     "category": "price_deal",
+     "status": "mixed",
+     "summary": "10월 거래 890건, 전달보다 1.1% 감소. 가격대별로 엇갈림",
+     "as_of": "10월분",
+     "released_at": "2026-12-02",
+     "fact_ids": [
+      "F-G1",
+      "F-G2"
+     ],
+     "source_ids": [
+      "S-G"
+     ],
+     "status_note": "전체는 줄었으나 300억 원 이상은 늘어 방향이 갈림."
+    },
+    {
+     "category": "rent_district",
+     "status": "mixed",
+     "summary": "서울 상가 임대료(지수 기준) 0.43% 상승, 전국 0.02% 하락",
+     "as_of": "3분기분",
+     "released_at": "2026-10-29",
+     "fact_ids": [
+      "F-C1",
+      "F-C2"
+     ],
+     "source_ids": [
+      "S-C"
+     ],
+     "status_note": "서울과 전국의 방향이 다름. 지난 호 이후 새 발표 없음(R-MON-02)."
+    },
+    {
+     "category": "rate_loan",
+     "status": "burden_up",
+     "summary": "기준금리 연 3.25%. 10월 은행 기업대출 평균 연 4.55%",
+     "as_of": "11월 26일 결정",
+     "released_at": "2026-11-26",
+     "fact_ids": [
+      "F-A1",
+      "F-F1"
+     ],
+     "source_ids": [
+      "S-A",
+      "S-F"
+     ],
+     "status_note": "금리 인상은 대출을 쓰는 매수자의 이자를 늘림."
+    },
+    {
+     "category": "tax_succession",
+     "status": "watch",
+     "summary": "세법 개정안 15건 상임위 의결. 본회의 통과 여부 확인 필요",
+     "as_of": "11월 30일",
+     "released_at": "2026-11-30",
+     "fact_ids": [
+      "F-E1"
+     ],
+     "source_ids": [
+      "S-E"
+     ],
+     "status_note": "확정 전 제도 변화. 상업용 건물 조항은 확인되지 않음."
+    },
+    {
+     "category": "law_dispute",
+     "status": "watch",
+     "summary": "상업지역 주거 비율 시행령 개정안, 의견 접수 종료",
+     "as_of": "11월 24일 접수 종료",
+     "released_at": "2026-10-14",
+     "fact_ids": [],
+     "source_ids": [
+      "S-H"
+     ],
+     "status_note": "입법예고 단계라 확정 전."
+    },
+    {
+     "category": "location_dev",
+     "status": "no_news",
+     "summary": "이번 호에 실은 소식 없음",
+     "fact_ids": [],
+     "source_ids": [],
+     "status_note": "시안에서는 이 분류를 수집하지 않음."
+    },
+    {
+     "category": "ops_valueup",
+     "status": "burden_up",
+     "summary": "건설공사비지수 1년 전보다 5.9% 상승",
+     "as_of": "9월분",
+     "released_at": "2026-11-10",
+     "fact_ids": [
+      "F-D1"
+     ],
+     "source_ids": [
+      "S-D"
+     ],
+     "status_note": "공사비 상승은 리모델링·신축 비용을 늘림."
+    }
+   ],
+   "calendar": [
+    {
+     "date_label": "12월 8~9일(현지 시각)",
+     "title": "미국 연준 금리 결정 회의",
+     "certainty": "confirmed",
+     "source_id": "S-I"
+    },
+    {
+     "date_label": "1월 초",
+     "title": "11월 건물 거래 통계 발표 예상 (부동산플래닛)",
+     "certainty": "expected"
+    },
+    {
+     "date_label": "1월 말",
+     "title": "4분기 상가 임대 조사 발표 예상 (한국부동산원)",
+     "certainty": "expected"
+    }
+   ],
+   "charts": [
+    {
+     "id": "chart-rate-2026-12",
+     "slot": "rate",
+     "category": "rate_loan",
+     "form": "line",
+     "title": "은행 기업대출 금리가 석 달 연속 올랐습니다",
+     "how_to_read": "파란 선은 은행 기업대출 평균 금리, 회색 계단선은 한국은행 기준금리입니다.",
+     "caveat": "기업대출 금리는 10월분까지 발표됐습니다. 은행 전체의 평균이라 실제 대출금리와 다릅니다.",
+     "credit": "한국은행",
+     "image": "charts/chart-rate-2026-12.png",
+     "alt": "2026년 6월부터 11월까지의 금리 선 그래프. 은행 기업대출 평균 금리는 6월 4.27%, 7월 4.20%, 8월 4.30%, 9월 4.49%, 10월 4.55%이고, 한국은행 기준금리는 2.50%에서 3.25%로 올랐다.",
+     "vintage": "2026-12-05",
+     "series": [
+      {
+       "key": "corp_loan",
+       "label": "은행 기업대출 평균",
+       "unit": "%",
+       "role": "subject",
+       "source_ids": [
+        "S-J",
+        "S-K",
+        "S-F"
+       ],
+       "points": [
+        {
+         "period": "2026-06",
+         "value": 4.27
+        },
+        {
+         "period": "2026-07",
+         "value": 4.2
+        },
+        {
+         "period": "2026-08",
+         "value": 4.3
+        },
+        {
+         "period": "2026-09",
+         "value": 4.49
+        },
+        {
+         "period": "2026-10",
+         "value": 4.55
+        },
+        {
+         "period": "2026-11",
+         "value": null
+        }
+       ],
+       "note": "신규 취급 기준. 6월과 8월 값은 다음 달 보도에 실린 전월 대비 변화에서 계산."
+      },
+      {
+       "key": "base_rate",
+       "label": "한국은행 기준금리",
+       "unit": "%",
+       "role": "context",
+       "source_ids": [
+        "S-L",
+        "S-A"
+       ],
+       "points": [
+        {
+         "period": "2026-06",
+         "value": 2.5
+        },
+        {
+         "period": "2026-07",
+         "value": 2.75
+        },
+        {
+         "period": "2026-08",
+         "value": 3.0
+        },
+        {
+         "period": "2026-09",
+         "value": 3.0
+        },
+        {
+         "period": "2026-10",
+         "value": 3.0
+        },
+        {
+         "period": "2026-11",
+         "value": 3.25
+        }
+       ],
+       "note": "월말 값. 7월 16일, 8월 27일, 11월 26일에 0.25%포인트씩 인상."
+      }
+     ],
+     "fact_links": [
+      {
+       "fact_id": "F-A1",
+       "series_key": "base_rate",
+       "period": "2026-11"
+      },
+      {
+       "fact_id": "F-F1",
+       "series_key": "corp_loan",
+       "period": "2026-10"
+      }
+     ]
+    },
+    {
+     "id": "chart-deals-2026-12",
+     "slot": "deals",
+     "category": "price_deal",
+     "form": "column",
+     "title": "50억 원 이상 건물 거래는 10월에 83건이었습니다",
+     "how_to_read": "막대 하나는 한 달 동안 전국에서 거래된 50억 원 이상 상업·업무용 건물의 수입니다.",
+     "caveat": "최근 달은 신고가 덜 끝나 나중에 늘어날 수 있습니다. 300억 원 이상에는 500억 원을 넘는 거래도 들어 있습니다.",
+     "credit": "부동산플래닛 (국토교통부 실거래가 자료 분석)",
+     "image": "charts/chart-deals-2026-12.png",
+     "alt": "2026년 4월부터 10월까지 전국의 50억 원 이상 상업·업무용 건물 거래 건수 막대그래프. 4월 116건, 5월 90건, 6월 101건, 7월 104건, 8월 83건, 9월 91건, 10월 83건.",
+     "vintage": "2026-12-05",
+     "series": [
+      {
+       "key": "deals_50plus",
+       "label": "50억 원 이상 합계",
+       "unit": "건",
+       "role": "subject",
+       "source_ids": [
+        "S-M",
+        "S-N",
+        "S-O",
+        "S-P",
+        "S-G"
+       ],
+       "points": [
+        {
+         "period": "2026-04",
+         "value": 116
+        },
+        {
+         "period": "2026-05",
+         "value": 90
+        },
+        {
+         "period": "2026-06",
+         "value": 101
+        },
+        {
+         "period": "2026-07",
+         "value": 104
+        },
+        {
+         "period": "2026-08",
+         "value": 83
+        },
+        {
+         "period": "2026-09",
+         "value": 91
+        },
+        {
+         "period": "2026-10",
+         "value": 83
+        }
+       ],
+       "note": "아래 세 구간의 합. 집계 시점이 달마다 다름."
+      },
+      {
+       "key": "b50_100",
+       "label": "50억~100억",
+       "unit": "건",
+       "role": "table_only",
+       "source_ids": [
+        "S-M",
+        "S-N",
+        "S-O",
+        "S-P",
+        "S-G"
+       ],
+       "points": [
+        {
+         "period": "2026-04",
+         "value": 73
+        },
+        {
+         "period": "2026-05",
+         "value": 51
+        },
+        {
+         "period": "2026-06",
+         "value": 56
+        },
+        {
+         "period": "2026-07",
+         "value": 48
+        },
+        {
+         "period": "2026-08",
+         "value": 50
+        },
+        {
+         "period": "2026-09",
+         "value": 46
+        },
+        {
+         "period": "2026-10",
+         "value": 42
+        }
+       ]
+      },
+      {
+       "key": "b100_300",
+       "label": "100억~300억",
+       "unit": "건",
+       "role": "table_only",
+       "source_ids": [
+        "S-M",
+        "S-N",
+        "S-O",
+        "S-P",
+        "S-G"
+       ],
+       "points": [
+        {
+         "period": "2026-04",
+         "value": 27
+        },
+        {
+         "period": "2026-05",
+         "value": 33
+        },
+        {
+         "period": "2026-06",
+         "value": 25
+        },
+        {
+         "period": "2026-07",
+         "value": 44
+        },
+        {
+         "period": "2026-08",
+         "value": 22
+        },
+        {
+         "period": "2026-09",
+         "value": 34
+        },
+        {
+         "period": "2026-10",
+         "value": 26
+        }
+       ]
+      },
+      {
+       "key": "b300_plus",
+       "label": "300억 이상",
+       "unit": "건",
+       "role": "table_only",
+       "source_ids": [
+        "S-M",
+        "S-N",
+        "S-O",
+        "S-P",
+        "S-G"
+       ],
+       "points": [
+        {
+         "period": "2026-04",
+         "value": 16
+        },
+        {
+         "period": "2026-05",
+         "value": 6
+        },
+        {
+         "period": "2026-06",
+         "value": 20
+        },
+        {
+         "period": "2026-07",
+         "value": 12
+        },
+        {
+         "period": "2026-08",
+         "value": 11
+        },
+        {
+         "period": "2026-09",
+         "value": 11
+        },
+        {
+         "period": "2026-10",
+         "value": 15
+        }
+       ]
+      }
+     ],
+     "fact_links": [
+      {
+       "fact_id": "F-G3",
+       "series_key": "b100_300",
+       "period": "2026-10"
+      }
+     ]
+    }
+   ],
+   "group": "m",
+   "tone": {
+    "intent": "neutral",
+    "applied": "neutral",
+    "market": {
+     "warm": 2,
+     "cool": 6,
+     "share": 0.25,
+     "label": "mixed"
+    },
+    "gap": 0,
+    "pool_signal_ids": [
+     "SG-rate",
+     "SG-loan",
+     "SG-deals-q3",
+     "SG-b100-q3",
+     "SG-deals-oct",
+     "SG-b100-oct",
+     "SG-b300-oct",
+     "SG-cost",
+     "SG-tax",
+     "SG-zoning"
+    ],
+    "context_signal_ids": [
+     "SG-rent-seoul",
+     "SG-rent-nation",
+     "SG-rent-ttukseom"
+    ],
+    "must_carry": [
+     "bok-rate-2026-11"
+    ],
+    "counter_signal_ids": [],
+    "limited_by": null,
+    "warning": null,
+    "levers": [
+     {
+      "element": "subject",
+      "lever": "none",
+      "note": "필수 소식과 대표값(거래 감소)을 한 제목에 둠"
+     },
+     {
+      "element": "trend",
+      "lever": "none",
+      "note": "금리, 거래, 임대료를 발표 순서대로 씀"
+     },
+     {
+      "element": "charts",
+      "lever": "none",
+      "note": "제목 문장이 그림의 마지막 값을 그대로 말함"
+     }
+    ]
+   }
+  },
+  {
+   "id": "g-m-pos",
+   "edition": "monthly",
+   "label": "12월호",
+   "issue_date": "2026-12-04",
+   "window": {
+    "from": "2026-11-01",
+    "to": "2026-12-03"
+   },
+   "is_ad": false,
+   "subject_prefix": "[빌딩 소식 12월호]",
+   "subject_body": "300억 원 이상 거래가 늘었습니다",
+   "read_minutes": 4,
+   "verdict": "300억 원 이상 거래는 늘었고, 기준금리는 연 3.25%로 올랐습니다.",
+   "trend": "100억~300억 원 건물 거래는 3분기에 전 분기보다 25.6% 늘었습니다. 10월에는 300억 원 이상 거래가 36.4% 늘었습니다. 전체 거래는 10월에 1.1% 줄었고, 기준금리는 연 3.25%로 올랐습니다.",
+   "lead_lines": [
+    "10월 300억 원 이상 건물 거래가 36.4% 늘었습니다.",
+    "기준금리가 올해 세 번째로 올라 연 3.25%가 됐습니다."
+   ],
+   "items": [
+    {
+     "id": "mp-1",
+     "item_key": "deals-2026-10",
+     "slot": "main",
+     "category": "price_deal",
+     "region": [
+      "nationwide"
+     ],
+     "asset_type": [
+      "any"
+     ],
+     "price_band": [
+      "b100_300"
+     ],
+     "info_nature": "fact",
+     "relevance": "direct",
+     "source_ids": [
+      "S-G",
+      "S-B"
+     ],
+     "title": "300억 원 이상 거래 늘어, 전체는 감소",
+     "what": "300억 원 이상 건물 거래는 10월에 15건, 전달보다 36.4% 늘었습니다. 100억~300억 원 구간은 3분기에 전 분기보다 25.6% 늘었습니다. 상업·업무용 건물 전체 거래는 3분기에 13.5%, 10월에 1.1% 줄었습니다.",
+     "meaning": "300억 원 이상을 보시는 분께는 비교할 거래 사례가 늘었습니다. 100억~300억 원은 10월에 26건으로 23.5% 줄었습니다. 두 구간 모두 건수가 적어 한 달 수치는 크게 출렁입니다.",
+     "check": "보고 계신 지역과 가격대의 최근 석 달 거래 사례를 중개인에게 받아 보십시오.",
+     "fact_ids": [
+      "F-G5",
+      "F-G6",
+      "F-B4",
+      "F-B2",
+      "F-G2",
+      "F-G3",
+      "F-G4"
+     ],
+     "conversion_ids": [],
+     "classification_note": "긍정 톤. 주간(12월 1주)의 긍정 판에서 올려 쓰고 분기 값을 더함."
+    },
+    {
+     "id": "mp-2",
+     "item_key": "bok-rate-2026-11",
+     "slot": "main",
+     "category": "rate_loan",
+     "region": [
+      "nationwide"
+     ],
+     "asset_type": [
+      "any"
+     ],
+     "price_band": [
+      "any"
+     ],
+     "info_nature": "fact",
+     "relevance": "direct",
+     "source_ids": [
+      "S-A",
+      "S-F"
+     ],
+     "title": "기준금리 연 3.25%, 올해 세 번째 인상",
+     "what": "한국은행이 11월 26일 기준금리를 연 3.25%로 올렸습니다. 7월, 8월에 이어 올해 세 번째 인상입니다. 인상 전인 10월의 은행 기업대출 평균 금리는 연 4.55%였습니다.",
+     "meaning": "대출금리도 같은 폭으로 오른다고 가정해 보겠습니다. 50억 원을 빌리면 이자가 한 해 약 1,250만 원 늘어납니다.",
+     "check": "실제 대출금리는 은행과 조건에 따라 다릅니다. 거래 은행에 지금 금리와 한도를 물어보십시오.",
+     "fact_ids": [
+      "F-A1",
+      "F-A3",
+      "F-F1"
+     ],
+     "conversion_ids": [
+      "CV-A1"
+     ],
+     "classification_note": "주간(12월 1주)에서 올려 씀. 월간은 올해 흐름과 대출금리 통계를 함께 놓음. 올해 누적 환산은 시작 값을 출처에서 확인하지 못해 쓰지 않음(R-MON-05)."
+    },
+    {
+     "id": "mp-3",
+     "item_key": "tax-bill-2026",
+     "slot": "brief",
+     "category": "tax_succession",
+     "region": [
+      "nationwide"
+     ],
+     "asset_type": [
+      "any"
+     ],
+     "price_band": [
+      "any"
+     ],
+     "info_nature": "rule_change",
+     "legal_stage": "committee",
+     "relevance": "indirect",
+     "source_ids": [
+      "S-E"
+     ],
+     "title": "국회 상임위, 세법 개정안 의결",
+     "what": "국회 재정경제기획위원회가 11월 30일 세법 개정안 15건을 의결했습니다. 부동산 쪽은 주택 세금이 중심이며, 본회의 통과 여부는 확인이 필요합니다.",
+     "fact_ids": [
+      "F-E1"
+     ],
+     "conversion_ids": [],
+     "classification_note": "주간에서 올려 씀. 본회의 통과 여부를 확인하지 못해 단계를 그대로 둠. V-24 경고 대상."
+    },
+    {
+     "id": "mp-4",
+     "item_key": "zoning-decree-2026",
+     "slot": "brief",
+     "category": "law_dispute",
+     "region": [
+      "nationwide"
+     ],
+     "asset_type": [
+      "any"
+     ],
+     "price_band": [
+      "any"
+     ],
+     "info_nature": "rule_change",
+     "legal_stage": "proposed",
+     "relevance": "direct",
+     "source_ids": [
+      "S-H"
+     ],
+     "title": "상업지역 주거 비율 개정안, 의견 접수 끝나",
+     "what": "상업지역 복합건물의 주택 비율 상한을 조례로 더 넓히게 하는 시행령 개정안입니다. 의견 접수는 11월 24일까지였고, 확정된 내용은 아닙니다.",
+     "fact_ids": [],
+     "conversion_ids": [],
+     "classification_note": "R-CLS-02. 전국 공통 제도이므로 법·규제. 입법예고 단계. 숫자 없이 방향만 전함."
+    }
+   ],
+   "dashboard": [
+    {
+     "category": "price_deal",
+     "status": "mixed",
+     "summary": "10월 거래 890건, 전달보다 1.1% 감소. 가격대별로 엇갈림",
+     "as_of": "10월분",
+     "released_at": "2026-12-02",
+     "fact_ids": [
+      "F-G1",
+      "F-G2"
+     ],
+     "source_ids": [
+      "S-G"
+     ],
+     "status_note": "전체는 줄었으나 300억 원 이상은 늘어 방향이 갈림."
+    },
+    {
+     "category": "rent_district",
+     "status": "mixed",
+     "summary": "서울 상가 임대료(지수 기준) 0.43% 상승, 전국 0.02% 하락",
+     "as_of": "3분기분",
+     "released_at": "2026-10-29",
+     "fact_ids": [
+      "F-C1",
+      "F-C2"
+     ],
+     "source_ids": [
+      "S-C"
+     ],
+     "status_note": "서울과 전국의 방향이 다름. 지난 호 이후 새 발표 없음(R-MON-02)."
+    },
+    {
+     "category": "rate_loan",
+     "status": "burden_up",
+     "summary": "기준금리 연 3.25%. 10월 은행 기업대출 평균 연 4.55%",
+     "as_of": "11월 26일 결정",
+     "released_at": "2026-11-26",
+     "fact_ids": [
+      "F-A1",
+      "F-F1"
+     ],
+     "source_ids": [
+      "S-A",
+      "S-F"
+     ],
+     "status_note": "금리 인상은 대출을 쓰는 매수자의 이자를 늘림."
+    },
+    {
+     "category": "tax_succession",
+     "status": "watch",
+     "summary": "세법 개정안 15건 상임위 의결. 본회의 통과 여부 확인 필요",
+     "as_of": "11월 30일",
+     "released_at": "2026-11-30",
+     "fact_ids": [
+      "F-E1"
+     ],
+     "source_ids": [
+      "S-E"
+     ],
+     "status_note": "확정 전 제도 변화. 상업용 건물 조항은 확인되지 않음."
+    },
+    {
+     "category": "law_dispute",
+     "status": "watch",
+     "summary": "상업지역 주거 비율 시행령 개정안, 의견 접수 종료",
+     "as_of": "11월 24일 접수 종료",
+     "released_at": "2026-10-14",
+     "fact_ids": [],
+     "source_ids": [
+      "S-H"
+     ],
+     "status_note": "입법예고 단계라 확정 전."
+    },
+    {
+     "category": "location_dev",
+     "status": "no_news",
+     "summary": "이번 호에 실은 소식 없음",
+     "fact_ids": [],
+     "source_ids": [],
+     "status_note": "시안에서는 이 분류를 수집하지 않음."
+    },
+    {
+     "category": "ops_valueup",
+     "status": "burden_up",
+     "summary": "건설공사비지수 1년 전보다 5.9% 상승",
+     "as_of": "9월분",
+     "released_at": "2026-11-10",
+     "fact_ids": [
+      "F-D1"
+     ],
+     "source_ids": [
+      "S-D"
+     ],
+     "status_note": "공사비 상승은 리모델링·신축 비용을 늘림."
+    }
+   ],
+   "calendar": [
+    {
+     "date_label": "12월 8~9일(현지 시각)",
+     "title": "미국 연준 금리 결정 회의",
+     "certainty": "confirmed",
+     "source_id": "S-I"
+    },
+    {
+     "date_label": "1월 초",
+     "title": "11월 건물 거래 통계 발표 예상 (부동산플래닛)",
+     "certainty": "expected"
+    },
+    {
+     "date_label": "1월 말",
+     "title": "4분기 상가 임대 조사 발표 예상 (한국부동산원)",
+     "certainty": "expected"
+    }
+   ],
+   "charts": [
+    {
+     "id": "chart-rate-2026-12",
+     "slot": "rate",
+     "category": "rate_loan",
+     "form": "line",
+     "title": "은행 기업대출 금리가 석 달 연속 올랐습니다",
+     "how_to_read": "파란 선은 은행 기업대출 평균 금리, 회색 계단선은 한국은행 기준금리입니다.",
+     "caveat": "기업대출 금리는 10월분까지 발표됐습니다. 은행 전체의 평균이라 실제 대출금리와 다릅니다.",
+     "credit": "한국은행",
+     "image": "charts/chart-rate-2026-12.png",
+     "alt": "2026년 6월부터 11월까지의 금리 선 그래프. 은행 기업대출 평균 금리는 6월 4.27%, 7월 4.20%, 8월 4.30%, 9월 4.49%, 10월 4.55%이고, 한국은행 기준금리는 2.50%에서 3.25%로 올랐다.",
+     "vintage": "2026-12-05",
+     "series": [
+      {
+       "key": "corp_loan",
+       "label": "은행 기업대출 평균",
+       "unit": "%",
+       "role": "subject",
+       "source_ids": [
+        "S-J",
+        "S-K",
+        "S-F"
+       ],
+       "points": [
+        {
+         "period": "2026-06",
+         "value": 4.27
+        },
+        {
+         "period": "2026-07",
+         "value": 4.2
+        },
+        {
+         "period": "2026-08",
+         "value": 4.3
+        },
+        {
+         "period": "2026-09",
+         "value": 4.49
+        },
+        {
+         "period": "2026-10",
+         "value": 4.55
+        },
+        {
+         "period": "2026-11",
+         "value": null
+        }
+       ],
+       "note": "신규 취급 기준. 6월과 8월 값은 다음 달 보도에 실린 전월 대비 변화에서 계산."
+      },
+      {
+       "key": "base_rate",
+       "label": "한국은행 기준금리",
+       "unit": "%",
+       "role": "context",
+       "source_ids": [
+        "S-L",
+        "S-A"
+       ],
+       "points": [
+        {
+         "period": "2026-06",
+         "value": 2.5
+        },
+        {
+         "period": "2026-07",
+         "value": 2.75
+        },
+        {
+         "period": "2026-08",
+         "value": 3.0
+        },
+        {
+         "period": "2026-09",
+         "value": 3.0
+        },
+        {
+         "period": "2026-10",
+         "value": 3.0
+        },
+        {
+         "period": "2026-11",
+         "value": 3.25
+        }
+       ],
+       "note": "월말 값. 7월 16일, 8월 27일, 11월 26일에 0.25%포인트씩 인상."
+      }
+     ],
+     "fact_links": [
+      {
+       "fact_id": "F-A1",
+       "series_key": "base_rate",
+       "period": "2026-11"
+      },
+      {
+       "fact_id": "F-F1",
+       "series_key": "corp_loan",
+       "period": "2026-10"
+      }
+     ]
+    },
+    {
+     "id": "chart-deals-2026-12",
+     "slot": "deals",
+     "category": "price_deal",
+     "form": "column",
+     "title": "50억 원 이상 건물 거래는 10월에 83건이었습니다",
+     "how_to_read": "막대 하나는 한 달 동안 전국에서 거래된 50억 원 이상 상업·업무용 건물의 수입니다.",
+     "caveat": "최근 달은 신고가 덜 끝나 나중에 늘어날 수 있습니다. 300억 원 이상에는 500억 원을 넘는 거래도 들어 있습니다.",
+     "credit": "부동산플래닛 (국토교통부 실거래가 자료 분석)",
+     "image": "charts/chart-deals-2026-12.png",
+     "alt": "2026년 4월부터 10월까지 전국의 50억 원 이상 상업·업무용 건물 거래 건수 막대그래프. 4월 116건, 5월 90건, 6월 101건, 7월 104건, 8월 83건, 9월 91건, 10월 83건.",
+     "vintage": "2026-12-05",
+     "series": [
+      {
+       "key": "deals_50plus",
+       "label": "50억 원 이상 합계",
+       "unit": "건",
+       "role": "subject",
+       "source_ids": [
+        "S-M",
+        "S-N",
+        "S-O",
+        "S-P",
+        "S-G"
+       ],
+       "points": [
+        {
+         "period": "2026-04",
+         "value": 116
+        },
+        {
+         "period": "2026-05",
+         "value": 90
+        },
+        {
+         "period": "2026-06",
+         "value": 101
+        },
+        {
+         "period": "2026-07",
+         "value": 104
+        },
+        {
+         "period": "2026-08",
+         "value": 83
+        },
+        {
+         "period": "2026-09",
+         "value": 91
+        },
+        {
+         "period": "2026-10",
+         "value": 83
+        }
+       ],
+       "note": "아래 세 구간의 합. 집계 시점이 달마다 다름."
+      },
+      {
+       "key": "b50_100",
+       "label": "50억~100억",
+       "unit": "건",
+       "role": "table_only",
+       "source_ids": [
+        "S-M",
+        "S-N",
+        "S-O",
+        "S-P",
+        "S-G"
+       ],
+       "points": [
+        {
+         "period": "2026-04",
+         "value": 73
+        },
+        {
+         "period": "2026-05",
+         "value": 51
+        },
+        {
+         "period": "2026-06",
+         "value": 56
+        },
+        {
+         "period": "2026-07",
+         "value": 48
+        },
+        {
+         "period": "2026-08",
+         "value": 50
+        },
+        {
+         "period": "2026-09",
+         "value": 46
+        },
+        {
+         "period": "2026-10",
+         "value": 42
+        }
+       ]
+      },
+      {
+       "key": "b100_300",
+       "label": "100억~300억",
+       "unit": "건",
+       "role": "table_only",
+       "source_ids": [
+        "S-M",
+        "S-N",
+        "S-O",
+        "S-P",
+        "S-G"
+       ],
+       "points": [
+        {
+         "period": "2026-04",
+         "value": 27
+        },
+        {
+         "period": "2026-05",
+         "value": 33
+        },
+        {
+         "period": "2026-06",
+         "value": 25
+        },
+        {
+         "period": "2026-07",
+         "value": 44
+        },
+        {
+         "period": "2026-08",
+         "value": 22
+        },
+        {
+         "period": "2026-09",
+         "value": 34
+        },
+        {
+         "period": "2026-10",
+         "value": 26
+        }
+       ]
+      },
+      {
+       "key": "b300_plus",
+       "label": "300억 이상",
+       "unit": "건",
+       "role": "table_only",
+       "source_ids": [
+        "S-M",
+        "S-N",
+        "S-O",
+        "S-P",
+        "S-G"
+       ],
+       "points": [
+        {
+         "period": "2026-04",
+         "value": 16
+        },
+        {
+         "period": "2026-05",
+         "value": 6
+        },
+        {
+         "period": "2026-06",
+         "value": 20
+        },
+        {
+         "period": "2026-07",
+         "value": 12
+        },
+        {
+         "period": "2026-08",
+         "value": 11
+        },
+        {
+         "period": "2026-09",
+         "value": 11
+        },
+        {
+         "period": "2026-10",
+         "value": 15
+        }
+       ]
+      }
+     ],
+     "fact_links": [
+      {
+       "fact_id": "F-G3",
+       "series_key": "b100_300",
+       "period": "2026-10"
+      }
+     ]
+    }
+   ],
+   "group": "m",
+   "tone": {
+    "intent": "positive",
+    "applied": "positive",
+    "market": {
+     "warm": 2,
+     "cool": 6,
+     "share": 0.25,
+     "label": "mixed"
+    },
+    "gap": 1,
+    "pool_signal_ids": [
+     "SG-rate",
+     "SG-loan",
+     "SG-deals-q3",
+     "SG-b100-q3",
+     "SG-deals-oct",
+     "SG-b100-oct",
+     "SG-b300-oct",
+     "SG-cost",
+     "SG-tax",
+     "SG-zoning"
+    ],
+    "context_signal_ids": [
+     "SG-rent-seoul",
+     "SG-rent-nation",
+     "SG-rent-ttukseom"
+    ],
+    "must_carry": [
+     "bok-rate-2026-11"
+    ],
+    "counter_signal_ids": [
+     "SG-rate",
+     "SG-deals-q3",
+     "SG-deals-oct",
+     "SG-b100-oct"
+    ],
+    "limited_by": null,
+    "warning": null,
+    "levers": [
+     {
+      "element": "subject",
+      "lever": "select",
+      "note": "기간 안에 발표된 따뜻한 신호를 제목으로 고름. 기간 밖 값(3분기 임대료)은 제목에 쓰지 않음 (R-TON-10)"
+     },
+     {
+      "element": "verdict",
+      "lever": "place",
+      "note": "따뜻한 신호를 앞 절에, 필수 소식을 뒤 절에 둠"
+     },
+     {
+      "element": "trend",
+      "lever": "place",
+      "note": "늘어난 구간 둘을 먼저, 전체 감소와 금리 인상을 마지막 문장에 둠"
+     },
+     {
+      "element": "order",
+      "lever": "place",
+      "note": "거래 항목을 1번, 금리 항목을 2번에 둠"
+     },
+     {
+      "element": "item 1 meaning",
+      "lever": "implication",
+      "note": "거래 사례가 늘었다는 뜻을 먼저 씀. 건수가 적다는 단서는 두 구간에 똑같이 붙임 (R-TON-12)"
+     },
+     {
+      "element": "briefs",
+      "lever": "select",
+      "note": "간접 소식 가운데 공사비(차가운 신호)를 싣지 않음. 점검표의 공사비 줄은 그대로 남음 (R-TON-13)"
+     },
+     {
+      "element": "dashboard",
+      "lever": "none",
+      "note": "일곱 줄의 상태와 수치가 중립과 같음"
+     },
+     {
+      "element": "charts",
+      "lever": "none",
+      "note": "그림과 제목 문장이 중립과 같음. 10월 값이 9월보다 낮아 오름을 말할 수 없음 (R-TON-14)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "g-m-neg",
+   "edition": "monthly",
+   "label": "12월호",
+   "issue_date": "2026-12-04",
+   "window": {
+    "from": "2026-11-01",
+    "to": "2026-12-03"
+   },
+   "is_ad": false,
+   "subject_prefix": "[빌딩 소식 12월호]",
+   "subject_body": "금리는 세 번 오르고 거래는 줄었습니다",
+   "read_minutes": 4,
+   "verdict": "기준금리와 대출금리, 공사비가 모두 올랐고 거래는 줄었습니다.",
+   "trend": "기준금리는 7월, 8월, 11월 세 차례 올라 연 3.25%가 됐습니다. 은행 기업대출 평균 금리는 10월 연 4.55%로 석 달 연속 올랐습니다. 거래는 3분기에 13.5%, 10월에 1.1% 줄었습니다.",
+   "lead_lines": [
+    "기준금리가 올해 세 번째로 올라 연 3.25%가 됐습니다.",
+    "건물 거래는 3분기에 이어 10월에도 줄었습니다."
+   ],
+   "items": [
+    {
+     "id": "mn-1",
+     "item_key": "bok-rate-2026-11",
+     "slot": "main",
+     "category": "rate_loan",
+     "region": [
+      "nationwide"
+     ],
+     "asset_type": [
+      "any"
+     ],
+     "price_band": [
+      "any"
+     ],
+     "info_nature": "fact",
+     "relevance": "direct",
+     "source_ids": [
+      "S-A",
+      "S-L",
+      "S-F"
+     ],
+     "title": "기준금리 올해 0.75%포인트 올라 연 3.25%",
+     "what": "한국은행이 11월 26일 기준금리를 연 3.25%로 올렸습니다. 7월, 8월에 이어 올해 세 번째 인상입니다. 10월 은행 기업대출 평균 금리는 연 4.55%였습니다.",
+     "meaning": "올해 세 차례 인상 폭을 더하면 0.75%포인트입니다. 대출금리가 그만큼 올랐다면 50억 원의 이자는 한 해 약 3,750만 원 늘어난 셈입니다.",
+     "check": "대출을 쓰실 계획이면 거래 은행에서 지금 금리로 이자를 다시 계산해 보십시오.",
+     "fact_ids": [
+      "F-A1",
+      "F-A3",
+      "F-L1",
+      "F-F1"
+     ],
+     "conversion_ids": [
+      "CV-A2"
+     ],
+     "classification_note": "부정 톤. 인상 폭 합계는 세 차례 인상 폭을 더한 값이다 (R-MON-05)."
+    },
+    {
+     "id": "mn-2",
+     "item_key": "deals-2026-10",
+     "slot": "main",
+     "category": "price_deal",
+     "region": [
+      "nationwide"
+     ],
+     "asset_type": [
+      "any"
+     ],
+     "price_band": [
+      "b100_300"
+     ],
+     "info_nature": "fact",
+     "relevance": "direct",
+     "source_ids": [
+      "S-G",
+      "S-B"
+     ],
+     "title": "거래 감소 이어져, 100억~300억 원도 줄어",
+     "what": "전국 상업·업무용 건물 거래는 3분기에 전 분기보다 13.5% 줄었습니다. 10월 거래도 890건으로 전달보다 1.1% 줄었습니다.",
+     "meaning": "100억~300억 원 구간도 10월에는 26건으로 23.5% 줄었습니다. 300억 원 이상은 15건으로 36.4% 늘었습니다. 두 구간 모두 건수가 적어 한 달 수치는 크게 출렁입니다.",
+     "check": "보고 계신 지역과 가격대의 최근 석 달 거래 사례를 확인하십시오.",
+     "fact_ids": [
+      "F-B2",
+      "F-G1",
+      "F-G2",
+      "F-G3",
+      "F-G4",
+      "F-G5",
+      "F-G6"
+     ],
+     "conversion_ids": [],
+     "classification_note": "부정 톤. 주간(12월 1주)의 부정 판에서 올려 쓰고 분기 값을 더함."
+    },
+    {
+     "id": "mn-3",
+     "item_key": "cost-2026-09",
+     "slot": "brief",
+     "category": "ops_valueup",
+     "region": [
+      "nationwide"
+     ],
+     "asset_type": [
+      "any"
+     ],
+     "price_band": [
+      "any"
+     ],
+     "info_nature": "fact",
+     "relevance": "indirect",
+     "source_ids": [
+      "S-D"
+     ],
+     "title": "공사비, 1년 전보다 5.9% 올라",
+     "what": "9월 건설공사비지수가 1년 전보다 5.9% 올랐습니다. 1년 전 10억 원이던 공사가 지금은 약 10억 5,900만 원인 셈입니다(단순 환산).",
+     "fact_ids": [
+      "F-D1"
+     ],
+     "conversion_ids": [
+      "CV-D1"
+     ],
+     "classification_note": "R-CLS-05. 건설 경기 기사지만 공사비지수가 리모델링·신축 비용에 닿아 indirect. 그 사실만 뽑음."
+    },
+    {
+     "id": "mn-4",
+     "item_key": "tax-bill-2026",
+     "slot": "brief",
+     "category": "tax_succession",
+     "region": [
+      "nationwide"
+     ],
+     "asset_type": [
+      "any"
+     ],
+     "price_band": [
+      "any"
+     ],
+     "info_nature": "rule_change",
+     "legal_stage": "committee",
+     "relevance": "indirect",
+     "source_ids": [
+      "S-E"
+     ],
+     "title": "국회 상임위, 세법 개정안 의결",
+     "what": "국회 재정경제기획위원회가 11월 30일 세법 개정안 15건을 의결했습니다. 부동산 쪽은 주택 세금이 중심이며, 본회의 통과 여부는 확인이 필요합니다.",
+     "fact_ids": [
+      "F-E1"
+     ],
+     "conversion_ids": [],
+     "classification_note": "주간에서 올려 씀. 본회의 통과 여부를 확인하지 못해 단계를 그대로 둠. V-24 경고 대상."
+    },
+    {
+     "id": "mn-5",
+     "item_key": "zoning-decree-2026",
+     "slot": "brief",
+     "category": "law_dispute",
+     "region": [
+      "nationwide"
+     ],
+     "asset_type": [
+      "any"
+     ],
+     "price_band": [
+      "any"
+     ],
+     "info_nature": "rule_change",
+     "legal_stage": "proposed",
+     "relevance": "direct",
+     "source_ids": [
+      "S-H"
+     ],
+     "title": "상업지역 주거 비율 개정안, 의견 접수 끝나",
+     "what": "상업지역 복합건물의 주택 비율 상한을 조례로 더 넓히게 하는 시행령 개정안입니다. 의견 접수는 11월 24일까지였고, 확정된 내용은 아닙니다.",
+     "fact_ids": [],
+     "conversion_ids": [],
+     "classification_note": "R-CLS-02. 전국 공통 제도이므로 법·규제. 입법예고 단계. 숫자 없이 방향만 전함."
+    }
+   ],
+   "dashboard": [
+    {
+     "category": "price_deal",
+     "status": "mixed",
+     "summary": "10월 거래 890건, 전달보다 1.1% 감소. 가격대별로 엇갈림",
+     "as_of": "10월분",
+     "released_at": "2026-12-02",
+     "fact_ids": [
+      "F-G1",
+      "F-G2"
+     ],
+     "source_ids": [
+      "S-G"
+     ],
+     "status_note": "전체는 줄었으나 300억 원 이상은 늘어 방향이 갈림."
+    },
+    {
+     "category": "rent_district",
+     "status": "mixed",
+     "summary": "서울 상가 임대료(지수 기준) 0.43% 상승, 전국 0.02% 하락",
+     "as_of": "3분기분",
+     "released_at": "2026-10-29",
+     "fact_ids": [
+      "F-C1",
+      "F-C2"
+     ],
+     "source_ids": [
+      "S-C"
+     ],
+     "status_note": "서울과 전국의 방향이 다름. 지난 호 이후 새 발표 없음(R-MON-02)."
+    },
+    {
+     "category": "rate_loan",
+     "status": "burden_up",
+     "summary": "기준금리 연 3.25%. 10월 은행 기업대출 평균 연 4.55%",
+     "as_of": "11월 26일 결정",
+     "released_at": "2026-11-26",
+     "fact_ids": [
+      "F-A1",
+      "F-F1"
+     ],
+     "source_ids": [
+      "S-A",
+      "S-F"
+     ],
+     "status_note": "금리 인상은 대출을 쓰는 매수자의 이자를 늘림."
+    },
+    {
+     "category": "tax_succession",
+     "status": "watch",
+     "summary": "세법 개정안 15건 상임위 의결. 본회의 통과 여부 확인 필요",
+     "as_of": "11월 30일",
+     "released_at": "2026-11-30",
+     "fact_ids": [
+      "F-E1"
+     ],
+     "source_ids": [
+      "S-E"
+     ],
+     "status_note": "확정 전 제도 변화. 상업용 건물 조항은 확인되지 않음."
+    },
+    {
+     "category": "law_dispute",
+     "status": "watch",
+     "summary": "상업지역 주거 비율 시행령 개정안, 의견 접수 종료",
+     "as_of": "11월 24일 접수 종료",
+     "released_at": "2026-10-14",
+     "fact_ids": [],
+     "source_ids": [
+      "S-H"
+     ],
+     "status_note": "입법예고 단계라 확정 전."
+    },
+    {
+     "category": "location_dev",
+     "status": "no_news",
+     "summary": "이번 호에 실은 소식 없음",
+     "fact_ids": [],
+     "source_ids": [],
+     "status_note": "시안에서는 이 분류를 수집하지 않음."
+    },
+    {
+     "category": "ops_valueup",
+     "status": "burden_up",
+     "summary": "건설공사비지수 1년 전보다 5.9% 상승",
+     "as_of": "9월분",
+     "released_at": "2026-11-10",
+     "fact_ids": [
+      "F-D1"
+     ],
+     "source_ids": [
+      "S-D"
+     ],
+     "status_note": "공사비 상승은 리모델링·신축 비용을 늘림."
+    }
+   ],
+   "calendar": [
+    {
+     "date_label": "12월 8~9일(현지 시각)",
+     "title": "미국 연준 금리 결정 회의",
+     "certainty": "confirmed",
+     "source_id": "S-I"
+    },
+    {
+     "date_label": "1월 초",
+     "title": "11월 건물 거래 통계 발표 예상 (부동산플래닛)",
+     "certainty": "expected"
+    },
+    {
+     "date_label": "1월 말",
+     "title": "4분기 상가 임대 조사 발표 예상 (한국부동산원)",
+     "certainty": "expected"
+    }
+   ],
+   "charts": [
+    {
+     "id": "chart-rate-2026-12",
+     "slot": "rate",
+     "category": "rate_loan",
+     "form": "line",
+     "title": "은행 기업대출 금리가 석 달 연속 올랐습니다",
+     "how_to_read": "파란 선은 은행 기업대출 평균 금리, 회색 계단선은 한국은행 기준금리입니다.",
+     "caveat": "기업대출 금리는 10월분까지 발표됐습니다. 은행 전체의 평균이라 실제 대출금리와 다릅니다.",
+     "credit": "한국은행",
+     "image": "charts/chart-rate-2026-12.png",
+     "alt": "2026년 6월부터 11월까지의 금리 선 그래프. 은행 기업대출 평균 금리는 6월 4.27%, 7월 4.20%, 8월 4.30%, 9월 4.49%, 10월 4.55%이고, 한국은행 기준금리는 2.50%에서 3.25%로 올랐다.",
+     "vintage": "2026-12-05",
+     "series": [
+      {
+       "key": "corp_loan",
+       "label": "은행 기업대출 평균",
+       "unit": "%",
+       "role": "subject",
+       "source_ids": [
+        "S-J",
+        "S-K",
+        "S-F"
+       ],
+       "points": [
+        {
+         "period": "2026-06",
+         "value": 4.27
+        },
+        {
+         "period": "2026-07",
+         "value": 4.2
+        },
+        {
+         "period": "2026-08",
+         "value": 4.3
+        },
+        {
+         "period": "2026-09",
+         "value": 4.49
+        },
+        {
+         "period": "2026-10",
+         "value": 4.55
+        },
+        {
+         "period": "2026-11",
+         "value": null
+        }
+       ],
+       "note": "신규 취급 기준. 6월과 8월 값은 다음 달 보도에 실린 전월 대비 변화에서 계산."
+      },
+      {
+       "key": "base_rate",
+       "label": "한국은행 기준금리",
+       "unit": "%",
+       "role": "context",
+       "source_ids": [
+        "S-L",
+        "S-A"
+       ],
+       "points": [
+        {
+         "period": "2026-06",
+         "value": 2.5
+        },
+        {
+         "period": "2026-07",
+         "value": 2.75
+        },
+        {
+         "period": "2026-08",
+         "value": 3.0
+        },
+        {
+         "period": "2026-09",
+         "value": 3.0
+        },
+        {
+         "period": "2026-10",
+         "value": 3.0
+        },
+        {
+         "period": "2026-11",
+         "value": 3.25
+        }
+       ],
+       "note": "월말 값. 7월 16일, 8월 27일, 11월 26일에 0.25%포인트씩 인상."
+      }
+     ],
+     "fact_links": [
+      {
+       "fact_id": "F-A1",
+       "series_key": "base_rate",
+       "period": "2026-11"
+      },
+      {
+       "fact_id": "F-F1",
+       "series_key": "corp_loan",
+       "period": "2026-10"
+      }
+     ]
+    },
+    {
+     "id": "chart-deals-2026-12",
+     "slot": "deals",
+     "category": "price_deal",
+     "form": "column",
+     "title": "50억 원 이상 거래가 10월에 83건으로 줄었습니다",
+     "how_to_read": "막대 하나는 한 달 동안 전국에서 거래된 50억 원 이상 상업·업무용 건물의 수입니다.",
+     "caveat": "최근 달은 신고가 덜 끝나 나중에 늘어날 수 있습니다. 300억 원 이상에는 500억 원을 넘는 거래도 들어 있습니다.",
+     "credit": "부동산플래닛 (국토교통부 실거래가 자료 분석)",
+     "image": "charts/chart-deals-2026-12.png",
+     "alt": "2026년 4월부터 10월까지 전국의 50억 원 이상 상업·업무용 건물 거래 건수 막대그래프. 4월 116건, 5월 90건, 6월 101건, 7월 104건, 8월 83건, 9월 91건, 10월 83건.",
+     "vintage": "2026-12-05",
+     "series": [
+      {
+       "key": "deals_50plus",
+       "label": "50억 원 이상 합계",
+       "unit": "건",
+       "role": "subject",
+       "source_ids": [
+        "S-M",
+        "S-N",
+        "S-O",
+        "S-P",
+        "S-G"
+       ],
+       "points": [
+        {
+         "period": "2026-04",
+         "value": 116
+        },
+        {
+         "period": "2026-05",
+         "value": 90
+        },
+        {
+         "period": "2026-06",
+         "value": 101
+        },
+        {
+         "period": "2026-07",
+         "value": 104
+        },
+        {
+         "period": "2026-08",
+         "value": 83
+        },
+        {
+         "period": "2026-09",
+         "value": 91
+        },
+        {
+         "period": "2026-10",
+         "value": 83
+        }
+       ],
+       "note": "아래 세 구간의 합. 집계 시점이 달마다 다름."
+      },
+      {
+       "key": "b50_100",
+       "label": "50억~100억",
+       "unit": "건",
+       "role": "table_only",
+       "source_ids": [
+        "S-M",
+        "S-N",
+        "S-O",
+        "S-P",
+        "S-G"
+       ],
+       "points": [
+        {
+         "period": "2026-04",
+         "value": 73
+        },
+        {
+         "period": "2026-05",
+         "value": 51
+        },
+        {
+         "period": "2026-06",
+         "value": 56
+        },
+        {
+         "period": "2026-07",
+         "value": 48
+        },
+        {
+         "period": "2026-08",
+         "value": 50
+        },
+        {
+         "period": "2026-09",
+         "value": 46
+        },
+        {
+         "period": "2026-10",
+         "value": 42
+        }
+       ]
+      },
+      {
+       "key": "b100_300",
+       "label": "100억~300억",
+       "unit": "건",
+       "role": "table_only",
+       "source_ids": [
+        "S-M",
+        "S-N",
+        "S-O",
+        "S-P",
+        "S-G"
+       ],
+       "points": [
+        {
+         "period": "2026-04",
+         "value": 27
+        },
+        {
+         "period": "2026-05",
+         "value": 33
+        },
+        {
+         "period": "2026-06",
+         "value": 25
+        },
+        {
+         "period": "2026-07",
+         "value": 44
+        },
+        {
+         "period": "2026-08",
+         "value": 22
+        },
+        {
+         "period": "2026-09",
+         "value": 34
+        },
+        {
+         "period": "2026-10",
+         "value": 26
+        }
+       ]
+      },
+      {
+       "key": "b300_plus",
+       "label": "300억 이상",
+       "unit": "건",
+       "role": "table_only",
+       "source_ids": [
+        "S-M",
+        "S-N",
+        "S-O",
+        "S-P",
+        "S-G"
+       ],
+       "points": [
+        {
+         "period": "2026-04",
+         "value": 16
+        },
+        {
+         "period": "2026-05",
+         "value": 6
+        },
+        {
+         "period": "2026-06",
+         "value": 20
+        },
+        {
+         "period": "2026-07",
+         "value": 12
+        },
+        {
+         "period": "2026-08",
+         "value": 11
+        },
+        {
+         "period": "2026-09",
+         "value": 11
+        },
+        {
+         "period": "2026-10",
+         "value": 15
+        }
+       ]
+      }
+     ],
+     "fact_links": [
+      {
+       "fact_id": "F-G3",
+       "series_key": "b100_300",
+       "period": "2026-10"
+      }
+     ]
+    }
+   ],
+   "group": "m",
+   "tone": {
+    "intent": "negative",
+    "applied": "negative",
+    "market": {
+     "warm": 2,
+     "cool": 6,
+     "share": 0.25,
+     "label": "mixed"
+    },
+    "gap": 1,
+    "pool_signal_ids": [
+     "SG-rate",
+     "SG-loan",
+     "SG-deals-q3",
+     "SG-b100-q3",
+     "SG-deals-oct",
+     "SG-b100-oct",
+     "SG-b300-oct",
+     "SG-cost",
+     "SG-tax",
+     "SG-zoning"
+    ],
+    "context_signal_ids": [
+     "SG-rent-seoul",
+     "SG-rent-nation",
+     "SG-rent-ttukseom"
+    ],
+    "must_carry": [
+     "bok-rate-2026-11"
+    ],
+    "counter_signal_ids": [
+     "SG-b300-oct"
+    ],
+    "limited_by": null,
+    "warning": null,
+    "levers": [
+     {
+      "element": "subject",
+      "lever": "select",
+      "note": "'세 번'으로 금리 인상이 이어졌음을 드러냄"
+     },
+     {
+      "element": "verdict",
+      "lever": "select",
+      "note": "오른 비용 셋(기준금리, 대출금리, 공사비)을 한 문장에 묶음"
+     },
+     {
+      "element": "trend",
+      "lever": "select",
+      "note": "금리 인상 횟수, 대출금리의 연속 상승, 거래 감소만 씀"
+     },
+     {
+      "element": "item 1 meaning",
+      "lever": "baseline",
+      "note": "올해 세 차례 인상 폭의 합으로 환산"
+     },
+     {
+      "element": "item 2",
+      "lever": "place",
+      "note": "분기와 월의 감소를 '무슨 일'에, 늘어난 구간을 '매수자에게는'의 둘째 문장에 둠"
+     },
+     {
+      "element": "briefs",
+      "lever": "select",
+      "note": "공사비를 짧은 소식 첫째로 둠"
+     },
+     {
+      "element": "dashboard",
+      "lever": "none",
+      "note": "일곱 줄의 상태와 수치가 중립과 같음"
+     },
+     {
+      "element": "chart deals",
+      "lever": "verb",
+      "note": "제목 문장의 서술어를 '83건이었습니다'에서 '83건으로 줄었습니다'로 바꿈. 9월 91건보다 낮아 그림과 맞음"
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -321,7 +321,18 @@ export function DealInquirySheet({
               </a>
             )}
 
-            {/* #4 중개사 프로필 보기 */}
+            {/* #4 비압박형 1:1 비공개 세무·적정시세 약식 진단 신청 */}
+            <a
+              href={`${expertRequestHref}&type=private_diagnostic`}
+              data-track="im_request"
+              data-testid="deal-inquiry-diagnostic-link"
+              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-[15px] font-bold text-amber-950 transition-colors hover:bg-amber-100"
+            >
+              <span aria-hidden="true">📋</span>
+              <span>검토 지번 1:1 비공개 세무·적정시세 약식 진단 신청</span>
+            </a>
+
+            {/* #5 중개사 프로필 보기 */}
             <a
               href={profileHref}
               data-track="cta_click"

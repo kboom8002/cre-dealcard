@@ -32,6 +32,7 @@ import {
   type MonthlyRegionKey,
 } from './monthly-stats-charts';
 import type { MonthlyChartSeriesPoint, MonthlyRegionalChart } from './types';
+import { classifyCreDealPriceBandKrw } from './price-band-filter';
 
 export type MonthlyChartPairId =
   | 'molit_bok'
@@ -1169,4 +1170,143 @@ function finalizeHydratedMonthlyPair(params: {
   };
 
   return [pickChart(pair[0]), pickChart(pair[1])];
+}
+
+// ── M6.1 예산 구간별 자체 집계 (confirmed_zero vs missing) · V-58 방향 일치 · T10 스냅샷 ──
+
+export interface MolitAggregationRow {
+  transaction_price?: number | null;
+  cdeal_type?: string | null;
+  is_cancelled?: boolean;
+  is_share_deal?: boolean;
+  status?: string | null;
+  hold_reason?: string | null;
+}
+
+export interface MolitPriceBandAggregationResult {
+  bands: {
+    b30_100: number;
+    b100_300: number;
+    b300_500: number;
+  };
+  includedCount: number;
+  cancelledCount: number;
+  shareDealExcludedCount: number;
+  holdCount: number;
+  completenessStatus: 'complete' | 'confirmed_zero' | 'missing' | 'partial';
+}
+
+export function aggregateMolitPriceBandCounts(
+  rows: readonly MolitAggregationRow[],
+  opts: {
+    queryComplete: boolean;
+    pageLimitReached?: boolean;
+    apiError?: boolean;
+  },
+): MolitPriceBandAggregationResult {
+  const bands = { b30_100: 0, b100_300: 0, b300_500: 0 };
+  let cancelledCount = 0;
+  let shareDealExcludedCount = 0;
+  let holdCount = 0;
+  let includedCount = 0;
+
+  for (const r of rows) {
+    const cdeal = String(r.cdeal_type ?? '').trim();
+    if (r.is_cancelled === true || cdeal === 'O' || r.status === 'cancelled') {
+      cancelledCount += 1;
+      continue;
+    }
+    if (r.is_share_deal === true || r.status === 'share') {
+      shareDealExcludedCount += 1;
+      continue;
+    }
+    if (r.hold_reason || r.status === 'hold' || r.status === 'revised_pending') {
+      holdCount += 1;
+      continue;
+    }
+    const { code } = classifyCreDealPriceBandKrw(r.transaction_price ?? null, {
+      metricKind: 'sale_price',
+    });
+    if (code === 'b30_100') {
+      bands.b30_100 += 1;
+      includedCount += 1;
+    } else if (code === 'b100_300') {
+      bands.b100_300 += 1;
+      includedCount += 1;
+    } else if (code === 'b300_500') {
+      bands.b300_500 += 1;
+      includedCount += 1;
+    }
+  }
+
+  let completenessStatus: MolitPriceBandAggregationResult['completenessStatus'];
+  if (opts.apiError) {
+    completenessStatus = 'missing';
+  } else if (opts.pageLimitReached || !opts.queryComplete) {
+    completenessStatus = rows.length === 0 ? 'missing' : 'partial';
+  } else if (includedCount === 0) {
+    completenessStatus = 'confirmed_zero';
+  } else {
+    completenessStatus = 'complete';
+  }
+
+  return {
+    bands,
+    includedCount,
+    cancelledCount,
+    shareDealExcludedCount,
+    holdCount,
+    completenessStatus,
+  };
+}
+
+/**
+ * V-58: 차트 제목 서술어가 마지막 두 관측치의 실제 변화 방향과 모순되는지 검증한다.
+ */
+export function validateChartTitleMatchesLastDelta(chart: {
+  title: string;
+  series: readonly { primaryValue: number }[];
+}): { valid: boolean; reason: string | null } {
+  if (!Array.isArray(chart.series) || chart.series.length < 2) {
+    return { valid: true, reason: null };
+  }
+  const prev = chart.series[chart.series.length - 2].primaryValue;
+  const last = chart.series[chart.series.length - 1].primaryValue;
+  const delta = last - prev;
+  const title = (chart.title ?? '').trim();
+
+  const claimsUp = /(?:올랐|늘었|늘고|증가|상승)/.test(title);
+  const claimsDown = /(?:내렸|줄었|줄고|감소|하락|낮아)/.test(title);
+
+  if (delta < 0 && claimsUp && !claimsDown) {
+    return {
+      valid: false,
+      reason: `차트 제목("${title}")은 상승·증가를 말하지만 마지막 구간은 ${prev}→${last}(감소)입니다 (V-58).`,
+    };
+  }
+  if (delta > 0 && claimsDown && !claimsUp) {
+    return {
+      valid: false,
+      reason: `차트 제목("${title}")은 하락·감소를 말하지만 마지막 구간은 ${prev}→${last}(증가)입니다 (V-58).`,
+    };
+  }
+  return { valid: true, reason: null };
+}
+
+/**
+ * T10: 발행 시점 차트 데이터를 불변 스냅샷으로 동결해 이후 달 재조회가 과거 호 수치를 덮어쓰지 못하게 한다.
+ */
+export function freezeMonthlyChartsSnapshot(
+  charts: readonly MonthlyRegionalChart[],
+  cutoffKst: string,
+  snapshotId?: string,
+): MonthlyRegionalChart[] {
+  const sid = snapshotId || `snap-${cutoffKst.replace(/[^0-9]/g, '').slice(0, 12)}`;
+  return charts.map((c) => ({
+    ...c,
+    series: c.series.map((pt) => ({ ...pt })),
+    snapshotId: c.snapshotId || sid,
+    cutoffKst: c.cutoffKst || cutoffKst,
+    vintage: c.vintage || cutoffKst.slice(0, 10),
+  }));
 }

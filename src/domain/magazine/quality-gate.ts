@@ -19,6 +19,7 @@ import { FORBIDDEN_SOLICITATION_PHRASES } from '@/ai/prompts/magazine-taskflow';
 import { hasReaderTextLeak } from '@/lib/magazine/llm-guard';
 import { CURATED_CHANNEL_POOL, isCreRelevantArticle } from './news-channels';
 import { isDanglingKoreanWord } from './issue-clustering';
+import { detectAreaVacancyToStoreCountConversion } from './event-taxonomy-c1-c8';
 import {
   evaluateNewsletterEditorialCraft,
   type NewsletterCopyFormatMode,
@@ -545,6 +546,11 @@ export function runNewsletterContentSuitabilityGate(
     }
   }
 
+  // 2.5. 면적 기준 공실률을 점포 개수로 오역 환산 차단 (T07)
+  const storeCountViolation = detectAreaVacancyToStoreCountConversion(fullText);
+  if (storeCountViolation) {
+    hardViolations.push(storeCountViolation);
+  }
   // 3. 비CRE 가십 기사 포함 검사 (reviewWarnings)
   const unitIssues = Array.isArray(safeContent.unitIssues) ? safeContent.unitIssues : [];
   const topNews = Array.isArray(safeContent.topNews)
@@ -691,4 +697,78 @@ export function runNewsletterContentSuitabilityGate(
     cadenceMismatches: Array.from(new Set(cadenceMismatches)),
     editorialCraft,
   };
+}
+
+// ── WP-M5 Bottom-Up 수치 포함 · 사건 중복합산 · 저작권 구조 복제 · AI 출처 거짓표시 차단 ──
+
+export function validateBottomUpNumericContainment(input: {
+  title?: string;
+  verdict?: string;
+  leadLines?: readonly string[];
+  bodyText: string;
+}): { passed: boolean; missingNumbers: string[] } {
+  const frontText = [input.title ?? '', input.verdict ?? '', ...(input.leadLines ?? [])]
+    .filter(Boolean)
+    .join(' ');
+  const frontNums = frontText.match(/\d+(?:[.,]\d+)?/g) ?? [];
+  const body = input.bodyText ?? '';
+  const missingNumbers = frontNums.filter((n) => !body.includes(n));
+  return {
+    passed: missingNumbers.length === 0,
+    missingNumbers: Array.from(new Set(missingNumbers)),
+  };
+}
+
+export function validateDeduplicatedTransactionTotal(input: {
+  baseKrw: number;
+  interestKrw: number;
+  claimedDeltaAsMarketRise?: boolean;
+}): {
+  eventCount: 1;
+  totalKrw: number;
+  valid: boolean;
+  violation: string | null;
+} {
+  const totalKrw = Math.round(Math.max(0, input.baseKrw) + Math.max(0, input.interestKrw));
+  if (input.claimedDeltaAsMarketRise) {
+    return {
+      eventCount: 1,
+      totalKrw,
+      valid: false,
+      violation: '잔금일 지연 이자 차액을 시세 상승으로 표기할 수 없습니다 (T04).',
+    };
+  }
+  return { eventCount: 1, totalKrw, valid: true, violation: null };
+}
+
+export function detectCopyrightStructureClone(
+  sourceClauses: readonly string[],
+  generatedClauses: readonly string[],
+): { cloned: boolean; reason: string | null } {
+  if (sourceClauses.length < 3 || generatedClauses.length < 3) {
+    return { cloned: false, reason: null };
+  }
+  const hasCopiedOutlook = generatedClauses.some((c) => /(?:이어질\s*것으로\s*본다|내다봤습니다)/.test(c));
+  let matchedOrderCount = 0;
+  const limit = Math.min(sourceClauses.length, generatedClauses.length);
+  for (let i = 0; i < limit; i++) {
+    const srcTokens = sourceClauses[i].split(/\s+/).filter((t) => t.length >= 2);
+    const hit = srcTokens.some((tok) => generatedClauses[i].includes(tok));
+    if (hit) matchedOrderCount += 1;
+  }
+  if (matchedOrderCount >= 3 && hasCopiedOutlook) {
+    return {
+      cloned: true,
+      reason: '원문 절 순서와 전망 문장을 그대로 따라 써 저작권 침해 위험이 있습니다 (V-62/V-63).',
+    };
+  }
+  return { cloned: false, reason: null };
+}
+
+export function detectHumanAuthorshipClaim(text: string): string | null {
+  if (!text) return null;
+  if (/(?:기자가|기자\s*출신\s*전문가가)\s*직접\s*취재/.test(text)) {
+    return 'AI 초안을 사용하면서 기자 직접 취재로 거짓 표시할 수 없습니다 (R-LGL-08).';
+  }
+  return null;
 }

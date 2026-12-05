@@ -104,7 +104,10 @@ function assertPromptSafe(systemPrompt: string, userPrompt: string): void {
 
 // ── 독자 노출 문구 정제 (U2-08) ──────────────────────────────────────
 
-const INTERNAL_LABEL_RE = /(핵심\s*팩트|브로커\s*임플리케이션|임플리케이션)\s*[:：|]\s*/g;
+const INTERNAL_LABEL_PIPE_RE =
+  /\s*\|\s*(?=(?:브로커\s*)?임플리케이션\s*[:：]|Why\s*it\s*matters\s*[:：]|Bottom\s*line\s*[:：])/gi;
+const INTERNAL_LABEL_RE =
+  /(핵심\s*팩트|브로커\s*임플리케이션|임플리케이션|Why\s*it\s*matters|Bottom\s*line)\s*[:：|]\s*/gi;
 const LEAK_RE = /\b(undefined|NaN|null)\b|\[object Object\]|"mocked"\s*:|mocked":true/i;
 
 /** 뉴스 요약 "핵심 팩트: A | 브로커 임플리케이션: B" → "A" (U2-08 권장 정제). */
@@ -119,7 +122,9 @@ export function sanitizeReaderText(text: string | null | undefined): string {
   if (!text) return '';
   return decodeEntities(text)
     .replace(/```[a-z]*\s*/gi, '')
+    .replace(INTERNAL_LABEL_PIPE_RE, '. ')
     .replace(INTERNAL_LABEL_RE, '')
+    .replace(/\.{2,}\s+/g, '. ')
     .replace(/[ \t]+\n/g, '\n')
     .trim();
 }

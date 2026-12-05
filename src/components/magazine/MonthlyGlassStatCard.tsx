@@ -341,6 +341,13 @@ export function MonthlyGlassStatCard({
               })}
             </div>
           </div>
+        ) : chart.completenessStatus === "missing" ? (
+          <div
+            data-testid="monthly-stat-missing-notice"
+            className="rounded-2xl border border-amber-300 bg-amber-50/90 px-3.5 py-3 text-sm font-semibold text-amber-950"
+          >
+            이번 달 원천 조회가 완결되지 않아(결측) 0건으로 단정하지 않고 미집계 상태로 표시합니다.
+          </div>
         ) : (
           <div
             className="rounded-2xl border px-3.5 py-3 text-sm font-medium"
@@ -351,6 +358,44 @@ export function MonthlyGlassStatCard({
             }}
           >
             {chart.placeholderNotice || chart.buyerImplication}
+          </div>
+        )}
+
+        {/* M6.2 동일 수치 HTML 표 + 실거래 신고 30일 시차 주의 (R-CHT-10, R-CHT-14) */}
+        {series.length > 0 && (
+          <div className="space-y-1.5 rounded-xl border border-slate-200 bg-white/95 p-3 text-xs text-slate-800">
+            <div className="overflow-x-auto">
+              <table role="table" data-testid="monthly-stat-data-table" className="w-full text-left border-collapse tabular-nums">
+                <thead>
+                  <tr className="border-b border-slate-200 text-slate-600">
+                    <th scope="col" className="py-1 pr-2 font-bold">기준</th>
+                    <th scope="col" className="py-1 px-2 font-bold text-right">{chart.unit}</th>
+                    {chart.secondaryUnit && (
+                      <th scope="col" className="py-1 pl-2 font-bold text-right">{chart.secondaryUnit}</th>
+                    )}
+                  </tr>
+                </thead>
+                <tbody>
+                  {series.map((pt, rIdx) => (
+                    <tr key={`${pt.label}-tbl-${rIdx}`} className="border-b border-slate-100 last:border-0">
+                      <td className="py-1 pr-2 font-semibold text-slate-900">{pt.label}</td>
+                      <td className="py-1 px-2 text-right font-bold text-slate-900">
+                        {pt.displayPrimary || `${pt.primaryValue}${chart.unit}`}
+                      </td>
+                      {chart.secondaryUnit && (
+                        <td className="py-1 pl-2 text-right text-slate-700">
+                          {pt.displaySecondary || (pt.secondaryValue !== undefined ? String(pt.secondaryValue) : "-")}
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="text-[11px] leading-snug text-slate-600">
+              출처: {chart.authorityLabel} · 기준: {chart.asOf}
+              {chart.cutoffKst ? ` (마감 ${chart.cutoffKst.slice(0, 10)})` : ""} · 주의: 최근 달은 실거래 신고 기한(계약 후 30일) 전이라 추후 건수가 늘어날 수 있습니다.
+            </p>
           </div>
         )}
 

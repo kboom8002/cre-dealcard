@@ -268,7 +268,7 @@ export async function POST(req: NextRequest) {
                 issueDate,
                 slug: ctx.slug,
                 viewerUrl,
-                ...editionContent,
+                ...(editionContent as Record<string, unknown>),
               }
             : null,
       });

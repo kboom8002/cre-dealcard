@@ -11,7 +11,11 @@ import {
   normalizeContentForPublish,
   needsQualityReview,
 } from "@/lib/magazine/edition-save";
-import { runNewsletterContentSuitabilityGate } from "@/domain/magazine/quality-gate";
+import { refreshBrokerStyleProfileNonBlocking } from "@/domain/magazine/broker-style-memory";
+import {
+  evaluateUnifiedPublishGate,
+  projectPublicEditionContent,
+} from "@/domain/magazine/publish-rights-gate";
 import { sanitizeBrokerPhone } from "@/lib/magazine/public-page-data";
 import { isUuid } from "@/lib/magazine/slug";
 import { kindOfEditionType } from "@/lib/magazine/edition-draft";
@@ -230,26 +234,43 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       );
     }
 
-    const suitability = runNewsletterContentSuitabilityGate(normalized.content, {
+    const rightsGate = evaluateUnifiedPublishGate({
+      content: normalized.content,
       cadence: typeof edition.edition_type === "string" ? edition.edition_type : null,
+      surface: "public_web",
+      isCorrection: correction,
     });
-    if (suitability.hardViolations.length > 0) {
+    if (!rightsGate.passed && rightsGate.httpStatus === 422) {
       return NextResponse.json(
         {
           ok: false,
           error: {
-            code: "CONTENT_POLICY_BLOCKED",
-            message: suitability.hardViolations[0],
+            code: rightsGate.code ?? "CONTENT_POLICY_BLOCKED",
+            message: rightsGate.hardBlocks[0] ?? "발행 권원·정책 기준을 충족하지 못했습니다.",
           },
-          issues: suitability.hardViolations,
+          issues: rightsGate.hardBlocks,
+          remediationHints: rightsGate.remediationHints,
         },
         { status: 422 },
+      );
+    }
+    if (!rightsGate.passed && rightsGate.httpStatus === 409 && rightsGate.toneAckRequired) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: {
+            code: "TONE_ACK_REQUIRED",
+            message: rightsGate.reviewWarnings[0] ?? "톤 서명 확인(tone.ack)이 필요합니다.",
+          },
+          issues: rightsGate.reviewWarnings,
+        },
+        { status: 409 },
       );
     }
 
     if (
       (needsQualityReview(normalized.content, edition.status) ||
-        suitability.reviewWarnings.length > 0) &&
+        rightsGate.reviewWarnings.length > 0) &&
       !acknowledged
     ) {
       return NextResponse.json(
@@ -258,10 +279,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           error: {
             code: "QUALITY_GATE_REVIEW",
             message:
-              suitability.reviewWarnings[0] ??
+              rightsGate.reviewWarnings[0] ??
               "자동 품질 점검을 통과하지 못한 콘텐츠입니다. 내용을 확인한 뒤 확인 체크 후 발행해 주세요.",
           },
-          issues: suitability.reviewWarnings,
+          issues: rightsGate.reviewWarnings,
         },
         { status: 409 },
       );
@@ -279,6 +300,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       issueDate,
       published_at: resolvedPublishedAt,
     };
+    const publicContent = projectPublicEditionContent(content);
 
     const editionUpdate: Record<string, unknown> = {
       ...payloadColumns,
@@ -331,7 +353,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         p_title: resolvedTitle,
         p_subtitle: resolvedSubtitle,
         p_summary: resolvedSummary,
-        p_blocks: content,
+        p_blocks: publicContent,
         p_published_at: resolvedPublishedAt,
         p_edition_patch: Object.keys(payloadColumns).length > 0 ? payloadColumns : null,
       });
@@ -384,7 +406,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       let { error: issueErr } = await supabase
         .from("magazine_issues")
         .upsert(
-          { broker_id: ctx.slug, issue_date: issueDate, content, updated_at: nowIso },
+          { broker_id: ctx.slug, issue_date: issueDate, content: publicContent, updated_at: nowIso },
           { onConflict: "broker_id,issue_date" },
         );
       if (
@@ -393,7 +415,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       ) {
         const retryIssue = await supabase
           .from("magazine_issues")
-          .upsert({ broker_id: ctx.slug, issue_date: issueDate, content }, { onConflict: "broker_id,issue_date" });
+          .upsert({ broker_id: ctx.slug, issue_date: issueDate, content: publicContent }, { onConflict: "broker_id,issue_date" });
         issueErr = retryIssue.error;
       }
       if (issueErr) {
@@ -448,6 +470,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
             })
             .then(() => undefined, () => undefined);
         }
+        void refreshBrokerStyleProfileNonBlocking(supabase, ctx.userId, ctx.brokerKeys, {
+          baselineContent: edition.content,
+          publishedContent: content,
+        });
       }
     }
 

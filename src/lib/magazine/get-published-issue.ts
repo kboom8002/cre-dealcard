@@ -15,6 +15,7 @@ import { resolveBroker, type ResolvedBroker } from '@/lib/magazine/resolve-broke
 import {
   findIssueForDate, isUnpublishedContent, maskPublicAddresses, type MagazineContent,
 } from '@/lib/magazine/public-page-data';
+import { projectPublicEditionContent } from '@/domain/magazine/publish-rights-gate';
 
 export type PublishedIssueResult =
   | { kind: 'ok'; date: string; broker: ResolvedBroker; data: MagazineContent }
@@ -26,9 +27,9 @@ export type PublishedIssueResult =
 /** content 가 초안/검수대기로 표시되어 있으면 true — 공개하지 않는다. (구현은 public-page-data 의 단일 판정) */
 export { isUnpublishedContent };
 
-/** 공개 응답용 정제 — 지번 마스킹(복사본 반환). */
+/** 공개 응답용 정제 — 지번 마스킹 + 내부 권리/검수 메타 제거(T13). */
 export function maskIssueForPublic(content: MagazineContent): MagazineContent {
-  return maskPublicAddresses(content);
+  return projectPublicEditionContent(maskPublicAddresses(content));
 }
 
 export async function getPublishedIssue(

@@ -37,7 +37,13 @@ const log = createModuleLogger('magazine-send-gate');
 export const DISPATCH_LEDGER_TABLE = 'magazine_dispatch_logs';
 
 /** send-flags.ts의 SendBlockReason + 반송/신고 억제 + 원장 불가 + provider 실패(실패는 blocked 집계가 아닌 failed로 센다) */
-export type GateBlockReason = SendBlockReason | 'SUPPRESSED' | 'LEDGER_UNAVAILABLE' | 'PROVIDER_FAILED';
+export type GateBlockReason =
+  | SendBlockReason
+  | 'SUPPRESSED'
+  | 'LEDGER_UNAVAILABLE'
+  | 'PROVIDER_FAILED'
+  | 'ALREADY_SENT_TODAY'
+  | 'CADENCE_DOWNGRADED';
 
 export type GateChannel = 'email' | 'kakao';
 export type GateKind = 'weekly' | 'flash';
@@ -59,6 +65,10 @@ export interface GateSubscriber {
   /** 'ok' | 'bounced' | 'complained' */
   email_delivery_status?: string | null;
   suppressed?: boolean;
+  /** 구독자 희망 수신 주기 ('daily' | 'weekly' | 'monthly') */
+  preferred_cadence?: string | null;
+  /** 동일 KST 날짜에 이미 타 주기 메일/알림톡이 정상 도달했는지 여부 (R-CAD-05) */
+  sent_today_kst?: boolean;
 }
 
 export interface GateRendered {
@@ -89,6 +99,8 @@ export interface GateInput {
   brokerId: string;
   brokerUserId?: string | null;
   kind: GateKind;
+  /** 발행 주기 ('daily' | 'weekly' | 'monthly' | 'special') */
+  cadence?: 'daily' | 'weekly' | 'monthly' | 'special' | string;
   rendered: GateRendered;
   /** 브로커 일일 상한(메시지 수). MAGAZINE_DAILY_CAP 환경변수가 있으면 그 값이 우선. 둘 다 없으면 상한 미적용 */
   dailyCap?: number;
@@ -214,6 +226,13 @@ export function evaluateGate(input: GateInput, now: Date, dryRun: boolean): { bl
   }
   if (sub.suppressed) {
     return { blocked: 'UNSUBSCRIBED' };
+  }
+  const effectiveCadence = (input.cadence ?? (input.kind === 'weekly' ? 'weekly' : 'special')).toString().toLowerCase();
+  if (sub.preferred_cadence === 'monthly' && (effectiveCadence === 'daily' || effectiveCadence === 'weekly')) {
+    return { blocked: 'CADENCE_DOWNGRADED', detail: 'subscriber opted into monthly-only cadence' };
+  }
+  if (sub.sent_today_kst === true) {
+    return { blocked: 'ALREADY_SENT_TODAY', detail: 'max 1 edition per KST day' };
   }
   if (!sub.marketing_consent_at) return { blocked: 'NO_CONSENT' };
   if (sub.confirm_status !== 'confirmed') return { blocked: 'PENDING_CONFIRM' };

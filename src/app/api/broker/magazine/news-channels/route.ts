@@ -27,6 +27,7 @@ import {
 } from "@/domain/magazine/news-channels";
 import { clusterArticlesIntoFiveIssues } from "@/domain/magazine/issue-clustering";
 import { normalizePreferredRegions } from "@/domain/magazine/broker-preferences";
+import { sanitizeReaderText } from "@/lib/magazine/llm-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -436,7 +437,7 @@ export async function POST(req: NextRequest) {
       return jsonError("INVALID_TITLE", "기사 제목을 4자 이상 입력해 주세요.", 400);
     }
     const rawChannel = typeof body.channel === "string" ? body.channel : "";
-    const rawSummary = cleanNewsText(typeof body.summary === "string" ? body.summary : "");
+    const rawSummary = sanitizeReaderText(cleanNewsText(typeof body.summary === "string" ? body.summary : ""));
     const rawSource = cleanNewsText(typeof body.source === "string" ? body.source : "") || "중개사 엄선 브리핑";
     const rawUrl = typeof body.url === "string" && safeHttpUrl(body.url.trim()) ? body.url.trim() : undefined;
 
@@ -458,7 +459,7 @@ export async function POST(req: NextRequest) {
       title,
       summary:
         rawSummary ||
-        `핵심 팩트: ${title} | 브로커 임플리케이션: 매수자·건물주 고객에게 추천하는 주요 소식입니다.`,
+        `${title} 관련 주요 상업용 부동산 시장 소식입니다. 매수 및 임대차 조건 점검 시 함께 참고하시기 바랍니다.`,
       source: rawSource,
       ...(rawUrl ? { url: rawUrl } : {}),
       sentiment:

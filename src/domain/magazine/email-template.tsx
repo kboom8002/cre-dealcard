@@ -12,7 +12,7 @@
  *  - 링크는 https 절대 URL만(localhost·undefined 포함 시 throw), 목적별로 분리: 매거진 보기 / 전화 상담(tel:) / 수신거부.
  *  - 전송자 명칭이 없으면 throw(MISSING_SENDER) → 호출측(sendGate)이 발송을 차단한다.
  */
-import { MARKET_TEMP_CONFIG, type MarketTemperature } from './types';
+import { MARKET_TEMP_CONFIG, formatReaderMarketStatusLabel, type MarketTemperature } from './types';
 import { formatShortIssueSource, parseMarketBriefingBullets } from './issue-clustering';
 import { buildMobileLead60CharHook, glossStandardReaderCopy } from './editorial-copy-contract';
 import { decodeEntities, escapeHtml, safePersonName, safeTemplateVar, stripTags } from '@/lib/magazine/escape';
@@ -53,12 +53,19 @@ export interface MagazineEmailMonthlyChartInput {
   value?: string;
   label?: string;
   deltaText?: string;
+  authorityLabel?: string;
+  asOf?: string;
+  readingGuide?: string;
+  includeReportingLagNotice?: boolean;
+  series?: Array<{ label: string; value: string; secondary?: string }>;
 }
 
 export interface MagazineEmailInput extends Omit<BaseMagazineEmailInput, 'edition'> {
   edition: Omit<BaseMagazineEmailInput['edition'], 'deals' | 'topNews'> & {
     /** 발행 주기 ('daily' | 'weekly' | 'monthly' | 'special') */
     cadence?: MagazineCadenceKind | string;
+    /** 중개사 누적 발행 호수 — 설정 시 [자문 제N호] 말머리 부여 (WP-M3: M3.3) */
+    issueSerialNumber?: number;
     showMarketTempBadge?: boolean;
     monthlyCharts?: MagazineEmailMonthlyChartInput[];
     deals?: MagazineEmailDealInput[];
@@ -68,6 +75,8 @@ export interface MagazineEmailInput extends Omit<BaseMagazineEmailInput, 'editio
   officeRegNumber?: string | null;
   /** 공인중개사법 제18조의2 법정 표시사항: 대표자 성명 */
   representativeName?: string | null;
+  /** WP-P1-3: 세그먼트 캐시 기반 구독자 맞춤 권역 인사이트 (없으면 생략) */
+  personalizedInsert?: string | null;
 }
 
 export function resolveCadenceSubtitle(cadence?: string | null): string {
@@ -76,6 +85,22 @@ export function resolveCadenceSubtitle(cadence?: string | null): string {
   if (norm === 'monthly') return '월간 부동산 브리핑';
   if (norm === 'special' || norm === 'flash') return '호외 부동산 브리핑';
   return '주간 부동산 브리핑';
+}
+
+export function measureMobileSubjectFit(subject: string, maxChars = 28): {
+  length: number;
+  maxChars: number;
+  fitsFirstLine: boolean;
+  previewText: string;
+} {
+  const clean = (subject ?? '').trim();
+  const chars = Array.from(clean);
+  return {
+    length: chars.length,
+    maxChars,
+    fitsFirstLine: chars.length <= maxChars,
+    previewText: chars.slice(0, maxChars).join(''),
+  };
 }
 
 export { renderMagazineKakaoText, MagazineRenderError };
@@ -151,7 +176,7 @@ export function expandCreTermsFirstOccurrence(text: string): string {
 // ───────────────────────── 섹션 빌더 ─────────────────────────
 
 function sectionTitle(label: string): string {
-  return `<tr><td class="mag-pad" style="padding:20px 28px 8px;font-family:${FONT};font-size:18px;font-weight:bold;line-height:1.5;color:${COLORS.text};word-break:keep-all;">${escapeHtml(label)}</td></tr>`;
+  return `<tr><td class="mag-pad" style="padding:20px 28px 8px;font-family:${FONT};font-size:20px;font-weight:bold;line-height:1.5;color:${COLORS.text};word-break:keep-all;">${escapeHtml(label)}</td></tr>`;
 }
 
 function resolveDealHref(rawUrl: unknown, viewOrigin: string): string | null {
@@ -221,22 +246,50 @@ function monthlyChartsHtml(
       value: pt(c?.value, 40),
       label: pt(c?.label, 40),
       deltaText: pt(c?.deltaText, 60),
+      authorityLabel: pt(c?.authorityLabel, 80),
+      asOf: pt(c?.asOf, 40),
+      readingGuide: pt(c?.readingGuide, 120),
+      includeReportingLagNotice: c?.includeReportingLagNotice !== false,
+      series: Array.isArray(c?.series) ? c.series.slice(0, 6) : [],
     }))
     .filter((c) => c.title);
   if (!valid.length) return { html: '', lines: [] };
 
-  const rows = valid.map(
-    (c) =>
+  const rows = valid.map((c) => {
+    const seriesTable =
+      c.series.length > 0
+        ? `<table role="table" width="100%" cellpadding="4" cellspacing="0" border="0" style="margin-top:8px;border-collapse:collapse;font-size:13px;color:${COLORS.text};">` +
+          `<thead><tr style="border-bottom:1px solid ${COLORS.border};"><th align="left" style="color:${COLORS.muted};">기준</th><th align="right" style="color:${COLORS.muted};">수치</th></tr></thead>` +
+          `<tbody>${c.series
+            .map(
+              (ptItem) =>
+                `<tr style="border-bottom:1px solid ${COLORS.border};"><td>${escapeHtml(pt(ptItem.label, 30))}</td><td align="right"><strong>${escapeHtml(pt(ptItem.value, 30))}</strong>${ptItem.secondary ? ` (${escapeHtml(pt(ptItem.secondary, 30))})` : ''}</td></tr>`,
+            )
+            .join('')}</tbody></table>`
+        : '';
+    const lagNotice = c.includeReportingLagNotice
+      ? `<div style="font-size:12px;line-height:1.5;color:${COLORS.muted};padding-top:4px;">주의: 최근 달은 실거래 신고 기한(계약 후 30일) 전이라 추후 건수가 늘어날 수 있습니다.</div>`
+      : '';
+    return (
       `<tr><td style="padding:12px 16px;border-bottom:1px solid ${COLORS.border};font-family:${FONT};word-break:keep-all;">` +
-      `<div style="font-size:14px;font-weight:bold;color:${COLORS.muted};">${escapeHtml(c.title)}</div>` +
+      `<div style="font-size:15px;font-weight:bold;color:${COLORS.text};">${escapeHtml(c.title)}</div>` +
       (c.value
         ? `<div style="font-size:18px;font-weight:bold;line-height:1.5;color:${COLORS.link};padding-top:2px;">${c.label ? `${escapeHtml(c.label)}: ` : ''}${escapeHtml(c.value)}</div>`
         : '') +
       (c.deltaText
         ? `<div style="font-size:14px;line-height:1.55;color:${COLORS.muted};">${escapeHtml(c.deltaText)}</div>`
         : '') +
-      `</td></tr>`,
-  );
+      (c.readingGuide
+        ? `<div style="font-size:13px;line-height:1.5;color:${COLORS.text};padding-top:4px;">읽는 법: ${escapeHtml(c.readingGuide)}</div>`
+        : '') +
+      seriesTable +
+      (c.authorityLabel || c.asOf
+        ? `<div style="font-size:12px;line-height:1.5;color:${COLORS.muted};padding-top:4px;">자료: ${escapeHtml(c.authorityLabel || '공공통계')}${c.asOf ? ` (${escapeHtml(c.asOf)})` : ''}</div>`
+        : '') +
+      lagNotice +
+      `</td></tr>`
+    );
+  });
   const lines = valid.map(
     (c) => `- ${c.title}${c.value ? `: ${c.value}` : ''}${c.deltaText ? ` (${c.deltaText})` : ''}`,
   );
@@ -286,12 +339,12 @@ function taxClinicHtml(t: MagazineTaxClinicInput | null | undefined): { html: st
 }
 
 function button(href: string, label: string, bg: string, fg: string, border?: string): string {
-  // 불릿프루프: td bgcolor + a 인라인 블록 (Outlook은 td 배경 사용, 그라디언트 없음)
-  const tdStyle = `background-color:${bg};${border ? `border:2px solid ${border};` : ''}`;
+  // 불릿프루프: td bgcolor + a 인라인 블록 (Outlook은 td 배경 사용, 그라디언트 없음, 시니어 56px+ 터치 높이)
+  const tdStyle = `background-color:${bg};height:56px;min-height:56px;${border ? `border:2px solid ${border};` : ''}`;
   return (
     `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="display:inline-block;margin:0 4px 8px;"><tr>` +
     `<td align="center" bgcolor="${bg}" style="${tdStyle}">` +
-    `<a href="${escapeHtml(href)}" target="_blank" style="display:inline-block;padding:14px 26px;font-family:${FONT};font-size:16px;font-weight:bold;line-height:1.25;color:${fg};text-decoration:none;">${escapeHtml(label)}</a>` +
+    `<a href="${escapeHtml(href)}" target="_blank" style="display:inline-block;padding:16px 26px;font-family:${FONT};font-size:17px;font-weight:bold;line-height:1.3;color:${fg};text-decoration:none;">${escapeHtml(label)}</a>` +
     `</td></tr></table>`
   );
 }
@@ -338,10 +391,17 @@ export function renderMagazineEmail(input: MagazineEmailInput): MagazineEmailRen
       : '';
   const temp = typeof input.edition.marketTemp === 'string' ? input.edition.marketTemp.trim() : '';
   const tempKey: MarketTemperature | null = isSupportedTemp(temp) ? temp : null; // 미지원 라벨은 숨김
-  const showTempBadge = Boolean(tempKey) && input.edition.showMarketTempBadge !== false;
+  const readerMarketLabel = tempKey ? formatReaderMarketStatusLabel(tempKey) : '';
+  const showTempBadge = Boolean(tempKey && readerMarketLabel) && input.edition.showMarketTempBadge === true;
 
-  // 제목: (광고) 접두 + [전송자] + 제목. 광고 표기는 반드시 맨 앞.
-  const subject = `(광고) [${broker}] ${title || cadenceSubtitle}`;
+  // 제목: (광고) 접두 + [전송자] + [자문 제N호]? + 제목. 광고 표기는 반드시 맨 앞.
+  const serialPrefix =
+    typeof input.edition.issueSerialNumber === 'number' &&
+    Number.isFinite(input.edition.issueSerialNumber) &&
+    input.edition.issueSerialNumber > 0
+      ? `[자문 제${Math.floor(input.edition.issueSerialNumber)}호] `
+      : '';
+  const subject = `(광고) [${broker}] ${serialPrefix}${title || cadenceSubtitle}`;
   const preheaderSource = (headlineText || title)
     .replace(/^\s*[•·▪▸\-*]\s+/gm, '')
     .replace(/\n+/g, ' ')
@@ -390,7 +450,7 @@ export function renderMagazineEmail(input: MagazineEmailInput): MagazineEmailRen
       `<h1 style="margin:8px 0 6px;font-size:23px;line-height:1.4;color:${COLORS.text};font-weight:bold;word-break:keep-all;">${escapeHtml(title || cadenceSubtitle)}</h1>` +
       (headerDateLine ? `<div style="font-size:14px;line-height:1.5;color:${COLORS.muted};">${escapeHtml(headerDateLine)}</div>` : '') +
       (showTempBadge && tempKey
-        ? `<div style="padding-top:10px;"><span style="display:inline-block;padding:5px 14px;border:1px solid ${TEMP_COLOR[tempKey]};font-size:14px;font-weight:bold;line-height:1.4;color:${TEMP_COLOR[tempKey]};background-color:${COLORS.cardBg};">시장 상태: ${escapeHtml(tempKey)}</span></div>`
+        ? `<div style="padding-top:10px;"><span style="display:inline-block;padding:5px 14px;border:1px solid ${TEMP_COLOR[tempKey]};font-size:14px;font-weight:bold;line-height:1.4;color:${TEMP_COLOR[tempKey]};background-color:${COLORS.cardBg};">시장 상태: ${escapeHtml(readerMarketLabel)}</span></div>`
         : '') +
       `</td></tr>`,
   );
@@ -412,6 +472,19 @@ export function renderMagazineEmail(input: MagazineEmailInput): MagazineEmailRen
       briefingHtml +
       `</td></tr>`,
   );
+
+  const personalizedClean = input.personalizedInsert
+    ? expandCreTermsFirstOccurrence(body(maskAddress(input.personalizedInsert), 380))
+    : '';
+  if (personalizedClean) {
+    blocks.push(
+      `<tr><td class="mag-pad" style="padding:8px 28px 4px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${COLORS.panelBg}" style="background-color:${COLORS.panelBg};border:1px solid ${COLORS.border};border-left:4px solid ${COLORS.ctaBg};">` +
+        `<tr><td style="padding:12px 16px;font-family:${FONT};font-size:15px;line-height:1.75;color:${COLORS.text};word-break:keep-all;">` +
+        `<div style="font-size:14px;font-weight:bold;color:${COLORS.link};padding-bottom:4px;">맞춤 권역 브리핑</div>` +
+        `<div>${hp(personalizedClean)}</div>` +
+        `</td></tr></table></td></tr>`,
+    );
+  }
 
   // CTA: 매거진 보기 / 전화 상담 (링크 목적 분리)
   blocks.push(
@@ -441,10 +514,10 @@ export function renderMagazineEmail(input: MagazineEmailInput): MagazineEmailRen
         news
           .map(
             (n) =>
-              `<tr><td style="padding:10px 14px;border-bottom:1px solid ${COLORS.border};font-family:${FONT};word-break:keep-all;overflow-wrap:break-word;">` +
-              `<div style="font-size:15px;font-weight:bold;line-height:1.55;color:${COLORS.text};">• ${escapeHtml(n.title)}${n.source ? ` <span style="display:inline-block;padding:1px 6px;border:1px solid ${COLORS.border};background-color:${COLORS.cardBg};font-size:14px;font-weight:bold;color:${COLORS.muted};">${escapeHtml(n.source)}</span>` : ''}</div>` +
+              `<tr><td style="padding:12px 14px;border-bottom:1px solid ${COLORS.border};font-family:${FONT};word-break:keep-all;overflow-wrap:break-word;">` +
+              `<div style="font-size:18px;font-weight:bold;line-height:1.5;color:#111111;">• ${escapeHtml(n.title)}${n.source ? ` <span style="display:inline-block;padding:1px 6px;border:1px solid ${COLORS.border};background-color:${COLORS.cardBg};font-size:14px;font-weight:bold;color:${COLORS.muted};">${escapeHtml(n.source)}</span>` : ''}</div>` +
               (n.brief
-                ? `<div style="font-size:14px;line-height:1.65;color:${COLORS.muted};padding-top:3px;">${escapeHtml(n.brief)}</div>`
+                ? `<div style="font-size:16px;line-height:1.65;color:#111111;padding-top:4px;">${escapeHtml(n.brief)}</div>`
                 : '') +
               `</td></tr>`,
           )
@@ -518,13 +591,16 @@ ${blocks.join('\n')}
   textParts.push(`(광고) ${broker} ${cadenceSubtitle}`);
   textParts.push(title || cadenceSubtitle);
   if (headerDateLine) textParts.push(headerDateLine);
-  if (showTempBadge && tempKey) textParts.push(`시장 상태: ${tempKey}`);
+  if (showTempBadge && tempKey) textParts.push(`시장 상태: ${readerMarketLabel}`);
   textParts.push('');
   if (who) textParts.push(`${who}님, 안녕하세요.`);
   if (showAsBullets) {
     textParts.push(...parsedBriefing.items.map((item) => `- ${item}`));
   } else if (headlineText) {
     textParts.push(headlineText);
+  }
+  if (personalizedClean) {
+    textParts.push('', '[맞춤 권역 브리핑]', personalizedClean);
   }
   textParts.push('', `▶ 매거진 전체 보기: ${viewUrl}`);
   if (telHref && contact) textParts.push(`▶ 전화 상담: ${contact}`);
