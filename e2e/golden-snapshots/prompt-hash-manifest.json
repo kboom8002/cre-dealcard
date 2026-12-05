@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-02T12:43:04.518Z",
-  "aggregateSha256": "f859f476b4d100c3089bc6284e15a6d2affc52bdc4b42b0a2241113687936fa6",
+  "updatedAt": "2026-12-05T11:40:02.274Z",
+  "aggregateSha256": "cab795dd833f4c9883809dbbf38de28f4d1e621c3f58a2ddd41e575af62c17ec",
   "files": {
     "src/ai/model-selector.ts": "708f3142c39ea6555df31fb836e194055154b835614892e51e8484568f973e20",
     "src/ai/prompts/broker-deal-card.ts": "12967c3b111d378ab6d5bc88781a213abd63dff041b0df333a965ba7bb22f0ca",
@@ -13,7 +13,7 @@
     "src/ai/prompts/inquiry-qualifier.ts": "e0b5531e4b6596917204fa985a4ff46f146ccfa238995a2d4b0cf9d4adf6e4ad",
     "src/ai/prompts/lease-deal-card.ts": "64867d9975fbb5d288b71111e15b967615c206782260e2f2354c527d88c22542",
     "src/ai/prompts/leasing-page-writer.ts": "441a37ab00119c441f201905f7c895892b2f8f9f5068b36b9174a97db0791f38",
-    "src/ai/prompts/magazine-taskflow.ts": "46b07f0119b0937aa290878c9b697475101a25d876cf9cd15ded1edff958753e",
+    "src/ai/prompts/magazine-taskflow.ts": "2c66d6a6a521f59bfe4eb8c9af92b552da05ff83c2f7c79e5ddf3e45e2fa027d",
     "src/ai/prompts/memo-router.ts": "1f0fbdab91b8ef91aa4a735cb3ded699b0e1e906f1c084832efd187ba2eeab52",
     "src/ai/prompts/schedule-advisor.ts": "9059d14703541eea9b294800589535e8222193ae33949175eef575f000e939f7",
     "src/ai/prompts/snapshot-agent.ts": "601cd7ef95d308f056b9546a405710976cea6f02b3cf0ffd65a44fd1cab9af09",

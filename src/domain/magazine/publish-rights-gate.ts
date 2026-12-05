@@ -48,12 +48,18 @@ export interface RemediationHint {
 export interface UnifiedPublishGateInput {
   content: Record<string, unknown>;
   cadence?: 'daily' | 'weekly' | 'monthly' | 'special' | string | null;
+  formatMode?: 'standard' | 'simple';
+  strictCraftGate?: boolean;
   surface?: DeliverySurfaceKind;
   isCorrection?: boolean;
   /** 발행 컷오버 이전(legacy schemaVersion:1, rightsDecisions 미존재) 수정 없이 단순 재열람인지 여부 (T17) */
   legacyCompatibilityOnly?: boolean;
   /** 증빙 있는 현장 방문 기록 (T15) */
   onsiteRecord?: Record<string, unknown> | null;
+  preferredRegions?: string[];
+  selectedDealTitles?: string[];
+  renderedEmailHtml?: string;
+  renderedKakaoSummary?: string;
 }
 
 export interface UnifiedPublishGateResult {
@@ -132,7 +138,7 @@ export function inferAssetLicenseKind(item: Record<string, unknown>): AssetLicen
   if (kogl === '4' || kogl === 'KOGL-4' || kogl.includes('제4유형')) {
     return 'kogl_type4_restricted';
   }
-  if (item.isCuratedFallback === true || id.startsWith('pool-')) {
+  if (item.isCuratedFallback === true || id.startsWith('pool-') || /^curated-/i.test(id)) {
     return 'curated_static_fallback';
   }
   return null;
@@ -304,24 +310,20 @@ export function evaluateUnifiedPublishGate(
     }
   }
 
-  // 2. 폴백 전용 일간/주간 최신호 차단 (T03)
-  if (
-    !input.legacyCompatibilityOnly &&
-    (cadence === 'daily' || cadence === 'weekly') &&
-    unitIssues.length > 0
-  ) {
-    const everyFallback = unitIssues.every((it) => {
+  // 2. 폴백/정적 큐레이션 예문 1건 이상 포함 시 전 주기 발행 하드 차단 (T03 / W1-CURATED)
+  if (!input.legacyCompatibilityOnly && unitIssues.length > 0) {
+    const anyFallback = unitIssues.some((it) => {
       if (!isRecord(it)) return false;
       const lic = inferAssetLicenseKind(it);
       return lic === 'curated_static_fallback';
     });
-    if (everyFallback) {
+    if (anyFallback) {
       hardBlocks.push(
-        `${cadence === 'daily' ? '일간' : '주간'} 최신호는 오프라인 정적 예시(폴백) 기사만으로 발행할 수 없습니다.`,
+        `${cadence === 'daily' ? '일간' : cadence === 'monthly' ? '월간' : '주간'} 최신호는 오프라인 정적 예시(큐레이션 폴백) 기사를 포함해 발행할 수 없습니다.`,
       );
       remediationHints.push({
         fieldPath: 'unitIssues',
-        suggestion: '실수집 기사 1건 이상을 연결하거나 무소식 주간 정직 고지 템플릿을 사용하세요.',
+        suggestion: '정적 예문(curated-*)을 제거하고 실수집 기사만 남기거나 무소식 안내를 사용하세요.',
       });
     }
   }
@@ -337,12 +339,49 @@ export function evaluateUnifiedPublishGate(
   }
 
   // 4. 콘텐츠 정책 적합성 게이트 위임
-  const suitability = runNewsletterContentSuitabilityGate(content, { cadence });
+  const suitability = runNewsletterContentSuitabilityGate(content, {
+    cadence,
+    formatMode: input.formatMode,
+    strictPlaybookMarkers: input.strictCraftGate === true,
+    legacyCompatibilityOnly: input.legacyCompatibilityOnly,
+    renderedEmailHtml: input.renderedEmailHtml,
+    renderedKakaoSummary: input.renderedKakaoSummary,
+  });
   for (const hv of suitability.hardViolations) {
     if (!hardBlocks.includes(hv)) hardBlocks.push(hv);
   }
   for (const rw of suitability.reviewWarnings) {
     if (!reviewWarnings.includes(rw)) reviewWarnings.push(rw);
+  }
+
+  // 4.5. 카피 크래프트 오라클 판정 연결 (빈 초안·무소식 공지 제외)
+  // - 금지 은유(bannedMetaphorsDetected) 및 간편판 약어 누출은 모든 발행에서 422 차단
+  // - strictCraftGate(상용 SPA/발행 검수)에서는 R1-NL-COPY-01~10 전 규칙 미달도 422 차단
+  const hasEditorialBody = Boolean(
+    asStr(content.headline) || asStr(content.briefing ?? content.ai_briefing),
+  );
+  const isZeroNewsEdition = Boolean(asStr(content.zeroNewsNotice)) && unitIssues.length === 0;
+  if (!input.legacyCompatibilityOnly && hasEditorialBody && !isZeroNewsEdition) {
+    const bannedMetaphors = suitability.editorialCraft.bannedMetaphorsDetected ?? [];
+    if (bannedMetaphors.length > 0) {
+      const msg = `[R1-NL-COPY-09] 금지 은유(${bannedMetaphors.join(', ')})가 포함되어 발행할 수 없습니다.`;
+      if (!hardBlocks.includes(msg)) hardBlocks.push(msg);
+    }
+    if (
+      (input.formatMode ?? (asStr(content.format) === 'simple' ? 'simple' : 'standard')) === 'simple' &&
+      suitability.editorialCraft.unglossedJargonTerms.length > 0
+    ) {
+      const msg = `[R1-NL-COPY-04] 간편판 금지 용어(${suitability.editorialCraft.unglossedJargonTerms.join(', ')})가 남았습니다.`;
+      if (!hardBlocks.includes(msg)) hardBlocks.push(msg);
+    }
+    if (input.strictCraftGate === true && !suitability.editorialCraft.passedAllApplicable) {
+      for (const adv of suitability.editorialCraft.craftAdvisories) {
+        if (!hardBlocks.includes(adv)) hardBlocks.push(adv);
+      }
+      if (suitability.editorialCraft.craftAdvisories.length === 0) {
+        hardBlocks.push(`카피 품질 기준 미달(craftScore=${suitability.editorialCraft.craftScore}점)`);
+      }
+    }
   }
 
   // 5. WP-M4 톤 서명 검증 (V-66, V-67): 간격=2 또는 매물 동봉+긍정 톤일 때 tone.ack 필수

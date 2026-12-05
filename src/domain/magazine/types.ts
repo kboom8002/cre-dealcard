@@ -353,6 +353,10 @@ export interface AxiosUnitIssue {
   originOrg?: string;
   /** 원문 발행일 (YYYY-MM-DD) */
   publishedAtYmd?: string;
+  /** 원문 발행 ISO 타임스탬프 */
+  publishedAt?: string;
+  /** 정적 큐레이션 폴백 예문 여부 (발행·발송 차단용) */
+  isCuratedFallback?: boolean;
   /** 모집단·분모 라벨 (예: 임대 가능 면적 기준, 한국부동산원 6층+ 일반빌딩) */
   populationLabel?: string;
   /** 자산 규모 구분 */
@@ -425,6 +429,10 @@ export interface MonthlyRegionalChart {
   placeholderNotice?: string;
   sourceMode?: MonthlyChartSourceMode;
   completenessStatus?: MonthlySeriesCompletenessStatus;
+  /** 최근 30일 신고 기한 이내 미완결 월 포함 여부 */
+  isProvisional?: boolean;
+  /** 내부 진단 문구 (독자 화면 미노출) */
+  internalDiagnostic?: string;
   cancelledCount?: number;
   shareDealExcludedCount?: number;
   holdCount?: number;
@@ -507,6 +515,8 @@ export interface EditionContentV1 {
   monthlyRegion?: string;
   issueSerialNumber?: number;
   editorialFormatPreset?: 'axios_5card' | 'pb_advisory_6070';
+  /** 독자 역할 (보유자 건물주 vs 매수 검토자) */
+  audienceRole?: 'owner' | 'buyer';
   monthlyDashboard?: Record<string, unknown>;
   cutoffKst?: string;
   snapshotId?: string;

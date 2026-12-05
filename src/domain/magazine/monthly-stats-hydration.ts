@@ -393,7 +393,38 @@ function buildBokBuyerImplication(params: {
 }
 
 export const BOK_INSUFFICIENT_DATA_NOTE =
-  '한국은행 ECOS 기준금리 실시간 연동 대기 (표본 부족)';
+  '시장 기준 참고치 기준 (공식 통계 실시간 연동 대기 항목 제외)';
+
+function isMonthProvisionalKst(ym: string, now = new Date()): boolean {
+  if (!/^\d{4}-\d{2}$/.test(ym)) return false;
+  const year = Number(ym.slice(0, 4));
+  const month = Number(ym.slice(5, 7));
+  const monthEndMs = Date.UTC(year, month, 0, 23, 59, 59);
+  const diffDays = (now.getTime() - monthEndMs) / (1000 * 60 * 60 * 24);
+  return diffDays < 30;
+}
+
+function buildContiguousMonths(months: readonly string[], maxLen = 13): string[] {
+  if (months.length === 0) return [];
+  const sorted = [...months].sort();
+  const first = sorted[0];
+  const last = sorted[sorted.length - 1];
+  let y = Number(first.slice(0, 4));
+  let m = Number(first.slice(5, 7));
+  const endY = Number(last.slice(0, 4));
+  const endM = Number(last.slice(5, 7));
+  const out: string[] = [];
+  while (y < endY || (y === endY && m <= endM)) {
+    out.push(`${y}-${String(m).padStart(2, '0')}`);
+    m += 1;
+    if (m > 12) {
+      m = 1;
+      y += 1;
+    }
+    if (out.length >= 24) break;
+  }
+  return out.slice(-maxLen);
+}
 export const MOLIT_BAND_INSUFFICIENT_DATA_NOTE =
   '실거래 표본 부족 (최소 3건 이상 시 비중 산출)';
 
@@ -464,13 +495,13 @@ function buildBokLoanRateChart(
       : `${meta.primaryDistrict} 조달금리 기준 참고치 vs 기대 임대수익률`,
     subtitle: hasLiveRates
       ? '한국은행 예금은행 대출금리(%)와 권역 기대 임대수익률 기준선 비교'
-      : BOK_INSUFFICIENT_DATA_NOTE,
+      : '상업담보 기준금리·신축 본PF 기준금리 참고치와 권역 기대 임대수익률 비교',
     authorityLabel: hasLiveRates
       ? '한국은행 ECOS 경제통계시스템 · 권역 기대수익률 비교'
-      : `${BOK_INSUFFICIENT_DATA_NOTE} · 시장 기준 참고치`,
+      : '시장 기준 참고치 (공식 통계 아님)',
     asOf: hasLiveRates
       ? `${series[series.length - 1].label} 한국은행 발표`
-      : BOK_INSUFFICIENT_DATA_NOTE,
+      : '시장 기준 참고치 기준',
     unit: '%',
     highlightMetric: {
       label: `${meta.primaryDistrict} 대출금리 · 기대수익률`,
@@ -493,7 +524,7 @@ function buildBokLoanRateChart(
       expectedYieldPct: meta.capRatePct,
     }),
     isPlaceholder: false,
-    ...(hasLiveRates ? {} : { placeholderNotice: BOK_INSUFFICIENT_DATA_NOTE }),
+    ...(hasLiveRates ? {} : { internalDiagnostic: 'BOK_ECOS_PENDING' }),
     sourceMode: hasLiveRates ? 'public_db' : 'reference_benchmark',
   };
 }
@@ -838,14 +869,14 @@ export function hydrateMonthlyChartsFromDbRows(
       bucket.set(ym, cur);
     }
 
-    const sortedMonths = Array.from(bucket.keys()).sort().slice(-6);
+    const sortedMonths = buildContiguousMonths(Array.from(bucket.keys()), 13);
     if (sortedMonths.length >= 2) {
       // 연면적(building_area > 0) 우선 사용, 연면적 표본이 전혀 없고 대지면적(land_area > 0)만 있을 때만 '대지 평당가'로 명시 분리 (혼합 평균·중앙값 절대 금지)
       const useLandBasis = totalGfaSamples === 0 && totalLandSamples > 0;
       const unitBasisLabel = useLandBasis ? '대지 평당가' : '연면적 평당가';
 
       const series: MonthlyChartSeriesPoint[] = sortedMonths.map((ym) => {
-        const b = bucket.get(ym)!;
+        const b = bucket.get(ym) ?? { count: 0, gfaPyeongPrices: [], landPyeongPrices: [] };
         const targetSamples = useLandBasis ? b.landPyeongPrices : b.gfaPyeongPrices;
         const medianPyeongManwon =
           b.count >= 3 && targetSamples.length >= 3
@@ -858,12 +889,23 @@ export function hydrateMonthlyChartsFromDbRows(
           displayPrimary: `${b.count}건`,
           displaySecondary: medianPyeongManwon
             ? `${medianPyeongManwon.toLocaleString()}만`
-            : '표본 부족',
+            : '미산출(3건 미만)',
         };
       });
+      const latestYm = sortedMonths[sortedMonths.length - 1];
+      const latestIsProvisional = isMonthProvisionalKst(latestYm);
+      const completedLastIdx = latestIsProvisional && series.length >= 3 ? series.length - 2 : series.length - 1;
+      const completedPrevIdx = Math.max(0, completedLastIdx - 1);
+      const completedLast = series[completedLastIdx];
+      const completedPrev = series[completedPrevIdx];
+      const diff = completedLast.primaryValue - completedPrev.primaryValue;
       const latest = series[series.length - 1];
-      const prev = series[series.length - 2];
-      const diff = latest.primaryValue - prev.primaryValue;
+      const completedDeltaLabel =
+        diff > 0
+          ? `${completedLast.label} ${completedLast.displayPrimary}(${completedPrev.label} 대비 +${diff}건)`
+          : diff < 0
+            ? `${completedLast.label} ${completedLast.displayPrimary}(${completedPrev.label} 대비 ${diff}건)`
+            : `${completedLast.label} ${completedLast.displayPrimary}(${completedPrev.label}과 동일)`;
       liveTxChart = {
         id: `${regionKey}-molit_tx_price_trend`,
         regionKey,
@@ -872,24 +914,26 @@ export function hydrateMonthlyChartsFromDbRows(
         title: `${meta.primaryDistrict} 통건물 월별 실거래량 · ${unitBasisLabel} 중앙값`,
         subtitle: `막대: 월 거래건수(건) · 하단 수치: ${unitBasisLabel} 중앙값(만원/평)`,
         authorityLabel: `국토교통부 실거래가 공개시스템 (통건물 ${unitBasisLabel} 중앙값)`,
-        asOf: `${sortedMonths[sortedMonths.length - 1]} 집계 · 직전월 신고 집계중`,
+        asOf: latestIsProvisional
+          ? `${sortedMonths[completedLastIdx]} 마감 · ${latestYm} 신고 집계 중`
+          : `${latestYm} 마감 집계`,
         unit: '건',
         secondaryUnit: '만원/평',
+        isProvisional: latestIsProvisional,
         highlightMetric: {
-          label: `최근 집계 거래건수 · 중앙 ${unitBasisLabel}`,
-          value: latest.displaySecondary
-            ? `${latest.displayPrimary} · ${unitBasisLabel} 중앙 ${latest.displaySecondary}`
-            : latest.displayPrimary,
-          deltaText:
-            diff > 0
-              ? `직전 집계월 대비 +${diff}건`
-              : diff < 0
-                ? `직전 집계월 대비 ${diff}건`
-                : '직전 집계월과 동일',
+          label: latestIsProvisional
+            ? `최근 마감월(${completedLast.label}) 거래 · 중앙 ${unitBasisLabel}`
+            : `최근 집계 거래건수 · 중앙 ${unitBasisLabel}`,
+          value: completedLast.displaySecondary && completedLast.secondaryValue !== undefined
+            ? `${completedLast.displayPrimary} · ${unitBasisLabel} 중앙 ${completedLast.displaySecondary}`
+            : completedLast.displayPrimary,
+          deltaText: latestIsProvisional
+            ? `${completedDeltaLabel} · ${latest.label} ${latest.displayPrimary} 집계 진행 중`
+            : completedDeltaLabel,
           tone: diff >= 0 ? 'positive' : 'neutral',
         },
         series,
-        buyerImplication: `${meta.primaryDistrict} 통건물 실거래가 최근 월 ${latest.displayPrimary} 체결되며 소수 고가·저가 거래 왜곡을 뺀 ${unitBasisLabel} 중앙값 흐름을 확인하실 수 있습니다.`,
+        buyerImplication: `${meta.primaryDistrict} 통건물 실거래가 ${completedLast.label} 기준 ${completedLast.displayPrimary} 체결되며 소수 고가·저가 거래 왜곡을 뺀 ${unitBasisLabel} 중앙값 흐름을 확인하실 수 있습니다.`,
         isPlaceholder: false,
         sourceMode: 'public_db',
       };
@@ -955,7 +999,7 @@ export function hydrateMonthlyChartsFromRpcRows(
   const sortedRows = [...(input.rpcRows ?? [])]
     .filter((r) => typeof r.ym === 'string' && /^\d{4}-\d{2}$/.test(r.ym))
     .sort((a, b) => a.ym.localeCompare(b.ym))
-    .slice(-6);
+    .slice(-13);
 
   let liveTxChart: MonthlyRegionalChart | null = null;
   if (sortedRows.length > 0 && sortedRows.some((r) => Number(r.tx_count ?? 0) > 0)) {

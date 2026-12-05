@@ -196,10 +196,23 @@ export function isSpecificNewsChannelId(value: unknown): value is SpecificNewsCh
 }
 
 const NON_CRE_GOSSIP_RE =
-  /여가수|연예인|아이돌|걸그룹|보이그룹|가수\s*[가-힣A-Za-z]|배우\s*[가-힣A-Za-z]|탤런트|개그맨|개그우먼|아나운서|방송인|유튜버|인플루언서|톱스타|셀럽|소속사|예능|드라마\s*출연|열애|결별|이혼\s*소송|불륜|스캔들|사생활|마약|폭행|성폭행|살인|구속\s*기소|구속영장|음주운전|도박|프로야구|프로축구|올림픽\s*메달|손흥민|오타니|탄핵|특검|계엄|공천|대선\s*후보|총선\s*출마/i;
+  /여가수|연예인|아이돌|걸그룹|보이그룹|가수\s*[가-힣A-Za-z]|배우\s*[가-힣A-Za-z]|탤런트|개그맨|개그우먼|아나운서|방송인|유튜버|인플루언서|톱스타|셀럽|소속사|예능|드라마\s*출연|열애|결별|이혼\s*소송|불륜|스캔들|사생활|마약|폭행|성폭행|살인|구속\s*기소|구속영장|음주운전|도박|프로야구|프로축구|올림픽\s*메달|손흥민|오타니|탄핵|특검|계엄|공천|대선\s*후보|총선\s*출마|명의\s*(?:로\s*)?바꾸면|증여세가\s*['"‘“]?헉|현재\s*시세는\s*$/i;
 
 const CELEBRITY_HOME_GOSSIP_RE =
-  /(?:여가수|연예인|아이돌|걸그룹|보이그룹|가수|배우|탤런트|개그맨|개그우먼|아나운서|방송인|유명인|톱스타|셀럽)[\s\S]*(?:집|자택|빌라|아파트|저택|펜트하우스|경매|공매|낙찰)|(?:집|자택|빌라|아파트|저택|펜트하우스|경매|공매|낙찰)[\s\S]*(?:여가수|연예인|아이돌|걸그룹|보이그룹|가수|배우|탤런트|개그맨|개그우먼|아나운서|방송인|유명인|톱스타|셀럽)/i;
+  /(?:여가수|연예인|아이돌|걸그룹|보이그룹|가수|배우|탤런트|개그맨|개그우먼|아나운서|방송인|유명인|톱스타|셀럽)[\s\S]*(?:집|자택|빌라|아파트|저택|펜트하우스|건물|빌딩|경매|공매|낙찰)|(?:집|자택|빌라|아파트|저택|펜트하우스|건물|빌딩|경매|공매|낙찰)[\s\S]*(?:여가수|연예인|아이돌|걸그룹|보이그룹|가수|배우|탤런트|개그맨|개그우먼|아나운서|방송인|유명인|톱스타|셀럽)/i;
+
+const ENTERTAIN_SPORTS_HOST_RE =
+  /(?:^|\.)(?:entertain\.naver\.com|sports\.naver\.com|sports\.chosun\.com|sports\.donga\.com|stoo\.com|osen\.co\.kr|mydaily\.co\.kr|starnewskorea\.com|dispatch\.co\.kr|joynews24\.com|tenasia\.hankyung\.com|xportsnews\.com)$/i;
+
+export function isBlockedGossipNewsUrl(rawUrl?: string | null): boolean {
+  if (!rawUrl || typeof rawUrl !== "string") return false;
+  try {
+    const host = new URL(rawUrl.trim()).hostname.toLowerCase();
+    return ENTERTAIN_SPORTS_HOST_RE.test(host);
+  } catch {
+    return /entertain\.naver\.com|sports\.naver\.com/i.test(rawUrl);
+  }
+}
 
 /** 책 출간 홍보·무료 특강·모집·무관 생활 잡담 등 PR/스팸성 노이즈 차단 */
 const PROMO_PR_NOISE_RE =
@@ -211,7 +224,7 @@ const STOCK_TICKER_NOISE_RE =
 
 /** 순수 주거용 아파트·청약·재초환·시공사 수주 노이즈 (직접 CRE 시그널 동반 없을 때만 차단) */
 const RESIDENTIAL_ONLY_NOISE_RE =
-  /국평|재초환|재건축\s*초과이익|청약\s*경쟁률|일반분양|입주자\s*모집|무순위\s*청약|줍줍|신생아\s*특례|전세사기|빌라왕|재당첨\s*제한|정비사업\s*(?:수주|시공|\d+(?:\.\d+)?조)|시공권\s*수주|주공\s*\d|래미안|힐스테이트|디에이치|아크로\s*(?:리버|베스티뉴)|자이\s*분양|올파포|헬리오시티|둔촌주공|아파트\s*(?:값|매매|전세|청약|분양|경매|포기|단지)|전세\s*물건|월세\s*전환.*아파트/i;
+  /국평|재초환|재건축\s*초과이익|청약\s*경쟁률|일반분양|입주자\s*모집|무순위\s*청약|줍줍|신생아\s*특례|전세사기|전셋값|분양가상한제|빌라왕|재당첨\s*제한|정비사업\s*(?:수주|시공|\d+(?:\.\d+)?조)|시공권\s*수주|주공\s*\d|래미안|힐스테이트|디에이치|아크로\s*(?:리버|베스티뉴)|자이\s*분양|올파포|헬리오시티|둔촌주공|집값|주간\s*아파트|아파트\s*(?:값|매매가격지수|매매|전세|청약|분양|경매|포기|단지)|전세\s*물건|월세\s*전환.*아파트/i;
 
 /** 직접 CRE·빌딩·오피스·상권·빌딩세무 핵심 시그널 (주거 노이즈 오차단 방지용) */
 const DIRECT_CRE_OVERRIDE_RE =
@@ -229,12 +242,16 @@ export function isCreRelevantArticle(item: {
   title?: string | null;
   summary?: string | null;
   topic?: string | null;
+  url?: string | null;
 }): boolean {
   const title = String(item.title ?? "").trim();
   const summary = String(item.summary ?? "").trim();
   const combined = `${title} ${summary}`.trim();
   if (!title) return false;
 
+  if (isBlockedGossipNewsUrl(item.url)) {
+    return false;
+  }
   if (CELEBRITY_HOME_GOSSIP_RE.test(combined)) {
     return false;
   }
@@ -245,6 +262,12 @@ export function isCreRelevantArticle(item: {
     return false;
   }
   if (STOCK_TICKER_NOISE_RE.test(combined)) {
+    return false;
+  }
+  if (
+    /(?:저축은행.*적자|페퍼저축은행|카드사.*실적)/i.test(combined) &&
+    !/상업용\s*부동산|빌딩\s*매매|꼬마빌딩|부동산\s*PF/i.test(title)
+  ) {
     return false;
   }
   if (RESIDENTIAL_ONLY_NOISE_RE.test(combined) && !DIRECT_CRE_OVERRIDE_RE.test(combined)) {
@@ -260,6 +283,7 @@ export function hasStrongCreOrChannelSignal(item: {
   title?: string | null;
   summary?: string | null;
   topic?: string | null;
+  url?: string | null;
 }): boolean {
   if (!isCreRelevantArticle(item)) return false;
   const combined = `${item.title ?? ""} ${item.summary ?? ""}`;
@@ -374,6 +398,9 @@ export interface CuratedChannelNewsItem {
   topic: string;
   channel: SpecificNewsChannelId;
   created_at?: string;
+  publishedAt?: string;
+  /** 정적 큐레이션 폴백 예문 명시 플래그 (운영 발행 게이트 차단용) */
+  isCuratedFallback?: boolean;
   /** 카드뉴스 포스트잇 전용 편집 제목 (36자 이내, 완결된 명사구) */
   cardTitle?: string;
   /** 카드뉴스 포스트잇 전용 편집 해설 (48자 이내, 완결된 1문장) */
@@ -390,12 +417,15 @@ export type NewsPoolItem = {
   summary?: string;
   source?: string;
   url?: string;
+  publishedAt?: string;
   sentiment?: string;
   importance_score?: number;
   topic?: string;
   channel?: string;
   /** 필수 소식 여부 (기준금리·확정 대출/세제 규제 — 톤 무관 1~2번 슬롯 유지) */
   mustCarry?: boolean;
+  /** 정적 큐레이션 폴백 예문 여부 */
+  isCuratedFallback?: boolean;
 };
 
 /**
@@ -520,7 +550,7 @@ export const CHANNEL_SEARCH_QUERIES: Readonly<Record<SpecificNewsChannelId, read
  * 기본 제공되는 5대 채널 엄선 큐레이션 풀 (오프라인·초기 진입·채널 보강용)
  * - 원문에 없는 허구 통계 수치를 배제하고, 실제 시장 원리·제도·트렌드 팩트와 중개인 시사점으로 구성
  */
-export const CURATED_CHANNEL_POOL: readonly CuratedChannelNewsItem[] = [
+const RAW_CURATED_CHANNEL_POOL: readonly CuratedChannelNewsItem[] = [
   // ── 🏢 부동산·빌딩 ──
   {
     id: "curated-re-1",
@@ -814,6 +844,10 @@ export const CURATED_CHANNEL_POOL: readonly CuratedChannelNewsItem[] = [
   },
 ] as const;
 
+export const CURATED_CHANNEL_POOL: readonly CuratedChannelNewsItem[] = RAW_CURATED_CHANNEL_POOL.map(
+  (item) => ({ ...item, isCuratedFallback: true }),
+);
+
 const TOPIC_TO_CHANNEL: Readonly<Record<string, SpecificNewsChannelId>> = {
   // 부동산·빌딩
   transaction: "real_estate",
@@ -867,9 +901,75 @@ const CULTURE_RE = /미술|전시|갤러리|박물관|경매.*작품|아트|아�
 const TAX_RE = /세무|절세|상속|증여|양도세|양도소득|종부세|종합부동산세|취득세|가업승계|가족법인|감정평가.*과세|부담부증여|세법/;
 const COMMERCIAL_RE = /상권|팝업|플래그십|핫플레이스|리테일|F&B|프랜차이즈|카페|베이커리|병의원|메디컬\s*임차|성수동.*브랜드|한남동.*브랜드|유통|프롭테크/;
 const ECONOMY_RE = /기준금리|한국은행|금통위|연준|Fed|환율|채권|국채|물가|인플레이션|GDP|거시경제|담보대출\s*금리|금융시장|자산배분/;
+const MACRO_RATE_EXCLUSIVE_RE = /기준금리|한국은행|금통위|연준|Fed|FOMC|국고채|회사채/;
+const REAL_ESTATE_ASSET_RE =
+  /데이터센터|캡레이트|cap\s*rate|순운영수익|연\s*순수익|물류센터|상업용\s*부동산|오피스\s*(?:빌딩|공실|임대|거래|투자)|지식산업센터|통건물|꼬마빌딩|근린생활/i;
 
 /**
- * 개별 뉴스 아이템의 채널 분류 판별 (명시적 channel → 키워드 정밀 매칭 → topic 매핑 → 기본 real_estate)
+ * 원문 URL 호스트명으로부터 실제 언론사·발행기관명을 복원한다.
+ */
+export function inferPublisherFromUrl(rawUrl?: string | null): string {
+  if (!rawUrl || typeof rawUrl !== "string") return "";
+  try {
+    const host = new URL(rawUrl.trim()).hostname.toLowerCase();
+    if (host.includes("hankyung.com")) return "한국경제";
+    if (host.includes("mk.co.kr")) return "매일경제";
+    if (host.includes("sedaily.com")) return "서울경제";
+    if (host.includes("chosun.com")) return "조선비즈";
+    if (host.includes("joongang.co.kr")) return "중앙일보";
+    if (host.includes("donga.com")) return "동아일보";
+    if (host.includes("yna.co.kr") || host.includes("yonhapnews")) return "연합뉴스";
+    if (host.includes("heraldcorp.com")) return "헤럴드경제";
+    if (host.includes("mt.co.kr")) return "머니투데이";
+    if (host.includes("edaily.co.kr")) return "이데일리";
+    if (host.includes("fnnews.com")) return "파이낸셜뉴스";
+    if (host.includes("asiae.co.kr")) return "아시아경제";
+    if (host.includes("newdaily.co.kr")) return "뉴데일리";
+    if (host.includes("todayeconomic.com")) return "투데이이코노믹";
+    if (host.includes("raonnews.com")) return "라온뉴스";
+    if (host.includes("cbre.com") || host.includes("cbre.co.kr")) return "CBRE 코리아";
+    if (host.includes("cushmanwakefield.com")) return "Cushman & Wakefield";
+    if (host.includes("seoul.go.kr")) return "서울시";
+    if (host.includes("molit.go.kr")) return "국토부";
+    if (host.includes("bok.or.kr")) return "한국은행";
+    if (host.includes("nts.go.kr")) return "국세청";
+    if (host.includes("naver.com")) {
+      const oidMatch = rawUrl.match(/\/(?:mnews\/)?article\/(\d{3})\//);
+      if (oidMatch) {
+        const oidMap: Record<string, string> = {
+          "001": "연합뉴스",
+          "003": "뉴시스",
+          "008": "머니투데이",
+          "009": "매일경제",
+          "011": "서울경제",
+          "014": "파이낸셜뉴스",
+          "015": "한국경제",
+          "016": "헤럴드경제",
+          "018": "이데일리",
+          "020": "동아일보",
+          "021": "문화일보",
+          "023": "조선일보",
+          "025": "중앙일보",
+          "028": "한겨레",
+          "029": "디지털타임스",
+          "030": "전자신문",
+          "032": "경향신문",
+          "277": "아시아경제",
+          "366": "조선비즈",
+          "421": "뉴스1",
+          "648": "비즈워치",
+        };
+        if (oidMap[oidMatch[1]]) return oidMap[oidMatch[1]];
+      }
+    }
+  } catch {
+    // ignore malformed URL
+  }
+  return "";
+}
+
+/**
+ * 개별 뉴스 아이템의 채널 분류 판별 (명시적 channel → 자산 키워드 우선 보정 → 키워드 정밀 매칭 → topic 매핑 → 기본 real_estate)
  */
 export function resolveNewsChannel(item: {
   channel?: string | null;
@@ -879,6 +979,18 @@ export function resolveNewsChannel(item: {
   source?: string | null;
 }): SpecificNewsChannelId {
   const rawChannel = (item.channel ?? "").trim() as SpecificNewsChannelId;
+  const rawTopic = (item.topic ?? "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  const text = `${item.title ?? ""} ${item.summary ?? ""} ${item.source ?? ""}`;
+
+  // 데이터센터·캡레이트·물류 등 상업용 부동산 자산 직접 분석 기사는 economy_finance 오분류를 방지한다
+  if (
+    (rawChannel === "economy_finance" || rawTopic === "finance" || rawTopic === "economy") &&
+    REAL_ESTATE_ASSET_RE.test(text) &&
+    !MACRO_RATE_EXCLUSIVE_RE.test(text)
+  ) {
+    return "real_estate";
+  }
+
   if (
     rawChannel === "real_estate" ||
     rawChannel === "economy_finance" ||
@@ -889,12 +1001,10 @@ export function resolveNewsChannel(item: {
     return rawChannel;
   }
 
-  const rawTopic = (item.topic ?? "").trim().toLowerCase().replace(/[\s-]+/g, "_");
-  const text = `${item.title ?? ""} ${item.summary ?? ""} ${item.source ?? ""}`;
-
   // 텍스트에 명확한 비부동산(문화·세무·상권·거시경제) 시그널이 있으면 우선 분류
   if (CULTURE_RE.test(text)) return "culture_lifestyle";
   if (TAX_RE.test(text)) return "tax_wealth";
+  if (REAL_ESTATE_ASSET_RE.test(text) && !MACRO_RATE_EXCLUSIVE_RE.test(text)) return "real_estate";
   if (COMMERCIAL_RE.test(text) && rawTopic !== "transaction") return "commercial_trend";
 
   if (rawTopic && TOPIC_TO_CHANNEL[rawTopic]) {
@@ -922,7 +1032,7 @@ export function enrichNewsPoolWithChannels<
   T extends { id?: string; title: string } = CuratedChannelNewsItem
 >(
   existingNews: readonly T[],
-  includeCuratedFallback = true,
+  includeCuratedFallback = false,
 ): Array<(T | CuratedChannelNewsItem) & { channel: SpecificNewsChannelId }> {
   const seenIds = new Set<string>();
   const seenTitles = new Set<string>();

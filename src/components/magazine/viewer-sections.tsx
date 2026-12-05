@@ -817,6 +817,9 @@ export function BrokerStatutoryFooter({
           </p>
         )}
       </div>
+      <p className="mt-2.5 border-t border-slate-100 pt-2 text-sm text-slate-600">
+        본 소식지는 정보 제공 목적이며, 개별 투자·세무 자문이 아닙니다. 거래 전 전문가와 확인하시기 바랍니다.
+      </p>
     </section>
   );
 }

@@ -130,6 +130,8 @@ interface RawNewsItem {
   link: string;
   description: string;
   feedSource: string;
+  pubDate?: string;
+  publishedAt?: string;
   defaultTopic?: string;
   defaultChannel?: SpecificNewsChannelId;
   topicPrior?: number;
@@ -140,12 +142,19 @@ export interface ScoredNews {
   link: string;
   description: string;
   feedSource: string;
+  publishedAt?: string;
   score: number;
   regions: string[];
   topic: string;
   channel: SpecificNewsChannelId;
   sentiment: string;
   summary: string;
+}
+
+function toIsoPublishedAt(raw?: string): string | undefined {
+  if (!raw || !raw.trim()) return undefined;
+  const ms = Date.parse(raw.trim());
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : undefined;
 }
 
 /** LLM 점수를 얻지 못했을 때의 규칙 기반 폴백 (고정 5점 금지 — 기사 텍스트 근거로 산정). */
@@ -158,11 +167,13 @@ function ruleBasedScore(item: RawNewsItem): ScoredNews {
     summary: item.description,
     source: item.feedSource,
   });
+  const publishedAt = item.publishedAt ?? toIsoPublishedAt(item.pubDate);
   return {
     title: item.title,
     link: item.link,
     description: item.description,
     feedSource: item.feedSource,
+    ...(publishedAt ? { publishedAt } : {}),
     score: computeNewsImportance(item.title, item.description, item.topicPrior ?? 6),
     regions: detectRegions(`${item.title} ${item.description}`),
     topic,
@@ -181,7 +192,7 @@ export function selectBalancedTopNews(
   maxTotal = 25,
 ): ScoredNews[] {
   const relevant = scored
-    .filter((item) => item.score >= 4 && isCreRelevantArticle({ title: item.title, summary: item.description, topic: item.topic }))
+    .filter((item) => item.score >= 4 && isCreRelevantArticle({ title: item.title, summary: item.description, topic: item.topic, url: item.link }))
     .sort((a, b) => b.score - a.score);
 
   const channels: SpecificNewsChannelId[] = [
@@ -280,11 +291,13 @@ async function scoreNewsChunk(items: RawNewsItem[]): Promise<ScoredNews[]> {
         summary: item.description,
         source: item.feedSource,
       });
+      const publishedAt = item.publishedAt ?? toIsoPublishedAt(item.pubDate);
       return {
         title: item.title,
         link: item.link,
         description: item.description,
         feedSource: item.feedSource,
+        ...(publishedAt ? { publishedAt } : {}),
         score: Math.max(1, Math.min(10, s.score)),
         regions:
           Array.isArray(s.regions) && s.regions.length
@@ -360,7 +373,7 @@ export async function crawlCreNews(supabase: SupabaseClient): Promise<any[]> {
 
   const pushCandidate = (cand: RawNewsItem) => {
     if (!cand.title || !cand.link || seenUrls.has(cand.link)) return;
-    if (!isCreRelevantArticle({ title: cand.title, summary: cand.description, topic: cand.defaultTopic })) {
+    if (!isCreRelevantArticle({ title: cand.title, summary: cand.description, topic: cand.defaultTopic, url: cand.link })) {
       return;
     }
     if (rawItems.some((prev) => areArticlesSameEvent(prev.title, cand.title))) {
@@ -438,11 +451,24 @@ export async function crawlCreNews(supabase: SupabaseClient): Promise<any[]> {
         const parts = item.title.split(/\s+-\s+/);
         const press = parts.length > 1 ? parts.pop()!.trim() : target.fallbackSource;
         const cleanTitle = parts.join(" - ").trim() || item.title;
+        const isGovSource = OFFICIAL_GOV_GOOGLE_QUERIES.some((gq) => gq.label === target.fallbackSource);
+        if (
+          !isGovSource &&
+          !hasStrongCreOrChannelSignal({
+            title: cleanTitle,
+            summary: item.description || cleanTitle,
+            topic: target.topic,
+            url: item.link,
+          })
+        ) {
+          continue;
+        }
         pushCandidate({
           title: cleanTitle,
           link: item.link,
           description: item.description || cleanTitle,
           feedSource: press,
+          pubDate: item.pubDate,
           defaultTopic: target.topic,
           defaultChannel: target.channel,
           topicPrior: target.score,
@@ -501,6 +527,7 @@ export async function crawlCreNews(supabase: SupabaseClient): Promise<any[]> {
           importance_score: item.score,
           regions: item.regions,
           topic: item.topic,
+          published_at: item.publishedAt ?? new Date().toISOString(),
         };
       }),
     );

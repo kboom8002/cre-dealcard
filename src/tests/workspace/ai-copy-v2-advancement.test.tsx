@@ -121,16 +121,18 @@ describe("2. 뉴스레터 3줄 개조식 & 원문 수치·근거 최우선 기�
       voicePreset: "yield_focused",
     });
 
-    expect(built.systemPrompt).toContain("[3-Bullet-Executive-Brief]");
+    // W3 계약(v6.0): Bottom-Up 1:1 완결 서술형(60자 이하) 프롬프트 계약 검증
+    expect(built.systemPrompt).toContain("[Bottom-Up-1to1-Strict]");
     expect(built.systemPrompt).toContain("[Unit-Denominator-Lock]");
-    expect(built.systemPrompt).toContain("[Natural-Korean-Particles]");
+    expect(built.systemPrompt).toContain("[Playbook-AI-Markers-Ban]");
     expect(built.systemPrompt).toContain("[Cadence-Headline-Identity]");
-    expect(built.systemPrompt).toContain("'이번 주' 시점과 제목 권역을 일치시킨");
-    expect(built.systemPrompt).toContain("44자 이내");
-    expect(built.systemPrompt).toContain("명사형");
+    expect(built.systemPrompt).toContain("발행 주기(주간)의 기준 표현('이번 주')");
+    expect(built.systemPrompt).toContain("60자 이하");
+    expect(built.systemPrompt).toContain("완결 서술문");
     expect(built.systemPrompt).not.toContain("• 현장 분위기 :");
     expect(built.systemPrompt).toContain("실속·수익형");
-    expect(built.userPrompt).toContain("역삼 8m 코너 올근생 · 80~90억 · 연 4.3%");
+    // W3 계약: 시장 브리핑 프롬프트([No-Own-Listing-In-Briefing])에는 자사 매물 요약을 주입하지 않는다
+    expect(built.userPrompt).not.toContain("역삼 8m 코너 올근생 · 80~90억 · 연 4.3%");
     expect(built.userPrompt).toContain("상업용 대출 금리 연 4.1%대 진입");
     expect(built.userPrompt).toContain("강남구 거래 23건");
 
@@ -215,8 +217,10 @@ describe("2. 뉴스레터 3줄 개조식 & 원문 수치·근거 최우선 기�
       }),
     ).toBe("");
 
+    // W1 계약: 스튜디오 UI 테스트용 정적 예시 풀은 allowCuratedFill: true opt-in
     const sampleIssues = clusterArticlesIntoFiveIssues(CURATED_CHANNEL_POOL, {
       cadence: "weekly",
+      allowCuratedFill: true,
     });
 
     const localContainer = document.createElement("div");
@@ -318,15 +322,16 @@ describe("2. 뉴스레터 3줄 개조식 & 원문 수치·근거 최우선 기�
     expect(cluster.userPrompt).toContain("1.4억");
   });
 
-  it("repairUngroundedNumbers는 '주요 수준' 기계 치환 대신 자연어로 교정한다", () => {
+  it("repairUngroundedNumbers는 '주요 수준'·'시장 평균 범위'·'합리적 수준' 등 미화 창작 없이 미검증 구절을 제거한다", () => {
     const { repairedText } = repairUngroundedNumbers(
       "금리 3.9% 수준에서 320억 매물 거래가 14건 늘었습니다.",
       "역삼동 꼬마빌딩 추천",
     );
     expect(repairedText).not.toContain("주요 수준");
     expect(repairedText).not.toContain("3.9%");
-    expect(repairedText).toContain("시장 평균 범위");
-    expect(repairedText).toContain("합리적 수준");
+    // W3 계약: 무근거 수치 수리 시 '시장 평균 범위' / '합리적 수준' 공허 미화구 창작 금지
+    expect(repairedText).not.toContain("시장 평균 범위");
+    expect(repairedText).not.toContain("합리적 수준");
   });
 
   it("buildTf8CommentPrompt는 매물 메타와 attemptSeed 3-Angle 훅을 반영한다", () => {
@@ -531,13 +536,16 @@ describe("4. 뉴스레터 거래 온도 3단계(긍정 기본값 · 중립 · �
   });
 
   it("clusterArticlesIntoFiveIssues는 positive일 때 호재 이슈를, negative일 때 보수·점검 이슈를 우선 선별한다", () => {
+    // W1 계약: CURATED_CHANNEL_POOL 기반 선별 테스트는 allowCuratedFill: true opt-in
     const posIssues = clusterArticlesIntoFiveIssues(CURATED_CHANNEL_POOL, {
       cadence: "monthly",
       toneStance: "positive",
+      allowCuratedFill: true,
     });
     const negIssues = clusterArticlesIntoFiveIssues(CURATED_CHANNEL_POOL, {
       cadence: "monthly",
       toneStance: "negative",
+      allowCuratedFill: true,
     });
 
     expect(posIssues).toHaveLength(5);
@@ -585,9 +593,9 @@ describe("4. 뉴스레터 거래 온도 3단계(긍정 기본값 · 중립 · �
     expect(defaultDraft.systemPrompt).toContain("[Tone-Temperature-Framing]");
     expect(defaultDraft.systemPrompt).toContain("긍정적 (매수 활기)");
     expect(cautiousDraft.systemPrompt).toContain("보수·신중 (조정·점검)");
-    // 3줄 명사형 개조식(44자 이내) 규칙은 어느 온도에서나 불변 유지
-    expect(cautiousDraft.systemPrompt).toContain("[3-Bullet-Executive-Brief]");
-    expect(cautiousDraft.systemPrompt).toContain("44자 이내");
+    // W3 계약(v6.0): Bottom-Up 1:1 완결 서술문(60자 이하) 규칙은 어느 온도에서나 불변 유지
+    expect(cautiousDraft.systemPrompt).toContain("[Bottom-Up-1to1-Strict]");
+    expect(cautiousDraft.systemPrompt).toContain("60자 이하");
     expect(cautiousDraft.systemPrompt).not.toContain("• 현장 분위기 :");
     expect(neutralCluster.systemPrompt).toContain("중립적 (균형·선별)");
     expect(cautiousComment.systemPrompt).toContain("보수·신중 (조정·점검)");

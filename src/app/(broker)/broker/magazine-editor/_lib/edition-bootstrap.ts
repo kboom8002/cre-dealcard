@@ -145,6 +145,7 @@ export function parseHydratedDraftData(
           preferredRegions: parsedPrefs.preferredRegions,
           preferredChannels: parsedPrefs.preferredChannels,
           toneStance: "positive",
+          allowCuratedFill: true,
         }),
         markRestored: false,
       },
@@ -196,6 +197,7 @@ export function parseHydratedDraftData(
           preferredRegions: parsedPrefs.preferredRegions,
           preferredChannels: parsedPrefs.preferredChannels,
           toneStance: resolvedToneStance,
+          allowCuratedFill: true,
         }),
         markRestored: true,
       };

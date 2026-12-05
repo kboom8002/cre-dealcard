@@ -210,8 +210,15 @@ describe('renderMagazineEmail — 표시 데이터', () => {
   });
 
   it('세무 데이터가 비어 있으면 섹션 자체를 렌더하지 않는다(가짜 폴백 금지)', () => {
-    expect(renderMagazineEmail(input({}, { taxClinic: {} })).html).not.toContain('세무');
-    expect(renderMagazineEmail(input({}, { taxClinic: null })).html).not.toContain('세무');
+    // 푸터 법정 면책 문구('투자·세무 자문이 아닙니다')와 구분해 세무 클리닉 섹션 요소 부재 확인
+    const emptyObjHtml = renderMagazineEmail(input({}, { taxClinic: {} })).html;
+    const nullObjHtml = renderMagazineEmail(input({}, { taxClinic: null })).html;
+    expect(emptyObjHtml).not.toContain('세무 클리닉');
+    expect(emptyObjHtml).not.toContain('비교 대안:');
+    expect(emptyObjHtml).not.toContain('일반 정보이며 세무 자문이 아닙니다');
+    expect(nullObjHtml).not.toContain('세무 클리닉');
+    expect(nullObjHtml).not.toContain('비교 대안:');
+    expect(nullObjHtml).not.toContain('일반 정보이며 세무 자문이 아닙니다');
   });
 });
 

@@ -7,7 +7,11 @@
  * - '앞으로의 일정'은 확정(confirmed)과 예상(expected)을 구분하며, 예상 일정에는 반드시 '예상'을 붙인다(V-32).
  */
 
-import { EVENT_CATEGORY_TAXONOMY, type EventCategoryCode } from './event-taxonomy-c1-c8';
+import {
+  EVENT_CATEGORY_TAXONOMY,
+  classifyEventCategory,
+  type EventCategoryCode,
+} from './event-taxonomy-c1-c8';
 
 export type MonthlyDashboardStatus =
   | '부담 커짐'
@@ -59,6 +63,12 @@ export function formatScheduleLabel(item: MonthlyUpcomingScheduleItem): string {
   return `${item.dateYmd} · ${cleanTitle}`;
 }
 
+function formatCategoryLabel(meta: { badge: string; labelKo: string }): string {
+  const cleanBadge = meta.badge.replace(/[\[\]]/g, '').trim();
+  if (cleanBadge === meta.labelKo.trim()) return meta.badge;
+  return `${meta.badge} ${meta.labelKo}`;
+}
+
 /**
  * 톤과 무관하게 결정론적으로 동일한 전 분류 점검표 생성 (V-61).
  */
@@ -76,18 +86,19 @@ export function buildMonthlyDashboard(input: {
   const rowsMap = input.rowsByCategory ?? {};
   const checklistRows: MonthlyDashboardRow[] = CORE_CATEGORIES.map((code) => {
     const meta = EVENT_CATEGORY_TAXONOMY[code];
+    const label = formatCategoryLabel(meta);
     const row = rowsMap[code];
     if (!row) {
       return {
         categoryCode: code,
-        categoryLabel: `${meta.badge} ${meta.labelKo}`,
+        categoryLabel: label,
         status: '소식 없음',
         summaryText: '이달에 기준을 바꿀 확정 소식이 없었습니다.',
       };
     }
     return {
       categoryCode: code,
-      categoryLabel: `${meta.badge} ${meta.labelKo}`,
+      categoryLabel: label,
       status: row.status,
       summaryText: row.summaryText,
       ...(row.metricValue ? { metricValue: row.metricValue } : {}),
@@ -108,4 +119,99 @@ export function buildMonthlyDashboard(input: {
     upcomingSchedule: normalizedSchedule,
     sourceRefs: input.sourceRefs ?? [],
   };
+}
+
+/**
+ * 분류된 실기사(C1~C8)와 월간 차트·세무 주제에서 내부 코드 없이 전 분류 점검표 행을 자동 도출한다.
+ */
+export function deriveDashboardRowsFromIssues(input: {
+  issues: readonly {
+    title?: string;
+    brief?: string;
+    what?: string;
+    primaryCategory?: string;
+    sentiment?: string;
+    mustCarry?: boolean;
+  }[];
+  monthlyCharts?: readonly {
+    chartType?: string;
+    title?: string;
+    highlightMetric?: { value?: string; deltaText?: string };
+    sourceMode?: string;
+  }[];
+  taxClinicSummary?: string;
+}): Partial<
+  Record<
+    Exclude<EventCategoryCode, 'culture_lifestyle'>,
+    { status: MonthlyDashboardStatus; summaryText: string; metricValue?: string }
+  >
+> {
+  const rows: Partial<
+    Record<
+      Exclude<EventCategoryCode, 'culture_lifestyle'>,
+      { status: MonthlyDashboardStatus; summaryText: string; metricValue?: string }
+    >
+  > = {};
+
+  const txChart = (input.monthlyCharts ?? []).find((c) =>
+    String(c.chartType ?? '').startsWith('molit_tx'),
+  );
+  if (txChart?.highlightMetric?.value) {
+    rows.C1 = {
+      status: '엇갈림',
+      summaryText: txChart.highlightMetric.deltaText
+        ? `${txChart.highlightMetric.deltaText} 기준 선별 거래가 이어졌습니다.`
+        : '역세권·핵심 입지 중심으로 선별 거래가 이뤄졌습니다.',
+      metricValue: txChart.highlightMetric.value,
+    };
+  }
+
+  for (const issue of input.issues) {
+    const combined = `${issue.title ?? ''} ${issue.what ?? ''} ${issue.brief ?? ''}`.trim();
+    if (!combined) continue;
+    const rawCode =
+      typeof issue.primaryCategory === 'string' &&
+      CORE_CATEGORIES.includes(issue.primaryCategory as Exclude<EventCategoryCode, 'culture_lifestyle'>)
+        ? (issue.primaryCategory as Exclude<EventCategoryCode, 'culture_lifestyle'>)
+        : classifyEventCategory(combined);
+    if (rawCode === 'culture_lifestyle') continue;
+
+    const cleanSummary = (issue.what || issue.title || issue.brief || '')
+      .replace(/\b[A-Z]{4,}\d{2}\b/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 60);
+
+    const status: MonthlyDashboardStatus =
+      issue.mustCarry || rawCode === 'C5'
+        ? issue.sentiment === 'bearish'
+          ? '부담 커짐'
+          : issue.sentiment === 'bullish'
+            ? '부담 줄어듦'
+            : '지켜볼 것'
+        : issue.sentiment === 'bearish'
+          ? '부담 커짐'
+          : issue.sentiment === 'bullish'
+            ? '엇갈림'
+            : '지켜볼 것';
+
+    if (!rows[rawCode] || issue.mustCarry) {
+      rows[rawCode] = {
+        status,
+        summaryText: cleanSummary,
+        ...(rawCode === 'C1' && txChart?.highlightMetric?.value
+          ? { metricValue: txChart.highlightMetric.value }
+          : {}),
+      };
+    }
+  }
+
+  if (!rows.C8 && input.taxClinicSummary && input.taxClinicSummary.trim()) {
+    rows.C8 = {
+      status: '지켜볼 것',
+      summaryText: input.taxClinicSummary.replace(/\s+/g, ' ').trim().slice(0, 60),
+    };
+  }
+
+  return rows;
 }

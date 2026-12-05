@@ -163,6 +163,10 @@ export interface HydratedOutboundMonthlyChart {
   value?: string;
   label?: string;
   deltaText?: string;
+  authorityLabel?: string;
+  asOf?: string;
+  sourceMode?: string;
+  includeReportingLagNotice?: boolean;
 }
 
 export interface HydratedOutboundEdition {
@@ -360,11 +364,20 @@ export async function hydrateEditionForOutboundEmail(
         const val = hm && typeof hm.value === 'string' ? hm.value.trim() : undefined;
         const lbl = hm && typeof hm.label === 'string' ? hm.label.trim() : undefined;
         const delta = hm && typeof hm.deltaText === 'string' ? hm.deltaText.trim() : undefined;
+        const authorityLabel =
+          typeof c.authorityLabel === 'string' ? sanitizeOutboundProse(c.authorityLabel) : undefined;
+        const asOf = typeof c.asOf === 'string' ? sanitizeOutboundProse(c.asOf) : undefined;
+        const sourceMode = typeof c.sourceMode === 'string' ? c.sourceMode : undefined;
+        const chartType = typeof c.chartType === 'string' ? c.chartType : undefined;
         monthlyCharts.push({
           title: chartTitle,
           ...(val ? { value: val } : {}),
           ...(lbl ? { label: lbl } : {}),
           ...(delta ? { deltaText: delta } : {}),
+          ...(authorityLabel ? { authorityLabel } : {}),
+          ...(asOf ? { asOf } : {}),
+          ...(sourceMode ? { sourceMode } : {}),
+          includeReportingLagNotice: Boolean(chartType && chartType.startsWith('molit_')),
         });
       }
     }

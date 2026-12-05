@@ -165,7 +165,7 @@ export const TAX_TOPICS: readonly TaxTopic[] = [
         ref: '상가건물 임대차보호법 제10조의4',
       },
     ],
-    mustMention: ['관리비 내역 공개 의무(상임법 §19조의2)와 권리금 회수 기회 보호(§10조의4) 확인 필요'],
+    mustMention: ['관리비 내역 공개 의무(상임법 제19조의2)와 권리금 회수 기회 보호(제10조의4) 확인 필요'],
   },
 ] as const;
 

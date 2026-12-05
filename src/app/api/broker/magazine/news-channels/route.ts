@@ -16,6 +16,7 @@ import {
   enrichNewsPoolWithChannels,
   hasStrongCreOrChannelSignal,
   inferCreArticleSentiment,
+  inferPublisherFromUrl,
   isCreRelevantArticle,
   isSpecificNewsChannelId,
   normalizeNewsletterToneStance,
@@ -135,8 +136,9 @@ async function fetchLiveChannelNews(opts: {
             for (const item of (json.items || []).slice(0, 4)) {
               const title = cleanNewsText(item.title);
               const desc = cleanNewsText(item.description).slice(0, 220);
-              const link = String(item.link || item.originallink || "").trim();
+              const link = String(item.originallink || item.link || "").trim();
               if (!title || !safeHttpUrl(link) || seenUrls.has(link)) continue;
+              if (!hasStrongCreOrChannelSignal({ title, summary: desc, topic: target.topic, url: link })) continue;
               seenUrls.add(link);
               const ch = resolveNewsChannel({
                 channel: target.channel,
@@ -144,13 +146,16 @@ async function fetchLiveChannelNews(opts: {
                 title,
                 summary: desc,
               });
+              const pubMs = typeof item.pubDate === "string" ? Date.parse(item.pubDate) : NaN;
+              const publishedAt = Number.isFinite(pubMs) ? new Date(pubMs).toISOString() : undefined;
               const summaryText = desc || `${title} 관련 최신 시장 브리핑입니다.`;
               collected.push({
                 id: `live-${Buffer.from(link).toString("base64url").slice(0, 20)}`,
                 title,
                 summary: summaryText,
-                source: "네이버뉴스",
+                source: inferPublisherFromUrl(link) || "경제·업계 보도",
                 url: link,
+                ...(publishedAt ? { publishedAt } : {}),
                 sentiment: inferCreArticleSentiment({ title, summary: summaryText }),
                 importance_score: computeNewsImportance(title, desc, target.score),
                 topic: target.topic,
@@ -309,7 +314,8 @@ export async function GET(req: NextRequest) {
     const supabase = createServiceClient();
     const { data: dbRows } = await supabase
       .from("external_news")
-      .select("id, title, summary, source, url, sentiment, importance_score, topic, created_at")
+      .select("id, title, summary, source, url, sentiment, importance_score, topic, published_at, created_at")
+      .order("published_at", { ascending: false, nullsFirst: false })
       .order("created_at", { ascending: false })
       .order("importance_score", { ascending: false })
       .limit(60);
@@ -318,12 +324,25 @@ export async function GET(req: NextRequest) {
       .map((n) => {
         const cleanT = cleanNewsText(String(n.title ?? ""));
         const cleanS = typeof n.summary === "string" ? decodeEntities(n.summary) : "";
+        const rawUrl = typeof n.url === "string" && safeHttpUrl(n.url) ? n.url : undefined;
+        const rawSource = typeof n.source === "string" ? cleanNewsText(n.source) : "";
+        const resolvedSource =
+          !rawSource || /네이버뉴스/i.test(rawSource)
+            ? inferPublisherFromUrl(rawUrl) || rawSource || "뉴스"
+            : rawSource;
+        const publishedAt =
+          typeof n.published_at === "string" && n.published_at.trim()
+            ? n.published_at.trim()
+            : typeof n.created_at === "string" && n.created_at.trim()
+              ? n.created_at.trim()
+              : undefined;
         return {
           id: String(n.id ?? n.title ?? ""),
           title: cleanT,
           summary: cleanS,
-          source: typeof n.source === "string" ? cleanNewsText(n.source) : "뉴스",
-          url: typeof n.url === "string" && safeHttpUrl(n.url) ? n.url : undefined,
+          source: resolvedSource,
+          url: rawUrl,
+          publishedAt,
           sentiment: inferCreArticleSentiment({
             title: cleanT,
             summary: cleanS,
@@ -353,13 +372,14 @@ export async function GET(req: NextRequest) {
           importance_score: item.importance_score,
           regions: detectRegions(`${item.title} ${item.summary}`),
           topic: item.topic,
+          published_at: item.publishedAt ?? item.created_at ?? new Date().toISOString(),
         }));
       if (upsertRows.length > 0) {
         await supabase.from("external_news").upsert(upsertRows, { onConflict: "url" });
       }
     }
 
-    const merged = enrichNewsPoolWithChannels([...liveItems, ...dbNews], true);
+    const merged = enrichNewsPoolWithChannels([...liveItems, ...dbNews], false);
 
     const filtered = merged.filter((item) => {
       if (channelParam !== "all" && item.channel !== channelParam) return false;
@@ -423,7 +443,7 @@ export async function POST(req: NextRequest) {
             : undefined;
       const toneStance = rawTone ? normalizeNewsletterToneStance(rawTone) : undefined;
       const liveItems = await fetchLiveChannelNews({ channel, query, toneStance });
-      const merged = enrichNewsPoolWithChannels(liveItems, true);
+      const merged = enrichNewsPoolWithChannels(liveItems, false);
       return NextResponse.json({
         ok: true,
         items: merged,

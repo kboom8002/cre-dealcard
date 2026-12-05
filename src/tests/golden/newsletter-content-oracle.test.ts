@@ -389,7 +389,8 @@ describe('Layer B · 뉴스레터 8대 골든 × 4종 산출물 콘텐츠 적합
       kind: 'daily',
       headline: '오늘의 강남권 상업용 부동산 일간 핵심 요약',
       briefing: '한은 금통위 동결 이후 우량 입지 근생 빌딩의 매수 문의가 점진적으로 회복 중입니다.',
-      unitIssues: GOLD_ISSUES_MONTHLY,
+      // W2 계약: 일간 주기는 최대 3건 상한(CADENCE_ISSUE_COUNT.daily.max = 3)
+      unitIssues: GOLD_ISSUES_MONTHLY.slice(0, 3),
       featured_deals: [],
     };
     const suit = runNewsletterContentSuitabilityGate(content, { cadence: 'daily' });
@@ -655,8 +656,10 @@ describe('Layer B · 뉴스레터 8대 골든 × 4종 산출물 콘텐츠 적합
       { cadence: 'monthly' },
     );
 
-    expect(suit.passed).toBe(true);
+    // W1·W5 계약: CURATED_CHANNEL_POOL 단독 폴백 감지 + 최신호 발행 하드 차단
+    expect(suit.passed).toBe(false);
     expect(suit.isFallbackCuratedOnly).toBe(true);
+    expect(suit.hardViolations.some((v) => v.includes('V-NL-CURATED'))).toBe(true);
     for (const item of CURATED_CHANNEL_POOL) {
       expect(item.url).toMatch(/^https:\/\//);
     }

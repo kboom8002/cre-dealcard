@@ -102,12 +102,15 @@ export function repairUngroundedNumbers(
     );
 
     let matched = false;
-    if (pctRegex.test(out)) {
-      out = out.replace(pctRegex, "시장 평균 범위");
+    // 근거 없는 가격·비율을 "합리적 수준"/"시장 평균 범위" 같은 미화 문구로 절대 치환·창작하지 않고 구절 자체를 제거한다
+    const priceClauseRegex = new RegExp(`[^\\n,.;]*${priceRegex.source}[^\\n,.;]*[,.]?`, "g");
+    const pctClauseRegex = new RegExp(`[^\\n,.;]*${pctRegex.source}[^\\n,.;]*[,.]?`, "g");
+    if (priceRegex.test(out)) {
+      out = out.replace(priceClauseRegex, "");
       matched = true;
     }
-    if (priceRegex.test(out)) {
-      out = out.replace(priceRegex, "합리적 수준");
+    if (pctRegex.test(out)) {
+      out = out.replace(pctClauseRegex, "");
       matched = true;
     }
     if (countRegex.test(out)) {
@@ -120,7 +123,12 @@ export function repairUngroundedNumbers(
   }
 
   return {
-    repairedText: out.replace(/[ \t]+/g, " ").replace(/\s+([.,])/g, "$1").trim(),
+    repairedText: out
+      .replace(/[ \t]+/g, " ")
+      .replace(/ *\n */g, "\n")
+      .replace(/\n{2,}/g, "\n")
+      .replace(/\s+([.,])/g, "$1")
+      .trim(),
     strippedNumbers: stripped,
   };
 }
@@ -238,11 +246,22 @@ export interface Tf8DraftPromptInput {
   preferredRegions?: readonly string[];
   preferredChannels?: readonly SpecificNewsChannelId[];
   dealTitles?: readonly string[];
-  newsTitles?: readonly string[];
-  /** 선택된 추천 매물 요약(권역·가격구간·유형·핵심 장점) */
+  /** 선택된 추천 매물 요약(참고용 — 시장 브리핑/헤드라인에 매물 가격·가치평가를 섞지 않음) */
   dealSummaries?: readonly string[];
   /** 이슈 카드에서 뽑은 수치·사실 근거 요약 */
   newsEvidence?: readonly string[];
+  newsTitles?: readonly string[];
+  /** 확정된 본문 단위 이슈 목록 (Bottom-Up 1:1 매핑용) */
+  selectedIssues?: ReadonlyArray<{
+    id?: string;
+    title: string;
+    brief?: string;
+    what?: string;
+    source?: string;
+    dealState?: "listing" | "contract" | "registered" | "market";
+  }>;
+  /** 독자 역할 (보유 건물주 vs 매수 검토자) */
+  audienceRole?: "owner" | "buyer";
   /** 월간 통계 그래픽 대표 수치 요약 */
   monthlyStatsSummary?: string;
   /** 중개사 화법 프리셋 */
@@ -257,12 +276,15 @@ export interface Tf8DraftPromptInput {
 /** 공통 카피 하드 제약 (모든 뉴스레터 슬롯 공용) */
 const COMMON_COPY_WARNINGS = [
   "[No-LLM-Numbers] [K] Knowledge FactBook에 없는 구체적 수치(공실률, 수익률, 매매가, 변동률, 거래건수, 금리, 날짜 등)를 절대 창작·추정·반올림하지 마십시오. FactBook 숫자는 단위까지 그대로 옮기십시오.",
-  "[Unit-Denominator-Lock] 수치를 쓸 때는 원문의 기준 단위·모수·대상('평당 950만원'의 '평당', '감정가 대비 55~60%'의 '감정가 대비', '전년 대비 8.5%'의 '전년 대비', '연 4.2%'의 '연', 어느 지역/유형의 공실률인지)을 절대 빼먹지 마십시오 ('공사비 950만원'처럼 단위를 생략해 총액으로 오해되게 쓰지 마십시오).",
+  "[Unit-Denominator-Lock] 수치를 쓸 때는 원문의 기준 단위·모수·대상('평당 950만원'의 '평당', '감정가 대비 55~60%'의 '감정가 대비', '전년 대비 8.5%'의 '전년 대비', '연 4.2%'의 '연', 어느 지역/유형의 공실률인지)을 절대 빼먹지 마십시오.",
   "[No-Solicitation] '원금 보장', '확정 수익', '100% 보장', '무조건 상승', '반드시 오릅니다', '즉시 매수 권유', '절대 손해' 등 투자 권유·단정 표현을 절대 사용하지 마십시오.",
   "[No-Internal-Labels] '핵심 팩트:', '브로커 임플리케이션:', '추천 액션:', 'Why it matters:', 파이프('|'), 마크다운(#, **, -), 코드펜스, 이모지를 출력하지 마십시오.",
-  "[No-Gossip] 연예인·정치인·사생활·자택 경매·아파트 시세 등 상업용 부동산(빌딩·근생·오피스·상가) 본질과 무관한 소재를 절대 언급하지 마십시오.",
-  "[No-Truncation] 말줄임표('…', '...')로 끝내거나 조사·관형형·미완결 보조용언('~의', '~에', '~을', '~한', '~하는', '~따른', '~해선', '~해서는', '~할 수', '~하면', '~해야', '~및')으로 끝나는 잘린 문장, 또는 어색한 단문('~있음.', '~안 됨.', '~해야 함.', '~수준임.')을 절대 출력하지 마십시오. 글자 수가 넘치면 수식어를 빼서 처음부터 완결된 문장으로 다시 쓰십시오.",
-  "[PB-Measured-Tone] '최적의 입지', '폭발적인 미래가치', '시너지 극대화', '완벽한 컨디션', '황금 입지', '대박' 같은 근거 없는 분양 상투어를 배제하고, [검증된 금리·실거래 팩트 → 건물주·매수자 행동 함의(So What) → 선별 매물 기준 연결] 흐름의 프라이빗 웰스 레터 품격을 유지하십시오.",
+  "[No-Gossip] 연예인·정치인·사생활·자택 경매·아파트 집값/청약 등 상업용 부동산 본질과 무관한 소재는 이름뿐 아니라 그 인물·기사에서 나온 수치 주장도 모두 제외하십시오.",
+  "[Playbook-AI-Markers-Ban] '~를 통해', '~로 인해', '~고 있습니다'(늘고 있습니다 등 진행형 남용), '거론됩니다', '살펴보겠습니다', '살펴봅니다', 단독 '주목', '크게 늘/줄', 문두 접속어('또한', '한편', '따라서', '아울러')를 출력하지 마십시오.",
+  "[Counter-Signal-Preservation] 원문에 하락·감소·약세·부담 증가·공실 위험 같은 반대 신호가 하나라도 있으면 반드시 1개 이상 그대로 보존하십시오.",
+  "[Deal-State-Accuracy] 원문에 '매각에 나왔다', '매물로 나왔다'(호가/매물)라고 되어 있는 건을 '매각 사례'나 '거래 완료'로 바꿔 쓰지 마십시오.",
+  "[No-Truncation] 말줄임표('…', '...')로 끝내거나 조사·관형형으로 잘린 문장, '~있음./~됨.' 명사형 어미를 출력하지 마십시오. 모든 문장은 자연스러운 '~습니다/~입니다' 완결 서술문으로 쓰십시오.",
+  "[PB-Measured-Tone] '최적의 입지', '완벽한 컨디션', '대박', '합리적 수준' 같은 근거 없는 가치평가·상투어를 배제하십시오.",
 ] as const;
 
 export function buildTf8DraftPrompt(
@@ -288,6 +310,10 @@ export function buildTf8DraftPrompt(
   const cad = CADENCE_PROMPT_META[cadence];
   const voice = VOICE_PRESET_GUIDANCE[input.voicePreset ?? "calm_advisor"] ?? VOICE_PRESET_GUIDANCE.calm_advisor;
   const isPbAdvisory = input.editorialFormatPreset === "pb_advisory_6070";
+  const audienceRole: "owner" | "buyer" = input.audienceRole ?? (isPbAdvisory ? "owner" : "buyer");
+  const audienceLabelKo = audienceRole === "owner" ? "건물 보유·임대 관리 건물주님" : "상업용 빌딩 매수·사옥 검토 대표님";
+  const selectedIssues = (input.selectedIssues ?? []).filter((x) => Boolean(x?.title?.trim()));
+  const expectedBriefLines = Math.max(1, Math.min(3, selectedIssues.length || Math.min(3, news.length || 1)));
   const stanceKey = normalizeNewsletterToneStance(
     input.toneStance,
     isPbAdvisory ? "neutral" : "positive",
@@ -297,21 +323,21 @@ export function buildTf8DraftPrompt(
   const knowledgeLines = [
     `- 발행 호수/시기: ${input.monthLabel}`,
     `- 발행 주기: ${cad.label} 뉴스레터 (기간 표현은 '${cad.period}'을 사용)`,
+    `- 독자 역할: ${audienceRole === "owner" ? "owner (건물주·임대인 관점 — 나이 호칭 금지)" : "buyer (매수 검토자 관점)"}`,
     `- 목표 거래 온도: ${stance.label}`,
     `- 선택 화법: ${voice.label} (${voice.tone})`,
-    regions.length > 0 ? `- 중개사 주력 권역: ${regions.join(", ")}` : "- 중개사 주력 권역: 서울·수도권 주요 상권",
+    regions.length > 0 ? `- 주력 권역: ${regions.join(", ")}` : "- 주력 권역: 서울·수도권 주요 상권",
     `- 관심 분야: ${channelLabels.join(", ")}`,
-    dealSummaries.length > 0
-      ? `- 추천 매물 상세 Fact: ${dealSummaries.slice(0, 5).join(" | ")}`
-      : deals.length > 0
-        ? `- 추천 매물 Fact: ${deals.join(" | ")}`
-        : "- 추천 매물 Fact: (선택된 매물 없음 — 일반 시장 브리핑 중심)",
+    ...(selectedIssues.length > 0
+      ? selectedIssues.slice(0, 3).map((iss, idx) =>
+          `- 본문 확정 기사 #${idx + 1}: ${iss.title} | ${iss.what || iss.brief || ""} (${iss.source ?? "언론 보도"})`,
+        )
+      : newsEvidence.length > 0
+        ? [`- 핵심 뉴스 수치·근거 Fact: ${newsEvidence.slice(0, 5).join(" | ")}`]
+        : news.length > 0
+          ? [`- 핵심 뉴스 헤드라인 Fact: ${news.slice(0, 5).join(" | ")}`]
+          : []),
     input.monthlyStatsSummary ? `- 권역 시황 통계 Fact: ${input.monthlyStatsSummary.trim()}` : "",
-    newsEvidence.length > 0
-      ? `- 핵심 뉴스 수치·근거 Fact: ${newsEvidence.slice(0, 5).join(" | ")}`
-      : news.length > 0
-        ? `- 핵심 뉴스 헤드라인 Fact: ${news.slice(0, 5).join(" | ")}`
-        : "",
     input.currentHeadline ? `- 중개사 작성 제목 메모: ${input.currentHeadline}` : "",
     input.currentBriefing ? `- 중개사 작성 본문 메모: ${input.currentBriefing}` : "",
   ].filter(Boolean);
@@ -320,64 +346,54 @@ export function buildTf8DraftPrompt(
 
   const spec: TaskFlow8PromptSpec = {
     slotKey: "magazine_draft_tf8",
-    version: "5.0",
-    task: `한국 소형부동산(꼬마빌딩·근생빌딩) 공인중개사가 매수자·건물주 고객에게 보내는 ${cad.label} 뉴스레터(${input.monthLabel})의 제목(headline, 36자 이내)과 정확히 3줄 명사형 개조식 시장 브리핑(briefingBody, 줄당 44자 이내)을 JSON으로 작성합니다.`,
-    audience:
-      `모바일 카카오톡으로 소식지를 열어보시는 중소형 빌딩 매수 검토자, 법인 대표, 건물주 독자. ${voice.label}(${voice.tone}) 관점을 살리되 바쁜 고객이 3초 만에 훑어볼 수 있도록 명사로 간결하게 끝나는 3줄 개조식 뷸렛 목록으로 작성합니다.`,
+    version: "6.0",
+    task: `한국 상업용 빌딩 공인중개사가 ${audienceLabelKo}에게 보내는 ${cad.label} 뉴스레터(${input.monthLabel})의 제목(headline, 본문 #1 기사 사실+숫자 1개 이상 포함, '~니다' 완결문)과 본문 기사와 1:1로 대응하는 ${expectedBriefLines}줄 시장 요약(briefingBody, 각 줄 '~습니다' 완결문)을 JSON으로 작성합니다.`,
+    audience: `${audienceLabelKo}. ${voice.label}(${voice.tone}) 관점을 살리되 나이/세대를 직접 지칭하지 마십시오.`,
     warnings: [
       ...COMMON_COPY_WARNINGS,
-      `[3-Bullet-Executive-Brief] briefingBody는 줄바꿈(\\n)으로 나눈 정확히 3줄 개조식 뷸렛 목록으로 작성하십시오. 각 줄은 반드시 \`• \`로 시작하고(앞에 '현장 분위기 :' 같은 부연 라벨 절대 금지), 서술형('~합니다/~입니다/~다') 대신 간결한 명사형('~지속', '~선호', '~점검 권장', '~완화' 등, 마침표 없음)으로 끝내며, 뷸렛 기호를 제외한 줄당 본문 길이는 반드시 44자 이내로 맞추십시오:\n  1줄: '${cad.period}' 시점과 제목 권역을 일치시킨 실제 문의·매수 흐름 (명사 종결, 44자 이내)\n  2줄: FactBook의 뉴스·통계에 있는 검증 수치(평당·연·대비 등 기준 단위 필수 포함)와 변수 (명사 종결, 44자 이내)\n  3줄: 추천 매물과 연결한 매수·보유 핵심 체크포인트 (명사 종결, 44자 이내)`,
-      "[Natural-Korean-Particles] 줄의 맨 끝만 명사형으로 맺고, 문장 중간의 자연스러운 조사('~을/를 위한', '~이/가 확인된', '~에 따른')는 생략하지 마십시오 ('우량 매물 선점 위한' ❌ → '우량 매물 선점을 위한' ✅, '감정평가 세금' ❌ → '상속·증여 감정평가 세액' ✅).",
-      `[Field-Broker-Cover-Headline] 표지 제목(headline)은 실제 상업용 빌딩 중개인이 고객에게 카톡·레터로 건네는 생생한 1인칭 브리핑 문장이어야 합니다. 'OO 중개사의 ...' 같은 어색한 3인칭 자기호칭이나 '선별 매수와 보유 점검', '시장 동향 및 대응 전략', '보유 자산 점검' 같은 관료적 상투어를 절대 쓰지 마십시오. 반드시 FactBook의 핵심 뉴스 변수(금리·거래량·공실·세제 등) + 주력 권역을 결합해 [${cad.headlineFlavor}] 결이 살아나게 쓰십시오(예: "금리 동결 속 강남·역삼 꼬마빌딩 매수 타이밍", "거래 반등한 성수·강남, 공실 없는 코너 근생 선별", "대출금리 인하기 서초·논현 사옥용 빌딩 실거래 흐름"). 제목 권역명과 본문 1줄차 권역명을 정확히 일치시키십시오.`,
-      `[Cadence-Headline-Identity] 발행 주기(${cad.label})의 고유 정체성(${cad.headlineFlavor})이 표지 제목에 드러나도록 작성하고, 본문 1줄차 권역·시점('${cad.period}')과 정확히 일치시키십시오.`,
-      `[Tone-Temperature-Framing] 현재 설정된 거래 온도는 [${stance.label}] 입니다. 수치는 절대 왜곡하지 않되, 제목은 (${stance.headlineRule}), 본문 3줄은 (${stance.briefingRule}) 방향으로 일관되게 프레이밍하십시오.`,
-      "[70s-Buyer-Plain-Korean] '금리 스프레드', '조달 금리', '자기자본수익률', '표면 수익률', '밸류애드', '리파이낸싱', '레버리지', '명도' 같은 어려운 전문용어·외래어 대신 '은행 대출금리 차이', '대출 이자', '내 돈 대비 실제 수익', '단순 연 월세 수익', '건물 수리·세입자 개선', '대출 갈아타기', '기존 세입자 퇴거 협의' 등 쉬운 일상어를 쓰십시오.",
-      "[Char-Budget] headline 36자 이내(공백 포함), briefingBody " + cad.bodyRange + ". summary와 briefingTitle은 빈 문자열(\"\")로 두십시오.",
-      `[Cadence-Consistency] ${cad.label} 뉴스레터이므로 '${cad.period}' 기간 표현만 사용하고, 다른 주기 표현(예: 일간인데 '이번 달')을 섞지 마십시오.`,
-      ...(isPbAdvisory
-        ? [
-            "[Bottom-Up-Generation-Order (D-09)] 반드시 ① 핵심 기사 본문(items: what 무슨 일 → meaning 매수자에게는 → check 확인할 것) ② 요약 줄(leadLines) ③ 이번 호 한 줄(verdict ≤45자) ④ 1번 기사 기반 제목(subjectBody ≤28자) 순서로 합성하며, 제목·요약 줄의 모든 수치는 본문에도 존재해야 합니다(V-26).",
-          ]
-        : []),
+      `[Bottom-Up-1to1-Strict] 반드시 확정 본문 기사를 먼저 읽고 아래에서 위로(Bottom-Up) 작성하십시오:\n  1) briefingBody는 본문 확정 기사의 개수·순서와 1:1로 일치하는 ${expectedBriefLines}줄 뷸렛 목록(\`• ... \`)으로 씁니다.\n  2) 각 줄은 반드시 '~습니다./~입니다.' 완결 서술문(60자 이하, 할 일 목록형 명사 종결 금지)으로 해당 기사의 사실+수치를 요약합니다.\n  3) headline은 본문 1번 기사(또는 월간 대표 통계)의 핵심 사실과 숫자 1개를 포함한 완결 서술문('~니다', 24~32자 권장)으로 씁니다. '살펴봅니다', 본문에 없는 지역·층수·수치는 절대 쓰지 마십시오(V-26).`,
+      "[No-Own-Listing-In-Briefing] 시장 요약(briefingBody)과 제목(headline)에 중개사의 추천 매물 가격·수익률·'합리적 수준' 같은 매물 가치평가를 절대 넣지 마십시오. 매물은 별도 추천 매물 칸에서만 다룹니다.",
+      `[Cadence-Headline-Identity] 발행 주기(${cad.label})의 기준 표현('${cad.period}')을 유지하고, 제목과 본문의 권역명을 정확히 일치시키십시오.`,
+      `[Tone-Temperature-Framing] 현재 설정된 거래 온도는 [${stance.label}] 입니다. 수치는 왜곡하지 않되 (${stance.headlineRule}) 기준으로 작성하십시오.`,
+      `[Audience-Framing] ${audienceRole === "owner" ? "독자가 기존 건물 보유자이므로 '매수 조건 점검/추천 매물 매입' 대신 보유 건물 임대수입·대출 이자·세금·수리 관점으로 씁니다." : "독자가 매수·사옥 검토자이므로 조달 조건·수익 구조·임차 안정성 확인 기준으로 씁니다."}`,
+      "[Char-Budget] headline 32자 이하(공백 포함), briefingBody 줄당 44~60자 이하. summary와 briefingTitle은 빈 문자열(\"\")로 두십시오.",
     ],
     outputContract: [
       "반드시 아래 JSON 객체만 반환하십시오 (추가 설명·코드펜스 금지):",
       "{",
-      '  "headline": "36자 이내 — 권역+핵심 흐름을 쉬운 말로 담은 완결된 제목",',
+      '  "headline": "24~32자 — 본문 1번 기사의 핵심 사실과 숫자 1개를 포함한 \'~니다\' 완결 제목",',
       '  "summary": "",',
       '  "briefingTitle": "",',
-      `  "briefingBody": "${cad.bodyRange} — '• 첫째 줄 명사형 요약\\n• 둘째 줄 명사형 요약\\n• 셋째 줄 명사형 요약' 3줄 개조식 순수 텍스트"`,
+      `  "briefingBody": "본문 기사와 1:1 순서로 맞춘 ${expectedBriefLines}줄 \`• ...습니다.\` 완결 문장 목록"`,
       "}",
     ].join("\n"),
     situation: [
       `발송 대상 가시성: ${envelope?.targetVisibility ?? "public_named"}`,
       `발행 주기: ${cad.label} (${input.monthLabel})`,
-      `적용 화법: ${voice.label} (${voice.tone})`,
-      `중개사 주력 권역(${regions.join(", ") || "주요 업무·상업 권역"})과 관심 분야(${channelLabels.join(", ")}) 관점을 담아 3줄 명사형 개조식(줄당 44자 이내)으로 바로 읽히게 작성하십시오.`,
+      `독자 역할: ${audienceLabelKo}`,
+      `확정 기사 ${expectedBriefLines}건을 왜곡·추측 없이 사실+수치 중심으로 요약하십시오.`,
     ].join("\n"),
     knowledge: factBookContext,
     logicChain: [
-      "[K] FactBook에서 발행 시기·주기, 주력 권역, 추천 매물 스펙, 뉴스 수치·근거, 월간 통계, 중개사 메모를 추출합니다.",
-      "일반 매수자·건물주 독자도 한 번에 뜻을 알아들을 수 있도록 전문용어를 쉬운 일상어로 바꿉니다.",
-      "36자 이내의 명확한 뉴스레터 제목(headline)을 씁니다.",
-      "줄바꿈(\\n)으로 구분된 정확히 3줄 `• 명사형 개조식`(각 줄 본문 44자 이내, 앞 라벨 및 마침표 없음)으로 briefingBody를 작성합니다.",
-      "[V] 체크리스트로 글자 수(줄당 ≤44자)·3줄 줄바꿈·명사형 종결·쉬운 용어·미출처 숫자 0건·금지어를 검증한 뒤 JSON만 출력합니다.",
+      "[K] FactBook의 '본문 확정 기사 #1..N'과 '권역 시황 통계 Fact'에서만 사실·숫자·주체를 추출합니다.",
+      "briefingBody: 각 확정 기사 순서 그대로 1줄씩 완결 서술문('• ...습니다.')으로 씁니다.",
+      "headline: 1번 기사(또는 대표 통계)의 사실+숫자 1개를 담아 '~니다' 완결문(24~32자)으로 씁니다.",
+      "[V] 제목의 모든 숫자와 지역이 본문 FactBook에 있는지, 자사 매물 홍보·AI 상투어가 0건인지 점검합니다.",
     ],
     examples: [
-      "✅ headline (26자): \"역세권 임대수익형 빌딩, 실수요 중심 선별 매수 흐름\"",
-      "✅ briefingBody (담백·신뢰형 3줄 명사형 개조식):\n\"• 강남·성수 역세권 만실 올근생 중심 실수요 매수 문의 지속\\n• 대출 금리 안정 기대 속 공실 부담 적은 코너 건물 선호\\n• 추천 매물 임대 조건 및 수리 여건 사전 비교 점검 권장\"",
-      "✅ briefingBody (실속·수익형 3줄 명사형 개조식 — FactBook에 수치가 있을 때):\n\"• 성수 권역 연 4%대 안정 월세 수익형 근생 빌딩 문의 활발\\n• 3분기 거래량 14% 증가·공실률 2.8% 유지로 임대 안정성 부각\\n• 권역 평균 대비 수익 우수한 추천 매물 조건표 우선 확인 권장\"",
-      "❌ briefingBody: \"■ 이번 달 동향\\n이번 주 문의가 이어지고 있습니다. 금리가 안정세입니다.\" (■ 소제목·서술형 어미·줄바꿈 누락 금지)",
+      "✅ headline (25자): \"기준금리 연 3.25% 인상, 50억 이자 연 1,250만 원 늘어납니다\"",
+      "✅ briefingBody:\n\"• 한국은행이 기준금리를 연 3.25%로 0.25%p 올렸습니다.\\n• 성수 1~2층 상가 임대 문의가 이어졌으나 지역 공실 격차는 큽니다.\"",
+      "❌ headline: \"이번 주 강남·서초 금리와 매수 조건 살펴봅니다\" (숫자 없음 · '살펴봅니다' 금지)",
+      "❌ briefingBody: \"• 추천 매물 합리적 수준 점검 권장\" (매물 혼입 · 명사형 개조식 금지)",
     ],
     selfCheck: [
-      "headline 글자 수 ≤ 36, summary=\"\", briefingTitle=\"\", briefingBody가 줄바꿈(\\n) 기준 정확히 3줄(`• ...`)이며 각 줄 본문이 44자 이내인가?",
-      "전문용어·영어 약어나 '현장 분위기 :' 같은 앞 라벨, '■ 소제목'·마크다운(**) 기호가 0건이고 모든 줄이 명사로 간결하게 끝나는가?",
-      "2줄차에 FactBook의 검증 수치·객관 근거를 우선 반영하고, FactBook에 없는 숫자는 0건인가?",
-      "금지어(원금 보장·확정 수익 등)·내부 라벨·이모지가 0건인가?",
+      `headline이 '~니다' 완결문이며 본문 FactBook에 있는 숫자 1개 이상을 포함하는가?`,
+      `briefingBody 줄 수(${expectedBriefLines}줄)와 순서가 본문 확정 기사와 1:1 일치하는가?`,
+      "자사 매물('합리적 수준' 등), '살펴봅니다', 단독 '주목', '늘고 있습니다', 문두 '또한'이 0건인가?",
       `기간 표현이 '${cad.period}'으로 일관된가?`,
     ],
     fallbackRepair:
-      "M11 핀포인트 디버거 규칙: 특정 문장에 미출처 숫자가 감지되면 해당 수치 구절만 자연어로 교정하고, 글자 수 초과 시 어절 경계 압축 + 매달린 조사 제거로 완결된 문장을 유지합니다(하드 슬라이스 금지).",
+      "M11 핀포인트 디버거 규칙: FactBook에 없는 숫자가 감지되면 미화 치환('합리적 수준' 등) 대신 해당 구절을 제거하고, 필요 시 본문 1번 기사 기반으로 재생성합니다.",
   };
 
   const { systemPrompt, userPrompt } = renderTf8Prompt(spec);
@@ -391,6 +407,10 @@ export interface Tf8AxiosClusterPromptInput {
   preferredRegions?: readonly string[];
   preferredChannels?: readonly SpecificNewsChannelId[];
   dealTitles?: readonly string[];
+  /** 목표 출력 카드 수 (기본: candidateIssues 길이 또는 ISSUE_CARD_COUNT) */
+  targetIssueCount?: number;
+  /** 독자 역할 */
+  audienceRole?: "owner" | "buyer";
   /** 거래 온도 프리셋 (기본값: 'positive' 긍정적) */
   toneStance?: NewsletterToneStance;
   candidateIssues: readonly AxiosUnitIssue[];
@@ -411,13 +431,21 @@ export function buildTf8AxiosClusterPrompt(
   const channelLabels = getPreferredChannelLabels(channels);
   const cadence = resolveCadence(input.cadence, input.cadenceLabel);
   const cad = CADENCE_PROMPT_META[cadence];
+  const audienceRole = input.audienceRole ?? "buyer";
+  const targetCount = Math.max(
+    1,
+    Math.min(
+      ISSUE_CARD_COUNT,
+      input.targetIssueCount ?? (input.candidateIssues.length || ISSUE_CARD_COUNT),
+    ),
+  );
   const stanceKey = normalizeNewsletterToneStance(input.toneStance, "positive");
   const stance = TONE_STANCE_PROMPT_RULES[stanceKey];
   const sourceById = new Map(
     (input.sourceArticles ?? []).map((a) => [String(a.id ?? a.title).trim(), a] as const),
   );
 
-  const candidateLines = input.candidateIssues.slice(0, ISSUE_CARD_COUNT).map((issue, idx) => {
+  const candidateLines = input.candidateIssues.slice(0, targetCount).map((issue, idx) => {
     const src = sourceById.get(String(issue.id).trim());
     const rawTitle = src?.title?.trim() || issue.title;
     const rawSummary = (src?.summary ?? issue.brief ?? "").replace(/\s+/g, " ").trim().slice(0, 650);
@@ -445,10 +473,12 @@ export function buildTf8AxiosClusterPrompt(
 
   const spec: TaskFlow8PromptSpec = {
     slotKey: "magazine_axios_cluster_tf8",
-    version: "4.0",
-    task: `클러스터링된 5개 상업용 부동산·자산관리 이슈 후보를 고객용 ${cad.label} 뉴스레터 카드(2줄 권장 제목 ${AXIOS_TITLE_MAX_CHARS}자 이내 + 원문 수치 데이터·근거를 최우선 기술하는 2문장 해설 ${AXIOS_BRIEF_MAX_CHARS}자 이내)로 정밀 재작성합니다.`,
+    version: "5.0",
+    task: `클러스터링된 ${targetCount}개 상업용 부동산·자산관리 이슈 후보를 ${audienceRole === "owner" ? "건물 보유 건물주" : "빌딩 매수·사옥 검토자"}용 ${cad.label} 뉴스레터 카드(제목 ${AXIOS_TITLE_MAX_CHARS}자 이내 + 원문 수치·반대 신호를 반영한 2문장 해설 ${AXIOS_BRIEF_MAX_CHARS}자 이내)로 정밀 재작성합니다.`,
     audience:
-      "모바일 카카오톡으로 소식지를 읽으시는 건물 매수자·건물주 독자. 막연한 분위기 설명보다 원문에 있는 정확한 수치·기관 근거를 먼저 확인한 뒤, '그래서 내 건물 매수·월세·세금에 어떤 유불리가 생기는지' 3초 만에 이해하셔야 합니다. 화법: 20년 경력 담당 공인중개사의 정중한 설명문('~합니다/~입니다').",
+      audienceRole === "owner"
+        ? "건물을 보유·관리 중인 건물주 독자. 임대료·대출 이자·수선·세무 실무 영향을 3초 만에 이해하셔야 합니다."
+        : "모바일로 소식지를 읽으시는 건물 매수·사옥 검토자 독자. 원문의 정확한 수치·기관 근거와 반대 신호를 3초 만에 이해하셔야 합니다.",
     warnings: [
       ...COMMON_COPY_WARNINGS,
       "[Data-Evidence-First] 각 후보의 '검증된 원문 수치·근거'에 숫자(금리·거래량·공실률·평당가·세율·시점 등)나 기관·정책 근거가 있으면 반드시 title 앞부분과 brief 첫 문장의 핵심 사실로 최우선 기술하십시오. 반대로 원문에 숫자가 아예 없는 기사는 기관명·시행 시기·대상 구역 등 객관적 근거만 먼저 쓰고, 절대 숫자를 지어내지 마십시오.",
@@ -461,10 +491,10 @@ export function buildTf8AxiosClusterPrompt(
       "[Grounding] 1카드 = 1단일 뉴스 이벤트 원칙에 따라 각 후보의 원문제목·원문요약·검증된 수치·근거에 있는 사실만 사용하고, 후보 id·채널을 바꾸지 마십시오. 5개 카드의 주제가 서로 겹치지 않게 하십시오.",
     ],
     outputContract: [
-      "반드시 아래 JSON 형식으로 정확히 5개(unitIssues 배열 길이 5)를 반환하십시오 (추가 설명·코드펜스 금지):",
+      `반드시 아래 JSON 형식으로 정확히 ${targetCount}개(unitIssues 배열 길이 ${targetCount})를 반환하십시오 (추가 설명·코드펜스 금지):`,
       "{",
       '  "unitIssues": [',
-      `    { "id": "후보 id 그대로", "title": "대조·인과형 저널리즘 뉴스 제목(22~40자 권장, 최대 ${AXIOS_TITLE_MAX_CHARS}자, 말줄임표 금지)", "subtitle": "핵심 수치·결론 1줄 부제(12~28자)", "bullets": ["주체+수치 팩트1(16~44자)", "주체+수치 팩트2(16~44자)", "주체+배경 팩트3(16~44자)"], "brief": "1문장 수치·근거 핵심 사실 + 2문장 시장 영향(56~92자 권장, 최대 ${AXIOS_BRIEF_MAX_CHARS}자, ~합니다./~입니다.로 종결)", "channel": "real_estate|economy_finance|tax_wealth|culture_lifestyle|commercial_trend", "sentiment": "bullish|bearish|neutral" }`,
+      `    { "id": "후보 id 그대로", "title": "대조·인과형 저널리즘 뉴스 제목(22~40자 권장, 최대 ${AXIOS_TITLE_MAX_CHARS}자, 말줄임표 금지)", "subtitle": "핵심 수치·결론 1줄 부제(12~28자)", "bullets": ["주체+수치 팩트1(16~44자)", "주체+수치 팩트2(16~44자)", "반대신호/유의점 팩트3(16~44자)"], "brief": "1문장 수치·근거 핵심 사실 + 2문장 실무 영향/유의점(56~92자 권장, 최대 ${AXIOS_BRIEF_MAX_CHARS}자, ~합니다./~입니다.로 종결)", "channel": "real_estate|economy_finance|tax_wealth|culture_lifestyle|commercial_trend", "sentiment": "bullish|bearish|neutral" }`,
       "  ]",
       "}",
     ].join("\n"),
@@ -850,6 +880,9 @@ export function repairAxiosClusterOutputBlock(
           ? candidate.sources
           : fb?.sources ?? [],
       ...(fb?.url ? { url: fb.url } : {}),
+      ...(fb?.publishedAt ? { publishedAt: fb.publishedAt } : {}),
+      ...(fb?.publishedAtYmd ? { publishedAtYmd: fb.publishedAtYmd } : {}),
+      ...(fb?.mustCarry || candidate.mustCarry ? { mustCarry: true } : {}),
       articleCount: fb?.articleCount ?? 1,
     });
   }

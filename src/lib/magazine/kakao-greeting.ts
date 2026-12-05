@@ -93,12 +93,12 @@ export function buildNewsletterKakaoGreeting({
   const helloPrefix = salutation ? `안녕하세요 ${salutation}, ` : "안녕하세요, ";
 
   const lines: string[] = [
-    `${helloPrefix}${signature ? `${signature} ` : ""}${cadenceLabel} CRE 매거진 안내드립니다.`,
+    `${helloPrefix}${signature ? `${signature} ` : ""}${cadenceLabel} 부동산 소식지 안내드립니다.`,
     "",
     `📰 ${safeHeadline}`,
     ...(snippet && snippet !== safeHeadline ? [snippet] : []),
     "",
-    `▶ 매거진 바로 보기: ${publicUrl}`,
+    `▶ 소식지 바로 보기: ${publicUrl}`,
     ...(phoneLine ? [phoneLine] : []),
   ];
 

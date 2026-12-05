@@ -301,13 +301,13 @@ export const PLAYBOOK_AI_MARKERS: readonly PlaybookAiMarkerRule[] = [
   {
     id: 'M-04',
     name: '상투 맺음',
-    patterns: ['주목할 필요', '귀추가 주목', '신중한 접근', '관심이 쏠리', '눈길을 [끕끌]', '시사하는 바', '지켜봐야 할 것'],
+    patterns: ['주목할 필요', '귀추가 주목', '신중한 접근', '관심이 쏠리', '눈길을 [끕끌]', '시사하는 바', '지켜봐야 할 것', '가시화'],
     fix: "지우고 '확인할 것'에 누구에게 무엇을 물을지 쓴다",
   },
   {
     id: 'M-05',
     name: '문장 앞 접속어',
-    patterns: ['(^|[.] )(또한|한편|아울러|따라서|이에 따라|그러나|하지만|뿐만 아니라|더불어)[ ,]'],
+    patterns: ['(?:^|[.]\\s*|\\n[•·▪▸\\-*]?\\s*)(또한|한편|아울러|따라서|이에 따라|그러나|하지만|뿐만 아니라|더불어)[ ,]'],
     fix: "지운다. 반대 사실 앞의 '다만'만 쓴다",
   },
   {
@@ -319,7 +319,7 @@ export const PLAYBOOK_AI_MARKERS: readonly PlaybookAiMarkerRule[] = [
   {
     id: 'M-07',
     name: '인사와 진행 말',
-    patterns: ['살펴보겠습니다', '알아보겠습니다', '안녕하세요', '보실까요', '전해 ?드립니다', '소개해 ?드립니다'],
+    patterns: ['살펴보겠습니다', '알아보겠습니다', '안녕하세요', '보실까요', '전해 ?드립니다', '소개해 ?드립니다', '점검해 ?보겠', '확인해 ?보겠'],
     fix: '지운다. 첫 줄은 사실로 시작한다',
   },
   {
@@ -391,6 +391,8 @@ export const READER_GLOSSARY_REPLACEMENTS: ReadonlyArray<{
   { term: 'FM', re: /\bFM\b/g, simpleUse: '시설 유지 관리', standardUse: '시설관리(FM)' },
   { term: '렌트프리', re: /렌트프리/g, simpleUse: '무상임대 기간', standardUse: '무상임대 기간(렌트프리)' },
   { term: 'Share Deal', re: /\bShare\s*Deal\b/gi, simpleUse: '법인 지분 매매', standardUse: '법인 지분 매매(Share Deal)' },
+  { term: '근생', re: /(?<![가-힣A-Za-z])근생(?![가-힣A-Za-z])/g, simpleUse: '상가(근린생활시설)', standardUse: '상가(근린생활시설)' },
+  { term: 'CRE', re: /\bCRE\b/g, simpleUse: '상업용 부동산', standardUse: '상업용 부동산(CRE)' },
 ];
 
 export function detectPlaybookBannedMetaphors(text: string): string[] {
@@ -449,7 +451,7 @@ export function validateNumericDensityAndBasis(text: string): {
   const highDensitySentences: string[] = [];
   const missingBasisRates: string[] = [];
   const basisRe =
-    /(?:전달보다|전\s*분기보다|1년\s*전보다|전월\s*대비|전분기\s*대비|전년\s*대비|연초\s*대비|지난해보다|올해|최근\s*\d+)/;
+    /(?:전달보다|전\s*분기보다|1년\s*전보다|전월\s*대비|전분기\s*대비|전년\s*대비|연초\s*대비|지난해보다|올해|최근\s*\d+|20\d{2}년\s*\d분기|\d+년\s*새)/;
 
   for (const s of sentences) {
     // 날짜/기간 표기(예: 10월, 3분기, 2026년 11월) 제외하고 변화/건수/금액 수치 카운트
@@ -492,6 +494,8 @@ const SIMPLE_FORBIDDEN_ABBR_PATTERNS: ReadonlyArray<readonly [string, RegExp]> =
   ['IRR', /\bIRR\b/],
   ['WALE', /\bWALE\b/],
   ['bp', /\b\d+(?:\.\d+)?\s*bp\b/i],
+  ['CRE', /\bCRE\b/],
+  ['근생', /(?<![가-힣A-Za-z])근생(?![가-힣A-Za-z])/],
 ];
 
 /**
@@ -628,7 +632,7 @@ export function buildMobileLead60CharHook(input: {
 // ── R1-NL-COPY 세부 어휘 사전 ────────────────────────────────────────
 
 const HEADLINE_CRE_ANCHOR_RE =
-  /(?:강남|서초|송파|성수|마포|용산|여의도|종로|중구|판교|분당|수도권|서울|역세권|핵심지|상권|빌딩|오피스|근생|상가|사옥|수익형|꼬마빌딩|리테일|금리|대출|공실|임대|수익률|실거래|매매|세무|절세|상속|증여|재건축|리모델링|신축|용적률|경매|시장|자산)/;
+  /(?:강남|서초|송파|성동|성수|마포|용산|여의도|종로|중구|판교|분당|수도권|서울|역세권|핵심지|상권|빌딩|건물|부지|토지|사옥|업무시설|복합업무시설|오피스|근생|상가|상업용|수익형|중소형|꼬마빌딩|리테일|금리|대출|공실|임대|수익률|실거래|매매|세무|절세|상속|증여|재건축|리모델링|신축|용적률|경매|시장|자산)/;
 
 const HOLLOW_FALLBACK_PHRASES = [
   '시장 평균 범위',
@@ -884,10 +888,17 @@ export function evaluateNewsletterEditorialCraft(
   let unglossedJargonTerms: string[] = [];
   {
     const readerVisibleSegments: string[] = [headline, subheadline, briefing];
+    if (opts.renderedKakaoSummary) {
+      readerVisibleSegments.push(asStr(opts.renderedKakaoSummary));
+    }
     for (const issue of unitIssues) {
       readerVisibleSegments.push(
         asStr(issue.title ?? issue.cardTitle),
         asStr(issue.brief ?? issue.cardBrief ?? issue.summary),
+        asStr(issue.what),
+        asStr(issue.meaning),
+        asStr(issue.check),
+        asStr(issue.source),
       );
     }
     for (const chart of monthlyCharts) {
@@ -1148,11 +1159,11 @@ export function evaluateNewsletterEditorialCraft(
     });
   }
 
-  // ── R1-NL-COPY-09 & R1-NL-COPY-10: Playbook 은유 23종·AI 표지 14종(M-01~M-14)·수치밀도/비교기준 (법정 면책 문구 제외) ──
+  // ── R1-NL-COPY-09 & R1-NL-COPY-10: Playbook 은유 23종·AI 표지 14종(M-01~M-14)·수치밀도/비교기준 (법정 면책 및 VIP 카톡 인사말 제외) ──
   const editorialCorpusForPlaybook = [
     headline,
     briefing,
-    ...unitIssues.map((u) => [u.title, u.brief, u.what, u.meaning, u.check, u.canonicalBody].filter(Boolean).join(' ')),
+    ...unitIssues.map((u) => [u.title, u.brief, u.what, u.meaning, u.check, u.canonicalBody].filter(Boolean).join('\n')),
   ]
     .filter(Boolean)
     .join('\n');
@@ -1165,7 +1176,8 @@ export function evaluateNewsletterEditorialCraft(
     ...numericDensity.missingBasisRates.map((s) => `변화율 비교 기준(전달보다/전 분기보다/1년 전보다) 누락: ${s}`),
   ];
 
-  const strictMarkersFailed = Boolean(opts.strictPlaybookMarkers) && aiMarkersDetected.length > 0;
+  const strictPlaybookMarkers = Boolean(opts.strictPlaybookMarkers);
+  const strictMarkersFailed = strictPlaybookMarkers && aiMarkersDetected.length > 0;
   const copy09Passed = bannedMetaphorsDetected.length === 0 && !strictMarkersFailed;
   if (!copy09Passed) {
     craftAdvisories.push(
@@ -1188,11 +1200,11 @@ export function evaluateNewsletterEditorialCraft(
       : '은유 표현과 번역투·추측형 어미를 제거하고 기간·기관·수치 중심의 평서문으로 교정하세요.',
   });
 
-  const copy10Passed = !opts.strictPlaybookMarkers || numericDensityWarnings.length === 0;
+  const copy10Passed = !strictPlaybookMarkers || numericDensityWarnings.length === 0;
   ruleVerdicts.push({
     ruleId: 'R1-NL-COPY-10',
     slot: 'numeric_basis_and_density',
-    applicable: Boolean(opts.strictPlaybookMarkers),
+    applicable: strictPlaybookMarkers,
     passed: copy10Passed,
     score: copy10Passed ? 1 : 0.4,
     reasonKo:

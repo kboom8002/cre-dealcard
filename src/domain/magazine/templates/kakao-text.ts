@@ -17,6 +17,21 @@ function plain(s: unknown, max: number): string {
   return clip(safeTemplateVar(stripTags(decodeEntities(typeof s === 'string' ? s : '')), { max: max * 2 }), max);
 }
 
+/**
+ * 뷸렛/요약 블록 전용 줄바꿈 보존 정제기 (공용 safeTemplateVar와 분리해 줄바꿈 손실 방지)
+ */
+export function sanitizeMultilineKakaoBlock(s: unknown, max: number): string {
+  if (typeof s !== 'string') return '';
+  const stripped = stripTags(decodeEntities(s))
+    .replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, '')
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((line) => line.replace(/[ \t]+/g, ' ').trim())
+    .filter(Boolean)
+    .join('\n');
+  return clip(stripped, max);
+}
+
 function expandKakaoCreTerms(text: string): string {
   return glossStandardReaderCopy(text);
 }
@@ -74,14 +89,19 @@ export function renderMagazineKakaoText(input: MagazineEmailInput): MagazineKaka
   const room = Math.max(0, Math.min(160, KAKAO_MAX_LENGTH - fixedLen - 10));
   const rawHeadline = typeof input.edition.headline === 'string' ? expandKakaoCreTerms(input.edition.headline) : input.edition.headline;
   const candidateSummary =
-    typeof rawHeadline === 'string' && rawHeadline.length > room && room >= 24
+    typeof rawHeadline === 'string' && rawHeadline.length > room && room >= 24 && !rawHeadline.includes('\n')
       ? buildMobileLead60CharHook({
           headline: title,
           briefing: rawHeadline,
           maxChars: Math.min(58, room),
         })
       : rawHeadline;
-  const summary = room >= 20 ? plain(candidateSummary, room) : '';
+  const summary =
+    room >= 20
+      ? typeof candidateSummary === 'string' && candidateSummary.includes('\n')
+        ? sanitizeMultilineKakaoBlock(candidateSummary, room)
+        : plain(candidateSummary, room)
+      : '';
 
   const text = [...head, ...(summary ? ['', summary] : []), '', ...tail].join('\n');
   if (text.length > KAKAO_MAX_LENGTH) {

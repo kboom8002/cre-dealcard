@@ -26,10 +26,14 @@ export interface AxiosGlassIssueCardProps {
   subtitle?: string;
   bullets?: readonly string[];
   brief: string;
-  /** 3칸 Bottom-Up 정본 (pb_advisory_6070): 무슨 일 / 매수자에게는 / 확인할 것 */
+  /** 3칸 Bottom-Up 정본 (pb_advisory_6070): 무슨 일 / 매수자·건물주에게는 / 확인할 것 */
   what?: string;
   meaning?: string;
   check?: string;
+  /** 독자 역할 (owner면 '건물주님께는:', buyer면 '매수자에게는:') */
+  audienceRole?: "owner" | "buyer";
+  /** 원문 발행일 YYYY-MM-DD */
+  publishedAtYmd?: string;
   /** 어절 절삭 없는 정본 본문 */
   canonicalBody?: string;
   size?: AxiosGlassCardSize;
@@ -80,6 +84,7 @@ export function AxiosGlassIssueCard({
   what,
   meaning,
   check,
+  audienceRole,
   canonicalBody,
   size = "viewer",
   channelEmoji,
@@ -234,7 +239,9 @@ export function AxiosGlassIssueCard({
             )}
             {meaning && (
               <p>
-                <span className="font-extrabold text-slate-900">매수자에게는: </span>
+                <span className="font-extrabold text-slate-900">
+                  {audienceRole === "owner" ? "건물주님께는: " : "매수자에게는: "}
+                </span>
                 <span>{meaning}</span>
               </p>
             )}

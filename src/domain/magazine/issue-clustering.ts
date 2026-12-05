@@ -16,6 +16,7 @@ import {
   NEWS_CHANNEL_MAP,
   areArticlesSameEvent,
   inferCreArticleSentiment,
+  inferPublisherFromUrl,
   isCreRelevantArticle,
   isSpecificNewsChannelId,
   resolveNewsChannel,
@@ -26,6 +27,85 @@ import {
 import { expandRegionKeywords } from './broker-preferences';
 
 export const ISSUE_CARD_COUNT = 5;
+
+export const CADENCE_ISSUE_COUNT = {
+  daily: { min: 1, max: 3 },
+  weekly_standard: { min: 1, max: 5 },
+  weekly_simple: { min: 0, max: 3 },
+  monthly_standard: { min: 1, max: 5 },
+  monthly_simple: { min: 1, max: 3 },
+} as const;
+
+export function resolveCadenceMaxIssues(
+  cadence?: 'daily' | 'weekly' | 'monthly' | 'special',
+  formatMode?: 'standard' | 'simple',
+  explicitMax?: number,
+): number {
+  if (typeof explicitMax === 'number' && Number.isFinite(explicitMax) && explicitMax >= 1) {
+    return Math.min(ISSUE_CARD_COUNT, Math.floor(explicitMax));
+  }
+  if (cadence === 'daily') return CADENCE_ISSUE_COUNT.daily.max;
+  if (cadence === 'weekly') {
+    return formatMode === 'simple'
+      ? CADENCE_ISSUE_COUNT.weekly_simple.max
+      : CADENCE_ISSUE_COUNT.weekly_standard.max;
+  }
+  if (cadence === 'monthly') {
+    return formatMode === 'simple'
+      ? CADENCE_ISSUE_COUNT.monthly_simple.max
+      : CADENCE_ISSUE_COUNT.monthly_standard.max;
+  }
+  return ISSUE_CARD_COUNT;
+}
+
+const MUST_CARRY_SPECULATION_RE = /(?:기대감|가능성|전망에|점쳐|예상|우려로)\s*(?:리츠|주가|시장|반등|하락)/;
+const MUST_CARRY_RATE_RE =
+  /(?:기준금리.*(?:인상|인하|동결|올려|올렸|내려|내렸|상향|하향|조정|0\.\d+%p|25bp|50bp)|금통위.*(?:기준금리|통화정책|결정)|한국은행.*기준금리.*(?:인상|인하|동결|올|내))/;
+const MUST_CARRY_EFFECTIVE_RULE_RE =
+  /(?:시행|공포|확정|대법원\s*판례).*(?:상임법|상가임대차|지방세|종부세|취득세|토지거래허가|담보인정비율|LTV)/;
+
+export function detectMustCarryArticle(item: {
+  title?: string | null;
+  summary?: string | null;
+  channel?: string | null;
+  mustCarry?: boolean;
+}): boolean {
+  if (item.mustCarry === true) return true;
+  if (item.channel === 'culture_lifestyle') return false;
+  const text = `${item.title ?? ''} ${item.summary ?? ''}`.replace(/\s+/g, ' ').trim();
+  if (!text) return false;
+  if (MUST_CARRY_SPECULATION_RE.test(text)) return false;
+  return MUST_CARRY_RATE_RE.test(text) || MUST_CARRY_EFFECTIVE_RULE_RE.test(text);
+}
+
+/**
+ * 기준금리·대출금리 변동폭(%p)을 원금 기준 연간 이자 변화액(원·한글 표기)으로 결정론 환산한다.
+ */
+export function computeRateDeltaKrw(
+  principalWon = 5_000_000_000,
+  deltaPctPoints = 0.25,
+): {
+  principalWon: number;
+  deltaPctPoints: number;
+  annualDeltaWon: number;
+  annualDeltaManwon: number;
+  summaryKo: string;
+} {
+  const annualDeltaWon = Math.round(principalWon * (deltaPctPoints / 100));
+  const annualDeltaManwon = Math.round(annualDeltaWon / 10_000);
+  const principalEok = Math.round(principalWon / 100_000_000);
+  const deltaFormatted =
+    annualDeltaManwon >= 10_000
+      ? `${(annualDeltaManwon / 10_000).toFixed(2).replace(/\.00$/, '')}억 원`
+      : `${annualDeltaManwon.toLocaleString('ko-KR')}만 원`;
+  return {
+    principalWon,
+    deltaPctPoints,
+    annualDeltaWon,
+    annualDeltaManwon,
+    summaryKo: `${principalEok}억 원 대출 가정 시 이자 한 해 약 ${deltaFormatted}(단순 환산)`,
+  };
+}
 
 export const POST_IT_TONES: readonly PostItTone[] = [
   'amber',
@@ -684,22 +764,29 @@ export function formatMarketBriefingBulletLine(
     .replace(/^\d+[.)]\s*/, '')
     .replace(BRIEFING_INLINE_PREFIX_RE, '')
     .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/감정평가\s*세금/g, '감정평가 세액')
+    .replace(/([가-힣]{2,})\s+위한(?=\s|$)/g, (full, noun: string) => {
+      if (/(?:을|를)$/.test(noun)) return full;
+      const lastSyllable = Array.from(noun).pop() ?? '';
+      const particle = hasBatchim(lastSyllable) ? '을' : '를';
+      return `${noun}${particle} 위한`;
+    })
     .replace(/\s+/g, ' ')
     .trim();
   if (!stripped) return '';
 
-  const nominalized = nominalizeBriefingClause(stripped);
-  const compressed = compressKoreanTitle(stripWrappingQuotes(nominalized), maxContentChars);
+  const compressed = compressKoreanTitle(stripWrappingQuotes(stripped), maxContentChars);
   if (!compressed) return '';
   return `• ${compressed}`;
 }
 
 /**
- * 시장 브리핑을 정확히 최대 3줄 `• 명사형 개조식 (줄당 44자 이내)` 뷸렛 목록 문자열로 정규화한다.
+ * 시장 브리핑을 기사 수에 맞춘 완결 서술형 뷸렛 목록(최대 maxLines줄)으로 정규화한다.
  */
 export function formatMarketBriefingThreeBullets(
   raw: unknown,
   maxContentChars = MARKET_BRIEFING_LINE_MAX_CHARS,
+  maxLines = MARKET_BRIEFING_MAX_LINES,
 ): string {
   if (typeof raw !== 'string') return '';
   const preSplit = decodeBasicEntities(raw)
@@ -722,8 +809,9 @@ export function formatMarketBriefingThreeBullets(
     }
   }
 
+  const cap = Math.max(1, Math.min(MARKET_BRIEFING_MAX_LINES, maxLines));
   const bullets = rawItems
-    .slice(0, MARKET_BRIEFING_MAX_LINES)
+    .slice(0, cap)
     .map((item) => formatMarketBriefingBulletLine(item, maxContentChars))
     .filter(Boolean);
 
@@ -800,49 +888,41 @@ function normalizeSingleIssueSourceName(raw: string): string {
 }
 
 function inferSourceFromUrl(rawUrl?: string | null): string {
-  if (!rawUrl || typeof rawUrl !== 'string') return '';
-  try {
-    const host = new URL(rawUrl.trim()).hostname.toLowerCase();
-    if (host.includes('hankyung.com')) return '한국경제';
-    if (host.includes('mk.co.kr')) return '매일경제';
-    if (host.includes('sedaily.com')) return '서울경제';
-    if (host.includes('chosun.com')) return '조선비즈';
-    if (host.includes('yna.co.kr') || host.includes('yonhapnews')) return '연합뉴스';
-    if (host.includes('heraldcorp.com')) return '헤럴드경제';
-    if (host.includes('mt.co.kr')) return '머니투데이';
-    if (host.includes('edaily.co.kr')) return '이데일리';
-    if (host.includes('fnnews.com')) return '파이낸셜뉴스';
-    if (host.includes('seoul.go.kr')) return '서울시';
-    if (host.includes('molit.go.kr')) return '국토부';
-    if (host.includes('bok.or.kr')) return '한국은행';
-    if (host.includes('nts.go.kr')) return '국세청';
-  } catch {
-    // ignore invalid URL
-  }
-  return '';
+  return inferPublisherFromUrl(rawUrl);
 }
 
 /**
  * 이슈 브리핑 카드용 짧은 매체 출처 포맷터 (에디터 2열 · 미리보기 3열 · 공개 뷰어 공용 SSOT)
- * - 예: "한경 부동산·CRE 리포트" -> "한국경제", ["한국경제 금융", "매일경제 부동산"] -> "한국경제 외 1곳"
- * - 가짜 플레이스홀더("시장 브리핑", "AI 클러스터링 종합")는 숨기고, 빈 배열일 때 원문 URL 도메인에서 복원한다.
+ * - 정적 큐레이션 폴백 항목(isCuratedFallback)은 실제 언론사명으로 위장하지 않고 '참고 예시'를 반환한다.
  */
 export function formatShortIssueSource(input: {
+  id?: string | null;
+  isCuratedFallback?: boolean;
   sources?: readonly string[] | null;
   source?: string | null;
   sourceLabel?: string | null;
   url?: string | null;
 }): string {
+  if (input.isCuratedFallback === true || /^curated-/i.test(String(input.id ?? ''))) {
+    return '참고 예시';
+  }
+  const urlSource = inferSourceFromUrl(input.url);
+  if (
+    urlSource &&
+    (!input.source || /네이버뉴스/i.test(input.source) || (input.sources ?? []).every((s) => /네이버뉴스/i.test(s)))
+  ) {
+    return urlSource;
+  }
   const rawCandidates: string[] = [];
   if (Array.isArray(input.sources)) {
     for (const s of input.sources) {
-      if (typeof s === 'string' && s.trim()) rawCandidates.push(s);
+      if (typeof s === 'string' && s.trim() && !/네이버뉴스/i.test(s)) rawCandidates.push(s);
     }
   }
-  if (typeof input.source === 'string' && input.source.trim()) {
+  if (typeof input.source === 'string' && input.source.trim() && !/네이버뉴스/i.test(input.source)) {
     rawCandidates.push(...input.source.split(',').map((s) => s.trim()));
   }
-  if (typeof input.sourceLabel === 'string' && input.sourceLabel.trim()) {
+  if (typeof input.sourceLabel === 'string' && input.sourceLabel.trim() && !/네이버뉴스/i.test(input.sourceLabel)) {
     rawCandidates.push(...input.sourceLabel.split(',').map((s) => s.trim()));
   }
 
@@ -852,7 +932,7 @@ export function formatShortIssueSource(input: {
   if (normalized.length === 1) return normalized[0];
   if (normalized.length > 1) return `${normalized[0]} 외 ${normalized.length - 1}곳`;
 
-  return inferSourceFromUrl(input.url);
+  return urlSource;
 }
 
 /**
@@ -1386,6 +1466,10 @@ export function normalizeAxiosIssueCopy(input: {
 
 export interface ClusterIssuesOptions {
   cadence?: 'daily' | 'weekly' | 'monthly' | 'special';
+  formatMode?: 'standard' | 'simple';
+  maxIssues?: number;
+  /** true일 때만 CURATED_CHANNEL_POOL 예문을 보충 허용(편집기 냉간 샘플 전용, 고객 발송 기본값 false) */
+  allowCuratedFill?: boolean;
   preferredIds?: readonly string[];
   preferredRegions?: readonly string[];
   preferredChannels?: readonly SpecificNewsChannelId[];
@@ -1395,13 +1479,15 @@ export interface ClusterIssuesOptions {
 }
 
 /**
- * 다수의 뉴스 기사 후보를 중개인 설정(권역·관심 채널·보유 매물 키워드) 기반으로 가중치 클러스터링하여
- * 정확히 5건(ISSUE_CARD_COUNT = 5)의 AXIOS형 카드뉴스 포스트잇 단위 이슈로 재구성한다.
+ * 다수의 뉴스 기사 후보를 중개인 설정(주기·권역·관심 채널) 기반으로 선별한다.
+ * - allowCuratedFill 기본값은 false이며, 실기사가 부족해도 정적 예문을 섞지 않고 가능한 건수만 반환한다.
+ * - 필수 소식(기준금리·확정 규제)은 라운드로빈 이전에 슬롯 0..1에 우선 선점한다.
  */
 export function clusterArticlesIntoFiveIssues(
   articles: readonly NewsPoolItem[] = [],
   opts: ClusterIssuesOptions = {},
 ): AxiosUnitIssue[] {
+  const targetCount = resolveCadenceMaxIssues(opts.cadence, opts.formatMode, opts.maxIssues);
   const expandedRegions = expandRegionKeywords(opts.preferredRegions ?? []);
   const dealKeywords = (opts.dealKeywords ?? [])
     .map((k) => k.trim())
@@ -1477,7 +1563,9 @@ export function clusterArticlesIntoFiveIssues(
   };
 
   const pushItem = (item: NewsPoolItem, isUserProvided = false) => {
-    if (!isCreRelevantArticle(item)) return;
+    if (!isCreRelevantArticle({ title: item.title, summary: item.summary, topic: item.topic, url: item.url })) return;
+    const isCurated = Boolean(item.isCuratedFallback || /^curated-/i.test(String(item.id ?? '')));
+    if (isCurated && opts.allowCuratedFill !== true) return;
     const title = formatSingleLineTitle(item.title, 80);
     if (!title) return;
     const key = String(item.id ?? title).trim();
@@ -1485,10 +1573,16 @@ export function clusterArticlesIntoFiveIssues(
     if (seenKey.has(key) || seenKey.has(normTitle)) return;
     seenKey.add(key);
     seenKey.add(normTitle);
-    const channel = resolveNewsChannel(item);
+    const resolvedChannel = resolveNewsChannel(item);
     const sentiment = inferCreArticleSentiment(item);
-    const score = computeScore(item, channel, sentiment, isUserProvided);
-    pool.push({ item: { ...item, sentiment }, score, channel, sentiment });
+    const score = computeScore(item, resolvedChannel, sentiment, isUserProvided);
+    const isMustCarry = detectMustCarryArticle({ ...item, channel: resolvedChannel });
+    pool.push({
+      item: { ...item, sentiment, mustCarry: isMustCarry, isCuratedFallback: isCurated },
+      score,
+      channel: resolvedChannel,
+      sentiment,
+    });
   };
 
   if (preferredIdSet.size > 0) {
@@ -1502,8 +1596,10 @@ export function clusterArticlesIntoFiveIssues(
   for (const a of articles) {
     pushItem(a, true);
   }
-  for (const c of CURATED_CHANNEL_POOL) {
-    pushItem(c, false);
+  if (opts.allowCuratedFill === true) {
+    for (const c of CURATED_CHANNEL_POOL) {
+      pushItem(c, false);
+    }
   }
 
   // 점수 내림차순 정렬
@@ -1542,8 +1638,29 @@ export function clusterArticlesIntoFiveIssues(
   }> = [];
   const usedIds = new Set<string>();
 
-  const isAlreadyCoveredEvent = (candidateTitle: string): boolean =>
-    clusters.some((c) => areArticlesSameEvent(c.primary.title, candidateTitle));
+  const hasSharedPropertyPlot = (a: NewsPoolItem, b: NewsPoolItem): boolean => {
+    const textA = `${a.title ?? ''} ${a.summary ?? ''}`;
+    const textB = `${b.title ?? ''} ${b.summary ?? ''}`;
+    const areasA = new Set(textA.match(/\d{3,4}(?:\.\d+)?\s*(?:평|㎡|제곱미터)/g) ?? []);
+    const areasB = new Set(textB.match(/\d{3,4}(?:\.\d+)?\s*(?:평|㎡|제곱미터)/g) ?? []);
+    let areaOverlap = false;
+    for (const tok of areasA) {
+      if (areasB.has(tok)) {
+        areaOverlap = true;
+        break;
+      }
+    }
+    if (!areaOverlap) return false;
+    const isListingPlot = /매물|부지|개발|추진|빌딩/.test(textA) && /매물|부지|개발|추진|빌딩/.test(textB);
+    return isListingPlot;
+  };
+
+  const isAlreadyCoveredEvent = (candidateTitle: string, candidateSummary?: string | null): boolean =>
+    clusters.some(
+      (c) =>
+        areArticlesSameEvent(c.primary.title, candidateTitle) ||
+        hasSharedPropertyPlot(c.primary, { title: candidateTitle, summary: candidateSummary ?? '' } as NewsPoolItem),
+    );
 
   // 동일 사건(제목 핵심 토큰 유사) 복수 언론사 기사를 1개 클러스터로 병합하고 출처에 묶는다
   const collectSameEventArticles = (primary: NewsPoolItem, related: NewsPoolItem[]) => {
@@ -1560,14 +1677,26 @@ export function clusterArticlesIntoFiveIssues(
     }
   };
 
-  // 라운드로빈으로 선호 채널에서 먼저 5개 이슈를 채운다
+  // 2-0. 필수 소식(기준금리·확정 대출/세법 규제)은 라운드로빈 이전에 슬롯 0..1에 우선 선점한다
+  for (const entry of pool) {
+    if (clusters.length >= Math.min(2, targetCount)) break;
+    if (!detectMustCarryArticle({ ...entry.item, channel: entry.channel })) continue;
+    const key = String(entry.item.id ?? entry.item.title);
+    if (usedIds.has(key) || isAlreadyCoveredEvent(entry.item.title, entry.item.summary)) continue;
+    usedIds.add(key);
+    const related: NewsPoolItem[] = [];
+    collectSameEventArticles(entry.item, related);
+    clusters.push({ primary: entry.item, related, channel: entry.channel });
+  }
+
+  // 라운드로빈으로 선호 채널에서 나머지 이슈를 채운다
   let pass = 0;
-  while (clusters.length < ISSUE_CARD_COUNT && pass < ISSUE_CARD_COUNT) {
+  while (clusters.length < targetCount && pass < targetCount) {
     let addedInPass = false;
     for (const ch of activeChannels) {
-      if (clusters.length >= ISSUE_CARD_COUNT) break;
+      if (clusters.length >= targetCount) break;
       const list = (buckets.get(ch) ?? []).filter(
-        (x) => !usedIds.has(String(x.id ?? x.title)) && !isAlreadyCoveredEvent(x.title),
+        (x) => !usedIds.has(String(x.id ?? x.title)) && !isAlreadyCoveredEvent(x.title, x.summary),
       );
       if (list.length === 0) continue;
 
@@ -1586,11 +1715,11 @@ export function clusterArticlesIntoFiveIssues(
     pass += 1;
   }
 
-  // 선호 채널만으로 5개가 안 채워졌을 경우 전체 풀에서 점수순 보충 (동일 사건 중복 제외)
+  // 선호 채널만으로 targetCount가 안 채워졌을 경우 전체 풀에서 점수순 보충 (동일 사건 중복 제외)
   for (const entry of pool) {
-    if (clusters.length >= ISSUE_CARD_COUNT) break;
+    if (clusters.length >= targetCount) break;
     const key = String(entry.item.id ?? entry.item.title);
-    if (usedIds.has(key) || isAlreadyCoveredEvent(entry.item.title)) continue;
+    if (usedIds.has(key) || isAlreadyCoveredEvent(entry.item.title, entry.item.summary)) continue;
     usedIds.add(key);
     const related: NewsPoolItem[] = [];
     collectSameEventArticles(entry.item, related);
@@ -1617,42 +1746,42 @@ export function clusterArticlesIntoFiveIssues(
   }
 
   // M4.2 V-54: 필수 소식(기준금리·확정 대출/세법 규제)은 어떤 톤에서도 1번 또는 2번 슬롯에 유지
-  const isMustCarryCluster = (c: { primary: NewsPoolItem }): boolean => {
-    if (c.primary.mustCarry === true) return true;
-    const t = `${c.primary.title ?? ''} ${c.primary.summary ?? ''}`;
-    if (c.primary.channel === 'culture_lifestyle') return false;
-    return /기준금리.*(?:인상|인하|동결)|금통위.*기준금리|시행.*(?:상임법|지방세|종부세|취득세)/.test(t);
-  };
+  const isMustCarryCluster = (c: { primary: NewsPoolItem; channel: SpecificNewsChannelId }): boolean =>
+    detectMustCarryArticle({ ...c.primary, channel: c.channel });
   const mustCarryClusters = clusters.filter(isMustCarryCluster);
   const nonMustCarryClusters = clusters.filter((c) => !isMustCarryCluster(c));
   const orderedClusters = [...mustCarryClusters.slice(0, 2), ...nonMustCarryClusters, ...mustCarryClusters.slice(2)];
 
-  // M4.2 V-53: 반대 신호가 후보에 있으면 top-5 안에 최소 1개 이상 보존 (5번째 슬롯 교체)
+  // M4.2 V-53: 반대 신호가 후보에 있으면 마지막 슬롯(필수 소식 보호)에 최소 1개 보존
   if (
-    orderedClusters.length >= ISSUE_CARD_COUNT &&
+    orderedClusters.length >= Math.min(3, targetCount) &&
     (opts.toneStance === 'positive' || opts.toneStance === 'negative')
   ) {
     const oppositeSent = opts.toneStance === 'positive' ? 'bearish' : 'bullish';
-    const topFive = orderedClusters.slice(0, ISSUE_CARD_COUNT);
-    const hasCounter = topFive.some((c) => inferCreArticleSentiment(c.primary) === oppositeSent);
+    const topSliced = orderedClusters.slice(0, targetCount);
+    const hasCounter = topSliced.some((c) => inferCreArticleSentiment(c.primary) === oppositeSent);
     if (!hasCounter) {
       const counterCandidate = orderedClusters
-        .slice(ISSUE_CARD_COUNT)
+        .slice(targetCount)
         .find((c) => inferCreArticleSentiment(c.primary) === oppositeSent) ??
         pool.find((p) => p.sentiment === oppositeSent && !usedIds.has(String(p.item.id ?? p.item.title)));
-      if (counterCandidate) {
+      if (counterCandidate && topSliced.length >= 2) {
         const replacement =
           'primary' in counterCandidate
             ? counterCandidate
             : { primary: counterCandidate.item, related: [], channel: counterCandidate.channel };
-        orderedClusters[ISSUE_CARD_COUNT - 1] = replacement;
+        const replaceIdx = topSliced.length - 1;
+        if (!isMustCarryCluster(orderedClusters[replaceIdx])) {
+          orderedClusters[replaceIdx] = replacement;
+        }
       }
     }
   }
 
   // 3. 각 클러스터를 저널리즘 2단 헤드라인 + 1줄 부제 + 핵심 팩트 불릿 + 호환 브리프 + 포스트잇 5톤으로 변환
-  return orderedClusters.slice(0, ISSUE_CARD_COUNT).map((cluster, idx) => {
+  return orderedClusters.slice(0, targetCount).map((cluster, idx) => {
     const { primary, related, channel } = cluster;
+    const isCurated = Boolean(primary.isCuratedFallback || /^curated-/i.test(String(primary.id ?? '')));
     const memoTone = POST_IT_TONES[idx % POST_IT_TONES.length];
     const title =
       formatAxiosCardTitle(primary.cardTitle || primary.title) ||
@@ -1676,15 +1805,31 @@ export function clusterArticlesIntoFiveIssues(
       maxBullets: 3,
     });
 
-    const rawSources = [primary.source, ...related.map((r) => r.source)]
-      .map((s) => (typeof s === 'string' ? s.trim() : ''))
-      .filter(Boolean);
+    const rawSources = [
+      ...(isCurated ? ['참고 예시'] : []),
+      ...(isCurated
+        ? []
+        : [primary.source, ...related.map((r) => r.source)].map((s) => {
+            const cleaned = typeof s === 'string' ? s.trim() : '';
+            if (!cleaned || /네이버뉴스/i.test(cleaned)) {
+              return inferPublisherFromUrl(primary.url);
+            }
+            return cleaned;
+          })),
+    ].filter(Boolean);
     const uniqueSources = Array.from(new Set(rawSources)).slice(0, 3);
     if (uniqueSources.length === 0) {
-      uniqueSources.push(NEWS_CHANNEL_MAP[channel]?.shortLabel ?? '시장 브리핑');
+      const fallbackPub = inferPublisherFromUrl(primary.url);
+      uniqueSources.push(fallbackPub || NEWS_CHANNEL_MAP[channel]?.shortLabel || '시장 브리핑');
     }
 
     const sentiment = inferCreArticleSentiment(primary);
+    const publishedIso =
+      typeof primary.publishedAt === 'string' && primary.publishedAt.trim()
+        ? primary.publishedAt.trim()
+        : undefined;
+    const publishedAtYmd =
+      publishedIso && /^\d{4}-\d{2}-\d{2}/.test(publishedIso) ? publishedIso.slice(0, 10) : undefined;
 
     return {
       id: String(primary.id ?? `issue-${idx + 1}`),
@@ -1697,9 +1842,13 @@ export function clusterArticlesIntoFiveIssues(
       topic: primary.topic || channel,
       sentiment,
       sources: uniqueSources,
+      ...(detectMustCarryArticle({ ...primary, channel }) ? { mustCarry: true } : {}),
       ...(typeof primary.url === 'string' && /^https?:\/\//i.test(primary.url.trim())
         ? { url: primary.url.trim() }
         : {}),
+      ...(publishedIso ? { publishedAt: publishedIso } : {}),
+      ...(publishedAtYmd ? { publishedAtYmd } : {}),
+      ...(isCurated ? { isCuratedFallback: true } : {}),
       ...(isMustCarryCluster(cluster) ? { mustCarry: true } : {}),
       articleCount: 1 + related.length,
     };

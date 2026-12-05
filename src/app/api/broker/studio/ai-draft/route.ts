@@ -82,6 +82,20 @@ export const aiDraftRequestSchema = z.object({
   monthlyStatsSummary: z.string().trim().max(400).optional(),
   voicePreset: z.enum(["calm_advisor", "field_broker", "yield_focused"]).optional(),
   toneStance: z.enum(["positive", "neutral", "negative"]).optional().default("positive"),
+  editorialFormatPreset: z.enum(["axios_5card", "pb_advisory_6070"]).optional(),
+  audienceRole: z.enum(["owner", "buyer"]).optional(),
+  selectedIssues: z
+    .array(
+      z.object({
+        id: z.string().trim().max(120).optional(),
+        title: z.string().trim().min(1).max(200),
+        brief: z.string().trim().max(320).optional(),
+        what: z.string().trim().max(400).optional(),
+        source: z.string().trim().max(80).optional(),
+      }),
+    )
+    .max(5)
+    .optional(),
   currentHeadline: z.string().trim().max(300).optional(),
   currentBriefing: z.string().trim().max(5000).optional(),
   avoidHeadlines: z.array(z.string().trim().max(120)).max(8).optional(),
@@ -252,6 +266,9 @@ export async function POST(req: NextRequest) {
     monthlyStatsSummary: input.monthlyStatsSummary,
     voicePreset: effectiveVoicePreset,
     toneStance: effectiveToneStance,
+    editorialFormatPreset: input.editorialFormatPreset,
+    audienceRole: input.audienceRole,
+    selectedIssues: input.selectedIssues,
     currentHeadline: input.currentHeadline,
     currentBriefing: input.currentBriefing,
   });

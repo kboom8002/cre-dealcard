@@ -3,6 +3,8 @@ import { callLLM } from "@/ai/llm-client";
 import { getModel } from "@/ai/model-selector";
 import {
   areArticlesSameEvent,
+  hasStrongCreOrChannelSignal,
+  inferPublisherFromUrl,
   isCreRelevantArticle,
   type SpecificNewsChannelId,
 } from "@/domain/magazine/news-channels";
@@ -214,6 +216,7 @@ export interface NaverRawNewsCandidate {
   link: string;
   description: string;
   feedSource: string;
+  publishedAt?: string;
   defaultTopic: string;
   defaultChannel: SpecificNewsChannelId;
   topicPrior: number;
@@ -274,18 +277,23 @@ export async function fetchNaverCRENewsRaw(perQueryLimit = 4): Promise<NaverRawN
         if (addedForQuery >= perQueryLimit) break;
         const title = cleanNewsText(item.title);
         const desc = cleanNewsText(item.description).slice(0, 300);
-        const newsUrl: string = (item.link || item.originallink || "").trim();
+        const newsUrl: string = (item.originallink || item.link || "").trim();
 
         if (!safeHttpUrl(newsUrl) || !title || seenUrls.has(newsUrl)) continue;
-        if (!isCreRelevantArticle({ title, summary: desc, topic: kw.topic })) continue;
+        if (!hasStrongCreOrChannelSignal({ title, summary: desc, topic: kw.topic, url: newsUrl })) continue;
         if (collected.some((prev) => areArticlesSameEvent(prev.title, title))) continue;
+
+        const parsedTime = typeof item.pubDate === "string" ? Date.parse(item.pubDate) : NaN;
+        const publishedAt = Number.isFinite(parsedTime) ? new Date(parsedTime).toISOString() : undefined;
+        const resolvedPublisher = inferPublisherFromUrl(newsUrl) || "경제·업계 보도";
 
         seenUrls.add(newsUrl);
         collected.push({
           title,
           link: newsUrl,
           description: desc,
-          feedSource: "네이버뉴스",
+          feedSource: resolvedPublisher,
+          ...(publishedAt ? { publishedAt } : {}),
           defaultTopic: kw.topic,
           defaultChannel: kw.channel,
           topicPrior: kw.score,
@@ -355,13 +363,14 @@ export async function crawlNaverCRENews(supabase: SupabaseClient): Promise<any[]
     newsMap.set(item.link, {
       url: item.link,
       title: item.title,
-      source: "네이버뉴스",
+      source: item.feedSource || inferPublisherFromUrl(item.link) || "경제·업계 보도",
       summary,
       content: item.description,
       sentiment,
       importance_score: computeNewsImportance(item.title, item.description, item.topicPrior),
       regions,
       topic: item.defaultTopic,
+      published_at: item.publishedAt ?? new Date().toISOString(),
     });
   }
 

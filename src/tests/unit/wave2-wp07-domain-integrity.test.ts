@@ -750,8 +750,12 @@ describe('Wave 2 — WP-07: Deliverable Edge-Case Integrity', () => {
       expect(txChart.series[1].secondaryValue).toBe(6000);
 
       // BOK chart with < 2 points does NOT fabricate '3개월 전' / '2개월 전' / '1개월 전' curve
+      // W4 계약: 독자 노출 subtitle에는 내부 진단('연동 대기')을 숨기고 asOf·internalDiagnostic으로 분리
       const bokChart = json.charts[1];
-      expect(bokChart.subtitle).toBe(BOK_INSUFFICIENT_DATA_NOTE);
+      expect(bokChart.subtitle).not.toContain('연동 대기');
+      expect(bokChart.asOf).toBe('시장 기준 참고치 기준');
+      expect(bokChart.internalDiagnostic).toBe('BOK_ECOS_PENDING');
+      expect(BOK_INSUFFICIENT_DATA_NOTE).toBeTruthy();
       expect(bokChart.series.map((s: any) => s.label)).not.toContain('3개월 전');
       expect(bokChart.series.map((s: any) => s.label)).not.toContain('2개월 전');
     });

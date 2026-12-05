@@ -212,6 +212,7 @@ export function useNewsletterStudioDraftState() {
       preferredRegions: DEFAULT_PREFERRED_REGIONS,
       preferredChannels: DEFAULT_PREFERRED_CHANNELS,
       toneStance: "positive",
+      allowCuratedFill: true,
     }),
   );
   const [previousIssuesSnapshot, setPreviousIssuesSnapshot] = useState<AxiosUnitIssue[] | null>(
@@ -1185,6 +1186,7 @@ export function useNewsletterStudioDraftState() {
                         preferredRegions: normPrefs.preferredRegions,
                         preferredChannels: normPrefs.preferredChannels,
                         toneStance: activeToneStanceRef.current,
+                        allowCuratedFill: true,
                       })
                     : prev,
                 );

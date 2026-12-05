@@ -153,11 +153,9 @@ export async function POST(req: NextRequest) {
     toneStance,
   });
 
-  // 2. TaskFlow TF8 프롬프트 생성 — 실수집 기사가 5건 이상이면 정적 큐레이션 에세이 풀을 섞지 않는다
+  // 2. TaskFlow TF8 프롬프트 생성 — 정적 큐레이션 예문은 고객용 클러스터에 절대 섞지 않는다
   const cadence = parsed.data.cadence ?? "monthly";
-  const realCount = effectiveArticles.filter(isNonCuratedLiveArticle).length;
-  const rawSourcePool =
-    realCount >= 5 ? effectiveArticles : [...effectiveArticles, ...CURATED_CHANNEL_POOL];
+  const rawSourcePool = effectiveArticles.filter(isNonCuratedLiveArticle);
   const filteredSourceArticles = filterPoolForExternalLlmInput(
     rawSourcePool as unknown as Array<Record<string, unknown>>,
   ) as unknown as NewsPoolItem[];

@@ -18,7 +18,11 @@ import { EDITION_STATUS_DRAFT, EDITION_STATUS_NEEDS_REVIEW } from './types';
 import { FORBIDDEN_SOLICITATION_PHRASES } from '@/ai/prompts/magazine-taskflow';
 import { hasReaderTextLeak } from '@/lib/magazine/llm-guard';
 import { CURATED_CHANNEL_POOL, isCreRelevantArticle } from './news-channels';
-import { isDanglingKoreanWord } from './issue-clustering';
+import {
+  CADENCE_ISSUE_COUNT,
+  detectMustCarryArticle,
+  isDanglingKoreanWord,
+} from './issue-clustering';
 import { detectAreaVacancyToStoreCountConversion } from './event-taxonomy-c1-c8';
 import {
   evaluateNewsletterEditorialCraft,
@@ -438,13 +442,35 @@ function asSuitabilityString(v: unknown): string {
 }
 
 function isCuratedFallbackEntry(item: Record<string, unknown>): boolean {
-  if (item.isFallback === true) return true;
+  if (item.isFallback === true || item.isCuratedFallback === true) return true;
   const id = asSuitabilityString(item.id);
-  if (id && (CURATED_ID_SET.has(id) || /^curated-/i.test(id))) return true;
+  if (id && (CURATED_ID_SET.has(id) || /^curated-/i.test(id) || /^pool-/i.test(id))) return true;
   const rawTitle = asSuitabilityString(item.title ?? item.cardTitle);
   const normTitle = rawTitle.replace(/^\[.*?\]\s*/, '').trim();
   return Boolean(normTitle && CURATED_TITLE_SET.has(normTitle));
 }
+
+const REGION_GROUP_REGEXES: ReadonlyArray<readonly [string, RegExp]> = [
+  ['gbd', /강남|서초|역삼|청담|논현|신사|교대|대치|삼성/],
+  ['seongsu', /성동|성수|광진|왕십리|자양/],
+  ['mapo_yongsan', /마포|용산|홍대|합정|연남|한남/],
+  ['ybd', /영등포|여의도|당산|양평|문래/],
+  ['cbd', /종로|중구|을지로|광화문|명동/],
+  ['songpa', /송파|잠실|가락|문정/],
+];
+
+function extractRegionGroups(text: string): Set<string> {
+  const out = new Set<string>();
+  for (const [key, re] of REGION_GROUP_REGEXES) {
+    if (re.test(text)) out.add(key);
+  }
+  return out;
+}
+
+const INTERNAL_CODE_LEAK_RE =
+  /\b[A-Z]{4,}\d{2}\b|실시간\s*연동\s*대기|표본\s*부족|reference_benchmark|\bsourceMode\b/;
+const OWN_LISTING_PUFFERY_RE =
+  /(?:합리적\s*수준|시장\s*평균\s*범위|초급매\s*특가|가장\s*저렴한\s*매물)/;
 
 function collectSuitabilityTextEntries(
   content: Record<string, unknown>,
@@ -475,16 +501,21 @@ function collectSuitabilityTextEntries(
     if (!issue) return;
     push(`핵심이슈#${idx + 1} 제목`, issue.title ?? issue.cardTitle);
     push(`핵심이슈#${idx + 1} 요약`, issue.brief ?? issue.cardBrief ?? issue.summary);
+    push(`핵심이슈#${idx + 1} 무슨일`, issue.what);
+    push(`핵심이슈#${idx + 1} 영향`, issue.meaning);
+    push(`핵심이슈#${idx + 1} 확인`, issue.check);
+    push(`핵심이슈#${idx + 1} 출처`, issue.source);
     push(`핵심이슈#${idx + 1} 시사점`, issue.whyMatters ?? issue.brokerImplication);
   });
 
-  for (const dealKey of ['featured_deals', 'featuredDeals', 'dealHighlights'] as const) {
+  for (const dealKey of ['featured_deals', 'featuredDeals', 'dealHighlights', 'deals'] as const) {
     const deals = Array.isArray(content[dealKey]) ? (content[dealKey] as unknown[]) : [];
     deals.forEach((raw, idx) => {
       const deal = asSuitabilityRecord(raw);
       if (!deal) return;
       push(`추천매물#${idx + 1} 제목`, deal.title);
-      push(`추천매물#${idx + 1} 코멘트`, deal.comment ?? deal.brokerComment ?? deal.summary);
+      push(`추천매물#${idx + 1} 위치`, deal.blindAddress ?? deal.address);
+      push(`추천매물#${idx + 1} 코멘트`, deal.investmentPoint ?? deal.comment ?? deal.brokerComment ?? deal.summary);
     });
   }
 
@@ -493,8 +524,25 @@ function collectSuitabilityTextEntries(
     const chart = asSuitabilityRecord(raw);
     if (!chart) return;
     push(`통계#${idx + 1} 제목`, chart.title);
-    push(`통계#${idx + 1} 메모`, chart.brokerNote ?? chart.summary ?? chart.commentary);
+    push(`통계#${idx + 1} 부제`, chart.subtitle);
+    push(`통계#${idx + 1} 출처`, chart.authorityLabel);
+    push(`통계#${idx + 1} 기준`, chart.asOf);
+    push(`통계#${idx + 1} 메모`, chart.brokerNote ?? chart.buyerImplication ?? chart.summary ?? chart.commentary);
   });
+
+  const dash = asSuitabilityRecord(content.monthlyDashboard);
+  const dashRows = dash && Array.isArray(dash.checklistRows) ? (dash.checklistRows as unknown[]) : [];
+  dashRows.forEach((raw, idx) => {
+    const row = asSuitabilityRecord(raw);
+    if (!row) return;
+    push(`점검표#${idx + 1} 분류`, row.categoryLabel);
+    push(`점검표#${idx + 1} 상태`, row.status);
+    push(`점검표#${idx + 1} 요약`, row.summaryText);
+    push(`점검표#${idx + 1} 지표`, row.metricValue);
+  });
+
+  push('세무클리닉', content.taxClinicText);
+  push('카카오메시지', content.kakaoBrandMessage);
 
   return entries;
 }
@@ -512,6 +560,10 @@ export function runNewsletterContentSuitabilityGate(
     cadence?: string | null;
     formatMode?: NewsletterCopyFormatMode;
     toneStance?: 'positive' | 'neutral' | 'negative' | null;
+    renderedEmailHtml?: string | null;
+    renderedKakaoSummary?: string | null;
+    strictPlaybookMarkers?: boolean;
+    legacyCompatibilityOnly?: boolean;
   } = {},
 ): NewsletterSuitabilityResult {
   const safeContent = asSuitabilityRecord(content) ?? {};
@@ -535,7 +587,7 @@ export function runNewsletterContentSuitabilityGate(
     }
   }
 
-  // 2. 시스템/내부 AI 라벨 독자 본문 유출 검사 (hardViolations)
+  // 2. 시스템/내부 AI 라벨·내부 통계코드 독자 본문 유출 검사 (hardViolations)
   for (const entry of textEntries) {
     if (hasReaderTextLeak(entry.text)) {
       hardViolations.push(`${entry.label}에 시스템 오류 문자열(undefined/NaN/mocked 등)이 노출되었습니다.`);
@@ -544,6 +596,10 @@ export function runNewsletterContentSuitabilityGate(
     if (labelMatch) {
       hardViolations.push(`${entry.label}에 내부 AI 라벨("${labelMatch[1]}:")이 제거되지 않고 남았습니다.`);
     }
+    const codeMatch = entry.text.match(INTERNAL_CODE_LEAK_RE);
+    if (codeMatch) {
+      hardViolations.push(`[V-NL-CODE] ${entry.label}에 내부 코드·개발 상태 문구("${codeMatch[0]}")가 노출되었습니다.`);
+    }
   }
 
   // 2.5. 면적 기준 공실률을 점포 개수로 오역 환산 차단 (T07)
@@ -551,7 +607,7 @@ export function runNewsletterContentSuitabilityGate(
   if (storeCountViolation) {
     hardViolations.push(storeCountViolation);
   }
-  // 3. 비CRE 가십 기사 포함 검사 (reviewWarnings)
+  // 3. 비CRE 가십·아파트 기사 및 정적 큐레이션 포함 검사 (hardViolations)
   const unitIssues = Array.isArray(safeContent.unitIssues) ? safeContent.unitIssues : [];
   const topNews = Array.isArray(safeContent.topNews)
     ? safeContent.topNews
@@ -562,12 +618,16 @@ export function runNewsletterContentSuitabilityGate(
   for (const [idx, raw] of unitIssues.entries()) {
     const issue = asSuitabilityRecord(raw);
     if (!issue) continue;
+    if (!opts.legacyCompatibilityOnly && isCuratedFallbackEntry(issue)) {
+      hardViolations.push(`[V-NL-CURATED] 핵심 이슈 #${idx + 1}에 정적 큐레이션 예문(${asSuitabilityString(issue.id)})이 포함되었습니다.`);
+    }
     const title = asSuitabilityString(issue.title ?? issue.cardTitle);
     const summary = asSuitabilityString(issue.brief ?? issue.cardBrief ?? issue.summary);
-    if (title && !isCreRelevantArticle({ title, summary })) {
+    const url = asSuitabilityString(issue.url);
+    if (title && !isCreRelevantArticle({ title, summary, url: url || undefined })) {
       gossipIssueTitles.push(title);
-      reviewWarnings.push(
-        `핵심 이슈 #${idx + 1}("${title}")이 상업용 부동산·자산관리 품격에 맞지 않는 가십성 기사일 수 있습니다.`,
+      hardViolations.push(
+        `[V-NL-SRC-HOST] 핵심 이슈 #${idx + 1}("${title}")이 연예·아파트·가십 출처로 판별되어 발송이 차단됩니다.`,
       );
     }
 
@@ -596,10 +656,11 @@ export function runNewsletterContentSuitabilityGate(
     if (!item) continue;
     const title = asSuitabilityString(item.title ?? item.cardTitle);
     const summary = asSuitabilityString(item.summary ?? item.brief ?? item.cardBrief);
-    if (title && !isCreRelevantArticle({ title, summary })) {
+    const url = asSuitabilityString(item.url);
+    if (title && !isCreRelevantArticle({ title, summary, url: url || undefined })) {
       gossipIssueTitles.push(title);
-      reviewWarnings.push(
-        `추천 뉴스 #${idx + 1}("${title}")에 비부동산 가십·사건 키워드가 포함되어 있습니다.`,
+      hardViolations.push(
+        `[V-NL-SRC-HOST] 추천 뉴스 #${idx + 1}("${title}")에 연예·아파트·가십 출처가 포함되어 있습니다.`,
       );
     }
   }
@@ -679,11 +740,157 @@ export function runNewsletterContentSuitabilityGate(
   const isFallbackCuratedOnly =
     issueRecords.length > 0 && issueRecords.every((item) => isCuratedFallbackEntry(item));
 
+  // 8. W5 하드 불변식 (V-NL-HEADFACT / V-NL-REGION / V-NL-COUNT / V-NL-OWN-LISTING / V-NL-SRC-LABEL / V-NL-LAG-DIR / V-NL-MUSTCARRY / V-NL-DEAL-STATE / V-NL-FOOTER)
+  const briefingStr = asSuitabilityString(safeContent.briefing ?? safeContent.ai_briefing ?? safeContent.summary);
+  const effectiveMode: NewsletterCopyFormatMode =
+    opts.formatMode ?? (safeContent.format === 'simple' ? 'simple' : 'standard');
+
+  // V-NL-OWN-LISTING: 시장 브리핑·헤드라인에 자사 매물 미화 문구 차단
+  const frontMarketCopy = `${headline} ${briefingStr}`.trim();
+  const puffHit = frontMarketCopy.match(OWN_LISTING_PUFFERY_RE);
+  if (puffHit) {
+    hardViolations.push(`[V-NL-OWN-LISTING] 시장 브리핑 또는 제목에 매물 가치평가 문구("${puffHit[0]}")가 포함되었습니다.`);
+  }
+
+  // V-NL-COUNT: 주기별 건수 계약 초과 차단
+  if (!opts.legacyCompatibilityOnly && unitIssues.length > 0) {
+    const maxAllowed =
+      cadence === 'daily'
+        ? CADENCE_ISSUE_COUNT.daily.max
+        : cadence === 'weekly'
+          ? effectiveMode === 'simple'
+            ? CADENCE_ISSUE_COUNT.weekly_simple.max
+            : CADENCE_ISSUE_COUNT.weekly_standard.max
+          : cadence === 'monthly'
+            ? effectiveMode === 'simple'
+              ? CADENCE_ISSUE_COUNT.monthly_simple.max
+              : CADENCE_ISSUE_COUNT.monthly_standard.max
+            : 5;
+    if (unitIssues.length > maxAllowed) {
+      hardViolations.push(`[V-NL-COUNT] ${cadence}(${effectiveMode}) 주기 기사 상한(${maxAllowed}건)을 초과했습니다(현재 ${unitIssues.length}건).`);
+    }
+  }
+
+  // V-NL-HEADFACT & V-NL-REGION: 제목 사실·숫자·층수·권역이 본문(이슈·차트·매물)에 존재하는지 검증
+  const bodyItemsText = [
+    briefingStr,
+    ...issueRecords.map((it) => `${asSuitabilityString(it.title ?? it.cardTitle)} ${asSuitabilityString(it.brief ?? it.cardBrief ?? it.summary)} ${asSuitabilityString(it.what)}`),
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const chartObjs = (Array.isArray(safeContent.monthlyCharts) ? safeContent.monthlyCharts : [])
+    .map(asSuitabilityRecord)
+    .filter((r): r is Record<string, unknown> => r !== null);
+  const dealObjs = ['featured_deals', 'featuredDeals', 'dealHighlights', 'deals']
+    .flatMap((k) => (Array.isArray(safeContent[k]) ? (safeContent[k] as unknown[]) : []))
+    .map(asSuitabilityRecord)
+    .filter((r): r is Record<string, unknown> => r !== null);
+  const statsAndDealsText = [
+    ...chartObjs.map((c) => `${asSuitabilityString(c.title)} ${asSuitabilityString(c.regionLabel)} ${asSuitabilityString((c.highlightMetric as Record<string, unknown> | undefined)?.value)}`),
+    ...dealObjs.map((d) => `${asSuitabilityString(d.title)} ${asSuitabilityString(d.blindAddress ?? d.address)}`),
+  ].join(' ');
+
+  if (!opts.legacyCompatibilityOnly && headline && (issueRecords.length > 0 || chartObjs.length > 0)) {
+    const headlineWithoutCalendar = headline.replace(
+      /\b20\d{2}년|\b(?:1[0-2]|[1-9])월|\b(?:3[01]|[12]?\d)일|\b[1-5]주(?:차)?|제\d+호/g,
+      '',
+    );
+    const numericContainment = validateBottomUpNumericContainment({
+      title: headlineWithoutCalendar,
+      bodyText: `${bodyItemsText} ${statsAndDealsText}`,
+    });
+    if (!numericContainment.passed) {
+      hardViolations.push(
+        `[V-NL-HEADFACT] 제목의 수치(${numericContainment.missingNumbers.join(', ')})가 본문 기사·통계에 존재하지 않습니다.`,
+      );
+    }
+    const floorMatches = headline.match(/\d+층/g) ?? [];
+    for (const fl of floorMatches) {
+      if (!bodyItemsText.includes(fl)) {
+        hardViolations.push(`[V-NL-HEADFACT] 제목의 표현("${fl}")이 본문 기사에 존재하지 않습니다.`);
+      }
+    }
+    const hlRegions = extractRegionGroups(headline);
+    const bodyRegions = extractRegionGroups(`${bodyItemsText} ${statsAndDealsText}`);
+    for (const hr of hlRegions) {
+      if (bodyRegions.size > 0 && !bodyRegions.has(hr)) {
+        hardViolations.push(`[V-NL-REGION] 제목 권역("${hr}")이 본문 기사·통계·매물 권역과 일치하지 않습니다.`);
+      }
+    }
+  }
+
+  // V-NL-SRC-LABEL & V-NL-LAG-DIR: 참고값 공공통계 오표기 및 미완결 월 방향 단정 차단
+  for (const ch of chartObjs) {
+    const srcMode = asSuitabilityString(ch.sourceMode);
+    const authLabel = asSuitabilityString(ch.authorityLabel);
+    if (srcMode === 'reference_benchmark' && /공공통계/.test(authLabel)) {
+      hardViolations.push('[V-NL-SRC-LABEL] 시장 기준 참고치 차트에 "공공통계" 라벨을 붙일 수 없습니다.');
+    }
+    const hm = asSuitabilityRecord(ch.highlightMetric);
+    const delta = asSuitabilityString(hm?.deltaText);
+    if (ch.isProvisional === true && delta && /(?:감소|하락|줄었|-\d+건)/.test(delta) && !/마감|완결|집계\s*진행\s*중/.test(delta)) {
+      hardViolations.push('[V-NL-LAG-DIR] 신고 기한 이내 미완결 월 수치로 거래 감소를 단정할 수 없습니다.');
+    }
+  }
+
+  // V-NL-MUSTCARRY: 입력 후보 풀에 기준금리 등 필수 소식이 있는데 1~2번 슬롯에 누락되면 차단
+  const candidatePool = Array.isArray(safeContent.candidatePool)
+    ? safeContent.candidatePool.map(asSuitabilityRecord).filter((r): r is Record<string, unknown> => r !== null)
+    : [];
+  const hasMustCarryInPool = candidatePool.some((p) =>
+    detectMustCarryArticle({
+      title: asSuitabilityString(p.title),
+      summary: asSuitabilityString(p.summary ?? p.brief),
+      channel: asSuitabilityString(p.channel),
+      mustCarry: p.mustCarry === true,
+    }),
+  );
+  if (hasMustCarryInPool && issueRecords.length > 0) {
+    const topTwoHasMustCarry = issueRecords.slice(0, 2).some((it) =>
+      detectMustCarryArticle({
+        title: asSuitabilityString(it.title ?? it.cardTitle),
+        summary: asSuitabilityString(it.brief ?? it.summary ?? it.what),
+        channel: asSuitabilityString(it.channel),
+        mustCarry: it.mustCarry === true,
+      }),
+    );
+    if (!topTwoHasMustCarry) {
+      hardViolations.push('[V-NL-MUSTCARRY] 필수 소식(기준금리·확정 규제)이 1~2번 슬롯에 배치되지 않았습니다.');
+    }
+  }
+
+  // V-NL-DEAL-STATE: 호가/매물 기사를 매각 사례·거래 완료로 변조 차단
+  for (const srcItem of candidatePool) {
+    const srcText = `${asSuitabilityString(srcItem.title)} ${asSuitabilityString(srcItem.summary)}`;
+    if (/매물로\s*나왔|매각에\s*나왔/.test(srcText) && /(?:매각\s*사례|매각\s*완료)/.test(frontMarketCopy)) {
+      hardViolations.push('[V-NL-DEAL-STATE] 매각에 나온 매물(호가) 기사를 거래 완료("매각 사례")로 표기할 수 없습니다.');
+      break;
+    }
+  }
+
+  // V-NL-FOOTER: 이메일 HTML이 함께 전달된 경우 법정 면책·수신거부 영문·주기 변경 링크 확인
+  if (typeof opts.renderedEmailHtml === 'string' && opts.renderedEmailHtml.trim()) {
+    const html = opts.renderedEmailHtml;
+    if (
+      !html.includes('투자·세무 자문이 아닙니다') ||
+      !/Unsubscribe/i.test(html) ||
+      !html.includes('핵심 요약만 받기')
+    ) {
+      hardViolations.push('[V-NL-FOOTER] 이메일 푸터에 투자 면책, 영문 Unsubscribe 또는 주기 하향 링크가 누락되었습니다.');
+    }
+  }
+
   const editorialCraft = evaluateNewsletterEditorialCraft(safeContent, {
     cadence,
     formatMode: opts.formatMode,
     toneStance: opts.toneStance ?? null,
-  });
+    strictPlaybookMarkers: opts.strictPlaybookMarkers,
+    renderedKakaoSummary:
+      (typeof opts.renderedKakaoSummary === 'string' && opts.renderedKakaoSummary.trim()) ||
+      asSuitabilityString(safeContent.kakaoBrandMessage) ||
+      undefined,
+    renderedEmailHtml: undefined,
+  } as Parameters<typeof evaluateNewsletterEditorialCraft>[1]);
 
   return {
     passed: hardViolations.length === 0 && reviewWarnings.length === 0,

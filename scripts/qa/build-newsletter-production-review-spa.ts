@@ -26,6 +26,7 @@ interface BuiltEditionRecord {
   targetPersonaKo: string;
   formatMode: 'standard' | 'simple';
   toneStance: 'positive' | 'neutral' | 'negative';
+  audienceRole: 'owner' | 'buyer';
   marketStatusLabel: string;
   issueSerialNumber: number;
   dateYmd: string;
@@ -41,6 +42,9 @@ interface BuiltEditionRecord {
     meaning?: string;
     check?: string;
     source: string;
+    mustCarry?: boolean;
+    publishedAtYmd?: string;
+    url?: string;
   }>;
   zeroNewsNotice?: string;
   upcomingSchedule?: Array<{ label: string; org?: string; certainty: 'confirmed' | 'expected' }>;
@@ -51,6 +55,7 @@ interface BuiltEditionRecord {
     sourceMode: string;
     readingGuide?: string;
     asOf?: string;
+    includeReportingLagNotice?: boolean;
     highlightValue: string;
     highlightLabel: string;
     deltaText: string;
@@ -91,6 +96,7 @@ interface BuiltEditionRecord {
     bannedMetaphorsCount: number;
     unglossedJargon: string[];
     publishGatePassed: boolean;
+    hardBlocks: string[];
     publishWarnings: string[];
   };
 }
@@ -175,17 +181,26 @@ function buildWebViewerHtml(ed: Omit<BuiltEditionRecord, 'webHtml' | 'printBrief
     : ed.unitIssues
         .map((it, idx) => {
           const has3Slots = Boolean(it.what || it.meaning || it.check);
+          const impactLabel = ed.audienceRole === 'owner' ? '건물주님께는:' : '매수자에게는:';
+          const safeUrl = it.url && /^https?:\/\//i.test(it.url) ? it.url : '';
           const bodyHtml = has3Slots
             ? `<div class="mv-3slot">
                 ${it.what ? `<p class="mv-body"><b>무슨 일:</b> ${escapeHtml(it.what)}</p>` : ''}
-                ${it.meaning ? `<p class="mv-body"><b>매수자에게는:</b> ${escapeHtml(it.meaning)}</p>` : ''}
+                ${it.meaning ? `<p class="mv-body"><b>${impactLabel}</b> ${escapeHtml(it.meaning)}</p>` : ''}
                 ${it.check ? `<p class="mv-body"><b>확인할 것:</b> ${escapeHtml(it.check)}</p>` : ''}
               </div>`
             : `<p class="mv-body">${escapeHtml(it.brief)}</p>`;
+          const metaBits = [
+            it.source ? escapeHtml(it.source) : '',
+            it.publishedAtYmd ? escapeHtml(it.publishedAtYmd) : '',
+            safeUrl ? `<a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" style="color:#1D4ED8;font-weight:700;text-decoration:underline;">원문 ↗</a>` : '',
+          ]
+            .filter(Boolean)
+            .join(' · ');
           return `<article class="mv-issue">
             <div class="mv-issue-head">
               <span class="mv-pill">0${idx + 1} · ${escapeHtml(it.channelLabel)}</span>
-              ${it.source ? `<span class="mv-src">${escapeHtml(it.source)}</span>` : ''}
+              ${metaBits ? `<span class="mv-src">${metaBits}</span>` : ''}
             </div>
             <h3 class="mv-issue-title">${escapeHtml(it.title)}</h3>
             ${bodyHtml}
@@ -212,7 +227,7 @@ function buildWebViewerHtml(ed: Omit<BuiltEditionRecord, 'webHtml' | 'printBrief
                     .join('')}</tbody>
                 </table>
                 ${ch.readingGuide ? `<p class="mv-note">${escapeHtml(ch.readingGuide)}</p>` : ''}
-                <p class="mv-lag">주의: 최근 달은 실거래 신고 기한(계약 후 30일) 전이라 추후 건수가 늘어날 수 있습니다.</p>
+                ${ch.includeReportingLagNotice === true ? '<p class="mv-lag">주의: 최근 달은 실거래 신고 기한(계약 후 30일) 전이라 추후 건수가 늘어날 수 있습니다.</p>' : ''}
               </div>`,
             )
             .join('')}
@@ -253,7 +268,12 @@ function buildWebViewerHtml(ed: Omit<BuiltEditionRecord, 'webHtml' | 'printBrief
         </section>`
       : '';
 
-  return `<div class="mv-root" data-font-size="16">
+  const initFont = ed.formatMode === 'simple' ? '20' : '16';
+  const initFontLabel = ed.formatMode === 'simple' ? '특대 (20px)' : '기본 (16px)';
+  const initBtnLabel = ed.formatMode === 'simple' ? '기본 크기로' : '가+ 글자 크게 보기 +';
+  const replyHeading = ed.audienceRole === 'owner' ? '건물주 보유·관리 1:1 확인 안내' : '매수 목적별 1:1 확인 안내';
+
+  return `<div class="mv-root" data-font-size="${initFont}">
     <div class="mv-header">
       <div class="mv-top-row">
         <span class="mv-serial">[자문 제${ed.issueSerialNumber}호] ${escapeHtml(ed.cadenceLabelKo)}</span>
@@ -262,8 +282,8 @@ function buildWebViewerHtml(ed: Omit<BuiltEditionRecord, 'webHtml' | 'printBrief
       <div class="mv-date">${escapeHtml(ed.dateYmd)} · 한성빌딩부동산중개법인 김도윤 대표중개사</div>
       <h1 class="mv-headline">${escapeHtml(ed.headline)}</h1>
       <div class="mv-font-bar">
-        <span>글자 크기: <strong class="mv-fs-label">기본 (16px)</strong></span>
-        <button type="button" class="mv-fs-btn" onclick="window.__cycleReaderFont(this)">가+ 글자 크게 보기 +</button>
+        <span>글자 크기: <strong class="mv-fs-label">${initFontLabel}</strong></span>
+        <button type="button" class="mv-fs-btn" onclick="window.__cycleReaderFont(this)">${initBtnLabel}</button>
       </div>
     </div>
 
@@ -295,14 +315,14 @@ function buildWebViewerHtml(ed: Omit<BuiltEditionRecord, 'webHtml' | 'printBrief
 
     <section class="mv-sec">
       <div class="mv-card" style="background:#EEF2FF;border-color:#C7D2FE;">
-        <div class="mv-kicker" style="color:#3730A3;">매수 목적별 1:1 확인 안내</div>
+        <div class="mv-kicker" style="color:#3730A3;">${replyHeading}</div>
         <p class="mv-body" style="font-weight:700;color:#1E1B4B;">${escapeHtml(ed.purposeReplyPrompt)}</p>
       </div>
     </section>
 
     <footer class="mv-footer">
       <div><strong>한성빌딩부동산중개법인</strong> · 대표 김도윤 (제11680-2024-00987호)</div>
-      <div>소재지: 서울특별시 강남구 테헤란로 152, 8층 · 전화: 02-555-2026</div>
+      <div>소재지: 서울특별시 강남구 테헤란로 152, 8층 · 전화: 02-555-2026 · 전자우편: advisory@hanseong-cre.kr</div>
       <div style="margin-top:6px;color:#64748B;">본 소식지는 정보 제공 목적이며, 개별 투자·세무 자문이 아닙니다.</div>
     </footer>
   </div>`;
@@ -342,12 +362,12 @@ function buildPrintBriefHtml(
 
     <div class="print-grid">
       <div class="print-box">
-        <h3>2. 개인 매수자 시뮬레이션 (68억 근생 기준)</h3>
+        <h3>2. 개인 매수·보유 시뮬레이션 (68억 상가빌딩 기준)</h3>
         <table class="mv-table">
           <tbody>
-            <tr><td>토허구역 적용 LTV 상한</td><td><b>${simTier1.effectiveLtvCapPct}%</b> (${fmtEok(simTier1.cappedLoanAmountWon)})</td></tr>
-            <tr><td>보증금 차감 실제 필요자금</td><td><b>${fmtEok(simTier1.actualRequiredEquityWon)}</b></td></tr>
-            <tr><td>임대업이자상환비율(RTI)</td><td><b>${simTier1.rtiRatio.toFixed(2)}배</b> (기준 1.5배)</td></tr>
+            <tr><td>토허구역 적용 담보대출 상한</td><td><b>${simTier1.effectiveLtvCapPct}%</b> (${fmtEok(simTier1.cappedLoanAmountWon)})</td></tr>
+            <tr><td>보증금·대출 차감 실투자금</td><td><b>${fmtEok(simTier1.actualRequiredEquityWon)}</b></td></tr>
+            <tr><td>임대료 이자상환배수(RTI)</td><td><b>${simTier1.rtiRatio.toFixed(2)}배</b> (기준 1.5배)</td></tr>
             <tr><td>일반 취득세(4.6%)</td><td><b>${fmtEok(simTier1.acquisitionTaxWon)}</b></td></tr>
           </tbody>
         </table>
@@ -359,7 +379,7 @@ function buildPrintBriefHtml(
             <tr><td>과밀권역 5년 미만 법인 취득세</td><td><b>${simTier2.acquisitionTaxRatePct}%</b> (${fmtEok(simTier2.acquisitionTaxWon)})</td></tr>
             <tr><td>복합건물 주택분 법인 중과</td><td><b>${simTier2.mixedUseResidentialAcqTaxRatePct ?? 12}% 대</b> (사전 구분)</td></tr>
             <tr><td>2026.06 사후 감정평가 기준</td><td><b>차액 5억 또는 10%+</b> 시 주의</td></tr>
-            <tr><td>2026.05 상임법 §19의2</td><td><b>관리비 내역 공개 의무</b> 시행</td></tr>
+            <tr><td>2026.05 상임법 제19조의2</td><td><b>관리비 내역 공개 의무</b> 시행</td></tr>
           </tbody>
         </table>
       </div>
@@ -414,13 +434,17 @@ async function main() {
   } = await import('../../src/domain/magazine/email-template');
   const {
     clusterArticlesIntoFiveIssues,
+    computeRateDeltaKrw,
+    detectMustCarryArticle,
     extractArticleNumericEvidence,
     formatMarketBriefingThreeBullets,
     humanizeBuyerCopy,
   } = await import('../../src/domain/magazine/issue-clustering');
-  const { buildMonthlyDashboard, formatScheduleLabel } = await import(
-    '../../src/domain/magazine/monthly-dashboard'
-  );
+  const {
+    buildMonthlyDashboard,
+    deriveDashboardRowsFromIssues,
+    formatScheduleLabel,
+  } = await import('../../src/domain/magazine/monthly-dashboard');
   const {
     buildDefaultMonthlyGraphicPair,
     hydrateMonthlyChartsFromDbRows,
@@ -428,7 +452,6 @@ async function main() {
     REGION_DISTRICT_KEYWORDS,
     REGION_SIGUNGU_CODES,
   } = await import('../../src/domain/magazine/monthly-stats-hydration');
-  const { CURATED_CHANNEL_POOL } = await import('../../src/domain/magazine/news-channels');
   const { buildSegmentTailoredPromptAndReply } = await import(
     '../../src/domain/magazine/personalized-insert'
   );
@@ -436,6 +459,9 @@ async function main() {
     evaluateUnifiedPublishGate,
     filterPoolForExternalLlmInput,
   } = await import('../../src/domain/magazine/publish-rights-gate');
+  const { TAX_DISCLAIMER, pickTaxTopic, taxSourceLabel } = await import(
+    '../../src/domain/magazine/tax-rules-2026'
+  );
   const { resolveToneDecision } = await import('../../src/domain/magazine/tone-signal-engine');
   const { formatReaderMarketStatusLabel } = await import('../../src/domain/magazine/types');
   const { buildNewsletterKakaoGreeting } = await import('../../src/lib/magazine/kakao-greeting');
@@ -452,25 +478,28 @@ async function main() {
   const modelSlug = getModel('terra');
   console.log(`[spa-builder] Using live LLM model: ${modelSlug}`);
 
-  // 1. Live news pool from Supabase external_news + rights filter
-  const dbLiveNews = await loadRecentExternalNewsPool(50);
+  // 1. Live news pool ONLY from Supabase external_news + rights filter (CURATED_CHANNEL_POOL 제거)
+  const dbLiveNews = await loadRecentExternalNewsPool(120);
   const filteredDbNews = filterPoolForExternalLlmInput(
     dbLiveNews as unknown as Array<Record<string, unknown>>,
   ) as unknown as typeof dbLiveNews;
-  const fallbackFiltered = filterPoolForExternalLlmInput(
-    CURATED_CHANNEL_POOL as unknown as Array<Record<string, unknown>>,
-  ) as unknown as typeof CURATED_CHANNEL_POOL;
 
   const seenTitles = new Set<string>();
-  const combinedNewsPool = [...filteredDbNews, ...fallbackFiltered].filter((item) => {
+  const combinedNewsPool = filteredDbNews.filter((item) => {
     const key = item.title.replace(/\s+/g, '');
     if (seenTitles.has(key)) return false;
     seenTitles.add(key);
     return true;
   });
 
+  if (combinedNewsPool.length < 8) {
+    throw new Error(
+      `INSUFFICIENT_LIVE_CRE_NEWS: got ${combinedNewsPool.length} non-curated DB articles after strict W1 filtering (min 8 required).`,
+    );
+  }
+
   console.log(
-    `[spa-builder] Loaded news: live DB=${filteredDbNews.length}, combined pool=${combinedNewsPool.length}`,
+    `[spa-builder] Loaded live non-curated news: raw=${dbLiveNews.length}, filtered=${filteredDbNews.length}, deduped=${combinedNewsPool.length}`,
   );
 
   // 2. Live Monthly Stats Hydration (GBD + Seongsu)
@@ -611,7 +640,7 @@ async function main() {
         const parsed = extractJsonObject(String(res.content ?? ''));
         if (!parsed) throw new Error('LIVE_LLM_INVALID_JSON');
         const tokens =
-          Number((res.usage as { totalTokens?: number } | undefined)?.totalTokens ?? 0) ||
+          Number((res as { tokens?: number }).tokens ?? 0) ||
           Math.round((systemPrompt.length + userPrompt.length + String(res.content ?? '').length) / 3);
         return { parsed, tokens };
       } catch (err) {
@@ -629,6 +658,7 @@ async function main() {
     targetPersonaKo: string;
     formatMode: 'standard' | 'simple';
     toneStance: 'positive' | 'neutral' | 'negative';
+    audienceRole: 'owner' | 'buyer';
     voicePreset: 'calm_advisor' | 'field_broker' | 'yield_focused';
     editorialFormatPreset: 'axios_5card' | 'pb_advisory_6070';
     issueSerialNumber: number;
@@ -650,6 +680,7 @@ async function main() {
       targetPersonaKo: '바쁜 출근길 1분 스캔 4050 빌딩 매수 검토자',
       formatMode: 'standard',
       toneStance: 'neutral',
+      audienceRole: 'buyer',
       voicePreset: 'calm_advisor',
       editorialFormatPreset: 'axios_5card',
       issueSerialNumber: 41,
@@ -664,9 +695,10 @@ async function main() {
       cadence: 'daily',
       cadenceLabelKo: '일간 · 긍정 관점(반대신호 보존)',
       scenarioTitleKo: '일간 2 · 강남·성수 실수요 유입 & 주의 신호 병기',
-      targetPersonaKo: '역세권 코너 빌딩 매입 검토 대표님',
+      targetPersonaKo: '역세권 모퉁이 빌딩 매입 검토 대표님',
       formatMode: 'standard',
       toneStance: 'positive',
+      audienceRole: 'buyer',
       voicePreset: 'yield_focused',
       editorialFormatPreset: 'axios_5card',
       issueSerialNumber: 42,
@@ -684,11 +716,12 @@ async function main() {
       targetPersonaKo: '보유 건물 만기·대출 점검 중이신 건물주님',
       formatMode: 'simple',
       toneStance: 'negative',
+      audienceRole: 'owner',
       voicePreset: 'field_broker',
       editorialFormatPreset: 'axios_5card',
       issueSerialNumber: 43,
       monthLabel: '2026년 12월 5일 일간 브리핑',
-      preferredRegions: ['마포', '성동'],
+      preferredRegions: ['강남', '성동'],
       issueCount: 3,
       buyerPurpose: 'family_hold',
       budgetTier: 'tier1_individual_30_100',
@@ -697,10 +730,11 @@ async function main() {
       id: 'W-01',
       cadence: 'weekly',
       cadenceLabelKo: '주간 · 4050 표준 5선',
-      scenarioTitleKo: '주간 1 · 강남·성수 4050 사옥·근생 표준호',
+      scenarioTitleKo: '주간 1 · 강남·성수 4050 사옥·상가빌딩 표준호',
       targetPersonaKo: '100억~500억 법인 사옥·메디컬 실수요 대표님',
       formatMode: 'standard',
       toneStance: 'neutral',
+      audienceRole: 'buyer',
       voicePreset: 'calm_advisor',
       editorialFormatPreset: 'axios_5card',
       issueSerialNumber: 12,
@@ -715,9 +749,10 @@ async function main() {
       cadence: 'weekly',
       cadenceLabelKo: '주간 · 6070 3칸 PB 자문체',
       scenarioTitleKo: '주간 2 · 6070 건물주 3칸 자문체(순한글)',
-      targetPersonaKo: '30억~100억 상가빌딩 보유 60~70대 자산가',
+      targetPersonaKo: '30억~100억 상가빌딩 보유 60~70대 건물주님',
       formatMode: 'simple',
       toneStance: 'neutral',
+      audienceRole: 'owner',
       voicePreset: 'calm_advisor',
       editorialFormatPreset: 'pb_advisory_6070',
       issueSerialNumber: 13,
@@ -735,6 +770,7 @@ async function main() {
       targetPersonaKo: '주간 소식지 전체 구독자 (억지 기사 없는 정직판)',
       formatMode: 'simple',
       toneStance: 'neutral',
+      audienceRole: 'owner',
       voicePreset: 'calm_advisor',
       editorialFormatPreset: 'pb_advisory_6070',
       issueSerialNumber: 14,
@@ -753,6 +789,7 @@ async function main() {
       targetPersonaKo: '사옥·대형빌딩 검토 법인 대표 및 투자팀',
       formatMode: 'standard',
       toneStance: 'neutral',
+      audienceRole: 'buyer',
       voicePreset: 'calm_advisor',
       editorialFormatPreset: 'axios_5card',
       issueSerialNumber: 24,
@@ -766,22 +803,61 @@ async function main() {
     {
       id: 'M-02',
       cadence: 'monthly',
-      cadenceLabelKo: '월간 · 6070 건물주(성수·마포)',
-      scenarioTitleKo: '월간 2 · 성수·마포 30~100억 건물주 월간 리포트',
+      cadenceLabelKo: '월간 · 6070 건물주(성동·성수)',
+      scenarioTitleKo: '월간 2 · 성동·성수 30~100억 건물주 월간 리포트',
       targetPersonaKo: '임대소득·승계 관리 중이신 60~70대 건물주님',
       formatMode: 'simple',
       toneStance: 'neutral',
+      audienceRole: 'owner',
       voicePreset: 'calm_advisor',
       editorialFormatPreset: 'pb_advisory_6070',
       issueSerialNumber: 25,
       monthLabel: '2026년 12월 월간호',
-      preferredRegions: ['성수', '마포'],
+      preferredRegions: ['성동', '성수'],
       issueCount: 3,
       charts: seongsuCharts,
       buyerPurpose: 'family_hold',
       budgetTier: 'tier1_individual_30_100',
     },
   ];
+
+  function selectPoolForSpec(spec: Spec, specIdx: number) {
+    const mustCarry: typeof combinedNewsPool = [];
+    const regionMatched: typeof combinedNewsPool = [];
+    const others: typeof combinedNewsPool = [];
+
+    for (const item of combinedNewsPool) {
+      if (
+        detectMustCarryArticle({
+          title: item.title,
+          summary: item.summary,
+          channel: item.channel,
+        })
+      ) {
+        mustCarry.push(item);
+      } else if (
+        spec.preferredRegions.some((r) => `${item.title} ${item.summary ?? ''}`.includes(r))
+      ) {
+        regionMatched.push(item);
+      } else {
+        others.push(item);
+      }
+    }
+
+    const offset = others.length > 0 ? (specIdx * 4) % others.length : 0;
+    const rotatedOthers = [...others.slice(offset), ...others.slice(0, offset)];
+    const pickedMustCarry = mustCarry.length > 0 ? [mustCarry[specIdx % mustCarry.length]] : [];
+    const merged = [...pickedMustCarry, ...regionMatched, ...rotatedOthers];
+    const seen = new Set<string>();
+    return merged
+      .filter((it) => {
+        const key = String(it.id ?? it.title);
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .slice(0, 12);
+  }
 
   const CHANNEL_LABEL_MAP: Record<string, string> = {
     real_estate: '부동산·빌딩',
@@ -803,6 +879,17 @@ async function main() {
           ? '관망'
           : '선별 매수',
     );
+
+    const cleanCopyForMode = (raw: string): string => {
+      if (!raw) return '';
+      if (spec.formatMode === 'simple') {
+        return applyReaderGlossary(humanizeBuyerCopy(raw), 'simple').replace(
+          /대출\s*한도\s*\(\s*대출\s*한도\s*비율\s*\)/g,
+          '대출 한도 비율',
+        );
+      }
+      return glossStandardReaderCopy(raw);
+    };
 
     const deal1 = adaptBuildingToMagazineDeal({
       building: {
@@ -830,43 +917,73 @@ async function main() {
       imDoc: null,
       editionContext: { toneStance: spec.toneStance, marketTemp: marketStatusLabel, formatMode: spec.formatMode },
     });
-    const selectedDeals =
-      spec.budgetTier === 'tier2_corp_100_500'
+    const dealSeongsu = adaptBuildingToMagazineDeal({
+      building: {
+        id: '44444444-4444-4444-8444-444444444483',
+        raw_address: '서울특별시 성동구 성수동2가 315-8',
+        area_signal: '성수역 도보 5분',
+        asset_type: '근린생활시설',
+        price_band: '68억 원',
+        status: 'public_signal_ready',
+        layers: { depositWon: 350_000_000, monthlyRentWon: 22_000_000, noiCapRate: 4.18, zoning: '준공업지역' },
+      },
+      imDoc: null,
+      editionContext: { toneStance: spec.toneStance, marketTemp: marketStatusLabel, formatMode: spec.formatMode },
+    });
+
+    const isSeongsuSpec = spec.preferredRegions.some((r) => r.includes('성수') || r.includes('성동'));
+    const selectedDeals = spec.isZeroNews
+      ? []
+      : spec.budgetTier === 'tier2_corp_100_500'
         ? [
             {
               id: deal2.id,
               title: '교대역 도보 5분 사옥·메디컬 빌딩',
               blindAddress: deal2.address,
               priceText: '185억 원',
-              investmentPoint: deal2.investmentPoint,
+              investmentPoint: cleanCopyForMode(deal2.investmentPoint),
             },
             {
               id: deal1.id,
-              title: '역삼역 도보 4분 코너 근생 빌딩',
+              title: '역삼역 도보 4분 모퉁이 상가(근린생활시설) 빌딩',
               blindAddress: deal1.address,
               priceText: '68억 원',
-              investmentPoint: deal1.investmentPoint,
+              investmentPoint: cleanCopyForMode(deal1.investmentPoint),
             },
           ]
-        : [
-            {
-              id: deal1.id,
-              title: '역삼역 도보 4분 코너 근생 빌딩',
-              blindAddress: deal1.address,
-              priceText: '68억 원',
-              investmentPoint: deal1.investmentPoint,
-            },
-          ];
+        : isSeongsuSpec && spec.id === 'M-02'
+          ? [
+              {
+                id: dealSeongsu.id,
+                title: '성수역 도보 5분 모퉁이 상가(근린생활시설) 빌딩',
+                blindAddress: dealSeongsu.address,
+                priceText: '68억 원',
+                investmentPoint: cleanCopyForMode(dealSeongsu.investmentPoint),
+              },
+            ]
+          : [
+              {
+                id: deal1.id,
+                title: '역삼역 도보 4분 모퉁이 상가(근린생활시설) 빌딩',
+                blindAddress: deal1.address,
+                priceText: '68억 원',
+                investmentPoint: cleanCopyForMode(deal1.investmentPoint),
+              },
+            ];
 
     const tailored = buildSegmentTailoredPromptAndReply({
       tier: spec.budgetTier,
       purpose: spec.buyerPurpose,
     });
 
-    const taxClinicText =
-      spec.formatMode === 'simple'
-        ? `토지거래허가구역 대출은 집·건물값의 최대 ${simTier1.effectiveLtvCapPct}%까지 제한되며, 2026년 6월 대법원 판례 이후 추정 시가와 기준시가 차이가 5억 원 또는 10% 이상 벌어지면 세무서 사후 감정평가 대상이 될 수 있습니다. 또한 상가임대차법 개정(2026년 5월)으로 관리비 내역 공개가 의무화되니 세입자별 월세·관리비 수납표를 꼭 확인하시기 바랍니다.`
-        : `토지거래허가구역 내 매입 시 비주택 담보인정비율(LTV) 최대 ${simTier1.effectiveLtvCapPct}% 한도가 적용되며, 복합건물 내 주택 면적 포함 시 법인 취득세 ${simTier2.mixedUseResidentialAcqTaxRatePct ?? 12}%대 중과 여부를 사전 구분해야 합니다. 2026년 6월 대법원 판례(시가·기준시가 차액 5억원 또는 10% 이상 사후 감정평가) 및 2026년 5월 시행 상임법 §19조의2(관리비 공개 의무)를 계약 전 점검하세요.`;
+    const topic = pickTaxTopic(`${spec.id}-${spec.cadence}`);
+    const taxCoreFact = topic.facts[0]?.text ?? topic.mustMention[0] ?? '';
+    const taxRefLabel = taxSourceLabel(topic);
+    const mustPoint = (topic.mustMention[0] ?? taxCoreFact).replace(/[.。]+$/, '').trim();
+    const taxPointSentence = /(?:다|요)\s*$/.test(mustPoint) ? `${mustPoint}.` : `${mustPoint}을 확인하셔야 합니다.`;
+    const taxClinicText = cleanCopyForMode(
+      `[${topic.title}] ${taxPointSentence} 또한 2026년 5월 시행 상가건물 임대차보호법 제19조의2에 따라 관리비 내역 공개 의무도 계약 전 확인하시기 바랍니다. (근거: ${taxRefLabel}) ${TAX_DISCLAIMER}`,
+    );
 
     let headline = '';
     let briefingLines: string[] = [];
@@ -875,94 +992,63 @@ async function main() {
     let upcomingSchedule: BuiltEditionRecord['upcomingSchedule'];
     let usedLiveLlm = false;
     let totalTokens = 0;
+    const effectivePool = spec.isZeroNews ? [] : selectPoolForSpec(spec, i);
+    const rateImpactExample = computeRateDeltaKrw(5_000_000_000, 0.25).summaryKo;
 
     if (spec.isZeroNews) {
-      const zero = buildZeroNewsWeeklyNotice('2026년 12월 18일 한국은행 금통위 회의');
-      headline = zero.headline;
-      briefingLines = zero.briefing.split('\n').filter(Boolean);
-      zeroNewsNotice = zero.zeroNewsNotice;
+      const zero = buildZeroNewsWeeklyNotice('12월 중 한국은행 통화정책 공식 발표 및 국토부 상업용 실거래가 월간 집계');
+      headline = cleanCopyForMode(zero.headline);
+      briefingLines = zero.briefing.split('\n').map(cleanCopyForMode).filter(Boolean);
+      zeroNewsNotice = cleanCopyForMode(zero.zeroNewsNotice);
       upcomingSchedule = [
         {
           label: formatScheduleLabel({
             id: 's-1',
-            title: '한국은행 금융통화위원회 통화정책방향 결정회의',
-            dateYmd: '2026-12-18',
-            certainty: 'confirmed',
+            title: '한국은행 금융통화위원회 통화정책 방향 공식 발표(공식 일정 공고 전)',
+            dateYmd: '2026-12 하순',
+            certainty: 'expected',
           }),
-          org: '한국은행',
-          certainty: 'confirmed',
+          org: '한국은행(공식 일정 확인 예정)',
+          certainty: 'expected',
         },
         {
           label: formatScheduleLabel({
             id: 's-2',
-            title: '국토부 11월 상업용 실거래가 집계 마감',
-            dateYmd: '2026-12-30',
+            title: '국토교통부 직전 월 상업용 실거래가 30일 신고 집계',
+            dateYmd: '2026-12 말',
             certainty: 'expected',
           }),
-          org: '국토교통부',
+          org: '국토교통부(월간 정기 집계 예정)',
           certainty: 'expected',
         },
       ];
     } else {
-      const newsSlice = combinedNewsPool.slice(i * 2, i * 2 + 8);
-      const effectivePool = newsSlice.length >= 5 ? newsSlice : combinedNewsPool.slice(0, 8);
-      const newsTitles = effectivePool.slice(0, 5).map((n) => n.title);
-      const newsEvidence = effectivePool
-        .slice(0, 5)
-        .flatMap((n) => extractArticleNumericEvidence({ title: n.title, summary: n.summary }))
-        .slice(0, 6);
       const statsSummary = spec.charts
-        ? spec.charts.map((c) => `${c.title}: ${c.highlightMetric.value} (${c.highlightMetric.deltaText})`).join(' | ')
+        ? spec.charts
+            .map((c) => `${c.title}: ${c.highlightMetric.value}${c.isProvisional ? ' (마감 전 참고치)' : ''} (${c.highlightMetric.deltaText})`)
+            .join(' | ')
         : undefined;
 
-      const draftTf8 = buildTf8DraftPrompt({
-        monthLabel: spec.monthLabel,
-        cadence: spec.cadence,
-        preferredRegions: spec.preferredRegions,
-        dealSummaries: selectedDeals.map((d) => `${d.title} · ${d.blindAddress} · ${d.priceText}`),
-        newsTitles,
-        newsEvidence,
-        monthlyStatsSummary: statsSummary,
-        voicePreset: spec.voicePreset,
-        toneStance: spec.toneStance,
-        editorialFormatPreset: spec.editorialFormatPreset,
-      });
-
-      const draftRes = await callLiveJson(draftTf8.systemPrompt, draftTf8.userPrompt, 1200);
-      totalTokens += draftRes.tokens;
-      usedLiveLlm = true;
-
-      const factCtx = [spec.monthLabel, ...spec.preferredRegions, ...newsTitles, ...newsEvidence, statsSummary ?? ''].join(' ');
-      const repairedDraft = repairDraftOutputBlock(
-        {
-          headline: String(draftRes.parsed.headline ?? ''),
-          briefingBody: formatMarketBriefingThreeBullets(String(draftRes.parsed.briefingBody ?? '')),
-        },
-        factCtx,
-        {
-          monthLabel: spec.monthLabel,
-          preferredRegions: spec.preferredRegions,
-        },
-      );
-
-      headline =
-        spec.formatMode === 'simple'
-          ? applyReaderGlossary(humanizeBuyerCopy(repairedDraft.result.headline), 'simple')
-          : glossStandardReaderCopy(repairedDraft.result.headline);
-      const rawBriefing =
-        spec.formatMode === 'simple'
-          ? applyReaderGlossary(humanizeBuyerCopy(repairedDraft.result.briefingBody), 'simple')
-          : glossStandardReaderCopy(repairedDraft.result.briefingBody);
-      briefingLines = rawBriefing
-        .split('\n')
-        .map((s) => s.trim())
-        .filter(Boolean);
-
+      // Bottom-Up Step A: 확정 기사 클러스터링 (allowCuratedFill: false, 주기 상한 엄수)
       const baseClusters = clusterArticlesIntoFiveIssues(effectivePool, {
         cadence: spec.cadence,
         preferredRegions: spec.preferredRegions,
         toneStance: spec.toneStance,
+        allowCuratedFill: false,
+        maxIssues: spec.issueCount,
       });
+
+      const metaBySourceTitle = new Map<string, { url?: string; publishedAtYmd?: string }>();
+      for (const art of effectivePool) {
+        const rawPub = (art as { published_at?: string | null; publishedAt?: string | null; created_at?: string | null }).published_at
+          ?? (art as { publishedAt?: string | null }).publishedAt
+          ?? (art as { created_at?: string | null }).created_at
+          ?? '';
+        const ymd = /^\d{4}-\d{2}-\d{2}/.test(String(rawPub)) ? String(rawPub).slice(0, 10) : undefined;
+        metaBySourceTitle.set(art.id ?? art.title, { url: art.url, publishedAtYmd: ymd });
+      }
+
+      // Bottom-Up Step B: TF8 이슈 카드 생성 + 검수/교정
       const clusterTf8 = buildTf8AxiosClusterPrompt({
         cadence: spec.cadence,
         cadenceLabel: spec.monthLabel,
@@ -970,11 +1056,14 @@ async function main() {
         preferredRegions: spec.preferredRegions,
         dealTitles: selectedDeals.map((d) => d.title),
         toneStance: spec.toneStance,
+        audienceRole: spec.audienceRole,
+        targetIssueCount: baseClusters.length,
         candidateIssues: baseClusters,
       });
 
       const clRes = await callLiveJson(clusterTf8.systemPrompt, clusterTf8.userPrompt, 2600);
       totalTokens += clRes.tokens;
+      usedLiveLlm = true;
 
       const rawUnitArr = Array.isArray(clRes.parsed.unitIssues) ? clRes.parsed.unitIssues : [];
       const repairedCluster = repairAxiosClusterOutputBlock(
@@ -984,21 +1073,47 @@ async function main() {
       );
 
       const sliced = repairedCluster.unitIssues.slice(0, spec.issueCount);
+      const resolveItemMeta = (it: (typeof sliced)[number]) => {
+        const matched =
+          metaBySourceTitle.get(it.id) ??
+          (() => {
+            const art = effectivePool.find(
+              (a) => a.id === it.id || (it.url && a.url === it.url) || a.title === it.title,
+            );
+            return art ? metaBySourceTitle.get(art.id ?? art.title) : undefined;
+          })();
+        const directArt = effectivePool.find(
+          (a) => a.id === it.id || (it.url && a.url === it.url) || a.title === it.title,
+        );
+        const url = it.url || directArt?.url;
+        const pub =
+          it.publishedAtYmd ??
+          (it.publishedAt && /^\d{4}-\d{2}-\d{2}/.test(it.publishedAt)
+            ? it.publishedAt.slice(0, 10)
+            : undefined) ??
+          matched?.publishedAtYmd;
+        return { url, publishedAtYmd: pub };
+      };
 
-      // For pb_advisory_6070 editions (W-02, M-02), run an extra live LLM structuring step into what/meaning/check 3 slots
+      // For pb_advisory_6070 editions (W-02, M-02), run 3-slot (what/meaning/check) live LLM structuring
       if (spec.editorialFormatPreset === 'pb_advisory_6070') {
-        const pbSys = `당신은 60~70대 상업용 건물주·자산가에게 편지를 쓰는 PB 자문 편집자입니다.
-입력된 뉴스 항목 ${sliced.length}건을 각각 아래 3칸 구조로 JSON 반환하십시오:
-- "what": 무슨 일인지 1~2문장(확인된 사실·기간·수치만, 영어 약어·과장 은유 금지)
-- "meaning": 60~70대 건물주·매수자에게 무슨 영향인지 1~2문장(있다면 구체적 원화 금액 변화 포함, 없으면 안전 확인 기준)
-- "check": 누구에게 어떤 서류를 확인할지 행동 1문장(거래은행·세무사·월세 수납표 등, 매수 권유 금지)
-금지어: 알짜, 훈풍, 청신호, 큰손, 뭉칫돈, 막차, 골든타임, 껑충, 무려, 전월 대비(대신 '전달보다'), LTV/DSR/NOI/Cap Rate 등 영문 약어.
+        const roleFraming =
+          spec.audienceRole === 'owner'
+            ? '60~70대 상가빌딩 보유 건물주님 관점(보유 비용·세입자 만기·대출 이자·세금 확인)'
+            : '60~70대 상가빌딩 매수 검토 고객 관점(실투자금·대출 조건·임대 수익 안정성 확인)';
+        const pbSys = `당신은 ${roleFraming}으로 쉬운 우리말 편지를 쓰는 자산관리 자문 편집자입니다.
+입력된 뉴스 항목 ${sliced.length}건을 각각 아래 3칸 구조 JSON으로 반환하십시오:
+- "title": 원래 핵심 주제를 살린 한 줄 제목 (반드시 '~니다/~습니다' 또는 간결한 명사형, '근생'/'CRE' 및 영문 약어 절대 금지)
+- "what": 무슨 일인지 1~2문장(확인된 기간·기관·수치만 포함, 모든 문장 '~니다/~습니다.' 종결)
+- "meaning": ${spec.audienceRole === 'owner' ? '건물주 입장에서' : '매수자 입장에서'} 무슨 영향인지 1~2문장(금리 변동 기사가 있으면 '${rateImpactExample}' 같은 원화 환산 예시를 포함, 수치 추정·창작 금지, '~니다/~습니다.' 종결)
+- "check": 누구에게 어떤 서류를 확인할지 행동 1문장(거래은행·세무사·월세 수납표·임대차계약서 등, 매수 권유 금지, '~시기 바랍니다/~십시오.' 종결)
+절대 금지어(사용 시 즉시 탈락): 알짜, 훈풍, 청신호, 큰손, 뭉칫돈, 막차, 골든타임, 껑충, 무려, 전월 대비(대신 '전달보다'), 통해, 로 인해, 고 있습니다, 살펴보겠습니다, 살펴봅니다, 흐름입니다, 이어지고, 가시화, 또한, 한편, 따라서, 근생, CRE, LTV, DSR, NOI, Cap Rate, PF, bp.
 반환 JSON: { "cards": [ { "title": "...", "what": "...", "meaning": "...", "check": "..." } ] }`;
         const pbUsr = JSON.stringify(
           sliced.map((it) => ({
             title: it.title,
             brief: it.brief,
-            source: it.sources?.[0] ?? it.source ?? '',
+            source: it.sources?.[0] ?? '경제·업계 보도',
           })),
         );
         const pbRes = await callLiveJson(pbSys, pbUsr, 1600);
@@ -1008,202 +1123,262 @@ async function main() {
         unitIssues = sliced.map((it, idx) => {
           const card = pbCards[idx] ?? {};
           const ch = String(it.channel ?? 'real_estate');
-          const what = applyReaderGlossary(humanizeBuyerCopy(String(card.what ?? it.brief)), 'simple');
-          const meaning = applyReaderGlossary(humanizeBuyerCopy(String(card.meaning ?? '현금흐름과 대출 이자 여력을 보수적으로 따져보시기 바랍니다.')), 'simple');
-          const check = applyReaderGlossary(humanizeBuyerCopy(String(card.check ?? '거래은행 및 세무 전문가에게 세부 조건을 직접 확인하십시오.')), 'simple');
+          const what = cleanCopyForMode(String(card.what ?? it.brief));
+          const meaning = cleanCopyForMode(
+            String(card.meaning ?? '보유 건물 현금흐름과 대출 이자 여력을 보수적으로 따져보시기 바랍니다.'),
+          );
+          const check = cleanCopyForMode(
+            String(card.check ?? '거래은행 및 담당 세무사에게 세부 조건을 직접 확인하시기 바랍니다.'),
+          );
+          const meta = resolveItemMeta(it);
           return {
             id: it.id,
             channel: ch,
             channelLabel: CHANNEL_LABEL_MAP[ch] ?? ch,
-            title: applyReaderGlossary(humanizeBuyerCopy(String(card.title || it.title)), 'simple'),
+            title: cleanCopyForMode(String(card.title || it.title)),
             brief: `${what} ${meaning}`.trim(),
             what,
             meaning,
             check,
-            source: it.sources?.[0] ?? it.source ?? '공공·경제 보도',
+            source: it.sources?.[0] ?? '경제·업계 보도',
+            ...(it.mustCarry ? { mustCarry: true } : {}),
+            ...(meta.publishedAtYmd ? { publishedAtYmd: meta.publishedAtYmd } : {}),
+            ...(meta.url ? { url: meta.url } : {}),
           };
         });
       } else {
         unitIssues = sliced.map((it) => {
           const ch = String(it.channel ?? 'real_estate');
-          const t =
-            spec.formatMode === 'simple'
-              ? applyReaderGlossary(humanizeBuyerCopy(it.title), 'simple')
-              : glossStandardReaderCopy(it.title);
-          const b =
-            spec.formatMode === 'simple'
-              ? applyReaderGlossary(humanizeBuyerCopy(it.brief), 'simple')
-              : glossStandardReaderCopy(it.brief);
+          const meta = resolveItemMeta(it);
           return {
             id: it.id,
             channel: ch,
             channelLabel: CHANNEL_LABEL_MAP[ch] ?? ch,
-            title: t,
-            brief: b,
-            source: it.sources?.[0] ?? it.source ?? '경제·업계 보도',
+            title: cleanCopyForMode(it.title),
+            brief: cleanCopyForMode(it.brief),
+            source: it.sources?.[0] ?? '경제·업계 보도',
+            ...(it.mustCarry ? { mustCarry: true } : {}),
+            ...(meta.publishedAtYmd ? { publishedAtYmd: meta.publishedAtYmd } : {}),
+            ...(meta.url ? { url: meta.url } : {}),
           };
         });
       }
+
+      // Bottom-Up Step C: 확정된 unitIssues 1..N 기반으로만 1:1 헤드라인 및 3줄 브리핑 생성
+      const selectedIssuesForDraft = unitIssues.map((u) => ({
+        title: u.title,
+        brief: u.brief,
+        what: u.what,
+        source: u.source,
+      }));
+      const draftEvidence = [
+        ...unitIssues.flatMap((u) => extractArticleNumericEvidence({ title: u.title, summary: u.brief })),
+        ...effectivePool.slice(0, 5).flatMap((n) => extractArticleNumericEvidence({ title: n.title, summary: n.summary })),
+      ].slice(0, 8);
+
+      const draftTf8 = buildTf8DraftPrompt({
+        monthLabel: spec.monthLabel,
+        cadence: spec.cadence,
+        preferredRegions: spec.preferredRegions,
+        dealSummaries: [], // [No-Own-Listing-In-Briefing] 시장 요약에 자사 매물 혼입 차단
+        selectedIssues: selectedIssuesForDraft,
+        audienceRole: spec.audienceRole,
+        newsTitles: unitIssues.map((u) => u.title),
+        newsEvidence: draftEvidence,
+        monthlyStatsSummary: statsSummary,
+        voicePreset: spec.voicePreset,
+        toneStance: spec.toneStance,
+        editorialFormatPreset: spec.editorialFormatPreset,
+      });
+
+      const draftRes = await callLiveJson(draftTf8.systemPrompt, draftTf8.userPrompt, 1200);
+      totalTokens += draftRes.tokens;
+
+      const factCtx = [
+        spec.monthLabel,
+        ...spec.preferredRegions,
+        ...unitIssues.map((u) => `${u.title} ${u.brief} ${u.what ?? ''} ${u.meaning ?? ''}`),
+        statsSummary ?? '',
+        ...(spec.charts?.map((c) => `${c.title} ${c.highlightMetric.value} ${c.highlightMetric.deltaText}`) ?? []),
+      ].join(' ');
+      const repairedDraft = repairDraftOutputBlock(
+        {
+          headline: String(draftRes.parsed.headline ?? ''),
+          briefingBody: formatMarketBriefingThreeBullets(String(draftRes.parsed.briefingBody ?? ''), 60, Math.max(1, Math.min(3, unitIssues.length))),
+        },
+        factCtx,
+        {
+          monthLabel: spec.monthLabel,
+          preferredRegions: spec.preferredRegions,
+        },
+      );
+
+      headline = cleanCopyForMode(repairedDraft.result.headline);
+      briefingLines = cleanCopyForMode(repairedDraft.result.briefingBody)
+        .split('\n')
+        .map((s) => s.trim())
+        .filter(Boolean);
       console.log(`[spa-builder] Generated ${spec.id} (${spec.cadence}) via ${modelSlug}, tokens=${totalTokens}`);
     }
 
-    // Monthly Dashboard rows for monthly editions
+    // Monthly Dashboard rows strictly derived from final unitIssues + charts (ZERO hardcoded BECBLA02)
     const monthlyDashboardRows =
       spec.cadence === 'monthly'
         ? buildMonthlyDashboard({
             flowSummary: briefingLines.join(' '),
-            rowsByCategory: {
-              C1: { status: '엇갈림', summaryText: '역세권 사옥 중심 선별 체결 · 이면 상가 관망', metricValue: spec.charts?.[0]?.highlightMetric?.value },
-              C2: { status: '부담 커짐', summaryText: '기업대출(BECBLA02)과 전체 신규(BECBLA01) 분리 관리' },
-              C3: { status: '지켜볼 것', summaryText: '임대 가능 면적 기준 핵심·이면 상권 격차 점검' },
-              C8: { status: '지켜볼 것', summaryText: '2026.06 사후 감정평가(5억/10%) 및 상임법 관리비 공개' },
-            },
+            rowsByCategory: deriveDashboardRowsFromIssues({
+              issues: unitIssues,
+              monthlyCharts: spec.charts,
+            }),
           }).checklistRows.map((r) => ({
-            categoryLabel: r.categoryLabel,
-            status: r.status,
-            summaryText: r.summaryText,
-            metricValue: r.metricValue,
+            categoryLabel: cleanCopyForMode(r.categoryLabel),
+            status: cleanCopyForMode(r.status),
+            summaryText: cleanCopyForMode(r.summaryText),
+            ...(r.metricValue ? { metricValue: cleanCopyForMode(r.metricValue) } : {}),
           }))
         : undefined;
 
     const emailMonthlyCharts = spec.charts?.map((c) => ({
-      title: c.title,
+      title: cleanCopyForMode(c.title),
       value: c.highlightMetric.value,
-      label: c.highlightMetric.label,
-      deltaText: c.highlightMetric.deltaText,
-      authorityLabel: c.sourceLabel,
+      label: cleanCopyForMode(c.highlightMetric.label),
+      deltaText: cleanCopyForMode(c.highlightMetric.deltaText),
+      authorityLabel: c.authorityLabel ?? (c.sourceMode === 'reference_benchmark' ? '시장 기준 참고치 (공식 통계 아님)' : '국토교통부 실거래가'),
       asOf: c.asOf,
-      readingGuide: c.readingGuide,
-      includeReportingLagNotice: true,
+      sourceMode: c.sourceMode ?? 'reference_benchmark',
+      readingGuide: cleanCopyForMode(c.subtitle),
+      includeReportingLagNotice: c.chartType.startsWith('molit_'),
       series: c.series.slice(-6).map((pt) => ({
         label: pt.label,
-        value: pt.formattedPrimary ?? String(pt.primaryValue),
+        value: pt.displayPrimary ?? String(pt.primaryValue),
       })),
     }));
 
-    const renderedEmail = renderMagazineEmail({
-      brokerName: '김도윤 대표중개사',
-      officeName: '한성빌딩부동산중개법인',
-      brokerContact: '02-555-2026',
-      senderAddress: '서울특별시 강남구 테헤란로 152, 8층',
-      officeRegNumber: '11680-2024-00987',
-      representativeName: '김도윤',
-      subscriberName: '김자산',
-      edition: {
-        cadence: spec.cadence,
-        issueSerialNumber: spec.issueSerialNumber,
-        showMarketTempBadge: true,
-        title: headline,
-        headline: briefingLines.join('\n'),
-        marketTemp: marketStatusLabel,
-        date: todayYmd,
-        url: `https://credeal.kr/magazine/hanseong-cre/${todayYmd}`,
-        topNews: unitIssues.map((u) => ({
-          title: u.title,
-          source: u.source,
-          brief: u.brief,
+    const buildOutreachSurfaces = () => {
+      const renderedEmail = renderMagazineEmail({
+        brokerName: '김도윤 대표중개사',
+        officeName: '한성빌딩부동산중개법인',
+        brokerContact: '02-555-2026',
+        senderAddress: '서울특별시 강남구 테헤란로 152, 8층',
+        senderEmail: 'advisory@hanseong-cre.kr',
+        officeRegNumber: '11680-2024-00987',
+        representativeName: '김도윤',
+        subscriberName: '김자산',
+        edition: {
+          cadence: spec.cadence,
+          issueSerialNumber: spec.issueSerialNumber,
+          showMarketTempBadge: true,
+          title: headline,
+          headline: briefingLines.join('\n'),
+          marketTemp: marketStatusLabel,
+          date: todayYmd,
+          url: `https://credeal.kr/magazine/hanseong-cre/${todayYmd}`,
+          topNews: unitIssues.map((u) => ({
+            title: u.title,
+            source: u.source,
+            brief: u.brief,
+            publishedAtYmd: u.publishedAtYmd,
+            url: u.url,
+          })),
+          monthlyCharts: emailMonthlyCharts,
+          ...(monthlyDashboardRows ? { monthlyDashboard: { checklistRows: monthlyDashboardRows } } : {}),
+          deals: selectedDeals.map((d) => ({
+            title: d.title,
+            address: d.blindAddress,
+            price: d.priceText.includes('185') ? 18_500_000_000 : 6_800_000_000,
+            investmentPoint: d.investmentPoint,
+          })),
+        },
+        unsubscribeUrl: `https://credeal.kr/api/public/magazine/unsubscribe?t=${spec.id}`,
+        isAd: true,
+      });
+
+      const renderedBrandKakao = renderMagazineKakaoText({
+        brokerName: '김도윤 대표중개사',
+        officeName: '한성빌딩부동산중개법인',
+        brokerContact: '02-555-2026',
+        senderAddress: '서울특별시 강남구 테헤란로 152, 8층',
+        officeRegNumber: '11680-2024-00987',
+        representativeName: '김도윤',
+        subscriberName: '김자산',
+        edition: {
+          cadence: spec.cadence,
+          title: `[자문 제${spec.issueSerialNumber}호] ${headline}`,
+          headline: briefingLines.join('\n'),
+          marketTemp: marketStatusLabel,
+          date: todayYmd,
+          url: `https://credeal.kr/m/hanseong-${spec.id.toLowerCase()}`,
+        },
+        unsubscribeUrl: `https://credeal.kr/unsubscribe?t=${spec.id}`,
+        isAd: true,
+      });
+
+      const kakaoGreetingByHonorific = {
+        general: buildNewsletterKakaoGreeting({
+          headline: `[자문 제${spec.issueSerialNumber}호] ${headline}`,
+          briefingBody: briefingLines.join('\n'),
+          publicUrl: `https://credeal.kr/m/hanseong-${spec.id.toLowerCase()}`,
+          brokerName: '김도윤 대표중개사',
+          brokerOffice: '한성빌딩부동산중개법인',
+          brokerPhone: '02-555-2026',
+          cadence: spec.cadence,
+          honorificPreset: 'general',
+          recipientName: '김자산',
+        }),
+        ceo: buildNewsletterKakaoGreeting({
+          headline: `[자문 제${spec.issueSerialNumber}호] ${headline}`,
+          briefingBody: briefingLines.join('\n'),
+          publicUrl: `https://credeal.kr/m/hanseong-${spec.id.toLowerCase()}`,
+          brokerName: '김도윤 대표중개사',
+          brokerOffice: '한성빌딩부동산중개법인',
+          brokerPhone: '02-555-2026',
+          cadence: spec.cadence,
+          honorificPreset: 'ceo',
+          recipientName: '박상현',
+        }),
+        director: buildNewsletterKakaoGreeting({
+          headline: `[자문 제${spec.issueSerialNumber}호] ${headline}`,
+          briefingBody: briefingLines.join('\n'),
+          publicUrl: `https://credeal.kr/m/hanseong-${spec.id.toLowerCase()}`,
+          brokerName: '김도윤 대표중개사',
+          brokerOffice: '한성빌딩부동산중개법인',
+          brokerPhone: '02-555-2026',
+          cadence: spec.cadence,
+          honorificPreset: 'director',
+          recipientName: '이승우',
+        }),
+        owner: buildNewsletterKakaoGreeting({
+          headline: `[자문 제${spec.issueSerialNumber}호] ${headline}`,
+          briefingBody: briefingLines.join('\n'),
+          publicUrl: `https://credeal.kr/m/hanseong-${spec.id.toLowerCase()}`,
+          brokerName: '김도윤 대표중개사',
+          brokerOffice: '한성빌딩부동산중개법인',
+          brokerPhone: '02-555-2026',
+          cadence: spec.cadence,
+          honorificPreset: 'owner',
+          recipientName: '정명호',
+        }),
+      };
+
+      const serializedCharts = spec.charts?.map((c) => ({
+        title: cleanCopyForMode(c.title),
+        subtitle: cleanCopyForMode(c.subtitle),
+        sourceLabel: c.authorityLabel ?? (c.sourceMode === 'reference_benchmark' ? '시장 기준 참고치 (공식 통계 아님)' : '국토교통부 실거래가'),
+        sourceMode: c.sourceMode ?? 'reference_benchmark',
+        readingGuide: cleanCopyForMode(c.subtitle),
+        asOf: c.asOf,
+        includeReportingLagNotice: c.chartType.startsWith('molit_'),
+        highlightValue: c.highlightMetric.value,
+        highlightLabel: cleanCopyForMode(c.highlightMetric.label),
+        deltaText: cleanCopyForMode(c.highlightMetric.deltaText),
+        series: c.series.slice(-6).map((s) => ({
+          label: s.label,
+          value: s.primaryValue,
+          formatted: s.displayPrimary ?? String(s.primaryValue),
         })),
-        monthlyCharts: emailMonthlyCharts,
-        deals: selectedDeals.map((d) => ({
-          title: d.title,
-          address: d.blindAddress,
-          price: d.priceText.includes('185') ? 18_500_000_000 : 6_800_000_000,
-          investmentPoint: d.investmentPoint,
-        })),
-      },
-      unsubscribeUrl: `https://credeal.kr/api/public/magazine/unsubscribe?t=${spec.id}`,
-      isAd: true,
-    });
+      }));
 
-    const subjectFit = measureMobileSubjectFit(renderedEmail.subject);
-
-    const renderedBrandKakao = renderMagazineKakaoText({
-      brokerName: '김도윤 대표중개사',
-      officeName: '한성빌딩부동산중개법인',
-      brokerContact: '02-555-2026',
-      senderAddress: '서울특별시 강남구 테헤란로 152, 8층',
-      officeRegNumber: '11680-2024-00987',
-      representativeName: '김도윤',
-      subscriberName: '김자산',
-      edition: {
-        cadence: spec.cadence,
-        title: `[자문 제${spec.issueSerialNumber}호] ${headline}`,
-        headline: briefingLines.join('\n'),
-        marketTemp: marketStatusLabel,
-        date: todayYmd,
-        url: `https://credeal.kr/m/hanseong-${spec.id.toLowerCase()}`,
-      },
-      unsubscribeUrl: `https://credeal.kr/unsubscribe?t=${spec.id}`,
-      isAd: true,
-    });
-
-    const kakaoGreetingByHonorific = {
-      general: buildNewsletterKakaoGreeting({
-        headline: `[자문 제${spec.issueSerialNumber}호] ${headline}`,
-        briefingBody: briefingLines.join('\n'),
-        publicUrl: `https://credeal.kr/m/hanseong-${spec.id.toLowerCase()}`,
-        brokerName: '김도윤 대표중개사',
-        brokerOffice: '한성빌딩부동산중개법인',
-        brokerPhone: '02-555-2026',
-        cadence: spec.cadence,
-        honorificPreset: 'general',
-        recipientName: '김자산',
-      }),
-      ceo: buildNewsletterKakaoGreeting({
-        headline: `[자문 제${spec.issueSerialNumber}호] ${headline}`,
-        briefingBody: briefingLines.join('\n'),
-        publicUrl: `https://credeal.kr/m/hanseong-${spec.id.toLowerCase()}`,
-        brokerName: '김도윤 대표중개사',
-        brokerOffice: '한성빌딩부동산중개법인',
-        brokerPhone: '02-555-2026',
-        cadence: spec.cadence,
-        honorificPreset: 'ceo',
-        recipientName: '박상현',
-      }),
-      director: buildNewsletterKakaoGreeting({
-        headline: `[자문 제${spec.issueSerialNumber}호] ${headline}`,
-        briefingBody: briefingLines.join('\n'),
-        publicUrl: `https://credeal.kr/m/hanseong-${spec.id.toLowerCase()}`,
-        brokerName: '김도윤 대표중개사',
-        brokerOffice: '한성빌딩부동산중개법인',
-        brokerPhone: '02-555-2026',
-        cadence: spec.cadence,
-        honorificPreset: 'director',
-        recipientName: '이승우',
-      }),
-      owner: buildNewsletterKakaoGreeting({
-        headline: `[자문 제${spec.issueSerialNumber}호] ${headline}`,
-        briefingBody: briefingLines.join('\n'),
-        publicUrl: `https://credeal.kr/m/hanseong-${spec.id.toLowerCase()}`,
-        brokerName: '김도윤 대표중개사',
-        brokerOffice: '한성빌딩부동산중개법인',
-        brokerPhone: '02-555-2026',
-        cadence: spec.cadence,
-        honorificPreset: 'owner',
-        recipientName: '정명호',
-      }),
-    };
-
-    const serializedCharts = spec.charts?.map((c) => ({
-      title: c.title,
-      subtitle: c.subtitle,
-      sourceLabel: c.sourceLabel,
-      sourceMode: c.sourceMode,
-      readingGuide: c.readingGuide,
-      asOf: c.asOf,
-      highlightValue: c.highlightMetric.value,
-      highlightLabel: c.highlightMetric.label,
-      deltaText: c.highlightMetric.deltaText,
-      series: c.series.slice(-6).map((s) => ({
-        label: s.label,
-        value: s.primaryValue,
-        formatted: s.formattedPrimary ?? String(s.primaryValue),
-      })),
-    }));
-
-    // Run Craft Oracle & Publish Gate for Audit section
-    const craft = evaluateNewsletterEditorialCraft(
-      {
+      const gateContentPayload: Record<string, unknown> = {
         schemaVersion: 1,
         kind: spec.cadence,
         format: spec.formatMode,
@@ -1211,37 +1386,134 @@ async function main() {
         briefing: briefingLines.join('\n'),
         market_temp: marketStatusLabel,
         unitIssues,
+        candidatePool: effectivePool,
+        taxClinicText,
+        kakaoBrandMessage: renderedBrandKakao.text,
+        ...(spec.charts ? { monthlyCharts: spec.charts } : {}),
+        ...(monthlyDashboardRows ? { monthlyDashboard: { checklistRows: monthlyDashboardRows } } : {}),
+        ...(zeroNewsNotice ? { zeroNewsNotice } : {}),
         featured_deals: selectedDeals.map((d) => ({
           id: d.id,
           title: d.title,
           address: d.blindAddress,
           investmentPoint: d.investmentPoint,
         })),
-      },
-      {
-        cadence: spec.cadence,
-        formatMode: spec.formatMode,
-        toneStance: spec.toneStance,
-        renderedEmailPreheader: renderedEmail.subject,
-        renderedKakaoSummary: kakaoGreetingByHonorific.ceo.split('\n')[2] ?? '',
-      },
-    );
-
-    const gate = evaluateUnifiedPublishGate({
-      content: {
-        kind: spec.cadence,
-        headline,
-        briefing: briefingLines.join('\n'),
-        unitIssues,
         toneDecision: resolveToneDecision({
           intent: spec.toneStance,
           signals: [{ id: 's-base', indicator: 'deals', direction: spec.toneStance === 'negative' ? 'down' : 'up', temp: spec.toneStance === 'negative' ? 'cool' : 'warm' }],
           hasFeaturedDeals: selectedDeals.length > 0,
-          ack: { by: 'spa-preview-broker', at: '2026-12-05T18:30:00+09:00' },
+          ...(spec.toneStance === 'positive' && selectedDeals.length > 0
+            ? { ack: { by: 'hanseong-cre-director', at: '2026-12-05T18:30:00+09:00' } }
+            : {}),
         }),
-      },
-      cadence: spec.cadence,
-    });
+      };
+
+      const craft = evaluateNewsletterEditorialCraft(gateContentPayload, {
+        cadence: spec.cadence,
+        formatMode: spec.formatMode,
+        toneStance: spec.toneStance,
+        strictPlaybookMarkers: true,
+        renderedEmailPreheader: renderedEmail.subject,
+        renderedKakaoSummary: kakaoGreetingByHonorific.owner,
+      });
+
+      const gate = evaluateUnifiedPublishGate({
+        content: gateContentPayload,
+        cadence: spec.cadence,
+        formatMode: spec.formatMode,
+        strictCraftGate: true,
+        renderedEmailHtml: renderedEmail.html,
+        renderedKakaoSummary: kakaoGreetingByHonorific.owner,
+      });
+
+      return {
+        renderedEmail,
+        renderedBrandKakao,
+        kakaoGreetingByHonorific,
+        serializedCharts,
+        craft,
+        gate,
+      };
+    };
+
+    let surfaces = buildOutreachSurfaces();
+
+    // Up to 2 live targeted repair passes when any strict W5 gate block or Playbook AI marker fires
+    for (
+      let repAttempt = 0;
+      repAttempt < 2 && !spec.isZeroNews && (!surfaces.gate.passed || !surfaces.craft.passedAllApplicable);
+      repAttempt++
+    ) {
+      const craftFailedDetails = surfaces.craft.ruleVerdicts
+        .filter((v) => v.applicable && !v.passed)
+        .map((v) => `[${v.ruleId}] ${v.reasonKo}${v.remediationHintKo ? ` (${v.remediationHintKo})` : ''}`);
+      const reasons = Array.from(
+        new Set([...surfaces.gate.hardBlocks, ...surfaces.craft.craftAdvisories, ...craftFailedDetails]),
+      );
+      console.warn(`[spa-builder] ${spec.id} attempt ${repAttempt + 1} blocks (${reasons.length}):`, reasons);
+      const repairSys = `당신은 상업용 부동산 뉴스레터 품질 교정 편집자입니다.
+아래 지적된 위반 사항을 100% 제거하되 사실·수치·기관은 확정 기사 내 내용만 유지하고, 없는 숫자나 과장 은유, AI 문체 표지(통해, 로 인해, 고 있습니다, 흐름입니다, 이어지고, 살펴봅니다, 주목, 가시화, 문두 또한/한편/따라서)를 0건으로 고쳐 JSON 반환하십시오.
+필수 규칙:
+1) ${spec.formatMode === 'simple' ? '간편판(60~70대 독자용): 근생/CRE 및 모든 영문 약어(LTV/NOI/Cap Rate/DSR 등)를 100% 쉬운 우리말로 풀어쓰십시오.' : '표준판: 전문용어는 한글 우선 병기.'}
+2) [R1-NL-COPY-01/Bottom-Up] 제목(headline)에는 반드시 본문 확정 기사의 권역(예: 강남·서초·성동·성수·서울) 또는 자산 키워드(빌딩·건물·상가·부지)와 본문 숫자 1개를 넣고 '~니다'로 끝내십시오.
+3) [R1-NL-COPY-02] briefingLines는 확정 기사 순서·개수(최대 3줄)에 맞춘 완결 '~습니다/~입니다.' 문장으로 쓰되, 최소 1줄에 시장 움직임(거래·문의·수요·금리), 1줄에 구체적 수치·기관명, 1줄에 독자 점검 행동('확인해야 합니다'/'점검해야 합니다'/'비교해야 합니다')을 포함하십시오.
+4) [R1-NL-COPY-03] 각 unitIssues 카드의 brief는 title 어절을 그대로 반복하지 말고(어절 중복 50% 미만), 모든 카드(100%)에 독자 실익(임대료·대출·이자·세금·공실·수익률·보유·매수 중 1개 이상)과 완결 서술문을 담으십시오.
+5) [V-NL-MUSTCARRY] 1~2번 슬롯에 기준금리·대출·규제 핵심 기사 주제를 그대로 유지하십시오.
+반환 JSON: { "headline": "...", "briefingLines": ["• ...습니다."], "unitIssues": [ { "id": "...", "title": "...", "brief": "...", "what": "...", "meaning": "...", "check": "..." } ] }`;
+      const repairUsr = JSON.stringify({
+        violationsToFix: reasons,
+        cadence: spec.cadence,
+        formatMode: spec.formatMode,
+        audienceRole: spec.audienceRole,
+        preferredRegions: spec.preferredRegions,
+        current: { headline, briefingLines, unitIssues },
+      });
+      const repRes = await callLiveJson(repairSys, repairUsr, 2400);
+      totalTokens += repRes.tokens;
+      if (typeof repRes.parsed.headline === 'string' && repRes.parsed.headline.trim()) {
+        headline = cleanCopyForMode(repRes.parsed.headline.trim());
+      }
+      if (Array.isArray(repRes.parsed.briefingLines) && repRes.parsed.briefingLines.length > 0) {
+        briefingLines = repRes.parsed.briefingLines
+          .map((s) => cleanCopyForMode(String(s).trim()))
+          .filter(Boolean)
+          .map((s) => (s.startsWith('•') ? s : `• ${s}`));
+      }
+      if (Array.isArray(repRes.parsed.unitIssues) && repRes.parsed.unitIssues.length === unitIssues.length) {
+        const repArr = repRes.parsed.unitIssues as Array<Record<string, unknown>>;
+        unitIssues = unitIssues.map((orig, idx) => {
+          const upd = repArr[idx] ?? {};
+          const nextWhat = upd.what ? cleanCopyForMode(String(upd.what)) : orig.what;
+          const nextMeaning = upd.meaning ? cleanCopyForMode(String(upd.meaning)) : orig.meaning;
+          const nextCheck = upd.check ? cleanCopyForMode(String(upd.check)) : orig.check;
+          return {
+            ...orig,
+            title: upd.title ? cleanCopyForMode(String(upd.title)) : orig.title,
+            brief:
+              nextWhat || nextMeaning
+                ? `${nextWhat ?? ''} ${nextMeaning ?? ''}`.trim()
+                : upd.brief
+                  ? cleanCopyForMode(String(upd.brief))
+                  : orig.brief,
+            ...(nextWhat ? { what: nextWhat } : {}),
+            ...(nextMeaning ? { meaning: nextMeaning } : {}),
+            ...(nextCheck ? { check: nextCheck } : {}),
+          };
+        });
+      }
+      surfaces = buildOutreachSurfaces();
+      console.log(`[spa-builder] ${spec.id} post-repair #${repAttempt + 1} gate: passed=${surfaces.gate.passed}, craft=${surfaces.craft.craftScore}`);
+    }
+
+    const {
+      renderedEmail,
+      renderedBrandKakao,
+      kakaoGreetingByHonorific,
+      serializedCharts,
+      craft,
+      gate,
+    } = surfaces;
+    const subjectFit = measureMobileSubjectFit(renderedEmail.subject);
 
     const partialRec: Omit<BuiltEditionRecord, 'webHtml' | 'printBriefHtml'> = {
       id: spec.id,
@@ -1251,6 +1523,7 @@ async function main() {
       targetPersonaKo: spec.targetPersonaKo,
       formatMode: spec.formatMode,
       toneStance: spec.toneStance,
+      audienceRole: spec.audienceRole,
       marketStatusLabel,
       issueSerialNumber: spec.issueSerialNumber,
       dateYmd: todayYmd,
@@ -1287,6 +1560,7 @@ async function main() {
         bannedMetaphorsCount: detectPlaybookBannedMetaphors(`${headline}\n${briefingLines.join('\n')}`).length,
         unglossedJargon: craft.unglossedJargonTerms,
         publishGatePassed: gate.passed,
+        hardBlocks: gate.hardBlocks,
         publishWarnings: gate.reviewWarnings,
       },
     };
@@ -1652,7 +1926,7 @@ textarea, .memo-in { width: 100%; border: 1.5px solid var(--line); border-radius
       '<div>• <b>생성 모델</b>: ' + ed.generationMeta.model + ' (liveLLM=' + ed.generationMeta.usedLiveLlm + ', tokens≈' + ed.generationMeta.tokenEstimate + ')</div>' +
       '<div>• <b>실DB 뉴스</b>: ' + ed.generationMeta.liveDbNewsUsed + '건 / 월간 통계 소스: ' + ed.generationMeta.monthlySourceMode + '</div>' +
       '<div>• <b>카피 오라클 점수</b>: ' + ed.qaAudit.craftScore + '점 (passed=' + ed.qaAudit.passedCraft + ', 금지 은유=' + ed.qaAudit.bannedMetaphorsCount + '건)</div>' +
-      '<div>• <b>발행 게이트</b>: ' + (ed.qaAudit.publishGatePassed ? 'PASS' : 'BLOCK') + '</div>';
+      '<div>• <b>발행 게이트</b>: ' + (ed.qaAudit.publishGatePassed ? 'PASS' : 'BLOCK') + ' (하드 차단=' + (ed.qaAudit.hardBlocks ? ed.qaAudit.hardBlocks.length : 0) + '건)</div>';
   }
 
   function syncAll() { renderSidebar(); renderStage(); renderReviewPanel(); }

@@ -6,6 +6,7 @@ import {
   CURATED_CHANNEL_POOL,
   enrichNewsPoolWithChannels,
   inferCreArticleSentiment,
+  inferPublisherFromUrl,
   isCreRelevantArticle,
   type NewsPoolItem,
 } from './news-channels';
@@ -27,7 +28,8 @@ export async function loadRecentExternalNewsPoolFromDb(
   try {
     const { data, error } = await db
       .from('external_news')
-      .select('id, title, summary, content, source, url, sentiment, importance_score, topic, created_at')
+      .select('id, title, summary, content, source, url, sentiment, importance_score, topic, published_at, created_at')
+      .order('published_at', { ascending: false, nullsFirst: false })
       .order('created_at', { ascending: false })
       .order('importance_score', { ascending: false })
       .limit(limit);
@@ -55,17 +57,31 @@ export async function loadRecentExternalNewsPoolFromDb(
           .replace(/\s+/g, ' ')
           .trim() ?? '';
 
-      if (!isCreRelevantArticle({ title, summary: cleanSummary, topic: String(row.topic ?? '') })) {
+      const rawUrl = typeof row.url === 'string' ? row.url : undefined;
+      if (!isCreRelevantArticle({ title, summary: cleanSummary, topic: String(row.topic ?? ''), url: rawUrl })) {
         continue;
       }
+
+      const rawSource = typeof row.source === 'string' ? row.source.trim() : '';
+      const resolvedSource =
+        !rawSource || /네이버뉴스/i.test(rawSource)
+          ? inferPublisherFromUrl(rawUrl) || rawSource || undefined
+          : rawSource;
+      const publishedAt =
+        typeof row.published_at === 'string' && row.published_at.trim()
+          ? row.published_at.trim()
+          : typeof row.created_at === 'string' && row.created_at.trim()
+            ? row.created_at.trim()
+            : undefined;
 
       mapped.push({
         id: String(row.id ?? row.url ?? title),
         title,
         summary:
           cleanSummary || (typeof row.content === 'string' ? String(row.content).slice(0, 220) : ''),
-        source: typeof row.source === 'string' ? row.source : undefined,
-        url: typeof row.url === 'string' ? row.url : undefined,
+        source: resolvedSource,
+        url: rawUrl,
+        publishedAt,
         sentiment: inferCreArticleSentiment({
           title,
           summary: cleanSummary,
@@ -76,7 +92,7 @@ export async function loadRecentExternalNewsPoolFromDb(
       });
     }
 
-    return enrichNewsPoolWithChannels(mapped);
+    return enrichNewsPoolWithChannels(mapped, false);
   } catch {
     return [];
   }

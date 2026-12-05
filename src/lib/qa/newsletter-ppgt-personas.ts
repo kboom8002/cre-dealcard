@@ -1707,21 +1707,23 @@ export function verifyNewsletterCopyControlPairs(): CopyControlPairAuditResult {
     format: 'simple',
     headline: '역세권 우량 상가빌딩 실수요 문의와 임대차 점검 포인트',
     briefing:
-      '이번 주 현장에서는 지하철역 인근 우량 근생 빌딩을 찾는 실수요 문의가 꾸준히 이어지고 있습니다.\n세전 순임대수입이 탄탄하고 대출 한도 비율 여유가 있는 50억대 건물이 먼저 거래되는 흐름입니다.\n보유 건물의 재계약 조건이나 주변 실거래 눈높이를 미리 비교해 두시면 안전합니다.',
+      '이번 주 현장에서는 지하철역 인근 우량 상가빌딩을 찾는 실수요 문의가 꾸준히 이어지고 있습니다.\n세전 순임대수입이 탄탄하고 대출 한도 비율 여유가 있는 50억대 건물이 먼저 거래되는 흐름입니다.\n보유 건물의 재계약 조건이나 주변 실거래 눈높이를 미리 비교해 두시면 안전합니다.',
     market_temp: '선별 매수',
     unitIssues: baseGoldIssues.slice(0, 3).map((it) => ({
       ...it,
+      title: it.title.replace(/근생/g, '상가(근린생활시설)'),
       brief: it.brief
+        .replace(/근생/g, '상가(근린생활시설)')
         .replace(/담보인정비율\(LTV\)/g, '대출 한도 비율')
         .replace(/시설 보수비\(CapEx\)/g, '시설 보수비'),
     })),
     featured_deals: [
       {
         id: 'deal-pc-simple',
-        title: '서초동 역세권 근생 빌딩',
+        title: '서초동 역세권 상가빌딩',
         address: '서울특별시 서초구 서초동',
         investmentPoint:
-          '선별 매수 흐름 속에서 보증금 차감 연 임대수익률 4.5%와 안정적인 1층 약국 임차 구성을 갖춘 서초동 근생 빌딩입니다.',
+          '선별 매수 흐름 속에서 보증금 차감 연 임대수익률 4.5%와 안정적인 1층 약국 임차 구성을 갖춘 서초동 상가빌딩입니다.',
       },
     ],
   };

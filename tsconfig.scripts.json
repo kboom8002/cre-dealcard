@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "include": [
+    "next-env.d.ts",
+    "scripts/qa/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    ".next",
+    "scratch"
+  ]
+}

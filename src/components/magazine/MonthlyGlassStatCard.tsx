@@ -163,7 +163,8 @@ export function MonthlyGlassStatCard({
             className="text-sm font-semibold"
             style={{ color: "#475569" }}
           >
-            {authority} ({chart.asOf})
+            {authority}
+            {chart.asOf && !authority.includes(chart.asOf) ? ` (${chart.asOf})` : ""}
           </span>
         </div>
 
@@ -393,8 +394,12 @@ export function MonthlyGlassStatCard({
               </table>
             </div>
             <p className="text-[11px] leading-snug text-slate-600">
-              출처: {chart.authorityLabel} · 기준: {chart.asOf}
-              {chart.cutoffKst ? ` (마감 ${chart.cutoffKst.slice(0, 10)})` : ""} · 주의: 최근 달은 실거래 신고 기한(계약 후 30일) 전이라 추후 건수가 늘어날 수 있습니다.
+              출처: {chart.authorityLabel}
+              {chart.asOf && !chart.authorityLabel.includes(chart.asOf) ? ` · 기준: ${chart.asOf}` : ""}
+              {chart.cutoffKst ? ` (마감 ${chart.cutoffKst.slice(0, 10)})` : ""}
+              {String(chart.chartType).startsWith("molit_")
+                ? " · 주의: 최근 달은 실거래 신고 기한(계약 후 30일) 전이라 추후 건수가 늘어날 수 있습니다."
+                : ""}
             </p>
           </div>
         )}

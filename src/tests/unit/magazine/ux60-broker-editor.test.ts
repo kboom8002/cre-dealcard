@@ -759,7 +759,8 @@ describe('Track 2 회귀 검증 (P0-1, P0-2, P1-5, P1-9)', () => {
     expect(txChart).toBeDefined();
     expect(txChart!.series[0].primaryValue).toBe(2);
     expect(txChart!.series[0].secondaryValue).toBeUndefined();
-    expect(txChart!.series[0].displaySecondary).toBe('표본 부족');
+    // W4 계약: 독자 친화적 표본 미산출 문구('미산출(3건 미만)') 반환
+    expect(txChart!.series[0].displaySecondary).toBe('미산출(3건 미만)');
     expect(txChart!.series[1].primaryValue).toBe(3);
     expect(txChart!.series[1].secondaryValue).toBe(5000);
     expect(txChart!.series[1].displaySecondary).toBe('5,000만');

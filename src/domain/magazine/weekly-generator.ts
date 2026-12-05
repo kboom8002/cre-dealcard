@@ -99,10 +99,12 @@ export interface NewsItem {
   title: string;
   summary: string;
   source: string;
+  url?: string;
   sentiment: string | null;
   importance_score: number | null;
   topic: string | null;
   created_at?: string | null;
+  published_at?: string | null;
 }
 
 export interface DealItem {
@@ -364,7 +366,7 @@ const fetchPulse = async (
 const fetchNews = async (supabase: Db, now: Date, errors: string[], limit = 10): Promise<NewsItem[]> => {
   const { data, error } = await supabase
     .from('external_news')
-    .select('id, title, summary, source, sentiment, importance_score, topic, created_at')
+    .select('id, title, summary, source, url, sentiment, importance_score, topic, published_at, created_at')
     .gte('created_at', isoDaysAgo(now, NEWS_WINDOW_DAYS))
     .order('importance_score', { ascending: false })
     .order('created_at', { ascending: false })
@@ -379,10 +381,12 @@ const fetchNews = async (supabase: Db, now: Date, errors: string[], limit = 10):
       title: decodeEntities(str(n.title) ?? '').trim(),
       summary: cleanNewsSummary(str(n.summary)),
       source: str(n.source) ?? '',
+      url: str(n.url) ?? undefined,
       sentiment: str(n.sentiment),
       importance_score: num(n.importance_score),
       topic: str(n.topic),
       created_at: str(n.created_at),
+      published_at: str(n.published_at),
     }))
     .filter((n: NewsItem) => n.title.length > 0);
 };
@@ -972,8 +976,8 @@ export const generateWeeklyMagazine = async (params: GenerateWeeklyParams): Prom
       .find((l) => l.trim().length > 5)
       ?.replace(/^[#*\-\s>]+/, '')
       .trim() ??
-    `${regionLabel ? `${regionLabel} ` : ''}CRE 주간 브리핑`;
-  const editionTitle = `${regionLabel ? `${regionLabel} ` : ''}주간 CRE 매거진 — ${label}`;
+    `${regionLabel ? `${regionLabel} ` : ''}상업용 부동산 주간 브리핑`;
+  const editionTitle = `${regionLabel ? `${regionLabel} ` : ''}주간 부동산 소식지 — ${label}`;
 
   const teaserCards = generateMagazineTeaserCards(
     deals.map((d) => ({
@@ -1035,18 +1039,22 @@ export const generateWeeklyMagazine = async (params: GenerateWeeklyParams): Prom
       title: sanitizeReaderText(n.title),
       summary: sanitizeReaderText(n.summary),
       source: n.source,
+      ...(n.url ? { url: n.url } : {}),
+      ...(n.published_at || n.created_at ? { publishedAt: n.published_at || n.created_at } : {}),
       sentiment: n.sentiment,
       topic: n.topic,
     }));
     content.topNews = sanitizedNews;
 
-    // WP-P1-1: Track B 스튜디오 즉시 호환용 AXIOS 5선(unitIssues) 자동 클러스터링
+    // WP-P1-1: Track B 스튜디오 즉시 호환용 AXIOS 단위 이슈 자동 클러스터링 (큐레이션 채움 금지)
     const clusteredIssues = clusterArticlesIntoFiveIssues(
       sources.news.map((n) => ({
         id: n.id,
         title: sanitizeReaderText(n.title),
         summary: sanitizeReaderText(n.summary),
         source: n.source,
+        url: n.url,
+        publishedAt: n.published_at || n.created_at || undefined,
         topic: n.topic ?? undefined,
         sentiment: (
           n.sentiment === 'positive'
@@ -1056,7 +1064,7 @@ export const generateWeeklyMagazine = async (params: GenerateWeeklyParams): Prom
               : 'neutral'
         ) as 'bullish' | 'bearish' | 'neutral',
       })),
-      { preferredRegions: regions },
+      { cadence: 'weekly', preferredRegions: regions, allowCuratedFill: false },
     );
     if (clusteredIssues.length > 0) {
       content.unitIssues = clusteredIssues;

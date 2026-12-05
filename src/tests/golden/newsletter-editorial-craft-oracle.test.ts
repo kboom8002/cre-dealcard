@@ -42,6 +42,7 @@ import { adaptBuildingToMagazineDeal } from '@/domain/magazine/deal-adapter';
 import { composeStoryToDealBridge } from '@/domain/magazine/deal-bridge-composer';
 import {
   EDITORIAL_FORBIDDEN_SOLICITATION_PHRASES,
+  applyReaderGlossary,
   buildMobileLead60CharHook,
   detectUnglossedCreJargon,
   evaluateCounterfactualStanceDiscrimination,
@@ -201,9 +202,10 @@ function buildCounterfactualEdition(cadence: CadenceKey, stance: StanceKey): Rec
     toneStance: stance,
   });
 
-  // clusterArticlesIntoFiveIssues 결과에 원문 2문장 실익 해설 결합
+  // clusterArticlesIntoFiveIssues 결과에 원문 2문장 실익 해설 결합 (W2 일간 <=3건 상한 준수)
   const tones = ['amber', 'sky', 'mint', 'lavender', 'peach'] as const;
-  const unitIssues = SHARED_NEWS_POOL.slice(0, 5).map((src, idx) => ({
+  const maxIssuesForCadence = cadence === 'daily' ? 3 : 5;
+  const unitIssues = SHARED_NEWS_POOL.slice(0, maxIssuesForCadence).map((src, idx) => ({
     id: clusteredIssues[idx]?.id ?? src.id,
     channel: src.channel,
     title: src.title,
@@ -490,18 +492,20 @@ describe('부동산 뉴스(매거진) 구성·카피 상용화 골든 스위트 
           ? {
               ...goldWeekly,
               format: 'simple',
-              headline: humanizeBuyerCopy(String(goldWeekly.headline)),
-              briefing: humanizeBuyerCopy(String(goldWeekly.briefing)),
+              headline: applyReaderGlossary(humanizeBuyerCopy(String(goldWeekly.headline)), 'simple'),
+              briefing: applyReaderGlossary(humanizeBuyerCopy(String(goldWeekly.briefing)), 'simple'),
               unitIssues: (goldWeekly.unitIssues as Array<Record<string, unknown>>)
                 .slice(0, 3)
                 .map((u) => ({
                   ...u,
-                  title: humanizeBuyerCopy(String(u.title)),
-                  brief: humanizeBuyerCopy(String(u.brief)),
+                  title: applyReaderGlossary(humanizeBuyerCopy(String(u.title)), 'simple'),
+                  brief: applyReaderGlossary(humanizeBuyerCopy(String(u.brief)), 'simple'),
                 })),
               featured_deals: (goldWeekly.featured_deals as Array<Record<string, unknown>>).map(
                 (d) => ({
                   ...d,
+                  // W5 계약: 간편판(simple)에서는 매물 제목의 '근생' 등 축약어도 순화
+                  title: applyReaderGlossary(humanizeBuyerCopy(String(d.title)), 'simple'),
                   investmentPoint: humanizeBuyerCopy(String(d.investmentPoint)),
                 }),
               ),

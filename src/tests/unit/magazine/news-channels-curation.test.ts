@@ -82,7 +82,8 @@ describe("5대 매수자 관심 뉴스 채널 분류 및 큐레이션 (news-chan
         topic: "transaction",
       },
     ];
-    const enriched = enrichNewsPoolWithChannels(dbOnlyRealEstate);
+    // W1 계약: 오프라인 정적 예시 보충은 콜드스타트 UI 전용 opt-in(`includeCuratedFallback = true`)
+    const enriched = enrichNewsPoolWithChannels(dbOnlyRealEstate, true);
     expect(enriched.length).toBeGreaterThan(dbOnlyRealEstate.length);
 
     const byChannel = new Set(enriched.map((item) => resolveNewsChannel(item)));
@@ -90,7 +91,7 @@ describe("5대 매수자 관심 뉴스 채널 분류 및 큐레이션 (news-chan
   });
 
   it("recommendBalancedNewsMix: 간편 모드(3건)와 상세 모드(5건)에서 다채널 황금배합을 자동 선별한다", () => {
-    const pool = enrichNewsPoolWithChannels([]);
+    const pool = enrichNewsPoolWithChannels([], true);
 
     const simplePickIds = recommendBalancedNewsMix(pool, 3);
     expect(simplePickIds).toHaveLength(3);
@@ -116,7 +117,7 @@ describe("5대 매수자 관심 뉴스 채널 분류 및 큐레이션 (news-chan
 });
 
 describe("NewsCurationPanel & SimpleNewsPicker & NewsSection 다채널 UI 렌더링", () => {
-  const pool = enrichNewsPoolWithChannels([]);
+  const pool = enrichNewsPoolWithChannels([], true);
 
   it("NewsCurationPanel: 6개 채널 탭, 황금배합 자동 선별 버튼, 최신 뉴스 불러오기, 직접 기사 추가 버튼을 렌더한다", () => {
     const selected = new Set(recommendBalancedNewsMix(pool, 4));

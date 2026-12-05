@@ -29,6 +29,7 @@ import {
 } from "@/lib/im-lite/quick-generate-store";
 import {
   clusterArticlesIntoFiveIssues,
+  humanizeBuyerCopy,
   normalizeMarketBriefingPlain,
   resolveUnitIssuesFromData,
 } from "@/domain/magazine/issue-clustering";
@@ -36,6 +37,7 @@ import {
   evaluateUnifiedPublishGate,
   projectPublicEditionContent,
 } from "@/domain/magazine/publish-rights-gate";
+import { applyReaderGlossary } from "@/domain/magazine/editorial-copy-contract";
 import {
   normalizePreferredChannels,
   normalizePreferredRegions,
@@ -44,6 +46,10 @@ import {
   buildDefaultMonthlyGraphicPair,
   mapPreferredRegionsToMonthlyKey,
 } from "@/domain/magazine/monthly-stats-hydration";
+import {
+  buildMonthlyDashboard,
+  deriveDashboardRowsFromIssues,
+} from "@/domain/magazine/monthly-dashboard";
 import { createModuleLogger } from "@/lib/logger";
 
 const log = createModuleLogger("api-magazine-issues");
@@ -884,7 +890,7 @@ export async function POST(request: NextRequest) {
         c.series.length > 0
     );
 
-    const populatedMonthlyCharts =
+    const rawPopulatedCharts =
       editionType !== "monthly" || !marketDataToggleEnabled
         ? []
         : filteredIncomingCharts.length > 0
@@ -892,6 +898,25 @@ export async function POST(request: NextRequest) {
         : (buildDefaultMonthlyGraphicPair(resolvedMonthlyRegion ?? "gbd") as unknown as Array<
             Record<string, unknown>
           >);
+    // 간편판(format: "simple")으로 발행되는 이슈의 자동 첨부 통계 해설은 영문 약어(LTV 등)를 우리말로 순화
+    const cleanSimpleChartCopy = (val: unknown): string | undefined =>
+      typeof val === "string"
+        ? applyReaderGlossary(humanizeBuyerCopy(val), "simple").replace(
+            /대출\s*한도\s*\(\s*대출\s*한도\s*비율\s*\)/g,
+            "대출 한도 비율",
+          )
+        : undefined;
+    const populatedMonthlyCharts: Array<Record<string, unknown>> = rawPopulatedCharts.map(
+      (ch): Record<string, unknown> => ({
+        ...ch,
+        ...(typeof ch.title === "string" ? { title: cleanSimpleChartCopy(ch.title) } : {}),
+        ...(typeof ch.subtitle === "string" ? { subtitle: cleanSimpleChartCopy(ch.subtitle) } : {}),
+        ...(typeof ch.brokerNote === "string" ? { brokerNote: cleanSimpleChartCopy(ch.brokerNote) } : {}),
+        ...(typeof ch.buyerImplication === "string" ? { buyerImplication: cleanSimpleChartCopy(ch.buyerImplication) } : {}),
+        ...(typeof ch.summary === "string" ? { summary: cleanSimpleChartCopy(ch.summary) } : {}),
+        ...(typeof ch.commentary === "string" ? { commentary: cleanSimpleChartCopy(ch.commentary) } : {}),
+      }),
+    );
 
     const rawContentForNormalize: Record<string, unknown> = {
       ...sanitizedExistingContent,
@@ -927,6 +952,17 @@ export async function POST(request: NextRequest) {
         : { monthlyCharts: undefined, monthly_charts: undefined }),
       ...(newsExplicitlyEnabled && resolvedUnitIssues.length > 0
         ? { unitIssues: resolvedUnitIssues, unit_issues: resolvedUnitIssues }
+        : {}),
+      ...(editionType === "monthly" && !sanitizedExistingContent.monthlyDashboard
+        ? {
+            monthlyDashboard: buildMonthlyDashboard({
+              flowSummary: primaryBriefingText || effectiveHeadline,
+              rowsByCategory: deriveDashboardRowsFromIssues({
+                issues: resolvedUnitIssues,
+                monthlyCharts: populatedMonthlyCharts,
+              }),
+            }),
+          }
         : {}),
       broker_preferences: {
         preferredRegions,

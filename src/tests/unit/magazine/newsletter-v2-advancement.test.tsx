@@ -228,7 +228,11 @@ describe("Newsletter Service Advancement (7 Broker Requirements Verification)", 
 
   describe("5. AI-Clustered AXIOS Unit Issues (1-Line Title + 2~4 Sentence Brief + Wide Post-it Memo Cards)", () => {
     it("clusters articles into exactly 5 AXIOS issues with 1-line title, 2~4 sentence brief without pipes, and 5 pastel tones", () => {
-      const issues = clusterArticlesIntoFiveIssues(SAMPLE_NEWS_POOL, { cadence: "weekly" });
+      // W1 계약: 2건 입력에서 5건 콜드스타트 예문 보충을 검증하려면 allowCuratedFill: true 명시
+      const issues = clusterArticlesIntoFiveIssues(SAMPLE_NEWS_POOL, {
+        cadence: "weekly",
+        allowCuratedFill: true,
+      });
       expect(issues).toHaveLength(ISSUE_CARD_COUNT);
       expect(issues.map((u) => u.memoTone)).toEqual([...POST_IT_TONES]);
 
@@ -283,7 +287,10 @@ describe("Newsletter Service Advancement (7 Broker Requirements Verification)", 
       expect(coverHtml).toContain("뉴스레터 제목 (한 줄 표시)");
       expect(coverHtml).toContain("whitespace-nowrap");
 
-      const unitIssues = clusterArticlesIntoFiveIssues(SAMPLE_NEWS_POOL, { cadence: "monthly" });
+      const unitIssues = clusterArticlesIntoFiveIssues(SAMPLE_NEWS_POOL, {
+        cadence: "monthly",
+        allowCuratedFill: true,
+      });
       const monthlyCharts = getMonthlyChartsForRegion("gbd");
 
       const viewHtml = renderToStaticMarkup(

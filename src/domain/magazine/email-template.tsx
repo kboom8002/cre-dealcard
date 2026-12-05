@@ -41,11 +41,15 @@ export interface MagazineEmailDealInput extends MagazineDealInput {
 }
 
 export interface MagazineEmailNewsInput {
+  id?: string;
+  isCuratedFallback?: boolean;
   title?: string;
   source?: string;
   sources?: string[];
   brief?: string;
   url?: string;
+  publishedAt?: string;
+  publishedAtYmd?: string;
 }
 
 export interface MagazineEmailMonthlyChartInput {
@@ -56,8 +60,16 @@ export interface MagazineEmailMonthlyChartInput {
   authorityLabel?: string;
   asOf?: string;
   readingGuide?: string;
+  sourceMode?: string;
   includeReportingLagNotice?: boolean;
   series?: Array<{ label: string; value: string; secondary?: string }>;
+}
+
+export interface MagazineEmailMonthlyDashboardRow {
+  categoryLabel?: string;
+  status?: string;
+  summaryText?: string;
+  metricValue?: string;
 }
 
 export interface MagazineEmailInput extends Omit<BaseMagazineEmailInput, 'edition'> {
@@ -68,6 +80,9 @@ export interface MagazineEmailInput extends Omit<BaseMagazineEmailInput, 'editio
     issueSerialNumber?: number;
     showMarketTempBadge?: boolean;
     monthlyCharts?: MagazineEmailMonthlyChartInput[];
+    monthlyDashboard?: {
+      checklistRows?: MagazineEmailMonthlyDashboardRow[];
+    };
     deals?: MagazineEmailDealInput[];
     topNews?: MagazineEmailNewsInput[];
   };
@@ -75,6 +90,8 @@ export interface MagazineEmailInput extends Omit<BaseMagazineEmailInput, 'editio
   officeRegNumber?: string | null;
   /** 공인중개사법 제18조의2 법정 표시사항: 대표자 성명 */
   representativeName?: string | null;
+  /** 메일 수신 주기 하향 링크 (미지정 시 unsubscribeUrl에 action=downgrade_monthly 연결) */
+  downgradeFrequencyUrl?: string | null;
   /** WP-P1-3: 세그먼트 캐시 기반 구독자 맞춤 권역 인사이트 (없으면 생략) */
   personalizedInsert?: string | null;
 }
@@ -194,9 +211,11 @@ function resolveDealHref(rawUrl: unknown, viewOrigin: string): string | null {
 function dealsHtml(
   deals: MagazineEmailDealInput[] | undefined,
   viewOrigin: string,
-): { html: string; lines: string[] } {
+): { html: string; lines: string[]; heading: string } {
   const rows: string[] = [];
   const lines: string[] = [];
+  let hasDates = false;
+  let hasListings = false;
   for (const d of (deals ?? []).slice(0, 3)) {
     const title = pt(d.title, 60);
     if (!title) continue;
@@ -205,6 +224,8 @@ function dealsHtml(
     const areaLabel = d.areaLabel ? pt(d.areaLabel, 40) : '';
     const price = formatKrwAmount(d.price);
     const date = formatDateDots(d.date);
+    if (date) hasDates = true;
+    else hasListings = true;
     const kindBadge = date ? '최근 실거래 사례' : '이번 호 추천 매물';
     const meta = [kindBadge, addr, areaLabel, price, date ? `거래일 ${date}` : ''].filter(Boolean);
     const investmentPoint = d.investmentPoint
@@ -229,11 +250,17 @@ function dealsHtml(
       `- ${title}${meta.length ? ` (${meta.join(' · ')})` : ''}${investmentPoint ? ` — ${investmentPoint}` : ''}${dealHref ? ` [${dealHref}]` : ''}`,
     );
   }
-  if (!rows.length) return { html: '', lines: [] };
+  if (!rows.length) return { html: '', lines: [], heading: '' };
+  const heading =
+    hasDates && !hasListings
+      ? '최근 실거래 사례'
+      : !hasDates && hasListings
+        ? '이번 호 추천 매물 (의뢰 매물 안내)'
+        : '이번 호 주목 매물 · 최근 실거래 사례';
   const html =
-    sectionTitle('이번 호 주목 매물 · 최근 실거래 사례') +
+    sectionTitle(heading) +
     `<tr><td class="mag-pad" style="padding:0 28px 8px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${COLORS.panelBg}" style="background-color:${COLORS.panelBg};border:1px solid ${COLORS.border};">${rows.join('')}</table></td></tr>`;
-  return { html, lines };
+  return { html, lines, heading };
 }
 
 function monthlyChartsHtml(
@@ -241,17 +268,30 @@ function monthlyChartsHtml(
 ): { html: string; lines: string[] } {
   const valid = (charts ?? [])
     .slice(0, 2)
-    .map((c) => ({
-      title: pt(c?.title, 80),
-      value: pt(c?.value, 40),
-      label: pt(c?.label, 40),
-      deltaText: pt(c?.deltaText, 60),
-      authorityLabel: pt(c?.authorityLabel, 80),
-      asOf: pt(c?.asOf, 40),
-      readingGuide: pt(c?.readingGuide, 120),
-      includeReportingLagNotice: c?.includeReportingLagNotice !== false,
-      series: Array.isArray(c?.series) ? c.series.slice(0, 6) : [],
-    }))
+    .map((c) => {
+      const sourceMode = pt(c?.sourceMode, 40);
+      const isRef = sourceMode === 'reference_benchmark';
+      const rawAuth = pt(c?.authorityLabel, 80);
+      const authorityLabel = isRef
+        ? rawAuth && !/공공통계|실시간\s*연동\s*대기|표본\s*부족/.test(rawAuth)
+          ? rawAuth
+          : '시장 기준 참고치 (공식 통계 아님)'
+        : rawAuth || '공공통계';
+      const rawAsOf = pt(c?.asOf, 50);
+      const asOf = /연동\s*대기|표본\s*부족/.test(rawAsOf) ? '시장 기준 참고치 기준' : rawAsOf;
+      return {
+        title: pt(c?.title, 80),
+        value: pt(c?.value, 40),
+        label: pt(c?.label, 40),
+        deltaText: pt(c?.deltaText, 60),
+        authorityLabel,
+        asOf,
+        sourceMode,
+        readingGuide: pt(c?.readingGuide, 120),
+        includeReportingLagNotice: c?.includeReportingLagNotice === true,
+        series: Array.isArray(c?.series) ? c.series.slice(0, 13) : [],
+      };
+    })
     .filter((c) => c.title);
   if (!valid.length) return { html: '', lines: [] };
 
@@ -284,7 +324,7 @@ function monthlyChartsHtml(
         : '') +
       seriesTable +
       (c.authorityLabel || c.asOf
-        ? `<div style="font-size:12px;line-height:1.5;color:${COLORS.muted};padding-top:4px;">자료: ${escapeHtml(c.authorityLabel || '공공통계')}${c.asOf ? ` (${escapeHtml(c.asOf)})` : ''}</div>`
+        ? `<div style="font-size:12px;line-height:1.5;color:${COLORS.muted};padding-top:4px;">자료: ${escapeHtml(c.authorityLabel)}${c.asOf ? ` (${escapeHtml(c.asOf)})` : ''}</div>`
         : '') +
       lagNotice +
       `</td></tr>`
@@ -296,6 +336,27 @@ function monthlyChartsHtml(
   const html =
     sectionTitle('이달의 주요 시장 지표') +
     `<tr><td class="mag-pad" style="padding:0 28px 8px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${COLORS.panelBg}" style="background-color:${COLORS.panelBg};border:1px solid ${COLORS.border};">${rows.join('')}</table></td></tr>`;
+  return { html, lines };
+}
+
+function monthlyDashboardHtml(
+  dash: MagazineEmailInput['edition']['monthlyDashboard'],
+): { html: string; lines: string[] } {
+  const rawRows = Array.isArray(dash?.checklistRows) ? dash!.checklistRows : [];
+  if (rawRows.length === 0) return { html: '', lines: [] };
+  const rowsHtml = rawRows
+    .map((r) => {
+      const cat = pt(r.categoryLabel, 40);
+      const st = pt(r.status, 24);
+      const sum = pt(r.summaryText, 90);
+      const mv = pt(r.metricValue, 40);
+      return `<tr style="border-bottom:1px solid ${COLORS.border};"><td style="padding:6px 8px;font-weight:bold;color:${COLORS.text};">${escapeHtml(cat)}</td><td style="padding:6px 8px;font-weight:bold;color:${COLORS.link};">${escapeHtml(st)}</td><td style="padding:6px 8px;color:${COLORS.text};">${escapeHtml(sum)}${mv ? ` (${escapeHtml(mv)})` : ''}</td></tr>`;
+    })
+    .join('');
+  const lines = rawRows.map((r) => `- ${pt(r.categoryLabel, 40)} | ${pt(r.status, 24)} | ${pt(r.summaryText, 90)}`);
+  const html =
+    sectionTitle('이달의 전 분류 점검표') +
+    `<tr><td class="mag-pad" style="padding:0 28px 8px;"><table role="table" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${COLORS.panelBg}" style="background-color:${COLORS.panelBg};border:1px solid ${COLORS.border};border-collapse:collapse;font-family:${FONT};font-size:13px;"><thead><tr style="border-bottom:1px solid ${COLORS.border};background-color:${COLORS.cardBg};"><th align="left" style="padding:6px 8px;">분류</th><th align="left" style="padding:6px 8px;">상태</th><th align="left" style="padding:6px 8px;">핵심 요약</th></tr></thead><tbody>${rowsHtml}</tbody></table></td></tr>`;
   return { html, lines };
 }
 
@@ -394,14 +455,16 @@ export function renderMagazineEmail(input: MagazineEmailInput): MagazineEmailRen
   const readerMarketLabel = tempKey ? formatReaderMarketStatusLabel(tempKey) : '';
   const showTempBadge = Boolean(tempKey && readerMarketLabel) && input.edition.showMarketTempBadge === true;
 
-  // 제목: (광고) 접두 + [전송자] + [자문 제N호]? + 제목. 광고 표기는 반드시 맨 앞.
-  const serialPrefix =
+  // 제목: (광고) + 핵심 제목(모바일 28자 안에 핵심 숫자·지역 보존) · [자문 제N호] | 중개사명
+  const serialSuffix =
     typeof input.edition.issueSerialNumber === 'number' &&
     Number.isFinite(input.edition.issueSerialNumber) &&
     input.edition.issueSerialNumber > 0
-      ? `[자문 제${Math.floor(input.edition.issueSerialNumber)}호] `
+      ? `자문 제${Math.floor(input.edition.issueSerialNumber)}호`
       : '';
-  const subject = `(광고) [${broker}] ${serialPrefix}${title || cadenceSubtitle}`;
+  const coreSubject = title || cadenceSubtitle;
+  const tailMeta = [serialSuffix, broker].filter(Boolean).join(' · ');
+  const subject = `(광고) ${coreSubject}${tailMeta ? ` | ${tailMeta}` : ''}`;
   const preheaderSource = (headlineText || title)
     .replace(/^\s*[•·▪▸\-*]\s+/gm, '')
     .replace(/\n+/g, ' ')
@@ -421,6 +484,7 @@ export function renderMagazineEmail(input: MagazineEmailInput): MagazineEmailRen
   const viewOrigin = new URL(viewUrl).origin;
   const deals = dealsHtml(input.edition.deals, viewOrigin);
   const charts = monthlyChartsHtml(input.edition.monthlyCharts);
+  const dashboard = monthlyDashboardHtml(input.edition.monthlyDashboard);
   const tax = taxClinicHtml(input.edition.taxClinic);
 
   const fieldComment = expandCreTermsFirstOccurrence(pt(input.edition.fieldNote?.comment, 300));
@@ -430,13 +494,18 @@ export function renderMagazineEmail(input: MagazineEmailInput): MagazineEmailRen
     .map((n) => {
       const titleText = pt(n?.title, 100);
       const resolvedSource = formatShortIssueSource({
+        id: n?.id,
+        isCuratedFallback: n?.isCuratedFallback,
         sources: Array.isArray(n?.sources) ? n.sources : undefined,
         source: n?.source,
         url: n?.url,
       });
       const sourceText = pt(resolvedSource || n?.source, 30);
       const briefText = n?.brief ? expandCreTermsFirstOccurrence(pt(n.brief, 180)) : '';
-      return { title: titleText, source: sourceText, brief: briefText };
+      const rawUrl = typeof n?.url === 'string' && /^https?:\/\//i.test(n.url.trim()) ? n.url.trim() : '';
+      const pubRaw = n?.publishedAtYmd || n?.publishedAt || '';
+      const pubDate = formatDateDots(pubRaw);
+      return { title: titleText, source: sourceText, brief: briefText, url: rawUrl, pubDate };
     })
     .filter((n) => n.title);
 
@@ -496,6 +565,8 @@ export function renderMagazineEmail(input: MagazineEmailInput): MagazineEmailRen
 
   if (charts.html) blocks.push(charts.html);
 
+  if (dashboard.html) blocks.push(dashboard.html);
+
   if (fieldComment) {
     blocks.push(
       sectionTitle('현장 노트') +
@@ -515,9 +586,12 @@ export function renderMagazineEmail(input: MagazineEmailInput): MagazineEmailRen
           .map(
             (n) =>
               `<tr><td style="padding:12px 14px;border-bottom:1px solid ${COLORS.border};font-family:${FONT};word-break:keep-all;overflow-wrap:break-word;">` +
-              `<div style="font-size:18px;font-weight:bold;line-height:1.5;color:#111111;">• ${escapeHtml(n.title)}${n.source ? ` <span style="display:inline-block;padding:1px 6px;border:1px solid ${COLORS.border};background-color:${COLORS.cardBg};font-size:14px;font-weight:bold;color:${COLORS.muted};">${escapeHtml(n.source)}</span>` : ''}</div>` +
+              `<div style="font-size:18px;font-weight:bold;line-height:1.5;color:#111111;">• ${escapeHtml(n.title)}${n.source ? ` <span style="display:inline-block;padding:1px 6px;border:1px solid ${COLORS.border};background-color:${COLORS.cardBg};font-size:14px;font-weight:bold;color:${COLORS.muted};">${escapeHtml(n.source)}${n.pubDate ? ` · ${escapeHtml(n.pubDate)}` : ''}</span>` : ''}</div>` +
               (n.brief
                 ? `<div style="font-size:16px;line-height:1.65;color:#111111;padding-top:4px;">${escapeHtml(n.brief)}</div>`
+                : '') +
+              (n.url
+                ? `<div style="padding-top:4px;"><a href="${escapeHtml(n.url)}" target="_blank" rel="noopener noreferrer" style="font-size:13px;font-weight:bold;color:${COLORS.link};text-decoration:underline;">원문 보기 →</a></div>`
                 : '') +
               `</td></tr>`,
           )
@@ -536,7 +610,15 @@ export function renderMagazineEmail(input: MagazineEmailInput): MagazineEmailRen
     `전송자: ${escapeHtml(broker)}${officeName && officeName !== broker ? ` · 상호 ${escapeHtml(officeName)}` : ''}${repName ? ` · 대표자 ${escapeHtml(repName)}` : ''}${regNo ? ` · 중개사무소 등록번호 ${escapeHtml(regNo)}` : ''}${contact ? ` · 연락처 ${escapeHtml(contact)}` : ''}${address ? ` · 소재지 ${escapeHtml(address)}` : ''}${email ? ` · 전자우편 ${escapeHtml(email)}` : ''}` +
     `</div></div>`;
 
+  const downgradeUrl =
+    typeof input.downgradeFrequencyUrl === 'string' && /^https:\/\//i.test(input.downgradeFrequencyUrl.trim())
+      ? input.downgradeFrequencyUrl.trim()
+      : `${unsubUrl}${unsubUrl.includes('?') ? '&' : '?'}action=downgrade_monthly`;
+
   const footerLines: string[] = [];
+  footerLines.push(
+    '본 소식지는 정보 제공 목적이며, 개별 투자·세무 자문이 아닙니다. 거래 전 전문가와 확인하시기 바랍니다.',
+  );
   footerLines.push(
     consentDateKo
       ? `이 메일은 ${escapeHtml(consentDateKo)} 광고성 정보 수신에 동의하신 분께 발송되었습니다.`
@@ -544,7 +626,8 @@ export function renderMagazineEmail(input: MagazineEmailInput): MagazineEmailRen
   );
   footerLines.push(
     `더 이상 받고 싶지 않으시면 아래 버튼을 눌러 주세요. 즉시 처리됩니다.<br>` +
-      `<a href="${escapeHtml(unsubUrl)}" target="_blank" style="display:inline-block;margin-top:8px;padding:12px 20px;border:1px solid ${COLORS.muted};background-color:${COLORS.cardBg};color:${COLORS.link};font-family:${FONT};font-size:15px;font-weight:bold;line-height:1.4;text-decoration:underline;">수신거부</a>`,
+      `<a href="${escapeHtml(unsubUrl)}" target="_blank" style="display:inline-block;margin-top:8px;margin-right:8px;padding:12px 20px;border:1px solid ${COLORS.muted};background-color:${COLORS.cardBg};color:${COLORS.link};font-family:${FONT};font-size:15px;font-weight:bold;line-height:1.4;text-decoration:underline;">수신거부 (Unsubscribe)</a>` +
+      `<a href="${escapeHtml(downgradeUrl)}" target="_blank" style="display:inline-block;margin-top:8px;padding:12px 16px;border:1px solid ${COLORS.border};background-color:${COLORS.panelBg};color:${COLORS.text};font-family:${FONT};font-size:14px;font-weight:bold;line-height:1.4;text-decoration:underline;">메일이 잦으신가요? 월 1회 핵심 요약만 받기</a>`,
   );
   blocks.push(
     `<tr><td class="mag-pad" style="padding:20px 28px 24px;border-top:1px solid ${COLORS.border};font-family:${FONT};font-size:14px;line-height:1.8;color:${COLORS.muted};word-break:keep-all;font-variant-numeric:tabular-nums;">${senderSignatureHtml}${footerLines.join('<br>')}</td></tr>`,
@@ -605,22 +688,25 @@ ${blocks.join('\n')}
   textParts.push('', `▶ 매거진 전체 보기: ${viewUrl}`);
   if (telHref && contact) textParts.push(`▶ 전화 상담: ${contact}`);
   if (charts.lines.length) textParts.push('', '[이달의 주요 시장 지표]', ...charts.lines);
+  if (dashboard.lines.length) textParts.push('', '[이달의 전 분류 점검표]', ...dashboard.lines);
   if (fieldComment) textParts.push('', '[현장 노트]', ...(fieldQ ? [`Q. ${fieldQ}`] : []), fieldComment);
-  if (deals.lines.length) textParts.push('', '[이번 호 주목 매물]', ...deals.lines);
+  if (deals.lines.length) textParts.push('', `[${deals.heading}]`, ...deals.lines);
   if (news.length) {
     textParts.push(
       '',
       '[주요 뉴스]',
-      ...news.map((n) => `- ${n.title}${n.source ? ` (${n.source})` : ''}${n.brief ? `\n  ${n.brief}` : ''}`),
+      ...news.map((n) => `- ${n.title}${n.source ? ` (${n.source}${n.pubDate ? ` · ${n.pubDate}` : ''})` : ''}${n.brief ? `\n  ${n.brief}` : ''}${n.url ? `\n  ${n.url}` : ''}`),
     );
   }
   if (tax.lines.length) textParts.push('', ...tax.lines);
   textParts.push(
     '',
     '----',
+    '본 소식지는 정보 제공 목적이며, 개별 투자·세무 자문이 아닙니다. 거래 전 전문가와 확인하시기 바랍니다.',
     `전송자: ${broker}${officeName && officeName !== broker ? ` · 상호 ${officeName}` : ''}${contact ? ` · 연락처 ${contact}` : ''}${address ? ` · ${address}` : ''}${email ? ` · 전자우편 ${email}` : ''}${repName ? ` · 대표자 ${repName}` : ''}${regNo ? ` · 중개사무소 등록번호 ${regNo}` : ''}`,
     consentDateKo ? `이 메일은 ${consentDateKo} 광고성 정보 수신에 동의하신 분께 발송되었습니다.` : '이 메일은 광고성 정보 수신에 동의하신 분께 발송되었습니다.',
-    `수신거부: ${unsubUrl}`,
+    `월 1회 핵심 요약만 받기: ${downgradeUrl}`,
+    `Unsubscribe / 수신거부: ${unsubUrl}`,
   );
   const text = textParts.join('\n');
 
