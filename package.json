@@ -39,6 +39,7 @@
     "ppgt:ux": "npx tsx scripts/qa/run-broker-ux-ppgt.ts",
     "ppgt:newsletter": "npx tsx scripts/qa/run-newsletter-copy-showcase.ts",
     "ppgt:newsletter:kit": "npx tsx scripts/qa/build-newsletter-copy-redpen-kit.ts",
+    "qa:newsletter:spa": "npx tsx scripts/qa/build-newsletter-production-review-spa.ts",
     "loop:evolve": "npx tsx scripts/qa/run-self-evolving-loop.ts",
     "loop:evolve:dry": "npx tsx scripts/qa/run-self-evolving-loop.ts --dry-run",
     "test:ux-golden": "npx playwright test e2e/workspace-ux-physics-and-inapp.auth.spec.ts --workers=1"

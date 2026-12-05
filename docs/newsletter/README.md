@@ -33,6 +33,7 @@
 | **07** | [ChatGPT Upgrade Repo Kit 정밀 분석 및 4자 포용적 마스터 고도화 전략서](./07-chatgpt-repokit-and-4way-master-synthesis.md) | `CRE_DealCard_Newsletter_Upgrade_Repo_Kit_KO` 전수 분석, 실제 코드 결함 5건(`reb_core3_trend` 스키마 드리프트 등) 실측 확인, 4대 매수 목적 서류 질문·`SourceAsset`/`UseDecision` 권원 엔진·`T01~T18` 인수 벡터 도출 및 4대 축 통합 마스터 로드맵(`WP-M1~M7`) |
 | **08** | [마스터 로드맵(`WP-M1` ~ `WP-M7`) 완전 개발 계획서](./08-master-roadmap-complete-development-plan.md) | `value-spec`/`contract-plan` 기반 **18개 `V-ID` 보장 매트릭스**, 출시 차단 품질 예산 & 6대 코드 불변식, **7개 마스터 패키지(21개 원자 작업 `M1.1~M7.2`)** 파일·스키마·API·UI 상세 명세, 5대 전달 표면 정합성 표 및 5단계 릴리즈 검증 게이트 |
 | **09** | [마스터 로드맵(`WP-M1` ~ `WP-M7`) 구현 및 5단계 골든 검증 보고서](./09-master-roadmap-verification-report.md) | 7개 마스터 패키지(`WP-M1~M7`)·15개 `V-ID` 구현 완료 판정, Playbook v0.5 & Repo Kit 골든 테스트 3종 이식, 5단계 릴리즈 검증 게이트 실측 결과(`tsc`·Vitest 227케이스+·`next build` 236페이지) 및 레거시 테스트 정렬 내역 |
+| **SPA** | [실제 생성 화면 8종 검수 보드 SPA (`docs/05-newsletter-production-review-spa.html`)](../05-newsletter-production-review-spa.html) | 라이브 LLM(`gpt-6.1-terra`) + 실 DB 뉴스·월간 통계로 생성한 일간 3·주간 3·월간 2 실물 8편(웹/모바일 360px·실제 이메일·카톡·1p 진단 인쇄 4표면 전환) 자립형 검수 보드 (`npm run qa:newsletter:spa`) |
 
 ---
 

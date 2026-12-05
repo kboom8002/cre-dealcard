@@ -110,6 +110,10 @@ export async function GET(
         fileName: '04-newsletter-copy-redpen-kit-v2.html',
         downloadName: '크리딜_부동산뉴스_카피빨간펜_검수보드_중개사용.html',
       },
+      'newsletter-spa': {
+        fileName: '05-newsletter-production-review-spa.html',
+        downloadName: '크리딜_부동산뉴스_실화면_8종_검수보드.html',
+      },
     };
     const matchedKit = kitMap[kitId];
     if (!matchedKit) {
