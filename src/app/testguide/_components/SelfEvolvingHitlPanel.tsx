@@ -249,6 +249,13 @@ export function SelfEvolvingHitlPanel({
           >
             📋 PR 초안·실행 브리프 복사
           </button>
+          <a
+            href={`/qa-council${qaQuerySuffix}`}
+            data-testid="open-qa-council-link"
+            className="min-h-[40px] inline-flex items-center px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-900 text-xs sm:text-sm font-extrabold transition"
+          >
+            🏛️ 3대 프론티어 위원회 보드
+          </a>
         </div>
       </div>
 
@@ -320,6 +327,16 @@ export function SelfEvolvingHitlPanel({
                       <span className="px-2 py-0.5 rounded bg-amber-200/80 text-amber-950 text-xs font-extrabold">
                         P-Score {item.pScore}
                       </span>
+                      {item.signalSource === "hybrid" && (
+                        <span className="px-2 py-0.5 rounded bg-violet-700 text-white text-xs font-extrabold">
+                          ⚡ Hybrid 교차확증
+                        </span>
+                      )}
+                      {item.signalSource === "llm_council" && (
+                        <span className="px-2 py-0.5 rounded bg-indigo-100 text-indigo-900 text-xs font-extrabold">
+                          🤖 3대 위원회
+                        </span>
+                      )}
                       <strong className="text-sm sm:text-base text-slate-950">
                         {item.titleKo}
                       </strong>

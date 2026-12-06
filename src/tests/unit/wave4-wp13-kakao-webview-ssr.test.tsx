@@ -235,7 +235,7 @@ describe("Wave 4 WP-13: KakaoTalk WebView Download, copyText Unification, Safe-A
         `kakaotalk://web/openExternal?url=${encodeURIComponent(targetUrl)}`
       );
       expect(buildKakaoExternalOpenUrlFromBar(targetUrl, kakaoAndroidUa)).toBe(
-        "intent://credeal.net/im-lite/bld-wp13-01?t=tok_123#Intent;scheme=https;package=com.android.chrome;end"
+        `intent://credeal.net/im-lite/bld-wp13-01?t=tok_123#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(targetUrl)};end`
       );
       expect(buildKakaoExternalOpenUrl(targetUrl, desktopSafariUa)).toBeNull();
     });

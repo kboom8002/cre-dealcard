@@ -66,15 +66,25 @@ export function InAppBrowserBanner({
       data-testid="inapp-webview-banner"
       role="region"
       aria-label="외부 브라우저 전환 안내"
-      className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-amber-950 shadow-xs space-y-2.5"
+      className="rounded-2xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-amber-950 shadow-xs space-y-2"
     >
-      <p className="text-sm font-bold leading-snug break-keep">{message}</p>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-sm font-bold leading-snug break-keep pt-1">{message}</p>
+        <button
+          type="button"
+          aria-label="인앱 안내 닫기"
+          onClick={() => setDismissed(true)}
+          className="min-h-[44px] min-w-[44px] shrink-0 -mr-1 -mt-1 rounded-xl px-2.5 py-2 text-sm font-bold text-amber-900 hover:bg-amber-100 transition-colors cursor-pointer"
+        >
+          ✕
+        </button>
+      </div>
+      <div className="flex items-center gap-2">
         <button
           type="button"
           data-testid="open-external-browser-btn"
           onClick={() => void handleOpenExternal()}
-          className="min-h-[44px] rounded-xl bg-[#0F172A] px-3.5 py-2 text-sm font-extrabold text-white hover:bg-[#1E293B] transition-colors cursor-pointer"
+          className="min-h-[44px] min-w-0 flex-1 rounded-xl bg-[#0F172A] px-2.5 py-2 text-sm font-extrabold leading-tight text-white hover:bg-[#1E293B] transition-colors cursor-pointer"
         >
           외부 브라우저(Safari/Chrome)로 열기
         </button>
@@ -82,17 +92,9 @@ export function InAppBrowserBanner({
           type="button"
           data-testid="copy-inapp-link-btn"
           onClick={() => void handleCopy()}
-          className="min-h-[44px] rounded-xl border border-amber-400 bg-white px-3.5 py-2 text-sm font-bold text-amber-950 hover:bg-amber-100 transition-colors cursor-pointer"
+          className="min-h-[44px] shrink-0 rounded-xl border border-amber-400 bg-white px-3 py-2 text-sm font-bold text-amber-950 hover:bg-amber-100 transition-colors whitespace-nowrap cursor-pointer"
         >
           링크 복사
-        </button>
-        <button
-          type="button"
-          aria-label="인앱 안내 닫기"
-          onClick={() => setDismissed(true)}
-          className="min-h-[44px] min-w-[44px] ml-auto rounded-xl px-2.5 py-2 text-sm font-bold text-amber-900 hover:bg-amber-100 transition-colors cursor-pointer"
-        >
-          ✕
         </button>
       </div>
     </div>

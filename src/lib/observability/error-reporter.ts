@@ -229,12 +229,17 @@ export function buildClientErrorTelemetryPayload(input: {
   boundary: string;
   digest: string | null;
   path: string;
+  errorName?: string | null;
 }): {
   type: 'activity_event';
   eventType: 'client_error_reported';
   entityType: 'system';
   metadata: Record<string, unknown>;
 } {
+  const safeErrorName =
+    typeof input.errorName === 'string' && input.errorName.trim()
+      ? input.errorName.trim().replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 64)
+      : '';
   return {
     type: 'activity_event',
     eventType: 'client_error_reported',
@@ -244,6 +249,7 @@ export function buildClientErrorTelemetryPayload(input: {
       boundary: input.boundary,
       digest: input.digest,
       path: input.path,
+      ...(safeErrorName ? { error_name: safeErrorName } : {}),
     },
   };
 }
@@ -418,6 +424,7 @@ export async function reportClientOrServerError(
           boundary,
           digest: details.digest,
           path: currentPath,
+          errorName: details.name,
         }),
       );
 

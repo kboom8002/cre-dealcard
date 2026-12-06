@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { Metadata } from "next";
 import Link from "next/link";
 import {
@@ -26,13 +27,24 @@ import { serializeJsonLd, searchResultsPage, brokerItemList } from "@/lib/schema
 import { sqmToPyeong } from "@/lib/utils/area-conversion";
 import { getCanonicalSiteUrl } from "@/lib/site-url";
 
+type RawSearchParamValue = string | string[] | undefined;
+
 interface SearchPageProps {
   searchParams: Promise<{
-    q?: string;
-    type?: string;
-    region?: string;
-    page?: string;
+    q?: RawSearchParamValue;
+    type?: RawSearchParamValue;
+    region?: RawSearchParamValue;
+    page?: RawSearchParamValue;
   }>;
+}
+
+function firstSearchParam(val: RawSearchParamValue, fallback: string): string {
+  if (typeof val === "string") return val;
+  if (Array.isArray(val)) {
+    const first = val.find((item): item is string => typeof item === "string");
+    return first ?? fallback;
+  }
+  return fallback;
 }
 
 const BLIND_DEAL_SELECT_COLUMNS =
@@ -290,7 +302,13 @@ async function filterPublicVisibleDealRows(
 }
 
 export async function generateMetadata({ searchParams }: SearchPageProps): Promise<Metadata> {
-  const { q = "", type = "deal" } = await searchParams;
+  const resolvedParams = (await searchParams) ?? {};
+  const q = firstSearchParam(resolvedParams.q, "");
+  const rawType = firstSearchParam(resolvedParams.type, "deal").trim().toLowerCase();
+  const type =
+    rawType === "deal" || rawType === "space" || rawType === "market" || rawType === "broker"
+      ? rawType
+      : "deal";
   const trimmedQ = q.trim().slice(0, 80);
   const typeLabel =
     {
@@ -332,7 +350,15 @@ export async function generateMetadata({ searchParams }: SearchPageProps): Promi
 }
 
 export default async function SearchPage({ searchParams }: SearchPageProps) {
-  const { q = "", type = "deal", region = "all", page = "1" } = await searchParams;
+  const resolvedParams = (await searchParams) ?? {};
+  const q = firstSearchParam(resolvedParams.q, "");
+  const rawType = firstSearchParam(resolvedParams.type, "deal").trim().toLowerCase();
+  const type =
+    rawType === "deal" || rawType === "space" || rawType === "market" || rawType === "broker"
+      ? rawType
+      : "deal";
+  const region = firstSearchParam(resolvedParams.region, "all").trim() || "all";
+  const page = firstSearchParam(resolvedParams.page, "1");
   const parsedPage = page.trim() !== "" ? Number(page) : 1;
   const pageNum = Math.max(
     1,
@@ -344,7 +370,6 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
   const safeQ = sanitizePostgrestSearchTerm(q);
   const skipUnsafeOnlyQuery = trimmedQ.length > 0 && !safeQ;
 
-  const supabase = createServiceClient();
   let dealResults: BlindDealSearchRow[] = [];
   let spaceResults: SpaceSearchRow[] = [];
   let marketResults: MarketPulseSearchRow[] = [];
@@ -356,6 +381,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
 
   if (!skipUnsafeOnlyQuery) {
     try {
+      const supabase = createServiceClient();
       if (type === "deal") {
         let query = supabase
           .from("building_ssot_lite")
@@ -597,7 +623,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
             filtered = filtered.filter((p) => {
               const bp = unwrapBp(p);
               const regions = Array.isArray(bp.specialty_regions)
-                ? (bp.specialty_regions as string[])
+                ? bp.specialty_regions.filter((x): x is string => typeof x === "string")
                 : [];
               return regions.some((r: string) => {
                 const rLower = r.toLowerCase();
@@ -710,10 +736,10 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
               tagline: p.tagline ? String(p.tagline) : null,
               slug: rawSlug || uid,
               specialtyRegions: Array.isArray(bp.specialty_regions)
-                ? (bp.specialty_regions as string[])
+                ? bp.specialty_regions.filter((x): x is string => typeof x === "string")
                 : [],
               specialtyAssets: Array.isArray(bp.specialty_assets)
-                ? (bp.specialty_assets as string[])
+                ? bp.specialty_assets.filter((x): x is string => typeof x === "string")
                 : [],
               bio: bp.bio ? String(bp.bio) : null,
               vibeVti: bp.vibe_vti ? String(bp.vibe_vti) : null,
@@ -839,7 +865,13 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
           </div>
 
           <div className="w-full max-w-2xl mb-5">
-            <UnifiedSearchBar initialValue={trimmedQ} type={type} />
+            <Suspense
+              fallback={
+                <div className="min-h-[48px] h-12 md:h-14 w-full rounded-2xl border border-slate-200 bg-white shadow-sm" />
+              }
+            >
+              <UnifiedSearchBar initialValue={trimmedQ} type={type} />
+            </Suspense>
           </div>
 
           {/* Tab Menu */}
@@ -987,7 +1019,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
                       </div>
                       <div className="min-w-0">
                         <h4 className="text-base font-bold text-slate-900 truncate group-hover:text-purple-700 transition-colors">
-                          {r.region.toUpperCase()} 주간 시세 요약 ({r.period_label})
+                          {String(r.region || "").toUpperCase()} 주간 시세 요약 ({r.period_label})
                         </h4>
                         <p className="text-sm text-slate-700 mt-0.5 leading-relaxed">
                           {r.summary_ko || "권역 시장 동향 요약"}

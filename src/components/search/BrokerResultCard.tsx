@@ -144,14 +144,17 @@ export function BrokerResultCard({ broker }: BrokerResultCardProps) {
                 <MapPin className="w-3.5 h-3.5 text-slate-500" />
                 권역:
               </span>
-              {broker.specialtyRegions.slice(0, 2).map((reg) => (
-                <span
-                  key={reg}
-                  className="text-sm font-medium text-slate-800 bg-slate-100 border border-slate-200 rounded-md px-2.5 py-0.5"
-                >
-                  {reg.split(" ")[1] || reg}
-                </span>
-              ))}
+              {broker.specialtyRegions
+                .filter((reg): reg is string => typeof reg === "string" && reg.trim().length > 0)
+                .slice(0, 2)
+                .map((reg) => (
+                  <span
+                    key={reg}
+                    className="text-sm font-medium text-slate-800 bg-slate-100 border border-slate-200 rounded-md px-2.5 py-0.5"
+                  >
+                    {reg.split(" ")[1] || reg}
+                  </span>
+                ))}
               {broker.specialtyRegions.length > 2 && (
                 <span className="text-sm font-medium text-slate-600">
                   +{broker.specialtyRegions.length - 2}

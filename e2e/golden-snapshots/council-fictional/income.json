@@ -1,0 +1,3259 @@
+{
+  "schemaVersion": 1,
+  "name": "income",
+  "fixtureDir": "council-fictional/income",
+  "capturedAt": "2026-12-06T00:00:00.000Z",
+  "docId": "f1111111-일대-1111-111111111111",
+  "buildingId": "f1111111-일대-1111-111111111111",
+  "doc": {
+    "id": "f1111111-일대-1111-111111111111",
+    "title": "샘플권역 수익형 근생빌딩 (샘플빌딩)",
+    "document_type": "mobile_im",
+    "created_at": "2026-10-22T12:22:19.807714+00:00",
+    "body": {
+      "tier": "basic",
+      "title": "샘플구 샘플동 근생빌딩 매각(샘플빌딩 INCOME)",
+      "claims": [
+        {
+          "id": "f1111111-일대-1111-111111111111",
+          "asOf": "2026-10-22",
+          "unit": "원",
+          "value": 2800000000,
+          "status": "reconciled",
+          "subject": "asking_price",
+          "evidence": [
+            {
+              "asOf": "2026-10-22",
+              "sourceId": "broker"
+            }
+          ],
+          "provenance": "broker",
+          "displayLabel": "● 중개인 현장확인",
+          "expertRequired": false
+        },
+        {
+          "id": "f1111111-일대-1111-111111111111",
+          "asOf": "2026-10-22",
+          "unit": "원/월",
+          "value": 8090000,
+          "status": "reconciled",
+          "subject": "monthly_rent_total",
+          "evidence": [
+            {
+              "asOf": "2026-10-22",
+              "sourceId": "broker"
+            }
+          ],
+          "provenance": "broker",
+          "displayLabel": "● 중개인 현장확인",
+          "expertRequired": false
+        },
+        {
+          "id": "f1111111-일대-1111-111111111111",
+          "asOf": "2026-10-22",
+          "unit": "㎡",
+          "value": 1230.46,
+          "status": "reconciled",
+          "subject": "total_area_sqm",
+          "evidence": [
+            {
+              "asOf": "2026-10-22",
+              "sourceId": "public_api"
+            }
+          ],
+          "provenance": "public_api",
+          "displayLabel": "✓ 공부 확인",
+          "expertRequired": false
+        },
+        {
+          "id": "f1111111-일대-1111-111111111111",
+          "asOf": "2026-10-22",
+          "unit": "㎡",
+          "value": 440,
+          "status": "reconciled",
+          "subject": "land_area_sqm",
+          "evidence": [
+            {
+              "asOf": "2026-10-22",
+              "sourceId": "public_api"
+            }
+          ],
+          "provenance": "public_api",
+          "displayLabel": "✓ 공부 확인",
+          "expertRequired": false
+        },
+        {
+          "id": "f1111111-일대-1111-111111111111",
+          "asOf": "2026-10-22",
+          "unit": "%",
+          "value": 7.1,
+          "status": "unverified",
+          "subject": "vacancy_rate_pct",
+          "evidence": [
+            {
+              "asOf": "2026-10-22",
+              "sourceId": "assumed"
+            }
+          ],
+          "provenance": "assumed",
+          "displayLabel": "◇ 분석가정",
+          "expertRequired": false
+        },
+        {
+          "id": "f1111111-일대-1111-111111111111",
+          "asOf": "2026-10-22",
+          "unit": "원",
+          "value": 279500000,
+          "status": "reconciled",
+          "subject": "total_deposit",
+          "evidence": [
+            {
+              "asOf": "2026-10-22",
+              "sourceId": "broker"
+            }
+          ],
+          "provenance": "broker",
+          "displayLabel": "● 중개인 현장확인",
+          "expertRequired": false
+        },
+        {
+          "id": "f1111111-일대-1111-111111111111",
+          "asOf": "2026-10-22",
+          "unit": "원",
+          "value": 80107320,
+          "status": "reconciled",
+          "subject": "noi_base",
+          "evidence": [
+            {
+              "asOf": "2026-10-22",
+              "excerpt": "annual_gross * (1 - vacancy) - opex = 80107320",
+              "sourceId": "derived"
+            }
+          ],
+          "provenance": "derived",
+          "calculation": {
+            "id": "f1111111-일대-1111-111111111111",
+            "basis": "NOI",
+            "inputs": {
+              "asking_price": "f1111111-일대-1111-111111111111",
+              "land_area_sqm": "f1111111-일대-1111-111111111111",
+              "total_deposit": "f1111111-일대-1111-111111111111",
+              "total_area_sqm": "f1111111-일대-1111-111111111111",
+              "vacancy_rate_pct": "f1111111-일대-1111-111111111111",
+              "monthly_rent_total": "f1111111-일대-1111-111111111111"
+            },
+            "result": 80107320,
+            "formula": "annual_gross * (1 - vacancy) - opex",
+            "deductions": [
+              {
+                "name": "관리비",
+                "amount": 10080000
+              }
+            ],
+            "formulaVersion": "v1.0.0"
+          },
+          "displayLabel": "= 계산값",
+          "expertRequired": false
+        },
+        {
+          "id": "f1111111-일대-1111-111111111111",
+          "asOf": "2026-10-22",
+          "unit": "원",
+          "value": 88008000,
+          "status": "reconciled",
+          "subject": "noi_best",
+          "evidence": [
+            {
+              "asOf": "2026-10-22",
+              "excerpt": "annual_gross - opex_low = 88008000",
+              "sourceId": "derived"
+            }
+          ],
+          "provenance": "derived",
+          "calculation": {
+            "id": "f1111111-일대-1111-111111111111",
+            "basis": "NOI",
+            "inputs": {
+              "asking_price": "f1111111-일대-1111-111111111111",
+              "land_area_sqm": "f1111111-일대-1111-111111111111",
+              "total_deposit": "f1111111-일대-1111-111111111111",
+              "total_area_sqm": "f1111111-일대-1111-111111111111",
+              "vacancy_rate_pct": "f1111111-일대-1111-111111111111",
+              "monthly_rent_total": "f1111111-일대-1111-111111111111"
+            },
+            "result": 88008000,
+            "formula": "annual_gross - opex_low",
+            "formulaVersion": "v1.0.0"
+          },
+          "displayLabel": "= 계산값",
+          "expertRequired": false
+        },
+        {
+          "id": "f1111111-일대-1111-111111111111",
+          "asOf": "2026-10-22",
+          "unit": "원",
+          "value": 71702640,
+          "status": "reconciled",
+          "subject": "noi_worst",
+          "evidence": [
+            {
+              "asOf": "2026-10-22",
+              "excerpt": "annual_gross * (1 - vacancy_high) - opex_high = 71702640",
+              "sourceId": "derived"
+            }
+          ],
+          "provenance": "derived",
+          "calculation": {
+            "id": "f1111111-일대-1111-111111111111",
+            "basis": "NOI",
+            "inputs": {
+              "asking_price": "f1111111-일대-1111-111111111111",
+              "land_area_sqm": "f1111111-일대-1111-111111111111",
+              "total_deposit": "f1111111-일대-1111-111111111111",
+              "total_area_sqm": "f1111111-일대-1111-111111111111",
+              "vacancy_rate_pct": "f1111111-일대-1111-111111111111",
+              "monthly_rent_total": "f1111111-일대-1111-111111111111"
+            },
+            "result": 71702640,
+            "formula": "annual_gross * (1 - vacancy_high) - opex_high",
+            "formulaVersion": "v1.0.0"
+          },
+          "displayLabel": "= 계산값",
+          "expertRequired": false
+        },
+        {
+          "id": "f1111111-일대-1111-111111111111",
+          "asOf": "2026-10-22",
+          "unit": "%",
+          "value": 2.86,
+          "status": "reconciled",
+          "subject": "cap_rate_base",
+          "evidence": [
+            {
+              "asOf": "2026-10-22",
+              "excerpt": "noi_base / asking_price * 100 = 2.86",
+              "sourceId": "derived"
+            }
+          ],
+          "provenance": "derived",
+          "calculation": {
+            "id": "f1111111-일대-1111-111111111111",
+            "basis": "NOI",
+            "inputs": {
+              "asking_price": "f1111111-일대-1111-111111111111",
+              "land_area_sqm": "f1111111-일대-1111-111111111111",
+              "total_deposit": "f1111111-일대-1111-111111111111",
+              "total_area_sqm": "f1111111-일대-1111-111111111111",
+              "vacancy_rate_pct": "f1111111-일대-1111-111111111111",
+              "monthly_rent_total": "f1111111-일대-1111-111111111111"
+            },
+            "result": 2.86,
+            "formula": "noi_base / asking_price * 100",
+            "formulaVersion": "v1.0.0"
+          },
+          "displayLabel": "= 계산값",
+          "expertRequired": false
+        },
+        {
+          "id": "f1111111-일대-1111-111111111111",
+          "asOf": "2026-10-22",
+          "unit": "%",
+          "value": 3.14,
+          "status": "reconciled",
+          "subject": "cap_rate_best",
+          "evidence": [
+            {
+              "asOf": "2026-10-22",
+              "excerpt": "noi_best / asking_price * 100 = 3.14",
+              "sourceId": "derived"
+            }
+          ],
+          "provenance": "derived",
+          "calculation": {
+            "id": "f1111111-일대-1111-111111111111",
+            "basis": "NOI",
+            "inputs": {
+              "asking_price": "f1111111-일대-1111-111111111111",
+              "land_area_sqm": "f1111111-일대-1111-111111111111",
+              "total_deposit": "f1111111-일대-1111-111111111111",
+              "total_area_sqm": "f1111111-일대-1111-111111111111",
+              "vacancy_rate_pct": "f1111111-일대-1111-111111111111",
+              "monthly_rent_total": "f1111111-일대-1111-111111111111"
+            },
+            "result": 3.14,
+            "formula": "noi_best / asking_price * 100",
+            "formulaVersion": "v1.0.0"
+          },
+          "displayLabel": "= 계산값",
+          "expertRequired": false
+        },
+        {
+          "id": "f1111111-일대-1111-111111111111",
+          "asOf": "2026-10-22",
+          "unit": "%",
+          "value": 2.56,
+          "status": "reconciled",
+          "subject": "cap_rate_worst",
+          "evidence": [
+            {
+              "asOf": "2026-10-22",
+              "excerpt": "noi_worst / asking_price * 100 = 2.56",
+              "sourceId": "derived"
+            }
+          ],
+          "provenance": "derived",
+          "calculation": {
+            "id": "f1111111-일대-1111-111111111111",
+            "basis": "NOI",
+            "inputs": {
+              "asking_price": "f1111111-일대-1111-111111111111",
+              "land_area_sqm": "f1111111-일대-1111-111111111111",
+              "total_deposit": "f1111111-일대-1111-111111111111",
+              "total_area_sqm": "f1111111-일대-1111-111111111111",
+              "vacancy_rate_pct": "f1111111-일대-1111-111111111111",
+              "monthly_rent_total": "f1111111-일대-1111-111111111111"
+            },
+            "result": 2.56,
+            "formula": "noi_worst / asking_price * 100",
+            "formulaVersion": "v1.0.0"
+          },
+          "displayLabel": "= 계산값",
+          "expertRequired": false
+        },
+        {
+          "id": "f1111111-일대-1111-111111111111",
+          "asOf": "2026-10-22",
+          "unit": "%",
+          "value": 1.5,
+          "status": "reconciled",
+          "subject": "irr_5y_base",
+          "evidence": [
+            {
+              "asOf": "2026-10-22",
+              "excerpt": "irr(cfs, hold=5) = 1.5",
+              "sourceId": "derived"
+            }
+          ],
+          "provenance": "derived",
+          "calculation": {
+            "id": "f1111111-일대-1111-111111111111",
+            "inputs": {
+              "asking_price": "f1111111-일대-1111-111111111111",
+              "land_area_sqm": "f1111111-일대-1111-111111111111",
+              "total_deposit": "f1111111-일대-1111-111111111111",
+              "total_area_sqm": "f1111111-일대-1111-111111111111",
+              "vacancy_rate_pct": "f1111111-일대-1111-111111111111",
+              "monthly_rent_total": "f1111111-일대-1111-111111111111"
+            },
+            "result": 1.5,
+            "formula": "irr(cfs, hold=5)",
+            "formulaVersion": "v1.0.0"
+          },
+          "displayLabel": "= 계산값",
+          "expertRequired": false
+        },
+        {
+          "id": "f1111111-일대-1111-111111111111",
+          "asOf": "2026-10-22",
+          "unit": "%",
+          "value": 5.8,
+          "status": "reconciled",
+          "subject": "irr_5y_best",
+          "evidence": [
+            {
+              "asOf": "2026-10-22",
+              "excerpt": "irr(cfs_best, hold=5) = 5.8",
+              "sourceId": "derived"
+            }
+          ],
+          "provenance": "derived",
+          "calculation": {
+            "id": "f1111111-일대-1111-111111111111",
+            "inputs": {
+              "asking_price": "f1111111-일대-1111-111111111111",
+              "land_area_sqm": "f1111111-일대-1111-111111111111",
+              "total_deposit": "f1111111-일대-1111-111111111111",
+              "total_area_sqm": "f1111111-일대-1111-111111111111",
+              "vacancy_rate_pct": "f1111111-일대-1111-111111111111",
+              "monthly_rent_total": "f1111111-일대-1111-111111111111"
+            },
+            "result": 5.8,
+            "formula": "irr(cfs_best, hold=5)",
+            "formulaVersion": "v1.0.0"
+          },
+          "displayLabel": "= 계산값",
+          "expertRequired": false
+        },
+        {
+          "id": "f1111111-일대-1111-111111111111",
+          "asOf": "2026-10-22",
+          "unit": "%",
+          "value": -4.1,
+          "status": "reconciled",
+          "subject": "irr_5y_worst",
+          "evidence": [
+            {
+              "asOf": "2026-10-22",
+              "excerpt": "irr(cfs_worst, hold=5) = -4.1",
+              "sourceId": "derived"
+            }
+          ],
+          "provenance": "derived",
+          "calculation": {
+            "id": "c4f83ae4-d66b-4571-ba41-1fbef6601fdd",
+            "inputs": {
+              "asking_price": "f1111111-일대-1111-111111111111",
+              "land_area_sqm": "f1111111-일대-1111-111111111111",
+              "total_deposit": "f1111111-일대-1111-111111111111",
+              "total_area_sqm": "f1111111-일대-1111-111111111111",
+              "vacancy_rate_pct": "f1111111-일대-1111-111111111111",
+              "monthly_rent_total": "f1111111-일대-1111-111111111111"
+            },
+            "result": -4.1,
+            "formula": "irr(cfs_worst, hold=5)",
+            "formulaVersion": "v1.0.0"
+          },
+          "displayLabel": "= 계산값",
+          "expertRequired": false
+        },
+        {
+          "id": "f1111111-일대-1111-111111111111",
+          "asOf": "2026-10-22",
+          "unit": "%",
+          "value": 3.47,
+          "status": "reconciled",
+          "subject": "yield_on_cost",
+          "evidence": [
+            {
+              "asOf": "2026-10-22",
+              "excerpt": "annual_gross / asking_price * 100 = 3.47",
+              "sourceId": "derived"
+            }
+          ],
+          "provenance": "derived",
+          "calculation": {
+            "id": "f1111111-일대-1111-111111111111",
+            "basis": "GPI",
+            "inputs": {
+              "asking_price": "f1111111-일대-1111-111111111111",
+              "land_area_sqm": "f1111111-일대-1111-111111111111",
+              "total_deposit": "f1111111-일대-1111-111111111111",
+              "total_area_sqm": "f1111111-일대-1111-111111111111",
+              "vacancy_rate_pct": "f1111111-일대-1111-111111111111",
+              "monthly_rent_total": "f1111111-일대-1111-111111111111"
+            },
+            "result": 3.47,
+            "formula": "annual_gross / asking_price * 100",
+            "formulaVersion": "v1.0.0"
+          },
+          "displayLabel": "= 계산값",
+          "expertRequired": false
+        },
+        {
+          "id": "f1111111-일대-1111-111111111111",
+          "asOf": "2026-10-22",
+          "unit": "원/㎡",
+          "value": 2275572,
+          "status": "reconciled",
+          "subject": "price_per_sqm",
+          "evidence": [
+            {
+              "asOf": "2026-10-22",
+              "excerpt": "asking_price / total_area = 2275572",
+              "sourceId": "derived"
+            }
+          ],
+          "provenance": "derived",
+          "calculation": {
+            "id": "f1111111-일대-1111-111111111111",
+            "inputs": {
+              "asking_price": "f1111111-일대-1111-111111111111",
+              "land_area_sqm": "f1111111-일대-1111-111111111111",
+              "total_deposit": "f1111111-일대-1111-111111111111",
+              "total_area_sqm": "f1111111-일대-1111-111111111111",
+              "vacancy_rate_pct": "f1111111-일대-1111-111111111111",
+              "monthly_rent_total": "f1111111-일대-1111-111111111111"
+            },
+            "result": 2275572,
+            "formula": "asking_price / total_area",
+            "formulaVersion": "v1.0.0"
+          },
+          "displayLabel": "= 계산값",
+          "expertRequired": false
+        },
+        {
+          "id": "f1111111-일대-1111-111111111111",
+          "asOf": "2026-10-22",
+          "unit": "원/평",
+          "value": 7522552,
+          "status": "reconciled",
+          "subject": "price_per_pyeong",
+          "evidence": [
+            {
+              "asOf": "2026-10-22",
+              "excerpt": "price_per_sqm * 3.30578 = 7522552",
+              "sourceId": "derived"
+            }
+          ],
+          "provenance": "derived",
+          "calculation": {
+            "id": "f1111111-일대-1111-111111111111",
+            "inputs": {
+              "asking_price": "f1111111-일대-1111-111111111111",
+              "land_area_sqm": "f1111111-일대-1111-111111111111",
+              "total_deposit": "f1111111-일대-1111-111111111111",
+              "total_area_sqm": "f1111111-일대-1111-111111111111",
+              "vacancy_rate_pct": "f1111111-일대-1111-111111111111",
+              "monthly_rent_total": "f1111111-일대-1111-111111111111"
+            },
+            "result": 7522552,
+            "formula": "price_per_sqm * 3.30578",
+            "formulaVersion": "v1.0.0"
+          },
+          "displayLabel": "= 계산값",
+          "expertRequired": false
+        },
+        {
+          "id": "f1111111-일대-1111-111111111111",
+          "asOf": "2026-10-22",
+          "unit": "억원",
+          "value": 26.7,
+          "status": "reconciled",
+          "subject": "equity_required",
+          "evidence": [
+            {
+              "asOf": "2026-10-22",
+              "excerpt": "total_cost - deposit - loan = 26.7",
+              "sourceId": "derived"
+            }
+          ],
+          "provenance": "derived",
+          "calculation": {
+            "id": "f1111111-일대-1111-111111111111",
+            "inputs": {
+              "asking_price": "f1111111-일대-1111-111111111111",
+              "land_area_sqm": "f1111111-일대-1111-111111111111",
+              "total_deposit": "f1111111-일대-1111-111111111111",
+              "total_area_sqm": "f1111111-일대-1111-111111111111",
+              "vacancy_rate_pct": "f1111111-일대-1111-111111111111",
+              "monthly_rent_total": "f1111111-일대-1111-111111111111"
+            },
+            "result": 26.7,
+            "formula": "total_cost - deposit - loan",
+            "formulaVersion": "v1.0.0"
+          },
+          "displayLabel": "= 계산값",
+          "expertRequired": false
+        },
+        {
+          "id": "f1111111-일대-1111-111111111111",
+          "asOf": "2026-10-22",
+          "unit": "%",
+          "value": 3.18,
+          "status": "reconciled",
+          "subject": "leveraged_yield",
+          "evidence": [
+            {
+              "asOf": "2026-10-22",
+              "excerpt": "(noi - interest) / equity * 100 = 3.18",
+              "sourceId": "derived"
+            }
+          ],
+          "provenance": "derived",
+          "calculation": {
+            "id": "f1111111-일대-1111-111111111111",
+            "inputs": {
+              "asking_price": "f1111111-일대-1111-111111111111",
+              "land_area_sqm": "f1111111-일대-1111-111111111111",
+              "total_deposit": "f1111111-일대-1111-111111111111",
+              "total_area_sqm": "f1111111-일대-1111-111111111111",
+              "vacancy_rate_pct": "f1111111-일대-1111-111111111111",
+              "monthly_rent_total": "f1111111-일대-1111-111111111111"
+            },
+            "result": 3.18,
+            "formula": "(noi - interest) / equity * 100",
+            "formulaVersion": "v1.0.0"
+          },
+          "displayLabel": "= 계산값",
+          "expertRequired": false
+        },
+        {
+          "id": "f1111111-일대-1111-111111111111",
+          "asOf": "2026-10-22",
+          "unit": "억원",
+          "value": 29.5,
+          "status": "reconciled",
+          "subject": "total_acquisition_cost",
+          "evidence": [
+            {
+              "asOf": "2026-10-22",
+              "excerpt": "asking + tax + broker_fee = 29.5",
+              "sourceId": "derived"
+            }
+          ],
+          "provenance": "derived",
+          "calculation": {
+            "id": "f1111111-일대-1111-111111111111",
+            "inputs": {
+              "asking_price": "f1111111-일대-1111-111111111111",
+              "land_area_sqm": "f1111111-일대-1111-111111111111",
+              "total_deposit": "f1111111-일대-1111-111111111111",
+              "total_area_sqm": "f1111111-일대-1111-111111111111",
+              "vacancy_rate_pct": "f1111111-일대-1111-111111111111",
+              "monthly_rent_total": "f1111111-일대-1111-111111111111"
+            },
+            "result": 29.5,
+            "formula": "asking + tax + broker_fee",
+            "formulaVersion": "v1.0.0"
+          },
+          "displayLabel": "= 계산값",
+          "expertRequired": false
+        },
+        {
+          "id": "f1111111-일대-1111-111111111111",
+          "asOf": "2026-10-22",
+          "unit": "",
+          "value": 1,
+          "status": "reconciled",
+          "subject": "negative_leverage",
+          "evidence": [
+            {
+              "asOf": "2026-10-22",
+              "excerpt": "negative_leverage = 1",
+              "sourceId": "derived"
+            }
+          ],
+          "provenance": "derived",
+          "displayLabel": "= 계산값",
+          "expertRequired": false
+        },
+        {
+          "id": "838f6170-03fb-46d8-b5a6-61a6e330373b",
+          "asOf": "2026-10-22",
+          "unit": "%",
+          "value": 3.73,
+          "status": "reconciled",
+          "subject": "pro_forma_cap_rate",
+          "evidence": [
+            {
+              "asOf": "2026-10-22",
+              "excerpt": "만실 정상화 시 연 순수익률 예상",
+              "sourceId": "derived"
+            }
+          ],
+          "provenance": "derived",
+          "calculation": {
+            "id": "f1111111-일대-1111-111111111111",
+            "basis": "NOI",
+            "inputs": {},
+            "result": 3.73,
+            "formula": "full_occupancy_annual_rent / purchase_price * 100",
+            "formulaVersion": "v1.0.0"
+          },
+          "displayLabel": "= 계산값",
+          "expertRequired": false
+        },
+        {
+          "id": "f1111111-일대-1111-111111111111",
+          "asOf": "2026-10-22",
+          "unit": "%p",
+          "value": 0.26,
+          "status": "reconciled",
+          "subject": "pro_forma_upside_cap_rate_pp",
+          "evidence": [
+            {
+              "asOf": "2026-10-22",
+              "excerpt": "공실 해소 시 연 순수익률 +0.26%p 개선",
+              "sourceId": "derived"
+            }
+          ],
+          "provenance": "derived",
+          "displayLabel": "= 계산값",
+          "expertRequired": false
+        }
+      ],
+      "photos": [
+        "$asset-data:income/photo-01.png",
+        "$asset-data:income/photo-02.png"
+      ],
+      "preset": "credeal_basic",
+      "ai_used": true,
+      "im_type": "mobile_im_lite",
+      "ogTitle": "샘플권역 수익형 근생빌딩 (샘플빌딩)",
+      "heroCard": {
+        "adr": null,
+        "occPct": null,
+        "revpar": null,
+        "zoning": null,
+        "hasLoan": false,
+        "keyRisk": "임대차계약서와 렌트롤을 통해 보증금, 월세, 공실 및 수익률 산정 기준을 확인해야 합니다. 등기부등본·건축물대장·토지이용계획과 플랫폼시티 사업 진행 현황 확인이 필요합니다.",
+        "opexPct": 10.4,
+        "posture": "income",
+        "assetType": "근생빌딩",
+        "keyPoints": [
+          "입지 가치: 용인 죽전권역 소재 안정적 주거 배후 수요",
+          "플랫폼시티 신도시급 도시개발사업 수혜 지역",
+          "실사 점검: 계약서 및 공부 확인을 통한 권리관계·물리적 상태 정밀 진단"
+        ],
+        "areaSignal": "샘플역",
+        "landAreaM2": 440,
+        "noiBaseBil": 0.8,
+        "opexSource": "user",
+        "yieldBasis": "NOI",
+        "capRateBase": 2.93,
+        "gopMarginPct": null,
+        "targetHprPct": null,
+        "noiDeductions": [
+          {
+            "name": "공실·운영비",
+            "amount": 14934000
+          }
+        ],
+        "breakevenYears": null,
+        "pricePerPyeong": 7522552,
+        "readinessScore": 90,
+        "dcf10YearNpvBil": null,
+        "devHoldYieldPct": null,
+        "totalGrossAreaM2": 1230.46,
+        "equityRequiredBil": 26.7,
+        "leveragedYieldPct": 3.26,
+        "marketDiscountPct": null,
+        "vacancyReservePct": 5,
+        "askingPriceDisplay": "28억 원",
+        "devProfitMarginPct": null,
+        "keyInvestmentPoint": "주거지에 인접한 근생빌딩. 현 임대수익을 기반으로 공실 리스업을 검토하는 수익형 매물. 플랫폼시티 개발 수혜 지역",
+        "landPricePerPyeong": null,
+        "ownVsLeaseSavingsBil": null
+      },
+      "sections": [
+        {
+          "title": "이 건물, 어떤 자산인가",
+          "markdown": "**자산 개요** **샘플역 도보 7분, 2004년 준공의 지하 1층~지상 5층 근생 중심 수익형 빌딩**입니다. 경기도 샘플구 샘플구 예시로 (샘플동)에 위치하며, 대지면적 **440㎡ (133.1평)**, 연면적 **1,230.46㎡ (372.2평)**, **철근콘크리트구조**로 구성되어 있습니다. 건축물대장상 주용도는 **제2종근린생활시설**이며, 층별로 일반음식점·소매점·체육도장·교습소·학원·고시원·주택 등으로 구성돼 다양한 임차 수요를 수용할 수 있는 구조입니다. 현재 근린생활시설 임대 운영 중으로 보증금 합계 약 **2억7,950만원**, 월세 합계 약 **809만원**이 제시되어 있고 일부 공실이 확인되는 만큼, 실임대차 현황 및 공실 면적 검증을 전제로 추가 리스업 가능성을 검토할 수 있는 자산입니다. > **자산 하이라이트**: • 샘플역 도보권과 주거지 인접 입지 • 372.2평(약 1230.4㎡) 규모의 근생 중심 복합 구성 • 일부 공실 존재로 임대수요 및 수익성은 별도 검토 필요",
+          "min_tier": "public",
+          "confidence": "confirmed",
+          "provenance": [
+            {
+              "value": 1230.46,
+              "source": "public_data",
+              "fieldKey": "total_area",
+              "confidence": "confirmed",
+              "sourceDetail": "국토교통부 건축물대장 API",
+              "lastVerifiedAt": "2026-10-22T12:19:38.917Z"
+            },
+            {
+              "value": 440,
+              "source": "public_data",
+              "fieldKey": "plat_area",
+              "confidence": "confirmed",
+              "sourceDetail": "국토교통부 건축물대장 API",
+              "lastVerifiedAt": "2026-10-22T12:19:38.917Z"
+            },
+            {
+              "value": "20041223",
+              "source": "public_data",
+              "fieldKey": "use_approval_date",
+              "confidence": "confirmed",
+              "sourceDetail": "국토교통부 건축물대장 API",
+              "lastVerifiedAt": "2026-10-22T12:19:38.917Z"
+            }
+          ],
+          "section_type": "property_overview",
+          "boundary_note": "본 섹션의 내용은 예비 검토용입니다.",
+          "section_order": 1
+        },
+        {
+          "title": "이 입지, 투자할 만한 곳인가",
+          "markdown": "**샘플역 도보 7분, 아파트 배후를 둔 생활밀착형 근생 입지로 안정적 임대수요를 기대할 수 있는 샘플역 자산입니다.** 수인분당선 샘플역이 약 566m 거리에 있어 대중교통 접근성이 우수하고, 구성역도 약 1km 내에 위치해 권역 내 이동 편의성이 뒷받침됩니다. 인근에는 더샵보정애비뉴 단지 등 주거 배후가 밀집해 있어 음식점·카페·편의점 등 생활편의 업종 수요를 흡수하기 유리하며, 이는 공실 리스업과 임대수익 최적화 측면에서 강점입니다. 또한 샘플역은 플랫폼시티 개발 기대감이 반영되는 지역으로 평가되는 만큼, 실제 사업 진행 현황 확인을 전제로 중장기적으로는 안정적 현금흐름과 자산가치 상승 여력을 함께 검토할 수 있는 입지입니다.",
+          "min_tier": "public",
+          "confidence": "inferred",
+          "provenance": [],
+          "judge_score": 4.1,
+          "section_type": "location_access",
+          "boundary_note": "본 섹션의 내용은 예비 검토용입니다.",
+          "section_order": 2
+        },
+        {
+          "title": "등기사항증명서 권리관계와 소유 구조",
+          "markdown": "## 권리관계 요약 ### 소유 현황\n> 소유자 정보가 등록되지 않았습니다. ### 설정 권리\n- 설정 권리 없음 ✅",
+          "min_tier": "public",
+          "confidence": "confirmed",
+          "provenance": [],
+          "section_type": "title_rights",
+          "boundary_note": "본 섹션의 내용은 예비 검토용입니다.",
+          "section_order": 3
+        },
+        {
+          "title": "토지 현황과 이용 조건은 어떠한가",
+          "markdown": "## 토지 현황 - **지목**: 대\n- **대지면적**: 440㎡ (133.1평)\n- **공시지가**: 2,790,000원/㎡ ### 이용 규제\n- **용도지역**: 제3종일반주거지역 (지구단위계획구역)\n- **건폐율**: 49.91% (법정 상한 50%)\n- **용적률**: 209.24% (법정 상한 250%)\n- **필지 형상**: 가로장방\n- **지형**: 평지\n- **도로접면**: 중로각지",
+          "min_tier": "public",
+          "confidence": "confirmed",
+          "provenance": [],
+          "section_type": "land_detail",
+          "boundary_note": "본 섹션의 내용은 예비 검토용입니다.",
+          "section_order": 4
+        },
+        {
+          "title": "임대차 현황과 공실은 실제로 어떠한가",
+          "markdown": "현재 **공실률 7.1%**로 일부 공실이 있으나, 나머지 면적은 근린생활시설 중심으로 임대 운영 중이며 **보증금 약 2억 7,950만 원, 월 임대료 약 809만 원**의 현금흐름이 형성되어 있습니다. 1층 카페·제과점·미용실·학원, 상층부 샘플명칭 및 일부 원룸형 임차 수요가 혼재되어 있어 특정 업종 의존도를 낮춘 점은 임대수익 안정성 측면에서 긍정적입니다. 특히 확인 가능한 다수 임대차의 만기가 **2027년 12월 31일**로 제시되어 있어 단기적인 임차인 이탈 리스크는 제한적으로 보이나, **201호 공실**의 실제 리스업 조건과 일부 호실의 임대료·관리비 반영 방식은 임대차 현황표(Rent Roll) 및 임대차계약서로 재확인이 필요합니다. 📌 즉, 본 자산은 현재 수익이 발생하는 운영형 자산이면서도, 남은 공실의 임대차 안정화 여부에 따라 추가적인 임대수익 최적화를 검토할 수 있는 매물입니다. **층별 임대 현황**\n| 층수 | 임차인 | 업종 | 임대면적(㎡) | 전용면적(㎡) | 보증금 | 월 임대료 | 관리비 | 임대 만기 |\n|------|------|------|------|------|------|------|------|------|\n| 1F 101호 | 카페 | 카페 | 58.21 | 33.69 | 1,000만 | 100만 | 5만 | 2027-12-31 |\n| 1F 102호 | 제과점 | 제과점 | 58.21 | 33.69 | 1,000만 | 100만 | 5만 | 2027-12-31 |\n| 1F 103호 | 미용실 | 미용실 | 58.21 | 33.69 | 3,000만 | 73만 | - | 2027-12-31 |\n| 1F 104호 | 샘플명칭 | 샘플명칭 | 58.21 | 33.69 | 3,000만 | 77만 | - | 2027-12-31 |\n| 1F 105호 | 샘플명칭 | 샘플명칭 | 58.21 | 33.69 | 3,000만 | 77만 | 15만 | 2027-12-31 |\n| 2F 201호 | - | 🚫 공실 | 177.75 | 109.52 | - | - | - | 미정 |\n| 2F 202호 | 학원 | 학원 | 107.34 | 66.12 | 2,000만 | 60만 | - | 2027-12-31 |\n| 3F 301호 | 샘플명칭 | 샘플명칭 | 39.95 | 23.96 | 100만 | 55만 | 5만 | 2027-12-31 |\n| 3F 302호 | 샘플명칭 | 샘플명칭 | 39.95 | 23.96 | 250만 | 40만 | 5만 | 2027-12-31 |\n| 3F 303호 | 샘플명칭 | 샘플명칭 | 39.95 | 23.96 | 1,000만 | 42만 | 7만 | 2027-12-31 |\n| 3F 304호 | 샘플명칭 | 샘플명칭 | 39.95 | 23.96 | 100만 | 55만 | 5만 | 2027-12-31 |\n| 3F 305호 | 샘플명칭 | 샘플명칭 | 39.95 | 23.96 | 5,000만 | - | 5만 | 2027-12-31 |\n| 3F 306호 | 샘플명칭 | 샘플명칭 | 39.95 | 23.96 | 5,500만 | - | 7만 | 2027-12-31 |\n| 4F 401호 | 샘플명칭 | 샘플명칭 | 218.98 | 129.22 | 3,000만 | 130만 | 25만 | 2027-12-31 |\n| 5F 501호 | 자가 | 자가 | 195.64 | 112.84 | - | - | - | 미정 | **임대차 종합 요약**\n| 구분 | 지표 분석 | 비고 |\n|------|-----------|------|\n| **공실 현황** | 7.1% (임대중 13 · 자가사용 1 · 공실 1) | 공실 1실 |\n| **월 임대료 합계** | 809만 원/월 | 관리비 별도 (84만 원) |\n| **연 임대 수입** | 9,708만 원/년 | 연간 총 임대료 수입 |\n| **보증금 총액** | 약 2.8억 원 | 임차인 보증금 합계 |",
+          "min_tier": "public",
+          "confidence": "confirmed",
+          "provenance": [
+            {
+              "value": 8090000,
+              "source": "broker_input",
+              "fieldKey": "monthly_rent_total",
+              "confidence": "confirmed",
+              "sourceDetail": "브로커 제공 실제 임대 정보",
+              "lastVerifiedAt": "2026-10-22T12:19:52.502Z"
+            },
+            {
+              "value": "현재 공실이 있으며 공실 면적과 호수는 미기재",
+              "source": "broker_input",
+              "fieldKey": "vacancy_rate",
+              "confidence": "confirmed",
+              "sourceDetail": "브로커 제공 실시간 수치",
+              "lastVerifiedAt": "2026-10-22T12:19:52.502Z"
+            }
+          ],
+          "section_type": "lease_status",
+          "boundary_note": "본 섹션의 내용은 예비 검토용입니다.",
+          "section_order": 5
+        },
+        {
+          "title": "투자 구조 및 현금흐름 분석",
+          "markdown": "아래 수치는 **AI 추정값**으로 참고용이며, 투자 결정의 근거로 사용할 수 없습니다. **💡 투자금 · 월 임대수입 3줄 요약 (순투자금 기준)** | 핵심 지표 | 금액 / 수익률 | 산출 기준 |\n|:---|---:|:---|\n| **① 순투자금 (매매가−보증금−대출)** | **약 25.2억 원** | 매매가(28억) - 보증금(2.8억) - 대출(0억), 취득비용 제외 |\n| **② 월 임대수입 (운영비 차감 전)** | **월 약 809만 원** | 월 임대료(809만) |\n| **③ 임대수익률 (순투자금 대비·운영비 차감 전)** | **연 3.85%** | 연 임대수입(약 0.97억 원) ÷ 순투자금 | **수익 지표 (AI 추정)**\n| 항목 | 추정값 | 비고 |\n|------|--------|------|\n| **연 순영업소득(남는 돈 NOI)** | 약 0.8억 원~**약 0.9억 원** | 운영비 차감 후 실질 순수익 |\n| **연 수익률 (Cap Rate)** | 2.7%–**3.1%** | 매매가 대비 NOI 기준 구간 추정 |\n| **총 수익률(Gross Yield)** | **3.5%** | 연 임대수입/매매가 (운영비 미차감) |\n| **평당 매매가** | **7,522,552원/평** | 참고용 |\n| **임대 보증금 합계** | **2.8억 원** | 중개인 제공 |\n| **총취득원가** | **약 29.5억 원** | 매매가 + 취득세(4.6%) + 중개보수(0.9%) |\n| **실투자금(취득비용 포함)** | **약 26.7억 원** | 총취득원가 - 보증금 - 대출금 |\n| **매도 희망가** | **28억 원** | 중개인 제공 | > ⚠️ **면책**: AI 추정값 (참고용). 실제 수익은 임대차 조건·공실률·세금에 따라 상이합니다.",
+          "min_tier": "public",
+          "confidence": "inferred",
+          "provenance": [],
+          "section_type": "income_analysis",
+          "boundary_note": "본 섹션의 내용은 예비 검토용입니다.",
+          "section_order": 6
+        },
+        {
+          "title": "위험요인 및 대응 방안",
+          "markdown": "**리스크 체크** 본 자산은 제2종근린생활시설로 운영 중인 만큼, **건축물대장·토지이용계획확인서·등기사항증명서·임대차계약서 및 임대차 현황표(Rent Roll)**을 통해 용도 적합성, 위반건축물 표기 여부, 주차 7대의 적법성, 보증금 약 **2억 7,950만 원**과 월세 **809만 원**의 실제 수취 내역, 공실 **7.1%**의 정확한 면적·호수 및 관리비 정산 구조를 우선 확인할 필요가 있습니다. 다만 이러한 항목은 거래 전 실사 단계에서 상당 부분 해소 가능하며, 공실 호실별 임대조건 재정비, 업종 제한 검토, 원상복구·인도 기준 및 연체 대응 조항을 계약서에 명확히 반영하면 리스업 속도를 높이고 임대수익 최적화와 안정적 현금흐름 확보에 도움이 될 수 있습니다. 또한 본 건은 플랫폼시티 등 개발 기대감이 거론되나, 개발 수혜는 사업 진행 속도와 실제 상권 파급효과에 따라 달라질 수 있어 이를 전제로 한 과도한 수익 추정은 보수적으로 접근하는 것이 바람직합니다. 특히 현재 등기사항증명서 조회가 미연동 상태이므로 근저당·가압류·임차인 대항력 등 권리관계 확인이 선행되어야 하며, 필요 시 매도인에게 말소·정리 조건을 부여하고 잔금 전 권리정리, 임차인 승계 확인서 징구, 설비 점검 및 CAPEX 예산 반영을 병행하면 예상치 못한 비용 발생 가능성을 낮출 수 있습니다. > ⚠️ 본 내용은 제공된 제한적 자료를 바탕으로 한 예비 검토이며, 법률·세무·건축·수익성에 대한 확정적 판단이나 보장을 의미하지 않습니다. 최종 투자 및 계약 판단 전 관할 관청 확인, 등기·임대차·시설 실사 및 관련 전문가 자문이 필요합니다.",
+          "min_tier": "public",
+          "confidence": "inferred",
+          "provenance": [],
+          "judge_score": 4.4,
+          "section_type": "risk_check",
+          "boundary_note": "본 섹션의 내용은 예비 검토용입니다.",
+          "section_order": 7
+        },
+        {
+          "title": "실사 안내 및 면책 조항",
+          "markdown": "**Next Steps** 관심 투자자께는 먼저 **비밀유지약정서(NDA) 체결 후** 임대차계약서, 임대차 현황표(Rent Roll), 보증금·월세 내역, 공실 관련 자료 등 비공개 검토자료를 순차적으로 제공해 드립니다. 이후 **현장 실사**를 통해 실제 임차 현황, 공실 면적 및 호수, 건물 관리 상태, 주차 및 운영 동선, 등기·건축물대장 등 기초 권리·물리 사항을 직접 확인하는 절차로 진행됩니다. 검토가 완료되면 **LOI(매입의향서(LOI))** 제출을 통해 매입가격과 주요 거래조건 협의를 시작하며, 필요 시 **1:1 비밀 상담**을 통해 실사 범위, 제출 서류, 협상 절차를 개별 안내해 드립니다. 🔒✍️",
+          "min_tier": "public",
+          "confidence": "inferred",
+          "provenance": [],
+          "section_type": "next_steps",
+          "boundary_note": "본 섹션의 내용은 예비 검토용입니다.",
+          "section_order": 8
+        },
+        {
+          "title": "실사 체크리스트 및 확인사항",
+          "markdown": "샘플역 주거지 인접 입지에 위치한 본 자산은 연면적 1,230.46㎡ (372.2평), 대지 440㎡ (133.1평)의 철근콘크리트조 제2종근린생활시설로, 현재 보증금 약 2억7,950만원, 월 임대료 약 809만원과 옥상 통신장비 등 기타수입이 발생하는 수익형 근생빌딩입니다. 샘플역(약 566m, 도보 7분) 접근성과 인근 아파트 배후수요를 바탕으로 임차 수요 흡수력이 기대되며, 현재 공실률 7.1%가 확인되는 만큼 공실 면적별 임대조건 재조정과 리스업을 통해 임대수익 최적화 여지가 있는 자산으로 판단됩니다. 특히 25억대 매입가 기준으로 현금흐름이 이미 형성되어 있다는 점은 안정성 측면에서 의미가 있으나, 실제 수익성 판단을 위해서는 임대차계약서·임대차 현황표(Rent Roll)을 통해 공실 호수, 관리비 수입, 임대료 지속 가능성 및 수익률 산정 기준을 반드시 재확인할 필요가 있습니다.",
+          "min_tier": "public",
+          "confidence": "inferred",
+          "provenance": [],
+          "section_type": "checklist",
+          "boundary_note": "본 섹션의 내용은 예비 검토용입니다.",
+          "section_order": 9
+        },
+        {
+          "title": "면책 조항",
+          "markdown": "⚠️ 본 문서의 일부 내용은 AI가 자동 생성한 정보를 포함하고 있으며, 투자 조언이 아닙니다. 실제 투자 의사결정 시 독립적인 전문가 검토를 반드시 받으시기 바랍니다.\n\n본 자료는 정보 제공 목적으로만 작성되었으며, 특정 부동산의 매수 또는 매도를 권유하지 않습니다. 부동산 투자는 원금 손실의 위험이 있으며, 과거 수익률이 미래 수익을 보장하지 않습니다.\n\n본 모바일 투자설명서(IM)는 보안을 위해 자산의 핵심 개요를 블라인드 형태로 제공합니다. 상세 지번 및 임대차 계약 원본은 담당 중개사를 통해 확인하실 수 있습니다.\n\n본 문서의 데이터는 다음 출처에서 수집되었습니다: 건축물대장(국토교통부), 토지이용계획(토지이음), 개별공시지가(국토교통부), 실거래가(국토교통부). 일부 데이터는 중개인이 직접 입력한 정보이며, 정확성을 보장하지 않습니다.\n\n예비 검토용 자료이며 현장 확인이 필요합니다. 본 자료의 수치와 분석은 참고용이며, 실제 거래 시 별도의 실사가 반드시 필요합니다.",
+          "section_type": "disclaimer"
+        }
+      ],
+      "dataGrade": "B",
+      "heroTitle": "샘플권역 수익형 근생빌딩 (샘플빌딩)",
+      "photos_v2": [
+        {
+          "url": "$asset-data:income/photo-01.png",
+          "role": "general",
+          "type": "interior",
+          "label": "실내 공간",
+          "order": 0,
+          "isHero": false,
+          "category": "interior",
+          "id": "photo-synth-1",
+          "storage_path": null,
+          "caption": "외관 예시 이미지 A"
+        },
+        {
+          "url": "$asset-data:income/photo-02.png",
+          "role": "general",
+          "type": "interior",
+          "label": "실내 공간",
+          "order": 1,
+          "isHero": false,
+          "category": "interior",
+          "id": "photo-synth-2",
+          "storage_path": null,
+          "caption": "전면 예시 이미지 B"
+        }
+      ],
+      "enrichment": {
+        "landPrice": {
+          "pricePerSqm": 2790000,
+          "baseYear": "2026",
+          "landCategory": "대",
+          "landArea": 440,
+          "_source": "vworld"
+        },
+        "landUsePlan": {
+          "zoningDistrict": "제3종일반주거지역",
+          "zoningOverlap": [],
+          "buildingCoverageMax": 50,
+          "floorAreaRatioMax": 250,
+          "limitsSource": "inferred_zoning",
+          "landArea": 440,
+          "landShape": "가로장방",
+          "terrain": "평지",
+          "roadAccess": "중로각지",
+          "landUseSituation": "상업용",
+          "ldCodeNm": "경기도 샘플구 샘플구 샘플동",
+          "mnnmSlno": "일대",
+          "jibunAddress": "경기도 샘플구 샘플구 샘플동 ",
+          "stdrYear": "2026",
+          "stdrMt": "01",
+          "pblntfPclnd": 2790000,
+          "lndcgrCodeNm": "대",
+          "_source": "vworld"
+        },
+        "locationPoi": {
+          "keySpots": [
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "subway",
+              "distanceM": 566
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "subway",
+              "distanceM": 1072
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 46
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 131
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플동",
+              "category": "landmark",
+              "distanceM": 222
+            }
+          ],
+          "poiCounts": {
+            "cafe": 10,
+            "subway": 4,
+            "busStop": 0,
+            "parking": 1,
+            "restaurant": 23,
+            "convenience": 7
+          },
+          "candidateSpots": [
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "hospital",
+              "distanceM": 22,
+              "categoryName": "의료,건강 > 병원 > 일반의원"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 46,
+              "categoryName": "가정,생활 > 통신판매 > 인터넷쇼핑몰"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 131,
+              "categoryName": "부동산 > 주거시설 > 아파트"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "university",
+              "distanceM": 137,
+              "categoryName": "교육,학문 > 학교 > 초등학교"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플동",
+              "category": "landmark",
+              "distanceM": 222,
+              "categoryName": "부동산 > 주거시설 > 아파트 > 아파트 동"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플동",
+              "category": "landmark",
+              "distanceM": 240,
+              "categoryName": "부동산 > 주거시설 > 아파트 > 아파트 동"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "public",
+              "distanceM": 407,
+              "categoryName": "사회,공공기관 > 행정기관 > 경찰서"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 462,
+              "categoryName": "가정,생활 > 중고용품"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "shopping",
+              "distanceM": 551,
+              "categoryName": "가정,생활 > 슈퍼마켓 > 대형슈퍼 > 노브랜드"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "hospital",
+              "distanceM": 563,
+              "categoryName": "의료,건강 > 병원 > 치과"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "shopping",
+              "distanceM": 565,
+              "categoryName": "가정,생활 > 대형마트 > 트레이더스 홀세일 클럽"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "subway",
+              "distanceM": 566,
+              "categoryName": "교통,수송 > 지하철,전철 > 수인분당선"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 567,
+              "categoryName": "가정,생활 > 통신판매 > 인터넷쇼핑몰"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "university",
+              "distanceM": 587,
+              "categoryName": "교육,학문 > 학교 > 초등학교"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "hospital",
+              "distanceM": 655,
+              "categoryName": "가정,생활 > 반려동물 > 동물병원"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "hospital",
+              "distanceM": 663,
+              "categoryName": "의료,건강 > 병원 > 일반의원"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "hospital",
+              "distanceM": 665,
+              "categoryName": "가정,생활 > 반려동물 > 동물병원"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "university",
+              "distanceM": 667,
+              "categoryName": "교육,학문 > 학교 > 고등학교"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "hospital",
+              "distanceM": 676,
+              "categoryName": "의료,건강 > 병원 > 치과"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "shopping",
+              "distanceM": 678,
+              "categoryName": "가정,생활 > 슈퍼마켓 > 대형슈퍼 > 홈플러스익스프레스"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 863,
+              "categoryName": "가정,생활 > 세탁소"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "shopping",
+              "distanceM": 888,
+              "categoryName": "가정,생활 > 슈퍼마켓 > 대형슈퍼 > GS더프레시"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 899,
+              "categoryName": "가정,생활 > 통신판매 > 인터넷쇼핑몰"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "public",
+              "distanceM": 946,
+              "categoryName": "사회,공공기관 > 지방행정기관 > 행정복지센터 > 동행정복지센터"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "university",
+              "distanceM": 954,
+              "categoryName": "교육,학문 > 학교 > 중학교"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "university",
+              "distanceM": 966,
+              "categoryName": "교육,학문 > 학교 > 중학교"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "subway",
+              "distanceM": 1072,
+              "categoryName": "교통,수송 > 지하철,전철 > 수인분당선"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "university",
+              "distanceM": 1078,
+              "categoryName": "교육,학문 > 학교 > 고등학교"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "subway",
+              "distanceM": 1132,
+              "categoryName": "교통,수송 > 지하철,전철 > GTX-A"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 1154,
+              "categoryName": "문화,예술 > 문화시설 > 전시관"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "shopping",
+              "distanceM": 1177,
+              "categoryName": "가정,생활 > 슈퍼마켓 > 대형슈퍼 > 이마트에브리데이"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "university",
+              "distanceM": 1201,
+              "categoryName": "교육,학문 > 학교 > 초등학교"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 1215,
+              "categoryName": "문화,예술 > 문화시설 > 미술관"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 1304,
+              "categoryName": "여행 > 관광,명소 > 관광농원"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "university",
+              "distanceM": 1325,
+              "categoryName": "교육,학문 > 학교 > 초등학교"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 1370,
+              "categoryName": "가정,생활 > 식품판매 > 수산물판매"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "미우",
+              "category": "landmark",
+              "distanceM": 1371,
+              "categoryName": "문화,예술 > 문화시설 > 전시관"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "public",
+              "distanceM": 1376,
+              "categoryName": "사회,공공기관 > 행정기관 > 경찰서 > 지구대"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "public",
+              "distanceM": 1384,
+              "categoryName": "사회,공공기관 > 지방행정기관 > 행정복지센터 > 동행정복지센터"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "public",
+              "distanceM": 1398,
+              "categoryName": "사회,공공기관 > 행정기관 > 소방서 > 119안전센터"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "shopping",
+              "distanceM": 1436,
+              "categoryName": "가정,생활 > 슈퍼마켓 > 대형슈퍼 > GS더프레시"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 1441,
+              "categoryName": "음식점 > 간식 > 제과,베이커리 > 와플대학"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "public",
+              "distanceM": 1457,
+              "categoryName": "사회,공공기관 > 지방행정기관 > 행정복지센터 > 동행정복지센터"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 1477,
+              "categoryName": "여행 > 관광,명소 > 산"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 1522,
+              "categoryName": "여행 > 관광,명소 > 테마거리 > 카페거리"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "예시로",
+              "category": "shopping",
+              "distanceM": 1551,
+              "categoryName": "가정,생활 > 슈퍼마켓 > 대형슈퍼 > 하나로마트"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 1562,
+              "categoryName": "교통,수송 > 교통시설 > 주차장"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 1571,
+              "categoryName": "교육,학문 > 학교부속시설"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "public",
+              "distanceM": 1579,
+              "categoryName": "사회,공공기관 > 행정기관 > 경찰서 > 파출소"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 1590,
+              "categoryName": "교육,학문 > 학교 > 대학교"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 1590,
+              "categoryName": "교육,학문 > 학교 > 대학원"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 1593,
+              "categoryName": "교통,수송 > 교통시설 > 카셰어링 > 투루카"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 1603,
+              "categoryName": "교육,학문 > 학습시설 > 도서관"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 1627,
+              "categoryName": "교육,학문 > 학교부속시설"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 1648,
+              "categoryName": "교육,학문 > 학교부속시설"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 1658,
+              "categoryName": "교육,학문 > 학교 > 대학원"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 1684,
+              "categoryName": "교통,수송 > 도로시설 > IC"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "예시로",
+              "category": "landmark",
+              "distanceM": 1706,
+              "categoryName": "여행 > 관광,명소 > 도보여행"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "shopping",
+              "distanceM": 1734,
+              "categoryName": "가정,생활 > 슈퍼마켓 > 대형슈퍼 > 롯데슈퍼프레시"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "마골",
+              "category": "landmark",
+              "distanceM": 1792,
+              "categoryName": "여행 > 관광,명소 > 계곡"
+            }
+          ],
+          "nearestStation": {
+            "lat": 0,
+            "lng": 0,
+            "name": "샘플명칭",
+            "distanceM": 566,
+            "walkMinutes": 7
+          }
+        },
+        "registryData": {
+          "source": "fallback_mock",
+          "checked": false,
+          "fetchedAt": "2026-10-22T12:19:29.141Z",
+          "mortgages": [],
+          "attachments": [],
+          "rawResponse": null,
+          "displayMessage": "등기부 조회 미연동 (외부 API 미연결 또는 모의 데이터)",
+          "encumbranceRisk": "check_required"
+        },
+        "buildingRegister": {
+          "bcRat": 49.91,
+          "vlRat": 209.24,
+          "floors": [
+            {
+              "flrGb": "지하",
+              "flrNo": 1,
+              "areaSqm": 271.66,
+              "flrNoNm": "지1층",
+              "etcPurpose": "주차장",
+              "mainPurpose": "일반음식점"
+            },
+            {
+              "flrGb": "지하",
+              "flrNo": 1,
+              "areaSqm": 38.15,
+              "flrNoNm": "지1층",
+              "etcPurpose": "계단실,펌프실,물탱크실등",
+              "mainPurpose": "일반음식점"
+            },
+            {
+              "flrGb": "지상",
+              "flrNo": 1,
+              "areaSqm": 219.62,
+              "flrNoNm": "1층",
+              "etcPurpose": "소매점,일반음식점",
+              "mainPurpose": "소매점"
+            },
+            {
+              "flrGb": "지상",
+              "flrNo": 3,
+              "areaSqm": 178.67,
+              "flrNoNm": "3층",
+              "etcPurpose": "제2종근린생활시설(고시원)",
+              "mainPurpose": "고시원"
+            },
+            {
+              "flrGb": "지상",
+              "flrNo": 4,
+              "areaSqm": 164.11,
+              "flrNoNm": "4층",
+              "etcPurpose": "학원",
+              "mainPurpose": "학원"
+            },
+            {
+              "flrGb": "지상",
+              "flrNo": 5,
+              "areaSqm": 147.73,
+              "flrNoNm": "5층",
+              "etcPurpose": "단독주택(1가구)",
+              "mainPurpose": "단독주택"
+            },
+            {
+              "flrGb": "옥탑",
+              "flrNo": 1,
+              "areaSqm": 26,
+              "flrNoNm": "옥탑1",
+              "etcPurpose": "기타제2종근생 (elev기계실,계단실)",
+              "mainPurpose": "기타제2종근린생활시설"
+            },
+            {
+              "flrGb": "지상",
+              "flrNo": 2,
+              "areaSqm": 210.52,
+              "flrNoNm": "2층",
+              "etcPurpose": "제1종근린생활시설(체육도장), 제2종근린생활시설(교습소)",
+              "mainPurpose": "체육도장"
+            }
+          ],
+          "mainPnu": "샘플명칭",
+          "platPlc": "경기도 샘플구 샘플구 샘플동 ",
+          "archArea": 219.62,
+          "platArea": 440,
+          "structure": "철근콘크리트구조",
+          "totalArea": 1230.46,
+          "useAprDay": "20041223",
+          "newPlatPlc": "예시로",
+          "floorsAbove": 5,
+          "floorsBelow": 1,
+          "mainPurpose": "제2종근린생활시설",
+          "buildingName": " ",
+          "parkingCount": 7,
+          "elevatorCount": 1,
+          "selfParkingCount": 7,
+          "passengerElevatorCount": 1
+        },
+        "locationMapImage": null,
+        "cadastralMapImage": null,
+        "commercialDistrict": null,
+        "comparableTransactions": [
+          {
+            "area": 201.87,
+            "floors": 0,
+            "address": "샘플구 샘플구 샘플동 **",
+            "dealDay": 7,
+            "dealYear": 2026,
+            "dealMonth": 10,
+            "dealAmount": 680000000,
+            "_isFallback": false,
+            "buildingUse": "제1종근린생활",
+            "landAreaSqm": 161.9,
+            "pricePerSqm": 3368504,
+            "buildingType": "일반",
+            "pricePerPyeong": 11135552,
+            "landPricePerPyeongManwon": 1388
+          },
+          {
+            "area": 2278.67,
+            "floors": 0,
+            "address": "샘플구 샘플구 샘플동 **",
+            "dealDay": 29,
+            "dealYear": 2026,
+            "dealMonth": 9,
+            "dealAmount": 9300000000,
+            "_isFallback": false,
+            "buildingUse": "기타",
+            "landAreaSqm": 3500,
+            "pricePerSqm": 4081328,
+            "buildingType": "일반",
+            "pricePerPyeong": 13491993,
+            "landPricePerPyeongManwon": 878
+          },
+          {
+            "area": 8795.71,
+            "floors": 0,
+            "address": "샘플구 샘플구 샘플동 *",
+            "dealDay": 18,
+            "dealYear": 2026,
+            "dealMonth": 9,
+            "dealAmount": 26527340000,
+            "_isFallback": false,
+            "buildingUse": "판매",
+            "landAreaSqm": 12777,
+            "pricePerSqm": 3015941,
+            "buildingType": "일반",
+            "pricePerPyeong": 9970052,
+            "landPricePerPyeongManwon": 686
+          },
+          {
+            "area": 597.98,
+            "floors": 0,
+            "address": "샘플구 샘플구 샘플동 **",
+            "dealDay": 31,
+            "dealYear": 2026,
+            "dealMonth": 8,
+            "dealAmount": 1500000000,
+            "_isFallback": false,
+            "buildingUse": "제2종근린생활",
+            "landAreaSqm": 608,
+            "pricePerSqm": 2508445,
+            "buildingType": "일반",
+            "pricePerPyeong": 8292380,
+            "landPricePerPyeongManwon": 816
+          },
+          {
+            "area": 420.98,
+            "floors": 0,
+            "address": "샘플구 샘플구 샘플동 **",
+            "dealDay": 6,
+            "dealYear": 2026,
+            "dealMonth": 8,
+            "dealAmount": 1500000000,
+            "_isFallback": false,
+            "buildingUse": "제2종근린생활",
+            "landAreaSqm": 985,
+            "pricePerSqm": 3563115,
+            "buildingType": "일반",
+            "pricePerPyeong": 11778891,
+            "landPricePerPyeongManwon": 503
+          }
+        ]
+      },
+      "financials": {
+        "wacc": 0.07590732142857143,
+        "capRate": {
+          "base": 2.93,
+          "best": 3.14,
+          "worst": 2.71
+        },
+        "opexPct": 10.4,
+        "posture": "income",
+        "irr5Year": {
+          "base": 1.6,
+          "best": 5.3,
+          "worst": -3.3
+        },
+        "annualNoi": {
+          "base": 82146000,
+          "best": 88008000,
+          "worst": 75780000
+        },
+        "depositKrw": 279500000,
+        "disclaimer": "AI 추정값 (참고용). 실제 수익은 임대차 조건·공실률·세금에 따라 상이합니다.",
+        "noiBaseKrw": 82146000,
+        "opexSource": "user",
+        "isBasicMode": true,
+        "pricePerSqm": 2275572,
+        "yieldOnCost": 3.47,
+        "brokerFeeBil": 0.25,
+        "annualRentBil": 0.9708,
+        "loanAmountBil": null,
+        "equityRequired": 26.7,
+        "landValueRatio": null,
+        "leveragedYield": 3.26,
+        "pricePerPyeong": 7522552,
+        "totalDepositBil": 2.8,
+        "negativeLeverage": true,
+        "acquisitionTaxBil": 1.29,
+        "vacancyReservePct": 5,
+        "grossYieldOnEquity": 3.85,
+        "landValueRatioNote": "대지가치 미산출 — 공시지가 데이터 확인 필요",
+        "grossYieldStabilized": 4.05,
+        "negativeLeverageWarning": "총수익률(3.47%)이 통상 대출금리(연 4.5%)보다 낮아, 대출 활용 시 역레버리지가 발생합니다. 무차입 기준 수익률을 표기합니다.",
+        "totalAcquisitionCostBil": 29.5
+      },
+      "gateReport": {
+        "scope": "rentroll_v15",
+        "blocked": true,
+        "results": [
+          {
+            "id": "V01",
+            "label": "렌트롤 금액 판정 — 월세 누락·금액 중복 0건 (통합계약은 대표 행에만 금액 입력 후 렌트롤 재업로드, 해제 불가)",
+            "passed": false,
+            "status": "FAIL",
+            "severity": "block"
+          },
+          {
+            "id": "V12",
+            "label": "렌트롤 면적 단위 혼동 없음 (사유 입력 시 해제)",
+            "passed": true,
+            "status": "PASS",
+            "severity": "block"
+          }
+        ],
+        "allPassed": false,
+        "evaluatedAt": "2026-10-22T12:19:40.304Z",
+        "failedWarns": [],
+        "failedBlocks": [
+          {
+            "id": "V01",
+            "label": "렌트롤 금액 판정 — 월세 누락·금액 중복 0건 (통합계약은 대표 행에만 금액 입력 후 렌트롤 재업로드, 해제 불가)",
+            "passed": false,
+            "status": "FAIL",
+            "severity": "block"
+          }
+        ]
+      },
+      "photo_urls": [
+        "$asset-data:income/photo-01.png",
+        "$asset-data:income/photo-02.png"
+      ],
+      "targetHash": "sha256:5d0e52e2c35deb238e8dcd080ed8a32d7530873db5ffa11284b257755479a5e6",
+      "askingPrice": 2800000000,
+      "coordinates": null,
+      "dcfEligible": false,
+      "mapImageUrl": null,
+      "releaseTier": "decision_im",
+      "floor_leases": [
+        {
+          "floor": "101호",
+          "area_sqm": 58.21,
+          "is_vacant": false,
+          "lease_end": "2027-12-31",
+          "lease_state": "임대중",
+          "legal_basis": "상가",
+          "rent_manwon": 100,
+          "tenant_name": "카페",
+          "tenant_type": "카페",
+          "contract_group": "근린생활",
+          "deposit_manwon": 1000,
+          "evidence_level": null,
+          "payment_status": null,
+          "mgmt_fee_manwon": 5,
+          "rent_free_months": null,
+          "exclusive_area_sqm": 33.69,
+          "efficiency_ratio_pct": 57.88
+        },
+        {
+          "floor": "102호",
+          "area_sqm": 58.21,
+          "is_vacant": false,
+          "lease_end": "2027-12-31",
+          "lease_state": "임대중",
+          "legal_basis": "상가",
+          "rent_manwon": 100,
+          "tenant_name": "제과점",
+          "tenant_type": "제과점",
+          "contract_group": "근린생활",
+          "deposit_manwon": 1000,
+          "evidence_level": null,
+          "payment_status": null,
+          "mgmt_fee_manwon": 5,
+          "rent_free_months": null,
+          "exclusive_area_sqm": 33.69,
+          "efficiency_ratio_pct": 57.88
+        },
+        {
+          "floor": "103호",
+          "area_sqm": 58.21,
+          "is_vacant": false,
+          "lease_end": "2027-12-31",
+          "lease_state": "임대중",
+          "legal_basis": "상가",
+          "rent_manwon": 73,
+          "tenant_name": "미용실",
+          "tenant_type": "미용실",
+          "contract_group": "근린생활",
+          "deposit_manwon": 3000,
+          "evidence_level": null,
+          "payment_status": null,
+          "rent_free_months": null,
+          "exclusive_area_sqm": 33.69,
+          "efficiency_ratio_pct": 57.88
+        },
+        {
+          "floor": "104호",
+          "area_sqm": 58.21,
+          "is_vacant": false,
+          "lease_end": "2027-12-31",
+          "lease_state": "임대중",
+          "legal_basis": "상가",
+          "rent_manwon": 77,
+          "tenant_name": "임차인 D",
+          "tenant_type": "샘플명칭",
+          "contract_group": "근린생활",
+          "deposit_manwon": 3000,
+          "evidence_level": null,
+          "payment_status": null,
+          "rent_free_months": null,
+          "exclusive_area_sqm": 33.69,
+          "efficiency_ratio_pct": 57.88
+        },
+        {
+          "floor": "105호",
+          "area_sqm": 58.21,
+          "is_vacant": false,
+          "lease_end": "2027-12-31",
+          "lease_state": "임대중",
+          "legal_basis": "상가",
+          "rent_manwon": 77,
+          "tenant_name": "임차인 E",
+          "tenant_type": "샘플명칭",
+          "contract_group": "근린생활",
+          "deposit_manwon": 3000,
+          "evidence_level": null,
+          "payment_status": null,
+          "mgmt_fee_manwon": 15,
+          "rent_free_months": null,
+          "exclusive_area_sqm": 33.69,
+          "efficiency_ratio_pct": 57.88
+        },
+        {
+          "floor": "201호",
+          "area_sqm": 177.75,
+          "is_vacant": true,
+          "lease_state": "공실",
+          "legal_basis": "상가",
+          "tenant_name": "공실",
+          "tenant_type": "공실",
+          "contract_group": "근린생활",
+          "evidence_level": null,
+          "payment_status": null,
+          "rent_free_months": null,
+          "exclusive_area_sqm": 109.52,
+          "efficiency_ratio_pct": 61.61
+        },
+        {
+          "floor": "202호",
+          "area_sqm": 107.34,
+          "is_vacant": false,
+          "lease_end": "2027-12-31",
+          "lease_state": "임대중",
+          "legal_basis": "상가",
+          "rent_manwon": 60,
+          "tenant_name": "학원",
+          "tenant_type": "학원",
+          "contract_group": "근린생활",
+          "deposit_manwon": 2000,
+          "evidence_level": null,
+          "payment_status": null,
+          "rent_free_months": null,
+          "exclusive_area_sqm": 66.12,
+          "efficiency_ratio_pct": 61.6
+        },
+        {
+          "floor": "301호",
+          "area_sqm": 39.95,
+          "is_vacant": false,
+          "lease_end": "2027-12-31",
+          "lease_state": "임대중",
+          "legal_basis": "상가",
+          "rent_manwon": 55,
+          "tenant_name": "임차인 H",
+          "tenant_type": "샘플명칭",
+          "contract_group": "근린생활",
+          "deposit_manwon": 100,
+          "evidence_level": null,
+          "payment_status": null,
+          "mgmt_fee_manwon": 5,
+          "rent_free_months": null,
+          "exclusive_area_sqm": 23.96,
+          "efficiency_ratio_pct": 59.97
+        },
+        {
+          "floor": "302호",
+          "area_sqm": 39.95,
+          "is_vacant": false,
+          "lease_end": "2027-12-31",
+          "lease_state": "임대중",
+          "legal_basis": "상가",
+          "rent_manwon": 40,
+          "tenant_name": "임차인 I",
+          "tenant_type": "샘플명칭",
+          "contract_group": "근린생활",
+          "deposit_manwon": 250,
+          "evidence_level": null,
+          "payment_status": null,
+          "mgmt_fee_manwon": 5,
+          "rent_free_months": null,
+          "exclusive_area_sqm": 23.96,
+          "efficiency_ratio_pct": 59.97
+        },
+        {
+          "floor": "303호",
+          "area_sqm": 39.95,
+          "is_vacant": false,
+          "lease_end": "2027-12-31",
+          "lease_state": "임대중",
+          "legal_basis": "상가",
+          "rent_manwon": 42,
+          "tenant_name": "임차인 J",
+          "tenant_type": "샘플명칭",
+          "contract_group": "근린생활",
+          "deposit_manwon": 1000,
+          "evidence_level": null,
+          "payment_status": null,
+          "mgmt_fee_manwon": 7,
+          "rent_free_months": null,
+          "exclusive_area_sqm": 23.96,
+          "efficiency_ratio_pct": 59.97
+        },
+        {
+          "floor": "304호",
+          "area_sqm": 39.95,
+          "is_vacant": false,
+          "lease_end": "2027-12-31",
+          "lease_state": "임대중",
+          "legal_basis": "상가",
+          "rent_manwon": 55,
+          "tenant_name": "임차인 K",
+          "tenant_type": "샘플명칭",
+          "contract_group": "근린생활",
+          "deposit_manwon": 100,
+          "evidence_level": null,
+          "payment_status": null,
+          "mgmt_fee_manwon": 5,
+          "rent_free_months": null,
+          "exclusive_area_sqm": 23.96,
+          "efficiency_ratio_pct": 59.97
+        },
+        {
+          "floor": "305호",
+          "area_sqm": 39.95,
+          "is_vacant": false,
+          "lease_end": "2027-12-31",
+          "lease_state": "임대중",
+          "legal_basis": "상가",
+          "tenant_name": "임차인 L",
+          "tenant_type": "샘플명칭",
+          "contract_group": "근린생활",
+          "deposit_manwon": 5000,
+          "evidence_level": null,
+          "payment_status": null,
+          "mgmt_fee_manwon": 5,
+          "rent_free_months": null,
+          "exclusive_area_sqm": 23.96,
+          "efficiency_ratio_pct": 59.97
+        },
+        {
+          "floor": "306호",
+          "area_sqm": 39.95,
+          "is_vacant": false,
+          "lease_end": "2027-12-31",
+          "lease_state": "임대중",
+          "legal_basis": "상가",
+          "tenant_name": "임차인 M",
+          "tenant_type": "샘플명칭",
+          "contract_group": "근린생활",
+          "deposit_manwon": 5500,
+          "evidence_level": null,
+          "payment_status": null,
+          "mgmt_fee_manwon": 7,
+          "rent_free_months": null,
+          "exclusive_area_sqm": 23.96,
+          "efficiency_ratio_pct": 59.97
+        },
+        {
+          "floor": "401호",
+          "area_sqm": 218.98,
+          "is_vacant": false,
+          "lease_end": "2027-12-31",
+          "lease_state": "임대중",
+          "legal_basis": "상가",
+          "rent_manwon": 130,
+          "tenant_name": "임차인 N",
+          "tenant_type": "샘플명칭",
+          "contract_group": "근린생활",
+          "deposit_manwon": 3000,
+          "evidence_level": null,
+          "payment_status": null,
+          "mgmt_fee_manwon": 25,
+          "rent_free_months": null,
+          "exclusive_area_sqm": 129.22,
+          "efficiency_ratio_pct": 59.01
+        },
+        {
+          "floor": "501호",
+          "area_sqm": 195.64,
+          "is_vacant": false,
+          "lease_state": "자가사용",
+          "legal_basis": "주택",
+          "tenant_name": "자가",
+          "tenant_type": "자가",
+          "contract_group": "주거",
+          "evidence_level": null,
+          "payment_status": null,
+          "rent_free_months": null,
+          "exclusive_area_sqm": 112.84,
+          "efficiency_ratio_pct": 57.68
+        }
+      ],
+      "generated_at": "2026-10-22T12:22:18.981Z",
+      "heroSubtitle": "용인 죽전권역 소재, 매각 희망가 25억대",
+      "ssot_summary": {
+        "pnu": null,
+        "address": "예시로",
+        "bcr_pct": 49.91,
+        "far_pct": 209.24,
+        "asset_type": "근생빌딩",
+        "price_band": "25억대",
+        "area_signal": "용인 죽전권역",
+        "area_source": {
+          "land": "broker_memo",
+          "total": "broker_memo"
+        },
+        "fit_summary": "주거지에 인접한 근생빌딩. 현 임대수익을 기반으로 공실 리스업을 검토하는 수익형 매물.",
+        "size_signal": "372.2평",
+        "vacancy_pct": 7.1,
+        "floors_above": 5,
+        "floors_below": 1,
+        "jibun_address": "예시로",
+        "land_area_sqm": 439.9999835,
+        "vacancy_signal": "현재 공실이 있으며 공실 면적과 호수는 미기재",
+        "vacancy_status": "현재 공실이 있으며 공실 면적과 호수는 미기재",
+        "caution_summary": "임대차계약서와 렌트롤을 통해 보증금, 월세, 공실 및 수익률 산정 기준을 확인해야 합니다. 등기부등본·건축물대장·토지이용계획과 플랫폼시티 사업 진행 현황 확인이 필요합니다.",
+        "completion_year": 2004,
+        "register_main_pnu": "샘플명칭",
+        "investment_posture": "income",
+        "asking_price_manwon": 280000,
+        "total_deposit_manwon": 27950,
+        "total_gross_area_sqm": 1230.51235055,
+        "monthly_rent_total_krw": 8090000
+      },
+      "boundary_note": "본 자료는 제공자료와 공개정보를 바탕으로 한 예비 검토 자료이며, 투자 권유, 감정평가, 법률·세무·대출 가능성 판단을 목적으로 하지 않습니다. 실제 거래 여부는 별도 실사와 전문가 검토를 통해 판단해야 합니다.",
+      "broker_extras": {
+        "target_rent_per_pyeong_manwon": 5
+      },
+      "external_data": {
+        "errors": [],
+        "address": "예시로",
+        "enrichedAt": "2026-10-22T12:19:38.917Z",
+        "hasPublicData": true,
+        "fallbackStatus": {
+          "landPrice": null,
+          "landUsePlan": null,
+          "locationPoi": null,
+          "buildingRegister": null
+        }
+      },
+      "ogDescription": "샘플역 · 근생빌딩 · 25억대 · 자산 개요 샘플역 도보 7분, 2004년 준공의 지하 1층~지상 5층 근",
+      "rent_roll_meta": {
+        "gfa_sqm": 1230.5,
+        "market_rent_1f": 120000,
+        "rentroll_as_of": "2026-10-21",
+        "area_input_unit": "sqm",
+        "asking_price_krw": 2800000000,
+        "other_income_krw": 808000,
+        "rentroll_version": "1.5",
+        "market_rent_upper": 50000,
+        "other_income_note": "통신장비(옥상)",
+        "market_rent_basement": 50000,
+        "market_rent_1f_source": "46316",
+        "market_rent_upper_source": "46316",
+        "market_rent_basement_source": "46316"
+      },
+      "hidden_sections": [],
+      "readiness_score": 90,
+      "rentroll_checks": {
+        "V01": {
+          "code": "V01",
+          "level": "block",
+          "value": {
+            "ok": 0,
+            "duplicate": 1,
+            "mgmtMissing": 0,
+            "rentMissing": 0
+          },
+          "message": "금액 중복 1건 — 통합계약은 그룹 대표 행 1개에만 보증금·월세·관리비를 적어야 발행할 수 있습니다."
+        },
+        "V02": {
+          "code": "V02",
+          "level": "ok",
+          "value": "2026-10-21",
+          "message": "평가 기준일 2026-10-21 (렌트롤 기준일)"
+        },
+        "V03": {
+          "code": "V03",
+          "level": "ok",
+          "value": 100,
+          "message": "임대면적 합 ÷ 연면적 = 100.0% (정상 범위)"
+        },
+        "V04": {
+          "code": "V04",
+          "level": "ok",
+          "value": 3.85,
+          "message": "단순 수익률 3.85% = 월세 합 8,090,000원 × 12 ÷ (매각가 − 보증금 279,500,000원)"
+        },
+        "V05": {
+          "code": "V05",
+          "level": "ok",
+          "value": {
+            "pct": 4.24,
+            "otherIncomeKrw": 808000
+          },
+          "message": "기타수입 포함 수익률 4.24% (기타수입 월 808,000원 — IM 에는 별도 줄)"
+        },
+        "V06": {
+          "code": "V06",
+          "level": "info",
+          "value": {
+            "pct": 0,
+            "expiredPct": 0,
+            "within12Pct": 0
+          },
+          "message": "12개월 내 만기·만료 경과 월세 비중 0.0% (기준일 2026-10-21)"
+        },
+        "V07": {
+          "code": "V07",
+          "level": "info",
+          "value": {
+            "oral": 0,
+            "total": 11,
+            "seller": 0,
+            "missing": 11,
+            "contract": 0
+          },
+          "message": "근거 — 계약서 원본 0 · 매도인 렌트롤 0 · 구두 0 · 미기재 11 (계약 11건)"
+        },
+        "V08": {
+          "code": "V08",
+          "level": "info",
+          "value": {
+            "normal": 0,
+            "flagged": 0,
+            "missing": 11,
+            "overdue": 0,
+            "unconfirmed": 0
+          },
+          "message": "입금 확인(최근 12개월) 미입력"
+        },
+        "V09": {
+          "code": "V09",
+          "level": "ok",
+          "value": 0,
+          "message": "렌트프리 호실 없음"
+        },
+        "V10": {
+          "code": "V10",
+          "level": "ok",
+          "value": {
+            "rates": 3,
+            "sources": 3,
+            "ratesWithSource": 3
+          },
+          "message": "시장 임대료 3개 · 출처 3개"
+        },
+        "V11": {
+          "code": "V11",
+          "level": "info",
+          "value": {
+            "ready": false,
+            "resolution": "R0",
+            "evidenceMissingRows": 13,
+            "marketRentWithSource": 3
+          },
+          "message": "R3+ 미충족 — 해상도 R0(R3 필요) · 근거 미기재 13행"
+        },
+        "V12": {
+          "code": "V12",
+          "level": "ok",
+          "value": 0.9999674928890695,
+          "message": "정상"
+        },
+        "V13": {
+          "code": "V13",
+          "level": "info",
+          "value": "sqm",
+          "message": "㎡ — C·D열 = AE·AF열(㎡)"
+        }
+      },
+      "broker_highlight": "플랫폼시티 개발 수혜, 가치 상승 가능한 수익형 근생빌딩",
+      "dataCompleteness": {
+        "generatedAt": "2026-10-22T12:22:18.986Z",
+        "qualityGrade": "B",
+        "buildingRegister": true,
+        "pptxExportAllowed": true,
+        "buildingRegisterSource": "loaded"
+      },
+      "resolved_address": "서울특별시 샘플구 샘플동",
+      "financialWarnings": [],
+      "investmentPosture": "income",
+      "investment_posture": "income",
+      "keyInvestmentPoint": "샘플역 소재, 근생빌딩, 매각 희망가 25억대",
+      "asking_price_manwon": 280000,
+      "approval_target_hash": "sha256:5d0e52e2c35deb238e8dcd080ed8a32d7530873db5ffa11284b257755479a5e6",
+      "broker_physical_inputs": {
+        "parking_count": 7
+      }
+    }
+  },
+  "building": {
+    "id": "f1111111-일대-1111-111111111111",
+    "created_by_role": "broker",
+    "input_type": "broker_memo",
+    "raw_input": "샘플구 샘플구 샘플동 -2\n대지 440㎡\n연면적 1,230.5㎡\nB1 ~ 5F\n근생 빌딩\n소액자본으로 높은 수익률 가능\n매매가 28억원(건물분 부가세 별도)\n보증금 약 3억, 월세 약 850만원(부가세 별도)\n현재 수익률 4.0% 내외\n만실시 기대수익률 6% 이상 가능\n주거지 인접 근린생활시설 수요 양호\n플렛폼시티 신도시급 도시개발사업 수혜 지역\n자금난으로 인해 저가 매입 기회",
+    "area_signal": "샘플권역",
+    "asset_type": "근생빌딩",
+    "price_band": "25억대",
+    "size_signal": "대지 440㎡(133.1평), 연면적 1,230.5㎡, 지하 1층~지상 5층",
+    "current_use_signal": "근린생활시설 임대 운영 중이며 보증금 합계 약 3억원, 월세 합계 약 850만원으로 제시됨",
+    "vacancy_signal": "현재 공실이 있으며 공실 면적과 호수는 미기재",
+    "fit_summary": "주거지에 인접한 근생빌딩. 현 임대수익을 기반으로 공실 리스업을 검토하는 수익형 매물.",
+    "caution_summary": "임대차계약서와 렌트롤을 통해 보증금, 월세, 공실 및 수익률 산정 기준을 확인해야 합니다. 등기부등본·건축물대장·토지이용계획과 플랫폼시티 사업 진행 현황 확인이 필요합니다.",
+    "hidden_fields": [
+      "exact_address",
+      "seller_motivation"
+    ],
+    "layers": {
+      "finance": {
+        "vacancy_pct": 0,
+        "loan_amount_krw": null,
+        "asking_price_krw": 2800000000,
+        "monthly_rent_krw": 8500000,
+        "total_deposit_krw": 300000000,
+        "loan_amount_manwon": null,
+        "asking_price_manwon": 280000,
+        "monthly_rent_manwon": 850,
+        "total_deposit_manwon": 30000
+      },
+      "location": {
+        "pnu": null,
+        "address": "샘플구 샘플구 샘플동 권역",
+        "raw_address": null
+      },
+      "lease_summary": {
+        "vacancy_pct": 0,
+        "monthly_rent_krw": 8500000,
+        "total_deposit_krw": 300000000,
+        "monthly_rent_manwon": 850,
+        "total_deposit_manwon": 30000
+      },
+      "land_area_pyung": 133.1,
+      "total_floor_area_pyung": 372.23
+    },
+    "confidence": {
+      "assetType": "user_provided",
+      "priceBand": "user_provided",
+      "areaSignal": "user_provided",
+      "fitSummary": "ai_hypothesis"
+    },
+    "disclosure": {
+      "guard_checked": true
+    },
+    "status": "public_signal_ready",
+    "created_at": "2026-10-22T11:05:47.917192+00:00",
+    "updated_at": "2026-10-22T11:20:23.221566+00:00",
+    "promotion_score": 0.345,
+    "promotion_updated_at": "2026-10-22T11:05:55.759+00:00",
+    "matched_buyer_count": 0,
+    "vacancy_inquiry_count": 0,
+    "vacancy_avg_fit_score": null,
+    "vacancy_demand_verified": false,
+    "iot_daily_footfall": null,
+    "iot_avg_dwell_minutes": null,
+    "iot_peak_hour": null,
+    "iot_footfall_trend": null,
+    "iot_monthly_energy_kwh": null,
+    "iot_energy_efficiency": null,
+    "iot_floor_occupancy": null,
+    "iot_device_id": null,
+    "iot_last_synced_at": null,
+    "verification_status": "skipped",
+    "verification_details": {
+      "checks": {
+        "purposeMatch": null,
+        "buildingExists": null,
+        "areaWithinRange": null
+      },
+      "status": "skipped",
+      "details": {
+        "aiAddress": "샘플역",
+        "aiAssetType": "근생빌딩",
+        "errorReason": "주소 파싱 실패 (시군구/법정동 분리 불가)",
+        "aiSizeSignal": "대지 440㎡(133.1평), 연면적 1,230.5㎡, 지하 1층~지상 5층"
+      },
+      "resolvedComponents": null
+    },
+    "verified_at": null,
+    "raw_address": null,
+    "canonical_property_id": null,
+    "pnu": null,
+    "address": "서울특별시 샘플구 샘플동 (상세 지번 비공개)",
+    "lat": 0,
+    "lng": 0,
+    "investment_posture": "income"
+  },
+  "broker": {
+    "display_name": "가상 담당 중개사",
+    "company_name": "가상 부동산중개법인",
+    "phone": "연락처 비공개(예시)",
+    "email": "contact-redacted",
+    "registration_no": "예시-등록번호"
+  },
+  "liveEnrichment": {
+    "cadastralMapImage": "$asset-data:income/cadastral.png",
+    "hasCadastralMap": true,
+    "locationPoi": {
+      "nearestStation": {
+        "name": "샘플역",
+        "lat": 0,
+        "lng": 0,
+        "distanceM": 566,
+        "walkMinutes": 7,
+        "line": "샘플선"
+      },
+      "poiCounts": {
+        "subway": 4,
+        "busStop": 0,
+        "cafe": 10,
+        "parking": 1,
+        "restaurant": 23,
+        "convenience": 7
+      },
+      "keySpots": [
+        {
+          "name": "주요 거점 1",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 566,
+          "category": "subway",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주요 거점 2",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 1072,
+          "category": "subway",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주요 거점 3",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 46,
+          "category": "landmark",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주요 거점 4",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 131,
+          "category": "landmark",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주요 거점 5",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 222,
+          "category": "landmark",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        }
+      ],
+      "candidateSpots": [
+        {
+          "name": "주변 상권 1",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 22,
+          "category": "hospital",
+          "categoryName": "의료,건강 > 병원 > 일반의원",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 2",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 46,
+          "category": "landmark",
+          "categoryName": "가정,생활 > 통신판매 > 인터넷쇼핑몰",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 3",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 131,
+          "category": "landmark",
+          "categoryName": "부동산 > 주거시설 > 아파트",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 4",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 137,
+          "category": "university",
+          "categoryName": "교육,학문 > 학교 > 초등학교",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 5",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 222,
+          "category": "landmark",
+          "categoryName": "부동산 > 주거시설 > 아파트 > 아파트 동",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 6",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 240,
+          "category": "landmark",
+          "categoryName": "부동산 > 주거시설 > 아파트 > 아파트 동",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 7",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 407,
+          "category": "public",
+          "categoryName": "사회,공공기관 > 행정기관 > 경찰서",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 8",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 462,
+          "category": "landmark",
+          "categoryName": "가정,생활 > 중고용품",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 9",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 551,
+          "category": "shopping",
+          "categoryName": "가정,생활 > 슈퍼마켓 > 대형슈퍼 > 노브랜드",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 10",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 563,
+          "category": "hospital",
+          "categoryName": "의료,건강 > 병원 > 치과",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 11",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 565,
+          "category": "shopping",
+          "categoryName": "가정,생활 > 대형마트 > 트레이더스 홀세일 클럽",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 12",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 566,
+          "category": "subway",
+          "categoryName": "교통,수송 > 지하철,전철 > 수인분당선",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 13",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 567,
+          "category": "landmark",
+          "categoryName": "가정,생활 > 통신판매 > 인터넷쇼핑몰",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 14",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 587,
+          "category": "university",
+          "categoryName": "교육,학문 > 학교 > 초등학교",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 15",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 655,
+          "category": "hospital",
+          "categoryName": "가정,생활 > 반려동물 > 동물병원",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 16",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 663,
+          "category": "hospital",
+          "categoryName": "의료,건강 > 병원 > 일반의원",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 17",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 665,
+          "category": "hospital",
+          "categoryName": "가정,생활 > 반려동물 > 동물병원",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 18",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 667,
+          "category": "university",
+          "categoryName": "교육,학문 > 학교 > 고등학교",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 19",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 676,
+          "category": "hospital",
+          "categoryName": "의료,건강 > 병원 > 치과",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 20",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 678,
+          "category": "shopping",
+          "categoryName": "가정,생활 > 슈퍼마켓 > 대형슈퍼 > 홈플러스익스프레스",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 21",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 863,
+          "category": "landmark",
+          "categoryName": "가정,생활 > 세탁소",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 22",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 888,
+          "category": "shopping",
+          "categoryName": "가정,생활 > 슈퍼마켓 > 대형슈퍼 > GS더프레시",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 23",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 899,
+          "category": "landmark",
+          "categoryName": "가정,생활 > 통신판매 > 인터넷쇼핑몰",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 24",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 946,
+          "category": "public",
+          "categoryName": "사회,공공기관 > 지방행정기관 > 행정복지센터 > 동행정복지센터",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 25",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 954,
+          "category": "university",
+          "categoryName": "교육,학문 > 학교 > 중학교",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 26",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 966,
+          "category": "university",
+          "categoryName": "교육,학문 > 학교 > 중학교",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 27",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 1072,
+          "category": "subway",
+          "categoryName": "교통,수송 > 지하철,전철 > 수인분당선",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 28",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 1078,
+          "category": "university",
+          "categoryName": "교육,학문 > 학교 > 고등학교",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 29",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 1132,
+          "category": "subway",
+          "categoryName": "교통,수송 > 지하철,전철 > GTX-A",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 30",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 1154,
+          "category": "landmark",
+          "categoryName": "문화,예술 > 문화시설 > 전시관",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 31",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 1177,
+          "category": "shopping",
+          "categoryName": "가정,생활 > 슈퍼마켓 > 대형슈퍼 > 이마트에브리데이",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 32",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 1201,
+          "category": "university",
+          "categoryName": "교육,학문 > 학교 > 초등학교",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 33",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 1215,
+          "category": "landmark",
+          "categoryName": "문화,예술 > 문화시설 > 미술관",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 34",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 1304,
+          "category": "landmark",
+          "categoryName": "여행 > 관광,명소 > 관광농원",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 35",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 1325,
+          "category": "university",
+          "categoryName": "교육,학문 > 학교 > 초등학교",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 36",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 1370,
+          "category": "landmark",
+          "categoryName": "가정,생활 > 식품판매 > 수산물판매",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 37",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 1371,
+          "category": "landmark",
+          "categoryName": "문화,예술 > 문화시설 > 전시관",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 38",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 1376,
+          "category": "public",
+          "categoryName": "사회,공공기관 > 행정기관 > 경찰서 > 지구대",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 39",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 1384,
+          "category": "public",
+          "categoryName": "사회,공공기관 > 지방행정기관 > 행정복지센터 > 동행정복지센터",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 40",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 1398,
+          "category": "public",
+          "categoryName": "사회,공공기관 > 행정기관 > 소방서 > 119안전센터",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 41",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 1436,
+          "category": "shopping",
+          "categoryName": "가정,생활 > 슈퍼마켓 > 대형슈퍼 > GS더프레시",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 42",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 1441,
+          "category": "landmark",
+          "categoryName": "음식점 > 간식 > 제과,베이커리 > 와플대학",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 43",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 1457,
+          "category": "public",
+          "categoryName": "사회,공공기관 > 지방행정기관 > 행정복지센터 > 동행정복지센터",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 44",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 1477,
+          "category": "landmark",
+          "categoryName": "여행 > 관광,명소 > 산",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 45",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 1522,
+          "category": "landmark",
+          "categoryName": "여행 > 관광,명소 > 테마거리 > 카페거리",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 46",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 1551,
+          "category": "shopping",
+          "categoryName": "가정,생활 > 슈퍼마켓 > 대형슈퍼 > 하나로마트",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 47",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 1562,
+          "category": "landmark",
+          "categoryName": "교통,수송 > 교통시설 > 주차장",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 48",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 1571,
+          "category": "landmark",
+          "categoryName": "교육,학문 > 학교부속시설",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 49",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 1579,
+          "category": "public",
+          "categoryName": "사회,공공기관 > 행정기관 > 경찰서 > 파출소",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 50",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 1590,
+          "category": "landmark",
+          "categoryName": "교육,학문 > 학교 > 대학교",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 51",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 1590,
+          "category": "landmark",
+          "categoryName": "교육,학문 > 학교 > 대학원",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 52",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 1593,
+          "category": "landmark",
+          "categoryName": "교통,수송 > 교통시설 > 카셰어링 > 투루카",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 53",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 1603,
+          "category": "landmark",
+          "categoryName": "교육,학문 > 학습시설 > 도서관",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 54",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 1627,
+          "category": "landmark",
+          "categoryName": "교육,학문 > 학교부속시설",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 55",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 1648,
+          "category": "landmark",
+          "categoryName": "교육,학문 > 학교부속시설",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 56",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 1658,
+          "category": "landmark",
+          "categoryName": "교육,학문 > 학교 > 대학원",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 57",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 1684,
+          "category": "landmark",
+          "categoryName": "교통,수송 > 도로시설 > IC",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 58",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 1706,
+          "category": "landmark",
+          "categoryName": "여행 > 관광,명소 > 도보여행",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 59",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 1734,
+          "category": "shopping",
+          "categoryName": "가정,생활 > 슈퍼마켓 > 대형슈퍼 > 롯데슈퍼프레시",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 60",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 1792,
+          "category": "landmark",
+          "categoryName": "여행 > 관광,명소 > 계곡",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        }
+      ],
+      "apartmentHouseholds": 6979,
+      "apartmentComplexCount": 12,
+      "apartmentTopComplexes": [
+        {
+          "name": "배후 단지 1",
+          "households": 1701,
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로",
+          "lat": 0,
+          "lng": 0
+        },
+        {
+          "name": "배후 단지 2",
+          "households": 1466,
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로",
+          "lat": 0,
+          "lng": 0
+        },
+        {
+          "name": "배후 단지 3",
+          "households": 884,
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로",
+          "lat": 0,
+          "lng": 0
+        },
+        {
+          "name": "배후 단지 4",
+          "households": 714,
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로",
+          "lat": 0,
+          "lng": 0
+        },
+        {
+          "name": "배후 단지 5",
+          "households": 706,
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로",
+          "lat": 0,
+          "lng": 0
+        },
+        {
+          "name": "배후 단지 6",
+          "households": 430,
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로",
+          "lat": 0,
+          "lng": 0
+        },
+        {
+          "name": "배후 단지 7",
+          "households": 382,
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로",
+          "lat": 0,
+          "lng": 0
+        },
+        {
+          "name": "배후 단지 8",
+          "households": 238,
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로",
+          "lat": 0,
+          "lng": 0
+        },
+        {
+          "name": "배후 단지 9",
+          "households": 230,
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로",
+          "lat": 0,
+          "lng": 0
+        },
+        {
+          "name": "배후 단지 10",
+          "households": 144,
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로",
+          "lat": 0,
+          "lng": 0
+        }
+      ]
+    },
+    "landPriceHistory": {
+      "history": [
+        {
+          "year": "2017",
+          "pricePerSqm": 2480000
+        },
+        {
+          "year": "2018",
+          "pricePerSqm": 2500000
+        },
+        {
+          "year": "2019",
+          "pricePerSqm": 2560000
+        },
+        {
+          "year": "2020",
+          "pricePerSqm": 2580000
+        },
+        {
+          "year": "2021",
+          "pricePerSqm": 2710000
+        },
+        {
+          "year": "2022",
+          "pricePerSqm": 2850000
+        },
+        {
+          "year": "2023",
+          "pricePerSqm": 2642000
+        },
+        {
+          "year": "2024",
+          "pricePerSqm": 2684000
+        },
+        {
+          "year": "2025",
+          "pricePerSqm": 2719000
+        },
+        {
+          "year": "2026",
+          "pricePerSqm": 2790000
+        }
+      ],
+      "cagrPct": 1.3,
+      "totalGrowthPct": 12.5,
+      "latestPricePerSqm": 2790000,
+      "oldestPricePerSqm": 2480000
+    },
+    "landUseRegulations": {
+      "pnu": null,
+      "jibunAddress": "경기도 샘플구 샘플구 샘플동 ",
+      "lastUpdtDt": "2026-10-06",
+      "nationalLaw": "도시지역, 제3종일반주거지역, 지구단위계획구역, 중로2류(폭 15m~20m)(접합), 소로2류(폭 8m~10m)(접합)",
+      "otherLaws": "가축사육제한구역<가축분뇨의 관리 및 이용에 관한 법률>, 택지개발지구<건축법>, 비행안전제3구역(전술)<군사기지 및 군사시설 보호법>, 성장관리권역<수도권정비계획법>, 상대보호구역<교육환경 보호에 관한 법률>, 토지거래계약에관한허가구역<부동산 거래신고 등에 관한 법률>",
+      "article9_4": null,
+      "nationalItems": [
+        {
+          "code": "UQA001",
+          "name": "도시지역",
+          "conflict": "포함",
+          "formatted": "도시지역"
+        },
+        {
+          "code": "UQA123",
+          "name": "제3종일반주거지역",
+          "conflict": "포함",
+          "formatted": "제3종일반주거지역"
+        },
+        {
+          "code": "UQQ300",
+          "name": "지구단위계획구역",
+          "conflict": "포함",
+          "formatted": "지구단위계획구역"
+        },
+        {
+          "code": "UQS118",
+          "name": "중로2류(폭 15m~20m)",
+          "conflict": "접합",
+          "formatted": "중로2류(폭 15m~20m)(접합)"
+        },
+        {
+          "code": "UQS121",
+          "name": "소로2류(폭 8m~10m)",
+          "conflict": "접합",
+          "formatted": "소로2류(폭 8m~10m)(접합)"
+        }
+      ],
+      "otherItems": [
+        {
+          "code": "UMZ100",
+          "name": "가축사육제한구역",
+          "conflict": "포함",
+          "law": "가축분뇨의 관리 및 이용에 관한 법률",
+          "formatted": "가축사육제한구역<가축분뇨의 관리 및 이용에 관한 법률>"
+        },
+        {
+          "code": "UDP100",
+          "name": "택지개발지구",
+          "conflict": "포함",
+          "law": "건축법",
+          "formatted": "택지개발지구<건축법>"
+        },
+        {
+          "code": "UNE413",
+          "name": "비행안전제3구역(전술)",
+          "conflict": "포함",
+          "law": "군사기지 및 군사시설 보호법",
+          "formatted": "비행안전제3구역(전술)<군사기지 및 군사시설 보호법>"
+        },
+        {
+          "code": "UBA200",
+          "name": "성장관리권역",
+          "conflict": "포함",
+          "law": "수도권정비계획법",
+          "formatted": "성장관리권역<수도권정비계획법>"
+        },
+        {
+          "code": "UOA120",
+          "name": "상대보호구역",
+          "conflict": "포함",
+          "law": "교육환경 보호에 관한 법률",
+          "formatted": "상대보호구역<교육환경 보호에 관한 법률>"
+        },
+        {
+          "code": "UQQ600",
+          "name": "토지거래계약에관한허가구역",
+          "conflict": "포함",
+          "law": "부동산 거래신고 등에 관한 법률",
+          "formatted": "토지거래계약에관한허가구역<부동산 거래신고 등에 관한 법률>"
+        }
+      ],
+      "source": "vworld_api"
+    },
+    "landUsePlan": {
+      "zoningDistrict": "제3종일반주거지역",
+      "zoningOverlap": [],
+      "buildingCoverageMax": 50,
+      "floorAreaRatioMax": 250,
+      "limitsSource": "inferred_zoning",
+      "landArea": 440,
+      "landShape": "가로장방",
+      "terrain": "평지",
+      "roadAccess": "중로각지",
+      "landUseSituation": "상업용",
+      "ldCodeNm": "경기도 샘플구 샘플구 샘플동",
+      "mnnmSlno": "일대",
+      "jibunAddress": "경기도 샘플구 샘플구 샘플동 ",
+      "stdrYear": "2026",
+      "stdrMt": "01",
+      "pblntfPclnd": 2790000,
+      "lndcgrCodeNm": "대",
+      "_source": "vworld"
+    },
+    "apartmentHouseholds": {
+      "totalHouseholds": 6979,
+      "complexCount": 12,
+      "topComplexes": [
+        {
+          "name": "샘플명칭",
+          "households": 1701
+        },
+        {
+          "name": "샘플명칭",
+          "households": 1466
+        },
+        {
+          "name": "샘플명칭",
+          "households": 884
+        },
+        {
+          "name": "샘플명칭",
+          "households": 714
+        },
+        {
+          "name": "예시로",
+          "households": 706
+        },
+        {
+          "name": "샘플명칭",
+          "households": 430
+        },
+        {
+          "name": "샘플명칭",
+          "households": 382
+        },
+        {
+          "name": "샘플명칭",
+          "households": 238
+        },
+        {
+          "name": "샘플명칭",
+          "households": 230
+        },
+        {
+          "name": "샘플명칭",
+          "households": 144
+        }
+      ]
+    }
+  },
+  "urlTier": "basic"
+}

@@ -205,23 +205,12 @@ declare global {
   var __CRE_QA_WORKBENCH_SESSIONS__: Map<string, StoredQaSessionSnapshot> | undefined;
   // eslint-disable-next-line no-var
   var __CRE_QA_WORKBENCH_PINS__: QaFeedbackPin[] | undefined;
-  // eslint-disable-next-line no-var
-  var __CRE_QA_EVOLUTION_EVENTS__: QaFlywheelActivityEvent[] | undefined;
 }
 
-function getMemoryEvolutionEvents(): QaFlywheelActivityEvent[] {
-  if (!globalThis.__CRE_QA_EVOLUTION_EVENTS__) {
-    globalThis.__CRE_QA_EVOLUTION_EVENTS__ = [];
-  }
-  return globalThis.__CRE_QA_EVOLUTION_EVENTS__;
-}
-
-function pushMemoryEvolutionEvent(ev: QaFlywheelActivityEvent): void {
-  const store = getMemoryEvolutionEvents();
-  const next = [...store, ev];
-  globalThis.__CRE_QA_EVOLUTION_EVENTS__ =
-    next.length > 300 ? next.slice(next.length - 300) : next;
-}
+import {
+  getMemoryEvolutionEvents,
+  pushMemoryEvolutionEvent,
+} from "@/lib/qa/evolution-event-store";
 
 function getMemorySessionStore(): Map<string, StoredQaSessionSnapshot> {
   if (!globalThis.__CRE_QA_WORKBENCH_SESSIONS__) {
@@ -973,6 +962,7 @@ export async function GET(req: NextRequest) {
             "qa_byod_anonymized_diff",
             "qa_hitl_arbiter_decision",
             "qa_tier2_governance_audit",
+            "qa_council_verdict",
           ])
           .order("created_at", { ascending: true })
           .limit(400);

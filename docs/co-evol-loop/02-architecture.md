@@ -59,7 +59,8 @@ flowchart TB
 | **실브라우저 동적 러너** | `scripts/qa/run-broker-ux-ppgt.ts` | 무오염 샌드박스(`e2e-playwright@credeal.test`, 변경 요청 인터셉트), `im_share_links` 실공유 토큰 시드 해석, `1x1 <canvas>` 기반 CSS Color 4(`oklch`/`oklab`) 명도비 실측, 스크롤 후 헤더↔스텝바 충돌 검사, `broker-ux-ppgt-report.{json,md}` 산출 |
 | **Single-SSOT 산출물 계층** | `src/lib/im-lite/resolve-im-pptx-input.ts`<br>`src/domain/building/mobile-im/pdf/basic-im-vector-html.ts`<br>`src/lib/pdf/chromium-pdf-renderer.ts` | PPTX와 PDF의 입력·시퀀스·에디션 팔레트·R-ONE 차트·지적도를 `PreparedSlideDeck` 단일 모델로 일원화하고, 로컬 `NotoSansKR` WOFF 임베딩 + `@sparticuz/chromium`(`headless: 'shell'`)으로 100% 선택 가능한 16:9 벡터 PDF 생성 |
 | **플라이휠 집계** | `src/lib/qa/redpen-flywheel-analyzer.ts` | `qa_pin_created`(빨간펜 원문→교정문 2회 이상 반복) 및 `qa_byod_anonymized_diff`(필드별 수동 재수정률 $\ge 40\%$) 집계 |
-| **공진화 합성 엔진** | `src/lib/qa/self-evolving-loop.ts` | Zero-Content 살균기, **실운영 마찰 어댑터(`OperationalFrictionSummary`: `im_upserted` 30분 슬라이딩 폭주 & `ERR-*` 집계)**, 소표본 비모수 일치도, 봉인 홀드아웃 감시, 3분류 게이트, Tier 1 상한 캡핑, 실행 브리프 렌더링 |
+| **3대 프론티어 위원회 (Layer 0.5)** | `src/lib/qa/frontier-council/*`<br>`credeal/ssot/frontier-council-weights.json`<br>`scripts/qa/frontier-council-{pack,ingest,calibrate}.ts` | Zero-API 3사 웹앱 교차 비평 파서, 강화된 3중 접지(`CC-02`), 블라인드 대조군(`CC-03`), 외부 반출 게이트(`CC-05`), Hybrid 교차확증·권위 상한 어댑터(`council-adapter.ts`), Stage 3 메타 보정·`$0` 면역 스텁 |
+| **공진화 합성 엔진** | `src/lib/qa/self-evolving-loop.ts` | Zero-Content 살균기, **실운영 마찰 어댑터(`OperationalFrictionSummary`: `im_upserted` 30분 슬라이딩 폭주 & `ERR-*` 집계)**, 8번째 위원회 어댑터 결합, 소표본 비모수 일치도, 봉인 홀드아웃 감시, 3분류 게이트, Tier 1 상한 캡핑, 실행 브리프 렌더링 |
 | **CLI 오케스트레이터** | `scripts/qa/run-self-evolving-loop.ts` | 최신 `broker-ux-ppgt-report.json`(`armBRuns`) 자동 결합 + Supabase 최근 500건 이벤트 역순 조회(시간순 정렬) 후 `artifacts/qa/self-evolving/` 산출 |
 | **API & 웹 보드 UI** | `src/app/api/public/qa-workbench/route.ts`<br>`src/app/testguide/_components/SelfEvolvingHitlPanel.tsx` | 동의·Opt-out 배너, 6축 보정 스트립, Tier 1 1탭 승인 카드, Tier 2 마스터 전용 감사 기록(`qa_tier2_governance_audit`), 브리프 클립보드 복사 |
 
@@ -87,6 +88,12 @@ flowchart TB
 | **중개인 키 (`QA_BROKER_ACCESS_KEY`)** | 조회 허용 (`canDecideHitl: false`) | **허용 (`200`)** | **`403 FORBIDDEN_ARBITER_ROLE`** | **`403 FORBIDDEN_ARBITER_ROLE`** |
 | **기획·검수자 키 (`QA_TESTER_ACCESS_KEY`)** | 조회 허용 (`canDecideHitl: true`, `canDecideTier2: false`) | **허용 (`200`)** | **허용 (`200`)** | **`403 FORBIDDEN_TIER2_MASTER_ONLY`** |
 | **총괄 마스터 키 (`QA_ACCESS_KEY`)** | 전체 허용 (`canDecideHitl: true`, `canDecideTier2: true`) | **허용 (`200`)** | **허용 (`200`)** | **허용 (`200` + `rationaleNote` 필수 + SHA-256 감사 기록)** |
+
+### 4-B. `/api/public/qa-council` 권한 경계
+- **비인증**: `404 Not Found` (`noindex`)
+- **`broker` 키**: `GET ?mode=status` 조회만 허용 (`prompts` / `loop_preview` / `calibration_preview` / `commit_verdict` 모두 `403 FORBIDDEN_COUNCIL_ROLE`)
+- **`tester` 키**: 프롬프트 조회 및 서버 재합의 미리보기(`loop_preview`, `calibration_preview`) 허용, 확정 커밋은 `403 FORBIDDEN_COUNCIL_MASTER_ONLY`
+- **`master` 키**: `POST mode=commit_verdict` 허용 (`rationaleNote >= 4자` 필수, 서버 측 재합의 강제)
 
 ---
 

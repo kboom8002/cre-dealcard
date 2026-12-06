@@ -36,6 +36,7 @@
 | **03** | [03-workflow.md](./03-workflow.md) | **종단 간 워크플로우 (Workflow)**<br>`[0] 다중 신호 수집 → [0.5] 실브라우저 PPGT → [1] 비모수·홀드아웃 감시 → [1.5] 3분류 게이트 → [2~5] 5단 스킬 체인` 전 과정과 서킷브레이커 복구 루프 | 기획자 · 검수 진행자 · AI 에이전트 |
 | **04** | [04-functional-spec.md](./04-functional-spec.md) | **기능·수식·API 명세 (Functional Spec)**<br>`P-Score` 공식, 파레토 `goldenHoldTolerance`, `OperationalFrictionSummary` 스키마, `35 + 6 = 41` 결정론 규칙 및 면역 테스트 대조표 | 개발자 · QA 엔지니어 · AI 에이전트 |
 | **05** | [05-user-guide.md](./05-user-guide.md) | **역할별 사용자 가이드 (User Guide)**<br>중개사 참가자·기획자(`tester`)·총괄 마스터(`master`)·개발자별 화면 조작법, `ppgt:ux → loop:evolve` 실행 순서, 트러블슈팅 FAQ | 현업 운영진 · 베타 진행자 · 개발자 |
+| **06** | [06-frontier-llm-council.md](./06-frontier-llm-council.md) | **3대 프론티어 웹앱 공진화 가이드 (`v2.3`)**<br>Claude · ChatGPT · Gemini 교차 비평 합의(`CC-01~07`), 가상 픽스처 반출 게이트, `/qa-council` 보드, Stage 3 메타 보정 및 `$0` 면역 스텁 | 마스터 · 기획자 · QA 아키텍트 |
 
 ---
 

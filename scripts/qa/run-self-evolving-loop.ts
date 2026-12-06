@@ -23,11 +23,16 @@ import {
 } from '../../src/lib/qa/self-evolving-loop';
 import type { QaFlywheelActivityEvent } from '../../src/lib/qa/redpen-flywheel-analyzer';
 import type { BrokerUxScoreResult } from '../../src/lib/qa/broker-ux-ppgt-loop';
+import type {
+  CompactCouncilVerdict,
+  FrontierCouncilReport,
+} from '../../src/lib/qa/frontier-council';
 
 interface LoopCliArgs {
   dryRun: boolean;
   cohort: string;
   fixturePath: string | null;
+  councilSnapshotPath: string | null;
   outDir: string;
 }
 
@@ -35,6 +40,7 @@ function parseArgs(argv: string[]): LoopCliArgs {
   let dryRun = false;
   let cohort = 'beta-1';
   let fixturePath: string | null = null;
+  let councilSnapshotPath: string | null = null;
   let outDir = 'artifacts/qa/self-evolving';
 
   for (let i = 0; i < argv.length; i += 1) {
@@ -51,6 +57,11 @@ function parseArgs(argv: string[]): LoopCliArgs {
       i += 1;
     } else if (arg.startsWith('--fixture=')) {
       fixturePath = arg.slice('--fixture='.length).trim();
+    } else if (arg === '--council-snapshot' && argv[i + 1]) {
+      councilSnapshotPath = argv[i + 1].trim();
+      i += 1;
+    } else if (arg.startsWith('--council-snapshot=')) {
+      councilSnapshotPath = arg.slice('--council-snapshot='.length).trim();
     } else if (arg === '--out' && argv[i + 1]) {
       outDir = argv[i + 1].trim();
       i += 1;
@@ -59,7 +70,7 @@ function parseArgs(argv: string[]): LoopCliArgs {
     }
   }
 
-  return { dryRun, cohort, fixturePath, outDir };
+  return { dryRun, cohort, fixturePath, councilSnapshotPath, outDir };
 }
 
 function loadOptionalCachedPpgtRuns(cwd: string): BrokerUxScoreResult[] | undefined {
@@ -140,6 +151,7 @@ async function loadEvents(args: LoopCliArgs, cwd: string): Promise<{
       'client_error_reported',
       'system_error',
       'im_upserted',
+      'qa_council_verdict',
     ])
     .order('created_at', { ascending: false })
     .limit(500);
@@ -166,6 +178,40 @@ async function main(): Promise<void> {
   const cwd = process.cwd();
   const args = parseArgs(process.argv.slice(2));
   const { events, dataSource } = await loadEvents(args, cwd);
+  if (args.councilSnapshotPath) {
+    const snapAbs = path.resolve(cwd, args.councilSnapshotPath);
+    const snapRaw = JSON.parse(fs.readFileSync(snapAbs, 'utf8')) as
+      | FrontierCouncilReport
+      | CompactCouncilVerdict;
+    const verdict: CompactCouncilVerdict =
+      snapRaw.schemaVersion === 'cre-council-verdict/1.0'
+        ? snapRaw
+        : {
+            schemaVersion: 'cre-council-verdict/1.0',
+            verdictId: `snap-${snapRaw.packId || 'local'}`,
+            cohort: args.cohort,
+            committedAt: snapRaw.generatedAtIso,
+            committedByRole: 'master',
+            rationaleNote: 'CLI --council-snapshot synthetic injection',
+            packId: snapRaw.packId,
+            policySha256: snapRaw.policySha256,
+            weightsSha256: snapRaw.weightsSha256,
+            builderExcluded: snapRaw.builderExcluded,
+            eligibleCriticsCount: snapRaw.eligibleCriticsCount,
+            requiredQuorum: snapRaw.requiredQuorum,
+            disqualifiedProviders: snapRaw.totals.disqualifiedProviders,
+            rejectedUnanchored: snapRaw.totals.rejectedUnanchored,
+            rejectedNumeric: snapRaw.totals.rejectedNumeric,
+            minorityCount: snapRaw.totals.minorityCount,
+            consensusClusters: snapRaw.consensusClusters,
+          };
+    events.push({
+      id: verdict.verdictId,
+      event_type: 'qa_council_verdict',
+      created_at: verdict.committedAt,
+      metadata: verdict as unknown as Record<string, unknown>,
+    });
+  }
   const cachedPpgtRuns = loadOptionalCachedPpgtRuns(cwd);
 
   const report = synthesizeSelfEvolvingLoopReport({

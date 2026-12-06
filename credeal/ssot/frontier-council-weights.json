@@ -1,0 +1,66 @@
+{
+  "schemaVersion": "cre-council-weights/v1",
+  "version": "1.0.0",
+  "ownerRole": "master",
+  "mutationTier": "TIER_2_MASTER_ONLY",
+  "bounds": {
+    "minWeight": 0.5,
+    "maxWeight": 1.5,
+    "emaAlpha": 0.2,
+    "minMatchedObservations": 5,
+    "globalMinMatchedTruth": 20
+  },
+  "priorWeights": {
+    "claude": {
+      "U1_first10s_clarity": 1,
+      "U2_visual_ergonomics": 1,
+      "U3_flow_resilience": 1,
+      "C1_provenance_honesty": 1,
+      "C2_artifact_shareability": 1,
+      "C3_safe_domain_fit": 1
+    },
+    "chatgpt": {
+      "U1_first10s_clarity": 1,
+      "U2_visual_ergonomics": 1,
+      "U3_flow_resilience": 1,
+      "C1_provenance_honesty": 1,
+      "C2_artifact_shareability": 1,
+      "C3_safe_domain_fit": 1
+    },
+    "gemini": {
+      "U1_first10s_clarity": 1,
+      "U2_visual_ergonomics": 1,
+      "U3_flow_resilience": 1,
+      "C1_provenance_honesty": 1,
+      "C2_artifact_shareability": 1,
+      "C3_safe_domain_fit": 1
+    }
+  },
+  "activeWeights": {
+    "claude": {
+      "U1_first10s_clarity": 1,
+      "U2_visual_ergonomics": 1,
+      "U3_flow_resilience": 1,
+      "C1_provenance_honesty": 1,
+      "C2_artifact_shareability": 1,
+      "C3_safe_domain_fit": 1
+    },
+    "chatgpt": {
+      "U1_first10s_clarity": 1,
+      "U2_visual_ergonomics": 1,
+      "U3_flow_resilience": 1,
+      "C1_provenance_honesty": 1,
+      "C2_artifact_shareability": 1,
+      "C3_safe_domain_fit": 1
+    },
+    "gemini": {
+      "U1_first10s_clarity": 1,
+      "U2_visual_ergonomics": 1,
+      "U3_flow_resilience": 1,
+      "C1_provenance_honesty": 1,
+      "C2_artifact_shareability": 1,
+      "C3_safe_domain_fit": 1
+    }
+  },
+  "calibrationLog": []
+}

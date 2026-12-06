@@ -1,0 +1,32 @@
+/**
+ * @file src/lib/qa/telemetry-scrubber.ts
+ * @description Pure deterministic PII & Blind-Location Scrubber shared across Co-Evolution Loop and Frontier Council.
+ *   Zero Node/React/Next imports — universal browser + server + CLI safe.
+ */
+
+export const EMAIL_SCRUB_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
+export const KR_PHONE_SCRUB_RE =
+  /(?:\+?82[-\s]?|0)1[0-9][-\s]?\d{3,4}[-\s]?\d{4}|\b0[2-6][0-9]?-\d{3,4}-\d{4}\b|\b\d{3}-\d{3,4}-\d{4}\b/g;
+export const SHARE_TOKEN_SCRUB_RE = /(?:slk\.|Bearer\s+)[A-Za-z0-9._-]+/gi;
+export const RAW_UUID_SCRUB_RE =
+  /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+export const UNMASKED_LOT_SCRUB_RE =
+  /(\S+(?:동|가|리)\s+)\d+(?:-\d+)?(?:\s*번지)?(?![\d.,]|\s*(?:층|호|단계|억|만|원|%|년|월|일|건|실|대|평|㎡|분|초|배|점|세|인|회|개))/g;
+export const UNMASKED_JIBUN_DASH_RE = /\b\d{1,4}-\d{1,4}\b(?!\s*(?:층|F|f|단계|문항))/g;
+export const UNMASKED_ROAD_BLDG_RE =
+  /(\S+(?:대로|로|길)\s+)\d+(?:-\d+)?(?![\d.,]|\s*(?:길|번길|일대|인근|권역|단계|억|만|원|%|년|월|일|주|시간|분|초|건|실|대|평|㎡|배|점|회|개|명|번|자|줄|장|호선))/g;
+
+export function scrubTelemetryString(raw: unknown, maxLen = 240): string {
+  if (typeof raw !== 'string') return '';
+  return raw
+    .replace(SHARE_TOKEN_SCRUB_RE, '[TOKEN]')
+    .replace(EMAIL_SCRUB_RE, '[EMAIL]')
+    .replace(KR_PHONE_SCRUB_RE, '[PHONE]')
+    .replace(RAW_UUID_SCRUB_RE, '[UUID]')
+    .replace(UNMASKED_LOT_SCRUB_RE, '$1[지번비공개]')
+    .replace(UNMASKED_ROAD_BLDG_RE, '$1[건물번호비공개]')
+    .replace(UNMASKED_JIBUN_DASH_RE, '[번지비공개]')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+}

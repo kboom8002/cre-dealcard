@@ -148,7 +148,7 @@ export async function loadBrokerStyleProfile(
     const q = (supabase as any)
       .from('magazine_settings')
       .select('style_profile')
-      .eq('broker_id', brokerUserId)
+      .eq('broker_user_id', brokerUserId)
       .maybeSingle();
     const res = await q;
     const raw = res?.data?.style_profile;
@@ -208,11 +208,11 @@ export async function refreshBrokerStyleProfileNonBlocking(
       .from('magazine_settings')
       .upsert(
         {
-          broker_id: brokerUserId,
+          broker_user_id: brokerUserId,
           style_profile: profile,
           updated_at: new Date().toISOString(),
         },
-        { onConflict: 'broker_id' },
+        { onConflict: 'broker_user_id' },
       );
 
     return profile;

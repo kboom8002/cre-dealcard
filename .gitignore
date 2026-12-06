@@ -103,3 +103,6 @@ dump.log
 # GitHub Actions workflow (requires workflow PAT scope)
 /.github/workflows/magazine-gates.yml
 
+
+# Frontier Council local pack & inbox
+/.data/qa-council/

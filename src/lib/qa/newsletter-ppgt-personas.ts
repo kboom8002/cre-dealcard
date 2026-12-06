@@ -1623,62 +1623,63 @@ export interface CopyControlPairAuditResult {
 /**
  * 카피 상용화 양·음성 대조군 쌍(`PC-NL-COPY-01..03` vs `NC-NL-HOLLOW/JARGON/TAUTOLOGY/DISJOINT_DEAL`) 결정론 검증기.
  */
-export function verifyNewsletterCopyControlPairs(): CopyControlPairAuditResult {
-  const baseGoldIssues = [
-    {
-      id: 'ext-pc-1',
-      channel: 'real_estate',
-      title: '강남·서초 역세권 근생 빌딩 실수요 거래 회복세',
-      brief:
-        '강남권 소형 빌딩 실거래가 전월 대비 완만한 회복 흐름을 보입니다. 사옥 겸용 매수자는 우량 임차인의 잔여 계약 기간과 임대료 수준을 함께 점검하시면 유리합니다.',
-      source: '한국경제',
-    },
-    {
-      id: 'ext-pc-2',
-      channel: 'economy_finance',
-      title: '한국은행 기준금리 동결 속 담보대출 금리 편차 확대',
-      brief:
-        '시중은행 빌딩 담보대출 금리가 차주 조건에 따라 4% 초반대까지 분화되고 있습니다. 매수 전 담보인정비율(LTV) 한도와 은행별 이자 조건을 비교해 현금흐름 여유를 확보해야 합니다.',
-      source: '매일경제',
-    },
-    {
-      id: 'ext-pc-3',
-      channel: 'commercial_trend',
-      title: '성수·한남 메디컬 및 리테일 1층 임차 수요 견조',
-      brief:
-        '피부과·약국 등 병의원 업종의 핵심 상권 임차 문의가 꾸준히 이어집니다. 승강기 유무와 1층 전면 노출도를 갖추면 공실 위험을 낮추고 안정적 월세를 유지하기 좋습니다.',
-      source: '서울경제',
-    },
-    {
-      id: 'ext-pc-4',
-      channel: 'tax_wealth',
-      title: '꼬마빌딩 증여·상속 시 감정평가 기준 사전 점검 필수',
-      brief:
-        '국세청 감정평가 대상 기준에 따라 보유 빌딩의 승계 세금 부담이 크게 달라집니다. 계약 전 법인·개인 명의 유불리와 과거 대수선 영수증 증빙을 미리 챙기시는 것이 안전합니다.',
-      source: '조선비즈',
-    },
-    {
-      id: 'ext-pc-5',
-      channel: 'culture_lifestyle',
-      title: '노후 근생 외관 리모델링으로 우량 세입자 유치 확산',
-      brief:
-        '준공 25년 이상 건물도 출입구 동선과 외벽을 정돈하면 디자인·오피스 임차인이 먼저 찾습니다. 과도한 신축비 대신 시설 보수비(CapEx) 대비 임대료 상승 폭을 따져보시기 바랍니다.',
-      source: '헤럴드경제',
-    },
-  ];
+const BASE_SYNTHETIC_GOLD_ISSUES = [
+  {
+    id: 'ext-pc-1',
+    channel: 'real_estate',
+    title: '강남·서초 역세권 근생 빌딩 실수요 거래 회복세',
+    brief:
+      '강남권 소형 빌딩 실거래가 전월 대비 완만한 회복 흐름을 보입니다. 사옥 겸용 매수자는 우량 임차인의 잔여 계약 기간과 임대료 수준을 함께 점검하시면 유리합니다.',
+    source: '한국경제',
+  },
+  {
+    id: 'ext-pc-2',
+    channel: 'economy_finance',
+    title: '한국은행 기준금리 동결 속 담보대출 금리 편차 확대',
+    brief:
+      '시중은행 빌딩 담보대출 금리가 차주 조건에 따라 4% 초반대까지 분화되고 있습니다. 매수 전 담보인정비율(LTV) 한도와 은행별 이자 조건을 비교해 현금흐름 여유를 확보해야 합니다.',
+    source: '매일경제',
+  },
+  {
+    id: 'ext-pc-3',
+    channel: 'commercial_trend',
+    title: '성수·한남 메디컬 및 리테일 1층 임차 수요 견조',
+    brief:
+      '피부과·약국 등 병의원 업종의 핵심 상권 임차 문의가 꾸준히 이어집니다. 승강기 유무와 1층 전면 노출도를 갖추면 공실 위험을 낮추고 안정적 월세를 유지하기 좋습니다.',
+    source: '서울경제',
+  },
+  {
+    id: 'ext-pc-4',
+    channel: 'tax_wealth',
+    title: '꼬마빌딩 증여·상속 시 감정평가 기준 사전 점검 필수',
+    brief:
+      '국세청 감정평가 대상 기준에 따라 보유 빌딩의 승계 세금 부담이 크게 달라집니다. 계약 전 법인·개인 명의 유불리와 과거 대수선 영수증 증빙을 미리 챙기시는 것이 안전합니다.',
+    source: '조선비즈',
+  },
+  {
+    id: 'ext-pc-5',
+    channel: 'culture_lifestyle',
+    title: '노후 근생 외관 리모델링으로 우량 세입자 유치 확산',
+    brief:
+      '준공 25년 이상 건물도 출입구 동선과 외벽을 정돈하면 디자인·오피스 임차인이 먼저 찾습니다. 과도한 신축비 대신 시설 보수비(CapEx) 대비 임대료 상승 폭을 따져보시기 바랍니다.',
+    source: '헤럴드경제',
+  },
+];
 
+export const NEWSLETTER_COPY_CONTROL_FIXTURES = (() => {
+  const baseGoldIssues = BASE_SYNTHETIC_GOLD_ISSUES;
   const pcWeeklyStandard = {
     kind: 'weekly',
     format: 'standard',
     headline: '강남·성수 중소형 빌딩 선별 매수세와 대출 조건 점검',
     briefing:
       '• 강남·성수 역세권 근생 빌딩 중심으로 실수요 매수 문의가 회복되고 있습니다.\n• 순영업소득(NOI) 기준 연 임대수익률(Cap Rate) 4.2% 내외 자산이 가격 방어력을 보입니다.\n• 매수 검토 시 담보인정비율(LTV) 한도와 기존 임차인 만기 일정을 우선 확인하시기 바랍니다.',
-    market_temp: '선별 매수',
+    market_temp: '선별 매수' as const,
     unitIssues: baseGoldIssues,
     featured_deals: [
       {
         id: 'deal-pc-1',
-        title: '역삼동 역세권 코너 근생 빌딩',
+        title: '샘플동 역세권 코너 근생 빌딩',
         address: '서울특별시 강남구 역삼동',
         investmentPoint:
           '선별 매수 흐름 속에서 보증금 차감 연 임대수익률 4.6%와 우량 병의원 임차 구성을 함께 확인해 볼 역삼동 근생 빌딩입니다.',
@@ -1708,7 +1709,7 @@ export function verifyNewsletterCopyControlPairs(): CopyControlPairAuditResult {
     headline: '역세권 우량 상가빌딩 실수요 문의와 임대차 점검 포인트',
     briefing:
       '이번 주 현장에서는 지하철역 인근 우량 상가빌딩을 찾는 실수요 문의가 꾸준히 이어지고 있습니다.\n세전 순임대수입이 탄탄하고 대출 한도 비율 여유가 있는 50억대 건물이 먼저 거래되는 흐름입니다.\n보유 건물의 재계약 조건이나 주변 실거래 눈높이를 미리 비교해 두시면 안전합니다.',
-    market_temp: '선별 매수',
+    market_temp: '선별 매수' as const,
     unitIssues: baseGoldIssues.slice(0, 3).map((it) => ({
       ...it,
       title: it.title.replace(/근생/g, '상가(근린생활시설)'),
@@ -1757,7 +1758,7 @@ export function verifyNewsletterCopyControlPairs(): CopyControlPairAuditResult {
 
   const ncDisjointDeal = {
     ...pcWeeklyStandard,
-    market_temp: '관망',
+    market_temp: '관망' as const,
     featured_deals: [
       {
         id: 'deal-nc-raw',
@@ -1767,6 +1768,29 @@ export function verifyNewsletterCopyControlPairs(): CopyControlPairAuditResult {
       },
     ],
   };
+
+  return {
+    baseGoldIssues,
+    pcWeeklyStandard,
+    pcMonthlyStandard,
+    pcSimple60s,
+    ncHollow,
+    ncJargonSimple,
+    ncTautology,
+    ncDisjointDeal,
+  };
+})();
+
+export function verifyNewsletterCopyControlPairs(): CopyControlPairAuditResult {
+  const {
+    pcWeeklyStandard,
+    pcMonthlyStandard,
+    pcSimple60s,
+    ncHollow,
+    ncJargonSimple,
+    ncTautology,
+    ncDisjointDeal,
+  } = NEWSLETTER_COPY_CONTROL_FIXTURES;
 
   const positives: Array<{
     controlId: string;

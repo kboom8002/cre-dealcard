@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { Suspense, useState, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "motion/react";
 import { Search, X, ArrowLeft, Building2, User, TrendingUp, Compass } from "lucide-react";
@@ -29,7 +29,7 @@ function readInitialRecentSearches(): string[] {
   }
 }
 
-export function UnifiedSearchBar({
+function UnifiedSearchBarInner({
   placeholder = "권역, 매물, 또는 전문 중개인 검색...",
   initialValue = "",
   type,
@@ -39,14 +39,21 @@ export function UnifiedSearchBar({
   const searchParams = useSearchParams();
   const haptic = useHaptic();
 
-  const externalQuery = searchParams?.get("q") || initialValue || "";
+  const rawParamQ = searchParams?.get("q");
+  const normalizedParamQ =
+    typeof rawParamQ === "string" ? rawParamQ.trim().slice(0, 80) : "";
+  const externalQuery = normalizedParamQ || initialValue || "";
   const [draftQuery, setDraftQuery] = useState<string | null>(null);
   const query = draftQuery !== null ? draftQuery : externalQuery;
 
   const [isFocused, setIsFocused] = useState(false);
-  const [recentSearches, setRecentSearches] = useState<string[]>(readInitialRecentSearches);
+  const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
   const overlayInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setRecentSearches(readInitialRecentSearches());
+  }, []);
 
   useEffect(() => {
     if (!isFocused) return;
@@ -329,5 +336,39 @@ export function UnifiedSearchBar({
         )}
       </AnimatePresence>
     </div>
+  );
+}
+
+export function UnifiedSearchBar(props: UnifiedSearchBarProps) {
+  const {
+    placeholder = "권역, 매물, 또는 전문 중개인 검색...",
+    initialValue = "",
+    className = "",
+  } = props;
+  return (
+    <Suspense
+      fallback={
+        <div className={`relative w-full ${className}`}>
+          <div className="relative flex items-center w-full min-h-[48px] h-12 md:h-14 bg-white rounded-2xl border border-slate-200 transition-all shadow-sm overflow-hidden">
+            <div className="flex items-center justify-center pl-4 text-slate-600 pointer-events-none">
+              <Search className="w-5 h-5" />
+            </div>
+            <input
+              type="text"
+              defaultValue={initialValue}
+              aria-label="검색어 입력"
+              placeholder={placeholder}
+              className="w-full h-full bg-transparent px-3 text-base text-slate-900 placeholder:text-slate-500 outline-none cursor-pointer"
+              readOnly
+            />
+            <span className="min-h-[44px] h-full inline-flex items-center bg-blue-700 px-5 md:px-7 text-sm font-semibold text-white shrink-0">
+              검색
+            </span>
+          </div>
+        </div>
+      }
+    >
+      <UnifiedSearchBarInner {...props} />
+    </Suspense>
   );
 }

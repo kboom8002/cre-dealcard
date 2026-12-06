@@ -204,7 +204,11 @@ export function formatBasicCoverTitle(params: {
   const invalidBldgNames = new Set(['', '기타', '미분류', '미상', '-', '건물', '빌딩']);
   const buildingLabel = !invalidBldgNames.has(rawBldgName)
     ? rawBldgName
-    : (shortPurpose === '빌딩' ? '상업용 빌딩' : `${shortPurpose} 빌딩`);
+    : shortPurpose === '빌딩'
+      ? '상업용 빌딩'
+      : shortPurpose.endsWith('빌딩')
+        ? shortPurpose
+        : `${shortPurpose} 빌딩`;
 
   const priceStr = formatBasicCoverPrice(params.askingPriceKrw, params.askingPriceManwon);
   const labelAlreadyHasPurpose =

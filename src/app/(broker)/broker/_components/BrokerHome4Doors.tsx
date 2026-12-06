@@ -171,9 +171,11 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:flex sm:flex-wrap sm:items-center gap-2.5 w-full sm:w-auto min-w-0">
-          <FontScaleToggle variant="stepper" />
-          <WorkspaceHelpButton workspace="home" />
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 w-full sm:w-auto min-w-0">
+          <div className="flex flex-wrap items-center justify-between sm:justify-start gap-2">
+            <FontScaleToggle variant="stepper" />
+            <WorkspaceHelpButton workspace="home" />
+          </div>
           <Link
             href={needsStatutorySetup ? "/broker/profile?focus=statutory" : "/broker/profile"}
             data-testid="home-profile-settings-btn"

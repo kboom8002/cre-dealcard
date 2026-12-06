@@ -288,7 +288,10 @@ function monthlyChartsHtml(
         asOf,
         sourceMode,
         readingGuide: pt(c?.readingGuide, 120),
-        includeReportingLagNotice: c?.includeReportingLagNotice === true,
+        includeReportingLagNotice:
+          c?.includeReportingLagNotice !== undefined
+            ? c.includeReportingLagNotice === true
+            : !isRef && /국토|실거래|거래량/.test(`${rawAuth} ${pt(c?.title, 80)}`),
         series: Array.isArray(c?.series) ? c.series.slice(0, 13) : [],
       };
     })
@@ -460,7 +463,7 @@ export function renderMagazineEmail(input: MagazineEmailInput): MagazineEmailRen
     typeof input.edition.issueSerialNumber === 'number' &&
     Number.isFinite(input.edition.issueSerialNumber) &&
     input.edition.issueSerialNumber > 0
-      ? `자문 제${Math.floor(input.edition.issueSerialNumber)}호`
+      ? `[자문 제${Math.floor(input.edition.issueSerialNumber)}호]`
       : '';
   const coreSubject = title || cadenceSubtitle;
   const tailMeta = [serialSuffix, broker].filter(Boolean).join(' · ');

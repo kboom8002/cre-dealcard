@@ -142,7 +142,10 @@ describe('Newsletter Phase 0 ~ Phase 1 Commercialization Invariants', () => {
       process.env.NEXT_PUBLIC_APP_URL = 'https://credeal.net';
       process.env.SOLAPI_DOI_TEMPLATE_ID = 'TPL_MAGAZINE_OPTIN_CONFIRM';
 
-      let capturedKakaoArgs: Record<string, unknown> | null = null;
+      type KakaoDoiArg = Parameters<
+        NonNullable<NonNullable<Parameters<typeof sendOptInConfirmation>[1]>['sendKakaoDoi']>
+      >[0];
+      let capturedKakaoArgs = null as KakaoDoiArg | null;
       const doiRes = await sendOptInConfirmation(
         {
           channel: 'kakao',
@@ -151,13 +154,13 @@ describe('Newsletter Phase 0 ~ Phase 1 Commercialization Invariants', () => {
           brokerSlug: 'gangnam-prime',
           brokerName: '강남프라임중개법인',
           token: 'tok_doi_12345',
-        } as Parameters<typeof sendOptInConfirmation>[0],
+        },
         {
-          sendKakaoDoi: async (args: Record<string, unknown>) => {
+          sendKakaoDoi: async (args) => {
             capturedKakaoArgs = args;
             return { ok: true };
           },
-        } as Parameters<typeof sendOptInConfirmation>[1],
+        },
       );
 
       expect(doiRes.sent).toBe(true);
@@ -259,6 +262,11 @@ describe('Newsletter Phase 0 ~ Phase 1 Commercialization Invariants', () => {
       expect(json1.ok).toBe(true);
       expect(json1.ignored).not.toBe(true);
       expect(updatedDispatchPatches.length).toBeGreaterThanOrEqual(1);
+      expect(insertedMagAnalytics.length).toBe(1);
+      expect('subscriber_id' in insertedMagAnalytics[0]).toBe(false);
+      expect((insertedMagAnalytics[0].metadata as Record<string, unknown>)?.subscriber_id).toBe(
+        '22222222-2222-4222-8222-222222222222',
+      );
       expect(JSON.stringify(insertedActivityEvents)).not.toContain('vip.buyer@example.com');
 
       const res2 = await POST(

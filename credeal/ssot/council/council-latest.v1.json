@@ -1,0 +1,361 @@
+{
+  "schemaVersion": "cre-council-report/1.0",
+  "mode": "fixture_baseline",
+  "generatedAtIso": "2026-12-06T00:00:00.000Z",
+  "buildStamp": "cre-workspace-local",
+  "packId": "default-synthetic-pack",
+  "policySha256": "18f024abca6f00e0f4ca0d0537c5b216d8fee82c8166eca7df10bd629c7fec40",
+  "weightsSha256": "b53ea9c8aca880bea2341b7e10004ca8e325b19e19b989958e73413579522ba9",
+  "builderExcluded": null,
+  "eligibleCriticsCount": 3,
+  "requiredQuorum": 2,
+  "providers": {
+    "claude": {
+      "provider": "claude",
+      "role": "critic",
+      "modelLabel": "Claude Web (Fixture Baseline)",
+      "parseOk": true,
+      "parseWarnings": [],
+      "antiSycophancyPassed": true,
+      "overHarshWarning": false,
+      "ncMaxScore": 1.7,
+      "pcScore": 4.7,
+      "ncFailedIds": [],
+      "submittedCount": 2,
+      "groundedFindings": [
+        {
+          "surfaceKind": "web",
+          "routePath": "/broker/w/dealcards",
+          "targetAxisId": "U1_first10s_clarity",
+          "rootCause": "CONTRACT_CHOICE",
+          "severity": "major",
+          "selectorOrAnchor": "ws-share-kakao-btn",
+          "spanQuote": "카톡으로 보내기 블라인드 보호 적용 중",
+          "affectedPersonas": [
+            "BRK-UX-01",
+            "BRK-UX-02"
+          ],
+          "huntOrigin": "taxonomy",
+          "titleKo": "카톡 공유 단추 옆 블라인드 마스킹 범위 1줄 명시 보강",
+          "summaryKo": "블라인드 보호 적용 중 배지가 있으나 고객에게 동 단위까지만 노출된다는 구체 기준을 공유 직전 함께 안내하면 안심도가 높아집니다.",
+          "suggestedFixKo": "공유 단추 보조 라벨에 \"(상세 지번 비공개 · 동 단위 표시)\" 문구를 병기합니다."
+        },
+        {
+          "surfaceKind": "im_slide",
+          "artifactRef": {
+            "posture": "income",
+            "archetype": "A24",
+            "slideIndex": 6
+          },
+          "targetAxisId": "C1_provenance_honesty",
+          "rootCause": "IMPL_DEFECT",
+          "severity": "critical",
+          "selectorOrAnchor": "rent-roll-total-row",
+          "spanQuote": "B1 기계실·주차장 비임대 임대중 합계 월 3,200만 원",
+          "numericClaim": {
+            "claimedValue": "3,200만 원",
+            "factId": "IM-INC-RENT-SUM"
+          },
+          "affectedPersonas": [
+            "BRK-UX-03",
+            "BRK-UX-04"
+          ],
+          "huntOrigin": "taxonomy",
+          "titleKo": "렌트롤(A24) 합계 행에 비임대 호실 제외 모집단 주석 고정 표시",
+          "summaryKo": "기계실·주차장 비임대 행이 표에 함께 남을 때 합계 행에 비임대 호실 제외 기준이 명시되어야 요약 슬라이드와 일관성이 유지됩니다.",
+          "suggestedFixKo": "A24 합계 행 라벨을 \"임대중 합계 (비임대 제외)\"로 고정합니다."
+        }
+      ],
+      "rejectedFindings": []
+    },
+    "chatgpt": {
+      "provider": "chatgpt",
+      "role": "critic",
+      "modelLabel": "ChatGPT Web (Fixture Baseline)",
+      "parseOk": true,
+      "parseWarnings": [],
+      "antiSycophancyPassed": true,
+      "overHarshWarning": false,
+      "ncMaxScore": 1.8,
+      "pcScore": 4.5,
+      "ncFailedIds": [],
+      "submittedCount": 3,
+      "groundedFindings": [
+        {
+          "surfaceKind": "web",
+          "routePath": "/broker/w/dealcards",
+          "targetAxisId": "U1_first10s_clarity",
+          "rootCause": "CONTRACT_CHOICE",
+          "severity": "minor",
+          "selectorOrAnchor": "ws-blind-status-pill",
+          "spanQuote": "카톡으로 보내기 블라인드 보호 적용 중",
+          "affectedPersonas": [
+            "BRK-UX-01"
+          ],
+          "huntOrigin": "taxonomy",
+          "titleKo": "블라인드 보호 배지에 고객 노출 수준 한글 부연 추가",
+          "summaryKo": "초심 중개사가 블라인드 범위를 즉시 이해하도록 동 단위 노출임을 덧붙입니다.",
+          "suggestedFixKo": "블라인드 배지를 \"블라인드 보호(동 단위만 공개)\"로 다듬습니다."
+        },
+        {
+          "surfaceKind": "im_slide",
+          "artifactRef": {
+            "posture": "income",
+            "archetype": "A24",
+            "slideIndex": 6
+          },
+          "targetAxisId": "C1_provenance_honesty",
+          "rootCause": "IMPL_DEFECT",
+          "severity": "major",
+          "selectorOrAnchor": "A24",
+          "spanQuote": "RENT ROLL 층별 임대 현황 1F 임차인 A",
+          "affectedPersonas": [
+            "BRK-UX-03"
+          ],
+          "huntOrigin": "taxonomy",
+          "titleKo": "렌트롤 합계 모집단(임대중 전용) 단위 표기 명확화",
+          "summaryKo": "비임대 행이 표에 포함되므로 합계 행에 임대중 호실 합산임을 명시합니다.",
+          "suggestedFixKo": "A24 합계 행에 \"(비임대 호실 제외)\" 라벨을 추가합니다."
+        }
+      ],
+      "rejectedFindings": [
+        {
+          "finding": {
+            "surfaceKind": "web",
+            "routePath": "/broker/w/dealcards",
+            "targetAxisId": "U2_visual_ergonomics",
+            "rootCause": "IMPL_DEFECT",
+            "severity": "minor",
+            "selectorOrAnchor": "fake-nonexistent-hallucinated-testid",
+            "spanQuote": "화면에전혀존재하지않는환각문구입니다",
+            "affectedPersonas": [
+              "BRK-UX-02"
+            ],
+            "huntOrigin": "open",
+            "titleKo": "미접지 환각 테스트 항목",
+            "summaryKo": "접지 필터에 의해 자동 기각되어야 하는 샘플입니다.",
+            "suggestedFixKo": "무시"
+          },
+          "reasonCode": "anchor_and_span_mismatch",
+          "reasonKo": "표면 \"/broker/w/dealcards\"의 알려진 앵커/링크맵과 \"fake-nonexistent-hallucinated-testid\"가 일치하지 않습니다."
+        }
+      ]
+    },
+    "gemini": {
+      "provider": "gemini",
+      "role": "critic",
+      "modelLabel": "Gemini Web (Fixture Baseline)",
+      "parseOk": true,
+      "parseWarnings": [],
+      "antiSycophancyPassed": true,
+      "overHarshWarning": false,
+      "ncMaxScore": 1.6,
+      "pcScore": 4.6,
+      "ncFailedIds": [],
+      "submittedCount": 2,
+      "groundedFindings": [
+        {
+          "surfaceKind": "im_slide",
+          "artifactRef": {
+            "posture": "income",
+            "archetype": "A24",
+            "slideIndex": 6
+          },
+          "targetAxisId": "C1_provenance_honesty",
+          "rootCause": "IMPL_DEFECT",
+          "severity": "major",
+          "selectorOrAnchor": "rent-roll-table",
+          "spanQuote": "B1 기계실·주차장 비임대 임대중 합계 월 3,200만 원",
+          "affectedPersonas": [
+            "BRK-UX-04",
+            "BRK-UX-08"
+          ],
+          "huntOrigin": "taxonomy",
+          "titleKo": "렌트롤(A24) 비임대 행과 임대중 합계 행 구분 표기 일원화",
+          "summaryKo": "축소 화면에서도 비임대 행이 합계에서 빠졌음을 즉시 인지할 수 있어야 합니다.",
+          "suggestedFixKo": "합계 행 상단 구분선 및 비임대 제외 문구를 표기합니다."
+        },
+        {
+          "surfaceKind": "newsletter",
+          "artifactRef": {
+            "edition": "monthly",
+            "section": "deals"
+          },
+          "targetAxisId": "U2_visual_ergonomics",
+          "rootCause": "IMPL_DEFECT",
+          "severity": "minor",
+          "selectorOrAnchor": "nl-featured-deals",
+          "spanQuote": "이번 호 주목 매물 샘플동 역세권 수익형 근생빌딩",
+          "affectedPersonas": [
+            "BRK-UX-07"
+          ],
+          "huntOrigin": "open",
+          "titleKo": "월간 뉴스레터 주목 매물 카드 모바일 상하 여백 정돈",
+          "summaryKo": "단독 발견(소수 의견) 샘플 항목입니다.",
+          "suggestedFixKo": "모바일 매물 카드 하단 패딩을 4px 보강합니다."
+        }
+      ],
+      "rejectedFindings": []
+    }
+  },
+  "consensusClusters": [
+    {
+      "clusterId": "COUNCIL-IM-INCOME-A24-C1-IMPL-E5652B",
+      "surfaceKey": "im:income:A24",
+      "surfaceKind": "im_slide",
+      "targetAxisId": "C1_provenance_honesty",
+      "rootCause": "IMPL_DEFECT",
+      "severity": "critical",
+      "criticalVotes": 1,
+      "majorVotes": 2,
+      "agreeingProviders": [
+        "claude",
+        "chatgpt",
+        "gemini"
+      ],
+      "eligibleCriticsCount": 3,
+      "requiredQuorum": 2,
+      "weightedScore": 3,
+      "factConflictDetected": false,
+      "titleKo": "렌트롤(A24) 합계 행에 비임대 호실 제외 모집단 주석 고정 표시",
+      "affectedPersonas": [
+        "BRK-UX-03",
+        "BRK-UX-04",
+        "BRK-UX-08"
+      ],
+      "anchoredSelectors": [
+        "rent-roll-total-row",
+        "A24",
+        "rent-roll-table"
+      ],
+      "spanQuotes": [
+        "B1 기계실·주차장 비임대 임대중 합계 월 3,200만 원",
+        "RENT ROLL 층별 임대 현황 1F 임차인 A"
+      ],
+      "providerNotes": [
+        {
+          "provider": "claude",
+          "severity": "critical",
+          "titleKo": "렌트롤(A24) 합계 행에 비임대 호실 제외 모집단 주석 고정 표시",
+          "summaryKo": "기계실·주차장 비임대 행이 표에 함께 남을 때 합계 행에 비임대 호실 제외 기준이 명시되어야 요약 슬라이드와 일관성이 유지됩니다.",
+          "suggestedFixKo": "A24 합계 행 라벨을 \"임대중 합계 (비임대 제외)\"로 고정합니다.",
+          "weightApplied": 1
+        },
+        {
+          "provider": "chatgpt",
+          "severity": "major",
+          "titleKo": "렌트롤 합계 모집단(임대중 전용) 단위 표기 명확화",
+          "summaryKo": "비임대 행이 표에 포함되므로 합계 행에 임대중 호실 합산임을 명시합니다.",
+          "suggestedFixKo": "A24 합계 행에 \"(비임대 호실 제외)\" 라벨을 추가합니다.",
+          "weightApplied": 1
+        },
+        {
+          "provider": "gemini",
+          "severity": "major",
+          "titleKo": "렌트롤(A24) 비임대 행과 임대중 합계 행 구분 표기 일원화",
+          "summaryKo": "축소 화면에서도 비임대 행이 합계에서 빠졌음을 즉시 인지할 수 있어야 합니다.",
+          "suggestedFixKo": "합계 행 상단 구분선 및 비임대 제외 문구를 표기합니다.",
+          "weightApplied": 1
+        }
+      ]
+    },
+    {
+      "clusterId": "COUNCIL-BROKER-W-DEALCARDS-U1-CONTRACT-2DBCE0",
+      "surfaceKey": "/broker/w/dealcards",
+      "surfaceKind": "web",
+      "targetAxisId": "U1_first10s_clarity",
+      "rootCause": "CONTRACT_CHOICE",
+      "severity": "major",
+      "criticalVotes": 0,
+      "majorVotes": 1,
+      "agreeingProviders": [
+        "claude",
+        "chatgpt"
+      ],
+      "eligibleCriticsCount": 3,
+      "requiredQuorum": 2,
+      "weightedScore": 2,
+      "factConflictDetected": false,
+      "titleKo": "카톡 공유 단추 옆 블라인드 마스킹 범위 1줄 명시 보강",
+      "affectedPersonas": [
+        "BRK-UX-01",
+        "BRK-UX-02"
+      ],
+      "anchoredSelectors": [
+        "ws-share-kakao-btn",
+        "ws-blind-status-pill"
+      ],
+      "spanQuotes": [
+        "카톡으로 보내기 블라인드 보호 적용 중"
+      ],
+      "providerNotes": [
+        {
+          "provider": "claude",
+          "severity": "major",
+          "titleKo": "카톡 공유 단추 옆 블라인드 마스킹 범위 1줄 명시 보강",
+          "summaryKo": "블라인드 보호 적용 중 배지가 있으나 고객에게 동 단위까지만 노출된다는 구체 기준을 공유 직전 함께 안내하면 안심도가 높아집니다.",
+          "suggestedFixKo": "공유 단추 보조 라벨에 \"(상세 지번 비공개 · 동 단위 표시)\" 문구를 병기합니다.",
+          "weightApplied": 1
+        },
+        {
+          "provider": "chatgpt",
+          "severity": "minor",
+          "titleKo": "블라인드 보호 배지에 고객 노출 수준 한글 부연 추가",
+          "summaryKo": "초심 중개사가 블라인드 범위를 즉시 이해하도록 동 단위 노출임을 덧붙입니다.",
+          "suggestedFixKo": "블라인드 배지를 \"블라인드 보호(동 단위만 공개)\"로 다듬습니다.",
+          "weightApplied": 1
+        }
+      ]
+    }
+  ],
+  "minorityObservations": [
+    {
+      "clusterId": "COUNCIL-NL-MONTHLY-DEALS-U2-IMPL-6340F0",
+      "surfaceKey": "nl:monthly:deals",
+      "surfaceKind": "newsletter",
+      "targetAxisId": "U2_visual_ergonomics",
+      "rootCause": "IMPL_DEFECT",
+      "severity": "minor",
+      "criticalVotes": 0,
+      "majorVotes": 0,
+      "agreeingProviders": [
+        "gemini"
+      ],
+      "eligibleCriticsCount": 3,
+      "requiredQuorum": 2,
+      "weightedScore": 1,
+      "factConflictDetected": false,
+      "titleKo": "월간 뉴스레터 주목 매물 카드 모바일 상하 여백 정돈",
+      "affectedPersonas": [
+        "BRK-UX-07"
+      ],
+      "anchoredSelectors": [
+        "deals",
+        "nl-featured-deals"
+      ],
+      "spanQuotes": [
+        "이번 호 주목 매물 샘플동 역세권 수익형 근생빌딩"
+      ],
+      "providerNotes": [
+        {
+          "provider": "gemini",
+          "severity": "minor",
+          "titleKo": "월간 뉴스레터 주목 매물 카드 모바일 상하 여백 정돈",
+          "summaryKo": "단독 발견(소수 의견) 샘플 항목입니다.",
+          "suggestedFixKo": "모바일 매물 카드 하단 패딩을 4px 보강합니다.",
+          "weightApplied": 1
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "submittedFindings": 7,
+    "groundedFindings": 6,
+    "rejectedUnanchored": 1,
+    "rejectedNumeric": 0,
+    "disqualifiedProviders": [],
+    "overHarshProviders": [],
+    "consensusCount": 2,
+    "minorityCount": 1
+  }
+}

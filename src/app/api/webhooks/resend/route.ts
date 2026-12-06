@@ -535,12 +535,12 @@ export async function POST(req: NextRequest) {
           const isImLink = Boolean(sanitizedClickUrl && /\/im-lite\//i.test(sanitizedClickUrl));
           await supabase.from('magazine_analytics_events').insert({
             edition_id: editionId,
-            subscriber_id: subId,
             visitor_id: `email_${subId.replace(/-/g, '').slice(0, 16)}`,
             event_type: eventType === 'email.clicked' ? 'click' : 'page_view',
             section_id: 'email_dispatch',
             target_url: sanitizedClickUrl,
             metadata: {
+              subscriber_id: subId,
               source: 'resend_webhook',
               kind: eventType === 'email.clicked' ? (isImLink ? 'im_request' : 'listing_click') : 'page_view',
               svix_id: cleanSvixId,

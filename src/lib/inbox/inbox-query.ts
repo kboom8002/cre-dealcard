@@ -173,7 +173,19 @@ export async function handleGetInbox(req: NextRequest) {
         counts: { total: ownCustomClients.length, pending: 0, hot: 0 },
       });
     }
-    return NextResponse.json({ ok: false, error: '데이터베이스 연결을 초기화할 수 없습니다.' }, { status: 503 });
+    if (process.env.NODE_ENV !== 'test') {
+      try {
+        const { createServerSupabaseClient } = await import('@/lib/supabase/server');
+        supabase = (await createServerSupabaseClient()) as unknown as ReturnType<
+          typeof createServiceClient
+        >;
+      } catch {
+        // Fall through to 503 when neither service nor RLS client can be initialized
+      }
+    }
+    if (!supabase) {
+      return NextResponse.json({ ok: false, error: '데이터베이스 연결을 초기화할 수 없습니다.' }, { status: 503 });
+    }
   }
   if (!supabase) {
     return NextResponse.json({ ok: false, error: '데이터베이스 연결을 초기화할 수 없습니다.' }, { status: 503 });

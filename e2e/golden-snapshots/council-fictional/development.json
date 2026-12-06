@@ -1,0 +1,1993 @@
+{
+  "schemaVersion": 1,
+  "name": "development",
+  "fixtureDir": "council-fictional/development",
+  "capturedAt": "2026-12-06T00:00:00.000Z",
+  "docId": "f3333333-일대-3333-111111111111",
+  "buildingId": "f3333333-일대-3333-111111111111",
+  "doc": {
+    "id": "f3333333-일대-3333-111111111111",
+    "title": "샘플권역 개발형 부지·빌딩 (샘플빌딩)",
+    "document_type": "mobile_im",
+    "created_at": "2026-10-06T15:52:47.713866+00:00",
+    "body": {
+      "pnus": [
+        "샘플명칭",
+        "1165연락처 비공개0016"
+      ],
+      "tier": "basic",
+      "claims": [
+        {
+          "id": "f3333333-일대-3333-111111111111",
+          "asOf": "2026-10-06",
+          "unit": "원",
+          "value": 24200000000,
+          "status": "reconciled",
+          "subject": "asking_price",
+          "evidence": [
+            {
+              "asOf": "2026-10-06",
+              "sourceId": "broker"
+            }
+          ],
+          "provenance": "broker",
+          "displayLabel": "● 중개인 현장확인",
+          "expertRequired": false
+        },
+        {
+          "id": "f3333333-일대-3333-111111111111",
+          "asOf": "2026-10-06",
+          "unit": "㎡",
+          "value": 2032.59,
+          "status": "reconciled",
+          "subject": "total_area_sqm",
+          "evidence": [
+            {
+              "asOf": "2026-10-06",
+              "sourceId": "public_api"
+            }
+          ],
+          "provenance": "public_api",
+          "displayLabel": "✓ 공부 확인",
+          "expertRequired": false
+        },
+        {
+          "id": "f3333333-일대-3333-111111111111",
+          "asOf": "2026-10-06",
+          "unit": "㎡",
+          "value": 616.1,
+          "status": "reconciled",
+          "subject": "land_area_sqm",
+          "evidence": [
+            {
+              "asOf": "2026-10-06",
+              "sourceId": "public_api"
+            }
+          ],
+          "provenance": "public_api",
+          "displayLabel": "✓ 공부 확인",
+          "expertRequired": false
+        }
+      ],
+      "photos": [
+        "$asset-data:development/photo-01.png",
+        "$asset-data:development/photo-02.png"
+      ],
+      "preset": "credeal_basic",
+      "ai_used": true,
+      "im_type": "mobile_im_lite",
+      "ogTitle": "샘플권역 개발형 부지·빌딩 (샘플빌딩)",
+      "parcels": [
+        {
+          "pnu": null,
+          "areaM2": 511.7,
+          "landCategory": "대",
+          "officialPricePerM2": 15650000
+        },
+        {
+          "pnu": null,
+          "areaM2": 104.4,
+          "landCategory": "대",
+          "officialPricePerM2": 15650000
+        }
+      ],
+      "heroCard": {
+        "adr": null,
+        "occPct": null,
+        "revpar": null,
+        "zoning": "제2종일반주거지역",
+        "hasLoan": false,
+        "keyRisk": "등기부등본, 건축물대장, 토지대장 및 토지이용계획확인서 확인이 필요합니다. 임대차·공실 현황과 신축 스태킹 플랜의 인허가 및 사업성 전제는 별도 실사가 필요합니다.",
+        "posture": "development",
+        "assetType": "기타",
+        "keyPoints": [
+          "토지 잔존 가치: 샘플역 소재 기타으로, 핵심 입지 및 교통 인프라 기반의 자산 가치가 형성되어 있습니다.",
+          "개발 이익률: 잔여 용적률 활용 및 신축 개발을 통한 사업 수익 실현이 가능합니다.",
+          "분양/매각 출구 전략: 개발 완료 후 분양 또는 통 매각을 통한 자본 회수 시나리오입니다. 인근 실거래 비교 사례 10건 기준 평균 3.3㎡당 가격 약 5,361만원/3.3㎡(53,609,683원)으로, 본 자산과 비교 검토할 수 있습니다."
+        ],
+        "areaSignal": "샘플역",
+        "landAreaM2": 616.1,
+        "noiBaseBil": null,
+        "capRateBase": null,
+        "gopMarginPct": null,
+        "targetHprPct": null,
+        "breakevenYears": null,
+        "pricePerPyeong": 130000000,
+        "readinessScore": 65,
+        "dcf10YearNpvBil": null,
+        "devHoldYieldPct": null,
+        "totalGrossAreaM2": 2032.59,
+        "equityRequiredBil": 242,
+        "leveragedYieldPct": null,
+        "marketDiscountPct": null,
+        "askingPriceDisplay": "242억 원",
+        "devProfitMarginPct": null,
+        "keyInvestmentPoint": "토지 잔존 가치: 샘플역 소재 기타으로, 핵심 입지 및 교통 인프라 기반의 자산 가치가 형성되어 있습니다.",
+        "landPricePerPyeong": 13000,
+        "ownVsLeaseSavingsBil": null
+      },
+      "sections": [
+        {
+          "title": "이 매물, 어떤 자산인가",
+          "markdown": "샘플역 더블역세권 도보 3~4분, 샘플역에 위치한 1990년 준공 근린생활시설 자산입니다. 대지 616.1㎡ (186.4평), 연면적 2,032.59㎡ (614.9평) 규모의 철근콘크리트조 지상 5층·지하 1층 건물로, 주차 12대 및 승강기 1대를 갖추고 있습니다. 제2종일반주거지역 내 상업용 이용 토지로서, 매도인 명도 조건 및 업무시설 중심의 신축 검토안은 향후 자산 재구성과 수익성 제고 가능성을 뒷받침하나 인허가·사업성은 별도 확인이 필요합니다. > **자산 하이라이트**: • 샘플명칭 도보 3분의 우수한 접근성 • 약 615평(약 2033.1㎡) 연면적의 안정적 기존 규모 • 명도 후 신축·리포지셔닝 검토 가능한 개발 여지",
+          "min_tier": "public",
+          "confidence": "confirmed",
+          "provenance": [
+            {
+              "value": 2032.59,
+              "source": "public_data",
+              "fieldKey": "total_area",
+              "confidence": "confirmed",
+              "sourceDetail": "국토교통부 건축물대장 API",
+              "lastVerifiedAt": "2026-10-06T15:52:41.594Z"
+            },
+            {
+              "value": 616.1,
+              "source": "public_data",
+              "fieldKey": "plat_area",
+              "confidence": "confirmed",
+              "sourceDetail": "국토교통부 건축물대장 API",
+              "lastVerifiedAt": "2026-10-06T15:52:41.594Z"
+            },
+            {
+              "value": "19901108",
+              "source": "public_data",
+              "fieldKey": "use_approval_date",
+              "confidence": "confirmed",
+              "sourceDetail": "국토교통부 건축물대장 API",
+              "lastVerifiedAt": "2026-10-06T15:52:41.594Z"
+            }
+          ],
+          "section_type": "property_overview",
+          "boundary_note": "본 섹션의 내용은 예비 검토용입니다.",
+          "section_order": 1
+        },
+        {
+          "title": "왜 지금 이 매물을 사야 하는가",
+          "markdown": "> 💡 **종합 가치 제안**: 샘플역 소재 기타 — 잔여 용적률 및 개발 사업 수익성을 분석합니다. **3대 핵심 투자 포인트 (개발형)** • **토지 잔존 가치**: 샘플역 소재 기타으로, 핵심 입지 및 교통 인프라 기반의 자산 가치가 형성되어 있습니다. • **개발 이익률**: 잔여 용적률 활용 및 신축 개발을 통한 사업 수익 실현이 가능합니다. • **분양/매각 출구 전략**: 개발 완료 후 분양 또는 통 매각을 통한 자본 회수 시나리오입니다. 인근 실거래 비교 사례 **10건** 기준 평균 3.3㎡당 가격 **약 5,361만원/3.3㎡**(53,609,683원)으로, 본 자산과 비교 검토할 수 있습니다. **권역 시세 벤치마킹 (실거래 분석 · 연면적 기준)**\n| 항목 | 수치 |\n|------|------|\n| **본 자산 ㎡당 단가 (연면적 기준)** | 11,905,992원/㎡ |\n| **권역 평균 ㎡당 단가 (연면적 기준)** | 16,216,929원/㎡ |\n| **시세 대비 포지션** | 🟢 **-26.6% 디스카운트** |\n| **경쟁력 판정** | **주변 사례와 보정 기준을 함께 검토해야 합니다. — 매력적 진입 가격** |\n| **비교 사례 수** | 10건 | > ℹ️ **단가 기준 안내**: 본 비교는 건물 연면적 기준 단가입니다. (토지 면적 단가와 구분) 최근 인근 실거래 기준이며 개별 물건 조건에 따라 차이가 있습니다. **예상 매수자 유형 (AI 분석)**\n| 유형 | 적합도 | 이유 |\n|------|--------|------|\n| **시행사·개발업체** | ◎ 최적합 | 용적률 활용 및 신축 개발 사업 수행 |\n| **건설사 자체 개발** | ○ 적합 | 자체 시공을 통한 원가 절감 |\n| **리츠·부동산 펀드** | △ 검토 | 개발 완료 후 수익형 보유 전환 |",
+          "min_tier": "public",
+          "confidence": "inferred",
+          "provenance": [],
+          "section_type": "investment_thesis",
+          "boundary_note": "본 섹션의 내용은 예비 검토용입니다.",
+          "section_order": 2
+        },
+        {
+          "title": "이 입지, 투자할 만한 곳인가",
+          "markdown": "**샘플명칭 도보 3분·3호선 도보권의 더블역세권(도보 5분 이내), 잠원·신사 핵심 상권을 동시에 누리는 입지입니다.** 예시로에 위치해 강남 주요 업무·상권으로의 접근성이 우수하며, 샘플역을 통한 광역 이동 편의성이 오피스 수요 확보에 강점으로 작용할 수 있습니다. 다수의 카페와 음식점이 분포해 있어 업무 편의 및 방문객 접근성에 긍정적 영향을 줄 가능성이 있어 별도 검토가 필요합니다. 다만 개발 및 임대사업의 실질적 수익성은 용도지역, 인허가 조건, 신축 스태킹 플랜 및 임대차 시장 조사를 포함한 별도 실사를 통해 확인이 필요합니다.",
+          "min_tier": "public",
+          "confidence": "inferred",
+          "provenance": [],
+          "section_type": "location_access",
+          "boundary_note": "본 섹션의 내용은 예비 검토용입니다.",
+          "section_order": 3
+        },
+        {
+          "title": "등기사항증명서 권리관계와 소유 구조",
+          "markdown": "## 권리관계 요약 ### 소유 현황\n> 소유자 정보가 등록되지 않았습니다. ### 설정 권리\n- 설정 권리 없음 ✅",
+          "min_tier": "public",
+          "confidence": "confirmed",
+          "provenance": [],
+          "section_type": "title_rights",
+          "boundary_note": "본 섹션의 내용은 예비 검토용입니다.",
+          "section_order": 4
+        },
+        {
+          "title": "토지 현황과 이용 조건은 어떠한가",
+          "markdown": "## 토지 현황 ### 필지 구성 (2필지)\n| PNU | 지목 | 면적(㎡) | 지분율 | 공시지가(원/㎡) |\n|-----|------|---------|--------|----------------|\n| 샘플명칭 | 대 | 511.7 | 100% | 15,650,000 |\n| 1165연락처 비공개0016 | 대 | 104.4 | 100% | 15,650,000 | > **유효 대지면적 합계: 616.1㎡ (186.4평)** ### 이용 규제\n- **용도지역**: 제2종일반주거지역\n- **건폐율**: 49.76%\n- **용적률**: 325.63% (법정 상한 200%, 여유 -125.6%p)\n- **필지 형상**: 사다리형\n- **지형**: 평지\n- **도로접면**: 소로각지",
+          "min_tier": "public",
+          "confidence": "confirmed",
+          "provenance": [],
+          "section_type": "land_detail",
+          "boundary_note": "본 섹션의 내용은 예비 검토용입니다.",
+          "section_order": 5
+        },
+        {
+          "title": "위험요인 및 대응 방안",
+          "markdown": "대상지는 제2종일반주거지역으로 확인되며, 현 건축물의 용적률(325.63%)이 공시된 법정 상한(200%)을 상회하는 것으로 나타나 신축 시 기존 연면적(2,032.59㎡·614.9평(약 2032.7㎡))의 재현은 제한될 가능성이 있습니다. 목표 오피스 464평(약 1533.9㎡) 개발안은 용도 적합성, 주차대수, 도로접면 및 사다리형 필지의 설계 효율에 따라 인허가 면적과 공사비가 달라질 수 있으므로, 매입 전 건축사 사전검토를 통해 가능한 연면적·주차 계획을 확정하고 공사비(평당 750만원 가정) 및 임대수익의 보수적 민감도 분석을 권고합니다. 또한 2개 필지 합산면적과 건축물대장상 대지면적의 정합성, 등기사항증명서상 소유권·담보권 등 권리관계, 매도인 책임 명도 조건은 별도 실사 및 계약상 선행조건으로 확인해야 하며, 본 내용은 공공·제공 자료에 기초한 예비 검토로서 법률·세무·인허가 또는 수익성을 보장하지 않습니다.",
+          "min_tier": "public",
+          "confidence": "confirmed",
+          "provenance": [
+            {
+              "value": "제2종일반주거지역",
+              "source": "public_data",
+              "fieldKey": "zoning",
+              "confidence": "confirmed",
+              "sourceDetail": "토지이용규제정보서비스(LURIS) API",
+              "lastVerifiedAt": "2026-10-06T15:52:41.594Z"
+            }
+          ],
+          "section_type": "risk_check",
+          "boundary_note": "본 섹션의 내용은 예비 검토용입니다.",
+          "section_order": 6
+        },
+        {
+          "title": "실사 안내 및 면책 조항",
+          "markdown": "투자 검토를 희망하시는 경우, 우선 비밀유지계약(NDA) 체결 후 상세 자료와 협의 가능한 거래 조건을 안내드립니다. 이후 현장 실사를 통해 건물·토지 현황, 임대차 및 명도 조건, 인허가 진행 사항과 개발사업 전제를 확인할 수 있습니다. 검토 완료 후에는 가격, 조건 및 실사 전제사항을 반영한 LOI(인수의향서)를 제출해 주시면 매도인 측과 협의를 진행합니다. 1:1 비밀 상담을 통해 실사 범위, 일정 및 제안 구조를 개별적으로 안내받으실 수 있습니다.",
+          "min_tier": "public",
+          "confidence": "inferred",
+          "provenance": [],
+          "section_type": "next_steps",
+          "boundary_note": "본 섹션의 내용은 예비 검토용입니다.",
+          "section_order": 7
+        },
+        {
+          "title": "실사 체크리스트 및 확인사항",
+          "markdown": "투자를 위해 반드시 짚고 넘어가야 할 핵심 확인사항입니다. **📋 물리적·권리적 실사** 1. **임대차 현황 파악**: 현재 임차인의 계약 기간, 갱신 여부, 보증금 및 월세 지급 현황 확인 2. **건축물대장 대조**: 위반건축물 여부, 용도 변경 이력, 주차장법 위반 여부 확인 3. **등기사항증명서 확인**: 근저당, 가압류, 신탁 등 소유권 외 권리관계 및 말소 조건 확인 4. **현장 실사**: 건물 노후도, 누수, 설비(승강기, 냉난방) 작동 상태 직접 점검",
+          "min_tier": "public",
+          "confidence": "inferred",
+          "provenance": [],
+          "section_type": "checklist",
+          "boundary_note": "본 섹션의 내용은 예비 검토용입니다.",
+          "section_order": 8
+        },
+        {
+          "title": "개발 부지로서 대지 조건은 어떠한가",
+          "markdown": "대상지는 샘플역 내 총 대지면적 616.1㎡(186.4평(약 285.6㎡), 추가 필지 합산 기준)로, 제2종일반주거지역에 위치하며 상업용 이용 현황과 소로 각지 접도 조건을 갖추고 있습니다. 건축물대장상 현 건폐율 49.76%는 법정 상한 60% 대비 여력이 있으나, 용적률은 325.63%로 토지이용계획상 확인된 법정 상한 200%를 상회하여 기존 건축물의 적법성·완화 적용 및 향후 신축 가능 연면적은 개별 필지별 기준으로 정밀 검토가 필요합니다. 사다리형 평지 대지의 코너 입지는 개발 설계에 활용 가능한 요소이나, 도로 폭·방위·정북 및 일조 사선·인접 대지 이격거리 제한은 관할 관청 및 건축사와의 사전 협의로 반드시 확인해야 합니다.",
+          "min_tier": "public",
+          "confidence": "inferred",
+          "provenance": [],
+          "section_type": "site_analysis",
+          "boundary_note": "본 섹션의 내용은 예비 검토용입니다.",
+          "section_order": 9
+        },
+        {
+          "title": "신축/개발 사업수지와 수익성은 어떠한가",
+          "markdown": "**신축 사업수지 및 개발 타당성 분석**\n본 자산의 대지 매입 후 신축 개발 시 총 사업비, 예상 분양 수입 및 개발 이익률을 종합 추정합니다. **신축 사업수지 요약**\n| 구분 | 추정 금액 | 비고 |\n|------|-----------|------|\n| **토지 매입비** | 희망가 기준 | 사업비 내 비중 산출 |\n| **추정 신축 공사비** | 3.3㎡당 공사비 산정 | 신축 연면적 기준 |\n| **예상 총 사업비** | 토지비 + 공사비 + 금융/기타 | 총 투자금 |\n| **예상 개발 이익률** | **산출 불가 (사업비 데이터 부족)** | 시장 상황 연동 | > ⚠️ 신축 공사비 및 분양가 변동에 따라 최종 수익률이 달라질 수 있습니다.",
+          "min_tier": "public",
+          "confidence": "inferred",
+          "provenance": [],
+          "section_type": "development_feasibility",
+          "boundary_note": "본 섹션의 내용은 예비 검토용입니다.",
+          "section_order": 10
+        },
+        {
+          "title": "면책 조항",
+          "markdown": "⚠️ 본 문서의 일부 내용은 AI가 자동 생성한 정보를 포함하고 있으며, 투자 조언이 아닙니다. 실제 투자 의사결정 시 독립적인 전문가 검토를 반드시 받으시기 바랍니다.\n\n본 자료는 정보 제공 목적으로만 작성되었으며, 특정 부동산의 매수 또는 매도를 권유하지 않습니다. 부동산 투자는 원금 손실의 위험이 있으며, 과거 수익률이 미래 수익을 보장하지 않습니다.\n\n본 모바일 투자설명서(IM)는 보안을 위해 자산의 핵심 개요를 블라인드 형태로 제공합니다. 상세 지번 및 임대차 계약 원본은 담당 중개사를 통해 확인하실 수 있습니다.\n\n본 문서의 데이터는 다음 출처에서 수집되었습니다: 건축물대장(국토교통부), 토지이용계획(토지이음), 개별공시지가(국토교통부), 실거래가(국토교통부). 일부 데이터는 중개인이 직접 입력한 정보이며, 정확성을 보장하지 않습니다.\n\n예비 검토용 자료이며 현장 확인이 필요합니다. 본 자료의 수치와 분석은 참고용이며, 실제 거래 시 별도의 실사가 반드시 필요합니다.",
+          "section_type": "disclaimer"
+        }
+      ],
+      "dataGrade": "B",
+      "heroTitle": "샘플권역 개발형 부지·빌딩 (샘플빌딩)",
+      "photos_v2": [
+        {
+          "url": "$asset-data:development/photo-01.png",
+          "role": "cover",
+          "order": 0,
+          "isHero": true,
+          "caption": "외관 예시 이미지 A",
+          "category": "exterior",
+          "id": "photo-synth-1",
+          "storage_path": null
+        },
+        {
+          "url": "$asset-data:development/photo-02.png",
+          "role": "exterior",
+          "order": 1,
+          "isHero": false,
+          "caption": "전면 예시 이미지 B",
+          "category": "surroundings",
+          "id": "photo-synth-2",
+          "storage_path": null
+        }
+      ],
+      "enrichment": {
+        "landPrice": {
+          "_source": "vworld",
+          "baseYear": "2026",
+          "landArea": 511.7,
+          "pricePerSqm": 15650000,
+          "landCategory": "대"
+        },
+        "landUsePlan": {
+          "_source": "vworld",
+          "terrain": "평지",
+          "landArea": 511.7,
+          "landShape": "사다리형",
+          "roadAccess": "소로각지",
+          "zoningOverlap": [],
+          "zoningDistrict": "제2종일반주거지역",
+          "landUseSituation": "상업용",
+          "floorAreaRatioMax": 200,
+          "buildingCoverageMax": 60
+        },
+        "locationPoi": {
+          "keySpots": [
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "subway",
+              "distanceM": 267
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "subway",
+              "distanceM": 331
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 36
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "눌스",
+              "category": "landmark",
+              "distanceM": 92
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 108
+            }
+          ],
+          "poiCounts": {
+            "cafe": 118,
+            "subway": 8,
+            "busStop": 0,
+            "parking": 70,
+            "restaurant": 392,
+            "convenience": 31
+          },
+          "candidateSpots": [
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 36,
+              "categoryName": "가정,생활 > 통신판매 > 인터넷쇼핑몰"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "hospital",
+              "distanceM": 63,
+              "categoryName": "의료,건강 > 병원 > 비뇨기과"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "hospital",
+              "distanceM": 68,
+              "categoryName": "의료,건강 > 병원 > 성형외과"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "hospital",
+              "distanceM": 77,
+              "categoryName": "의료,건강 > 병원 > 일반의원"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "눌스",
+              "category": "landmark",
+              "distanceM": 92,
+              "categoryName": "가정,생활 > 통신판매 > 인터넷쇼핑몰"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "hospital",
+              "distanceM": 99,
+              "categoryName": "의료,건강 > 병원 > 신경외과"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "hospital",
+              "distanceM": 105,
+              "categoryName": "의료,건강 > 병원 > 소아청소년과"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "린",
+              "category": "landmark",
+              "distanceM": 107,
+              "categoryName": "문화,예술 > 문화시설 > 미술관"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 108,
+              "categoryName": "가정,생활 > 통신판매 > 인터넷쇼핑몰"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 138,
+              "categoryName": "여행 > 관광,명소 > 테마거리 > 먹자골목"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 153,
+              "categoryName": "교통,수송 > 교통시설 > 주차장"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 159,
+              "categoryName": "부동산 > 주거시설 > 아파트"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 169,
+              "categoryName": "부동산 > 주거시설 > 아파트"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플빌딩 DEV",
+              "category": "landmark",
+              "distanceM": 185,
+              "categoryName": "여행 > 숙박 > 호텔"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플빌딩 DEV",
+              "category": "landmark",
+              "distanceM": 188,
+              "categoryName": "여행 > 숙박 > 호텔"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 192,
+              "categoryName": "가정,생활 > 친목 > 동창회,동문회"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 203,
+              "categoryName": "여행 > 숙박 > 호텔"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 224,
+              "categoryName": "문화,예술 > 문화시설 > 미술관"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플빌딩 DEV",
+              "category": "landmark",
+              "distanceM": 227,
+              "categoryName": "여행 > 숙박 > 여관,모텔"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "예시로",
+              "category": "landmark",
+              "distanceM": 234,
+              "categoryName": "여행 > 숙박 > 여관,모텔"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 237,
+              "categoryName": "문화,예술 > 문화시설 > 전시관"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "예시로",
+              "category": "landmark",
+              "distanceM": 256,
+              "categoryName": "여행 > 숙박 > 여관,모텔"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 257,
+              "categoryName": "문화,예술 > 문화시설 > 미술관"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "subway",
+              "distanceM": 267,
+              "categoryName": "교통,수송 > 지하철,전철 > 신분당선"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 289,
+              "categoryName": "여행 > 숙박 > 게스트하우스"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "subway",
+              "distanceM": 331,
+              "categoryName": "교통,수송 > 지하철,전철 > 수도권3호선"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 366,
+              "categoryName": "여행 > 숙박 > 게스트하우스"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 383,
+              "categoryName": "여행 > 숙박 > 여관,모텔"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플빌딩 DEV",
+              "category": "landmark",
+              "distanceM": 398,
+              "categoryName": "여행 > 숙박 > 여관,모텔"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 398,
+              "categoryName": "문화,예술 > 문화시설 > 공연장,연극극장"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "subway",
+              "distanceM": 404,
+              "categoryName": "교통,수송 > 지하철,전철 > 수도권7호선"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "public",
+              "distanceM": 405,
+              "categoryName": "사회,공공기관 > 지방행정기관 > 행정복지센터 > 동행정복지센터"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 405,
+              "categoryName": "여행 > 숙박 > 게스트하우스"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플동",
+              "category": "landmark",
+              "distanceM": 409,
+              "categoryName": "문화,예술 > 문화시설 > 공연장,연극극장"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 423,
+              "categoryName": "여행 > 숙박"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "public",
+              "distanceM": 427,
+              "categoryName": "사회,공공기관 > 행정기관 > 경찰서 > 치안센터"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 431,
+              "categoryName": "여행 > 숙박"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 467,
+              "categoryName": "문화,예술 > 문화시설 > 전시관"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "subway",
+              "distanceM": 472,
+              "categoryName": "교통,수송 > 지하철,전철 > 신분당선"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 473,
+              "categoryName": "문화,예술 > 문화시설 > 공연장,연극극장"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "비빅",
+              "category": "landmark",
+              "distanceM": 495,
+              "categoryName": "문화,예술 > 문화시설 > 전시관"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 500,
+              "categoryName": "교통,수송 > 도로시설 > IC > 고속도로IC"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 500,
+              "categoryName": "문화,예술 > 문화시설 > 전시관"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 500,
+              "categoryName": "문화,예술 > 문화시설 > 전시관"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 518,
+              "categoryName": "문화,예술 > 문화시설 > 공연장,연극극장"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플빌딩 DEV",
+              "category": "landmark",
+              "distanceM": 527,
+              "categoryName": "여행 > 숙박 > 호텔"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "예시로",
+              "category": "landmark",
+              "distanceM": 535,
+              "categoryName": "여행 > 관광,명소 > 테마거리"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "university",
+              "distanceM": 546,
+              "categoryName": "교육,학문 > 학교 > 중학교"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "public",
+              "distanceM": 556,
+              "categoryName": "사회,공공기관 > 외국기관 > 대사관,영사관,외국공관"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 579,
+              "categoryName": "여행 > 관광,명소 > 테마거리"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "shopping",
+              "distanceM": 586,
+              "categoryName": "가정,생활 > 슈퍼마켓 > 대형슈퍼 > 이마트에브리데이"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 586,
+              "categoryName": "문화,예술 > 문화시설 > 미술관"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "shopping",
+              "distanceM": 604,
+              "categoryName": "가정,생활 > 슈퍼마켓 > 대형슈퍼 > 이마트에브리데이"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "shopping",
+              "distanceM": 612,
+              "categoryName": "가정,생활 > 슈퍼마켓 > 대형슈퍼 > GS더프레시"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 614,
+              "categoryName": "문화,예술 > 문화시설 > 전시관"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "예시로",
+              "category": "landmark",
+              "distanceM": 618,
+              "categoryName": "문화,예술 > 문화시설 > 공연장,연극극장"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "shopping",
+              "distanceM": 623,
+              "categoryName": "가정,생활 > 슈퍼마켓 > 대형슈퍼 > GS더프레시"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "subway",
+              "distanceM": 632,
+              "categoryName": "교통,수송 > 지하철,전철 > 수도권3호선"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "landmark",
+              "distanceM": 648,
+              "categoryName": "여행 > 숙박"
+            },
+            {
+              "lat": 0,
+              "lng": 0,
+              "name": "샘플명칭",
+              "category": "university",
+              "distanceM": 655,
+              "categoryName": "교육,학문 > 학교 > 초등학교"
+            }
+          ],
+          "nearestStation": {
+            "lat": 0,
+            "lng": 0,
+            "name": "샘플명칭",
+            "distanceM": 267,
+            "walkMinutes": 3
+          }
+        },
+        "registryData": {
+          "source": "fallback_mock",
+          "checked": false,
+          "fetchedAt": "2026-10-06T15:52:29.785Z",
+          "mortgages": [],
+          "attachments": [],
+          "rawResponse": null,
+          "displayMessage": "등기부 조회 미연동 (외부 API 미연결 또는 모의 데이터)",
+          "encumbranceRisk": "check_required"
+        },
+        "buildingRegister": {
+          "bcRat": 49.76,
+          "vlRat": 325.63,
+          "mainPnu": "샘플명칭",
+          "archArea": 306.58,
+          "platArea": 616.1,
+          "structure": "철근콘크리트구조",
+          "totalArea": 2032.59,
+          "useAprDay": "19901108",
+          "floorsAbove": 5,
+          "floorsBelow": 1,
+          "mainPurpose": "제2종근린생활시설",
+          "attachedLots": [
+            "1165연락처 비공개0016"
+          ],
+          "buildingName": " ",
+          "parkingCount": 12,
+          "selfParkingCount": 12
+        },
+        "locationMapImage": null,
+        "cadastralMapImage": "$asset-data:development/photo-01.png",
+        "commercialDistrict": null,
+        "comparableTransactions": [
+          {
+            "area": 17.74,
+            "floors": 0,
+            "address": "서초구 샘플동 ",
+            "dealDay": 1,
+            "dealYear": 2026,
+            "dealMonth": 10,
+            "dealAmount": 375000000,
+            "_isFallback": false,
+            "buildingUse": "교육연구",
+            "pricePerSqm": 21138670,
+            "pricePerPyeong": 69879897
+          },
+          {
+            "area": 183.66,
+            "floors": 4,
+            "address": "서초구 샘플동 ",
+            "dealDay": 17,
+            "dealYear": 2026,
+            "dealMonth": 9,
+            "dealAmount": 1950000000,
+            "_isFallback": false,
+            "buildingUse": "제2종근린생활",
+            "pricePerSqm": 10617445,
+            "pricePerPyeong": 35098991
+          },
+          {
+            "area": 349.79,
+            "floors": 0,
+            "address": "서초구 샘플동 ",
+            "dealDay": 29,
+            "dealYear": 2026,
+            "dealMonth": 9,
+            "dealAmount": 9714000000,
+            "_isFallback": false,
+            "buildingUse": "판매",
+            "pricePerSqm": 27770948,
+            "pricePerPyeong": 91804784
+          },
+          {
+            "area": 2479.1,
+            "floors": 0,
+            "address": "서초구 샘플동 ***",
+            "dealDay": 28,
+            "dealYear": 2026,
+            "dealMonth": 9,
+            "dealAmount": 28000000000,
+            "_isFallback": false,
+            "buildingUse": "업무",
+            "pricePerSqm": 11294421,
+            "pricePerPyeong": 37336929
+          },
+          {
+            "area": 60.14,
+            "floors": 1,
+            "address": "서초구 샘플동 ",
+            "dealDay": 2,
+            "dealYear": 2026,
+            "dealMonth": 9,
+            "dealAmount": 1350000000,
+            "_isFallback": false,
+            "buildingUse": "제2종근린생활",
+            "pricePerSqm": 22447622,
+            "pricePerPyeong": 74207013
+          },
+          {
+            "area": 75.46,
+            "floors": 0,
+            "address": "서초구 샘플동 ",
+            "dealDay": 14,
+            "dealYear": 2026,
+            "dealMonth": 9,
+            "dealAmount": 550000000,
+            "_isFallback": false,
+            "buildingUse": "제2종근린생활",
+            "pricePerSqm": 7288630,
+            "pricePerPyeong": 24094643
+          },
+          {
+            "area": 23.37,
+            "floors": 15,
+            "address": "서초구 샘플동 ",
+            "dealDay": 17,
+            "dealYear": 2026,
+            "dealMonth": 9,
+            "dealAmount": 170000000,
+            "_isFallback": false,
+            "buildingUse": "숙박",
+            "pricePerSqm": 7274283,
+            "pricePerPyeong": 24047217
+          },
+          {
+            "area": 10.11,
+            "floors": 0,
+            "address": "서초구 샘플동 ",
+            "dealDay": 16,
+            "dealYear": 2026,
+            "dealMonth": 9,
+            "dealAmount": 270000000,
+            "_isFallback": false,
+            "buildingUse": "판매",
+            "pricePerSqm": 26706231,
+            "pricePerPyeong": 88285059
+          },
+          {
+            "area": 23.38,
+            "floors": 9,
+            "address": "서초구 샘플동 ",
+            "dealDay": 15,
+            "dealYear": 2026,
+            "dealMonth": 9,
+            "dealAmount": 169000000,
+            "_isFallback": false,
+            "buildingUse": "숙박",
+            "pricePerSqm": 7228400,
+            "pricePerPyeong": 23895537
+          },
+          {
+            "area": 33.28,
+            "floors": 0,
+            "address": "서초구 샘플동 ",
+            "dealDay": 19,
+            "dealYear": 2026,
+            "dealMonth": 9,
+            "dealAmount": 679000000,
+            "_isFallback": false,
+            "buildingUse": "제2종근린생활",
+            "pricePerSqm": 20402644,
+            "pricePerPyeong": 67446755
+          }
+        ]
+      },
+      "financials": {
+        "wacc": null,
+        "capRate": null,
+        "posture": "development",
+        "irr5Year": null,
+        "annualNoi": {
+          "base": 0,
+          "best": 0,
+          "worst": 0
+        },
+        "disclaimer": "AI 건축 규모 검토 및 사업수지 추정값 (참고용). 인허가 및 시공 조건에 따라 변동될 수 있습니다.",
+        "pricePerSqm": 39279338,
+        "yieldOnCost": null,
+        "annualRentBil": null,
+        "loanAmountBil": null,
+        "equityRequired": 242,
+        "landValueRatio": 100,
+        "leveragedYield": null,
+        "pricePerPyeong": 130000000,
+        "devHoldYieldPct": null,
+        "totalDepositBil": null,
+        "landCostRatioPct": 83.3,
+        "regulationExpiry": "2028-05-18",
+        "devProfitMarginPct": null,
+        "grossYieldOnEquity": null,
+        "landPricePerPyeong": 13000,
+        "landValueRatioNote": "신축/개발 부지 — 토지 매입가 100% 반영",
+        "regulationDaysLeft": 590,
+        "constructionCostBil": 34.8,
+        "totalProjectCostBil": 290.6,
+        "grossYieldStabilized": null,
+        "estConstructionCostBil": 34.8,
+        "expectedSalesRevenueBil": null
+      },
+      "permitSpec": {
+        "status": "in_progress",
+        "permitKinds": []
+      },
+      "photo_urls": [
+        "$asset-data:development/photo-01.png",
+        "$asset-data:development/photo-02.png"
+      ],
+      "vacateSpec": {
+        "responsibility": "seller"
+      },
+      "approved_at": "2026-10-06T15:53:04.851Z",
+      "askingPrice": 24200000000,
+      "coordinates": null,
+      "dcfEligible": false,
+      "mapImageUrl": null,
+      "releaseTier": "fact_om",
+      "generated_at": "2026-10-06T15:52:47.230Z",
+      "heroSubtitle": "샘플역 소재, 기타, 매각 희망가 200억대",
+      "ssot_summary": {
+        "pnu": null,
+        "pnus": [
+          "샘플명칭",
+          "1165연락처 비공개0016"
+        ],
+        "zoning": "제2종일반주거지역",
+        "address": "예시로",
+        "bcr_pct": 49.76,
+        "far_pct": 325.63,
+        "asset_type": "기타",
+        "price_band": "200억대",
+        "area_signal": "샘플역",
+        "area_source": {
+          "land": "parcel_sum",
+          "total": "public_register"
+        },
+        "fit_summary": null,
+        "max_bcr_pct": 60,
+        "max_far_pct": 200,
+        "size_signal": "614.9평",
+        "floors_above": 5,
+        "floors_below": 1,
+        "parcel_count": 2,
+        "land_area_sqm": 616.1,
+        "land_category": "대",
+        "vacancy_signal": null,
+        "vacancy_status": null,
+        "caution_summary": "등기부등본, 건축물대장, 토지대장 및 토지이용계획확인서 확인이 필요합니다. 임대차·공실 현황과 신축 스태킹 플랜의 인허가 및 사업성 전제는 별도 실사가 필요합니다.",
+        "completion_year": 1990,
+        "register_main_pnu": "샘플명칭",
+        "investment_posture": "development",
+        "asking_price_manwon": 2420000,
+        "total_gross_area_sqm": 2032.59,
+        "register_attached_pnus": [
+          "1165연락처 비공개0016"
+        ]
+      },
+      "boundary_note": "본 자료는 제공자료와 공개정보를 바탕으로 한 예비 검토 자료이며, 투자 권유, 감정평가, 법률·세무·대출 가능성 판단을 목적으로 하지 않습니다. 실제 거래 여부는 별도 실사와 전문가 검토를 통해 판단해야 합니다.",
+      "external_data": {
+        "errors": [],
+        "address": "예시로",
+        "enrichedAt": "2026-10-06T15:52:41.594Z",
+        "hasPublicData": true,
+        "fallbackStatus": {
+          "landPrice": null,
+          "landUsePlan": null,
+          "locationPoi": null,
+          "buildingRegister": null
+        }
+      },
+      "ogDescription": "샘플역 · 기타 · 200억대 · 샘플역 더블역세권 도보 3~4분, 샘플역에 위치한 1990년 준공",
+      "developmentSpec": {
+        "targetUse": "office",
+        "contractorStatus": "undecided",
+        "targetScalePyung": 464,
+        "constructionCostPerPyung": 750,
+        "landPricePerPyeongManwon": 13000
+      },
+      "readiness_score": 65,
+      "dataCompleteness": {
+        "generatedAt": "2026-10-06T15:52:47.237Z",
+        "qualityGrade": "B",
+        "buildingRegister": true,
+        "pptxExportAllowed": true,
+        "buildingRegisterSource": "loaded"
+      },
+      "resolved_address": "서울특별시 샘플구 샘플동",
+      "financialWarnings": [],
+      "investmentPosture": "development",
+      "investment_posture": "development",
+      "keyInvestmentPoint": "샘플역 소재, 기타, 매각 희망가 200억대",
+      "asking_price_manwon": 2420000,
+      "approval_target_hash": "sha256:caba3781fca378d3614acccc33bd901ab3fff649a9e2834d8f4752eead72ce88",
+      "broker_physical_inputs": {
+        "parking_count": 12,
+        "elevator_count": 1
+      }
+    }
+  },
+  "building": {
+    "id": "f3333333-일대-3333-111111111111",
+    "created_by_role": "broker",
+    "input_type": "broker_memo",
+    "raw_input": "샘플동 -14, 16번지 샘플빌딩 DEV 매각\n매각가 약 242억 (토지평당 1.3억)\n2종일반주거, 1990년 준공\nB1~5F, 주차 12대\n강남대로 이면, 트리플 역세권\n샘플역 도보 4분, 샘플역 도보 7분\n매도인 명도 조건 - 현재 임차인 명도 협의 중 및 완료 상태\n다필지 (일대, 일대)\n신축 후 임대 예상 스태킹 플랜 포함",
+    "area_signal": "샘플권역",
+    "asset_type": "기타",
+    "price_band": "200억대",
+    "size_signal": "지하 1층~지상 5층, 주차 12대, 다필지",
+    "current_use_signal": null,
+    "vacancy_signal": null,
+    "fit_summary": "샘플역 소재 기타으로, 핵심 입지 및 교통 인프라 기반의 자산 가치가 형성되어 있습니다.",
+    "caution_summary": "등기부등본, 건축물대장, 토지대장 및 토지이용계획확인서 확인이 필요합니다. 임대차·공실 현황과 신축 스태킹 플랜의 인허가 및 사업성 전제는 별도 실사가 필요합니다.",
+    "hidden_fields": [
+      "exact_address",
+      "tenant_name",
+      "negotiation_memo",
+      "owner_identity"
+    ],
+    "layers": {
+      "finance": {
+        "vacancy_pct": null,
+        "loan_amount_krw": null,
+        "asking_price_krw": 24200000000,
+        "monthly_rent_krw": null,
+        "total_deposit_krw": null,
+        "loan_amount_manwon": null,
+        "asking_price_manwon": 2420000,
+        "monthly_rent_manwon": null,
+        "total_deposit_manwon": null
+      },
+      "location": {
+        "pnu": null,
+        "address": "샘플동·샘플역권역",
+        "raw_address": null
+      },
+      "lease_summary": {
+        "vacancy_pct": null,
+        "monthly_rent_krw": null,
+        "total_deposit_krw": null,
+        "monthly_rent_manwon": null,
+        "total_deposit_manwon": null
+      }
+    },
+    "confidence": {
+      "assetType": "needs_verification",
+      "priceBand": "user_provided",
+      "areaSignal": "user_provided",
+      "fitSummary": "ai_hypothesis"
+    },
+    "disclosure": {
+      "guard_checked": true
+    },
+    "status": "public_signal_ready",
+    "created_at": "2026-10-06T14:52:30.390166+00:00",
+    "updated_at": "2026-10-06T15:53:08.056067+00:00",
+    "promotion_score": 0.345,
+    "promotion_updated_at": "2026-10-06T14:52:33.301+00:00",
+    "matched_buyer_count": 0,
+    "vacancy_inquiry_count": 0,
+    "vacancy_avg_fit_score": null,
+    "vacancy_demand_verified": false,
+    "iot_daily_footfall": null,
+    "iot_avg_dwell_minutes": null,
+    "iot_peak_hour": null,
+    "iot_footfall_trend": null,
+    "iot_monthly_energy_kwh": null,
+    "iot_energy_efficiency": null,
+    "iot_floor_occupancy": null,
+    "iot_device_id": null,
+    "iot_last_synced_at": null,
+    "verification_status": "skipped",
+    "verification_details": {
+      "checks": {
+        "purposeMatch": null,
+        "buildingExists": null,
+        "areaWithinRange": null
+      },
+      "status": "skipped",
+      "details": {
+        "aiAddress": "샘플역",
+        "aiAssetType": "기타",
+        "errorReason": "주소 파싱 실패 (시군구/법정동 분리 불가)",
+        "aiSizeSignal": "지하 1층~지상 5층, 주차 12대, 다필지"
+      },
+      "resolvedComponents": null
+    },
+    "verified_at": null,
+    "raw_address": null,
+    "canonical_property_id": null,
+    "address": "서울특별시 샘플구 샘플동 (상세 지번 비공개)",
+    "pnu": null,
+    "lat": 0,
+    "lng": 0,
+    "investment_posture": "development"
+  },
+  "broker": {
+    "display_name": "가상 담당 중개사",
+    "company_name": "가상 부동산중개법인",
+    "phone": "연락처 비공개(예시)",
+    "email": "contact-redacted",
+    "registration_no": "예시-등록번호"
+  },
+  "liveEnrichment": {
+    "cadastralMapImage": "$asset-data:development/cadastral.png",
+    "hasCadastralMap": true,
+    "locationPoi": {
+      "nearestStation": {
+        "name": "샘플역",
+        "lat": 0,
+        "lng": 0,
+        "distanceM": 267,
+        "walkMinutes": 3,
+        "line": "샘플선"
+      },
+      "poiCounts": {
+        "subway": 8,
+        "busStop": 0,
+        "cafe": 118,
+        "parking": 70,
+        "restaurant": 392,
+        "convenience": 31
+      },
+      "keySpots": [
+        {
+          "name": "주요 거점 1",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 267,
+          "category": "subway",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주요 거점 2",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 331,
+          "category": "subway",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주요 거점 3",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 36,
+          "category": "landmark",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주요 거점 4",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 92,
+          "category": "landmark",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주요 거점 5",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 108,
+          "category": "landmark",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        }
+      ],
+      "candidateSpots": [
+        {
+          "name": "주변 상권 1",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 36,
+          "category": "landmark",
+          "categoryName": "가정,생활 > 통신판매 > 인터넷쇼핑몰",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 2",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 63,
+          "category": "hospital",
+          "categoryName": "의료,건강 > 병원 > 비뇨기과",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 3",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 68,
+          "category": "hospital",
+          "categoryName": "의료,건강 > 병원 > 성형외과",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 4",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 77,
+          "category": "hospital",
+          "categoryName": "의료,건강 > 병원 > 일반의원",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 5",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 92,
+          "category": "landmark",
+          "categoryName": "가정,생활 > 통신판매 > 인터넷쇼핑몰",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 6",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 99,
+          "category": "hospital",
+          "categoryName": "의료,건강 > 병원 > 신경외과",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 7",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 105,
+          "category": "hospital",
+          "categoryName": "의료,건강 > 병원 > 소아청소년과",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 8",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 107,
+          "category": "landmark",
+          "categoryName": "문화,예술 > 문화시설 > 미술관",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 9",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 108,
+          "category": "landmark",
+          "categoryName": "가정,생활 > 통신판매 > 인터넷쇼핑몰",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 10",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 138,
+          "category": "landmark",
+          "categoryName": "여행 > 관광,명소 > 테마거리 > 먹자골목",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 11",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 153,
+          "category": "landmark",
+          "categoryName": "교통,수송 > 교통시설 > 주차장",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 12",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 159,
+          "category": "landmark",
+          "categoryName": "부동산 > 주거시설 > 아파트",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 13",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 169,
+          "category": "landmark",
+          "categoryName": "부동산 > 주거시설 > 아파트",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 14",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 185,
+          "category": "landmark",
+          "categoryName": "여행 > 숙박 > 호텔",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 15",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 188,
+          "category": "landmark",
+          "categoryName": "여행 > 숙박 > 호텔",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 16",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 192,
+          "category": "landmark",
+          "categoryName": "가정,생활 > 친목 > 동창회,동문회",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 17",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 203,
+          "category": "landmark",
+          "categoryName": "여행 > 숙박 > 호텔",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 18",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 224,
+          "category": "landmark",
+          "categoryName": "문화,예술 > 문화시설 > 미술관",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 19",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 227,
+          "category": "landmark",
+          "categoryName": "여행 > 숙박 > 여관,모텔",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 20",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 234,
+          "category": "landmark",
+          "categoryName": "여행 > 숙박 > 여관,모텔",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 21",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 237,
+          "category": "landmark",
+          "categoryName": "문화,예술 > 문화시설 > 전시관",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 22",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 256,
+          "category": "landmark",
+          "categoryName": "여행 > 숙박 > 여관,모텔",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 23",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 257,
+          "category": "landmark",
+          "categoryName": "문화,예술 > 문화시설 > 미술관",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 24",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 267,
+          "category": "subway",
+          "categoryName": "교통,수송 > 지하철,전철 > 신분당선",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 25",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 289,
+          "category": "landmark",
+          "categoryName": "여행 > 숙박 > 게스트하우스",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 26",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 331,
+          "category": "subway",
+          "categoryName": "교통,수송 > 지하철,전철 > 수도권3호선",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 27",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 366,
+          "category": "landmark",
+          "categoryName": "여행 > 숙박 > 게스트하우스",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 28",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 383,
+          "category": "landmark",
+          "categoryName": "여행 > 숙박 > 여관,모텔",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 29",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 398,
+          "category": "landmark",
+          "categoryName": "여행 > 숙박 > 여관,모텔",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 30",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 398,
+          "category": "landmark",
+          "categoryName": "문화,예술 > 문화시설 > 공연장,연극극장",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 31",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 404,
+          "category": "subway",
+          "categoryName": "교통,수송 > 지하철,전철 > 수도권7호선",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 32",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 405,
+          "category": "public",
+          "categoryName": "사회,공공기관 > 지방행정기관 > 행정복지센터 > 동행정복지센터",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 33",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 405,
+          "category": "landmark",
+          "categoryName": "여행 > 숙박 > 게스트하우스",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 34",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 409,
+          "category": "landmark",
+          "categoryName": "문화,예술 > 문화시설 > 공연장,연극극장",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 35",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 423,
+          "category": "landmark",
+          "categoryName": "여행 > 숙박",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 36",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 427,
+          "category": "public",
+          "categoryName": "사회,공공기관 > 행정기관 > 경찰서 > 치안센터",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 37",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 431,
+          "category": "landmark",
+          "categoryName": "여행 > 숙박",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 38",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 467,
+          "category": "landmark",
+          "categoryName": "문화,예술 > 문화시설 > 전시관",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 39",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 472,
+          "category": "subway",
+          "categoryName": "교통,수송 > 지하철,전철 > 신분당선",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 40",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 473,
+          "category": "landmark",
+          "categoryName": "문화,예술 > 문화시설 > 공연장,연극극장",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 41",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 495,
+          "category": "landmark",
+          "categoryName": "문화,예술 > 문화시설 > 전시관",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 42",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 500,
+          "category": "landmark",
+          "categoryName": "교통,수송 > 도로시설 > IC > 고속도로IC",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 43",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 500,
+          "category": "landmark",
+          "categoryName": "문화,예술 > 문화시설 > 전시관",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 44",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 500,
+          "category": "landmark",
+          "categoryName": "문화,예술 > 문화시설 > 전시관",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 45",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 518,
+          "category": "landmark",
+          "categoryName": "문화,예술 > 문화시설 > 공연장,연극극장",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 46",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 527,
+          "category": "landmark",
+          "categoryName": "여행 > 숙박 > 호텔",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 47",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 535,
+          "category": "landmark",
+          "categoryName": "여행 > 관광,명소 > 테마거리",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 48",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 546,
+          "category": "university",
+          "categoryName": "교육,학문 > 학교 > 중학교",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 49",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 556,
+          "category": "public",
+          "categoryName": "사회,공공기관 > 외국기관 > 대사관,영사관,외국공관",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 50",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 579,
+          "category": "landmark",
+          "categoryName": "여행 > 관광,명소 > 테마거리",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 51",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 586,
+          "category": "shopping",
+          "categoryName": "가정,생활 > 슈퍼마켓 > 대형슈퍼 > 이마트에브리데이",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 52",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 586,
+          "category": "landmark",
+          "categoryName": "문화,예술 > 문화시설 > 미술관",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 53",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 604,
+          "category": "shopping",
+          "categoryName": "가정,생활 > 슈퍼마켓 > 대형슈퍼 > 이마트에브리데이",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 54",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 612,
+          "category": "shopping",
+          "categoryName": "가정,생활 > 슈퍼마켓 > 대형슈퍼 > GS더프레시",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 55",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 614,
+          "category": "landmark",
+          "categoryName": "문화,예술 > 문화시설 > 전시관",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 56",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 618,
+          "category": "landmark",
+          "categoryName": "문화,예술 > 문화시설 > 공연장,연극극장",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 57",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 623,
+          "category": "shopping",
+          "categoryName": "가정,생활 > 슈퍼마켓 > 대형슈퍼 > GS더프레시",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 58",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 632,
+          "category": "subway",
+          "categoryName": "교통,수송 > 지하철,전철 > 수도권3호선",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 59",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 648,
+          "category": "landmark",
+          "categoryName": "여행 > 숙박",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        },
+        {
+          "name": "주변 상권 60",
+          "lat": 0,
+          "lng": 0,
+          "distanceM": 655,
+          "category": "university",
+          "categoryName": "교육,학문 > 학교 > 초등학교",
+          "address": "서울특별시 샘플구 샘플동",
+          "roadAddress": "서울특별시 샘플구 예시로"
+        }
+      ]
+    },
+    "landPriceHistory": {
+      "history": [
+        {
+          "year": "2017",
+          "pricePerSqm": 7640000
+        },
+        {
+          "year": "2018",
+          "pricePerSqm": 8250000
+        },
+        {
+          "year": "2019",
+          "pricePerSqm": 9160000
+        },
+        {
+          "year": "2020",
+          "pricePerSqm": 9900000
+        },
+        {
+          "year": "2021",
+          "pricePerSqm": 12350000
+        },
+        {
+          "year": "2022",
+          "pricePerSqm": 14650000
+        },
+        {
+          "year": "2023",
+          "pricePerSqm": 13810000
+        },
+        {
+          "year": "2024",
+          "pricePerSqm": 14030000
+        },
+        {
+          "year": "2025",
+          "pricePerSqm": 14690000
+        },
+        {
+          "year": "2026",
+          "pricePerSqm": 15650000
+        }
+      ],
+      "cagrPct": 8.3,
+      "totalGrowthPct": 104.8,
+      "latestPricePerSqm": 15650000,
+      "oldestPricePerSqm": 7640000
+    },
+    "landUsePlan": {
+      "zoningDistrict": "제2종일반주거지역",
+      "zoningOverlap": [],
+      "buildingCoverageMax": 60,
+      "floorAreaRatioMax": 200,
+      "landArea": 511.7,
+      "landShape": "사다리형",
+      "terrain": "평지",
+      "roadAccess": "소로각지",
+      "landUseSituation": "상업용",
+      "_source": "vworld"
+    },
+    "landUseByParcel": [
+      {
+        "pnu": null,
+        "zoningDistrict": "제2종일반주거지역"
+      },
+      {
+        "pnu": null,
+        "zoningDistrict": "제2종일반주거지역"
+      }
+    ]
+  },
+  "urlTier": "basic"
+}

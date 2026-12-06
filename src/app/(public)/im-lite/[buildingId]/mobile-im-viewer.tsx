@@ -1762,7 +1762,7 @@ export function MobileIMViewer({
                 ✓ 공적장부·실거래 검증필
               </span>
             ) : (
-              <span className="text-sm font-semibold text-[#475569] bg-[#F8FAFC] border border-[#CBD5E1] px-2.5 py-1 rounded-lg max-w-full break-keep">
+              <span className="hidden sm:inline-flex text-sm font-semibold text-[#475569] bg-[#F8FAFC] border border-[#CBD5E1] px-2.5 py-1 rounded-lg max-w-full break-keep">
                 중개인 입력 기준 · 공적장부 대조 예정
               </span>
             )}
@@ -3101,18 +3101,28 @@ export function MobileIMViewer({
         {inAppWebView && !dismissedWebViewBanner && (
           <div
             data-testid="inapp-webview-banner"
-            className="bg-[#FFFBEB] border-b border-[#FDE68A] px-4 py-2 text-[#92400E]"
+            className="bg-[#FFFBEB] border-b border-[#FDE68A] px-3.5 py-2 text-[#92400E]"
           >
-            <div className="max-w-2xl mx-auto flex flex-wrap items-center justify-between gap-2 text-sm">
-              <span className="font-semibold">
-                카카오톡 등 앱 내 브라우저에서는 PPTX 파일 저장이 제한될 수 있습니다.
-              </span>
+            <div className="max-w-2xl mx-auto space-y-1.5 text-sm">
+              <div className="flex items-start justify-between gap-2">
+                <span className="font-semibold leading-snug break-keep pt-1">
+                  카카오톡 등 앱 내 브라우저에서는 PPTX 파일 저장이 제한될 수 있습니다.
+                </span>
+                <button
+                  type="button"
+                  aria-label="배너 닫기"
+                  onClick={() => setDismissedWebViewBanner(true)}
+                  className="min-h-[44px] min-w-[44px] shrink-0 -mr-1 -mt-1 px-2 py-1.5 text-[#92400E] hover:text-[#78350F] font-bold cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   data-testid="open-external-browser-btn"
                   onClick={() => void handleOpenExternalBrowser()}
-                  className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[#0F172A] text-white font-bold hover:bg-[#1E293B] transition-colors cursor-pointer"
+                  className="min-h-[44px] min-w-0 flex-1 px-2.5 py-1.5 rounded-lg bg-[#0F172A] text-white font-bold leading-tight hover:bg-[#1E293B] transition-colors cursor-pointer"
                 >
                   외부 브라우저(Safari/Chrome)로 열기
                 </button>
@@ -3120,30 +3130,22 @@ export function MobileIMViewer({
                   type="button"
                   data-testid="copy-im-link-btn"
                   onClick={() => void handleCopyViewerLink()}
-                  className="min-h-[44px] px-3 py-1.5 rounded-lg bg-white border border-[#F59E0B] text-[#92400E] font-bold hover:bg-[#FEF3C7] transition-colors cursor-pointer"
+                  className="min-h-[44px] shrink-0 px-3 py-1.5 rounded-lg bg-white border border-[#F59E0B] text-[#92400E] font-bold hover:bg-[#FEF3C7] transition-colors whitespace-nowrap cursor-pointer"
                 >
                   링크 복사
-                </button>
-                <button
-                  type="button"
-                  aria-label="배너 닫기"
-                  onClick={() => setDismissedWebViewBanner(true)}
-                  className="min-h-[44px] min-w-[44px] px-2 py-1.5 text-[#92400E] hover:text-[#78350F] font-bold cursor-pointer"
-                >
-                  ✕
                 </button>
               </div>
             </div>
           </div>
         )}
 
-        <div className="max-w-2xl mx-auto px-3 sm:px-4 pt-2 grid grid-cols-2 gap-2.5 items-stretch">
+        <div className="max-w-2xl mx-auto px-3 sm:px-4 pt-2 flex items-stretch gap-2">
           <PhoneActionButton
             phone={brokerPhone}
             variant="compact"
             showFormattedNumber={false}
-            className="w-full min-w-0 flex items-stretch gap-1.5"
-            callClassName="flex-1 min-w-0 min-h-[48px] px-2.5 sm:px-3 py-2 bg-[#0F172A] text-white font-bold rounded-xl flex items-center justify-center gap-1.5 hover:bg-[#1E293B] transition-colors cursor-pointer text-sm sm:text-base whitespace-nowrap"
+            className="shrink-0 sm:flex-1 min-w-0 flex items-stretch gap-1.5"
+            callClassName="min-w-0 min-h-[48px] px-3.5 sm:flex-1 sm:px-3 py-2 bg-[#0F172A] text-white font-bold rounded-xl flex items-center justify-center gap-1.5 hover:bg-[#1E293B] transition-colors cursor-pointer text-sm sm:text-base whitespace-nowrap"
             copyClassName="hidden sm:inline-flex min-h-[48px] shrink-0 items-center justify-center gap-1 px-2.5 py-2 bg-white hover:bg-slate-50 border border-[#CBD5E1] text-[#0F172A] font-bold rounded-xl transition-colors cursor-pointer text-sm whitespace-nowrap"
             renderCallContent={
               <>
@@ -3158,14 +3160,14 @@ export function MobileIMViewer({
               </>
             }
             fallbackHref="#10_contact"
-            fallbackClassName="w-full min-w-0 min-h-[48px] px-2.5 sm:px-3 py-2 bg-[#0F172A] text-white font-bold rounded-xl flex items-center justify-center gap-1.5 hover:bg-[#1E293B] transition-colors cursor-pointer text-sm sm:text-base whitespace-nowrap"
+            fallbackClassName="min-w-0 min-h-[48px] px-3.5 sm:w-full sm:px-3 py-2 bg-[#0F172A] text-white font-bold rounded-xl flex items-center justify-center gap-1.5 hover:bg-[#1E293B] transition-colors cursor-pointer text-sm sm:text-base whitespace-nowrap"
           />
           {realKakaoChannelUrl ? (
             <a
               href={realKakaoChannelUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="w-full min-w-0 min-h-[48px] px-2.5 sm:px-3 py-2 bg-[#FEE500] text-[#3C1E1E] font-bold rounded-xl flex items-center justify-center gap-1.5 hover:bg-[#FDD835] transition-colors cursor-pointer text-sm sm:text-base whitespace-nowrap"
+              className="flex-1 min-w-0 min-h-[48px] px-3 py-2 bg-[#FEE500] text-[#3C1E1E] font-bold rounded-xl flex items-center justify-center gap-1.5 hover:bg-[#FDD835] transition-colors cursor-pointer text-sm sm:text-base whitespace-nowrap"
             >
               <span aria-hidden="true" className="shrink-0">💬</span>
               <span>카톡 상담</span>
@@ -3174,7 +3176,7 @@ export function MobileIMViewer({
             <button
               type="button"
               onClick={() => setShowInquiry(true)}
-              className="w-full min-w-0 min-h-[48px] px-2 sm:px-3 py-2 bg-[#1D4ED8] text-white font-bold rounded-xl flex items-center justify-center gap-1 hover:bg-[#1E40AF] transition-colors cursor-pointer text-sm sm:text-base whitespace-nowrap"
+              className="flex-1 min-w-0 min-h-[48px] px-3 py-2 bg-[#1D4ED8] text-white font-bold rounded-xl flex items-center justify-center gap-1.5 hover:bg-[#1E40AF] transition-colors cursor-pointer text-sm sm:text-base whitespace-nowrap"
             >
               <span aria-hidden="true" className="shrink-0">📩</span>
               <span>간편 문의 · 자료 요청</span>

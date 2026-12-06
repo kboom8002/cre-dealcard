@@ -1015,7 +1015,7 @@ export function WorkspaceShell({
                   onManualSync && (
                     <div
                       aria-hidden="true"
-                      className="invisible pointer-events-none select-none flex items-center gap-1.5 text-sm font-semibold px-2.5 py-1 rounded border whitespace-nowrap shrink-0"
+                      className="hidden sm:flex invisible pointer-events-none select-none items-center gap-1.5 text-sm font-semibold px-2.5 py-1 rounded border whitespace-nowrap shrink-0"
                     >
                       <span>저장됨 · 방금</span>
                     </div>

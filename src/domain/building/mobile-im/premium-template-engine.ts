@@ -399,7 +399,10 @@ ${tableRows}
 
       const buildYearStr = useAprYear ? `${useAprYear}년 준공 (${buildingAge}년 경과)` : '준공연도 확인 필요';
       const elevatorStr = elevatorCount > 0 ? `승강기 ${elevatorCount}대` : '승강기 정보 확인 필요';
-      const structureStr = structure !== '확인 필요' ? structure : '구조 확인 필요';
+      const structureStr =
+        structure && structure.trim() !== '-' && structure !== '확인 필요'
+          ? structure
+          : '구조 확인 필요';
 
       return `아래 사항은 **실사(Due Diligence) 과정에서 추가 확인이 필요한 핵심 점검 항목**입니다.${cautionSummary ? `\n\n> ⚠️ ${cautionSummary}` : ""}
 

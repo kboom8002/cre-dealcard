@@ -1,6 +1,6 @@
 {
   "schemaVersion": "p-score-ssot/v1",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "ownerRole": "master",
   "mutationTier": "TIER_2_MASTER_ONLY",
   "formula": "sum_{p in Affected(b)} (gtmWeight[p] * axisSalience[p,a] * max(minDeficit, 5.0 - r2Score[p,a])) * (anyFloorRisk ? floorMultiplier : 1.0)",
@@ -41,6 +41,30 @@
     "auth-guard.ts",
     "proxy.ts",
     "magazine-taskflow.ts",
-    "p-score.json"
-  ]
+    "p-score.json",
+    "frontier-council-weights.json",
+    "src/lib/qa/frontier-council/",
+    "council-latest.v1.json",
+    "expected_facts.json"
+  ],
+  "frontierCouncil": {
+    "policyVersion": "frontier-council-policy/v1",
+    "requiredQuorum": 2,
+    "councilBase": 2.6,
+    "councilCriticalWeight": 1.4,
+    "councilMajorWeight": 0.5,
+    "councilUnanimousBoost": 0.65,
+    "councilAgreementCoef": 0.25,
+    "councilAgreementCap": 1.0,
+    "councilAuthorityCap": 0.7,
+    "councilOnlyMaxScore": 3.49,
+    "hybridCorroborationBoost": 1.15,
+    "hybridSatisfiesCoLocation": true,
+    "humanPinBase": 2.8,
+    "humanPinPerSession": 0.9,
+    "ncMaxScore": 2.9,
+    "pcWarnBelow": 3.5,
+    "openEndedMaxFindings": 2,
+    "maxClustersPerVerdict": 40
+  }
 }

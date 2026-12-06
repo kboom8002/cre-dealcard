@@ -20,5 +20,6 @@
 | [10-powershell-git](rules/10-powershell-git.md) | 43~45 | PowerShell Git 규칙 |
 | [11-prompt-hygiene-cost](rules/11-prompt-hygiene-cost.md) | 46~48 | 프롬프트 위생/바이너리 제거/비용 실측 |
 | [12-im-commercial-testing](rules/12-im-commercial-testing.md) | 71~78 | 워크트리 안전 빌드/PS 도구 요령/오라클 운영·키 약화 금지/단일 면적 해석기/점유 SSOT/공식 법정한도/병합 순서 |
+| [13-frontier-council](rules/13-frontier-council.md) | 80~84 | 3대 프론티어 위원회 가상 반출 게이트/구현자 배제/권위 상한/마스터 가중치 보정 |
 
 > **Note to Agents**: This hub replaces the monolithic AGENTS.md. When you need specific rules, use the `view_file` tool to read the appropriate module in `.agents/rules/`.

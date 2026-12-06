@@ -111,10 +111,16 @@ export function NewsletterTitleStepPanel({
   issueSerialNumber,
 }: NewsletterTitleStepPanelProps) {
   const serialBadge =
-    typeof issueSerialNumber === "number" && issueSerialNumber > 0
-      ? `[자문 제${Math.floor(issueSerialNumber)}호] `
+    typeof issueSerialNumber === "number" &&
+    Number.isFinite(issueSerialNumber) &&
+    issueSerialNumber > 0
+      ? `[자문 제${Math.floor(issueSerialNumber)}호]`
       : "";
-  const fullEmailSubjectPreview = `(광고) [${brokerName || "중개사"}] ${serialBadge}${headline.trim() || yearMonthLabel}`;
+  const coreSubject = headline.trim() || yearMonthLabel;
+  const tailMeta = [serialBadge, (brokerName || "").trim() || "중개사"]
+    .filter(Boolean)
+    .join(" · ");
+  const fullEmailSubjectPreview = `(광고) ${coreSubject}${tailMeta ? ` | ${tailMeta}` : ""}`;
   const mobileGauge = measureMobileSubjectFit(fullEmailSubjectPreview, 28);
   return (
     <div

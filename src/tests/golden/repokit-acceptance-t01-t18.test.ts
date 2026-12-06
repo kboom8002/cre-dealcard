@@ -318,6 +318,7 @@ describe('ChatGPT Repo Kit Editorial Acceptance T01~T18', () => {
         title: '12월 월간호',
         headline: '12월 시장 요약입니다.',
         date: '2026-12-03',
+        marketTemp: '선별 매수',
         url: 'https://credeal.net/magazine/kim/2026-12-03',
         issueSerialNumber: 12,
         monthlyCharts: [

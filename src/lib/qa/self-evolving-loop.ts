@@ -48,6 +48,25 @@ import {
   type QaFlywheelActivityEvent,
 } from './redpen-flywheel-analyzer';
 import { verifyNewsletterCopyControlPairs } from './newsletter-ppgt-personas';
+import {
+  UNMASKED_JIBUN_DASH_RE,
+  scrubTelemetryString,
+} from './telemetry-scrubber';
+import {
+  OPS_BOUNDARY_SURFACE_MAP,
+  STEP_SURFACE_MAP,
+  buildCouncilAgendas,
+  collectHumanCouncilSignals,
+  normalizeSurfaceTokenToKey,
+  normalizeWebRoutePattern,
+  verifyCouncilGovernanceInvariants,
+  type CompactCouncilVerdict,
+  type CouncilAgendaEvidence,
+  type CouncilLoopSummary,
+  type CouncilSignalSource,
+} from './frontier-council';
+
+export { scrubTelemetryString };
 
 // ============================================================================
 // 1. TYPES & CONTRACTS (v2)
@@ -192,6 +211,10 @@ export interface ValueSpecWorkPacket {
 
 export interface EvolutionAgendaItem {
   agendaId: string;
+  surfaceKey?: string | null;
+  signalSource?: CouncilSignalSource;
+  copyOnlyScope?: boolean;
+  councilEvidence?: CouncilAgendaEvidence | null;
   rootCauseCategory: RootCauseCategory;
   governanceTier: GovernanceTier;
   track: EvolutionTrack;
@@ -224,6 +247,7 @@ export interface SafetyGuardCheckResult {
   goodhartLockIntact: boolean;
   immutableEnvelopeIntact: boolean;
   holdoutGuardIntact: boolean;
+  councilGovernanceIntact?: boolean;
   violations: string[];
 }
 
@@ -264,7 +288,9 @@ export interface SelfEvolvingLoopReport {
     p0PromptTuningFields: number;
     specDeficitSignals: number;
     hitlDecisionsRecorded: number;
+    councilVerdictsAttached?: number;
   };
+  councilSummary: CouncilLoopSummary | null;
   axisCalibrations: AxisCalibrationSummary[];
   calibrationBlindspotCount: number;
   agendas: EvolutionAgendaItem[];
@@ -278,31 +304,6 @@ export interface SelfEvolvingLoopReport {
 // ============================================================================
 // 2. ZERO-CONTENT & PII/BLIND SCRUBBER (`High #8`)
 // ============================================================================
-
-const EMAIL_SCRUB_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
-const KR_PHONE_SCRUB_RE = /(?:\+?82[-\s]?|0)1[0-9][-\s]?\d{3,4}[-\s]?\d{4}|\b\d{3}-\d{3,4}-\d{4}\b/g;
-const SHARE_TOKEN_SCRUB_RE = /(?:slk\.|Bearer\s+)[A-Za-z0-9._-]+/gi;
-const RAW_UUID_SCRUB_RE =
-  /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
-const UNMASKED_LOT_SCRUB_RE = /(\S+(?:동|가|리)\s+)\d+(?:-\d+)?(?:\s*번지)?(?!\s*(?:층|호|단계))/g;
-const UNMASKED_JIBUN_DASH_RE = /\b\d{1,4}-\d{1,4}\b(?!\s*(?:층|F|f|단계|문항))/g;
-const UNMASKED_ROAD_BLDG_RE =
-  /(\S+(?:대로|로|길)\s+)\d+(?:-\d+)?(?!\s*(?:길|번길|일대|인근|권역|단계))/g;
-
-export function scrubTelemetryString(raw: unknown, maxLen = 240): string {
-  if (typeof raw !== 'string') return '';
-  return raw
-    .replace(SHARE_TOKEN_SCRUB_RE, '[TOKEN]')
-    .replace(EMAIL_SCRUB_RE, '[EMAIL]')
-    .replace(KR_PHONE_SCRUB_RE, '[PHONE]')
-    .replace(RAW_UUID_SCRUB_RE, '[UUID]')
-    .replace(UNMASKED_LOT_SCRUB_RE, '$1[지번비공개]')
-    .replace(UNMASKED_ROAD_BLDG_RE, '$1[건물번호비공개]')
-    .replace(UNMASKED_JIBUN_DASH_RE, '[번지비공개]')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, maxLen);
-}
 
 const VALID_SESSION_ID_RE = /^[a-zA-Z0-9_-]{2,128}$/;
 const SAFE_STRUCTURED_TOKEN_RE = /^[a-zA-Z0-9가-힣_()\-]{1,36}$/;
@@ -412,7 +413,8 @@ export interface RootCauseGateInput {
     | 'calibration_blindspot'
     | 'redpen_lexicon'
     | 'byod_field_tuning'
-    | 'spec_deficit_signal';
+    | 'spec_deficit_signal'
+    | 'council_verdict';
   targetFiles: readonly string[];
   paretoNonDegraded: boolean;
   rawSignalText?: string;
@@ -515,11 +517,13 @@ export function verifySelfEvolvingSafetyGuards(
   const nlCopyPairs = verifyNewsletterCopyControlPairs();
   const static35 = verifyR1Static35Rules();
   const v21Probes = verifyR1V21ExtendedProbes();
+  const councilGov = verifyCouncilGovernanceInvariants();
   const violations: string[] = [
     ...pairCheck.failures,
     ...nlCopyPairs.failures,
     ...static35.violations,
     ...v21Probes.violations,
+    ...councilGov.violations,
   ];
 
   let goodhartLockIntact = true;
@@ -551,7 +555,8 @@ export function verifySelfEvolvingSafetyGuards(
       v21Probes.passed &&
       goodhartLockIntact &&
       immutableEnvelopeIntact &&
-      holdoutGuardIntact,
+      holdoutGuardIntact &&
+      councilGov.passed,
     antiSycophancyPassed:
       pairCheck.negativeControls.every((c) => c.score <= 2.9 && c.floorRisk) &&
       nlCopyPairs.negativeControls.every((c) => c.score <= 2.85 && c.floorRisk),
@@ -561,6 +566,7 @@ export function verifySelfEvolvingSafetyGuards(
     goodhartLockIntact,
     immutableEnvelopeIntact,
     holdoutGuardIntact,
+    councilGovernanceIntact: councilGov.passed,
     violations: Array.from(new Set(violations)),
   };
 }
@@ -729,6 +735,8 @@ export function synthesizeSelfEvolvingLoopReport(params: {
     { timestamps: number[]; actorKeys: Set<string> }
   >();
   let clientErrorEventsCount = 0;
+  let latestCouncilVerdict: CompactCouncilVerdict | null = null;
+  let latestCouncilTs = -1;
 
   for (const ev of params.events) {
     if (!ev || typeof ev !== 'object') continue;
@@ -841,6 +849,19 @@ export function synthesizeSelfEvolvingLoopReport(params: {
         entry.timestamps.push(ts);
         if (ev.actor_id) entry.actorKeys.add(String(ev.actor_id));
         imUpsertTimestampsByEntity.set(entityKey, entry);
+      }
+    } else if (ev.event_type === 'qa_council_verdict') {
+      if (
+        meta.schemaVersion === 'cre-council-verdict/1.0' &&
+        Array.isArray(meta.consensusClusters)
+      ) {
+        const committedIso =
+          typeof meta.committedAt === 'string' ? meta.committedAt : ev.created_at || '';
+        const ts = committedIso ? Date.parse(committedIso) : 0;
+        if (!Number.isNaN(ts) && ts >= latestCouncilTs) {
+          latestCouncilTs = ts;
+          latestCouncilVerdict = meta as unknown as CompactCouncilVerdict;
+        }
       }
     }
   }
@@ -1176,8 +1197,12 @@ export function synthesizeSelfEvolvingLoopReport(params: {
       specDiscoveryBriefKo,
     });
 
+    const firstPersona = BROKER_UX_PERSONAS.find((p) => p.id === item.affectedPersonas[0]);
+    const ppgtSurfaceKey = normalizeWebRoutePattern(firstPersona?.targetRoute);
+
     rawAgendas.push({
       agendaId,
+      surfaceKey: ppgtSurfaceKey,
       rootCauseCategory: gate.rootCauseCategory,
       governanceTier: gate.governanceTier,
       track: gate.track,
@@ -1249,8 +1274,12 @@ export function synthesizeSelfEvolvingLoopReport(params: {
       specDiscoveryBriefKo,
     });
 
+    const stepSurfaceKey =
+      STEP_SURFACE_MAP[stepCode] || STEP_SURFACE_MAP[stepCode.toUpperCase()] || null;
+
     rawAgendas.push({
       agendaId,
+      surfaceKey: stepSurfaceKey,
       rootCauseCategory: gate.rootCauseCategory,
       governanceTier: gate.governanceTier,
       track: gate.track,
@@ -1468,6 +1497,7 @@ export function synthesizeSelfEvolvingLoopReport(params: {
 
     rawAgendas.push({
       agendaId,
+      surfaceKey: normalizeSurfaceTokenToKey(cand.surface),
       rootCauseCategory: gate.rootCauseCategory,
       governanceTier: gate.governanceTier,
       track: gate.track,
@@ -1596,8 +1626,17 @@ export function synthesizeSelfEvolvingLoopReport(params: {
       hitlOptions,
     });
 
+    const byodSurfaceKey = isNewsletterSurface
+      ? fld.field === 'deal_bridge'
+        ? 'nl:monthly:deals'
+        : fld.field === 'headline'
+          ? 'nl:monthly:headline'
+          : 'nl:monthly:briefing'
+      : normalizeSurfaceTokenToKey(fld.surface);
+
     rawAgendas.push({
       agendaId,
+      surfaceKey: byodSurfaceKey,
       rootCauseCategory: gate.rootCauseCategory,
       governanceTier: gate.governanceTier,
       track: gate.track,
@@ -1696,6 +1735,7 @@ export function synthesizeSelfEvolvingLoopReport(params: {
       });
       rawAgendas.push({
         agendaId,
+        surfaceKey: OPS_BOUNDARY_SURFACE_MAP[bucket.boundary.toLowerCase()] ?? null,
         rootCauseCategory: gate.rootCauseCategory,
         governanceTier: gate.governanceTier,
         track: gate.track,
@@ -1730,6 +1770,25 @@ export function synthesizeSelfEvolvingLoopReport(params: {
     promotedOperationalAgendas,
     observedAnomalies,
   };
+
+  // 8) 3-Frontier LLM Council Adapter (Stage 2: Hybrid Corroboration & Authority-Capped Verdicts)
+  const humanCouncilSignals = latestCouncilVerdict
+    ? collectHumanCouncilSignals(params.events, {
+        cohort,
+        minCoLocSessions: minCoLoc,
+      })
+    : new Map();
+  const councilAdapterRes = buildCouncilAgendas({
+    verdict: latestCouncilVerdict,
+    humanSignals: humanCouncilSignals,
+    existingAgendas: rawAgendas,
+    classifyRootCauseGate,
+    resolveAgendaGovernance,
+    paretoPassed: paretoCheck.passed,
+  });
+  if (councilAdapterRes.newAgendas.length > 0) {
+    rawAgendas.push(...councilAdapterRes.newAgendas);
+  }
 
   // Sort all agendas by P-Score descending
   rawAgendas.sort((a, b) => b.pScore - a.pScore || a.agendaId.localeCompare(b.agendaId));
@@ -1824,7 +1883,9 @@ export function synthesizeSelfEvolvingLoopReport(params: {
       p0PromptTuningFields: flywheel.p0PromptTuningFields.length,
       specDeficitSignals: specDeficitPins.length,
       hitlDecisionsRecorded: decisionMap.size,
+      councilVerdictsAttached: latestCouncilVerdict ? 1 : 0,
     },
+    councilSummary: councilAdapterRes.summary,
     axisCalibrations,
     calibrationBlindspotCount: axisCalibrations.filter((c) => c.calibrationBlindspot).length,
     agendas,
@@ -1965,6 +2026,22 @@ export function renderEvolutionBriefMarkdown(report: SelfEvolvingLoopReport): st
           `- **\`${anom.code}\`** (\`${anom.boundaryOrSurface}\`): ${anom.noteKo} → ${anom.promotedToAgenda ? '**안건 자동 승격(>=2세션)**' : '_관측 기록 유지(단일 세션 n=1 가드)_'}`,
         );
       }
+      lines.push('');
+    }
+
+    if (report.councilSummary?.attached) {
+      const cs = report.councilSummary;
+      lines.push('### 1-C. 3대 프론티어 웹앱 교차 비평 합의 (`Frontier Council` · CC-01~07 준수)');
+      lines.push('');
+      lines.push(
+        `- 판정 ID / 가중치 SHA: \`${cs.verdictId}\` / \`${cs.weightsSha256.slice(0, 12)}...\``,
+      );
+      lines.push(
+        `- 유효 비평자: \`${cs.eligibleCriticsCount}\` (구현자 배제: \`${cs.builderExcluded ?? 'none'}\`, 반동조 실격: \`${cs.disqualifiedProviders.join(',') || '없음'}\`)`,
+      );
+      lines.push(
+        `- 정족수 합의: **${cs.consensusClusterCount}건** (⚡ Hybrid 승격 ${cs.hybridUpgradedExistingCount + cs.hybridNewPinAgendaCount}건 · 🤖 위원회 단독 ${cs.councilOnlyAgendaCount}건 · 미접지/수치 기각 ${cs.rejectedUnanchoredTotal + cs.rejectedNumericTotal}건)`,
+      );
       lines.push('');
     }
 

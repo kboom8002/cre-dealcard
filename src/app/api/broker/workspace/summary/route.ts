@@ -69,7 +69,16 @@ export async function GET(request: NextRequest) {
   const auth = await requireBroker(request);
   if (auth.error || !auth.user) return auth.error!;
   const userId = auth.user.id;
-  const supabase = createServiceClient();
+  let supabase: ReturnType<typeof createServiceClient>;
+  try {
+    supabase = createServiceClient();
+  } catch (err) {
+    if (process.env.NODE_ENV === "test") throw err;
+    const { createServerSupabaseClient } = await import("@/lib/supabase/server");
+    supabase = (await createServerSupabaseClient()) as unknown as ReturnType<
+      typeof createServiceClient
+    >;
+  }
   const targetId =
     request.nextUrl.searchParams.get("buildingId") ||
     request.nextUrl.searchParams.get("id");

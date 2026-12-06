@@ -42,6 +42,28 @@ export interface PScoreSsotConfig {
     tier1EstimatedMinutesPerCard: number;
   };
   sharedBlastRadiusPatterns: readonly string[];
+  frontierCouncil: FrontierCouncilPolicy;
+}
+
+export interface FrontierCouncilPolicy {
+  policyVersion: 'frontier-council-policy/v1';
+  requiredQuorum: number;
+  councilBase: number;
+  councilCriticalWeight: number;
+  councilMajorWeight: number;
+  councilUnanimousBoost: number;
+  councilAgreementCoef: number;
+  councilAgreementCap: number;
+  councilAuthorityCap: number;
+  councilOnlyMaxScore: number;
+  hybridCorroborationBoost: number;
+  hybridSatisfiesCoLocation: boolean;
+  humanPinBase: number;
+  humanPinPerSession: number;
+  ncMaxScore: number;
+  pcWarnBelow: number;
+  openEndedMaxFindings: number;
+  maxClustersPerVerdict: number;
 }
 
 export interface ParetoPersonaSnapshot {
@@ -159,7 +181,7 @@ export function computeDeterministicSha256Hex(input: string): string {
     .join('');
 }
 
-function canonicalizeJson(value: unknown): string {
+export function canonicalizeJson(value: unknown): string {
   if (value === null || typeof value !== 'object') {
     return JSON.stringify(value);
   }
@@ -220,6 +242,33 @@ export function validatePScoreSsot(raw: unknown): {
   }
   if (!Array.isArray(cfg.sharedBlastRadiusPatterns) || cfg.sharedBlastRadiusPatterns.length < 3) {
     violations.push('sharedBlastRadiusPatterns must list core shared files');
+  }
+  const fc = cfg.frontierCouncil;
+  if (!fc || typeof fc !== 'object' || fc.policyVersion !== 'frontier-council-policy/v1') {
+    violations.push('frontierCouncil policy missing or invalid policyVersion');
+  } else {
+    if (typeof fc.councilAuthorityCap !== 'number' || fc.councilAuthorityCap <= 0 || fc.councilAuthorityCap > 0.8) {
+      violations.push(`councilAuthorityCap (${String(fc.councilAuthorityCap)}) must be in (0, 0.8]`);
+    }
+    const p0Threshold = cfg.tierThresholds?.P0_immediate ?? 3.5;
+    if (typeof fc.councilOnlyMaxScore !== 'number' || fc.councilOnlyMaxScore <= 0 || fc.councilOnlyMaxScore >= p0Threshold) {
+      violations.push(`councilOnlyMaxScore (${String(fc.councilOnlyMaxScore)}) must stay strictly below P0_immediate (${p0Threshold})`);
+    }
+    if (typeof fc.hybridCorroborationBoost !== 'number' || fc.hybridCorroborationBoost < 0 || fc.hybridCorroborationBoost > 1.5) {
+      violations.push(`hybridCorroborationBoost (${String(fc.hybridCorroborationBoost)}) must be in [0, 1.5]`);
+    }
+    if (typeof fc.requiredQuorum !== 'number' || fc.requiredQuorum < 2) {
+      violations.push(`requiredQuorum (${String(fc.requiredQuorum)}) must be >= 2`);
+    }
+    if (typeof fc.ncMaxScore !== 'number' || fc.ncMaxScore <= 0 || fc.ncMaxScore > 2.9) {
+      violations.push(`Anti-Sycophancy violation: ncMaxScore (${String(fc.ncMaxScore)}) must be <= 2.9`);
+    }
+    if (typeof fc.openEndedMaxFindings !== 'number' || fc.openEndedMaxFindings < 0 || fc.openEndedMaxFindings > 5) {
+      violations.push(`openEndedMaxFindings (${String(fc.openEndedMaxFindings)}) out of [0, 5]`);
+    }
+    if (typeof fc.maxClustersPerVerdict !== 'number' || fc.maxClustersPerVerdict < 5 || fc.maxClustersPerVerdict > 100) {
+      violations.push(`maxClustersPerVerdict (${String(fc.maxClustersPerVerdict)}) out of [5, 100]`);
+    }
   }
 
   return { valid: violations.length === 0, violations };

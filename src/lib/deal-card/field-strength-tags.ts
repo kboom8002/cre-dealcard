@@ -159,8 +159,18 @@ export function buildDeal3TierSpecs(input: Deal3TierSpecInput): Deal3TierSpecRes
       { label: '전면 도로폭', value: clean(input.roadWidthDisplay) },
     ];
   } else {
+    const dep = clean(input.depositDisplay, '');
+    const rent = clean(input.monthlyRentDisplay, '');
+    const isUndisclosed = (s: string) =>
+      !s || s === '-' || /^(?:상세\s*(?:제안서\s*)?확인|확인\s*중|미정|비공개)$/.test(s);
+    const depRentValue =
+      isUndisclosed(dep) && isUndisclosed(rent)
+        ? dep === '확인 중' && rent === '확인 중'
+          ? '확인 중'
+          : '상세 제안서 확인'
+        : `${dep || '-'} / ${rent || '-'}`;
     purposeSpecs = [
-      { label: '보증금 / 월세', value: `${clean(input.depositDisplay, '-')} / ${clean(input.monthlyRentDisplay, '-')}` },
+      { label: '보증금 / 월세', value: depRentValue },
       { label: '현행 임대수익률', value: clean(input.yieldDisplay) },
     ];
   }

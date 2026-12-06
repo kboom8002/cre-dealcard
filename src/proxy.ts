@@ -49,6 +49,7 @@ export const QA_GATED_PREFIXES = [
   '/qa-full-loop-v2',
   '/qa-full-loop-v3',
   '/testguide',
+  '/qa-council',
   '/newsletter-inbox-test',
   '/dealcard-im-test',
 ] as const;

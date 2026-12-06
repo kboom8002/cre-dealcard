@@ -946,7 +946,7 @@ function buildMacroTransitSvgCore(options?: MacroTransitOptions): {
     <line x1="65" y1="512" x2="95" y2="512" stroke="#8B5CF6" stroke-width="4"/>
     <text x="105" y="516" font-family="'맑은 고딕', 'Malgun Gothic', 'Noto Sans KR', sans-serif" font-size="9.5" fill="#94A3B8">5호선 / 9호선 / 신림선</text>
     <line x1="65" y1="532" x2="95" y2="532" stroke="#EF4444" stroke-width="3" stroke-dasharray="4,2"/>
-    <text x="105" y="536" font-family="'맑은 고딕', 'Malgun Gothic', 'Noto Sans KR', sans-serif" font-size="9.5" fill="#94A3B8">신안산선 (2025/2026 예정)</text>
+    <text x="105" y="536" font-family="'맑은 고딕', 'Malgun Gothic', 'Noto Sans KR', sans-serif" font-size="9.5" fill="#94A3B8">신안산선 (2025/2026 광역연결)</text>
     <line x1="65" y1="552" x2="95" y2="552" stroke="#6366F1" stroke-width="3" stroke-dasharray="4,2"/>
     <text x="105" y="556" font-family="'맑은 고딕', 'Malgun Gothic', 'Noto Sans KR', sans-serif" font-size="9.5" fill="#94A3B8">GTX-B / 서부선 (2030 예정)</text>
   </svg>`;

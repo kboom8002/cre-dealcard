@@ -146,9 +146,19 @@ export function isSampleBrokerName(raw: unknown): boolean {
   const cleaned = raw.replace(/\s*\(확인\s*중\)/g, '').trim();
   if (!cleaned) return false;
   if ((SAMPLE_BROKER_NAMES as readonly string[]).includes(cleaned)) return true;
+  if (/^(?:test|demo|sample|e2e)[-_]?(?:user|broker|account|playwright)?\d*$/i.test(cleaned)) {
+    return true;
+  }
   const strippedRole = cleaned
+    .replace(/^(?:대표공인중개사|개업공인중개사|대표중개사|공인중개사|중개사|대표)\s+/u, '')
     .replace(/\s*(?:대표공인중개사|개업공인중개사|대표중개사|공인중개사|중개사|대표)$/u, '')
     .trim();
+  if (
+    strippedRole &&
+    /^(?:test|demo|sample|e2e)[-_]?(?:user|broker|account|playwright)?\d*$/i.test(strippedRole)
+  ) {
+    return true;
+  }
   return Boolean(strippedRole && (SAMPLE_BROKER_NAMES as readonly string[]).includes(strippedRole));
 }
 

@@ -105,18 +105,19 @@ export function assetDir(name: string): string {
 }
 
 /** 스냅샷 JSON 을 읽고 $asset-* 참조를 실제 데이터(data URI / 절대경로)로 복원 */
-export function loadSnapshot(name: string): GoldenSnapshot {
-  const raw = JSON.parse(fs.readFileSync(snapshotPath(name), 'utf8')) as GoldenSnapshot;
+export function loadSnapshot(name: string, opts: { snapDir?: string } = {}): GoldenSnapshot {
+  const baseDir = opts.snapDir || SNAP_DIR;
+  const raw = JSON.parse(fs.readFileSync(path.join(baseDir, `${name}.json`), 'utf8')) as GoldenSnapshot;
   const hydrate = (v: any): any => {
     if (typeof v === 'string') {
       if (v.startsWith(ASSET_DATA)) {
         const rel = v.slice(ASSET_DATA.length);
-        const buf = fs.readFileSync(path.join(SNAP_DIR, rel));
+        const buf = fs.readFileSync(path.join(baseDir, rel));
         const ext = path.extname(rel).slice(1).toLowerCase();
         const mime = ext === 'jpg' ? 'jpeg' : ext;
         return `data:image/${mime};base64,${buf.toString('base64')}`;
       }
-      if (v.startsWith(ASSET_PATH)) return path.join(SNAP_DIR, v.slice(ASSET_PATH.length));
+      if (v.startsWith(ASSET_PATH)) return path.join(baseDir, v.slice(ASSET_PATH.length));
       return v;
     }
     if (Array.isArray(v)) return v.map(hydrate);
@@ -319,11 +320,14 @@ export interface RerenderResult {
   network: NetworkLog;
 }
 
-export async function rerenderSnapshot(name: string, opts: { writeFiles?: boolean } = {}): Promise<RerenderResult> {
+export async function rerenderSnapshot(
+  name: string,
+  opts: { writeFiles?: boolean; snapDir?: string; outDir?: string } = {},
+): Promise<RerenderResult> {
   const t0 = Date.now();
   const net = await installOfflineGuard();
   resetOfflineGuardLog();
-  const snap = loadSnapshot(name);
+  const snap = loadSnapshot(name, { snapDir: opts.snapDir });
 
   const { setOfflineEnrichment } = await import('../../src/domain/building/mobile-im/pptx/basic-im-enrichment');
   setOfflineEnrichment(snap.liveEnrichment ?? null);
@@ -331,15 +335,16 @@ export async function rerenderSnapshot(name: string, opts: { writeFiles?: boolea
   const { MobileImPptxRenderer } = await import('../../src/domain/building/mobile-im/pptx/pptx-renderer');
   const input = await buildRenderInput(snap);
   // W2: capture 가 저장한 랜드마크 풀이 있으면 주입 (resolveLandmarkPool 은 fixture 우선 → 네트워크/캐시 미사용). 없으면 풀 없음(레거시 후보 폴백)
-  const pool = loadPoiPool(name);
+  const pool = opts.snapDir ? null : loadPoiPool(name);
   if (pool) input.landmarkPoolFixture = pool;
   const out = await new MobileImPptxRenderer().render(input as any);
 
   const slides = extractSlideTexts(out.buffer);
   const viewerSections = extractViewerSections(snap.doc.body);
+  const targetOutBase = opts.outDir || OUT_DIR;
   const res: RerenderResult = {
     name,
-    pptxPath: path.join(OUT_DIR, `${name}.pptx`),
+    pptxPath: path.join(targetOutBase, `${name}.pptx`),
     slideCount: out.slideCount,
     slides,
     viewerSections,
@@ -353,7 +358,12 @@ export async function rerenderSnapshot(name: string, opts: { writeFiles?: boolea
     const sfx = process.env.GOLDEN_BRAND_ACCENT
       ? `__brand${process.env.GOLDEN_BRAND_ACCENT.replace('#', '')}`
       : (process.env.GOLDEN_VISUAL_PRESET ? `__${process.env.GOLDEN_VISUAL_PRESET}` : '');
-    const outDir = process.env.GOLDEN_TIER === 'pro' ? path.join(OUT_DIR, 'pro-themes') : OUT_DIR;
+    const outDir =
+      opts.outDir
+        ? opts.outDir
+        : process.env.GOLDEN_TIER === 'pro'
+          ? path.join(OUT_DIR, 'pro-themes')
+          : OUT_DIR;
     res.pptxPath = path.join(outDir, `${name}${sfx}.pptx`);
     fs.mkdirSync(outDir, { recursive: true });
     fs.writeFileSync(res.pptxPath, out.buffer);
