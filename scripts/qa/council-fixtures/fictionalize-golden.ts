@@ -101,6 +101,8 @@ const KNOWN_SOURCE_BUILDING_AND_LANDMARK_NEEDLES = [
   '신사역',
   '논현역',
   '에이치에비뉴호텔',
+  '에이치 에비뉴',
+  '에이치에비뉴',
   '이화여대길',
   '대현동',
   '이대역',

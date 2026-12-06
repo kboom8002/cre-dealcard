@@ -1048,9 +1048,7 @@ export async function getAggregatedBrokerHomeData(
       badge: {
         count: totalBuildings,
         label: totalBuildings > 0 ? `보유 ${totalBuildings}건` : "0건",
-        href: recentBuilding
-          ? `/broker/w/dealcards?buildingId=${encodeURIComponent(recentBuilding.id)}`
-          : "/broker/w/dealcards",
+        href: "/broker/w/dealcards",
         highlight: totalBuildings > 0,
       },
       shortcutNumber: 2,
@@ -1064,9 +1062,7 @@ export async function getAggregatedBrokerHomeData(
       badge: {
         count: imCount,
         label: imCount > 0 ? `보유 ${imCount}건` : "0건",
-        href: recentImTarget
-          ? `/broker/w/im?buildingId=${encodeURIComponent(recentImTarget.id)}`
-          : "/broker/w/im",
+        href: "/broker/w/im",
         highlight: imCount > 0,
       },
       shortcutNumber: 3,

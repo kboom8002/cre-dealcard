@@ -25,14 +25,10 @@ export interface ArchetypeOutput {
 
 export function splitHighlightHierarchy(rawPt: string): { head: string; tail: string } {
   const clean = String(rawPt || '').trim();
-  const dashMatch = clean.match(/^([^—–]{2,12})\s*[—–]\s*(.+)$/);
+  const dashMatch = clean.match(/^([^—–]{2,16})\s*[—–]\s*(.+)$/);
   if (dashMatch) {
     const [, tag, rest] = dashMatch;
-    const subSplit = rest.match(/^(.{6,28}?)\s*(?:(?<!\d),(?!\d)|·|(?=\())\s*(.+)$/);
-    if (subSplit) {
-      return { head: `${tag.trim()} · ${subSplit[1].trim()}`, tail: ` — ${subSplit[2].trim()}` };
-    }
-    return { head: `${tag.trim()} — ${rest.trim()}`, tail: '' };
+    return { head: tag.trim(), tail: `  ·  ${rest.trim()}` };
   }
   const sepMatch = clean.match(/^(.{6,30}?)\s*(?:[—–:]|\s·\s|(?<!\d),\s+)\s*(.+)$/);
   if (sepMatch) {

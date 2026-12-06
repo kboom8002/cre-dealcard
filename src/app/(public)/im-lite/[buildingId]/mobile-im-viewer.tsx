@@ -3128,36 +3128,36 @@ export function MobileIMViewer({
         {inAppWebView && !dismissedWebViewBanner && (
           <div
             data-testid="inapp-webview-banner"
-            className="bg-[#FFFBEB] border-b border-[#FDE68A] px-3.5 py-2 text-[#92400E]"
+            className="bg-[#FFFBEB] border-b border-[#FDE68A] px-3 py-1.5 text-[#92400E]"
           >
-            <div className="max-w-2xl mx-auto space-y-1.5 text-sm">
-              <div className="flex items-start justify-between gap-2">
-                <span className="font-semibold leading-snug break-keep pt-1">
-                  카카오톡 등 앱 내 브라우저에서는 PPTX 파일 저장이 제한될 수 있습니다.
+            <div className="max-w-2xl mx-auto flex flex-col gap-1 text-sm">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="font-semibold leading-tight break-keep text-[15px]">
+                  인앱 브라우저 파일 저장 제한 안내
                 </span>
                 <button
                   type="button"
                   aria-label="배너 닫기"
                   onClick={() => setDismissedWebViewBanner(true)}
-                  className="min-h-[44px] min-w-[44px] shrink-0 -mr-1 -mt-1 px-2 py-1.5 text-[#92400E] hover:text-[#78350F] font-bold cursor-pointer"
+                  className="min-h-[44px] min-w-[44px] -my-1.5 -mr-1.5 shrink-0 px-2 text-[#92400E] hover:text-[#78350F] font-bold cursor-pointer"
                 >
                   ✕
                 </button>
               </div>
-              <div className="flex flex-col min-[400px]:flex-row items-stretch min-[400px]:items-center gap-1.5">
+              <div className="grid grid-cols-[1fr_auto] items-center gap-1.5">
                 <button
                   type="button"
                   data-testid="open-external-browser-btn"
                   onClick={() => void handleOpenExternalBrowser()}
-                  className="min-h-[44px] min-w-0 flex-1 px-3 py-1.5 rounded-lg bg-[#0F172A] text-white font-bold leading-tight hover:bg-[#1E293B] transition-colors cursor-pointer"
+                  className="min-h-[44px] min-w-0 px-2.5 py-1.5 rounded-lg bg-[#0F172A] text-white text-[15px] font-bold leading-tight hover:bg-[#1E293B] transition-colors cursor-pointer"
                 >
-                  외부 브라우저(Safari/Chrome)로 열기
+                  외부 브라우저로 열기
                 </button>
                 <button
                   type="button"
                   data-testid="copy-im-link-btn"
                   onClick={() => void handleCopyViewerLink()}
-                  className="min-h-[44px] shrink-0 px-3 py-1.5 rounded-lg bg-white border border-[#F59E0B] text-[#92400E] font-bold hover:bg-[#FEF3C7] transition-colors whitespace-nowrap cursor-pointer"
+                  className="min-h-[44px] shrink-0 px-3 py-1.5 rounded-lg bg-white border border-[#F59E0B] text-[#92400E] text-[15px] font-bold hover:bg-[#FEF3C7] transition-colors whitespace-nowrap cursor-pointer"
                 >
                   링크 복사
                 </button>

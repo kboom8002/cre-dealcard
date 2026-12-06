@@ -886,14 +886,21 @@ const getDealCardData = cache(async (id: string) => {
         : dbProfile;
     }
     if (demoSnapFallback?.broker) {
+      const demoRepName =
+        demoSnapFallback.broker.representativeName === "홍길동"
+          ? "김도윤"
+          : demoSnapFallback.broker.representativeName;
       resolvedBrokerProfile = {
         ...(resolvedBrokerProfile ?? {}),
-        display_name: resolvedBrokerProfile?.display_name || demoSnapFallback.broker.displayName,
+        display_name:
+          resolvedBrokerProfile?.display_name && resolvedBrokerProfile.display_name !== "홍길동"
+            ? resolvedBrokerProfile.display_name
+            : demoRepName || demoSnapFallback.broker.displayName,
         company: resolvedBrokerProfile?.company || demoSnapFallback.broker.company,
         representative_name:
           resolvedBrokerProfile?.representative_name ||
           resolvedBrokerProfile?.representativeName ||
-          demoSnapFallback.broker.representativeName ||
+          demoRepName ||
           null,
         office_reg_number:
           resolvedBrokerProfile?.office_reg_number ||
@@ -1809,8 +1816,7 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
                 매물 기초 제원
               </h2>
               <span className="text-[15px] font-semibold text-slate-600">
-                {pointProvenance.includes("public") ||
-                (areaDisplay !== "—" && !areaDisplay.includes("미정"))
+                {Boolean(data.building?.is_verified) || pointProvenance.includes("public")
                   ? "건축물대장 · 중개사 확인"
                   : "중개사 입력 기준 · 공적장부 대조 예정"}
               </span>

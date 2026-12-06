@@ -36,6 +36,7 @@ import {
   deriveBrokerAvailability,
   extractBrokerImages,
   readBrokerExtras,
+  subjectLandPricePerPyeongManwon,
 } from './broker-extras-slides';
 
 import { M, CW, KR, NUM, C, setActiveTheme, withThemeIsolation, setDealRibbonText } from './imlib';
@@ -1127,7 +1128,8 @@ export class MobileImPptxRenderer {
           };
 
           if (Number.isFinite(askManwon) && askManwon > 0) {
-            const unitPrice = landPy > 0 ? Math.round(askManwon / landPy) : 0;
+            const ssotLandPerPy = subjectLandPricePerPyeongManwon(ssotBldg, input.doc.body);
+            const unitPrice = ssotLandPerPy ?? (landPy > 0 ? Math.round(askManwon / landPy) : 0);
             const gfaUnitPrice = gfaPy > 0 ? Math.round(askManwon / gfaPy) : 0;
             // Rule 34 & Rule 75: 개발형(development)이거나 면적 결측으로 계산 불가할 때만 중개인 메모 토지평당가 오버라이드 허용.
             // 매각차익형(trading)·수익형·사옥형은 매매가÷대지면적(㎡ 정본) 단일 산식으로 A02·A04·A26·A27 전 구간 1원 단위까지 일치시킨다.
@@ -1147,12 +1149,12 @@ export class MobileImPptxRenderer {
             } else if (unitPrice > 0 && gfaUnitPrice > 0) {
               dataMap['building'].priceTable2 = {
                 label: '평당 매매단가',
-                value: `토지 ${fmtPerPy(askManwon / landPy)} · 연면적 ${gfaUnitPrice.toLocaleString()}만 원/평`,
+                value: `토지 ${fmtPerPy(unitPrice)} · 연면적 ${gfaUnitPrice.toLocaleString()}만 원/평`,
               };
             } else if (unitPrice > 0) {
               dataMap['building'].priceTable2 = {
                 label: '토지평당가',
-                value: `약 ${fmtPerPy(askManwon / landPy)}`,
+                value: `약 ${fmtPerPy(unitPrice)}`,
               };
             } else if (gfaUnitPrice > 0) {
               dataMap['building'].priceTable2 = {
@@ -1271,6 +1273,10 @@ export class MobileImPptxRenderer {
           landUsePlan: enrichment?.landUsePlan,
           buildingRegister: enrichment?.buildingRegister,
           locationFacts: enrichment?.locationFacts,
+          landPriceHistory:
+            (enrichment as any)?.landPriceHistory ??
+            (input.doc.body as any)?.enrichment?.landPriceHistory ??
+            null,
           apartmentHouseholds:
             (enrichment as any)?.apartmentHouseholds ??
             (input.doc.body as any)?.enrichment?.apartmentHouseholds ??

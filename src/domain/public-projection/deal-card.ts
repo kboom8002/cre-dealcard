@@ -523,9 +523,17 @@ export function toPublicDealCard(input: ToPublicDealCardInput): PublicDealCard {
     (rawGfaSqm !== null ? Math.round(rawGfaSqm * 0.3025) : null);
 
   const landAreaDisplay =
-    rawLandPyung !== null && rawLandPyung > 0 ? `약 ${Math.round(rawLandPyung).toLocaleString()}평` : null;
+    rawLandPyung !== null && rawLandPyung > 0
+      ? rawLandSqm !== null && rawLandSqm > 0
+        ? `약 ${Math.round(rawLandSqm).toLocaleString()}㎡ (${Math.round(rawLandPyung).toLocaleString()}평)`
+        : `약 ${Math.round(rawLandPyung).toLocaleString()}평`
+      : null;
   const gfaAreaDisplay =
-    rawGfaPyung !== null && rawGfaPyung > 0 ? `약 ${Math.round(rawGfaPyung).toLocaleString()}평` : null;
+    rawGfaPyung !== null && rawGfaPyung > 0
+      ? rawGfaSqm !== null && rawGfaSqm > 0
+        ? `약 ${Math.round(rawGfaSqm).toLocaleString()}㎡ (${Math.round(rawGfaPyung).toLocaleString()}평)`
+        : `약 ${Math.round(rawGfaPyung).toLocaleString()}평`
+      : null;
 
   const rawZoning = clean(
     str(safeBuilding.zoning) || str(attrs.zoning) || str(imBody.zoning) || '',
@@ -542,15 +550,18 @@ export function toPublicDealCard(input: ToPublicDealCardInput): PublicDealCard {
   const bsmtFloors = positiveOrNull(
     safeBuilding.basement_floors ?? attrs.basementFloors ?? attrs.ugrnd_flr_cnt,
   );
+  const isVerifiedBuilding = Boolean(safeBuilding.is_verified);
+  const missingSpecFallback = isVerifiedBuilding ? '상세 제안서 확인' : '공부·세부자료 확인 중';
+
   const floorsDisplay =
     grndFloors !== null
       ? bsmtFloors !== null && bsmtFloors > 0
         ? `지하 ${Math.round(bsmtFloors)}층 / 지상 ${Math.round(grndFloors)}층`
         : `지상 ${Math.round(grndFloors)}층`
-      : strOrNull(attrs.floorsDisplay ?? attrs.floorScale) || '상세 제안서 확인';
+      : strOrNull(attrs.floorsDisplay ?? attrs.floorScale) || missingSpecFallback;
 
   const parkingCnt = positiveOrNull(safeBuilding.parking_count ?? attrs.parkingCount);
-  const parkingDisplay = parkingCnt !== null ? `${Math.round(parkingCnt)}대` : '상세 제안서 확인';
+  const parkingDisplay = parkingCnt !== null ? `${Math.round(parkingCnt)}대` : missingSpecFallback;
 
   const landUnitManwon =
     bandedMidKrw !== null && rawLandPyung !== null && rawLandPyung > 0
@@ -559,7 +570,7 @@ export function toPublicDealCard(input: ToPublicDealCardInput): PublicDealCard {
   const landUnitDisplay =
     landUnitManwon !== null && landUnitManwon > 0
       ? `약 ${Math.round(landUnitManwon).toLocaleString()}만 원/평`
-      : '상세 제안서 확인';
+      : missingSpecFallback;
 
   const monthlyManwon =
     monthlyRentKrw !== null && monthlyRentKrw > 0 ? Math.round(monthlyRentKrw / 10_000) : null;
@@ -577,28 +588,28 @@ export function toPublicDealCard(input: ToPublicDealCardInput): PublicDealCard {
         return `약 ${low.toFixed(1)}~${(low + 0.5).toFixed(1)}%대`;
       }
     }
-    return '상세 제안서 확인';
+    return missingSpecFallback;
   })();
 
   const rawThreeTier = buildDeal3TierSpecs({
     posture: normalizedCard4Posture,
     priceDisplay: clean(resolvedBandedPrice),
-    landAreaDisplay: landAreaDisplay ?? '상세 제안서 확인',
-    zoningDisplay: rawZoning || '상세 제안서 확인',
-    gfaDisplay: gfaAreaDisplay ?? (clean(str(card4.area)) || '상세 제안서 확인'),
+    landAreaDisplay: landAreaDisplay ?? missingSpecFallback,
+    zoningDisplay: rawZoning || missingSpecFallback,
+    gfaDisplay: gfaAreaDisplay ?? (clean(str(card4.area)) || missingSpecFallback),
     floorsDisplay: clean(floorsDisplay),
-    completionDateDisplay: completionDisplay ?? '상세 제안서 확인',
+    completionDateDisplay: completionDisplay ?? missingSpecFallback,
     depositDisplay:
-      depositManwon !== null ? `${depositManwon.toLocaleString()}만` : '상세 확인',
+      depositManwon !== null ? `${depositManwon.toLocaleString()}만` : isVerifiedBuilding ? '상세 확인' : '확인 중',
     monthlyRentDisplay:
-      monthlyManwon !== null ? `${monthlyManwon.toLocaleString()}만` : '상세 확인',
+      monthlyManwon !== null ? `${monthlyManwon.toLocaleString()}만` : isVerifiedBuilding ? '상세 확인' : '확인 중',
     yieldDisplay: clean(computedYieldDisplay),
     usableAreaDisplay: gfaAreaDisplay ?? '전 층 실사용 협의',
     parkingDisplay,
     evictionDisplay: '입주 일정 협의 가능',
     landUnitPriceDisplay: landUnitDisplay,
-    farPlanDisplay: rawZoning ? `${rawZoning} 기준 신축 검토` : '용적률 상세 제안서 확인',
-    roadWidthDisplay: '접면 도로 상세 제안서 확인',
+    farPlanDisplay: rawZoning ? `${rawZoning} 기준 신축 검토` : missingSpecFallback,
+    roadWidthDisplay: missingSpecFallback,
   });
 
   const sanitizeSpecList = (list: Array<{ label: string; value: string }>) =>

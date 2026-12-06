@@ -151,14 +151,15 @@ export async function maskLiveDomPiiInPlace(page: Page): Promise<void> {
         .replace(/샘플시\\s+샘플시/g, '샘플시');
     };
     const scrub = (s) => scrubNeedles(s)
+      .replace(/\\[PAIR-GOLDEN-SYNTHETIC\\]\\s*/g, '')
       .replace(/(?:slk\\.|Bearer\\s+)[A-Za-z0-9._-]+/gi, '[TOKEN]')
       .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, 'contact@example.test')
       .replace(/\\b\\d{5}-20\\d{2}-\\d{5}\\b/g, '예시-등록번호')
       .replace(/(?:\\+?82[-\\s]?|0)1[0-9][-\\s]?\\d{3,4}[-\\s]?\\d{4}|\\b0[2-6][0-9]?-\\d{3,4}-\\d{4}\\b/g, '연락처 비공개')
       .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, (m) => allowedUuids.has(m.toLowerCase()) ? m : '샘플ID')
       .replace(/\\b1[6-9]\\d{11}\\b/g, 'sample')
-      .replace(/(\\S+(?:동|[1-9]가|리)\\s+)(?:산\\s*)?[1-9]\\d{0,3}(?:-[1-9]\\d{0,3})?(?:\\s*번지)?(?![\\d.,]|\\s*(?:층|호|호실|단계|억|만|원|%|년|월|일|건|실|대|평|㎡|분|초|배|점|세|인|회|개|곳|개소|단지|필지|블록|세대|가구|채|명))/g, '$1(번지 비공개)')
-      .replace(/(\\S+(?:대로|로|길)\\s+)\\d+(?:-\\d+)?(?![\\d.,]|\\s*(?:길|번길|일대|인근|권역|단계|억|만|원|%|년|월|일|주|시간|분|초|건|실|대|평|㎡|배|점|회|개|명|번|자|줄|장|호선))/g, '$1(건물번호 비공개)');
+      .replace(/(\\S+(?:동|[1-9]가|리)\\s+)(?:산\\s*)?[1-9]\\d{0,3}(?:-[1-9]\\d{0,3})?(?:\\s*번지)?(?![\\d.,-]|\\s*(?:층|호|호실|단계|억|만|원|%|년|월|일|건|실|대|평|㎡|분|초|배|점|세|인|회|개|곳|개소|단지|필지|블록|세대|가구|채|명))/g, '$1(번지 비공개)')
+      .replace(/(\\S+(?:대로|로|길)\\s+)\\d+(?:-\\d+)?(?![\\d.,-]|\\s*(?:길|번길|일대|인근|권역|단계|억|만|원|%|년|월|일|주|시간|분|초|건|실|대|평|㎡|배|점|회|개|명|번|자|줄|장|호선))/g, '$1(건물번호 비공개)');
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     const nodes = [];
     let cur;
@@ -205,8 +206,13 @@ export async function maskLiveDomPiiInPlace(page: Page): Promise<void> {
       const href = el.getAttribute('href') || '';
       if (href.startsWith('tel:') || href.startsWith('sms:')) {
         el.removeAttribute('href');
-        el.setAttribute('aria-hidden', 'true');
-        el.style.display = 'none';
+        if (el.closest('dl, [data-testid*="statutory"]')) {
+          el.textContent = '연락처 비공개 (상담 요청 시 안내)';
+          el.style.textDecoration = 'none';
+        } else {
+          el.setAttribute('aria-hidden', 'true');
+          el.style.display = 'none';
+        }
         return;
       }
       const nextHref = scrubNeedles(href)

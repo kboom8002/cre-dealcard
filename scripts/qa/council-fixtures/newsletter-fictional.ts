@@ -60,21 +60,21 @@ const MONTHLY_TOP_NEWS: MagazineEmailNewsInput[] = [
 
 const DAILY_TOP_NEWS: MagazineEmailNewsInput[] = [
   {
-    title: '오늘의 금리·자금시장 점검: 우량 담보 상업용 시설자금 금리 보합권 유지',
-    source: '일간금융',
-    publishedAtYmd: '2026-12-06',
+    title: '금리·자금시장 시황 점검: 우량 담보 상업용 시설자금 금리 보합권 유지',
+    source: '금융시황 큐레이션',
+    publishedAtYmd: '2026-12-04',
     brief: '시중은행 중소법인 시설자금 가산금리가 보합세를 보이며 현금흐름이 검증된 임대수익형 자산 문의가 이어집니다.',
   },
   {
     title: '역세권 대로변 1층 식음·의원 업종 임차 수요 견조, 공실 흡수 속도 개선',
-    source: '상권동향',
-    publishedAtYmd: '2026-12-06',
+    source: '상권동향 큐레이션',
+    publishedAtYmd: '2026-12-04',
     brief: '배후 직장인·거주 수요가 뒷받침되는 코너 상가빌딩 위주로 신규 임차 문의가 꾸준히 유입되고 있습니다.',
   },
   {
     title: '연말 임대차 만기 도래 빌딩, 관리비 정산·원상회복 특약 사전 확인 권고',
-    source: '임대관리',
-    publishedAtYmd: '2026-12-05',
+    source: '임대실무 체크',
+    publishedAtYmd: '2026-12-03',
     brief: '재계약 협상 시 임대료 인상 폭뿐 아니라 공용 관리비 비목과 시설 유지보수 범위를 명확히 합의하는 것이 안전합니다.',
   },
 ];
@@ -82,19 +82,19 @@ const DAILY_TOP_NEWS: MagazineEmailNewsInput[] = [
 const SPECIAL_TAX_TOP_NEWS: MagazineEmailNewsInput[] = [
   {
     title: '상업용 빌딩 세대 승계 시 일반 증여·부담부증여 합산 세액 비교 점검',
-    source: '세무브리핑',
-    publishedAtYmd: '2026-12-05',
+    source: '세무실무 큐레이션',
+    publishedAtYmd: '2026-12-04',
     brief: '담보대출과 임대보증금 승계 비율에 따라 수증자 증여세와 증여자 양도소득세 합산 부담이 달라져 사전 모의계산이 필수입니다.',
   },
   {
     title: '중소형 빌딩 감정평가 기준 시가 반영 강화, 증여 전 평가 시점 관리 중요',
-    source: '자산승계',
-    publishedAtYmd: '2026-12-04',
+    source: '자산승계 체크',
+    publishedAtYmd: '2026-12-03',
     brief: '기준시가와 추정 시가 격차가 큰 상업용 부동산은 감정평가 기준일과 임대차 현황 정리를 먼저 마쳐야 세무 리스크를 줄일 수 있습니다.',
   },
   {
     title: '개인 보유 대 가족법인 전환 검토 시 취득세 중과 제외 요건·보유세 비교',
-    source: '법인세무',
+    source: '법인세무 체크',
     publishedAtYmd: '2026-12-02',
     brief: '단순 소득세율 비교만으로 법인 전환을 결정하기보다 설립 경과 연수, 본점 소재지, 배당·가업승계 일정까지 종합 검토해야 합니다.',
   },
@@ -102,13 +102,13 @@ const SPECIAL_TAX_TOP_NEWS: MagazineEmailNewsInput[] = [
 
 const MONTHLY_CHARTS: MagazineEmailMonthlyChartInput[] = [
   {
-    title: '서울 주요 업무·상업 권역 중소형 오피스 공실률 추이',
+    title: '서울 주요 업무권역 오피스 공실률 추이',
     label: '2026년 3분기 평균 공실률',
     value: '2.8%',
-    deltaText: '전기 대비 0.3%p 하락 · 역세권 우량 임차 방어력 유지',
-    authorityLabel: '한국부동산원 상업용부동산 임대동향조사 (서울 도심·강남·여의도 표본)',
+    deltaText: '전 분기 대비 0.3%p 하락 · 주요 업무권역 수급 안정',
+    authorityLabel: '한국부동산원 상업용부동산 임대동향조사 (서울 오피스 표본)',
     asOf: '2026년 3분기 확정치 기준',
-    readingGuide: '역세권 중소형 빌딩일수록 병의원·전문직 장기 임차 비중이 높아 공실 변동 폭이 낮게 나타납니다.',
+    readingGuide: '주요 업무권역 오피스의 임대차 만기 갱신율이 유지되며 전 분기 대비 공실률이 소폭 하락했습니다.',
     includeReportingLagNotice: false,
   },
   {
@@ -139,7 +139,7 @@ export function renderFictionalNewsletterHtmls(): RenderedFictionalNewsletter[] 
       edition: 'monthly',
       title: '월간 상업용 부동산 자산관리 리포트 (샘플권역)',
       briefing:
-        '• 한국은행 기준금리 동결 기조 속 핵심 역세권 근생 빌딩 실수요 문의가 회복되고 있습니다.\n• 순영업소득(NOI) 기준 연 임대수익률(Cap Rate) 4.4% 내외 자산이 가격 방어력을 보입니다.\n• 매수 검토 시 담보인정비율(LTV) 한도와 기존 임차인 만기 일정을 함께 점검하시기 바랍니다.',
+        '• 한국은행 기준금리 동결 기조 속 핵심 역세권 근생 빌딩 실수요 문의가 회복되고 있습니다.\n• 시장 자본환원율(순영업소득 NOI ÷ 자산가격, 서울 권역 참고) 4.4% 내외 자산이 가격 방어력을 보입니다.\n• 매수 검토 시 담보인정비율(LTV) 한도와 기존 임차인 만기 일정을 함께 점검하시기 바랍니다.',
       marketTemp: '선별 매수',
       deals: [
         {
@@ -147,8 +147,8 @@ export function renderFictionalNewsletterHtmls(): RenderedFictionalNewsletter[] 
           address: '서울특별시 샘플구 샘플동 (상세 지번 비공개)',
           areaLabel: '연면적 826㎡(약 250평)',
           price: 8_500_000_000,
-          investmentPoint: '보증금 차감 현행 임대수익률 4.3% · 전층 우량 근생 임차 구성',
-          dealUrl: 'https://example.invalid/dc/f1111111-1111-1111-1111-111111111111',
+          investmentPoint: '운영비 차감 전·보증금 차감 현행 임대수익률 4.3% · 전층 근생 임차 구성',
+          dealUrl: '/dc/f1111111-1111-1111-1111-111111111111',
         },
       ],
       topNews: MONTHLY_TOP_NEWS,

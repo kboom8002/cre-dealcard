@@ -32,6 +32,10 @@ import {
   pointUpside,
 } from '@/domain/building/mobile-im/pptx/summary-highlights';
 import { bindRentRollTable } from '@/domain/building/mobile-im/pptx/binder/rent-roll-table-builder';
+import { computeLocationFourGrades } from '@/domain/building/mobile-im/pptx/location-facts-builder';
+import { splitHighlightHierarchy } from '@/domain/building/mobile-im/pptx/archetypes/a02-stat-grid';
+import { toPublicDealCard } from '@/domain/public-projection/deal-card';
+import { AdvisorSignatureCard } from '@/components/legal/AdvisorSignatureCard';
 import { DealCardEditorColumn } from '@/app/(broker)/broker/w/dealcards/_components/DealCardEditorColumn';
 import { TERMS } from '@/lib/ux/lexicon';
 import { generateMacroTransitDiagram } from '@/services/macro-transit-engine';
@@ -624,5 +628,104 @@ describe('Wave 4 — 3-Frontier Council Consensus & Critical Remediation Immunit
       />,
     );
     expect(cleanHtml).toContain(TERMS.statusReflectedOnCustomer);
+  });
+
+  it('W4-14: scrubTelemetryString preserves YY-MM-DD timestamps ("26-12-06 10:43:22") while still scrubbing real lot numbers', () => {
+    const inboxLine = '미등록 열람자 · 1회 열람 26-12-06 10:43:22';
+    expect(scrubTelemetryString(inboxLine)).toBe(inboxLine);
+    expect(scrubTelemetryString('당산동5가 11-47 매물')).toContain('[지번비공개]');
+    expect(scrubTelemetryString('번지 395-12 확인')).toContain('[번지비공개]');
+  });
+
+  it('W4-15: computeLocationFourGrades differentiates commercial POI counts (40 vs 390) and binds landPriceHistory CAGR instead of convenience-store "우수"', () => {
+    const modest = computeLocationFourGrades({
+      mergedStations: [],
+      foodCount: 25,
+      cafeCount: 10,
+      convCount: 5,
+      facilityLabels: ['샘플주민센터', '샘플우체국'],
+      landPriceHistory: { cagrPct: 2.6, history: [{ year: '2022' }, { year: '2026' }] },
+    });
+    expect(modest.find((g) => g.key === 'commercial')?.grade).toBe('양호');
+    expect(modest.find((g) => g.key === 'amenity')?.grade).toBe('양호');
+    expect(modest.find((g) => g.key === 'amenity')?.basis).toContain('개별공시지가');
+
+    const dense = computeLocationFourGrades({
+      mergedStations: [],
+      foodCount: 260,
+      cafeCount: 110,
+      convCount: 20,
+      landPriceHistory: { cagrPct: 5.4, history: [{ year: '2021' }, { year: '2026' }] },
+    });
+    expect(dense.find((g) => g.key === 'commercial')?.grade).toBe('우수');
+    expect(dense.find((g) => g.key === 'amenity')?.grade).toBe('우수');
+  });
+
+  it('W4-16: toPublicDealCard renders dual ㎡/평 area, uses honest unverified fallback, and AdvisorSignatureCard shows withheld phone notice', () => {
+    const pub = toPublicDealCard({
+      id: DEMO_SYNTHETIC_UUIDS[0],
+      building: {
+        id: DEMO_SYNTHETIC_UUIDS[0],
+        area_signal: '강남구 GBD',
+        asset_type: '오피스 빌딩',
+        price_band: '450억대',
+        total_area_sqm: 8500,
+        is_verified: false,
+      },
+      signalCard: null,
+      teaserDoc: null,
+      brokerProfile: {
+        display_name: '김도윤',
+        representative_name: '김도윤',
+        company: '한국상업부동산중개',
+        office_address: '서울특별시 강남구 테헤란로 일대',
+        office_reg_number: '11680-2024-00101',
+        phone: '010-0000-0000', // sample phone -> sanitized out
+        is_licensed: true,
+      },
+      hasImDoc: true,
+      isPptxApproved: false,
+      pptxDownloadUrl: '',
+    });
+
+    const gfaRow = pub.threeTierSpecs.buildingSpecs.find((r) => r.label === '연면적');
+    expect(gfaRow?.value).toBe('약 8,500㎡ (2,571평)');
+    const landRow = pub.threeTierSpecs.commonSpecs.find((r) => r.label === '대지면적');
+    expect(landRow?.value).toBe('공부·세부자료 확인 중');
+
+    const sigHtml = renderToStaticMarkup(
+      <AdvisorSignatureCard
+        brokerName={pub.broker.displayName}
+        brokerPhone={pub.broker.phone}
+        officeName={pub.broker.officeName}
+        officeAddress={pub.broker.officeAddress}
+        officeRegNumber={pub.broker.officeRegNumber}
+        representativeName={pub.broker.representativeName}
+        isLicensed={pub.broker.isLicensed}
+      />,
+    );
+    expect(sigHtml).toContain('연락처');
+    expect(sigHtml).toContain('비공개 (상담 요청 시 안내)');
+    expect(sigHtml).toContain('김도윤');
+  });
+
+  it('W4-17: splitHighlightHierarchy preserves middle-dots inside "(3호선·신분당선)" and development A02 includes +5.5% acquisition cost TCO', () => {
+    const split = splitHighlightHierarchy(
+      '역세권 입지 — 샘플명칭역(3호선·신분당선) 도보 4분(약 340m) 거리에 위치합니다.',
+    );
+    expect(split.head).toBe('역세권 입지');
+    expect(split.tail).toContain('(3호선·신분당선)');
+    expect(split.tail).not.toContain('3호선 — 신분당선');
+
+    const devSummary = buildSummaryFromOverview(
+      '| 항목 | 값 |\n|---|---|\n| 매매 희망가 | 242억 원 |',
+      [{ headers: ['항목', '값'], rows: [['매매 희망가', '242억 원']] }],
+      {
+        heroCard: { posture: 'development', askingPriceDisplay: '242억 원', totalGrossAreaM2: 1882.7 },
+        ssot_summary: { asking_price_manwon: 2_420_000, total_gross_area_sqm: 1882.7 },
+      },
+    );
+    const devMetrics = devSummary.metrics as Array<{ label: string; value: string; sub?: string }>;
+    expect(devMetrics.find((m) => m.label === '총 취득원가 (부대비 포함)')?.value).toBe('약 255.3억 원');
   });
 });

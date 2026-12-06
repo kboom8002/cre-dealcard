@@ -38,7 +38,7 @@ describe('Round 2 Wave 2 — IM 표지·표스타일·렌트롤·입지4등급·
       mainPurpose: '업무시설',
       askingPriceKrw: 4_550_000_000,
     });
-    expect(t2).toBe('영등포구 당산동6가 오피스 빌딩 (오피스, 45.5억)');
+    expect(t2).toBe('영등포구 당산동6가 오피스 빌딩 (45.5억)');
   });
 
   it('2. UNIFIED_TABLE_STYLE은 10.5pt 기본 헤더/본문을 유지하고 styledTable 기본값에 반영된다', () => {

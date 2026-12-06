@@ -169,9 +169,21 @@ export function AdvisorSignatureCard({
             data-testid={statutoryTestId}
             className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 text-[15px] text-slate-900 tabular-nums"
           >
-            {statutory.items.map((item) => {
+            {(statutory.phone
+              ? statutory.items
+              : [
+                  ...statutory.items,
+                  {
+                    key: 'phone' as const,
+                    label: '연락처',
+                    value: '비공개 (상담 요청 시 안내)',
+                  },
+                ]
+            ).map((item) => {
+              const isDialablePhone =
+                item.key === 'phone' && /\d{2,4}[-.\s]?\d{3,4}[-.\s]?\d{4}/.test(item.value);
               const isNumericCode =
-                item.key === 'office_reg_number' || item.key === 'phone';
+                item.key === 'office_reg_number' || isDialablePhone;
               const isFullRow =
                 item.key === 'office_address' || item.key === 'company';
               return (
@@ -194,7 +206,7 @@ export function AdvisorSignatureCard({
                         : 'break-keep [overflow-wrap:anywhere]'
                     }`}
                   >
-                    {item.key === 'phone' ? (
+                    {isDialablePhone ? (
                       <a
                         href={`tel:${item.value.replace(/[^0-9+]/g, '')}`}
                         className="font-bold text-[#0F172A] underline decoration-slate-400 underline-offset-4 hover:text-blue-800 tabular-nums"

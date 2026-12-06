@@ -26,6 +26,10 @@ export interface BuildBasicLocationRightParams {
   landUsePlan?: any;
   buildingRegister?: any;
   locationFacts?: any;
+  landPriceHistory?: {
+    cagrPct?: number | null;
+    history?: Array<{ year?: string; pricePerSqm?: number }>;
+  } | null;
   apartmentHouseholds?: {
     totalHouseholds?: number;
     complexCount?: number;
@@ -62,6 +66,10 @@ export function computeLocationFourGrades(params: {
   address?: string | null;
   pnu?: string | null;
   sigunguCode?: string | null;
+  landPriceHistory?: {
+    cagrPct?: number | null;
+    history?: Array<{ year?: string; pricePerSqm?: number }>;
+  } | null;
   manualOverrides?: Partial<Record<LocationGradeKey, LocationGradeLevel>> | null;
 }): LocationGradeItem[] {
   const {
@@ -77,6 +85,7 @@ export function computeLocationFourGrades(params: {
     address,
     pnu,
     sigunguCode,
+    landPriceHistory,
     manualOverrides,
   } = params;
 
@@ -122,12 +131,12 @@ export function computeLocationFourGrades(params: {
     aptHouseholds > 0 ? `${aptHouseholds.toLocaleString('ko-KR')}세대 배후` : '',
   ].filter(Boolean);
   const commercialBasis = commercialParts.slice(0, 2).join(' · ') || '근린·업무 배후 형성';
-  if (commercialPoiCount >= 40 || aptHouseholds >= 2000) commercialAuto = '우수';
-  else if (commercialPoiCount >= 15 || aptHouseholds >= 800) commercialAuto = '양호';
+  if (commercialPoiCount >= 120 || aptHouseholds >= 2500) commercialAuto = '우수';
+  else if (commercialPoiCount >= 35 || aptHouseholds >= 800) commercialAuto = '양호';
   else if (commercialPoiCount > 0 || aptHouseholds > 0) commercialAuto = '보통';
   else commercialAuto = '보완 필요';
 
-  // 4번째 축: 권역 지가·시장 시그널 (한국부동산원 R-ONE 최근 5년 지가변동률 우선 연동, 미조회 시 생활인프라 폴백)
+  // 4번째 축: 권역 지가·시장 시그널 (한국부동산원 R-ONE 지가변동률 → V-World 개별공시지가 CAGR → 미조회 보수적 안내)
   let marketAuto: LocationGradeLevel = '보통';
   let marketBasis = '권역 상업·업무 인프라';
   const roneSeries =
@@ -137,6 +146,10 @@ export function computeLocationFourGrades(params: {
           sigunguCode: sigunguCode || undefined,
           address: address || undefined,
         })
+      : null;
+  const cagrVal =
+    landPriceHistory?.cagrPct != null && Number.isFinite(Number(landPriceHistory.cagrPct))
+      ? Number(landPriceHistory.cagrPct)
       : null;
 
   if (roneSeries && Array.isArray(roneSeries.points) && roneSeries.points.length >= 2) {
@@ -149,11 +162,21 @@ export function computeLocationFourGrades(params: {
     else if (rate >= 1.5) marketAuto = '양호';
     else if (rate >= 0) marketAuto = '보통';
     else marketAuto = '보완 필요';
+  } else if (cagrVal !== null) {
+    const yrs =
+      Array.isArray(landPriceHistory?.history) && landPriceHistory!.history!.length >= 2
+        ? `${landPriceHistory!.history!.length}년 `
+        : '';
+    marketBasis = `개별공시지가 ${yrs}연 ${cagrVal >= 0 ? '+' : ''}${cagrVal.toFixed(1)}%`;
+    if (cagrVal >= 4.0) marketAuto = '우수';
+    else if (cagrVal >= 2.0) marketAuto = '양호';
+    else if (cagrVal >= 0) marketAuto = '보통';
+    else marketAuto = '보완 필요';
   } else {
     const topFacility = facilityLabels[0]?.replace(/\s+도보.*$/, '').replace(/\s+\(약.*$/, '') || '';
-    marketBasis = topFacility ? `${topFacility} 등 인프라` : '생활·금융·업무 인프라';
-    if (facilityLabels.length >= 2 && convCount >= 5) marketAuto = '우수';
-    else if (facilityLabels.length >= 1 || convCount >= 2) marketAuto = '양호';
+    marketBasis = topFacility ? `지가 미조회 · ${topFacility} 인접` : '지가변동 미조회 · 생활인프라';
+    if (facilityLabels.length >= 2 && convCount >= 5) marketAuto = '양호';
+    else marketAuto = '보통';
   }
 
   const defs: Array<{ key: LocationGradeKey; label: string; autoGrade: LocationGradeLevel; basis: string }> = [
@@ -496,6 +519,7 @@ export function buildBasicLocationRightData(
     landUsePlan = null,
     buildingRegister = null,
     locationFacts = null,
+    landPriceHistory = null,
     apartmentHouseholds = null,
     brokerExtras = null,
     twoLineAddress,
@@ -732,6 +756,7 @@ export function buildBasicLocationRightData(
     facilityLabels,
     address: roadAddress || jibunAddress || twoLineAddress || '',
     pnu: resolvedPnu || undefined,
+    landPriceHistory: landPriceHistory ?? ssot?.landPriceHistory ?? null,
     manualOverrides: brokerExtras?.location_grades ?? null,
   });
 

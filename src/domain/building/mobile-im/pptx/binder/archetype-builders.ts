@@ -1125,6 +1125,9 @@ export function buildSummaryFromOverview(markdown: string, tables: ParsedTable[]
         const firstSentence = vacSentence.split(/(?<=[.。])\s+/)[0].replace(/[.。]\s*$/, '').trim();
         if (firstSentence && firstSentence !== vacInfo && firstSentence.length <= 44) vacMetric.sub = firstSentence;
       }
+      if (!vacMetric.sub && hasAnyVacant) {
+        vacMetric.sub = '임대가능면적 기준 (자가사용 제외)';
+      }
       metrics.push(vacMetric);
     }
     // 보충: 6개 미만이면 실투자금 추가
@@ -1192,7 +1195,11 @@ export function buildSummaryFromOverview(markdown: string, tables: ParsedTable[]
       });
     }
     if (ownerMemo.breakevenYears) {
-      metrics.push({ label: '자가전환 손익분기', value: `약 ${ownerMemo.breakevenYears}년`, sub: BROKER_STATED_TAG });
+      metrics.push({
+        label: '자가전환 손익분기',
+        value: `약 ${ownerMemo.breakevenYears}년`,
+        sub: `${BROKER_STATED_TAG} · 산식 미제공(참고)`,
+      });
     } else if (heroCard.breakevenYears && !ownerMemo.annualSavingsBil) {
       // 계산 손익분기는 계산 절감액을 전제로 함 — 절감액을 중개인 값으로 대체했다면 불일치하므로 생략
       metrics.push({
@@ -1286,7 +1293,7 @@ export function buildSummaryFromOverview(markdown: string, tables: ParsedTable[]
       metrics.push({
         label: '총 취득원가 (부대비 포함)',
         value: `약 ${totalAcqEok.toFixed(1)}억 원`,
-        sub: '취득세 4.6% · 중개보수 등 5.5% 가산',
+        sub: '취득부대비 총 5.5%(취득세 4.6% 포함) 가산',
       });
     }
     } else if (posture === 'development') {
@@ -1329,19 +1336,31 @@ export function buildSummaryFromOverview(markdown: string, tables: ParsedTable[]
     }
     // heroCard.totalGrossAreaM2 는 현황(대장) 연면적 — '신축 연면적' 라벨 사용 금지
     if (heroCard.totalGrossAreaM2) metrics.push({ label: '현황 연면적', value: `${heroCard.totalGrossAreaM2.toLocaleString()}㎡` });
+    const rawDevAskManwon = Number(
+      body?.ssot_summary?.asking_price_manwon ?? body?.asking_price_manwon ?? heroCard.asking_price_manwon ?? 0,
+    );
+    if (Number.isFinite(rawDevAskManwon) && rawDevAskManwon > 0) {
+      const totalDevAcqEok = (rawDevAskManwon * 1.055) / 10_000;
+      metrics.push({
+        label: '총 취득원가 (부대비 포함)',
+        value: `약 ${totalDevAcqEok.toFixed(1)}억 원`,
+        sub: '취득부대비 총 5.5%(취득세 4.6% 포함) 가정',
+      });
+    }
     } else if (posture === 'operating') {
     // 구조화 입력(바텀시트) 우선 → 비어 있는 키만 원문 메모에서 복원. 중개인 값이 heroCard 의 기본 가정(GOP 35% 등)보다 우선
     const hotel = resolveHotelOperating(body, building);
     const won = (n: number) => `${Math.round(n).toLocaleString()}원`;
+    const opSub = `${BROKER_STATED_TAG} · 연간 운영 가정`;
     if (askPrice) metrics.push({ label: '매매 희망가', value: String(askPrice) });
     if (Number(hotel.total_rooms) > 0) metrics.push({ label: '총 객실 수', value: `${hotel.total_rooms}실` });
-    if (Number(hotel.adr_krw) > 0) metrics.push({ label: 'ADR (객실 단가)', value: won(Number(hotel.adr_krw)) });
+    if (Number(hotel.adr_krw) > 0) metrics.push({ label: 'ADR (판매객실 평균요금)', value: won(Number(hotel.adr_krw)), sub: opSub });
     const occ = Number(hotel.occupancy_rate_pct) || Number(heroCard.occPct) || 0;
-    if (occ > 0) metrics.push({ label: 'OCC (점유율)', value: `${occ}%` });
+    if (occ > 0) metrics.push({ label: 'OCC (객실 가동률)', value: `${occ}%`, sub: opSub });
     const revpar = Number(hotel.revpar_krw) || Number(heroCard.revpar) || 0;
-    if (revpar > 0) metrics.push({ label: 'RevPAR (객실당 매출)', value: won(revpar) });
+    if (revpar > 0) metrics.push({ label: 'RevPAR (가용객실당 매출)', value: won(revpar), sub: 'ADR × 객실 가동률' });
     const gopMargin = Number(hotel.gop_margin_pct) || Number(heroCard.gopMarginPct) || 0;
-    if (gopMargin > 0) metrics.push({ label: 'GOP 마진율', value: `${gopMargin}%` });
+    if (gopMargin > 0) metrics.push({ label: 'GOP 영업총이익률', value: `${gopMargin}%`, sub: opSub });
     const annualGopBil = Number(hotel.annual_gop_krw) > 0
       ? Math.round(Number(hotel.annual_gop_krw) / 1e7) / 10
       : (Number(heroCard.noiBaseBil) || 0);
