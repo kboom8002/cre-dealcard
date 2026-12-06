@@ -545,13 +545,14 @@ export function ImEditorPanels({
             data-testid="im-address-section"
           >
             <div onFocusCapture={() => onNotifyEditorFocus("im-unit-location")} className="space-y-2">
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
                 <input
                   id="im-address-input"
                   type="text"
                   data-testid="im-address-input"
                   data-v4-input="true"
                   value={address}
+                  title={address || undefined}
                   onChange={(e) => onChangeAddress(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
@@ -560,7 +561,7 @@ export function ImEditorPanels({
                     }
                   }}
                   placeholder="예: 서울특별시 서초구 잠원동 26-14 (여러 번지는 쉼표 또는 외 2필지)"
-                  className={`min-w-[200px] flex-1 ${WORKBENCH_V4.inputWell}`}
+                  className={`w-full sm:min-w-[200px] sm:flex-1 ${WORKBENCH_V4.inputWell}`}
                 />
                 <GenerativeActionButton
                   testId="im-address-lookup-btn"
@@ -571,6 +572,14 @@ export function ImEditorPanels({
                   주소로 건물 정보 자동 채우기
                 </GenerativeActionButton>
               </div>
+              {address.trim().length > 18 && (
+                <p
+                  data-testid="im-address-full-readout"
+                  className="sm:hidden rounded border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1.5 text-sm font-semibold leading-snug text-[#0F172A] break-keep"
+                >
+                  {address.trim()}
+                </p>
+              )}
               <div
                 data-testid="im-multiparcel-helper-bar"
                 className="flex flex-wrap items-center justify-between gap-2"

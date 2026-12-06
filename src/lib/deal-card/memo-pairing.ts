@@ -93,10 +93,19 @@ export function classifyDealCardOriginGroup(input: {
 }
 
 /**
+ * 내부 합성 골든 테스트 마커(`[PAIR-GOLDEN-SYNTHETIC]`)를 화면 요약 표기에서 제거한다.
+ */
+export function stripInternalQaMemoTag(memoText?: string | null): string {
+  return String(memoText || "")
+    .replace(/^\s*\[PAIR-GOLDEN-SYNTHETIC\]\s*/i, "")
+    .trim();
+}
+
+/**
  * 좌측 목록 카드에 표시할 중개사 전용 1줄 메모 프리뷰를 생성한다.
  */
 export function summarizeMemoOneLine(memoText?: string | null, maxChars = 36): string {
-  const normalized = String(memoText || "")
+  const normalized = stripInternalQaMemoTag(memoText)
     .replace(/\s+/g, " ")
     .trim();
   if (!normalized) return "";
@@ -538,7 +547,7 @@ export function parseMemoIntoCard4(
     ) ||
     text.match(/(?:\d+\s*(?:개동|필지)\s*)?(?:합산|총|합계|통합)\s*(?:연면적|건평)\]?\s*[:：]?\s*(?:약\s*)?([\d,.]+)\s*(평|㎡|m2)/i);
   const gfaSingleMatch = text.match(
-    /(?:연면적|건평|(?<![가-힣0-9])연(?=\s*(?:약\s*)?[\d,]+(?:\.\d+)?\s*(?:평|㎡|m2)))\]?\s*(?:\d+\s*개?동\s*)?[:：]?\s*(?:약\s*)?([\d,.]+)\s*(평|㎡|m2)/i
+    /(?:연면적(?:\s*\(건평\))?|건평|(?<![가-힣0-9])연(?=\s*(?:약\s*)?[\d,]+(?:\.\d+)?\s*(?:평|㎡|m2)))\]?\s*(?:\d+\s*개?동\s*)?[:：]?\s*(?:약\s*)?([\d,.]+)\s*(평|㎡|m2)/i
   );
 
   const landTotalMatch =
@@ -568,20 +577,26 @@ export function parseMemoIntoCard4(
     }
   }
 
+  const parsedGfaPyung = gfaTotalMatch
+    ? toPyung(gfaTotalMatch[1], gfaTotalMatch[2])
+    : gfaSingleMatch
+    ? toPyung(gfaSingleMatch[1], gfaSingleMatch[2])
+    : undefined;
+  const parsedLandPyung = landTotalMatch
+    ? toPyung(landTotalMatch[1], landTotalMatch[2])
+    : summedLandPyung !== undefined
+    ? summedLandPyung
+    : landSingleMatch
+    ? toPyung(landSingleMatch[1], landSingleMatch[2])
+    : undefined;
+
+  const landAreaPyung = parsedLandPyung ?? baseCard4.landAreaPyung;
   const gfaPyung =
-    (gfaTotalMatch
-      ? toPyung(gfaTotalMatch[1], gfaTotalMatch[2])
-      : gfaSingleMatch
-      ? toPyung(gfaSingleMatch[1], gfaSingleMatch[2])
-      : undefined) ?? baseCard4.gfaPyung;
-  const landAreaPyung =
-    (landTotalMatch
-      ? toPyung(landTotalMatch[1], landTotalMatch[2])
-      : summedLandPyung !== undefined
-      ? summedLandPyung
-      : landSingleMatch
-      ? toPyung(landSingleMatch[1], landSingleMatch[2])
-      : undefined) ?? baseCard4.landAreaPyung;
+    parsedGfaPyung !== undefined
+      ? parsedGfaPyung
+      : parsedLandPyung !== undefined && baseCard4.gfaPyung === parsedLandPyung
+      ? undefined
+      : baseCard4.gfaPyung;
 
   let area = baseCard4.area;
   if (posture === "value_add" && landAreaPyung) {
@@ -882,5 +897,154 @@ export function parseMemoIntoCard4(
     provenance: {
       points: ["ai", "ai", "ai"],
     },
+  };
+}
+
+export interface LinkedImSpecSummary {
+  buildingId: string;
+  title?: string;
+  gfaSqm?: number | string | null;
+  landAreaSqm?: number | string | null;
+  askingPriceManwon?: number | null;
+}
+
+export interface Card4ImReconciliationResult {
+  hasMismatch: boolean;
+  reasons: string[];
+  summaryLabel: string;
+  reconciledCard4: Card4Data;
+}
+
+function parseAreaLabelPyung(areaLabel?: string | null): {
+  kind: "gfa" | "land" | "unknown";
+  pyung: number | null;
+} {
+  const clean = String(areaLabel || "").trim();
+  if (!clean) return { kind: "unknown", pyung: null };
+  const kind = /토지|대지/.test(clean) ? "land" : /연면적|건평/.test(clean) ? "gfa" : "unknown";
+  const pyMatch = clean.match(/([\d,]+(?:\.\d+)?)\s*평/);
+  if (pyMatch) {
+    const val = parseFloat(pyMatch[1].replace(/,/g, ""));
+    return { kind, pyung: Number.isFinite(val) && val > 0 ? Math.round(val) : null };
+  }
+  const sqmMatch = clean.match(/([\d,]+(?:\.\d+)?)\s*(?:㎡|m2)/i);
+  if (sqmMatch) {
+    const val = parseFloat(sqmMatch[1].replace(/,/g, ""));
+    return { kind, pyung: Number.isFinite(val) && val > 0 ? Math.round(m2ToPyeong(val)) : null };
+  }
+  return { kind, pyung: null };
+}
+
+function isPriceBandCoveringAskingManwon(priceBand: string, askingPriceManwon: number): boolean {
+  const clean = String(priceBand || "").trim();
+  if (!clean || askingPriceManwon <= 0) return true;
+  const askEok = askingPriceManwon / 10_000;
+  const rangeMatch = clean.match(/([\d,]+(?:\.\d+)?)\s*~\s*([\d,]+(?:\.\d+)?)\s*억/);
+  if (rangeMatch) {
+    const lo = parseFloat(rangeMatch[1].replace(/,/g, ""));
+    const hi = parseFloat(rangeMatch[2].replace(/,/g, ""));
+    if (Number.isFinite(lo) && Number.isFinite(hi) && hi > 0) {
+      return askEok >= lo * 0.9 && askEok <= hi * 1.1;
+    }
+  }
+  const daeMatch = clean.match(/([\d,]+(?:\.\d+)?)\s*억\s*대/);
+  if (daeMatch) {
+    const base = parseFloat(daeMatch[1].replace(/,/g, ""));
+    if (Number.isFinite(base) && base > 0) {
+      const span = base >= 100 ? Math.max(10, base * 0.15) : Math.max(5, base * 0.2);
+      return Math.abs(askEok - base) <= span;
+    }
+  }
+  return true;
+}
+
+/**
+ * 동일 매물(`buildingId`)에 연결된 IM 원장(연면적·대지면적·희망 매매가)과 딜카드 4칸 표기가
+ * 충돌할 때(예: 대지 145평을 연면적 145평으로 표기, 80~90억 vs 115억) 이를 감지하고 정합화된 Card4를 계산한다.
+ */
+export function reconcileCard4WithLinkedIm(
+  card4: Card4Data,
+  linkedIm?: LinkedImSpecSummary | null
+): Card4ImReconciliationResult {
+  if (!linkedIm) {
+    return {
+      hasMismatch: false,
+      reasons: [],
+      summaryLabel: "",
+      reconciledCard4: card4,
+    };
+  }
+
+  const rawGfaSqm = Number(String(linkedIm.gfaSqm ?? "").replace(/,/g, ""));
+  const rawLandSqm = Number(String(linkedIm.landAreaSqm ?? "").replace(/,/g, ""));
+  const imGfaPyung = Number.isFinite(rawGfaSqm) && rawGfaSqm > 0 ? Math.round(m2ToPyeong(rawGfaSqm)) : null;
+  const imLandPyung = Number.isFinite(rawLandSqm) && rawLandSqm > 0 ? Math.round(m2ToPyeong(rawLandSqm)) : null;
+  const imAskingManwon =
+    typeof linkedIm.askingPriceManwon === "number" && linkedIm.askingPriceManwon > 0
+      ? linkedIm.askingPriceManwon
+      : 0;
+
+  const reasons: string[] = [];
+  const nextCard4: Card4Data = { ...card4 };
+  const parsedArea = parseAreaLabelPyung(card4.area);
+  const expectsLand = card4.posture === "value_add";
+
+  if (!expectsLand && imGfaPyung) {
+    const cardPyung = parsedArea.pyung ?? card4.gfaPyung ?? null;
+    if (
+      cardPyung !== null &&
+      Math.abs(cardPyung - imGfaPyung) / Math.max(imGfaPyung, 1) > 0.12
+    ) {
+      const swappedWithLand =
+        imLandPyung !== null && Math.abs(cardPyung - imLandPyung) <= 3;
+      reasons.push(
+        swappedWithLand
+          ? `대지면적(${imLandPyung.toLocaleString("ko-KR")}평)이 연면적으로 들어가 있습니다 → IM 연면적 ${imGfaPyung.toLocaleString("ko-KR")}평`
+          : `면적 불일치 (딜카드 ${cardPyung.toLocaleString("ko-KR")}평 vs IM 연면적 ${imGfaPyung.toLocaleString("ko-KR")}평)`
+      );
+      nextCard4.gfaPyung = imGfaPyung;
+      if (imLandPyung) nextCard4.landAreaPyung = imLandPyung;
+      nextCard4.area = `연면적 ${imGfaPyung.toLocaleString("ko-KR")}평`;
+    } else if (parsedArea.kind === "land" && imGfaPyung > 0) {
+      reasons.push(
+        `임대·사옥 유형에 토지면적이 표시됨 → IM 연면적 ${imGfaPyung.toLocaleString("ko-KR")}평`
+      );
+      nextCard4.gfaPyung = imGfaPyung;
+      if (imLandPyung) nextCard4.landAreaPyung = imLandPyung;
+      nextCard4.area = `연면적 ${imGfaPyung.toLocaleString("ko-KR")}평`;
+    }
+  } else if (expectsLand && imLandPyung) {
+    const cardPyung = parsedArea.pyung ?? card4.landAreaPyung ?? null;
+    if (
+      cardPyung !== null &&
+      Math.abs(cardPyung - imLandPyung) / Math.max(imLandPyung, 1) > 0.12
+    ) {
+      reasons.push(
+        `토지면적 불일치 (딜카드 ${cardPyung.toLocaleString("ko-KR")}평 vs IM 대지 ${imLandPyung.toLocaleString("ko-KR")}평)`
+      );
+      nextCard4.landAreaPyung = imLandPyung;
+      if (imGfaPyung) nextCard4.gfaPyung = imGfaPyung;
+      nextCard4.area = `토지 ${imLandPyung.toLocaleString("ko-KR")}평`;
+    }
+  }
+
+  if (imAskingManwon > 0 && !isPriceBandCoveringAskingManwon(card4.priceBand, imAskingManwon)) {
+    const targetBand = formatPriceRange(imAskingManwon * 10_000);
+    const askEokLabel = `${Math.round((imAskingManwon / 10_000) * 10) / 10}억`;
+    reasons.push(`가격대 불일치 (딜카드 ${card4.priceBand} vs IM 희망가 ${askEokLabel} · ${targetBand})`);
+    nextCard4.priceBand = targetBand;
+  }
+
+  const imSpecParts = [
+    imGfaPyung ? `연면적 ${imGfaPyung.toLocaleString("ko-KR")}평` : "",
+    imLandPyung ? `대지 ${imLandPyung.toLocaleString("ko-KR")}평` : "",
+    imAskingManwon > 0 ? `매매가 ${Math.round((imAskingManwon / 10_000) * 10) / 10}억` : "",
+  ].filter(Boolean);
+
+  return {
+    hasMismatch: reasons.length > 0,
+    reasons,
+    summaryLabel: imSpecParts.join(" · "),
+    reconciledCard4: nextCard4,
   };
 }

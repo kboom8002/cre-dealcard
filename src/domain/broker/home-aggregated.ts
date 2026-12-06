@@ -3,15 +3,13 @@ import { createServiceClient } from "@/lib/supabase/service";
 import {
   listAllQuickImRecords,
   isDealCardDeleted,
-  getInboxState,
-  isUuid,
 } from "@/lib/im-lite/quick-generate-store";
 import { allowDealPublicMemoryFallback } from "@/lib/im-lite/im-public-guard";
 import {
   listWorkspaceItemsForOwner,
   type WorkspaceItemRecord,
 } from "@/lib/workspace/workspace-repository";
-import { buildOwnedEventOrClause } from "@/lib/inbox/inbox-pending-count";
+import { computeBrokerInboxPendingCount } from "@/lib/inbox/inbox-pending-count";
 import { computeBrokerStatutoryCompleteness } from "@/lib/legal/broker-statutory-disclosure";
 
 export interface BrokerHomeStatutoryStatus {
@@ -163,11 +161,8 @@ function formatRelativeTime(dateString: string | null | undefined): string {
 }
 
 /**
- * Computes pending inbox count matching `/api/broker/inbox/pending-count` (`WorkspaceShell`):
- * - `gate_requests` with status in `['submitted', 'broker_review']` on broker-owned buildings
- * - `im_inquiry_requests` with status in `['submitted', 'pending', 'broker_review', '']` for `broker_user_id`
- * - `activity_events` (`gate_request_created`, `intent.pro_im_request`) scoped to owned buildings / broker
- * Excludes approved/rejected/archived threads.
+ * Computes pending inbox count matching `/api/broker/inbox/pending-count` (`WorkspaceShell`)
+ * and `/broker/w/inbox` (`IM 승인 대기 N건`) via single canonical SSOT `computeBrokerInboxPendingCount`.
  */
 export async function getInboxPendingCount(
   supabase: SupabaseClient,
@@ -178,293 +173,7 @@ export async function getInboxPendingCount(
     activities?: ActivityEventRow[];
   },
 ): Promise<number> {
-  if (!userId) return 0;
-
-  const allowMem = allowDealPublicMemoryFallback();
-  const gateDecisions: Record<string, { status?: string }> = allowMem
-    ? (getInboxState().gateDecisions as Record<string, { status?: string }>) || {}
-    : {};
-  const decidedIds = new Set<string>(
-    Object.entries(gateDecisions)
-      .filter(([, v]) => v?.status === "approved" || v?.status === "rejected")
-      .map(([k]) => k),
-  );
-
-  const verifiedOwnedUuids = new Set<string>();
-  const forbiddenBuildings = new Set<string>();
-  const deletedBuildings = new Set<string>();
-  const ownedIds = new Set<string>();
-
-  if (allowMem) {
-    for (const rec of listAllQuickImRecords()) {
-      const recOwnerId = (rec as { ownerId?: string | null }).ownerId;
-      if (recOwnerId === userId && rec.buildingId && !isDealCardDeleted(rec.buildingId)) {
-        ownedIds.add(String(rec.buildingId));
-      }
-    }
-  }
-
-  let wsItems = preloaded?.wsItems;
-  if (!wsItems) {
-    const wsRes = await listWorkspaceItemsForOwner(supabase, {
-      ownerId: userId,
-      limit: 200,
-    }).catch(() => ({ items: [] as WorkspaceItemRecord[], tableAvailable: false }));
-    wsItems = wsRes.items;
-  }
-
-  for (const wsItem of wsItems || []) {
-    if (wsItem.ownerId !== userId) continue;
-    const keys = [wsItem.buildingId, wsItem.legacyId, wsItem.id].filter(
-      (x): x is string => Boolean(x),
-    );
-    if (wsItem.status === "archived" || wsItem.deletedAt) {
-      keys.forEach((k) => {
-        deletedBuildings.add(k);
-        ownedIds.delete(k);
-      });
-    } else {
-      verifiedOwnedUuids.add(wsItem.id);
-      if (wsItem.buildingId) verifiedOwnedUuids.add(wsItem.buildingId);
-      ownedIds.add(wsItem.buildingId || wsItem.legacyId || wsItem.id);
-    }
-  }
-
-  let dbBuildingsRaw = preloaded?.dbBuildingsRaw;
-  if (!dbBuildingsRaw) {
-    const bldgRes = await safeResolveList<DbBuildingRow>(
-      supabase.from("building_ssot_lite").select("id, status").eq("owner_id", userId),
-    );
-    dbBuildingsRaw = bldgRes.data;
-  }
-
-  for (const b of dbBuildingsRaw || []) {
-    const idStr = b?.id ? String(b.id) : "";
-    if (!idStr) continue;
-    if (b.status === "archived" || (allowMem && isDealCardDeleted(idStr))) {
-      deletedBuildings.add(idStr);
-      ownedIds.delete(idStr);
-    } else {
-      verifiedOwnedUuids.add(idStr);
-      ownedIds.add(idStr);
-    }
-  }
-
-  let activities = preloaded?.activities;
-  if (!activities && isUuid(userId)) {
-    let actQ = supabase
-      .from("activity_events")
-      .select("event_type, entity_id, actor_id, metadata, created_at")
-      .eq("actor_id", userId);
-    if (typeof actQ?.order === "function") {
-      actQ = actQ.order("created_at", { ascending: false });
-    }
-    const actRes = await safeResolveList<ActivityEventRow>(actQ, 200);
-    activities = actRes.data;
-  }
-
-  const archivedThreadIds = new Set<string>();
-  const seenDecisionKeys = new Set<string>();
-  const seenArchiveKeys = new Set<string>();
-  const seenBldg = new Set<string>();
-
-  for (const ev of activities || []) {
-    const meta =
-      ev?.metadata && typeof ev.metadata === "object"
-        ? (ev.metadata as Record<string, unknown>)
-        : {};
-    const decisionKeys = [meta.request_id, meta.thread_id].filter(Boolean).map(String);
-
-    if (
-      ev.event_type === "inbox_thread_archived" ||
-      ev.event_type === "inbox_thread_unarchived"
-    ) {
-      for (const k of decisionKeys) {
-        if (seenArchiveKeys.has(k)) continue;
-        seenArchiveKeys.add(k);
-        if (ev.event_type === "inbox_thread_archived") archivedThreadIds.add(k);
-        else archivedThreadIds.delete(k);
-      }
-      continue;
-    }
-
-    if (
-      ev.event_type === "gate_request_approved" ||
-      ev.event_type === "gate_request_rejected" ||
-      ev.event_type === "gate_request_reset"
-    ) {
-      for (const k of decisionKeys) {
-        if (seenDecisionKeys.has(k)) continue;
-        seenDecisionKeys.add(k);
-        if (ev.event_type === "gate_request_reset") decidedIds.delete(k);
-        else decidedIds.add(k);
-      }
-      continue;
-    }
-
-    if (
-      ev.event_type === "im_upserted" ||
-      ev.event_type === "im_restored" ||
-      ev.event_type === "im_deleted" ||
-      ev.event_type === "dealcard_upserted" ||
-      ev.event_type === "dealcard_restored" ||
-      ev.event_type === "dealcard_deleted" ||
-      ev.event_type === "deal_deleted"
-    ) {
-      const imItem =
-        meta.im_item && typeof meta.im_item === "object"
-          ? (meta.im_item as Record<string, unknown>)
-          : {};
-      const bId = String(
-        meta.building_id || imItem.buildingId || imItem.id || ev.entity_id || "",
-      ).trim();
-      if (!bId || bId === userId || seenBldg.has(bId)) continue;
-      seenBldg.add(bId);
-      if (
-        ev.event_type === "im_deleted" ||
-        ev.event_type === "dealcard_deleted" ||
-        ev.event_type === "deal_deleted" ||
-        (allowMem && isDealCardDeleted(bId))
-      ) {
-        deletedBuildings.add(bId);
-        ownedIds.delete(bId);
-      } else if (!deletedBuildings.has(bId)) {
-        ownedIds.add(bId);
-      }
-    }
-  }
-
-  const unverifiedUuids = Array.from(ownedIds).filter(
-    (id) => isUuid(id) && !verifiedOwnedUuids.has(id),
-  );
-  if (unverifiedUuids.length > 0) {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    let checkQ: any = supabase
-      .from("building_ssot_lite")
-      .select("id, owner_id, status");
-    if (typeof checkQ?.in === "function") {
-      checkQ = checkQ.in("id", unverifiedUuids);
-    }
-    const checkRes = await safeResolveList<{
-      id?: string;
-      owner_id?: string | null;
-      status?: string | null;
-    }>(checkQ);
-    for (const row of checkRes.data) {
-      const rId = String(row?.id || "");
-      if (
-        rId &&
-        ((row.owner_id && String(row.owner_id) !== userId) || row.status === "archived")
-      ) {
-        forbiddenBuildings.add(rId);
-        ownedIds.delete(rId);
-      }
-    }
-  }
-
-  const isUndecided = (rawId: string) =>
-    Boolean(rawId) &&
-    !decidedIds.has(rawId) &&
-    !decidedIds.has(`srv-${rawId}`) &&
-    !decidedIds.has(`thread_${rawId}`) &&
-    !archivedThreadIds.has(rawId) &&
-    !archivedThreadIds.has(`srv-${rawId}`) &&
-    !archivedThreadIds.has(`thread_${rawId}`);
-
-  const buildingIds = Array.from(ownedIds);
-  const uuidBuildingIds = buildingIds.filter((id) => isUuid(id));
-  const scopedOrExpr =
-    buildingIds.length > 0 ? buildOwnedEventOrClause(buildingIds, userId) : "";
-  const pendingIdSet = new Set<string>();
-
-  const [grRes, inqResInit, evRes] = await Promise.all([
-    uuidBuildingIds.length > 0
-      ? (() => {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          let q: any = supabase.from("gate_requests").select("id, building_id, status");
-          if (typeof q?.in === "function") {
-            q = q
-              .in("status", ["submitted", "broker_review"])
-              .in("building_id", uuidBuildingIds);
-          }
-          return safeResolveList<{ id?: string; building_id?: string; status?: string }>(q);
-        })()
-      : Promise.resolve({ data: [], error: null }),
-    safeResolveList<{ id?: string; building_id?: string; status?: string }>(
-      supabase
-        .from("im_inquiry_requests")
-        .select("id, building_id, status")
-        .eq("broker_user_id", userId),
-    ),
-    scopedOrExpr
-      ? (() => {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          let q: any = supabase
-            .from("activity_events")
-            .select("id, event_type, entity_id, metadata, created_at")
-            .in("event_type", ["gate_request_created", "intent.pro_im_request"]);
-          if (typeof q?.or === "function") q = q.or(scopedOrExpr);
-          return safeResolveList<ActivityEventRow>(q, 100);
-        })()
-      : Promise.resolve({ data: [], error: null }),
-  ]);
-
-  for (const row of grRes.data) {
-    const rId = String(row?.id || "");
-    const bId = String(row?.building_id || "");
-    if (
-      rId &&
-      uuidBuildingIds.includes(bId) &&
-      (row.status === "submitted" || row.status === "broker_review") &&
-      isUndecided(rId)
-    ) {
-      pendingIdSet.add(rId);
-    }
-  }
-
-  let inqRows = inqResInit.data;
-  if (inqResInit.error) {
-    const fallbackInq = await safeResolveList<{ id?: string; building_id?: string; status?: string }>(
-      supabase
-        .from("im_inquiry_requests")
-        .select("id, building_id")
-        .eq("broker_user_id", userId),
-    );
-    inqRows = fallbackInq.data;
-  }
-  for (const row of inqRows) {
-    const rId = String(row?.id || "");
-    const bId = row?.building_id ? String(row.building_id) : "";
-    if (bId && (forbiddenBuildings.has(bId) || deletedBuildings.has(bId))) continue;
-    const st = typeof row?.status === "string" ? row.status.trim() : "";
-    if (
-      rId &&
-      (!st || st === "submitted" || st === "pending" || st === "broker_review") &&
-      isUndecided(rId)
-    ) {
-      pendingIdSet.add(rId);
-    }
-  }
-
-  for (const ev of evRes.data) {
-    const meta =
-      ev?.metadata && typeof ev.metadata === "object"
-        ? (ev.metadata as Record<string, unknown>)
-        : {};
-    if (meta.broker_id && String(meta.broker_id) !== userId) continue;
-    const bId = String(meta.building_id || ev.entity_id || "").trim();
-    if (!bId || forbiddenBuildings.has(bId) || deletedBuildings.has(bId)) continue;
-    if (!((meta.broker_id && String(meta.broker_id) === userId) || ownedIds.has(bId))) {
-      continue;
-    }
-    const gateId = String(meta.gate_request_id || ev.entity_id || `gr-act-${ev.id}`);
-    const evType = String(ev.event_type || "gate_request_created");
-    if (isUuid(bId) && (!meta.gate_request_id || isUuid(gateId))) continue;
-    if (evType === "gate_request_created" && isUuid(bId) && isUuid(gateId)) continue;
-    if (isUndecided(gateId)) pendingIdSet.add(gateId);
-  }
-
-  return pendingIdSet.size;
+  return computeBrokerInboxPendingCount(supabase, userId, preloaded);
 }
 
 async function fetchBrokerStatutorySummaryRow(
@@ -925,9 +634,7 @@ export async function getAggregatedBrokerHomeData(
           )
         : Promise.resolve({ data: [], error: null }),
       getInboxPendingCount(dbClient, userId, {
-        wsItems,
-        dbBuildingsRaw: (buildingsRes.data || []) as DbBuildingRow[],
-        activities,
+        wsItems: wsItemsAll,
       }),
     ]);
 

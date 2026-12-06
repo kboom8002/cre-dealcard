@@ -149,6 +149,7 @@ export const KAKAO_OUTREACH_PRESET_OPTIONS: ReadonlyArray<{
 
 export interface PriorityContactSignal {
   isPriority: boolean;
+  isContactable?: boolean;
   badgeLabel: string;
   detailLabel: string;
 }
@@ -251,8 +252,20 @@ export function computePriorityContactSignal(
   const dwell = Math.max(0, Number(thread.dwellSeconds ?? 0));
   if (thread.openCount >= 2 || dwell >= 60) {
     const dwellText = dwell > 0 ? ` · 체류 ${dwell}초` : "";
+    const hasContact =
+      !isAnonymousViewerThread(thread) &&
+      (isValidCallPhone(thread.clientPhone) || Boolean((thread.clientEmail || "").trim()));
+    if (!hasContact) {
+      return {
+        isPriority: true,
+        isContactable: false,
+        badgeLabel: "🔥 반복 열람 신호",
+        detailLabel: `열람 ${thread.openCount}회${dwellText} — 연락처 미등록 열람자입니다 (문의 접수 시 자동 연결)`,
+      };
+    }
     return {
       isPriority: true,
+      isContactable: true,
       badgeLabel: "🔥 집중 열람 · 먼저 연락",
       detailLabel: `열람 ${thread.openCount}회${dwellText} — 검토 온도가 높아 안부 연락 적기입니다`,
     };

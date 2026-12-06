@@ -283,11 +283,25 @@ function MagazineEditorWorkspace() {
           >
             {STEP_TABS.map((tab) => {
               const selected = s.activeStep === tab.key;
+              const hasContentDraft =
+                s.briefingBody.trim().length > 0 || s.selectedDealIds.length > 0;
+              const isStaleContentDraft = (() => {
+                if (tab.key !== "content" || !hasContentDraft || s.isPublished || !s.lastSavedAt) {
+                  return false;
+                }
+                const savedMs = new Date(s.lastSavedAt).getTime();
+                if (!Number.isFinite(savedMs) || savedMs <= 0) return false;
+                const issueMs = Date.parse(s.issueDateStr);
+                const refMs = Math.max(Date.now(), Number.isFinite(issueMs) ? issueMs : 0);
+                const staleThresholdDays =
+                  s.cadence === "daily" ? 2 : s.cadence === "weekly" ? 8 : 35;
+                return refMs - savedMs > staleThresholdDays * 86_400_000;
+              })();
               const isDone =
                 tab.key === "title"
                   ? s.headline.trim().length > 0
                   : tab.key === "content"
-                    ? s.briefingBody.trim().length > 0 || s.selectedDealIds.length > 0
+                    ? hasContentDraft && !isStaleContentDraft
                     : tab.key === "send"
                       ? s.isPublished && s.saveState === "saved"
                       : false;
@@ -308,11 +322,18 @@ function MagazineEditorWorkspace() {
                   }`}
                 >
                   <span className="truncate">{tab.label}</span>
-                  {isDone && (
+                  {isStaleContentDraft ? (
+                    <span
+                      data-testid="step-tab-content-stale"
+                      className="rounded bg-amber-100 px-1.5 py-0.5 text-xs font-extrabold text-[#92400E] shrink-0"
+                    >
+                      갱신 권장
+                    </span>
+                  ) : isDone ? (
                     <span className="text-[#047857] shrink-0" aria-label="완료">
                       ✓<span className="sr-only">완료</span>
                     </span>
-                  )}
+                  ) : null}
                 </button>
               );
             })}

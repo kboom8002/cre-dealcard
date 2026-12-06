@@ -8,7 +8,10 @@ import {
   type EditorialEditionId,
 } from "@/domain/building/mobile-im/pptx/pptx-theme";
 
+import type { ImEditorTabKey } from "./im-workspace-types";
+
 export interface ImBottomActionBarProps {
+  activeEditorTab?: ImEditorTabKey;
   isGenerating: boolean;
   isProvisioningSheet: boolean;
   isDownloadingPptx: boolean;
@@ -34,6 +37,7 @@ export interface ImBottomActionBarProps {
  *   so mobile viewports never lose 35% of screen height to 3 stacked full-width buttons.
  */
 export function ImBottomActionBar({
+  activeEditorTab,
   isGenerating,
   isProvisioningSheet,
   isDownloadingPptx,
@@ -52,6 +56,8 @@ export function ImBottomActionBar({
   const showPostGenerateCopyBtn =
     Boolean(onCopyShareLink) &&
     (previewLifecycle === "published_clean" || previewLifecycle === "published_dirty");
+  const collapseMobileSecondaryRows =
+    Boolean(activeEditorTab) && activeEditorTab !== "media_publish";
 
   return (
     <div
@@ -97,8 +103,13 @@ export function ImBottomActionBar({
 
       {onChangeEdition && (
         <div
+          data-testid="im-edition-selector-row"
           className={`${
-            previewLifecycle === "pre_generation" ? "hidden sm:flex" : "flex"
+            collapseMobileSecondaryRows
+              ? "hidden xl:flex"
+              : previewLifecycle === "pre_generation"
+              ? "hidden sm:flex"
+              : "flex"
           } items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-[#F8FAFC] border border-[#E2E8F0]`}
         >
           <label
@@ -125,7 +136,9 @@ export function ImBottomActionBar({
 
       <div
         data-testid="im-secondary-actions-row"
-        className="grid grid-cols-3 gap-1.5"
+        className={`${
+          collapseMobileSecondaryRows ? "hidden xl:grid" : "grid"
+        } grid-cols-3 gap-1.5`}
       >
         <button
           type="button"

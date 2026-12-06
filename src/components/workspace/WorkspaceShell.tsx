@@ -337,6 +337,43 @@ export function WorkspaceShell({
     view: "list" | "editor" | "preview";
   } | null>(null);
   const [eventAnnouncement, setEventAnnouncement] = useState("");
+  const [isMobileKeyboardOpen, setIsMobileKeyboardOpen] = useState(false);
+
+  // Mobile virtual keyboard detection via visualViewport + editable element focus
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof document === "undefined") return;
+    const isEditableTarget = (el: Element | null): boolean => {
+      if (!el || !(el instanceof HTMLElement)) return false;
+      const tag = el.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA") {
+        const inputType = (el as HTMLInputElement).type?.toLowerCase();
+        return !["checkbox", "radio", "button", "submit", "file", "range"].includes(inputType);
+      }
+      return el.isContentEditable;
+    };
+
+    const syncKeyboardState = () => {
+      const narrowViewport = window.innerWidth < 1024;
+      if (!narrowViewport) {
+        setIsMobileKeyboardOpen(false);
+        return;
+      }
+      const focusedEditable = isEditableTarget(document.activeElement);
+      const vv = window.visualViewport;
+      const heightShrunk = vv ? vv.height < window.innerHeight * 0.8 : false;
+      setIsMobileKeyboardOpen(Boolean(focusedEditable && heightShrunk));
+    };
+
+    const vv = window.visualViewport;
+    vv?.addEventListener("resize", syncKeyboardState);
+    document.addEventListener("focusin", syncKeyboardState);
+    document.addEventListener("focusout", syncKeyboardState);
+    return () => {
+      vv?.removeEventListener("resize", syncKeyboardState);
+      document.removeEventListener("focusin", syncKeyboardState);
+      document.removeEventListener("focusout", syncKeyboardState);
+    };
+  }, []);
 
   const routeSyncKey = `${activeBuildingId ?? ""}|${queryMemoId ?? ""}|${rawQueryTab ?? ""}|${
     mobileStartOnList ? "1" : "0"
@@ -1014,10 +1051,10 @@ export function WorkspaceShell({
                   saveState !== undefined &&
                   onManualSync && (
                     <div
-                      aria-hidden="true"
-                      className="hidden sm:flex invisible pointer-events-none select-none items-center gap-1.5 text-sm font-semibold px-2.5 py-1 rounded border whitespace-nowrap shrink-0"
+                      data-testid="workspace-autosave-ready-pill"
+                      className="flex items-center gap-1 text-xs sm:text-sm font-semibold px-2.5 py-1 rounded border border-slate-900/[0.08] bg-[#767680]/10 text-[#3A3A3C] whitespace-nowrap shrink-0"
                     >
-                      <span>저장됨 · 방금</span>
+                      <span>자동 저장</span>
                     </div>
                   )
                 )}
@@ -1097,7 +1134,10 @@ export function WorkspaceShell({
           {primaryActionSlot && (
             <div
               data-testid="workspace-primary-action-mirror"
-              className="xl:hidden shrink-0 z-20 p-3 border-t border-[#CBD5E1] bg-white"
+              data-keyboard-open={isMobileKeyboardOpen ? "true" : "false"}
+              className={`${
+                isMobileKeyboardOpen ? "hidden xl:hidden" : "xl:hidden"
+              } shrink-0 z-20 p-3 border-t border-[#CBD5E1] bg-white`}
             >
               {primaryActionSlot}
             </div>

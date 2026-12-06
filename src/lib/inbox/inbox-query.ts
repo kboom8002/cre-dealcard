@@ -277,7 +277,11 @@ export async function handleGetInbox(req: NextRequest) {
     ownDispRes,
   ] = await Promise.all([
     getBrokerSubscriptionTier(supabase, userId).catch(() => ({ tier: 'free' as const, isPaid: false, status: 'free' })),
-    listWorkspaceItemsForOwner(supabase, { ownerId: userId, limit: 200 }).catch(() => ({
+    listWorkspaceItemsForOwner(supabase, {
+      ownerId: userId,
+      limit: 500,
+      includeArchived: true,
+    }).catch(() => ({
       items: [] as WorkspaceItemRecord[],
       tableAvailable: false,
     })),
@@ -310,7 +314,7 @@ export async function handleGetInbox(req: NextRequest) {
         'newsletter_subscription_toggled',
         'magazine_subscribed',
         'magazine_unsubscribed',
-      ], 220),
+      ], 500),
       { data: [] }
     ),
     safeQ<LooseQueryResult>(buildActivityQ(['call_note_recorded'], 100), { data: [] }),

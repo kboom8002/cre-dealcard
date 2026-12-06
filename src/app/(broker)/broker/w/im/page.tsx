@@ -3076,6 +3076,7 @@ function ImWorkspaceInner() {
         }
         primaryActionSlot={
           <ImBottomActionBar
+            activeEditorTab={activeEditorTab}
             isGenerating={isGenerating}
             isProvisioningSheet={isProvisioningSheet}
             isDownloadingPptx={isDownloadingPptx}

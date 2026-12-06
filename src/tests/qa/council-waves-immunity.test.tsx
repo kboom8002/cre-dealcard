@@ -37,6 +37,19 @@ import { splitHighlightHierarchy } from '@/domain/building/mobile-im/pptx/archet
 import { toPublicDealCard } from '@/domain/public-projection/deal-card';
 import { AdvisorSignatureCard } from '@/components/legal/AdvisorSignatureCard';
 import { DealCardEditorColumn } from '@/app/(broker)/broker/w/dealcards/_components/DealCardEditorColumn';
+import { ImBottomActionBar } from '@/app/(broker)/broker/w/im/_components/ImBottomActionBar';
+import { InboxListColumn } from '@/app/(broker)/broker/w/inbox/_components/InboxListColumn';
+import {
+  computePriorityContactSignal,
+  type InboxThreadItem,
+} from '@/app/(broker)/broker/w/inbox/_components/inbox-types';
+import {
+  parseMemoIntoCard4,
+  reconcileCard4WithLinkedIm,
+  stripInternalQaMemoTag,
+  summarizeMemoOneLine,
+} from '@/lib/deal-card/memo-pairing';
+import { computeBrokerInboxPendingCount } from '@/lib/inbox/inbox-pending-count';
 import { TERMS } from '@/lib/ux/lexicon';
 import { generateMacroTransitDiagram } from '@/services/macro-transit-engine';
 import { renderMagazineEmail } from '@/domain/magazine/email-template';
@@ -727,5 +740,289 @@ describe('Wave 4 — 3-Frontier Council Consensus & Critical Remediation Immunit
     );
     const devMetrics = devSummary.metrics as Array<{ label: string; value: string; sub?: string }>;
     expect(devMetrics.find((m) => m.label === '총 취득원가 (부대비 포함)')?.value).toBe('약 255.3억 원');
+  });
+
+  it('W4-18: computeBrokerInboxPendingCount counts pending requests across >50 owned buildings (no 20-row truncation) and deduplicates dual gate+inquiry leads', async () => {
+    const brokerId = '11111111-1111-4111-8111-111111111111';
+    const ownedBuildings = Array.from({ length: 65 }, (_, idx) => ({
+      id: `00000000-0000-4000-8000-${String(idx + 1).padStart(12, '0')}`,
+      status: 'published',
+    }));
+    const oldBuildingId = ownedBuildings[60].id; // outside top-20!
+    const recentBuildingId = ownedBuildings[0].id;
+
+    const mockSupabase = {
+      from: (table: string) => {
+        const eqMap = new Map<string, unknown>();
+        const inMap = new Map<string, unknown[]>();
+        const chain: Record<string, any> = {
+          select: () => chain,
+          eq: (c: string, v: unknown) => {
+            eqMap.set(c, v);
+            return chain;
+          },
+          in: (c: string, v: unknown[]) => {
+            inMap.set(c, v);
+            return chain;
+          },
+          or: () => chain,
+          order: () => chain,
+          limit: () => chain,
+          then: (resolve: (val: unknown) => unknown) => {
+            if (table === 'building_ssot_lite') {
+              return Promise.resolve(resolve({ data: ownedBuildings, error: null }));
+            }
+            if (table === 'gate_requests') {
+              const chunk = (inMap.get('building_id') || []) as string[];
+              const allGr = [
+                {
+                  id: 'gr-recent-1',
+                  building_id: recentBuildingId,
+                  status: 'submitted',
+                  reason: JSON.stringify({ name: '정수빈', phone: '010-2222-3333' }),
+                },
+                {
+                  id: 'gr-old-61',
+                  building_id: oldBuildingId,
+                  status: 'broker_review',
+                  reason: JSON.stringify({ name: '박원장', phone: '010-4444-5555' }),
+                },
+              ];
+              return Promise.resolve(
+                resolve({
+                  data: allGr.filter((r) => chunk.includes(r.building_id)),
+                  error: null,
+                }),
+              );
+            }
+            if (table === 'im_inquiry_requests') {
+              return Promise.resolve(
+                resolve({
+                  data: [
+                    // Duplicate lead on recentBuildingId + same phone 01022223333 -> deduplicated!
+                    {
+                      id: 'inq-dup-1',
+                      building_id: recentBuildingId,
+                      status: 'pending',
+                      requester_phone: '01022223333',
+                    },
+                    // Distinct inquiry on oldBuildingId (#61)
+                    {
+                      id: 'inq-old-61b',
+                      building_id: oldBuildingId,
+                      status: 'submitted',
+                      requester_phone: '01077778888',
+                    },
+                  ],
+                  error: null,
+                }),
+              );
+            }
+            return Promise.resolve(resolve({ data: [], error: null }));
+          },
+        };
+        return chain;
+      },
+    };
+
+    const count = await computeBrokerInboxPendingCount(mockSupabase, brokerId, { wsItems: [] });
+    // gr-recent-1 + gr-old-61 + inq-old-61b = 3 (inq-dup-1 deduplicated; building #61 NOT dropped!)
+    expect(count).toBe(3);
+  });
+
+  it('W4-19: reconcileCard4WithLinkedIm detects Dangsan 145평 land-for-GFA & 80~90억 vs 115억 mismatch, and strips [PAIR-GOLDEN-SYNTHETIC] from display', () => {
+    const mismatchedCard4 = {
+      headline: '당산 역세권 임대수익 빌딩',
+      posture: 'income' as const,
+      region: '영등포구 당산동1가',
+      use: '근린생활시설',
+      area: '연면적 145평',
+      gfaPyung: 145,
+      priceBand: '80~90억',
+      points: ['1층 근생 성업', '2층 오피스 임대', '역세권 가시성 우수'] as [string, string, string],
+      provenance: { points: ['broker', 'broker', 'broker'] as ['broker', 'broker', 'broker'] },
+      card4_version: 2,
+    };
+    const linkedIm = {
+      buildingId: 'bld-dangsan-hosan',
+      title: '당산동 빌딩',
+      gfaSqm: 1650, // 499평
+      landAreaSqm: 480, // 145평
+      askingPriceManwon: 1_150_000, // 115억
+    };
+
+    const res = reconcileCard4WithLinkedIm(mismatchedCard4, linkedIm);
+    expect(res.hasMismatch).toBe(true);
+    expect(res.reasons.join(' ')).toContain('대지면적(145평)이 연면적으로');
+    expect(res.reconciledCard4.area).toBe('연면적 499평');
+    expect(res.reconciledCard4.gfaPyung).toBe(499);
+    expect(res.reconciledCard4.landAreaPyung).toBe(145);
+    expect(res.reconciledCard4.priceBand).toBe('100~120억');
+
+    // Also verify memo parser does not carry stale gfaPyung === landAreaPyung when only land area is given
+    const reparsed = parseMemoIntoCard4(
+      '영등포구 당산동1가 근린생활시설, 대지 145평, 매매가 115억, 만실 임대중',
+      { gfaPyung: 145, posture: 'income' },
+    );
+    expect(reparsed.area).toBe('토지 145평');
+
+    expect(stripInternalQaMemoTag('[PAIR-GOLDEN-SYNTHETIC] 가람 업무시설 소개')).toBe('가람 업무시설 소개');
+    expect(summarizeMemoOneLine('[PAIR-GOLDEN-SYNTHETIC] 가람 업무시설 소개')).not.toContain(
+      'PAIR-GOLDEN-SYNTHETIC',
+    );
+  });
+
+  it('W4-20: ImBottomActionBar collapses mobile secondary rows on Steps 1~3, and NewsletterTitleStepPanel starts <= 28 chars ("적정") on weekly issue label', () => {
+    const noop = () => {};
+    const step1BarHtml = renderToStaticMarkup(
+      <ImBottomActionBar
+        activeEditorTab="specs"
+        isGenerating={false}
+        isProvisioningSheet={false}
+        isDownloadingPptx={false}
+        previewLifecycle="published_clean"
+        generateButtonLabel="IM 만들기"
+        onChangeEdition={noop}
+        onQuickGenerate={noop}
+        onDownloadPptx={noop}
+        onDownloadPdf={noop}
+        onOpenStudio={noop}
+      />,
+    );
+    expect(step1BarHtml).toContain('hidden xl:flex');
+    expect(step1BarHtml).toContain('hidden xl:grid grid-cols-3');
+
+    const step4BarHtml = renderToStaticMarkup(
+      <ImBottomActionBar
+        activeEditorTab="media_publish"
+        isGenerating={false}
+        isProvisioningSheet={false}
+        isDownloadingPptx={false}
+        previewLifecycle="published_clean"
+        generateButtonLabel="IM 만들기"
+        onChangeEdition={noop}
+        onQuickGenerate={noop}
+        onDownloadPptx={noop}
+        onDownloadPdf={noop}
+        onOpenStudio={noop}
+      />,
+    );
+    expect(step4BarHtml).not.toContain('hidden xl:grid');
+
+    const nlHtml = renderToStaticMarkup(
+      <NewsletterTitleStepPanel
+        yearMonthLabel="2026년 11월 5주차 주간호"
+        cadence="weekly"
+        regionFocus=""
+        onChangeRegionFocus={noop}
+        toneStance="positive"
+        onChangeToneStance={noop}
+        onReclusterWithTone={noop}
+        preferredRegions={[]}
+        preferredChannels={[]}
+        selectedDealTitles={[]}
+        unitIssueTitles={[]}
+        isPrefsOpen={false}
+        onTogglePrefsOpen={noop}
+        canUndoRecluster={false}
+        onUndoRecluster={noop}
+        savingPrefs={false}
+        isAiClustering={false}
+        onSavePreferencesAndCluster={noop}
+        onTogglePreferredRegion={noop}
+        onTogglePreferredChannel={noop}
+        onChangeCadence={noop}
+        onChangeIssueDate={noop}
+        onChangeYearMonth={noop}
+        onChangeHeadline={noop}
+        onChangeMarketTemp={noop}
+        onApplyDraft={noop}
+        onNotifyEditorFocus={noop}
+        onNextToContent={noop}
+        issueYear={2026}
+        issueMonth={11}
+        issueDateStr="2026-12-06"
+        brokerName="E2E 테스트 브로커"
+        headline=""
+        summary=""
+        briefingTitle=""
+        briefingBody=""
+        marketTemp={null}
+      />,
+    );
+    expect(nlHtml).toContain('적정 (22/28자)');
+    expect(nlHtml).not.toContain('주의 · 줄바꿈');
+  });
+
+  it('W4-21: InboxListColumn replaces unactionable "🔥 먼저 연락" with "🔥 반복 열람" on anonymous rows and eliminates duplicate "1회 열람" text', () => {
+    const anonOnce: InboxThreadItem = {
+      id: 'view_bld1_anon_fp1',
+      clientName: '익명 열람객',
+      clientPhone: '',
+      clientEmail: '',
+      clientGrade: '일반',
+      buildingTitle: '영등포구 당산동1가 근린생활시설',
+      buildingId: 'bld-1',
+      latestEvent: '딜카드를 열람했습니다',
+      updatedAt: '2026-12-06T10:43:22.000Z',
+      lastActivityAt: '2026-12-06T10:43:22.000Z',
+      openCount: 1,
+      isRead: true,
+      status: 'active',
+      shareToken: '',
+      events: [],
+      budget: '',
+      preferredRegion: '',
+    };
+    const anonRepeat: InboxThreadItem = {
+      ...anonOnce,
+      id: 'view_bld2_anon_fp2',
+      buildingTitle: '부동산뉴스',
+      openCount: 6,
+      status: 'high_interest',
+    };
+    const contactableHot: InboxThreadItem = {
+      ...anonOnce,
+      id: 'custom_vip_1',
+      clientName: '박상훈 대표',
+      clientPhone: '010-2345-6789',
+      openCount: 3,
+      status: 'high_interest',
+    };
+
+    expect(computePriorityContactSignal(anonRepeat)?.badgeLabel).toBe('🔥 반복 열람 신호');
+    expect(computePriorityContactSignal(contactableHot)?.badgeLabel).toContain('먼저 연락');
+
+    const noop = () => {};
+    const html = renderToStaticMarkup(
+      <InboxListColumn
+        threads={[anonOnce, anonRepeat, contactableHot]}
+        filteredThreads={[anonOnce, anonRepeat, contactableHot]}
+        pendingCount={0}
+        activeThread={anonOnce}
+        activeFilter="all"
+        searchQuery=""
+        viewMode="simple"
+        busyAction={null}
+        onFilterChange={noop}
+        onSearchChange={noop}
+        onViewModeChange={noop}
+        onSelectThread={noop}
+        onOpenNewClientModal={noop}
+        onOpenBulkImportModal={noop}
+      />,
+    );
+
+    // Extract text of anonOnce row -> '1회 열람' must appear ONCE, never twice!
+    const anonOnceMatch = html.match(
+      /data-testid="inbox-thread-row-view_bld1_anon_fp1"[\s\S]*?<\/div>\s*<\/div>/,
+    );
+    const anonOncePlain = (anonOnceMatch?.[0] || html).replace(/<[^>]+>/g, ' ');
+    expect((anonOncePlain.match(/1회 열람/g) || []).length).toBe(1);
+
+    // Anonymous repeat row shows '🔥 반복 열람' (NOT '🔥 먼저 연락'), while contactable row keeps '🔥 먼저 연락'
+    expect(html).toContain('🔥 반복 열람');
+    expect(html).toContain('🔥 먼저 연락');
+    expect(html).not.toContain('미등록 열람자 · 6회 열람 · 🔥 먼저 연락');
   });
 });

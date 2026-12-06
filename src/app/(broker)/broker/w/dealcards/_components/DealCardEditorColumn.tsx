@@ -7,7 +7,11 @@ import { Card4ConfirmCard } from "@/components/broker/deal-card/Card4ConfirmCard
 import { PairedMemoTopCard } from "@/components/broker/deal-card/PairedMemoTopCard";
 import type { PreviewLifecycleState } from "@/components/workspace/preview-sync/useEditorPreviewSync";
 import type { Card4Data, DealCardGenerationSource } from "@/lib/deal-card/card4-schema";
-import type { UnconvertedMemoItem } from "@/lib/deal-card/memo-pairing";
+import {
+  reconcileCard4WithLinkedIm,
+  type LinkedImSpecSummary,
+  type UnconvertedMemoItem,
+} from "@/lib/deal-card/memo-pairing";
 import { TERMS } from "@/lib/ux/lexicon";
 import type { BuildingListItem } from "./dealcards-types";
 
@@ -41,6 +45,7 @@ export interface DealCardEditorColumnProps {
   onHeadlineOnlyChange?: (targetId: string, headline: string) => void;
   onFocusEditorUnit: (unitId: string) => void;
   onOpenImForBuilding: (buildingId: string) => void;
+  linkedImSummary?: LinkedImSpecSummary | null;
   justRefilledTick?: number;
 }
 
@@ -74,9 +79,11 @@ export function DealCardEditorColumn({
   onHeadlineOnlyChange,
   onFocusEditorUnit,
   onOpenImForBuilding,
+  linkedImSummary = null,
   justRefilledTick = 0,
 }: DealCardEditorColumnProps) {
   const [showRefilledHighlight, setShowRefilledHighlight] = useState(false);
+  const imReconciliation = reconcileCard4WithLinkedIm(effectiveCard4, linkedImSummary);
 
   useEffect(() => {
     if (!justRefilledTick || justRefilledTick <= 0) {
@@ -273,6 +280,30 @@ export function DealCardEditorColumn({
             className="px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-300 text-[#1D1D1F] text-sm font-bold leading-snug"
           >
             비공개 정보를 가린 딜카드가 채워졌습니다
+          </div>
+        )}
+        {!isAwaitingMemoGeneration && activeItem && imReconciliation.hasMismatch && (
+          <div
+            role="status"
+            data-testid="dealcard-im-spec-mismatch-banner"
+            className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-amber-950"
+          >
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <p className="text-sm font-bold leading-snug break-keep">
+                연결된 IM 제원({imReconciliation.summaryLabel})과 딜카드 표기가 다릅니다.
+              </p>
+              <p className="text-xs font-medium text-amber-900 break-keep">
+                {imReconciliation.reasons.join(" · ")}
+              </p>
+            </div>
+            <button
+              type="button"
+              data-testid="dealcard-sync-from-im-btn"
+              onClick={() => onCardChange(editorTargetId, imReconciliation.reconciledCard4)}
+              className="min-h-[44px] shrink-0 rounded-lg bg-[#0F172A] px-3.5 py-2 text-sm font-bold text-white transition hover:bg-slate-800 cursor-pointer whitespace-nowrap"
+            >
+              IM 제원으로 맞추기
+            </button>
           </div>
         )}
         <Card4ConfirmCard

@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { RotateCw, Sparkles } from "lucide-react";
 import type { DealCardGenerationSource } from "@/lib/deal-card/card4-schema";
+import { stripInternalQaMemoTag } from "@/lib/deal-card/memo-pairing";
 import { TERMS } from "@/lib/ux/lexicon";
 import {
   EditorSectionCard,
@@ -140,7 +141,7 @@ export function PairedMemoTopCard({
             className="min-h-[44px] flex-1 min-w-0 text-left text-sm font-medium text-[#334155] truncate cursor-pointer hover:text-[#0F172A]"
           >
             {hasMemo
-              ? memoText.replace(/\s+/g, " ").trim()
+              ? stripInternalQaMemoTag(memoText).replace(/\s+/g, " ").trim()
               : "번지·소유주·특약 메모를 남겨두세요."}
           </button>
           <GenerativeActionButton

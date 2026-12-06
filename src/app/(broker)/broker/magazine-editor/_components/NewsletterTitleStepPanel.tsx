@@ -117,15 +117,8 @@ export function NewsletterTitleStepPanel({
       ? `[자문 제${Math.floor(issueSerialNumber)}호]`
       : "";
   const coreSubject = headline.trim() || yearMonthLabel;
-  const normalizedBrokerLabel = (() => {
-    const clean = (brokerName || "").trim();
-    return !clean || clean === "중개사" ? "담당 공인중개사" : clean;
-  })();
-  const tailMeta = [serialBadge, normalizedBrokerLabel]
-    .filter(Boolean)
-    .join(" · ");
-  const fullEmailSubjectPreview = `(광고) ${coreSubject}${tailMeta ? ` | ${tailMeta}` : ""}`;
-  const mobileGauge = measureMobileSubjectFit(fullEmailSubjectPreview, 28);
+  const leadSubjectPreview = `(광고) ${coreSubject}`;
+  const mobileGauge = measureMobileSubjectFit(leadSubjectPreview, 28);
   return (
     <div
       id="newsletter-panel-title"

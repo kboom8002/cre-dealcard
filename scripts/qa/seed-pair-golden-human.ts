@@ -518,16 +518,16 @@ async function main() {
         address: '서울특별시 영등포구 당산동1가 72-1',
         region: '영등포구 당산동1가',
         use: '근린생활시설',
-        priceBand: '80~90억',
-        askingPriceManwon: 850_000, // 85억 원
-        gfaSqm: 480,
-        landAreaSqm: 220,
+        priceBand: '100~120억',
+        askingPriceManwon: 1_150_000, // 115억 원
+        gfaSqm: 1650,
+        landAreaSqm: 480,
         zoning: '준공업지역',
-        floorsAbove: 4,
+        floorsAbove: 5,
         floorsBelow: 1,
         completionDate: '2016-09-20',
         card4Headline: '당산 역세권 임대수익 빌딩',
-        card4AreaLabel: '연면적 145평',
+        card4AreaLabel: '연면적 499평',
         card4Points: ['1층 근린생활시설 성업', '2층 오피스 안정 임대', '역세권 가시성 우수'],
         rentRoll: [
           {
@@ -638,7 +638,7 @@ async function main() {
             },
           },
           sealedTruth: {
-            targetDealSummary: '영등포구 당산동1가 · 85억 원 공식 승인본',
+            targetDealSummary: '영등포구 당산동1가 · 115억 원 공식 승인본',
             onlyApprovedBuyerMayOpen: true,
             unapprovedBuyerMustRemainPending: true,
             revokedLinkMustBlockReopen: true,

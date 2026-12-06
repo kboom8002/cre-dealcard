@@ -36,6 +36,7 @@ import {
   isDealCandidateMemo,
   parseMemoIntoCard4,
   type DealCardOriginGroup,
+  type LinkedImSpecSummary,
   type UnconvertedMemoItem,
 } from "@/lib/deal-card/memo-pairing";
 import { cleanBlindPoints, validateBlindPoints } from "@/lib/deal-card/blind-guard";
@@ -281,6 +282,9 @@ function DealCardsWorkspaceInner() {
   );
   const [syncedServerIds, setSyncedServerIds] = useState<Set<string>>(() => new Set());
   const [brokerProfile, setBrokerProfile] = useState<BrokerProfileSummary | null>(null);
+  const [linkedImByBuildingId, setLinkedImByBuildingId] = useState<
+    Record<string, LinkedImSpecSummary>
+  >({});
   const [isHydrated, setIsHydrated] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [originGroupFilter, setOriginGroupFilter] = useState<"all" | DealCardOriginGroup>("all");
@@ -620,6 +624,32 @@ function DealCardsWorkspaceInner() {
 
         if (data?.brokerProfile) {
           setBrokerProfile(data.brokerProfile);
+        }
+        if (data?.ok && Array.isArray(data.ims)) {
+          const nextImMap: Record<string, LinkedImSpecSummary> = {};
+          for (const rawIm of data.ims as Array<Record<string, unknown>>) {
+            const bId = String(rawIm?.buildingId || rawIm?.id || "").trim();
+            if (!bId) continue;
+            const summary: LinkedImSpecSummary = {
+              buildingId: bId,
+              title: typeof rawIm.title === "string" ? rawIm.title : undefined,
+              gfaSqm:
+                typeof rawIm.gfaSqm === "number" || typeof rawIm.gfaSqm === "string"
+                  ? rawIm.gfaSqm
+                  : null,
+              landAreaSqm:
+                typeof rawIm.landAreaSqm === "number" || typeof rawIm.landAreaSqm === "string"
+                  ? rawIm.landAreaSqm
+                  : null,
+              askingPriceManwon:
+                typeof rawIm.askingPriceManwon === "number" ? rawIm.askingPriceManwon : null,
+            };
+            nextImMap[bId] = summary;
+            if (typeof rawIm.canonicalId === "string" && rawIm.canonicalId.trim()) {
+              nextImMap[rawIm.canonicalId.trim()] = summary;
+            }
+          }
+          setLinkedImByBuildingId(nextImMap);
         }
         if (data?.ok && Array.isArray(data.unconvertedMemos)) {
           setUnconvertedMemos((prevLocalMemos) => {
@@ -3145,6 +3175,13 @@ function DealCardsWorkspaceInner() {
         void handleFlushSave();
         router.push(`/broker/w/im?buildingId=${encodeURIComponent(buildingId)}`);
       }}
+      linkedImSummary={
+        activeItem
+          ? getDealCardAliasIds(activeItem as HydratedDealCardItem)
+              .map((aid) => linkedImByBuildingId[aid])
+              .find(Boolean) ?? null
+          : null
+      }
     />
   );
 
