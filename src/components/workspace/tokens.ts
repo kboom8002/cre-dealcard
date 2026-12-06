@@ -136,9 +136,9 @@ export const WORKBENCH_V4 = {
   tier1Send:
     "w-full min-h-[56px] rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-bold text-base shadow-xs transition-colors cursor-pointer disabled:opacity-50",
   tier2Action:
-    "inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] disabled:opacity-45 disabled:cursor-not-allowed text-white px-3.5 py-2 text-sm font-bold shadow-2xs transition-colors cursor-pointer whitespace-nowrap",
+    "inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] disabled:bg-slate-200 disabled:text-slate-700 disabled:border disabled:border-slate-300 disabled:opacity-100 disabled:cursor-not-allowed text-white px-3.5 py-2 text-sm font-bold shadow-2xs transition-colors cursor-pointer whitespace-nowrap",
   tier3Utility:
-    "inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md border border-[#CBD5E1] bg-white hover:bg-slate-100 disabled:opacity-45 disabled:cursor-not-allowed text-[#334155] px-3 py-1.5 text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap",
+    "inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md border border-[#CBD5E1] bg-white hover:bg-slate-100 disabled:bg-slate-100 disabled:text-slate-600 disabled:border-slate-300 disabled:opacity-100 disabled:cursor-not-allowed text-[#334155] px-3 py-1.5 text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap",
   choiceIdle:
     "border border-[#CBD5E1] bg-white text-[#334155] hover:border-[#94A3B8] hover:bg-slate-50 rounded-md",
   choiceActive:

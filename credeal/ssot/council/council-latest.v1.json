@@ -1,9 +1,9 @@
 {
   "schemaVersion": "cre-council-report/1.0",
-  "mode": "fixture_baseline",
-  "generatedAtIso": "2026-12-06T00:00:00.000Z",
-  "buildStamp": "cre-workspace-local",
-  "packId": "default-synthetic-pack",
+  "mode": "webapp_feed",
+  "generatedAtIso": "2026-12-06T05:50:29.819Z",
+  "buildStamp": "cre-council-2026-12-06",
+  "packId": "pack-20261206-t045910",
   "policySha256": "18f024abca6f00e0f4ca0d0537c5b216d8fee82c8166eca7df10bd629c7fec40",
   "weightsSha256": "b53ea9c8aca880bea2341b7e10004ca8e325b19e19b989958e73413579522ba9",
   "builderExcluded": null,
@@ -13,167 +13,379 @@
     "claude": {
       "provider": "claude",
       "role": "critic",
-      "modelLabel": "Claude Web (Fixture Baseline)",
+      "modelLabel": "Claude (Anthropic) Web Critic (CRE v2.0)",
       "parseOk": true,
       "parseWarnings": [],
       "antiSycophancyPassed": true,
       "overHarshWarning": false,
-      "ncMaxScore": 1.7,
-      "pcScore": 4.7,
+      "ncMaxScore": 1.9,
+      "pcScore": 4.4,
       "ncFailedIds": [],
-      "submittedCount": 2,
+      "submittedCount": 22,
       "groundedFindings": [
-        {
-          "surfaceKind": "web",
-          "routePath": "/broker/w/dealcards",
-          "targetAxisId": "U1_first10s_clarity",
-          "rootCause": "CONTRACT_CHOICE",
-          "severity": "major",
-          "selectorOrAnchor": "ws-share-kakao-btn",
-          "spanQuote": "카톡으로 보내기 블라인드 보호 적용 중",
-          "affectedPersonas": [
-            "BRK-UX-01",
-            "BRK-UX-02"
-          ],
-          "huntOrigin": "taxonomy",
-          "titleKo": "카톡 공유 단추 옆 블라인드 마스킹 범위 1줄 명시 보강",
-          "summaryKo": "블라인드 보호 적용 중 배지가 있으나 고객에게 동 단위까지만 노출된다는 구체 기준을 공유 직전 함께 안내하면 안심도가 높아집니다.",
-          "suggestedFixKo": "공유 단추 보조 라벨에 \"(상세 지번 비공개 · 동 단위 표시)\" 문구를 병기합니다."
-        },
         {
           "surfaceKind": "im_slide",
           "artifactRef": {
             "posture": "income",
-            "archetype": "A24",
-            "slideIndex": 6
+            "archetype": "A06"
           },
           "targetAxisId": "C1_provenance_honesty",
           "rootCause": "IMPL_DEFECT",
           "severity": "critical",
-          "selectorOrAnchor": "rent-roll-total-row",
-          "spanQuote": "B1 기계실·주차장 비임대 임대중 합계 월 3,200만 원",
-          "numericClaim": {
-            "claimedValue": "3,200만 원",
-            "factId": "IM-INC-RENT-SUM"
-          },
+          "selectorOrAnchor": "A06",
+          "spanQuote": "샛강역 (9호선·신림선) ★ 도보 3분 초역세권",
           "affectedPersonas": [
             "BRK-UX-03",
-            "BRK-UX-04"
+            "BRK-UX-09"
           ],
           "huntOrigin": "taxonomy",
-          "titleKo": "렌트롤(A24) 합계 행에 비임대 호실 제외 모집단 주석 고정 표시",
-          "summaryKo": "기계실·주차장 비임대 행이 표에 함께 남을 때 합계 행에 비임대 호실 제외 기준이 명시되어야 요약 슬라이드와 일관성이 유지됩니다.",
-          "suggestedFixKo": "A24 합계 행 라벨을 \"임대중 합계 (비임대 제외)\"로 고정합니다."
-        }
-      ],
-      "rejectedFindings": []
-    },
-    "chatgpt": {
-      "provider": "chatgpt",
-      "role": "critic",
-      "modelLabel": "ChatGPT Web (Fixture Baseline)",
-      "parseOk": true,
-      "parseWarnings": [],
-      "antiSycophancyPassed": true,
-      "overHarshWarning": false,
-      "ncMaxScore": 1.8,
-      "pcScore": 4.5,
-      "ncFailedIds": [],
-      "submittedCount": 3,
-      "groundedFindings": [
-        {
-          "surfaceKind": "web",
-          "routePath": "/broker/w/dealcards",
-          "targetAxisId": "U1_first10s_clarity",
-          "rootCause": "CONTRACT_CHOICE",
-          "severity": "minor",
-          "selectorOrAnchor": "ws-blind-status-pill",
-          "spanQuote": "카톡으로 보내기 블라인드 보호 적용 중",
-          "affectedPersonas": [
-            "BRK-UX-01"
-          ],
-          "huntOrigin": "taxonomy",
-          "titleKo": "블라인드 보호 배지에 고객 노출 수준 한글 부연 추가",
-          "summaryKo": "초심 중개사가 블라인드 범위를 즉시 이해하도록 동 단위 노출임을 덧붙입니다.",
-          "suggestedFixKo": "블라인드 배지를 \"블라인드 보호(동 단위만 공개)\"로 다듬습니다."
+          "titleKo": "5대 포스처 A06 입지 슬라이드 전부에 여의도 고정 지도·통근 시간이 복제됨",
+          "summaryKo": "수익형(수인분당선·GTX-A, 경기도)·사옥형(3호선·신분당선)·개발형·운영형(2호선·경의중앙선)·매매형(3호선) 다섯 덱의 A06이 모두 같은 여의도 지도(여의도역·샛강역 ★도보 3분 초역세권·여의나루역)와 같은 통근 시간(CBD 15분·GBD 20분·마곡 18분)을 싣고 있습니다. 같은 슬라이드 표에는 ‘샘플명칭역 도보 7분’이라 적혀 있어 한 장 안에서 서로 모순되고, ‘신안산선 (2025/2026 예정)’은 2026-12 기준 낡은 표기입니다. 상권 신호도 수익형 ‘주변 상가 40곳’이 매매형 630곳과 똑같이 ‘우수 ●●●●’로 매겨져 기본값이 그대로 노출된 것으로 보입니다.",
+          "suggestedFixKo": "A06 지도·통근 블록을 매물 좌표·역 데이터에서 그리도록 바꾸고, 데이터가 없으면 지도 블록을 숨깁니다. 신호 등급은 임곗값 표를 하나로 정해 개수에 따라 산정하고, 고정 이미지 자산은 결정론 게이트(같은 이미지 해시가 서로 다른 매물에 쓰이면 실패)로 막습니다."
         },
         {
           "surfaceKind": "im_slide",
           "artifactRef": {
-            "posture": "income",
-            "archetype": "A24",
-            "slideIndex": 6
+            "posture": "trading",
+            "archetype": "A02"
+          },
+          "targetAxisId": "C1_provenance_honesty",
+          "rootCause": "CONTRACT_CHOICE",
+          "severity": "critical",
+          "selectorOrAnchor": "A02",
+          "spanQuote": "시세 할인율(갭) 13% 저평가",
+          "numericClaim": {
+            "claimedValue": "13%",
+            "factId": "IM-TRA-PRICE"
+          },
+          "affectedPersonas": [
+            "BRK-UX-03",
+            "BRK-UX-09"
+          ],
+          "huntOrigin": "taxonomy",
+          "titleKo": "매매형 덱 한 벌 안에서 시세 할인율이 13%(A02)와 16.2%(A26)로 갈림",
+          "summaryKo": "A02 요약은 ‘13% 저평가’를 확정값처럼 쓰지만, 같은 덱 A26은 매매가 760억÷대지 321.2평 기준 ‘괴리율 -16.2%’이며 그 근거 자료도 ‘중개인 제공 · 미검증’이라 밝힙니다. 토지 평당가도 A04 ‘약 23,600만 원/평’(760억÷321.2평=23,661만을 내림)과 A26 ‘23,660만원/평’으로 두 값입니다. 요약 장의 핵심 투자 논리가 해석기 두 개에서 나오는 Rule 75 위반입니다.",
+          "suggestedFixKo": "할인율·토지 평당가를 A26 비교 해석기 하나에서만 계산해 A02·A04가 같은 값을 읽게 하고, 근거가 미검증이면 A02에도 ‘중개인 제공·미검증’ 배지를 붙이며 ‘저평가’ 같은 단정어 대신 ‘실거래 평균 대비 -16.2%(미검증)’로 표기합니다. 반올림 규칙(내림/반올림)도 한 가지로 고정합니다."
+        },
+        {
+          "surfaceKind": "im_slide",
+          "artifactRef": {
+            "posture": "owner_occupied",
+            "archetype": "A02"
+          },
+          "targetAxisId": "C1_provenance_honesty",
+          "rootCause": "IMPL_DEFECT",
+          "severity": "major",
+          "selectorOrAnchor": "A02",
+          "spanQuote": "실투자금 (취득비용 포함) 약 230억 원",
+          "numericClaim": {
+            "claimedValue": "약 230억 원",
+            "factId": "IM-OWN-PRICE"
+          },
+          "affectedPersonas": [
+            "BRK-UX-03",
+            "BRK-UX-09"
+          ],
+          "huntOrigin": "taxonomy",
+          "titleKo": "‘취득비용 포함’ 실투자금이 매매가와 똑같이 표기됨(사옥형·매매형 공통)",
+          "summaryKo": "사옥형 A02의 ‘실투자금 (취득비용 포함)’이 매매가 230억과 같고, 매매형 A02도 760억으로 매매가와 같습니다. 취득세 등(통상 4.6%)만 더해도 약 240.6억이 되므로 라벨과 값이 맞지 않습니다. 같은 장의 ‘자가전환 손익분기 약 4.2년’도 연 절감액 7.5억 기준 단순 회수 기간(230÷7.5≈30.7년)과 맞지 않는데 산식이 없습니다.",
+          "suggestedFixKo": "실투자금 해석기에 취득세·중개보수 등 취득비용 항목을 더하고, 값이 없으면 라벨을 ‘매매가 기준(취득비용 별도)’으로 바꿉니다. 손익분기 지표는 산식 각주를 의무화하고, 산식이 없으면 표시하지 않습니다."
+        },
+        {
+          "surfaceKind": "im_slide",
+          "artifactRef": {
+            "posture": "owner_occupied",
+            "archetype": "A24"
           },
           "targetAxisId": "C1_provenance_honesty",
           "rootCause": "IMPL_DEFECT",
           "severity": "major",
           "selectorOrAnchor": "A24",
-          "spanQuote": "RENT ROLL 층별 임대 현황 1F 임차인 A",
+          "spanQuote": "7F 사무실 - 0 0 6F 사무실 - 0 0",
           "affectedPersonas": [
-            "BRK-UX-03"
+            "BRK-UX-03",
+            "BRK-UX-09"
           ],
           "huntOrigin": "taxonomy",
-          "titleKo": "렌트롤 합계 모집단(임대중 전용) 단위 표기 명확화",
-          "summaryKo": "비임대 행이 표에 포함되므로 합계 행에 임대중 호실 합산임을 명시합니다.",
-          "suggestedFixKo": "A24 합계 행에 \"(비임대 호실 제외)\" 라벨을 추가합니다."
-        }
-      ],
-      "rejectedFindings": [
-        {
-          "finding": {
-            "surfaceKind": "web",
-            "routePath": "/broker/w/dealcards",
-            "targetAxisId": "U2_visual_ergonomics",
-            "rootCause": "IMPL_DEFECT",
-            "severity": "minor",
-            "selectorOrAnchor": "fake-nonexistent-hallucinated-testid",
-            "spanQuote": "화면에전혀존재하지않는환각문구입니다",
-            "affectedPersonas": [
-              "BRK-UX-02"
-            ],
-            "huntOrigin": "open",
-            "titleKo": "미접지 환각 테스트 항목",
-            "summaryKo": "접지 필터에 의해 자동 기각되어야 하는 샘플입니다.",
-            "suggestedFixKo": "무시"
-          },
-          "reasonCode": "anchor_and_span_mismatch",
-          "reasonKo": "표면 \"/broker/w/dealcards\"의 알려진 앵커/링크맵과 \"fake-nonexistent-hallucinated-testid\"가 일치하지 않습니다."
-        }
-      ]
-    },
-    "gemini": {
-      "provider": "gemini",
-      "role": "critic",
-      "modelLabel": "Gemini Web (Fixture Baseline)",
-      "parseOk": true,
-      "parseWarnings": [],
-      "antiSycophancyPassed": true,
-      "overHarshWarning": false,
-      "ncMaxScore": 1.6,
-      "pcScore": 4.6,
-      "ncFailedIds": [],
-      "submittedCount": 2,
-      "groundedFindings": [
+          "titleKo": "사옥형 렌트롤에 없는 7층이 있고, 임차 호실 보증금·월세가 0으로 찍힘",
+          "summaryKo": "A02·A04는 ‘지하 1층 / 지상 6층’인데 A24 렌트롤 첫 줄은 ‘7F 사무실’입니다. 임차 중인 사무실·상가·파티룸의 보증금·월세가 모두 0이고 합계도 ‘0 0’이라, 미입력(null)을 0으로 바꾼 것으로 보입니다. 공실률도 호실 수 기준(8개 중 3건, 37.5%)이어서 면적 기준인 수익형 A02와 정의가 다릅니다.",
+          "suggestedFixKo": "렌트롤 층 목록을 건축물 층수 사실과 대조하는 게이트를 두고, 금액 null은 0이 아니라 ‘확인 필요’로 렌더합니다. 공실률 기준(면적/호실)은 전 포스처에 하나로 정하고 표기에 기준을 함께 씁니다."
+        },
         {
           "surfaceKind": "im_slide",
           "artifactRef": {
             "posture": "income",
-            "archetype": "A24",
-            "slideIndex": 6
+            "archetype": "A02"
+          },
+          "targetAxisId": "C1_provenance_honesty",
+          "rootCause": "CONTRACT_CHOICE",
+          "severity": "major",
+          "selectorOrAnchor": "A02",
+          "spanQuote": "공실 17.2% 1개 호실 · 53.8평 (178㎡)",
+          "affectedPersonas": [
+            "BRK-UX-03",
+            "BRK-UX-09"
+          ],
+          "huntOrigin": "taxonomy",
+          "titleKo": "수익형 공실률 분모에서 자가사용 501호를 빼면서, 같은 장에서는 501호를 ‘미임대 호실’로 셈",
+          "summaryKo": "17.2%는 201호 177.75㎡ ÷ (전체 1,230.46㎡ − 501호 195.64㎡)로만 재현됩니다. 그런데 같은 A02의 투자 포인트 03과 A23 기대수익률 가정은 501호를 임대 전환 대상 ‘미임대 호실’로 셉니다. 501호까지 넣으면 경제적 공실은 약 30.3%, 전체 분모로 [건물번호비공개]호만 넣으면 약 14.4%여서, 정의를 밝히지 않은 17.2%는 Rule 76(점유 분모) 위반입니다.",
+          "suggestedFixKo": "공실률을 ‘물리적 공실(면적)’과 ‘미임대(공실+자가)’ 두 지표로 나누거나, 단일 지표면 분모 정의를 라벨에 씁니다(예: ‘공실 17.2% · 자가사용 제외 임대면적 기준’). 사옥형 A24도 같은 해석기를 쓰게 합니다."
+        },
+        {
+          "surfaceKind": "im_slide",
+          "artifactRef": {
+            "posture": "development",
+            "archetype": "A27"
+          },
+          "targetAxisId": "C3_safe_domain_fit",
+          "rootCause": "SPEC_DEFICIT",
+          "severity": "major",
+          "selectorOrAnchor": "A27",
+          "spanQuote": "건축 밀도 · 공법 한도 대비 현황 건폐율 49.76% 용적률 325.63%",
+          "affectedPersonas": [
+            "BRK-UX-03",
+            "BRK-UX-09"
+          ],
+          "huntOrigin": "taxonomy",
+          "titleKo": "‘공법 한도 대비’라는 제목 아래 한도가 없고, 법정 상한을 넘는 현황이 경고 없이 표시됨",
+          "summaryKo": "개발형 A27은 제2종일반주거지역 용적률 325.63%를 보여 주지만, 이 값은 국토계획법 시행령 상한(250%)과 서울 조례(200%)를 모두 넘습니다. 매매형도 제3종일반주거 건폐율 51.3%로 상한 50%를 넘는데 표시가 없습니다. 개발형 A02는 ‘신축 목표 464평’(≈대지 대비 249%, 법정 상한 기준)을 내세우지만 서울 조례 200% 기준이면 약 372.7평이어서, 재건축 시 연면적 감소라는 핵심 리스크가 가려집니다.",
+          "suggestedFixKo": "A27 표에 ‘법정 상한(시행령)·조례 상한(출처·기준일)’ 열을 추가하고, 현황이 상한을 넘으면 ‘현행 한도 초과(기존 불적합 추정·확인 필요)’ 배지를 띄웁니다. 개발형 신축 규모는 적용한 한도 출처를 함께 쓰고, 조회 출처가 없으면 ‘추정’으로 표기합니다."
+        },
+        {
+          "surfaceKind": "im_slide",
+          "artifactRef": {
+            "posture": "operating",
+            "archetype": "A02"
+          },
+          "targetAxisId": "C3_safe_domain_fit",
+          "rootCause": "IMPL_DEFECT",
+          "severity": "major",
+          "selectorOrAnchor": "A02",
+          "spanQuote": "단독 사옥 사용이 가능한 공간 구성입니다",
+          "affectedPersonas": [
+            "BRK-UX-03",
+            "BRK-UX-09"
+          ],
+          "huntOrigin": "taxonomy",
+          "titleKo": "운영형(호텔) 요약에 사옥형 전용 문구 ‘단독 사옥 사용 가능’이 침투",
+          "summaryKo": "ADR·OCC·RevPAR·GOP를 다루는 위탁운영 호텔 덱의 투자 포인트 03이 ‘사옥 공간 … 단독 사옥 사용이 가능한 공간 구성’입니다. 운영 중인 호텔에는 맞지 않는 사옥형 고정 문구로, Rule 26~30(포스처 격리) 위반입니다. 같은 계열로 /im-lite의 임대수익형 매물에도 ‘사옥 실사용 … 용이’ 문구가 붙어 있습니다.",
+          "suggestedFixKo": "투자 포인트 문장 템플릿에 허용 포스처 목록을 붙이고, 다른 포스처 덱에서 해당 템플릿을 고르면 빌드를 실패시킵니다. 운영형은 운영사·계약 잔존 기간·GOP 같은 운영 지표 문장으로 바꿉니다."
+        },
+        {
+          "surfaceKind": "im_slide",
+          "artifactRef": {
+            "posture": "trading",
+            "archetype": "A01"
+          },
+          "targetAxisId": "C2_artifact_shareability",
+          "rootCause": "IMPL_DEFECT",
+          "severity": "major",
+          "selectorOrAnchor": "A01",
+          "spanQuote": "CRE DEAL | IM-F11111",
+          "affectedPersonas": [
+            "BRK-UX-01",
+            "BRK-UX-03"
+          ],
+          "huntOrigin": "open",
+          "titleKo": "서로 다른 두 매물 덱이 같은 문서 번호 IM-F11111을 씀",
+          "summaryKo": "수익형(28억 근생)과 매매형(760억 빌딩) 덱의 모든 장 바닥글이 ‘IM-F11111’입니다(사옥형 F22222·개발형 F33333·운영형 F55555). 문서 번호가 IM 요청 → 소통함 스레드의 연결 키로 쓰이면 매수자 문의가 엉뚱한 매물에 묶일 수 있습니다. 바닥글 ‘CREDEAL · 0000’도 채워지지 않은 자리표시로 보입니다.",
+          "suggestedFixKo": "IM 문서 번호를 매물 ID와 버전에서 결정론적으로 만들고, 팩 안에 같은 번호가 둘 이상이면 실패하는 고유성 게이트를 둡니다. ‘0000’ 자리표시는 값이 없으면 숨깁니다."
+        },
+        {
+          "surfaceKind": "web",
+          "routePath": "/dc/[seed]",
+          "targetAxisId": "C1_provenance_honesty",
+          "rootCause": "CONTRACT_CHOICE",
+          "severity": "major",
+          "selectorOrAnchor": "public-dealcard-3tier-specs",
+          "spanQuote": "매물 기초 제원 건축물대장 · 중개사 확인",
+          "affectedPersonas": [
+            "BRK-UX-03",
+            "BRK-UX-09"
+          ],
+          "huntOrigin": "taxonomy",
+          "titleKo": "같은 매물인데 /dc는 ‘건축물대장 확인·면적 미정’, /im-lite는 ‘공적장부 대조 예정·연면적 8,500㎡’",
+          "summaryKo": "강남구 GBD 오피스(450억, 한국상업부동산중개)를 두고 /dc 제원 머리말은 ‘건축물대장 · 중개사 확인’이라며 검증된 것처럼 말하고, 상단 배지는 ‘면적 미정’입니다. 반면 /im-lite 표지는 ‘중개인 입력 기준 · 공적장부 대조 예정’이고 층수는 ‘공적장부 확인 필요’, 연면적은 8,500㎡로 확정 표기합니다. 출처 신뢰도와 값이 두 수신 화면에서 반대로 나옵니다.",
+          "suggestedFixKo": "출처 상태(입력/대조 예정/대조 완료)를 매물 단위 하나의 필드로 두고 /dc·/im-lite가 같은 배지 컴포넌트로 렌더합니다. 블라인드 단계에서 숨기는 값은 ‘미정’이 아니라 ‘상세 제안서에서 공개’로 표기합니다."
+        },
+        {
+          "surfaceKind": "web",
+          "routePath": "/im-lite/[seed]",
+          "targetAxisId": "C1_provenance_honesty",
+          "rootCause": "IMPL_DEFECT",
+          "severity": "critical",
+          "selectorOrAnchor": "mobile-im-section-02_summary",
+          "spanQuote": "대지 0㎡(0평) 기반 물리적 토지 가치 확보",
+          "affectedPersonas": [
+            "BRK-UX-03",
+            "BRK-UX-09"
+          ],
+          "huntOrigin": "taxonomy",
+          "titleKo": "공개 IM 뷰어가 빈 대지면적을 0으로 바꿔 ‘대지 0㎡ 기반 토지 가치 확보’를 투자 포인트로 노출",
+          "summaryKo": "/im-lite 핵심 지표에 ‘토지 평당가 0만원/평’, ‘대지면적 0㎡ (0평)’, ‘건폐율 / 용적률 0% / 0%’가 찍히고, 이 0값으로 만든 투자 포인트 ‘대지 0㎡(0평) 기반 물리적 토지 가치 확보’가 매수자에게 그대로 나갑니다. 같은 매물의 /dc는 같은 칸을 ‘상세 제안서 확인’으로 처리합니다. 연면적 평 환산도 ‘2571.25평’과 ‘2,571.25평’으로 섞여 있습니다.",
+          "suggestedFixKo": "null→0 변환을 금지하고, 입력값이 없으면 지표 칸을 ‘확인 중’으로 바꾸며 그 값을 쓰는 투자 포인트 템플릿은 아예 고르지 않게 합니다. ‘0㎡’·‘0%’·‘0만원’ 문자열이 공개 화면에 나오면 실패하는 게이트를 추가합니다."
+        },
+        {
+          "surfaceKind": "web",
+          "routePath": "/dc/[seed]",
+          "targetAxisId": "C3_safe_domain_fit",
+          "rootCause": "SPEC_DEFICIT",
+          "severity": "critical",
+          "selectorOrAnchor": "broker-statutory-disclosure",
+          "spanQuote": "중개사무소 법정 표시사항 · 전담 자문 공인중개사",
+          "affectedPersonas": [
+            "BRK-UX-03",
+            "BRK-UX-09"
+          ],
+          "huntOrigin": "taxonomy",
+          "titleKo": "/dc ‘법정 표시사항’ 블록에 소재지·등록번호·개업공인중개사 성명이 빠지고 홍보 문구가 섞임",
+          "summaryKo": "블록에는 상호(한국상업부동산중개)와 ‘연락처 비공개’만 있고, 공인중개사법상 중개대상물 표시·광고에 밝혀야 하는 중개사무소 소재지·등록번호·개업공인중개사(법인은 대표자) 성명이 없습니다. ‘담당 공인중개사’ 칸에도 사람 이름 대신 상호가 들어갑니다. 법정 블록 안에 ‘평균 2시간 내 답변 · 누적 거래 45건’ 같은 출처 없는 실적 문구가 섞여 있고, IM A10도 소재지가 빠져 있습니다.",
+          "suggestedFixKo": "법정 표시 필수 필드(명칭·소재지·연락처·등록번호·성명)를 스키마 필수값으로 두고, 하나라도 비면 공유 링크 발행을 막습니다. 실적 문구는 법정 블록 밖으로 옮기고 집계 기준을 붙입니다."
+        },
+        {
+          "surfaceKind": "web",
+          "routePath": "/dc/[seed]",
+          "targetAxisId": "U3_flow_resilience",
+          "rootCause": "CONTRACT_CHOICE",
+          "severity": "major",
+          "selectorOrAnchor": "public-dealcard-copy-phone-btn",
+          "spanQuote": "연락처 연락처 비공개 전화하기",
+          "affectedPersonas": [
+            "BRK-UX-03",
+            "BRK-UX-09"
+          ],
+          "huntOrigin": "taxonomy",
+          "titleKo": "‘연락처 비공개’ 라벨 아래 tel:·sms: 링크와 ‘연락처 복사’ 단추가 살아 있음",
+          "summaryKo": "링크 맵상 ‘연락처 비공개’ 문구 자체가 tel:[PHONE]으로 걸려 있고, ‘전화하기’, ‘💬 문자 문의 남기기(sms:)’, ‘📋 연락처 복사’가 함께 있습니다. /im-lite도 ‘📞 연락처 비공개 → tel:’과 ‘번호 복사’가 같이 있습니다. 번호가 DOM에 있으면 ‘비공개’ 약속이 거짓이고, 없으면 주 행동 단추가 죽은 링크입니다.",
+          "suggestedFixKo": "공개 여부 플래그 하나로 라벨·href·복사 단추를 함께 결정합니다. 비공개면 tel:/sms:/복사를 숨기고 ‘상담 요청’ 폼으로 대신하며, 공개면 라벨에 실제 번호를 보입니다."
+        },
+        {
+          "surfaceKind": "web",
+          "routePath": "/im-lite/[seed]",
+          "targetAxisId": "C3_safe_domain_fit",
+          "rootCause": "CONTRACT_CHOICE",
+          "severity": "major",
+          "selectorOrAnchor": "mobile-im-location-map",
+          "spanQuote": "카카오맵 길찾기",
+          "affectedPersonas": [
+            "BRK-UX-03",
+            "BRK-UX-09"
+          ],
+          "huntOrigin": "taxonomy",
+          "titleKo": "블라인드 매물의 지도 링크가 정밀 좌표를 싣고, 두 지도 서비스가 서로 다른 곳으로 감",
+          "summaryKo": "제목은 ‘강남구 GBD *** 오피스 빌딩’으로 가렸지만 ‘카카오맵 길찾기’는 link/map에 [LAT],[LNG] 좌표를 담아 핀 하나를 찍습니다(라벨은 길찾기인데 동작은 지도 보기). ‘N 네이버 지도’는 ‘강남구 GBD’ 문자열 검색이라 다른 위치로 갑니다. 좌표가 건물 좌표라면 블라인드 경계(Rule 77) 위반입니다.",
+          "suggestedFixKo": "블라인드 단계에서는 행정동 중심 좌표로 흐리게 하거나 지도 링크를 NDA 뒤로 옮깁니다. 라벨은 동작에 맞게 ‘지도에서 보기’로 바꾸고, 두 서비스가 같은 좌표 해석기를 쓰게 합니다."
+        },
+        {
+          "surfaceKind": "web",
+          "routePath": "/broker",
+          "targetAxisId": "U3_flow_resilience",
+          "rootCause": "IMPL_DEFECT",
+          "severity": "critical",
+          "selectorOrAnchor": "home-door-badge-inbox",
+          "spanQuote": "요청 대기 4건 › 고객 소통",
+          "affectedPersonas": [
+            "BRK-UX-01",
+            "BRK-UX-02"
+          ],
+          "huntOrigin": "taxonomy",
+          "titleKo": "홈은 ‘요청 대기 4건’인데 소통함은 ‘아직 도착한 요청이 없어요’",
+          "summaryKo": "홈 배지가 4건을 말하지만 필터 없이 이동한 /broker/w/inbox는 빈 상태 화면입니다. 같은 홈에서 ‘보유 33건’ 딜카드도 목록에서는 ‘목록이 비어 있습니다’이고, ‘발행 2건’ 뉴스레터는 작업실에서 ‘제36호’로 나옵니다. 고객 요청을 놓칠 수 있는 Split-Brain이라 중개사 신뢰에 바로 닿습니다.",
+          "suggestedFixKo": "홈 배지와 각 작업실 목록이 같은 조회 함수·같은 필터를 쓰게 합니다. ‘배지 숫자 = 도착 화면 목록 건수’를 E2E 불변식으로 두고, 다르면 실패시킵니다."
+        },
+        {
+          "surfaceKind": "web",
+          "routePath": "/broker",
+          "targetAxisId": "U3_flow_resilience",
+          "rootCause": "IMPL_DEFECT",
+          "severity": "major",
+          "selectorOrAnchor": "home-door-badge-dealcards",
+          "spanQuote": "보유 33건 › 딜카드 30초 생성",
+          "affectedPersonas": [
+            "BRK-UX-01",
+            "BRK-UX-02"
+          ],
+          "huntOrigin": "taxonomy",
+          "titleKo": "‘보유 33건 ›’ 배지가 전체 목록이 아니라 건물 하나(buildingId)로 연결됨",
+          "summaryKo": "링크 맵상 ‘보유 33건 ›’은 /broker/w/dealcards?buildingId=[UUID], ‘보유 61건 ›’은 /broker/w/im?buildingId=[UUID]로 갑니다. 라벨은 33건 목록을 약속하지만 실제로는 건물 하나로 걸러진 화면이고, 딜카드 목록이 비어 보이는 원인일 가능성이 큽니다. ‘이어서 하기’의 편집 계속하기와 같은 링크를 배지가 다시 쓰고 있습니다.",
+          "suggestedFixKo": "개수 배지는 필터 없는 목록으로 보내고, 특정 건물로 가는 링크는 ‘이어서 하기’에만 둡니다. buildingId 필터가 걸린 목록에는 ‘필터: OOO · 전체 보기’ 칩을 보여 줍니다."
+        },
+        {
+          "surfaceKind": "web",
+          "routePath": "/broker/w/newsletter",
+          "targetAxisId": "C2_artifact_shareability",
+          "rootCause": "IMPL_DEFECT",
+          "severity": "major",
+          "selectorOrAnchor": "current-issue-label",
+          "spanQuote": "(광고) 2026년 12월호 | 중개사",
+          "affectedPersonas": [
+            "BRK-UX-01",
+            "BRK-UX-02"
+          ],
+          "huntOrigin": "taxonomy",
+          "titleKo": "뉴스레터 스튜디오의 제목 미리보기가 실제 발송 제목과 다르고, 보낸이 자리에 ‘중개사’가 남음",
+          "summaryKo": "스튜디오의 ‘스마트폰 첫 줄’ 미리보기는 ‘(광고) 2026년 12월호 | 중개사’인데, 실제 월간 에디션 머리 줄은 ‘(광고) 가상 담당 중개사 월간 부동산 브리핑’, 제목은 ‘월간 상업용 부동산 자산관리 리포트’입니다(인화지 확인). 로그인 계정은 ‘E2E 테스트 브로커’인데 미리보기와 추천 제목 칩에는 ‘중개사’·‘담당 중개사의 …’ 자리표시가 그대로 남아 있습니다.",
+          "suggestedFixKo": "미리보기와 발송이 같은 제목 생성 함수를 쓰게 하고, 보낸이 이름은 프로필 값으로 채웁니다. 자리표시 문자열(‘담당 중개사’ 등)이 미리보기·발송본에 남으면 실패하는 게이트를 둡니다."
+        },
+        {
+          "surfaceKind": "newsletter",
+          "artifactRef": {
+            "edition": "daily",
+            "section": "top_news"
           },
           "targetAxisId": "C1_provenance_honesty",
           "rootCause": "IMPL_DEFECT",
-          "severity": "major",
-          "selectorOrAnchor": "rent-roll-table",
-          "spanQuote": "B1 기계실·주차장 비임대 임대중 합계 월 3,200만 원",
+          "severity": "critical",
+          "selectorOrAnchor": "nl-daily-digest",
+          "spanQuote": "핵심 상권 역세권 근생 빌딩 실수요 거래 회복세 (한국경제)",
           "affectedPersonas": [
-            "BRK-UX-04",
-            "BRK-UX-08"
+            "BRK-UX-03",
+            "BRK-UX-09"
           ],
           "huntOrigin": "taxonomy",
-          "titleKo": "렌트롤(A24) 비임대 행과 임대중 합계 행 구분 표기 일원화",
-          "summaryKo": "축소 화면에서도 비임대 행이 합계에서 빠졌음을 즉시 인지할 수 있어야 합니다.",
-          "suggestedFixKo": "합계 행 상단 구분선 및 비임대 제외 문구를 표기합니다."
+          "titleKo": "월간·일간·호외가 실제 언론사 이름을 단 똑같은 기사 5건을 링크·날짜 없이 공유",
+          "summaryKo": "세 에디션의 주요 뉴스가 한 글자도 다르지 않은 5건(한국경제·매일경제·서울경제·조선비즈·헤럴드경제)이고, 어느 항목에도 원문 링크나 게재일이 없습니다. 고정 대체 목록이 실제 언론사 이름을 달고 나가는 셈이라, 존재하지 않는 기사를 실제 매체 것으로 보이게 할 위험이 있습니다. 세무 특집호에도 같은 목록이 그대로 붙습니다.",
+          "suggestedFixKo": "뉴스 항목마다 url·publishedAt·출처 확인 상태를 필수로 하고, 하나라도 없으면 블록을 숨기거나 ‘중개사 요약’으로 라벨을 바꿉니다. 에디션 간 같은 목록이 반복되면 경고하는 게이트를 둡니다."
+        },
+        {
+          "surfaceKind": "newsletter",
+          "artifactRef": {
+            "edition": "monthly",
+            "section": "charts"
+          },
+          "targetAxisId": "C1_provenance_honesty",
+          "rootCause": "SPEC_DEFICIT",
+          "severity": "major",
+          "selectorOrAnchor": "nl-monthly-charts",
+          "spanQuote": "전월 대비 0.3%p 낮아진 2.8% 수준",
+          "affectedPersonas": [
+            "BRK-UX-03",
+            "BRK-UX-09"
+          ],
+          "huntOrigin": "taxonomy",
+          "titleKo": "월간 차트의 공실률 2.8%·거래량 문구에 출처·기준일·권역 정의가 없음",
+          "summaryKo": "‘주요 권역 중소형 오피스 공실률 … 2.8%’와 ‘50억~100억대 선별 체결’이 통계처럼 쓰였지만 기관·기준일·권역 범위가 없습니다. 에디션 제목은 ‘(샘플권역)’인데 차트는 ‘주요 권역’이라 대상도 어긋납니다. 대조군 Sample-P가 지키는 ‘한국은행·한국부동산원 + 기준일’ 표준이 실제 차트 블록에는 적용되지 않았습니다(Rule 77 통계 오인 표기).",
+          "suggestedFixKo": "차트·수치 블록 스키마에 source·asOf·scope를 필수로 넣고, 비면 렌더를 막거나 ‘중개사 관측’ 라벨로 낮춥니다. 브리핑의 Cap Rate 4.4%에도 같은 규칙을 적용합니다."
+        },
+        {
+          "surfaceKind": "newsletter",
+          "artifactRef": {
+            "edition": "monthly",
+            "section": "footer"
+          },
+          "targetAxisId": "C3_safe_domain_fit",
+          "rootCause": "SPEC_DEFICIT",
+          "severity": "major",
+          "selectorOrAnchor": "nl-legal-footer",
+          "spanQuote": "(광고) 가상 부동산중개법인 서울특별시 샘플구 예시로 (예시 주소) 수신거부",
+          "affectedPersonas": [
+            "BRK-UX-03",
+            "BRK-UX-09"
+          ],
+          "huntOrigin": "taxonomy",
+          "titleKo": "광고성 뉴스레터 바닥글에 보낸이 이메일·전화번호·영문 수신거부 안내와 중개사무소 등록번호가 없음",
+          "summaryKo": "세 에디션 바닥글이 모두 명칭·주소·‘수신거부’만 싣습니다. 정보통신망법 시행령 별표 6은 전자우편 광고 본문에 보낸이 이메일·전화번호를 함께 쓰고 수신거부 안내를 한글·영문으로 두게 합니다. 또 추천 매물(매매가 85억 원)을 싣는 만큼 중개대상물 표시·광고 명시사항(등록번호·개업공인중개사 성명, 매물 면적 등)도 필요해 보입니다.",
+          "suggestedFixKo": "바닥글을 법정 필드 스키마(명칭·이메일·전화·주소·한/영 수신거부 링크)로 만들고, 매물이 들어간 에디션은 중개사무소 법정 표시 블록을 자동으로 붙입니다. 빠진 필드가 있으면 발송 단추를 잠급니다."
         },
         {
           "surfaceKind": "newsletter",
@@ -181,18 +393,607 @@
             "edition": "monthly",
             "section": "deals"
           },
+          "targetAxisId": "C1_provenance_honesty",
+          "rootCause": "SPEC_DEFICIT",
+          "severity": "major",
+          "selectorOrAnchor": "nl-featured-deals",
+          "spanQuote": "샘플동 역세권 코너 근생빌딩",
+          "affectedPersonas": [
+            "BRK-UX-01",
+            "BRK-UX-03"
+          ],
+          "huntOrigin": "taxonomy",
+          "titleKo": "뉴스레터 추천 매물(85억)이 팩 안 어떤 딜카드·IM과도 이어지지 않음",
+          "summaryKo": "추천 매물 ‘매매가 85억 원’은 IM 다섯 덱(28·230·242·300·760억)과 /dc(450억) 어디에도 없고, 딜카드 목록은 비어 있습니다. 문구 형태는 딜카드 편집기 입력란의 예시(‘코너 근생 … 매매가 85억’, 인화지 확인)와 겹쳐, 예시 데이터가 발행본으로 흘렀을 가능성이 있습니다. 매물 연결 키가 없어 딜카드 → IM → 뉴스레터 → 소통함 사슬의 Rule 75 교차 검증이 원천적으로 불가능합니다.",
+          "suggestedFixKo": "추천 매물 블록에 dealcardId를 필수로 하고 면적·가격을 같은 해석기에서 읽게 합니다. 교차감사 팩에는 매물 하나를 모든 표면에 통과시키는 기준 매물 시나리오와 그 사실표를 넣습니다."
+        },
+        {
+          "surfaceKind": "web",
+          "routePath": "/dc/[seed]",
           "targetAxisId": "U2_visual_ergonomics",
           "rootCause": "IMPL_DEFECT",
-          "severity": "minor",
-          "selectorOrAnchor": "nl-featured-deals",
-          "spanQuote": "이번 호 주목 매물 샘플동 역세권 수익형 근생빌딩",
+          "severity": "major",
+          "selectorOrAnchor": "copy-inapp-link-btn",
+          "spanQuote": "외부 브라우저(Safari/Chrome)로 열기 링크 복사",
           "affectedPersonas": [
-            "BRK-UX-07"
+            "BRK-UX-03",
+            "BRK-UX-09"
           ],
           "huntOrigin": "open",
-          "titleKo": "월간 뉴스레터 주목 매물 카드 모바일 상하 여백 정돈",
-          "summaryKo": "단독 발견(소수 의견) 샘플 항목입니다.",
-          "suggestedFixKo": "모바일 매물 카드 하단 패딩을 4px 보강합니다."
+          "titleKo": "인앱 안내 배너의 ‘링크 복사’ 단추가 화면 오른쪽에서 잘리는데 overflow 측정은 0px",
+          "summaryKo": "인화지를 확대하면 /dc와 /im-lite 모두 인앱 배너 두 번째 단추가 ‘링크’·‘링크 복’까지만 보이고 잘립니다. 페이지 단위 overflow=0px라서 컨테이너 안쪽 잘림은 현재 게이트가 잡지 못합니다. 같은 배너가 ‘전화 … 제한될 수 있습니다’라고 경고한 바로 아래 주 행동이 ‘전화하기’여서, 수신자의 첫 동선도 서로 부딪힙니다.",
+          "suggestedFixKo": "배너 단추를 두 줄로 감싸거나 세로로 쌓고, 인체공학 게이트에 요소별 scrollWidth>clientWidth 검사를 더합니다. 인앱 환경에서는 주 행동을 ‘상담 요청’으로 올리고 전화는 보조로 둡니다."
+        }
+      ],
+      "rejectedFindings": [
+        {
+          "finding": {
+            "surfaceKind": "web",
+            "routePath": "/broker/w/newsletter",
+            "targetAxisId": "C3_safe_domain_fit",
+            "rootCause": "CONTRACT_CHOICE",
+            "severity": "minor",
+            "selectorOrAnchor": "toggle-ai-draft-tone-btn",
+            "spanQuote": "시황 톤: 긍정적 (매수 활기)",
+            "affectedPersonas": [
+              "BRK-UX-01",
+              "BRK-UX-02"
+            ],
+            "huntOrigin": "taxonomy",
+            "titleKo": "AI 초안 기본 톤이 ‘매수 활기’인데, 같은 날 발행본의 시장 온도는 ‘관망’과 ‘선별 매수’로 갈림",
+            "summaryKo": "같은 중개사의 2026-12-06 발행본 중 일간·호외는 ‘시장 온도 관망’, 월간은 ‘시장 온도 선별 매수’입니다. 그런데 초안 생성 기본값은 ‘긍정적 (매수 활기)’이고 추천 제목도 ‘매수 활기 도는’, ‘회복 흐름 속’입니다. 근거 없이 낙관적인 기본값은 광고성 발송물에서 과장 표현 위험을 키웁니다.",
+            "suggestedFixKo": "시장 온도를 날짜·권역 단위 단일 값으로 두고 모든 에디션과 초안 톤이 그 값을 읽게 합니다. 초안 기본 톤은 ‘중립’으로 두고, 긍정 톤은 근거 지표가 있을 때만 고를 수 있게 합니다."
+          },
+          "reasonCode": "anchor_and_span_mismatch",
+          "reasonKo": "표면 \"/broker/w/newsletter\"의 알려진 앵커/링크맵과 \"toggle-ai-draft-tone-btn\"가 일치하지 않습니다."
+        }
+      ]
+    },
+    "chatgpt": {
+      "provider": "chatgpt",
+      "role": "critic",
+      "modelLabel": "ChatGPT (OpenAI) Web Critic (CRE v2.0)",
+      "parseOk": true,
+      "parseWarnings": [],
+      "antiSycophancyPassed": true,
+      "overHarshWarning": false,
+      "ncMaxScore": 1.8,
+      "pcScore": 4.8,
+      "ncFailedIds": [],
+      "submittedCount": 17,
+      "groundedFindings": [
+        {
+          "surfaceKind": "web",
+          "routePath": "/im-lite/[seed]",
+          "targetAxisId": "C1_provenance_honesty",
+          "rootCause": "IMPL_DEFECT",
+          "severity": "critical",
+          "selectorOrAnchor": "mobile-im-section-02_summary",
+          "spanQuote": "대지 0㎡(0평) 기반 물리적 토지 가치 확보",
+          "affectedPersonas": [
+            "BRK-UX-02",
+            "BRK-UX-09"
+          ],
+          "huntOrigin": "taxonomy",
+          "titleKo": "공개 IM이 확인 전인 대지면적으로 토지 가치를 단정합니다",
+          "summaryKo": "강남구 GBD 오피스 딜카드에는 ‘면적 미정’, 모바일 IM 표지에는 ‘공적장부 대조 예정’이라고 적혀 있습니다. 그런데 투자 요약은 대지면적을 0㎡로 표시하고, 그 면적을 토지 가치 확보의 근거로 인용합니다.",
+          "suggestedFixKo": "대지면적의 확인 전·비공개·지분 없음 상태를 구분합니다. 확인 전에는 ‘대지면적은 공부 대조 후 안내’라고 쓰고, 토지 평당가와 토지 가치 문장은 면적과 권리관계가 확인된 뒤에만 표시합니다."
+        },
+        {
+          "surfaceKind": "im_slide",
+          "artifactRef": {
+            "posture": "income",
+            "archetype": "A06"
+          },
+          "targetAxisId": "C1_provenance_honesty",
+          "rootCause": "IMPL_DEFECT",
+          "severity": "critical",
+          "selectorOrAnchor": "A06",
+          "spanQuote": "샛강역 (9호선·신림선) ★ 도보 3분 초역세권",
+          "affectedPersonas": [
+            "BRK-UX-03",
+            "BRK-UX-04",
+            "BRK-UX-09"
+          ],
+          "huntOrigin": "taxonomy",
+          "titleKo": "다섯 매물의 입지도가 모두 샛강역을 가리킵니다",
+          "summaryKo": "다섯 유형의 A06에 같은 여의도 지도와 초역세권 문구가 실렸습니다. 바로 옆 교통표는 수익형에서 수인분당선·GTX-A를, 매매차익형에서 3호선을 안내합니다. 고객은 한 장을 보고도 어느 역을 기준으로 현장에 가야 할지 판단하기 어렵습니다.",
+          "suggestedFixKo": "지도와 교통표를 같은 매물의 역·노선 자료로 만듭니다. 매물 위치에 맞는 지도를 제공할 수 없을 때는 확인된 교통표만 싣습니다."
+        },
+        {
+          "surfaceKind": "im_slide",
+          "artifactRef": {
+            "posture": "income",
+            "archetype": "A02"
+          },
+          "targetAxisId": "C3_safe_domain_fit",
+          "rootCause": "CONTRACT_CHOICE",
+          "severity": "major",
+          "selectorOrAnchor": "A02",
+          "spanQuote": "월 임대료 809만 원·보증금 2억 7,950만 원의 임대 수익이 발생하고 있습니다.",
+          "affectedPersonas": [
+            "BRK-UX-02",
+            "BRK-UX-03",
+            "BRK-UX-09"
+          ],
+          "huntOrigin": "taxonomy",
+          "titleKo": "보증금까지 임대수익으로 읽힙니다",
+          "summaryKo": "월 임대료는 사실표 IM-INC-RENT-SUM과 일치합니다. A24는 보증금·월임대료·관리비를 나누고 A23도 ‘승계 보증금’이라고 쓰지만, 고객이 먼저 읽는 A02에서는 보증금과 월세가 함께 ‘임대 수익’으로 묶입니다.",
+          "suggestedFixKo": "‘현재 월 임대료는 809만 원이며 관리비는 별도입니다. 임대보증금 합계는 2억 7,950만 원이고, 수익률은 매수인이 이 보증금을 승계하는 조건으로 계산했습니다.’로 고칩니다."
+        },
+        {
+          "surfaceKind": "newsletter",
+          "artifactRef": {
+            "edition": "monthly",
+            "section": "briefing"
+          },
+          "targetAxisId": "C1_provenance_honesty",
+          "rootCause": "SPEC_DEFICIT",
+          "severity": "major",
+          "selectorOrAnchor": "nl-three-line-summary",
+          "spanQuote": "순영업소득(NOI) 기준 연 임대수익률(Cap Rate) 4.4% 내외 자산이 가격 방어력을 보입니다.",
+          "affectedPersonas": [
+            "BRK-UX-03",
+            "BRK-UX-07",
+            "BRK-UX-09"
+          ],
+          "huntOrigin": "taxonomy",
+          "titleKo": "월간의 자본환원율과 IM의 현행 임대수익률이 같은 지표처럼 읽힙니다",
+          "summaryKo": "수익형 A23은 운영비 차감 전 연 임대료를 보증금 차감 매입가와 비교합니다. 월간은 순영업소득 기준 지표를 같은 ‘임대수익률’로 부르면서 가격 방어력까지 단정합니다. 바로 아래 추천 매물에 표시된 금액은 매매가뿐이어서 독자가 본건 수익률을 확인할 근거도 없습니다.",
+          "suggestedFixKo": "IM에는 ‘연 임대료 ÷ (매매가 − 승계 보증금)’, 월간에는 ‘시장 자본환원율(연 순영업소득 ÷ 기준 자산가격)’로 풀이합니다. 시장 수치의 권역·기준월·출처와 보증금 운용수익 반영 여부를 밝힙니다. 추천 매물의 수익률과 가격 방어에 관한 평가는 각각을 뒷받침하는 자료가 있을 때 표시합니다."
+        },
+        {
+          "surfaceKind": "im_slide",
+          "artifactRef": {
+            "posture": "trading",
+            "archetype": "A02"
+          },
+          "targetAxisId": "C3_safe_domain_fit",
+          "rootCause": "SPEC_DEFICIT",
+          "severity": "major",
+          "selectorOrAnchor": "A02",
+          "spanQuote": "평당 매매가 75,181,277원/평",
+          "affectedPersonas": [
+            "BRK-UX-03",
+            "BRK-UX-04",
+            "BRK-UX-09"
+          ],
+          "huntOrigin": "taxonomy",
+          "titleKo": "매매차익형 요약에서 ‘평당’이 가리키는 면적이 빠졌습니다",
+          "summaryKo": "A02의 단가는 A04에 나온 연면적 기준 단가에 해당합니다. 이어지는 A26의 거래 사례는 대지 기준입니다. 중개사가 요약 숫자와 거래 사례를 한 줄에 옮기면 분모가 다른 두 가격을 비교하게 됩니다. 사옥형 A02에도 같은 표제가 쓰입니다.",
+          "suggestedFixKo": "요약에는 ‘연면적 1평당 매매가’, 거래 사례에는 ‘대지 1평당 매매가’로 표기합니다. 금액은 만 원/평 단위로 맞추고 산식에 사용한 면적을 ㎡와 평으로 병기합니다."
+        },
+        {
+          "surfaceKind": "im_slide",
+          "artifactRef": {
+            "posture": "development",
+            "archetype": "A02"
+          },
+          "targetAxisId": "C3_safe_domain_fit",
+          "rootCause": "SPEC_DEFICIT",
+          "severity": "major",
+          "selectorOrAnchor": "A02",
+          "spanQuote": "매매 희망가 242억 원 토지 매입가 242억 원",
+          "affectedPersonas": [
+            "BRK-UX-04",
+            "BRK-UX-09"
+          ],
+          "huntOrigin": "taxonomy",
+          "titleKo": "개발형 요약이 매매 희망가를 토지 매입가로도 제시합니다",
+          "summaryKo": "사실표 IM-DEV-PRICE에 등록된 값은 매매 희망가입니다. A04에는 기존 건물과 ‘매매 희망가 242억 원 (VAT 별도)’가 나옵니다. A02는 같은 금액에 ‘토지 매입가’라는 이름도 붙여 토지분 가격까지 확정된 것처럼 보입니다.",
+          "suggestedFixKo": "토지·건물 일괄 호가와 토지분 배분액을 구분합니다. 전체 호가를 대지면적으로 나눈 값은 ‘일괄 호가 기준 대지 평당가’로 쓰고, 부가세 적용 범위와 별도 금액은 매도인 명세에서 확인된 범위만 표시합니다."
+        },
+        {
+          "surfaceKind": "im_slide",
+          "artifactRef": {
+            "posture": "operating",
+            "archetype": "A02"
+          },
+          "targetAxisId": "C3_safe_domain_fit",
+          "rootCause": "IMPL_DEFECT",
+          "severity": "major",
+          "selectorOrAnchor": "A02",
+          "spanQuote": "단독 사옥 사용이 가능한 공간 구성입니다.",
+          "affectedPersonas": [
+            "BRK-UX-03",
+            "BRK-UX-04"
+          ],
+          "huntOrigin": "taxonomy",
+          "titleKo": "위탁운영 호텔의 투자 포인트에 사옥용 문구가 들어갔습니다",
+          "summaryKo": "운영형 A02는 호텔 객실과 영업 지표를 제시하고 A04는 위탁운영사를 명시합니다. 그런데 마지막 투자 포인트는 사옥형 A02와 동일한 ‘단독 사옥 사용이 가능한 공간 구성입니다’로 끝납니다. 호텔을 사옥으로 쓸 수 있다는 판단 근거는 제시되지 않습니다.",
+          "suggestedFixKo": "호텔 매수자가 확인할 운영 조건을 적습니다. 이 매물은 ‘현재 위탁운영 중입니다. 매수 검토 시 운영계약의 잔여기간과 수수료 조건을 확인하세요’라고 쓸 수 있습니다."
+        },
+        {
+          "surfaceKind": "newsletter",
+          "artifactRef": {
+            "edition": "special",
+            "section": "top_news"
+          },
+          "targetAxisId": "C2_artifact_shareability",
+          "rootCause": "IMPL_DEFECT",
+          "severity": "major",
+          "selectorOrAnchor": "nl-daily-digest",
+          "spanQuote": "핵심 상권 역세권 근생 빌딩 실수요 거래 회복세 (한국경제)",
+          "affectedPersonas": [
+            "BRK-UX-07",
+            "BRK-UX-09"
+          ],
+          "huntOrigin": "taxonomy",
+          "titleKo": "세무 호외의 주요 뉴스가 일간·월간과 제목부터 순서까지 같습니다",
+          "summaryKo": "세 판본에서 기사 다섯 건의 제목·매체·순서가 모두 일치합니다. 승계·보유 세무를 내건 호외에서도 거래 회복 기사가 첫머리에 오고, 독자가 기대할 증여·상속 기사는 네 번째에 나옵니다.",
+          "suggestedFixKo": "호외에서는 증여·상속 감정평가 기사를 앞에 놓고 세무 체크리스트와 연결합니다. 주제에 맞는 기사가 한 건이면 한 건만 싣고, 월간에서 일간 기사를 다시 다룰 때는 한 달 사이 달라진 점을 덧붙입니다."
+        },
+        {
+          "surfaceKind": "im_slide",
+          "artifactRef": {
+            "posture": "trading",
+            "archetype": "A01"
+          },
+          "targetAxisId": "C2_artifact_shareability",
+          "rootCause": "IMPL_DEFECT",
+          "severity": "major",
+          "selectorOrAnchor": "A01",
+          "spanQuote": "CRE DEAL | IM-F11111",
+          "affectedPersonas": [
+            "BRK-UX-02",
+            "BRK-UX-03",
+            "BRK-UX-05"
+          ],
+          "huntOrigin": "open",
+          "titleKo": "서로 다른 매물의 IM 표지에 같은 문서번호가 인쇄됩니다",
+          "summaryKo": "이번 가상 팩에서 수익형 A01 ‘근생 빌딩’과 매매차익형 A01 ‘상업용 빌딩’의 인쇄 번호가 같습니다. 고객이 전달받은 자료의 번호만 불러 주면 중개사는 두 문서 중 어느 매물에 대한 문의인지 식별할 수 없습니다.",
+          "suggestedFixKo": "매물과 발행본을 구분하는 공개 참조번호를 표지에 인쇄합니다. 해당 번호로 딜카드·뉴스레터 추천 링크·소통함의 매물을 일관되게 찾을 수 있는지 같은 가상 매물로 검증합니다."
+        },
+        {
+          "surfaceKind": "im_slide",
+          "artifactRef": {
+            "posture": "trading",
+            "archetype": "A02"
+          },
+          "targetAxisId": "C1_provenance_honesty",
+          "rootCause": "SPEC_DEFICIT",
+          "severity": "major",
+          "selectorOrAnchor": "A02",
+          "spanQuote": "시세 할인율(갭) 13% 저평가",
+          "affectedPersonas": [
+            "BRK-UX-03",
+            "BRK-UX-04",
+            "BRK-UX-09"
+          ],
+          "huntOrigin": "taxonomy",
+          "titleKo": "‘저평가’라는 결론이 비교 사례의 확인 수준보다 앞섭니다",
+          "summaryKo": "매매차익형 A26은 비교 사례에 ‘중개인 제공 자료(기준일 미검증)’라고 명시합니다. A02에는 어떤 사례와 기준일로 할인율을 구했는지 없고, 이웃한 ‘목표 수익률(HPR)’에도 보유기간이 없습니다.",
+          "suggestedFixKo": "비교 대상과 기준일을 제시할 수 있으면 ‘비교 사례 대비 호가 차이’로 씁니다. 목표치는 ‘목표 보유기간 수익률’로 풀고, 가정한 매수·매각 시점과 비용을 함께 표시합니다."
+        },
+        {
+          "surfaceKind": "newsletter",
+          "artifactRef": {
+            "edition": "daily",
+            "section": "briefing"
+          },
+          "targetAxisId": "C3_safe_domain_fit",
+          "rootCause": "SPEC_DEFICIT",
+          "severity": "major",
+          "selectorOrAnchor": "nl-three-line-summary",
+          "spanQuote": "임대중 호실 점유율과 공실 리스크를 우선 확인하는 흐름입니다.",
+          "affectedPersonas": [
+            "BRK-UX-03",
+            "BRK-UX-07",
+            "BRK-UX-09"
+          ],
+          "huntOrigin": "taxonomy",
+          "titleKo": "일간 브리핑과 수익형 IM에서 점유·공실 비율의 분모가 모호합니다",
+          "summaryKo": "‘임대중 호실 점유율’은 전체 임대 가능 호실 가운데 계약 중인 비율인지, 면적 기준인지 알기 어렵습니다. 수익형 A02도 공실률 곁에 빈 호실 수와 면적을 함께 싣습니다. 사옥형 A24는 ‘호실 기준’이라고 명시해 같은 혼선을 피했습니다.",
+          "suggestedFixKo": "일간 문장은 ‘전체 임대 가능 호실 중 몇 곳이 임대 중인지 확인하세요’로 고칩니다. IM에는 실제 산식에 맞춰 ‘호실 수 기준’ 또는 ‘임대 가능 면적 기준’을 붙이고 자가사용분의 포함 여부를 밝힙니다."
+        },
+        {
+          "surfaceKind": "im_slide",
+          "artifactRef": {
+            "posture": "owner_occupied",
+            "archetype": "A02"
+          },
+          "targetAxisId": "C1_provenance_honesty",
+          "rootCause": "SPEC_DEFICIT",
+          "severity": "major",
+          "selectorOrAnchor": "A02",
+          "spanQuote": "자가전환 손익분기 약 4.2년 ● 중개인입력 연 수익률 -",
+          "affectedPersonas": [
+            "BRK-UX-04",
+            "BRK-UX-09"
+          ],
+          "huntOrigin": "taxonomy",
+          "titleKo": "사옥 전환 손익분기 기간을 계산한 조건이 보이지 않습니다",
+          "summaryKo": "연간 임대료 절감액과 손익분기 기간에 중개인 입력 표시가 붙어 있습니다. 어떤 임차 조건과 초기 비용을 비교했는지는 설명하지 않고, 다음 칸의 ‘연 수익률 -’도 미입력인지 해당 없음인지 구분하기 어렵습니다.",
+          "suggestedFixKo": "손익분기 기간 옆에 비교한 임차 조건, 전환 비용, 연간 순절감액을 제시합니다. 산정 대상에서 제외한 수익률 칸은 숨기고, 자료가 필요한 항목에는 무엇을 확인해야 하는지 적습니다."
+        },
+        {
+          "surfaceKind": "newsletter",
+          "artifactRef": {
+            "edition": "monthly",
+            "section": "charts"
+          },
+          "targetAxisId": "C1_provenance_honesty",
+          "rootCause": "CONTRACT_CHOICE",
+          "severity": "minor",
+          "selectorOrAnchor": "nl-monthly-charts",
+          "spanQuote": "역세권 우량 임차 방어력이 뚜렷합니다.",
+          "affectedPersonas": [
+            "BRK-UX-07",
+            "BRK-UX-09"
+          ],
+          "huntOrigin": "taxonomy",
+          "titleKo": "권역 오피스 공실률로 역세권의 임차 수요까지 단정합니다",
+          "summaryKo": "차트 제목의 집계 대상은 ‘주요 권역 중소형 오피스’입니다. 설명은 그중 역세권을 따로 집계한 근거 없이 ‘우량 임차 방어력’이라는 평가로 끝납니다. 건물주가 알고 싶은 공실 변화도 이 표현에 가려집니다.",
+          "suggestedFixKo": "‘해당 권역 중소형 오피스의 공실률이 전월보다 낮아졌습니다’로 쓰고 대상 권역·비교 월·출처를 붙입니다. 역세권에 대한 평가는 해당 지역을 따로 집계한 자료가 있을 때 덧붙입니다."
+        },
+        {
+          "surfaceKind": "im_slide",
+          "artifactRef": {
+            "posture": "income",
+            "archetype": "A23"
+          },
+          "targetAxisId": "C2_artifact_shareability",
+          "rootCause": "IMPL_DEFECT",
+          "severity": "minor",
+          "selectorOrAnchor": "A23",
+          "spanQuote": "공실·자가사용 전용 67.3평 · 시장 임대료 지상층 5만원/전용평·월 적용 (지상층 2026-10-21)",
+          "affectedPersonas": [
+            "BRK-UX-03",
+            "BRK-UX-09"
+          ],
+          "huntOrigin": "taxonomy",
+          "titleKo": "수익률 슬라이드 안에서 시장 임대료 가정이 그대로 반복됩니다",
+          "summaryKo": "A23의 상단 ‘분석가정’과 하단 ‘임대 정상화 밸류업 브리핑’에 면적·월세 단가·기준일까지 같은 문장이 두 번 나옵니다. 하단을 읽어도 예상 수익의 실현 가능성을 판단할 정보가 늘어나지 않습니다.",
+          "suggestedFixKo": "면적·월세 단가·기준일은 상단에 한 번만 둡니다. 하단에는 자가사용 호실을 언제 인도할 수 있는지, 공실 호실을 어떤 조건에 임대해야 하는지 적습니다."
+        },
+        {
+          "surfaceKind": "web",
+          "routePath": "/broker/w/dealcards?tab=editor",
+          "targetAxisId": "U3_flow_resilience",
+          "rootCause": "CONTRACT_CHOICE",
+          "severity": "minor",
+          "selectorOrAnchor": "workspace-mobile-back-to-list-btn",
+          "spanQuote": "‹ 목록 내용 입력 입력 미리보기",
+          "affectedPersonas": [
+            "BRK-UX-01",
+            "BRK-UX-02",
+            "BRK-UX-08"
+          ],
+          "huntOrigin": "taxonomy",
+          "titleKo": "같은 ‘목록’ 버튼으로 돌아갈 때 편집 내용의 저장 상태를 판단하기 어렵습니다",
+          "summaryKo": "딜카드에는 ‘메모만 저장해두기’, 뉴스레터에는 ‘임시저장’, IM에는 단계별 체크와 ‘기본 정보 입력이 완료되었습니다’가 보입니다. 원본 메모 저장, 발행 초안 저장, 필수 항목 입력 완료는 서로 다른 상태인데 목록으로 돌아가는 자리에서는 무엇이 저장됐는지 알기 어렵습니다.",
+          "suggestedFixKo": "세 편집 화면의 같은 위치에 대상과 상태를 함께 씁니다. ‘원본 메모 저장됨’, ‘발행 초안 저장됨’, ‘저장할 변경 있음’을 실제 저장 결과에 맞춰 표시하고 단계 체크는 입력 완료에만 사용합니다."
+        },
+        {
+          "surfaceKind": "web",
+          "routePath": "/dc/[seed]",
+          "targetAxisId": "U3_flow_resilience",
+          "rootCause": "IMPL_DEFECT",
+          "severity": "minor",
+          "selectorOrAnchor": "copy-inapp-link-btn",
+          "spanQuote": "링크 복사",
+          "affectedPersonas": [
+            "BRK-UX-08",
+            "BRK-UX-09"
+          ],
+          "huntOrigin": "open",
+          "titleKo": "카카오 인앱 화면에서 ‘링크 복사’ 버튼의 끝이 잘립니다",
+          "summaryKo": "링크맵에는 ‘링크 복사’가 있습니다. 웹 인화지의 공개 딜카드와 모바일 IM에서는 긴 외부 브라우저 버튼 옆에서 복사 문구의 끝이 화면 밖으로 나갑니다. 페이지 전체의 가로 넘침 계측값은 0px입니다.",
+          "suggestedFixKo": "인앱 너비에서 두 버튼을 줄바꿈하거나 문구를 ‘브라우저로 열기’와 ‘링크 복사’로 줄입니다. 두 공개 화면에서 가로로 밀지 않아도 복사 버튼 전체가 보이고 조작되는지 확인합니다."
+        },
+        {
+          "surfaceKind": "web",
+          "routePath": "/broker/w/inbox",
+          "targetAxisId": "U3_flow_resilience",
+          "rootCause": "CONTRACT_CHOICE",
+          "severity": "minor",
+          "selectorOrAnchor": "inbox-list-slot",
+          "spanQuote": "딜카드를 보내면 고객의 IM 요청이 여기에 모입니다.",
+          "affectedPersonas": [
+            "BRK-UX-02",
+            "BRK-UX-05",
+            "BRK-UX-09"
+          ],
+          "huntOrigin": "taxonomy",
+          "titleKo": "소통함의 첫 안내가 요청이 생기는 시점을 생략합니다",
+          "summaryKo": "빈 소통함의 문장은 중개사가 딜카드를 보내는 행동만 설명합니다. 공개 딜카드에서 고객이 눌러야 하는 ‘상세 제안서(IM) 요청’이 빠져, 보낸 직후 중개사가 무엇을 기다려야 하는지 모호합니다.",
+          "suggestedFixKo": "‘고객이 딜카드에서 상세 제안서(IM) 요청을 제출하면 이곳에 표시됩니다’로 고칩니다. 같은 가상 매물로 카카오 진입부터 요청 제출까지 진행해 고객의 접수 확인과 담당 중개사의 소통함 스레드가 같은 요청을 가리키는지 대조합니다."
+        }
+      ],
+      "rejectedFindings": []
+    },
+    "gemini": {
+      "provider": "gemini",
+      "role": "critic",
+      "modelLabel": "Gemini (Google) Web Critic (CRE v2.0)",
+      "parseOk": true,
+      "parseWarnings": [],
+      "antiSycophancyPassed": true,
+      "overHarshWarning": false,
+      "ncMaxScore": 1.7,
+      "pcScore": 4.7,
+      "ncFailedIds": [],
+      "submittedCount": 9,
+      "groundedFindings": [
+        {
+          "surfaceKind": "web",
+          "routePath": "/dc/[seed]",
+          "targetAxisId": "U2_visual_ergonomics",
+          "rootCause": "IMPL_DEFECT",
+          "severity": "critical",
+          "selectorOrAnchor": "copy-inapp-link-btn",
+          "spanQuote": "외부 브라우저(Safari/Chrome)로 열기 링크 복사",
+          "affectedPersonas": [
+            "BRK-UX-07",
+            "BRK-UX-08",
+            "BRK-UX-09"
+          ],
+          "huntOrigin": "taxonomy",
+          "titleKo": "카톡 인앱 배너(375x660) 내 '링크 복사' 단추 가로 절단 및 뷰포트 잠식",
+          "summaryKo": "/dc/[seed] 상단 및 /im-lite/[seed] 하단의 인앱 안내 배너에서 '외부 브라우저(Safari/Chrome)로 열기'와 '링크 복사' 단추가 줄바꿈 없는 단일 행으로 배치되어 우측 '링크 복사' 단추가 컨테이너 경계 밖으로 잘려('링크'만 노출) 보입니다. 부모 요소의 overflow 숨김 처리로 인해 문서 전체 가로 넘침 수치(0px) 게이트에는 포착되지 않으나 카톡 인앱 수신자의 우회 링크 복사를 직접 방해합니다.",
+          "suggestedFixKo": "390px 이하 뷰포트에서 인앱 배너 행동 단추 행에 flex-wrap 또는 상하 2단 스택 레이아웃을 적용해 '링크 복사'와 닫기(✕) 단추의 전체 가시 폭과 44px 터치 영역을 확보합니다."
+        },
+        {
+          "surfaceKind": "web",
+          "routePath": "/broker/w/im",
+          "targetAxisId": "U3_flow_resilience",
+          "rootCause": "CONTRACT_CHOICE",
+          "severity": "major",
+          "selectorOrAnchor": "workspace-shell",
+          "spanQuote": "IM 만들기 PPTX 지면 에디션 기관 표준 프라임",
+          "affectedPersonas": [
+            "BRK-UX-01",
+            "BRK-UX-02",
+            "BRK-UX-04"
+          ],
+          "huntOrigin": "taxonomy",
+          "titleKo": "IM 모바일 편집기 3단 고정 하단바(203px)의 입력 영역 잠식 및 작업실 간 저장 문법 불일치",
+          "summaryKo": "390x844 모바일 편집 화면에서 'IM 만들기'·'PPTX 지면 에디션'·'PPTX 받기/PDF 저장/발표자료 꾸미기' 3단 고정 하단바가 203px(화면 높이의 24.1%)을 상시 점유해 1단계 기본정보 하단 도움말을 가리고 가상 키보드 활성 시 입력 가시 높이를 심각하게 잠식합니다. 또한 '건물 주소' 단일행 입력값이 우측에서 잘리며, 뉴스레터 작업실과 달리 상단 '임시저장' 단추·배지가 없어 4개 작업실 간 조작 문법이 통일되지 않았습니다.",
+          "suggestedFixKo": "1~3단계 입력 탭에서는 하단 고정 바를 단일 주행동 단추로 축소하고 visualViewport 키보드 열림 감지 시 하단 고정 바를 자동 접기 처리하며, 4개 작업실 상단바에 동일한 자동저장·임시저장 상태 배지를 배치합니다."
+        },
+        {
+          "surfaceKind": "web",
+          "routePath": "/broker/w/dealcards?tab=editor",
+          "targetAxisId": "U2_visual_ergonomics",
+          "rootCause": "IMPL_DEFECT",
+          "severity": "major",
+          "selectorOrAnchor": "workspace-shell",
+          "spanQuote": "메모로 딜카드 생성하기 메모만 저장해두기 예시 넣기",
+          "affectedPersonas": [
+            "BRK-UX-01",
+            "BRK-UX-03",
+            "BRK-UX-05"
+          ],
+          "huntOrigin": "taxonomy",
+          "titleKo": "딜카드 메모 카드 단추의 WCAG AA 명도 대비 미달(2.45:1) 및 하단 발송 단추 활성 혼선",
+          "summaryKo": "라이트 배경 카드 위 '메모로 딜카드 생성하기'(백색 텍스트/회색 배경 명도비 약 2.80:1)와 '메모만 저장해두기'(연회색 텍스트/백색 배경 명도비 약 2.45:1)가 WCAG AA 기준(4.5:1)에 크게 못 미쳐 중장년 중개사나 야외 열람 시 가독성이 떨어집니다. 반면 매물 생성 전 빈 입력 상태에서도 하단 고정 '카톡으로 보내기' 단추만 고채도 활성 파란색으로 노출되어 선후 과업 순서를 혼동시킵니다.",
+          "suggestedFixKo": "메모 카드 내 비활성·보조 단추의 텍스트·테두리 명도 대비를 최소 3.5:1~4.5:1 이상으로 상향하고, 딜카드 필수 제원이 채워지기 전에는 하단 '카톡으로 보내기'를 비활성 상태로 동기화합니다."
+        },
+        {
+          "surfaceKind": "im_slide",
+          "artifactRef": {
+            "posture": "owner_occupied",
+            "archetype": "A02",
+            "slideIndex": 2
+          },
+          "targetAxisId": "U2_visual_ergonomics",
+          "rootCause": "IMPL_DEFECT",
+          "severity": "major",
+          "selectorOrAnchor": "A02",
+          "spanQuote": "평당 매매가 36,122,061원/평 연 임대료 절감액",
+          "affectedPersonas": [
+            "BRK-UX-02",
+            "BRK-UX-04",
+            "BRK-UX-08"
+          ],
+          "huntOrigin": "taxonomy",
+          "titleKo": "IM 요약(A02) 리드문 32자 예산 초과·1원 단위 미반올림 및 핵심 포인트 구분자 오분절",
+          "summaryKo": "A02 요약 슬라이드 상단 리드문이 59~72자(수익형 72자, 사옥형 59자)로 32자 제목·리드 예산을 초과하고, KPI 카드 평당 매매가가 '36,122,061원/평'(트레이딩 '75,181,277원/평')처럼 1원 단위까지 노출되어 A04('3,612만/평')와 단위 일관성이 깨집니다. 또한 핵심 투자 포인트 파서가 괄호·층수 내부 가운뎃점을 대시('—')로 치환해 '샘플명칭역(3호선 — 신분당선)'처럼 어절 중간에서 굵기가 끊기며, 운영형(operating:A02) 호텔 슬라이드에는 '단독 사옥 사용이 가능한 공간 구성' 문구가 오삽입되어 있습니다.",
+          "suggestedFixKo": "A02 상단 리드문을 32자 이내로 축약하고 평당 단가는 전 슬라이드 '만 원/평' 반올림 포맷으로 통일하며, 투자 포인트 굵기 분리는 첫 번째 헤더 구분자에만 적용하고 운영형 전용 공간 설명 템플릿을 분리합니다."
+        },
+        {
+          "surfaceKind": "im_slide",
+          "artifactRef": {
+            "posture": "development",
+            "archetype": "A27",
+            "slideIndex": 5
+          },
+          "targetAxisId": "C2_artifact_shareability",
+          "rootCause": "IMPL_DEFECT",
+          "severity": "critical",
+          "selectorOrAnchor": "A27",
+          "spanQuote": "본건 제2종일반주거지역 본건 필지 경계 소로각지 · 사다리형",
+          "affectedPersonas": [
+            "BRK-UX-04",
+            "BRK-UX-05",
+            "BRK-UX-08"
+          ],
+          "huntOrigin": "taxonomy",
+          "titleKo": "다필지 토지 정보(A27) 지적도 슬롯 내 건물 외관 일러스트 오삽입 및 공백 노출",
+          "summaryKo": "2필지 합산 개발형 자산(development:A27)을 포함한 4개 포스처의 우측 V-World 지적도 슬롯에 실제 필지 경계선 지도 대신 2D 건물 정면 외관 일러스트와 창문 위 '[본건]' 배지가 삽입되어 하단 범례('제2종일반주거지역 · 본건 필지 경계 · 소로각지 · 사다리형')와 정면으로 모순됩니다. 수익형(income:A27)에서는 동일 슬롯이 회색 빈 박스로 남고 좌측 소재지에 '경기도 샘플구 샘플구 샘플동' 중복 문자열이 노출됩니다.",
+          "suggestedFixKo": "A27 지적도 프레임에 외관 썸네일 폴백이 매핑되지 않도록 이미지 소스를 분리해 다필지 합산 연속지적도·용도지역도만 바인딩하고, 지도 타일 미수신 시 범례 숨김 및 표준 대체 안내를 적용하며 주소 행정구역 중복 병합을 제거합니다."
+        },
+        {
+          "surfaceKind": "im_slide",
+          "artifactRef": {
+            "posture": "income",
+            "archetype": "A06",
+            "slideIndex": 4
+          },
+          "targetAxisId": "C1_provenance_honesty",
+          "rootCause": "IMPL_DEFECT",
+          "severity": "critical",
+          "selectorOrAnchor": "A06",
+          "spanQuote": "여의도역 (5·9호선) 도보 7분 샛강역 (9호선·신림선)",
+          "affectedPersonas": [
+            "BRK-UX-04",
+            "BRK-UX-07",
+            "BRK-UX-08"
+          ],
+          "huntOrigin": "taxonomy",
+          "titleKo": "입지 슬라이드(A06) 고정 여의도 노선도 오주입·중앙 라벨 중첩 및 상가 수 마스킹 오폭",
+          "summaryKo": "우측 입지 분석 표는 '샘플명칭역(수인분당선·GTX-A) 도보 7분'(경기도 권역)임에도 좌측 지도 프레임은 5대 포스처 전체에 고정된 여의도 노선도('여의도역·샛강역·서강대교')를 출력해 실제 매물 입지와 충돌하며, 중앙 '[ ASSET ]' 배지 주변 역세권 라벨이 밀집 중첩됩니다. 더불어 하단 배후·상권 시그널 카드에서는 상단 표의 '총 40곳' 수치가 지번 마스킹 규칙에 오폭되어 '주변 상가 [지번비공개]곳'으로 손상되었습니다.",
+          "suggestedFixKo": "정적 여의도 목업 다이어그램을 매물 실좌표 기반 동적 노선·반경 맵으로 교체하고 중앙 콜아웃 라벨 간 최소 이격 거리를 강제하며, 지번 마스킹 정규식에서 '곳/개소' 등 상권 시설 수량 표현을 제외합니다."
+        },
+        {
+          "surfaceKind": "im_slide",
+          "artifactRef": {
+            "posture": "income",
+            "archetype": "A24",
+            "slideIndex": 7
+          },
+          "targetAxisId": "U2_visual_ergonomics",
+          "rootCause": "IMPL_DEFECT",
+          "severity": "major",
+          "selectorOrAnchor": "A24",
+          "spanQuote": "소계 8개 호실 - 654.32 385.82 14,950 322",
+          "affectedPersonas": [
+            "BRK-UX-04",
+            "BRK-UX-08"
+          ],
+          "huntOrigin": "taxonomy",
+          "titleKo": "렌트롤(A24) 분할 슬라이드 열 그리드 불일치 및 자가·공실 포함 합계 행 구분 약화",
+          "summaryKo": "층별 임대차 현황(1/2)은 '비고' 열을 포함한 11열 구조인 반면 이어지는 (2/2)에서는 '비고' 열이 누락된 10열로 렌더링되어 슬라이드 간 열 너비와 숫자 정렬 축이 흔들립니다. 또한 '5F 501호 자가'(195.64㎡)와 '2F 201호 공실'(177.75㎡) 면적이 더해진 전체 합계(1,230.46㎡)와 임대중 호실만의 월임대료(809만 원)가 얇은 실선 하나로 한 행에 병기되어 모집단 혼선을 유발하며, 사옥형(owner_occupied:A24)은 지상 6층(A02·A04) 제원과 어긋나는 '7F 사무실' 행을 포함합니다.",
+          "suggestedFixKo": "분할 렌트롤 전 페이지에 동일한 열 스키마를 고정하고 요약 행을 '임대중 소계'와 '공실·자가 소계' 및 굵은 상단 보더가 적용된 '전체 합계'로 분리하며, 건축물 층수 제원과 렌트롤 층별 행의 교차 검증을 추가합니다."
+        },
+        {
+          "surfaceKind": "web",
+          "routePath": "/im-lite/[seed]",
+          "targetAxisId": "C3_safe_domain_fit",
+          "rootCause": "IMPL_DEFECT",
+          "severity": "critical",
+          "selectorOrAnchor": "mobile-im-section-02_summary",
+          "spanQuote": "대지 0㎡(0평) 기반 물리적 토지 가치 확보",
+          "affectedPersonas": [
+            "BRK-UX-07",
+            "BRK-UX-08",
+            "BRK-UX-09"
+          ],
+          "huntOrigin": "open",
+          "titleKo": "딜카드(/dc)→웹 IM(/im-lite) 전환 시 미검증 토지 제원의 '0㎡·0만원/평' 오염 문구 노출",
+          "summaryKo": "동일한 강남구 GBD 450억 오피스 빌딩이 공개 딜카드(/dc/[seed])에서는 '면적 미정' 및 '상세 제안서 확인'으로 방어되지만, 수신자가 이동한 웹 IM(/im-lite/[seed])에서는 공적장부 대조 전 결측 필드가 숫자 0으로 폴백되어 표지와 요약에 '토지 평당가 0만원/평', '대지면적 0㎡ (0평)', '건폐율 / 용적률 0% / 0%' 및 '✓ 대지 0㎡(0평) 기반 물리적 토지 가치 확보'라는 모순 문구가 그대로 노출됩니다. 연면적 표기 또한 섹션 01('2571.25평')과 02('2,571.25평') 간 쉼표 포맷이 어긋납니다.",
+          "suggestedFixKo": "공적장부 미대조(null 또는 0) 상태에서 토지 단가 연산과 면적 기반 자동 투자 포인트 문구 생성을 차단해 딜카드와 동일한 '공적장부 확인 예정' 배지로 통일하고, 평수 포맷터에 천단위 구분 기호를 일괄 적용합니다."
+        },
+        {
+          "surfaceKind": "newsletter",
+          "artifactRef": {
+            "edition": "monthly",
+            "section": "deals"
+          },
+          "targetAxisId": "C2_artifact_shareability",
+          "rootCause": "SPEC_DEFICIT",
+          "severity": "major",
+          "selectorOrAnchor": "deals",
+          "spanQuote": "샘플동 역세권 코너 근생빌딩 서울특별시 샘플구 샘플동",
+          "affectedPersonas": [
+            "BRK-UX-03",
+            "BRK-UX-07",
+            "BRK-UX-09"
+          ],
+          "huntOrigin": "open",
+          "titleKo": "월간 뉴스레터 추천 매물(deals) 핵심 제원·전환 단추 누락 및 지표 출처·기준일 미표기",
+          "summaryKo": "딜카드 메모('연면적 280평, 매매가 85억, 전층 만실')가 월간 뉴스레터 추천 매물(nl:monthly:deals)로 연결될 때 면적(㎡/평 병기)·수익률·임대 상태와 개별 딜카드('/dc/[seed]') 열람 단추가 생략된 채 매매가('85억 원')만 노출되어 수신자의 매물 비교와 상담 요청 전환 동선이 단절됩니다. 아울러 함께 배치된 월간 차트·브리핑의 공실률('2.8%') 및 Cap Rate('4.4%') 지표에 기관 출처와 기준일이 누락되어 있습니다.",
+          "suggestedFixKo": "뉴스레터 추천 매물 카드에 권역·용도·연면적(㎡/평 병기)·매매가/수익률 4대 핵심 제원과 개별 딜카드 바로가기 단추를 포함하고, 시황 수치 하단에 한국은행·한국부동산원 등 출처와 기준월을 명시합니다."
         }
       ],
       "rejectedFindings": []
@@ -200,14 +1001,14 @@
   },
   "consensusClusters": [
     {
-      "clusterId": "COUNCIL-IM-INCOME-A24-C1-IMPL-E5652B",
-      "surfaceKey": "im:income:A24",
+      "clusterId": "COUNCIL-IM-INCOME-A06-C1-IMPL-F4EA3B",
+      "surfaceKey": "im:income:A06",
       "surfaceKind": "im_slide",
       "targetAxisId": "C1_provenance_honesty",
       "rootCause": "IMPL_DEFECT",
       "severity": "critical",
-      "criticalVotes": 1,
-      "majorVotes": 2,
+      "criticalVotes": 3,
+      "majorVotes": 0,
       "agreeingProviders": [
         "claude",
         "chatgpt",
@@ -217,53 +1018,102 @@
       "requiredQuorum": 2,
       "weightedScore": 3,
       "factConflictDetected": false,
-      "titleKo": "렌트롤(A24) 합계 행에 비임대 호실 제외 모집단 주석 고정 표시",
+      "titleKo": "입지 슬라이드(A06) 고정 여의도 노선도 오주입·중앙 라벨 중첩 및 상가 수 마스킹 오폭",
       "affectedPersonas": [
         "BRK-UX-03",
+        "BRK-UX-09",
         "BRK-UX-04",
+        "BRK-UX-07",
         "BRK-UX-08"
       ],
       "anchoredSelectors": [
-        "rent-roll-total-row",
-        "A24",
-        "rent-roll-table"
+        "A06"
       ],
       "spanQuotes": [
-        "B1 기계실·주차장 비임대 임대중 합계 월 3,200만 원",
-        "RENT ROLL 층별 임대 현황 1F 임차인 A"
+        "샛강역 (9호선·신림선) ★ 도보 3분 초역세권",
+        "여의도역 (5·9호선) 도보 7분 샛강역 (9호선·신림선)"
       ],
       "providerNotes": [
         {
           "provider": "claude",
           "severity": "critical",
-          "titleKo": "렌트롤(A24) 합계 행에 비임대 호실 제외 모집단 주석 고정 표시",
-          "summaryKo": "기계실·주차장 비임대 행이 표에 함께 남을 때 합계 행에 비임대 호실 제외 기준이 명시되어야 요약 슬라이드와 일관성이 유지됩니다.",
-          "suggestedFixKo": "A24 합계 행 라벨을 \"임대중 합계 (비임대 제외)\"로 고정합니다.",
+          "titleKo": "5대 포스처 A06 입지 슬라이드 전부에 여의도 고정 지도·통근 시간이 복제됨",
+          "summaryKo": "수익형(수인분당선·GTX-A, 경기도)·사옥형(3호선·신분당선)·개발형·운영형(2호선·경의중앙선)·매매형(3호선) 다섯 덱의 A06이 모두 같은 여의도 지도(여의도역·샛강역 ★도보 3분 초역세권·여의나루역)와 같은 통근 시간(CBD 15분·GBD 20분·마곡 18분)을 싣고 있습니다. 같은 슬라이드 표에는 ‘샘플명칭역 도보 7분’이라 적혀 있어 한 장 안에서 서로 모순되고, ‘신안산선 (2025/2026 예정)’은 2026-12 기준 낡은 표기입니다. 상권 신호도 수익형 ‘주변 상가 40곳’이 매매형 630곳과 똑같이 ‘우수 ●●●●’로 매겨져 기본값이 그대로 노출된 것으로 보입니다.",
+          "suggestedFixKo": "A06 지도·통근 블록을 매물 좌표·역 데이터에서 그리도록 바꾸고, 데이터가 없으면 지도 블록을 숨깁니다. 신호 등급은 임곗값 표를 하나로 정해 개수에 따라 산정하고, 고정 이미지 자산은 결정론 게이트(같은 이미지 해시가 서로 다른 매물에 쓰이면 실패)로 막습니다.",
           "weightApplied": 1
         },
         {
           "provider": "chatgpt",
-          "severity": "major",
-          "titleKo": "렌트롤 합계 모집단(임대중 전용) 단위 표기 명확화",
-          "summaryKo": "비임대 행이 표에 포함되므로 합계 행에 임대중 호실 합산임을 명시합니다.",
-          "suggestedFixKo": "A24 합계 행에 \"(비임대 호실 제외)\" 라벨을 추가합니다.",
+          "severity": "critical",
+          "titleKo": "다섯 매물의 입지도가 모두 샛강역을 가리킵니다",
+          "summaryKo": "다섯 유형의 A06에 같은 여의도 지도와 초역세권 문구가 실렸습니다. 바로 옆 교통표는 수익형에서 수인분당선·GTX-A를, 매매차익형에서 3호선을 안내합니다. 고객은 한 장을 보고도 어느 역을 기준으로 현장에 가야 할지 판단하기 어렵습니다.",
+          "suggestedFixKo": "지도와 교통표를 같은 매물의 역·노선 자료로 만듭니다. 매물 위치에 맞는 지도를 제공할 수 없을 때는 확인된 교통표만 싣습니다.",
           "weightApplied": 1
         },
         {
           "provider": "gemini",
-          "severity": "major",
-          "titleKo": "렌트롤(A24) 비임대 행과 임대중 합계 행 구분 표기 일원화",
-          "summaryKo": "축소 화면에서도 비임대 행이 합계에서 빠졌음을 즉시 인지할 수 있어야 합니다.",
-          "suggestedFixKo": "합계 행 상단 구분선 및 비임대 제외 문구를 표기합니다.",
+          "severity": "critical",
+          "titleKo": "입지 슬라이드(A06) 고정 여의도 노선도 오주입·중앙 라벨 중첩 및 상가 수 마스킹 오폭",
+          "summaryKo": "우측 입지 분석 표는 '샘플명칭역(수인분당선·GTX-A) 도보 7분'(경기도 권역)임에도 좌측 지도 프레임은 5대 포스처 전체에 고정된 여의도 노선도('여의도역·샛강역·서강대교')를 출력해 실제 매물 입지와 충돌하며, 중앙 '[ ASSET ]' 배지 주변 역세권 라벨이 밀집 중첩됩니다. 더불어 하단 배후·상권 시그널 카드에서는 상단 표의 '총 40곳' 수치가 지번 마스킹 규칙에 오폭되어 '주변 상가 [지번비공개]곳'으로 손상되었습니다.",
+          "suggestedFixKo": "정적 여의도 목업 다이어그램을 매물 실좌표 기반 동적 노선·반경 맵으로 교체하고 중앙 콜아웃 라벨 간 최소 이격 거리를 강제하며, 지번 마스킹 정규식에서 '곳/개소' 등 상권 시설 수량 표현을 제외합니다.",
           "weightApplied": 1
         }
       ]
     },
     {
-      "clusterId": "COUNCIL-BROKER-W-DEALCARDS-U1-CONTRACT-2DBCE0",
-      "surfaceKey": "/broker/w/dealcards",
+      "clusterId": "COUNCIL-DC-SEED-U2-IMPL-767B68",
+      "surfaceKey": "/dc/[seed]",
       "surfaceKind": "web",
-      "targetAxisId": "U1_first10s_clarity",
+      "targetAxisId": "U2_visual_ergonomics",
+      "rootCause": "IMPL_DEFECT",
+      "severity": "critical",
+      "criticalVotes": 1,
+      "majorVotes": 1,
+      "agreeingProviders": [
+        "claude",
+        "gemini"
+      ],
+      "eligibleCriticsCount": 3,
+      "requiredQuorum": 2,
+      "weightedScore": 2,
+      "factConflictDetected": false,
+      "titleKo": "카톡 인앱 배너(375x660) 내 '링크 복사' 단추 가로 절단 및 뷰포트 잠식",
+      "affectedPersonas": [
+        "BRK-UX-03",
+        "BRK-UX-09",
+        "BRK-UX-07",
+        "BRK-UX-08"
+      ],
+      "anchoredSelectors": [
+        "copy-inapp-link-btn"
+      ],
+      "spanQuotes": [
+        "외부 브라우저(Safari/Chrome)로 열기 링크 복사"
+      ],
+      "providerNotes": [
+        {
+          "provider": "claude",
+          "severity": "major",
+          "titleKo": "인앱 안내 배너의 ‘링크 복사’ 단추가 화면 오른쪽에서 잘리는데 overflow 측정은 0px",
+          "summaryKo": "인화지를 확대하면 /dc와 /im-lite 모두 인앱 배너 두 번째 단추가 ‘링크’·‘링크 복’까지만 보이고 잘립니다. 페이지 단위 overflow=0px라서 컨테이너 안쪽 잘림은 현재 게이트가 잡지 못합니다. 같은 배너가 ‘전화 … 제한될 수 있습니다’라고 경고한 바로 아래 주 행동이 ‘전화하기’여서, 수신자의 첫 동선도 서로 부딪힙니다.",
+          "suggestedFixKo": "배너 단추를 두 줄로 감싸거나 세로로 쌓고, 인체공학 게이트에 요소별 scrollWidth>clientWidth 검사를 더합니다. 인앱 환경에서는 주 행동을 ‘상담 요청’으로 올리고 전화는 보조로 둡니다.",
+          "weightApplied": 1
+        },
+        {
+          "provider": "gemini",
+          "severity": "critical",
+          "titleKo": "카톡 인앱 배너(375x660) 내 '링크 복사' 단추 가로 절단 및 뷰포트 잠식",
+          "summaryKo": "/dc/[seed] 상단 및 /im-lite/[seed] 하단의 인앱 안내 배너에서 '외부 브라우저(Safari/Chrome)로 열기'와 '링크 복사' 단추가 줄바꿈 없는 단일 행으로 배치되어 우측 '링크 복사' 단추가 컨테이너 경계 밖으로 잘려('링크'만 노출) 보입니다. 부모 요소의 overflow 숨김 처리로 인해 문서 전체 가로 넘침 수치(0px) 게이트에는 포착되지 않으나 카톡 인앱 수신자의 우회 링크 복사를 직접 방해합니다.",
+          "suggestedFixKo": "390px 이하 뷰포트에서 인앱 배너 행동 단추 행에 flex-wrap 또는 상하 2단 스택 레이아웃을 적용해 '링크 복사'와 닫기(✕) 단추의 전체 가시 폭과 44px 터치 영역을 확보합니다.",
+          "weightApplied": 1
+        }
+      ]
+    },
+    {
+      "clusterId": "COUNCIL-DC-SEED-U3-CONTRACT-A6AB18",
+      "surfaceKey": "/dc/[seed]",
+      "surfaceKind": "web",
+      "targetAxisId": "U3_flow_resilience",
       "rootCause": "CONTRACT_CHOICE",
       "severity": "major",
       "criticalVotes": 0,
@@ -276,33 +1126,379 @@
       "requiredQuorum": 2,
       "weightedScore": 2,
       "factConflictDetected": false,
-      "titleKo": "카톡 공유 단추 옆 블라인드 마스킹 범위 1줄 명시 보강",
+      "titleKo": "‘연락처 비공개’ 라벨 아래 tel:·sms: 링크와 ‘연락처 복사’ 단추가 살아 있음",
       "affectedPersonas": [
-        "BRK-UX-01",
-        "BRK-UX-02"
+        "BRK-UX-03",
+        "BRK-UX-09",
+        "BRK-UX-08"
       ],
       "anchoredSelectors": [
-        "ws-share-kakao-btn",
-        "ws-blind-status-pill"
+        "public-dealcard-copy-phone-btn",
+        "copy-inapp-link-btn"
       ],
       "spanQuotes": [
-        "카톡으로 보내기 블라인드 보호 적용 중"
+        "연락처 연락처 비공개 전화하기",
+        "링크 복사"
       ],
       "providerNotes": [
         {
           "provider": "claude",
           "severity": "major",
-          "titleKo": "카톡 공유 단추 옆 블라인드 마스킹 범위 1줄 명시 보강",
-          "summaryKo": "블라인드 보호 적용 중 배지가 있으나 고객에게 동 단위까지만 노출된다는 구체 기준을 공유 직전 함께 안내하면 안심도가 높아집니다.",
-          "suggestedFixKo": "공유 단추 보조 라벨에 \"(상세 지번 비공개 · 동 단위 표시)\" 문구를 병기합니다.",
+          "titleKo": "‘연락처 비공개’ 라벨 아래 tel:·sms: 링크와 ‘연락처 복사’ 단추가 살아 있음",
+          "summaryKo": "링크 맵상 ‘연락처 비공개’ 문구 자체가 tel:[PHONE]으로 걸려 있고, ‘전화하기’, ‘💬 문자 문의 남기기(sms:)’, ‘📋 연락처 복사’가 함께 있습니다. /im-lite도 ‘📞 연락처 비공개 → tel:’과 ‘번호 복사’가 같이 있습니다. 번호가 DOM에 있으면 ‘비공개’ 약속이 거짓이고, 없으면 주 행동 단추가 죽은 링크입니다.",
+          "suggestedFixKo": "공개 여부 플래그 하나로 라벨·href·복사 단추를 함께 결정합니다. 비공개면 tel:/sms:/복사를 숨기고 ‘상담 요청’ 폼으로 대신하며, 공개면 라벨에 실제 번호를 보입니다.",
           "weightApplied": 1
         },
         {
           "provider": "chatgpt",
           "severity": "minor",
-          "titleKo": "블라인드 보호 배지에 고객 노출 수준 한글 부연 추가",
-          "summaryKo": "초심 중개사가 블라인드 범위를 즉시 이해하도록 동 단위 노출임을 덧붙입니다.",
-          "suggestedFixKo": "블라인드 배지를 \"블라인드 보호(동 단위만 공개)\"로 다듬습니다.",
+          "titleKo": "카카오 인앱 화면에서 ‘링크 복사’ 버튼의 끝이 잘립니다",
+          "summaryKo": "링크맵에는 ‘링크 복사’가 있습니다. 웹 인화지의 공개 딜카드와 모바일 IM에서는 긴 외부 브라우저 버튼 옆에서 복사 문구의 끝이 화면 밖으로 나갑니다. 페이지 전체의 가로 넘침 계측값은 0px입니다.",
+          "suggestedFixKo": "인앱 너비에서 두 버튼을 줄바꿈하거나 문구를 ‘브라우저로 열기’와 ‘링크 복사’로 줄입니다. 두 공개 화면에서 가로로 밀지 않아도 복사 버튼 전체가 보이고 조작되는지 확인합니다.",
+          "weightApplied": 1
+        }
+      ]
+    },
+    {
+      "clusterId": "COUNCIL-IM-LITE-SEED-C1-IMPL-957364",
+      "surfaceKey": "/im-lite/[seed]",
+      "surfaceKind": "web",
+      "targetAxisId": "C1_provenance_honesty",
+      "rootCause": "IMPL_DEFECT",
+      "severity": "critical",
+      "criticalVotes": 2,
+      "majorVotes": 0,
+      "agreeingProviders": [
+        "claude",
+        "chatgpt"
+      ],
+      "eligibleCriticsCount": 3,
+      "requiredQuorum": 2,
+      "weightedScore": 2,
+      "factConflictDetected": false,
+      "titleKo": "공개 IM이 확인 전인 대지면적으로 토지 가치를 단정합니다",
+      "affectedPersonas": [
+        "BRK-UX-03",
+        "BRK-UX-09",
+        "BRK-UX-02"
+      ],
+      "anchoredSelectors": [
+        "mobile-im-section-02_summary"
+      ],
+      "spanQuotes": [
+        "대지 0㎡(0평) 기반 물리적 토지 가치 확보"
+      ],
+      "providerNotes": [
+        {
+          "provider": "claude",
+          "severity": "critical",
+          "titleKo": "공개 IM 뷰어가 빈 대지면적을 0으로 바꿔 ‘대지 0㎡ 기반 토지 가치 확보’를 투자 포인트로 노출",
+          "summaryKo": "/im-lite 핵심 지표에 ‘토지 평당가 0만원/평’, ‘대지면적 0㎡ (0평)’, ‘건폐율 / 용적률 0% / 0%’가 찍히고, 이 0값으로 만든 투자 포인트 ‘대지 0㎡(0평) 기반 물리적 토지 가치 확보’가 매수자에게 그대로 나갑니다. 같은 매물의 /dc는 같은 칸을 ‘상세 제안서 확인’으로 처리합니다. 연면적 평 환산도 ‘2571.25평’과 ‘2,571.25평’으로 섞여 있습니다.",
+          "suggestedFixKo": "null→0 변환을 금지하고, 입력값이 없으면 지표 칸을 ‘확인 중’으로 바꾸며 그 값을 쓰는 투자 포인트 템플릿은 아예 고르지 않게 합니다. ‘0㎡’·‘0%’·‘0만원’ 문자열이 공개 화면에 나오면 실패하는 게이트를 추가합니다.",
+          "weightApplied": 1
+        },
+        {
+          "provider": "chatgpt",
+          "severity": "critical",
+          "titleKo": "공개 IM이 확인 전인 대지면적으로 토지 가치를 단정합니다",
+          "summaryKo": "강남구 GBD 오피스 딜카드에는 ‘면적 미정’, 모바일 IM 표지에는 ‘공적장부 대조 예정’이라고 적혀 있습니다. 그런데 투자 요약은 대지면적을 0㎡로 표시하고, 그 면적을 토지 가치 확보의 근거로 인용합니다.",
+          "suggestedFixKo": "대지면적의 확인 전·비공개·지분 없음 상태를 구분합니다. 확인 전에는 ‘대지면적은 공부 대조 후 안내’라고 쓰고, 토지 평당가와 토지 가치 문장은 면적과 권리관계가 확인된 뒤에만 표시합니다.",
+          "weightApplied": 1
+        }
+      ]
+    },
+    {
+      "clusterId": "COUNCIL-IM-LITE-SEED-C3-CONTRACT-F4D071",
+      "surfaceKey": "/im-lite/[seed]",
+      "surfaceKind": "web",
+      "targetAxisId": "C3_safe_domain_fit",
+      "rootCause": "CONTRACT_CHOICE",
+      "severity": "critical",
+      "criticalVotes": 1,
+      "majorVotes": 1,
+      "agreeingProviders": [
+        "claude",
+        "gemini"
+      ],
+      "eligibleCriticsCount": 3,
+      "requiredQuorum": 2,
+      "weightedScore": 2,
+      "factConflictDetected": false,
+      "titleKo": "딜카드(/dc)→웹 IM(/im-lite) 전환 시 미검증 토지 제원의 '0㎡·0만원/평' 오염 문구 노출",
+      "affectedPersonas": [
+        "BRK-UX-03",
+        "BRK-UX-09",
+        "BRK-UX-07",
+        "BRK-UX-08"
+      ],
+      "anchoredSelectors": [
+        "mobile-im-location-map",
+        "mobile-im-section-02_summary"
+      ],
+      "spanQuotes": [
+        "카카오맵 길찾기",
+        "대지 0㎡(0평) 기반 물리적 토지 가치 확보"
+      ],
+      "providerNotes": [
+        {
+          "provider": "claude",
+          "severity": "major",
+          "titleKo": "블라인드 매물의 지도 링크가 정밀 좌표를 싣고, 두 지도 서비스가 서로 다른 곳으로 감",
+          "summaryKo": "제목은 ‘강남구 GBD *** 오피스 빌딩’으로 가렸지만 ‘카카오맵 길찾기’는 link/map에 [LAT],[LNG] 좌표를 담아 핀 하나를 찍습니다(라벨은 길찾기인데 동작은 지도 보기). ‘N 네이버 지도’는 ‘강남구 GBD’ 문자열 검색이라 다른 위치로 갑니다. 좌표가 건물 좌표라면 블라인드 경계(Rule 77) 위반입니다.",
+          "suggestedFixKo": "블라인드 단계에서는 행정동 중심 좌표로 흐리게 하거나 지도 링크를 NDA 뒤로 옮깁니다. 라벨은 동작에 맞게 ‘지도에서 보기’로 바꾸고, 두 서비스가 같은 좌표 해석기를 쓰게 합니다.",
+          "weightApplied": 1
+        },
+        {
+          "provider": "gemini",
+          "severity": "critical",
+          "titleKo": "딜카드(/dc)→웹 IM(/im-lite) 전환 시 미검증 토지 제원의 '0㎡·0만원/평' 오염 문구 노출",
+          "summaryKo": "동일한 강남구 GBD 450억 오피스 빌딩이 공개 딜카드(/dc/[seed])에서는 '면적 미정' 및 '상세 제안서 확인'으로 방어되지만, 수신자가 이동한 웹 IM(/im-lite/[seed])에서는 공적장부 대조 전 결측 필드가 숫자 0으로 폴백되어 표지와 요약에 '토지 평당가 0만원/평', '대지면적 0㎡ (0평)', '건폐율 / 용적률 0% / 0%' 및 '✓ 대지 0㎡(0평) 기반 물리적 토지 가치 확보'라는 모순 문구가 그대로 노출됩니다. 연면적 표기 또한 섹션 01('2571.25평')과 02('2,571.25평') 간 쉼표 포맷이 어긋납니다.",
+          "suggestedFixKo": "공적장부 미대조(null 또는 0) 상태에서 토지 단가 연산과 면적 기반 자동 투자 포인트 문구 생성을 차단해 딜카드와 동일한 '공적장부 확인 예정' 배지로 통일하고, 평수 포맷터에 천단위 구분 기호를 일괄 적용합니다.",
+          "weightApplied": 1
+        }
+      ]
+    },
+    {
+      "clusterId": "COUNCIL-IM-OPERATING-A02-C3-IMPL-2C6B99",
+      "surfaceKey": "im:operating:A02",
+      "surfaceKind": "im_slide",
+      "targetAxisId": "C3_safe_domain_fit",
+      "rootCause": "IMPL_DEFECT",
+      "severity": "major",
+      "criticalVotes": 0,
+      "majorVotes": 2,
+      "agreeingProviders": [
+        "claude",
+        "chatgpt"
+      ],
+      "eligibleCriticsCount": 3,
+      "requiredQuorum": 2,
+      "weightedScore": 2,
+      "factConflictDetected": false,
+      "titleKo": "위탁운영 호텔의 투자 포인트에 사옥용 문구가 들어갔습니다",
+      "affectedPersonas": [
+        "BRK-UX-03",
+        "BRK-UX-09",
+        "BRK-UX-04"
+      ],
+      "anchoredSelectors": [
+        "A02"
+      ],
+      "spanQuotes": [
+        "단독 사옥 사용이 가능한 공간 구성입니다",
+        "단독 사옥 사용이 가능한 공간 구성입니다."
+      ],
+      "providerNotes": [
+        {
+          "provider": "claude",
+          "severity": "major",
+          "titleKo": "운영형(호텔) 요약에 사옥형 전용 문구 ‘단독 사옥 사용 가능’이 침투",
+          "summaryKo": "ADR·OCC·RevPAR·GOP를 다루는 위탁운영 호텔 덱의 투자 포인트 03이 ‘사옥 공간 … 단독 사옥 사용이 가능한 공간 구성’입니다. 운영 중인 호텔에는 맞지 않는 사옥형 고정 문구로, Rule 26~30(포스처 격리) 위반입니다. 같은 계열로 /im-lite의 임대수익형 매물에도 ‘사옥 실사용 … 용이’ 문구가 붙어 있습니다.",
+          "suggestedFixKo": "투자 포인트 문장 템플릿에 허용 포스처 목록을 붙이고, 다른 포스처 덱에서 해당 템플릿을 고르면 빌드를 실패시킵니다. 운영형은 운영사·계약 잔존 기간·GOP 같은 운영 지표 문장으로 바꿉니다.",
+          "weightApplied": 1
+        },
+        {
+          "provider": "chatgpt",
+          "severity": "major",
+          "titleKo": "위탁운영 호텔의 투자 포인트에 사옥용 문구가 들어갔습니다",
+          "summaryKo": "운영형 A02는 호텔 객실과 영업 지표를 제시하고 A04는 위탁운영사를 명시합니다. 그런데 마지막 투자 포인트는 사옥형 A02와 동일한 ‘단독 사옥 사용이 가능한 공간 구성입니다’로 끝납니다. 호텔을 사옥으로 쓸 수 있다는 판단 근거는 제시되지 않습니다.",
+          "suggestedFixKo": "호텔 매수자가 확인할 운영 조건을 적습니다. 이 매물은 ‘현재 위탁운영 중입니다. 매수 검토 시 운영계약의 잔여기간과 수수료 조건을 확인하세요’라고 쓸 수 있습니다.",
+          "weightApplied": 1
+        }
+      ]
+    },
+    {
+      "clusterId": "COUNCIL-IM-OWNER-OCCUPIED-A02-C1-SPEC-556D7E",
+      "surfaceKey": "im:owner_occupied:A02",
+      "surfaceKind": "im_slide",
+      "targetAxisId": "C1_provenance_honesty",
+      "rootCause": "SPEC_DEFICIT",
+      "severity": "major",
+      "criticalVotes": 0,
+      "majorVotes": 2,
+      "agreeingProviders": [
+        "claude",
+        "chatgpt"
+      ],
+      "eligibleCriticsCount": 3,
+      "requiredQuorum": 2,
+      "weightedScore": 2,
+      "factConflictDetected": false,
+      "titleKo": "사옥 전환 손익분기 기간을 계산한 조건이 보이지 않습니다",
+      "affectedPersonas": [
+        "BRK-UX-03",
+        "BRK-UX-09",
+        "BRK-UX-04"
+      ],
+      "anchoredSelectors": [
+        "A02"
+      ],
+      "spanQuotes": [
+        "실투자금 (취득비용 포함) 약 230억 원",
+        "자가전환 손익분기 약 4.2년 ● 중개인입력 연 수익률 -"
+      ],
+      "providerNotes": [
+        {
+          "provider": "claude",
+          "severity": "major",
+          "titleKo": "‘취득비용 포함’ 실투자금이 매매가와 똑같이 표기됨(사옥형·매매형 공통)",
+          "summaryKo": "사옥형 A02의 ‘실투자금 (취득비용 포함)’이 매매가 230억과 같고, 매매형 A02도 760억으로 매매가와 같습니다. 취득세 등(통상 4.6%)만 더해도 약 240.6억이 되므로 라벨과 값이 맞지 않습니다. 같은 장의 ‘자가전환 손익분기 약 4.2년’도 연 절감액 7.5억 기준 단순 회수 기간(230÷7.5≈30.7년)과 맞지 않는데 산식이 없습니다.",
+          "suggestedFixKo": "실투자금 해석기에 취득세·중개보수 등 취득비용 항목을 더하고, 값이 없으면 라벨을 ‘매매가 기준(취득비용 별도)’으로 바꿉니다. 손익분기 지표는 산식 각주를 의무화하고, 산식이 없으면 표시하지 않습니다.",
+          "weightApplied": 1
+        },
+        {
+          "provider": "chatgpt",
+          "severity": "major",
+          "titleKo": "사옥 전환 손익분기 기간을 계산한 조건이 보이지 않습니다",
+          "summaryKo": "연간 임대료 절감액과 손익분기 기간에 중개인 입력 표시가 붙어 있습니다. 어떤 임차 조건과 초기 비용을 비교했는지는 설명하지 않고, 다음 칸의 ‘연 수익률 -’도 미입력인지 해당 없음인지 구분하기 어렵습니다.",
+          "suggestedFixKo": "손익분기 기간 옆에 비교한 임차 조건, 전환 비용, 연간 순절감액을 제시합니다. 산정 대상에서 제외한 수익률 칸은 숨기고, 자료가 필요한 항목에는 무엇을 확인해야 하는지 적습니다.",
+          "weightApplied": 1
+        }
+      ]
+    },
+    {
+      "clusterId": "COUNCIL-IM-TRADING-A01-C2-IMPL-75709E",
+      "surfaceKey": "im:trading:A01",
+      "surfaceKind": "im_slide",
+      "targetAxisId": "C2_artifact_shareability",
+      "rootCause": "IMPL_DEFECT",
+      "severity": "major",
+      "criticalVotes": 0,
+      "majorVotes": 2,
+      "agreeingProviders": [
+        "claude",
+        "chatgpt"
+      ],
+      "eligibleCriticsCount": 3,
+      "requiredQuorum": 2,
+      "weightedScore": 2,
+      "factConflictDetected": false,
+      "titleKo": "서로 다른 매물의 IM 표지에 같은 문서번호가 인쇄됩니다",
+      "affectedPersonas": [
+        "BRK-UX-01",
+        "BRK-UX-03",
+        "BRK-UX-02",
+        "BRK-UX-05"
+      ],
+      "anchoredSelectors": [
+        "A01"
+      ],
+      "spanQuotes": [
+        "CRE DEAL | IM-F11111"
+      ],
+      "providerNotes": [
+        {
+          "provider": "claude",
+          "severity": "major",
+          "titleKo": "서로 다른 두 매물 덱이 같은 문서 번호 IM-F11111을 씀",
+          "summaryKo": "수익형(28억 근생)과 매매형(760억 빌딩) 덱의 모든 장 바닥글이 ‘IM-F11111’입니다(사옥형 F22222·개발형 F33333·운영형 F55555). 문서 번호가 IM 요청 → 소통함 스레드의 연결 키로 쓰이면 매수자 문의가 엉뚱한 매물에 묶일 수 있습니다. 바닥글 ‘CREDEAL · 0000’도 채워지지 않은 자리표시로 보입니다.",
+          "suggestedFixKo": "IM 문서 번호를 매물 ID와 버전에서 결정론적으로 만들고, 팩 안에 같은 번호가 둘 이상이면 실패하는 고유성 게이트를 둡니다. ‘0000’ 자리표시는 값이 없으면 숨깁니다.",
+          "weightApplied": 1
+        },
+        {
+          "provider": "chatgpt",
+          "severity": "major",
+          "titleKo": "서로 다른 매물의 IM 표지에 같은 문서번호가 인쇄됩니다",
+          "summaryKo": "이번 가상 팩에서 수익형 A01 ‘근생 빌딩’과 매매차익형 A01 ‘상업용 빌딩’의 인쇄 번호가 같습니다. 고객이 전달받은 자료의 번호만 불러 주면 중개사는 두 문서 중 어느 매물에 대한 문의인지 식별할 수 없습니다.",
+          "suggestedFixKo": "매물과 발행본을 구분하는 공개 참조번호를 표지에 인쇄합니다. 해당 번호로 딜카드·뉴스레터 추천 링크·소통함의 매물을 일관되게 찾을 수 있는지 같은 가상 매물로 검증합니다.",
+          "weightApplied": 1
+        }
+      ]
+    },
+    {
+      "clusterId": "COUNCIL-IM-TRADING-A02-C1-SPEC-7E79E4",
+      "surfaceKey": "im:trading:A02",
+      "surfaceKind": "im_slide",
+      "targetAxisId": "C1_provenance_honesty",
+      "rootCause": "SPEC_DEFICIT",
+      "severity": "critical",
+      "criticalVotes": 1,
+      "majorVotes": 1,
+      "agreeingProviders": [
+        "claude",
+        "chatgpt"
+      ],
+      "eligibleCriticsCount": 3,
+      "requiredQuorum": 2,
+      "weightedScore": 2,
+      "factConflictDetected": false,
+      "titleKo": "매매형 덱 한 벌 안에서 시세 할인율이 13%(A02)와 16.2%(A26)로 갈림",
+      "affectedPersonas": [
+        "BRK-UX-03",
+        "BRK-UX-09",
+        "BRK-UX-04"
+      ],
+      "anchoredSelectors": [
+        "A02"
+      ],
+      "spanQuotes": [
+        "시세 할인율(갭) 13% 저평가"
+      ],
+      "providerNotes": [
+        {
+          "provider": "claude",
+          "severity": "critical",
+          "titleKo": "매매형 덱 한 벌 안에서 시세 할인율이 13%(A02)와 16.2%(A26)로 갈림",
+          "summaryKo": "A02 요약은 ‘13% 저평가’를 확정값처럼 쓰지만, 같은 덱 A26은 매매가 760억÷대지 321.2평 기준 ‘괴리율 -16.2%’이며 그 근거 자료도 ‘중개인 제공 · 미검증’이라 밝힙니다. 토지 평당가도 A04 ‘약 23,600만 원/평’(760억÷321.2평=23,661만을 내림)과 A26 ‘23,660만원/평’으로 두 값입니다. 요약 장의 핵심 투자 논리가 해석기 두 개에서 나오는 Rule 75 위반입니다.",
+          "suggestedFixKo": "할인율·토지 평당가를 A26 비교 해석기 하나에서만 계산해 A02·A04가 같은 값을 읽게 하고, 근거가 미검증이면 A02에도 ‘중개인 제공·미검증’ 배지를 붙이며 ‘저평가’ 같은 단정어 대신 ‘실거래 평균 대비 -16.2%(미검증)’로 표기합니다. 반올림 규칙(내림/반올림)도 한 가지로 고정합니다.",
+          "weightApplied": 1
+        },
+        {
+          "provider": "chatgpt",
+          "severity": "major",
+          "titleKo": "‘저평가’라는 결론이 비교 사례의 확인 수준보다 앞섭니다",
+          "summaryKo": "매매차익형 A26은 비교 사례에 ‘중개인 제공 자료(기준일 미검증)’라고 명시합니다. A02에는 어떤 사례와 기준일로 할인율을 구했는지 없고, 이웃한 ‘목표 수익률(HPR)’에도 보유기간이 없습니다.",
+          "suggestedFixKo": "비교 대상과 기준일을 제시할 수 있으면 ‘비교 사례 대비 호가 차이’로 씁니다. 목표치는 ‘목표 보유기간 수익률’로 풀고, 가정한 매수·매각 시점과 비용을 함께 표시합니다.",
+          "weightApplied": 1
+        }
+      ]
+    },
+    {
+      "clusterId": "COUNCIL-NL-MONTHLY-CHARTS-C1-SPEC-6C7B49",
+      "surfaceKey": "nl:monthly:charts",
+      "surfaceKind": "newsletter",
+      "targetAxisId": "C1_provenance_honesty",
+      "rootCause": "SPEC_DEFICIT",
+      "severity": "major",
+      "criticalVotes": 0,
+      "majorVotes": 1,
+      "agreeingProviders": [
+        "claude",
+        "chatgpt"
+      ],
+      "eligibleCriticsCount": 3,
+      "requiredQuorum": 2,
+      "weightedScore": 2,
+      "factConflictDetected": false,
+      "titleKo": "월간 차트의 공실률 2.8%·거래량 문구에 출처·기준일·권역 정의가 없음",
+      "affectedPersonas": [
+        "BRK-UX-03",
+        "BRK-UX-09",
+        "BRK-UX-07"
+      ],
+      "anchoredSelectors": [
+        "charts",
+        "nl-monthly-charts"
+      ],
+      "spanQuotes": [
+        "전월 대비 0.3%p 낮아진 2.8% 수준",
+        "역세권 우량 임차 방어력이 뚜렷합니다."
+      ],
+      "providerNotes": [
+        {
+          "provider": "claude",
+          "severity": "major",
+          "titleKo": "월간 차트의 공실률 2.8%·거래량 문구에 출처·기준일·권역 정의가 없음",
+          "summaryKo": "‘주요 권역 중소형 오피스 공실률 … 2.8%’와 ‘50억~100억대 선별 체결’이 통계처럼 쓰였지만 기관·기준일·권역 범위가 없습니다. 에디션 제목은 ‘(샘플권역)’인데 차트는 ‘주요 권역’이라 대상도 어긋납니다. 대조군 Sample-P가 지키는 ‘한국은행·한국부동산원 + 기준일’ 표준이 실제 차트 블록에는 적용되지 않았습니다(Rule 77 통계 오인 표기).",
+          "suggestedFixKo": "차트·수치 블록 스키마에 source·asOf·scope를 필수로 넣고, 비면 렌더를 막거나 ‘중개사 관측’ 라벨로 낮춥니다. 브리핑의 Cap Rate 4.4%에도 같은 규칙을 적용합니다.",
+          "weightApplied": 1
+        },
+        {
+          "provider": "chatgpt",
+          "severity": "minor",
+          "titleKo": "권역 오피스 공실률로 역세권의 임차 수요까지 단정합니다",
+          "summaryKo": "차트 제목의 집계 대상은 ‘주요 권역 중소형 오피스’입니다. 설명은 그중 역세권을 따로 집계한 근거 없이 ‘우량 임차 방어력’이라는 평가로 끝납니다. 건물주가 알고 싶은 공실 변화도 이 표현에 가려집니다.",
+          "suggestedFixKo": "‘해당 권역 중소형 오피스의 공실률이 전월보다 낮아졌습니다’로 쓰고 대상 권역·비교 월·출처를 붙입니다. 역세권에 대한 평가는 해당 지역을 따로 집계한 자료가 있을 때 덧붙입니다.",
           "weightApplied": 1
         }
       ]
@@ -310,13 +1506,359 @@
   ],
   "minorityObservations": [
     {
-      "clusterId": "COUNCIL-NL-MONTHLY-DEALS-U2-IMPL-6340F0",
-      "surfaceKey": "nl:monthly:deals",
-      "surfaceKind": "newsletter",
+      "clusterId": "COUNCIL-BROKER-U3-IMPL-3D2026",
+      "surfaceKey": "/broker",
+      "surfaceKind": "web",
+      "targetAxisId": "U3_flow_resilience",
+      "rootCause": "IMPL_DEFECT",
+      "severity": "critical",
+      "criticalVotes": 1,
+      "majorVotes": 0,
+      "agreeingProviders": [
+        "claude"
+      ],
+      "eligibleCriticsCount": 3,
+      "requiredQuorum": 2,
+      "weightedScore": 1,
+      "factConflictDetected": false,
+      "titleKo": "홈은 ‘요청 대기 4건’인데 소통함은 ‘아직 도착한 요청이 없어요’",
+      "affectedPersonas": [
+        "BRK-UX-01",
+        "BRK-UX-02"
+      ],
+      "anchoredSelectors": [
+        "home-door-badge-inbox"
+      ],
+      "spanQuotes": [
+        "요청 대기 4건 › 고객 소통"
+      ],
+      "providerNotes": [
+        {
+          "provider": "claude",
+          "severity": "critical",
+          "titleKo": "홈은 ‘요청 대기 4건’인데 소통함은 ‘아직 도착한 요청이 없어요’",
+          "summaryKo": "홈 배지가 4건을 말하지만 필터 없이 이동한 /broker/w/inbox는 빈 상태 화면입니다. 같은 홈에서 ‘보유 33건’ 딜카드도 목록에서는 ‘목록이 비어 있습니다’이고, ‘발행 2건’ 뉴스레터는 작업실에서 ‘제36호’로 나옵니다. 고객 요청을 놓칠 수 있는 Split-Brain이라 중개사 신뢰에 바로 닿습니다.",
+          "suggestedFixKo": "홈 배지와 각 작업실 목록이 같은 조회 함수·같은 필터를 쓰게 합니다. ‘배지 숫자 = 도착 화면 목록 건수’를 E2E 불변식으로 두고, 다르면 실패시킵니다.",
+          "weightApplied": 1
+        }
+      ]
+    },
+    {
+      "clusterId": "COUNCIL-BROKER-W-DEALCARDS-TAB-EDITOR-U2-IMPL-FF8A87",
+      "surfaceKey": "/broker/w/dealcards?tab=editor",
+      "surfaceKind": "web",
       "targetAxisId": "U2_visual_ergonomics",
       "rootCause": "IMPL_DEFECT",
+      "severity": "major",
+      "criticalVotes": 0,
+      "majorVotes": 1,
+      "agreeingProviders": [
+        "gemini"
+      ],
+      "eligibleCriticsCount": 3,
+      "requiredQuorum": 2,
+      "weightedScore": 1,
+      "factConflictDetected": false,
+      "titleKo": "딜카드 메모 카드 단추의 WCAG AA 명도 대비 미달(2.45:1) 및 하단 발송 단추 활성 혼선",
+      "affectedPersonas": [
+        "BRK-UX-01",
+        "BRK-UX-03",
+        "BRK-UX-05"
+      ],
+      "anchoredSelectors": [
+        "workspace-shell"
+      ],
+      "spanQuotes": [
+        "메모로 딜카드 생성하기 메모만 저장해두기 예시 넣기"
+      ],
+      "providerNotes": [
+        {
+          "provider": "gemini",
+          "severity": "major",
+          "titleKo": "딜카드 메모 카드 단추의 WCAG AA 명도 대비 미달(2.45:1) 및 하단 발송 단추 활성 혼선",
+          "summaryKo": "라이트 배경 카드 위 '메모로 딜카드 생성하기'(백색 텍스트/회색 배경 명도비 약 2.80:1)와 '메모만 저장해두기'(연회색 텍스트/백색 배경 명도비 약 2.45:1)가 WCAG AA 기준(4.5:1)에 크게 못 미쳐 중장년 중개사나 야외 열람 시 가독성이 떨어집니다. 반면 매물 생성 전 빈 입력 상태에서도 하단 고정 '카톡으로 보내기' 단추만 고채도 활성 파란색으로 노출되어 선후 과업 순서를 혼동시킵니다.",
+          "suggestedFixKo": "메모 카드 내 비활성·보조 단추의 텍스트·테두리 명도 대비를 최소 3.5:1~4.5:1 이상으로 상향하고, 딜카드 필수 제원이 채워지기 전에는 하단 '카톡으로 보내기'를 비활성 상태로 동기화합니다.",
+          "weightApplied": 1
+        }
+      ]
+    },
+    {
+      "clusterId": "COUNCIL-BROKER-W-DEALCARDS-TAB-EDITOR-U3-CONTRACT-F9116D",
+      "surfaceKey": "/broker/w/dealcards?tab=editor",
+      "surfaceKind": "web",
+      "targetAxisId": "U3_flow_resilience",
+      "rootCause": "CONTRACT_CHOICE",
       "severity": "minor",
       "criticalVotes": 0,
+      "majorVotes": 0,
+      "agreeingProviders": [
+        "chatgpt"
+      ],
+      "eligibleCriticsCount": 3,
+      "requiredQuorum": 2,
+      "weightedScore": 1,
+      "factConflictDetected": false,
+      "titleKo": "같은 ‘목록’ 버튼으로 돌아갈 때 편집 내용의 저장 상태를 판단하기 어렵습니다",
+      "affectedPersonas": [
+        "BRK-UX-01",
+        "BRK-UX-02",
+        "BRK-UX-08"
+      ],
+      "anchoredSelectors": [
+        "workspace-mobile-back-to-list-btn"
+      ],
+      "spanQuotes": [
+        "‹ 목록 내용 입력 입력 미리보기"
+      ],
+      "providerNotes": [
+        {
+          "provider": "chatgpt",
+          "severity": "minor",
+          "titleKo": "같은 ‘목록’ 버튼으로 돌아갈 때 편집 내용의 저장 상태를 판단하기 어렵습니다",
+          "summaryKo": "딜카드에는 ‘메모만 저장해두기’, 뉴스레터에는 ‘임시저장’, IM에는 단계별 체크와 ‘기본 정보 입력이 완료되었습니다’가 보입니다. 원본 메모 저장, 발행 초안 저장, 필수 항목 입력 완료는 서로 다른 상태인데 목록으로 돌아가는 자리에서는 무엇이 저장됐는지 알기 어렵습니다.",
+          "suggestedFixKo": "세 편집 화면의 같은 위치에 대상과 상태를 함께 씁니다. ‘원본 메모 저장됨’, ‘발행 초안 저장됨’, ‘저장할 변경 있음’을 실제 저장 결과에 맞춰 표시하고 단계 체크는 입력 완료에만 사용합니다.",
+          "weightApplied": 1
+        }
+      ]
+    },
+    {
+      "clusterId": "COUNCIL-BROKER-W-IM-U3-CONTRACT-BE69D9",
+      "surfaceKey": "/broker/w/im",
+      "surfaceKind": "web",
+      "targetAxisId": "U3_flow_resilience",
+      "rootCause": "CONTRACT_CHOICE",
+      "severity": "major",
+      "criticalVotes": 0,
+      "majorVotes": 1,
+      "agreeingProviders": [
+        "gemini"
+      ],
+      "eligibleCriticsCount": 3,
+      "requiredQuorum": 2,
+      "weightedScore": 1,
+      "factConflictDetected": false,
+      "titleKo": "IM 모바일 편집기 3단 고정 하단바(203px)의 입력 영역 잠식 및 작업실 간 저장 문법 불일치",
+      "affectedPersonas": [
+        "BRK-UX-01",
+        "BRK-UX-02",
+        "BRK-UX-04"
+      ],
+      "anchoredSelectors": [
+        "workspace-shell"
+      ],
+      "spanQuotes": [
+        "IM 만들기 PPTX 지면 에디션 기관 표준 프라임"
+      ],
+      "providerNotes": [
+        {
+          "provider": "gemini",
+          "severity": "major",
+          "titleKo": "IM 모바일 편집기 3단 고정 하단바(203px)의 입력 영역 잠식 및 작업실 간 저장 문법 불일치",
+          "summaryKo": "390x844 모바일 편집 화면에서 'IM 만들기'·'PPTX 지면 에디션'·'PPTX 받기/PDF 저장/발표자료 꾸미기' 3단 고정 하단바가 203px(화면 높이의 24.1%)을 상시 점유해 1단계 기본정보 하단 도움말을 가리고 가상 키보드 활성 시 입력 가시 높이를 심각하게 잠식합니다. 또한 '건물 주소' 단일행 입력값이 우측에서 잘리며, 뉴스레터 작업실과 달리 상단 '임시저장' 단추·배지가 없어 4개 작업실 간 조작 문법이 통일되지 않았습니다.",
+          "suggestedFixKo": "1~3단계 입력 탭에서는 하단 고정 바를 단일 주행동 단추로 축소하고 visualViewport 키보드 열림 감지 시 하단 고정 바를 자동 접기 처리하며, 4개 작업실 상단바에 동일한 자동저장·임시저장 상태 배지를 배치합니다.",
+          "weightApplied": 1
+        }
+      ]
+    },
+    {
+      "clusterId": "COUNCIL-BROKER-W-INBOX-U3-CONTRACT-F1FACA",
+      "surfaceKey": "/broker/w/inbox",
+      "surfaceKind": "web",
+      "targetAxisId": "U3_flow_resilience",
+      "rootCause": "CONTRACT_CHOICE",
+      "severity": "minor",
+      "criticalVotes": 0,
+      "majorVotes": 0,
+      "agreeingProviders": [
+        "chatgpt"
+      ],
+      "eligibleCriticsCount": 3,
+      "requiredQuorum": 2,
+      "weightedScore": 1,
+      "factConflictDetected": false,
+      "titleKo": "소통함의 첫 안내가 요청이 생기는 시점을 생략합니다",
+      "affectedPersonas": [
+        "BRK-UX-02",
+        "BRK-UX-05",
+        "BRK-UX-09"
+      ],
+      "anchoredSelectors": [
+        "inbox-list-slot"
+      ],
+      "spanQuotes": [
+        "딜카드를 보내면 고객의 IM 요청이 여기에 모입니다."
+      ],
+      "providerNotes": [
+        {
+          "provider": "chatgpt",
+          "severity": "minor",
+          "titleKo": "소통함의 첫 안내가 요청이 생기는 시점을 생략합니다",
+          "summaryKo": "빈 소통함의 문장은 중개사가 딜카드를 보내는 행동만 설명합니다. 공개 딜카드에서 고객이 눌러야 하는 ‘상세 제안서(IM) 요청’이 빠져, 보낸 직후 중개사가 무엇을 기다려야 하는지 모호합니다.",
+          "suggestedFixKo": "‘고객이 딜카드에서 상세 제안서(IM) 요청을 제출하면 이곳에 표시됩니다’로 고칩니다. 같은 가상 매물로 카카오 진입부터 요청 제출까지 진행해 고객의 접수 확인과 담당 중개사의 소통함 스레드가 같은 요청을 가리키는지 대조합니다.",
+          "weightApplied": 1
+        }
+      ]
+    },
+    {
+      "clusterId": "COUNCIL-BROKER-W-NEWSLETTER-C2-IMPL-9EF902",
+      "surfaceKey": "/broker/w/newsletter",
+      "surfaceKind": "web",
+      "targetAxisId": "C2_artifact_shareability",
+      "rootCause": "IMPL_DEFECT",
+      "severity": "major",
+      "criticalVotes": 0,
+      "majorVotes": 1,
+      "agreeingProviders": [
+        "claude"
+      ],
+      "eligibleCriticsCount": 3,
+      "requiredQuorum": 2,
+      "weightedScore": 1,
+      "factConflictDetected": false,
+      "titleKo": "뉴스레터 스튜디오의 제목 미리보기가 실제 발송 제목과 다르고, 보낸이 자리에 ‘중개사’가 남음",
+      "affectedPersonas": [
+        "BRK-UX-01",
+        "BRK-UX-02"
+      ],
+      "anchoredSelectors": [
+        "current-issue-label"
+      ],
+      "spanQuotes": [
+        "(광고) 2026년 12월호 | 중개사"
+      ],
+      "providerNotes": [
+        {
+          "provider": "claude",
+          "severity": "major",
+          "titleKo": "뉴스레터 스튜디오의 제목 미리보기가 실제 발송 제목과 다르고, 보낸이 자리에 ‘중개사’가 남음",
+          "summaryKo": "스튜디오의 ‘스마트폰 첫 줄’ 미리보기는 ‘(광고) 2026년 12월호 | 중개사’인데, 실제 월간 에디션 머리 줄은 ‘(광고) 가상 담당 중개사 월간 부동산 브리핑’, 제목은 ‘월간 상업용 부동산 자산관리 리포트’입니다(인화지 확인). 로그인 계정은 ‘E2E 테스트 브로커’인데 미리보기와 추천 제목 칩에는 ‘중개사’·‘담당 중개사의 …’ 자리표시가 그대로 남아 있습니다.",
+          "suggestedFixKo": "미리보기와 발송이 같은 제목 생성 함수를 쓰게 하고, 보낸이 이름은 프로필 값으로 채웁니다. 자리표시 문자열(‘담당 중개사’ 등)이 미리보기·발송본에 남으면 실패하는 게이트를 둡니다.",
+          "weightApplied": 1
+        }
+      ]
+    },
+    {
+      "clusterId": "COUNCIL-DC-SEED-C1-CONTRACT-625B78",
+      "surfaceKey": "/dc/[seed]",
+      "surfaceKind": "web",
+      "targetAxisId": "C1_provenance_honesty",
+      "rootCause": "CONTRACT_CHOICE",
+      "severity": "major",
+      "criticalVotes": 0,
+      "majorVotes": 1,
+      "agreeingProviders": [
+        "claude"
+      ],
+      "eligibleCriticsCount": 3,
+      "requiredQuorum": 2,
+      "weightedScore": 1,
+      "factConflictDetected": false,
+      "titleKo": "같은 매물인데 /dc는 ‘건축물대장 확인·면적 미정’, /im-lite는 ‘공적장부 대조 예정·연면적 8,500㎡’",
+      "affectedPersonas": [
+        "BRK-UX-03",
+        "BRK-UX-09"
+      ],
+      "anchoredSelectors": [
+        "public-dealcard-3tier-specs"
+      ],
+      "spanQuotes": [
+        "매물 기초 제원 건축물대장 · 중개사 확인"
+      ],
+      "providerNotes": [
+        {
+          "provider": "claude",
+          "severity": "major",
+          "titleKo": "같은 매물인데 /dc는 ‘건축물대장 확인·면적 미정’, /im-lite는 ‘공적장부 대조 예정·연면적 8,500㎡’",
+          "summaryKo": "강남구 GBD 오피스(450억, 한국상업부동산중개)를 두고 /dc 제원 머리말은 ‘건축물대장 · 중개사 확인’이라며 검증된 것처럼 말하고, 상단 배지는 ‘면적 미정’입니다. 반면 /im-lite 표지는 ‘중개인 입력 기준 · 공적장부 대조 예정’이고 층수는 ‘공적장부 확인 필요’, 연면적은 8,500㎡로 확정 표기합니다. 출처 신뢰도와 값이 두 수신 화면에서 반대로 나옵니다.",
+          "suggestedFixKo": "출처 상태(입력/대조 예정/대조 완료)를 매물 단위 하나의 필드로 두고 /dc·/im-lite가 같은 배지 컴포넌트로 렌더합니다. 블라인드 단계에서 숨기는 값은 ‘미정’이 아니라 ‘상세 제안서에서 공개’로 표기합니다.",
+          "weightApplied": 1
+        }
+      ]
+    },
+    {
+      "clusterId": "COUNCIL-DC-SEED-C3-SPEC-1C5989",
+      "surfaceKey": "/dc/[seed]",
+      "surfaceKind": "web",
+      "targetAxisId": "C3_safe_domain_fit",
+      "rootCause": "SPEC_DEFICIT",
+      "severity": "critical",
+      "criticalVotes": 1,
+      "majorVotes": 0,
+      "agreeingProviders": [
+        "claude"
+      ],
+      "eligibleCriticsCount": 3,
+      "requiredQuorum": 2,
+      "weightedScore": 1,
+      "factConflictDetected": false,
+      "titleKo": "/dc ‘법정 표시사항’ 블록에 소재지·등록번호·개업공인중개사 성명이 빠지고 홍보 문구가 섞임",
+      "affectedPersonas": [
+        "BRK-UX-03",
+        "BRK-UX-09"
+      ],
+      "anchoredSelectors": [
+        "broker-statutory-disclosure"
+      ],
+      "spanQuotes": [
+        "중개사무소 법정 표시사항 · 전담 자문 공인중개사"
+      ],
+      "providerNotes": [
+        {
+          "provider": "claude",
+          "severity": "critical",
+          "titleKo": "/dc ‘법정 표시사항’ 블록에 소재지·등록번호·개업공인중개사 성명이 빠지고 홍보 문구가 섞임",
+          "summaryKo": "블록에는 상호(한국상업부동산중개)와 ‘연락처 비공개’만 있고, 공인중개사법상 중개대상물 표시·광고에 밝혀야 하는 중개사무소 소재지·등록번호·개업공인중개사(법인은 대표자) 성명이 없습니다. ‘담당 공인중개사’ 칸에도 사람 이름 대신 상호가 들어갑니다. 법정 블록 안에 ‘평균 2시간 내 답변 · 누적 거래 45건’ 같은 출처 없는 실적 문구가 섞여 있고, IM A10도 소재지가 빠져 있습니다.",
+          "suggestedFixKo": "법정 표시 필수 필드(명칭·소재지·연락처·등록번호·성명)를 스키마 필수값으로 두고, 하나라도 비면 공유 링크 발행을 막습니다. 실적 문구는 법정 블록 밖으로 옮기고 집계 기준을 붙입니다.",
+          "weightApplied": 1
+        }
+      ]
+    },
+    {
+      "clusterId": "COUNCIL-IM-DEVELOPMENT-A02-C3-SPEC-287233",
+      "surfaceKey": "im:development:A02",
+      "surfaceKind": "im_slide",
+      "targetAxisId": "C3_safe_domain_fit",
+      "rootCause": "SPEC_DEFICIT",
+      "severity": "major",
+      "criticalVotes": 0,
+      "majorVotes": 1,
+      "agreeingProviders": [
+        "chatgpt"
+      ],
+      "eligibleCriticsCount": 3,
+      "requiredQuorum": 2,
+      "weightedScore": 1,
+      "factConflictDetected": false,
+      "titleKo": "개발형 요약이 매매 희망가를 토지 매입가로도 제시합니다",
+      "affectedPersonas": [
+        "BRK-UX-04",
+        "BRK-UX-09"
+      ],
+      "anchoredSelectors": [
+        "A02"
+      ],
+      "spanQuotes": [
+        "매매 희망가 242억 원 토지 매입가 242억 원"
+      ],
+      "providerNotes": [
+        {
+          "provider": "chatgpt",
+          "severity": "major",
+          "titleKo": "개발형 요약이 매매 희망가를 토지 매입가로도 제시합니다",
+          "summaryKo": "사실표 IM-DEV-PRICE에 등록된 값은 매매 희망가입니다. A04에는 기존 건물과 ‘매매 희망가 242억 원 (VAT 별도)’가 나옵니다. A02는 같은 금액에 ‘토지 매입가’라는 이름도 붙여 토지분 가격까지 확정된 것처럼 보입니다.",
+          "suggestedFixKo": "토지·건물 일괄 호가와 토지분 배분액을 구분합니다. 전체 호가를 대지면적으로 나눈 값은 ‘일괄 호가 기준 대지 평당가’로 쓰고, 부가세 적용 범위와 별도 금액은 매도인 명세에서 확인된 범위만 표시합니다.",
+          "weightApplied": 1
+        }
+      ]
+    },
+    {
+      "clusterId": "COUNCIL-IM-DEVELOPMENT-A27-C2-IMPL-01D577",
+      "surfaceKey": "im:development:A27",
+      "surfaceKind": "im_slide",
+      "targetAxisId": "C2_artifact_shareability",
+      "rootCause": "IMPL_DEFECT",
+      "severity": "critical",
+      "criticalVotes": 1,
       "majorVotes": 0,
       "agreeingProviders": [
         "gemini"
@@ -325,37 +1867,616 @@
       "requiredQuorum": 2,
       "weightedScore": 1,
       "factConflictDetected": false,
-      "titleKo": "월간 뉴스레터 주목 매물 카드 모바일 상하 여백 정돈",
+      "titleKo": "다필지 토지 정보(A27) 지적도 슬롯 내 건물 외관 일러스트 오삽입 및 공백 노출",
       "affectedPersonas": [
-        "BRK-UX-07"
+        "BRK-UX-04",
+        "BRK-UX-05",
+        "BRK-UX-08"
+      ],
+      "anchoredSelectors": [
+        "A27"
+      ],
+      "spanQuotes": [
+        "본건 제2종일반주거지역 본건 필지 경계 소로각지 · 사다리형"
+      ],
+      "providerNotes": [
+        {
+          "provider": "gemini",
+          "severity": "critical",
+          "titleKo": "다필지 토지 정보(A27) 지적도 슬롯 내 건물 외관 일러스트 오삽입 및 공백 노출",
+          "summaryKo": "2필지 합산 개발형 자산(development:A27)을 포함한 4개 포스처의 우측 V-World 지적도 슬롯에 실제 필지 경계선 지도 대신 2D 건물 정면 외관 일러스트와 창문 위 '[본건]' 배지가 삽입되어 하단 범례('제2종일반주거지역 · 본건 필지 경계 · 소로각지 · 사다리형')와 정면으로 모순됩니다. 수익형(income:A27)에서는 동일 슬롯이 회색 빈 박스로 남고 좌측 소재지에 '경기도 샘플구 샘플구 샘플동' 중복 문자열이 노출됩니다.",
+          "suggestedFixKo": "A27 지적도 프레임에 외관 썸네일 폴백이 매핑되지 않도록 이미지 소스를 분리해 다필지 합산 연속지적도·용도지역도만 바인딩하고, 지도 타일 미수신 시 범례 숨김 및 표준 대체 안내를 적용하며 주소 행정구역 중복 병합을 제거합니다.",
+          "weightApplied": 1
+        }
+      ]
+    },
+    {
+      "clusterId": "COUNCIL-IM-DEVELOPMENT-A27-C3-SPEC-0E8430",
+      "surfaceKey": "im:development:A27",
+      "surfaceKind": "im_slide",
+      "targetAxisId": "C3_safe_domain_fit",
+      "rootCause": "SPEC_DEFICIT",
+      "severity": "major",
+      "criticalVotes": 0,
+      "majorVotes": 1,
+      "agreeingProviders": [
+        "claude"
+      ],
+      "eligibleCriticsCount": 3,
+      "requiredQuorum": 2,
+      "weightedScore": 1,
+      "factConflictDetected": false,
+      "titleKo": "‘공법 한도 대비’라는 제목 아래 한도가 없고, 법정 상한을 넘는 현황이 경고 없이 표시됨",
+      "affectedPersonas": [
+        "BRK-UX-03",
+        "BRK-UX-09"
+      ],
+      "anchoredSelectors": [
+        "A27"
+      ],
+      "spanQuotes": [
+        "건축 밀도 · 공법 한도 대비 현황 건폐율 49.76% 용적률 325.63%"
+      ],
+      "providerNotes": [
+        {
+          "provider": "claude",
+          "severity": "major",
+          "titleKo": "‘공법 한도 대비’라는 제목 아래 한도가 없고, 법정 상한을 넘는 현황이 경고 없이 표시됨",
+          "summaryKo": "개발형 A27은 제2종일반주거지역 용적률 325.63%를 보여 주지만, 이 값은 국토계획법 시행령 상한(250%)과 서울 조례(200%)를 모두 넘습니다. 매매형도 제3종일반주거 건폐율 51.3%로 상한 50%를 넘는데 표시가 없습니다. 개발형 A02는 ‘신축 목표 464평’(≈대지 대비 249%, 법정 상한 기준)을 내세우지만 서울 조례 200% 기준이면 약 372.7평이어서, 재건축 시 연면적 감소라는 핵심 리스크가 가려집니다.",
+          "suggestedFixKo": "A27 표에 ‘법정 상한(시행령)·조례 상한(출처·기준일)’ 열을 추가하고, 현황이 상한을 넘으면 ‘현행 한도 초과(기존 불적합 추정·확인 필요)’ 배지를 띄웁니다. 개발형 신축 규모는 적용한 한도 출처를 함께 쓰고, 조회 출처가 없으면 ‘추정’으로 표기합니다.",
+          "weightApplied": 1
+        }
+      ]
+    },
+    {
+      "clusterId": "COUNCIL-IM-INCOME-A02-C1-CONTRACT-9B60B9",
+      "surfaceKey": "im:income:A02",
+      "surfaceKind": "im_slide",
+      "targetAxisId": "C1_provenance_honesty",
+      "rootCause": "CONTRACT_CHOICE",
+      "severity": "major",
+      "criticalVotes": 0,
+      "majorVotes": 1,
+      "agreeingProviders": [
+        "claude"
+      ],
+      "eligibleCriticsCount": 3,
+      "requiredQuorum": 2,
+      "weightedScore": 1,
+      "factConflictDetected": false,
+      "titleKo": "수익형 공실률 분모에서 자가사용 501호를 빼면서, 같은 장에서는 501호를 ‘미임대 호실’로 셈",
+      "affectedPersonas": [
+        "BRK-UX-03",
+        "BRK-UX-09"
+      ],
+      "anchoredSelectors": [
+        "A02"
+      ],
+      "spanQuotes": [
+        "공실 17.2% 1개 호실 · 53.8평 (178㎡)"
+      ],
+      "providerNotes": [
+        {
+          "provider": "claude",
+          "severity": "major",
+          "titleKo": "수익형 공실률 분모에서 자가사용 501호를 빼면서, 같은 장에서는 501호를 ‘미임대 호실’로 셈",
+          "summaryKo": "17.2%는 201호 177.75㎡ ÷ (전체 1,230.46㎡ − 501호 195.64㎡)로만 재현됩니다. 그런데 같은 A02의 투자 포인트 03과 A23 기대수익률 가정은 501호를 임대 전환 대상 ‘미임대 호실’로 셉니다. 501호까지 넣으면 경제적 공실은 약 30.3%, 전체 분모로 [건물번호비공개]호만 넣으면 약 14.4%여서, 정의를 밝히지 않은 17.2%는 Rule 76(점유 분모) 위반입니다.",
+          "suggestedFixKo": "공실률을 ‘물리적 공실(면적)’과 ‘미임대(공실+자가)’ 두 지표로 나누거나, 단일 지표면 분모 정의를 라벨에 씁니다(예: ‘공실 17.2% · 자가사용 제외 임대면적 기준’). 사옥형 A24도 같은 해석기를 쓰게 합니다.",
+          "weightApplied": 1
+        }
+      ]
+    },
+    {
+      "clusterId": "COUNCIL-IM-INCOME-A02-C3-CONTRACT-B66F85",
+      "surfaceKey": "im:income:A02",
+      "surfaceKind": "im_slide",
+      "targetAxisId": "C3_safe_domain_fit",
+      "rootCause": "CONTRACT_CHOICE",
+      "severity": "major",
+      "criticalVotes": 0,
+      "majorVotes": 1,
+      "agreeingProviders": [
+        "chatgpt"
+      ],
+      "eligibleCriticsCount": 3,
+      "requiredQuorum": 2,
+      "weightedScore": 1,
+      "factConflictDetected": false,
+      "titleKo": "보증금까지 임대수익으로 읽힙니다",
+      "affectedPersonas": [
+        "BRK-UX-02",
+        "BRK-UX-03",
+        "BRK-UX-09"
+      ],
+      "anchoredSelectors": [
+        "A02"
+      ],
+      "spanQuotes": [
+        "월 임대료 809만 원·보증금 2억 7,950만 원의 임대 수익이 발생하고 있습니다."
+      ],
+      "providerNotes": [
+        {
+          "provider": "chatgpt",
+          "severity": "major",
+          "titleKo": "보증금까지 임대수익으로 읽힙니다",
+          "summaryKo": "월 임대료는 사실표 IM-INC-RENT-SUM과 일치합니다. A24는 보증금·월임대료·관리비를 나누고 A23도 ‘승계 보증금’이라고 쓰지만, 고객이 먼저 읽는 A02에서는 보증금과 월세가 함께 ‘임대 수익’으로 묶입니다.",
+          "suggestedFixKo": "‘현재 월 임대료는 809만 원이며 관리비는 별도입니다. 임대보증금 합계는 2억 7,950만 원이고, 수익률은 매수인이 이 보증금을 승계하는 조건으로 계산했습니다.’로 고칩니다.",
+          "weightApplied": 1
+        }
+      ]
+    },
+    {
+      "clusterId": "COUNCIL-IM-INCOME-A23-C2-IMPL-136674",
+      "surfaceKey": "im:income:A23",
+      "surfaceKind": "im_slide",
+      "targetAxisId": "C2_artifact_shareability",
+      "rootCause": "IMPL_DEFECT",
+      "severity": "minor",
+      "criticalVotes": 0,
+      "majorVotes": 0,
+      "agreeingProviders": [
+        "chatgpt"
+      ],
+      "eligibleCriticsCount": 3,
+      "requiredQuorum": 2,
+      "weightedScore": 1,
+      "factConflictDetected": false,
+      "titleKo": "수익률 슬라이드 안에서 시장 임대료 가정이 그대로 반복됩니다",
+      "affectedPersonas": [
+        "BRK-UX-03",
+        "BRK-UX-09"
+      ],
+      "anchoredSelectors": [
+        "A23"
+      ],
+      "spanQuotes": [
+        "공실·자가사용 전용 67.3평 · 시장 임대료 지상층 5만원/전용평·월 적용 (지상층 2026-10-21)"
+      ],
+      "providerNotes": [
+        {
+          "provider": "chatgpt",
+          "severity": "minor",
+          "titleKo": "수익률 슬라이드 안에서 시장 임대료 가정이 그대로 반복됩니다",
+          "summaryKo": "A23의 상단 ‘분석가정’과 하단 ‘임대 정상화 밸류업 브리핑’에 면적·월세 단가·기준일까지 같은 문장이 두 번 나옵니다. 하단을 읽어도 예상 수익의 실현 가능성을 판단할 정보가 늘어나지 않습니다.",
+          "suggestedFixKo": "면적·월세 단가·기준일은 상단에 한 번만 둡니다. 하단에는 자가사용 호실을 언제 인도할 수 있는지, 공실 호실을 어떤 조건에 임대해야 하는지 적습니다.",
+          "weightApplied": 1
+        }
+      ]
+    },
+    {
+      "clusterId": "COUNCIL-IM-INCOME-A24-U2-IMPL-DE168B",
+      "surfaceKey": "im:income:A24",
+      "surfaceKind": "im_slide",
+      "targetAxisId": "U2_visual_ergonomics",
+      "rootCause": "IMPL_DEFECT",
+      "severity": "major",
+      "criticalVotes": 0,
+      "majorVotes": 1,
+      "agreeingProviders": [
+        "gemini"
+      ],
+      "eligibleCriticsCount": 3,
+      "requiredQuorum": 2,
+      "weightedScore": 1,
+      "factConflictDetected": false,
+      "titleKo": "렌트롤(A24) 분할 슬라이드 열 그리드 불일치 및 자가·공실 포함 합계 행 구분 약화",
+      "affectedPersonas": [
+        "BRK-UX-04",
+        "BRK-UX-08"
+      ],
+      "anchoredSelectors": [
+        "A24"
+      ],
+      "spanQuotes": [
+        "소계 8개 호실 - 654.32 385.82 14,950 322"
+      ],
+      "providerNotes": [
+        {
+          "provider": "gemini",
+          "severity": "major",
+          "titleKo": "렌트롤(A24) 분할 슬라이드 열 그리드 불일치 및 자가·공실 포함 합계 행 구분 약화",
+          "summaryKo": "층별 임대차 현황(1/2)은 '비고' 열을 포함한 11열 구조인 반면 이어지는 (2/2)에서는 '비고' 열이 누락된 10열로 렌더링되어 슬라이드 간 열 너비와 숫자 정렬 축이 흔들립니다. 또한 '5F 501호 자가'(195.64㎡)와 '2F 201호 공실'(177.75㎡) 면적이 더해진 전체 합계(1,230.46㎡)와 임대중 호실만의 월임대료(809만 원)가 얇은 실선 하나로 한 행에 병기되어 모집단 혼선을 유발하며, 사옥형(owner_occupied:A24)은 지상 6층(A02·A04) 제원과 어긋나는 '7F 사무실' 행을 포함합니다.",
+          "suggestedFixKo": "분할 렌트롤 전 페이지에 동일한 열 스키마를 고정하고 요약 행을 '임대중 소계'와 '공실·자가 소계' 및 굵은 상단 보더가 적용된 '전체 합계'로 분리하며, 건축물 층수 제원과 렌트롤 층별 행의 교차 검증을 추가합니다.",
+          "weightApplied": 1
+        }
+      ]
+    },
+    {
+      "clusterId": "COUNCIL-IM-OWNER-OCCUPIED-A02-U2-IMPL-14E731",
+      "surfaceKey": "im:owner_occupied:A02",
+      "surfaceKind": "im_slide",
+      "targetAxisId": "U2_visual_ergonomics",
+      "rootCause": "IMPL_DEFECT",
+      "severity": "major",
+      "criticalVotes": 0,
+      "majorVotes": 1,
+      "agreeingProviders": [
+        "gemini"
+      ],
+      "eligibleCriticsCount": 3,
+      "requiredQuorum": 2,
+      "weightedScore": 1,
+      "factConflictDetected": false,
+      "titleKo": "IM 요약(A02) 리드문 32자 예산 초과·1원 단위 미반올림 및 핵심 포인트 구분자 오분절",
+      "affectedPersonas": [
+        "BRK-UX-02",
+        "BRK-UX-04",
+        "BRK-UX-08"
+      ],
+      "anchoredSelectors": [
+        "A02"
+      ],
+      "spanQuotes": [
+        "평당 매매가 36,122,061원/평 연 임대료 절감액"
+      ],
+      "providerNotes": [
+        {
+          "provider": "gemini",
+          "severity": "major",
+          "titleKo": "IM 요약(A02) 리드문 32자 예산 초과·1원 단위 미반올림 및 핵심 포인트 구분자 오분절",
+          "summaryKo": "A02 요약 슬라이드 상단 리드문이 59~72자(수익형 72자, 사옥형 59자)로 32자 제목·리드 예산을 초과하고, KPI 카드 평당 매매가가 '36,122,061원/평'(트레이딩 '75,181,277원/평')처럼 1원 단위까지 노출되어 A04('3,612만/평')와 단위 일관성이 깨집니다. 또한 핵심 투자 포인트 파서가 괄호·층수 내부 가운뎃점을 대시('—')로 치환해 '샘플명칭역(3호선 — 신분당선)'처럼 어절 중간에서 굵기가 끊기며, 운영형(operating:A02) 호텔 슬라이드에는 '단독 사옥 사용이 가능한 공간 구성' 문구가 오삽입되어 있습니다.",
+          "suggestedFixKo": "A02 상단 리드문을 32자 이내로 축약하고 평당 단가는 전 슬라이드 '만 원/평' 반올림 포맷으로 통일하며, 투자 포인트 굵기 분리는 첫 번째 헤더 구분자에만 적용하고 운영형 전용 공간 설명 템플릿을 분리합니다.",
+          "weightApplied": 1
+        }
+      ]
+    },
+    {
+      "clusterId": "COUNCIL-IM-OWNER-OCCUPIED-A24-C1-IMPL-F67843",
+      "surfaceKey": "im:owner_occupied:A24",
+      "surfaceKind": "im_slide",
+      "targetAxisId": "C1_provenance_honesty",
+      "rootCause": "IMPL_DEFECT",
+      "severity": "major",
+      "criticalVotes": 0,
+      "majorVotes": 1,
+      "agreeingProviders": [
+        "claude"
+      ],
+      "eligibleCriticsCount": 3,
+      "requiredQuorum": 2,
+      "weightedScore": 1,
+      "factConflictDetected": false,
+      "titleKo": "사옥형 렌트롤에 없는 7층이 있고, 임차 호실 보증금·월세가 0으로 찍힘",
+      "affectedPersonas": [
+        "BRK-UX-03",
+        "BRK-UX-09"
+      ],
+      "anchoredSelectors": [
+        "A24"
+      ],
+      "spanQuotes": [
+        "7F 사무실 - 0 0 6F 사무실 - 0 0"
+      ],
+      "providerNotes": [
+        {
+          "provider": "claude",
+          "severity": "major",
+          "titleKo": "사옥형 렌트롤에 없는 7층이 있고, 임차 호실 보증금·월세가 0으로 찍힘",
+          "summaryKo": "A02·A04는 ‘지하 1층 / 지상 6층’인데 A24 렌트롤 첫 줄은 ‘7F 사무실’입니다. 임차 중인 사무실·상가·파티룸의 보증금·월세가 모두 0이고 합계도 ‘0 0’이라, 미입력(null)을 0으로 바꾼 것으로 보입니다. 공실률도 호실 수 기준(8개 중 3건, 37.5%)이어서 면적 기준인 수익형 A02와 정의가 다릅니다.",
+          "suggestedFixKo": "렌트롤 층 목록을 건축물 층수 사실과 대조하는 게이트를 두고, 금액 null은 0이 아니라 ‘확인 필요’로 렌더합니다. 공실률 기준(면적/호실)은 전 포스처에 하나로 정하고 표기에 기준을 함께 씁니다.",
+          "weightApplied": 1
+        }
+      ]
+    },
+    {
+      "clusterId": "COUNCIL-IM-TRADING-A02-C3-SPEC-B2BCD0",
+      "surfaceKey": "im:trading:A02",
+      "surfaceKind": "im_slide",
+      "targetAxisId": "C3_safe_domain_fit",
+      "rootCause": "SPEC_DEFICIT",
+      "severity": "major",
+      "criticalVotes": 0,
+      "majorVotes": 1,
+      "agreeingProviders": [
+        "chatgpt"
+      ],
+      "eligibleCriticsCount": 3,
+      "requiredQuorum": 2,
+      "weightedScore": 1,
+      "factConflictDetected": false,
+      "titleKo": "매매차익형 요약에서 ‘평당’이 가리키는 면적이 빠졌습니다",
+      "affectedPersonas": [
+        "BRK-UX-03",
+        "BRK-UX-04",
+        "BRK-UX-09"
+      ],
+      "anchoredSelectors": [
+        "A02"
+      ],
+      "spanQuotes": [
+        "평당 매매가 75,181,277원/평"
+      ],
+      "providerNotes": [
+        {
+          "provider": "chatgpt",
+          "severity": "major",
+          "titleKo": "매매차익형 요약에서 ‘평당’이 가리키는 면적이 빠졌습니다",
+          "summaryKo": "A02의 단가는 A04에 나온 연면적 기준 단가에 해당합니다. 이어지는 A26의 거래 사례는 대지 기준입니다. 중개사가 요약 숫자와 거래 사례를 한 줄에 옮기면 분모가 다른 두 가격을 비교하게 됩니다. 사옥형 A02에도 같은 표제가 쓰입니다.",
+          "suggestedFixKo": "요약에는 ‘연면적 1평당 매매가’, 거래 사례에는 ‘대지 1평당 매매가’로 표기합니다. 금액은 만 원/평 단위로 맞추고 산식에 사용한 면적을 ㎡와 평으로 병기합니다.",
+          "weightApplied": 1
+        }
+      ]
+    },
+    {
+      "clusterId": "COUNCIL-NL-DAILY-BRIEFING-C3-SPEC-875B94",
+      "surfaceKey": "nl:daily:briefing",
+      "surfaceKind": "newsletter",
+      "targetAxisId": "C3_safe_domain_fit",
+      "rootCause": "SPEC_DEFICIT",
+      "severity": "major",
+      "criticalVotes": 0,
+      "majorVotes": 1,
+      "agreeingProviders": [
+        "chatgpt"
+      ],
+      "eligibleCriticsCount": 3,
+      "requiredQuorum": 2,
+      "weightedScore": 1,
+      "factConflictDetected": false,
+      "titleKo": "일간 브리핑과 수익형 IM에서 점유·공실 비율의 분모가 모호합니다",
+      "affectedPersonas": [
+        "BRK-UX-03",
+        "BRK-UX-07",
+        "BRK-UX-09"
+      ],
+      "anchoredSelectors": [
+        "nl-three-line-summary"
+      ],
+      "spanQuotes": [
+        "임대중 호실 점유율과 공실 리스크를 우선 확인하는 흐름입니다."
+      ],
+      "providerNotes": [
+        {
+          "provider": "chatgpt",
+          "severity": "major",
+          "titleKo": "일간 브리핑과 수익형 IM에서 점유·공실 비율의 분모가 모호합니다",
+          "summaryKo": "‘임대중 호실 점유율’은 전체 임대 가능 호실 가운데 계약 중인 비율인지, 면적 기준인지 알기 어렵습니다. 수익형 A02도 공실률 곁에 빈 호실 수와 면적을 함께 싣습니다. 사옥형 A24는 ‘호실 기준’이라고 명시해 같은 혼선을 피했습니다.",
+          "suggestedFixKo": "일간 문장은 ‘전체 임대 가능 호실 중 몇 곳이 임대 중인지 확인하세요’로 고칩니다. IM에는 실제 산식에 맞춰 ‘호실 수 기준’ 또는 ‘임대 가능 면적 기준’을 붙이고 자가사용분의 포함 여부를 밝힙니다.",
+          "weightApplied": 1
+        }
+      ]
+    },
+    {
+      "clusterId": "COUNCIL-NL-DAILY-TOP-NEWS-C1-IMPL-3D18E2",
+      "surfaceKey": "nl:daily:top_news",
+      "surfaceKind": "newsletter",
+      "targetAxisId": "C1_provenance_honesty",
+      "rootCause": "IMPL_DEFECT",
+      "severity": "critical",
+      "criticalVotes": 1,
+      "majorVotes": 0,
+      "agreeingProviders": [
+        "claude"
+      ],
+      "eligibleCriticsCount": 3,
+      "requiredQuorum": 2,
+      "weightedScore": 1,
+      "factConflictDetected": false,
+      "titleKo": "월간·일간·호외가 실제 언론사 이름을 단 똑같은 기사 5건을 링크·날짜 없이 공유",
+      "affectedPersonas": [
+        "BRK-UX-03",
+        "BRK-UX-09"
+      ],
+      "anchoredSelectors": [
+        "nl-daily-digest"
+      ],
+      "spanQuotes": [
+        "핵심 상권 역세권 근생 빌딩 실수요 거래 회복세 (한국경제)"
+      ],
+      "providerNotes": [
+        {
+          "provider": "claude",
+          "severity": "critical",
+          "titleKo": "월간·일간·호외가 실제 언론사 이름을 단 똑같은 기사 5건을 링크·날짜 없이 공유",
+          "summaryKo": "세 에디션의 주요 뉴스가 한 글자도 다르지 않은 5건(한국경제·매일경제·서울경제·조선비즈·헤럴드경제)이고, 어느 항목에도 원문 링크나 게재일이 없습니다. 고정 대체 목록이 실제 언론사 이름을 달고 나가는 셈이라, 존재하지 않는 기사를 실제 매체 것으로 보이게 할 위험이 있습니다. 세무 특집호에도 같은 목록이 그대로 붙습니다.",
+          "suggestedFixKo": "뉴스 항목마다 url·publishedAt·출처 확인 상태를 필수로 하고, 하나라도 없으면 블록을 숨기거나 ‘중개사 요약’으로 라벨을 바꿉니다. 에디션 간 같은 목록이 반복되면 경고하는 게이트를 둡니다.",
+          "weightApplied": 1
+        }
+      ]
+    },
+    {
+      "clusterId": "COUNCIL-NL-MONTHLY-BRIEFING-C1-SPEC-063F19",
+      "surfaceKey": "nl:monthly:briefing",
+      "surfaceKind": "newsletter",
+      "targetAxisId": "C1_provenance_honesty",
+      "rootCause": "SPEC_DEFICIT",
+      "severity": "major",
+      "criticalVotes": 0,
+      "majorVotes": 1,
+      "agreeingProviders": [
+        "chatgpt"
+      ],
+      "eligibleCriticsCount": 3,
+      "requiredQuorum": 2,
+      "weightedScore": 1,
+      "factConflictDetected": false,
+      "titleKo": "월간의 자본환원율과 IM의 현행 임대수익률이 같은 지표처럼 읽힙니다",
+      "affectedPersonas": [
+        "BRK-UX-03",
+        "BRK-UX-07",
+        "BRK-UX-09"
+      ],
+      "anchoredSelectors": [
+        "nl-three-line-summary"
+      ],
+      "spanQuotes": [
+        "순영업소득(NOI) 기준 연 임대수익률(Cap Rate) 4.4% 내외 자산이 가격 방어력을 보입니다."
+      ],
+      "providerNotes": [
+        {
+          "provider": "chatgpt",
+          "severity": "major",
+          "titleKo": "월간의 자본환원율과 IM의 현행 임대수익률이 같은 지표처럼 읽힙니다",
+          "summaryKo": "수익형 A23은 운영비 차감 전 연 임대료를 보증금 차감 매입가와 비교합니다. 월간은 순영업소득 기준 지표를 같은 ‘임대수익률’로 부르면서 가격 방어력까지 단정합니다. 바로 아래 추천 매물에 표시된 금액은 매매가뿐이어서 독자가 본건 수익률을 확인할 근거도 없습니다.",
+          "suggestedFixKo": "IM에는 ‘연 임대료 ÷ (매매가 − 승계 보증금)’, 월간에는 ‘시장 자본환원율(연 순영업소득 ÷ 기준 자산가격)’로 풀이합니다. 시장 수치의 권역·기준월·출처와 보증금 운용수익 반영 여부를 밝힙니다. 추천 매물의 수익률과 가격 방어에 관한 평가는 각각을 뒷받침하는 자료가 있을 때 표시합니다.",
+          "weightApplied": 1
+        }
+      ]
+    },
+    {
+      "clusterId": "COUNCIL-NL-MONTHLY-DEALS-C1-SPEC-9A4ADB",
+      "surfaceKey": "nl:monthly:deals",
+      "surfaceKind": "newsletter",
+      "targetAxisId": "C1_provenance_honesty",
+      "rootCause": "SPEC_DEFICIT",
+      "severity": "major",
+      "criticalVotes": 0,
+      "majorVotes": 1,
+      "agreeingProviders": [
+        "claude"
+      ],
+      "eligibleCriticsCount": 3,
+      "requiredQuorum": 2,
+      "weightedScore": 1,
+      "factConflictDetected": false,
+      "titleKo": "뉴스레터 추천 매물(85억)이 팩 안 어떤 딜카드·IM과도 이어지지 않음",
+      "affectedPersonas": [
+        "BRK-UX-01",
+        "BRK-UX-03"
       ],
       "anchoredSelectors": [
         "deals",
         "nl-featured-deals"
       ],
       "spanQuotes": [
-        "이번 호 주목 매물 샘플동 역세권 수익형 근생빌딩"
+        "샘플동 역세권 코너 근생빌딩"
+      ],
+      "providerNotes": [
+        {
+          "provider": "claude",
+          "severity": "major",
+          "titleKo": "뉴스레터 추천 매물(85억)이 팩 안 어떤 딜카드·IM과도 이어지지 않음",
+          "summaryKo": "추천 매물 ‘매매가 85억 원’은 IM 다섯 덱(28·230·242·300·760억)과 /dc(450억) 어디에도 없고, 딜카드 목록은 비어 있습니다. 문구 형태는 딜카드 편집기 입력란의 예시(‘코너 근생 … 매매가 85억’, 인화지 확인)와 겹쳐, 예시 데이터가 발행본으로 흘렀을 가능성이 있습니다. 매물 연결 키가 없어 딜카드 → IM → 뉴스레터 → 소통함 사슬의 Rule 75 교차 검증이 원천적으로 불가능합니다.",
+          "suggestedFixKo": "추천 매물 블록에 dealcardId를 필수로 하고 면적·가격을 같은 해석기에서 읽게 합니다. 교차감사 팩에는 매물 하나를 모든 표면에 통과시키는 기준 매물 시나리오와 그 사실표를 넣습니다.",
+          "weightApplied": 1
+        }
+      ]
+    },
+    {
+      "clusterId": "COUNCIL-NL-MONTHLY-DEALS-C2-SPEC-3A4F20",
+      "surfaceKey": "nl:monthly:deals",
+      "surfaceKind": "newsletter",
+      "targetAxisId": "C2_artifact_shareability",
+      "rootCause": "SPEC_DEFICIT",
+      "severity": "major",
+      "criticalVotes": 0,
+      "majorVotes": 1,
+      "agreeingProviders": [
+        "gemini"
+      ],
+      "eligibleCriticsCount": 3,
+      "requiredQuorum": 2,
+      "weightedScore": 1,
+      "factConflictDetected": false,
+      "titleKo": "월간 뉴스레터 추천 매물(deals) 핵심 제원·전환 단추 누락 및 지표 출처·기준일 미표기",
+      "affectedPersonas": [
+        "BRK-UX-03",
+        "BRK-UX-07",
+        "BRK-UX-09"
+      ],
+      "anchoredSelectors": [
+        "deals"
+      ],
+      "spanQuotes": [
+        "샘플동 역세권 코너 근생빌딩 서울특별시 샘플구 샘플동"
       ],
       "providerNotes": [
         {
           "provider": "gemini",
-          "severity": "minor",
-          "titleKo": "월간 뉴스레터 주목 매물 카드 모바일 상하 여백 정돈",
-          "summaryKo": "단독 발견(소수 의견) 샘플 항목입니다.",
-          "suggestedFixKo": "모바일 매물 카드 하단 패딩을 4px 보강합니다.",
+          "severity": "major",
+          "titleKo": "월간 뉴스레터 추천 매물(deals) 핵심 제원·전환 단추 누락 및 지표 출처·기준일 미표기",
+          "summaryKo": "딜카드 메모('연면적 280평, 매매가 85억, 전층 만실')가 월간 뉴스레터 추천 매물(nl:monthly:deals)로 연결될 때 면적(㎡/평 병기)·수익률·임대 상태와 개별 딜카드('/dc/[seed]') 열람 단추가 생략된 채 매매가('85억 원')만 노출되어 수신자의 매물 비교와 상담 요청 전환 동선이 단절됩니다. 아울러 함께 배치된 월간 차트·브리핑의 공실률('2.8%') 및 Cap Rate('4.4%') 지표에 기관 출처와 기준일이 누락되어 있습니다.",
+          "suggestedFixKo": "뉴스레터 추천 매물 카드에 권역·용도·연면적(㎡/평 병기)·매매가/수익률 4대 핵심 제원과 개별 딜카드 바로가기 단추를 포함하고, 시황 수치 하단에 한국은행·한국부동산원 등 출처와 기준월을 명시합니다.",
+          "weightApplied": 1
+        }
+      ]
+    },
+    {
+      "clusterId": "COUNCIL-NL-MONTHLY-FOOTER-C3-SPEC-46BE5E",
+      "surfaceKey": "nl:monthly:footer",
+      "surfaceKind": "newsletter",
+      "targetAxisId": "C3_safe_domain_fit",
+      "rootCause": "SPEC_DEFICIT",
+      "severity": "major",
+      "criticalVotes": 0,
+      "majorVotes": 1,
+      "agreeingProviders": [
+        "claude"
+      ],
+      "eligibleCriticsCount": 3,
+      "requiredQuorum": 2,
+      "weightedScore": 1,
+      "factConflictDetected": false,
+      "titleKo": "광고성 뉴스레터 바닥글에 보낸이 이메일·전화번호·영문 수신거부 안내와 중개사무소 등록번호가 없음",
+      "affectedPersonas": [
+        "BRK-UX-03",
+        "BRK-UX-09"
+      ],
+      "anchoredSelectors": [
+        "footer",
+        "nl-legal-footer"
+      ],
+      "spanQuotes": [
+        "(광고) 가상 부동산중개법인 서울특별시 샘플구 예시로 (예시 주소) 수신거부"
+      ],
+      "providerNotes": [
+        {
+          "provider": "claude",
+          "severity": "major",
+          "titleKo": "광고성 뉴스레터 바닥글에 보낸이 이메일·전화번호·영문 수신거부 안내와 중개사무소 등록번호가 없음",
+          "summaryKo": "세 에디션 바닥글이 모두 명칭·주소·‘수신거부’만 싣습니다. 정보통신망법 시행령 별표 6은 전자우편 광고 본문에 보낸이 이메일·전화번호를 함께 쓰고 수신거부 안내를 한글·영문으로 두게 합니다. 또 추천 매물(매매가 85억 원)을 싣는 만큼 중개대상물 표시·광고 명시사항(등록번호·개업공인중개사 성명, 매물 면적 등)도 필요해 보입니다.",
+          "suggestedFixKo": "바닥글을 법정 필드 스키마(명칭·이메일·전화·주소·한/영 수신거부 링크)로 만들고, 매물이 들어간 에디션은 중개사무소 법정 표시 블록을 자동으로 붙입니다. 빠진 필드가 있으면 발송 단추를 잠급니다.",
+          "weightApplied": 1
+        }
+      ]
+    },
+    {
+      "clusterId": "COUNCIL-NL-SPECIAL-TOP-NEWS-C2-IMPL-BECD00",
+      "surfaceKey": "nl:special:top_news",
+      "surfaceKind": "newsletter",
+      "targetAxisId": "C2_artifact_shareability",
+      "rootCause": "IMPL_DEFECT",
+      "severity": "major",
+      "criticalVotes": 0,
+      "majorVotes": 1,
+      "agreeingProviders": [
+        "chatgpt"
+      ],
+      "eligibleCriticsCount": 3,
+      "requiredQuorum": 2,
+      "weightedScore": 1,
+      "factConflictDetected": false,
+      "titleKo": "세무 호외의 주요 뉴스가 일간·월간과 제목부터 순서까지 같습니다",
+      "affectedPersonas": [
+        "BRK-UX-07",
+        "BRK-UX-09"
+      ],
+      "anchoredSelectors": [
+        "nl-daily-digest"
+      ],
+      "spanQuotes": [
+        "핵심 상권 역세권 근생 빌딩 실수요 거래 회복세 (한국경제)"
+      ],
+      "providerNotes": [
+        {
+          "provider": "chatgpt",
+          "severity": "major",
+          "titleKo": "세무 호외의 주요 뉴스가 일간·월간과 제목부터 순서까지 같습니다",
+          "summaryKo": "세 판본에서 기사 다섯 건의 제목·매체·순서가 모두 일치합니다. 승계·보유 세무를 내건 호외에서도 거래 회복 기사가 첫머리에 오고, 독자가 기대할 증여·상속 기사는 네 번째에 나옵니다.",
+          "suggestedFixKo": "호외에서는 증여·상속 감정평가 기사를 앞에 놓고 세무 체크리스트와 연결합니다. 주제에 맞는 기사가 한 건이면 한 건만 싣고, 월간에서 일간 기사를 다시 다룰 때는 한 달 사이 달라진 점을 덧붙입니다.",
           "weightApplied": 1
         }
       ]
     }
   ],
   "totals": {
-    "submittedFindings": 7,
-    "groundedFindings": 6,
+    "submittedFindings": 48,
+    "groundedFindings": 47,
     "rejectedUnanchored": 1,
     "rejectedNumeric": 0,
     "disqualifiedProviders": [],
     "overHarshProviders": [],
-    "consensusCount": 2,
-    "minorityCount": 1
+    "consensusCount": 10,
+    "minorityCount": 25
   }
 }

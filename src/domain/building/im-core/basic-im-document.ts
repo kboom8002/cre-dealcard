@@ -112,12 +112,26 @@ export function buildBasicImDocument(
   const hasRentIncome = facts.rent.monthlyRentTotalManwon > 0 && facts.valuation.grossYieldPct > 0;
   const landPricePerPyeongManwon = Math.round(facts.transaction.pricePerPyeongLandWon / 10000);
   const gfaPricePerPyeongManwon = Math.round(facts.transaction.pricePerPyeongGfaWon / 10000);
+  const hasVerifiedLandArea = facts.land.landAreaSqm > 0;
+  const hasVerifiedGfa = facts.building.totalGrossAreaSqm > 0;
+  const hasVerifiedDensity =
+    facts.building.buildingCoverageRatioPct > 0 || facts.building.floorAreaRatioPct > 0;
+  const formattedGfaLabel = hasVerifiedGfa
+    ? `${facts.building.totalGrossAreaSqm.toLocaleString('ko-KR')}㎡ (${facts.building.totalGrossAreaPyeong.toLocaleString('ko-KR')}평)`
+    : '확인 중';
+  const formattedLandLabel = hasVerifiedLandArea
+    ? `${facts.land.landAreaSqm.toLocaleString('ko-KR')}㎡ (${facts.land.landAreaPyeong.toLocaleString('ko-KR')}평)`
+    : '확인 중';
+  const formattedDensityLabel = hasVerifiedDensity
+    ? `${facts.building.buildingCoverageRatioPct > 0 ? `${facts.building.buildingCoverageRatioPct}%` : '-'} / ${facts.building.floorAreaRatioPct > 0 ? `${facts.building.floorAreaRatioPct}%` : '-'}`
+    : '확인 중';
   const hasVerifiedZoning =
     Boolean(facts.land.zoning) &&
     facts.land.zoning !== '공적장부 확인 필요' &&
     facts.land.zoning !== '-';
   const hasVerifiedFloors =
     facts.building.floorsAbove > 0 || facts.building.floorsBelow > 0;
+  const postureStr = String(facts.posture || '').toLowerCase();
   const summarySection: BasicImSection = {
     id: '02_summary',
     order: 2,
@@ -136,33 +150,57 @@ export function buildBasicImDocument(
       occupancyRatePct: facts.rent.occupancyRatePct,
       metrics: hasRentIncome
         ? [
-            { label: '매매 희망가', value: `${facts.transaction.askingPriceManwon.toLocaleString()}만원`, unit: '원', raw: facts.transaction.askingPriceKrw },
+            { label: '매매 희망가', value: `${facts.transaction.askingPriceManwon.toLocaleString('ko-KR')}만원`, unit: '원', raw: facts.transaction.askingPriceKrw },
             { label: '예상 총수익률', value: `${facts.valuation.grossYieldPct.toFixed(2)}%`, unit: '%', raw: facts.valuation.grossYieldPct },
             { label: '자본환원율 (Cap Rate)', value: `${facts.valuation.capRatePct.toFixed(2)}%`, unit: '%', raw: facts.valuation.capRatePct },
-            { label: '연면적', value: `${facts.building.totalGrossAreaSqm.toLocaleString()}㎡ (${facts.building.totalGrossAreaPyeong}평)`, unit: '평', raw: facts.building.totalGrossAreaPyeong },
-            { label: '대지면적', value: `${facts.land.landAreaSqm.toLocaleString()}㎡ (${facts.land.landAreaPyeong}평)`, unit: '평', raw: facts.land.landAreaPyeong },
-            { label: '월 임대수익', value: `${facts.rent.monthlyRentTotalManwon.toLocaleString()}만원`, unit: '만원', raw: facts.rent.monthlyRentTotalKrw },
+            { label: '연면적', value: formattedGfaLabel, unit: '평', raw: facts.building.totalGrossAreaPyeong },
+            { label: '대지면적', value: formattedLandLabel, unit: '평', raw: facts.land.landAreaPyeong },
+            { label: '월 임대수익', value: `${facts.rent.monthlyRentTotalManwon.toLocaleString('ko-KR')}만원`, unit: '만원', raw: facts.rent.monthlyRentTotalKrw },
           ]
         : [
-            { label: '매매 희망가', value: `${facts.transaction.askingPriceManwon.toLocaleString()}만원`, unit: '원', raw: facts.transaction.askingPriceKrw },
-            { label: '토지 평당가', value: `${landPricePerPyeongManwon.toLocaleString()}만원/평`, unit: '만원/평', raw: facts.transaction.pricePerPyeongLandWon },
-            { label: '연면적 평당가', value: `${gfaPricePerPyeongManwon.toLocaleString()}만원/평`, unit: '만원/평', raw: facts.transaction.pricePerPyeongGfaWon },
+            { label: '매매 희망가', value: `${facts.transaction.askingPriceManwon.toLocaleString('ko-KR')}만원`, unit: '원', raw: facts.transaction.askingPriceKrw },
+            {
+              label: '토지 평당가',
+              value:
+                hasVerifiedLandArea && landPricePerPyeongManwon > 0
+                  ? `${landPricePerPyeongManwon.toLocaleString('ko-KR')}만원/평`
+                  : '확인 중',
+              unit: '만원/평',
+              raw: facts.transaction.pricePerPyeongLandWon,
+            },
+            {
+              label: '연면적 평당가',
+              value:
+                hasVerifiedGfa && gfaPricePerPyeongManwon > 0
+                  ? `${gfaPricePerPyeongManwon.toLocaleString('ko-KR')}만원/평`
+                  : '확인 중',
+              unit: '만원/평',
+              raw: facts.transaction.pricePerPyeongGfaWon,
+            },
             { label: '현행 임대수익률', value: '-', unit: '%', raw: 0 },
-            { label: '연면적', value: `${facts.building.totalGrossAreaSqm.toLocaleString()}㎡ (${facts.building.totalGrossAreaPyeong}평)`, unit: '평', raw: facts.building.totalGrossAreaPyeong },
-            { label: '대지면적', value: `${facts.land.landAreaSqm.toLocaleString()}㎡ (${facts.land.landAreaPyeong}평)`, unit: '평', raw: facts.land.landAreaPyeong },
-            { label: '건폐율 / 용적률', value: `${facts.building.buildingCoverageRatioPct}% / ${facts.building.floorAreaRatioPct}%`, unit: '%', raw: facts.building.floorAreaRatioPct },
+            { label: '연면적', value: formattedGfaLabel, unit: '평', raw: facts.building.totalGrossAreaPyeong },
+            { label: '대지면적', value: formattedLandLabel, unit: '평', raw: facts.land.landAreaPyeong },
+            { label: '건폐율 / 용적률', value: formattedDensityLabel, unit: '%', raw: facts.building.floorAreaRatioPct },
           ],
       investmentPoints: facts.points && facts.points.length > 0
         ? facts.points
         : [
-            hasVerifiedZoning
-              ? `${facts.land.zoning} 대지 ${facts.land.landAreaSqm.toLocaleString()}㎡(${facts.land.landAreaPyeong}평) 기반 토지 하방 가치 확보`
-              : `대지 ${facts.land.landAreaSqm.toLocaleString()}㎡(${facts.land.landAreaPyeong}평) 기반 물리적 토지 가치 확보`,
+            hasVerifiedLandArea
+              ? hasVerifiedZoning
+                ? `${facts.land.zoning} 대지 ${facts.land.landAreaSqm.toLocaleString('ko-KR')}㎡(${facts.land.landAreaPyeong.toLocaleString('ko-KR')}평) 기반 토지 하방 가치 확보`
+                : `대지 ${facts.land.landAreaSqm.toLocaleString('ko-KR')}㎡(${facts.land.landAreaPyeong.toLocaleString('ko-KR')}평) 기반 물리적 토지 가치 확보`
+              : hasVerifiedGfa
+              ? `연면적 ${facts.building.totalGrossAreaSqm.toLocaleString('ko-KR')}㎡(${facts.building.totalGrossAreaPyeong.toLocaleString('ko-KR')}평) 규모 상업·업무 자산 (대지 제원 공적장부 대조 예정)`
+              : `${facts.address} 핵심 상권 내 입지 가치 및 실물 자산 기반 확보`,
             hasRentIncome
-              ? `현행 연 임대수익 ${(facts.rent.annualRentKrw / 10000).toLocaleString()}만원(임대율 ${facts.rent.occupancyRatePct.toFixed(0)}%) 기반 현금흐름 시현`
+              ? `현행 연 임대수익 ${(facts.rent.annualRentKrw / 10000).toLocaleString('ko-KR')}만원(임대율 ${facts.rent.occupancyRatePct.toFixed(0)}%) 기반 현금흐름 시현`
+              : postureStr.includes('operating')
+              ? '숙박·운영 특화 공간 구성 및 위탁·직영 운영 수익 구조 개선 여력'
+              : postureStr.includes('income')
+              ? '층별 임차 업종 다변화 및 임대차 재구성을 통한 현금흐름 안정화 여력'
               : hasVerifiedFloors
               ? `지상 ${facts.building.floorsAbove}층·지하 ${facts.building.floorsBelow}층 규모로 사옥 실사용 및 층별 업종 재편 용이`
-              : '단독 건물 구조로 사옥 실사용 및 층별 임차 구성 개편 용이',
+              : '단독 건물 구조로 층별 공간 활용 및 임차 구성 개편 용이',
             facts.building.floorAreaRatioPct > 0
               ? `현황 용적률 ${facts.building.floorAreaRatioPct}% 및 임대차 만기 도래 시점 활용한 단계적 임대조건 현실화 여력`
               : '임대차 재구성 및 내외관 정비를 통한 단계적 수익 개선 여력',

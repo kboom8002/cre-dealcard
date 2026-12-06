@@ -143,7 +143,10 @@ export function NewsletterPreviewCard({
 
         {brokerName && (
           <p className="text-sm font-bold text-slate-600">
-            발행인: {brokerName}
+            발행인:{" "}
+            {brokerName.trim() === "중개사"
+              ? "담당 공인중개사"
+              : brokerName.trim()}
           </p>
         )}
       </header>

@@ -827,7 +827,7 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
           : monthlyRentMan > 0
             ? `현행 월 ${monthlyRentMan.toLocaleString('ko-KR')}만원 현금흐름 + 전환 업사이드`
             : '공실·자가사용분 신규 우량 임차 재구성 가능';
-      const upsideSub = stabCaption || '공실·전환 호실 임대 정상화 반영 시 현금흐름 확대 기대';
+      const upsideSub = '공실·자가사용 호실 임대 정상화 반영 시 연간 현금흐름 확대 기대';
       slide.addText(upsideHeadline, {
         x: mx + 0.20, y: bandY + 0.34, w: leftBoxW - 0.24, h: 0.28,
         fontFace: KR, fontSize: 12.5, bold: true, color: C.ink, valign: 'middle', shrinkText: true, margin: 0,

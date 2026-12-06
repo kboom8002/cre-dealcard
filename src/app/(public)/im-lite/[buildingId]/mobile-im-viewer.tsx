@@ -1936,11 +1936,25 @@ export function MobileIMViewer({
                     {(coverSec?.data?.grossYieldPct ?? basicDoc.facts.valuation.grossYieldPct).toFixed(2)}%
                   </strong>
                 </>
-              ) : (
+              ) : pricePerPyeongLandWon > 0 ? (
                 <>
                   <span className="text-[15px] font-semibold text-[#64748B] block">토지 평당가</span>
                   <strong className="text-xl font-extrabold text-[#065F46] tabular-nums">
-                    {Math.round(pricePerPyeongLandWon / 10000).toLocaleString()}만원/평
+                    {Math.round(pricePerPyeongLandWon / 10000).toLocaleString("ko-KR")}만원/평
+                  </strong>
+                </>
+              ) : pricePerPyeongGfaWon > 0 ? (
+                <>
+                  <span className="text-[15px] font-semibold text-[#64748B] block">연면적 평당가</span>
+                  <strong className="text-xl font-extrabold text-[#065F46] tabular-nums">
+                    {Math.round(pricePerPyeongGfaWon / 10000).toLocaleString("ko-KR")}만원/평
+                  </strong>
+                </>
+              ) : (
+                <>
+                  <span className="text-[15px] font-semibold text-[#64748B] block">단가 기준</span>
+                  <strong className="text-lg font-extrabold text-[#475569] tabular-nums">
+                    공적장부 확인 중
                   </strong>
                 </>
               )}
@@ -2237,6 +2251,13 @@ export function MobileIMViewer({
                   lng={Number(initialDoc.coordinates.lng)}
                   name={basicDoc.metadata.title || canonicalDisplayAddress || "본건"}
                   addressQuery={verifiedMapAddressQuery}
+                  isBlind={
+                    !isBrokerPreview &&
+                    (/\*\*\*|비공개|블라인드|일대/.test(
+                      String(initialDoc?.blindName || canonicalDisplayAddress || "")
+                    ) ||
+                      !hasVerifiedPublicLedger)
+                  }
                 />
               </div>
             )}
@@ -2263,7 +2284,9 @@ export function MobileIMViewer({
                 {multiParcels.length >= 2 ? `대지면적 (${multiParcels.length}필지 합계)` : "대지면적"}
               </span>
               <strong className="text-base text-[#0F172A] tabular-nums">
-                {Number(landAreaSqm).toLocaleString()}㎡ ({Number(landAreaPyeong).toLocaleString()}평)
+                {Number(landAreaSqm) > 0
+                  ? `${Number(landAreaSqm).toLocaleString("ko-KR")}㎡ (${Number(landAreaPyeong).toLocaleString("ko-KR")}평)`
+                  : "공적장부 확인 예정"}
               </strong>
             </div>
             <div className="p-3 bg-[#FAF9F5] rounded-md border border-[#E2E8F0]">
@@ -2715,13 +2738,17 @@ export function MobileIMViewer({
               <div className="p-3 bg-[#FAF9F5] rounded-md border border-[#E2E8F0]">
                 <span className="text-sm font-semibold text-[#64748B] block">토지 평당 단가</span>
                 <strong className="text-base text-[#0F172A] tabular-nums">
-                  {Math.round(pricePerPyeongLandWon / 10000).toLocaleString()}만 원/평
+                  {pricePerPyeongLandWon > 0
+                    ? `${Math.round(pricePerPyeongLandWon / 10000).toLocaleString("ko-KR")}만 원/평`
+                    : "확인 중"}
                 </strong>
               </div>
               <div className="p-3 bg-[#FAF9F5] rounded-md border border-[#E2E8F0]">
                 <span className="text-sm font-semibold text-[#64748B] block">연면적 평당 단가</span>
                 <strong className="text-base text-[#0F172A] tabular-nums">
-                  {Math.round(pricePerPyeongGfaWon / 10000).toLocaleString()}만 원/평
+                  {pricePerPyeongGfaWon > 0
+                    ? `${Math.round(pricePerPyeongGfaWon / 10000).toLocaleString("ko-KR")}만 원/평`
+                    : "확인 중"}
                 </strong>
               </div>
             </div>
@@ -3117,12 +3144,12 @@ export function MobileIMViewer({
                   ✕
                 </button>
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-col min-[400px]:flex-row items-stretch min-[400px]:items-center gap-1.5">
                 <button
                   type="button"
                   data-testid="open-external-browser-btn"
                   onClick={() => void handleOpenExternalBrowser()}
-                  className="min-h-[44px] min-w-0 flex-1 px-2.5 py-1.5 rounded-lg bg-[#0F172A] text-white font-bold leading-tight hover:bg-[#1E293B] transition-colors cursor-pointer"
+                  className="min-h-[44px] min-w-0 flex-1 px-3 py-1.5 rounded-lg bg-[#0F172A] text-white font-bold leading-tight hover:bg-[#1E293B] transition-colors cursor-pointer"
                 >
                   외부 브라우저(Safari/Chrome)로 열기
                 </button>

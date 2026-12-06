@@ -826,6 +826,86 @@ function buildMacroTransitSvgCore(options?: MacroTransitOptions): {
     return { svg, district, futureLines, coreDistrictArrows, stations };
   }
 
+  if (district === 'generic') {
+    const cx = 410;
+    const cy = 295;
+    const regionHeader = escapeXml(
+      (options?.address || '대상 권역')
+        .replace(/\([^)]*\)/g, '')
+        .trim()
+        .slice(0, 28) || '대상 권역',
+    );
+    const futureLines = ['광역 철도·환승 연계망', '간선도로 접근축'];
+    const coreDistrictArrows = ['주요 업무권역 연계', '인접 거점 상권 연계'];
+    const stations = ['인접 역세권 거점', '광역 버스·환승 정류장'];
+
+    const svg = `
+  <svg width="${width}" height="${height}" viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#F59E0B"/>
+      </marker>
+    </defs>
+    <rect width="100%" height="100%" fill="#1E222D"/>
+
+    <rect x="95" y="95" width="620" height="390" rx="28" fill="#242A38" stroke="#384252" stroke-width="1.5"/>
+    <text x="125" y="128" font-family="'맑은 고딕', 'Malgun Gothic', 'Noto Sans KR', sans-serif" font-size="11.5" font-weight="bold" fill="#94A3B8">REGIONAL TRANSIT &amp; WALKING ACCESSIBILITY · ${regionHeader}</text>
+
+    <line x1="115" y1="295" x2="695" y2="295" stroke="#334155" stroke-width="12" stroke-linecap="round" opacity="0.7"/>
+    <text x="640" y="280" font-family="'맑은 고딕', 'Malgun Gothic', 'Noto Sans KR', sans-serif" font-size="10" font-weight="bold" fill="#94A3B8">주요 간선도로</text>
+
+    <line x1="410" y1="115" x2="410" y2="465" stroke="#334155" stroke-width="10" stroke-linecap="round" opacity="0.55"/>
+    <text x="424" y="152" font-family="'맑은 고딕', 'Malgun Gothic', 'Noto Sans KR', sans-serif" font-size="9.5" fill="#94A3B8">교차 진입축</text>
+
+    <circle cx="${cx}" cy="${cy}" r="95" fill="none" stroke="#E8DEC8" stroke-width="1.2" stroke-dasharray="4,4" opacity="0.65"/>
+    <text x="${cx}" y="${cy - 103}" font-family="'맑은 고딕', 'Malgun Gothic', 'Noto Sans KR', sans-serif" font-size="10" fill="#E8DEC8" text-anchor="middle">0.5km (도보 5분권)</text>
+
+    <circle cx="${cx}" cy="${cy}" r="185" fill="none" stroke="#E8DEC8" stroke-width="1.0" stroke-dasharray="6,6" opacity="0.42"/>
+    <text x="${cx}" y="${cy - 193}" font-family="'맑은 고딕', 'Malgun Gothic', 'Noto Sans KR', sans-serif" font-size="10" fill="#E8DEC8" text-anchor="middle">1.0km (도보 10분권)</text>
+
+    <path d="M 110,365 L 325,320 L 535,235 L 695,185" stroke="#3B82F6" stroke-width="6" fill="none" stroke-linecap="round"/>
+    <text x="145" y="352" font-family="'맑은 고딕', 'Malgun Gothic', 'Noto Sans KR', sans-serif" font-size="10.5" font-weight="bold" fill="#93C5FD">도시철도 운행축</text>
+
+    <path d="M 140,185 L 325,320 L 560,425" stroke="#10B981" stroke-width="4" stroke-dasharray="6,4" fill="none"/>
+    <text x="535" y="446" font-family="'맑은 고딕', 'Malgun Gothic', 'Noto Sans KR', sans-serif" font-size="10" font-weight="bold" fill="#34D399">광역 환승·연계축</text>
+
+    <circle cx="325" cy="320" r="9" fill="#FFFFFF" stroke="#3B82F6" stroke-width="3"/>
+    <text x="305" y="346" font-family="'맑은 고딕', 'Malgun Gothic', 'Noto Sans KR', sans-serif" font-size="11" font-weight="bold" fill="#FFFFFF" text-anchor="end">인접 역세권 거점</text>
+
+    <circle cx="535" cy="235" r="7" fill="#3B82F6" stroke="#FFFFFF" stroke-width="2"/>
+    <text x="548" y="222" font-family="'맑은 고딕', 'Malgun Gothic', 'Noto Sans KR', sans-serif" font-size="10" fill="#CBD5E1">연계 환승 정류장</text>
+
+    <g transform="translate(${cx}, ${cy})">
+      <circle cx="0" cy="0" r="22" fill="#E8DEC8" opacity="0.25"/>
+      <circle cx="0" cy="0" r="14" fill="#E8DEC8" opacity="0.4"/>
+      <polygon points="0,-18 12,0 0,6 -12,0" fill="#E8DEC8"/>
+      <circle cx="0" cy="-6" r="4" fill="#1E222D"/>
+      <rect x="${-badgeW / 2}" y="14" width="${badgeW}" height="26" rx="5" fill="#E8DEC8" stroke="#FFFFFF" stroke-width="1"/>
+      <text x="0" y="31" font-family="'맑은 고딕', 'Malgun Gothic', 'Noto Sans KR', sans-serif" font-size="11" font-weight="bold" fill="#1E222D" text-anchor="middle">[ ASSET ] ${escapedPropName}</text>
+    </g>
+
+    <g transform="translate(650, 120)">
+      <line x1="0" y1="20" x2="45" y2="0" stroke="#F59E0B" stroke-width="3" marker-end="url(#arrow)"/>
+      <text x="18" y="-6" font-family="'맑은 고딕', 'Malgun Gothic', 'Noto Sans KR', sans-serif" font-size="10.5" font-weight="bold" fill="#FBBF24" text-anchor="middle">➔ 주요 업무권역</text>
+    </g>
+    <g transform="translate(650, 445)">
+      <line x1="0" y1="0" x2="45" y2="18" stroke="#F59E0B" stroke-width="3"/>
+      <text x="18" y="34" font-family="'맑은 고딕', 'Malgun Gothic', 'Noto Sans KR', sans-serif" font-size="10.5" font-weight="bold" fill="#FBBF24" text-anchor="middle">➔ 광역 IC·상권</text>
+    </g>
+
+    <rect x="50" y="485" width="235" height="86" rx="6" fill="#1A1F2C" stroke="#334155" stroke-width="1"/>
+    <text x="65" y="505" font-family="'맑은 고딕', 'Malgun Gothic', 'Noto Sans KR', sans-serif" font-size="10.5" font-weight="bold" fill="#E2E8F0">역세권 접근성 범례</text>
+    <line x1="65" y1="522" x2="95" y2="522" stroke="#3B82F6" stroke-width="4"/>
+    <text x="105" y="526" font-family="'맑은 고딕', 'Malgun Gothic', 'Noto Sans KR', sans-serif" font-size="9.5" fill="#94A3B8">인접 도시철도 운행 노선</text>
+    <line x1="65" y1="542" x2="95" y2="542" stroke="#10B981" stroke-width="3" stroke-dasharray="4,2"/>
+    <text x="105" y="546" font-family="'맑은 고딕', 'Malgun Gothic', 'Noto Sans KR', sans-serif" font-size="9.5" fill="#94A3B8">광역버스·연계 교통축</text>
+    <line x1="65" y1="560" x2="95" y2="560" stroke="#E8DEC8" stroke-width="1.5" stroke-dasharray="4,3"/>
+    <text x="105" y="564" font-family="'맑은 고딕', 'Malgun Gothic', 'Noto Sans KR', sans-serif" font-size="9.5" fill="#94A3B8">도보 5분·10분 반경 (우측 실측표 참조)</text>
+  </svg>`;
+
+    return { svg, district: 'generic', futureLines, coreDistrictArrows, stations };
+  }
+
   // YBD (기본값 및 여의도권역)
   const cx = 430;
   const cy = 330;

@@ -42,6 +42,9 @@ export interface MobileIMBroker {
   displayName: string;
   company: string;
   phone: string;
+  representativeName?: string;
+  officeRegNumber?: string;
+  officeAddress?: string;
   tagline: string;
   photoUrl: string;
   slug: string;
@@ -171,12 +174,15 @@ const HONG_GILDONG_DEMO: MobileIMDocument = {
   completenessScore: 92,
   coordinates: { lat: 37.5074, lng: 127.0592 },
   photos: [
-    { url: 'https://map.kakao.com/link/map/GBD오피스,37.5074,127.0592', type: 'map' as const, label: '위치 지도' },
+    { url: 'https://map.kakao.com/link/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C%20%EA%B0%95%EB%82%A8%EA%B5%AC%20%ED%85%8C%ED%97%A4%EB%9E%80%EB%A1%9C%20%EC%9D%BC%EB%8C%80', type: 'map' as const, label: '위치 지도' },
   ],
   broker: {
     userId: "e1a12345-1234-1234-1234-123456789abc",
     displayName: "홍길동",
+    representativeName: "홍길동",
     company: "한국상업부동산중개",
+    officeRegNumber: "11680-2024-00101",
+    officeAddress: "서울특별시 강남구 테헤란로 일대",
     phone: "010-1234-5678",
     tagline: "성공적인 빌딩 매매를 위한 최적의 파트너",
     photoUrl:
@@ -390,7 +396,7 @@ const KIM_CHULSOO_DEMO: MobileIMDocument = {
   // Photo/map data
   coordinates: { lat: 37.5256, lng: 126.9256 },
   photos: [
-    { url: 'https://map.kakao.com/link/map/여의도프라임,37.5256,126.9256', type: 'map' as const, label: '위치 지도' },
+    { url: 'https://map.kakao.com/link/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C%20%EC%98%81%EB%93%B1%ED%8F%AC%EA%B5%AC%20%EC%97%AC%EC%9D%98%EB%8F%84%EB%8F%99%20%EC%9D%BC%EB%8C%80', type: 'map' as const, label: '위치 지도' },
   ],
   blindName: "영등포구 YBD *** 프라임 오피스 전층",
   fullName: "여의도 국제금융로 프라임 오피스 전층 임대",
@@ -573,7 +579,7 @@ const LEE_YOUNGHEE_DEMO: MobileIMDocument = {
   // Photo/map data
   coordinates: { lat: 37.5704, lng: 126.9921 },
   photos: [
-    { url: 'https://map.kakao.com/link/map/종로지식산업센터,37.5704,126.9921', type: 'map' as const, label: '위치 지도' },
+    { url: 'https://map.kakao.com/link/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C%20%EC%A2%85%EB%A1%9C%EA%B5%AC%20%EC%9A%B0%EC%A0%95%EA%B5%AD%EB%A1%9C%20%EC%9D%BC%EB%8C%80', type: 'map' as const, label: '위치 지도' },
   ],
   blindName: "중구 CBD *** 지식산업센터 통매각",
   fullName: "종로 우정국로 밸류업용 지식산업센터 통매각",
@@ -803,7 +809,7 @@ const PIPELINE_DEMO_GBD_OFFICE: MobileIMDocument = {
   // Photo/map data + public data sources
   coordinates: { lat: 37.5074, lng: 127.0592 },
   photos: [
-    { url: 'https://map.kakao.com/link/map/GBD오피스,37.5074,127.0592', type: 'map' as const, label: '위치 지도' },
+    { url: 'https://map.kakao.com/link/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C%20%EA%B0%95%EB%82%A8%EA%B5%AC%20%ED%85%8C%ED%97%A4%EB%9E%80%EB%A1%9C%20%EC%9D%BC%EB%8C%80', type: 'map' as const, label: '위치 지도' },
   ],
   publicDataSources: ['건축물대장', '공시지가', '토지이용계획(LURIS)', '카카오 POI'],
   blindName: "강남구 GBD *** A급 오피스 — 파이프라인 생성본",
@@ -816,7 +822,10 @@ const PIPELINE_DEMO_GBD_OFFICE: MobileIMDocument = {
   broker: {
     userId: "e1a12345-1234-1234-1234-123456789abc",
     displayName: "홍길동",
+    representativeName: "홍길동",
     company: "한국상업부동산중개",
+    officeRegNumber: "11680-2024-00101",
+    officeAddress: "서울특별시 강남구 테헤란로 일대",
     phone: "010-1234-5678",
     tagline: "성공적인 빌딩 매매를 위한 최적의 파트너",
     photoUrl:

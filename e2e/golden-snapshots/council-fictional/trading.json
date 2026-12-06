@@ -3,10 +3,10 @@
   "name": "trading",
   "fixtureDir": "council-fictional/trading",
   "capturedAt": "2026-12-06T00:00:00.000Z",
-  "docId": "f1111111-일대-8111-111111111101",
-  "buildingId": "f1111111-일대-8111-111111111101",
+  "docId": "f4444444-일대-8444-111111111101",
+  "buildingId": "f4444444-일대-8444-111111111101",
   "doc": {
-    "id": "f1111111-일대-8111-111111111101",
+    "id": "f4444444-일대-8444-111111111101",
     "title": "샘플권역 매매형 상업빌딩 (샘플프라자)",
     "document_type": "mobile_im",
     "created_at": "2026-10-06T16:01:06.280289+00:00",
@@ -14,7 +14,7 @@
       "tier": "basic",
       "claims": [
         {
-          "id": "f1111111-일대-8111-111111111101",
+          "id": "f4444444-일대-8444-111111111101",
           "asOf": "2026-10-06",
           "unit": "원",
           "value": 76000000000,
@@ -31,7 +31,7 @@
           "expertRequired": false
         },
         {
-          "id": "f1111111-일대-8111-111111111101",
+          "id": "f4444444-일대-8444-111111111101",
           "asOf": "2026-10-06",
           "unit": "㎡",
           "value": 3341.78499865,
@@ -65,7 +65,7 @@
           "expertRequired": false
         },
         {
-          "id": "f1111111-일대-8111-111111111101",
+          "id": "f4444444-일대-8444-111111111101",
           "asOf": "2026-10-06",
           "unit": "원/㎡",
           "value": 22742337,
@@ -82,9 +82,9 @@
           "calculation": {
             "id": "9ac9700c-4c61-4f6e-9382-404ceada1cc1",
             "inputs": {
-              "asking_price": "f1111111-일대-8111-111111111101",
+              "asking_price": "f4444444-일대-8444-111111111101",
               "land_area_sqm": "6c5b0ca9-19f2-48d1-93a5-4754d6cfa51e",
-              "total_area_sqm": "f1111111-일대-8111-111111111101"
+              "total_area_sqm": "f4444444-일대-8444-111111111101"
             },
             "result": 22742337,
             "formula": "asking_price / total_area",
@@ -94,7 +94,7 @@
           "expertRequired": false
         },
         {
-          "id": "f1111111-일대-8111-111111111101",
+          "id": "f4444444-일대-8444-111111111101",
           "asOf": "2026-10-06",
           "unit": "원/평",
           "value": 75181277,
@@ -109,11 +109,11 @@
           ],
           "provenance": "derived",
           "calculation": {
-            "id": "f1111111-일대-8111-111111111101",
+            "id": "f4444444-일대-8444-111111111101",
             "inputs": {
-              "asking_price": "f1111111-일대-8111-111111111101",
+              "asking_price": "f4444444-일대-8444-111111111101",
               "land_area_sqm": "6c5b0ca9-19f2-48d1-93a5-4754d6cfa51e",
-              "total_area_sqm": "f1111111-일대-8111-111111111101"
+              "total_area_sqm": "f4444444-일대-8444-111111111101"
             },
             "result": 75181277,
             "formula": "price_per_sqm * 3.30578",
@@ -895,7 +895,7 @@
           "passengerElevatorCount": 1
         },
         "locationMapImage": null,
-        "cadastralMapImage": "$asset-data:trading/photo-01.png",
+        "cadastralMapImage": "$asset-data:trading/cadastral.png",
         "commercialDistrict": null,
         "comparableTransactions": [
           {
@@ -1028,7 +1028,8 @@
             "pricePerSqm": 4430736,
             "pricePerPyeong": 14647061
           }
-        ]
+        ],
+        "hasCadastralMap": true
       },
       "financials": {
         "wacc": null,
@@ -1191,7 +1192,7 @@
     }
   },
   "building": {
-    "id": "f1111111-일대-8111-111111111101",
+    "id": "f4444444-일대-8444-111111111101",
     "created_by_role": "broker",
     "input_type": "broker_memo",
     "raw_input": "샘플동  샘플프라자 TRADING 매각\n매각가 760억 (토지평당 약 2.36억)\n소재지: 서울 강남구 샘플동 \n샘플역 도보 5분, 예시로·샘플명칭 사거리 인근\n대지면적: 1,061.9㎡ (321.2평), 연면적 3,341.8㎡ (1,010.9평)\n제3종일반주거지역, 지하 2층 ~ 지상 6층, 준공 1998년, 주차 26대\n인근 실거래가: 평당 2.8억~3.2억 형성 (시세 대비 저평가 갭 투자)",

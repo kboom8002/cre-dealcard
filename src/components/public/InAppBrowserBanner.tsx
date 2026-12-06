@@ -79,12 +79,12 @@ export function InAppBrowserBanner({
           ✕
         </button>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-col min-[400px]:flex-row items-stretch min-[400px]:items-center gap-2">
         <button
           type="button"
           data-testid="open-external-browser-btn"
           onClick={() => void handleOpenExternal()}
-          className="min-h-[44px] min-w-0 flex-1 rounded-xl bg-[#0F172A] px-2.5 py-2 text-sm font-extrabold leading-tight text-white hover:bg-[#1E293B] transition-colors cursor-pointer"
+          className="min-h-[44px] min-w-0 flex-1 rounded-xl bg-[#0F172A] px-3 py-2 text-sm font-extrabold leading-tight text-white hover:bg-[#1E293B] transition-colors cursor-pointer"
         >
           외부 브라우저(Safari/Chrome)로 열기
         </button>

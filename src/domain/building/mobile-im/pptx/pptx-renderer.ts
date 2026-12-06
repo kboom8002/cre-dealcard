@@ -1917,8 +1917,12 @@ export class MobileImPptxRenderer {
       // ── 3. 아키타입별 슬라이드 생성 (Cover=무번호, 본문=01..N) ──
       const slides: any[] = [];
       let bodyPageNum = 0;
+      const wmPhone =
+        input.watermark?.phoneLast4 && input.watermark.phoneLast4 !== '0000'
+          ? input.watermark.phoneLast4
+          : '';
       const watermarkText = input.watermark
-        ? `${input.watermark.requesterName} · ${input.watermark.phoneLast4} · ${input.watermark.timestamp}`
+        ? [input.watermark.requesterName, wmPhone, input.watermark.timestamp].filter(Boolean).join(' · ')
         : undefined;
 
       // V5 감사 §5.1 시정: 게이트 차단 시 경고 워터마크

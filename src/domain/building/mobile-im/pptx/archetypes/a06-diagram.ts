@@ -321,7 +321,7 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
           const { generateMacroTransitSvg } = await import('@/services/macro-transit-engine');
           labelsToDraw = generateMacroTransitSvg({
             address: input.data?.address || input.data?.resolved_address || areaOrAddress,
-            propertyName: input.data?.propertyName || input.data?.title || input.data?.left?.sub || '대상 자산',
+            propertyName: input.data?.propertyName || input.data?.buildingName || '본건 자산',
             district: input.data?.district,
             subDistrict: input.data?.subDistrict,
           }).labels;
@@ -381,7 +381,7 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
         const { generateMacroTransitDiagram } = await import('@/services/macro-transit-engine');
         const transitResult = await generateMacroTransitDiagram({
           address: targetAddress,
-          propertyName: input.data?.title || input.data?.left?.sub || '대상 자산',
+          propertyName: input.data?.propertyName || input.data?.buildingName || '본건 자산',
           coordinates: coords,
         });
         if (transitResult?.base64) {

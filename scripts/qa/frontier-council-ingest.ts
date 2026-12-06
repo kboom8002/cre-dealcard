@@ -21,6 +21,7 @@ import {
   type FrontierProvider,
 } from '../../src/lib/qa/frontier-council';
 import {
+  buildBuiltInEvolutionSeedEvents,
   renderEvolutionBriefMarkdown,
   synthesizeSelfEvolvingLoopReport,
 } from '../../src/lib/qa/self-evolving-loop';
@@ -121,10 +122,22 @@ async function main(): Promise<void> {
   }
 
   let catalog: readonly CouncilGroundTruthEntry[] = DEFAULT_COUNCIL_GROUNDING_CATALOG;
+  let packId = 'default-synthetic-pack';
+  let buildStamp = 'cre-workspace-local';
+  const packManifestPath = path.join(councilDir, 'latest-pack', 'pack-manifest.json');
   if (!args.fixtureOnly && fs.existsSync(packCatalogPath)) {
     const parsed = JSON.parse(fs.readFileSync(packCatalogPath, 'utf8'));
     if (Array.isArray(parsed) && parsed.length > 0) {
       catalog = parsed as CouncilGroundTruthEntry[];
+    }
+    if (fs.existsSync(packManifestPath)) {
+      try {
+        const mf = JSON.parse(fs.readFileSync(packManifestPath, 'utf8')) as Record<string, unknown>;
+        if (typeof mf.packId === 'string' && mf.packId) packId = mf.packId;
+        if (typeof mf.buildStamp === 'string' && mf.buildStamp) buildStamp = mf.buildStamp;
+      } catch {
+        // ignore manifest parse error
+      }
     }
   }
 
@@ -133,6 +146,8 @@ async function main(): Promise<void> {
     rawReplies,
     builderProvider: args.builder,
     groundingCatalog: catalog,
+    packId,
+    buildStamp,
     mode: args.fixtureOnly ? 'fixture_baseline' : 'webapp_feed',
     nowIso,
   });
@@ -161,6 +176,7 @@ async function main(): Promise<void> {
     cohort: args.cohort,
     dataSource: 'seed_fixture',
     events: [
+      ...buildBuiltInEvolutionSeedEvents(args.cohort),
       {
         id: previewVerdict.verdictId,
         event_type: 'qa_council_verdict',

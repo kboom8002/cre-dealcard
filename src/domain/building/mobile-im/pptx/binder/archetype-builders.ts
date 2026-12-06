@@ -1159,7 +1159,14 @@ export function buildSummaryFromOverview(markdown: string, tables: ParsedTable[]
     }
     } else if (posture === 'owner_occupied') {
     if (askPrice) metrics.push({ label: '매매 희망가', value: String(askPrice) });
-    if (heroCard.pricePerPyeong) metrics.push({ label: '평당 매매가', value: `${heroCard.pricePerPyeong.toLocaleString()}원/평` });
+    if (heroCard.pricePerPyeong) {
+      const rawPerPy = Number(heroCard.pricePerPyeong);
+      const formattedPerPy =
+        Number.isFinite(rawPerPy) && rawPerPy >= 100_000
+          ? `약 ${Math.round(rawPerPy / 10_000).toLocaleString('ko-KR')}만 원/평`
+          : `${Number(heroCard.pricePerPyeong).toLocaleString('ko-KR')}만 원/평`;
+      metrics.push({ label: '연면적 평당 매매가', value: formattedPerPy });
+    }
     // Rule 34: 중개인 메모 명시값(절감액·손익분기)이 계산기(시장임대료 가정 기반) 값보다 우선 — 출처 라벨 병기, 충돌하는 두 숫자 동시 표기 금지
     const ownerMemo = resolveBrokerMemoFacts(body, building).owner;
     if (ownerMemo.annualSavingsBil) {
@@ -1175,7 +1182,14 @@ export function buildSummaryFromOverview(markdown: string, tables: ParsedTable[]
     }
     } else if (posture === 'trading') {
     if (askPrice) metrics.push({ label: '매매 희망가', value: String(askPrice) });
-    if (heroCard.pricePerPyeong) metrics.push({ label: '평당 매매가', value: `${heroCard.pricePerPyeong.toLocaleString()}원/평` });
+    if (heroCard.pricePerPyeong) {
+      const rawPerPy = Number(heroCard.pricePerPyeong);
+      const formattedPerPy =
+        Number.isFinite(rawPerPy) && rawPerPy >= 100_000
+          ? `약 ${Math.round(rawPerPy / 10_000).toLocaleString('ko-KR')}만 원/평`
+          : `${Number(heroCard.pricePerPyeong).toLocaleString('ko-KR')}만 원/평`;
+      metrics.push({ label: '연면적 평당 매매가', value: formattedPerPy });
+    }
     if (heroCard.marketDiscountPct) metrics.push({ label: '시세 할인율(갭)', value: `${heroCard.marketDiscountPct}% 저평가` });
     if (heroCard.targetHprPct) metrics.push({ label: '목표 수익률(HPR)', value: `${heroCard.targetHprPct}%` });
     } else if (posture === 'development') {
@@ -1251,14 +1265,20 @@ export function buildSummaryFromOverview(markdown: string, tables: ParsedTable[]
 
     if (metrics.length < 4 && tables.length > 0) {
     const t = tables[0];
+    const cleanAskNum = askPrice ? String(askPrice).replace(/[^0-9.]/g, '') : '';
     for (const row of t.rows) {
       if (metrics.length >= 8) break;
       if (row.length >= 2) {
-        const lbl = stripMarkdown(row[0]).replace(/연면적\(총\)/g, '연면적');
+        let lbl = stripMarkdown(row[0]).replace(/연면적\(총\)/g, '연면적');
+        const val = stripMarkdown(row[1]);
+        if (posture === 'owner_occupied' && /수익률/.test(lbl) && val === '-') continue;
+        if (/^(필요\s*)?실투자금$/.test(lbl) && cleanAskNum && val.replace(/[^0-9.]/g, '') === cleanAskNum) {
+          lbl = '매입 기준 자금 (취득비용 별도)';
+        }
         const key = normMetricKey(lbl);
         if (!key || seenMetricKeys.has(key)) continue;
         seenMetricKeys.add(key);
-        metrics.push({ label: lbl, value: stripMarkdown(row[1]) });
+        metrics.push({ label: lbl, value: val });
       }
     }
     }

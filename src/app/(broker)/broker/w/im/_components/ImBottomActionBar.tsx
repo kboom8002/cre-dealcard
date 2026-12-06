@@ -96,10 +96,14 @@ export function ImBottomActionBar({
       </div>
 
       {onChangeEdition && (
-        <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-[#F8FAFC] border border-[#E2E8F0]">
+        <div
+          className={`${
+            previewLifecycle === "pre_generation" ? "hidden sm:flex" : "flex"
+          } items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-[#F8FAFC] border border-[#E2E8F0]`}
+        >
           <label
             htmlFor="im-pptx-edition-select"
-            className="text-xs font-bold text-[#334155] whitespace-nowrap shrink-0"
+            className="text-sm font-bold text-[#334155] whitespace-nowrap shrink-0"
           >
             PPTX 지면 에디션
           </label>
@@ -108,7 +112,7 @@ export function ImBottomActionBar({
             data-testid="im-pptx-edition-select"
             value={selectedEdition}
             onChange={(e) => onChangeEdition(e.target.value as EditorialEditionId)}
-            className="min-h-[34px] flex-1 max-w-[230px] px-2 py-1 rounded border border-[#CBD5E1] bg-white text-xs font-bold text-[#0F172A] cursor-pointer"
+            className="min-h-[44px] flex-1 max-w-[230px] px-2 py-1 rounded border border-[#CBD5E1] bg-white text-base sm:text-sm font-bold text-[#0F172A] cursor-pointer"
           >
             {EDITORIAL_EDITION_IDS.map((edId) => (
               <option key={edId} value={edId}>

@@ -849,7 +849,7 @@
           ]
         },
         "locationMapImage": null,
-        "cadastralMapImage": "$asset-data:operating/photo-01.png",
+        "cadastralMapImage": "$asset-data:operating/cadastral.png",
         "commercialDistrict": null,
         "comparableTransactions": [
           {
@@ -982,7 +982,8 @@
             "pricePerSqm": 1315789,
             "pricePerPyeong": 4349717
           }
-        ]
+        ],
+        "hasCadastralMap": true
       },
       "financials": {
         "wacc": null,

@@ -925,7 +925,7 @@
           "passengerElevatorCount": 1
         },
         "locationMapImage": null,
-        "cadastralMapImage": "$asset-data:owner_occupied/photo-01.png",
+        "cadastralMapImage": "$asset-data:owner_occupied/cadastral.png",
         "commercialDistrict": null,
         "comparableTransactions": [
           {
@@ -1058,7 +1058,8 @@
             "pricePerSqm": 20402644,
             "pricePerPyeong": 67446755
           }
-        ]
+        ],
+        "hasCadastralMap": true
       },
       "financials": {
         "wacc": null,

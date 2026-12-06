@@ -1153,7 +1153,7 @@ export function Card4ConfirmCard({
               <p className="text-sm font-bold text-[#0F172A] break-keep">
                 메모 내용이 짧아 지번이나 도로명을 알려주시면 대장·토지·역세권 장점을 자동으로 뽑아드려요
               </p>
-              <span className="text-xs font-bold text-[#0369A1] bg-white px-2 py-0.5 rounded border border-sky-200">
+              <span className="text-sm font-bold text-[#0369A1] bg-white px-2 py-0.5 rounded border border-sky-200">
                 고객 카드 절대 비노출
               </span>
             </div>

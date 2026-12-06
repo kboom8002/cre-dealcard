@@ -549,7 +549,7 @@ export function buildSummaryHighlights(facts: SummaryFacts, aiPoints: string[] =
     switch (facts.posture) {
       case 'owner_occupied': return [pointLocation, pointSpace, pointLand, pointFar];
       case 'development': return [pointLand, pointFar, pointLocation, pointDevPlan, pointBuildingScale, pointLease];
-      case 'operating': return [pointLocation, pointLease, pointLand, pointSpace, pointBuildingScale];
+      case 'operating': return [pointLocation, pointLease, pointLand, pointBuildingScale, pointFar];
       case 'trading': return [pointLocation, pointLand, pointLease, pointFar, pointBuildingScale];
       default: return [pointLocation, pointLease, pointLand, pointFar, pointBuildingScale];
     }

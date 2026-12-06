@@ -155,7 +155,7 @@ export function GenerativeActionButton({
       disabled={disabled || busy}
       onMouseDown={onMouseDown}
       onClick={onClick}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] disabled:opacity-45 disabled:cursor-not-allowed text-white font-bold shadow-2xs transition-colors cursor-pointer whitespace-nowrap shrink-0 ${sizeClass} ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] disabled:bg-slate-200 disabled:text-slate-700 disabled:border disabled:border-slate-300 disabled:opacity-100 disabled:cursor-not-allowed text-white font-bold shadow-2xs transition-colors cursor-pointer whitespace-nowrap shrink-0 ${sizeClass} ${className}`}
     >
       {icon}
       <span>{busy && busyLabel ? busyLabel : children}</span>

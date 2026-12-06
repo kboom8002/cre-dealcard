@@ -3,17 +3,30 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { InAppBrowserBanner } from '@/components/public/InAppBrowserBanner';
+import { PhoneActionButton, isValidKrPhone } from '@/components/common/PhoneActionButton';
+import { KakaoStaticMap } from '@/app/(public)/im-lite/[buildingId]/components/kakao-static-map';
 import { buildDeal3TierSpecs } from '@/lib/deal-card/field-strength-tags';
 import {
   isSampleBrokerName,
   sanitizeStatutoryField,
 } from '@/lib/legal/broker-statutory-disclosure';
-import { auditEgressText, scrubCouncilTextPreservingDates } from '@/lib/qa/frontier-council';
+import {
+  DEMO_SYNTHETIC_UUIDS,
+  auditEgressText,
+  scrubCouncilTextPreservingDates,
+} from '@/lib/qa/frontier-council';
 import { scrubTelemetryString } from '@/lib/qa/telemetry-scrubber';
+import { buildBasicImDocument } from '@/domain/building/im-core/basic-im-document';
+import { extractPureBuildingFacts } from '@/domain/building/im-core/facts';
 import { formatBasicCoverTitle } from '@/domain/building/mobile-im/pptx/pptx-renderer';
+import {
+  buildSummaryHighlights,
+  extractSummaryFacts,
+} from '@/domain/building/mobile-im/pptx/summary-highlights';
 import { generateMacroTransitDiagram } from '@/services/macro-transit-engine';
 import { renderMagazineEmail } from '@/domain/magazine/email-template';
 import { NewsletterTitleStepPanel } from '@/app/(broker)/broker/magazine-editor/_components/NewsletterTitleStepPanel';
+import { renderFictionalNewsletterHtmls } from '../../../scripts/qa/council-fixtures/newsletter-fictional';
 
 describe('Wave 1 — 4-Door UX, DealCard, Inbox & Scrubber Immunity', () => {
   it('W1-01: preserves Korean instrumental particle "메모로 30초" without false-positive road-number scrubbing while masking real road/lot numbers', () => {
@@ -169,5 +182,167 @@ describe('Wave 3 — Newsletter Studio Subject Parity & Fictional Edition Copy I
     // First 24 chars of email.subject ("(광고) 기준금리 동결 속 역세권 근생 점검") appear at the start of the mobile gauge preview!
     expect(panelHtml).toContain('(광고) 기준금리 동결 속 역세권 근생 점검');
     expect(panelHtml).not.toContain('(광고) [김도윤 대표중개사]');
+  });
+});
+
+describe('Wave 4 — 3-Frontier Council Consensus & Critical Remediation Immunity', () => {
+  it('W4-01: lot/egress scrubber preserves "상가 40곳" and "월세가 0" while masking real lot numbers ("서초동 1364-28", "당산동4가 12-3")', () => {
+    const poiCopy = '주변 상가 40곳 · 병의원 12개소 · 보증금·월세가 0으로 표기되지 않음';
+    expect(scrubTelemetryString(poiCopy)).toBe(poiCopy);
+    expect(auditEgressText(poiCopy, 'w4-poi')).toEqual([]);
+
+    const realJibun = '서울특별시 서초구 서초동 1364-28 및 영등포구 당산동4가 12-3';
+    expect(scrubTelemetryString(realJibun)).not.toContain('1364-28');
+    expect(scrubTelemetryString(realJibun)).not.toContain('12-3');
+    expect(auditEgressText(realJibun, 'w4-jibun').length).toBeGreaterThan(0);
+  });
+
+  it('W4-02: buildBasicImDocument eliminates null-to-zero corruption ("0㎡", "0만원/평", "0% / 0%") when land_area_sqm is unverified', () => {
+    const facts = extractPureBuildingFacts({
+      title: '강남구 역삼동 *** 호텔',
+      address: '서울특별시 강남구 역삼동 (상세 주소 비공개)',
+      posture: 'repositioning',
+      asking_price_manwon: 4_500_000,
+      total_gross_area_sqm: 8500,
+      land_area_sqm: 0,
+      building_coverage_ratio_pct: 0,
+      floor_area_ratio_pct: 0,
+      monthly_rent_total_manwon: 0,
+      deposit_total_manwon: 0,
+    });
+    const doc = buildBasicImDocument(facts);
+    const serialized = JSON.stringify(doc.sections);
+
+    expect(serialized).not.toMatch(/(?:^|[^0-9,])0㎡/);
+    expect(serialized).not.toContain('0㎡ (0평)');
+    expect(serialized).not.toMatch(/(?:^|[^0-9,])0만원\/평/);
+    expect(serialized).not.toContain('0% / 0%');
+    expect(serialized).not.toContain('대지 0㎡(0평) 기반 물리적 토지 가치 확보');
+    expect(serialized).not.toContain('자가 사용 또는 임대 전환 시 이중 가치');
+    expect(serialized).toContain('8,500㎡ (2,571.25평)');
+  });
+
+  it('W4-03: generateMacroTransitDiagram renders generic station-centric diagram without Yeouido injection on non-YBD/GBD/CBD addresses', async () => {
+    const generic = await generateMacroTransitDiagram({
+      address: '경기도 용인시 기흥구 보정동',
+      propertyName: '보정동 상업빌딩',
+    });
+    expect(generic.district).toBe('generic');
+    expect(generic.svg).toContain('[ ASSET ] 보정동 상업빌딩');
+    expect(generic.svg).toContain('인접 역세권 거점');
+    expect(generic.svg).not.toContain('여의도역');
+    expect(generic.svg).not.toContain('샛강역');
+    expect(generic.svg).not.toContain('서강대교');
+
+    const ybd = await generateMacroTransitDiagram({
+      address: '서울특별시 영등포구 여의도동',
+      propertyName: '여의도 오피스',
+    });
+    expect(ybd.district).toBe('YBD');
+    expect(ybd.svg).toContain('여의도역');
+  });
+
+  it('W4-04: buildSummaryHighlights never injects owner-occupied HQ copy ("단독 사옥 사용") into operating/hotel posture', () => {
+    const operatingFacts = extractSummaryFacts({
+      posture: 'operating',
+      body: {
+        ssot_summary: {
+          asset_type: '숙박시설(관광호텔)',
+          zoning: '일반상업지역',
+          floors_above: 15,
+          floors_below: 3,
+          total_gross_area_sqm: 8500,
+          land_area_sqm: 820,
+          asking_price_manwon: 4_500_000,
+        },
+      },
+      enrichment: {
+        locationPoi: {
+          nearestStation: { name: '선릉역 2호선', walkMinutes: 5, distanceM: 380 },
+        },
+      },
+    });
+    const operatingHighlights = buildSummaryHighlights(operatingFacts).points.join(' ');
+    expect(operatingHighlights).not.toContain('단독 사옥 사용');
+    expect(operatingHighlights).not.toContain('사옥 공간');
+
+    const ownerFacts = extractSummaryFacts({
+      posture: 'owner_occupied',
+      body: {
+        ssot_summary: {
+          asset_type: '업무시설',
+          zoning: '제3종일반주거지역',
+          floors_above: 6,
+          floors_below: 1,
+          total_gross_area_sqm: 1320,
+          land_area_sqm: 390,
+          asking_price_manwon: 1_200_000,
+        },
+      },
+    });
+    const ownerHighlights = buildSummaryHighlights(ownerFacts).points.join(' ');
+    expect(ownerHighlights).toContain('사옥 공간');
+  });
+
+  it('W4-05: KakaoStaticMap masks exact coordinates on blind listings and PhoneActionButton blocks redacted/all-zero phone strings', () => {
+    const blindMapHtml = renderToStaticMarkup(
+      React.createElement(KakaoStaticMap, {
+        lat: 37.5006,
+        lng: 127.0365,
+        name: '강남구 역삼동 *** 프라임급 호텔',
+        addressQuery: '서울특별시 강남구 역삼동 (상세 주소 비공개)',
+        isBlind: true,
+      }),
+    );
+    expect(blindMapHtml).toContain('https://map.kakao.com/link/search/');
+    expect(blindMapHtml).not.toContain('37.5006,127.0365');
+    expect(blindMapHtml).toContain('카카오맵 권역 보기');
+
+    expect(isValidKrPhone('연락처 비공개')).toBe(false);
+    expect(isValidKrPhone('010-0000-0000')).toBe(false);
+    expect(isValidKrPhone('02-555-2026')).toBe(true);
+    const hiddenPhoneHtml = renderToStaticMarkup(
+      React.createElement(PhoneActionButton, { phone: '연락처 비공개(예시)', variant: 'inline' }),
+    );
+    expect(hiddenPhoneHtml).toBe('');
+  });
+
+  it('W4-06: DEMO_SYNTHETIC_UUIDS assign distinct 8-hex prefixes across all 5 postures and InAppBrowserBanner stacks full-width buttons below 400px', () => {
+    const prefixes = DEMO_SYNTHETIC_UUIDS.slice(0, 5).map((u) => u.slice(0, 6).toUpperCase());
+    expect(new Set(prefixes).size).toBe(5);
+
+    const bannerHtml = renderToStaticMarkup(
+      React.createElement(InAppBrowserBanner, { forceShowForTest: true }),
+    );
+    expect(bannerHtml).toContain('flex-col');
+    expect(bannerHtml).toContain('min-[400px]:flex-row');
+  });
+
+  it('W4-07: renderFictionalNewsletterHtmls produces distinct news per cadence, explicit chart authority/asOf, and 0 CC-05 egress hits', () => {
+    const editions = renderFictionalNewsletterHtmls();
+    expect(editions).toHaveLength(3);
+
+    const byEdition = Object.fromEntries(editions.map((e) => [e.edition, e]));
+    const monthlyNews = byEdition.monthly.sections.find((s) => s.section === 'top_news')?.excerpt ?? '';
+    const dailyNews = byEdition.daily.sections.find((s) => s.section === 'top_news')?.excerpt ?? '';
+    const specialNews = byEdition.special.sections.find((s) => s.section === 'top_news')?.excerpt ?? '';
+
+    expect(monthlyNews).not.toBe(dailyNews);
+    expect(dailyNews).not.toBe(specialNews);
+    expect(specialNews).toContain('증여');
+    expect(monthlyNews).toContain('2026.12.');
+
+    const monthlyCharts = byEdition.monthly.sections.find((s) => s.section === 'charts')?.excerpt ?? '';
+    expect(monthlyCharts).toContain('한국부동산원');
+    expect(monthlyCharts).toContain('국토교통부 실거래가 공개시스템');
+    expect(monthlyCharts).toContain('기준');
+
+    for (const ed of editions) {
+      expect(auditEgressText(ed.html, `nl-${ed.edition}-html`)).toEqual([]);
+      expect(auditEgressText(ed.text, `nl-${ed.edition}-text`)).toEqual([]);
+      for (const sec of ed.sections) {
+        expect(auditEgressText(sec.excerpt, `nl-${ed.edition}-${sec.section}`)).toEqual([]);
+      }
+    }
   });
 });

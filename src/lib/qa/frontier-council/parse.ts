@@ -97,6 +97,57 @@ function normalizeProviderAlias(raw: unknown): FrontierProvider | null {
   return null;
 }
 
+function parseArtifactRefValue(rawArtifactRef: unknown): CouncilArtifactRef | undefined {
+  if (typeof rawArtifactRef === 'string') {
+    const s = rawArtifactRef.trim();
+    const imMatch = s.match(/^im:([a-z_]+):(A\d{2})(?::(\d+))?$/i);
+    if (imMatch && (IM_POSTURES as readonly string[]).includes(imMatch[1].toLowerCase())) {
+      return {
+        posture: imMatch[1].toLowerCase() as ImPosture,
+        archetype: imMatch[2].toUpperCase(),
+        slideIndex: imMatch[3] ? Number(imMatch[3]) : undefined,
+      };
+    }
+    const nlMatch = s.match(/^nl:([a-z_]+):([a-z_]+)$/i);
+    if (
+      nlMatch &&
+      (NEWSLETTER_EDITIONS as readonly string[]).includes(nlMatch[1].toLowerCase()) &&
+      (NEWSLETTER_SECTIONS as readonly string[]).includes(nlMatch[2].toLowerCase())
+    ) {
+      return {
+        edition: nlMatch[1].toLowerCase() as NewsletterEdition,
+        section: nlMatch[2].toLowerCase() as NewsletterSection,
+      };
+    }
+    return undefined;
+  }
+
+  if (rawArtifactRef && typeof rawArtifactRef === 'object' && !Array.isArray(rawArtifactRef)) {
+    const a = rawArtifactRef as Record<string, unknown>;
+    return {
+      posture:
+        typeof a.posture === 'string' && (IM_POSTURES as readonly string[]).includes(a.posture)
+          ? (a.posture as ImPosture)
+          : undefined,
+      archetype: typeof a.archetype === 'string' ? a.archetype.trim().toUpperCase() : undefined,
+      slideIndex:
+        typeof a.slideIndex === 'number' && Number.isFinite(a.slideIndex) ? a.slideIndex : undefined,
+      edition:
+        typeof a.edition === 'string' &&
+        (NEWSLETTER_EDITIONS as readonly string[]).includes(a.edition)
+          ? (a.edition as NewsletterEdition)
+          : undefined,
+      section:
+        typeof a.section === 'string' &&
+        (NEWSLETTER_SECTIONS as readonly string[]).includes(a.section)
+          ? (a.section as NewsletterSection)
+          : undefined,
+    };
+  }
+
+  return undefined;
+}
+
 function inferSurfaceKind(rawItem: Record<string, unknown>): CouncilSurfaceKind {
   if (
     typeof rawItem.surfaceKind === 'string' &&
@@ -104,10 +155,7 @@ function inferSurfaceKind(rawItem: Record<string, unknown>): CouncilSurfaceKind 
   ) {
     return rawItem.surfaceKind as CouncilSurfaceKind;
   }
-  const art =
-    rawItem.artifactRef && typeof rawItem.artifactRef === 'object'
-      ? (rawItem.artifactRef as Record<string, unknown>)
-      : null;
+  const art = parseArtifactRefValue(rawItem.artifactRef);
   if (art?.archetype || art?.posture) return 'im_slide';
   if (art?.edition || art?.section) return 'newsletter';
   return 'web';
@@ -225,28 +273,7 @@ export function parseCouncilReply(
         ? rec.routePath.trim()
         : undefined;
 
-    let artifactRef: CouncilArtifactRef | undefined;
-    if (rec.artifactRef && typeof rec.artifactRef === 'object' && !Array.isArray(rec.artifactRef)) {
-      const a = rec.artifactRef as Record<string, unknown>;
-      artifactRef = {
-        posture:
-          typeof a.posture === 'string' && (IM_POSTURES as readonly string[]).includes(a.posture)
-            ? (a.posture as ImPosture)
-            : undefined,
-        archetype: typeof a.archetype === 'string' ? a.archetype.trim().toUpperCase() : undefined,
-        slideIndex: typeof a.slideIndex === 'number' && Number.isFinite(a.slideIndex) ? a.slideIndex : undefined,
-        edition:
-          typeof a.edition === 'string' &&
-          (NEWSLETTER_EDITIONS as readonly string[]).includes(a.edition)
-            ? (a.edition as NewsletterEdition)
-            : undefined,
-        section:
-          typeof a.section === 'string' &&
-          (NEWSLETTER_SECTIONS as readonly string[]).includes(a.section)
-            ? (a.section as NewsletterSection)
-            : undefined,
-      };
-    }
+    const artifactRef = parseArtifactRefValue(rec.artifactRef);
 
     if (surfaceKind === 'web' && !routePath) {
       warnings.push('web 표면 지적에 routePath가 없어 제외했습니다.');

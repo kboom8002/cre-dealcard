@@ -12,10 +12,14 @@ const MIN_PHONE_DIGITS = 8;
  */
 export function sanitizePhoneDigits(raw: unknown): string {
   if (typeof raw !== "string" && typeof raw !== "number") return "";
-  let digits = String(raw).replace(/\D/g, "");
+  const strVal = String(raw).trim();
+  if (!strVal || /비공개|미등록|미입력|예시|redacted/i.test(strVal)) return "";
+  let digits = strVal.replace(/\D/g, "");
   if (digits.startsWith("82") && digits.length >= 11 && digits.length <= 13) {
     digits = "0" + digits.slice(digits.startsWith("820") ? 3 : 2);
   }
+  // Reject synthetic all-zero dummy numbers such as 010-0000-0000 / 02-0000-0000
+  if (/^0\d{1,2}0{7,8}$/.test(digits)) return "";
   return digits;
 }
 

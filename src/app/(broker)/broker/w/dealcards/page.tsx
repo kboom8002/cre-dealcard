@@ -3222,7 +3222,12 @@ function DealCardsWorkspaceInner() {
           setIsPreSendOpen(true);
         }}
         data-testid="workspace-primary-send-btn"
-        className="w-full min-h-[56px] rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-bold text-base flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer"
+        aria-disabled={isDealCardPreGeneration ? "true" : undefined}
+        className={`w-full min-h-[56px] rounded-md font-bold text-base flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer ${
+          isDealCardPreGeneration
+            ? "bg-slate-200 hover:bg-slate-300 text-slate-700 border border-slate-300"
+            : "bg-[#1D4ED8] hover:bg-[#1E40AF] text-white"
+        }`}
       >
         <span>{TERMS.sendKakao}</span>
       </button>

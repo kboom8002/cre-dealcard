@@ -74,6 +74,7 @@ export interface CouncilErgonomicsSnapshot {
   overflowPx: number;
   postExpandOverflowPx?: number;
   sub44ButtonsCount: number;
+  clippedButtonsCount?: number;
   sub16PxInputs: readonly string[];
   zeroCountChips: readonly string[];
   lowContrastCount: number;

@@ -230,14 +230,19 @@ export function compileCouncilConsensus(
   const requiredQuorum =
     eligibleCriticsCount >= policy.requiredQuorum ? policy.requiredQuorum : 99;
 
-  // Group critic findings by `surfaceKey::axis::rootCause` (1 vote max per provider per bucket)
+  const ROOT_CAUSE_CONSERVATIVE_RANK: Record<CouncilRootCause, number> = {
+    IMPL_DEFECT: 1,
+    CONTRACT_CHOICE: 2,
+    SPEC_DEFICIT: 3,
+  };
+
+  // Group critic findings by posture-isolated `surfaceKey::axis` (1 vote max per provider per bucket)
   const bucketMap = new Map<
     string,
     {
       surfaceKey: string;
       surfaceKind: CouncilSurfaceKind;
       targetAxisId: CouncilFindingInput['targetAxisId'];
-      rootCause: CouncilRootCause;
       byProvider: Map<FrontierProvider, AnchoredFindingRecord>;
     }
   >();
@@ -246,20 +251,25 @@ export function compileCouncilConsensus(
     const records = criticAnchoredByProv.get(prov);
     if (!records) continue;
     for (const rec of records) {
-      const key = `${rec.surfaceKey}::${rec.finding.targetAxisId}::${rec.effectiveRootCause}`;
+      const key = `${rec.surfaceKey}::${rec.finding.targetAxisId}`;
       let bucket = bucketMap.get(key);
       if (!bucket) {
         bucket = {
           surfaceKey: rec.surfaceKey,
           surfaceKind: rec.finding.surfaceKind,
           targetAxisId: rec.finding.targetAxisId,
-          rootCause: rec.effectiveRootCause,
           byProvider: new Map(),
         };
         bucketMap.set(key, bucket);
       }
       const prev = bucket.byProvider.get(prov);
-      if (!prev || SEV_RANK[rec.finding.severity] > SEV_RANK[prev.finding.severity]) {
+      if (
+        !prev ||
+        SEV_RANK[rec.finding.severity] > SEV_RANK[prev.finding.severity] ||
+        (SEV_RANK[rec.finding.severity] === SEV_RANK[prev.finding.severity] &&
+          ROOT_CAUSE_CONSERVATIVE_RANK[rec.effectiveRootCause] >
+            ROOT_CAUSE_CONSERVATIVE_RANK[prev.effectiveRootCause])
+      ) {
         bucket.byProvider.set(prov, rec);
       }
     }
@@ -267,7 +277,7 @@ export function compileCouncilConsensus(
 
   const builderAdvisoryByKey = new Map<string, AnchoredFindingRecord>();
   for (const rec of builderAnchored) {
-    const key = `${rec.surfaceKey}::${rec.finding.targetAxisId}::${rec.effectiveRootCause}`;
+    const key = `${rec.surfaceKey}::${rec.finding.targetAxisId}`;
     builderAdvisoryByKey.set(key, rec);
   }
 
@@ -278,6 +288,7 @@ export function compileCouncilConsensus(
     const agreeingProviders = FRONTIER_PROVIDERS.filter((p) => bucket.byProvider.has(p));
     let weightedScore = 0;
     let bestSeverity: CouncilSeverity = 'minor';
+    let resolvedRootCause: CouncilRootCause = 'IMPL_DEFECT';
     let bestTitleKo = '';
     let criticalVotes = 0;
     let majorVotes = 0;
@@ -295,6 +306,13 @@ export function compileCouncilConsensus(
 
       if (f.severity === 'critical') criticalVotes += 1;
       else if (f.severity === 'major') majorVotes += 1;
+
+      if (
+        ROOT_CAUSE_CONSERVATIVE_RANK[rec.effectiveRootCause] >
+        ROOT_CAUSE_CONSERVATIVE_RANK[resolvedRootCause]
+      ) {
+        resolvedRootCause = rec.effectiveRootCause;
+      }
 
       if (SEV_RANK[f.severity] >= SEV_RANK[bestSeverity]) {
         bestSeverity = f.severity;
@@ -320,7 +338,7 @@ export function compileCouncilConsensus(
     const clusterId = buildCouncilClusterId(
       bucket.surfaceKey,
       bucket.targetAxisId,
-      bucket.rootCause,
+      resolvedRootCause,
     );
     const adv = builderExcluded ? builderAdvisoryByKey.get(key) : undefined;
 
@@ -329,7 +347,7 @@ export function compileCouncilConsensus(
       surfaceKey: bucket.surfaceKey,
       surfaceKind: bucket.surfaceKind,
       targetAxisId: bucket.targetAxisId,
-      rootCause: bucket.rootCause,
+      rootCause: resolvedRootCause,
       severity: bestSeverity,
       criticalVotes,
       majorVotes,

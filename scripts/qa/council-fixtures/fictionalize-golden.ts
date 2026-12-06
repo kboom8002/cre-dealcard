@@ -217,9 +217,11 @@ async function createPlaceholderPng(
   const svg =
     opts.variant === 'cadastral'
       ? `<svg width="${opts.width}" height="${opts.height}" xmlns="http://www.w3.org/2000/svg">
-          <rect width="100%" height="100%" fill="#EEF2F6"/>
-          <path d="M0 140 L${opts.width} 110 M180 0 L220 ${opts.height} M460 0 L430 ${opts.height}" stroke="#CBD5E1" stroke-width="10"/>
-          <polygon points="230,135 420,122 412,310 218,320" fill="${opts.hex}" fill-opacity="0.22" stroke="${opts.hex}" stroke-width="4"/>
+          <rect width="100%" height="100%" fill="#F1F5F9"/>
+          <path d="M0 95 L${opts.width} 82 M0 340 L${opts.width} 355 M145 0 L165 ${opts.height} M485 0 L465 ${opts.height}" stroke="#CBD5E1" stroke-width="14"/>
+          <path d="M165 88 L325 84 L320 215 L158 220 Z M325 84 L472 80 L468 210 L320 215 Z M158 220 L230 218 L224 346 L152 344 Z M415 212 L468 210 L462 350 L408 348 Z" fill="#E2E8F0" stroke="#94A3B8" stroke-width="2"/>
+          <polygon points="232,128 416,118 408,314 224,322" fill="${opts.hex}" fill-opacity="0.24" stroke="#DC2626" stroke-width="4.5"/>
+          <circle cx="320" cy="220" r="8" fill="#DC2626" stroke="#FFFFFF" stroke-width="2.5"/>
         </svg>`
       : `<svg width="${opts.width}" height="${opts.height}" xmlns="http://www.w3.org/2000/svg">
           <rect width="100%" height="100%" fill="#E2E8F0"/>
@@ -274,6 +276,7 @@ function scrubStringPreservingStructure(
     .replace(UNMASKED_JIBUN_DASH_RE, '일대');
 
   s = s.replace(/__PROT_(\d+)__/g, (_, i) => savedTokens[Number(i)] ?? '');
+  s = s.replace(/\b(샘플시|샘플구|샘플동)(?:\s+\1)+/g, '$1');
   return s;
 }
 
@@ -379,6 +382,16 @@ export async function generateFictionalizedCouncilSnapshots(
           };
         });
       }
+      if (body.enrichment && typeof body.enrichment === 'object') {
+        body.enrichment.cadastralMapImage = `$asset-data:${assetRelCadastral}`;
+        body.enrichment.hasCadastralMap = true;
+      }
+      if ('cadastralMapImage' in body) {
+        body.cadastralMapImage = `$asset-data:${assetRelCadastral}`;
+      }
+      if ('cadastralImage' in body) {
+        body.cadastralImage = `$asset-data:${assetRelCadastral}`;
+      }
     }
 
     if (snap.liveEnrichment && typeof snap.liveEnrichment === 'object') {
@@ -421,32 +434,37 @@ export async function generateFictionalizedCouncilSnapshots(
         return [n, spec.fictionalBuildingName];
       }
       if (n.endsWith('동')) return [n, '샘플동'];
-      if (n.endsWith('구') || n.endsWith('시')) return [n, '샘플구'];
+      if (n.endsWith('특별시') || n.endsWith('광역시') || n.endsWith('자치시') || n.endsWith('자치도')) {
+        return [n, n];
+      }
+      if (n.endsWith('시')) return [n, '샘플시'];
+      if (n.endsWith('구')) return [n, '샘플구'];
       if (n.includes('권역')) return [n, '샘플권역'];
       if (n.includes('로') || n.includes('길') || n.includes('대로')) return [n, '예시로'];
       if (n.includes('중개법인')) return [n, '가상 부동산중개법인'];
       return [n, '샘플명칭'];
     });
 
-    const deepScrub = (val: unknown): unknown => {
+    const deepScrub = (val: unknown, keyHint = ''): unknown => {
       if (typeof val === 'string') {
+        const isCadastralKey = /cadastral|zoningmap|parcelmap/i.test(keyHint) || /cadastral/i.test(val);
         if (val.startsWith('$asset-data:')) {
           const rel = val.slice('$asset-data:'.length);
           if (rel.startsWith(`${spec.posture}/`)) return val;
-          return `$asset-data:${assetRelPhoto1}`;
+          return `$asset-data:${isCadastralKey ? assetRelCadastral : assetRelPhoto1}`;
         }
         if (val.startsWith('$asset-path:')) {
-          return `$asset-data:${assetRelPhoto1}`;
+          return `$asset-data:${isCadastralKey ? assetRelCadastral : assetRelPhoto1}`;
         }
         if (/^https?:\/\//i.test(val)) {
-          return `$asset-data:${assetRelPhoto1}`;
+          return `$asset-data:${isCadastralKey ? assetRelCadastral : assetRelPhoto1}`;
         }
         if (val.startsWith('data:image/')) {
-          return `$asset-data:${assetRelPhoto1}`;
+          return `$asset-data:${isCadastralKey ? assetRelCadastral : assetRelPhoto1}`;
         }
         return scrubStringPreservingStructure(val, replacements, spec.demoUuid);
       }
-      if (Array.isArray(val)) return val.map(deepScrub);
+      if (Array.isArray(val)) return val.map((item) => deepScrub(item, keyHint));
       if (val && typeof val === 'object') {
         const outObj: Record<string, unknown> = {};
         for (const [k, v] of Object.entries(val as Record<string, unknown>)) {
@@ -455,7 +473,7 @@ export async function generateFictionalizedCouncilSnapshots(
           } else if (k === 'pnu') {
             outObj[k] = null;
           } else {
-            outObj[k] = deepScrub(v);
+            outObj[k] = deepScrub(v, k);
           }
         }
         return outObj;

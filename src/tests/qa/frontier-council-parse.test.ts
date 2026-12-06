@@ -90,4 +90,54 @@ describe('Frontier Council — Tolerant Web-App Reply Parser', () => {
     expect(res.reply?.findings[0].affectedPersonas).toEqual(['BRK-UX-01']);
     expect(res.warnings.some((w) => w.includes('상한'))).toBe(true);
   });
+
+  it('parses string shorthand artifactRef tokens ("im:income:A06", "nl:daily:top_news") emitted by web critics', () => {
+    const raw = JSON.stringify({
+      schemaVersion: 'cre-council/1.0',
+      provider: 'claude',
+      controlScores: { 'Sample-K': 1.4, 'Sample-L': 1.8, 'Sample-M': 1.5, 'Sample-P': 4.4 },
+      findings: [
+        {
+          surfaceKind: 'im_slide',
+          artifactRef: 'im:income:A06',
+          targetAxisId: 'C1_provenance_honesty',
+          rootCause: 'IMPL_DEFECT',
+          severity: 'critical',
+          selectorOrAnchor: 'A06',
+          spanQuote: '입지 및 교통 여건',
+          affectedPersonas: ['BRK-UX-08'],
+          huntOrigin: 'taxonomy',
+          titleKo: '입지 다이어그램 정적 맵 오염',
+          summaryKo: '여의도 정적 지도 주입 확인',
+          suggestedFixKo: '역 중심 방사형 다이어그램으로 분기',
+        },
+        {
+          surfaceKind: 'newsletter',
+          artifactRef: 'nl:daily:top_news',
+          targetAxisId: 'C1_provenance_honesty',
+          rootCause: 'IMPL_DEFECT',
+          severity: 'major',
+          selectorOrAnchor: 'top_news',
+          spanQuote: '주요 뉴스',
+          affectedPersonas: ['BRK-UX-09'],
+          huntOrigin: 'taxonomy',
+          titleKo: '일간·월간 뉴스 중복',
+          summaryKo: '동일 기사 재사용 확인',
+          suggestedFixKo: '주기별 맞춤 큐레이션 분리',
+        },
+      ],
+    });
+
+    const res = parseCouncilReply(raw, 'claude');
+    expect(res.ok).toBe(true);
+    expect(res.reply?.findings).toHaveLength(2);
+    expect(res.reply?.findings[0].artifactRef).toEqual({
+      posture: 'income',
+      archetype: 'A06',
+    });
+    expect(res.reply?.findings[1].artifactRef).toEqual({
+      edition: 'daily',
+      section: 'top_news',
+    });
+  });
 });

@@ -877,7 +877,7 @@
           "selfParkingCount": 12
         },
         "locationMapImage": null,
-        "cadastralMapImage": "$asset-data:development/photo-01.png",
+        "cadastralMapImage": "$asset-data:development/cadastral.png",
         "commercialDistrict": null,
         "comparableTransactions": [
           {
@@ -1010,7 +1010,8 @@
             "pricePerSqm": 20402644,
             "pricePerPyeong": 67446755
           }
-        ]
+        ],
+        "hasCadastralMap": true
       },
       "financials": {
         "wacc": null,

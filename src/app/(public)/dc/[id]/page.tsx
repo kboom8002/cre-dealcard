@@ -1720,7 +1720,10 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
                 매물 기초 제원
               </h2>
               <span className="text-[15px] font-semibold text-slate-600">
-                건축물대장 · 중개사 확인
+                {pointProvenance.includes("public") ||
+                (areaDisplay !== "—" && !areaDisplay.includes("미정"))
+                  ? "건축물대장 · 중개사 확인"
+                  : "중개사 입력 기준 · 공적장부 대조 예정"}
               </span>
             </div>
             {[
