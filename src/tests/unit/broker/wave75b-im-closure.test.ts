@@ -1122,8 +1122,12 @@ describe('Wave 7.5B IM Multi-Tenant, Blind-Gate & Studio Closure Suite', () => {
           return { data: [], error: null };
         }
         if (q.table === 'building_ssot_lite' && q.operation === 'update') {
-          persistedDisclosurePrefs = (q.payload as { disclosure_prefs: Record<string, unknown> })
-            .disclosure_prefs;
+          const payload = q.payload as {
+            layers?: { disclosure_prefs?: Record<string, unknown> };
+            disclosure_prefs?: Record<string, unknown>;
+          };
+          persistedDisclosurePrefs =
+            payload.layers?.disclosure_prefs ?? payload.disclosure_prefs ?? null;
           return { data: { id: BUILDING_ID }, error: null };
         }
         return { data: null, error: null };

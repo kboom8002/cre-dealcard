@@ -331,10 +331,12 @@ describe("Predictive Error Audit — Preventive Regression Gates (Gates 1-8)", (
     );
     expect(wsRepoSrc).toContain("existingIsPublished");
 
-    const magEditorSrc = fs.readFileSync(
-      path.join(SRC_ROOT, "app/(broker)/broker/magazine-editor/page.tsx"),
-      "utf-8",
-    );
+    const magEditorSrc = [
+      "app/(broker)/broker/magazine-editor/page.tsx",
+      "app/(broker)/broker/magazine-editor/_hooks/useNewsletterStudioDraftState.ts",
+    ]
+      .map((rel) => fs.readFileSync(path.join(SRC_ROOT, rel), "utf-8"))
+      .join("\n");
     expect(magEditorSrc).toMatch(
       /\/api\/magazine\/editions\?broker_id=me&type=all&limit=50",\s*\{\s*cache:\s*"no-store"/,
     );

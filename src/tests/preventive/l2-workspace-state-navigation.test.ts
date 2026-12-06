@@ -52,10 +52,12 @@ describe("L2 Workspace State, URL Sync & List Navigation Preventive Suite (PT-20
     );
     expect(inboxCode).toContain("selectThread");
 
-    const nlCode = fs.readFileSync(
-      path.join(process.cwd(), "src/app/(broker)/broker/magazine-editor/page.tsx"),
-      "utf-8"
-    );
+    const nlCode = [
+      "src/app/(broker)/broker/magazine-editor/page.tsx",
+      "src/app/(broker)/broker/magazine-editor/_hooks/useNewsletterStudioDraftState.ts",
+    ]
+      .map((rel) => fs.readFileSync(path.join(process.cwd(), rel), "utf-8"))
+      .join("\n");
     const nlTypesCode = fs.readFileSync(
       path.join(
         process.cwd(),

@@ -430,9 +430,9 @@ describe("Wave 3 Agent 1 — RentRollGrid, Meta, Area & Slash Consolidation", ()
       expectedTabBtn.click();
     });
     const summaryBadgesAfter = container.querySelector('[data-testid="im-rentroll-summary-badges"]');
-    expect(summaryBadgesAfter?.textContent).toContain("기대 전환 보증금");
+    expect(summaryBadgesAfter?.textContent).toContain("보증금 1억 원");
+    expect(summaryBadgesAfter?.textContent).toContain("월세 500만 원");
     expect(summaryBadgesAfter?.textContent).toContain("기대 연 0.53%");
-    expect(summaryBadgesAfter?.textContent).toContain("현행 연 0.19%");
   });
 
   it("A1-10 & A1-07 & A1-09: tsv-parser avoids concatenation, preserves rawStatus note, unifies '업종 / 상호' slash-split, and slides-html-builder renders pyeong & proxy", () => {

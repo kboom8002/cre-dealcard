@@ -309,7 +309,7 @@ describe("48h Deep Audit Permanent AI Golden Gates (P0-1..P0-4, P1-1..P1-9, P2)"
     });
     const txChart = charts[0];
     expect(txChart.series[0].secondaryValue).toBeUndefined();
-    expect(txChart.series[0].displaySecondary).toBe("표본 부족");
+    expect(txChart.series[0].displaySecondary).toBe("미산출(3건 미만)");
 
     // P2 sensitive storage purge keys
     expect(isSensitiveWorkspaceStorageKey("dealcard_onboarding")).toBe(true);

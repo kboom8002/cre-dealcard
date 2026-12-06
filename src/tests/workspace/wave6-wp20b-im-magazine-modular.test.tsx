@@ -123,6 +123,7 @@ describe("Wave 6 WP-20B: IM & Newsletter Domain Modularization + Mobile Footer +
       "src/app/(broker)/broker/w/im/_components/ImBottomActionBar.tsx",
       "src/app/(broker)/broker/w/im/_components/ImFullscreenModal.tsx",
       "src/app/(broker)/broker/w/im/_hooks/useImServerHydration.ts",
+      "src/app/(broker)/broker/w/im/_lib/im-page-helpers.ts",
     ];
     for (const rel of expectedImModules) {
       expect(fs.existsSync(path.join(ROOT, rel)), rel).toBe(true);
@@ -138,6 +139,7 @@ describe("Wave 6 WP-20B: IM & Newsletter Domain Modularization + Mobile Footer +
       "src/app/(broker)/broker/magazine-editor/_components/NewsletterSendStepPanel.tsx",
       "src/app/(broker)/broker/magazine-editor/_components/NewsletterPreviewCard.tsx",
       "src/app/(broker)/broker/magazine-editor/_hooks/useNewsletterServerDraftSync.ts",
+      "src/app/(broker)/broker/magazine-editor/_hooks/useNewsletterStudioDraftState.ts",
     ];
     for (const rel of expectedMagModules) {
       expect(fs.existsSync(path.join(ROOT, rel)), rel).toBe(true);
