@@ -598,11 +598,15 @@ class OwnerOccupiedFinancialStrategy implements PostureFinancialStrategy {
 
   formatMarkdown(f: FinancialOutputs): string {
     const rows: string[] = [];
-    if (f.ownVsLeaseSavingsBil != null) rows.push(`| **임차 대비 연 절감액** | **약 ${f.ownVsLeaseSavingsBil}억 원/년** | 주변 임대시세 대비 절감 |`);
-    if (f.breakevenYears != null) rows.push(`| **자가전환 손익분기** | **약 ${f.breakevenYears}년** | 임대료 절감으로 투자금 회수 |`);
+    if (f.ownVsLeaseSavingsBil != null) rows.push(`| **임차 대비 연 절감액** | **약 ${f.ownVsLeaseSavingsBil}억 원/년** | 시설자금 대출이자 차감 후 순절감 |`);
+    if (f.breakevenYears != null) rows.push(`| **자가전환 손익분기** | **약 ${f.breakevenYears}년** | 임대료 절감으로 초기자본 회수 |`);
     if (f.occupancyCostPerPyeongMonthly != null) rows.push(`| **실사용 평당 점유비용** | **월 ${f.occupancyCostPerPyeongMonthly.toLocaleString()}원/평** | 금융비용 + 관리비 합산 |`);
-    if (f.pricePerPyeong != null) rows.push(`| **평당 매매가** | **${f.pricePerPyeong.toLocaleString()}원/평** | 사옥 자산가치 |`);
-    if (f.equityRequired != null) rows.push(`| **사옥 매입 실투자금(자기자본)** | **약 ${f.equityRequired}억 원** | 시설자금 대출 제외 초기자금 |`);
+    if (f.pricePerPyeong != null) rows.push(`| **연면적 평당 매매가** | **${f.pricePerPyeong.toLocaleString()}원/평** | 사옥 자산가치 |`);
+    if (f.initialCashWithCostsBil != null) {
+      rows.push(`| **초기 필요 자기자본(취득부대비 포함)** | **약 ${f.initialCashWithCostsBil}억 원** | 시설자금(LTV ${f.assumedLtvPct ?? 60}%) 제외 + 취득세·부대비 5.5% |`);
+    } else if (f.equityRequired != null) {
+      rows.push(`| **사옥 매입 실투자금(자기자본)** | **약 ${f.equityRequired}억 원** | 시설자금 대출 제외 초기자금 |`);
+    }
 
     if (rows.length === 0) return '';
 
@@ -839,7 +843,7 @@ export function calculateOwnerOccupiedFinancials(args: {
 }) {
   const loanManwon = args.loanAmountKrw
     ? Math.round(args.loanAmountKrw / 10000)
-    : Math.round((args.askingPriceKrw * 0.5) / 10000);
+    : Math.round((args.askingPriceKrw * 0.6) / 10000);
   return calculateFinancials({
     posture: 'owner_occupied',
     purchasePriceKrw: args.askingPriceKrw,
@@ -856,22 +860,43 @@ export function calculateOwnerOccupiedFinancials(args: {
 export function calculateTradingFinancials(args: {
   askingPriceKrw: number;
   totalAreaSqm?: number;
+  platAreaSqm?: number;
   comparablePricePerPyeongKrw?: number;
+  comparableLandPricePerPyeongKrw?: number;
   targetExitPriceKrw?: number;
   manualComps?: {
     comparablePricePerPyeongKrw?: number;
+    comparableLandPricePerPyeongKrw?: number;
     targetExitPriceKrw?: number;
     totalAreaSqm?: number;
+    platAreaSqm?: number;
   } | any;
 }) {
+  const derivedCompLandKrw = (() => {
+    if (typeof args.comparableLandPricePerPyeongKrw === 'number' && args.comparableLandPricePerPyeongKrw > 0) {
+      return args.comparableLandPricePerPyeongKrw;
+    }
+    if (Array.isArray(args.manualComps) && args.manualComps.length > 0) {
+      const vals = args.manualComps
+        .map((c: any) => Number(c?.pricePerPyeongManwon ?? c?.land_price_per_pyeong_manwon ?? 0) * 10_000)
+        .filter((v: number) => Number.isFinite(v) && v > 0);
+      if (vals.length > 0) {
+        return Math.round(vals.reduce((a: number, b: number) => a + b, 0) / vals.length);
+      }
+    }
+    return args.manualComps?.comparableLandPricePerPyeongKrw;
+  })();
   const compPricePerPyeong =
     args.comparablePricePerPyeongKrw ?? args.manualComps?.comparablePricePerPyeongKrw;
   const targetExitPriceKrw =
     args.targetExitPriceKrw ?? args.manualComps?.targetExitPriceKrw;
   const totalAreaSqm =
     args.totalAreaSqm ?? args.manualComps?.totalAreaSqm;
+  const platAreaSqm =
+    args.platAreaSqm ?? args.manualComps?.platAreaSqm;
 
   const hasCompInput =
+    (typeof derivedCompLandKrw === 'number' && derivedCompLandKrw > 0) ||
     (typeof compPricePerPyeong === 'number' && compPricePerPyeong > 0) ||
     (typeof targetExitPriceKrw === 'number' && targetExitPriceKrw > 0);
 
@@ -889,7 +914,9 @@ export function calculateTradingFinancials(args: {
     posture: 'trading',
     purchasePriceKrw: args.askingPriceKrw,
     totalAreaSqm,
+    platAreaSqm,
     comparablePricePerPyeongKrw: compPricePerPyeong,
+    comparableLandPricePerPyeongKrw: derivedCompLandKrw,
     targetExitPriceKrw,
   });
   return {

@@ -19,6 +19,13 @@ import { scrubTelemetryString } from '@/lib/qa/telemetry-scrubber';
 import { buildBasicImDocument } from '@/domain/building/im-core/basic-im-document';
 import { extractPureBuildingFacts } from '@/domain/building/im-core/facts';
 import { formatBasicCoverTitle } from '@/domain/building/mobile-im/pptx/pptx-renderer';
+import { buildSummaryFromOverview } from '@/domain/building/mobile-im/pptx/binder/archetype-builders';
+import {
+  computeCompsStats,
+  readBrokerExtras,
+  subjectLandPricePerPyeongManwon,
+} from '@/domain/building/mobile-im/pptx/broker-extras-slides';
+import { calculateFinancials } from '@/domain/building/mobile-im/financials';
 import {
   buildSummaryHighlights,
   extractSummaryFacts,
@@ -344,5 +351,93 @@ describe('Wave 4 — 3-Frontier Council Consensus & Critical Remediation Immunit
         expect(auditEgressText(sec.excerpt, `nl-${ed.edition}-${sec.section}`)).toEqual([]);
       }
     }
+  });
+
+  it('W4-08: owner_occupied applies Korean SME corporate HQ facility loan (LTV 60% · 4.5%) + 5.5% acquisition costs and suppresses duplicate unleveraged equity', () => {
+    const fin = calculateFinancials({
+      posture: 'owner_occupied',
+      purchasePriceKrw: 23_000_000_000,
+      totalAreaSqm: 2104.88,
+      platAreaSqm: 596,
+    });
+    expect(fin.assumedLtvPct).toBe(60);
+    expect(fin.loanAmountBil).toBe(138);
+    expect(fin.totalAcquisitionCostBil).toBeCloseTo(242.65, 2);
+    expect(fin.initialCashWithCostsBil).toBeCloseTo(104.7, 1);
+    expect(fin.disclaimer).toContain('9.4%');
+
+    const summary = buildSummaryFromOverview(
+      '| 항목 | 값 |\n|---|---|\n| 필요 실투자금 | 약 230억 원 |',
+      [{ headers: ['항목', '값'], rows: [['필요 실투자금', '약 230억 원']] }],
+      {
+        heroCard: {
+          posture: 'owner_occupied',
+          askingPriceDisplay: '230억 원',
+          pricePerPyeong: 36_122_061,
+          ownVsLeaseSavingsBil: 7.5,
+          breakevenYears: 4.2,
+        },
+        ssot_summary: {
+          asking_price_manwon: 2_300_000,
+          land_area_sqm: 596,
+          total_gross_area_sqm: 2104.88,
+        },
+      },
+      { raw_input: '연 임대료 절감액 약 7.5억원, 자가전환 손익분기 약 4.2년' },
+    );
+    const metrics = summary.metrics as Array<{ label: string; value: string; sub?: string }>;
+    expect(metrics.find((m) => m.label === '대지 평당 매매가')?.value).toBe('12,757만 원/평');
+    expect(metrics.find((m) => m.label === '예상 초기 자기자본')?.value).toBe('약 104.7억 원');
+    expect(metrics.find((m) => m.label === '예상 초기 자기자본')?.sub).toContain('LTV 60%');
+    expect(metrics.filter((m) => m.value.includes('230억'))).toHaveLength(1);
+  });
+
+  it('W4-09: trading A02 reconciles 1:1 with A26 land-per-pyeong comps gap and suppresses stale 13% / 20% HPR placeholders', () => {
+    const tradingBody = {
+      heroCard: {
+        posture: 'trading',
+        askingPriceDisplay: '760억 원',
+        pricePerPyeong: 75_181_277,
+        marketDiscountPct: 13,
+        targetHprPct: 20,
+      },
+      ssot_summary: {
+        asking_price_manwon: 7_600_000,
+        land_area_sqm: 1061.9,
+        land_area_pyeong: 321.2,
+        total_gross_area_sqm: 3341.8,
+      },
+      broker_extras: {
+        market_comps: [
+          { kind: 'transaction', location: '샘플동', price_eok: 173, land_price_per_pyeong_manwon: 23000 },
+          { kind: 'transaction', location: '샘플동', price_eok: 210, land_price_per_pyeong_manwon: 28000 },
+          { kind: 'transaction', location: '샘플동', price_eok: 240, land_price_per_pyeong_manwon: 30000 },
+          { kind: 'transaction', location: '샘플동', price_eok: 256, land_price_per_pyeong_manwon: 32000 },
+        ],
+      },
+    };
+
+    const subjectLand = subjectLandPricePerPyeongManwon(tradingBody.ssot_summary, tradingBody);
+    const extras = readBrokerExtras(tradingBody)!;
+    const a26Stats = computeCompsStats(extras.market_comps!, subjectLand);
+
+    const summary = buildSummaryFromOverview(
+      '| 항목 | 값 |\n|---|---|\n| 필요 실투자금 | 약 760억 원 |',
+      [{ headers: ['항목', '값'], rows: [['필요 실투자금', '약 760억 원']] }],
+      tradingBody,
+    );
+    const metrics = summary.metrics as Array<{ label: string; value: string; sub?: string }>;
+    const serialized = JSON.stringify(metrics);
+
+    expect(metrics.find((m) => m.label === '대지 평당 매매가')?.value).toBe(
+      `${subjectLand!.toLocaleString('ko-KR')}만 원/평`,
+    );
+    expect(metrics.find((m) => m.label === '인근 실거래 평균 대비')?.value).toContain(
+      `${Math.abs(a26Stats.gapPct!).toFixed(1)}% 할인`,
+    );
+    expect(metrics.find((m) => m.label === '총 취득원가 (부대비 포함)')?.value).toBe('약 801.8억 원');
+    expect(serialized).not.toContain('13% 저평가');
+    expect(serialized).not.toContain('20%');
+    expect(metrics.filter((m) => m.value.includes('760억'))).toHaveLength(1);
   });
 });

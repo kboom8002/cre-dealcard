@@ -90,6 +90,8 @@ export interface FinancialInputs {
 
   // ── Trading 전용 파라미터 ──
   comparablePricePerPyeongKrw?: number;
+  /** 인근 실거래/사례 대지 평당가(원) — 한국 중소형 CRE 시세비교 표준(토지평당가) 우선 적용 */
+  comparableLandPricePerPyeongKrw?: number;
   targetExitPriceKrw?: number;
   isBasicMode?: boolean;
 }
@@ -165,6 +167,11 @@ export interface FinancialOutputs {
   ownVsLeaseSavingsBil?: number | null;
   breakevenYears?: number | null;
   occupancyCostPerPyeongMonthly?: number | null;
+  /** 한국 중소법인 사옥 표준 차입(LTV 60%·연 4.5%) + 취득세·부대비용(5.5%) 반영 실투입 초기자본(억원) */
+  initialCashWithCostsBil?: number | null;
+  /** 취득세·부대비용 포함 실투입 초기자본 ÷ 연 순절감액 기준 TCO 손익분기(년) */
+  tcoBreakevenYears?: number | null;
+  assumedLtvPct?: number | null;
 
   marketDiscountPct?: number | null;
   targetHprPct?: number | null;
@@ -670,7 +677,14 @@ function calculateOwnerOccupiedPosture(inputs: FinancialInputs): FinancialOutput
     : (marketRentPerPyeong != null ? marketRentPerPyeong * selfUseAreaPyeong * 12 : null);
   const annualRentalIncomeKrw = (inputs.monthlyRentKrw ?? 0) * 12;
 
-  const loanKrw = inputs.loanAmountManwon ? inputs.loanAmountManwon * 10000 : 0;
+  // 한국 중소법인 사옥 매입 실무: 대출금 미입력 시 기업시설자금 표준 LTV 60% · 금리 연 4.5% 적용
+  const hasExplicitLoan = inputs.loanAmountManwon !== undefined && inputs.loanAmountManwon !== null;
+  const loanKrw = hasExplicitLoan
+    ? Math.max(0, inputs.loanAmountManwon! * 10000)
+    : purchasePrice > 0
+      ? Math.round(purchasePrice * 0.6)
+      : 0;
+  const assumedLtvPct = purchasePrice > 0 ? Math.round((loanKrw / purchasePrice) * 100) : null;
   const loanRate = 0.045;
   const annualDebtServiceKrw = loanKrw * loanRate;
   // 중개인 제시 절감액이 있으면 그 값을 우선 (구조화/원문 메모 명시값)
@@ -681,12 +695,27 @@ function calculateOwnerOccupiedPosture(inputs: FinancialInputs): FinancialOutput
   const ownVsLeaseSavingsKrw: number | null = brokerSavingsBil != null ? brokerSavingsBil * 1e8 : computedSavingsKrw;
   const ownVsLeaseSavingsBil = ownVsLeaseSavingsKrw != null ? parseFloat((ownVsLeaseSavingsKrw / 1e8).toFixed(1)) : null;
 
+  const acqTaxRate = 0.046;
+  const brokerFeeRate = 0.009;
+  const acquisitionTaxKrw = purchasePrice * acqTaxRate;
+  const brokerFeeKrw = purchasePrice * brokerFeeRate;
+  const totalAcquisitionCostKrw = purchasePrice + acquisitionTaxKrw + brokerFeeKrw;
+  const totalAcquisitionCostBil = parseFloat((totalAcquisitionCostKrw / 1e8).toFixed(2));
+  const acquisitionTaxBil = parseFloat((acquisitionTaxKrw / 1e8).toFixed(2));
+  const brokerFeeBil = parseFloat((brokerFeeKrw / 1e8).toFixed(2));
+
   const equityKrw = purchasePrice - loanKrw;
   const equityRequired = equityKrw > 0 ? parseFloat((equityKrw / 1e8).toFixed(1)) : null;
+  const initialCashWithCostsKrw = Math.max(0, equityKrw) + acquisitionTaxKrw + brokerFeeKrw;
+  const initialCashWithCostsBil = purchasePrice > 0 ? parseFloat((initialCashWithCostsKrw / 1e8).toFixed(1)) : null;
   const brokerBreakevenYears = Number(inputs.brokerBreakevenYears) > 0 ? Number(inputs.brokerBreakevenYears) : null;
   const breakevenYears = brokerBreakevenYears
     ?? ((equityKrw > 0 && ownVsLeaseSavingsKrw != null && ownVsLeaseSavingsKrw > 0)
       ? parseFloat((equityKrw / ownVsLeaseSavingsKrw).toFixed(1))
+      : null);
+  const tcoBreakevenYears = brokerBreakevenYears
+    ?? ((initialCashWithCostsKrw > 0 && ownVsLeaseSavingsKrw != null && ownVsLeaseSavingsKrw > 0)
+      ? parseFloat((initialCashWithCostsKrw / ownVsLeaseSavingsKrw).toFixed(1))
       : null);
 
   const monthlyMgmtFeeKrw = (inputs.mgmtFeeTotalManwon ?? 0) * 10000;
@@ -697,15 +726,6 @@ function calculateOwnerOccupiedPosture(inputs: FinancialInputs): FinancialOutput
   const pricePerSqm = (purchasePrice > 0 && inputs.totalAreaSqm && inputs.totalAreaSqm > 0)
     ? Math.round(purchasePrice / inputs.totalAreaSqm) : null;
   const pricePerPyeong = pricePerSqm ? Math.round(pricePerSqm * SQM_RATIO) : null;
-
-  const acqTaxRate = 0.046;
-  const brokerFeeRate = 0.009;
-  const acquisitionTaxKrw = purchasePrice * acqTaxRate;
-  const brokerFeeKrw = purchasePrice * brokerFeeRate;
-  const totalAcquisitionCostKrw = purchasePrice + acquisitionTaxKrw + brokerFeeKrw;
-  const totalAcquisitionCostBil = parseFloat((totalAcquisitionCostKrw / 1e8).toFixed(2));
-  const acquisitionTaxBil = parseFloat((acquisitionTaxKrw / 1e8).toFixed(2));
-  const brokerFeeBil = parseFloat((brokerFeeKrw / 1e8).toFixed(2));
   const loanAmountBil = loanKrw > 0 ? parseFloat((loanKrw / 1e8).toFixed(1)) : null;
 
   return {
@@ -716,7 +736,7 @@ function calculateOwnerOccupiedPosture(inputs: FinancialInputs): FinancialOutput
     pricePerSqm,
     pricePerPyeong,
     landValueRatio: null,
-    landValueRatioNote: "자가사용형 자산 — 사옥 실입주 임차 대비 절감액 분석 적용",
+    landValueRatioNote: "자가사용형 자산 — 기업시설자금 차입이자 및 취득부대비용 기반 사옥 전환 TCO 분석 적용",
     yieldOnCost: null,
     totalDepositBil: null,
     totalAcquisitionCostBil,
@@ -724,13 +744,16 @@ function calculateOwnerOccupiedPosture(inputs: FinancialInputs): FinancialOutput
     brokerFeeBil,
     loanAmountBil,
     equityRequired,
+    initialCashWithCostsBil,
+    tcoBreakevenYears,
+    assumedLtvPct,
     leveragedYield: null,
     dcf10Year: null,
     wacc: null,
     ownVsLeaseSavingsBil,
     breakevenYears,
     occupancyCostPerPyeongMonthly,
-    disclaimer: 'AI 사옥용 비용비교 추정값 (참고용). 시장 임대료 및 금융 조건에 따라 상이할 수 있습니다.',
+    disclaimer: '사옥 전환 TCO 추정값 (기업시설자금 표준 LTV 60%·금리 4.5%·일반취득세 4.6%+부대비 0.9% 가정). 과밀억제권역 내 설립·전입 5년 미만 법인 본점 취득 시 취득세 중과(9.4%) 여부를 반드시 세무 검토하시기 바랍니다.',
     grossYieldOnEquity: null,
     grossYieldStabilized: null,
     annualRentBil: null,
@@ -743,7 +766,16 @@ function calculateTradingPosture(inputs: FinancialInputs): FinancialOutputs {
   const pricePerSqm = (purchasePrice > 0 && inputs.totalAreaSqm && inputs.totalAreaSqm > 0)
     ? Math.round(purchasePrice / inputs.totalAreaSqm) : null;
   const pricePerPyeong = pricePerSqm ? Math.round(pricePerSqm * SQM_RATIO) : null;
+  const landPyeong = inputs.platAreaSqm && inputs.platAreaSqm > 0 ? inputs.platAreaSqm / SQM_RATIO : null;
+  const landPricePerPyeongKrw = purchasePrice > 0 && landPyeong && landPyeong > 0
+    ? Math.round(purchasePrice / landPyeong)
+    : null;
+  const landPricePerPyeong = landPricePerPyeongKrw ? Math.round(landPricePerPyeongKrw / 10000) : null;
 
+  const hasExplicitLandComp =
+    typeof inputs.comparableLandPricePerPyeongKrw === 'number' &&
+    Number.isFinite(inputs.comparableLandPricePerPyeongKrw) &&
+    inputs.comparableLandPricePerPyeongKrw > 0;
   const hasExplicitComp =
     typeof inputs.comparablePricePerPyeongKrw === 'number' &&
     Number.isFinite(inputs.comparablePricePerPyeongKrw) &&
@@ -757,10 +789,13 @@ function calculateTradingPosture(inputs: FinancialInputs): FinancialOutputs {
       ? parseFloat(inputs.marketDiscountPct.toFixed(1))
       : null;
 
+  // 한국 중소형 빌딩 시세비교 표준: 대지 평당가 비교사례가 있으면 최우선, 없으면 연면적 평당가 비교사례 폴백
   const marketDiscountPct = explicitMarketDiscount
-    ?? ((pricePerPyeong && comparablePricePerPyeong && comparablePricePerPyeong > 0)
-      ? parseFloat((((comparablePricePerPyeong * 10000 - pricePerPyeong) / (comparablePricePerPyeong * 10000)) * 100).toFixed(1))
-      : null);
+    ?? ((landPricePerPyeongKrw && hasExplicitLandComp)
+      ? parseFloat((((inputs.comparableLandPricePerPyeongKrw! - landPricePerPyeongKrw) / inputs.comparableLandPricePerPyeongKrw!) * 100).toFixed(1))
+      : ((pricePerPyeong && comparablePricePerPyeong && comparablePricePerPyeong > 0)
+        ? parseFloat((((comparablePricePerPyeong * 10000 - pricePerPyeong) / (comparablePricePerPyeong * 10000)) * 100).toFixed(1))
+        : null));
 
   const hasExplicitTargetExit =
     typeof inputs.targetExitPriceKrw === 'number' &&
@@ -791,9 +826,10 @@ function calculateTradingPosture(inputs: FinancialInputs): FinancialOutputs {
     irr5Year: null,
     pricePerSqm,
     pricePerPyeong,
+    landPricePerPyeong,
     landValueRatio: null,
     landValueRatioNote: hasGroundedTradingInputs
-      ? "단기매매형 자산 — 비교사례 및 마켓 갭(할인율) 분석 적용"
+      ? "단기매매형 자산 — 인근 거래사례 대지평당가 및 마켓 갭(할인율) 단일 정본 분석 적용"
       : tradingMissingNote,
     yieldOnCost: null,
     totalDepositBil: null,

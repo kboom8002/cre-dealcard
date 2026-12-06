@@ -20,6 +20,12 @@ import { formatLeaseAreaCompact, areaUnitFromHeader } from "./lease-area-format"
 import { resolveAreaInputUnit, PYEONG_TO_SQM_V15, type AreaInputUnit } from "../../rentroll-meta";
 import { buildYieldSetFromBody, YIELD_LABELS, summaryCapRateSub } from "../../yield-set";
 import { splitFloorAndUnit } from "../../floor-unit-resolver";
+import {
+  computeCompsStats,
+  formatGapPct,
+  readBrokerExtras,
+  subjectLandPricePerPyeongManwon,
+} from "../broker-extras-slides";
 
 /**
  * 아키타입별 props 변환기
@@ -1159,6 +1165,13 @@ export function buildSummaryFromOverview(markdown: string, tables: ParsedTable[]
     }
     } else if (posture === 'owner_occupied') {
     if (askPrice) metrics.push({ label: '매매 희망가', value: String(askPrice) });
+    const subjectLandPerPy = subjectLandPricePerPyeongManwon(body?.ssot_summary, body);
+    if (subjectLandPerPy) {
+      metrics.push({
+        label: '대지 평당 매매가',
+        value: `${subjectLandPerPy.toLocaleString('ko-KR')}만 원/평`,
+      });
+    }
     if (heroCard.pricePerPyeong) {
       const rawPerPy = Number(heroCard.pricePerPyeong);
       const formattedPerPy =
@@ -1172,16 +1185,50 @@ export function buildSummaryFromOverview(markdown: string, tables: ParsedTable[]
     if (ownerMemo.annualSavingsBil) {
       metrics.push({ label: '연 임대료 절감액', value: `약 ${ownerMemo.annualSavingsBil}억 원/년`, sub: BROKER_STATED_TAG });
     } else if (heroCard.ownVsLeaseSavingsBil) {
-      metrics.push({ label: '연 임대료 절감액', value: `약 ${heroCard.ownVsLeaseSavingsBil}억 원/년` });
+      metrics.push({
+        label: '연 임대료 절감액',
+        value: `약 ${heroCard.ownVsLeaseSavingsBil}억 원/년`,
+        sub: '대출이자(LTV 60%·4.5%) 차감',
+      });
     }
     if (ownerMemo.breakevenYears) {
       metrics.push({ label: '자가전환 손익분기', value: `약 ${ownerMemo.breakevenYears}년`, sub: BROKER_STATED_TAG });
     } else if (heroCard.breakevenYears && !ownerMemo.annualSavingsBil) {
       // 계산 손익분기는 계산 절감액을 전제로 함 — 절감액을 중개인 값으로 대체했다면 불일치하므로 생략
-      metrics.push({ label: '자가전환 손익분기', value: `약 ${heroCard.breakevenYears}년` });
+      metrics.push({
+        label: '자가전환 손익분기',
+        value: `약 ${heroCard.breakevenYears}년`,
+        sub: '초기자본 ÷ 연 순절감액',
+      });
+    }
+    // 한국 중소법인 사옥 매입 실무: 무차입 매매가 중복 표기 금지 → 기업시설자금(LTV 60%) + 일반취득세(4.6%)·부대비(0.9%) 기준 초기 필요 자기자본 제시
+    const rawOwnerAskManwon = Number(body?.ssot_summary?.asking_price_manwon ?? body?.asking_price_manwon ?? heroCard.asking_price_manwon ?? 0);
+    if (Number.isFinite(rawOwnerAskManwon) && rawOwnerAskManwon > 0) {
+      const explicitLoanManwon = Number(
+        body?.loan_amount_manwon ?? body?.ssot_summary?.loan_amount_manwon ?? 0,
+      );
+      const effectiveLoanManwon =
+        Number.isFinite(explicitLoanManwon) && explicitLoanManwon > 0
+          ? explicitLoanManwon
+          : Math.round(rawOwnerAskManwon * 0.6);
+      const ltvLabelPct = Math.round((effectiveLoanManwon / rawOwnerAskManwon) * 100);
+      const initialCashEok =
+        (Math.max(0, rawOwnerAskManwon - effectiveLoanManwon) + rawOwnerAskManwon * 0.055) / 10_000;
+      metrics.push({
+        label: '예상 초기 자기자본',
+        value: `약 ${initialCashEok.toFixed(1)}억 원`,
+        sub: `시설자금 LTV ${ltvLabelPct}% · 취득부대비 5.5% 포함`,
+      });
     }
     } else if (posture === 'trading') {
     if (askPrice) metrics.push({ label: '매매 희망가', value: String(askPrice) });
+    const subjectLandPerPy = subjectLandPricePerPyeongManwon(body?.ssot_summary, body);
+    if (subjectLandPerPy) {
+      metrics.push({
+        label: '대지 평당 매매가',
+        value: `${subjectLandPerPy.toLocaleString('ko-KR')}만 원/평`,
+      });
+    }
     if (heroCard.pricePerPyeong) {
       const rawPerPy = Number(heroCard.pricePerPyeong);
       const formattedPerPy =
@@ -1190,8 +1237,58 @@ export function buildSummaryFromOverview(markdown: string, tables: ParsedTable[]
           : `${Number(heroCard.pricePerPyeong).toLocaleString('ko-KR')}만 원/평`;
       metrics.push({ label: '연면적 평당 매매가', value: formattedPerPy });
     }
-    if (heroCard.marketDiscountPct) metrics.push({ label: '시세 할인율(갭)', value: `${heroCard.marketDiscountPct}% 저평가` });
-    if (heroCard.targetHprPct) metrics.push({ label: '목표 수익률(HPR)', value: `${heroCard.targetHprPct}%` });
+    // 한국 중소형 빌딩 시세비교 표준: A26 비교사례(대지평당가)가 있으면 A02 요약도 동일 표본·동일 괴리율 정본(computeCompsStats)으로 100% 단일화
+    const extras = readBrokerExtras(body);
+    const compsStats =
+      extras?.market_comps && extras.market_comps.length > 0
+        ? computeCompsStats(extras.market_comps, subjectLandPerPy)
+        : null;
+    if (compsStats && compsStats.gapPct !== undefined && compsStats.gapBasis) {
+      const avgUnit = compsStats.transactionAvg ?? compsStats.listingAvg;
+      const sampleCount =
+        compsStats.gapBasis === '실거래 평균'
+          ? `실거래 ${compsStats.transactionCount}건`
+          : `매물 ${compsStats.listingCount}건`;
+      metrics.push({
+        label: `인근 ${compsStats.gapBasis} 대비`,
+        value:
+          compsStats.gapPct < 0
+            ? `${formatGapPct(compsStats.gapPct)} (${Math.abs(compsStats.gapPct).toFixed(1)}% 할인)`
+            : formatGapPct(compsStats.gapPct),
+        sub: avgUnit
+          ? `대지평당 평균 ${avgUnit.toLocaleString('ko-KR')}만 (${sampleCount} · 미검증)`
+          : `${sampleCount} · 중개인 제공`,
+      });
+    } else if (heroCard.marketDiscountPct != null) {
+      metrics.push({
+        label: '비교 사례 대비 할인율',
+        value: `${heroCard.marketDiscountPct}% 할인`,
+        sub: '비교 평당가 기준',
+      });
+    }
+    const hasExplicitTargetExit = Boolean(
+      body?.targetExitPriceKrw ||
+        body?.ssot_summary?.target_exit_price_krw ||
+        body?.tradingSpec?.targetExitPriceKrw,
+    );
+    if (heroCard.targetHprPct && (hasExplicitTargetExit || !compsStats)) {
+      metrics.push({
+        label: '목표 보유수익률(HPR)',
+        value: `${heroCard.targetHprPct}%`,
+        sub: '목표 매각가 가정 기준',
+      });
+    }
+    const rawTradingAskManwon = Number(
+      body?.ssot_summary?.asking_price_manwon ?? body?.asking_price_manwon ?? heroCard.asking_price_manwon ?? 0,
+    );
+    if (Number.isFinite(rawTradingAskManwon) && rawTradingAskManwon > 0) {
+      const totalAcqEok = (rawTradingAskManwon * 1.055) / 10_000;
+      metrics.push({
+        label: '총 취득원가 (부대비 포함)',
+        value: `약 ${totalAcqEok.toFixed(1)}억 원`,
+        sub: '취득세 4.6% · 중개보수 등 5.5% 가산',
+      });
+    }
     } else if (posture === 'development') {
     if (askPrice) metrics.push({ label: '토지 매입가', value: String(askPrice) });
     const devMemo = resolveBrokerMemoFacts(body, building).development;
@@ -1273,6 +1370,8 @@ export function buildSummaryFromOverview(markdown: string, tables: ParsedTable[]
         const val = stripMarkdown(row[1]);
         if (posture === 'owner_occupied' && /수익률/.test(lbl) && val === '-') continue;
         if (/^(필요\s*)?실투자금$/.test(lbl) && cleanAskNum && val.replace(/[^0-9.]/g, '') === cleanAskNum) {
+          // owner_occupied·trading은 상단에 차입·취득부대비 반영 지표를 이미 추가했으므로 무차입 매매가 중복 행은 생략
+          if (posture === 'owner_occupied' || posture === 'trading') continue;
           lbl = '매입 기준 자금 (취득비용 별도)';
         }
         const key = normMetricKey(lbl);

@@ -1129,8 +1129,15 @@ export class MobileImPptxRenderer {
           if (Number.isFinite(askManwon) && askManwon > 0) {
             const unitPrice = landPy > 0 ? Math.round(askManwon / landPy) : 0;
             const gfaUnitPrice = gfaPy > 0 ? Math.round(askManwon / gfaPy) : 0;
-            // Rule 34: 중개인이 메모에 명시한 토지평당가가 있으면 계산값보다 우선(두 숫자 동시 표기 금지) — 출처 라벨 병기
-            const statedLandPrice = resolveBrokerMemoFacts(input.doc.body, input.building).development.landPricePerPyeongManwon;
+            // Rule 34 & Rule 75: 개발형(development)이거나 면적 결측으로 계산 불가할 때만 중개인 메모 토지평당가 오버라이드 허용.
+            // 매각차익형(trading)·수익형·사옥형은 매매가÷대지면적(㎡ 정본) 단일 산식으로 A02·A04·A26·A27 전 구간 1원 단위까지 일치시킨다.
+            const bldgPosture = String(
+              input.posture || input.doc.body?.heroCard?.posture || input.doc.body?.posture || '',
+            );
+            const rawMemoLandPrice = resolveBrokerMemoFacts(input.doc.body, input.building).development
+              .landPricePerPyeongManwon;
+            const statedLandPrice =
+              bldgPosture === 'development' || unitPrice <= 0 ? rawMemoLandPrice : undefined;
             if (statedLandPrice) {
               const gfaTail = gfaUnitPrice > 0 ? ` · 연면적 ${gfaUnitPrice.toLocaleString()}만/평` : '';
               dataMap['building'].priceTable2 = {
