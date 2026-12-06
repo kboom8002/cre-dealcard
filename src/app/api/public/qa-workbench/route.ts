@@ -197,6 +197,11 @@ export interface QaFeedbackPin {
   pinMode?: "issue" | "redpen";
   originalText?: string | null;
   suggestedText?: string | null;
+  reasonCategory?: string | null;
+  reviewerId?: string | null;
+  reviewerName?: string | null;
+  caseId?: string | null;
+  aspectId?: string | null;
   screenshotDataUrl?: string | null;
 }
 
@@ -308,6 +313,26 @@ async function loadMergedQaPins(
               suggestedText:
                 typeof meta.suggestedText === "string"
                   ? meta.suggestedText.slice(0, 300)
+                  : null,
+              reasonCategory:
+                typeof meta.reasonCategory === "string"
+                  ? meta.reasonCategory.slice(0, 60)
+                  : null,
+              reviewerId:
+                typeof meta.reviewerId === "string"
+                  ? meta.reviewerId.slice(0, 40)
+                  : null,
+              reviewerName:
+                typeof meta.reviewerName === "string"
+                  ? meta.reviewerName.slice(0, 60)
+                  : null,
+              caseId:
+                typeof meta.caseId === "string"
+                  ? meta.caseId.slice(0, 40)
+                  : null,
+              aspectId:
+                typeof meta.aspectId === "string"
+                  ? meta.aspectId.slice(0, 60)
                   : null,
               screenshotDataUrl:
                 typeof meta.screenshotDataUrl === "string" &&
@@ -1020,6 +1045,95 @@ export async function GET(req: NextRequest) {
       pScoreConfigSha256: P_SCORE_CONFIG_SHA256,
       report,
       briefMarkdown,
+    });
+  }
+
+  if (queryMode === "sessions") {
+    const targetSids = rawSessionIdsParam
+      ? rawSessionIdsParam
+          .split(",")
+          .map((s) => s.trim())
+          .filter((s) => SESSION_ID_RE.test(s))
+          .slice(0, 10)
+      : [];
+    const sessionsOut: Record<string, Record<string, unknown> | null> = {};
+    const supabase = tryCreateServiceClient();
+
+    for (const sid of targetSids) {
+      let resolved: Record<string, unknown> | null = null;
+      if (supabase) {
+        try {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          let sq: any = supabase
+            .from("activity_events")
+            .select("id, event_type, metadata, created_at")
+            .eq("entity_type", "qa_workbench")
+            .in("event_type", ["qa_workbench_submitted", "qa_workbench_synced"]);
+          if (typeof sq.eq === "function") {
+            sq = sq.eq("metadata->>session_id", sid);
+          }
+          if (typeof sq.order === "function") {
+            sq = sq.order("created_at", { ascending: false });
+          }
+          if (typeof sq.limit === "function") {
+            sq = sq.limit(5);
+          }
+          const sRes = await sq;
+          const matched = Array.isArray(sRes?.data)
+            ? sRes.data.find(
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                (r: any) => r?.metadata && r.metadata.session_id === sid
+              )
+            : null;
+          if (matched?.metadata) {
+            const meta = matched.metadata as Record<string, unknown>;
+            resolved = {
+              workbenchId: String(meta.workbench_id || DEFAULT_WORKBENCH_ID),
+              sessionId: sid,
+              mode:
+                matched.event_type === "qa_workbench_submitted"
+                  ? "submit"
+                  : "sync",
+              syncedAt: String(matched.created_at || new Date().toISOString()),
+              testerName:
+                typeof meta.tester_name === "string" ? meta.tester_name : "",
+              testerOrg:
+                typeof meta.tester_org === "string" ? meta.tester_org : "",
+              overallComment:
+                typeof meta.overall_comment === "string"
+                  ? meta.overall_comment
+                  : "",
+              records:
+                meta.records && typeof meta.records === "object"
+                  ? meta.records
+                  : {},
+            };
+          }
+        } catch {
+          // Fall back to memory store below
+        }
+      }
+      if (!resolved) {
+        const mem = getMemorySessionStore().get(sid);
+        if (mem) {
+          resolved = {
+            workbenchId: mem.workbenchId,
+            sessionId: mem.sessionId,
+            mode: mem.mode,
+            syncedAt: mem.syncedAt,
+            testerName: mem.testerName,
+            testerOrg: mem.testerOrg,
+            overallComment: mem.overallComment,
+            records: mem.records,
+          };
+        }
+      }
+      sessionsOut[sid] = resolved;
+    }
+
+    return NextResponse.json({
+      ok: true,
+      sessions: sessionsOut,
     });
   }
 
@@ -3636,6 +3750,26 @@ export async function POST(req: NextRequest) {
         typeof body.suggestedText === "string" && body.suggestedText.trim()
           ? body.suggestedText.trim().slice(0, 300)
           : null;
+      const reasonCategory =
+        typeof body.reasonCategory === "string" && body.reasonCategory.trim()
+          ? body.reasonCategory.trim().slice(0, 60)
+          : null;
+      const reviewerId =
+        typeof body.reviewerId === "string" && body.reviewerId.trim()
+          ? body.reviewerId.trim().slice(0, 40)
+          : null;
+      const reviewerName =
+        typeof body.reviewerName === "string" && body.reviewerName.trim()
+          ? body.reviewerName.trim().slice(0, 60)
+          : null;
+      const caseId =
+        typeof body.caseId === "string" && body.caseId.trim()
+          ? body.caseId.trim().slice(0, 40)
+          : null;
+      const aspectId =
+        typeof body.aspectId === "string" && body.aspectId.trim()
+          ? body.aspectId.trim().slice(0, 60)
+          : null;
       const screenshotDataUrl =
         typeof body.screenshotDataUrl === "string" &&
         body.screenshotDataUrl.startsWith("data:image/") &&
@@ -3697,6 +3831,11 @@ export async function POST(req: NextRequest) {
         pinMode,
         originalText,
         suggestedText,
+        reasonCategory,
+        reviewerId,
+        reviewerName,
+        caseId,
+        aspectId,
         screenshotDataUrl,
       };
 

@@ -1,61 +1,96 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
   ShowcaseDeliverableViewer,
   type ShowcaseActiveContext,
   type ShowcaseScenarioBadge,
 } from "@/components/qa-showcase/ShowcaseDeliverableViewer";
+import { ShowcaseMultiAspectPanel } from "@/components/qa-showcase/ShowcaseMultiAspectPanel";
+import { ShowcaseTriadSummaryDrawer } from "@/components/qa-showcase/ShowcaseTriadSummaryDrawer";
 import {
   OUTPUT_SHOWCASE_SCENARIOS,
   QA_OUTPUT_SHOWCASE_WORKBENCH_ID,
+  type ShowcaseCategory,
   type ShowcaseScenarioUnion,
 } from "@/lib/qa/output-showcase-scenarios";
+import {
+  ALL_TRIAD_SESSION_IDS,
+  TRIAD_REVIEWER_MAP,
+  TRIAD_REVIEWER_PROFILES,
+  buildTriadComparisonReport,
+  computeAspectMetrics,
+  deriveRecommendedStatusFromScores,
+  resolveTriadReviewerId,
+  type CopyCritiqueReasonCode,
+  type ScenarioCopyBlock,
+  type ShowcasePinItemV6,
+  type ShowcaseVerdictRecordV6,
+  type ShowcaseVerdictStatus,
+  type TriadReviewerId,
+} from "@/lib/qa/showcase-multi-critique-schema";
 import {
   appendQaParamsToHref,
   buildQaAuthHeaders,
 } from "@/lib/qa/qa-client-auth";
 
-type BrokerVerdictStatus = "PASS" | "NEEDS_POLISH" | "FAIL";
-
-interface ShowcaseVerdictRecord {
-  status: BrokerVerdictStatus;
-  memo?: string;
-  updatedAt: string;
-}
-
-const SESSION_ID = "qa-output-showcase-broker";
-const LOCAL_STORAGE_KEY = "cre_qa_output_showcase_v1";
-
-function readInitialVerdicts(): Record<string, ShowcaseVerdictRecord> {
+function readInitialVerdicts(
+  storageKey: string
+): Record<string, ShowcaseVerdictRecordV6> {
   if (typeof window === "undefined") return {};
   try {
-    const raw = window.localStorage.getItem(LOCAL_STORAGE_KEY);
+    const raw = window.localStorage.getItem(storageKey);
     if (!raw) return {};
-    const parsed = JSON.parse(raw) as Record<string, ShowcaseVerdictRecord>;
+    const parsed = JSON.parse(raw) as Record<string, ShowcaseVerdictRecordV6>;
     return parsed && typeof parsed === "object" ? parsed : {};
   } catch {
     return {};
   }
 }
 
-function verdictBadgeMeta(status?: BrokerVerdictStatus): ShowcaseScenarioBadge {
+function readStoredReviewerName(storageKey: string): string {
+  if (typeof window === "undefined") return "";
+  try {
+    return window.localStorage.getItem(storageKey) || "";
+  } catch {
+    return "";
+  }
+}
+
+function verdictBadgeMeta(
+  record: ShowcaseVerdictRecordV6 | undefined,
+  category: ShowcaseCategory
+): ShowcaseScenarioBadge {
+  const metrics = computeAspectMetrics(record, category);
+  const status =
+    record?.status || deriveRecommendedStatusFromScores(record, category);
+  const avgSuffix =
+    metrics.average !== null ? ` · ${metrics.average.toFixed(1)}` : "";
+
   if (status === "PASS") {
     return {
-      label: "적합 (PASS)",
+      label: `적합 (PASS)${avgSuffix}`,
       chipClass: "bg-emerald-100 text-emerald-900 border-emerald-300",
     };
   }
   if (status === "NEEDS_POLISH") {
     return {
-      label: "손질 필요",
+      label: `손질 필요${avgSuffix}`,
       chipClass: "bg-amber-100 text-amber-900 border-amber-300",
     };
   }
   if (status === "FAIL") {
     return {
-      label: "수정 필수 (FAIL)",
+      label: `수정 필수 (FAIL)${avgSuffix}`,
       chipClass: "bg-rose-100 text-rose-900 border-rose-300",
     };
   }
@@ -65,15 +100,47 @@ function verdictBadgeMeta(status?: BrokerVerdictStatus): ShowcaseScenarioBadge {
   };
 }
 
-export default function QaShowcasePage() {
+function QaShowcasePageInner() {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  const initialReviewerId = resolveTriadReviewerId(
+    searchParams?.get?.("reviewer")
+  );
+  const initialSummaryOpen = searchParams?.get?.("view") === "summary";
+
+  const [reviewerId, setReviewerId] =
+    useState<TriadReviewerId>(initialReviewerId);
+  const activeProfile = TRIAD_REVIEWER_MAP[reviewerId];
+
+  const [reviewerName, setReviewerName] = useState<string>(() =>
+    readStoredReviewerName(TRIAD_REVIEWER_MAP[initialReviewerId].nameStorageKey)
+  );
   const [verdicts, setVerdicts] = useState<
-    Record<string, ShowcaseVerdictRecord>
-  >(() => readInitialVerdicts());
+    Record<string, ShowcaseVerdictRecordV6>
+  >(() =>
+    readInitialVerdicts(TRIAD_REVIEWER_MAP[initialReviewerId].storageKey)
+  );
+
+  const [triadOpen, setTriadOpen] = useState<boolean>(initialSummaryOpen);
+  const [triadLoading, setTriadLoading] = useState<boolean>(false);
+  const [triadRecordsByReviewer, setTriadRecordsByReviewer] = useState<
+    Partial<Record<TriadReviewerId, Record<string, ShowcaseVerdictRecordV6>>>
+  >({});
+  const [triadReviewerNames, setTriadReviewerNames] = useState<
+    Partial<Record<TriadReviewerId, string>>
+  >({});
+  const [allTriadPins, setAllTriadPins] = useState<ShowcasePinItemV6[]>([]);
+  const [shareCopyToast, setShareCopyToast] = useState<string>("");
+
   const [syncMessage, setSyncMessage] = useState<string>("");
   const [submitMessage, setSubmitMessage] = useState<string>("");
   const [submittingAll, setSubmittingAll] = useState<boolean>(false);
 
   const [pinTargetLabel, setPinTargetLabel] = useState<string>("전체 화면");
+  const [selectedReasonCode, setSelectedReasonCode] = useState<
+    CopyCritiqueReasonCode | ""
+  >("");
   const [originalText, setOriginalText] = useState<string>("");
   const [suggestedText, setSuggestedText] = useState<string>("");
   const [pinNote, setPinNote] = useState<string>("");
@@ -81,48 +148,187 @@ export default function QaShowcasePage() {
   const [pinFeedback, setPinFeedback] = useState<string>("");
 
   const pinNoteInputRef = useRef<HTMLTextAreaElement | null>(null);
+  const suggestedInputRef = useRef<HTMLTextAreaElement | null>(null);
+  const memoDebounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null
+  );
 
+  const loadTriadSnapshot = useCallback(async () => {
+    setTriadLoading(true);
+    const sidsParam = encodeURIComponent(ALL_TRIAD_SESSION_IDS.join(","));
+    const headers = buildQaAuthHeaders();
+    try {
+      const [sessionsRes, pinsRes] = await Promise.all([
+        fetch(`/api/public/qa-workbench?mode=sessions&sessionIds=${sidsParam}`, {
+          cache: "no-store",
+          headers,
+        }).catch(() => null),
+        fetch(`/api/public/qa-workbench?mode=pins&sessionIds=${sidsParam}`, {
+          cache: "no-store",
+          headers,
+        }).catch(() => null),
+      ]);
+
+      const nextByReviewer: Partial<
+        Record<TriadReviewerId, Record<string, ShowcaseVerdictRecordV6>>
+      > = {};
+      const nextNames: Partial<Record<TriadReviewerId, string>> = {};
+
+      for (const prof of TRIAD_REVIEWER_PROFILES) {
+        const localFallback = readInitialVerdicts(prof.storageKey);
+        if (Object.keys(localFallback).length > 0) {
+          nextByReviewer[prof.id] = localFallback;
+        }
+        const localName = readStoredReviewerName(prof.nameStorageKey);
+        if (localName) nextNames[prof.id] = localName;
+      }
+
+      if (sessionsRes?.ok) {
+        const sJson = (await sessionsRes.json().catch(() => null)) as {
+          ok?: boolean;
+          sessions?: Record<
+            string,
+            {
+              testerName?: string;
+              records?: Record<string, ShowcaseVerdictRecordV6>;
+            } | null
+          >;
+        } | null;
+        if (sJson?.sessions && typeof sJson.sessions === "object") {
+          for (const prof of TRIAD_REVIEWER_PROFILES) {
+            const snap = sJson.sessions[prof.sessionId];
+            if (snap?.records && typeof snap.records === "object") {
+              nextByReviewer[prof.id] = {
+                ...snap.records,
+                ...(prof.id === reviewerId ? {} : nextByReviewer[prof.id] || {}),
+              };
+            }
+            if (snap?.testerName?.trim()) {
+              nextNames[prof.id] = snap.testerName.trim();
+            }
+          }
+        }
+      }
+
+      if (pinsRes?.ok) {
+        const pJson = (await pinsRes.json().catch(() => null)) as {
+          ok?: boolean;
+          pins?: ShowcasePinItemV6[];
+        } | null;
+        if (Array.isArray(pJson?.pins)) {
+          setAllTriadPins(pJson.pins);
+        }
+      }
+
+      setTriadRecordsByReviewer(nextByReviewer);
+      setTriadReviewerNames(nextNames);
+    } finally {
+      setTriadLoading(false);
+    }
+  }, [reviewerId]);
+
+  // 활성 평가자 세션 초기 로드
   useEffect(() => {
     let cancelled = false;
-    async function loadSession() {
+    const localRecs = readInitialVerdicts(activeProfile.storageKey);
+    const localName = readStoredReviewerName(activeProfile.nameStorageKey);
+    setVerdicts(localRecs);
+    setReviewerName(localName);
+    setSyncMessage("");
+    setSubmitMessage("");
+
+    async function loadActiveReviewerSession() {
       try {
         const sessRes = await fetch(
-          `/api/public/qa-workbench?sessionId=${encodeURIComponent(SESSION_ID)}`,
-          { cache: "no-store" }
+          `/api/public/qa-workbench?sessionId=${encodeURIComponent(
+            activeProfile.sessionId
+          )}`,
+          { cache: "no-store", headers: buildQaAuthHeaders() }
         );
         if (sessRes.ok) {
           const sessJson = (await sessRes.json()) as {
             found?: boolean;
-            session?: { records?: Record<string, ShowcaseVerdictRecord> };
+            session?: {
+              testerName?: string;
+              records?: Record<string, ShowcaseVerdictRecordV6>;
+            };
           };
           const recs = sessJson?.session?.records;
           if (!cancelled && sessJson?.found && recs && typeof recs === "object") {
             setVerdicts((prev) => ({ ...recs, ...prev }));
+            if (sessJson.session?.testerName && !localName) {
+              setReviewerName(sessJson.session.testerName);
+            }
           }
         }
       } catch {
-        // non-blocking
+        // non-blocking offline fallback
       }
     }
-    void loadSession();
+    void loadActiveReviewerSession();
+    void loadTriadSnapshot();
+
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [activeProfile.nameStorageKey, activeProfile.sessionId, activeProfile.storageKey, loadTriadSnapshot]);
+
+  const handleSelectReviewer = useCallback(
+    (nextId: TriadReviewerId) => {
+      if (nextId === reviewerId) return;
+      setReviewerId(nextId);
+      try {
+        if (typeof window !== "undefined") {
+          const baseQs =
+            window.location.search || searchParams?.toString?.() || "";
+          const params = new URLSearchParams(baseQs);
+          params.set("reviewer", nextId);
+          window.history.replaceState(
+            null,
+            "",
+            `${pathname || "/qa-showcase"}?${params.toString()}`
+          );
+        }
+      } catch {
+        // ignore history edge cases
+      }
+    },
+    [pathname, reviewerId, searchParams]
+  );
+
+  const handleChangeReviewerName = useCallback(
+    (nextName: string) => {
+      setReviewerName(nextName);
+      try {
+        window.localStorage.setItem(activeProfile.nameStorageKey, nextName);
+      } catch {
+        // ignore
+      }
+    },
+    [activeProfile.nameStorageKey]
+  );
 
   const persistVerdicts = useCallback(
     async (
-      nextVerdicts: Record<string, ShowcaseVerdictRecord>,
+      nextVerdicts: Record<string, ShowcaseVerdictRecordV6>,
       mode: "sync" | "submit"
     ) => {
       try {
         window.localStorage.setItem(
-          LOCAL_STORAGE_KEY,
+          activeProfile.storageKey,
           JSON.stringify(nextVerdicts)
         );
       } catch {
         // ignore
       }
+
+      setTriadRecordsByReviewer((prev) => ({
+        ...prev,
+        [reviewerId]: nextVerdicts,
+      }));
+
+      const displayTesterName =
+        reviewerName.trim() || activeProfile.label;
 
       const res = await fetch("/api/public/qa-workbench", {
         method: "POST",
@@ -133,9 +339,9 @@ export default function QaShowcasePage() {
         body: JSON.stringify({
           mode,
           workbenchId: QA_OUTPUT_SHOWCASE_WORKBENCH_ID,
-          sessionId: SESSION_ID,
-          testerName: "중개인 쇼룸 검수",
-          testerOrg: "output-first-v3",
+          sessionId: activeProfile.sessionId,
+          testerName: displayTesterName,
+          testerOrg: `triad-v6-${reviewerId}`,
           records: nextVerdicts,
         }),
       });
@@ -147,21 +353,28 @@ export default function QaShowcasePage() {
         summary?: { verdictLabel?: string; completedCount?: number };
       };
     },
-    []
+    [activeProfile.label, activeProfile.sessionId, activeProfile.storageKey, reviewerId, reviewerName]
   );
 
   const handleSetVerdict = useCallback(
-    async (caseId: string, status: BrokerVerdictStatus) => {
-      const next: Record<string, ShowcaseVerdictRecord> = {
+    async (
+      caseId: string,
+      status: ShowcaseVerdictStatus,
+      category: ShowcaseCategory
+    ) => {
+      const prevRec = verdicts[caseId];
+      const next: Record<string, ShowcaseVerdictRecordV6> = {
         ...verdicts,
         [caseId]: {
+          ...prevRec,
           status,
-          memo: verdicts[caseId]?.memo,
+          reviewerId,
+          reviewerName: reviewerName.trim() || undefined,
           updatedAt: new Date().toISOString(),
         },
       };
       setVerdicts(next);
-      const badgeText = verdictBadgeMeta(status).label;
+      const badgeText = verdictBadgeMeta(next[caseId], category).label;
       setSyncMessage(`${caseId} 판정 '${badgeText}' 저장 중...`);
       try {
         const res = await persistVerdicts(next, "sync");
@@ -174,7 +387,68 @@ export default function QaShowcasePage() {
         setSyncMessage(`${caseId} 판정 '${badgeText}' 브라우저에 임시 저장됨`);
       }
     },
-    [verdicts, persistVerdicts]
+    [verdicts, reviewerId, reviewerName, persistVerdicts]
+  );
+
+  const handleSetAspectScore = useCallback(
+    async (caseId: string, axisId: string, score: number) => {
+      const prevRec = verdicts[caseId];
+      const nextScores = {
+        ...(prevRec?.aspectScores || {}),
+        [axisId]: score,
+      };
+      const next: Record<string, ShowcaseVerdictRecordV6> = {
+        ...verdicts,
+        [caseId]: {
+          ...prevRec,
+          aspectScores: nextScores,
+          reviewerId,
+          reviewerName: reviewerName.trim() || undefined,
+          updatedAt: new Date().toISOString(),
+        },
+      };
+      setVerdicts(next);
+      setSyncMessage(`${caseId} 다면 점수(${score}점) 저장 중...`);
+      try {
+        await persistVerdicts(next, "sync");
+        setSyncMessage(`${caseId} 다면 품평 점수가 자동 저장되었습니다.`);
+      } catch {
+        setSyncMessage(`${caseId} 다면 품평 점수가 브라우저에 임시 저장됨`);
+      }
+    },
+    [verdicts, reviewerId, reviewerName, persistVerdicts]
+  );
+
+  const handleChangeCaseMemo = useCallback(
+    (caseId: string, memo: string) => {
+      const prevRec = verdicts[caseId];
+      const next: Record<string, ShowcaseVerdictRecordV6> = {
+        ...verdicts,
+        [caseId]: {
+          ...prevRec,
+          memo,
+          reviewerId,
+          reviewerName: reviewerName.trim() || undefined,
+          updatedAt: new Date().toISOString(),
+        },
+      };
+      setVerdicts(next);
+      try {
+        window.localStorage.setItem(
+          activeProfile.storageKey,
+          JSON.stringify(next)
+        );
+      } catch {
+        // ignore
+      }
+      if (memoDebounceTimerRef.current) {
+        clearTimeout(memoDebounceTimerRef.current);
+      }
+      memoDebounceTimerRef.current = setTimeout(() => {
+        void persistVerdicts(next, "sync").catch(() => {});
+      }, 650);
+    },
+    [activeProfile.storageKey, persistVerdicts, reviewerId, reviewerName, verdicts]
   );
 
   const handleSubmitAllVerdicts = useCallback(async () => {
@@ -184,9 +458,10 @@ export default function QaShowcasePage() {
       const res = await persistVerdicts(verdicts, "submit");
       setSubmitMessage(
         res.summary?.verdictLabel
-          ? `서버 최종 제출 완료: ${res.summary.verdictLabel}`
-          : "현재 22종 판정을 서버에 최종 제출했습니다."
+          ? `서버 최종 제출 완료 (${activeProfile.shortLabel}): ${res.summary.verdictLabel}`
+          : `${activeProfile.shortLabel} 22종 품평을 서버에 최종 제출했습니다.`
       );
+      void loadTriadSnapshot();
     } catch {
       setSubmitMessage(
         "서버 제출 중 네트워크 오류가 발생했습니다. 브라우저에 임시 보관 중입니다."
@@ -194,7 +469,7 @@ export default function QaShowcasePage() {
     } finally {
       setSubmittingAll(false);
     }
-  }, [verdicts, persistVerdicts]);
+  }, [activeProfile.shortLabel, loadTriadSnapshot, persistVerdicts, verdicts]);
 
   const handleScenarioChange = useCallback((scenario: ShowcaseScenarioUnion) => {
     setPinTargetLabel(`${scenario.id} · 전체 화면`);
@@ -209,6 +484,16 @@ export default function QaShowcasePage() {
       setPinTargetLabel(slideLabel);
       setPinFeedback("");
       pinNoteInputRef.current?.focus();
+    },
+    []
+  );
+
+  const handlePickCopyBlock = useCallback(
+    (block: ScenarioCopyBlock, scenario: ShowcaseScenarioUnion) => {
+      setPinTargetLabel(`${scenario.id} · ${block.slotLabel}`);
+      setOriginalText(block.text);
+      setPinFeedback("");
+      suggestedInputRef.current?.focus();
     },
     []
   );
@@ -247,8 +532,8 @@ export default function QaShowcasePage() {
         },
         body: JSON.stringify({
           mode: "pin",
-          sessionId: SESSION_ID,
-          authorRole: "broker",
+          sessionId: activeProfile.sessionId,
+          authorRole: activeProfile.pinAuthorRole,
           pinMode: isRedPen ? "redpen" : "issue",
           workspace,
           routePath: "/qa-showcase",
@@ -261,11 +546,16 @@ export default function QaShowcasePage() {
           builtAt: ctx.buildStamp.builtAt,
           originalText: trimmedOrig || undefined,
           suggestedText: trimmedSuggested || undefined,
+          reasonCategory: selectedReasonCode || undefined,
+          reviewerId,
+          reviewerName: reviewerName.trim() || activeProfile.shortLabel,
+          caseId: ctx.activeScenario.id,
         }),
       });
       const json = (await res.json().catch(() => null)) as {
         ok?: boolean;
         error?: string;
+        pin?: ShowcasePinItemV6;
       } | null;
       if (!res.ok || !json?.ok) {
         setPinFeedback(
@@ -274,11 +564,18 @@ export default function QaShowcasePage() {
         return;
       }
 
+      if (json.pin) {
+        setAllTriadPins((prev) => [
+          json.pin!,
+          ...prev.filter((p) => p.id !== json.pin!.id),
+        ]);
+      }
       setOriginalText("");
       setSuggestedText("");
       setPinNote("");
+      setSelectedReasonCode("");
       setPinFeedback(
-        "의견이 검수 허브(/qa-signoff)에 저장되었습니다. 미팅 보드에서 바로 확인됩니다."
+        "의견이 검수 허브 및 3인 비교 보드에 저장되었습니다."
       );
     } catch {
       setPinFeedback("네트워크 오류로 의견을 저장하지 못했습니다.");
@@ -287,269 +584,312 @@ export default function QaShowcasePage() {
     }
   };
 
+  const handleCopyReviewerShareUrl = async (targetRole: TriadReviewerId) => {
+    const origin =
+      typeof window !== "undefined"
+        ? window.location.origin
+        : "https://www.credeal.net";
+    const href = appendQaParamsToHref(
+      `/qa-showcase?reviewer=${targetRole}`,
+      "master"
+    );
+    const fullUrl = href.startsWith("http") ? href : `${origin}${href}`;
+    try {
+      await navigator.clipboard.writeText(fullUrl);
+      setShareCopyToast(
+        `${TRIAD_REVIEWER_MAP[targetRole].shortLabel} 전용 품평 링크를 복사했습니다.`
+      );
+      window.setTimeout(() => setShareCopyToast(""), 2600);
+    } catch {
+      setShareCopyToast(`직접 복사: ${fullUrl}`);
+    }
+  };
+
+  const effectiveTriadRecords = useMemo(
+    () => ({
+      ...triadRecordsByReviewer,
+      [reviewerId]: verdicts,
+    }),
+    [reviewerId, triadRecordsByReviewer, verdicts]
+  );
+
+  const effectiveTriadNames = useMemo(
+    () => ({
+      ...triadReviewerNames,
+      ...(reviewerName.trim() ? { [reviewerId]: reviewerName.trim() } : {}),
+    }),
+    [reviewerId, reviewerName, triadReviewerNames]
+  );
+
+  const triadReport = useMemo(
+    () =>
+      buildTriadComparisonReport({
+        recordsByReviewer: effectiveTriadRecords,
+        reviewerNames: effectiveTriadNames,
+        pins: allTriadPins,
+      }),
+    [allTriadPins, effectiveTriadNames, effectiveTriadRecords]
+  );
+
   const decidedCount = useMemo(
     () =>
-      OUTPUT_SHOWCASE_SCENARIOS.filter((s) => Boolean(verdicts[s.id]?.status))
-        .length,
+      OUTPUT_SHOWCASE_SCENARIOS.filter((s) => {
+        const rec = verdicts[s.id];
+        return Boolean(
+          rec?.status || deriveRecommendedStatusFromScores(rec, s.category)
+        );
+      }).length,
     [verdicts]
   );
   const passCount = useMemo(
     () =>
-      OUTPUT_SHOWCASE_SCENARIOS.filter((s) => verdicts[s.id]?.status === "PASS")
-        .length,
+      OUTPUT_SHOWCASE_SCENARIOS.filter(
+        (s) =>
+          (verdicts[s.id]?.status ||
+            deriveRecommendedStatusFromScores(verdicts[s.id], s.category)) ===
+          "PASS"
+      ).length,
     [verdicts]
   );
   const polishCount = useMemo(
     () =>
       OUTPUT_SHOWCASE_SCENARIOS.filter(
-        (s) => verdicts[s.id]?.status === "NEEDS_POLISH"
+        (s) =>
+          (verdicts[s.id]?.status ||
+            deriveRecommendedStatusFromScores(verdicts[s.id], s.category)) ===
+          "NEEDS_POLISH"
       ).length,
     [verdicts]
   );
   const failCount = useMemo(
     () =>
-      OUTPUT_SHOWCASE_SCENARIOS.filter((s) => verdicts[s.id]?.status === "FAIL")
-        .length,
+      OUTPUT_SHOWCASE_SCENARIOS.filter(
+        (s) =>
+          (verdicts[s.id]?.status ||
+            deriveRecommendedStatusFromScores(verdicts[s.id], s.category)) ===
+          "FAIL"
+      ).length,
     [verdicts]
   );
 
   const getScenarioBadge = useCallback(
     (scenario: ShowcaseScenarioUnion) =>
-      verdictBadgeMeta(verdicts[scenario.id]?.status),
+      verdictBadgeMeta(verdicts[scenario.id], scenario.category),
     [verdicts]
+  );
+
+  const handleJumpToScenarioFromTriad = useCallback(
+    (caseId: string, category: ShowcaseCategory) => {
+      const tabBtn = document.querySelector(
+        `[data-testid="showcase-tab-${category}"]`
+      ) as HTMLButtonElement | null;
+      tabBtn?.click();
+      window.setTimeout(() => {
+        const caseBtn = document.querySelector(
+          `[data-testid="showcase-case-${caseId}"]`
+        ) as HTMLButtonElement | null;
+        caseBtn?.click();
+      }, 60);
+    },
+    []
   );
 
   return (
     <ShowcaseDeliverableViewer
       portalRole="master"
-      eyebrowLabel="CRE DealCard · v3.0 Output-First 쇼룸"
-      headingTitle="최종 산출물 22종 실물 검수 쇼룸"
+      eyebrowLabel="CRE DealCard · v6.0 3인 다면 품평 쇼룸 (기획자 2 + 중개인 1)"
+      headingTitle="뉴스레터 · 딜카드 · IM 22종 산출물 & 카피 다면 품평"
       backHref="/qa-signoff"
       backLabel="← QA 검수 허브(/qa-signoff)로 돌아가기"
-      summaryBadgeText={`${decidedCount} / 22 판정 (PASS ${passCount} · 손질 ${polishCount} · FAIL ${failCount})`}
-      oracleHeadingLabel="중개인 확인 포인트 (Oracle Checkpoints)"
+      summaryBadgeText={`${activeProfile.shortLabel}: ${decidedCount} / 22 평가 (PASS ${passCount} · 손질 ${polishCount} · FAIL ${failCount})`}
+      oracleHeadingLabel="핵심 확인 포인트 (Oracle Checkpoints)"
       slideActionLabel="✏️ 이 슬라이드 의견"
       renderTopBanner={() => (
-        <section
-          data-testid="showcase-role-portal-banner"
-          className="rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3"
-        >
-          <div className="space-y-0.5">
-            <p className="text-[15px] font-extrabold text-indigo-950">
-              v5.0 역할별 전용 포털이 오픈되었습니다
-            </p>
-            <p className="text-[15px] text-indigo-900">
-              일반 테스터(기술·28건 재확인)와 중개인(품격·판정) 화면이 서로 섞이지 않도록 분리되었습니다.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href={appendQaParamsToHref("/qa-tester/showcase", "master")}
-              className="min-h-[44px] inline-flex items-center rounded-xl border border-indigo-400 bg-white hover:bg-indigo-100 px-3.5 text-[15px] font-extrabold text-indigo-950"
-            >
-              🧪 테스터 전용 쇼룸 →
-            </Link>
-            <Link
-              href={appendQaParamsToHref("/qa-broker/showcase", "master")}
-              className="min-h-[44px] inline-flex items-center rounded-xl bg-slate-900 hover:bg-slate-800 px-3.5 text-[15px] font-extrabold text-white"
-            >
-              👔 중개인 전용 쇼룸 →
-            </Link>
-          </div>
-        </section>
+        <div className="space-y-3">
+          <section
+            data-testid="showcase-triad-reviewer-bar"
+            className="rounded-2xl border border-slate-300 bg-white p-4 shadow-sm space-y-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[14px] font-extrabold text-slate-700 mr-1">
+                  현재 평가자 선택:
+                </span>
+                {TRIAD_REVIEWER_PROFILES.map((prof) => {
+                  const isActive = prof.id === reviewerId;
+                  const completed = triadReport.reviewerCompletedCounts[prof.id];
+                  return (
+                    <button
+                      key={prof.id}
+                      type="button"
+                      data-testid={`showcase-reviewer-tab-${prof.id}`}
+                      aria-pressed={isActive}
+                      onClick={() => handleSelectReviewer(prof.id)}
+                      className={`min-h-[44px] rounded-xl border px-3.5 py-2 text-[14px] font-extrabold transition-colors cursor-pointer ${
+                        isActive ? prof.chipActiveClass : prof.chipIdleClass
+                      }`}
+                    >
+                      {prof.badgeEmoji} {prof.label} ({completed}/22)
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  data-testid="showcase-open-triad-summary-btn"
+                  onClick={() => {
+                    const nextOpen = !triadOpen;
+                    setTriadOpen(nextOpen);
+                    if (nextOpen) void loadTriadSnapshot();
+                  }}
+                  className="min-h-[44px] rounded-xl bg-slate-900 hover:bg-slate-800 px-4 text-[14px] font-extrabold text-white cursor-pointer"
+                >
+                  📊 3인 비교·합의 보드 {triadOpen ? "접기" : "열기"} (P0{" "}
+                  {triadReport.countsByTier.P0_BROKER_VETO_OR_FAIL}건)
+                </button>
+                <Link
+                  href={appendQaParamsToHref("/qa-tester/showcase", "master")}
+                  className="min-h-[44px] inline-flex items-center rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 px-3 text-[13px] font-bold text-slate-800"
+                >
+                  🧪 기술체크 뷰
+                </Link>
+                <Link
+                  href={appendQaParamsToHref("/qa-broker/showcase", "master")}
+                  className="min-h-[44px] inline-flex items-center rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 px-3 text-[13px] font-bold text-slate-800"
+                >
+                  👔 중개인 전용 뷰
+                </Link>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2.5">
+              <div className="space-y-0.5 max-w-3xl">
+                <p className="text-[14px] font-extrabold text-slate-900">
+                  {activeProfile.badgeEmoji} {activeProfile.label} 집중 체크 가이드 —{" "}
+                  <span className="font-semibold text-slate-700">
+                    {activeProfile.roleSubtitle}
+                  </span>
+                </p>
+                <p className="text-[13px] text-slate-700">
+                  {activeProfile.focusGuide}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  data-testid="showcase-reviewer-name-input"
+                  value={reviewerName}
+                  onChange={(e) => handleChangeReviewerName(e.target.value)}
+                  placeholder={`${activeProfile.shortLabel} 성함 (선택)`}
+                  className="min-h-[40px] w-44 rounded-lg border border-slate-300 bg-white px-3 text-[14px] font-semibold text-slate-900"
+                />
+                <button
+                  type="button"
+                  data-testid="showcase-copy-role-link-btn"
+                  onClick={() => void handleCopyReviewerShareUrl(reviewerId)}
+                  className="min-h-[40px] rounded-lg border border-indigo-300 bg-indigo-50 hover:bg-indigo-100 px-3 text-[13px] font-extrabold text-indigo-950 cursor-pointer"
+                >
+                  🔗 {activeProfile.shortLabel} 접속링크 복사
+                </button>
+              </div>
+            </div>
+
+            {shareCopyToast ? (
+              <p className="text-[13px] font-bold text-emerald-800">
+                {shareCopyToast}
+              </p>
+            ) : null}
+          </section>
+
+          <ShowcaseTriadSummaryDrawer
+            open={triadOpen}
+            onClose={() => setTriadOpen(false)}
+            report={triadReport}
+            pins={allTriadPins}
+            loading={triadLoading}
+            onRefresh={() => void loadTriadSnapshot()}
+            onJumpToScenario={handleJumpToScenarioFromTriad}
+          />
+        </div>
       )}
       getScenarioBadge={getScenarioBadge}
       onScenarioChange={handleScenarioChange}
       onSlideAction={handleSlideAction}
       renderBottomPanel={(ctx) => {
-        const currentVerdict = verdicts[ctx.activeScenario.id]?.status;
         const activePinTarget =
           pinTargetLabel === "전체 화면"
             ? `${ctx.activeScenario.id} · 전체 화면`
             : pinTargetLabel;
+        const casePins = allTriadPins.filter(
+          (p) =>
+            p.caseId === ctx.activeScenario.id ||
+            (p.targetLabel || "").startsWith(`${ctx.activeScenario.id} `)
+        );
 
         return (
-          <section
-            data-testid="showcase-verdict-panel"
-            className="rounded-2xl border border-slate-200 bg-white p-4 space-y-5"
-          >
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-lg font-extrabold text-slate-900">
-                  중개인 산출물 판정 ({ctx.activeScenario.id})
-                </h2>
-                <button
-                  type="button"
-                  data-testid="showcase-submit-all-btn"
-                  disabled={submittingAll}
-                  onClick={() => void handleSubmitAllVerdicts()}
-                  className="min-h-[44px] rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 px-4 text-[15px] font-extrabold text-white cursor-pointer"
-                >
-                  {submittingAll ? "제출 중..." : "현재 판정 서버 제출"}
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <button
-                  type="button"
-                  data-testid="showcase-verdict-pass"
-                  onClick={() =>
-                    void handleSetVerdict(ctx.activeScenario.id, "PASS")
-                  }
-                  aria-pressed={currentVerdict === "PASS"}
-                  className={`min-h-[44px] rounded-xl border px-4 py-2.5 text-[15px] font-extrabold cursor-pointer ${
-                    currentVerdict === "PASS"
-                      ? "border-emerald-700 bg-emerald-700 text-white"
-                      : "border-emerald-300 bg-emerald-50 text-emerald-950 hover:bg-emerald-100"
-                  }`}
-                >
-                  ✅ 고객에게 바로 보내도 됨 (PASS)
-                </button>
-                <button
-                  type="button"
-                  data-testid="showcase-verdict-polish"
-                  onClick={() =>
-                    void handleSetVerdict(
-                      ctx.activeScenario.id,
-                      "NEEDS_POLISH"
-                    )
-                  }
-                  aria-pressed={currentVerdict === "NEEDS_POLISH"}
-                  className={`min-h-[44px] rounded-xl border px-4 py-2.5 text-[15px] font-extrabold cursor-pointer ${
-                    currentVerdict === "NEEDS_POLISH"
-                      ? "border-amber-700 bg-amber-600 text-white"
-                      : "border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100"
-                  }`}
-                >
-                  🛠️ 문구·레이아웃 살짝 다듬기
-                </button>
-                <button
-                  type="button"
-                  data-testid="showcase-verdict-fail"
-                  onClick={() =>
-                    void handleSetVerdict(ctx.activeScenario.id, "FAIL")
-                  }
-                  aria-pressed={currentVerdict === "FAIL"}
-                  className={`min-h-[44px] rounded-xl border px-4 py-2.5 text-[15px] font-extrabold cursor-pointer ${
-                    currentVerdict === "FAIL"
-                      ? "border-rose-700 bg-rose-700 text-white"
-                      : "border-rose-300 bg-rose-50 text-rose-950 hover:bg-rose-100"
-                  }`}
-                >
-                  🚫 수치·누출·결함 수정 필수 (FAIL)
-                </button>
-              </div>
-
-              {syncMessage ? (
-                <p className="text-[15px] font-semibold text-indigo-800">
-                  {syncMessage}
-                </p>
-              ) : null}
-              {submitMessage ? (
-                <p
-                  data-testid="showcase-submit-feedback"
-                  className="text-[15px] font-extrabold text-emerald-800"
-                >
-                  {submitMessage}
-                </p>
-              ) : null}
-            </div>
-
-            <form
-              onSubmit={(e) => void handleSubmitPin(e, ctx)}
-              className="border-t border-slate-200 pt-4 space-y-3"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-[16px] font-extrabold text-slate-900">
-                  ✏️ Red-Pen 문구 고치기 & 화면 의견 바로 남기기
-                </h3>
-                <span
-                  data-testid="showcase-pin-target-label"
-                  className="inline-flex items-center min-h-[44px] rounded-xl border border-indigo-200 bg-indigo-50 px-3 text-[15px] font-extrabold text-indigo-900"
-                >
-                  대상: {activePinTarget}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                <label className="block space-y-1.5">
-                  <span className="block text-[15px] font-bold text-slate-800">
-                    현재 산출물에서 어색한 문구 (선택)
-                  </span>
-                  <textarea
-                    data-testid="showcase-pin-original-input"
-                    value={originalText}
-                    onChange={(e) => setOriginalText(e.target.value)}
-                    rows={2}
-                    placeholder="예: Cap Rate 스프레드가 확대됨"
-                    className="w-full min-h-[72px] rounded-xl border border-slate-300 bg-white px-3 py-2 text-[15px] text-slate-900"
-                  />
-                </label>
-
-                <label className="block space-y-1.5">
-                  <span className="block text-[15px] font-bold text-slate-800">
-                    중개인님이 원하시는 표현 (선택)
-                  </span>
-                  <textarea
-                    data-testid="showcase-pin-suggested-input"
-                    value={suggestedText}
-                    onChange={(e) => setSuggestedText(e.target.value)}
-                    rows={2}
-                    placeholder="예: 은행 이자보다 월세 수익률이 조금 더 높습니다"
-                    className="w-full min-h-[72px] rounded-xl border border-slate-300 bg-white px-3 py-2 text-[15px] text-slate-900"
-                  />
-                </label>
-              </div>
-
-              <label className="block space-y-1.5">
-                <span className="block text-[15px] font-bold text-slate-800">
-                  수정 요청 / 디자인 메모
-                </span>
-                <textarea
-                  ref={pinNoteInputRef}
-                  data-testid="showcase-pin-note-input"
-                  value={pinNote}
-                  onChange={(e) => setPinNote(e.target.value)}
-                  rows={3}
-                  placeholder="글자 크기, 줄바꿈, 표 정렬, 사진 배치 등 편하게 적어 주세요."
-                  className="w-full min-h-[84px] rounded-xl border border-slate-300 bg-white px-3 py-2 text-[15px] text-slate-900"
-                />
-              </label>
-
-              <div className="flex flex-wrap items-center gap-3">
-                <button
-                  type="submit"
-                  data-testid="showcase-pin-submit-btn"
-                  disabled={pinSubmitting}
-                  className="min-h-[44px] rounded-xl bg-indigo-700 hover:bg-indigo-800 disabled:opacity-50 px-5 text-[15px] font-extrabold text-white cursor-pointer"
-                >
-                  {pinSubmitting ? "저장 중..." : "검수 허브에 의견 저장"}
-                </button>
-                {activePinTarget !== `${ctx.activeScenario.id} · 전체 화면` ? (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setPinTargetLabel(`${ctx.activeScenario.id} · 전체 화면`)
-                    }
-                    className="min-h-[44px] rounded-xl border border-slate-300 bg-white hover:bg-slate-100 px-4 text-[15px] font-bold text-slate-800 cursor-pointer"
-                  >
-                    대상을 전체 화면으로 되돌리기
-                  </button>
-                ) : null}
-              </div>
-
-              {pinFeedback ? (
-                <p
-                  data-testid="showcase-pin-feedback"
-                  className="text-[15px] font-bold text-emerald-800"
-                >
-                  {pinFeedback}
-                </p>
-              ) : null}
-            </form>
-          </section>
+          <ShowcaseMultiAspectPanel
+            ctx={ctx}
+            reviewer={activeProfile}
+            reviewerName={reviewerName}
+            record={verdicts[ctx.activeScenario.id]}
+            casePins={casePins}
+            activePinTarget={activePinTarget}
+            selectedReasonCode={selectedReasonCode}
+            onSelectReasonCode={setSelectedReasonCode}
+            originalText={originalText}
+            onChangeOriginalText={setOriginalText}
+            suggestedText={suggestedText}
+            onChangeSuggestedText={setSuggestedText}
+            pinNote={pinNote}
+            onChangePinNote={setPinNote}
+            pinSubmitting={pinSubmitting}
+            pinFeedback={pinFeedback}
+            onResetPinTarget={() =>
+              setPinTargetLabel(`${ctx.activeScenario.id} · 전체 화면`)
+            }
+            onPickCopyBlock={(block) =>
+              handlePickCopyBlock(block, ctx.activeScenario)
+            }
+            onSubmitPin={(e) => void handleSubmitPin(e, ctx)}
+            onSetAspectScore={(axisId, score) =>
+              void handleSetAspectScore(ctx.activeScenario.id, axisId, score)
+            }
+            onChangeCaseMemo={(memo) =>
+              handleChangeCaseMemo(ctx.activeScenario.id, memo)
+            }
+            onSetVerdict={(status) =>
+              void handleSetVerdict(
+                ctx.activeScenario.id,
+                status,
+                ctx.activeCategory
+              )
+            }
+            onSubmitAllVerdicts={() => void handleSubmitAllVerdicts()}
+            submittingAll={submittingAll}
+            syncMessage={syncMessage}
+            submitMessage={submitMessage}
+            pinNoteInputRef={pinNoteInputRef}
+            suggestedInputRef={suggestedInputRef}
+          />
         );
       }}
     />
+  );
+}
+
+export default function QaShowcasePage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-slate-50 text-base font-bold text-slate-700">
+          산출물·카피 다면 품평 쇼룸을 불러오는 중입니다…
+        </div>
+      }
+    >
+      <QaShowcasePageInner />
+    </Suspense>
   );
 }
