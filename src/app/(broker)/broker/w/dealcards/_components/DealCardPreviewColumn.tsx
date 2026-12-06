@@ -12,6 +12,7 @@ import type { PreviewLifecycleState } from "@/components/workspace/preview-sync/
 import { sanitizeBrokerPhone } from "@/lib/deal-card/blind-guard";
 import type { Card4Data } from "@/lib/deal-card/card4-schema";
 import type { UnconvertedMemoItem } from "@/lib/deal-card/memo-pairing";
+import { TERMS } from "@/lib/ux/lexicon";
 import type { BrokerProfileSummary } from "./dealcards-types";
 
 export interface DealCardPreviewColumnProps {
@@ -118,9 +119,17 @@ export function DealCardPreviewColumn({
           data-testid="dealcard-cross-door-handoff"
           className="rounded-2xl border border-slate-200/90 bg-white/80 p-3.5 backdrop-blur-sm space-y-2.5"
         >
-          <p className="text-sm font-bold text-[#515154]">
-            다음 단계로 바로 이어서 진행할 수 있어요
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm font-bold text-[#515154]">
+              다음 단계로 바로 이어서 진행할 수 있어요
+            </p>
+            <span
+              data-testid="dealcard-published-clean-badge"
+              className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-extrabold text-emerald-900"
+            >
+              {TERMS.statusReflectedOnCustomer}
+            </span>
+          </div>
           <div className="flex flex-wrap gap-2">
             <Link
               href={`/broker/w/newsletter?addDealId=${encodeURIComponent(normalizedDealId)}`}

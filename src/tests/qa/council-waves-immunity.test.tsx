@@ -29,7 +29,11 @@ import { calculateFinancials } from '@/domain/building/mobile-im/financials';
 import {
   buildSummaryHighlights,
   extractSummaryFacts,
+  pointUpside,
 } from '@/domain/building/mobile-im/pptx/summary-highlights';
+import { bindRentRollTable } from '@/domain/building/mobile-im/pptx/binder/rent-roll-table-builder';
+import { DealCardEditorColumn } from '@/app/(broker)/broker/w/dealcards/_components/DealCardEditorColumn';
+import { TERMS } from '@/lib/ux/lexicon';
 import { generateMacroTransitDiagram } from '@/services/macro-transit-engine';
 import { renderMagazineEmail } from '@/domain/magazine/email-template';
 import { NewsletterTitleStepPanel } from '@/app/(broker)/broker/magazine-editor/_components/NewsletterTitleStepPanel';
@@ -439,5 +443,186 @@ describe('Wave 4 — 3-Frontier Council Consensus & Critical Remediation Immunit
     expect(serialized).not.toContain('13% 저평가');
     expect(serialized).not.toContain('20%');
     expect(metrics.filter((m) => m.value.includes('760억'))).toHaveLength(1);
+  });
+
+  it('W4-10: formatBasicCoverTitle eliminates "(빌딩, 242억)" duplication and development A02 labels land+building sale as "매매 희망가"', () => {
+    const cover = formatBasicCoverTitle({
+      address: '서울특별시 서초구 잠원동',
+      buildingName: '',
+      mainPurpose: '',
+      askingPriceManwon: 2_420_000,
+    });
+    expect(cover).toBe('서초구 잠원동 상업용 빌딩 (242억)');
+    expect(cover).not.toContain('(빌딩,');
+
+    const devSummary = buildSummaryFromOverview(
+      '| 항목 | 값 |\n|---|---|\n| 매매 희망가 | 242억 원 |',
+      [{ headers: ['항목', '값'], rows: [['매매 희망가', '242억 원']] }],
+      {
+        heroCard: { posture: 'development', askingPriceDisplay: '242억 원', totalGrossAreaM2: 1882.7 },
+        ssot_summary: { asking_price_manwon: 2_420_000, total_gross_area_sqm: 1882.7 },
+      },
+    );
+    const devMetrics = devSummary.metrics as Array<{ label: string; value: string; sub?: string }>;
+    expect(devMetrics.find((m) => m.label === '매매 희망가')?.sub).toBe('토지·기축 건물 일괄');
+    expect(devMetrics.find((m) => m.label === '토지 매입가')).toBeUndefined();
+  });
+
+  it('W4-11: income summary-highlights separates deposit from monthly rental income and distinguishes owner-use/vacant upside targets', () => {
+    const facts = extractSummaryFacts({
+      posture: 'income',
+      body: {
+        ssot_summary: {
+          asking_price_manwon: 900_000,
+          land_area_sqm: 400,
+          total_gross_area_sqm: 1200,
+        },
+        floor_leases: [
+          { floor: '1F', tenant_type: '카페', deposit_manwon: 10000, rent_manwon: 600 },
+          { floor: '2F', tenant_type: '디자인스튜디오', deposit_manwon: 14950, rent_manwon: 1593 },
+          { floor: '5F', tenant_type: '자가(사무실)', lease_state: '자가사용', deposit_manwon: 0, rent_manwon: 0 },
+        ],
+      },
+    });
+    const hl = buildSummaryHighlights(facts);
+    const leasePoint = hl.points.find((p) => p.startsWith('임대 현황')) ?? '';
+    expect(leasePoint).toContain('보증금 2억 4,950만 원 예치 조건으로 월 임대료 2,193만 원의 임대 수익');
+    expect(leasePoint).not.toContain('보증금 2억 4,950만 원의 임대 수익');
+
+    const mixedUpside = pointUpside({
+      posture: 'income',
+      upside: {
+        currentYieldPct: 2.8,
+        stabilizedYieldPct: 3.4,
+        diffPctP: 0.6,
+        targetFloorsLabel: '2F·5F',
+        hasOwnerUse: true,
+        hasVacant: true,
+        kind: 'market_rent',
+        hasBrokerInput: false,
+      },
+    });
+    expect(mixedUpside).toContain('공실·자가사용 호실(2F·5F)');
+    expect(mixedUpside).not.toContain('미임대 호실');
+  });
+
+  it('W4-12: bindRentRollTable renders unconfirmed 0/0 occupied lease terms as "-" while preserving genuine 0 rent on Jeonse', () => {
+    const result: Record<string, any> = { rentRoll: { title: '임대차 현황', content: '', tables: [] } };
+    bindRentRollTable(
+      {
+        body: {
+          preset: 'credeal_basic',
+          floor_leases: [
+            { floor: '1F', lease_state: '임대중', is_vacant: false, tenant_type: '상가', deposit_manwon: 0, rent_manwon: 0 },
+            { floor: '2F', lease_state: '임대중', is_vacant: false, tenant_type: '전세사무실', deposit_manwon: 30000, rent_manwon: 0 },
+          ],
+        },
+      },
+      '',
+      result,
+    );
+    const rows: string[][] = result.rentRoll.tableRows;
+    // 1F unconfirmed 0/0 -> '-', '-'
+    expect(rows[0].slice(5, 9)).toEqual(['-', '-', '-', '-']);
+    // 2F Jeonse (deposit 30,000 > 0, rent 0) -> '30,000', '0'
+    expect(rows[1][5]).toBe('30,000');
+    expect(rows[1][6]).toBe('0');
+  });
+
+  it('W4-13: DealCardEditorColumn renders published_dirty headline comparison and "손님 화면에 반영됨" clean status copy', () => {
+    const baseCard4 = {
+      posture: 'income' as const,
+      region: '강남구 역삼동',
+      use: '근린생활시설',
+      area: '연면적 300평',
+      priceBand: '120억대',
+      headline: '역삼역 도보 3분 급매 빌딩',
+      points: ['코너 가시성 우수', '', ''] as [string, string, string],
+      provenance: { points: ['broker', 'broker', 'broker'] as ['broker', 'broker', 'broker'] },
+      card4_version: 1,
+    };
+    const dirtyHtml = renderToStaticMarkup(
+      <DealCardEditorColumn
+        selectedMemoOnly={null}
+        activeItem={{
+          id: 'dc-1',
+          title: '강남 코너 빌딩',
+          region: '강남구 역삼동',
+          use: '근린생활시설',
+          priceBand: '120억대',
+          status: 'sent',
+          updatedAt: '2026-12-06T00:00:00.000Z',
+          card4: baseCard4,
+        }}
+        isSampleCard={false}
+        isBlankCard={false}
+        isAwaitingMemoGeneration={false}
+        activeMemoText=""
+        isGeneratingFromMemo={false}
+        memoSaveStatus="idle"
+        activeGenerationSource="manual"
+        memoTextareaRef={{ current: null }}
+        editorTargetId="dc-1"
+        effectiveCard4={baseCard4}
+        publishedHeadline="역삼동 코너 수익형 빌딩"
+        previewLifecycle="published_dirty"
+        liveUrl="/dc/f1111111-1111-1111-1111-111111111111"
+        onCreateNew={() => {}}
+        onFillSample={() => {}}
+        onMemoTextChange={() => {}}
+        onGenerateFromMemo={() => {}}
+        onSaveMemoOnly={() => {}}
+        onSkipMemoManual={() => {}}
+        onOpenMemoImportModal={() => {}}
+        onCardChange={() => {}}
+        onFocusEditorUnit={() => {}}
+        onOpenImForBuilding={() => {}}
+      />,
+    );
+    expect(dirtyHtml).toContain('현재 손님 화면 제목:');
+    expect(dirtyHtml).toContain('역삼동 코너 수익형 빌딩');
+    expect(dirtyHtml).toContain('내 초안 제목:');
+    expect(dirtyHtml).toContain('역삼역 도보 3분 급매 빌딩');
+
+    const syncedCard4 = { ...baseCard4, headline: '역삼동 코너 수익형 빌딩' };
+    const cleanHtml = renderToStaticMarkup(
+      <DealCardEditorColumn
+        selectedMemoOnly={null}
+        activeItem={{
+          id: 'dc-1',
+          title: '강남 코너 빌딩',
+          region: '강남구 역삼동',
+          use: '근린생활시설',
+          priceBand: '120억대',
+          status: 'sent',
+          updatedAt: '2026-12-06T00:00:00.000Z',
+          card4: syncedCard4,
+        }}
+        isSampleCard={false}
+        isBlankCard={false}
+        isAwaitingMemoGeneration={false}
+        activeMemoText=""
+        isGeneratingFromMemo={false}
+        memoSaveStatus="idle"
+        activeGenerationSource="manual"
+        memoTextareaRef={{ current: null }}
+        editorTargetId="dc-1"
+        effectiveCard4={syncedCard4}
+        publishedHeadline="역삼동 코너 수익형 빌딩"
+        previewLifecycle="published_clean"
+        liveUrl="/dc/f1111111-1111-1111-1111-111111111111"
+        onCreateNew={() => {}}
+        onFillSample={() => {}}
+        onMemoTextChange={() => {}}
+        onGenerateFromMemo={() => {}}
+        onSaveMemoOnly={() => {}}
+        onSkipMemoManual={() => {}}
+        onOpenMemoImportModal={() => {}}
+        onCardChange={() => {}}
+        onFocusEditorUnit={() => {}}
+        onOpenImForBuilding={() => {}}
+      />,
+    );
+    expect(cleanHtml).toContain(TERMS.statusReflectedOnCustomer);
   });
 });

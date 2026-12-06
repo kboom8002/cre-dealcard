@@ -24,6 +24,7 @@ export interface DealCardEditorColumnProps {
   memoTextareaRef: React.RefObject<HTMLTextAreaElement | null>;
   editorTargetId: string;
   effectiveCard4: Card4Data;
+  publishedHeadline?: string | null;
   previewLifecycle?: PreviewLifecycleState;
   liveUrl?: string | null;
   publishError?: { message: string; code?: string } | null;
@@ -56,6 +57,7 @@ export function DealCardEditorColumn({
   memoTextareaRef,
   editorTargetId,
   effectiveCard4,
+  publishedHeadline,
   previewLifecycle,
   liveUrl,
   publishError,
@@ -108,24 +110,49 @@ export function DealCardEditorColumn({
               }`}
             >
               {previewLifecycle === "published_dirty" ? (
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm font-bold leading-snug">
-                    보낸 딜카드에 아직 반영되지 않은 수정 내용이 있습니다.
-                  </p>
-                  {onResyncPublished && (
-                    <button
-                      type="button"
-                      data-testid="dealcard-inline-resync-btn"
-                      onClick={onResyncPublished}
-                      className="min-h-[44px] rounded-xl bg-slate-900 px-3.5 py-2 text-sm font-extrabold text-white transition hover:bg-slate-800 cursor-pointer shrink-0"
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm font-bold leading-snug">
+                      보낸 딜카드에 아직 반영되지 않은 수정 내용이 있습니다.
+                    </p>
+                    {onResyncPublished && (
+                      <button
+                        type="button"
+                        data-testid="dealcard-inline-resync-btn"
+                        onClick={onResyncPublished}
+                        className="min-h-[44px] rounded-xl bg-slate-900 px-3.5 py-2 text-sm font-extrabold text-white transition hover:bg-slate-800 cursor-pointer shrink-0"
+                      >
+                        수정한 내용 고객 화면에 반영하기
+                      </button>
+                    )}
+                  </div>
+                  {(publishedHeadline?.trim() || effectiveCard4.headline?.trim()) && (
+                    <div
+                      data-testid="dealcard-inline-title-diff"
+                      className="rounded-xl border border-amber-300/90 bg-white/90 px-3 py-2 text-sm leading-snug text-slate-900 space-y-0.5"
                     >
-                      수정한 내용 고객 화면에 반영하기
-                    </button>
+                      {publishedHeadline?.trim() && (
+                        <p className="break-keep">
+                          <span className="font-bold text-emerald-800">현재 손님 화면 제목:</span>{" "}
+                          <span className="font-extrabold">「{publishedHeadline.trim()}」</span>
+                        </p>
+                      )}
+                      {effectiveCard4.headline?.trim() &&
+                        effectiveCard4.headline.trim() !== publishedHeadline?.trim() && (
+                          <p className="break-keep">
+                            <span className="font-bold text-amber-900">내 초안 제목:</span>{" "}
+                            <span className="font-extrabold">「{effectiveCard4.headline.trim()}」</span>
+                          </p>
+                        )}
+                    </div>
                   )}
                 </div>
               ) : (
-                <p className="text-sm font-bold">
-                  고객에게 보낸 공개 링크가 활성화되어 있습니다.
+                <p
+                  data-testid="dealcard-inline-published-clean-label"
+                  className="text-sm font-bold"
+                >
+                  {TERMS.statusReflectedOnCustomer} · 고객에게 보낸 공개 링크가 활성화되어 있습니다.
                 </p>
               )}
 

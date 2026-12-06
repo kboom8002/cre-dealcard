@@ -1087,7 +1087,21 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
           margin: 0,
         });
       } else {
-        s.addText('건축 밀도 · 공법 한도 대비 현황', {
+        const hasAnyStatutoryMax = Boolean(
+          (densitySpecs.bcrMax && densitySpecs.bcrMax > 0) ||
+            (densitySpecs.farMax && densitySpecs.farMax > 0),
+        );
+        const isExistingOverMaxFar = Boolean(
+          densitySpecs.farNow &&
+            densitySpecs.farMax &&
+            densitySpecs.farNow > densitySpecs.farMax + 0.5,
+        );
+        const densityBoxHeader = !hasAnyStatutoryMax
+          ? '건축 밀도 · 건축물대장 현황'
+          : isExistingOverMaxFar
+            ? '건축 밀도 · 공법 한도 대비 현황 (기축 특례 — 신축 시 현행 한도 적용)'
+            : '건축 밀도 · 공법 한도 대비 현황';
+        s.addText(densityBoxHeader, {
           x: leftX + 0.16,
           y: densityY + 0.05,
           w: leftW - 0.28,
@@ -1097,6 +1111,7 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
           bold: true,
           color: C.ink2,
           valign: 'middle',
+          shrinkText: true,
           margin: 0,
         });
 

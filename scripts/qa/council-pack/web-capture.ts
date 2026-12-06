@@ -98,7 +98,15 @@ export async function captureCouncilWebSurfaces(params: {
         waitUntil: 'domcontentloaded',
         timeout: 25_000,
       });
-      await activeMobilePage.waitForTimeout(700);
+      await activeMobilePage.waitForLoadState('networkidle', { timeout: 6_000 }).catch(() => {});
+      await activeMobilePage
+        .waitForFunction(
+          `!document.body.innerText.includes('작업 공간 로딩 중') && !document.body.innerText.includes('편집실을 불러오는 중')`,
+          undefined,
+          { timeout: 5_000 },
+        )
+        .catch(() => {});
+      await activeMobilePage.waitForTimeout(450);
       await maskLiveDomPiiInPlace(activeMobilePage);
 
       const initialProbe = await probeCouncilPageErgonomics(activeMobilePage);
@@ -153,7 +161,8 @@ export async function captureCouncilWebSurfaces(params: {
           waitUntil: 'domcontentloaded',
           timeout: 25_000,
         });
-        await desktopPage.waitForTimeout(700);
+        await desktopPage.waitForLoadState('networkidle', { timeout: 6_000 }).catch(() => {});
+        await desktopPage.waitForTimeout(450);
         await maskLiveDomPiiInPlace(desktopPage);
         const deskShotPath = path.join(params.shotsDir, `web_${idx}_desktop1440_${slug}.png`);
         await desktopPage.screenshot({ path: deskShotPath, fullPage: false });

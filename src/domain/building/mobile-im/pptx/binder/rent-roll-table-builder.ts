@@ -292,10 +292,15 @@ export function bindRentRollTable(
       // Basic(10~11열): 용도(업종)는 항상 표기, 임차인은 상호 또는 마스킹 라벨 (D6)
       const probeParty = resolveTenantAndUse(l);
       const basicParty = probeParty.isMasked ? resolveTenantAndUse(l, { maskSeq: maskSeq++ }) : probeParty;
-      // 공실 행의 0원은 계약 금액이 아니라 '없음'이므로 '-' (0 날조 표기 방지)
+      // 공실·자가사용 행의 0원, 또는 임대중이나 보증금·월임대료·관리비가 전부 0(미기재 기본값)인 행은 확정 0원 계약이 아니므로 '-' (0 날조 표기 방지)
+      const hasAnyPositiveAmount =
+        isFinitePos(l.deposit_manwon) || isFinitePos(l.rent_manwon) || isFinitePos(l.mgmt_fee_manwon);
+      const isSelfUseRow =
+        l.lease_state === '자가사용' || resolveLeaseOccupancy(l) === '자가사용';
+      const suppressZeroAmount = basicParty.isVacant || isSelfUseRow || !hasAnyPositiveAmount;
       const amountCell = (v: any) => {
         const n = toAmountNum(v);
-        return Number.isFinite(n) && n >= 0 && !(basicParty.isVacant && n === 0)
+        return Number.isFinite(n) && n >= 0 && !(suppressZeroAmount && n === 0)
           ? `${n.toLocaleString()}`
           : '-';
       };

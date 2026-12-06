@@ -3115,6 +3115,7 @@ function DealCardsWorkspaceInner() {
       memoTextareaRef={memoTextareaRef}
       editorTargetId={editorTargetId}
       effectiveCard4={effectiveCard4}
+      publishedHeadline={activeItem?.publishedHeadline ?? null}
       previewLifecycle={dealCardPreviewLifecycle}
       liveUrl={dealCardLiveUrl}
       publishError={publishError}

@@ -1290,7 +1290,19 @@ export function buildSummaryFromOverview(markdown: string, tables: ParsedTable[]
       });
     }
     } else if (posture === 'development') {
-    if (askPrice) metrics.push({ label: '토지 매입가', value: String(askPrice) });
+    const existingDevGfaSqm = Number(
+      body?.ssot_summary?.total_gross_area_sqm ??
+        body?.total_gross_area_sqm ??
+        heroCard.totalGrossAreaM2 ??
+        0,
+    );
+    if (askPrice) {
+      metrics.push(
+        existingDevGfaSqm > 0
+          ? { label: '매매 희망가', value: String(askPrice), sub: '토지·기축 건물 일괄' }
+          : { label: '토지 매입가', value: String(askPrice) },
+      );
+    }
     const devMemo = resolveBrokerMemoFacts(body, building).development;
     const devSpec: Record<string, any> = body?.developmentSpec ?? {};
     // 중개인 제시 토지평당가가 있으면 계산값(매매가 ÷ 대지평수)보다 우선 — 출처 라벨 병기 (두 숫자 동시 표기 금지)

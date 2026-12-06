@@ -847,8 +847,12 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
   // 렌더 직전에 사용자가 기입한 면적 열만 남기도록 투영한다 (HEADERS/colW 는 아래 areaProj 에서 확정).
   if (hasTable) {
     // 면적 열 투영 — 임대면적/전용면적 중 사용자가 기입한 것(둘 중 하나 또는 둘 다)만 표기.
-    // 헤더·열폭·셀을 같은 keep 인덱스로 투영해 열 수 = 셀 수를 유지한다 (rule 68).
-    const areaProj = projectBasicRentRollColumns(rawRows, areaUnit);
+    // 다중 슬라이드 분할(1/2, 2/2) 시에는 전체 행(fullTableRowsForColumns)을 기준으로 투영·열폭 비율을 고정해 페이지 간 열 수·열폭 흔들림을 방지한다.
+    const colSourceRows =
+      Array.isArray(data.fullTableRowsForColumns) && data.fullTableRowsForColumns.length > 0
+        ? [...data.fullTableRowsForColumns, ...displayRows.filter((r: any) => isSummaryRowOf(r))]
+        : rawRows;
+    const areaProj = projectBasicRentRollColumns(colSourceRows, areaUnit);
     const HEADERS = areaProj.headers;
 
     // 셀 문자열 확정 (숫자 열은 천 단위 구분 통일: 2490.3 → 2,490.3)
@@ -859,6 +863,10 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
         return isNumericRentRollHeader(HEADERS[k]) ? formatNumericCell(text) : text;
       });
     const cellTexts: string[][] = displayRows.map((row: any[]) => formatProjectedRow(row));
+    const widthMeasureRows: string[][] =
+      Array.isArray(data.fullTableRowsForColumns) && data.fullTableRowsForColumns.length > 0
+        ? [...data.fullTableRowsForColumns.map((row: any[]) => formatProjectedRow(row)), ...cellTexts]
+        : cellTexts;
 
     // 기대수익률 임대차 현황 비교용 baselineRows 맵 구축 (층별 순서 매칭)
     const baselineRawRows: any[][] = Array.isArray(data.baselineRows) ? data.baselineRows : [];
@@ -875,7 +883,7 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
     let hasAnyDiff = false;
 
     // 열폭: 내용 폭 기반 배분 (셀 줄바꿈 방지) — 합계 = tbW
-    const colW = computeRentRollColumnWidths(HEADERS, cellTexts, tbW, headerFontSize, bodyFontSize);
+    const colW = computeRentRollColumnWidths(HEADERS, widthMeasureRows, tbW, headerFontSize, bodyFontSize);
 
     // Render table
     const tableData: any[][] = [];

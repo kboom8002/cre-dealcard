@@ -62,6 +62,8 @@ export interface SummaryUpsideFacts {
   stabilizedYieldPct: number;
   diffPctP: number;
   targetFloorsLabel?: string;
+  hasOwnerUse?: boolean;
+  hasVacant?: boolean;
   kind: 'broker_plan' | 'target_rent' | 'market_rent';
   hasBrokerInput: boolean;
 }
@@ -257,10 +259,19 @@ export function pointUpside(f: SummaryFacts): string | null {
   const stabStr = fmtPct2(up.stabilizedYieldPct);
   const diffStr = fmtPct2(up.diffPctP);
   const floorPart = up.targetFloorsLabel ? `(${up.targetFloorsLabel})` : '';
+  const targetGroupLabel =
+    up.hasOwnerUse && up.hasVacant
+      ? '공실·자가사용 호실'
+      : up.hasOwnerUse
+        ? '자가사용 호실'
+        : up.hasVacant
+          ? '공실 호실'
+          : '전환 대상 호실';
   if (up.kind === 'broker_plan') {
-    return `매입 후 업사이드 — 자가사용 호실${floorPart} 임대 전환 시 안정화 기대수익률 ${stabStr}%로 현행(${curStr}%) 대비 +${diffStr}%p 개선됩니다.`;
+    const planTargetLabel = up.hasOwnerUse && up.hasVacant ? '공실·자가사용 호실' : '자가사용 호실';
+    return `매입 후 업사이드 — ${planTargetLabel}${floorPart} 임대 전환 시 안정화 기대수익률 ${stabStr}%로 현행(${curStr}%) 대비 +${diffStr}%p 개선됩니다.`;
   }
-  return `임대 안정화 여력 — 미임대 호실${floorPart} 임대 전환 시 안정화 기대수익률 ${stabStr}%로 현행(${curStr}%) 대비 +${diffStr}%p 상승 여력이 있습니다.`;
+  return `임대 안정화 여력 — ${targetGroupLabel}${floorPart} 임대 전환 시 안정화 기대수익률 ${stabStr}%로 현행(${curStr}%) 대비 +${diffStr}%p 상승 여력이 있습니다.`;
 }
 
 function pointLocation(f: SummaryFacts): string | null {
@@ -289,9 +300,17 @@ function pointLease(f: SummaryFacts): string | null {
     if (owner > 0) parts.push(`자가사용 ${owner}`);
     occ = `${l.totalUnits}개 호실 중 ${l.leasedUnits}개 임차 중${parts.length ? `(${parts.join('·')})` : ''}`;
   }
-  const money = rent && dep ? `, 월 임대료 ${rent}·보증금 ${dep}` : rent ? `, 월 임대료 ${rent}` : dep ? `, 보증금 ${dep}` : '';
   if (l.leasedUnits <= 0) return `임대 현황 — ${occ}으로, 임대 구성에 따라 수익 구조를 설계할 수 있습니다.`;
-  return `임대 현황 — ${occ}${money}의 임대 수익이 발생하고 있습니다.`;
+  if (rent && dep) {
+    return `임대 현황 — ${occ}, 보증금 ${dep} 예치 조건으로 월 임대료 ${rent}의 임대 수익이 발생하고 있습니다.`;
+  }
+  if (rent) {
+    return `임대 현황 — ${occ}, 월 임대료 ${rent}의 임대 수익이 발생하고 있습니다.`;
+  }
+  if (dep) {
+    return `임대 현황 — ${occ}, 임대보증금 ${dep}이 예치되어 있습니다.`;
+  }
+  return `임대 현황 — ${occ} 상태입니다.`;
 }
 
 function pointLand(f: SummaryFacts): string | null {
@@ -829,6 +848,8 @@ function extractUpsideFacts(
               stabilizedYieldPct,
               diffPctP,
               targetFloorsLabel,
+              hasOwnerUse: ownerRows.length > 0,
+              hasVacant: vacantRows.length > 0,
               kind: 'broker_plan',
               hasBrokerInput: true,
             },
@@ -859,6 +880,8 @@ function extractUpsideFacts(
           stabilizedYieldPct,
           diffPctP,
           targetFloorsLabel: targetFloors.length > 0 ? targetFloors.slice(0, 3).join('·') : undefined,
+          hasOwnerUse: ownerRows.length > 0,
+          hasVacant: vacantRows.length > 0,
           kind: stab.kind,
           hasBrokerInput: stab.kind === 'broker_plan' || stab.kind === 'target_rent',
         },

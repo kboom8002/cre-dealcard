@@ -212,7 +212,7 @@ export function formatBasicCoverTitle(params: {
 
   const priceStr = formatBasicCoverPrice(params.askingPriceKrw, params.askingPriceManwon);
   const labelAlreadyHasPurpose =
-    shortPurpose !== '빌딩' &&
+    Boolean(shortPurpose) &&
     new RegExp(shortPurpose.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(buildingLabel);
   const metaParts = [labelAlreadyHasPurpose ? '' : shortPurpose, priceStr].filter(Boolean);
   const head = [locPrefix, buildingLabel].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
@@ -1987,6 +1987,36 @@ export class MobileImPptxRenderer {
           archArea: Number(enrichment?.buildingRegister?.archArea) || null,
           gfaAuthoritative: isRegisterTrustworthy(enrichment?.buildingRegister),
         });
+        if (dataMap['rentRoll']) {
+          const flsAll = Array.isArray(input.doc.body?.floor_leases) ? input.doc.body.floor_leases : [];
+          const regAbove = Number(
+            enrichment?.buildingRegister?.grndFlrCnt ??
+              input.doc.body?.ssot_summary?.floors_above ??
+              input.building?.floors_above ??
+              0,
+          );
+          if (regAbove > 0 && flsAll.length > 0) {
+            let maxLeaseAbove = 0;
+            for (const l of flsAll) {
+              const resolved = splitFloorAndUnit(
+                String(l?.floor ?? ''),
+                l?.unit_label ?? l?.unit_number ?? l?.unit,
+              );
+              if (!resolved.isSubterranean && resolved.order > maxLeaseAbove && resolved.order < 90) {
+                maxLeaseAbove = resolved.order;
+              }
+            }
+            if (maxLeaseAbove > regAbove) {
+              const conflictClause = `대장 지상 ${regAbove}층 · 임대현황 ${maxLeaseAbove}F 표기 대조 필요`;
+              const prevNote = String((dataMap['rentRoll'] as any).rentrollFactsNote ?? '').trim();
+              if (!prevNote.includes('대조 필요')) {
+                (dataMap['rentRoll'] as any).rentrollFactsNote = prevNote
+                  ? `${prevNote} · ${conflictClause}`
+                  : conflictClause;
+              }
+            }
+          }
+        }
         if ((sequenceInput.rentRollSlideCount ?? 1) > 1 && dataMap['rentRoll'] && Array.isArray(dataMap['rentRoll'].tableRows)) {
           const baseRr = dataMap['rentRoll'] as any;
           const allRrRows = sortRentRollTopDown(
@@ -2015,6 +2045,7 @@ export class MobileImPptxRenderer {
               tableRows: p1Rows,
               tables: [{ headers: baseRr.tableHead ?? [], rows: p1Rows }],
               fullTableRowsForStacking: allRrRows,
+              fullTableRowsForColumns: allRrRows,
               summaryRowLabel: '소계',
               brokerPostAcquisitionPlan: undefined,
             } as any;
@@ -2029,6 +2060,7 @@ export class MobileImPptxRenderer {
                 tables: [{ headers: baseRr.tableHead ?? [], rows: pageRows }],
                 hideStackingPlan: true,
                 commonNote: undefined,
+                fullTableRowsForColumns: allRrRows,
                 fullTableRowsForSummary: isLastPage ? allRrRows : undefined,
                 summaryRowLabel: isLastPage ? '합계' : '소계',
                 brokerPostAcquisitionPlan: isLastPage ? savedPlan : undefined,

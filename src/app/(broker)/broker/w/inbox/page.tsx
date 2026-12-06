@@ -2185,6 +2185,10 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
             loadingMoreClients={loadingMoreClients}
             totalClientsCount={totalClientsCount}
             onLoadMoreClients={handleLoadMoreClients}
+            loadError={loadError}
+            onRetryLoad={() => {
+              void refreshInboxFromServer();
+            }}
           />
         }
         editorSlot={

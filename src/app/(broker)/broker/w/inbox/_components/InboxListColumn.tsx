@@ -48,6 +48,8 @@ export interface InboxListColumnProps {
   loadingMoreClients?: boolean;
   totalClientsCount?: number | null;
   onLoadMoreClients?: () => void;
+  loadError?: string | null;
+  onRetryLoad?: () => void;
 }
 
 const CRM_FILTER_CHIPS: ReadonlyArray<{
@@ -82,6 +84,8 @@ export function InboxListColumn({
   hasMoreClients = false,
   loadingMoreClients = false,
   onLoadMoreClients,
+  loadError = null,
+  onRetryLoad,
 }: InboxListColumnProps) {
   const [mobileExtraOpen, setMobileExtraOpen] = React.useState(false);
 
@@ -351,7 +355,27 @@ export function InboxListColumn({
           onSelectThread(threadId);
         }}
       >
-        {threads.length === 0 ? (
+        {threads.length === 0 && loadError ? (
+          <div
+            role="alert"
+            data-testid="inbox-load-error-state"
+            className="flex flex-col items-center justify-center rounded-lg border border-amber-300 bg-amber-50 p-5 text-center shadow-2xs"
+          >
+            <p className="text-base font-bold text-[#92400E] break-keep">
+              {loadError}
+            </p>
+            {onRetryLoad && (
+              <button
+                type="button"
+                data-testid="inbox-retry-load-btn"
+                onClick={onRetryLoad}
+                className="mt-3 inline-flex min-h-[44px] items-center justify-center rounded-md border border-amber-400 bg-white px-4 py-2 text-sm font-bold text-[#92400E] hover:bg-amber-100 cursor-pointer"
+              >
+                다시 불러오기
+              </button>
+            )}
+          </div>
+        ) : threads.length === 0 ? (
           <div
             data-testid="inbox-empty-state"
             className="flex flex-col items-center justify-center rounded-lg border border-[#CBD5E1] bg-white p-5 text-center shadow-2xs"

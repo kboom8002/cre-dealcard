@@ -79,6 +79,7 @@ export const TERMS = {
   statusSent: '보냄',
   statusDraft: '작성 중',
   statusPublished: '발행됨',
+  statusReflectedOnCustomer: '손님 화면에 반영됨',
   colPick: '① 고르기',
   colFill: '② 채우기',
   colPreviewSend: '③ 확인하고 보내기',

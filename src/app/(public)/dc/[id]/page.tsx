@@ -32,6 +32,7 @@ import {
   allowDealPublicMemoryFallback,
   resolvePublicDealWorkspaceGuard,
 } from '@/lib/og/deal-public-guard';
+import { getDemoMobileIM } from '@/lib/demo/mobile-im-demo-data';
 
 // v3 Goldilocks components
 import { CTALadder } from '@/components/teaser/CTALadder';
@@ -764,8 +765,19 @@ const getDealCardData = cache(async (id: string) => {
       strOrNull(snap.price_band) ||
       guard.item.priceBand ||
       "";
-    const snapArea =
+    const allowDemoSeed =
+      memoryFallbackAllowed ||
+      process.env.ALLOW_DEMO_SEEDS_IN_PROD === "1" ||
+      process.env.ENABLE_DEMO_SEED === "true";
+    const demoSnapFallback = allowDemoSeed
+      ? getDemoMobileIM(guard.item.buildingId || id) ?? getDemoMobileIM(id)
+      : null;
+    const rawSnapArea =
       strOrNull(rawSnapCard4?.area) || strOrNull(snap.area) || strOrNull(snap.size_signal) || "";
+    const snapArea =
+      rawSnapArea && rawSnapArea !== "면적 미정"
+        ? rawSnapArea
+        : demoSnapFallback?.sizeSignal || rawSnapArea;
     const snapPoints = Array.isArray(rawSnapCard4?.points)
       ? rawSnapCard4.points
       : Array.isArray(snap.points)
@@ -873,6 +885,33 @@ const getDealCardData = cache(async (id: string) => {
           }
         : dbProfile;
     }
+    if (demoSnapFallback?.broker) {
+      resolvedBrokerProfile = {
+        ...(resolvedBrokerProfile ?? {}),
+        display_name: resolvedBrokerProfile?.display_name || demoSnapFallback.broker.displayName,
+        company: resolvedBrokerProfile?.company || demoSnapFallback.broker.company,
+        representative_name:
+          resolvedBrokerProfile?.representative_name ||
+          resolvedBrokerProfile?.representativeName ||
+          demoSnapFallback.broker.representativeName ||
+          null,
+        office_reg_number:
+          resolvedBrokerProfile?.office_reg_number ||
+          resolvedBrokerProfile?.officeRegNumber ||
+          demoSnapFallback.broker.officeRegNumber ||
+          null,
+        office_address:
+          resolvedBrokerProfile?.office_address ||
+          resolvedBrokerProfile?.officeAddress ||
+          demoSnapFallback.broker.officeAddress ||
+          null,
+        phone: resolvedBrokerProfile?.phone || demoSnapFallback.broker.phone || null,
+        slug: resolvedBrokerProfile?.slug || demoSnapFallback.broker.slug || null,
+        is_licensed: true,
+      };
+    }
+    const demoGfaMatch = demoSnapFallback?.sizeSignal?.match(/([\d,]+(?:\.\d+)?)\s*㎡/);
+    const demoGfaSqm = demoGfaMatch ? Number(demoGfaMatch[1].replace(/,/g, "")) : undefined;
     return {
       building: {
         id: guard.item.buildingId || guard.item.id,
@@ -880,6 +919,7 @@ const getDealCardData = cache(async (id: string) => {
         asset_type: snapUse,
         price_band: snapPriceBand,
         size_signal: snapArea,
+        ...(demoGfaSqm && demoGfaSqm > 0 ? { total_area_sqm: demoGfaSqm } : {}),
         investment_posture: snapPosture,
         is_verified: Boolean(snap.is_verified),
       } as Record<string, unknown>,
@@ -901,7 +941,7 @@ const getDealCardData = cache(async (id: string) => {
         },
       } as TeaserDocView,
       brokerProfile: resolvedBrokerProfile,
-      hasImDoc,
+      hasImDoc: hasImDoc || Boolean(demoSnapFallback),
       isPptxApproved: Boolean(snap.isPptxApproved),
       pptxDownloadUrl: `/api/public/im-lite/${guard.item.buildingId || guard.item.legacyId || id}/pptx`,
       ownerId: guard.ownerId,
@@ -1243,16 +1283,65 @@ const getDealCardData = cache(async (id: string) => {
       (imDocRes.data?.status === 'published' && !!imPptxHash));
   const pptxDownloadUrl = imPptxDownloadUrl || `/api/public/im-lite/${id}/pptx`;
 
+  const rawBuildingObj = ((buildingRes as { data?: unknown } | null)?.data ?? buildingRes ?? {}) as Record<string, unknown>;
+  const allowDemoSeed =
+    memoryFallbackAllowed ||
+    process.env.ALLOW_DEMO_SEEDS_IN_PROD === '1' ||
+    process.env.ENABLE_DEMO_SEED === 'true';
+  const demoImFallback = allowDemoSeed ? getDemoMobileIM(targetBuildingId) ?? getDemoMobileIM(id) : null;
+  const demoFallbackGfaMatch = demoImFallback?.sizeSignal?.match(/([\d,]+(?:\.\d+)?)\s*㎡/);
+  const demoFallbackGfaSqm = demoFallbackGfaMatch
+    ? Number(demoFallbackGfaMatch[1].replace(/,/g, ''))
+    : undefined;
+  const syncedBuildingObj: Record<string, unknown> = demoImFallback
+    ? {
+        ...rawBuildingObj,
+        ...(!rawBuildingObj.size_signal && demoImFallback.sizeSignal
+          ? { size_signal: demoImFallback.sizeSignal }
+          : {}),
+        ...(!rawBuildingObj.total_area_sqm && demoFallbackGfaSqm && demoFallbackGfaSqm > 0
+          ? { total_area_sqm: demoFallbackGfaSqm }
+          : {}),
+        ...(!rawBuildingObj.area_signal && demoImFallback.areaSignal
+          ? { area_signal: demoImFallback.areaSignal }
+          : {}),
+        ...(!rawBuildingObj.asset_type && demoImFallback.assetType
+          ? { asset_type: demoImFallback.assetType }
+          : {}),
+        ...(!rawBuildingObj.price_band && demoImFallback.priceBand
+          ? { price_band: demoImFallback.priceBand }
+          : {}),
+      }
+    : rawBuildingObj;
+
+  const syncedBrokerProfile: PublicDealCardBrokerInput | null =
+    demoImFallback?.broker && (brokerProfile || demoImFallback.broker)
+      ? {
+          ...(brokerProfile ?? {}),
+          display_name: brokerProfile?.display_name || demoImFallback.broker.displayName,
+          company: brokerProfile?.company || demoImFallback.broker.company,
+          representative_name:
+            brokerProfile?.representative_name || demoImFallback.broker.representativeName || null,
+          office_reg_number:
+            brokerProfile?.office_reg_number || demoImFallback.broker.officeRegNumber || null,
+          office_address:
+            brokerProfile?.office_address || demoImFallback.broker.officeAddress || null,
+          phone: brokerProfile?.phone || demoImFallback.broker.phone || null,
+          slug: brokerProfile?.slug || demoImFallback.broker.slug || null,
+          is_licensed: true,
+        }
+      : brokerProfile;
+
   return {
-    building: ((buildingRes as { data?: unknown } | null)?.data ?? buildingRes ?? {}) as Record<string, unknown>,
+    building: syncedBuildingObj,
     signalCard: (signalCardRes.data as SignalCardView | null) ?? null,
     teaserDoc: (teaserDocRes.data as TeaserDocView | null) ?? null,
-    brokerProfile,
-    hasImDoc,
+    brokerProfile: syncedBrokerProfile,
+    hasImDoc: hasImDoc || Boolean(demoImFallback),
     isPptxApproved,
     pptxDownloadUrl,
     ownerId,
-    buildingStatus,
+    buildingStatus: buildingStatus || (demoImFallback ? "public_signal_ready" : null),
     workspaceItemStatus: guard.workspaceItemStatus,
     blockedReason: guard.reason,
     correctionNotice: extractCorrectionNotice(guard.item?.correctionNotice),
