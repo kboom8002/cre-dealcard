@@ -326,8 +326,10 @@ export async function proxy(request: NextRequest) {
   // 2. Admin route → also check admin role via custom header set downstream
   //    (we can't query DB here without breaking performance; role guard in API layer)
 
-  // 3. Authenticated user on auth routes → redirect to broker hub
-  if (isAuthRoute && user) {
+  // 3. Authenticated user on auth routes → redirect to broker hub unless explicit account switch (?switch=1)
+  const wantsAccountSwitch =
+    pathname === '/login' && request.nextUrl.searchParams.get('switch') === '1';
+  if (isAuthRoute && user && !wantsAccountSwitch) {
     return NextResponse.redirect(new URL('/broker', request.nextUrl));
   }
 

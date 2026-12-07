@@ -59,6 +59,7 @@ export interface DealCardListColumnProps {
   onGenerateFromMemo: (memo: UnconvertedMemoItem) => void;
   onDeleteUnconvertedMemo: (memo: UnconvertedMemoItem, e: React.MouseEvent) => void;
   isSingleUntouchedStarter?: boolean;
+  isHydrated?: boolean;
 }
 
 export function DealCardListColumn({
@@ -91,6 +92,7 @@ export function DealCardListColumn({
   onGenerateFromMemo,
   onDeleteUnconvertedMemo,
   isSingleUntouchedStarter = false,
+  isHydrated = true,
 }: DealCardListColumnProps) {
   const includeMemosInSimpleList =
     originGroupFilter === "unconverted_memo" ||
@@ -595,6 +597,13 @@ export function DealCardListColumn({
                 renderRow={renderSimpleListRow}
                 ariaLabel="내 딜카드 목록"
               />
+            ) : !isHydrated ? (
+              <p
+                data-testid="dealcard-loading-simple"
+                className="px-3 py-4 rounded-lg bg-slate-50 border border-slate-200 text-sm font-medium text-slate-500 text-center"
+              >
+                매물 목록을 불러오는 중입니다…
+              </p>
             ) : (
               <p
                 data-testid="dealcard-empty-simple"

@@ -43,6 +43,7 @@ export interface ShowcaseMultiAspectPanelProps {
   submittingAll: boolean;
   syncMessage: string;
   submitMessage: string;
+  minimalBrokerMode?: boolean;
   pinNoteInputRef: React.RefObject<HTMLTextAreaElement | null>;
   suggestedInputRef: React.RefObject<HTMLTextAreaElement | null>;
 }
@@ -51,6 +52,12 @@ const VERDICT_LABELS: Record<ShowcaseVerdictStatus, string> = {
   PASS: "적합 (PASS)",
   NEEDS_POLISH: "문구·배치 다듬기",
   FAIL: "수정 필수 (FAIL)",
+};
+
+const MINIMAL_VERDICT_LABELS: Record<ShowcaseVerdictStatus, string> = {
+  PASS: "바로 발송 가능",
+  NEEDS_POLISH: "문구·배치 다듬기",
+  FAIL: "보완 필요",
 };
 
 export function ShowcaseMultiAspectPanel({
@@ -80,6 +87,7 @@ export function ShowcaseMultiAspectPanel({
   submittingAll,
   syncMessage,
   submitMessage,
+  minimalBrokerMode = false,
   pinNoteInputRef,
   suggestedInputRef,
 }: ShowcaseMultiAspectPanelProps) {
@@ -238,7 +246,10 @@ export function ShowcaseMultiAspectPanel({
               onClick={() => onSetVerdict(recommendedStatus)}
               className="min-h-[38px] rounded-lg border border-indigo-300 bg-indigo-50 hover:bg-indigo-100 px-3 text-[13px] font-extrabold text-indigo-950 cursor-pointer"
             >
-              💡 채점 기준 권장 판정 적용: {VERDICT_LABELS[recommendedStatus]}
+              💡 채점 기준 권장 판정 적용:{" "}
+              {(minimalBrokerMode ? MINIMAL_VERDICT_LABELS : VERDICT_LABELS)[
+                recommendedStatus
+              ]}
             </button>
           ) : null}
         </div>
@@ -255,7 +266,9 @@ export function ShowcaseMultiAspectPanel({
                 : "border-emerald-300 bg-emerald-50 text-emerald-950 hover:bg-emerald-100"
             }`}
           >
-            ✅ 고객에게 바로 보내도 됨 (PASS)
+            {minimalBrokerMode
+              ? "✅ 고객에게 바로 발송 가능"
+              : "✅ 고객에게 바로 보내도 됨 (PASS)"}
           </button>
           <button
             type="button"
@@ -281,7 +294,9 @@ export function ShowcaseMultiAspectPanel({
                 : "border-rose-300 bg-rose-50 text-rose-950 hover:bg-rose-100"
             }`}
           >
-            🚫 수치·누출·결함 수정 필수 (FAIL)
+            {minimalBrokerMode
+              ? "🚫 수치·문구 보완 필요"
+              : "🚫 수치·누출·결함 수정 필수 (FAIL)"}
           </button>
         </div>
 
@@ -359,7 +374,9 @@ export function ShowcaseMultiAspectPanel({
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-[16px] font-extrabold text-slate-900">
-            ✏️ Red-Pen 문구 고치기 & 화면 의견 바로 남기기
+            {minimalBrokerMode
+              ? "✏️ 어색한 문구 다듬기 & 화면 의견 남기기"
+              : "✏️ Red-Pen 문구 고치기 & 화면 의견 바로 남기기"}
           </h3>
           <span
             data-testid="showcase-pin-target-label"
@@ -454,7 +471,11 @@ export function ShowcaseMultiAspectPanel({
             disabled={pinSubmitting}
             className="min-h-[44px] rounded-xl bg-indigo-700 hover:bg-indigo-800 disabled:opacity-50 px-5 text-[15px] font-extrabold text-white cursor-pointer"
           >
-            {pinSubmitting ? "저장 중..." : "검수 허브에 의견 저장"}
+            {pinSubmitting
+              ? "저장 중..."
+              : minimalBrokerMode
+              ? "의견 저장하기"
+              : "검수 허브에 의견 저장"}
           </button>
           {activePinTarget !== defaultTarget ? (
             <button

@@ -6,7 +6,10 @@ import { useSearchParams } from 'next/navigation';
 import { Eye, EyeOff } from 'lucide-react';
 import { login } from '@/app/actions/auth';
 import { COMPANY_LEGAL_CONFIG } from '@/config/company-legal';
-import { consumeLogoutPurgeSignal } from '@/lib/workspace/storage-namespace';
+import {
+  consumeLogoutPurgeSignal,
+  purgeWorkspaceClientStorage,
+} from '@/lib/workspace/storage-namespace';
 
 const REMEMBER_EMAIL_KEY = 'credeal_remembered_email';
 
@@ -20,11 +23,13 @@ function LoginFormContent() {
   const [capsLockOn, setCapsLockOn] = useState(false);
   const [loggedOutNotice, setLoggedOutNotice] = useState(false);
   const [windowRedirectTo, setWindowRedirectTo] = useState('');
+  const [windowSwitchMode, setWindowSwitchMode] = useState(false);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
     setWindowRedirectTo(params.get('redirectTo') || params.get('next') || '');
+    setWindowSwitchMode(params.get('switch') === '1');
   }, []);
 
   const redirectToParam =
@@ -32,15 +37,23 @@ function LoginFormContent() {
     searchParams?.get('next') ||
     windowRedirectTo;
 
+  const isSwitchMode = searchParams?.get('switch') === '1' || windowSwitchMode;
   const callbackError = searchParams?.get('error');
   const resetSuccess = searchParams?.get('reset') === 'success';
   const emailVerified = searchParams?.get('verified') === '1';
 
-  // 마운트 시 로그아웃 퍼지 쿠키 처리 및 저장된 이메일 복원
+  // 마운트 시 로그아웃 퍼지 쿠키 처리 및 저장된 이메일 복원 (계정 전환 모드일 때는 기존 이메일 자동입력 생략)
   useEffect(() => {
     const purged = consumeLogoutPurgeSignal();
     if (purged) {
       setLoggedOutNotice(true);
+    }
+    const switchingNow =
+      (typeof window !== 'undefined' &&
+        new URLSearchParams(window.location.search).get('switch') === '1') ||
+      searchParams?.get('switch') === '1';
+    if (switchingNow) {
+      return;
     }
     try {
       const stored = localStorage.getItem(REMEMBER_EMAIL_KEY);
@@ -51,15 +64,18 @@ function LoginFormContent() {
     } catch {
       // Ignore storage read failures
     }
-  }, []);
+  }, [searchParams]);
 
-  // form 제출 시 이메일 기억 처리 (server action 전 실행)
+  // form 제출 시 이메일 기억 처리 및 계정 전환 캐시 정리 (server action 전 실행)
   const handleSubmit = () => {
+    if (isSwitchMode) {
+      purgeWorkspaceClientStorage();
+    }
     const trimmed = email.trim();
     try {
-      if (rememberEmail && trimmed) {
+      if (rememberEmail && trimmed && !isSwitchMode) {
         localStorage.setItem(REMEMBER_EMAIL_KEY, trimmed);
-      } else {
+      } else if (!isSwitchMode) {
         localStorage.removeItem(REMEMBER_EMAIL_KEY);
       }
     } catch {
@@ -91,6 +107,16 @@ function LoginFormContent() {
         <input type="hidden" name="redirectTo" value={redirectToParam} />
 
         {/* Status Notices */}
+        {!state?.message && isSwitchMode && (
+          <div
+            role="status"
+            data-testid="login-switch-account-banner"
+            className="p-3.5 bg-slate-50 border border-slate-200 rounded-lg text-[15px] text-slate-800"
+          >
+            감수·테스트 전용 계정으로 전환합니다. 안내받으신 이메일과 비밀번호로 로그인해 주세요.
+          </div>
+        )}
+
         {!state?.message && loggedOutNotice && (
           <div
             role="status"

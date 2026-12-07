@@ -3100,6 +3100,7 @@ function DealCardsWorkspaceInner() {
       selectedMemoOnly={selectedMemoOnly}
       syncedServerIds={syncedServerIds}
       isSingleUntouchedStarter={isSingleUntouchedStarter}
+      isHydrated={isHydrated}
       onCreateNew={handleCreateNew}
       onSearchChange={setSearchQuery}
       onViewModeChange={setViewMode}

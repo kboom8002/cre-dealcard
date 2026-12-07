@@ -26,8 +26,13 @@ vi.mock("@/lib/auth-guard", () => ({
   requireBroker: vi.fn().mockResolvedValue({ error: "unauthenticated", user: null }),
 }));
 
+import fs from "fs";
+import path from "path";
 import { GET, POST } from "@/app/api/public/qa-workbench/route";
+import QaBrokerSignoffPage from "@/app/qa-broker/signoff/page";
 import QaShowcasePage from "@/app/qa-showcase/page";
+import { BROKER_RUBRIC_6 } from "@/lib/testguide/qa-signoff-fasttrack-data";
+import { resolveBrokerCohortSessionIds } from "@/lib/qa/qa-client-auth";
 import {
   DEALCARD_SHOWCASE_8,
   IM_SHOWCASE_8,
@@ -37,6 +42,7 @@ import {
   SHOWCASE_ASPECT_RUBRICS,
   buildTriadComparisonReport,
   extractScenarioCopyBlocks,
+  resolveTriadReviewerMap,
   renderTriadSummaryMarkdown,
 } from "@/lib/qa/showcase-multi-critique-schema";
 
@@ -341,5 +347,95 @@ describe("Showcase v6.0 Triad Multi-Aspect Deliverable & Copy Critique", () => {
     expect(
       container.querySelector('[data-testid="triad-row-NL-D1"]')?.textContent
     ).toContain("P0 중개인직권");
+  });
+
+  it("activates clean Minimalist Broker Mode with cohort isolation (?reviewer=broker&cohort=triad1) and syncs to compact signoff (?compact=1&cohort=triad1)", async () => {
+    const triadMap = resolveTriadReviewerMap("triad1");
+    const signoffCohort = resolveBrokerCohortSessionIds("triad1");
+    expect(triadMap.broker.sessionId).toBe("qa-output-showcase-broker-triad1");
+    expect(triadMap.broker.sessionId).toBe(signoffCohort.showcaseSessionId);
+    expect(triadMap.planner1.sessionId).toBe("qa-showcase-v6-planner1-triad1");
+    expect(triadMap.planner2.sessionId).toBe("qa-showcase-v6-planner2-triad1");
+
+    const fetchMock = vi
+      .fn()
+      .mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const urlStr = String(input);
+        const fullUrl = urlStr.startsWith("http")
+          ? urlStr
+          : `http://localhost:3000${urlStr}`;
+        if (init?.method === "POST") {
+          return await POST(
+            new NextRequest(fullUrl, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: String(init.body || "{}"),
+            })
+          );
+        }
+        return await GET(new NextRequest(fullUrl));
+      });
+    vi.stubGlobal("fetch", fetchMock);
+
+    mockQueryString = "reviewer=broker&cohort=triad1";
+    await act(async () => {
+      root.render(<QaShowcasePage />);
+    });
+
+    // Minimal Broker Mode hides dev chrome and 14-question tab/banner while showing compact broker strip
+    expect(
+      container.querySelector('[data-testid="showcase-minimal-broker-bar"]')
+    ).not.toBeNull();
+    expect(
+      container.querySelector('[data-testid="showcase-minimal-scenario-strip"]')
+    ).not.toBeNull();
+    expect(
+      container.querySelector('[data-testid="showcase-build-stamp-badge"]')
+    ).toBeNull();
+    expect(
+      container.querySelector('[data-testid="showcase-tab-questions"]')
+    ).toBeNull();
+    expect(
+      container.querySelector('[data-testid="showcase-questions-callout"]')
+    ).toBeNull();
+    expect(
+      container.querySelector('[data-testid="showcase-triad-reviewer-bar"]')
+    ).toBeNull();
+
+    // Broker clicks PASS on NL-D1 in triad1 cohort
+    const passBtn = container.querySelector(
+      '[data-testid="showcase-verdict-pass"]'
+    ) as HTMLButtonElement;
+    expect(passBtn.textContent).toContain("고객에게 바로 발송 가능");
+    await act(async () => {
+      passBtn.click();
+    });
+
+    // Render compact signoff (?compact=1&cohort=triad1) -> must show 1 / 22 synced verdict and clean 6-axis rubric
+    mockQueryString = "compact=1&cohort=triad1";
+    await act(async () => {
+      root.render(<QaBrokerSignoffPage />);
+    });
+
+    expect(
+      container.querySelector('[data-testid="broker-signoff-compact-root"]')
+    ).not.toBeNull();
+    expect(
+      container.querySelector('[data-testid="broker-verdict-summary-card"]')
+        ?.textContent
+    ).toContain("1 / 22건 검토됨");
+    expect(
+      container.querySelector(
+        `[data-testid="broker-rubric-${BROKER_RUBRIC_6[0].id}-5"]`
+      )
+    ).not.toBeNull();
+
+    // Verify /login?switch=1 explicit account switch guard in src/proxy.ts
+    const proxySrc = fs.readFileSync(
+      path.join(process.cwd(), "src/proxy.ts"),
+      "utf8"
+    );
+    expect(proxySrc).toContain("request.nextUrl.searchParams.get('switch') === '1'");
+    expect(proxySrc).toContain("if (isAuthRoute && user && !wantsAccountSwitch)");
   });
 });

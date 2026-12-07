@@ -92,6 +92,50 @@ export const ALL_TRIAD_SESSION_IDS: ReadonlyArray<string> =
   TRIAD_REVIEWER_PROFILES.map((p) => p.sessionId);
 
 /**
+ * 코호트 슬러그(`?cohort=triad1` 등)를 정규화합니다.
+ * 빈 문자열이거나 `"legacy"`이면 기본(레거시) 세션을 유지합니다.
+ */
+export function normalizeTriadCohort(raw?: string | null): string {
+  const cleaned = (raw || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, "")
+    .slice(0, 48);
+  if (!cleaned || cleaned === "legacy") return "";
+  return cleaned;
+}
+
+/**
+ * 코호트별 격리된 3인 패널 세션·스토리지 프로필을 반환합니다.
+ * `cohort`가 지정되면 `broker`의 `sessionId`는 `qa-output-showcase-broker-${cohort}`로
+ * `/qa-broker/signoff?cohort=...`의 `resolveBrokerCohortSessionIds`와 정확히 일치합니다.
+ */
+export function resolveTriadReviewerProfiles(
+  cohort?: string | null
+): ReadonlyArray<TriadReviewerProfile> {
+  const slug = normalizeTriadCohort(cohort);
+  if (!slug) return TRIAD_REVIEWER_PROFILES;
+
+  return TRIAD_REVIEWER_PROFILES.map((base) => ({
+    ...base,
+    sessionId: `${base.sessionId}-${slug}`,
+    storageKey: `${base.storageKey}_${slug}`,
+    nameStorageKey: `${base.nameStorageKey}_${slug}`,
+  }));
+}
+
+export function resolveTriadReviewerMap(
+  cohort?: string | null
+): Record<TriadReviewerId, TriadReviewerProfile> {
+  const list = resolveTriadReviewerProfiles(cohort);
+  return {
+    planner1: list[0],
+    planner2: list[1],
+    broker: list[2],
+  };
+}
+
+/**
  * URL 쿼리(`?reviewer=...`)를 안전한 3인 역할 ID로 해석합니다.
  * 파라미터가 없을 때는 기존 계약 호환을 위해 `"broker"`를 기본값으로 반환합니다.
  */
@@ -444,7 +488,7 @@ export interface ShowcasePinItemV6 {
 }
 
 export function computeAspectMetrics(
-  record: ShowcaseVerdictRecordV6 | undefined,
+  record: { aspectScores?: Record<string, number> } | undefined,
   category: ShowcaseCategory
 ): {
   average: number | null;
@@ -482,7 +526,7 @@ export function computeAspectMetrics(
  * 5대 축 점수가 입력되었을 때 권장 종합 판정을 제안합니다 (명시적 버튼 클릭 시 언제든 덮어쓰기 가능).
  */
 export function deriveRecommendedStatusFromScores(
-  record: ShowcaseVerdictRecordV6 | undefined,
+  record: { aspectScores?: Record<string, number> } | undefined,
   category: ShowcaseCategory
 ): ShowcaseVerdictStatus | undefined {
   const { average, minScore, ratedCount } = computeAspectMetrics(record, category);

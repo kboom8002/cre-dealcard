@@ -16,6 +16,7 @@ import {
   BROKER_REQUIREMENTS_REGISTRY,
 } from "@/lib/qa/broker-requirements-registry";
 import { OUTPUT_SHOWCASE_SCENARIOS } from "@/lib/qa/output-showcase-scenarios";
+import { deriveRecommendedStatusFromScores } from "@/lib/qa/showcase-multi-critique-schema";
 import {
   QA_SIGNOFF_SESSION_STORAGE_KEY,
   appendQaParamsToHref,
@@ -45,7 +46,8 @@ import { COPY_FAILED_MESSAGE, copyText } from "@/lib/ux/clipboard";
 type BrokerVerdictStatus = "PASS" | "NEEDS_POLISH" | "FAIL";
 
 interface ShowcaseVerdictRecord {
-  status: BrokerVerdictStatus;
+  status?: BrokerVerdictStatus;
+  aspectScores?: Record<string, number>;
   memo?: string;
   updatedAt?: string;
 }
@@ -134,6 +136,7 @@ function mapBrokerHref(rawHref: string): string {
 
 function QaBrokerSignoffInner() {
   const searchParams = useSearchParams();
+  const isCompactMode = searchParams?.get?.("compact") === "1";
   const cohortIds = useMemo(
     () => resolveBrokerCohortSessionIds(resolveQaBrokerCohort(searchParams)),
     [searchParams]
@@ -591,7 +594,9 @@ function QaBrokerSignoffInner() {
     const revisit: Array<{ id: string; title: string; status: BrokerVerdictStatus }> = [];
 
     for (const s of OUTPUT_SHOWCASE_SCENARIOS) {
-      const st = showcaseVerdicts[s.id]?.status;
+      const rec = showcaseVerdicts[s.id];
+      const st =
+        rec?.status ?? deriveRecommendedStatusFromScores(rec, s.category);
       if (st === "PASS") pass += 1;
       else if (st === "NEEDS_POLISH") {
         polish += 1;
@@ -645,6 +650,221 @@ function QaBrokerSignoffInner() {
         : COPY_FAILED_MESSAGE
     );
   };
+
+  if (isCompactMode) {
+    const showcaseReturnHref = appendQaParamsToHref(
+      `/qa-showcase?reviewer=broker&cohort=${encodeURIComponent(
+        cohortIds.cohort
+      )}`,
+      "master"
+    );
+
+    return (
+      <div
+        data-testid="broker-signoff-compact-root"
+        className="min-h-screen bg-slate-50 text-slate-900"
+      >
+        <header className="border-b border-slate-200 bg-white">
+          <div className="max-w-4xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-[13px] font-bold text-slate-500">
+                CRE DealCard · 현업 중개인 감수 마무리
+              </p>
+              <h1 className="text-xl font-black text-slate-950">
+                서비스 종합 평가표 (6대 항목)
+              </h1>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                data-testid="broker-signoff-refresh-btn"
+                disabled={isRefreshing}
+                onClick={() => void handleManualRefresh()}
+                className="min-h-[38px] rounded-xl border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-50 px-3 text-sm font-bold text-slate-800 cursor-pointer"
+              >
+                {isRefreshing ? "새로고침 중..." : "🔄 현황 새로고침"}
+              </button>
+              <Link
+                href={showcaseReturnHref}
+                data-testid="broker-open-showcase-link"
+                className="min-h-[38px] inline-flex items-center justify-center rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 px-3.5 text-sm font-bold text-slate-900"
+              >
+                ← 1부 산출물 쇼룸 다시 보기
+              </Link>
+            </div>
+          </div>
+        </header>
+
+        <main className="max-w-4xl mx-auto px-4 sm:px-6 py-5 space-y-4">
+          {copyToast ? (
+            <div
+              role="status"
+              data-testid="broker-copy-toast"
+              className="rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-sm font-bold text-emerald-950"
+            >
+              {copyToast}
+            </div>
+          ) : null}
+
+          <section
+            data-testid="broker-verdict-summary-card"
+            className="rounded-2xl border border-slate-200 bg-white px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-extrabold text-slate-900">
+                1부 산출물 검토 연동
+              </span>
+              <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-sm font-extrabold text-slate-800">
+                {showcaseStats.decided} / {showcaseStats.total}건 검토됨
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 text-sm font-bold">
+              <span className="text-emerald-800">
+                바로 발송 {showcaseStats.pass}
+              </span>
+              <span className="text-amber-800">
+                다듬기 {showcaseStats.polish}
+              </span>
+              <span className="text-rose-800">
+                보완 필요 {showcaseStats.fail}
+              </span>
+              <span className="text-slate-600">
+                남긴 의견 {brokerPins.length}건
+              </span>
+            </div>
+          </section>
+
+          <section
+            data-testid="broker-rubric-submit-card"
+            className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-lg font-extrabold text-slate-950">
+                  현업 중개인 6대 기준 채점 (1~5점)
+                </h2>
+                <p className="text-sm text-slate-600">
+                  1점(아쉬움) ~ 5점(현업에서 바로 활용 가능)으로 편하게 눌러 주세요.
+                </p>
+              </div>
+              <span
+                data-testid="broker-rubric-avg-badge"
+                className="px-3 py-1 rounded-xl border border-slate-200 bg-slate-50 text-sm font-extrabold text-slate-900"
+              >
+                {rubricStats.label}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              {BROKER_RUBRIC_6.map((criterion) => {
+                const currentScore = state.rubricScores[criterion.id];
+                return (
+                  <div
+                    key={criterion.id}
+                    className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[15px] font-extrabold text-slate-950">
+                        {criterion.label}
+                      </span>
+                      <span className="text-sm font-semibold text-slate-600">
+                        {criterion.lowAnchor} ↔ {criterion.highAnchor}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-5 gap-1.5">
+                      {[1, 2, 3, 4, 5].map((score) => (
+                        <button
+                          key={score}
+                          type="button"
+                          data-testid={`broker-rubric-${criterion.id}-${score}`}
+                          onClick={() => handleSetRubric(criterion.id, score)}
+                          aria-pressed={currentScore === score}
+                          className={`min-h-[40px] rounded-lg border text-sm font-extrabold cursor-pointer transition-colors ${
+                            currentScore === score
+                              ? "border-slate-900 bg-slate-900 text-white"
+                              : "border-slate-300 bg-white text-slate-800 hover:bg-slate-100"
+                          }`}
+                        >
+                          {score}점
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-slate-200">
+              <label htmlFor="broker-signoff-name" className="block space-y-1">
+                <span className="text-sm font-bold text-slate-800">
+                  중개인 성함 / 상호
+                </span>
+                <input
+                  id="broker-signoff-name"
+                  type="text"
+                  value={
+                    state.brokerName === "감수 중개인" ? "" : state.brokerName
+                  }
+                  placeholder="예: 서교석 대표 / 제이에스부동산중개법인"
+                  onChange={(e) =>
+                    persistLocal({
+                      ...state,
+                      brokerName: e.target.value || "감수 중개인",
+                    })
+                  }
+                  className="min-h-[42px] w-full rounded-xl border border-slate-300 px-3 text-[15px]"
+                />
+              </label>
+              <label htmlFor="broker-signoff-comment" className="block space-y-1">
+                <span className="text-sm font-bold text-slate-800">
+                  총평 한마디 (선택)
+                </span>
+                <input
+                  id="broker-signoff-comment"
+                  type="text"
+                  value={state.overallComment}
+                  onChange={(e) =>
+                    persistLocal({ ...state, overallComment: e.target.value })
+                  }
+                  placeholder="실제 영업 현장에서 느끼신 점이나 보완 희망 사항을 적어 주세요"
+                  className="min-h-[42px] w-full rounded-xl border border-slate-300 px-3 text-[15px]"
+                />
+              </label>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+              <button
+                type="button"
+                data-testid="broker-signoff-submit-btn"
+                disabled={submitting}
+                onClick={() => void handleFinalSubmit()}
+                className="min-h-[46px] rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 px-5 text-[15px] font-extrabold text-white cursor-pointer"
+              >
+                {submitting ? "제출 중..." : "최종 의견 제출 완료"}
+              </button>
+              <button
+                type="button"
+                data-testid="broker-copy-kakao-summary-btn"
+                onClick={() => void handleCopyKakaoSummary()}
+                className="min-h-[46px] rounded-xl border border-slate-300 bg-white hover:bg-slate-100 px-4 text-[15px] font-bold text-slate-800 cursor-pointer"
+              >
+                📋 카톡 3줄 요약 복사
+              </button>
+            </div>
+
+            {submitMessage ? (
+              <p
+                data-testid="broker-submit-feedback"
+                className="text-[15px] font-bold text-emerald-800"
+              >
+                {submitMessage}
+              </p>
+            ) : null}
+          </section>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen max-w-full overflow-x-clip bg-slate-50 text-slate-900">

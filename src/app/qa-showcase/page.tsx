@@ -24,13 +24,13 @@ import {
   type ShowcaseScenarioUnion,
 } from "@/lib/qa/output-showcase-scenarios";
 import {
-  ALL_TRIAD_SESSION_IDS,
-  TRIAD_REVIEWER_MAP,
-  TRIAD_REVIEWER_PROFILES,
   buildTriadComparisonReport,
   computeAspectMetrics,
   deriveRecommendedStatusFromScores,
+  normalizeTriadCohort,
   resolveTriadReviewerId,
+  resolveTriadReviewerMap,
+  resolveTriadReviewerProfiles,
   type CopyCritiqueReasonCode,
   type ScenarioCopyBlock,
   type ShowcasePinItemV6,
@@ -68,7 +68,8 @@ function readStoredReviewerName(storageKey: string): string {
 
 function verdictBadgeMeta(
   record: ShowcaseVerdictRecordV6 | undefined,
-  category: ShowcaseCategory
+  category: ShowcaseCategory,
+  minimalBrokerMode = false
 ): ShowcaseScenarioBadge {
   const metrics = computeAspectMetrics(record, category);
   const status =
@@ -78,24 +79,24 @@ function verdictBadgeMeta(
 
   if (status === "PASS") {
     return {
-      label: `적합 (PASS)${avgSuffix}`,
+      label: `${minimalBrokerMode ? "발송 적합" : "적합 (PASS)"}${avgSuffix}`,
       chipClass: "bg-emerald-100 text-emerald-900 border-emerald-300",
     };
   }
   if (status === "NEEDS_POLISH") {
     return {
-      label: `손질 필요${avgSuffix}`,
+      label: `${minimalBrokerMode ? "다듬기 필요" : "손질 필요"}${avgSuffix}`,
       chipClass: "bg-amber-100 text-amber-900 border-amber-300",
     };
   }
   if (status === "FAIL") {
     return {
-      label: `수정 필수 (FAIL)${avgSuffix}`,
+      label: `${minimalBrokerMode ? "보완 필요" : "수정 필수 (FAIL)"}${avgSuffix}`,
       chipClass: "bg-rose-100 text-rose-900 border-rose-300",
     };
   }
   return {
-    label: "미판정",
+    label: minimalBrokerMode ? "미검토" : "미판정",
     chipClass: "bg-slate-100 text-slate-700 border-slate-300",
   };
 }
@@ -104,22 +105,41 @@ function QaShowcasePageInner() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
+  const cohortSlug = normalizeTriadCohort(searchParams?.get?.("cohort"));
+  const triadProfiles = useMemo(
+    () => resolveTriadReviewerProfiles(cohortSlug),
+    [cohortSlug]
+  );
+  const triadMap = useMemo(
+    () => resolveTriadReviewerMap(cohortSlug),
+    [cohortSlug]
+  );
+
   const initialReviewerId = resolveTriadReviewerId(
     searchParams?.get?.("reviewer")
   );
   const initialSummaryOpen = searchParams?.get?.("view") === "summary";
+  const explicitMinimalParam = searchParams?.get?.("minimal");
+  const explicitFullParam = searchParams?.get?.("full");
 
   const [reviewerId, setReviewerId] =
     useState<TriadReviewerId>(initialReviewerId);
-  const activeProfile = TRIAD_REVIEWER_MAP[reviewerId];
+  const activeProfile = triadMap[reviewerId];
+
+  const minimalBrokerMode =
+    reviewerId === "broker" &&
+    !initialSummaryOpen &&
+    explicitFullParam !== "1" &&
+    (explicitMinimalParam === "1" ||
+      (Boolean(cohortSlug) && explicitMinimalParam !== "0"));
 
   const [reviewerName, setReviewerName] = useState<string>(() =>
-    readStoredReviewerName(TRIAD_REVIEWER_MAP[initialReviewerId].nameStorageKey)
+    readStoredReviewerName(triadMap[initialReviewerId].nameStorageKey)
   );
   const [verdicts, setVerdicts] = useState<
     Record<string, ShowcaseVerdictRecordV6>
   >(() =>
-    readInitialVerdicts(TRIAD_REVIEWER_MAP[initialReviewerId].storageKey)
+    readInitialVerdicts(triadMap[initialReviewerId].storageKey)
   );
 
   const [triadOpen, setTriadOpen] = useState<boolean>(initialSummaryOpen);
@@ -155,7 +175,9 @@ function QaShowcasePageInner() {
 
   const loadTriadSnapshot = useCallback(async () => {
     setTriadLoading(true);
-    const sidsParam = encodeURIComponent(ALL_TRIAD_SESSION_IDS.join(","));
+    const sidsParam = encodeURIComponent(
+      triadProfiles.map((p) => p.sessionId).join(",")
+    );
     const headers = buildQaAuthHeaders();
     try {
       const [sessionsRes, pinsRes] = await Promise.all([
@@ -174,7 +196,7 @@ function QaShowcasePageInner() {
       > = {};
       const nextNames: Partial<Record<TriadReviewerId, string>> = {};
 
-      for (const prof of TRIAD_REVIEWER_PROFILES) {
+      for (const prof of triadProfiles) {
         const localFallback = readInitialVerdicts(prof.storageKey);
         if (Object.keys(localFallback).length > 0) {
           nextByReviewer[prof.id] = localFallback;
@@ -195,7 +217,7 @@ function QaShowcasePageInner() {
           >;
         } | null;
         if (sJson?.sessions && typeof sJson.sessions === "object") {
-          for (const prof of TRIAD_REVIEWER_PROFILES) {
+          for (const prof of triadProfiles) {
             const snap = sJson.sessions[prof.sessionId];
             if (snap?.records && typeof snap.records === "object") {
               nextByReviewer[prof.id] = {
@@ -225,7 +247,7 @@ function QaShowcasePageInner() {
     } finally {
       setTriadLoading(false);
     }
-  }, [reviewerId]);
+  }, [reviewerId, triadProfiles]);
 
   // 활성 평가자 세션 초기 로드
   useEffect(() => {
@@ -374,7 +396,11 @@ function QaShowcasePageInner() {
         },
       };
       setVerdicts(next);
-      const badgeText = verdictBadgeMeta(next[caseId], category).label;
+      const badgeText = verdictBadgeMeta(
+        next[caseId],
+        category,
+        minimalBrokerMode
+      ).label;
       setSyncMessage(`${caseId} 판정 '${badgeText}' 저장 중...`);
       try {
         const res = await persistVerdicts(next, "sync");
@@ -387,7 +413,7 @@ function QaShowcasePageInner() {
         setSyncMessage(`${caseId} 판정 '${badgeText}' 브라우저에 임시 저장됨`);
       }
     },
-    [verdicts, reviewerId, reviewerName, persistVerdicts]
+    [minimalBrokerMode, verdicts, reviewerId, reviewerName, persistVerdicts]
   );
 
   const handleSetAspectScore = useCallback(
@@ -589,15 +615,18 @@ function QaShowcasePageInner() {
       typeof window !== "undefined"
         ? window.location.origin
         : "https://www.credeal.net";
+    const cohortParam = cohortSlug
+      ? `&cohort=${encodeURIComponent(cohortSlug)}`
+      : "";
     const href = appendQaParamsToHref(
-      `/qa-showcase?reviewer=${targetRole}`,
+      `/qa-showcase?reviewer=${targetRole}${cohortParam}`,
       "master"
     );
     const fullUrl = href.startsWith("http") ? href : `${origin}${href}`;
     try {
       await navigator.clipboard.writeText(fullUrl);
       setShareCopyToast(
-        `${TRIAD_REVIEWER_MAP[targetRole].shortLabel} 전용 품평 링크를 복사했습니다.`
+        `${triadMap[targetRole].shortLabel} 전용 품평 링크를 복사했습니다.`
       );
       window.setTimeout(() => setShareCopyToast(""), 2600);
     } catch {
@@ -674,8 +703,12 @@ function QaShowcasePageInner() {
 
   const getScenarioBadge = useCallback(
     (scenario: ShowcaseScenarioUnion) =>
-      verdictBadgeMeta(verdicts[scenario.id], scenario.category),
-    [verdicts]
+      verdictBadgeMeta(
+        verdicts[scenario.id],
+        scenario.category,
+        minimalBrokerMode
+      ),
+    [minimalBrokerMode, verdicts]
   );
 
   const handleJumpToScenarioFromTriad = useCallback(
@@ -694,17 +727,67 @@ function QaShowcasePageInner() {
     []
   );
 
+  const signoffHref = minimalBrokerMode
+    ? `/qa-broker/signoff?compact=1${
+        cohortSlug ? `&cohort=${encodeURIComponent(cohortSlug)}` : ""
+      }`
+    : "/qa-signoff";
+
   return (
     <ShowcaseDeliverableViewer
       portalRole="master"
-      eyebrowLabel="CRE DealCard · v6.0 3인 다면 품평 쇼룸 (기획자 2 + 중개인 1)"
-      headingTitle="뉴스레터 · 딜카드 · IM 22종 산출물 & 카피 다면 품평"
-      backHref="/qa-signoff"
-      backLabel="← QA 검수 허브(/qa-signoff)로 돌아가기"
-      summaryBadgeText={`${activeProfile.shortLabel}: ${decidedCount} / 22 평가 (PASS ${passCount} · 손질 ${polishCount} · FAIL ${failCount})`}
+      minimalBrokerMode={minimalBrokerMode}
+      eyebrowLabel={
+        minimalBrokerMode
+          ? "CRE DealCard · 산출물 쇼룸"
+          : "CRE DealCard · v6.0 3인 다면 품평 쇼룸 (기획자 2 + 중개인 1)"
+      }
+      headingTitle={
+        minimalBrokerMode
+          ? "부동산뉴스 · 딜카드 · 투자제안서(IM) 22종"
+          : "뉴스레터 · 딜카드 · IM 22종 산출물 & 카피 다면 품평"
+      }
+      backHref={signoffHref}
+      backLabel={
+        minimalBrokerMode
+          ? "마무리 평가표로 이동 →"
+          : "← QA 검수 허브(/qa-signoff)로 돌아가기"
+      }
+      summaryBadgeText={
+        minimalBrokerMode
+          ? `검토 진행: ${decidedCount} / 22`
+          : `${activeProfile.shortLabel}: ${decidedCount} / 22 평가 (PASS ${passCount} · 손질 ${polishCount} · FAIL ${failCount})`
+      }
       oracleHeadingLabel="핵심 확인 포인트 (Oracle Checkpoints)"
       slideActionLabel="✏️ 이 슬라이드 의견"
-      renderTopBanner={() => (
+      renderTopBanner={() =>
+        minimalBrokerMode ? (
+          <section
+            data-testid="showcase-minimal-broker-bar"
+            className="rounded-2xl border border-slate-200 bg-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-3"
+          >
+            <p className="text-[14px] text-slate-700">
+              고객에게 실제로 전달되는 화면입니다. 자유롭게 살펴보신 뒤 화면 하단에 점수와 의견만 편하게 남겨 주세요.
+            </p>
+            <div className="flex items-center gap-2">
+              <label
+                htmlFor="minimal-broker-name-input"
+                className="text-[13px] font-bold text-slate-600 whitespace-nowrap"
+              >
+                검토자 성함
+              </label>
+              <input
+                id="minimal-broker-name-input"
+                type="text"
+                data-testid="showcase-reviewer-name-input"
+                value={reviewerName}
+                onChange={(e) => handleChangeReviewerName(e.target.value)}
+                placeholder="예: 서교석 대표"
+                className="min-h-[36px] w-40 rounded-lg border border-slate-300 bg-slate-50 px-3 text-[14px] font-semibold text-slate-900"
+              />
+            </div>
+          </section>
+        ) : (
         <div className="space-y-3">
           <section
             data-testid="showcase-triad-reviewer-bar"
@@ -715,7 +798,7 @@ function QaShowcasePageInner() {
                 <span className="text-[14px] font-extrabold text-slate-700 mr-1">
                   현재 평가자 선택:
                 </span>
-                {TRIAD_REVIEWER_PROFILES.map((prof) => {
+                {triadProfiles.map((prof) => {
                   const isActive = prof.id === reviewerId;
                   const completed = triadReport.reviewerCompletedCounts[prof.id];
                   return (
@@ -871,6 +954,7 @@ function QaShowcasePageInner() {
             submittingAll={submittingAll}
             syncMessage={syncMessage}
             submitMessage={submitMessage}
+            minimalBrokerMode={minimalBrokerMode}
             pinNoteInputRef={pinNoteInputRef}
             suggestedInputRef={suggestedInputRef}
           />

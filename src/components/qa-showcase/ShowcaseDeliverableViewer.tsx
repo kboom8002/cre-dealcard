@@ -65,6 +65,7 @@ export interface ShowcaseDeliverableViewerProps {
   oracleHeadingLabel?: string;
   slideActionLabel?: string;
   questionsSessionId?: string;
+  minimalBrokerMode?: boolean;
   headerRightSlot?: React.ReactNode;
   renderTopBanner?: (ctx: ShowcaseActiveContext) => React.ReactNode;
   getScenarioBadge?: (scenario: ShowcaseScenarioUnion) => ShowcaseScenarioBadge;
@@ -219,6 +220,7 @@ function ShowcaseDeliverableViewerInner({
   oracleHeadingLabel = "확인 포인트 (Oracle Checkpoints)",
   slideActionLabel = "✏️ 이 슬라이드 의견",
   questionsSessionId,
+  minimalBrokerMode = false,
   headerRightSlot,
   renderTopBanner,
   getScenarioBadge,
@@ -267,7 +269,8 @@ function ShowcaseDeliverableViewerInner({
     return getShowcaseScenariosByCategory(resolvedInitialCategory)[0].id;
   }, [initialCaseParam, resolvedInitialCategory]);
 
-  const showQuestionsTab = portalRole !== "tester";
+  const isBrokerFacing = portalRole === "broker" || minimalBrokerMode;
+  const showQuestionsTab = portalRole !== "tester" && !minimalBrokerMode;
   const [isQuestionsMode, setIsQuestionsMode] = useState<boolean>(
     () => showQuestionsTab && initialTabParam === "questions"
   );
@@ -327,10 +330,10 @@ function ShowcaseDeliverableViewerInner({
 
   const activeBrokerMeta = useMemo(
     () =>
-      portalRole === "broker"
+      isBrokerFacing
         ? getBrokerFacingScenarioMeta(activeScenario)
         : null,
-    [activeScenario, portalRole]
+    [activeScenario, isBrokerFacing]
   );
 
   // Keep parent window text size standard while applying font scale strictly inside preview iframe.
@@ -543,54 +546,72 @@ function ShowcaseDeliverableViewerInner({
   return (
     <div className="min-h-screen w-full overflow-x-hidden bg-slate-50 text-slate-900">
       <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto max-w-7xl px-3 sm:px-6 py-4 space-y-3">
+        <div
+          className={`mx-auto max-w-7xl px-3 sm:px-6 ${
+            minimalBrokerMode ? "py-3 space-y-2" : "py-4 space-y-3"
+          }`}
+        >
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="space-y-1 min-w-0">
-              <p className="text-[15px] font-bold text-indigo-700">
+            <div className="space-y-0.5 min-w-0">
+              <p className="text-[13px] font-bold text-slate-500">
                 {eyebrowLabel}
               </p>
-              <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900">
+              <h1
+                className={`${
+                  minimalBrokerMode ? "text-lg sm:text-xl" : "text-xl sm:text-2xl"
+                } font-extrabold text-slate-900`}
+              >
                 {headingTitle}
               </h1>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              {minimalBrokerMode ? (
+                <span
+                  data-testid="showcase-summary-badge"
+                  className="inline-flex items-center min-h-[40px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-[14px] font-bold text-slate-800"
+                >
+                  {summaryBadgeText}
+                </span>
+              ) : null}
               {headerRightSlot}
               <Link
                 href={appendQaParamsToHref(backHref, portalRole)}
                 data-testid="showcase-back-to-signoff"
-                className="min-h-[44px] inline-flex items-center justify-center rounded-xl border border-slate-300 bg-slate-100 hover:bg-slate-200 px-4 text-[15px] font-bold text-slate-900 whitespace-nowrap"
+                className="min-h-[40px] inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white hover:bg-slate-100 px-3.5 text-[14px] font-bold text-slate-900 whitespace-nowrap"
               >
                 {backLabel}
               </Link>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              data-testid="showcase-build-stamp-badge"
-              className="inline-flex items-center min-h-[44px] rounded-xl border border-slate-300 bg-slate-100 px-3 text-[15px] font-bold text-slate-800"
-            >
-              {formatBuildStampBadge(buildStamp)}
-            </span>
-            <span
-              data-testid="showcase-channel-policy-badge"
-              className="inline-flex items-center min-h-[44px] rounded-xl border border-sky-300 bg-sky-50 px-3 text-[15px] font-bold text-sky-900"
-            >
-              {portalRole === "broker"
-                ? "무료 카톡 링크복사·이메일 발송 지원 (Pro 알림톡 추후 오픈)"
-                : policySummary}
-            </span>
-            <span
-              data-testid="showcase-summary-badge"
-              className="inline-flex items-center min-h-[44px] rounded-xl border border-indigo-300 bg-indigo-50 px-3 text-[15px] font-extrabold text-indigo-900"
-            >
-              {summaryBadgeText}
-            </span>
-          </div>
+          {!minimalBrokerMode ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                data-testid="showcase-build-stamp-badge"
+                className="inline-flex items-center min-h-[44px] rounded-xl border border-slate-300 bg-slate-100 px-3 text-[15px] font-bold text-slate-800"
+              >
+                {formatBuildStampBadge(buildStamp)}
+              </span>
+              <span
+                data-testid="showcase-channel-policy-badge"
+                className="inline-flex items-center min-h-[44px] rounded-xl border border-sky-300 bg-sky-50 px-3 text-[15px] font-bold text-sky-900"
+              >
+                {portalRole === "broker"
+                  ? "무료 카톡 링크복사·이메일 발송 지원 (Pro 알림톡 추후 오픈)"
+                  : policySummary}
+              </span>
+              <span
+                data-testid="showcase-summary-badge"
+                className="inline-flex items-center min-h-[44px] rounded-xl border border-indigo-300 bg-indigo-50 px-3 text-[15px] font-extrabold text-indigo-900"
+              >
+                {summaryBadgeText}
+              </span>
+            </div>
+          ) : null}
 
           <nav
             aria-label="산출물 대분류"
-            className={`grid grid-cols-1 gap-2 pt-1 ${
+            className={`grid grid-cols-1 gap-2 pt-0.5 ${
               showQuestionsTab ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3"
             }`}
           >
@@ -603,13 +624,15 @@ function ShowcaseDeliverableViewerInner({
                   data-testid={`showcase-tab-${tab.id}`}
                   onClick={() => handleSelectCategory(tab.id)}
                   aria-pressed={selected}
-                  className={`min-h-[44px] w-full rounded-xl border px-4 py-2 text-left sm:text-center text-[15px] font-extrabold transition-colors cursor-pointer ${
+                  className={`min-h-[42px] w-full rounded-xl border px-4 py-1.5 text-left sm:text-center text-[15px] font-extrabold transition-colors cursor-pointer ${
                     selected
-                      ? "border-indigo-700 bg-indigo-700 text-white"
+                      ? minimalBrokerMode
+                        ? "border-slate-900 bg-slate-900 text-white"
+                        : "border-indigo-700 bg-indigo-700 text-white"
                       : "border-slate-300 bg-white text-slate-800 hover:bg-slate-100"
                   }`}
                 >
-                  {portalRole === "broker" ? tab.brokerLabel : tab.label}
+                  {isBrokerFacing ? tab.brokerLabel : tab.label}
                 </button>
               );
             })}
@@ -690,13 +713,103 @@ function ShowcaseDeliverableViewerInner({
             ) : null}
 
         {/* 시나리오 선택 목록 */}
+        {minimalBrokerMode ? (
+          <section
+            aria-label="시나리오 선택"
+            data-testid="showcase-minimal-scenario-strip"
+            className="rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 space-y-2"
+          >
+            <div className="flex flex-wrap items-center gap-1.5">
+              {categoryScenarios.map((scenario) => {
+                const isSelected = scenario.id === activeScenario.id;
+                const brokerScenarioMeta = getBrokerFacingScenarioMeta(scenario);
+                const badge = getScenarioBadge?.(scenario) ?? {
+                  label: "미확인",
+                  chipClass: "bg-slate-100 text-slate-700 border-slate-300",
+                };
+                return (
+                  <button
+                    key={scenario.id}
+                    type="button"
+                    data-testid={`showcase-case-${scenario.id}`}
+                    onClick={() => handleSelectScenario(scenario)}
+                    aria-pressed={isSelected}
+                    className={`min-h-[38px] inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[14px] font-bold transition-colors cursor-pointer ${
+                      isSelected
+                        ? "border-slate-900 bg-slate-900 text-white"
+                        : "border-slate-200 bg-slate-50 text-slate-800 hover:bg-slate-100"
+                    }`}
+                  >
+                    <span>{brokerScenarioMeta.title}</span>
+                    {badge.label !== "미판정" && badge.label !== "미검토" ? (
+                      <span
+                        className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[12px] font-bold ${badge.chipClass}`}
+                      >
+                        {badge.label}
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div
+              data-testid="showcase-oracle-panel"
+              className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2"
+            >
+              <p className="text-[14px] text-slate-700">
+                <strong className="font-extrabold text-slate-900">
+                  {activeBrokerMeta ? activeBrokerMeta.title : activeScenario.title}
+                </strong>
+                {" — "}
+                {activeBrokerMeta ? activeBrokerMeta.edgeFocus : activeScenario.edgeFocus}
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <div
+                  role="group"
+                  aria-label="모바일 글자 크기 선택"
+                  className="ios-segmented-track inline-flex items-center gap-1 bg-slate-100 border border-slate-200"
+                >
+                  {FONT_SCALE_OPTIONS.map((opt) => {
+                    const active = fontScale === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        data-testid={`showcase-font-${opt.id}`}
+                        onClick={() => applyFontScale(opt.id)}
+                        aria-pressed={active}
+                        className={`min-h-[34px] px-2.5 rounded-[8px] text-[13px] font-bold transition-colors cursor-pointer ${
+                          active
+                            ? "ios-segmented-pill bg-slate-900 text-white shadow-2xs"
+                            : "bg-transparent text-slate-700 hover:bg-white/80"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <a
+                  href={appendQaParamsToHref(activeLiveEntry.liveUrl, portalRole)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[34px] inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white hover:bg-slate-100 px-3 text-[13px] font-bold text-slate-800 whitespace-nowrap"
+                >
+                  새 창 열기 ↗
+                </a>
+              </div>
+            </div>
+          </section>
+        ) : (
+        <>
         <section
           aria-label="시나리오 선택"
           className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-lg font-extrabold text-slate-900">
-              {portalRole === "broker"
+              {isBrokerFacing
                 ? activeCategory === "newsletter"
                   ? "부동산뉴스 6종 (일간 · 주간 · 월간)"
                   : activeCategory === "dealcard"
@@ -709,7 +822,7 @@ function ShowcaseDeliverableViewerInner({
                 : "모바일 · PPTX IM 8종 (3포스처 + 엣지 5)"}
             </h2>
             <span className="text-[15px] font-semibold text-slate-600">
-              {portalRole === "broker"
+              {isBrokerFacing
                 ? manifestLoading
                   ? "산출물 화면 불러오는 중..."
                   : manifest
@@ -727,7 +840,7 @@ function ShowcaseDeliverableViewerInner({
             {categoryScenarios.map((scenario) => {
               const isSelected = scenario.id === activeScenario.id;
               const brokerScenarioMeta =
-                portalRole === "broker"
+                isBrokerFacing
                   ? getBrokerFacingScenarioMeta(scenario)
                   : null;
               const badge = getScenarioBadge?.(scenario) ?? {
@@ -822,7 +935,7 @@ function ShowcaseDeliverableViewerInner({
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-1.5">
               <h3 className="text-[15px] font-extrabold text-slate-900">
-                {portalRole === "broker"
+                {isBrokerFacing
                   ? "매물 · 발송 기본 조건"
                   : "투입 원재료 (Input)"}
               </h3>
@@ -885,6 +998,8 @@ function ShowcaseDeliverableViewerInner({
             </div>
           </div>
         </section>
+        </>
+        )}
 
         {/* 실물 산출물 뷰어 영역 */}
         {activeCategory !== "im" ? (

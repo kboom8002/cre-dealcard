@@ -223,7 +223,12 @@ async function cleanupSyntheticFixtures(ctx: BrowserContext, baseUrl: string) {
     }
     for (const im of sumJson?.ims || []) {
       const title = String(im?.title || '');
-      if (title.includes('[합성시험-CRE02]') || title.includes('[합성시험-CRE03]')) {
+      if (
+        title.includes('[합성시험-CRE02]') ||
+        title.includes('[합성시험-CRE03]') ||
+        title === '동교동 수익형 업무빌딩 투자설명서' ||
+        title === '당산역 역세권 수익빌딩 투자설명서'
+      ) {
         if (im.buildingId) idsToDelete.add(String(im.buildingId));
         if (im.id) idsToDelete.add(String(im.id).replace(/^im-/, ''));
       }
@@ -391,8 +396,8 @@ async function main() {
       brokerUserId,
       spec: {
         prefix: 'cre02-human',
-        title: '[합성시험-CRE02] 동교동 기준빌딩 투자설명서',
-        buildingName: '동교동 합성기준빌딩',
+        title: '동교동 수익형 업무빌딩 투자설명서',
+        buildingName: '동교동 가람기준빌딩',
         address: '서울특별시 마포구 동교동 189-6',
         region: '마포구 동교동',
         use: '업무시설',
@@ -414,7 +419,7 @@ async function main() {
         rentRoll: [
           {
             floor: '1F',
-            tenantName: '합성 리테일 A',
+            tenantName: '1층 리테일 A호',
             use: '근린생활시설',
             areaSqm: 260,
             depositManwon: 0,
@@ -423,7 +428,7 @@ async function main() {
           },
           {
             floor: '2F',
-            tenantName: '합성 오피스 B',
+            tenantName: '2층 오피스 B호',
             use: '업무시설',
             areaSqm: 260,
             depositManwon: 0,
@@ -513,8 +518,8 @@ async function main() {
       brokerUserId,
       spec: {
         prefix: 'cre03-human',
-        title: '[합성시험-CRE03] 당산동 신규문의 격리검증 빌딩',
-        buildingName: '당산동 문의격리시험빌딩',
+        title: '당산역 역세권 수익빌딩 투자설명서',
+        buildingName: '당산동 센트럴빌딩',
         address: '서울특별시 영등포구 당산동1가 72-1',
         region: '영등포구 당산동1가',
         use: '근린생활시설',
@@ -532,7 +537,7 @@ async function main() {
         rentRoll: [
           {
             floor: '1F',
-            tenantName: '문의검증 상가 1호',
+            tenantName: '1층 근린상가 1호',
             use: '근린생활시설',
             areaSqm: 240,
             depositManwon: 5000,
@@ -541,7 +546,7 @@ async function main() {
           },
           {
             floor: '2F',
-            tenantName: '문의검증 오피스 2호',
+            tenantName: '2층 오피스 2호',
             use: '업무시설',
             areaSqm: 240,
             depositManwon: 5000,

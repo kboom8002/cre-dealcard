@@ -330,6 +330,9 @@ export function ImEditorPanels({
   const [expandedPhotoKey, setExpandedPhotoKey] = useState<string | null>(null);
   const [brokenThumbMap, setBrokenThumbMap] = useState<Record<string, boolean>>({});
   const [isExpectedImportOpen, setIsExpectedImportOpen] = useState<boolean>(false);
+  const [isLocationSignalOpen, setIsLocationSignalOpen] = useState<boolean>(
+    () => Object.keys(locationGrades || {}).length > 0
+  );
 
   const showSampleBanner = isSampleSeedImItem(
     currentItem ? { ...currentItem, address } : null
@@ -530,10 +533,10 @@ export function ImEditorPanels({
           </div>
         ) : null}
 
-        {/* 카드 1: 건물 주소 조회 및 공부상 건축물 개요 */}
+        {/* 카드 1: 건물 주소 조회 */}
         <EditorSectionCard
-          title="건물 주소 및 공부 제원"
-          bodyClassName="p-4 space-y-3.5"
+          title="건물 주소 조회"
+          bodyClassName="p-4 space-y-3"
         >
           <FieldGroupWell
             label={
@@ -735,29 +738,43 @@ export function ImEditorPanels({
               {onChangeLocationGrades && (
                 <div
                   data-testid="im-location-signal-panel"
-                  className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] p-3 space-y-2.5"
+                  className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-2 space-y-2.5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <span className="text-sm font-extrabold text-[#1E293B]">
-                        입지 · 시장 4단계 시그널 단추
+                    <button
+                      type="button"
+                      data-testid="im-location-signal-toggle-btn"
+                      aria-expanded={isLocationSignalOpen}
+                      onClick={() => setIsLocationSignalOpen((prev) => !prev)}
+                      className="flex flex-1 items-center justify-between gap-2 text-left py-1 cursor-pointer"
+                    >
+                      <span className="text-sm font-bold text-[#1E293B]">
+                        입지 · 상권 시그널 세부 조정{" "}
+                        <span className="font-medium text-[#64748B]">
+                          (
+                          {Object.keys(locationGrades).length > 0
+                            ? `${Object.keys(locationGrades).length}개 직접 지정됨`
+                            : "기본 자동 산정됨"}
+                          )
+                        </span>
                       </span>
-                      <span className="ml-2 text-sm font-semibold text-[#475569]">
-                        기본값은 공공데이터 자동 산정 · 클릭 시 중개사 판단 우선 반영
+                      <span className="text-sm font-bold text-[#475569]">
+                        {isLocationSignalOpen ? "접기 ▴" : "펼치기 ▾"}
                       </span>
-                    </div>
+                    </button>
                     {Object.keys(locationGrades).length > 0 && (
                       <button
                         type="button"
                         data-testid="im-location-signal-reset-btn"
                         onClick={() => onChangeLocationGrades({})}
-                        className="min-h-[44px] px-3 py-1.5 rounded-md border border-[#CBD5E1] bg-white text-sm font-bold text-[#334155] hover:bg-slate-100 cursor-pointer"
+                        className="min-h-[38px] px-2.5 py-1 rounded-md border border-[#CBD5E1] bg-white text-sm font-bold text-[#334155] hover:bg-slate-100 cursor-pointer"
                       >
-                        자동 산정으로 초기화
+                        자동 초기화
                       </button>
                     )}
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {isLocationSignalOpen && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 border-t border-[#E2E8F0]">
                     {LOCATION_SIGNAL_AXES.map((ax) => {
                       const currentVal = locationGrades[ax.key];
                       return (
@@ -831,142 +848,22 @@ export function ImEditorPanels({
                       );
                     })}
                   </div>
+                  )}
                 </div>
               )}
             </div>
-          </FieldGroupWell>
-
-          <FieldGroupWell label="공부상 건축물 제원" data-testid="im-building-specs-section">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div onFocusCapture={() => onNotifyEditorFocus("im-unit-building")}>
-                <div className="min-h-[26px] flex items-center justify-between mb-1">
-                  <label htmlFor="im-gfa-input" className={WORKBENCH_V4.fieldLabel}>
-                    연면적 (㎡)
-                  </label>
-                  {Number(String(gfaSqm || "").replace(/,/g, "")) > 0 && (
-                    <span
-                      data-testid="im-gfa-pyeong-badge"
-                      className="text-sm font-bold text-[#1D4ED8] bg-blue-50 border border-blue-200 px-2 py-0.5 rounded"
-                    >
-                      약{" "}
-                      {Math.round(
-                        m2ToPyeong(Number(String(gfaSqm || "").replace(/,/g, "")))
-                      ).toLocaleString()}
-                      평
-                    </span>
-                  )}
-                </div>
-                <input
-                  id="im-gfa-input"
-                  type="number"
-                  data-testid="im-gfa-input"
-                  data-v4-input="true"
-                  value={gfaSqm}
-                  onChange={(e) => onChangeGfaSqm(e.target.value)}
-                  placeholder="예: 1450.2"
-                  className={`w-full ${WORKBENCH_V4.inputWell}`}
-                />
-              </div>
-
-              <div onFocusCapture={() => onNotifyEditorFocus("im-unit-land")}>
-                <div className="min-h-[26px] flex items-center justify-between mb-1">
-                  <label htmlFor="im-land-area-input" className={WORKBENCH_V4.fieldLabel}>
-                    대지면적 (㎡)
-                  </label>
-                  {Number(String(landAreaSqm || "").replace(/,/g, "")) > 0 && (
-                    <span
-                      data-testid="im-land-pyeong-badge"
-                      className="text-sm font-bold text-[#1D4ED8] bg-blue-50 border border-blue-200 px-2 py-0.5 rounded"
-                    >
-                      약{" "}
-                      {Math.round(
-                        m2ToPyeong(Number(String(landAreaSqm || "").replace(/,/g, "")))
-                      ).toLocaleString()}
-                      평
-                    </span>
-                  )}
-                </div>
-                <input
-                  id="im-land-area-input"
-                  type="number"
-                  data-testid="im-land-area-input"
-                  data-v4-input="true"
-                  value={landAreaSqm}
-                  onChange={(e) => onChangeLandAreaSqm(e.target.value)}
-                  placeholder="예: 420.5"
-                  className={`w-full ${WORKBENCH_V4.inputWell}`}
-                />
-              </div>
-
-              <div onFocusCapture={() => onNotifyEditorFocus("im-unit-land")}>
-                <div className="min-h-[26px] flex items-center justify-between mb-1">
-                  <label htmlFor="im-zoning-input" className={WORKBENCH_V4.fieldLabel}>
-                    용도지역
-                  </label>
-                </div>
-                <input
-                  id="im-zoning-input"
-                  type="text"
-                  data-testid="im-zoning-input"
-                  data-v4-input="true"
-                  value={zoning}
-                  onChange={(e) => onChangeZoning(e.target.value)}
-                  placeholder="예: 제3종일반주거지역"
-                  className={`w-full ${WORKBENCH_V4.inputWell}`}
-                />
-              </div>
-
-              <div onFocusCapture={() => onNotifyEditorFocus("im-unit-building")}>
-                <div className="min-h-[26px] flex items-center justify-between mb-1">
-                  <label htmlFor="im-completion-date-input" className={WORKBENCH_V4.fieldLabel}>
-                    준공일 (사용승인일)
-                  </label>
-                </div>
-                <input
-                  id="im-completion-date-input"
-                  type="text"
-                  data-testid="im-completion-date-input"
-                  data-v4-input="true"
-                  value={completionDate}
-                  onChange={(e) => onChangeCompletionDate(e.target.value)}
-                  placeholder="예: 2018-06-15"
-                  className={`w-full ${WORKBENCH_V4.inputWell}`}
-                />
-              </div>
-            </div>
-
-            {Number(gfaSqm) > 0 &&
-              Number(landAreaSqm) > 0 &&
-              Number(gfaSqm) < Number(landAreaSqm) && (
-                <div
-                  data-testid="im-area-swap-warning"
-                  className="p-3 rounded-md bg-amber-50 border border-amber-300 flex flex-wrap items-center justify-between gap-2 text-sm text-amber-950 font-semibold"
-                >
-                  <span>
-                    ⚠️ 연면적({gfaSqm}㎡)이 대지면적({landAreaSqm}㎡)보다 작습니다. 두 칸을 바꿀까요?
-                  </span>
-                  <button
-                    type="button"
-                    data-testid="im-area-swap-btn"
-                    onClick={onSwapGfaAndLand}
-                    className="min-h-[44px] px-3 py-1.5 rounded-md bg-amber-600 hover:bg-amber-700 text-white text-sm font-bold cursor-pointer shrink-0"
-                  >
-                    ⇄ 연면적·대지면적 바꾸기
-                  </button>
-                </div>
-              )}
           </FieldGroupWell>
         </EditorSectionCard>
 
         {/* 카드 2: 매물 유형 — 주소 조회 직후 세일즈 포스처 확정 */}
-        <EditorSectionCard title={TERMS.postureSectionTitle} bodyClassName="p-4">
+        <EditorSectionCard title={TERMS.postureSectionTitle} bodyClassName="p-3.5">
           <div
             data-testid="im-posture-selector-section"
             onFocusCapture={() => onNotifyEditorFocus("im-unit-cover")}
           >
             <FieldGroupWell>
               <div
-                className="grid grid-cols-1 sm:grid-cols-3 gap-2.5"
+                className="grid grid-cols-1 sm:grid-cols-3 gap-2"
                 role="group"
                 aria-label={TERMS.postureSectionTitle}
               >
@@ -999,7 +896,7 @@ export function ImEditorPanels({
                       type="button"
                       aria-pressed={active}
                       onClick={() => onChangePosture(opt.id)}
-                      className={`min-h-[54px] px-3.5 py-2.5 rounded-md border text-left transition cursor-pointer ${
+                      className={`min-h-[48px] px-3 py-2 rounded-md border text-left transition cursor-pointer ${
                         active ? WORKBENCH_V4.choiceActive : WORKBENCH_V4.choiceIdle
                       }`}
                     >
@@ -1021,7 +918,7 @@ export function ImEditorPanels({
           </div>
         </EditorSectionCard>
 
-        {/* 카드 3: 희망 매매가 */}
+        {/* 카드 3: 희망 매매가 — 첫 화면 상단에서 즉시 확인·수정 */}
         <EditorSectionCard
           data-testid="im-price-section"
           title={
@@ -1235,6 +1132,130 @@ export function ImEditorPanels({
               </div>
             </FieldGroupWell>
           </div>
+        </EditorSectionCard>
+
+        {/* 카드 4: 공부상 건축물 제원 (주소 조회 시 자동 채움) */}
+        <EditorSectionCard title="공부상 건축물 제원" bodyClassName="p-4">
+          <FieldGroupWell label="면적 · 용도지역 · 준공일" data-testid="im-building-specs-section">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div onFocusCapture={() => onNotifyEditorFocus("im-unit-building")}>
+                <div className="min-h-[26px] flex items-center justify-between mb-1">
+                  <label htmlFor="im-gfa-input" className={WORKBENCH_V4.fieldLabel}>
+                    연면적 (㎡)
+                  </label>
+                  {Number(String(gfaSqm || "").replace(/,/g, "")) > 0 && (
+                    <span
+                      data-testid="im-gfa-pyeong-badge"
+                      className="text-sm font-bold text-[#1D4ED8] bg-blue-50 border border-blue-200 px-2 py-0.5 rounded"
+                    >
+                      약{" "}
+                      {Math.round(
+                        m2ToPyeong(Number(String(gfaSqm || "").replace(/,/g, "")))
+                      ).toLocaleString()}
+                      평
+                    </span>
+                  )}
+                </div>
+                <input
+                  id="im-gfa-input"
+                  type="number"
+                  data-testid="im-gfa-input"
+                  data-v4-input="true"
+                  value={gfaSqm}
+                  onChange={(e) => onChangeGfaSqm(e.target.value)}
+                  placeholder="예: 1450.2"
+                  className={`w-full ${WORKBENCH_V4.inputWell}`}
+                />
+              </div>
+
+              <div onFocusCapture={() => onNotifyEditorFocus("im-unit-land")}>
+                <div className="min-h-[26px] flex items-center justify-between mb-1">
+                  <label htmlFor="im-land-area-input" className={WORKBENCH_V4.fieldLabel}>
+                    대지면적 (㎡)
+                  </label>
+                  {Number(String(landAreaSqm || "").replace(/,/g, "")) > 0 && (
+                    <span
+                      data-testid="im-land-pyeong-badge"
+                      className="text-sm font-bold text-[#1D4ED8] bg-blue-50 border border-blue-200 px-2 py-0.5 rounded"
+                    >
+                      약{" "}
+                      {Math.round(
+                        m2ToPyeong(Number(String(landAreaSqm || "").replace(/,/g, "")))
+                      ).toLocaleString()}
+                      평
+                    </span>
+                  )}
+                </div>
+                <input
+                  id="im-land-area-input"
+                  type="number"
+                  data-testid="im-land-area-input"
+                  data-v4-input="true"
+                  value={landAreaSqm}
+                  onChange={(e) => onChangeLandAreaSqm(e.target.value)}
+                  placeholder="예: 420.5"
+                  className={`w-full ${WORKBENCH_V4.inputWell}`}
+                />
+              </div>
+
+              <div onFocusCapture={() => onNotifyEditorFocus("im-unit-land")}>
+                <div className="min-h-[26px] flex items-center justify-between mb-1">
+                  <label htmlFor="im-zoning-input" className={WORKBENCH_V4.fieldLabel}>
+                    용도지역
+                  </label>
+                </div>
+                <input
+                  id="im-zoning-input"
+                  type="text"
+                  data-testid="im-zoning-input"
+                  data-v4-input="true"
+                  value={zoning}
+                  onChange={(e) => onChangeZoning(e.target.value)}
+                  placeholder="예: 제3종일반주거지역"
+                  className={`w-full ${WORKBENCH_V4.inputWell}`}
+                />
+              </div>
+
+              <div onFocusCapture={() => onNotifyEditorFocus("im-unit-building")}>
+                <div className="min-h-[26px] flex items-center justify-between mb-1">
+                  <label htmlFor="im-completion-date-input" className={WORKBENCH_V4.fieldLabel}>
+                    준공일 (사용승인일)
+                  </label>
+                </div>
+                <input
+                  id="im-completion-date-input"
+                  type="text"
+                  data-testid="im-completion-date-input"
+                  data-v4-input="true"
+                  value={completionDate}
+                  onChange={(e) => onChangeCompletionDate(e.target.value)}
+                  placeholder="예: 2018-06-15"
+                  className={`w-full ${WORKBENCH_V4.inputWell}`}
+                />
+              </div>
+            </div>
+
+            {Number(gfaSqm) > 0 &&
+              Number(landAreaSqm) > 0 &&
+              Number(gfaSqm) < Number(landAreaSqm) && (
+                <div
+                  data-testid="im-area-swap-warning"
+                  className="p-3 rounded-md bg-amber-50 border border-amber-300 flex flex-wrap items-center justify-between gap-2 text-sm text-amber-950 font-semibold"
+                >
+                  <span>
+                    ⚠️ 연면적({gfaSqm}㎡)이 대지면적({landAreaSqm}㎡)보다 작습니다. 두 칸을 바꿀까요?
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="im-area-swap-btn"
+                    onClick={onSwapGfaAndLand}
+                    className="min-h-[44px] px-3 py-1.5 rounded-md bg-amber-600 hover:bg-amber-700 text-white text-sm font-bold cursor-pointer shrink-0"
+                  >
+                    ⇄ 연면적·대지면적 바꾸기
+                  </button>
+                </div>
+              )}
+          </FieldGroupWell>
         </EditorSectionCard>
 
         {/* 카드 4: 표지 제목 */}

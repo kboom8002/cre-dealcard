@@ -816,7 +816,7 @@ export function QaFeedbackPinWidget({
       <div
         data-qa-pin-widget="true"
         data-testid="qa-pin-widget-root"
-        className="fixed bottom-24 sm:bottom-5 left-4 z-50 print:hidden"
+        className="fixed bottom-24 sm:bottom-4 right-4 z-50 print:hidden"
       >
         <button
           type="button"
@@ -839,7 +839,7 @@ export function QaFeedbackPinWidget({
     <div
       data-qa-pin-widget="true"
       data-testid="qa-pin-widget-root"
-      className="fixed bottom-24 sm:bottom-5 left-4 z-50 flex flex-col items-start gap-2 print:hidden"
+      className="fixed bottom-24 sm:bottom-4 right-4 z-50 flex flex-col items-end gap-2 print:hidden"
     >
       {panelOpen && (
         <form
@@ -1195,17 +1195,25 @@ export function QaFeedbackPinWidget({
 
       <div
         data-theme-lock="dark"
-        className="flex flex-col items-start gap-1.5"
+        className="flex flex-col items-end gap-1.5"
       >
         <div className="flex items-center gap-1.5">
           <span
             data-testid="qa-build-stamp-badge"
-            style={{
-              backgroundColor: "#0F172A",
-              color: "#FFFFFF",
-              borderColor: "#334155",
-            }}
-            className="px-3 py-1 rounded-full bg-slate-900 text-white text-[15px] font-bold shadow-md border border-slate-700 whitespace-nowrap"
+            style={
+              panelOpen
+                ? {
+                    backgroundColor: "#0F172A",
+                    color: "#FFFFFF",
+                    borderColor: "#334155",
+                  }
+                : undefined
+            }
+            className={
+              panelOpen
+                ? "px-2.5 py-0.5 rounded-full bg-slate-900 text-white text-[12px] font-bold shadow border border-slate-700 whitespace-nowrap"
+                : "sr-only"
+            }
           >
             {buildBadgeText}
           </span>
@@ -1220,9 +1228,9 @@ export function QaFeedbackPinWidget({
                 color: "#FFFFFF",
                 borderColor: "#334155",
               }}
-              className="min-h-[44px] px-3 rounded-full shadow-md border text-[14px] font-bold cursor-pointer whitespace-nowrap"
+              className="min-h-[38px] px-3 rounded-full shadow border text-[13px] font-bold cursor-pointer whitespace-nowrap opacity-90 hover:opacity-100"
             >
-              📌 핀 펼치기
+              📌 의견 핀
             </button>
           )}
         </div>
@@ -1253,15 +1261,15 @@ export function QaFeedbackPinWidget({
                       borderColor: "#334155",
                     }
               }
-              className={`min-h-[48px] px-4 rounded-full shadow-lg border-2 text-[15px] font-extrabold cursor-pointer transition whitespace-nowrap ${
+              className={`min-h-[40px] px-3.5 rounded-full shadow-md border text-[13px] font-bold cursor-pointer transition whitespace-nowrap ${
                 isPicking
                   ? "bg-amber-500 border-amber-700 text-slate-950 animate-pulse"
-                  : "bg-slate-900 border-slate-700 text-white hover:bg-slate-800"
+                  : "bg-slate-900/95 border-slate-700 text-white hover:bg-slate-800"
               }`}
             >
               {isPicking
-                ? "🎯 화면에서 불편한 곳을 클릭하세요 (취소)"
-                : "📌 화면 검수 핀"}
+                ? "🎯 불편한 위치를 클릭하세요 (취소)"
+                : "📌 화면 의견 남기기"}
             </button>
 
             <button
@@ -1274,11 +1282,11 @@ export function QaFeedbackPinWidget({
               }}
               aria-label="검수 핀 접기"
               style={{
-                backgroundColor: "#E0F2FE",
-                color: "#0C4A6E",
-                borderColor: "#7DD3FC",
+                backgroundColor: "#F8FAFC",
+                color: "#334155",
+                borderColor: "#CBD5E1",
               }}
-              className="min-h-[48px] px-3.5 rounded-full shadow-lg border-2 border-sky-300 bg-sky-100 hover:bg-sky-200 text-[14px] font-extrabold text-sky-950 cursor-pointer transition whitespace-nowrap"
+              className="min-h-[40px] px-2.5 rounded-full shadow border border-slate-300 bg-slate-50 hover:bg-slate-100 text-[12px] font-bold text-slate-700 cursor-pointer transition whitespace-nowrap"
             >
               접기
             </button>
