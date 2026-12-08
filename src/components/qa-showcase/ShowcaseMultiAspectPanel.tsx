@@ -5,6 +5,7 @@ import type { ShowcaseActiveContext } from "@/components/qa-showcase/ShowcaseDel
 import {
   COPY_CRITIQUE_REASON_TAGS,
   SHOWCASE_ASPECT_RUBRICS,
+  getShowcaseAspectRubricsForScenario,
   computeAspectMetrics,
   deriveRecommendedStatusFromScores,
   extractScenarioCopyBlocks,
@@ -91,7 +92,7 @@ export function ShowcaseMultiAspectPanel({
   pinNoteInputRef,
   suggestedInputRef,
 }: ShowcaseMultiAspectPanelProps) {
-  const axes = SHOWCASE_ASPECT_RUBRICS[ctx.activeCategory];
+  const axes = getShowcaseAspectRubricsForScenario(ctx.activeScenario);
   const metrics = computeAspectMetrics(record, ctx.activeCategory);
   const recommendedStatus = deriveRecommendedStatusFromScores(
     record,

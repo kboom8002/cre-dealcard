@@ -293,6 +293,39 @@ export const SHOWCASE_ASPECT_RUBRICS: Record<
   ],
 };
 
+/**
+ * 시나리오별 주기·포스처에 맞춘 정밀 5대 평가 축을 반환합니다.
+ * - 월간 뉴스레터(`NL-M1`, `NL-M2`): 상단 권역 시장 그래프 2선이 포함되므로 "③ 월간 시장 그래프 · 지표 신뢰도"로 표시
+ * - 일간·주간 뉴스레터(`NL-D1~W2`): 차트 없이 짧은 브리핑 중심이므로 "③ 시장 브리핑 · 수치 신뢰도"로 정렬
+ */
+export function getShowcaseAspectRubricsForScenario(
+  scenario: ShowcaseScenarioUnion
+): ReadonlyArray<ShowcaseAspectAxis> {
+  const base = SHOWCASE_ASPECT_RUBRICS[scenario.category];
+  if (scenario.category !== "newsletter") return base;
+
+  const isMonthly = scenario.editionType === "monthly";
+  return base.map((axis) => {
+    if (axis.id !== "nl_data_trust") return axis;
+    if (isMonthly) {
+      return {
+        ...axis,
+        shortLabel: "차트·지표 신뢰",
+        title: "③ 월간 시장 그래프 · 지표 신뢰도",
+        question:
+          "상단 권역 시장 그래프 2선과 금리·실거래 수치 출처가 투명하며 시장 체감과 부합하나요?",
+      };
+    }
+    return {
+      ...axis,
+      shortLabel: "시황·수치 신뢰",
+      title: "③ 시장 브리핑 · 수치 신뢰도",
+      question:
+        "금리·실거래·공실률 근거가 실제 시장 체감과 맞고 과장이나 억지 해석이 없나요?",
+    };
+  });
+}
+
 export type CopyCritiqueReasonCode =
   | "jargon_plain_korean"
   | "ai_translation_tone"

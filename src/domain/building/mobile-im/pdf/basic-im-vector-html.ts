@@ -184,8 +184,8 @@ function renderCoverSlide(
     docDate,
     data.brokerPhone,
     data.registrationNo ? `등록번호 ${data.registrationNo}` : '',
-    data.officeAddress ? `소재지 ${data.officeAddress}` : '',
   ].filter(Boolean);
+  const officeAddressLine = data.officeAddress ? `소재지 ${data.officeAddress}` : '';
 
   const isDarkCover =
     deck.editorialEdition === 'sovereign_dark_prestige' ||
@@ -227,6 +227,7 @@ function renderCoverSlide(
         <div class="cover-bottom">
           ${data.companyName ? `<div class="cover-co">${esc(data.companyName)}</div>` : ''}
           ${metaParts.length > 0 ? `<div class="cover-meta">${esc(metaParts.join('  |  '))}</div>` : ''}
+          ${officeAddressLine ? `<div class="cover-office-addr">${esc(officeAddressLine)}</div>` : ''}
           <div class="cover-docno">${
             deck.docno
               ? `CRE DEAL &nbsp;|&nbsp; ${esc(deck.docno)}`
@@ -747,7 +748,7 @@ function renderRoneSvgChart(
   const svgW = 540;
   const svgH = 210;
   const baseLineY = 174;
-  const maxBarH = 122;
+  const maxBarH = 116;
   const slotW = svgW / pts.length;
   const barW = Math.min(54, slotW * 0.48);
 
@@ -762,7 +763,7 @@ function renderRoneSvgChart(
       const valColor = isLast ? 'var(--brassInk)' : 'var(--ink)';
       return `
         <rect x="${barX.toFixed(1)}" y="${barY.toFixed(1)}" width="${barW.toFixed(1)}" height="${barH.toFixed(1)}" rx="4" fill="${fill}" />
-        <text x="${(slotX + slotW / 2).toFixed(1)}" y="${(barY - 8).toFixed(1)}" text-anchor="middle" font-size="13" font-weight="800" fill="${valColor}">${esc(pt.label)}</text>
+        <text x="${(slotX + slotW / 2).toFixed(1)}" y="${(barY - 12).toFixed(1)}" text-anchor="middle" font-size="13" font-weight="800" fill="${valColor}">${esc(pt.label)}</text>
         <text x="${(slotX + slotW / 2).toFixed(1)}" y="${(baseLineY + 22).toFixed(1)}" text-anchor="middle" font-size="12.5" font-weight="${isLast ? '800' : '600'}" fill="${isLast ? 'var(--ink)' : 'var(--mute)'}">${esc(pt.year)}</text>
       `;
     })
@@ -1190,7 +1191,8 @@ html, body {
 .ck-item b { font-size: 14px; font-weight: 900; }
 .cover-bottom { border-top: 1px solid var(--line); padding-top: 16px; }
 .cover-co { font-size: 16px; font-weight: 900; margin-bottom: 5px; }
-.cover-meta { font-size: 11.5px; color: var(--mute); line-height: 1.5; margin-bottom: 8px; }
+.cover-meta { font-size: 11.5px; color: var(--mute); line-height: 1.5; margin-bottom: 3px; }
+.cover-office-addr { font-size: 11.5px; color: var(--mute); line-height: 1.5; margin-bottom: 8px; }
 .cover-docno { font-size: 11px; font-weight: 800; letter-spacing: 0.1em; color: var(--brassInk); }
 .cover-media { position: relative; width: 100%; height: 100%; overflow: hidden; background: #132A3A; }
 .cover-media img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -1227,10 +1229,10 @@ html, body {
 
 /* KV Clean Tables */
 .kv-clean { width: 100%; border-collapse: collapse; background: var(--surface); border-top: 1.5px solid var(--ink); border-bottom: 1.5px solid var(--ink); }
-.kv-clean th, .kv-clean td { border-bottom: 1px solid var(--line); padding: 7px 10px; font-size: 12.5px; text-align: left; vertical-align: middle; }
-.kv-clean th { width: 138px; background: var(--tint); color: var(--ink2); font-weight: 800; }
+.kv-clean th, .kv-clean td { border-bottom: 1px solid var(--line); padding: 9px 14px; font-size: 12.5px; line-height: 1.5; text-align: left; vertical-align: middle; }
+.kv-clean th { width: 142px; background: var(--tint); color: var(--ink2); font-weight: 800; }
 .kv-clean td { color: var(--ink); font-weight: 600; }
-.kv-clean.compact th, .kv-clean.compact td { padding: 5.5px 9px; font-size: 12px; }
+.kv-clean.compact th, .kv-clean.compact td { padding: 7px 12px; font-size: 12px; line-height: 1.5; }
 .kv-clean tr:last-child th, .kv-clean tr:last-child td { border-bottom: none; }
 .sub-extra { font-size: 11px; color: var(--mute); margin-top: 2px; }
 
@@ -1262,8 +1264,8 @@ html, body {
 .ll-walk { color: var(--brass); font-weight: 900; width: 18px; text-align: center; }
 .loc-right { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 .loc-grades-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: auto; }
-.lg-card { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 9px 11px; }
-.lg-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+.lg-card { display: flex; flex-direction: column; justify-content: center; gap: 6px; min-height: 70px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 11px 14px; }
+.lg-top { display: flex; justify-content: space-between; align-items: center; }
 .lg-lbl { font-size: 12px; font-weight: 800; color: var(--ink2); }
 .lg-pill { display: inline-flex; align-items: center; justify-content: center; height: 22px; padding: 0 9px; border-radius: 999px; font-size: 11px; font-weight: 800; line-height: 1; }
 .lg-pill.g-good { background: #DCFCE7; color: #166534; }

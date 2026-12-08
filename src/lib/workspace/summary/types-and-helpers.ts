@@ -242,7 +242,12 @@ export function buildBrokerProfileMeta(
   };
 }
 
-export async function syncPairedMemoRow(
+export interface SyncPairedMemoResult {
+  memoId?: string;
+  alreadyConvertedToTarget: boolean;
+}
+
+export async function syncPairedMemoRowWithStatus(
   supabase: ReturnType<typeof createServiceClient>,
   params: {
     userId: string;
@@ -250,30 +255,33 @@ export async function syncPairedMemoRow(
     memoText?: string;
     pairedMemoId?: string;
   }
-): Promise<string | undefined> {
+): Promise<SyncPairedMemoResult> {
   const { userId, buildingId, memoText, pairedMemoId } = params;
   const trimmedMemo = typeof memoText === "string" ? memoText.trim() : undefined;
   const pairedTag = `paired:${buildingId}`;
   let resolvedMemoId = pairedMemoId || undefined;
+  let alreadyConvertedToTarget = false;
 
   try {
     if (!supabase || typeof supabase.from !== "function") {
-      return resolvedMemoId;
+      return { memoId: resolvedMemoId, alreadyConvertedToTarget };
     }
 
     if (resolvedMemoId && isUuid(resolvedMemoId)) {
       const { data: existingMemo } = await supabase
         .from("broker_memos")
-        .select("id, user_id, tags")
+        .select("id, user_id, tags, converted_to")
         .eq("id", resolvedMemoId)
         .maybeSingle();
 
       if (existingMemo && existingMemo.user_id === userId) {
-        const prevTags = Array.isArray((existingMemo as any).tags)
-          ? ((existingMemo as any).tags as string[]).filter(
-              (t) => typeof t === "string" && !t.startsWith("paired:")
-            )
+        const rawTags: string[] = Array.isArray((existingMemo as any).tags)
+          ? ((existingMemo as any).tags as string[]).filter((t) => typeof t === "string")
           : [];
+        alreadyConvertedToTarget =
+          (isUuid(buildingId) && (existingMemo as any).converted_to === buildingId) ||
+          rawTags.includes(pairedTag);
+        const prevTags = rawTags.filter((t) => !t.startsWith("paired:"));
         const nextTags = isUuid(buildingId) ? prevTags : [...prevTags, pairedTag];
         const updates: Record<string, unknown> = {
           status: "saved",
@@ -284,7 +292,32 @@ export async function syncPairedMemoRow(
           updates.memo_text = memoText;
         }
         await supabase.from("broker_memos").update(updates).eq("id", resolvedMemoId);
-        return resolvedMemoId;
+        return { memoId: resolvedMemoId, alreadyConvertedToTarget };
+      }
+    }
+
+    if (isUuid(buildingId)) {
+      const byBuildingQuery: any = supabase
+        .from("broker_memos")
+        .select("id, user_id, converted_to")
+        .eq("user_id", userId)
+        .eq("converted_to", buildingId);
+      const { data: existingByBuilding } =
+        typeof byBuildingQuery?.limit === "function"
+          ? await byBuildingQuery.limit(1).maybeSingle()
+          : typeof byBuildingQuery?.maybeSingle === "function"
+            ? await byBuildingQuery.maybeSingle()
+            : { data: null };
+      if (existingByBuilding?.id) {
+        resolvedMemoId = String(existingByBuilding.id);
+        alreadyConvertedToTarget = true;
+        if (memoText !== undefined && trimmedMemo && trimmedMemo.length > 0) {
+          await supabase
+            .from("broker_memos")
+            .update({ memo_text: memoText, status: "saved" })
+            .eq("id", resolvedMemoId);
+        }
+        return { memoId: resolvedMemoId, alreadyConvertedToTarget };
       }
     }
 
@@ -310,7 +343,20 @@ export async function syncPairedMemoRow(
     // Non-blocking if broker_memos table or mock unavailable
   }
 
-  return resolvedMemoId;
+  return { memoId: resolvedMemoId, alreadyConvertedToTarget };
+}
+
+export async function syncPairedMemoRow(
+  supabase: ReturnType<typeof createServiceClient>,
+  params: {
+    userId: string;
+    buildingId: string;
+    memoText?: string;
+    pairedMemoId?: string;
+  }
+): Promise<string | undefined> {
+  const res = await syncPairedMemoRowWithStatus(supabase, params);
+  return res.memoId;
 }
 
 export function cleanBrokerField(val: unknown, fallback?: string): string | undefined {

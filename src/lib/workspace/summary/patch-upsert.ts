@@ -27,7 +27,7 @@ import {
   getUserMap,
   getWorkspaceMemoMemory,
   isWorkspaceMemoryEnabled,
-  syncPairedMemoRow,
+  syncPairedMemoRowWithStatus,
 } from "./types-and-helpers";
 import type { PatchContext } from "./patch-lifecycle";
 import { handlePatchWorkspaceImUpsert } from "./patch-upsert-im";
@@ -185,14 +185,16 @@ export async function handlePatchWorkspaceUpsert(
     const alreadyConvertedBeforeSync = Boolean(
       allowMemStore && incomingPairedMemoId && memConvertedMap.get(incomingPairedMemoId) === buildingId
     );
-    syncedPairedMemoId = await syncPairedMemoRow(supabase, {
+    const syncRes = await syncPairedMemoRowWithStatus(supabase, {
       userId,
       buildingId,
       memoText: incomingPrivateMemo,
       pairedMemoId: incomingPairedMemoId,
     });
+    syncedPairedMemoId = syncRes.memoId;
     if (syncedPairedMemoId) {
       const alreadyConvertedSynced =
+        syncRes.alreadyConvertedToTarget ||
         alreadyConvertedBeforeSync ||
         (allowMemStore && memConvertedMap.get(syncedPairedMemoId) === buildingId);
       if (allowMemStore) {

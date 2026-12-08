@@ -46,6 +46,7 @@ function applyFontScaleToDom(scale: ReaderFontScale) {
   ];
   for (const el of targets) {
     if (!el) continue;
+    el.setAttribute("data-reader-scale", scale);
     el.style.setProperty("--reader-font-size", cfg.fontSize);
     el.style.setProperty("--reader-line-height", cfg.lineHeight);
     el.style.setProperty("--text-reader", cfg.fontSize);
@@ -53,21 +54,48 @@ function applyFontScaleToDom(scale: ReaderFontScale) {
   }
 }
 
+function resolveScaleFromHostAttr(attr: string | null): ReaderFontScale | null {
+  if (attr === "xlarge") return "xlarge";
+  if (attr === "large") return "large";
+  return null;
+}
+
 export function ReaderFontScaleToggle() {
   const [scale, setScale] = useState<ReaderFontScale>("base");
 
   useEffect(() => {
     try {
-      const saved = window.localStorage.getItem(READER_FONT_SCALE_STORAGE_KEY);
-      if (saved === "base" || saved === "large" || saved === "xlarge") {
-        setScale(saved);
-        applyFontScaleToDom(saved);
+      const hostScale = resolveScaleFromHostAttr(
+        document.documentElement.getAttribute("data-font-scale")
+      );
+      if (hostScale) {
+        setScale(hostScale);
+        applyFontScaleToDom(hostScale);
       } else {
-        applyFontScaleToDom("base");
+        const saved = window.localStorage.getItem(READER_FONT_SCALE_STORAGE_KEY);
+        if (saved === "base" || saved === "large" || saved === "xlarge") {
+          setScale(saved);
+          applyFontScaleToDom(saved);
+        } else {
+          applyFontScaleToDom("base");
+        }
       }
     } catch {
       applyFontScaleToDom("base");
     }
+
+    if (typeof MutationObserver === "undefined") return;
+    const obs = new MutationObserver(() => {
+      const attr = document.documentElement.getAttribute("data-font-scale");
+      const mapped =
+        attr === "xlarge" ? "xlarge" : attr === "large" ? "large" : attr === "normal" ? "base" : null;
+      if (mapped) {
+        setScale(mapped);
+        applyFontScaleToDom(mapped);
+      }
+    });
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-font-scale"] });
+    return () => obs.disconnect();
   }, []);
 
   const handleCycle = () => {

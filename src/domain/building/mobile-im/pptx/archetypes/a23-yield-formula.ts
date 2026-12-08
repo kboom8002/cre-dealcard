@@ -83,9 +83,10 @@ export function renderVerticalLandPriceChart(
   const footerH = isComfort ? 0.22 : 0.20;
   const xLabelH = 0.24;
   const valLabelH = 0.22;
-  const plotTop = y + 0.26 + valLabelH;
+  const barLabelGap = 0.125; // 12px gap between bar top and data number (96 DPI)
+  const plotTop = y + 0.26 + valLabelH + barLabelGap;
   const plotBottom = y + h - footerH - xLabelH - 0.04;
-  const plotH = Math.max(0.75, plotBottom - plotTop);
+  const plotH = Math.max(0.70, plotBottom - plotTop);
 
   // 기준선 (X축)
   slide.addShape('line', {
@@ -116,7 +117,7 @@ export function renderVerticalLandPriceChart(
     });
 
     slide.addText(pt.formattedLabel, {
-      x: slotX + 0.02, y: Math.max(y + 0.22, barY - valLabelH), w: slotW - 0.04, h: valLabelH,
+      x: slotX + 0.02, y: Math.max(y + 0.22, barY - valLabelH - barLabelGap), w: slotW - 0.04, h: valLabelH,
       fontFace: NUM, fontSize: isComfort ? 9.6 : 8.8, bold: true, color: isLatest ? C.brass : C.ink,
       align: 'center', valign: 'bottom', shrinkText: true, margin: 0,
     });
@@ -368,7 +369,7 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
     // ── Dual Yield 변형 (A23_DUAL_YIELD): 현행 vs 안정화/기타포함 수익률 좌우 병렬 비교 히어로 ──
     const halfBoxW = (boxW - 0.36) / 2;
     const secondaryYieldVal = hasStabilized ? stabVal : (inclOther ?? numCapRate);
-    const secondaryYieldLbl = hasStabilized ? (stabLabel || '안정화 수익률') : YIELD_LABELS.grossInclOtherIncome;
+    const secondaryYieldLbl = hasStabilized ? (stabLabel || YIELD_LABELS.stabilizedBrokerPlan) : YIELD_LABELS.grossInclOtherIncome;
     slide.addText('현행 임대수익률', {
       x: yLabelX, y: yRowY, w: halfBoxW, h: 0.22,
       color: 'E2E8F0', fontFace: KR, fontSize: isComfort ? 9.8 : 9.2, bold: true, valign: 'middle', margin: 0,

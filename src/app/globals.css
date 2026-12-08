@@ -1166,6 +1166,30 @@ select {
   font-size: 21px;
 }
 
+/* Magazine Reader Full-Document Scaling (featured_deals, tax_clinic, broker_profile, subscribe_cta, statutory footer included) */
+[data-magazine-viewer-root][data-reader-scale="large"],
+[data-font-scale="large"] [data-magazine-viewer-root] {
+  --reader-font-size: 18px;
+  --reader-line-height: 1.6;
+  --text-reader: 18px;
+  --text-body: 18px;
+  --text-base: 18px;
+  --text-sm: 16.5px;
+  --text-label: 16.5px;
+  --text-caption: 15.5px;
+}
+[data-magazine-viewer-root][data-reader-scale="xlarge"],
+[data-font-scale="xlarge"] [data-magazine-viewer-root] {
+  --reader-font-size: 20px;
+  --reader-line-height: 1.65;
+  --text-reader: 20px;
+  --text-body: 20px;
+  --text-base: 20px;
+  --text-sm: 18px;
+  --text-label: 18px;
+  --text-caption: 16.5px;
+}
+
 .ws-touch-target {
   min-height: 48px;
   min-width: 48px;

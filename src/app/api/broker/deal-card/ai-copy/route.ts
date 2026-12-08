@@ -43,6 +43,7 @@ import {
   type DealCardPointCandidate,
 } from '@/lib/deal-card/ai-copy-schema';
 import {
+  DEAL_CARD_HEADLINE_MAX,
   DEAL_CARD_LINE_MAX,
   GENERIC_POINT_FALLBACKS,
   deriveDealCardHeadline,
@@ -291,13 +292,14 @@ export async function POST(req: NextRequest) {
       );
       line = stripSubjectiveNumericSpin(line);
       if (isHeadline) line = stripChipRepetition(line, { region: effectiveRegion, use: effectiveUse });
-      const repaired = repairDealCardLine(line);
+      const lineBudget = isHeadline ? DEAL_CARD_HEADLINE_MAX : DEAL_CARD_LINE_MAX;
+      const repaired = repairDealCardLine(line, { max: lineBudget });
       if (repaired !== line.trim()) warnings.add(WARN_REPAIRED);
       const blind = validateBlindPoints([repaired]);
       const safe = rewriteDealCardBlindPlaceholders(
-        blind.isValid ? repaired : repairDealCardLine(blind.cleanedPoints[0] || ''),
+        blind.isValid ? repaired : repairDealCardLine(blind.cleanedPoints[0] || '', { max: lineBudget }),
       );
-      if (!isCompleteDealCardLine(safe)) return '';
+      if (!isCompleteDealCardLine(safe, lineBudget)) return '';
       if (!isHeadline && isDisqualifiedDealCardStrength(safe, prompt.factContext)) {
         return '';
       }
@@ -503,6 +505,8 @@ export async function POST(req: NextRequest) {
                 posture: input.posture,
                 points: result.points ?? currentRepaired,
                 headline: input.currentHeadline,
+                region: effectiveRegion,
+                use: effectiveUse,
               },
               avoidList,
             );
@@ -522,10 +526,17 @@ export async function POST(req: NextRequest) {
                   posture: input.posture,
                   points: result.points ?? currentRepaired,
                   headline: input.currentHeadline,
+                  region: effectiveRegion,
+                  use: effectiveUse,
                 },
                 avoidList,
               )
-            : deriveDealCardHeadline({ posture: input.posture, points: result.points ?? currentRepaired });
+            : deriveDealCardHeadline({
+                posture: input.posture,
+                points: result.points ?? currentRepaired,
+                region: effectiveRegion,
+                use: effectiveUse,
+              });
       }
     }
 

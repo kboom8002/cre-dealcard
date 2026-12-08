@@ -63,7 +63,9 @@ import {
   type DealCardPosture,
 } from "@/lib/deal-card/card4-schema";
 import {
+  DEAL_CARD_HEADLINE_MAX,
   deriveDealCardHeadline,
+  isBareRegionUseHeadline,
   repairDealCardLine,
   repairDealCardPoints,
 } from "@/lib/deal-card/copy-limits";
@@ -351,9 +353,21 @@ export async function brokerDealCardFromMemo(
     ).map((pt) => stripSubjectiveNumericSpin(pt)),
     { fillEmpty: true },
   );
+  const rawCandidateHeadline = repairDealCardLine(
+    cleanBlindPoints([blindTeaser.card4Headline || ""])[0],
+    { max: DEAL_CARD_HEADLINE_MAX },
+  );
   const card4Headline =
-    repairDealCardLine(cleanBlindPoints([blindTeaser.card4Headline || ""])[0]) ||
-    deriveDealCardHeadline({ posture: card4Posture, points: card4Points });
+    rawCandidateHeadline &&
+    !isBareRegionUseHeadline(rawCandidateHeadline, { region: card4Region, use: card4Use })
+      ? rawCandidateHeadline
+      : deriveDealCardHeadline({
+          posture: card4Posture,
+          points: card4Points,
+          region: card4Region,
+          use: card4Use,
+          memo: input.memo,
+        });
   const card4Area = resolveCard4AreaLabel({
     posture: card4Posture,
     gfaPyung: exactFloorAreaPyung && exactFloorAreaPyung > 0 ? exactFloorAreaPyung : undefined,

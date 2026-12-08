@@ -14,7 +14,11 @@ import {
   type Card4Data,
   type DealCardPointTone,
 } from '@/lib/deal-card/card4-schema';
-import { deriveDealCardHeadline, repairDealCardLine } from '@/lib/deal-card/copy-limits';
+import {
+  DEAL_CARD_HEADLINE_MAX,
+  deriveDealCardHeadline,
+  repairDealCardLine,
+} from '@/lib/deal-card/copy-limits';
 import { POSTIT_TONE_STYLES } from '@/components/broker/deal-card/Card4ConfirmCard';
 import { DealCardLineText } from '@/components/broker/deal-card/DealCardLineText';
 import { PreviewEditableUnit } from '@/components/workspace/preview-sync/PreviewEditableUnit';
@@ -166,10 +170,10 @@ export function KakaoBubblePreview({
       card4.points?.some((p) => p?.trim())
   );
 
-  // SSOT: 편집기 "한 줄 제목" 입력값(card4.headline)을 그대로 18자 교정해 쓴다.
+  // SSOT: 편집기 "한 줄 제목" 입력값(card4.headline)을 그대로 24자 교정해 쓴다.
   // 비어 있을 때만 편집기의 "AI 추천"과 같은 파생 제목을 보여준다 (조용한 불일치 금지).
   const bubbleTitle =
-    repairDealCardLine(card4.headline) ||
+    repairDealCardLine(card4.headline, DEAL_CARD_HEADLINE_MAX) ||
     (hasCardContent ? deriveDealCardHeadline(card4) : '한 줄 제목을 입력해 주세요');
 
   const wrapUnit = (

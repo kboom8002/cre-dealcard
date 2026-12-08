@@ -701,10 +701,11 @@ describe('Wave 4 — 3-Frontier Council Consensus & Critical Remediation Immunit
       pptxDownloadUrl: '',
     });
 
-    const gfaRow = pub.threeTierSpecs.buildingSpecs.find((r) => r.label === '연면적');
-    expect(gfaRow?.value).toBe('약 8,500㎡ (2,571평)');
-    const landRow = pub.threeTierSpecs.commonSpecs.find((r) => r.label === '대지면적');
-    expect(landRow?.value).toBe('공부·세부자료 확인 중');
+    // Tier 2 True-Blind Spec 계약: 공개 /dc/[id]에서는 정밀 ㎡·3단 기초 제원을 숨기고 상단 평대 밴딩만 노출
+    expect(pub.hero.bandedArea).toBe('연면적 약 2,500평대');
+    expect(pub.threeTierSpecs.commonSpecs).toEqual([]);
+    expect(pub.threeTierSpecs.buildingSpecs).toEqual([]);
+    expect(pub.threeTierSpecs.purposeSpecs).toEqual([]);
 
     const sigHtml = renderToStaticMarkup(
       <AdvisorSignatureCard

@@ -136,6 +136,8 @@ function QaShowcasePageInner() {
   const [reviewerName, setReviewerName] = useState<string>(() =>
     readStoredReviewerName(triadMap[initialReviewerId].nameStorageKey)
   );
+  const [serverLockedTesterName, setServerLockedTesterName] =
+    useState<string>("");
   const [verdicts, setVerdicts] = useState<
     Record<string, ShowcaseVerdictRecordV6>
   >(() =>
@@ -256,6 +258,7 @@ function QaShowcasePageInner() {
     const localName = readStoredReviewerName(activeProfile.nameStorageKey);
     setVerdicts(localRecs);
     setReviewerName(localName);
+    setServerLockedTesterName("");
     setSyncMessage("");
     setSubmitMessage("");
 
@@ -278,8 +281,16 @@ function QaShowcasePageInner() {
           const recs = sessJson?.session?.records;
           if (!cancelled && sessJson?.found && recs && typeof recs === "object") {
             setVerdicts((prev) => ({ ...recs, ...prev }));
-            if (sessJson.session?.testerName && !localName) {
-              setReviewerName(sessJson.session.testerName);
+            const srvName = (sessJson.session?.testerName || "").trim();
+            const isNamedHuman =
+              Boolean(srvName) &&
+              srvName !== activeProfile.label &&
+              srvName !== activeProfile.shortLabel;
+            if (isNamedHuman) {
+              setServerLockedTesterName(srvName);
+            }
+            if (srvName && !localName) {
+              setReviewerName(srvName);
             }
           }
         }
@@ -349,8 +360,9 @@ function QaShowcasePageInner() {
         [reviewerId]: nextVerdicts,
       }));
 
+      const trimmedLocalName = reviewerName.trim();
       const displayTesterName =
-        reviewerName.trim() || activeProfile.label;
+        serverLockedTesterName || trimmedLocalName || activeProfile.label;
 
       const res = await fetch("/api/public/qa-workbench", {
         method: "POST",
@@ -375,7 +387,7 @@ function QaShowcasePageInner() {
         summary?: { verdictLabel?: string; completedCount?: number };
       };
     },
-    [activeProfile.label, activeProfile.sessionId, activeProfile.storageKey, reviewerId, reviewerName]
+    [activeProfile.label, activeProfile.sessionId, activeProfile.storageKey, reviewerId, reviewerName, serverLockedTesterName]
   );
 
   const handleSetVerdict = useCallback(
@@ -880,6 +892,16 @@ function QaShowcasePageInner() {
               </div>
             </div>
 
+            {serverLockedTesterName &&
+            reviewerName.trim() &&
+            reviewerName.trim() !== serverLockedTesterName ? (
+              <p
+                data-testid="showcase-reviewer-lock-warning"
+                className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[13px] font-bold text-amber-950"
+              >
+                ⚠ 현재 {activeProfile.shortLabel} 슬롯에는 이미 「{serverLockedTesterName}」 님의 평가가 기록되어 있어 성함 덮어쓰기가 보호됩니다. 다른 역할이시라면 상단 본인 탭을 선택해 주세요.
+              </p>
+            ) : null}
             {shareCopyToast ? (
               <p className="text-[13px] font-bold text-emerald-800">
                 {shareCopyToast}

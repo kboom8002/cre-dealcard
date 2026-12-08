@@ -162,6 +162,8 @@ export function MagazineView({
       ? data.kind
       : typeof data.edition_type === "string"
       ? data.edition_type
+      : typeof data.editionType === "string"
+      ? data.editionType
       : "weekly";
   const unitIssues: AxiosUnitIssue[] = Array.isArray(data.unit_issues)
     ? data.unit_issues
@@ -287,10 +289,17 @@ export function MagazineView({
                 : typeof deal.price_band === "string" && deal.price_band.trim()
                 ? deal.price_band.trim()
                 : null;
-            const priceLabel =
+            const rawPriceLabel =
               explicitBand ||
               (rawPriceWon ? formatPriceRange(rawPriceWon) : formatPriceKo(deal.price));
-            const priceDisplay = priceLabel && priceLabel !== "-" ? priceLabel : "가격 협의";
+            const cleanedPriceLabel =
+              typeof rawPriceLabel === "string"
+                ? rawPriceLabel
+                    .replace(/\s*\([^)]*(?:폴백|초단문|비공개\s*·)[^)]*\)/g, "")
+                    .trim()
+                : "";
+            const priceDisplay =
+              cleanedPriceLabel && cleanedPriceLabel !== "-" ? cleanedPriceLabel : "가격 협의";
 
             const quadArea =
               resolveCanonicalAreaLabel({
@@ -316,11 +325,20 @@ export function MagazineView({
               fallbackUse: "근린생활시설",
             });
 
-            const investmentPoint =
+            const rawInvestmentPoint =
               deal.headline ||
               deal.investmentPoint ||
               deal.point ||
               "핵심 상권 매물 · 딜카드에서 세부 특징 확인";
+            const investmentPoint = String(rawInvestmentPoint)
+              .replace(/,?\s*현장\s*안내\s*01[0-9][-\s0-9]*/g, "")
+              .replace(/01[016789][-\s.]?\d{2,4}(?:[-\s.]?\d{2,4})?/g, "")
+              .replace(/스타벅스/g, "대형 카페")
+              .replace(/([가-힣0-9]+(?:동|가|읍|면|리))\s+\d+(?:-\d+)?(?:\s*외\s*\d+\s*필지)?/g, "$1 일대")
+              .replace(/\s*\([^)]*(?:폴백|초단문)[^)]*\)/g, "")
+              .replace(/\s+/g, " ")
+              .replace(/^[,·\s]+|[,·\s]+$/g, "")
+              .trim() || "핵심 상권 매물 · 딜카드에서 세부 특징 확인";
 
             const dealIdStr = String(deal.id ?? i);
             const isUuidDeal = UUID_PREFIX_RE.test(dealIdStr);
@@ -601,9 +619,17 @@ export function MagazineView({
       ? SELLER_VIEWER_ORDER
       : UNIFIED_VIEWER_ORDER;
 
-  const order = targetSectionOrder.filter((id) =>
-    isSectionEnabled(data.sections, id)
-  );
+  const order = targetSectionOrder.filter((id) => {
+    if (
+      id === "market_data" &&
+      editionKind === "monthly" &&
+      data.hideMonthlyCharts !== true &&
+      (validMonthlyCharts.length > 0 || Boolean(data.monthlyDashboard))
+    ) {
+      return true;
+    }
+    return isSectionEnabled(data.sections, id);
+  });
   const rendered = order
     .map((id) => ({ id, node: sectionNode(id) }))
     .filter((s): s is { id: string; node: React.ReactNode } => s.node !== null && s.node !== undefined);

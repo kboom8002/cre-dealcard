@@ -855,10 +855,14 @@ async function attachShowcaseImShareTokens(
             typeof entry.pdfDownloadUrl === "string"
               ? entry.pdfDownloadUrl.trim()
               : "";
-          if (!rawPdfUrl) {
-            entry.pdfDownloadUrl = `/api/public/im-lite/${encodeURIComponent(buildingId)}/export?format=pdf&token=${encodedToken}`;
-          } else if (!rawPdfUrl.includes("token=")) {
-            entry.pdfDownloadUrl = `${rawPdfUrl}${rawPdfUrl.includes("?") ? "&" : "?"}token=${encodedToken}`;
+          const normalizedPdfBase =
+            !rawPdfUrl || rawPdfUrl.includes("/export?format=pdf")
+              ? `/api/public/im-lite/${encodeURIComponent(buildingId)}/pdf?tier=basic`
+              : rawPdfUrl;
+          if (!normalizedPdfBase.includes("token=")) {
+            entry.pdfDownloadUrl = `${normalizedPdfBase}${normalizedPdfBase.includes("?") ? "&" : "?"}token=${encodedToken}`;
+          } else {
+            entry.pdfDownloadUrl = normalizedPdfBase;
           }
           clonedEntries[caseId] = entry;
         }

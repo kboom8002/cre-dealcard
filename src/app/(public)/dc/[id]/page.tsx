@@ -42,7 +42,7 @@ import { InAppBrowserBanner } from '@/components/public/InAppBrowserBanner';
 
 import { m2ToPyeong } from '@/domain/building/im-core/facts/area';
 import { healCorruptedRegionLabel } from '@/domain/building/dealcard-publication/banding-engine';
-import { repairDealCardLine } from '@/lib/deal-card/copy-limits';
+import { DEAL_CARD_HEADLINE_MAX, repairDealCardLine } from '@/lib/deal-card/copy-limits';
 import { DealCardLineText } from '@/components/broker/deal-card/DealCardLineText';
 
 interface PageProps { 
@@ -1630,13 +1630,9 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
   }
 
   const card = projectPublic(id, data);
-  const { hero, broker, cta, og, threeTierSpecs, pointProvenance } = card;
+  const { hero, broker, cta, og, pointProvenance } = card;
   const useDisplay = card.postureWidget.assetType || "상업용 매물";
   const areaDisplay = hero.bandedArea || "—";
-  const hasThreeTierSpecs =
-    threeTierSpecs.commonSpecs.length > 0 ||
-    threeTierSpecs.buildingSpecs.length > 0 ||
-    threeTierSpecs.purposeSpecs.length > 0;
 
   // 데이터 최소성 검사
   if (!card.hasMinimalData && !isPreviewMode) {
@@ -1718,7 +1714,8 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
           <DealCardLineText
             as="h1"
             testId="public-dealcard-title"
-            text={og.title || hero.title}
+            text={repairDealCardLine(og.title || hero.title, { max: DEAL_CARD_HEADLINE_MAX }) || og.title || hero.title}
+            preRepaired
             className="text-lg font-extrabold text-white text-center pt-1 tabular-nums"
           />
         </section>
@@ -1805,48 +1802,15 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
           ) : null;
         })()}
 
-        {/* ①-B 블라인드 3단 표준 제원 (공통 · 건물 · 투자 목적 핵심 지표, 상세 지번 비노출) */}
-        {hasThreeTierSpecs ? (
-          <section
-            data-testid="public-dealcard-3tier-specs"
-            className="rounded-2xl bg-white border border-slate-300 p-4 space-y-3.5 shadow-xs text-[#0F172A] break-keep [overflow-wrap:anywhere] tabular-nums"
-          >
-            <div className="flex items-center justify-between border-b border-slate-200 pb-2">
-              <h2 className="text-base font-extrabold text-[#0F172A] tracking-tight">
-                매물 기초 제원
-              </h2>
-              <span className="text-[15px] font-semibold text-slate-600">
-                {Boolean(data.building?.is_verified) || pointProvenance.includes("public")
-                  ? "건축물대장 · 중개사 확인"
-                  : "중개사 입력 기준 · 공적장부 대조 예정"}
-              </span>
-            </div>
-            {[
-              { title: "토지 · 용도", rows: threeTierSpecs.commonSpecs },
-              { title: "건물 현황", rows: threeTierSpecs.buildingSpecs },
-              { title: "투자 목적 핵심 지표", rows: threeTierSpecs.purposeSpecs },
-            ]
-              .filter((group) => group.rows.length > 0)
-              .map((group) => (
-                <div key={group.title} className="space-y-1.5">
-                  <p className="text-[15px] font-bold text-slate-700">{group.title}</p>
-                  <dl className="rounded-xl bg-[#F8FAFC] border border-slate-200 divide-y divide-slate-200 text-[15px] tabular-nums">
-                    {group.rows.map((row) => (
-                      <div
-                        key={`${group.title}-${row.label}`}
-                        className="flex items-baseline justify-between gap-3 px-3 py-2 break-keep [overflow-wrap:anywhere]"
-                      >
-                        <dt className="font-semibold text-slate-600 shrink-0">{row.label}</dt>
-                        <dd className="font-bold text-[#0F172A] text-right tabular-nums break-keep [overflow-wrap:anywhere]">
-                          {row.value}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                </div>
-              ))}
-          </section>
-        ) : null}
+        {/* ①-B 블라인드 정보 보호 안내 (정밀 면적·층수·준공·용적률·임대료는 IM 전용으로 이관해 주소 역추적 차단) */}
+        <section
+          data-testid="public-dealcard-blind-spec-notice"
+          className="rounded-2xl bg-white border border-slate-300 px-4 py-3.5 shadow-xs text-[#0F172A] break-keep"
+        >
+          <p className="text-[15px] font-semibold text-slate-700 leading-relaxed">
+            🔒 매도인 기밀 보호를 위해 상세 면적·층별 임대차·건축 제원은 <strong className="font-extrabold text-[#0F172A]">상세 자료(IM) 요청 시</strong> 공개됩니다.
+          </p>
+        </section>
 
         {/* ② 담당 중개사 프로필 & 전화하기 단추 (TrustLine) */}
         <TrustLine

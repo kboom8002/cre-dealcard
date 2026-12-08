@@ -469,21 +469,21 @@ export const NEWSLETTER_SHOWCASE_6: readonly ShowcaseNewsletterScenario[] = [
     editionLabel: "qa-nl-d1-2026-10-21",
     issueDate: "2026-10-21",
     marketTemp: "선별 매수",
-    headlineTemplate: "오늘 서울 핵심 상권, 우량 꼬마빌딩 문의가 늘고 있습니다",
+    headlineTemplate: "우량 꼬마빌딩은 여전히 매수 문의 활발",
     rawBrokerMemo:
       "강남과 마포 코너 건물 위주로 매수 문의가 다시 늘고 있습니다. 공실이 적고 1층 임차인이 탄탄한 물건은 매수자가 가격을 크게 깎으려 하지 않는 분위기입니다.",
     plainBriefingFallback:
-      "• 시중은행 상가담보 금리 연 4.1%대 안착, 우량 코너 매수 상담 증가\n• 강남·홍대 대로변 1층 만실 근생빌딩, 호가 조정 없는 실거래세 유지\n• 이면 노후 공실 건물은 선별 관망세, 임대 안정된 70억~200억대 강세",
+      "• 시중은행 빌딩 담보대출 금리차 확대, 은행별 한도·금리 비교 필수\n• 강남·홍대 대로변 1층 만실 근생빌딩, 호가 조정 없는 실거래세 유지\n• 이면 노후 공실 건물은 선별 관망세, 임대 안정된 70억~200억대 강세",
     unitIssues: [
       {
         id: "nl-d1-issue-1",
         channel: "rate_finance",
         topic: "대출·금리",
-        title: "시중은행 상가담보 대출금리 4%초반 안착, 이자 부담이 덜해졌습니다",
+        title: "시중은행 빌딩 담보대출 금리차 확대, 매수 전 은행별 한도·금리 비교 필수",
         brief:
-          "작년보다 빌딩 살 때 내는 대출 이자가 0.6%포인트 가까이 내려왔습니다. 100억 건물을 절반 대출받아 사시면 연간 이자가 약 3천만원 줄어 월세로 이자 감당이 한결 수월해집니다.",
+          "은행마다 상가·빌딩 담보대출 가산금리 차이가 벌어져 같은 건물도 조달 금리가 0.5~0.8%포인트까지 달라집니다. 계약 전 주거래은행 외 2~3곳의 실제 대출 조건과 월세 대비 이자 감당 여력을 먼저 비교하셔야 안전합니다.",
         memoTone: "sky",
-        sentiment: "bullish",
+        sentiment: "neutral",
       },
       {
         id: "nl-d1-issue-2",
@@ -527,7 +527,7 @@ export const NEWSLETTER_SHOWCASE_6: readonly ShowcaseNewsletterScenario[] = [
     editionLabel: "qa-nl-d2-2026-10-22",
     issueDate: "2026-10-22",
     marketTemp: "관망",
-    headlineTemplate: "매물 대신 꼭 챙겨 보실 오늘의 금리·공실 핵심 동향입니다",
+    headlineTemplate: "오늘 챙겨 볼 상가 공실·관리비 핵심 동향",
     rawBrokerMemo:
       "오늘은 특별히 급하게 추천할 매물은 빼고, 서울 시내 상가 공실률 변화와 올해 말 재산세·임대소득 점검 포인트만 고객님들께 조용히 정리해서 전해드리려 합니다.",
     plainBriefingFallback:
@@ -575,7 +575,7 @@ export const NEWSLETTER_SHOWCASE_6: readonly ShowcaseNewsletterScenario[] = [
     editionLabel: "qa-nl-w1-2026-10-14",
     issueDate: "2026-10-14",
     marketTemp: "적극 매수",
-    headlineTemplate: "이번 주 건물주·매수자가 가장 많이 찾은 3개 권역 핵심 흐름",
+    headlineTemplate: "이번 주 매수세 몰린 3대 권역 거래 흐름",
     rawBrokerMemo:
       "이번 주에는 마포 동교동과 부천 심곡동 밸류애드 빌딩 문의가 동시에 많았습니다. 실수요 사옥과 수익형 리모델링 매물 3건을 엄선했습니다.",
     plainBriefingFallback:
@@ -691,21 +691,21 @@ export const NEWSLETTER_SHOWCASE_6: readonly ShowcaseNewsletterScenario[] = [
     editionLabel: "qa-nl-m1-2026-10-01",
     issueDate: "2026-10-01",
     marketTemp: "선별 매수",
-    headlineTemplate: "2026년 10월 월간 리포트: 강남·서초 실거래와 금리 격차가 말해주는 매수 타이밍",
+    headlineTemplate: "10월 강남·서초 빌딩 실거래와 금리 점검",
     rawBrokerMemo:
       "이번 달 월간호는 국토부 통건물 실거래 추이와 한국은행 상업대출 금리를 한눈에 비교해 드립니다. 강남·서초 사옥 수요와 동교동 리테일 매물을 함께 짚었습니다.",
     plainBriefingFallback:
-      "• 강남·서초 통건물 실거래 전월 대비 14% 증가, 법인 매수세 견조\n• 한은 상업담보 금리 연 4.2%대 안정, 보유 이자 부담 점진 완화\n• 즉시 입주 사옥용 200억대·만실 근생 70억대 우량 매물 거래 집중",
+      "• 강남·서초 통건물 실거래 전월 대비 14% 증가, 법인 매수세 견조\n• 대출금리 부담 속 자기자본 비중 높은 우량 현금매수·사옥 실수요 집중\n• 즉시 입주 사옥용 200억대·만실 근생 70억대 우량 매물 선별 거래",
     unitIssues: [
       {
         id: "nl-m1-issue-1",
         channel: "rate_finance",
         topic: "대출·금리",
-        title: "대출금리 4%대 안착, 임대수익률 3% 후반대 우량 빌딩의 실질 이자 부담 완화",
+        title: "대출이자 부담 속 현금 비중 높인 실수요자, 만실 우량 빌딩 선별 매수",
         brief:
-          "지난 2년간 건물 매수를 미루셨던 가장 큰 이유인 고금리 부담이 정점을 지났습니다. 입지가 좋은 강남·마포 빌딩은 임대료 상승 여력까지 고려하면 3년 보유 기준 현금흐름이 뚜렷하게 개선됩니다.",
+          "대출 금리 부담이 이어지면서 무리한 차입 투자 대신 자기자본 비중을 높인 실수요 매수자가 시장을 주도하고 있습니다. 입지가 검증된 강남·마포 만실 빌딩은 공실 위험이 낮아 안정적인 현금흐름 자산으로 선호됩니다.",
         memoTone: "sky",
-        sentiment: "bullish",
+        sentiment: "neutral",
       },
       {
         id: "nl-m1-issue-2",
@@ -751,7 +751,7 @@ export const NEWSLETTER_SHOWCASE_6: readonly ShowcaseNewsletterScenario[] = [
     editionLabel: "qa-nl-m2-2026-10-02",
     issueDate: "2026-10-02",
     marketTemp: "선별 매수",
-    headlineTemplate: "여의도·영등포 권역 금액대별 거래 흐름과 큰글씨 매수 체크포인트",
+    headlineTemplate: "여의도·영등포 금액대별 빌딩 거래 흐름",
     rawBrokerMemo:
       "강남 외 권역인 영등포·여의도와 용인 보정동 일대를 보시는 시니어 건물주분들을 위해 글씨를 크게 보셔도 시원한 구성과 금액대별 거래 비중 그래프를 담았습니다.",
     plainBriefingFallback:
@@ -1048,7 +1048,7 @@ export const DEALCARD_SHOWCASE_8: readonly ShowcaseDealCardScenario[] = [
     card4Posture: "income",
     address: "경기도 용인시 기흥구 보정동 1263",
     askingPriceManwon: 0,
-    askingPriceReadout: "가격 협의 (매도인 비공개 · 초단문 메모 폴백)",
+    askingPriceReadout: "가격 협의",
     landAreaSqm: 495.8,
     gfaSqm: 1983.4,
     zoning: "준주거지역",

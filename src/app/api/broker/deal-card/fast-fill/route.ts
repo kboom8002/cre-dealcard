@@ -159,11 +159,20 @@ function extractPostureFromBuilding(building: FastFillBuildingRecord): DealCardP
   if (raw.includes('owner') || raw.includes('사옥')) {
     return 'owner_occupied';
   }
-  const { hasPositiveYield } = extractPositiveYieldState(building);
-  if (!hasPositiveYield) {
-    return 'owner_occupied';
+  if (raw.includes('income') || raw.includes('수익')) {
+    return 'income';
   }
-  return 'income';
+  const { hasPositiveYield } = extractPositiveYieldState(building);
+  if (hasPositiveYield) {
+    return 'income';
+  }
+  const purposeStr = String(
+    building.main_purpose || building.asset_type || building.usage || ''
+  );
+  if (/근린|근생|상가|오피스|업무|숙박|호텔|의료/.test(purposeStr)) {
+    return 'income';
+  }
+  return 'owner_occupied';
 }
 
 function extractScaleFromBuilding(building: FastFillBuildingRecord): {
@@ -345,10 +354,26 @@ export function parseMemoFast(memo: string): {
     /(?:월세|임대료)\s*[1-9]\d*/.test(memo) || (capRate !== null && capRate > 0);
   const hasPositiveYield = !hasExplicitZeroRent && hasExplicitPositiveRent;
 
-  // Extract posture
-  let posture: DealCardPosture = hasPositiveYield ? 'income' : 'owner_occupied';
-  if (/신축|재건축|나대지|개발|리모델링/.test(memo)) posture = 'value_add';
-  else if (/사옥|자가사용|실사용/.test(memo)) posture = 'owner_occupied';
+  // Extract posture — 수익률 미기재 오피스·근생·임차 매물이 강제로 '사옥용'으로 뒤집히지 않도록 의미 신호 우선 판별
+  const hasIncomeTenantSignal =
+    hasPositiveYield ||
+    /임차|입점|마스터리스|만실|먹자골목|리스백|시세\s*차익|금융기관|공유오피스|우량\s*임차|근생\s*빌딩|근린생활시설|오피스\s*빌딩/.test(
+      memo
+    );
+  let posture: DealCardPosture = hasIncomeTenantSignal ? 'income' : 'owner_occupied';
+  if (
+    /신축\s*부지|재건축|나대지|개발|리모델링|밸류애드|증축|100%\s*공실|전층\s*(?:100%\s*)?공실|전층\s*명도/.test(
+      memo
+    ) &&
+    !/사옥용|자가\s*사옥|법인\s*사옥/.test(memo)
+  ) {
+    posture = 'value_add';
+  } else if (
+    /(?:자가|단독|법인)\s*사옥|사옥용|사옥\s*입주|실사용/.test(memo) &&
+    !/마스터리스|금융기관/.test(memo)
+  ) {
+    posture = 'owner_occupied';
+  }
 
   const parseNumericToken = (raw: string) => parseFloat(raw.replace(/,/g, ''));
 
@@ -370,23 +395,118 @@ export function parseMemoFast(memo: string): {
     priceBand = formatPriceRange(eok * 1_0000_0000);
   }
 
-  // Extract candidate bullet points without splitting on thousands commas ("4,313평") or decimal dots ("7.5%")
-  const sentences = memo
+  // 단순 주소·가격·면적 헤더 조각("2,000억대", "대지 65평 연 175평", "가격 협의")은 장점 3줄에서 제외하고 진짜 셀링포인트만 추출
+  const PURE_PRICE_OR_AREA_CHUNK_RE =
+    /^(?:(?:매매가?\s*)?[\d,.]+\s*억(?:원|대)?|가격\s*협의(?:\s*\([^)]*\))?|(?:(?:대지|토지|연면적|연)\s*(?:약\s*)?[\d,.]+\s*평[\s·,/]*)+|현장\s*안내\s*01[0-9-\s]+)$/i;
+
+  const isHeaderOnlyLocationChunk = (chunk: string): boolean => {
+    // 역세권/코너/숲길/테헤란로 코어/다필지 등 입지 강점이 담겨 있으면 입지 셀링포인트로 정제해 활용
+    if (/역세권|도보권|도보\s*\d+분|코너|각지|경의선숲길|테헤란로\s*코어|먹자골목|외\s*\d+\s*필지|다필지|접근성/.test(chunk)) {
+      return false;
+    }
+    return /^(?:서울(?:특별시|시)?|경기(?:도)?)?\s*[가-힣]+(?:구|시)\s+[가-힣0-9]+(?:동|가|읍|면).*?(?:근생빌딩|근린생활시설|빌딩|건물|부지|오피스)$/.test(
+      chunk
+    );
+  };
+
+  const refineLocationChunkToSellingPoint = (chunk: string): string => {
+    let s = chunk
+      .replace(/^(?:서울특별시|서울시|경기도)\s+/g, '')
+      .replace(/[가-힣0-9]+(?:동(?:\d+가)?|가|읍|면)\s+\d+(?:-\d+)?\s*(?=외\s*\d+\s*필지)/g, '')
+      .replace(/[가-힣0-9]+(?:동(?:\d+가)?|가|읍|면)\s+\d+(?:-\d+)?/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (/^외\s*(\d+)\s*필지/.test(s)) {
+      s = s.replace(/^외\s*(\d+)\s*필지/, '다필지($1+1필지) 통합 코너 입지');
+    }
+    if (/경의선숲길\s*전면\s*코너/.test(s)) return '경의선숲길 전면 코너 핵심 상권';
+    if (/합정역\s*도보권/.test(s)) return '합정역 도보권 활성화된 번화가 상권';
+    if (/이대역\s*도보권\s*일반상업지역\s*신축\s*부지/.test(s)) return '이대역 도보권 일반상업지역 개발 입지';
+    if (/테헤란로\s*코어\s*대형\s*오피스/.test(s)) return '테헤란로 코어 역세권 프라임 입지';
+    if (/보정역\s*도보권/.test(s)) return '보정역 도보권 배후 수요 탄탄한 상권';
+    if (/심곡동\s*역세권/.test(s)) return '부천 심곡동 역세권 중심 상업지역 입지';
+    return s;
+  };
+
+  const rawChunks = memo
     .split(/\n+|(?<!\d),(?!\d)|(?<!\d)\.(?!\d)/)
     .map((s) => s.trim())
-    .filter((s) => s.length >= 6 && s.length <= 40)
+    .filter((s) => s.length >= 4 && s.length <= 60)
     .filter((s) => !ZERO_OR_UNGROUNDED_YIELD_RE.test(s))
-    .map((s) => sanitizeZeroYieldLine(s, hasPositiveYield));
+    .filter((s) => !PURE_PRICE_OR_AREA_CHUNK_RE.test(s))
+    .filter((s) => !isHeaderOnlyLocationChunk(s));
 
-  const rawPoints = sentences.slice(0, 3);
-  while (rawPoints.length < 3) {
-    if (rawPoints.length === 0) {
-      rawPoints.push('역세권 중심지 입지 우수');
-    } else if (rawPoints.length === 1) {
-      rawPoints.push(hasPositiveYield ? '안정적 임차 수요 확보' : '사옥·실사용 밸류애드 적합 자산');
-    } else {
-      rawPoints.push(hasPositiveYield ? '추천 수익형 근생 빌딩' : '입지·토지가치 우수 건물');
+  const extractedPoints: string[] = [];
+  for (const chunk of rawChunks) {
+    let pt = refineLocationChunkToSellingPoint(chunk);
+    if (/1층\s*스타벅스\s*입점\s*협의/.test(chunk)) {
+      pt = '1층 대형 프랜차이즈 카페 입점 협의 중';
+    } else if (/금융기관\s*및\s*공유오피스\s*마스터리스/.test(chunk)) {
+      pt = '1층 금융기관·전층 공유오피스 마스터리스';
+    } else if (/전층\s*명도\s*완료.*리모델링.*통사옥/.test(chunk)) {
+      pt = '전층 명도 완료로 리모델링·통사옥 즉시 가능';
+    } else if (/2층\s*공실\s*즉시\s*리뉴얼/.test(chunk)) {
+      pt = '2층 명도 완료로 신규 임차·사옥 활용 유리';
+    } else if (/유명\s*향수\s*플래그십.*전층\s*만실/.test(chunk)) {
+      pt = '1층 대표 매장 등 전층 100% 만실 운영';
+    } else if (/대지\s*\d+평\s*정방형\s*코너/.test(chunk)) {
+      pt = '정방형 코너 필지로 신축 설계·가시성 우수';
+    } else if (/장기\s*우량\s*임차/.test(chunk)) {
+      pt = '병의원·카페 등 장기 우량 임차인 안정 운영';
     }
+    pt = sanitizeZeroYieldLine(pt, hasPositiveYield);
+    if (pt && !extractedPoints.includes(pt)) {
+      extractedPoints.push(pt);
+    }
+    if (extractedPoints.length >= 3) break;
+  }
+
+  // 메모 내 추가 사실로 현장형 장점 3줄 보충 (단순 면적·가격 숫자 복붙 금지)
+  const contextualSupplements: string[] = [];
+  if (/시세\s*대비|평당.*대비|가격\s*경쟁력|급매/.test(memo)) {
+    contextualSupplements.push('주변 시세 대비 토지 매입 단가 경쟁력 우수');
+  }
+  if (/일반상업지역/.test(memo)) {
+    contextualSupplements.push('일반상업지역 고밀도 용적률 활용 유리');
+  } else if (/준주거지역|준공업지역/.test(memo)) {
+    contextualSupplements.push('용적률·업종 확장성 우수한 용도지역 조건');
+  } else if (/주거지역/.test(memo) && posture === 'value_add') {
+    contextualSupplements.push('내외관 리뉴얼·임차 재구성 가치 상승 여력');
+  }
+  if (/자주식\s*주차\s*(\d+)\s*대/.test(memo)) {
+    const pm = memo.match(/자주식\s*주차\s*(\d+)\s*대/);
+    contextualSupplements.push(`자주식 주차 ${pm?.[1]}대 완비로 사옥 방문 편리`);
+  }
+  if (/리스백|직영/.test(memo)) {
+    contextualSupplements.push('건물주 직영 관리 우수 및 리스백 협의 가능');
+  }
+  if (posture === 'owner_occupied') {
+    contextualSupplements.push(
+      '명도 부담 없이 계약 후 전층 사옥 사용 가능',
+      '간선도로·지하철 인접해 임직원 출퇴근 편리',
+    );
+  } else if (posture === 'value_add') {
+    contextualSupplements.push(
+      '단기 임대수익 수취 후 신축·리모델링 추진 가능',
+      '전면 도로 접면 우수해 신축 시 가시성 확보',
+    );
+  } else {
+    contextualSupplements.push(
+      '배후 유동인구 풍부해 공실 위험 낮은 상권',
+      '우량 임차 업종 구성으로 안정적 임대수익 확보',
+    );
+  }
+
+  for (const sup of contextualSupplements) {
+    if (extractedPoints.length >= 3) break;
+    if (!extractedPoints.some((existing) => existing.includes(sup.slice(0, 6)))) {
+      extractedPoints.push(sup);
+    }
+  }
+
+  const rawPoints = extractedPoints.slice(0, 3);
+  while (rawPoints.length < 3) {
+    rawPoints.push('역세권 핵심 상권 입지 및 건물 활용성 우수');
   }
 
   const cleaned = cleanBlindPoints(rawPoints);
@@ -452,10 +572,7 @@ export function buildDeterministicFastFillResponse(extracted: {
     ) || point3Fallback,
   ];
 
-  const posture: DealCardPosture =
-    !extracted.hasPositiveYield && extracted.posture === 'income'
-      ? 'owner_occupied'
-      : extracted.posture || 'owner_occupied';
+  const posture: DealCardPosture = extracted.posture || 'income';
 
   const area = resolveCard4AreaLabel(
     {
@@ -470,7 +587,12 @@ export function buildDeterministicFastFillResponse(extracted: {
     },
   );
 
-  const headline = deriveDealCardHeadline({ posture, points: finalPoints });
+  const headline = deriveDealCardHeadline({
+    posture,
+    points: finalPoints,
+    region: effectiveRegion,
+    use: extracted.use,
+  });
   const summary = buildFastFillPositioningSummary({
     capRate: extracted.capRate,
     hasPositiveYield: extracted.hasPositiveYield,

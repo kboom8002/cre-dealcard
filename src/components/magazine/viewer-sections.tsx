@@ -35,6 +35,7 @@ import {
   formatAxiosCardTitle,
   formatAxiosTwoLineBrief,
   formatShortIssueSource,
+  preserveOrFormatAxiosBrief,
 } from "@/domain/magazine/issue-clustering";
 import type { AxiosUnitIssue, MonthlyRegionalChart, PostItTone } from "@/domain/magazine/types";
 import {
@@ -342,7 +343,7 @@ export function NewsSection({
           channel: u.channel || rawTopic,
         });
         const cleanedTitle = formatAxiosCardTitle(rawTitle) || rawTitle;
-        const cleanedBrief = formatAxiosTwoLineBrief(u.brief, {
+        const cleanedBrief = preserveOrFormatAxiosBrief(u.brief, {
           title: cleanedTitle,
           channel: channelId,
         });

@@ -127,9 +127,14 @@ export async function resolveWorkspaceImGuard(
   };
 }
 
+const PUBLIC_SHOWCASE_IM_UUID_RE =
+  /^5c0ca5e0-000[12]-4000-8000-00000000000[1-8]$/i;
+
 export function isAllowedPublicDemoIm(buildingId: string): boolean {
-  if (isDemoSeedDisabledForProd(buildingId)) return false;
-  return Boolean(getDemoMobileIM(buildingId));
+  const clean = String(buildingId || '').trim();
+  if (!clean || isDemoSeedDisabledForProd(clean)) return false;
+  if (PUBLIC_SHOWCASE_IM_UUID_RE.test(clean)) return true;
+  return Boolean(getDemoMobileIM(clean));
 }
 
 export function buildShareTokenRequiredResponse(): NextResponse {

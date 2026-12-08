@@ -2171,16 +2171,17 @@ export function rows(
       }
 
       const useInset = openStyle && !isNoBoxSwiss;
+      const labelPadX = useInset ? 0.13 : 0;
       const labelMaxFs = Math.min(fs, scale.L4_SPEC_LABEL + 0.5);
       const labelMinFs = editionId === 'heritage_comfort' ? scale.L4_MIN_FLOOR : Math.min(minSpecFs, 9.0);
-      const labelFit = fitTextToBox(label, labW - (useInset ? 0.16 : 0.06), rowH, {
+      const labelFit = fitTextToBox(label, labW - (useInset ? 0.22 : 0.06), rowH, {
         minFontSize: labelMinFs,
         maxFontSize: labelMaxFs,
         targetLines: 1,
         allowTruncate: true,
       });
       s.addText(labelFit.displayText, {
-        x: useInset ? x + 0.08 : x, y: ry, w: useInset ? labW - 0.12 : labW, h: rowH,
+        x: x + labelPadX, y: ry, w: useInset ? labW - 0.18 : labW, h: rowH,
         fontSize: labelFit.fontSize, bold: openStyle, color: labColor, fontFace: KR,
         valign: 'middle', margin: 0, lineSpacingMultiple: 1.15,
         shrinkText: true,
@@ -2191,8 +2192,8 @@ export function rows(
         ? Math.min(fs, editionId === 'heritage_comfort' ? 11.2 : 10.2)
         : Math.min(fs, scale.L4_SPEC_VALUE + 0.5);
       const valLineSpacing = hasExplicitNewline ? 1.12 : (editionId === 'heritage_comfort' ? 1.22 : 1.15);
-      const valPadX = useInset ? 0.12 : 0.04;
-      const valEffectiveW = valW - valPadX - 0.05;
+      const valPadX = useInset ? 0.16 : 0.06;
+      const valEffectiveW = valW - valPadX - 0.08;
       const valOpts = { minFontSize: minSpecFs, maxFontSize: valMaxFs, targetLines: 2, lineSpacingMultiple: valLineSpacing };
       let valFit = fitTextToBox(value, valEffectiveW, rowH, { ...valOpts, allowTruncate: true });
       if (valFit.wasTruncated) {

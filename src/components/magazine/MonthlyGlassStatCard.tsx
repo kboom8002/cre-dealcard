@@ -168,14 +168,8 @@ export function MonthlyGlassStatCard({
           </span>
         </div>
 
-        {/* 2. 제목 & 대표 핵심 지표 박스 (좁은 미리보기·모바일 폭에서는 상하 적층으로 세로 줄쪼개짐 원천 차단) */}
-        <div
-          className={
-            isPreview
-              ? "flex flex-col gap-2.5"
-              : "flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3"
-          }
-        >
+        {/* 2. 제목 & 대표 핵심 지표 박스 (max-w-[440px] 매거진 단일 컬럼에서는 데스크톱 새창 포함 항상 상하 적층으로 줄깨짐 원천 차단) */}
+        <div className="flex flex-col gap-2.5">
           <div className="min-w-0 flex-1 space-y-1">
             <h3
               className={`break-keep font-extrabold leading-snug text-slate-900 ${

@@ -666,17 +666,24 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
         fill: { color: st.bar }, line: { color: st.bar, width: 0 },
       });
 
+      const topRowH = 0.25;
+      const botRowH = 0.25;
+      const innerRowGap = 0.05;
+      const contentBlockH = topRowH + innerRowGap + botRowH;
+      const topRowY = gy + Math.max(0.06, Number(((cardH - contentBlockH) / 2).toFixed(3)));
+      const botRowY = topRowY + topRowH + innerRowGap;
+
       slide.addText(String(item.label || ''), {
-        x: gx + 0.14, y: gy + 0.08, w: Math.max(0.80, cardW - pillW - 0.30), h: 0.26,
+        x: gx + 0.16, y: topRowY, w: Math.max(0.80, cardW - pillW - 0.32), h: topRowH,
         fontFace: KR, fontSize: axisTitleFs, bold: true, color: C.ink, valign: 'middle', shrinkText: true, margin: 0,
       });
 
       slide.addShape('roundRect', {
-        x: gx + cardW - pillW - 0.10, y: gy + 0.08, w: pillW, h: pillH,
+        x: gx + cardW - pillW - 0.12, y: topRowY, w: pillW, h: pillH,
         fill: { color: st.pillBg }, line: { color: st.pillBg, width: 0 }, rectRadius: 0.12,
       });
       slide.addText(gradeLabel, {
-        x: gx + cardW - pillW - 0.10, y: gy + 0.08, w: pillW, h: pillH,
+        x: gx + cardW - pillW - 0.12, y: topRowY, w: pillW, h: pillH,
         fontFace: KR, fontSize: pillFs, bold: true, color: st.pillFg,
         align: 'center', valign: 'middle', shrinkText: true, margin: 0,
       });
@@ -687,7 +694,7 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
           { text: basisRaw, options: { fontFace: KR, fontSize: basisFs, bold: false, color: C.body } },
         ],
         {
-          x: gx + 0.14, y: gy + Math.max(0.36, cardH - 0.36), w: cardW - 0.24, h: 0.28,
+          x: gx + 0.16, y: botRowY, w: cardW - 0.28, h: botRowH,
           valign: 'middle', shrinkText: true, margin: 0,
         },
       );

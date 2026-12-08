@@ -316,6 +316,7 @@ function mapDealCardScenarioToRun(sc: ShowcaseDealCardScenario): DealCardPpgtSco
     publicDto.og.description,
     ...publicDto.dealPoints,
     specLines,
+    '매도인 기밀 보호를 위해 상세 면적·층별 임대차·건축 제원은 상세 자료(IM) 요청 시 공개됩니다.',
     publicDto.broker.displayName,
     publicDto.broker.officeName || '',
     publicDto.broker.officeRegNumber || '',
@@ -331,7 +332,7 @@ function mapDealCardScenarioToRun(sc: ShowcaseDealCardScenario): DealCardPpgtSco
     points: publicDto.dealPoints,
     posture: sc.card4Posture,
     forbiddenPublicTokens: sc.forbiddenPublicTokens,
-    expectThreeTierSpecsOnDetail: true,
+    expectTrueBlindOnDetail: true,
   });
 
   const hints: DealCardPpgtIssueHint[] = [];

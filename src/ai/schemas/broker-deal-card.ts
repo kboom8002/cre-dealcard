@@ -3,7 +3,11 @@
  * Source: docs/09-ai-agent-contracts.md sections 7, 9, 10
  */
 import { z } from "zod/v4";
-import { DEAL_CARD_LINE_MAX, isCompleteDealCardLine } from "@/lib/deal-card/copy-limits";
+import {
+  DEAL_CARD_HEADLINE_MAX,
+  DEAL_CARD_LINE_MAX,
+  isCompleteDealCardLine,
+} from "@/lib/deal-card/copy-limits";
 import { DEAL_CARD_POINT_AXES } from "@/lib/deal-card/card4-schema";
 
 // ---- Memo Parser Output (section 7.3) ----
@@ -198,6 +202,12 @@ export const DealCardCopyLLMOutputSchema = z.object({
 
 export type DealCardCopyLLMOutput = z.infer<typeof DealCardCopyLLMOutputSchema>;
 
+const strictHeadlineLine = z
+  .string()
+  .refine((v) => isCompleteDealCardLine(v, DEAL_CARD_HEADLINE_MAX), {
+    message: `한 줄 제목은 ${DEAL_CARD_HEADLINE_MAX}자 이내의 완결된 체언형 문구여야 합니다 (말줄임·조사·서술어 끝 금지).`,
+  });
+
 const strictLine = z
   .string()
   .refine((v) => isCompleteDealCardLine(v, DEAL_CARD_LINE_MAX), {
@@ -211,7 +221,7 @@ export const DealCardCopyStrictPointCandidateSchema = z.object({
 });
 
 export const DealCardCopyStrictOutputSchema = z.object({
-  headline: strictLine.optional(),
+  headline: strictHeadlineLine.optional(),
   points: z.tuple([strictLine, strictLine, strictLine]).optional(),
   pointCandidates: z.array(DealCardCopyStrictPointCandidateSchema).min(3).max(8).optional(),
 });

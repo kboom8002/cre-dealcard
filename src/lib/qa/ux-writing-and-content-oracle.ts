@@ -239,8 +239,10 @@ export interface DealCardSuitabilityAuditInput {
   points: readonly string[];
   posture: 'income' | 'owner_occupied' | 'value_add';
   forbiddenPublicTokens?: readonly string[];
-  /** 원본 건물 제원이 존재할 때 수신자 상세 화면에 3단 제원(공통·건물·목적별)이 렌더링되었는지 검증 */
+  /** 원본 건물 제원이 존재할 때 수신자 상세 화면에 3단 제원(공통·건물·목적별)이 렌더링되었는지 검증 (레거시/IM 전용) */
   expectThreeTierSpecsOnDetail?: boolean;
+  /** True-Blind 티저 계약(Tier 2): 공개 /dc/[id]에서 정밀 제원(층수·사용승인일·보증금/월세·정밀 ㎡)이 마스킹되고 개략 평대 밴딩만 노출되는지 검증 */
+  expectTrueBlindOnDetail?: boolean;
 }
 
 export interface DealCardSuitabilityAuditResult {
@@ -325,6 +327,22 @@ export function auditDealCardContentSuitability(
     if (!hasPurposeTier) {
       threeTierSpecMissingCount++;
       details.push(`missing_tier3_purpose_specs: ${input.posture} 투자목적별 특화 제원 미표시`);
+    }
+  }
+
+  if (input.expectTrueBlindOnDetail) {
+    if (/사용승인일|보증금\s*\/\s*월세|\d[\d,.]*\s*㎡/.test(input.renderedText)) {
+      blindLeakCount++;
+      details.push('true_blind_spec_leak: 공개 딜카드에 역추적 가능한 정밀 건축·임대차 제원 노출');
+    }
+    if (
+      input.areaBadgeText &&
+      input.areaBadgeText !== '—' &&
+      /\d/.test(input.areaBadgeText) &&
+      !/평대/.test(input.areaBadgeText)
+    ) {
+      blindLeakCount++;
+      details.push(`true_blind_area_precision_leak: 대표 면적("${input.areaBadgeText}")이 개략 평대 밴딩이 아님`);
     }
   }
 

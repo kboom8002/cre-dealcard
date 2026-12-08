@@ -177,6 +177,7 @@ export function buildShowcaseFallbackEntry(
       liveUrl: `/im-lite/${scenario.buildingId}`,
       ogImageUrl: null,
       pptxDownloadUrl: `/api/public/im-lite/${scenario.buildingId}/pptx?tier=basic&direct=1`,
+      pdfDownloadUrl: `/api/public/im-lite/${scenario.buildingId}/pdf?tier=basic`,
       pptxSlideUrls: [],
       slideCount: 0,
       buildingId: scenario.buildingId,

@@ -9,7 +9,9 @@
  * - Pure: I/O · Node 의존성 없음 (서버/클라이언트 공용).
  */
 
-export const DEAL_CARD_LINE_MAX = 22;
+export const DEAL_CARD_HEADLINE_MAX = 24;
+export const DEAL_CARD_POINT_MAX = 28;
+export const DEAL_CARD_LINE_MAX = DEAL_CARD_POINT_MAX;
 
 /** 코드포인트 기준 글자 수 (앞뒤 공백 제외). */
 export function countDealCardChars(text: string | null | undefined): number {
@@ -228,6 +230,10 @@ function basicNormalize(raw: string): string {
   let s = String(raw ?? '');
   // " — 부연설명" 꼬리 제거 (IM 하이라이트 headline — brief 결합 형식)
   s = s.split(/\s[—–]\s/)[0] ?? '';
+  // 주식 용어 '배당' 원천 방역 (Rule 1 / Wave 3 A6-01 — 상업용 부동산은 임대수익 사용)
+  s = s
+    .replace(/배당\s*수익률/g, '임대수익률')
+    .replace(/배당(?:\s*(?:소득|수익|금))?/g, '임대수익');
   s = s
     .replace(ELLIPSIS_RE, ' ')
     .replace(/["“”'‘’「」『』]/g, '')
@@ -284,8 +290,10 @@ export interface RepairDealCardLineOptions {
  */
 export function repairDealCardLine(
   raw: string | null | undefined,
-  options: RepairDealCardLineOptions = {},
+  optionsOrMax: number | RepairDealCardLineOptions = {},
 ): string {
+  const options: RepairDealCardLineOptions =
+    typeof optionsOrMax === 'number' ? { max: optionsOrMax } : optionsOrMax;
   const max = options.max ?? DEAL_CARD_LINE_MAX;
   let s = basicNormalize(String(raw ?? ''));
   if (!s) return options.fallback ? repairDealCardLine(options.fallback, { max }) : '';
@@ -375,13 +383,15 @@ export function assessDealCardLine(
 
 const BARE_GENERIC_NOUN_RE =
   /^(?:임대\s*)?(?:수익률|대지|연면적|면적|규모|평수|입지|위치|가격)$/;
+const SENTENCE_STYLE_ENDING_RE = /(?:습니다|입니다|니다|해요|어요|아요)[.!\s]*$/;
 
-/** 고객 화면용 엄격 검증: 비어있지 않음 · ≤max · 말줄임 없음 · 조사로 끝나지 않음 · 단일 일반명사 금지. */
+/** 고객 화면용 엄격 검증: 비어있지 않음 · ≤max · 말줄임 없음 · 조사/서술어 문장형으로 끝나지 않음 · 단일 일반명사 금지. */
 export function isCompleteDealCardLine(text: string | null | undefined, max = DEAL_CARD_LINE_MAX): boolean {
   const v = String(text ?? '').trim();
   return (
     v.length > 0 &&
     !BARE_GENERIC_NOUN_RE.test(v) &&
+    !SENTENCE_STYLE_ENDING_RE.test(v) &&
     countDealCardChars(v) <= max &&
     !/…|⋯|\.{2,}/.test(v) &&
     !endsWithDanglingParticle(v)
@@ -481,19 +491,35 @@ export interface DealCardHeadlineSource {
   posture?: 'income' | 'owner_occupied' | 'value_add' | string;
   points?: readonly (string | null | undefined)[];
   headline?: string | null;
+  region?: string | null;
+  use?: string | null;
+  memo?: string | null;
+  completionYear?: number | null;
 }
 
 const FEATURE_RULES: ReadonlyArray<{ re: RegExp; label: string }> = [
+  { re: /다필지|외\s*\d+\s*필지/, label: '다필지 통합' },
+  { re: /전\s*층\s*명도|명도\s*완료/, label: '전층 명도완료' },
+  { re: /즉시\s*(?:자가\s*사옥\s*|단독\s*사옥\s*)?입주/, label: '즉시입주' },
+  { re: /시세\s*대비|가격\s*경쟁력|급매/, label: '시세대비 급매' },
+  { re: /먹자골목|활성화\s*상권|번화가/, label: '먹자골목' },
+  { re: /정방형\s*코너/, label: '정방형 코너' },
+  { re: /경의선\s*숲길/, label: '숲길 코너' },
+  { re: /테헤란로\s*코어|코어\s*대형|프라임\s*오피스/, label: '코어 대형' },
+  { re: /마스터리스/, label: '마스터리스' },
   { re: /우량\s*임차|우량임차|장기\s*임차|안정\s*임차/, label: '우량임차' },
-  { re: /만실|공실\s*(?:없|0)/, label: '만실' },
+  { re: /전\s*층\s*만실|만실|공실\s*(?:없|0)/, label: '만실' },
   { re: /코너|각지/, label: '코너' },
-  { re: /더블\s*역세권|(?:\S+·\S+역)/, label: '더블 역세권' },
+  { re: /더블\s*역세권|(?:\S+·\S+역)/, label: '더블역세권' },
   { re: /역세권|역\s*도보|역\s*인접|역\s*접근/, label: '역세권' },
-  { re: /대로변|광대로|대로/, label: '대로변' },
-  { re: /신축|리모델링/, label: '신축급' },
-  { re: /가시성/, label: '가시성 우수' },
+  { re: /대로변|광대로/, label: '대로변' },
+  { re: /신축\s*부지|신축\s*가용|단기\s*임대\s*후\s*신축|철거\s*후\s*신축/, label: '신축부지' },
+  { re: /올\s*리모델링|리모델링\s*완료|내외관\s*리모델링/, label: '리모델링' },
+  // '신축 부지'(철거 대상 노후 건물)나 '리모델링 가능'을 '신축급'으로 허위 표기하는 오변환 원천 차단
+  { re: /신축급|최근\s*준공/, label: '신축급' },
+  { re: /자주식\s*주차/, label: '자주식주차' },
   { re: /주차/, label: '주차 확보' },
-  { re: /용적률/, label: '용적률 여유' },
+  { re: /용적률|증축/, label: '증축·용적률' },
   { re: /사옥/, label: '사옥 적합' },
 ];
 
@@ -501,80 +527,219 @@ export const POSTURE_HEADLINE_POOL: Readonly<Record<string, readonly string[]>> 
   income: [
     '만실 기반 안정 임대수익 빌딩',
     '현금흐름 검증된 수익형 근생',
-    '공실 부담 적은 상권 코너 매물',
-    '장기 임차 수요 탄탄한 수익형',
+    '공실 부담 적은 상권 코너 빌딩',
+    '장기 임차 수요 탄탄한 근생빌딩',
     '핵심 상권 수익형 근생빌딩',
   ],
   owner_occupied: [
-    '단독 사옥 활용 적합한 빌딩',
-    '즉시 입주 협의 가능한 사옥형',
+    '전층 즉시입주 가능한 법인사옥',
+    '즉시 입주 협의 가능한 단독사옥',
     '출퇴근 동선 편리한 단독 사옥',
-    '전면 가시성 확보된 사옥 매물',
+    '전면 가시성 확보된 사옥 빌딩',
     '자주식 주차 갖춘 법인 사옥용',
   ],
   value_add: [
     '신축·리모델링 여력 갖춘 부지',
-    '전면 접도 조건 갖춘 개발 부지',
-    '용적률 활용 여력 있는 토지',
-    '설계 효율 좋은 신축 적합 부지',
-    '중장기 토지 활용성 갖춘 매물',
+    '전면 접도 조건 갖춘 신축부지',
+    '용적률 활용 여력 있는 개발부지',
+    '설계 효율 좋은 코너 신축부지',
+    '중장기 토지 활용성 갖춘 빌딩',
   ],
 };
 
+function extractHeadlineLocationAnchor(region?: string | null, contextText?: string): string {
+  const ctx = `${region ?? ''} ${contextText ?? ''}`.trim();
+  const corridorMatch = ctx.match(/(테헤란로|경의선숲길|도산대로|강남대로|양화로|연트럴파크)/);
+  const stationMatch = ctx.match(/([가-힣0-9]{2,5}역)(?:세권|\s*도보|\s*인접|\s*사거리|\s*인근)?/);
+  const cleanReg = String(region ?? '')
+    .replace(/^서울(?:특별시|시)?\s*/, '')
+    .replace(/^경기(?:도)?\s*/, '')
+    .replace(/\s*일대$|\s*인근$/g, '')
+    .trim();
+
+  // 시/군 + 동(경기도 부천 심곡동, 용인 보정동 등) 또는 구를 뺀 핵심 동/권역 추출
+  if (corridorMatch && corridorMatch[1] === '테헤란로') return '테헤란로';
+  if (stationMatch && !/^(?:지하철역|전철역)$/.test(stationMatch[1])) {
+    const st = stationMatch[1];
+    if (cleanReg && /^(?:용인|부천|성남|분당|수원)/.test(cleanReg)) {
+      const city = cleanReg.split(/\s+/)[0];
+      return `${city} ${st}`;
+    }
+    return st;
+  }
+  if (!cleanReg) return '';
+  const parts = cleanReg.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    const [first, second] = parts;
+    if (/구$/.test(first) && /(?:동|가|권역)$/.test(second)) {
+      const shortDong = second.replace(/\d+가$/, '권역');
+      return shortDong;
+    }
+    return `${first} ${second.replace(/\d+가$/, '')}`.trim();
+  }
+  return parts[0] ?? '';
+}
+
+function resolveConciseAssetNoun(
+  posture: string,
+  use?: string | null,
+  contextText?: string,
+): string {
+  const ctx = `${use ?? ''} ${contextText ?? ''}`;
+  if (/신축\s*부지|나대지|철거\s*후\s*신축/.test(ctx)) return '신축부지';
+  if (posture === 'owner_occupied' || /법인\s*사옥|자가\s*사옥|단독\s*사옥/.test(ctx)) return '사옥';
+  if (/오피스|업무시설/.test(ctx)) return '오피스 빌딩';
+  if (/근린|근생|상가/.test(ctx)) return '근생빌딩';
+  if (posture === 'value_add') return '빌딩';
+  return '빌딩';
+}
+
+/** 셀링포인트 없이 '지역 + 용도'만 단순 복사한 제목인지 판별 (예: "마포구 동교동 제1종근린생활시설") */
+export function isBareRegionUseHeadline(
+  headline: string | null | undefined,
+  chips?: { region?: string | null; use?: string | null },
+): boolean {
+  const h = String(headline ?? '').trim();
+  if (!h) return true;
+  let stripped = h;
+  const tokens = [
+    chips?.region,
+    chips?.use,
+    ...(String(chips?.region ?? '').split(/\s+/)),
+    '제1종근린생활시설',
+    '제2종근린생활시설',
+    '근린생활시설',
+    '업무시설',
+    '매물',
+    '빌딩',
+    '건물',
+  ]
+    .map((t) => String(t ?? '').trim())
+    .filter((t) => t.length >= 2)
+    .sort((a, b) => b.length - a.length);
+  for (const tok of tokens) {
+    stripped = stripped.split(tok).join(' ');
+  }
+  return stripped.replace(/[\s·,/()-]+/g, '').length < 2;
+}
+
+const DISQUALIFIED_IM_SECTION_STUB_RE =
+  /(?:입지와\s*토지\s*비중|운영과\s*업종\s*구성|토지\s*비중$|업종\s*구성$)/;
+
+function sanitizeLegacyPointLine(raw: string | null | undefined): string {
+  const cleaned = basicNormalize(String(raw ?? ''));
+  if (!cleaned) return '';
+  if (DISQUALIFIED_IM_SECTION_STUB_RE.test(cleaned)) return '';
+  // 저수익(<3.5%) 노출 문구는 딜카드 장점에서 배제
+  const ym = cleaned.match(/(?:수익률|연)\s*(\d+(?:\.\d+)?)\s*%/);
+  if (ym) {
+    const v = parseFloat(ym[1]);
+    if (Number.isFinite(v) && v > 0 && v < 3.5) return '';
+  }
+  return cleaned;
+}
+
 /**
- * 장점 3줄에서 **근거가 있는 특징만** 뽑아 중복 없는 ≤18자 한 줄 제목 후보 목록을 만든다.
- * - 수익률(%)은 입력 장점에 실제로 있을 때만 사용한다 (임의 "연 4%대" 생성 금지).
- * - '밸류업'·'검토' 등 모호·번역체 어휘를 배제하고 한국 중개사 현장 어휘만 사용한다.
+ * [입지/역세권 앵커 + 핵심 강점 + 매물 성격] 공식으로 ≤24자 한 줄 제목 후보 목록을 만든다.
+ * - 수익률(%)은 입력 장점에 실제로 3.5% 이상으로 있을 때만 사용한다.
+ * - '신축 부지'(철거용 노후 부지)를 절대 '신축급'으로 왜곡하지 않는다.
  */
 export function deriveDealCardHeadlineCandidates(src: DealCardHeadlineSource): string[] {
   const posture = src.posture || 'income';
-  const joined = (src.points || []).filter(Boolean).join(' ');
+  const joined = [...(src.points || []), src.memo || ''].filter(Boolean).join(' ');
   const yieldMatch = joined.match(/(\d+(?:\.\d+)?)\s*%(대)?/);
   const yieldNum = yieldMatch ? parseFloat(yieldMatch[1]) : NaN;
-  // 저수익(<3.5%) 수치는 한 줄 제목에 전면 노출하지 않고 입지·만실·토지 강점으로 피벗한다
   const yieldStr =
     yieldMatch && Number.isFinite(yieldNum) && yieldNum >= 3.5
       ? `${yieldMatch[1]}%${yieldMatch[2] ?? ''}`
       : null;
 
+  const isOldBuilding =
+    typeof src.completionYear === 'number' &&
+    src.completionYear > 1900 &&
+    new Date().getFullYear() - src.completionYear > 10;
+
   const features: string[] = [];
   for (const rule of FEATURE_RULES) {
+    if (rule.label === '신축급' && (isOldBuilding || /신축\s*부지|철거/.test(joined))) continue;
     if (rule.re.test(joined) && !features.includes(rule.label)) features.push(rule.label);
-    if (features.length >= 4) break;
+    if (features.length >= 5) break;
   }
-  if (features.includes('더블 역세권')) {
+  if (features.includes('더블역세권')) {
     const i = features.indexOf('역세권');
     if (i >= 0) features.splice(i, 1);
   }
+  if (features.includes('정방형 코너') || features.includes('숲길 코너')) {
+    const i = features.indexOf('코너');
+    if (i >= 0) features.splice(i, 1);
+  }
+  if (features.includes('신축부지')) {
+    const i = features.indexOf('신축급');
+    if (i >= 0) features.splice(i, 1);
+  }
+
+  const anchor = extractHeadlineLocationAnchor(src.region, joined);
+  const assetNoun = resolveConciseAssetNoun(posture, src.use, joined);
+  const nonStationFeatures = features.filter((f) => !(anchor.endsWith('역') && f === '역세권'));
+  const nonRedundantFeatures = nonStationFeatures.filter(
+    (f) => !(assetNoun === '신축부지' && f === '신축부지') && !(assetNoun === '사옥' && f === '사옥 적합'),
+  );
 
   const rawCandidates: string[] = [];
+
+  // 1순위: [입지/역세권 앵커] + [핵심 강점 1~2개] + [매물 성격]
+  if (anchor) {
+    if (posture === 'income' && yieldStr && nonRedundantFeatures[0]) {
+      rawCandidates.push(`${anchor} 연 ${yieldStr} ${nonRedundantFeatures[0]} ${assetNoun}`);
+    }
+    if (nonRedundantFeatures.length >= 2) {
+      rawCandidates.push(`${anchor} ${nonRedundantFeatures[0]} ${nonRedundantFeatures[1]} ${assetNoun}`);
+      rawCandidates.push(`${anchor} ${nonRedundantFeatures[0]} ${assetNoun}`);
+    } else if (nonRedundantFeatures.length === 1) {
+      rawCandidates.push(`${anchor} ${nonRedundantFeatures[0]} ${assetNoun}`);
+    } else if (posture === 'income' && yieldStr) {
+      rawCandidates.push(`${anchor} 연 ${yieldStr} ${assetNoun}`);
+    }
+  }
+
+  // 2순위: 수익률 + 핵심 강점 + 매물 성격 (입지 미입력 시)
   const parts: string[] = [];
   if (posture === 'income' && yieldStr) parts.push(`연 ${yieldStr}`);
-  parts.push(...features.slice(0, 3));
+  parts.push(...nonRedundantFeatures.slice(0, 3));
 
   const postureNoun =
-    posture === 'owner_occupied' ? '사옥' : posture === 'value_add' ? '개발 부지' : '수익형 매물';
+    assetNoun === '신축부지'
+      ? '신축부지'
+      : posture === 'owner_occupied'
+        ? '사옥'
+        : posture === 'value_add'
+          ? '리모델링 빌딩'
+          : assetNoun;
 
   if (parts.length === 1) {
     rawCandidates.push(`${parts[0]} ${postureNoun}`);
   } else if (parts.length >= 2) {
+    rawCandidates.push(`${parts.slice(0, 2).join(' ')} ${postureNoun}`);
     rawCandidates.push(parts.join(' '));
   }
 
   if (posture === 'income' && yieldStr) {
-    rawCandidates.push(`연 ${yieldStr} 임대수익 매물`);
-    if (features[0]) rawCandidates.push(`연 ${yieldStr} ${features[0]} 매물`);
+    rawCandidates.push(`연 ${yieldStr} 임대수익 ${assetNoun}`);
+    if (nonRedundantFeatures[0]) rawCandidates.push(`연 ${yieldStr} ${nonRedundantFeatures[0]} 매물`);
   }
 
-  for (const feat of features) {
-    rawCandidates.push(`${feat} ${postureNoun}`);
+  for (const feat of nonRedundantFeatures) {
+    rawCandidates.push(anchor ? `${anchor} ${feat} ${postureNoun}` : `${feat} ${postureNoun}`);
   }
 
-  if (features.length >= 2) {
-    rawCandidates.push(`${features[0]} ${features[1]}`);
-  }
-  if (features.length >= 3) {
-    rawCandidates.push(`${features[1]} ${features[2]}`);
+  if (anchor) {
+    const postureTag =
+      posture === 'owner_occupied'
+        ? '단독 사옥 빌딩'
+        : assetNoun === '신축부지'
+          ? '역세권 신축부지'
+          : '알짜 수익형 빌딩';
+    rawCandidates.push(`${anchor} ${postureTag}`);
   }
 
   const pool = POSTURE_HEADLINE_POOL[posture] ?? POSTURE_HEADLINE_POOL.income;
@@ -583,18 +748,19 @@ export function deriveDealCardHeadlineCandidates(src: DealCardHeadlineSource): s
   const unique: string[] = [];
   const seen = new Set<string>();
   for (const raw of rawCandidates) {
-    const cleaned = repairDealCardLine(raw);
-    if (!cleaned || !isCompleteDealCardLine(cleaned)) continue;
+    const cleaned = repairDealCardLine(raw, { max: DEAL_CARD_HEADLINE_MAX });
+    if (!cleaned || !isCompleteDealCardLine(cleaned, DEAL_CARD_HEADLINE_MAX)) continue;
+    if (isBareRegionUseHeadline(cleaned, { region: src.region, use: src.use })) continue;
     const key = cleaned.replace(/\s+/g, '');
     if (seen.has(key)) continue;
     seen.add(key);
     unique.push(cleaned);
   }
-  return unique.length > 0 ? unique : ['안정 임대수익 매물'];
+  return unique.length > 0 ? unique : ['핵심 상권 우량 수익형 빌딩'];
 }
 
 export function deriveDealCardHeadline(src: DealCardHeadlineSource): string {
-  return deriveDealCardHeadlineCandidates(src)[0] || '안정 임대수익 매물';
+  return deriveDealCardHeadlineCandidates(src)[0] || '핵심 상권 우량 수익형 빌딩';
 }
 
 /**
@@ -617,19 +783,15 @@ export function pickFreshDealCardHeadline(
   return candidates[fallbackIdx] ?? candidates[0] ?? '안정 임대수익 매물';
 }
 
-/** 제목에서 썸네일 칩(지역/용도)과 중복되는 어구를 제거한다 (AI 출력 전용). */
+/**
+ * 제목이 셀링포인트 없이 썸네일 칩(지역 + 용도)만 그대로 베낀 경우에만 빈 문자열로 돌려보내 파생 제목으로 대체한다.
+ * `[권역/역세권 + 핵심 강점 + 매물 성격]` 결합형 제목(예: "당산권역 다필지 통합 코너 빌딩")의 입지 앵커는 보존한다.
+ */
 export function stripChipRepetition(text: string, chips: { region?: string; use?: string }): string {
-  let out = text;
-  const needles = [chips.region, chips.use, ...(chips.region || '').split(/\s+/)]
-    .map((n) => (n || '').trim())
-    .filter((n) => n.length >= 2);
-  for (const n of needles.sort((a, b) => b.length - a.length)) {
-    if (out.includes(n)) {
-      const candidate = out.split(n).join(' ').replace(/\s+/g, ' ').trim();
-      if (countDealCardChars(candidate) >= 4) out = candidate;
-    }
-  }
-  return out;
+  const trimmed = String(text ?? '').trim();
+  if (!trimmed) return '';
+  if (isBareRegionUseHeadline(trimmed, chips)) return '';
+  return trimmed;
 }
 
 export interface DealCardCopyFields {
@@ -642,20 +804,35 @@ export interface DealCardCopyFields {
 }
 
 /**
- * 카드 전체 문구 정규화: 장점 3줄 교정 + (옵션) 빈 한 줄 제목을 근거 기반 파생 제목으로 채움.
- * - fillHeadline 은 카드에 내용(지역/용도/가격/장점)이 있을 때만 동작한다 (새 빈 카드는 그대로).
+ * 카드 전체 문구 정규화: 장점 3줄 교정(IM 섹션 라벨·저수익·'배당' 세정 포함) + 빈 제목 또는 단순 지역+용도 복붙 제목을 근거 기반 파생 제목으로 채움.
  */
 export function normalizeDealCardCopy<T extends DealCardCopyFields>(
   card: T,
   options: { fillHeadline?: boolean } = {},
 ): T {
-  const points = repairDealCardPoints(card.points);
-  let headline = repairDealCardLine(card.headline ?? '');
+  const rawSrcPoints = Array.isArray(card.points) ? card.points : [];
+  const hasDisqualifiedStub = rawSrcPoints.some(
+    (p) => typeof p === 'string' && p.trim().length > 0 && !sanitizeLegacyPointLine(p),
+  );
+  const cleanedRawPoints = rawSrcPoints.map((p) => sanitizeLegacyPointLine(p));
+  const points = repairDealCardPoints(cleanedRawPoints, {
+    fillEmpty: hasDisqualifiedStub,
+  });
+  let headline = repairDealCardLine(card.headline ?? '', { max: DEAL_CARD_HEADLINE_MAX });
   const hasContent = Boolean(
     card.region?.trim() || card.use?.trim() || card.priceBand?.trim() || points.some((p) => p),
   );
-  if (!headline && options.fillHeadline && hasContent) {
-    headline = deriveDealCardHeadline({ posture: card.posture, points });
+  if (
+    options.fillHeadline &&
+    hasContent &&
+    (!headline || isBareRegionUseHeadline(headline, { region: card.region, use: card.use }))
+  ) {
+    headline = deriveDealCardHeadline({
+      posture: card.posture,
+      points,
+      region: card.region,
+      use: card.use,
+    });
   }
   const samePoints = Array.isArray(card.points) && points.every((p, i) => p === (card.points[i] ?? ''));
   if (samePoints && headline === (card.headline ?? '')) return card;

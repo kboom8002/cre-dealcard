@@ -976,7 +976,7 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
       const labelLines = e.label.split('\n').length;
       const trueRenderedH = Math.max(
         labelLines * (isComfort ? 0.23 : 0.21) + 0.12,
-        valLines * ((e.fontSize / 72) * 1.30) + 0.16,
+        valLines * ((e.fontSize / 72) * 1.45) + 0.16,
       );
       const weightedH = (availPlanH * e.weight) / Math.max(0.1, totalWeight);
       const maxH = Math.max(trueRenderedH, e.plainLen > 90 ? 1.08 : 0.72);
@@ -1013,8 +1013,8 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
             border: cellBorder,
             align: 'left' as const,
             valign: 'middle' as const,
-            lineSpacingMultiple: 1.20,
-            margin: [5, 10, 5, 10] as [number, number, number, number],
+            lineSpacingMultiple: 1.45,
+            margin: [6, 11, 6, 11] as [number, number, number, number],
           },
         },
       ];

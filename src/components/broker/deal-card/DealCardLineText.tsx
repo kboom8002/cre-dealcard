@@ -31,6 +31,8 @@ export interface DealCardLineTextProps {
   testId?: string;
   /** 이미 교정된 문구면 true (중복 교정 방지 — 결과는 멱등이라 생략해도 무방) */
   preRepaired?: boolean;
+  /** 글자수 상한 (기본값: DEAL_CARD_LINE_MAX=28, 한 줄 제목은 DEAL_CARD_HEADLINE_MAX=24) */
+  max?: number;
 }
 
 export function DealCardLineText({
@@ -40,8 +42,9 @@ export function DealCardLineText({
   className = '',
   testId,
   preRepaired = false,
+  max,
 }: DealCardLineTextProps) {
-  const value = (preRepaired ? String(text ?? '').trim() : repairDealCardLine(text)) || placeholder;
+  const value = (preRepaired ? String(text ?? '').trim() : repairDealCardLine(text, max)) || placeholder;
   const Tag = as;
   return (
     <Tag

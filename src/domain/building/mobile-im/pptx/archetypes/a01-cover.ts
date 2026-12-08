@@ -337,20 +337,21 @@ function renderCommonCoverContent(
       cleanBrokerName !== cleanRepName
         ? `담당 ${cleanBrokerName}`
         : '';
-    const secondaryParts = [
+    const secondaryMetaLine = [
       repLabel,
       staffLabel,
       docDate,
       brokerPhone,
       registrationNo ? `등록번호 ${registrationNo}` : '',
-      officeAddress ? `소재지 ${officeAddress}` : '',
-    ].filter(Boolean);
+    ].filter(Boolean).join('  |  ');
+    const secondaryAddrLine = officeAddress ? `소재지 ${officeAddress}` : '';
+    const secondaryBlock = [secondaryMetaLine, secondaryAddrLine].filter(Boolean).join('\n');
 
-    if (secondaryParts.length > 0) {
-      slide.addText(secondaryParts.join('  |  '), {
-        x: M, y: 6.05, w: Math.min(8.60, CW), h: 0.45,
+    if (secondaryBlock) {
+      slide.addText(secondaryBlock, {
+        x: M, y: 6.02, w: Math.min(8.60, CW), h: 0.50,
         fontSize: 10.5, color: CD.body,
-        fontFace: KR, margin: 0, shrinkText: true, lineSpacingMultiple: 1.15,
+        fontFace: KR, margin: 0, shrinkText: true, lineSpacingMultiple: 1.22,
       });
     }
     return;
@@ -490,21 +491,22 @@ function renderCommonCoverContent(
   const proPhone = String(d.brokerPhone || d.phone || '').trim();
   const proRepLabel = proRepName ? `대표자 ${proRepName}` : '';
   const proStaffLabel = broker && broker !== proRepName ? `담당 ${broker}` : '';
-  const infoText = [
+  const proMetaLine = [
     d.documentDate || '',
     companyName,
     proRepLabel,
     proStaffLabel,
     proRegNo ? `등록번호 ${proRegNo}` : '',
-    proOfficeAddress ? `소재지 ${proOfficeAddress}` : '',
     proPhone,
   ]
     .filter(Boolean)
     .join('  |  ');
+  const proAddrLine = proOfficeAddress ? `소재지 ${proOfficeAddress}` : '';
+  const infoText = [proMetaLine, proAddrLine].filter(Boolean).join('\n');
   slide.addText(infoText, {
-    x: M, y: 6.46, w: CW, h: 0.24,
+    x: M, y: proAddrLine ? 6.36 : 6.46, w: CW, h: proAddrLine ? 0.36 : 0.24,
     fontSize: 9, color: CD.faint, // D30 m-4: 최소 캡션 9pt
-    fontFace: KR, margin: 0, shrinkText: true,
+    fontFace: KR, margin: 0, shrinkText: true, lineSpacingMultiple: 1.18,
   });
 }
 
@@ -571,7 +573,7 @@ async function renderEditionBasicCover(
     ? d.coverSummaryItems
     : [];
 
-  const secondaryParts = [
+  const secondaryMetaParts = [
     cleanRepName && !DUMMY_BROKER_VALUES.has(cleanRepName) ? `대표자 ${cleanRepName}` : '',
     companyName && cleanBrokerName && !DUMMY_BROKER_VALUES.has(cleanBrokerName) && cleanBrokerName !== cleanRepName
       ? `담당 ${cleanBrokerName}`
@@ -579,8 +581,11 @@ async function renderEditionBasicCover(
     docDate,
     brokerPhone,
     registrationNo ? `등록번호 ${registrationNo}` : '',
-    officeAddress ? `소재지 ${officeAddress}` : '',
   ].filter(Boolean);
+  const secondaryAddrLine = officeAddress ? `소재지 ${officeAddress}` : '';
+  const formatSecondaryBlock = (sep: string): string =>
+    [secondaryMetaParts.join(sep), secondaryAddrLine].filter(Boolean).join('\n');
+  const hasSecondaryBlock = secondaryMetaParts.length > 0 || Boolean(secondaryAddrLine);
 
   let coverImg: Awaited<ReturnType<typeof optimizeImageForPptx>> | null = null;
   if (d.coverImageUrl) {
@@ -679,10 +684,10 @@ async function renderEditionBasicCover(
       x: mx, y: 5.70, w: leftW, h: 0.32,
       fontFace: KR, fontSize: 13.5, bold: true, color: C.ink, margin: 0,
     });
-    if (secondaryParts.length > 0) {
-      slide.addText(secondaryParts.join('  ·  '), {
-        x: mx, y: 6.06, w: leftW, h: 0.44,
-        fontFace: KR, fontSize: 9.2, color: C.mute, margin: 0, shrinkText: true, lineSpacingMultiple: 1.18,
+    if (hasSecondaryBlock) {
+      slide.addText(formatSecondaryBlock('  ·  '), {
+        x: mx, y: 6.04, w: leftW, h: 0.48,
+        fontFace: KR, fontSize: 9.2, color: C.mute, margin: 0, shrinkText: true, lineSpacingMultiple: 1.24,
       });
     }
 
@@ -779,10 +784,10 @@ async function renderEditionBasicCover(
       x: leftX, y: 5.22, w: leftW, h: 0.40,
       fontFace: TITLE_KR, fontSize: 16.5, bold: true, color: C.ink, margin: 0,
     });
-    if (secondaryParts.length > 0) {
-      slide.addText(secondaryParts.join('  |  '), {
-        x: leftX, y: 5.68, w: leftW, h: 0.58,
-        fontFace: KR, fontSize: 11.0, bold: true, color: C.body, margin: 0, shrinkText: true, lineSpacingMultiple: 1.22,
+    if (hasSecondaryBlock) {
+      slide.addText(formatSecondaryBlock('  |  '), {
+        x: leftX, y: 5.66, w: leftW, h: 0.62,
+        fontFace: KR, fontSize: 11.0, bold: true, color: C.body, margin: 0, shrinkText: true, lineSpacingMultiple: 1.25,
       });
     }
 
@@ -852,10 +857,10 @@ async function renderEditionBasicCover(
       x: mx, y: 5.58, w: leftW, h: 0.34,
       fontFace: TITLE_KR, fontSize: 14.5, bold: true, color: C.ink, margin: 0,
     });
-    if (secondaryParts.length > 0) {
-      slide.addText(secondaryParts.join('  ·  '), {
-        x: mx, y: 5.96, w: leftW, h: 0.44,
-        fontFace: KR, fontSize: 9.5, color: C.mute, margin: 0, shrinkText: true,
+    if (hasSecondaryBlock) {
+      slide.addText(formatSecondaryBlock('  ·  '), {
+        x: mx, y: 5.94, w: leftW, h: 0.48,
+        fontFace: KR, fontSize: 9.5, color: C.mute, margin: 0, shrinkText: true, lineSpacingMultiple: 1.24,
       });
     }
 
@@ -926,10 +931,10 @@ async function renderEditionBasicCover(
       x: mx, y: 5.56, w: leftW, h: 0.36,
       fontFace: KR, fontSize: 15, bold: true, color: 'F8FAFC', margin: 0,
     });
-    if (secondaryParts.length > 0) {
-      slide.addText(secondaryParts.join('  |  '), {
-        x: mx, y: 5.98, w: leftW, h: 0.46,
-        fontFace: KR, fontSize: 9.8, color: C.mute, margin: 0, shrinkText: true,
+    if (hasSecondaryBlock) {
+      slide.addText(formatSecondaryBlock('  |  '), {
+        x: mx, y: 5.96, w: leftW, h: 0.50,
+        fontFace: KR, fontSize: 9.8, color: C.mute, margin: 0, shrinkText: true, lineSpacingMultiple: 1.24,
       });
     }
 
@@ -1014,10 +1019,10 @@ async function renderEditionBasicCover(
       });
     }
 
-    if (secondaryParts.length > 0) {
-      slide.addText(secondaryParts.join('  |  '), {
-        x: mx, y: 5.88, w: leftW, h: 0.44,
-        fontFace: KR, fontSize: 9.5, color: C.mute, margin: 0, shrinkText: true,
+    if (hasSecondaryBlock) {
+      slide.addText(formatSecondaryBlock('  |  '), {
+        x: mx, y: 5.86, w: leftW, h: 0.50,
+        fontFace: KR, fontSize: 9.5, color: C.mute, margin: 0, shrinkText: true, lineSpacingMultiple: 1.24,
       });
     }
 

@@ -29,6 +29,7 @@ import {
 } from '@/lib/deal-card/blind-guard';
 import { getFieldStrengthTagsForPosture } from '@/lib/deal-card/field-strength-tags';
 import {
+  DEAL_CARD_HEADLINE_MAX,
   DEAL_CARD_LINE_MAX,
   assessDealCardLine,
   countDealCardChars,
@@ -61,16 +62,26 @@ import { WORKBENCH_V4 } from '@/components/workspace/tokens';
  * - 한 글자씩 타이핑: 원문 그대로 둔다 (카운터가 넘침을 경고, blur 시 교정).
  * - 붙여넣기/자동완성처럼 한 번에 2자 이상 늘어난 경우: 넘치거나 말줄임이 있으면 즉시 어절 경계 교정.
  */
-function applyTypedLine(prev: string, next: string): string {
+function applyTypedLine(prev: string, next: string, max: number = DEAL_CARD_LINE_MAX): string {
   const jumped = countDealCardChars(next) - countDealCardChars(prev) > 1;
   if (!jumped) return next;
-  const a = assessDealCardLine(next);
-  return a.isOver || a.hasEllipsis ? a.repaired : next;
+  const a = assessDealCardLine(next, max);
+  return a.isOver || a.hasEllipsis || a.isSentenceStyle ? a.repaired : next;
 }
 
-function LineCounter({ text, testId, id }: { text: string; testId: string; id?: string }) {
-  const a = assessDealCardLine(text);
-  const warn = a.isOver || a.isDangling || a.hasEllipsis;
+function LineCounter({
+  text,
+  testId,
+  id,
+  max = DEAL_CARD_LINE_MAX,
+}: {
+  text: string;
+  testId: string;
+  id?: string;
+  max?: number;
+}) {
+  const a = assessDealCardLine(text, max);
+  const warn = a.isOver || a.isDangling || a.hasEllipsis || a.isSentenceStyle;
   return (
     <span
       id={id}
@@ -79,7 +90,7 @@ function LineCounter({ text, testId, id }: { text: string; testId: string; id?: 
       aria-live="polite"
       className={`text-sm font-extrabold tabular-nums shrink-0 ${warn ? 'text-red-700' : 'text-slate-500'}`}
     >
-      {a.count}/{DEAL_CARD_LINE_MAX}
+      {a.count}/{max}
     </span>
   );
 }
@@ -88,14 +99,16 @@ function LineRepairHint({
   text,
   testId,
   onApply,
+  max = DEAL_CARD_LINE_MAX,
 }: {
   text: string;
   testId: string;
   onApply?: (repaired: string) => void;
+  max?: number;
 }) {
-  const a = assessDealCardLine(text);
+  const a = assessDealCardLine(text, max);
   if (!text.trim() || a.ok) return null;
-  const reason = a.isOver ? `${DEAL_CARD_LINE_MAX}자를 넘었어요` : a.hasEllipsis ? '말줄임표는 쓰지 않아요' : '문장이 끝나지 않았어요';
+  const reason = a.isOver ? `${max}자를 넘었어요` : a.hasEllipsis ? '말줄임표는 쓰지 않아요' : '문장이 끝나지 않았어요';
   return (
     <div
       data-testid={testId}
@@ -364,25 +377,25 @@ export function Card4ConfirmCard({
   const handleHeadlineChange = (headline: string) => {
     onChange({
       ...card4,
-      headline: applyTypedLine(card4.headline ?? '', headline),
+      headline: applyTypedLine(card4.headline ?? '', headline, DEAL_CARD_HEADLINE_MAX),
     });
   };
 
   const handleHeadlineBlur = (e: React.FocusEvent<HTMLInputElement>) => {
     const raw = card4.headline ?? '';
-    if (!raw.trim() || assessDealCardLine(raw).ok) return;
+    if (!raw.trim() || assessDealCardLine(raw, DEAL_CARD_HEADLINE_MAX).ok) return;
     if (shouldDeferBlurRepair(e)) {
       const timer = setTimeout(() => {
         if (!isMountedRef.current) return;
         const latest = card4Ref.current;
         const latestRaw = latest.headline ?? '';
-        if (!latestRaw.trim() || assessDealCardLine(latestRaw).ok) return;
-        onChangeRef.current({ ...latest, headline: repairDealCardLine(latestRaw) });
+        if (!latestRaw.trim() || assessDealCardLine(latestRaw, DEAL_CARD_HEADLINE_MAX).ok) return;
+        onChangeRef.current({ ...latest, headline: repairDealCardLine(latestRaw, DEAL_CARD_HEADLINE_MAX) });
       }, 120);
       blurTimersRef.current.push(timer);
       return;
     }
-    onChange({ ...card4, headline: repairDealCardLine(raw) });
+    onChange({ ...card4, headline: repairDealCardLine(raw, DEAL_CARD_HEADLINE_MAX) });
   };
 
   const handleApplySuggestedHeadline = () => {
@@ -431,7 +444,7 @@ export function Card4ConfirmCard({
       });
       const data = await res.json().catch(() => null);
       if (res.ok && data?.ok && typeof data.result?.headline === 'string') {
-        const nextHeadline = repairDealCardLine(data.result.headline);
+        const nextHeadline = repairDealCardLine(data.result.headline, DEAL_CARD_HEADLINE_MAX);
         recentHeadlinesRef.current = [...recentHeadlinesRef.current.slice(-7), nextHeadline];
         applyHeadline(nextHeadline);
         if (isMountedRef.current) {
@@ -1033,7 +1046,7 @@ export function Card4ConfirmCard({
 
         {/* Group B: 한 줄 제목 — 4칸 제원 기반으로 핵심 카피를 요약하거나 AI로 작성 */}
         <FieldGroupWell
-          label={`${TERMS.headlineLabel} (${DEAL_CARD_LINE_MAX}자 이내)`}
+          label={`${TERMS.headlineLabel} (${DEAL_CARD_HEADLINE_MAX}자 이내)`}
           htmlFor="card4-headline-input"
           headerAction={
             <GenerativeActionButton
@@ -1055,18 +1068,19 @@ export function Card4ConfirmCard({
               data-single-line-title="true"
               data-v4-input="true"
               aria-describedby="card4-headline-counter"
-              aria-invalid={!assessDealCardLine(currentHeadline).ok && currentHeadline.trim().length > 0}
+              aria-invalid={!assessDealCardLine(currentHeadline, DEAL_CARD_HEADLINE_MAX).ok && currentHeadline.trim().length > 0}
               value={currentHeadline}
               onChange={(e) => handleHeadlineChange(e.target.value)}
               onBlur={handleHeadlineBlur}
               className={`w-full ${WORKBENCH_V4.inputWell}`}
-              placeholder={`핵심 장점을 ${DEAL_CARD_LINE_MAX}자 이내로 적어 주세요`}
+              placeholder={`핵심 장점을 ${DEAL_CARD_HEADLINE_MAX}자 이내로 적어 주세요`}
             />
-            <LineCounter text={currentHeadline} testId="card4-headline-counter" id="card4-headline-counter" />
+            <LineCounter text={currentHeadline} testId="card4-headline-counter" id="card4-headline-counter" max={DEAL_CARD_HEADLINE_MAX} />
           </div>
           <LineRepairHint
             text={currentHeadline}
             testId="card4-headline-repair-hint"
+            max={DEAL_CARD_HEADLINE_MAX}
             onApply={(repaired) => onChange({ ...card4, headline: repaired })}
           />
           {suggestedHeadline && (

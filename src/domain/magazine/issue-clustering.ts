@@ -426,9 +426,9 @@ const TRAILING_PUNCT_RE = /[\s,，·:：…\-–—|;]+$/;
 
 /* ── 한국어 어절 판별기 (제목·해설 공용) ─────────────────────────────── */
 
-/** 단독으로 끝나면 문장이 매달리는 접속·후치·부정·의존명사·1음절 관형사 어절 */
+/** 단독으로 끝나면 문장이 매달리는 접속·후치·부정·의존명사·1음절 관형사·시점부사 어절 */
 const DANGLING_STANDALONE_RE =
-  /^(?:및|또|또한|그리고|그러나|하지만|등|등의|통해|위해|대해|따라|관련|중심|가운데|vs|VS|대비|위한|따른|대한|인한|통한|관한|향한|안|못|수|순|건|걸|바|셈|듯|채|뿐|체|측|시|간|별|한|두|새|헌)$/;
+  /^(?:및|또|또한|그리고|그러나|하지만|등|등의|통해|위해|대해|따라|관련|중심|가운데|vs|VS|대비|위한|따른|대한|인한|통한|관한|향한|안|못|수|순|건|걸|바|셈|듯|채|뿐|체|측|시|간|별|한|두|새|헌|선|후|전|중|현재|최근|향후|올해|내년|당시|함께)$/;
 /** 관형형·연결형·보조용언 선행형(축약형 '~해선/~돼선/~보단/~치곤/~할순' 포함)으로 끝나 뒤 어절이 필요한 어미 */
 const DANGLING_MODIFIER_SUFFIX_RE =
   /(?:따른|위한|대한|인한|통한|관한|향한|앞둔|맞은|하는|되는|있는|없는|이는|라는|이라는|하던|되던|에서의|으로의|와의|과의|하고|하며|하면서|되며|되고|되면서|이며|이고|이자|돼|면서|지만|는데|해선|돼선|해서는|돼서는|와선|가선|봐선|서선|에선|로선|으로선|만으론|만으로는|에겐|한테선|보단|치곤|라곤|하긴|되긴|있긴|없긴|할순|될순|볼순|갈순|하면|되면|오면|가면|보면|크면|높으면|낮으면|해야|돼야|해봐야|하다간|했다간|않아|않고|않은|않는|못해|못한|못할|말고|말아야|없이|아닌|같은)$/;
@@ -532,6 +532,14 @@ function tidyTitleTail(text: string, minChars = 8): string {
     if (endsWithSubjectParticle(core)) {
       words[words.length - 1] = Array.from(core).slice(0, -1).join('');
       break;
+    }
+    // 미완결 시간·서수 꼬리(예: "내방역 재개발 1년", "고금리 선")가 잘려 남은 경우 제거
+    if (/^\d+\s*(?:년|개월|주|일)$/.test(core) && words.length >= 3) {
+      const next = words.slice(0, -1);
+      if (charLength(next.join(' ')) >= minChars) {
+        words = next;
+        continue;
+      }
     }
     if (!isDanglingKoreanWord(last)) break;
     const next = words.slice(0, -1);
@@ -957,124 +965,107 @@ export function splitKoreanSentences(text: string): string[] {
 /* ── 해설(Deck) 완결 서술어 엔진 ─────────────────────────────────────── */
 
 const COMPLETE_ENDING_RE = /(?:다|요|세요|십시오|죠)$/;
-const CONNECTIVE_WORD_RE = /(?:면서|으며|며|고|지만|는데|어서|아서|해서|돼서|여서|므로|으므로|니까|으니)$/;
+const CONNECTIVE_WORD_RE =
+  /(?:면서|으며|며|고|지만|는데|어서|아서|해서|돼서|여서|므로|으므로|니까|으니)$/;
 
 const TELEGRAPHIC_HADA_ROOT_RE =
-  /(?:필요|중요|유리|불리|가능|불가|뚜렷|분명|긴밀|민감|취약|유효|부족|충분|유사|상이|동일|저렴|과도|불안|견고|꾸준|활발|저조|부진|양호|우수|탁월|심각|시급|절실|불가피|바람직|적절|적합|유망|위험|안전|편리|불편|복잡|단순|명확|불투명|급증|급감|상승|하락|증가|감소|발생|지속|유지|선호|주목|집중|기록|전망|예상|분석|지적|강조|권고|당부|요구|시사|의미|좌우|결정|견인)$/;
+  /(?:^|\s)(?:필요|중요|유리|불리|가능|불가|뚜렷|분명|긴밀|민감|취약|유효|부족|충분|유사|상이|동일|저렴|과도|불안|견고|꾸준|활발|저조|부진|양호|우수|탁월|심각|시급|절실|불가피|바람직|적절|적합|유망|위험|안전|편리|불편|복잡|단순|명확|불투명|급증|급감|상승|하락|증가|감소|발생|지속|유지|선호|주목|집중|기록|전망|예상|분석|지적|강조|권고|당부|요구|시사|의미|좌우|결정|견인)$/;
 
-/** 개조식 명사형 종결('~있음', '~안 됨', '~해야 함' 등)을 완결된 한국어 평서문('~습니다/~다')으로 변환한다 */
-function normalizeTelegraphicEnding(clause: string, maxBodyChars?: number): string | null {
-  const choose = (polite: string, plain: string): string => {
-    if (maxBodyChars !== undefined && charLength(polite) > maxBodyChars && charLength(plain) <= maxBodyChars) {
-      return plain;
-    }
-    return polite;
-  };
-
-  if (/있음$/.test(clause)) {
-    return choose(clause.replace(/있음$/, '있습니다'), clause.replace(/있음$/, '있다'));
-  }
-  if (/없음$/.test(clause)) {
-    return choose(clause.replace(/없음$/, '없습니다'), clause.replace(/없음$/, '없다'));
-  }
-  if (/않음$/.test(clause)) {
-    return choose(clause.replace(/않음$/, '않습니다'), clause.replace(/않음$/, '않다'));
-  }
-  if (/못함$/.test(clause)) {
-    return choose(clause.replace(/못함$/, '못합니다'), clause.replace(/못함$/, '못한다'));
-  }
-  if (/됨$/.test(clause)) {
-    return choose(clause.replace(/됨$/, '됩니다'), clause.replace(/됨$/, '된다'));
-  }
-  if (/많음$/.test(clause)) {
-    return choose(clause.replace(/많음$/, '많습니다'), clause.replace(/많음$/, '많다'));
-  }
-  if (/적음$/.test(clause)) {
-    return choose(clause.replace(/적음$/, '적습니다'), clause.replace(/적음$/, '적다'));
-  }
-  if (/높음$/.test(clause)) {
-    return choose(clause.replace(/높음$/, '높습니다'), clause.replace(/높음$/, '높다'));
-  }
-  if (/낮음$/.test(clause)) {
-    return choose(clause.replace(/낮음$/, '낮습니다'), clause.replace(/낮음$/, '낮다'));
-  }
-  if (/같음$/.test(clause)) {
-    return choose(clause.replace(/같음$/, '같습니다'), clause.replace(/같음$/, '같다'));
-  }
+/** 개조식 명사형 종결('~있음', '~안 됨', '~해야 함' 등)을 완결된 한국어 존댓말 평서문('~습니다')으로 변환한다 (반말 '~다' 강등 금지) */
+function normalizeTelegraphicEnding(clause: string): string | null {
+  if (/있음$/.test(clause)) return clause.replace(/있음$/, '있습니다');
+  if (/없음$/.test(clause)) return clause.replace(/없음$/, '없습니다');
+  if (/않음$/.test(clause)) return clause.replace(/않음$/, '않습니다');
+  if (/못함$/.test(clause)) return clause.replace(/못함$/, '못합니다');
+  if (/됨$/.test(clause)) return clause.replace(/됨$/, '됩니다');
+  if (/많음$/.test(clause)) return clause.replace(/많음$/, '많습니다');
+  if (/적음$/.test(clause)) return clause.replace(/적음$/, '적습니다');
+  if (/높음$/.test(clause)) return clause.replace(/높음$/, '높습니다');
+  if (/낮음$/.test(clause)) return clause.replace(/낮음$/, '낮습니다');
+  if (/같음$/.test(clause)) return clause.replace(/같음$/, '같습니다');
   if (/(?:[가-힣]\s+|가능성이|영향이|변동성이|위험이|부담이|비중이|격차가|차이가)큼$/.test(clause)) {
-    return choose(clause.replace(/큼$/, '큽니다'), clause.replace(/큼$/, '크다'));
+    return clause.replace(/큼$/, '큽니다');
   }
   if (/(?:야|아야|어야|해야|돼야|봐서야)\s*함$/.test(clause)) {
-    return choose(clause.replace(/함$/, '합니다'), clause.replace(/함$/, '한다'));
+    return clause.replace(/함$/, '합니다');
   }
   const hadaMatch = clause.match(/^(.*)함$/);
   if (hadaMatch && TELEGRAPHIC_HADA_ROOT_RE.test(hadaMatch[1])) {
-    return choose(`${hadaMatch[1]}합니다`, `${hadaMatch[1]}한다`);
+    return `${hadaMatch[1]}합니다`;
   }
   const imMatch = clause.match(/^(.*(?:중|뿐|셈|터|바|것|수준|시점|상황|전망|예정|계획|추세|흐름|요인|원인|결과|특징|핵심|필수|유리|불리|가능|불가))임$/);
   if (imMatch) {
-    return choose(`${imMatch[1]}입니다`, `${imMatch[1]}이다`);
+    return `${imMatch[1]}입니다`;
   }
   if (/(?:보임|돋보임|선보임)$/.test(clause)) {
-    return choose(clause.replace(/임$/, '입니다'), clause.replace(/임$/, '인다'));
+    return clause.replace(/임$/, '입니다');
   }
   // "-짐" 명사형 어미("부담이 커짐", "금리가 낮아짐", "격차가 벌어짐" 등)가 "커짐입니다"로 오결합되는 비문 원천 차단
   if (/(?:커짐|작아짐|높아짐|낮아짐|좁혀짐|벌어짐|이어짐|나아짐|떨어짐|밝혀짐|알려짐|길어짐|짧아짐|무거워짐|가벼워짐|어려워짐|수월해짐|유리해짐|불리해짐|뚜렷해짐|심해짐|붉어짐)$/.test(clause)) {
-    return choose(clause.replace(/짐$/, '졌습니다'), clause.replace(/짐$/, '졌다'));
+    return clause.replace(/짐$/, '졌습니다');
   }
   if (/(?:늘어남|나타남|드러남|생겨남|피어남)$/.test(clause)) {
-    return choose(clause.replace(/남$/, '났습니다'), clause.replace(/남$/, '났다'));
+    return clause.replace(/남$/, '났습니다');
   }
   if (/줄어듦$/.test(clause)) {
-    return choose(clause.replace(/듦$/, '들었습니다'), clause.replace(/듦$/, '들었다'));
+    return clause.replace(/듦$/, '들었습니다');
   }
   if (/(?:확인\s*후\s*중개|조건\s*확인\s*필요|사전\s*점검\s*필요)$/.test(clause)) {
-    return choose(
-      clause.replace(/확인\s*후\s*중개$/, '사전 조건 확인이 필요합니다').replace(/필요$/, '필요합니다'),
-      clause.replace(/확인\s*후\s*중개$/, '사전 확인이 필요하다').replace(/필요$/, '필요하다'),
-    );
+    return clause
+      .replace(/확인\s*후\s*중개$/, '사전 조건 확인이 필요합니다')
+      .replace(/필요$/, '필요합니다');
   }
   return null;
 }
 
-/** 연결어미·미완결 보조용언('…하며/…되면서/…해선 안/…할 수')을 완결 종결형('…합니다/…됩니다/…있습니다')으로 바꾼다 */
-function convertConnectiveToFinal(clause: string, maxBodyChars?: number): string | null {
-  const tele = normalizeTelegraphicEnding(clause, maxBodyChars);
+/** 연결어미·미완결 보조용언·관형절('…하며/…됐으며/…찬성했으며/…결정하는')을 완결 존댓말 종결형('…합니다/…됐습니다')으로 바꾼다 */
+function convertConnectiveToFinal(clause: string): string | null {
+  const tele = normalizeTelegraphicEnding(clause);
   if (tele && charLength(tele) >= 6) return tele;
 
-  const rules: Array<[RegExp, string, string]> = [
-    [/^(.*[가-힣])(?:해선|해서는|하면)\s*안(?:\s*되[가-힣]*)?$/, '$1하면 안 됩니다', '$1해선 안 된다'],
-    [/^(.*[가-힣])(?:돼선|돼서는|되면)\s*안(?:\s*되[가-힣]*)?$/, '$1되면 안 됩니다', '$1돼선 안 된다'],
-    [/^(.*[가-힣])(?:해선|해서는)$/, '$1하면 안 됩니다', '$1해선 안 된다'],
-    [/^(.*[가-힣])(?:돼선|돼서는)$/, '$1되면 안 됩니다', '$1돼선 안 된다'],
-    [/^(.*[가-힣])\s*할\s*수$/, '$1 가능합니다', '$1 가능하다'],
-    [/^(.*[가-힣])해야$/, '$1해야 합니다', '$1해야 한다'],
-    [/^(.*[가-힣])돼야$/, '$1돼야 합니다', '$1돼야 한다'],
-    [/^(.*)있(?:으며|으면서|고|지만|는데|어서|어|으므로|으니까|으니)$/, '$1있습니다', '$1있다'],
-    [/^(.*)없(?:으며|으면서|고|지만|는데|어서|어|으므로|으니까|으니)$/, '$1없습니다', '$1없다'],
-    [/^(.*)(?:하|해)(?:면서|며|고|지만|는데|서|여서|여|므로|니까|니)$/, '$1합니다', '$1한다'],
-    [/^(.*)(?:되|돼)(?:면서|며|고|지만|는데|서|어서|어|므로|니까|니)$/, '$1됩니다', '$1된다'],
-    [/^(.*[가-힣])지(?:면서|며|고|지만|는데)$/, '$1집니다', '$1진다'],
-    [/^(.*[가-힣])이(?:며|고|지만|는데)$/, '$1입니다', '$1이다'],
+  const rules: Array<[RegExp, string]> = [
+    [/^(.*[가-힣])(?:해선|해서는|하면)\s*안(?:\s*되[가-힣]*)?$/, '$1하면 안 됩니다'],
+    [/^(.*[가-힣])(?:돼선|돼서는|되면)\s*안(?:\s*되[가-힣]*)?$/, '$1되면 안 됩니다'],
+    [/^(.*[가-힣])(?:해선|해서는)$/, '$1하면 안 됩니다'],
+    [/^(.*[가-힣])(?:돼선|돼서는)$/, '$1되면 안 됩니다'],
+    [/^(.*[가-힣])\s*할\s*수$/, '$1 가능합니다'],
+    [/^(.*[가-힣])해야$/, '$1해야 합니다'],
+    [/^(.*[가-힣])돼야$/, '$1돼야 합니다'],
+    // 과거형 연결어미 ('찬성했으며', '상향됐으며', '나타났고', '늘어났지만' 등)
+    [/^(.*[가-힣](?:했|됐|았|었|졌|났|웠|쳤|켰|렸|겼|봤|왔|갔))(?:으며|으면서|며|고|지만|는데|으므로|으니까|으니)$/, '$1습니다'],
+    [/^(.*)있(?:으며|으면서|고|지만|는데|어서|어|으므로|으니까|으니)$/, '$1있습니다'],
+    [/^(.*)없(?:으며|으면서|고|지만|는데|어서|어|으므로|으니까|으니)$/, '$1없습니다'],
+    [/^(.*)(?:하|해)(?:면서|며|고|지만|는데|서|여서|여|므로|니까|니)$/, '$1합니다'],
+    [/^(.*)(?:되|돼)(?:면서|며|고|지만|는데|서|어서|어|므로|니까|니)$/, '$1됩니다'],
+    [/^(.*[가-힣])지(?:면서|며|고|지만|는데)$/, '$1집니다'],
+    [/^(.*[가-힣])이(?:며|고|지만|는데)$/, '$1입니다'],
+    // 미완결 현재 관형형 용언('결정하는', '확대되는', '늘어나는') → 완결 서술어
+    [/^(.*[가-힣]{2,})하는$/, '$1합니다'],
+    [/^(.*[가-힣]{2,})되는$/, '$1됩니다'],
+    [/^(.*[가-힣])있는$/, '$1있습니다'],
+    [/^(.*[가-힣])없는$/, '$1없습니다'],
   ];
-  for (const [re, politeRep, plainRep] of rules) {
+  for (const [re, politeRep] of rules) {
     if (re.test(clause)) {
       const politeOut = clause.replace(re, politeRep).replace(/\s+/g, ' ').trim();
-      const plainOut = clause.replace(re, plainRep).replace(/\s+/g, ' ').trim();
-      const chosen =
-        maxBodyChars !== undefined && charLength(politeOut) > maxBodyChars && charLength(plainOut) <= maxBodyChars
-          ? plainOut
-          : politeOut;
-      return charLength(chosen) >= 6 ? chosen : null;
+      return charLength(politeOut) >= 6 ? politeOut : null;
     }
   }
   return null;
 }
 
-const HADA_VERBAL_NOUN_RE =
-  /(?:증가|감소|상승|하락|급증|급감|반등|주목|검토|필요|중요|유리|불리|가능|확인|선호|집중|유지|지속|기대|전망|예상|우세|부상|등장|성장|주도|견인|점검|제안|추천)$/;
-const DOEDA_VERBAL_NOUN_RE =
-  /(?:확대|축소|강화|완화|개선|악화|회복|유입|확산|둔화|재편|부각|본격화|가속화|활성화|정상화|양극화|차별화|다변화|구체화|시행|도입|적용|마련|추진|형성|조정|인하|인상|동결)$/;
+const HADA_VERBAL_NOUN_WORD_RE =
+  /^(?:증가|감소|상승|하락|급증|급감|반등|주목|검토|필요|중요|유리|불리|가능|확인|선호|집중|유지|지속|기대|전망|예상|우세|부상|등장|성장|주도|견인|점검|제안|추천)$/;
+const DOEDA_VERBAL_NOUN_WORD_RE =
+  /^(?:확대|축소|강화|완화|개선|악화|회복|유입|확산|둔화|재편|부각|본격화|가속화|활성화|정상화|양극화|차별화|다변화|구체화|시행|도입|적용|마련|추진|형성|조정|인하|인상|동결)$/;
+const COPULA_NOMINAL_HEAD_WORD_RE =
+  /^(?:추세|흐름|분위기|국면|상황|전망|예정|계획|단계|시점|수준|규모|양상|구조|특징|핵심|관건|변수|필수|과제|대안|우위|강세|약세|보합|중심)$/;
+
+/** 목적어·부사어·보조사 어절이 잘린 자리에 '입니다/합니다'를 붙이면 비문이 되므로 원천 차단한다 */
+const NON_PREDICATE_CASE_TAIL_RE =
+  /(?:을|를|에|에서|으로|에게|부터|까지|보다|처럼|만큼|조차|마저|도|만|에는|에서는|으로는)$/;
+const NON_PREDICATE_ADVERB_WORD_RE =
+  /^(?:함께|최근|현재|향후|보수적|적극적|선제적|직접|미리|다시|계속|매우|더욱|특히|이미|아직|모두|가장)$/;
 
 /** 어절 끝 조사를 받침 규칙에 맞춰 안전하게 제거 (예: 수요가→수요, 공실이→공실, 금리를→금리) */
 function stripTrailingParticle(base: string): string {
@@ -1116,9 +1107,17 @@ function stripTrailingParticle(base: string): string {
   return base;
 }
 
-/** 명사구·연결형·개조식으로 끝난 절을 완결된 한국어 평서문(…다.)으로 마감한다 */
-function finalizeKoreanSentence(clause: string, minChars = 8, maxLen?: number): string {
-  const maxBodyChars = maxLen !== undefined ? Math.max(4, maxLen - 1) : undefined;
+/**
+ * 명사구·연결형·개조식으로 끝난 절을 완결된 한국어 존댓말 평서문(…습니다./…입니다.)으로 마감한다.
+ * - allowNominalCopula=false 이면 임의 명사 뒤에 '입니다.'를 억지로 붙이지 않고,
+ *   진짜 서술어·연결어미·개조식 명사형으로 끝난 절만 허용해 절단 비문('취득세 비용입니다', '채무변제안합니다')을 원천 차단한다.
+ */
+export function finalizeKoreanSentence(
+  clause: string,
+  minChars = 8,
+  opts: { allowNominalCopula?: boolean } = {},
+): string {
+  const allowNominalCopula = opts.allowNominalCopula ?? true;
   let base = clause
     .replace(/[,·:：….\-–—]+$/, '')
     .replace(/\s+/g, ' ')
@@ -1127,10 +1126,10 @@ function finalizeKoreanSentence(clause: string, minChars = 8, maxLen?: number): 
   base = balanceQuotes(base);
   if (COMPLETE_ENDING_RE.test(base)) return `${base}.`;
 
-  const converted = convertConnectiveToFinal(base, maxBodyChars);
+  const converted = convertConnectiveToFinal(base);
   if (converted) return `${converted}.`;
 
-  // 관형형·접속·보조용언 선행 어절이 매달려 있으면 최대 5개까지 걷어낸다 (조사는 아래에서 어절 내부만 제거)
+  // 관형형·접속·보조용언 선행 어절이 매달려 있으면 최대 5개까지 걷어낸다
   for (let i = 0; i < 5; i++) {
     const words = base.split(' ');
     if (words.length < 2) break;
@@ -1139,39 +1138,51 @@ function finalizeKoreanSentence(clause: string, minChars = 8, maxLen?: number): 
       DANGLING_STANDALONE_RE.test(last) ||
       DANGLING_MODIFIER_SUFFIX_RE.test(last) ||
       (DANGLING_ADNOMINAL_RE.test(last) && !/의$/.test(last) && !ADNOMINAL_NOUN_EXCEPTION_RE.test(last)) ||
-      (CONNECTIVE_WORD_RE.test(last) && !convertConnectiveToFinal(last, maxBodyChars));
+      (CONNECTIVE_WORD_RE.test(last) && !convertConnectiveToFinal(last));
     if (!isModifierOrConj) break;
     const stripped = words.slice(0, -1).join(' ').replace(TRAILING_PUNCT_RE, '');
     if (charLength(stripped) < minChars) break;
     base = stripped;
     if (COMPLETE_ENDING_RE.test(base)) return `${base}.`;
-    const conv = convertConnectiveToFinal(base, maxBodyChars);
+    const conv = convertConnectiveToFinal(base);
     if (conv) return `${conv}.`;
+  }
+
+  const lastRawWord = stripWordPunct(base.split(' ').pop() ?? '');
+  // 목적격·부사격·보조사 어절('비용을', '매각을', '변제안에', '상업지역으로', '하락세도', '보수적으로')이나 부사('함께')를 잘라 '입니다/합니다'를 붙이는 비문 금지
+  if (
+    NON_PREDICATE_CASE_TAIL_RE.test(lastRawWord) ||
+    NON_PREDICATE_ADVERB_WORD_RE.test(lastRawWord) ||
+    endsWithSubjectParticle(lastRawWord)
+  ) {
+    return '';
   }
 
   base = stripTrailingParticle(base).replace(TRAILING_PUNCT_RE, '');
   if (COMPLETE_ENDING_RE.test(base)) return `${base}.`;
-  const postTele = convertConnectiveToFinal(base, maxBodyChars);
+  const postTele = convertConnectiveToFinal(base);
   if (postTele) return `${postTele}.`;
-  const pickSuffix = (polite: string, plain: string) => {
-    const p = `${base}${polite}.`;
-    if (maxLen !== undefined && charLength(p) > maxLen && charLength(`${base}${plain}.`) <= maxLen) {
-      return `${base}${plain}.`;
-    }
-    return p;
-  };
-  if (/중$/.test(base)) return pickSuffix('입니다', '이다');
-  if (HADA_VERBAL_NOUN_RE.test(base)) return pickSuffix('합니다', '한다');
-  if (DOEDA_VERBAL_NOUN_RE.test(base)) return pickSuffix('됩니다', '된다');
-  return pickSuffix('입니다', '이다');
+
+  const lastWord = stripWordPunct(base.split(' ').pop() ?? '');
+  if (!lastWord || NON_PREDICATE_ADVERB_WORD_RE.test(lastWord)) return '';
+  if (lastWord === '중') return `${base}입니다.`;
+  if (HADA_VERBAL_NOUN_WORD_RE.test(lastWord)) return `${base}합니다.`;
+  if (DOEDA_VERBAL_NOUN_WORD_RE.test(lastWord)) return `${base}됩니다.`;
+  if (COPULA_NOMINAL_HEAD_WORD_RE.test(lastWord)) return `${base}입니다.`;
+  if (!allowNominalCopula) return '';
+  return `${base}입니다.`;
 }
 
 /**
- * 한 문장을 글자 수 예산(기본 48자) 이내의 완결된 평서문으로 압축한다.
- * 1) 그대로 맞으면 서술어만 보정 → 2) 쉼표 절 단위 → 3) 연결어미 어절 경계에서 종결형 변환
- * → 4) 어절 경계 누적 후 서술어 보강. 말줄임표(…)는 절대 붙이지 않는다.
+ * 한 문장을 글자 수 예산 이내의 완결된 존댓말 평서문으로 압축한다.
+ * - 어절 중간에서 목적어·부사어를 잘라 '입니다./이다.'를 억지로 접합하는 비문 생성을 전면 금지한다.
+ * - strictClauseOnly=true(2번째 보조 문장 결합용)일 때는 임의 명사 접합 폴백을 허용하지 않고, 예산 초과 시 빈 문자열을 반환한다.
  */
-function condenseSentence(sentence: string, maxLen = AXIOS_BRIEF_MAX_CHARS): string {
+function condenseSentence(
+  sentence: string,
+  maxLen = AXIOS_BRIEF_MAX_CHARS,
+  opts: { strictClauseOnly?: boolean } = {},
+): string {
   const cleaned = sentence
     .replace(/…|\.{2,}/g, ' ')
     .replace(/\s+/g, ' ')
@@ -1181,32 +1192,41 @@ function condenseSentence(sentence: string, maxLen = AXIOS_BRIEF_MAX_CHARS): str
   const body = cleaned.replace(/[.!?。]+$/, '').trim();
   if (!body) return '';
 
-  const direct = finalizeKoreanSentence(body, 8, maxLen);
-  if (charLength(direct) <= maxLen) return direct;
+  // 마침표 없이 두 문장이 이어 붙은 스크래핑 조각(예: "...통과 신한금융은 보고서에서...") 탐지 시 첫 절만 분리
+  const direct = finalizeKoreanSentence(body, 8, { allowNominalCopula: !opts.strictClauseOnly });
+  if (direct && charLength(direct) <= maxLen) return direct;
 
+  // 1순위: 연결어미·관형절 경계('~하고', '~됐으며', '~찬성했으며', '~완화되면서')에서 문법적으로 완결된 서술어로 마감
+  const words = body.split(' ');
+  for (let i = words.length - 1; i >= 2; i--) {
+    const head = words.slice(0, i).join(' ').replace(/[,·:：]+$/, '');
+    if (charLength(head) < 10) continue;
+    const conv = convertConnectiveToFinal(head);
+    if (conv && charLength(conv) + 1 <= maxLen) return `${conv}.`;
+  }
+
+  // 2순위: 쉼표 절 단위 (단, 절 자체가 서술어/서술성 명사로 완결될 때만 허용)
   const commaParts = body.split(/\s*,\s*/).filter(Boolean);
   for (let n = commaParts.length - 1; n >= 1; n--) {
     const head = commaParts.slice(0, n).join(', ');
     if (charLength(head) < 10) continue;
-    const fin = finalizeKoreanSentence(head, 8, maxLen);
-    if (charLength(fin) <= maxLen) return fin;
-  }
-
-  const words = body.split(' ');
-  for (let i = words.length - 1; i >= 2; i--) {
-    const lastWord = stripWordPunct(words[i - 1]);
-    if (!CONNECTIVE_WORD_RE.test(lastWord)) continue;
-    const head = words.slice(0, i).join(' ');
-    const conv = convertConnectiveToFinal(head, maxLen - 1);
-    if (conv && charLength(conv) + 1 <= maxLen) return `${conv}.`;
-  }
-
-  for (let i = words.length - 1; i >= 2; i--) {
-    const fin = finalizeKoreanSentence(words.slice(0, i).join(' '), 8, maxLen);
+    const fin = finalizeKoreanSentence(head, 8, { allowNominalCopula: false });
     if (fin && charLength(fin) <= maxLen) return fin;
   }
 
-  return finalizeKoreanSentence(Array.from(body).slice(0, Math.max(10, maxLen - 6)).join(''), 4, maxLen);
+  if (opts.strictClauseOnly) {
+    return '';
+  }
+
+  // 3순위: 서술성 명사/개조식 종결 경계 탐색 (목적어·부사어·주어 절단 비문은 allowNominalCopula:false로 전부 배제)
+  for (let i = words.length - 1; i >= 2; i--) {
+    const fin = finalizeKoreanSentence(words.slice(0, i).join(' '), 10, {
+      allowNominalCopula: false,
+    });
+    if (fin && charLength(fin) <= maxLen) return fin;
+  }
+
+  return '';
 }
 
 /**
@@ -1345,9 +1365,10 @@ export function formatAxiosTwoLineBrief(
     if (charLength(candidate) <= maxTotalChars) {
       joined = candidate;
     } else {
+      // 2번째 문장은 절대 어절 중간 절단+입니다 접합을 하지 않고, 연결어미 절 경계로만 자연 완결될 때에 한해 결합
       const remaining = maxTotalChars - charLength(joined) - 1;
-      if (remaining >= 22) {
-        const fittedSecond = condenseSentence(next, remaining);
+      if (remaining >= 32) {
+        const fittedSecond = condenseSentence(next, remaining, { strictClauseOnly: true });
         if (fittedSecond && charLength(`${joined} ${fittedSecond}`) <= maxTotalChars) {
           joined = `${joined} ${fittedSecond}`;
         }
@@ -1356,6 +1377,40 @@ export function formatAxiosTwoLineBrief(
     }
   }
   return joined;
+}
+
+const AUTHORED_COMPLETE_POLITE_RE = /(?:습니다|입니다|됩니다|합니다|집니다|옵니다|갑니다|납니다|줍니다|봅니다|큽니다|적습니다|많습니다|높습니다|낮습니다|좋습니다|줄입니다|지킵니다|늘립니다|올립니다|내립니다|나옵니다|들어옵니다|달합니다|보입니다|드러납니다|꼽힙니다|요|세요|십시오)[.!?]$/;
+
+/**
+ * 이미 저장된 에디션의 unitIssues[].brief를 독자 뷰어에서 렌더링할 때 사용하는 무손상 정제기.
+ * - DB에 이미 완결된 1~2문장 존댓말 해설(≤165자, 내부 라벨/파이프 없음)이 들어 있으면
+ *   96자 하드 예산으로 2번째 문장을 재절단하지 않고 원문 의미를 100% 보존한다.
+ */
+export function preserveOrFormatAxiosBrief(
+  rawSummary: unknown,
+  opts: {
+    secondarySummary?: string;
+    title?: string;
+    channel?: SpecificNewsChannelId;
+  } = {},
+): string {
+  if (typeof rawSummary === 'string') {
+    const cleaned = decodeBasicEntities(rawSummary)
+      .replace(INTERNAL_LABEL_RE, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (
+      cleaned &&
+      !cleaned.includes('|') &&
+      !/…|\.{2,}/.test(cleaned) &&
+      charLength(cleaned) <= 165 &&
+      AUTHORED_COMPLETE_POLITE_RE.test(cleaned) &&
+      splitKoreanSentences(cleaned).every((s) => AUTHORED_COMPLETE_POLITE_RE.test(s.trim()))
+    ) {
+      return humanizeBuyerCopy(cleaned);
+    }
+  }
+  return formatAxiosTwoLineBrief(rawSummary, opts);
 }
 
 export const AXIOS_SUBTITLE_MAX_CHARS = 32;
@@ -1883,7 +1938,7 @@ export function resolveUnitIssuesFromData(
         topic: typeof r.topic === 'string' ? r.topic : '',
         channel: typeof r.channel === 'string' ? r.channel : '',
       });
-      const brief = formatAxiosTwoLineBrief(r.brief ?? r.summary, { title, channel });
+      const brief = preserveOrFormatAxiosBrief(r.brief ?? r.summary, { title, channel });
       const subtitle =
         typeof r.subtitle === 'string' && r.subtitle.trim()
           ? formatAxiosIssueSubtitle(r.subtitle, title)

@@ -615,17 +615,52 @@ export function toPublicDealCard(input: ToPublicDealCardInput): PublicDealCard {
   const sanitizeSpecList = (list: Array<{ label: string; value: string }>) =>
     list.map((item) => ({ label: clean(item.label), value: clean(item.value) }));
 
+  // True-Blind 공개 딜카드 면적 대역 포맷터 (정밀 ㎡·1평 단위 노출로 인한 주소 역추적 원천 차단)
+  const formatPublicBlindAreaBand = (pyung: number | null, prefix: '연면적' | '토지'): string | null => {
+    if (pyung === null || !Number.isFinite(pyung) || pyung <= 0) return null;
+    const p = Math.round(pyung);
+    let band: number;
+    if (p < 20) band = Math.max(10, Math.floor(p / 5) * 5);
+    else if (p < 100) band = Math.floor(p / 10) * 10;
+    else if (p < 500) band = Math.floor(p / 20) * 20;
+    else if (p < 1000) band = Math.floor(p / 50) * 50;
+    else band = Math.floor(p / 100) * 100;
+    return `${prefix} 약 ${band.toLocaleString()}평대`;
+  };
+
+  const bandExistingAreaLabel = (rawLabel: string): string => {
+    const trimmed = rawLabel.trim();
+    if (!trimmed) return '';
+    if (/평대$/.test(trimmed)) return trimmed;
+    const m = trimmed.match(/(토지면적|토지|대지면적|대지|연면적|연)?\s*(?:약\s*)?([\d,]+(?:\.\d+)?)\s*평/);
+    if (m) {
+      const val = Number(m[2].replace(/,/g, ''));
+      const prefix: '연면적' | '토지' =
+        m[1] && /(?:토지|대지)/.test(m[1])
+          ? '토지'
+          : normalizedCard4Posture === 'value_add' && !m[1]
+            ? '토지'
+            : '연면적';
+      return formatPublicBlindAreaBand(val, prefix) || trimmed;
+    }
+    return trimmed;
+  };
+
   const resolvedHeroArea = (() => {
     const c4Area = clean(str(card4.area));
     if (normalizedCard4Posture === 'value_add' && (!c4Area || (/연면적/.test(c4Area) && rawLandPyung))) {
-      if (rawLandPyung) return `토지면적 ${Math.round(rawLandPyung).toLocaleString()}평`;
+      const landBanded = formatPublicBlindAreaBand(rawLandPyung, '토지');
+      if (landBanded) return landBanded;
     }
-    if (c4Area) return c4Area;
+    if (c4Area) return bandExistingAreaLabel(c4Area);
+    const gfaBanded = formatPublicBlindAreaBand(rawGfaPyung, '연면적');
+    const landBanded = formatPublicBlindAreaBand(rawLandPyung, '토지');
+    if (normalizedCard4Posture === 'value_add' && landBanded) return landBanded;
+    if (gfaBanded) return gfaBanded;
+    if (landBanded) return landBanded;
     const teaserArea = clean(str(teaserView.bandedArea));
-    if (teaserArea && teaserArea !== '면적 미정') return teaserArea;
-    if (gfaAreaDisplay) return `연면적 ${gfaAreaDisplay}`;
-    if (landAreaDisplay) return `대지면적 ${landAreaDisplay}`;
-    return teaserArea || '면적 미정';
+    if (teaserArea && teaserArea !== '면적 미정') return bandExistingAreaLabel(teaserArea);
+    return teaserArea || '면적 상세확인';
   })();
 
   const dto: PublicDealCard = {
@@ -653,10 +688,11 @@ export function toPublicDealCard(input: ToPublicDealCardInput): PublicDealCard {
     },
     dealPoints,
     pointProvenance,
+    // Tier 2 True-Blind 공개 딜카드 계약: 층수·사용승인·용적률·전면도로폭·정밀 면적/임대료는 공개 티저 DTO에서 제외(IM 전용)
     threeTierSpecs: {
-      commonSpecs: sanitizeSpecList(rawThreeTier.commonSpecs),
-      buildingSpecs: sanitizeSpecList(rawThreeTier.buildingSpecs),
-      purposeSpecs: sanitizeSpecList(rawThreeTier.purposeSpecs),
+      commonSpecs: [],
+      buildingSpecs: [],
+      purposeSpecs: [],
     },
     postureWidget,
     broker: {
