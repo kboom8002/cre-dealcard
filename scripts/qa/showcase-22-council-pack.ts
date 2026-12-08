@@ -86,9 +86,9 @@ function buildNewsletterCardHtml(entry: Showcase22CaseGrounding): string {
   const isXlarge = nl.defaultFontScale === 'xlarge';
   const baseFs = isXlarge ? 21 : 15;
   const smallFs = isXlarge ? 18 : 13;
-  const titleFs = isXlarge ? 23 : 19.5;
+  const titleFs = isXlarge ? 22 : 19.5;
   const badgeFs = isXlarge ? 14 : 12;
-  const captionFs = isXlarge ? 15 : 11.5;
+  const captionFs = isXlarge ? 15.5 : 11.5;
 
   const getSlot = (suffix: string) =>
     entry.copySlots.find((s) => s.slotId === `${entry.caseId}:${suffix}`)?.fictionalText ?? '';
@@ -119,10 +119,10 @@ function buildNewsletterCardHtml(entry: Showcase22CaseGrounding): string {
     ? '전월 대비 +12.5% · 6개월 누적 44건'
     : '전월 대비 +14.3% · 6개월 누적 80건';
   const chart1RegionLabel = isYbd ? '영등포·여의도' : '강남·서초';
-  const svgH = isXlarge ? 98 : 88;
-  const svgBaseY = isXlarge ? 72 : 66;
-  const svgLabelY = isXlarge ? 91 : 81;
-  const svgFs = isXlarge ? 13.5 : 11;
+  const svgH = isXlarge ? 106 : 88;
+  const svgBaseY = isXlarge ? 76 : 66;
+  const svgLabelY = isXlarge ? 98 : 81;
+  const svgFs = isXlarge ? 14.5 : 11;
 
   const chart1BarsSvg = txSeries
     .map((pt, idx) => {
@@ -151,9 +151,9 @@ function buildNewsletterCardHtml(entry: Showcase22CaseGrounding): string {
             { lbl: '150억 이상', pct: 9, cnt: '4건', hi: false },
           ]
             .map(
-              (b) => `<div style="display:grid;grid-template-columns:${isXlarge ? '104px' : '78px'} 1fr ${isXlarge ? '92px' : '70px'};align-items:center;gap:8px;font-size:${isXlarge ? 16 : 12}px;">
+              (b) => `<div style="display:grid;grid-template-columns:${isXlarge ? '106px' : '78px'} 1fr ${isXlarge ? '96px' : '70px'};align-items:center;gap:8px;font-size:${isXlarge ? 16.5 : 12}px;">
                 <span style="font-weight:700;color:#334155;">${b.lbl}</span>
-                <div style="height:${isXlarge ? 14 : 12}px;background:#E2E8F0;border-radius:999px;overflow:hidden;">
+                <div style="height:${isXlarge ? 15 : 12}px;background:#E2E8F0;border-radius:999px;overflow:hidden;">
                   <div style="width:${Math.max(10, b.pct)}%;height:100%;background:${b.hi ? '#4F46E5' : '#94A3B8'};border-radius:999px;"></div>
                 </div>
                 <span style="text-align:right;font-weight:800;color:${b.hi ? '#312E81' : '#334155'};font-variant-numeric:tabular-nums;">${b.pct}%(${b.cnt})</span>
@@ -230,7 +230,7 @@ function buildNewsletterCardHtml(entry: Showcase22CaseGrounding): string {
           </div>
           <div style="display:flex;flex-direction:column;gap:8px;">
             ${nl.dealRefs
-              .map((refId) => {
+              .map((refId, idx) => {
                 const spec = CANONICAL_V3_SHOWCASE_DEALCARD_COPY[refId];
                 const dc = DEALCARD_SHOWCASE_8.find((d) => d.id === refId);
                 if (!spec || !dc) return '';
@@ -241,12 +241,14 @@ function buildNewsletterCardHtml(entry: Showcase22CaseGrounding): string {
                 const safeRegion = fictionalizeShowcaseTextForEgress(spec.region);
                 const safeHead = fictionalizeShowcaseTextForEgress(spec.headline);
                 const safePt = fictionalizeShowcaseTextForEgress(spec.points[0]);
+                const cardIndexPrefix =
+                  nl.dealRefs.length >= 2 ? `${idx + 1}/${nl.dealRefs.length} · ` : '';
                 return `<div style="background:#FFFFFF;border:1px solid #CBD5E1;border-radius:10px;padding:10px 12px;">
-                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;font-size:${isXlarge ? 16.5 : 12}px;">
-                    <span style="font-weight:800;color:#334155;">${escHtml(safeRegion)} · ${escHtml(spec.use)}</span>
-                    <span style="font-weight:900;color:#1D4ED8;">${escHtml(band)}</span>
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;font-size:${isXlarge ? 16 : 12}px;">
+                    <span style="font-weight:800;color:#334155;">${escHtml(cardIndexPrefix)}${escHtml(safeRegion)} · ${escHtml(spec.use)}</span>
+                    <span style="font-weight:900;color:#1D4ED8;flex-shrink:0;">${escHtml(band)}</span>
                   </div>
-                  <div style="font-size:${baseFs - 0.5}px;font-weight:800;color:#0F172A;margin-bottom:4px;line-height:1.34;">${escHtml(safeHead)}</div>
+                  <div style="font-size:${isXlarge ? 17.5 : 14.5}px;letter-spacing:-0.02em;font-weight:800;color:#0F172A;margin-bottom:4px;line-height:1.34;">${escHtml(safeHead)}</div>
                   <div style="font-size:${isXlarge ? 16.5 : 12.5}px;color:#475569;margin-bottom:8px;line-height:1.42;">${escHtml(safePt)}</div>
                   <div style="display:flex;justify-content:flex-end;">
                     <span style="display:inline-flex;align-items:center;justify-content:center;min-height:${isXlarge ? 44 : 30}px;background:#0F172A;color:#FFFFFF;font-size:${isXlarge ? 16 : 12}px;font-weight:800;padding:${isXlarge ? '8px 14px' : '5px 11px'};border-radius:8px;">상세 자료 보기 →</span>
@@ -271,7 +273,15 @@ function buildNewsletterCardHtml(entry: Showcase22CaseGrounding): string {
     ${monthlyChartsHtml}
     <div style="background:#FFFFFF;border:1px solid #CBD5E1;border-top:3px solid #0F172A;border-radius:14px;padding:12px 14px;margin-bottom:12px;">
       <ul style="padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:${baseFs}px;font-weight:600;color:#1E293B;">
-        ${briefingBullets.map((b) => `<li>${escHtml(b)}</li>`).join('')}
+        ${briefingBullets
+          .map((b) => {
+            const safeHtml = escHtml(b).replace(
+              /(\d+(?:\.\d+)?%(?:p|대)?)/g,
+              '<span style="white-space:nowrap;">$1</span>',
+            );
+            return `<li>${safeHtml}</li>`;
+          })
+          .join('')}
       </ul>
     </div>
     <div style="display:flex;flex-direction:column;gap:9px;margin-bottom:12px;">
@@ -290,7 +300,7 @@ function buildNewsletterCardHtml(entry: Showcase22CaseGrounding): string {
     ${dealCardsHtml}
     <div style="border-top:1px solid #CBD5E1;padding-top:10px;font-size:${isXlarge ? 15 : 12}px;color:#475569;line-height:1.55;">
       <div style="font-weight:800;color:#0F172A;">표준 파트너스 공인중개사사무소 · 대표 공인중개사 김도윤 · 서울 영등포구 여의금융로 일대</div>
-      <div>(광고) 시황 브리핑 안내 · 직통 전화 상담 및 [수신거부]는 하단 링크에서 즉시 이용하실 수 있습니다.</div>
+      <div>(광고) 시황 브리핑 안내 · 원치 않으시면 <span style="text-decoration:underline;font-weight:800;color:#0F172A;">[수신거부]</span> 또는 <span style="text-decoration:underline;font-weight:800;color:#0F172A;">[직통 상담 요청]</span>을 눌러 즉시 처리하실 수 있습니다.</div>
     </div>
   </body></html>`;
 }
@@ -310,7 +320,7 @@ function buildDealCardHtml(entry: Showcase22CaseGrounding): string {
   </style></head><body>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
       <span style="background:#1E3A8A;color:#FFFFFF;font-size:12px;font-weight:900;padding:4px 10px;border-radius:999px;">${escHtml(entry.caseId)}</span>
-      <span style="font-size:12px;font-weight:800;color:#334155;">매물 핵심 요약 · 매물 요약본</span>
+      <span style="font-size:12px;font-weight:800;color:#334155;">블라인드 매물 요약본</span>
     </div>
     <div style="background:#0F172A;border:1px solid #334155;border-top:4px solid #FBBF24;border-radius:16px;padding:15px;color:#FFFFFF;margin-bottom:12px;">
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:11px;font-variant-numeric:tabular-nums;">
@@ -519,7 +529,12 @@ async function buildImSplitHtml(entry: Showcase22CaseGrounding): Promise<string>
         ]
       : [
           { dataKey: 'cover', archetype: 'A01', kicker: 'COVER', title: '표지' },
-          { dataKey: 'yieldFormula', archetype: 'A23', kicker: 'YIELD & VALUATION', title: '수익률 및 권역 지가' },
+          {
+            dataKey: 'yieldFormula',
+            archetype: 'A23',
+            kicker: safeRone ? 'YIELD & VALUATION' : 'YIELD & CASHFLOW',
+            title: safeRone ? '수익률 및 권역 지가' : '수익률 및 현금흐름 구조',
+          },
         ],
     dataMap: {
       cover: {
@@ -572,7 +587,7 @@ async function buildImSplitHtml(entry: Showcase22CaseGrounding): Promise<string>
         grossFloorAreaSqm: im.gfaSqm || 1190,
         stabilizedAssumption:
           im.id === 'IM-07'
-            ? '확인된 4개 층(보증금 1.5억·월 임대료 1,190만원) 합산 기준이며, 미기재 3·4층은 점유 미확인으로 수익 산정 제외'
+            ? '확인된 4개 층 기준(보증금 1.5억·월세 총 1,190만원, 실투자금 93.5억원)이며 미기재 3·4층은 점유 미확인으로 산정 제외'
             : fictionalizeShowcaseTextForEgress(
                 im.brokerExtras?.post_acquisition_plan || im.handoverNote,
               ),

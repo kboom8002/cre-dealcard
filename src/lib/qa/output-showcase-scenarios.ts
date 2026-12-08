@@ -330,10 +330,16 @@ export const SHOWCASE_PHOTO_SETS = {
   ],
   devSite3: [
     {
-      url: `${SUPABASE_CDN_BASE}/v2-holdout/case03/02_exterior_parking.png`,
-      caption: "신축부지 대지 경계 및 자주식 주차 외관",
+      url: `${SUPABASE_CDN_BASE}/v2-holdout/case04/01_exterior_piloti.jpeg`,
+      caption: "신축부지 코너 전면 및 대지 경계 현황",
       role: "cover",
       category: "exterior",
+    },
+    {
+      url: `${SUPABASE_CDN_BASE}/v2-holdout/case03/02_exterior_parking.png`,
+      caption: "신축부지 대지 경계 및 자주식 주차 외관",
+      role: "parking",
+      category: "parking",
     },
     {
       url: `${SUPABASE_CDN_BASE}/v2-holdout/case03/05_interior_rooftop.jpeg`,
@@ -467,7 +473,7 @@ export const NEWSLETTER_SHOWCASE_6: readonly ShowcaseNewsletterScenario[] = [
     rawBrokerMemo:
       "마포와 서초 코너 건물 위주로 매수 문의가 다시 늘고 있습니다. 공실이 적고 1층 임차인이 탄탄한 물건은 매수자가 가격을 크게 깎으려 하지 않는 분위기입니다.",
     plainBriefingFallback:
-      "• 시중은행 기업여신 빌딩 담보대출 가산금리차 확대(2026.10 기준), 조건 비교 필수\n• 마포·서초 대로변 1층 만실 근생빌딩, 호가 조정 없는 매도 우위 흐름\n• 이면 노후 공실 건물은 선별 관망세, 임대 안정된 70억~200억대 중심 거래",
+      "• 시중은행 기업여신 빌딩 담보대출 가산금리차 확대(2026.10 기준), 조건 비교 필수\n• 마포·서초 대로변 1층 만실 근생빌딩, 매도 호가 유지 속 인근 실거래가 대조 필수\n• 이면 노후 공실 건물은 선별 관망세, 임대 안정된 70억~200억대 중심 거래",
     unitIssues: [
       {
         id: "nl-d1-issue-1",
@@ -541,9 +547,9 @@ export const NEWSLETTER_SHOWCASE_6: readonly ShowcaseNewsletterScenario[] = [
         id: "nl-d2-issue-2",
         channel: "retail_trend",
         topic: "상권·임차",
-        title: "1층 무인매장보다 병·의원과 학원, 생활밀착 약국이 임차 안정성에 유리합니다",
+        title: "상가 임차인 볼 때 업종 유행보다 계약 기간과 월세 납부 이력을 먼저 보세요",
         brief:
-          "단기 유행 업종이 빠져나간 자리에 치과·한의원이나 검증된 생활 학원이 장기 계약으로 들어오면 매수인 검토 시 공실 우려를 줄여 매각 협상에 유리합니다. 초기 임대료를 조금 조정하더라도 신용도 높은 장기 임차인을 들이는 편이 현금흐름 관리에 안정적입니다.",
+          "단기 유행 업종이 빠져나간 자리에 병·의원이나 약국, 생활 학원이 장기 계약으로 들어오면 매수인 검토 시 공실 부담을 덜어 줍니다. 매각이나 인수를 앞두고 계시다면 최근 1년 월세 입금 내역과 잔여 계약 기간을 먼저 점검해 두시는 편이 유리합니다.",
         memoTone: "peach",
         sentiment: "bullish",
       },
@@ -569,11 +575,11 @@ export const NEWSLETTER_SHOWCASE_6: readonly ShowcaseNewsletterScenario[] = [
     editionLabel: "qa-nl-w1-2026-10-14",
     issueDate: "2026-10-14",
     marketTemp: "적극 매수",
-    headlineTemplate: "수도권 중소형 빌딩 매수 문의 흐름",
+    headlineTemplate: "3분기 서울 중소형 빌딩 210건 거래",
     rawBrokerMemo:
       "이번 주에는 마포 동교동·대흥동과 부천 심곡동 리모델링 빌딩 문의가 동시에 많았습니다. 만실 수익형과 리모델링·신축용 매물 3건을 엄선했습니다.",
     plainBriefingFallback:
-      "• 국토부 3분기 서울 중소형 빌딩 실거래(210건) 중 70억~100억대 비중 48% 집계\n• 마포 공원접면 만실 근생 실투자 수익률 연 2%대 후반, 부천 역세권은 리모델링 수요 유입\n• 금융권 임대수입 심사 강화로 월세 입금 내역이 투명한 건물 대출 조건 협의 유리",
+      "• 국토부 3분기 서울 중소형 빌딩 실거래(210건) 중 70억~100억대 비중 48% 집계\n• 마포 만실 근생(수익률 연 2%대 후반) 및 수도권 부천 명도완료 빌딩 동시 검토\n• 금융권 임대수입 심사 강화로 월세 입금 내역이 투명한 건물 대출 조건 협의 유리",
     unitIssues: [
       {
         id: "nl-w1-issue-1",
@@ -581,7 +587,7 @@ export const NEWSLETTER_SHOWCASE_6: readonly ShowcaseNewsletterScenario[] = [
         topic: "상업부동산",
         title: "70억~100억대 근생빌딩 거래 비중, 서울 중소형 빌딩 거래의 절반 육박",
         brief:
-          "초대형 빌딩은 대기업과 펀드 중심으로 움직이지만, 실제 개인과 가족 법인 매수 문의는 70억~100억 구간에 몰려 있습니다. 환금성이 좋아 향후 매각 시에도 다음 매수자를 찾기 수월한 가격대입니다.",
+          "국토교통부 3분기 서울 중소형 빌딩 실거래 210건 가운데 70억~100억 구간이 48%로 가장 큰 비중을 차지했습니다. 개인과 가족 법인 매수자가 사옥 겸 임대 목적으로 가장 활발히 검토하는 가격대입니다.",
         memoTone: "amber",
         sentiment: "bullish",
       },
@@ -599,9 +605,9 @@ export const NEWSLETTER_SHOWCASE_6: readonly ShowcaseNewsletterScenario[] = [
         id: "nl-w1-issue-3",
         channel: "tax_legal",
         topic: "세무·법률",
-        title: "신축·대수선 리모델링 비용 영수증 누락 시 향후 양도세 수천만원 손해",
+        title: "신축·대수선 리모델링 때 공사 계약서와 세금계산서를 꼭 보관하세요",
         brief:
-          "노후 빌딩을 매수해 엘리베이터를 신설하거나 외관을 고칠 때 세금계산서와 공사 계약서를 꼭 보관하셔야 합니다. 추후 건물을 파실 때 필요경비로 인정받아 양도소득세 부담을 크게 덜 수 있습니다.",
+          "노후 빌딩을 매수해 승강기를 신설하거나 대수선 공사를 할 때 세금계산서와 공사 계약서를 반드시 챙겨 두셔야 합니다. 추후 건물을 매각할 때 자본적 지출 필요경비 인정 여부에 따라 양도소득세 부담이 크게 달라집니다.",
         memoTone: "mint",
         sentiment: "neutral",
       },
@@ -614,6 +620,16 @@ export const NEWSLETTER_SHOWCASE_6: readonly ShowcaseNewsletterScenario[] = [
           "과거 주말 방문객에만 의존하던 서북권 골목 상권에 중소형 사옥이 늘면서 평일 소비가 탄탄해졌습니다. 주 7일 꾸준한 매출이 나와 1층 임차인들의 재계약 비율도 높아지는 흐름입니다.",
         memoTone: "peach",
         sentiment: "bullish",
+      },
+      {
+        id: "nl-w1-issue-5",
+        channel: "policy",
+        topic: "정책·규제",
+        title: "리모델링·용도변경 추진 전 건축물대장 주차 대수와 정화조 용량 점검 필수",
+        brief:
+          "명도 완료 건물을 음식점이나 의원 등으로 용도변경할 때 부설주차장 설치 기준과 정화조 용량이 걸림돌이 되는 사례가 잦습니다. 매매 계약 전 건축사 또는 관할 지자체를 통해 용도변경 가능 범위를 먼저 확인하셔야 안전합니다.",
+        memoTone: "lavender",
+        sentiment: "neutral",
       },
     ],
     dealRefs: ["DC-01", "DC-03", "DC-05"],
@@ -642,15 +658,15 @@ export const NEWSLETTER_SHOWCASE_6: readonly ShowcaseNewsletterScenario[] = [
     rawBrokerMemo:
       "제목 고민 없이 매주 드리는 현장 브리핑입니다. 서교동 대로 이면 2층 공실 1칸만 채우면 수익률이 개선되는 매물 1건만 콕 집어 드립니다.",
     plainBriefingFallback:
-      "• 마포 서교동 합정역 도보권 60억대 3개 층 근생, 1·3층 현행 임대 운영 중\n• 1·3층 현행 월세 1,070만 원, 2층 공실 신규 임대 시 연간 임대수입 확대 구조\n• 매도인 연내 잔금 일정 협의 가능 및 현장 답사 즉시 조율",
+      "• 마포 합정역 도보권 60억대 역세권 근생, 상·하층 안정 임대 운영 중\n• 현행 임대분 월세 1,000만 원대 수취 중, 공실 층 신규 임대 시 수입 확대 구조\n• 매도인 연내 잔금 협의 가능, 현장 답사 바로 조율",
     unitIssues: [
       {
         id: "nl-w2-issue-1",
         channel: "real_estate",
         topic: "상업부동산",
-        title: "공실 있는 건물은 '현재 월세' 말고 '만실 기준 예상 임대료'로 가격 따지세요",
+        title: "부분 공실 건물은 현행 임대료와 공실 임대 후 예상 수입을 함께 비교하세요",
         brief:
-          "명도가 끝난 빈 층이 있으면 당장 월세가 깎여 보이지만, 오히려 내 취향에 맞는 우량 임차인을 새로 들일 수 있는 장점도 있습니다. 인근 시세의 80% 수준만 보수적으로 잡아도 수익률이 맞는지 계산해 보셔야 합니다.",
+          "명도가 끝난 빈 층이 있는 건물은 현재 계약에서 들어오는 임대료로 기본 이자 감당 여부를 먼저 따져 보셔야 합니다. 그다음 빈 층에 새 임차인을 들였을 때 늘어나는 예상 월세를 보수적으로 더해 매입가를 검토하셔야 안전합니다.",
         memoTone: "amber",
         sentiment: "bullish",
       },
@@ -689,15 +705,15 @@ export const NEWSLETTER_SHOWCASE_6: readonly ShowcaseNewsletterScenario[] = [
     rawBrokerMemo:
       "이번 달 월간호는 국토부 통건물 실거래 추이(신고기한 30일 반영)와 한국은행 기업대출 금리를 한눈에 비교해 드립니다. 강남·서초 사옥 및 오피스 핵심 매물을 함께 짚었습니다.",
     plainBriefingFallback:
-      "• 강남·서초 통건물 실거래 전월 대비 14.3% 증가(국토부 신고기한 30일 반영 기준)\n• 대출금리 부담 속 자기자본 비중 높은 법인 현금매수·사옥 실수요 집중\n• 강남·서초 200억대 사옥 및 역삼 대형 오피스 중심 법인 매수 검토 지속",
+      "• 강남·서초 통건물 실거래 전월 대비 14.3% 증가(국토부 신고기한 30일 반영 기준)\n• 권역 기대 임대수익률(연 3.65%)이 기업담보 대출금리(연 4.45%)보다 0.80%p 낮아 차입 비중 점검 필수\n• 강남·서초 200억대 사옥 및 역삼 대형 오피스 중심 법인 매수 검토 지속",
     unitIssues: [
       {
         id: "nl-m1-issue-1",
         channel: "rate_finance",
         topic: "대출·금리",
-        title: "대출이자 부담 속 현금 비중 높인 실수요자, 만실 우량 빌딩 선별 매수",
+        title: "대출금리가 기대 임대수익률을 웃도는 구간, 자기자본 비중과 이자 여력 점검 필수",
         brief:
-          "대출 금리 부담이 이어지면서 무리한 차입 투자 대신 자기자본 비중을 높인 실수요 매수자가 시장을 주도하고 있습니다. 입지가 검증된 강남·마포 만실 빌딩은 공실 위험이 낮아 안정적인 현금흐름 자산으로 선호됩니다.",
+          "기업담보 대출금리가 권역 기대 임대수익률보다 높은 구간에서는 과도한 차입 투자 대신 자기자본 비율과 월 이자 감당 여력을 보수적으로 따져 보셔야 합니다. 입지가 검증된 강남·서초 만실 빌딩은 공실 위험이 낮아 안정적인 현금흐름 자산으로 검토됩니다.",
         memoTone: "sky",
         sentiment: "neutral",
       },
@@ -745,11 +761,11 @@ export const NEWSLETTER_SHOWCASE_6: readonly ShowcaseNewsletterScenario[] = [
     editionLabel: "qa-nl-m2-2026-10-02",
     issueDate: "2026-10-02",
     marketTemp: "선별 매수",
-    headlineTemplate: "영등포·여의도 거래 금액대 분석",
+    headlineTemplate: "영등포·여의도 80~150억 거래 52%",
     rawBrokerMemo:
       "강남 외 서남·인접 핵심 권역인 영등포·여의도와 합정·당산 일대를 보시는 시니어 건물주분들을 위해 글씨를 크게 보셔도 시원한 구성과 금액대별 거래 비중 그래프를 담았습니다.",
     plainBriefingFallback:
-      "• 영등포·여의도 빌딩 거래 44건 중 80억~150억대 비중 52%로 최다(국토부 집계)\n• 한국부동산원 3분기 영등포·여의도 상가 공실률 안정세, 여의도 배후 임차 수요 탄탄\n• 배후 주거지·환승역 인접 병의원·학원 임차 근생빌딩 가격 방어력 우위",
+      "• 영등포·여의도 빌딩 거래 44건 중 80억~150억대 비중 52%로 최다(국토부 집계)\n• 한국부동산원 3분기 영등포·여의도 상가 공실률 안정세, 여의도 배후 임차 수요 탄탄\n• 환승역·대단지 앞 병의원·학원 장기 임차 근생 선호 지속",
     unitIssues: [
       {
         id: "nl-m2-issue-1",
@@ -757,7 +773,7 @@ export const NEWSLETTER_SHOWCASE_6: readonly ShowcaseNewsletterScenario[] = [
         topic: "상업부동산",
         title: "100억원대 전후 중소형 빌딩, 영등포·당산 더블역세권 중심으로 손바뀜 활발",
         brief:
-          "지하철 2·9호선이 만나는 당산역 일대는 여의도 금융권 직장인 배후 수요 덕분에 소형 오피스와 상가 공실이 매우 적습니다. 같은 예산으로 강남보다 1.5~2배 넓은 대지를 확보할 수 있어 실속파 매수자가 선호합니다.",
+          "지하철 2·9호선이 만나는 당산역 일대는 여의도 금융권 직장인 배후 수요 덕분에 소형 오피스와 상가 공실이 적은 편입니다. 같은 예산에서 매입 가능한 대지 면적과 평당 단가를 용도지역·도로 조건이 비슷한 타 권역 거래 사례와 비교해 보시기 바랍니다.",
         memoTone: "amber",
         sentiment: "bullish",
       },
@@ -1052,7 +1068,7 @@ export const DEALCARD_SHOWCASE_8: readonly ShowcaseDealCardScenario[] = [
     handoverNote: "긴급 접수 매물로 실사진 촬영 전 텍스트·입지 우선 선공개",
     rentRoll: [
       { floor: "1F", unit: "101호", use: "카페", area_sqm: 260, depositManwon: 5000, monthlyRentManwon: 380, maintenanceManwon: 35, status: "occupied" },
-      { floor: "2F", unit: "201호", use: "음식점·의원", area_sqm: 260, depositManwon: 4000, monthlyRentManwon: 290, maintenanceManwon: 30, status: "occupied" },
+      { floor: "2F", unit: "201호", use: "소아청소년과의원", area_sqm: 260, depositManwon: 4000, monthlyRentManwon: 290, maintenanceManwon: 30, status: "occupied" },
       { floor: "3F", unit: "301호", use: "치과의원", area_sqm: 260, depositManwon: 4000, monthlyRentManwon: 270, maintenanceManwon: 30, status: "occupied" },
     ],
     photos: [],
@@ -1092,7 +1108,7 @@ export const IM_SHOWCASE_8: readonly ShowcaseImScenario[] = [
       investment_points: [
         {
           headline: "경의선숲길 공원 직면 상가 코너 입지",
-          brief: "공부상 지하1~2층이 공원 레벨 기준 지상 1층으로 진출입되어 실질 영업면적이 넓습니다.",
+          brief: "공부상 지하 1~2층이 경의선숲길 공원 산책로와 같은 높이로 연결되어 지상층처럼 바로 출입할 수 있습니다.",
         },
         {
           headline: "B1~B2 통합 임차 등 전층 100% 만실 안정 현금흐름",
@@ -1134,7 +1150,7 @@ export const IM_SHOWCASE_8: readonly ShowcaseImScenario[] = [
       investment_points: [
         {
           headline: "현행 16실 임대(월 2,230만) + 201호 임대 시 연 3,480만원 추가 수익",
-          brief: "기계식 주차 월 198만원 부대수익을 포함해 보증금 차감 실투자 수익률이 현행 5.45%(53.45억 분모)에서 201호(예상 보 5,000만·월 290만) 임대 시 6.16%(52.95억 분모)로 0.71%p 개선됩니다.",
+          brief: "주차수입 월 198만원을 포함한 현행 실투자 수익률은 5.45%(보증금 차감 실투자금 53.45억원 기준)입니다. 공실인 201호를 보증금 5,000만원·월세 290만원에 임대하면 실투자금 52.95억원 기준 연 6.16%로 0.71%p 개선됩니다.",
         },
         {
           headline: "일반상업지역 대지 162평 · 연면적 834평 역세권 대형 근생",
@@ -1285,7 +1301,7 @@ export const IM_SHOWCASE_8: readonly ShowcaseImScenario[] = [
     gfaSqm: 1210.4,
     zoning: "준공업지역",
     completionDate: "2016-07-22",
-    handoverNote: "확인된 4개 층 합계(보증금 1.5억 · 월세 1,190만) 기준 실투자 수익률 1.53%이며, 미기재 3·4층은 점유 미확인으로 공실률·임대료 산정에서 제외",
+    handoverNote: "확인된 4개 층 기준 연 1.53%(월세 총 1,190만원 · 보증금 1.5억원 차감 실투자금 93.5억원 기준). 미기재 3·4층은 점유·임대료 미확인으로 산정 제외",
     rawTsv: IM07_MUTATED_TSV,
     synthesizeVacantFloors: true,
     photos: SHOWCASE_PHOTO_SETS.dangsan3,

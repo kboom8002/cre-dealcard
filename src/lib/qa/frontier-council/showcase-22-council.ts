@@ -308,18 +308,18 @@ export const CANONICAL_V3_SHOWCASE_DEALCARD_COPY: Readonly<
     headline: '경의선숲길 코너 전층 만실 근생빌딩',
     points: [
       '공원 산책로 접면으로 상가 가시성 우수',
-      '상가·스튜디오 업종 분산으로 전층 임차',
+      '상가·의원·스튜디오 전층 만실 임대 중',
       '보증금 2억대·월 임대료 1,800만원대',
     ],
   },
   'DC-02': {
     region: '마포구 서교동',
     use: '근린생활시설',
-    headline: '합정역 도보권 수익 개선형 근생빌딩',
+    headline: '합정역 도보권 수익 개선형 근생',
     points: [
-      '합정역 도보권 상권 내 3개 층 근생',
-      '2층 공실에도 1·3층은 안정 임대 중',
-      '2층 신규 임차 시 월세 수입 추가 확보',
+      '60억대로 진입 가능한 역세권 근생',
+      '1·3층 현행 임대 중, 2층은 공실',
+      '2층 신규 임대 시 월세 수입 추가 확보',
     ],
   },
   'DC-03': {
@@ -328,14 +328,14 @@ export const CANONICAL_V3_SHOWCASE_DEALCARD_COPY: Readonly<
     headline: '부천역세권 전층 명도완료 근생빌딩',
     points: [
       '심곡동 중심 일반상업지역 역세권 입지',
-      '전층 공실 인도로 리모델링·임차 유리',
+      '전층 명도 완료로 리모델링·재임대 가능',
       '통사옥 입주·맞춤형 업종 재구성 적합',
     ],
   },
   'DC-04': {
     region: '서초구 서초동',
     use: '업무시설 (사옥)',
-    headline: '양재·강남역 인접 잔금 즉시입주 사옥',
+    headline: '양재·강남역 사옥, 잔금일 전층 인도',
     points: [
       '더블역세권 입지로 임직원 출퇴근 편리',
       '기존 법인 이전으로 전층 단독 사옥 활용',
@@ -355,34 +355,50 @@ export const CANONICAL_V3_SHOWCASE_DEALCARD_COPY: Readonly<
   'DC-06': {
     region: '강남구 역삼동',
     use: '대형 오피스 빌딩',
-    headline: '테헤란로 역세권 법인임대 오피스',
+    headline: '테헤란로 역세권 우량 임차 오피스',
     points: [
-      '테헤란로 역세권 코너 대형 업무용 빌딩',
-      '자가사용 호실 외 금융권·우량 법인 임차',
-      '장기 법인 임차로 안정적 임대수입 운영',
+      '연면적 4,300평대 코너 대형 업무시설',
+      '일부 자가사용 외 금융·법인 다수 임대',
+      '보증금 40억대·월 임대료 4억원대 수취',
     ],
   },
   'DC-07': {
     region: '영등포구 당산동4가',
     use: '근린생활시설',
-    headline: '당산역 환승권 3필지 코너 근생빌딩',
+    headline: '당산역 환승권 3필지 코너 근생',
     points: [
-      '2·9호선 당산역 도보권 전면 코너 입지',
-      '1층 대로변 접면으로 상가 임차수요 우수',
-      '3필지 합산 대지로 향후 증축·개발 유리',
+      '2·9호선 환승역 도보권 대로변 접면',
+      '카페·의원·오피스 업종 임대 운영 중',
+      '3필지 합산 대지, 증축 여력 별도 확인',
     ],
   },
   'DC-08': {
     region: '용인시 보정동',
     use: '근린생활시설',
-    headline: '보정역 도보권 역세권 임차 근생빌딩',
+    headline: '보정역 도보권 생활밀착 임차 근생',
     points: [
       '보정역 도보권 배후 주거단지 인접 상권',
-      '1~3층 카페·식당·병의원 안정 운영 중',
-      '세부 층별 임대 현황은 상세 자료로 안내',
+      '1~3층 카페·병의원 전층 임대 중',
+      '2020년대 준공, 승강기·주차장 완비',
     ],
   },
 } as const;
+
+/**
+ * Blind-deal briefing guard (Round 3 Broker Veto Immunity):
+ * When a newsletter links blind DealCards (`dealRefs.length > 0`), its public briefing
+ * must NEVER leak an unbanded exact rent/deposit figure (e.g. `월세 1,070만 원`)
+ * without banding suffixes (`대`, `내외`, `수준`, `이상`, `미만`, `~`).
+ */
+export function hasUnbandedExactRentInBlindBriefing(
+  briefingText: string,
+  hasBlindDeals: boolean,
+): boolean {
+  if (!hasBlindDeals || !briefingText) return false;
+  const re =
+    /(?:월세|임대료|보증금)\s*(?:약\s*)?\d{1,3}(?:,\d{3})+\s*만(?!\s*원?\s*(?:대|내외|수준|이상|미만|이하|초과|~))/g;
+  return re.test(briefingText);
+}
 
 function formatBlindAreaBandForShowcase(sc: ShowcaseDealCardScenario): string {
   const isDev = sc.posture === 'development';

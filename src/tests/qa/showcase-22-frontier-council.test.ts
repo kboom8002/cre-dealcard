@@ -14,8 +14,11 @@ import {
 } from '@/lib/qa/frontier-council';
 import { countDealCardChars, isCompleteDealCardLine } from '@/lib/deal-card/copy-limits';
 import { cleanBlindPoints, validateBlindPoints } from '@/lib/deal-card/blind-guard';
-import { DEALCARD_SHOWCASE_8, IM_SHOWCASE_8 } from '@/lib/qa/output-showcase-scenarios';
-import { CANONICAL_V3_SHOWCASE_DEALCARD_COPY } from '@/lib/qa/frontier-council/showcase-22-council';
+import { DEALCARD_SHOWCASE_8, IM_SHOWCASE_8, NEWSLETTER_SHOWCASE_6 } from '@/lib/qa/output-showcase-scenarios';
+import {
+  CANONICAL_V3_SHOWCASE_DEALCARD_COPY,
+  hasUnbandedExactRentInBlindBriefing,
+} from '@/lib/qa/frontier-council/showcase-22-council';
 import { renderPreparedDeckToVectorHtml } from '@/domain/building/mobile-im/pdf/basic-im-vector-html';
 import { collectSourceGoldenNeedles } from '../../../scripts/qa/council-fixtures/fictionalize-golden';
 
@@ -228,8 +231,16 @@ describe('22-Showcase × 3-Frontier App Co-Evolution Pipeline (CC-01 ~ CC-05)', 
           accentT: 'F9EED2',
         },
         input: { buildingId: 'f1111111-1111-4111-8111-111111111101', doc: { title: '부천 수선 검증' } },
-        sequence: [{ dataKey: 'yieldFormula', archetype: 'A23', kicker: 'YIELD', title: '수익률' }],
+        sequence: [
+          { dataKey: 'cover', archetype: 'A01', kicker: 'COVER', title: '표지' },
+          { dataKey: 'yieldFormula', archetype: 'A23', kicker: 'YIELD & VALUATION', title: '수익률 및 권역 지가' },
+        ],
         dataMap: {
+          cover: {
+            title: '심곡동 근생 빌딩 (근생, 52억)',
+            coverImageUrl: 'https://example.com/interior.jpg',
+            coverPhotoCaption: '2층 공실 호실 내부 현황',
+          },
           yieldFormula: {
             askingPrice: 3_080_000_000,
             totalDeposit: 270_000_000,
@@ -251,5 +262,22 @@ describe('22-Showcase × 3-Frontier App Co-Evolution Pipeline (CC-01 ~ CC-05)', 
     expect(nonSeoulHtml).not.toContain('+0.00%');
     expect(nonSeoulHtml).toContain('통계 미연동');
     expect(nonSeoulHtml).toContain('연간 임대수입 및 월 현금흐름 구조');
+    // Round 3 Co-Evolution Immunity: dynamic title & 2-card right stack & PROPERTY INTERIOR tag
+    expect(nonSeoulHtml).toContain('수익률 및 현금흐름 구조');
+    expect(nonSeoulHtml).not.toContain('수익률 및 권역 지가');
+    expect(nonSeoulHtml).toContain('매입 단가 · 자본 구성 요약');
+    expect(nonSeoulHtml).toContain('PROPERTY INTERIOR');
+
+    // Round 3 Co-Evolution Immunity: blind newsletter briefing never leaks unbanded exact rent, and NL-W1 covers all 5 channels
+    expect(hasUnbandedExactRentInBlindBriefing('1·3층 현행 월세 1,070만 원 수취', true)).toBe(true);
+    expect(hasUnbandedExactRentInBlindBriefing('현행 임대분 월세 1,000만 원대 수취', true)).toBe(false);
+    for (const nl of NEWSLETTER_SHOWCASE_6) {
+      expect(
+        hasUnbandedExactRentInBlindBriefing(nl.plainBriefingFallback, nl.dealRefs.length > 0),
+        `${nl.id} blind rent banding`,
+      ).toBe(false);
+    }
+    const nlw1 = NEWSLETTER_SHOWCASE_6.find((n) => n.id === 'NL-W1')!;
+    expect(new Set(nlw1.unitIssues.map((u) => u.channel)).size).toBe(5);
   });
 });
