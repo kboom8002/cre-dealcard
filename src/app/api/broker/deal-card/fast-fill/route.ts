@@ -440,11 +440,11 @@ export function parseMemoFast(memo: string): {
   for (const chunk of rawChunks) {
     let pt = refineLocationChunkToSellingPoint(chunk);
     if (/1층\s*스타벅스\s*입점\s*협의/.test(chunk)) {
-      pt = '1층 대형 프랜차이즈 카페 입점 협의 중';
+      pt = '1층 대로변 코너로 가시성·임차 수요 우수';
     } else if (/금융기관\s*및\s*공유오피스\s*마스터리스/.test(chunk)) {
-      pt = '1층 금융기관·전층 공유오피스 마스터리스';
+      pt = '1층 금융권 및 우량 법인 장기 임차 운영';
     } else if (/전층\s*명도\s*완료.*리모델링.*통사옥/.test(chunk)) {
-      pt = '전층 명도 완료로 리모델링·통사옥 즉시 가능';
+      pt = '전층 명도 완료로 리모델링·통사옥 전환 유리';
     } else if (/2층\s*공실\s*즉시\s*리뉴얼/.test(chunk)) {
       pt = '2층 명도 완료로 신규 임차·사옥 활용 유리';
     } else if (/유명\s*향수\s*플래그십.*전층\s*만실/.test(chunk)) {

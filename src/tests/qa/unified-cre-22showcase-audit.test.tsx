@@ -316,7 +316,7 @@ function mapDealCardScenarioToRun(sc: ShowcaseDealCardScenario): DealCardPpgtSco
     publicDto.og.description,
     ...publicDto.dealPoints,
     specLines,
-    '매도인 기밀 보호를 위해 상세 면적·층별 임대차·건축 제원은 상세 자료(IM) 요청 시 공개됩니다.',
+    '매도인 요청에 따라 상세 면적과 층별 임대 현황, 건물 정보는 상세 자료 요청 시 안내해 드립니다.',
     publicDto.broker.displayName,
     publicDto.broker.officeName || '',
     publicDto.broker.officeRegNumber || '',

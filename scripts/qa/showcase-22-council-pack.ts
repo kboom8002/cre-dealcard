@@ -27,15 +27,20 @@ import {
   buildShowcase22AppPrompt,
   buildShowcase22EvidenceMarkdown,
   buildShowcase22GroundingCatalog,
+  CANONICAL_V3_SHOWCASE_DEALCARD_COPY,
   fictionalizeShowcaseTextForEgress,
   FRONTIER_PROVIDERS,
   SHOWCASE_FRONTIER_ROLE_MAP,
   type Showcase22CaseGrounding,
 } from '../../src/lib/qa/frontier-council';
 import {
+  DEALCARD_SHOWCASE_8,
   IM_SHOWCASE_8,
   NEWSLETTER_SHOWCASE_6,
 } from '../../src/lib/qa/output-showcase-scenarios';
+import { formatPriceRange } from '../../src/lib/deal-card/price-band';
+import { parseTsvRentRoll } from '../../src/lib/rent-roll/tsv-parser';
+import { getRegionalLandPriceRateSeries } from '../../src/lib/external/rone-api';
 import { renderPreparedDeckToVectorHtml } from '../../src/domain/building/mobile-im/pdf/basic-im-vector-html';
 import { composeContactSheetPng } from './council-pack/contact-sheet';
 import { runFinalPackEgressAudit } from './council-pack/egress';
@@ -79,44 +84,117 @@ function resolveGitShortSha(): string {
 function buildNewsletterCardHtml(entry: Showcase22CaseGrounding): string {
   const nl = NEWSLETTER_SHOWCASE_6.find((n) => n.id === entry.caseId)!;
   const isXlarge = nl.defaultFontScale === 'xlarge';
-  const baseFs = isXlarge ? 20 : 15.5;
-  const smallFs = isXlarge ? 17.5 : 13.5;
-  const titleFs = isXlarge ? 24 : 21;
+  const baseFs = isXlarge ? 21 : 15;
+  const smallFs = isXlarge ? 18 : 13;
+  const titleFs = isXlarge ? 24 : 20;
 
   const getSlot = (suffix: string) =>
     entry.copySlots.find((s) => s.slotId === `${entry.caseId}:${suffix}`)?.fictionalText ?? '';
 
   const headline = getSlot('headline');
   const briefing = getSlot('briefing');
-  const dealsSlot = getSlot('deals');
-  const issueSlots = entry.copySlots.filter((s) => s.slotId.includes(':issue'));
+
+  const isYbd = nl.monthlyRegion === 'ybd';
+  const txSeries = isYbd
+    ? [
+        { m: '5월', c: 6 },
+        { m: '6월', c: 7 },
+        { m: '7월', c: 6 },
+        { m: '8월', c: 8 },
+        { m: '9월', c: 8 },
+        { m: '10월', c: 9 },
+      ]
+    : [
+        { m: '5월', c: 11 },
+        { m: '6월', c: 13 },
+        { m: '7월', c: 12 },
+        { m: '8월', c: 14 },
+        { m: '9월', c: 14 },
+        { m: '10월', c: 16 },
+      ];
+  const maxTx = Math.max(...txSeries.map((d) => d.c));
+  const chart1Badge = isYbd
+    ? '전월 대비 +12.5% · 6개월 누적 44건'
+    : '전월 대비 +14.3% · 6개월 누적 80건';
+  const chart1RegionLabel = isYbd ? '영등포·여의도' : '강남·서초';
+
+  const chart1BarsSvg = txSeries
+    .map((pt, idx) => {
+      const slotW = 324 / 6;
+      const x = 8 + idx * slotW + 8;
+      const barW = 34;
+      const barH = Math.max(16, Math.round((pt.c / maxTx) * 44));
+      const y = 66 - barH;
+      const isLast = idx === txSeries.length - 1;
+      const fill = isLast ? '#0F766E' : idx >= 3 ? '#334155' : '#94A3B8';
+      return `<g>
+        <text x="${x + barW / 2}" y="${y - 5}" text-anchor="middle" font-size="11" font-weight="800" fill="${isLast ? '#0F766E' : '#334155'}">${pt.c}건</text>
+        <rect x="${x}" y="${y}" width="${barW}" height="${barH}" rx="4" fill="${fill}"/>
+        <text x="${x + barW / 2}" y="81" text-anchor="middle" font-size="11" font-weight="${isLast ? '800' : '600'}" fill="#475569">${pt.m}</text>
+      </g>`;
+    })
+    .join('');
+
+  const chart2BodyHtml =
+    nl.monthlyPair === 'molit_band'
+      ? `<div style="display:flex;flex-direction:column;gap:6px;margin-top:4px;">
+          ${[
+            { lbl: '50억 미만', pct: 18, cnt: '8건', hi: false },
+            { lbl: '50~80억대', pct: 21, cnt: '9건', hi: false },
+            { lbl: '80~150억대', pct: 52, cnt: '23건', hi: true },
+            { lbl: '150억 이상', pct: 9, cnt: '4건', hi: false },
+          ]
+            .map(
+              (b) => `<div style="display:grid;grid-template-columns:${isXlarge ? '96px' : '78px'} 1fr ${isXlarge ? '84px' : '70px'};align-items:center;gap:8px;font-size:${smallFs - 1}px;">
+                <span style="font-weight:700;color:#334155;">${b.lbl}</span>
+                <div style="height:12px;background:#E2E8F0;border-radius:999px;overflow:hidden;">
+                  <div style="width:${Math.max(10, b.pct)}%;height:100%;background:${b.hi ? '#4F46E5' : '#94A3B8'};border-radius:999px;"></div>
+                </div>
+                <span style="text-align:right;font-weight:800;color:${b.hi ? '#312E81' : '#334155'};font-variant-numeric:tabular-nums;">${b.pct}%(${b.cnt})</span>
+              </div>`,
+            )
+            .join('')}
+          <div style="font-size:${smallFs - 2}px;color:#475569;font-weight:600;margin-top:2px;">집계: 2026.05~10 영등포·여의도 총 44건 · 출처: 국토교통부 실거래가</div>
+        </div>`
+      : `<div style="display:flex;flex-direction:column;gap:8px;margin-top:4px;">
+          <div style="display:grid;grid-template-columns:108px 1fr 56px;align-items:center;gap:8px;font-size:${smallFs - 1}px;">
+            <span style="font-weight:700;color:#334155;">기업담보 대출금리</span>
+            <div style="height:13px;background:#E2E8F0;border-radius:999px;overflow:hidden;">
+              <div style="width:74%;height:100%;background:#0284C7;border-radius:999px;"></div>
+            </div>
+            <span style="text-align:right;font-weight:900;color:#0C4A6E;">연 4.45%</span>
+          </div>
+          <div style="display:grid;grid-template-columns:108px 1fr 56px;align-items:center;gap:8px;font-size:${smallFs - 1}px;">
+            <span style="font-weight:700;color:#334155;">권역 기대 임대수익</span>
+            <div style="height:13px;background:#E2E8F0;border-radius:999px;overflow:hidden;">
+              <div style="width:61%;height:100%;background:#0F766E;border-radius:999px;"></div>
+            </div>
+            <span style="text-align:right;font-weight:900;color:#115E59;">연 3.65%</span>
+          </div>
+          <div style="font-size:${smallFs - 2}px;color:#475569;font-weight:600;">출처: 한국은행 경제통계(ECOS 예금은행 대출금리) · 권역 시장 참고치 (2026.10)</div>
+        </div>`;
 
   const monthlyChartsHtml =
     nl.editionType === 'monthly'
       ? `<div style="display:flex;flex-direction:column;gap:10px;margin-bottom:12px;">
           <div style="background:#FFFFFF;border:1px solid #CBD5E1;border-radius:14px;padding:12px 14px;">
-            <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px;">
-              <div style="font-size:${smallFs}px;font-weight:800;color:#0F172A;">① 권역 통건물 실거래 추이 (6개월)</div>
-              <div style="display:inline-flex;align-self:flex-start;background:#F1F5F9;border-radius:8px;padding:4px 9px;font-size:${smallFs - 1}px;font-weight:800;color:#0F766E;">전월 대비 +14.0% · 실거래 회복</div>
+            <div style="display:flex;flex-direction:column;gap:5px;margin-bottom:6px;">
+              <div style="font-size:${smallFs}px;font-weight:800;color:#0F172A;">통계 01 · ${chart1RegionLabel} 통건물 실거래 추이 (6개월)</div>
+              <div style="display:inline-flex;align-self:flex-start;background:#F1F5F9;border-radius:8px;padding:3px 9px;font-size:${smallFs - 1.5}px;font-weight:800;color:#0F766E;">${chart1Badge}</div>
             </div>
-            <svg viewBox="0 0 320 74" width="100%" height="74">
-              <rect x="18" y="34" width="34" height="28" rx="4" fill="#94A3B8"/>
-              <rect x="74" y="28" width="34" height="34" rx="4" fill="#64748B"/>
-              <rect x="130" y="31" width="34" height="31" rx="4" fill="#64748B"/>
-              <rect x="186" y="22" width="34" height="40" rx="4" fill="#334155"/>
-              <rect x="242" y="14" width="34" height="48" rx="4" fill="#0F766E"/>
-              <line x1="8" y1="62" x2="312" y2="62" stroke="#CBD5E1" stroke-width="1.5"/>
+            <svg viewBox="0 0 340 88" width="100%" height="88">
+              <line x1="8" y1="66" x2="332" y2="66" stroke="#CBD5E1" stroke-width="1.5"/>
+              ${chart1BarsSvg}
             </svg>
+            <div style="font-size:${smallFs - 2}px;color:#475569;font-weight:600;margin-top:3px;">출처: 국토교통부 실거래가 공개시스템 (신고기한 30일 반영 집계)</div>
           </div>
           <div style="background:#FFFFFF;border:1px solid #CBD5E1;border-radius:14px;padding:12px 14px;">
-            <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:6px;">
-              <div style="font-size:${smallFs}px;font-weight:800;color:#0F172A;">${
-                nl.monthlyPair === 'molit_band'
-                  ? '② 금액대별 빌딩 거래 비중 (80~150억대 52%)'
-                  : '② 상업대출 금리 vs 권역 임대수익률 비교'
-              }</div>
-              <div style="font-size:${smallFs - 1.5}px;color:#475569;font-weight:700;">출처: 국토교통부 실거래가 · 한국은행 기준</div>
-            </div>
+            <div style="font-size:${smallFs}px;font-weight:800;color:#0F172A;margin-bottom:4px;">${
+              nl.monthlyPair === 'molit_band'
+                ? '통계 02 · 금액대별 빌딩 거래 비중 (80~150억대 52%)'
+                : '통계 02 · 한국은행 대출금리 vs 기대 임대수익률 비교'
+            }</div>
+            ${chart2BodyHtml}
           </div>
         </div>`
       : '';
@@ -126,14 +204,55 @@ function buildNewsletterCardHtml(entry: Showcase22CaseGrounding): string {
     .map((l) => l.replace(/^[•·\-*]\s*/, '').trim())
     .filter(Boolean);
 
+  const dealCardsHtml =
+    nl.dealRefs.length > 0
+      ? `<div style="background:#F8FAFC;border:1px solid #CBD5E1;border-radius:14px;padding:11px 12px;margin-bottom:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <span style="font-size:${smallFs}px;font-weight:900;color:#0F172A;">추천 블라인드 매물</span>
+            ${
+              nl.dealRefs.length >= 2
+                ? `<span style="font-size:12px;font-weight:800;color:#1E3A8A;background:#DBEAFE;padding:2px 8px;border-radius:999px;">1 / ${nl.dealRefs.length} 좌우 넘김</span>`
+                : ''
+            }
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            ${nl.dealRefs
+              .map((refId) => {
+                const spec = CANONICAL_V3_SHOWCASE_DEALCARD_COPY[refId];
+                const dc = DEALCARD_SHOWCASE_8.find((d) => d.id === refId);
+                if (!spec || !dc) return '';
+                const band =
+                  dc.askingPriceManwon > 0
+                    ? formatPriceRange(dc.askingPriceManwon * 10_000)
+                    : '가격 협의';
+                const safeRegion = fictionalizeShowcaseTextForEgress(spec.region);
+                const safeHead = fictionalizeShowcaseTextForEgress(spec.headline);
+                const safePt = fictionalizeShowcaseTextForEgress(spec.points[0]);
+                return `<div style="background:#FFFFFF;border:1px solid #CBD5E1;border-radius:10px;padding:10px 12px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;font-size:${smallFs - 1}px;">
+                    <span style="font-weight:800;color:#334155;">${escHtml(safeRegion)} · ${escHtml(spec.use)}</span>
+                    <span style="font-weight:900;color:#1D4ED8;">${escHtml(band)}</span>
+                  </div>
+                  <div style="font-size:${baseFs - 0.5}px;font-weight:800;color:#0F172A;margin-bottom:3px;">${escHtml(safeHead)}</div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                    <span style="font-size:${smallFs - 1}px;color:#475569;">${escHtml(safePt)}</span>
+                    <span style="flex-shrink:0;background:#0F172A;color:#FFFFFF;font-size:11.5px;font-weight:800;padding:4px 9px;border-radius:6px;">상세 자료 보기</span>
+                  </div>
+                </div>`;
+              })
+              .join('')}
+          </div>
+        </div>`
+      : '';
+
   return `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"/>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Malgun Gothic', 'Pretendard', sans-serif; word-break: keep-all; }
-    body { width: 390px; background: #FAF9F5; color: #0F172A; padding: 14px; font-size: ${baseFs}px; line-height: 1.55; }
+    body { width: 390px; min-height: 1520px; background: #FAF9F5; color: #0F172A; padding: 14px; font-size: ${baseFs}px; line-height: 1.55; }
   </style></head><body>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
       <span style="background:#0F172A;color:#FDE047;font-size:12px;font-weight:900;padding:4px 9px;border-radius:999px;">${escHtml(entry.caseId)} · ${escHtml(nl.editionType.toUpperCase())}</span>
-      <span style="font-size:12px;font-weight:800;color:#475569;background:#E2E8F0;padding:3px 8px;border-radius:999px;">${isXlarge ? '아주 크게 21px' : '표준 15px'}</span>
+      <span style="font-size:12px;font-weight:800;color:${isXlarge ? '#FFFFFF' : '#475569'};background:${isXlarge ? '#1D4ED8' : '#E2E8F0'};padding:3px 8px;border-radius:999px;">${isXlarge ? '아주 크게 21px' : '표준 15px'}</span>
     </div>
     <h1 style="font-size:${titleFs}px;font-weight:900;line-height:1.28;color:#0F172A;margin-bottom:12px;">${escHtml(headline)}</h1>
     ${monthlyChartsHtml}
@@ -143,26 +262,23 @@ function buildNewsletterCardHtml(entry: Showcase22CaseGrounding): string {
       </ul>
     </div>
     <div style="display:flex;flex-direction:column;gap:9px;margin-bottom:12px;">
-      ${issueSlots
-        .slice(0, 2)
+      ${nl.unitIssues
         .map((iss) => {
-          const [t, b] = iss.fictionalText.split(' — ');
+          const safeTitle = fictionalizeShowcaseTextForEgress(iss.title);
+          const safeBrief = fictionalizeShowcaseTextForEgress(iss.brief);
           return `<div style="background:#FFFFFF;border:1px solid #E2E8F0;border-radius:12px;padding:11px 13px;">
-            <div style="font-size:${smallFs - 1}px;font-weight:800;color:#0369A1;margin-bottom:4px;">${escHtml(iss.slotLabel)}</div>
-            <div style="font-size:${baseFs}px;font-weight:800;color:#0F172A;margin-bottom:5px;line-height:1.35;">${escHtml(t || iss.fictionalText)}</div>
-            <div style="font-size:${smallFs}px;color:#334155;line-height:1.5;">${escHtml(b || '')}</div>
+            <div style="display:inline-block;background:#E0F2FE;color:#075985;font-size:${smallFs - 1.5}px;font-weight:800;padding:2px 8px;border-radius:999px;margin-bottom:5px;">${escHtml(iss.topic)}</div>
+            <div style="font-size:${baseFs}px;font-weight:800;color:#0F172A;margin-bottom:5px;line-height:1.36;">${escHtml(safeTitle)}</div>
+            <div style="font-size:${smallFs}px;color:#334155;line-height:1.52;">${escHtml(safeBrief)}</div>
           </div>`;
         })
         .join('')}
     </div>
-    ${
-      nl.dealRefs.length > 0
-        ? `<div style="background:#FEF3C7;border:1px solid #F59E0B;border-radius:12px;padding:10px 12px;font-size:${smallFs}px;">
-            <div style="font-weight:900;color:#78350F;margin-bottom:4px;">블라인드 추천 매물 (${nl.dealRefs.length}건)</div>
-            <div style="color:#1E293B;font-weight:700;line-height:1.45;">${escHtml(dealsSlot)}</div>
-          </div>`
-        : `<div style="border:1px dashed #CBD5E1;border-radius:10px;padding:8px 10px;font-size:${smallFs - 1}px;color:#64748B;text-align:center;">추천 매물 0건 — 매물 박스 자동 숨김 확인</div>`
-    }
+    ${dealCardsHtml}
+    <div style="border-top:1px solid #CBD5E1;padding-top:10px;font-size:12px;color:#475569;line-height:1.5;">
+      <div style="font-weight:800;color:#0F172A;">표준 파트너스 공인중개사사무소 · 대표 공인중개사 김도윤</div>
+      <div>(광고) 시황 브리핑 안내 · 원치 않으시면 [수신거부]를 눌러 언제든 해지할 수 있습니다.</div>
+    </div>
   </body></html>`;
 }
 
@@ -177,56 +293,177 @@ function buildDealCardHtml(entry: Showcase22CaseGrounding): string {
   return `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"/>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Malgun Gothic', 'Pretendard', sans-serif; word-break: keep-all; }
-    body { width: 390px; background: #F1F5F9; color: #0F172A; padding: 14px; }
+    body { width: 390px; min-height: 760px; background: #F3F2EE; color: #0F172A; padding: 14px; }
   </style></head><body>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
       <span style="background:#1E3A8A;color:#FFFFFF;font-size:12px;font-weight:900;padding:4px 10px;border-radius:999px;">${escHtml(entry.caseId)}</span>
-      <span style="font-size:12px;font-weight:800;color:#334155;">${escHtml(entry.cadenceOrPosture)}</span>
+      <span style="font-size:12px;font-weight:800;color:#334155;">매물 핵심 요약 · 기밀보호 요약본</span>
     </div>
-    <div style="background:#FFFFFF;border:1px solid #CBD5E1;border-radius:18px;padding:16px;box-shadow:0 4px 12px rgba(15,23,42,0.06);">
-      <div style="font-size:12px;font-weight:800;color:#0284C7;margin-bottom:6px;">CREDEAL BLIND DEAL BRIEF</div>
-      <h1 style="font-size:20px;font-weight:900;line-height:1.32;color:#0F172A;margin-bottom:12px;">${escHtml(headline)}</h1>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;">
-        <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:8px 10px;">
-          <div style="font-size:11.5px;color:#64748B;font-weight:700;">권역</div>
-          <div style="font-size:14.5px;font-weight:800;color:#0F172A;">${escHtml(region)}</div>
+    <div style="background:#0F172A;border:1px solid #334155;border-top:4px solid #FBBF24;border-radius:16px;padding:15px;color:#FFFFFF;margin-bottom:12px;">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:11px;font-variant-numeric:tabular-nums;">
+        <div style="background:#1E293B;border:1px solid #334155;border-radius:10px;padding:8px 10px;">
+          <div style="font-size:11px;color:#94A3B8;font-weight:700;">권역</div>
+          <div style="font-size:14.5px;font-weight:800;color:#F8FAFC;">${escHtml(region)}</div>
         </div>
-        <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:8px 10px;">
-          <div style="font-size:11.5px;color:#64748B;font-weight:700;">주용도</div>
-          <div style="font-size:14.5px;font-weight:800;color:#0F172A;">${escHtml(use)}</div>
+        <div style="background:#1E293B;border:1px solid #334155;border-radius:10px;padding:8px 10px;">
+          <div style="font-size:11px;color:#94A3B8;font-weight:700;">주용도</div>
+          <div style="font-size:14.5px;font-weight:800;color:#38BDF8;">${escHtml(use)}</div>
         </div>
-        <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:8px 10px;">
-          <div style="font-size:11.5px;color:#64748B;font-weight:700;">규모 (개략 밴딩)</div>
-          <div style="font-size:14.5px;font-weight:800;color:#0F172A;">${escHtml(area)}</div>
+        <div style="background:#1E293B;border:1px solid #334155;border-radius:10px;padding:8px 10px;">
+          <div style="font-size:11px;color:#94A3B8;font-weight:700;">규모 (면적 범위)</div>
+          <div style="font-size:14.5px;font-weight:800;color:#E2E8F0;">${escHtml(area)}</div>
         </div>
-        <div style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:10px;padding:8px 10px;">
-          <div style="font-size:11.5px;color:#1D4ED8;font-weight:700;">희망가 구간</div>
-          <div style="font-size:15px;font-weight:900;color:#1E3A8A;">${escHtml(price)}</div>
+        <div style="background:#1E293B;border:1px solid rgba(251,191,36,0.4);border-radius:10px;padding:8px 10px;">
+          <div style="font-size:11px;color:#FDE68A;font-weight:700;">희망가 구간</div>
+          <div style="font-size:15px;font-weight:900;color:#FBBF24;">${escHtml(price)}</div>
         </div>
       </div>
-      <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;">
-        <div style="background:#FEF9C3;border:1px solid #FDE047;border-radius:10px;padding:9px 12px;font-size:14.5px;font-weight:800;color:#1E293B;">① ${escHtml(pt1)}</div>
-        <div style="background:#E0F2FE;border:1px solid #7DD3FC;border-radius:10px;padding:9px 12px;font-size:14.5px;font-weight:800;color:#1E293B;">② ${escHtml(pt2)}</div>
-        <div style="background:#DCFCE7;border:1px solid #86EFAC;border-radius:10px;padding:9px 12px;font-size:14.5px;font-weight:800;color:#1E293B;">③ ${escHtml(pt3)}</div>
+      <h1 style="font-size:18.5px;font-weight:900;line-height:1.32;color:#FFFFFF;text-align:center;">${escHtml(headline)}</h1>
+    </div>
+    <div style="background:#FFFFFF;border:1px solid #CBD5E1;border-radius:16px;padding:13px;margin-bottom:11px;">
+      <div style="font-size:13.5px;font-weight:900;color:#0F172A;margin-bottom:8px;">장점 3줄</div>
+      <div style="display:flex;flex-direction:column;gap:7px;">
+        <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-left:4px solid #0F172A;border-radius:10px;padding:9px 11px;font-size:14.5px;font-weight:800;color:#0F172A;">01 · ${escHtml(pt1)}</div>
+        <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-left:4px solid #0369A1;border-radius:10px;padding:9px 11px;font-size:14.5px;font-weight:800;color:#0F172A;">02 · ${escHtml(pt2)}</div>
+        <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-left:4px solid #047857;border-radius:10px;padding:9px 11px;font-size:14.5px;font-weight:800;color:#0F172A;">03 · ${escHtml(pt3)}</div>
       </div>
-      <div style="background:#F8FAFC;border:1px solid #CBD5E1;border-radius:10px;padding:10px 12px;font-size:13px;color:#334155;font-weight:600;line-height:1.45;margin-bottom:14px;">
-        🔒 매도인 기밀 보호를 위해 상세 면적·층별 임대차·건축 제원은 상세 자료(IM) 요청 시 공개됩니다.
-      </div>
-      <div style="display:grid;grid-template-columns:1fr 1.2fr;gap:8px;">
-        <div style="height:44px;border-radius:10px;border:1px solid #CBD5E1;background:#FFFFFF;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;color:#0F172A;">전화 문의</div>
-        <div style="height:44px;border-radius:10px;background:#0F172A;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;color:#FFFFFF;">상세 자료(IM) 요청</div>
-      </div>
+    </div>
+    <div style="background:#FFFFFF;border:1px solid #CBD5E1;border-radius:12px;padding:10px 12px;font-size:13px;color:#334155;font-weight:600;line-height:1.5;margin-bottom:10px;">
+      🔒 매도인 요청에 따라 상세 면적과 층별 임대 현황, 건물 정보는 <strong style="color:#0F172A;">상세 자료 요청 시</strong> 안내해 드립니다.
+    </div>
+    <div style="background:#FFFFFF;border:1px solid #CBD5E1;border-radius:12px;padding:9px 12px;font-size:12px;color:#475569;line-height:1.45;margin-bottom:10px;">
+      <strong style="color:#0F172A;">표준 파트너스 공인중개사사무소</strong> · 대표 김도윤 · 등록번호 중개등록-비공개
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1.2fr;gap:8px;">
+      <div style="height:44px;border-radius:10px;border:1px solid #CBD5E1;background:#FFFFFF;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;color:#0F172A;">전화 문의</div>
+      <div style="height:44px;border-radius:10px;background:#0F172A;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;color:#FFFFFF;">상세 자료 요청</div>
     </div>
   </body></html>`;
+}
+
+function computeImRealFinancials(im: (typeof IM_SHOWCASE_8)[number]) {
+  const askWon = im.askingPriceManwon * 10_000;
+  let totalDepositWon = 0;
+  let annualRentWon = 0;
+  let occupiedUnits = 0;
+  let totalUnits = 0;
+
+  if (im.rawTsv) {
+    const parsed = parseTsvRentRoll(im.rawTsv);
+    totalUnits = parsed.rows.length;
+    totalDepositWon = (parsed.totalDepositManwon || 0) * 10_000;
+    annualRentWon = (parsed.totalMonthlyRentManwon || 0) * 10_000 * 12;
+    for (const r of parsed.rows) {
+      if (r.status !== 'vacant') occupiedUnits += 1;
+    }
+    // IM-02 includes mechanical parking fixed monthly income (198만원/월 = 연 2,376만원)
+    if (im.id === 'IM-02') {
+      annualRentWon += 1_980_000 * 12;
+    }
+  } else if (Array.isArray(im.directRentRoll)) {
+    totalUnits = im.directRentRoll.length;
+    for (const r of im.directRentRoll) {
+      totalDepositWon += (r.depositManwon || 0) * 10_000;
+      annualRentWon += (r.monthlyRentManwon || 0) * 10_000 * 12;
+      if (r.status !== 'vacant') occupiedUnits += 1;
+    }
+  }
+
+  const netInvestWon = Math.max(1, askWon - totalDepositWon);
+  const capRateAsIs =
+    askWon > 0 && annualRentWon > 0
+      ? Math.round((annualRentWon / netInvestWon) * 10000) / 100
+      : 0;
+
+  // IM-02 has explicit 201호 expected rent (보증금 5,000만 / 월 290만)
+  let expDepositWon = 0;
+  let expAnnualRentWon = 0;
+  let capRateStabilized = 0;
+  if (im.id === 'IM-02') {
+    expDepositWon = totalDepositWon + 50_000_000;
+    expAnnualRentWon = annualRentWon + 2_900_000 * 12;
+    capRateStabilized =
+      Math.round((expAnnualRentWon / Math.max(1, askWon - expDepositWon)) * 10000) / 100;
+  }
+
+  return {
+    askWon,
+    totalDepositWon,
+    annualRentWon,
+    capRateAsIs,
+    expDepositWon,
+    expAnnualRentWon,
+    capRateStabilized,
+    occupiedUnits,
+    totalUnits,
+  };
 }
 
 async function buildImSplitHtml(entry: Showcase22CaseGrounding): Promise<string> {
   const im = IM_SHOWCASE_8.find((x) => x.id === entry.caseId)!;
   const safeTitle = fictionalizeShowcaseTextForEgress(im.deliverableTitle || im.title);
   const safeAddr = fictionalizeShowcaseTextForEgress(im.address || '');
-  const askWon = im.askingPriceManwon * 10_000;
   const landPy = im.landAreaSqm ? Math.round(im.landAreaSqm / 3.3058) : 120;
   const gfaPy = im.gfaSqm ? Math.round(im.gfaSqm / 3.3058) : 360;
+  const fin = computeImRealFinancials(im);
+
+  // Rule 26~30 Posture Isolation: never display income yield slide for 100% vacant (IM-03), owner-occupier (IM-04), or development (IM-05)
+  const usePostureSummarySlide =
+    im.posture === 'owner_occupier' ||
+    im.posture === 'development' ||
+    fin.annualRentWon <= 0;
+
+  const rawRone = getRegionalLandPriceRateSeries({ address: im.address });
+  const safeRone = rawRone
+    ? {
+        ...rawRone,
+        regionName: fictionalizeShowcaseTextForEgress(rawRone.regionName || '대상 권역'),
+      }
+    : undefined;
+
+  const landPerPyMan = landPy > 0 && fin.askWon > 0 ? Math.round(fin.askWon / 10_000 / landPy) : 0;
+  const gfaPerPyMan = gfaPy > 0 && fin.askWon > 0 ? Math.round(fin.askWon / 10_000 / gfaPy) : 0;
+
+  const postureSummaryMetrics =
+    im.posture === 'owner_occupier'
+      ? [
+          { label: '매매 희망가', value: `${(im.askingPriceManwon / 10000).toLocaleString('ko-KR')}억원`, sub: '전층 사옥 인도 조건' },
+          { label: '연면적 / 평당가', value: `${gfaPy.toLocaleString('ko-KR')}평`, sub: `연면적당 ${gfaPerPyMan.toLocaleString('ko-KR')}만/평` },
+          { label: '대지면적 / 용도지역', value: `${landPy.toLocaleString('ko-KR')}평`, sub: im.zoning || '제3종일반주거지역' },
+          { label: '주차 / 인도 조건', value: '자주식 14대', sub: '잔금일 전층 명도 (임대수익률 해당 없음)' },
+        ]
+      : im.posture === 'development'
+        ? [
+            { label: '매매 희망가', value: `${(im.askingPriceManwon / 10000).toLocaleString('ko-KR')}억원`, sub: '신축 개발부지 기준' },
+            { label: '대지면적 / 토지단가', value: `${landPy.toLocaleString('ko-KR')}평`, sub: `대지 평당 ${landPerPyMan.toLocaleString('ko-KR')}만/평` },
+            { label: '용도지역', value: im.zoning || '일반상업지역', sub: '법정 건폐율 60% · 조례 용적률 800%' },
+            { label: '명도 특약', value: '잔금 후 6개월 내', sub: '전층 명도 협의 완료 (개발수익률 별도 검토)' },
+          ]
+        : [
+            { label: '매매 희망가', value: `${(im.askingPriceManwon / 10000).toLocaleString('ko-KR')}억원`, sub: '전층 명도 완료 상태' },
+            { label: '현행 보증금 / 월세', value: '0원 / 0원', sub: '현행 임대수익률 0.00% (전층 공실)' },
+            { label: '연면적 / 평당가', value: `${gfaPy.toLocaleString('ko-KR')}평`, sub: `연면적당 ${gfaPerPyMan.toLocaleString('ko-KR')}만/평` },
+            { label: '인수 후 활용', value: '리모델링 · 통사옥', sub: '명도 부담 없이 신규 임차·사옥 구성 가능' },
+          ];
+
+  const postureKeyPoints =
+    im.posture === 'owner_occupier'
+      ? [
+          '자가사용 포스처 전용 구성: 현행 임대수익률 표기를 배제하고 사옥 실사용 면적·평당 단가·주차 여건을 중심으로 검토합니다.',
+          `인수 및 명도 조건: ${fictionalizeShowcaseTextForEgress(im.handoverNote)}`,
+          `입지 및 교통 여건: 대지 ${landPy}평 · 연면적 ${gfaPy}평 규모로 본사 이전 및 임직원 출퇴근 접근성이 우수합니다.`,
+        ]
+      : im.posture === 'development'
+        ? [
+            '신축 개발 포스처 전용 구성: 노후 기존 건물 임대수익률을 배제하고 토지 평당 단가·용도지역·명도 일정을 중심으로 검토합니다.',
+            `토지 및 밀도 여건: ${im.zoning || '일반상업지역'} 정방형 코너 대지 ${landPy}평 (대지 평당 ${landPerPyMan.toLocaleString('ko-KR')}만원)`,
+            `명도 및 착수 조건: ${fictionalizeShowcaseTextForEgress(im.handoverNote)}`,
+          ]
+        : [
+            '전층 명도 완료(점유율 0%): 현행 임대수입이 없으므로 허위 추정 수익률 대신 현행 0원·0.00% 사실과 건물 매입 단가를 투명하게 제시합니다.',
+            `건물 제원 및 단가: 대지 ${landPy}평 · 연면적 ${gfaPy}평 (${im.zoning || '일반상업지역'}, 연면적 평당 ${gfaPerPyMan.toLocaleString('ko-KR')}만원)`,
+            `활용 방향: ${fictionalizeShowcaseTextForEgress(im.handoverNote)}`,
+          ];
 
   const syntheticDeck: any = {
     editorialEdition: 'institutional_standard',
@@ -247,62 +484,81 @@ async function buildImSplitHtml(entry: Showcase22CaseGrounding): Promise<string>
       buildingId: 'f1111111-1111-4111-8111-111111111101',
       doc: { title: safeTitle },
     },
-    sequence: [
-      { dataKey: 'cover', archetype: 'A01', kicker: 'COVER', title: '표지' },
-      { dataKey: 'location', archetype: 'A06', kicker: 'LOCATION', title: '입지 정보' },
-      { dataKey: 'yieldFormula', archetype: 'A23', kicker: 'YIELD', title: '수익률' },
-    ],
+    sequence: usePostureSummarySlide
+      ? [
+          { dataKey: 'cover', archetype: 'A01', kicker: 'COVER', title: '표지' },
+          {
+            dataKey: 'summary',
+            archetype: 'A02',
+            kicker:
+              im.posture === 'owner_occupier'
+                ? 'OWNER-OCCUPIER OVERVIEW'
+                : im.posture === 'development'
+                  ? 'DEVELOPMENT LAND OVERVIEW'
+                  : 'VACANT VALUE-ADD OVERVIEW',
+            title:
+              im.posture === 'owner_occupier'
+                ? '사옥 인수 및 공간 개요'
+                : im.posture === 'development'
+                  ? '신축부지 토지 · 개발 개요'
+                  : '전층 명도 · 리모델링 개요',
+          },
+        ]
+      : [
+          { dataKey: 'cover', archetype: 'A01', kicker: 'COVER', title: '표지' },
+          { dataKey: 'yieldFormula', archetype: 'A23', kicker: 'YIELD & VALUATION', title: '수익률 및 권역 지가' },
+        ],
     dataMap: {
       cover: {
         title: safeTitle,
         address: safeAddr,
+        coverImageUrl: im.photos[0]?.url || '',
+        coverPhotoCaption: im.photos[0]?.caption ? fictionalizeShowcaseTextForEgress(im.photos[0].caption) : '',
         companyName: '표준 파트너스 공인중개사사무소',
         representativeName: '김도윤',
         documentDate: '2026. 10',
         officeAddress: '서울특별시 영등포구 여의금융로 일대',
         coverSummaryItems: [
-          { label: '매매 희망가', value: im.askingPriceManwon > 0 ? `${(im.askingPriceManwon / 10000).toLocaleString('ko-KR')}억원` : '가격 협의' },
-          { label: '대지 / 연면적', value: `${landPy}평 / ${gfaPy}평` },
+          {
+            label: '매매 희망가',
+            value:
+              im.askingPriceManwon > 0
+                ? `${(im.askingPriceManwon / 10000).toLocaleString('ko-KR')}억원`
+                : '가격 협의',
+          },
+          { label: '대지 / 연면적', value: `${landPy.toLocaleString('ko-KR')}평 / ${gfaPy.toLocaleString('ko-KR')}평` },
           { label: '투자 유형', value: im.postureLabel },
         ],
       },
-      location: {
-        right: {
-          sub: '입지 및 접근성 분석 (표 셀 패딩 · 하단 시그널 박스 중앙 정렬)',
-          rows: [
-            ['소재 권역', safeAddr],
-            ['용도지역', im.zoning || '일반상업지역'],
-            ['인수·명도', fictionalizeShowcaseTextForEgress(im.handoverNote).slice(0, 46)],
-          ],
-          locationGrades: [
-            { label: '역세권 접근성', grade: '우수', basis: '도보 역세권 핵심 동선' },
-            { label: '상권 활성도', grade: '양호', basis: '배후 직장인·상업 수요 견조' },
-            { label: '가시성·접면', grade: '우수', basis: '전면 도로 코너 가시성 확보' },
-            { label: '지가 안정성', grade: '양호', basis: '최근 5개년 연속 지가 상승' },
-          ],
-        },
+      summary: {
+        leadSentence: fictionalizeShowcaseTextForEgress(im.handoverNote),
+        metrics: postureSummaryMetrics,
+        keyPoints: postureKeyPoints,
       },
       yieldFormula: {
-        askingPrice: askWon > 0 ? askWon : 7_700_000_000,
-        totalDeposit: 300_000_000,
-        annualRent: 310_000_000,
-        capRateAsIs: 4.19,
-        capRateStabilized: 4.65,
+        askingPrice: fin.askWon,
+        totalDeposit: fin.totalDepositWon,
+        annualRent: fin.annualRentWon,
+        capRateAsIs: fin.capRateAsIs,
+        ...(fin.capRateStabilized > 0
+          ? {
+              capRateStabilized: fin.capRateStabilized,
+              yieldSet: {
+                grossYieldNetOfDeposit: fin.capRateAsIs,
+                stabilized: {
+                  value: fin.capRateStabilized,
+                  annualRentKrw: fin.expAnnualRentWon,
+                  depositKrw: fin.expDepositWon,
+                },
+              },
+            }
+          : {}),
         landAreaSqm: im.landAreaSqm || 396,
         grossFloorAreaSqm: im.gfaSqm || 1190,
         stabilizedAssumption: fictionalizeShowcaseTextForEgress(
-          im.brokerExtras?.post_acquisition_plan || '임대차 승계 및 공실 정상화 기준',
-        ).slice(0, 56),
-        regionalLandPriceRates: {
-          regionName: '대상 권역',
-          points: [
-            { year: 2021, ratePct: 3.4 },
-            { year: 2022, ratePct: 2.6 },
-            { year: 2023, ratePct: 1.5 },
-            { year: 2024, ratePct: 2.8 },
-            { year: 2025, ratePct: 3.9 },
-          ],
-        },
+          im.brokerExtras?.post_acquisition_plan || im.handoverNote,
+        ),
+        regionalLandPriceRates: safeRone,
       },
     },
   };
@@ -310,11 +566,13 @@ async function buildImSplitHtml(entry: Showcase22CaseGrounding): Promise<string>
   const fullVectorHtml = await renderPreparedDeckToVectorHtml(syntheticDeck, {
     embedFonts: false,
   });
-  // Extract <style> and the 3 <section class="im-slide-page..."> blocks to display Cover + Yield side-by-side!
   const styleMatch = fullVectorHtml.match(/<style>([\s\S]*?)<\/style>/);
   const sections = fullVectorHtml.match(/<section class="im-slide-page[\s\S]*?<\/section>/g) ?? [];
   const coverSec = sections[0] ?? '';
-  const detailSec = sections[2] ?? sections[1] ?? '';
+  const detailSec = sections[1] ?? '';
+  const rightSlideCaption = usePostureSummarySlide
+    ? '우: 포스처 전용 개요(허위 수익률 배제 · 사옥/개발/전층명도 실측 제원)'
+    : '우: A23 실측 렌트롤 수익률 · 권역별 한국부동산원 지가 추이';
 
   return `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"/>
   <style>
@@ -328,7 +586,7 @@ async function buildImSplitHtml(entry: Showcase22CaseGrounding): Promise<string>
   </style></head><body>
     <div class="case-banner">
       <span class="case-pill">${escHtml(entry.caseId)} · ${escHtml(im.postureLabel)}</span>
-      <span style="font-size:13.5px;font-weight:700;color:#CBD5E1;">좌: A01 표지(소재지 다음줄 분리) · 우: A23 수익률/R-ONE 차트(막대-수치 12px 간격)</span>
+      <span style="font-size:13.5px;font-weight:700;color:#CBD5E1;">좌: A01 표지 · ${escHtml(rightSlideCaption)}</span>
     </div>
     <div class="pair-wrap">
       <div class="slide-scale-box">${coverSec}</div>
@@ -353,8 +611,8 @@ async function renderShowcaseContactSheets(params: {
 
   const page = await browser.newPage();
   try {
-    // 1) Newsletters (390×900)
-    await page.setViewportSize({ width: 390, height: 900 });
+    // 1) Newsletters (exact 390px 1:1 width preserved so xlarge 21px vs standard 15px scale is never compressed!)
+    await page.setViewportSize({ width: 390, height: 1520 });
     for (const entry of catalog.filter((c) => c.category === 'newsletter')) {
       const html = buildNewsletterCardHtml(entry);
       await page.setContent(html, { waitUntil: 'domcontentloaded' });
@@ -373,11 +631,11 @@ async function renderShowcaseContactSheets(params: {
       dcCells.push({ pngPath });
     }
 
-    // 3) IMs (1320×420 split pair)
+    // 3) IMs (1320×420 split pair — wait for cover image load up to 4s)
     await page.setViewportSize({ width: 1320, height: 420 });
     for (const entry of catalog.filter((c) => c.category === 'im')) {
       const html = await buildImSplitHtml(entry);
-      await page.setContent(html, { waitUntil: 'domcontentloaded' });
+      await page.setContent(html, { waitUntil: 'load', timeout: 6000 }).catch(() => {});
       const pngPath = path.join(shotsDir, `${entry.caseId}.png`);
       await page.screenshot({ path: pngPath, fullPage: true });
       imCells.push({ pngPath });
@@ -392,14 +650,14 @@ async function renderShowcaseContactSheets(params: {
       outFile: path.join(packDir, 'contact-sheet-newsletter-6.png'),
       columns: 3,
       cellWidth: 390,
-      cellHeight: 880,
+      cellHeight: 1560,
     }),
     composeContactSheetPng({
       cells: dcCells,
       outFile: path.join(packDir, 'contact-sheet-dealcard-8.png'),
       columns: 4,
       cellWidth: 390,
-      cellHeight: 760,
+      cellHeight: 780,
     }),
     composeContactSheetPng({
       cells: imCells,

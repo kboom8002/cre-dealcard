@@ -783,6 +783,20 @@ export function checkSensitivePoint(text: string, pointIndex: number): BlindViol
     }
   }
 
+  // 4c. Unconfirmed lease negotiations / disguised brand hints (e.g. "1층 대형 프랜차이즈 카페 입점 협의 중")
+  const unconfirmedLeaseMatch = text.match(
+    /(?:대형|유명)?\s*(?:프랜차이즈|브랜드)(?:\s*(?:카페|매장|점포|임차인))?\s*(?:입점|임차|계약)\s*(?:협의\s*중|논의\s*중|추진\s*중)/,
+  );
+  if (unconfirmedLeaseMatch) {
+    violations.push({
+      pointIndex,
+      pointText: text,
+      reason: `미확정 임차 협의 문구(${unconfirmedLeaseMatch[0].trim()})는 과장 광고 및 협상 노출 우려가 있어 입지·가시성 장점으로 적어 주세요.`,
+      keyword: unconfirmedLeaseMatch[0].trim(),
+      severity: 'error',
+    });
+  }
+
   // 5. PII and owner names
   for (const pii of PII_KEYWORDS) {
     if (text.includes(pii)) {
@@ -1051,6 +1065,12 @@ export function cleanBlindPoints(points: string[]): string[] {
         cleaned = cleaned.replace(new RegExp(brand, 'g'), '대형 프랜차이즈');
       }
     }
+
+    // Sanitize unconfirmed franchise lease-negotiation phrases after brand masking
+    cleaned = cleaned.replace(
+      /(?:1층\s*)?(?:대형|유명)?\s*(?:프랜차이즈|브랜드)(?:\s*(?:카페|매장|점포|임차인))?\s*(?:입점|임차|계약)\s*(?:협의\s*중|논의\s*중|추진\s*중)/g,
+      (m) => (/^1층/.test(m.trim()) ? '1층 대로변 가시성·임차 수요 우수' : '전면 상가 가시성·임차 수요 우수'),
+    );
 
     return cleaned;
   });

@@ -13,6 +13,8 @@ import {
   verifyCouncilGovernanceInvariants,
 } from '@/lib/qa/frontier-council';
 import { countDealCardChars } from '@/lib/deal-card/copy-limits';
+import { cleanBlindPoints, validateBlindPoints } from '@/lib/deal-card/blind-guard';
+import { IM_SHOWCASE_8 } from '@/lib/qa/output-showcase-scenarios';
 import { collectSourceGoldenNeedles } from '../../../scripts/qa/council-fixtures/fictionalize-golden';
 
 const PUBLIC_SUBWAY_STATION_RE = /^[가-힣0-9]{2,8}역$/;
@@ -54,6 +56,24 @@ describe('22-Showcase × 3-Frontier App Co-Evolution Pipeline (CC-01 ~ CC-05)', 
     const needles = collectSourceGoldenNeedles(process.cwd()).filter(
       (n) => !PUBLIC_SUBWAY_STATION_RE.test(n),
     );
+    // Round 1 Co-Evolution Immunity: non-administrative '*면' nouns + floor numbers NEVER corrupt `1층` -> `일대층`
+    expect(fictionalizeShowcaseTextForEgress('대로·공원 접면 1층에 검증된 브랜드')).toBe(
+      '대로·공원 접면 1층에 검증된 브랜드',
+    );
+    expect(fictionalizeShowcaseTextForEgress('지번(1263) 비노출')).toBe('지번(비공개) 비노출');
+    expect(evidenceMd).not.toMatch(/일대층|일대호|지번\(\d+\)/);
+
+    // Round 1 Co-Evolution Immunity: IM customer-facing postureLabel & handoverNote have ZERO QA test tags
+    for (const im of IM_SHOWCASE_8) {
+      expect(im.postureLabel).not.toMatch(/TSV|무사진|21호실|\(표준\)/);
+      expect(im.handoverNote).not.toMatch(/TSV|자동 보간/);
+    }
+
+    // Round 1 Co-Evolution Immunity: Blind-guard blocks & cleans unconfirmed franchise lease negotiations
+    const unconfirmedCheck = validateBlindPoints(['1층 대형 프랜차이즈 카페 입점 협의 중']);
+    expect(unconfirmedCheck.isValid).toBe(false);
+    expect(cleanBlindPoints(['1층 스타벅스 입점 협의 중'])[0]).not.toContain('협의 중');
+
     const audit = auditEgressPack(files, {
       needles,
       allowDemoSeedUuids: true,
@@ -92,8 +112,8 @@ describe('22-Showcase × 3-Frontier App Co-Evolution Pipeline (CC-01 ~ CC-05)', 
       reasonCode: 'hook_persuasion_weak',
       severity: 'major',
       governanceScope: 'auto_patchable',
-      originalText: '서원역 일반상업지역 정방형 코너 신축부지',
-      suggestedText: '서원역 상업지역 정방형 코너 신축 개발부지',
+      originalText: '서원역 상업지역 정방형 코너 신축부지',
+      suggestedText: '서원역 상업지역 정방형 코너 개발부지',
       note: '서원역(이대역) 개발부지 성격 선명화',
     });
     rawReplies.claude = `\`\`\`json\n${JSON.stringify(claudeParsed, null, 2)}\n\`\`\``;
@@ -119,8 +139,8 @@ describe('22-Showcase × 3-Frontier App Co-Evolution Pipeline (CC-01 ~ CC-05)', 
     // Claude's fictionalized quote "서원역..." is accepted AND reverse-mapped back to canonical "이대역..."!
     const dc05Pin = report.autoPatchableQueue.find((p) => p.caseId === 'DC-05');
     expect(dc05Pin).toBeDefined();
-    expect(dc05Pin?.originalText).toBe('이대역 일반상업지역 정방형 코너 신축부지');
-    expect(dc05Pin?.suggestedText).toBe('이대역 상업지역 정방형 코너 신축 개발부지');
+    expect(dc05Pin?.originalText).toBe('이대역 상업지역 정방형 코너 신축부지');
+    expect(dc05Pin?.suggestedText).toBe('이대역 상업지역 정방형 코너 개발부지');
 
     // ChatGPT's human_tier1_2_decision pin stays in humanDecisionQueue (CC-04)
     expect(report.humanDecisionQueue.some((p) => p.caseId === 'NL-M2')).toBe(true);
@@ -133,7 +153,7 @@ describe('22-Showcase × 3-Frontier App Co-Evolution Pipeline (CC-01 ~ CC-05)', 
 
     const md = renderShowcase22CouncilMarkdown(report);
     expect(md).toContain('AUTO_PATCHABLE');
-    expect(md).toContain('이대역 상업지역 정방형 코너 신축 개발부지');
+    expect(md).toContain('이대역 상업지역 정방형 코너 개발부지');
 
     // CC-01 Builder Exclusion + CC-03 Anti-Sycophancy Disqualification check
     const sycophantChatgpt = JSON.parse(

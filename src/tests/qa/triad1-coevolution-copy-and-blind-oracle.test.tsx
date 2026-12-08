@@ -404,7 +404,7 @@ describe("Triad-1 Co-Evolution Loop — Copy V2/V3, True-Blind Spec & Telemetry 
           pub.hero.bandedPrice,
           pub.og.title,
           ...pub.dealPoints,
-          "매도인 기밀 보호를 위해 상세 면적·층별 임대차·건축 제원은 상세 자료(IM) 요청 시 공개됩니다.",
+          "매도인 요청에 따라 상세 면적과 층별 임대 현황, 건물 정보는 상세 자료 요청 시 안내해 드립니다.",
         ].join(" | "),
         headline: pub.og.title,
         areaBadgeText: pub.hero.bandedArea,

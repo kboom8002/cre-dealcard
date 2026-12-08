@@ -1808,7 +1808,7 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
           className="rounded-2xl bg-white border border-slate-300 px-4 py-3.5 shadow-xs text-[#0F172A] break-keep"
         >
           <p className="text-[15px] font-semibold text-slate-700 leading-relaxed">
-            🔒 매도인 기밀 보호를 위해 상세 면적·층별 임대차·건축 제원은 <strong className="font-extrabold text-[#0F172A]">상세 자료(IM) 요청 시</strong> 공개됩니다.
+            🔒 매도인 요청에 따라 상세 면적과 층별 임대 현황, 건물 정보는 <strong className="font-extrabold text-[#0F172A]">상세 자료 요청 시</strong> 안내해 드립니다.
           </p>
         </section>
 

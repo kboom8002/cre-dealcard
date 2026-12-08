@@ -192,11 +192,15 @@ export function fictionalizeShowcaseTextForEgress(raw: string): string {
   if (!raw) return '';
   let s = raw;
 
-  // 1) Mask explicit lot numbers after dong/ga BEFORE place-name substitution so `서초동 1364-28` becomes `서초동 일대` -> `남부동 일대`
+  // 1) Mask explicit lot numbers after administrative dong/ga/eup/myeon/ri BEFORE place-name substitution.
+  //    CRITICAL: Exclude non-administrative '*면' nouns (접면/전면/측면/후면/양면/이면/평면/단면/화면/지면) AND
+  //    never match numbers followed by floor/unit/metric suffixes (`1층`, `2호선`, `100평`) so `접면 1층` NEVER turns into `접면 일대층`!
   s = s.replace(
-    /([가-힣0-9]{1,12}(?:동(?:\d+가)?|[1-9]가|읍|면|리))\s+(?:산\s*)?\d{1,4}(?:-\d{1,4})?(?:\s*외\s*\d+\s*필지)?/g,
+    /\b(?!(?:접면|전면|측면|후면|양면|이면|평면|단면|화면|지면|방면|정면|내면|외면|표면)\s)([가-힣0-9]{1,12}(?:동(?:\d+가)?|[1-9]가|읍|면|리))\s+(?:산\s*)?\d{1,4}(?:-\d{1,4})?(?:\s*외\s*\d+\s*필지)?(?!\s*(?:층|F|호|호선|평|㎡|억|만|원|%|년|월|일|분|초|개|건|대|필지|m|km))/g,
     '$1 일대',
   );
+  // Also scrub parenthesized raw integer lot numbers in QA oracle notes (e.g. `지번(1263)` -> `지번(비공개)`)
+  s = s.replace(/지번\(\s*\d{1,5}(?:-\d{1,5})?\s*\)/g, '지번(비공개)');
   s = s.replace(
     /([가-힣0-9]{1,14}(?:대로|로|길))\s+\d{1,4}(?:-\d{1,3})?(?!\s*(?:길|번길|호선|층|평|억|만|원|%|년|월|일|분|m|km))/g,
     '$1 일대',
@@ -303,69 +307,69 @@ export const CANONICAL_V3_SHOWCASE_DEALCARD_COPY: Readonly<
     use: '근린생활시설',
     headline: '경의선숲길 코너 전층 만실 근생빌딩',
     points: [
-      '경의선숲길 전면 코너로 가시성 우수',
-      '지하1층~4층 우량 리테일 전층 만실',
-      '보증금 2.2억·월 1,817만 안정 수익',
+      '공원 산책로 접면으로 상가 가시성 우수',
+      '전층 상가·스튜디오 공실 없이 만실 운영',
+      '보증금 2억대·월 1,800만대 안정 수익',
     ],
   },
   'DC-02': {
     region: '마포구 서교동',
     use: '근린생활시설',
-    headline: '합정역 도보권 리모델링 밸류애드 근생',
+    headline: '합정역 도보권 수익 개선형 근생빌딩',
     points: [
-      '합정역 도보권 유동인구 풍부한 상권',
-      '1·3층 우량 임차 운영으로 기본 수익 확보',
-      '2층 공실 리뉴얼·신규 임차 밸류애드',
+      '합정역 도보권 배후 수요 탄탄한 상권',
+      '1·3층 안정 임차로 공실 리뉴얼 부담 방어',
+      '2층 공실 신규 임차 시 임대수익 상승 여력',
     ],
   },
   'DC-03': {
     region: '부천시 심곡동',
-    use: '상업용 빌딩',
-    headline: '부천역세권 전층 명도완료 밸류애드 빌딩',
+    use: '근린생활시설',
+    headline: '부천역세권 전층 명도완료 리모델링 빌딩',
     points: [
       '심곡동 중심 일반상업지역 역세권 입지',
-      '전층 명도 완료로 매수 즉시 착공 가능',
-      '통사옥 입주·맞춤형 리모델링 적합',
+      '전층 명도 완료로 리모델링·임대 구성 유리',
+      '통사옥 입주·맞춤형 업종 재구성 적합',
     ],
   },
   'DC-04': {
     region: '서초구 서초동',
     use: '업무시설 (사옥)',
-    headline: '강남·양재역 인접 즉시입주 법인 사옥',
+    headline: '양재·강남역 인접 잔금 즉시입주 사옥',
     points: [
-      '강남·양재역 접근성 우수한 서초권역',
+      '더블역세권 입지로 임직원 출퇴근 편리',
       '잔금 시 전층 명도로 자가 사옥 즉시 입주',
-      '자주식 주차 14대 확보한 반듯한 업무공간',
+      '자주식 주차 10대 이상 확보한 업무공간',
     ],
   },
   'DC-05': {
     region: '마포구 대흥동',
     use: '상업지역 신축부지',
-    headline: '이대역 일반상업지역 정방형 코너 신축부지',
+    headline: '이대역 상업지역 정방형 코너 신축부지',
     points: [
-      '이대·신촌역 도보권 일반상업지역 코너',
-      '대지 약 110평대 정방형으로 신축 설계 유리',
-      '단기 임대 운영 후 명도·신축 가능',
+      '이대·신촌역 도보권 전면 코너 토지 입지',
+      '정방형 대지 구조로 신축 평면 설계 유리',
+      '잔금 후 6개월 내 전층 명도 특약 완료',
     ],
   },
   'DC-06': {
     region: '강남구 역삼동',
     use: '대형 오피스 빌딩',
-    headline: '테헤란로 코어 마스터리스 프라임 오피스',
+    headline: '테헤란로변 역세권 통임차 프라임 오피스',
     points: [
-      '테헤란로 코어 역세권 대로변 랜드마크',
-      '1층 금융기관·전층 공유오피스 마스터리스',
-      '장기 통임차 기반 안정적 대형 현금흐름',
+      '테헤란로 역세권 대로변 코너 프라임 입지',
+      '자가사용 호실 외 금융권·우량 법인 임차',
+      '장기 법인 임차 기반 안정적 임대 현금흐름',
     ],
   },
   'DC-07': {
     region: '영등포구 당산동4가',
     use: '근린생활시설',
-    headline: '당산역 다필지 코너 시세대비 급매 근생',
+    headline: '당산역 3필지 통합 코너 역세권 근생',
     points: [
       '2·9호선 당산역세권 3필지 통합 코너 입지',
-      '1층 대형 프랜차이즈 카페 입점 협의 중',
-      '인근 시세 대비 가격 경쟁력 갖춘 우량 물건',
+      '1층 대로변 코너로 가시성·임차 수요 우수',
+      '환승역 코너 상권 내 매입 단가 경쟁력 우수',
     ],
   },
   'DC-08': {
@@ -374,8 +378,8 @@ export const CANONICAL_V3_SHOWCASE_DEALCARD_COPY: Readonly<
     headline: '보정역 도보권 장기 우량임차 근생빌딩',
     points: [
       '보정역 도보권 대단지 배후 핵심 상권',
-      '카페·레스토랑·클리닉 장기 우량 임차',
-      '공실 없이 안정적으로 운영 중인 매물',
+      '카페·음식점·병의원 장기 우량 임차 운영',
+      '전층 공실 없이 안정적으로 임대 운영 중',
     ],
   },
 } as const;
@@ -505,7 +509,7 @@ export function buildShowcase22GroundingCatalog(): Showcase22CaseGrounding[] {
     const slots: Showcase22CopySlot[] = [
       makeSlot(
         `${dc.id}:quad`,
-        '상단 4분할 타일 (지역 · 용도 · 개략 평대 · 가격 구간)',
+        '상단 4분할 타일 (지역 · 용도 · 면적 범위 · 희망가 구간)',
         `${normalized.region} | ${normalized.use} | ${formatBlindAreaBandForShowcase(dc)} | ${normalized.priceBand}`,
       ),
       makeSlot(`${dc.id}:headline`, '한 줄 제목 (≤24자)', normalized.headline || v3.headline),
@@ -514,8 +518,8 @@ export function buildShowcase22GroundingCatalog(): Showcase22CaseGrounding[] {
       makeSlot(`${dc.id}:point3`, '장점 3줄 (≤28자)', normalized.points[2]),
       makeSlot(
         `${dc.id}:blindNotice`,
-        'True-Blind 제원 비공개 안내 배너 & 하단 고정 CTA',
-        '매도인 기밀 보호를 위해 상세 면적·층별 임대차·건축 제원은 상세 자료(IM) 요청 시 공개됩니다. | [전화 문의] [상세 자료(IM) 요청]',
+        'True-Blind 안내 배너 · 중개사무소 표기 · 하단 고정 CTA',
+        '매도인 요청에 따라 상세 면적과 층별 임대 현황, 건물 정보는 상세 자료 요청 시 안내해 드립니다. | 표준 파트너스 공인중개사사무소 · 대표 김도윤 | [전화 문의] [상세 자료 요청]',
       ),
     ];
 

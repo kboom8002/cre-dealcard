@@ -770,7 +770,7 @@ function renderRoneSvgChart(
     .join('');
 
   return `<div class="rone-chart-card">
-    <div class="rone-chart-title">${esc(regionName)} 연간 지가변동률 최근 5개년 (X축=연도)</div>
+    <div class="rone-chart-title">${esc(regionName)} 연간 지가변동률 추이 (최근 5개년)</div>
     <svg viewBox="0 0 ${svgW} ${svgH}" width="100%" height="190" style="display:block;overflow:visible;">
       <line x1="8" y1="${baseLineY}" x2="${svgW - 8}" y2="${baseLineY}" stroke="var(--line)" stroke-width="1.5" />
       ${barsSvg}
@@ -802,8 +802,16 @@ function renderYieldSlide(slideNum: number, kicker: string, title: string, data:
   const landSqm = Number(data.landAreaSqm ?? 0) || 0;
   const gfaSqm = Number(data.grossFloorAreaSqm ?? 0) || 0;
 
-  const fmtEok = (krw: number) =>
-    krw >= 100_000_000 ? `${(krw / 100_000_000).toFixed(1)}억원` : `${Math.round(krw / 10_000).toLocaleString()}만원`;
+  const fmtEok = (krw: number) => {
+    if (krw <= 0) return '0원';
+    if (krw >= 100_000_000) {
+      return `${(krw / 100_000_000).toLocaleString('ko-KR', {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+      })}억원`;
+    }
+    return `${Math.round(krw / 10_000).toLocaleString('ko-KR')}만원`;
+  };
 
   const netAsIs = askingPrice - totalDeposit;
   const netExp = askingPrice - (expDepKrw > 0 ? expDepKrw : totalDeposit);
@@ -843,12 +851,27 @@ function renderYieldSlide(slideNum: number, kicker: string, title: string, data:
     leftRows.push(['연면적 평당 매매가', `${gfaPerPyMan.toLocaleString()}만 원/평 (${formatPyeong(gfaSqm, 1)}평 기준)`]);
   }
 
+  const cleanAssumption = String(
+    data.stabilizedAssumption || '보증금 승계 및 임대 운영 정상화 시 현금흐름 개선',
+  )
+    .trim()
+    .replace(/\.+$/, '');
+  const isZeroIncome = annualRent <= 0 && capStab <= 0 && capAsIs <= 0;
+
   const leftHtml = `<div class="yld-left">
     <div class="yld-hero-card">
       <div class="yh-row">
         <div>
-          <div class="yh-lbl">${capStab > 0 ? '기대수익률 (전환·개선 가정)' : '현행 임대수익률 (매매가−보증금)'}</div>
-          <div class="yh-val">${(capStab > 0 ? capStab : capAsIs).toFixed(2)}%</div>
+          <div class="yh-lbl">${
+            isZeroIncome
+              ? '현행 임대수익률 (전층 공실 · 임대수입 없음)'
+              : capStab > 0
+                ? '기대수익률 (전환·개선 가정)'
+                : '현행 임대수익률 (매매가−보증금)'
+          }</div>
+          <div class="yh-val">${
+            isZeroIncome ? '0.00%' : `${(capStab > 0 ? capStab : capAsIs).toFixed(2)}%`
+          }</div>
         </div>
         ${
           capStab > 0 && capAsIs > 0
@@ -856,7 +879,7 @@ function renderYieldSlide(slideNum: number, kicker: string, title: string, data:
             : ''
         }
       </div>
-      ${data.stabilizedAssumption ? `<div class="yh-formula">◇ 분석가정: ${esc(data.stabilizedAssumption)}</div>` : ''}
+      ${data.stabilizedAssumption ? `<div class="yh-formula">◇ 분석가정: ${esc(cleanAssumption)}</div>` : ''}
     </div>
     <table class="kv-clean compact">
       <tbody>
@@ -889,7 +912,7 @@ function renderYieldSlide(slideNum: number, kicker: string, title: string, data:
             ? `<strong>전환 후 수익률 +${deltaPct.toFixed(2)}%p 개선 여력</strong> · `
             : ''
         }
-        ${esc(data.stabilizedAssumption || '보증금 승계 및 임대 운영 정상화 시 현금흐름 개선')}. 최근 5년 연속 지가 상승 권역 기반 하방 경직성 확보.
+        ${esc(cleanAssumption)}. 최근 5년 연속 지가 상승 권역 기반 하방 경직성 확보.
       </div>
     </div>
   </div>`;
@@ -1232,7 +1255,8 @@ html, body {
 .kv-clean th, .kv-clean td { border-bottom: 1px solid var(--line); padding: 9px 14px; font-size: 12.5px; line-height: 1.5; text-align: left; vertical-align: middle; }
 .kv-clean th { width: 142px; background: var(--tint); color: var(--ink2); font-weight: 800; }
 .kv-clean td { color: var(--ink); font-weight: 600; }
-.kv-clean.compact th, .kv-clean.compact td { padding: 7px 12px; font-size: 12px; line-height: 1.5; }
+.kv-clean.compact th, .kv-clean.compact td { padding: 8px 12px; font-size: 12px; line-height: 1.5; }
+.yld-left .kv-clean.compact td { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
 .kv-clean tr:last-child th, .kv-clean tr:last-child td { border-bottom: none; }
 .sub-extra { font-size: 11px; color: var(--mute); margin-top: 2px; }
 
