@@ -62,6 +62,9 @@ describe('22-Showcase × 3-Frontier App Co-Evolution Pipeline (CC-01 ~ CC-05)', 
     expect(fictionalizeShowcaseTextForEgress('대로·공원 접면 1층에 검증된 브랜드')).toBe(
       '대로·공원 접면 1층에 검증된 브랜드',
     );
+    expect(fictionalizeShowcaseTextForEgress('서울특별시 마포구 동교동 189-6')).toBe(
+      '서울특별시 마포구 동교동 일대',
+    );
     expect(fictionalizeShowcaseTextForEgress('지번(1263) 비노출')).toBe('지번(비공개) 비노출');
     expect(evidenceMd).not.toMatch(/일대층|일대호|지번\(\d+\)/);
 

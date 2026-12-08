@@ -196,7 +196,7 @@ export function fictionalizeShowcaseTextForEgress(raw: string): string {
   //    CRITICAL: Exclude non-administrative '*면' nouns (접면/전면/측면/후면/양면/이면/평면/단면/화면/지면) AND
   //    never match numbers followed by floor/unit/metric suffixes (`1층`, `2호선`, `100평`) so `접면 1층` NEVER turns into `접면 일대층`!
   s = s.replace(
-    /\b(?!(?:접면|전면|측면|후면|양면|이면|평면|단면|화면|지면|방면|정면|내면|외면|표면)\s)([가-힣0-9]{1,12}(?:동(?:\d+가)?|[1-9]가|읍|면|리))\s+(?:산\s*)?\d{1,4}(?:-\d{1,4})?(?:\s*외\s*\d+\s*필지)?(?!\s*(?:층|F|호|호선|평|㎡|억|만|원|%|년|월|일|분|초|개|건|대|필지|m|km))/g,
+    /(?:^|(?<=[\s(·,/]))(?!(?:접면|전면|측면|후면|양면|이면|평면|단면|화면|지면|방면|정면|내면|외면|표면)\s)([가-힣0-9]{1,12}(?:동(?:\d+가)?|[1-9]가|읍|면|리))\s+(?:산\s*)?\d{1,4}(?:-\d{1,4})?(?:\s*외\s*\d+\s*필지)?(?!\s*(?:층|F|호|호선|평|㎡|억|만|원|%|년|월|일|분|초|개|건|대|필지|m|km))/g,
     '$1 일대',
   );
   // Also scrub parenthesized raw integer lot numbers in QA oracle notes (e.g. `지번(1263)` -> `지번(비공개)`)

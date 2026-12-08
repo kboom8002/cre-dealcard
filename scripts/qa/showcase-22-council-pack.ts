@@ -212,7 +212,7 @@ function buildNewsletterCardHtml(entry: Showcase22CaseGrounding): string {
 
   const dealSectionLabel =
     nl.id === 'NL-M2'
-      ? '추천 블라인드 매물 · 영등포·인접 합정'
+      ? '추천 매물 · 영등포·인접권'
       : nl.id === 'NL-W1'
         ? '추천 블라인드 매물 · 서울·수도권'
         : '추천 블라인드 매물';
@@ -464,18 +464,18 @@ async function buildImSplitHtml(entry: Showcase22CaseGrounding): Promise<string>
       ? [
           '전층 단독 사옥 활용: 잔금일 전층 공실 인도로 명도 지연 없이 본사 입주 및 인테리어 착수가 가능합니다.',
           `건물 제원 및 주차: 대지 ${landPy}평 · 연면적 ${gfaPy}평(평당 ${gfaPerPyMan.toLocaleString('ko-KR')}만원), 자주식 주차 14대를 확보했습니다.`,
-          `인수 및 입지 여건: ${fictionalizeShowcaseTextForEgress(im.handoverNote)}`,
+          '입지 및 교통 접근성: 더블역세권 업무 권역에 인접해 임직원 출퇴근 및 내방객 방문 동선이 편리합니다.',
         ]
       : im.posture === 'development'
         ? [
             `상업지역 정방형 코너 대지: ${im.zoning || '일반상업지역'} 대지 ${landPy}평(대지 평당 ${landPerPyMan.toLocaleString('ko-KR')}만원), 전면 가시성이 우수합니다.`,
             '개발 밀도 여건: 법정 건폐율 60% · 서울시 조례 용적률 800% 적용 대상지로 신축 근생·사옥 개발에 유리합니다.',
-            `명도 및 착수 조건: ${fictionalizeShowcaseTextForEgress(im.handoverNote)}`,
+            '배후 상권 및 활용성: 역세권·대학가 유동인구가 풍부한 코너 필지로 신축 후 상가·업무 복합 임대에 적합합니다.',
           ]
         : [
             '전층 명도 완료(점유율 0%): 현행 보증금 0원 · 월 임대료 0원(현행 임대수익률 0.00%) 상태로 인도됩니다.',
             `건물 제원 및 매입 단가: 대지 ${landPy}평 · 연면적 ${gfaPy}평 (${im.zoning || '일반상업지역'}, 연면적 평당 ${gfaPerPyMan.toLocaleString('ko-KR')}만원)`,
-            `인수 후 활용 방향: ${fictionalizeShowcaseTextForEgress(im.handoverNote)}`,
+            '리모델링 및 업종 재구성: 기존 임차인 명도 협의 부담 없이 매수 후 즉시 내외관 수선 및 신규 임차 구성이 가능합니다.',
           ];
 
   const syntheticDeck: any = {
