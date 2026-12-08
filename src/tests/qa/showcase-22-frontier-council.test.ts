@@ -1,0 +1,160 @@
+import { describe, expect, it } from 'vitest';
+import {
+  auditEgressPack,
+  buildFixtureShowcase22RawReplies,
+  buildShowcase22AppPrompt,
+  buildShowcase22EvidenceMarkdown,
+  buildShowcase22GroundingCatalog,
+  compileShowcase22CouncilReport,
+  fictionalizeShowcaseTextForEgress,
+  FRONTIER_PROVIDERS,
+  renderShowcase22CouncilMarkdown,
+  reverseFictionalShowcaseText,
+  verifyCouncilGovernanceInvariants,
+} from '@/lib/qa/frontier-council';
+import { countDealCardChars } from '@/lib/deal-card/copy-limits';
+import { collectSourceGoldenNeedles } from '../../../scripts/qa/council-fixtures/fictionalize-golden';
+
+const PUBLIC_SUBWAY_STATION_RE = /^[가-힣0-9]{2,8}역$/;
+
+describe('22-Showcase × 3-Frontier App Co-Evolution Pipeline (CC-01 ~ CC-05)', () => {
+  it('CC-05: produces 0 egress leaks across all 22 scenarios + 3 app prompts while preserving exact Korean char budgets & reversible aliases', () => {
+    const catalog = buildShowcase22GroundingCatalog();
+    expect(catalog).toHaveLength(22);
+
+    // Equal-syllable & reversible place alias check
+    const samples = [
+      '강남·양재역 인접 즉시입주 법인 사옥',
+      '이대역 일반상업지역 정방형 코너 신축부지',
+      '보정역 도보권 장기 우량임차 근생빌딩',
+    ];
+    for (const s of samples) {
+      const fict = fictionalizeShowcaseTextForEgress(s);
+      expect(countDealCardChars(fict)).toBe(countDealCardChars(s));
+      expect(reverseFictionalShowcaseText(fict)).toBe(s);
+    }
+
+    const packId = 'pack-20261208-t195000';
+    const buildStamp = 'cre-showcase-v3.1-c146a4e3';
+    const evidenceMd = buildShowcase22EvidenceMarkdown({
+      packId,
+      buildStamp,
+      generatedAtIso: '2026-12-08T10:50:00.000Z',
+      catalog,
+    });
+
+    const files = [
+      { where: 'showcase-22-evidence-bundle.md', text: evidenceMd },
+      ...FRONTIER_PROVIDERS.map((p) => ({
+        where: `prompt-${p}.md`,
+        text: buildShowcase22AppPrompt(p, { packId, buildStamp, catalog }),
+      })),
+    ];
+
+    const needles = collectSourceGoldenNeedles(process.cwd()).filter(
+      (n) => !PUBLIC_SUBWAY_STATION_RE.test(n),
+    );
+    const audit = auditEgressPack(files, {
+      needles,
+      allowDemoSeedUuids: true,
+    });
+
+    expect(audit.hits).toEqual([]);
+    expect(audit.passed).toBe(true);
+  });
+
+  it('CC-01 ~ CC-04: compiles 3-app Triad consensus, reverse-maps Red-Pen quotes, excludes builder/sycophant, and rejects hallucinated spans', () => {
+    const catalog = buildShowcase22GroundingCatalog();
+    const rawReplies = buildFixtureShowcase22RawReplies(catalog);
+
+    // Inject 1 hallucinated ungrounded pin into Gemini and 1 fictionalized DC-05 pin into Claude
+    const geminiParsed = JSON.parse(
+      rawReplies.gemini.match(/```json\s*([\s\S]*?)```/)![1],
+    );
+    geminiParsed.redPenPins.push({
+      caseId: 'DC-01',
+      targetLabel: 'DC-01:point1',
+      reasonCode: 'ai_translation_tone',
+      severity: 'major',
+      governanceScope: 'auto_patchable',
+      originalText: '번들에 전혀 존재하지 않는 완전히 지어낸 환각 문장입니다',
+      suggestedText: '대체 문장',
+      note: '환각 테스트',
+    });
+    rawReplies.gemini = `\`\`\`json\n${JSON.stringify(geminiParsed, null, 2)}\n\`\`\``;
+
+    const claudeParsed = JSON.parse(
+      rawReplies.claude.match(/```json\s*([\s\S]*?)```/)![1],
+    );
+    claudeParsed.redPenPins.push({
+      caseId: 'DC-05',
+      targetLabel: 'DC-05:headline',
+      reasonCode: 'hook_persuasion_weak',
+      severity: 'major',
+      governanceScope: 'auto_patchable',
+      originalText: '서원역 일반상업지역 정방형 코너 신축부지',
+      suggestedText: '서원역 상업지역 정방형 코너 신축 개발부지',
+      note: '서원역(이대역) 개발부지 성격 선명화',
+    });
+    rawReplies.claude = `\`\`\`json\n${JSON.stringify(claudeParsed, null, 2)}\n\`\`\``;
+
+    const report = compileShowcase22CouncilReport({
+      rawReplies,
+      catalog,
+      builderProvider: 'none',
+      packId: 'pack-test',
+      buildStamp: 'v3.1',
+      nowIso: '2026-12-08T10:55:00.000Z',
+    });
+
+    expect(report.providers.claude.roleMode).toBe('voting_critic');
+    expect(report.providers.chatgpt.roleMode).toBe('voting_critic');
+    expect(report.providers.gemini.roleMode).toBe('voting_critic');
+
+    // Gemini's hallucinated quote is rejected by CC-02
+    expect(report.rejectedPins).toHaveLength(1);
+    expect(report.rejectedPins[0]?.provider).toBe('gemini');
+    expect(report.rejectedPins[0]?.reasonKo).toContain('CC-02');
+
+    // Claude's fictionalized quote "서원역..." is accepted AND reverse-mapped back to canonical "이대역..."!
+    const dc05Pin = report.autoPatchableQueue.find((p) => p.caseId === 'DC-05');
+    expect(dc05Pin).toBeDefined();
+    expect(dc05Pin?.originalText).toBe('이대역 일반상업지역 정방형 코너 신축부지');
+    expect(dc05Pin?.suggestedText).toBe('이대역 상업지역 정방형 코너 신축 개발부지');
+
+    // ChatGPT's human_tier1_2_decision pin stays in humanDecisionQueue (CC-04)
+    expect(report.humanDecisionQueue.some((p) => p.caseId === 'NL-M2')).toBe(true);
+    expect(report.autoPatchableQueue.some((p) => p.caseId === 'NL-M2')).toBe(false);
+
+    // DC-02 flagged NEEDS_POLISH by 2 reviewers (Claude + ChatGPT) -> P1_DISAGREEMENT_OR_LOW
+    const dc02Row = report.triadReport.rows.find((r) => r.caseId === 'DC-02');
+    expect(dc02Row?.priorityTier).toBe('P1_DISAGREEMENT_OR_LOW');
+    expect(dc02Row?.overallAverage).toBeLessThan(5);
+
+    const md = renderShowcase22CouncilMarkdown(report);
+    expect(md).toContain('AUTO_PATCHABLE');
+    expect(md).toContain('이대역 상업지역 정방형 코너 신축 개발부지');
+
+    // CC-01 Builder Exclusion + CC-03 Anti-Sycophancy Disqualification check
+    const sycophantChatgpt = JSON.parse(
+      rawReplies.chatgpt.match(/```json\s*([\s\S]*?)```/)![1],
+    );
+    sycophantChatgpt.controlScores['Sample-K'] = 4.5; // fails ncMaxScore (2.9)
+    const reportExcluded = compileShowcase22CouncilReport({
+      rawReplies: {
+        ...rawReplies,
+        chatgpt: `\`\`\`json\n${JSON.stringify(sycophantChatgpt, null, 2)}\n\`\`\``,
+      },
+      catalog,
+      builderProvider: 'claude',
+    });
+    expect(reportExcluded.providers.claude.roleMode).toBe('builder_advisory');
+    expect(reportExcluded.providers.chatgpt.roleMode).toBe('disqualified_sycophancy');
+    expect(reportExcluded.recordsByReviewer.broker).toBeUndefined();
+    expect(reportExcluded.recordsByReviewer.planner1).toBeUndefined();
+
+    // Rule 84: core council governance invariants remain 100% green
+    const gov = verifyCouncilGovernanceInvariants();
+    expect(gov.passed).toBe(true);
+  });
+});

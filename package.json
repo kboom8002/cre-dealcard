@@ -44,6 +44,8 @@
     "qa:council:pack": "npx tsx scripts/qa/frontier-council-pack.ts",
     "qa:council:ingest": "npx tsx scripts/qa/frontier-council-ingest.ts",
     "qa:council:calibrate": "npx tsx scripts/qa/frontier-council-calibrate.ts",
+    "qa:showcase:council-pack": "npx tsx scripts/qa/showcase-22-council-pack.ts",
+    "qa:showcase:council-ingest": "npx tsx scripts/qa/showcase-22-council-ingest.ts",
     "loop:evolve": "npx tsx scripts/qa/run-self-evolving-loop.ts",
     "loop:evolve:dry": "npx tsx scripts/qa/run-self-evolving-loop.ts --dry-run",
     "test:ux-golden": "npx playwright test e2e/workspace-ux-physics-and-inapp.auth.spec.ts --workers=1",

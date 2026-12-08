@@ -20,3 +20,4 @@ export * from './human-signals';
 export * from './meta';
 export * from './governance';
 export * from './council-adapter';
+export * from './showcase-22-council';
