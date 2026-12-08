@@ -262,10 +262,11 @@ describe('22-Showcase × 3-Frontier App Co-Evolution Pipeline (CC-01 ~ CC-05)', 
     expect(nonSeoulHtml).not.toContain('+0.00%');
     expect(nonSeoulHtml).toContain('통계 미연동');
     expect(nonSeoulHtml).toContain('연간 임대수입 및 월 현금흐름 구조');
-    // Round 3 Co-Evolution Immunity: dynamic title & 2-card right stack & PROPERTY INTERIOR tag
+    // Round 3 & 4 Co-Evolution Immunity: dynamic title, non-duplicative 2-card right stack, unified unit & PROPERTY INTERIOR tag
     expect(nonSeoulHtml).toContain('수익률 및 현금흐름 구조');
     expect(nonSeoulHtml).not.toContain('수익률 및 권역 지가');
-    expect(nonSeoulHtml).toContain('매입 단가 · 자본 구성 요약');
+    expect(nonSeoulHtml).toContain('임대 운영 · 자본 구성 요약');
+    expect(nonSeoulHtml).not.toContain('토지(대지) 매입 단가');
     expect(nonSeoulHtml).toContain('PROPERTY INTERIOR');
 
     // Round 3 Co-Evolution Immunity: blind newsletter briefing never leaks unbanded exact rent, and NL-W1 covers all 5 channels

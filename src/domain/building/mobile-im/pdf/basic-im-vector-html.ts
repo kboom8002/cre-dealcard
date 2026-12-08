@@ -907,18 +907,20 @@ function renderYieldSlide(slideNum: number, kicker: string, title: string, data:
   const monthlyAsIsMan = Math.round(annualRent / 12 / 10_000);
   const monthlyExpMan = expAnnualKrw > 0 ? Math.round(expAnnualKrw / 12 / 10_000) : monthlyAsIsMan;
 
-  const depositRatioPct =
-    askingPrice > 0 ? Math.min(100, Math.max(8, Math.round((totalDeposit / askingPrice) * 100))) : 12;
   const netInvestSharePct =
     askingPrice > 0 ? ((netAsIs / askingPrice) * 100).toFixed(1) : '0.0';
+  const depositSharePct =
+    askingPrice > 0 ? ((totalDeposit / askingPrice) * 100).toFixed(1) : '0.0';
+  const grossYieldOnAskPct =
+    askingPrice > 0 && annualRent > 0 ? ((annualRent / askingPrice) * 100).toFixed(2) : '0.00';
 
   const cashflowFallbackCard = `<div style="flex:1;display:flex;flex-direction:column;gap:10px;min-height:0;">
     <div class="rone-chart-card" style="flex:0 0 auto;justify-content:flex-start;gap:10px;padding:12px 15px;">
       <div class="rone-chart-title">연간 임대수입 및 월 현금흐름 구조 (실측 렌트롤 기준)</div>
-      <div style="display:flex;flex-direction:column;gap:9px;">
+      <div style="display:flex;flex-direction:column;gap:10px;">
         <div>
           <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:800;color:var(--ink);margin-bottom:4px;">
-            <span>현행 연간 임대수입 (월 ${monthlyAsIsMan.toLocaleString('ko-KR')}만원)</span>
+            <span>현행 연간 임대수입 (월 ${monthlyAsIsMan.toLocaleString('ko-KR')}만 원)</span>
             <span>${fmtEok(annualRent)} · 연 ${capAsIs.toFixed(2)}%</span>
           </div>
           <div style="height:18px;background:var(--tint);border:1px solid var(--line);border-radius:6px;overflow:hidden;">
@@ -929,43 +931,44 @@ function renderYieldSlide(slideNum: number, kicker: string, title: string, data:
           expAnnualKrw > annualRent
             ? `<div>
                 <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:800;color:var(--brassInk);margin-bottom:4px;">
-                  <span>공실 임대 후 기대수입 (월 ${monthlyExpMan.toLocaleString('ko-KR')}만원 가정)</span>
+                  <span>공실 임대 후 기대수입 (월 ${monthlyExpMan.toLocaleString('ko-KR')}만 원 가정)</span>
                   <span>${fmtEok(expAnnualKrw)} · 연 ${capStab.toFixed(2)}%</span>
                 </div>
                 <div style="height:18px;background:var(--tint);border:1px solid var(--line);border-radius:6px;overflow:hidden;">
                   <div style="width:${expBarPct}%;height:100%;background:var(--brass);border-radius:5px;"></div>
                 </div>
               </div>`
-            : `<div>
-                <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:800;color:var(--ink2);margin-bottom:4px;">
-                  <span>승계 임대보증금 총액 (매각가 대비 ${(totalDeposit / Math.max(1, askingPrice) * 100).toFixed(1)}%)</span>
-                  <span>${fmtEok(totalDeposit)}</span>
+            : `<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                <div style="background:var(--tint);border:1px solid var(--line);border-left:3px solid var(--ink);border-radius:6px;padding:7px 10px;">
+                  <div style="font-size:10.5px;color:var(--mute);font-weight:700;">연간 임대수입 (1년 현금흐름)</div>
+                  <div style="font-size:12.5px;font-weight:900;color:var(--ink);margin-top:2px;">연 ${Math.round(annualRent / 10_000).toLocaleString('ko-KR')}만 원 (월 ${monthlyAsIsMan.toLocaleString('ko-KR')}만)</div>
                 </div>
-                <div style="height:14px;background:var(--tint);border:1px solid var(--line);border-radius:6px;overflow:hidden;">
-                  <div style="width:${depositRatioPct}%;height:100%;background:var(--brass);border-radius:5px;"></div>
+                <div style="background:var(--tint);border:1px solid var(--line);border-left:3px solid var(--brass);border-radius:6px;padding:7px 10px;">
+                  <div style="font-size:10.5px;color:var(--mute);font-weight:700;">승계 보증금 (인수 시 차감 채무)</div>
+                  <div style="font-size:12.5px;font-weight:900;color:var(--ink);margin-top:2px;">${Math.round(totalDeposit / 10_000).toLocaleString('ko-KR')}만 원 (매매가의 ${depositSharePct}%)</div>
                 </div>
               </div>`
         }
       </div>
     </div>
     <div class="rone-chart-card" style="flex:1;justify-content:space-between;gap:8px;padding:12px 15px;">
-      <div class="rone-chart-title">매입 단가 · 자본 구성 요약 (공적장부 · 렌트롤 기준)</div>
+      <div class="rone-chart-title">임대 운영 · 자본 구성 요약 (실측 렌트롤 기준)</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
         <div style="background:var(--tint);border:1px solid var(--line);border-radius:6px;padding:8px 11px;">
-          <div style="font-size:11px;color:var(--mute);font-weight:700;">토지(대지) 매입 단가</div>
-          <div style="font-size:14px;font-weight:900;color:var(--ink);margin-top:2px;">${landPerPyMan > 0 ? `${landPerPyMan.toLocaleString('ko-KR')}만 원/평` : '-'}</div>
+          <div style="font-size:11px;color:var(--mute);font-weight:700;">${esc(data.occupancySummaryLabel || '임대 운영 현황')}</div>
+          <div style="font-size:13.5px;font-weight:900;color:var(--ink);margin-top:2px;">${esc(data.occupancySummaryValue || `월 ${monthlyAsIsMan.toLocaleString('ko-KR')}만 원 임대 중`)}</div>
         </div>
         <div style="background:var(--tint);border:1px solid var(--line);border-radius:6px;padding:8px 11px;">
-          <div style="font-size:11px;color:var(--mute);font-weight:700;">건물 연면적 매입 단가</div>
-          <div style="font-size:14px;font-weight:900;color:var(--ink);margin-top:2px;">${gfaPerPyMan > 0 ? `${gfaPerPyMan.toLocaleString('ko-KR')}만 원/평` : '-'}</div>
+          <div style="font-size:11px;color:var(--mute);font-weight:700;">${esc(data.facilitySummaryLabel || (expAnnualKrw > annualRent ? '공실 해소 시 월 증분' : '매매가 대비 단순 수익률'))}</div>
+          <div style="font-size:13.5px;font-weight:900;color:var(--brassInk);margin-top:2px;">${esc(data.facilitySummaryValue || (expAnnualKrw > annualRent ? `+월 ${(monthlyExpMan - monthlyAsIsMan).toLocaleString('ko-KR')}만 원 (+${deltaPct.toFixed(2)}%p)` : `연 ${grossYieldOnAskPct}% (미차감)`))}</div>
         </div>
         <div style="background:var(--tint);border:1px solid var(--line);border-radius:6px;padding:8px 11px;">
-          <div style="font-size:11px;color:var(--mute);font-weight:700;">월평균 현행 임대수입</div>
-          <div style="font-size:14px;font-weight:900;color:var(--brassInk);margin-top:2px;">월 ${monthlyAsIsMan.toLocaleString('ko-KR')}만 원</div>
+          <div style="font-size:11px;color:var(--mute);font-weight:700;">승계 보증금 비중</div>
+          <div style="font-size:13.5px;font-weight:900;color:var(--ink);margin-top:2px;">매매가의 ${depositSharePct}% (${fmtEok(totalDeposit)})</div>
         </div>
         <div style="background:var(--tint);border:1px solid var(--line);border-radius:6px;padding:8px 11px;">
-          <div style="font-size:11px;color:var(--mute);font-weight:700;">보증금 차감 실투자 비중</div>
-          <div style="font-size:14px;font-weight:900;color:var(--ink);margin-top:2px;">${fmtEok(netAsIs)} (${netInvestSharePct}%)</div>
+          <div style="font-size:11px;color:var(--mute);font-weight:700;">실투자 투입 비중</div>
+          <div style="font-size:13.5px;font-weight:900;color:var(--ink);margin-top:2px;">매매가의 ${netInvestSharePct}% (${fmtEok(netAsIs)})</div>
         </div>
       </div>
       <div class="rone-chart-meta" style="margin-top:2px;">
@@ -979,7 +982,7 @@ function renderYieldSlide(slideNum: number, kicker: string, title: string, data:
     <div class="yld-land-kpis">
       <div class="yl-box">
         <span>대지 평당 매매가</span>
-        <b>${landPerPyMan >= 10000 ? `${(landPerPyMan / 10000).toFixed(2)}억/평` : landPerPyMan > 0 ? `${landPerPyMan.toLocaleString('ko-KR')}만/평` : '-'}</b>
+        <b>${landPerPyMan >= 10000 ? `${(landPerPyMan / 10000).toFixed(2)}억 원/평` : landPerPyMan > 0 ? `${landPerPyMan.toLocaleString('ko-KR')}만 원/평` : '-'}</b>
       </div>
       <div class="yl-box">
         <span>${hasRoneData ? `${esc(roneSeries?.regionName || '권역')} 5년 연평균 지가변동` : '연면적 평당 매매가'}</span>
@@ -987,7 +990,7 @@ function renderYieldSlide(slideNum: number, kicker: string, title: string, data:
           hasRoneData
             ? `${roneStats.geometricMeanPct >= 0 ? '+' : ''}${roneStats.geometricMeanPct.toFixed(2)}%`
             : gfaPerPyMan > 0
-              ? `${gfaPerPyMan.toLocaleString('ko-KR')}만/평`
+              ? `${gfaPerPyMan.toLocaleString('ko-KR')}만 원/평`
               : '-'
         }</b>
       </div>
@@ -1340,7 +1343,7 @@ html, body {
 .sum-pt-row { display: flex; align-items: center; gap: 14px; background: var(--tint); border: 1px solid var(--line); border-left: 4px solid var(--brass); border-radius: 6px; padding: 15px 18px; }
 .pt-num { min-width: 36px; height: 30px; border-radius: 4px; background: ${isDark ? '#FBBF24' : '#78350F'}; color: ${isDark ? '#0F172A' : '#FFFFFF'}; font-size: 13px; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .sum-pt-row:nth-child(n+2) .pt-num { background: ${isDark ? '#334155' : '#0F172A'}; color: #FFFFFF; }
-.pt-txt { font-size: 15px; line-height: 1.5; color: var(--ink); }
+.pt-txt { font-size: 16px; line-height: 1.5; color: var(--ink); }
 .pt-txt span { color: var(--body); }
 .prov-footnote { font-size: 11.5px; color: var(--mute); margin-top: auto; }
 

@@ -198,7 +198,7 @@ describe('Broker Showcase Wave P0 — Newsletter & OG Remediation', () => {
     const ogTitle = container.querySelector('[data-testid="showcase-og-card-title"]')?.textContent ?? '';
     const ogDesc = container.querySelector('[data-testid="showcase-og-card-description"]')?.textContent ?? '';
 
-    expect(ogTitle).toContain('마포·서초 꼬마빌딩 매수 문의 꾸준');
+    expect(ogTitle).toContain('마포·서초 꼬마빌딩 호가·실거래 점검');
     expect(ogTitle).not.toContain('일간 · 표준형');
     expect(ogDesc).not.toContain('5줄 500자');
   });

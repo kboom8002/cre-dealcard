@@ -119,10 +119,10 @@ function buildNewsletterCardHtml(entry: Showcase22CaseGrounding): string {
     ? '전월 대비 +12.5% · 6개월 누적 44건'
     : '전월 대비 +14.3% · 6개월 누적 80건';
   const chart1RegionLabel = isYbd ? '영등포·여의도' : '강남·서초';
-  const svgH = isXlarge ? 106 : 88;
-  const svgBaseY = isXlarge ? 76 : 66;
-  const svgLabelY = isXlarge ? 98 : 81;
-  const svgFs = isXlarge ? 14.5 : 11;
+  const svgH = isXlarge ? 110 : 88;
+  const svgBaseY = isXlarge ? 78 : 66;
+  const svgLabelY = isXlarge ? 101 : 81;
+  const svgFs = isXlarge ? 15 : 11;
 
   const chart1BarsSvg = txSeries
     .map((pt, idx) => {
@@ -239,13 +239,14 @@ function buildNewsletterCardHtml(entry: Showcase22CaseGrounding): string {
                     ? formatPriceRange(dc.askingPriceManwon * 10_000)
                     : '가격 협의';
                 const safeRegion = fictionalizeShowcaseTextForEgress(spec.region);
+                const safeUse = isXlarge ? spec.use.replace('근린생활시설', '근생') : spec.use;
                 const safeHead = fictionalizeShowcaseTextForEgress(spec.headline);
                 const safePt = fictionalizeShowcaseTextForEgress(spec.points[0]);
                 const cardIndexPrefix =
                   nl.dealRefs.length >= 2 ? `${idx + 1}/${nl.dealRefs.length} · ` : '';
                 return `<div style="background:#FFFFFF;border:1px solid #CBD5E1;border-radius:10px;padding:10px 12px;">
-                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;font-size:${isXlarge ? 16 : 12}px;">
-                    <span style="font-weight:800;color:#334155;">${escHtml(cardIndexPrefix)}${escHtml(safeRegion)} · ${escHtml(spec.use)}</span>
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;font-size:${isXlarge ? 15.5 : 12}px;">
+                    <span style="font-weight:800;color:#334155;white-space:nowrap;">${escHtml(cardIndexPrefix)}${escHtml(safeRegion)} · ${escHtml(safeUse)}</span>
                     <span style="font-weight:900;color:#1D4ED8;flex-shrink:0;">${escHtml(band)}</span>
                   </div>
                   <div style="font-size:${isXlarge ? 17.5 : 14.5}px;letter-spacing:-0.02em;font-weight:800;color:#0F172A;margin-bottom:4px;line-height:1.34;">${escHtml(safeHead)}</div>
@@ -283,6 +284,11 @@ function buildNewsletterCardHtml(entry: Showcase22CaseGrounding): string {
           })
           .join('')}
       </ul>
+      ${
+        nl.unitIssues.length >= 5 && nl.dealRefs.length > 0
+          ? `<div style="margin-top:8px;padding-top:7px;border-top:1px dashed #CBD5E1;display:flex;justify-content:flex-end;"><span style="font-size:11.5px;font-weight:800;color:#1E3A8A;background:#EFF6FF;padding:2px 9px;border-radius:999px;">하단 추천 매물 ${nl.dealRefs.length}선 바로가기 ↓</span></div>`
+          : ''
+      }
     </div>
     <div style="display:flex;flex-direction:column;gap:9px;margin-bottom:12px;">
       ${nl.unitIssues
@@ -300,7 +306,7 @@ function buildNewsletterCardHtml(entry: Showcase22CaseGrounding): string {
     ${dealCardsHtml}
     <div style="border-top:1px solid #CBD5E1;padding-top:10px;font-size:${isXlarge ? 15 : 12}px;color:#475569;line-height:1.55;">
       <div style="font-weight:800;color:#0F172A;">표준 파트너스 공인중개사사무소 · 대표 공인중개사 김도윤 · 서울 영등포구 여의금융로 일대</div>
-      <div>(광고) 시황 브리핑 안내 · 원치 않으시면 <span style="text-decoration:underline;font-weight:800;color:#0F172A;">[수신거부]</span> 또는 <span style="text-decoration:underline;font-weight:800;color:#0F172A;">[직통 상담 요청]</span>을 눌러 즉시 처리하실 수 있습니다.</div>
+      <div>(광고) 시황 브리핑 · 문의 <span style="text-decoration:underline;font-weight:800;color:#0F172A;">[직통 상담]</span> · 신규 <span style="text-decoration:underline;font-weight:800;color:#0F172A;">[구독 신청]</span> · 원치 않으시면 <span style="text-decoration:underline;font-weight:800;color:#0F172A;">[수신거부]</span>를 눌러 주세요.</div>
     </div>
   </body></html>`;
 }
@@ -478,8 +484,8 @@ async function buildImSplitHtml(entry: Showcase22CaseGrounding): Promise<string>
         ]
       : im.posture === 'development'
         ? [
-            `상업지역 정방형 코너 대지: ${im.zoning || '일반상업지역'} 대지 ${landPy}평(대지 평당 ${landPerPyMan.toLocaleString('ko-KR')}만원), 전면 가시성이 우수합니다.`,
-            '개발 밀도 여건: 법정 건폐율 60% · 서울시 조례 용적률 800% 적용 대상지로 신축 근생·사옥 개발에 유리합니다.',
+            `상업지역 정방형 코너 대지: ${im.zoning || '일반상업지역'} 대지 ${landPy}평(대지 평당 ${landPerPyMan.toLocaleString('ko-KR')}만 원), 전면 가시성이 우수합니다.`,
+            '용도지역 기준 한도: 일반상업지역 법정 건폐율 60% · 조례 용적률 800% 상한 권역이며, 실제 신축 가능 면적은 필지별 인허가 검토로 확정합니다.',
             '배후 상권 및 활용성: 역세권·대학가 유동인구가 풍부한 코너 필지로 신축 후 상가·업무 복합 임대에 적합합니다.',
           ]
         : [
@@ -592,6 +598,21 @@ async function buildImSplitHtml(entry: Showcase22CaseGrounding): Promise<string>
                 im.brokerExtras?.post_acquisition_plan || im.handoverNote,
               ),
         regionalLandPriceRates: safeRone,
+        ...(im.id === 'IM-02'
+          ? {
+              occupancySummaryLabel: '임대 호실 · 공실 현황',
+              occupancySummaryValue: '17실 중 16실 임대 · 201호 공실',
+              facilitySummaryLabel: '주차 · 부대수익 구성',
+              facilitySummaryValue: '주차 28대 · 주차수입 월 198만 원',
+            }
+          : im.id === 'IM-08'
+            ? {
+                occupancySummaryLabel: '층별 임대 · 업종 구성',
+                occupancySummaryValue: '1~3층 전층 임대 (카페·병의원)',
+                facilitySummaryLabel: '용도지역 · 편의 시설',
+                facilitySummaryValue: '일반상업 · 주차 6대·승강기 1대',
+              }
+            : {}),
       },
     },
   };

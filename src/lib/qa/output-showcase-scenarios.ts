@@ -469,7 +469,7 @@ export const NEWSLETTER_SHOWCASE_6: readonly ShowcaseNewsletterScenario[] = [
     editionLabel: "qa-nl-d1-2026-10-21",
     issueDate: "2026-10-21",
     marketTemp: "선별 매수",
-    headlineTemplate: "마포·서초 꼬마빌딩 매수 문의 꾸준",
+    headlineTemplate: "마포·서초 꼬마빌딩 호가·실거래 점검",
     rawBrokerMemo:
       "마포와 서초 코너 건물 위주로 매수 문의가 다시 늘고 있습니다. 공실이 적고 1층 임차인이 탄탄한 물건은 매수자가 가격을 크게 깎으려 하지 않는 분위기입니다.",
     plainBriefingFallback:
@@ -531,7 +531,7 @@ export const NEWSLETTER_SHOWCASE_6: readonly ShowcaseNewsletterScenario[] = [
     rawBrokerMemo:
       "오늘은 특별히 급하게 추천할 매물은 빼고, 서울 시내 상가 공실률 변화와 부가세·관리비 점검 포인트만 고객님들께 조용히 정리해서 전해드리려 합니다.",
     plainBriefingFallback:
-      "• 한국부동산원 3분기 서울 중대형 상가 공실률 8.6% 보합, 병의원·약국 임차 선호\n• 변동금리 담보대출 만기 2개월 전 2~3개 은행 대환 가산금리 조건 비교 권장\n• 1월 부가세 확정신고 전 무상임대 약정 및 월별 관리비 부과 내역 대조 필수",
+      "• 3분기 서울 중대형 상가 공실률 8.6%(한국부동산원 집계), 임대차 만기·입금 이력 점검 권장\n• 변동금리 담보대출 만기 2개월 전 2~3개 은행 대환 가산금리 조건 비교 권장\n• 1월 부가세 확정신고 전 무상임대 약정 및 월별 관리비 부과 내역 대조 필수",
     unitIssues: [
       {
         id: "nl-d2-issue-1",
@@ -579,7 +579,7 @@ export const NEWSLETTER_SHOWCASE_6: readonly ShowcaseNewsletterScenario[] = [
     rawBrokerMemo:
       "이번 주에는 마포 동교동·대흥동과 부천 심곡동 리모델링 빌딩 문의가 동시에 많았습니다. 만실 수익형과 리모델링·신축용 매물 3건을 엄선했습니다.",
     plainBriefingFallback:
-      "• 국토부 3분기 서울 중소형 빌딩 실거래(210건) 중 70억~100억대 비중 48% 집계\n• 마포 만실 근생(수익률 연 2%대 후반) 및 수도권 부천 명도완료 빌딩 동시 검토\n• 금융권 임대수입 심사 강화로 월세 입금 내역이 투명한 건물 대출 조건 협의 유리",
+      "• 국토부 3분기 서울 중소형 빌딩 실거래(210건) 중 70억~100억대 비중 48% 집계\n• 마포 만실 근생 수익률 연 2%대 후반, 부천 역세권은 명도완료 리모델링용 매물\n• 금융권 임대수입 심사 강화로 월세 입금 내역이 투명한 건물 대출 조건 협의 유리",
     unitIssues: [
       {
         id: "nl-w1-issue-1",
@@ -587,7 +587,7 @@ export const NEWSLETTER_SHOWCASE_6: readonly ShowcaseNewsletterScenario[] = [
         topic: "상업부동산",
         title: "70억~100억대 근생빌딩 거래 비중, 서울 중소형 빌딩 거래의 절반 육박",
         brief:
-          "국토교통부 3분기 서울 중소형 빌딩 실거래 210건 가운데 70억~100억 구간이 48%로 가장 큰 비중을 차지했습니다. 개인과 가족 법인 매수자가 사옥 겸 임대 목적으로 가장 활발히 검토하는 가격대입니다.",
+          "국토교통부 3분기 서울 중소형 빌딩 실거래 210건 가운데 70억~100억 구간이 48%로 가장 큰 비중을 차지했습니다. 이 가격대에서 사옥 겸 임대 건물을 찾으신다면 직접 사용할 면적과 임대할 면적을 나눠 비교해 보시기 바랍니다.",
         memoTone: "amber",
         sentiment: "bullish",
       },
@@ -597,7 +597,7 @@ export const NEWSLETTER_SHOWCASE_6: readonly ShowcaseNewsletterScenario[] = [
         topic: "대출·금리",
         title: "감정가와 함께 실제 월세 입금 내역이 담보대출 한도 심사의 핵심입니다",
         brief:
-          "은행 기업여신 심사에서는 건물 외관뿐 아니라 임대차계좌에 찍히는 월세 입금 내역과 연체 여부를 중요하게 살핍니다. 매수 전 임대차계약서와 월세 입금 내역을 준비해 2~3개 은행의 담보 조건을 비교해 보시기 바랍니다.",
+          "은행 기업여신 심사에서는 임대차계좌의 월세 입금 내역과 연체 여부를 중요하게 살핍니다. 계약 전 임대차계약서와 입금 내역을 준비해 2~3개 은행 담보 조건을 비교하세요.",
         memoTone: "sky",
         sentiment: "bullish",
       },
@@ -607,7 +607,7 @@ export const NEWSLETTER_SHOWCASE_6: readonly ShowcaseNewsletterScenario[] = [
         topic: "세무·법률",
         title: "신축·대수선 리모델링 때 공사 계약서와 세금계산서를 꼭 보관하세요",
         brief:
-          "노후 빌딩을 매수해 승강기를 신설하거나 대수선 공사를 할 때 세금계산서와 공사 계약서를 반드시 챙겨 두셔야 합니다. 추후 건물을 매각할 때 자본적 지출 필요경비 인정 여부에 따라 양도소득세 부담이 크게 달라집니다.",
+          "노후 빌딩에 승강기를 신설하거나 대수선할 때 세금계산서와 공사 계약서를 꼭 챙겨 두세요. 향후 매각 시 자본적 지출 필요경비 인정 여부에 따라 양도세 부담이 달라집니다.",
         memoTone: "mint",
         sentiment: "neutral",
       },
@@ -617,7 +617,7 @@ export const NEWSLETTER_SHOWCASE_6: readonly ShowcaseNewsletterScenario[] = [
         topic: "상권·임차",
         title: "연남·대흥 생활밀착 상권, 주말뿐 아니라 평일 직장인 점심 수요로 안정화",
         brief:
-          "과거 주말 방문객에만 의존하던 서북권 골목 상권에 중소형 사옥이 늘면서 평일 소비가 탄탄해졌습니다. 주 7일 꾸준한 매출이 나와 1층 임차인들의 재계약 비율도 높아지는 흐름입니다.",
+          "서북권 골목 상권에 중소형 사옥이 늘면서 평일 점심 소비가 뒷받침되고 있습니다. 매수 검토 시 주중·주말 시간대별 유동인구와 1층 점포 재계약 이력을 함께 확인하세요.",
         memoTone: "peach",
         sentiment: "bullish",
       },
@@ -627,7 +627,7 @@ export const NEWSLETTER_SHOWCASE_6: readonly ShowcaseNewsletterScenario[] = [
         topic: "정책·규제",
         title: "리모델링·용도변경 추진 전 건축물대장 주차 대수와 정화조 용량 점검 필수",
         brief:
-          "명도 완료 건물을 음식점이나 의원 등으로 용도변경할 때 부설주차장 설치 기준과 정화조 용량이 걸림돌이 되는 사례가 잦습니다. 매매 계약 전 건축사 또는 관할 지자체를 통해 용도변경 가능 범위를 먼저 확인하셔야 안전합니다.",
+          "명도 완료 건물을 음식점·의원으로 용도변경할 때 주차 대수와 정화조 용량이 걸림돌이 되기 쉽습니다. 계약 전 건축사를 통해 용도변경 가능 범위를 먼저 확인하셔야 안전합니다.",
         memoTone: "lavender",
         sentiment: "neutral",
       },
@@ -658,7 +658,7 @@ export const NEWSLETTER_SHOWCASE_6: readonly ShowcaseNewsletterScenario[] = [
     rawBrokerMemo:
       "제목 고민 없이 매주 드리는 현장 브리핑입니다. 서교동 대로 이면 2층 공실 1칸만 채우면 수익률이 개선되는 매물 1건만 콕 집어 드립니다.",
     plainBriefingFallback:
-      "• 마포 합정역 도보권 60억대 역세권 근생, 상·하층 안정 임대 운영 중\n• 현행 임대분 월세 1,000만 원대 수취 중, 공실 층 신규 임대 시 수입 확대 구조\n• 매도인 연내 잔금 협의 가능, 현장 답사 바로 조율",
+      "• 합정역 도보권 60억대 근생빌딩, 공실 1개 층 외 안정 임대 중\n• 현재 월세 1,000만 원대, 공실 층 임대 시 월세 수입 추가\n• 매도인 연내 잔금 협의 가능, 현장 답사 바로 조율",
     unitIssues: [
       {
         id: "nl-w2-issue-1",
@@ -721,9 +721,9 @@ export const NEWSLETTER_SHOWCASE_6: readonly ShowcaseNewsletterScenario[] = [
         id: "nl-m1-issue-2",
         channel: "real_estate",
         topic: "상업부동산",
-        title: "서초·역삼 법인 사옥 매수세, '임차 리스크 없는 전층 명도' 매물에 프리미엄",
+        title: "법인 사옥 매입 전, 잔금일 전층 명도 조건과 인도 일정을 서면으로 점검하세요",
         brief:
-          "사옥 이전 목적의 중견기업과 병·의원은 매수 후 즉시 인테리어 공사를 시작할 수 있는 전층 명도 조건을 최우선으로 꼽습니다. 명도 완료 조건이 갖춰진 사옥형 빌딩은 가격 방어력이 높습니다.",
+          "사옥 이전 목적의 중견기업과 병·의원은 매수 후 인테리어 공사를 바로 시작할 수 있도록 잔금일 전층 공실 인도 여부를 중요하게 살핍니다. 계약 전 기존 임차인의 명도 합의서와 인도 일정을 특약으로 명확히 확인해 두셔야 안전합니다.",
         memoTone: "amber",
         sentiment: "bullish",
       },
@@ -733,7 +733,7 @@ export const NEWSLETTER_SHOWCASE_6: readonly ShowcaseNewsletterScenario[] = [
         topic: "세무·법률",
         title: "법인 명의 사옥 매수 시 대도시권 취득세 중과 예외 요건 사전 점검 필수",
         brief:
-          "서울 과밀억제권역 안에서 신설·휴면 법인이 5년 이내에 부동산을 취득하면 취득세가 중과될 수 있습니다. 본점 이전 요건이나 임대사업 비율에 따라 세금 차이가 수억원에 달하므로 계약 전 세무 검토가 필수입니다.",
+          "서울 과밀억제권역 안에서 신설·휴면 법인이 5년 이내에 부동산을 취득하면 취득세가 중과될 수 있습니다. 계약 전에 본점 이전 계획과 직접 사용·임대 면적 비율을 정리해 예상 취득세를 세무사와 미리 확인하시기 바랍니다.",
         memoTone: "mint",
         sentiment: "neutral",
       },
@@ -781,9 +781,9 @@ export const NEWSLETTER_SHOWCASE_6: readonly ShowcaseNewsletterScenario[] = [
         id: "nl-m2-issue-2",
         channel: "retail_trend",
         topic: "상권·임차",
-        title: "대형 아파트 단지 배후 근생빌딩, 병원·학원 장기 임차로 경기 불황에 강합니다",
+        title: "배후 주거지 앞 병·의원·학원 임대 건물, 매수 전 잔여 계약기간 점검 필수",
         brief:
-          "유흥·단기 유행 상권보다 세대수가 많은 배후 주거지 앞 근린생활시설은 경기 부침이 훨씬 덜합니다. 특히 소아과·내과·약국이나 초중등 학원이 1~3층에 자리 잡은 건물은 장기 재계약 비중이 높아 안정적 임대 운영에 유리합니다.",
+          "세대수가 많은 배후 주거지 앞 근린생활시설은 소아과·내과·약국이나 학원 업종 임차 비중이 높은 편입니다. 매수 검토 시 업종 구성뿐 아니라 각 층 임차인의 잔여 계약기간과 최근 월세 납부 이력을 함께 확인하시기 바랍니다.",
         memoTone: "mint",
         sentiment: "bullish",
       },
@@ -1101,7 +1101,7 @@ export const IM_SHOWCASE_8: readonly ShowcaseImScenario[] = [
     gfaSqm: 426.11,
     zoning: "제2종일반주거지역",
     completionDate: "2019-05-30",
-    handoverNote: "전층 우량 임차인(B1~B2 통합임차 포함) 100% 만실 임대차 승계 조건",
+    handoverNote: "지하 1~2층 통합 임차를 포함한 전층 임대차 승계 조건 (렌트롤 기재 만기 경과 1·4층은 갱신 계약 상태 확인 대상)",
     rawTsv: CSV_01_TSV,
     photos: SHOWCASE_PHOTO_SETS.donggyo4,
     brokerExtras: {
@@ -1143,7 +1143,7 @@ export const IM_SHOWCASE_8: readonly ShowcaseImScenario[] = [
     gfaSqm: 2758.21,
     zoning: "일반상업지역",
     completionDate: "1998-11-17",
-    handoverNote: "17실 중 16실 임대 중(보증금 4.55억·월 2,230만 + 기계식 주차 월 198만 별도), 201호 공실(예상 보 5,000만·월 290만)",
+    handoverNote: "17실 중 16실 임대 중(보증금 4.55억 · 월세 2,230만 + 주차 월 198만 = 월수입 합계 2,428만원), 201호 공실(예상 보 5,000만·월 290만)",
     rawTsv: CSV_02_TSV,
     photos: SHOWCASE_PHOTO_SETS.bucheon4,
     brokerExtras: {
@@ -1245,7 +1245,7 @@ export const IM_SHOWCASE_8: readonly ShowcaseImScenario[] = [
     gfaSqm: 410.0,
     zoning: "일반상업지역",
     completionDate: "1991-03-10",
-    handoverNote: "대지 110평(평당 약 7,091만원) 신축 개발 목적 매각 — 잔금 후 6개월 내 전층 명도 특약 협의 완료",
+    handoverNote: "대지 110평(평당 약 7,091만원) 신축 개발 목적 매각 — 잔금 후 6개월 내 전층 명도 특약 협의 완료(신축 가능 규모는 필지별 인허가 기준 확인)",
     directRentRoll: [
       { floor: "1F", unit: "101호", use: "근생 (단기명도특약)", area_sqm: 180, depositManwon: 3000, monthlyRentManwon: 260, maintenanceManwon: 0, status: "occupied" },
       { floor: "2F", unit: "201호", use: "사무실 (단기명도특약)", area_sqm: 180, depositManwon: 2000, monthlyRentManwon: 180, maintenanceManwon: 0, status: "occupied" },
@@ -1274,7 +1274,7 @@ export const IM_SHOWCASE_8: readonly ShowcaseImScenario[] = [
     gfaSqm: 14256.64,
     zoning: "일반상업지역",
     completionDate: "1985-06-13",
-    handoverNote: "테헤란로 프라임 대형 오피스 (303호 자가사용분 외 전층 우량 법인 임차 중)",
+    handoverNote: "테헤란로 프라임 대형 오피스 — 303호 자가사용 외 20개 호실 법인 임대 중(기재 만기 경과 2개 호실은 갱신 여부 확인 대상)",
     rawTsv: CSV_03_TSV,
     photos: SHOWCASE_PHOTO_SETS.yeoksam4,
     exemptDummyPhraseForOfficialAddress: "테헤란로 123",
