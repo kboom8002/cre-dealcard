@@ -12,9 +12,11 @@ import {
   reverseFictionalShowcaseText,
   verifyCouncilGovernanceInvariants,
 } from '@/lib/qa/frontier-council';
-import { countDealCardChars } from '@/lib/deal-card/copy-limits';
+import { countDealCardChars, isCompleteDealCardLine } from '@/lib/deal-card/copy-limits';
 import { cleanBlindPoints, validateBlindPoints } from '@/lib/deal-card/blind-guard';
-import { IM_SHOWCASE_8 } from '@/lib/qa/output-showcase-scenarios';
+import { DEALCARD_SHOWCASE_8, IM_SHOWCASE_8 } from '@/lib/qa/output-showcase-scenarios';
+import { CANONICAL_V3_SHOWCASE_DEALCARD_COPY } from '@/lib/qa/frontier-council/showcase-22-council';
+import { renderPreparedDeckToVectorHtml } from '@/domain/building/mobile-im/pdf/basic-im-vector-html';
 import { collectSourceGoldenNeedles } from '../../../scripts/qa/council-fixtures/fictionalize-golden';
 
 const PUBLIC_SUBWAY_STATION_RE = /^[가-힣0-9]{2,8}역$/;
@@ -176,5 +178,75 @@ describe('22-Showcase × 3-Frontier App Co-Evolution Pipeline (CC-01 ~ CC-05)', 
     // Rule 84: core council governance invariants remain 100% green
     const gov = verifyCouncilGovernanceInvariants();
     expect(gov.passed).toBe(true);
+  });
+
+  it('Round 2 Co-Evolution Immunity: non-Seoul R-ONE missing data renders cashflow fallback (zero fake +0.00%), 1-line DealCard budgets, and distinct/clean cover photos', async () => {
+    // 1) All 8 canonical DealCards pass 1-line char limits (headline <= 20, points <= 22), completeness, and blind-guard
+    for (const [caseId, spec] of Object.entries(CANONICAL_V3_SHOWCASE_DEALCARD_COPY)) {
+      expect(countDealCardChars(spec.headline), `${caseId}:headline length`).toBeLessThanOrEqual(20);
+      expect(isCompleteDealCardLine(spec.headline, 20), `${caseId}:headline complete`).toBe(true);
+      for (const pt of spec.points) {
+        expect(countDealCardChars(pt), `${caseId} point "${pt}" length`).toBeLessThanOrEqual(22);
+        expect(isCompleteDealCardLine(pt, 22), `${caseId} point "${pt}" complete`).toBe(true);
+      }
+      expect(validateBlindPoints([...spec.points]).isValid, `${caseId} blind-guard`).toBe(true);
+    }
+
+    // 2) DC-05 development land band matches IM-05 (대지 약 110평대) & DC-08 area matches IM-08 (1088.6㎡ = 329평)
+    const catalog = buildShowcase22GroundingCatalog();
+    const dc05Quad = catalog.find((c) => c.caseId === 'DC-05')?.copySlots.find((s) => s.slotId === 'DC-05:quad')?.canonicalText;
+    expect(dc05Quad).toContain('대지 약 110평대');
+    const dc08 = DEALCARD_SHOWCASE_8.find((d) => d.id === 'DC-08')!;
+    const im08 = IM_SHOWCASE_8.find((d) => d.id === 'IM-08')!;
+    expect(dc08.gfaSqm).toBe(im08.gfaSqm);
+
+    // 3) IM-02 and IM-03 do not share identical cover photo URL; IM-05 avoids competitor signboard street_front
+    const im02 = IM_SHOWCASE_8.find((d) => d.id === 'IM-02')!;
+    const im03 = IM_SHOWCASE_8.find((d) => d.id === 'IM-03')!;
+    const im05 = IM_SHOWCASE_8.find((d) => d.id === 'IM-05')!;
+    expect(im02.photos[0]?.url).not.toBe(im03.photos[0]?.url);
+    expect(im05.photos[0]?.url).not.toContain('01_street_front.png');
+
+    // 4) Non-Seoul A23 vector HTML never outputs fake `+0.00%` or empty chart when regionalLandPriceRates is undefined
+    const nonSeoulHtml = await renderPreparedDeckToVectorHtml(
+      {
+        editorialEdition: 'institutional_standard',
+        isBasicPreset: true,
+        docno: 'IM-02',
+        theme: {
+          bg: 'FFFFFF',
+          tint: 'F8FAFC',
+          ink: '0F172A',
+          ink2: '1E293B',
+          body: '334155',
+          mute: '64748B',
+          line: 'CBD5E1',
+          accent: 'B8860B',
+          accentT: 'F9EED2',
+        },
+        input: { buildingId: 'f1111111-1111-4111-8111-111111111101', doc: { title: '부천 수선 검증' } },
+        sequence: [{ dataKey: 'yieldFormula', archetype: 'A23', kicker: 'YIELD', title: '수익률' }],
+        dataMap: {
+          yieldFormula: {
+            askingPrice: 3_080_000_000,
+            totalDeposit: 270_000_000,
+            annualRent: 152_160_000,
+            capRateAsIs: 5.45,
+            capRateStabilized: 6.16,
+            yieldSet: {
+              grossYieldNetOfDeposit: 5.45,
+              stabilized: { value: 6.16, annualRentKrw: 186_960_000, depositKrw: 320_000_000 },
+            },
+            landAreaSqm: 396.7,
+            grossFloorAreaSqm: 1190.1,
+            regionalLandPriceRates: undefined,
+          },
+        },
+      } as any,
+      { embedFonts: false },
+    );
+    expect(nonSeoulHtml).not.toContain('+0.00%');
+    expect(nonSeoulHtml).toContain('통계 미연동');
+    expect(nonSeoulHtml).toContain('연간 임대수입 및 월 현금흐름 구조');
   });
 });

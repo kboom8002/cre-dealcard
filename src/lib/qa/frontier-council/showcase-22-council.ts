@@ -308,8 +308,8 @@ export const CANONICAL_V3_SHOWCASE_DEALCARD_COPY: Readonly<
     headline: '경의선숲길 코너 전층 만실 근생빌딩',
     points: [
       '공원 산책로 접면으로 상가 가시성 우수',
-      '전층 상가·스튜디오 공실 없이 만실 운영',
-      '보증금 2억대·월 1,800만대 안정 수익',
+      '상가·스튜디오 업종 분산으로 전층 임차',
+      '보증금 2억대·월 임대료 1,800만원대',
     ],
   },
   'DC-02': {
@@ -317,18 +317,18 @@ export const CANONICAL_V3_SHOWCASE_DEALCARD_COPY: Readonly<
     use: '근린생활시설',
     headline: '합정역 도보권 수익 개선형 근생빌딩',
     points: [
-      '합정역 도보권 배후 수요 탄탄한 상권',
-      '1·3층 안정 임차로 공실 리뉴얼 부담 방어',
-      '2층 공실 신규 임차 시 임대수익 상승 여력',
+      '합정역 도보권 상권 내 3개 층 근생',
+      '2층 공실에도 1·3층은 안정 임대 중',
+      '2층 신규 임차 시 월세 수입 추가 확보',
     ],
   },
   'DC-03': {
     region: '부천시 심곡동',
     use: '근린생활시설',
-    headline: '부천역세권 전층 명도완료 리모델링 빌딩',
+    headline: '부천역세권 전층 명도완료 근생빌딩',
     points: [
       '심곡동 중심 일반상업지역 역세권 입지',
-      '전층 명도 완료로 리모델링·임대 구성 유리',
+      '전층 공실 인도로 리모델링·임차 유리',
       '통사옥 입주·맞춤형 업종 재구성 적합',
     ],
   },
@@ -338,7 +338,7 @@ export const CANONICAL_V3_SHOWCASE_DEALCARD_COPY: Readonly<
     headline: '양재·강남역 인접 잔금 즉시입주 사옥',
     points: [
       '더블역세권 입지로 임직원 출퇴근 편리',
-      '잔금 시 전층 명도로 자가 사옥 즉시 입주',
+      '기존 법인 이전으로 전층 단독 사옥 활용',
       '자주식 주차 10대 이상 확보한 업무공간',
     ],
   },
@@ -347,39 +347,39 @@ export const CANONICAL_V3_SHOWCASE_DEALCARD_COPY: Readonly<
     use: '상업지역 신축부지',
     headline: '이대역 상업지역 정방형 코너 신축부지',
     points: [
-      '이대·신촌역 도보권 전면 코너 토지 입지',
-      '정방형 대지 구조로 신축 평면 설계 유리',
-      '잔금 후 6개월 내 전층 명도 특약 완료',
+      '이대·신촌역 도보권 전면 코너 대지',
+      '정방형 필지 구조로 신축 평면 설계 유리',
+      '잔금 후 6개월 내 명도 조건 협의 완료',
     ],
   },
   'DC-06': {
     region: '강남구 역삼동',
     use: '대형 오피스 빌딩',
-    headline: '테헤란로변 역세권 통임차 프라임 오피스',
+    headline: '테헤란로 역세권 법인임대 오피스',
     points: [
-      '테헤란로 역세권 대로변 코너 프라임 입지',
+      '테헤란로 역세권 코너 대형 업무용 빌딩',
       '자가사용 호실 외 금융권·우량 법인 임차',
-      '장기 법인 임차 기반 안정적 임대 현금흐름',
+      '장기 법인 임차로 안정적 임대수입 운영',
     ],
   },
   'DC-07': {
     region: '영등포구 당산동4가',
     use: '근린생활시설',
-    headline: '당산역 3필지 통합 코너 역세권 근생',
+    headline: '당산역 환승권 3필지 코너 근생빌딩',
     points: [
-      '2·9호선 당산역세권 3필지 통합 코너 입지',
-      '1층 대로변 코너로 가시성·임차 수요 우수',
-      '환승역 코너 상권 내 매입 단가 경쟁력 우수',
+      '2·9호선 당산역 도보권 전면 코너 입지',
+      '1층 대로변 접면으로 상가 임차수요 우수',
+      '3필지 합산 대지로 향후 증축·개발 유리',
     ],
   },
   'DC-08': {
     region: '용인시 보정동',
     use: '근린생활시설',
-    headline: '보정역 도보권 장기 우량임차 근생빌딩',
+    headline: '보정역 도보권 역세권 임차 근생빌딩',
     points: [
-      '보정역 도보권 대단지 배후 핵심 상권',
-      '카페·음식점·병의원 장기 우량 임차 운영',
-      '전층 공실 없이 안정적으로 임대 운영 중',
+      '보정역 도보권 배후 주거단지 인접 상권',
+      '1~3층 카페·식당·병의원 안정 운영 중',
+      '세부 층별 임대 현황은 상세 자료로 안내',
     ],
   },
 } as const;
@@ -387,11 +387,13 @@ export const CANONICAL_V3_SHOWCASE_DEALCARD_COPY: Readonly<
 function formatBlindAreaBandForShowcase(sc: ShowcaseDealCardScenario): string {
   const isDev = sc.posture === 'development';
   const rawSqm = isDev ? sc.landAreaSqm : sc.gfaSqm ?? sc.landAreaSqm;
-  const prefix = isDev ? '토지' : '연면적';
+  const prefix = isDev ? '대지' : '연면적';
   if (!rawSqm || rawSqm <= 0) return '면적 협의';
   const py = rawSqm / 3.3058;
   const step = py >= 1000 ? 100 : py >= 100 ? 10 : 5;
-  const banded = Math.max(step, Math.floor(py / step) * step);
+  const banded = isDev
+    ? Math.max(step, Math.round(py / step) * step)
+    : Math.max(step, Math.floor(py / step) * step);
   return `${prefix} 약 ${banded.toLocaleString('ko-KR')}평대`;
 }
 
@@ -413,7 +415,7 @@ export function buildShowcase22GroundingCatalog(): Showcase22CaseGrounding[] {
   // 1) Newsletters (6)
   for (const nl of NEWSLETTER_SHOWCASE_6) {
     const headline = nl.useBrokerNamePreset
-      ? `김도윤 중개사의 ${nl.headlineTemplate}`
+      ? `김도윤 대표의 ${nl.headlineTemplate}`
       : nl.headlineTemplate;
     const slots: Showcase22CopySlot[] = [
       makeSlot(`${nl.id}:headline`, '1줄 헤드라인', headline),
@@ -513,13 +515,13 @@ export function buildShowcase22GroundingCatalog(): Showcase22CaseGrounding[] {
         `${normalized.region} | ${normalized.use} | ${formatBlindAreaBandForShowcase(dc)} | ${normalized.priceBand}`,
       ),
       makeSlot(`${dc.id}:headline`, '한 줄 제목 (≤24자)', normalized.headline || v3.headline),
-      makeSlot(`${dc.id}:point1`, '장점 1줄 (≤28자)', normalized.points[0]),
-      makeSlot(`${dc.id}:point2`, '장점 2줄 (≤28자)', normalized.points[1]),
-      makeSlot(`${dc.id}:point3`, '장점 3줄 (≤28자)', normalized.points[2]),
+      makeSlot(`${dc.id}:point1`, '핵심 투자 포인트 01 (≤28자)', normalized.points[0]),
+      makeSlot(`${dc.id}:point2`, '핵심 투자 포인트 02 (≤28자)', normalized.points[1]),
+      makeSlot(`${dc.id}:point3`, '핵심 투자 포인트 03 (≤28자)', normalized.points[2]),
       makeSlot(
         `${dc.id}:blindNotice`,
         'True-Blind 안내 배너 · 중개사무소 표기 · 하단 고정 CTA',
-        '매도인 요청에 따라 상세 면적과 층별 임대 현황, 건물 정보는 상세 자료 요청 시 안내해 드립니다. | 표준 파트너스 공인중개사사무소 · 대표 김도윤 | [전화 문의] [상세 자료 요청]',
+        '매도인 요청에 따라 상세 면적과 층별 임대 현황, 건물 정보는 상세 자료 요청 시 안내해 드립니다. | 표준 파트너스 공인중개사사무소 · 대표 공인중개사 김도윤 | [전화 문의] [상세 자료 요청]',
       ),
     ];
 
@@ -628,7 +630,7 @@ export function buildShowcase22EvidenceMarkdown(params: {
   const lines: string[] = [
     `# CRE DealCard 쇼룸 22종 통합 감사 증거 번들 (${packId})`,
     `- 빌드 스탬프: \`${buildStamp}\` · 생성 시각: \`${generatedAtIso}\``,
-    `- 보안 고지 (\`CC-05\`): 외부 LLM 앱 업로드 안전을 위해 일부 고유 지명·건물명은 동일 음절·동일 받침의 가상 지명으로 치환되었으며(글자수·조사 100% 보존), 상세 지번·실연락처·토큰은 완전 제거되었습니다.`,
+    `- 보안 고지 (\`CC-05\`): 외부 LLM 앱 업로드 안전을 위해 일부 고유 지명·건물명은 동일 음절·동일 받침의 가상 지명으로 치환되었으며(글자수·조사 100% 보존), 상세 지번·중개등록번호 숫자·실연락처·토큰은 완전 비식별화되었습니다(실서비스 발송본에서는 공인중개사 프로필의 실측 등록번호·직통 전화와 발송 채널 제목 \`(광고)\` 표기가 자동 적용됨).`,
     `- 동봉 시각 인화지 3종:`,
     `  1. \`contact-sheet-newsletter-6.png\` — 뉴스레터 6종 (\`NL-D1, NL-D2, NL-W1, NL-W2, NL-M1, NL-M2\` 3×2 그리드, 390px 모바일 폭 · \`NL-M2\`는 21px 아주 크게 스케일)`,
     `  2. \`contact-sheet-dealcard-8.png\` — 딜카드 8종 (\`DC-01 ~ DC-08\` 4×2 그리드, 카톡 OG 썸네일 + 모바일 True-Blind 티저 수신 화면)`,

@@ -1693,7 +1693,7 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
               {hero.postureLabel || "블라인드 매물"}
             </span>
             <span className="text-[15px] font-semibold text-slate-300">
-              기밀보호 요약본
+              매물 요약본
             </span>
           </div>
           <div className="grid grid-cols-2 gap-2 text-center text-base font-extrabold tabular-nums">
@@ -1758,10 +1758,10 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
             >
               <div className="flex items-center justify-between border-b border-slate-200 pb-2">
                 <p className="text-base font-extrabold text-[#0F172A] tracking-tight">
-                  장점 3줄
+                  핵심 투자 포인트
                 </p>
                 <span className="text-[15px] font-semibold text-slate-600">
-                  핵심 검토 포인트
+                  현장 확인 요약
                 </span>
               </div>
               <ul className="space-y-2.5">
