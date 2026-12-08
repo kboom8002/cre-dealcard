@@ -18,6 +18,7 @@ import { DEALCARD_SHOWCASE_8, IM_SHOWCASE_8, NEWSLETTER_SHOWCASE_6 } from '@/lib
 import {
   CANONICAL_V3_SHOWCASE_DEALCARD_COPY,
   hasUnbandedExactRentInBlindBriefing,
+  hasUnverifiedFullOccupancyClaim,
 } from '@/lib/qa/frontier-council/showcase-22-council';
 import { renderPreparedDeckToVectorHtml } from '@/domain/building/mobile-im/pdf/basic-im-vector-html';
 import { collectSourceGoldenNeedles } from '../../../scripts/qa/council-fixtures/fictionalize-golden';
@@ -280,5 +281,13 @@ describe('22-Showcase × 3-Frontier App Co-Evolution Pipeline (CC-01 ~ CC-05)', 
     }
     const nlw1 = NEWSLETTER_SHOWCASE_6.find((n) => n.id === 'NL-W1')!;
     expect(new Set(nlw1.unitIssues.map((u) => u.channel)).size).toBe(5);
+
+    // Round 5 Co-Evolution Immunity: full-occupancy claim guard & IM-02 leasable-unit vs parking-row accounting
+    expect(hasUnverifiedFullOccupancyClaim(['의원·오피스 등 전층 임대차 운영 중'], false)).toBe(true);
+    expect(
+      hasUnverifiedFullOccupancyClaim([...CANONICAL_V3_SHOWCASE_DEALCARD_COPY['DC-07'].points], false),
+    ).toBe(false);
+    expect(im02.handoverNote).toContain('임대 대상 16실 중 15실');
+    expect(im02.handoverNote).not.toContain('17실 중 16실');
   });
 });

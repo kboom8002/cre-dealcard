@@ -305,10 +305,10 @@ export const CANONICAL_V3_SHOWCASE_DEALCARD_COPY: Readonly<
   'DC-01': {
     region: '마포구 동교동',
     use: '근린생활시설',
-    headline: '경의선숲길 코너 전층 만실 근생빌딩',
+    headline: '경의선숲길 코너 임대차 승계 근생',
     points: [
       '공원 산책로 접면으로 상가 가시성 우수',
-      '상가·의원·스튜디오 전층 만실 임대 중',
+      '상가·의원·스튜디오 임대차 승계 조건',
       '보증금 2억대·월 임대료 1,800만원대',
     ],
   },
@@ -318,7 +318,7 @@ export const CANONICAL_V3_SHOWCASE_DEALCARD_COPY: Readonly<
     headline: '합정역 도보권 수익 개선형 근생',
     points: [
       '60억대로 진입 가능한 역세권 근생',
-      '1·3층 안정 임대 중, 2층 공실 상태',
+      '1·3층 현행 임대로 공실 부담 완화',
       '2층 신규 임대 시 월세 수입 추가 확보',
     ],
   },
@@ -355,9 +355,9 @@ export const CANONICAL_V3_SHOWCASE_DEALCARD_COPY: Readonly<
   'DC-06': {
     region: '강남구 역삼동',
     use: '대형 오피스 빌딩',
-    headline: '테헤란로 역세권 우량 임차 오피스',
+    headline: '테헤란로 역세권 코너 대형 오피스',
     points: [
-      '1980년대 준공, 리모델링 검토 적합',
+      '일반상업지역 대로변 코너 프라임 입지',
       '일부 자가사용 외 금융·법인 다수 임대',
       '보증금 40억대·계약 월세 4억원대',
     ],
@@ -368,7 +368,7 @@ export const CANONICAL_V3_SHOWCASE_DEALCARD_COPY: Readonly<
     headline: '당산역 환승권 3필지 코너 근생',
     points: [
       '2·9호선 환승역 도보권 대로변 접면',
-      '의원·오피스 등 전층 임대차 운영 중',
+      '의원·사무실 등 상가 임대차 운영 중',
       '3필지 합산 대지로 증축·신축 검토 가능',
     ],
   },
@@ -377,8 +377,8 @@ export const CANONICAL_V3_SHOWCASE_DEALCARD_COPY: Readonly<
     use: '근린생활시설',
     headline: '보정역 도보권 카페·병의원 임대 근생',
     points: [
-      '대단지 배후 생활 수요가 탄탄한 상권',
-      '1~3층 카페·병의원 전층 임대 중',
+      '대단지 주거지 배후에 인접한 상권',
+      '1~3층 전층 임대차 포괄 승계 조건',
       '2020년대 준공, 승강기·옥외주차 구비',
     ],
   },
@@ -398,6 +398,18 @@ export function hasUnbandedExactRentInBlindBriefing(
   const re =
     /(?:월세|임대료|보증금)\s*(?:약\s*)?\d{1,3}(?:,\d{3})+\s*만(?!\s*원?\s*(?:대|내외|수준|이상|미만|이하|초과|~))/g;
   return re.test(briefingText);
+}
+
+/**
+ * Full-occupancy claim guard (Round 5 Broker/Planner Immunity):
+ * Blocks `전층 임대`/`전층 만실`/`100% 만실` claims when building-wide 100% active lease verification is absent.
+ */
+export function hasUnverifiedFullOccupancyClaim(
+  lines: readonly string[],
+  isFullBuildingOccupancyConfirmed: boolean,
+): boolean {
+  if (isFullBuildingOccupancyConfirmed) return false;
+  return lines.some((l) => /(?:전\s*층\s*(?:임대|임차|만실)|100%\s*만실)/.test(l));
 }
 
 function formatBlindAreaBandForShowcase(sc: ShowcaseDealCardScenario): string {
@@ -648,7 +660,7 @@ export function buildShowcase22EvidenceMarkdown(params: {
     `- 빌드 스탬프: \`${buildStamp}\` · 생성 시각: \`${generatedAtIso}\``,
     `- 보안 고지 (\`CC-05\`): 외부 LLM 앱 업로드 안전을 위해 일부 고유 지명·건물명은 동일 음절·동일 받침의 가상 지명으로 치환되었으며(글자수·조사 100% 보존), 상세 지번·중개등록번호 숫자·실연락처·토큰은 완전 비식별화되었습니다(실서비스 발송본에서는 공인중개사 프로필의 실측 등록번호·직통 전화와 발송 채널 제목 \`(광고)\` 표기가 자동 적용됨).`,
     `- 동봉 시각 인화지 3종:`,
-    `  1. \`contact-sheet-newsletter-6.png\` — 뉴스레터 6종 (\`NL-D1, NL-D2, NL-W1, NL-W2, NL-M1, NL-M2\` 3×2 그리드, 390px 모바일 폭 · \`NL-M2\`는 21px 아주 크게 스케일)`,
+    `  1. \`contact-sheet-newsletter-6.png\` — 뉴스레터 6종 (\`NL-D1, NL-D2, NL-W1, NL-W2, NL-M1, NL-M2\` 3×2 그리드, 390px 모바일 폭 · 실서비스 웹뷰의 다건 추천 매물 좌우 스와이프 캐러셀은 가려지는 카드 없이 1/N~N/N 전수 검수할 수 있도록 인화지에 펼침 표시됨)`,
     `  2. \`contact-sheet-dealcard-8.png\` — 딜카드 8종 (\`DC-01 ~ DC-08\` 4×2 그리드, 카톡 OG 썸네일 + 모바일 True-Blind 티저 수신 화면)`,
     `  3. \`contact-sheet-im-8.png\` — 16:9 IM 8종 (\`IM-01 ~ IM-08\` 4×2 그리드, 단일 SSOT 벡터 PDF/PPTX 표지 + 핵심 재무·토지 슬라이드)`,
     '',

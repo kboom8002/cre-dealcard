@@ -145,16 +145,16 @@ function buildNewsletterCardHtml(entry: Showcase22CaseGrounding): string {
     nl.monthlyPair === 'molit_band'
       ? `<div style="display:flex;flex-direction:column;gap:7px;margin-top:5px;">
           ${[
-            { lbl: '50억 미만', pct: 18, cnt: '8건', hi: false },
-            { lbl: '50~80억대', pct: 20, cnt: '9건', hi: false },
-            { lbl: '80~150억대', pct: 52, cnt: '23건', hi: true },
-            { lbl: '150억 이상', pct: 9, cnt: '4건', hi: false },
+            { lbl: '50억 미만', pct: 18, rawCnt: 8, cnt: '8건', hi: false },
+            { lbl: '50~80억대', pct: 20, rawCnt: 9, cnt: '9건', hi: false },
+            { lbl: '80~150억대', pct: 52, rawCnt: 23, cnt: '23건', hi: true },
+            { lbl: '150억 이상', pct: 9, rawCnt: 4, cnt: '4건', hi: false },
           ]
             .map(
               (b) => `<div style="display:grid;grid-template-columns:${isXlarge ? '106px' : '78px'} 1fr ${isXlarge ? '96px' : '70px'};align-items:center;gap:8px;font-size:${isXlarge ? 16.5 : 12}px;">
                 <span style="font-weight:700;color:#334155;">${b.lbl}</span>
                 <div style="height:${isXlarge ? 15 : 12}px;background:#E2E8F0;border-radius:999px;overflow:hidden;">
-                  <div style="width:${Math.max(10, b.pct)}%;height:100%;background:${b.hi ? '#4F46E5' : '#94A3B8'};border-radius:999px;"></div>
+                  <div style="width:${((b.rawCnt / 44) * 100).toFixed(2)}%;height:100%;background:${b.hi ? '#4F46E5' : '#94A3B8'};border-radius:999px;"></div>
                 </div>
                 <span style="text-align:right;font-weight:800;color:${b.hi ? '#312E81' : '#334155'};font-variant-numeric:tabular-nums;">${b.pct}%(${b.cnt})</span>
               </div>`,
@@ -224,7 +224,7 @@ function buildNewsletterCardHtml(entry: Showcase22CaseGrounding): string {
             <span style="font-size:${smallFs}px;font-weight:900;color:#0F172A;">${dealSectionLabel}</span>
             ${
               nl.dealRefs.length >= 2
-                ? `<span style="flex-shrink:0;font-size:${badgeFs}px;font-weight:800;color:#1E3A8A;background:#DBEAFE;padding:2px 9px;border-radius:999px;">엄선 ${nl.dealRefs.length}선</span>`
+                ? `<span style="flex-shrink:0;font-size:${badgeFs}px;font-weight:800;color:#1E3A8A;background:#DBEAFE;padding:2px 9px;border-radius:999px;">캐러셀 ${nl.dealRefs.length}선 (펼침)</span>`
                 : ''
             }
           </div>
@@ -268,7 +268,7 @@ function buildNewsletterCardHtml(entry: Showcase22CaseGrounding): string {
   </style></head><body>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
       <span style="background:#0F172A;color:#FDE047;font-size:${badgeFs}px;font-weight:900;padding:4px 10px;border-radius:999px;">${escHtml(entry.caseId)} · ${escHtml(nl.editionType.toUpperCase())}</span>
-      <span style="font-size:${badgeFs}px;font-weight:800;color:${isXlarge ? '#FFFFFF' : '#475569'};background:${isXlarge ? '#1D4ED8' : '#E2E8F0'};padding:3px 9px;border-radius:999px;">${isXlarge ? '아주 크게 21px' : '표준 15px'}</span>
+      <span style="font-size:${badgeFs}px;font-weight:800;color:${isXlarge ? '#FFFFFF' : '#475569'};background:${isXlarge ? '#1D4ED8' : '#E2E8F0'};padding:3px 9px;border-radius:999px;">${isXlarge ? '글자 크기: 큰글씨' : '글자 크기: 기본'}</span>
     </div>
     <h1 style="font-size:${titleFs}px;font-weight:900;line-height:1.28;letter-spacing:-0.02em;text-wrap:balance;color:#0F172A;margin-bottom:12px;">${escHtml(headline)}</h1>
     ${monthlyChartsHtml}
@@ -358,7 +358,7 @@ function buildDealCardHtml(entry: Showcase22CaseGrounding): string {
       </div>
     </div>
     <div style="background:#FFFFFF;border:1px solid #CBD5E1;border-radius:12px;padding:10px 12px;font-size:13px;color:#334155;font-weight:600;line-height:1.5;margin-bottom:10px;">
-      🔒 매도인 요청에 따라 상세 면적과 층별 임대 현황, 건물 정보는 <strong style="color:#0F172A;">상세 자료 요청 시</strong> 안내해 드립니다.
+      🔒 매도인 요청에 따라 상세 면적과 호실별 계약 조건, 건물 정보는 <strong style="color:#0F172A;">상세 자료 요청 시</strong> 안내해 드립니다.
     </div>
     <div style="background:#FFFFFF;border:1px solid #CBD5E1;border-radius:12px;padding:10px 12px;font-size:12.5px;color:#475569;line-height:1.45;margin-bottom:10px;">
       <strong style="color:#0F172A;">표준 파트너스 공인중개사사무소</strong> · 대표 공인중개사 김도윤
@@ -464,9 +464,9 @@ async function buildImSplitHtml(entry: Showcase22CaseGrounding): Promise<string>
       : im.posture === 'development'
         ? [
             { label: '매매 희망가', value: `${(im.askingPriceManwon / 10000).toLocaleString('ko-KR')}억원`, sub: '신축 개발부지 기준' },
-            { label: '대지면적 / 토지단가', value: `${landPy.toLocaleString('ko-KR')}평`, sub: `대지 평당 ${landPerPyMan.toLocaleString('ko-KR')}만/평` },
-            { label: '용도지역', value: im.zoning || '일반상업지역', sub: '법정 건폐율 60% · 조례 용적률 800%' },
-            { label: '명도 특약', value: '잔금 후 6개월 내', sub: '전층 명도 협의 완료 (개발수익률 별도 검토)' },
+            { label: '대지면적 / 토지단가', value: `${landPy.toLocaleString('ko-KR')}평`, sub: `대지 평당 ${landPerPyMan.toLocaleString('ko-KR')}만 원/평` },
+            { label: '용도지역', value: im.zoning || '일반상업지역', sub: '서울시 조례 건폐율 60% · 용적률 800%' },
+            { label: '명도 · 현 임대차', value: '잔금 후 6개월 내', sub: '단기임대 보 5,000만·월 440만 명도 협의' },
           ]
         : [
             { label: '매매 희망가', value: `${(im.askingPriceManwon / 10000).toLocaleString('ko-KR')}억원`, sub: '전층 명도 완료 상태' },
@@ -478,14 +478,14 @@ async function buildImSplitHtml(entry: Showcase22CaseGrounding): Promise<string>
   const postureKeyPoints =
     im.posture === 'owner_occupier'
       ? [
-          '전층 단독 사옥 활용: 잔금일 전층 공실 인도로 명도 지연 없이 본사 입주 및 인테리어 착수가 가능합니다.',
-          `건물 제원 및 주차: 대지 ${landPy}평 · 연면적 ${gfaPy}평(평당 ${gfaPerPyMan.toLocaleString('ko-KR')}만원), 자주식 주차 14대를 확보했습니다.`,
+          '전층 단독 사옥 활용: 잔금일 전층 공실 인도 약정 조건으로 본사 이전 및 인테리어 일정을 계획할 수 있습니다.',
+          `건물 제원 및 주차: 대지 ${landPy}평 · 연면적 ${gfaPy}평(평당 ${gfaPerPyMan.toLocaleString('ko-KR')}만 원), 자주식 주차 14대를 확보했습니다.`,
           '입지 및 교통 접근성: 더블역세권 업무 권역에 인접해 임직원 출퇴근 및 내방객 방문 동선이 편리합니다.',
         ]
       : im.posture === 'development'
         ? [
             `상업지역 정방형 코너 대지: ${im.zoning || '일반상업지역'} 대지 ${landPy}평(대지 평당 ${landPerPyMan.toLocaleString('ko-KR')}만 원), 전면 가시성이 우수합니다.`,
-            '용도지역 기준 한도: 일반상업지역 법정 건폐율 60% · 조례 용적률 800% 상한 권역이며, 실제 신축 가능 면적은 필지별 인허가 검토로 확정합니다.',
+            '용도지역 조례 한도: 서울시 도시계획 조례 기준 일반상업지역 건폐율 60% · 용적률 800% 상한 권역이며, 실제 신축 가능 면적은 필지별 인허가 검토로 확정합니다.',
             '배후 상권 및 활용성: 역세권·대학가 유동인구가 풍부한 코너 필지로 신축 후 상가·업무 복합 임대에 적합합니다.',
           ]
         : [
@@ -601,7 +601,7 @@ async function buildImSplitHtml(entry: Showcase22CaseGrounding): Promise<string>
         ...(im.id === 'IM-02'
           ? {
               occupancySummaryLabel: '임대 호실 · 공실 현황',
-              occupancySummaryValue: '17실 중 16실 임대 · 201호 공실',
+              occupancySummaryValue: '임대 대상 16실 중 15실 · 201호 공실',
               facilitySummaryLabel: '주차 · 부대수익 구성',
               facilitySummaryValue: '주차 28대 · 주차수입 월 198만 원',
             }

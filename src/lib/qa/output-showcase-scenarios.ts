@@ -473,15 +473,15 @@ export const NEWSLETTER_SHOWCASE_6: readonly ShowcaseNewsletterScenario[] = [
     rawBrokerMemo:
       "마포와 서초 코너 건물 위주로 매수 문의가 다시 늘고 있습니다. 공실이 적고 1층 임차인이 탄탄한 물건은 매수자가 가격을 크게 깎으려 하지 않는 분위기입니다.",
     plainBriefingFallback:
-      "• 시중은행 기업여신 빌딩 담보대출 가산금리차 확대(2026.10 기준), 조건 비교 필수\n• 마포·서초 대로변 1층 만실 근생빌딩, 매도 호가 유지 속 인근 실거래가 대조 필수\n• 이면 노후 공실 건물은 선별 관망세, 임대 안정된 70억~200억대 중심 거래",
+      "• 시중은행 기업여신 빌딩 담보대출, 은행별 가산금리·한도 조건 비교 필수\n• 마포·서초 대로변 1층 임대차 승계 근생, 매도 호가와 인근 실거래가 대조 필수\n• 이면 노후 공실 건물은 선별 관망세, 임대 안정된 70억~200억대 중심 거래",
     unitIssues: [
       {
         id: "nl-d1-issue-1",
         channel: "rate_finance",
         topic: "대출·금리",
-        title: "시중은행 빌딩 담보대출 금리차 확대, 매수 전 은행별 한도·금리 비교 필수",
+        title: "빌딩 매수 전 주거래은행 외 2~3곳의 담보대출 한도·가산금리 비교 필수",
         brief:
-          "시중은행 기업여신 상품마다 상가·빌딩 담보대출 가산금리 차이가 벌어져 동일 담보도 조달 금리가 달라집니다. 계약 전 주거래은행 외 2~3곳의 실제 대출 한도와 월 임대료 대비 이자 감당 여력을 먼저 비교하셔야 안전합니다.",
+          "시중은행 기업여신 상품마다 상가·빌딩 담보대출 심사와 가산금리 조건이 달라 동일 담보도 조달 금리가 차이 납니다. 계약 전 주거래은행 외 2~3곳의 실제 대출 한도와 월 임대료 대비 이자 감당 여력을 먼저 비교하셔야 안전합니다.",
         memoTone: "sky",
         sentiment: "neutral",
       },
@@ -499,9 +499,9 @@ export const NEWSLETTER_SHOWCASE_6: readonly ShowcaseNewsletterScenario[] = [
         id: "nl-d1-issue-3",
         channel: "tax_legal",
         topic: "상속·세무",
-        title: "자녀에게 꼬마빌딩 증여 전, 최근 6개월 공시·감정평가 기준 먼저 보세요",
+        title: "자녀에게 꼬마빌딩 증여 전, 평가 기준일 전후 6개월 시가·감정가 기준 먼저 보세요",
         brief:
-          "국세청이 비주거용 건물 증여 시 시가 대비 낮은 기준시가 평가를 꼼꼼히 들여다보고 있습니다. 연내 가족 증여나 법인 이전을 검토 중이시라면 감정가액과 취득세 비용을 미리 비교해 보셔야 손해를 줄입니다.",
+          "국세청이 비주거용 건물 증여 시 시가 대비 낮은 기준시가 평가를 꼼꼼히 들여다보고 있습니다. 증여일 전후 6개월 이내 매매사례가액·감정가액 등 시가 인정 자료 유무와 취득세 비용을 미리 비교해 보셔야 세무 부담을 줄입니다.",
         memoTone: "mint",
         sentiment: "neutral",
       },
@@ -537,9 +537,9 @@ export const NEWSLETTER_SHOWCASE_6: readonly ShowcaseNewsletterScenario[] = [
         id: "nl-d2-issue-1",
         channel: "policy",
         topic: "정책·규제",
-        title: "상가 건물 관리비 세부 항목별 고지 확산, 미리 정비하세요",
+        title: "상가 관리비, 공용 전기료·청소비·수선충당금 항목별로 나눠 고지하세요",
         brief:
-          "최근 상가 임대차 계약 실무에서는 공용 전기료·청소비·수선충당금을 한꺼번에 받기보다 항목별로 나눠 고지하는 추세가 뚜렷합니다. 지금 미리 관리비 부과 내역을 정리해 두시면 향후 매각 시 매수인 실사 과정에서 신뢰가 높아집니다.",
+          "상가 임대차 계약을 맺거나 갱신할 때 공용 전기료·청소비·수선충당금을 정액으로 묶기보다 항목별로 나눠 고지하면 임차인과의 정산 분쟁을 줄일 수 있습니다. 미리 관리비 부과 내역을 정리해 두시면 향후 매각 시 매수인 실사에서도 신뢰가 높아집니다.",
         memoTone: "lavender",
         sentiment: "neutral",
       },
@@ -585,7 +585,7 @@ export const NEWSLETTER_SHOWCASE_6: readonly ShowcaseNewsletterScenario[] = [
         id: "nl-w1-issue-1",
         channel: "real_estate",
         topic: "상업부동산",
-        title: "70억~100억대 근생빌딩 거래 비중, 서울 중소형 빌딩 거래의 절반 육박",
+        title: "서울 중소형 빌딩 실거래 210건 중 70억~100억 구간이 48% 차지",
         brief:
           "국토교통부 3분기 서울 중소형 빌딩 실거래 210건 가운데 70억~100억 구간이 48%로 가장 큰 비중을 차지했습니다. 이 가격대에서 사옥 겸 임대 건물을 찾으신다면 직접 사용할 면적과 임대할 면적을 나눠 비교해 보시기 바랍니다.",
         memoTone: "amber",
@@ -674,9 +674,9 @@ export const NEWSLETTER_SHOWCASE_6: readonly ShowcaseNewsletterScenario[] = [
         id: "nl-w2-issue-2",
         channel: "policy",
         topic: "정책·규제",
-        title: "오래된 근린생활시설, 내진·주차장 대수 기준 변동 여부를 계약 전 확인하세요",
+        title: "상가 용도변경·업종 전환 전 부설주차장 대수와 건축물대장 확인 필수",
         brief:
-          "1990년대 준공 건물은 용도를 바꾸거나 1층 업종을 변경할 때 부설주차장 기준이 발목을 잡는 경우가 종종 있습니다. 계약서 도장을 찍기 전에 건축물대장상 위법건축물 표시와 주차 대수를 반드시 확인해야 합니다.",
+          "기존 근린생활시설에서 용도를 바꾸거나 1층 업종을 변경할 때 부설주차장 설치 기준이 걸림돌이 되는 경우가 종종 있습니다. 계약서 도장을 찍기 전에 건축물대장상 위반건축물 표시와 주차 대수를 반드시 확인해야 합니다.",
         memoTone: "lavender",
         sentiment: "neutral",
       },
@@ -705,7 +705,7 @@ export const NEWSLETTER_SHOWCASE_6: readonly ShowcaseNewsletterScenario[] = [
     rawBrokerMemo:
       "이번 달 월간호는 국토부 통건물 실거래 추이(신고기한 30일 반영)와 한국은행 기업대출 금리를 한눈에 비교해 드립니다. 강남·서초 사옥 및 오피스 핵심 매물을 함께 짚었습니다.",
     plainBriefingFallback:
-      "• 강남·서초 통건물 실거래 전월 대비 14.3% 증가(국토부 신고기한 30일 반영 기준)\n• 권역 기대 임대수익률(연 3.65%)이 기업담보 대출금리(연 4.45%)보다 0.80%p 낮아 차입 비중 점검 필수\n• 강남·서초 200억대 사옥 및 역삼 대형 오피스 중심 법인 매수 검토 지속",
+      "• 강남·서초 통건물 실거래 전월 대비 14.3% 증가(국토부 신고기한 30일 반영 기준)\n• 권역 기대 임대수익률(연 3.65%)이 기업담보 대출금리(연 4.45%)보다 0.80%p 낮아 차입 비중 점검 필수\n• 서초 사옥은 잔금일 인도 조건, 역삼 대형 오피스는 임대차 승계·갱신 조건 점검 필수",
     unitIssues: [
       {
         id: "nl-m1-issue-1",
@@ -765,7 +765,7 @@ export const NEWSLETTER_SHOWCASE_6: readonly ShowcaseNewsletterScenario[] = [
     rawBrokerMemo:
       "강남 외 서남·인접 핵심 권역인 영등포·여의도와 합정·당산 일대를 보시는 시니어 건물주분들을 위해 글씨를 크게 보셔도 시원한 구성과 금액대별 거래 비중 그래프를 담았습니다.",
     plainBriefingFallback:
-      "• 영등포·여의도 빌딩 거래 44건 중 80억~150억대 비중 52%로 최다(국토부 집계)\n• 한국부동산원 3분기 영등포·여의도 상가 공실률 안정세, 여의도 배후 임차 수요 탄탄\n• 환승역·대단지 앞 병의원·학원 장기 임차 근생 선호 지속",
+      "• 영등포·여의도 빌딩 거래 44건 중 80억~150억대 비중 52%로 최다(국토부 집계)\n• 영등포·당산 역세권 매수 검토 시 층별 공실 여부와 잔여 임대차 기간 확인 필수\n• 환승역·대단지 앞 병의원·학원 장기 임차 근생 선호 지속",
     unitIssues: [
       {
         id: "nl-m2-issue-1",
@@ -781,7 +781,7 @@ export const NEWSLETTER_SHOWCASE_6: readonly ShowcaseNewsletterScenario[] = [
         id: "nl-m2-issue-2",
         channel: "retail_trend",
         topic: "상권·임차",
-        title: "배후 주거지 앞 병·의원·학원 임대 건물, 매수 전 잔여 계약기간 점검 필수",
+        title: "배후 주거지 앞 병·의원·학원 건물, 잔여 계약기간 점검",
         brief:
           "세대수가 많은 배후 주거지 앞 근린생활시설은 소아과·내과·약국이나 학원 업종 임차 비중이 높은 편입니다. 매수 검토 시 업종 구성뿐 아니라 각 층 임차인의 잔여 계약기간과 최근 월세 납부 이력을 함께 확인하시기 바랍니다.",
         memoTone: "mint",
@@ -1111,12 +1111,12 @@ export const IM_SHOWCASE_8: readonly ShowcaseImScenario[] = [
           brief: "공부상 지하 1~2층이 경의선숲길 공원 산책로와 같은 높이로 연결되어 지상층처럼 바로 출입할 수 있습니다.",
         },
         {
-          headline: "B1~B2 통합 임차 등 전층 100% 만실 안정 현금흐름",
+          headline: "B1~B2 통합 임차 포함 전층 임차 영업 중 (1·4층 만기 경과분 갱신 확인)",
           brief: "보증금 2.2억 · 월 임대료 1,817만(연 2억 1,804만, 관리비 123.5만 별도) — 실투자금 74.8억 기준 현행 수익률 2.91%(매매가 대비 2.83%) 구조입니다.",
         },
       ],
       location_note: "홍대입구역·경의선숲길 연남 방면 산책로 최요지 접면",
-      post_acquisition_plan: "현 만실 임대차 그대로 승계하며 차기 재계약 시 공원접면 상가 시세 반영 가능",
+      post_acquisition_plan: "계약 월세 합계 기준 연 2.91%이며, 승계 전 기재 만기 경과 1·4층의 갱신 여부와 임대 조건 확인 권장",
       closing_line: "방문 답사 및 임대차계약서 열람은 사전 예약을 통해 즉시 안내해 드립니다.",
     },
     inputSummary: "동교동 189-6 · 77억 · CSV_01(6행 · B2 0원 통합행) · 사진 4종",
@@ -1130,7 +1130,7 @@ export const IM_SHOWCASE_8: readonly ShowcaseImScenario[] = [
     id: "IM-02",
     category: "im",
     buildingId: "5c0ca5e0-0002-4000-8000-000000000002",
-    title: "수익형 부분공실 · 부천 동아빌딩 (58억 · 17호실 + 201호 공실)",
+    title: "수익형 부분공실 · 부천 동아빌딩 (58억 · 16호실 중 15실 임대 + 주차수익)",
     subtitle: "현행 임대 vs 만실 가정(Stabilized) 분리 + 기계식 주차 부대수익",
     deliverableTitle: "심곡동 동아빌딩 (근생, 58억)",
     edgeFocus: "CSV_02 201호 공실 잠재임대료 분리 & 부대수익 반영",
@@ -1143,13 +1143,13 @@ export const IM_SHOWCASE_8: readonly ShowcaseImScenario[] = [
     gfaSqm: 2758.21,
     zoning: "일반상업지역",
     completionDate: "1998-11-17",
-    handoverNote: "17실 중 16실 임대 중(보증금 4.55억 · 월세 2,230만 + 주차 월 198만 = 월수입 합계 2,428만원), 201호 공실(예상 보 5,000만·월 290만)",
+    handoverNote: "임대 대상 16실 중 15실 임대 중(보증금 4.55억 · 월세 2,230만 + 주차타워 월 198만 = 월수입 합계 2,428만원), 201호 공실(예상 보 5,000만·월 290만)",
     rawTsv: CSV_02_TSV,
     photos: SHOWCASE_PHOTO_SETS.bucheon4,
     brokerExtras: {
       investment_points: [
         {
-          headline: "현행 16실 임대(월 2,230만) + 201호 임대 시 연 3,480만원 추가 수익",
+          headline: "15실 월세(2,230만) + 주차수입(198만), 201호 임대 시 연 임대료 3,480만원 증가",
           brief: "주차수입 월 198만원을 포함한 현행 실투자 수익률은 5.45%(보증금 차감 실투자금 53.45억원 기준)입니다. 공실인 201호를 보증금 5,000만원·월세 290만원에 임대하면 실투자금 52.95억원 기준 연 6.16%로 0.71%p 개선됩니다.",
         },
         {
@@ -1159,7 +1159,7 @@ export const IM_SHOWCASE_8: readonly ShowcaseImScenario[] = [
       ],
       post_acquisition_plan: "2층 공실 201호 병·의원 또는 사무실 임대 완료 후 장기 보유 권장",
     },
-    inputSummary: "부천 심곡동 349-10 · 58억 · CSV_02(17호실 · 201호 공실 + 주차수익)",
+    inputSummary: "부천 심곡동 349-10 · 58억 · CSV_02(임대 대상 16실 중 15실 임대 · 201호 공실 + 주차타워 별도)",
     oracleCriteria: [
       "OpenXML 5대 단언 통과 & 58억 반영",
       "공실 201호와 임차 호실이 스태킹·렌트롤에서 명확히 구분 표시",
@@ -1245,7 +1245,7 @@ export const IM_SHOWCASE_8: readonly ShowcaseImScenario[] = [
     gfaSqm: 410.0,
     zoning: "일반상업지역",
     completionDate: "1991-03-10",
-    handoverNote: "대지 110평(평당 약 7,091만원) 신축 개발 목적 매각 — 잔금 후 6개월 내 전층 명도 특약 협의 완료(신축 가능 규모는 필지별 인허가 기준 확인)",
+    handoverNote: "대지 110평(평당 약 7,091만원) 신축 개발 목적 매각 — 기존 단기 임대차 2건(보증금 총 5,000만원 · 월세 총 440만원)은 잔금 후 6개월 내 전층 명도 특약 협의 완료(신축 규모는 필지별 인허가 기준 확인)",
     directRentRoll: [
       { floor: "1F", unit: "101호", use: "근생 (단기명도특약)", area_sqm: 180, depositManwon: 3000, monthlyRentManwon: 260, maintenanceManwon: 0, status: "occupied" },
       { floor: "2F", unit: "201호", use: "사무실 (단기명도특약)", area_sqm: 180, depositManwon: 2000, monthlyRentManwon: 180, maintenanceManwon: 0, status: "occupied" },

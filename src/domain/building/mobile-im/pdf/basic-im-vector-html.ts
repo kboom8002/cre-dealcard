@@ -1358,6 +1358,8 @@ html, body {
 .kv-clean th { width: 142px; background: var(--tint); color: var(--ink2); font-weight: 800; }
 .kv-clean td { color: var(--ink); font-weight: 600; }
 .kv-clean.compact th, .kv-clean.compact td { padding: 8px 12px; font-size: 12px; line-height: 1.48; }
+.yld-left { display: flex; flex-direction: column; gap: 11px; }
+.yld-left .kv-clean.compact th, .yld-left .kv-clean.compact td { padding: 10.5px 13px; }
 .yld-left .kv-clean.compact th { width: 164px; white-space: nowrap; }
 .yld-left .kv-clean.compact td { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
 .kv-clean tr:last-child th, .kv-clean tr:last-child td { border-bottom: none; }
