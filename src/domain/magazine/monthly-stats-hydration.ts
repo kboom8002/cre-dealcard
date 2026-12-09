@@ -491,13 +491,13 @@ function buildBokLoanRateChart(
     regionLabel,
     chartType: 'bok_loan_rate_cap_spread',
     title: hasLiveRates
-      ? `${meta.primaryDistrict} 기업 신규 대출금리 추이 vs 기대 임대수익률`
-      : `${meta.primaryDistrict} 조달금리 기준 참고치 vs 기대 임대수익률`,
+      ? `${meta.primaryDistrict} 기업 신규 대출금리 vs 권역 임대수익률 참고치`
+      : `${meta.primaryDistrict} 조달금리 기준 참고치 vs 권역 임대수익률 참고치`,
     subtitle: hasLiveRates
-      ? '한국은행 예금은행 기업대출금리(신규취급액, %)와 권역 기대 임대수익률 기준선 비교'
-      : '상업담보 기준금리·신축 본PF 기준금리 참고치와 권역 기대 임대수익률 비교',
+      ? '한국은행 예금은행 기업대출금리(신규취급액, %)와 권역 상업용 임대수익률 참고치 비교'
+      : '상업담보 기준금리·신축 본PF 기준금리 참고치와 권역 임대수익률 참고치 비교',
     authorityLabel: hasLiveRates
-      ? '한국은행 ECOS 예금은행 기업대출금리(신규취급액) · 권역 기대수익률 비교'
+      ? '한국은행 ECOS 예금은행 기업대출금리(신규취급액) · 서울 권역 임대수익률 참고치(시장 기준)'
       : '시장 기준 참고치 (공식 통계 아님)',
     asOf: hasLiveRates
       ? `${series[series.length - 1].label} 한국은행 발표`
@@ -906,14 +906,21 @@ export function hydrateMonthlyChartsFromDbRows(
           : diff < 0
             ? `${completedLast.label} ${completedLast.displayPrimary}(${completedPrev.label} 대비 ${diff}건)`
             : `${completedLast.label} ${completedLast.displayPrimary}(${completedPrev.label}과 동일)`;
+      const hasAnyMedianSample = series.some((pt) => pt.secondaryValue !== undefined);
       liveTxChart = {
         id: `${regionKey}-molit_tx_price_trend`,
         regionKey,
         regionLabel: preset.label,
         chartType: 'molit_tx_price_trend',
-        title: `${meta.primaryDistrict} 통건물 월별 실거래량 · ${unitBasisLabel} 중앙값`,
-        subtitle: `막대: 월 거래건수(건) · 하단 수치: ${unitBasisLabel} 중앙값(만원/평)`,
-        authorityLabel: `국토교통부 실거래가 공개시스템 (통건물 ${unitBasisLabel} 중앙값)`,
+        title: hasAnyMedianSample
+          ? `${meta.primaryDistrict} 통건물 월별 실거래량 · ${unitBasisLabel} 중앙값`
+          : `${meta.primaryDistrict} 통건물 월별 실거래 건수 추이`,
+        subtitle: hasAnyMedianSample
+          ? `막대: 월 거래건수(건) · 하단 수치: ${unitBasisLabel} 중앙값(만원/평)`
+          : '막대: 월별 통건물 실거래 신고 건수(건)',
+        authorityLabel: hasAnyMedianSample
+          ? `국토교통부 실거래가 공개시스템 (통건물 ${unitBasisLabel} 중앙값)`
+          : '국토교통부 실거래가 공개시스템 (신고기한 30일 반영 집계)',
         asOf: latestIsProvisional
           ? `${sortedMonths[completedLastIdx]} 마감 · ${latestYm} 신고 집계 중`
           : `${latestYm} 마감 집계`,

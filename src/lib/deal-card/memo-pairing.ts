@@ -616,6 +616,7 @@ export function parseMemoIntoCard4(
 
   // 5. 가격 구간(priceBand) 추출 — 명시 매매가 라벨을 비교/감정가 범위(예: "인근 90~106억 대비 58억")보다 우선 판별
   let priceBand = baseCard4.priceBand || "";
+  let resolvedAskKrw: number | null = null;
   const explicitAskRangeMatch = text.match(
     /(?:매매\s*금액|매각\s*금액|매매가|매각가|매매\s*희망가|매각\s*희망가|희망가|매가|호가)\]?\s*[:：]?\s*(?:약\s*)?(\d+(?:,\d{3})*(?:\.\d+)?)\s*~\s*(\d+(?:,\d{3})*(?:\.\d+)?)\s*억/
   );
@@ -641,42 +642,50 @@ export function parseMemoIntoCard4(
   if (explicitAskRangeMatch) {
     const lo = parseFloat(explicitAskRangeMatch[1].replace(/,/g, ""));
     const hi = parseFloat(explicitAskRangeMatch[2].replace(/,/g, ""));
+    if (Number.isFinite(lo) && Number.isFinite(hi) && hi > 0) {
+      resolvedAskKrw = ((lo + hi) / 2) * 100_000_000;
+    }
     const candidate = `${explicitAskRangeMatch[1]}~${explicitAskRangeMatch[2]}억`;
     const check = validateBlindPriceBand(candidate);
     if (check.valid) {
       priceBand = candidate;
-    } else if (Number.isFinite(lo) && Number.isFinite(hi) && hi > 0) {
-      priceBand = formatPriceRange(((lo + hi) / 2) * 100_000_000);
+    } else if (resolvedAskKrw) {
+      priceBand = formatPriceRange(resolvedAskKrw);
     }
   } else if (explicitAskSingleMatch) {
     const askKrw = parseKoreanPriceKrw(explicitAskSingleMatch[1]);
     if (askKrw !== null && askKrw > 0) {
+      resolvedAskKrw = askKrw;
       priceBand = formatPriceRange(askKrw);
     }
   } else if (explicitJoRangeMatch) {
     const rawLeft = explicitJoRangeMatch[1].trim();
     const rawRight = explicitJoRangeMatch[2].trim();
     const normalizedLeft = /(조|억|만)/.test(rawLeft) ? rawLeft : `${rawLeft}조`;
+    const minKrw = parseKoreanPriceKrw(normalizedLeft);
+    const maxKrw = parseKoreanPriceKrw(rawRight);
+    if (minKrw && maxKrw && maxKrw > 0) {
+      resolvedAskKrw = (minKrw + maxKrw) / 2;
+    }
     const candidate = `${rawLeft}~${rawRight}`;
     const check = validateBlindPriceBand(candidate);
     if (check.valid) {
       priceBand = candidate;
-    } else {
-      const minKrw = parseKoreanPriceKrw(normalizedLeft);
-      const maxKrw = parseKoreanPriceKrw(rawRight);
-      if (minKrw && maxKrw && maxKrw > 0) {
-        priceBand = formatPriceRange((minKrw + maxKrw) / 2);
-      }
+    } else if (resolvedAskKrw) {
+      priceBand = formatPriceRange(resolvedAskKrw);
     }
   } else if (explicitBandMatch) {
     const lo = parseFloat(explicitBandMatch[1].replace(/,/g, ""));
     const hi = parseFloat(explicitBandMatch[2].replace(/,/g, ""));
+    if (Number.isFinite(lo) && Number.isFinite(hi) && hi > 0) {
+      resolvedAskKrw = ((lo + hi) / 2) * 100_000_000;
+    }
     const candidate = `${explicitBandMatch[1]}~${explicitBandMatch[2]}억`;
     const check = validateBlindPriceBand(candidate);
     if (check.valid) {
       priceBand = candidate;
-    } else if (Number.isFinite(lo) && Number.isFinite(hi) && hi > 0) {
-      priceBand = formatPriceRange(((lo + hi) / 2) * 100_000_000);
+    } else if (resolvedAskKrw) {
+      priceBand = formatPriceRange(resolvedAskKrw);
     }
   } else {
     const strippedSubAmounts = textWithoutComps.replace(
@@ -698,9 +707,11 @@ export function parseMemoIntoCard4(
       }
     }
     if (askKrw !== null && askKrw > 0) {
+      resolvedAskKrw = askKrw;
       priceBand = formatPriceRange(askKrw);
     }
   }
+  const isCaGatedPrimeAsset = resolvedAskKrw !== null && resolvedAskKrw >= 100_000_000_000;
 
   // 6. 장점 3줄 추출 (블라인드 정제 + 천단위 쉼표·괄호 보존 + 18자 어절 경계 교정)
   const sanitizedForClauses = text
@@ -803,7 +814,7 @@ export function parseMemoIntoCard4(
   const formatBandedMonthlyRent = (totalMan: number): string => {
     if (totalMan >= 10000) {
       const wholeEok = Math.floor(totalMan / 10000);
-      return `${wholeEok}억원대`;
+      return `${wholeEok}억대`;
     }
     if (totalMan >= 1000) {
       const hundredMan = Math.floor(totalMan / 100) * 100;
@@ -848,6 +859,9 @@ export function parseMemoIntoCard4(
     const depMatch = c.match(/보증금\s*(\d[\d,.\s]*(?:억(?:\s*[\d,.]+\s*(?:천만?|만))?|천만?|만))\s*원?(?!\s*대)/);
     const rentMatch = c.match(/(?:계약\s*월세|월\s*임대료|월세)\s*(\d[\d,.\s]*(?:억(?:\s*[\d,.]+\s*(?:천만?|만))?|천만?|만))\s*원?(?!\s*대)/);
     if (depMatch && rentMatch) {
+      if (isCaGatedPrimeAsset) {
+        return "비밀유지확약 후 임대차·수익 자료 제공";
+      }
       const depMan = parseLooseKoreanAmountManwon(depMatch[1]);
       const rentMan = parseLooseKoreanAmountManwon(rentMatch[1]);
       if (depMan && rentMan) {
@@ -855,6 +869,16 @@ export function parseMemoIntoCard4(
         return `보증금 ${formatBandedDeposit(depMan)}·${rentPrefix} ${formatBandedMonthlyRent(rentMan)}`;
       }
     }
+    if (isCaGatedPrimeAsset && /금융기관/.test(c)) {
+      c = c.replace(/금융기관·법인\s*임차/, "다수 법인 임차 중").replace(/금융기관/g, "우량 법인");
+    }
+    // 1층에 다층 혼합 업종(의원·쇼룸·스튜디오·학원·사무실 등)이 모두 입점한 것처럼 오독되는 선행 '1층 ' 제거
+    c = c.replace(/^1층\s+(?=[가-힣A-Za-z&]+·(?:[가-힣A-Za-z&]+·)*(?:의원|병의원|클리닉|쇼룸|스튜디오|사무실|오피스|학원))/, "");
+    // 건축물대장 사용승인연도 단건 역추적 방지를 위해 정밀 준공연도를 연대(예: 2021년 준공 -> 2020년대 준공)로 구간화
+    c = c.replace(/(?<![0-9])(19\d{2}|20\d{2})\s*년\s*준공/g, (_m, yrStr: string) => {
+      const yr = parseInt(yrStr, 10);
+      return Number.isFinite(yr) ? `${Math.floor(yr / 10) * 10}년대 준공` : _m;
+    });
     if (rentMatch && !depMatch) {
       const rentMan = parseLooseKoreanAmountManwon(rentMatch[1]);
       if (rentMan) {
@@ -915,6 +939,7 @@ export function parseMemoIntoCard4(
     const rawCleaned = rewriteDealCardBlindPlaceholders(cleanBlindPoints([clause])[0]?.trim() || "");
     const cleaned = rawCleaned
       .replace(/(?:대형\s*프랜차이즈|유명\s*브랜드|우량\s*임차인|프랜차이즈)\s*등\s+/g, "")
+      .replace(/^1층\s+(?=[가-힣]+·[가-힣]+·[가-힣]+)/, "")
       .replace(/\s+/g, " ")
       .trim();
     if (
@@ -980,6 +1005,17 @@ export function parseMemoIntoCard4(
   if (blindValidation.requiresDongToGuFallback && blindValidation.suggestedRegion) {
     safeRegion = blindValidation.suggestedRegion;
   }
+  // 소형 도심 법정동(관철동·무교동·다동 등)·1,000억 이상 프라임 빌딩·다필지 번호형 법정동(~동N가)은 건물 단건 역추적을 막기 위해 구 단위로 자동 완화
+  const joinedFinalPts = points.join(" ");
+  const hasTinyCbdDong = /(?:관철동|무교동|다동|수하동|서린동|청진동|공평동|삼각동|장교동)/.test(safeRegion);
+  const hasNumberedSubDongMultiLot =
+    /동[1-9]가(?:\s|$)/.test(safeRegion) && /(?:[2-9]\s*필지|다필지)/.test(joinedFinalPts);
+  if (isCaGatedPrimeAsset || hasTinyCbdDong || hasNumberedSubDongMultiLot) {
+    const guMatch = safeRegion.match(/([가-힣]{2,5}구)/);
+    if (guMatch) {
+      safeRegion = guMatch[1];
+    }
+  }
 
   const headline = deriveDealCardHeadline({ posture, points, region: safeRegion, use: safeUse, memo: sanitizedForClauses });
   const toBagKey = (line: string) =>
@@ -1023,6 +1059,7 @@ export interface LinkedImSpecSummary {
   gfaSqm?: number | string | null;
   landAreaSqm?: number | string | null;
   askingPriceManwon?: number | null;
+  zoning?: string | null;
 }
 
 export interface Card4ImReconciliationResult {
@@ -1150,6 +1187,46 @@ export function reconcileCard4WithLinkedIm(
     const askEokLabel = `${Math.round((imAskingManwon / 10_000) * 10) / 10}억`;
     reasons.push(`가격대 불일치 (딜카드 ${card4.priceBand} vs IM 희망가 ${askEokLabel} · ${targetBand})`);
     nextCard4.priceBand = targetBand;
+  }
+
+  // 연결된 IM 공부상 용도지역(예: 일반상업지역)과 메모상 용도지역(예: 중심상업지역) 충돌 시 공부상 용도지역으로 자동 정합화
+  const STATUTORY_ZONING_RE =
+    /(?:중심상업지역|일반상업지역|근린상업지역|유통상업지역|전용상업지역|준주거지역|준공업지역|일반공업지역|전용공업지역|제[123]종일반주거지역|제[12]종전용주거지역|자연녹지지역)/g;
+  const officialZoning = String(linkedIm.zoning ?? "").trim();
+  if (officialZoning && STATUTORY_ZONING_RE.test(officialZoning)) {
+    STATUTORY_ZONING_RE.lastIndex = 0;
+    const fixZoningText = (line: string): string =>
+      line.replace(STATUTORY_ZONING_RE, (matched) => {
+        if (matched !== officialZoning) {
+          reasons.push(`용도지역 불일치 (${matched} → IM 공부 기준 ${officialZoning})`);
+          return officialZoning;
+        }
+        return matched;
+      });
+    nextCard4.points = repairDealCardPoints(
+      nextCard4.points.map((pt) => fixZoningText(pt)),
+      { max: DEAL_CARD_ONE_LINE_POINT_MAX, fillEmpty: true }
+    );
+    if (nextCard4.headline) {
+      nextCard4.headline = repairDealCardLine(fixZoningText(nextCard4.headline));
+    }
+  }
+
+  // 현황 연면적/대지면적 비율이 이미 320% 이상(준공업 400% 등 상한 근접 가능)일 때 미확인 '증축' 단정 문구를 '신축 활용 검토'로 안전 순화
+  if (imGfaPyung && imLandPyung && imGfaPyung / Math.max(1, imLandPyung) >= 3.2) {
+    const hasOverclaim = nextCard4.points.some((pt) => /증축/.test(pt));
+    if (hasOverclaim) {
+      reasons.push("고밀 현황 건물 미검증 증축 표현 순화");
+      nextCard4.points = repairDealCardPoints(
+        nextCard4.points.map((pt) =>
+          pt
+            .replace(/대지로\s*증축·신축\s*검토\s*가능/g, "대지, 신축 활용 검토 가능")
+            .replace(/증축·신축\s*검토\s*가능/g, "신축 활용 검토 가능")
+            .replace(/증축\s*가능/g, "신축 검토 가능")
+        ),
+        { max: DEAL_CARD_ONE_LINE_POINT_MAX, fillEmpty: true }
+      );
+    }
   }
 
   const imSpecParts = [

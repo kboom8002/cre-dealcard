@@ -238,6 +238,13 @@ function basicNormalize(raw: string): string {
     .replace(/배당\s*수익률/g, '임대수익률')
     .replace(/배당(?:\s*(?:소득|수익|금))?/g, '임대수익')
     .replace(/소유사\s*사용(?:분)?/g, '일부 자가사용')
+    .replace(/([가-힣0-9]+)\s+배후에\s*인접한?/g, (_full, noun: string) => {
+      if (/[을를]$/.test(noun)) return `${noun} 배후로 둔`;
+      const last = Array.from(noun).pop() ?? '';
+      const code = last.charCodeAt(0);
+      const hasBatchim = code >= 0xac00 && code <= 0xd7a3 ? (code - 0xac00) % 28 !== 0 : false;
+      return `${noun}${hasBatchim ? '을' : '를'} 배후로 둔`;
+    })
     .replace(/배후에\s*인접한?/g, '배후로 둔')
     .replace(/리모델링\s*밸류애드/g, '수익 개선형')
     .replace(/임대수익\s*상승\s*여력/g, '월세 수입 추가 확보')
@@ -522,14 +529,14 @@ const FEATURE_RULES: ReadonlyArray<{ re: RegExp; label: string }> = [
   { re: /([2-9])\s*필지/, label: '다필지 코너' },
   { re: /다필지|외\s*\d+\s*필지/, label: '다필지 통합' },
   { re: /전\s*층\s*명도|명도\s*완료/, label: '전층 명도완료' },
-  { re: /잔금(?:일)?\s*(?:전\s*층\s*)?(?:공실\s*)?인도/, label: '잔금일 전층 인도' },
+  { re: /잔금(?:일)?\s*(?:전\s*층\s*)?(?:공실\s*)?인도/, label: '잔금일 인도' },
   { re: /즉시\s*(?:자가\s*사옥\s*|단독\s*사옥\s*)?입주/, label: '즉시입주' },
   { re: /공실.*(?:리뉴얼|신규\s*임차|신규\s*임대|수익\s*개선)|수익\s*개선형/, label: '수익 개선형' },
   { re: /먹자골목|활성화\s*상권|번화가/, label: '먹자골목' },
   { re: /정방형\s*코너/, label: '정방형 코너' },
   { re: /경의선\s*숲길|연무장길|가로수길/, label: '전면 코너' },
   { re: /테헤란로\s*코어|코어\s*대형|프라임\s*(?:대형\s*)?오피스|대형\s*오피스/, label: '대로변 대형' },
-  { re: /카페·병의원|음식점·병의원|의원·약국/, label: '상가·병의원 임대' },
+  { re: /카페·병의원|음식점·병의원|의원·약국/, label: '카페·병의원 임차' },
   { re: /임대차\s*(?:포괄\s*)?승계/, label: '임대차 승계' },
   { re: /코너|각지/, label: '코너' },
   { re: /더블\s*역세권|(?:\S+·\S+역)/, label: '더블역세권' },
@@ -583,9 +590,12 @@ function extractHeadlineLocationAnchor(region?: string | null, contextText?: str
   if (corridorMatch && corridorMatch[1] === '테헤란로') return '테헤란로';
   if (stationMatch && !/^(?:지하철역|전철역)$/.test(stationMatch[1])) {
     const st = stationMatch[1];
-    if (cleanReg && /^(?:용인|부천|성남|분당|수원)/.test(cleanReg)) {
+    if (cleanReg && /^(?:용인|부천|성남|수원)(?!구)/.test(cleanReg)) {
       const city = cleanReg.split(/\s+/)[0];
-      return `${city} ${st}`;
+      const cityRoot = city ? city.replace(/시$/, '') : '';
+      if (city && !city.endsWith('구') && cityRoot && !st.startsWith(cityRoot)) {
+        return `${city} ${st}`;
+      }
     }
     return st;
   }
@@ -609,7 +619,9 @@ function resolveConciseAssetNoun(
 ): string {
   const ctx = `${use ?? ''} ${contextText ?? ''}`;
   if (/신축\s*부지|나대지|철거\s*후\s*신축/.test(ctx)) return '신축부지';
-  if (posture === 'owner_occupied' || /법인\s*사옥|자가\s*사옥|단독\s*사옥/.test(ctx)) return '사옥';
+  if (/근린|근생/.test(String(use ?? ''))) return '근생';
+  if (posture === 'owner_occupied') return '사옥';
+  if (/법인\s*사옥|자가\s*사옥|단독\s*사옥/.test(ctx)) return '사옥';
   if (/오피스|업무시설/.test(ctx)) return '오피스';
   if (/근린|근생|상가/.test(ctx)) return '근생';
   if (posture === 'value_add') return '근생빌딩';
@@ -693,8 +705,10 @@ export function deriveDealCardHeadlineCandidates(src: DealCardHeadlineSource): s
     if (features.length >= 5) break;
   }
   if (features.includes('더블역세권')) {
-    const i = features.indexOf('역세권');
-    if (i >= 0) features.splice(i, 1);
+    for (const dup of ['역세권', '도보권']) {
+      const i = features.indexOf(dup);
+      if (i >= 0) features.splice(i, 1);
+    }
   }
   if (features.some((f) => f !== '코너' && f.includes('코너'))) {
     const i = features.indexOf('코너');
@@ -716,9 +730,16 @@ export function deriveDealCardHeadlineCandidates(src: DealCardHeadlineSource): s
   const anchor = extractHeadlineLocationAnchor(src.region, joined);
   const assetNoun = resolveConciseAssetNoun(posture, src.use, joined);
   const nonStationFeatures = features.filter((f) => !(anchor.endsWith('역') && f === '역세권'));
-  const nonRedundantFeatures = nonStationFeatures.filter(
+  const filteredFeatures = nonStationFeatures.filter(
     (f) => !(assetNoun === '신축부지' && f === '신축부지') && !(assetNoun === '사옥' && f === '사옥 적합'),
   );
+  // 역세권 앵커("~역")가 있을 때 '더블역세권'·'도보권'을 역 바로 뒤에 배치하여 어순 꼬임("신설동역 정방형 코너 도보권" 등) 방지
+  const nonRedundantFeatures = anchor.endsWith('역')
+    ? [
+        ...filteredFeatures.filter((f) => f === '더블역세권' || f === '도보권'),
+        ...filteredFeatures.filter((f) => f !== '더블역세권' && f !== '도보권'),
+      ]
+    : filteredFeatures;
 
   const rawCandidates: string[] = [];
 
@@ -799,6 +820,8 @@ export function deriveDealCardHeadlineCandidates(src: DealCardHeadlineSource): s
     const cleaned = repairDealCardLine(raw, { max: DEAL_CARD_ONE_LINE_HEADLINE_MAX });
     if (!cleaned || !isCompleteDealCardLine(cleaned, DEAL_CARD_ONE_LINE_HEADLINE_MAX)) continue;
     if (hasRepeatedHeadlineToken(cleaned)) continue;
+    // 매매 딜카드 제목이 '임대'로 끝나 임차인 모집 광고로 오독되는 현상 차단
+    if (/\s임대$/.test(cleaned)) continue;
     if (isBareRegionUseHeadline(cleaned, { region: src.region, use: src.use })) continue;
     const key = cleaned.replace(/\s+/g, '');
     if (seen.has(key)) continue;
