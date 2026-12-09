@@ -62,9 +62,12 @@ describe('22-Showcase × 3-Frontier App Co-Evolution Pipeline (CC-01 ~ CC-05)', 
     const needles = collectSourceGoldenNeedles(process.cwd()).filter(
       (n) => !PUBLIC_SUBWAY_STATION_RE.test(n),
     );
-    // Round 1 Co-Evolution Immunity: non-administrative '*면' nouns + floor numbers NEVER corrupt `1층` -> `일대층`
+    // Round 1 Co-Evolution Immunity: non-administrative '*면' nouns + floor numbers NEVER corrupt `1층` -> `일대층` or `1·3층 임대 중, 2층`
     expect(fictionalizeShowcaseTextForEgress('대로·공원 접면 1층에 검증된 브랜드')).toBe(
       '대로·공원 접면 1층에 검증된 브랜드',
+    );
+    expect(fictionalizeShowcaseTextForEgress('1·3층 임대 중, 2층 공실 부담 완화')).toBe(
+      '1·3층 임대 중, 2층 공실 부담 완화',
     );
     expect(fictionalizeShowcaseTextForEgress('서울특별시 마포구 동교동 189-6')).toBe(
       '서울특별시 마포구 동교동 일대',

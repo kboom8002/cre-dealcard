@@ -223,7 +223,7 @@ export function fictionalizeShowcaseTextForEgress(raw: string): string {
   };
   protect(/\b(?:19|20)\d{2}[./-](?:0?[1-9]|1[0-2])(?:[./-](?:0?[1-9]|[12]\d|3[01]))?\b/g);
   protect(/\b20\d{2}-\d{1,2}(?:분기|월|호)\b/g);
-  protect(/(?:지하|지상|B)?\d{1,2}\s*[-~]\s*\d{1,2}\s*(?:층|F|호)/gi);
+  protect(/(?:지하|지상|B)?\d{1,2}(?:\s*[·,~-]\s*(?:지하|지상|B)?\d{1,2})*\s*(?:층|F|호|호선)/gi);
   protect(/\b(?:NL-(?:D|W|M)[12]|DC-0[1-8]|IM-0[1-8]|A\d{2}|Sample-[KLMP]|BRK-UX-\d{2})\b/g);
 
   s = s
@@ -318,7 +318,7 @@ export const CANONICAL_V3_SHOWCASE_DEALCARD_COPY: Readonly<
     headline: '합정역 도보권 수익 개선형 근생',
     points: [
       '60억대로 진입 가능한 역세권 근생',
-      '1·3층 임대로 2층 공실 부담 완화',
+      '1·3층 임대 중, 2층 공실 부담 완화',
       '2층 신규 임대 시 월세 수입 추가 확보',
     ],
   },
