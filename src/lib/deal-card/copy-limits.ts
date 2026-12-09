@@ -34,7 +34,7 @@ const NOUN_ENDING_WHITELIST: readonly string[] = [
   '양화로', '논현로', '학동로', '언주로', '선릉로', '역삼로', '청담로', '뚝섬로', '독막로', '동교로', '홍익로', '신촌로', '통일로', '율곡로', '대학로', '보광로', '경인로', '가락로', '오금로', '을지로', '퇴계로', '종로', '성수로',
   '효과', '결과', '성과', '학과', '외과', '치과',
   '내과', '안과', '피부과', '소아과', '이비인후과', '정신과', '산부인과', '가정의학과', '재활의학과',
-  '회의', '합의', '논의', '주의',
+  '회의', '합의', '협의', '논의', '주의', '문의', '편의', '심의', '건의',
   '높이', '길이', '차이', '깊이', '넓이',
   '최소한', '최대한', '무제한', '유한', '기한', '상한', '하한', '권한',
   '창고', '광고', '최고', '재고', '층고', '신고', '보고',
@@ -246,8 +246,11 @@ function basicNormalize(raw: string): string {
       return `${noun}${hasBatchim ? '을' : '를'} 배후로 둔`;
     })
     .replace(/배후에\s*인접한?/g, '배후로 둔')
-    .replace(/리모델링\s*밸류애드/g, '수익 개선형')
+    .replace(/리모델링\s*밸류애드/g, '임대 재구성')
     .replace(/임대수익\s*상승\s*여력/g, '월세 수입 추가 확보')
+    .replace(/메인\s*거리\s*전면\s*코너/g, '메인 상권 코너 입지')
+    .replace(/단독\s*사옥\s*사용\s*또는\s*층별\s*임대\s*가능/g, '층별 임대·용도 확인 후 사옥 활용')
+    .replace(/확보한\s*업무공간/g, '확보')
     .replace(/레스토랑/g, '음식점')
     .replace(/클리닉/g, '병의원')
     .replace(/((?:월\s*임대료|계약\s*월세|월세)\s*[\d,.\s~억천만원대내외]+?)\s*수취(?=$|\s|[,.])/g, '$1');
@@ -526,22 +529,24 @@ export interface DealCardHeadlineSource {
 }
 
 const FEATURE_RULES: ReadonlyArray<{ re: RegExp; label: string }> = [
-  { re: /([2-9])\s*필지/, label: '다필지 코너' },
-  { re: /다필지|외\s*\d+\s*필지/, label: '다필지 통합' },
   { re: /전\s*층\s*명도|명도\s*완료/, label: '전층 명도완료' },
+  { re: /잔금(?:일)?\s*전\s*층\s*공실\s*인도/, label: '전층 공실 인도' },
   { re: /잔금(?:일)?\s*(?:전\s*층\s*)?(?:공실\s*)?인도/, label: '잔금일 인도' },
   { re: /즉시\s*(?:자가\s*사옥\s*|단독\s*사옥\s*)?입주/, label: '즉시입주' },
-  { re: /공실.*(?:리뉴얼|신규\s*임차|신규\s*임대|수익\s*개선)|수익\s*개선형/, label: '수익 개선형' },
+  { re: /[1-9]층\s*일부\s*공실|일부\s*공실/, label: '일부 공실' },
+  { re: /공실.*(?:리뉴얼|신규\s*임차|신규\s*임대|수익\s*개선)|임대\s*재구성/, label: '일부 공실' },
   { re: /먹자골목|활성화\s*상권|번화가/, label: '먹자골목' },
   { re: /정방형\s*코너/, label: '정방형 코너' },
+  { re: /메인\s*(?:거리|상권)\s*(?:전면\s*)?코너/, label: '메인상권 코너' },
   { re: /경의선\s*숲길|연무장길|가로수길/, label: '전면 코너' },
-  { re: /테헤란로\s*코어|코어\s*대형|프라임\s*(?:대형\s*)?오피스|대형\s*오피스/, label: '대로변 대형' },
+  { re: /테헤란로\s*코어|코어\s*대형|프라임\s*(?:대형\s*)?오피스|대형\s*오피스/, label: '대로변 코너' },
+  { re: /([2-9])\s*필지.*코너|코너.*([2-9])\s*필지/, label: '대로변 코너' },
   { re: /카페·병의원|음식점·병의원|의원·약국/, label: '카페·병의원 임차' },
-  { re: /임대차\s*(?:포괄\s*)?승계/, label: '임대차 승계' },
-  { re: /코너|각지/, label: '코너' },
   { re: /더블\s*역세권|(?:\S+·\S+역)/, label: '더블역세권' },
   { re: /역세권|역\s*도보|역\s*인접|역\s*접근/, label: '도보권' },
   { re: /대로변|광대로/, label: '대로변' },
+  { re: /코너|각지/, label: '코너' },
+  { re: /임대차\s*(?:포괄\s*)?승계/, label: '수익형' },
   { re: /신축\s*부지|신축\s*가용|단기\s*임대\s*후\s*신축|철거\s*후\s*신축/, label: '신축부지' },
   { re: /올\s*리모델링|리모델링\s*완료|내외관\s*리모델링/, label: '리모델링' },
   // '신축 부지'(철거 대상 노후 건물)나 '리모델링 가능'을 '신축급'으로 허위 표기하는 오변환 원천 차단
@@ -579,6 +584,7 @@ export const POSTURE_HEADLINE_POOL: Readonly<Record<string, readonly string[]>> 
 function extractHeadlineLocationAnchor(region?: string | null, contextText?: string): string {
   const ctx = `${region ?? ''} ${contextText ?? ''}`.trim();
   const corridorMatch = ctx.match(/(테헤란로|경의선숲길|도산대로|강남대로|양화로|연트럴파크)/);
+  const dualStationMatch = ctx.match(/([가-힣0-9]{2,4}역?·[가-힣0-9]{2,4}역)/);
   const stationMatch = ctx.match(/([가-힣0-9]{2,5}역)(?:세권|\s*도보|\s*인접|\s*사거리|\s*인근)?/);
   const cleanReg = String(region ?? '')
     .replace(/^서울(?:특별시|시)?\s*/, '')
@@ -588,6 +594,7 @@ function extractHeadlineLocationAnchor(region?: string | null, contextText?: str
 
   // 시/군 + 동(경기도 부천 심곡동, 용인 보정동 등) 또는 구를 뺀 핵심 동/권역 추출
   if (corridorMatch && corridorMatch[1] === '테헤란로') return '테헤란로';
+  if (dualStationMatch) return dualStationMatch[1];
   if (stationMatch && !/^(?:지하철역|전철역)$/.test(stationMatch[1])) {
     const st = stationMatch[1];
     if (cleanReg && /^(?:용인|부천|성남|수원)(?!구)/.test(cleanReg)) {
@@ -704,6 +711,10 @@ export function deriveDealCardHeadlineCandidates(src: DealCardHeadlineSource): s
     if (rule.re.test(joined) && !features.includes(rule.label)) features.push(rule.label);
     if (features.length >= 5) break;
   }
+  if (features.includes('전층 공실 인도')) {
+    const i = features.indexOf('잔금일 인도');
+    if (i >= 0) features.splice(i, 1);
+  }
   if (features.includes('더블역세권')) {
     for (const dup of ['역세권', '도보권']) {
       const i = features.indexOf(dup);
@@ -718,7 +729,7 @@ export function deriveDealCardHeadlineCandidates(src: DealCardHeadlineSource): s
     const i = features.indexOf('다필지 통합');
     if (i >= 0) features.splice(i, 1);
   }
-  if (features.includes('대로변 대형')) {
+  if (features.includes('대로변 코너') || features.includes('대로변 대형')) {
     const i = features.indexOf('대로변');
     if (i >= 0) features.splice(i, 1);
   }
@@ -729,9 +740,16 @@ export function deriveDealCardHeadlineCandidates(src: DealCardHeadlineSource): s
 
   const anchor = extractHeadlineLocationAnchor(src.region, joined);
   const assetNoun = resolveConciseAssetNoun(posture, src.use, joined);
-  const nonStationFeatures = features.filter((f) => !(anchor.endsWith('역') && f === '역세권'));
+  const isDualStationAnchor = anchor.includes('·') && anchor.endsWith('역');
+  const nonStationFeatures = features.filter(
+    (f) =>
+      !(anchor.endsWith('역') && f === '역세권') &&
+      !(isDualStationAnchor && (f === '더블역세권' || f === '도보권')),
+  );
   const filteredFeatures = nonStationFeatures.filter(
-    (f) => !(assetNoun === '신축부지' && f === '신축부지') && !(assetNoun === '사옥' && f === '사옥 적합'),
+    (f) =>
+      !(assetNoun === '신축부지' && f === '신축부지') &&
+      !(assetNoun === '사옥' && (f === '사옥 적합' || f === '사옥')),
   );
   // 역세권 앵커("~역")가 있을 때 '더블역세권'·'도보권'을 역 바로 뒤에 배치하여 어순 꼬임("신설동역 정방형 코너 도보권" 등) 방지
   const nonRedundantFeatures = anchor.endsWith('역')
@@ -744,12 +762,19 @@ export function deriveDealCardHeadlineCandidates(src: DealCardHeadlineSource): s
   const rawCandidates: string[] = [];
 
   // 1순위: [입지/역세권 앵커] + [핵심 강점 1~2개] + [매물 성격]
+  // 2개 강점 결합이 20자 예산을 초과해 repairDealCardLine이 말미 매물 명사(사옥·근생·빌딩 등)를 절단하는 현상 방지
   if (anchor) {
     if (posture === 'income' && yieldStr && nonRedundantFeatures[0]) {
-      rawCandidates.push(`${anchor} 연 ${yieldStr} ${nonRedundantFeatures[0]} ${assetNoun}`);
+      const yieldFeatCand = `${anchor} 연 ${yieldStr} ${nonRedundantFeatures[0]} ${assetNoun}`;
+      if (countDealCardChars(yieldFeatCand) <= DEAL_CARD_ONE_LINE_HEADLINE_MAX) {
+        rawCandidates.push(yieldFeatCand);
+      }
     }
     if (nonRedundantFeatures.length >= 2) {
-      rawCandidates.push(`${anchor} ${nonRedundantFeatures[0]} ${nonRedundantFeatures[1]} ${assetNoun}`);
+      const twoFeatCand = `${anchor} ${nonRedundantFeatures[0]} ${nonRedundantFeatures[1]} ${assetNoun}`;
+      if (countDealCardChars(twoFeatCand) <= DEAL_CARD_ONE_LINE_HEADLINE_MAX) {
+        rawCandidates.push(twoFeatCand);
+      }
       rawCandidates.push(`${anchor} ${nonRedundantFeatures[0]} ${assetNoun}`);
     } else if (nonRedundantFeatures.length === 1) {
       rawCandidates.push(`${anchor} ${nonRedundantFeatures[0]} ${assetNoun}`);

@@ -373,7 +373,9 @@ export function humanizeBuyerCopy(text: string): string {
   if (!text) return '';
   let out = text;
   if (/증여/.test(out) && !/상속개시/.test(out)) {
-    out = out.replace(/평가\s*기준일\s*전후\s*6\s*개월/g, '증여일 전 6개월·후 3개월');
+    out = out
+      .replace(/증여\s*전,\s*평가\s*기준일\s*전후\s*6\s*개월/g, '증여 시 증여일 전 6개월·후 3개월')
+      .replace(/평가\s*기준일\s*전후\s*6\s*개월/g, '증여일 전 6개월·후 3개월');
   }
   for (const [pattern, replacement] of BUYER_JARGON_REPLACEMENTS) {
     out = out.replace(pattern, replacement);
@@ -407,14 +409,49 @@ export function bandBlindRentInNewsletterBriefing(
   );
 }
 
+export interface NewsletterDealCandidateLike {
+  region: string;
+  askingPriceManwon?: number;
+  requiresCa?: boolean;
+}
+
+/**
+ * [CC-04 마스터 승인 정책] 대중 발송 뉴스레터 추천 매물 자동 배정 가드:
+ * 1) 비밀유지확약(CA) 필수 또는 1,000억 이상(`>= 10,000,000만원`) 기관급 매물은 1:1 전달 전용으로 분리하여 대중 뉴스레터에서 제외한다.
+ * 2) 권역 특화 월간호(`monthlyRegion === 'ybd' | 'cbd'`)는 해당 권역과 무관한 타 권역 매물의 혼합 노출을 차단한다.
+ */
+export function filterNewsletterEligibleDeals<T extends NewsletterDealCandidateLike>(
+  deals: readonly T[],
+  options: {
+    editionType?: 'daily' | 'weekly' | 'monthly' | string;
+    monthlyRegion?: 'cbd' | 'ybd' | string;
+  } = {},
+): T[] {
+  const nonCa = deals.filter(
+    (d) => !d.requiresCa && (typeof d.askingPriceManwon !== 'number' || d.askingPriceManwon < 10_000_000),
+  );
+  if (options.editionType === 'monthly' && options.monthlyRegion === 'ybd') {
+    const ybdMatched = nonCa.filter((d) =>
+      /(?:영등포|여의도|양평|당산|문래|마포|강서|양천|구로|동작)/.test(d.region),
+    );
+    if (ybdMatched.length > 0) return ybdMatched;
+  }
+  if (options.editionType === 'monthly' && options.monthlyRegion === 'cbd') {
+    const cbdMatched = nonCa.filter((d) =>
+      /(?:종로|중구|용산|강남|서초)/.test(d.region),
+    );
+    if (cbdMatched.length > 0) return cbdMatched;
+  }
+  return nonCa;
+}
+
 /**
  * 추천 매물 목록의 실제 소재지(`region`) 배열에서 권역 불일치 없는 1줄 섹션 제목을 자동 도출한다.
- * - 예: `['영등포구 양평동4가', '마포구 합정동']` → `'추천 매물 · 영등포·마포'`
- * - 서울 + 경기/지방 혼합 2~3건 → `'추천 매물 · 서울·수도권'`
+ * - 예: `['영등포구 양평동4가', '마포구 합정동']` → `'비공개 추천 매물 · 영등포·마포'`
+ * - 서울 + 경기/지방 혼합 2~3건 → `'비공개 추천 매물 · 서울·수도권'`
  */
 export function resolveNewsletterDealSectionHeader(regions: readonly string[]): string {
   if (!Array.isArray(regions) || regions.length === 0) return '';
-  if (regions.length === 1) return '추천 블라인드 매물';
 
   const SEOUL_GU_SET = new Set([
     '강남', '서초', '송파', '강동', '마포', '용산', '성동', '광진', '영등포', '종로', '중구',
@@ -441,16 +478,16 @@ export function resolveNewsletterDealSectionHeader(regions: readonly string[]): 
 
   if (hasSeoul && hasNonSeoul) {
     return shortNames.length === 2
-      ? `추천 매물 · ${shortNames[0]}·${shortNames[1]}`
-      : '추천 매물 · 서울·수도권';
+      ? `비공개 추천 매물 · ${shortNames[0]}·${shortNames[1]}`
+      : '비공개 추천 매물 · 서울·수도권';
   }
   if (shortNames.length === 1) {
-    return `추천 매물 · ${shortNames[0]}권`;
+    return hasSeoul ? `비공개 추천 매물 · ${shortNames[0]}` : '비공개 추천 매물';
   }
   if (shortNames.length === 2) {
-    return `추천 매물 · ${shortNames[0]}·${shortNames[1]}`;
+    return `비공개 추천 매물 · ${shortNames[0]}·${shortNames[1]}`;
   }
-  return '추천 블라인드 매물';
+  return '비공개 추천 매물';
 }
 
 /**

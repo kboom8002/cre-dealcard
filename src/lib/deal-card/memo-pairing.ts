@@ -860,7 +860,7 @@ export function parseMemoIntoCard4(
     const rentMatch = c.match(/(?:계약\s*월세|월\s*임대료|월세)\s*(\d[\d,.\s]*(?:억(?:\s*[\d,.]+\s*(?:천만?|만))?|천만?|만))\s*원?(?!\s*대)/);
     if (depMatch && rentMatch) {
       if (isCaGatedPrimeAsset) {
-        return "비밀유지확약 후 임대차·수익 자료 제공";
+        return "지하 자주식 주차·승강기 설비 완비";
       }
       const depMan = parseLooseKoreanAmountManwon(depMatch[1]);
       const rentMan = parseLooseKoreanAmountManwon(rentMatch[1]);
@@ -951,7 +951,7 @@ export function parseMemoIntoCard4(
       /^(?:서울|경기|인천|부산|대구|광주|대전|울산|세종|[가-힣]{2,6}(?:시|도|구|군|동|읍|면)).*(?:매각|매매가|매매\s*희망가|매각\s*희망가|희망가|매가)\s*[\d,.]+\s*(?:억|조)/.test(
         cleaned
       ) ||
-      /^(?:서울(?:특별시|시)?|경기(?:도)?|인천(?:광역시|시)?|부산(?:광역시|시)?|대구(?:광역시|시)?|광주(?:광역시|시)?|대전(?:광역시|시)?|울산(?:광역시|시)?|세종(?:특별자치시|시)?|[가-힣]{2,6}(?:시|도|구|군))(?:\s+[가-힣0-9]{2,8}(?:구|군|시|동(?:\d+가)?|읍|면|리|\d+가))+(?:\s*인근)?(?:\s*(?:외\s*\d*\s*필지|다필지|\d+필지|[가-힣0-9]{2,8}역|코너|역세권|도보권|프라임|대형|중소형|수익\s*개선형|리모델링|밸류애드|신축부지|개발부지|근린생활시설|근생빌딩|근생|상업\s*빌딩|업무시설|업무\s*빌딩|오피스빌딩|오피스|사옥|빌딩|매각|매매|\([^)]*\)))*$/.test(
+      /^(?:서울(?:특별시|시)?|경기(?:도)?|인천(?:광역시|시)?|부산(?:광역시|시)?|대구(?:광역시|시)?|광주(?:광역시|시)?|대전(?:광역시|시)?|울산(?:광역시|시)?|세종(?:특별자치시|시)?|[가-힣]{2,6}(?:시|도|구|군))(?:\s+[가-힣0-9]{2,8}(?:구|군|시|동(?:\d+가)?|읍|면|리|\d+가))+(?:\s*인근)?(?:\s*(?:외\s*\d*\s*필지|다필지|\d+필지|[가-힣0-9]{2,8}역|코너|역세권|도보권|도심|중심|프라임|대형|중소형|수익\s*개선형|임대\s*재구성|리모델링|밸류애드|신축부지|개발부지|근린생활시설|근생빌딩|근생|상업\s*빌딩|업무시설|업무\s*빌딩|오피스빌딩|오피스|사옥|빌딩|매각|매매|\([^)]*\)))*$/.test(
         cleaned
       )
     ) {
@@ -982,6 +982,13 @@ export function parseMemoIntoCard4(
 
   const existingValid = (baseCard4.points || []).map((p) => p.trim()).filter(Boolean);
   const mergedRawPoints = [...candidatePoints, ...existingValid];
+  // 인접 포인트 간 특정 층수(예: '3층 일부 공실' 직후 '3층 신규 임대 시...') 세로 중복을 '공실 층 임대 시...'로 정제
+  for (let i = 1; i < mergedRawPoints.length; i++) {
+    const prevFlr = mergedRawPoints[i - 1].match(/([1-9]층)\s*(?:일부\s*)?공실/)?.[1];
+    if (prevFlr && mergedRawPoints[i].startsWith(`${prevFlr} 신규 임대`)) {
+      mergedRawPoints[i] = mergedRawPoints[i].replace(`${prevFlr} 신규 임대`, "공실 층 임대");
+    }
+  }
   let points = repairDealCardPoints(mergedRawPoints, {
     max: DEAL_CARD_ONE_LINE_POINT_MAX,
     fillEmpty: true,
@@ -1060,6 +1067,30 @@ export interface LinkedImSpecSummary {
   landAreaSqm?: number | string | null;
   askingPriceManwon?: number | null;
   zoning?: string | null;
+  completionYear?: number | null;
+}
+
+/**
+ * [CC-04 마스터 승인 정책] 동 단위 공개 블라인드 딜카드 면적 광역 구간화 SSOT.
+ * - 100평 이상: 100평 단위 내림 구간 (`연면적 700평대`, `대지 100평대`, `연면적 4,000평대`)
+ * - 50~100평 미만: 50평 단위 (`연면적 50평대`)
+ * - 50평 미만: `50평 미만`
+ * 공적장부(건축물대장·토지대장) 동+용도+면적 10평 필터 단건 역추적을 원천 차단하며 항상 IM 실제 평수를 구간 안에 포함한다.
+ */
+export function formatTrueBlindAreaBand(params: {
+  posture?: string | null;
+  landAreaSqm?: number | null;
+  gfaSqm?: number | null;
+}): string {
+  const isDev = params.posture === "development";
+  const rawSqm = isDev ? params.landAreaSqm : params.gfaSqm || params.landAreaSqm;
+  const prefix = isDev ? "대지" : "연면적";
+  if (!rawSqm || rawSqm <= 0) return "면적 협의";
+  const py = Math.round(rawSqm / 3.3058);
+  if (py < 50) return `${prefix} 50평 미만`;
+  const step = py >= 100 ? 100 : 50;
+  const banded = Math.floor(py / step) * step;
+  return `${prefix} ${banded.toLocaleString("ko-KR")}평대`;
 }
 
 export interface Card4ImReconciliationResult {
@@ -1212,18 +1243,28 @@ export function reconcileCard4WithLinkedIm(
     }
   }
 
-  // 현황 연면적/대지면적 비율이 이미 320% 이상(준공업 400% 등 상한 근접 가능)일 때 미확인 '증축' 단정 문구를 '신축 활용 검토'로 안전 순화
+  // 현황 연면적/대지면적 비율이 이미 320% 이상(준공업 400% 등 조례 상한 근접)일 때 미확인 '증축/신축' 과장 오독 방지
   if (imGfaPyung && imLandPyung && imGfaPyung / Math.max(1, imLandPyung) >= 3.2) {
     const hasOverclaim = nextCard4.points.some((pt) => /증축/.test(pt));
     if (hasOverclaim) {
-      reasons.push("고밀 현황 건물 미검증 증축 표현 순화");
+      reasons.push("고밀 현황 건물 미검증 증축·재건축 표현 사실 기반 정제");
+      const compYr =
+        typeof linkedIm.completionYear === "number" && linkedIm.completionYear >= 1950
+          ? linkedIm.completionYear
+          : null;
+      const modernFacilityLine =
+        compYr && compYr >= 2010
+          ? `${Math.floor(compYr / 10) * 10}년대 준공, 승강기·자주식 주차`
+          : null;
       nextCard4.points = repairDealCardPoints(
-        nextCard4.points.map((pt) =>
-          pt
-            .replace(/대지로\s*증축·신축\s*검토\s*가능/g, "대지, 신축 활용 검토 가능")
-            .replace(/증축·신축\s*검토\s*가능/g, "신축 활용 검토 가능")
-            .replace(/증축\s*가능/g, "신축 검토 가능")
-        ),
+        nextCard4.points.map((pt) => {
+          if (!/증축/.test(pt)) return pt;
+          if (modernFacilityLine) return modernFacilityLine;
+          return pt
+            .replace(/대지로\s*증축·신축\s*검토\s*가능/g, "대지, 중장기 활용 검토")
+            .replace(/증축·신축\s*검토\s*가능/g, "중장기 토지 활용 검토")
+            .replace(/증축\s*가능/g, "활용 검토 가능");
+        }),
         { max: DEAL_CARD_ONE_LINE_POINT_MAX, fillEmpty: true }
       );
     }

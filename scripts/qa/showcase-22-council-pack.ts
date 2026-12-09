@@ -103,8 +103,8 @@ function buildNewsletterCardHtml(
   const isXlarge = defaultFontScale === 'xlarge';
   const baseFs = isXlarge ? 21 : 15;
   const smallFs = isXlarge ? 18 : 13;
-  const titleFs = isXlarge ? 22 : 19.5;
-  const badgeFs = isXlarge ? 14 : 12;
+  const titleFs = isXlarge ? 19.5 : 19.5;
+  const badgeFs = isXlarge ? 13.5 : 12;
   const captionFs = isXlarge ? 15.5 : 11.5;
 
   const getSlot = (suffix: string) =>
@@ -229,15 +229,15 @@ function buildNewsletterCardHtml(
           <div style="font-size:${captionFs}px;color:#475569;font-weight:600;line-height:1.45;margin-top:3px;">집계: 2026.05~10 ${chart1RegionLabel} 총 ${bandDenominator}건${gen2C2 ? '' : '(반올림)'} · 출처: 국토교통부 실거래가</div>
         </div>`
       : `<div style="display:flex;flex-direction:column;gap:8px;margin-top:4px;">
-          <div style="display:grid;grid-template-columns:120px 1fr 60px;align-items:center;gap:8px;font-size:${smallFs - 1}px;">
-            <span style="font-weight:700;color:#334155;">기업 신규 대출금리</span>
+          <div style="display:grid;grid-template-columns:128px 1fr 60px;align-items:center;gap:8px;font-size:${smallFs - 1}px;">
+            <span style="font-weight:700;color:#334155;">${gen2C2 ? '전국 기업 신규 대출금리' : '기업 신규 대출금리'}</span>
             <div style="height:13px;background:#E2E8F0;border-radius:999px;overflow:hidden;">
               <div style="width:${loanBarWidthPct}%;height:100%;background:#0284C7;border-radius:999px;"></div>
             </div>
             <span style="text-align:right;font-weight:900;color:#0C4A6E;">연 ${latestLoanPct.toFixed(2)}%</span>
           </div>
-          <div style="display:grid;grid-template-columns:124px 1fr 60px;align-items:center;gap:8px;font-size:${smallFs - 1}px;">
-            <span style="font-weight:700;color:#334155;">${gen2C2 ? '임대수익률 참고치' : '권역 기대 임대수익률'}</span>
+          <div style="display:grid;grid-template-columns:128px 1fr 60px;align-items:center;gap:8px;font-size:${smallFs - 1}px;">
+            <span style="font-weight:700;color:#334155;">${gen2C2 ? '도심 오피스 소득수익률' : '권역 기대 임대수익률'}</span>
             <div style="height:13px;background:#E2E8F0;border-radius:999px;overflow:hidden;">
               <div style="width:${yieldBarWidthPct}%;height:100%;background:#0F766E;border-radius:999px;"></div>
             </div>
@@ -245,7 +245,7 @@ function buildNewsletterCardHtml(
           </div>
           <div style="font-size:${captionFs}px;color:#475569;font-weight:600;line-height:1.45;margin-top:2px;">${
             gen2C2
-              ? `출처: 한은 ECOS 기업대출(신규, 2026.10) · ${chart1RegionLabel} 임대수익률 참고치(시장 기준)`
+              ? '출처: 한국은행 ECOS 기업대출(신규, 2026.10) · 한국부동산원 도심 오피스 소득수익률(2026.3Q)'
               : '출처: 한국은행 ECOS 예금은행 기업대출금리(신규취급액, 2026.10) · 강남·서초 매물 표본 28건 평균'
           }</div>
         </div>`;
@@ -268,7 +268,7 @@ function buildNewsletterCardHtml(
             <div style="font-size:${smallFs}px;font-weight:800;color:#0F172A;margin-bottom:4px;">${
               monthlyPair === 'molit_band'
                 ? `통계 02 · 금액대별 빌딩 거래 비중 (${topBandObj ? `${topBandObj.lbl} ${topBandObj.pct}%` : '80~150억 미만 52%'})`
-                : `통계 02 · 한국은행 대출금리 vs ${gen2C2 ? '임대수익률 참고치' : '기대 임대수익률'} 비교`
+                : `통계 02 · ${gen2C2 ? '전국 기업 대출금리 vs 도심 오피스 소득수익률' : '한국은행 대출금리 vs 기대 임대수익률 비교'}`
             }</div>
             ${chart2BodyHtml}
           </div>
@@ -326,7 +326,7 @@ function buildNewsletterCardHtml(
             <span style="font-size:${smallFs}px;font-weight:900;color:#0F172A;white-space:nowrap;">${dealSectionLabel}</span>
             ${
               renderedDeals.length >= 2
-                ? `<span style="flex-shrink:0;font-size:${badgeFs}px;font-weight:800;color:#1E3A8A;background:#DBEAFE;padding:2px 9px;border-radius:999px;">추천 ${renderedDeals.length}선</span>`
+                ? `<span style="flex-shrink:0;font-size:${badgeFs}px;font-weight:800;color:#1E3A8A;background:#DBEAFE;padding:2px 9px;border-radius:999px;">추천 ${renderedDeals.length}건</span>`
                 : ''
             }
           </div>
@@ -361,9 +361,9 @@ function buildNewsletterCardHtml(
   </style></head><body>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
       <span style="background:#0F172A;color:#FDE047;font-size:${badgeFs}px;font-weight:900;padding:4px 10px;border-radius:999px;">${escHtml(entry.caseId)} · ${escHtml(editionType.toUpperCase())}</span>
-      <span style="font-size:${badgeFs}px;font-weight:800;color:${isXlarge ? '#FFFFFF' : '#475569'};background:${isXlarge ? '#1D4ED8' : '#E2E8F0'};padding:3px 9px;border-radius:999px;">${isXlarge ? '뷰포트 21px' : '뷰포트 15px'}</span>
+      <span style="font-size:${badgeFs}px;font-weight:800;color:${isXlarge ? '#FFFFFF' : '#475569'};background:${isXlarge ? '#1D4ED8' : '#E2E8F0'};padding:3px 9px;border-radius:999px;">${isXlarge ? '검수 인화지 · 21px' : '검수 인화지 · 15px'}</span>
     </div>
-    <h1 style="font-size:${titleFs}px;font-weight:900;line-height:1.28;letter-spacing:-0.02em;text-wrap:balance;color:#0F172A;margin-bottom:12px;">${escHtml(headline)}</h1>
+    <h1 style="font-size:${titleFs}px;font-weight:900;line-height:1.28;letter-spacing:${isXlarge ? '-0.03em' : '-0.02em'};white-space:nowrap;color:#0F172A;margin-bottom:12px;">${escHtml(headline)}</h1>
     ${monthlyChartsHtml}
     <div style="background:#FFFFFF;border:1px solid #CBD5E1;border-top:3px solid #0F172A;border-radius:14px;padding:12px 14px;margin-bottom:12px;">
       <ul style="padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:${baseFs}px;font-weight:600;color:#1E293B;">
@@ -379,7 +379,7 @@ function buildNewsletterCardHtml(
       </ul>
       ${
         issueItems.length >= 5 && renderedDeals.length > 0
-          ? `<div style="margin-top:8px;padding-top:7px;border-top:1px dashed #CBD5E1;display:flex;justify-content:flex-end;"><span style="font-size:11.5px;font-weight:800;color:#1E3A8A;background:#EFF6FF;padding:2px 9px;border-radius:999px;">하단 추천 매물 ${renderedDeals.length}선 바로가기 ↓</span></div>`
+          ? `<div style="margin-top:8px;padding-top:7px;border-top:1px dashed #CBD5E1;display:flex;justify-content:flex-end;"><span style="font-size:11.5px;font-weight:800;color:#1E3A8A;background:#EFF6FF;padding:2px 9px;border-radius:999px;">하단 추천 매물 ${renderedDeals.length}건 바로가기 ↓</span></div>`
           : ''
       }
     </div>
@@ -417,6 +417,10 @@ function buildDealCardHtml(entry: Showcase22CaseGrounding): string {
     blindNoticeRaw.split('|')[0]?.trim() ||
     '매도인 요청에 따라 상세 면적과 호실별 계약 조건, 건물 정보는 상세 자료 요청 시 안내해 드립니다.';
 
+  const useTileLabel = /지역$/.test(use) ? '용도지역' : '주용도';
+  const areaFontSize = area.length >= 11 ? '13.5px' : '14.5px';
+  const priceFontSize = price.length >= 10 ? '13.5px' : '15px';
+
   return `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"/>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Malgun Gothic', 'Pretendard', sans-serif; word-break: keep-all; }
@@ -424,25 +428,25 @@ function buildDealCardHtml(entry: Showcase22CaseGrounding): string {
   </style></head><body>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
       <span style="background:#1E3A8A;color:#FFFFFF;font-size:12px;font-weight:900;padding:4px 10px;border-radius:999px;">${escHtml(entry.caseId)}</span>
-      <span style="font-size:12px;font-weight:800;color:#334155;">블라인드 매물 요약본</span>
+      <span style="font-size:12px;font-weight:800;color:#334155;">1:1 비공개 요약본 · 검색 비노출</span>
     </div>
     <div style="background:#0F172A;border:1px solid #334155;border-top:4px solid #FBBF24;border-radius:16px;padding:15px;color:#FFFFFF;margin-bottom:12px;">
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:11px;font-variant-numeric:tabular-nums;">
-        <div style="background:#1E293B;border:1px solid #334155;border-radius:10px;padding:8px 10px;">
+        <div style="background:#1E293B;border:1px solid #334155;border-radius:10px;padding:8px 12px;">
           <div style="font-size:11px;color:#94A3B8;font-weight:700;">권역</div>
           <div style="font-size:14.5px;font-weight:800;color:#F8FAFC;">${escHtml(region)}</div>
         </div>
-        <div style="background:#1E293B;border:1px solid #334155;border-radius:10px;padding:8px 10px;">
-          <div style="font-size:11px;color:#94A3B8;font-weight:700;">주용도</div>
+        <div style="background:#1E293B;border:1px solid #334155;border-radius:10px;padding:8px 12px;">
+          <div style="font-size:11px;color:#94A3B8;font-weight:700;">${useTileLabel}</div>
           <div style="font-size:14.5px;font-weight:800;color:#38BDF8;">${escHtml(use)}</div>
         </div>
-        <div style="background:#1E293B;border:1px solid #334155;border-radius:10px;padding:8px 10px;">
+        <div style="background:#1E293B;border:1px solid #334155;border-radius:10px;padding:8px 12px;">
           <div style="font-size:11px;color:#94A3B8;font-weight:700;">규모 (면적 범위)</div>
-          <div style="font-size:14.5px;font-weight:800;color:#E2E8F0;">${escHtml(area)}</div>
+          <div style="font-size:${areaFontSize};font-weight:800;color:#E2E8F0;">${escHtml(area)}</div>
         </div>
-        <div style="background:#1E293B;border:1px solid rgba(251,191,36,0.4);border-radius:10px;padding:8px 10px;">
+        <div style="background:#1E293B;border:1px solid rgba(251,191,36,0.4);border-radius:10px;padding:8px 12px;">
           <div style="font-size:11px;color:#FDE68A;font-weight:700;">희망가 구간</div>
-          <div style="font-size:15px;font-weight:900;color:#FBBF24;">${escHtml(price)}</div>
+          <div style="font-size:${priceFontSize};font-weight:900;color:#FBBF24;">${escHtml(price)}</div>
         </div>
       </div>
       <h1 style="font-size:18px;font-weight:900;line-height:1.32;letter-spacing:-0.02em;text-wrap:balance;color:#FFFFFF;text-align:center;">${escHtml(headline)}</h1>
@@ -458,8 +462,9 @@ function buildDealCardHtml(entry: Showcase22CaseGrounding): string {
     <div style="background:#FFFFFF;border:1px solid #CBD5E1;border-radius:12px;padding:10px 12px;font-size:13px;color:#334155;font-weight:600;line-height:1.5;margin-bottom:10px;">
       🔒 ${escHtml(blindNoticeLead)}
     </div>
-    <div style="background:#FFFFFF;border:1px solid #CBD5E1;border-radius:12px;padding:10px 12px;font-size:12.5px;color:#475569;line-height:1.45;margin-bottom:10px;">
-      <strong style="color:#0F172A;">표준 파트너스 공인중개사사무소</strong> · 대표 공인중개사 김도윤
+    <div style="background:#FFFFFF;border:1px solid #CBD5E1;border-radius:12px;padding:10px 12px;font-size:12px;color:#475569;line-height:1.5;margin-bottom:10px;">
+      <div><strong style="color:#0F172A;">표준 파트너스 공인중개사사무소</strong> · 대표 공인중개사 김도윤</div>
+      <div>서울 영등포구 여의금융로 일대 · 등록 제○○○○○호 · 대표전화 ○○-○○○○-○○○○</div>
     </div>
     <div style="display:grid;grid-template-columns:1fr 1.2fr;gap:8px;">
       <div style="height:44px;border-radius:10px;border:1px solid #CBD5E1;background:#FFFFFF;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;color:#0F172A;">전화 문의</div>
@@ -593,15 +598,20 @@ async function buildImSplitHtml(
       ? Math.round(fin.askWon / 10_000 / gfaPy)
       : 0;
 
+  const aboveGfaPy = gen2Im?.aboveGfaPy;
+  const gfaSubWithAbove =
+    aboveGfaPy && aboveGfaPy < gfaPy
+      ? `연면적당 ${gfaPerPyMan.toLocaleString('ko-KR')}만/평 (지하 포함 · 지상 약 ${aboveGfaPy.toLocaleString('ko-KR')}평)`
+      : `연면적당 ${gfaPerPyMan.toLocaleString('ko-KR')}만/평`;
   const devShortLeaseSub = gen2Im
-    ? `단기임대 보증금 ${Math.round(gen2Im.analysis.leasableDepositManwon).toLocaleString('ko-KR')}만·월 ${Math.round(gen2Im.analysis.leasableMonthlyRentManwon).toLocaleString('ko-KR')}만 명도 조건 협의 완료`
+    ? `단기임대 보증금 ${Math.round(gen2Im.analysis.leasableDepositManwon).toLocaleString('ko-KR')}만·월 ${Math.round(gen2Im.analysis.leasableMonthlyRentManwon).toLocaleString('ko-KR')}만 매도인 책임 명도 협의`
     : '단기임대 합계 보 5,000만·월 440만 조건 협의 완료';
 
   const postureSummaryMetrics =
     posture === 'owner_occupier'
       ? [
           { label: '매매 희망가', value: `${(askingPriceManwon / 10000).toLocaleString('ko-KR')}억원`, sub: '전층 사옥 인도 조건' },
-          { label: '연면적 / 평당가', value: `${gfaPy.toLocaleString('ko-KR')}평`, sub: `연면적당 ${gfaPerPyMan.toLocaleString('ko-KR')}만/평` },
+          { label: '연면적 / 평당가', value: `${gfaPy.toLocaleString('ko-KR')}평`, sub: gfaSubWithAbove },
           { label: '대지면적 / 용도지역', value: `${landPy.toLocaleString('ko-KR')}평`, sub: zoning || '제3종일반주거지역' },
           { label: '주차 / 인도 조건', value: parkingLabel, sub: '잔금일 전층 명도 (임대수익률 해당 없음)' },
         ]
@@ -617,21 +627,21 @@ async function buildImSplitHtml(
             {
               label: '현행 보증금 / 월세',
               value: '0원 / 0원',
-              sub: gen2Im ? '해당 없음 (전층 공실 · 명도 완료)' : '현행 임대수익률 0.00% (전층 공실)',
+              sub: '현행 임대수익률 0.00% (전층 공실)',
             },
             {
               label: '연면적 / 단가',
               value: `${gfaPy.toLocaleString('ko-KR')}평 (대지 ${landPy.toLocaleString('ko-KR')}평)`,
               sub: `연면적당 ${gfaPerPyMan.toLocaleString('ko-KR')}만/평 · 대지당 ${landPerPyMan.toLocaleString('ko-KR')}만/평`,
             },
-            { label: '인수 후 활용', value: '리모델링 · 통사옥', sub: '명도 부담 없이 신규 임차·사옥 계획 가능' },
+            { label: '인수 후 활용', value: '리모델링 · 사옥', sub: '명도 부담 없이 신규 임차·용도 확인 후 사옥' },
           ];
 
   const postureKeyPoints = gen2Im
     ? posture === 'owner_occupier'
       ? [
           '전층 단독 사옥 활용: 잔금일 전층 공실 인도 약정 조건으로 본사 이전 및 인테리어 일정을 계획할 수 있습니다.',
-          `건물 제원 및 주차: 대지 ${landPy.toLocaleString('ko-KR')}평 · 연면적 ${gfaPy.toLocaleString('ko-KR')}평(연면적 평당 ${gfaPerPyMan.toLocaleString('ko-KR')}만 원), ${parkingLabel}를 확보했습니다.`,
+          `건물 제원 및 주차: 대지 ${landPy.toLocaleString('ko-KR')}평 · 연면적 ${gfaPy.toLocaleString('ko-KR')}평${aboveGfaPy ? `(지하 포함 · 지상 용적률 산정 약 ${aboveGfaPy.toLocaleString('ko-KR')}평)` : ''}, ${parkingLabel}를 확보했습니다.`,
           `입지 및 교통 접근성: ${fictionalizeShowcaseTextForEgress(gen2Im.rawInput.locationNote)}에 인접해 임직원 출퇴근 및 내방객 동선이 편리합니다.`,
         ]
       : posture === 'development'
@@ -641,9 +651,9 @@ async function buildImSplitHtml(
             `배후 상권 및 활용성: ${fictionalizeShowcaseTextForEgress(gen2Im.rawInput.locationNote)} 전면 각지(코너) 필지로 신축 후 상가·업무 복합 임대에 적합합니다.`,
           ]
         : [
-            '전층 명도 완료(점유율 0%): 현행 보증금 0원 · 월 임대료 0원(현행 임대수익률 해당 없음) 상태로 인도됩니다.',
+            '전층 명도 완료(점유율 0%): 현행 보증금 0원 · 월 임대료 0원(매매가 대비 현행 임대수익률 0.00%) 상태로 인도됩니다.',
             `건물 제원 및 매입 단가: ${zoning} 대지 ${landPy.toLocaleString('ko-KR')}평(대지 평당 ${landPerPyMan.toLocaleString('ko-KR')}만원) · 연면적 ${gfaPy.toLocaleString('ko-KR')}평(연면적 평당 ${gfaPerPyMan.toLocaleString('ko-KR')}만원)`,
-            '리모델링 및 사옥 활용: 기존 임차인 퇴거 협의 부담 없이 리모델링 인허가·공사 일정을 계획하거나 전층 사옥으로 활용할 수 있습니다.',
+            '리모델링 및 사옥 활용: 기존 임차인 퇴거 협의 부담 없이 리모델링 인허가·공사를 계획하거나 용도 확인 후 사옥으로 활용할 수 있습니다.',
           ]
     : posture === 'owner_occupier'
       ? [
