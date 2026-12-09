@@ -860,7 +860,7 @@ export function parseMemoIntoCard4(
     const rentMatch = c.match(/(?:계약\s*월세|월\s*임대료|월세)\s*(\d[\d,.\s]*(?:억(?:\s*[\d,.]+\s*(?:천만?|만))?|천만?|만))\s*원?(?!\s*대)/);
     if (depMatch && rentMatch) {
       if (isCaGatedPrimeAsset) {
-        return "지하 자주식 주차·승강기 설비 완비";
+        return "다수 승강기 완비·임대차 만기 확인";
       }
       const depMan = parseLooseKoreanAmountManwon(depMatch[1]);
       const rentMan = parseLooseKoreanAmountManwon(rentMatch[1]);
@@ -869,6 +869,8 @@ export function parseMemoIntoCard4(
         return `보증금 ${formatBandedDeposit(depMan)}·${rentPrefix} ${formatBandedMonthlyRent(rentMan)}`;
       }
     }
+    // 지적도 필지 분할 모양 단건 역추적 방지를 위해 '[2-9]필지' 숫자 표기 제거
+    c = c.replace(/[2-9]\s*필지\s*(?:합산\s*)?/g, "");
     if (isCaGatedPrimeAsset && /금융기관/.test(c)) {
       c = c.replace(/금융기관·법인\s*임차/, "다수 법인 임차 중").replace(/금융기관/g, "우량 법인");
     }
@@ -975,7 +977,7 @@ export function parseMemoIntoCard4(
   }
 
   const fallbackByPosture: Record<DealCardPosture, [string, string, string]> = {
-    income: ["역세권 접근성 우수한 상권 입지", "다수 업종 임대차 승계 운영 조건", "안정적 월 임대료 현금흐름 구조"],
+    income: ["역세권 접근성 우수한 상권 입지", "다수 업종 임대차 승계 운영 조건", "호실별 임대차 만기·승계 조건 확인"],
     owner_occupied: ["출퇴근 동선 편리한 역세권 입지", "전층 단독 사옥 활용 가능한 구조", "잔금 일정 맞춰 사옥 인도 협의"],
     value_add: ["상업·역세권 전면 접도 개발 입지", "리모델링·신축 평면 구성 유리", "인수 및 명도 일정 협의 진행 가능"],
   };
@@ -1016,12 +1018,33 @@ export function parseMemoIntoCard4(
   const joinedFinalPts = points.join(" ");
   const hasTinyCbdDong = /(?:관철동|무교동|다동|수하동|서린동|청진동|공평동|삼각동|장교동)/.test(safeRegion);
   const hasNumberedSubDongMultiLot =
-    /동[1-9]가(?:\s|$)/.test(safeRegion) && /(?:[2-9]\s*필지|다필지)/.test(joinedFinalPts);
+    /동[1-9]가(?:\s|$)/.test(safeRegion) &&
+    /(?:[2-9]\s*필지|다필지)/.test(`${sanitizedForClauses} ${joinedFinalPts}`);
   if (isCaGatedPrimeAsset || hasTinyCbdDong || hasNumberedSubDongMultiLot) {
     const guMatch = safeRegion.match(/([가-힣]{2,5}구)/);
     if (guMatch) {
       safeRegion = guMatch[1];
     }
+  }
+  const cleanSafeReg = safeRegion
+    .replace(/^서울(?:특별시|시)?\s*/, "")
+    .replace(/^경기(?:도)?\s*/, "")
+    .trim();
+  if (/^[가-힣]{2,5}구$/.test(cleanSafeReg)) {
+    points = repairDealCardPoints(
+      points.map((pt) =>
+        pt
+          .replace(/[가-힣0-9]{2,6}역\s*(?:도보권|역세권|도보\s*\d+\s*분|인접|인근)?\s*/g, "역세권 ")
+          .replace(/코너\s*/g, "")
+          .replace(/\s+/g, " ")
+          .trim()
+      ),
+      {
+        max: DEAL_CARD_ONE_LINE_POINT_MAX,
+        fillEmpty: true,
+        fallbacks: fallbackByPosture[posture],
+      }
+    );
   }
 
   const headline = deriveDealCardHeadline({ posture, points, region: safeRegion, use: safeUse, memo: sanitizedForClauses });
@@ -1066,8 +1089,18 @@ export interface LinkedImSpecSummary {
   gfaSqm?: number | string | null;
   landAreaSqm?: number | string | null;
   askingPriceManwon?: number | null;
+  /** 매도 희망가는 확정되어 있으나 공개 카드에서만 비공개 처리한 경우 ('가격 별도 문의') */
+  imAskingPriceManwon?: number | null;
+  isPrivateAskingPrice?: boolean;
   zoning?: string | null;
   completionYear?: number | null;
+  parkingLabel?: string | null;
+  elevatorCount?: number | null;
+  leasableUnitCount?: number | null;
+  occupiedUnitCount?: number | null;
+  vacantFloorLabel?: string | null;
+  unconfirmedFloorCount?: number | null;
+  corridorAccessHint?: string | null;
 }
 
 /**
@@ -1244,14 +1277,14 @@ export function reconcileCard4WithLinkedIm(
   }
 
   // 현황 연면적/대지면적 비율이 이미 320% 이상(준공업 400% 등 조례 상한 근접)일 때 미확인 '증축/신축' 과장 오독 방지
+  const compYr =
+    typeof linkedIm.completionYear === "number" && linkedIm.completionYear >= 1950
+      ? linkedIm.completionYear
+      : null;
   if (imGfaPyung && imLandPyung && imGfaPyung / Math.max(1, imLandPyung) >= 3.2) {
     const hasOverclaim = nextCard4.points.some((pt) => /증축/.test(pt));
     if (hasOverclaim) {
       reasons.push("고밀 현황 건물 미검증 증축·재건축 표현 사실 기반 정제");
-      const compYr =
-        typeof linkedIm.completionYear === "number" && linkedIm.completionYear >= 1950
-          ? linkedIm.completionYear
-          : null;
       const modernFacilityLine =
         compYr && compYr >= 2010
           ? `${Math.floor(compYr / 10) * 10}년대 준공, 승강기·자주식 주차`
@@ -1267,6 +1300,162 @@ export function reconcileCard4WithLinkedIm(
         }),
         { max: DEAL_CARD_ONE_LINE_POINT_MAX, fillEmpty: true }
       );
+    }
+  }
+
+  // 매도 희망가가 실제로 존재하나 공개 카드에서만 가격을 비공개로 둔 경우 '가격 협의'(네고 시그널 오독) 대신 '가격 별도 문의' 적용
+  const firmImAsk =
+    typeof linkedIm.imAskingPriceManwon === "number" && linkedIm.imAskingPriceManwon > 0
+      ? linkedIm.imAskingPriceManwon
+      : imAskingManwon;
+  if (
+    linkedIm.isPrivateAskingPrice &&
+    firmImAsk > 0 &&
+    (!nextCard4.priceBand || nextCard4.priceBand === "가격 협의")
+  ) {
+    nextCard4.priceBand = "가격 별도 문의";
+  }
+
+  // 부분 공실 호실 수 정밀 정합화 ("주요 층 임대 중, 3층 일부 공실" -> "11실 임대 운영 중, 3층 1실만 공실", "3층 빈 호실 임대 시 월세 수입 추가")
+  if (
+    typeof linkedIm.leasableUnitCount === "number" &&
+    typeof linkedIm.occupiedUnitCount === "number" &&
+    linkedIm.leasableUnitCount > linkedIm.occupiedUnitCount &&
+    linkedIm.occupiedUnitCount > 0
+  ) {
+    const vacCnt = linkedIm.leasableUnitCount - linkedIm.occupiedUnitCount;
+    const flrHint = (linkedIm.vacantFloorLabel || "").trim();
+    nextCard4.points = repairDealCardPoints(
+      nextCard4.points.map((pt) => {
+        if (/일부\s*공실/.test(pt)) {
+          const flr = flrHint || pt.match(/([1-9]층)/)?.[1] || "";
+          return flr && vacCnt === 1
+            ? `${linkedIm.occupiedUnitCount}실 임대 운영 중, ${flr} 1실만 공실`
+            : `${linkedIm.occupiedUnitCount}실 임대 중, 공실 ${vacCnt}실`;
+        }
+        if (/공실\s*층\s*임대\s*시/.test(pt)) {
+          const flr = flrHint || "";
+          return flr ? `${flr} 빈 호실 임대 시 월세 수입 추가` : "빈 호실 임대 시 월세 수입 추가";
+        }
+        return pt;
+      }),
+      { max: DEAL_CARD_ONE_LINE_POINT_MAX, fillEmpty: true }
+    );
+  }
+
+  // 일부 층 임대차 미확인(실사 확인) 매물 공개 카드 어조 정합화
+  if (typeof linkedIm.unconfirmedFloorCount === "number" && linkedIm.unconfirmedFloorCount > 0) {
+    nextCard4.points = repairDealCardPoints(
+      nextCard4.points.map((pt) =>
+        /상가\s*임대차\s*운영\s*중/.test(pt) ? "의원·사무실 임대, 일부 층 실사 확인" : pt
+      ),
+      { max: DEAL_CARD_ONE_LINE_POINT_MAX, fillEmpty: true }
+    );
+  }
+
+  // [CC-04 정책 1 & 제목↔포인트01 중복 제거]
+  const cleanNextReg = String(nextCard4.region || "")
+    .replace(/^서울(?:특별시|시)?\s*/, "")
+    .replace(/^경기(?:도)?\s*/, "")
+    .trim();
+  const isGuBlind = /^[가-힣]{2,5}구$/.test(cleanNextReg);
+  const isCaPrime = firmImAsk >= 10_000_000;
+  const parkNumMatch = String(linkedIm.parkingLabel || "").match(/(\d{1,3})\s*대/);
+  const parkNum = parkNumMatch ? parseInt(parkNumMatch[1], 10) : 0;
+  const bandedParkText =
+    parkNum >= 20
+      ? `${Math.floor(parkNum / 10) * 10}대 이상`
+      : parkNum >= 10
+        ? "10대 이상"
+        : "";
+
+  if (isCaPrime) {
+    const priorHeadlineCtx = nextCard4.headline || card4.headline || "역세권 대로변";
+    nextCard4.use = "업무시설";
+    const caPt1 =
+      bandedParkText && /지하/.test(String(linkedIm.parkingLabel || ""))
+        ? `지하 자주식 주차 ${bandedParkText} 확보`
+        : bandedParkText
+          ? `자주식 주차 ${bandedParkText} 확보`
+          : "중심업무지구 역세권 대로변 입지";
+    const otherPts = nextCard4.points.filter(
+      (pt) => !/주차|대로변|종각역|설비\s*완비|안정적\s*월\s*임대료/.test(pt)
+    );
+    nextCard4.points = repairDealCardPoints(
+      [caPt1, ...otherPts, "다수 승강기 완비·임대차 만기 확인"],
+      { max: DEAL_CARD_ONE_LINE_POINT_MAX, fillEmpty: true }
+    );
+    nextCard4.headline = deriveDealCardHeadline({
+      posture: nextCard4.posture,
+      points: nextCard4.points,
+      region: nextCard4.region,
+      use: "오피스",
+      memo: priorHeadlineCtx,
+    });
+  } else if (isGuBlind && linkedIm.corridorAccessHint) {
+    const priorHeadlineCtx = nextCard4.headline || card4.headline || "역세권 대로변";
+    const restPts = nextCard4.points.slice(1);
+    nextCard4.points = repairDealCardPoints(
+      [linkedIm.corridorAccessHint, ...restPts],
+      { max: DEAL_CARD_ONE_LINE_POINT_MAX, fillEmpty: true }
+    );
+    nextCard4.headline = deriveDealCardHeadline({
+      posture: nextCard4.posture,
+      points: nextCard4.points,
+      region: nextCard4.region,
+      use: nextCard4.use,
+      memo: priorHeadlineCtx,
+    });
+  }
+
+  // 제목(headline)과 첫 번째 포인트(points[0])의 핵심 어절(>=2음절 토큰 2개 이상) 중복 시 건물 설비·준공연대·용도지역 사실로 변주
+  const activeHeadline =
+    nextCard4.headline ||
+    deriveDealCardHeadline({
+      posture: nextCard4.posture,
+      points: nextCard4.points,
+      region: nextCard4.region,
+      use: nextCard4.use,
+    });
+  const extractCoreTokens = (s: string): string[] =>
+    s
+      .split(/[\s·,/()-]+/)
+      .map((t) => t.replace(/(?:입지|근생|사옥|빌딩|오피스)$/, "").trim())
+      .filter((t) => t.length >= 2);
+  const hTokens = new Set(extractCoreTokens(activeHeadline));
+  const p0Tokens = extractCoreTokens(nextCard4.points[0] || "");
+  const overlapCount = p0Tokens.filter((t) => hTokens.has(t)).length;
+
+  if (!isCaPrime && overlapCount >= 2) {
+    const hasElev = (linkedIm.elevatorCount ?? 0) >= 1;
+    const hasPark = parkNum >= 2;
+    let replacementPt0 = "";
+    if (nextCard4.posture === "owner_occupied" && compYr && compYr >= 2015) {
+      replacementPt0 = `${Math.floor(compYr / 10) * 10}년대 후반 준공, ${hasElev ? "승강기 완비" : "단독 사옥 구조"}`;
+    } else if (nextCard4.posture === "value_add" && /신축부지/.test(activeHeadline)) {
+      replacementPt0 = `환승역세권 ${officialZoning || "상업지역"} 전면 도로 입지`;
+    } else if (compYr && compYr >= 2018 && hasElev && hasPark) {
+      replacementPt0 = "승강기·자주식 주차 갖춘 준신축 근생";
+    } else if (officialZoning && hasElev && hasPark) {
+      const locCue =
+        /코너/.test(nextCard4.points[0] || "") && !/코너/.test(activeHeadline)
+          ? "코너"
+          : !/대로변/.test(activeHeadline)
+            ? "대로변"
+            : "입지";
+      replacementPt0 = `${officialZoning} ${locCue}, 승강기·주차 완비`;
+    }
+    if (replacementPt0) {
+      const nextPts = [...nextCard4.points];
+      nextPts[0] = replacementPt0;
+      if (nextCard4.posture === "owner_occupied" && /전층\s*공실\s*인도/.test(nextPts[1] || "")) {
+        nextPts[1] = "매도 법인 퇴거, 잔금일 전층 인도";
+      }
+      nextCard4.points = repairDealCardPoints(nextPts, {
+        max: DEAL_CARD_ONE_LINE_POINT_MAX,
+        fillEmpty: true,
+      });
+      nextCard4.headline = activeHeadline;
     }
   }
 

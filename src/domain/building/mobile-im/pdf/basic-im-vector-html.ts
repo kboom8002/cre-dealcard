@@ -200,9 +200,28 @@ function renderCoverSlide(
         <img src="${esc(coverImg)}" alt="${esc(mainTitle)}" />
         ${data.coverPhotoCaption ? `<div class="cover-photo-cap">${esc(data.coverPhotoCaption)} &nbsp;|&nbsp; ${coverPhotoRoleTag}</div>` : ''}
       </div>`
-    : `<div class="cover-media cover-media-abstract">
-        <div class="abstract-badge">CRE DEAL</div>
-        <div class="abstract-sub">${esc(data.subtitle || data.assetType || '상업용 부동산')}</div>
+    : `<div class="cover-media cover-media-abstract" style="padding:36px 32px;justify-content:center;gap:16px;">
+        <div style="border:1px solid rgba(255,255,255,0.22);background:rgba(255,255,255,0.06);border-radius:14px;padding:26px 24px;width:100%;max-width:420px;display:flex;flex-direction:column;gap:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span class="abstract-badge" style="font-size:15px;padding:6px 14px;letter-spacing:0.12em;">CRE DEAL · BRIEF</span>
+            <span style="font-size:11.5px;color:rgba(255,255,255,0.72);font-weight:700;">실사진 비공개 매물</span>
+          </div>
+          <div style="font-size:16px;font-weight:800;color:#F8FAFC;line-height:1.4;">${esc(data.address || mainTitle)}</div>
+          ${
+            summaryItems.length > 0
+              ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;border-top:1px solid rgba(255,255,255,0.14);padding-top:12px;">
+                  ${summaryItems
+                    .slice(0, 4)
+                    .map(
+                      (it) =>
+                        `<div style="background:rgba(15,23,42,0.48);border-radius:8px;padding:8px 10px;"><div style="font-size:10.5px;color:rgba(255,255,255,0.65);">${esc(it.label)}</div><div style="font-size:13.5px;font-weight:800;color:#FDE68A;margin-top:2px;">${esc(it.value)}</div></div>`,
+                    )
+                    .join('')}
+                </div>`
+              : `<div class="abstract-sub">${esc(data.subtitle || data.assetType || '상업용 부동산')}</div>`
+          }
+          <div style="font-size:11px;color:rgba(255,255,255,0.68);line-height:1.45;">※ 매도인 요청에 따라 외관 사진은 비공개로 운영되며 현장 실사 및 개별 요청 시 외관·도면 자료를 제공합니다.</div>
+        </div>
       </div>`;
 
   const wmHtml = watermark ? `<div class="wm-overlay">${esc(watermark)}</div>` : '';
@@ -837,13 +856,27 @@ function renderYieldSlide(slideNum: number, kicker: string, title: string, data:
   const ronePts = Array.isArray(roneSeries?.points) ? roneSeries.points.slice(-5) : [];
   const roneStats = ronePts.length >= 2 ? computeLandPriceRateStats(ronePts) : { geometricMeanPct: 0, cumulativePct: 0 };
 
+  const isInstitutionalPrimeOffice =
+    Boolean(data.institutionalYieldMode) && askingPrice >= 100_000_000_000;
+  const hasUnconfirmedFloors = Boolean(data.hasUnconfirmedFloors);
+  const confirmedFloorCount = Number(data.confirmedFloorCount ?? 4) || 4;
+  const monthlyRentMan = Math.round(annualRent / 12 / 10_000);
+
   const leftRows: Array<[string, string]> = [
     [
-      expAnnualKrw > 0 && expAnnualKrw !== annualRent ? '연간 임대수입(현행→기대)' : '연간 임대수입 (현행)',
+      hasUnconfirmedFloors
+        ? `확인된 ${confirmedFloorCount}개 층 연 임대수입`
+        : expAnnualKrw > 0 && expAnnualKrw !== annualRent
+          ? '연간 임대수입(현행→기대)'
+          : '연간 임대수입 (현행)',
       expAnnualKrw > 0 && expAnnualKrw !== annualRent ? `${fmtEok(annualRent)} → ${fmtEok(expAnnualKrw)}` : fmtEok(annualRent),
     ],
     [
-      expDepKrw > 0 && expDepKrw !== totalDeposit ? '임대보증금(현행→기대)' : '임대보증금 총액 (현행)',
+      hasUnconfirmedFloors
+        ? `확인된 ${confirmedFloorCount}개 층 보증금`
+        : expDepKrw > 0 && expDepKrw !== totalDeposit
+          ? '임대보증금(현행→기대)'
+          : '임대보증금 총액 (현행)',
       expDepKrw > 0 && expDepKrw !== totalDeposit ? `${fmtEok(totalDeposit)} → ${fmtEok(expDepKrw)}` : fmtEok(totalDeposit),
     ],
     ['매각 희망가', fmtEok(askingPrice)],
@@ -852,7 +885,17 @@ function renderYieldSlide(slideNum: number, kicker: string, title: string, data:
       expDepKrw > 0 && netExp !== netAsIs ? `${fmtEok(netAsIs)} → ${fmtEok(netExp)}` : fmtEok(netAsIs),
     ],
   ];
-  if (askingPrice > 0 && annualRent > 0) {
+  if (hasUnconfirmedFloors && askingPrice > 0 && annualRent > 0) {
+    leftRows.push([
+      '확인 층 단순 산출 (참고)',
+      `잠정 연 ${capAsIs.toFixed(2)}% (미기재 층 제외 · 실사 후 확정)`,
+    ]);
+  } else if (isInstitutionalPrimeOffice && askingPrice > 0 && annualRent > 0) {
+    leftRows.push([
+      '보증금 차감 단순 수익률 (참고)',
+      `연 ${capAsIs.toFixed(2)}% (순영업소득 NOI 수익률은 실사 별도 제시)`,
+    ]);
+  } else if (askingPrice > 0 && annualRent > 0) {
     const grossOnAsk = (annualRent / askingPrice) * 100;
     leftRows.push(['매매가 대비 총수익률', `${grossOnAsk.toFixed(2)}% (보증금 미차감 · 운영비 차감 전)`]);
   }
@@ -867,23 +910,29 @@ function renderYieldSlide(slideNum: number, kicker: string, title: string, data:
     .replace(/\.+$/, '');
   const isZeroIncome = annualRent <= 0 && capStab <= 0 && capAsIs <= 0;
   const hasRoneData = ronePts.length >= 2;
+  const grossYieldOnAskPct =
+    askingPrice > 0 && annualRent > 0 ? ((annualRent / askingPrice) * 100).toFixed(2) : '0.00';
   const primaryYieldLbl = isZeroIncome
     ? '현행 임대수익률 (전층 공실 · 임대수입 없음)'
-    : capAsIs > 0
-      ? cleanAssumption.includes('확인된 4개 층')
-        ? '현행 임대수익률 (확인된 4개 층 · 보증금 차감 기준)'
-        : '현행 임대수익률 (보증금 차감 실투자 기준)'
-      : '기대수익률 (임대 전환 가정)';
+    : hasUnconfirmedFloors
+      ? '현행 임대수익률 (일부 층 임대차 실사 확인 전)'
+      : isInstitutionalPrimeOffice
+        ? '매매가 대비 임대수익률 (임대료 기준 · 운영비 차감 전)'
+        : capAsIs > 0
+          ? '현행 임대수익률 (보증금 차감 실투자 기준)'
+          : '기대수익률 (임대 전환 가정)';
   const primaryYieldVal = isZeroIncome
     ? '0.00%'
-    : `${(capAsIs > 0 ? capAsIs : capStab).toFixed(2)}%`;
+    : hasUnconfirmedFloors
+      ? '실사 후 확정'
+      : isInstitutionalPrimeOffice
+        ? `${grossYieldOnAskPct}%`
+        : `${(capAsIs > 0 ? capAsIs : capStab).toFixed(2)}%`;
 
   const netInvestSharePct =
     askingPrice > 0 ? ((netAsIs / askingPrice) * 100).toFixed(1) : '0.0';
   const depositSharePct =
     askingPrice > 0 ? ((totalDeposit / askingPrice) * 100).toFixed(1) : '0.0';
-  const grossYieldOnAskPct =
-    askingPrice > 0 && annualRent > 0 ? ((annualRent / askingPrice) * 100).toFixed(2) : '0.00';
 
   const leftHtml = `<div class="yld-left">
     <div class="yld-hero-card">
@@ -893,9 +942,13 @@ function renderYieldSlide(slideNum: number, kicker: string, title: string, data:
           <div class="yh-val">${primaryYieldVal}</div>
         </div>
         ${
-          capStab > 0 && capAsIs > 0
-            ? `<div class="yh-sub-kpi"><span>공실 임대 시 기대수익률</span><b>${capStab.toFixed(2)}% (+${deltaPct.toFixed(2)}%p)</b></div>`
-            : ''
+          hasUnconfirmedFloors
+            ? `<div class="yh-sub-kpi"><span>확인된 ${confirmedFloorCount}개 층 월세</span><b>월 ${monthlyRentMan.toLocaleString('ko-KR')}만원</b></div>`
+            : isInstitutionalPrimeOffice
+              ? `<div class="yh-sub-kpi"><span>순영업소득(NOI) 수익률</span><b>CA 체결 후 실사 제시</b></div>`
+              : capStab > 0 && capAsIs > 0
+                ? `<div class="yh-sub-kpi"><span>공실 임대 시 기대수익률</span><b>${capStab.toFixed(2)}% (+${deltaPct.toFixed(2)}%p)</b></div>`
+                : ''
         }
       </div>
       ${data.stabilizedAssumption ? `<div class="yh-formula">◇ 산정 기준: ${esc(cleanAssumption)}</div>` : ''}

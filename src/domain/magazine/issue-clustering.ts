@@ -314,6 +314,8 @@ const BUYER_JARGON_REPLACEMENTS: ReadonlyArray<readonly [RegExp, string]> = [
   [/(?:증여일|증여\s*평가\s*기준일)\s*전후\s*6\s*개월/g, '증여일 전 6개월·후 3개월'],
   [/서울\s*과밀억제권역\s*안에서\s*신설[·/]휴면\s*법인이\s*5년\s*이내에/g, '대도시 과밀억제권역에서 법인을 신설하거나 법령상 휴면법인을 인수한 뒤 5년 이내에'],
   [/공용\s*전기료·청소비·수선충당금/g, '공용 전기료·청소비·승강기 유지비 등 실비'],
+  [/부터\s+먼저\s+보세요/g, '부터 보세요'],
+  [/부과\s*기준이\s*계약서와\s*명세서에\s*명확히\s*정리돼\s*있으면\s*정산\s*분쟁을\s*줄이고\s*매각\s*실사\s*신뢰도\s*높아집니다/g, '계약서와 고지서에 같은 배분 기준을 적어 두면 정산 분쟁을 줄이고 매수인에게도 관리비 산정 근거를 설명할 수 있습니다'],
   [/(?:조달\s*금리가|대출\s*금리가|대출\s*이자율[이가]|금리가)\s*차이\s*납니다/g, '대출금리에 차이가 납니다'],
   [/확인\s*기간은\s*(증여일\s*전\s*6\s*개월부터\s*증여일\s*후\s*3\s*개월까지)\s*기준이\s*적용됩니다/g, '확인 기간은 $1입니다'],
   [/매도\s*호가\s*방어력을?\s*좌우합니다/g, '매도 가격을 뒷받침합니다'],
@@ -462,14 +464,30 @@ export function resolveNewsletterDealSectionHeader(regions: readonly string[]): 
   let hasSeoul = false;
   let hasNonSeoul = false;
 
+  const GYEONGGI_SUBGU_TO_CITY: Readonly<Record<string, string>> = {
+    팔달: '수원',
+    영통: '수원',
+    권선: '수원',
+    장안: '수원',
+    기흥: '용인',
+    수지: '용인',
+    처인: '용인',
+    원미: '부천',
+    소사: '부천',
+    오정: '부천',
+    일산동: '일산',
+    일산서: '일산',
+  };
+
   for (const raw of regions) {
     const clean = String(raw || '').trim();
     if (!clean) continue;
     const firstTok = clean.split(/\s+/)[0] ?? '';
-    const short =
+    const rawShort =
       firstTok === '중구'
         ? '중구'
         : firstTok.replace(/(?:특별시|광역시|특별자치시|시|군|구)$/, '');
+    const short = GYEONGGI_SUBGU_TO_CITY[rawShort] || rawShort;
     if (!short) continue;
     if (SEOUL_GU_SET.has(short) || clean.startsWith('서울')) hasSeoul = true;
     else hasNonSeoul = true;
@@ -482,7 +500,7 @@ export function resolveNewsletterDealSectionHeader(regions: readonly string[]): 
       : '비공개 추천 매물 · 서울·수도권';
   }
   if (shortNames.length === 1) {
-    return hasSeoul ? `비공개 추천 매물 · ${shortNames[0]}` : '비공개 추천 매물';
+    return `비공개 추천 매물 · ${shortNames[0]}`;
   }
   if (shortNames.length === 2) {
     return `비공개 추천 매물 · ${shortNames[0]}·${shortNames[1]}`;

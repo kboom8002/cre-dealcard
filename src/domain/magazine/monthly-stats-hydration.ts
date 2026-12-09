@@ -494,18 +494,18 @@ function buildBokLoanRateChart(
       ? `전국 기업 신규 대출금리 vs ${meta.primaryDistrict} 오피스 소득수익률`
       : `${meta.primaryDistrict} 조달금리 참고치 vs 오피스 소득수익률`,
     subtitle: hasLiveRates
-      ? '한국은행 예금은행 기업대출금리(신규취급액, 전국 %)와 한국부동산원 권역 오피스 소득수익률(연환산 %) 비교'
+      ? '한국은행 예금은행 기업대출금리(신규취급액, 전국 연 %)와 한국부동산원 권역 오피스 소득수익률(분기치×4 연환산 %) 비교'
       : '상업담보 기준금리·신축 본PF 기준금리 참고치와 권역 오피스 소득수익률 비교',
     authorityLabel: hasLiveRates
-      ? '한국은행 ECOS 예금은행 기업대출금리(신규취급액, 2026.10) · 한국부동산원 상업용부동산 임대동향조사(2026.3Q 도심 오피스 소득수익률)'
+      ? '한국은행 ECOS 예금은행 기업대출금리(신규취급액, 2026.10) · 한국부동산원 상업용부동산 임대동향조사(2026년 3분기 도심 오피스 소득수익률 분기치×4 연환산)'
       : '시장 기준 참고치 (공식 통계 아님)',
     asOf: hasLiveRates
-      ? `${series[series.length - 1].label} 한국은행 · 2026.3Q 한국부동산원`
+      ? `${series[series.length - 1].label} 한국은행 · 2026년 3분기 한국부동산원`
       : '시장 기준 참고치 기준',
     unit: '%',
     highlightMetric: {
       label: `전국 기업대출금리 · ${meta.primaryDistrict} 소득수익률`,
-      value: `금리 ${latestRate.toFixed(2)}% · 수익률 ${meta.capRatePct.toFixed(2)}%`,
+      value: `금리 연 ${latestRate.toFixed(2)}% · 소득수익률 연환산 ${meta.capRatePct.toFixed(2)}%`,
       deltaText:
         gapPct >= 0
           ? `월세 수익이 이자보다 +${gapPct.toFixed(2)}%p 우위`
@@ -514,9 +514,9 @@ function buildBokLoanRateChart(
     },
     series,
     referenceLine: {
-      label: `${meta.primaryDistrict} 오피스 소득수익률(한국부동산원 3Q)`,
+      label: `${meta.primaryDistrict} 오피스 소득수익률(한국부동산원 3분기·연환산)`,
       value: meta.capRatePct,
-      displayValue: `연 ${meta.capRatePct.toFixed(2)}%`,
+      displayValue: `연환산 ${meta.capRatePct.toFixed(2)}%`,
     },
     buyerImplication: buildBokBuyerImplication({
       primaryDistrict: meta.primaryDistrict,

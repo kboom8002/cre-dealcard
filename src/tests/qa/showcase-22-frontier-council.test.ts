@@ -420,8 +420,8 @@ describe('22-Showcase × 3-Frontier App Co-Evolution Pipeline (CC-01 ~ CC-05)', 
     const dc02Blob = [bundle.dealCards['DC-02'].headline, ...bundle.dealCards['DC-02'].points].join(' ');
     expect(dc02Blob).not.toMatch(/1121-8|밸류애드|수익 개선형|상승 여력|경기도 수원시|중심상업지역|수원시 수원시청역/);
     expect(dc02Blob).toContain('일반상업지역');
-    expect(dc02Blob).toContain('3층 일부 공실');
-    expect(dc02Blob).toContain('공실 층 임대 시 월세 수입 추가 확보');
+    expect(dc02Blob).toContain('11실 임대 운영 중, 3층 1실만 공실');
+    expect(dc02Blob).toContain('3층 빈 호실 임대 시 월세 수입 추가');
     expect(bundle.dealCards['DC-02'].areaBand).toBe('연면적 700평대');
     expect(bundle.dealCards['DC-02'].points[0]).not.toBe(bundle.dealCards['DC-02'].headline);
 
@@ -429,7 +429,8 @@ describe('22-Showcase × 3-Frontier App Co-Evolution Pipeline (CC-01 ~ CC-05)', 
     expect(bundle.dealCards['DC-03'].headline).not.toContain('분당구');
     expect(bundle.dealCards['DC-03'].headline).toContain('근생');
     expect(bundle.dealCards['DC-03'].headline).not.toMatch(/코너$|사옥$/);
-    expect(bundle.dealCards['DC-03'].points[2]).toContain('용도 확인 후 사옥 활용');
+    expect(bundle.dealCards['DC-03'].points[0]).not.toContain('서현역');
+    expect(bundle.dealCards['DC-03'].points[2]).toBe('사옥 직접 사용·통임대 모두 검토 가능');
 
     const dc04Blob = [bundle.dealCards['DC-04'].headline, ...bundle.dealCards['DC-04'].points].join(' ');
     expect(bundle.dealCards['DC-04'].headline).toBe('학동·언주역 전층 공실 인도 사옥');
@@ -442,32 +443,36 @@ describe('22-Showcase × 3-Frontier App Co-Evolution Pipeline (CC-01 ~ CC-05)', 
     expect(bundle.dealCards['DC-05'].use).toBe('일반상업지역');
     expect(bundle.dealCards['DC-05'].areaBand).toBe('대지 100평대');
     expect(bundle.dealCards['DC-05'].headline).toBe('신설동역 도보권 정방형 코너 신축부지');
-    expect(bundle.dealCards['DC-05'].points.join(' ')).toContain('매도인 책임 명도 협의');
-    expect(bundle.ims['IM-05'].handoverLead).toContain('매도인 책임 명도 협의');
+    expect(bundle.dealCards['DC-05'].points.join(' ')).toContain('잔금 후 6개월 내 매도인 명도 조건');
+    expect(bundle.ims['IM-05'].handoverLead).toContain('잔금 후 6개월 내 매도인 명도 조건');
     expect(bundle.ims['IM-05'].thesisPoints[0]?.brief).not.toMatch(/코너.*코너|트리플 환승권/);
 
     const dc06Blob = [bundle.dealCards['DC-06'].headline, ...bundle.dealCards['DC-06'].points].join(' ');
     expect(bundle.dealCards['DC-06'].region).toBe('종로구');
-    expect(bundle.dealCards['DC-06'].use).toBe('오피스 빌딩');
+    expect(bundle.dealCards['DC-06'].use).toBe('업무시설');
     expect(bundle.dealCards['DC-06'].areaBand).toBe('연면적 4,000평대');
     expect(bundle.dealCards['DC-06'].priceBand).toBe('1,800~1,900억');
-    expect(bundle.dealCards['DC-06'].headline).not.toMatch(/코너.*코너|대형|프라임/);
-    expect(dc06Blob).not.toMatch(/소유사|관철동|금융기관|비밀유지확약/);
+    expect(bundle.dealCards['DC-06'].headline).toBe('도심권역 역세권 대로변 오피스');
+    expect(dc06Blob).not.toMatch(/종각역|코너|안정적 월 임대료|소유사|관철동|금융기관|비밀유지확약/);
+    expect(dc06Blob).toContain('90대 이상');
     expect(dc06Blob).toContain('일부 자가사용');
 
     const dc07Blob = [bundle.dealCards['DC-07'].headline, ...bundle.dealCards['DC-07'].points].join(' ');
     expect(bundle.dealCards['DC-07'].region).toBe('영등포구');
     expect(bundle.dealCards['DC-07'].areaBand).toBe('연면적 300평대');
     expect(bundle.dealCards['DC-07'].priceBand).toBe('90~100억');
-    expect(bundle.dealCards['DC-07'].headline).not.toMatch(/다필지|코너 도보권/);
-    expect(dc07Blob).not.toMatch(/32-9|32-10|스타벅스|협의 중|010-8899|급매|92억|증축·신축|신축 활용/);
+    expect(bundle.dealCards['DC-07'].headline).toBe('영등포권 역세권 대로변 근생');
+    expect(bundle.dealCards['DC-07'].headline).not.toMatch(/선유도역|3필지|다필지|코너|자주식주차/);
+    expect(dc07Blob).not.toMatch(/32-9|32-10|3필지|접면|스타벅스|협의 중|010-8899|급매|92억|증축·신축|신축 활용/);
+    expect(dc07Blob).toContain('여의도 업무지구 접근 양호');
+    expect(dc07Blob).toContain('일부 층 실사 확인');
     expect(dc07Blob).toContain('2010년대 준공, 승강기·자주식 주차');
     expect(hasUnverifiedFullOccupancyClaim([...bundle.dealCards['DC-07'].points], false)).toBe(false);
 
     const dc08Blob = [bundle.dealCards['DC-08'].headline, ...bundle.dealCards['DC-08'].points].join(' ');
     expect(bundle.dealCards['DC-08'].areaBand).toBe('연면적 300평대');
-    expect(bundle.dealCards['DC-08'].priceBand).toBe('가격 협의');
-    expect(bundle.dealCards['DC-08'].headline).not.toContain('분당구');
+    expect(bundle.dealCards['DC-08'].priceBand).toBe('가격 별도 문의');
+    expect(bundle.dealCards['DC-08'].headline).not.toMatch(/분당구|정자역/);
     expect(bundle.dealCards['DC-08'].headline).not.toMatch(/\s임대$/);
     expect(dc08Blob).not.toMatch(/배후에 인접|클리닉|162-3|2021년 준공/);
     expect(dc08Blob).toContain('주거지를 배후로 둔');
@@ -511,7 +516,7 @@ describe('22-Showcase × 3-Frontier App Co-Evolution Pipeline (CC-01 ~ CC-05)', 
     expect(g2D2.linkedDeals).toHaveLength(0);
 
     const g2W1 = bundle.newsletters['NL-W1'];
-    expect(g2W1.headline).toBe('서울 빌딩 48%가 70~100억 미만');
+    expect(g2W1.headline).toBe('서울 중소형 거래 48%가 50~100억');
     expect(g2W1.issues).toHaveLength(5);
     expect(g2W1.issues[0]?.title).toContain('거래 101건');
     expect(g2W1.issues[0]?.title).not.toContain('사옥 겸 임대');
@@ -525,7 +530,7 @@ describe('22-Showcase × 3-Frontier App Co-Evolution Pipeline (CC-01 ~ CC-05)', 
     expect(g2W2.briefing).not.toContain('경기 남부');
     expect(g2W2.briefing).toContain('2,300만 원대');
     expect(g2W2.briefing).not.toContain('2,330만');
-    expect(g2W2.dealSectionHeader).toBe('비공개 추천 매물');
+    expect(g2W2.dealSectionHeader).toBe('비공개 추천 매물 · 수원');
 
     const g2M1 = bundle.newsletters['NL-M1'];
     expect(g2M1.hydratedMonthlyCharts[0]?.title).not.toContain('평당가 중앙값');
@@ -545,7 +550,7 @@ describe('22-Showcase × 3-Frontier App Co-Evolution Pipeline (CC-01 ~ CC-05)', 
 
     const g2M2 = bundle.newsletters['NL-M2'];
     expect(g2M2.hydratedMonthlyCharts[0]?.title).not.toContain('평당가 중앙값');
-    expect(g2M2.headline).toBe('영등포·여의도 55%가 50~100억 미만');
+    expect(g2M2.headline).toBe('영등포·여의도 50~100억 거래 22건');
     const bandSeries = g2M2.hydratedMonthlyCharts[1]?.series ?? [];
     expect(bandSeries.map((s) => `${s.label}:${s.displayPrimary}(${s.displaySecondary})`)).toEqual([
       '50억 미만:20%(8건)',
@@ -574,7 +579,8 @@ describe('22-Showcase × 3-Frontier App Co-Evolution Pipeline (CC-01 ~ CC-05)', 
     expect(bundle.ims['IM-02'].totalDepositWon).toBe(385_000_000);
     expect(bundle.ims['IM-02'].capRateAsIs).toBe(4.95);
     expect(bundle.ims['IM-02'].capRateStabilized).toBe(5.5);
-    expect(bundle.ims['IM-02'].thesisPoints[0]?.headline).toContain('임대료만 연 4.65%');
+    expect(bundle.ims['IM-02'].postureLabel).toBe('수익형 (부분 공실)');
+    expect(bundle.ims['IM-02'].thesisPoints[0]?.headline).toContain('호실 월세만 반영 시 연 4.65%');
 
     expect(bundle.ims['IM-03'].capRateAsIs).toBe(0);
     expect(bundle.ims['IM-03'].usePostureSummarySlide).toBe(true);
@@ -589,6 +595,8 @@ describe('22-Showcase × 3-Frontier App Co-Evolution Pipeline (CC-01 ~ CC-05)', 
     expect(bundle.ims['IM-06'].analysis.occupiedLeasableRows).toHaveLength(16);
     expect(bundle.ims['IM-06'].analysis.expiredLeasableRows.map((r) => r.unit)).toEqual(['202호', '1301호']);
     expect(bundle.ims['IM-06'].thesisPoints[0]?.headline).toContain('연면적 4,000평');
+    expect(bundle.ims['IM-06'].thesisPoints[1]?.brief).toContain('매매가 1,800억원 대비 연 2.55%');
+    expect(bundle.ims['IM-06'].thesisPoints[1]?.brief).toContain('순영업소득(NOI)');
     expect(bundle.ims['IM-06'].capRateAsIs).toBe(2.61);
 
     expect(bundle.ims['IM-07'].parsedTsv.hasUnitMistakes).toBe(true);
@@ -600,7 +608,8 @@ describe('22-Showcase × 3-Frontier App Co-Evolution Pipeline (CC-01 ~ CC-05)', 
       bundle.ims['IM-07'].postAcquisitionPlan,
     ].join(' ');
     expect(im07CustomerText).not.toMatch(/오입력|자동 보정|분리 고지했습니다|보수적 수치/);
-    expect(im07CustomerText).toContain('잠정 수익률');
+    expect(im07CustomerText).toContain('임대차 확인 후 확정');
+    expect(im07CustomerText).toContain('잠정 연 1.59%');
     expect(im07CustomerText).toContain('지상 용적률 산정 약 315평');
 
     expect(bundle.ims['IM-08'].rawInput.photos).toHaveLength(0);

@@ -249,7 +249,9 @@ function basicNormalize(raw: string): string {
     .replace(/리모델링\s*밸류애드/g, '임대 재구성')
     .replace(/임대수익\s*상승\s*여력/g, '월세 수입 추가 확보')
     .replace(/메인\s*거리\s*전면\s*코너/g, '메인 상권 코너 입지')
-    .replace(/단독\s*사옥\s*사용\s*또는\s*층별\s*임대\s*가능/g, '층별 임대·용도 확인 후 사옥 활용')
+    .replace(/대로변\s*접면/g, '대로변 입지')
+    .replace(/잔금\s*후\s*6\s*개월\s*(?:내\s*)?매도인\s*(?:책임\s*)?명도\s*협의/g, '잔금 후 6개월 내 매도인 명도 조건')
+    .replace(/(?:단독\s*사옥\s*사용\s*또는\s*층별\s*임대\s*가능|층별\s*임대·용도\s*확인\s*후\s*사옥\s*활용)/g, '사옥 직접 사용·통임대 모두 검토 가능')
     .replace(/확보한\s*업무공간/g, '확보')
     .replace(/레스토랑/g, '음식점')
     .replace(/클리닉/g, '병의원')
@@ -529,13 +531,14 @@ export interface DealCardHeadlineSource {
 }
 
 const FEATURE_RULES: ReadonlyArray<{ re: RegExp; label: string }> = [
-  { re: /전\s*층\s*명도|명도\s*완료/, label: '전층 명도완료' },
+  { re: /전\s*층\s*명도|명도\s*완료/, label: '전층 명도 완료' },
   { re: /잔금(?:일)?\s*전\s*층\s*공실\s*인도/, label: '전층 공실 인도' },
   { re: /잔금(?:일)?\s*(?:전\s*층\s*)?(?:공실\s*)?인도/, label: '잔금일 인도' },
   { re: /즉시\s*(?:자가\s*사옥\s*|단독\s*사옥\s*)?입주/, label: '즉시입주' },
-  { re: /[1-9]층\s*일부\s*공실|일부\s*공실/, label: '일부 공실' },
+  { re: /[1-9]층\s*(?:1실만\s*|일부\s*)?공실|일부\s*공실/, label: '일부 공실' },
   { re: /공실.*(?:리뉴얼|신규\s*임차|신규\s*임대|수익\s*개선)|임대\s*재구성/, label: '일부 공실' },
   { re: /먹자골목|활성화\s*상권|번화가/, label: '먹자골목' },
+  { re: /생활\s*상권|대단지\s*주거/, label: '생활상권' },
   { re: /정방형\s*코너/, label: '정방형 코너' },
   { re: /메인\s*(?:거리|상권)\s*(?:전면\s*)?코너/, label: '메인상권 코너' },
   { re: /경의선\s*숲길|연무장길|가로수길/, label: '전면 코너' },
@@ -543,7 +546,7 @@ const FEATURE_RULES: ReadonlyArray<{ re: RegExp; label: string }> = [
   { re: /([2-9])\s*필지.*코너|코너.*([2-9])\s*필지/, label: '대로변 코너' },
   { re: /카페·병의원|음식점·병의원|의원·약국/, label: '카페·병의원 임차' },
   { re: /더블\s*역세권|(?:\S+·\S+역)/, label: '더블역세권' },
-  { re: /역세권|역\s*도보|역\s*인접|역\s*접근/, label: '도보권' },
+  { re: /역세권|역\s*도보|역\s*인접|역\s*접근|[1-9]호선/, label: '도보권' },
   { re: /대로변|광대로/, label: '대로변' },
   { re: /코너|각지/, label: '코너' },
   { re: /임대차\s*(?:포괄\s*)?승계/, label: '수익형' },
@@ -591,6 +594,12 @@ function extractHeadlineLocationAnchor(region?: string | null, contextText?: str
     .replace(/^경기(?:도)?\s*/, '')
     .replace(/\s*일대$|\s*인근$/g, '')
     .trim();
+
+  // [CC-04 정책 1] 구 단위로 낮춘 블라인드 카드(예: '종로구', '영등포구', '분당구')에서는 특정 역명 노출을 차단하고 권역명으로 고정
+  if (/^[가-힣]{2,5}구$/.test(cleanReg)) {
+    if (/^(?:종로구|중구)$/.test(cleanReg)) return '도심권역';
+    return `${cleanReg.replace(/구$/, '')}권`;
+  }
 
   // 시/군 + 동(경기도 부천 심곡동, 용인 보정동 등) 또는 구를 뺀 핵심 동/권역 추출
   if (corridorMatch && corridorMatch[1] === '테헤란로') return '테헤란로';
@@ -737,13 +746,48 @@ export function deriveDealCardHeadlineCandidates(src: DealCardHeadlineSource): s
     const i = features.indexOf('신축급');
     if (i >= 0) features.splice(i, 1);
   }
+  if (features.includes('자주식주차')) {
+    const i = features.indexOf('주차 확보');
+    if (i >= 0) features.splice(i, 1);
+  }
 
   const anchor = extractHeadlineLocationAnchor(src.region, joined);
+  const cleanSrcRegion = String(src.region ?? '')
+    .replace(/^서울(?:특별시|시)?\s*/, '')
+    .replace(/^경기(?:도)?\s*/, '')
+    .replace(/\s*일대$|\s*인근$/g, '')
+    .trim();
+  const isGuOnlyBlindRegion = /^[가-힣]{2,5}구$/.test(cleanSrcRegion);
   const assetNoun = resolveConciseAssetNoun(posture, src.use, joined);
-  const isDualStationAnchor = anchor.includes('·') && anchor.endsWith('역');
-  const nonStationFeatures = features.filter(
+  const isSubwayStationAnchor = anchor.endsWith('역') && !anchor.endsWith('권역');
+  const isDualStationAnchor = anchor.includes('·') && isSubwayStationAnchor;
+  const guSafeFeatures = isGuOnlyBlindRegion
+    ? (() => {
+        const mapped = features
+          .map((f) => (f === '도보권' ? '역세권' : f.includes('코너') ? '대로변' : f))
+          .filter((f) => !f.includes('코너') && f !== '카페·병의원 임차');
+        const dedup: string[] = [];
+        for (const f of mapped) {
+          if (!dedup.includes(f)) dedup.push(f);
+        }
+        if (dedup.includes('역세권')) {
+          return ['역세권', ...dedup.filter((f) => f !== '역세권')];
+        }
+        return dedup;
+      })()
+    : features;
+  // '일부 공실'이 '대로변'보다 제목 앞머리에 먼저 나와 후킹을 해치는 어순 보정 ("수원시청역 대로변 일부 공실 근생")
+  if (guSafeFeatures.includes('일부 공실') && guSafeFeatures.includes('대로변')) {
+    const idxVac = guSafeFeatures.indexOf('일부 공실');
+    const idxAve = guSafeFeatures.indexOf('대로변');
+    if (idxVac >= 0 && idxAve > idxVac) {
+      guSafeFeatures[idxVac] = '대로변';
+      guSafeFeatures[idxAve] = '일부 공실';
+    }
+  }
+  const nonStationFeatures = guSafeFeatures.filter(
     (f) =>
-      !(anchor.endsWith('역') && f === '역세권') &&
+      !(isSubwayStationAnchor && f === '역세권') &&
       !(isDualStationAnchor && (f === '더블역세권' || f === '도보권')),
   );
   const filteredFeatures = nonStationFeatures.filter(
@@ -751,8 +795,8 @@ export function deriveDealCardHeadlineCandidates(src: DealCardHeadlineSource): s
       !(assetNoun === '신축부지' && f === '신축부지') &&
       !(assetNoun === '사옥' && (f === '사옥 적합' || f === '사옥')),
   );
-  // 역세권 앵커("~역")가 있을 때 '더블역세권'·'도보권'을 역 바로 뒤에 배치하여 어순 꼬임("신설동역 정방형 코너 도보권" 등) 방지
-  const nonRedundantFeatures = anchor.endsWith('역')
+  // 역세권 앵커("~역", 단 "~권역" 제외)가 있을 때 '더블역세권'·'도보권'을 역 바로 뒤에 배치하여 어순 꼬임 방지
+  const nonRedundantFeatures = isSubwayStationAnchor
     ? [
         ...filteredFeatures.filter((f) => f === '더블역세권' || f === '도보권'),
         ...filteredFeatures.filter((f) => f !== '더블역세권' && f !== '도보권'),
