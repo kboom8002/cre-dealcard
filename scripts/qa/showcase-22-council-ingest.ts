@@ -26,6 +26,7 @@ dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 
 import {
   buildFixtureShowcase22RawReplies,
+  buildGen2Showcase22GroundingCatalog,
   buildShowcase22GroundingCatalog,
   compileShowcase22CouncilReport,
   FRONTIER_PROVIDERS,
@@ -44,6 +45,7 @@ interface ShowcaseIngestArgs {
   fixtureOnly: boolean;
   builder: FrontierProvider | 'none';
   syncCohort: string | null;
+  generation: 'auto' | 'gen1' | 'gen2';
   paths: Partial<Record<FrontierProvider, string>>;
 }
 
@@ -60,10 +62,13 @@ function parseArgs(argv: string[]): ShowcaseIngestArgs {
   let fixtureOnly = false;
   let builder: FrontierProvider | 'none' = 'none';
   let syncCohort: string | null = null;
+  let generation: 'auto' | 'gen1' | 'gen2' = 'auto';
   const paths: Partial<Record<FrontierProvider, string>> = {};
 
   for (const a of argv) {
     if (a === '--fixture-only') fixtureOnly = true;
+    else if (a === '--gen2' || a === '--gen=2' || a === '--gen=gen2') generation = 'gen2';
+    else if (a === '--gen1' || a === '--gen=1' || a === '--gen=gen1') generation = 'gen1';
     else if (a.startsWith('--sync-cohort=')) {
       syncCohort = normalizeTriadCohort(a.slice('--sync-cohort='.length));
     } else if (a.startsWith('--builder=')) {
@@ -78,7 +83,7 @@ function parseArgs(argv: string[]): ShowcaseIngestArgs {
     else if (a.startsWith('--gemini=')) paths.gemini = a.slice('--gemini='.length).trim();
   }
 
-  return { fixtureOnly, builder, syncCohort, paths };
+  return { fixtureOnly, builder, syncCohort, generation, paths };
 }
 
 function loadInboxReplies(
@@ -209,19 +214,28 @@ async function main(): Promise<void> {
   fs.mkdirSync(councilDir, { recursive: true });
   fs.mkdirSync(inboxDir, { recursive: true });
 
-  const catalog = buildShowcase22GroundingCatalog();
   let packId = 'showcase-22-pack';
   let buildStamp = 'cre-showcase-v3.1';
+  let resolvedGen: 'gen1' | 'gen2' = args.generation === 'gen2' ? 'gen2' : 'gen1';
   const manifestPath = path.join(packDir, 'pack-manifest.json');
   if (!args.fixtureOnly && fs.existsSync(manifestPath)) {
     try {
       const mf = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as Record<string, unknown>;
       if (typeof mf.packId === 'string' && mf.packId) packId = mf.packId;
       if (typeof mf.buildStamp === 'string' && mf.buildStamp) buildStamp = mf.buildStamp;
+      if (args.generation === 'auto') {
+        if (mf.generation === 'gen2' || String(mf.buildStamp || '').includes('gen2')) {
+          resolvedGen = 'gen2';
+        }
+      }
     } catch {
       // ignore
     }
   }
+  const catalog =
+    resolvedGen === 'gen2'
+      ? buildGen2Showcase22GroundingCatalog()
+      : buildShowcase22GroundingCatalog();
 
   let rawReplies: Partial<Record<FrontierProvider, string>>;
   if (args.fixtureOnly) {

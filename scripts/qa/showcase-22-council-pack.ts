@@ -24,13 +24,16 @@ dotenv.config({ path: path.resolve(process.cwd(), '.env.local') });
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 
 import {
+  buildGen2Showcase22GroundingCatalog,
   buildShowcase22AppPrompt,
   buildShowcase22EvidenceMarkdown,
   buildShowcase22GroundingCatalog,
   CANONICAL_V3_SHOWCASE_DEALCARD_COPY,
   fictionalizeShowcaseTextForEgress,
   FRONTIER_PROVIDERS,
+  runGen2ColdHoldoutPipeline,
   SHOWCASE_FRONTIER_ROLE_MAP,
+  type Gen2ColdShowcaseBundle,
   type Showcase22CaseGrounding,
 } from '../../src/lib/qa/frontier-council';
 import {
@@ -45,21 +48,27 @@ import { renderPreparedDeckToVectorHtml } from '../../src/domain/building/mobile
 import { composeContactSheetPng } from './council-pack/contact-sheet';
 import { runFinalPackEgressAudit } from './council-pack/egress';
 
+type ShowcaseGeneration = 'gen1' | 'gen2';
+
 interface ShowcasePackCliArgs {
   skipCapture: boolean;
   injectTestNeedle: string | null;
+  generation: ShowcaseGeneration;
 }
 
 function parseArgs(argv: string[]): ShowcasePackCliArgs {
   let skipCapture = false;
   let injectTestNeedle: string | null = null;
+  let generation: ShowcaseGeneration = 'gen1';
   for (const a of argv) {
     if (a === '--skip-capture') skipCapture = true;
+    else if (a === '--gen2' || a === '--gen=2' || a === '--gen=gen2') generation = 'gen2';
+    else if (a === '--gen1' || a === '--gen=1' || a === '--gen=gen1') generation = 'gen1';
     else if (a.startsWith('--inject-test-needle=')) {
       injectTestNeedle = a.slice('--inject-test-needle='.length);
     }
   }
-  return { skipCapture, injectTestNeedle };
+  return { skipCapture, injectTestNeedle, generation };
 }
 
 function escHtml(raw: unknown): string {
@@ -81,9 +90,17 @@ function resolveGitShortSha(): string {
   }
 }
 
-function buildNewsletterCardHtml(entry: Showcase22CaseGrounding): string {
-  const nl = NEWSLETTER_SHOWCASE_6.find((n) => n.id === entry.caseId)!;
-  const isXlarge = nl.defaultFontScale === 'xlarge';
+function buildNewsletterCardHtml(
+  entry: Showcase22CaseGrounding,
+  gen2Bundle?: Gen2ColdShowcaseBundle,
+): string {
+  const gen2Nl = gen2Bundle
+    ? gen2Bundle.newsletters[entry.caseId as keyof Gen2ColdShowcaseBundle['newsletters']]
+    : undefined;
+  const nl = gen2Nl ? undefined : NEWSLETTER_SHOWCASE_6.find((n) => n.id === entry.caseId)!;
+  const editionType = gen2Nl ? gen2Nl.rawInput.editionType : nl!.editionType;
+  const defaultFontScale = gen2Nl ? gen2Nl.rawInput.defaultFontScale : nl!.defaultFontScale;
+  const isXlarge = defaultFontScale === 'xlarge';
   const baseFs = isXlarge ? 21 : 15;
   const smallFs = isXlarge ? 18 : 13;
   const titleFs = isXlarge ? 22 : 19.5;
@@ -96,29 +113,51 @@ function buildNewsletterCardHtml(entry: Showcase22CaseGrounding): string {
   const headline = getSlot('headline');
   const briefing = getSlot('briefing');
 
-  const isYbd = nl.monthlyRegion === 'ybd';
-  const txSeries = isYbd
-    ? [
-        { m: '5월', c: 6 },
-        { m: '6월', c: 7 },
-        { m: '7월', c: 6 },
-        { m: '8월', c: 8 },
-        { m: '9월', c: 8 },
-        { m: '10월', c: 9 },
-      ]
-    : [
-        { m: '5월', c: 11 },
-        { m: '6월', c: 13 },
-        { m: '7월', c: 12 },
-        { m: '8월', c: 14 },
-        { m: '9월', c: 14 },
-        { m: '10월', c: 16 },
-      ];
-  const maxTx = Math.max(...txSeries.map((d) => d.c));
-  const chart1Badge = isYbd
-    ? '전월 대비 +12.5% · 6개월 누적 44건'
-    : '전월 대비 +14.3% · 6개월 누적 80건';
-  const chart1RegionLabel = isYbd ? '영등포·여의도' : '강남·서초';
+  const monthlyRegion = gen2Nl ? gen2Nl.rawInput.monthlyRegion : nl!.monthlyRegion;
+  const monthlyPair = gen2Nl ? gen2Nl.rawInput.monthlyPair : nl!.monthlyPair;
+  const isYbd = monthlyRegion === 'ybd';
+
+  const gen2C1 = gen2Nl?.hydratedMonthlyCharts?.[0];
+  const gen2C2 = gen2Nl?.hydratedMonthlyCharts?.[1];
+
+  const txSeries = gen2C1
+    ? gen2C1.series.map((pt) => ({ m: pt.label, c: pt.primaryValue }))
+    : isYbd
+      ? [
+          { m: '5월', c: 6 },
+          { m: '6월', c: 7 },
+          { m: '7월', c: 6 },
+          { m: '8월', c: 8 },
+          { m: '9월', c: 8 },
+          { m: '10월', c: 9 },
+        ]
+      : [
+          { m: '5월', c: 11 },
+          { m: '6월', c: 13 },
+          { m: '7월', c: 12 },
+          { m: '8월', c: 14 },
+          { m: '9월', c: 14 },
+          { m: '10월', c: 16 },
+        ];
+  const maxTx = Math.max(1, ...txSeries.map((d) => d.c));
+  const totalTx = txSeries.reduce((s, d) => s + d.c, 0);
+  const prevTx = txSeries.length >= 2 ? txSeries[txSeries.length - 2].c : txSeries[0]?.c ?? 1;
+  const lastTx = txSeries[txSeries.length - 1]?.c ?? 0;
+  const momPctNum = ((lastTx - prevTx) / Math.max(1, prevTx)) * 100;
+  const momPctText = `${momPctNum >= 0 ? '+' : ''}${momPctNum.toFixed(1)}%`;
+
+  const chart1Badge = gen2C1
+    ? `전월 대비 ${momPctText} · 6개월 누적 ${totalTx}건`
+    : isYbd
+      ? '전월 대비 +12.5% · 6개월 누적 44건'
+      : '전월 대비 +14.3% · 6개월 누적 80건';
+  const chart1RegionLabel = gen2Nl
+    ? monthlyRegion === 'ybd'
+      ? '영등포·여의도'
+      : '종로·중구'
+    : isYbd
+      ? '영등포·여의도'
+      : '강남·서초';
   const svgH = isXlarge ? 110 : 88;
   const svgBaseY = isXlarge ? 78 : 66;
   const svgLabelY = isXlarge ? 101 : 81;
@@ -126,7 +165,7 @@ function buildNewsletterCardHtml(entry: Showcase22CaseGrounding): string {
 
   const chart1BarsSvg = txSeries
     .map((pt, idx) => {
-      const slotW = 324 / 6;
+      const slotW = 324 / Math.max(1, txSeries.length);
       const x = 8 + idx * slotW + 8;
       const barW = 34;
       const barH = Math.max(16, Math.round((pt.c / maxTx) * 44));
@@ -141,47 +180,78 @@ function buildNewsletterCardHtml(entry: Showcase22CaseGrounding): string {
     })
     .join('');
 
+  const bandBarsData =
+    gen2C2 && gen2C2.chartType === 'molit_price_band_mix'
+      ? (() => {
+          const maxBandPct = Math.max(0, ...gen2C2.series.map((s) => s.primaryValue));
+          return gen2C2.series.map((s) => ({
+            lbl: s.label,
+            pct: s.primaryValue,
+            rawCnt: s.secondaryValue ?? 0,
+            cnt: s.displaySecondary ?? `${s.secondaryValue ?? 0}건`,
+            hi: s.primaryValue === maxBandPct,
+          }));
+        })()
+      : [
+          { lbl: '50억 미만', pct: 18, rawCnt: 8, cnt: '8건', hi: false },
+          { lbl: '50~80억 미만', pct: 20, rawCnt: 9, cnt: '9건', hi: false },
+          { lbl: '80~150억 미만', pct: 52, rawCnt: 23, cnt: '23건', hi: true },
+          { lbl: '150억 이상', pct: 9, rawCnt: 4, cnt: '4건', hi: false },
+        ];
+  const bandDenominator = gen2C2 ? Math.max(1, totalTx) : 44;
+  const topBandObj = bandBarsData.find((b) => b.hi) ?? bandBarsData[0];
+
+  const latestLoanPct =
+    gen2C2 && gen2C2.chartType === 'bok_loan_rate_cap_spread'
+      ? (gen2C2.series[gen2C2.series.length - 1]?.primaryValue ?? 4.55)
+      : 4.55;
+  const refYieldPct =
+    gen2C2 && gen2C2.chartType === 'bok_loan_rate_cap_spread'
+      ? (gen2C2.referenceLine?.value ?? 4.1)
+      : 3.65;
+  const loanBarWidthPct = Math.min(100, Math.round((latestLoanPct / 6) * 100));
+  const yieldBarWidthPct = Math.min(100, Math.round((refYieldPct / 6) * 100));
+
   const chart2BodyHtml =
-    nl.monthlyPair === 'molit_band'
+    monthlyPair === 'molit_band'
       ? `<div style="display:flex;flex-direction:column;gap:7px;margin-top:5px;">
-          ${[
-            { lbl: '50억 미만', pct: 18, rawCnt: 8, cnt: '8건', hi: false },
-            { lbl: '50~80억 미만', pct: 20, rawCnt: 9, cnt: '9건', hi: false },
-            { lbl: '80~150억 미만', pct: 52, rawCnt: 23, cnt: '23건', hi: true },
-            { lbl: '150억 이상', pct: 9, rawCnt: 4, cnt: '4건', hi: false },
-          ]
+          ${bandBarsData
             .map(
               (b) => `<div style="display:grid;grid-template-columns:${isXlarge ? '124px' : '92px'} 1fr ${isXlarge ? '96px' : '70px'};align-items:center;gap:8px;font-size:${isXlarge ? 16 : 12}px;">
                 <span style="font-weight:700;color:#334155;white-space:nowrap;">${b.lbl}</span>
                 <div style="height:${isXlarge ? 15 : 12}px;background:#E2E8F0;border-radius:999px;overflow:hidden;">
-                  <div style="width:${((b.rawCnt / 44) * 100).toFixed(2)}%;height:100%;background:${b.hi ? '#4F46E5' : '#94A3B8'};border-radius:999px;"></div>
+                  <div style="width:${((b.rawCnt / bandDenominator) * 100).toFixed(2)}%;height:100%;background:${b.hi ? '#4F46E5' : '#94A3B8'};border-radius:999px;"></div>
                 </div>
                 <span style="text-align:right;font-weight:800;color:${b.hi ? '#312E81' : '#334155'};font-variant-numeric:tabular-nums;">${b.pct}%(${b.cnt})</span>
               </div>`,
             )
             .join('')}
-          <div style="font-size:${captionFs}px;color:#475569;font-weight:600;line-height:1.45;margin-top:3px;">집계: 2026.05~10 영등포·여의도 총 44건(반올림) · 출처: 국토교통부 실거래가</div>
+          <div style="font-size:${captionFs}px;color:#475569;font-weight:600;line-height:1.45;margin-top:3px;">집계: 2026.05~10 ${chart1RegionLabel} 총 ${bandDenominator}건${gen2C2 ? '' : '(반올림)'} · 출처: 국토교통부 실거래가</div>
         </div>`
       : `<div style="display:flex;flex-direction:column;gap:8px;margin-top:4px;">
           <div style="display:grid;grid-template-columns:120px 1fr 60px;align-items:center;gap:8px;font-size:${smallFs - 1}px;">
             <span style="font-weight:700;color:#334155;">기업 신규 대출금리</span>
             <div style="height:13px;background:#E2E8F0;border-radius:999px;overflow:hidden;">
-              <div style="width:76%;height:100%;background:#0284C7;border-radius:999px;"></div>
+              <div style="width:${loanBarWidthPct}%;height:100%;background:#0284C7;border-radius:999px;"></div>
             </div>
-            <span style="text-align:right;font-weight:900;color:#0C4A6E;">연 4.55%</span>
+            <span style="text-align:right;font-weight:900;color:#0C4A6E;">연 ${latestLoanPct.toFixed(2)}%</span>
           </div>
           <div style="display:grid;grid-template-columns:120px 1fr 60px;align-items:center;gap:8px;font-size:${smallFs - 1}px;">
-            <span style="font-weight:700;color:#334155;">권역 기대 임대수익률</span>
+            <span style="font-weight:700;color:#334155;">${gen2C2 ? '권역 기준 기대수익률' : '권역 기대 임대수익률'}</span>
             <div style="height:13px;background:#E2E8F0;border-radius:999px;overflow:hidden;">
-              <div style="width:61%;height:100%;background:#0F766E;border-radius:999px;"></div>
+              <div style="width:${yieldBarWidthPct}%;height:100%;background:#0F766E;border-radius:999px;"></div>
             </div>
-            <span style="text-align:right;font-weight:900;color:#115E59;">연 3.65%</span>
+            <span style="text-align:right;font-weight:900;color:#115E59;">연 ${refYieldPct.toFixed(2)}%</span>
           </div>
-          <div style="font-size:${captionFs}px;color:#475569;font-weight:600;line-height:1.45;">출처: 한국은행 ECOS 예금은행 기업대출금리(신규취급액, 2026.10) · 강남·서초 매물 표본 28건 평균</div>
+          <div style="font-size:${captionFs}px;color:#475569;font-weight:600;line-height:1.45;">${
+            gen2C2
+              ? `출처: 한국은행 ECOS 예금은행 기업대출금리(신규취급액, 2026.10) · ${chart1RegionLabel} 기준 수익률 참고치`
+              : '출처: 한국은행 ECOS 예금은행 기업대출금리(신규취급액, 2026.10) · 강남·서초 매물 표본 28건 평균'
+          }</div>
         </div>`;
 
   const monthlyChartsHtml =
-    nl.editionType === 'monthly'
+    editionType === 'monthly'
       ? `<div style="display:flex;flex-direction:column;gap:10px;margin-bottom:12px;">
           <div style="background:#FFFFFF;border:1px solid #CBD5E1;border-radius:14px;padding:12px 14px;">
             <div style="display:flex;flex-direction:column;gap:5px;margin-bottom:6px;">
@@ -196,8 +266,8 @@ function buildNewsletterCardHtml(entry: Showcase22CaseGrounding): string {
           </div>
           <div style="background:#FFFFFF;border:1px solid #CBD5E1;border-radius:14px;padding:12px 14px;">
             <div style="font-size:${smallFs}px;font-weight:800;color:#0F172A;margin-bottom:4px;">${
-              nl.monthlyPair === 'molit_band'
-                ? '통계 02 · 금액대별 빌딩 거래 비중 (80~150억 미만 52%)'
+              monthlyPair === 'molit_band'
+                ? `통계 02 · 금액대별 빌딩 거래 비중 (${topBandObj ? `${topBandObj.lbl} ${topBandObj.pct}%` : '80~150억 미만 52%'})`
                 : '통계 02 · 한국은행 대출금리 vs 기대 임대수익률 비교'
             }</div>
             ${chart2BodyHtml}
@@ -210,47 +280,68 @@ function buildNewsletterCardHtml(entry: Showcase22CaseGrounding): string {
     .map((l) => l.replace(/^[•·\-*]\s*/, '').trim())
     .filter(Boolean);
 
-  const dealSectionLabel =
-    nl.id === 'NL-M2'
+  const dealSectionLabel = gen2Nl
+    ? fictionalizeShowcaseTextForEgress(gen2Nl.dealSectionHeader)
+    : nl!.id === 'NL-M2'
       ? '추천 매물 · 영등포·마포'
-      : nl.id === 'NL-W1'
+      : nl!.id === 'NL-W1'
         ? '추천 블라인드 매물 · 서울·수도권'
         : '추천 블라인드 매물';
 
+  const renderedDeals: Array<{
+    region: string;
+    use: string;
+    band: string;
+    headline: string;
+    point1: string;
+  }> = gen2Nl
+    ? gen2Nl.linkedDeals.map((d) => ({
+        region: fictionalizeShowcaseTextForEgress(d.region),
+        use: isXlarge ? d.use.replace('근린생활시설', '근생') : d.use,
+        band: d.priceBand,
+        headline: fictionalizeShowcaseTextForEgress(d.headline),
+        point1: fictionalizeShowcaseTextForEgress(d.points[0]),
+      }))
+    : nl!.dealRefs
+        .map((refId) => {
+          const spec = CANONICAL_V3_SHOWCASE_DEALCARD_COPY[refId];
+          const dc = DEALCARD_SHOWCASE_8.find((d) => d.id === refId);
+          if (!spec || !dc) return null;
+          const band =
+            dc.askingPriceManwon > 0 ? formatPriceRange(dc.askingPriceManwon * 10_000) : '가격 협의';
+          return {
+            region: fictionalizeShowcaseTextForEgress(spec.region),
+            use: isXlarge ? spec.use.replace('근린생활시설', '근생') : spec.use,
+            band,
+            headline: fictionalizeShowcaseTextForEgress(spec.headline),
+            point1: fictionalizeShowcaseTextForEgress(spec.points[0]),
+          };
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null);
+
   const dealCardsHtml =
-    nl.dealRefs.length > 0
+    renderedDeals.length > 0
       ? `<div style="background:#F8FAFC;border:1px solid #CBD5E1;border-radius:14px;padding:11px 12px;margin-bottom:10px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;">
             <span style="font-size:${smallFs}px;font-weight:900;color:#0F172A;white-space:nowrap;">${dealSectionLabel}</span>
             ${
-              nl.dealRefs.length >= 2
-                ? `<span style="flex-shrink:0;font-size:${badgeFs}px;font-weight:800;color:#1E3A8A;background:#DBEAFE;padding:2px 9px;border-radius:999px;">추천 ${nl.dealRefs.length}선</span>`
+              renderedDeals.length >= 2
+                ? `<span style="flex-shrink:0;font-size:${badgeFs}px;font-weight:800;color:#1E3A8A;background:#DBEAFE;padding:2px 9px;border-radius:999px;">추천 ${renderedDeals.length}선</span>`
                 : ''
             }
           </div>
           <div style="display:flex;flex-direction:column;gap:8px;">
-            ${nl.dealRefs
-              .map((refId, idx) => {
-                const spec = CANONICAL_V3_SHOWCASE_DEALCARD_COPY[refId];
-                const dc = DEALCARD_SHOWCASE_8.find((d) => d.id === refId);
-                if (!spec || !dc) return '';
-                const band =
-                  dc.askingPriceManwon > 0
-                    ? formatPriceRange(dc.askingPriceManwon * 10_000)
-                    : '가격 협의';
-                const safeRegion = fictionalizeShowcaseTextForEgress(spec.region);
-                const safeUse = isXlarge ? spec.use.replace('근린생활시설', '근생') : spec.use;
-                const safeHead = fictionalizeShowcaseTextForEgress(spec.headline);
-                const safePt = fictionalizeShowcaseTextForEgress(spec.points[0]);
+            ${renderedDeals
+              .map((d, idx) => {
                 const cardIndexPrefix =
-                  nl.dealRefs.length >= 2 ? `${idx + 1}/${nl.dealRefs.length} · ` : '';
+                  renderedDeals.length >= 2 ? `${idx + 1}/${renderedDeals.length} · ` : '';
                 return `<div style="background:#FFFFFF;border:1px solid #CBD5E1;border-radius:10px;padding:10px 12px;">
                   <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;font-size:${isXlarge ? 15.5 : 12}px;">
-                    <span style="font-weight:800;color:#334155;white-space:nowrap;">${escHtml(cardIndexPrefix)}${escHtml(safeRegion)} · ${escHtml(safeUse)}</span>
-                    <span style="font-weight:900;color:#1D4ED8;flex-shrink:0;">${escHtml(band)}</span>
+                    <span style="font-weight:800;color:#334155;white-space:nowrap;">${escHtml(cardIndexPrefix)}${escHtml(d.region)} · ${escHtml(d.use)}</span>
+                    <span style="font-weight:900;color:#1D4ED8;flex-shrink:0;">${escHtml(d.band)}</span>
                   </div>
-                  <div style="font-size:${isXlarge ? 17.5 : 14.5}px;letter-spacing:-0.02em;font-weight:800;color:#0F172A;margin-bottom:4px;line-height:1.34;">${escHtml(safeHead)}</div>
-                  <div style="font-size:${isXlarge ? 16.5 : 12.5}px;color:#475569;margin-bottom:8px;line-height:1.42;">${escHtml(safePt)}</div>
+                  <div style="font-size:${isXlarge ? 17.5 : 14.5}px;letter-spacing:-0.02em;font-weight:800;color:#0F172A;margin-bottom:4px;line-height:1.34;">${escHtml(d.headline)}</div>
+                  <div style="font-size:${isXlarge ? 16.5 : 12.5}px;color:#475569;margin-bottom:8px;line-height:1.42;">${escHtml(d.point1)}</div>
                   <div style="display:flex;justify-content:flex-end;">
                     <span style="display:inline-flex;align-items:center;justify-content:center;min-height:${isXlarge ? 44 : 30}px;background:#0F172A;color:#FFFFFF;font-size:${isXlarge ? 16 : 12}px;font-weight:800;padding:${isXlarge ? '8px 14px' : '5px 11px'};border-radius:8px;">상세 자료 보기 →</span>
                   </div>
@@ -261,13 +352,15 @@ function buildNewsletterCardHtml(entry: Showcase22CaseGrounding): string {
         </div>`
       : '';
 
+  const issueItems = gen2Nl ? gen2Nl.issues : nl!.unitIssues;
+
   return `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"/>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Malgun Gothic', 'Pretendard', sans-serif; word-break: keep-all; }
     body { width: 390px; min-height: 1520px; background: #FAF9F5; color: #0F172A; padding: 14px; font-size: ${baseFs}px; line-height: 1.55; }
   </style></head><body>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-      <span style="background:#0F172A;color:#FDE047;font-size:${badgeFs}px;font-weight:900;padding:4px 10px;border-radius:999px;">${escHtml(entry.caseId)} · ${escHtml(nl.editionType.toUpperCase())}</span>
+      <span style="background:#0F172A;color:#FDE047;font-size:${badgeFs}px;font-weight:900;padding:4px 10px;border-radius:999px;">${escHtml(entry.caseId)} · ${escHtml(editionType.toUpperCase())}</span>
       <span style="font-size:${badgeFs}px;font-weight:800;color:${isXlarge ? '#FFFFFF' : '#475569'};background:${isXlarge ? '#1D4ED8' : '#E2E8F0'};padding:3px 9px;border-radius:999px;">${isXlarge ? '글자 크기: 큰글씨' : '글자 크기: 기본'}</span>
     </div>
     <h1 style="font-size:${titleFs}px;font-weight:900;line-height:1.28;letter-spacing:-0.02em;text-wrap:balance;color:#0F172A;margin-bottom:12px;">${escHtml(headline)}</h1>
@@ -285,13 +378,13 @@ function buildNewsletterCardHtml(entry: Showcase22CaseGrounding): string {
           .join('')}
       </ul>
       ${
-        nl.unitIssues.length >= 5 && nl.dealRefs.length > 0
-          ? `<div style="margin-top:8px;padding-top:7px;border-top:1px dashed #CBD5E1;display:flex;justify-content:flex-end;"><span style="font-size:11.5px;font-weight:800;color:#1E3A8A;background:#EFF6FF;padding:2px 9px;border-radius:999px;">하단 추천 매물 ${nl.dealRefs.length}선 바로가기 ↓</span></div>`
+        issueItems.length >= 5 && renderedDeals.length > 0
+          ? `<div style="margin-top:8px;padding-top:7px;border-top:1px dashed #CBD5E1;display:flex;justify-content:flex-end;"><span style="font-size:11.5px;font-weight:800;color:#1E3A8A;background:#EFF6FF;padding:2px 9px;border-radius:999px;">하단 추천 매물 ${renderedDeals.length}선 바로가기 ↓</span></div>`
           : ''
       }
     </div>
     <div style="display:flex;flex-direction:column;gap:9px;margin-bottom:12px;">
-      ${nl.unitIssues
+      ${issueItems
         .map((iss) => {
           const safeTitle = fictionalizeShowcaseTextForEgress(iss.title);
           const safeBrief = fictionalizeShowcaseTextForEgress(iss.brief);
@@ -428,21 +521,55 @@ function computeImRealFinancials(im: (typeof IM_SHOWCASE_8)[number]) {
   };
 }
 
-async function buildImSplitHtml(entry: Showcase22CaseGrounding): Promise<string> {
-  const im = IM_SHOWCASE_8.find((x) => x.id === entry.caseId)!;
-  const safeTitle = fictionalizeShowcaseTextForEgress(im.deliverableTitle || im.title);
-  const safeAddr = fictionalizeShowcaseTextForEgress(im.address || '');
-  const landPy = im.landAreaSqm ? Math.round(im.landAreaSqm / 3.3058) : 120;
-  const gfaPy = im.gfaSqm ? Math.round(im.gfaSqm / 3.3058) : 360;
-  const fin = computeImRealFinancials(im);
+async function buildImSplitHtml(
+  entry: Showcase22CaseGrounding,
+  gen2Bundle?: Gen2ColdShowcaseBundle,
+): Promise<string> {
+  const gen2Im = gen2Bundle
+    ? gen2Bundle.ims[entry.caseId as keyof Gen2ColdShowcaseBundle['ims']]
+    : undefined;
+  const im = gen2Im ? undefined : IM_SHOWCASE_8.find((x) => x.id === entry.caseId)!;
+
+  const posture = gen2Im ? gen2Im.rawInput.posture : im!.posture;
+  const postureLabel = gen2Im ? gen2Im.postureLabel : im!.postureLabel;
+  const askingPriceManwon = gen2Im ? gen2Im.rawInput.imAskingPriceManwon : im!.askingPriceManwon;
+  const rawAddress = gen2Im ? gen2Im.rawInput.address : im!.address || '';
+  const zoning = gen2Im ? gen2Im.rawInput.zoning : im!.zoning || '일반상업지역';
+  const parkingLabel = gen2Im ? gen2Im.rawInput.parkingLabel : '자주식 14대';
+  const photos = gen2Im ? gen2Im.rawInput.photos : im!.photos;
+
+  const safeTitle = fictionalizeShowcaseTextForEgress(
+    gen2Im ? gen2Im.rawInput.imDeliverableTitle : im!.deliverableTitle || im!.title,
+  );
+  const safeAddr = fictionalizeShowcaseTextForEgress(rawAddress);
+  const landPy = gen2Im
+    ? gen2Im.landPy
+    : im!.landAreaSqm
+      ? Math.round(im!.landAreaSqm / 3.3058)
+      : 120;
+  const gfaPy = gen2Im
+    ? gen2Im.gfaPy
+    : im!.gfaSqm
+      ? Math.round(im!.gfaSqm / 3.3058)
+      : 360;
+  const fin = gen2Im
+    ? {
+        askWon: gen2Im.askWon,
+        totalDepositWon: gen2Im.totalDepositWon,
+        annualRentWon: gen2Im.annualRentWon,
+        capRateAsIs: gen2Im.capRateAsIs,
+        expDepositWon: gen2Im.expDepositWon,
+        expAnnualRentWon: gen2Im.expAnnualRentWon,
+        capRateStabilized: gen2Im.capRateStabilized,
+      }
+    : computeImRealFinancials(im!);
 
   // Rule 26~30 Posture Isolation: never display income yield slide for 100% vacant (IM-03), owner-occupier (IM-04), or development (IM-05)
-  const usePostureSummarySlide =
-    im.posture === 'owner_occupier' ||
-    im.posture === 'development' ||
-    fin.annualRentWon <= 0;
+  const usePostureSummarySlide = gen2Im
+    ? gen2Im.usePostureSummarySlide
+    : posture === 'owner_occupier' || posture === 'development' || fin.annualRentWon <= 0;
 
-  const rawRone = getRegionalLandPriceRateSeries({ address: im.address });
+  const rawRone = getRegionalLandPriceRateSeries({ address: rawAddress });
   const safeRone = rawRone
     ? {
         ...rawRone,
@@ -450,49 +577,109 @@ async function buildImSplitHtml(entry: Showcase22CaseGrounding): Promise<string>
       }
     : undefined;
 
-  const landPerPyMan = landPy > 0 && fin.askWon > 0 ? Math.round(fin.askWon / 10_000 / landPy) : 0;
-  const gfaPerPyMan = gfaPy > 0 && fin.askWon > 0 ? Math.round(fin.askWon / 10_000 / gfaPy) : 0;
+  const landPerPyMan = gen2Im
+    ? gen2Im.landPerPyMan
+    : landPy > 0 && fin.askWon > 0
+      ? Math.round(fin.askWon / 10_000 / landPy)
+      : 0;
+  const gfaPerPyMan = gen2Im
+    ? gen2Im.gfaPerPyMan
+    : gfaPy > 0 && fin.askWon > 0
+      ? Math.round(fin.askWon / 10_000 / gfaPy)
+      : 0;
+
+  const devShortLeaseSub = gen2Im
+    ? `단기임대 합계 보 ${Math.round(gen2Im.analysis.leasableDepositManwon).toLocaleString('ko-KR')}만·월 ${Math.round(gen2Im.analysis.leasableMonthlyRentManwon).toLocaleString('ko-KR')}만 조건 협의 완료`
+    : '단기임대 합계 보 5,000만·월 440만 조건 협의 완료';
 
   const postureSummaryMetrics =
-    im.posture === 'owner_occupier'
+    posture === 'owner_occupier'
       ? [
-          { label: '매매 희망가', value: `${(im.askingPriceManwon / 10000).toLocaleString('ko-KR')}억원`, sub: '전층 사옥 인도 조건' },
+          { label: '매매 희망가', value: `${(askingPriceManwon / 10000).toLocaleString('ko-KR')}억원`, sub: '전층 사옥 인도 조건' },
           { label: '연면적 / 평당가', value: `${gfaPy.toLocaleString('ko-KR')}평`, sub: `연면적당 ${gfaPerPyMan.toLocaleString('ko-KR')}만/평` },
-          { label: '대지면적 / 용도지역', value: `${landPy.toLocaleString('ko-KR')}평`, sub: im.zoning || '제3종일반주거지역' },
-          { label: '주차 / 인도 조건', value: '자주식 14대', sub: '잔금일 전층 명도 (임대수익률 해당 없음)' },
+          { label: '대지면적 / 용도지역', value: `${landPy.toLocaleString('ko-KR')}평`, sub: zoning || '제3종일반주거지역' },
+          { label: '주차 / 인도 조건', value: parkingLabel, sub: '잔금일 전층 명도 (임대수익률 해당 없음)' },
         ]
-      : im.posture === 'development'
+      : posture === 'development'
         ? [
-            { label: '매매 희망가', value: `${(im.askingPriceManwon / 10000).toLocaleString('ko-KR')}억원`, sub: '신축 개발부지 기준' },
+            { label: '매매 희망가', value: `${(askingPriceManwon / 10000).toLocaleString('ko-KR')}억원`, sub: '신축 개발부지 기준' },
             { label: '대지면적 / 토지단가', value: `${landPy.toLocaleString('ko-KR')}평`, sub: `대지 평당 ${landPerPyMan.toLocaleString('ko-KR')}만 원/평` },
-            { label: '용도지역', value: im.zoning || '일반상업지역', sub: '서울시 조례 건폐율 60% · 용적률 800%' },
-            { label: '명도 · 현 임대차', value: '잔금 후 6개월 내', sub: '단기임대 합계 보 5,000만·월 440만 조건 협의 완료' },
+            { label: '용도지역', value: zoning || '일반상업지역', sub: '서울시 조례 건폐율 60% · 용적률 800%' },
+            { label: '명도 · 현 임대차', value: '잔금 후 6개월 내', sub: devShortLeaseSub },
           ]
         : [
-            { label: '매매 희망가', value: `${(im.askingPriceManwon / 10000).toLocaleString('ko-KR')}억원`, sub: '전층 명도 완료 상태' },
+            { label: '매매 희망가', value: `${(askingPriceManwon / 10000).toLocaleString('ko-KR')}억원`, sub: '전층 명도 완료 상태' },
             { label: '현행 보증금 / 월세', value: '0원 / 0원', sub: '현행 임대수익률 0.00% (전층 공실)' },
             { label: '연면적 / 평당가', value: `${gfaPy.toLocaleString('ko-KR')}평`, sub: `연면적당 ${gfaPerPyMan.toLocaleString('ko-KR')}만/평` },
             { label: '인수 후 활용', value: '리모델링 · 통사옥', sub: '명도 부담 없이 신규 임차·사옥 구성 가능' },
           ];
 
-  const postureKeyPoints =
-    im.posture === 'owner_occupier'
+  const postureKeyPoints = gen2Im
+    ? posture === 'owner_occupier'
+      ? [
+          '전층 단독 사옥 활용: 잔금일 전층 공실 인도 약정 조건으로 본사 이전 및 인테리어 일정을 계획할 수 있습니다.',
+          `건물 제원 및 주차: 대지 ${landPy}평 · 연면적 ${gfaPy}평(평당 ${gfaPerPyMan.toLocaleString('ko-KR')}만 원), ${parkingLabel}를 확보했습니다.`,
+          `입지 및 교통 접근성: ${fictionalizeShowcaseTextForEgress(gen2Im.rawInput.locationNote)}에 인접해 임직원 출퇴근 및 내방객 동선이 편리합니다.`,
+        ]
+      : posture === 'development'
+        ? [
+            `상업지역 정방형 코너 대지: ${zoning} 대지 ${landPy}평(대지 평당 ${landPerPyMan.toLocaleString('ko-KR')}만 원), 전면 가시성이 우수합니다.`,
+            '용도지역 조례 한도: 서울시 도시계획 조례 기준 일반상업지역 건폐율 60% · 용적률 800% 상한 권역이며, 실제 신축 가능 면적은 필지별 인허가 검토로 확정합니다.',
+            `배후 상권 및 활용성: ${fictionalizeShowcaseTextForEgress(gen2Im.rawInput.locationNote)} 필지로 신축 후 상가·업무 복합 임대에 적합합니다.`,
+          ]
+        : [
+            '전층 명도 완료(점유율 0%): 현행 보증금 0원 · 월 임대료 0원(현행 임대수익률 0.00%) 상태로 인도됩니다.',
+            `건물 제원 및 매입 단가: 대지 ${landPy}평 · 연면적 ${gfaPy}평 (${zoning}, 연면적 평당 ${gfaPerPyMan.toLocaleString('ko-KR')}만원)`,
+            '리모델링 및 업종 재구성: 기존 임차인 명도 협의 부담 없이 매수 후 즉시 내외관 수선 및 신규 임차 구성이 가능합니다.',
+          ]
+    : posture === 'owner_occupier'
       ? [
           '전층 단독 사옥 활용: 잔금일 전층 공실 인도 약정 조건으로 본사 이전 및 인테리어 일정을 계획할 수 있습니다.',
           `건물 제원 및 주차: 대지 ${landPy}평 · 연면적 ${gfaPy}평(평당 ${gfaPerPyMan.toLocaleString('ko-KR')}만 원), 자주식 주차 14대를 확보했습니다.`,
           '입지 및 교통 접근성: 더블역세권 업무 권역에 인접해 임직원 출퇴근 및 내방객 방문 동선이 편리합니다.',
         ]
-      : im.posture === 'development'
+      : posture === 'development'
         ? [
-            `상업지역 정방형 코너 대지: ${im.zoning || '일반상업지역'} 대지 ${landPy}평(대지 평당 ${landPerPyMan.toLocaleString('ko-KR')}만 원), 전면 가시성이 우수합니다.`,
+            `상업지역 정방형 코너 대지: ${zoning} 대지 ${landPy}평(대지 평당 ${landPerPyMan.toLocaleString('ko-KR')}만 원), 전면 가시성이 우수합니다.`,
             '용도지역 조례 한도: 서울시 도시계획 조례 기준 일반상업지역 건폐율 60% · 용적률 800% 상한 권역이며, 실제 신축 가능 면적은 필지별 인허가 검토로 확정합니다.',
             '배후 상권 및 활용성: 역세권·대학가 유동인구가 풍부한 코너 필지로 신축 후 상가·업무 복합 임대에 적합합니다.',
           ]
         : [
             '전층 명도 완료(점유율 0%): 현행 보증금 0원 · 월 임대료 0원(현행 임대수익률 0.00%) 상태로 인도됩니다.',
-            `건물 제원 및 매입 단가: 대지 ${landPy}평 · 연면적 ${gfaPy}평 (${im.zoning || '일반상업지역'}, 연면적 평당 ${gfaPerPyMan.toLocaleString('ko-KR')}만원)`,
+            `건물 제원 및 매입 단가: 대지 ${landPy}평 · 연면적 ${gfaPy}평 (${zoning}, 연면적 평당 ${gfaPerPyMan.toLocaleString('ko-KR')}만원)`,
             '리모델링 및 업종 재구성: 기존 임차인 명도 협의 부담 없이 매수 후 즉시 내외관 수선 및 신규 임차 구성이 가능합니다.',
           ];
+
+  const stabilizedAssumptionText = gen2Im
+    ? fictionalizeShowcaseTextForEgress(gen2Im.postAcquisitionPlan)
+    : im!.id === 'IM-07'
+      ? '확인된 4개 층 기준(보증금 1.5억·월세 총 1,190만원, 실투자금 93.5억원)이며 미기재 3·4층은 점유 미확인으로 산정 제외'
+      : fictionalizeShowcaseTextForEgress(im!.brokerExtras?.post_acquisition_plan || im!.handoverNote);
+
+  const extraNonSeoulCards = gen2Im
+    ? gen2Im.occupancySummaryValue
+      ? {
+          occupancySummaryLabel: gen2Im.occupancySummaryLabel,
+          occupancySummaryValue: fictionalizeShowcaseTextForEgress(gen2Im.occupancySummaryValue),
+          facilitySummaryLabel: gen2Im.facilitySummaryLabel,
+          facilitySummaryValue: fictionalizeShowcaseTextForEgress(gen2Im.facilitySummaryValue || ''),
+        }
+      : {}
+    : im!.id === 'IM-02'
+      ? {
+          occupancySummaryLabel: '임대 호실 · 공실 현황',
+          occupancySummaryValue: '임대 대상 16실 중 15실 · 201호 공실',
+          facilitySummaryLabel: '주차 · 부대수익 구성',
+          facilitySummaryValue: '주차 28대 · 주차수입 월 198만 원',
+        }
+      : im!.id === 'IM-08'
+        ? {
+            occupancySummaryLabel: '층별 임대 · 업종 구성',
+            occupancySummaryValue: '1~3층 전층 임대 (카페·병의원)',
+            facilitySummaryLabel: '용도지역 · 편의 시설',
+            facilitySummaryValue: '일반상업 · 주차 6대·승강기 1대',
+          }
+        : {};
 
   const syntheticDeck: any = {
     editorialEdition: 'institutional_standard',
@@ -520,15 +707,15 @@ async function buildImSplitHtml(entry: Showcase22CaseGrounding): Promise<string>
             dataKey: 'summary',
             archetype: 'A02',
             kicker:
-              im.posture === 'owner_occupier'
+              posture === 'owner_occupier'
                 ? 'OWNER-OCCUPIER OVERVIEW'
-                : im.posture === 'development'
+                : posture === 'development'
                   ? 'DEVELOPMENT LAND OVERVIEW'
                   : 'VACANT VALUE-ADD OVERVIEW',
             title:
-              im.posture === 'owner_occupier'
+              posture === 'owner_occupier'
                 ? '사옥 인수 및 공간 개요'
-                : im.posture === 'development'
+                : posture === 'development'
                   ? '신축부지 토지 · 개발 개요'
                   : '전층 명도 · 리모델링 개요',
           },
@@ -546,8 +733,8 @@ async function buildImSplitHtml(entry: Showcase22CaseGrounding): Promise<string>
       cover: {
         title: safeTitle,
         address: safeAddr,
-        coverImageUrl: im.photos[0]?.url || '',
-        coverPhotoCaption: im.photos[0]?.caption ? fictionalizeShowcaseTextForEgress(im.photos[0].caption) : '',
+        coverImageUrl: photos[0]?.url || '',
+        coverPhotoCaption: photos[0]?.caption ? fictionalizeShowcaseTextForEgress(photos[0].caption) : '',
         companyName: '표준 파트너스 공인중개사사무소',
         representativeName: '김도윤',
         documentDate: '2026. 12',
@@ -556,16 +743,16 @@ async function buildImSplitHtml(entry: Showcase22CaseGrounding): Promise<string>
           {
             label: '매매 희망가',
             value:
-              im.askingPriceManwon > 0
-                ? `${(im.askingPriceManwon / 10000).toLocaleString('ko-KR')}억원`
+              askingPriceManwon > 0
+                ? `${(askingPriceManwon / 10000).toLocaleString('ko-KR')}억원`
                 : '가격 협의',
           },
           { label: '대지 / 연면적', value: `${landPy.toLocaleString('ko-KR')}평 / ${gfaPy.toLocaleString('ko-KR')}평` },
-          { label: '투자 유형', value: im.postureLabel },
+          { label: '투자 유형', value: postureLabel },
         ],
       },
       summary: {
-        leadSentence: fictionalizeShowcaseTextForEgress(im.handoverNote),
+        leadSentence: fictionalizeShowcaseTextForEgress(gen2Im ? gen2Im.handoverLead : im!.handoverNote),
         metrics: postureSummaryMetrics,
         keyPoints: postureKeyPoints,
         brokerProvenanceNote:
@@ -589,30 +776,11 @@ async function buildImSplitHtml(entry: Showcase22CaseGrounding): Promise<string>
               },
             }
           : {}),
-        landAreaSqm: im.landAreaSqm || 396,
-        grossFloorAreaSqm: im.gfaSqm || 1190,
-        stabilizedAssumption:
-          im.id === 'IM-07'
-            ? '확인된 4개 층 기준(보증금 1.5억·월세 총 1,190만원, 실투자금 93.5억원)이며 미기재 3·4층은 점유 미확인으로 산정 제외'
-            : fictionalizeShowcaseTextForEgress(
-                im.brokerExtras?.post_acquisition_plan || im.handoverNote,
-              ),
+        landAreaSqm: gen2Im ? gen2Im.rawInput.landAreaSqm : im!.landAreaSqm || 396,
+        grossFloorAreaSqm: gen2Im ? gen2Im.rawInput.gfaSqm : im!.gfaSqm || 1190,
+        stabilizedAssumption: stabilizedAssumptionText,
         regionalLandPriceRates: safeRone,
-        ...(im.id === 'IM-02'
-          ? {
-              occupancySummaryLabel: '임대 호실 · 공실 현황',
-              occupancySummaryValue: '임대 대상 16실 중 15실 · 201호 공실',
-              facilitySummaryLabel: '주차 · 부대수익 구성',
-              facilitySummaryValue: '주차 28대 · 주차수입 월 198만 원',
-            }
-          : im.id === 'IM-08'
-            ? {
-                occupancySummaryLabel: '층별 임대 · 업종 구성',
-                occupancySummaryValue: '1~3층 전층 임대 (카페·병의원)',
-                facilitySummaryLabel: '용도지역 · 편의 시설',
-                facilitySummaryValue: '일반상업 · 주차 6대·승강기 1대',
-              }
-            : {}),
+        ...extraNonSeoulCards,
       },
     },
   };
@@ -641,7 +809,7 @@ async function buildImSplitHtml(entry: Showcase22CaseGrounding): Promise<string>
     .slide-scale-box > .im-slide-page { transform: scale(0.5); transform-origin: top left; margin: 0 !important; }
   </style></head><body>
     <div class="case-banner">
-      <span class="case-pill">${escHtml(entry.caseId)} · ${escHtml(im.postureLabel)}</span>
+      <span class="case-pill">${escHtml(entry.caseId)} · ${escHtml(postureLabel)}</span>
       <span style="font-size:13.5px;font-weight:700;color:#CBD5E1;">좌: A01 표지 · ${escHtml(rightSlideCaption)}</span>
     </div>
     <div class="pair-wrap">
@@ -656,8 +824,9 @@ async function renderShowcaseContactSheets(params: {
   catalog: readonly Showcase22CaseGrounding[];
   workDir: string;
   packDir: string;
+  gen2Bundle?: Gen2ColdShowcaseBundle;
 }): Promise<{ nlWritten: boolean; dcWritten: boolean; imWritten: boolean }> {
-  const { browser, catalog, workDir, packDir } = params;
+  const { browser, catalog, workDir, packDir, gen2Bundle } = params;
   const shotsDir = path.join(workDir, 'shots');
   fs.mkdirSync(shotsDir, { recursive: true });
 
@@ -670,7 +839,7 @@ async function renderShowcaseContactSheets(params: {
     // 1) Newsletters (exact 390px 1:1 width preserved so xlarge 21px vs standard 15px scale is never compressed!)
     await page.setViewportSize({ width: 390, height: 1520 });
     for (const entry of catalog.filter((c) => c.category === 'newsletter')) {
-      const html = buildNewsletterCardHtml(entry);
+      const html = buildNewsletterCardHtml(entry, gen2Bundle);
       await page.setContent(html, { waitUntil: 'domcontentloaded' });
       const pngPath = path.join(shotsDir, `${entry.caseId}.png`);
       await page.screenshot({ path: pngPath, fullPage: true });
@@ -690,7 +859,7 @@ async function renderShowcaseContactSheets(params: {
     // 3) IMs (1320×420 split pair — wait for cover image load up to 4s)
     await page.setViewportSize({ width: 1320, height: 420 });
     for (const entry of catalog.filter((c) => c.category === 'im')) {
-      const html = await buildImSplitHtml(entry);
+      const html = await buildImSplitHtml(entry, gen2Bundle);
       await page.setContent(html, { waitUntil: 'load', timeout: 6000 }).catch(() => {});
       const pngPath = path.join(shotsDir, `${entry.caseId}.png`);
       await page.screenshot({ path: pngPath, fullPage: true });
@@ -731,9 +900,19 @@ async function renderShowcaseContactSheets(params: {
   };
 }
 
-function buildQuickStartGuideMd(packDir: string, inboxDir: string, packId: string): string {
+function buildQuickStartGuideMd(
+  packDir: string,
+  inboxDir: string,
+  packId: string,
+  generation: ShowcaseGeneration,
+): string {
+  const defaultCohort = generation === 'gen2' ? 'ai-council-gen2-1' : 'ai-council-1';
+  const genBadge =
+    generation === 'gen2'
+      ? 'Gen-2 Cold-Start Holdout (수동 오버라이드 0% · 실전 생성 엔진 직출)'
+      : 'Gen-1 Canonical Showcase';
   return [
-    `# 🚀 쇼룸 22종 × 3대 프론티어 앱 통합 감사 실행 가이드 (${packId})`,
+    `# 🚀 쇼룸 22종 × 3대 프론티어 앱 통합 감사 실행 가이드 (${packId} · ${genBadge})`,
     '',
     `## 1단계: 각 앱에 공통 첨부할 파일 4개 (\`${packDir}\`)`,
     `아래 4개 파일을 **Claude 앱 · ChatGPT 앱 · Gemini 웹앱** 채팅창에 똑같이 드래그해서 첨부하세요.`,
@@ -754,11 +933,11 @@ function buildQuickStartGuideMd(packDir: string, inboxDir: string, packId: strin
     `3개 앱의 응답(전체 텍스트 그대로 복사해도 \`\`\`json\`\`\` 블록을 자동 추출합니다)을 위 저장 위치에 저장한 뒤 터미널에서 실행하세요:`,
     '',
     '```powershell',
-    `# 1) 3대 앱 합의 리포트 & 에이전트 자동 패치 큐 컴파일`,
+    `# 1) 3대 앱 합의 리포트 & 에이전트 자동 패치 큐 컴파일 (pack-manifest.json 세대 자동 감지)`,
     `npm run qa:showcase:council-ingest`,
     '',
-    `# 2) (선택) 웹 쇼룸(/qa-showcase?cohort=ai-council-1&view=summary) 3인 비교 보드에도 동기화`,
-    `npm run qa:showcase:council-ingest -- --sync-cohort=ai-council-1`,
+    `# 2) (선택) 웹 쇼룸(/qa-showcase?cohort=${defaultCohort}&view=summary) 3인 비교 보드에도 동기화`,
+    `npm run qa:showcase:council-ingest -- --sync-cohort=${defaultCohort}`,
     '```',
     '',
     `집계가 끝나면 \`.data/qa-council/SHOWCASE_22_COUNCIL_REPORT.md\`가 생성되며, 채팅창에 **"집계된 쇼룸 위원회 리포트 기준으로 P0/P1 자동 패치해줘"**라고 지시하시면 즉시 코드·카피·지면 수선 루프가 실행됩니다.`,
@@ -781,9 +960,13 @@ async function main(): Promise<void> {
   const compactIso = now.toISOString().replace(/[-:.TZ]/g, '');
   const packId = `pack-${compactIso.slice(0, 8)}-t${compactIso.slice(8, 14)}`;
   const shortSha = resolveGitShortSha();
-  const buildStamp = `cre-showcase-v3.1-${shortSha}`;
+  const isGen2 = args.generation === 'gen2';
+  const buildStamp = isGen2 ? `cre-showcase-gen2-${shortSha}` : `cre-showcase-v3.1-${shortSha}`;
 
-  const catalog = buildShowcase22GroundingCatalog();
+  const gen2Bundle = isGen2 ? runGen2ColdHoldoutPipeline() : undefined;
+  const catalog = isGen2
+    ? buildGen2Showcase22GroundingCatalog(gen2Bundle)
+    : buildShowcase22GroundingCatalog();
   if (args.injectTestNeedle) {
     catalog[0] = {
       ...catalog[0],
@@ -810,6 +993,7 @@ async function main(): Promise<void> {
         catalog,
         workDir,
         packDir,
+        gen2Bundle,
       });
     } finally {
       await browser.close();
@@ -842,6 +1026,7 @@ async function main(): Promise<void> {
 
   const manifestObj = {
     schemaVersion: 'cre-showcase-pack/1.0',
+    generation: args.generation,
     packId,
     buildStamp,
     generatedAtIso: now.toISOString(),
@@ -873,6 +1058,7 @@ async function main(): Promise<void> {
         '.data/qa-council/showcase-22-pack',
         '.data/qa-council/showcase-22-inbox',
         packId,
+        args.generation,
       ),
     },
   ];

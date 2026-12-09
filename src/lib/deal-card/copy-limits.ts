@@ -12,6 +12,9 @@
 export const DEAL_CARD_HEADLINE_MAX = 24;
 export const DEAL_CARD_POINT_MAX = 28;
 export const DEAL_CARD_LINE_MAX = DEAL_CARD_POINT_MAX;
+/** 390px 모바일 딜카드 1줄 무줄바꿈 자동 생성 목표 예산 (R2~R7 위원회 검증 기준). */
+export const DEAL_CARD_ONE_LINE_HEADLINE_MAX = 20;
+export const DEAL_CARD_ONE_LINE_POINT_MAX = 22;
 
 /** 코드포인트 기준 글자 수 (앞뒤 공백 제외). */
 export function countDealCardChars(text: string | null | undefined): number {
@@ -230,10 +233,17 @@ function basicNormalize(raw: string): string {
   let s = String(raw ?? '');
   // " — 부연설명" 꼬리 제거 (IM 하이라이트 headline — brief 결합 형식)
   s = s.split(/\s[—–]\s/)[0] ?? '';
-  // 주식 용어 '배당' 원천 방역 (Rule 1 / Wave 3 A6-01 — 상업용 부동산은 임대수익 사용)
+  // R1~R7 프론티어 위원회 검증 어휘 방역 (주식 용어·조어·위치 동어반복·미확인 수취 단정 제거)
   s = s
     .replace(/배당\s*수익률/g, '임대수익률')
-    .replace(/배당(?:\s*(?:소득|수익|금))?/g, '임대수익');
+    .replace(/배당(?:\s*(?:소득|수익|금))?/g, '임대수익')
+    .replace(/소유사\s*사용(?:분)?/g, '일부 자가사용')
+    .replace(/배후에\s*인접한?/g, '배후로 둔')
+    .replace(/리모델링\s*밸류애드/g, '수익 개선형')
+    .replace(/임대수익\s*상승\s*여력/g, '월세 수입 추가 확보')
+    .replace(/레스토랑/g, '음식점')
+    .replace(/클리닉/g, '병의원')
+    .replace(/((?:월\s*임대료|계약\s*월세|월세)\s*[\d,.\s~억천만원대내외]+?)\s*수취(?=$|\s|[,.])/g, '$1');
   s = s
     .replace(ELLIPSIS_RE, ' ')
     .replace(/["“”'‘’「」『』]/g, '')
@@ -336,6 +346,10 @@ export function repairDealCardLine(
     }
   }
 
+  // 절단 과정에서 닫히지 않은 여는 괄호 조각("(1989년" 등)이 남으면 괄호 앞까지 깔끔히 제거
+  if ((s.match(/\(/g)?.length ?? 0) > (s.match(/\)/g)?.length ?? 0)) {
+    s = stripDanglingTail(s.replace(/\s*\([^)]*$/, ''), max);
+  }
   s = s.replace(/[\s,·]+$/, '').replace(/^[\s,·]+/, '').trim();
   if (countDealCardChars(s) < 2) {
     return options.fallback && options.fallback !== raw
@@ -388,8 +402,11 @@ const SENTENCE_STYLE_ENDING_RE = /(?:습니다|입니다|니다|해요|어요|�
 /** 고객 화면용 엄격 검증: 비어있지 않음 · ≤max · 말줄임 없음 · 조사/서술어 문장형으로 끝나지 않음 · 단일 일반명사 금지. */
 export function isCompleteDealCardLine(text: string | null | undefined, max = DEAL_CARD_LINE_MAX): boolean {
   const v = String(text ?? '').trim();
+  const openParens = v.match(/\(/g)?.length ?? 0;
+  const closeParens = v.match(/\)/g)?.length ?? 0;
   return (
     v.length > 0 &&
+    openParens === closeParens &&
     !BARE_GENERIC_NOUN_RE.test(v) &&
     !SENTENCE_STYLE_ENDING_RE.test(v) &&
     countDealCardChars(v) <= max &&
@@ -407,14 +424,18 @@ export const GENERIC_POINT_FALLBACKS: readonly [string, string, string] = [
 /** 장점 3줄을 교정한다. 빈 칸은 fallbacks(기본: 숫자 없는 정성 문구)로 채울 수 있다. */
 export function repairDealCardPoints(
   points: readonly (string | null | undefined)[] | null | undefined,
-  options: { fillEmpty?: boolean; fallbacks?: readonly string[] } = {},
+  options: { max?: number; fillEmpty?: boolean; fallbacks?: readonly string[] } = {},
 ): [string, string, string] {
   const src = Array.isArray(points) ? points : [];
   const fallbacks = options.fallbacks ?? GENERIC_POINT_FALLBACKS;
+  const maxChars = options.max ?? DEAL_CARD_LINE_MAX;
   const out: string[] = [];
   for (let i = 0; i < 3; i++) {
-    const repaired = repairDealCardLine(src[i] ?? '');
-    out.push(repaired || (options.fillEmpty ? repairDealCardLine(fallbacks[i] ?? '') : ''));
+    const repaired = repairDealCardLine(src[i] ?? '', { max: maxChars });
+    out.push(
+      repaired ||
+        (options.fillEmpty ? repairDealCardLine(fallbacks[i] ?? '', { max: maxChars }) : ''),
+    );
   }
   return [out[0], out[1], out[2]];
 }
@@ -498,20 +519,21 @@ export interface DealCardHeadlineSource {
 }
 
 const FEATURE_RULES: ReadonlyArray<{ re: RegExp; label: string }> = [
+  { re: /([2-9])\s*필지/, label: '다필지 코너' },
   { re: /다필지|외\s*\d+\s*필지/, label: '다필지 통합' },
   { re: /전\s*층\s*명도|명도\s*완료/, label: '전층 명도완료' },
+  { re: /잔금(?:일)?\s*(?:전\s*층\s*)?(?:공실\s*)?인도/, label: '잔금일 전층 인도' },
   { re: /즉시\s*(?:자가\s*사옥\s*|단독\s*사옥\s*)?입주/, label: '즉시입주' },
-  { re: /시세\s*대비|가격\s*경쟁력|급매/, label: '시세대비 급매' },
+  { re: /공실.*(?:리뉴얼|신규\s*임차|신규\s*임대|수익\s*개선)|수익\s*개선형/, label: '수익 개선형' },
   { re: /먹자골목|활성화\s*상권|번화가/, label: '먹자골목' },
   { re: /정방형\s*코너/, label: '정방형 코너' },
-  { re: /경의선\s*숲길/, label: '숲길 코너' },
-  { re: /테헤란로\s*코어|코어\s*대형|프라임\s*오피스/, label: '코어 대형' },
-  { re: /마스터리스/, label: '마스터리스' },
-  { re: /우량\s*임차|우량임차|장기\s*임차|안정\s*임차/, label: '우량임차' },
-  { re: /전\s*층\s*만실|만실|공실\s*(?:없|0)/, label: '만실' },
+  { re: /경의선\s*숲길|연무장길|가로수길/, label: '전면 코너' },
+  { re: /테헤란로\s*코어|코어\s*대형|프라임\s*오피스|대형\s*오피스/, label: '역세권 코너 대형' },
+  { re: /카페·병의원|음식점·병의원|의원·약국/, label: '상가·병의원 임대' },
+  { re: /임대차\s*(?:포괄\s*)?승계/, label: '임대차 승계' },
   { re: /코너|각지/, label: '코너' },
   { re: /더블\s*역세권|(?:\S+·\S+역)/, label: '더블역세권' },
-  { re: /역세권|역\s*도보|역\s*인접|역\s*접근/, label: '역세권' },
+  { re: /역세권|역\s*도보|역\s*인접|역\s*접근/, label: '도보권' },
   { re: /대로변|광대로/, label: '대로변' },
   { re: /신축\s*부지|신축\s*가용|단기\s*임대\s*후\s*신축|철거\s*후\s*신축/, label: '신축부지' },
   { re: /올\s*리모델링|리모델링\s*완료|내외관\s*리모델링/, label: '리모델링' },
@@ -519,31 +541,31 @@ const FEATURE_RULES: ReadonlyArray<{ re: RegExp; label: string }> = [
   { re: /신축급|최근\s*준공/, label: '신축급' },
   { re: /자주식\s*주차/, label: '자주식주차' },
   { re: /주차/, label: '주차 확보' },
-  { re: /용적률|증축/, label: '증축·용적률' },
-  { re: /사옥/, label: '사옥 적합' },
+  { re: /용적률|증축/, label: '증축·신축' },
+  { re: /사옥/, label: '사옥' },
 ];
 
 export const POSTURE_HEADLINE_POOL: Readonly<Record<string, readonly string[]>> = {
   income: [
-    '만실 기반 안정 임대수익 빌딩',
-    '현금흐름 검증된 수익형 근생',
-    '공실 부담 적은 상권 코너 빌딩',
-    '장기 임차 수요 탄탄한 근생빌딩',
-    '핵심 상권 수익형 근생빌딩',
+    '역세권 대로변 임대차 승계 근생',
+    '핵심 상권 코너 수익형 근생',
+    '배후 수요 탄탄한 역세권 근생',
+    '상가·업무 복합 임대 수익형 근생',
+    '역세권 접근성 우수한 수익형 근생',
   ],
   owner_occupied: [
-    '전층 즉시입주 가능한 법인사옥',
-    '즉시 입주 협의 가능한 단독사옥',
-    '출퇴근 동선 편리한 단독 사옥',
-    '전면 가시성 확보된 사옥 빌딩',
-    '자주식 주차 갖춘 법인 사옥용',
+    '잔금일 전층 인도 단독 사옥',
+    '더블역세권 출퇴근 편리한 사옥',
+    '자주식 주차 확보한 법인 사옥',
+    '전면 가시성 우수한 단독 사옥',
+    '본사 이전 적합한 역세권 사옥',
   ],
   value_add: [
-    '신축·리모델링 여력 갖춘 부지',
     '전면 접도 조건 갖춘 신축부지',
-    '용적률 활용 여력 있는 개발부지',
-    '설계 효율 좋은 코너 신축부지',
-    '중장기 토지 활용성 갖춘 빌딩',
+    '정방형 코너 상업지역 신축부지',
+    '전층 명도 완료 리모델링 근생',
+    '사옥·재임대 가능한 명도완료 근생',
+    '중장기 토지 활용성 갖춘 신축부지',
   ],
 };
 
@@ -588,17 +610,22 @@ function resolveConciseAssetNoun(
   const ctx = `${use ?? ''} ${contextText ?? ''}`;
   if (/신축\s*부지|나대지|철거\s*후\s*신축/.test(ctx)) return '신축부지';
   if (posture === 'owner_occupied' || /법인\s*사옥|자가\s*사옥|단독\s*사옥/.test(ctx)) return '사옥';
-  if (/오피스|업무시설/.test(ctx)) return '오피스 빌딩';
-  if (/근린|근생|상가/.test(ctx)) return '근생빌딩';
-  if (posture === 'value_add') return '빌딩';
+  if (/오피스|업무시설/.test(ctx)) return '오피스';
+  if (/근린|근생|상가/.test(ctx)) return '근생';
+  if (posture === 'value_add') return '근생빌딩';
   return '빌딩';
 }
 
 /** 셀링포인트 없이 '지역 + 용도'만 단순 복사한 제목인지 판별 (예: "마포구 동교동 제1종근린생활시설") */
 export function isBareRegionUseHeadline(
   headline: string | null | undefined,
-  chips?: { region?: string | null; use?: string | null },
+  chipsOrRegion?: { region?: string | null; use?: string | null } | string | null,
+  maybeUse?: string | null,
 ): boolean {
+  const chips =
+    typeof chipsOrRegion === 'string' || chipsOrRegion === null
+      ? { region: chipsOrRegion, use: maybeUse }
+      : chipsOrRegion;
   const h = String(headline ?? '').trim();
   if (!h) return true;
   let stripped = h;
@@ -748,15 +775,15 @@ export function deriveDealCardHeadlineCandidates(src: DealCardHeadlineSource): s
   const unique: string[] = [];
   const seen = new Set<string>();
   for (const raw of rawCandidates) {
-    const cleaned = repairDealCardLine(raw, { max: DEAL_CARD_HEADLINE_MAX });
-    if (!cleaned || !isCompleteDealCardLine(cleaned, DEAL_CARD_HEADLINE_MAX)) continue;
+    const cleaned = repairDealCardLine(raw, { max: DEAL_CARD_ONE_LINE_HEADLINE_MAX });
+    if (!cleaned || !isCompleteDealCardLine(cleaned, DEAL_CARD_ONE_LINE_HEADLINE_MAX)) continue;
     if (isBareRegionUseHeadline(cleaned, { region: src.region, use: src.use })) continue;
     const key = cleaned.replace(/\s+/g, '');
     if (seen.has(key)) continue;
     seen.add(key);
     unique.push(cleaned);
   }
-  return unique.length > 0 ? unique : ['핵심 상권 우량 수익형 빌딩'];
+  return unique.length > 0 ? unique : ['핵심 상권 수익형 근생'];
 }
 
 export function deriveDealCardHeadline(src: DealCardHeadlineSource): string {

@@ -309,6 +309,14 @@ export const MARKET_BRIEFING_LINE_MAX_CHARS = 44;
 export const MARKET_BRIEFING_MAX_CHARS = 150;
 
 const BUYER_JARGON_REPLACEMENTS: ReadonlyArray<readonly [RegExp, string]> = [
+  // R1~R7 프론티어 위원회 검증: 법령·관리비·어법 자동 방역 (하위 용어 치환보다 최우선 실행)
+  [/증여일\s*전후\s*6\s*개월\s*이내/g, '증여일 전 6개월부터 증여일 후 3개월까지'],
+  [/(?:증여일|증여\s*평가\s*기준일)\s*전후\s*6\s*개월/g, '증여일 전 6개월·후 3개월'],
+  [/서울\s*과밀억제권역\s*안에서\s*신설[·/]휴면\s*법인이\s*5년\s*이내에/g, '대도시 과밀억제권역에서 법인을 신설하거나 법령상 휴면법인을 인수한 뒤 5년 이내에'],
+  [/공용\s*전기료·청소비·수선충당금/g, '공용 전기료·청소비·승강기 유지비 등 실비'],
+  [/(?:조달\s*금리가|대출\s*금리가|대출\s*이자율[이가]|금리가)\s*차이\s*납니다/g, '대출금리에 차이가 납니다'],
+  [/4분기\s*재산세\s*신고/g, '1월 부가세 확정신고'],
+  [/소유사\s*사용(?:분)?/g, '일부 자가사용'],
   [/자기자본\s*수익률(?:\s*\(ROE\))?|\bROE\b/gi, '내 돈 대비 실제 수익률'],
   [/표면\s*수익률(?:\s*\(Cap\s*Rate\))?/gi, '단순 연 월세 수익률'],
   [/연\s*임대수익률\s*\(\s*Cap\s*Rate\s*\)/gi, '연 임대수익률'],
@@ -346,12 +354,24 @@ const BUYER_JARGON_REPLACEMENTS: ReadonlyArray<readonly [RegExp, string]> = [
   [/AI\s*인텔리전스/gi, '시장 분석'],
   [/큐레이션/gi, '맞춤 선별'],
   [/(?:신중한|면밀한)\s*검토/gi, '현장 확인'],
+  // 받침 변화 치환어의 조사 조화 자동 보정 (이자율가→이자율이, 개선를→개선을, 갈아타기을→갈아타기를 등)
+  [/(이자율|임차 개선|대출 활용)(가)(?=\s|[.,]|$)/g, '$1이'],
+  [/(이자율|임차 개선|대출 활용)(는)(?=\s|[.,]|$)/g, '$1은'],
+  [/(이자율|임차 개선|대출 활용)(를)(?=\s|[.,]|$)/g, '$1을'],
+  [/(이자율|임차 개선|대출 활용)(와)(?=\s|[.,]|$)/g, '$1과'],
+  [/(갈아타기)(이)(?=\s|[.,]|$)/g, '$1가'],
+  [/(갈아타기)(은)(?=\s|[.,]|$)/g, '$1는'],
+  [/(갈아타기)(을)(?=\s|[.,]|$)/g, '$1를'],
+  [/(갈아타기)(과)(?=\s|[.,]|$)/g, '$1와'],
 ];
 
 /** 전문용어·영문 외래어를 매수자·건물주가 바로 이해할 수 있는 일상 한국어로 풀어쓴다 (줄바꿈 \n 보존). */
 export function humanizeBuyerCopy(text: string): string {
   if (!text) return '';
   let out = text;
+  if (/증여/.test(out) && !/상속개시/.test(out)) {
+    out = out.replace(/평가\s*기준일\s*전후\s*6\s*개월/g, '증여일 전 6개월·후 3개월');
+  }
   for (const [pattern, replacement] of BUYER_JARGON_REPLACEMENTS) {
     out = out.replace(pattern, replacement);
   }
@@ -361,6 +381,73 @@ export function humanizeBuyerCopy(text: string): string {
     .map((line) => line.replace(/[ \t]+/g, ' ').trim())
     .join('\n')
     .trim();
+}
+
+/**
+ * 공개 뉴스레터 브리핑에서 블라인드 추천 매물이 연결되어 있을 때(`hasBlindDeals=true`),
+ * 구간화되지 않은 정확한 월세·임대료·보증금 숫자(예: `월세 1,470만 원`)를 자동으로 밴딩(`월세 1,400만 원대`)한다.
+ */
+export function bandBlindRentInNewsletterBriefing(
+  briefingText: string,
+  hasBlindDeals: boolean,
+): string {
+  if (!hasBlindDeals || !briefingText) return briefingText;
+  return briefingText.replace(
+    /(월세|임대료|보증금)\s*(?:약\s*)?(\d{1,3}(?:,\d{3})+)\s*만(\s*원)?(?!\s*원?\s*(?:대|내외|수준|이상|미만|이하|초과|~))/g,
+    (_full, label: string, numStr: string, wonSuffix?: string) => {
+      const n = parseInt(numStr.replace(/,/g, ''), 10);
+      if (!Number.isFinite(n) || n <= 0) return _full;
+      const step = n >= 1000 ? 100 : 50;
+      const banded = Math.max(50, Math.floor(n / step) * step);
+      return `${label} ${banded.toLocaleString('ko-KR')}만${wonSuffix || ' 원'}대`;
+    },
+  );
+}
+
+/**
+ * 추천 매물 목록의 실제 소재지(`region`) 배열에서 권역 불일치 없는 1줄 섹션 제목을 자동 도출한다.
+ * - 예: `['영등포구 양평동4가', '마포구 합정동']` → `'추천 매물 · 영등포·마포'`
+ * - 서울 + 경기/지방 혼합 2~3건 → `'추천 매물 · 서울·수도권'`
+ */
+export function resolveNewsletterDealSectionHeader(regions: readonly string[]): string {
+  if (!Array.isArray(regions) || regions.length === 0) return '';
+  if (regions.length === 1) return '추천 블라인드 매물';
+
+  const SEOUL_GU_SET = new Set([
+    '강남', '서초', '송파', '강동', '마포', '용산', '성동', '광진', '영등포', '종로', '중구',
+    '강서', '양천', '구로', '금천', '동작', '관악', '서대문', '은평', '동대문', '중랑', '성북', '강북', '도봉', '노원',
+  ]);
+
+  const shortNames: string[] = [];
+  let hasSeoul = false;
+  let hasNonSeoul = false;
+
+  for (const raw of regions) {
+    const clean = String(raw || '').trim();
+    if (!clean) continue;
+    const firstTok = clean.split(/\s+/)[0] ?? '';
+    const short =
+      firstTok === '중구'
+        ? '중구'
+        : firstTok.replace(/(?:특별시|광역시|특별자치시|시|군|구)$/, '');
+    if (!short) continue;
+    if (SEOUL_GU_SET.has(short) || clean.startsWith('서울')) hasSeoul = true;
+    else hasNonSeoul = true;
+    if (!shortNames.includes(short)) shortNames.push(short);
+  }
+
+  if (hasSeoul && hasNonSeoul) {
+    return shortNames.length === 2
+      ? `추천 매물 · ${shortNames[0]}·${shortNames[1]}`
+      : '추천 매물 · 서울·수도권';
+  }
+  if (shortNames.length === 1) {
+    return `추천 매물 · ${shortNames[0]}권`;
+  }
+  if (shortNames.length === 2) {
+    return `추천 매물 · ${shortNames[0]}·${shortNames[1]}`;
+  }
+  return '추천 블라인드 매물';
 }
 
 /**
@@ -1301,13 +1388,16 @@ const CONCISE_CHANNEL_FALLBACKS: Readonly<Record<SpecificNewsChannelId, readonly
  */
 export function formatAxiosTwoLineBrief(
   rawSummary: unknown,
-  opts: {
-    secondarySummary?: string;
-    title?: string;
-    channel?: SpecificNewsChannelId;
-    maxTotalChars?: number;
-  } = {},
+  optsOrTitle:
+    | {
+        secondarySummary?: string;
+        title?: string;
+        channel?: SpecificNewsChannelId;
+        maxTotalChars?: number;
+      }
+    | string = {},
 ): string {
+  const opts = typeof optsOrTitle === 'string' ? { title: optsOrTitle } : optsOrTitle;
   const maxTotalChars = Math.min(opts.maxTotalChars ?? AXIOS_BRIEF_MAX_CHARS, AXIOS_BRIEF_MAX_CHARS);
   const raw = typeof rawSummary === 'string' ? humanizeBuyerCopy(decodeBasicEntities(rawSummary)).trim() : '';
   const normalizeRepeatKey = (t: string) =>
@@ -1388,12 +1478,15 @@ const AUTHORED_COMPLETE_POLITE_RE = /(?:습니다|입니다|됩니다|합니다|
  */
 export function preserveOrFormatAxiosBrief(
   rawSummary: unknown,
-  opts: {
-    secondarySummary?: string;
-    title?: string;
-    channel?: SpecificNewsChannelId;
-  } = {},
+  optsOrTitle:
+    | {
+        secondarySummary?: string;
+        title?: string;
+        channel?: SpecificNewsChannelId;
+      }
+    | string = {},
 ): string {
+  const opts = typeof optsOrTitle === 'string' ? { title: optsOrTitle } : optsOrTitle;
   if (typeof rawSummary === 'string') {
     const cleaned = decodeBasicEntities(rawSummary)
       .replace(INTERNAL_LABEL_RE, '')

@@ -21,6 +21,7 @@ import {
 } from "@/ai/prompts/broker-deal-card";
 import {
   DEAL_CARD_LINE_MAX,
+  DEAL_CARD_ONE_LINE_POINT_MAX,
   deriveDealCardHeadline,
   repairDealCardLine,
   repairDealCardPoints,
@@ -711,90 +712,171 @@ export function parseMemoIntoCard4(
     .replace(/\d{2,3}-\d{3,4}-\d{4}/g, "");
 
   // 다필지 지번 쉼표 및 건물명을 선행 마스킹한 뒤 괄호 깊이 0에서만 절 분할
-  const preCleanedForSplit = cleanBlindPoints([sanitizedForClauses])[0] ?? sanitizedForClauses;
+  const pairedDepositRentForSplit = sanitizedForClauses.replace(
+    /(보증금\s*\d[\d,.\s]*(?:억(?:\s*[\d,.]+\s*(?:천만?|만))?|천만?|만)\s*원?)\s*[\/·]\s*((?:계약\s*월세|월\s*임대료|월세)\s*\d)/g,
+    "$1·$2",
+  );
+  const preCleanedForSplit = cleanBlindPoints([pairedDepositRentForSplit])[0] ?? pairedDepositRentForSplit;
   const rawClauses: string[] = [];
-  let clauseBuf = "";
-  let parenDepth = 0;
-  for (let idx = 0; idx < preCleanedForSplit.length; idx++) {
-    const ch = preCleanedForSplit[idx];
-    if (ch === "(") {
-      parenDepth++;
-      clauseBuf += ch;
+  for (const rawLine of preCleanedForSplit.split(/\n+/)) {
+    const trimmedLine = rawLine.trim();
+    if (trimmedLine.length < 3) continue;
+    const isConciseSingleBullet =
+      trimmedLine.length <= 30 &&
+      !/(?:매매가|매각가|희망가|매가|대지\s*[\d,]|연면적\s*[\d,])/.test(trimmedLine);
+    if (isConciseSingleBullet && !trimmedLine.includes(";")) {
+      rawClauses.push(trimmedLine);
       continue;
     }
-    if (ch === ")") {
-      if (parenDepth > 0) parenDepth--;
-      clauseBuf += ch;
-      continue;
-    }
-    if (parenDepth === 0) {
-      if (ch === "\n" || ch === ";") {
-        if (clauseBuf.trim().length >= 3) rawClauses.push(clauseBuf.trim());
-        clauseBuf = "";
+
+    let clauseBuf = "";
+    let parenDepth = 0;
+    for (let idx = 0; idx < trimmedLine.length; idx++) {
+      const ch = trimmedLine[idx];
+      if (ch === "(") {
+        parenDepth++;
+        clauseBuf += ch;
         continue;
       }
-      if (ch === ",") {
-        const prev = idx > 0 ? preCleanedForSplit[idx - 1] : "";
-        const rest = preCleanedForSplit.slice(idx + 1);
-        const isThousandsComma = /\d/.test(prev) && /^\d{3}(?:\D|$)/.test(rest);
-        if (!isThousandsComma) {
+      if (ch === ")") {
+        if (parenDepth > 0) parenDepth--;
+        clauseBuf += ch;
+        continue;
+      }
+      if (parenDepth === 0) {
+        if (ch === ";") {
           if (clauseBuf.trim().length >= 3) rawClauses.push(clauseBuf.trim());
           clauseBuf = "";
           continue;
         }
-      }
-      if (/\s/.test(ch)) {
-        const sepMatch = preCleanedForSplit.slice(idx).match(/^\s+[\/·]\s+/);
-        if (sepMatch) {
-          if (clauseBuf.trim().length >= 3) rawClauses.push(clauseBuf.trim());
-          clauseBuf = "";
-          idx += sepMatch[0].length - 1;
-          continue;
+        if (ch === ",") {
+          const prev = idx > 0 ? trimmedLine[idx - 1] : "";
+          const rest = trimmedLine.slice(idx + 1);
+          const isThousandsComma = /\d/.test(prev) && /^\d{3}(?:\D|$)/.test(rest);
+          if (!isThousandsComma) {
+            if (clauseBuf.trim().length >= 3) rawClauses.push(clauseBuf.trim());
+            clauseBuf = "";
+            continue;
+          }
+        }
+        if (/\s/.test(ch)) {
+          const sepMatch = trimmedLine.slice(idx).match(/^\s+[\/·]\s+/);
+          if (sepMatch) {
+            if (clauseBuf.trim().length >= 3) rawClauses.push(clauseBuf.trim());
+            clauseBuf = "";
+            idx += sepMatch[0].length - 1;
+            continue;
+          }
         }
       }
+      clauseBuf += ch;
     }
-    clauseBuf += ch;
-  }
-  if (clauseBuf.trim().length >= 3) {
-    rawClauses.push(clauseBuf.trim());
+    if (clauseBuf.trim().length >= 3) {
+      rawClauses.push(clauseBuf.trim());
+    }
   }
 
-  const formatManWithoutDecimalEok = (totalMan: number): string => {
+  const formatBandedDeposit = (totalMan: number): string => {
+    if (totalMan >= 100000) {
+      const tenEok = Math.floor(totalMan / 100000) * 10;
+      return `${tenEok.toLocaleString("ko-KR")}억대`;
+    }
     if (totalMan >= 10000) {
       const wholeEok = Math.floor(totalMan / 10000);
-      const remMan = Math.round(totalMan % 10000);
-      return remMan > 0 ? `${wholeEok}억 ${remMan.toLocaleString("ko-KR")}` : `${wholeEok}억`;
+      return `${wholeEok}억대`;
     }
-    return `${Math.round(totalMan).toLocaleString("ko-KR")}만`;
+    if (totalMan >= 1000) {
+      const thousandMan = Math.floor(totalMan / 1000) * 1000;
+      return `${thousandMan.toLocaleString("ko-KR")}만원대`;
+    }
+    return `${Math.max(100, Math.floor(totalMan / 100) * 100)}만원대`;
   };
 
-  const normalizeRentToken = (raw: string): string => {
-    const compactRaw = raw.replace(/\s+/g, "");
-    const decEok = compactRaw.match(/^(\d+)\.(\d+)억$/);
-    if (decEok) {
-      const totalMan = Math.round(parseFloat(`${decEok[1]}.${decEok[2]}`) * 10000);
-      return formatManWithoutDecimalEok(totalMan);
+  const formatBandedMonthlyRent = (totalMan: number): string => {
+    if (totalMan >= 10000) {
+      const wholeEok = Math.floor(totalMan / 10000);
+      return `${wholeEok}억원대`;
     }
-    return compactRaw;
+    if (totalMan >= 1000) {
+      const hundredMan = Math.floor(totalMan / 100) * 100;
+      return `${hundredMan.toLocaleString("ko-KR")}만원대`;
+    }
+    const fiftyMan = Math.max(100, Math.floor(totalMan / 100) * 100);
+    return `${fiftyMan.toLocaleString("ko-KR")}만원대`;
+  };
+
+  const parseLooseKoreanAmountManwon = (rawAmt: string): number | null => {
+    const s = rawAmt.replace(/,/g, "").trim();
+    let total = 0;
+    let hit = false;
+    const eokM = s.match(/(\d+(?:\.\d+)?)\s*억/);
+    if (eokM) {
+      total += parseFloat(eokM[1]) * 10000;
+      hit = true;
+    }
+    const afterEok = eokM ? s.slice((eokM.index ?? 0) + eokM[0].length) : s;
+    const cheonM = afterEok.match(/(\d+(?:\.\d+)?)\s*천\s*만?/);
+    if (cheonM) {
+      total += parseFloat(cheonM[1]) * 1000;
+      hit = true;
+    }
+    const manM = afterEok.match(/(\d+(?:\.\d+)?)\s*만/);
+    if (manM && !cheonM) {
+      total += parseFloat(manM[1]);
+      hit = true;
+    }
+    return hit && total > 0 ? Math.round(total) : null;
+  };
+
+  /**
+   * R1~R7 True-Blind Spec auto-banding:
+   * - Exact deposit/monthly rent in public blind DealCard clauses are banded (`보증금 2억대·월 임대료 1,800만원대`)
+   *   so rival brokers cannot reverse-lookup exact rent rolls.
+   * - Exact parking counts >= 5 are banded (`주차 10대 이상`, `자주식 주차 20대 이상`) to prevent 건축물대장 reverse-matching.
+   * - Ungrounded `시세 대비 급매` / `수취` / `소유사` are normalized to factual field-broker phrasing.
+   */
+  const bandPublicSpecClauseForBlindCard = (rawClause: string): string => {
+    let c = rawClause;
+    const depMatch = c.match(/보증금\s*(\d[\d,.\s]*(?:억(?:\s*[\d,.]+\s*(?:천만?|만))?|천만?|만))\s*원?(?!\s*대)/);
+    const rentMatch = c.match(/(?:계약\s*월세|월\s*임대료|월세)\s*(\d[\d,.\s]*(?:억(?:\s*[\d,.]+\s*(?:천만?|만))?|천만?|만))\s*원?(?!\s*대)/);
+    if (depMatch && rentMatch) {
+      const depMan = parseLooseKoreanAmountManwon(depMatch[1]);
+      const rentMan = parseLooseKoreanAmountManwon(rentMatch[1]);
+      if (depMan && rentMan) {
+        const rentPrefix = rentMan >= 10000 ? "계약 월세" : "월 임대료";
+        return `보증금 ${formatBandedDeposit(depMan)}·${rentPrefix} ${formatBandedMonthlyRent(rentMan)}`;
+      }
+    }
+    if (rentMatch && !depMatch) {
+      const rentMan = parseLooseKoreanAmountManwon(rentMatch[1]);
+      if (rentMan) {
+        c = c.replace(rentMatch[0], `월 임대료 ${formatBandedMonthlyRent(rentMan)}`);
+      }
+    }
+    if (depMatch && !rentMatch) {
+      const depMan = parseLooseKoreanAmountManwon(depMatch[1]);
+      if (depMan) {
+        c = c.replace(depMatch[0], `보증금 ${formatBandedDeposit(depMan)}`);
+      }
+    }
+    // Band exact parking counts >= 5 (`자주식 주차 14대` -> `자주식 주차 10대 이상`)
+    c = c.replace(/((?:자주식\s*)?주차(?:\s*공간)?)\s*(\d{1,3})\s*대(?!\s*(?:이상|내외|수준|규모))/g, (full, prefix: string, numStr: string) => {
+      const n = parseInt(numStr, 10);
+      if (!Number.isFinite(n) || n < 5) return full;
+      const step = n >= 20 ? Math.floor(n / 10) * 10 : n >= 10 ? 10 : 5;
+      return `${prefix} ${step}대 이상`;
+    });
+    // Scrub ungrounded '시세대비 급매' / '급매' claims & '수취' bank-receipt overclaim
+    c = c
+      .replace(/시세\s*대비\s*급매/g, "합리적 매입 단가")
+      .replace(/(?:월\s*임대료|계약\s*월세|월세)\s*([\d,]+(?:억|만원)대)\s*수취/g, "월 임대료 $1");
+    return c;
   };
 
   const compactRentClause = (clause: string): string => {
-    // 예: "보증금 2억7,950만 월세 809만" (20자) -> DEAL_CARD_LINE_MAX 이내에서 월세 핵심이 잘리지 않도록 정돈
-    if (clause.length <= DEAL_CARD_LINE_MAX) return clause;
-    const rentMatch = clause.match(/월세\s*([\d,.]+\s*(?:억(?:\s*[\d,.]+\s*만)?|만|천만?))\s*(?:원)?/);
-    const depEokManMatch = clause.match(/보증금\s*(\d+)\s*억\s*(\d[\d,]*)\s*만/);
-    if (depEokManMatch && rentMatch) {
-      const eok = parseInt(depEokManMatch[1], 10);
-      const man = parseInt(depEokManMatch[2].replace(/,/g, ""), 10);
-      const totalMan = eok * 10000 + man;
-      const depDisplay = formatManWithoutDecimalEok(totalMan);
-      const compact = `보증금 ${depDisplay}·월세 ${normalizeRentToken(rentMatch[1])}`;
-      if (compact.length <= DEAL_CARD_LINE_MAX) return compact;
-    }
-    if (rentMatch) {
-      return `월세 ${normalizeRentToken(rentMatch[1])} 임대수익`;
-    }
-    return clause;
+    const banded = bandPublicSpecClauseForBlindCard(clause);
+    if (banded.length <= DEAL_CARD_ONE_LINE_POINT_MAX) return banded;
+    return banded;
   };
 
   const candidatePoints: string[] = [];
@@ -807,17 +889,23 @@ export function parseMemoIntoCard4(
     ) {
       continue;
     }
-    // 다필지 부속 지번 조각(예: "315-3", "315-7 외 1필지", "1필지 82평")이나 가격/면적 스펙 절은 장점 후보에서 제외
+    // 다필지 부속 지번 조각(예: "315-3", "315-7 외 1필지", "78-4 외 1필지 코너 근생빌딩")이나 가격/면적 스펙 절은 장점 후보에서 제외
     if (
-      /^(?:산\s*)?\d{1,5}(?:-\d{1,5})?(?:\s*번지)?(?:\s*외\s*\d*\s*필지)?$/.test(clause) ||
-      /^(?:\d+\s*필지(?:\s*합산)?\s*)?(?:대지|토지|대지면적|토지면적|연면적|건평|매가|매매가|매각가|희망가)(?:\s*\d+\s*필지)?(?:\s*합산|\s*합계|\s*총)?\s*[:：]?\s*(?:약\s*)?[\d,.]+\s*(?:평|㎡|m2|억)/i.test(
+      /^(?:산\s*)?\d{1,5}(?:-\d{1,5})?(?:\s*번지)?(?:\s*외\s*\d*\s*필지)?(?:\s*(?:코너|역세권|도보권|근린생활시설|근생빌딩|근생|오피스빌딩|오피스|업무시설|사옥|신축부지|개발부지|빌딩|매각|매매))*$/.test(
+        clause
+      ) ||
+      /^(?:\d+\s*필지(?:\s*합산)?\s*)?(?:(?:기존\s*건물|현황\s*건물|구옥|구건물|건축물|전체|본건)\s*)?(?:대지|토지|대지면적|토지면적|연면적|건평|건축면적|매가|매매가|매각가|희망가)(?:\s*\d+\s*필지)?(?:\s*합산|\s*합계|\s*총)?\s*[:：]?\s*(?:약\s*)?[\d,.]+\s*(?:평|㎡|m2|억)/i.test(
         clause
       )
     ) {
       continue;
     }
-    // 주소+건물명+희망가 헤더 절(마스킹 후 ●●●/OO-OO/OO번지 잔존 또는 단순 행정동 인근 표기)은 장점 문구로 부적합하므로 제외
-    const cleaned = rewriteDealCardBlindPlaceholders(cleanBlindPoints([clause])[0]?.trim() || "");
+    // 주소+건물명+희망가 헤더 절(마스킹 후 ●●●/OO-OO/OO번지 잔존 또는 시·구·동 인근 + 건물유형 헤더 표기)은 장점 문구로 부적합하므로 제외
+    const rawCleaned = rewriteDealCardBlindPlaceholders(cleanBlindPoints([clause])[0]?.trim() || "");
+    const cleaned = rawCleaned
+      .replace(/(?:대형\s*프랜차이즈|유명\s*브랜드|우량\s*임차인|프랜차이즈)\s*등\s+/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
     if (
       !cleaned ||
       cleaned.includes("●●●") ||
@@ -827,13 +915,13 @@ export function parseMemoIntoCard4(
       /^(?:서울|경기|인천|부산|대구|광주|대전|울산|세종|[가-힣]{2,6}(?:시|도|구|군|동|읍|면)).*(?:매각|매매가|매매\s*희망가|매각\s*희망가|희망가|매가)\s*[\d,.]+\s*(?:억|조)/.test(
         cleaned
       ) ||
-      /^(?:서울(?:특별시|시)?|경기(?:도)?|인천(?:광역시|시)?|부산(?:광역시|시)?|[가-힣]{2,6}(?:시|도|구|군))(?:\s+[가-힣0-9]{2,8}(?:구|군|시|동|읍|면|리|가))*\s*인근(?:\s*외\s*\d*\s*필지|\s*다필지)?$/.test(
+      /^(?:서울(?:특별시|시)?|경기(?:도)?|인천(?:광역시|시)?|부산(?:광역시|시)?|대구(?:광역시|시)?|광주(?:광역시|시)?|대전(?:광역시|시)?|울산(?:광역시|시)?|세종(?:특별자치시|시)?|[가-힣]{2,6}(?:시|도|구|군))(?:\s+[가-힣0-9]{2,8}(?:구|군|시|동(?:\d+가)?|읍|면|리|\d+가))*\s*인근(?:\s*(?:외\s*\d*\s*필지|다필지|\d+필지|[가-힣0-9]{2,8}역|코너|역세권|도보권|프라임|대형|중소형|신축부지|개발부지|근린생활시설|근생빌딩|근생|상업\s*빌딩|업무시설|업무\s*빌딩|오피스빌딩|오피스|사옥|빌딩|매각|매매|\([^)]*\)))*$/.test(
         cleaned
       )
     ) {
       continue;
     }
-    const repaired = repairDealCardLine(cleaned);
+    const repaired = repairDealCardLine(cleaned, { max: DEAL_CARD_ONE_LINE_POINT_MAX });
     if (
       repaired &&
       repaired.length >= 3 &&
@@ -851,14 +939,15 @@ export function parseMemoIntoCard4(
   }
 
   const fallbackByPosture: Record<DealCardPosture, [string, string, string]> = {
-    income: ["접근성 좋은 입지", "안정적 임차 구성", "꾸준한 임대수익 구조"],
-    owner_occupied: ["사옥 활용 쉬운 구조", "출퇴근 편한 입지", "즉시 입주 협의 매물"],
-    value_add: ["신축·리모델링 유망 부지", "건축·수익 개선 여지", "토지 활용도 높은 입지"],
+    income: ["역세권 접근성 우수한 상권 입지", "다수 업종 임대차 승계 운영 조건", "안정적 월 임대료 현금흐름 구조"],
+    owner_occupied: ["출퇴근 동선 편리한 역세권 입지", "전층 단독 사옥 활용 가능한 구조", "잔금 일정 맞춰 사옥 인도 협의"],
+    value_add: ["상업·역세권 전면 접도 개발 입지", "리모델링·신축 평면 구성 유리", "인수 및 명도 일정 협의 진행 가능"],
   };
 
   const existingValid = (baseCard4.points || []).map((p) => p.trim()).filter(Boolean);
   const mergedRawPoints = [...candidatePoints, ...existingValid];
   let points = repairDealCardPoints(mergedRawPoints, {
+    max: DEAL_CARD_ONE_LINE_POINT_MAX,
     fillEmpty: true,
     fallbacks: fallbackByPosture[posture],
   });
@@ -872,6 +961,7 @@ export function parseMemoIntoCard4(
   });
   if (!blindValidation.isValid) {
     points = repairDealCardPoints(blindValidation.cleanedPoints, {
+      max: DEAL_CARD_ONE_LINE_POINT_MAX,
       fillEmpty: true,
       fallbacks: fallbackByPosture[posture],
     });
@@ -880,7 +970,7 @@ export function parseMemoIntoCard4(
     safeRegion = blindValidation.suggestedRegion;
   }
 
-  const headline = deriveDealCardHeadline({ posture, points });
+  const headline = deriveDealCardHeadline({ posture, points, region: safeRegion, use: safeUse, memo: sanitizedForClauses });
 
   return {
     ...baseCard4,

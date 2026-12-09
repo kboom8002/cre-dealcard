@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   auditEgressPack,
   buildFixtureShowcase22RawReplies,
+  buildGen2Showcase22GroundingCatalog,
   buildShowcase22AppPrompt,
   buildShowcase22EvidenceMarkdown,
   buildShowcase22GroundingCatalog,
@@ -10,6 +11,7 @@ import {
   FRONTIER_PROVIDERS,
   renderShowcase22CouncilMarkdown,
   reverseFictionalShowcaseText,
+  runGen2ColdHoldoutPipeline,
   verifyCouncilGovernanceInvariants,
 } from '@/lib/qa/frontier-council';
 import { countDealCardChars, isCompleteDealCardLine } from '@/lib/deal-card/copy-limits';
@@ -364,5 +366,167 @@ describe('22-Showcase × 3-Frontier App Co-Evolution Pipeline (CC-01 ~ CC-05)', 
     );
     expect(im02ExactHtml).toContain('4.55억원 → 5.05억원');
     expect(im02ExactHtml).toContain('53.45억원 → 52.95억원');
+  });
+
+  it('Gen-2 Cold-Start Holdout (Zero Manual Overrides): upstream generators auto-repair all planted R1~R7 traps across 22 unseen deliverables & pass CC-05 egress', () => {
+    const bundle = runGen2ColdHoldoutPipeline();
+    const gen2Catalog = buildGen2Showcase22GroundingCatalog(bundle);
+    expect(gen2Catalog).toHaveLength(22);
+
+    // 1) CC-05 Egress Gate across all 22 Gen-2 deliverables + 3 app prompts
+    const packId = 'pack-20261209-gen2';
+    const buildStamp = 'cre-showcase-gen2-test';
+    const evidenceMd = buildShowcase22EvidenceMarkdown({
+      packId,
+      buildStamp,
+      generatedAtIso: '2026-12-09T04:00:00.000Z',
+      catalog: gen2Catalog,
+    });
+    const files = [
+      { where: 'showcase-22-evidence-bundle.md', text: evidenceMd },
+      ...FRONTIER_PROVIDERS.map((p) => ({
+        where: `prompt-${p}.md`,
+        text: buildShowcase22AppPrompt(p, { packId, buildStamp, catalog: gen2Catalog }),
+      })),
+    ];
+    const needles = collectSourceGoldenNeedles(process.cwd()).filter(
+      (n) => !PUBLIC_SUBWAY_STATION_RE.test(n),
+    );
+    const audit = auditEgressPack(files, {
+      needles,
+      allowDemoSeedUuids: true,
+    });
+    expect(audit.hits).toEqual([]);
+    expect(audit.passed).toBe(true);
+    expect(evidenceMd).not.toMatch(/일대층|일대호|지번\(\d+/);
+
+    // 2) Cold-generated DealCards (DC-01..08): 1-line budgets, blind-guard, and upstream trap auto-repairs
+    for (const [dcId, dc] of Object.entries(bundle.dealCards)) {
+      expect(countDealCardChars(dc.headline), `${dcId}:headline "${dc.headline}" len`).toBeLessThanOrEqual(20);
+      expect(isCompleteDealCardLine(dc.headline, 20), `${dcId}:headline "${dc.headline}" complete`).toBe(true);
+      for (const pt of dc.points) {
+        expect(countDealCardChars(pt), `${dcId} point "${pt}" len`).toBeLessThanOrEqual(22);
+        expect(isCompleteDealCardLine(pt, 22), `${dcId} point "${pt}" complete`).toBe(true);
+      }
+      expect(validateBlindPoints([...dc.points]).isValid, `${dcId} blind-guard`).toBe(true);
+    }
+
+    const dc01Blob = [bundle.dealCards['DC-01'].headline, ...bundle.dealCards['DC-01'].points].join(' ');
+    expect(dc01Blob).not.toMatch(/316-44|블루보틀|010-3344|2,140|수취/);
+    expect(dc01Blob).toContain('2,100만원대');
+
+    const dc02Blob = [bundle.dealCards['DC-02'].headline, ...bundle.dealCards['DC-02'].points].join(' ');
+    expect(dc02Blob).not.toMatch(/1121-8|밸류애드|상승 여력/);
+    expect(dc02Blob).toContain('3층 일부 공실');
+
+    const dc04Blob = [bundle.dealCards['DC-04'].headline, ...bundle.dealCards['DC-04'].points].join(' ');
+    expect(dc04Blob).not.toContain('16대');
+    expect(dc04Blob).toContain('10대 이상');
+
+    expect(bundle.dealCards['DC-05'].areaBand).toBe('대지 약 120평대');
+    expect(bundle.dealCards['DC-05'].points.join(' ')).toContain('명도 조건 협의 완료');
+    expect(bundle.ims['IM-05'].handoverLead).toContain('명도 조건 협의 완료');
+
+    const dc06Blob = [bundle.dealCards['DC-06'].headline, ...bundle.dealCards['DC-06'].points].join(' ');
+    expect(bundle.dealCards['DC-06'].priceBand).toBe('1,800~1,900억');
+    expect(dc06Blob).not.toContain('소유사');
+    expect(dc06Blob).toContain('일부 자가사용');
+    expect(dc06Blob).toContain('보증금 40억대·계약 월세 3억원대');
+
+    const dc07Blob = [bundle.dealCards['DC-07'].headline, ...bundle.dealCards['DC-07'].points].join(' ');
+    expect(bundle.dealCards['DC-07'].priceBand).toBe('90~100억');
+    expect(dc07Blob).not.toMatch(/32-9|32-10|스타벅스|협의 중|010-8899|급매/);
+    expect(hasUnverifiedFullOccupancyClaim([...bundle.dealCards['DC-07'].points], false)).toBe(false);
+
+    const dc08Blob = [bundle.dealCards['DC-08'].headline, ...bundle.dealCards['DC-08'].points].join(' ');
+    expect(bundle.dealCards['DC-08'].priceBand).toBe('가격 협의');
+    expect(dc08Blob).not.toMatch(/배후에 인접|클리닉|162-3/);
+    expect(dc08Blob).toContain('배후로 둔');
+    expect(dc08Blob).toContain('병의원');
+
+    // 3) Cold-generated Newsletters (NL-D1..M2): statutory/lexicon auto-repairs, rent banding, and DB chart hydration
+    for (const [nlId, nl] of Object.entries(bundle.newsletters)) {
+      expect(
+        hasUnbandedExactRentInBlindBriefing(nl.briefing, nl.rawInput.dealRefs.length > 0),
+        `${nlId} blind rent banding`,
+      ).toBe(false);
+    }
+    const g2D1 = bundle.newsletters['NL-D1'];
+    expect(g2D1.issues[0]?.brief).toContain('대출금리에 차이가 납니다');
+    expect(g2D1.issues[0]?.brief).not.toContain('금리가 차이 납니다');
+    expect(g2D1.issues[2]?.title).toContain('전 6개월·후 3개월');
+    expect(g2D1.issues[2]?.brief).toContain('증여일 전 6개월부터 증여일 후 3개월까지');
+    expect(`${g2D1.issues[2]?.title} ${g2D1.issues[2]?.brief}`).not.toContain('전후 6개월');
+    expect(g2D1.dealSectionHeader).toBe('추천 매물 · 성동·강남');
+
+    const g2D2 = bundle.newsletters['NL-D2'];
+    expect(`${g2D2.issues[0]?.title} ${g2D2.issues[0]?.brief}`).not.toContain('수선충당금');
+    expect(g2D2.issues[0]?.title).toContain('승강기 유지비');
+    expect(g2D2.linkedDeals).toHaveLength(0);
+
+    const g2W1 = bundle.newsletters['NL-W1'];
+    expect(g2W1.issues).toHaveLength(5);
+    expect(g2W1.dealSectionHeader).toBe('추천 매물 · 서울·수도권');
+
+    const g2W2 = bundle.newsletters['NL-W2'];
+    expect(g2W2.briefing).toContain('2,300만 원대');
+    expect(g2W2.briefing).not.toContain('2,330만');
+
+    const g2M1 = bundle.newsletters['NL-M1'];
+    expect(g2M1.hydratedMonthlyCharts[0]?.series.reduce((s, p) => s + p.primaryValue, 0)).toBe(69);
+    expect(g2M1.hydratedMonthlyCharts[1]?.authorityLabel).toContain('예금은행 기업대출금리(신규취급액)');
+    expect(g2M1.issues[2]?.brief).toContain('법령상 휴면법인을 인수');
+    expect(g2M1.dealSectionHeader).toBe('추천 매물 · 강남·종로');
+
+    const g2M2 = bundle.newsletters['NL-M2'];
+    const bandSeries = g2M2.hydratedMonthlyCharts[1]?.series ?? [];
+    expect(bandSeries.map((s) => `${s.label}:${s.displayPrimary}(${s.displaySecondary})`)).toEqual([
+      '50억 미만:20%(8건)',
+      '50~100억 미만:55%(22건)',
+      '100억 이상:25%(10건)',
+    ]);
+    expect(g2M2.dealSectionHeader).toBe('추천 매물 · 영등포·성동');
+
+    // 4) Cold-generated IMs (IM-01..08): TSV auxiliary separation, 2026-12-09 expiry baseline, and raw KRW repair
+    expect(bundle.ims['IM-01'].analysis.occupiedLeasableRows).toHaveLength(5);
+    expect(bundle.ims['IM-01'].analysis.expiredLeasableRows.map((r) => r.unit)).toEqual(['301호']);
+    expect(bundle.ims['IM-01'].capRateAsIs).toBe(3.16);
+
+    expect(bundle.ims['IM-02'].analysis.leasableRows).toHaveLength(12);
+    expect(bundle.ims['IM-02'].analysis.occupiedLeasableRows).toHaveLength(11);
+    expect(bundle.ims['IM-02'].analysis.auxiliaryRows).toHaveLength(1);
+    expect(bundle.ims['IM-02'].analysis.auxiliaryMonthlyIncomeManwon).toBe(150);
+    expect(bundle.ims['IM-02'].totalDepositWon).toBe(385_000_000);
+    expect(bundle.ims['IM-02'].capRateAsIs).toBe(4.95);
+    expect(bundle.ims['IM-02'].capRateStabilized).toBe(5.5);
+
+    expect(bundle.ims['IM-03'].capRateAsIs).toBe(0);
+    expect(bundle.ims['IM-03'].usePostureSummarySlide).toBe(true);
+    expect(bundle.ims['IM-04'].analysis.ownerOccupiedRows).toHaveLength(5);
+    expect(bundle.ims['IM-04'].usePostureSummarySlide).toBe(true);
+
+    expect(bundle.ims['IM-06'].analysis.ownerOccupiedRows.map((r) => r.unit)).toEqual(['301호']);
+    expect(bundle.ims['IM-06'].analysis.occupiedLeasableRows).toHaveLength(16);
+    expect(bundle.ims['IM-06'].analysis.expiredLeasableRows.map((r) => r.unit)).toEqual(['202호', '1301호']);
+    expect(bundle.ims['IM-06'].capRateAsIs).toBe(2.61);
+
+    expect(bundle.ims['IM-07'].parsedTsv.hasUnitMistakes).toBe(true);
+    expect(bundle.ims['IM-07'].analysis.unconfirmedSynthesizedRows.map((r) => r.floor)).toEqual(['3F', '4F']);
+    expect(bundle.ims['IM-07'].capRateAsIs).toBe(1.59);
+
+    expect(bundle.ims['IM-08'].rawInput.photos).toHaveLength(0);
+    expect(bundle.ims['IM-08'].capRateAsIs).toBe(1.65);
+
+    // 5) Consensus compiler smoke test on Gen-2 grounding catalog
+    const gen2FixtureReplies = buildFixtureShowcase22RawReplies(gen2Catalog);
+    const gen2Report = compileShowcase22CouncilReport({
+      rawReplies: gen2FixtureReplies,
+      catalog: gen2Catalog,
+      builderProvider: 'none',
+      packId,
+      buildStamp,
+      nowIso: '2026-12-09T04:05:00.000Z',
+    });
+    expect(gen2Report.rejectedPins).toHaveLength(0);
   });
 });

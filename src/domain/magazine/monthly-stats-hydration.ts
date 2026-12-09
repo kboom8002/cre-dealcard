@@ -491,13 +491,13 @@ function buildBokLoanRateChart(
     regionLabel,
     chartType: 'bok_loan_rate_cap_spread',
     title: hasLiveRates
-      ? `${meta.primaryDistrict} 은행 대출금리 추이 vs 기대 임대수익률`
+      ? `${meta.primaryDistrict} 기업 신규 대출금리 추이 vs 기대 임대수익률`
       : `${meta.primaryDistrict} 조달금리 기준 참고치 vs 기대 임대수익률`,
     subtitle: hasLiveRates
-      ? '한국은행 예금은행 대출금리(%)와 권역 기대 임대수익률 기준선 비교'
+      ? '한국은행 예금은행 기업대출금리(신규취급액, %)와 권역 기대 임대수익률 기준선 비교'
       : '상업담보 기준금리·신축 본PF 기준금리 참고치와 권역 기대 임대수익률 비교',
     authorityLabel: hasLiveRates
-      ? '한국은행 ECOS 경제통계시스템 · 권역 기대수익률 비교'
+      ? '한국은행 ECOS 예금은행 기업대출금리(신규취급액) · 권역 기대수익률 비교'
       : '시장 기준 참고치 (공식 통계 아님)',
     asOf: hasLiveRates
       ? `${series[series.length - 1].label} 한국은행 발표`
@@ -547,7 +547,7 @@ function buildPriceBandMixChart(
   for (const r of validRows) {
     const p = Number(r.transaction_price);
     if (p < 5_000_000_000) bUnder50 += 1;
-    else if (p <= 10_000_000_000) b50To100 += 1;
+    else if (p < 10_000_000_000) b50To100 += 1;
     else bOver100 += 1;
   }
 
@@ -565,7 +565,7 @@ function buildPriceBandMixChart(
               displaySecondary: '표본 부족',
             },
             {
-              label: '50억~100억',
+              label: '50~100억 미만',
               primaryValue: b50To100,
               displayPrimary: `${b50To100}건`,
               displaySecondary: '표본 부족',
@@ -616,7 +616,7 @@ function buildPriceBandMixChart(
       displaySecondary: `${bUnder50}건`,
     },
     {
-      label: '50억~100억',
+      label: '50~100억 미만',
       primaryValue: pct50To100,
       secondaryValue: b50To100,
       displayPrimary: `${pct50To100}%`,
@@ -639,7 +639,7 @@ function buildPriceBandMixChart(
     regionLabel,
     chartType: 'molit_price_band_mix',
     title: `${meta.primaryDistrict} 금액대별 통건물 실거래 비중`,
-    subtitle: '50억 미만 · 50억~100억 · 100억 이상 매매 비중(%)',
+    subtitle: '50억 미만 · 50~100억 미만 · 100억 이상 매매 비중(%)',
     authorityLabel: '국토교통부 실거래가 공개시스템 DB 집계',
     asOf: `통건물 ${total}건 실측 기준`,
     unit: '%',

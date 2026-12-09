@@ -21,3 +21,4 @@ export * from './meta';
 export * from './governance';
 export * from './council-adapter';
 export * from './showcase-22-council';
+export * from './gen2-holdout-pipeline';

@@ -689,3 +689,136 @@ export function synthesizeMissingVacantFloors(rows: RentRollRowItem[]): RentRoll
 
   return combined.sort((a, b) => getFloorSortWeight(a.floor) - getFloorSortWeight(b.floor));
 }
+
+export interface ImRentRollAuditAnalysis {
+  leasableRows: RentRollRowItem[];
+  auxiliaryRows: RentRollRowItem[];
+  occupiedLeasableRows: RentRollRowItem[];
+  vacantLeasableRows: RentRollRowItem[];
+  ownerOccupiedRows: RentRollRowItem[];
+  unconfirmedSynthesizedRows: RentRollRowItem[];
+  expiredLeasableRows: RentRollRowItem[];
+  missingExpiryOccupiedRows: RentRollRowItem[];
+  leasableDepositManwon: number;
+  leasableMonthlyRentManwon: number;
+  auxiliaryMonthlyIncomeManwon: number;
+  totalMonthlyIncomeManwon: number;
+  expectedVacancyDepositManwon: number;
+  expectedVacancyMonthlyRentManwon: number;
+  asOfCutoffYmd: string;
+}
+
+const AUXILIARY_FACILITY_ROW_RE =
+  /(?:주차\s*타워|기계식\s*\d*\s*대|부대\s*수익|옥상\s*(?:통신|중계기?|광고|태양광)|통신\s*중계기?|자판기)/i;
+const INTEGRATED_SECONDARY_ROW_RE = /(?:통합\s*포함|금액\s*합산|합산\s*반영됨)/;
+
+/**
+ * R1~R7 프론티어 위원회 IM 렌트롤 정합성 분석기 (Pure SSOT):
+ * 1) 부대수익 행(주차타워·통신중계기 등)을 임대 대상 호실 수(`leasableRows`)에서 자동 분리하면서 월 현금흐름에는 정확히 합산한다.
+ * 2) 표지 작성 기준일(`asOfYmd`, 예: `'2026-12-09'` 또는 `'2026. 12'`)과 각 호실 `normalizedExpiry`를 대조해
+ *    작성일 기준 만기 경과 호실(`expiredLeasableRows`)과 만기 미기재 임대 호실(`missingExpiryOccupiedRows`)을 오차 없이 추출한다.
+ * 3) 공실 행 비고(`예상임대 보5000/월290`)에서 잠재 보증금·월세를 자동 파싱해 현행 vs 임대 완료 시 기대수익률을 분리 산출한다.
+ */
+export function analyzeParsedRentRollForIm(
+  parsed: Pick<ParsedTsvResult, 'rows'>,
+  options?: { asOfYmd?: string },
+): ImRentRollAuditAnalysis {
+  const rawAsOf = String(options?.asOfYmd || '2026-12-09').trim();
+  const ymOnlyMatch = rawAsOf.match(/^(\d{4})\s*[./-]\s*(\d{1,2})$/);
+  const asOfCutoffYmd = ymOnlyMatch
+    ? `${ymOnlyMatch[1]}-${String(Number(ymOnlyMatch[2])).padStart(2, '0')}-31`
+    : /^\d{4}-\d{2}-\d{2}$/.test(rawAsOf)
+      ? rawAsOf
+      : '2026-12-09';
+
+  const leasableRows: RentRollRowItem[] = [];
+  const auxiliaryRows: RentRollRowItem[] = [];
+  const unconfirmedSynthesizedRows: RentRollRowItem[] = [];
+
+  for (const r of parsed.rows) {
+    const isSynthUnconfirmed =
+      r.id.startsWith('rr-vacant-synth-') ||
+      r.use === '미확인' ||
+      Boolean(r.note && /현황\s*미확인|점유\s*미확인/.test(r.note));
+    if (isSynthUnconfirmed) {
+      unconfirmedSynthesizedRows.push(r);
+      continue;
+    }
+    const rowBlob = `${r.floor} ${r.unit} ${r.use} ${r.tenantName || ''}`;
+    if (AUXILIARY_FACILITY_ROW_RE.test(rowBlob)) {
+      auxiliaryRows.push(r);
+    } else {
+      leasableRows.push(r);
+    }
+  }
+
+  const ownerOccupiedRows = leasableRows.filter((r) => r.status === 'owner');
+  const vacantLeasableRows = leasableRows.filter((r) => r.status === 'vacant');
+  const occupiedLeasableRows = leasableRows.filter((r) => r.status === 'occupied');
+
+  const expiredLeasableRows: RentRollRowItem[] = [];
+  const missingExpiryOccupiedRows: RentRollRowItem[] = [];
+
+  for (const r of occupiedLeasableRows) {
+    const noteText = `${r.tenantName || ''} ${r.note || ''}`;
+    if (r.depositManwon === 0 && r.monthlyRentManwon === 0 && INTEGRATED_SECONDARY_ROW_RE.test(noteText)) {
+      continue;
+    }
+    const rawExp = r.leaseExpiry?.trim() || '';
+    if (!rawExp || rawExp === '-') {
+      missingExpiryOccupiedRows.push(r);
+      continue;
+    }
+    const parsedExp = parseLeaseExpiryDate(rawExp, new Date(`${asOfCutoffYmd}T00:00:00`));
+    if (parsedExp.year === null || parsedExp.month === null) {
+      missingExpiryOccupiedRows.push(r);
+      continue;
+    }
+    const expIso = `${parsedExp.year}-${String(parsedExp.month).padStart(2, '0')}-${String(
+      parsedExp.day ?? 28,
+    ).padStart(2, '0')}`;
+    if (expIso <= asOfCutoffYmd) {
+      expiredLeasableRows.push(r);
+    }
+  }
+
+  const leasableDepositManwon =
+    Math.round(occupiedLeasableRows.reduce((s, r) => s + (r.depositManwon || 0), 0) * 10) / 10;
+  const leasableMonthlyRentManwon =
+    Math.round(occupiedLeasableRows.reduce((s, r) => s + (r.monthlyRentManwon || 0), 0) * 10) / 10;
+  const auxiliaryMonthlyIncomeManwon =
+    Math.round(
+      auxiliaryRows.reduce(
+        (s, r) => s + ((r.monthlyRentManwon || 0) > 0 ? r.monthlyRentManwon : r.maintenanceManwon || 0),
+        0,
+      ) * 10,
+    ) / 10;
+
+  let expectedVacancyDepositManwon = 0;
+  let expectedVacancyMonthlyRentManwon = 0;
+  for (const vr of vacantLeasableRows) {
+    const note = vr.note || '';
+    const depM = note.match(/예상[^\d]*보(?:증금)?\s*([\d,]+)/);
+    const rentM = note.match(/월(?:세|임대료)?\s*([\d,]+)/);
+    if (depM) expectedVacancyDepositManwon += parseFloat(depM[1].replace(/,/g, '')) || 0;
+    if (rentM) expectedVacancyMonthlyRentManwon += parseFloat(rentM[1].replace(/,/g, '')) || 0;
+  }
+
+  return {
+    leasableRows,
+    auxiliaryRows,
+    occupiedLeasableRows,
+    vacantLeasableRows,
+    ownerOccupiedRows,
+    unconfirmedSynthesizedRows,
+    expiredLeasableRows,
+    missingExpiryOccupiedRows,
+    leasableDepositManwon,
+    leasableMonthlyRentManwon,
+    auxiliaryMonthlyIncomeManwon,
+    totalMonthlyIncomeManwon: Math.round((leasableMonthlyRentManwon + auxiliaryMonthlyIncomeManwon) * 10) / 10,
+    expectedVacancyDepositManwon,
+    expectedVacancyMonthlyRentManwon,
+    asOfCutoffYmd,
+  };
+}
