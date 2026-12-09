@@ -305,7 +305,7 @@ export const CANONICAL_V3_SHOWCASE_DEALCARD_COPY: Readonly<
   'DC-01': {
     region: '마포구 동교동',
     use: '근린생활시설',
-    headline: '경의선숲길 코너 임대차 승계 근생',
+    headline: '경의선숲길 전면 코너 수익형 근생',
     points: [
       '공원 산책로 접면으로 상가 가시성 우수',
       '상가·의원·스튜디오 임대차 승계 조건',
@@ -329,7 +329,7 @@ export const CANONICAL_V3_SHOWCASE_DEALCARD_COPY: Readonly<
     points: [
       '심곡동 중심 일반상업지역 역세권 입지',
       '전층 명도 완료로 리모델링·재임대 가능',
-      '통사옥 입주·맞춤형 업종 재구성 적합',
+      '단독 사옥 사용 또는 층별 임대 가능',
     ],
   },
   'DC-04': {
@@ -358,7 +358,7 @@ export const CANONICAL_V3_SHOWCASE_DEALCARD_COPY: Readonly<
     headline: '테헤란로 역세권 코너 대형 오피스',
     points: [
       '일반상업지역 대로변 코너 프라임 입지',
-      '일부 자가사용 외 금융·법인 다수 임대',
+      '소유사 사용분 외 금융기관·법인 임차',
       '보증금 40억대·계약 월세 4억원대',
     ],
   },
@@ -377,7 +377,7 @@ export const CANONICAL_V3_SHOWCASE_DEALCARD_COPY: Readonly<
     use: '근린생활시설',
     headline: '보정역 도보권 카페·병의원 임대 근생',
     points: [
-      '대단지 주거지 배후에 인접한 상권',
+      '대단지 주거지를 배후로 둔 생활 상권',
       '1~3층 전층 임대차 포괄 승계 조건',
       '2020년대 준공, 승강기·옥외주차 구비',
     ],
@@ -549,7 +549,7 @@ export function buildShowcase22GroundingCatalog(): Showcase22CaseGrounding[] {
       makeSlot(
         `${dc.id}:blindNotice`,
         'True-Blind 안내 배너 · 중개사무소 표기 · 하단 고정 CTA',
-        '매도인 요청에 따라 상세 면적과 층별 임대 현황, 건물 정보는 상세 자료 요청 시 안내해 드립니다. | 표준 파트너스 공인중개사사무소 · 대표 공인중개사 김도윤 | [전화 문의] [상세 자료 요청]',
+        '매도인 요청에 따라 상세 면적과 호실별 계약 조건, 건물 정보는 상세 자료 요청 시 안내해 드립니다. | 표준 파트너스 공인중개사사무소 · 대표 공인중개사 김도윤 | [전화 문의] [상세 자료 요청]',
       ),
     ];
 

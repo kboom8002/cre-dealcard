@@ -774,7 +774,7 @@ function renderRoneSvgChart(
 
   return `<div class="rone-chart-card">
     <div class="rone-chart-title">${esc(regionName)} 연간 지가변동률 추이 (최근 5개년)</div>
-    <svg viewBox="0 0 ${svgW} ${svgH}" width="100%" height="190" style="display:block;overflow:visible;">
+    <svg viewBox="0 16 ${svgW} ${svgH - 22}" width="100%" height="176" style="display:block;overflow:visible;">
       <line x1="8" y1="${baseLineY}" x2="${svgW - 8}" y2="${baseLineY}" stroke="var(--line)" stroke-width="1.5" />
       ${barsSvg}
     </svg>
@@ -1359,7 +1359,7 @@ html, body {
 .kv-clean td { color: var(--ink); font-weight: 600; }
 .kv-clean.compact th, .kv-clean.compact td { padding: 8px 12px; font-size: 12px; line-height: 1.48; }
 .yld-left { display: flex; flex-direction: column; gap: 11px; }
-.yld-left .kv-clean.compact th, .yld-left .kv-clean.compact td { padding: 10.5px 13px; }
+.yld-left .kv-clean.compact th, .yld-left .kv-clean.compact td { padding: 12.5px 13px; }
 .yld-left .kv-clean.compact th { width: 164px; white-space: nowrap; }
 .yld-left .kv-clean.compact td { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
 .kv-clean tr:last-child th, .kv-clean tr:last-child td { border-bottom: none; }

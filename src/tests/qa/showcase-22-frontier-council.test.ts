@@ -289,5 +289,23 @@ describe('22-Showcase × 3-Frontier App Co-Evolution Pipeline (CC-01 ~ CC-05)', 
     ).toBe(false);
     expect(im02.handoverNote).toContain('임대 대상 16실 중 15실');
     expect(im02.handoverNote).not.toContain('17실 중 16실');
+
+    // Round 6 Co-Evolution Immunity: statutory gift-tax valuation window (상증세법 시행령 §49①), R-ONE Q3 vacancy 9.9%, and bundle-render blindNotice parity
+    const nld1 = NEWSLETTER_SHOWCASE_6.find((n) => n.id === 'NL-D1')!;
+    const giftIssue = nld1.unitIssues.find((u) => u.id === 'nl-d1-issue-3')!;
+    expect(giftIssue.title).toContain('전 6개월·후 3개월');
+    expect(giftIssue.brief).toContain('증여일 전 6개월부터 증여일 후 3개월까지');
+    expect(`${giftIssue.title} ${giftIssue.brief}`).not.toContain('전후 6개월');
+
+    const nld2 = NEWSLETTER_SHOWCASE_6.find((n) => n.id === 'NL-D2')!;
+    expect(nld2.plainBriefingFallback).toContain('9.9%');
+    expect(nld2.plainBriefingFallback).not.toContain('8.6%');
+
+    for (const entry of catalog.filter((c) => c.category === 'dealcard')) {
+      const blindSlot = entry.copySlots.find((s) => s.slotId === `${entry.caseId}:blindNotice`)!;
+      expect(blindSlot.canonicalText).toContain('호실별 계약 조건');
+      expect(blindSlot.canonicalText).not.toContain('층별 임대 현황');
+    }
+    expect(CANONICAL_V3_SHOWCASE_DEALCARD_COPY['DC-08'].points[0]).not.toContain('배후에 인접');
   });
 });

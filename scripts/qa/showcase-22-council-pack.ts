@@ -146,13 +146,13 @@ function buildNewsletterCardHtml(entry: Showcase22CaseGrounding): string {
       ? `<div style="display:flex;flex-direction:column;gap:7px;margin-top:5px;">
           ${[
             { lbl: '50억 미만', pct: 18, rawCnt: 8, cnt: '8건', hi: false },
-            { lbl: '50~80억대', pct: 20, rawCnt: 9, cnt: '9건', hi: false },
-            { lbl: '80~150억대', pct: 52, rawCnt: 23, cnt: '23건', hi: true },
+            { lbl: '50~80억 미만', pct: 20, rawCnt: 9, cnt: '9건', hi: false },
+            { lbl: '80~150억 미만', pct: 52, rawCnt: 23, cnt: '23건', hi: true },
             { lbl: '150억 이상', pct: 9, rawCnt: 4, cnt: '4건', hi: false },
           ]
             .map(
-              (b) => `<div style="display:grid;grid-template-columns:${isXlarge ? '106px' : '78px'} 1fr ${isXlarge ? '96px' : '70px'};align-items:center;gap:8px;font-size:${isXlarge ? 16.5 : 12}px;">
-                <span style="font-weight:700;color:#334155;">${b.lbl}</span>
+              (b) => `<div style="display:grid;grid-template-columns:${isXlarge ? '124px' : '92px'} 1fr ${isXlarge ? '96px' : '70px'};align-items:center;gap:8px;font-size:${isXlarge ? 16 : 12}px;">
+                <span style="font-weight:700;color:#334155;white-space:nowrap;">${b.lbl}</span>
                 <div style="height:${isXlarge ? 15 : 12}px;background:#E2E8F0;border-radius:999px;overflow:hidden;">
                   <div style="width:${((b.rawCnt / 44) * 100).toFixed(2)}%;height:100%;background:${b.hi ? '#4F46E5' : '#94A3B8'};border-radius:999px;"></div>
                 </div>
@@ -197,7 +197,7 @@ function buildNewsletterCardHtml(entry: Showcase22CaseGrounding): string {
           <div style="background:#FFFFFF;border:1px solid #CBD5E1;border-radius:14px;padding:12px 14px;">
             <div style="font-size:${smallFs}px;font-weight:800;color:#0F172A;margin-bottom:4px;">${
               nl.monthlyPair === 'molit_band'
-                ? '통계 02 · 금액대별 빌딩 거래 비중 (80~150억대 52%)'
+                ? '통계 02 · 금액대별 빌딩 거래 비중 (80~150억 미만 52%)'
                 : '통계 02 · 한국은행 대출금리 vs 기대 임대수익률 비교'
             }</div>
             ${chart2BodyHtml}
@@ -212,7 +212,7 @@ function buildNewsletterCardHtml(entry: Showcase22CaseGrounding): string {
 
   const dealSectionLabel =
     nl.id === 'NL-M2'
-      ? '추천 매물 · 영등포·인접권'
+      ? '추천 매물 · 영등포권'
       : nl.id === 'NL-W1'
         ? '추천 블라인드 매물 · 서울·수도권'
         : '추천 블라인드 매물';
@@ -221,10 +221,10 @@ function buildNewsletterCardHtml(entry: Showcase22CaseGrounding): string {
     nl.dealRefs.length > 0
       ? `<div style="background:#F8FAFC;border:1px solid #CBD5E1;border-radius:14px;padding:11px 12px;margin-bottom:10px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;">
-            <span style="font-size:${smallFs}px;font-weight:900;color:#0F172A;">${dealSectionLabel}</span>
+            <span style="font-size:${smallFs}px;font-weight:900;color:#0F172A;white-space:nowrap;">${dealSectionLabel}</span>
             ${
               nl.dealRefs.length >= 2
-                ? `<span style="flex-shrink:0;font-size:${badgeFs}px;font-weight:800;color:#1E3A8A;background:#DBEAFE;padding:2px 9px;border-radius:999px;">캐러셀 ${nl.dealRefs.length}선 (펼침)</span>`
+                ? `<span style="flex-shrink:0;font-size:${badgeFs}px;font-weight:800;color:#1E3A8A;background:#DBEAFE;padding:2px 9px;border-radius:999px;">추천 ${nl.dealRefs.length}선</span>`
                 : ''
             }
           </div>
