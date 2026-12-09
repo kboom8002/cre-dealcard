@@ -318,7 +318,7 @@ export const CANONICAL_V3_SHOWCASE_DEALCARD_COPY: Readonly<
     headline: '합정역 도보권 수익 개선형 근생',
     points: [
       '60억대로 진입 가능한 역세권 근생',
-      '1·3층 현행 임대로 공실 부담 완화',
+      '1·3층 임대로 2층 공실 부담 완화',
       '2층 신규 임대 시 월세 수입 추가 확보',
     ],
   },
@@ -358,7 +358,7 @@ export const CANONICAL_V3_SHOWCASE_DEALCARD_COPY: Readonly<
     headline: '테헤란로 역세권 코너 대형 오피스',
     points: [
       '일반상업지역 대로변 코너 프라임 입지',
-      '소유사 사용분 외 금융기관·법인 임차',
+      '일부 자가사용 외 금융기관·법인 임차',
       '보증금 40억대·계약 월세 4억원대',
     ],
   },
@@ -457,7 +457,7 @@ export function buildShowcase22GroundingCatalog(): Showcase22CaseGrounding[] {
           '월간 상단 통계 그래프 2선 구성',
           nl.monthlyPair === 'molit_band'
             ? '그래프 1: 권역 통건물 실거래 추이(6개월) | 그래프 2: 금액대별 거래 비중 막대 그래프 (세로 스택 KPI 헤더)'
-            : '그래프 1: 권역 통건물 실거래 추이(6개월) | 그래프 2: 한국은행 상업대출 금리 vs 기대수익률 비교 (세로 스택 KPI 헤더)',
+            : '그래프 1: 권역 통건물 실거래 추이(6개월) | 그래프 2: 한국은행 예금은행 기업 신규 대출금리(연 4.55%) vs 기대 임대수익률(연 3.65%) 비교',
         ),
       );
     }
@@ -588,8 +588,8 @@ export function buildShowcase22GroundingCatalog(): Showcase22CaseGrounding[] {
     const slots: Showcase22CopySlot[] = [
       makeSlot(
         `${im.id}:cover`,
-        '슬라이드 1 (A01 표지 · 좌하단 소재지 줄바꿈 분리)',
-        `${im.deliverableTitle} | 희망가 ${im.askingPriceReadout} | 하단 1행: 대표자·연락처·등록번호 / 하단 2행 분리: 소재지 중개사무소 주소`,
+        '슬라이드 1 (A01 표지 · 작성일 2026.12 · 좌하단 소재지 줄바꿈 분리)',
+        `${im.deliverableTitle} | 희망가 ${im.askingPriceReadout} | 작성일 2026. 12 | 하단 1행: 대표자·연락처·등록번호 / 하단 2행 분리: 소재지 중개사무소 주소`,
       ),
       makeSlot(
         `${im.id}:specs`,

@@ -307,5 +307,59 @@ describe('22-Showcase × 3-Frontier App Co-Evolution Pipeline (CC-01 ~ CC-05)', 
       expect(blindSlot.canonicalText).not.toContain('층별 임대 현황');
     }
     expect(CANONICAL_V3_SHOWCASE_DEALCARD_COPY['DC-08'].points[0]).not.toContain('배후에 인접');
+
+    // Round 7 Co-Evolution Immunity: BOK ECOS corporate loan rate (4.55%, not large-corp 4.45%), IM-01 2026.12 baseline sync, IM-05/DC-05 handover strength parity, and 2-decimal 억 reconciliation (4.55억 + 53.45억 = 58억)
+    const nlm1 = NEWSLETTER_SHOWCASE_6.find((n) => n.id === 'NL-M1')!;
+    expect(nlm1.plainBriefingFallback).toContain('연 4.55%');
+    expect(nlm1.plainBriefingFallback).toContain('0.90%p');
+    expect(nlm1.plainBriefingFallback).not.toContain('4.45%');
+
+    const im01 = IM_SHOWCASE_8.find((d) => d.id === 'IM-01')!;
+    expect(im01.brokerExtras?.post_acquisition_plan).toContain('2026.12 기준');
+    expect(im05.handoverNote).toContain('명도 조건 협의 완료');
+    expect(CANONICAL_V3_SHOWCASE_DEALCARD_COPY['DC-05'].points[2]).toContain('명도 조건 협의 완료');
+    expect(CANONICAL_V3_SHOWCASE_DEALCARD_COPY['DC-06'].points[1]).not.toContain('소유사');
+
+    // Check 2-decimal 억 formatting in A23 vector HTML (4.55억원 + 53.45억원 = 58억원 exact, zero 0.1억 rounding drift)
+    const im02ExactHtml = await renderPreparedDeckToVectorHtml(
+      {
+        editorialEdition: 'institutional_standard',
+        isBasicPreset: true,
+        docno: 'IM-02',
+        theme: {
+          bg: 'FFFFFF',
+          tint: 'F8FAFC',
+          ink: '0F172A',
+          ink2: '1E293B',
+          body: '334155',
+          mute: '64748B',
+          line: 'CBD5E1',
+          accent: 'B8860B',
+          accentT: 'F9EED2',
+        },
+        input: { buildingId: 'f1111111-1111-4111-8111-111111111101', doc: { title: '부천 합산 검증' } },
+        sequence: [
+          { dataKey: 'yieldFormula', archetype: 'A23', kicker: 'YIELD & CASHFLOW', title: '수익률 및 현금흐름 구조' },
+        ],
+        dataMap: {
+          yieldFormula: {
+            askingPrice: 5_800_000_000,
+            totalDeposit: 455_000_000,
+            annualRent: 291_360_000,
+            capRateAsIs: 5.45,
+            capRateStabilized: 6.16,
+            yieldSet: {
+              grossYieldNetOfDeposit: 5.45,
+              stabilized: { value: 6.16, annualRentKrw: 326_160_000, depositKrw: 505_000_000 },
+            },
+            landAreaSqm: 535.6,
+            grossFloorAreaSqm: 2758.21,
+          },
+        },
+      } as any,
+      { embedFonts: false },
+    );
+    expect(im02ExactHtml).toContain('4.55억원 → 5.05억원');
+    expect(im02ExactHtml).toContain('53.45억원 → 52.95억원');
   });
 });

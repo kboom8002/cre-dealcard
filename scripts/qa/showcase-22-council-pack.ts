@@ -163,21 +163,21 @@ function buildNewsletterCardHtml(entry: Showcase22CaseGrounding): string {
           <div style="font-size:${captionFs}px;color:#475569;font-weight:600;line-height:1.45;margin-top:3px;">집계: 2026.05~10 영등포·여의도 총 44건(반올림) · 출처: 국토교통부 실거래가</div>
         </div>`
       : `<div style="display:flex;flex-direction:column;gap:8px;margin-top:4px;">
-          <div style="display:grid;grid-template-columns:118px 1fr 60px;align-items:center;gap:8px;font-size:${smallFs - 1}px;">
-            <span style="font-weight:700;color:#334155;">기업담보 대출금리</span>
+          <div style="display:grid;grid-template-columns:120px 1fr 60px;align-items:center;gap:8px;font-size:${smallFs - 1}px;">
+            <span style="font-weight:700;color:#334155;">기업 신규 대출금리</span>
             <div style="height:13px;background:#E2E8F0;border-radius:999px;overflow:hidden;">
-              <div style="width:74%;height:100%;background:#0284C7;border-radius:999px;"></div>
+              <div style="width:76%;height:100%;background:#0284C7;border-radius:999px;"></div>
             </div>
-            <span style="text-align:right;font-weight:900;color:#0C4A6E;">연 4.45%</span>
+            <span style="text-align:right;font-weight:900;color:#0C4A6E;">연 4.55%</span>
           </div>
-          <div style="display:grid;grid-template-columns:118px 1fr 60px;align-items:center;gap:8px;font-size:${smallFs - 1}px;">
+          <div style="display:grid;grid-template-columns:120px 1fr 60px;align-items:center;gap:8px;font-size:${smallFs - 1}px;">
             <span style="font-weight:700;color:#334155;">권역 기대 임대수익률</span>
             <div style="height:13px;background:#E2E8F0;border-radius:999px;overflow:hidden;">
               <div style="width:61%;height:100%;background:#0F766E;border-radius:999px;"></div>
             </div>
             <span style="text-align:right;font-weight:900;color:#115E59;">연 3.65%</span>
           </div>
-          <div style="font-size:${captionFs}px;color:#475569;font-weight:600;line-height:1.45;">출처: 한국은행 ECOS(기업담보대출 금리) · 강남·서초 매물 표본 28건 평균 (2026.10)</div>
+          <div style="font-size:${captionFs}px;color:#475569;font-weight:600;line-height:1.45;">출처: 한국은행 ECOS 예금은행 기업대출금리(신규취급액, 2026.10) · 강남·서초 매물 표본 28건 평균</div>
         </div>`;
 
   const monthlyChartsHtml =
@@ -212,7 +212,7 @@ function buildNewsletterCardHtml(entry: Showcase22CaseGrounding): string {
 
   const dealSectionLabel =
     nl.id === 'NL-M2'
-      ? '추천 매물 · 영등포권'
+      ? '추천 매물 · 영등포·마포'
       : nl.id === 'NL-W1'
         ? '추천 블라인드 매물 · 서울·수도권'
         : '추천 블라인드 매물';
@@ -466,7 +466,7 @@ async function buildImSplitHtml(entry: Showcase22CaseGrounding): Promise<string>
             { label: '매매 희망가', value: `${(im.askingPriceManwon / 10000).toLocaleString('ko-KR')}억원`, sub: '신축 개발부지 기준' },
             { label: '대지면적 / 토지단가', value: `${landPy.toLocaleString('ko-KR')}평`, sub: `대지 평당 ${landPerPyMan.toLocaleString('ko-KR')}만 원/평` },
             { label: '용도지역', value: im.zoning || '일반상업지역', sub: '서울시 조례 건폐율 60% · 용적률 800%' },
-            { label: '명도 · 현 임대차', value: '잔금 후 6개월 내', sub: '단기임대 보 5,000만·월 440만 명도 협의' },
+            { label: '명도 · 현 임대차', value: '잔금 후 6개월 내', sub: '단기임대 합계 보 5,000만·월 440만 조건 협의 완료' },
           ]
         : [
             { label: '매매 희망가', value: `${(im.askingPriceManwon / 10000).toLocaleString('ko-KR')}억원`, sub: '전층 명도 완료 상태' },
@@ -550,7 +550,7 @@ async function buildImSplitHtml(entry: Showcase22CaseGrounding): Promise<string>
         coverPhotoCaption: im.photos[0]?.caption ? fictionalizeShowcaseTextForEgress(im.photos[0].caption) : '',
         companyName: '표준 파트너스 공인중개사사무소',
         representativeName: '김도윤',
-        documentDate: '2026. 10',
+        documentDate: '2026. 12',
         officeAddress: '서울특별시 영등포구 여의금융로 일대',
         coverSummaryItems: [
           {

@@ -809,11 +809,10 @@ function renderYieldSlide(slideNum: number, kicker: string, title: string, data:
     if (krw <= 0) return '0원';
     if (krw >= 100_000_000) {
       const eokVal = krw / 100_000_000;
-      const rounded1 = Math.round(eokVal * 10) / 10;
-      const isWhole = Math.abs(rounded1 - Math.round(rounded1)) < 1e-6;
-      return `${rounded1.toLocaleString('ko-KR', {
-        minimumFractionDigits: isWhole ? 0 : 1,
-        maximumFractionDigits: isWhole ? 0 : 1,
+      const rounded2 = Math.round(eokVal * 100) / 100;
+      return `${rounded2.toLocaleString('ko-KR', {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 2,
       })}억원`;
     }
     return `${Math.round(krw / 10_000).toLocaleString('ko-KR')}만원`;
@@ -879,6 +878,13 @@ function renderYieldSlide(slideNum: number, kicker: string, title: string, data:
     ? '0.00%'
     : `${(capAsIs > 0 ? capAsIs : capStab).toFixed(2)}%`;
 
+  const netInvestSharePct =
+    askingPrice > 0 ? ((netAsIs / askingPrice) * 100).toFixed(1) : '0.0';
+  const depositSharePct =
+    askingPrice > 0 ? ((totalDeposit / askingPrice) * 100).toFixed(1) : '0.0';
+  const grossYieldOnAskPct =
+    askingPrice > 0 && annualRent > 0 ? ((annualRent / askingPrice) * 100).toFixed(2) : '0.00';
+
   const leftHtml = `<div class="yld-left">
     <div class="yld-hero-card">
       <div class="yh-row">
@@ -899,6 +905,14 @@ function renderYieldSlide(slideNum: number, kicker: string, title: string, data:
         ${leftRows.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}
       </tbody>
     </table>
+    ${
+      hasRoneData && askingPrice > 0
+        ? `<div class="yld-cap-bar">
+            <span>승계 보증금 비중 <b>${depositSharePct}%</b> (${fmtEok(totalDeposit)})</span>
+            <span>실투자 투입 비중 <b>${netInvestSharePct}%</b> (${fmtEok(netAsIs)})</span>
+          </div>`
+        : ''
+    }
   </div>`;
 
   const targetAnnualMax = Math.max(1, expAnnualKrw > annualRent ? expAnnualKrw : annualRent);
@@ -906,13 +920,6 @@ function renderYieldSlide(slideNum: number, kicker: string, title: string, data:
   const expBarPct = expAnnualKrw > annualRent ? 100 : asIsBarPct;
   const monthlyAsIsMan = Math.round(annualRent / 12 / 10_000);
   const monthlyExpMan = expAnnualKrw > 0 ? Math.round(expAnnualKrw / 12 / 10_000) : monthlyAsIsMan;
-
-  const netInvestSharePct =
-    askingPrice > 0 ? ((netAsIs / askingPrice) * 100).toFixed(1) : '0.0';
-  const depositSharePct =
-    askingPrice > 0 ? ((totalDeposit / askingPrice) * 100).toFixed(1) : '0.0';
-  const grossYieldOnAskPct =
-    askingPrice > 0 && annualRent > 0 ? ((annualRent / askingPrice) * 100).toFixed(2) : '0.00';
 
   const cashflowFallbackCard = `<div style="flex:1;display:flex;flex-direction:column;gap:10px;min-height:0;">
     <div class="rone-chart-card" style="flex:0 0 auto;justify-content:flex-start;gap:10px;padding:12px 15px;">
@@ -1359,7 +1366,9 @@ html, body {
 .kv-clean td { color: var(--ink); font-weight: 600; }
 .kv-clean.compact th, .kv-clean.compact td { padding: 8px 12px; font-size: 12px; line-height: 1.48; }
 .yld-left { display: flex; flex-direction: column; gap: 11px; }
-.yld-left .kv-clean.compact th, .yld-left .kv-clean.compact td { padding: 12.5px 13px; }
+.yld-left .kv-clean.compact th, .yld-left .kv-clean.compact td { padding: 11px 13px; }
+.yld-cap-bar { margin-top: auto; display: flex; justify-content: space-between; align-items: center; background: var(--tint); border: 1px solid var(--line); border-left: 4px solid var(--brass); border-radius: 6px; padding: 10px 13px; font-size: 12px; font-weight: 700; color: var(--body); }
+.yld-cap-bar b { color: var(--ink); font-weight: 900; }
 .yld-left .kv-clean.compact th { width: 164px; white-space: nowrap; }
 .yld-left .kv-clean.compact td { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
 .kv-clean tr:last-child th, .kv-clean tr:last-child td { border-bottom: none; }
