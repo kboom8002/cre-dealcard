@@ -103,8 +103,8 @@ function buildNewsletterCardHtml(
   const isXlarge = defaultFontScale === 'xlarge';
   const baseFs = isXlarge ? 21 : 15;
   const smallFs = isXlarge ? 18 : 13;
-  const titleFs = isXlarge ? 19.5 : 19.5;
-  const badgeFs = isXlarge ? 13.5 : 12;
+  const titleFs = isXlarge ? 22.5 : 19.5;
+  const badgeFs = isXlarge ? 14 : 12;
   const captionFs = isXlarge ? 15.5 : 11.5;
 
   const getSlot = (suffix: string) =>
@@ -231,19 +231,19 @@ function buildNewsletterCardHtml(
           <div style="font-size:${captionFs}px;color:#475569;font-weight:600;line-height:1.45;margin-top:3px;">집계: 2026.05~10 ${chart1RegionLabel} 총 ${bandDenominator}건${gen2C2 ? '' : '(반올림)'} · 출처: 국토교통부 실거래가</div>
         </div>`
       : `<div style="display:flex;flex-direction:column;gap:8px;margin-top:4px;">
-          <div style="display:grid;grid-template-columns:128px 1fr 74px;align-items:center;gap:8px;font-size:${smallFs - 1}px;">
-            <span style="font-weight:700;color:#334155;">${gen2C2 ? '전국 기업 신규 대출금리' : '기업 신규 대출금리'}</span>
+          <div style="display:grid;grid-template-columns:126px 1fr 82px;align-items:center;gap:8px;font-size:${smallFs - 1}px;">
+            <span style="font-weight:700;color:#334155;white-space:nowrap;">${gen2C2 ? '기업 신규 대출금리' : '기업 신규 대출금리'}</span>
             <div style="height:13px;background:#E2E8F0;border-radius:999px;overflow:hidden;">
               <div style="width:${loanBarWidthPct}%;height:100%;background:#0284C7;border-radius:999px;"></div>
             </div>
-            <span style="text-align:right;font-weight:900;color:#0C4A6E;">연 ${latestLoanPct.toFixed(2)}%</span>
+            <span style="text-align:right;font-weight:900;color:#0C4A6E;white-space:nowrap;">연 ${latestLoanPct.toFixed(2)}%</span>
           </div>
-          <div style="display:grid;grid-template-columns:128px 1fr 74px;align-items:center;gap:8px;font-size:${smallFs - 1}px;">
-            <span style="font-weight:700;color:#334155;">${gen2C2 ? '도심 오피스 소득수익률' : '권역 기대 임대수익률'}</span>
+          <div style="display:grid;grid-template-columns:126px 1fr 82px;align-items:center;gap:8px;font-size:${smallFs - 1}px;">
+            <span style="font-weight:700;color:#334155;white-space:nowrap;">${gen2C2 ? '도심 오피스 소득수익률' : '권역 기대 임대수익률'}</span>
             <div style="height:13px;background:#E2E8F0;border-radius:999px;overflow:hidden;">
               <div style="width:${yieldBarWidthPct}%;height:100%;background:#0F766E;border-radius:999px;"></div>
             </div>
-            <span style="text-align:right;font-weight:900;color:#115E59;">${gen2C2 ? '연환산' : '연'} ${refYieldPct.toFixed(2)}%</span>
+            <span style="text-align:right;font-weight:900;color:#115E59;white-space:nowrap;">${gen2C2 ? '연환산' : '연'} ${refYieldPct.toFixed(2)}%</span>
           </div>
           <div style="font-size:${captionFs}px;color:#475569;font-weight:600;line-height:1.45;margin-top:2px;">${
             gen2C2
@@ -270,7 +270,7 @@ function buildNewsletterCardHtml(
             <div style="font-size:${smallFs}px;font-weight:800;color:#0F172A;margin-bottom:4px;">${
               monthlyPair === 'molit_band'
                 ? `통계 02 · 금액대별 빌딩 거래 비중 (${topBandObj ? `${topBandObj.lbl} ${topBandObj.pct}%` : '80~150억 미만 52%'})`
-                : `통계 02 · ${gen2C2 ? '전국 기업 대출금리 vs 도심 오피스 소득수익률' : '한국은행 대출금리 vs 기대 임대수익률 비교'}`
+                : `통계 02 · ${gen2C2 ? '기업 신규 대출금리 vs 도심 오피스 수익률' : '한국은행 대출금리 vs 기대 임대수익률 비교'}`
             }</div>
             ${chart2BodyHtml}
           </div>

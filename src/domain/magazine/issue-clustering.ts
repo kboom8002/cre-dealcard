@@ -314,6 +314,7 @@ const BUYER_JARGON_REPLACEMENTS: ReadonlyArray<readonly [RegExp, string]> = [
   [/(?:증여일|증여\s*평가\s*기준일)\s*전후\s*6\s*개월/g, '증여일 전 6개월·후 3개월'],
   [/서울\s*과밀억제권역\s*안에서\s*신설[·/]휴면\s*법인이\s*5년\s*이내에/g, '대도시 과밀억제권역에서 법인을 신설하거나 법령상 휴면법인을 인수한 뒤 5년 이내에'],
   [/공용\s*전기료·청소비·수선충당금/g, '공용 전기료·청소비·승강기 유지비 등 실비'],
+  [/상가\s*임차인은\s*유행\s*업종보다\s*잔여\s*계약기간·입금\s*이력부터\s*(?:먼저\s*)?보세요/g, '상가를 살 때는 임차인의 계약 만기와 월세 입금 내역부터 보세요'],
   [/부터\s+먼저\s+보세요/g, '부터 보세요'],
   [/부과\s*기준이\s*계약서와\s*명세서에\s*명확히\s*정리돼\s*있으면\s*정산\s*분쟁을\s*줄이고\s*매각\s*실사\s*신뢰도\s*높아집니다/g, '계약서와 고지서에 같은 배분 기준을 적어 두면 정산 분쟁을 줄이고 매수인에게도 관리비 산정 근거를 설명할 수 있습니다'],
   [/(?:조달\s*금리가|대출\s*금리가|대출\s*이자율[이가]|금리가)\s*차이\s*납니다/g, '대출금리에 차이가 납니다'],
@@ -404,6 +405,10 @@ export function bandBlindRentInNewsletterBriefing(
     (_full, label: string, numStr: string, wonSuffix?: string) => {
       const n = parseInt(numStr.replace(/,/g, ''), 10);
       if (!Number.isFinite(n) || n <= 0) return _full;
+      if (n >= 2000) {
+        const chun = Math.floor(n / 1000);
+        return `${label} ${chun}천만${wonSuffix || ' 원'}대`;
+      }
       const step = n >= 1000 ? 100 : 50;
       const banded = Math.max(50, Math.floor(n / step) * step);
       return `${label} ${banded.toLocaleString('ko-KR')}만${wonSuffix || ' 원'}대`;

@@ -532,14 +532,18 @@ export interface DealCardHeadlineSource {
 
 const FEATURE_RULES: ReadonlyArray<{ re: RegExp; label: string }> = [
   { re: /전\s*층\s*명도|명도\s*완료/, label: '전층 명도 완료' },
-  { re: /잔금(?:일)?\s*전\s*층\s*공실\s*인도/, label: '전층 공실 인도' },
-  { re: /잔금(?:일)?\s*(?:전\s*층\s*)?(?:공실\s*)?인도/, label: '잔금일 인도' },
+  { re: /잔금(?:일)?\s*전\s*층\s*(?:공실\s*)?인도/, label: '잔금일 전층 인도' },
+  { re: /잔금(?:일)?\s*(?:공실\s*)?인도/, label: '잔금일 인도' },
   { re: /즉시\s*(?:자가\s*사옥\s*|단독\s*사옥\s*)?입주/, label: '즉시입주' },
   { re: /[1-9]층\s*(?:1실만\s*|일부\s*)?공실|일부\s*공실/, label: '일부 공실' },
   { re: /공실.*(?:리뉴얼|신규\s*임차|신규\s*임대|수익\s*개선)|임대\s*재구성/, label: '일부 공실' },
   { re: /먹자골목|활성화\s*상권|번화가/, label: '먹자골목' },
   { re: /생활\s*상권|대단지\s*주거/, label: '생활상권' },
   { re: /정방형\s*코너/, label: '정방형 코너' },
+  {
+    re: /메인\s*(?:거리|상권)\s*(?:전면\s*)?코너.*(?:임대차\s*승계|승계\s*조건)|(?:임대차\s*승계|승계\s*조건).*메인\s*(?:거리|상권)\s*(?:전면\s*)?코너/,
+    label: '임대차 승계 코너',
+  },
   { re: /메인\s*(?:거리|상권)\s*(?:전면\s*)?코너/, label: '메인상권 코너' },
   { re: /경의선\s*숲길|연무장길|가로수길/, label: '전면 코너' },
   { re: /테헤란로\s*코어|코어\s*대형|프라임\s*(?:대형\s*)?오피스|대형\s*오피스/, label: '대로변 코너' },
@@ -598,7 +602,8 @@ function extractHeadlineLocationAnchor(region?: string | null, contextText?: str
   // [CC-04 정책 1] 구 단위로 낮춘 블라인드 카드(예: '종로구', '영등포구', '분당구')에서는 특정 역명 노출을 차단하고 권역명으로 고정
   if (/^[가-힣]{2,5}구$/.test(cleanReg)) {
     if (/^(?:종로구|중구)$/.test(cleanReg)) return '도심권역';
-    return `${cleanReg.replace(/구$/, '')}권`;
+    if (/^영등포구$/.test(cleanReg) && /여의도/.test(ctx)) return '여의도 인접';
+    return cleanReg.replace(/구$/, '');
   }
 
   // 시/군 + 동(경기도 부천 심곡동, 용인 보정동 등) 또는 구를 뺀 핵심 동/권역 추출
@@ -685,8 +690,8 @@ function sanitizeLegacyPointLine(raw: string | null | undefined): string {
   const cleaned = basicNormalize(String(raw ?? ''));
   if (!cleaned) return '';
   if (DISQUALIFIED_IM_SECTION_STUB_RE.test(cleaned)) return '';
-  // 저수익(<3.5%) 노출 문구는 딜카드 장점에서 배제
-  const ym = cleaned.match(/(?:수익률|연)\s*(\d+(?:\.\d+)?)\s*%/);
+  // 저수익(<3.5%) 정밀 소수 노출 문구는 딜카드 장점에서 배제하되, '연 3%대' 같은 정수 대역 구간 표기는 보존
+  const ym = cleaned.match(/(?:수익률|연)\s*(\d+(?:\.\d+)?)\s*%(?!대)/);
   if (ym) {
     const v = parseFloat(ym[1]);
     if (Number.isFinite(v) && v > 0 && v < 3.5) return '';
@@ -720,7 +725,7 @@ export function deriveDealCardHeadlineCandidates(src: DealCardHeadlineSource): s
     if (rule.re.test(joined) && !features.includes(rule.label)) features.push(rule.label);
     if (features.length >= 5) break;
   }
-  if (features.includes('전층 공실 인도')) {
+  if (features.includes('잔금일 전층 인도')) {
     const i = features.indexOf('잔금일 인도');
     if (i >= 0) features.splice(i, 1);
   }

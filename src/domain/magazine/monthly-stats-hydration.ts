@@ -484,6 +484,7 @@ function buildBokLoanRateChart(
     ? (series[series.length - 1]?.primaryValue ?? COMMERCIAL_MORTGAGE.interestRatePct)
     : (singleLivePoint?.corporateLoanRatePct ?? COMMERCIAL_MORTGAGE.interestRatePct);
   const gapPct = Math.round((meta.capRatePct - latestRate) * 100) / 100;
+  const rebOfficeRegion = regionKey === 'cbd' ? '도심' : meta.primaryDistrict;
 
   return {
     id: `${regionKey}-bok_loan_rate_cap_spread`,
@@ -491,8 +492,8 @@ function buildBokLoanRateChart(
     regionLabel,
     chartType: 'bok_loan_rate_cap_spread',
     title: hasLiveRates
-      ? `전국 기업 신규 대출금리 vs ${meta.primaryDistrict} 오피스 소득수익률`
-      : `${meta.primaryDistrict} 조달금리 참고치 vs 오피스 소득수익률`,
+      ? `전국 기업 신규 대출금리 vs ${rebOfficeRegion} 오피스 소득수익률`
+      : `${rebOfficeRegion} 조달금리 참고치 vs 오피스 소득수익률`,
     subtitle: hasLiveRates
       ? '한국은행 예금은행 기업대출금리(신규취급액, 전국 연 %)와 한국부동산원 권역 오피스 소득수익률(분기치×4 연환산 %) 비교'
       : '상업담보 기준금리·신축 본PF 기준금리 참고치와 권역 오피스 소득수익률 비교',
@@ -504,7 +505,7 @@ function buildBokLoanRateChart(
       : '시장 기준 참고치 기준',
     unit: '%',
     highlightMetric: {
-      label: `전국 기업대출금리 · ${meta.primaryDistrict} 소득수익률`,
+      label: `전국 기업대출금리 · ${rebOfficeRegion} 소득수익률`,
       value: `금리 연 ${latestRate.toFixed(2)}% · 소득수익률 연환산 ${meta.capRatePct.toFixed(2)}%`,
       deltaText:
         gapPct >= 0
@@ -514,7 +515,7 @@ function buildBokLoanRateChart(
     },
     series,
     referenceLine: {
-      label: `${meta.primaryDistrict} 오피스 소득수익률(한국부동산원 3분기·연환산)`,
+      label: `${rebOfficeRegion} 오피스 소득수익률(한국부동산원 3분기·연환산)`,
       value: meta.capRatePct,
       displayValue: `연환산 ${meta.capRatePct.toFixed(2)}%`,
     },

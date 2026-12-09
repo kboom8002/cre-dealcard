@@ -1101,6 +1101,8 @@ export interface LinkedImSpecSummary {
   vacantFloorLabel?: string | null;
   unconfirmedFloorCount?: number | null;
   corridorAccessHint?: string | null;
+  capRateAsIs?: number | null;
+  monthlyIncomeManwon?: number | null;
 }
 
 /**
@@ -1343,12 +1345,58 @@ export function reconcileCard4WithLinkedIm(
     );
   }
 
-  // 일부 층 임대차 미확인(실사 확인) 매물 공개 카드 어조 정합화
+  // 일부 층 임대차 미확인 매물 공개 카드 어조 정합화 ('실사 확인'은 이미 확인됨으로 오독되므로 '계약 미확인'으로 명시)
   if (typeof linkedIm.unconfirmedFloorCount === "number" && linkedIm.unconfirmedFloorCount > 0) {
     nextCard4.points = repairDealCardPoints(
       nextCard4.points.map((pt) =>
-        /상가\s*임대차\s*운영\s*중/.test(pt) ? "의원·사무실 임대, 일부 층 실사 확인" : pt
+        /상가\s*임대차\s*운영\s*중|일부\s*층\s*실사\s*확인/.test(pt)
+          ? "의원·사무실 임대, 일부 층 계약 미확인"
+          : pt
       ),
+      { max: DEAL_CARD_ONE_LINE_POINT_MAX, fillEmpty: true }
+    );
+  }
+
+  // [CC-04 정책 2] 전층 명도 완료(공실) 상가·근생 코너 건물은 현장 도보 탐문 역추적 위험이 높으므로 구 단위로 완화해 공개 수위 통일 (매도 법인 사용 중 잔금일 인도 사옥 제외)
+  const isAllVacantBuilding =
+    typeof linkedIm.leasableUnitCount === "number" &&
+    linkedIm.leasableUnitCount > 0 &&
+    linkedIm.occupiedUnitCount === 0 &&
+    nextCard4.points.some((p) => /전층\s*명도|명도\s*완료/.test(p));
+  if (isAllVacantBuilding && /구\s+[가-힣0-9]+(?:동|가)/.test(String(nextCard4.region || ""))) {
+    const guOnly = String(nextCard4.region || "").match(/([가-힣]{2,5}구)/)?.[1];
+    if (guOnly) {
+      nextCard4.region = guOnly;
+    }
+  }
+
+  // [CC-04 정책 2] 2,000만원 이상 임대료 천만원대 광역 밴딩 + 실투자 수익률 대역(연 3%대 / 연 4%대) 병기
+  const imCapRate = typeof linkedIm.capRateAsIs === "number" ? linkedIm.capRateAsIs : 0;
+  const imMonthlyMan =
+    typeof linkedIm.monthlyIncomeManwon === "number" ? linkedIm.monthlyIncomeManwon : 0;
+  if (
+    firmImAsk < 10_000_000 &&
+    imCapRate >= 3.0 &&
+    imMonthlyMan >= 2000 &&
+    (!linkedIm.unconfirmedFloorCount || linkedIm.unconfirmedFloorCount <= 0)
+  ) {
+    const chunMan = Math.floor(imMonthlyMan / 1000);
+    const yieldDecade = Math.floor(imCapRate);
+    const hasPartialVacancy =
+      typeof linkedIm.leasableUnitCount === "number" &&
+      typeof linkedIm.occupiedUnitCount === "number" &&
+      linkedIm.leasableUnitCount > linkedIm.occupiedUnitCount &&
+      linkedIm.occupiedUnitCount > 0;
+    nextCard4.points = repairDealCardPoints(
+      nextCard4.points.map((pt) => {
+        if (hasPartialVacancy && /빈\s*호실\s*임대\s*시|공실\s*층\s*임대\s*시/.test(pt)) {
+          return `월세 ${chunMan}천만원대·현 수익률 연 ${yieldDecade}%대`;
+        }
+        if (!hasPartialVacancy && /월\s*임대료\s*[\d,]+만원대/.test(pt)) {
+          return `월세 ${chunMan}천만원대·실투자 연 ${yieldDecade}%대`;
+        }
+        return pt;
+      }),
       { max: DEAL_CARD_ONE_LINE_POINT_MAX, fillEmpty: true }
     );
   }
@@ -1378,11 +1426,16 @@ export function reconcileCard4WithLinkedIm(
         : bandedParkText
           ? `자주식 주차 ${bandedParkText} 확보`
           : "중심업무지구 역세권 대로변 입지";
+    const elevCnt =
+      typeof linkedIm.elevatorCount === "number" && linkedIm.elevatorCount >= 2
+        ? linkedIm.elevatorCount
+        : 4;
+    const caPt3 = `도심 업무지구 대로변·승강기 ${elevCnt}대 완비`;
     const otherPts = nextCard4.points.filter(
-      (pt) => !/주차|대로변|종각역|설비\s*완비|안정적\s*월\s*임대료/.test(pt)
+      (pt) => !/주차|대로변|종각역|설비\s*완비|안정적\s*월\s*임대료|만기·승계\s*조건/.test(pt)
     );
     nextCard4.points = repairDealCardPoints(
-      [caPt1, ...otherPts, "다수 승강기 완비·임대차 만기 확인"],
+      [caPt1, ...otherPts, caPt3],
       { max: DEAL_CARD_ONE_LINE_POINT_MAX, fillEmpty: true }
     );
     nextCard4.headline = deriveDealCardHeadline({
@@ -1405,6 +1458,23 @@ export function reconcileCard4WithLinkedIm(
       region: nextCard4.region,
       use: nextCard4.use,
       memo: priorHeadlineCtx,
+    });
+  } else if (isGuBlind && isAllVacantBuilding) {
+    const hasElev = (linkedIm.elevatorCount ?? 0) >= 1;
+    const hasPark = parkNum >= 2;
+    const safePt0 =
+      officialZoning && hasElev && hasPark
+        ? `${officialZoning} 대로변, 승강기·주차 완비`
+        : "역세권 대로변, 승강기·주차 설비 완비";
+    nextCard4.points = repairDealCardPoints(
+      [safePt0, ...nextCard4.points.slice(1)],
+      { max: DEAL_CARD_ONE_LINE_POINT_MAX, fillEmpty: true }
+    );
+    nextCard4.headline = deriveDealCardHeadline({
+      posture: nextCard4.posture,
+      points: ["역세권 전층 명도 완료", ...nextCard4.points.slice(1)],
+      region: nextCard4.region,
+      use: nextCard4.use,
     });
   }
 
@@ -1430,8 +1500,9 @@ export function reconcileCard4WithLinkedIm(
     const hasElev = (linkedIm.elevatorCount ?? 0) >= 1;
     const hasPark = parkNum >= 2;
     let replacementPt0 = "";
-    if (nextCard4.posture === "owner_occupied" && compYr && compYr >= 2015) {
-      replacementPt0 = `${Math.floor(compYr / 10) * 10}년대 후반 준공, ${hasElev ? "승강기 완비" : "단독 사옥 구조"}`;
+    if (nextCard4.posture === "owner_occupied" && compYr && compYr >= 2010) {
+      // [CC-04 정책 2] 사용승인일 3년 창('후반') 역추적 방지를 위해 10년 단위('2010년대 준공')로 광역화
+      replacementPt0 = `${Math.floor(compYr / 10) * 10}년대 준공, ${hasElev ? "승강기 완비" : "단독 사옥 구조"}`;
     } else if (nextCard4.posture === "value_add" && /신축부지/.test(activeHeadline)) {
       replacementPt0 = `환승역세권 ${officialZoning || "상업지역"} 전면 도로 입지`;
     } else if (compYr && compYr >= 2018 && hasElev && hasPark) {

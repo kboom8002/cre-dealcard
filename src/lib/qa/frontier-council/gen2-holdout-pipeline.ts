@@ -559,11 +559,11 @@ export const GEN2_HOLDOUT_NEWSLETTERS_6: readonly Gen2RawNewsletterHoldoutInput[
     editionType: 'daily',
     cadenceLabel: '일간 뉴스레터 · 표준',
     issueDate: '2026-12-09',
-    rawHeadline: '성수·강남 중소형 빌딩 실거래·대출 점검',
+    rawHeadline: '성수 근생 월세·강남 사옥 인도 조건',
     rawOgDescription: '성수 코너 근생과 강남 사옥 시황 및 세무·대출 체크포인트를 정리해 드립니다.',
     rawBriefingBullets: [
-      '한국은행 10월 기업대출 신규금리 연 4.55%, 매수 전 복수 금융기관 한도·가산금리 비교',
-      '성수 상가는 임대차 승계 조건, 강남 사옥은 잔금일 공실 인도 조건으로 인근 실거래가 대조',
+      '한국은행 10월 기업대출 신규금리 연 4.55%, 매수 전 은행 2~3곳 한도·가산금리 비교',
+      '성수 근생은 임대차 승계, 강남 사옥은 잔금일 공실 조건으로 실거래 대조',
       '매매계약 전 임대차계약서 만기일과 최근 1년 월세 입금 내역·공실 인도 약정 대조',
     ],
     rawArticles: [
@@ -651,8 +651,8 @@ export const GEN2_HOLDOUT_NEWSLETTERS_6: readonly Gen2RawNewsletterHoldoutInput[
     rawHeadline: '서울 중소형 거래 48%가 50~100억',
     rawOgDescription: '주간 빌딩 거래 흐름과 성수·분당·동대문 추천 매물 3건을 안내드립니다.',
     rawBriefingBullets: [
-      '3분기 서울 중소형 통건물(30억 이상·1,000평 미만 자체 집계) 거래 210건 중 50~100억 미만 101건(48%)',
-      '성수 추천 상가는 실투자금(매매가-보증금) 대비 수익률 연 3%대 초반, 분당 서현동 상가는 전층 명도 완료',
+      '3분기 서울 중소형 통건물 거래 210건 중 50~100억 미만 101건(48%, 자체 집계)',
+      '성수 추천 근생은 실투자금(매매가-보증금) 대비 수익률 연 3%대 초반, 분당 역세권 근생은 전층 명도 완료',
       '담보대출 상담 전 임대차계약서와 최근 월세 입금 내역을 대조해 연체 여부 확인 필수',
     ],
     rawArticles: [
@@ -713,11 +713,11 @@ export const GEN2_HOLDOUT_NEWSLETTERS_6: readonly Gen2RawNewsletterHoldoutInput[
     issueDate: '2026-12-08',
     useBrokerNamePreset: true,
     rawHeadline: '이번 주 빌딩 브리핑',
-    rawOgDescription: '수원시청역 대로변 60억대 근생(3층 일부 공실) 매물 1건과 공실 층 검토 포인트를 전해드립니다.',
+    rawOgDescription: '수원시청역 대로변 60억대 근생의 현행 월세와 3층 빈 호실 1곳의 임대 조건을 전해드립니다.',
     rawBriefingBullets: [
-      '이번 주 검토 매물은 수원시청역 일반상업지역 대로변 60억대 근생빌딩(3층 일부 공실 포함)',
-      // Deliberate unbanded exact rent trap (`월세 2,330만 원`) -> must be auto-banded to `2,300만 원대`!
-      '현행 임대 호실 합산 월세 2,330만 원, 3층 공실 임대 시 월세 수입 추가 확보 가능',
+      '이번 주 검토 매물은 수원시청역 일반상업지역 대로변 60억대 근생빌딩(3층 빈 호실 1곳 포함)',
+      // Deliberate unbanded exact rent trap (`월세 2,330만 원`) -> must be auto-banded to `2천만 원대`!
+      '현행 임대 호실 합산 월세 2,330만 원, 3층 빈 호실 임대 시 월세 수입 추가 확보 가능',
       '매도인 잔금 일정 협의 가능, 현장 답사 및 호실별 임대차 내역 별도 안내',
     ],
     rawArticles: [
@@ -735,7 +735,7 @@ export const GEN2_HOLDOUT_NEWSLETTERS_6: readonly Gen2RawNewsletterHoldoutInput[
         channel: 'culture_lifestyle',
         rawTitle: '상가 업종 전환 전 건축물대장 위반건축물 기재 여부와 주차장 상태 확인 필수',
         rawSummary:
-          '공실 층에 병·의원이나 학원을 새로 들일 때 기존 건축물대장상 위반건축물 표기가 있으면 영업 허가가 제한될 수 있습니다. 계약 전 건축물대장과 기계식·자주식 주차 설비 작동 상태를 반드시 점검하세요.',
+          '빈 호실에 병·의원이나 학원을 새로 들일 때 기존 건축물대장상 위반건축물 표기가 있으면 영업 허가가 제한될 수 있습니다. 계약 전 건축물대장과 기계식·자주식 주차 설비 작동 상태를 반드시 점검하세요.',
       },
     ],
     dealRefs: ['DC-02'],
@@ -752,7 +752,7 @@ export const GEN2_HOLDOUT_NEWSLETTERS_6: readonly Gen2RawNewsletterHoldoutInput[
     editionType: 'monthly',
     cadenceLabel: '월간 뉴스레터 · 옵션 A',
     issueDate: '2026-12-01',
-    rawHeadline: '도심·강남 빌딩 실거래·금리 점검',
+    rawHeadline: '대출금리 4.55%, 도심 오피스 수익률 상회',
     rawOgDescription: '도심·강남 통건물 실거래 추이와 한국은행 기업 대출금리 비교 리포트를 보내드립니다.',
     rawBriefingBullets: [
       '종로·중구 통건물 실거래 10월 15건으로 전월(12건) 대비 3건(+25.0%) 증가(신고기한 30일 반영)',
@@ -804,7 +804,7 @@ export const GEN2_HOLDOUT_NEWSLETTERS_6: readonly Gen2RawNewsletterHoldoutInput[
     editionType: 'monthly',
     cadenceLabel: '월간 뉴스레터 · 엣지(21px)',
     issueDate: '2026-12-02',
-    rawHeadline: '영등포·여의도 50~100억 거래 22건',
+    rawHeadline: '영등포 50~100억 미만 22건',
     rawOgDescription: '영등포·여의도 최근 6개월 금액대별 빌딩 거래 비중과 권역 비공개 매물을 확인해 보세요.',
     rawBriefingBullets: [
       '최근 6개월 영등포·여의도 거래 40건 중 50억 이상~100억 미만 22건(55%, 국토부 실거래 자체 집계)',
@@ -816,15 +816,15 @@ export const GEN2_HOLDOUT_NEWSLETTERS_6: readonly Gen2RawNewsletterHoldoutInput[
         id: 'g2-m2-1',
         topic: '상업부동산',
         channel: 'real_estate',
-        rawTitle: '영등포·선유도역 일대 빌딩, 대지 면적과 인근 실거래 평당가 비교',
+        rawTitle: '영등포·여의도 역세권 빌딩, 대지 면적과 인근 실거래 평당가 비교',
         rawSummary:
-          '지하철 9호선 선유도역과 여의도 업무지구 인접 권역은 중소형 사옥과 근생 매수 문의가 꾸준히 이어지는 지역입니다. 매수 검토 시 같은 예산에서 확보 가능한 대지 면적과 평당 단가를 용도지역·도로 조건이 비슷한 인근 거래 사례와 비교해 보시기 바랍니다.',
+          '영등포·여의도 업무지구 인접 권역에서 중소형 사옥이나 근생빌딩을 검토하실 때는 대지 지분과 도로 접면 조건을 함께 보셔야 합니다. 같은 예산에서 확보 가능한 대지 면적과 평당 단가를 용도지역이 비슷한 인근 실거래 사례와 비교해 보시기 바랍니다.',
       },
       {
         id: 'g2-m2-2',
         topic: '상권·임차',
         channel: 'commercial_trend',
-        rawTitle: '의원·카페 입점 근생빌딩, 업종 구성과 함께 층별 잔여 계약기간 점검',
+        rawTitle: '의원·카페 근생, 업종 구성과 층별 잔여 만기 점검',
         rawSummary:
           '유동인구가 뒷받침되는 역세권 근린생활시설은 의원·약국·카페 업종의 장기 임차 선호가 높습니다. 매수 전 임대차 현황표의 층별 계약 만기일과 최근 월세 납부 이력을 함께 대조해 인수 후 현금흐름을 확인하시기 바랍니다.',
       },
@@ -919,18 +919,18 @@ function resolvePostureBlindNoticeCold(
   annualRentWon: number,
 ): string {
   if (prop.posture === 'development') {
-    return '링크 수신 고객 전용 1:1 비공개 검토 요약본(검색 비노출)입니다. 지번·매도 희망가와 토지·명도 상세는 상세 자료 요청 시 안내해 드립니다.';
+    return '수신 고객 전용 1:1 비공개 요약본(검색 비노출)입니다. 지번·매도 희망가와 토지·명도 상세는 상세 자료 요청 시 안내해 드립니다.';
   }
   if (prop.posture === 'owner_occupier' || annualRentWon <= 0) {
-    return '링크 수신 고객 전용 1:1 비공개 검토 요약본(검색 비노출)입니다. 지번·매도 희망가와 층별 면적·인도 조건은 상세 자료 요청 시 안내해 드립니다.';
+    return '수신 고객 전용 1:1 비공개 요약본(검색 비노출)입니다. 지번·매도 희망가와 층별 면적·인도 조건은 상세 자료 요청 시 안내해 드립니다.';
   }
   if (prop.imAskingPriceManwon >= 10_000_000) {
-    return '1:1 비공개 검토 요약본(검색 비노출)입니다. 비밀유지확약(CA) 체결 후 상세 주소와 임대차·수익 자료를 안내해 드립니다.';
+    return '1:1 비공개 요약본(검색 비노출)입니다. 비밀유지확약(CA) 체결 후 상세 주소와 임대차·수익 자료를 안내해 드립니다.';
   }
   if (prop.dcAskingPriceManwon <= 0) {
-    return '링크 수신 고객 전용 1:1 비공개 검토 요약본(검색 비노출)입니다. 지번·매도 희망가 수준과 호실별 임대차 내역은 상세 자료 요청 시 안내해 드립니다.';
+    return '수신 고객 전용 1:1 비공개 요약본(검색 비노출)입니다. 지번·매도 희망가 수준과 호실별 임대차 내역은 상세 자료 요청 시 안내해 드립니다.';
   }
-  return '링크 수신 고객 전용 1:1 비공개 검토 요약본(검색 비노출)입니다. 지번·매도 희망가와 호실별 임대차 내역은 상세 자료 요청 시 안내해 드립니다.';
+  return '수신 고객 전용 1:1 비공개 요약본(검색 비노출)입니다. 지번·매도 희망가와 호실별 임대차 내역은 상세 자료 요청 시 안내해 드립니다.';
 }
 
 function fmtColdEokReadout(manwon: number): string {
@@ -1001,6 +1001,19 @@ export function runGen2ColdHoldoutPipeline(): Gen2ColdShowcaseBundle {
     });
     const analysis = analyzeParsedRentRollForIm(parsedTsv, { asOfYmd: GEN2_AS_OF_YMD });
 
+    const askWon = prop.imAskingPriceManwon * 10_000;
+    const totalDepositWon = analysis.leasableDepositManwon * 10_000;
+    const annualRentWon = analysis.totalMonthlyIncomeManwon * 10_000 * 12;
+    const netInvestWon = Math.max(1, askWon - totalDepositWon);
+    const capRateAsIs =
+      askWon > 0 && annualRentWon > 0
+        ? Math.round((annualRentWon / netInvestWon) * 10000) / 100
+        : 0;
+    const grossOnAsk =
+      askWon > 0 && annualRentWon > 0
+        ? Math.round((annualRentWon / askWon) * 10000) / 100
+        : 0;
+
     // --- B. Cold DealCard via `parseMemoIntoCard4` + `reconcileCard4WithLinkedIm` + `normalizeDealCardCopy`
     const parsedCard = parseMemoIntoCard4(prop.rawBrokerMemo, {
       posture: prop.card4Posture,
@@ -1010,8 +1023,8 @@ export function runGen2ColdHoldoutPipeline(): Gen2ColdShowcaseBundle {
       ? analysis.vacantLeasableRows[0].floor.replace(/^(\d+)F$/i, '$1층')
       : null;
     const corridorHint =
-      /9호선/.test(prop.locationNote) && /영등포/.test(prop.address)
-        ? '9호선 이용, 여의도 업무지구 접근 양호'
+      /여의도|영등포/.test(`${prop.locationNote} ${prop.address}`) && /영등포/.test(prop.address)
+        ? '여의도·영등포 업무지구 접근 양호'
         : null;
     const reconciled = reconcileCard4WithLinkedIm(parsedCard, {
       buildingId: prop.buildingId,
@@ -1025,13 +1038,13 @@ export function runGen2ColdHoldoutPipeline(): Gen2ColdShowcaseBundle {
       parkingLabel: prop.parkingLabel,
       elevatorCount: prop.elevatorCount,
       leasableUnitCount:
-        analysis.totalMonthlyIncomeManwon > 0 || analysis.leasableMonthlyRentManwon > 0
-          ? analysis.leasableRows.length
-          : null,
+        analysis.leasableRows.length > 0 ? analysis.leasableRows.length : null,
       occupiedUnitCount: analysis.occupiedLeasableRows.length,
       vacantFloorLabel: vacFlrHint,
       unconfirmedFloorCount: analysis.unconfirmedSynthesizedRows.length,
       corridorAccessHint: corridorHint,
+      capRateAsIs,
+      monthlyIncomeManwon: analysis.leasableMonthlyRentManwon,
     }).reconciledCard4;
 
     const priceBand =
@@ -1070,19 +1083,6 @@ export function runGen2ColdHoldoutPipeline(): Gen2ColdShowcaseBundle {
         normalizedCard.points[2] || '상세 계약 조건 별도 안내',
       ],
     };
-
-    const askWon = prop.imAskingPriceManwon * 10_000;
-    const totalDepositWon = analysis.leasableDepositManwon * 10_000;
-    const annualRentWon = analysis.totalMonthlyIncomeManwon * 10_000 * 12;
-    const netInvestWon = Math.max(1, askWon - totalDepositWon);
-    const capRateAsIs =
-      askWon > 0 && annualRentWon > 0
-        ? Math.round((annualRentWon / netInvestWon) * 10000) / 100
-        : 0;
-    const grossOnAsk =
-      askWon > 0 && annualRentWon > 0
-        ? Math.round((annualRentWon / askWon) * 10000) / 100
-        : 0;
 
     let expDepositWon = 0;
     let expAnnualRentWon = 0;
@@ -1164,20 +1164,20 @@ export function runGen2ColdHoldoutPipeline(): Gen2ColdShowcaseBundle {
       );
       postAcquisitionPlan = `매도인이 잔금 후 6개월 내에 명도하는 조건을 매매계약서 특약으로 확정하고, 명도 완료 시까지 잔금 일부 유보 및 지연 시 위약금 조항을 함께 두시길 권장합니다.`;
     } else if (annualRentWon <= 0) {
-      handoverLead = `${prop.rawHandoverCondition} — 전층 공실로 현행 임대수입 0원(매매가 대비 현행 임대수익률 0.00%, 리모델링 후 수익률 별도 산정)`;
+      handoverLead = `${prop.rawHandoverCondition} — 현재 임대수입 없음(매매가 대비 현행 임대수익률 0.00%, 리모델링·신규 임대 후 별도 산정)`;
       thesisPoints.push(
         {
-          headline: `${analysis.vacantLeasableRows.length}개 층 전층 명도 완료 — 즉시 사옥 사용·리모델링 착수 가능`,
-          brief: `기존 임차인 퇴거 협의 부담 없이 리모델링 인허가·공사 일정을 계획하거나 용도 확인 후 단독 사옥·통임대로 활용할 수 있습니다.`,
+          headline: `${analysis.vacantLeasableRows.length}개 층 전층 명도 완료 — 용도·인허가 검토 후 사옥·리모델링 활용`,
+          brief: `기존 임차인 퇴거 협의 부담 없이 건축물 용도 및 공사 인허가 요건을 검토한 뒤 단독 사옥이나 통임대 공간으로 활용할 수 있습니다.`,
         },
         {
           headline: `${prop.zoning} 대지 ${landPy.toLocaleString('ko-KR')}평 · ${gfaDisplayText} (연면적 평당 약 ${gfaPerPyMan.toLocaleString('ko-KR')}만원 · 대지 평당 약 ${landPerPyMan.toLocaleString('ko-KR')}만원)`,
-          brief: `${prop.locationNote} 입지로 층별 병의원·학원을 새로 맞추거나 업무 공간으로 구성하기 적합합니다.`,
+          brief: `${prop.locationNote} 입지로 층별 병의원·학원을 새로 유치하거나 업무 공간으로 구성하기 적합합니다.`,
         },
       );
-      postAcquisitionPlan = '매수 목적에 맞춰 용도·인허가 검토 후 단독 사옥 활용 또는 내외관 수선·인근 시세 기반 신규 임차 구성 권장';
+      postAcquisitionPlan = '매수 목적에 맞춰 건축물 용도·인허가 요건 검토 후 단독 사옥 활용 또는 내외관 수선·인근 시세 기반 신규 임차 구성 권장';
     } else if (analysis.unconfirmedSynthesizedRows.length > 0) {
-      handoverLead = `수익률은 ${unconfirmedFloors} 임대차 확인 후 확정 (현재 확인된 ${analysis.occupiedLeasableRows.length}개 층: 보증금 ${fmtColdEokReadout(analysis.leasableDepositManwon)}·월세 ${fmtColdEokReadout(analysis.leasableMonthlyRentManwon)}, 확인 층만 단순 반영 시 실투자금 ${fmtColdEokReadout(prop.imAskingPriceManwon - analysis.leasableDepositManwon)} 대비 잠정 연 ${capRateAsIs.toFixed(2)}%)`;
+      handoverLead = `수익률은 ${unconfirmedFloors} 임대차 확인 후 확정 (현재 확인된 ${analysis.occupiedLeasableRows.length}개 층: 보증금 ${fmtColdEokReadout(analysis.leasableDepositManwon)}·월세 ${fmtColdEokReadout(analysis.leasableMonthlyRentManwon)})`;
       thesisPoints.push(
         {
           headline: `${prop.locationNote} (${prop.zoning} · 대지 ${landPy.toLocaleString('ko-KR')}평 · ${gfaDisplayText})`,
@@ -1185,7 +1185,7 @@ export function runGen2ColdHoldoutPipeline(): Gen2ColdShowcaseBundle {
         },
         {
           headline: `확인된 ${analysis.occupiedLeasableRows.length}개 층(보증금 ${fmtColdEokReadout(analysis.leasableDepositManwon)} · 월세 ${fmtColdEokReadout(analysis.leasableMonthlyRentManwon)}) 승계 및 ${unconfirmedFloors} 실사 후 수익률 확정`,
-          brief: `전체 임대수익률은 미기재된 ${unconfirmedFloors}의 점유 상태와 계약 조건을 실사 확인한 뒤 확정합니다(확인된 ${analysis.occupiedLeasableRows.length}개 층만 단순 반영 시 잠정 연 ${capRateAsIs.toFixed(2)}%).`,
+          brief: `전체 임대수익률은 미기재된 ${unconfirmedFloors}의 점유 상태와 계약 조건을 실사 확인한 뒤 확정합니다(확인된 ${analysis.occupiedLeasableRows.length}개 층만 단순 반영 시 실투자금 ${fmtColdEokReadout(prop.imAskingPriceManwon - analysis.leasableDepositManwon)} 대비 잠정 연 ${capRateAsIs.toFixed(2)}%).`,
         },
       );
       postAcquisitionPlan = `실사 전 확인된 ${analysis.occupiedLeasableRows.length}개 층 임대료(월 ${fmtColdEokReadout(analysis.leasableMonthlyRentManwon)}·보증금 ${fmtColdEokReadout(analysis.leasableDepositManwon)}) 우선 대조 후 ${unconfirmedFloors} 계약 조건을 반영해 최종 수익률 확정`;
@@ -1199,11 +1199,11 @@ export function runGen2ColdHoldoutPipeline(): Gen2ColdShowcaseBundle {
         Math.round(
           ((analysis.leasableMonthlyRentManwon * 10_000 * 12) / netInvestWon) * 10000,
         ) / 100;
-      handoverLead = `임대 대상 ${analysis.leasableRows.length}실 중 ${analysis.occupiedLeasableRows.length}실 임대 중(보증금 ${fmtColdEokReadout(analysis.leasableDepositManwon)} · 월세 ${fmtColdEokReadout(analysis.leasableMonthlyRentManwon)}${auxText} = 월 합계 ${fmtColdEokReadout(analysis.totalMonthlyIncomeManwon)}), ${vacLabel} 공실(인근 시세 가정치 보증금 ${fmtColdEokReadout(analysis.expectedVacancyDepositManwon)}·월 ${fmtColdEokReadout(analysis.expectedVacancyMonthlyRentManwon)})`;
+      handoverLead = `임대 대상 ${analysis.leasableRows.length}실 중 ${analysis.occupiedLeasableRows.length}실 임대 중(보증금 ${fmtColdEokReadout(analysis.leasableDepositManwon)} · 월세 ${fmtColdEokReadout(analysis.leasableMonthlyRentManwon)}${auxText} = 월 합계 ${fmtColdEokReadout(analysis.totalMonthlyIncomeManwon)}), ${vacLabel} 공실(인근 시세 기준 추정 보증금 ${fmtColdEokReadout(analysis.expectedVacancyDepositManwon)}·월 ${fmtColdEokReadout(analysis.expectedVacancyMonthlyRentManwon)})`;
       thesisPoints.push(
         {
-          headline: `보증금 차감 연 ${capRateAsIs.toFixed(2)}%${analysis.auxiliaryMonthlyIncomeManwon > 0 ? `(호실 월세만 반영 시 연 ${baseLeaseOnlyCapPct.toFixed(2)}%, 매매가 대비 총수입 ${grossOnAsk.toFixed(2)}%)` : ''}`,
-          brief: `실투자금 ${fmtColdEokReadout(prop.imAskingPriceManwon - analysis.leasableDepositManwon)} 기준 현행 연 ${capRateAsIs.toFixed(2)}%(${analysis.occupiedLeasableRows.length}실 월세 ${fmtColdEokReadout(analysis.leasableMonthlyRentManwon)}${auxText}, 중계기 계약기간·해지 조건 확인)이며, ${attachKoreanObjectParticle(vacLabel)} 인근 시세 가정치(보증금 ${fmtColdEokReadout(analysis.expectedVacancyDepositManwon)}·월 ${fmtColdEokReadout(analysis.expectedVacancyMonthlyRentManwon)})로 임대 시 연 ${capRateStabilized.toFixed(2)}%(실투자금 ${fmtColdEokReadout(prop.imAskingPriceManwon - analysis.leasableDepositManwon - analysis.expectedVacancyDepositManwon)}) 예상입니다.`,
+          headline: `실투자금 기준 연 ${capRateAsIs.toFixed(2)}%${analysis.auxiliaryMonthlyIncomeManwon > 0 ? `(옥상 중계기 수입 포함 · 매매가 대비 총수입 ${grossOnAsk.toFixed(2)}%)` : ''}`,
+          brief: `보증금 차감 실투자금 ${fmtColdEokReadout(prop.imAskingPriceManwon - analysis.leasableDepositManwon)} 기준 호실 월세만 반영 시 연 ${baseLeaseOnlyCapPct.toFixed(2)}%, 중계기 임대료를 합산하면 연 ${capRateAsIs.toFixed(2)}%이며, ${attachKoreanObjectParticle(vacLabel)} 인근 시세 기준 추정(보증금 ${fmtColdEokReadout(analysis.expectedVacancyDepositManwon)}·월 ${fmtColdEokReadout(analysis.expectedVacancyMonthlyRentManwon)})으로 임대 시 연 ${capRateStabilized.toFixed(2)}% 예상입니다.`,
         },
         {
           headline: `${prop.zoning} 대지 ${landPy.toLocaleString('ko-KR')}평 · ${gfaDisplayText} (${prop.parkingLabel})`,
@@ -1215,7 +1215,7 @@ export function runGen2ColdHoldoutPipeline(): Gen2ColdShowcaseBundle {
       if (analysis.missingExpiryOccupiedRows.length > 0) {
         dueDiligenceParts.push(`만기 미기재 ${analysis.missingExpiryOccupiedRows.length}실 계약기간`);
       }
-      postAcquisitionPlan = `${vacLabel}(인근 시세 가정치 보증금 ${fmtColdEokReadout(analysis.expectedVacancyDepositManwon)}·월세 ${fmtColdEokReadout(analysis.expectedVacancyMonthlyRentManwon)}) 신규 임대 추진${dueDiligenceParts.length > 0 ? ` 및 ${dueDiligenceParts.join('·')} 확인 후 인수 조건 확정 권장` : ' 권장'}`;
+      postAcquisitionPlan = `${vacLabel}(인근 시세 기준 추정 보증금 ${fmtColdEokReadout(analysis.expectedVacancyDepositManwon)}·월세 ${fmtColdEokReadout(analysis.expectedVacancyMonthlyRentManwon)}) 신규 임대 추진${dueDiligenceParts.length > 0 ? ` 및 ${dueDiligenceParts.join('·')} 확인 후 인수 조건 확정 권장` : ' 권장'}`;
       occupancySummaryLabel = '임대 호실 · 공실 현황';
       occupancySummaryValue = `임대 대상 ${analysis.leasableRows.length}실 중 ${analysis.occupiedLeasableRows.length}실 · ${vacLabel} 공실`;
       facilitySummaryLabel = analysis.auxiliaryMonthlyIncomeManwon > 0 ? '주차 · 부대수익 구성' : '편의 설비 현황';
@@ -1240,22 +1240,24 @@ export function runGen2ColdHoldoutPipeline(): Gen2ColdShowcaseBundle {
           brief:
             parkingCountNum >= 8
               ? `${prop.parkingLabel}와 승강기 ${prop.elevatorCount}대를 갖춰 임차인 출입과 방문객 주차 여건이 양호합니다.`
-              : `${prop.parkingLabel}와 승강기 ${prop.elevatorCount}대를 갖춰 임차인 상시 출입과 층간 이동이 실용적입니다.`,
+              : expiredLabels
+                ? `${prop.parkingLabel}와 승강기 ${prop.elevatorCount}대를 갖춰 임차인·방문객 출입과 층간 이동이 편리합니다.`
+                : `${prop.parkingLabel}와 승강기 ${prop.elevatorCount}대를 갖춰 상가·병의원 내방객 동선이 편리합니다.`,
         },
         isInstitutionalOffice
           ? {
               headline: `${ownerNote}${analysis.occupiedLeasableRows.length}개 임대 호실 승계${expiredLabels ? ` (만기 경과 ${expiredLabels} 갱신 여부 확인 필요)` : ''}`,
-              brief: `매매가 ${fmtExactKoreanMoney(prop.imAskingPriceManwon)} 대비 연 ${grossOnAsk.toFixed(2)}%(임대료 연 ${fmtExactKoreanMoney(analysis.leasableMonthlyRentManwon * 12)} 기준, 보증금 ${fmtExactKoreanMoney(analysis.leasableDepositManwon)} 차감 단순 연 ${capRateAsIs.toFixed(2)}%)이며, 관리비·운영비를 반영한 순영업소득(NOI) 수익률과 잔여 임대기간(WALE)은 CA 체결 후 실사 자료로 별도 제시합니다.`,
+              brief: `매매가 ${fmtExactKoreanMoney(prop.imAskingPriceManwon)} 대비 연 ${grossOnAsk.toFixed(2)}%(보증금 차감 단순 연 ${capRateAsIs.toFixed(2)}%)이며, 순영업소득(NOI) 수익률과 가중평균 잔여 임대기간(WALE)은 CA 체결 후 실사 자료로 제시합니다.`,
             }
           : {
-              headline: `${ownerNote}${analysis.occupiedLeasableRows.length}개 전유 임대 호실 승계${expiredLabels ? ` (만기 경과 ${expiredLabels} 갱신 여부 확인 필요)` : ' (공용·부설주차 제외 전층 임대)'}`,
+              headline: `${ownerNote}${analysis.occupiedLeasableRows.length}개 전유 임대 호실 승계${expiredLabels ? ` (만기 경과 ${expiredLabels} 갱신 여부 확인 필요)` : ' (주차장 외 전층 임대 중)'}`,
               brief: `보증금 ${fmtExactKoreanMoney(analysis.leasableDepositManwon)} · 월 임대료 ${fmtExactKoreanMoney(analysis.leasableMonthlyRentManwon)}(연 ${fmtExactKoreanMoney(analysis.leasableMonthlyRentManwon * 12)}) · 실투자금 ${fmtExactKoreanMoney(prop.imAskingPriceManwon - analysis.leasableDepositManwon)} 기준 연 ${capRateAsIs.toFixed(2)}%(매매가 대비 ${grossOnAsk.toFixed(2)}%)입니다.`,
             },
       );
       postAcquisitionPlan = isInstitutionalOffice
-        ? `매매가 대비 연 ${grossOnAsk.toFixed(2)}%(임대료 기준) · CA 체결 후 운영비 반영 순영업소득(NOI) 및 만기 경과 ${expiredLabels} 갱신 조건 실사 확인`
+        ? `매매가 대비 연 ${grossOnAsk.toFixed(2)}%(임대료 기준) · 도심권 오피스 비교 사례 및 순영업소득(NOI)·만기 경과 ${expiredLabels} 갱신 조건 CA 후 실사 확인`
         : expiredLabels
-          ? `임대차표 기재 월세로 계산한 연 수익률은 ${capRateAsIs.toFixed(2)}%입니다. 만기가 지난 ${attachKoreanTopicParticle(expiredLabels)} 갱신 여부와 최근 입금액을 확인하고 재계약 시 시세 반영을 검토하세요.`
+          ? `연 임대료 ${fmtExactKoreanMoney(analysis.leasableMonthlyRentManwon * 12)}은 보증금 차감 실투자금 ${fmtExactKoreanMoney(prop.imAskingPriceManwon - analysis.leasableDepositManwon)} 기준 연 ${capRateAsIs.toFixed(2)}%(매매가 대비 ${grossOnAsk.toFixed(2)}%)입니다. 만기가 지난 ${attachKoreanTopicParticle(expiredLabels)} 갱신 여부와 최근 입금 내역을 확인하신 뒤 재계약 시 시세 반영을 검토하시길 권합니다.`
           : `임대차 ${analysis.occupiedLeasableRows.length}건 승계 시 연 ${capRateAsIs.toFixed(2)}%(연 임대료 ${fmtExactKoreanMoney(analysis.leasableMonthlyRentManwon * 12)} ÷ 실투자금 ${fmtExactKoreanMoney(prop.imAskingPriceManwon - analysis.leasableDepositManwon)}) · 호실별 관리비 정산 확인 및 재계약 시 상권 시세 반영 검토`;
       occupancySummaryLabel = '층별 임대 · 점유 현황';
       occupancySummaryValue = `${ownerNote}${analysis.occupiedLeasableRows.length}개 전유 호실 임대 승계`;

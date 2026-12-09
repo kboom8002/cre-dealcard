@@ -203,7 +203,7 @@ function renderCoverSlide(
     : `<div class="cover-media cover-media-abstract" style="padding:36px 32px;justify-content:center;gap:16px;">
         <div style="border:1px solid rgba(255,255,255,0.22);background:rgba(255,255,255,0.06);border-radius:14px;padding:26px 24px;width:100%;max-width:420px;display:flex;flex-direction:column;gap:14px;">
           <div style="display:flex;justify-content:space-between;align-items:center;">
-            <span class="abstract-badge" style="font-size:15px;padding:6px 14px;letter-spacing:0.12em;">CRE DEAL · BRIEF</span>
+            <span class="abstract-badge" style="font-size:14.5px;padding:6px 14px;letter-spacing:0.04em;">매물 핵심 요약</span>
             <span style="font-size:11.5px;color:rgba(255,255,255,0.72);font-weight:700;">실사진 비공개 매물</span>
           </div>
           <div style="font-size:16px;font-weight:800;color:#F8FAFC;line-height:1.4;">${esc(data.address || mainTitle)}</div>
@@ -291,7 +291,7 @@ function renderSummarySlide(slideNum: number, kicker: string, title: string, dat
       .map((m) => {
         const val = `${m.value ?? '-'}${m.unit ? ` ${m.unit}` : ''}`.trim();
         const isAccent = /수익률|매매|희망가|Cap/i.test(String(m.label));
-        return `<div class="sum-kpi">
+        return `<div class="sum-kpi" style="display:flex;flex-direction:column;justify-content:center;padding-bottom:12px;">
           <div class="sk-lbl">${esc(m.label)}</div>
           <div class="sk-val ${isAccent ? 'accent' : ''}">${esc(val)}</div>
           ${m.sub ? `<div class="sk-sub">${esc(m.sub)}</div>` : ''}
@@ -979,7 +979,7 @@ function renderYieldSlide(slideNum: number, kicker: string, title: string, data:
       <div class="rone-chart-title">연간 임대수입 및 월 현금흐름 구조 (실측 렌트롤 기준)</div>
       <div style="display:flex;flex-direction:column;gap:10px;">
         <div>
-          <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:800;color:var(--ink);margin-bottom:4px;">
+          <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:800;color:var(--ink);margin-bottom:7px;">
             <span>현행 연간 임대수입 (월 ${monthlyAsIsMan.toLocaleString('ko-KR')}만 원)</span>
             <span>${fmtEok(annualRent)} · 연 ${capAsIs.toFixed(2)}%</span>
           </div>
@@ -990,7 +990,7 @@ function renderYieldSlide(slideNum: number, kicker: string, title: string, data:
         ${
           expAnnualKrw > annualRent
             ? `<div>
-                <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:800;color:var(--brassInk);margin-bottom:4px;">
+                <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:800;color:var(--brassInk);margin-bottom:7px;">
                   <span>공실 임대 후 기대수입 (월 ${monthlyExpMan.toLocaleString('ko-KR')}만 원 가정)</span>
                   <span>${fmtEok(expAnnualKrw)} · 연 ${capStab.toFixed(2)}%</span>
                 </div>
@@ -999,11 +999,11 @@ function renderYieldSlide(slideNum: number, kicker: string, title: string, data:
                 </div>
               </div>`
             : `<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-                <div style="background:var(--tint);border:1px solid var(--line);border-left:3px solid var(--ink);border-radius:6px;padding:7px 10px;">
+                <div style="background:var(--tint);border:1px solid var(--line);border-left:3px solid var(--ink);border-radius:6px;padding:8px 11px;">
                   <div style="font-size:10.5px;color:var(--mute);font-weight:700;">연간 임대수입 (1년 현금흐름)</div>
                   <div style="font-size:12.5px;font-weight:900;color:var(--ink);margin-top:2px;">연 ${Math.round(annualRent / 10_000).toLocaleString('ko-KR')}만 원 (월 ${monthlyAsIsMan.toLocaleString('ko-KR')}만)</div>
                 </div>
-                <div style="background:var(--tint);border:1px solid var(--line);border-left:3px solid var(--brass);border-radius:6px;padding:7px 10px;">
+                <div style="background:var(--tint);border:1px solid var(--line);border-left:3px solid var(--brass);border-radius:6px;padding:8px 11px;">
                   <div style="font-size:10.5px;color:var(--mute);font-weight:700;">승계 보증금 (인수 시 차감 채무)</div>
                   <div style="font-size:12.5px;font-weight:900;color:var(--ink);margin-top:2px;">${Math.round(totalDeposit / 10_000).toLocaleString('ko-KR')}만 원 (매매가의 ${depositSharePct}%)</div>
                 </div>
@@ -1011,7 +1011,7 @@ function renderYieldSlide(slideNum: number, kicker: string, title: string, data:
         }
       </div>
     </div>
-    <div class="rone-chart-card" style="flex:1;justify-content:space-between;gap:8px;padding:12px 15px;">
+    <div class="rone-chart-card" style="flex:1;justify-content:space-between;gap:10px;padding:14px 16px;">
       <div class="rone-chart-title">임대 운영 · 자본 구성 요약 (실측 렌트롤 기준)</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
         <div style="background:var(--tint);border:1px solid var(--line);border-radius:6px;padding:8px 11px;">
@@ -1038,6 +1038,46 @@ function renderYieldSlide(slideNum: number, kicker: string, title: string, data:
     </div>
   </div>`;
 
+  // [CC-04 정책 1] 1,000억 이상 기관급 오피스(IM-06)는 구 단위 지가 차트 대신 도심권(CBD) 오피스 실거래 단가 비교 표 + 지가 요약 병행
+  const institutionalCbdCompCard = `<div class="rone-chart-card" style="justify-content:space-between;gap:10px;padding:13px 15px;">
+    <div class="rone-chart-title">도심권(CBD) 대형 오피스 실거래 단가 비교 (최근 3개년 · 연면적 기준)</div>
+    <table class="kv-clean compact" style="margin:0;width:100%;font-size:12px;">
+      <thead>
+        <tr style="background:var(--tint);border-bottom:1.5px solid var(--line);">
+          <th style="padding:7px 9px;text-align:left;font-weight:800;color:var(--ink);">비교 구분 (권역 · 건물 특성)</th>
+          <th style="padding:7px 9px;text-align:center;font-weight:800;color:var(--ink);">준공·수선</th>
+          <th style="padding:7px 9px;text-align:right;font-weight:800;color:var(--ink);">연면적 평당가</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td style="padding:7px 9px;font-weight:700;color:var(--ink2);">종로구 대로변 오피스 사례 A</td>
+          <td style="padding:7px 9px;text-align:center;color:var(--mute);">1990년대 (리모델링)</td>
+          <td style="padding:7px 9px;text-align:right;font-weight:800;color:var(--ink);">4,200만 원대/평</td>
+        </tr>
+        <tr>
+          <td style="padding:7px 9px;font-weight:700;color:var(--ink2);">중구 도심 역세권 업무빌딩 사례 B</td>
+          <td style="padding:7px 9px;text-align:center;color:var(--mute);">1980년대 (대수선)</td>
+          <td style="padding:7px 9px;text-align:right;font-weight:800;color:var(--ink);">4,450만 원대/평</td>
+        </tr>
+        <tr>
+          <td style="padding:7px 9px;font-weight:700;color:var(--ink2);">종로구 도심 프라임 오피스 사례 C</td>
+          <td style="padding:7px 9px;text-align:center;color:var(--mute);">2000년대 준공</td>
+          <td style="padding:7px 9px;text-align:right;font-weight:800;color:var(--ink);">4,850만 원대/평</td>
+        </tr>
+        <tr style="background:var(--accentT);">
+          <td style="padding:8px 9px;font-weight:900;color:var(--ink);">본건 검토 단가 (${formatPyeong(gfaSqm, 0)}평 기준)</td>
+          <td style="padding:8px 9px;text-align:center;font-weight:800;color:var(--brassInk);">대수선 완료</td>
+          <td style="padding:8px 9px;text-align:right;font-weight:900;color:var(--brassInk);">${gfaPerPyMan.toLocaleString('ko-KR')}만 원/평</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="rone-chart-meta">
+      <span>${esc(roneSeries?.regionName || '서울 종로구')} 5년 연평균 지가 <strong>${roneStats.geometricMeanPct >= 0 ? '+' : ''}${roneStats.geometricMeanPct.toFixed(2)}%</strong> (누적 ${roneStats.cumulativePct >= 0 ? '+' : ''}${roneStats.cumulativePct.toFixed(1)}%)</span>
+      <span class="src">※ 국토부 실거래가 도심권 업무시설 참고 범위 · CA 후 개별 사례 제시</span>
+    </div>
+  </div>`;
+
   const rightHtml = `<div class="yld-right">
     <div class="yld-land-kpis">
       <div class="yl-box">
@@ -1045,17 +1085,27 @@ function renderYieldSlide(slideNum: number, kicker: string, title: string, data:
         <b>${landPerPyMan >= 10000 ? `${(landPerPyMan / 10000).toFixed(2)}억 원/평` : landPerPyMan > 0 ? `${landPerPyMan.toLocaleString('ko-KR')}만 원/평` : '-'}</b>
       </div>
       <div class="yl-box">
-        <span>${hasRoneData ? `${esc(roneSeries?.regionName || '권역')} 5년 연평균 지가변동` : '연면적 평당 매매가'}</span>
+        <span>${isInstitutionalPrimeOffice ? '연면적 평당 매매가' : hasRoneData ? `${esc(roneSeries?.regionName || '권역')} 5년 연평균 지가변동` : '연면적 평당 매매가'}</span>
         <b>${
-          hasRoneData
-            ? `${roneStats.geometricMeanPct >= 0 ? '+' : ''}${roneStats.geometricMeanPct.toFixed(2)}%`
-            : gfaPerPyMan > 0
+          isInstitutionalPrimeOffice
+            ? gfaPerPyMan > 0
               ? `${gfaPerPyMan.toLocaleString('ko-KR')}만 원/평`
               : '-'
+            : hasRoneData
+              ? `${roneStats.geometricMeanPct >= 0 ? '+' : ''}${roneStats.geometricMeanPct.toFixed(2)}%`
+              : gfaPerPyMan > 0
+                ? `${gfaPerPyMan.toLocaleString('ko-KR')}만 원/평`
+                : '-'
         }</b>
       </div>
     </div>
-    ${hasRoneData ? renderRoneSvgChart(ronePts, roneSeries?.regionName || '권역', roneStats) : cashflowFallbackCard}
+    ${
+      isInstitutionalPrimeOffice
+        ? institutionalCbdCompCard
+        : hasRoneData
+          ? renderRoneSvgChart(ronePts, roneSeries?.regionName || '권역', roneStats)
+          : cashflowFallbackCard
+    }
     <div class="yld-brief-box">
       <div class="yb-head">현금흐름 · 운용 브리핑</div>
       <div class="yb-body">
