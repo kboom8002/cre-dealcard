@@ -518,6 +518,8 @@ describe('22-Showcase × 3-Frontier App Co-Evolution Pipeline (CC-01 ~ CC-05)', 
     expect(g2M1.hydratedMonthlyCharts[1]?.authorityLabel).toContain('임대수익률 참고치');
     expect(g2M1.issues[0]?.brief).toContain('4.55%');
     expect(g2M1.issues[0]?.brief).not.toMatch(/보다\.$/);
+    expect(g2M1.issues[1]?.brief).toContain('퇴거·인도일');
+    expect(g2M1.issues[1]?.brief).toContain('임차 층은');
     expect(g2M1.issues[2]?.brief).toContain('법령상 휴면법인을 인수');
     expect(g2M1.dealSectionHeader).toBe('추천 매물 · 강남·종로');
 

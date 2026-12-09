@@ -1490,7 +1490,7 @@ export function formatAxiosTwoLineBrief(
   return joined;
 }
 
-const AUTHORED_COMPLETE_POLITE_RE = /(?:습니다|입니다|됩니다|합니다|집니다|옵니다|갑니다|납니다|줍니다|봅니다|큽니다|적습니다|많습니다|높습니다|낮습니다|좋습니다|줄입니다|지킵니다|늘립니다|올립니다|내립니다|나옵니다|들어옵니다|달합니다|보입니다|드러납니다|꼽힙니다|바랍니다|요|세요|십시오)[.!?]$/;
+const AUTHORED_COMPLETE_POLITE_RE = /[가-힣](?:니다|요|세요|십시오)[.!?]$/;
 
 /**
  * 이미 저장된 에디션의 unitIssues[].brief를 독자 뷰어에서 렌더링할 때 사용하는 무손상 정제기.
