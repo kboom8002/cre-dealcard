@@ -359,10 +359,10 @@ const BUYER_JARGON_REPLACEMENTS: ReadonlyArray<readonly [RegExp, string]> = [
   [/(이자율|임차 개선|대출 활용)(는)(?=\s|[.,]|$)/g, '$1은'],
   [/(이자율|임차 개선|대출 활용)(를)(?=\s|[.,]|$)/g, '$1을'],
   [/(이자율|임차 개선|대출 활용)(와)(?=\s|[.,]|$)/g, '$1과'],
-  [/(갈아타기)(이)(?=\s|[.,]|$)/g, '$1가'],
-  [/(갈아타기)(은)(?=\s|[.,]|$)/g, '$1는'],
-  [/(갈아타기)(을)(?=\s|[.,]|$)/g, '$1를'],
-  [/(갈아타기)(과)(?=\s|[.,]|$)/g, '$1와'],
+  [/(갈아타기|실비|가치 제고)(이)(?=\s|[.,]|$)/g, '$1가'],
+  [/(갈아타기|실비|가치 제고)(은)(?=\s|[.,]|$)/g, '$1는'],
+  [/(갈아타기|실비|가치 제고)(을)(?=\s|[.,]|$)/g, '$1를'],
+  [/(갈아타기|실비|가치 제고)(과)(?=\s|[.,]|$)/g, '$1와'],
 ];
 
 /** 전문용어·영문 외래어를 매수자·건물주가 바로 이해할 수 있는 일상 한국어로 풀어쓴다 (줄바꿈 \n 보존). */
@@ -628,6 +628,16 @@ function tidyTitleTail(text: string, minChars = 8): string {
         continue;
       }
     }
+    // 부사·보조연결 용언 조각('먼저', '나눠', '꼭', '함께' 등)이 뒤에 매달린 경우 제거 후 선행 목적격 조사 정리
+    if (/^(?:먼저|꼭|반드시|함께|미리|나눠|살펴|따져)$/.test(core) && words.length >= 3) {
+      const next = words.slice(0, -1);
+      const prevIdx = next.length - 1;
+      next[prevIdx] = next[prevIdx].replace(/([가-힣])(?:을|를)$/, '$1');
+      if (charLength(next.join(' ')) >= minChars) {
+        words = next;
+        continue;
+      }
+    }
     if (!isDanglingKoreanWord(last)) break;
     const next = words.slice(0, -1);
     if (charLength(next.join(' ')) < minChars) {
@@ -680,6 +690,9 @@ function dietHeadlineProse(text: string, maxChars: number): string {
     .replace(/([가-힣]{2,})(?:해선|해서는|하면)\s*안\s*(?:된다|돼|됩니다|됨)(?:고\s*[가-힣]+)?$/, '$1 금물')
     .replace(/([가-힣]{2,})(?:해야|돼야)\s*(?:한다|합니다)$/, '$1 필수')
     .replace(/([가-힣]{2,})할\s*수\s*없다$/, '$1 불가')
+    .replace(/항목별로\s+나눠\s+고지하세요$/, '항목별 구분 고지')
+    .replace(/먼저\s+(?:보세요|살펴보세요|확인하세요|점검하세요)$/, '우선 점검')
+    .replace(/꼭\s+보관하세요$/, '보관 필수')
     .replace(/\s+/g, ' ')
     .trim();
 
@@ -1052,6 +1065,11 @@ export function splitKoreanSentences(text: string): string[] {
 /* ── 해설(Deck) 완결 서술어 엔진 ─────────────────────────────────────── */
 
 const COMPLETE_ENDING_RE = /(?:다|요|세요|십시오|죠)$/;
+const FALSE_DA_PARTICLE_RE =
+  /(?:[가-힣0-9)%]보다|(?:해|날|달|집|층|호|곳|사람|은행|건물|지역|권역|분기|연도)마다|[가-힣]다가)$/;
+function hasCompletePredicateEnding(s: string): boolean {
+  return COMPLETE_ENDING_RE.test(s) && !FALSE_DA_PARTICLE_RE.test(s);
+}
 const CONNECTIVE_WORD_RE =
   /(?:면서|으며|며|고|지만|는데|어서|아서|해서|돼서|여서|므로|으므로|니까|으니)$/;
 
@@ -1211,7 +1229,7 @@ export function finalizeKoreanSentence(
     .trim();
   if (!base) return '';
   base = balanceQuotes(base);
-  if (COMPLETE_ENDING_RE.test(base)) return `${base}.`;
+  if (hasCompletePredicateEnding(base)) return `${base}.`;
 
   const converted = convertConnectiveToFinal(base);
   if (converted) return `${converted}.`;
@@ -1230,7 +1248,7 @@ export function finalizeKoreanSentence(
     const stripped = words.slice(0, -1).join(' ').replace(TRAILING_PUNCT_RE, '');
     if (charLength(stripped) < minChars) break;
     base = stripped;
-    if (COMPLETE_ENDING_RE.test(base)) return `${base}.`;
+    if (hasCompletePredicateEnding(base)) return `${base}.`;
     const conv = convertConnectiveToFinal(base);
     if (conv) return `${conv}.`;
   }
@@ -1246,7 +1264,7 @@ export function finalizeKoreanSentence(
   }
 
   base = stripTrailingParticle(base).replace(TRAILING_PUNCT_RE, '');
-  if (COMPLETE_ENDING_RE.test(base)) return `${base}.`;
+  if (hasCompletePredicateEnding(base)) return `${base}.`;
   const postTele = convertConnectiveToFinal(base);
   if (postTele) return `${postTele}.`;
 
@@ -1469,7 +1487,7 @@ export function formatAxiosTwoLineBrief(
   return joined;
 }
 
-const AUTHORED_COMPLETE_POLITE_RE = /(?:습니다|입니다|됩니다|합니다|집니다|옵니다|갑니다|납니다|줍니다|봅니다|큽니다|적습니다|많습니다|높습니다|낮습니다|좋습니다|줄입니다|지킵니다|늘립니다|올립니다|내립니다|나옵니다|들어옵니다|달합니다|보입니다|드러납니다|꼽힙니다|요|세요|십시오)[.!?]$/;
+const AUTHORED_COMPLETE_POLITE_RE = /(?:습니다|입니다|됩니다|합니다|집니다|옵니다|갑니다|납니다|줍니다|봅니다|큽니다|적습니다|많습니다|높습니다|낮습니다|좋습니다|줄입니다|지킵니다|늘립니다|올립니다|내립니다|나옵니다|들어옵니다|달합니다|보입니다|드러납니다|꼽힙니다|바랍니다|요|세요|십시오)[.!?]$/;
 
 /**
  * 이미 저장된 에디션의 unitIssues[].brief를 독자 뷰어에서 렌더링할 때 사용하는 무손상 정제기.
@@ -1496,7 +1514,7 @@ export function preserveOrFormatAxiosBrief(
       cleaned &&
       !cleaned.includes('|') &&
       !/…|\.{2,}/.test(cleaned) &&
-      charLength(cleaned) <= 165 &&
+      charLength(cleaned) <= 195 &&
       AUTHORED_COMPLETE_POLITE_RE.test(cleaned) &&
       splitKoreanSentences(cleaned).every((s) => AUTHORED_COMPLETE_POLITE_RE.test(s.trim()))
     ) {

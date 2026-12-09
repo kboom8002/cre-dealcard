@@ -218,7 +218,9 @@ export function extractMemoStructuredFacts(memoText: string): ExtractedMemoFacts
   // 연락처 제거 후 블라인드 정제된 안전 요약 생성 (브랜드·번지·건물명 사전 마스킹)
   const withoutPhones = text
     .replace(/01[016789][-\s]?\d{3,4}[-\s]?\d{4}/g, "")
-    .replace(/\d{2,3}-\d{3,4}-\d{4}/g, "");
+    .replace(/\d{2,3}-\d{3,4}-\d{4}/g, "")
+    // 미확정 브랜드 입점·임차 타진 루머 행("1층 스타벅스 입점 협의 중" 등)은 블라인드 대체어로 둔갑해 실제 강점을 밀어내지 않도록 선행 제거
+    .replace(/^.*(?:입점|임차)\s*(?:협의\s*중|추진\s*중|타진\s*중).*$/gm, "");
   const cleanedSummary = cleanBlindPoints([withoutPhones])[0]
     ?.replace(/\s+/g, " ")
     .trim()
@@ -520,7 +522,11 @@ export function parseMemoIntoCard4(
     use = "숙박시설";
   } else if (/물류센터|창고시설|물류|창고/.test(text)) {
     use = "창고시설";
-  } else if (/메디컬빌딩|병원|의원/.test(text)) {
+  } else if (/메디컬\s*빌딩|병원\s*빌딩|전층\s*(?:병의원|병원|의원|클리닉)/.test(text)) {
+    use = "메디컬빌딩";
+  } else if (/카페|음식점|식당|쇼룸|편집숍|베이커리|편의점|상가/.test(text)) {
+    use = "근린생활시설";
+  } else if (/병원|의원/.test(text)) {
     use = "메디컬빌딩";
   } else if (/상가주택|다가구/.test(text)) {
     use = "상가주택";
@@ -614,7 +620,7 @@ export function parseMemoIntoCard4(
     /(?:매매\s*금액|매각\s*금액|매매가|매각가|매매\s*희망가|매각\s*희망가|희망가|매가|호가)\]?\s*[:：]?\s*(?:약\s*)?(\d+(?:,\d{3})*(?:\.\d+)?)\s*~\s*(\d+(?:,\d{3})*(?:\.\d+)?)\s*억/
   );
   const explicitAskSingleMatch = text.match(
-    /(?:매매\s*금액|매각\s*금액|매매가|매각가|매매\s*희망가|매각\s*희망가|희망가|매가|호가|매매(?!\s*사례)|매각(?!\s*사례))\]?\s*[:：]?\s*(?:약\s*)?(\d+(?:,\d{3})*(?:\.\d+)?\s*조(?:\s*\d+(?:,\d{3})*(?:\.\d+)?\s*억)?|\d+(?:,\d{3})*(?:\.\d+)?\s*억(?:\s*[\d,]+\s*만(?:\s*원)?|\s*\d+\s*천)?)/
+    /(?:매매\s*금액|매각\s*금액|매매가|매각가|매매\s*희망가|매각\s*희망가|희망가|시세\s*대비\s*급매|급매가?|매가|호가|매매(?!\s*사례)|매각(?!\s*사례))\]?\s*[:：]?\s*(?:약\s*)?(\d+(?:,\d{3})*(?:\.\d+)?\s*조(?:\s*\d+(?:,\d{3})*(?:\.\d+)?\s*억)?|\d+(?:,\d{3})*(?:\.\d+)?\s*억(?:\s*[\d,]+\s*만(?:\s*원)?|\s*\d+\s*천)?)/
   );
   const textWithoutComps = text
     .replace(
@@ -709,7 +715,9 @@ export function parseMemoIntoCard4(
       ""
     )
     .replace(/01[016789][-\s]?\d{3,4}[-\s]?\d{4}/g, "")
-    .replace(/\d{2,3}-\d{3,4}-\d{4}/g, "");
+    .replace(/\d{2,3}-\d{3,4}-\d{4}/g, "")
+    // 미확정 브랜드 입점·임차 타진 루머 행("1층 스타벅스 입점 협의 중" 등)은 블라인드 대체어로 둔갑해 실제 강점을 밀어내지 않도록 선행 제거
+    .replace(/^.*(?:입점|임차)\s*(?:협의\s*중|추진\s*중|타진\s*중).*$/gm, "");
 
   // 다필지 지번 쉼표 및 건물명을 선행 마스킹한 뒤 괄호 깊이 0에서만 절 분할
   const pairedDepositRentForSplit = sanitizedForClauses.replace(
@@ -881,6 +889,9 @@ export function parseMemoIntoCard4(
 
   const candidatePoints: string[] = [];
   for (const rawClause of rawClauses) {
+    if (/(?:입점|임차|계약)\s*(?:협의\s*중|추진\s*중|타진\s*중)/.test(rawClause)) {
+      continue;
+    }
     const clause = compactRentClause(rawClause);
     if (
       /^\[?(?:매물명|주소|소재지|위치|입지여건|용도지역|대지면적|연면적|건축면적|건폐율|용적률|규모\/구조(?:\/주용도)?|준공연도|주차\/승강기|공시지가|위반건축물|매매금액|매매가|매각가|희망가|매가|임대현황\s*요약|핵심\s*투자포인트|연락처|전화|소유주|건물주)\]?\s*(?:[:：]|$)/.test(
@@ -894,7 +905,7 @@ export function parseMemoIntoCard4(
       /^(?:산\s*)?\d{1,5}(?:-\d{1,5})?(?:\s*번지)?(?:\s*외\s*\d*\s*필지)?(?:\s*(?:코너|역세권|도보권|근린생활시설|근생빌딩|근생|오피스빌딩|오피스|업무시설|사옥|신축부지|개발부지|빌딩|매각|매매))*$/.test(
         clause
       ) ||
-      /^(?:\d+\s*필지(?:\s*합산)?\s*)?(?:(?:기존\s*건물|현황\s*건물|구옥|구건물|건축물|전체|본건)\s*)?(?:대지|토지|대지면적|토지면적|연면적|건평|건축면적|매가|매매가|매각가|희망가)(?:\s*\d+\s*필지)?(?:\s*합산|\s*합계|\s*총)?\s*[:：]?\s*(?:약\s*)?[\d,.]+\s*(?:평|㎡|m2|억)/i.test(
+      /^(?:\d+\s*필지(?:\s*합산)?\s*)?(?:(?:기존\s*건물|현황\s*건물|구옥|구건물|건축물|전체|본건|합리적)\s*)?(?:대지|토지|대지면적|토지면적|연면적|건평|건축면적|매가|매매가|매각가|희망가|매입\s*단가|급매가?)(?:\s*\d+\s*필지)?(?:\s*합산|\s*합계|\s*총)?\s*[:：]?\s*(?:약\s*)?[\d,.]+\s*(?:평|㎡|m2|억|조)/i.test(
         clause
       )
     ) {
@@ -915,7 +926,7 @@ export function parseMemoIntoCard4(
       /^(?:서울|경기|인천|부산|대구|광주|대전|울산|세종|[가-힣]{2,6}(?:시|도|구|군|동|읍|면)).*(?:매각|매매가|매매\s*희망가|매각\s*희망가|희망가|매가)\s*[\d,.]+\s*(?:억|조)/.test(
         cleaned
       ) ||
-      /^(?:서울(?:특별시|시)?|경기(?:도)?|인천(?:광역시|시)?|부산(?:광역시|시)?|대구(?:광역시|시)?|광주(?:광역시|시)?|대전(?:광역시|시)?|울산(?:광역시|시)?|세종(?:특별자치시|시)?|[가-힣]{2,6}(?:시|도|구|군))(?:\s+[가-힣0-9]{2,8}(?:구|군|시|동(?:\d+가)?|읍|면|리|\d+가))*\s*인근(?:\s*(?:외\s*\d*\s*필지|다필지|\d+필지|[가-힣0-9]{2,8}역|코너|역세권|도보권|프라임|대형|중소형|신축부지|개발부지|근린생활시설|근생빌딩|근생|상업\s*빌딩|업무시설|업무\s*빌딩|오피스빌딩|오피스|사옥|빌딩|매각|매매|\([^)]*\)))*$/.test(
+      /^(?:서울(?:특별시|시)?|경기(?:도)?|인천(?:광역시|시)?|부산(?:광역시|시)?|대구(?:광역시|시)?|광주(?:광역시|시)?|대전(?:광역시|시)?|울산(?:광역시|시)?|세종(?:특별자치시|시)?|[가-힣]{2,6}(?:시|도|구|군))(?:\s+[가-힣0-9]{2,8}(?:구|군|시|동(?:\d+가)?|읍|면|리|\d+가))+(?:\s*인근)?(?:\s*(?:외\s*\d*\s*필지|다필지|\d+필지|[가-힣0-9]{2,8}역|코너|역세권|도보권|프라임|대형|중소형|수익\s*개선형|리모델링|밸류애드|신축부지|개발부지|근린생활시설|근생빌딩|근생|상업\s*빌딩|업무시설|업무\s*빌딩|오피스빌딩|오피스|사옥|빌딩|매각|매매|\([^)]*\)))*$/.test(
         cleaned
       )
     ) {
@@ -935,7 +946,7 @@ export function parseMemoIntoCard4(
     ) {
       candidatePoints.push(repaired);
     }
-    if (candidatePoints.length >= 3) break;
+    if (candidatePoints.length >= 6) break;
   }
 
   const fallbackByPosture: Record<DealCardPosture, [string, string, string]> = {
@@ -971,6 +982,22 @@ export function parseMemoIntoCard4(
   }
 
   const headline = deriveDealCardHeadline({ posture, points, region: safeRegion, use: safeUse, memo: sanitizedForClauses });
+  const toBagKey = (line: string) =>
+    line
+      .split(/[\s·,/()-]+/)
+      .map((t) => t.trim())
+      .filter(Boolean)
+      .sort()
+      .join("|");
+  const headlineBag = toBagKey(headline);
+  if (headlineBag && points.some((pt) => toBagKey(pt) === headlineBag)) {
+    const dedupedRaw = mergedRawPoints.filter((pt) => toBagKey(pt) !== headlineBag);
+    points = repairDealCardPoints(dedupedRaw, {
+      max: DEAL_CARD_ONE_LINE_POINT_MAX,
+      fillEmpty: true,
+      fallbacks: fallbackByPosture[posture],
+    });
+  }
 
   return {
     ...baseCard4,

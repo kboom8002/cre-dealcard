@@ -528,7 +528,7 @@ const FEATURE_RULES: ReadonlyArray<{ re: RegExp; label: string }> = [
   { re: /먹자골목|활성화\s*상권|번화가/, label: '먹자골목' },
   { re: /정방형\s*코너/, label: '정방형 코너' },
   { re: /경의선\s*숲길|연무장길|가로수길/, label: '전면 코너' },
-  { re: /테헤란로\s*코어|코어\s*대형|프라임\s*오피스|대형\s*오피스/, label: '역세권 코너 대형' },
+  { re: /테헤란로\s*코어|코어\s*대형|프라임\s*(?:대형\s*)?오피스|대형\s*오피스/, label: '대로변 대형' },
   { re: /카페·병의원|음식점·병의원|의원·약국/, label: '상가·병의원 임대' },
   { re: /임대차\s*(?:포괄\s*)?승계/, label: '임대차 승계' },
   { re: /코너|각지/, label: '코너' },
@@ -696,8 +696,16 @@ export function deriveDealCardHeadlineCandidates(src: DealCardHeadlineSource): s
     const i = features.indexOf('역세권');
     if (i >= 0) features.splice(i, 1);
   }
-  if (features.includes('정방형 코너') || features.includes('숲길 코너')) {
+  if (features.some((f) => f !== '코너' && f.includes('코너'))) {
     const i = features.indexOf('코너');
+    if (i >= 0) features.splice(i, 1);
+  }
+  if (features.includes('다필지 코너')) {
+    const i = features.indexOf('다필지 통합');
+    if (i >= 0) features.splice(i, 1);
+  }
+  if (features.includes('대로변 대형')) {
+    const i = features.indexOf('대로변');
     if (i >= 0) features.splice(i, 1);
   }
   if (features.includes('신축부지')) {
@@ -772,11 +780,25 @@ export function deriveDealCardHeadlineCandidates(src: DealCardHeadlineSource): s
   const pool = POSTURE_HEADLINE_POOL[posture] ?? POSTURE_HEADLINE_POOL.income;
   rawCandidates.push(...pool);
 
+  const hasRepeatedHeadlineToken = (line: string): boolean => {
+    const toks = line
+      .split(/[\s·,/()-]+/)
+      .map((t) => t.trim())
+      .filter((t) => t.length >= 2);
+    const seenTok = new Set<string>();
+    for (const tok of toks) {
+      if (seenTok.has(tok)) return true;
+      seenTok.add(tok);
+    }
+    return false;
+  };
+
   const unique: string[] = [];
   const seen = new Set<string>();
   for (const raw of rawCandidates) {
     const cleaned = repairDealCardLine(raw, { max: DEAL_CARD_ONE_LINE_HEADLINE_MAX });
     if (!cleaned || !isCompleteDealCardLine(cleaned, DEAL_CARD_ONE_LINE_HEADLINE_MAX)) continue;
+    if (hasRepeatedHeadlineToken(cleaned)) continue;
     if (isBareRegionUseHeadline(cleaned, { region: src.region, use: src.use })) continue;
     const key = cleaned.replace(/\s+/g, '');
     if (seen.has(key)) continue;

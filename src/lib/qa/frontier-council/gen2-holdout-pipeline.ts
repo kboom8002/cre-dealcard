@@ -271,8 +271,8 @@ export const GEN2_HOLDOUT_PROPERTIES_8: readonly Gen2RawPropertyHoldoutInput[] =
     elevatorCount: 2,
     rawHandoverCondition: '현행 임대차 승계 및 3층 공실(301호) 즉시 임대·직접 사용 가능',
     rawBrokerMemo: [
-      '경기도 수원시 팔달구 인계동 1121-8, 매매가 64억, 대지 180평 / 연면적 760평',
-      '수원시청역 도보권 리모델링 밸류애드 근생',
+      '경기도 수원시 팔달구 인계동 1121-8 리모델링 밸류애드 근생, 매매가 64억, 대지 180평 / 연면적 760평',
+      '수원시청역 중심상업지역 대로변 입지',
       '주요 층 임대 중, 3층 일부 공실',
       '3층 신규 임대 시 임대수익 상승 여력',
     ].join('\n'),
@@ -919,6 +919,20 @@ function fmtColdEokReadout(manwon: number): string {
   return `${Math.round(manwon).toLocaleString('ko-KR')}만원`;
 }
 
+function attachKoreanTopicParticle(label: string): string {
+  const trimmed = label.trim();
+  if (!trimmed) return '';
+  const lastCh = Array.from(trimmed).pop() ?? '';
+  const code = lastCh.charCodeAt(0);
+  if (code >= 0xac00 && code <= 0xd7a3) {
+    return `${trimmed}${(code - 0xac00) % 28 !== 0 ? '은' : '는'}`;
+  }
+  if (/[013678LMNRlmnr]/.test(lastCh)) {
+    return `${trimmed}은`;
+  }
+  return `${trimmed}는`;
+}
+
 /**
  * Executes the entire 22-deliverable Generation-2 Holdout suite COLD through production domain engines.
  */
@@ -1039,7 +1053,9 @@ export function runGen2ColdHoldoutPipeline(): Gen2ColdShowcaseBundle {
     let facilitySummaryValue: string | undefined;
 
     const expiredLabels = analysis.expiredLeasableRows.map((r) => r.unit || r.floor).join('·');
-    const unconfirmedFloors = analysis.unconfirmedSynthesizedRows.map((r) => r.floor).join('·');
+    const unconfirmedFloors = analysis.unconfirmedSynthesizedRows
+      .map((r) => r.floor.replace(/^(\d+)F$/i, '$1층'))
+      .join('·');
 
     if (prop.posture === 'owner_occupier') {
       handoverLead = `${prop.rawHandoverCondition} (자가사용 목적 매물로 현행 임대수익률 해당 없음)`;
@@ -1081,7 +1097,7 @@ export function runGen2ColdHoldoutPipeline(): Gen2ColdShowcaseBundle {
       );
       postAcquisitionPlan = '매수 목적에 맞춰 단독 사옥 입주 또는 내외관 수선 후 층별 신규 임차 구성 권장';
     } else if (analysis.unconfirmedSynthesizedRows.length > 0) {
-      handoverLead = `확인된 ${analysis.occupiedLeasableRows.length}개 층 기준 연 ${capRateAsIs.toFixed(2)}%(월세 총 ${fmtColdEokReadout(analysis.leasableMonthlyRentManwon)} · 보증금 ${fmtColdEokReadout(analysis.leasableDepositManwon)} 차감 실투자금 ${fmtColdEokReadout(prop.imAskingPriceManwon - analysis.leasableDepositManwon)} 기준). 미기재 ${unconfirmedFloors}은 점유·임대료 미확인으로 산정 제외`;
+      handoverLead = `확인된 ${analysis.occupiedLeasableRows.length}개 층 기준 연 ${capRateAsIs.toFixed(2)}%(월세 총 ${fmtColdEokReadout(analysis.leasableMonthlyRentManwon)} · 보증금 ${fmtColdEokReadout(analysis.leasableDepositManwon)} 차감 실투자금 ${fmtColdEokReadout(prop.imAskingPriceManwon - analysis.leasableDepositManwon)} 기준). 미기재 ${attachKoreanTopicParticle(unconfirmedFloors)} 점유·임대료 미확인으로 산정 제외`;
       thesisPoints.push(
         {
           headline: `확인된 ${analysis.occupiedLeasableRows.length}개 층 임대수입 기준 현행 실투자 수익률 ${capRateAsIs.toFixed(2)}%`,
@@ -1089,10 +1105,10 @@ export function runGen2ColdHoldoutPipeline(): Gen2ColdShowcaseBundle {
         },
         {
           headline: `미기재 층(${unconfirmedFloors}) 점유 및 계약 조건 실사 분리`,
-          brief: `임대차 자료에서 빠진 ${unconfirmedFloors}은 공실이나 임의로 합산하지 않고 점유 미확인 대상으로 분리 고지했습니다.`,
+          brief: `임대차 자료에서 빠진 ${attachKoreanTopicParticle(unconfirmedFloors)} 공실이나 임의로 합산하지 않고 점유 미확인 대상으로 분리 고지했습니다.`,
         },
       );
-      postAcquisitionPlan = `확인된 ${analysis.occupiedLeasableRows.length}개 층 기준 연 ${capRateAsIs.toFixed(2)}%(실투자금 ${fmtColdEokReadout(prop.imAskingPriceManwon - analysis.leasableDepositManwon)})이며 미기재 ${unconfirmedFloors}은 현장 점유·계약 확인 후 반영`;
+      postAcquisitionPlan = `확인된 ${analysis.occupiedLeasableRows.length}개 층 기준 연 ${capRateAsIs.toFixed(2)}%(실투자금 ${fmtColdEokReadout(prop.imAskingPriceManwon - analysis.leasableDepositManwon)})이며 미기재 ${attachKoreanTopicParticle(unconfirmedFloors)} 현장 점유·계약 확인 후 반영`;
     } else if (analysis.vacantLeasableRows.length > 0) {
       const vacLabel = analysis.vacantLeasableRows.map((v) => v.unit || v.floor).join('·');
       const auxText =
@@ -1108,7 +1124,7 @@ export function runGen2ColdHoldoutPipeline(): Gen2ColdShowcaseBundle {
         },
         {
           headline: `${prop.zoning} 대지 ${landPy}평 · 연면적 ${gfaPy}평 (${prop.parkingLabel})`,
-          brief: `${prop.locationNote} 중심 상업지에 위치하며 승강기 ${prop.elevatorCount}대와 주차 설비를 갖췄습니다.`,
+          brief: `${prop.locationNote}에 위치하며 승강기 ${prop.elevatorCount}대와 주차 설비를 갖췄습니다.`,
         },
       );
       const dueDiligenceParts: string[] = [];
@@ -1130,7 +1146,7 @@ export function runGen2ColdHoldoutPipeline(): Gen2ColdShowcaseBundle {
           ? `${analysis.ownerOccupiedRows.map((o) => o.unit || o.floor).join('·')} 자가사용 외 `
           : '';
       const expiryClause = expiredLabels
-        ? ` (2026.12 기준 임대차표상 만기 경과 ${expiredLabels}은 갱신 여부 확인 대상)`
+        ? ` (2026.12 기준 임대차표상 만기 경과 ${attachKoreanTopicParticle(expiredLabels)} 갱신 여부 확인 대상)`
         : '';
       handoverLead = `${ownerNote}${analysis.occupiedLeasableRows.length}개 임대 호실 승계 조건${expiryClause}`;
       thesisPoints.push(
@@ -1144,7 +1160,7 @@ export function runGen2ColdHoldoutPipeline(): Gen2ColdShowcaseBundle {
         },
       );
       postAcquisitionPlan = expiredLabels
-        ? `2026.12 기준 현 계약 월세 연 ${capRateAsIs.toFixed(2)}%이며, 임대차표상 만기 경과 ${expiredLabels}은 갱신 여부 확인 및 재계약 조건 검토`
+        ? `2026.12 기준 현 계약 월세 연 ${capRateAsIs.toFixed(2)}%이며, 임대차표상 만기 경과 ${attachKoreanTopicParticle(expiredLabels)} 갱신 여부 확인 및 재계약 조건 검토`
         : `2026.12 기준 현 임대차(보증금 ${fmtColdEokReadout(analysis.leasableDepositManwon)} · 월세 ${fmtColdEokReadout(analysis.leasableMonthlyRentManwon)}) 포괄 승계로 연 ${capRateAsIs.toFixed(2)}% 안정 운용 (${prop.parkingLabel} · 승강기 ${prop.elevatorCount}대)`;
       occupancySummaryLabel = '층별 임대 · 점유 현황';
       occupancySummaryValue = `${ownerNote}${analysis.occupiedLeasableRows.length}개 호실 임대 승계`;

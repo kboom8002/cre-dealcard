@@ -398,7 +398,7 @@ describe('22-Showcase × 3-Frontier App Co-Evolution Pipeline (CC-01 ~ CC-05)', 
     });
     expect(audit.hits).toEqual([]);
     expect(audit.passed).toBe(true);
-    expect(evidenceMd).not.toMatch(/일대층|일대호|지번\(\d+/);
+    expect(evidenceMd).not.toMatch(/일대층|일대호|일대\.\d|지번\(\d+/);
 
     // 2) Cold-generated DealCards (DC-01..08): 1-line budgets, blind-guard, and upstream trap auto-repairs
     for (const [dcId, dc] of Object.entries(bundle.dealCards)) {
@@ -412,12 +412,15 @@ describe('22-Showcase × 3-Frontier App Co-Evolution Pipeline (CC-01 ~ CC-05)', 
     }
 
     const dc01Blob = [bundle.dealCards['DC-01'].headline, ...bundle.dealCards['DC-01'].points].join(' ');
+    expect(bundle.dealCards['DC-01'].use).toBe('근린생활시설');
     expect(dc01Blob).not.toMatch(/316-44|블루보틀|010-3344|2,140|수취/);
     expect(dc01Blob).toContain('2,100만원대');
 
     const dc02Blob = [bundle.dealCards['DC-02'].headline, ...bundle.dealCards['DC-02'].points].join(' ');
-    expect(dc02Blob).not.toMatch(/1121-8|밸류애드|상승 여력/);
+    expect(dc02Blob).not.toMatch(/1121-8|밸류애드|상승 여력|경기도 수원시/);
     expect(dc02Blob).toContain('3층 일부 공실');
+    expect(dc02Blob).toContain('월세 수입 추가 확보');
+    expect(bundle.dealCards['DC-02'].points[0]).not.toBe(bundle.dealCards['DC-02'].headline);
 
     const dc04Blob = [bundle.dealCards['DC-04'].headline, ...bundle.dealCards['DC-04'].points].join(' ');
     expect(dc04Blob).not.toContain('16대');
@@ -429,13 +432,16 @@ describe('22-Showcase × 3-Frontier App Co-Evolution Pipeline (CC-01 ~ CC-05)', 
 
     const dc06Blob = [bundle.dealCards['DC-06'].headline, ...bundle.dealCards['DC-06'].points].join(' ');
     expect(bundle.dealCards['DC-06'].priceBand).toBe('1,800~1,900억');
+    expect(bundle.dealCards['DC-06'].headline).not.toMatch(/코너.*코너/);
     expect(dc06Blob).not.toContain('소유사');
     expect(dc06Blob).toContain('일부 자가사용');
     expect(dc06Blob).toContain('보증금 40억대·계약 월세 3억원대');
 
     const dc07Blob = [bundle.dealCards['DC-07'].headline, ...bundle.dealCards['DC-07'].points].join(' ');
     expect(bundle.dealCards['DC-07'].priceBand).toBe('90~100억');
-    expect(dc07Blob).not.toMatch(/32-9|32-10|스타벅스|협의 중|010-8899|급매/);
+    expect(bundle.dealCards['DC-07'].headline).not.toMatch(/다필지.*다필지/);
+    expect(dc07Blob).not.toMatch(/32-9|32-10|스타벅스|협의 중|010-8899|급매|92억/);
+    expect(dc07Blob).toContain('증축·신축 검토 가능');
     expect(hasUnverifiedFullOccupancyClaim([...bundle.dealCards['DC-07'].points], false)).toBe(false);
 
     const dc08Blob = [bundle.dealCards['DC-08'].headline, ...bundle.dealCards['DC-08'].points].join(' ');
@@ -461,6 +467,9 @@ describe('22-Showcase × 3-Frontier App Co-Evolution Pipeline (CC-01 ~ CC-05)', 
 
     const g2D2 = bundle.newsletters['NL-D2'];
     expect(`${g2D2.issues[0]?.title} ${g2D2.issues[0]?.brief}`).not.toContain('수선충당금');
+    expect(g2D2.issues[0]?.brief).not.toContain('실비을');
+    expect(g2D2.issues[0]?.title).not.toMatch(/나눠$/);
+    expect(g2D2.issues[1]?.title).not.toMatch(/먼저$/);
     expect(g2D2.issues[0]?.title).toContain('승강기 유지비');
     expect(g2D2.linkedDeals).toHaveLength(0);
 
@@ -475,6 +484,8 @@ describe('22-Showcase × 3-Frontier App Co-Evolution Pipeline (CC-01 ~ CC-05)', 
     const g2M1 = bundle.newsletters['NL-M1'];
     expect(g2M1.hydratedMonthlyCharts[0]?.series.reduce((s, p) => s + p.primaryValue, 0)).toBe(69);
     expect(g2M1.hydratedMonthlyCharts[1]?.authorityLabel).toContain('예금은행 기업대출금리(신규취급액)');
+    expect(g2M1.issues[0]?.brief).toContain('4.55%');
+    expect(g2M1.issues[0]?.brief).not.toMatch(/보다\.$/);
     expect(g2M1.issues[2]?.brief).toContain('법령상 휴면법인을 인수');
     expect(g2M1.dealSectionHeader).toBe('추천 매물 · 강남·종로');
 
@@ -490,6 +501,8 @@ describe('22-Showcase × 3-Frontier App Co-Evolution Pipeline (CC-01 ~ CC-05)', 
     // 4) Cold-generated IMs (IM-01..08): TSV auxiliary separation, 2026-12-09 expiry baseline, and raw KRW repair
     expect(bundle.ims['IM-01'].analysis.occupiedLeasableRows).toHaveLength(5);
     expect(bundle.ims['IM-01'].analysis.expiredLeasableRows.map((r) => r.unit)).toEqual(['301호']);
+    expect(bundle.ims['IM-01'].handoverLead).toContain('301호는');
+    expect(bundle.ims['IM-01'].handoverLead).not.toContain('301호은');
     expect(bundle.ims['IM-01'].capRateAsIs).toBe(3.16);
 
     expect(bundle.ims['IM-02'].analysis.leasableRows).toHaveLength(12);
