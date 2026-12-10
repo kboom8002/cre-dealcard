@@ -3312,7 +3312,7 @@ function DealCardsWorkspaceInner() {
       >
         <span>
           {isDealCardPreGeneration
-            ? "카톡으로 보내기 (필수 4칸 입력 후 활성)"
+            ? "카톡으로 보내기 · 4칸 채우면 보낼 수 있어요"
             : "카톡으로 보내기 (받는 사람 고르기)"}
         </span>
       </button>
@@ -3341,23 +3341,29 @@ function DealCardsWorkspaceInner() {
 
   const editorHeaderActions =
     !selectedMemoOnly && activeItem ? (
-      <>
-        <EditorHeaderActionButton
-          testId="dealcard-header-duplicate-btn"
-          label="복제"
-          title={`${activeItem.title?.trim() || "새 딜카드"} 복제`}
-          icon={<Copy className="h-4 w-4" aria-hidden="true" />}
-          onClick={(e) => handleDuplicateItem(activeItem, e)}
-        />
-        <EditorHeaderActionButton
-          testId="dealcard-header-delete-btn"
-          label={isSingleUntouchedStarter ? "입력 비우기" : "삭제"}
-          title={`${activeItem.title?.trim() || "새 딜카드"} ${isSingleUntouchedStarter ? "입력 비우기" : "삭제"}`}
-          tone="danger"
-          icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
-          onClick={(e) => handleDeleteItem(activeItem, e)}
-        />
-      </>
+      <details className="relative group" data-testid="dealcard-header-actions-menu">
+        <summary className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] px-2.5 py-1.5 text-sm font-bold text-[#334155] cursor-pointer list-none select-none whitespace-nowrap">
+          <span>복제·삭제</span>
+          <span aria-hidden="true">▾</span>
+        </summary>
+        <div className="absolute right-0 top-full z-30 mt-1 flex items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white p-1.5 shadow-md">
+          <EditorHeaderActionButton
+            testId="dealcard-header-duplicate-btn"
+            label="복제"
+            title={`${activeItem.title?.trim() || "새 딜카드"} 복제`}
+            icon={<Copy className="h-4 w-4" aria-hidden="true" />}
+            onClick={(e) => handleDuplicateItem(activeItem, e)}
+          />
+          <EditorHeaderActionButton
+            testId="dealcard-header-delete-btn"
+            label={isSingleUntouchedStarter ? "입력 비우기" : "삭제"}
+            title={`${activeItem.title?.trim() || "새 딜카드"} ${isSingleUntouchedStarter ? "입력 비우기" : "삭제"}`}
+            tone="danger"
+            icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
+            onClick={(e) => handleDeleteItem(activeItem, e)}
+          />
+        </div>
+      </details>
     ) : selectedMemoOnly ? (
       <EditorHeaderActionButton
         testId="dealcard-header-delete-btn"

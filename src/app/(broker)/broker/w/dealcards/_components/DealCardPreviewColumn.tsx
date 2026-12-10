@@ -178,8 +178,6 @@ export function DealCardPreviewColumn({
             {
               label: "권역·동명 및 매물 용도",
               done: Boolean(effectiveCard4.region?.trim() && effectiveCard4.use?.trim()),
-              onClick: onSkipMemoManual,
-              actionLabel: "지역·용도 적기 ›",
             },
             {
               label: "희망 가격대 및 핵심 장점",
@@ -187,8 +185,6 @@ export function DealCardPreviewColumn({
                 effectiveCard4.priceBand?.trim() &&
                   effectiveCard4.points.some((p) => Boolean(p?.trim()))
               ),
-              onClick: onSkipMemoManual,
-              actionLabel: "가격·장점 적기 ›",
             },
           ]}
         />

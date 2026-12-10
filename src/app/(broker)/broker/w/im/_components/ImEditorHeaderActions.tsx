@@ -44,7 +44,7 @@ export function ImEditorHeaderActions({
   return (
     <details className="relative group" data-testid="im-header-actions-menu">
       <summary className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] px-2.5 py-1.5 text-sm font-bold text-[#334155] cursor-pointer list-none select-none whitespace-nowrap">
-        <span>관리</span>
+        <span>복제·삭제</span>
         <span aria-hidden="true">▾</span>
       </summary>
       <div className="absolute right-0 top-full z-30 mt-1 flex items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white p-1.5 shadow-md">

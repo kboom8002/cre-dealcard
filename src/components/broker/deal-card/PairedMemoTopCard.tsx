@@ -188,8 +188,8 @@ export function PairedMemoTopCard({
           </p>
 
           {isCaptureMode ? (
-            <div className="pt-1 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
+            <div className="pt-1 space-y-2">
+              <div>
                 <GenerativeActionButton
                   size="lg"
                   testId="dealcard-generate-from-memo-btn"
@@ -201,28 +201,27 @@ export function PairedMemoTopCard({
                 >
                   메모로 딜카드 초안 만들기
                 </GenerativeActionButton>
-
-                {onSaveMemoOnly && (
-                  <button
-                    type="button"
-                    data-testid="dealcard-save-memo-only-btn"
-                    disabled={!hasMemo || isGenerating}
-                    onClick={onSaveMemoOnly}
-                    className={WORKBENCH_V4.tier3Utility}
-                  >
-                    카드는 나중에, 메모만 보관
-                  </button>
-                )}
               </div>
 
-              {(onFillSample || onSkipMemoManual) && (
-                <div className="inline-flex flex-wrap items-center gap-1 rounded-md border border-[#CBD5E1] bg-white p-1">
+              {(onSaveMemoOnly || onFillSample || onSkipMemoManual) && (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                  {onSaveMemoOnly && (
+                    <button
+                      type="button"
+                      data-testid="dealcard-save-memo-only-btn"
+                      disabled={!hasMemo || isGenerating}
+                      onClick={onSaveMemoOnly}
+                      className="min-h-[44px] px-2 py-1 rounded text-[#475569] hover:text-[#0F172A] hover:bg-slate-100 font-semibold transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
+                    >
+                      카드는 나중에, 메모만 보관
+                    </button>
+                  )}
                   {onFillSample && (
                     <button
                       type="button"
                       data-testid="dealcard-fill-sample-btn"
                       onClick={onFillSample}
-                      className="min-h-[44px] px-3 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[#0F172A] text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                      className="min-h-[44px] px-2 py-1 rounded text-[#1D4ED8] hover:bg-blue-50 font-semibold transition-colors cursor-pointer whitespace-nowrap"
                     >
                       {TERMS.sampleFill}
                     </button>
@@ -232,7 +231,7 @@ export function PairedMemoTopCard({
                       type="button"
                       data-testid="dealcard-skip-memo-manual-btn"
                       onClick={onSkipMemoManual}
-                      className="min-h-[44px] px-3 py-1 rounded bg-transparent hover:bg-slate-100 text-[#475569] text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                      className="min-h-[44px] px-2 py-1 rounded text-[#475569] hover:text-[#0F172A] hover:bg-slate-100 font-semibold transition-colors cursor-pointer whitespace-nowrap"
                     >
                       메모 없이 직접 입력
                     </button>

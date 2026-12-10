@@ -99,7 +99,7 @@ const SHORT_FONT_LABELS: Record<UiFontScale, string> = {
   compact: "표준",
   normal: "큰글씨",
   large: "더 크게",
-  xlarge: "최대",
+  xlarge: "아주 크게",
 };
 
 /**

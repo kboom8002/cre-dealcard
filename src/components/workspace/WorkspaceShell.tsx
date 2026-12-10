@@ -92,7 +92,7 @@ function MobileFontScaleButton() {
       data-font-scale={fontScale}
       aria-label={`글자 크기 조절 (현재: ${currentLabel})`}
       title={`글자 크기 조절 (현재: ${currentLabel})`}
-      className="xl:hidden inline-flex items-center justify-center gap-0.5 px-2 sm:px-2.5 py-1.5 min-h-[44px] min-w-[44px] rounded-xl ios-glass-pill bg-white/78 hover:bg-white/95 border border-slate-900/[0.08] text-sm sm:text-[15px] font-bold text-[#1D1D1F] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_1px_2px_rgba(15,23,42,0.04)] transition-all cursor-pointer whitespace-nowrap shrink-0"
+      className="xl:hidden inline-flex items-center justify-center gap-0.5 px-2 py-1.5 min-h-[44px] min-w-[44px] rounded-xl ios-glass-pill bg-white/78 hover:bg-white/95 border border-slate-900/[0.08] text-sm font-bold text-[#1D1D1F] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_1px_2px_rgba(15,23,42,0.04)] transition-all cursor-pointer whitespace-nowrap shrink-0"
     >
       <span>글씨: {currentLabel}</span>
     </button>
@@ -950,7 +950,7 @@ export function WorkspaceShell({
           </nav>
 
           {/* Right tools / indicators */}
-          <div className="flex items-center gap-1 sm:gap-2 shrink-0 min-w-0 ml-auto sm:ml-0">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0 min-w-0 ml-auto sm:ml-0 pr-0.5">
             <MobileFontScaleButton />
 
             <FontScaleToggle
@@ -964,7 +964,7 @@ export function WorkspaceShell({
               href="/broker/profile"
               prefetch={false}
               data-testid="workspace-nav-profile"
-              className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3.5 py-1.5 min-h-[44px] rounded-md bg-white hover:bg-slate-50 border border-[#CBD5E1] text-sm sm:text-base font-semibold text-[#0F172A] shadow-2xs transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3.5 py-1.5 min-h-[44px] rounded-md bg-white hover:bg-slate-50 border border-[#CBD5E1] text-sm font-semibold text-[#0F172A] shadow-2xs transition-colors whitespace-nowrap shrink-0"
             >
               <span>내 프로필</span>
             </Link>

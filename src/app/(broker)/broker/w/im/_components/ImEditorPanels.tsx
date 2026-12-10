@@ -584,7 +584,7 @@ export function ImEditorPanels({
                   }}
                   className={WORKBENCH_V4.tier3Utility}
                 >
-                  {isAddSubLotOpen ? "닫기" : "+ 부속 번지 추가"}
+                  {isAddSubLotOpen ? "닫기" : "+ 필지 하나 더 넣기"}
                 </button>
               </div>
 
@@ -924,7 +924,7 @@ export function ImEditorPanels({
                   onClick={onTogglePriceCalc}
                   className={WORKBENCH_V4.tier3Utility}
                 >
-                  {isPriceCalcOpen ? "‘원’ 직접 입력·간편 더하기 닫기 ▴" : "‘원’ 직접 입력 · 간편 금액 + ▾"}
+                  {isPriceCalcOpen ? "다른 입력 방법 닫기 ▴" : "금액 다른 방법으로 넣기 ▾"}
                 </button>
               </div>
 

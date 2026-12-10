@@ -703,7 +703,7 @@ export function RentRollGrid({
       {/* Unified Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#F8FAFC] border border-[#CBD5E1] px-3 py-1.5 text-[#475569] text-sm">
         <span className="font-bold text-[#334155]">
-          층별 임대차 표 (최고층 → 지하층)
+          층별 임대차 표
         </span>
         <div className="flex flex-wrap items-center gap-1.5">
           <details className="relative">
@@ -711,7 +711,7 @@ export function RentRollGrid({
               data-testid="rent-roll-tools-menu-summary"
               className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-[#CBD5E1] bg-white hover:bg-[#F1F5F9] px-3 py-1.5 text-sm font-bold text-[#334155] cursor-pointer list-none select-none whitespace-nowrap"
             >
-              <span>표 채우기·옵션</span>
+              <span>표 채우는 방법</span>
               <span aria-hidden="true">▾</span>
             </summary>
             <div className="absolute right-0 top-full z-30 mt-1 flex flex-wrap items-center gap-1.5 min-w-[260px] rounded-lg border border-[#CBD5E1] bg-white p-2 shadow-md">
@@ -1281,15 +1281,15 @@ export function RentRollGrid({
                           type="button"
                           disabled={rows.length <= 1}
                           onClick={() => handleDeleteRow(idx)}
-                          className={`min-h-[44px] min-w-[44px] inline-flex items-center justify-center text-sm font-bold p-1 cursor-pointer rounded-md ${
+                          className={`min-h-[44px] px-2 py-1 inline-flex items-center justify-center text-sm font-bold cursor-pointer rounded-md whitespace-nowrap ${
                             rows.length <= 1
                               ? "text-[#CBD5E1] cursor-not-allowed"
                               : "text-[#991B1B] hover:bg-[#FEE2E2]"
                           }`}
-                          title="행 삭제"
-                          aria-label={`${row.floor || idx + 1}층 삭제`}
+                          title={`${row.floor || `${idx + 1}F`} 줄 지우기`}
+                          aria-label={`${row.floor || `${idx + 1}층`} ${row.unit || ""} 줄 지우기`.trim()}
                         >
-                          ✕
+                          {row.floor || `${idx + 1}F`} 지우기
                         </button>
                       </div>
                     </td>
@@ -1362,7 +1362,7 @@ export function RentRollGrid({
                   title="NOI Cap Rate(자본환원율, 매매가 기준) = 연간 순영업소득(표준 운영비 5% 차감) ÷ 매매가"
                   className="text-sm font-bold text-[#1E40AF] tabular-nums"
                 >
-                  · 순수익률(매매가 기준) {totals.noiCapRatePct.toFixed(2)}%
+                  · 순수익률(매매가 기준 · 운영비 5% 차감) {totals.noiCapRatePct.toFixed(2)}%
                   <span className="sr-only"> (NOI Cap Rate)</span>
                 </span>
               )}

@@ -676,6 +676,7 @@ export function mapServerEditionRowToSummary(
 }
 
 export interface AssignableDealWithMetrics extends AssignableDealItem {
+  buildingId?: string;
   posture?: string;
   grossFloorAreaPyeong?: number;
   landAreaPyeong?: number;
@@ -683,10 +684,50 @@ export interface AssignableDealWithMetrics extends AssignableDealItem {
   landAreaM2?: number;
 }
 
+const GENERIC_BLIND_BUILDING_WORDS =
+  /(?:근생|근린|오피스|업무|사옥|수익|수익형|상가|메디컬|리테일|명도완료|리모델링|신축|코너|역세권|도보권|중소형|대형|통건물|복합)\s*빌딩$/;
+
+const NON_PLACE_DONG_PREFIX = /^(?:부|유|공|변|자|행|아|기|연|합|작|가|활|출|이동)$/;
+
+function extractKoreanDongToken(text: string): string | null {
+  const re = /([가-힣]{1,8}동(?:\d+가)?)(?=$|[^가-힣0-9])/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text || "")) !== null) {
+    const token = m[1];
+    const stem = token.replace(/동(?:\d+가)?$/, "");
+    if (stem && !NON_PLACE_DONG_PREFIX.test(stem)) {
+      return token;
+    }
+  }
+  return null;
+}
+
+function hasUnblindedBuildingNameOrDongMismatch(
+  title: string,
+  addrRegion: string,
+): boolean {
+  const cleanTitle = (title || "").trim();
+  if (!cleanTitle) return false;
+  const titleDong = extractKoreanDongToken(cleanTitle);
+  const addrDong = extractKoreanDongToken(addrRegion);
+  if (titleDong && addrDong && titleDong !== addrDong) {
+    return true;
+  }
+  // English brand building names (e.g., "GREEN PK 빌딩", "THE PARK 빌딩")
+  if (/[A-Za-z]{2,}[^()]*빌딩/.test(cleanTitle)) {
+    return true;
+  }
+  // Proper Korean building names ending in "○○빌딩" (excluding generic blind descriptors like "근생빌딩", "오피스빌딩")
+  if (/[가-힣]{2,6}빌딩(?=$|\s|\()/.test(cleanTitle) && !GENERIC_BLIND_BUILDING_WORDS.test(cleanTitle.replace(/\s*\([^)]*\)\s*$/, ""))) {
+    return true;
+  }
+  return false;
+}
+
 export function mapBuildingRowsToAssignableDeals(
   rawList: unknown[],
 ): AssignableDealWithMetrics[] {
-  return rawList
+  const mapped = rawList
     .filter((b): b is Record<string, unknown> => !!b && typeof b === "object")
     .map((b, idx) => {
       const address = sanitizeDealAddress(String(b.address ?? b.dong ?? ""));
@@ -701,10 +742,14 @@ export function mapBuildingRowsToAssignableDeals(
       const rawName = String(
         b.building_name ?? b.buildingName ?? b.name ?? b.title ?? "",
       ).trim();
+      const regionForTitle = areaSignal || address;
+      const safeRawName = hasUnblindedBuildingNameOrDongMismatch(rawName, regionForTitle)
+        ? ""
+        : rawName;
       const title =
         resolveCanonicalDealHeadline({
-          brokerHeadline: rawName,
-          region: areaSignal,
+          brokerHeadline: safeRawName,
+          region: regionForTitle,
           assetType,
         }) || `등록 매물 ${idx + 1}`;
       const priceBand = formatDealPriceLabel(
@@ -781,8 +826,17 @@ export function mapBuildingRowsToAssignableDeals(
             : typeof b.yield === "number"
               ? b.yield
               : null;
+      const rawId = String(b.id ?? `deal-${idx}`);
+      const canonicalBid =
+        typeof (b.building_id ?? b.buildingId) === "string" &&
+        String(b.building_id ?? b.buildingId).trim()
+          ? String(b.building_id ?? b.buildingId).trim()
+          : rawId.startsWith("im-") && rawId.length > 3
+            ? rawId.slice(3)
+            : undefined;
       return {
-        id: String(b.id ?? `deal-${idx}`),
+        id: rawId,
+        ...(canonicalBid ? { buildingId: canonicalBid } : {}),
         title,
         address: address || "주소 미입력",
         price: priceBand,
@@ -801,4 +855,65 @@ export function mapBuildingRowsToAssignableDeals(
           typeof b.photo_url === "string" && b.photo_url.trim() ? b.photo_url : null,
       };
     });
+
+  const scoreCandidate = (item: AssignableDealWithMetrics): number => {
+    let score = 0;
+    const dong = extractKoreanDongToken(item.areaSignal || item.address);
+    const isMechanical =
+      !item.title ||
+      (dong && item.title.startsWith(dong) && item.title.length <= dong.length + 10);
+    if (!isMechanical) score += 4;
+    if (item.yield && item.yield !== "-") score += 2;
+    if (item.areaLabel) score += 1;
+    if (item.photoUrl) score += 1;
+    return score;
+  };
+
+  const deduped: AssignableDealWithMetrics[] = [];
+  const indexByKey = new Map<string, number>();
+
+  for (const item of mapped) {
+    const dong = extractKoreanDongToken(item.areaSignal || item.address);
+    const normPrice = (item.priceBand || item.price || "").trim();
+    const keys: string[] = [];
+    const normSelfId = item.id.startsWith("im-") ? item.id.slice(3) : item.id;
+    keys.push(`id:${normSelfId}`);
+    if (item.buildingId) {
+      keys.push(`id:${item.buildingId.startsWith("im-") ? item.buildingId.slice(3) : item.buildingId}`);
+    }
+    if (dong && normPrice && normPrice !== "가격 협의" && normPrice !== "-") {
+      keys.push(`prop:${dong}|${normPrice}`);
+    }
+
+    let existingIdx: number | undefined;
+    for (const k of keys) {
+      const found = indexByKey.get(k);
+      if (found !== undefined) {
+        existingIdx = found;
+        break;
+      }
+    }
+
+    if (existingIdx === undefined) {
+      const nextIdx = deduped.length;
+      deduped.push(item);
+      for (const k of keys) indexByKey.set(k, nextIdx);
+    } else {
+      const prev = deduped[existingIdx];
+      const preferIncoming = scoreCandidate(item) > scoreCandidate(prev);
+      const primary = preferIncoming ? item : prev;
+      const secondary = preferIncoming ? prev : item;
+      deduped[existingIdx] = {
+        ...secondary,
+        ...primary,
+        yield: primary.yield !== "-" ? primary.yield : secondary.yield,
+        photoUrl: primary.photoUrl || secondary.photoUrl,
+        hasIm: Boolean(primary.hasIm || secondary.hasIm),
+        buildingId: primary.buildingId || secondary.id,
+      };
+      for (const k of keys) indexByKey.set(k, existingIdx);
+    }
+  }
+
+  return deduped;
 }

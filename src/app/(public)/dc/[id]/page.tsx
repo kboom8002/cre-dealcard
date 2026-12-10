@@ -1655,8 +1655,6 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
       <PostureMeta input={card.postureWidget} />
 
       <div className="max-w-[420px] mx-auto px-4 pt-1.5 space-y-2">
-        <InAppBrowserBanner compactCollapsible />
-
         {data.correctionNotice?.message ? (
           <section
             role="status"
@@ -1762,48 +1760,44 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
                 <p className="text-base font-extrabold text-[#0F172A] tracking-tight">
                   핵심 투자 포인트
                 </p>
-                <span className="text-[15px] font-semibold text-slate-600">
-                  현장 확인 요약
-                </span>
               </div>
-              <ul className="space-y-1">
+              <ul className="space-y-1.5">
                 {dp.map((pt: string, i: number) => {
                   const tone = postItStyles[i % postItStyles.length];
                   const provKey = pointProvenance[i] ?? "broker";
                   // 하드 절단(slice) 금지: 어절 경계 교정 (copy-limits SSOT)
                   const cleanTitle = repairDealCardLine(pt) || "—";
                   const isPendingVerification = /예정|미확인|확인\s*필요/.test(cleanTitle);
-                  const rowStatusNote = isPendingVerification
-                    ? "확인 예정"
-                    : provKey === "public"
-                    ? "공적장부 확인"
-                    : null;
+                  const rowStatusNote =
+                    !isPendingVerification && provKey === "public"
+                      ? "공적장부 확인"
+                      : null;
                   return (
                     <li
                       key={i}
                       data-testid={`public-dealcard-postit-${i}`}
                       style={{ backgroundColor: tone.bg, borderLeftColor: tone.border }}
-                      className="rounded-lg border border-slate-200 border-l-4 px-3 py-1.5 text-slate-900 flex flex-col gap-0.5"
+                      className="rounded-lg border border-slate-200 border-l-4 px-3 py-1.5 text-slate-900 flex items-baseline justify-between gap-2"
                     >
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-baseline gap-2 min-w-0 flex-1">
                         <span
                           style={{ color: tone.numColor }}
                           className="text-[15px] font-extrabold tracking-tight shrink-0 tabular-nums"
                         >
                           {tone.label}
                         </span>
-                        {rowStatusNote && (
-                          <span className="text-[15px] font-semibold text-slate-600">
-                            {rowStatusNote}
-                          </span>
-                        )}
+                        <DealCardLineText
+                          testId={`public-dealcard-postit-text-${i}`}
+                          text={cleanTitle}
+                          preRepaired
+                          className="text-base font-extrabold text-[#0F172A] tabular-nums"
+                        />
                       </div>
-                      <DealCardLineText
-                        testId={`public-dealcard-postit-text-${i}`}
-                        text={cleanTitle}
-                        preRepaired
-                        className="text-base font-extrabold text-[#0F172A] tabular-nums"
-                      />
+                      {rowStatusNote && (
+                        <span className="text-sm font-semibold text-slate-600 shrink-0">
+                          {rowStatusNote}
+                        </span>
+                      )}
                     </li>
                   );
                 })}
@@ -1811,6 +1805,8 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
             </div>
           ) : null;
         })()}
+
+        <InAppBrowserBanner compactCollapsible />
 
         {/* ①-B 블라인드 정보 보호 안내 (정밀 면적·층수·준공·용적률·임대료는 IM 전용으로 이관해 주소 역추적 차단) */}
         <section

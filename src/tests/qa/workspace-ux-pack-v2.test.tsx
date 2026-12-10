@@ -25,6 +25,8 @@ import { RentRollGrid } from "@/components/workspace/RentRollGrid";
 import { MagazinePublishChecklist } from "@/components/magazine-editor/MagazinePublishChecklist";
 import { SendListSummaryBar } from "@/components/broker/studio/SendListSummaryBar";
 import { ImBottomActionBar } from "@/app/(broker)/broker/w/im/_components/ImBottomActionBar";
+import { ImSlideVisualCard } from "@/app/(broker)/broker/w/im/_components/ImSlideVisualCard";
+import { mapBuildingRowsToAssignableDeals } from "@/app/(broker)/broker/magazine-editor/_components/magazine-workspace-types";
 
 describe("Phase 2-B Pack v2 (Edge + Interactive Flow + Buyer Recipient) & Wave 7 Guardrails", () => {
   it("builds 6-surface Pack v2 catalog and 3 specialist prompts passing CC-05 egress and sealed holdout isolation", () => {
@@ -306,7 +308,7 @@ describe("Phase 2-B Pack v2 (Edge + Interactive Flow + Buyer Recipient) & Wave 7
     expect(compactBanner?.textContent).toContain("저장·전화가 안 되면 다른 브라우저로 열기");
 
     const assigner = container.querySelector('[data-testid="deal-slot-assigner"]');
-    expect(assigner?.textContent).toContain("선택됨 6 / 6건 (최대 6건)");
+    expect(assigner?.textContent).toContain("선택됨 6건 (최대 6건)");
     expect(assigner?.textContent).not.toContain("(근생, 95억)");
     expect(assigner?.textContent).not.toContain("58억");
     const seventhCheckbox = container.querySelector('#deal-checkbox-d7') as HTMLInputElement;
@@ -401,6 +403,109 @@ describe("Phase 2-B Pack v2 (Edge + Interactive Flow + Buyer Recipient) & Wave 7
       '[data-testid="im-export-disclosure"]',
     ) as HTMLDetailsElement;
     expect(exportDetails?.open).toBe(false);
+
+    await act(async () => {
+      root.unmount();
+    });
+  });
+
+  it("enforces Pack v2 Wave 3 P0 fixes (deduplicates Split-Brain IM/DealCard pairs & dong mismatches, and renders all 3 Rent-Roll rows + 6/9면 counter on ImSlideVisualCard)", async () => {
+    const dedupedDeals = mapBuildingRowsToAssignableDeals([
+      {
+        id: "im-daeheung",
+        title: "대흥동 신축부지",
+        address: "마포구 대흥동",
+        price_band: "70~80억",
+        main_purpose: "근린생활시설",
+      },
+      {
+        id: "dc-daeheung",
+        title: "서원역 상업지역 정방형 코너 신축부지",
+        address: "서울특별시 마포구 대흥동 인근",
+        price_band: "70~80억",
+        main_purpose: "근린생활시설",
+        cap_rate: 0.6,
+      },
+      {
+        id: "stale-dong-mismatch",
+        title: "심곡동 동아빌딩",
+        address: "마포구 서교동",
+        price_band: "60~70억",
+        main_purpose: "근린생활시설",
+      },
+    ]);
+    expect(dedupedDeals).toHaveLength(2);
+    expect(dedupedDeals[0]?.title).toBe("서원역 상업지역 정방형 코너 신축부지");
+    expect(dedupedDeals[1]?.title).not.toContain("심곡동");
+    expect(dedupedDeals[1]?.title).not.toContain("동아빌딩");
+
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    await act(async () => {
+      root.render(
+        <ImSlideVisualCard
+          slide={{
+            id: "06",
+            no: "05",
+            unitId: "im-unit-rentroll",
+            title: "층별 임대차 현황",
+            summary: "보증금 합계 1억 3,000만 원",
+            metric: "월 임대수익 940만 원",
+          }}
+          totalSlides={9}
+          onFocusUnit={vi.fn()}
+          postureKoreanLabel="임대수익"
+          axiosHighlights={[]}
+          rentRoll={[
+            {
+              id: "r1",
+              floor: "1F",
+              unit: "101호",
+              use: "브런치카페",
+              depositManwon: 5000,
+              monthlyRentManwon: 380,
+              maintenanceManwon: 35,
+              leaseExpiry: "27.05",
+              status: "occupied",
+            },
+            {
+              id: "r2",
+              floor: "2F",
+              unit: "201호",
+              use: "소아청소년과의원",
+              depositManwon: 4000,
+              monthlyRentManwon: 290,
+              maintenanceManwon: 30,
+              leaseExpiry: "27.05",
+              status: "occupied",
+            },
+            {
+              id: "r3",
+              floor: "3F",
+              unit: "301호",
+              use: "치과의원",
+              depositManwon: 4000,
+              monthlyRentManwon: 270,
+              maintenanceManwon: 30,
+              leaseExpiry: "27.05",
+              status: "occupied",
+            },
+          ]}
+          photoEntries={[]}
+          zoning="일반상업지역"
+          gfaSqm="1088.6"
+          totalRentManwon={940}
+          brokerageName="테스트중개법인"
+        />,
+      );
+    });
+
+    const slideCard = container.querySelector('[data-testid="im-slide-preview-06"]');
+    expect(slideCard?.textContent).toContain("6 / 9면");
+    expect(slideCard?.textContent).toContain("1F · 브런치카페");
+    expect(slideCard?.textContent).toContain("2F · 소아청소년과의원");
+    expect(slideCard?.textContent).toContain("3F · 치과의원");
+    expect(slideCard?.textContent).toContain("4,000/270만");
 
     await act(async () => {
       root.unmount();

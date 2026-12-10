@@ -19,7 +19,7 @@ export const DEFAULT_NEWSLETTER_BLOCKS: readonly Omit<NewsletterBlockItem, "enab
   {
     id: "field_note",
     label: "시장 브리핑",
-    description: "핵심 시장 흐름을 3줄 개조식으로 전합니다",
+    description: "이번 주 시장 흐름을 3줄로 정리해요",
   },
   {
     id: "news_curation",
@@ -58,21 +58,21 @@ export function BlockSelectionGrid({
     <section
       data-testid="block-selection-grid"
       aria-label="포함할 코너 켜기 및 끄기"
-      className="rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-2xs space-y-4"
+      className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900 shadow-2xs space-y-2.5"
     >
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <LayoutGrid className="h-5 w-5 text-blue-700" aria-hidden="true" />
-          <h3 className="text-base font-extrabold text-slate-900">
-            포함할 코너 켜기/끄기
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5">
+          <LayoutGrid className="h-4 w-4 text-blue-700" aria-hidden="true" />
+          <h3 className="text-sm font-extrabold text-slate-900">
+            포함 코너
           </h3>
         </div>
-        <span className="text-sm font-bold text-slate-600">
+        <span className="text-sm font-medium text-slate-600">
           켜진 코너만 고객 화면에 보입니다
         </span>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="flex flex-wrap items-center gap-2">
         {visibleBlocks.map((block) => {
           const enabled = isEnabled(block.id);
           return (
@@ -82,32 +82,19 @@ export function BlockSelectionGrid({
               role="switch"
               aria-checked={enabled}
               aria-label={`${block.label} 코너 포함 여부`}
+              title={block.description}
               data-testid={`block-switch-${block.id}`}
               onClick={() => onToggleSection(block.id, !enabled)}
-              className={`min-h-[48px] w-full rounded-xl border p-3.5 text-left transition-all flex items-center justify-between gap-3 cursor-pointer ${
+              className={`min-h-[44px] rounded-lg border px-3.5 py-1.5 text-sm font-bold transition-all inline-flex items-center gap-2 cursor-pointer ${
                 enabled
-                  ? "border-slate-300 bg-white text-slate-900 shadow-2xs"
+                  ? "border-emerald-300 bg-emerald-50/70 text-slate-900"
                   : "border-slate-200 bg-[#F8FAFC] text-slate-600 hover:bg-white"
               }`}
             >
-              <div className="min-w-0 space-y-0.5">
-                <p className="text-base font-extrabold text-slate-900">
-                  {block.label}
-                </p>
-                <p className="text-sm font-medium text-slate-600">
-                  {block.description}
-                </p>
-              </div>
-
-              <span
-                className={`shrink-0 inline-flex min-h-[36px] min-w-[72px] items-center justify-center rounded-md border px-2.5 py-1 text-sm font-bold ${
-                  enabled
-                    ? "border-emerald-300 bg-emerald-50 text-emerald-900"
-                    : "border-slate-200 bg-white text-slate-600"
-                }`}
-              >
-                {enabled ? "켜짐 ✓" : "꺼짐"}
+              <span className={enabled ? "text-emerald-800 font-extrabold" : "text-slate-400"}>
+                {enabled ? "✓" : "○"}
               </span>
+              <span>{block.label}</span>
             </button>
           );
         })}

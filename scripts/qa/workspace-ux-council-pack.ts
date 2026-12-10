@@ -452,11 +452,15 @@ async function probeWorkspaceViewport(
 
         const st = window.getComputedStyle(el);
         const bg = st.backgroundColor || '';
+        const isStarterMemoPrimary =
+          el.getAttribute('data-testid') === 'dealcard-generate-from-memo-btn';
         const isNavOrToggle =
-          el.hasAttribute('disabled') ||
-          el.getAttribute('aria-disabled') === 'true' ||
+          (!isStarterMemoPrimary &&
+            (el.hasAttribute('disabled') || el.getAttribute('aria-disabled') === 'true')) ||
           el.getAttribute('data-pastel-pill') === 'true' ||
           el.getAttribute('role') === 'switch' ||
+          el.getAttribute('role') === 'tab' ||
+          el.tagName === 'SUMMARY' ||
           Boolean(el.closest('[data-testid="workspace-topbar"], [data-testid="workspace-bottom-nav"]'));
         const isHighEmphasis =
           !isNavOrToggle &&

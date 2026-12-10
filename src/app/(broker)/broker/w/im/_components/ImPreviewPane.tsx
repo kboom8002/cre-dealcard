@@ -336,13 +336,15 @@ export function ImPreviewPane({
                 title={cleanCoverTitle}
                 className="text-lg font-extrabold text-[#0F172A] break-keep"
               >
-                {cleanCoverTitle || "표지 제목을 입력해 주세요"}
+                {(askingPriceManwon > 0
+                  ? cleanCoverTitle.replace(/\s*\([^)]*?\d[\d,.]*\s*억[^)]*\)/g, "").trim()
+                  : cleanCoverTitle) || "표지 제목을 입력해 주세요"}
               </h3>
               <p className="text-sm text-[#475569] break-keep">
                 {address || "주소 미입력"}
               </p>
-              <div className="pt-2 border-t border-[#F1F5F9] flex items-center justify-between text-base font-bold">
-                <span className="text-[#0F172A]">
+              <div className="pt-2 border-t border-[#F1F5F9] flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-base font-bold">
+                <span className="text-[#0F172A] whitespace-nowrap shrink-0">
                   {askingPriceManwon > 0
                     ? formatKoreanCurrencyReadout(askingPriceManwon).replace(
                         /^=\s*/,
@@ -350,8 +352,8 @@ export function ImPreviewPane({
                       )
                     : "가격 미입력"}
                 </span>
-                <span className="text-[#065F46]">
-                  {calculatedYield > 0 ? `현행 임대수익률(실투자금) 연 ${calculatedYield.toFixed(2)}%` : "—"}
+                <span className="text-[#065F46] text-sm font-bold whitespace-nowrap">
+                  {calculatedYield > 0 ? `지금 수익률 연 ${calculatedYield.toFixed(2)}% (실투자금)` : "—"}
                 </span>
               </div>
             </PreviewEditableUnit>
@@ -362,7 +364,7 @@ export function ImPreviewPane({
                 className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-0.5 rounded-xl border border-[#CBD5E1] bg-white px-3 py-0.5 text-sm shadow-2xs"
               >
                 <span className="font-semibold text-[#475569] whitespace-nowrap">
-                  함께 보기:
+                  이 매물로 이어서:
                 </span>
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
                   <Link
@@ -370,21 +372,21 @@ export function ImPreviewPane({
                     data-testid="im-handoff-dealcard-link"
                     className="inline-flex min-h-[44px] items-center font-bold text-[#1D4ED8] hover:underline whitespace-nowrap"
                   >
-                    딜카드 편집 ›
+                    딜카드 고치기 ›
                   </Link>
                   <Link
                     href={`/broker/w/newsletter?addDealId=${encodeURIComponent(handoffBuildingId)}`}
                     data-testid="im-handoff-newsletter-link"
                     className="inline-flex min-h-[44px] items-center font-bold text-[#1D4ED8] hover:underline whitespace-nowrap"
                   >
-                    부동산뉴스 첨부 ›
+                    부동산뉴스 넣기 ›
                   </Link>
                   <Link
                     href={`/broker/w/inbox?buildingId=${encodeURIComponent(handoffBuildingId)}`}
                     data-testid="im-handoff-inbox-link"
                     className="inline-flex min-h-[44px] items-center font-bold text-[#1D4ED8] hover:underline whitespace-nowrap"
                   >
-                    문의 고객 ›
+                    문의 고객 보기 ›
                   </Link>
                 </div>
               </div>
@@ -892,7 +894,7 @@ export function ImPreviewPane({
               className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-0.5 rounded-xl border border-[#CBD5E1] bg-white px-3 py-0.5 text-sm shadow-2xs"
             >
               <span className="font-semibold text-[#475569] whitespace-nowrap">
-                함께 보기:
+                이 매물로 이어서:
               </span>
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
                 <Link
@@ -900,21 +902,21 @@ export function ImPreviewPane({
                   data-testid="im-handoff-dealcard-link"
                   className="inline-flex min-h-[44px] items-center font-bold text-[#1D4ED8] hover:underline whitespace-nowrap"
                 >
-                  딜카드 편집 ›
+                  딜카드 고치기 ›
                 </Link>
                 <Link
                   href={`/broker/w/newsletter?addDealId=${encodeURIComponent(handoffBuildingId)}`}
                   data-testid="im-handoff-newsletter-link"
                   className="inline-flex min-h-[44px] items-center font-bold text-[#1D4ED8] hover:underline whitespace-nowrap"
                 >
-                  부동산뉴스 첨부 ›
+                  부동산뉴스 넣기 ›
                 </Link>
                 <Link
                   href={`/broker/w/inbox?buildingId=${encodeURIComponent(handoffBuildingId)}`}
                   data-testid="im-handoff-inbox-link"
                   className="inline-flex min-h-[44px] items-center font-bold text-[#1D4ED8] hover:underline whitespace-nowrap"
                 >
-                  문의 고객 ›
+                  문의 고객 보기 ›
                 </Link>
               </div>
             </div>

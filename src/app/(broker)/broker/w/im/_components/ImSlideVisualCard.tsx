@@ -118,7 +118,11 @@ export function ImSlideVisualCard({
           {slide.no === "표지" ? "표지" : `${slide.no} · ${slide.title}`}
         </span>
         <span className="text-sm text-slate-300 font-mono shrink-0">
-          {slide.no === "표지" ? `표지 / ${totalSlides}` : `${slide.no} / ${Math.max(1, totalSlides - 1)}`}
+          {slide.no === "표지"
+            ? `1 / ${totalSlides}면`
+            : `${
+                Number.isFinite(Number(slide.no)) ? Number(slide.no) + 1 : slide.no
+              } / ${totalSlides}면`}
         </span>
       </div>
 
@@ -183,21 +187,26 @@ export function ImSlideVisualCard({
             >
               {slide.summary}
             </p>
-            <div className="rounded border border-slate-200 bg-slate-50/80 px-2 py-1 space-y-0.5 text-sm">
-              {rentRoll.slice(0, 2).map((r, idx) => (
+            <div className="rounded border border-slate-200 bg-slate-50/80 px-2 py-0.5 space-y-0.5 text-sm leading-tight">
+              {rentRoll.slice(0, 4).map((r, idx) => (
                 <div
                   key={idx}
                   className="flex items-center justify-between gap-2 truncate"
                 >
-                  <span className="font-bold text-slate-800">
+                  <span className="font-bold text-slate-800 truncate">
                     {r.floor} · {r.tenantName ? `${r.tenantName}(${r.use || "임대"})` : r.use || "임대"}
                   </span>
-                  <span className="font-mono text-slate-700 shrink-0">
+                  <span className="font-mono text-slate-700 shrink-0 tabular-nums">
                     {(r.depositManwon ?? 0).toLocaleString()}/
                     {(r.monthlyRentManwon ?? 0).toLocaleString()}만
                   </span>
                 </div>
               ))}
+              {rentRoll.length > 4 && (
+                <div className="text-sm font-semibold text-slate-600 pt-0.5 border-t border-slate-200/80">
+                  + 외 {rentRoll.length - 4}개 호실 포함 (전체 {rentRoll.length}개 호실 합산)
+                </div>
+              )}
             </div>
           </div>
         ) : (semanticId === "09" || semanticId === "09-2") && photoEntries.length > 0 ? (

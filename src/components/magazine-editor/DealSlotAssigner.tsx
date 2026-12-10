@@ -76,7 +76,7 @@ export function DealSlotAssigner({
       }
       headerAction={
         <span className="rounded border border-slate-300 bg-slate-100 px-2.5 py-0.5 text-sm font-bold text-slate-900 tabular-nums">
-          선택됨 {selectedDealIds.length} / {MAX_NEWSLETTER_FEATURED_DEALS}건 (최대 6건)
+          선택됨 {selectedDealIds.length}건 (최대 {MAX_NEWSLETTER_FEATURED_DEALS}건)
         </span>
       }
       bodyClassName="p-4 space-y-3"
@@ -155,7 +155,9 @@ export function DealSlotAssigner({
                       </p>
                       <p className="break-keep text-sm font-medium text-[#515154]">
                         {deal.address} · 희망가 {displayPublicPrice}
-                        {deal.yield && deal.yield !== "-" ? ` · 연 수익률 ${deal.yield}` : ""}
+                        {deal.yield && deal.yield !== "-"
+                          ? ` · 연 수익률 ${deal.yield}(실투자금 기준)`
+                          : ""}
                       </p>
                     </div>
                   </div>
