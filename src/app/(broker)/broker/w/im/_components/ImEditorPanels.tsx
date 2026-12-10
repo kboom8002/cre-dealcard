@@ -1705,7 +1705,7 @@ export function ImEditorPanels({
                 onChangeEditorTab("axios_brief");
                 setExpectedEmptyStepNotice(!hasExpectedData);
               }}
-              className="min-h-[48px] px-5 py-2.5 rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] text-white text-base font-bold transition cursor-pointer"
+              className="min-h-[48px] px-5 py-2.5 rounded-md bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-[#0F172A] text-base font-bold transition cursor-pointer"
             >
               다음 단계 (3단계 핵심장점) →
             </button>

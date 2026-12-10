@@ -855,7 +855,7 @@ export function ImPreviewPane({
           <div className="flex items-center justify-between gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1 shadow-2xs">
             <label
               htmlFor="im-slide-filter-select"
-              className="text-sm font-bold text-[#334155] shrink-0 whitespace-nowrap"
+              className="sr-only"
             >
               슬라이드
             </label>

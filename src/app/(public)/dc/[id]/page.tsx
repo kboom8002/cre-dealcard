@@ -1654,7 +1654,7 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
       <TeaserEventTracker teaserConfigId={card.teaserConfigId} />
       <PostureMeta input={card.postureWidget} />
 
-      <div className="max-w-[420px] mx-auto px-4 pt-2.5 space-y-2.5">
+      <div className="max-w-[420px] mx-auto px-4 pt-1.5 space-y-2">
         <InAppBrowserBanner compactCollapsible />
 
         {data.correctionNotice?.message ? (
@@ -1687,7 +1687,7 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
         <section
           data-testid="public-dealcard-4fact-header"
           data-theme-lock="dark"
-          className="rounded-2xl bg-[#0F172A] border border-slate-700 border-t-[4px] border-t-[#FBBF24] p-3.5 space-y-2 shadow-sm text-white break-keep [overflow-wrap:anywhere] tabular-nums"
+          className="rounded-2xl bg-[#0F172A] border border-slate-700 border-t-[4px] border-t-[#FBBF24] p-3 space-y-1.5 shadow-sm text-white break-keep [overflow-wrap:anywhere] tabular-nums"
         >
           <div className="flex items-center justify-between gap-2 pb-1 border-b border-slate-700/80">
             <span className="text-[15px] font-extrabold text-[#93C5FD]">
@@ -1756,9 +1756,9 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
           return dp.length > 0 ? (
             <div
               data-testid="public-dealcard-points"
-              className="rounded-2xl bg-white border border-slate-300 p-3.5 space-y-2 shadow-xs tabular-nums"
+              className="rounded-2xl bg-white border border-slate-300 p-3 space-y-1.5 shadow-xs tabular-nums"
             >
-              <div className="flex items-center justify-between border-b border-slate-200 pb-1.5">
+              <div className="flex items-center justify-between border-b border-slate-200 pb-1">
                 <p className="text-base font-extrabold text-[#0F172A] tracking-tight">
                   핵심 투자 포인트
                 </p>
@@ -1766,7 +1766,7 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
                   현장 확인 요약
                 </span>
               </div>
-              <ul className="space-y-1.5">
+              <ul className="space-y-1">
                 {dp.map((pt: string, i: number) => {
                   const tone = postItStyles[i % postItStyles.length];
                   const provKey = pointProvenance[i] ?? "broker";
@@ -1783,7 +1783,7 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
                       key={i}
                       data-testid={`public-dealcard-postit-${i}`}
                       style={{ backgroundColor: tone.bg, borderLeftColor: tone.border }}
-                      className="rounded-lg border border-slate-200 border-l-4 px-3 py-2 text-slate-900 flex flex-col gap-0.5"
+                      className="rounded-lg border border-slate-200 border-l-4 px-3 py-1.5 text-slate-900 flex flex-col gap-0.5"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span

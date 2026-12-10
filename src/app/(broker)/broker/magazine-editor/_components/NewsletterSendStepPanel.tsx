@@ -255,7 +255,7 @@ export function NewsletterSendStepPanel({
           </p>
         </section>
       )}
-      {isQuietHours && (
+      {isQuietHours && subscriberCount > 0 && sendMode !== "web_only" && (
         <section
           data-testid="quiet-hours-warning"
           role="alert"

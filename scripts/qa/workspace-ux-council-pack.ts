@@ -263,10 +263,23 @@ async function probeWorkspaceViewport(
     const vpH = window.innerHeight;
     const isHiddenA11y = (el) =>
       Boolean(el && el.closest('.sr-only, [hidden], [aria-hidden="true"], script, style, noscript'));
+    const isHiddenInTree = (el) => {
+      let cur = el;
+      while (cur && cur !== document.documentElement) {
+        const st = window.getComputedStyle(cur);
+        if (st.display === 'none' || st.visibility === 'hidden' || Number(st.opacity) === 0) {
+          return true;
+        }
+        const p = cur.parentElement;
+        if (p && p.tagName === 'DETAILS' && !p.hasAttribute('open') && cur.tagName !== 'SUMMARY') {
+          return true;
+        }
+        cur = p;
+      }
+      return false;
+    };
     const isVis = (el) => {
-      if (!el || isHiddenA11y(el)) return false;
-      const st = window.getComputedStyle(el);
-      if (st.display === 'none' || st.visibility === 'hidden' || Number(st.opacity) === 0) return false;
+      if (!el || isHiddenA11y(el) || isHiddenInTree(el)) return false;
       const r = el.getBoundingClientRect();
       return r.width > 2 && r.height > 2;
     };
@@ -277,11 +290,7 @@ async function probeWorkspaceViewport(
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
         acceptNode(node) {
           const p = node.parentElement;
-          if (!p || isHiddenA11y(p)) return NodeFilter.FILTER_REJECT;
-          const st = window.getComputedStyle(p);
-          if (st.display === 'none' || st.visibility === 'hidden' || Number(st.opacity) === 0) {
-            return NodeFilter.FILTER_REJECT;
-          }
+          if (!p || isHiddenA11y(p) || isHiddenInTree(p)) return NodeFilter.FILTER_REJECT;
           return NodeFilter.FILTER_ACCEPT;
         },
       });
@@ -343,7 +352,51 @@ async function probeWorkspaceViewport(
 
     const interactiveEls = Array.from(
       document.querySelectorAll('button, a[href], [role="tab"], [role="button"], summary')
-    ).filter(isVis);
+    )
+      .filter(isVis)
+      .filter((el) => {
+        const aria = el.getAttribute('aria-label') || '';
+        const role = el.getAttribute('role') || '';
+        return role !== 'separator' && !/패널 너비 조절/.test(aria);
+      });
+
+    const editorColEl = document.querySelector('[data-testid="workspace-col-editor"]');
+    const resolveActionChunk = (el) => {
+      const dialog = el.closest('[role="dialog"], [data-testid="presend-confirmation-sheet"]');
+      if (dialog) return dialog;
+      const topbar = el.closest('[data-testid="workspace-topbar"]');
+      if (topbar) return topbar;
+      const bottomNav = el.closest('[data-testid="workspace-bottom-nav"]');
+      if (bottomNav) return bottomNav;
+      const listCol = el.closest('[data-testid="workspace-col-list"]');
+      if (listCol) return listCol;
+      const primaryBar = el.closest(
+        '[data-testid="im-bottom-action-bar"], [data-testid="public-dealcard-sticky-cta"]'
+      );
+      if (primaryBar) return primaryBar;
+      const previewCol = el.closest(
+        '[data-testid="workspace-col-preview"], [data-testid$="-preview-slot"]'
+      );
+      if (previewCol) return previewCol;
+      const tablist = el.closest('[role="tablist"]');
+      if (tablist && (!el.closest('section') || !editorColEl)) return tablist;
+      if (editorColEl && editorColEl.contains(el)) {
+        let topSection = null;
+        let cur = el;
+        while (cur && cur !== editorColEl) {
+          if (cur.tagName === 'SECTION' || cur.getAttribute('role') === 'alert') {
+            topSection = cur;
+          }
+          cur = cur.parentElement;
+        }
+        if (topSection) return topSection;
+        return editorColEl;
+      }
+      return (
+        el.closest('section, header, footer, nav, [role="group"], [role="radiogroup"], details') ||
+        el
+      );
+    };
 
     let aboveFoldActionCount = 0;
     let chromeActionCount = 0;
@@ -393,11 +446,7 @@ async function probeWorkspaceViewport(
         const isListRow = isRepeatableListRow(el);
         if (!isListRow) {
           chromeActionCount += 1;
-          const groupContainer =
-            el.closest(
-              '[data-testid="workspace-topbar"], [data-testid="workspace-bottom-nav"], [data-testid="im-bottom-action-bar"], [data-testid="paired-memo-top-card"], [data-testid="rent-roll-grid"], [data-testid="block-selection-grid"], [data-testid="deal-slot-assigner"], [data-testid="send-list-summary-bar"], [data-testid="send-mode-selector"], [data-testid="im-pptx-deck-preview"], [data-testid="im-mobile-preview-frame"], [data-testid="public-dealcard-sticky-cta"], [role="tablist"], [role="radiogroup"], [role="group"], nav, header, footer, section, details'
-            ) || el;
-          actionGroupEls.add(groupContainer);
+          actionGroupEls.add(resolveActionChunk(el));
         }
         labelFreq.set(label, (labelFreq.get(label) || 0) + 1);
 
