@@ -47,12 +47,14 @@ import {
   buildKakaoOutreachPreset,
   buildKakaoPresetDraftBody,
   buildRecommendedDealOutreach,
+  groupAnonymousInboxThreads,
   isPriorityHotThread,
   matchesInboxThreadFilter,
   normalizeServerThread,
   parseBudgetManwonValue,
   parseFilterParam,
   parsePreferredRegionsList,
+  pickDefaultInboxThreadId,
   rankMatchingInventoryDeals,
   sanitizeClientPhone,
 } from "./_components/inbox-types";
@@ -120,7 +122,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
   const { showUndoToast } = useUndoToast();
 
   const [threads, setThreads] = useState<InboxThreadItem[]>(() =>
-    initialThreads.map(normalizeServerThread)
+    groupAnonymousInboxThreads(initialThreads.map(normalizeServerThread))
   );
   const [inventory, setInventory] = useState<BrokerInventoryDeal[]>([]);
   const [activeFilter, setActiveFilter] = useState<InboxFilterType>(
@@ -129,7 +131,11 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
   const [hotOnly, setHotOnly] = useState<boolean>(false);
   const [newClientDialogTitle, setNewClientDialogTitle] = useState<string>("신규 고객 등록");
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedId, setSelectedId] = useState<string>(initialThreads[0]?.id || "");
+  const [selectedId, setSelectedId] = useState<string>(() =>
+    pickDefaultInboxThreadId(
+      groupAnonymousInboxThreads(initialThreads.map(normalizeServerThread))
+    )
+  );
   const [mobileStayOnList, setMobileStayOnList] = useState<boolean>(true);
   const [callNote, setCallNote] = useState("");
   const [kakaoHeadline, setKakaoHeadline] = useState("");
@@ -403,12 +409,13 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
               byId.set(item.id, item);
             }
             const merged = Array.from(byId.values());
+            const grouped = groupAnonymousInboxThreads(merged);
             if (resolvedUid) {
-              persistThreadsRef.current(merged, resolvedUid);
+              persistThreadsRef.current(grouped, resolvedUid);
             }
 
-            if (!opts?.append && (initLen === 0 || opts?.switchToAllOnImport) && merged.length > 0) {
-              const hasTodoItems = merged.some(
+            if (!opts?.append && (initLen === 0 || opts?.switchToAllOnImport) && grouped.length > 0) {
+              const hasTodoItems = grouped.some(
                 (t) =>
                   t.status === "pending_gate" ||
                   t.status === "high_interest" ||
@@ -420,12 +427,27 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
               if (opts?.switchToAllOnImport || (!hasTodoItems && !queryFilter)) {
                 setActiveFilter("all");
               }
-              setSelectedId((curr) =>
-                curr && merged.some((t) => t.id === curr) ? curr : merged[0].id
-              );
+              setSelectedId((curr) => {
+                if (curr && grouped.some((t) => t.id === curr)) {
+                  const curThread = grouped.find((t) => t.id === curr);
+                  if (
+                    !queryFilter ||
+                    (curThread && matchesInboxThreadFilter(curThread, queryFilter, ""))
+                  ) {
+                    return curr;
+                  }
+                }
+                if (queryFilter) {
+                  const queryMatch = grouped.find((t) =>
+                    matchesInboxThreadFilter(t, queryFilter, "")
+                  );
+                  if (queryMatch) return queryMatch.id;
+                }
+                return pickDefaultInboxThreadId(grouped);
+              });
             }
 
-            return merged;
+            return grouped;
           });
         }
       } catch {
@@ -525,6 +547,19 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
       if (cancelled) return;
       if (nextFilterToSet !== null) {
         setActiveFilter(nextFilterToSet);
+        if (matchedThreadId === null) {
+          const targetFilter = nextFilterToSet;
+          setSelectedId((curr) => {
+            const curThread = threads.find((t) => t.id === curr);
+            if (curThread && matchesInboxThreadFilter(curThread, targetFilter, "")) {
+              return curr;
+            }
+            const firstMatch = threads.find((t) =>
+              matchesInboxThreadFilter(t, targetFilter, "")
+            );
+            return firstMatch ? firstMatch.id : curr;
+          });
+        }
       }
       if (matchedThreadId !== null) {
         setSelectedId(matchedThreadId);
@@ -2154,7 +2189,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
       <WorkspaceShell
         workspace="inbox"
         listTitle="고객 목록"
-        editorTitle="고객 응대 · 자료 발송"
+        editorTitle="고객 응대"
         previewTitle="고객 정보 · 상담 기록"
         editorHeaderActions={editorHeaderActions}
         listSlot={

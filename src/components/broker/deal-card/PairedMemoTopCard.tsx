@@ -69,7 +69,7 @@ export function PairedMemoTopCard({
       data-testid="paired-memo-top-card"
       memoMode={isCaptureMode ? "capture" : "paired"}
       ariaLabel="원본 매물 메모 및 딜카드 생성"
-      title={isCaptureMode ? "매물 메모로 10초 만에 만들기" : "원본 매물 메모"}
+      title={isCaptureMode ? "매물 메모로 30초 만에 만들기" : "원본 매물 메모"}
       meta={
         <>
           {!isCaptureMode && generationSource === "manual" && (
@@ -174,6 +174,9 @@ export function PairedMemoTopCard({
               isCaptureMode ? "min-h-[128px]" : "min-h-[84px]"
             }`}
           />
+          <p className="text-sm font-medium text-[#515154]">
+            🔒 번지·임차인 상호·비공개 메모는 고객 카드에서 자동으로 가려집니다
+          </p>
 
           {isCaptureMode ? (
             <div className="pt-1 flex flex-wrap items-center justify-between gap-2">
@@ -187,7 +190,7 @@ export function PairedMemoTopCard({
                   icon={<Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />}
                   onClick={onGenerateFromMemo}
                 >
-                  메모로 딜카드 생성하기
+                  메모로 딜카드 초안 만들기
                 </GenerativeActionButton>
 
                 {onSaveMemoOnly && (
@@ -198,7 +201,7 @@ export function PairedMemoTopCard({
                     onClick={onSaveMemoOnly}
                     className={WORKBENCH_V4.tier3Utility}
                   >
-                    메모만 저장해두기
+                    카드는 나중에, 메모만 보관
                   </button>
                 )}
               </div>

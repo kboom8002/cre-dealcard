@@ -94,7 +94,7 @@ function MobileFontScaleButton() {
       title={`글자 크기 조절 (현재: ${currentLabel})`}
       className="xl:hidden inline-flex items-center justify-center gap-0.5 px-2.5 py-1.5 min-h-[44px] min-w-[44px] rounded-xl ios-glass-pill bg-white/78 hover:bg-white/95 border border-slate-900/[0.08] text-[15px] font-bold text-[#1D1D1F] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_1px_2px_rgba(15,23,42,0.04)] transition-all cursor-pointer whitespace-nowrap shrink-0"
     >
-      <span>가+</span>
+      <span>글씨: {currentLabel}</span>
     </button>
   );
 }
@@ -183,10 +183,21 @@ export const WS_TOPBAR_LINKS = [
  * - Synchronizes URL query parameters (?buildingId=&tab=) across selections.
  * - Mobile push navigation below 1024px with 5-tab bottom navigation bar.
  */
+const WORKSPACE_DEFAULT_EDITOR_TITLES: Record<
+  WorkspaceShellProps["workspace"],
+  string
+> = {
+  magazine: "부동산뉴스 쓰기",
+  dealcards: "딜카드 만들기",
+  im: "제안서(IM) 만들기",
+  inbox: "고객 응대",
+  common: "내용 입력",
+};
+
 export function WorkspaceShell({
   workspace,
   listTitle = "목록 선택",
-  editorTitle = "내용 입력",
+  editorTitle,
   previewTitle = "미리보기",
   listSlot,
   editorSlot,
@@ -213,6 +224,11 @@ export function WorkspaceShell({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+
+  const resolvedEditorTitle =
+    editorTitle && editorTitle.trim() && editorTitle !== "내용 입력"
+      ? editorTitle
+      : WORKSPACE_DEFAULT_EDITOR_TITLES[workspace] || "내용 입력";
 
   // State sync from URL query params (WP-P2-06) — support legacy ?id= alongside ?buildingId=
   const queryBuildingId = searchParams.get("buildingId") || searchParams.get("id");
@@ -1030,7 +1046,7 @@ export function WorkspaceShell({
                   ‹ 목록
                 </button>
                 <h2 className="text-base sm:text-lg font-bold text-[#0F172A] tracking-tight whitespace-nowrap truncate">
-                  {editorTitle}
+                  {resolvedEditorTitle}
                 </h2>
               </div>
 

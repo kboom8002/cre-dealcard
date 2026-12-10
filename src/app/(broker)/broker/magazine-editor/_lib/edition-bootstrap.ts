@@ -133,7 +133,7 @@ export function parseHydratedDraftData(
           : null,
       hasMarketTemp: true,
       marketTemp: null,
-      toneStance: "positive",
+      toneStance: "neutral",
       showMarketTempBadge: false,
       monthlyRegion: "gbd",
       monthlyPairId: "molit_bok",
@@ -144,7 +144,7 @@ export function parseHydratedDraftData(
           cadence: nextCadence,
           preferredRegions: parsedPrefs.preferredRegions,
           preferredChannels: parsedPrefs.preferredChannels,
-          toneStance: "positive",
+          toneStance: "neutral",
           allowCuratedFill: true,
         }),
         markRestored: false,
@@ -164,7 +164,7 @@ export function parseHydratedDraftData(
     parsed.toneStance === "negative"
       ? parsed.toneStance
       : mapMarketTempToToneStance((parsed.marketTemp as MarketTemperature | null) ?? null) ??
-        "positive";
+        "neutral";
 
   let restoredComments: Record<string, string> | undefined;
   if (parsed.dealComments && typeof parsed.dealComments === "object") {
@@ -416,7 +416,7 @@ export function resolveAppliedEditionFields(
     briefingTitle: typeof ed.briefingTitle === "string" ? ed.briefingTitle : "",
     briefingBody: typeof ed.briefingBody === "string" ? ed.briefingBody : "",
     marketTemp: ed.marketTemp ?? null,
-    toneStance: ed.toneStance ?? mapMarketTempToToneStance(ed.marketTemp) ?? "positive",
+    toneStance: ed.toneStance ?? mapMarketTempToToneStance(ed.marketTemp) ?? "neutral",
     showMarketTempBadge: ed.showMarketTempBadge === true,
     nextRegion,
     nextPair,

@@ -144,6 +144,52 @@ async function startIsolatedWorkspaceServer(
   };
 }
 
+function buildHostAdaptedStorageState(authPath: string, targetBaseUrl: string) {
+  const raw = JSON.parse(fs.readFileSync(authPath, 'utf8')) as {
+    cookies?: Array<{
+      name: string;
+      value: string;
+      domain: string;
+      path: string;
+      expires: number;
+      httpOnly: boolean;
+      secure: boolean;
+      sameSite: 'Strict' | 'Lax' | 'None';
+    }>;
+    origins?: Array<{ origin: string; localStorage: Array<{ name: string; value: string }> }>;
+  };
+  const targetUrl = new URL(targetBaseUrl);
+  const targetHost = targetUrl.hostname;
+  const isHttps = targetUrl.protocol === 'https:';
+  const targetOrigin = targetUrl.origin;
+
+  const adaptedCookies = [...(raw.cookies ?? [])];
+  for (const c of raw.cookies ?? []) {
+    const cleanDom = c.domain.replace(/^\./, '');
+    if (cleanDom !== targetHost) {
+      adaptedCookies.push({
+        ...c,
+        domain: targetHost,
+        secure: isHttps ? c.secure : false,
+        sameSite: isHttps ? c.sameSite : 'Lax',
+      });
+    }
+  }
+
+  const adaptedOrigins = [...(raw.origins ?? [])];
+  if (adaptedOrigins.length > 0 && !adaptedOrigins.some((o) => o.origin === targetOrigin)) {
+    adaptedOrigins.push({
+      origin: targetOrigin,
+      localStorage: adaptedOrigins[0]!.localStorage,
+    });
+  }
+
+  return {
+    cookies: adaptedCookies,
+    origins: adaptedOrigins,
+  };
+}
+
 const PUBLIC_STATION_RE = /^[가-힣0-9]{2,8}역$/;
 
 function buildNeedleScrubber(rootDir: string): (s: string) => string {
@@ -455,12 +501,13 @@ async function main(): Promise<void> {
       serverStop = srv.stop;
     }
 
+    const adaptedStorageState = buildHostAdaptedStorageState(authPath, activeBaseUrl);
     const browser = await chromium.launch({ headless: true });
     try {
       const desktopCtx = await browser.newContext({
         viewport: { width: 1440, height: 900 },
         locale: 'ko-KR',
-        storageState: authPath,
+        storageState: adaptedStorageState,
       });
       await installZeroWriteAndAssetMaskRoutes(desktopCtx);
 
@@ -469,7 +516,7 @@ async function main(): Promise<void> {
         isMobile: true,
         hasTouch: true,
         locale: 'ko-KR',
-        storageState: authPath,
+        storageState: adaptedStorageState,
       });
       await installZeroWriteAndAssetMaskRoutes(mobileCtx);
 
@@ -492,15 +539,20 @@ async function main(): Promise<void> {
 
         // 1) Desktop 1440x900 capture + R1 probe
         await desktopPage.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 45_000 });
-        await desktopPage.waitForLoadState('networkidle', { timeout: 7_000 }).catch(() => {});
+        await desktopPage.waitForLoadState('networkidle', { timeout: 3_500 }).catch(() => {});
         await desktopPage
           .waitForFunction(
             `!document.body.innerText.includes('작업 공간 로딩 중') && !document.body.innerText.includes('편집실을 불러오는 중')`,
             undefined,
-            { timeout: 8_000 },
+            { timeout: 6_000 },
           )
           .catch(() => {});
-        await desktopPage.waitForTimeout(650);
+        await desktopPage.waitForTimeout(550);
+        if (new URL(desktopPage.url()).pathname.startsWith('/login')) {
+          throw new Error(
+            `[workspace-ux-pack] Auth redirect to /login detected while capturing ${spec.routePath} (${desktopPage.url()}). Refresh e2e/.auth/user.json.`,
+          );
+        }
         await maskLiveDomPiiInPlace(desktopPage);
         const desktopTel = await probeWorkspaceViewport(desktopPage, 'desktop_1440x900', scrubFn);
         const deskPng = path.join(shotsDir, `${spec.surfaceId}_desktop.png`);
@@ -508,15 +560,15 @@ async function main(): Promise<void> {
 
         // 2) Mobile 390x844 capture + R1 probe
         await mobilePage.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 45_000 });
-        await mobilePage.waitForLoadState('networkidle', { timeout: 7_000 }).catch(() => {});
+        await mobilePage.waitForLoadState('networkidle', { timeout: 3_500 }).catch(() => {});
         await mobilePage
           .waitForFunction(
             `!document.body.innerText.includes('작업 공간 로딩 중') && !document.body.innerText.includes('편집실을 불러오는 중')`,
             undefined,
-            { timeout: 8_000 },
+            { timeout: 6_000 },
           )
           .catch(() => {});
-        await mobilePage.waitForTimeout(650);
+        await mobilePage.waitForTimeout(550);
         await maskLiveDomPiiInPlace(mobilePage);
         const mobileTel = await probeWorkspaceViewport(mobilePage, 'mobile_390x844', scrubFn);
         const mobPng = path.join(shotsDir, `${spec.surfaceId}_mobile.png`);

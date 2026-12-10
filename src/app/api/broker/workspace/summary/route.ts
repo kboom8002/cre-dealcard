@@ -85,15 +85,23 @@ export async function GET(request: NextRequest) {
 
   const brokerProfile = await fetchVerifiedBrokerProfileMeta(supabase, userId);
 
-  const payload = await handleGetWorkspaceSummary({
-    supabase,
-    userId,
-    role: auth.role || "broker",
-    targetId,
-    brokerProfile,
-  });
+  try {
+    const payload = await handleGetWorkspaceSummary({
+      supabase,
+      userId,
+      role: auth.role || "broker",
+      targetId,
+      brokerProfile,
+    });
 
-  return NextResponse.json(payload);
+    return NextResponse.json(payload);
+  } catch (err) {
+    console.error("[GET /api/broker/workspace/summary] unhandled failure:", err);
+    return NextResponse.json(
+      { ok: false, error: "작업실 목록을 불러오지 못했습니다.", code: "SUMMARY_LOAD_FAILED" },
+      { status: 500 }
+    );
+  }
 }
 
 export async function PATCH(request: NextRequest) {

@@ -286,6 +286,7 @@ function DealCardsWorkspaceInner() {
     Record<string, LinkedImSpecSummary>
   >({});
   const [isHydrated, setIsHydrated] = useState(false);
+  const [summaryLoadError, setSummaryLoadError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [originGroupFilter, setOriginGroupFilter] = useState<"all" | DealCardOriginGroup>("all");
   const [postureFilter, setPostureFilter] = useState<"all" | "income" | "owner_value">("all");
@@ -549,12 +550,16 @@ function DealCardsWorkspaceInner() {
     ])
       .then(([authUid, data]) => {
         if (data && ("__httpError" in data || "__networkError" in data)) {
+          const msg = "딜카드 목록을 불러오지 못했습니다. 다시 불러오기를 눌러 주세요.";
+          setSummaryLoadError(msg);
+          setIsHydrated(true);
           showUndoToast({
-            message: "서버에서 딜카드 목록을 불러오지 못했습니다. 잠시 후 동기화를 눌러 주세요.",
+            message: msg,
             variant: "destructive",
           });
           return;
         }
+        setSummaryLoadError(null);
         if (data && "__unauthorized" in data && data.__unauthorized) {
           purgeWorkspaceClientStorage();
           currentUserIdRef.current = null;
@@ -1335,9 +1340,11 @@ function DealCardsWorkspaceInner() {
         });
         if (res.status === 401 || res.status === 403) return;
         if (!res.ok) {
+          const msg = "딜카드 목록을 불러오지 못했습니다. 다시 불러오기를 눌러 주세요.";
+          setSummaryLoadError(msg);
           if (!opts?.silent) {
             showUndoToast({
-              message: "서버 동기화에 실패했습니다. 잠시 후 다시 시도해 주세요.",
+              message: msg,
               variant: "destructive",
             });
           }
@@ -1345,14 +1352,17 @@ function DealCardsWorkspaceInner() {
         }
         const data = await res.json().catch(() => null);
         if (!data?.ok || !Array.isArray(data.dealcards)) {
+          const msg = "딜카드 목록 응답을 확인하지 못했습니다. 다시 불러오기를 눌러 주세요.";
+          setSummaryLoadError(msg);
           if (!opts?.silent) {
             showUndoToast({
-              message: "서버 동기화 응답을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+              message: msg,
               variant: "destructive",
             });
           }
           return;
         }
+        setSummaryLoadError(null);
 
         const uid = currentUserIdRef.current;
         const serverAliasIds = new Set<string>();
@@ -3101,6 +3111,10 @@ function DealCardsWorkspaceInner() {
       syncedServerIds={syncedServerIds}
       isSingleUntouchedStarter={isSingleUntouchedStarter}
       isHydrated={isHydrated}
+      loadError={summaryLoadError}
+      onRetryLoad={() => {
+        void handleManualSync();
+      }}
       onCreateNew={handleCreateNew}
       onSearchChange={setSearchQuery}
       onViewModeChange={setViewMode}
@@ -3233,12 +3247,12 @@ function DealCardsWorkspaceInner() {
   );
 
   const primaryActionSlot = (
-    <div className="space-y-1.5">
+    <div className={isDealCardPreGeneration ? "hidden xl:block space-y-1.5" : "space-y-1.5"}>
       <p
         data-testid="dealcard-presend-blind-reassurance"
         className="text-center text-sm font-semibold text-[#515154]"
       >
-        🔒 번지수·비공개 메모는 고객에게 노출되지 않습니다
+        🔒 번지·임차인 상호·비공개 메모는 고객에게 노출되지 않습니다
       </p>
       <button
         type="button"
@@ -3246,7 +3260,7 @@ function DealCardsWorkspaceInner() {
         onClick={() => {
           if (selectedMemoOnly) {
             showUndoToast({
-              message: "먼저 [✨ 메모로 딜카드 생성하기]를 눌러 딜카드를 생성해 주세요.",
+              message: "먼저 [이 메모로 딜카드 초안 만들기]를 눌러 딜카드를 생성해 주세요.",
             });
             return;
           }
@@ -3268,7 +3282,11 @@ function DealCardsWorkspaceInner() {
             : "bg-[#1D4ED8] hover:bg-[#1E40AF] text-white"
         }`}
       >
-        <span>{TERMS.sendKakao}</span>
+        <span>
+          {isDealCardPreGeneration
+            ? "4칸 채우면 카톡 공유 가능"
+            : "카톡 공유창 열기 (받는 사람 선택)"}
+        </span>
       </button>
     </div>
   );
@@ -3327,8 +3345,8 @@ function DealCardsWorkspaceInner() {
     <>
       <WorkspaceShell
         workspace="dealcards"
-        listTitle="딜카드 선택"
-        editorTitle={TERMS.editorTitle}
+        listTitle="보유 딜카드"
+        editorTitle="딜카드 만들기"
         previewTitle={TERMS.customerPreviewTitle}
         previewTabSlot={
           !isDealCardPreGeneration ? (

@@ -322,7 +322,7 @@ export function useImServerHydration({
       .then(([authUid, data]) => {
         if (data && ("__httpError" in data || "__networkError" in data)) {
           onLoadErrorRef.current?.(
-            "서버에서 IM 목록을 불러오지 못했습니다. 잠시 후 동기화를 눌러 주세요."
+            "제안서(IM) 목록을 불러오지 못했습니다. 다시 불러오기를 눌러 주세요."
           );
           return;
         }

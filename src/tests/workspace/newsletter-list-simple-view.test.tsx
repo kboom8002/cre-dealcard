@@ -85,7 +85,7 @@ describe("뉴스레터 좌측 목록 — 간단히/자세히 보기", () => {
 
     const listSlot = screen.getByTestId("magazine-list-slot");
     expect(within(listSlot).getByTestId("ws-list-control-zone")).toBeTruthy();
-    expect(within(listSlot).getByTestId("ws-list-body-label").textContent).toBe("지난 뉴스레터 2건");
+    expect(within(listSlot).getByTestId("ws-list-body-label").textContent).toBe("지난 부동산뉴스 2건");
 
     // 기존 계약: 새로 쓰기 버튼 · 현재 호 라벨 · 발행 주기 선택 · 검색 입력
     expect(screen.getByTestId("new-newsletter-btn")).toBeTruthy();
@@ -100,7 +100,7 @@ describe("뉴스레터 좌측 목록 — 간단히/자세히 보기", () => {
     const weeklyRow = screen.getByTestId(`magazine-edition-item-${WEEKLY_ID}`);
     expect(weeklyRow.getAttribute("data-list-row")).toBe("simple");
     expect(weeklyRow.textContent).toContain("이번 주 강남 빌딩 브리핑");
-    expect(weeklyRow.textContent).toContain("발행됨");
+    expect(weeklyRow.textContent).toContain("보냄");
     expect(screen.getByTestId(`magazine-edition-item-${WEEKLY_ID}-date`).textContent?.trim()).not.toBe("");
     expect(screen.getByTestId(`edition-cadence-badge-${WEEKLY_ID}`).textContent).toBe("주간");
 
@@ -160,7 +160,7 @@ describe("뉴스레터 좌측 목록 — 접힌 필터 패널", () => {
     expect(screen.getByTestId("edition-status-filter-published").getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByTestId(`magazine-edition-item-${WEEKLY_ID}`)).toBeTruthy();
     expect(screen.queryByTestId(`magazine-edition-item-${MONTHLY_ID}`)).toBeNull();
-    expect(screen.getByTestId("ws-list-body-label").textContent).toBe("지난 뉴스레터 1건");
+    expect(screen.getByTestId("ws-list-body-label").textContent).toBe("지난 부동산뉴스 1건");
     const statusChip = screen.getByTestId("ws-list-active-filter-status");
     expect(statusChip.textContent).toContain("발행됨");
 

@@ -61,7 +61,7 @@ const STEP_TABS: readonly {
   { key: "title", label: "1. 제목", shortDesc: "연·월 선택 및 표지 제목" },
   { key: "content", label: "2. 내용", shortDesc: "시장 브리핑과 추천 매물" },
   { key: "send", label: "3. 보내기", shortDesc: "받을 고객 확인 및 발송" },
-  { key: "history", label: "4. 발송·수신확인", shortDesc: "발송 내역 · 열람(수신) 확인 · 구독자" },
+  { key: "history", label: "4. 읽은 고객 보기", shortDesc: "발송 내역 · 열람 확인 · 구독자" },
 ] as const;
 
 function MagazineEditorWorkspace() {
@@ -327,7 +327,7 @@ function MagazineEditorWorkspace() {
                       data-testid="step-tab-content-stale"
                       className="rounded bg-amber-100 px-1.5 py-0.5 text-xs font-extrabold text-[#92400E] shrink-0"
                     >
-                      갱신 권장
+                      시황 새로 고치기
                     </span>
                   ) : isDone ? (
                     <span className="text-[#047857] shrink-0" aria-label="완료">
@@ -688,19 +688,27 @@ function MagazineEditorWorkspace() {
     </div>
   );
 
+  const hideMobilePrimaryMirror =
+    (s.activeStep === "title" || s.activeStep === "content") &&
+    previewLifecycle !== "published_dirty";
+
   const primaryActionSlot = (
-    <NewsletterPrimaryActionButton
-      isPublished={s.isPublished}
-      previewLifecycle={previewLifecycle}
-      activeStep={s.activeStep}
-      sending={dispatch.sending}
-      saveState={s.saveState}
-      sendMode={s.sendMode}
-      onDraftSaveClick={() => void dispatch.handleDraftSaveClick()}
-      onSelectSendStep={() => s.handleSelectStep("send")}
-      onSendSelected={(opts) => void dispatch.handleSendSelected(opts)}
-      onPublishWebOnly={(opts) => void dispatch.handlePublishWebOnly(opts)}
-    />
+    <div className={hideMobilePrimaryMirror ? "hidden xl:block" : undefined}>
+      <NewsletterPrimaryActionButton
+        isPublished={s.isPublished}
+        previewLifecycle={previewLifecycle}
+        activeStep={s.activeStep}
+        headline={s.headline}
+        subscriberCount={s.subscriberCount}
+        sending={dispatch.sending}
+        saveState={s.saveState}
+        sendMode={s.sendMode}
+        onDraftSaveClick={() => void dispatch.handleDraftSaveClick()}
+        onSelectSendStep={() => s.handleSelectStep("send")}
+        onSendSelected={(opts) => void dispatch.handleSendSelected(opts)}
+        onPublishWebOnly={(opts) => void dispatch.handlePublishWebOnly(opts)}
+      />
+    </div>
   );
 
   const editorHeaderActions = (
@@ -755,8 +763,8 @@ function MagazineEditorWorkspace() {
     <div data-local-draft-mode={s.localStorageMode}>
       <WorkspaceShell
         workspace="magazine"
-        listTitle="뉴스레터 선택"
-        editorTitle={TERMS.editorTitle}
+        listTitle="보낼 부동산뉴스 고르기"
+        editorTitle="부동산뉴스 쓰기"
         previewTitle={TERMS.customerPreviewTitle}
         selectedBuildingId={s.editionId ?? `draft:${s.effectiveSlotSlug}`}
         selectedLabel={`${s.autoMeta.yearMonthLabel} 뉴스레터`}

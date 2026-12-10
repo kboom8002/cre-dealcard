@@ -46,8 +46,8 @@ const TONE_STANCE_OPTIONS: ReadonlyArray<{
   badge: string;
   label: string;
 }> = [
+  { id: "neutral", badge: "⚖️", label: "있는 그대로 (균형·선별)" },
   { id: "positive", badge: "🟢", label: TONE_STANCE_META.positive.label },
-  { id: "neutral", badge: "⚖️", label: TONE_STANCE_META.neutral.label },
   { id: "negative", badge: "🟠", label: TONE_STANCE_META.negative.label },
 ];
 
@@ -95,12 +95,16 @@ export function MagazineQuickDraftCard({
 }: MagazineQuickDraftCardProps) {
   const [loading, setLoading] = useState(false);
   const [localRegion, setLocalRegion] = useState(regionFocus);
-  const [localTone, setLocalTone] = useState<NewsletterToneStance>("positive");
+  const [localTone, setLocalTone] = useState<NewsletterToneStance>("neutral");
   const [voicePreset, setVoicePreset] = useState<NewsletterVoicePresetUi>("calm_advisor");
   const [isToneOpen, setIsToneOpen] = useState(false);
   const effectiveToneStance: NewsletterToneStance = onChangeToneStance
-    ? (toneStance ?? "positive")
+    ? (toneStance ?? "neutral")
     : (toneStance ?? localTone);
+  const effectiveToneLabel =
+    effectiveToneStance === "neutral"
+      ? "있는 그대로"
+      : TONE_STANCE_META[effectiveToneStance].shortLabel;
 
   const handleToneStanceChange = (next: NewsletterToneStance) => {
     if (onChangeToneStance) {
@@ -213,10 +217,10 @@ export function MagazineQuickDraftCard({
             <Sparkles className="h-4 w-4 text-[#1D4ED8] shrink-0" aria-hidden="true" />
             <h3 className="text-base font-bold text-[#1D1D1F] break-keep">
               {cadence === "daily"
-                ? "오늘 일간 뉴스레터 AI 초안"
+                ? "오늘 일간 부동산뉴스 AI 초안"
                 : cadence === "weekly"
-                  ? "이번 주 주간 뉴스레터 AI 초안"
-                  : "이번 달 뉴스레터 AI 초안"}
+                  ? "이번 주 주간 부동산뉴스 AI 초안"
+                  : "이번 달 부동산뉴스 AI 초안"}
             </h3>
           </div>
           <p className="text-sm font-medium text-[#515154] break-keep">
@@ -246,56 +250,58 @@ export function MagazineQuickDraftCard({
         </button>
       </div>
 
-      <div className="p-4 space-y-3">
-        <div className="rounded-lg bg-[#F8FAFC] border border-[#CBD5E1] p-3.5 space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="px-4 py-2.5 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            data-testid="toggle-ai-draft-tone-btn"
+            aria-expanded={isToneOpen}
+            onClick={() => setIsToneOpen((prev) => !prev)}
+            className="min-h-[44px] inline-flex items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-[#F8FAFC] hover:bg-[#F1F5F9] px-3 py-1.5 text-sm font-bold text-[#334155] transition cursor-pointer"
+          >
+            <span>
+              글 분위기: {effectiveToneLabel} · 말투:{" "}
+              {VOICE_PRESET_OPTIONS.find((v) => v.id === voicePreset)?.label ?? "담백·신뢰형"}
+              {effectiveRegion.trim() ? ` · 지역: ${effectiveRegion.trim()}` : ""}
+            </span>
+            <span aria-hidden="true">{isToneOpen ? "▴" : "▾"}</span>
+          </button>
+        </div>
+
+        <div className={isToneOpen ? "pt-2.5 space-y-2.5 border-t border-[#E2E8F0]" : "hidden"}>
+          <div className="space-y-1.5">
             <label
               htmlFor="quick-draft-region-focus"
-              className="text-sm font-bold text-[#334155]"
+              className="block text-sm font-bold text-[#334155]"
             >
               이번 호 중점 지역·주제 (선택)
             </label>
-            <button
-              type="button"
-              data-testid="toggle-ai-draft-tone-btn"
-              aria-expanded={isToneOpen}
-              onClick={() => setIsToneOpen((prev) => !prev)}
-              className="min-h-[44px] inline-flex items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-white hover:bg-[#F1F5F9] px-3 py-1.5 text-sm font-bold text-[#334155] transition cursor-pointer"
-            >
-              <span>
-                시황 톤: {TONE_STANCE_META[effectiveToneStance].label} · 말투:{" "}
-                {VOICE_PRESET_OPTIONS.find((v) => v.id === voicePreset)?.label ?? "담백·신뢰형"}
-              </span>
-              <span aria-hidden="true">{isToneOpen ? "▴" : "▾"}</span>
-            </button>
+            <div className="relative">
+              <input
+                id="quick-draft-region-focus"
+                type="text"
+                data-v4-input="true"
+                value={effectiveRegion}
+                onChange={(e) => handleRegionChange(e.target.value)}
+                placeholder="예: 강남·서초 역세권 사옥형 빌딩"
+                className="w-full min-h-[48px] rounded-md border border-[#94A3B8] bg-white pl-3.5 pr-12 py-2.5 text-[17px] font-bold text-[#1D1D1F] placeholder:text-slate-400 focus:border-[#1D4ED8] focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/15"
+              />
+              {effectiveRegion.length > 0 && (
+                <button
+                  type="button"
+                  data-testid="clear-region-focus-btn"
+                  aria-label="입력 지우기"
+                  title="입력 지우기"
+                  onClick={() => handleRegionChange("")}
+                  className="absolute right-1 top-1/2 -translate-y-1/2 z-10 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md text-[#515154] hover:bg-slate-100 hover:text-[#1D1D1F] cursor-pointer"
+                >
+                  <span aria-hidden="true" className="text-lg font-bold leading-none">
+                    ×
+                  </span>
+                </button>
+              )}
+            </div>
           </div>
-          <div className="relative">
-            <input
-              id="quick-draft-region-focus"
-              type="text"
-              data-v4-input="true"
-              value={effectiveRegion}
-              onChange={(e) => handleRegionChange(e.target.value)}
-              placeholder="예: 강남·서초 역세권 사옥형 빌딩"
-              className="w-full min-h-[48px] rounded-md border border-[#94A3B8] bg-white pl-3.5 pr-12 py-2.5 text-[17px] font-bold text-[#1D1D1F] placeholder:text-slate-400 focus:border-[#1D4ED8] focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/15"
-            />
-            {effectiveRegion.length > 0 && (
-              <button
-                type="button"
-                data-testid="clear-region-focus-btn"
-                aria-label="입력 지우기"
-                title="입력 지우기"
-                onClick={() => handleRegionChange("")}
-                className="absolute right-1 top-1/2 -translate-y-1/2 z-10 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md text-[#515154] hover:bg-slate-100 hover:text-[#1D1D1F] cursor-pointer"
-              >
-                <span aria-hidden="true" className="text-lg font-bold leading-none">
-                  ×
-                </span>
-              </button>
-            )}
-          </div>
-
-          <div className={isToneOpen ? "pt-2.5 space-y-2.5 border-t border-[#E2E8F0]" : "hidden"}>
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="거래 온도 선택">
@@ -363,7 +369,6 @@ export function MagazineQuickDraftCard({
               })}
             </div>
           </div>
-        </div>
 
         {errorMessage && (
           <p role="alert" className="text-sm font-bold text-[#991B1B]">

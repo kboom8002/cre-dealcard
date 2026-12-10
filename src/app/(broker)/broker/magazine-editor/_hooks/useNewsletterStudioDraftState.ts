@@ -191,7 +191,7 @@ export function useNewsletterStudioDraftState() {
   const [monthlyLiveDbAvailable, setMonthlyLiveDbAvailable] = useState<boolean>(false);
   const [statTuneOpen, setStatTuneOpen] = useState<boolean>(false);
   const [marketTemp, setMarketTemp] = useState<MarketTemperature | null>(null);
-  const [toneStance, setToneStance] = useState<NewsletterToneStance>("positive");
+  const [toneStance, setToneStance] = useState<NewsletterToneStance>("neutral");
   const [showMarketTempBadge, setShowMarketTempBadge] = useState<boolean>(false);
   const activeCadenceRef = useRef<NewsletterCadence>(cadence);
   activeCadenceRef.current = cadence;
@@ -211,7 +211,7 @@ export function useNewsletterStudioDraftState() {
       cadence: "monthly",
       preferredRegions: DEFAULT_PREFERRED_REGIONS,
       preferredChannels: DEFAULT_PREFERRED_CHANNELS,
-      toneStance: "positive",
+      toneStance: "neutral",
       allowCuratedFill: true,
     }),
   );

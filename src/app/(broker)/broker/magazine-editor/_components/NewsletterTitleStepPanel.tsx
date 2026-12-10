@@ -79,7 +79,7 @@ export function NewsletterTitleStepPanel({
   marketTemp,
   showMarketTempBadge = false,
   onChangeShowMarketTempBadge,
-  toneStance = "positive",
+  toneStance = "neutral",
   onChangeToneStance,
   onReclusterWithTone,
   regionFocus,

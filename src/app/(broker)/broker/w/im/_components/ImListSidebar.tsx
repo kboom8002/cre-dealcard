@@ -34,6 +34,8 @@ export interface ImListSidebarProps {
   onSelectItem: (id: string) => void;
   onDuplicateItem: (item: ImListItem, e: React.MouseEvent) => void;
   onDeleteItem: (item: ImListItem, e: React.MouseEvent) => void;
+  loadError?: string | null;
+  onRetryLoad?: () => void;
 }
 
 export function ImListSidebar({
@@ -49,18 +51,27 @@ export function ImListSidebar({
   onSelectItem,
   onDuplicateItem,
   onDeleteItem,
+  loadError = null,
+  onRetryLoad,
 }: ImListSidebarProps) {
   const activeImPostureTab =
     postureFilter !== "all"
       ? IM_POSTURE_FILTER_TABS.find((tab) => tab.id === postureFilter)
       : undefined;
+  const realCount = filteredItems.filter((it) => !isSampleSeedImItem(it)).length;
   const isRawEmpty =
-    filteredItems.length === 0 && !searchQuery.trim() && postureFilter === "all";
+    filteredItems.length === 0 && !searchQuery.trim() && postureFilter === "all" && !loadError;
 
   return (
     <WorkspaceListPanel
       testId="im-list-slot"
-      bodyLabel={isRawEmpty ? undefined : <>보유 IM 목록 {filteredItems.length}건</>}
+      bodyLabel={
+        isRawEmpty
+          ? undefined
+          : realCount > 0
+            ? <>보유 제안서(IM) {realCount}건</>
+            : <>체험 예시 · 내 제안서 0건</>
+      }
       controls={
         <>
           <button
@@ -69,7 +80,7 @@ export function ImListSidebar({
             onClick={onCreateNew}
             className="w-full min-h-[48px] px-4 py-2.5 bg-[#1E293B] hover:bg-[#1D1D1F] text-white rounded-md font-bold text-base transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-2xs"
           >
-            <span>+ 새 IM 만들기</span>
+            <span>+ 새 제안서(IM) 만들기</span>
           </button>
 
           <div
@@ -148,6 +159,25 @@ export function ImListSidebar({
         </>
       }
     >
+      {loadError && (
+        <div
+          role="alert"
+          data-testid="im-load-error-banner"
+          className="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm"
+        >
+          <span className="font-bold text-[#92400E] break-keep">{loadError}</span>
+          {onRetryLoad && (
+            <button
+              type="button"
+              data-testid="im-retry-load-btn"
+              onClick={onRetryLoad}
+              className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-amber-400 bg-white px-3 py-1.5 text-sm font-bold text-[#92400E] hover:bg-amber-100 cursor-pointer shrink-0"
+            >
+              다시 불러오기
+            </button>
+          )}
+        </div>
+      )}
       {filteredItems.length === 0 ? (
         <div
           data-testid="im-empty-list-state"
@@ -316,10 +346,10 @@ export function ImListSidebar({
                         </span>
                       </div>
                       <div
-                        className={`flex items-center gap-0.5 transition-opacity ${
+                        className={`items-center gap-0.5 transition-opacity ${
                           isSelected
-                            ? "opacity-100"
-                            : "opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+                            ? "flex"
+                            : "hidden sm:group-hover:flex sm:group-focus-within:flex"
                         }`}
                       >
                         <RowIconActionButton

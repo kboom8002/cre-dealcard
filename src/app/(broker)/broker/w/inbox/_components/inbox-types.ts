@@ -1,4 +1,5 @@
 import type { ListStatusTone } from "@/components/workspace/list/WorkspaceList";
+import { toListTime } from "@/lib/workspace/list-date";
 
 export type InboxFilterType =
   | "all"
@@ -185,11 +186,15 @@ export function isPriorityHotThread(
 const RAW_UUID_TITLE_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+export function stripInternalTestPrefix(raw: string): string {
+  return raw.replace(/^\[(?:합성시험|테스트|TEST|QA)[^\]]*\]\s*/i, "").trim();
+}
+
 /**
  * 익명/미입력 열람자는 매물·자료명을 1순위 제목으로 노출해 목록 구분성을 높인다.
  */
 export function getInboxThreadDisplayTitle(thread: InboxThreadItem): string {
-  const cleanBuilding = (thread.buildingTitle || "").trim();
+  const cleanBuilding = stripInternalTestPrefix((thread.buildingTitle || "").trim());
   const hasMeaningfulBuilding =
     Boolean(cleanBuilding) &&
     !RAW_UUID_TITLE_RE.test(cleanBuilding) &&
@@ -601,7 +606,7 @@ export function parseFilterParam(raw: string | null): InboxFilterType | null {
   const normalized = raw.trim().toLowerCase();
   if (normalized === "registered") return "registered";
   if (normalized === "anonymous" || normalized === "anon") return "anonymous";
-  if (normalized === "todo") return "todo";
+  if (normalized === "todo" || normalized === "im_requests") return "todo";
   if (normalized === "viewing" || normalized === "views") return "views";
   if (normalized === "viewed") return "viewed";
   if (normalized === "vip") return "vip";
@@ -1062,6 +1067,103 @@ function extractMessageBudgetManwon(raw: string): number | null {
   return parseBudgetManwonValue(match[1]);
 }
 
+export function groupAnonymousInboxThreads(
+  threads: InboxThreadItem[]
+): InboxThreadItem[] {
+  const groups = new Map<string, InboxThreadItem[]>();
+  const rowGroupKeys = new Map<InboxThreadItem, string>();
+
+  for (const t of threads) {
+    if (!isAnonymousViewerThread(t) || t.status === "pending_gate" || t.gateStatus === "pending") {
+      continue;
+    }
+    const buildingKey =
+      (t.buildingId || "").trim().toLowerCase() ||
+      stripInternalTestPrefix((t.buildingTitle || "").trim()).toLowerCase() ||
+      t.id;
+    const ms = toListTime(t.lastActivityAt || t.updatedAt);
+    const dayKey =
+      ms !== null
+        ? new Date(ms + 9 * 3600_000).toISOString().slice(0, 10)
+        : "unknown";
+    const key = `${buildingKey}::${dayKey}`;
+    rowGroupKeys.set(t, key);
+    const bucket = groups.get(key) ?? [];
+    bucket.push(t);
+    groups.set(key, bucket);
+  }
+
+  const emittedKeys = new Set<string>();
+  const result: InboxThreadItem[] = [];
+
+  for (const t of threads) {
+    const key = rowGroupKeys.get(t);
+    if (!key) {
+      result.push(t);
+      continue;
+    }
+    if (emittedKeys.has(key)) continue;
+    emittedKeys.add(key);
+
+    const group = groups.get(key) || [t];
+    if (group.length === 1) {
+      result.push(group[0]);
+      continue;
+    }
+
+    let primary = group[0];
+    let bestTime = toListTime(primary.lastActivityAt || primary.updatedAt) ?? -Infinity;
+    for (let i = 1; i < group.length; i++) {
+      const candidate = group[i];
+      const candTime = toListTime(candidate.lastActivityAt || candidate.updatedAt) ?? -Infinity;
+      if (candTime > bestTime) {
+        bestTime = candTime;
+        primary = candidate;
+      }
+    }
+
+    const totalOpens = group.reduce(
+      (sum, item) => sum + Math.max(1, Number(item.openCount || 0)),
+      0
+    );
+    const totalDwell = group.reduce(
+      (sum, item) => sum + Math.max(0, Number(item.dwellSeconds || 0)),
+      0
+    );
+    const seenEventIds = new Set<string>();
+    const mergedEvents: RecipientEvent[] = [];
+    for (const item of group) {
+      for (const ev of item.events || []) {
+        if (!ev?.id || seenEventIds.has(ev.id)) continue;
+        seenEventIds.add(ev.id);
+        mergedEvents.push(ev);
+        if (mergedEvents.length >= 20) break;
+      }
+      if (mergedEvents.length >= 20) break;
+    }
+
+    const cleanTitle = stripInternalTestPrefix(primary.buildingTitle || "") || "매물";
+    result.push({
+      ...primary,
+      openCount: totalOpens,
+      dwellSeconds: totalDwell,
+      events: mergedEvents,
+      status: totalOpens >= 2 ? "high_interest" : primary.status,
+      latestEvent: `${cleanTitle} 자료를 총 ${totalOpens}회 열람했습니다 (같은 날 ${group.length}건 묶음)`,
+    });
+  }
+
+  return result;
+}
+
+export function pickDefaultInboxThreadId(threads: InboxThreadItem[]): string {
+  const pending = threads.find((t) => t.status === "pending_gate");
+  if (pending) return pending.id;
+  const hot = threads.find((t) => isPriorityHotThread(t));
+  if (hot) return hot.id;
+  return threads[0]?.id || "";
+}
+
 export function rankMatchingInventoryDeals(
   thread: Pick<
     InboxThreadItem,
@@ -1102,7 +1204,8 @@ export function rankMatchingInventoryDeals(
     })
     .map(({ deal, idx }) => {
       let score = 0;
-      const haystack = `${deal.region || ""} ${deal.address || ""} ${deal.title || ""}`.toLowerCase();
+      const cleanTitle = stripInternalTestPrefix(deal.title || "") || (deal.title || "");
+      const haystack = `${deal.region || ""} ${deal.address || ""} ${cleanTitle}`.toLowerCase();
 
       for (const token of explicitRegions) {
         if (token && haystack.includes(token.toLowerCase())) {
@@ -1128,7 +1231,7 @@ export function rankMatchingInventoryDeals(
       }
 
       for (const bTok of budgetTokens) {
-        if ((deal.priceBand || "").includes(bTok) || (deal.title || "").includes(bTok)) {
+        if ((deal.priceBand || "").includes(bTok) || cleanTitle.includes(bTok)) {
           score += 10;
         }
       }
@@ -1138,11 +1241,29 @@ export function rankMatchingInventoryDeals(
       if (deal.status === "published" || deal.status === "sent") score += 6;
       if (deal.capRatePct > 0) score += 2;
 
-      return { deal, idx, score };
+      return { deal, cleanTitle, idx, score };
     })
     .sort((a, b) => (b.score !== a.score ? b.score - a.score : a.idx - b.idx))
-    .slice(0, limit)
-    .map((entry) => entry.deal);
+    .filter((entry, _, __) => Boolean(entry))
+    .reduce<BrokerInventoryDeal[]>(
+      (() => {
+        const seenBuildingIds = new Set<string>();
+        const seenTitlePriceKeys = new Set<string>();
+        return (acc, entry) => {
+          if (acc.length >= limit) return acc;
+          const bid = (entry.deal.buildingId || "").trim();
+          const titlePriceKey = `${entry.cleanTitle.toLowerCase()}::${(entry.deal.priceBand || "").trim()}`;
+          if ((bid && seenBuildingIds.has(bid)) || seenTitlePriceKeys.has(titlePriceKey)) {
+            return acc;
+          }
+          if (bid) seenBuildingIds.add(bid);
+          seenTitlePriceKeys.add(titlePriceKey);
+          acc.push({ ...entry.deal, title: entry.cleanTitle });
+          return acc;
+        };
+      })(),
+      []
+    );
 }
 
 export function buildRecommendedDealOutreach(

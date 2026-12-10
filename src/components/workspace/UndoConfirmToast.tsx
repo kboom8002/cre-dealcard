@@ -178,11 +178,16 @@ function UndoToastOverlay({
       ? "border-l-4 border-l-blue-600"
       : "border-l-4 border-l-amber-500";
 
+  const positionClass =
+    toast.variant === "destructive" || toast.variant === "warning"
+      ? "top-16 lg:top-auto lg:bottom-6"
+      : "bottom-24 lg:bottom-6";
+
   return (
     <div
       role="alert"
       data-testid="undo-confirm-toast"
-      className="fixed z-50 bottom-24 lg:bottom-6 left-1/2 -translate-x-1/2 max-w-lg w-[calc(100%-2rem)] px-2"
+      className={`fixed z-50 ${positionClass} left-1/2 -translate-x-1/2 max-w-lg w-[calc(100%-2rem)] px-2`}
     >
       <div
         className={`bg-white text-[#0F172A] border border-slate-300 shadow-xl rounded-xl p-4 flex items-center justify-between gap-3 ${borderVariantClass}`}

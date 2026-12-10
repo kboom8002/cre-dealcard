@@ -10,7 +10,7 @@ import {
   ListThumbnail,
 } from "@/components/workspace/list/WorkspaceList";
 import type { ListViewMode } from "@/components/workspace/list/useListViewMode";
-import { formatListDate } from "@/lib/workspace/list-date";
+import { formatHumanListTime } from "@/lib/workspace/list-date";
 import {
   type InboxFilterType,
   type InboxThreadItem,
@@ -23,6 +23,7 @@ import {
   isPriorityHotThread,
   isValidCallPhone,
   matchesInboxThreadFilter,
+  stripInternalTestPrefix,
 } from "./inbox-types";
 
 export interface InboxListColumnProps {
@@ -113,7 +114,7 @@ export function InboxListColumn({
     ? [
         {
           key: "todo",
-          label: "IM 승인 대기",
+          label: "상세자료 요청 대기",
           onClear: () => onFilterChange("all"),
         },
       ]
@@ -135,7 +136,7 @@ export function InboxListColumn({
           >
             <span className="inline-flex items-center gap-1 min-w-0 truncate">
               <span aria-hidden="true">🔔</span>
-              <span>IM 승인 대기 {pendingCount}건</span>
+              <span>상세자료 요청 {pendingCount}건</span>
             </span>
             <span aria-hidden="true">›</span>
           </button>
@@ -184,7 +185,7 @@ export function InboxListColumn({
           type="button"
           onClick={onOpenNewClientModal}
           data-testid="open-new-client-modal-btn"
-          className="inline-flex min-h-[48px] w-full items-center justify-center rounded-md bg-[#1E293B] px-4 py-2.5 text-base font-bold text-white shadow-2xs transition-colors hover:bg-[#1D1D1F] cursor-pointer whitespace-nowrap"
+          className="inline-flex min-h-[44px] w-full items-center justify-center rounded-md border border-[#CBD5E1] bg-white px-4 py-2 text-base font-bold text-[#334155] shadow-2xs transition-colors hover:bg-slate-50 cursor-pointer whitespace-nowrap"
         >
           + 고객 등록
         </button>
@@ -446,16 +447,17 @@ export function InboxListColumn({
                   ? "🔥 반복 열람"
                   : "🔥 먼저 연락"
                 : "";
+              const cleanBuildingTitle = stripInternalTestPrefix(item.buildingTitle || "") || item.buildingTitle;
               const trailingParts = isAnon
                 ? [
-                    "미등록 열람자",
+                    "연락처 없는 열람자",
                     openCountLabel && statusBadge.text !== openCountLabel
                       ? openCountLabel
                       : "",
                     priorityRowLabel,
                   ].filter(Boolean)
                 : [
-                    displayTitle !== item.buildingTitle ? item.buildingTitle : "",
+                    displayTitle !== cleanBuildingTitle ? cleanBuildingTitle : "",
                     cleanEmail,
                     priorityRowLabel,
                   ].filter(Boolean);
@@ -476,6 +478,7 @@ export function InboxListColumn({
                   testId={`inbox-thread-row-${item.id}`}
                   title={displayTitle}
                   date={item.lastActivityAt || item.updatedAt}
+                  dateLabelOverride={formatHumanListTime(item.lastActivityAt || item.updatedAt)}
                   status={{ label: statusBadge.text, tone: statusBadge.tone }}
                   meta={metaNode}
                   selected={activeThread?.id === item.id}
@@ -566,11 +569,11 @@ export function InboxListColumn({
                     <p className="mt-0.5 truncate text-sm font-medium text-[#334155]">
                       {isAnon
                         ? openCountLabel && statusBadge.text !== openCountLabel
-                          ? `미등록 열람자 · ${openCountLabel}`
-                          : "미등록 열람자"
+                          ? `연락처 없는 열람자 · ${openCountLabel}`
+                          : "연락처 없는 열람자"
                         : item.id.startsWith("sub_") && isValidCallPhone(item.clientPhone)
-                        ? `${formatPhoneKo(item.clientPhone)} · ${item.buildingTitle}`
-                        : item.buildingTitle}
+                        ? `${formatPhoneKo(item.clientPhone)} · ${stripInternalTestPrefix(item.buildingTitle || "") || item.buildingTitle}`
+                        : stripInternalTestPrefix(item.buildingTitle || "") || item.buildingTitle}
                     </p>
                     {(metaTags.length > 0 || (!isAnon && (item.clientCompany?.trim() || item.clientEmail?.trim()))) && (
                       <div className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-[#475569]">
@@ -610,7 +613,7 @@ export function InboxListColumn({
                         {item.latestEvent}
                       </p>
                       <span className="shrink-0 text-sm tabular-nums text-[#64748B] whitespace-nowrap">
-                        {formatListDate(item.lastActivityAt || item.updatedAt)}
+                        {formatHumanListTime(item.lastActivityAt || item.updatedAt)}
                       </span>
                     </div>
                   </div>

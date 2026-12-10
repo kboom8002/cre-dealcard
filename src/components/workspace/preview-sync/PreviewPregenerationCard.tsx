@@ -6,6 +6,7 @@ export interface PregenerationChecklistItem {
   label: string;
   done: boolean;
   onClick?: () => void;
+  actionLabel?: string;
 }
 
 export interface PreviewPregenerationCardProps {
@@ -72,7 +73,7 @@ export function PreviewPregenerationCard({
                   onClick={item.onClick}
                   className="min-h-[44px] px-3 rounded-lg bg-white border border-slate-300 hover:border-blue-500 text-sm font-bold text-blue-700 transition cursor-pointer shrink-0"
                 >
-                  입력하기 ›
+                  {item.actionLabel ?? "입력하기 ›"}
                 </button>
               )}
             </li>

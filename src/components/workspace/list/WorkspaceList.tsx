@@ -249,6 +249,8 @@ export interface SimpleListRowProps {
   actions?: React.ReactNode;
   /** Extra data-* attributes preserved for tests/analytics */
   dataAttrs?: Record<string, string>;
+  /** Optional pre-formatted display label for date/time column */
+  dateLabelOverride?: string;
   /** Override the "now" used for date formatting (tests) */
   now?: Date;
 }
@@ -263,6 +265,7 @@ export function SimpleListRow({
   onSelect,
   actions,
   dataAttrs,
+  dateLabelOverride,
   now,
 }: SimpleListRowProps) {
   const mountNowRef = useRef<Date | null>(null);
@@ -271,7 +274,7 @@ export function SimpleListRow({
   }
   const effectiveNow = now ?? mountNowRef.current;
   const tone = status ? TONE_STYLES[status.tone] : null;
-  const dateLabel = formatListDate(date, effectiveNow);
+  const dateLabel = dateLabelOverride ?? formatListDate(date, effectiveNow);
   const sharedClassName = `group relative flex w-full min-h-[3.5rem] cursor-pointer flex-col justify-center gap-0.5 overflow-hidden rounded-lg border py-2.5 pl-4 pr-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[#1D4ED8]/40 ${
     selected
       ? "border-[#1D4ED8] bg-blue-50/50 shadow-[0_1px_2px_rgba(29,78,216,0.08)]"
@@ -357,10 +360,10 @@ export function SimpleListRow({
           </button>
           <div
             data-row-actions={testId}
-            className={`flex shrink-0 items-center gap-0.5 transition-opacity ${
+            className={`shrink-0 items-center gap-0.5 transition-opacity ${
               selected
-                ? "opacity-100"
-                : "opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+                ? "flex"
+                : "hidden sm:group-hover:flex sm:group-focus-within:flex"
             }`}
           >
             {actions}

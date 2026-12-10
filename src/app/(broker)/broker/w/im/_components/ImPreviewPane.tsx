@@ -260,6 +260,13 @@ export function ImPreviewPane({
             📄 공개 블라인드 딜카드 확인·편집 →
           </Link>
           <Link
+            href={`/broker/w/newsletter?addDealId=${encodeURIComponent(handoffBuildingId)}`}
+            data-testid="im-handoff-newsletter-link"
+            className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-300 bg-white/90 px-3 py-2 text-sm font-bold text-[#1D1D1F] hover:bg-slate-50 transition whitespace-nowrap"
+          >
+            📰 이 매물을 부동산뉴스에 첨부 →
+          </Link>
+          <Link
             href={`/broker/w/inbox?buildingId=${encodeURIComponent(handoffBuildingId)}`}
             data-testid="im-handoff-inbox-link"
             className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-300 bg-white/90 px-3 py-2 text-sm font-bold text-[#1D1D1F] hover:bg-slate-50 transition whitespace-nowrap"

@@ -124,8 +124,8 @@ describe("IM workspace left list — 간단히 / 자세히", () => {
 
     const listSlot = q('[data-testid="im-list-slot"]');
     expect(listSlot).not.toBeNull();
-    expect(listSlot?.textContent).toContain("보유 IM 목록");
-    expect(q('[data-testid="ws-list-body-label"]')?.textContent).toBe("보유 IM 목록 3건");
+    expect(listSlot?.textContent).toContain("보유 제안서(IM)");
+    expect(q('[data-testid="ws-list-body-label"]')?.textContent).toBe("보유 제안서(IM) 3건");
     expect(listSlot?.textContent).not.toContain("총 3건");
 
     const rowA = q('[data-testid="im-item-im-a"]');
@@ -200,7 +200,7 @@ describe("IM workspace left list — 간단히 / 자세히", () => {
       q<HTMLButtonElement>('[data-testid="im-posture-tab-owner"]')!.click();
     });
     expect(rows().map((r) => r.getAttribute("data-testid"))).toEqual(["im-item-im-b"]);
-    expect(q('[data-testid="ws-list-body-label"]')?.textContent).toBe("보유 IM 목록 1건");
+    expect(q('[data-testid="ws-list-body-label"]')?.textContent).toBe("보유 제안서(IM) 1건");
     const chip = q<HTMLButtonElement>('[data-testid="ws-list-active-filter-im-posture"]');
     expect(chip?.textContent).toContain("사옥용");
 

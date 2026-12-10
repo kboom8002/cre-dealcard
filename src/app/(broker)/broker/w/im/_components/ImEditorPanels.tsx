@@ -495,7 +495,7 @@ export function ImEditorPanels({
           {
             key: "media_publish",
             testId: "im-editor-tab-media_publish",
-            label: "4. 사진·발행",
+            label: "4. 사진 넣고 완성",
             srLabel: "4단계 사진·위치·만들기",
             done: photoNames.length > 0 || currentItem?.status === "published",
           },
@@ -749,12 +749,12 @@ export function ImEditorPanels({
                       className="flex flex-1 items-center justify-between gap-2 text-left py-1 cursor-pointer"
                     >
                       <span className="text-sm font-bold text-[#1E293B]">
-                        입지 · 상권 시그널 세부 조정{" "}
+                        입지·상권 점수 직접 고치기{" "}
                         <span className="font-medium text-[#64748B]">
                           (
                           {Object.keys(locationGrades).length > 0
                             ? `${Object.keys(locationGrades).length}개 직접 지정됨`
-                            : "기본 자동 산정됨"}
+                            : "지금은 자동 계산값"}
                           )
                         </span>
                       </span>
@@ -936,7 +936,7 @@ export function ImEditorPanels({
               </span>
               {askingPriceManwon > 0 && Number(String(landAreaSqm || "").replace(/,/g, "")) > 0 && (
                 <span className="rounded bg-[#E2E8F0] px-2 py-0.5 text-sm font-bold text-[#1D1D1F] tabular-nums">
-                  평당{" "}
+                  대지 평당{" "}
                   {Math.round(
                     askingPriceManwon /
                       m2ToPyeong(Number(String(landAreaSqm || "").replace(/,/g, "")))
@@ -1046,8 +1046,27 @@ export function ImEditorPanels({
                 </div>
               )}
 
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1">
-                <div className="relative flex-1 flex items-center gap-2">
+              <div className="pt-1">
+                <button
+                  type="button"
+                  data-testid="im-price-calculator-toggle"
+                  aria-expanded={isPriceCalcOpen}
+                  onClick={onTogglePriceCalc}
+                  className={WORKBENCH_V4.tier3Utility}
+                >
+                  {isPriceCalcOpen ? "‘원’ 직접 입력·간편 더하기 닫기 ▴" : "‘원’ 직접 입력 · 간편 금액 + ▾"}
+                </button>
+              </div>
+
+              <div
+                data-testid="im-price-calculator-panel"
+                className={
+                  isPriceCalcOpen
+                    ? "p-2.5 rounded-md bg-white border border-[#CBD5E1] space-y-2.5"
+                    : "hidden"
+                }
+              >
+                <div className="relative flex items-center gap-2">
                   <label
                     htmlFor="im-price-won-input"
                     className="text-sm font-semibold text-[#515154] shrink-0"
@@ -1069,25 +1088,6 @@ export function ImEditorPanels({
                   />
                   <span className="text-sm font-bold text-[#334155] shrink-0">원</span>
                 </div>
-                <button
-                  type="button"
-                  data-testid="im-price-calculator-toggle"
-                  aria-expanded={isPriceCalcOpen}
-                  onClick={onTogglePriceCalc}
-                  className={WORKBENCH_V4.tier3Utility}
-                >
-                  {isPriceCalcOpen ? "간편 더하기 닫기 ▴" : "간편 금액 + ▾"}
-                </button>
-              </div>
-
-              <div
-                data-testid="im-price-calculator-panel"
-                className={
-                  isPriceCalcOpen
-                    ? "p-2.5 rounded-md bg-white border border-[#CBD5E1] space-y-2"
-                    : "hidden"
-                }
-              >
                 <div className="flex flex-wrap items-center gap-1.5">
                   {[
                     { label: "+100억", addManwon: 1000000 },

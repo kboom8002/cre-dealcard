@@ -669,10 +669,14 @@ export async function handleGetWorkspaceSummary(ctx: GetSummaryContext) {
   for (const wsItem of [...wsRes.items].reverse()) {
     if (wsItem.status === "archived" || wsItem.deletedAt) continue;
     if (wsItem.kind === "dealcard") {
-      mergeWorkspaceDealCard(wsItem, dealcards);
-      if (!wsItem.buildingId && wsItem.legacyId && !isUuid(wsItem.id)) {
-        const merged = dealcards.find((dc) => dc.canonicalId === wsItem.id);
-        if (merged) merged.id = wsItem.legacyId;
+      try {
+        mergeWorkspaceDealCard(wsItem, dealcards);
+        if (!wsItem.buildingId && wsItem.legacyId && !isUuid(wsItem.id)) {
+          const merged = dealcards.find((dc) => dc.canonicalId === wsItem.id);
+          if (merged) merged.id = wsItem.legacyId;
+        }
+      } catch (err) {
+        console.warn("[workspace/summary] skipping malformed dealcard item:", wsItem.id, err);
       }
     }
   }
@@ -753,7 +757,11 @@ export async function handleGetWorkspaceSummary(ctx: GetSummaryContext) {
   for (const wsItem of [...wsRes.items].reverse()) {
     if (wsItem.status === "archived" || wsItem.deletedAt) continue;
     if (wsItem.kind === "im") {
-      mergeWorkspaceIm(wsItem, imList, brokerProfile);
+      try {
+        mergeWorkspaceIm(wsItem, imList, brokerProfile);
+      } catch (err) {
+        console.warn("[workspace/summary] skipping malformed im item:", wsItem.id, err);
+      }
     }
   }
 

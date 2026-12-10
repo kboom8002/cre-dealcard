@@ -115,7 +115,14 @@ function resolveBrokerExtrasForm(
 ) {
   const extrasObj =
     rawExtras && typeof rawExtras === "object" ? (rawExtras as Record<string, any>) : null;
-  const reconstructed = extrasObj ? brokerExtrasToForm(extrasObj as any) : undefined;
+  let reconstructed: ReturnType<typeof brokerExtrasToForm> | undefined;
+  if (extrasObj) {
+    try {
+      reconstructed = brokerExtrasToForm(extrasObj as any);
+    } catch {
+      reconstructed = undefined;
+    }
+  }
   const formObj =
     rawForm && typeof rawForm === "object" ? (rawForm as Record<string, any>) : null;
   const prevObj =

@@ -150,10 +150,24 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
     }
   };
 
+  const cleanDisplayName =
+    (data.profile.displayName || "").replace(/\s*대표님?$/, "").trim() || "중개사";
+  const resumeCtaLabel = resumeItem
+    ? resumeItem.href.includes("/broker/w/im")
+      ? "제안서(IM) 이어서 쓰기"
+      : resumeItem.href.includes("/broker/w/dealcards")
+        ? "딜카드 이어서 쓰기"
+        : resumeItem.href.includes("/broker/w/newsletter")
+          ? "부동산뉴스 이어서 쓰기"
+          : "이어서 쓰기"
+    : "이어서 쓰기";
+  const showPendingRequestsBanner =
+    doors.inbox.badge.count > 0 && doors.inbox.badge.href.includes("filter=todo");
+
   return (
-    <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-6">
+    <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-5 sm:space-y-6">
       {/* ── 1. Institutional CRE Studio Header ── */}
-      <header className="flex flex-wrap items-end justify-between gap-4 pb-3 border-b border-slate-900/[0.07]">
+      <header className="flex flex-wrap items-end justify-between gap-3 sm:gap-4 pb-3 border-b border-slate-900/[0.07]">
         <div className="space-y-1">
           <div className="inline-flex items-center gap-2 text-sm font-semibold text-[#515154]">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#1D1D1F] text-white text-sm font-bold tracking-tight">
@@ -163,30 +177,32 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
             {todayLabel && <span>{todayLabel}</span>}
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-[#1D1D1F] tracking-tight pt-1">
-            {data.profile.displayName} 대표님, 환영합니다
+            {cleanDisplayName} 대표님, 환영합니다
           </h1>
           <p className="text-base text-[#3A3A3C]">
-            상업용 부동산 브리핑·제안서·고객 응대를 한 곳에서 관리하세요.{" "}
-            <span className="text-sm font-semibold text-[#515154]">(단축키 1~4)</span>
+            부동산뉴스·딜카드·제안서(IM)·고객 소통을 여기서 바로 시작하세요.{" "}
+            <span className="hidden md:inline text-sm font-semibold text-[#515154]">(단축키 1~4)</span>
           </p>
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 w-full sm:w-auto min-w-0">
-          <div className="flex flex-wrap items-center justify-between sm:justify-start gap-2">
+        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 w-full sm:w-auto min-w-0">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <FontScaleToggle variant="stepper" />
             <WorkspaceHelpButton workspace="home" />
           </div>
           <Link
             href={needsStatutorySetup ? "/broker/profile?focus=statutory" : "/broker/profile"}
             data-testid="home-profile-settings-btn"
-            className="inline-flex w-full sm:w-auto justify-center items-center gap-2 px-4 py-2.5 min-h-[48px] rounded-xl ios-glass-pill bg-white/88 hover:bg-white border border-slate-900/[0.09] text-[#1D1D1F] font-semibold text-base shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_2px_8px_rgba(15,23,42,0.05)] transition-all active:scale-[0.98] flex-wrap text-center"
+            className="inline-flex justify-center items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 min-h-[44px] sm:min-h-[48px] rounded-xl ios-glass-pill bg-white/88 hover:bg-white border border-slate-900/[0.09] text-[#1D1D1F] font-semibold text-sm sm:text-base shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_2px_8px_rgba(15,23,42,0.05)] transition-all active:scale-[0.98] whitespace-nowrap text-center"
           >
             <UserCog className="w-4 h-4 text-[#007AFF] shrink-0" aria-hidden="true" />
-            <span>내 프로필 · 사무소 설정</span>
+            <span>
+              내 프로필<span className="hidden sm:inline"> · 사무소 설정</span>
+            </span>
             {needsStatutorySetup && statutory && (
               <span
                 data-testid="home-profile-missing-badge"
-                className="inline-flex items-center rounded-full bg-amber-100 border border-amber-300 px-2.5 py-0.5 text-sm font-extrabold text-amber-900"
+                className="inline-flex items-center rounded-full bg-amber-100 border border-amber-300 px-2 py-0.5 text-xs sm:text-sm font-extrabold text-amber-900"
               >
                 미입력 ({statutory.filledCount}/{statutory.totalCount})
               </span>
@@ -195,41 +211,60 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
         </div>
       </header>
 
-      {/* ── 2. WP-P2-05: 1-Line "이어서 하기" Spatial Glass Resume Bar ── */}
-      {resumeItem && (
-        <section
-          data-testid="home-resume-bar"
-          className="relative ios-glass-card bg-white/90 backdrop-blur-2xl border border-[#007AFF]/20 rounded-3xl p-4 sm:p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_10px_28px_-8px_rgba(15,23,42,0.08)] transition-all"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3.5 min-w-0">
-              <span className="flex items-center justify-center min-w-[44px] min-h-[44px] w-[44px] h-[44px] rounded-2xl bg-[#1D1D1F] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_2px_8px_rgba(15,23,42,0.18)] shrink-0">
-                <Sparkles className="w-5 h-5 text-[#FFAA00]" aria-hidden="true" />
-              </span>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-bold px-2.5 py-0.5 bg-[#007AFF]/10 text-[#0055D4] border border-[#007AFF]/22 rounded-full">
-                    이어서 하기
-                  </span>
-                  <span className="text-sm text-[#515154] font-medium">
-                    {resumeItem.timeAgo}
-                  </span>
-                </div>
-                <h2 className="text-lg font-bold text-[#1D1D1F] truncate mt-0.5">
-                  {resumeItem.title}
-                </h2>
-              </div>
-            </div>
-
-            <Link
-              href={resumeItem.href}
-              className="inline-flex items-center justify-center gap-1.5 px-4.5 py-2.5 min-h-[48px] rounded-2xl bg-[#1D4ED8] bg-gradient-to-b from-[#1A88FF] to-[#007AFF] hover:from-[#007AFF] hover:to-[#0062CC] text-white font-semibold text-base shadow-xs transition-all whitespace-nowrap shrink-0"
+      {/* ── 2. WP-P2-05: 1-Line "이어서 하기" Spatial Glass Resume Bar & Pending Requests Banner ── */}
+      {(resumeItem || showPendingRequestsBanner) && (
+        <div className="space-y-2.5">
+          {resumeItem && (
+            <section
+              data-testid="home-resume-bar"
+              className="relative ios-glass-card bg-white/90 backdrop-blur-2xl border border-[#007AFF]/20 rounded-3xl p-4 sm:p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_10px_28px_-8px_rgba(15,23,42,0.08)] transition-all"
             >
-              <span>편집 계속하기</span>
-              <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <span className="flex items-center justify-center min-w-[44px] min-h-[44px] w-[44px] h-[44px] rounded-2xl bg-[#1D1D1F] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_2px_8px_rgba(15,23,42,0.18)] shrink-0">
+                    <Sparkles className="w-5 h-5 text-[#FFAA00]" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-bold px-2.5 py-0.5 bg-[#007AFF]/10 text-[#0055D4] border border-[#007AFF]/22 rounded-full">
+                        이어서 하기
+                      </span>
+                      <span className="text-sm text-[#515154] font-medium">
+                        {resumeItem.timeAgo}
+                      </span>
+                    </div>
+                    <h2 className="text-lg font-bold text-[#1D1D1F] truncate mt-0.5">
+                      {resumeItem.title}
+                    </h2>
+                  </div>
+                </div>
+
+                <Link
+                  href={resumeItem.href}
+                  className="inline-flex items-center justify-center gap-1.5 px-4.5 py-2.5 min-h-[48px] rounded-2xl bg-[#1D4ED8] bg-gradient-to-b from-[#1A88FF] to-[#007AFF] hover:from-[#007AFF] hover:to-[#0062CC] text-white font-semibold text-base shadow-xs transition-all whitespace-nowrap shrink-0"
+                >
+                  <span>{resumeCtaLabel}</span>
+                  <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                </Link>
+              </div>
+            </section>
+          )}
+
+          {showPendingRequestsBanner && (
+            <Link
+              href="/broker/w/inbox?filter=todo"
+              data-testid="home-pending-requests-banner"
+              className="flex min-h-[44px] items-center justify-between gap-2 rounded-2xl border border-amber-300 bg-amber-50/95 hover:bg-amber-100/90 px-4 py-2.5 text-sm sm:text-base font-bold text-amber-950 transition-colors shadow-2xs"
+            >
+              <span className="truncate">
+                🔔 {doors.inbox.badge.label}이 확인을 기다리고 있습니다
+              </span>
+              <span className="shrink-0 font-extrabold text-[#B45309]">
+                바로 확인하기 ›
+              </span>
             </Link>
-          </div>
-        </section>
+          )}
+        </div>
       )}
 
       {/* ── 2.5. 첫 시작 60초 법정 5항목 설정 카드 (미입력 시에만 노출) ── */}
@@ -256,23 +291,13 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
         {doorList.map((door) => (
           <div
             key={door.config.id}
-            role="button"
-            tabIndex={0}
-            aria-label={door.config.title}
             data-testid={`home-door-card-${door.config.id}`}
             onClick={(e) => {
               const target = e.target as HTMLElement | null;
               if (target?.closest("a, button")) return;
               router.push(door.config.href);
             }}
-            onKeyDown={(e) => {
-              if (e.target !== e.currentTarget) return;
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                router.push(door.config.href);
-              }
-            }}
-            className="relative group cursor-pointer rounded-3xl ios-glass-card bg-white/88 backdrop-blur-2xl backdrop-saturate-[180%] border border-slate-900/[0.085] shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_10px_28px_-8px_rgba(15,23,42,0.06)] hover:bg-white hover:border-[#007AFF]/30 hover:-translate-y-0.5 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.98),0_18px_38px_-8px_rgba(0,122,255,0.10)] transition-all duration-200 overflow-hidden flex flex-col justify-between p-6 min-h-[196px]"
+            className="relative group cursor-pointer rounded-3xl ios-glass-card bg-white/88 backdrop-blur-2xl backdrop-saturate-[180%] border border-slate-900/[0.085] shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_10px_28px_-8px_rgba(15,23,42,0.06)] hover:bg-white hover:border-[#007AFF]/30 hover:-translate-y-0.5 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.98),0_18px_38px_-8px_rgba(0,122,255,0.10)] transition-all duration-200 overflow-hidden flex flex-col justify-between p-5 sm:p-6 min-h-[196px]"
           >
             {/* Subtle Ambient Top Radial Glow */}
             <div

@@ -16,6 +16,12 @@ import {
   buildWorkspaceUxSpecialistPrompt,
   compileWorkspaceUxCouncilReport,
 } from '../../lib/qa/frontier-council';
+import { brokerExtrasToForm } from '../../domain/building/mobile-im/broker-extras';
+import { fictionalizeShowcaseTextForEgress } from '../../lib/qa/frontier-council/showcase-22-council';
+import {
+  groupAnonymousInboxThreads,
+  type InboxThreadItem,
+} from '../../app/(broker)/broker/w/inbox/_components/inbox-types';
 
 describe('Phase 2: System Home & 4-Door Workspaces PPGT × 3-Specialist Frontier Council', () => {
   it('enforces PPGT persona invariants (INV-P01..P07), anti-sycophancy controls, and sealed holdout isolation', () => {
@@ -154,5 +160,68 @@ describe('Phase 2: System Home & 4-Door Workspaces PPGT × 3-Specialist Frontier
     });
     const nlCard = failReport.surfaceCards.find((c) => c.surfaceId === 'UX-NL')!;
     expect(nlCard.blendedPpgtCouncilScore).toBeLessThanOrEqual(PPGT_FLOOR_CAP);
+  });
+
+  it('guards brokerExtrasToForm against non-array legacy DB values (post_acquisition_plan / investment_points)', () => {
+    const form = brokerExtrasToForm({
+      post_acquisition_plan: '리모델링 후 재임대' as unknown as string[],
+      investment_points: '역세권 코너' as unknown as string[],
+    });
+    expect(form.postAcquisitionPlanText).toBe('리모델링 후 재임대');
+    expect(form.investmentPointsText).toBe('역세권 코너');
+  });
+
+  it('groups same-day same-building anonymous viewer logs into one high_interest row while keeping pending_gate & named clients intact', () => {
+    const baseThread = (overrides: Partial<InboxThreadItem>): InboxThreadItem => ({
+      id: 'view_1',
+      clientName: '익명 열람객',
+      clientPhone: '',
+      clientGrade: '일반',
+      buildingTitle: '[합성시험] 서교동 코너 빌딩',
+      buildingId: 'bld-1',
+      latestEvent: '열람',
+      updatedAt: '2026-12-09T02:00:00.000Z',
+      openCount: 1,
+      isRead: false,
+      status: 'active',
+      shareToken: 'tok',
+      events: [],
+      budget: '',
+      preferredRegion: '',
+      ...overrides,
+    });
+
+    const input: InboxThreadItem[] = [
+      baseThread({ id: 'view_1', updatedAt: '2026-12-09T01:00:00.000Z' }),
+      baseThread({ id: 'view_2', updatedAt: '2026-12-09T03:00:00.000Z' }),
+      baseThread({ id: 'view_3', updatedAt: '2026-12-09T05:00:00.000Z' }),
+      baseThread({
+        id: 'view_pending',
+        status: 'pending_gate',
+        gateStatus: 'pending',
+        updatedAt: '2026-12-09T06:00:00.000Z',
+      }),
+      baseThread({
+        id: 'client_1',
+        clientName: '홍길동 대표',
+        clientPhone: '010-1234-5678',
+        updatedAt: '2026-12-09T04:00:00.000Z',
+      }),
+    ];
+
+    const grouped = groupAnonymousInboxThreads(input);
+    expect(grouped).toHaveLength(3);
+    const anonMerged = grouped.find((t) => t.buildingId === 'bld-1' && t.gateStatus !== 'pending');
+    expect(anonMerged).toBeDefined();
+    expect(anonMerged?.openCount).toBe(3);
+    expect(anonMerged?.status).toBe('high_interest');
+    expect(grouped.some((t) => t.id === 'view_pending')).toBe(true);
+    expect(grouped.some((t) => t.id === 'client_1')).toBe(true);
+  });
+
+  it('preserves Korean "메모로 30초" during egress road-number scrubbing without turning 30초 into 일대초', () => {
+    const res = fictionalizeShowcaseTextForEgress('매물 메모로 30초 만에 만들기');
+    expect(res).toContain('30초');
+    expect(res).not.toContain('일대초');
   });
 });

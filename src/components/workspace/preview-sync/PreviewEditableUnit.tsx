@@ -80,8 +80,8 @@ export function PreviewEditableUnit({
           badgePosition === "inside" ? "right-1.5 top-1.5" : "right-3 -top-3"
         } ${
           isActive
-            ? "opacity-100 bg-[#0055D4] text-white border border-[#0040AA]"
-            : "opacity-0 group-hover/unit:opacity-100 group-focus-within/unit:opacity-100 group-has-[[data-preview-unit-id]:hover]/unit:opacity-0 group-has-[[data-preview-unit-id]:focus-within]/unit:opacity-0 bg-white text-[#0040DD] border border-[#007AFF]/45"
+            ? "inline-flex opacity-100 bg-[#0055D4] text-white border border-[#0040AA]"
+            : "hidden group-hover/unit:inline-flex group-focus-within/unit:inline-flex group-has-[[data-preview-unit-id]:hover]/unit:hidden group-has-[[data-preview-unit-id]:focus-within]/unit:hidden bg-white text-[#0040DD] border border-[#007AFF]/45"
         }`}
       >
         {isActive ? activeBadgeText : badgeText}

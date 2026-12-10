@@ -104,8 +104,6 @@ export function DealCardPreviewColumn({
           compactLiveDraft
           publishedTitle={publishedHeadline}
           draftTitle={effectiveCard4.headline}
-          onStartInput={onStartInput}
-          startButtonLabel="매물 메모 입력하기"
           onResyncPublished={onResyncPublished}
           resyncButtonLabel="수정한 내용 고객 화면에 반영하기"
           liveUrl={liveUrl}
@@ -143,7 +141,7 @@ export function DealCardPreviewColumn({
               data-testid="dealcard-handoff-im-link"
               className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-300 bg-white/90 px-3 py-2 text-sm font-bold text-[#1D1D1F] transition hover:bg-slate-50"
             >
-              📊 이 매물 상세 IM 만들기 →
+              📊 이 딜카드로 제안서(IM) 만들기 →
             </Link>
           </div>
         </div>
@@ -180,6 +178,7 @@ export function DealCardPreviewColumn({
               label: "권역·동명 및 매물 용도",
               done: Boolean(effectiveCard4.region?.trim() && effectiveCard4.use?.trim()),
               onClick: onSkipMemoManual,
+              actionLabel: "지역·용도 적기 ›",
             },
             {
               label: "희망 가격대 및 핵심 장점",
@@ -188,6 +187,7 @@ export function DealCardPreviewColumn({
                   effectiveCard4.points.some((p) => Boolean(p?.trim()))
               ),
               onClick: onSkipMemoManual,
+              actionLabel: "가격·장점 적기 ›",
             },
           ]}
         />

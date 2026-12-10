@@ -60,6 +60,8 @@ export interface DealCardListColumnProps {
   onDeleteUnconvertedMemo: (memo: UnconvertedMemoItem, e: React.MouseEvent) => void;
   isSingleUntouchedStarter?: boolean;
   isHydrated?: boolean;
+  loadError?: string | null;
+  onRetryLoad?: () => void;
 }
 
 export function DealCardListColumn({
@@ -93,6 +95,8 @@ export function DealCardListColumn({
   onDeleteUnconvertedMemo,
   isSingleUntouchedStarter = false,
   isHydrated = true,
+  loadError = null,
+  onRetryLoad,
 }: DealCardListColumnProps) {
   const includeMemosInSimpleList =
     originGroupFilter === "unconverted_memo" ||
@@ -337,10 +341,10 @@ export function DealCardListColumn({
               </div>
 
               <div
-                className={`flex items-center gap-0.5 shrink-0 transition-opacity ${
+                className={`items-center gap-0.5 shrink-0 transition-opacity ${
                   isSelected
-                    ? "opacity-100"
-                    : "opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+                    ? "flex"
+                    : "hidden sm:group-hover:flex sm:group-focus-within:flex"
                 }`}
               >
                 <RowIconActionButton
@@ -549,7 +553,30 @@ export function DealCardListColumn({
       }
     >
       <div className="space-y-3" role={viewMode === "detailed" ? "list" : undefined}>
-        {totalVisibleCount === 0 && searchQuery.trim() ? (
+        {totalVisibleCount === 0 && loadError ? (
+          <div
+            role="alert"
+            data-testid="dealcards-load-error-state"
+            className="flex flex-col items-center justify-center rounded-lg border border-amber-300 bg-amber-50 p-5 text-center shadow-2xs space-y-3"
+          >
+            <p className="text-sm font-bold text-[#92400E] break-keep">
+              {loadError}
+            </p>
+            <p className="text-sm font-medium text-[#78350F] break-keep">
+              쓰던 메모는 그대로 안전합니다.
+            </p>
+            {onRetryLoad && (
+              <button
+                type="button"
+                data-testid="dealcards-retry-load-btn"
+                onClick={onRetryLoad}
+                className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-amber-400 bg-white px-4 py-2 text-sm font-bold text-[#92400E] hover:bg-amber-100 cursor-pointer"
+              >
+                다시 불러오기
+              </button>
+            )}
+          </div>
+        ) : totalVisibleCount === 0 && searchQuery.trim() ? (
           <div
             data-testid="dealcard-empty-search"
             className="p-5 rounded-lg bg-white border border-[#CBD5E1] text-center space-y-3"

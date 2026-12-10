@@ -17,6 +17,7 @@ import {
   NEWSLETTER_CADENCE_META,
   type NewsletterCadence,
 } from "@/lib/magazine/newsletter-cadence";
+import { formatHumanListTime } from "@/lib/workspace/list-date";
 import type { SavedEditionSummary } from "./magazine-workspace-types";
 
 export function editionCadenceLabelOf(ed: SavedEditionSummary): string {
@@ -26,7 +27,14 @@ export function editionCadenceLabelOf(ed: SavedEditionSummary): string {
 }
 
 export function editionDisplayTitle(ed: SavedEditionSummary): string {
-  return ed.title || `${ed.slug} 뉴스레터`;
+  if (ed.title && ed.title.trim()) return ed.title.trim();
+  const dateSource = ed.issueDate || ed.publishedAt || ed.updatedAt;
+  const dateHint = dateSource ? formatHumanListTime(dateSource) : "";
+  const cadenceLabel = editionCadenceLabelOf(ed);
+  if (dateHint && dateHint !== "날짜 없음") {
+    return `${dateHint} 작성한 ${cadenceLabel} 소식`;
+  }
+  return `${cadenceLabel} 부동산뉴스 초안`;
 }
 
 export function editionListDate(ed: SavedEditionSummary): string | null {
@@ -160,7 +168,7 @@ export function EditionListSidebar({
     <WorkspaceListPanel
       testId="magazine-list-slot"
       className="text-slate-900"
-      bodyLabel={isRawEmpty ? undefined : <>지난 뉴스레터 {visibleEditions.length}건</>}
+      bodyLabel={isRawEmpty ? undefined : <>지난 부동산뉴스 {visibleEditions.length}건</>}
       controls={
         <>
           <div
@@ -205,14 +213,18 @@ export function EditionListSidebar({
               data-testid="current-issue-label"
               className="truncate px-0.5 text-sm font-semibold text-[#475569]"
             >
-              {yearMonthLabel} 뉴스레터
+              {yearMonthLabel} 부동산뉴스
             </h2>
 
             <button
               type="button"
               data-testid="new-newsletter-btn"
               onClick={onStartNewThisMonth}
-              className="w-full min-h-[48px] rounded-md bg-[#1E293B] px-4 py-2.5 text-base font-bold text-white shadow-2xs transition-colors hover:bg-[#1D1D1F] flex items-center justify-center gap-2 cursor-pointer"
+              className={`w-full min-h-[48px] rounded-md px-4 py-2.5 text-base font-bold transition-colors flex items-center justify-center gap-2 cursor-pointer ${
+                editionId !== null
+                  ? "border border-[#CBD5E1] bg-white text-[#0F172A] hover:bg-slate-50 shadow-2xs"
+                  : "bg-[#1E293B] text-white hover:bg-[#1D1D1F] shadow-2xs"
+              }`}
             >
               <FilePlus2 className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{cadenceMeta.newButtonLabel}</span>
@@ -321,42 +333,55 @@ export function EditionListSidebar({
             getDate={editionListDate}
             getKey={(ed) => ed.id}
             ariaLabel="지난 뉴스레터"
-            renderRow={(ed) => (
-              <SimpleListRow
-                testId={`magazine-edition-item-${ed.id}`}
-                title={editionDisplayTitle(ed)}
-                date={editionListDate(ed)}
-                status={
-                  ed.status === "published"
-                    ? { label: "발행됨", tone: "sent" }
-                    : { label: "작성 중", tone: "draft" }
-                }
-                meta={
-                  <span data-testid={`edition-cadence-badge-${ed.id}`}>
-                    {editionCadenceLabelOf(ed)}
-                  </span>
-                }
-                selected={editionId === ed.id}
-                onSelect={() => onSelectExistingEdition(ed)}
-                actions={
-                  <>
-                    <RowIconActionButton
-                      testId={`edition-duplicate-btn-${ed.id}`}
-                      label={`${editionDisplayTitle(ed)} 복제`}
-                      icon={<Copy className="h-4 w-4" aria-hidden="true" />}
-                      onClick={(e) => onDuplicateEdition(ed, e)}
-                    />
-                    <RowIconActionButton
-                      testId={`edition-delete-btn-${ed.id}`}
-                      label={`${editionDisplayTitle(ed)} 삭제`}
-                      tone="danger"
-                      icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
-                      onClick={(e) => onRequestDeleteEdition(ed, e)}
-                    />
-                  </>
-                }
-              />
-            )}
+            renderRow={(ed) => {
+              const isCurrent = editionId === ed.id;
+              const resolvedDate = editionListDate(ed);
+              const syncedTitle =
+                isCurrent && ed.status !== "published" && !ed.title?.trim()
+                  ? `${yearMonthLabel} (작성 중)`
+                  : editionDisplayTitle(ed);
+              return (
+                <SimpleListRow
+                  testId={`magazine-edition-item-${ed.id}`}
+                  title={syncedTitle}
+                  date={resolvedDate}
+                  dateLabelOverride={
+                    isCurrent && ed.status !== "published"
+                      ? `${yearMonthLabel}`
+                      : formatHumanListTime(resolvedDate)
+                  }
+                  status={
+                    ed.status === "published"
+                      ? { label: "보냄", tone: "sent" }
+                      : { label: "작성 중", tone: "draft" }
+                  }
+                  meta={
+                    <span data-testid={`edition-cadence-badge-${ed.id}`}>
+                      {editionCadenceLabelOf(ed)}
+                    </span>
+                  }
+                  selected={isCurrent}
+                  onSelect={() => onSelectExistingEdition(ed)}
+                  actions={
+                    <>
+                      <RowIconActionButton
+                        testId={`edition-duplicate-btn-${ed.id}`}
+                        label={`${syncedTitle} 복제`}
+                        icon={<Copy className="h-4 w-4" aria-hidden="true" />}
+                        onClick={(e) => onDuplicateEdition(ed, e)}
+                      />
+                      <RowIconActionButton
+                        testId={`edition-delete-btn-${ed.id}`}
+                        label={`${syncedTitle} 삭제`}
+                        tone="danger"
+                        icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
+                        onClick={(e) => onRequestDeleteEdition(ed, e)}
+                      />
+                    </>
+                  }
+                />
+              );
+            }}
           />
         ) : (
           <ul className="space-y-2">
@@ -418,10 +443,10 @@ export function EditionListSidebar({
                           {ed.slug} · 추천 매물 {ed.dealCount}건
                         </p>
                         <div
-                          className={`flex items-center gap-0.5 shrink-0 transition-opacity ${
+                          className={`items-center gap-0.5 shrink-0 transition-opacity ${
                             isCurrent
-                              ? "opacity-100"
-                              : "opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+                              ? "flex"
+                              : "hidden sm:group-hover:flex sm:group-focus-within:flex"
                           }`}
                         >
                           <RowIconActionButton

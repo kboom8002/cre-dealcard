@@ -27,6 +27,7 @@ import {
   getInboxThreadDisplayTitle,
   isAnonymousViewerThread,
   isValidCallPhone,
+  stripInternalTestPrefix,
 } from "./inbox-types";
 
 export type { InboxAlimtalkTemplateId };
@@ -289,7 +290,7 @@ export function InboxEditorColumn({
                 {(() => {
                   const UUID_LIKE_RE =
                     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-                  const rawTitle = (activeThread.buildingTitle || "").trim();
+                  const rawTitle = stripInternalTestPrefix((activeThread.buildingTitle || "").trim());
                   const isRawUuidTitle = UUID_LIKE_RE.test(rawTitle);
                   const isNewsletterThread =
                     activeThread.latestEvent?.includes("뉴스레터") ||
@@ -371,7 +372,7 @@ export function InboxEditorColumn({
                                 data-testid="inbox-open-im-link"
                                 className={WORKBENCH_V4.tier3Utility}
                               >
-                                {activeThread.hasIm === false ? "IM 만들기 →" : "IM 편집 →"}
+                                {activeThread.hasIm === false ? "제안서(IM) 만들기 →" : "제안서(IM) 편집 →"}
                               </Link>
                             </>
                           )}
@@ -381,7 +382,7 @@ export function InboxEditorColumn({
                               data-testid="inbox-open-magazine-link"
                               className={WORKBENCH_V4.tier3Utility}
                             >
-                              뉴스레터 →
+                              부동산뉴스 →
                             </Link>
                           )}
                         </div>
@@ -558,11 +559,13 @@ export function InboxEditorColumn({
           )}
 
           {/* 원스톱 자료 선택 · 메시지 작성 · 발송 워크벤치 */}
-          <EditorSectionCard
-            data-testid="inbox-outbound-channel-bar"
-            title="자료 선택 · 안내 작성 · 보내기"
-            bodyClassName="p-4 space-y-4"
-          >
+          {(() => {
+            const outboundSectionCard = (
+              <EditorSectionCard
+                data-testid="inbox-outbound-channel-bar"
+                title="자료 선택 · 안내 작성 · 보내기"
+                bodyClassName="p-4 space-y-4"
+              >
             {/* STEP 1. 보낼 자료 고르기 & 전용 링크 확인 */}
             <FieldGroupWell label="1. 보낼 자료 선택">
               <div
@@ -605,13 +608,13 @@ export function InboxEditorColumn({
                   className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950"
                 >
                   <span className="font-bold">
-                    IM 미생성 · 먼저 작성하기 (딜카드 바로 보내기 가능)
+                    제안서(IM) 미생성 · 먼저 작성하기 (딜카드 바로 보내기 가능)
                   </span>
                   <Link
                     href={`/broker/w/im?buildingId=${encodeURIComponent(activeThread.buildingId)}`}
                     className="inline-flex min-h-[44px] items-center font-bold text-amber-900 underline"
                   >
-                    IM 만들기 →
+                    제안서(IM) 만들기 →
                   </Link>
                 </div>
               )}
@@ -991,7 +994,24 @@ export function InboxEditorColumn({
                 </button>
               </div>
             )}
-          </EditorSectionCard>
+              </EditorSectionCard>
+            );
+            if (!isAnon) return outboundSectionCard;
+            return (
+              <details
+                data-testid="inbox-anon-outbound-disclosure"
+                className="rounded-lg border border-[#CBD5E1] bg-white"
+              >
+                <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-2 px-4 py-2.5 text-sm font-bold text-[#334155] hover:bg-slate-50">
+                  <span>연락처를 먼저 등록해야 보낼 수 있어요 · 문구만 미리 작성하려면 펼치기</span>
+                  <span aria-hidden="true">▾</span>
+                </summary>
+                <div className="border-t border-[#E2E8F0] p-3">
+                  {outboundSectionCard}
+                </div>
+              </details>
+            );
+          })()}
         </>
       )}
     </div>

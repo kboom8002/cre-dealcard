@@ -129,6 +129,55 @@ export function formatListDate(value: ListDateValue, now: Date = new Date()): st
   return formatDateTimeYyMmDdHhMmSs(d);
 }
 
+const KO_WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"] as const;
+
+function formatClockKo(d: Date): string {
+  const h = d.getHours();
+  const min = pad2(d.getMinutes());
+  const meridiem = h < 12 ? "오전" : "오후";
+  const hour12 = h % 12 === 0 ? 12 : h % 12;
+  return `${meridiem} ${hour12}:${min}`;
+}
+
+/**
+ * Formats a human-readable time/date label for senior CRE brokers:
+ * - Today / Yesterday with clock time -> "오전 9:10" / "오후 4:48"
+ * - Within 7 days -> "12월 7일(월) 오후 4:48" (or "12월 7일(월)" for date-only)
+ * - Same year -> "11월 14일"
+ * - Older -> "2025. 3. 4."
+ */
+export function formatHumanListTime(value: ListDateValue, now: Date = new Date()): string {
+  if (value === null || value === undefined || (typeof value === "string" && !value.trim())) {
+    return "날짜 없음";
+  }
+  const t = toListTime(value, now);
+  if (t === null) return typeof value === "string" ? value.trim() : "날짜 없음";
+
+  const d = new Date(t);
+  const trimmed = typeof value === "string" ? value.trim() : "";
+  const isDateOnly =
+    /^\d{4}[-./]\d{1,2}[-./]\d{1,2}\.?$/.test(trimmed) ||
+    trimmed === "어제" ||
+    /^\d+\s*(일|주|개월|달)\s*전$/.test(trimmed);
+
+  const bucket = getListDateBucket(t, now);
+  if (bucket === "today" || bucket === "yesterday") {
+    if (isDateOnly) {
+      return bucket === "today" ? "오늘" : "어제";
+    }
+    return formatClockKo(d);
+  }
+  if (bucket === "week") {
+    const weekday = KO_WEEKDAYS[d.getDay()] || "";
+    const datePart = `${d.getMonth() + 1}월 ${d.getDate()}일(${weekday})`;
+    return isDateOnly ? datePart : `${datePart} ${formatClockKo(d)}`;
+  }
+  if (d.getFullYear() === now.getFullYear()) {
+    return `${d.getMonth() + 1}월 ${d.getDate()}일`;
+  }
+  return `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}.`;
+}
+
 /** Buckets a list date into 오늘 / 어제 / 이번 주 / 이전 / 날짜 없음. */
 export function getListDateBucket(value: ListDateValue, now: Date = new Date()): ListDateBucket {
   const t = toListTime(value, now);

@@ -764,20 +764,39 @@ export function brokerExtrasFormToInput(f: BrokerExtrasFormState): Record<string
   };
 }
 
+function toStringList(val: unknown): string[] {
+  if (Array.isArray(val)) {
+    return val.map((v) => String(v ?? '').trim()).filter(Boolean);
+  }
+  if (typeof val === 'string') {
+    return val
+      .split(/\r?\n/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+  return [];
+}
+
+function toRecordArray<T>(val: unknown): T[] {
+  return Array.isArray(val) ? (val.filter((v) => v && typeof v === 'object') as T[]) : [];
+}
+
 /** 저장된 body.broker_extras → 폼 상태 (시트 재오픈 복원) */
 export function brokerExtrasToForm(x?: BrokerExtras | null): BrokerExtrasFormState {
-  if (!x) return { ...EMPTY_BROKER_EXTRAS_FORM, regulatoryRows: [], compRows: [], locationGrades: {} };
+  if (!x || typeof x !== 'object') {
+    return { ...EMPTY_BROKER_EXTRAS_FORM, regulatoryRows: [], compRows: [], locationGrades: {} };
+  }
   return {
-    investmentPointsText: (x.investment_points ?? []).join('\n'),
-    closingLine: x.closing_line ?? '',
-    regulatoryRows: (x.regulatory_notes ?? []).map((r) => ({
+    investmentPointsText: toStringList(x.investment_points).join('\n'),
+    closingLine: typeof x.closing_line === 'string' ? x.closing_line : '',
+    regulatoryRows: toRecordArray<NonNullable<BrokerExtras['regulatory_notes']>[number]>(x.regulatory_notes).map((r) => ({
       kind: r.kind,
       detail: r.detail ?? '',
       basis: r.basis ?? '',
       restricted_acts: r.restricted_acts ?? '',
       period: r.period ?? '',
     })),
-    compRows: (x.market_comps ?? []).map((c) => ({
+    compRows: toRecordArray<NonNullable<BrokerExtras['market_comps']>[number]>(x.market_comps).map((c) => ({
       kind: c.kind,
       location: c.location ?? '',
       price_eok: c.price_eok !== undefined ? String(c.price_eok) : '',
@@ -790,9 +809,12 @@ export function brokerExtrasToForm(x?: BrokerExtras | null): BrokerExtrasFormSta
       ...(c.as_of ? { as_of: c.as_of } : {}),
       ...(c.selected !== undefined ? { selected: c.selected } : {}),
     })),
-    locationNote: x.location_note ?? '',
-    locationGrades: x.location_grades ?? {},
-    postAcquisitionPlanText: (x.post_acquisition_plan ?? []).join('\n'),
+    locationNote: typeof x.location_note === 'string' ? x.location_note : '',
+    locationGrades:
+      x.location_grades && typeof x.location_grades === 'object' && !Array.isArray(x.location_grades)
+        ? x.location_grades
+        : {},
+    postAcquisitionPlanText: toStringList(x.post_acquisition_plan).join('\n'),
     targetRent: x.target_rent_per_pyeong_manwon !== undefined ? String(x.target_rent_per_pyeong_manwon) : '',
   };
 }
@@ -840,21 +862,23 @@ export interface BrokerExtrasBlocks {
 /** 입력 항목별 마크다운 블록 생성 (입력이 없는 블록은 키 자체가 없음) */
 export function buildBrokerExtrasBlocks(extras?: BrokerExtras | null): BrokerExtrasBlocks {
   const blocks: BrokerExtrasBlocks = {};
-  if (!extras) return blocks;
+  if (!extras || typeof extras !== 'object') return blocks;
 
-  if (extras.investment_points?.length || extras.closing_line) {
+  const investmentPoints = toStringList(extras.investment_points);
+  if (investmentPoints.length || extras.closing_line) {
     const lines = [BROKER_EXTRAS_HEADINGS.investmentPoints, ''];
-    for (const p of extras.investment_points ?? []) lines.push(`- ${p}`);
+    for (const p of investmentPoints) lines.push(`- ${p}`);
     if (extras.closing_line) {
-      if (extras.investment_points?.length) lines.push('');
+      if (investmentPoints.length) lines.push('');
       lines.push(`> ${extras.closing_line}`);
     }
     blocks.investment_thesis = lines.join('\n');
   }
 
-  if (extras.regulatory_notes?.length) {
+  const regulatoryNotes = toRecordArray<NonNullable<BrokerExtras['regulatory_notes']>[number]>(extras.regulatory_notes);
+  if (regulatoryNotes.length) {
     const lines = [BROKER_EXTRAS_HEADINGS.regulatory, ''];
-    for (const r of extras.regulatory_notes) {
+    for (const r of regulatoryNotes) {
       const head = `**${REGULATORY_KIND_LABELS[r.kind]}**${r.title ? ` · ${r.title}` : ''}`;
       lines.push(`- ${head}: ${r.detail}`);
       if (r.kind === 'dev_restriction') {
@@ -866,7 +890,7 @@ export function buildBrokerExtrasBlocks(extras?: BrokerExtras | null): BrokerExt
     blocks.regulatory = lines.join('\n');
   }
 
-  const activeComps = (extras.market_comps ?? []).filter((c) => c.selected !== false);
+  const activeComps = toRecordArray<NonNullable<BrokerExtras['market_comps']>[number]>(extras.market_comps).filter((c) => c.selected !== false);
   if (activeComps.length) {
     const lines = [
       BROKER_EXTRAS_HEADINGS.marketComps,
@@ -886,17 +910,19 @@ export function buildBrokerExtrasBlocks(extras?: BrokerExtras | null): BrokerExt
     blocks.location_access = [BROKER_EXTRAS_HEADINGS.locationNote, '', extras.location_note].join('\n');
   }
 
-  if (extras.post_acquisition_plan?.length) {
+  const postPlan = toStringList(extras.post_acquisition_plan);
+  const postUnits = toRecordArray<NonNullable<BrokerExtras['post_acquisition_units']>[number]>(extras.post_acquisition_units);
+  if (postPlan.length) {
     blocks.lease_status = [
       BROKER_EXTRAS_HEADINGS.postAcquisitionPlan,
       '',
-      ...extras.post_acquisition_plan.map((p) => `- ${p}`),
+      ...postPlan.map((p) => `- ${p}`),
     ].join('\n');
-  } else if (extras.post_acquisition_units?.length) {
+  } else if (postUnits.length) {
     blocks.lease_status = [
       BROKER_EXTRAS_HEADINGS.postAcquisitionPlan,
       '',
-      ...extras.post_acquisition_units.map((u) => {
+      ...postUnits.map((u) => {
         const dep = u.deposit_manwon > 0 ? `보증 ${fmtWithComma(u.deposit_manwon)}만 / ` : '';
         return `- ${u.floor} 임대 전환 (${dep}월 ${fmtWithComma(u.rent_manwon)}만)`;
       }),

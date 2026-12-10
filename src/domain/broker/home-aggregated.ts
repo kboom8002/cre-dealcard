@@ -724,7 +724,7 @@ export async function getAggregatedBrokerHomeData(
   const inboxBadgeCount = pendingInboxCount > 0 ? pendingInboxCount : viewsCount;
   const inboxBadgeLabel =
     pendingInboxCount > 0
-      ? `요청 대기 ${pendingInboxCount}건`
+      ? `상세자료 요청 ${pendingInboxCount}건`
       : viewsCount > 0
         ? `열람 ${viewsCount}명`
         : "새 소식 없음";
@@ -735,12 +735,12 @@ export async function getAggregatedBrokerHomeData(
     magazine: {
       id: "magazine",
       title: "부동산뉴스",
-      subtitle: "주간·월간 고객 소식지",
+      subtitle: "일간·주간·월간 고객 소식지",
       href: "/broker/w/newsletter",
       icon: "📰",
       badge: {
         count: magazineCount,
-        label: magazineCount > 0 ? `발행 ${magazineCount}건` : "0건",
+        label: magazineCount > 0 ? `보낸 소식 ${magazineCount}건` : "0건",
         href: "/broker/w/newsletter",
         highlight: magazineCount > 0,
       },
@@ -749,7 +749,7 @@ export async function getAggregatedBrokerHomeData(
     dealcards: {
       id: "dealcards",
       title: "딜카드",
-      subtitle: "30초 생성 / 카카오톡 전송",
+      subtitle: "30초 생성 · 카카오톡 전송",
       href: "/broker/w/dealcards",
       icon: "📄",
       badge: {
@@ -762,8 +762,8 @@ export async function getAggregatedBrokerHomeData(
     },
     im: {
       id: "im",
-      title: "IM",
-      subtitle: "3분 완성 / 발표자료 & PDF",
+      title: "제안서(IM)",
+      subtitle: "3분 완성 · PDF·PPT로 받기",
       href: "/broker/w/im",
       icon: "📊",
       badge: {
@@ -777,13 +777,13 @@ export async function getAggregatedBrokerHomeData(
     inbox: {
       id: "inbox",
       title: "고객 소통",
-      subtitle: "열람 고객 / 피드백",
+      subtitle: "내 자료 본 고객 · 자료 요청",
       href: "/broker/w/inbox",
       icon: "💬",
       badge: {
         count: inboxBadgeCount,
         label: inboxBadgeLabel,
-        href: "/broker/w/inbox",
+        href: pendingInboxCount > 0 ? "/broker/w/inbox?filter=todo" : "/broker/w/inbox",
         highlight: pendingInboxCount > 0 || viewsCount > 0,
       },
       shortcutNumber: 4,

@@ -56,8 +56,15 @@ export function ImBottomActionBar({
   const showPostGenerateCopyBtn =
     Boolean(onCopyShareLink) &&
     (previewLifecycle === "published_clean" || previewLifecycle === "published_dirty");
-  const collapseMobileSecondaryRows =
-    Boolean(activeEditorTab) && activeEditorTab !== "media_publish";
+  const defaultExportOpen =
+    activeEditorTab === "media_publish" || previewLifecycle === "published_clean";
+  const [exportOpen, setExportOpen] = React.useState<boolean>(defaultExportOpen);
+
+  React.useEffect(() => {
+    if (defaultExportOpen) {
+      setExportOpen(true);
+    }
+  }, [defaultExportOpen]);
 
   return (
     <div
@@ -95,106 +102,111 @@ export function ImBottomActionBar({
             }`}
           >
             <span>
-              {isShareLinkCopied ? "링크 복사됨" : "IM 링크 복사"}
+              {isShareLinkCopied ? "링크 복사됨" : "제안서(IM) 링크 복사"}
             </span>
           </button>
         )}
       </div>
 
-      {onChangeEdition && (
-        <div
-          data-testid="im-edition-selector-row"
-          className={`${
-            collapseMobileSecondaryRows
-              ? "hidden xl:flex"
-              : previewLifecycle === "pre_generation"
-              ? "hidden sm:flex"
-              : "flex"
-          } items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-[#F8FAFC] border border-[#E2E8F0]`}
-        >
-          <label
-            htmlFor="im-pptx-edition-select"
-            className="text-sm font-bold text-[#334155] whitespace-nowrap shrink-0"
-          >
-            PPTX 지면 에디션
-          </label>
-          <select
-            id="im-pptx-edition-select"
-            data-testid="im-pptx-edition-select"
-            value={selectedEdition}
-            onChange={(e) => onChangeEdition(e.target.value as EditorialEditionId)}
-            className="min-h-[44px] flex-1 max-w-[230px] px-2 py-1 rounded border border-[#CBD5E1] bg-white text-base sm:text-sm font-bold text-[#0F172A] cursor-pointer"
-          >
-            {EDITORIAL_EDITION_IDS.map((edId) => (
-              <option key={edId} value={edId}>
-                {EDITORIAL_EDITION_SPECS[edId].label}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
-
-      <div
-        data-testid="im-secondary-actions-row"
-        className={`${
-          collapseMobileSecondaryRows ? "hidden xl:grid" : "grid"
-        } grid-cols-3 gap-1.5`}
+      <details
+        data-testid="im-export-disclosure"
+        open={exportOpen}
+        onToggle={(e) => setExportOpen(e.currentTarget.open)}
+        className="rounded-md border border-[#E2E8F0] bg-[#F8FAFC]"
       >
-        <button
-          type="button"
-          data-testid="im-download-pptx-btn"
-          disabled={isProvisioningSheet || isDownloadingPptx || isDownloadingPdf}
-          aria-busy={isDownloadingPptx}
-          aria-disabled={
-            isProvisioningSheet ||
-            isDownloadingPptx ||
-            isDownloadingPdf ||
-            previewLifecycle === "pre_generation"
-          }
-          onClick={onDownloadPptx}
-          className={`min-h-[44px] px-2 py-1.5 bg-white text-[#334155] hover:text-[#1D1D1F] border border-[#CBD5E1] rounded-md font-semibold text-sm leading-tight break-keep text-center hover:bg-[#F8FAFC] disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1 cursor-pointer ${
-            previewLifecycle === "pre_generation" ? "opacity-50" : ""
-          }`}
-        >
-          <span>
-            {isDownloadingPptx ? "PPTX 중…" : "PPTX 받기"}
-          </span>
-        </button>
+        <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between px-3 py-1.5 text-sm font-bold text-[#334155] select-none hover:bg-slate-100/80">
+          <span>파일 받기 · 꾸미기 (PPTX·PDF)</span>
+          <span aria-hidden="true">{exportOpen ? "▴" : "▾"}</span>
+        </summary>
+        <div className="space-y-1.5 px-2 pb-2 pt-1">
+          {onChangeEdition && (
+            <div
+              data-testid="im-edition-selector-row"
+              className="flex items-center justify-between gap-2 px-1.5 py-1 rounded-md bg-white border border-[#E2E8F0]"
+            >
+              <label
+                htmlFor="im-pptx-edition-select"
+                className="text-sm font-bold text-[#334155] whitespace-nowrap shrink-0"
+              >
+                PPTX 지면 에디션
+              </label>
+              <select
+                id="im-pptx-edition-select"
+                data-testid="im-pptx-edition-select"
+                value={selectedEdition}
+                onChange={(e) => onChangeEdition(e.target.value as EditorialEditionId)}
+                className="min-h-[44px] flex-1 max-w-[230px] px-2 py-1 rounded border border-[#CBD5E1] bg-white text-base sm:text-sm font-bold text-[#0F172A] cursor-pointer"
+              >
+                {EDITORIAL_EDITION_IDS.map((edId) => (
+                  <option key={edId} value={edId}>
+                    {EDITORIAL_EDITION_SPECS[edId].label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
-        <button
-          type="button"
-          data-testid="im-download-pdf-btn"
-          disabled={isProvisioningSheet || isDownloadingPdf || isDownloadingPptx || !onDownloadPdf}
-          aria-busy={isDownloadingPdf}
-          aria-disabled={
-            isProvisioningSheet ||
-            isDownloadingPdf ||
-            previewLifecycle === "pre_generation" ||
-            !onDownloadPdf
-          }
-          onClick={onDownloadPdf}
-          className={`min-h-[44px] px-2 py-1.5 bg-white text-[#334155] hover:text-[#1D1D1F] border border-[#CBD5E1] rounded-md font-semibold text-sm leading-tight break-keep text-center hover:bg-[#F8FAFC] disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1 cursor-pointer ${
-            previewLifecycle === "pre_generation" ? "opacity-50" : ""
-          }`}
-        >
-          <span>
-            {isDownloadingPdf ? "PDF 중…" : "PDF 저장"}
-          </span>
-        </button>
+          <div
+            data-testid="im-secondary-actions-row"
+            className="grid grid-cols-3 gap-1.5"
+          >
+            <button
+              type="button"
+              data-testid="im-download-pptx-btn"
+              disabled={isProvisioningSheet || isDownloadingPptx || isDownloadingPdf}
+              aria-busy={isDownloadingPptx}
+              aria-disabled={
+                isProvisioningSheet ||
+                isDownloadingPptx ||
+                isDownloadingPdf ||
+                previewLifecycle === "pre_generation"
+              }
+              onClick={onDownloadPptx}
+              className={`min-h-[44px] px-2 py-1.5 bg-white text-[#334155] hover:text-[#1D1D1F] border border-[#CBD5E1] rounded-md font-semibold text-sm leading-tight break-keep text-center hover:bg-[#F8FAFC] disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1 cursor-pointer ${
+                previewLifecycle === "pre_generation" ? "opacity-50" : ""
+              }`}
+            >
+              <span>
+                {isDownloadingPptx ? "PPTX 중…" : "PPTX 받기"}
+              </span>
+            </button>
 
-        <button
-          type="button"
-          data-testid="im-open-studio-btn"
-          disabled={isProvisioningSheet}
-          aria-busy={isProvisioningSheet}
-          onClick={onOpenStudio}
-          className="min-h-[44px] px-2 py-1.5 bg-white text-[#334155] hover:text-[#1D1D1F] border border-[#CBD5E1] rounded-md font-semibold text-sm leading-tight break-keep text-center hover:bg-[#F8FAFC] disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1 cursor-pointer"
-        >
-          <span>
-            {isProvisioningSheet ? "준비 중…" : "발표자료 꾸미기"}
-          </span>
-        </button>
-      </div>
+            <button
+              type="button"
+              data-testid="im-download-pdf-btn"
+              disabled={isProvisioningSheet || isDownloadingPdf || isDownloadingPptx || !onDownloadPdf}
+              aria-busy={isDownloadingPdf}
+              aria-disabled={
+                isProvisioningSheet ||
+                isDownloadingPdf ||
+                previewLifecycle === "pre_generation" ||
+                !onDownloadPdf
+              }
+              onClick={onDownloadPdf}
+              className={`min-h-[44px] px-2 py-1.5 bg-white text-[#334155] hover:text-[#1D1D1F] border border-[#CBD5E1] rounded-md font-semibold text-sm leading-tight break-keep text-center hover:bg-[#F8FAFC] disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1 cursor-pointer ${
+                previewLifecycle === "pre_generation" ? "opacity-50" : ""
+              }`}
+            >
+              <span>
+                {isDownloadingPdf ? "PDF 중…" : "PDF 저장"}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="im-open-studio-btn"
+              disabled={isProvisioningSheet}
+              aria-busy={isProvisioningSheet}
+              onClick={onOpenStudio}
+              className="min-h-[44px] px-2 py-1.5 bg-white text-[#334155] hover:text-[#1D1D1F] border border-[#CBD5E1] rounded-md font-semibold text-sm leading-tight break-keep text-center hover:bg-[#F8FAFC] disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1 cursor-pointer"
+            >
+              <span>
+                {isProvisioningSheet ? "준비 중…" : "발표자료 꾸미기"}
+              </span>
+            </button>
+          </div>
+        </div>
+      </details>
     </div>
   );
 }

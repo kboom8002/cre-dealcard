@@ -36,7 +36,7 @@ describe('Round 2 Wave 1 — 4대 서비스 아이덴티티 · 부동산뉴스 �
     expect(WORKSPACE_IDENTITY.magazine.accentHex).toBe('#059669');
     expect(WORKSPACE_IDENTITY.dealcards.label).toBe('딜카드');
     expect(WORKSPACE_IDENTITY.dealcards.accentHex).toBe('#D97706');
-    expect(WORKSPACE_IDENTITY.im.label).toBe('IM');
+    expect(WORKSPACE_IDENTITY.im.label).toBe('제안서(IM)');
     expect(WORKSPACE_IDENTITY.im.accentHex).toBe('#1D4ED8');
     expect(WORKSPACE_IDENTITY.inbox.label).toBe('고객 소통');
     expect(WORKSPACE_IDENTITY.inbox.accentHex).toBe('#DB2777');

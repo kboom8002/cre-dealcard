@@ -342,7 +342,7 @@ describe("IM Workspace SOTA Minimalist Editor & Bidirectional Preview Sync (P1)"
       container.querySelector('[data-testid="preview-causality-bar"]')?.getAttribute("data-lifecycle")
     ).toBe("published_dirty");
     expect(container.querySelector('[data-testid="preview-causality-resync-btn"]')).not.toBeNull();
-    expect(quickGenBtn.textContent).toBe("변경 내용 반영");
+    expect(quickGenBtn.textContent).toBe("변경사항 제안서(IM)에 반영");
 
     // Let debounced upsert_im autosave run (900ms+) -> isDirty becomes false in storage,
     // BUT hasUnpublishedEdits MUST remain true so published_dirty is NOT wiped out!

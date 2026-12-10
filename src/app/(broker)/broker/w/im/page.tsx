@@ -58,6 +58,7 @@ import {
   isHeicLikeFile,
   isRealUploadedPhotoUrl,
   isSafeInlineImageDataUrl,
+  isSampleSeedImItem,
   mapRentRollImportPayloadToRows,
   normalizePostureForSelector,
   parseKrwInputToManwon,
@@ -289,6 +290,7 @@ function ImWorkspaceInner() {
   }, [items, selectedId]);
 
   const [imTitle, setImTitle] = useState<string>(currentItem?.title || "");
+  const [summaryLoadError, setSummaryLoadError] = useState<string | null>(null);
   const [selectedPptxEdition, setSelectedPptxEdition] =
     useState<EditorialEditionId>("institutional_standard");
   const [address, setAddress] = useState<string>(currentItem?.address || "");
@@ -477,6 +479,7 @@ function ImWorkspaceInner() {
       replaceBuildingQueryUrl(freshBldId, false);
     },
     onLoadError: (message) => {
+      setSummaryLoadError(message);
       showUndoToast({ message, variant: "destructive" });
     },
   });
@@ -732,9 +735,11 @@ function ImWorkspaceInner() {
         });
         if (res.status === 401 || res.status === 403) return;
         if (!res.ok) {
+          const msg = "제안서(IM) 목록을 불러오지 못했습니다. 다시 불러오기를 눌러 주세요.";
+          setSummaryLoadError(msg);
           if (!opts?.silent) {
             showUndoToast({
-              message: "서버 동기화에 실패했습니다. 잠시 후 다시 시도해 주세요.",
+              message: msg,
               variant: "destructive",
             });
           }
@@ -742,14 +747,17 @@ function ImWorkspaceInner() {
         }
         const data = await res.json().catch(() => null);
         if (!data?.ok) {
+          const msg = "제안서(IM) 목록 응답을 확인하지 못했습니다. 다시 불러오기를 눌러 주세요.";
+          setSummaryLoadError(msg);
           if (!opts?.silent) {
             showUndoToast({
-              message: "서버 동기화 응답을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+              message: msg,
               variant: "destructive",
             });
           }
           return;
         }
+        setSummaryLoadError(null);
         const serverList =
           Array.isArray(data.ims) && data.ims.length > 0
             ? (data.ims as ImListItem[])
@@ -2394,13 +2402,16 @@ function ImWorkspaceInner() {
       ? "live_draft"
       : "pre_generation";
 
+  const isCurrentSampleIm = Boolean(currentItem && isSampleSeedImItem(currentItem));
   const generateButtonLabel = isGenerating
-    ? "IM 만드는 중…"
+    ? "제안서(IM) 만드는 중…"
     : previewLifecycle === "published_dirty"
-    ? "변경 내용 반영"
+    ? "변경사항 제안서(IM)에 반영"
     : previewLifecycle === "published_clean"
-    ? "IM 다시 반영"
-    : TERMS.createIm;
+    ? "제안서(IM) 다시 반영"
+    : isCurrentSampleIm
+    ? "서교동 체험 제안서 만들어 보기"
+    : "제안서(IM) 완성 · 저장";
 
   const imSyncUnits = buildImSyncUnits({
     askingPriceManwon,
@@ -2479,8 +2490,8 @@ function ImWorkspaceInner() {
     <>
       <WorkspaceShell
         workspace="im"
-        listTitle="매물 선택"
-        editorTitle={TERMS.editorTitle}
+        listTitle="보유 제안서(IM)"
+        editorTitle="제안서(IM) 만들기"
         previewTitle={TERMS.customerPreviewTitle}
         editorHeaderActions={
           <ImEditorHeaderActions
@@ -2503,6 +2514,10 @@ function ImWorkspaceInner() {
             onSelectItem={(id) => selectImItem(id)}
             onDuplicateItem={handleDuplicateIm}
             onDeleteItem={handleDeleteIm}
+            loadError={summaryLoadError}
+            onRetryLoad={() => {
+              void handleManualSync();
+            }}
           />
         }
         editorSlot={

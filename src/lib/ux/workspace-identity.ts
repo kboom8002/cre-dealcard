@@ -96,8 +96,8 @@ export const WORKSPACE_IDENTITY: Readonly<
   im: {
     id: "im",
     order: 3,
-    label: "IM",
-    topbarLabel: "📊 IM",
+    label: "제안서(IM)",
+    topbarLabel: "📊 제안서(IM)",
     icon: "📊",
     href: "/broker/w/im",
     accentHex: "#1D4ED8",

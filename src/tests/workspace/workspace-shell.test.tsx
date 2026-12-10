@@ -128,7 +128,7 @@ describe('M3 Workspace: 3-Column WorkspaceShell (WP-P2-02 & WP-P2-03)', () => {
 
     expect(container.textContent).toContain('🏠 홈');
     expect(container.textContent).toContain('📄 딜카드');
-    expect(container.textContent).toContain('📊 IM');
+    expect(container.textContent).toContain('📊 제안서(IM)');
     expect(container.textContent).toContain('📰 부동산뉴스');
     expect(container.textContent).toContain('💬 고객 소통');
   });

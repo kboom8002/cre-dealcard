@@ -737,7 +737,7 @@ describe("Wave 7.5A — Global UI/UX & Public Search/Region Security Closure", (
       expect(home.doors.im.badge.count).toBe(2);
       // Pending inbox = 2 gate_requests (submitted + broker_review) + 1 im_inquiry_requests (pending) = 3
       expect(home.doors.inbox.badge.count).toBe(3);
-      expect(home.doors.inbox.badge.label).toBe("요청 대기 3건");
+      expect(home.doors.inbox.badge.label).toBe("상세자료 요청 3건");
       expect(home.resumeItem?.title).not.toContain("타중개사 비공개 매물");
       expect(home.resumeItem?.title).toBe("여의도 오피스 IM");
 

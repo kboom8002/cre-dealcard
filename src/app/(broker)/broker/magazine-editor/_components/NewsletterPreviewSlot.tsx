@@ -202,6 +202,8 @@ export interface NewsletterPrimaryActionButtonProps {
   isPublished: boolean;
   previewLifecycle: PreviewLifecycleState;
   activeStep: NewsletterStepKey;
+  headline?: string;
+  subscriberCount?: number;
   sending: boolean;
   saveState: HonestSaveState;
   sendMode?: SendDeliveryMode;
@@ -218,6 +220,8 @@ export function NewsletterPrimaryActionButton({
   isPublished,
   previewLifecycle,
   activeStep,
+  headline,
+  subscriberCount = 0,
   sending,
   saveState,
   sendMode = "now",
@@ -226,6 +230,11 @@ export function NewsletterPrimaryActionButton({
   onSendSelected,
   onPublishWebOnly,
 }: NewsletterPrimaryActionButtonProps) {
+  const missingCoverTitle =
+    headline !== undefined &&
+    !headline.trim() &&
+    !(isPublished && previewLifecycle === "published_dirty");
+
   const handleModeDispatch = () => {
     if (sendMode === "web_only") {
       if (onPublishWebOnly) {
@@ -249,19 +258,24 @@ export function NewsletterPrimaryActionButton({
       onClick={
         isPublished && previewLifecycle === "published_dirty"
           ? onDraftSaveClick
-          : isPublished && previewLifecycle === "published_clean" && activeStep !== "send"
+          : activeStep !== "send"
             ? onSelectSendStep
             : handleModeDispatch
       }
-      disabled={sending || saveState === "saving"}
+      disabled={sending || saveState === "saving" || missingCoverTitle}
       aria-busy={sending || saveState === "saving"}
-      className="w-full inline-flex min-h-[56px] items-center justify-center gap-2 rounded-md px-6 py-3 text-base font-bold text-white transition disabled:opacity-60 cursor-pointer bg-[#1D4ED8] hover:bg-[#1E40AF]"
+      className="w-full inline-flex min-h-[56px] items-center justify-center gap-2 rounded-md px-6 py-3 text-base font-bold text-white transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer bg-[#1D4ED8] hover:bg-[#1E40AF]"
     >
       {sending ||
       (isPublished && previewLifecycle === "published_dirty" && saveState === "saving") ? (
         <>
           <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
           <span>{sending ? "보내는 중…" : "반영 중…"}</span>
+        </>
+      ) : missingCoverTitle ? (
+        <>
+          <Send className="h-5 w-5" aria-hidden="true" />
+          <span>표지 제목 입력 후 발송 확인</span>
         </>
       ) : isPublished && previewLifecycle === "published_dirty" ? (
         <>
@@ -272,6 +286,11 @@ export function NewsletterPrimaryActionButton({
         <>
           <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
           <span>발행 완료 · 공유</span>
+        </>
+      ) : activeStep !== "send" ? (
+        <>
+          <Send className="h-5 w-5" aria-hidden="true" />
+          <span>받는 고객 확인 후 보내기</span>
         </>
       ) : sendMode === "web_only" ? (
         <>
@@ -291,7 +310,9 @@ export function NewsletterPrimaryActionButton({
       ) : (
         <>
           <Send className="h-5 w-5" aria-hidden="true" />
-          <span>구독자에게 보내기</span>
+          <span>
+            {subscriberCount > 0 ? `구독자 ${subscriberCount}명에게 보내기` : "구독자에게 보내기"}
+          </span>
         </>
       )}
     </button>
