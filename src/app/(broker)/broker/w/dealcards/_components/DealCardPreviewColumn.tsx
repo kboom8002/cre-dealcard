@@ -173,17 +173,16 @@ export function DealCardPreviewColumn({
           testId="dealcard-pregeneration-card"
           badge=""
           title="입력하시면 고객용 카톡 카드가 여기에 표시됩니다"
-          description="메모로 생성하거나 직접 4칸을 채우면 블라인드 처리된 미리보기가 바로 나타납니다."
+          description="메모로 초안을 만들거나 지역·용도·면적·가격 4칸을 채우면 블라인드 처리된 미리보기가 바로 나타납니다."
           checklist={[
             {
-              label: "권역·동명 및 매물 용도",
+              label: "지역 · 매물 용도",
               done: Boolean(effectiveCard4.region?.trim() && effectiveCard4.use?.trim()),
             },
             {
-              label: "희망 가격대 및 핵심 장점",
+              label: "면적 · 희망 가격대",
               done: Boolean(
-                effectiveCard4.priceBand?.trim() &&
-                  effectiveCard4.points.some((p) => Boolean(p?.trim()))
+                effectiveCard4.area?.trim() && effectiveCard4.priceBand?.trim()
               ),
             },
           ]}

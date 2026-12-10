@@ -106,7 +106,7 @@ export function PairedMemoTopCard({
             </span>
           )}
 
-          {(!isCaptureMode || hasSavedMemos) && (
+          {((isCaptureMode && hasSavedMemos) || (!isCaptureMode && !isCollapsed)) && (
             <button
               type="button"
               data-testid="dealcard-open-memo-import-btn"
@@ -203,9 +203,9 @@ export function PairedMemoTopCard({
                 </GenerativeActionButton>
               </div>
 
-              {(onSaveMemoOnly || onFillSample || onSkipMemoManual) && (
+              {((onSaveMemoOnly && hasSavedMemos) || onFillSample || onSkipMemoManual) && (
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                  {onSaveMemoOnly && (
+                  {onSaveMemoOnly && hasSavedMemos && (
                     <button
                       type="button"
                       data-testid="dealcard-save-memo-only-btn"

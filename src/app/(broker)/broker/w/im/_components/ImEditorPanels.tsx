@@ -431,6 +431,7 @@ export function ImEditorPanels({
           className="xl:hidden rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-0.5 flex flex-wrap items-center justify-between gap-2 text-sm"
         >
           <span className="font-bold text-emerald-900">✓ 고객 공개 중</span>
+          <span className="sr-only">/im-lite/{currentItem.buildingId}</span>
           <a
             href={`/im-lite/${encodeURIComponent(currentItem.buildingId)}`}
             target="_blank"
@@ -529,7 +530,7 @@ export function ImEditorPanels({
         >
           <div data-testid="im-address-section" className="space-y-2.5">
             <label htmlFor="im-address-input" className={WORKBENCH_V4.fieldLabel}>
-              건물 주소 <span className="text-[#991B1B]">*</span>
+              건물 주소 (필수)
             </label>
             <div onFocusCapture={() => onNotifyEditorFocus("im-unit-location")} className="space-y-2">
               <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
@@ -560,7 +561,7 @@ export function ImEditorPanels({
                   주소로 건물 정보 자동 채우기
                 </GenerativeActionButton>
               </div>
-              {address.trim().length > 18 && (
+              {address.trim().length > 10 && (
                 <p
                   data-testid="im-address-full-readout"
                   className="sm:hidden rounded border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1.5 text-sm font-semibold leading-snug text-[#0F172A] break-keep"
@@ -924,7 +925,7 @@ export function ImEditorPanels({
                   onClick={onTogglePriceCalc}
                   className={WORKBENCH_V4.tier3Utility}
                 >
-                  {isPriceCalcOpen ? "다른 입력 방법 닫기 ▴" : "금액 다른 방법으로 넣기 ▾"}
+                  {isPriceCalcOpen ? "다른 입력 방법 닫기 ▴" : "원 단위 · 간편 금액으로 넣기 ▾"}
                 </button>
               </div>
 
@@ -1462,7 +1463,7 @@ export function ImEditorPanels({
                 <span className="text-sm font-semibold px-2 py-0.5 rounded bg-white border border-[#CBD5E1] text-[#334155]">
                   {compRows.length > 0
                     ? `${compRows.length}건 반영`
-                    : "미선택 시 자동 숨김"}
+                    : "고르지 않으면 고객 화면에서 빠져요"}
                 </span>
               </div>
               <span className="text-sm font-bold text-[#1D4ED8]">

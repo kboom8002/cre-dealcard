@@ -60,7 +60,7 @@ const STEP_TABS: readonly {
 }[] = [
   { key: "title", label: "1. 제목", shortDesc: "연·월 선택 및 표지 제목" },
   { key: "content", label: "2. 내용", shortDesc: "시장 브리핑과 추천 매물" },
-  { key: "send", label: "3. 보내기", shortDesc: "받을 고객 확인 및 발송" },
+  { key: "send", label: "3. 발행·발송", shortDesc: "웹 링크 발행 및 고객 발송" },
   { key: "history", label: "4. 읽은 고객 보기", shortDesc: "발송 내역 · 열람 확인 · 구독자" },
 ] as const;
 
@@ -348,7 +348,7 @@ function MagazineEditorWorkspace() {
                     className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-bold text-amber-950"
                   >
                     <span className="break-keep">
-                      ⚠ 이전 날짜 시황 초안이에요
+                      ⚠ 이전 날짜 시황 초안이에요 (바꾼 뒤 되돌리기 가능)
                     </span>
                     {s.activeStep !== "content" ? (
                       <button

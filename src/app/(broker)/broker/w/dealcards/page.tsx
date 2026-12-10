@@ -3313,7 +3313,7 @@ function DealCardsWorkspaceInner() {
         <span>
           {isDealCardPreGeneration
             ? "카톡으로 보내기 · 4칸 채우면 보낼 수 있어요"
-            : "카톡으로 보내기 (받는 사람 고르기)"}
+            : "카톡으로 보낼 카드 확인하기"}
         </span>
       </button>
     </div>
@@ -3390,14 +3390,19 @@ function DealCardsWorkspaceInner() {
         workspace="dealcards"
         listTitle="보유 딜카드"
         editorTitle={
-          !selectedMemoOnly && activeItem && !isBlankCard ? "딜카드 다듬기" : "딜카드 만들기"
+          !selectedMemoOnly && activeItem && !isBlankCard ? "딜카드 고치기" : "딜카드 만들기"
         }
         previewTitle={TERMS.customerPreviewTitle}
+        isEmptyCollection={
+          (isHydrated && totalVisibleCount === 0 && !summaryLoadError) ||
+          searchParams.get("state") === "day0-empty"
+        }
         mobileStartOnList={
           !searchParams.get("tab") &&
           !buildingIdParam &&
           !memoIdParam &&
           !isNewParam &&
+          searchParams.get("state") !== "day0-empty" &&
           !(isHydrated && totalVisibleCount === 0 && !summaryLoadError)
         }
         defaultRailCollapsed={

@@ -502,10 +502,80 @@ describe("Phase 2-B Pack v2 (Edge + Interactive Flow + Buyer Recipient) & Wave 7
 
     const slideCard = container.querySelector('[data-testid="im-slide-preview-06"]');
     expect(slideCard?.textContent).toContain("6 / 9면");
+    expect(slideCard?.textContent).not.toContain("05 · 층별 임대차 현황");
+    expect(slideCard?.textContent).toContain("층별 임대차 현황");
     expect(slideCard?.textContent).toContain("1F · 브런치카페");
     expect(slideCard?.textContent).toContain("2F · 소아청소년과의원");
     expect(slideCard?.textContent).toContain("3F · 치과의원");
     expect(slideCard?.textContent).toContain("4,000/270만");
+
+    await act(async () => {
+      root.unmount();
+    });
+  });
+
+  it("enforces Pack v2 Wave 4 Graduation Polish (land_dev 평당가 in newsletter picker, selected deals pinned to top, and 억·만 annual rent formatting)", async () => {
+    const mappedDeals = mapBuildingRowsToAssignableDeals([
+      {
+        id: "income-1",
+        title: "당산역 환승권 코너 근생",
+        address: "영등포구 당산동4가",
+        price_band: "100~120억",
+        main_purpose: "근린생활시설",
+        cap_rate: 3.1,
+      },
+      {
+        id: "land-1",
+        title: "서원역 상업지역 정방형 코너 신축부지",
+        address: "마포구 대흥동",
+        price_band: "70~80억",
+        land_area_pyeong: 100,
+        main_purpose: "근린생활시설",
+        cap_rate: 0.6,
+      },
+    ]);
+    expect(mappedDeals).toHaveLength(2);
+    expect(mappedDeals[1]?.isLandDev).toBe(true);
+    expect(mappedDeals[1]?.yield).toBe("-");
+    expect(mappedDeals[1]?.landPricePerPyeongLabel).toContain("대지 평당 약 7,500만 원");
+
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    await act(async () => {
+      root.render(
+        <div>
+          <DealSlotAssigner
+            deals={mappedDeals}
+            selectedDealIds={["land-1"]}
+            onToggleDeal={vi.fn()}
+          />
+          <RentRollGrid
+            rows={[
+              {
+                id: "rr-1",
+                floor: "1F",
+                unit: "101호",
+                use: "카페",
+                depositManwon: 13000,
+                monthlyRentManwon: 940,
+                maintenanceManwon: 95,
+                leaseExpiry: "27.05",
+                status: "occupied",
+              },
+            ]}
+            onChange={vi.fn()}
+            askingPriceManwon={770000}
+          />
+        </div>,
+      );
+    });
+
+    const items = container.querySelectorAll('[data-testid^="deal-slot-item-"]');
+    expect(items[0]?.getAttribute("data-testid")).toBe("deal-slot-item-land-1");
+    expect(container.textContent).toContain("선택됨 1건 (최대 6건)");
+    expect(container.textContent).toContain("대지 평당 약 7,500만 원");
+    expect(container.textContent).not.toContain("0.6%");
+    expect(container.textContent).toContain("연간 총 임대수익 1억 1,280만 원");
 
     await act(async () => {
       root.unmount();

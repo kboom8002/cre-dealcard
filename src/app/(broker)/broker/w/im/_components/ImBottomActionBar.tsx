@@ -140,7 +140,7 @@ export function ImBottomActionBar({
         } rounded-md border border-[#E2E8F0] bg-[#F8FAFC]`}
       >
         <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between px-3 py-1 text-sm font-bold text-[#334155] select-none hover:bg-slate-100/80">
-          <span>발표파일 받기 (PPTX·PDF)</span>
+          <span>발표자료 파일 받기 (파워포인트·PDF)</span>
           <span aria-hidden="true">{exportOpen ? "▴" : "▾"}</span>
         </summary>
         <div className="space-y-1.5 px-2 pb-2 pt-1">

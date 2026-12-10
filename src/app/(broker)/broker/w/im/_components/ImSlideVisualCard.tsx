@@ -112,10 +112,10 @@ export function ImSlideVisualCard({
       </span>
       <div
         data-theme-lock="dark"
-        className="bg-[#0F172A] text-white px-3 py-1.5 flex items-center justify-between shrink-0"
+        className="bg-[#0F172A] text-white px-3 py-1.5 flex items-center justify-between gap-2 shrink-0"
       >
         <span className="text-sm font-extrabold text-[#93C5FD] truncate">
-          {slide.no === "표지" ? "표지" : `${slide.no} · ${slide.title}`}
+          {slide.no === "표지" ? "표지" : slide.title}
         </span>
         <span className="text-sm text-slate-300 font-mono shrink-0">
           {slide.no === "표지"

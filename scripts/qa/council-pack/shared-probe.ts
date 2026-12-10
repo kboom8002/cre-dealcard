@@ -209,7 +209,7 @@ export async function maskLiveDomPiiInPlace(page: Page): Promise<void> {
         const txt = (el.textContent || '').trim();
         if (el.closest('dl, [data-testid*="statutory"]')) {
           el.removeAttribute('href');
-          el.textContent = '연락처 비공개 (상담 요청 시 안내)';
+          el.textContent = '중개사무소 대표번호 (전화하기 연결 · 예시 비식별)';
           el.style.textDecoration = 'none';
         } else if (tid === 'public-dealcard-call-btn' && !/\d{3}/.test(txt)) {
           el.setAttribute('href', '#tel-redacted');

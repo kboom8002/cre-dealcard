@@ -79,13 +79,11 @@ export function ImDeckReadinessBar({
       className="rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-1.5"
     >
       <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
-        <span className="text-sm font-bold text-[#1D1D1F] shrink-0">준비도</span>
+        <span className="text-sm font-bold text-[#475569] shrink-0">필수 5칸 ·</span>
         <span
           data-testid="im-deck-readiness-count"
-          className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-sm font-bold shrink-0 ${
-            allReady
-              ? "bg-emerald-50 text-[#047857] border border-emerald-200"
-              : "bg-amber-50 text-amber-950 border border-amber-200"
+          className={`inline-flex items-center gap-1 text-sm font-extrabold shrink-0 ${
+            allReady ? "text-[#047857]" : "text-[#92400E]"
           }`}
         >
           {readyCount}/5 채워짐

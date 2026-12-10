@@ -359,7 +359,26 @@ export function RentRollGrid({
 
   const handleDeleteRow = (index: number) => {
     if (rows.length <= 1) return;
-    onChange(rows.filter((_, idx) => idx !== index));
+    const removed = rows[index];
+    const nextRows = rows.filter((_, idx) => idx !== index);
+    onChange(nextRows);
+    if (removed) {
+      setDeletedRowBackup({ row: removed, index });
+    }
+  };
+
+  const [deletedRowBackup, setDeletedRowBackup] = useState<{
+    row: RentRollRowItem;
+    index: number;
+  } | null>(null);
+
+  const handleUndoDeleteRow = () => {
+    if (!deletedRowBackup) return;
+    const next = [...rows];
+    const insertAt = Math.min(Math.max(0, deletedRowBackup.index), next.length);
+    next.splice(insertAt, 0, deletedRowBackup.row);
+    onChange(next);
+    setDeletedRowBackup(null);
   };
 
   // TSV Clipboard Paste Handler
@@ -876,7 +895,7 @@ export function RentRollGrid({
                 <th className="py-2.5 px-1.5 text-right min-w-[82px] border-r border-slate-700">관리비(만)</th>
                 <th className="py-2.5 px-1.5 text-center min-w-[108px] border-r border-slate-700">만기일</th>
                 <th className="py-2.5 px-1.5 text-center min-w-[144px] border-r border-slate-700">상태</th>
-                <th className="py-2.5 px-1.5 text-center min-w-[108px]">작업</th>
+                <th className="py-2.5 px-1.5 text-center min-w-[92px]">호실·관리</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E2E8F0]">
@@ -1264,34 +1283,51 @@ export function RentRollGrid({
                       </select>
                     </td>
 
-                    {/* Split Unit + Delete */}
-                    <td className="p-1 min-w-[116px] text-center whitespace-nowrap">
-                      <div className="inline-flex items-center gap-0.5">
-                        <button
-                          type="button"
-                          data-testid={`rentroll-split-unit-${idx}`}
-                          onClick={() => handleSplitUnitAt(idx)}
-                          title={`${row.floor || `${idx + 1}층`}에 호실 추가`}
-                          aria-label={`${row.floor || `${idx + 1}층`} 호실 추가`}
-                          className="min-h-[44px] px-2.5 py-1 rounded-md text-sm font-extrabold text-[#1D4ED8] hover:bg-blue-100 cursor-pointer"
+                    {/* Split Unit + Delete (Secondary Row Disclosure + Undo Safety) */}
+                    <td className="p-1 min-w-[92px] text-center whitespace-nowrap">
+                      <details className="relative inline-block text-left">
+                        <summary
+                          aria-label={`${row.floor || `${idx + 1}층`} 호실 추가 및 줄 지우기`}
+                          className="min-h-[44px] px-2.5 py-1 inline-flex items-center justify-center gap-1 rounded-md border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] text-sm font-bold text-[#334155] cursor-pointer list-none select-none whitespace-nowrap"
                         >
-                          +{row.floor || `${idx + 1}F`} 호실
-                        </button>
-                        <button
-                          type="button"
-                          disabled={rows.length <= 1}
-                          onClick={() => handleDeleteRow(idx)}
-                          className={`min-h-[44px] px-2 py-1 inline-flex items-center justify-center text-sm font-bold cursor-pointer rounded-md whitespace-nowrap ${
-                            rows.length <= 1
-                              ? "text-[#CBD5E1] cursor-not-allowed"
-                              : "text-[#991B1B] hover:bg-[#FEE2E2]"
-                          }`}
-                          title={`${row.floor || `${idx + 1}F`} 줄 지우기`}
-                          aria-label={`${row.floor || `${idx + 1}층`} ${row.unit || ""} 줄 지우기`.trim()}
-                        >
-                          {row.floor || `${idx + 1}F`} 지우기
-                        </button>
-                      </div>
+                          <span>관리</span>
+                          <span aria-hidden="true">▾</span>
+                        </summary>
+                        <div className="absolute right-0 top-full z-30 mt-1 flex flex-col gap-1 rounded-lg border border-[#CBD5E1] bg-white p-1.5 shadow-md min-w-[148px]">
+                          <button
+                            type="button"
+                            data-testid={`rentroll-split-unit-${idx}`}
+                            onClick={(e) => {
+                              const det = e.currentTarget.closest("details");
+                              if (det) det.open = false;
+                              handleSplitUnitAt(idx);
+                            }}
+                            title={`${row.floor || `${idx + 1}층`}에 호실 추가`}
+                            aria-label={`${row.floor || `${idx + 1}층`} 호실 추가`}
+                            className="min-h-[44px] px-2.5 py-1 rounded-md text-left text-sm font-extrabold text-[#1D4ED8] hover:bg-blue-50 cursor-pointer whitespace-nowrap"
+                          >
+                            +{row.floor || `${idx + 1}F`} 호실 추가
+                          </button>
+                          <button
+                            type="button"
+                            disabled={rows.length <= 1}
+                            onClick={(e) => {
+                              const det = e.currentTarget.closest("details");
+                              if (det) det.open = false;
+                              handleDeleteRow(idx);
+                            }}
+                            className={`min-h-[44px] px-2.5 py-1 rounded-md text-left text-sm font-bold cursor-pointer whitespace-nowrap ${
+                              rows.length <= 1
+                                ? "text-[#CBD5E1] cursor-not-allowed"
+                                : "text-[#991B1B] hover:bg-[#FEE2E2]"
+                            }`}
+                            title={`${row.floor || `${idx + 1}F`} 줄 지우기 (되돌리기 가능)`}
+                            aria-label={`${row.floor || `${idx + 1}층`} ${row.unit || ""} 줄 지우기`.trim()}
+                          >
+                            {row.floor || `${idx + 1}F`} 줄 지우기
+                          </button>
+                        </div>
+                      </details>
                     </td>
                   </tr>
                 );
@@ -1344,6 +1380,26 @@ export function RentRollGrid({
               </div>
             )}
 
+          {deletedRowBackup && (
+            <div
+              role="status"
+              data-testid="rentroll-undo-delete-banner"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-sm font-bold text-amber-950"
+            >
+              <span>
+                {deletedRowBackup.row.floor || "선택"} 줄을 지웠어요 (합계 즉시 갱신)
+              </span>
+              <button
+                type="button"
+                data-testid="rentroll-undo-delete-btn"
+                onClick={handleUndoDeleteRow}
+                className="min-h-[44px] rounded-md border border-amber-500 bg-white px-3 py-1 text-sm font-extrabold text-amber-950 hover:bg-amber-100 cursor-pointer"
+              >
+                방금 지운 줄 되돌리기
+              </button>
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="text-sm sm:text-base font-extrabold text-[#0F172A]">
@@ -1368,7 +1424,9 @@ export function RentRollGrid({
               )}
             </div>
             <span className="text-sm sm:text-sm font-extrabold text-[#334155] tabular-nums">
-              연간 총 임대수익 {totals.annualRent.toLocaleString()}만 원
+              연간 총 임대수익{" "}
+              {formatKoreanCurrencyReadout(totals.annualRent).replace(/^=\s*/, "") ||
+                `${totals.annualRent.toLocaleString()}만 원`}
             </span>
           </div>
 

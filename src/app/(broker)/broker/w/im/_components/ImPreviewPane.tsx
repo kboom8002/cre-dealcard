@@ -623,7 +623,7 @@ export function ImPreviewPane({
                   <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold">
                     <tr>
                       <th className="py-1.5 px-2">층</th>
-                      <th className="py-1.5 px-2">임차인·업종</th>
+                      <th className="py-1.5 px-2">업종 (상호 비공개)</th>
                       <th className="py-1.5 px-2 text-right">보증금/월세(만)</th>
                     </tr>
                   </thead>
@@ -870,9 +870,9 @@ export function ImPreviewPane({
               className="min-h-[44px] flex-1 min-w-0 rounded border border-[#CBD5E1] bg-[#F8FAFC] px-2 py-1 text-base sm:text-sm font-bold text-[#0F172A] cursor-pointer"
             >
               <option value="all">전체 {basicImSlides.length}면 보기</option>
-              {basicImSlides.map((s) => (
+              {basicImSlides.map((s, idx) => (
                 <option key={s.id || s.no} value={s.no}>
-                  {s.no === "표지" ? `표지 · ${s.title}` : `${s.no}면 · ${s.title}`}
+                  {idx + 1} / {basicImSlides.length}면 · {s.title}
                 </option>
               ))}
             </select>
@@ -916,7 +916,7 @@ export function ImPreviewPane({
                   data-testid="im-handoff-inbox-link"
                   className="inline-flex min-h-[44px] items-center font-bold text-[#1D4ED8] hover:underline whitespace-nowrap"
                 >
-                  문의 고객 보기 ›
+                  고객 소통에서 문의 보기 ›
                 </Link>
               </div>
             </div>

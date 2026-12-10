@@ -678,10 +678,40 @@ export function mapServerEditionRowToSummary(
 export interface AssignableDealWithMetrics extends AssignableDealItem {
   buildingId?: string;
   posture?: string;
+  isLandDev?: boolean;
+  landPricePerPyeongLabel?: string;
   grossFloorAreaPyeong?: number;
   landAreaPyeong?: number;
   grossFloorAreaM2?: number;
   landAreaM2?: number;
+}
+
+function estimatePriceManwonForDeal(
+  rawPrice: unknown,
+  priceBand: string,
+): number | null {
+  const num =
+    typeof rawPrice === "number"
+      ? rawPrice
+      : typeof rawPrice === "string"
+        ? Number(rawPrice.replace(/,/g, "").trim())
+        : NaN;
+  if (Number.isFinite(num) && num > 0) {
+    if (num >= 100_000_000) return Math.round(num / 10_000);
+    if (num >= 10_000) return Math.round(num);
+    return Math.round(num * 10_000);
+  }
+  const rangeMatch = (priceBand || "").match(/(\d+(?:\.\d+)?)\s*~\s*(\d+(?:\.\d+)?)\s*억/);
+  if (rangeMatch) {
+    const mid = (Number(rangeMatch[1]) + Number(rangeMatch[2])) / 2;
+    return Number.isFinite(mid) && mid > 0 ? Math.round(mid * 10_000) : null;
+  }
+  const singleMatch = (priceBand || "").match(/(\d+(?:\.\d+)?)\s*억/);
+  if (singleMatch) {
+    const val = Number(singleMatch[1]);
+    return Number.isFinite(val) && val > 0 ? Math.round(val * 10_000) : null;
+  }
+  return null;
 }
 
 const GENERIC_BLIND_BUILDING_WORDS =
@@ -826,6 +856,27 @@ export function mapBuildingRowsToAssignableDeals(
             : typeof b.yield === "number"
               ? b.yield
               : null;
+      const isLandDev =
+        posture === "land_dev" ||
+        posture === "development" ||
+        /(?:신축부지|개발부지|토지|나대지)/.test(`${title} ${assetType}`);
+      const approxManwon = estimatePriceManwonForDeal(
+        b.sale_price ?? b.askingPriceWon ?? b.price,
+        priceBand,
+      );
+      const landPricePerPyeongLabel = isLandDev
+        ? landPyeong && landPyeong > 0 && approxManwon && approxManwon > 0
+          ? `대지 평당 약 ${Math.round(approxManwon / landPyeong).toLocaleString()}만 원`
+          : landPyeong && landPyeong > 0
+            ? `대지 약 ${Math.round(landPyeong).toLocaleString()}평`
+            : "신축·개발 부지"
+        : undefined;
+      const effectiveYieldStr =
+        isLandDev && (!yieldNum || yieldNum < 2.0)
+          ? "-"
+          : yieldNum && yieldNum > 0
+            ? `${yieldNum.toFixed(1)}%`
+            : "-";
       const rawId = String(b.id ?? `deal-${idx}`);
       const canonicalBid =
         typeof (b.building_id ?? b.buildingId) === "string" &&
@@ -844,13 +895,15 @@ export function mapBuildingRowsToAssignableDeals(
         areaSignal: areaSignal || address || undefined,
         assetType,
         ...(posture ? { posture } : {}),
+        ...(isLandDev ? { isLandDev: true } : {}),
+        ...(landPricePerPyeongLabel ? { landPricePerPyeongLabel } : {}),
         ...(gfaPyeong !== undefined ? { grossFloorAreaPyeong: gfaPyeong } : {}),
         ...(landPyeong !== undefined ? { landAreaPyeong: landPyeong } : {}),
         ...(gfaSqm !== undefined ? { grossFloorAreaM2: gfaSqm } : {}),
         ...(landSqm !== undefined ? { landAreaM2: landSqm } : {}),
         ...(areaLabel ? { areaLabel } : {}),
         ...(hasIm !== undefined ? { hasIm } : {}),
-        yield: yieldNum && yieldNum > 0 ? `${yieldNum.toFixed(1)}%` : "-",
+        yield: effectiveYieldStr,
         photoUrl:
           typeof b.photo_url === "string" && b.photo_url.trim() ? b.photo_url : null,
       };
@@ -903,10 +956,18 @@ export function mapBuildingRowsToAssignableDeals(
       const preferIncoming = scoreCandidate(item) > scoreCandidate(prev);
       const primary = preferIncoming ? item : prev;
       const secondary = preferIncoming ? prev : item;
+      const mergedIsLandDev = Boolean(primary.isLandDev || secondary.isLandDev);
       deduped[existingIdx] = {
         ...secondary,
         ...primary,
-        yield: primary.yield !== "-" ? primary.yield : secondary.yield,
+        ...(mergedIsLandDev ? { isLandDev: true } : {}),
+        landPricePerPyeongLabel:
+          primary.landPricePerPyeongLabel || secondary.landPricePerPyeongLabel,
+        yield: mergedIsLandDev
+          ? "-"
+          : primary.yield !== "-"
+            ? primary.yield
+            : secondary.yield,
         photoUrl: primary.photoUrl || secondary.photoUrl,
         hasIm: Boolean(primary.hasIm || secondary.hasIm),
         buildingId: primary.buildingId || secondary.id,

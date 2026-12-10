@@ -159,6 +159,8 @@ export interface WorkspaceShellProps {
   mobileStartOnList?: boolean;
   /** Collapse the left list rail initially on desktop when focusing editor (?tab=editor) */
   defaultRailCollapsed?: boolean;
+  /** Day-0 0-item state: hides dead-end empty left rail on desktop and opens directly on editor on mobile */
+  isEmptyCollection?: boolean;
   /** Children fallback if editorSlot is omitted */
   children?: React.ReactNode;
 }
@@ -222,6 +224,7 @@ export function WorkspaceShell({
   previewDrawerLabel = "미리보기",
   mobileStartOnList = false,
   defaultRailCollapsed = false,
+  isEmptyCollection = false,
   children,
 }: WorkspaceShellProps) {
   const router = useRouter();
@@ -420,7 +423,7 @@ export function WorkspaceShell({
 
   const routeSyncKey = `${activeBuildingId ?? ""}|${queryMemoId ?? ""}|${rawQueryTab ?? ""}|${
     mobileStartOnList ? "1" : "0"
-  }`;
+  }|${isEmptyCollection ? "empty" : "has"}`;
 
   const derivedMobileView: "list" | "editor" | "preview" = (() => {
     if (rawQueryTab === "list" && !hasSelectedFromList) return "list";
@@ -431,6 +434,9 @@ export function WorkspaceShell({
     }
     if (rawQueryTab === "editor" || rawQueryTab === "preview") {
       return rawQueryTab;
+    }
+    if (isEmptyCollection) {
+      return "editor";
     }
     return "list";
   })();
@@ -988,7 +994,11 @@ export function WorkspaceShell({
           className={`shrink-0 border-r border-[#CBD5E1] bg-white flex flex-col ${
             activeResizer ? "" : "transition-colors duration-200"
           } z-20 ${
-            mobileView !== "list" ? "hidden lg:flex" : "flex w-full pb-16 lg:pb-0"
+            isEmptyCollection && mobileView !== "list"
+              ? "hidden"
+              : mobileView !== "list"
+              ? "hidden lg:flex"
+              : "flex w-full pb-16 lg:pb-0"
           } ${
             isRailCollapsed
               ? "lg:w-[72px]"
@@ -1035,7 +1045,7 @@ export function WorkspaceShell({
           </div>
         </aside>
 
-        {renderResizer("left")}
+        {!isEmptyCollection && renderResizer("left")}
 
         {/* ── Column 2: 채우기 ── */}
         <main
@@ -1052,28 +1062,30 @@ export function WorkspaceShell({
           <div className="min-h-[52px] py-1 border-b border-[#CBD5E1] px-3 sm:px-5 flex items-center shrink-0 bg-white relative z-30 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
             <div className="w-full max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 min-w-0">
               <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-                <button
-                  type="button"
-                  data-testid="workspace-mobile-back-to-list-btn"
-                  onClick={() => {
-                    suppressListQueryRef.current = false;
-                    setHasSelectedFromList(false);
-                    setMobileOverride({ key: routeSyncKey, view: "list" });
-                    const baseSearch =
-                      typeof window !== "undefined" && window.location.search
-                        ? window.location.search
-                        : searchParams.toString();
-                    const params = new URLSearchParams(baseSearch);
-                    if (params.has("buildingId")) {
-                      params.delete("id");
-                    }
-                    params.set("tab", "list");
-                    router.replace(`${pathname}?${params.toString()}`);
-                  }}
-                  className="lg:hidden px-2.5 sm:px-3 min-h-[44px] sm:min-h-[48px] rounded-md bg-white border border-[#CBD5E1] text-sm sm:text-base font-semibold text-[#0F172A] hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  ‹ 목록
-                </button>
+                {!isEmptyCollection && (
+                  <button
+                    type="button"
+                    data-testid="workspace-mobile-back-to-list-btn"
+                    onClick={() => {
+                      suppressListQueryRef.current = false;
+                      setHasSelectedFromList(false);
+                      setMobileOverride({ key: routeSyncKey, view: "list" });
+                      const baseSearch =
+                        typeof window !== "undefined" && window.location.search
+                          ? window.location.search
+                          : searchParams.toString();
+                      const params = new URLSearchParams(baseSearch);
+                      if (params.has("buildingId")) {
+                        params.delete("id");
+                      }
+                      params.set("tab", "list");
+                      router.replace(`${pathname}?${params.toString()}`);
+                    }}
+                    className="lg:hidden px-2.5 sm:px-3 min-h-[44px] sm:min-h-[48px] rounded-md bg-white border border-[#CBD5E1] text-sm sm:text-base font-semibold text-[#0F172A] hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    ‹ 목록
+                  </button>
+                )}
                 <h2 className="text-base sm:text-lg font-bold text-[#0F172A] tracking-tight whitespace-nowrap truncate">
                   {resolvedEditorTitle}
                 </h2>

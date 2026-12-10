@@ -654,7 +654,7 @@ export function NewsletterContentStepPanel({
           onClick={onNextToSend}
           className="inline-flex min-h-[48px] items-center gap-2 rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] px-5 py-2.5 text-base font-bold text-white transition cursor-pointer"
         >
-          <span>다음: 3. 보내기</span>
+          <span>다음 단계 (3단계 발행·발송)</span>
           <ArrowRight className="h-5 w-5" aria-hidden="true" />
         </button>
       </div>

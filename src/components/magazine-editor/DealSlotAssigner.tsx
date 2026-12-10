@@ -22,6 +22,8 @@ export interface AssignableDealItem {
   priceBand?: string;
   areaLabel?: string;
   hasIm?: boolean;
+  isLandDev?: boolean;
+  landPricePerPyeongLabel?: string;
 }
 
 export interface DealSlotAssignerProps {
@@ -62,6 +64,16 @@ export function DealSlotAssigner({
   toneStance = "positive",
 }: DealSlotAssignerProps) {
   const isAtMaxLimit = selectedDealIds.length >= MAX_NEWSLETTER_FEATURED_DEALS;
+  const orderedDeals = React.useMemo(() => {
+    const selectedSet = new Set(selectedDealIds);
+    const picked: AssignableDealItem[] = [];
+    const rest: AssignableDealItem[] = [];
+    for (const d of deals) {
+      if (selectedSet.has(d.id)) picked.push(d);
+      else rest.push(d);
+    }
+    return [...picked, ...rest];
+  }, [deals, selectedDealIds]);
 
   return (
     <EditorSectionCard
@@ -92,7 +104,7 @@ export function DealSlotAssigner({
         </div>
       ) : (
         <ul className="space-y-2.5">
-          {deals.map((deal) => {
+          {orderedDeals.map((deal) => {
             const isSelected = selectedDealIds.includes(deal.id);
             const isDisabledByCap = !isSelected && isAtMaxLimit;
             const currentComment = dealComments[deal.id] ?? "";
@@ -157,7 +169,9 @@ export function DealSlotAssigner({
                         {deal.address} · 희망가 {displayPublicPrice}
                         {deal.yield && deal.yield !== "-"
                           ? ` · 연 수익률 ${deal.yield}(실투자금 기준)`
-                          : ""}
+                          : deal.landPricePerPyeongLabel
+                            ? ` · ${deal.landPricePerPyeongLabel}`
+                            : ""}
                       </p>
                     </div>
                   </div>

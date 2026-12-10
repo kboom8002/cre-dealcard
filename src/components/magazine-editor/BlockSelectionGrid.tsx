@@ -68,7 +68,9 @@ export function BlockSelectionGrid({
           </h3>
         </div>
         <span className="text-sm font-medium text-slate-600">
-          켜진 코너만 고객 화면에 보입니다
+          {isEnabled("featured_deals")
+            ? "켜진 코너만 보입니다 · 추천 매물 포함 시 (광고)·수신거부 자동 표기"
+            : "켜진 코너만 고객 화면에 보입니다"}
         </span>
       </div>
 
