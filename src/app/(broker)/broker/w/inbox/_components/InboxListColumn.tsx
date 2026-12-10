@@ -248,7 +248,7 @@ export function InboxListColumn({
               aria-selected={isSelected}
               data-testid={`inbox-filter-chip-${flt.key}`}
               onClick={() => onFilterChange(flt.key)}
-              className={`min-h-[44px] flex-1 min-w-[78px] rounded px-2 py-1.5 text-sm font-bold leading-snug break-keep text-center transition-colors cursor-pointer ${
+              className={`min-h-[44px] flex-1 min-w-0 rounded px-1.5 py-1.5 text-sm font-bold leading-snug whitespace-nowrap text-center transition-colors cursor-pointer ${
                 isSelected
                   ? "ios-segmented-pill bg-white text-[#0F172A] shadow-2xs"
                   : "bg-transparent text-[#475569] hover:text-[#0F172A]"

@@ -931,7 +931,7 @@
   .from-rose-500, .from-rose-600, .from-red-500,
   .from-amber-600,
   .bg-black\/60, .bg-black\/70, .bg-black\/80, .bg-black\/90,
-  [data-active-pill="true"]:not(.bg-blue-50, [class*="bg-blue-50/"], .bg-white)
+  [data-active-pill="true"]:not(.bg-blue-50, [class*="bg-blue-50/"], .bg-white, [data-pastel-pill="true"])
 ):not([data-theme-lock="dark"], [data-theme-lock="dark"] *),
 .broker-paper-theme.broker-paper-theme :is(
   .bg-blue-500, .bg-blue-600, .bg-blue-700, .bg-blue-800,
@@ -964,7 +964,7 @@
   .from-rose-500, .from-rose-600, .from-red-500,
   .from-amber-600,
   .bg-black\/60, .bg-black\/70, .bg-black\/80, .bg-black\/90,
-  [data-active-pill="true"]:not(.bg-blue-50, [class*="bg-blue-50/"], .bg-white)
+  [data-active-pill="true"]:not(.bg-blue-50, [class*="bg-blue-50/"], .bg-white, [data-pastel-pill="true"])
 ):not([data-theme-lock="dark"], [data-theme-lock="dark"] *) *:not(.bg-white, .bg-white *, .bg-slate-50, .bg-slate-50 *, .bg-slate-100, .bg-slate-100 *, .bg-amber-400, .bg-amber-400 *, .bg-amber-500, .bg-amber-500 *) {
   color: #FFFFFF !important;
 }

@@ -18,6 +18,7 @@ import { ImPreviewPane } from "@/app/(broker)/broker/w/im/_components/ImPreviewP
 import { ImBottomActionBar } from "@/app/(broker)/broker/w/im/_components/ImBottomActionBar";
 import { MagazineQuickDraftCard } from "@/components/broker/studio/MagazineQuickDraftCard";
 import { NewsletterPreviewCard } from "@/app/(broker)/broker/magazine-editor/_components/NewsletterPreviewCard";
+import { NewsletterTitleStepPanel } from "@/app/(broker)/broker/magazine-editor/_components/NewsletterTitleStepPanel";
 import { InboxEditorColumn } from "@/app/(broker)/broker/w/inbox/_components/InboxEditorColumn";
 
 describe("Phase 2 Wave 5 UX Co-Evolution Contracts", () => {
@@ -64,6 +65,11 @@ describe("Phase 2 Wave 5 UX Co-Evolution Contracts", () => {
                     deleted_at: null,
                   },
                 ]
+              : table === "magazine_editions"
+                ? [
+                    { id: "ed-1", status: "published", title: "10월호", edition_label: "2026-10", updated_at: "2026-11-14T00:00:00Z", created_at: "2026-11-14T00:00:00Z" },
+                    { id: "ed-2", status: "published", title: "주간 1호", edition_label: "W45-2026", updated_at: "2026-11-14T00:00:00Z", created_at: "2026-11-14T00:00:00Z" },
+                  ]
               : [];
         const chain: any = {
           select: () => chain,
@@ -86,12 +92,14 @@ describe("Phase 2 Wave 5 UX Co-Evolution Contracts", () => {
     expect(data.resumeItem?.id).toBe(draftBldId);
     expect(data.resumeItem?.statusText).toBe("작업 중");
     expect(data.resumeItem?.href).toContain("/broker/w/dealcards");
+    expect(data.resumeItem?.href).toContain("tab=editor");
+    expect(data.doors.magazine.badge.label).toBe("보유 2건");
 
     const homeHtml = renderToStaticMarkup(<BrokerHome4Doors data={data} />);
     expect(homeHtml).toContain("딜카드 이어서 쓰기");
   });
 
-  it("[UX-DC-LIST] renders gu·dong region & use metadata on simple rows even when headline equals rowTitle", () => {
+  it("[UX-DC-LIST] renders non-duplicated gu·dong region & use metadata on simple rows", () => {
     const sampleItem = {
       id: "dc-1",
       title: "보정역 도보권 카페·병의원 임대 근생",
@@ -107,6 +115,19 @@ describe("Phase 2 Wave 5 UX Co-Evolution Contracts", () => {
         priceBand: "50~60억",
         headline: "보정역 도보권 카페·병의원 임대 근생",
         points: ["가시성 확보", "전층 임대 완료", "주차 편리"],
+      },
+    } as any;
+    const dupTitleItem = {
+      ...sampleItem,
+      id: "dc-2",
+      title: "마포구 동교동 근린생활시설",
+      region: "마포구 동교동",
+      use: "근린생활시설",
+      card4: {
+        ...sampleItem.card4,
+        region: "마포구 동교동",
+        use: "근린생활시설",
+        headline: "역세권 대로변 임대차 승계 근생",
       },
     } as any;
 
@@ -127,8 +148,8 @@ describe("Phase 2 Wave 5 UX Co-Evolution Contracts", () => {
         hiddenNonDealMemoCount={0}
         onToggleShowOtherMemos={vi.fn()}
         aiMemoDealCards={[]}
-        manualDealCards={[sampleItem]}
-        filteredDealCards={[sampleItem]}
+        manualDealCards={[sampleItem, dupTitleItem]}
+        filteredDealCards={[sampleItem, dupTitleItem]}
         filteredUnconvertedMemos={[]}
         syncedServerIds={new Set(["dc-1"])}
         resolvedActiveId="dc-1"
@@ -144,6 +165,7 @@ describe("Phase 2 Wave 5 UX Co-Evolution Contracts", () => {
       />
     );
     expect(html).toContain("용인시 기흥구 보정동 · 근린생활시설");
+    expect(html).not.toContain("마포구 동교동 · 근린생활시설 · 마포구 동교동 근린생활시설");
   });
 
   it("[UX-IM] uses neutral bg-white on empty highlights notice and guards published_dirty share copy", () => {
@@ -200,7 +222,11 @@ describe("Phase 2 Wave 5 UX Co-Evolution Contracts", () => {
     const notice = container.querySelector('[data-testid="im-preview-empty-highlights-notice"]');
     expect(notice?.className).toContain("bg-white");
     expect(notice?.className).not.toContain("bg-amber-50");
-    expect(container.querySelector('[data-testid="im-cross-door-handoff"]')).not.toBeNull();
+    const handoff = container.querySelector('[data-testid="im-cross-door-handoff"]');
+    const sec02 = container.querySelector('[data-testid="im-mobile-section-02"]');
+    expect(handoff).not.toBeNull();
+    expect(sec02).not.toBeNull();
+    expect(Boolean(handoff && sec02 && (handoff.compareDocumentPosition(sec02) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
     cleanup();
 
     const dirtyBarHtml = renderToStaticMarkup(
@@ -224,13 +250,58 @@ describe("Phase 2 Wave 5 UX Co-Evolution Contracts", () => {
       <MagazineQuickDraftCard
         monthLabel="2026년 12월 1주차 주간호"
         cadence="weekly"
+        isStaleDraft
         currentDraft={{ headline: "", summary: "", briefingTitle: "", briefingBody: "" }}
         onApplyDraft={vi.fn()}
       />
     );
-    expect(cardHtml).toContain("세부 옵션 (지역·말투)");
+    expect(cardHtml).toContain("지역·말투 바꾸기");
     expect(cardHtml).toContain("실행 후 바로 되돌릴 수 있어요");
     expect(cardHtml).not.toContain("말투 고르기 (담백·신뢰형)");
+    expect(cardHtml).toContain("bg-white");
+
+    const stepHtml = renderToStaticMarkup(
+      <NewsletterTitleStepPanel
+        issueYear={2026}
+        issueMonth={12}
+        cadence="weekly"
+        issueDateStr="2026-12-10"
+        yearMonthLabel="2026년 12월 1주차 주간호"
+        brokerName="김대표"
+        headline=""
+        summary=""
+        briefingTitle=""
+        briefingBody=""
+        marketTemp={null}
+        regionFocus=""
+        onChangeRegionFocus={vi.fn()}
+        preferredRegions={[]}
+        preferredChannels={[]}
+        selectedDealTitles={[]}
+        unitIssueTitles={[]}
+        isPrefsOpen={false}
+        onTogglePrefsOpen={vi.fn()}
+        canUndoRecluster={false}
+        onUndoRecluster={vi.fn()}
+        savingPrefs={false}
+        isAiClustering={false}
+        onSavePreferencesAndCluster={vi.fn()}
+        onTogglePreferredRegion={vi.fn()}
+        onTogglePreferredChannel={vi.fn()}
+        onChangeCadence={vi.fn()}
+        onChangeIssueDate={vi.fn()}
+        onChangeYearMonth={vi.fn()}
+        onChangeHeadline={vi.fn()}
+        onChangeMarketTemp={vi.fn()}
+        onApplyDraft={vi.fn()}
+        onNotifyEditorFocus={vi.fn()}
+        onNextToContent={vi.fn()}
+        isStaleDraft
+      />
+    );
+    expect(stepHtml.indexOf('data-testid="issue-metadata-form"')).toBeLessThan(
+      stepHtml.indexOf('data-testid="magazine-quick-draft-card"'),
+    );
 
     const previewHtml = renderToStaticMarkup(
       <NewsletterPreviewCard
@@ -255,7 +326,7 @@ describe("Phase 2 Wave 5 UX Co-Evolution Contracts", () => {
         isSectionEnabled={() => false}
       />
     );
-    expect(previewHtml).toContain("12월 10일(목) 발행 예정");
+    expect(previewHtml).toContain("12월 10일(목) 발행 예정 · 아직 안 보냄");
   });
 
   it("[UX-INBOX] displays human date in pending gate card and locks approve button when building is missing/'매물'", () => {
@@ -296,6 +367,7 @@ describe("Phase 2 Wave 5 UX Co-Evolution Contracts", () => {
     );
     expect(html).not.toMatch(/\d{2}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}/);
     expect(html).toContain('data-testid="inbox-pending-missing-building-guard"');
+    expect(html).toContain('data-testid="inbox-pending-reject-reassurance"');
     expect(html).toMatch(/data-testid="approve-gate-primary-btn"[^>]*disabled/);
   });
 });

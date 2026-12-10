@@ -373,7 +373,7 @@ export function KakaoBubblePreview({
                     '고객이 카톡 말풍선에서 [자세히 보기]를 눌렀을 때 열리는 상세 화면입니다.'
                   );
                 }}
-                className="w-full min-h-[44px] py-2 bg-slate-50 hover:bg-slate-100 text-slate-700 rounded-lg text-center font-semibold text-sm border border-slate-200 transition-colors cursor-pointer"
+                className="w-full min-h-[44px] py-2 bg-white hover:bg-slate-50 text-slate-700 rounded-lg text-center font-semibold text-sm border border-slate-200 transition-colors cursor-pointer"
               >
                 자세히 보기
               </button>

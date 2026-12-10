@@ -272,26 +272,26 @@ function MagazineEditorWorkspace() {
   );
 
   const activeReaderPreviewUrl = appendTargetSegmentToUrl(s.publishedUrl, s.targetSegment);
+  const hasContentDraftGlobal =
+    s.briefingBody.trim().length > 0 || s.selectedDealIds.length > 0;
+  const isContentStaleBanner = (() => {
+    if (!hasContentDraftGlobal || s.isPublished || !s.lastSavedAt) {
+      return false;
+    }
+    const savedMs = new Date(s.lastSavedAt).getTime();
+    if (!Number.isFinite(savedMs) || savedMs <= 0) return false;
+    const issueMs = Date.parse(s.issueDateStr);
+    const refMs = Math.max(Date.now(), Number.isFinite(issueMs) ? issueMs : 0);
+    const staleThresholdDays =
+      s.cadence === "daily" ? 2 : s.cadence === "weekly" ? 8 : 35;
+    return refMs - savedMs > staleThresholdDays * 86_400_000;
+  })();
 
   const editorSlot = (
     <div data-testid="magazine-editor-slot" className="space-y-2.5 sm:space-y-4 text-[#1D1D1F]">
       <div data-testid="magazine-three-column-layout" className="space-y-2.5 sm:space-y-4">
         <div data-testid="editor-mode-bar" className="space-y-2">
           {(() => {
-            const hasContentDraftGlobal =
-              s.briefingBody.trim().length > 0 || s.selectedDealIds.length > 0;
-            const isContentStaleBanner = (() => {
-              if (!hasContentDraftGlobal || s.isPublished || !s.lastSavedAt) {
-                return false;
-              }
-              const savedMs = new Date(s.lastSavedAt).getTime();
-              if (!Number.isFinite(savedMs) || savedMs <= 0) return false;
-              const issueMs = Date.parse(s.issueDateStr);
-              const refMs = Math.max(Date.now(), Number.isFinite(issueMs) ? issueMs : 0);
-              const staleThresholdDays =
-                s.cadence === "daily" ? 2 : s.cadence === "weekly" ? 8 : 35;
-              return refMs - savedMs > staleThresholdDays * 86_400_000;
-            })();
             return (
               <>
                 <div
@@ -345,22 +345,24 @@ function MagazineEditorWorkspace() {
                 {isContentStaleBanner && (
                   <div
                     data-testid="step-tab-content-stale"
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm font-medium text-[#475569]"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-bold text-amber-950"
                   >
                     <span className="break-keep">
-                      이전 날짜 시황 초안이에요 ·{" "}
-                      {s.activeStep !== "content" ? (
-                        <button
-                          type="button"
-                          onClick={() => s.handleSelectStep("content")}
-                          className="inline-flex min-h-[44px] items-center bg-transparent border-0 p-0 text-sm font-bold text-[#1D4ED8] underline underline-offset-2 hover:text-[#1E40AF] cursor-pointer"
-                        >
-                          2단계 &lsquo;내용&rsquo;에서 최신 시황으로 바꾸기
-                        </button>
-                      ) : (
-                        <span>아래에서 최신 시황으로 새로 고칠 수 있어요.</span>
-                      )}
+                      ⚠ 이전 날짜 시황 초안이에요
                     </span>
+                    {s.activeStep !== "content" ? (
+                      <button
+                        type="button"
+                        onClick={() => s.handleSelectStep("content")}
+                        className="inline-flex min-h-[44px] items-center rounded-md bg-[#B45309] hover:bg-[#92400E] px-3 py-1.5 text-sm font-bold text-white cursor-pointer shrink-0 whitespace-nowrap"
+                      >
+                        최신 시황으로 바꾸기 →
+                      </button>
+                    ) : (
+                      <span className="text-sm font-semibold text-amber-900">
+                        아래에서 최신 시황으로 새로 고칠 수 있어요
+                      </span>
+                    )}
                   </div>
                 )}
               </>
@@ -532,6 +534,7 @@ function MagazineEditorWorkspace() {
             }}
             onNotifyEditorFocus={sync.notifyEditorFocus}
             onNextToContent={() => s.handleSelectStep("content")}
+            isStaleDraft={isContentStaleBanner}
           />
         )}
 

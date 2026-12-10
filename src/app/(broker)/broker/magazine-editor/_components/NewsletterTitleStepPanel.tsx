@@ -63,6 +63,7 @@ export interface NewsletterTitleStepPanelProps {
   onNotifyEditorFocus: (unitId: string) => void;
   onNextToContent: () => void;
   issueSerialNumber?: number;
+  isStaleDraft?: boolean;
 }
 
 export function NewsletterTitleStepPanel({
@@ -109,6 +110,7 @@ export function NewsletterTitleStepPanel({
   onNotifyEditorFocus,
   onNextToContent,
   issueSerialNumber,
+  isStaleDraft = false,
 }: NewsletterTitleStepPanelProps) {
   const serialBadge =
     typeof issueSerialNumber === "number" &&
@@ -126,33 +128,6 @@ export function NewsletterTitleStepPanel({
       aria-labelledby="newsletter-tab-title"
       className="space-y-4"
     >
-      <div onFocusCapture={() => onNotifyEditorFocus("nl-unit-ai-draft")}>
-        <MagazineQuickDraftCard
-          monthLabel={yearMonthLabel}
-          cadence={cadence}
-          regionFocus={regionFocus}
-          onChangeRegionFocus={onChangeRegionFocus}
-          toneStance={toneStance}
-          onChangeToneStance={onChangeToneStance}
-          onReclusterWithTone={onReclusterWithTone}
-          isReclustering={isAiClustering}
-          preferredRegions={preferredRegions}
-          preferredChannels={preferredChannels}
-          dealTitles={selectedDealTitles}
-          newsTitles={unitIssueTitles}
-          dealSummaries={selectedDealSummaries}
-          newsEvidence={unitIssueEvidence}
-          monthlyStatsSummary={monthlyStatsSummary}
-          currentDraft={{
-            headline,
-            summary,
-            briefingTitle,
-            briefingBody,
-          }}
-          onApplyDraft={onApplyDraft}
-        />
-      </div>
-
       <div
         onFocusCapture={(e) => {
           const target = e.target as HTMLElement | null;
@@ -206,6 +181,34 @@ export function NewsletterTitleStepPanel({
               : `주의 · 줄바꿈 (${mobileGauge.length}/28자)`}
           </span>
         </div>
+      </div>
+
+      <div onFocusCapture={() => onNotifyEditorFocus("nl-unit-ai-draft")}>
+        <MagazineQuickDraftCard
+          monthLabel={yearMonthLabel}
+          cadence={cadence}
+          regionFocus={regionFocus}
+          onChangeRegionFocus={onChangeRegionFocus}
+          toneStance={toneStance}
+          onChangeToneStance={onChangeToneStance}
+          onReclusterWithTone={onReclusterWithTone}
+          isReclustering={isAiClustering}
+          preferredRegions={preferredRegions}
+          preferredChannels={preferredChannels}
+          dealTitles={selectedDealTitles}
+          newsTitles={unitIssueTitles}
+          dealSummaries={selectedDealSummaries}
+          newsEvidence={unitIssueEvidence}
+          monthlyStatsSummary={monthlyStatsSummary}
+          isStaleDraft={isStaleDraft}
+          currentDraft={{
+            headline,
+            summary,
+            briefingTitle,
+            briefingBody,
+          }}
+          onApplyDraft={onApplyDraft}
+        />
       </div>
 
       <BrokerPreferencesSection

@@ -918,6 +918,7 @@ export function WorkspaceShell({
                   prefetch={false}
                   data-testid={`workspace-nav-${link.id}`}
                   data-active-pill={isActive ? "true" : undefined}
+                  data-pastel-pill={isActive && link.id !== "home" ? "true" : undefined}
                   aria-current={isActive ? "page" : undefined}
                   className={`relative px-2.5 sm:px-3.5 py-1.5 min-h-[44px] rounded-md text-sm sm:text-base font-semibold flex items-center gap-1 sm:gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
                     isActive

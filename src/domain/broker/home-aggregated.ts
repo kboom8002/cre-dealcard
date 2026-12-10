@@ -733,7 +733,7 @@ export async function getAggregatedBrokerHomeData(
     );
     let edQuery: any = dbClient
       .from("magazine_editions")
-      .select("id, status, headline, edition_label, updated_at, created_at");
+      .select("id, status, title, edition_label, updated_at, created_at");
     if (edQuery) {
       if (brokerKeys.length > 1 && typeof edQuery.in === "function") {
         edQuery = edQuery.in("broker_id", brokerKeys);
@@ -755,12 +755,18 @@ export async function getAggregatedBrokerHomeData(
             (a: { updated_at?: string | null; created_at?: string | null }, b: { updated_at?: string | null; created_at?: string | null }) =>
               new Date(b.updated_at || b.created_at || 0).getTime() -
               new Date(a.updated_at || a.created_at || 0).getTime(),
-          );
+          ) as Array<{
+          id?: string | null;
+          title?: string | null;
+          edition_label?: string | null;
+          updated_at?: string | null;
+          created_at?: string | null;
+        }>;
         if (draftEds[0]?.id) {
           recentDraftEdition = {
             id: String(draftEds[0].id),
             title:
-              String(draftEds[0].headline || "").trim() ||
+              String(draftEds[0].title || "").trim() ||
               String(draftEds[0].edition_label || "").trim() ||
               "작성 중인 부동산뉴스",
             updated_at: draftEds[0].updated_at ?? null,
@@ -792,7 +798,7 @@ export async function getAggregatedBrokerHomeData(
         title: d.name || d.address || d.area_signal || "작업 중인 딜카드",
         updated_at: d.updated_at,
         created_at: d.created_at,
-        href: `/broker/w/dealcards?buildingId=${encodeURIComponent(d.id)}`,
+        href: `/broker/w/dealcards?buildingId=${encodeURIComponent(d.id)}&tab=editor`,
         isDraft: true,
       });
     }
@@ -804,7 +810,7 @@ export async function getAggregatedBrokerHomeData(
         title: imRow.name || imRow.address || imRow.area_signal || "작업 중인 제안서(IM)",
         updated_at: imRow.updated_at,
         created_at: imRow.created_at,
-        href: `/broker/w/im?buildingId=${encodeURIComponent(imRow.id)}`,
+        href: `/broker/w/im?buildingId=${encodeURIComponent(imRow.id)}&tab=editor`,
         isDraft: true,
       });
     }

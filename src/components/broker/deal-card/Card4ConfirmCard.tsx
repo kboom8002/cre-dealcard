@@ -1428,7 +1428,7 @@ export function Card4ConfirmCard({
                 ? `빠른 장점 추가 · 장점 ${focusedPointIdx + 1}`
                 : emptySlotIdx >= 0
                   ? `빠른 장점 추가 · 빈 칸(장점 ${emptySlotIdx + 1})에 입력`
-                  : `추천 문구로 바꾸기 · 누르면 장점 ${fallbackSlotIdx + 1}이 바뀝니다 (실행 취소 가능)`;
+                  : `추천 문구로 바꾸기 · 누르면 장점 ${fallbackSlotIdx + 1}이 바뀌어요 (되돌리기 가능)`;
             const chipPrefix = isReplacingFilled ? '↻' : '+';
             return (
               <>

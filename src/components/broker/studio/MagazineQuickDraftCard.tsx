@@ -70,6 +70,7 @@ export interface MagazineQuickDraftCardProps {
   dealSummaries?: string[];
   newsEvidence?: string[];
   monthlyStatsSummary?: string;
+  isStaleDraft?: boolean;
   currentDraft: MagazineDraftSnapshot;
   onApplyDraft: (next: MagazineDraftSnapshot) => void;
 }
@@ -90,6 +91,7 @@ export function MagazineQuickDraftCard({
   dealSummaries = [],
   newsEvidence = [],
   monthlyStatsSummary,
+  isStaleDraft = false,
   currentDraft,
   onApplyDraft,
 }: MagazineQuickDraftCardProps) {
@@ -234,7 +236,11 @@ export function MagazineQuickDraftCard({
           onClick={handleAiDraft}
           disabled={loading}
           aria-busy={loading}
-          className="w-full sm:w-auto inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] px-4 py-2 text-sm font-bold text-white disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap transition-colors"
+          className={`w-full sm:w-auto inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md px-4 py-2 text-sm font-bold disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap transition-colors ${
+            isStaleDraft
+              ? "border border-[#CBD5E1] bg-white hover:bg-slate-50 text-[#1E293B]"
+              : "bg-[#1E293B] hover:bg-[#1D1D1F] text-white"
+          }`}
         >
           {loading ? (
             <>
@@ -260,7 +266,7 @@ export function MagazineQuickDraftCard({
             className="min-h-[44px] inline-flex items-center gap-1.5 rounded-md border border-transparent bg-transparent hover:bg-slate-100 px-2 py-1 text-sm font-semibold text-[#64748B] transition cursor-pointer whitespace-nowrap"
           >
             <span>
-              세부 옵션 (지역·말투)
+              지역·말투 바꾸기
               {effectiveRegion.trim() ? ` · ${effectiveRegion.trim()}` : ""}
             </span>
             <span aria-hidden="true">{isToneOpen ? "▴" : "▾"}</span>

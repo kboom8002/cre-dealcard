@@ -176,14 +176,18 @@ export function DealCardListColumn({
       .map((s) => (s || "").trim())
       .filter(Boolean)
       .join(" · ");
+    const normMeta = (s: string) => s.replace(/\s*·\s*/g, " ").replace(/\s+/g, " ").trim();
+    const normRegionUse = normMeta(regionUseSub);
+    const normRowTitle = normMeta(rowTitle);
+    const showDistinctRowTitle = hasDistinctHeadline;
     const showRegionUseSub =
       Boolean(regionUseSub) &&
-      !displaySimpleTitle.includes(regionUseSub) &&
-      (!hasDistinctHeadline || !rowTitle.includes(regionUseSub));
+      !normMeta(displaySimpleTitle).includes(normRegionUse) &&
+      (!showDistinctRowTitle || !normRowTitle.includes(normRegionUse));
     const displaySimpleMeta = [
       isSample ? "[체험 예시]" : null,
       showRegionUseSub ? regionUseSub : null,
-      hasDistinctHeadline ? rowTitle : null,
+      showDistinctRowTitle ? rowTitle : null,
     ]
       .filter(Boolean)
       .join(" · ") || undefined;

@@ -103,7 +103,7 @@ export function NewsletterPreviewCard({
     ? dotDate
       ? isPublishedPreview
         ? `${yearMonthLabel.trim()} · ${dotDate} 발행`
-        : `${yearMonthLabel.trim()} · ${draftKoreanDate} 발행 예정`
+        : `${yearMonthLabel.trim()} · ${draftKoreanDate} 발행 예정 · 아직 안 보냄`
       : isPublishedPreview
         ? yearMonthLabel.trim()
         : `${yearMonthLabel.trim()} · 작성 중`

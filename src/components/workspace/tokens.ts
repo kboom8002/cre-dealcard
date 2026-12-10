@@ -142,7 +142,7 @@ export const WORKBENCH_V4 = {
   choiceIdle:
     "border border-[#CBD5E1] bg-white text-[#334155] hover:border-[#94A3B8] hover:bg-slate-50 rounded-md",
   choiceActive:
-    "border-2 border-[#1D4ED8] bg-blue-50/75 text-[#0F172A] ring-1 ring-[#1D4ED8]/20 rounded-md",
+    "border-2 border-[#1D4ED8] bg-white text-[#0F172A] ring-2 ring-[#1D4ED8]/20 rounded-md",
   badgeNeutral:
     "inline-flex items-center rounded border border-[#CBD5E1] bg-slate-100 px-2 py-0.5 text-sm font-semibold text-[#334155]",
   badgeReady:

@@ -3253,7 +3253,7 @@ function DealCardsWorkspaceInner() {
         data-testid="dealcard-presend-blind-reassurance"
         className="text-center text-sm font-semibold text-[#515154]"
       >
-        🔒 메모 속 번지·임차인 상호는 고객에게 안 보여요 · 제목·장점도 보내기 전 자동 점검해요
+        🔒 메모 속 번지·소유주 연락처·임차인 상호는 고객에게 안 보여요 · 제목·장점도 보내기 전 자동 점검해요
       </p>
       <button
         type="button"

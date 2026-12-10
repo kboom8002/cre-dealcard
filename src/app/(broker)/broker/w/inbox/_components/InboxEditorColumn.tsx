@@ -528,6 +528,12 @@ export function InboxEditorColumn({
                       거절
                     </button>
                   </div>
+                  <p
+                    data-testid="inbox-pending-reject-reassurance"
+                    className="text-sm font-medium text-[#64748B] break-keep"
+                  >
+                    거절해도 고객에게 자동 알림이 가지 않으며, 나중에 다시 승인할 수 있어요.
+                  </p>
                 </div>
                 );
               })() : activeThread.status === "revoked" ? (

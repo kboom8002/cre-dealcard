@@ -354,6 +354,40 @@ export function ImPreviewPane({
               </div>
             </PreviewEditableUnit>
 
+            {previewLifecycle === "published_clean" && handoffBuildingId && (
+              <div
+                data-testid="im-cross-door-handoff"
+                className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-0.5 rounded-xl border border-[#CBD5E1] bg-white px-3 py-0.5 text-sm shadow-2xs"
+              >
+                <span className="font-semibold text-[#475569] whitespace-nowrap">
+                  함께 보기:
+                </span>
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+                  <Link
+                    href={`/broker/w/dealcards?buildingId=${encodeURIComponent(handoffBuildingId)}`}
+                    data-testid="im-handoff-dealcard-link"
+                    className="inline-flex min-h-[44px] items-center font-bold text-[#1D4ED8] hover:underline whitespace-nowrap"
+                  >
+                    딜카드 편집 ›
+                  </Link>
+                  <Link
+                    href={`/broker/w/newsletter?addDealId=${encodeURIComponent(handoffBuildingId)}`}
+                    data-testid="im-handoff-newsletter-link"
+                    className="inline-flex min-h-[44px] items-center font-bold text-[#1D4ED8] hover:underline whitespace-nowrap"
+                  >
+                    부동산뉴스 첨부 ›
+                  </Link>
+                  <Link
+                    href={`/broker/w/inbox?buildingId=${encodeURIComponent(handoffBuildingId)}`}
+                    data-testid="im-handoff-inbox-link"
+                    className="inline-flex min-h-[44px] items-center font-bold text-[#1D4ED8] hover:underline whitespace-nowrap"
+                  >
+                    문의 고객 ›
+                  </Link>
+                </div>
+              </div>
+            )}
+
             {/* Section: Investment Highlights (Body 01) */}
             <PreviewEditableUnit
               testId="im-mobile-section-02"
@@ -816,6 +850,39 @@ export function ImPreviewPane({
         </div>
       ) : (
         <div className="space-y-2.5" data-testid="im-pptx-deck-preview">
+          {previewLifecycle === "published_clean" && handoffBuildingId && (
+            <div
+              data-testid="im-cross-door-handoff"
+              className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-0.5 rounded-xl border border-[#CBD5E1] bg-white px-3 py-0.5 text-sm shadow-2xs"
+            >
+              <span className="font-semibold text-[#475569] whitespace-nowrap">
+                함께 보기:
+              </span>
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+                <Link
+                  href={`/broker/w/dealcards?buildingId=${encodeURIComponent(handoffBuildingId)}`}
+                  data-testid="im-handoff-dealcard-link"
+                  className="inline-flex min-h-[44px] items-center font-bold text-[#1D4ED8] hover:underline whitespace-nowrap"
+                >
+                  딜카드 편집 ›
+                </Link>
+                <Link
+                  href={`/broker/w/newsletter?addDealId=${encodeURIComponent(handoffBuildingId)}`}
+                  data-testid="im-handoff-newsletter-link"
+                  className="inline-flex min-h-[44px] items-center font-bold text-[#1D4ED8] hover:underline whitespace-nowrap"
+                >
+                  부동산뉴스 첨부 ›
+                </Link>
+                <Link
+                  href={`/broker/w/inbox?buildingId=${encodeURIComponent(handoffBuildingId)}`}
+                  data-testid="im-handoff-inbox-link"
+                  className="inline-flex min-h-[44px] items-center font-bold text-[#1D4ED8] hover:underline whitespace-nowrap"
+                >
+                  문의 고객 ›
+                </Link>
+              </div>
+            </div>
+          )}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
             <button
               type="button"
@@ -851,39 +918,6 @@ export function ImPreviewPane({
             ).map((slide) => (
               <React.Fragment key={slide.id || slide.no}>{renderSlideCard(slide)}</React.Fragment>
             ))}
-          </div>
-        </div>
-      )}
-      {previewLifecycle === "published_clean" && handoffBuildingId && (
-        <div
-          data-testid="im-cross-door-handoff"
-          className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 rounded-lg border border-slate-200 bg-white/95 px-2.5 py-0 text-sm"
-        >
-          <span className="font-semibold text-[#475569] whitespace-nowrap">
-            함께 보기:
-          </span>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
-            <Link
-              href={`/broker/w/dealcards?buildingId=${encodeURIComponent(handoffBuildingId)}`}
-              data-testid="im-handoff-dealcard-link"
-              className="inline-flex min-h-[44px] items-center font-bold text-[#1D4ED8] hover:underline whitespace-nowrap"
-            >
-              딜카드 편집 ›
-            </Link>
-            <Link
-              href={`/broker/w/newsletter?addDealId=${encodeURIComponent(handoffBuildingId)}`}
-              data-testid="im-handoff-newsletter-link"
-              className="inline-flex min-h-[44px] items-center font-bold text-[#1D4ED8] hover:underline whitespace-nowrap"
-            >
-              부동산뉴스 첨부 ›
-            </Link>
-            <Link
-              href={`/broker/w/inbox?buildingId=${encodeURIComponent(handoffBuildingId)}`}
-              data-testid="im-handoff-inbox-link"
-              className="inline-flex min-h-[44px] items-center font-bold text-[#1D4ED8] hover:underline whitespace-nowrap"
-            >
-              문의 고객 ›
-            </Link>
           </div>
         </div>
       )}
