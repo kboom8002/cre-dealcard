@@ -251,6 +251,7 @@ function MagazineEditorWorkspace() {
   const listSlot = (
     <EditionListSidebar
       editions={s.editions}
+      isLoadingEditions={!s.isWorkspaceHydrated}
       editionId={s.editionId}
       cadence={s.cadence}
       yearMonthLabel={s.autoMeta.yearMonthLabel}
@@ -736,34 +737,38 @@ function MagazineEditorWorkspace() {
     </div>
   );
 
+  const showHeaderDraftSaveBtn = s.isPublished || s.saveState !== "saved";
+
   const editorHeaderActions = (
     <div className="flex flex-wrap items-center gap-1.5">
-      <button
-        type="button"
-        data-testid="newsletter-draft-save-btn"
-        disabled={s.saveState === "saving"}
-        onClick={() => void dispatch.handleDraftSaveClick()}
-        className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-bold transition disabled:opacity-60 cursor-pointer whitespace-nowrap ${
-          s.isPublished && previewLifecycle === "published_dirty"
-            ? "border-amber-400 bg-amber-50 text-amber-950 hover:bg-amber-100"
-            : s.saveState === "saved"
-              ? "border-emerald-300 bg-emerald-50 text-[#047857] hover:bg-emerald-100"
-              : "border-[#CBD5E1] bg-white text-[#1D1D1F] hover:bg-[#F8FAFC]"
-        }`}
-      >
-        <Save className="h-4 w-4 shrink-0" aria-hidden="true" />
-        <span>
-          {s.saveState === "saving"
-            ? "저장 중…"
-            : s.isPublished
-              ? previewLifecycle === "published_dirty"
-                ? "발행본에 수정 반영"
-                : "저장됨 ✓"
+      {showHeaderDraftSaveBtn && (
+        <button
+          type="button"
+          data-testid="newsletter-draft-save-btn"
+          disabled={s.saveState === "saving"}
+          onClick={() => void dispatch.handleDraftSaveClick()}
+          className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-bold transition disabled:opacity-60 cursor-pointer whitespace-nowrap ${
+            s.isPublished && previewLifecycle === "published_dirty"
+              ? "border-amber-400 bg-amber-50 text-amber-950 hover:bg-amber-100"
               : s.saveState === "saved"
-                ? "저장됨 ✓"
-                : "지금 저장"}
-        </span>
-      </button>
+                ? "border-emerald-300 bg-emerald-50 text-[#047857] hover:bg-emerald-100"
+                : "border-[#CBD5E1] bg-white text-[#1D1D1F] hover:bg-[#F8FAFC]"
+          }`}
+        >
+          <Save className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>
+            {s.saveState === "saving"
+              ? "저장 중…"
+              : s.isPublished
+                ? previewLifecycle === "published_dirty"
+                  ? "발행본에 수정 반영"
+                  : "저장됨 ✓"
+                : s.saveState === "saved"
+                  ? "저장됨 ✓"
+                  : "지금 저장"}
+          </span>
+        </button>
+      )}
       {selectedSavedEdition && (
         <>
           <EditorHeaderActionButton

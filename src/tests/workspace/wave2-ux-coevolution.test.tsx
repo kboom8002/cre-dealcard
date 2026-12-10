@@ -149,7 +149,7 @@ describe("Phase 2 Wave 2 UI/UX Co-Evolution Regressions", () => {
     expect(toggleBtn?.getAttribute("aria-expanded")).toBe("true");
   });
 
-  it("prioritizes pending, contactable, and 2+ view hot leads in Inbox registered filter while separating 1-view cold anonymous logs", () => {
+  it("enforces strict disjoint Inbox partition between registered/pending clients and anonymous logs", () => {
     const base: Omit<InboxThreadItem, "id" | "clientName" | "clientPhone" | "status" | "openCount"> = {
       clientGrade: "일반",
       buildingTitle: "서교동 빌딩",
@@ -180,6 +180,14 @@ describe("Phase 2 Wave 2 UI/UX Co-Evolution Regressions", () => {
       openCount: 3,
       dwellSeconds: 90,
     };
+    const pendingAnon: InboxThreadItem = {
+      ...base,
+      id: "gate_1",
+      clientName: "익명 열람객",
+      clientPhone: "",
+      status: "pending_gate",
+      openCount: 1,
+    };
     const contactable: InboxThreadItem = {
       ...base,
       id: "cli_1",
@@ -191,7 +199,11 @@ describe("Phase 2 Wave 2 UI/UX Co-Evolution Regressions", () => {
 
     expect(matchesInboxThreadFilter(coldAnon, "registered", "")).toBe(false);
     expect(matchesInboxThreadFilter(coldAnon, "anonymous", "")).toBe(true);
-    expect(matchesInboxThreadFilter(hotAnon, "registered", "")).toBe(true);
+    expect(matchesInboxThreadFilter(hotAnon, "registered", "")).toBe(false);
+    expect(matchesInboxThreadFilter(hotAnon, "anonymous", "")).toBe(true);
+    expect(matchesInboxThreadFilter(pendingAnon, "registered", "")).toBe(true);
+    expect(matchesInboxThreadFilter(pendingAnon, "anonymous", "")).toBe(false);
     expect(matchesInboxThreadFilter(contactable, "registered", "")).toBe(true);
+    expect(matchesInboxThreadFilter(contactable, "anonymous", "")).toBe(false);
   });
 });

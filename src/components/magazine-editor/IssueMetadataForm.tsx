@@ -408,7 +408,7 @@ export function IssueMetadataForm({
                 onChange={(e) => onChangeShowMarketTempBadge?.(e.target.checked)}
                 className="h-4 w-4 rounded border-[#94A3B8] accent-[#1D4ED8]"
               />
-              <span>표지에 시장 분위기 배지 표시</span>
+              <span>표지에 &apos;요즘 시장 분위기&apos; 한 줄 넣기</span>
             </label>
             <div className={isMoodOpen ? "pt-1" : "hidden"}>
               <div

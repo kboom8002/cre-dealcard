@@ -2198,6 +2198,7 @@ export function useNewsletterStudioDraftState() {
     setStatusBanner,
     pendingDeleteEdition,
     setPendingDeleteEdition,
+    isWorkspaceHydrated,
     isManualSyncing,
     savingLockRef,
     scopeUidRef,

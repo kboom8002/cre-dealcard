@@ -11,7 +11,7 @@ import React, { act } from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { createRoot, type Root } from "react-dom/client";
 import ImWorkspacePage from "@/app/(broker)/broker/w/im/page";
-import { formatListDate } from "@/lib/workspace/list-date";
+import { formatHumanListTime, formatListDate } from "@/lib/workspace/list-date";
 import { LIST_VIEW_STORAGE_KEY } from "@/components/workspace/list/useListViewMode";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -135,7 +135,7 @@ describe("IM workspace left list — 간단히 / 자세히", () => {
     expect(rowA?.textContent).toContain("마포구 서교동 꼬마빌딩");
     expect(rowA?.textContent).toContain("작성 중");
     expect(rowB?.textContent).toContain("발행됨");
-    expect(q('[data-testid="im-item-im-c-date"]')?.textContent).toBe(formatListDate(OLD_DATE));
+    expect(q('[data-testid="im-item-im-c-date"]')?.textContent).toBe(formatHumanListTime(OLD_DATE));
     expect(rowC?.textContent).not.toContain("서울특별시");
 
     expect(container.querySelector('[data-testid="im-duplicate-im-a"]')).not.toBeNull();

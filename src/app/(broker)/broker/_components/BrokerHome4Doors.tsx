@@ -156,15 +156,15 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
   const resumeCtaLabel = resumeItem
     ? resumeItem.href.includes("/broker/w/im")
       ? isPublishedResume
-        ? "발행한 제안서 고치기"
+        ? "공개한 제안서 이어서 고치기"
         : "제안서(IM) 이어서 쓰기"
       : resumeItem.href.includes("/broker/w/dealcards")
         ? isPublishedResume
-          ? "보낸 딜카드 고치기"
+          ? "보낸 딜카드 이어서 고치기"
           : "딜카드 이어서 쓰기"
         : resumeItem.href.includes("/broker/w/newsletter")
           ? isPublishedResume
-            ? "발행한 뉴스 보기"
+            ? "공개한 뉴스 보기"
             : "부동산뉴스 이어서 쓰기"
           : "이어서 쓰기"
     : "이어서 쓰기";
@@ -199,7 +199,7 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
           <Link
             href={needsStatutorySetup ? "/broker/profile?focus=statutory" : "/broker/profile"}
             data-testid="home-profile-settings-btn"
-            className="inline-flex justify-center items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 min-h-[44px] sm:min-h-[48px] rounded-xl ios-glass-pill bg-white/88 hover:bg-white border border-slate-900/[0.09] text-[#1D1D1F] font-semibold text-sm sm:text-base shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_2px_8px_rgba(15,23,42,0.05)] transition-all active:scale-[0.98] whitespace-nowrap text-center"
+            className="inline-flex justify-center items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 min-h-[44px] sm:min-h-[48px] rounded-xl ios-glass-pill bg-white hover:bg-[#F8FAFC] border border-slate-900/[0.09] text-[#1D1D1F] font-semibold text-sm sm:text-base shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_2px_8px_rgba(15,23,42,0.05)] transition-all active:scale-[0.98] whitespace-nowrap text-center"
           >
             <UserCog className="w-4 h-4 text-[#007AFF] shrink-0" aria-hidden="true" />
             <span>
@@ -233,7 +233,7 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-bold px-2.5 py-0.5 bg-[#007AFF]/10 text-[#0055D4] border border-[#007AFF]/22 rounded-full">
-                        이어서 하기
+                        {isPublishedResume ? "최근 공개본" : "이어서 하기"}
                       </span>
                       <span className="text-sm text-[#515154] font-medium">
                         {resumeItem.timeAgo}
@@ -260,13 +260,13 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
             <Link
               href="/broker/w/inbox?filter=todo"
               data-testid="home-pending-requests-banner"
-              className="flex min-h-[44px] items-center justify-between gap-2 rounded-2xl border border-amber-300 bg-amber-50/95 hover:bg-amber-100/90 px-4 py-2.5 text-sm sm:text-base font-bold text-amber-950 transition-colors shadow-2xs"
+              className="flex min-h-[44px] items-center justify-between gap-2 rounded-2xl border border-amber-300 bg-amber-50 hover:bg-amber-100 px-4 py-2.5 text-sm sm:text-base font-bold text-amber-950 transition-colors shadow-2xs"
             >
               <span className="truncate">
-                🔔 {doors.inbox.badge.label} 대기 중
+                🔔 상세자료 요청 {doors.inbox.badge.count}건이 내 승인을 기다려요
               </span>
               <span className="shrink-0 font-extrabold text-[#B45309]">
-                바로 확인하기 ›
+                확인하기 ›
               </span>
             </Link>
           )}
@@ -328,15 +328,17 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
               <Link
                 href={door.config.badge.href}
                 data-testid={door.badgeTestId}
-                className={`pointer-events-auto relative z-20 inline-flex items-center gap-1 px-3 py-1.5 min-h-[44px] rounded-full border text-sm transition-all backdrop-blur-md ${
-                  door.config.id === "inbox"
+                className={`pointer-events-auto relative z-20 inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[44px] rounded-full border text-sm transition-colors ${
+                  door.config.id === "inbox" && !showPendingRequestsBanner
                     ? `font-semibold ${door.badgeClass}`
-                    : "font-medium bg-slate-50/90 text-[#475569] border-slate-200/90 hover:bg-white"
+                    : "font-medium bg-transparent border-transparent text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A]"
                 }`}
                 title={`${door.config.title} 목록 바로가기`}
               >
                 <span>{door.config.badge.label}</span>
-                <span className="text-sm opacity-70">›</span>
+                {door.config.id === "inbox" && !showPendingRequestsBanner ? (
+                  <span className="text-sm opacity-70">›</span>
+                ) : null}
               </Link>
             </div>
 

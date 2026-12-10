@@ -116,7 +116,7 @@ export function InboxDispatchTimeline({
             data-testid="save-call-note-btn"
             disabled={Boolean(busyAction)}
             onClick={onSaveCallNote}
-            className="inline-flex min-h-[48px] shrink-0 items-center justify-center rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] px-4 py-2 text-sm font-bold text-white disabled:opacity-50 cursor-pointer whitespace-nowrap"
+            className="inline-flex min-h-[48px] shrink-0 items-center justify-center rounded-md border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] px-4 py-2 text-sm font-bold text-[#0F172A] shadow-2xs disabled:opacity-50 cursor-pointer whitespace-nowrap"
           >
             메모 저장
           </button>

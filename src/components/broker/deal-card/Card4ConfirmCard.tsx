@@ -229,6 +229,7 @@ export function Card4ConfirmCard({
   const [focusedPointIdx, setFocusedPointIdx] = useState<0 | 1 | 2 | null>(null);
   const [privateAddressInput, setPrivateAddressInput] = useState('');
   const [showAddressInputManual, setShowAddressInputManual] = useState(false);
+  const [showAllStrengthTags, setShowAllStrengthTags] = useState(false);
   const [publicSourceBadges, setPublicSourceBadges] = useState<string[]>([]);
 
   const isMountedRef = useRef(true);
@@ -337,14 +338,20 @@ export function Card4ConfirmCard({
     () => getFieldStrengthTagsForPosture(currentPosture, memoText),
     [currentPosture, memoText],
   );
+  const orderedStrengthTags = useMemo(() => {
+    const priorityIds = new Set(['loc_park', 'loc_corner']);
+    const priority = availableStrengthTags.filter((t) => priorityIds.has(t.id));
+    const rest = availableStrengthTags.filter((t) => !priorityIds.has(t.id));
+    return [...priority, ...rest];
+  }, [availableStrengthTags]);
+  const visibleStrengthTags = showAllStrengthTags
+    ? orderedStrengthTags
+    : orderedStrengthTags.slice(0, 4);
 
   const handleApplyStrengthTag = (tagLabel: string) => {
     const trimmed = repairDealCardLine(tagLabel);
     if (!trimmed) return;
-    const prevSnapshot: Card4Data = {
-      ...card4,
-      points: [...card4.points] as [string, string, string],
-    };
+    const prevPoints: [string, string, string] = [...card4.points];
     let targetIdx: 0 | 1 | 2;
     if (focusedPointIdx !== null) {
       targetIdx = focusedPointIdx;
@@ -356,6 +363,7 @@ export function Card4ConfirmCard({
         targetIdx = lastFocusedPointIdxRef.current ?? 2;
       }
     }
+    const hadExistingValue = Boolean((card4.points[targetIdx] ?? '').trim());
     if ((card4.points[targetIdx] ?? '').trim() === trimmed) return;
     const nextPoints: [string, string, string] = [...card4.points];
     nextPoints[targetIdx] = trimmed;
@@ -369,8 +377,14 @@ export function Card4ConfirmCard({
       provenance: { points: provenanceList },
     });
     showUndoToast({
-      message: `장점 ${targetIdx + 1}에 '${trimmed}'를 넣었어요`,
-      undoAction: () => onChange(prevSnapshot),
+      message: hadExistingValue
+        ? `장점 ${targetIdx + 1} 문구를 바꿨어요`
+        : `장점 ${targetIdx + 1}에 '${trimmed}'를 넣었어요`,
+      undoAction: () =>
+        onChangeRef.current({
+          ...card4Ref.current,
+          points: prevPoints,
+        }),
     });
   };
 
@@ -1000,7 +1014,7 @@ export function Card4ConfirmCard({
                   data-testid="card4-area-empty-hint"
                   className="text-sm font-semibold text-[#92400E] break-keep"
                 >
-                  ⚠ 면적이 비어 있으면 고객 카드에 &apos;—&apos;로 표시됩니다 (예: 약 200평대)
+                  ⚠ 면적이 비어 있어 고객 카드에 &apos;—&apos;로 나갑니다 (예: 약 200평대)
                 </p>
               )}
             </div>
@@ -1175,13 +1189,10 @@ export function Card4ConfirmCard({
             data-testid="dealcard-address-enrich-bar"
             className="rounded-lg border border-sky-200 bg-sky-50/70 p-3 space-y-2"
           >
-            <div className="flex flex-wrap items-center justify-between gap-1.5">
+            <div className="space-y-0.5">
               <p className="text-sm font-bold text-[#0F172A] break-keep">
-                메모 내용이 짧아 지번이나 도로명을 알려주시면 대장·토지·역세권 장점을 자동으로 뽑아드려요
+                알려주신 지번은 고객 카드에 절대 안 나가요 · 건축물대장 같은 공공자료로 장점만 찾아요
               </p>
-              <span className="text-sm font-bold text-[#0369A1] bg-white px-2 py-0.5 rounded border border-sky-200">
-                고객 카드 절대 비노출
-              </span>
             </div>
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
               <input
@@ -1206,7 +1217,7 @@ export function Card4ConfirmCard({
                 busyLabel="공공데이터 조회 중…"
                 onClick={() => void handleAiRecluster(privateAddressInput)}
               >
-                공공데이터로 장점 도출
+                공공자료로 장점 찾기
               </GenerativeActionButton>
             </div>
           </div>
@@ -1408,43 +1419,63 @@ export function Card4ConfirmCard({
           {(() => {
             const emptySlotIdx = card4.points.findIndex((p) => !p || !p.trim());
             const fallbackSlotIdx = lastFocusedPointIdxRef.current ?? 2;
+            const isReplacingFilled =
+              focusedPointIdx !== null
+                ? Boolean((card4.points[focusedPointIdx] ?? '').trim())
+                : emptySlotIdx < 0;
             const captionText =
               focusedPointIdx !== null
                 ? `빠른 장점 추가 · 장점 ${focusedPointIdx + 1}`
                 : emptySlotIdx >= 0
                   ? `빠른 장점 추가 · 빈 칸(장점 ${emptySlotIdx + 1})에 입력`
-                  : `빠른 장점 추가 · 장점 ${fallbackSlotIdx + 1} 교체`;
+                  : `추천 문구로 바꾸기 · 누르면 장점 ${fallbackSlotIdx + 1}이 바뀝니다 (실행 취소 가능)`;
+            const chipPrefix = isReplacingFilled ? '↻' : '+';
             return (
-              <p
-                data-testid="dealcard-strength-tag-caption"
-                className="text-sm font-bold text-[#334155]"
-              >
-                {captionText}
-              </p>
+              <>
+                <p
+                  data-testid="dealcard-strength-tag-caption"
+                  className="text-sm font-bold text-[#334155]"
+                >
+                  {captionText}
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {visibleStrengthTags.map((tag) => {
+                    const alreadyAdded = card4.points.some((p) => p.trim() === tag.label);
+                    return (
+                      <button
+                        key={tag.id}
+                        type="button"
+                        data-testid={`dealcard-strength-chip-${tag.id}`}
+                        aria-pressed={alreadyAdded}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => handleApplyStrengthTag(tag.label)}
+                        className={`min-h-[44px] px-3 py-1.5 rounded-md border text-sm font-bold transition cursor-pointer ${
+                          alreadyAdded
+                            ? 'border-[#1E293B] bg-[#1E293B] text-white'
+                            : 'border-[#CBD5E1] bg-white text-[#1D1D1F] hover:bg-[#F1F5F9]'
+                        }`}
+                      >
+                        {chipPrefix} {tag.label}
+                      </button>
+                    );
+                  })}
+                  {orderedStrengthTags.length > 4 && (
+                    <button
+                      type="button"
+                      data-testid="dealcard-strength-tags-more-btn"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => setShowAllStrengthTags((prev) => !prev)}
+                      className="min-h-[44px] px-3 py-1.5 rounded-md border border-[#CBD5E1] bg-slate-50 text-[#334155] hover:bg-slate-100 text-sm font-semibold transition cursor-pointer"
+                    >
+                      {showAllStrengthTags
+                        ? '추천 문구 접기 ▴'
+                        : `추천 문구 ${orderedStrengthTags.length - 4}개 더 보기 ▾`}
+                    </button>
+                  )}
+                </div>
+              </>
             );
           })()}
-          <div className="flex flex-wrap gap-1.5">
-            {availableStrengthTags.map((tag) => {
-              const alreadyAdded = card4.points.some((p) => p.trim() === tag.label);
-              return (
-                <button
-                  key={tag.id}
-                  type="button"
-                  data-testid={`dealcard-strength-chip-${tag.id}`}
-                  aria-pressed={alreadyAdded}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => handleApplyStrengthTag(tag.label)}
-                  className={`min-h-[44px] px-3 py-1.5 rounded-md border text-sm font-bold transition cursor-pointer ${
-                    alreadyAdded
-                      ? 'border-[#1E293B] bg-[#1E293B] text-white'
-                      : 'border-[#CBD5E1] bg-white text-[#1D1D1F] hover:bg-[#F1F5F9]'
-                  }`}
-                >
-                  + {tag.label}
-                </button>
-              );
-            })}
-          </div>
         </FieldGroupWell>
 
         {onOpenPreSend && (

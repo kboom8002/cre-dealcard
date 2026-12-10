@@ -57,6 +57,7 @@ export interface EditionListSidebarProps {
   onStartNewThisMonth: () => void;
   onChangeCadence: (next: NewsletterCadence) => void;
   onSelectExistingEdition: (ed: SavedEditionSummary) => void;
+  isLoadingEditions?: boolean;
   onDuplicateEdition: (
     ed: SavedEditionSummary,
     e: React.MouseEvent<HTMLButtonElement>,
@@ -71,6 +72,7 @@ export function EditionListSidebar({
   editions,
   editionId,
   cadence,
+  isLoadingEditions = false,
   yearMonthLabel,
   editionCadenceFilter,
   onChangeEditionCadenceFilter,
@@ -152,9 +154,11 @@ export function EditionListSidebar({
   const editionEmptyState =
     visibleEditions.length === 0 ? (
       <p className="text-sm font-medium text-slate-600 py-2 px-1">
-        {editions.length === 0
-          ? `아직 발행한 이전 호가 없습니다. ${cadenceMeta.periodWord} 첫 ${cadenceMeta.label} 부동산뉴스를 시작해 보세요.`
-          : "검색 조건에 맞는 부동산뉴스가 없습니다."}
+        {isLoadingEditions && editions.length === 0
+          ? "이전 부동산뉴스를 불러오는 중입니다…"
+          : editions.length === 0
+            ? `아직 발행한 이전 호가 없습니다. ${cadenceMeta.periodWord} 첫 ${cadenceMeta.label} 부동산뉴스를 시작해 보세요.`
+            : "검색 조건에 맞는 부동산뉴스가 없습니다."}
       </p>
     ) : null;
 
@@ -220,11 +224,7 @@ export function EditionListSidebar({
               type="button"
               data-testid="new-newsletter-btn"
               onClick={onStartNewThisMonth}
-              className={`w-full min-h-[48px] rounded-md px-4 py-2.5 text-base font-bold transition-colors flex items-center justify-center gap-2 cursor-pointer ${
-                editionId !== null
-                  ? "border border-[#CBD5E1] bg-white text-[#0F172A] hover:bg-slate-50 shadow-2xs"
-                  : "bg-[#1E293B] text-white hover:bg-[#1D1D1F] shadow-2xs"
-              }`}
+              className="w-full min-h-[48px] rounded-md border border-[#CBD5E1] bg-white text-[#0F172A] hover:bg-slate-50 shadow-2xs px-4 py-2.5 text-base font-bold transition-colors flex items-center justify-center gap-2 cursor-pointer"
             >
               <FilePlus2 className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{cadenceMeta.newButtonLabel}</span>

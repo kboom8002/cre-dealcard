@@ -334,10 +334,11 @@ async function probeWorkspaceViewport(
 
     let col3PreviewTopYPx = null;
     if (vpW >= 1280) {
-      const previewCand = document.querySelector(
-        '[data-testid*="preview"], aside:last-of-type, [aria-label*="미리보기"]'
-      );
-      if (previewCand && isVis(previewCand)) {
+      const previewCands = Array.from(document.querySelectorAll(
+        '[data-testid="workspace-col-preview"], [data-testid$="-preview-slot"], aside:last-of-type'
+      ));
+      const previewCand = previewCands.find((el) => isVis(el));
+      if (previewCand) {
         col3PreviewTopYPx = Math.max(0, Math.round(previewCand.getBoundingClientRect().top));
       }
     }
@@ -539,12 +540,12 @@ async function main(): Promise<void> {
 
         // 1) Desktop 1440x900 capture + R1 probe
         await desktopPage.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 45_000 });
-        await desktopPage.waitForLoadState('networkidle', { timeout: 3_500 }).catch(() => {});
+        await desktopPage.waitForLoadState('networkidle', { timeout: 6_000 }).catch(() => {});
         await desktopPage
           .waitForFunction(
-            `!document.body.innerText.includes('작업 공간 로딩 중') && !document.body.innerText.includes('편집실을 불러오는 중')`,
+            `!document.body.innerText.includes('작업 공간 로딩 중') && !document.body.innerText.includes('편집실을 불러오는 중') && !document.body.innerText.includes('이전 부동산뉴스를 불러오는 중')`,
             undefined,
-            { timeout: 6_000 },
+            { timeout: 8_000 },
           )
           .catch(() => {});
         await desktopPage.waitForTimeout(550);
@@ -560,12 +561,12 @@ async function main(): Promise<void> {
 
         // 2) Mobile 390x844 capture + R1 probe
         await mobilePage.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 45_000 });
-        await mobilePage.waitForLoadState('networkidle', { timeout: 3_500 }).catch(() => {});
+        await mobilePage.waitForLoadState('networkidle', { timeout: 6_000 }).catch(() => {});
         await mobilePage
           .waitForFunction(
-            `!document.body.innerText.includes('작업 공간 로딩 중') && !document.body.innerText.includes('편집실을 불러오는 중')`,
+            `!document.body.innerText.includes('작업 공간 로딩 중') && !document.body.innerText.includes('편집실을 불러오는 중') && !document.body.innerText.includes('이전 부동산뉴스를 불러오는 중')`,
             undefined,
-            { timeout: 6_000 },
+            { timeout: 8_000 },
           )
           .catch(() => {});
         await mobilePage.waitForTimeout(550);

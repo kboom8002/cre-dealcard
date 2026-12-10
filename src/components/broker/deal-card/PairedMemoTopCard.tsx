@@ -135,15 +135,11 @@ export function PairedMemoTopCard({
           data-testid="paired-memo-collapsed-summary"
           className="flex flex-wrap items-center justify-between gap-2 pt-0.5"
         >
-          <button
-            type="button"
-            onClick={() => setIsCollapsed(false)}
-            className="min-h-[44px] flex-1 min-w-0 text-left text-sm font-medium text-[#334155] truncate cursor-pointer hover:text-[#0F172A]"
-          >
+          <p className="min-h-[44px] flex flex-1 min-w-0 items-center text-left text-sm font-medium text-[#334155] truncate">
             {hasMemo
               ? stripInternalQaMemoTag(memoText).replace(/\s+/g, " ").trim()
               : "번지·소유주·특약 메모를 남겨두세요."}
-          </button>
+          </p>
           <GenerativeActionButton
             testId="dealcard-reparse-memo-btn"
             variant="secondary"

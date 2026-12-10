@@ -892,10 +892,15 @@ export function WorkspaceShell({
                   ? "bg-[#1E293B] text-white shadow-xs"
                   : WORKSPACE_IDENTITY[link.id as WorkspaceServiceId].activePillClass;
 
+              const linkHref =
+                link.id === "inbox" && badge && badge > 0
+                  ? "/broker/w/inbox?filter=todo"
+                  : link.href;
+
               return (
                 <Link
                   key={link.id}
-                  href={link.href}
+                  href={linkHref}
                   prefetch={false}
                   data-testid={`workspace-nav-${link.id}`}
                   data-active-pill={isActive ? "true" : undefined}

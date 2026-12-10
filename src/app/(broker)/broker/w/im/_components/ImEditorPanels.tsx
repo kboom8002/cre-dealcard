@@ -428,29 +428,17 @@ export function ImEditorPanels({
       {currentItem?.status === "published" && UUID_REGEX.test(currentItem.buildingId) && (
         <div
           data-testid="im-col2-published-url-bar"
-          className="xl:hidden rounded-lg border border-emerald-300 bg-emerald-50 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2"
+          className="xl:hidden rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-sm"
         >
-          <div className="flex flex-wrap items-center gap-2 min-w-0 text-sm">
-            <span className="font-bold text-emerald-900">✓ 공개 IM 발행됨</span>
-            <a
-              href={`/im-lite/${encodeURIComponent(currentItem.buildingId)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-[44px] items-center font-bold text-[#1D4ED8] underline whitespace-nowrap"
-            >
-              고객 공개 화면 보기 ↗
-            </a>
-          </div>
-          {onCopyShareLink && (
-            <button
-              type="button"
-              onClick={onCopyShareLink}
-              data-testid="im-col2-copy-share-btn"
-              className="min-h-[44px] px-3 py-1.5 rounded-md bg-white hover:bg-emerald-100 text-emerald-950 border border-emerald-400 text-sm font-bold cursor-pointer shrink-0"
-            >
-              {isShareLinkCopied ? "✓ 링크 복사됨" : "링크 복사"}
-            </button>
-          )}
+          <span className="font-bold text-emerald-900">✓ 고객 공개 중</span>
+          <a
+            href={`/im-lite/${encodeURIComponent(currentItem.buildingId)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-[44px] items-center font-bold text-[#1D4ED8] underline whitespace-nowrap"
+          >
+            고객 공개 화면 보기 ↗
+          </a>
         </div>
       )}
 

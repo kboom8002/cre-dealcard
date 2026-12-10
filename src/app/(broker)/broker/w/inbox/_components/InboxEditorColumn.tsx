@@ -491,7 +491,7 @@ export function InboxEditorColumn({
                     >
                       {busyAction === `approve:${activeThread.id}`
                         ? "승인 처리 중…"
-                        : "자료 보내기(승인)"}
+                        : "승인하고 열람 링크 열기"}
                     </button>
                     <button
                       type="button"
@@ -596,7 +596,9 @@ export function InboxEditorColumn({
                       data-testid={`inbox-asset-tab-${opt.key}`}
                       onClick={() => selectAssetKind(opt.key)}
                       className={`min-h-[46px] rounded-md border px-3 py-2 text-sm font-bold transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
-                        isSelected ? WORKBENCH_V4.choiceActive : WORKBENCH_V4.choiceIdle
+                        isSelected
+                          ? "border-2 border-[#1D4ED8] bg-white text-[#1D4ED8] shadow-2xs"
+                          : WORKBENCH_V4.choiceIdle
                       }`}
                     >
                       {opt.label}

@@ -303,7 +303,7 @@ function buildReferenceFinancingCostChart(regionKey: MonthlyRegionKey, regionLab
     chartType: 'reference_cost_financing',
     title: `${meta.primaryDistrict} 매수·신축 검토용 표준 건축단가 및 조달 기준`,
     subtitle: `구조별 평당 건축단가(만원/평) · 상업용 대출 평균 ${COMMERCIAL_MORTGAGE.interestRatePct}% · 부대비용 ${totalAcqPct}%`,
-    authorityLabel: '상업용 빌딩 금융·건축원가 기준 참고치',
+    authorityLabel: '중개사 참고용 추정치 · 공식 통계 아님',
     asOf: '2026 하반기 기준 참고치',
     unit: '만원/평',
     highlightMetric: {
@@ -493,7 +493,7 @@ function buildBokLoanRateChart(
     chartType: 'bok_loan_rate_cap_spread',
     title: hasLiveRates
       ? `전국 기업 신규 대출금리 vs ${rebOfficeRegion} 오피스 소득수익률`
-      : `${rebOfficeRegion} 조달금리 참고치 vs 오피스 소득수익률`,
+      : `${rebOfficeRegion} 대출금리와 오피스 임대수익률(소득수익률) 비교`,
     subtitle: hasLiveRates
       ? '한국은행 예금은행 기업대출금리(신규취급액, 전국 연 %)와 한국부동산원 권역 오피스 소득수익률(분기치×4 연환산 %) 비교'
       : '상업담보 기준금리·신축 본PF 기준금리 참고치와 권역 오피스 소득수익률 비교',

@@ -287,7 +287,7 @@ export function SimpleListRow({
         <span
           data-single-line-title="true"
           title={title}
-          className={`ws-simple-row-title block w-full min-w-0 truncate text-base font-bold break-keep ${
+          className={`ws-simple-row-title block w-full min-w-0 line-clamp-2 lg:line-clamp-1 lg:truncate text-base font-bold break-keep ${
             selected ? "text-[#1D4ED8]" : "text-[#0F172A]"
           }`}
         >
@@ -362,8 +362,8 @@ export function SimpleListRow({
             data-row-actions={testId}
             className={`shrink-0 items-center gap-0.5 transition-opacity ${
               selected
-                ? "flex"
-                : "hidden sm:group-hover:flex sm:group-focus-within:flex"
+                ? "hidden lg:flex"
+                : "hidden lg:group-hover:flex lg:group-focus-within:flex"
             }`}
           >
             {actions}

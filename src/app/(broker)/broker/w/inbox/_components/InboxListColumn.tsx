@@ -61,7 +61,7 @@ const CRM_FILTER_CHIPS: ReadonlyArray<{
   { key: "vip", label: "⭐ VIP", testId: "inbox-filter-chip-vip" },
   { key: "buyer", label: "매수", testId: "inbox-filter-chip-buyer" },
   { key: "seller", label: "매도", testId: "inbox-filter-chip-seller" },
-  { key: "newsletter", label: "뉴스레터 구독", testId: "inbox-filter-chip-newsletter" },
+  { key: "newsletter", label: "부동산뉴스 구독", testId: "inbox-filter-chip-newsletter" },
   { key: "emailable", label: "이메일 가능", testId: "inbox-filter-chip-emailable" },
 ];
 
@@ -94,7 +94,9 @@ export function InboxListColumn({
   const registeredCount = threads.filter((t) =>
     matchesInboxThreadFilter(t, "registered", "")
   ).length;
-  const anonymousCount = threads.filter((t) => isAnonymousViewerThread(t)).length;
+  const anonymousCount = threads.filter((t) =>
+    matchesInboxThreadFilter(t, "anonymous", "")
+  ).length;
 
   const baseTabThreads = threads.filter((t) =>
     matchesInboxThreadFilter(t, activeFilter, searchQuery)

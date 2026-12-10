@@ -144,7 +144,7 @@ export const MONTHLY_CHART_TYPE_META: Readonly<
   reference_cost_financing: {
     chartType: 'reference_cost_financing',
     shortTitle: '표준 건축단가 및 담보·조달 금리 참고치',
-    authority: '상업용 빌딩 금융·건축원가 기준 참고치',
+    authority: '중개사 참고용 추정치 · 공식 통계 아님',
     buyerReason: '실거래 추이 데이터가 없을 때 신축 원가와 담보대출 금리 기준을 참고합니다.',
   },
 };

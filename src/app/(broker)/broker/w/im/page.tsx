@@ -2406,9 +2406,9 @@ function ImWorkspaceInner() {
   const generateButtonLabel = isGenerating
     ? "제안서(IM) 만드는 중…"
     : previewLifecycle === "published_dirty"
-    ? "변경사항 제안서(IM)에 반영"
+    ? "고친 내용 고객 화면에 올리기"
     : previewLifecycle === "published_clean"
-    ? "제안서(IM) 다시 반영"
+    ? "고객 화면 최신 상태 · 다시 올리기"
     : isCurrentSampleIm
     ? "서교동 체험 제안서 만들어 보기"
     : "제안서(IM) 완성 · 저장";

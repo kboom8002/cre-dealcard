@@ -3342,6 +3342,15 @@ function DealCardsWorkspaceInner() {
       />
     ) : undefined;
 
+  const activeSavedTimestampRaw =
+    activeItem && syncedServerIds.has(activeItem.id)
+      ? (activeItem as { updatedAtIso?: string }).updatedAtIso || activeItem.updatedAt
+      : null;
+  const activeSavedTimestamp =
+    activeSavedTimestampRaw && Number.isFinite(new Date(activeSavedTimestampRaw).getTime())
+      ? activeSavedTimestampRaw
+      : null;
+
   return (
     <>
       <WorkspaceShell
@@ -3368,8 +3377,12 @@ function DealCardsWorkspaceInner() {
         editorHeaderActions={editorHeaderActions}
         previewSlot={previewSlot}
         primaryActionSlot={primaryActionSlot}
-        saveState={autosave.status}
-        lastSavedAt={autosave.lastSavedAt}
+        saveState={
+          autosave.status === "idle" && activeItem && syncedServerIds.has(activeItem.id)
+            ? "saved"
+            : autosave.status
+        }
+        lastSavedAt={autosave.lastSavedAt ?? activeSavedTimestamp}
         onRetrySave={() => {
           void handleFlushSave();
         }}

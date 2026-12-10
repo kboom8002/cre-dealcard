@@ -3,6 +3,7 @@
 import React from "react";
 import { Copy, Search, Trash2 } from "lucide-react";
 import { IM_POSTURE_LABELS, TERMS } from "@/lib/ux/lexicon";
+import { formatHumanListTime } from "@/lib/workspace/list-date";
 import type { ListViewMode } from "@/components/workspace/list/useListViewMode";
 import {
   WorkspaceListPanel,
@@ -20,6 +21,14 @@ import {
   type ImListItem,
   type ImPostureFilterKey,
 } from "./im-workspace-types";
+
+function sanitizeImListTitle(raw?: string | null): string {
+  const trimmed = (raw || "").trim();
+  const stripped = trimmed
+    .replace(/^\[(?:합성시험|테스트|TEST|QA)[^\]]*\]\s*/i, "")
+    .trim();
+  return stripped || trimmed || "새 IM";
+}
 
 export interface ImListSidebarProps {
   filteredItems: ImListItem[];
@@ -90,7 +99,7 @@ export function ImListSidebar({
           >
             <div className="relative">
               <label htmlFor="im-search-input" className="sr-only">
-                IM 검색
+                제안서(IM) 찾기
               </label>
               <Search
                 className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500"
@@ -205,11 +214,14 @@ export function ImListSidebar({
           ariaLabel="보유 IM 목록"
           renderRow={(item) => {
             const isSample = isSampleSeedImItem(item);
+            const cleanTitle = sanitizeImListTitle(item.title);
+            const rawDate = item.updatedAtIso || item.updatedAt;
             return (
               <SimpleListRow
                 testId={`im-item-${item.id}`}
-                title={item.title || "새 IM"}
-                date={item.updatedAtIso || item.updatedAt}
+                title={cleanTitle}
+                date={rawDate}
+                dateLabelOverride={formatHumanListTime(rawDate)}
                 status={
                   item.status === "published"
                     ? { label: TERMS.statusPublished, tone: "sent" }
@@ -231,13 +243,13 @@ export function ImListSidebar({
                   <>
                     <RowIconActionButton
                       testId={`im-duplicate-${item.id}`}
-                      label={`${item.title || "새 IM"} 복제`}
+                      label={`${cleanTitle} 복제`}
                       icon={<Copy className="h-4 w-4" aria-hidden="true" />}
                       onClick={(e) => onDuplicateItem(item, e)}
                     />
                     <RowIconActionButton
                       testId={`im-delete-${item.id}`}
-                      label={`${item.title || "새 IM"} 삭제`}
+                      label={`${cleanTitle} 삭제`}
                       tone="danger"
                       icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
                       onClick={(e) => onDeleteItem(item, e)}
@@ -314,10 +326,10 @@ export function ImListSidebar({
                         )}
                         <span
                           data-single-line-title="true"
-                          title={item.title}
+                          title={sanitizeImListTitle(item.title)}
                           className="font-bold text-base text-[#0F172A] break-keep truncate"
                         >
-                          {item.title || "새 IM"}
+                          {sanitizeImListTitle(item.title)}
                         </span>
                       </div>
                       <span

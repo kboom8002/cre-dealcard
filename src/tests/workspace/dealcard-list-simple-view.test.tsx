@@ -144,7 +144,7 @@ describe("DealCard left list — 간단히 / 자세히 redesign", () => {
     }
 
     expect(readyRow?.textContent).toContain("마포구 서교동 근린생활시설");
-    expect(q(container, "dealcard-item-dc-ready-1-date")?.textContent).toMatch(/^\d{2}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
+    expect(q(container, "dealcard-item-dc-ready-1-date")?.textContent).toMatch(/^(?:오전|오후|\d+월|\d{4}\.)/);
     expect(q(container, "dealcard-status-badge-dc-ready-1")?.textContent).toBe("준비 완료");
     expect(q(container, "dealcard-status-badge-dc-owner-2")?.textContent).toBe("작성 중");
     expect(q(container, "dealcard-status-badge-dc-ready-1")?.getAttribute("title")).toContain(

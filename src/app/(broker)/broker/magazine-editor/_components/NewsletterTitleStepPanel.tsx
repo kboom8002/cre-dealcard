@@ -195,10 +195,10 @@ export function NewsletterTitleStepPanel({
             </span>
           </div>
           <span
-            className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${
+            className={`shrink-0 text-sm font-bold ${
               mobileGauge.fitsFirstLine
-                ? "bg-emerald-100 text-emerald-900"
-                : "bg-amber-100 text-amber-900"
+                ? "text-[#047857]"
+                : "text-[#B45309]"
             }`}
           >
             {mobileGauge.fitsFirstLine

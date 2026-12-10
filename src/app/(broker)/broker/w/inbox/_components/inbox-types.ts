@@ -657,14 +657,10 @@ export function matchesInboxThreadFilter(
   }
 
   if (filter === "registered") {
-    return (
-      thread.status === "pending_gate" ||
-      !isAnonymousViewerThread(thread) ||
-      isPriorityHotThread(thread)
-    );
+    return thread.status === "pending_gate" || !isAnonymousViewerThread(thread);
   }
   if (filter === "anonymous") {
-    return isAnonymousViewerThread(thread);
+    return isAnonymousViewerThread(thread) && thread.status !== "pending_gate";
   }
   if (filter === "todo") {
     return (
@@ -1163,8 +1159,12 @@ export function groupAnonymousInboxThreads(
 export function pickDefaultInboxThreadId(threads: InboxThreadItem[]): string {
   const pending = threads.find((t) => t.status === "pending_gate");
   if (pending) return pending.id;
-  const hot = threads.find((t) => isPriorityHotThread(t));
-  if (hot) return hot.id;
+  const contactHot = threads.find(
+    (t) => !isAnonymousViewerThread(t) && isPriorityHotThread(t)
+  );
+  if (contactHot) return contactHot.id;
+  const contact = threads.find((t) => !isAnonymousViewerThread(t));
+  if (contact) return contact.id;
   return threads[0]?.id || "";
 }
 

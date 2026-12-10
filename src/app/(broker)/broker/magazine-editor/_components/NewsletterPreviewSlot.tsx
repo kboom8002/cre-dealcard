@@ -275,7 +275,7 @@ export function NewsletterPrimaryActionButton({
       ) : missingCoverTitle ? (
         <>
           <Send className="h-5 w-5" aria-hidden="true" />
-          <span>표지 제목 입력 후 발송 확인</span>
+          <span>표지 제목 입력 후 &apos;보내기 전 확인&apos; 열기</span>
         </>
       ) : isPublished && previewLifecycle === "published_dirty" ? (
         <>
