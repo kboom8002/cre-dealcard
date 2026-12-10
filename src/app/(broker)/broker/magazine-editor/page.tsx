@@ -354,9 +354,9 @@ function MagazineEditorWorkspace() {
                       <button
                         type="button"
                         onClick={() => s.handleSelectStep("content")}
-                        className="inline-flex min-h-[44px] items-center rounded-md bg-[#B45309] hover:bg-[#92400E] px-3 py-1.5 text-sm font-bold text-white cursor-pointer shrink-0 whitespace-nowrap"
+                        className="inline-flex min-h-[44px] items-center rounded-md border border-amber-600 bg-white hover:bg-amber-100 px-3 py-1.5 text-sm font-bold text-amber-950 cursor-pointer shrink-0 whitespace-nowrap"
                       >
-                        최신 시황으로 바꾸기 →
+                        2단계 내용에서 시황 바꾸기 →
                       </button>
                     ) : (
                       <span className="text-sm font-semibold text-amber-900">

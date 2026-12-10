@@ -50,6 +50,19 @@ export const WORKSPACE_UX_SURFACE_IDS = [
 
 export type WorkspaceUxSurfaceId = (typeof WORKSPACE_UX_SURFACE_IDS)[number];
 
+export const WORKSPACE_UX_V2_SURFACE_IDS = [
+  'V2-EDGE-ZERO',
+  'V2-EDGE-XLARGE',
+  'V2-FLOW-NL-SEND',
+  'V2-FLOW-DC-SHARE',
+  'V2-FLOW-IM-DECK',
+  'V2-BUYER-RECIPIENT',
+] as const;
+
+export type WorkspaceUxV2SurfaceId = (typeof WORKSPACE_UX_V2_SURFACE_IDS)[number];
+
+export type AnyWorkspaceUxSurfaceId = WorkspaceUxSurfaceId | WorkspaceUxV2SurfaceId;
+
 export const WORKSPACE_UX_ASPECT_IDS = [
   'ux_essentialism',
   'ux_microcopy',
@@ -190,7 +203,7 @@ export const WORKSPACE_UX_SPECIALIST_LENSES: Readonly<
 };
 
 export interface WorkspaceUxSurfaceSpec {
-  surfaceId: WorkspaceUxSurfaceId;
+  surfaceId: AnyWorkspaceUxSurfaceId;
   routePath: string;
   titleKo: string;
   doorRoleKo: string;
@@ -280,6 +293,87 @@ export const WORKSPACE_UX_SURFACES_6: readonly WorkspaceUxSurfaceSpec[] = [
   },
 ];
 
+export const WORKSPACE_UX_V2_SURFACES_6: readonly WorkspaceUxSurfaceSpec[] = [
+  {
+    surfaceId: 'V2-EDGE-ZERO',
+    routePath: '/broker/w/dealcards?state=day0-empty',
+    titleKo: '경계 1 · Day-0 신규 중개사 0건 빈 작업실 (첫 매물 시작 가이드)',
+    doorRoleKo: 'Edge A (Day-0 Empty State) — 가입 직후 보유 매물 0건 상태에서 첫 메모·예시 시작 유도',
+    coreTaskGoalKo: '62세 신규 중개사(BRK-UX-01)가 0건 빈 화면에서 막막함이나 (0)건 빈 필터 칩 없이 15초 안에 첫 매물 입력 위치를 파악',
+    tuningPersonaIds: ['BRK-UX-01', 'BRK-UX-05', 'BRK-UX-08'],
+    keyAuditQuestionsKo: [
+      '0건 빈 상태에서 중복 생성 버튼이나 (0)건 빈 필터 칩 없이 첫 행동 입구가 하나로 명확한가?',
+      '차가운 시스템 문구("데이터 없음") 대신 현장 중개사가 바로 따라 할 수 있는 첫 메모·샘플 안내가 제공되는가?',
+      '데스크톱과 모바일 390px 모두 빈 목록·편집기·미리보기 간 위계가 깨지거나 오류처럼 보이지 않는가?',
+    ],
+  },
+  {
+    surfaceId: 'V2-EDGE-XLARGE',
+    routePath: '/broker/w/im?fontScale=xlarge',
+    titleKo: '경계 2 · 21px 아주 크게(xlarge) 시니어 큰글씨 스트레스 (IM 작업실)',
+    doorRoleKo: 'Edge B (21px Accessibility) — 시니어 큰글씨 모드에서 탭·제목·버튼 잘림 및 터치 안전성 검증',
+    coreTaskGoalKo: '57~62세 시니어 중개사(BRK-UX-03, BRK-UX-01)가 21px 아주 크게 모드에서 글자 잘림(clippedButtons=0) 없이 주소·희망가를 편집',
+    tuningPersonaIds: ['BRK-UX-01', 'BRK-UX-03', 'BRK-UX-08'],
+    keyAuditQuestionsKo: [
+      '21px 큰글씨 모드에서 4단계 편집 탭, 상단 네비게이션, 주요 CTA 텍스트가 잘리거나 겹치지 않는가?',
+      '입력 라벨("희망 매매가 *")과 보조 예시 문구의 타이포 위계가 큰글씨에서도 역전되지 않고 정돈되는가?',
+      '모바일 390px 큰글씨 상태에서 가로 스크롤 넘침(0px)과 44px 이상 터치 영역이 완벽히 유지되는가?',
+    ],
+  },
+  {
+    surfaceId: 'V2-FLOW-NL-SEND',
+    routePath: '/broker/w/newsletter?step=content-send',
+    titleKo: '동선 1 · 부동산뉴스 2·3단계 (시황 브리핑 · 추천 매물 한도 · 발송 포카요케)',
+    doorRoleKo: 'Flow A (Step 2/3 Transition) — 시황 3줄·추천 매물(최대 6건) 편집 및 발송 직전 수신자·링크 최종 확인',
+    coreTaskGoalKo: '중개사가 2단계 시황·매물 구성을 점검하고 3단계 발송 화면에서 실수 발송 불안 없이 웹 발행과 고객 발송을 명확히 구분',
+    tuningPersonaIds: ['BRK-UX-01', 'BRK-UX-07', 'BRK-UX-08'],
+    keyAuditQuestionsKo: [
+      '2단계 시황 브리핑 편집과 추천 매물 선택(6건 한도 안내 포함)이 우측 실시간 미리보기와 직관적으로 호응하는가?',
+      '3단계 보내기 화면에서 테스트/링크 복사와 실제 구독 고객 발송 간 오발송 방지(포카요케) 경계가 선명한가?',
+      '데스크톱(2단계 내용)과 모바일(3단계 보내기) 전환 시 현재 단계와 되돌아가기 경로가 한눈에 읽히는가?',
+    ],
+  },
+  {
+    surfaceId: 'V2-FLOW-DC-SHARE',
+    routePath: '/broker/w/dealcards?tab=editor&flow=presend',
+    titleKo: '동선 2 · 딜카드 메모 펼침 & 카톡 발송 전 블라인드 최종 검수 시트',
+    doorRoleKo: 'Flow B (Pre-Send Poka-Yoke) — 카톡 공유 클릭 직후 열리는 블라인드 마스킹·누락 제원·최종 문구 확인창',
+    coreTaskGoalKo: '고객에게 카톡을 보내기 직전 번지·상호 비공개 여부와 제목·제원(빈 면적 경고 포함)·장점 문구를 최종 검수하고 안심 공유',
+    tuningPersonaIds: ['BRK-UX-02', 'BRK-UX-08', 'BRK-UX-09'],
+    keyAuditQuestionsKo: [
+      '발송 전 확인 시트(또는 공유 직전 화면)에서 고객이 실제로 보게 될 제목·제원·블라인드 보호 상태가 투명하게 확인되는가?',
+      '면적 등 미입력 항목("—")이나 민감 정보 포함 여부가 공유 확정 전에 놓치지 않게 안내되는가?',
+      '모바일 390px에서 확인 시트 닫기/수정하러 돌아가기와 최종 공유 확정 CTA가 오터치 없이 분리되어 있는가?',
+    ],
+  },
+  {
+    surfaceId: 'V2-FLOW-IM-DECK',
+    routePath: '/broker/w/im?tab=rentroll-deck',
+    titleKo: '동선 3 · 제안서(IM) 2단계 층별 임대현황 & 16:9 발표자료 9면 슬라이드',
+    doorRoleKo: 'Flow C (Rent-Roll & 9-Slide Deck) — 렌트롤 입력·검산과 기관급 16:9 슬라이드 프리뷰 및 PDF/PPTX 다운로드',
+    coreTaskGoalKo: '사옥·수익형 전문 중개사(BRK-UX-04)가 층별 임대현황을 입력하고 우측/모바일 9면 발표자료 슬라이드를 검수한 뒤 PPTX·PDF로 반출',
+    tuningPersonaIds: ['BRK-UX-03', 'BRK-UX-04'],
+    keyAuditQuestionsKo: [
+      '2단계 층별 임대현황 입력 영역과 우측(모바일 미리보기 탭) 16:9 발표자료 슬라이드 프리뷰가 깨짐이나 자리표시 토큰 없이 렌더링되는가?',
+      '모바일 IM 보기 ↔ 발표자료 9면 전환과 하단 PDF·PPTX 파일 받기 / 링크 복사 위계가 명쾌한가?',
+      '표지·요약 슬라이드의 희망가·수익률 기준 표기가 편집 입력값과 일관되게 연결되는가?',
+    ],
+  },
+  {
+    surfaceId: 'V2-BUYER-RECIPIENT',
+    routePath: '/dc/[published-id]',
+    titleKo: '수신단 · 매수인 카톡 인앱(375×660) 블라인드 딜카드 공개 화면 (End-to-End)',
+    doorRoleKo: 'Buyer End-to-End Recipient — 비로그인 현금 매수 VIP(BRK-UX-09)가 카톡 링크를 탭해 여는 실제 수신 화면',
+    coreTaskGoalKo: '64세 매수 고객(BRK-UX-09)이 로그인 벽 없이 첫 화면에서 핵심 제원·3줄 포인트를 신뢰감 있게 파악하고 상세 IM 자료를 원탭 요청',
+    tuningPersonaIds: ['BRK-UX-09', 'BRK-UX-02'],
+    keyAuditQuestionsKo: [
+      '비로그인 상태에서 회원가입/로그인 차단 모달(Rule 1 위반) 없이 매물 제목·4대 제원·3줄 핵심 포인트가 첫 시야에 들어오는가?',
+      '블라인드 매물 원칙에 맞게 상세 번지·건물주 연락처 노출 없이 동 단위 입지·법정 중개사무소 표시·신뢰 라인이 균형을 이루는가?',
+      '375×660 카톡 인앱 웹뷰 기준 글자 크기·대비와 하단 상세자료(IM) 요청 / 중개사 문의 CTA가 엄지 조작에 쾌적한가?',
+    ],
+  },
+];
+
 export const WORKSPACE_UX_REASON_CODES = [
   'visual_clutter_subtraction',
   'cta_hierarchy_conflict',
@@ -296,8 +390,9 @@ export const WORKSPACE_UX_REASON_CODES = [
 export type WorkspaceUxReasonCode = (typeof WORKSPACE_UX_REASON_CODES)[number];
 
 export interface WorkspaceViewportTelemetry {
-  viewportLabel: 'desktop_1440x900' | 'mobile_390x844';
+  viewportLabel: 'desktop_1440x900' | 'mobile_390x844' | 'mobile_375x660';
   aboveFoldActionCount: number;
+  chromeActionCount?: number;
   primaryCtaCount: number;
   primaryCtaLabels: string[];
   duplicateCtaLabels: string[];
@@ -308,6 +403,13 @@ export interface WorkspaceViewportTelemetry {
   sub44ButtonLabels: string[];
   sub16InputsCount: number;
   zeroCountChips: string[];
+  clippedButtonsCount?: number;
+  clippedButtonLabels?: string[];
+  lowContrastCount?: number;
+  lowContrastSamples?: string[];
+  consoleErrorCount?: number;
+  httpErrorCount?: number;
+  blockingModalOrLoginWallDetected?: boolean;
   col3PreviewTopYPx: number | null;
   hasSaveOrSafetySignal: boolean;
   headings: string[];
@@ -333,7 +435,7 @@ export interface WorkspaceSurfacePpgtSummary {
 }
 
 export interface WorkspaceSurfaceGroundingEntry {
-  surfaceId: WorkspaceUxSurfaceId;
+  surfaceId: AnyWorkspaceUxSurfaceId;
   routePath: string;
   titleKo: string;
   doorRoleKo: string;
@@ -352,7 +454,7 @@ export interface WorkspaceUxSurfaceVerdictInput {
 }
 
 export interface WorkspaceUxRedPenPinInput {
-  surfaceId: WorkspaceUxSurfaceId;
+  surfaceId: AnyWorkspaceUxSurfaceId;
   targetAnchor: string;
   reasonCode: WorkspaceUxReasonCode;
   severity: 'critical' | 'major' | 'minor';
@@ -376,7 +478,7 @@ export interface WorkspaceUxCouncilReplyV1 {
     'Sample-M': number;
     'Sample-P': number;
   };
-  verdicts: Record<WorkspaceUxSurfaceId, WorkspaceUxSurfaceVerdictInput>;
+  verdicts: Partial<Record<AnyWorkspaceUxSurfaceId, WorkspaceUxSurfaceVerdictInput>>;
   redPenPins: WorkspaceUxRedPenPinInput[];
 }
 
@@ -397,7 +499,7 @@ export interface RejectedWorkspaceUxPin {
 }
 
 export interface WorkspaceUxSurfaceConsensusCard {
-  surfaceId: WorkspaceUxSurfaceId;
+  surfaceId: AnyWorkspaceUxSurfaceId;
   routePath: string;
   titleKo: string;
   ppgtR2Mean: number;
@@ -448,7 +550,7 @@ export interface WorkspaceUxCouncilReport {
   rejectedPins: RejectedWorkspaceUxPin[];
 }
 
-const SURFACE_FILE_HINTS: Readonly<Record<WorkspaceUxSurfaceId, readonly string[]>> = {
+const SURFACE_FILE_HINTS: Readonly<Record<AnyWorkspaceUxSurfaceId, readonly string[]>> = {
   'UX-HOME': [
     'src/app/(broker)/broker/_components/BrokerHome4Doors.tsx',
     'src/domain/broker/home-aggregated.ts',
@@ -478,6 +580,35 @@ const SURFACE_FILE_HINTS: Readonly<Record<WorkspaceUxSurfaceId, readonly string[
     'src/app/(broker)/broker/w/inbox/page.tsx',
     'src/app/(broker)/broker/w/inbox/_components/InboxListColumn.tsx',
     'src/app/(broker)/broker/w/inbox/_components/InboxPreviewColumn.tsx',
+  ],
+  'V2-EDGE-ZERO': [
+    'src/app/(broker)/broker/w/dealcards/page.tsx',
+    'src/app/(broker)/broker/w/dealcards/_components/DealCardListColumn.tsx',
+    'src/components/workspace/ZeroBlankStarterCard.tsx',
+  ],
+  'V2-EDGE-XLARGE': [
+    'src/app/(broker)/broker/w/im/_components/ImEditorPanels.tsx',
+    'src/components/workspace/FontScaleToggle.tsx',
+    'src/components/workspace/WorkspaceShell.tsx',
+  ],
+  'V2-FLOW-NL-SEND': [
+    'src/app/(broker)/broker/magazine-editor/page.tsx',
+    'src/app/(broker)/broker/magazine-editor/_components/NewsletterContentStepPanel.tsx',
+    'src/app/(broker)/broker/magazine-editor/_components/NewsletterSendStepPanel.tsx',
+  ],
+  'V2-FLOW-DC-SHARE': [
+    'src/app/(broker)/broker/w/dealcards/page.tsx',
+    'src/components/broker/deal-card/PreSendConfirmationSheet.tsx',
+    'src/app/(broker)/broker/w/dealcards/_components/PairedMemoTopCard.tsx',
+  ],
+  'V2-FLOW-IM-DECK': [
+    'src/app/(broker)/broker/w/im/_components/ImEditorPanels.tsx',
+    'src/app/(broker)/broker/w/im/_components/ImPreviewPane.tsx',
+  ],
+  'V2-BUYER-RECIPIENT': [
+    'src/app/(public)/dc/[id]/page.tsx',
+    'src/components/teaser/CTALadder.tsx',
+    'src/components/teaser/TrustLine.tsx',
   ],
 };
 
@@ -520,9 +651,12 @@ export function computeWorkspaceSurfacePpgtSummary(params: {
       route: params.spec.routePath,
       viewport: `${persona.viewportProfile.width}x${persona.viewportProfile.height}`,
       fontScale: persona.viewportProfile.fontScale,
-      taskCompleted: true,
-      blockingModalDetected: false,
-      aboveFoldActionGroups: Math.max(1, Math.min(14, Math.ceil(activeTel.aboveFoldActionCount / 2))),
+      taskCompleted: !activeTel.blockingModalOrLoginWallDetected,
+      blockingModalDetected: Boolean(activeTel.blockingModalOrLoginWallDetected),
+      aboveFoldActionGroups: Math.max(
+        1,
+        Math.min(14, Math.ceil((activeTel.chromeActionCount ?? activeTel.aboveFoldActionCount) / 2)),
+      ),
       duplicateCtaCount: activeTel.duplicateCtaLabels.length,
       rawEmptyListNoiseCount: activeTel.zeroCountChips.length,
       decorativeBadgeClutterCount: Math.max(0, activeTel.decorativeBadgeCount - 2),
@@ -531,15 +665,19 @@ export function computeWorkspaceSurfacePpgtSummary(params: {
         activeTel.overflowPx,
         activeTel.postExpandOverflowPx ?? 0,
       ),
-      clippedButtonsCount: 0,
+      clippedButtonsCount: activeTel.clippedButtonsCount ?? 0,
       sub44ButtonsCount: params.mobile.sub44ButtonsCount,
-      lowContrastCount: 0,
+      lowContrastCount: activeTel.lowContrastCount ?? 0,
       brokenImgCount: 0,
-      consoleErrorCount: 0,
-      http5xxCount: 0,
-      hasClearReturnOrNavPath: activeTel.interactiveControls.length >= 2,
+      consoleErrorCount: activeTel.consoleErrorCount ?? 0,
+      http5xxCount: activeTel.httpErrorCount ?? 0,
+      hasClearReturnOrNavPath:
+        activeTel.interactiveControls.length >= 2 ||
+        params.spec.surfaceId === 'V2-BUYER-RECIPIENT',
       hasHonestProvenanceOrSaveSignal:
-        activeTel.hasSaveOrSafetySignal || params.spec.surfaceId === 'UX-HOME',
+        activeTel.hasSaveOrSafetySignal ||
+        params.spec.surfaceId === 'UX-HOME' ||
+        params.spec.surfaceId === 'V2-BUYER-RECIPIENT',
       poisonTokenCount: 0,
       bannedLexiconCount: 0,
       previewArtifactValid: true,
@@ -603,6 +741,20 @@ export function sanitizeViewportTelemetryForEgress(
     duplicateCtaLabels: raw.duplicateCtaLabels.map((s) => fictionalizeShowcaseTextForEgress(s)),
     sub44ButtonLabels: raw.sub44ButtonLabels.map((s) => fictionalizeShowcaseTextForEgress(s)),
     zeroCountChips: raw.zeroCountChips.map((s) => fictionalizeShowcaseTextForEgress(s)),
+    ...(raw.clippedButtonLabels
+      ? {
+          clippedButtonLabels: raw.clippedButtonLabels.map((s) =>
+            fictionalizeShowcaseTextForEgress(s),
+          ),
+        }
+      : {}),
+    ...(raw.lowContrastSamples
+      ? {
+          lowContrastSamples: raw.lowContrastSamples.map((s) =>
+            fictionalizeShowcaseTextForEgress(s),
+          ),
+        }
+      : {}),
     headings: raw.headings.map((s) => fictionalizeShowcaseTextForEgress(s)),
     interactiveControls: raw.interactiveControls.map((c) => ({
       label: fictionalizeShowcaseTextForEgress(c.label),
@@ -673,8 +825,9 @@ export function buildSyntheticWorkspaceUxGroundingCatalog(): WorkspaceSurfaceGro
       ],
     };
 
-    const headings = sampleHeadingsBySurface[spec.surfaceId];
-    const controls = sampleButtonsBySurface[spec.surfaceId];
+    const sid = spec.surfaceId as WorkspaceUxSurfaceId;
+    const headings = sampleHeadingsBySurface[sid];
+    const controls = sampleButtonsBySurface[sid];
     const desktop = sanitizeViewportTelemetryForEgress({
       viewportLabel: 'desktop_1440x900',
       aboveFoldActionCount: controls.length + 2,
@@ -697,6 +850,105 @@ export function buildSyntheticWorkspaceUxGroundingCatalog(): WorkspaceSurfaceGro
     const mobile = sanitizeViewportTelemetryForEgress({
       ...desktop,
       viewportLabel: 'mobile_390x844',
+      col3PreviewTopYPx: null,
+    });
+    return {
+      surfaceId: spec.surfaceId,
+      routePath: spec.routePath,
+      titleKo: spec.titleKo,
+      doorRoleKo: spec.doorRoleKo,
+      coreTaskGoalKo: spec.coreTaskGoalKo,
+      tuningPersonaIds: spec.tuningPersonaIds,
+      keyAuditQuestionsKo: spec.keyAuditQuestionsKo,
+      desktop,
+      mobile,
+      ppgtSummary: computeWorkspaceSurfacePpgtSummary({ spec, desktop, mobile }),
+    };
+  });
+}
+
+/**
+ * Deterministic synthetic catalog for Pack v2 (`--gen=2`: Edge + Interactive Flow + Buyer Recipient).
+ */
+export function buildSyntheticWorkspaceUxV2GroundingCatalog(): WorkspaceSurfaceGroundingEntry[] {
+  return WORKSPACE_UX_V2_SURFACES_6.map((spec) => {
+    const sampleHeadingsBySurface: Record<WorkspaceUxV2SurfaceId, string[]> = {
+      'V2-EDGE-ZERO': ['보유 딜카드', '30초 빠른 시작', '첫 매물 메모로 딜카드 만들기'],
+      'V2-EDGE-XLARGE': ['보유 제안서(IM)', '제안서(IM) 고치기', '건물 주소 조회', '희망 매매가 *'],
+      'V2-FLOW-NL-SEND': ['부동산뉴스 쓰기', '이번 호 시황 3줄 브리핑', '추천 매물 선택 (최대 6건)', '보내기 전 확인'],
+      'V2-FLOW-DC-SHARE': ['딜카드 다듬기', '원본 매물 메모', '카톡으로 보내기 전 최종 확인'],
+      'V2-FLOW-IM-DECK': ['제안서(IM) 고치기', '층별 임대현황', '발표자료 9면 슬라이드 미리보기'],
+      'V2-BUYER-RECIPIENT': ['블라인드 매물 요약본', '핵심 투자 포인트', '상세 제안서(IM) 요청하기'],
+    };
+    const sampleButtonsBySurface: Record<
+      WorkspaceUxV2SurfaceId,
+      Array<{ label: string; roleOrHref: string }>
+    > = {
+      'V2-EDGE-ZERO': [
+        { label: '+ 새 딜카드 만들기', roleOrHref: 'button' },
+        { label: '예시 메모로 체험하기', roleOrHref: 'button' },
+      ],
+      'V2-EDGE-XLARGE': [
+        { label: '1. 기본정보', roleOrHref: 'tab' },
+        { label: '2. 임대현황', roleOrHref: 'tab' },
+        { label: '주소로 건물 정보 자동 채우기', roleOrHref: 'button' },
+        { label: '제안서(IM) 링크 복사', roleOrHref: 'button' },
+      ],
+      'V2-FLOW-NL-SEND': [
+        { label: '2. 내용', roleOrHref: 'tab' },
+        { label: '3. 보내기', roleOrHref: 'tab' },
+        { label: '추천 매물 추가', roleOrHref: 'button' },
+        { label: '보내기 전 확인하기', roleOrHref: 'button' },
+      ],
+      'V2-FLOW-DC-SHARE': [
+        { label: '메모로 다시 채우기', roleOrHref: 'button' },
+        { label: '수정하러 돌아가기', roleOrHref: 'button' },
+        { label: '카톡 공유 링크 복사하기', roleOrHref: 'button' },
+      ],
+      'V2-FLOW-IM-DECK': [
+        { label: '2. 임대현황', roleOrHref: 'tab' },
+        { label: '발표자료 9면', roleOrHref: 'tab' },
+        { label: '파일 받기 · 꾸미기 (PPTX·PDF)', roleOrHref: 'button' },
+      ],
+      'V2-BUYER-RECIPIENT': [
+        { label: '글씨 크게', roleOrHref: 'button' },
+        { label: '상세 제안서(IM) 열람 요청하기', roleOrHref: 'button' },
+      ],
+    };
+
+    const sid = spec.surfaceId as WorkspaceUxV2SurfaceId;
+    const headings = sampleHeadingsBySurface[sid];
+    const controls = sampleButtonsBySurface[sid];
+    const desktop = sanitizeViewportTelemetryForEgress({
+      viewportLabel: 'desktop_1440x900',
+      aboveFoldActionCount: controls.length + 2,
+      chromeActionCount: controls.length + 1,
+      primaryCtaCount: 1,
+      primaryCtaLabels: [controls[controls.length - 1]?.label ?? '확인'],
+      duplicateCtaLabels: [],
+      decorativeBadgeCount: 1,
+      overflowPx: 0,
+      sub44ButtonsCount: 0,
+      sub44ButtonLabels: [],
+      sub16InputsCount: 0,
+      zeroCountChips: [],
+      clippedButtonsCount: 0,
+      clippedButtonLabels: [],
+      lowContrastCount: 0,
+      lowContrastSamples: [],
+      consoleErrorCount: 0,
+      httpErrorCount: 0,
+      blockingModalOrLoginWallDetected: false,
+      col3PreviewTopYPx: sid === 'V2-BUYER-RECIPIENT' ? null : 64,
+      hasSaveOrSafetySignal: true,
+      headings,
+      interactiveControls: controls,
+      badges: ['블라인드 보호'],
+      visibleCopyExcerpt: `${headings.join(' · ')} — ${controls.map((c) => c.label).join(', ')}`,
+    });
+    const mobile = sanitizeViewportTelemetryForEgress({
+      ...desktop,
+      viewportLabel: sid === 'V2-BUYER-RECIPIENT' ? 'mobile_375x660' : 'mobile_390x844',
       col3PreviewTopYPx: null,
     });
     return {
@@ -767,11 +1019,33 @@ export function buildWorkspaceUxEvidenceBundleMarkdown(params: {
     lines.push(
       `- **PPGT 결정론 측정(\`R2\`)**: 평균 \`${p.meanR2Overall.toFixed(2)} / 5.00\` (최저 \`${p.worstPersonaId}\` \`${p.minR2Overall.toFixed(2)}\` · 취약축 \`${p.worstAxis}\` · FloorRisk=\`${p.anyFloorRisk}\`)`,
     );
+    const deskExtra = [
+      d.chromeActionCount !== undefined ? `크롬액션수=\`${d.chromeActionCount}\`` : '',
+      d.clippedButtonsCount !== undefined
+        ? `잘린단추=\`${d.clippedButtonsCount}개\`${d.clippedButtonLabels?.length ? `(${d.clippedButtonLabels.slice(0, 4).join(', ')})` : ''}`
+        : '',
+      d.lowContrastCount !== undefined
+        ? `저대비=\`${d.lowContrastCount}건\`${d.lowContrastSamples?.length ? `(${d.lowContrastSamples.slice(0, 3).join(', ')})` : ''}`
+        : '',
+      d.httpErrorCount !== undefined || d.consoleErrorCount !== undefined
+        ? `런타임/API오류=\`${(d.consoleErrorCount ?? 0) + (d.httpErrorCount ?? 0)}건\``
+        : '',
+    ]
+      .filter(Boolean)
+      .join(', ');
     lines.push(
-      `- **데스크톱(1440×900) R1 물리 수치**: 첫화면 액션수=\`${d.aboveFoldActionCount}\`, Primary CTA=\`${d.primaryCtaCount}개\`(${d.primaryCtaLabels.join(', ') || '없음'}), 중복라벨=\`${d.duplicateCtaLabels.join(', ') || '0건'}\`, 비클릭배지=\`${d.decorativeBadgeCount}개\`, 가로넘침=\`${d.overflowPx}px\`, 우측미리보기 상단Y=\`${d.col3PreviewTopYPx !== null ? `${d.col3PreviewTopYPx}px` : '해당없음'}\`, 저장/안심신호=\`${d.hasSaveOrSafetySignal}\``,
+      `- **데스크톱(1440×900) R1 물리 수치**: 첫화면 액션수=\`${d.aboveFoldActionCount}\`${deskExtra ? `, ${deskExtra}` : ''}, Primary CTA=\`${d.primaryCtaCount}개\`(${d.primaryCtaLabels.join(', ') || '없음'}), 중복라벨=\`${d.duplicateCtaLabels.join(', ') || '0건'}\`, 비클릭배지=\`${d.decorativeBadgeCount}개\`, 가로넘침=\`${d.overflowPx}px\`, 우측미리보기 상단Y=\`${d.col3PreviewTopYPx !== null ? `${d.col3PreviewTopYPx}px` : '해당없음'}\`, 저장/안심신호=\`${d.hasSaveOrSafetySignal}\``,
     );
+    const mobVpLabel = m.viewportLabel === 'mobile_375x660' ? '375×660 인앱' : '390×844';
+    const mobExtra = [
+      m.clippedButtonsCount !== undefined ? `잘린단추=\`${m.clippedButtonsCount}개\`` : '',
+      m.lowContrastCount !== undefined ? `저대비=\`${m.lowContrastCount}건\`` : '',
+      m.blockingModalOrLoginWallDetected ? `로그인벽/차단모달=\`감지됨\`` : '',
+    ]
+      .filter(Boolean)
+      .join(', ');
     lines.push(
-      `- **모바일(390×844) R1 물리 수치**: 첫화면 액션수=\`${m.aboveFoldActionCount}\`, <44px 좁은단추=\`${m.sub44ButtonsCount}개\`(${m.sub44ButtonLabels.slice(0, 6).join(', ') || '0건'}), <16px 입력창=\`${m.sub16InputsCount}개\`, 가로넘침=\`${m.overflowPx}px\`${m.postExpandOverflowPx !== undefined ? `(펼침후 ${m.postExpandOverflowPx}px)` : ''}, (0)건빈칩=\`${m.zeroCountChips.join(', ') || '0건'}\``,
+      `- **모바일(${mobVpLabel}) R1 물리 수치**: 첫화면 액션수=\`${m.aboveFoldActionCount}\`, <44px 좁은단추=\`${m.sub44ButtonsCount}개\`(${m.sub44ButtonLabels.slice(0, 6).join(', ') || '0건'}), <16px 입력창=\`${m.sub16InputsCount}개\`, 가로넘침=\`${m.overflowPx}px\`${m.postExpandOverflowPx !== undefined ? `(펼침후 ${m.postExpandOverflowPx}px)` : ''}, (0)건빈칩=\`${m.zeroCountChips.join(', ') || '0건'}\`${mobExtra ? `, ${mobExtra}` : ''}`,
     );
     lines.push(
       `- **화면 제목 계층(\`h1~h3\`)**: ${d.headings.slice(0, 12).map((h) => `「${h}」`).join(' · ') || '(제목 없음)'}`,
@@ -817,10 +1091,10 @@ export function buildWorkspaceUxSpecialistPrompt(
     '이어서 하기';
 
   const sampleVerdicts = Object.fromEntries(
-    WORKSPACE_UX_SURFACE_IDS.map((sid) => [
-      sid,
+    catalog.map((entry, idx) => [
+      entry.surfaceId,
       {
-        status: sid === 'UX-HOME' ? 'PASS' : 'NEEDS_POLISH',
+        status: idx === 0 ? 'PASS' : 'NEEDS_POLISH',
         aspectScores: {
           ux_essentialism: 4,
           ux_microcopy: 4,
@@ -831,7 +1105,7 @@ export function buildWorkspaceUxSpecialistPrompt(
         note: '인화지와 R1 수치 대조 근거 요약 (1~2문장)',
       },
     ]),
-  ) as Record<WorkspaceUxSurfaceId, WorkspaceUxSurfaceVerdictInput>;
+  ) as Partial<Record<AnyWorkspaceUxSurfaceId, WorkspaceUxSurfaceVerdictInput>>;
 
   const sampleReply: WorkspaceUxCouncilReplyV1 = {
     schemaVersion: 'cre-workspace-ux-council/1.0',
@@ -887,7 +1161,7 @@ export function buildWorkspaceUxSpecialistPrompt(
     ...lens.huntTargetsKo.map((t, idx) => `${idx + 1}. ${t}`),
     '',
     `## [6대 감사 표면 전수 채점 의무]`,
-    ...WORKSPACE_UX_SURFACES_6.map(
+    ...catalog.map(
       (s) => `- **\`${s.surfaceId}\`** (\`${s.routePath}\` — ${s.titleKo}): ${s.coreTaskGoalKo}`,
     ),
     '',
@@ -1104,7 +1378,7 @@ export function compileWorkspaceUxCouncilReport(params: {
     }
 
     const scoredCount = Object.keys(parsed.verdicts ?? {}).filter((k) =>
-      catalogById.has(k as WorkspaceUxSurfaceId),
+      catalogById.has(k as AnyWorkspaceUxSurfaceId),
     ).length;
 
     providerSummaries.push({
@@ -1315,10 +1589,10 @@ export function buildFixtureWorkspaceUxRawReplies(
   const out = {} as Record<FrontierProvider, string>;
   for (const prov of FRONTIER_PROVIDERS) {
     const lens = WORKSPACE_UX_SPECIALIST_LENSES[prov];
-    const verdicts = {} as Record<WorkspaceUxSurfaceId, WorkspaceUxSurfaceVerdictInput>;
+    const verdicts: Partial<Record<AnyWorkspaceUxSurfaceId, WorkspaceUxSurfaceVerdictInput>> = {};
     for (const entry of catalog) {
       verdicts[entry.surfaceId] = {
-        status: entry.surfaceId === 'UX-HOME' ? 'PASS' : 'NEEDS_POLISH',
+        status: entry.surfaceId === 'UX-HOME' || entry.surfaceId === 'V2-BUYER-RECIPIENT' ? 'PASS' : 'NEEDS_POLISH',
         aspectScores: {
           ux_essentialism: 4,
           ux_microcopy: 4,

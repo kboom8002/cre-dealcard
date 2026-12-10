@@ -1,27 +1,17 @@
 /**
  * @file scripts/qa/workspace-ux-council-pack.ts
- * @description Phase 2 Multimodal Evidence Pack Extractor for System Home (`/broker`) & 4-Door Workspaces
- *   (`npm run qa:ux:council-pack`).
- *
- * Emits into `.data/qa-council/workspace-ux-pack/`:
- *   - `contact-sheet-workspaces-desktop.png` (3x2 grid of 1440x900 Desktop views)
- *   - `contact-sheet-workspaces-mobile.png`  (3x2 grid of 390x844 Mobile views)
- *   - `workspace-ux-evidence-bundle.md`      (PPGT R1/R2 telemetry + Interactive Control Map + CC-03 Blind Controls)
- *   - `workspace-ux-grounding.json`          (Span-grounding SSOT for `workspace-ux-council-ingest.ts`)
- *   - `prompt-gemini.md`                     (Steve Jobs / Jony Ive Radical Essentialist Lens)
- *   - `prompt-claude.md`                     (Korean Senior CRE Broker UX Microcopy Lens)
- *   - `prompt-chatgpt.md`                    (Don Norman Affordance, Poka-Yoke & 4-Door Flow Lens)
- *   - `pack-manifest.json`
- *
- * Enforces fail-loud `validateBrokerUxPersonas()`, `verifyBrokerUxAntiSycophancyControls()`,
- * `assertTestSessionIsolation()`, zero-write API interception, and `CC-05` zero-PII egress gate.
+ * @description Phase 2 Multimodal Evidence Pack Extractor:
+ *   - Pack v1 (`npm run qa:ux:council-pack`): System Home (`/broker`) & 4-Door Workspaces
+ *   - Pack v2 (`npm run qa:ux:council-pack:v2` / `--gen=2`): Upgraded R1 Real Telemetry
+ *     (WCAG contrast, clipped buttons, console/HTTP errors, `.sr-only`-clean visible copy, chrome vs list actions)
+ *     + 6 Interactive / Accessibility Edge / Buyer In-App Recipient Surfaces (`WORKSPACE_UX_V2_SURFACES_6`).
  */
 
 import { execSync, spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as dotenv from 'dotenv';
-import { chromium, type Browser, type Page } from '@playwright/test';
+import { chromium, type Browser, type BrowserContext, type Page } from '@playwright/test';
 
 dotenv.config({ path: path.resolve(process.cwd(), '.env.local') });
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
@@ -39,13 +29,16 @@ import {
 import {
   FRONTIER_PROVIDERS,
   WORKSPACE_UX_SURFACES_6,
+  WORKSPACE_UX_V2_SURFACES_6,
   buildSyntheticWorkspaceUxGroundingCatalog,
+  buildSyntheticWorkspaceUxV2GroundingCatalog,
   buildWorkspaceUxEvidenceBundleMarkdown,
   buildWorkspaceUxSpecialistPrompt,
   computeWorkspaceSurfacePpgtSummary,
   sanitizeViewportTelemetryForEgress,
   scrubCouncilTextPreservingDates,
   type WorkspaceSurfaceGroundingEntry,
+  type WorkspaceUxSurfaceSpec,
   type WorkspaceViewportTelemetry,
 } from '../../src/lib/qa/frontier-council';
 import { collectSourceGoldenNeedles } from './council-fixtures/fictionalize-golden';
@@ -61,18 +54,21 @@ interface CliArgs {
   skipCapture: boolean;
   baseUrl: string | null;
   port: number;
+  gen: 1 | 2;
 }
 
 function parseArgs(argv: string[]): CliArgs {
   let skipCapture = false;
   let baseUrl: string | null = null;
   let port = 3279;
+  let gen: 1 | 2 = 1;
   for (const a of argv) {
     if (a === '--skip-capture') skipCapture = true;
+    else if (a === '--gen=2' || a === '--v2') gen = 2;
     else if (a.startsWith('--base-url=')) baseUrl = a.slice('--base-url='.length).trim();
     else if (a.startsWith('--port=')) port = Number(a.slice('--port='.length)) || 3279;
   }
-  return { skipCapture, baseUrl, port };
+  return { skipCapture, baseUrl, port, gen };
 }
 
 function resolveGitShortSha(): string {
@@ -216,25 +212,120 @@ function buildNeedleScrubber(rootDir: string): (s: string) => string {
   };
 }
 
+interface PageRuntimeErrorTracker {
+  reset: () => void;
+  snapshot: () => { consoleErrorCount: number; httpErrorCount: number };
+}
+
+function attachRuntimeErrorTracker(page: Page): PageRuntimeErrorTracker {
+  let consoleErrorCount = 0;
+  let httpErrorCount = 0;
+  page.on('pageerror', () => {
+    consoleErrorCount += 1;
+  });
+  page.on('response', (res) => {
+    const url = res.url();
+    const status = res.status();
+    if (status >= 400 && (/\/api\//.test(url) || /\/rest\/v1\//.test(url))) {
+      httpErrorCount += 1;
+    }
+  });
+  return {
+    reset: () => {
+      consoleErrorCount = 0;
+      httpErrorCount = 0;
+    },
+    snapshot: () => ({ consoleErrorCount, httpErrorCount }),
+  };
+}
+
+async function waitWorkspaceHydrated(page: Page): Promise<void> {
+  await page.waitForLoadState('networkidle', { timeout: 6_000 }).catch(() => {});
+  await page
+    .waitForFunction(
+      `!document.body.innerText.includes('작업 공간 로딩 중') && !document.body.innerText.includes('편집실을 불러오는 중') && !document.body.innerText.includes('이전 부동산뉴스를 불러오는 중')`,
+      undefined,
+      { timeout: 8_000 },
+    )
+    .catch(() => {});
+  await page.waitForTimeout(550);
+}
+
 async function probeWorkspaceViewport(
   page: Page,
-  viewportLabel: 'desktop_1440x900' | 'mobile_390x844',
+  viewportLabel: 'desktop_1440x900' | 'mobile_390x844' | 'mobile_375x660',
   scrubFn: (s: string) => string,
+  runtimeErrors?: { consoleErrorCount: number; httpErrorCount: number },
+  opts?: { expectUnauthBuyer?: boolean },
 ): Promise<WorkspaceViewportTelemetry> {
   const raw = (await page.evaluate(`(() => {
     const vpW = window.innerWidth;
     const vpH = window.innerHeight;
+    const isHiddenA11y = (el) =>
+      Boolean(el && el.closest('.sr-only, [hidden], [aria-hidden="true"], script, style, noscript'));
     const isVis = (el) => {
-      if (!el || el.closest('.sr-only, [hidden], [aria-hidden="true"]')) return false;
+      if (!el || isHiddenA11y(el)) return false;
       const st = window.getComputedStyle(el);
       if (st.display === 'none' || st.visibility === 'hidden' || Number(st.opacity) === 0) return false;
       const r = el.getBoundingClientRect();
       return r.width > 2 && r.height > 2;
     };
 
+    const getCleanVisibleText = (root) => {
+      if (!root) return '';
+      const parts = [];
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+        acceptNode(node) {
+          const p = node.parentElement;
+          if (!p || isHiddenA11y(p)) return NodeFilter.FILTER_REJECT;
+          const st = window.getComputedStyle(p);
+          if (st.display === 'none' || st.visibility === 'hidden' || Number(st.opacity) === 0) {
+            return NodeFilter.FILTER_REJECT;
+          }
+          return NodeFilter.FILTER_ACCEPT;
+        },
+      });
+      let n;
+      while ((n = walker.nextNode())) {
+        const t = (n.nodeValue || '').replace(/\\s+/g, ' ').trim();
+        if (t) parts.push(t);
+      }
+      return parts.join(' ').replace(/\\s+/g, ' ').trim();
+    };
+
+    const parseRgb = (cssColor) => {
+      if (!cssColor) return null;
+      const m = cssColor.match(/rgba?\\(\\s*(\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)(?:\\s*,\\s*([0-9.]+))?\\s*\\)/);
+      if (!m) return null;
+      const a = m[4] !== undefined ? parseFloat(m[4]) : 1;
+      if (a < 0.15) return null;
+      return [Number(m[1]), Number(m[2]), Number(m[3]), a];
+    };
+    const relLum = (rgb) => {
+      const chan = (c) => {
+        const s = c / 255;
+        return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+      };
+      return 0.2126 * chan(rgb[0]) + 0.7152 * chan(rgb[1]) + 0.0722 * chan(rgb[2]);
+    };
+    const resolveEffectiveBg = (el) => {
+      let cur = el;
+      while (cur && cur !== document.documentElement) {
+        const parsed = parseRgb(window.getComputedStyle(cur).backgroundColor);
+        if (parsed && parsed[3] >= 0.65) return parsed;
+        cur = cur.parentElement;
+      }
+      return [248, 250, 252, 1];
+    };
+    const calcContrast = (fg, bg) => {
+      const l1 = relLum(fg);
+      const l2 = relLum(bg);
+      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    };
+
     const headings = Array.from(document.querySelectorAll('h1, h2, h3'))
       .filter(isVis)
-      .map((el) => (el.innerText || el.textContent || '').replace(/\\s+/g, ' ').trim())
+      .map((el) => getCleanVisibleText(el))
       .filter((t) => t.length >= 2 && t.length <= 64)
       .slice(0, 14);
 
@@ -243,17 +334,40 @@ async function probeWorkspaceViewport(
     ).filter(isVis);
 
     let aboveFoldActionCount = 0;
+    let chromeActionCount = 0;
     const primaryCtaLabels = [];
     const labelFreq = new Map();
     const sub44ButtonLabels = [];
     let sub44ButtonsCount = 0;
     const zeroCountChips = [];
+    const clippedButtonLabels = [];
+    let clippedButtonsCount = 0;
+    const lowContrastSamples = [];
+    let lowContrastCount = 0;
     const interactiveControls = [];
+
+    const isRepeatableListRow = (el) => {
+      const tid = el.getAttribute('data-testid') || '';
+      if (/^(dealcard-item-|im-list-item-|inbox-thread-|edition-item-|magazine-edition-item-)/.test(tid)) {
+        return true;
+      }
+      const inListCol = Boolean(
+        el.closest('[data-testid="workspace-col-list"], [data-testid="ws-date-grouped-list"]')
+      );
+      if (inListCol && el.tagName === 'BUTTON' && el.getAttribute('aria-current') !== null) {
+        return true;
+      }
+      if (inListCol && el.closest('[data-testid^="ws-date-group-"]')) {
+        return true;
+      }
+      return false;
+    };
 
     for (const el of interactiveEls) {
       const r = el.getBoundingClientRect();
+      const visibleTxt = getCleanVisibleText(el);
       const rawLabel = (
-        el.innerText ||
+        visibleTxt ||
         el.getAttribute('aria-label') ||
         el.getAttribute('title') ||
         ''
@@ -263,6 +377,10 @@ async function probeWorkspaceViewport(
 
       if (r.top >= 0 && r.top < vpH && r.left >= 0 && r.left < vpW) {
         aboveFoldActionCount += 1;
+        const isListRow = isRepeatableListRow(el);
+        if (!isListRow) {
+          chromeActionCount += 1;
+        }
         labelFreq.set(label, (labelFreq.get(label) || 0) + 1);
 
         const st = window.getComputedStyle(el);
@@ -280,6 +398,36 @@ async function probeWorkspaceViewport(
         if (isHighEmphasis && primaryCtaLabels.length < 6 && !primaryCtaLabels.includes(label)) {
           primaryCtaLabels.push(label);
         }
+
+        // Clipped button/tab probe (excludes repeatable list rows and explicit truncate children)
+        if (
+          !isListRow &&
+          !el.hasAttribute('disabled') &&
+          st.textOverflow !== 'ellipsis' &&
+          !el.querySelector('.truncate') &&
+          (st.overflowX === 'hidden' || st.overflow === 'hidden') &&
+          el.scrollWidth > el.clientWidth + 5
+        ) {
+          clippedButtonsCount += 1;
+          if (clippedButtonLabels.length < 6) {
+            clippedButtonLabels.push(label);
+          }
+        }
+
+        // WCAG contrast probe on non-disabled buttons/tabs with opaque backgrounds
+        if (!el.hasAttribute('disabled') && el.getAttribute('aria-disabled') !== 'true') {
+          const fgRgb = parseRgb(st.color);
+          const bgRgb = resolveEffectiveBg(el);
+          if (fgRgb && bgRgb) {
+            const ratio = calcContrast(fgRgb, bgRgb);
+            if (ratio < 3.1) {
+              lowContrastCount += 1;
+              if (lowContrastSamples.length < 5) {
+                lowContrastSamples.push(label + '(' + ratio.toFixed(1) + ':1)');
+              }
+            }
+          }
+        }
       }
 
       if (vpW <= 480 && (r.height < 42 || r.width < 42) && r.top >= 0 && r.top < vpH) {
@@ -295,7 +443,7 @@ async function probeWorkspaceViewport(
 
       if (interactiveControls.length < 28) {
         const href = el.getAttribute('href') || el.getAttribute('role') || el.tagName.toLowerCase();
-        interactiveControls.push({ label, roleOrHref: href.slice(0, 72) });
+        interactiveControls.push({ label, roleOrHref: href });
       }
     }
 
@@ -316,7 +464,7 @@ async function probeWorkspaceViewport(
       .filter((el) => {
         if (el.children.length > 1) return false;
         if (el.closest('button, a[href], [role="tab"], [role="button"]')) return false;
-        const txt = (el.innerText || '').replace(/\\s+/g, ' ').trim();
+        const txt = getCleanVisibleText(el);
         if (txt.length < 2 || txt.length > 22) return false;
         const st = window.getComputedStyle(el);
         const br = parseFloat(st.borderRadius || '0');
@@ -326,7 +474,7 @@ async function probeWorkspaceViewport(
 
     const badges = [];
     for (const b of badgeCandidates) {
-      const t = (b.innerText || '').replace(/\\s+/g, ' ').trim();
+      const t = getCleanVisibleText(b);
       if (t && !badges.includes(t) && badges.length < 14) badges.push(t);
     }
 
@@ -343,11 +491,13 @@ async function probeWorkspaceViewport(
       }
     }
 
-    const bodyText = (document.body.innerText || '').replace(/\\s+/g, ' ').trim();
-    const hasSaveOrSafetySignal = /저장|자동|블라인드|비공개|보호|연결|실시간/.test(bodyText);
+    const bodyText = getCleanVisibleText(document.body);
+    const hasSaveOrSafetySignal = /저장|자동|블라인드|비공개|보호|연결|실시간|등록번호|공인중개사/.test(bodyText);
+    const onLoginPath = window.location.pathname.startsWith('/login');
 
     return {
       aboveFoldActionCount,
+      chromeActionCount,
       primaryCtaCount: primaryCtaLabels.length,
       primaryCtaLabels,
       duplicateCtaLabels,
@@ -357,6 +507,11 @@ async function probeWorkspaceViewport(
       sub44ButtonLabels,
       sub16InputsCount,
       zeroCountChips,
+      clippedButtonsCount,
+      clippedButtonLabels,
+      lowContrastCount,
+      lowContrastSamples,
+      onLoginPath,
       col3PreviewTopYPx,
       hasSaveOrSafetySignal,
       headings,
@@ -364,19 +519,27 @@ async function probeWorkspaceViewport(
       badges,
       visibleCopyExcerpt: bodyText.slice(0, 1400),
     };
-  })()`)) as Omit<WorkspaceViewportTelemetry, 'viewportLabel'>;
+  })()`)) as Omit<
+    WorkspaceViewportTelemetry,
+    'viewportLabel' | 'consoleErrorCount' | 'httpErrorCount' | 'blockingModalOrLoginWallDetected'
+  > & { onLoginPath: boolean };
 
   return sanitizeViewportTelemetryForEgress({
     viewportLabel,
     ...raw,
+    consoleErrorCount: runtimeErrors?.consoleErrorCount ?? 0,
+    httpErrorCount: runtimeErrors?.httpErrorCount ?? 0,
+    blockingModalOrLoginWallDetected: Boolean(opts?.expectUnauthBuyer && raw.onLoginPath),
     primaryCtaLabels: raw.primaryCtaLabels.map(scrubFn),
     duplicateCtaLabels: raw.duplicateCtaLabels.map(scrubFn),
     sub44ButtonLabels: raw.sub44ButtonLabels.map(scrubFn),
     zeroCountChips: raw.zeroCountChips.map(scrubFn),
+    clippedButtonLabels: (raw.clippedButtonLabels ?? []).map(scrubFn),
+    lowContrastSamples: (raw.lowContrastSamples ?? []).map(scrubFn),
     headings: raw.headings.map(scrubFn),
     interactiveControls: raw.interactiveControls.map((c) => ({
       label: scrubFn(c.label),
-      roleOrHref: scrubFn(c.roleOrHref),
+      roleOrHref: scrubFn(c.roleOrHref).slice(0, 120),
     })),
     badges: raw.badges.map(scrubFn),
     visibleCopyExcerpt: scrubFn(raw.visibleCopyExcerpt),
@@ -412,6 +575,8 @@ async function renderFramedWorkspaceContactSheet(params: {
   const cardW = isDesktop ? 740 : 390;
   const imgH = isDesktop ? 462 : 844;
   const boardW = 3 * cardW + 4 * 20;
+  const imgFit = isDesktop ? 'cover' : 'contain';
+  const imgBg = isDesktop ? '#F8FAFC' : '#0F172A';
 
   const cardsHtml = validPanels
     .map((p) => {
@@ -424,7 +589,7 @@ async function renderFramedWorkspaceContactSheet(params: {
           </div>
           <span style="color:#93C5FD;font-size:11.5px;font-weight:800;flex-shrink:0;">R2 ${p.r2Mean.toFixed(2)} · 액션 ${p.actionCount}${!isDesktop ? ` · <44px ${p.sub44Count}` : ''}</span>
         </div>
-        <img src="data:image/png;base64,${b64}" style="width:${cardW}px;height:${imgH}px;object-fit:cover;display:block;background:#F8FAFC;" />
+        <img src="data:image/png;base64,${b64}" style="width:${cardW}px;height:${imgH}px;object-fit:${imgFit};display:block;background:${imgBg};" />
       </div>`;
     })
     .join('');
@@ -453,6 +618,282 @@ async function renderFramedWorkspaceContactSheet(params: {
   }
 }
 
+async function discoverPublishedDealCardPaths(page: Page, activeBaseUrl: string): Promise<string[]> {
+  try {
+    const paths = await page.evaluate(async () => {
+      const res = await fetch('/api/broker/workspace/summary', { credentials: 'include' });
+      if (!res.ok) return [];
+      const data = (await res.json()) as {
+        dealcards?: Array<{ id?: string; buildingId?: string; status?: string; shareUrl?: string }>;
+        imList?: Array<{ id?: string; buildingId?: string; status?: string }>;
+      };
+      const candidates: string[] = [];
+      for (const dc of data.dealcards ?? []) {
+        if (dc.shareUrl && dc.shareUrl.startsWith('/dc/')) {
+          candidates.push(dc.shareUrl);
+        } else if (dc.status === 'sent' || dc.status === 'published') {
+          const bid = dc.buildingId || dc.id;
+          if (bid) candidates.push(`/dc/${encodeURIComponent(bid)}`);
+        }
+      }
+      for (const im of data.imList ?? []) {
+        if (im.status === 'published') {
+          const bid = im.buildingId || im.id;
+          if (bid) candidates.push(`/dc/${encodeURIComponent(bid)}`);
+        }
+      }
+      return Array.from(new Set(candidates)).slice(0, 6);
+    });
+    if (paths.length > 0) return paths;
+  } catch {
+    // fallback below
+  }
+  return [`${new URL(activeBaseUrl).pathname.replace(/\/$/, '')}/qa-showcase`];
+}
+
+async function captureV2SurfacePair(params: {
+  spec: WorkspaceUxSurfaceSpec;
+  activeBaseUrl: string;
+  browser: Browser;
+  adaptedStorageState: ReturnType<typeof buildHostAdaptedStorageState>;
+  shotsDir: string;
+  scrubFn: (s: string) => string;
+  publishedBuyerPaths: string[];
+}): Promise<{ desktopTel: WorkspaceViewportTelemetry; mobileTel: WorkspaceViewportTelemetry; deskPng: string; mobPng: string }> {
+  const { spec, activeBaseUrl, browser, adaptedStorageState, shotsDir, scrubFn, publishedBuyerPaths } = params;
+  const sid = spec.surfaceId;
+  const deskPng = path.join(shotsDir, `${sid}_desktop.png`);
+  const mobPng = path.join(shotsDir, `${sid}_mobile.png`);
+
+  if (sid === 'V2-BUYER-RECIPIENT') {
+    const deskCtx = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+      locale: 'ko-KR',
+    });
+    const mobCtx = await browser.newContext({
+      viewport: { width: 375, height: 660 },
+      isMobile: true,
+      hasTouch: true,
+      locale: 'ko-KR',
+      userAgent:
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 KAKAOTALK 10.6.0',
+    });
+    await installZeroWriteAndAssetMaskRoutes(deskCtx);
+    await installZeroWriteAndAssetMaskRoutes(mobCtx);
+
+    try {
+      const deskPage = await deskCtx.newPage();
+      const mobPage = await mobCtx.newPage();
+      const deskErr = attachRuntimeErrorTracker(deskPage);
+      const mobErr = attachRuntimeErrorTracker(mobPage);
+
+      let chosenUrl = `${activeBaseUrl}${publishedBuyerPaths[0] ?? '/qa-showcase'}`;
+      for (const rel of publishedBuyerPaths) {
+        const tryUrl = `${activeBaseUrl}${rel}`;
+        deskErr.reset();
+        const resp = await deskPage.goto(tryUrl, { waitUntil: 'domcontentloaded', timeout: 35_000 }).catch(() => null);
+        await deskPage.waitForTimeout(600);
+        const bodyTxt = await deskPage.evaluate(() => document.body?.innerText || '').catch(() => '');
+        if (resp && resp.status() < 400 && !/페이지를 찾을 수 없|404|존재하지 않는/.test(bodyTxt)) {
+          chosenUrl = tryUrl;
+          break;
+        }
+      }
+
+      await deskPage.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => {});
+      await maskLiveDomPiiInPlace(deskPage);
+      const desktopTel = await probeWorkspaceViewport(
+        deskPage,
+        'desktop_1440x900',
+        scrubFn,
+        deskErr.snapshot(),
+        { expectUnauthBuyer: true },
+      );
+      await deskPage.screenshot({ path: deskPng, fullPage: false });
+
+      mobErr.reset();
+      await mobPage.goto(chosenUrl, { waitUntil: 'domcontentloaded', timeout: 35_000 });
+      await mobPage.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => {});
+      await mobPage.waitForTimeout(600);
+      await maskLiveDomPiiInPlace(mobPage);
+      const mobileTel = await probeWorkspaceViewport(
+        mobPage,
+        'mobile_375x660',
+        scrubFn,
+        mobErr.snapshot(),
+        { expectUnauthBuyer: true },
+      );
+      await mobPage.screenshot({ path: mobPng, fullPage: false });
+
+      return { desktopTel, mobileTel, deskPng, mobPng };
+    } finally {
+      await deskCtx.close();
+      await mobCtx.close();
+    }
+  }
+
+  const configureContext = async (ctx: BrowserContext) => {
+    await installZeroWriteAndAssetMaskRoutes(ctx);
+    if (sid === 'V2-EDGE-ZERO') {
+      await ctx.addInitScript(`(() => {
+        try {
+          for (const k of Object.keys(window.localStorage)) {
+            if (/dealcard|workspace|memo|draft/i.test(k)) {
+              window.localStorage.removeItem(k);
+            }
+          }
+        } catch {}
+      })()`);
+      await ctx.route('**/api/broker/workspace/summary*', async (route) => {
+        if (route.request().method() === 'GET') {
+          await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              ok: true,
+              dealcards: [],
+              imList: [],
+              memos: [],
+              inboxCount: 0,
+              pendingGateCount: 0,
+            }),
+          });
+          return;
+        }
+        await route.continue();
+      });
+    } else if (sid === 'V2-EDGE-XLARGE') {
+      await ctx.addInitScript(`(() => {
+        try {
+          window.localStorage.setItem('credeal-workspace-font-scale-v1', 'xlarge');
+          window.localStorage.setItem('cre-font-scale', 'xlarge');
+          document.documentElement.dataset.fontScale = 'xlarge';
+        } catch {}
+      })()`);
+    }
+  };
+
+  const runChoreography = async (page: Page, mode: 'desktop' | 'mobile') => {
+    if (sid === 'V2-EDGE-ZERO') {
+      await page.goto(`${activeBaseUrl}/broker/w/dealcards`, { waitUntil: 'domcontentloaded', timeout: 45_000 });
+      await waitWorkspaceHydrated(page);
+    } else if (sid === 'V2-EDGE-XLARGE') {
+      await page.goto(`${activeBaseUrl}/broker/w/im`, { waitUntil: 'domcontentloaded', timeout: 45_000 });
+      await waitWorkspaceHydrated(page);
+      if (mode === 'mobile') {
+        await page
+          .locator('[data-testid^="im-list-item-"], button:has-text("발행됨")')
+          .first()
+          .click({ timeout: 3_000 })
+          .catch(() => {});
+        await page.waitForTimeout(350);
+      }
+      await page.evaluate(() => {
+        document.documentElement.dataset.fontScale = 'xlarge';
+        window.dispatchEvent(new CustomEvent('credeal:font-scale-change', { detail: 'xlarge' }));
+      });
+      await page.waitForTimeout(350);
+    } else if (sid === 'V2-FLOW-NL-SEND') {
+      await page.goto(`${activeBaseUrl}/broker/w/newsletter`, { waitUntil: 'domcontentloaded', timeout: 45_000 });
+      await waitWorkspaceHydrated(page);
+      const stepLabel = mode === 'desktop' ? '2. 내용' : '3. 보내기';
+      await page.locator(`button:has-text("${stepLabel}")`).first().click({ timeout: 3_500 }).catch(() => {});
+      await page.waitForTimeout(500);
+    } else if (sid === 'V2-FLOW-DC-SHARE') {
+      await page.goto(`${activeBaseUrl}/broker/w/dealcards?tab=editor`, {
+        waitUntil: 'domcontentloaded',
+        timeout: 45_000,
+      });
+      await waitWorkspaceHydrated(page);
+      await page.locator('button:has-text("펼쳐서 수정")').first().click({ timeout: 2_500 }).catch(() => {});
+      await page.waitForTimeout(250);
+      await page.locator('button:has-text("카톡으로 보내기")').first().click({ timeout: 3_000 }).catch(() => {});
+      await page.waitForTimeout(500);
+    } else if (sid === 'V2-FLOW-IM-DECK') {
+      await page.goto(`${activeBaseUrl}/broker/w/im`, { waitUntil: 'domcontentloaded', timeout: 45_000 });
+      await waitWorkspaceHydrated(page);
+      if (mode === 'desktop') {
+        await page
+          .locator('[data-testid="im-editor-tab-rentroll"], button:has-text("2. 임대현황")')
+          .first()
+          .click({ timeout: 3_000 })
+          .catch(() => {});
+        await page.locator('button:has-text("발표자료")').first().click({ timeout: 3_000 }).catch(() => {});
+        await page.waitForTimeout(650);
+      } else {
+        await page
+          .locator('[data-testid^="im-list-item-"], button:has-text("발행됨")')
+          .first()
+          .click({ timeout: 3_000 })
+          .catch(() => {});
+        await page.waitForTimeout(350);
+        await page
+          .locator('[data-testid="mobile-tab-preview"], button:has-text("미리보기")')
+          .first()
+          .click({ timeout: 3_000 })
+          .catch(() => {});
+        await page.waitForTimeout(300);
+        await page.locator('button:has-text("발표자료")').first().click({ timeout: 3_000 }).catch(() => {});
+        await page.waitForTimeout(600);
+      }
+    }
+  };
+
+  const deskCtx = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    locale: 'ko-KR',
+    storageState: adaptedStorageState,
+  });
+  const mobCtx = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    locale: 'ko-KR',
+    storageState: adaptedStorageState,
+  });
+  await configureContext(deskCtx);
+  await configureContext(mobCtx);
+
+  try {
+    const deskPage = await deskCtx.newPage();
+    const mobPage = await mobCtx.newPage();
+    const deskErr = attachRuntimeErrorTracker(deskPage);
+    const mobErr = attachRuntimeErrorTracker(mobPage);
+
+    deskErr.reset();
+    await runChoreography(deskPage, 'desktop');
+    if (new URL(deskPage.url()).pathname.startsWith('/login')) {
+      throw new Error(
+        `[workspace-ux-pack:v2] Auth redirect to /login detected on ${sid} (${deskPage.url()}).`,
+      );
+    }
+    await maskLiveDomPiiInPlace(deskPage);
+    const desktopTel = await probeWorkspaceViewport(
+      deskPage,
+      'desktop_1440x900',
+      scrubFn,
+      deskErr.snapshot(),
+    );
+    await deskPage.screenshot({ path: deskPng, fullPage: false });
+
+    mobErr.reset();
+    await runChoreography(mobPage, 'mobile');
+    await maskLiveDomPiiInPlace(mobPage);
+    const mobileTel = await probeWorkspaceViewport(
+      mobPage,
+      'mobile_390x844',
+      scrubFn,
+      mobErr.snapshot(),
+    );
+    await mobPage.screenshot({ path: mobPng, fullPage: false });
+
+    return { desktopTel, mobileTel, deskPng, mobPng };
+  } finally {
+    await deskCtx.close();
+    await mobCtx.close();
+  }
+}
+
 async function main(): Promise<void> {
   const personaCheck = validateBrokerUxPersonas();
   if (!personaCheck.valid) {
@@ -465,9 +906,16 @@ async function main(): Promise<void> {
 
   const rootDir = process.cwd();
   const args = parseArgs(process.argv.slice(2));
-  const packDir = path.join(rootDir, '.data', 'qa-council', 'workspace-ux-pack');
-  const inboxDir = path.join(rootDir, '.data', 'qa-council', 'workspace-ux-inbox');
-  const shotsDir = path.join(rootDir, '.data', 'qa-council', 'work', 'workspace-ux-shots');
+  const isV2 = args.gen === 2;
+  const packDir = path.join(rootDir, '.data', 'qa-council', isV2 ? 'workspace-ux-pack-v2' : 'workspace-ux-pack');
+  const inboxDir = path.join(rootDir, '.data', 'qa-council', isV2 ? 'workspace-ux-inbox-v2' : 'workspace-ux-inbox');
+  const shotsDir = path.join(
+    rootDir,
+    '.data',
+    'qa-council',
+    'work',
+    isV2 ? 'workspace-ux-v2-shots' : 'workspace-ux-shots',
+  );
 
   fs.mkdirSync(packDir, { recursive: true });
   fs.mkdirSync(inboxDir, { recursive: true });
@@ -475,9 +923,9 @@ async function main(): Promise<void> {
 
   const now = new Date();
   const compactIso = now.toISOString().replace(/[-:.TZ]/g, '');
-  const packId = `pack-${compactIso.slice(0, 8)}-t${compactIso.slice(8, 14)}`;
+  const packId = `${isV2 ? 'packv2' : 'pack'}-${compactIso.slice(0, 8)}-t${compactIso.slice(8, 14)}`;
   const sha = resolveGitShortSha();
-  const buildStamp = `cre-ux-workspaces-${sha}`;
+  const buildStamp = isV2 ? `cre-ux-v2-${sha}` : `cre-ux-workspaces-${sha}`;
   const scrubFn = buildNeedleScrubber(rootDir);
 
   let catalog: WorkspaceSurfaceGroundingEntry[] = [];
@@ -486,7 +934,9 @@ async function main(): Promise<void> {
   let captureMode: 'live_isolated' | 'synthetic_fallback' = 'synthetic_fallback';
 
   if (args.skipCapture) {
-    catalog = buildSyntheticWorkspaceUxGroundingCatalog();
+    catalog = isV2
+      ? buildSyntheticWorkspaceUxV2GroundingCatalog()
+      : buildSyntheticWorkspaceUxGroundingCatalog();
   } else {
     const authPath = path.join(rootDir, 'e2e', '.auth', 'user.json');
     const hasAuth = assertTestSessionIsolation(authPath);
@@ -505,25 +955,6 @@ async function main(): Promise<void> {
     const adaptedStorageState = buildHostAdaptedStorageState(authPath, activeBaseUrl);
     const browser = await chromium.launch({ headless: true });
     try {
-      const desktopCtx = await browser.newContext({
-        viewport: { width: 1440, height: 900 },
-        locale: 'ko-KR',
-        storageState: adaptedStorageState,
-      });
-      await installZeroWriteAndAssetMaskRoutes(desktopCtx);
-
-      const mobileCtx = await browser.newContext({
-        viewport: { width: 390, height: 844 },
-        isMobile: true,
-        hasTouch: true,
-        locale: 'ko-KR',
-        storageState: adaptedStorageState,
-      });
-      await installZeroWriteAndAssetMaskRoutes(mobileCtx);
-
-      const desktopPage = await desktopCtx.newPage();
-      const mobilePage = await mobileCtx.newPage();
-
       const desktopPanels: Array<{
         surfaceId: string;
         titleKo: string;
@@ -535,87 +966,170 @@ async function main(): Promise<void> {
       }> = [];
       const mobilePanels: typeof desktopPanels = [];
 
-      for (const spec of WORKSPACE_UX_SURFACES_6) {
-        const targetUrl = `${activeBaseUrl}${spec.routePath}`;
+      if (!isV2) {
+        const desktopCtx = await browser.newContext({
+          viewport: { width: 1440, height: 900 },
+          locale: 'ko-KR',
+          storageState: adaptedStorageState,
+        });
+        await installZeroWriteAndAssetMaskRoutes(desktopCtx);
 
-        // 1) Desktop 1440x900 capture + R1 probe
-        await desktopPage.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 45_000 });
-        await desktopPage.waitForLoadState('networkidle', { timeout: 6_000 }).catch(() => {});
-        await desktopPage
-          .waitForFunction(
-            `!document.body.innerText.includes('작업 공간 로딩 중') && !document.body.innerText.includes('편집실을 불러오는 중') && !document.body.innerText.includes('이전 부동산뉴스를 불러오는 중')`,
-            undefined,
-            { timeout: 8_000 },
-          )
-          .catch(() => {});
-        await desktopPage.waitForTimeout(550);
-        if (new URL(desktopPage.url()).pathname.startsWith('/login')) {
-          throw new Error(
-            `[workspace-ux-pack] Auth redirect to /login detected while capturing ${spec.routePath} (${desktopPage.url()}). Refresh e2e/.auth/user.json.`,
+        const mobileCtx = await browser.newContext({
+          viewport: { width: 390, height: 844 },
+          isMobile: true,
+          hasTouch: true,
+          locale: 'ko-KR',
+          storageState: adaptedStorageState,
+        });
+        await installZeroWriteAndAssetMaskRoutes(mobileCtx);
+
+        const desktopPage = await desktopCtx.newPage();
+        const mobilePage = await mobileCtx.newPage();
+        const deskErr = attachRuntimeErrorTracker(desktopPage);
+        const mobErr = attachRuntimeErrorTracker(mobilePage);
+
+        for (const spec of WORKSPACE_UX_SURFACES_6) {
+          const targetUrl = `${activeBaseUrl}${spec.routePath}`;
+
+          deskErr.reset();
+          await desktopPage.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 45_000 });
+          await waitWorkspaceHydrated(desktopPage);
+          if (new URL(desktopPage.url()).pathname.startsWith('/login')) {
+            throw new Error(
+              `[workspace-ux-pack] Auth redirect to /login detected while capturing ${spec.routePath} (${desktopPage.url()}). Refresh e2e/.auth/user.json.`,
+            );
+          }
+          await maskLiveDomPiiInPlace(desktopPage);
+          const desktopTel = await probeWorkspaceViewport(
+            desktopPage,
+            'desktop_1440x900',
+            scrubFn,
+            deskErr.snapshot(),
           );
+          const deskPng = path.join(shotsDir, `${spec.surfaceId}_desktop.png`);
+          await desktopPage.screenshot({ path: deskPng, fullPage: false });
+
+          mobErr.reset();
+          await mobilePage.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 45_000 });
+          await waitWorkspaceHydrated(mobilePage);
+          await maskLiveDomPiiInPlace(mobilePage);
+          const mobileTel = await probeWorkspaceViewport(
+            mobilePage,
+            'mobile_390x844',
+            scrubFn,
+            mobErr.snapshot(),
+          );
+          const mobPng = path.join(shotsDir, `${spec.surfaceId}_mobile.png`);
+          await mobilePage.screenshot({ path: mobPng, fullPage: false });
+
+          const ppgtSummary = computeWorkspaceSurfacePpgtSummary({
+            spec,
+            desktop: desktopTel,
+            mobile: mobileTel,
+          });
+
+          catalog.push({
+            surfaceId: spec.surfaceId,
+            routePath: spec.routePath,
+            titleKo: spec.titleKo,
+            doorRoleKo: spec.doorRoleKo,
+            coreTaskGoalKo: spec.coreTaskGoalKo,
+            tuningPersonaIds: spec.tuningPersonaIds,
+            keyAuditQuestionsKo: spec.keyAuditQuestionsKo,
+            desktop: desktopTel,
+            mobile: mobileTel,
+            ppgtSummary,
+          });
+
+          desktopPanels.push({
+            surfaceId: spec.surfaceId,
+            titleKo: spec.titleKo,
+            routePath: spec.routePath,
+            r2Mean: ppgtSummary.meanR2Overall,
+            actionCount: desktopTel.aboveFoldActionCount,
+            sub44Count: desktopTel.sub44ButtonsCount,
+            pngPath: deskPng,
+          });
+          mobilePanels.push({
+            surfaceId: spec.surfaceId,
+            titleKo: spec.titleKo,
+            routePath: spec.routePath,
+            r2Mean: ppgtSummary.meanR2Overall,
+            actionCount: mobileTel.aboveFoldActionCount,
+            sub44Count: mobileTel.sub44ButtonsCount,
+            pngPath: mobPng,
+          });
         }
-        await maskLiveDomPiiInPlace(desktopPage);
-        const desktopTel = await probeWorkspaceViewport(desktopPage, 'desktop_1440x900', scrubFn);
-        const deskPng = path.join(shotsDir, `${spec.surfaceId}_desktop.png`);
-        await desktopPage.screenshot({ path: deskPng, fullPage: false });
 
-        // 2) Mobile 390x844 capture + R1 probe
-        await mobilePage.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 45_000 });
-        await mobilePage.waitForLoadState('networkidle', { timeout: 6_000 }).catch(() => {});
-        await mobilePage
-          .waitForFunction(
-            `!document.body.innerText.includes('작업 공간 로딩 중') && !document.body.innerText.includes('편집실을 불러오는 중') && !document.body.innerText.includes('이전 부동산뉴스를 불러오는 중')`,
-            undefined,
-            { timeout: 8_000 },
-          )
-          .catch(() => {});
-        await mobilePage.waitForTimeout(550);
-        await maskLiveDomPiiInPlace(mobilePage);
-        const mobileTel = await probeWorkspaceViewport(mobilePage, 'mobile_390x844', scrubFn);
-        const mobPng = path.join(shotsDir, `${spec.surfaceId}_mobile.png`);
-        await mobilePage.screenshot({ path: mobPng, fullPage: false });
+        await desktopCtx.close();
+        await mobileCtx.close();
+      } else {
+        // Discover published dealcard URL once using authenticated helper context
+        const discoveryCtx = await browser.newContext({
+          viewport: { width: 1280, height: 800 },
+          locale: 'ko-KR',
+          storageState: adaptedStorageState,
+        });
+        await installZeroWriteAndAssetMaskRoutes(discoveryCtx);
+        let publishedBuyerPaths: string[] = ['/qa-showcase'];
+        try {
+          const discPage = await discoveryCtx.newPage();
+          await discPage.goto(`${activeBaseUrl}/broker`, { waitUntil: 'domcontentloaded', timeout: 35_000 });
+          publishedBuyerPaths = await discoverPublishedDealCardPaths(discPage, activeBaseUrl);
+        } finally {
+          await discoveryCtx.close();
+        }
 
-        const ppgtSummary = computeWorkspaceSurfacePpgtSummary({
-          spec,
-          desktop: desktopTel,
-          mobile: mobileTel,
-        });
+        for (const spec of WORKSPACE_UX_V2_SURFACES_6) {
+          const { desktopTel, mobileTel, deskPng, mobPng } = await captureV2SurfacePair({
+            spec,
+            activeBaseUrl,
+            browser,
+            adaptedStorageState,
+            shotsDir,
+            scrubFn,
+            publishedBuyerPaths,
+          });
 
-        catalog.push({
-          surfaceId: spec.surfaceId,
-          routePath: spec.routePath,
-          titleKo: spec.titleKo,
-          doorRoleKo: spec.doorRoleKo,
-          coreTaskGoalKo: spec.coreTaskGoalKo,
-          tuningPersonaIds: spec.tuningPersonaIds,
-          keyAuditQuestionsKo: spec.keyAuditQuestionsKo,
-          desktop: desktopTel,
-          mobile: mobileTel,
-          ppgtSummary,
-        });
+          const ppgtSummary = computeWorkspaceSurfacePpgtSummary({
+            spec,
+            desktop: desktopTel,
+            mobile: mobileTel,
+          });
 
-        desktopPanels.push({
-          surfaceId: spec.surfaceId,
-          titleKo: spec.titleKo,
-          routePath: spec.routePath,
-          r2Mean: ppgtSummary.meanR2Overall,
-          actionCount: desktopTel.aboveFoldActionCount,
-          sub44Count: desktopTel.sub44ButtonsCount,
-          pngPath: deskPng,
-        });
-        mobilePanels.push({
-          surfaceId: spec.surfaceId,
-          titleKo: spec.titleKo,
-          routePath: spec.routePath,
-          r2Mean: ppgtSummary.meanR2Overall,
-          actionCount: mobileTel.aboveFoldActionCount,
-          sub44Count: mobileTel.sub44ButtonsCount,
-          pngPath: mobPng,
-        });
+          catalog.push({
+            surfaceId: spec.surfaceId,
+            routePath: spec.routePath,
+            titleKo: spec.titleKo,
+            doorRoleKo: spec.doorRoleKo,
+            coreTaskGoalKo: spec.coreTaskGoalKo,
+            tuningPersonaIds: spec.tuningPersonaIds,
+            keyAuditQuestionsKo: spec.keyAuditQuestionsKo,
+            desktop: desktopTel,
+            mobile: mobileTel,
+            ppgtSummary,
+          });
+
+          desktopPanels.push({
+            surfaceId: spec.surfaceId,
+            titleKo: spec.titleKo,
+            routePath: spec.routePath,
+            r2Mean: ppgtSummary.meanR2Overall,
+            actionCount: desktopTel.chromeActionCount ?? desktopTel.aboveFoldActionCount,
+            sub44Count: desktopTel.sub44ButtonsCount,
+            pngPath: deskPng,
+          });
+          mobilePanels.push({
+            surfaceId: spec.surfaceId,
+            titleKo: spec.titleKo,
+            routePath: spec.routePath,
+            r2Mean: ppgtSummary.meanR2Overall,
+            actionCount: mobileTel.chromeActionCount ?? mobileTel.aboveFoldActionCount,
+            sub44Count: mobileTel.sub44ButtonsCount,
+            pngPath: mobPng,
+          });
+        }
       }
-
-      await desktopCtx.close();
-      await mobileCtx.close();
 
       desktopSheetWritten = await renderFramedWorkspaceContactSheet({
         browser,
@@ -648,6 +1162,7 @@ async function main(): Promise<void> {
   const manifestJson = JSON.stringify(
     {
       schemaVersion: 'cre-workspace-ux-pack-manifest/1.0',
+      generation: args.gen,
       packId,
       buildStamp,
       generatedAtIso,
@@ -694,8 +1209,10 @@ async function main(): Promise<void> {
     );
   }
 
-  console.log(`✅ [workspace-ux-council-pack] Pack=${packId} (${buildStamp})`);
-  console.log(`   - Surfaces Audited:  ${catalog.length} (UX-HOME + 4 Workspaces)`);
+  console.log(`✅ [workspace-ux-council-pack${isV2 ? ':v2' : ''}] Pack=${packId} (${buildStamp})`);
+  console.log(
+    `   - Surfaces Audited:  ${catalog.length} (${isV2 ? 'Pack v2 Edge + Flow + Buyer Recipient' : 'UX-HOME + 4 Workspaces'})`,
+  );
   console.log(`   - Contact Sheets:    Desktop=${desktopSheetWritten}, Mobile=${mobileSheetWritten}`);
   console.log(`   - CC-05 Egress Gate: PASS (0 PII / 0 Golden Needle leaks)`);
   console.log(`   - Pack Directory:    ${packDir}`);

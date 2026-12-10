@@ -2664,6 +2664,25 @@ function DealCardsWorkspaceInner() {
     }
 
     const prevSnapshot = [...itemsRef.current];
+    const deletedIndex = prevSnapshot.findIndex((it) =>
+      getDealCardAliasIds(it as HydratedDealCardItem).some((aid) =>
+        targetAliases.includes(aid)
+      )
+    );
+    const restoreSingleDeletedItem = () => {
+      const current = [...itemsRef.current];
+      const alreadyExists = current.some((it) =>
+        getDealCardAliasIds(it as HydratedDealCardItem).some((aid) =>
+          targetAliases.includes(aid)
+        )
+      );
+      if (alreadyExists) return current;
+      const insertAt =
+        deletedIndex >= 0 ? Math.min(deletedIndex, current.length) : 0;
+      const next = [...current];
+      next.splice(insertAt, 0, target);
+      return next;
+    };
     const remaining = prevSnapshot.filter(
       (it) =>
         !getDealCardAliasIds(it as HydratedDealCardItem).some((aid) =>
@@ -2713,11 +2732,12 @@ function DealCardsWorkspaceInner() {
         inFlightDeletedIdsRef.current.delete(aid);
       }
       userInteractedRef.current = true;
-      itemsRef.current = prevSnapshot;
-      setItems(prevSnapshot);
-      persistItems(prevSnapshot);
+      const restoredList = restoreSingleDeletedItem();
+      itemsRef.current = restoredList;
+      setItems(restoredList);
+      persistItems(restoredList);
       const restoreTargetId = prevSelectedId || target.id;
-      const restoreTarget = prevSnapshot.find((it) => it.id === restoreTargetId) || target;
+      const restoreTarget = restoredList.find((it) => it.id === restoreTargetId) || target;
       resolvedActiveIdRef.current = restoreTarget.id;
       setSelectedId(restoreTarget.id);
       setCurrentCard4(restoreTarget.card4);
@@ -2746,9 +2766,10 @@ function DealCardsWorkspaceInner() {
               inFlightDeletedIdsRef.current.delete(aid);
             }
             userInteractedRef.current = true;
-            itemsRef.current = prevSnapshot;
-            setItems(prevSnapshot);
-            persistItems(prevSnapshot);
+            const restoredList = restoreSingleDeletedItem();
+            itemsRef.current = restoredList;
+            setItems(restoredList);
+            persistItems(restoredList);
             setSelectedMemoOnlyId(null);
             setSelectedId(target.id);
             setCurrentCard4(target.card4);
@@ -3251,9 +3272,12 @@ function DealCardsWorkspaceInner() {
     <div className={isDealCardPreGeneration ? "hidden xl:block space-y-1.5" : "space-y-1.5"}>
       <p
         data-testid="dealcard-presend-blind-reassurance"
-        className="text-center text-sm font-semibold text-[#515154]"
+        className="text-center text-xs sm:text-sm font-semibold text-[#515154]"
       >
-        🔒 메모 속 번지·소유주 연락처·임차인 상호는 고객에게 안 보여요 · 제목·장점도 보내기 전 자동 점검해요
+        <span className="sm:hidden">🔒 번지·소유주 연락처·임차인 상호 자동 가림 (보내기 전 점검)</span>
+        <span className="hidden sm:inline">
+          🔒 메모 속 번지·소유주 연락처·임차인 상호는 고객에게 안 보여요 · 제목·장점도 보내기 전 자동 점검해요
+        </span>
       </p>
       <button
         type="button"

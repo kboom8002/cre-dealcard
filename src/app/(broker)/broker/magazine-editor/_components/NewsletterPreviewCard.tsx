@@ -149,7 +149,8 @@ export function NewsletterPreviewCard({
             data-single-line-title="true"
             className="break-keep leading-snug text-xl font-extrabold text-slate-900"
           >
-            {headline.trim() || "표지 제목을 입력하면 이곳에 바로 표시됩니다"}
+            {headline.trim() ||
+              "표지 제목을 입력하면 이곳에 바로 표시됩니다 · 왼쪽 추천 제목을 눌러 바로 채울 수 있어요"}
           </h2>
         </PreviewEditableUnit>
 

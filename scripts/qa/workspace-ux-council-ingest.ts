@@ -1,14 +1,8 @@
 /**
  * @file scripts/qa/workspace-ux-council-ingest.ts
- * @description Phase 2 Consensus Compiler for System Home (`/broker`) & 4-Door Workspaces
- *   (`npm run qa:ux:council-ingest`).
- *
- * Reads `.data/qa-council/workspace-ux-inbox/{gemini,claude,chatgpt}.{json,md,txt}` (or `--fixture-only`),
- * verifies `CC-01..CC-04` (Builder Exclusion, Live DOM Span Grounding, Anti-Sycophancy Control Gate,
- * Human Policy Separation), computes `0.70 * PPGT_R2 + 0.30 * Council_R3` blended scores & `P-Score` queues,
- * and writes:
- *   - `.data/qa-council/WORKSPACE_UX_COUNCIL_REPORT.md`
- *   - `.data/qa-council/workspace-ux-council-latest.json`
+ * @description Phase 2 (v1 & v2) Consensus Compiler for System Home (`/broker`), 4-Door Workspaces,
+ *   Interactive Flows, Senior Accessibility Edges, and Buyer Recipient Views
+ *   (`npm run qa:ux:council-ingest` / `npm run qa:ux:council-ingest:v2`).
  */
 
 import * as fs from 'node:fs';
@@ -17,6 +11,7 @@ import {
   FRONTIER_PROVIDERS,
   buildFixtureWorkspaceUxRawReplies,
   buildSyntheticWorkspaceUxGroundingCatalog,
+  buildSyntheticWorkspaceUxV2GroundingCatalog,
   compileWorkspaceUxCouncilReport,
   formatWorkspaceUxCouncilReportMarkdown,
   type FrontierProvider,
@@ -26,19 +21,22 @@ import {
 interface IngestCliArgs {
   fixtureOnly: boolean;
   builder: FrontierProvider | 'none';
+  gen: 1 | 2;
 }
 
 function parseArgs(argv: string[]): IngestCliArgs {
   let fixtureOnly = false;
   let builder: FrontierProvider | 'none' = 'none';
+  let gen: 1 | 2 = 1;
   for (const a of argv) {
     if (a === '--fixture-only') fixtureOnly = true;
+    else if (a === '--gen=2' || a === '--v2') gen = 2;
     else if (a.startsWith('--builder=')) {
       const b = a.slice('--builder='.length).trim().toLowerCase();
       if (b === 'gemini' || b === 'claude' || b === 'chatgpt') builder = b;
     }
   }
-  return { fixtureOnly, builder };
+  return { fixtureOnly, builder, gen };
 }
 
 function loadInboxReplies(inboxDir: string): Partial<Record<FrontierProvider, string>> {
@@ -68,15 +66,18 @@ function loadInboxReplies(inboxDir: string): Partial<Record<FrontierProvider, st
 async function main(): Promise<void> {
   const rootDir = process.cwd();
   const args = parseArgs(process.argv.slice(2));
+  const isV2 = args.gen === 2;
   const councilDir = path.join(rootDir, '.data', 'qa-council');
-  const packDir = path.join(councilDir, 'workspace-ux-pack');
-  const inboxDir = path.join(councilDir, 'workspace-ux-inbox');
+  const packDir = path.join(councilDir, isV2 ? 'workspace-ux-pack-v2' : 'workspace-ux-pack');
+  const inboxDir = path.join(councilDir, isV2 ? 'workspace-ux-inbox-v2' : 'workspace-ux-inbox');
 
   fs.mkdirSync(inboxDir, { recursive: true });
 
-  let catalog: WorkspaceSurfaceGroundingEntry[] = buildSyntheticWorkspaceUxGroundingCatalog();
-  let packId = 'uxpack-synthetic';
-  let buildStamp = 'cre-ux-workspaces-local';
+  let catalog: WorkspaceSurfaceGroundingEntry[] = isV2
+    ? buildSyntheticWorkspaceUxV2GroundingCatalog()
+    : buildSyntheticWorkspaceUxGroundingCatalog();
+  let packId = isV2 ? 'uxpack-v2-synthetic' : 'uxpack-synthetic';
+  let buildStamp = isV2 ? 'cre-ux-v2-local' : 'cre-ux-workspaces-local';
 
   const groundingPath = path.join(packDir, 'workspace-ux-grounding.json');
   const manifestPath = path.join(packDir, 'pack-manifest.json');
@@ -111,8 +112,14 @@ async function main(): Promise<void> {
     buildStamp,
   });
 
-  const reportMdPath = path.join(councilDir, 'WORKSPACE_UX_COUNCIL_REPORT.md');
-  const latestJsonPath = path.join(councilDir, 'workspace-ux-council-latest.json');
+  const reportMdPath = path.join(
+    councilDir,
+    isV2 ? 'WORKSPACE_UX_V2_COUNCIL_REPORT.md' : 'WORKSPACE_UX_COUNCIL_REPORT.md',
+  );
+  const latestJsonPath = path.join(
+    councilDir,
+    isV2 ? 'workspace-ux-v2-council-latest.json' : 'workspace-ux-council-latest.json',
+  );
   fs.writeFileSync(reportMdPath, formatWorkspaceUxCouncilReportMarkdown(report), 'utf8');
   fs.writeFileSync(latestJsonPath, JSON.stringify(report, null, 2), 'utf8');
 
@@ -121,7 +128,7 @@ async function main(): Promise<void> {
   const p2 = report.surfaceCards.filter((c) => c.priorityTier === 'P2_POLISH').length;
   const pass = report.surfaceCards.filter((c) => c.priorityTier === 'PASS_READY').length;
 
-  console.log(`✅ [workspace-ux-council-ingest] Pack=${packId} (${buildStamp})`);
+  console.log(`✅ [workspace-ux-council-ingest${isV2 ? ':v2' : ''}] Pack=${packId} (${buildStamp})`);
   console.log(
     `   - Means:             PPGT_R2=${report.overallPpgtR2Mean.toFixed(2)}, Council_R3=${report.overallCouncilR3Mean.toFixed(2)}, Blended=${report.overallBlendedScore.toFixed(2)}`,
   );

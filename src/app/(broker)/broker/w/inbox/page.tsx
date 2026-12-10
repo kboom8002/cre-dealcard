@@ -140,6 +140,24 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
     return "registered";
   });
   const [hotOnly, setHotOnly] = useState<boolean>(false);
+  const urlBuildingId = searchParams.get("buildingId")?.trim() || "";
+  const [buildingFilterId, setBuildingFilterId] = useState<string>(() => urlBuildingId);
+  useEffect(() => {
+    if (urlBuildingId) {
+      setBuildingFilterId(urlBuildingId);
+    }
+  }, [urlBuildingId]);
+  const handleClearBuildingContext = useCallback(() => {
+    setBuildingFilterId("");
+    const nextParams = new URLSearchParams(searchParams.toString());
+    nextParams.delete("buildingId");
+    const qs = nextParams.toString();
+    try {
+      router?.replace?.(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    } catch {
+      // ignore in test harnesses
+    }
+  }, [pathname, router, searchParams]);
   const urlEditionId = searchParams.get("editionId")?.trim() || "";
   const urlEditionLabel = searchParams.get("editionLabel")?.trim() || "";
   const activeEditionContext =
@@ -315,6 +333,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
   };
 
   const handleFilterChange = (nextFilter: InboxFilterType) => {
+    setBuildingFilterId("");
     setActiveFilter(nextFilter);
     const nextFiltered = threads.filter(
       (t) =>
@@ -609,15 +628,66 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
   const pendingCount = pendingThreads.length;
   const [viewMode, setViewMode] = useListViewMode();
 
-  const filteredThreads = useMemo(
-    () =>
-      threads.filter(
-        (t) =>
-          matchesInboxThreadFilter(t, activeFilter, searchQuery) &&
-          (!hotOnly || isPriorityHotThread(t))
-      ),
-    [threads, activeFilter, searchQuery, hotOnly]
-  );
+  const { filteredThreads, activeBuildingContext, editionFallbackToSubscribers } = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (buildingFilterId) {
+      const bldMatches = threads.filter(
+        (t) => Boolean(t.buildingId) && t.buildingId === buildingFilterId
+      );
+      if (bldMatches.length > 0) {
+        const narrowed = q
+          ? bldMatches.filter((t) => matchesInboxThreadFilter(t, "all", searchQuery))
+          : bldMatches;
+        return {
+          filteredThreads: narrowed,
+          activeBuildingContext: {
+            id: buildingFilterId,
+            label: bldMatches[0]?.buildingTitle || "선택 매물",
+            count: bldMatches.length,
+          },
+          editionFallbackToSubscribers: false,
+        };
+      }
+    }
+
+    const base = threads.filter(
+      (t) =>
+        matchesInboxThreadFilter(t, activeFilter, searchQuery) &&
+        (!hotOnly || isPriorityHotThread(t))
+    );
+
+    if (activeEditionContext && activeFilter === "newsletter") {
+      const edId = (activeEditionContext.id || "").toLowerCase();
+      const edLbl = (activeEditionContext.label || "").toLowerCase();
+      const verifiedReaders = base.filter((t) => {
+        if ((t.openCount ?? 0) > 0) return true;
+        return t.events.some((ev) => {
+          const desc = (ev.description || "").toLowerCase();
+          if (edId && desc.includes(edId)) return true;
+          if (edLbl && desc.includes(edLbl)) return true;
+          return /뉴스레터\s*(열람|오픈|읽음)|소식지\s*(열람|읽음)/.test(desc);
+        });
+      });
+      if (verifiedReaders.length > 0) {
+        return {
+          filteredThreads: verifiedReaders,
+          activeBuildingContext: null,
+          editionFallbackToSubscribers: false,
+        };
+      }
+      return {
+        filteredThreads: base,
+        activeBuildingContext: null,
+        editionFallbackToSubscribers: base.length > 0,
+      };
+    }
+
+    return {
+      filteredThreads: base,
+      activeBuildingContext: null,
+      editionFallbackToSubscribers: false,
+    };
+  }, [threads, activeFilter, searchQuery, hotOnly, buildingFilterId, activeEditionContext]);
 
   const activeThread = useMemo(() => {
     if (threads.length === 0) return null;
@@ -2255,8 +2325,17 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
             onRetryLoad={() => {
               void refreshInboxFromServer();
             }}
-            editionContext={activeEditionContext}
+            editionContext={
+              activeEditionContext
+                ? {
+                    ...activeEditionContext,
+                    fallbackToSubscribers: editionFallbackToSubscribers,
+                  }
+                : null
+            }
             onClearEditionContext={handleClearEditionContext}
+            buildingContext={activeBuildingContext}
+            onClearBuildingContext={handleClearBuildingContext}
           />
         }
         editorSlot={

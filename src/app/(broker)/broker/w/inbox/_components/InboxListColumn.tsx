@@ -51,8 +51,10 @@ export interface InboxListColumnProps {
   onLoadMoreClients?: () => void;
   loadError?: string | null;
   onRetryLoad?: () => void;
-  editionContext?: { id?: string; label?: string } | null;
+  editionContext?: { id?: string; label?: string; fallbackToSubscribers?: boolean } | null;
   onClearEditionContext?: () => void;
+  buildingContext?: { id: string; label: string; count: number } | null;
+  onClearBuildingContext?: () => void;
 }
 
 const CRM_FILTER_CHIPS: ReadonlyArray<{
@@ -91,6 +93,8 @@ export function InboxListColumn({
   onRetryLoad,
   editionContext = null,
   onClearEditionContext,
+  buildingContext = null,
+  onClearBuildingContext,
 }: InboxListColumnProps) {
   const [mobileExtraOpen, setMobileExtraOpen] = React.useState(false);
 
@@ -187,24 +191,53 @@ export function InboxListColumn({
         </div>
       )}
 
+      {/* 3단계 IM -> 문의 고객 매물 필터 컨텍스트 배너 */}
+      {buildingContext && buildingContext.id && (
+        <div
+          data-testid="inbox-building-context-banner"
+          className="flex items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm"
+        >
+          <span className="min-w-0 flex-1 truncate font-bold text-[#065F46]">
+            🏢 {stripInternalTestPrefix(buildingContext.label)} 문의 고객 {buildingContext.count}명
+          </span>
+          {onClearBuildingContext && (
+            <button
+              type="button"
+              data-testid="inbox-clear-building-context-btn"
+              onClick={onClearBuildingContext}
+              className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-md border border-emerald-300 bg-white px-2.5 py-1 text-sm font-bold text-[#065F46] hover:bg-emerald-100/60 cursor-pointer whitespace-nowrap"
+            >
+              전체 보기
+            </button>
+          )}
+        </div>
+      )}
+
       {/* 4단계 부동산뉴스 소식지 연계 컨텍스트 배너 */}
       {editionContext && (editionContext.id || editionContext.label) && (
         <div
           data-testid="inbox-newsletter-edition-banner"
-          className="flex items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm"
+          className="flex flex-col gap-1 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm"
         >
-          <span className="min-w-0 flex-1 truncate font-bold text-[#1E3A8A]">
-            📰 {editionContext.label ? `${editionContext.label} 구독·열람 고객` : "선택한 부동산뉴스 구독·열람 고객"}
-          </span>
-          {onClearEditionContext && (
-            <button
-              type="button"
-              data-testid="inbox-clear-edition-context-btn"
-              onClick={onClearEditionContext}
-              className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-md border border-blue-300 bg-white px-2.5 py-1 text-sm font-bold text-[#1D4ED8] hover:bg-blue-100/60 cursor-pointer whitespace-nowrap"
-            >
-              전체 보기
-            </button>
+          <div className="flex items-center justify-between gap-2">
+            <span className="min-w-0 flex-1 truncate font-bold text-[#1E3A8A]">
+              📰 {editionContext.label ? `${editionContext.label} 구독·열람 고객` : "선택한 부동산뉴스 구독·열람 고객"}
+            </span>
+            {onClearEditionContext && (
+              <button
+                type="button"
+                data-testid="inbox-clear-edition-context-btn"
+                onClick={onClearEditionContext}
+                className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-md border border-blue-300 bg-white px-2.5 py-1 text-sm font-bold text-[#1D4ED8] hover:bg-blue-100/60 cursor-pointer whitespace-nowrap"
+              >
+                전체 보기
+              </button>
+            )}
+          </div>
+          {editionContext.fallbackToSubscribers && (
+            <p className="text-sm font-medium text-[#1E40AF]">
+              이 호수의 연락처 열람 기록이 아직 없어 전체 구독 고객을 표시합니다.
+            </p>
           )}
         </div>
       )}

@@ -907,9 +907,10 @@ export function ImEditorPanels({
           data-testid="im-price-section"
           title={
             <>
-              희망 매매가 (필수 · 예: 77억 또는 77억 5,000만) <span className="text-[#991B1B]">*</span>
+              희망 매매가 <span className="text-[#991B1B]">*</span>
             </>
           }
+          meta="필수 · 예: 77억 또는 77억 5,000만"
           headerAction={
             <div className="flex items-center gap-2">
               <span

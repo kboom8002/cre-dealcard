@@ -101,10 +101,11 @@ export function mergeAddedDealId(
   addedId: string | null;
   alreadyIncluded: boolean;
   matchedTitle?: string;
+  evictedId?: string | null;
 } {
   const clean = (addDealId ?? "").trim();
   if (!clean) {
-    return { nextIds: currentIds, addedId: null, alreadyIncluded: false };
+    return { nextIds: currentIds, addedId: null, alreadyIncluded: false, evictedId: null };
   }
   const matched = availableDeals.find(
     (d) => d.id === clean || d.buildingId === clean,
@@ -118,9 +119,12 @@ export function mergeAddedDealId(
       addedId: targetId,
       alreadyIncluded: true,
       matchedTitle,
+      evictedId: null,
     };
   }
 
+  const evictedId =
+    currentIds.length >= maxFeatured ? currentIds[maxFeatured - 1] ?? null : null;
   const nextIds =
     currentIds.length >= maxFeatured
       ? [targetId, ...currentIds.slice(0, maxFeatured - 1)]
@@ -131,6 +135,7 @@ export function mergeAddedDealId(
     addedId: targetId,
     alreadyIncluded: false,
     matchedTitle,
+    evictedId,
   };
 }
 
@@ -1489,10 +1494,12 @@ export function useNewsletterStudioDraftState() {
     persistLocalDraft({ selectedDealIds: res.nextIds });
     setActiveStep("content");
     setStatusBanner({
-      tone: "success",
+      tone: res.evictedId ? "info" : "success",
       message: res.alreadyIncluded
         ? "✓ 해당 딜카드는 이미 이번 호 추천 매물에 포함되어 있습니다."
-        : "✓ 선택한 딜카드를 이번 호 추천 매물에 담았습니다.",
+        : res.evictedId
+          ? "⚠ 추천 매물 6건 한도가 차서 기존 마지막 매물 대신 새 매물을 담았습니다. 아래 목록에서 구성을 조정할 수 있어요."
+          : "✓ 선택한 딜카드를 이번 호 추천 매물에 담았습니다.",
     });
 
     try {
