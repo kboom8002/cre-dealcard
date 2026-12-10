@@ -205,11 +205,16 @@ export async function maskLiveDomPiiInPlace(page: Page): Promise<void> {
     document.querySelectorAll('a[href]').forEach((el) => {
       const href = el.getAttribute('href') || '';
       if (href.startsWith('tel:') || href.startsWith('sms:')) {
-        el.removeAttribute('href');
+        const tid = el.getAttribute('data-testid') || '';
+        const txt = (el.textContent || '').trim();
         if (el.closest('dl, [data-testid*="statutory"]')) {
+          el.removeAttribute('href');
           el.textContent = '연락처 비공개 (상담 요청 시 안내)';
           el.style.textDecoration = 'none';
+        } else if (tid === 'public-dealcard-call-btn' && !/\d{3}/.test(txt)) {
+          el.setAttribute('href', '#tel-redacted');
         } else {
+          el.removeAttribute('href');
           el.setAttribute('aria-hidden', 'true');
           el.style.display = 'none';
         }
