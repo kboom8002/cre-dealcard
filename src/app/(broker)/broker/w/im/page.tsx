@@ -131,7 +131,12 @@ function ImWorkspaceInner() {
   const [postureFilter, setPostureFilter] = useState<ImPostureFilterKey>("all");
   const [viewMode, setViewMode] = useListViewMode();
   const [fullscreenModalUrl, setFullscreenModalUrl] = useState<string | null>(null);
-  const [activeEditorTab, setActiveEditorTab] = useState<ImEditorTabKey>("specs");
+  const tabParam = searchParams.get("tab");
+  const editorTabParam = searchParams.get("editorTab");
+  const previewParam = searchParams.get("preview");
+  const [activeEditorTab, setActiveEditorTab] = useState<ImEditorTabKey>(() =>
+    tabParam === "rentroll-deck" || editorTabParam === "rentroll" ? "rentroll" : "specs",
+  );
   const [activeSlideFilter, setActiveSlideFilter] = useState<string>("all");
   const [selectedId, setSelectedId] = useState<string>(
     () => initialFreshItem?.id || items[0]?.id || ""
@@ -148,7 +153,17 @@ function ImWorkspaceInner() {
   const storageQuotaNotifiedRef = useRef<boolean>(false);
   const photosClearedIdsRef = useRef<Set<string>>(new Set());
 
-  const [previewTab, setPreviewTab] = useState<"mobile" | "pptx">("mobile");
+  const [previewTab, setPreviewTab] = useState<"mobile" | "pptx">(() =>
+    tabParam === "rentroll-deck" || previewParam === "pptx" ? "pptx" : "mobile",
+  );
+  useEffect(() => {
+    if (tabParam === "rentroll-deck" || editorTabParam === "rentroll") {
+      setActiveEditorTab("rentroll");
+    }
+    if (tabParam === "rentroll-deck" || previewParam === "pptx") {
+      setPreviewTab("pptx");
+    }
+  }, [tabParam, editorTabParam, previewParam]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isDownloadingPptx, setIsDownloadingPptx] = useState(false);
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
@@ -2411,9 +2426,9 @@ function ImWorkspaceInner() {
   const generateButtonLabel = isGenerating
     ? "제안서(IM) 만드는 중…"
     : previewLifecycle === "published_dirty"
-    ? "고친 내용 고객 화면에 올리기"
+    ? "고친 내용 고객 화면에 반영하기"
     : previewLifecycle === "published_clean"
-    ? "다시 올리기"
+    ? "고객 화면 다시 반영"
     : isCurrentSampleIm
     ? "서교동 체험 제안서 만들어 보기"
     : "제안서(IM) 완성 · 저장";
@@ -2506,6 +2521,11 @@ function ImWorkspaceInner() {
         listTitle="보유 제안서(IM)"
         mobileStartOnList={
           !searchParams.get("tab") && !buildingIdParam && !isFreshParam
+        }
+        defaultRailCollapsed={
+          activeEditorTab === "rentroll" ||
+          tabParam === "editor" ||
+          tabParam === "rentroll-deck"
         }
         editorTitle={
           currentItem && (currentItem.status === "published" || hasMeaningfulImInput)
@@ -2801,6 +2821,7 @@ function ImWorkspaceInner() {
         primaryActionSlot={
           <ImBottomActionBar
             activeEditorTab={activeEditorTab}
+            previewTab={previewTab}
             isGenerating={isGenerating}
             isProvisioningSheet={isProvisioningSheet}
             isDownloadingPptx={isDownloadingPptx}

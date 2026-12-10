@@ -483,9 +483,9 @@ export function ImEditorPanels({
           {
             key: "media_publish",
             testId: "im-editor-tab-media_publish",
-            label: "4. 사진 넣고 완성",
+            label: "4. 사진·완성",
             srLabel: "4단계 사진·위치·만들기",
-            done: photoNames.length > 0 || currentItem?.status === "published",
+            done: photoNames.length > 0 || photoEntries.length > 0,
           },
         ]}
       />
@@ -907,10 +907,10 @@ export function ImEditorPanels({
           data-testid="im-price-section"
           title={
             <>
-              희망 매매가 <span className="text-[#991B1B]">*</span>
+              희망 매매가 <span className="text-[#991B1B] font-bold">(필수)</span>
             </>
           }
-          meta="필수 · 예: 77억 또는 77억 5,000만"
+          meta="예: 77억 또는 77억 5,000만"
           headerAction={
             <div className="flex items-center gap-2">
               <span

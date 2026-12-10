@@ -18,6 +18,10 @@ import {
 import { mergeAddedDealId } from "@/app/(broker)/broker/magazine-editor/_hooks/useNewsletterStudioDraftState";
 import { InboxListColumn } from "@/app/(broker)/broker/w/inbox/_components/InboxListColumn";
 import type { InboxThreadItem } from "@/app/(broker)/broker/w/inbox/_components/inbox-types";
+import { InAppBrowserBanner } from "@/components/public/InAppBrowserBanner";
+import { DealSlotAssigner } from "@/components/magazine-editor/DealSlotAssigner";
+import { PreSendConfirmationSheet } from "@/components/broker/deal-card/PreSendConfirmationSheet";
+import { RentRollGrid } from "@/components/workspace/RentRollGrid";
 
 describe("Phase 2-B Pack v2 (Edge + Interactive Flow + Buyer Recipient) & Wave 7 Guardrails", () => {
   it("builds 6-surface Pack v2 catalog and 3 specialist prompts passing CC-05 egress and sealed holdout isolation", () => {
@@ -219,6 +223,102 @@ describe("Phase 2-B Pack v2 (Edge + Interactive Flow + Buyer Recipient) & Wave 7
     expect(
       container.querySelector('[data-testid="inbox-newsletter-edition-banner"]')?.textContent,
     ).toContain("이 호수의 연락처 열람 기록이 아직 없어 전체 구독 고객을 표시합니다");
+
+    await act(async () => {
+      root.unmount();
+    });
+  });
+
+  it("enforces Pack v2 Wave 1 UI guardrails (compact InAppBrowserBanner, 6-deal cap, 4-cell PreSend summary, RentRollGrid status select)", async () => {
+    const container = document.createElement("div");
+    const root = createRoot(container);
+
+    await act(async () => {
+      root.render(
+        <div>
+          <InAppBrowserBanner forceShowForTest compactCollapsible />
+          <DealSlotAssigner
+            deals={[
+              {
+                id: "d1",
+                title: "당산동5가 근생 빌딩 (근생, 95억)",
+                address: "영등포구 당산동4가",
+                price: "100~120억",
+                yield: "3.8%",
+                photoUrl: null,
+              },
+              {
+                id: "d7",
+                title: "역삼동 코너 빌딩 58억",
+                address: "강남구 역삼동",
+                price: "가격 협의",
+                yield: "-",
+                photoUrl: null,
+              },
+            ]}
+            selectedDealIds={["d1", "d2", "d3", "d4", "d5", "d6"]}
+            onToggleDeal={vi.fn()}
+          />
+          <PreSendConfirmationSheet
+            isOpen={true}
+            onClose={vi.fn()}
+            dealId="11111111-2222-4333-8444-555555555555"
+            isSaved={true}
+            onFlushSave={vi.fn(async () => true)}
+            card4={{
+              card4_version: 1,
+              headline: "역세권 대로변 임대차 승계 근생",
+              posture: "income",
+              region: "마포구 동교동",
+              use: "근린생활시설",
+              area: "",
+              priceBand: "70~80억",
+              points: ["역세권 도보 3분 코너", "우량 임차인 장기계약", "안정적 임대수익 구조"],
+              provenance: { points: ["broker", "broker", "broker"] },
+            }}
+          />
+          <RentRollGrid
+            askingPriceManwon={770000}
+            rows={[
+              {
+                id: "r1",
+                floor: "2F",
+                unit: "201호",
+                use: "사무실",
+                depositManwon: 5000,
+                monthlyRentManwon: 400,
+                maintenanceManwon: 30,
+                leaseExpiry: "27.12",
+                status: "occupied",
+              },
+            ]}
+            onChange={vi.fn()}
+          />
+        </div>,
+      );
+    });
+
+    const compactBanner = container.querySelector('[data-testid="inapp-webview-banner"]');
+    expect(compactBanner?.tagName).toBe("DETAILS");
+    expect(compactBanner?.textContent).toContain("저장·전화가 안 되면 다른 브라우저로 열기");
+
+    const assigner = container.querySelector('[data-testid="deal-slot-assigner"]');
+    expect(assigner?.textContent).toContain("선택됨 6 / 6건 (최대 6건)");
+    expect(assigner?.textContent).not.toContain("(근생, 95억)");
+    expect(assigner?.textContent).not.toContain("58억");
+    const seventhCheckbox = container.querySelector('#deal-checkbox-d7') as HTMLInputElement;
+    expect(seventhCheckbox?.disabled).toBe(true);
+
+    const sheet = container.querySelector('[data-testid="presend-confirmation-sheet"]');
+    expect(sheet?.textContent).toContain("— (미입력)");
+    expect(sheet?.textContent).toContain("1. 역세권 도보 3분 코너");
+    expect(sheet?.textContent).toContain("돌아가 면적 채우기");
+
+    const statusSelect = container.querySelector(
+      '[data-testid="rentroll-status-select-0"]',
+    ) as HTMLSelectElement;
+    expect(statusSelect?.tagName).toBe("SELECT");
+    expect(statusSelect?.value).toBe("occupied");
 
     await act(async () => {
       root.unmount();

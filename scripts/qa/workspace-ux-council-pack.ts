@@ -311,8 +311,20 @@ async function probeWorkspaceViewport(
     const resolveEffectiveBg = (el) => {
       let cur = el;
       while (cur && cur !== document.documentElement) {
-        const parsed = parseRgb(window.getComputedStyle(cur).backgroundColor);
+        if (cur.getAttribute && cur.getAttribute('data-theme-lock') === 'dark') {
+          return [15, 23, 42, 1];
+        }
+        const st = window.getComputedStyle(cur);
+        const parsed = parseRgb(st.backgroundColor);
         if (parsed && parsed[3] >= 0.65) return parsed;
+        const bgImg = st.backgroundImage || '';
+        if (bgImg && bgImg !== 'none') {
+          const gradMatch = bgImg.match(/rgba?\\(\\s*\\d+\\s*,\\s*\\d+\\s*,\\s*\\d+(?:\\s*,\\s*[0-9.]+)?\\s*\\)/);
+          if (gradMatch) {
+            const gParsed = parseRgb(gradMatch[0]);
+            if (gParsed && gParsed[3] >= 0.65) return gParsed;
+          }
+        }
         cur = cur.parentElement;
       }
       return [248, 250, 252, 1];
@@ -385,7 +397,14 @@ async function probeWorkspaceViewport(
 
         const st = window.getComputedStyle(el);
         const bg = st.backgroundColor || '';
+        const isNavOrToggle =
+          el.hasAttribute('disabled') ||
+          el.getAttribute('aria-disabled') === 'true' ||
+          el.getAttribute('data-pastel-pill') === 'true' ||
+          el.getAttribute('role') === 'switch' ||
+          Boolean(el.closest('[data-testid="workspace-topbar"], [data-testid="workspace-bottom-nav"]'));
         const isHighEmphasis =
+          !isNavOrToggle &&
           bg &&
           bg !== 'rgba(0, 0, 0, 0)' &&
           bg !== 'transparent' &&
@@ -399,14 +418,20 @@ async function probeWorkspaceViewport(
           primaryCtaLabels.push(label);
         }
 
-        // Clipped button/tab probe (excludes repeatable list rows and explicit truncate children)
+        // Clipped button/tab probe (checks direct overflow AND [role="tab"] truncated child labels)
+        const roleAttr = el.getAttribute('role') || '';
+        const truncChild = roleAttr === 'tab' ? el.querySelector('.truncate') : null;
+        const isTabTruncated = Boolean(
+          truncChild && truncChild.scrollWidth > truncChild.clientWidth + 3
+        );
         if (
           !isListRow &&
           !el.hasAttribute('disabled') &&
-          st.textOverflow !== 'ellipsis' &&
-          !el.querySelector('.truncate') &&
-          (st.overflowX === 'hidden' || st.overflow === 'hidden') &&
-          el.scrollWidth > el.clientWidth + 5
+          (isTabTruncated ||
+            (st.textOverflow !== 'ellipsis' &&
+              !el.querySelector('.truncate') &&
+              (st.overflowX === 'hidden' || st.overflow === 'hidden') &&
+              el.scrollWidth > el.clientWidth + 5))
         ) {
           clippedButtonsCount += 1;
           if (clippedButtonLabels.length < 6) {
@@ -744,6 +769,13 @@ async function captureV2SurfacePair(params: {
           }
         } catch {}
       })()`);
+      await ctx.route('**/api/broker/inbox/pending-count*', async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ ok: true, count: 0 }),
+        });
+      });
       await ctx.route('**/api/broker/workspace/summary*', async (route) => {
         if (route.request().method() === 'GET') {
           await route.fulfill({
@@ -810,32 +842,12 @@ async function captureV2SurfacePair(params: {
       await page.locator('button:has-text("카톡으로 보내기")').first().click({ timeout: 3_000 }).catch(() => {});
       await page.waitForTimeout(500);
     } else if (sid === 'V2-FLOW-IM-DECK') {
-      await page.goto(`${activeBaseUrl}/broker/w/im`, { waitUntil: 'domcontentloaded', timeout: 45_000 });
+      await page.goto(`${activeBaseUrl}/broker/w/im?tab=rentroll-deck`, {
+        waitUntil: 'domcontentloaded',
+        timeout: 45_000,
+      });
       await waitWorkspaceHydrated(page);
-      if (mode === 'desktop') {
-        await page
-          .locator('[data-testid="im-editor-tab-rentroll"], button:has-text("2. 임대현황")')
-          .first()
-          .click({ timeout: 3_000 })
-          .catch(() => {});
-        await page.locator('button:has-text("발표자료")').first().click({ timeout: 3_000 }).catch(() => {});
-        await page.waitForTimeout(650);
-      } else {
-        await page
-          .locator('[data-testid^="im-list-item-"], button:has-text("발행됨")')
-          .first()
-          .click({ timeout: 3_000 })
-          .catch(() => {});
-        await page.waitForTimeout(350);
-        await page
-          .locator('[data-testid="mobile-tab-preview"], button:has-text("미리보기")')
-          .first()
-          .click({ timeout: 3_000 })
-          .catch(() => {});
-        await page.waitForTimeout(300);
-        await page.locator('button:has-text("발표자료")').first().click({ timeout: 3_000 }).catch(() => {});
-        await page.waitForTimeout(600);
-      }
+      await page.waitForTimeout(650);
     }
   };
 

@@ -217,13 +217,13 @@ export function WorkspaceStepBar({
             aria-controls={tab.controlsId}
             data-testid={tab.testId}
             onClick={() => onSelect(tab.key)}
-            className={`min-h-[44px] rounded-md px-2.5 py-1.5 text-sm font-bold whitespace-nowrap transition-colors flex items-center justify-center gap-1 cursor-pointer ${
+            className={`min-h-[44px] rounded-md px-2 py-1.5 text-sm font-bold leading-snug break-keep text-center transition-colors flex items-center justify-center gap-1 cursor-pointer ${
               active
                 ? "bg-white text-[#0F172A] shadow-2xs border border-[#CBD5E1]"
                 : "text-[#475569] hover:text-[#0F172A] hover:bg-white/60 border border-transparent"
             }`}
           >
-            <span className="truncate">{tab.label}</span>
+            <span className="break-keep">{tab.label}</span>
             {tab.srLabel ? <span className="sr-only">{tab.srLabel}</span> : null}
             {tab.done && (
               <span className="text-[#047857] shrink-0" aria-label="완료">

@@ -84,13 +84,13 @@ export function BlockSelectionGrid({
               aria-label={`${block.label} 코너 포함 여부`}
               data-testid={`block-switch-${block.id}`}
               onClick={() => onToggleSection(block.id, !enabled)}
-              className={`min-h-[48px] w-full rounded-xl border p-4 text-left transition-all flex items-center justify-between gap-3 ${
+              className={`min-h-[48px] w-full rounded-xl border p-3.5 text-left transition-all flex items-center justify-between gap-3 cursor-pointer ${
                 enabled
-                  ? "border-blue-600 bg-blue-50/60 text-slate-900 shadow-2xs"
-                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                  ? "border-slate-300 bg-white text-slate-900 shadow-2xs"
+                  : "border-slate-200 bg-[#F8FAFC] text-slate-600 hover:bg-white"
               }`}
             >
-              <div className="min-w-0 space-y-1">
+              <div className="min-w-0 space-y-0.5">
                 <p className="text-base font-extrabold text-slate-900">
                   {block.label}
                 </p>
@@ -100,13 +100,13 @@ export function BlockSelectionGrid({
               </div>
 
               <span
-                className={`shrink-0 inline-flex min-h-[36px] min-w-[64px] items-center justify-center rounded-full px-3 py-1 text-sm font-extrabold ${
+                className={`shrink-0 inline-flex min-h-[36px] min-w-[72px] items-center justify-center rounded-md border px-2.5 py-1 text-sm font-bold ${
                   enabled
-                    ? "bg-blue-700 text-white"
-                    : "bg-slate-200 text-slate-700"
+                    ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+                    : "border-slate-200 bg-white text-slate-600"
                 }`}
               >
-                {enabled ? "포함됨" : "제외됨"}
+                {enabled ? "켜짐 ✓" : "꺼짐"}
               </span>
             </button>
           );

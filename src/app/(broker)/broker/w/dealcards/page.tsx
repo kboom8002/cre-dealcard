@@ -3272,7 +3272,7 @@ function DealCardsWorkspaceInner() {
     <div className={isDealCardPreGeneration ? "hidden xl:block space-y-1.5" : "space-y-1.5"}>
       <p
         data-testid="dealcard-presend-blind-reassurance"
-        className="text-center text-xs sm:text-sm font-semibold text-[#515154]"
+        className="text-center text-sm font-semibold text-[#515154]"
       >
         <span className="sm:hidden">🔒 번지·소유주 연락처·임차인 상호 자동 가림 (보내기 전 점검)</span>
         <span className="hidden sm:inline">
@@ -3303,13 +3303,13 @@ function DealCardsWorkspaceInner() {
         aria-disabled={isDealCardPreGeneration ? "true" : undefined}
         className={`w-full min-h-[56px] rounded-md font-bold text-base flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer ${
           isDealCardPreGeneration
-            ? "bg-slate-200 hover:bg-slate-300 text-slate-700 border border-slate-300"
+            ? "bg-[#F8FAFC] hover:bg-slate-100 text-[#64748B] border border-[#CBD5E1]"
             : "bg-[#1D4ED8] hover:bg-[#1E40AF] text-white"
         }`}
       >
         <span>
           {isDealCardPreGeneration
-            ? "4칸 채우면 카톡 공유 가능"
+            ? "지역·용도·가격·장점 4칸을 채우면 카톡으로 보낼 수 있어요"
             : "카톡으로 보내기 (받는 사람 고르기)"}
         </span>
       </button>
@@ -3385,9 +3385,16 @@ function DealCardsWorkspaceInner() {
         }
         previewTitle={TERMS.customerPreviewTitle}
         mobileStartOnList={
-          !searchParams.get("tab") && !buildingIdParam && !memoIdParam && !isNewParam
+          !searchParams.get("tab") &&
+          !buildingIdParam &&
+          !memoIdParam &&
+          !isNewParam &&
+          !(isHydrated && totalVisibleCount === 0 && !summaryLoadError)
         }
-        defaultRailCollapsed={searchParams.get("tab") === "editor"}
+        defaultRailCollapsed={
+          searchParams.get("tab") === "editor" ||
+          (isHydrated && totalVisibleCount === 0 && !summaryLoadError)
+        }
         previewTabSlot={
           !isDealCardPreGeneration ? (
             <DealCardPreviewModeTabs

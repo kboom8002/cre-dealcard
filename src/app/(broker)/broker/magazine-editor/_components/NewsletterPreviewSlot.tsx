@@ -323,7 +323,7 @@ export function NewsletterPrimaryActionButton({
           </>
         )}
       </button>
-      {missingCoverTitle && (
+      {missingCoverTitle && activeStep !== "send" && (
         <p
           data-testid="newsletter-send-lock-hint"
           className="text-center text-sm font-semibold text-[#64748B]"

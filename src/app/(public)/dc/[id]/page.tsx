@@ -1653,8 +1653,8 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
       <TeaserEventTracker teaserConfigId={card.teaserConfigId} />
       <PostureMeta input={card.postureWidget} />
 
-      <div className="max-w-[420px] mx-auto px-4 pt-4 space-y-4">
-        <InAppBrowserBanner />
+      <div className="max-w-[420px] mx-auto px-4 pt-3 space-y-3.5">
+        <InAppBrowserBanner compactCollapsible />
 
         {data.correctionNotice?.message ? (
           <section
@@ -1686,28 +1686,37 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
         <section
           data-testid="public-dealcard-4fact-header"
           data-theme-lock="dark"
-          className="rounded-2xl bg-[#0F172A] border border-slate-700 border-t-[4px] border-t-[#FBBF24] p-4 space-y-3 shadow-sm text-white break-keep [overflow-wrap:anywhere] tabular-nums"
+          className="rounded-2xl bg-[#0F172A] border border-slate-700 border-t-[4px] border-t-[#FBBF24] p-4 space-y-2.5 shadow-sm text-white break-keep [overflow-wrap:anywhere] tabular-nums"
         >
-          <div className="flex items-center justify-between gap-2 pb-1 border-b border-slate-700/80">
-            <span className="inline-flex items-center rounded-md bg-slate-800 border border-slate-600 px-2.5 py-0.5 text-[15px] font-bold text-[#93C5FD]">
+          <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-700/80">
+            <span className="text-[15px] font-extrabold text-[#93C5FD]">
               {hero.postureLabel || "블라인드 매물"}
             </span>
-            <span className="text-[15px] font-semibold text-slate-300">
-              매물 요약본
-            </span>
           </div>
-          <div className="grid grid-cols-2 gap-2 text-center text-base font-extrabold tabular-nums">
-            <div className="py-2.5 px-3 rounded-xl bg-slate-800/90 text-[#F8FAFC] border border-slate-700 break-keep">
-              {hero.regionLabel || "—"}
+          <div className="grid grid-cols-2 border-y border-slate-700/80 divide-x divide-slate-700/80 text-left tabular-nums">
+            <div className="py-2 pr-3 border-b border-slate-700/80 break-keep">
+              <span className="block text-[15px] font-semibold text-slate-300">지역</span>
+              <span className="block text-base font-extrabold text-[#F8FAFC] mt-0.5">
+                {hero.regionLabel || "—"}
+              </span>
             </div>
-            <div className="py-2.5 px-3 rounded-xl bg-slate-800/90 text-[#38BDF8] border border-slate-700 break-keep">
-              {useDisplay}
+            <div className="py-2 pl-3 border-b border-slate-700/80 break-keep">
+              <span className="block text-[15px] font-semibold text-slate-300">용도</span>
+              <span className="block text-base font-extrabold text-[#38BDF8] mt-0.5">
+                {useDisplay}
+              </span>
             </div>
-            <div className="py-2.5 px-3 rounded-xl bg-slate-800/90 text-[#E2E8F0] border border-slate-700 break-keep tabular-nums">
-              {areaDisplay}
+            <div className="py-2 pr-3 break-keep tabular-nums">
+              <span className="block text-[15px] font-semibold text-slate-300">연면적</span>
+              <span className="block text-base font-extrabold text-[#E2E8F0] mt-0.5">
+                {areaDisplay}
+              </span>
             </div>
-            <div className="py-2.5 px-3 rounded-xl bg-slate-800/90 text-[#FBBF24] border border-amber-400/35 break-keep tabular-nums">
-              {hero.bandedPrice || "—"}
+            <div className="py-2 pl-3 break-keep tabular-nums">
+              <span className="block text-[15px] font-semibold text-amber-200/90">매매 희망가</span>
+              <span className="block text-base font-extrabold text-[#FBBF24] mt-0.5">
+                {hero.bandedPrice || "—"}
+              </span>
             </div>
           </div>
           {/* 한 줄 제목: 중개사 편집기 card4.headline 이 1순위 (toPublicDealCard og.title) — 어절 경계 교정 · 줄바꿈 안전 */}
@@ -1716,45 +1725,37 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
             testId="public-dealcard-title"
             text={repairDealCardLine(og.title || hero.title, { max: DEAL_CARD_HEADLINE_MAX }) || og.title || hero.title}
             preRepaired
-            className="text-lg font-extrabold text-white text-center pt-1 tabular-nums"
+            className="text-lg font-extrabold text-white text-center pt-0.5 tabular-nums"
           />
         </section>
 
-        {/* ① 장점 3줄 (어절 경계 완결 체언형 3줄 + 검증 출처 배지) */}
+        {/* ① 장점 3줄 (어절 경계 완결 체언형 3줄 + 검증 출처) */}
         {(() => {
           const dp = card.dealPoints.slice(0, 3);
           const postItStyles = [
             {
               bg: "#F8FAFC",
               border: "#0F172A",
-              badgeBg: "#0F172A",
-              badgeText: "#FBBF24",
+              numColor: "#0F172A",
               label: "01",
             },
             {
               bg: "#F8FAFC",
               border: "#0369A1",
-              badgeBg: "#E0F2FE",
-              badgeText: "#0C4A6E",
+              numColor: "#0C4A6E",
               label: "02",
             },
             {
               bg: "#F8FAFC",
               border: "#047857",
-              badgeBg: "#DCFCE7",
-              badgeText: "#064E3B",
+              numColor: "#064E3B",
               label: "03",
             },
           ];
-          const provLabels: Record<"public" | "broker" | "ai", string> = {
-            public: "공적장부 확인",
-            broker: "현장 확인",
-            ai: "핵심 정리",
-          };
           return dp.length > 0 ? (
             <div
               data-testid="public-dealcard-points"
-              className="rounded-2xl bg-white border border-slate-300 p-4 space-y-3 shadow-xs tabular-nums"
+              className="rounded-2xl bg-white border border-slate-300 p-4 space-y-2.5 shadow-xs tabular-nums"
             >
               <div className="flex items-center justify-between border-b border-slate-200 pb-2">
                 <p className="text-base font-extrabold text-[#0F172A] tracking-tight">
@@ -1764,29 +1765,37 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
                   현장 확인 요약
                 </span>
               </div>
-              <ul className="space-y-2.5">
+              <ul className="space-y-2">
                 {dp.map((pt: string, i: number) => {
                   const tone = postItStyles[i % postItStyles.length];
                   const provKey = pointProvenance[i] ?? "broker";
                   // 하드 절단(slice) 금지: 어절 경계 교정 (copy-limits SSOT)
                   const cleanTitle = repairDealCardLine(pt) || "—";
+                  const isPendingVerification = /예정|미확인|확인\s*필요/.test(cleanTitle);
+                  const rowStatusNote = isPendingVerification
+                    ? "확인 예정"
+                    : provKey === "public"
+                    ? "공적장부 확인"
+                    : null;
                   return (
                     <li
                       key={i}
                       data-testid={`public-dealcard-postit-${i}`}
                       style={{ backgroundColor: tone.bg, borderLeftColor: tone.border }}
-                      className="rounded-xl border border-slate-200 border-l-4 px-3.5 py-3 text-slate-900 flex flex-col gap-1.5"
+                      className="rounded-lg border border-slate-200 border-l-4 px-3.5 py-2.5 text-slate-900 flex flex-col gap-1"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span
-                          style={{ backgroundColor: tone.badgeBg, color: tone.badgeText }}
-                          className="text-[15px] font-extrabold px-2.5 py-0.5 rounded-md tracking-tight shrink-0 tabular-nums"
+                          style={{ color: tone.numColor }}
+                          className="text-[15px] font-extrabold tracking-tight shrink-0 tabular-nums"
                         >
                           {tone.label}
                         </span>
-                        <span className="text-[15px] font-semibold text-slate-600">
-                          {provLabels[provKey]}
-                        </span>
+                        {rowStatusNote && (
+                          <span className="text-[15px] font-semibold text-slate-600">
+                            {rowStatusNote}
+                          </span>
+                        )}
                       </div>
                       <DealCardLineText
                         testId={`public-dealcard-postit-text-${i}`}

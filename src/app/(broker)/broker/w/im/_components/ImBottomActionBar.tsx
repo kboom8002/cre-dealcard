@@ -12,6 +12,7 @@ import type { ImEditorTabKey } from "./im-workspace-types";
 
 export interface ImBottomActionBarProps {
   activeEditorTab?: ImEditorTabKey;
+  previewTab?: "mobile" | "pptx";
   isGenerating: boolean;
   isProvisioningSheet: boolean;
   isDownloadingPptx: boolean;
@@ -38,6 +39,7 @@ export interface ImBottomActionBarProps {
  */
 export function ImBottomActionBar({
   activeEditorTab,
+  previewTab,
   isGenerating,
   isProvisioningSheet,
   isDownloadingPptx,
@@ -56,13 +58,12 @@ export function ImBottomActionBar({
   const showPostGenerateCopyBtn =
     Boolean(onCopyShareLink) &&
     (previewLifecycle === "published_clean" || previewLifecycle === "published_dirty");
-  const defaultExportOpen = activeEditorTab === "media_publish";
+  const defaultExportOpen =
+    activeEditorTab === "media_publish" || previewTab === "pptx";
   const [exportOpen, setExportOpen] = React.useState<boolean>(defaultExportOpen);
 
   React.useEffect(() => {
-    if (defaultExportOpen) {
-      setExportOpen(true);
-    }
+    setExportOpen(defaultExportOpen);
   }, [defaultExportOpen]);
 
   return (
@@ -136,7 +137,7 @@ export function ImBottomActionBar({
         className="rounded-md border border-[#E2E8F0] bg-[#F8FAFC]"
       >
         <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between px-3 py-1 text-sm font-bold text-[#334155] select-none hover:bg-slate-100/80">
-          <span>파일 받기 · 꾸미기 (PPTX·PDF)</span>
+          <span>발표파일 받기 (PPTX·PDF)</span>
           <span aria-hidden="true">{exportOpen ? "▴" : "▾"}</span>
         </summary>
         <div className="space-y-1.5 px-2 pb-2 pt-1">

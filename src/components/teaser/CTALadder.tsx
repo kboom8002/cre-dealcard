@@ -96,7 +96,7 @@ export function CTALadder({
       <div
         data-testid="public-dealcard-sticky-cta"
         data-keyboard-hidden={isCtaHidden ? "true" : "false"}
-        className={`grid grid-cols-2 gap-3 pt-2 transition-all duration-200 ${
+        className={`sticky bottom-3 z-30 grid grid-cols-2 gap-2.5 rounded-2xl border border-slate-300/90 bg-white/95 backdrop-blur-md p-2.5 shadow-[0_12px_28px_rgba(15,23,42,0.16)] transition-all duration-200 ${
           isCtaHidden ? "opacity-0 pointer-events-none translate-y-full" : ""
         }`}
       >

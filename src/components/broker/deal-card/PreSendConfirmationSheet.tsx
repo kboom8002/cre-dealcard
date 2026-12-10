@@ -437,30 +437,50 @@ export function PreSendConfirmationSheet({
             </div>
           </div>
           <div className="grid grid-cols-2">
-            {resolvedArea ? (
-              <div
-                data-testid="presend-area-chip"
-                className="p-3.5 border-r border-slate-200 text-center"
+            <div
+              data-testid="presend-area-chip"
+              className="p-3.5 border-r border-slate-200 text-center"
+            >
+              <p className="text-sm font-semibold text-slate-700">{TERMS.areaLabel}</p>
+              <p
+                className={`text-lg font-extrabold mt-0.5 break-keep ${
+                  resolvedArea ? 'text-slate-900' : 'text-slate-500'
+                }`}
               >
-                <p className="text-sm font-semibold text-slate-700">{TERMS.areaLabel}</p>
-                <p className="text-lg font-extrabold text-slate-900 mt-0.5 break-keep">
-                  {resolvedArea}
-                </p>
-              </div>
-            ) : null}
-            <div className={`p-3.5 text-center ${resolvedArea ? '' : 'col-span-2'}`}>
+                {resolvedArea || '— (미입력)'}
+              </p>
+            </div>
+            <div className="p-3.5 text-center">
               <p className="text-sm font-semibold text-slate-700">{TERMS.priceLabel}</p>
               <p className="text-lg font-extrabold text-amber-900 mt-0.5 break-keep">
                 {card4.priceBand || '—'}
               </p>
             </div>
           </div>
-          <div className="bg-white text-slate-900 px-4 py-3 border-t border-slate-200">
+          <div className="bg-white text-slate-900 px-4 py-3 border-t border-slate-200 space-y-2">
             <DealCardLineText
               text={headlineDisplay}
               preRepaired
               className="text-base font-extrabold"
             />
+            {Array.isArray(card4.points) && card4.points.some((p) => p && p.trim()) && (
+              <ul className="space-y-1 border-t border-slate-100 pt-2 text-sm font-medium text-slate-700">
+                {card4.points
+                  .map((p) => (p || '').trim())
+                  .filter(Boolean)
+                  .slice(0, 3)
+                  .map((pt, idx) => (
+                    <li key={idx} className="break-keep">
+                      {idx + 1}. {pt}
+                    </li>
+                  ))}
+              </ul>
+            )}
+            {sensitiveWarnings.length === 0 && blindResult.isValid && (
+              <p className="text-sm font-semibold text-emerald-800 border-t border-slate-100 pt-1.5">
+                🔒 번지·소유주 연락처·임차인 상호 비공개 점검 완료
+              </p>
+            )}
           </div>
         </div>
 
@@ -478,9 +498,16 @@ export function PreSendConfirmationSheet({
           <div
             role="status"
             data-testid="presend-area-advisory"
-            className="p-3.5 rounded-xl border border-amber-300 bg-amber-50 text-amber-950 text-sm font-semibold"
+            className="p-3.5 rounded-xl border border-amber-300 bg-amber-50 text-amber-950 text-sm font-semibold flex flex-wrap items-center justify-between gap-2"
           >
-            참고: 면적 칸이 비어 있어 고객 카드에 &apos;—&apos;로 표시됩니다. 필요하면 입력창에서 채운 뒤 보내세요.
+            <span>참고: 면적 칸이 비어 있어 고객 카드에 &apos;—&apos;로 표시됩니다.</span>
+            <button
+              type="button"
+              onClick={handleClose}
+              className="min-h-[44px] px-3 py-1.5 rounded-lg border border-amber-400 bg-white hover:bg-amber-100 text-amber-950 text-sm font-bold transition cursor-pointer shrink-0"
+            >
+              돌아가 면적 채우기
+            </button>
           </div>
         )}
 

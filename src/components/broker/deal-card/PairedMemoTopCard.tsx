@@ -249,6 +249,7 @@ export function PairedMemoTopCard({
               )}
               <GenerativeActionButton
                 testId="dealcard-reparse-memo-btn"
+                variant="secondary"
                 disabled={!hasMemo}
                 busy={isGenerating}
                 busyLabel="다시 채우는 중…"

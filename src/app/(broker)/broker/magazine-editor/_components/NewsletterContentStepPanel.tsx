@@ -271,7 +271,11 @@ export function NewsletterContentStepPanel({
                 );
                 onChangeBriefingBody(clean);
               }}
-              label="AI로 3줄 개조식 다듬기"
+              label={
+                briefingBody.trim().length > 0
+                  ? "3줄 요약으로 다듬기"
+                  : "AI로 3줄 요약 써 보기"
+              }
             />
           </div>
         </div>
@@ -307,7 +311,7 @@ export function NewsletterContentStepPanel({
                     htmlFor="newsletter-briefing-body"
                     className="block text-sm font-bold text-[#334155]"
                   >
-                    브리핑 내용 (3줄 개조식 · 줄당 {MARKET_BRIEFING_LINE_MAX_CHARS}자 이내)
+                    브리핑 내용 (3줄 요약 · 한 줄 {MARKET_BRIEFING_LINE_MAX_CHARS}자 이내)
                   </label>
                   <div className="flex items-center gap-1.5">
                     <span
@@ -318,8 +322,9 @@ export function NewsletterContentStepPanel({
                           : "bg-white border border-[#CBD5E1] text-[#334155]"
                       }`}
                     >
-                      {lineCount}/{MARKET_BRIEFING_MAX_LINES}줄 · 최대 {maxLineChars}/
-                      {MARKET_BRIEFING_LINE_MAX_CHARS}자
+                      {lineCount === 0
+                        ? `0/${MARKET_BRIEFING_MAX_LINES}줄 · 비어 있음 (회색 글은 예시)`
+                        : `${lineCount}/${MARKET_BRIEFING_MAX_LINES}줄 · 최대 ${maxLineChars}/${MARKET_BRIEFING_LINE_MAX_CHARS}자`}
                     </span>
                     {briefingBody.length > 0 && (
                       <button
@@ -355,7 +360,7 @@ export function NewsletterContentStepPanel({
                     }
                   }}
                   placeholder={
-                    "• 역세권 임대수익형 빌딩 중심 실사용·안정 임대 매수 문의 지속\n• 담보대출 금리 안정세 속 우량 세입자 장기계약 건물 선호\n• 코너·가시성 우수 매물 우선 검토 및 임대 조건 사전 점검"
+                    "예) • 역세권 임대수익형 빌딩 중심 실사용·안정 임대 매수 문의 지속\n예) • 담보대출 금리 안정세 속 우량 세입자 장기계약 건물 선호\n예) • 코너·가시성 우수 매물 우선 검토 및 임대 조건 사전 점검"
                   }
                   className="w-full rounded-md border border-[#94A3B8] bg-white p-3.5 text-base font-medium leading-relaxed text-[#1D1D1F] placeholder:text-slate-400 focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 focus:outline-none resize-y"
                 />

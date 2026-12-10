@@ -325,18 +325,31 @@ export function NewsletterSendStepPanel({
                 등록된 구독 고객이 없습니다
               </h3>
               <p className="text-sm font-medium text-[#515154]">
-                엑셀 파일이나 연락처 명단을 바로 등록할 수 있습니다
+                엑셀 명단을 등록하거나, 구독자 없이 공개 웹 링크만 먼저 발행해 카톡으로 전달할 수 있습니다.
               </p>
             </div>
 
-            <button
-              type="button"
-              data-testid="step3-empty-subscriber-bulk-btn"
-              onClick={() => setIsBulkImportOpen(true)}
-              className="w-full sm:w-auto inline-flex min-h-[48px] items-center justify-center gap-2 rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] px-4 py-2 text-sm font-bold text-white transition cursor-pointer"
-            >
-              <span>엑셀·명단으로 구독자 등록</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                data-testid="step3-empty-subscriber-bulk-btn"
+                onClick={() => setIsBulkImportOpen(true)}
+                className="w-full sm:w-auto inline-flex min-h-[48px] items-center justify-center gap-2 rounded-md border border-[#CBD5E1] bg-white hover:bg-[#F1F5F9] px-4 py-2 text-sm font-bold text-[#1D1D1F] transition cursor-pointer"
+              >
+                <span>엑셀·명단으로 구독자 등록</span>
+              </button>
+              {sendMode !== "web_only" && (
+                <button
+                  type="button"
+                  data-testid="step3-empty-subscriber-webonly-btn"
+                  onClick={() => updateSendMode("web_only")}
+                  className="w-full sm:w-auto inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-md border border-[#1D4ED8]/40 bg-blue-50/70 hover:bg-blue-100/70 px-4 py-2 text-sm font-bold text-[#1E3A8A] transition cursor-pointer"
+                >
+                  <Link2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>웹 링크만 먼저 발행으로 전환</span>
+                </button>
+              )}
+            </div>
           </section>
         )}
 

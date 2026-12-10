@@ -92,7 +92,7 @@ function MobileFontScaleButton() {
       data-font-scale={fontScale}
       aria-label={`글자 크기 조절 (현재: ${currentLabel})`}
       title={`글자 크기 조절 (현재: ${currentLabel})`}
-      className="xl:hidden inline-flex items-center justify-center gap-0.5 px-2.5 py-1.5 min-h-[44px] min-w-[44px] rounded-xl ios-glass-pill bg-white/78 hover:bg-white/95 border border-slate-900/[0.08] text-[15px] font-bold text-[#1D1D1F] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_1px_2px_rgba(15,23,42,0.04)] transition-all cursor-pointer whitespace-nowrap shrink-0"
+      className="xl:hidden inline-flex items-center justify-center gap-0.5 px-2 sm:px-2.5 py-1.5 min-h-[44px] min-w-[44px] rounded-xl ios-glass-pill bg-white/78 hover:bg-white/95 border border-slate-900/[0.08] text-sm sm:text-[15px] font-bold text-[#1D1D1F] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_1px_2px_rgba(15,23,42,0.04)] transition-all cursor-pointer whitespace-nowrap shrink-0"
     >
       <span>글씨: {currentLabel}</span>
     </button>
@@ -347,10 +347,17 @@ export function WorkspaceShell({
       : "text-[#3A3A3C] bg-[#767680]/10 border-slate-900/[0.08] backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.75)]";
 
   // Responsive layout state
-  const [isRailCollapsed, setIsRailCollapsed] = useState(Boolean(defaultRailCollapsed));
+  const currentFontScale = useSyncExternalStore(
+    subscribeFontScale,
+    getFontScaleSnapshot,
+    getFontScaleServerSnapshot,
+  );
+  const [isRailCollapsed, setIsRailCollapsed] = useState(
+    () => Boolean(defaultRailCollapsed) || currentFontScale === "xlarge",
+  );
   useEffect(() => {
-    setIsRailCollapsed(Boolean(defaultRailCollapsed));
-  }, [defaultRailCollapsed]);
+    setIsRailCollapsed(Boolean(defaultRailCollapsed) || currentFontScale === "xlarge");
+  }, [defaultRailCollapsed, currentFontScale]);
   const [isListDrawerOpen, setIsListDrawerOpen] = useState(false);
   const [isPreviewDrawerOpen, setIsPreviewDrawerOpen] = useState(false);
   const [hasSelectedFromList, setHasSelectedFromList] = useState(false);
@@ -417,6 +424,7 @@ export function WorkspaceShell({
 
   const derivedMobileView: "list" | "editor" | "preview" = (() => {
     if (rawQueryTab === "list" && !hasSelectedFromList) return "list";
+    if (rawQueryTab === "rentroll-deck") return "preview";
     if (activeBuildingId || queryMemoId) {
       if (mobileStartOnList && !rawQueryTab && !hasSelectedFromList) return "list";
       return queryTab === "preview" ? "preview" : "editor";
@@ -942,7 +950,7 @@ export function WorkspaceShell({
           </nav>
 
           {/* Right tools / indicators */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 ml-auto sm:ml-0">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0 min-w-0 ml-auto sm:ml-0">
             <MobileFontScaleButton />
 
             <FontScaleToggle
@@ -956,7 +964,7 @@ export function WorkspaceShell({
               href="/broker/profile"
               prefetch={false}
               data-testid="workspace-nav-profile"
-              className="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 min-h-[44px] rounded-md bg-white hover:bg-slate-50 border border-[#CBD5E1] text-[15px] sm:text-base font-semibold text-[#0F172A] shadow-2xs transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3.5 py-1.5 min-h-[44px] rounded-md bg-white hover:bg-slate-50 border border-[#CBD5E1] text-sm sm:text-base font-semibold text-[#0F172A] shadow-2xs transition-colors whitespace-nowrap shrink-0"
             >
               <span>내 프로필</span>
             </Link>

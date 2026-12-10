@@ -94,8 +94,8 @@ export function AdvisorSignatureCard({
           {eyebrowLabel}
         </span>
         {(isLicensed || Boolean(statutory.officeRegNumber)) && (
-          <span className="text-[15px] shrink-0 bg-emerald-50 text-emerald-900 border border-emerald-300 px-2.5 py-0.5 rounded-md font-bold">
-            공인중개사
+          <span className="text-[15px] shrink-0 text-emerald-800 font-bold">
+            ✓ 공인중개사
           </span>
         )}
       </div>

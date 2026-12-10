@@ -349,7 +349,7 @@ export function ImPreviewPane({
                     : "가격 미입력"}
                 </span>
                 <span className="text-[#065F46]">
-                  {calculatedYield > 0 ? `현행 임대수익률 연 ${calculatedYield.toFixed(2)}%` : "—"}
+                  {calculatedYield > 0 ? `현행 임대수익률(실투자금) 연 ${calculatedYield.toFixed(2)}%` : "—"}
                 </span>
               </div>
             </PreviewEditableUnit>

@@ -172,17 +172,20 @@ export function DealCardListColumn({
         ? `${cleanHeadline} (사본)`
         : cleanHeadline
       : rowTitle;
-    const regionUseSub = [item.card4.region || item.region, item.card4.use || item.use]
-      .map((s) => (s || "").trim())
-      .filter(Boolean)
-      .join(" · ");
-    const normMeta = (s: string) => s.replace(/\s*·\s*/g, " ").replace(/\s+/g, " ").trim();
+    const regionPart = (item.card4.region || item.region || "").trim();
+    const usePart = (item.card4.use || item.use || "").trim();
+    const regionUseSub = [regionPart, usePart].filter(Boolean).join(" · ");
+    const normMeta = (s: string) => s.replace(/\s*[,·]\s*/g, " ").replace(/\s+/g, " ").trim();
     const normRegionUse = normMeta(regionUseSub);
     const normRowTitle = normMeta(rowTitle);
     const showDistinctRowTitle = hasDistinctHeadline;
+    const rowAlreadyCoversRegion = Boolean(
+      showDistinctRowTitle && regionPart && normRowTitle.includes(normMeta(regionPart)),
+    );
     const showRegionUseSub =
       Boolean(regionUseSub) &&
       !normMeta(displaySimpleTitle).includes(normRegionUse) &&
+      !rowAlreadyCoversRegion &&
       (!showDistinctRowTitle || !normRowTitle.includes(normRegionUse));
     const displaySimpleMeta = [
       isSample ? "[체험 예시]" : null,
@@ -469,11 +472,7 @@ export function DealCardListColumn({
             type="button"
             onClick={onCreateNew}
             data-testid="workspace-new-dealcard-btn"
-            className={`w-full min-h-[48px] rounded-md font-bold text-base flex items-center justify-center gap-2 shadow-2xs transition-colors cursor-pointer ${
-              totalVisibleCount > 0
-                ? "border border-[#CBD5E1] bg-white hover:bg-slate-50 text-[#1E293B]"
-                : "bg-[#1E293B] hover:bg-[#1D1D1F] text-white"
-            }`}
+            className="w-full min-h-[48px] rounded-md font-bold text-base flex items-center justify-center gap-2 shadow-2xs transition-colors cursor-pointer border border-[#CBD5E1] bg-white hover:bg-slate-50 text-[#1E293B]"
           >
             <span>+ 새 딜카드 만들기</span>
           </button>
@@ -654,9 +653,9 @@ export function DealCardListColumn({
             ) : (
               <p
                 data-testid="dealcard-empty-simple"
-                className="px-3 py-4 rounded-lg bg-white border border-[#CBD5E1] text-sm font-semibold text-[#475569] text-center"
+                className="px-3.5 py-4 rounded-lg bg-white border border-[#CBD5E1] text-sm font-semibold text-[#475569] text-center leading-relaxed break-keep"
               >
-                목록이 비어 있습니다.
+                아직 만든 딜카드가 없어요. 매물 메모를 붙여넣으면 30초 만에 첫 카드가 만들어집니다.
               </p>
             )}
             {includeMemosInSimpleList && hiddenNonDealMemoCount > 0 && (

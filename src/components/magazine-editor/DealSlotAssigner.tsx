@@ -33,6 +33,26 @@ export interface DealSlotAssignerProps {
   toneStance?: NewsletterToneStance;
 }
 
+export const MAX_NEWSLETTER_FEATURED_DEALS = 6;
+
+function sanitizeCandidateDisplayTitle(rawTitle: string, publicPrice: string): string {
+  const cleaned = (rawTitle || "").trim();
+  if (!cleaned) return "추천 매물";
+  // Strip internal raw price parentheticals like "(근생, 95억)" or trailing raw "58억" when public blind price/협의 is shown separately below
+  const withoutPriceParen = cleaned.replace(
+    /\s*\([^)]*?\d[\d,.]*\s*억[^)]*\)/g,
+    "",
+  );
+  if (publicPrice && /협의|~/.test(publicPrice)) {
+    return (
+      withoutPriceParen
+        .replace(/\s+\d[\d,.]*\s*억(?:\s*원)?(?=$|\s)/g, "")
+        .trim() || cleaned
+    );
+  }
+  return withoutPriceParen.trim() || cleaned;
+}
+
 export function DealSlotAssigner({
   deals,
   selectedDealIds,
@@ -41,10 +61,13 @@ export function DealSlotAssigner({
   onChangeDealComment,
   toneStance = "positive",
 }: DealSlotAssignerProps) {
+  const isAtMaxLimit = selectedDealIds.length >= MAX_NEWSLETTER_FEATURED_DEALS;
+
   return (
     <EditorSectionCard
       data-testid="deal-slot-assigner"
       ariaLabel="뉴스레터 추천 매물 고르기"
+      className="border-slate-200 bg-white text-slate-900"
       title={
         <span className="inline-flex items-center gap-2">
           <Building2 className="h-4 w-4 text-[#1D4ED8]" aria-hidden="true" />
@@ -52,8 +75,8 @@ export function DealSlotAssigner({
         </span>
       }
       headerAction={
-        <span className="rounded border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-sm font-bold text-[#1D4ED8]">
-          선택됨 {selectedDealIds.length}건
+        <span className="rounded border border-slate-300 bg-slate-100 px-2.5 py-0.5 text-sm font-bold text-slate-900 tabular-nums">
+          선택됨 {selectedDealIds.length} / {MAX_NEWSLETTER_FEATURED_DEALS}건 (최대 6건)
         </span>
       }
       bodyClassName="p-4 space-y-3"
@@ -71,9 +94,15 @@ export function DealSlotAssigner({
         <ul className="space-y-2.5">
           {deals.map((deal) => {
             const isSelected = selectedDealIds.includes(deal.id);
+            const isDisabledByCap = !isSelected && isAtMaxLimit;
             const currentComment = dealComments[deal.id] ?? "";
             const commentInputId = `deal-comment-input-${deal.id}`;
-            const fallbackSeed = [deal.title, deal.address, deal.price, deal.yield]
+            const displayPublicPrice = deal.priceBand || deal.price;
+            const cleanDisplayTitle = sanitizeCandidateDisplayTitle(
+              deal.title,
+              displayPublicPrice,
+            );
+            const fallbackSeed = [cleanDisplayTitle, deal.address, displayPublicPrice, deal.yield]
               .filter((v) => v && v !== "-")
               .join(" · ");
 
@@ -84,21 +113,26 @@ export function DealSlotAssigner({
                 className={`rounded-lg border p-3.5 transition-all space-y-2.5 ${
                   isSelected
                     ? WORKBENCH_V4.choiceActive
-                    : "border-[#CBD5E1] bg-white hover:bg-[#F8FAFC]"
+                    : isDisabledByCap
+                      ? "border-slate-200 bg-slate-50/70 opacity-75"
+                      : "border-slate-200 bg-white hover:bg-[#F8FAFC]"
                 }`}
               >
                 <label
                   htmlFor={`deal-checkbox-${deal.id}`}
-                  className="flex min-h-[48px] w-full cursor-pointer items-center justify-between gap-3"
+                  className={`flex min-h-[48px] w-full items-center justify-between gap-3 ${
+                    isDisabledByCap ? "cursor-not-allowed" : "cursor-pointer"
+                  }`}
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-3">
                     <input
                       id={`deal-checkbox-${deal.id}`}
                       type="checkbox"
                       checked={isSelected}
+                      disabled={isDisabledByCap}
                       onChange={() => onToggleDeal(deal.id)}
                       aria-label={`${deal.title} 매물 선택`}
-                      className="h-5 w-5 shrink-0 rounded border-[#94A3B8] text-[#1D4ED8] focus:ring-[#1D4ED8]"
+                      className="h-5 w-5 shrink-0 rounded border-[#94A3B8] text-[#1D4ED8] focus:ring-[#1D4ED8] disabled:cursor-not-allowed"
                     />
                     <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-md border border-[#CBD5E1] bg-[#F1F5F9]">
                       {deal.photoUrl ? (
@@ -116,11 +150,11 @@ export function DealSlotAssigner({
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="break-keep text-[15px] font-bold text-[#1D1D1F]">
-                        {deal.title}
+                      <p className="break-keep text-[15px] font-bold text-slate-900">
+                        {cleanDisplayTitle}
                       </p>
                       <p className="break-keep text-sm font-medium text-[#515154]">
-                        {deal.address} · 매매가 {deal.price}
+                        {deal.address} · 희망가 {displayPublicPrice}
                         {deal.yield && deal.yield !== "-" ? ` · 연 수익률 ${deal.yield}` : ""}
                       </p>
                     </div>
@@ -131,10 +165,12 @@ export function DealSlotAssigner({
                     className={`shrink-0 inline-flex min-h-[44px] items-center rounded-md border px-3 py-1.5 text-sm font-bold transition ${
                       isSelected
                         ? "border-[#1E293B] bg-[#1E293B] text-white"
-                        : "border-[#CBD5E1] bg-white text-[#1D1D1F]"
+                        : isDisabledByCap
+                          ? "border-slate-200 bg-slate-100 text-slate-500"
+                          : "border-[#CBD5E1] bg-white text-[#1D1D1F]"
                     }`}
                   >
-                    {isSelected ? "✓ 선택됨" : "+ 담기"}
+                    {isSelected ? "✓ 선택됨" : isDisabledByCap ? "6건 한도" : "+ 담기"}
                   </span>
                 </label>
 

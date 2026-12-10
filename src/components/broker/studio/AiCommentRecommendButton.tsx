@@ -159,16 +159,16 @@ export function AiCommentRecommendButton({
       disabled={loading}
       aria-busy={loading}
       aria-label={ariaLabel ?? label}
-      className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] px-3.5 py-2 text-sm font-bold text-white transition disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap"
+      className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] px-3.5 py-2 text-sm font-bold text-[#1D1D1F] transition disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap"
     >
       {loading ? (
         <>
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          <Loader2 className="h-4 w-4 animate-spin text-[#1D4ED8]" aria-hidden="true" />
           <span>AI가 쓰는 중…</span>
         </>
       ) : (
         <>
-          <Sparkles className="h-4 w-4 text-white/90" aria-hidden="true" />
+          <Sparkles className="h-4 w-4 text-[#1D4ED8]" aria-hidden="true" />
           <span>{label}</span>
         </>
       )}

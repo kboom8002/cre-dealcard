@@ -713,11 +713,11 @@ export function RentRollGrid({
             onClick={() => setIsAiDrawerOpen((p) => !p)}
             className={`min-h-[44px] px-3 py-1.5 rounded-md border text-sm font-bold cursor-pointer transition ${
               isAiDrawerOpen
-                ? "bg-[#1D1D1F] text-white border-[#1D1D1F]"
-                : "bg-[#1E293B] hover:bg-[#1D1D1F] text-white border-[#1E293B]"
+                ? "bg-[#1E293B] text-white border-[#1E293B]"
+                : "bg-white hover:bg-[#F1F5F9] text-[#1D1D1F] border-[#CBD5E1]"
             }`}
           >
-            ✨ AI 메모 채우기
+            AI 메모 채우기
           </button>
           <button
             type="button"
@@ -1236,46 +1236,39 @@ export function RentRollGrid({
                       />
                     </td>
 
-                    {/* Status Pills */}
-                    <td className="p-1 min-w-[144px] border-r border-[#E2E8F0]">
-                      <div className="inline-flex rounded-md border border-[#CBD5E1] p-0.5 bg-[#F1F5F9]">
-                        {(["occupied", "vacant", "owner"] as const).map((st) => {
-                          const isCur = row.status === st;
-                          const label =
-                            st === "occupied" ? "임대" : st === "vacant" ? "공실" : "자가";
-                          return (
-                            <button
-                              key={st}
-                              type="button"
-                              onClick={() => handleStatusChange(idx, st)}
-                              className={`min-h-[44px] px-2 py-1 text-sm font-bold rounded transition-colors cursor-pointer ${
-                                isCur
-                                  ? st === "vacant"
-                                    ? "bg-amber-600 text-white"
-                                    : st === "owner"
-                                    ? "bg-slate-600 text-white"
-                                    : "bg-[#1E293B] text-white"
-                                  : "text-[#475569] hover:text-[#1D1D1F]"
-                              }`}
-                            >
-                              {label}
-                            </button>
-                          );
-                        })}
-                      </div>
+                    {/* Status Select */}
+                    <td className="p-1 min-w-[124px] border-r border-[#E2E8F0]">
+                      <select
+                        aria-label={`${row.floor || `${idx + 1}행`} ${row.unit || ""} 임대 상태`.trim()}
+                        data-testid={`rentroll-status-select-${idx}`}
+                        value={row.status}
+                        onChange={(e) => handleStatusChange(idx, e.target.value as RentRollStatus)}
+                        className={`min-h-[44px] w-full rounded-md border px-2 py-1 text-sm font-bold cursor-pointer outline-none focus:border-[#1D4ED8] ${
+                          isVacant
+                            ? "border-amber-300 bg-amber-50 text-[#92400E]"
+                            : isOwner
+                            ? "border-slate-300 bg-slate-100 text-[#334155]"
+                            : "border-[#CBD5E1] bg-white text-[#1E293B]"
+                        }`}
+                      >
+                        <option value="occupied">임대 중</option>
+                        <option value="vacant">공실</option>
+                        <option value="owner">자가사용</option>
+                      </select>
                     </td>
 
                     {/* Split Unit + Delete */}
-                    <td className="p-1 min-w-[108px] text-center whitespace-nowrap">
+                    <td className="p-1 min-w-[116px] text-center whitespace-nowrap">
                       <div className="inline-flex items-center gap-0.5">
                         <button
                           type="button"
                           data-testid={`rentroll-split-unit-${idx}`}
                           onClick={() => handleSplitUnitAt(idx)}
-                          title={`${row.floor}에 호실 추가`}
+                          title={`${row.floor || `${idx + 1}층`}에 호실 추가`}
+                          aria-label={`${row.floor || `${idx + 1}층`} 호실 추가`}
                           className="min-h-[44px] px-2.5 py-1 rounded-md text-sm font-extrabold text-[#1D4ED8] hover:bg-blue-100 cursor-pointer"
                         >
-                          +호실
+                          +{row.floor || `${idx + 1}F`} 호실
                         </button>
                         <button
                           type="button"
@@ -1345,24 +1338,25 @@ export function RentRollGrid({
             )}
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="text-sm sm:text-base font-extrabold text-[#0F172A]">
                 합계 ({rows.length}개 호실)
               </span>
               {totals.grossYieldPct !== null && (
                 <span
                   title="임대수익률(Gross Yield, 실투자금 기준) = 연간 임대료 ÷ (매매가 − 보증금), 운영비 차감 전"
-                  className="text-sm sm:text-sm font-bold text-[#065F46] bg-[#D1FAE5] px-2.5 py-0.5 rounded-full"
+                  className="text-sm font-bold text-[#065F46] tabular-nums"
                 >
-                  임대수익률(실투자금 기준) {totals.grossYieldPct.toFixed(2)}%
+                  · 임대수익률(실투자금 기준) {totals.grossYieldPct.toFixed(2)}%
                 </span>
               )}
               {totals.noiCapRatePct !== null && (
                 <span
                   title="NOI Cap Rate(자본환원율, 매매가 기준) = 연간 순영업소득(표준 운영비 5% 차감) ÷ 매매가"
-                  className="text-sm sm:text-sm font-bold text-[#1E40AF] bg-[#DBEAFE] px-2.5 py-0.5 rounded-full"
+                  className="text-sm font-bold text-[#1E40AF] tabular-nums"
                 >
-                  NOI Cap Rate {totals.noiCapRatePct.toFixed(2)}%
+                  · 순수익률(매매가 기준) {totals.noiCapRatePct.toFixed(2)}%
+                  <span className="sr-only"> (NOI Cap Rate)</span>
                 </span>
               )}
             </div>
