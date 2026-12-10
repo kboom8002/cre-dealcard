@@ -76,7 +76,7 @@ export function PreviewEditableUnit({
         aria-hidden="true"
         data-active-pill={isActive ? "true" : undefined}
         style={isActive ? { color: "#FFFFFF" } : undefined}
-        className={`pointer-events-none absolute z-20 inline-flex items-center px-2.5 py-0.5 rounded-full text-sm font-bold transition-opacity shadow-sm whitespace-nowrap ${
+        className={`pointer-events-none absolute z-20 items-center px-2.5 py-0.5 rounded-full text-sm font-bold transition-opacity shadow-sm whitespace-nowrap ${
           badgePosition === "inside" ? "right-1.5 top-1.5" : "right-3 -top-3"
         } ${
           isActive

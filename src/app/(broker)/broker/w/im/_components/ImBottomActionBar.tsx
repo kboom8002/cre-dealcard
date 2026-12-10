@@ -56,8 +56,7 @@ export function ImBottomActionBar({
   const showPostGenerateCopyBtn =
     Boolean(onCopyShareLink) &&
     (previewLifecycle === "published_clean" || previewLifecycle === "published_dirty");
-  const defaultExportOpen =
-    activeEditorTab === "media_publish" || previewLifecycle === "published_clean";
+  const defaultExportOpen = activeEditorTab === "media_publish";
   const [exportOpen, setExportOpen] = React.useState<boolean>(defaultExportOpen);
 
   React.useEffect(() => {

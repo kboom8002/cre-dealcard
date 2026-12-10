@@ -642,7 +642,7 @@ export function mapServerEditionRowToSummary(
     rawToneStance === "neutral" ||
     rawToneStance === "negative"
       ? rawToneStance
-      : mapMarketTempToToneStance(restoredMarketTemp) ?? "positive";
+      : mapMarketTempToToneStance(restoredMarketTemp) ?? "neutral";
   const extractedShowMarketTempBadge =
     content.show_market_temp_badge === true || content.showMarketTempBadge === true;
 

@@ -1051,6 +1051,7 @@ export function Card4ConfirmCard({
           headerAction={
             <GenerativeActionButton
               testId="card4-ai-headline-btn"
+              variant="secondary"
               busy={aiHeadlineBusy}
               busyLabel={TERMS.aiWriting}
               onMouseDown={(e) => e.preventDefault()}

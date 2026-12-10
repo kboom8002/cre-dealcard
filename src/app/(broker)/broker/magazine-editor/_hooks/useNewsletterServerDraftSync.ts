@@ -75,7 +75,7 @@ export function useNewsletterServerDraftSync(
     briefingTitle,
     briefingBody,
     marketTemp,
-    toneStance = "positive",
+    toneStance = "neutral",
     showMarketTempBadge = false,
     coverImageUrl,
     monthlyRegion,

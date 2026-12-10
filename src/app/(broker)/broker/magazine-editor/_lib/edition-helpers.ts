@@ -517,7 +517,7 @@ export async function requestAiNewsClusterIssues(params: {
   newsPool: readonly NewsPoolItem[];
   toneStance?: NewsletterToneStance;
 }): Promise<{ unitIssues: AxiosUnitIssue[]; isAi: boolean }> {
-  const toneStance = params.toneStance ?? "positive";
+  const toneStance = params.toneStance ?? "neutral";
   try {
     const res = await fetch("/api/broker/studio/ai-news-cluster", {
       method: "POST",

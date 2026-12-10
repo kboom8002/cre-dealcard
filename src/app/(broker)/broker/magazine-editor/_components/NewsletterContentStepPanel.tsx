@@ -93,7 +93,7 @@ export interface NewsletterContentStepPanelProps {
 
 export function NewsletterContentStepPanel({
   cadence,
-  toneStance = "positive",
+  toneStance = "neutral",
   yearMonthLabel,
   regionFocus,
   headline,

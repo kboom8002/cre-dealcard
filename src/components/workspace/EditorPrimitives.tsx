@@ -123,6 +123,7 @@ export interface GenerativeActionButtonProps {
   ariaLabel?: string;
   title?: string;
   size?: "md" | "lg";
+  variant?: "primary" | "secondary";
   onClick?: (e: React.MouseEvent<HTMLButtonElement>) => void;
   onMouseDown?: (e: React.MouseEvent<HTMLButtonElement>) => void;
   className?: string;
@@ -139,12 +140,17 @@ export function GenerativeActionButton({
   ariaLabel,
   title,
   size = "md",
+  variant = "primary",
   onClick,
   onMouseDown,
   className = "",
 }: GenerativeActionButtonProps) {
   const sizeClass =
     size === "lg" ? "min-h-[48px] px-4 py-2.5 text-base" : "min-h-[44px] px-3.5 py-2 text-sm";
+  const toneClass =
+    variant === "secondary"
+      ? "border border-[#CBD5E1] bg-white hover:bg-slate-50 text-[#1E293B]"
+      : "bg-[#1E293B] hover:bg-[#1D1D1F] text-white";
   return (
     <button
       type="button"
@@ -155,7 +161,7 @@ export function GenerativeActionButton({
       disabled={disabled || busy}
       onMouseDown={onMouseDown}
       onClick={onClick}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] disabled:bg-slate-200 disabled:text-slate-700 disabled:border disabled:border-slate-300 disabled:opacity-100 disabled:cursor-not-allowed text-white font-bold shadow-2xs transition-colors cursor-pointer whitespace-nowrap shrink-0 ${sizeClass} ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 rounded-md ${toneClass} disabled:bg-slate-200 disabled:text-slate-700 disabled:border disabled:border-slate-300 disabled:opacity-100 disabled:cursor-not-allowed font-bold shadow-2xs transition-colors cursor-pointer whitespace-nowrap shrink-0 ${sizeClass} ${className}`}
     >
       {icon}
       <span>{busy && busyLabel ? busyLabel : children}</span>

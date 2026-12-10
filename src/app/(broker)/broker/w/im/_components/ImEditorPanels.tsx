@@ -436,7 +436,7 @@ export function ImEditorPanels({
               href={`/im-lite/${encodeURIComponent(currentItem.buildingId)}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="font-bold text-[#1D4ED8] underline truncate"
+              className="inline-flex min-h-[44px] items-center font-bold text-[#1D4ED8] underline truncate"
             >
               /im-lite/{currentItem.buildingId}
             </a>

@@ -257,7 +257,7 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
               className="flex min-h-[44px] items-center justify-between gap-2 rounded-2xl border border-amber-300 bg-amber-50/95 hover:bg-amber-100/90 px-4 py-2.5 text-sm sm:text-base font-bold text-amber-950 transition-colors shadow-2xs"
             >
               <span className="truncate">
-                🔔 {doors.inbox.badge.label}이 확인을 기다리고 있습니다
+                🔔 {doors.inbox.badge.label} 대기 중
               </span>
               <span className="shrink-0 font-extrabold text-[#B45309]">
                 바로 확인하기 ›

@@ -333,7 +333,7 @@ export function useNewsletterStudioDraftState() {
         lastSyncedRegionFocusRef.current = "";
         setSendMode("now");
         setMarketTemp(null);
-        setToneStance("positive");
+        setToneStance("neutral");
         setShowMarketTempBadge(false);
         setSelectedDealIds([]);
         setDealComments({});
@@ -379,7 +379,7 @@ export function useNewsletterStudioDraftState() {
           parsed.toneStance === "negative"
           ? parsed.toneStance
           : data.hasMarketTemp
-            ? (mapMarketTempToToneStance(data.marketTemp) ?? "positive")
+            ? (mapMarketTempToToneStance(data.marketTemp) ?? "neutral")
             : data.toneStance,
       );
       setMonthlyRegion(data.monthlyRegion);
@@ -983,7 +983,7 @@ export function useNewsletterStudioDraftState() {
         lastSyncedRegionFocusRef.current = "";
         setSendMode("now");
         setMarketTemp(null);
-        setToneStance("positive");
+        setToneStance("neutral");
         setShowMarketTempBadge(false);
         setMonthlyRegion("gbd");
         setMonthlyPairId("molit_bok");
@@ -1587,7 +1587,7 @@ export function useNewsletterStudioDraftState() {
       setSendMode("now");
       const mappedRegion = mapPreferredRegionsToMonthlyKey(preferredRegions);
       setMarketTemp(null);
-      setToneStance("positive");
+      setToneStance("neutral");
       setShowMarketTempBadge(false);
       setMonthlyRegion(mappedRegion);
       setMonthlyPairId("molit_bok");
@@ -1601,7 +1601,7 @@ export function useNewsletterStudioDraftState() {
           cadence: nextCadence,
           preferredRegions,
           preferredChannels,
-          toneStance: "positive",
+          toneStance: "neutral",
         }),
       );
       setIsPublished(false);
@@ -1868,7 +1868,7 @@ export function useNewsletterStudioDraftState() {
       setRegionFocus(clonedRegionFocus);
       lastSyncedRegionFocusRef.current = "";
       const clonedToneStance =
-        ed.toneStance ?? mapMarketTempToToneStance(ed.marketTemp) ?? "positive";
+        ed.toneStance ?? mapMarketTempToToneStance(ed.marketTemp) ?? "neutral";
       const clonedShowBadge = ed.showMarketTempBadge === true;
       setSendMode("now");
       setMarketTemp(ed.marketTemp ?? null);
@@ -1965,7 +1965,7 @@ export function useNewsletterStudioDraftState() {
       setBriefingTitle("");
       setBriefingBody("");
       setMarketTemp(null);
-      setToneStance("positive");
+      setToneStance("neutral");
       setShowMarketTempBadge(false);
       setSelectedDealIds([]);
       setDealComments({});
