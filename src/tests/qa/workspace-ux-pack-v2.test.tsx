@@ -22,6 +22,9 @@ import { InAppBrowserBanner } from "@/components/public/InAppBrowserBanner";
 import { DealSlotAssigner } from "@/components/magazine-editor/DealSlotAssigner";
 import { PreSendConfirmationSheet } from "@/components/broker/deal-card/PreSendConfirmationSheet";
 import { RentRollGrid } from "@/components/workspace/RentRollGrid";
+import { MagazinePublishChecklist } from "@/components/magazine-editor/MagazinePublishChecklist";
+import { SendListSummaryBar } from "@/components/broker/studio/SendListSummaryBar";
+import { ImBottomActionBar } from "@/app/(broker)/broker/w/im/_components/ImBottomActionBar";
 
 describe("Phase 2-B Pack v2 (Edge + Interactive Flow + Buyer Recipient) & Wave 7 Guardrails", () => {
   it("builds 6-surface Pack v2 catalog and 3 specialist prompts passing CC-05 egress and sealed holdout isolation", () => {
@@ -319,6 +322,85 @@ describe("Phase 2-B Pack v2 (Edge + Interactive Flow + Buyer Recipient) & Wave 7
     ) as HTMLSelectElement;
     expect(statusSelect?.tagName).toBe("SELECT");
     expect(statusSelect?.value).toBe("occupied");
+
+    await act(async () => {
+      root.unmount();
+    });
+  });
+
+  it("enforces Pack v2 Wave 2 guardrails (semantic aboveFoldActionGroups lifts false FloorRisk, 0-subscriber web-only readiness, collapsed PPTX export drawer)", async () => {
+    const catalog = buildSyntheticWorkspaceUxV2GroundingCatalog();
+    const imDeckSpec = WORKSPACE_UX_V2_SURFACES_6.find((s) => s.surfaceId === "V2-FLOW-IM-DECK")!;
+    const imDeckEntry = catalog.find((c) => c.surfaceId === "V2-FLOW-IM-DECK")!;
+
+    const withoutGroups = computeWorkspaceSurfacePpgtSummary({
+      spec: imDeckSpec,
+      desktop: {
+        ...imDeckEntry.desktop,
+        aboveFoldActionCount: 28,
+        chromeActionCount: 28,
+        aboveFoldActionGroups: undefined,
+      },
+      mobile: imDeckEntry.mobile,
+    });
+    expect(withoutGroups.anyFloorRisk).toBe(true);
+
+    const withSemanticGroups = computeWorkspaceSurfacePpgtSummary({
+      spec: imDeckSpec,
+      desktop: {
+        ...imDeckEntry.desktop,
+        aboveFoldActionCount: 28,
+        chromeActionCount: 28,
+        aboveFoldActionGroups: 7,
+      },
+      mobile: {
+        ...imDeckEntry.mobile,
+        aboveFoldActionGroups: 5,
+      },
+    });
+    expect(withSemanticGroups.anyFloorRisk).toBe(false);
+    expect(withSemanticGroups.meanR2Overall).toBeGreaterThanOrEqual(4.6);
+
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    await act(async () => {
+      root.render(
+        <div>
+          <MagazinePublishChecklist
+            headline=""
+            emptyHeadlineMessage="1단계에서 표지 제목을 입력하면 공개 웹 링크만 발행할 수 있어요 (구독자 0명 · 자동 발송 없음)"
+          />
+          <SendListSummaryBar
+            targetSegment="all"
+            onChangeTargetSegment={vi.fn()}
+            totalSubscriberCount={0}
+          />
+          <ImBottomActionBar
+            activeEditorTab="rentroll"
+            previewTab="pptx"
+            isGenerating={false}
+            isProvisioningSheet={false}
+            isDownloadingPptx={false}
+            previewLifecycle="published_clean"
+            generateButtonLabel="고객 화면 다시 반영"
+            onQuickGenerate={vi.fn()}
+            onDownloadPptx={vi.fn()}
+            onOpenStudio={vi.fn()}
+          />
+        </div>,
+      );
+    });
+
+    expect(
+      container.querySelector('[data-testid="magazine-publish-checklist"]')?.textContent,
+    ).toContain("공개 웹 링크만 발행할 수 있어요 (구독자 0명 · 자동 발송 없음)");
+    expect(
+      container.querySelector('[data-testid="send-list-summary-bar"]')?.textContent,
+    ).toContain("수신 구독자 없음 (웹 링크·카톡 공유)");
+    const exportDetails = container.querySelector(
+      '[data-testid="im-export-disclosure"]',
+    ) as HTMLDetailsElement;
+    expect(exportDetails?.open).toBe(false);
 
     await act(async () => {
       root.unmount();

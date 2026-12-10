@@ -295,6 +295,11 @@ export function NewsletterSendStepPanel({
 
         <MagazinePublishChecklist
           headline={headline}
+          emptyHeadlineMessage={
+            subscriberCount === 0 || sendMode === "web_only"
+              ? "1단계에서 표지 제목을 입력하면 공개 웹 링크만 발행할 수 있어요 (구독자 0명 · 자동 발송 없음)"
+              : `1단계에서 표지 제목을 입력하면 구독 고객 ${subscriberCount}명 발송을 실행할 수 있어요`
+          }
           briefingBody={briefingBody}
           dealCount={selectedDealCount}
           newsCount={enabledNewsCount}

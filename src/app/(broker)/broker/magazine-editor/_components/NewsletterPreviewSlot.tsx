@@ -282,7 +282,13 @@ export function NewsletterPrimaryActionButton({
         ) : missingCoverTitle ? (
           <>
             <Send className="h-5 w-5" aria-hidden="true" />
-            <span>보내기 전 확인하기</span>
+            <span>
+              {activeStep === "send"
+                ? subscriberCount === 0 || sendMode === "web_only"
+                  ? "1단계 제목 입력 후 웹 링크 발행"
+                  : `1단계 제목 입력 후 ${subscriberCount}명에게 보내기`
+                : "보내기 전 확인하기"}
+            </span>
           </>
         ) : isPublished && previewLifecycle === "published_dirty" ? (
           <>

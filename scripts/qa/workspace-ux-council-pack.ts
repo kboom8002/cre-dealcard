@@ -347,6 +347,7 @@ async function probeWorkspaceViewport(
 
     let aboveFoldActionCount = 0;
     let chromeActionCount = 0;
+    const actionGroupEls = new Set();
     const primaryCtaLabels = [];
     const labelFreq = new Map();
     const sub44ButtonLabels = [];
@@ -392,6 +393,11 @@ async function probeWorkspaceViewport(
         const isListRow = isRepeatableListRow(el);
         if (!isListRow) {
           chromeActionCount += 1;
+          const groupContainer =
+            el.closest(
+              '[data-testid="workspace-topbar"], [data-testid="workspace-bottom-nav"], [data-testid="im-bottom-action-bar"], [data-testid="paired-memo-top-card"], [data-testid="rent-roll-grid"], [data-testid="block-selection-grid"], [data-testid="deal-slot-assigner"], [data-testid="send-list-summary-bar"], [data-testid="send-mode-selector"], [data-testid="im-pptx-deck-preview"], [data-testid="im-mobile-preview-frame"], [data-testid="public-dealcard-sticky-cta"], [role="tablist"], [role="radiogroup"], [role="group"], nav, header, footer, section, details'
+            ) || el;
+          actionGroupEls.add(groupContainer);
         }
         labelFreq.set(label, (labelFreq.get(label) || 0) + 1);
 
@@ -523,6 +529,7 @@ async function probeWorkspaceViewport(
     return {
       aboveFoldActionCount,
       chromeActionCount,
+      aboveFoldActionGroups: Math.max(1, Math.min(14, actionGroupEls.size || 1)),
       primaryCtaCount: primaryCtaLabels.length,
       primaryCtaLabels,
       duplicateCtaLabels,
@@ -837,10 +844,21 @@ async function captureV2SurfacePair(params: {
         timeout: 45_000,
       });
       await waitWorkspaceHydrated(page);
-      await page.locator('button:has-text("펼쳐서 수정")').first().click({ timeout: 2_500 }).catch(() => {});
-      await page.waitForTimeout(250);
-      await page.locator('button:has-text("카톡으로 보내기")').first().click({ timeout: 3_000 }).catch(() => {});
-      await page.waitForTimeout(500);
+      if (mode === 'desktop') {
+        await page
+          .locator('[data-testid="dealcard-memo-collapse-btn"]:has-text("접기")')
+          .first()
+          .click({ timeout: 2_500 })
+          .catch(() => {});
+        await page.waitForTimeout(250);
+      } else {
+        await page
+          .locator('button:has-text("카톡으로 보내기")')
+          .first()
+          .click({ timeout: 3_000 })
+          .catch(() => {});
+        await page.waitForTimeout(500);
+      }
     } else if (sid === 'V2-FLOW-IM-DECK') {
       await page.goto(`${activeBaseUrl}/broker/w/im?tab=rentroll-deck`, {
         waitUntil: 'domcontentloaded',

@@ -235,7 +235,7 @@ export function ImPreviewPane({
     <div className="w-full min-w-0 max-w-sm mx-auto space-y-2.5 overflow-x-hidden" data-testid="im-preview-slot">
       <div
         className={
-          isCompactLiveDraft
+          isCompactLiveDraft || previewTab === "pptx"
             ? "sr-only"
             : "sticky top-0 z-20 bg-[#F5F5F7]/95 backdrop-blur-md py-1 -my-1"
         }
@@ -250,22 +250,24 @@ export function ImPreviewPane({
         />
       </div>
 
-      <ImDeckReadinessBar
-        address={address}
-        askingPriceManwon={askingPriceManwon}
-        gfaSqm={gfaSqm}
-        landAreaSqm={landAreaSqm}
-        hasRentRollRow={rentRoll.some(
-          (r) =>
-            (r.depositManwon || 0) > 0 ||
-            (r.monthlyRentManwon || 0) > 0 ||
-            r.status === "owner" ||
-            Boolean(r.tenantName?.trim())
-        )}
-        photoCount={photoEntries.length}
-        onFocusEditorUnit={onFocusEditorUnit}
-        trailingSlot={isCompactLiveDraft ? fullscreenLinkEl : undefined}
-      />
+      {previewTab !== "pptx" && (
+        <ImDeckReadinessBar
+          address={address}
+          askingPriceManwon={askingPriceManwon}
+          gfaSqm={gfaSqm}
+          landAreaSqm={landAreaSqm}
+          hasRentRollRow={rentRoll.some(
+            (r) =>
+              (r.depositManwon || 0) > 0 ||
+              (r.monthlyRentManwon || 0) > 0 ||
+              r.status === "owner" ||
+              Boolean(r.tenantName?.trim())
+          )}
+          photoCount={photoEntries.length}
+          onFocusEditorUnit={onFocusEditorUnit}
+          trailingSlot={isCompactLiveDraft ? fullscreenLinkEl : undefined}
+        />
+      )}
 
       {previewLifecycle === "pre_generation" ? (
         <PreviewPregenerationCard
@@ -850,6 +852,40 @@ export function ImPreviewPane({
         </div>
       ) : (
         <div className="space-y-2.5" data-testid="im-pptx-deck-preview">
+          <div className="flex items-center justify-between gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1 shadow-2xs">
+            <label
+              htmlFor="im-slide-filter-select"
+              className="text-sm font-bold text-[#334155] shrink-0 whitespace-nowrap"
+            >
+              슬라이드
+            </label>
+            <select
+              id="im-slide-filter-select"
+              data-testid="im-slide-filter-select"
+              aria-label="발표자료 슬라이드 선택"
+              value={activeSlideFilter}
+              onChange={(e) => onChangeSlideFilter(e.target.value)}
+              className="min-h-[44px] flex-1 min-w-0 rounded border border-[#CBD5E1] bg-[#F8FAFC] px-2 py-1 text-base sm:text-sm font-bold text-[#0F172A] cursor-pointer"
+            >
+              <option value="all">전체 {basicImSlides.length}면 보기</option>
+              {basicImSlides.map((s) => (
+                <option key={s.id || s.no} value={s.no}>
+                  {s.no === "표지" ? `표지 · ${s.title}` : `${s.no}면 · ${s.title}`}
+                </option>
+              ))}
+            </select>
+            {fullscreenLinkEl}
+          </div>
+
+          <div className="space-y-3">
+            {(activeSlideFilter === "all"
+              ? basicImSlides
+              : basicImSlides.filter((s) => s.no === activeSlideFilter)
+            ).map((slide) => (
+              <React.Fragment key={slide.id || slide.no}>{renderSlideCard(slide)}</React.Fragment>
+            ))}
+          </div>
+
           {previewLifecycle === "published_clean" && handoffBuildingId && (
             <div
               data-testid="im-cross-door-handoff"
@@ -883,42 +919,6 @@ export function ImPreviewPane({
               </div>
             </div>
           )}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-            <button
-              type="button"
-              onClick={() => onChangeSlideFilter("all")}
-              className={`min-h-[44px] px-3.5 py-1.5 rounded-md text-sm font-bold shrink-0 cursor-pointer ${
-                activeSlideFilter === "all"
-                  ? "bg-[#1E293B] text-white"
-                  : "bg-white text-[#334155] border border-[#CBD5E1]"
-              }`}
-            >
-              전체 {basicImSlides.length}면
-            </button>
-            {basicImSlides.map((s) => (
-              <button
-                key={s.id || s.no}
-                type="button"
-                onClick={() => onChangeSlideFilter(s.no)}
-                className={`min-h-[44px] px-3 py-1.5 rounded-lg text-sm font-bold shrink-0 cursor-pointer ${
-                  activeSlideFilter === s.no
-                    ? "bg-[#1D4ED8] text-white"
-                    : "bg-white text-slate-700 border border-slate-300"
-                }`}
-              >
-                {s.no}
-              </button>
-            ))}
-          </div>
-
-          <div className="pt-2 space-y-4">
-            {(activeSlideFilter === "all"
-              ? basicImSlides
-              : basicImSlides.filter((s) => s.no === activeSlideFilter)
-            ).map((slide) => (
-              <React.Fragment key={slide.id || slide.no}>{renderSlideCard(slide)}</React.Fragment>
-            ))}
-          </div>
         </div>
       )}
     </div>

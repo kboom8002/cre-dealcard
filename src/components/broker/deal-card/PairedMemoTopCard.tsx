@@ -21,6 +21,7 @@ export interface PairedMemoTopCardProps {
   onSkipMemoManual?: () => void;
   onFillSample?: () => void;
   showSampleFill?: boolean;
+  hasSavedMemos?: boolean;
   onOpenMemoImportModal: () => void;
   isGenerating: boolean;
   memoSaveStatus?: "idle" | "saving" | "saved";
@@ -37,6 +38,7 @@ export function PairedMemoTopCard({
   onSkipMemoManual,
   onFillSample,
   showSampleFill = false,
+  hasSavedMemos = true,
   onOpenMemoImportModal,
   isGenerating,
   memoSaveStatus = "idle",
@@ -104,15 +106,17 @@ export function PairedMemoTopCard({
             </span>
           )}
 
-          <button
-            type="button"
-            data-testid="dealcard-open-memo-import-btn"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={onOpenMemoImportModal}
-            className={WORKBENCH_V4.tier3Utility}
-          >
-            저장 메모 불러오기
-          </button>
+          {(!isCaptureMode || hasSavedMemos) && (
+            <button
+              type="button"
+              data-testid="dealcard-open-memo-import-btn"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={onOpenMemoImportModal}
+              className={WORKBENCH_V4.tier3Utility}
+            >
+              저장 메모 불러오기
+            </button>
+          )}
 
           {!isCaptureMode && (
             <button
@@ -180,7 +184,7 @@ export function PairedMemoTopCard({
             }`}
           />
           <p className="text-sm font-medium text-[#515154]">
-            🔒 번지·임차인 상호·비공개 메모는 고객 카드에서 자동으로 가려집니다
+            🔒 번지·소유주 연락처·임차인 상호·비공개 메모는 고객에게 자동으로 가려져요
           </p>
 
           {isCaptureMode ? (

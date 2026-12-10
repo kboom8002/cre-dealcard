@@ -22,6 +22,7 @@ export interface DealCardEditorColumnProps {
   isSampleCard: boolean;
   isBlankCard: boolean;
   isAwaitingMemoGeneration: boolean;
+  hasSavedMemos?: boolean;
   activeMemoText: string;
   isGeneratingFromMemo: boolean;
   memoSaveStatus: "idle" | "saving" | "saved";
@@ -57,6 +58,7 @@ export function DealCardEditorColumn({
   isSampleCard,
   isBlankCard,
   isAwaitingMemoGeneration,
+  hasSavedMemos = true,
   activeMemoText,
   isGeneratingFromMemo,
   memoSaveStatus,
@@ -254,6 +256,7 @@ export function DealCardEditorColumn({
         onSkipMemoManual={onSkipMemoManual}
         onFillSample={!selectedMemoOnly ? onFillSample : undefined}
         showSampleFill={!isAwaitingMemoGeneration && isBlankCard && !selectedMemoOnly}
+        hasSavedMemos={hasSavedMemos}
         onOpenMemoImportModal={onOpenMemoImportModal}
         isGenerating={isGeneratingFromMemo}
         memoSaveStatus={memoSaveStatus}

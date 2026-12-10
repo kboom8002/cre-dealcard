@@ -58,8 +58,9 @@ export function ImBottomActionBar({
   const showPostGenerateCopyBtn =
     Boolean(onCopyShareLink) &&
     (previewLifecycle === "published_clean" || previewLifecycle === "published_dirty");
-  const defaultExportOpen =
+  const showMobileExportDisclosure =
     activeEditorTab === "media_publish" || previewTab === "pptx";
+  const defaultExportOpen = activeEditorTab === "media_publish";
   const [exportOpen, setExportOpen] = React.useState<boolean>(defaultExportOpen);
 
   React.useEffect(() => {
@@ -134,7 +135,9 @@ export function ImBottomActionBar({
         data-testid="im-export-disclosure"
         open={exportOpen}
         onToggle={(e) => setExportOpen(e.currentTarget.open)}
-        className="rounded-md border border-[#E2E8F0] bg-[#F8FAFC]"
+        className={`${
+          showMobileExportDisclosure ? "block" : "hidden xl:block"
+        } rounded-md border border-[#E2E8F0] bg-[#F8FAFC]`}
       >
         <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between px-3 py-1 text-sm font-bold text-[#334155] select-none hover:bg-slate-100/80">
           <span>발표파일 받기 (PPTX·PDF)</span>
@@ -144,7 +147,9 @@ export function ImBottomActionBar({
           {onChangeEdition && (
             <div
               data-testid="im-edition-selector-row"
-              className="flex items-center justify-between gap-2 px-1.5 py-1 rounded-md bg-white border border-[#E2E8F0]"
+              className={`${
+                showMobileExportDisclosure || exportOpen ? "flex" : "hidden xl:flex"
+              } items-center justify-between gap-2 px-1.5 py-1 rounded-md bg-white border border-[#E2E8F0]`}
             >
               <label
                 htmlFor="im-pptx-edition-select"
@@ -170,7 +175,9 @@ export function ImBottomActionBar({
 
           <div
             data-testid="im-secondary-actions-row"
-            className="grid grid-cols-3 gap-1.5"
+            className={`${
+              showMobileExportDisclosure || exportOpen ? "grid" : "hidden xl:grid"
+            } grid-cols-3 gap-1.5`}
           >
             <button
               type="button"

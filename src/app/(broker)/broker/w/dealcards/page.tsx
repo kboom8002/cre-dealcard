@@ -3174,6 +3174,7 @@ function DealCardsWorkspaceInner() {
       isSampleCard={isSampleCard}
       isBlankCard={isBlankCard}
       isAwaitingMemoGeneration={isAwaitingMemoGeneration}
+      hasSavedMemos={unconvertedMemos.length > 0 || totalVisibleCount > 0}
       activeMemoText={activeMemoText}
       isGeneratingFromMemo={isGeneratingFromMemo}
       justRefilledTick={justRefilledTick}
@@ -3270,15 +3271,17 @@ function DealCardsWorkspaceInner() {
 
   const primaryActionSlot = (
     <div className={isDealCardPreGeneration ? "hidden xl:block space-y-1.5" : "space-y-1.5"}>
-      <p
-        data-testid="dealcard-presend-blind-reassurance"
-        className="text-center text-sm font-semibold text-[#515154]"
-      >
-        <span className="sm:hidden">🔒 번지·소유주 연락처·임차인 상호 자동 가림 (보내기 전 점검)</span>
-        <span className="hidden sm:inline">
-          🔒 메모 속 번지·소유주 연락처·임차인 상호는 고객에게 안 보여요 · 제목·장점도 보내기 전 자동 점검해요
-        </span>
-      </p>
+      {!isDealCardPreGeneration && (
+        <p
+          data-testid="dealcard-presend-blind-reassurance"
+          className="text-center text-sm font-semibold text-[#515154]"
+        >
+          <span className="sm:hidden">🔒 번지·소유주 연락처·임차인 상호 자동 가림 (보내기 전 점검)</span>
+          <span className="hidden sm:inline">
+            🔒 번지·소유주 연락처·임차인 상호·비공개 메모는 고객에게 안 보여요 · 보내기 전 자동 점검해요
+          </span>
+        </p>
+      )}
       <button
         type="button"
         onMouseDown={(e) => e.preventDefault()}
@@ -3309,7 +3312,7 @@ function DealCardsWorkspaceInner() {
       >
         <span>
           {isDealCardPreGeneration
-            ? "지역·용도·가격·장점 4칸을 채우면 카톡으로 보낼 수 있어요"
+            ? "카톡으로 보내기 (필수 4칸 입력 후 활성)"
             : "카톡으로 보내기 (받는 사람 고르기)"}
         </span>
       </button>

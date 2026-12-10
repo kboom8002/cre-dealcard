@@ -5,6 +5,7 @@ import { AlertCircle } from "lucide-react";
 
 export interface PublishReadinessInput {
   headline: string;
+  emptyHeadlineMessage?: string;
   briefingBody?: string;
   dealCount?: number;
   newsCount?: number;
@@ -25,7 +26,7 @@ export function getNextPublishHint(input: PublishReadinessInput): {
 } | null {
   if (!input.headline || input.headline.trim().length === 0) {
     return {
-      message: "표지 제목을 입력하면 바로 보낼 수 있어요",
+      message: input.emptyHeadlineMessage || "표지 제목을 입력하면 바로 보낼 수 있어요",
       targetStep: "title",
     };
   }

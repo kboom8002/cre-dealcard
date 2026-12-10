@@ -58,7 +58,9 @@ export function SendListSummaryBar({
 
         <div className="flex flex-wrap items-center gap-2">
           <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-sm font-bold text-slate-800">
-            구독 고객 {totalSubscriberCount}명
+            {totalSubscriberCount === 0
+              ? "수신 구독자 없음 (웹 링크·카톡 공유)"
+              : `구독 고객 ${totalSubscriberCount}명`}
           </span>
           {highInterestCount > 0 && (
             <span

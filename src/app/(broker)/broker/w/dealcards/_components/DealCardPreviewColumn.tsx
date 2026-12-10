@@ -171,6 +171,7 @@ export function DealCardPreviewColumn({
       {isPreGeneration ? (
         <PreviewPregenerationCard
           testId="dealcard-pregeneration-card"
+          badge=""
           title="입력하시면 고객용 카톡 카드가 여기에 표시됩니다"
           description="메모로 생성하거나 직접 4칸을 채우면 블라인드 처리된 미리보기가 바로 나타납니다."
           checklist={[

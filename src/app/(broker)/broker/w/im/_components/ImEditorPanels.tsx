@@ -428,7 +428,7 @@ export function ImEditorPanels({
       {currentItem?.status === "published" && UUID_REGEX.test(currentItem.buildingId) && (
         <div
           data-testid="im-col2-published-url-bar"
-          className="xl:hidden rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-sm"
+          className="xl:hidden rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-0.5 flex flex-wrap items-center justify-between gap-2 text-sm"
         >
           <span className="font-bold text-emerald-900">✓ 고객 공개 중</span>
           <a
@@ -521,10 +521,11 @@ export function ImEditorPanels({
           </div>
         ) : null}
 
-        {/* 카드 1: 건물 주소 조회 */}
+        {/* 카드 1: 건물 주소 적기 */}
         <EditorSectionCard
-          title="건물 주소 조회"
-          bodyClassName="p-4 space-y-2.5"
+          title="건물 주소 적기"
+          meta={<span className="text-sm font-medium text-[#64748B]">· 번지는 고객에게 안 보여요</span>}
+          bodyClassName="p-3.5 space-y-2"
         >
           <div data-testid="im-address-section" className="space-y-2.5">
             <label htmlFor="im-address-input" className={WORKBENCH_V4.fieldLabel}>
@@ -719,122 +720,6 @@ export function ImEditorPanels({
                 </div>
               )}
 
-              {onChangeLocationGrades && (
-                <div
-                  data-testid="im-location-signal-panel"
-                  className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-2 space-y-2.5"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      data-testid="im-location-signal-toggle-btn"
-                      aria-expanded={isLocationSignalOpen}
-                      onClick={() => setIsLocationSignalOpen((prev) => !prev)}
-                      className="flex flex-1 items-center justify-between gap-2 text-left py-1 cursor-pointer"
-                    >
-                      <span className="text-sm font-bold text-[#1E293B]">
-                        입지·상권 점수 직접 고치기{" "}
-                        <span className="font-medium text-[#64748B]">
-                          (
-                          {Object.keys(locationGrades).length > 0
-                            ? `${Object.keys(locationGrades).length}개 직접 지정됨`
-                            : "지금은 자동 계산값"}
-                          )
-                        </span>
-                      </span>
-                      <span className="text-sm font-bold text-[#475569]">
-                        {isLocationSignalOpen ? "접기 ▴" : "펼치기 ▾"}
-                      </span>
-                    </button>
-                    {Object.keys(locationGrades).length > 0 && (
-                      <button
-                        type="button"
-                        data-testid="im-location-signal-reset-btn"
-                        onClick={() => onChangeLocationGrades({})}
-                        className="min-h-[38px] px-2.5 py-1 rounded-md border border-[#CBD5E1] bg-white text-sm font-bold text-[#334155] hover:bg-slate-100 cursor-pointer"
-                      >
-                        자동 초기화
-                      </button>
-                    )}
-                  </div>
-                  {isLocationSignalOpen && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 border-t border-[#E2E8F0]">
-                    {LOCATION_SIGNAL_AXES.map((ax) => {
-                      const currentVal = locationGrades[ax.key];
-                      return (
-                        <div
-                          key={ax.key}
-                          data-testid={`im-location-signal-axis-${ax.key}`}
-                          className="rounded-md border border-[#E2E8F0] bg-white p-2.5 space-y-1.5"
-                        >
-                          <div className="flex items-center justify-between gap-1">
-                            <span className="text-sm font-extrabold text-[#1E293B]">
-                              {ax.label}
-                            </span>
-                            <span className="text-sm font-semibold text-[#64748B]">
-                              {currentVal ? `${currentVal} 지정됨` : "자동"}
-                            </span>
-                          </div>
-                          <div className="flex flex-wrap gap-1.5">
-                            <button
-                              type="button"
-                              data-testid={`im-location-signal-btn-${ax.key}-auto`}
-                              aria-pressed={!currentVal}
-                              onClick={() => {
-                                const next = { ...locationGrades };
-                                delete next[ax.key];
-                                onChangeLocationGrades(next);
-                              }}
-                              className={`min-h-[44px] px-2.5 py-1.5 rounded text-sm font-bold border transition cursor-pointer ${
-                                !currentVal
-                                  ? "bg-[#1E293B] text-white border-[#1E293B]"
-                                  : "bg-slate-50 text-[#475569] border-[#CBD5E1] hover:bg-slate-100"
-                              }`}
-                            >
-                              자동
-                            </button>
-                            {LOCATION_SIGNAL_LEVELS.map((lvl) => {
-                              const isSelected = currentVal === lvl;
-                              const meta = LOCATION_SIGNAL_META[lvl];
-                              return (
-                                <button
-                                  key={lvl}
-                                  type="button"
-                                  data-testid={`im-location-signal-btn-${ax.key}-${lvl}`}
-                                  aria-pressed={isSelected}
-                                  onClick={() =>
-                                    onChangeLocationGrades({
-                                      ...locationGrades,
-                                      [ax.key]: lvl,
-                                    })
-                                  }
-                                  style={
-                                    isSelected
-                                      ? {
-                                          backgroundColor: meta.pillBg,
-                                          color: meta.pillText,
-                                          borderColor: meta.pillBg,
-                                        }
-                                      : undefined
-                                  }
-                                  className={`min-h-[44px] px-2.5 py-1.5 rounded text-sm font-bold border transition cursor-pointer ${
-                                    isSelected
-                                      ? ""
-                                      : "bg-white text-[#1E293B] border-[#CBD5E1] hover:bg-slate-50"
-                                  }`}
-                                >
-                                  {lvl}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                  )}
-                </div>
-              )}
             </div>
           </div>
         </EditorSectionCard>
@@ -1338,7 +1223,7 @@ export function ImEditorPanels({
                       : "text-[#515154] hover:text-[#1D1D1F] border-transparent"
                   }`}
                 >
-                  📊 현행 임대차 ({rentRoll.length}행)
+                  지금 임대 현황 ({rentRoll.length}개 호실)
                 </button>
                 <button
                   type="button"
@@ -1352,8 +1237,8 @@ export function ImEditorPanels({
                       : "text-[#515154] hover:text-[#1D1D1F] border-transparent"
                   }`}
                 >
-                  ✨ 기대수익률{" "}
-                  {hasExpectedData ? `(${expectedRentRoll.length}행)` : "(선택)"}
+                  기대수익률{" "}
+                  {hasExpectedData ? `(${expectedRentRoll.length}개 호실)` : "(선택)"}
                 </button>
               </div>
 
@@ -2128,6 +2013,123 @@ export function ImEditorPanels({
               </div>
             </div>
           </FieldGroupWell>
+
+          {onChangeLocationGrades && (
+            <div
+              data-testid="im-location-signal-panel"
+              className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-2 space-y-2.5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  data-testid="im-location-signal-toggle-btn"
+                  aria-expanded={isLocationSignalOpen}
+                  onClick={() => setIsLocationSignalOpen((prev) => !prev)}
+                  className="flex min-h-[44px] flex-1 items-center justify-between gap-2 text-left py-1 cursor-pointer"
+                >
+                  <span className="text-sm font-bold text-[#1E293B]">
+                    입지·상권 점수 직접 고치기{" "}
+                    <span className="font-medium text-[#64748B]">
+                      (
+                      {Object.keys(locationGrades).length > 0
+                        ? `${Object.keys(locationGrades).length}개 직접 지정됨`
+                        : "지금은 자동 계산값"}
+                      )
+                    </span>
+                  </span>
+                  <span className="text-sm font-bold text-[#475569]">
+                    {isLocationSignalOpen ? "접기 ▴" : "펼치기 ▾"}
+                  </span>
+                </button>
+                {Object.keys(locationGrades).length > 0 && (
+                  <button
+                    type="button"
+                    data-testid="im-location-signal-reset-btn"
+                    onClick={() => onChangeLocationGrades({})}
+                    className="min-h-[44px] px-2.5 py-1 rounded-md border border-[#CBD5E1] bg-white text-sm font-bold text-[#334155] hover:bg-slate-100 cursor-pointer"
+                  >
+                    자동 초기화
+                  </button>
+                )}
+              </div>
+              {isLocationSignalOpen && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 border-t border-[#E2E8F0]">
+                  {LOCATION_SIGNAL_AXES.map((ax) => {
+                    const currentVal = locationGrades[ax.key];
+                    return (
+                      <div
+                        key={ax.key}
+                        data-testid={`im-location-signal-axis-${ax.key}`}
+                        className="rounded-md border border-[#E2E8F0] bg-white p-2.5 space-y-1.5"
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-sm font-extrabold text-[#1E293B]">
+                            {ax.label}
+                          </span>
+                          <span className="text-sm font-semibold text-[#64748B]">
+                            {currentVal ? `${currentVal} 지정됨` : "자동"}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          <button
+                            type="button"
+                            data-testid={`im-location-signal-btn-${ax.key}-auto`}
+                            aria-pressed={!currentVal}
+                            onClick={() => {
+                              const next = { ...locationGrades };
+                              delete next[ax.key];
+                              onChangeLocationGrades(next);
+                            }}
+                            className={`min-h-[44px] px-2.5 py-1.5 rounded text-sm font-bold border transition cursor-pointer ${
+                              !currentVal
+                                ? "bg-[#1E293B] text-white border-[#1E293B]"
+                                : "bg-slate-50 text-[#475569] border-[#CBD5E1] hover:bg-slate-100"
+                            }`}
+                          >
+                            자동
+                          </button>
+                          {LOCATION_SIGNAL_LEVELS.map((lvl) => {
+                            const isSelected = currentVal === lvl;
+                            const meta = LOCATION_SIGNAL_META[lvl];
+                            return (
+                              <button
+                                key={lvl}
+                                type="button"
+                                data-testid={`im-location-signal-btn-${ax.key}-${lvl}`}
+                                aria-pressed={isSelected}
+                                onClick={() =>
+                                  onChangeLocationGrades({
+                                    ...locationGrades,
+                                    [ax.key]: lvl,
+                                  })
+                                }
+                                style={
+                                  isSelected
+                                    ? {
+                                        backgroundColor: meta.pillBg,
+                                        color: meta.pillText,
+                                        borderColor: meta.pillBg,
+                                      }
+                                    : undefined
+                                }
+                                className={`min-h-[44px] px-2.5 py-1.5 rounded text-sm font-bold border transition cursor-pointer ${
+                                  isSelected
+                                    ? ""
+                                    : "bg-white text-[#1E293B] border-[#CBD5E1] hover:bg-slate-50"
+                                }`}
+                              >
+                                {lvl}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="pt-2 border-t border-[#E2E8F0] flex justify-end">
             <button

@@ -43,11 +43,13 @@ export function PreviewPregenerationCard({
       className="rounded-2xl border-2 border-dashed border-slate-300 bg-white p-5 space-y-4 shadow-xs"
     >
       <div className="space-y-1.5">
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 border border-slate-300 text-sm font-bold text-slate-800">
-          <span aria-hidden="true">○</span>
-          <span>{badge}</span>
-        </span>
-        <h3 className="text-lg font-extrabold text-slate-900 break-keep pt-1">
+        {badge ? (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 border border-slate-300 text-sm font-bold text-slate-800">
+            <span aria-hidden="true">○</span>
+            <span>{badge}</span>
+          </span>
+        ) : null}
+        <h3 className="text-lg font-extrabold text-slate-900 break-keep pt-0.5">
           {title}
         </h3>
         <p className="text-base text-slate-700 leading-relaxed break-keep">

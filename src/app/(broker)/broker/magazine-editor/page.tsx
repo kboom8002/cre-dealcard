@@ -359,9 +359,15 @@ function MagazineEditorWorkspace() {
                         2단계 내용에서 시황 바꾸기 →
                       </button>
                     ) : (
-                      <span className="text-sm font-semibold text-amber-900">
-                        아래에서 최신 시황으로 새로 고칠 수 있어요
-                      </span>
+                      <button
+                        type="button"
+                        data-testid="step-tab-content-stale-refresh-btn"
+                        disabled={s.isAiClustering}
+                        onClick={() => void curation.handleAiClusterIssues()}
+                        className="inline-flex min-h-[44px] items-center rounded-md border border-amber-600 bg-white hover:bg-amber-100 px-3 py-1.5 text-sm font-bold text-amber-950 disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap"
+                      >
+                        {s.isAiClustering ? "새로 고치는 중…" : "이번 주 시황 새로 고침"}
+                      </button>
                     )}
                   </div>
                 )}
@@ -807,6 +813,7 @@ function MagazineEditorWorkspace() {
         listTitle="내 부동산뉴스"
         editorTitle="부동산뉴스 쓰기"
         previewTitle={TERMS.customerPreviewTitle}
+        defaultRailCollapsed={s.activeStep === "content" || s.activeStep === "send"}
         selectedBuildingId={s.editionId ?? `draft:${s.effectiveSlotSlug}`}
         selectedLabel={`${s.autoMeta.yearMonthLabel} 부동산뉴스`}
         saveState={s.saveState}

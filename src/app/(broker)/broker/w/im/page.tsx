@@ -2484,6 +2484,25 @@ function ImWorkspaceInner() {
     brokerPhone,
   });
 
+  const rentRollSlideNo = useMemo(
+    () => basicImSlides.find((s) => s.unitId === "im-unit-rentroll")?.no || "all",
+    [basicImSlides],
+  );
+  const autoSlideContextRef = useRef<string>("");
+  useEffect(() => {
+    const isRentRollPptx =
+      tabParam === "rentroll-deck" ||
+      (activeEditorTab === "rentroll" && previewTab === "pptx");
+    const ctxKey = isRentRollPptx ? `rentroll:${rentRollSlideNo}` : "other";
+    if (isRentRollPptx && autoSlideContextRef.current !== ctxKey) {
+      autoSlideContextRef.current = ctxKey;
+      setActiveSlideFilter(rentRollSlideNo);
+    } else if (!isRentRollPptx && autoSlideContextRef.current.startsWith("rentroll:")) {
+      autoSlideContextRef.current = "other";
+      setActiveSlideFilter("all");
+    }
+  }, [tabParam, activeEditorTab, previewTab, rentRollSlideNo]);
+
   const renderSlideVisualCard = (slide: (typeof basicImSlides)[number]) => (
     <ImSlideVisualCard
       slide={slide}

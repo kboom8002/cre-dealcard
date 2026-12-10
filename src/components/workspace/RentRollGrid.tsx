@@ -701,50 +701,57 @@ export function RentRollGrid({
       )}
 
       {/* Unified Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#F8FAFC] border border-[#CBD5E1] px-3 py-2 text-[#475569] text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#F8FAFC] border border-[#CBD5E1] px-3 py-1.5 text-[#475569] text-sm">
         <span className="font-bold text-[#334155]">
           층별 임대차 표 (최고층 → 지하층)
         </span>
         <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            data-testid="rent-roll-ai-parse-btn"
-            aria-expanded={isAiDrawerOpen}
-            onClick={() => setIsAiDrawerOpen((p) => !p)}
-            className={`min-h-[44px] px-3 py-1.5 rounded-md border text-sm font-bold cursor-pointer transition ${
-              isAiDrawerOpen
-                ? "bg-[#1E293B] text-white border-[#1E293B]"
-                : "bg-white hover:bg-[#F1F5F9] text-[#1D1D1F] border-[#CBD5E1]"
-            }`}
-          >
-            AI 메모 채우기
-          </button>
-          <button
-            type="button"
-            data-testid="rent-roll-paste-btn"
-            onClick={handleClickPasteFromClipboard}
-            className="min-h-[44px] px-3 py-1.5 rounded-md bg-white hover:bg-[#F1F5F9] border border-[#CBD5E1] text-[#1D1D1F] text-sm font-bold cursor-pointer transition"
-          >
-            📋 표 붙여넣기
-          </button>
-          {extraToolbarAction}
-          <span
-            aria-hidden="true"
-            className="hidden sm:inline-block h-5 w-px bg-[#CBD5E1] mx-0.5"
-          />
-          <button
-            type="button"
-            data-testid="rent-roll-exclusive-toggle"
-            aria-pressed={showExclusiveCol}
-            onClick={() => setShowExclusiveArea((prev) => !prev)}
-            className={`min-h-[44px] px-3 py-1.5 rounded-md border text-sm font-bold cursor-pointer shrink-0 transition ${
-              showExclusiveCol
-                ? "bg-[#1E293B] text-white border-[#1E293B]"
-                : "bg-white hover:bg-[#F1F5F9] border-[#CBD5E1] text-[#334155]"
-            }`}
-          >
-            전용면적(㎡)
-          </button>
+          <details className="relative">
+            <summary
+              data-testid="rent-roll-tools-menu-summary"
+              className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-[#CBD5E1] bg-white hover:bg-[#F1F5F9] px-3 py-1.5 text-sm font-bold text-[#334155] cursor-pointer list-none select-none whitespace-nowrap"
+            >
+              <span>표 채우기·옵션</span>
+              <span aria-hidden="true">▾</span>
+            </summary>
+            <div className="absolute right-0 top-full z-30 mt-1 flex flex-wrap items-center gap-1.5 min-w-[260px] rounded-lg border border-[#CBD5E1] bg-white p-2 shadow-md">
+              <button
+                type="button"
+                data-testid="rent-roll-ai-parse-btn"
+                aria-expanded={isAiDrawerOpen}
+                onClick={() => setIsAiDrawerOpen((p) => !p)}
+                className={`min-h-[44px] px-3 py-1.5 rounded-md border text-sm font-bold cursor-pointer transition whitespace-nowrap ${
+                  isAiDrawerOpen
+                    ? "bg-[#1E293B] text-white border-[#1E293B]"
+                    : "bg-white hover:bg-[#F1F5F9] text-[#1D1D1F] border-[#CBD5E1]"
+                }`}
+              >
+                AI 메모 채우기
+              </button>
+              <button
+                type="button"
+                data-testid="rent-roll-paste-btn"
+                onClick={handleClickPasteFromClipboard}
+                className="min-h-[44px] px-3 py-1.5 rounded-md bg-white hover:bg-[#F1F5F9] border border-[#CBD5E1] text-[#1D1D1F] text-sm font-bold cursor-pointer transition whitespace-nowrap"
+              >
+                📋 표 붙여넣기
+              </button>
+              {extraToolbarAction}
+              <button
+                type="button"
+                data-testid="rent-roll-exclusive-toggle"
+                aria-pressed={showExclusiveCol}
+                onClick={() => setShowExclusiveArea((prev) => !prev)}
+                className={`min-h-[44px] px-3 py-1.5 rounded-md border text-sm font-bold cursor-pointer shrink-0 transition whitespace-nowrap ${
+                  showExclusiveCol
+                    ? "bg-[#1E293B] text-white border-[#1E293B]"
+                    : "bg-white hover:bg-[#F1F5F9] border-[#CBD5E1] text-[#334155]"
+                }`}
+              >
+                전용면적(㎡)
+              </button>
+            </div>
+          </details>
           <button
             type="button"
             data-testid="rent-roll-add-floor-btn"

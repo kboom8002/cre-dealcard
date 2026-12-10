@@ -393,6 +393,7 @@ export interface WorkspaceViewportTelemetry {
   viewportLabel: 'desktop_1440x900' | 'mobile_390x844' | 'mobile_375x660';
   aboveFoldActionCount: number;
   chromeActionCount?: number;
+  aboveFoldActionGroups?: number;
   primaryCtaCount: number;
   primaryCtaLabels: string[];
   duplicateCtaLabels: string[];
@@ -653,10 +654,13 @@ export function computeWorkspaceSurfacePpgtSummary(params: {
       fontScale: persona.viewportProfile.fontScale,
       taskCompleted: !activeTel.blockingModalOrLoginWallDetected,
       blockingModalDetected: Boolean(activeTel.blockingModalOrLoginWallDetected),
-      aboveFoldActionGroups: Math.max(
-        1,
-        Math.min(14, Math.ceil((activeTel.chromeActionCount ?? activeTel.aboveFoldActionCount) / 2)),
-      ),
+      aboveFoldActionGroups:
+        activeTel.aboveFoldActionGroups !== undefined
+          ? Math.max(1, Math.min(14, activeTel.aboveFoldActionGroups))
+          : Math.max(
+              1,
+              Math.min(14, Math.ceil((activeTel.chromeActionCount ?? activeTel.aboveFoldActionCount) / 2)),
+            ),
       duplicateCtaCount: activeTel.duplicateCtaLabels.length,
       rawEmptyListNoiseCount: activeTel.zeroCountChips.length,
       decorativeBadgeClutterCount: Math.max(0, activeTel.decorativeBadgeCount - 2),
