@@ -140,18 +140,25 @@ export function PairedMemoTopCard({
               ? stripInternalQaMemoTag(memoText).replace(/\s+/g, " ").trim()
               : "번지·소유주·특약 메모를 남겨두세요."}
           </p>
-          <GenerativeActionButton
-            testId="dealcard-reparse-memo-btn"
-            variant="secondary"
-            disabled={!hasMemo}
-            busy={isGenerating}
-            busyLabel="다시 채우는 중…"
-            title="현재 제원·장점을 메모 기준으로 다시 채웁니다 (실행 취소 가능)"
-            icon={<RotateCw className="h-4 w-4" aria-hidden="true" />}
-            onClick={onGenerateFromMemo}
-          >
-            메모로 다시 채우기
-          </GenerativeActionButton>
+          <div className="flex flex-col items-end gap-0.5 shrink-0">
+            <GenerativeActionButton
+              testId="dealcard-reparse-memo-btn"
+              variant="secondary"
+              disabled={!hasMemo}
+              busy={isGenerating}
+              busyLabel="다시 채우는 중…"
+              title="현재 제원·장점을 메모 기준으로 다시 채웁니다 (실행 취소 가능)"
+              icon={<RotateCw className="h-4 w-4" aria-hidden="true" />}
+              onClick={onGenerateFromMemo}
+            >
+              메모로 다시 채우기
+            </GenerativeActionButton>
+            {hasMemo && (
+              <span className="text-sm font-medium text-[#64748B]">
+                지금 쓴 제목·장점이 바뀌어요 · 되돌리기 가능
+              </span>
+            )}
+          </div>
         </div>
       ) : (
         <FieldGroupWell>

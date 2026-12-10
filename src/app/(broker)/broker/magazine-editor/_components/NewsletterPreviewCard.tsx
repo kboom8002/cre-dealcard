@@ -29,6 +29,7 @@ import {
   type MonthlyRegionalChart,
 } from "@/domain/magazine/types";
 import type { NewsletterCadence } from "@/lib/magazine/newsletter-cadence";
+import { parseIssueDate } from "@/lib/magazine/kst";
 import {
   formatDotDate,
   resolveEditionPublicDateAndHeader,
@@ -92,14 +93,17 @@ export function NewsletterPreviewCard({
     issueDate,
     publishedAt,
   });
-  const dotDate = formatDotDate(
-    resolvedDateHeader.publishedKstDate || resolvedDateHeader.canonicalUrlDate,
-  );
+  const rawDateStr = resolvedDateHeader.publishedKstDate || resolvedDateHeader.canonicalUrlDate;
+  const dotDate = formatDotDate(rawDateStr);
+  const parsedDraftDate = rawDateStr ? parseIssueDate(rawDateStr) : null;
+  const draftKoreanDate = parsedDraftDate
+    ? `${parsedDraftDate.getUTCMonth() + 1}월 ${parsedDraftDate.getUTCDate()}일(${["일", "월", "화", "수", "목", "금", "토"][parsedDraftDate.getUTCDay()]})`
+    : dotDate;
   const issueBadgeLabel = yearMonthLabel.trim()
     ? dotDate
       ? isPublishedPreview
         ? `${yearMonthLabel.trim()} · ${dotDate} 발행`
-        : `${yearMonthLabel.trim()} · ${dotDate} 발행 예정`
+        : `${yearMonthLabel.trim()} · ${draftKoreanDate} 발행 예정`
       : isPublishedPreview
         ? yearMonthLabel.trim()
         : `${yearMonthLabel.trim()} · 작성 중`

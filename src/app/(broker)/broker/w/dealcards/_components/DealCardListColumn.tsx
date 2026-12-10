@@ -172,8 +172,17 @@ export function DealCardListColumn({
         ? `${cleanHeadline} (사본)`
         : cleanHeadline
       : rowTitle;
+    const regionUseSub = [item.card4.region || item.region, item.card4.use || item.use]
+      .map((s) => (s || "").trim())
+      .filter(Boolean)
+      .join(" · ");
+    const showRegionUseSub =
+      Boolean(regionUseSub) &&
+      !displaySimpleTitle.includes(regionUseSub) &&
+      (!hasDistinctHeadline || !rowTitle.includes(regionUseSub));
     const displaySimpleMeta = [
       isSample ? "[체험 예시]" : null,
+      showRegionUseSub ? regionUseSub : null,
       hasDistinctHeadline ? rowTitle : null,
     ]
       .filter(Boolean)

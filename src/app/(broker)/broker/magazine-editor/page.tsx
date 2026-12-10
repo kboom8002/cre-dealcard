@@ -274,8 +274,8 @@ function MagazineEditorWorkspace() {
   const activeReaderPreviewUrl = appendTargetSegmentToUrl(s.publishedUrl, s.targetSegment);
 
   const editorSlot = (
-    <div data-testid="magazine-editor-slot" className="space-y-4 text-[#1D1D1F]">
-      <div data-testid="magazine-three-column-layout" className="space-y-4">
+    <div data-testid="magazine-editor-slot" className="space-y-2.5 sm:space-y-4 text-[#1D1D1F]">
+      <div data-testid="magazine-three-column-layout" className="space-y-2.5 sm:space-y-4">
         <div data-testid="editor-mode-bar" className="space-y-2">
           {(() => {
             const hasContentDraftGlobal =
@@ -345,20 +345,22 @@ function MagazineEditorWorkspace() {
                 {isContentStaleBanner && (
                   <div
                     data-testid="step-tab-content-stale"
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-sm font-semibold text-[#92400E]"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm font-medium text-[#475569]"
                   >
                     <span className="break-keep">
-                      이전 날짜 시황 초안입니다. [2. 내용]에서 최신 시황으로 새로 고칠 수 있어요.
+                      이전 날짜 시황 초안이에요 ·{" "}
+                      {s.activeStep !== "content" ? (
+                        <button
+                          type="button"
+                          onClick={() => s.handleSelectStep("content")}
+                          className="inline-flex min-h-[44px] items-center bg-transparent border-0 p-0 text-sm font-bold text-[#1D4ED8] underline underline-offset-2 hover:text-[#1E40AF] cursor-pointer"
+                        >
+                          2단계 &lsquo;내용&rsquo;에서 최신 시황으로 바꾸기
+                        </button>
+                      ) : (
+                        <span>아래에서 최신 시황으로 새로 고칠 수 있어요.</span>
+                      )}
                     </span>
-                    {s.activeStep !== "content" && (
-                      <button
-                        type="button"
-                        onClick={() => s.handleSelectStep("content")}
-                        className="inline-flex min-h-[44px] items-center rounded-md border border-amber-400 bg-white px-2.5 py-1 text-sm font-bold text-[#92400E] hover:bg-amber-100 cursor-pointer shrink-0 whitespace-nowrap"
-                      >
-                        시황 새로 고치러 가기 →
-                      </button>
-                    )}
                   </div>
                 )}
               </>

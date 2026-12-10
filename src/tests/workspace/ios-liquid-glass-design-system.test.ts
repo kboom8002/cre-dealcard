@@ -111,10 +111,10 @@ describe("Apple iOS SOTA 'Cupertino Daylight & Spatial Liquid Glass' Design Syst
     expect(brokerHome4Doors).toContain("WORKSPACE_IDENTITY.dealcards.doorAccentBgClass");
     expect(brokerHome4Doors).toContain("WORKSPACE_IDENTITY.im.doorAccentBgClass");
     expect(brokerHome4Doors).toContain("WORKSPACE_IDENTITY.inbox.doorAccentBgClass");
-    expect(workspaceIdentity).toContain("bg-[#047857]");
-    expect(workspaceIdentity).toContain("bg-[#B45309]");
-    expect(workspaceIdentity).toContain("bg-[#1D4ED8]");
-    expect(workspaceIdentity).toContain("bg-[#BE185D]");
+    expect(workspaceIdentity).toContain("bg-[#FFE4E6]");
+    expect(workspaceIdentity).toContain("bg-[#FFEDD5]");
+    expect(workspaceIdentity).toContain("bg-[#DCFCE7]");
+    expect(workspaceIdentity).toContain("bg-[#DBEAFE]");
 
     // Negative pair: Old thick pastel border classes are completely removed from 4-Door hub
     expect(brokerHome4Doors).not.toContain("border-blue-300 hover:border-blue-500 bg-white");

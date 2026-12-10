@@ -103,6 +103,11 @@ export function ImBottomActionBar({
             data-testid="im-copy-share-link-btn"
             disabled={isProvisioningSheet || isGenerating}
             onClick={onCopyShareLink}
+            title={
+              previewLifecycle === "published_dirty" && !isGenerating
+                ? "수정 내용을 고객 화면에 반영하려면 먼저 위 [변경사항 다시 올리기]를 눌러 주세요"
+                : undefined
+            }
             className={`w-full min-h-[46px] xl:min-h-[44px] px-3 py-2 rounded-md font-bold text-sm leading-tight break-keep text-center transition-colors flex items-center justify-center gap-1.5 cursor-pointer border ${
               isShareLinkCopied
                 ? "bg-[#047857] text-white border-[#047857]"
@@ -112,7 +117,13 @@ export function ImBottomActionBar({
             }`}
           >
             <span>
-              {isShareLinkCopied ? "링크 복사됨" : "제안서(IM) 링크 복사"}
+              {isShareLinkCopied
+                ? previewLifecycle === "published_dirty"
+                  ? "이전 링크 복사됨"
+                  : "링크 복사됨"
+                : previewLifecycle === "published_dirty"
+                  ? "이전 공개본 링크 복사"
+                  : "제안서(IM) 링크 복사"}
             </span>
           </button>
         )}

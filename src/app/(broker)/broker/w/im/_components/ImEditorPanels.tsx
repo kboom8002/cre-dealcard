@@ -524,17 +524,12 @@ export function ImEditorPanels({
         {/* 카드 1: 건물 주소 조회 */}
         <EditorSectionCard
           title="건물 주소 조회"
-          bodyClassName="p-4 space-y-3"
+          bodyClassName="p-4 space-y-2.5"
         >
-          <FieldGroupWell
-            label={
-              <>
-                건물 주소 <span className="text-[#991B1B]">*</span>
-              </>
-            }
-            htmlFor="im-address-input"
-            data-testid="im-address-section"
-          >
+          <div data-testid="im-address-section" className="space-y-2.5">
+            <label htmlFor="im-address-input" className={WORKBENCH_V4.fieldLabel}>
+              건물 주소 <span className="text-[#991B1B]">*</span>
+            </label>
             <div onFocusCapture={() => onNotifyEditorFocus("im-unit-location")} className="space-y-2">
               <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
                 <input
@@ -841,7 +836,7 @@ export function ImEditorPanels({
                 </div>
               )}
             </div>
-          </FieldGroupWell>
+          </div>
         </EditorSectionCard>
 
         {/* 카드 2: 매물 유형 — 주소 조회 직후 세일즈 포스처 확정 */}
@@ -912,7 +907,7 @@ export function ImEditorPanels({
           data-testid="im-price-section"
           title={
             <>
-              희망 매매가 (억 · 만원 단위) <span className="text-[#991B1B]">*</span>
+              희망 매매가 (필수 · 예: 77억 또는 77억 5,000만) <span className="text-[#991B1B]">*</span>
             </>
           }
           headerAction={

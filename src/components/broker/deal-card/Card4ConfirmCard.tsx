@@ -1191,7 +1191,7 @@ export function Card4ConfirmCard({
           >
             <div className="space-y-0.5">
               <p className="text-sm font-bold text-[#0F172A] break-keep">
-                입력한 번지·지번은 고객 카드에서 자동으로 가려요 · 공공자료로 장점만 찾아요 (제목·장점 직접 입력란 제외)
+                입력한 번지·지번은 고객 카드에서 자동으로 가려요 · 제목·장점에 번지가 들어가면 보내기 전 자동 점검해요
               </p>
             </div>
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">

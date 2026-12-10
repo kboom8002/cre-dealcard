@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Sparkles } from "lucide-react";
 import { copyText } from "@/lib/ux/clipboard";
 import { TERMS } from "@/lib/ux/lexicon";
-import { formatHumanListTime, formatListDate } from "@/lib/workspace/list-date";
+import { formatHumanListTime } from "@/lib/workspace/list-date";
 import {
   EditorSectionCard,
   FieldGroupWell,
@@ -449,7 +449,16 @@ export function InboxEditorColumn({
             activeThread.status === "revoked" ||
             activeThread.gateStatus === "rejected") && (
             <div data-testid="inbox-tab-panel-todo" className="space-y-3">
-              {activeThread.status === "pending_gate" ? (
+              {activeThread.status === "pending_gate" ? (() => {
+                const cleanPendingBuildingTitle = stripInternalTestPrefix(
+                  (activeThread.buildingTitle || "").trim(),
+                );
+                const hasVerifiedPendingBuilding =
+                  Boolean(activeThread.buildingId?.trim()) &&
+                  Boolean(cleanPendingBuildingTitle) &&
+                  cleanPendingBuildingTitle !== "매물" &&
+                  cleanPendingBuildingTitle !== "요청 매물";
+                return (
                 <div
                   data-testid="inbox-pending-gate-card"
                   className="rounded-lg border border-amber-300 bg-amber-50 p-4 space-y-3"
@@ -469,7 +478,7 @@ export function InboxEditorColumn({
                       )}
                     </div>
                     <span className="text-sm font-semibold text-amber-900">
-                      {formatListDate(activeThread.lastActivityAt || activeThread.updatedAt)}
+                      {formatHumanListTime(activeThread.lastActivityAt || activeThread.updatedAt)}
                     </span>
                   </div>
                   <p className="rounded-md border border-amber-200 bg-white p-3 text-sm font-medium text-[#1D1D1F]">
@@ -486,14 +495,22 @@ export function InboxEditorColumn({
                     className="rounded-md border border-amber-300 bg-white px-3 py-2 text-sm font-bold text-[#0F172A] break-keep"
                   >
                     요청 대상: {displayTitle} ·{" "}
-                    {stripInternalTestPrefix((activeThread.buildingTitle || "").trim()) || "요청 매물"} ·{" "}
+                    {cleanPendingBuildingTitle || "매물 미연결"} ·{" "}
                     {formatHumanListTime(activeThread.lastActivityAt || activeThread.updatedAt)}
                   </div>
+                  {!hasVerifiedPendingBuilding && (
+                    <p
+                      data-testid="inbox-pending-missing-building-guard"
+                      className="rounded-md border border-rose-300 bg-rose-50 px-3 py-2 text-sm font-bold text-[#991B1B] break-keep"
+                    >
+                      연결된 매물이 확인되지 않아 바로 승인할 수 없어요 · 먼저 매물을 확인해 주세요
+                    </p>
+                  )}
                   <div className="flex flex-wrap items-center gap-3">
                     <button
                       type="button"
                       data-testid="approve-gate-primary-btn"
-                      disabled={Boolean(busyAction)}
+                      disabled={Boolean(busyAction) || !hasVerifiedPendingBuilding}
                       onClick={() => onApproveAndSendIm(activeThread)}
                       className="inline-flex min-h-[48px] flex-1 min-w-[180px] items-center justify-center rounded-md bg-[#047857] hover:bg-emerald-800 px-5 py-2.5 text-base font-bold text-white transition disabled:opacity-50 cursor-pointer"
                     >
@@ -512,7 +529,8 @@ export function InboxEditorColumn({
                     </button>
                   </div>
                 </div>
-              ) : activeThread.status === "revoked" ? (
+                );
+              })() : activeThread.status === "revoked" ? (
                 <div
                   data-testid="inbox-revoked-card"
                   className="space-y-3 rounded-lg border border-rose-300 bg-rose-50 p-4"

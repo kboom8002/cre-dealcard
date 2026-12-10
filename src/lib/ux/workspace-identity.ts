@@ -2,11 +2,11 @@
  * @file src/lib/ux/workspace-identity.ts
  * @description CRE DealCard 4대 핵심 서비스 명칭·순서·아이덴티티 컬러 SSOT.
  *
- * 중개인 확정 순서 (영업 퍼널 순):
- *  ① 부동산뉴스 (초록 #059669)
- *  ② 딜카드     (노랑/골드 #D97706)
- *  ③ IM         (파랑/네이비 #1D4ED8)
- *  ④ 고객 소통  (분홍 #DB2777)
+ * 중개인 확정 순서 (영업 퍼널 순 × 무지개 파스텔 톤: 빨 → 주 → 초 → 파):
+ *  ① 부동산뉴스 (빨/로즈 파스텔 #E11D48 / #FFE4E6)
+ *  ② 딜카드     (주/오렌지 파스텔 #EA580C / #FFEDD5)
+ *  ③ 제안서(IM) (초/에메랄드 파스텔 #059669 / #DCFCE7)
+ *  ④ 고객 소통  (파/블루 파스텔 #1D4ED8 / #DBEAFE)
  */
 
 export type WorkspaceServiceId = "magazine" | "dealcards" | "im" | "inbox";
@@ -50,23 +50,23 @@ export const WORKSPACE_IDENTITY: Readonly<
     topbarLabel: "📰 부동산뉴스",
     icon: "📰",
     href: "/broker/w/newsletter",
-    accentHex: "#059669",
-    softHex: "#ECFDF5",
-    borderHex: "#A7F3D0",
-    bgClass: "bg-emerald-700",
-    softBgClass: "bg-emerald-50",
-    textClass: "text-emerald-700",
-    borderClass: "border-emerald-300",
+    accentHex: "#E11D48",
+    softHex: "#FFF1F2",
+    borderHex: "#FDA4AF",
+    bgClass: "bg-rose-600",
+    softBgClass: "bg-rose-50",
+    textClass: "text-rose-700",
+    borderClass: "border-rose-300",
     activePillClass:
-      "bg-[#047857] text-white shadow-xs",
+      "bg-[#FFE4E6] text-[#9F1239] border border-[#FDA4AF] shadow-2xs",
     bottomTabActiveClass:
-      "bg-emerald-600/12 text-[#047857] font-semibold",
-    bottomTabBarClass: "bg-[#047857]",
-    doorGlowClass: "from-[#10B981]/[0.09] via-transparent to-transparent",
+      "bg-rose-500/14 text-[#BE123C] font-semibold",
+    bottomTabBarClass: "bg-[#E11D48]",
+    doorGlowClass: "from-[#F43F5E]/[0.09] via-transparent to-transparent",
     doorAccentBgClass:
-      "bg-[#047857] text-white shadow-xs",
+      "bg-[#FFE4E6] text-[#9F1239] border border-[#FDA4AF] shadow-2xs",
     doorBadgeHighlightClass:
-      "bg-[#10B981]/12 text-[#065F46] border-[#10B981]/28 hover:bg-[#10B981]/18 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)]",
+      "bg-[#F43F5E]/12 text-[#9F1239] border-[#F43F5E]/28 hover:bg-[#F43F5E]/18 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)]",
   },
   dealcards: {
     id: "dealcards",
@@ -75,23 +75,23 @@ export const WORKSPACE_IDENTITY: Readonly<
     topbarLabel: "📄 딜카드",
     icon: "📄",
     href: "/broker/w/dealcards",
-    accentHex: "#D97706",
-    softHex: "#FFFBEB",
-    borderHex: "#FDE68A",
-    bgClass: "bg-amber-600",
-    softBgClass: "bg-amber-50",
-    textClass: "text-amber-700",
-    borderClass: "border-amber-300",
+    accentHex: "#EA580C",
+    softHex: "#FFF7ED",
+    borderHex: "#FDBA74",
+    bgClass: "bg-orange-600",
+    softBgClass: "bg-orange-50",
+    textClass: "text-orange-700",
+    borderClass: "border-orange-300",
     activePillClass:
-      "bg-[#B45309] text-white shadow-xs",
+      "bg-[#FFEDD5] text-[#9A3412] border border-[#FDBA74] shadow-2xs",
     bottomTabActiveClass:
-      "bg-amber-500/14 text-[#B45309] font-semibold",
-    bottomTabBarClass: "bg-[#B45309]",
-    doorGlowClass: "from-[#F59E0B]/[0.10] via-transparent to-transparent",
+      "bg-orange-500/14 text-[#C2410C] font-semibold",
+    bottomTabBarClass: "bg-[#EA580C]",
+    doorGlowClass: "from-[#F97316]/[0.10] via-transparent to-transparent",
     doorAccentBgClass:
-      "bg-[#B45309] text-white shadow-xs",
+      "bg-[#FFEDD5] text-[#9A3412] border border-[#FDBA74] shadow-2xs",
     doorBadgeHighlightClass:
-      "bg-[#F59E0B]/14 text-[#92400E] border-[#F59E0B]/30 hover:bg-[#F59E0B]/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)]",
+      "bg-[#F97316]/14 text-[#9A3412] border-[#F97316]/30 hover:bg-[#F97316]/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)]",
   },
   im: {
     id: "im",
@@ -100,23 +100,23 @@ export const WORKSPACE_IDENTITY: Readonly<
     topbarLabel: "📊 제안서(IM)",
     icon: "📊",
     href: "/broker/w/im",
-    accentHex: "#1D4ED8",
-    softHex: "#EFF6FF",
-    borderHex: "#BFDBFE",
-    bgClass: "bg-blue-700",
-    softBgClass: "bg-blue-50",
-    textClass: "text-blue-700",
-    borderClass: "border-blue-300",
+    accentHex: "#059669",
+    softHex: "#ECFDF5",
+    borderHex: "#86EFAC",
+    bgClass: "bg-emerald-700",
+    softBgClass: "bg-emerald-50",
+    textClass: "text-emerald-700",
+    borderClass: "border-emerald-300",
     activePillClass:
-      "bg-[#1D4ED8] text-white shadow-xs",
+      "bg-[#DCFCE7] text-[#166534] border border-[#86EFAC] shadow-2xs",
     bottomTabActiveClass:
-      "bg-blue-600/12 text-[#1D4ED8] font-semibold",
-    bottomTabBarClass: "bg-[#1D4ED8]",
-    doorGlowClass: "from-[#2563EB]/[0.09] via-transparent to-transparent",
+      "bg-emerald-600/12 text-[#047857] font-semibold",
+    bottomTabBarClass: "bg-[#059669]",
+    doorGlowClass: "from-[#10B981]/[0.09] via-transparent to-transparent",
     doorAccentBgClass:
-      "bg-[#1D4ED8] text-white shadow-xs",
+      "bg-[#DCFCE7] text-[#166534] border border-[#86EFAC] shadow-2xs",
     doorBadgeHighlightClass:
-      "bg-[#2563EB]/12 text-[#1E40AF] border-[#2563EB]/25 hover:bg-[#2563EB]/18 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)]",
+      "bg-[#10B981]/12 text-[#166534] border-[#10B981]/28 hover:bg-[#10B981]/18 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)]",
   },
   inbox: {
     id: "inbox",
@@ -125,22 +125,22 @@ export const WORKSPACE_IDENTITY: Readonly<
     topbarLabel: "💬 고객 소통",
     icon: "💬",
     href: "/broker/w/inbox",
-    accentHex: "#DB2777",
-    softHex: "#FDF2F8",
-    borderHex: "#FBCFE8",
-    bgClass: "bg-pink-600",
-    softBgClass: "bg-pink-50",
-    textClass: "text-pink-700",
-    borderClass: "border-pink-300",
+    accentHex: "#1D4ED8",
+    softHex: "#EFF6FF",
+    borderHex: "#93C5FD",
+    bgClass: "bg-blue-700",
+    softBgClass: "bg-blue-50",
+    textClass: "text-blue-700",
+    borderClass: "border-blue-300",
     activePillClass:
-      "bg-[#BE185D] text-white shadow-xs",
+      "bg-[#DBEAFE] text-[#1E40AF] border border-[#93C5FD] shadow-2xs",
     bottomTabActiveClass:
-      "bg-pink-600/12 text-[#BE185D] font-semibold",
-    bottomTabBarClass: "bg-[#BE185D]",
-    doorGlowClass: "from-[#EC4899]/[0.09] via-transparent to-transparent",
+      "bg-blue-600/12 text-[#1D4ED8] font-semibold",
+    bottomTabBarClass: "bg-[#1D4ED8]",
+    doorGlowClass: "from-[#2563EB]/[0.09] via-transparent to-transparent",
     doorAccentBgClass:
-      "bg-[#BE185D] text-white shadow-xs",
+      "bg-[#DBEAFE] text-[#1E40AF] border border-[#93C5FD] shadow-2xs",
     doorBadgeHighlightClass:
-      "bg-[#EC4899]/12 text-[#9D174D] border-[#EC4899]/26 hover:bg-[#EC4899]/18 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)]",
+      "bg-[#2563EB]/12 text-[#1E40AF] border-[#2563EB]/26 hover:bg-[#2563EB]/18 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)]",
   },
 } as const;

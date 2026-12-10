@@ -1010,18 +1010,12 @@ export function WorkspaceShell({
 
           {isRailCollapsed && (
             <div
-              className="hidden lg:flex flex-1 flex-col items-center py-4 gap-3"
+              className="hidden lg:flex flex-1 flex-col items-center py-4 gap-2 text-sm font-bold text-[#64748B]"
               data-testid="workspace-rail-compact"
             >
-              <button
-                type="button"
-                onClick={() => setIsRailCollapsed(false)}
-                className="min-w-[48px] min-h-[48px] rounded-md bg-white border border-[#CBD5E1] text-[#0F172A] font-semibold text-base flex items-center justify-center hover:bg-slate-50 transition-colors cursor-pointer"
-                title="목록 펼치기"
-                aria-label="목록 펼치기"
-              >
-                ☰
-              </button>
+              <span className="[writing-mode:vertical-rl] tracking-widest select-none">
+                {listTitle}
+              </span>
             </div>
           )}
           <div

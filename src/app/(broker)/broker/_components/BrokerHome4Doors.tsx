@@ -138,13 +138,13 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
   const renderDoorIcon = (id: string) => {
     switch (id) {
       case "magazine":
-        return <Newspaper className="w-6 h-6 text-[#059669]" strokeWidth={2.2} aria-hidden="true" />;
+        return <Newspaper className="w-6 h-6 text-[#E11D48]" strokeWidth={2.2} aria-hidden="true" />;
       case "dealcards":
-        return <FileSpreadsheet className="w-6 h-6 text-[#D97706]" strokeWidth={2.2} aria-hidden="true" />;
+        return <FileSpreadsheet className="w-6 h-6 text-[#EA580C]" strokeWidth={2.2} aria-hidden="true" />;
       case "im":
-        return <Presentation className="w-6 h-6 text-[#1D4ED8]" strokeWidth={2.2} aria-hidden="true" />;
+        return <Presentation className="w-6 h-6 text-[#059669]" strokeWidth={2.2} aria-hidden="true" />;
       case "inbox":
-        return <MessageSquareMore className="w-6 h-6 text-[#DB2777]" strokeWidth={2.2} aria-hidden="true" />;
+        return <MessageSquareMore className="w-6 h-6 text-[#1D4ED8]" strokeWidth={2.2} aria-hidden="true" />;
       default:
         return <Building2 className="w-6 h-6 text-[#1D1D1F]" strokeWidth={2.2} aria-hidden="true" />;
     }
@@ -271,7 +271,7 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
               className="flex min-h-[44px] items-center justify-between gap-2 rounded-2xl border border-amber-300 bg-amber-50 hover:bg-amber-100 px-4 py-2.5 text-sm sm:text-base font-bold text-amber-950 transition-colors shadow-2xs"
             >
               <span className="truncate">
-                🔔 자료 요청 {doors.inbox.badge.count}건 · 승인 대기
+                🔔 상세자료 요청 {doors.inbox.badge.count}건 · 승인 대기
               </span>
               <span className="shrink-0 font-extrabold text-[#B45309]">
                 확인하기 ›

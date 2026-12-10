@@ -720,6 +720,114 @@ export async function getAggregatedBrokerHomeData(
       new Date(a.updated_at || a.created_at || 0).getTime(),
   )[0] || null;
 
+  let activeEditionsCount = 0;
+  let recentDraftEdition: {
+    id: string;
+    title: string;
+    updated_at: string | null;
+    created_at: string | null;
+  } | null = null;
+  try {
+    const brokerKeys = Array.from(
+      new Set([brokerSlug, userId].filter((v): v is string => Boolean(v))),
+    );
+    let edQuery: any = dbClient
+      .from("magazine_editions")
+      .select("id, status, headline, edition_label, updated_at, created_at");
+    if (edQuery) {
+      if (brokerKeys.length > 1 && typeof edQuery.in === "function") {
+        edQuery = edQuery.in("broker_id", brokerKeys);
+      } else if (typeof edQuery.eq === "function") {
+        edQuery = edQuery.eq("broker_id", userId);
+      }
+      if (typeof edQuery.limit === "function") {
+        edQuery = edQuery.limit(50);
+      }
+      const edRes = await edQuery;
+      if (Array.isArray(edRes?.data)) {
+        const nonArchived = edRes.data.filter(
+          (row: { status?: string | null }) => row?.status !== "archived",
+        );
+        activeEditionsCount = nonArchived.length;
+        const draftEds = nonArchived
+          .filter((row: { status?: string | null }) => row?.status === "draft")
+          .sort(
+            (a: { updated_at?: string | null; created_at?: string | null }, b: { updated_at?: string | null; created_at?: string | null }) =>
+              new Date(b.updated_at || b.created_at || 0).getTime() -
+              new Date(a.updated_at || a.created_at || 0).getTime(),
+          );
+        if (draftEds[0]?.id) {
+          recentDraftEdition = {
+            id: String(draftEds[0].id),
+            title:
+              String(draftEds[0].headline || "").trim() ||
+              String(draftEds[0].edition_label || "").trim() ||
+              "작성 중인 부동산뉴스",
+            updated_at: draftEds[0].updated_at ?? null,
+            created_at: draftEds[0].created_at ?? null,
+          };
+        }
+      }
+    }
+  } catch {
+    // Non-blocking fallback
+  }
+
+  const isPublishedOrDoneStatus = (status?: string | null) =>
+    status === "published" || status === "sent" || status === "archived";
+
+  const draftCandidates: Array<{
+    id: string;
+    title: string;
+    updated_at?: string | null;
+    created_at?: string | null;
+    href: string;
+    isDraft: true;
+  }> = [];
+
+  for (const d of activeDealcards) {
+    if (!isPublishedOrDoneStatus(d.status)) {
+      draftCandidates.push({
+        id: d.id,
+        title: d.name || d.address || d.area_signal || "작업 중인 딜카드",
+        updated_at: d.updated_at,
+        created_at: d.created_at,
+        href: `/broker/w/dealcards?buildingId=${encodeURIComponent(d.id)}`,
+        isDraft: true,
+      });
+    }
+  }
+  for (const imRow of canonicalImRows) {
+    if (!isPublishedOrDoneStatus(imRow.status)) {
+      draftCandidates.push({
+        id: imRow.id,
+        title: imRow.name || imRow.address || imRow.area_signal || "작업 중인 제안서(IM)",
+        updated_at: imRow.updated_at,
+        created_at: imRow.created_at,
+        href: `/broker/w/im?buildingId=${encodeURIComponent(imRow.id)}`,
+        isDraft: true,
+      });
+    }
+  }
+  if (recentDraftEdition) {
+    draftCandidates.push({
+      id: recentDraftEdition.id,
+      title: recentDraftEdition.title,
+      updated_at: recentDraftEdition.updated_at,
+      created_at: recentDraftEdition.created_at,
+      href: `/broker/w/newsletter?editionId=${encodeURIComponent(recentDraftEdition.id)}`,
+      isDraft: true,
+    });
+  }
+
+  draftCandidates.sort(
+    (a, b) =>
+      new Date(b.updated_at || b.created_at || 0).getTime() -
+      new Date(a.updated_at || a.created_at || 0).getTime(),
+  );
+
+  const latestDraftCandidate = draftCandidates[0] || null;
+
   const latestRecentCandidate = (() => {
     if (recentBuilding && recentImItem) {
       const dcTs = new Date(recentBuilding.updated_at || recentBuilding.created_at || 0).getTime();
@@ -730,7 +838,17 @@ export async function getAggregatedBrokerHomeData(
   })();
 
   let resumeItem: BrokerHomeResumeItem | null = null;
-  if (latestRecentCandidate) {
+  if (latestDraftCandidate) {
+    resumeItem = {
+      id: latestDraftCandidate.id,
+      title: latestDraftCandidate.title,
+      timeAgo: formatRelativeTime(
+        latestDraftCandidate.updated_at || latestDraftCandidate.created_at,
+      ),
+      href: latestDraftCandidate.href,
+      statusText: "작업 중",
+    };
+  } else if (latestRecentCandidate) {
     const title =
       latestRecentCandidate.name ||
       latestRecentCandidate.address ||
@@ -767,34 +885,6 @@ export async function getAggregatedBrokerHomeData(
       a.event_type === "magazine_view",
   ).length;
 
-  let activeEditionsCount = 0;
-  try {
-    const brokerKeys = Array.from(
-      new Set([brokerSlug, userId].filter((v): v is string => Boolean(v))),
-    );
-    let edQuery: any = dbClient
-      .from("magazine_editions")
-      .select("id, status");
-    if (edQuery) {
-      if (brokerKeys.length > 1 && typeof edQuery.in === "function") {
-        edQuery = edQuery.in("broker_id", brokerKeys);
-      } else if (typeof edQuery.eq === "function") {
-        edQuery = edQuery.eq("broker_id", userId);
-      }
-      if (typeof edQuery.limit === "function") {
-        edQuery = edQuery.limit(50);
-      }
-      const edRes = await edQuery;
-      if (Array.isArray(edRes?.data)) {
-        const nonArchived = edRes.data.filter(
-          (row: { status?: string | null }) => row?.status !== "archived",
-        );
-        activeEditionsCount = nonArchived.length;
-      }
-    }
-  } catch {
-    // Non-blocking fallback
-  }
   const rawMagazineCount = activities.filter(
     (a) => a.entity_type === "magazine" || a.event_type === "magazine_published",
   ).length;

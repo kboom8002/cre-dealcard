@@ -224,7 +224,7 @@ export function MagazineQuickDraftCard({
             </h3>
           </div>
           <p className="text-sm font-medium text-[#515154] break-keep">
-            내 권역·매물에 맞춰 제목과 브리핑 초안을 채웁니다
+            내 권역·매물에 맞춰 제목과 브리핑을 채워요 · 실행 후 바로 되돌릴 수 있어요
           </p>
         </div>
 
@@ -257,10 +257,10 @@ export function MagazineQuickDraftCard({
             data-testid="toggle-ai-draft-tone-btn"
             aria-expanded={isToneOpen}
             onClick={() => setIsToneOpen((prev) => !prev)}
-            className="min-h-[44px] inline-flex items-center gap-1.5 rounded-md border border-transparent bg-transparent hover:bg-slate-100 px-2 py-1.5 text-sm font-bold text-[#475569] transition cursor-pointer whitespace-nowrap"
+            className="min-h-[44px] inline-flex items-center gap-1.5 rounded-md border border-transparent bg-transparent hover:bg-slate-100 px-2 py-1 text-sm font-semibold text-[#64748B] transition cursor-pointer whitespace-nowrap"
           >
             <span>
-              말투 고르기 ({VOICE_PRESET_OPTIONS.find((v) => v.id === voicePreset)?.label ?? "담백·신뢰형"})
+              세부 옵션 (지역·말투)
               {effectiveRegion.trim() ? ` · ${effectiveRegion.trim()}` : ""}
             </span>
             <span aria-hidden="true">{isToneOpen ? "▴" : "▾"}</span>

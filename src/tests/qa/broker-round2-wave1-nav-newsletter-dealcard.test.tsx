@@ -33,13 +33,13 @@ describe('Round 2 Wave 1 — 4대 서비스 아이덴티티 · 부동산뉴스 �
   it('1. 4대 핵심 서비스 순서·명칭·컬러 SSOT가 영업 퍼널(부동산뉴스→딜카드→IM→고객 소통)을 준수한다', () => {
     expect(WORKSPACE_IDENTITY_ORDER).toEqual(['magazine', 'dealcards', 'im', 'inbox']);
     expect(WORKSPACE_IDENTITY.magazine.label).toBe('부동산뉴스');
-    expect(WORKSPACE_IDENTITY.magazine.accentHex).toBe('#059669');
+    expect(WORKSPACE_IDENTITY.magazine.accentHex).toBe('#E11D48');
     expect(WORKSPACE_IDENTITY.dealcards.label).toBe('딜카드');
-    expect(WORKSPACE_IDENTITY.dealcards.accentHex).toBe('#D97706');
+    expect(WORKSPACE_IDENTITY.dealcards.accentHex).toBe('#EA580C');
     expect(WORKSPACE_IDENTITY.im.label).toBe('제안서(IM)');
-    expect(WORKSPACE_IDENTITY.im.accentHex).toBe('#1D4ED8');
+    expect(WORKSPACE_IDENTITY.im.accentHex).toBe('#059669');
     expect(WORKSPACE_IDENTITY.inbox.label).toBe('고객 소통');
-    expect(WORKSPACE_IDENTITY.inbox.accentHex).toBe('#DB2777');
+    expect(WORKSPACE_IDENTITY.inbox.accentHex).toBe('#1D4ED8');
     expect(TERMS.newsletter).toBe('부동산뉴스');
     expect(TERMS.inbox).toBe('고객 소통');
   });
