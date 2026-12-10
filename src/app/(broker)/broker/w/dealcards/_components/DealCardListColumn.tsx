@@ -12,6 +12,7 @@ import {
 } from "@/components/workspace/list/WorkspaceList";
 import { Copy, Search, Trash2 } from "lucide-react";
 import type { ListViewMode } from "@/components/workspace/list/useListViewMode";
+import { formatHumanListTime } from "@/lib/workspace/list-date";
 import {
   classifyDealCardOriginGroup,
   summarizeMemoOneLine,
@@ -142,6 +143,7 @@ export function DealCardListColumn({
           testId={`unconverted-memo-item-${memo.id}`}
           title={summarizeMemoOneLine(memo.memoText, 46) || "빈 메모"}
           date={memo.updatedAt || memo.createdAt}
+          dateLabelOverride={formatHumanListTime(memo.updatedAt || memo.createdAt)}
           status={{ label: "메모만 저장", tone: "draft" }}
           selected={selectedMemoOnly?.id === memo.id}
           onSelect={() => onSelectUnconvertedMemo(memo)}
@@ -181,6 +183,7 @@ export function DealCardListColumn({
         testId={`dealcard-item-${item.id}`}
         title={displaySimpleTitle}
         date={itemDate}
+        dateLabelOverride={formatHumanListTime(itemDate)}
         meta={displaySimpleMeta}
         status={{
           ...simpleStatus,

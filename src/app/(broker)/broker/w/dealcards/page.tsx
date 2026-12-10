@@ -308,7 +308,7 @@ function DealCardsWorkspaceInner() {
   const [pendingDeleteModal, setPendingDeleteModal] =
     useState<DealCardPendingDeleteTarget | null>(null);
   const [previewViewFilter, setPreviewViewFilter] =
-    useState<DealCardPreviewViewFilter>("all");
+    useState<DealCardPreviewViewFilter>("bubble");
 
   const memoTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const memoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -3149,6 +3149,7 @@ function DealCardsWorkspaceInner() {
     <DealCardEditorColumn
       selectedMemoOnly={selectedMemoOnly}
       activeItem={activeItem}
+      liveCanonicalId={liveCanonicalId}
       isSampleCard={isSampleCard}
       isBlankCard={isBlankCard}
       isAwaitingMemoGeneration={isAwaitingMemoGeneration}
@@ -3346,8 +3347,14 @@ function DealCardsWorkspaceInner() {
       <WorkspaceShell
         workspace="dealcards"
         listTitle="보유 딜카드"
-        editorTitle="딜카드 만들기"
+        editorTitle={
+          !selectedMemoOnly && activeItem && !isBlankCard ? "딜카드 다듬기" : "딜카드 만들기"
+        }
         previewTitle={TERMS.customerPreviewTitle}
+        mobileStartOnList={
+          !searchParams.get("tab") && !buildingIdParam && !memoIdParam && !isNewParam
+        }
+        defaultRailCollapsed={searchParams.get("tab") === "editor"}
         previewTabSlot={
           !isDealCardPreGeneration ? (
             <DealCardPreviewModeTabs

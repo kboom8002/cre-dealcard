@@ -250,29 +250,34 @@ export function ImPreviewPane({
       {previewLifecycle === "published_clean" && handoffBuildingId && (
         <div
           data-testid="im-cross-door-handoff"
-          className="flex flex-wrap items-center gap-2"
+          className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 rounded-lg border border-slate-200 bg-white/95 px-3 py-0.5 text-sm"
         >
-          <Link
-            href={`/broker/w/dealcards?buildingId=${encodeURIComponent(handoffBuildingId)}`}
-            data-testid="im-handoff-dealcard-link"
-            className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-300 bg-white/90 px-3 py-2 text-sm font-bold text-[#1D1D1F] hover:bg-slate-50 transition whitespace-nowrap"
-          >
-            📄 공개 블라인드 딜카드 확인·편집 →
-          </Link>
-          <Link
-            href={`/broker/w/newsletter?addDealId=${encodeURIComponent(handoffBuildingId)}`}
-            data-testid="im-handoff-newsletter-link"
-            className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-300 bg-white/90 px-3 py-2 text-sm font-bold text-[#1D1D1F] hover:bg-slate-50 transition whitespace-nowrap"
-          >
-            📰 이 매물을 부동산뉴스에 첨부 →
-          </Link>
-          <Link
-            href={`/broker/w/inbox?buildingId=${encodeURIComponent(handoffBuildingId)}`}
-            data-testid="im-handoff-inbox-link"
-            className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-300 bg-white/90 px-3 py-2 text-sm font-bold text-[#1D1D1F] hover:bg-slate-50 transition whitespace-nowrap"
-          >
-            💬 이 매물 문의 고객 확인 →
-          </Link>
+          <span className="font-semibold text-[#475569] whitespace-nowrap">
+            함께 보기:
+          </span>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+            <Link
+              href={`/broker/w/dealcards?buildingId=${encodeURIComponent(handoffBuildingId)}`}
+              data-testid="im-handoff-dealcard-link"
+              className="inline-flex min-h-[44px] items-center font-bold text-[#1D4ED8] hover:underline whitespace-nowrap"
+            >
+              딜카드 편집 ›
+            </Link>
+            <Link
+              href={`/broker/w/newsletter?addDealId=${encodeURIComponent(handoffBuildingId)}`}
+              data-testid="im-handoff-newsletter-link"
+              className="inline-flex min-h-[44px] items-center font-bold text-[#1D4ED8] hover:underline whitespace-nowrap"
+            >
+              부동산뉴스 첨부 ›
+            </Link>
+            <Link
+              href={`/broker/w/inbox?buildingId=${encodeURIComponent(handoffBuildingId)}`}
+              data-testid="im-handoff-inbox-link"
+              className="inline-flex min-h-[44px] items-center font-bold text-[#1D4ED8] hover:underline whitespace-nowrap"
+            >
+              문의 고객 ›
+            </Link>
+          </div>
         </div>
       )}
 

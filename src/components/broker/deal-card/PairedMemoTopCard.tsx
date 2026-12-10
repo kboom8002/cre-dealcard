@@ -133,7 +133,7 @@ export function PairedMemoTopCard({
       {!isCaptureMode && isCollapsed ? (
         <div
           data-testid="paired-memo-collapsed-summary"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2"
+          className="flex flex-wrap items-center justify-between gap-2 pt-0.5"
         >
           <button
             type="button"

@@ -1035,6 +1035,15 @@ function normalizeSingleIssueSourceName(raw: string): string {
   const trimmed = raw.replace(/\s+/g, ' ').trim();
   if (!trimmed || SYNTHETIC_ISSUE_SOURCE_SET.has(trimmed)) return '';
 
+  if (/^sedaily(?:re)?(?:\s|$|·)/i.test(trimmed)) return '서울경제';
+  if (/^hankyung(?:re)?(?:\s|$|·)/i.test(trimmed)) return '한국경제';
+  if (/^mk(?:re|news)?(?:\s|$|·)/i.test(trimmed)) return '매일경제';
+  if (/^chosunbiz(?:\s|$|·)/i.test(trimmed)) return '조선비즈';
+  if (/^(?:yna|yonhap)(?:\s|$|·)/i.test(trimmed)) return '연합뉴스';
+  if (/^edaily(?:\s|$|·)/i.test(trimmed)) return '이데일리';
+  if (/^mt(?:news)?(?:\s|$|·)/i.test(trimmed)) return '머니투데이';
+  if (/^fnnews(?:\s|$|·)/i.test(trimmed)) return '파이낸셜뉴스';
+  if (/^heraldcorp(?:\s|$|·)/i.test(trimmed)) return '헤럴드경제';
   if (/^(?:한국경제|한경)(?:\s|$|·)/.test(trimmed)) return '한국경제';
   if (/^(?:매일경제|매경)(?:\s|$|·)/.test(trimmed)) return '매일경제';
   if (/^(?:서울경제|서경)(?:\s|$|·)/.test(trimmed)) return '서울경제';

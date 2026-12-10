@@ -73,7 +73,7 @@ export function NewsletterHistoryStepPanel({
   const inboxHandoffHref =
     deals.length === 1 && deals[0]?.id
       ? `/broker/w/inbox?buildingId=${encodeURIComponent(deals[0].id)}`
-      : "/broker/w/inbox?filter=views";
+      : "/broker/w/inbox?filter=newsletter";
 
   return (
     <div
@@ -84,14 +84,14 @@ export function NewsletterHistoryStepPanel({
     >
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-blue-200 bg-blue-50/75 px-4 py-3">
         <p className="text-sm font-bold text-[#1E3A8A]">
-          이번 호에서 추천한 매물을 열람·요청한 고객을 바로 확인해 보세요.
+          이번 호에서 추천한 매물을 보거나 구독 중인 고객을 바로 확인해 보세요.
         </p>
         <Link
           href={inboxHandoffHref}
           data-testid="newsletter-handoff-inbox-link"
           className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[#1D4ED8]/30 bg-white px-3.5 py-2 text-sm font-bold text-[#1D4ED8] hover:bg-blue-50 transition whitespace-nowrap"
         >
-          💬 이번 호 열람·자료 요청 소통함에서 보기 →
+          💬 이 소식지 구독·열람 고객 소통함에서 보기 →
         </Link>
       </div>
       {/* 1. 이메일 수신확인형 발송·열람 내역 + T18 고유 수신자 기준 유효 회신율 */}

@@ -153,8 +153,8 @@ export function EditionListSidebar({
     visibleEditions.length === 0 ? (
       <p className="text-sm font-medium text-slate-600 py-2 px-1">
         {editions.length === 0
-          ? `아직 발행한 이전 호가 없습니다. ${cadenceMeta.periodWord} 첫 ${cadenceMeta.label} 뉴스레터를 시작해 보세요.`
-          : "검색 조건에 맞는 뉴스레터가 없습니다."}
+          ? `아직 발행한 이전 호가 없습니다. ${cadenceMeta.periodWord} 첫 ${cadenceMeta.label} 부동산뉴스를 시작해 보세요.`
+          : "검색 조건에 맞는 부동산뉴스가 없습니다."}
       </p>
     ) : null;
 
@@ -177,11 +177,11 @@ export function EditionListSidebar({
           >
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               <span className="shrink-0 whitespace-nowrap text-sm font-semibold text-[#334155]">
-                발행 주기
+                보내는 주기
               </span>
               <div
                 role="radiogroup"
-                aria-label="뉴스레터 발행 주기 선택"
+                aria-label="부동산뉴스 보내는 주기 선택"
                 data-testid="quickstart-cadence-selector"
                 className="grid min-w-0 flex-1 grid-cols-3 gap-0.5 ios-segmented-track rounded-md border border-[#CBD5E1] bg-slate-100 p-[3px]"
               >

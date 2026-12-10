@@ -157,6 +157,8 @@ export interface WorkspaceShellProps {
   previewDrawerLabel?: string;
   /** Start mobile on the list even if a selection exists (default true when no explicit tab query) */
   mobileStartOnList?: boolean;
+  /** Collapse the left list rail initially on desktop when focusing editor (?tab=editor) */
+  defaultRailCollapsed?: boolean;
   /** Children fallback if editorSlot is omitted */
   children?: React.ReactNode;
 }
@@ -219,6 +221,7 @@ export function WorkspaceShell({
   mobileTabLabels = { editor: "입력", preview: "미리보기" },
   previewDrawerLabel = "미리보기",
   mobileStartOnList = false,
+  defaultRailCollapsed = false,
   children,
 }: WorkspaceShellProps) {
   const router = useRouter();
@@ -344,7 +347,10 @@ export function WorkspaceShell({
       : "text-[#3A3A3C] bg-[#767680]/10 border-slate-900/[0.08] backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.75)]";
 
   // Responsive layout state
-  const [isRailCollapsed, setIsRailCollapsed] = useState(false);
+  const [isRailCollapsed, setIsRailCollapsed] = useState(Boolean(defaultRailCollapsed));
+  useEffect(() => {
+    setIsRailCollapsed(Boolean(defaultRailCollapsed));
+  }, [defaultRailCollapsed]);
   const [isListDrawerOpen, setIsListDrawerOpen] = useState(false);
   const [isPreviewDrawerOpen, setIsPreviewDrawerOpen] = useState(false);
   const [hasSelectedFromList, setHasSelectedFromList] = useState(false);
@@ -974,6 +980,7 @@ export function WorkspaceShell({
               type="button"
               onClick={() => setIsRailCollapsed(!isRailCollapsed)}
               data-testid="workspace-rail-toggle"
+              aria-expanded={!isRailCollapsed}
               aria-label={isRailCollapsed ? "목록 펼치기" : "목록 접기 (레일)"}
               className="hidden lg:flex items-center justify-center min-w-[44px] min-h-[44px] rounded-md hover:bg-slate-100 text-[#334155] text-base font-semibold transition-colors cursor-pointer ml-auto"
               title={isRailCollapsed ? "목록 펼치기" : "목록 접기"}

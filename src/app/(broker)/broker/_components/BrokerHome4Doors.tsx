@@ -152,13 +152,20 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
 
   const cleanDisplayName =
     (data.profile.displayName || "").replace(/\s*대표님?$/, "").trim() || "중개사";
+  const isPublishedResume = resumeItem?.statusText === "발행됨";
   const resumeCtaLabel = resumeItem
     ? resumeItem.href.includes("/broker/w/im")
-      ? "제안서(IM) 이어서 쓰기"
+      ? isPublishedResume
+        ? "발행한 제안서 고치기"
+        : "제안서(IM) 이어서 쓰기"
       : resumeItem.href.includes("/broker/w/dealcards")
-        ? "딜카드 이어서 쓰기"
+        ? isPublishedResume
+          ? "보낸 딜카드 고치기"
+          : "딜카드 이어서 쓰기"
         : resumeItem.href.includes("/broker/w/newsletter")
-          ? "부동산뉴스 이어서 쓰기"
+          ? isPublishedResume
+            ? "발행한 뉴스 보기"
+            : "부동산뉴스 이어서 쓰기"
           : "이어서 쓰기"
     : "이어서 쓰기";
   const showPendingRequestsBanner =
@@ -180,8 +187,7 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
             {cleanDisplayName} 대표님, 환영합니다
           </h1>
           <p className="text-base text-[#3A3A3C]">
-            부동산뉴스·딜카드·제안서(IM)·고객 소통을 여기서 바로 시작하세요.{" "}
-            <span className="hidden md:inline text-sm font-semibold text-[#515154]">(단축키 1~4)</span>
+            부동산뉴스·딜카드·제안서(IM)·고객 소통을 여기서 바로 시작하세요.
           </p>
         </div>
 
@@ -287,7 +293,7 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
       )}
 
       {/* ── 3. WP-P2-04: 4-Door Task Hub Grid (Spatial Liquid Glass Cards) ── */}
-      <section className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-1">
+      <section className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5 pt-1">
         {doorList.map((door) => (
           <div
             key={door.config.id}
@@ -297,16 +303,16 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
               if (target?.closest("a, button")) return;
               router.push(door.config.href);
             }}
-            className="relative group cursor-pointer rounded-3xl ios-glass-card bg-white/88 backdrop-blur-2xl backdrop-saturate-[180%] border border-slate-900/[0.085] shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_10px_28px_-8px_rgba(15,23,42,0.06)] hover:bg-white hover:border-[#007AFF]/30 hover:-translate-y-0.5 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.98),0_18px_38px_-8px_rgba(0,122,255,0.10)] transition-all duration-200 overflow-hidden flex flex-col justify-between p-5 sm:p-6 min-h-[196px]"
+            className="relative group cursor-pointer rounded-3xl ios-glass-card bg-white/88 backdrop-blur-2xl backdrop-saturate-[180%] border border-slate-900/[0.085] shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_10px_28px_-8px_rgba(15,23,42,0.06)] hover:bg-white hover:border-[#007AFF]/30 hover:-translate-y-0.5 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.98),0_18px_38px_-8px_rgba(0,122,255,0.10)] transition-all duration-200 overflow-hidden flex flex-col justify-between p-4 sm:p-6 min-h-[144px] sm:min-h-[184px]"
           >
             {/* Subtle Ambient Top Radial Glow */}
             <div
               aria-hidden="true"
-              className={`pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b ${door.glowClass}`}
+              className={`pointer-events-none absolute inset-x-0 top-0 h-20 sm:h-24 bg-gradient-to-b ${door.glowClass}`}
             />
 
             {/* Top Bar with Number Badge, Vector Module Icon & Clickable Live Status Badge */}
-            <div className="relative z-20 flex items-center justify-between gap-3 mb-5 pointer-events-none">
+            <div className="relative z-20 flex items-center justify-between gap-3 mb-3 sm:mb-5 pointer-events-none">
               <div className="flex items-center gap-2.5">
                 <span
                   className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold text-base ${door.accentBg}`}
@@ -322,7 +328,11 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
               <Link
                 href={door.config.badge.href}
                 data-testid={door.badgeTestId}
-                className={`pointer-events-auto relative z-20 inline-flex items-center gap-1 px-3.5 py-2 min-h-[44px] rounded-full border text-sm font-semibold transition-all backdrop-blur-md ${door.badgeClass}`}
+                className={`pointer-events-auto relative z-20 inline-flex items-center gap-1 px-3 py-1.5 min-h-[44px] rounded-full border text-sm transition-all backdrop-blur-md ${
+                  door.config.id === "inbox"
+                    ? `font-semibold ${door.badgeClass}`
+                    : "font-medium bg-slate-50/90 text-[#475569] border-slate-200/90 hover:bg-white"
+                }`}
                 title={`${door.config.title} 목록 바로가기`}
               >
                 <span>{door.config.badge.label}</span>

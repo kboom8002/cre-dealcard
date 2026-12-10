@@ -88,6 +88,20 @@ export function toListTime(value: ListDateValue, now: Date = new Date()): number
     return Number.isFinite(t) ? t : null;
   }
 
+  const ymd2 = s.match(/^(\d{2})[-./](\d{1,2})[-./](\d{1,2})(?:\s+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?$/);
+  if (ymd2) {
+    const fullYear = 2000 + Number(ymd2[1]);
+    const t = new Date(
+      fullYear,
+      Number(ymd2[2]) - 1,
+      Number(ymd2[3]),
+      Number(ymd2[4] ?? 0),
+      Number(ymd2[5] ?? 0),
+      Number(ymd2[6] ?? 0)
+    ).getTime();
+    return Number.isFinite(t) ? t : null;
+  }
+
   // Only accept strings that look like real ISO-ish dates (avoid Date.parse("12") style surprises)
   if (!/^\d{4}-\d{1,2}-\d{1,2}[T ]/.test(s)) return null;
   const t = Date.parse(s);

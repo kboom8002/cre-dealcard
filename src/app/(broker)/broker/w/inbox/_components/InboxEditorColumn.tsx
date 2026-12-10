@@ -478,13 +478,16 @@ export function InboxEditorColumn({
                       "상세 투자설명서(IM) 열람을 요청했습니다."}
                   </p>
 
-                  <div className="flex flex-wrap items-center gap-2.5">
+                  <p className="text-sm font-semibold text-amber-950 break-keep">
+                    승인하면 이 고객의 전용 제안서(IM) 열람 링크가 즉시 열립니다. 고객에게 보낼 안내 메시지와 링크는 승인 직후 아래에서 확인·전송할 수 있어요.
+                  </p>
+                  <div className="flex flex-wrap items-center gap-3">
                     <button
                       type="button"
                       data-testid="approve-gate-primary-btn"
                       disabled={Boolean(busyAction)}
                       onClick={() => onApproveAndSendIm(activeThread)}
-                      className="inline-flex min-h-[48px] flex-1 items-center justify-center rounded-md bg-[#047857] hover:bg-emerald-800 px-5 py-2.5 text-base font-bold text-white transition disabled:opacity-50 cursor-pointer"
+                      className="inline-flex min-h-[48px] flex-1 min-w-[180px] items-center justify-center rounded-md bg-[#047857] hover:bg-emerald-800 px-5 py-2.5 text-base font-bold text-white transition disabled:opacity-50 cursor-pointer"
                     >
                       {busyAction === `approve:${activeThread.id}`
                         ? "승인 처리 중…"
@@ -495,7 +498,7 @@ export function InboxEditorColumn({
                       data-testid="reject-gate-btn"
                       disabled={Boolean(busyAction)}
                       onClick={() => onRejectRequest(activeThread)}
-                      className="inline-flex min-h-[48px] items-center justify-center rounded-md border border-[#CBD5E1] bg-white px-5 py-2.5 text-base font-bold text-[#334155] transition hover:bg-[#F8FAFC] disabled:opacity-50 cursor-pointer"
+                      className="inline-flex min-h-[48px] ml-auto items-center justify-center rounded-md border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-[#64748B] transition hover:border-rose-300 hover:bg-rose-50 hover:text-[#991B1B] disabled:opacity-50 cursor-pointer"
                     >
                       거절
                     </button>

@@ -125,9 +125,20 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
     groupAnonymousInboxThreads(initialThreads.map(normalizeServerThread))
   );
   const [inventory, setInventory] = useState<BrokerInventoryDeal[]>([]);
-  const [activeFilter, setActiveFilter] = useState<InboxFilterType>(
-    () => parseFilterParam(searchParams.get("filter")) ?? "all"
-  );
+  const [activeFilter, setActiveFilter] = useState<InboxFilterType>(() => {
+    const urlFilter = parseFilterParam(searchParams.get("filter"));
+    if (urlFilter) return urlFilter;
+    const initGrouped = groupAnonymousInboxThreads(
+      initialThreads.map(normalizeServerThread)
+    );
+    if (
+      initGrouped.length > 0 &&
+      !initGrouped.some((t) => matchesInboxThreadFilter(t, "registered", ""))
+    ) {
+      return "all";
+    }
+    return "registered";
+  });
   const [hotOnly, setHotOnly] = useState<boolean>(false);
   const [newClientDialogTitle, setNewClientDialogTitle] = useState<string>("신규 고객 등록");
   const [searchQuery, setSearchQuery] = useState("");
@@ -415,17 +426,16 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
             }
 
             if (!opts?.append && (initLen === 0 || opts?.switchToAllOnImport) && grouped.length > 0) {
-              const hasTodoItems = grouped.some(
-                (t) =>
-                  t.status === "pending_gate" ||
-                  t.status === "high_interest" ||
-                  t.openCount >= 3
+              const hasPriorityItems = grouped.some((t) =>
+                matchesInboxThreadFilter(t, "registered", "")
               );
               const queryFilter = parseFilterParam(
                 searchParamsRef.current.get("filter")
               );
-              if (opts?.switchToAllOnImport || (!hasTodoItems && !queryFilter)) {
+              if (opts?.switchToAllOnImport || (!hasPriorityItems && !queryFilter)) {
                 setActiveFilter("all");
+              } else if (!queryFilter && hasPriorityItems) {
+                setActiveFilter("registered");
               }
               setSelectedId((curr) => {
                 if (curr && grouped.some((t) => t.id === curr)) {

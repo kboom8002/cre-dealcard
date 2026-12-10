@@ -2491,7 +2491,11 @@ function ImWorkspaceInner() {
       <WorkspaceShell
         workspace="im"
         listTitle="보유 제안서(IM)"
-        editorTitle="제안서(IM) 만들기"
+        editorTitle={
+          currentItem && (currentItem.status === "published" || hasMeaningfulImInput)
+            ? "제안서(IM) 고치기"
+            : "제안서(IM) 만들기"
+        }
         previewTitle={TERMS.customerPreviewTitle}
         editorHeaderActions={
           <ImEditorHeaderActions

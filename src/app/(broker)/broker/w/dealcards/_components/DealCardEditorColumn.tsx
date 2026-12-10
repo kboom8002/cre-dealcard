@@ -18,6 +18,7 @@ import type { BuildingListItem } from "./dealcards-types";
 export interface DealCardEditorColumnProps {
   selectedMemoOnly: UnconvertedMemoItem | null;
   activeItem: BuildingListItem | null;
+  liveCanonicalId?: string | null;
   isSampleCard: boolean;
   isBlankCard: boolean;
   isAwaitingMemoGeneration: boolean;
@@ -52,6 +53,7 @@ export interface DealCardEditorColumnProps {
 export function DealCardEditorColumn({
   selectedMemoOnly,
   activeItem,
+  liveCanonicalId = null,
   isSampleCard,
   isBlankCard,
   isAwaitingMemoGeneration,
@@ -326,29 +328,34 @@ export function DealCardEditorColumn({
           onFocusUnit={onFocusEditorUnit}
         />
 
-        {!isAwaitingMemoGeneration && activeItem && (
-          <div className="flex items-center justify-between gap-2 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5">
-            <span className="text-sm font-medium text-[#475569]">
-              딜카드 확인이 끝나면 상세 제안서(IM)로 바로 이어갈 수 있습니다.
-            </span>
-            <a
-              href={`/broker/w/im?buildingId=${encodeURIComponent(activeItem.id)}`}
-              data-testid="dealcard-open-im-link"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={(e) => {
-                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
-                  return;
-                }
-                e.preventDefault();
-                onOpenImForBuilding(activeItem.id);
-              }}
-              className="min-h-[44px] px-3 py-1.5 rounded-md bg-white hover:bg-slate-100 text-[#0F172A] border border-[#CBD5E1] text-sm font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 shrink-0"
-            >
-              <span>이 매물로 IM 편집</span>
-              <ArrowRight className="h-4 w-4 text-[#475569]" aria-hidden="true" />
-            </a>
-          </div>
-        )}
+        {!isAwaitingMemoGeneration && activeItem && (() => {
+          const targetImBuildingId = liveCanonicalId || activeItem.id;
+          return (
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5">
+              <span className="text-sm font-medium text-[#475569]">
+                딜카드 확인이 끝나면 상세 제안서(IM)로 바로 이어갈 수 있습니다.
+              </span>
+              <a
+                href={`/broker/w/im?buildingId=${encodeURIComponent(targetImBuildingId)}`}
+                data-testid="dealcard-open-im-link"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+                    return;
+                  }
+                  e.preventDefault();
+                  onOpenImForBuilding(targetImBuildingId);
+                }}
+                className="min-h-[44px] px-3 py-1.5 rounded-md bg-white hover:bg-slate-100 text-[#0F172A] border border-[#CBD5E1] text-sm font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap"
+              >
+                <span>
+                  {linkedImSummary ? "연결된 제안서(IM) 열기" : "이 매물로 제안서(IM) 만들기"}
+                </span>
+                <ArrowRight className="h-4 w-4 text-[#475569]" aria-hidden="true" />
+              </a>
+            </div>
+          );
+        })()}
       </div>
     </div>
   );

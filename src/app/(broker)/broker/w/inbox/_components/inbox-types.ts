@@ -657,7 +657,11 @@ export function matchesInboxThreadFilter(
   }
 
   if (filter === "registered") {
-    return !isAnonymousViewerThread(thread);
+    return (
+      thread.status === "pending_gate" ||
+      !isAnonymousViewerThread(thread) ||
+      isPriorityHotThread(thread)
+    );
   }
   if (filter === "anonymous") {
     return isAnonymousViewerThread(thread);

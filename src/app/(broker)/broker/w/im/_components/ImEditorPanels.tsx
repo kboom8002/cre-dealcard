@@ -382,7 +382,7 @@ export function ImEditorPanels({
   ]);
 
   return (
-    <div className="space-y-4 w-full" data-testid="im-editor-slot">
+    <div className="space-y-4 w-full pb-28 xl:pb-6" data-testid="im-editor-slot">
       <button
         type="button"
         data-testid="im-open-bottom-sheet-btn"
@@ -436,9 +436,9 @@ export function ImEditorPanels({
               href={`/im-lite/${encodeURIComponent(currentItem.buildingId)}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-h-[44px] items-center font-bold text-[#1D4ED8] underline truncate"
+              className="inline-flex min-h-[44px] items-center font-bold text-[#1D4ED8] underline whitespace-nowrap"
             >
-              /im-lite/{currentItem.buildingId}
+              고객 공개 화면 보기 ↗
             </a>
           </div>
           {onCopyShareLink && (
@@ -446,7 +446,7 @@ export function ImEditorPanels({
               type="button"
               onClick={onCopyShareLink}
               data-testid="im-col2-copy-share-btn"
-              className="min-h-[44px] px-3 py-1.5 rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] text-white text-sm font-bold cursor-pointer shrink-0"
+              className="min-h-[44px] px-3 py-1.5 rounded-md bg-white hover:bg-emerald-100 text-emerald-950 border border-emerald-400 text-sm font-bold cursor-pointer shrink-0"
             >
               {isShareLinkCopied ? "✓ 링크 복사됨" : "링크 복사"}
             </button>
@@ -568,6 +568,7 @@ export function ImEditorPanels({
                 />
                 <GenerativeActionButton
                   testId="im-address-lookup-btn"
+                  variant="secondary"
                   busy={isLookingUpAddress}
                   busyLabel="불러오는 중…"
                   onClick={() => onLookupAddress()}
@@ -1134,8 +1135,8 @@ export function ImEditorPanels({
           </div>
         </EditorSectionCard>
 
-        {/* 카드 4: 공부상 건축물 제원 (주소 조회 시 자동 채움) */}
-        <EditorSectionCard title="공부상 건축물 제원" bodyClassName="p-4">
+        {/* 카드 4: 건축물대장 면적 · 층수 (주소 조회 시 자동 채움) */}
+        <EditorSectionCard title="건축물대장 면적 · 층수" bodyClassName="p-4">
           <FieldGroupWell label="면적 · 용도지역 · 준공일" data-testid="im-building-specs-section">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div onFocusCapture={() => onNotifyEditorFocus("im-unit-building")}>

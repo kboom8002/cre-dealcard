@@ -127,7 +127,7 @@ export function InboxDispatchTimeline({
       <div className="border-t border-[#E2E8F0] pt-3 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-base font-bold text-[#1D1D1F]">
-            🕒 통합 활동 기록
+            🕒 이 고객과 주고받은 기록
           </h3>
           {(isBounced || isComplained) && (
             <span

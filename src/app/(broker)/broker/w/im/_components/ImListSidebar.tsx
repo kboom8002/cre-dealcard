@@ -78,7 +78,7 @@ export function ImListSidebar({
             type="button"
             data-testid="im-create-new-btn"
             onClick={onCreateNew}
-            className="w-full min-h-[48px] px-4 py-2.5 bg-[#1E293B] hover:bg-[#1D1D1F] text-white rounded-md font-bold text-base transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-2xs"
+            className="w-full min-h-[44px] px-4 py-2 bg-white hover:bg-slate-50 text-[#0F172A] border border-[#CBD5E1] rounded-md font-bold text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-2xs"
           >
             <span>+ 새 제안서(IM) 만들기</span>
           </button>

@@ -873,8 +873,10 @@ export function Card4ConfirmCard({
                   aria-pressed={active}
                   data-testid={`card4-posture-chip-${id}`}
                   onClick={() => handlePostureChange(id)}
-                  className={`min-h-[54px] px-3.5 py-2.5 rounded-md border text-left transition cursor-pointer ${
-                    active ? WORKBENCH_V4.choiceActive : WORKBENCH_V4.choiceIdle
+                  className={`min-h-[54px] px-3.5 py-2.5 rounded-md text-left transition cursor-pointer ${
+                    active
+                      ? 'border-2 border-[#1D4ED8] bg-white text-[#0F172A] shadow-2xs'
+                      : 'border border-[#CBD5E1] bg-white text-[#475569] hover:border-[#94A3B8]'
                   }`}
                 >
                   <div className="text-[15px] font-bold text-[#1D1D1F] break-keep">
@@ -993,6 +995,14 @@ export function Card4ConfirmCard({
                 className={`w-full ${WORKBENCH_V4.inputWell}`}
                 placeholder={postureInfo.areaPlaceholder}
               />
+              {hasCardContent && !currentArea.trim() && (
+                <p
+                  data-testid="card4-area-empty-hint"
+                  className="text-sm font-semibold text-[#92400E] break-keep"
+                >
+                  ⚠ 면적이 비어 있으면 고객 카드에 &apos;—&apos;로 표시됩니다 (예: 약 200평대)
+                </p>
+              )}
             </div>
 
             {/* Item 4: 가격 */}
@@ -1136,6 +1146,7 @@ export function Card4ConfirmCard({
             )}
             <GenerativeActionButton
               testId="card4-ai-recluster-btn"
+              variant="secondary"
               busy={aiPointsBusy}
               busyLabel={TERMS.aiWriting}
               onMouseDown={(e) => e.preventDefault()}
@@ -1189,6 +1200,7 @@ export function Card4ConfirmCard({
               />
               <GenerativeActionButton
                 testId="dealcard-address-enrich-btn"
+                variant="secondary"
                 disabled={!privateAddressInput.trim()}
                 busy={aiPointsBusy}
                 busyLabel="공공데이터 조회 중…"
@@ -1269,7 +1281,7 @@ export function Card4ConfirmCard({
                 <div className="flex items-center gap-2">
                   <label
                     htmlFor={`card4-point-input-${idx}`}
-                    className="font-bold px-2 py-1 rounded bg-[#E2E8F0] text-[#1D1D1F] text-sm shrink-0 inline-flex items-center gap-1.5"
+                    className="font-bold text-[#334155] text-sm shrink-0 inline-flex items-center gap-1.5 px-1"
                   >
                     <span
                       aria-hidden="true"

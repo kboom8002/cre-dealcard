@@ -73,7 +73,7 @@ export function ImBottomActionBar({
       <div
         className={
           showPostGenerateCopyBtn
-            ? "grid grid-cols-1 sm:grid-cols-[1.15fr_1fr] xl:grid-cols-1 gap-1.5 md:gap-2"
+            ? "grid grid-cols-2 xl:grid-cols-1 gap-1.5 md:gap-2"
             : ""
         }
       >
@@ -83,7 +83,7 @@ export function ImBottomActionBar({
           disabled={isGenerating}
           aria-busy={isGenerating}
           onClick={onQuickGenerate}
-          className="w-full min-h-[48px] md:min-h-[56px] px-3.5 md:px-4 py-2.5 text-white rounded-md font-bold text-base leading-snug break-keep text-center transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 bg-[#1D4ED8] hover:bg-[#1E40AF]"
+          className="w-full min-h-[46px] md:min-h-[56px] px-3 md:px-4 py-2 text-white rounded-md font-bold text-sm sm:text-base leading-snug break-keep text-center transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 bg-[#1D4ED8] hover:bg-[#1E40AF]"
         >
           <span>{generateButtonLabel}</span>
         </button>
@@ -94,7 +94,7 @@ export function ImBottomActionBar({
             data-testid="im-copy-share-link-btn"
             disabled={isProvisioningSheet || isGenerating}
             onClick={onCopyShareLink}
-            className={`w-full min-h-[44px] sm:min-h-[48px] xl:min-h-[44px] px-3 py-2 rounded-md font-bold text-sm leading-tight break-keep text-center transition-colors flex items-center justify-center gap-1.5 cursor-pointer border ${
+            className={`w-full min-h-[46px] xl:min-h-[44px] px-3 py-2 rounded-md font-bold text-sm leading-tight break-keep text-center transition-colors flex items-center justify-center gap-1.5 cursor-pointer border ${
               isShareLinkCopied
                 ? "bg-[#047857] text-white border-[#047857]"
                 : "bg-white text-[#1D1D1F] border-[#CBD5E1] hover:bg-[#F8FAFC]"
@@ -113,7 +113,7 @@ export function ImBottomActionBar({
         onToggle={(e) => setExportOpen(e.currentTarget.open)}
         className="rounded-md border border-[#E2E8F0] bg-[#F8FAFC]"
       >
-        <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between px-3 py-1.5 text-sm font-bold text-[#334155] select-none hover:bg-slate-100/80">
+        <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between px-3 py-1 text-sm font-bold text-[#334155] select-none hover:bg-slate-100/80">
           <span>파일 받기 · 꾸미기 (PPTX·PDF)</span>
           <span aria-hidden="true">{exportOpen ? "▴" : "▾"}</span>
         </summary>

@@ -468,6 +468,16 @@ export function PreSendConfirmationSheet({
           </div>
         )}
 
+        {missingRequired.length === 0 && !card4.area?.trim() && (
+          <div
+            role="status"
+            data-testid="presend-area-advisory"
+            className="p-3.5 rounded-xl border border-amber-300 bg-amber-50 text-amber-950 text-sm font-semibold"
+          >
+            참고: 면적 칸이 비어 있어 고객 카드에 &apos;—&apos;로 표시됩니다. 필요하면 입력창에서 채운 뒤 보내세요.
+          </div>
+        )}
+
         {(sensitiveWarnings.length > 0 || !blindResult.isValid) && (
           <div
             role="alert"

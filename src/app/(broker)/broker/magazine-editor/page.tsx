@@ -276,68 +276,93 @@ function MagazineEditorWorkspace() {
     <div data-testid="magazine-editor-slot" className="space-y-4 text-[#1D1D1F]">
       <div data-testid="magazine-three-column-layout" className="space-y-4">
         <div data-testid="editor-mode-bar" className="space-y-2">
-          <div
-            role="tablist"
-            aria-label="뉴스레터 작성 4단계"
-            className="grid w-full grid-cols-2 sm:grid-cols-4 gap-1 rounded-lg border border-[#CBD5E1] bg-slate-200/75 p-1"
-          >
-            {STEP_TABS.map((tab) => {
-              const selected = s.activeStep === tab.key;
-              const hasContentDraft =
-                s.briefingBody.trim().length > 0 || s.selectedDealIds.length > 0;
-              const isStaleContentDraft = (() => {
-                if (tab.key !== "content" || !hasContentDraft || s.isPublished || !s.lastSavedAt) {
-                  return false;
-                }
-                const savedMs = new Date(s.lastSavedAt).getTime();
-                if (!Number.isFinite(savedMs) || savedMs <= 0) return false;
-                const issueMs = Date.parse(s.issueDateStr);
-                const refMs = Math.max(Date.now(), Number.isFinite(issueMs) ? issueMs : 0);
-                const staleThresholdDays =
-                  s.cadence === "daily" ? 2 : s.cadence === "weekly" ? 8 : 35;
-                return refMs - savedMs > staleThresholdDays * 86_400_000;
-              })();
-              const isDone =
-                tab.key === "title"
-                  ? s.headline.trim().length > 0
-                  : tab.key === "content"
-                    ? hasContentDraft && !isStaleContentDraft
-                    : tab.key === "send"
-                      ? s.isPublished && s.saveState === "saved"
-                      : false;
-              return (
-                <button
-                  key={tab.key}
-                  type="button"
-                  role="tab"
-                  id={`newsletter-tab-${tab.key}`}
-                  aria-selected={selected}
-                  aria-controls={`newsletter-panel-${tab.key}`}
-                  data-testid={`step-tab-${tab.key}`}
-                  onClick={() => s.handleSelectStep(tab.key)}
-                  className={`min-h-[44px] rounded-md px-2.5 py-1.5 text-sm font-bold transition-colors flex items-center justify-center gap-1 overflow-hidden cursor-pointer ${
-                    selected
-                      ? "bg-white text-[#0F172A] shadow-2xs border border-[#CBD5E1]"
-                      : "text-[#475569] hover:text-[#0F172A] hover:bg-white/60 border border-transparent"
-                  }`}
+          {(() => {
+            const hasContentDraftGlobal =
+              s.briefingBody.trim().length > 0 || s.selectedDealIds.length > 0;
+            const isContentStaleBanner = (() => {
+              if (!hasContentDraftGlobal || s.isPublished || !s.lastSavedAt) {
+                return false;
+              }
+              const savedMs = new Date(s.lastSavedAt).getTime();
+              if (!Number.isFinite(savedMs) || savedMs <= 0) return false;
+              const issueMs = Date.parse(s.issueDateStr);
+              const refMs = Math.max(Date.now(), Number.isFinite(issueMs) ? issueMs : 0);
+              const staleThresholdDays =
+                s.cadence === "daily" ? 2 : s.cadence === "weekly" ? 8 : 35;
+              return refMs - savedMs > staleThresholdDays * 86_400_000;
+            })();
+            return (
+              <>
+                <div
+                  role="tablist"
+                  aria-label="부동산뉴스 작성 4단계"
+                  className="grid w-full grid-cols-2 sm:grid-cols-4 gap-1 rounded-lg border border-[#CBD5E1] bg-slate-200/75 p-1"
                 >
-                  <span className="truncate">{tab.label}</span>
-                  {isStaleContentDraft ? (
-                    <span
-                      data-testid="step-tab-content-stale"
-                      className="rounded bg-amber-100 px-1.5 py-0.5 text-xs font-extrabold text-[#92400E] shrink-0"
-                    >
-                      시황 새로 고치기
+                  {STEP_TABS.map((tab) => {
+                    const selected = s.activeStep === tab.key;
+                    const isStaleContentDraft =
+                      tab.key === "content" && isContentStaleBanner;
+                    const isDone =
+                      tab.key === "title"
+                        ? s.headline.trim().length > 0
+                        : tab.key === "content"
+                          ? hasContentDraftGlobal && !isStaleContentDraft
+                          : tab.key === "send"
+                            ? s.isPublished && s.saveState === "saved"
+                            : false;
+                    return (
+                      <button
+                        key={tab.key}
+                        type="button"
+                        role="tab"
+                        id={`newsletter-tab-${tab.key}`}
+                        aria-selected={selected}
+                        aria-controls={`newsletter-panel-${tab.key}`}
+                        data-testid={`step-tab-${tab.key}`}
+                        onClick={() => s.handleSelectStep(tab.key)}
+                        className={`min-h-[44px] rounded-md px-2.5 py-1.5 text-sm font-bold transition-colors flex items-center justify-center gap-1 overflow-hidden cursor-pointer ${
+                          selected
+                            ? "bg-white text-[#0F172A] shadow-2xs border border-[#CBD5E1]"
+                            : "text-[#475569] hover:text-[#0F172A] hover:bg-white/60 border border-transparent"
+                        }`}
+                      >
+                        <span className="truncate">{tab.label}</span>
+                        {isStaleContentDraft ? (
+                          <span
+                            aria-hidden="true"
+                            className="inline-block h-2 w-2 rounded-full bg-amber-500 shrink-0"
+                          />
+                        ) : isDone ? (
+                          <span className="text-[#047857] shrink-0" aria-label="완료">
+                            ✓<span className="sr-only">완료</span>
+                          </span>
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </div>
+                {isContentStaleBanner && (
+                  <div
+                    data-testid="step-tab-content-stale"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-sm font-semibold text-[#92400E]"
+                  >
+                    <span className="break-keep">
+                      이전 날짜 시황 초안입니다. [2. 내용]에서 최신 시황으로 새로 고칠 수 있어요.
                     </span>
-                  ) : isDone ? (
-                    <span className="text-[#047857] shrink-0" aria-label="완료">
-                      ✓<span className="sr-only">완료</span>
-                    </span>
-                  ) : null}
-                </button>
-              );
-            })}
-          </div>
+                    {s.activeStep !== "content" && (
+                      <button
+                        type="button"
+                        onClick={() => s.handleSelectStep("content")}
+                        className="inline-flex min-h-[44px] items-center rounded-md border border-amber-400 bg-white px-2.5 py-1 text-sm font-bold text-[#92400E] hover:bg-amber-100 cursor-pointer shrink-0 whitespace-nowrap"
+                      >
+                        시황 새로 고치러 가기 →
+                      </button>
+                    )}
+                  </div>
+                )}
+              </>
+            );
+          })()}
         </div>
 
         <MagazineStatusBanner
@@ -721,7 +746,7 @@ function MagazineEditorWorkspace() {
         className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-bold transition disabled:opacity-60 cursor-pointer whitespace-nowrap ${
           s.isPublished && previewLifecycle === "published_dirty"
             ? "border-amber-400 bg-amber-50 text-amber-950 hover:bg-amber-100"
-            : s.isPublished && previewLifecycle === "published_clean"
+            : s.saveState === "saved"
               ? "border-emerald-300 bg-emerald-50 text-[#047857] hover:bg-emerald-100"
               : "border-[#CBD5E1] bg-white text-[#1D1D1F] hover:bg-[#F8FAFC]"
         }`}
@@ -734,7 +759,9 @@ function MagazineEditorWorkspace() {
               ? previewLifecycle === "published_dirty"
                 ? "발행본에 수정 반영"
                 : "저장됨 ✓"
-              : "임시저장"}
+              : s.saveState === "saved"
+                ? "저장됨 ✓"
+                : "지금 저장"}
         </span>
       </button>
       {selectedSavedEdition && (
@@ -767,7 +794,7 @@ function MagazineEditorWorkspace() {
         editorTitle="부동산뉴스 쓰기"
         previewTitle={TERMS.customerPreviewTitle}
         selectedBuildingId={s.editionId ?? `draft:${s.effectiveSlotSlug}`}
-        selectedLabel={`${s.autoMeta.yearMonthLabel} 뉴스레터`}
+        selectedLabel={`${s.autoMeta.yearMonthLabel} 부동산뉴스`}
         saveState={s.saveState}
         lastSavedAt={s.lastSavedAt}
         onRetrySave={() => {

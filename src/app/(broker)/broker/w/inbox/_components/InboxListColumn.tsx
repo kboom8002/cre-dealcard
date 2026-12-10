@@ -91,7 +91,9 @@ export function InboxListColumn({
   const [mobileExtraOpen, setMobileExtraOpen] = React.useState(false);
 
   const allCount = threads.length;
-  const registeredCount = threads.filter((t) => !isAnonymousViewerThread(t)).length;
+  const registeredCount = threads.filter((t) =>
+    matchesInboxThreadFilter(t, "registered", "")
+  ).length;
   const anonymousCount = threads.filter((t) => isAnonymousViewerThread(t)).length;
 
   const baseTabThreads = threads.filter((t) =>
@@ -200,9 +202,9 @@ export function InboxListColumn({
       >
         {(
           [
-            { key: "all", label: `전체 (${allCount})` },
             { key: "registered", label: `연락처 고객 (${registeredCount})` },
             { key: "anonymous", label: `익명 열람 (${anonymousCount})` },
+            { key: "all", label: `전체 (${allCount})` },
           ] as const
         ).map((flt) => {
           const isSelected =
@@ -442,24 +444,28 @@ export function InboxListColumn({
               const cleanCompany = item.clientCompany?.trim() || "";
               const cleanEmail = !cleanCompany ? item.clientEmail?.trim() || "" : "";
               const openCountLabel = item.openCount > 0 ? `${item.openCount}회 열람` : "";
-              const priorityRowLabel = prioritySignal?.isPriority
-                ? prioritySignal.isContactable === false
-                  ? "🔥 반복 열람"
+              const hotSingleBadge = prioritySignal?.isPriority
+                ? item.openCount >= 2
+                  ? `🔥 ${item.openCount}회 열람`
                   : "🔥 먼저 연락"
                 : "";
+              const effectiveHeatOrCount =
+                hotSingleBadge ||
+                (openCountLabel && statusBadge.text !== openCountLabel ? openCountLabel : "");
               const cleanBuildingTitle = stripInternalTestPrefix(item.buildingTitle || "") || item.buildingTitle;
               const trailingParts = isAnon
                 ? [
-                    "연락처 없는 열람자",
-                    openCountLabel && statusBadge.text !== openCountLabel
-                      ? openCountLabel
-                      : "",
-                    priorityRowLabel,
+                    "연락처 없는 익명 열람",
+                    effectiveHeatOrCount,
                   ].filter(Boolean)
                 : [
                     displayTitle !== cleanBuildingTitle ? cleanBuildingTitle : "",
                     cleanEmail,
-                    priorityRowLabel,
+                    hotSingleBadge && statusBadge.text !== "관심 높음"
+                      ? hotSingleBadge
+                      : hotSingleBadge && item.openCount >= 2
+                        ? `🔥 ${item.openCount}회 열람`
+                        : "",
                   ].filter(Boolean);
               const metaNode =
                 cleanCompany || trailingParts.length > 0 ? (
@@ -502,15 +508,15 @@ export function InboxListColumn({
             const showBounceBadge =
               item.emailDeliveryStatus === "bounced" ||
               item.emailDeliveryStatus === "complained";
-            const priorityRowLabel = prioritySignal?.isPriority
-              ? prioritySignal.isContactable === false
-                ? "🔥 반복 열람"
+            const hotTagLabel = prioritySignal?.isPriority
+              ? item.openCount >= 2
+                ? `🔥 ${item.openCount}회 열람`
                 : "🔥 먼저 연락"
               : "";
             const openCountLabel = item.openCount > 0 ? `${item.openCount}회 열람` : "";
             const metaTags = [
               showVipBadge ? "⭐ VIP" : "",
-              priorityRowLabel,
+              hotTagLabel,
               showRoleBadge ? formatClientRoleLabel(item.clientRole) : "",
               showBounceBadge
                 ? item.emailDeliveryStatus === "complained"
@@ -568,9 +574,9 @@ export function InboxListColumn({
                     </div>
                     <p className="mt-0.5 truncate text-sm font-medium text-[#334155]">
                       {isAnon
-                        ? openCountLabel && statusBadge.text !== openCountLabel
-                          ? `연락처 없는 열람자 · ${openCountLabel}`
-                          : "연락처 없는 열람자"
+                        ? !hotTagLabel && openCountLabel && statusBadge.text !== openCountLabel
+                          ? `연락처 없는 익명 열람 · ${openCountLabel}`
+                          : "연락처 없는 익명 열람"
                         : item.id.startsWith("sub_") && isValidCallPhone(item.clientPhone)
                         ? `${formatPhoneKo(item.clientPhone)} · ${stripInternalTestPrefix(item.buildingTitle || "") || item.buildingTitle}`
                         : stripInternalTestPrefix(item.buildingTitle || "") || item.buildingTitle}
@@ -586,14 +592,14 @@ export function InboxListColumn({
                           <span
                             key={tag}
                             data-testid={
-                              tag === "🔥 먼저 연락" || tag === "🔥 반복 열람"
+                              tag.startsWith("🔥")
                                 ? `inbox-priority-badge-${item.id}`
                                 : undefined
                             }
                             className={`inline-flex items-center rounded border px-1.5 py-0.5 text-sm font-semibold ${
                               tag.includes("반송") || tag === "수신차단"
                                 ? "border-rose-200 bg-rose-50 text-[#B91C1C]"
-                                : tag.includes("VIP") || tag.includes("먼저")
+                                : tag.includes("VIP") || tag.startsWith("🔥")
                                 ? "border-amber-200 bg-amber-50 text-[#B45309]"
                                 : "border-[#CBD5E1] bg-slate-100 text-[#334155]"
                             }`}

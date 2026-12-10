@@ -183,7 +183,7 @@ async function fetchBrokerStatutorySummaryRow(
   try {
     const q1 = dbClient
       .from("broker_profiles")
-      .select("office_reg_number, office_address, representative_name")
+      .select("slug, office_reg_number, office_address, representative_name")
       .eq("user_id", userId);
     const r1 =
       q1 && typeof (q1 as unknown as { maybeSingle?: () => unknown }).maybeSingle === "function"
@@ -192,12 +192,26 @@ async function fetchBrokerStatutorySummaryRow(
     if (r1?.error && (r1.error.code === "42703" || r1.error.code === "PGRST204")) {
       const q2 = dbClient
         .from("broker_profiles")
-        .select("office_reg_number")
+        .select("office_reg_number, office_address, representative_name")
         .eq("user_id", userId);
       const r2 =
         q2 && typeof (q2 as unknown as { maybeSingle?: () => unknown }).maybeSingle === "function"
-          ? await (q2 as unknown as { maybeSingle: () => Promise<{ data?: unknown }> }).maybeSingle()
-          : await (q2 as unknown as Promise<{ data?: unknown }>);
+          ? await (q2 as unknown as { maybeSingle: () => Promise<{ data?: unknown; error?: { code?: string } | null }> }).maybeSingle()
+          : await (q2 as unknown as Promise<{ data?: unknown; error?: { code?: string } | null }>);
+      if (r2?.error && (r2.error.code === "42703" || r2.error.code === "PGRST204")) {
+        const q3 = dbClient
+          .from("broker_profiles")
+          .select("office_reg_number")
+          .eq("user_id", userId);
+        const r3 =
+          q3 && typeof (q3 as unknown as { maybeSingle?: () => unknown }).maybeSingle === "function"
+            ? await (q3 as unknown as { maybeSingle: () => Promise<{ data?: unknown }> }).maybeSingle()
+            : await (q3 as unknown as Promise<{ data?: unknown }>);
+        if (r3?.data && typeof r3.data === "object") {
+          return r3.data as Record<string, unknown>;
+        }
+        return {};
+      }
       if (r2?.data && typeof r2.data === "object") {
         return r2.data as Record<string, unknown>;
       }
@@ -304,6 +318,12 @@ export async function getAggregatedBrokerHomeData(
     role: (typeof profileData.role === "string" && profileData.role) || "broker",
   };
 
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const brokerSlug =
+    typeof brokerRow.slug === "string" && brokerRow.slug.trim()
+      ? brokerRow.slug.trim()
+      : null;
+
   const initialDisplayName =
     typeof profileData.display_name === "string" ? profileData.display_name : "";
   const initialCompany =
@@ -362,9 +382,23 @@ export async function getAggregatedBrokerHomeData(
     );
     return combined;
   })();
+  const wsItemsAll = (wsRes.items || []).filter((item) => item.ownerId === userId);
+  const wsItems = wsItemsAll.filter((item) => !item.deletedAt && item.status !== "archived");
+  const activeWsDealUpdatedMs = new Map<string, number>();
+  for (const activeIt of wsItems) {
+    if (activeIt.kind !== "dealcard") continue;
+    const updMs = new Date(activeIt.updatedAt || 0).getTime();
+    for (const alias of [activeIt.id, activeIt.buildingId, activeIt.legacyId].filter((x): x is string => Boolean(x))) {
+      const prevMs = activeWsDealUpdatedMs.get(alias) ?? 0;
+      if (updMs > prevMs) activeWsDealUpdatedMs.set(alias, updMs);
+    }
+  }
   const deletedBuildingIds = new Set<string>();
   const restoredOrActiveBuildingIds = new Set<string>();
-  const customUpsertedBuildings = new Map<string, MergedBuildingRow>();
+  const customUpsertedBuildings = new Map<
+    string,
+    MergedBuildingRow & { aliases: string[] }
+  >();
   const deletedImIds = new Set<string>();
   const restoredImIds = new Set<string>();
 
@@ -378,20 +412,32 @@ export async function getAggregatedBrokerHomeData(
     const imMetaId = typeof meta.im_id === "string" ? meta.im_id.trim() : "";
     if (!bId || bId === userId) continue;
 
+    const dcAliases = Array.from(
+      new Set([bId, canonicalMetaId, legacyMetaId].filter((v) => Boolean(v) && v !== userId)),
+    );
+
     if (act.event_type === "dealcard_deleted" || act.event_type === "deal_deleted") {
-      for (const alias of [bId, canonicalMetaId, legacyMetaId].filter(Boolean)) {
+      const actMs = new Date(act.created_at || 0).getTime();
+      for (const alias of dcAliases) {
+        const activeWsMs = activeWsDealUpdatedMs.get(alias);
+        if (typeof activeWsMs === "number" && actMs > 0 && activeWsMs > actMs + 2000) {
+          continue;
+        }
         if (!restoredOrActiveBuildingIds.has(alias)) deletedBuildingIds.add(alias);
       }
     } else if (
       act.event_type === "dealcard_restored" ||
       act.event_type === "dealcard_upserted"
     ) {
-      if (!deletedBuildingIds.has(bId)) {
-        restoredOrActiveBuildingIds.add(bId);
+      if (!dcAliases.some((alias) => deletedBuildingIds.has(alias))) {
+        for (const alias of dcAliases) {
+          restoredOrActiveBuildingIds.add(alias);
+        }
         if (meta.card4 && typeof meta.card4 === "object" && !customUpsertedBuildings.has(bId)) {
           const c4 = meta.card4 as Record<string, unknown>;
           customUpsertedBuildings.set(bId, {
             id: bId,
+            aliases: dcAliases,
             name: `${c4.region || "새"} ${c4.use || "딜카드"}`.trim(),
             area_signal: String(c4.region || "서울 핵심 권역"),
             updated_at: act.created_at ?? null,
@@ -413,8 +459,6 @@ export async function getAggregatedBrokerHomeData(
   }
 
   // Canonical workspace_items (dealcard & im) for this owner
-  const wsItemsAll = (wsRes.items || []).filter((item) => item.ownerId === userId);
-  const wsItems = wsItemsAll.filter((item) => !item.deletedAt && item.status !== "archived");
   const activeDealAliasSet = new Set<string>();
   const activeImAliasSet = new Set<string>();
   for (const activeIt of wsItems) {
@@ -555,12 +599,26 @@ export async function getAggregatedBrokerHomeData(
         }))
     : [];
 
+  const liveUuidSet = new Set<string>(
+    dbBuildings.map((b) => b.id).filter((id) => UUID_RE.test(id)),
+  );
+  for (const wsItem of wsItems) {
+    if (wsItem.id && UUID_RE.test(wsItem.id)) liveUuidSet.add(wsItem.id);
+    if (wsItem.buildingId && UUID_RE.test(wsItem.buildingId)) liveUuidSet.add(wsItem.buildingId);
+  }
+
   const mergedBuildingMap = new Map<string, MergedBuildingRow>();
   for (const [bId, wsDeal] of canonicalDealMap.entries()) {
     mergedBuildingMap.set(bId, wsDeal);
   }
   for (const [bId, customBld] of customUpsertedBuildings.entries()) {
-    if (!mergedBuildingMap.has(bId) && !seenDealAliases.has(bId)) {
+    if (wsRes.tableAvailable && UUID_RE.test(bId) && !liveUuidSet.has(bId)) {
+      continue;
+    }
+    if (customBld.aliases.some((alias) => deletedBuildingIds.has(alias) || seenDealAliases.has(alias))) {
+      continue;
+    }
+    if (!mergedBuildingMap.has(bId)) {
       mergedBuildingMap.set(bId, customBld);
     }
   }
@@ -680,6 +738,8 @@ export async function getAggregatedBrokerHomeData(
       "작업 중인 매물";
     const targetBase =
       latestRecentCandidate.kind === "im" ? "/broker/w/im" : "/broker/w/dealcards";
+    const isPublishedResume =
+      latestRecentCandidate.status === "published" || latestRecentCandidate.status === "sent";
     resumeItem = {
       id: latestRecentCandidate.id,
       title,
@@ -687,7 +747,12 @@ export async function getAggregatedBrokerHomeData(
         latestRecentCandidate.updated_at || latestRecentCandidate.created_at,
       ),
       href: `${targetBase}?buildingId=${encodeURIComponent(latestRecentCandidate.id)}`,
-      statusText: latestRecentCandidate.status === "archived" ? "보관됨" : "작업 중",
+      statusText:
+        latestRecentCandidate.status === "archived"
+          ? "보관됨"
+          : isPublishedResume
+            ? "발행됨"
+            : "작업 중",
     };
   }
 
@@ -702,16 +767,30 @@ export async function getAggregatedBrokerHomeData(
       a.event_type === "magazine_view",
   ).length;
 
-  let publishedEditionsCount = 0;
+  let activeEditionsCount = 0;
   try {
-    const edRes = await dbClient
+    const brokerKeys = Array.from(
+      new Set([brokerSlug, userId].filter((v): v is string => Boolean(v))),
+    );
+    let edQuery: any = dbClient
       .from("magazine_editions")
-      .select("id, status")
-      .eq("broker_id", userId)
-      .eq("status", "published")
-      .limit(50);
-    if (Array.isArray(edRes?.data)) {
-      publishedEditionsCount = edRes.data.length;
+      .select("id, status");
+    if (edQuery) {
+      if (brokerKeys.length > 1 && typeof edQuery.in === "function") {
+        edQuery = edQuery.in("broker_id", brokerKeys);
+      } else if (typeof edQuery.eq === "function") {
+        edQuery = edQuery.eq("broker_id", userId);
+      }
+      if (typeof edQuery.limit === "function") {
+        edQuery = edQuery.limit(50);
+      }
+      const edRes = await edQuery;
+      if (Array.isArray(edRes?.data)) {
+        const nonArchived = edRes.data.filter(
+          (row: { status?: string | null }) => row?.status !== "archived",
+        );
+        activeEditionsCount = nonArchived.length;
+      }
     }
   } catch {
     // Non-blocking fallback
@@ -719,7 +798,7 @@ export async function getAggregatedBrokerHomeData(
   const rawMagazineCount = activities.filter(
     (a) => a.entity_type === "magazine" || a.event_type === "magazine_published",
   ).length;
-  const magazineCount = Math.max(publishedEditionsCount, rawMagazineCount);
+  const magazineCount = Math.max(activeEditionsCount, rawMagazineCount);
 
   const inboxBadgeCount = pendingInboxCount > 0 ? pendingInboxCount : viewsCount;
   const inboxBadgeLabel =
@@ -740,7 +819,7 @@ export async function getAggregatedBrokerHomeData(
       icon: "📰",
       badge: {
         count: magazineCount,
-        label: magazineCount > 0 ? `보낸 소식 ${magazineCount}건` : "0건",
+        label: magazineCount > 0 ? `보유 ${magazineCount}건` : "0건",
         href: "/broker/w/newsletter",
         highlight: magazineCount > 0,
       },
