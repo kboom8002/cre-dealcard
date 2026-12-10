@@ -140,6 +140,27 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
     return "registered";
   });
   const [hotOnly, setHotOnly] = useState<boolean>(false);
+  const urlEditionId = searchParams.get("editionId")?.trim() || "";
+  const urlEditionLabel = searchParams.get("editionLabel")?.trim() || "";
+  const activeEditionContext =
+    urlEditionId || urlEditionLabel
+      ? { id: urlEditionId, label: urlEditionLabel }
+      : null;
+  const handleClearEditionContext = useCallback(() => {
+    setActiveFilter("registered");
+    const nextParams = new URLSearchParams(searchParams.toString());
+    nextParams.delete("editionId");
+    nextParams.delete("editionLabel");
+    if (nextParams.get("filter") === "newsletter") {
+      nextParams.set("filter", "registered");
+    }
+    const qs = nextParams.toString();
+    try {
+      router?.replace?.(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    } catch {
+      // ignore in test harnesses
+    }
+  }, [pathname, router, searchParams]);
   const [newClientDialogTitle, setNewClientDialogTitle] = useState<string>("신규 고객 등록");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string>(() =>
@@ -2234,6 +2255,8 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
             onRetryLoad={() => {
               void refreshInboxFromServer();
             }}
+            editionContext={activeEditionContext}
+            onClearEditionContext={handleClearEditionContext}
           />
         }
         editorSlot={

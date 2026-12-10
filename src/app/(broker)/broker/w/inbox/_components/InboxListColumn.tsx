@@ -51,6 +51,8 @@ export interface InboxListColumnProps {
   onLoadMoreClients?: () => void;
   loadError?: string | null;
   onRetryLoad?: () => void;
+  editionContext?: { id?: string; label?: string } | null;
+  onClearEditionContext?: () => void;
 }
 
 const CRM_FILTER_CHIPS: ReadonlyArray<{
@@ -87,6 +89,8 @@ export function InboxListColumn({
   onLoadMoreClients,
   loadError = null,
   onRetryLoad,
+  editionContext = null,
+  onClearEditionContext,
 }: InboxListColumnProps) {
   const [mobileExtraOpen, setMobileExtraOpen] = React.useState(false);
 
@@ -183,6 +187,28 @@ export function InboxListColumn({
         </div>
       )}
 
+      {/* 4단계 부동산뉴스 소식지 연계 컨텍스트 배너 */}
+      {editionContext && (editionContext.id || editionContext.label) && (
+        <div
+          data-testid="inbox-newsletter-edition-banner"
+          className="flex items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm"
+        >
+          <span className="min-w-0 flex-1 truncate font-bold text-[#1E3A8A]">
+            📰 {editionContext.label ? `${editionContext.label} 구독·열람 고객` : "선택한 부동산뉴스 구독·열람 고객"}
+          </span>
+          {onClearEditionContext && (
+            <button
+              type="button"
+              data-testid="inbox-clear-edition-context-btn"
+              onClick={onClearEditionContext}
+              className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-md border border-blue-300 bg-white px-2.5 py-1 text-sm font-bold text-[#1D4ED8] hover:bg-blue-100/60 cursor-pointer whitespace-nowrap"
+            >
+              전체 보기
+            </button>
+          )}
+        </div>
+      )}
+
       {/* 단일 [+ 고객 등록] 버튼 (모달에서 직접/엑셀 통합) */}
       <div>
         <button
@@ -253,23 +279,25 @@ export function InboxListColumn({
         />
       </div>
 
-      {/* 컴팩트 1행 컨트롤 바: 관심 높음 토글 + 표시 건수 + 모바일 필터·보기 토글 */}
+      {/* 컴팩트 1행 컨트롤 바: 관심 높음 토글(1건 이상일 때만) + 표시 건수 + 모바일 필터·보기 토글 */}
       <div className="flex flex-wrap items-center justify-between gap-1.5">
-        <button
-          type="button"
-          data-testid="inbox-hot-only-chip"
-          aria-pressed={hotOnly}
-          onClick={() => onToggleHotOnly?.()}
-          className={`inline-flex min-h-[44px] items-center gap-1 rounded border px-3 py-1.5 text-sm font-bold transition-colors cursor-pointer whitespace-nowrap ${
-            hotOnly
-              ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
-              : "border-[#CBD5E1] bg-white text-[#334155] hover:bg-slate-50"
-          }`}
-        >
-          <span>관심 높음만 ({hotCount})</span>
-        </button>
+        {(hotCount > 0 || hotOnly) && (
+          <button
+            type="button"
+            data-testid="inbox-hot-only-chip"
+            aria-pressed={hotOnly}
+            onClick={() => onToggleHotOnly?.()}
+            className={`inline-flex min-h-[44px] items-center gap-1 rounded border px-3 py-1.5 text-sm font-bold transition-colors cursor-pointer whitespace-nowrap ${
+              hotOnly
+                ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
+                : "border-[#CBD5E1] bg-white text-[#334155] hover:bg-slate-50"
+            }`}
+          >
+            <span>관심 높음만 ({hotCount})</span>
+          </button>
+        )}
 
-        <div className="flex items-center gap-2">
+        <div className={`flex items-center gap-2 ${hotCount > 0 || hotOnly ? "" : "ml-auto w-full justify-between"}`}>
           <span
             data-testid="inbox-list-visible-count"
             className="text-sm font-semibold text-[#475569] whitespace-nowrap"

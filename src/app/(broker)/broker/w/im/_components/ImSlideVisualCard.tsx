@@ -149,17 +149,30 @@ export function ImSlideVisualCard({
             <p data-single-line-title="true" title={slide.summary} className="sr-only">
               {slide.summary}
             </p>
-            {axiosHighlights.slice(0, 3).map((hl, idx) => (
-              <div
-                key={idx}
-                className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-slate-50 border-l-4 border-[#007AFF] text-sm font-semibold text-slate-800 truncate"
-              >
-                <span className="text-[#0040DD] font-extrabold">0{idx + 1}</span>
-                <span className="truncate">
-                  {hl.headline || `핵심 장점 ${idx + 1}`}
-                </span>
-              </div>
-            ))}
+            {(() => {
+              const filled = axiosHighlights
+                .slice(0, 3)
+                .map((hl, idx) => ({ hl, idx }))
+                .filter(({ hl }) => Boolean((hl.headline || "").trim() || (hl.brief || "").trim()));
+              if (filled.length === 0) {
+                return (
+                  <div className="px-2.5 py-1.5 rounded bg-amber-50 border border-dashed border-amber-300 text-sm font-semibold text-amber-950">
+                    핵심 장점 미입력 · 클릭해 3단계에서 채우기
+                  </div>
+                );
+              }
+              return filled.map(({ hl, idx }) => (
+                <div
+                  key={idx}
+                  className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-slate-50 border-l-4 border-[#007AFF] text-sm font-semibold text-slate-800 truncate"
+                >
+                  <span className="text-[#0040DD] font-extrabold">0{idx + 1}</span>
+                  <span className="truncate">
+                    {(hl.headline || "").trim() || (hl.brief || "").trim() || `핵심 장점 ${idx + 1}`}
+                  </span>
+                </div>
+              ));
+            })()}
           </div>
         ) : semanticId === "06" && rentRoll.length > 0 ? (
           <div className="space-y-1">

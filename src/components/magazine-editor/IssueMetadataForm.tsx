@@ -274,7 +274,7 @@ export function IssueMetadataForm({
             <div className="flex items-center gap-2 min-w-0">
               <Calendar className="h-4 w-4 text-[#1D4ED8] shrink-0" aria-hidden="true" />
               <span className="text-sm font-bold text-[#1D1D1F]">
-                발행 호수:{" "}
+                이번 호:{" "}
                 <span className="text-[#1D4ED8]">
                   {NEWSLETTER_CADENCE_META[cadence].label} ·{" "}
                   {cadence === "monthly" ? autoMeta.yearMonthLabel : cadenceMeta.yearMonthLabel}
@@ -289,7 +289,7 @@ export function IssueMetadataForm({
               onClick={() => setIsScheduleOpen((prev) => !prev)}
               className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 text-sm font-bold text-[#334155] hover:bg-[#F1F5F9] transition cursor-pointer shrink-0"
             >
-              <span>{isScheduleOpen ? "날짜 접기 ▴" : "날짜 변경 ▾"}</span>
+              <span>{isScheduleOpen ? "날짜 접기 ▴" : "날짜 바꾸기 ▾"}</span>
             </button>
           </div>
 

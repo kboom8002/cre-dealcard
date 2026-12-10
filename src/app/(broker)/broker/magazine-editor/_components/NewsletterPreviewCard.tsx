@@ -82,6 +82,10 @@ export function NewsletterPreviewCard({
   dealComments,
   isSectionEnabled,
 }: NewsletterPreviewCardProps) {
+  const isPublishedPreview =
+    Boolean(publishedAt) ||
+    previewLifecycle === "published_clean" ||
+    previewLifecycle === "published_dirty";
   const resolvedDateHeader = resolveEditionPublicDateAndHeader({
     cadence,
     editionLabel: editionLabel ?? yearMonthLabel,
@@ -93,8 +97,12 @@ export function NewsletterPreviewCard({
   );
   const issueBadgeLabel = yearMonthLabel.trim()
     ? dotDate
-      ? `${yearMonthLabel.trim()} · ${dotDate} 발행`
-      : yearMonthLabel.trim()
+      ? isPublishedPreview
+        ? `${yearMonthLabel.trim()} · ${dotDate} 발행`
+        : `${yearMonthLabel.trim()} · ${dotDate} 발행 예정`
+      : isPublishedPreview
+        ? yearMonthLabel.trim()
+        : `${yearMonthLabel.trim()} · 작성 중`
     : resolvedDateHeader.displayDateLabel;
 
   return (
@@ -116,7 +124,7 @@ export function NewsletterPreviewCard({
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-sm font-extrabold text-blue-900">
-              {issueBadgeLabel} 뉴스레터
+              {issueBadgeLabel} 부동산뉴스
             </span>
             {showMarketTempBadge && marketTemp && (
               <span className="rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-sm font-bold text-slate-800">

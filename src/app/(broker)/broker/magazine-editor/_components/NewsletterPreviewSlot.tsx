@@ -38,6 +38,8 @@ export interface NewsletterPreviewBodyProps {
   activeUnitId: string | null;
   onFocusEditorUnit: (unitId: string) => void;
   yearMonthLabel: string;
+  issueDate?: string | null;
+  publishedAt?: string | null;
   marketTemp: MarketTemperature | null;
   showMarketTempBadge?: boolean;
   headline: string;
@@ -66,6 +68,8 @@ export function NewsletterPreviewBody({
   activeUnitId,
   onFocusEditorUnit,
   yearMonthLabel,
+  issueDate,
+  publishedAt,
   marketTemp,
   showMarketTempBadge = false,
   headline,
@@ -92,6 +96,8 @@ export function NewsletterPreviewBody({
         activeUnitId={activeUnitId}
         onFocusEditorUnit={onFocusEditorUnit}
         yearMonthLabel={yearMonthLabel}
+        issueDate={issueDate}
+        publishedAt={publishedAt}
         marketTemp={marketTemp}
         showMarketTempBadge={showMarketTempBadge}
         headline={headline}
@@ -252,69 +258,79 @@ export function NewsletterPrimaryActionButton({
   };
 
   return (
-    <button
-      type="button"
-      data-testid="newsletter-primary-send-btn"
-      onClick={
-        isPublished && previewLifecycle === "published_dirty"
-          ? onDraftSaveClick
-          : activeStep !== "send"
-            ? onSelectSendStep
-            : handleModeDispatch
-      }
-      disabled={sending || saveState === "saving" || missingCoverTitle}
-      aria-busy={sending || saveState === "saving"}
-      className="w-full inline-flex min-h-[56px] items-center justify-center gap-2 rounded-md px-6 py-3 text-base font-bold text-white transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer bg-[#1D4ED8] hover:bg-[#1E40AF]"
-    >
-      {sending ||
-      (isPublished && previewLifecycle === "published_dirty" && saveState === "saving") ? (
-        <>
-          <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-          <span>{sending ? "보내는 중…" : "반영 중…"}</span>
-        </>
-      ) : missingCoverTitle ? (
-        <>
-          <Send className="h-5 w-5" aria-hidden="true" />
-          <span>표지 제목 입력 후 &apos;보내기 전 확인&apos; 열기</span>
-        </>
-      ) : isPublished && previewLifecycle === "published_dirty" ? (
-        <>
-          <Save className="h-5 w-5" aria-hidden="true" />
-          <span>변경사항 발행본에 반영</span>
-        </>
-      ) : isPublished && previewLifecycle === "published_clean" && activeStep !== "send" ? (
-        <>
-          <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
-          <span>발행 완료 · 공유</span>
-        </>
-      ) : activeStep !== "send" ? (
-        <>
-          <Send className="h-5 w-5" aria-hidden="true" />
-          <span>받는 고객 확인 후 보내기</span>
-        </>
-      ) : sendMode === "web_only" ? (
-        <>
-          <Link2 className="h-5 w-5" aria-hidden="true" />
-          <span>웹 링크만 발행·복사</span>
-        </>
-      ) : sendMode === "schedule_0830" ? (
-        <>
-          <CalendarClock className="h-5 w-5" aria-hidden="true" />
-          <span>오전 08:30 예약 발송 준비</span>
-        </>
-      ) : isPublished && previewLifecycle === "published_clean" ? (
-        <>
-          <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
-          <span>다시 보내기</span>
-        </>
-      ) : (
-        <>
-          <Send className="h-5 w-5" aria-hidden="true" />
-          <span>
-            {subscriberCount > 0 ? `구독자 ${subscriberCount}명에게 보내기` : "구독자에게 보내기"}
-          </span>
-        </>
+    <div className="space-y-1.5">
+      <button
+        type="button"
+        data-testid="newsletter-primary-send-btn"
+        onClick={
+          isPublished && previewLifecycle === "published_dirty"
+            ? onDraftSaveClick
+            : activeStep !== "send"
+              ? onSelectSendStep
+              : handleModeDispatch
+        }
+        disabled={sending || saveState === "saving" || missingCoverTitle}
+        aria-busy={sending || saveState === "saving"}
+        className="w-full inline-flex min-h-[56px] items-center justify-center gap-2 rounded-md px-6 py-3 text-base font-bold text-white transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer bg-[#1D4ED8] hover:bg-[#1E40AF]"
+      >
+        {sending ||
+        (isPublished && previewLifecycle === "published_dirty" && saveState === "saving") ? (
+          <>
+            <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+            <span>{sending ? "보내는 중…" : "반영 중…"}</span>
+          </>
+        ) : missingCoverTitle ? (
+          <>
+            <Send className="h-5 w-5" aria-hidden="true" />
+            <span>보내기 전 확인하기</span>
+          </>
+        ) : isPublished && previewLifecycle === "published_dirty" ? (
+          <>
+            <Save className="h-5 w-5" aria-hidden="true" />
+            <span>변경사항 발행본에 반영</span>
+          </>
+        ) : isPublished && previewLifecycle === "published_clean" && activeStep !== "send" ? (
+          <>
+            <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+            <span>발행 완료 · 공유</span>
+          </>
+        ) : activeStep !== "send" ? (
+          <>
+            <Send className="h-5 w-5" aria-hidden="true" />
+            <span>받는 고객 확인 후 보내기</span>
+          </>
+        ) : sendMode === "web_only" ? (
+          <>
+            <Link2 className="h-5 w-5" aria-hidden="true" />
+            <span>웹 링크만 발행·복사</span>
+          </>
+        ) : sendMode === "schedule_0830" ? (
+          <>
+            <CalendarClock className="h-5 w-5" aria-hidden="true" />
+            <span>오전 08:30 예약 발송 준비</span>
+          </>
+        ) : isPublished && previewLifecycle === "published_clean" ? (
+          <>
+            <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+            <span>다시 보내기</span>
+          </>
+        ) : (
+          <>
+            <Send className="h-5 w-5" aria-hidden="true" />
+            <span>
+              {subscriberCount > 0 ? `구독자 ${subscriberCount}명에게 보내기` : "구독자에게 보내기"}
+            </span>
+          </>
+        )}
+      </button>
+      {missingCoverTitle && (
+        <p
+          data-testid="newsletter-send-lock-hint"
+          className="text-center text-sm font-semibold text-[#64748B]"
+        >
+          표지 제목을 입력하면 보낼 수 있어요
+        </p>
       )}
-    </button>
+    </div>
   );
 }

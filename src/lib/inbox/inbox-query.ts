@@ -81,6 +81,33 @@ function asRecord(val: unknown): Record<string, unknown> {
     : {};
 }
 
+const GENERIC_BUILDING_TITLES = new Set(['매물', '보유 매물', '관심 매물', '관심 매물 미지정']);
+
+export function isMeaningfulBuildingTitle(title: string | null | undefined): boolean {
+  const trimmed = String(title || '').trim();
+  return Boolean(trimmed) && !GENERIC_BUILDING_TITLES.has(trimmed);
+}
+
+export function mergeBuildingTitleEntry(
+  map: Map<string, string>,
+  keys: Array<string | null | undefined>,
+  candidate: string | null | undefined
+): void {
+  const clean = String(candidate || '').trim();
+  if (!clean) return;
+  const meaningful = isMeaningfulBuildingTitle(clean);
+  for (const rawKey of keys) {
+    const k = String(rawKey || '').trim();
+    if (!k) continue;
+    const existing = map.get(k);
+    if (meaningful && !isMeaningfulBuildingTitle(existing)) {
+      map.set(k, clean);
+    } else if (!existing) {
+      map.set(k, clean);
+    }
+  }
+}
+
 export async function handleGetInbox(req: NextRequest) {
   const guard = await requireBroker(req);
   if (guard.error) return guard.error;
@@ -401,7 +428,7 @@ export async function handleGetInbox(req: NextRequest) {
     verifiedOwnedUuidSet.add(wsItem.id);
     if (wsItem.buildingId) verifiedOwnedUuidSet.add(wsItem.buildingId);
     if (!buildingIds.includes(primaryBId)) buildingIds.push(primaryBId);
-    if (wsItem.title && !buildingTitleById.has(primaryBId)) buildingTitleById.set(primaryBId, wsItem.title);
+    mergeBuildingTitleEntry(buildingTitleById, [primaryBId, ...keys], wsItem.title);
     if (wsItem.kind === 'im') {
       keys.forEach((k) => imBuildingIdSet.add(k));
     } else if (wsItem.kind === 'dealcard') {
@@ -420,11 +447,12 @@ export async function handleGetInbox(req: NextRequest) {
     verifiedOwnedUuidSet.add(bIdStr);
     if (!buildingIds.includes(bIdStr)) buildingIds.push(bIdStr);
     const title = resolveBuildingTitle(b);
-    buildingTitleById.set(bIdStr, title);
+    mergeBuildingTitleEntry(buildingTitleById, [bIdStr], title);
+    const preferredTitle = buildingTitleById.get(bIdStr) || title;
     if (!quickInventory.some((q) => q.buildingId === bIdStr)) {
       quickInventory.push({
         buildingId: bIdStr,
-        title,
+        title: preferredTitle,
         region: String(b.area_signal || ''),
         priceBand: String(b.price_band || '가격 협의'),
         askingPriceManwon: 0,
@@ -466,7 +494,7 @@ export async function handleGetInbox(req: NextRequest) {
     const titleCandidate = String(
       imItem.title || imItem.buildingName || card4.headline || `${card4.region || ''} ${card4.use || ''}`.trim() || imItem.address || ''
     ).trim();
-    if (titleCandidate && !buildingTitleById.has(bIdStr)) buildingTitleById.set(bIdStr, titleCandidate);
+    mergeBuildingTitleEntry(buildingTitleById, [bIdStr], titleCandidate);
     if (!quickInventory.some((q) => q.buildingId === bIdStr)) {
       quickInventory.push({
         buildingId: bIdStr,

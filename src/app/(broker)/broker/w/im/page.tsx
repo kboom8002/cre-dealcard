@@ -1905,9 +1905,14 @@ function ImWorkspaceInner() {
       if (typeof window !== "undefined") {
         window.setTimeout(() => setIsShareLinkCopied(false), 2400);
       }
+      const hasAllBlankHighlights = axiosHighlights.every(
+        (h) => !(h.headline || "").trim() && !(h.brief || "").trim()
+      );
       showUndoToast({
-        message: "🔗 모바일 IM 링크를 복사했어요! 카톡이나 대화창에 바로 붙여넣으세요.",
-        variant: "success",
+        message: hasAllBlankHighlights
+          ? "🔗 모바일 IM 링크를 복사했어요 (핵심 장점이 비어 있어 고객 화면에서는 숨겨집니다 · 3단계에서 채울 수 있어요)"
+          : "🔗 모바일 IM 링크를 복사했어요! 카톡이나 대화창에 바로 붙여넣으세요.",
+        variant: hasAllBlankHighlights ? undefined : "success",
       });
     } else if (result.text && /[?&]token=[^&#\s]+/i.test(result.text)) {
       setActionAlert(`직접 복사해 주세요: ${result.text}`);
@@ -2408,7 +2413,7 @@ function ImWorkspaceInner() {
     : previewLifecycle === "published_dirty"
     ? "고친 내용 고객 화면에 올리기"
     : previewLifecycle === "published_clean"
-    ? "고객 화면 최신 상태 · 다시 올리기"
+    ? "다시 올리기"
     : isCurrentSampleIm
     ? "서교동 체험 제안서 만들어 보기"
     : "제안서(IM) 완성 · 저장";
@@ -2486,11 +2491,22 @@ function ImWorkspaceInner() {
     />
   );
 
+  const activeImSavedTimestampRaw =
+    currentItem?.updatedAtIso || currentItem?.updatedAt || null;
+  const activeImSavedTimestamp =
+    activeImSavedTimestampRaw &&
+    Number.isFinite(new Date(activeImSavedTimestampRaw).getTime())
+      ? activeImSavedTimestampRaw
+      : null;
+
   return (
     <>
       <WorkspaceShell
         workspace="im"
         listTitle="보유 제안서(IM)"
+        mobileStartOnList={
+          !searchParams.get("tab") && !buildingIdParam && !isFreshParam
+        }
         editorTitle={
           currentItem && (currentItem.status === "published" || hasMeaningfulImInput)
             ? "제안서(IM) 고치기"
@@ -2801,8 +2817,14 @@ function ImWorkspaceInner() {
             onOpenStudio={handleOpenStudio}
           />
         }
-        saveState={autosave.status}
-        lastSavedAt={autosave.lastSavedAt}
+        saveState={
+          autosave.status === "idle" &&
+          currentItem &&
+          (currentItem.status === "published" || Boolean(activeImSavedTimestamp))
+            ? "saved"
+            : autosave.status
+        }
+        lastSavedAt={autosave.lastSavedAt ?? activeImSavedTimestamp}
         onRetrySave={() => {
           void autosave.flush();
         }}

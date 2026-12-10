@@ -3286,7 +3286,7 @@ function DealCardsWorkspaceInner() {
         <span>
           {isDealCardPreGeneration
             ? "4칸 채우면 카톡 공유 가능"
-            : "카톡 공유창 열기 (받는 사람 선택)"}
+            : "카톡으로 보내기 (받는 사람 고르기)"}
         </span>
       </button>
     </div>
@@ -3448,7 +3448,9 @@ function DealCardsWorkspaceInner() {
         isOpen={pendingDeleteModal !== null}
         title={
           pendingDeleteModal?.kind === "dealcard"
-            ? `'${pendingDeleteModal.target.title || "새 딜카드"}'을(를) 삭제할까요?`
+            ? pendingDeleteModal.target.region?.trim()
+              ? `[${pendingDeleteModal.target.region.trim()}] '${pendingDeleteModal.target.title || "새 딜카드"}'을(를) 삭제할까요?`
+              : `'${pendingDeleteModal.target.title || "새 딜카드"}'을(를) 삭제할까요?`
             : "이 매물 메모를 삭제할까요?"
         }
         requireMatchText={pendingDealCardRequireMatch}

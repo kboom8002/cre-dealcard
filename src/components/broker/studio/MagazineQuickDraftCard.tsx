@@ -257,12 +257,11 @@ export function MagazineQuickDraftCard({
             data-testid="toggle-ai-draft-tone-btn"
             aria-expanded={isToneOpen}
             onClick={() => setIsToneOpen((prev) => !prev)}
-            className="min-h-[44px] inline-flex items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-[#F8FAFC] hover:bg-[#F1F5F9] px-3 py-1.5 text-sm font-bold text-[#334155] transition cursor-pointer"
+            className="min-h-[44px] inline-flex items-center gap-1.5 rounded-md border border-transparent bg-transparent hover:bg-slate-100 px-2 py-1.5 text-sm font-bold text-[#475569] transition cursor-pointer whitespace-nowrap"
           >
             <span>
-              글 분위기: {effectiveToneLabel} · 말투:{" "}
-              {VOICE_PRESET_OPTIONS.find((v) => v.id === voicePreset)?.label ?? "담백·신뢰형"}
-              {effectiveRegion.trim() ? ` · 지역: ${effectiveRegion.trim()}` : ""}
+              말투 고르기 ({VOICE_PRESET_OPTIONS.find((v) => v.id === voicePreset)?.label ?? "담백·신뢰형"})
+              {effectiveRegion.trim() ? ` · ${effectiveRegion.trim()}` : ""}
             </span>
             <span aria-hidden="true">{isToneOpen ? "▴" : "▾"}</span>
           </button>

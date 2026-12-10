@@ -29,6 +29,8 @@ export interface NewsletterHistoryStepPanelProps {
   brokerName: string;
   sendDisabled: boolean;
   issueDateStr: string;
+  editionId?: string | null;
+  editionLabel?: string | null;
   headline: string;
   deals: Array<{ id: string; title: string }>;
   deliveredRecipientIds?: string[];
@@ -52,6 +54,8 @@ export function NewsletterHistoryStepPanel({
   brokerName,
   sendDisabled,
   issueDateStr,
+  editionId,
+  editionLabel,
   headline,
   deals,
   deliveredRecipientIds = [],
@@ -70,10 +74,19 @@ export function NewsletterHistoryStepPanel({
     [deliveredRecipientIds, meaningfulReplierIds, offlineCount],
   );
 
-  const inboxHandoffHref =
-    deals.length === 1 && deals[0]?.id
-      ? `/broker/w/inbox?buildingId=${encodeURIComponent(deals[0].id)}`
-      : "/broker/w/inbox?filter=newsletter";
+  const inboxHandoffHref = React.useMemo(() => {
+    if (editionId?.trim() || editionLabel?.trim() || headline.trim()) {
+      const qs = new URLSearchParams({ filter: "newsletter" });
+      if (editionId?.trim()) qs.set("editionId", editionId.trim());
+      const resolvedLabel = (editionLabel || headline).trim();
+      if (resolvedLabel) qs.set("editionLabel", resolvedLabel);
+      return `/broker/w/inbox?${qs.toString()}`;
+    }
+    if (deals.length === 1 && deals[0]?.id) {
+      return `/broker/w/inbox?buildingId=${encodeURIComponent(deals[0].id)}`;
+    }
+    return "/broker/w/inbox?filter=newsletter";
+  }, [deals, editionId, editionLabel, headline]);
 
   return (
     <div

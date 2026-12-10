@@ -132,7 +132,7 @@ describe("Phase 2 Wave 3 UI/UX Co-Evolution Regressions", () => {
       );
     });
     const approveBtn = container.querySelector('[data-testid="approve-gate-primary-btn"]');
-    expect(approveBtn?.textContent).toContain("승인하고 열람 링크 열기");
+    expect(approveBtn?.textContent).toContain("승인하고 고객에게 제안서 열어주기");
   });
 
   it("strips [합성시험-*] prefix and renders human timestamps in ImListSidebar", async () => {

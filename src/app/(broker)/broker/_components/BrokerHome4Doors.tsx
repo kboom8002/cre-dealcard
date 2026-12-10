@@ -231,9 +231,12 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
                     <Sparkles className="w-5 h-5 text-[#FFAA00]" aria-hidden="true" />
                   </span>
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-bold px-2.5 py-0.5 bg-[#007AFF]/10 text-[#0055D4] border border-[#007AFF]/22 rounded-full">
-                        {isPublishedResume ? "최근 공개본" : "이어서 하기"}
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-sm font-bold text-[#0055D4]">
+                        {isPublishedResume ? "고객 공개 중" : "이어서 하기"}
+                      </span>
+                      <span aria-hidden="true" className="text-sm text-[#64748B]">
+                        ·
                       </span>
                       <span className="text-sm text-[#515154] font-medium">
                         {resumeItem.timeAgo}
@@ -242,6 +245,11 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
                     <h2 className="text-lg font-bold text-[#1D1D1F] truncate mt-0.5">
                       {resumeItem.title}
                     </h2>
+                    {isPublishedResume && resumeItem.href.includes("/broker/w/im") && (
+                      <p className="text-sm font-medium text-[#475569] mt-0.5 break-keep">
+                        고친 내용은 [다시 올리기]를 눌러야 고객 화면에 바뀌어요
+                      </p>
+                    )}
                   </div>
                 </div>
 
@@ -263,7 +271,7 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
               className="flex min-h-[44px] items-center justify-between gap-2 rounded-2xl border border-amber-300 bg-amber-50 hover:bg-amber-100 px-4 py-2.5 text-sm sm:text-base font-bold text-amber-950 transition-colors shadow-2xs"
             >
               <span className="truncate">
-                🔔 상세자료 요청 {doors.inbox.badge.count}건이 내 승인을 기다려요
+                🔔 자료 요청 {doors.inbox.badge.count}건 · 승인 대기
               </span>
               <span className="shrink-0 font-extrabold text-[#B45309]">
                 확인하기 ›

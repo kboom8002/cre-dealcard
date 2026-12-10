@@ -148,15 +148,41 @@ describe('Inbox left list — simple / detailed view', () => {
     expect(bar!.contains(addBtn)).toBe(false);
   });
 
-  it('hides the pending gate bar when pendingCount === 0 and shows matching 관심 높음만 보기 counter', async () => {
+  it('hides pending gate bar when pendingCount === 0 and hides zero-count hot chip until >= 1 hot thread', async () => {
     await act(async () => {
       root.render(<InboxWorkspacePage initialThreads={[THREADS[1]]} />);
     });
     expect(q(container, 'inbox-todo-summary-card')).toBeNull();
-    const hotChip = q(container, 'inbox-hot-only-chip');
-    expect(hotChip).not.toBeNull();
-    expect(hotChip!.textContent).toContain('관심 높음만 (0)');
+    expect(q(container, 'inbox-hot-only-chip')).toBeNull();
     expect(q(container, 'inbox-list-visible-count')?.textContent).toContain('표시 1건');
+
+    const hotContainer = document.createElement('div');
+    document.body.appendChild(hotContainer);
+    const hotRoot = createRoot(hotContainer);
+    try {
+      await act(async () => {
+        hotRoot.render(
+          <InboxWorkspacePage
+            initialThreads={[
+              {
+                ...THREADS[1],
+                id: 'thr-hot-3',
+                status: 'high_interest',
+                openCount: 3,
+              },
+            ]}
+          />
+        );
+      });
+      const hotChip = q(hotContainer, 'inbox-hot-only-chip');
+      expect(hotChip).not.toBeNull();
+      expect(hotChip!.textContent).toContain('관심 높음만 (1)');
+    } finally {
+      act(() => {
+        hotRoot.unmount();
+      });
+      hotContainer.remove();
+    }
   });
 
   it('defaults to 간단히 rows with zero inline delete/archive misclick icons while keeping 3 segment tabs visible', async () => {

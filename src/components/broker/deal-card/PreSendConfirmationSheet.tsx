@@ -396,7 +396,13 @@ export function PreSendConfirmationSheet({
             <h2 id="presend-modal-title" className="text-2xl font-bold text-slate-900">
               카톡으로 보낼까요?
             </h2>
-            <p className="text-sm text-slate-600 mt-1">
+            <p
+              data-testid="presend-target-identity"
+              className="text-sm font-bold text-[#1D4ED8] mt-1 break-keep"
+            >
+              {card4.region?.trim() || '지역 미입력'} · {headlineDisplay}
+            </p>
+            <p className="text-sm text-slate-600 mt-0.5">
               보내기 전에 썸네일과 한 줄 제목을 한 번 더 확인해 주세요
             </p>
           </div>

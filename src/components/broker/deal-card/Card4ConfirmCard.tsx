@@ -1191,7 +1191,7 @@ export function Card4ConfirmCard({
           >
             <div className="space-y-0.5">
               <p className="text-sm font-bold text-[#0F172A] break-keep">
-                알려주신 지번은 고객 카드에 절대 안 나가요 · 건축물대장 같은 공공자료로 장점만 찾아요
+                입력한 번지·지번은 고객 카드에서 자동으로 가려요 · 공공자료로 장점만 찾아요 (제목·장점 직접 입력란 제외)
               </p>
             </div>
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
@@ -1285,8 +1285,8 @@ export function Card4ConfirmCard({
                 style={{
                   borderLeftColor: toneStyle.dotHex,
                 }}
-                className={`rounded-lg border border-[#CBD5E1] border-l-[3px] bg-[#F8FAFC] p-3 space-y-1.5 transition ${
-                  isSlotFocused ? 'ring-2 ring-[#1D4ED8]/25 border-[#1D4ED8]/50 bg-white' : ''
+                className={`rounded-lg border border-[#CBD5E1] border-l-[3px] bg-white p-3 space-y-1.5 transition ${
+                  isSlotFocused ? 'ring-2 ring-[#1D4ED8]/25 border-[#1D4ED8]/50' : ''
                 }`}
               >
                 <div className="flex items-center gap-2">

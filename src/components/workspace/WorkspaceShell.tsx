@@ -374,26 +374,40 @@ export function WorkspaceShell({
       return el.isContentEditable;
     };
 
+    let blurTimer: ReturnType<typeof setTimeout> | null = null;
     const syncKeyboardState = () => {
+      if (blurTimer) {
+        clearTimeout(blurTimer);
+        blurTimer = null;
+      }
       const narrowViewport = window.innerWidth < 1024;
       if (!narrowViewport) {
         setIsMobileKeyboardOpen(false);
         return;
       }
-      const focusedEditable = isEditableTarget(document.activeElement);
+      const activeEl = document.activeElement;
+      const inEditorBody = Boolean(
+        activeEl?.closest('[data-testid="workspace-col-editor"]')
+      );
+      const focusedEditable = isEditableTarget(activeEl) && inEditorBody;
       const vv = window.visualViewport;
       const heightShrunk = vv ? vv.height < window.innerHeight * 0.8 : false;
-      setIsMobileKeyboardOpen(Boolean(focusedEditable && heightShrunk));
+      setIsMobileKeyboardOpen(Boolean(focusedEditable || (isEditableTarget(activeEl) && heightShrunk)));
+    };
+    const handleFocusOut = () => {
+      if (blurTimer) clearTimeout(blurTimer);
+      blurTimer = setTimeout(syncKeyboardState, 80);
     };
 
     const vv = window.visualViewport;
     vv?.addEventListener("resize", syncKeyboardState);
     document.addEventListener("focusin", syncKeyboardState);
-    document.addEventListener("focusout", syncKeyboardState);
+    document.addEventListener("focusout", handleFocusOut);
     return () => {
+      if (blurTimer) clearTimeout(blurTimer);
       vv?.removeEventListener("resize", syncKeyboardState);
       document.removeEventListener("focusin", syncKeyboardState);
-      document.removeEventListener("focusout", syncKeyboardState);
+      document.removeEventListener("focusout", handleFocusOut);
     };
   }, []);
 

@@ -828,7 +828,7 @@ export async function getAggregatedBrokerHomeData(
     dealcards: {
       id: "dealcards",
       title: "딜카드",
-      subtitle: "30초 생성 · 카카오톡 전송",
+      subtitle: "30초 만들기 · 카톡으로 보내기",
       href: "/broker/w/dealcards",
       icon: "📄",
       badge: {

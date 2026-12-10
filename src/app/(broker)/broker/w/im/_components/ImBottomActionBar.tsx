@@ -82,6 +82,11 @@ export function ImBottomActionBar({
           data-testid="im-quick-generate-btn"
           disabled={isGenerating}
           aria-busy={isGenerating}
+          title={
+            previewLifecycle === "published_clean" && !isGenerating
+              ? "고객 화면 최신 상태 · 다시 올리기"
+              : generateButtonLabel
+          }
           onClick={onQuickGenerate}
           className={`w-full min-h-[46px] md:min-h-[56px] px-3 md:px-4 py-2 rounded-md font-bold text-sm sm:text-base leading-snug break-keep text-center transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 ${
             previewLifecycle === "published_clean" && !isGenerating && showPostGenerateCopyBtn

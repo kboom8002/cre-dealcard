@@ -183,6 +183,9 @@ export function ImPreviewPane({
   );
   const hasComps = compRows.length > 0;
   const handoffBuildingId = currentItem?.buildingId?.trim() || "";
+  const filledHighlights = axiosHighlights
+    .map((hl, idx) => ({ hl, idx }))
+    .filter(({ hl }) => Boolean((hl.headline || "").trim() || (hl.brief || "").trim()));
 
   // 순차 번호 동적 할당 (표지 미번호 -> 본문 01, 02, ...)
   const visibleSectionOrder: string[] = [
@@ -250,7 +253,7 @@ export function ImPreviewPane({
       {previewLifecycle === "published_clean" && handoffBuildingId && (
         <div
           data-testid="im-cross-door-handoff"
-          className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 rounded-lg border border-slate-200 bg-white/95 px-3 py-0.5 text-sm"
+          className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 rounded-lg border border-slate-200 bg-white/95 px-2.5 py-0 text-sm"
         >
           <span className="font-semibold text-[#475569] whitespace-nowrap">
             함께 보기:
@@ -400,37 +403,52 @@ export function ImPreviewPane({
                 </span>
               </div>
               <div className="space-y-2 pt-0.5" data-testid="im-preview-axios-list">
-                {axiosHighlights.map((hl, idx) => {
-                  const st = postitStyles[hl.tone] || postitStyles.amber;
-                  const hlUnitId = `im-unit-highlight-${idx}`;
-                  return (
-                    <PreviewEditableUnit
-                      key={idx}
-                      testId={`im-preview-axios-item-${idx}`}
-                      unitId={hlUnitId}
-                      label={`핵심 장점 0${idx + 1}`}
-                      isActive={activeUnitId === hlUnitId}
-                      onActivate={onFocusEditorUnit}
-                      className="rounded-lg"
-                    >
-                      <div
-                        style={{ backgroundColor: st.bg, borderColor: st.border }}
-                        className="rounded-lg border border-l-4 p-3 space-y-1"
+                {filledHighlights.length === 0 ? (
+                  <button
+                    type="button"
+                    data-testid="im-preview-empty-highlights-notice"
+                    onClick={() => onFocusEditorUnit("im-unit-highlights")}
+                    className="w-full min-h-[44px] rounded-lg border border-dashed border-amber-300 bg-amber-50/70 px-3 py-2.5 text-left text-sm font-semibold text-amber-950 hover:bg-amber-50 transition cursor-pointer break-keep"
+                  >
+                    핵심 장점이 비어 있어 고객 화면에서는 이 영역이 숨겨집니다 · 3단계에서 채우기 →
+                  </button>
+                ) : (
+                  filledHighlights.map(({ hl, idx }) => {
+                    const st = postitStyles[hl.tone] || postitStyles.amber;
+                    const hlUnitId = `im-unit-highlight-${idx}`;
+                    const cleanHeadline = (hl.headline || "").trim();
+                    const cleanBrief = (hl.brief || "").trim();
+                    return (
+                      <PreviewEditableUnit
+                        key={idx}
+                        testId={`im-preview-axios-item-${idx}`}
+                        unitId={hlUnitId}
+                        label={`핵심 장점 0${idx + 1}`}
+                        isActive={activeUnitId === hlUnitId}
+                        onActivate={onFocusEditorUnit}
+                        className="rounded-lg"
                       >
-                        <p
-                          data-single-line-title="true"
-                          title={hl.headline}
-                          className="text-base font-extrabold text-slate-950 break-keep"
+                        <div
+                          style={{ backgroundColor: st.bg, borderColor: st.border }}
+                          className="rounded-lg border border-l-4 p-3 space-y-1"
                         >
-                          {hl.headline || `핵심 장점 ${idx + 1}`}
-                        </p>
-                        <p className="text-sm text-slate-700 leading-snug break-keep">
-                          {hl.brief || "설명을 입력해 주세요"}
-                        </p>
-                      </div>
-                    </PreviewEditableUnit>
-                  );
-                })}
+                          <p
+                            data-single-line-title="true"
+                            title={cleanHeadline}
+                            className="text-base font-extrabold text-slate-950 break-keep"
+                          >
+                            {cleanHeadline || `핵심 장점 ${idx + 1}`}
+                          </p>
+                          {cleanBrief ? (
+                            <p className="text-sm text-slate-700 leading-snug break-keep">
+                              {cleanBrief}
+                            </p>
+                          ) : null}
+                        </div>
+                      </PreviewEditableUnit>
+                    );
+                  })
+                )}
               </div>
             </PreviewEditableUnit>
 

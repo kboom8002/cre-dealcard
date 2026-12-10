@@ -218,14 +218,21 @@ export function appendGateAndInquiryThreads(
       (bIdStr && inboxState.correctionNotices?.[bIdStr]?.message) ||
       inboxState.correctionNotices?.[tid]?.message ||
       '';
-    const rawBuildingTitle = gr.buildingTitle || gr.building_label || '';
+    const rawBuildingTitle = String(gr.buildingTitle || gr.building_label || '').trim();
+    const mappedTitle = bIdStr ? String(ctx.buildingTitleById.get(bIdStr) || '').trim() : '';
+    const effectiveRawBuildingTitle =
+      rawBuildingTitle && rawBuildingTitle !== '매물'
+        ? rawBuildingTitle
+        : mappedTitle && mappedTitle !== '매물'
+          ? mappedTitle
+          : rawBuildingTitle || mappedTitle;
     const resolvedBuildingTitle = isDeletedBuilding
-      ? !rawBuildingTitle || rawBuildingTitle === '매물'
+      ? !effectiveRawBuildingTitle || effectiveRawBuildingTitle === '매물'
         ? '삭제된 매물 (과거 문의)'
-        : rawBuildingTitle.includes('삭제된 매물')
-          ? rawBuildingTitle
-          : `${rawBuildingTitle} (삭제된 매물)`
-      : rawBuildingTitle || '매물';
+        : effectiveRawBuildingTitle.includes('삭제된 매물')
+          ? effectiveRawBuildingTitle
+          : `${effectiveRawBuildingTitle} (삭제된 매물)`
+      : effectiveRawBuildingTitle || '매물';
 
     const resolvedName = gr.requesterName || gr.requester_name || '이름 미입력 고객';
     const resolvedPhone = gr.requesterPhone || gr.requester_phone || '';

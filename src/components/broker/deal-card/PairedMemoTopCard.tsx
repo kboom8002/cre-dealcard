@@ -146,6 +146,7 @@ export function PairedMemoTopCard({
             disabled={!hasMemo}
             busy={isGenerating}
             busyLabel="다시 채우는 중…"
+            title="현재 제원·장점을 메모 기준으로 다시 채웁니다 (실행 취소 가능)"
             icon={<RotateCw className="h-4 w-4" aria-hidden="true" />}
             onClick={onGenerateFromMemo}
           >
@@ -235,13 +236,16 @@ export function PairedMemoTopCard({
                   메모를 적으면 4칸 제원과 장점을 다시 채울 수 있습니다
                 </span>
               ) : (
-                <span />
+                <span className="text-sm font-medium text-[#64748B]">
+                  다시 채워도 바로 실행 취소할 수 있어요
+                </span>
               )}
               <GenerativeActionButton
                 testId="dealcard-reparse-memo-btn"
                 disabled={!hasMemo}
                 busy={isGenerating}
                 busyLabel="다시 채우는 중…"
+                title="현재 제원·장점을 메모 기준으로 다시 채웁니다 (실행 취소 가능)"
                 icon={<RotateCw className="h-4 w-4" aria-hidden="true" />}
                 onClick={onGenerateFromMemo}
               >

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Sparkles } from "lucide-react";
 import { copyText } from "@/lib/ux/clipboard";
 import { TERMS } from "@/lib/ux/lexicon";
-import { formatListDate } from "@/lib/workspace/list-date";
+import { formatHumanListTime, formatListDate } from "@/lib/workspace/list-date";
 import {
   EditorSectionCard,
   FieldGroupWell,
@@ -457,7 +457,7 @@ export function InboxEditorColumn({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="inline-flex items-center rounded bg-amber-200 px-2.5 py-0.5 text-sm font-bold text-amber-950">
-                        IM 열람 요청
+                        상세자료 요청 · 승인 대기
                       </span>
                       {activeThread.clientCompany && (
                         <span
@@ -481,6 +481,14 @@ export function InboxEditorColumn({
                   <p className="text-sm font-semibold text-amber-950 break-keep">
                     승인하면 이 고객의 전용 제안서(IM) 열람 링크가 즉시 열립니다. 고객에게 보낼 안내 메시지와 링크는 승인 직후 아래에서 확인·전송할 수 있어요.
                   </p>
+                  <div
+                    data-testid="inbox-pending-gate-target"
+                    className="rounded-md border border-amber-300 bg-white px-3 py-2 text-sm font-bold text-[#0F172A] break-keep"
+                  >
+                    요청 대상: {displayTitle} ·{" "}
+                    {stripInternalTestPrefix((activeThread.buildingTitle || "").trim()) || "요청 매물"} ·{" "}
+                    {formatHumanListTime(activeThread.lastActivityAt || activeThread.updatedAt)}
+                  </div>
                   <div className="flex flex-wrap items-center gap-3">
                     <button
                       type="button"
@@ -491,7 +499,7 @@ export function InboxEditorColumn({
                     >
                       {busyAction === `approve:${activeThread.id}`
                         ? "승인 처리 중…"
-                        : "승인하고 열람 링크 열기"}
+                        : "승인하고 고객에게 제안서 열어주기"}
                     </button>
                     <button
                       type="button"

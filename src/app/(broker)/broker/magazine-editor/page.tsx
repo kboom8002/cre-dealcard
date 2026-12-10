@@ -657,6 +657,8 @@ function MagazineEditorWorkspace() {
             brokerName={s.brokerName}
             sendDisabled={s.sendDisabled}
             issueDateStr={s.issueDateStr}
+            editionId={s.editionId}
+            editionLabel={s.autoMeta.yearMonthLabel}
             headline={s.headline}
             deals={s.deals.map((d) => ({ id: d.id, title: d.title }))}
           />
@@ -692,6 +694,8 @@ function MagazineEditorWorkspace() {
         activeUnitId={sync.activeUnitId}
         onFocusEditorUnit={sync.focusEditorUnit}
         yearMonthLabel={s.autoMeta.yearMonthLabel}
+        issueDate={s.issueDateStr}
+        publishedAt={selectedSavedEdition?.publishedAt ?? null}
         marketTemp={s.marketTemp}
         showMarketTempBadge={s.showMarketTempBadge}
         headline={s.headline}
@@ -795,7 +799,7 @@ function MagazineEditorWorkspace() {
     <div data-local-draft-mode={s.localStorageMode}>
       <WorkspaceShell
         workspace="magazine"
-        listTitle="보낼 부동산뉴스 고르기"
+        listTitle="내 부동산뉴스"
         editorTitle="부동산뉴스 쓰기"
         previewTitle={TERMS.customerPreviewTitle}
         selectedBuildingId={s.editionId ?? `draft:${s.effectiveSlotSlug}`}
