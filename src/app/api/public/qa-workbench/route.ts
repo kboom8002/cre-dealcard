@@ -100,6 +100,10 @@ import {
   BROKER_FULL_LOOP_CASES,
   QA_BROKER_FULL_LOOP_WORKBENCH_ID,
 } from "@/lib/testguide/broker-full-loop-data";
+import {
+  BETA_V4_ALL_CHECK_ITEMS,
+  QA_BETA_V4_WORKBENCH_ID,
+} from "@/lib/testguide/beta-v4-post-coevolution-data";
 import { createModuleLogger } from "@/lib/logger";
 import { validateBlindPoints, cleanBlindPoints } from "@/lib/deal-card/blind-guard";
 import { parseTsvRentRoll } from "@/lib/rent-roll/tsv-parser";
@@ -660,6 +664,11 @@ function computeWorkbenchSummary(rawRecords: unknown, workbenchId = "") {
         }))
       : workbenchId === QA_BROKER_FULL_LOOP_WORKBENCH_ID
       ? BROKER_FULL_LOOP_ALL_STEPS.map((s) => ({
+          key: s.id,
+          severity: s.severityOnFail,
+        }))
+      : workbenchId === QA_BETA_V4_WORKBENCH_ID
+      ? BETA_V4_ALL_CHECK_ITEMS.map((s) => ({
           key: s.id,
           severity: s.severityOnFail,
         }))
