@@ -44,6 +44,12 @@ export interface NewsletterTitleStepPanelProps {
   unitIssueTitles: string[];
   selectedDealSummaries?: string[];
   unitIssueEvidence?: string[];
+  selectedIssues?: ReadonlyArray<{
+    id?: string;
+    title: string;
+    brief?: string;
+    source?: string;
+  }>;
   monthlyStatsSummary?: string;
   isPrefsOpen: boolean;
   onTogglePrefsOpen: () => void;
@@ -91,6 +97,7 @@ export function NewsletterTitleStepPanel({
   unitIssueTitles,
   selectedDealSummaries,
   unitIssueEvidence,
+  selectedIssues,
   monthlyStatsSummary,
   isPrefsOpen,
   onTogglePrefsOpen,
@@ -199,6 +206,7 @@ export function NewsletterTitleStepPanel({
           newsTitles={unitIssueTitles}
           dealSummaries={selectedDealSummaries}
           newsEvidence={unitIssueEvidence}
+          selectedIssues={selectedIssues}
           monthlyStatsSummary={monthlyStatsSummary}
           isStaleDraft={isStaleDraft}
           currentDraft={{

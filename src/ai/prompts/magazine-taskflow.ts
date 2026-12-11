@@ -771,7 +771,15 @@ export function repairAxiosClusterOutputBlock(
     return { ...f, title: t, brief: formatAxiosTwoLineBrief(f.brief, { title: t, channel: f.channel as SpecificNewsChannelId | undefined }), memoTone: POST_IT_TONES[idx % POST_IT_TONES.length] };
   };
 
-  for (let idx = 0; idx < ISSUE_CARD_COUNT; idx++) {
+  const targetCount = Math.max(
+    1,
+    Math.min(
+      ISSUE_CARD_COUNT,
+      fallbackIssues.length > 0 ? fallbackIssues.length : rawIssues.length || ISSUE_CARD_COUNT,
+    ),
+  );
+
+  for (let idx = 0; idx < targetCount; idx++) {
     const candidate = rawIssues[idx];
     const candidateId = typeof candidate?.id === "string" ? candidate.id.trim() : "";
     const byId = candidateId ? fallbackIssues.find((f) => f.id === candidateId) : undefined;
@@ -840,7 +848,9 @@ export function repairAxiosClusterOutputBlock(
         ? repairUngroundedNumbers(stripForbiddenSolicitation(candidate.subtitle).cleaned, groundCtx)
             .repairedText
         : fb?.subtitle ?? "";
-    const subtitle = formatAxiosIssueSubtitle(rawSubtitle, title) || fb?.subtitle;
+    const subtitle =
+      formatAxiosIssueSubtitle(rawSubtitle, title, undefined, brief) ||
+      (fb?.subtitle ? formatAxiosIssueSubtitle(fb.subtitle, title, undefined, brief) : undefined);
 
     const rawBulletsList = Array.isArray(candidate.bullets)
       ? candidate.bullets

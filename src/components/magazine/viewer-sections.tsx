@@ -33,6 +33,7 @@ import {
   POST_IT_TONES,
   formatAxiosBrief,
   formatAxiosCardTitle,
+  formatAxiosIssueSubtitle,
   formatAxiosTwoLineBrief,
   formatShortIssueSource,
   preserveOrFormatAxiosBrief,
@@ -365,7 +366,9 @@ export function NewsSection({
           id: u.id || `issue-${idx + 1}`,
           tone,
           title: cleanedTitle,
-          subtitle: u.subtitle,
+          subtitle: u.subtitle
+            ? formatAxiosIssueSubtitle(u.subtitle, cleanedTitle, undefined, cleanedBrief) || undefined
+            : undefined,
           bullets: u.bullets,
           brief: cleanedBrief,
           what: typeof u.what === "string" && u.what.trim() ? u.what.trim() : undefined,

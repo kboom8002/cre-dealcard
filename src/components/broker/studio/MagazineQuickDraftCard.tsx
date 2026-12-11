@@ -69,6 +69,12 @@ export interface MagazineQuickDraftCardProps {
   newsTitles?: string[];
   dealSummaries?: string[];
   newsEvidence?: string[];
+  selectedIssues?: ReadonlyArray<{
+    id?: string;
+    title: string;
+    brief?: string;
+    source?: string;
+  }>;
   monthlyStatsSummary?: string;
   isStaleDraft?: boolean;
   currentDraft: MagazineDraftSnapshot;
@@ -90,6 +96,7 @@ export function MagazineQuickDraftCard({
   newsTitles = [],
   dealSummaries = [],
   newsEvidence = [],
+  selectedIssues = [],
   monthlyStatsSummary,
   isStaleDraft = false,
   currentDraft,
@@ -156,6 +163,13 @@ export function MagazineQuickDraftCard({
           newsTitles: newsTitles.filter(Boolean),
           ...(dealSummaries.length > 0 ? { dealSummaries: dealSummaries.filter(Boolean).slice(0, 6) } : {}),
           ...(newsEvidence.length > 0 ? { newsEvidence: newsEvidence.filter(Boolean).slice(0, 6) } : {}),
+          ...(selectedIssues.length > 0
+            ? {
+                selectedIssues: selectedIssues
+                  .filter((x) => Boolean(x?.title?.trim()))
+                  .slice(0, 5),
+              }
+            : {}),
           ...(monthlyStatsSummary?.trim() ? { monthlyStatsSummary: monthlyStatsSummary.trim() } : {}),
           voicePreset,
           toneStance: effectiveToneStance,

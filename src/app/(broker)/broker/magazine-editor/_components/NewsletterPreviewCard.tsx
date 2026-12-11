@@ -14,9 +14,12 @@ import {
   type MonthlyRegionKey,
 } from "@/domain/magazine/monthly-stats-charts";
 import {
+  AXIOS_SUBTITLE_MAX_CHARS,
+  formatAxiosCardTitle,
+  formatAxiosIssueSubtitle,
   formatShortIssueSource,
-  normalizeAxiosIssueCopy,
   parseMarketBriefingBullets,
+  preserveOrFormatAxiosBrief,
 } from "@/domain/magazine/issue-clustering";
 import {
   NEWS_CHANNEL_MAP,
@@ -255,11 +258,20 @@ export function NewsletterPreviewCard({
                 issue.channel && NEWS_CHANNEL_MAP[issue.channel as NewsChannelId]
                   ? NEWS_CHANNEL_MAP[issue.channel as NewsChannelId]
                   : NEWS_CHANNEL_MAP.real_estate;
-              const copy = normalizeAxiosIssueCopy({
-                title: issue.title,
-                brief: issue.brief,
-                channel: chMeta.id === "all" ? "real_estate" : chMeta.id,
+              const resolvedChannel = chMeta.id === "all" ? "real_estate" : chMeta.id;
+              const cleanTitle = formatAxiosCardTitle(issue.title) || issue.title;
+              const cleanBrief = preserveOrFormatAxiosBrief(issue.brief, {
+                title: cleanTitle,
+                channel: resolvedChannel,
               });
+              const cleanSubtitle = issue.subtitle
+                ? formatAxiosIssueSubtitle(
+                    issue.subtitle,
+                    cleanTitle,
+                    AXIOS_SUBTITLE_MAX_CHARS,
+                    cleanBrief,
+                  ) || undefined
+                : undefined;
               const shortSource = formatShortIssueSource({
                 sources: issue.sources,
                 url: issue.url,
@@ -277,10 +289,10 @@ export function NewsletterPreviewCard({
                     <AxiosGlassIssueCard
                       index={idx}
                       tone={issue.memoTone}
-                      title={copy.title || issue.title}
-                      subtitle={issue.subtitle}
+                      title={cleanTitle}
+                      subtitle={cleanSubtitle}
                       bullets={issue.bullets}
-                      brief={copy.brief}
+                      brief={cleanBrief}
                       size="preview"
                       channelEmoji={chMeta.emoji}
                       channelLabel={

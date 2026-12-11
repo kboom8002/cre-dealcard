@@ -415,7 +415,7 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
   }, [handleAiClusterIssues, preferredChannels, preferredRegions, savingPrefs, setSavingPrefs, setStatusBanner]);
 
   const handleRefreshLiveChannel = useCallback(
-    async (channel: NewsChannelId) => {
+    async (channel: NewsChannelId, opts?: { backgroundMount?: boolean }) => {
       try {
         const qs = new URLSearchParams({
           channel,
@@ -443,26 +443,57 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
         )) as { ok: true; items?: NewsPoolItem[] } | null;
         if (json?.ok && Array.isArray(json.items) && json.items.length > 0) {
           const incoming = json.items;
-          setNewsPool((prev) => {
-            const merged = mergeIncomingNewsPool(prev, incoming, channel);
-            setUnitIssues((curIssues) => {
-              const isCuratedOnly =
-                curIssues.length === 0 ||
-                curIssues.every((iss) => /^curated-/i.test(String(iss.id ?? "")));
-              if (!isCuratedOnly) return curIssues;
-              const nextClustered = clusterArticlesIntoFiveIssues(merged, {
-                cadence,
-                preferredRegions,
-                preferredChannels,
-                dealKeywords: deals
-                  .filter((d) => selectedDealIds.includes(d.id))
-                  .map((d) => d.title),
-                toneStance,
-              });
-              return nextClustered.length > 0 ? nextClustered : curIssues;
+          const merged = mergeIncomingNewsPool(newsPool, incoming, channel);
+          setNewsPool(merged);
+
+          const wasCuratedOnly =
+            unitIssues.length === 0 ||
+            unitIssues.every((iss) => /^curated-/i.test(String(iss.id ?? "")));
+          const shouldReplaceIssues =
+            wasCuratedOnly || (!opts?.backgroundMount && channel === "all");
+
+          if (shouldReplaceIssues) {
+            const activeDealTitles = deals
+              .filter((d) => selectedDealIds.includes(d.id))
+              .map((d) => d.title);
+            const fastClustered = clusterArticlesIntoFiveIssues(merged, {
+              cadence,
+              preferredRegions,
+              preferredChannels,
+              dealKeywords: activeDealTitles,
+              toneStance,
             });
-            return merged;
-          });
+            if (fastClustered.length > 0) {
+              setUnitIssues(fastClustered);
+              persistLocalDraft({ unitIssues: fastClustered });
+            }
+            // 실시간 수집 직후 LLM 저널리즘 재작성(ai-news-cluster)으로 검색 조각 없이 완결 카드 합성
+            if (!isAiClustering) {
+              setIsAiClustering(true);
+              try {
+                const { unitIssues: aiIssues, isAi } = await requestAiNewsClusterIssues({
+                  cadence,
+                  preferredRegions,
+                  preferredChannels,
+                  dealTitles: activeDealTitles,
+                  newsPool: merged,
+                  toneStance,
+                });
+                if (aiIssues.length > 0) {
+                  setUnitIssues(aiIssues);
+                  persistLocalDraft({ unitIssues: aiIssues });
+                  if (isAi) {
+                    setStatusBanner({
+                      tone: "success",
+                      message: "최신 뉴스를 불러와 AI가 제목과 해설을 깔끔하게 다듬었어요.",
+                    });
+                  }
+                }
+              } finally {
+                setIsAiClustering(false);
+              }
+            }
+          }
         }
       } catch {
         setStatusBanner({
@@ -474,13 +505,18 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
     [
       cadence,
       deals,
+      isAiClustering,
+      newsPool,
+      persistLocalDraft,
       preferredChannels,
       preferredRegions,
       selectedDealIds,
+      setIsAiClustering,
       setNewsPool,
       setStatusBanner,
       setUnitIssues,
       toneStance,
+      unitIssues,
     ],
   );
 

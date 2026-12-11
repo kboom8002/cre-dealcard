@@ -222,6 +222,10 @@ const PROMO_PR_NOISE_RE =
 const STOCK_TICKER_NOISE_RE =
   /\[핀포인트\]|목표주가|목표가\s*(?:상향|하향|유지)|투자의견\s*(?:매수|중립|매도)|어닝\s*서프라이즈|자본비율\s*복병|주가조작|시세조종|상장폐지|코스닥\s*상장/i;
 
+/** 증시·빅테크·AI 거품·첨단산업 기업여신 등 비부동산 산업·증시 기사 (제목에 직접 CRE 시그널이 없을 때 차단) */
+const NON_CRE_EQUITY_TECH_MACRO_RE =
+  /AI\s*거품|빅테크|첨단\s*대출|생산적\s*금융|국내\s*증시|코스피\s*\d|코스닥\s*\d|나스닥\s*(?:지수|급락|급등)/i;
+
 /** 순수 주거용 아파트·청약·재초환·시공사 수주 노이즈 (직접 CRE 시그널 동반 없을 때만 차단) */
 const RESIDENTIAL_ONLY_NOISE_RE =
   /국평|재초환|재건축\s*초과이익|청약\s*경쟁률|일반분양|입주자\s*모집|무순위\s*청약|줍줍|신생아\s*특례|전세사기|전셋값|분양가상한제|빌라왕|재당첨\s*제한|정비사업\s*(?:수주|시공|\d+(?:\.\d+)?조)|시공권\s*수주|주공\s*\d|래미안|힐스테이트|디에이치|아크로\s*(?:리버|베스티뉴)|자이\s*분양|올파포|헬리오시티|둔촌주공|집값|주간\s*아파트|아파트\s*(?:값|매매가격지수|매매|전세|청약|분양|경매|포기|단지)|전세\s*물건|월세\s*전환.*아파트/i;
@@ -262,6 +266,9 @@ export function isCreRelevantArticle(item: {
     return false;
   }
   if (STOCK_TICKER_NOISE_RE.test(combined)) {
+    return false;
+  }
+  if (NON_CRE_EQUITY_TECH_MACRO_RE.test(combined) && !DIRECT_CRE_OVERRIDE_RE.test(title)) {
     return false;
   }
   if (

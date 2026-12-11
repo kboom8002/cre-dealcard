@@ -17,7 +17,10 @@ import {
   loadRecentExternalNewsPool,
 } from "@/lib/magazine/external-news-service";
 import { CURATED_CHANNEL_POOL, type NewsPoolItem } from "@/domain/magazine/news-channels";
-import { AxiosClusterOutputSchema } from "@/ai/schemas/magazine-taskflow";
+import {
+  AxiosClusterOutputSchema,
+  AxiosIssueItemSchema,
+} from "@/ai/schemas/magazine-taskflow";
 import type { AxiosUnitIssue } from "@/domain/magazine/types";
 import { requireBroker } from "@/lib/auth-guard";
 import { createModuleLogger } from "@/lib/logger";
@@ -207,19 +210,24 @@ export async function POST(req: NextRequest) {
       factBookContext,
     );
 
-    // AI Core 출력 계약 검증: 교정 후에도 36/48자 카드 스키마를 위반하면 결정론적 클러스터로 안전 폴백
+    // AI Core 출력 계약 검증: 개별 카드 단위로 검증해 정상 LLM 카드는 보존하고 위반 카드만 결정론 폴백으로 핀포인트 교체
     const contract = AxiosClusterOutputSchema.safeParse({ unitIssues });
     if (!contract.success) {
-      log.warn("[ai-news-cluster] repaired output violated card contract, using deterministic fallback", {
+      log.warn("[ai-news-cluster] repaired output violated card contract, salvaging valid cards per slot", {
         issue: contract.error.issues[0]?.message,
       });
       const safe = repairAxiosClusterOutputBlock(baselineClusters, baselineClusters, factBookContext);
+      const salvaged = unitIssues.map((card, idx) =>
+        AxiosIssueItemSchema.safeParse(card).success
+          ? card
+          : (safe.unitIssues[idx] ?? card),
+      );
       return NextResponse.json({
         ok: true,
-        unitIssues: safe.unitIssues,
+        unitIssues: salvaged,
         warnings: [...warnings, ...safe.warnings],
         envelope: safe.envelope,
-        usedFallback: true,
+        usedFallback: salvaged.every((c, idx) => c === safe.unitIssues[idx]),
       });
     }
 

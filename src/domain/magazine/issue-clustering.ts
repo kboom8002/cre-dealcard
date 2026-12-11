@@ -72,10 +72,12 @@ export function detectMustCarryArticle(item: {
 }): boolean {
   if (item.mustCarry === true) return true;
   if (item.channel === 'culture_lifestyle') return false;
-  const text = `${item.title ?? ''} ${item.summary ?? ''}`.replace(/\s+/g, ' ').trim();
-  if (!text) return false;
+  const titleOnly = String(item.title ?? '').replace(/\s+/g, ' ').trim();
+  const text = `${titleOnly} ${item.summary ?? ''}`.replace(/\s+/g, ' ').trim();
+  if (!titleOnly) return false;
   if (MUST_CARRY_SPECULATION_RE.test(text)) return false;
-  return MUST_CARRY_RATE_RE.test(text) || MUST_CARRY_EFFECTIVE_RULE_RE.test(text);
+  // 기준금리 결정 필수 소식은 기사 '제목'이 실제 금통위·기준금리 결정을 다룰 때만 인정(요약 배경문구 오탐 차단)
+  return MUST_CARRY_RATE_RE.test(titleOnly) || MUST_CARRY_EFFECTIVE_RULE_RE.test(titleOnly);
 }
 
 /**
@@ -701,6 +703,15 @@ function tidyTitleTail(text: string, minChars = 8): string {
         continue;
       }
     }
+    // 문미 당위 보조용언('대비해야', '유의해야')이 단독으로 잘리려 할 때 '대비 필수'로 완결 복원
+    const mustStemMatch = core.match(/^([가-힣]{2,})(?:해야|돼야)$/);
+    if (mustStemMatch) {
+      const candidate = [...words.slice(0, -1), `${mustStemMatch[1]} 필수`].join(' ');
+      if (charLength(candidate) >= minChars) {
+        words = [...words.slice(0, -1), `${mustStemMatch[1]} 필수`];
+        break;
+      }
+    }
     if (!isDanglingKoreanWord(last)) break;
     const next = words.slice(0, -1);
     if (charLength(next.join(' ')) < minChars) {
@@ -713,7 +724,18 @@ function tidyTitleTail(text: string, minChars = 8): string {
     }
     words = next;
   }
-  return balanceQuotes(words.join(' ').replace(TRAILING_PUNCT_RE, ''));
+  let cleanedOut = balanceQuotes(words.join(' ').replace(TRAILING_PUNCT_RE, ''));
+  // 말줄임표가 쉼표로 바뀐 뒤 뒷절 서술어가 잘려 1어절 명사 조각만 매달린 경우(', 고금리' 등) 앞 완결 절만 보존
+  const orphanCommaStub = cleanedOut.match(/^(.{12,}),\s*([가-힣A-Za-z0-9·]{1,6})$/);
+  if (
+    orphanCommaStub &&
+    /(?:안\s*돼|안\s*된다|금물|필수|불가|동결|인상|인하|확대|축소|경고|역설|전망|돌파|급증|급감|회복|상승|하락|전환)$/.test(
+      orphanCommaStub[1].trim(),
+    )
+  ) {
+    cleanedOut = orphanCommaStub[1].trim();
+  }
+  return cleanedOut;
 }
 
 /**
@@ -1116,22 +1138,95 @@ export function formatShortIssueSource(input: {
 }
 
 /**
+ * 검색 API 말줄임(`...`/`…`) 조각이 무단 접합되었거나 목적어+이다/입니다 비문이 섞인 오염 문장인지 판별한다.
+ */
+export function isCorruptedScrapedSentence(raw: string): boolean {
+  const s = raw.replace(/\s+/g, ' ').trim();
+  if (!s) return true;
+  if (/…|\.{2,}/.test(s)) return true;
+  // 목적격 조사(을/를) 바로 뒤에 타동사 없이 명사+이다/입니다가 붙은 비문 ('사업구조를 혁신기업이다.')
+  if (/[가-힣](?:을|를)\s+[가-힣A-Za-z0-9·]{2,}(?:이다|입니다)[.!?。]?$/.test(s)) return true;
+  // '대상으로 ... 담보대출입니다.' 등 서술어 탈락 후 명사 코퓰러가 오접합된 검색 조각
+  if (
+    /대상으로\s+(?:[가-힣A-Za-z0-9·]+\s+){0,2}[가-힣A-Za-z0-9·]*(?:대출|모기지|상품|기업|펀드|채권)(?:이다|입니다)[.!?。]?$/.test(
+      s,
+    )
+  ) {
+    return true;
+  }
+  // 말줄임표가 공백으로 치환되면서 서로 다른 두 문장이 마침표 없이 이어 붙은 비문 ('있는 게 서브프라임 모기지 사태는', '고점 통과 신한금융은')
+  if (
+    /(?:할\s*수\s*있는\s*게|할\s*수\s*없는\s*게|한다는\s*게|였다는\s*게|고점\s*통과|조절론과\s*[가-힣\s]{1,14}통과)\s+[가-힣A-Za-z0-9·]{2,}(?:\s+[가-힣A-Za-z0-9·]{1,10})?(?:은|는)\s+/.test(
+      s,
+    )
+  ) {
+    return true;
+  }
+  // 고객용 존댓말 해설에 신문 반말 코퓰러('~이다.')가 그대로 노출된 경우
+  if (/[가-힣]이다[.!?。]?$/.test(s)) return true;
+  return false;
+}
+
+/** 신문 기사체 평서형 종결('~했다', '~됐다', '~전망이다' 등)을 독자용 존댓말('~했습니다', '~전망입니다')로 변환한다 */
+function politeizeNewspaperEnding(bodyNoDot: string): string {
+  const rules: ReadonlyArray<readonly [RegExp, string]> = [
+    [/([가-힣])(?:전망|예정|계획|추세|흐름|수준|상황|분석|관측|분위기)이다$/, '$1$&'.replace(/이다$/, '입니다')],
+    [/(전망|예정|계획|추세|흐름|수준|상황|분석|관측|분위기)이다$/, '$1입니다'],
+    [/([가-힣](?:했|됐|았|었|졌|났|웠|쳤|켰|렸|겼|봤|왔|갔))다$/, '$1습니다'],
+    [/있다$/, '있습니다'],
+    [/없다$/, '없습니다'],
+    [/크다$/, '큽니다'],
+    [/높다$/, '높습니다'],
+    [/낮다$/, '낮습니다'],
+    [/많다$/, '많습니다'],
+    [/적다$/, '적습니다'],
+  ];
+  for (const [re, rep] of rules.slice(1)) {
+    if (re.test(bodyNoDot)) return bodyNoDot.replace(re, rep);
+  }
+  return bodyNoDot;
+}
+
+/**
  * 텍스트를 문장 단위로 분리한다.
+ * - 검색 API 요약의 말줄임표(`…`/`...`)는 절대 공백으로 이어 붙이지 않고 독립 조각 경계로 분리한다.
  */
 export function splitKoreanSentences(text: string): string[] {
-  const normalized = decodeBasicEntities(text)
-    .replace(/[\r\n]+/g, ' ')
-    .replace(/…|\.{2,}/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-  if (!normalized) return [];
+  const decoded = decodeBasicEntities(text).replace(/[\r\n]+/g, ' ').trim();
+  if (!decoded) return [];
 
-  const rawParts = normalized
-    .split(/(?<=[.!?。])\s+/)
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0);
+  const ellipsisChunks = decoded.split(/(?:…|\.{2,})/);
+  const hadEllipsis = ellipsisChunks.length > 1;
+  const out: string[] = [];
 
-  return rawParts.map((s) => (/[.!?。]$/.test(s) ? s : `${s}.`));
+  for (let cIdx = 0; cIdx < ellipsisChunks.length; cIdx++) {
+    const chunk = ellipsisChunks[cIdx].replace(/\s+/g, ' ').trim();
+    if (!chunk) continue;
+    const rawParts = chunk
+      .split(/(?<=[.!?。])\s+/)
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0);
+
+    for (let pIdx = 0; pIdx < rawParts.length; pIdx++) {
+      const part = rawParts[pIdx];
+      const endsWithPunct = /[.!?。]$/.test(part);
+      const cutAtEllipsisTail = hadEllipsis && cIdx < ellipsisChunks.length - 1 && pIdx === rawParts.length - 1 && !endsWithPunct;
+      const cutAtEllipsisHead = hadEllipsis && cIdx > 0 && pIdx === 0;
+      const body = part.replace(/[.!?。]+$/, '').trim();
+      if (!body) continue;
+
+      if (cutAtEllipsisTail || (cutAtEllipsisHead && !endsWithPunct)) {
+        // 말줄임표 앞에서 잘린 조각은 스스로 완결 서술어나 변환 가능한 연결어미를 가질 때만 살린다
+        if (!hasCompletePredicateEnding(body) && !convertConnectiveToFinal(body)) {
+          continue;
+        }
+      }
+      if (isCorruptedScrapedSentence(part)) continue;
+      out.push(endsWithPunct ? part : `${part}.`);
+    }
+  }
+
+  return out;
 }
 
 /* ── 해설(Deck) 완결 서술어 엔진 ─────────────────────────────────────── */
@@ -1360,18 +1455,25 @@ function condenseSentence(
   maxLen = AXIOS_BRIEF_MAX_CHARS,
   opts: { strictClauseOnly?: boolean } = {},
 ): string {
+  if (/…|\.{2,}/.test(sentence)) {
+    const subSentences = splitKoreanSentences(sentence);
+    for (const sub of subSentences) {
+      const fitted = condenseSentence(sub, maxLen, opts);
+      if (fitted) return fitted;
+    }
+    return '';
+  }
   const cleaned = sentence
-    .replace(/…|\.{2,}/g, ' ')
     .replace(/\s+/g, ' ')
     .replace(/^(?:특히|또한|아울러|한편|이에\s*따라|이와\s*함께)\s*,?\s*/g, '')
     .trim();
-  if (!cleaned) return '';
-  const body = cleaned.replace(/[.!?。]+$/, '').trim();
-  if (!body) return '';
+  if (!cleaned || isCorruptedScrapedSentence(cleaned)) return '';
+  const body = politeizeNewspaperEnding(cleaned.replace(/[.!?。]+$/, '').trim());
+  if (!body || isCorruptedScrapedSentence(body)) return '';
 
-  // 마침표 없이 두 문장이 이어 붙은 스크래핑 조각(예: "...통과 신한금융은 보고서에서...") 탐지 시 첫 절만 분리
-  const direct = finalizeKoreanSentence(body, 8, { allowNominalCopula: !opts.strictClauseOnly });
-  if (direct && charLength(direct) <= maxLen) return direct;
+  // 임의 명사 뒤에 '입니다.'를 억지로 접합하지 않도록 allowNominalCopula: false 강제
+  const direct = finalizeKoreanSentence(body, 8, { allowNominalCopula: false });
+  if (direct && !isCorruptedScrapedSentence(direct) && charLength(direct) <= maxLen) return direct;
 
   // 1순위: 연결어미·관형절 경계('~하고', '~됐으며', '~찬성했으며', '~완화되면서')에서 문법적으로 완결된 서술어로 마감
   const words = body.split(' ');
@@ -1586,9 +1688,13 @@ export function preserveOrFormatAxiosBrief(
       cleaned &&
       !cleaned.includes('|') &&
       !/…|\.{2,}/.test(cleaned) &&
+      !isCorruptedScrapedSentence(cleaned) &&
       charLength(cleaned) <= 195 &&
       AUTHORED_COMPLETE_POLITE_RE.test(cleaned) &&
-      splitKoreanSentences(cleaned).every((s) => AUTHORED_COMPLETE_POLITE_RE.test(s.trim()))
+      splitKoreanSentences(cleaned).length > 0 &&
+      splitKoreanSentences(cleaned).every(
+        (s) => AUTHORED_COMPLETE_POLITE_RE.test(s.trim()) && !isCorruptedScrapedSentence(s),
+      )
     ) {
       return humanizeBuyerCopy(cleaned);
     }
@@ -1602,12 +1708,22 @@ export const AXIOS_BULLET_MAX_CHARS = 46;
 const PREACHY_BULLET_RE =
   /(?:검토하세요|확인하세요|활용하세요|제안하세요|안내하세요|확인\s*후\s*중개|점검\s*권장|살필\s*시점|브리핑에\s*활용)/;
 
+const SUBTITLE_ACTION_TAIL_NOUN_RE =
+  /(?:인상|인하|동결|상승|하락|증가|감소|확대|축소|전환|개편|완화|강화|회복|반등|돌파|기록|집중|활발|지속|유지|개선|출회|추진|확정|시행|개정)$/;
+
 /**
  * 저널리즘 이슈 카드용 1줄 핵심 부제(10~32자, 말줄임표 없음, 명사형 압축) 정제기.
- * 예: "기준금리 3.25%, 올해 세 번째 인상" / "강남 소형 오피스 공실률 2.6% 기록"
+ * - 상세 해설(brief) 또는 제목(title)의 앞부분을 그대로 잘라 중복 노출하는 현상과
+ *   부사어 뒤에 주어만 남고 서술어가 잘린 미완결 조각('...인상에 미국', '...선방으로 한국은행')을 원천 차단한다.
  */
-export function formatAxiosIssueSubtitle(raw: unknown, title?: string, maxChars = AXIOS_SUBTITLE_MAX_CHARS): string {
+export function formatAxiosIssueSubtitle(
+  raw: unknown,
+  title?: string,
+  maxChars = AXIOS_SUBTITLE_MAX_CHARS,
+  brief?: string,
+): string {
   if (typeof raw !== 'string' || !raw.trim()) return '';
+  if (/…|\.{2,}/.test(raw)) return '';
   const cleaned = formatSingleLineTitle(
     raw
       .replace(INTERNAL_LABEL_RE, '')
@@ -1616,8 +1732,33 @@ export function formatAxiosIssueSubtitle(raw: unknown, title?: string, maxChars 
     maxChars,
   );
   if (!cleaned || charLength(cleaned) < 6) return '';
-  const norm = (s: string) => s.replace(/[\s,·.'"`]/g, '');
-  if (title && norm(cleaned) === norm(title)) return '';
+  const norm = (s: string) =>
+    humanizeBuyerCopy(s)
+      .replace(/[\s,·.'"`“”‘’()[\]\-]/g, '')
+      .replace(/의/g, '');
+  const cleanedNorm = norm(cleaned);
+  if (!cleanedNorm) return '';
+  if (title) {
+    const titleNorm = norm(title);
+    if (cleanedNorm === titleNorm) return '';
+    const cmpLen = Math.min(12, cleanedNorm.length);
+    if (cmpLen >= 8 && titleNorm.startsWith(cleanedNorm.slice(0, cmpLen))) return '';
+  }
+  if (brief) {
+    const briefNorm = norm(brief);
+    const cmpLen = Math.min(10, cleanedNorm.length);
+    if (
+      (cmpLen >= 8 && briefNorm.startsWith(cleanedNorm.slice(0, cmpLen))) ||
+      (cleanedNorm.length >= 10 && briefNorm.includes(cleanedNorm))
+    ) {
+      return '';
+    }
+  }
+  // 부사격 조사(에/에서/으로/로/와/과) 바로 뒤에 동작성 명사가 아닌 단독 고유명사/주어만 남고 잘린 조각 차단
+  const cutSetupMatch = cleaned.match(/(?:에|에서|으로|로|와|과|에는|에서는|으로는)\s+([가-힣A-Za-z0-9·]{2,10})$/);
+  if (cutSetupMatch && !SUBTITLE_ACTION_TAIL_NOUN_RE.test(cutSetupMatch[1])) {
+    return '';
+  }
   return cleaned;
 }
 
@@ -2029,14 +2170,10 @@ export function clusterArticlesIntoFiveIssues(
       title,
       channel,
     });
-    const numericEv = extractArticleNumericEvidence({
-      title: primary.title,
-      summary: primary.summary,
-    });
-    const subtitle = formatAxiosIssueSubtitle(
-      numericEv.length >= 2 ? `${numericEv[0]}, ${numericEv[1]}` : primary.summary || brief,
-      title,
-    );
+    const rawExplicitSubtitle = (primary as { cardSubtitle?: string }).cardSubtitle;
+    const subtitle = rawExplicitSubtitle
+      ? formatAxiosIssueSubtitle(rawExplicitSubtitle, title, AXIOS_SUBTITLE_MAX_CHARS, brief)
+      : '';
     const bullets = formatAxiosIssueBullets(primary.summary || primary.cardBrief, {
       secondarySummary: related[0]?.summary,
       title,
@@ -2124,7 +2261,7 @@ export function resolveUnitIssuesFromData(
       const brief = preserveOrFormatAxiosBrief(r.brief ?? r.summary, { title, channel });
       const subtitle =
         typeof r.subtitle === 'string' && r.subtitle.trim()
-          ? formatAxiosIssueSubtitle(r.subtitle, title)
+          ? formatAxiosIssueSubtitle(r.subtitle, title, AXIOS_SUBTITLE_MAX_CHARS, brief)
           : undefined;
       const bullets = Array.isArray(r.bullets)
         ? formatAxiosIssueBullets(r.bullets, { title, maxBullets: 3 })
