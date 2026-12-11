@@ -129,6 +129,16 @@ const STANDALONE_DONG_TO_GU: Readonly<Record<string, string>> = {
   갈월동: '용산구',
   을지로동: '중구',
   명동: '중구',
+  순화동: '중구',
+  소공동: '중구',
+  회현동: '중구',
+  무교동: '중구',
+  다동: '중구',
+  서소문동: '중구',
+  태평로1가: '중구',
+  태평로2가: '중구',
+  충무로1가: '중구',
+  신당동: '중구',
   종로1가: '종로구',
 };
 
@@ -371,6 +381,11 @@ const GENERIC_BUILDING_TERMS = new Set([
   '역세권빌딩',
   '자가사옥',
   '전층사옥',
+  '법인',
+  '본사',
+  '기업',
+  '자체',
+  '전용',
   '명도협의',
   '즉시입주',
   '자가사용',
@@ -442,6 +457,18 @@ const SENSITIVE_BRANDS = [
   '농협은행',
   '기업은행',
 ];
+
+function buildSensitiveBrandRegex(brand: string): RegExp {
+  const escaped = brand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (brand === '자라') {
+    // '매수자라면', '투자자라면', '보유자라면', '자라나는' 등 한국어 일반 어절 내 오탐 차단
+    return /(?<![가-힣A-Za-z0-9])자라(?!(?:면|서|는|고|다|지|니|나|라|야|요|기|길|던|온|난|진|줄))/g;
+  }
+  if (/^[A-Za-z0-9]+$/.test(brand)) {
+    return new RegExp(`(?<![A-Za-z0-9])${escaped}(?![A-Za-z0-9])`, 'g');
+  }
+  return new RegExp(`(?<![가-힣])${escaped}`, 'g');
+}
 
 const AUTO_BRAND_MASK_SET = new Set([
   '기아자동차',
@@ -580,7 +607,7 @@ function isSafeBuildingPrefix(token2: string, hasSpace: boolean): boolean {
   }
   if (
     hasSpace &&
-    /(?:역|권|구|동|읍|면|리|대로|번길|층|평|억|만|년|형|용|해|돼|되어|있어|없어|높아|낮아|많아|적어|좋아|위해|통해|대해|따라)$/.test(token2)
+    /(?:역|권|구|동|읍|면|리|대로|번길|층|평|억|만|년|형|용|해|돼|되어|있어|없어|높아|낮아|많아|적어|좋아|위해|통해|대해|따라|없이|않고|않아|않는|못해|바로|직접|함께|모두|즉시|새로|먼저|향후|추후|계속|으로|에서|부터|까지|갖춰|갖추어|세워|키워|채워|비워|살려|늘려|올려|내려|빌려|갖춘|품은|살린|높인|지은|세운|나온|들어선|마련한|확보한|완비한|리모델링한|신축한|준공한|운영중인|임대중인|공실인|만실인|자리한|위치한|인접한|접한|적합한|유리한|가능한|용이한|우수한|쾌적한|편리한|수월한|돋보이는|어울리는|기대되는|주목받는|선호하는|원하는|찾는|쓰는|운영하는|사용하는|검토하는|마련된|확보된|완비된|준공된|신축된|개선된|임차한|보유한|입주할|활용할|사용할|검토할|살펴볼|눈여겨볼|주목할|추천할)$/.test(token2)
   ) {
     return true;
   }
@@ -756,7 +783,8 @@ export function checkSensitivePoint(text: string, pointIndex: number): BlindViol
 
   // 4. Sensitive tenant brand names
   for (const brand of SENSITIVE_BRANDS) {
-    if (text.includes(brand)) {
+    const brandRe = buildSensitiveBrandRegex(brand);
+    if (brandRe.test(text)) {
       violations.push({
         pointIndex,
         pointText: text,
@@ -1055,14 +1083,15 @@ export function cleanBlindPoints(points: string[]): string[] {
     // Replace sensitive brands (preserve generic business category where helpful)
     for (const brand of SENSITIVE_BRANDS) {
       if (!cleaned.includes(brand)) continue;
+      const brandRe = buildSensitiveBrandRegex(brand);
       if (AUTO_BRAND_MASK_SET.has(brand)) {
         cleaned = cleaned
-          .replace(new RegExp(`${brand}\\s*전시장`, 'g'), '자동차 전시장')
-          .replace(new RegExp(brand, 'g'), '자동차 브랜드');
+          .replace(new RegExp(`(?<![가-힣])${brand}\\s*전시장`, 'g'), '자동차 전시장')
+          .replace(brandRe, '자동차 브랜드');
       } else if (BANK_BRAND_MASK_SET.has(brand)) {
-        cleaned = cleaned.replace(new RegExp(brand, 'g'), '시중 은행');
+        cleaned = cleaned.replace(brandRe, '시중 은행');
       } else {
-        cleaned = cleaned.replace(new RegExp(brand, 'g'), '대형 프랜차이즈');
+        cleaned = cleaned.replace(brandRe, '대형 프랜차이즈');
       }
     }
 

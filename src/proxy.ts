@@ -45,6 +45,7 @@ export const QA_GATED_PREFIXES = [
   '/qa-tester',
   '/qa-broker',
   '/qa-showcase',
+  '/qa-live-showcase',
   '/qa-full-loop',
   '/qa-full-loop-v2',
   '/qa-full-loop-v3',

@@ -64,10 +64,14 @@ const MUST_CARRY_RATE_RE =
 const MUST_CARRY_EFFECTIVE_RULE_RE =
   /(?:시행|공포|확정|대법원\s*판례).*(?:상임법|상가임대차|지방세|종부세|취득세|토지거래허가|담보인정비율|LTV)/;
 
+const MUST_CARRY_OPINION_COLUMN_RE =
+  /^\[[^\]]*(?:돋보기|칼럼|시론|기고|사설|데스크|기자수첩|단상|프리즘|초점|머니&엔터)[^\]]*\]/;
+
 export function detectMustCarryArticle(item: {
   title?: string | null;
   summary?: string | null;
   channel?: string | null;
+  publishedAt?: string | null;
   mustCarry?: boolean;
 }): boolean {
   if (item.mustCarry === true) return true;
@@ -75,7 +79,14 @@ export function detectMustCarryArticle(item: {
   const titleOnly = String(item.title ?? '').replace(/\s+/g, ' ').trim();
   const text = `${titleOnly} ${item.summary ?? ''}`.replace(/\s+/g, ' ').trim();
   if (!titleOnly) return false;
+  if (MUST_CARRY_OPINION_COLUMN_RE.test(titleOnly)) return false;
   if (MUST_CARRY_SPECULATION_RE.test(text)) return false;
+  if (typeof item.publishedAt === 'string' && item.publishedAt.trim()) {
+    const pubMs = Date.parse(item.publishedAt);
+    if (Number.isFinite(pubMs) && Date.now() - pubMs > 14 * 86_400_000) {
+      return false;
+    }
+  }
   // 기준금리 결정 필수 소식은 기사 '제목'이 실제 금통위·기준금리 결정을 다룰 때만 인정(요약 배경문구 오탐 차단)
   return MUST_CARRY_RATE_RE.test(titleOnly) || MUST_CARRY_EFFECTIVE_RULE_RE.test(titleOnly);
 }
@@ -979,7 +990,19 @@ export function formatMarketBriefingBulletLine(
     .trim();
   if (!stripped) return '';
 
-  const compressed = compressKoreanTitle(stripWrappingQuotes(stripped), maxContentChars);
+  const unquoted = stripWrappingQuotes(stripped);
+  const isPoliteDeclarativeSentence = /(?:다|요|죠)[.!?]?$/.test(unquoted);
+  if (isPoliteDeclarativeSentence) {
+    const sentenceBudget =
+      maxContentChars === MARKET_BRIEFING_LINE_MAX_CHARS ? 60 : maxContentChars;
+    if (charLength(unquoted) <= sentenceBudget) {
+      return `• ${/[.!?]$/.test(unquoted) ? unquoted : `${unquoted}.`}`;
+    }
+    const condensed = condenseSentence(unquoted, sentenceBudget);
+    if (condensed) return `• ${condensed}`;
+  }
+
+  const compressed = compressKoreanTitle(unquoted, maxContentChars);
   if (!compressed) return '';
   return `• ${compressed}`;
 }
@@ -1938,6 +1961,31 @@ export function clusterArticlesIntoFiveIssues(
         score += 8;
         break;
       }
+    }
+
+    // 최신성 가중치: 최근 7일 이내 기사는 우대하고 21일 초과 노후 기사는 후순위 배치
+    if (typeof item.publishedAt === 'string' && item.publishedAt.trim()) {
+      const ageDays = (Date.now() - Date.parse(item.publishedAt)) / 86_400_000;
+      if (Number.isFinite(ageDays)) {
+        if (ageDays <= 7) score += 8;
+        else if (ageDays > 21) score -= 18;
+      }
+    }
+
+    // 서울·수도권 권역 브리핑에서 비수도권 지방 단독 기사(전남·광주·부산·대구 등)가 메인 슬롯을 잠식하지 않도록 감점
+    const hasCapitalFocus =
+      expandedRegions.length === 0 ||
+      expandedRegions.some((rk) =>
+        /서울|강남|서초|성수|왕십리|마포|홍대|합정|연남|종로|광화문|을지로|명동|중구|여의도|영등포|용산|송파|잠실|분당|판교|경기/.test(
+          rk,
+        ),
+      );
+    if (
+      hasCapitalFocus &&
+      /(?:전남|전북|광주|부산|대구|대전|울산|경남|경북|충남|충북|강원|제주)/.test(item.title ?? '') &&
+      !/(?:서울|수도권|강남|서초|성수|마포|여의도|종로|중구|용산|송파|분당|판교)/.test(text)
+    ) {
+      score -= 22;
     }
 
     if (opts.toneStance === 'positive') {

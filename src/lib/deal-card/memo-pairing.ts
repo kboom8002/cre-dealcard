@@ -462,13 +462,13 @@ export function parseMemoIntoCard4(
     posture = "income";
   }
 
-  // 2. 지역(region) 추출 (번지 제외 + 동/구 안전 마스킹)
+  // 2. 지역(region) 추출 (번지 제외 + 동/구 안전 마스킹 — 1음절 구명 '중구·서구·동구·남구·북구' 포함)
   let region = baseCard4.region || "";
-  const guDongMatch = text.match(/([가-힣]{2,6}(?:구|군))\s+([가-힣]{1,8}(?:동\d+가|\d+가|(?:\d+)?(?:동|읍|면)))/);
-  const cityGuMatch = text.match(/([가-힣]{2,6}시)\s+([가-힣]{2,6}(?:구|동|읍|면))/);
+  const guDongMatch = text.match(/((?:중|서|동|남|북)구|[가-힣]{2,6}(?:구|군))\s+([가-힣]{1,8}(?:동\d+가|\d+가|(?:\d+)?(?:동|읍|면)))/);
+  const cityGuMatch = text.match(/([가-힣]{2,6}시)\s+((?:중|서|동|남|북)구|[가-힣]{2,6}(?:구|동|읍|면))/);
   const stationMatch = text.match(/([가-힣0-9]{2,8}역)\s*(?:인근|부근|역세권|도보\s*\d+분)?/);
   const singleGuOrDongMatch = text.match(
-    /(?:^|[\s,·/])([가-힣]{2,6}(?:구|동))(?=\s|,|·|\/|\d|$)/
+    /(?:^|[\s,·/])((?:중|서|동|남|북)구|[가-힣]{2,6}(?:구|동))(?=\s|,|·|\/|\d|$)/
   );
   const falsePositiveDong = new Set([
     "근린생활동",
@@ -903,6 +903,7 @@ export function parseMemoIntoCard4(
     // Scrub ungrounded '시세대비 급매' / '급매' claims & '수취' bank-receipt overclaim
     c = c
       .replace(/시세\s*대비\s*급매/g, "합리적 매입 단가")
+      .replace(/급매(?:로\s*나온|\s*물건)?/g, "매입 조건 협의")
       .replace(/(?:월\s*임대료|계약\s*월세|월세)\s*([\d,]+(?:억|만원)대)\s*수취/g, "월 임대료 $1");
     return c;
   };
@@ -1021,7 +1022,7 @@ export function parseMemoIntoCard4(
     /동[1-9]가(?:\s|$)/.test(safeRegion) &&
     /(?:[2-9]\s*필지|다필지)/.test(`${sanitizedForClauses} ${joinedFinalPts}`);
   if (isCaGatedPrimeAsset || hasTinyCbdDong || hasNumberedSubDongMultiLot) {
-    const guMatch = safeRegion.match(/([가-힣]{2,5}구)/);
+    const guMatch = safeRegion.match(/((?:중|서|동|남|북)구|[가-힣]{2,5}구)/);
     if (guMatch) {
       safeRegion = guMatch[1];
     }
@@ -1030,15 +1031,18 @@ export function parseMemoIntoCard4(
     .replace(/^서울(?:특별시|시)?\s*/, "")
     .replace(/^경기(?:도)?\s*/, "")
     .trim();
-  if (/^[가-힣]{2,5}구$/.test(cleanSafeReg)) {
+  const isGuLevelBlind = /^(?:(?:중|서|동|남|북)구|[가-힣]{2,5}구)$/.test(cleanSafeReg);
+  const anonymizeGuLevelLine = (pt: string) =>
+    pt
+      .replace(/[가-힣0-9]{2,6}역\s*(?:도보권|역세권|도보\s*\d+\s*분|인접|인근)?\s*/g, "역세권 ")
+      .replace(/\s*코너(?:로|에서|에|의|와|과)?\s*/g, " ")
+      .replace(/\s+(?:로|으로|에|의)(?=\s)/g, " ")
+      .replace(/\s+,/g, ",")
+      .replace(/\s+/g, " ")
+      .trim();
+  if (isGuLevelBlind) {
     points = repairDealCardPoints(
-      points.map((pt) =>
-        pt
-          .replace(/[가-힣0-9]{2,6}역\s*(?:도보권|역세권|도보\s*\d+\s*분|인접|인근)?\s*/g, "역세권 ")
-          .replace(/코너\s*/g, "")
-          .replace(/\s+/g, " ")
-          .trim()
-      ),
+      points.map(anonymizeGuLevelLine),
       {
         max: DEAL_CARD_ONE_LINE_POINT_MAX,
         fillEmpty: true,
@@ -1047,7 +1051,10 @@ export function parseMemoIntoCard4(
     );
   }
 
-  const headline = deriveDealCardHeadline({ posture, points, region: safeRegion, use: safeUse, memo: sanitizedForClauses });
+  const rawDerivedHeadline = deriveDealCardHeadline({ posture, points, region: safeRegion, use: safeUse, memo: sanitizedForClauses });
+  const headline = isGuLevelBlind
+    ? repairDealCardLine(anonymizeGuLevelLine(rawDerivedHeadline), { max: DEAL_CARD_ONE_LINE_POINT_MAX }) || rawDerivedHeadline
+    : rawDerivedHeadline;
   const toBagKey = (line: string) =>
     line
       .split(/[\s·,/()-]+/)

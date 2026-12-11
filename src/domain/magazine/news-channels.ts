@@ -278,6 +278,15 @@ export function isCreRelevantArticle(item: {
   if (NON_CRE_RETAIL_FINANCE_PROMO_RE.test(combined) && !DIRECT_CRE_OVERRIDE_RE.test(title)) {
     return false;
   }
+  // 다수 무관 이슈를 한 줄에 짜깁기한 종합 브리핑·리그테이블 요약본 차단 (1카드=1단일 논지 보장)
+  if (
+    /^\[(?:Special|부동산\s*먼데이\s*시그널|오늘의\s*주요\s*뉴스|조간\s*브리핑|석간\s*브리핑|뉴스\s*브리핑)\]/i.test(
+      title,
+    ) ||
+    /리그테이블/i.test(title)
+  ) {
+    return false;
+  }
   if (
     /(?:저축은행.*적자|페퍼저축은행|카드사.*실적)/i.test(combined) &&
     !/상업용\s*부동산|빌딩\s*매매|꼬마빌딩|부동산\s*PF/i.test(title)

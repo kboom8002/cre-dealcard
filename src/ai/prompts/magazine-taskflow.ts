@@ -346,13 +346,14 @@ export function buildTf8DraftPrompt(
   const spec: TaskFlow8PromptSpec = {
     slotKey: "magazine_draft_tf8",
     version: "6.0",
-    task: `한국 상업용 빌딩 공인중개사가 ${audienceLabelKo}에게 보내는 ${cad.label} 뉴스레터(${input.monthLabel})의 제목(headline, 본문 #1 기사 사실+숫자 1개 이상 포함, '~니다' 완결문)과 본문 기사와 1:1로 대응하는 ${expectedBriefLines}줄 시장 요약(briefingBody, 각 줄 '~습니다' 완결문)을 JSON으로 작성합니다.`,
+    task: `한국 상업용 빌딩 공인중개사가 ${audienceLabelKo}에게 보내는 ${cad.label} 뉴스레터(${input.monthLabel})의 저널리즘 표지 제목(headline, 본문 대표 기사·통계 사실+숫자 1개 이상 포함, 18~26자)과 본문 기사와 1:1로 대응하는 ${expectedBriefLines}줄 시장 요약(briefingBody, 각 줄 '~습니다' 완결문)을 JSON으로 작성합니다.`,
     audience: `${audienceLabelKo}. ${voice.label}(${voice.tone}) 관점을 살리되 나이/세대를 직접 지칭하지 마십시오.`,
     warnings: [
       ...COMMON_COPY_WARNINGS,
-      `[Bottom-Up-1to1-Strict] 반드시 확정 본문 기사를 먼저 읽고 아래에서 위로(Bottom-Up) 작성하십시오:\n  1) briefingBody는 본문 확정 기사의 개수·순서와 1:1로 일치하는 ${expectedBriefLines}줄 뷸렛 목록(\`• ... \`)으로 씁니다.\n  2) 각 줄은 반드시 '~습니다./~입니다.' 완결 서술문(60자 이하, 할 일 목록형 명사 종결 금지)으로 해당 기사의 사실+수치를 요약합니다.\n  3) headline은 본문 1번 기사(또는 월간 대표 통계)의 핵심 사실과 숫자 1개를 포함한 완결 서술문('~니다', 24~32자 권장)으로 씁니다. '살펴봅니다', 본문에 없는 지역·층수·수치는 절대 쓰지 마십시오(V-26).`,
+      `[Bottom-Up-1to1-Strict] 반드시 확정 본문 기사를 먼저 읽고 아래에서 위로(Bottom-Up) 작성하십시오:\n  1) briefingBody는 본문 확정 기사의 개수·순서와 1:1로 일치하는 ${expectedBriefLines}줄 뷸렛 목록(\`• ... \`)으로 씁니다.\n  2) 각 줄은 반드시 '~습니다./~입니다.' 완결 서술문(60자 이하, 할 일 목록형 명사 종결 금지)으로 해당 기사의 사실+수치를 요약합니다.\n  3) headline은 본문 1번 기사(또는 월간 대표 통계)의 핵심 사실과 숫자 1개를 포함한 간결한 저널리즘 표지 제목(18~26자 권장, 체언형 또는 사실 중심 제목)으로 씁니다. '살펴봅니다', 본문에 없는 지역·층수·수치는 절대 쓰지 마십시오(V-26).`,
+      "[Field-Broker-Cover-Headline] 표지 제목은 3인칭 자기호칭이나 '이번 달 12월호는 ~다룹니다/짚습니다', '이번 주 소식은 ~입니다', '오늘 ~은 ~입니다' 같은 메타 소개문, 브리핑 문두의 '오늘 살필/이번 주 살필' 같은 군더더기 수식어를 절대 쓰지 말고, 핵심 시장 사실과 선별 매수와 보유 점검 관점이 한눈에 읽히는 저널리즘 헤드라인으로 작성하십시오.",
       "[No-Own-Listing-In-Briefing] 시장 요약(briefingBody)과 제목(headline)에 중개사의 추천 매물 가격·수익률·'합리적 수준' 같은 매물 가치평가를 절대 넣지 마십시오. 매물은 별도 추천 매물 칸에서만 다룹니다.",
-      `[Cadence-Headline-Identity] 발행 주기(${cad.label})의 기준 표현('${cad.period}')을 유지하고, 제목과 본문의 권역명을 정확히 일치시키십시오.`,
+      `[Cadence-Headline-Identity] 발행 주기(${cad.label})의 기준 표현('${cad.period}')을 시황 맥락에 반영하되 기계적인 호수 자기소개('12월호는', '2주차 소식은')는 금지하고, 제목과 본문의 권역명을 정확히 일치시키십시오.`,
       `[Tone-Temperature-Framing] 현재 설정된 거래 온도는 [${stance.label}] 입니다. 수치는 왜곡하지 않되 (${stance.headlineRule}) 기준으로 작성하십시오.`,
       `[Audience-Framing] ${audienceRole === "owner" ? "독자가 기존 건물 보유자이므로 '매수 조건 점검/추천 매물 매입' 대신 보유 건물 임대수입·대출 이자·세금·수리 관점으로 씁니다." : "독자가 매수·사옥 검토자이므로 조달 조건·수익 구조·임차 안정성 확인 기준으로 씁니다."}`,
       "[Char-Budget] headline은 모바일·PC 1줄에 깔끔히 들어가는 18~26자 권장(최대 28자 이하, 공백 포함), briefingBody는 줄당 42자 이하 간결한 완결문. summary와 briefingTitle은 빈 문자열(\"\")로 두십시오.",
@@ -360,7 +361,7 @@ export function buildTf8DraftPrompt(
     outputContract: [
       "반드시 아래 JSON 객체만 반환하십시오 (추가 설명·코드펜스 금지):",
       "{",
-      '  "headline": "24~32자 — 본문 1번 기사의 핵심 사실과 숫자 1개를 포함한 \'~니다\' 완결 제목",',
+      '  "headline": "18~26자 — 본문 대표 기사·통계의 핵심 사실과 숫자 1개를 담은 간결한 저널리즘 표지 제목 (메타 자기소개 금지)",',
       '  "summary": "",',
       '  "briefingTitle": "",',
       `  "briefingBody": "본문 기사와 1:1 순서로 맞춘 ${expectedBriefLines}줄 \`• ...습니다.\` 완결 문장 목록"`,
@@ -376,17 +377,19 @@ export function buildTf8DraftPrompt(
     logicChain: [
       "[K] FactBook의 '본문 확정 기사 #1..N'과 '권역 시황 통계 Fact'에서만 사실·숫자·주체를 추출합니다.",
       "briefingBody: 각 확정 기사 순서 그대로 1줄씩 완결 서술문('• ...습니다.')으로 씁니다.",
-      "headline: 1번 기사(또는 대표 통계)의 사실+숫자 1개를 담아 '~니다' 완결문(24~32자)으로 씁니다.",
+      "headline: 1번 기사(또는 대표 통계)의 핵심 사실+숫자 1개를 담아 18~26자 간결한 저널리즘 표지 제목(메타 호수 소개 금지)으로 씁니다.",
       "[V] 제목의 모든 숫자와 지역이 본문 FactBook에 있는지, 자사 매물 홍보·AI 상투어가 0건인지 점검합니다.",
     ],
     examples: [
-      "✅ headline (25자): \"기준금리 연 3.25% 인상, 50억 이자 연 1,250만 원 늘어납니다\"",
+      "✅ headline (22자): \"서울 오피스 거래 2.8조 회복, 대형 빌딩 쏠림\"",
+      "✅ headline (23자): \"기준금리 연 3.25%와 서울 노후 빌딩 거래 69%\"",
       "✅ briefingBody:\n\"• 한국은행이 기준금리를 연 3.25%로 0.25%p 올렸습니다.\\n• 성수 1~2층 상가 임대 문의가 이어졌으나 지역 공실 격차는 큽니다.\"",
+      "❌ headline: \"이번 달 12월호는 금리 인상과 이자를 짚습니다\" (호수 자기소개 메타 문장 금지)",
       "❌ headline: \"이번 주 강남·서초 금리와 매수 조건 살펴봅니다\" (숫자 없음 · '살펴봅니다' 금지)",
       "❌ briefingBody: \"• 추천 매물 합리적 수준 점검 권장\" (매물 혼입 · 명사형 개조식 금지)",
     ],
     selfCheck: [
-      `headline이 '~니다' 완결문이며 본문 FactBook에 있는 숫자 1개 이상을 포함하는가?`,
+      `headline이 호수 자기소개('12월호는 ~다룹니다' 등) 없이 본문 FactBook에 있는 사실·숫자 1개 이상을 담은 18~26자 완결 제목인가?`,
       `briefingBody 줄 수(${expectedBriefLines}줄)와 순서가 본문 확정 기사와 1:1 일치하는가?`,
       "자사 매물('합리적 수준' 등), '살펴봅니다', 단독 '주목', '늘고 있습니다', 문두 '또한'이 0건인가?",
       `기간 표현이 '${cad.period}'으로 일관된가?`,
@@ -511,6 +514,7 @@ export function buildTf8AxiosClusterPrompt(
       "✅ title (31자): \"강남 소형 오피스 공실률 2.6%·임대료 4.2% 상승\"",
       "✅ brief (80자): \"강남권 소형 오피스 공실률이 2.6%로 낮아지고 평균 임대료는 전년 대비 4.2% 올랐습니다. 사옥과 전문직 임차 수요가 뒷받침되며 임대 안정성이 이어집니다.\"",
       "❌ title (목차투·호응 불일치): \"연 3% 이상 예금 비중 확대, 은행권 금리 변곡점 점검\" ('~점검' 금지 · 두 조각 짜깁기 금지)",
+      "❌ title (변화 결론 누락): \"10월 서울 사무용 빌딩 거래액\" (증가·하락·발간·확대 등 핵심 결론이 빠진 단순 주어/항목명 금지)",
       "❌ brief (억지 역접·번역투): \"보험사 자산관리는 방식을 제시했습니다. 빌딩 보유자는 세금 구성을 따져봐야 합니다.\" (무생물 주어 번역투 및 억지 훈계 접합 금지)",
     ],
     selfCheck: [
@@ -686,13 +690,21 @@ export function repairDraftOutputBlock(
     return repaired || fallback;
   };
 
-  const headline = cleanField(
+  const rawHeadlineCleaned = cleanField(
     rawCandidate.headline,
     45,
     formatSingleLineTitle(`${opts.monthLabel} ${regionLabel} 빌딩 시장 브리핑`, 45),
     false,
     "title",
   );
+  const headline = formatSingleLineTitle(
+    rawHeadlineCleaned
+      .replace(/^(?:이번\s*달\s*\d+월호는|이번\s*주\s*(?:\d+월\s*\d+주차\s*)?소식은|오늘\s*뉴스레터는)\s*/g, "")
+      .replace(/(?:을|를)\s*(?:다룹니다|짚습니다|전합니다|살펴봅니다)\.?$/g, " 동향")
+      .replace(/\s+/g, " ")
+      .trim(),
+    45,
+  ) || rawHeadlineCleaned;
   const summary = rawCandidate.summary
     ? cleanField(rawCandidate.summary, 80, "")
     : "";
@@ -831,7 +843,19 @@ export function repairAxiosClusterOutputBlock(
       summary: groundedBrief,
     });
 
-    const title = formatAxiosCardTitle(groundedTitle) || fb?.title || `핵심 부동산 이슈 #${idx + 1}`;
+    const candidateFormattedTitle = formatAxiosCardTitle(groundedTitle);
+    const isBareSubjectOnly =
+      Boolean(candidateFormattedTitle) &&
+      charLength(candidateFormattedTitle) <= 20 &&
+      /(?:거래액|거래량|공실률|수익률|금리|임대료|세수)$/.test(candidateFormattedTitle.trim()) &&
+      !/(?:증가|하락|상승|감소|돌파|확대|인상|인하|동결|발간|방문|최고|최저|악화|회복|뛰어|늘어|줄어|\d+\s*(?:%|배|건|원|억|조))/.test(
+        candidateFormattedTitle,
+      );
+    const title =
+      (!isBareSubjectOnly && candidateFormattedTitle) ||
+      fb?.title ||
+      candidateFormattedTitle ||
+      `핵심 부동산 이슈 #${idx + 1}`;
     const brief = formatAxiosTwoLineBrief(groundedBrief, {
       title,
       channel,

@@ -7,6 +7,8 @@ import {
   repairBriefingPolishOutputBlock,
   repairCommentOutputBlock,
 } from "@/ai/prompts/magazine-taskflow";
+import { rewriteDealCardBlindPlaceholders } from "@/ai/prompts/broker-deal-card";
+import { cleanBlindPoints } from "@/lib/deal-card/blind-guard";
 import { requireBroker } from "@/lib/auth-guard";
 import {
   formatMarketBriefingThreeBullets,
@@ -142,7 +144,11 @@ export async function POST(req: NextRequest) {
 
     const finalComment = isBriefingMode
       ? formatMarketBriefingThreeBullets(repaired.comment || text)
-      : humanizeBuyerCopy(repaired.comment || text).replace(/\s+/g, " ").trim();
+      : rewriteDealCardBlindPlaceholders(
+          cleanBlindPoints([
+            humanizeBuyerCopy(repaired.comment || text).replace(/\s+/g, " ").trim(),
+          ])[0] || "",
+        ).trim();
 
     const body: AiCommentResponse & { envelope?: unknown } = {
       ok: true,

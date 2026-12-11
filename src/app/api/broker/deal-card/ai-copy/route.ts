@@ -290,7 +290,14 @@ export async function POST(req: NextRequest) {
       let line = humanizeSeniorBrokerTone(
         rewriteDealCardBlindPlaceholders(cleanBlindPoints([cleaned || ''])[0] || ''),
       );
-      line = stripSubjectiveNumericSpin(line);
+      line = stripSubjectiveNumericSpin(line)
+        .replace(/시세\s*대비\s*급매/g, '합리적 매입 조건')
+        .replace(/급매로\s*나온\s*/g, '')
+        .replace(/급매\s*(?=근생|빌딩|사옥|오피스|상가|매물|꼬마)/g, '')
+        .replace(/\s+급매$/g, ' 매입 협의')
+        .replace(/\s+,/g, ',')
+        .replace(/\s+/g, ' ')
+        .trim();
       if (isHeadline) line = stripChipRepetition(line, { region: effectiveRegion, use: effectiveUse });
       const lineBudget = isHeadline ? DEAL_CARD_HEADLINE_MAX : DEAL_CARD_LINE_MAX;
       const repaired = repairDealCardLine(line, { max: lineBudget });

@@ -104,6 +104,10 @@ import {
   BETA_V4_ALL_CHECK_ITEMS,
   QA_BETA_V4_WORKBENCH_ID,
 } from "@/lib/testguide/beta-v4-post-coevolution-data";
+import {
+  LIVE_14CASE_CASE_IDS,
+  QA_LIVE_14CASE_SHOWCASE_WORKBENCH_ID,
+} from "@/lib/qa/live-14case-showcase-types";
 import { createModuleLogger } from "@/lib/logger";
 import { validateBlindPoints, cleanBlindPoints } from "@/lib/deal-card/blind-guard";
 import { parseTsvRentRoll } from "@/lib/rent-roll/tsv-parser";
@@ -671,6 +675,11 @@ function computeWorkbenchSummary(rawRecords: unknown, workbenchId = "") {
       ? BETA_V4_ALL_CHECK_ITEMS.map((s) => ({
           key: s.id,
           severity: s.severityOnFail,
+        }))
+      : workbenchId === QA_LIVE_14CASE_SHOWCASE_WORKBENCH_ID
+      ? LIVE_14CASE_CASE_IDS.map((id) => ({
+          key: id,
+          severity: "S0" as MeceSeverity,
         }))
       : workbenchId.startsWith("dealcard-im")
       ? CLICK_THROUGH_STEPS.map((s) => ({
