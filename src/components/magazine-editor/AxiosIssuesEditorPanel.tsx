@@ -83,6 +83,7 @@ export function AxiosIssuesEditorPanel({
 }: AxiosIssuesEditorPanelProps) {
   const [swappingIndex, setSwappingIndex] = useState<number | null>(null);
   const [expandedToolsIdx, setExpandedToolsIdx] = useState<number | null>(null);
+  const [openSubtitleMap, setOpenSubtitleMap] = useState<Record<number, boolean>>({});
   const [channelFilter, setChannelFilter] = useState<NewsChannelId>("all");
   const [isRefreshingLive, setIsRefreshingLive] = useState(false);
   const replaceSeqRef = useRef(0);
@@ -519,29 +520,56 @@ export function AxiosIssuesEditorPanel({
                   )}
                 </div>
 
-                {/* 한 줄 핵심 부제 입력 (선택 · 32자 이내) */}
-                <div className="space-y-1">
-                  <label
-                    htmlFor={`axios-issue-subtitle-${idx}`}
-                    className="text-sm font-bold text-[#334155]"
-                  >
-                    핵심 부제 (선택 · 32자 이내)
-                  </label>
-                  <input
-                    id={`axios-issue-subtitle-${idx}`}
-                    type="text"
-                    data-testid={`axios-issue-subtitle-${idx}`}
-                    data-v4-input="true"
-                    value={issue.subtitle ?? ""}
-                    onChange={(e) =>
-                      handleUpdateIssue(idx, {
-                        subtitle: e.target.value.replace(/[\r\n]+/g, " ").slice(0, 40),
-                      })
-                    }
-                    placeholder="예: 기준금리 3.25%, 올해 세 번째 인상"
-                    className="w-full min-h-[44px] rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 text-sm font-bold text-[#334155] placeholder:text-slate-400 focus:border-[#1D4ED8] focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/15"
-                  />
-                </div>
+                {/* 한 줄 핵심 부제 입력 (선택 · 기본 접힘 · 직접 입력 시에만 노출) */}
+                {Boolean((issue.subtitle ?? "").trim()) || openSubtitleMap[idx] ? (
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        htmlFor={`axios-issue-subtitle-${idx}`}
+                        className="text-sm font-bold text-[#334155]"
+                      >
+                        핵심 부제 (선택 · 32자 이내)
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleUpdateIssue(idx, { subtitle: undefined });
+                          setOpenSubtitleMap((prev) => ({ ...prev, [idx]: false }));
+                        }}
+                        className="text-xs font-bold text-slate-500 hover:text-slate-800 underline cursor-pointer"
+                      >
+                        부제 빼기
+                      </button>
+                    </div>
+                    <input
+                      id={`axios-issue-subtitle-${idx}`}
+                      type="text"
+                      data-testid={`axios-issue-subtitle-${idx}`}
+                      data-v4-input="true"
+                      value={issue.subtitle ?? ""}
+                      onChange={(e) =>
+                        handleUpdateIssue(idx, {
+                          subtitle: e.target.value.replace(/[\r\n]+/g, " ").slice(0, 40),
+                        })
+                      }
+                      placeholder="예: 기준금리 3.25%, 올해 세 번째 인상"
+                      className="w-full min-h-[44px] rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 text-sm font-bold text-[#334155] placeholder:text-slate-400 focus:border-[#1D4ED8] focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/15"
+                    />
+                  </div>
+                ) : (
+                  <div>
+                    <button
+                      type="button"
+                      data-testid={`axios-open-subtitle-btn-${idx}`}
+                      onClick={() =>
+                        setOpenSubtitleMap((prev) => ({ ...prev, [idx]: true }))
+                      }
+                      className="inline-flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-[#1D4ED8] cursor-pointer"
+                    >
+                      <span>+ 한 줄 부제 직접 추가 (선택)</span>
+                    </button>
+                  </div>
+                )}
 
                 {/* 상세 해설 입력 (3줄 권장 · 74자 예산) */}
                 <div className="space-y-1">

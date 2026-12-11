@@ -578,20 +578,24 @@ const TRAILING_PUNCT_RE = /[\s,，·:：…\-–—|;]+$/;
 
 /* ── 한국어 어절 판별기 (제목·해설 공용) ─────────────────────────────── */
 
-/** 단독으로 끝나면 문장이 매달리는 접속·후치·부정·의존명사·1음절 관형사·시점부사 어절 */
+/** 단독으로 끝나면 문장이 매달리는 접속·후치·부정·의존명사·1음절 관형사·시점부사 어절 ('대비·중심·관련'은 서술 명사로도 쓰이므로 문맥 판별) */
 const DANGLING_STANDALONE_RE =
-  /^(?:및|또|또한|그리고|그러나|하지만|등|등의|통해|위해|대해|따라|관련|중심|가운데|vs|VS|대비|위한|따른|대한|인한|통한|관한|향한|안|못|수|순|건|걸|바|셈|듯|채|뿐|체|측|시|간|별|한|두|새|헌|선|후|전|중|현재|최근|향후|올해|내년|당시|함께)$/;
+  /^(?:및|또|또한|그리고|그러나|하지만|등|등의|통해|위해|대해|따라|가운데|vs|VS|위한|따른|대한|인한|통한|관한|향한|안|못|수|순|건|걸|바|셈|듯|채|뿐|체|측|시|간|별|한|두|새|헌|선|후|전|중|현재|최근|향후|올해|내년|당시|함께)$/;
+const DANGLING_COMPARISON_PREV_RE =
+  /(?:전년|전월|전분기|동기|연초|작년|지난해|직전|감정가|공시가|호가|시세)$/;
 /** 관형형·연결형·보조용언 선행형(축약형 '~해선/~돼선/~보단/~치곤/~할순' 포함)으로 끝나 뒤 어절이 필요한 어미 */
 const DANGLING_MODIFIER_SUFFIX_RE =
   /(?:따른|위한|대한|인한|통한|관한|향한|앞둔|맞은|하는|되는|있는|없는|이는|라는|이라는|하던|되던|에서의|으로의|와의|과의|하고|하며|하면서|되며|되고|되면서|이며|이고|이자|돼|면서|지만|는데|해선|돼선|해서는|돼서는|와선|가선|봐선|서선|에선|로선|으로선|만으론|만으로는|에겐|한테선|보단|치곤|라곤|하긴|되긴|있긴|없긴|할순|될순|볼순|갈순|하면|되면|오면|가면|보면|크면|높으면|낮으면|해야|돼야|해봐야|하다간|했다간|않아|않고|않은|않는|못해|못한|못할|말고|말아야|없이|아닌|같은)$/;
 /** 관형형 1음절 어미 (명사 예외는 별도 처리) */
 const DANGLING_ADNOMINAL_RE = /(?:한|된|할|될|던|의)$/;
 const ADNOMINAL_NOUN_EXCEPTION_RE =
-  /(?:제한|기한|권한|상한|하한|무한|유한|역할|합의|협의|회의|논의|동의|건의|심의|문의|강의|주의|정의|의의|창의|호의|편의|유의|대의|민의|전환|교환|순환|반환|상환|소환)$/;
+  /(?:제한|기한|시한|연한|극한|방한|내한|권한|상한|하한|무한|유한|역할|분할|관할|일할|직할|합의|협의|회의|논의|동의|건의|심의|문의|강의|주의|정의|의의|창의|호의|편의|유의|대의|민의|명의|결의|선의|악의|전환|교환|순환|반환|상환|소환)$/;
 /** 매달린 조사 (어절 끝) */
 const DANGLING_PARTICLE_RE =
   /(?:을|를|은|는|에|에서|으로|에게|부터|까지|조차|마저|와|과|로|보다|처럼|만큼|이나|라도|만은|에는|에서는|으로는|로의)$/;
-/** 주격 조사 이/가 — 받침 규칙으로만 판별 (물가·주가·길이 등 명사 예외) */
+const PRICE_OR_PLACE_GA_NOUN_RE =
+  /(?:유가|요가|주가|시가|지가|호가|대가|고가|저가|매가|매매가|거래가|실거래가|공시가|기준시가|분양가|분양원가|최저가|최고가|평균가|단가|원가|상가|허가|인허가|인가|국가|여가|증가|추가|평가|감정평가|감정가|낙찰가|감가|부가|차가|소가|주택가|번화가|대학가|상업가|투자가|애호가|전문가|자산가|건축가|사업가)$/;
+/** 주격 조사 이/가 — 받침 규칙으로만 판별 (실거래가·매매가·물가·주가·길이 등 명사 예외) */
 function endsWithSubjectParticle(core: string): boolean {
   const chars = Array.from(core);
   if (chars.length < 2) return false;
@@ -599,16 +603,12 @@ function endsWithSubjectParticle(core: string): boolean {
   const prev = chars[chars.length - 2];
   if (tail === '이') return hasBatchim(prev) && !/(?:길이|높이|깊이|넓이|놀이|먹이|차이|추이|전이)$/.test(core);
   if (tail === '가') {
-    return (
-      !hasBatchim(prev) &&
-      !/^(?:유가|요가|주가|시가|지가|호가|대가|고가|저가|매가|추가|감가|부가|차가|소가|평가|단가|원가|상가|허가|인가|국가|여가|증가)$/.test(core) &&
-      !/(?:투자가|애호가|전문가|자산가|건축가|사업가)$/.test(core)
-    );
+    return !hasBatchim(prev) && !PRICE_OR_PLACE_GA_NOUN_RE.test(core);
   }
   return false;
 }
 const PARTICLE_NOUN_EXCEPTION_RE =
-  /(?:가을|마을|노을|고을|효과|결과|성과|사과|과정|도로|경로|통로|진로|선로|항로|노로|기와|규모|수요|공급|창구|한눈에|한번에)$/;
+  /(?:가을|마을|노을|고을|효과|결과|성과|사과|과정|통과|중과|부과|초과|경과|인과|여과|전과|분과|교과|도로|경로|통로|진로|선로|항로|노로|피로|활로|판로|회로|철로|수로|종로|구로|대학로|테헤란로|세종대로|을지로|퇴계로|충무로|강남대로|도산대로|올림픽로|판교로|기와|규모|수요|공급|창구|한눈에|한번에)$/;
 
 function hasBatchim(syllable: string): boolean {
   const code = syllable.charCodeAt(0);
@@ -701,6 +701,17 @@ function tidyTitleTail(text: string, minChars = 8): string {
       if (charLength(next.join(' ')) >= minChars) {
         words = next;
         continue;
+      }
+    }
+    // 비교 기준 후치사 '전년 대비 / 전월 대비'처럼 뒤에 변동 수치가 잘린 경우에만 '전년 대비' 두 어절을 함께 정리 ('재원 대비' 등 서술 명사는 보존!)
+    if (core === '대비' && words.length >= 3) {
+      const prevCore = stripWordPunct(words[words.length - 2] ?? '');
+      if (DANGLING_COMPARISON_PREV_RE.test(prevCore)) {
+        const next = words.slice(0, -2);
+        if (charLength(next.join(' ')) >= minChars) {
+          words = next;
+          continue;
+        }
       }
     }
     // 문미 당위 보조용언('대비해야', '유의해야')이 단독으로 잘리려 할 때 '대비 필수'로 완결 복원
@@ -1359,12 +1370,7 @@ function stripTrailingParticle(base: string): string {
   if ((tail === '을' || tail === '은' || tail === '과') && hasBatchim(prev)) strip = true;
   if ((tail === '를' || tail === '는' || tail === '와') && !hasBatchim(prev)) strip = true;
   if (tail === '이' && hasBatchim(prev) && !/(?:길이|높이|깊이|넓이|놀이|먹이)$/.test(last)) strip = true;
-  if (
-    tail === '가' &&
-    !hasBatchim(prev) &&
-    !/^(?:유가|요가|주가|시가|지가|호가|대가|고가|저가|매가|추가|감가|부가|차가|소가|평가|단가|원가|상가|허가|인가|국가|여가|증가)$/.test(last) &&
-    !/(?:투자가|애호가|전문가|자산가|건축가|사업가)$/.test(last)
-  ) {
+  if (tail === '가' && !hasBatchim(prev) && !PRICE_OR_PLACE_GA_NOUN_RE.test(last)) {
     strip = true;
   }
   if (tail === '에' && chars.length >= 2) strip = true;
@@ -1757,6 +1763,14 @@ export function formatAxiosIssueSubtitle(
   // 부사격 조사(에/에서/으로/로/와/과) 바로 뒤에 동작성 명사가 아닌 단독 고유명사/주어만 남고 잘린 조각 차단
   const cutSetupMatch = cleaned.match(/(?:에|에서|으로|로|와|과|에는|에서는|으로는)\s+([가-힣A-Za-z0-9·]{2,10})$/);
   if (cutSetupMatch && !SUBTITLE_ACTION_TAIL_NOUN_RE.test(cutSetupMatch[1])) {
+    return '';
+  }
+  // 구체적 수치 근거가 전혀 없는 공허한 목차형 추상 명사구('예금 금리 매력과 대출 한계', '증여와 상속 재원 점검') 자동 제거
+  if (
+    !/\d/.test(cleaned) &&
+    (/(?:점검|한계|과제|방향|전략|방안|비교|분석|재점검|체크|유의점)$/.test(cleaned) ||
+      /^[가-힣\s]{2,12}[와과]\s+[가-힣\s]{2,12}$/.test(cleaned))
+  ) {
     return '';
   }
   return cleaned;

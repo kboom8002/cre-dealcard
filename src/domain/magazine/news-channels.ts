@@ -226,6 +226,10 @@ const STOCK_TICKER_NOISE_RE =
 const NON_CRE_EQUITY_TECH_MACRO_RE =
   /AI\s*거품|빅테크|첨단\s*대출|생산적\s*금융|국내\s*증시|코스피\s*\d|코스닥\s*\d|나스닥\s*(?:지수|급락|급등)/i;
 
+/** 가계 예·적금 특판 및 보험사 종신·연금보험 판촉 기사 (상업용 부동산과 무관한 금융상품 기사 차단) */
+const NON_CRE_RETAIL_FINANCE_PROMO_RE =
+  /종신보험|변액보험|연금보험|실손보험|치매보험|보험사\s*자산관리|정기예금|특판\s*(?:예금|적금)|파킹통장|예금\s*금리\s*매력|신규\s*예금\s*중\s*연/i;
+
 /** 순수 주거용 아파트·청약·재초환·시공사 수주 노이즈 (직접 CRE 시그널 동반 없을 때만 차단) */
 const RESIDENTIAL_ONLY_NOISE_RE =
   /국평|재초환|재건축\s*초과이익|청약\s*경쟁률|일반분양|입주자\s*모집|무순위\s*청약|줍줍|신생아\s*특례|전세사기|전셋값|분양가상한제|빌라왕|재당첨\s*제한|정비사업\s*(?:수주|시공|\d+(?:\.\d+)?조)|시공권\s*수주|주공\s*\d|래미안|힐스테이트|디에이치|아크로\s*(?:리버|베스티뉴)|자이\s*분양|올파포|헬리오시티|둔촌주공|집값|주간\s*아파트|아파트\s*(?:값|매매가격지수|매매|전세|청약|분양|경매|포기|단지)|전세\s*물건|월세\s*전환.*아파트/i;
@@ -269,6 +273,9 @@ export function isCreRelevantArticle(item: {
     return false;
   }
   if (NON_CRE_EQUITY_TECH_MACRO_RE.test(combined) && !DIRECT_CRE_OVERRIDE_RE.test(title)) {
+    return false;
+  }
+  if (NON_CRE_RETAIL_FINANCE_PROMO_RE.test(combined) && !DIRECT_CRE_OVERRIDE_RE.test(title)) {
     return false;
   }
   if (
@@ -532,14 +539,14 @@ export const CHANNEL_SEARCH_QUERIES: Readonly<Record<SpecificNewsChannelId, read
     { query: "서울 역세권 지구단위계획 개발", topic: "development", score: 8 },
   ],
   economy_finance: [
-    { query: "한국은행 기준금리 부동산 대출", topic: "finance", score: 9 },
-    { query: "시중은행 기업대출 담보대출 금리", topic: "rate", score: 8 },
-    { query: "거시경제 환율 금리 자산시장 전망", topic: "economy", score: 8 },
+    { query: "한국은행 기준금리 상업용부동산 대출", topic: "finance", score: 9 },
+    { query: "시중은행 기업대출 빌딩 담보대출 금리", topic: "rate", score: 8 },
+    { query: "오피스 상가 임대수익률 대출금리", topic: "economy", score: 8 },
   ],
   tax_wealth: [
-    { query: "꼬마빌딩 증여 상속세 절세", topic: "tax", score: 9 },
-    { query: "상업용부동산 양도소득세 장기보유특별공제", topic: "wealth", score: 8 },
-    { query: "부동산 가족법인 가업승계 세무", topic: "inheritance", score: 8 },
+    { query: "꼬마빌딩 상업용부동산 증여 상속세 감정평가", topic: "tax", score: 9 },
+    { query: "상업용빌딩 양도소득세 장기보유특별공제", topic: "wealth", score: 8 },
+    { query: "부동산 가족법인 빌딩 매입 세무", topic: "inheritance", score: 8 },
   ],
   culture_lifestyle: [
     { query: "미술품 경매 전시회 아트테크", topic: "art", score: 8 },

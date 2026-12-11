@@ -25,8 +25,6 @@ import {
   charLength,
   extractArticleNumericEvidence,
   formatAxiosCardTitle,
-  formatAxiosIssueBullets,
-  formatAxiosIssueSubtitle,
   formatAxiosTwoLineBrief,
   condenseKoreanParagraph,
   formatMarketBriefingThreeBullets,
@@ -153,9 +151,9 @@ const TONE_STANCE_PROMPT_RULES: Readonly<
     headlineRule:
       "회복 신호·금리 안착·실수요 유입 흐름을 차분한 PB 레터 어조로 앞세우십시오(단, 원금 보장·무조건 상승·급등·대박 등 과장·단정 금지어는 절대 금지).",
     briefingRule:
-      "1줄차에는 매수·답사 문의 회복 흐름을, 2줄차에는 실거래·금리·임대 안정 등 검증된 수치·근거를 배치하고, 3줄차에는 대지 가치와 임차 안정성이 확인된 매물 점검 기준을 명사형 개조식(줄당 44자 이내)으로 정리하십시오.",
+      "1줄차에는 매수·답사 문의 회복 흐름을, 2줄차에는 실거래·금리·임대 안정 등 검증된 수치·근거를 배치하고, 3줄차에는 대지 가치와 임차 안정성이 확인된 매물 선별 기준을 명사형 개조식(줄당 44자 이내)으로 정리하십시오.",
     clusterSoWhatRule:
-      "1문장은 원문 수치·사실을 왜곡 없이 그대로 적고, 2문장(건물주·매수자 행동 함의)은 대출이자 부담 완화·임차 수요 회복에 따른 실수요 점검 포인트를 차분하고 정중하게 해석하십시오.",
+      "1문장은 원문 수치·사실을 왜곡 없이 그대로 적고, 2문장은 그 사실에서 직접 이어지는 대출이자 완화·임차 수요 변화 영향을 자연스럽게 설명하십시오.",
     dealCommentRule:
       "도로 접면·역세권 동선·임차 업종 안정성 등 검증된 물리 팩트와 현금흐름 매력을 과장 없이 담백하게 부각하십시오.",
   },
@@ -164,20 +162,20 @@ const TONE_STANCE_PROMPT_RULES: Readonly<
     headlineRule:
       "과열이나 위축 어느 한쪽으로 치우치지 않고 '옥석 가리기·선별 흐름·조건 비교' 관점의 차분한 제목으로 작성하십시오.",
     briefingRule:
-      "1줄차에는 입지별 선별 검토 흐름을, 2줄차에는 회복 지표와 점검할 변수를 균형 있게 담고, 3줄차에는 임차 안정성과 수익 구조 비교 기준을 명사형 개조식(줄당 44자 이내)으로 정리하십시오.",
+      "1줄차에는 입지별 선별 흐름을, 2줄차에는 회복 지표와 유의할 변수를 균형 있게 담고, 3줄차에는 임차 안정성과 수익 구조 비교 기준을 명사형 개조식(줄당 44자 이내)으로 정리하십시오.",
     clusterSoWhatRule:
-      "1문장은 원문 수치·사실을 그대로 적고, 2문장은 기회 요인과 사전 확인 사항을 균형 있게 짚어 옥석 가리기 기준을 제시하십시오.",
+      "1문장은 원문 수치·사실을 그대로 적고, 2문장은 1문장의 사실이 상업용 부동산 시장이나 자금 계획에 주는 실질적 의미를 담백하게 서술하십시오.",
     dealCommentRule:
-      "입지·도로·임차 현황 등 객관적인 강점과 안정성을 담백하게 짚어 비교 검토를 권하십시오.",
+      "입지·도로·임차 현황 등 객관적인 강점과 안정성을 담백하게 짚어 비교 판단을 도우십시오.",
   },
   negative: {
     label: TONE_STANCE_META.negative.label,
     headlineRule:
-      "공포 조장은 피하되 '관망세·공실 양극화·수지 점검·보수적 접근·눈높이 현실화' 관점의 냉철한 전문가 제목으로 작성하십시오.",
+      "공포 조장은 피하되 '관망세·공실 양극화·수익성 비교·보수적 접근·눈높이 현실화' 관점의 냉철한 전문가 제목으로 작성하십시오.",
     briefingRule:
-      "1줄차에는 추격 매수를 자제하는 신중한 관망세와 까다로워진 눈높이를, 2줄차에는 공실·대출이자·세무·공사비 부담 등 리스크 수치·근거를 우선 배치하고, 3줄차에는 공실 방어력이 검증된 안전 매물 선별 및 조건 점검 기준을 명사형 개조식(줄당 44자 이내)으로 정리하십시오.",
+      "1줄차에는 추격 매수를 자제하는 신중한 관망세와 까다로워진 눈높이를, 2줄차에는 공실·대출이자·세무·공사비 부담 등 리스크 수치·근거를 우선 배치하고, 3줄차에는 공실 방어력이 확인된 안전 매물 선별 기준을 명사형 개조식(줄당 44자 이내)으로 정리하십시오.",
     clusterSoWhatRule:
-      "1문장은 원문 수치·사실을 왜곡 없이 그대로 적고, 2문장(매수자·건물주 시사점)은 역마진 경계·공실 방어·세무 리스크 점검·적정 호가 현실화 등 보수적 리스크 관리 관점으로 해석하십시오.",
+      "1문장은 원문 수치·사실을 왜곡 없이 그대로 적고, 2문장은 1문장 사실에서 직접 비롯되는 이자·공실·세금 부담 요인을 차분하게 서술하십시오.",
     dealCommentRule:
       "무조건 좋다는 과장 대신 '요즘처럼 시장이 까다롭고 관망세가 짙을수록 전 층 만실·장기 우량 임차·추가 수리비 부담 없음으로 하방 위험을 꽉 잡은 방어형·알짜 조건'이라는 역발상 신뢰 소구로 작성하십시오.",
   },
@@ -281,7 +279,7 @@ const COMMON_COPY_WARNINGS = [
   "[No-Internal-Labels] '핵심 팩트:', '브로커 임플리케이션:', '추천 액션:', 'Why it matters:', 파이프('|'), 마크다운(#, **, -), 코드펜스, 이모지를 출력하지 마십시오.",
   "[No-Gossip] 연예인·정치인·사생활·자택 경매·아파트 집값/청약 등 상업용 부동산 본질과 무관한 소재는 이름뿐 아니라 그 인물·기사에서 나온 수치 주장도 모두 제외하십시오.",
   "[Playbook-AI-Markers-Ban] '~를 통해', '~로 인해', '~고 있습니다'(늘고 있습니다 등 진행형 남용), '거론됩니다', '살펴보겠습니다', '살펴봅니다', 단독 '주목', '크게 늘/줄', 문두 접속어('또한', '한편', '따라서', '아울러')를 출력하지 마십시오.",
-  "[Counter-Signal-Preservation] 원문에 하락·감소·약세·부담 증가·공실 위험 같은 반대 신호가 하나라도 있으면 반드시 1개 이상 그대로 보존하십시오.",
+  "[Counter-Signal-Preservation] 원문 자체에 하락·감소·약세·부담 증가·공실 위험 같은 반대 사실이 명시되어 있을 때는 축소·은폐하지 말고 그대로 보존하십시오. 단, 원문에 없는 반대 주제를 끌어와 인과가 맞지 않는 억지 역접('~지만')을 만들지 마십시오.",
   "[Deal-State-Accuracy] 원문에 '매각에 나왔다', '매물로 나왔다'(호가/매물)라고 되어 있는 건을 '매각 사례'나 '거래 완료'로 바꿔 쓰지 마십시오.",
   "[No-Truncation] 말줄임표('…', '...')로 끝내거나 조사·관형형으로 잘린 문장, '~있음./~됨.' 명사형 어미, 반말('~이다./~한다.') 또는 어절을 잘라 '입니다.'를 억지로 붙인 비문('~비용입니다.', '~향후 매각입니다.', '~변제안합니다.')을 절대 출력하지 마십시오. 모든 문장은 자연스러운 '~습니다/~입니다' 완결 존댓말 서술문으로 쓰십시오.",
   "[No-Internal-Dev-Memo] '큰글씨', '폴백', '초단문 메모', '시니어용', '60대/70대' 같은 내부 기획·개발 메모 어휘를 고객 노출 제목·본문에 절대 섞지 마십시오.",
@@ -486,36 +484,34 @@ export function buildTf8AxiosClusterPrompt(
       `[Tone-Temperature-Framing] 현재 설정된 거래 온도는 [${stance.label}] 입니다. ${stance.clusterSoWhatRule}`,
       "[70s-Buyer-Plain-Korean] 한자식 압축 조어나 금융 외래어를 절대 그대로 쓰지 말고 쉬운 일상어로 풀어쓰십시오: '금리 스프레드→은행 대출금리 차이', '조달 금리→대출 이자', '자기자본수익률(ROE)→내 돈 대비 실제 수익률', '표면 수익률→단순 연 월세 수익률', '밸류애드→건물 수리·세입자 개선', '리파이낸싱→기존 대출 갈아타기', '레버리지→대출 활용', '명도 여건→기존 세입자 퇴거 협의', '플래그십→대표 매장', '아트테크→미술품 전시·절세', '프롭테크→디지털 건물 관리'.",
       "[No-Broker-Coaching] 중개사에게 지시하는 내부 말투('소구가 가능합니다', '성사율을 높입니다', '브리핑에 활용하세요', '안내하세요', '확인 후 중개')를 절대 쓰지 말고, 뉴스 데스크 기자처럼 검증된 사실 중심으로 쓰십시오.",
-      `[${AXIOS_TITLE_MAX_CHARS}-Char Card Title] [Card-News 2-Line Title] 각 title은 공백 포함 22~40자 권장(최대 ${AXIOS_TITLE_MAX_CHARS}자)의 진짜 경제·부동산 뉴스 헤드라인으로 작성합니다. 막연한 에세이 제목('~트렌드 점검', '~시장 흐름 재편')은 절대 금지하며, [배경·대조 구절, 발표 주체 + 핵심 수치·변화] 구조로 생생한 뉴스 제목을 뽑으십시오(말줄임표 '…' 대신 쉼표 ',' 또는 가운뎃점 '·' 사용).`,
-      "[Journalistic-Subtitle-And-3-Fact-Bullets] 각 카드에는 핵심 결론을 한 줄로 압축한 subtitle(12~28자, 명사형 종결)과 원문에서 확인된 팩트 3줄 bullets(각 16~44자, 주체+수치/변화 개조식, 훈계·설교 문구 절대 금지)를 함께 작성합니다.",
-      `[${AXIOS_BRIEF_MAX_CHARS}-Char Detailed Brief] [2-Sentence Data+SoWhat Brief] 각 brief는 공백 포함 56~92자 권장(최대 ${AXIOS_BRIEF_MAX_CHARS}자)의 완결 존댓말 평서문('~합니다./~입니다.')으로 작성합니다. 1문장(원문 핵심 사실)과 2문장(실무 시사점)이 인과관계로 매끄럽게 이어져야 하며, 서로 다른 기사의 문장을 짜깁기하거나 문장 중간을 잘라 끝맺지 마십시오. 2문장이 96자를 넘길 것 같으면 억지로 자르지 말고 처음부터 간결한 1문장 또는 짧은 2문장으로 다시 쓰십시오.`,
-      "[Grounding] 1카드 = 1단일 뉴스 이벤트 원칙에 따라 각 후보의 원문제목·원문요약·검증된 수치·근거에 있는 사실만 사용하고, 후보 id·채널을 바꾸지 마십시오. 5개 카드의 주제가 서로 겹치지 않게 하십시오.",
+      `[${AXIOS_TITLE_MAX_CHARS}-Char Card Title] [Card-News 2-Line Title] 각 title은 공백 포함 20~40자 권장(최대 ${AXIOS_TITLE_MAX_CHARS}자)의 완결된 경제·부동산 뉴스 헤드라인으로 작성합니다. 막연한 보고서 목차투('~변곡점 점검', '~트렌드 점검', '~시장 흐름 재편')는 절대 금지하며, 주체와 핵심 수치·변화가 한눈에 읽히고 앞뒤 절의 문법 호응이 완결된 제목을 쓰십시오(말줄임표 '…' 금지).`,
+      "[Single-Thesis-Harmony] 카드 1장에는 오직 하나의 중심 주제만 담고 title과 brief가 1:1로 긴밀히 호응해야 합니다:\n  1) title의 핵심 주어·사건과 brief 1문장의 주어·사건을 반드시 일치시키십시오. 스니펫의 무관한 두 조각을 '~했고 ~짚었습니다' 식으로 한 문장에 이어 붙이지 마십시오.\n  2) 영어식 무생물 추상 주어 번역투('보험사 자산관리는 ~ 방식을 제시했습니다', '보고서는 ~ 짚었습니다')를 금지하고 자연스러운 한국어 주술 호응으로 쓰십시오.\n  3) brief 2문장은 1문장의 사실에서 직접 이어지는 실질적 영향 1가지만 서술하십시오. 인과가 맞지 않는 억지 역접('예금 금리는 올랐지만 부동산 대출 규제는 부담')이나 상투적 훈계('빌딩 보유자는 ~ 따져봐야 합니다')를 절대 덧붙이지 마십시오.",
+      `[${AXIOS_BRIEF_MAX_CHARS}-Char Detailed Brief] 각 brief는 공백 포함 52~92자 권장(최대 ${AXIOS_BRIEF_MAX_CHARS}자)의 완결 존댓말 평서문('~합니다./~입니다.') 1~2문장으로 작성합니다. 2문장이 96자를 넘기거나 억지스러우면 밀도 높은 완결 1~2문장으로 처음부터 간결하게 쓰십시오.`,
+      "[Grounding] 1카드 = 1단일 뉴스 이벤트 원칙에 따라 각 후보의 원문제목·원문요약·검증된 수치·근거에 있는 사실만 사용하고, 후보 id·채널을 바꾸지 마십시오. 카드 간 주제가 서로 겹치지 않게 하십시오.",
     ],
     outputContract: [
-      `반드시 아래 JSON 형식으로 정확히 ${targetCount}개(unitIssues 배열 길이 ${targetCount})를 반환하십시오 (추가 설명·코드펜스 금지):`,
+      `반드시 아래 JSON 형식으로 정확히 ${targetCount}개(unitIssues 배열 길이 ${targetCount})를 반환하십시오 (추가 설명·코드펜스·subtitle/bullets 필드 생성 금지 — 오직 완결된 title과 brief 2단 구조만 출력):`,
       "{",
       '  "unitIssues": [',
-      `    { "id": "후보 id 그대로", "title": "대조·인과형 저널리즘 뉴스 제목(22~40자 권장, 최대 ${AXIOS_TITLE_MAX_CHARS}자, 말줄임표 금지)", "subtitle": "핵심 수치·결론 1줄 부제(12~28자)", "bullets": ["주체+수치 팩트1(16~44자)", "주체+수치 팩트2(16~44자)", "반대신호/유의점 팩트3(16~44자)"], "brief": "1문장 수치·근거 핵심 사실 + 2문장 실무 영향/유의점(56~92자 권장, 최대 ${AXIOS_BRIEF_MAX_CHARS}자, ~합니다./~입니다.로 종결)", "channel": "real_estate|economy_finance|tax_wealth|culture_lifestyle|commercial_trend", "sentiment": "bullish|bearish|neutral" }`,
+      `    { "id": "후보 id 그대로", "title": "주체+핵심 수치·변화가 명확한 완결 뉴스 제목(20~40자 권장, 최대 ${AXIOS_TITLE_MAX_CHARS}자, '~점검' 목차투 및 말줄임표 금지)", "brief": "title과 주어가 1:1 호응하는 원문 핵심 사실 1문장 + 직접 이어지는 실질 영향 1문장(52~92자 권장, 최대 ${AXIOS_BRIEF_MAX_CHARS}자, ~합니다./~입니다.로 종결)", "channel": "real_estate|economy_finance|tax_wealth|culture_lifestyle|commercial_trend", "sentiment": "bullish|bearish|neutral" }`,
       "  ]",
       "}",
     ].join("\n"),
-    situation: `${cad.label} 뉴스레터 독자(${cad.period} 소식)에게, 중개사의 주력 권역(${regions.join(", ") || "주요 상권"})과 관심 분야(${channelLabels.join(", ")}) 관점에서 실제 경제·부동산 데스크 뉴스처럼 생생한 수치·근거 브리핑 카드를 제공합니다.`,
+    situation: `${cad.label} 뉴스레터 독자(${cad.period} 소식)에게, 중개사의 주력 권역(${regions.join(", ") || "주요 상권"})과 관심 분야(${channelLabels.join(", ")}) 관점에서 제목과 본문이 한 호흡으로 매끄럽게 읽히는 2단 뉴스 브리핑 카드를 제공합니다.`,
     knowledge: factBookContext,
     logicChain: [
-      "5개 단일 뉴스 이벤트 후보 각각의 '원문요약'과 '검증된 원문 수치·근거'에서 발표 주체·숫자·비교 기준·시점 근거를 먼저 뽑습니다.",
-      `title: [배경·대조 구절, 주체 + 핵심 수치·조치] 형태의 진짜 뉴스 헤드라인(22~40자, 최대 ${AXIOS_TITLE_MAX_CHARS}자, 말줄임표 금지)으로 씁니다.`,
-      "subtitle: 해당 기사의 핵심 결론 1줄 부제(12~28자)를 씁니다. bullets: 설교 없이 원문 팩트만 2~3줄(각 16~44자)로 정리합니다.",
-      `brief: 1문장 '원문 수치·근거 핵심 사실' + 2문장 '시장 영향'을 합쳐 56~92자(최대 ${AXIOS_BRIEF_MAX_CHARS}자, '~합니다/~입니다' 완결)로 작성합니다.`,
-      `[V] 체크리스트로 글자 수(제목<=${AXIOS_TITLE_MAX_CHARS}, 해설<=${AXIOS_BRIEF_MAX_CHARS})·저널리즘 뉴스 문체·미출처 숫자 0건을 검증한 뒤 JSON만 출력합니다.`,
+      "각 단일 뉴스 후보의 '원문제목'과 '원문요약'에서 가장 핵심이 되는 단일 사건 1개(발표 주체·숫자·변화)만 고릅니다(부수적 조각은 버림).",
+      `title: 선택한 단일 사건의 주체와 변화를 앞뒤 문법 호응이 완벽한 뉴스 헤드라인(20~40자, 최대 ${AXIOS_TITLE_MAX_CHARS}자, '~점검' 금지)으로 씁니다.`,
+      `brief: 1문장에서 title의 핵심 사실을 구체적 수치·근거와 함께 풀어쓰고, 2문장에서 그 사실이 주는 직접적인 시장·자금 영향만 합쳐 52~92자(최대 ${AXIOS_BRIEF_MAX_CHARS}자, '~합니다/~입니다' 완결)로 씁니다.`,
+      `[V] title과 brief의 주어·핵심 어휘가 정확히 호응하는지, 억지 역접('~지만')·무생물 번역투·미출처 숫자가 0건인지 검증한 뒤 JSON만 출력합니다.`,
     ],
     examples: [
-      "✅ title (31자): \"물가 부담·성장세 감안해 한은, 기준금리 3.25%로 인상\"",
-      "✅ subtitle (19자): \"기준금리 3.25%, 올해 세 번째 인상\"",
-      "✅ bullets: [\"한은 기준금리 3.00%→3.25%, 위원 2명 동결 소수의견\", \"내년 성장률 전망 2.9%→4.1%, 수출 호조 반영\", \"한미 금리차 0.75%p로 축소, 시중 대출금리 연동 전망\"]",
-      "✅ brief (82자): \"시중은행 빌딩 대출 금리가 연초 대비 0.5%p 낮아진 4.1%대를 기록했습니다. 대출 이자 부담이 줄어 역세권 수익형 매수 검토가 한결 유리해졌습니다.\"",
+      "✅ title (29자): \"시중은행 빌딩 담보대출 금리 연초 대비 0.5%p 하락\"",
+      "✅ brief (82자): \"시중은행 빌딩 담보대출 금리가 연초보다 0.5%p 낮아진 연 4.1%대를 기록했습니다. 이자 부담이 줄면서 역세권 수익형 빌딩의 순수익 여건이 한결 나아졌습니다.\"",
       "✅ title (31자): \"강남 소형 오피스 공실률 2.6%·임대료 4.2% 상승\"",
-      "❌ title (비뉴스성 추상 제목): \"상업용 부동산 금리 변화와 투자 전략 재점검\" (뉴스 주체·수치 없는 보고서 목차투 금지)",
-      "❌ bullets (훈계·내부 화법): [\"매수 전 대출 조건 확인 후 중개 필요\", \"레버리지 비율 안내가 거래 성사율을 높입니다\"] (설교·내부 코칭 노출 금지)",
+      "✅ brief (80자): \"강남권 소형 오피스 공실률이 2.6%로 낮아지고 평균 임대료는 전년 대비 4.2% 올랐습니다. 사옥과 전문직 임차 수요가 뒷받침되며 임대 안정성이 이어집니다.\"",
+      "❌ title (목차투·호응 불일치): \"연 3% 이상 예금 비중 확대, 은행권 금리 변곡점 점검\" ('~점검' 금지 · 두 조각 짜깁기 금지)",
+      "❌ brief (억지 역접·번역투): \"보험사 자산관리는 방식을 제시했습니다. 빌딩 보유자는 세금 구성을 따져봐야 합니다.\" (무생물 주어 번역투 및 억지 훈계 접합 금지)",
     ],
     selfCheck: [
       `5개 title 모두 공백 포함 24~40자 권장(최대 ${AXIOS_TITLE_MAX_CHARS}자)이며 '~해선', '~할 수' 같은 잘림과 어려운 약어가 0건인가?`,
@@ -842,42 +838,18 @@ export function repairAxiosClusterOutputBlock(
       maxTotalChars: AXIOS_BRIEF_MAX_CHARS,
     });
 
-    const groundCtx = `${factBookContext} ${fb?.title ?? ""} ${fb?.brief ?? ""}`;
-    const rawSubtitle =
-      typeof candidate.subtitle === "string" && candidate.subtitle.trim()
-        ? repairUngroundedNumbers(stripForbiddenSolicitation(candidate.subtitle).cleaned, groundCtx)
-            .repairedText
-        : fb?.subtitle ?? "";
-    const subtitle =
-      formatAxiosIssueSubtitle(rawSubtitle, title, undefined, brief) ||
-      (fb?.subtitle ? formatAxiosIssueSubtitle(fb.subtitle, title, undefined, brief) : undefined);
-
-    const rawBulletsList = Array.isArray(candidate.bullets)
-      ? candidate.bullets
-          .filter((b): b is string => typeof b === "string" && b.trim().length > 0)
-          .map(
-            (b) =>
-              repairUngroundedNumbers(stripForbiddenSolicitation(b).cleaned, groundCtx).repairedText,
-          )
-      : fb?.bullets ?? [];
-    const bullets = formatAxiosIssueBullets(
-      rawBulletsList.length > 0 ? rawBulletsList : groundedBrief,
-      { title, maxBullets: 3 },
-    );
-
     if (charLength(groundedTitle) > AXIOS_TITLE_MAX_CHARS || charLength(groundedBrief) > AXIOS_BRIEF_MAX_CHARS) {
       warnings.push(
         `이슈 #${idx + 1}: 카드 글자 수 예산(제목 ${AXIOS_TITLE_MAX_CHARS}자·해설 ${AXIOS_BRIEF_MAX_CHARS}자)을 넘어 완결된 문장으로 압축했습니다.`,
       );
     }
 
+    // 2단 구조(완결 제목 + 2문장 해설) 기본 일원화: AI 생성 단계에서는 어색한 중간 부제(subtitle)·불릿을 자동 주입하지 않는다
     const finalId = candidate.id || fb?.id || `issue-${idx + 1}`;
     usedIds.add(finalId);
     repaired.push({
       id: finalId,
       title,
-      ...(subtitle ? { subtitle } : {}),
-      ...(bullets.length >= 2 ? { bullets } : fb?.bullets && fb.bullets.length >= 2 ? { bullets: fb.bullets } : {}),
       brief,
       memoTone,
       channel,
