@@ -1,0 +1,362 @@
+/**
+ * @file scripts/qa/live-v2-smart-council-pack.ts
+ * @description Live Pipeline v2 Layer 3(L3) Smart Frontier Council 팩 빌더 (`npm run qa:live-v2:council-pack`).
+ *
+ * 특징:
+ *   1) Cold Holdout Gen-2 14종 중 L0/L2 이력 + 경계 포스처 기반 최대 12건(<=12)만 선별 반출.
+ *   2) Layer 2(Playwright 실 Next.js DOM 렌더링)에서 캡처한 실제 2x Retina 셀 PNG로 밀착 인화지 2장 합성.
+ *   3) `runFinalPackEgressAudit` (`CC-05` Zero-PII / Zero Golden-Needle Leak) 통과 강제.
+ */
+
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { execSync } from "node:child_process";
+import * as dotenv from "dotenv";
+import sharp from "sharp";
+
+dotenv.config({ path: path.resolve(process.cwd(), ".env.local") });
+dotenv.config({ path: path.resolve(process.cwd(), ".env") });
+
+import { FRONTIER_PROVIDERS } from "@/lib/qa/frontier-council/vocab";
+import {
+  buildLive14EvidenceBundleMarkdown,
+  buildLive14GroundingCatalog,
+  buildLive14ProviderPrompt,
+  LIVE_14_FRONTIER_ROLES,
+} from "@/lib/qa/live-14-council";
+import { LIVE_V2_GEN2_SHOWCASE_DATASET } from "@/lib/qa/live-v2-gen2-snapshot";
+import {
+  lintLiveDatasetV2,
+  selectSmartCouncilSubset,
+} from "@/lib/qa/live-pipeline-v2-linter";
+import type { LiveV2DomAuditReport } from "./run-live-v2-playwright-dom-audit";
+import { composeContactSheetPng } from "./council-pack/contact-sheet";
+import { runFinalPackEgressAudit } from "./council-pack/egress";
+
+export const LIVE_V2_COUNCIL_SCHEMA_VERSION = "cre-live-v2-council/1.0" as const;
+
+function resolveGitShortSha(): string {
+  try {
+    return execSync("git rev-parse --short=8 HEAD", {
+      stdio: ["ignore", "pipe", "ignore"],
+      encoding: "utf8",
+    }).trim();
+  } catch {
+    return "local";
+  }
+}
+
+async function main(): Promise<void> {
+  const rootDir = process.cwd();
+  const packDir = path.join(rootDir, ".data", "qa-council", "live-v2-pack");
+  const cellsDir = path.join(packDir, "cells");
+  const inboxDir = path.join(rootDir, ".data", "qa-council", "live-v2-inbox");
+  const domReportPath = path.join(
+    rootDir,
+    ".data",
+    "qa-live-showcase",
+    "LIVE_V2_L2_DOM_REPORT.json",
+  );
+  fs.mkdirSync(cellsDir, { recursive: true });
+  fs.mkdirSync(inboxDir, { recursive: true });
+
+  const dataset = LIVE_V2_GEN2_SHOWCASE_DATASET;
+  if (dataset.newsletterCases.length === 0 && dataset.dealCardCases.length === 0) {
+    throw new Error("LIVE_V2_GEN2_SHOWCASE_DATASET 비어 있음 — 먼저 qa:live-v2:generate 실행 필요");
+  }
+
+  let domReport: LiveV2DomAuditReport | null = null;
+  const domFindingsByCase: Record<string, number> = {};
+  if (fs.existsSync(domReportPath)) {
+    domReport = JSON.parse(fs.readFileSync(domReportPath, "utf8")) as LiveV2DomAuditReport;
+    for (const m of domReport.cases) {
+      domFindingsByCase[m.caseId] = m.p0DefectCount + m.p1FindingCount;
+    }
+  }
+
+  const newsletterOnly = process.argv.includes("--newsletter-only");
+  const l0 = lintLiveDatasetV2(dataset);
+  const baseSubset = selectSmartCouncilSubset(dataset, {
+    maxCases: 12,
+    domFindingsByCase,
+  });
+  const subset = newsletterOnly
+    ? {
+        ...baseSubset,
+        selectedAllIds: baseSubset.selectedNewsletterIds,
+        selectedDealCardIds: [] as string[],
+      }
+    : baseSubset;
+
+  if (subset.selectedAllIds.length > 12) {
+    throw new Error(`Smart Council 상한 초과: ${subset.selectedAllIds.length} > 12`);
+  }
+
+  const selectedSet = new Set(subset.selectedAllIds);
+  const filteredDataset = {
+    ...dataset,
+    newsletterCases: dataset.newsletterCases.filter((n) => selectedSet.has(n.id)),
+    dealCardCases: newsletterOnly
+      ? []
+      : dataset.dealCardCases.filter((d) => selectedSet.has(d.id)),
+  };
+
+  const catalog = buildLive14GroundingCatalog(filteredDataset, dataset.dealCardCases);
+  const evaluatedBuild = newsletterOnly
+    ? `cre-live-v4-nl-r1-${resolveGitShortSha()}`
+    : `cre-live-v3-r5-${resolveGitShortSha()}`;
+
+  const nlSheetName = "contact-sheet-live-v2-newsletter.png";
+  const dcSheetName = "contact-sheet-live-v2-dealcard.png";
+  const monthlySheetName = "contact-sheet-live-v2-monthly.png";
+  const nlSheetPath = path.join(packDir, nlSheetName);
+  const dcSheetPath = path.join(packDir, dcSheetName);
+  const monthlySheetPath = path.join(packDir, monthlySheetName);
+
+  console.log(
+    `[1/3] Layer 2 실렌더링 캡처 PNG 기반 인화지 2장 합성 중 (선별 ${subset.selectedAllIds.length}건${newsletterOnly ? " · 일간/주간 4종 + 월간 2종 상/하 고해상도 분할" : ""})...`,
+  );
+  let nlRes: { written: boolean; cellCount: number };
+  let dcRes: { written: boolean; cellCount: number };
+
+  if (newsletterOnly) {
+    const dwCases = filteredDataset.newsletterCases.filter((n) => n.cadence !== "monthly");
+    const mCases = filteredDataset.newsletterCases.filter((n) => n.cadence === "monthly");
+    nlRes = await composeContactSheetPng({
+      cells: dwCases.map((n) => ({ pngPath: path.join(cellsDir, `${n.id}.png`) })),
+      outFile: nlSheetPath,
+      columns: 4,
+      cellWidth: 680,
+      cellHeight: 3600,
+      gapPx: 20,
+    });
+    const monthlySliceCells: Array<{ pngPath: string }> = [];
+    for (const mCase of mCases) {
+      const srcPath = path.join(cellsDir, `${mCase.id}.png`);
+      if (!fs.existsSync(srcPath)) continue;
+      const metaImg = await sharp(srcPath).metadata();
+      const w = metaImg.width ?? 780;
+      const h = metaImg.height ?? 10000;
+      const half = Math.ceil(h / 2);
+      const topPath = path.join(cellsDir, `${mCase.id}-top.png`);
+      const botPath = path.join(cellsDir, `${mCase.id}-bottom.png`);
+      await sharp(srcPath).extract({ left: 0, top: 0, width: w, height: half }).toFile(topPath);
+      await sharp(srcPath)
+        .extract({ left: 0, top: Math.max(0, half - 120), width: w, height: Math.min(h - Math.max(0, half - 120), h - half + 120) })
+        .toFile(botPath);
+      monthlySliceCells.push({ pngPath: topPath }, { pngPath: botPath });
+    }
+    dcRes = await composeContactSheetPng({
+      cells: monthlySliceCells,
+      outFile: monthlySheetPath,
+      columns: 4,
+      cellWidth: 680,
+      cellHeight: 3600,
+      gapPx: 20,
+    });
+  } else {
+    const nlCells = filteredDataset.newsletterCases.map((n) => ({
+      pngPath: path.join(cellsDir, `${n.id}.png`),
+    }));
+    const dcCells = filteredDataset.dealCardCases.map((d) => ({
+      pngPath: path.join(cellsDir, `${d.id}.png`),
+    }));
+    nlRes = await composeContactSheetPng({
+      cells: nlCells,
+      outFile: nlSheetPath,
+      columns: 3,
+      cellWidth: 820,
+      cellHeight: 2250,
+      gapPx: 24,
+    });
+    dcRes = await composeContactSheetPng({
+      cells: dcCells,
+      outFile: dcSheetPath,
+      columns: 3,
+      cellWidth: 800,
+      cellHeight: 1480,
+      gapPx: 20,
+    });
+  }
+
+  if (!nlRes.written || !dcRes.written) {
+    console.warn(
+      `⚠️ 실렌더링 셀 캡처 PNG가 부족합니다 (NL=${nlRes.cellCount}, DC=${dcRes.cellCount}). 먼저 npm run qa:live-v2:dom-audit 를 실행하십시오.`,
+    );
+  }
+
+  console.log(`[2/3] Smart Council 증거 번들 및 3대 LLM 직교 프롬프트 생성 중...`);
+  const l0L2Preface = [
+    `## [Smart Council 선별 및 L0/L2 사전 검증 요약]`,
+    `- 전체 Cold Holdout Gen-2: 14종 → 스마트 위원회 반출: **${subset.selectedAllIds.length}종** (뉴스레터 ${subset.selectedNewsletterIds.length} + 딜카드 ${subset.selectedDealCardIds.length})`,
+    `- L0 결정론적 린터: P0=${l0.p0Count}건 · P1=${l0.p1Count}건`,
+    `- 공공 통계 API 실측 참조(월간 차트 검증용):`,
+    `  - 국토교통부 상업·업무용 실거래가 공개시스템 (\`RTMSDataSvcNrgTrade\`, 통건물 전용 — 계약해제 \`O\`·집합구분·지분거래 제외, 6개월 DB 영속 집계)`,
+    `  - 한국은행 ECOS 예금은행 기업대출금리(신규취급액, 통계표 \`121Y006\`, 2026.05 연 4.13% → 2026.10 연 4.55% 공식 실측)`,
+    `  - 한국은행 금융통화위원회 기준금리 발표 (2026.11.26 기준 연 3.25% 공식) · 권역 기대수익률은 당사 권역 참고치로 분리 표기`,
+    ...(domReport
+      ? [
+          `- L2 실 Next.js Playwright DOM 감사: P0=${domReport.p0DefectCount}건 · P1=${domReport.p1FindingCount}건 (가로 넘침/겹침/잘림 실측 완료)`,
+        ]
+      : []),
+    `- 선별 근거: ${subset.selectedAllIds.map((id) => `\`${id}\`(${subset.selectionReasons[id]})`).join(", ")}`,
+    ``,
+  ].join("\n");
+
+  const bundleMd =
+    buildLive14EvidenceBundleMarkdown(catalog, {
+      evaluatedBuild,
+      generatedAt: dataset.generatedAt,
+      modelSlug: dataset.modelSlug,
+      liveNewsFetchedCount: dataset.liveNewsFetchedCount,
+      titleKo: `# CRE DealCard v2 Cold Holdout — Smart Council ${subset.selectedAllIds.length}종 감사 증거 번들`,
+      nlSheetFileName: nlSheetName,
+      dcSheetFileName: dcSheetName,
+      ...(newsletterOnly ? { monthlySheetFileName: monthlySheetName } : {}),
+    }) +
+    "\n\n" +
+    l0L2Preface;
+
+  const groundingJson = JSON.stringify(
+    {
+      schemaVersion: LIVE_V2_COUNCIL_SCHEMA_VERSION,
+      evaluatedBuild,
+      generatedAt: dataset.generatedAt,
+      selectedCaseIds: subset.selectedAllIds,
+      selectionReasons: subset.selectionReasons,
+      l0Summary: { p0: l0.p0Count, p1: l0.p1Count },
+      l2Summary: domReport
+        ? { p0: domReport.p0DefectCount, p1: domReport.p1FindingCount }
+        : null,
+      cases: catalog,
+    },
+    null,
+    2,
+  );
+
+  const manifestJson = JSON.stringify(
+    {
+      schemaVersion: LIVE_V2_COUNCIL_SCHEMA_VERSION,
+      evaluatedBuild,
+      packedAt: new Date().toISOString(),
+      builderProvider: "gemini",
+      selectedCaseIds: subset.selectedAllIds,
+      selectionReasons: subset.selectionReasons,
+      roles: Object.fromEntries(
+        FRONTIER_PROVIDERS.map((p) => [p, LIVE_14_FRONTIER_ROLES[p].specialistRole]),
+      ),
+      files: [
+        nlSheetName,
+        ...(newsletterOnly ? [monthlySheetName] : [dcSheetName]),
+        "live-v2-evidence-bundle.md",
+        "prompt-claude.md",
+        "prompt-chatgpt.md",
+        "prompt-gemini.md",
+        "live-v2-grounding.json",
+        "HOW_TO_RUN_3_APPS.md",
+      ],
+    },
+    null,
+    2,
+  );
+
+  const howToMd = [
+    `# 🚀 CRE DealCard v2 Smart Frontier Council (${subset.selectedAllIds.length}종) 실행 가이드`,
+    ``,
+    `- 평가 빌드: \`${evaluatedBuild}\``,
+    `- L0 P0=${l0.p0Count}건 · L2 DOM P0=${domReport?.p0DefectCount ?? "N/A"}건`,
+    `- 팩 경로: \`.data/qa-council/live-v2-pack/\` (Zero-PII \`CC-05\` 통과 팩)`,
+    ``,
+    ...(newsletterOnly
+      ? [
+          `## 1. 3개 프론티어 앱에 아래 3개 파일 첨부 + 전용 프롬프트 입력 (딜카드 6종은 R5 86점 졸업 완료 → 뉴스레터 6종 고해상도 2분할 인화지)`,
+          `1. \`${nlSheetName}\` (일간·주간 4종 \`D1/D2/W1/W2\`)`,
+          `2. \`${monthlySheetName}\` (월간 2종 \`M1 15px · M2 21px\` 상/하 고해상도 분할)`,
+          `3. \`live-v2-evidence-bundle.md\``,
+        ]
+      : [
+          `## 1. 3개 프론티어 앱에 아래 3개 파일 첨부 + 전용 프롬프트 입력`,
+          `1. \`${nlSheetName}\``,
+          `2. \`${dcSheetName}\``,
+          `3. \`live-v2-evidence-bundle.md\``,
+        ]),
+    ``,
+    `| 모델 | 역할 | 프롬프트 | 응답 저장 경로 |`,
+    `|:---|:---|:---|:---|`,
+    `| Claude | \`broker_editor\` (정족수 1) | \`prompt-claude.md\` | \`.data/qa-council/live-v2-inbox/claude.json\` |`,
+    `| ChatGPT | \`forensic_auditor\` (정족수 2) | \`prompt-chatgpt.md\` | \`.data/qa-council/live-v2-inbox/chatgpt.json\` |`,
+    `| Gemini | \`visual_director\` (자문) | \`prompt-gemini.md\` | \`.data/qa-council/live-v2-inbox/gemini.json\` |`,
+    ``,
+    `## 2. 응답 수거 & 졸업 판정`,
+    "```powershell",
+    "npm run qa:live-v2:council-ingest",
+    "```",
+  ].join("\n");
+
+  const filesToWrite: Array<{ where: string; absPath: string; text: string }> = [
+    {
+      where: "evidence-bundle.md",
+      absPath: path.join(packDir, "live-v2-evidence-bundle.md"),
+      text: bundleMd,
+    },
+    {
+      where: "live-v2-grounding.json",
+      absPath: path.join(packDir, "live-v2-grounding.json"),
+      text: groundingJson,
+    },
+    {
+      where: "pack-manifest.json",
+      absPath: path.join(packDir, "pack-manifest.json"),
+      text: manifestJson,
+    },
+    {
+      where: "HOW_TO_RUN_3_APPS.md",
+      absPath: path.join(packDir, "HOW_TO_RUN_3_APPS.md"),
+      text: howToMd,
+    },
+  ];
+
+  for (const prov of FRONTIER_PROVIDERS) {
+    filesToWrite.push({
+      where: `prompt-${prov}.md`,
+      absPath: path.join(packDir, `prompt-${prov}.md`),
+      text: buildLive14ProviderPrompt(prov, {
+        evaluatedBuild,
+        catalog,
+        schemaVersion: LIVE_V2_COUNCIL_SCHEMA_VERSION,
+        bundleFileName: "live-v2-evidence-bundle.md",
+        nlSheetFileName: nlSheetName,
+        dcSheetFileName: dcSheetName,
+        ...(newsletterOnly ? { monthlySheetFileName: monthlySheetName } : {}),
+        packTitleKo: `# CRE DealCard v2 Smart Council (${subset.selectedAllIds.length}종) 감사 지시서 — ${LIVE_14_FRONTIER_ROLES[prov].appLabel}`,
+      }),
+    });
+  }
+
+  for (const f of filesToWrite) {
+    fs.writeFileSync(f.absPath, f.text, "utf8");
+  }
+
+  console.log(`[3/3] CC-05 외부 반출 보안 감사 실행 중...`);
+  const egress = runFinalPackEgressAudit({
+    rootDir,
+    packDir,
+    writtenFiles: filesToWrite,
+  });
+
+  if (!egress.passed) {
+    console.error(`❌ CC-05 반출 감사 실패 (${egress.hits.length}건):`);
+    for (const h of egress.hits.slice(0, 15)) {
+      console.error(`  - [${h.where}] ${h.kind}: ${h.sample}`);
+    }
+    process.exit(1);
+  }
+
+  console.log(`✅ CC-05 Zero-PII 반출 감사 통과 (0건 위반)!`);
+  console.log(`📦 Smart Council v2 팩 완료 (${subset.selectedAllIds.length}종 <= 12): ${packDir}`);
+}
+
+main().catch((err) => {
+  console.error("live-v2-smart-council-pack 실패:", err);
+  process.exit(1);
+});

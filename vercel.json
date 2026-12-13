@@ -72,6 +72,21 @@
     },
     "src/app/api/pulse/generate/route.ts": {
       "maxDuration": 300
+    },
+    "src/app/api/cron/news-ingest/route.ts": {
+      "maxDuration": 180
+    },
+    "src/app/api/cron/molit-tx-sync/route.ts": {
+      "maxDuration": 300
+    },
+    "src/app/api/cron/macro-stats-sync/route.ts": {
+      "maxDuration": 120
+    },
+    "src/app/api/cron/weekly-digest-rollup/route.ts": {
+      "maxDuration": 120
+    },
+    "src/app/api/cron/monthly-snapshot-rollup/route.ts": {
+      "maxDuration": 120
     }
   },
   "crons": [
@@ -122,6 +137,26 @@
     {
       "path": "/api/cron/magazine-dispatch-worker",
       "schedule": "* * * * *"
+    },
+    {
+      "path": "/api/cron/news-ingest",
+      "schedule": "30 21,3,9 * * *"
+    },
+    {
+      "path": "/api/cron/molit-tx-sync",
+      "schedule": "0 19 * * *"
+    },
+    {
+      "path": "/api/cron/macro-stats-sync",
+      "schedule": "0 20 * * 2"
+    },
+    {
+      "path": "/api/cron/weekly-digest-rollup",
+      "schedule": "0 13 * * 0"
+    },
+    {
+      "path": "/api/cron/monthly-snapshot-rollup",
+      "schedule": "30 20 1,15,28 * *"
     }
   ]
 }
