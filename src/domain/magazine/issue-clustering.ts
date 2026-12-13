@@ -387,6 +387,7 @@ const BUYER_JARGON_REPLACEMENTS: ReadonlyArray<readonly [RegExp, string]> = [
   [/부채상환비율(?:\s*\(\s*DSCR\s*\))?\s*여력|\bDSCR\s*여력/g, '이자 감당 여력'],
   [/부채상환비율(?:\s*\(\s*DSCR\s*\))?|\bDSCR\b/g, '이자 감당 여력'],
   [/부실채권(?:\s*\(\s*NPL\s*\))?|\bNPL\b/g, '경매·부실 채권'],
+  [/본\s*PF/gi, '본 개발사업 대출'],
   [/(?:부동산\s*)?개발금융(?:\s*\(\s*PF\s*\))?|프로젝트\s*파이낸싱(?:\s*\(\s*PF\s*\))?|(?<![A-Za-z])PF(?![A-Za-z])/g, '개발 사업 대출'],
   [/전년\s*(?:동기\s*)?대비\s*\(\s*YoY\s*\)|\bYoY\b/gi, '전년 대비'],
   [/전분기\s*대비\s*\(\s*QoQ\s*\)|\bQoQ\b/gi, '전분기 대비'],
@@ -2121,17 +2122,23 @@ export function clusterArticlesIntoFiveIssues(
     if (opts.audienceRole === 'owner') {
       if (isOverseasOfficeOnly) {
         score -= 32;
-      } else if (/(?:건물주|임대인|공실|임대료|임차\s*수요|임대\s*인센티브|리모델링|신축|공사비|관리비|보유세|종부세|상속|증여)/.test(rawArticleText)) {
-        score += 18;
+      } else if (/(?:리츠주|리츠\s*회생)/.test(rawArticleText)) {
+        score -= 16;
+      } else if (/(?:건물주|임대인|매매가|압구정|역삼|공실|임대료|임대가격지수|임차\s*수요|임대\s*인센티브|리모델링|신축|공사비|관리비|보유세|종부세|상속|증여)/.test(rawArticleText)) {
+        score += 22;
       }
     }
 
     if (opts.toneStance === 'positive') {
       if (sentiment === 'bullish') score += 22;
       else if (sentiment === 'neutral') score += 2;
+      if (/(?:회생절차|회생\s*신청|법정관리)/.test(rawArticleText)) score -= 22;
     } else if (opts.toneStance === 'negative') {
-      if (sentiment === 'bearish') score += 28;
+      if (sentiment === 'bearish') score += 34;
       else if (sentiment === 'neutral') score += 4;
+      else if (sentiment === 'bullish' && /(?:IT\s*업무시설|신축|재건축|조건부\s*가결|용적률.*적용|착공)/.test(rawArticleText)) {
+        score -= 16;
+      }
     } else if (opts.toneStance === 'neutral') {
       if (sentiment === 'neutral') score += 8;
       else if (sentiment === 'bullish') score += 5;
@@ -2322,13 +2329,24 @@ export function clusterArticlesIntoFiveIssues(
     clusters.push({ primary: entry.item, related, channel: entry.channel });
   }
 
+  const FOREIGN_SUBZONE_RE =
+    /(?:북촌|서촌|종로|을지로|명동|광화문|경희궁길|삼청동|인사동|신당동|여의도|영등포|성수|마포|홍대|연남|서교|합정|강남|서초|송파|잠실|용산|한남|이태원|강동|천호|분당|판교)/;
   const isCultureRelevant = (item: NewsPoolItem, ch: SpecificNewsChannelId): boolean => {
-    if (ch !== 'culture_lifestyle' || !opts.allowVariableCount) return true;
+    if (!opts.allowVariableCount) return true;
     const hay = `${item.title ?? ''} ${item.summary ?? ''}`;
-    if (!/건축|공간|주택|골목|빌딩|사옥|리모델링|서울|도심|박물관|미술관/.test(hay)) return false;
-    if (expandedRegions.length > 0) {
+    if (ch === 'culture_lifestyle') {
+      if (!/건축|공간|주택|골목|빌딩|사옥|리모델링|서울|도심|박물관|미술관/.test(hay)) return false;
+      if (expandedRegions.length > 0) {
+        const matchesLocal = expandedRegions.some((rk) => rk.length >= 2 && hay.includes(rk));
+        if (!matchesLocal) return false;
+      }
+      return true;
+    }
+    if (ch === 'commercial_trend' && expandedRegions.length > 0) {
       const matchesLocal = expandedRegions.some((rk) => rk.length >= 2 && hay.includes(rk));
-      if (!matchesLocal) return false;
+      if (!matchesLocal && FOREIGN_SUBZONE_RE.test(String(item.title ?? ''))) {
+        return false;
+      }
     }
     return true;
   };
@@ -2430,12 +2448,24 @@ export function clusterArticlesIntoFiveIssues(
     );
   }
 
-  // M4.2 V-54: 필수 소식(기준금리·확정 대출/세법 규제)은 어떤 톤에서도 1번 또는 2번 슬롯에 유지
+  // M4.2 V-54: 필수 소식(기준금리·확정 대출/세법 규제)은 어떤 톤에서도 1번 또는 2번 슬롯에 유지.
+  // 단, 구독자 설정 권역에 직결되는 real_estate 기사가 있으면 1번(표지 헤드라인) 슬롯을 우선 배정하고
+  // 필수 거시/금리 소식은 바로 뒤 2번 슬롯에 배치해 권역 정합성과 필수 소식 보존을 동시에 달성한다.
   const isMustCarryCluster = (c: { primary: NewsPoolItem; channel: SpecificNewsChannelId }): boolean =>
     detectMustCarryArticle({ ...c.primary, channel: c.channel });
+  const isLocalRealEstateLead = (c: { primary: NewsPoolItem; channel: SpecificNewsChannelId }): boolean => {
+    if (c.channel !== 'real_estate' || expandedRegions.length === 0) return false;
+    const hay = `${c.primary.title ?? ''} ${c.primary.summary ?? ''}`;
+    return expandedRegions.some((rk) => rk.length >= 2 && hay.includes(rk));
+  };
   const mustCarryClusters = clusters.filter(isMustCarryCluster);
   const nonMustCarryClusters = clusters.filter((c) => !isMustCarryCluster(c));
-  const orderedClusters = [...mustCarryClusters.slice(0, 2), ...nonMustCarryClusters, ...mustCarryClusters.slice(2)];
+  let orderedClusters = [...mustCarryClusters.slice(0, 2), ...nonMustCarryClusters, ...mustCarryClusters.slice(2)];
+  const localReIdx = orderedClusters.findIndex(isLocalRealEstateLead);
+  if (localReIdx > 0 && !isLocalRealEstateLead(orderedClusters[0])) {
+    const [localLead] = orderedClusters.splice(localReIdx, 1);
+    orderedClusters = [localLead, ...orderedClusters];
+  }
 
   // M4.2 V-53: 반대 신호가 후보에 있으면 마지막 슬롯(필수 소식 및 단일 선호 채널 보호)에 최소 1개 보존
   if (

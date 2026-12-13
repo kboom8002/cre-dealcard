@@ -197,7 +197,7 @@ export function normalizeMolitWholeBuildingItem(
   const dealAmtManwon = parseInt(String(raw.dealAmount ?? "0").replace(/,/g, "").trim(), 10) || 0;
   const transactionPrice = dealAmtManwon * 10_000;
   const minPrice = opts.minPriceKrw ?? 500_000_000;
-  const maxPrice = opts.maxPriceKrw ?? 300_000_000_000;
+  const maxPrice = opts.maxPriceKrw ?? 3_000_000_000_000;
   if (!Number.isFinite(transactionPrice) || transactionPrice < minPrice || transactionPrice > maxPrice) {
     return { tx: null, rejectReason: "invalid" };
   }

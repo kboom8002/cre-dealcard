@@ -508,7 +508,7 @@ function buildBokLoanRateChart(
       ? '한국은행 예금은행 기업대출금리(신규취급액, 전국 연 %) 공식 추이와 당사 권역 참고 수익률(총임대료 기준) 비교'
       : '공식 한국은행 기준금리와 당사 참고 시뮬레이션(총임대료 기준 · 공실/운영비 미차감) 비교',
     authorityLabel: hasLiveRates
-      ? `기업대출금리: 한국은행 ECOS 예금은행 신규취급액(${latestPeriodLabel} 공식) | 참고 수익률: 당사 권역 예시(총임대료 기준 · 공식 통계 아님)`
+      ? `기업대출금리: 한국은행 ECOS 예금은행 신규취급액(${latestPeriodLabel} 잠정치) | 참고 수익률: 당사 권역 예시(총임대료 기준 · 공식 통계 아님)`
       : '한국은행 기준금리 발표(2026.11.26) | 당사 참고 시뮬레이션(공식 통계 아님)',
     asOf: hasLiveRates
       ? `${latestPeriodLabel}`
@@ -973,7 +973,11 @@ export function hydrateMonthlyChartsFromDbRows(
       const dbRegionBadgeLabel =
         regionKey === 'ybd' ? '영등포구(여의도 포함)' : preset.label;
       const dbDistrictHeading =
-        regionKey === 'ybd' ? '영등포구(여의도 포함)' : meta.primaryDistrict;
+        regionKey === 'ybd'
+          ? '영등포구(여의도 포함)'
+          : regionKey === 'seongsu'
+            ? '성동구 전체(성수동 포함)'
+            : meta.primaryDistrict;
       const dbSigunguScope = REGION_SIGUNGU_SCOPE_LABEL[regionKey];
       liveTxChart = {
         id: `${regionKey}-molit_tx_price_trend`,
@@ -1152,7 +1156,11 @@ export function hydrateMonthlyChartsFromRpcRows(
     const txRegionBadgeLabel =
       regionKey === 'ybd' ? '영등포구(여의도 포함)' : preset.label;
     const txDistrictHeading =
-      regionKey === 'ybd' ? '영등포구(여의도 포함)' : meta.primaryDistrict;
+      regionKey === 'ybd'
+        ? '영등포구(여의도 포함)'
+        : regionKey === 'seongsu'
+          ? '성동구 전체(성수동 포함)'
+          : meta.primaryDistrict;
     const txSigunguScope = REGION_SIGUNGU_SCOPE_LABEL[regionKey];
     const unitAreaPrefix = useLandBasis ? '대지' : '연면적';
     liveTxChart = {
@@ -1174,13 +1182,13 @@ export function hydrateMonthlyChartsFromRpcRows(
           : `최근 집계 실거래 요약`,
         value:
           completedLast.secondaryValue !== undefined && completedLast.displaySecondary
-            ? `${completedLast.displayPrimary} · ${unitAreaPrefix} 평당 ${completedLast.displaySecondary} 원(중앙값)`
+            ? `${completedLast.displayPrimary} · ${unitAreaPrefix} 평당 중앙 ${completedLast.displaySecondary} 원`
             : `${completedLast.displayPrimary} · 평당가 표본 부족(3건 미만)`,
         deltaText:
           input.txCompletenessStatus === 'partial' || input.txCompletenessStatus === 'missing'
             ? '일부 구간만 수집됨 · 전월 대비 미산출'
             : latestIsProvisional
-              ? `${completedDeltaLabel} · ${latest.label} ${latest.displayPrimary} 집계 중`
+              ? `${completedDeltaLabel} · ${latest.label} ${latest.displayPrimary}`
               : completedDeltaLabel,
         tone:
           input.txCompletenessStatus === 'partial' || input.txCompletenessStatus === 'missing'

@@ -1202,13 +1202,19 @@ select {
 }
 [data-font-scale="xlarge"] .monthly-stat-bar-row,
 [data-reader-scale="xlarge"] .monthly-stat-bar-row {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 2px;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
 }
 [data-font-scale="xlarge"] .monthly-stat-bar-value,
 [data-reader-scale="xlarge"] .monthly-stat-bar-value {
-  align-self: flex-end;
+  align-self: center;
+}
+[data-font-scale="xlarge"] .monthly-stat-axis-ref,
+[data-reader-scale="xlarge"] .monthly-stat-axis-ref {
+  display: none;
 }
 [data-font-scale="xlarge"] .axios-brief-lead,
 [data-reader-scale="xlarge"] .axios-brief-lead {
@@ -1345,9 +1351,9 @@ select {
 [data-font-scale="xlarge"] .monthly-stat-table-header,
 [data-reader-scale="xlarge"] .monthly-stat-table-header {
   display: grid !important;
-  grid-template-columns: 1.15fr 0.85fr 1fr;
+  grid-template-columns: 1.15fr 0.65fr 1.2fr;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
 }
 [data-font-scale="xlarge"] .monthly-stat-table-header span:nth-child(2),
 [data-reader-scale="xlarge"] .monthly-stat-table-header span:nth-child(2) {
@@ -1367,10 +1373,10 @@ select {
 [data-font-scale="xlarge"] .monthly-stat-vertical-item,
 [data-reader-scale="xlarge"] .monthly-stat-vertical-item {
   display: grid !important;
-  grid-template-columns: 1.15fr 0.85fr 1fr;
+  grid-template-columns: 1.15fr 0.65fr 1.2fr;
   grid-template-rows: auto !important;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   background: transparent !important;
   border-radius: 0 !important;
   text-align: left !important;
@@ -1391,18 +1397,24 @@ select {
   order: 1;
   text-align: left !important;
   font-size: 18px !important;
+  letter-spacing: -0.05em;
+  white-space: nowrap;
 }
 [data-font-scale="xlarge"] .monthly-stat-v-val,
 [data-reader-scale="xlarge"] .monthly-stat-v-val {
   order: 2;
   text-align: center !important;
   font-size: 18px !important;
+  letter-spacing: -0.04em;
+  white-space: nowrap;
 }
 [data-font-scale="xlarge"] .monthly-stat-v-sub,
 [data-reader-scale="xlarge"] .monthly-stat-v-sub {
   order: 3;
   text-align: right !important;
   font-size: 18px !important;
+  letter-spacing: -0.05em;
+  white-space: nowrap;
 }
 
 .ws-touch-target {

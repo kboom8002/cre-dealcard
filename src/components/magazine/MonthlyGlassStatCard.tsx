@@ -84,7 +84,14 @@ export function MonthlyGlassStatCard({
     chart.authorityLabel ||
     ((chart as unknown as Record<string, unknown>).agencySource as string) ||
     "시장 기준 통계";
-  const sourceBadge = chart.sourceMode ? SOURCE_BADGE_LABEL[chart.sourceMode] : null;
+  const isLiveBokRateSeries =
+    chart.chartType === "bok_loan_rate_cap_spread" && chart.sourceMode === "public_db";
+  const sourceBadge =
+    isLiveBokRateSeries && chart.referenceLine && /당사\s*예시|참고/.test(chart.referenceLine.label)
+      ? "공공 DB(금리) + 당사 예시(수익률)"
+      : chart.sourceMode
+        ? SOURCE_BADGE_LABEL[chart.sourceMode]
+        : null;
   const colCount = Math.max(2, Math.min(6, series.length || 4));
   const isPreview = size === "preview";
   const isHorizontalComparison =
@@ -92,8 +99,6 @@ export function MonthlyGlassStatCard({
     chart.chartType === "reference_cost_financing" ||
     chart.unit === "만원/평" ||
     (colCount === 4 && chart.unit === "%" && chart.sourceMode === "reference_benchmark");
-  const isLiveBokRateSeries =
-    chart.chartType === "bok_loan_rate_cap_spread" && chart.sourceMode === "public_db";
   const hasOfficialInSeries = series.some((pt) =>
     /공식|한은/.test(pt.displaySecondary || ""),
   );
@@ -438,7 +443,7 @@ export function MonthlyGlassStatCard({
                     >
                       <span>0%</span>
                       {chart.referenceLine && (
-                        <span>기준선 {chart.referenceLine.displayValue}</span>
+                        <span className="monthly-stat-axis-ref">기준선 {chart.referenceLine.displayValue}</span>
                       )}
                       <span>{axisMax.toFixed(1)}%</span>
                     </div>

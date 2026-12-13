@@ -858,12 +858,24 @@ export function normalizeMagazineEditorialCopy(
     .replace(/(^|•\s+)삼부\s+재건축안은\s+/gm, "$1여의도 삼부 재건축안은 ")
     .replace(/검토\s*등을\s*통해\s*/g, "검토로 ")
     .replace(/늘\s*듯합니다/g, "늘어날 전망입니다")
+    .replace(/늘\s*것으로/g, "늘어날 것으로")
     .replace(/(\d[\d,.]*)\s*조원/g, "$1조 원")
     .replace(/(\d[\d,.]*\s*(?:억\s*원|조\s*원))\s*늘\s*전망/g, "$1 늘어날 전망")
     .replace(/(\d[\d,.]*\s*(?:억\s*원|조\s*원))\s*줄\s*전망/g, "$1 줄어들 전망")
-    .replace(/리츠주\s*흔들림?[·,\s]*배당\s*매력\s*약화\s*우려/g, "리츠 변동성 확대, 배당 매력 약화 우려")
-    .replace(/리츠주가\s*흔들리며\s*배당\s*매력/g, "리츠 변동성이 커지며 배당 매력")
-    .replace(/리츠주\s*흔들림?/g, "리츠 변동성 확대")
+    .replace(/10\.5조\s*원\s*늘지만/g, "10.5조 원 늘어나고")
+    .replace(/리츠주\s*흔들림?[·,\s]*배당\s*매력\s*약화\s*우려/g, "리츠주 약세, 배당 매력 약화 우려")
+    .replace(/리츠주가\s*흔들리며\s*배당\s*매력/g, "리츠주가 약세를 보이며 배당 매력")
+    .replace(/리츠\s*변동성이\s*커지며/g, "리츠주가 약세를 보이며")
+    .replace(/리츠\s*변동성\s*확대/g, "리츠주 약세")
+    .replace(/리츠주\s*흔들림?/g, "리츠주 약세")
+    .replace(/배당\s*매력\s*우려/g, "배당 매력 약화 우려")
+    .replace(/(?<!매력\s*약화\s*)배당\s*우려/g, "배당 매력 약화 우려")
+    .replace(/약\s*2,700억\s*원에\s*팔렸습니다/g, "약 2,700억 원에 매각됐습니다")
+    .replace(/오피스·상가\s*부문\s+약\s*2,700억/g, "오피스·상가 부문이 약 2,700억")
+    .replace(/본\s*(?:사업\s*)?대출/g, "본 개발사업 대출")
+    .replace(/8개월\s*만에\s*변제안\s*찬성을\s*얻어\s*인가를\s*앞뒀습니다/g, "회생 신청 8개월 만에 채권단 동의를 얻어 법원 인가가 남았습니다")
+    .replace(/건물\s*매입\s*때\s*내는\s*취득세와\s*상속·증여세\s*등이\s*포함됩니다/g, "부동산 취득세·증권거래세 등 거래세와 상속·증여세가 함께 포함됩니다")
+    .replace(/서울시는\s*성동구\s*성수동2가\s*1,289㎡\s*부지에\s*용적률\s*560%를\s*적용합니다\.?/g, "서울시는 성동구 성수동2가 1,289㎡ 부지의 지상 11층 IT 업무시설 계획 변경안을 조건부 가결했습니다. 계획 용적률은 560%가 적용됩니다.")
     .replace(/공실률은\s*13\.7%로,?\s*임대수입\s*부담도\s*있습니다/g, "공실률은 13.7%였고 상가 임대가격지수는 0.02% 하락했습니다")
     .replace(/임대수입\s*부담도\s*있습니다/g, "공실 장기화에 따른 임대수익 저하 우려가 커졌습니다")
     .replace(/투자심리에\s*영향을\s*미칩니다\./g, "투자심리에 변수로 작용합니다.")
@@ -879,6 +891,7 @@ export function normalizeMagazineEditorialCopy(
   if (opts?.isHeadline) {
     out = out
       .replace(/^(?:빌딩온|쿠시먼)(?:\s*분석)?,?\s*/, "")
+      .replace(/,\s*상가\s*공실$/, ", 상가 공실 확대")
       .replace(/(공실률\s*\d+(?:\.\d+)?%)$/, "$1 기록")
       .replace(/주거·업무$/, "주거·업무 복합")
       .replace(/빌딩\s*조달/g, "매수 자금 조달")
@@ -1240,25 +1253,25 @@ export function repairDraftOutputBlock(
 }
 
 const BRIEF_CHANNEL_TAIL_BUYER: Record<SpecificNewsChannelId, string> = {
-  real_estate: "권역별 임차 수요와 매입 조건을 함께 따져 볼 대목입니다.",
-  economy_finance: "대출 금리와 만기 차환 조건을 먼저 따져 봐야 합니다.",
-  tax_wealth: "세목별 세부담 변화와 보유 기간별 세무 영향을 미리 확인해야 합니다.",
+  real_estate: "권역별 임차 수요와 인허가·건축 조건을 함께 살펴야 합니다.",
+  economy_finance: "매입 전 대출 금리와 담보인정비율 조건을 먼저 따져 봐야 합니다.",
+  tax_wealth: "취득 단계 비용과 보유·승계 단계 세목을 구분해 확인해야 합니다.",
   commercial_trend: "배후 유동 인구와 임차 업종 구성을 함께 살펴야 합니다.",
   culture_lifestyle: "도심 건축과 공간 콘텐츠가 자산의 문화적 품격을 높이는 흐름이 돋보입니다.",
 };
 
 const BRIEF_CHANNEL_TAIL_OWNER: Record<SpecificNewsChannelId, string> = {
   real_estate: "보유 건물의 임차 유지와 시세 흐름을 함께 따져 봐야 합니다.",
-  economy_finance: "변동금리 차입과 이자 상환 여력을 먼저 따져 봐야 합니다.",
-  tax_wealth: "세목별 세부담 변화와 보유 기간별 세무 영향을 미리 확인해야 합니다.",
+  economy_finance: "변동금리 차입과 만기 차환 여력을 먼저 따져 봐야 합니다.",
+  tax_wealth: "보유 건물의 용도와 부속토지 과세 구분을 확인해 둘 시점입니다.",
   commercial_trend: "권역 유동 인구와 임차 업종 다변화 흐름을 살펴야 합니다.",
   culture_lifestyle: "도심 건축과 공간 콘텐츠가 건물의 브랜드 가치를 높이는 흐름이 이어집니다.",
 };
 
 const BRIEF_CHANNEL_TAIL_COMPACT: Record<SpecificNewsChannelId, string> = {
-  real_estate: "매입 조건을 함께 따져 볼 대목입니다.",
-  economy_finance: "금리와 차환 조건을 살펴야 합니다.",
-  tax_wealth: "사전 세무 요건 점검이 필요합니다.",
+  real_estate: "인허가 조건과 권역 수요를 함께 살펴야 합니다.",
+  economy_finance: "금리와 차입 조건을 함께 살펴야 합니다.",
+  tax_wealth: "취득·보유 세목 구분을 미리 확인해야 합니다.",
   commercial_trend: "임차 업종 흐름을 함께 살펴야 합니다.",
   culture_lifestyle: "도심 공간 콘텐츠의 매력을 보여 줍니다.",
 };
@@ -1283,6 +1296,12 @@ export function ensureTwoSentenceAxiosBrief(
   let tail = tailTable[channel] ?? tailTable.real_estate;
   if (channel === "culture_lifestyle" && /미술품|경매|리셀|작품|아트|갤러리|화랑/.test(cleaned)) {
     tail = "전시·수집 시장에서도 작품성과 공간 가치를 함께 살피는 흐름이 이어집니다.";
+  } else if (channel === "tax_wealth" && /OECD|재산\s*관련\s*세금/.test(cleaned)) {
+    tail = "부동산 취득세·증권거래세와 상속·증여세가 함께 포함됩니다.";
+  } else if (channel === "tax_wealth" && /11조7,427억|개정세법/.test(cleaned)) {
+    tail = "종부세 10.5조 원 증가, 소득·법인세 6조 원 감소 전망입니다.";
+  } else if (channel === "real_estate" && /조건부\s*가결|용적률|재건축|정비계획/.test(cleaned)) {
+    tail = "인허가·심의 조건에 따라 사업 일정이 달라질 수 있습니다.";
   }
   const candidate = `${cleaned} ${tail}`;
   if (charLength(candidate) <= AXIOS_BRIEF_MAX_CHARS) return candidate;

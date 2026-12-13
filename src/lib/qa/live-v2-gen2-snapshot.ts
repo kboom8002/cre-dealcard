@@ -5,7 +5,7 @@
 import type { Live14CaseShowcaseDataset } from "./live-14case-showcase-types";
 
 export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
-  "generatedAt": "2026-12-13T12:52:24.239Z",
+  "generatedAt": "2026-12-13T13:43:47.174Z",
   "generatorCommand": "npx tsx scripts/qa/generate-live-v2-holdout-showcase.ts",
   "modelSlug": "gpt-6.1-terra",
   "liveNewsFetchedCount": 64,
@@ -62,12 +62,12 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
           "fetchOrigin": "naver_api"
         },
         {
-          "id": "61433f3f-2568-4ac6-8cee-49620072d0a9",
-          "title": "제이알글로벌리츠, 8개월 만에 정상화 시동",
-          "summary": "제이알글로벌리츠가 지난 4월 회생절차 개시를 신청한 지 8개월 만에 경영 정상화의 발판을 마련했습니다. 채권자들은 회사의 채무변제안에 찬성했으며, 향후 법원 인가가 남았습니다.",
+          "id": "1b0e9709-9904-41f6-8acf-cd73d90a1900",
+          "title": "“큰손들 뭉칫돈 몰렸다”…서울 오피스 한 달 새 2.3조 거래",
+          "summary": "지난 10월 서울 오피스 시장에서 2조3000억원이 넘는 거래가 이뤄졌습니다. 거래대금의 90% 이상은 도심과 강남권역에 집중됐고, 300억원 이상 대형 거래가 대부분을 차지했습니다.",
           "source": "매일경제 부동산",
-          "url": "https://www.mk.co.kr/news/realestate/12227245",
-          "publishedAt": "2026-12-06T08:26:11+00:00",
+          "url": "https://www.mk.co.kr/news/realestate/12227507",
+          "publishedAt": "2026-12-07T01:06:25+00:00",
           "channel": "economy_finance",
           "fetchOrigin": "supabase_db"
         },
@@ -82,16 +82,6 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
           "fetchOrigin": "supabase_db"
         },
         {
-          "id": "1b0e9709-9904-41f6-8acf-cd73d90a1900",
-          "title": "“큰손들 뭉칫돈 몰렸다”…서울 오피스 한 달 새 2.3조 거래",
-          "summary": "지난 10월 서울 오피스 시장에서 2조3000억원이 넘는 거래가 이뤄졌습니다. 거래대금의 90% 이상은 도심과 강남권역에 집중됐고, 300억원 이상 대형 거래가 대부분을 차지했습니다.",
-          "source": "매일경제 부동산",
-          "url": "https://www.mk.co.kr/news/realestate/12227507",
-          "publishedAt": "2026-12-07T01:06:25+00:00",
-          "channel": "real_estate",
-          "fetchOrigin": "supabase_db"
-        },
-        {
           "id": "4522e5ee-e8db-4839-8ebe-fa4e6f84b641",
           "title": "압구정 12%·역삼 9% 뚝…\"사두면 오른다\" 빌딩 투자공식 깨졌다",
           "summary": "압구정은 12%, 역삼은 9% 하락하며 ‘사두면 오른다’는 빌딩 투자공식이 깨졌습니다. 강남역 매출의 65.7%, 외국인 매출의 80.1%는 의료·뷰티 부문이었습니다.",
@@ -100,16 +90,26 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
           "publishedAt": "2026-12-06T08:40:00+00:00",
           "channel": "real_estate",
           "fetchOrigin": "supabase_db"
+        },
+        {
+          "id": "c5d5f83f-67b4-4378-8aa8-8e9177f58fae",
+          "title": "10월 서울 오피스빌딩 거래액 12배 뛰어...대형 거래 영향",
+          "summary": "10월 서울 오피스빌딩 거래액이 대형 거래 영향으로 전월보다 12배 뛰었습니다. 4230억원에 매각된 삼성동 브이플렉스가 거래액의 48%를 차지했고, 삼성물산은 압구정 하이마트를 2000억원에 매입했습니다.",
+          "source": "매일경제 부동산",
+          "url": "https://www.mk.co.kr/news/realestate/12230794",
+          "publishedAt": "2026-12-10T01:55:34+00:00",
+          "channel": "real_estate",
+          "fetchOrigin": "supabase_db"
         }
       ],
       "monthlyCharts": [],
-      "headline": "로즈데일빌딩 오피스·상가 7년 만에 매각",
-      "briefingBody": "• 로즈데일빌딩 오피스·상가 부문은 약 2,700억 원에 팔렸습니다.\n• 제이알글로벌리츠는 8개월 만에 변제안 찬성을 얻어 인가를 앞뒀습니다.\n• 한국의 재산 관련 세수 비중은 OECD 3년 연속 1위였습니다.",
+      "headline": "로즈데일빌딩 오피스·상가 부문 2,700억 매각",
+      "briefingBody": "• 오피스·상가 부문은 약 2,700억 원에 매각됐습니다.\n• 10월 서울 오피스 거래액은 2조3,000억 원을 넘었습니다.\n• 한국은 재산 관련 세수 비중이 OECD 3년째 1위입니다.",
       "unitIssues": [
         {
           "id": "14195d1e-9e54-4439-a4a7-bfd41794adaf",
-          "title": "수서 로즈데일빌딩 오피스·상가 부문 2,700억 매각",
-          "brief": "서울 강남구 수서동 로즈데일빌딩 오피스·상가 부문이 약 2,700억 원에 매각됐습니다. 2019년 인수 이후 7년 만에 소유주가 바뀌었습니다.",
+          "title": "수서 로즈데일빌딩 오피스·상가 부문 2,700억 원에 매각",
+          "brief": "서울 강남구 수서동 로즈데일빌딩 오피스·상가 부문을 스틱얼터너티브자산운용이 약 2,700억 원에 인수했습니다. 권역별 임차 수요와 인허가·건축 조건을 함께 살펴야 합니다.",
           "memoTone": "sky",
           "channel": "real_estate",
           "topic": "transaction",
@@ -124,25 +124,25 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
           "articleCount": 2
         },
         {
-          "id": "61433f3f-2568-4ac6-8cee-49620072d0a9",
-          "title": "제이알글로벌리츠 회생 신청 8개월 만에 변제안 찬성",
-          "brief": "제이알글로벌리츠가 지난 4월 회생절차 개시를 신청한 지 8개월 만에 채권자들이 채무변제안에 찬성했습니다. 경영 정상화까지는 법원 인가가 남았습니다.",
+          "id": "1b0e9709-9904-41f6-8acf-cd73d90a1900",
+          "title": "10월 서울 오피스 거래 2조3,000억 원 돌파",
+          "brief": "지난 10월 서울 오피스 시장에서 2조3,000억 원이 넘는 거래가 이뤄졌습니다. 거래대금의 90% 이상이 도심과 강남권역에 집중됐습니다.",
           "memoTone": "amber",
           "channel": "economy_finance",
-          "topic": "finance",
+          "topic": "transaction",
           "sentiment": "bullish",
           "sources": [
             "매일경제 부동산"
           ],
-          "url": "https://www.mk.co.kr/news/realestate/12227245",
-          "publishedAt": "2026-12-06T08:26:11+00:00",
-          "publishedAtYmd": "2026-12-06",
+          "url": "https://www.mk.co.kr/news/realestate/12227507",
+          "publishedAt": "2026-12-07T01:06:25+00:00",
+          "publishedAtYmd": "2026-12-07",
           "articleCount": 1
         },
         {
           "id": "967693ef-7d4c-4ac0-a2eb-77c48c3a39ff",
-          "title": "한국 재산 관련 세수 비중 OECD 3년 연속 1위",
-          "brief": "한국은 전체 세수 중 재산 관련 세금의 비중이 OECD 회원국에서 3년 연속 가장 높았습니다. 재산 관련 세금에는 취득세와 증권거래세, 상속·증여세가 포함됩니다.",
+          "title": "한국 전체 세수 중 재산 관련 세금 비중 OECD 3년 연속 1위",
+          "brief": "한국은 OECD 회원국 중 전체 세수에서 재산 관련 세금 비중이 3년 연속 가장 높았습니다. 취득세와 상속·증여세뿐 아니라 증권거래세도 재산 관련 세금에 포함됩니다.",
           "memoTone": "peach",
           "channel": "tax_wealth",
           "topic": "tax",
@@ -185,19 +185,19 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         }
       ],
       "dealComments": {
-        "DC-GEN2-01": "대치동 임대 빌딩으로 역세권 접근과 자주식 주차 5대 이상이 장점입니다. 현재 월 임대료는 3,400만원대입니다.",
-        "DC-GEN2-03": "반포동 대로변 사옥형 빌딩으로 4~7층은 잔금일 명도 조건입니다. 1~3층 병의원·약국의 합산 월 임대료는 현재 2,400만원대입니다."
+        "DC-GEN2-01": "대치동 임대형 빌딩으로 역세권 접근성과 자주식 주차 5대 이상이 장점입니다. 현재 월 임대료는 3,400만원대입니다.",
+        "DC-GEN2-03": "반포동 대로변 사옥형 빌딩으로 4~7층은 잔금일 명도 조건입니다. 1~3층 병의원·약국의 현재 월 임대료는 합산 2,400만원대입니다."
       },
       "clusterUsedFallback": false,
       "modelSlug": "gpt-6.1-terra",
-      "latencyMs": 54115,
+      "latencyMs": 57865,
       "warnings": [],
       "oracles": [
         {
           "id": "NL-OR-01",
           "label": "실수집 뉴스 + 실 LLM 클러스터링 직출 · 채널 비중복",
           "passed": true,
-          "detail": "gpt-6.1-terra 실시간 생성 · 이슈 3건(2~3건 가변허용) (54115ms)",
+          "detail": "gpt-6.1-terra 실시간 생성 · 이슈 3건(2~3건 가변허용) (57865ms)",
           "severity": "S0"
         },
         {
@@ -248,12 +248,12 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
           "fetchOrigin": "supabase_db"
         },
         {
-          "id": "880dac3f-5814-41cd-b556-50ea66140cb7",
-          "title": "연준 금리 올리자 리츠주 흔들…배당 매력까지 약해지나",
-          "summary": "연준의 금리 인상에 리츠주가 흔들리며 배당 매력 약화 가능성이 제기됐습니다. 리츠는 부동산을 매입·개발해 임대수익과 자산운용 수익 등을 배당하며, 상업용 부동산 공실률도 투자심리에 영향을 미칩니다.",
-          "source": "경제·업계 보도",
-          "url": "https://www.pinpointnews.co.kr/news/articleView.html?idxno=513045",
-          "publishedAt": "2026-12-10T07:18:00+00:00",
+          "id": "d595a7d7-51d4-4963-8689-0be6ab144240",
+          "title": "“망해도 이렇게 망할수 있나”…올해 건설업체 폐업신고 5000건 육박",
+          "summary": "역대최대 2006년과 불과 61건差 공사비·금융비용·일감 감소 겹쳐 기준금리 인상기조부담 가중전망올해 건설업쳬 폐업 신고가 5000건에 육박하며 20년 만에 최대 수준으로 치솟았다..",
+          "source": "매일경제 부동산",
+          "url": "https://www.mk.co.kr/news/realestate/12232822",
+          "publishedAt": "2026-12-13T03:52:44+00:00",
           "channel": "economy_finance",
           "fetchOrigin": "supabase_db"
         },
@@ -265,16 +265,6 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
           "url": "https://view.asiae.co.kr/article/2026121016312988755",
           "publishedAt": "2026-12-10T07:55:15+00:00",
           "channel": "commercial_trend",
-          "fetchOrigin": "supabase_db"
-        },
-        {
-          "id": "c5d5f83f-67b4-4378-8aa8-8e9177f58fae",
-          "title": "10월 서울 오피스빌딩 거래액 12배 뛰어...대형 거래 영향",
-          "summary": "10월 서울 오피스빌딩 거래액이 대형 거래 영향으로 전월보다 12배 뛰었습니다. 4230억원에 매각된 삼성동 브이플렉스가 거래액의 48%를 차지했고, 삼성물산은 압구정 하이마트를 2000억원에 매입했습니다.",
-          "source": "매일경제 부동산",
-          "url": "https://www.mk.co.kr/news/realestate/12230794",
-          "publishedAt": "2026-12-10T01:55:34+00:00",
-          "channel": "real_estate",
           "fetchOrigin": "supabase_db"
         },
         {
@@ -296,16 +286,26 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
           "publishedAt": "2026-12-10T02:13:09+00:00",
           "channel": "real_estate",
           "fetchOrigin": "supabase_db"
+        },
+        {
+          "id": "c95b14a6-9ed1-4fa8-af13-e5acfd5e8a17",
+          "title": "휴먼타운2.0 특별건축구역(신영동) 관련 서류",
+          "summary": "자료는 서울 종로구 신영동 특별건축구역의 위치와 지정 배경, 개발 계획을 담았습니다. 특례적용계획서와 디자인 가이드라인을 참고해 자치구 심의를 신청하라는 안내와 관련 서류가 포함됐습니다.",
+          "source": "서울시 도시계획 공식",
+          "url": "https://news.seoul.go.kr/citybuild/archives/544556",
+          "publishedAt": "2026-12-09T05:50:00+00:00",
+          "channel": "real_estate",
+          "fetchOrigin": "supabase_db"
         }
       ],
       "monthlyCharts": [],
-      "headline": "업무·상업시설 경매, 처음 1만 건 돌파",
-      "briefingBody": "• 전국 일반 상가 공실률은 13.7%로 집계됐습니다.\n• 미 연준 금리 인상에 리츠 배당 매력 약화가 우려됩니다.\n• 쿠시먼은 무신사 메가스토어 성수의 매장 조성 비용을 예산 대비 10% 절감했다고 밝혔습니다.",
+      "headline": "업무·상업시설 경매 1만 건 첫 돌파",
+      "briefingBody": "• 전국 일반 상가 공실률은 13.7%입니다.\n• 올해 건설업체 폐업 신고는 5,000건에 육박했습니다.\n• 무신사 메가스토어 성수는 지하 1층~지상 4층 규모입니다.",
       "unitIssues": [
         {
           "id": "b3fbef4d-c834-434f-836e-399683e875d0",
           "title": "업무·상업시설 경매 첫 1만 건 돌파",
-          "brief": "업무·상업시설 경매가 처음으로 1만 건을 넘었습니다. 한국부동산원이 집계한 전국 일반 상가 공실률은 13.7%로 공실 부담도 나타났습니다.",
+          "brief": "업무·상업시설 경매가 처음으로 1만 건을 넘어서며 투자 여건이 악화됐습니다. 한국부동산원에 따르면 전국 일반 상가 공실률은 13.7%입니다.",
           "memoTone": "sky",
           "channel": "real_estate",
           "topic": "auction",
@@ -319,25 +319,25 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
           "articleCount": 1
         },
         {
-          "id": "880dac3f-5814-41cd-b556-50ea66140cb7",
-          "title": "미 연준 금리 인상에 리츠 변동성 확대, 배당 매력 우려",
-          "brief": "미국 연방준비제도의 금리 인상에 리츠 변동성이 커지며 배당 매력 약화 가능성이 제기됐습니다. 상업용 부동산 공실률도 리츠 투자심리에 변수로 작용합니다.",
+          "id": "d595a7d7-51d4-4963-8689-0be6ab144240",
+          "title": "올해 건설업체 폐업 신고 5,000건 육박",
+          "brief": "올해 건설업체 폐업 신고가 5,000건에 육박해 역대 최대인 2006년보다 61건 적습니다. 공사비와 금융비용 부담에 일감 감소까지 겹쳤습니다.",
           "memoTone": "amber",
           "channel": "economy_finance",
-          "topic": "finance",
+          "topic": "economy",
           "sentiment": "bearish",
           "sources": [
-            "경제·업계 보도"
+            "매일경제 부동산"
           ],
-          "url": "https://www.pinpointnews.co.kr/news/articleView.html?idxno=513045",
-          "publishedAt": "2026-12-10T07:18:00+00:00",
-          "publishedAtYmd": "2026-12-10",
+          "url": "https://www.mk.co.kr/news/realestate/12232822",
+          "publishedAt": "2026-12-13T03:52:44+00:00",
+          "publishedAtYmd": "2026-12-13",
           "articleCount": 1
         },
         {
           "id": "5b7687ea-100f-4a4a-899c-d14070ff1e87",
-          "title": "무신사 성수 매장 조성 비용 예산 대비 10% 절감",
-          "brief": "쿠시먼은 무신사 메가스토어 성수의 매장 조성 비용을 예산 대비 10% 절감했다고 밝혔습니다. 설계변경을 검토했으며 매장은 지하 1층~지상 4층 규모입니다.",
+          "title": "무신사 메가스토어 성수, 매장 조성 비용 예산 대비 10% 절감",
+          "brief": "쿠시먼은 무신사 메가스토어 성수의 매장 조성 비용을 예산 대비 10% 절감했다고 밝혔습니다. 설계변경 검토로 비용을 줄였으며 매장은 지하 1층~지상 4층 규모입니다.",
           "memoTone": "mint",
           "channel": "commercial_trend",
           "topic": "commercial_trend",
@@ -355,14 +355,14 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
       "dealComments": {},
       "clusterUsedFallback": false,
       "modelSlug": "gpt-6.1-terra",
-      "latencyMs": 39173,
+      "latencyMs": 34332,
       "warnings": [],
       "oracles": [
         {
           "id": "NL-OR-01",
           "label": "실수집 뉴스 + 실 LLM 클러스터링 직출 · 채널 비중복",
           "passed": true,
-          "detail": "gpt-6.1-terra 실시간 생성 · 이슈 3건(2~3건 가변허용) (39173ms)",
+          "detail": "gpt-6.1-terra 실시간 생성 · 이슈 3건(2~3건 가변허용) (34332ms)",
           "severity": "S0"
         },
         {
@@ -415,12 +415,12 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
           "fetchOrigin": "supabase_db"
         },
         {
-          "id": "73b451f6-b7e6-4724-878e-b673274289b5",
-          "title": "금리 인상에 갈린 서울 빌딩 시장…‘꼬마빌딩’ 지고 ‘중대형’ 떴다",
-          "summary": "한국은행의 기준금리 인상으로 대출 의존도가 높은 개인투자자가 많은 서울 꼬마빌딩 시장이 직격탄을 맞았습니다. 6일 빌딩온부동산중개가 국토교통부 실거래가 자료를 분석한 결과, 꼬마빌딩은 지고 중대형 빌딩은 떴습니다.",
-          "source": "디지털타임스",
-          "url": "https://www.dt.co.kr/article/12099097?ref=naver",
-          "publishedAt": "2026-12-06T04:53:00+00:00",
+          "id": "f7a7e6fa-e34c-4e56-930d-e824c7430b99",
+          "title": "블리츠운용, 용산 전자상가 2600억 본PF 마무리…프라임 오피스 착공",
+          "summary": "블리츠운용이 용산 전자상가 개발사업의 2600억원 규모 본PF를 마무리하고 프라임 오피스 착공에 나섰습니다. 금융주관은 NH, 시공은 KCC가 맡았습니다.",
+          "source": "매일경제 부동산",
+          "url": "https://www.mk.co.kr/news/realestate/12225309",
+          "publishedAt": "2026-12-03T23:01:15.246664+00:00",
           "channel": "economy_finance",
           "fetchOrigin": "supabase_db"
         },
@@ -432,26 +432,6 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
           "url": "https://www.mk.co.kr/news/economy/12233054",
           "publishedAt": "2026-12-13T08:33:14+00:00",
           "channel": "tax_wealth",
-          "fetchOrigin": "supabase_db"
-        },
-        {
-          "id": "4235a326-59b7-4dd6-86c0-78d2f7eb6642",
-          "title": "런던베이글 제친 옷가게…'쇼핑 상권'된 북촌·서촌, 역대 최대 매출",
-          "summary": "서울 종로구 북촌·서촌이 음식점·카페 중심에서 패션·뷰티 등 쇼핑 상권으로 탈바꿈했습니다. 쿠시먼앤드웨이크필드 코리아는 두 지역이 관광객 증가로 올해 9월까지 나란히 역대 최고 매출을 올렸다고 밝혔습니다.",
-          "source": "아시아경제 부동산",
-          "url": "https://view.asiae.co.kr/article/2026120823402351381",
-          "publishedAt": "2026-12-08T21:00:00+00:00",
-          "channel": "commercial_trend",
-          "fetchOrigin": "supabase_db"
-        },
-        {
-          "id": "f7a7e6fa-e34c-4e56-930d-e824c7430b99",
-          "title": "블리츠운용, 용산 전자상가 2600억 본PF 마무리…프라임 오피스 착공",
-          "summary": "블리츠운용이 용산 전자상가 개발사업의 2600억원 규모 본PF를 마무리하고 프라임 오피스 착공에 나섰습니다. 금융주관은 NH, 시공은 KCC가 맡았습니다.",
-          "source": "매일경제 부동산",
-          "url": "https://www.mk.co.kr/news/realestate/12225309",
-          "publishedAt": "2026-12-03T23:01:15.246664+00:00",
-          "channel": "real_estate",
           "fetchOrigin": "supabase_db"
         },
         {
@@ -483,16 +463,36 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
           "publishedAt": "2026-12-09T05:50:00+00:00",
           "channel": "real_estate",
           "fetchOrigin": "supabase_db"
+        },
+        {
+          "id": "033b959e-d9a1-456c-b670-7cae44ad4a15",
+          "title": "휴먼타운 2.0 특별건축구역(망우동 127-37번지 일대) 관련 서류",
+          "summary": "망우동 127-37번지 일대가 휴먼타운 2.0 특별건축구역으로 지정됐습니다. 조경·건폐율·용적률·공지 완화 특례가 적용되며, 3년 운영 후 평가를 거쳐 지속 여부를 결정합니다.",
+          "source": "서울시 도시계획 공식",
+          "url": "https://news.seoul.go.kr/citybuild/archives/544580",
+          "publishedAt": "2026-12-10T01:47:06+00:00",
+          "channel": "real_estate",
+          "fetchOrigin": "supabase_db"
+        },
+        {
+          "id": "39957872-a57a-4eca-a698-04ed8f6b412c",
+          "title": "2026 서울시 도시공간정책 국제컨퍼런스",
+          "summary": "2026년 12월 15일 14시부터 17시까지 서울시청 본관 8층에서 도시공간정책 국제컨퍼런스가 열립니다. 주제는 ‘보행도시 서울, 생활·여가·활력이 이어지는 도시’이며 문의는 02-2133-6953입니다. 시민 여러분께서는 사전등록을 통해 참석하시어 걷기 좋은 서울의",
+          "source": "서울시 도시계획 공식",
+          "url": "https://news.seoul.go.kr/citybuild/archives/544532",
+          "publishedAt": "2026-12-07T04:56:53+00:00",
+          "channel": "real_estate",
+          "fetchOrigin": "supabase_db"
         }
       ],
       "monthlyCharts": [],
-      "headline": "여의도 삼부 최고 59층, 복합 재건축 가결",
-      "briefingBody": "• 여의도 삼부의 1,735가구 재건축안이 가결됐습니다.\n• 서울 꼬마빌딩은 약세였고 개인투자자의 대출 부담은 커졌습니다.\n• 한국의 재산 관련 세수 비중은 OECD 3년 연속 1위였습니다.",
+      "headline": "여의도 삼부 최고 59층, 상업지역 전환",
+      "briefingBody": "• 여의도 삼부는 1,735가구 복합단지로 계획됐습니다.\n• 용산 전자상가 개발 대출 2,600억 원이 마무리됐습니다.\n• 한국은 재산 관련 세수 비중이 3년 연속 OECD 1위입니다.",
       "unitIssues": [
         {
           "id": "2d46737f-b283-4e4b-91c5-324185ef01ad",
-          "title": "서울시, 여의도 삼부 최고 59층 복합단지 계획 가결",
-          "brief": "서울시는 여의도 삼부아파트를 최고 59층, 1,735가구로 재건축하는 계획을 수정가결했습니다. 부지 대부분이 일반상업지역으로 바뀌어 주거·업무·상업 복합단지로 조성됩니다.",
+          "title": "여의도 삼부 최고 59층 재건축, 상업지역 전환",
+          "brief": "서울시가 여의도 삼부아파트를 최고 59층, 1,735가구의 복합단지로 바꾸는 계획을 수정가결했습니다. 부지 대부분이 일반상업지역으로 바뀌어 업무·상업 기능이 들어섭니다.",
           "memoTone": "sky",
           "channel": "real_estate",
           "topic": "transaction",
@@ -506,25 +506,25 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
           "articleCount": 1
         },
         {
-          "id": "73b451f6-b7e6-4724-878e-b673274289b5",
-          "title": "서울 꼬마빌딩 약세, 중대형과 온도차",
-          "brief": "빌딩온부동산중개의 실거래가 분석에서 서울 꼬마빌딩은 약세, 중대형 빌딩은 강세를 보였습니다. 기준금리 인상에 대출 의존도가 높은 개인투자자의 부담이 커졌습니다.",
+          "id": "f7a7e6fa-e34c-4e56-930d-e824c7430b99",
+          "title": "블리츠운용, 용산 전자상가 2,600억 원 본 개발사업 대출 마무리",
+          "brief": "블리츠운용이 용산 전자상가 개발사업의 2,600억 원 규모 본 개발사업 대출을 마무리했습니다. 오피스 착공에 나섰으며 금융주관은 NH, 시공은 KCC가 맡았습니다.",
           "memoTone": "amber",
           "channel": "economy_finance",
-          "topic": "market_trend",
-          "sentiment": "bearish",
+          "topic": "development",
+          "sentiment": "bullish",
           "sources": [
-            "디지털타임스"
+            "매일경제 부동산"
           ],
-          "url": "https://www.dt.co.kr/article/12099097?ref=naver",
-          "publishedAt": "2026-12-06T04:53:00+00:00",
-          "publishedAtYmd": "2026-12-06",
+          "url": "https://www.mk.co.kr/news/realestate/12225309",
+          "publishedAt": "2026-12-03T23:01:15.246664+00:00",
+          "publishedAtYmd": "2026-12-03",
           "articleCount": 1
         },
         {
           "id": "967693ef-7d4c-4ac0-a2eb-77c48c3a39ff",
-          "title": "한국 재산 관련 세수 비중 OECD 3년 연속 1위",
-          "brief": "한국은 전체 세수에서 재산 관련 세금이 차지하는 비중이 OECD 회원국 중 3년 연속 가장 높았습니다. 건물 매입 때 내는 취득세와 상속·증여세 등이 포함됩니다.",
+          "title": "한국 재산 관련 세수 비중, 3년 연속 OECD 1위",
+          "brief": "한국은 전체 세수에서 재산 관련 세금이 차지하는 비중이 3년 연속 OECD 회원국 중 가장 높았습니다. 부동산 취득세·증권거래세와 상속·증여세가 함께 포함됩니다.",
           "memoTone": "peach",
           "channel": "tax_wealth",
           "topic": "tax",
@@ -535,22 +535,6 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
           "url": "https://www.mk.co.kr/news/economy/12233054",
           "publishedAt": "2026-12-13T08:33:14+00:00",
           "publishedAtYmd": "2026-12-13",
-          "articleCount": 1
-        },
-        {
-          "id": "4235a326-59b7-4dd6-86c0-78d2f7eb6642",
-          "title": "북촌·서촌, 올해 9월까지 나란히 역대 최고 매출",
-          "brief": "쿠시먼앤드웨이크필드 코리아는 북촌·서촌이 올해 9월까지 나란히 역대 최고 매출을 올렸다고 밝혔습니다. 관광객이 늘며 패션·뷰티 중심의 쇼핑 상권으로 바뀌었습니다.",
-          "memoTone": "mint",
-          "channel": "commercial_trend",
-          "topic": "commercial_trend",
-          "sentiment": "bullish",
-          "sources": [
-            "아시아경제 부동산"
-          ],
-          "url": "https://view.asiae.co.kr/article/2026120823402351381",
-          "publishedAt": "2026-12-08T21:00:00+00:00",
-          "publishedAtYmd": "2026-12-08",
           "articleCount": 1
         }
       ],
@@ -596,22 +580,22 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         }
       ],
       "dealComments": {
-        "DC-GEN2-05": "한남동에서 지하철역 도보 5분 거리에 자리한 사옥으로 자주식 주차 5대 이상을 갖췄습니다.",
-        "DC-GEN2-06": "대로변 코너 빌딩으로 1층에는 금융기관이 입점하고 상층부에는 전문직 법인이 입주해 있습니다. 현재 월 임대료는 4,900만원대입니다.",
-        "DC-GEN2-07": "2020년대에 로비를 리모델링한 여의도권 대로변 오피스로 지상층에 금융사와 대기업 계열사가 입주해 있습니다. 상세 자료는 비밀유지계약(CA) 체결 후 제공합니다."
+        "DC-GEN2-05": "한남동 사옥형 빌딩으로 지하철역 도보 5분 거리에 있으며 자주식 주차 5대 이상을 갖췄습니다. 전 층 명도가 완료돼 잔금 후 즉시 사옥 입주가 가능합니다.",
+        "DC-GEN2-06": "대로변 코너 빌딩으로 1층에 금융기관이 입점하고 상층부에 전문직 법인이 입주해 있습니다. 현재 월 임대료는 4,900만원대입니다.",
+        "DC-GEN2-07": "2020년대에 로비를 리모델링한 여의도권 대로변 오피스로 지상층에 금융사와 대기업 계열사가 입주해 만실 운영 중입니다. 상세 자료는 비밀유지계약(CA) 체결 후 제공합니다."
       },
       "clusterUsedFallback": false,
       "modelSlug": "gpt-6.1-terra",
-      "latencyMs": 44285,
+      "latencyMs": 50959,
       "warnings": [
-        "이슈 #1: 카드 글자 수 예산(제목 44자·해설 96자)을 넘어 완결된 문장으로 압축했습니다."
+        "이슈 #3: 카드 글자 수 예산(제목 44자·해설 96자)을 넘어 완결된 문장으로 압축했습니다."
       ],
       "oracles": [
         {
           "id": "NL-OR-01",
           "label": "실수집 뉴스 + 실 LLM 클러스터링 직출 · 채널 비중복",
           "passed": true,
-          "detail": "gpt-6.1-terra 실시간 생성 · 이슈 4건(3~5건 가변허용) (44285ms)",
+          "detail": "gpt-6.1-terra 실시간 생성 · 이슈 3건(3~5건 가변허용) (50959ms)",
           "severity": "S0"
         },
         {
@@ -653,12 +637,22 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
       "brokerPhone": "02-782-9910",
       "rawCandidateArticles": [
         {
-          "id": "880dac3f-5814-41cd-b556-50ea66140cb7",
-          "title": "연준 금리 올리자 리츠주 흔들…배당 매력까지 약해지나",
-          "summary": "연준의 금리 인상에 리츠주가 흔들리며 배당 매력 약화 가능성이 제기됐습니다. 리츠는 부동산을 매입·개발해 임대수익과 자산운용 수익 등을 배당하며, 상업용 부동산 공실률도 투자심리에 영향을 미칩니다.",
+          "id": "b3fbef4d-c834-434f-836e-399683e875d0",
+          "title": "업무·상업시설 경매 첫 1만건 돌파···투자 여건 악화 '심화'",
+          "summary": "업무·상업시설 경매가 처음으로 1만건을 넘어 투자 여건 악화가 심화됐습니다. 한국부동산원에 따르면 전국 일반 상가 공실률은 13.7%였고, 임대가격지수는 상가가 0.02% 하락한 반면 오피스는 0.16% 상승했습니다.",
           "source": "경제·업계 보도",
-          "url": "https://www.pinpointnews.co.kr/news/articleView.html?idxno=513045",
-          "publishedAt": "2026-12-10T07:18:00+00:00",
+          "url": "http://www.finomy.com/news/articleView.html?idxno=269253",
+          "publishedAt": "2026-12-08T06:48:00+00:00",
+          "channel": "real_estate",
+          "fetchOrigin": "supabase_db"
+        },
+        {
+          "id": "73b451f6-b7e6-4724-878e-b673274289b5",
+          "title": "금리 인상에 갈린 서울 빌딩 시장…‘꼬마빌딩’ 지고 ‘중대형’ 떴다",
+          "summary": "한국은행의 기준금리 인상으로 대출 의존도가 높은 개인투자자가 많은 서울 꼬마빌딩 시장이 직격탄을 맞았습니다. 6일 빌딩온부동산중개가 국토교통부 실거래가 자료를 분석한 결과, 꼬마빌딩은 지고 중대형 빌딩은 떴습니다.",
+          "source": "디지털타임스",
+          "url": "https://www.dt.co.kr/article/12099097?ref=naver",
+          "publishedAt": "2026-12-06T04:53:00+00:00",
           "channel": "economy_finance",
           "fetchOrigin": "supabase_db"
         },
@@ -670,16 +664,6 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
           "url": "https://www.mk.co.kr/news/economy/12228951",
           "publishedAt": "2026-12-08T07:06:57+00:00",
           "channel": "tax_wealth",
-          "fetchOrigin": "supabase_db"
-        },
-        {
-          "id": "1c6dc45b-520d-42a7-912b-a147c181c8cc",
-          "title": "서울 성수동에 11층 IT 업무시설 들어선다…용적률 560% 적용",
-          "summary": "서울 성동구 성수동2가에 지상 11층 IT 업무시설이 들어섭니다. 서울시는 1289㎡ 부지의 계획 변경안을 조건부 가결했으며, 용적률 560%가 적용됩니다.",
-          "source": "파이낸셜뉴스 부동산",
-          "url": "https://www.fnnews.com/news/202612040924108159",
-          "publishedAt": "2026-12-04T23:01:33.689173+00:00",
-          "channel": "real_estate",
           "fetchOrigin": "supabase_db"
         },
         {
@@ -703,12 +687,12 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
           "fetchOrigin": "supabase_db"
         },
         {
-          "id": "f7a7e6fa-e34c-4e56-930d-e824c7430b99",
-          "title": "블리츠운용, 용산 전자상가 2600억 본PF 마무리…프라임 오피스 착공",
-          "summary": "블리츠운용이 용산 전자상가 개발사업의 2600억원 규모 본PF를 마무리하고 프라임 오피스 착공에 나섰습니다. 금융주관은 NH, 시공은 KCC가 맡았습니다.",
-          "source": "매일경제 부동산",
-          "url": "https://www.mk.co.kr/news/realestate/12225309",
-          "publishedAt": "2026-12-03T23:01:15.246664+00:00",
+          "id": "1c6dc45b-520d-42a7-912b-a147c181c8cc",
+          "title": "서울 성수동에 11층 IT 업무시설 들어선다…용적률 560% 적용",
+          "summary": "서울 성동구 성수동2가에 지상 11층 IT 업무시설이 들어섭니다. 서울시는 1289㎡ 부지의 계획 변경안을 조건부 가결했으며, 용적률 560%가 적용됩니다.",
+          "source": "파이낸셜뉴스 부동산",
+          "url": "https://www.fnnews.com/news/202612040924108159",
+          "publishedAt": "2026-12-04T23:01:33.689173+00:00",
           "channel": "real_estate",
           "fetchOrigin": "supabase_db"
         },
@@ -734,29 +718,45 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         }
       ],
       "monthlyCharts": [],
-      "headline": "연준 금리 인상, 리츠 변동성 확대·배당 우려",
-      "briefingBody": "• 상업용 부동산 공실률은 리츠 투자심리의 변수입니다.\n• 국회예산정책처는 내년부터 5년간 세수가 11조7,427억 원 늘 것으로 추계했습니다.\n• 성수동2가 업무시설에 용적률 560%가 적용됩니다.",
+      "headline": "업무·상업시설 경매 첫 1만 건 돌파",
+      "briefingBody": "• 업무·상업시설 경매가 처음 1만 건을 넘었습니다.\n• 서울 꼬마빌딩은 약세를, 중대형 빌딩은 상대적 강세를 보였습니다.\n• 내년부터 5년간 세수는 늘고 소득·법인세는 6조 원 줄어들 전망입니다.",
       "unitIssues": [
         {
-          "id": "880dac3f-5814-41cd-b556-50ea66140cb7",
-          "title": "연준 금리 인상에 리츠 변동성 확대, 배당 매력 약화 우려",
-          "brief": "연준의 금리 인상에 리츠 변동성이 커지며 배당 매력 약화 가능성이 제기됐습니다. 상업용 부동산 공실률도 리츠 투자심리에 변수로 작용합니다.",
-          "memoTone": "amber",
-          "channel": "economy_finance",
-          "topic": "finance",
+          "id": "b3fbef4d-c834-434f-836e-399683e875d0",
+          "title": "업무·상업시설 경매 처음으로 1만 건 돌파",
+          "brief": "업무·상업시설 경매가 처음으로 1만 건을 넘었습니다. 권역별 임차 수요와 인허가·건축 조건을 함께 살펴야 합니다.",
+          "memoTone": "sky",
+          "channel": "real_estate",
+          "topic": "auction",
           "sentiment": "bearish",
           "sources": [
             "경제·업계 보도"
           ],
-          "url": "https://www.pinpointnews.co.kr/news/articleView.html?idxno=513045",
-          "publishedAt": "2026-12-10T07:18:00+00:00",
-          "publishedAtYmd": "2026-12-10",
+          "url": "http://www.finomy.com/news/articleView.html?idxno=269253",
+          "publishedAt": "2026-12-08T06:48:00+00:00",
+          "publishedAtYmd": "2026-12-08",
+          "articleCount": 1
+        },
+        {
+          "id": "73b451f6-b7e6-4724-878e-b673274289b5",
+          "title": "서울 꼬마빌딩 약세, 중대형과 온도차",
+          "brief": "빌딩온부동산중개가 국토교통부 실거래가를 분석한 결과 서울 꼬마빌딩은 약세, 중대형 빌딩은 강세를 보였습니다. 금리와 차입 조건을 함께 살펴야 합니다.",
+          "memoTone": "amber",
+          "channel": "economy_finance",
+          "topic": "market_trend",
+          "sentiment": "bearish",
+          "sources": [
+            "디지털타임스"
+          ],
+          "url": "https://www.dt.co.kr/article/12099097?ref=naver",
+          "publishedAt": "2026-12-06T04:53:00+00:00",
+          "publishedAtYmd": "2026-12-06",
           "articleCount": 1
         },
         {
           "id": "0c77e8d1-cbe8-4299-96e9-33d023947caf",
           "title": "국회예산정책처, 내년부터 5년간 세수 11조7,427억 원 증가 추계",
-          "brief": "국회예산정책처는 개정세법으로 내년부터 5년간 세수가 11조7,427억 원 늘 것으로 추계했습니다. 종부세는 10.5조 원 늘지만 소득세·법인세는 6조 원 줄어들 전망입니다.",
+          "brief": "국회예산정책처는 개정세법에 따라 내년부터 5년간 세수가 11조7,427억 원 늘어날 것으로 추계했습니다. 종부세 10.5조 원 증가, 소득·법인세 6조 원 감소 전망입니다.",
           "memoTone": "peach",
           "channel": "tax_wealth",
           "topic": "tax",
@@ -767,22 +767,6 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
           "url": "https://www.mk.co.kr/news/economy/12228951",
           "publishedAt": "2026-12-08T07:06:57+00:00",
           "publishedAtYmd": "2026-12-08",
-          "articleCount": 1
-        },
-        {
-          "id": "1c6dc45b-520d-42a7-912b-a147c181c8cc",
-          "title": "성수동 지상 11층 IT 업무시설, 용적률 560% 적용",
-          "brief": "서울시는 성동구 성수동2가 1,289㎡ 부지에 용적률 560%를 적용합니다. 매입 조건을 함께 따져 볼 대목입니다.",
-          "memoTone": "sky",
-          "channel": "real_estate",
-          "topic": "development",
-          "sentiment": "bullish",
-          "sources": [
-            "파이낸셜뉴스 부동산"
-          ],
-          "url": "https://www.fnnews.com/news/202612040924108159",
-          "publishedAt": "2026-12-04T23:01:33.689173+00:00",
-          "publishedAtYmd": "2026-12-04",
           "articleCount": 1
         }
       ],
@@ -802,12 +786,14 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         }
       ],
       "dealComments": {
-        "DC-GEN2-02": "1990년대에 준공하고 2020년대에 외관을 리모델링한 서교동 빌딩입니다. 2층(52평)은 공실이며 임대 중인 층의 월 임대료는 2,100만원대입니다. 공실 관리비와 신규 임대 비용도 함께 확인하세요."
+        "DC-GEN2-02": "1990년대 준공·2020년대 외관 리모델링을 마친 서교동 준주거 빌딩입니다. 2층(52평)은 공실이며 임대 중인 층의 월 임대료는 2,100만원대입니다."
       },
       "clusterUsedFallback": false,
       "modelSlug": "gpt-6.1-terra",
-      "latencyMs": 55171,
+      "latencyMs": 53234,
       "warnings": [
+        "이슈 #1: 카드 글자 수 예산(제목 44자·해설 96자)을 넘어 완결된 문장으로 압축했습니다.",
+        "이슈 #2: 카드 글자 수 예산(제목 44자·해설 96자)을 넘어 완결된 문장으로 압축했습니다.",
         "이슈 #3: 카드 글자 수 예산(제목 44자·해설 96자)을 넘어 완결된 문장으로 압축했습니다."
       ],
       "oracles": [
@@ -815,7 +801,7 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
           "id": "NL-OR-01",
           "label": "실수집 뉴스 + 실 LLM 클러스터링 직출 · 채널 비중복",
           "passed": true,
-          "detail": "gpt-6.1-terra 실시간 생성 · 이슈 3건(3~5건 가변허용) (55171ms)",
+          "detail": "gpt-6.1-terra 실시간 생성 · 이슈 3건(3~5건 가변허용) (53234ms)",
           "severity": "S0"
         },
         {
@@ -887,16 +873,6 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
           "fetchOrigin": "supabase_db"
         },
         {
-          "id": "4235a326-59b7-4dd6-86c0-78d2f7eb6642",
-          "title": "런던베이글 제친 옷가게…'쇼핑 상권'된 북촌·서촌, 역대 최대 매출",
-          "summary": "서울 종로구 북촌·서촌이 음식점·카페 중심에서 패션·뷰티 등 쇼핑 상권으로 탈바꿈했습니다. 쿠시먼앤드웨이크필드 코리아는 두 지역이 관광객 증가로 올해 9월까지 나란히 역대 최고 매출을 올렸다고 밝혔습니다.",
-          "source": "아시아경제 부동산",
-          "url": "https://view.asiae.co.kr/article/2026120823402351381",
-          "publishedAt": "2026-12-08T21:00:00+00:00",
-          "channel": "commercial_trend",
-          "fetchOrigin": "supabase_db"
-        },
-        {
           "id": "report-f2121abc-6843-42b6-ad00-852fbe82aa54",
           "title": "‘스테이트타워 남산’ 매각, KIC 지방이전이 변수로 [시그널]",
           "summary": "스테이트타워 남산 매각, KIC 지방이전이 변수",
@@ -935,6 +911,16 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
           "publishedAt": "2026-12-10T02:13:09+00:00",
           "channel": "real_estate",
           "fetchOrigin": "supabase_db"
+        },
+        {
+          "id": "c95b14a6-9ed1-4fa8-af13-e5acfd5e8a17",
+          "title": "휴먼타운2.0 특별건축구역(신영동) 관련 서류",
+          "summary": "자료는 서울 종로구 신영동 특별건축구역의 위치와 지정 배경, 개발 계획을 담았습니다. 특례적용계획서와 디자인 가이드라인을 참고해 자치구 심의를 신청하라는 안내와 관련 서류가 포함됐습니다.",
+          "source": "서울시 도시계획 공식",
+          "url": "https://news.seoul.go.kr/citybuild/archives/544556",
+          "publishedAt": "2026-12-09T05:50:00+00:00",
+          "channel": "real_estate",
+          "fetchOrigin": "supabase_db"
         }
       ],
       "monthlyCharts": [
@@ -951,24 +937,24 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
           "secondaryUnit": "만원/평",
           "highlightMetric": {
             "label": "10월 마감 실거래 요약",
-            "value": "6건 · 연면적 평당 2,528만 원(중앙값)",
-            "deltaText": "전월(9월) 대비 -1건 · 11월(잠정) 4건 집계 중",
+            "value": "6건 · 연면적 평당 중앙 2,528만 원",
+            "deltaText": "전월(9월) 대비 -1건 · 11월(잠정) 4건",
             "tone": "neutral"
           },
           "series": [
             {
               "label": "6월",
-              "primaryValue": 9,
-              "secondaryValue": 6132,
-              "displayPrimary": "9건",
-              "displaySecondary": "6,132만"
+              "primaryValue": 10,
+              "secondaryValue": 5141,
+              "displayPrimary": "10건",
+              "displaySecondary": "5,141만"
             },
             {
               "label": "7월",
-              "primaryValue": 11,
-              "secondaryValue": 8461,
-              "displayPrimary": "11건",
-              "displaySecondary": "8,461만"
+              "primaryValue": 12,
+              "secondaryValue": 7200,
+              "displayPrimary": "12건",
+              "displaySecondary": "7,200만"
             },
             {
               "label": "8월",
@@ -1012,7 +998,7 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
           "chartType": "bok_loan_rate_cap_spread",
           "title": "기업 신규 대출금리(전국) 추이 vs 영등포·여의도 참고 수익률",
           "subtitle": "한국은행 예금은행 기업대출금리(신규취급액, 전국 연 %) 공식 추이와 당사 권역 참고 수익률(총임대료 기준) 비교",
-          "authorityLabel": "기업대출금리: 한국은행 ECOS 예금은행 신규취급액(26.10 공식) | 참고 수익률: 당사 권역 예시(총임대료 기준 · 공식 통계 아님)",
+          "authorityLabel": "기업대출금리: 한국은행 ECOS 예금은행 신규취급액(26.10 잠정치) | 참고 수익률: 당사 권역 예시(총임대료 기준 · 공식 통계 아님)",
           "asOf": "26.10",
           "unit": "%",
           "highlightMetric": {
@@ -1063,13 +1049,13 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
           "sourceMode": "public_db"
         }
       ],
-      "headline": "여의도 삼부 최고 59층, 주거·업무 복합화",
-      "briefingBody": "• 여의도 삼부 부지 대부분이 일반상업지역으로 바뀝니다.\n• 서울 꼬마빌딩은 약세, 중대형은 상대적 강세를 보였습니다.\n• 한국의 재산 관련 세수 비중은 OECD 3년째 1위입니다.",
+      "headline": "여의도 삼부 최고 59층 복합단지로 재건축",
+      "briefingBody": "• 여의도 삼부는 1,735가구와 업무·상업 기능을 갖춥니다.\n• 서울 꼬마빌딩은 약세, 중대형 빌딩은 강세를 보였습니다.\n• 한국은 재산 관련 세수 비중이 OECD에서 3년 연속 1위였습니다.",
       "unitIssues": [
         {
           "id": "2d46737f-b283-4e4b-91c5-324185ef01ad",
-          "title": "여의도 삼부 최고 59층 복합단지 계획 수정가결",
-          "brief": "서울시는 여의도 삼부아파트를 최고 59층 복합단지로 바꾸는 계획을 수정가결했습니다. 부지 대부분이 일반상업지역으로 바뀌어 주거와 업무·상업 기능이 함께 들어섭니다.",
+          "title": "여의도 삼부 최고 59층 복합단지 재건축",
+          "brief": "서울 여의도 삼부아파트가 최고 59층, 1,735가구 규모로 재건축됩니다. 부지 대부분이 일반상업지역으로 바뀌어 업무·상업 기능이 들어섭니다.",
           "memoTone": "sky",
           "channel": "real_estate",
           "topic": "transaction",
@@ -1085,7 +1071,7 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         {
           "id": "73b451f6-b7e6-4724-878e-b673274289b5",
           "title": "서울 꼬마빌딩 약세, 중대형과 온도차",
-          "brief": "국토교통부 실거래가 분석 결과(빌딩온부동산중개), 서울 꼬마빌딩은 약세, 중대형 빌딩은 상대적 강세를 보였습니다. 대출 금리와 만기 차환 조건을 먼저 따져 봐야 합니다.",
+          "brief": "빌딩온부동산중개의 실거래가 분석에서 서울 꼬마빌딩은 약세, 중대형 빌딩은 강세를 보였습니다. 기준금리 인상은 대출 의존도가 높은 개인투자자의 이자 부담을 키웁니다.",
           "memoTone": "amber",
           "channel": "economy_finance",
           "topic": "market_trend",
@@ -1100,8 +1086,8 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         },
         {
           "id": "967693ef-7d4c-4ac0-a2eb-77c48c3a39ff",
-          "title": "한국 재산 관련 세금 비중 OECD 3년 연속 1위",
-          "brief": "한국은 OECD 회원국 중 전체 세수에서 재산 관련 세금이 차지하는 비중이 3년 연속 가장 높았습니다. 세목별 세부담 변화와 보유 기간별 세무 영향을 미리 확인해야 합니다.",
+          "title": "한국 재산 관련 세수 비중 OECD 3년 연속 1위",
+          "brief": "한국은 전체 세수에서 재산 관련 세금의 비중이 OECD 회원국 중 3년 연속 가장 높았습니다. 부동산 취득세·증권거래세와 상속·증여세가 함께 포함됩니다.",
           "memoTone": "peach",
           "channel": "tax_wealth",
           "topic": "tax",
@@ -1112,22 +1098,6 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
           "url": "https://www.mk.co.kr/news/economy/12233054",
           "publishedAt": "2026-12-13T08:33:14+00:00",
           "publishedAtYmd": "2026-12-13",
-          "articleCount": 1
-        },
-        {
-          "id": "4235a326-59b7-4dd6-86c0-78d2f7eb6642",
-          "title": "북촌·서촌 올해 9월까지 나란히 역대 최고 매출",
-          "brief": "쿠시먼앤드웨이크필드 코리아에 따르면 북촌·서촌은 올해 9월까지 나란히 역대 최고 매출을 냈습니다. 관광객 증가와 함께 패션·뷰티 등 쇼핑 상권으로 바뀌었습니다.",
-          "memoTone": "mint",
-          "channel": "commercial_trend",
-          "topic": "commercial_trend",
-          "sentiment": "bullish",
-          "sources": [
-            "아시아경제 부동산"
-          ],
-          "url": "https://view.asiae.co.kr/article/2026120823402351381",
-          "publishedAt": "2026-12-08T21:00:00+00:00",
-          "publishedAtYmd": "2026-12-08",
           "articleCount": 1
         }
       ],
@@ -1161,13 +1131,12 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
       ],
       "dealComments": {
         "DC-GEN2-07": "2020년대에 로비를 리모델링한 여의도권 대로변 오피스로 지상층에 금융사와 대기업 계열사가 입주해 있습니다. 현재 월 임대료는 1억원대입니다. 상세 자료는 비밀유지계약(CA) 체결 후 제공합니다.",
-        "DC-GEN2-06": "대로변 코너 빌딩으로 1층 금융기관과 상층부 전문직 법인이 입주해 있습니다. 현재 월 임대료는 4,900만원대입니다."
+        "DC-GEN2-06": "대로변 코너 빌딩으로 1층에 금융기관이 입점하고 상층부에는 전문직 법인이 입주해 있습니다. 현재 월 임대료는 4,900만원대입니다."
       },
       "clusterUsedFallback": false,
       "modelSlug": "gpt-6.1-terra",
-      "latencyMs": 61029,
+      "latencyMs": 36195,
       "warnings": [
-        "이슈 #2: 카드 글자 수 예산(제목 44자·해설 96자)을 넘어 완결된 문장으로 압축했습니다.",
         "이슈 #3: 카드 글자 수 예산(제목 44자·해설 96자)을 넘어 완결된 문장으로 압축했습니다."
       ],
       "oracles": [
@@ -1175,7 +1144,7 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
           "id": "NL-OR-01",
           "label": "실수집 뉴스 + 실 LLM 클러스터링 직출 · 채널 비중복",
           "passed": true,
-          "detail": "gpt-6.1-terra 실시간 생성 · 이슈 4건(3~5건 가변허용) (61029ms)",
+          "detail": "gpt-6.1-terra 실시간 생성 · 이슈 3건(3~5건 가변허용) (36195ms)",
           "severity": "S0"
         },
         {
@@ -1217,12 +1186,22 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
       "brokerPhone": "02-501-4410",
       "rawCandidateArticles": [
         {
-          "id": "880dac3f-5814-41cd-b556-50ea66140cb7",
-          "title": "연준 금리 올리자 리츠주 흔들…배당 매력까지 약해지나",
-          "summary": "연준의 금리 인상에 리츠주가 흔들리며 배당 매력 약화 가능성이 제기됐습니다. 리츠는 부동산을 매입·개발해 임대수익과 자산운용 수익 등을 배당하며, 상업용 부동산 공실률도 투자심리에 영향을 미칩니다.",
-          "source": "경제·업계 보도",
-          "url": "https://www.pinpointnews.co.kr/news/articleView.html?idxno=513045",
-          "publishedAt": "2026-12-10T07:18:00+00:00",
+          "id": "4522e5ee-e8db-4839-8ebe-fa4e6f84b641",
+          "title": "압구정 12%·역삼 9% 뚝…\"사두면 오른다\" 빌딩 투자공식 깨졌다",
+          "summary": "압구정은 12%, 역삼은 9% 하락하며 ‘사두면 오른다’는 빌딩 투자공식이 깨졌습니다. 강남역 매출의 65.7%, 외국인 매출의 80.1%는 의료·뷰티 부문이었습니다.",
+          "source": "한국경제",
+          "url": "https://www.hankyung.com/article/2026120623941",
+          "publishedAt": "2026-12-06T08:40:00+00:00",
+          "channel": "real_estate",
+          "fetchOrigin": "supabase_db"
+        },
+        {
+          "id": "d595a7d7-51d4-4963-8689-0be6ab144240",
+          "title": "“망해도 이렇게 망할수 있나”…올해 건설업체 폐업신고 5000건 육박",
+          "summary": "역대최대 2006년과 불과 61건差 공사비·금융비용·일감 감소 겹쳐 기준금리 인상기조부담 가중전망올해 건설업쳬 폐업 신고가 5000건에 육박하며 20년 만에 최대 수준으로 치솟았다..",
+          "source": "매일경제 부동산",
+          "url": "https://www.mk.co.kr/news/realestate/12232822",
+          "publishedAt": "2026-12-13T03:52:44+00:00",
           "channel": "economy_finance",
           "fetchOrigin": "supabase_db"
         },
@@ -1234,16 +1213,6 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
           "url": "https://www.mk.co.kr/news/economy/12228951",
           "publishedAt": "2026-12-08T07:06:57+00:00",
           "channel": "tax_wealth",
-          "fetchOrigin": "supabase_db"
-        },
-        {
-          "id": "1c6dc45b-520d-42a7-912b-a147c181c8cc",
-          "title": "서울 성수동에 11층 IT 업무시설 들어선다…용적률 560% 적용",
-          "summary": "서울 성동구 성수동2가에 지상 11층 IT 업무시설이 들어섭니다. 서울시는 1289㎡ 부지의 계획 변경안을 조건부 가결했으며, 용적률 560%가 적용됩니다.",
-          "source": "파이낸셜뉴스 부동산",
-          "url": "https://www.fnnews.com/news/202612040924108159",
-          "publishedAt": "2026-12-04T23:01:33.689173+00:00",
-          "channel": "real_estate",
           "fetchOrigin": "supabase_db"
         },
         {
@@ -1283,16 +1252,16 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
           "source": "매일경제 부동산",
           "url": "https://www.mk.co.kr/news/realestate/12227507",
           "publishedAt": "2026-12-07T01:06:25+00:00",
-          "channel": "real_estate",
+          "channel": "economy_finance",
           "fetchOrigin": "supabase_db"
         },
         {
-          "id": "4522e5ee-e8db-4839-8ebe-fa4e6f84b641",
-          "title": "압구정 12%·역삼 9% 뚝…\"사두면 오른다\" 빌딩 투자공식 깨졌다",
-          "summary": "압구정은 12%, 역삼은 9% 하락하며 ‘사두면 오른다’는 빌딩 투자공식이 깨졌습니다. 강남역 매출의 65.7%, 외국인 매출의 80.1%는 의료·뷰티 부문이었습니다.",
-          "source": "한국경제",
-          "url": "https://www.hankyung.com/article/2026120623941",
-          "publishedAt": "2026-12-06T08:40:00+00:00",
+          "id": "c5d5f83f-67b4-4378-8aa8-8e9177f58fae",
+          "title": "10월 서울 오피스빌딩 거래액 12배 뛰어...대형 거래 영향",
+          "summary": "10월 서울 오피스빌딩 거래액이 대형 거래 영향으로 전월보다 12배 뛰었습니다. 4230억원에 매각된 삼성동 브이플렉스가 거래액의 48%를 차지했고, 삼성물산은 압구정 하이마트를 2000억원에 매입했습니다.",
+          "source": "매일경제 부동산",
+          "url": "https://www.mk.co.kr/news/realestate/12230794",
+          "publishedAt": "2026-12-10T01:55:34+00:00",
           "channel": "real_estate",
           "fetchOrigin": "supabase_db"
         }
@@ -1303,7 +1272,7 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
           "regionKey": "seongsu",
           "regionLabel": "성수·성동 권역",
           "chartType": "molit_tx_price_trend",
-          "title": "성수·성동 통건물 월별 실거래량 · 연면적 평당가 중앙값",
+          "title": "성동구 전체(성수동 포함) 통건물 월별 실거래량 · 연면적 평당가 중앙값",
           "subtitle": "막대: 월 거래건수(건) · 하단: 연면적 평당가 중앙값(만원/평)",
           "authorityLabel": "국토교통부 실거래가 공개시스템 (성동구(11200) 일반 통건물 · 5억 이상 · 해제·지분 제외 · 연면적 평당가 중앙값 · 3건 미만 미산출)",
           "asOf": "2026-10 마감 · 2026-11 신고 집계 중",
@@ -1312,7 +1281,7 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
           "highlightMetric": {
             "label": "10월 마감 실거래 요약",
             "value": "1건 · 평당가 표본 부족(3건 미만)",
-            "deltaText": "전월(9월) 대비 -7건 · 11월(잠정) 5건 집계 중",
+            "deltaText": "전월(9월) 대비 -7건 · 11월(잠정) 5건",
             "tone": "neutral"
           },
           "series": [
@@ -1358,7 +1327,7 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
               "displaySecondary": "5,044만"
             }
           ],
-          "buyerImplication": "성수·성동 일반 통건물(5억 이상) 실거래가 10월 마감 기준 1건 체결되었습니다. 표본이 적어 거래 건물의 입지·규모에 따라 월별 중앙값 변동이 클 수 있으며, 3건 미만 월은 중앙값을 표시하지 않습니다.",
+          "buyerImplication": "성동구 전체(성수동 포함) 일반 통건물(5억 이상) 실거래가 10월 마감 기준 1건 체결되었습니다. 표본이 적어 거래 건물의 입지·규모에 따라 월별 중앙값 변동이 클 수 있으며, 3건 미만 월은 중앙값을 표시하지 않습니다.",
           "isPlaceholder": false,
           "sourceMode": "public_db",
           "completenessStatus": "complete",
@@ -1371,7 +1340,7 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
           "chartType": "bok_loan_rate_cap_spread",
           "title": "기업 신규 대출금리(전국) 추이 vs 성수·성동 참고 수익률",
           "subtitle": "한국은행 예금은행 기업대출금리(신규취급액, 전국 연 %) 공식 추이와 당사 권역 참고 수익률(총임대료 기준) 비교",
-          "authorityLabel": "기업대출금리: 한국은행 ECOS 예금은행 신규취급액(26.10 공식) | 참고 수익률: 당사 권역 예시(총임대료 기준 · 공식 통계 아님)",
+          "authorityLabel": "기업대출금리: 한국은행 ECOS 예금은행 신규취급액(26.10 잠정치) | 참고 수익률: 당사 권역 예시(총임대료 기준 · 공식 통계 아님)",
           "asOf": "26.10",
           "unit": "%",
           "highlightMetric": {
@@ -1422,29 +1391,45 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
           "sourceMode": "public_db"
         }
       ],
-      "headline": "연준 금리 인상, 리츠 배당 매력 약화 우려",
-      "briefingBody": "• 상업용 부동산 공실률도 리츠 투자심리의 변수입니다.\n• 세수는 내년부터 5년간 11조7,427억 원 늘어날 전망입니다.\n• 성수동 IT 업무시설 계획이 용적률 560%로 조건부 가결됐습니다.",
+      "headline": "압구정 빌딩 12% 하락, 매각가 부담",
+      "briefingBody": "• 역삼 빌딩도 9% 하락해 매각가에 부담이 될 수 있습니다.\n• 올해 건설업체 폐업 신고는 5,000건에 육박했습니다.\n• 종부세는 내년부터 5년간 10.5조 원 늘어날 전망입니다.",
       "unitIssues": [
         {
-          "id": "880dac3f-5814-41cd-b556-50ea66140cb7",
-          "title": "연준 금리 인상에 리츠 변동성 확대, 배당 매력 약화 우려",
-          "brief": "연준의 금리 인상에 리츠 변동성이 커지며 배당 매력이 약해질 가능성이 제기됐습니다. 상업용 부동산 공실률도 리츠 투자심리에 변수로 작용합니다.",
-          "memoTone": "amber",
-          "channel": "economy_finance",
-          "topic": "finance",
+          "id": "4522e5ee-e8db-4839-8ebe-fa4e6f84b641",
+          "title": "압구정 빌딩 12%·역삼 빌딩 9% 하락",
+          "brief": "압구정 빌딩은 12%, 역삼 빌딩은 9% 하락해 사두면 오른다는 공식이 흔들렸습니다. 보유 건물의 향후 매각 가격에도 하락 부담이 따를 수 있습니다.",
+          "memoTone": "sky",
+          "channel": "real_estate",
+          "topic": "market_trend",
           "sentiment": "bearish",
           "sources": [
-            "경제·업계 보도"
+            "한국경제"
           ],
-          "url": "https://www.pinpointnews.co.kr/news/articleView.html?idxno=513045",
-          "publishedAt": "2026-12-10T07:18:00+00:00",
-          "publishedAtYmd": "2026-12-10",
+          "url": "https://www.hankyung.com/article/2026120623941",
+          "publishedAt": "2026-12-06T08:40:00+00:00",
+          "publishedAtYmd": "2026-12-06",
+          "articleCount": 1
+        },
+        {
+          "id": "d595a7d7-51d4-4963-8689-0be6ab144240",
+          "title": "올해 건설업체 폐업 신고 5,000건 육박",
+          "brief": "올해 건설업체 폐업 신고가 5,000건에 육박해 역대 최대인 2006년 수준에 근접했습니다. 공사비와 금융비용 부담에 일감 감소까지 겹쳤습니다.",
+          "memoTone": "amber",
+          "channel": "economy_finance",
+          "topic": "economy",
+          "sentiment": "bearish",
+          "sources": [
+            "매일경제 부동산"
+          ],
+          "url": "https://www.mk.co.kr/news/realestate/12232822",
+          "publishedAt": "2026-12-13T03:52:44+00:00",
+          "publishedAtYmd": "2026-12-13",
           "articleCount": 1
         },
         {
           "id": "0c77e8d1-cbe8-4299-96e9-33d023947caf",
-          "title": "개정세법에 내년부터 5년간 세수 11조7,427억 원 증가 전망",
-          "brief": "국회예산정책처는 개정세법에 따라 내년부터 5년간 세수가 11조7,427억 원 늘 것으로 추계했습니다. 세목별 세부담 변화와 보유 기간별 세무 영향을 미리 확인해야 합니다.",
+          "title": "내년부터 5년간 세수 11조7,427억 원 증가 추계",
+          "brief": "국회예산정책처는 개정세법으로 내년부터 5년간 세수가 11조7,427억 원 늘어날 것으로 추계했습니다. 종부세 10.5조 원 증가, 소득·법인세 6조 원 감소 전망입니다.",
           "memoTone": "peach",
           "channel": "tax_wealth",
           "topic": "tax",
@@ -1458,25 +1443,9 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
           "articleCount": 1
         },
         {
-          "id": "1c6dc45b-520d-42a7-912b-a147c181c8cc",
-          "title": "성수동 지상 11층 IT 업무시설에 용적률 560% 적용",
-          "brief": "서울시는 성수동2가 1,289㎡ 부지의 지상 11층 IT 업무시설 계획 변경안을 조건부 가결했습니다. 해당 시설에는 용적률 560%가 적용됩니다.",
-          "memoTone": "sky",
-          "channel": "real_estate",
-          "topic": "development",
-          "sentiment": "bullish",
-          "sources": [
-            "파이낸셜뉴스 부동산"
-          ],
-          "url": "https://www.fnnews.com/news/202612040924108159",
-          "publishedAt": "2026-12-04T23:01:33.689173+00:00",
-          "publishedAtYmd": "2026-12-04",
-          "articleCount": 1
-        },
-        {
           "id": "5b7687ea-100f-4a4a-899c-d14070ff1e87",
-          "title": "무신사 메가스토어 성수, 매장 조성 비용 예산 대비 10% 절감",
-          "brief": "쿠시먼앤드웨이크필드 코리아는 무신사 메가스토어 성수의 프로젝트관리를 맡았습니다. 설계변경 검토로 매장 조성 비용을 예산 대비 10% 절감했다고 밝혔습니다.",
+          "title": "무신사 성수 매장 조성 비용 예산 대비 10% 절감",
+          "brief": "쿠시먼 코리아는 무신사 성수 매장 조성 비용을 예산 대비 10% 절감했다고 밝혔습니다. 설계변경 검토로 비용을 줄였으며 매장은 지하 1층~지상 4층 규모입니다.",
           "memoTone": "mint",
           "channel": "commercial_trend",
           "topic": "commercial_trend",
@@ -1519,22 +1488,21 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         }
       ],
       "dealComments": {
-        "DC-GEN2-04": "성수동1가 준공업지역의 양면 도로 코너에 자리한 정방형 신축부지입니다. 인근 보유 건물의 신축 사업성 비교 사례이며, 준공업지역 용적률 400% 적용은 필지 조건 확인이 필요합니다.",
-        "DC-GEN2-01": "대치동 빌딩은 지상층 만실로 1층 리테일 매장과 상층부 학원·의원이 입주해 있으며, 현재 월 임대료는 3,400만원대입니다. 보유 건물의 임차 구성과 비교해 보세요."
+        "DC-GEN2-04": "성수동1가 양면 도로 코너 신축부지로 지하철역 도보 4분이며, 명도 협의를 마쳤습니다. 보유 건물의 신축 사업성 비교 사례입니다. 준공업지역 용적률 400%는 필지 요건을 갖춰야 적용됩니다.",
+        "DC-GEN2-01": "대치동 임대 빌딩은 지상층 만실로 1층 리테일 매장과 상층부 학원·의원이 입주해 있으며, 현재 월 임대료는 3,400만원대입니다. 보유 건물의 임차 구성과 비교해 보세요."
       },
       "clusterUsedFallback": false,
       "modelSlug": "gpt-6.1-terra",
-      "latencyMs": 53207,
+      "latencyMs": 52623,
       "warnings": [
-        "이슈 #2: 카드 글자 수 예산(제목 44자·해설 96자)을 넘어 완결된 문장으로 압축했습니다.",
-        "이슈 #4: 카드 글자 수 예산(제목 44자·해설 96자)을 넘어 완결된 문장으로 압축했습니다."
+        "이슈 #3: 카드 글자 수 예산(제목 44자·해설 96자)을 넘어 완결된 문장으로 압축했습니다."
       ],
       "oracles": [
         {
           "id": "NL-OR-01",
           "label": "실수집 뉴스 + 실 LLM 클러스터링 직출 · 채널 비중복",
           "passed": true,
-          "detail": "gpt-6.1-terra 실시간 생성 · 이슈 4건(3~5건 가변허용) (53207ms)",
+          "detail": "gpt-6.1-terra 실시간 생성 · 이슈 4건(3~5건 가변허용) (52623ms)",
           "severity": "S0"
         },
         {

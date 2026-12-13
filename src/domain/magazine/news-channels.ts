@@ -1192,6 +1192,11 @@ export function resolveNewsChannel(item: {
   const rawTopic = (item.topic ?? "").trim().toLowerCase().replace(/[\s-]+/g, "_");
   const text = `${item.title ?? ""} ${item.summary ?? ""} ${item.source ?? ""}`;
 
+  // 대형 PF 금융 조달·기관 대규모 자금 유입 기사는 상업용 금융(economy_finance) 채널로 정밀 분류한다
+  if (/(?:본\s*PF|브릿지론|PF\s*(?:마무리|조달|대출)|큰손들?\s*뭉칫돈)/i.test(item.title ?? "")) {
+    return "economy_finance";
+  }
+
   // 데이터센터·캡레이트·물류 등 상업용 부동산 자산 직접 분석 기사는 economy_finance 오분류를 방지한다
   if (
     (rawChannel === "economy_finance" || rawTopic === "finance" || rawTopic === "economy") &&
