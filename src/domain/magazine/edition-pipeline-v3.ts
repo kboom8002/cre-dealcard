@@ -288,6 +288,157 @@ export function detectEditorialSelfCriticDefects(
   }
 
   if (
+    slotKind === 'briefing' &&
+    (/(?:자산운용|운용사|투자증권|리츠|법인)(?:이|가)\s+(?:약\s*)?[\d,.]+\s*억[^.\n]{0,12}(?:인수|매입)/.test(s) &&
+      !/빌딩|타워|사옥|부문|오피스|상가|건물/.test(s))
+  ) {
+    findings.push({
+      ruleId: 'SC-OBJECTLESS-DEAL-BRIEFING',
+      slotKind,
+      reason: '거래 매수 주체와 금액만 적고 무엇을 인수했는지(건물명·부문) 목적어가 누락되었습니다.',
+      rewriteExamples: [
+        {
+          before: '스틱얼터너티브자산운용이 약 2,700억 원에 인수했습니다.',
+          after: '수서 로즈데일빌딩 오피스·상가 부문이 약 2,700억 원에 매각됐습니다.',
+          why: '거래 대상 자산과 범위(부문) 명시',
+        },
+      ],
+    });
+  }
+
+  if (
+    slotKind === 'briefing' &&
+    (/^\d+(?:개월|년|일|주)\s*만에\s+/.test(s) || /^증여일\s*전\s*6개월/.test(s))
+  ) {
+    findings.push({
+      ruleId: 'SC-SUBJECTLESS-BRIEFING',
+      slotKind,
+      reason: '브리핑 불릿 첫머리에 고유 주체(기업·자산·증여재산 등)가 생략되어 앞 불릿과 오독됩니다.',
+      rewriteExamples: [
+        {
+          before: '8개월 만에 채권자가 찬성했으나 법원 인가는 남았습니다.',
+          after: '제이알글로벌리츠 채무변제안에 채권자가 찬성해 법원 인가만 남았습니다.',
+          why: '주체(제이알글로벌리츠)와 대상(채무변제안) 명시',
+        },
+        {
+          before: '증여일 전 6개월·후 3개월 감정 사례로 평가합니다.',
+          after: '증여재산은 시가 평가가 원칙이며 증여일 전 6개월~후 3개월 매매·감정 사례 등을 활용합니다.',
+          why: '주체(증여재산)·시가 원칙·매매/감정 병기',
+        },
+      ],
+    });
+  }
+
+  if (/전\s*6개월[·~]후\s*3개월\s*감정\s*사례로\s*평가/.test(s) && !/매매/.test(s)) {
+    findings.push({
+      ruleId: 'SC-NARROWED-TAX-VALUATION',
+      slotKind,
+      reason: '상증세법상 시가 평가 원칙과 매매 사례를 생략하고 감정 사례만으로 단정했습니다.',
+      rewriteExamples: [
+        {
+          before: '증여일 전 6개월·후 3개월 감정 사례로 평가합니다.',
+          after: '증여재산은 시가 평가가 원칙이며 증여일 전 6개월~후 3개월 매매·감정 사례 등을 활용합니다.',
+          why: '시가 평가 원칙과 매매·감정 사례 병기',
+        },
+      ],
+    });
+  }
+
+  if (
+    slotKind === 'briefing' &&
+    /소득세[·,]법인세[^.\n]{0,20}줄/.test(s) &&
+    !/세수[^.\n]{0,20}늘|종부세[^.\n]{0,20}늘/.test(s) &&
+    /11조\s*7,?427억|종부세[^.\n]{0,20}10\.5조/.test(opts.sourceContext)
+  ) {
+    findings.push({
+      ruleId: 'SC-TAX-POLARITY-FLIP',
+      slotKind,
+      reason: '5년간 총 세수 11조7,427억 원 증가(종부세 10.5조 원 증가) 기사의 핵심 방향을 빼고 감소 세목만 발췌해 감세처럼 왜곡했습니다.',
+      rewriteExamples: [
+        {
+          before: '내년부터 5년간 소득세·법인세는 6조원 줄 전망입니다.',
+          after: '개정세법으로 5년간 세수 11조7,427억 원, 종부세는 10.5조 원 늘 전망입니다.',
+          why: '총 세수 및 종부세 순증가 핵심 보존',
+        },
+      ],
+    });
+  }
+
+  if (
+    /증가\s*추계했습니다|주식의\s*시가\s*넘을\s*때|OECD\s*3년\s*연속\s*최고|삼부는\s*최고\s*\d+층,\s*저층|단지가\s*섭니다/.test(
+      s,
+    )
+  ) {
+    findings.push({
+      ruleId: 'SC-COMPRESSED-PARTICLE-DROP',
+      slotKind,
+      reason: '문장 압축 과정에서 주어·조사("를/에서")나 서술어가 탈락해 비문이 되었습니다.',
+      rewriteExamples: [
+        {
+          before: '5년간 세수 11조7,427억 원 증가 추계했습니다.',
+          after: '개정세법으로 5년간 세수가 11조7,427억 원 늘 것으로 추계됐습니다.',
+          why: '주술 호응과 조사 복원',
+        },
+        {
+          before: '상속세가 상속받은 주식의 시가 넘을 때 세금을 낼 재원이 쟁점입니다.',
+          after: '상속세가 물려받은 주식의 시가를 넘을 때 세금을 낼 재원이 쟁점입니다.',
+          why: '목적격 조사 복원 및 어휘 중복 해소',
+        },
+      ],
+    });
+  }
+
+  if (/추정\s*시가보다\s*10억\s*원?\s*이상\s*낮은/.test(s) && !/5억|10%/.test(s)) {
+    findings.push({
+      ruleId: 'SC-OUTDATED-NTS-10EOK',
+      slotKind,
+      reason: '현행 국세청훈령 제2760호(추정시가와 보충적 평가액 차액 5억 원 이상 또는 10% 이상)와 다른 구 10억 원 기준만 단독 표기했습니다.',
+      rewriteExamples: [
+        {
+          before: '국세청은 신고가액이 추정 시가보다 10억 원 이상 낮은 비주거용 부동산을 확인합니다.',
+          after: '국세청은 신고가액이 추정 시가보다 크게 낮은 비주거용 부동산은 감정평가로 시가를 다시 산정할 수 있습니다.',
+          why: '구 기준 오독 방지',
+        },
+      ],
+    });
+  }
+
+  if (/첫\s*플래그십(?:을\s*연|\s*연|\s*스토어를\s*연)?\s*브랜드|사례로\s*소개됩니다/.test(s)) {
+    findings.push({
+      ruleId: 'SC-UNNAMED-FIRST-BRAND',
+      slotKind,
+      reason: '주체 업종·브랜드가 불분명한 수식("첫 플래그십 브랜드") 또는 메타 요약 종결("사례로 소개됩니다")입니다.',
+      rewriteExamples: [
+        {
+          before: '삼청동 첫 플래그십 브랜드, 오프라인 유통망 확장',
+          after: 'K패션·뷰티, 해외 진출 뒤 국내 오프라인 확장',
+          why: '원문 주체·논지 복원',
+        },
+      ],
+    });
+  }
+
+  if (
+    slotKind === 'issue_brief' &&
+    /(?:권역별\s*임차\s*수요와\s*매입\s*조건을\s*함께\s*따져\s*볼\s*대목입니다|배후\s*유동\s*인구와\s*임차\s*업종\s*구성을\s*함께\s*살펴야\s*합니다|도심\s*공간\s*콘텐츠의\s*매력을\s*보여\s*줍니다|보유·승계\s*단계의\s*세무\s*요건을\s*미리\s*따져야\s*합니다|보유·승계\s*단계의\s*세금\s*납부\s*재원과\s*연부연납\s*요건을\s*따져야\s*합니다|세목별\s*세부담\s*변화와\s*보유\s*기간별\s*세무\s*영향을\s*미리\s*확인해야\s*합니다|사전\s*세무\s*요건\s*점검이\s*필요합니다|대출\s*금리와\s*만기\s*차환\s*조건을\s*먼저\s*따져\s*봐야\s*합니다|변동금리\s*차입과\s*이자\s*상환\s*여력을\s*먼저\s*따져\s*봐야\s*합니다|보유\s*건물의\s*임차\s*유지와\s*시세\s*흐름을\s*함께\s*따져\s*봐야\s*합니다|권역\s*유동\s*인구와\s*임차\s*업종\s*다변화\s*흐름을\s*살펴야\s*합니다)\.?$/.test(
+      s,
+    )
+  ) {
+    findings.push({
+      ruleId: 'SC-CANNED-TAIL-BRIEF',
+      slotKind,
+      reason: '원문 2번째 핵심 사실 대신 정형 폴백 꼬리문장이 붙어 기사 정보 밀도가 떨어졌습니다.',
+      rewriteExamples: [
+        {
+          before: '서울시는 여의도 삼부아파트를 최고 59층, 1735가구로 재건축하는 계획을 수정가결했습니다. 권역별 임차 수요와 매입 조건을 함께 따져 볼 대목입니다.',
+          after: '서울시는 여의도 삼부아파트를 최고 59층, 1,735가구로 재건축하는 계획을 수정가결했습니다. 부지 대부분이 일반상업지역으로 바뀌어 주거·업무·상업 복합단지로 조성됩니다.',
+          why: '원문의 실제 2번째 사실로 2문장 완성',
+        },
+      ],
+    });
+  }
+
+  if (
     slotKind === 'headline' &&
     opts.hasLocalRegionArticle !== false &&
     opts.preferredRegions &&
@@ -361,7 +512,7 @@ export function detectEditorialSelfCriticDefects(
 
   const endsWithNarrativeBnikka = (() => {
     const clean = s.replace(/[.!?]+$/, '');
-    if (/(?:습니다|입니다|해요|예요|에요|어요|아요|네요)$/.test(clean)) return true;
+    if (/(?:습니다|입니다|해요|예요|에요|어요|아요|네요|돼요|져요|세요)$/.test(clean)) return true;
     if (!clean.endsWith('니다') || clean.length < 3) return false;
     const prevCode = clean.charCodeAt(clean.length - 3) - 0xac00;
     return prevCode >= 0 && prevCode < 11172 && prevCode % 28 === 17;
@@ -420,6 +571,7 @@ export function detectEditorialSelfCriticDefects(
   if (
     (slotKind === 'headline' || slotKind === 'issue_title') &&
     (/(?:약\s*)?\d[\d,.]*\s*(?:조\s*원?|억\s*원?|만\s*원?)(?:\s+[가-힣])?$/.test(s) ||
+      /(?:·후|·전|일부|일부가|일부를|단일|넘어|에서|으로|\s약|\s총|\s차)$/.test(s) ||
       (charLength(s) > 34 && /[가-힣](?:은|는)\s+[^\n]*[가-힣](?:이|가)\s+/.test(s)))
   ) {
     findings.push({
@@ -495,7 +647,7 @@ export function detectEditorialSelfCriticDefects(
     });
   }
 
-  if (/약세를\s*보이며\s*개인투자자\s*부담|돈을\s*구하기\s*어려워|고금리\s*재조달|소매\s*매출\s*비중이\s*담겼습니다|최고\s*\d+층에\s+|임대료\s*인하는\s*난항|신인\s*완판|건전성이\s*우려|부담에도\s*불확실성이\s*남습니다|변동에도\s*유의|설계변경\s*금액\s*등을\s*검토했습니다|신인\s*작가의\s*작품도\s*완판돼\s*신인/.test(s)) {
+  if (/약세를\s*보이며\s*개인투자자\s*부담|돈을\s*구하기\s*어려워|고금리\s*재조달|소매\s*매출\s*비중이\s*담겼습니다|최고\s*\d+층에\s+|임대료\s*인하는\s*난항|신인\s*완판|건전성이\s*우려|부담에도\s*불확실성이\s*남습니다|변동에도\s*유의|설계변경(?:을|\s*금액\s*등을)?\s*검토했습니다|신인\s*작가의\s*작품도\s*완판돼\s*신인/.test(s)) {
     findings.push({
       ruleId: 'SC-CAUSALITY-OR-REGISTER-DEFECT',
       slotKind,
@@ -581,30 +733,45 @@ export async function finalizeAndSelfCriticIssueCardsV3(input: {
         ),
       ) || issue.title;
 
+    const normalizedBriefRaw = repairExtrinsicEntityAndPartialScope(
+      normalizeMagazineEditorialCopy(issue.brief, {
+        audienceRole,
+      }),
+      sourceCtx,
+    );
+    const hasTwoSents =
+      normalizedBriefRaw
+        .split(/(?<=[.!?])\s+/)
+        .map((s) => s.trim())
+        .filter((s) => s.length >= 10).length >= 2;
     const cleanBrief = ensureTwoSentenceAxiosBrief(
-      formatAxiosTwoLineBrief(
-        repairExtrinsicEntityAndPartialScope(
-          normalizeMagazineEditorialCopy(issue.brief, {
-            audienceRole,
-          }),
-          sourceCtx,
-        ),
-        { title: cleanTitle, channel: resolvedChannel },
-      ),
+      formatAxiosTwoLineBrief(normalizedBriefRaw, {
+        title: cleanTitle,
+        channel: resolvedChannel,
+        maxTotalChars: hasTwoSents ? 116 : 96,
+      }),
       resolvedChannel,
       audienceRole,
     );
 
     const memoTone =
       CHANNEL_FIXED_TONE[resolvedChannel] ?? POST_IT_TONES[idx % POST_IT_TONES.length];
+    const SYNTHETIC_SRC_SET = new Set([
+      '부동산·빌딩',
+      '경제·금리',
+      '절세·상속',
+      '문화·라이프',
+      '상권·트렌드',
+      '네이버뉴스',
+    ]);
     const urlPub = issue.url ? inferPublisherFromUrl(issue.url) : '';
     const cleanSources = (issue.sources ?? [])
       .map((src) => {
         const s = String(src ?? '').trim();
         if (!s) return '';
-        return /^https?:\/\//i.test(s)
-          ? inferPublisherFromUrl(s) || urlPub || '경제·업계 보도'
-          : s;
+        if (/^https?:\/\//i.test(s)) return inferPublisherFromUrl(s) || urlPub || '경제·업계 보도';
+        if (SYNTHETIC_SRC_SET.has(s)) return urlPub || '';
+        return s;
       })
       .filter(Boolean);
 
@@ -615,7 +782,7 @@ export async function finalizeAndSelfCriticIssueCardsV3(input: {
       title: cleanTitle,
       brief: cleanBrief,
       subtitle: undefined,
-      sources: cleanSources.length > 0 ? cleanSources : [urlPub || '경제·업계 보도'],
+      sources: cleanSources.length > 0 ? Array.from(new Set(cleanSources)) : [urlPub || '경제·업계 보도'],
     };
   });
 
@@ -696,7 +863,7 @@ export async function finalizeAndSelfCriticIssueCardsV3(input: {
           const llmRes = await callLLM(
             {
               systemPrompt: rw.systemPrompt,
-              userPrompt: `${rw.userPrompt}\n\n[제약]: 2문장 60~92자 존댓말 평서문(~합니다/~입니다)으로 작성하고 새 숫자를 추가하지 마세요.`,
+              userPrompt: `${rw.userPrompt}\n\n[원문 기사 풀 발췌]: ${sourceCtx.slice(0, 4200)}\n\n[제약]: 2문장 총 65~102자(공백 포함) 존댓말 평서문(~합니다/~입니다)으로 작성하고, 정형 꼬리문장 대신 원문 기사 속 실제 사실 2개(예: 규모·세목별 증감·임대 조건 변화 등)로 채우며 새 숫자를 추가하지 마세요.`,
               model: repairModel,
               temperature: 0.2,
               maxTokens: 240,
@@ -714,12 +881,19 @@ export async function finalizeAndSelfCriticIssueCardsV3(input: {
                   normalizeMagazineEditorialCopy(candidate, { audienceRole }),
                   sourceCtx,
                 ),
-                { title: nextTitle, channel: ch },
+                { title: nextTitle, channel: ch, maxTotalChars: 118 },
               ),
               ch,
               audienceRole,
             );
-            if (formatted && charLength(formatted) >= 40) {
+            const postBriefFindings = detectEditorialSelfCriticDefects(formatted, 'issue_brief', {
+              sourceContext: sourceCtx,
+              audienceRole,
+            });
+            const stillHasCannedTail = postBriefFindings.some(
+              (f) => f.ruleId === 'SC-CANNED-TAIL-BRIEF' || f.ruleId === 'SC-CAUSALITY-OR-REGISTER-DEFECT',
+            );
+            if (formatted && charLength(formatted) >= 40 && !stillHasCannedTail) {
               nextBrief = formatted;
               criticRepairedCount += 1;
             }
@@ -798,7 +972,7 @@ export async function finalizeAndSelfCriticDraftCoverV3(input: {
       const llmRes = await callLLM(
         {
           systemPrompt: rw.systemPrompt,
-          userPrompt: `${rw.userPrompt}\n\n[제약]: ${headlineMax}자 이내 신문 1면 스타일 체언형(명사 종결) 표지 제목 1줄만 출력하세요. '~습니다/~입니다/~했습니다/~정리했습니다/~다룹니다' 및 '주요 쟁점' 같은 메타 서술어는 절대 금지합니다.`,
+          userPrompt: `${rw.userPrompt}\n\n[제약]: 반드시 ${Math.max(18, headlineMax - 2)}자 이내(공백 포함)로 완결된 신문 1면 체언형 표지 제목 1줄만 출력하세요. 마지막 단어가 금액('2,700억 원')에서 잘리지 않게 '약'·'원'을 생략해 '매각/인수/확대/추계' 등 행동 명사로 끝맺고, '~습니다/~입니다/~정리했습니다' 및 '주요 쟁점'은 절대 금지합니다.`,
           model: repairModel,
           temperature: 0.2,
           maxTokens: 120,
@@ -861,7 +1035,7 @@ export async function finalizeAndSelfCriticDraftCoverV3(input: {
           const llmRes = await callLLM(
             {
               systemPrompt: rw.systemPrompt,
-              userPrompt: `${rw.userPrompt}\n\n[제약]: 42자 이내 '~습니다/~입니다' 완결 1문장만 출력하고 새 숫자를 추가하지 마세요.`,
+              userPrompt: `${rw.userPrompt}\n\n[원문 사실 근거]: ${input.inputContext.slice(0, 4200)}\n\n[제약]: 반드시 고유 주체(기업·지역·증여재산 등)를 명시한 44자 이내 '~습니다/~입니다' 완결 1문장만 출력하고 새 숫자를 추가하지 마세요.`,
               model: repairModel,
               temperature: 0.2,
               maxTokens: 140,

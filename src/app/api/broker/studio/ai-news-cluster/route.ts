@@ -33,7 +33,7 @@ import {
 } from "@/lib/ai-quota-guard";
 import { toApiError } from "@/lib/api-error";
 
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 const log = createModuleLogger("ai-news-cluster");
 
@@ -198,7 +198,7 @@ export async function POST(req: NextRequest) {
         maxTokens: 2800,
         responseFormat: "json_object",
       },
-      { allowMock: false, timeoutMs: 25_000 },
+      { allowMock: false, timeoutMs: 45_000 },
     );
 
     const content = typeof llmRes.content === "string" ? llmRes.content.trim() : "";

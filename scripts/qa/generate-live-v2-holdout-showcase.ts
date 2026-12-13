@@ -685,7 +685,8 @@ async function fetchLiveMonthlyChartsForRegion(
           audienceRole,
           includeConstructionCostChart,
         });
-  } catch {
+  } catch (err) {
+    console.error(`[fetchLiveMonthlyChartsForRegion] ${regionKey} fallback:`, err);
     return buildDefaultMonthlyGraphicPair(regionKey, pair, audienceRole, {
       includeConstructionCostChart,
     });
@@ -1024,6 +1025,7 @@ async function runV2NewsletterCase(
   modelSlug: string,
   usedHeadlines: string[],
   usedEventClusterIds: Set<string>,
+  usedIssueTitles: string[],
 ): Promise<LiveNewsletterCaseRecord> {
   const startedAt = Date.now();
   const preferredRegions = normalizePreferredRegions(seed.preferredRegions);
@@ -1092,6 +1094,7 @@ async function runV2NewsletterCase(
     if (!k || seedSeenUrls.has(k)) continue;
     const cid = item.eventClusterId || buildEventClusterId(item.title, item.publishedAt);
     if (usedEventClusterIds.has(cid)) continue;
+    if (usedIssueTitles.some((ut) => areArticlesSameEvent(ut, item.title))) continue;
     seedSeenUrls.add(k);
     mergedSeedPool.push(item);
   }
@@ -1185,7 +1188,7 @@ async function runV2NewsletterCase(
       maxTokens: 2800,
       responseFormat: "json_object",
     },
-    { allowMock: false, timeoutMs: 65_000 },
+    { allowMock: false, timeoutMs: 45_000 },
   );
 
   const parsedClusterJson = extractJsonIssues(clusterLlmRes.content || "");
@@ -1630,10 +1633,24 @@ async function main(): Promise<void> {
   console.log(`[3/4] Gen-2 Cold Holdout 뉴스레터 6종 생성 중...`);
   const newsletterCases: LiveNewsletterCaseRecord[] = [];
   const usedHeadlines: string[] = [];
-  const usedEventClusterIds = new Set<string>();
+  // 동일 발행 주기(일간/주간/월간) 내에서만 직전 호 사건을 제외해 타 주기 채널 고갈 방지 (프로덕션 동작 일치)
+  const usedEventClusterIdsByCadence: Record<string, Set<string>> = {
+    daily: new Set<string>(),
+    weekly: new Set<string>(),
+    monthly: new Set<string>(),
+  };
+  const usedIssueTitlesByCadence: Record<string, string[]> = {
+    daily: [],
+    weekly: [],
+    monthly: [],
+  };
   const registerUsedEditionClusters = (rec: LiveNewsletterCaseRecord) => {
+    const cKey = rec.cadence || "monthly";
+    const cSet = usedEventClusterIdsByCadence[cKey] ?? (usedEventClusterIdsByCadence[cKey] = new Set<string>());
+    const cTitles = usedIssueTitlesByCadence[cKey] ?? (usedIssueTitlesByCadence[cKey] = []);
     for (const u of rec.unitIssues) {
-      usedEventClusterIds.add(buildEventClusterId(u.title, u.publishedAt));
+      cSet.add(buildEventClusterId(u.title, u.publishedAt));
+      cTitles.push(u.title);
     }
     for (const rawArt of rec.rawCandidateArticles ?? []) {
       const matched = rec.unitIssues.some((u) => {
@@ -1643,7 +1660,8 @@ async function main(): Promise<void> {
         return hits >= 2;
       });
       if (matched) {
-        usedEventClusterIds.add(buildEventClusterId(rawArt.title, rawArt.publishedAt));
+        cSet.add(buildEventClusterId(rawArt.title, rawArt.publishedAt));
+        cTitles.push(rawArt.title);
       }
     }
   };
@@ -1655,13 +1673,15 @@ async function main(): Promise<void> {
       registerUsedEditionClusters(prev);
       continue;
     }
+    const cKey = seed.cadence || "monthly";
     const rec = await runV2NewsletterCase(
       seed,
       harvested.pool,
       dealCardMap,
       modelSlug,
       usedHeadlines,
-      usedEventClusterIds,
+      usedEventClusterIdsByCadence[cKey] ?? new Set<string>(),
+      usedIssueTitlesByCadence[cKey] ?? [],
     );
     usedHeadlines.push(rec.headline);
     registerUsedEditionClusters(rec);

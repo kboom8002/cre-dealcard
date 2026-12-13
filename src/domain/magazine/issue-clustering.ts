@@ -2322,6 +2322,13 @@ export function clusterArticlesIntoFiveIssues(
     clusters.push({ primary: entry.item, related, channel: entry.channel });
   }
 
+  const isCultureRelevant = (item: NewsPoolItem, ch: SpecificNewsChannelId): boolean =>
+    ch !== 'culture_lifestyle' ||
+    !opts.allowVariableCount ||
+    /건축|공간|주택|골목|빌딩|사옥|리모델링|서울|도심|박물관|미술관/.test(
+      `${item.title ?? ''} ${item.summary ?? ''}`,
+    );
+
   // 라운드로빈으로 선호 채널에서 나머지 이슈를 채운다 (pass 0에서는 이미 채운 채널·동일 자문사 브랜드 건너뛰기)
   let pass = 0;
   while (clusters.length < targetCount && pass < targetCount) {
@@ -2333,7 +2340,8 @@ export function clusterArticlesIntoFiveIssues(
         (x) =>
           !usedIds.has(String(x.id ?? x.title)) &&
           !isAlreadyCoveredEvent(x.title, x.summary) &&
-          isEligibleForSlot(x, clusters.length),
+          isEligibleForSlot(x, clusters.length) &&
+          isCultureRelevant(x, ch),
       );
       if (list.length === 0) continue;
       if (opts.allowVariableCount && pass > 0 && clusters.length >= minVariableCount) {
@@ -2369,6 +2377,7 @@ export function clusterArticlesIntoFiveIssues(
       if (clusters.length >= targetCount) break;
       if (usedChannels.has(entry.channel)) continue;
       if (!isEligibleForSlot(entry.item, clusters.length)) continue;
+      if (!isCultureRelevant(entry.item, entry.channel)) continue;
       if (preferDistinctBrand && hasUsedBrandOverlap(entry.item)) continue;
       const key = String(entry.item.id ?? entry.item.title);
       if (usedIds.has(key) || isAlreadyCoveredEvent(entry.item.title, entry.item.summary)) continue;
@@ -2384,10 +2393,13 @@ export function clusterArticlesIntoFiveIssues(
     for (const entry of pool) {
       if (clusters.length >= targetCount) break;
       if (opts.allowVariableCount && clusters.length >= minVariableCount) break;
+      if (opts.allowVariableCount && usedChannels.has(entry.channel)) continue;
+      if (!isCultureRelevant(entry.item, entry.channel)) continue;
       if (preferDistinctBrand && hasUsedBrandOverlap(entry.item)) continue;
       const key = String(entry.item.id ?? entry.item.title);
       if (usedIds.has(key) || isAlreadyCoveredEvent(entry.item.title, entry.item.summary)) continue;
       usedIds.add(key);
+      usedChannels.add(entry.channel);
       recordAgencyBrand(entry.item);
       const related: NewsPoolItem[] = [];
       collectSameEventArticles(entry.item, related);
@@ -2534,7 +2546,7 @@ export function clusterArticlesIntoFiveIssues(
     const uniqueSources = Array.from(new Set(rawSources)).slice(0, 3);
     if (uniqueSources.length === 0) {
       const fallbackPub = inferPublisherFromUrl(primary.url);
-      uniqueSources.push(fallbackPub || NEWS_CHANNEL_MAP[channel]?.shortLabel || '시장 브리핑');
+      uniqueSources.push(fallbackPub || '경제·업계 보도');
     }
 
     const sentiment = inferCreArticleSentiment(primary);

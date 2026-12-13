@@ -152,7 +152,7 @@ function QaLiveShowcaseV2Inner() {
             selectedDeals={activeCase.selectedDeals}
             dealComments={activeCase.dealComments}
             audienceRole={activeCase.audienceRole}
-            collapseSecondaryChart={effectiveScale === "xlarge"}
+            collapseSecondaryChart={false}
             scopeBadgeLabel={(() => {
               const kws = expandRegionKeywords(activeCase.preferredRegions ?? []);
               const issueHay = activeCase.unitIssues.map((u) => `${u.title} ${u.brief}`).join(" ");

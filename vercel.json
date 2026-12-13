@@ -29,10 +29,10 @@
       "maxDuration": 300
     },
     "src/app/api/broker/studio/ai-news-cluster/route.ts": {
-      "maxDuration": 60
+      "maxDuration": 120
     },
     "src/app/api/broker/studio/ai-draft/route.ts": {
-      "maxDuration": 60
+      "maxDuration": 120
     },
     "src/app/api/magazine/issues/route.ts": {
       "maxDuration": 60

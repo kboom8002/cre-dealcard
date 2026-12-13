@@ -50,9 +50,10 @@ export interface L0LintResult {
 }
 
 const NL_PROMO_NOISE_RE =
-  /AI\s*거품|빅테크|첨단\s*대출|생산적\s*금융|종신보험|특판\s*예금|특판\s*적금|파킹통장|주택담보대출|주담대|분양\s*잔금|수분양자\s*잔금|보금자리론|스탬프\s*투어|경품\s*(?:증정|이벤트|추첨)|치킨\s*등\s*경품|보드게임\s*참여|오늘밤\s*서울은|서울윈터페스티벌|야간\s*명소\s*안내\s*캠페인|테마코스\s*안내/i;
+  /AI\s*거품|빅테크|첨단\s*대출|생산적\s*금융|종신보험|사망보험|특판\s*예금|특판\s*적금|파킹통장|주택담보대출|주담대|분양\s*잔금|수분양자\s*잔금|보금자리론|스탬프\s*투어|경품\s*(?:증정|이벤트|추첨)|치킨\s*등\s*경품|보드게임\s*참여|오늘밤\s*서울은|서울윈터페스티벌|야간\s*명소\s*안내\s*캠페인|테마코스\s*안내/i;
 
-const NON_STATION_YEOK_RE = /(?:지역|권역|구역|영역|광역|전역|내역|이역|무역|검역|방역|면역|번역|통역|배역|주역|역할|역세)$/;
+const NON_STATION_YEOK_RE =
+  /(?:지역|권역|구역|영역|광역|전역|내역|이역|무역|검역|방역|면역|번역|통역|배역|주역|역할|역세|지하철역|전철역|환승역|기차역)$/;
 
 function findLeakedStationToken(text: string): string | null {
   for (const m of text.matchAll(/[가-힣0-9]{2,8}역(?![가-힣])/g)) {
@@ -67,6 +68,7 @@ const NL_BROKEN_OVERMASK_PATTERNS: readonly RegExp[] = [
   /([가-힣A-Za-z]{2,})\s+\1(?=\s|$|[,.])/,
   /([가-힣]{2,4})에게\s+\1의\s+/,
   /([가-힣]{2,})(?:을|를)\s+[가-힣\s]{1,12}\1(?:을|를)\s+/,
+  /브이플렉스가를\s+|증가\s*추계했습니다|주식의\s*시가\s*넘을\s*때|역세권에\s*접근\s*가능한|추정\s*시가보다\s*10억\s*원?\s*이상\s*낮은/,
 ];
 
 const NL_UNIT_DISTORTION_RE =
@@ -181,6 +183,16 @@ export function lintNewsletterRecordV2(
     );
   }
 
+  const titlesToCheck = [
+    { slot: "headline", text: nl.headline },
+    ...nl.unitIssues.map((u, idx) => ({ slot: `issue[${idx}].title`, text: u.title })),
+  ];
+  for (const t of titlesToCheck) {
+    if (/(?:·후|·전|일부|\s약|\s총)$/.test(t.text.trim())) {
+      push("L0-NL-09", t.slot, "P0", t.text, "제목 말미가 어절 중간('·후/·전/일부/약/총')에서 절단되었습니다.");
+    }
+  }
+
   // L0-NL-02: Chart metadata & unit leaks
   for (let i = 0; i < nl.monthlyCharts.length; i += 1) {
     const ch = nl.monthlyCharts[i];
@@ -207,6 +219,15 @@ export function lintNewsletterRecordV2(
         "차트 시사점에 '%p' 단위 누락 또는 일관성 없는 현금 비중(60%) 처방이 포함되어 있습니다.",
       );
     }
+    if (nl.audienceRole === "owner" && /매물\s*실사로\s*확인/.test(ch.buyerImplication ?? "")) {
+      push(
+        "L0-NL-02",
+        `chart[${i}].buyerImplication`,
+        "P0",
+        ch.buyerImplication ?? "",
+        "건물주(owner) 호 차트 체크포인트에 매수자용 '매물 실사' 문구가 잔존합니다.",
+      );
+    }
     if (
       ch.regionKey === "seongsu" &&
       !nl.preferredRegions.some((r) => r.includes("광진")) &&
@@ -226,6 +247,9 @@ export function lintNewsletterRecordV2(
   if (STATUTORY_BARE_60_RE.test(allCopy) || STATUTORY_WRONG_WINDOW_RE.test(allCopy)) {
     const m = allCopy.match(STATUTORY_BARE_60_RE) || allCopy.match(STATUTORY_WRONG_WINDOW_RE);
     push("L0-NL-03", "allCopy", "P0", m?.[0] ?? "", "상증세법 제60조 약칭 누락 또는 평가기간 오기(전·후 3개월 / 전후 6개월)가 검출되었습니다.");
+  }
+  if (/전\s*6개월[·~]후\s*3개월\s*감정\s*사례로\s*평가/.test(allCopy) && !/매매·감정|시가/.test(nl.briefingBody)) {
+    push("L0-NL-03", "briefingBody", "P0", nl.briefingBody, "증여재산 시가 평가 원칙과 매매 사례를 생략하고 감정 사례만으로 좁혀 표기했습니다.");
   }
   for (let i = 0; i < nl.unitIssues.length; i += 1) {
     if (/^상증세법\s*제?60조,\s*꼬마빌딩\s*사후\s*감정/.test(nl.unitIssues[i].title.trim())) {
@@ -416,6 +440,9 @@ export function lintNewsletterRecordV2(
   if (isNarrativeBnikka(headlineTrim)) {
     push("L0-NL-08", "headline", "P0", headlineTrim, "표지 제목은 서술문 종결(~습니다/~입니다/~ㅂ니다) 대신 간결한 체언형이어야 합니다.");
   }
+  if (/(?:일부가|일부를|단일|넘어)$|(?:\s|^)차$|(?:약\s*)?\d[\d,.]*\s*(?:조|억|만)(?:\s*원)?$/.test(headlineTrim)) {
+    push("L0-NL-08", "headline", "P0", headlineTrim, "표지 제목이 미완결 어절·금액('일부가'/'단일'/'넘어'/'차'/'2,700억')에서 절단되었습니다.");
+  }
   if (
     /\d+(?:\.\d+)?\s*(?:%포인트|%p|%)$/.test(headlineTrim) &&
     !/(?:인상|인하|동결|차이|변동|부담|확대|축소|급등|하락|돌파|전망|주의|점검|주시)/.test(headlineTrim)
@@ -443,6 +470,9 @@ export function lintNewsletterRecordV2(
     if (hasTruncatedRangeFrom(titleTrim)) {
       push("L0-NL-09", `issue[${i}].title`, "P0", titleTrim, "이슈 제목이 '~부터' 뒤 종결 범위('까지') 없이 절단되었습니다.");
     }
+    if (/(?:일부가|일부를|단일|넘어)$|(?:\s|^)차$|(?:약\s*)?\d[\d,.]*\s*(?:조|억|만)(?:\s*원)?$/.test(titleTrim)) {
+      push("L0-NL-09", `issue[${i}].title`, "P0", titleTrim, "이슈 제목이 미완결 어절·금액('일부가'/'단일'/'넘어'/'차'/'2,700억')에서 절단되었습니다.");
+    }
     const briefTrim = u.brief.trim();
     if (!/(?:다|요|죠)[.!?]$/.test(briefTrim)) {
       push("L0-NL-09", `issue[${i}].brief`, "P0", briefTrim, "이슈 해설 끝맺음이 완결 종결어미가 아닙니다.");
@@ -450,8 +480,11 @@ export function lintNewsletterRecordV2(
     if (/(?:참고할\s*수\s*있습니다|참고할\s*만합니다|비교할\s*만합니다|파악하는\s*데\s*참고할\s*수\s*있습니다|참고할\s*지표입니다|임차\s*수요\s*지표입니다|변화도\s*중요합니다)\.?$/.test(briefTrim)) {
       push("L0-NL-09", `issue[${i}].brief`, "P0", briefTrim, "이슈 해설 끝문장이 공허한 상투 어미('참고할 수 있습니다/지표입니다/변화도 중요합니다')로 마무리되었습니다.");
     }
-    if (/고금리\s*재조달|돈을\s*구하기\s*어려워|이\s*회사는[^.\n]{0,40}자문을\s*제공합니다|약세를\s*보이며\s*개인투자자\s*부담|최고\s*\d+층에\s+|임대료\s*인하는\s*난항|신인\s*완판|건전성이\s*우려|설계변경\s*금액\s*등을\s*검토했습니다/.test(`${titleTrim} ${briefTrim}`)) {
+    if (/고금리\s*재조달|고금리\s*차환을\s*앞둘|돈을\s*구하기\s*어려워|이\s*회사는[^.\n]{0,40}자문을\s*제공합니다|약세를\s*보이며\s*개인투자자\s*부담|최고\s*\d+층에\s+|임대료\s*인하는\s*난항|신인\s*완판|건전성이\s*우려|설계변경(?:을|\s*금액\s*등을)?\s*검토했습니다/.test(`${titleTrim} ${briefTrim}`)) {
       push("L0-NL-09", `issue[${i}].brief`, "P0", `${titleTrim} ${briefTrim}`, "비표준 금융어·구어체·인과 전도·처소격/주술 오류 또는 경쟁 자문사 홍보 문장이 포함되었습니다.");
+    }
+    if (/202\d년\s*1[0-2]월\s*\d{1,2}일부터\s*[1-3]월\s*\d{1,2}일까지/.test(briefTrim)) {
+      push("L0-NL-09", `issue[${i}].brief`, "P0", briefTrim, "연도를 넘기는 행사 기간에서 종료 연도가 생략되었습니다.");
     }
     const sents = briefTrim.split(/(?<=[.!?])\s+/).filter((s) => s.trim().length >= 8);
     if (sents.length < 2) {
@@ -483,6 +516,9 @@ export function lintNewsletterRecordV2(
     const comment = nl.dealComments[deal.id] ?? "";
     if (!comment || comment.trim().length < 20) {
       push("L0-NL-10", `dealComments[${deal.id}]`, "P0", comment, "연결 매물 추천 코멘트가 누락되었거나 과도하게 짧습니다.");
+    }
+    if (/(?:^|[\s,·(])역\s*도보\s*\d+\s*분/.test(comment)) {
+      push("L0-NL-10", `dealComments[${deal.id}]`, "P0", comment, "역명 제거 잔재('역 도보 N분')가 남아 있습니다 ('지하철역 도보 N분' 사용 필수).");
     }
     if (/(?:참고할\s*수\s*있습니다|참고할\s*만합니다|비교할\s*만합니다)\.?$/.test(comment.trim())) {
       push("L0-NL-10", `dealComments[${deal.id}]`, "P0", comment, "추천 매물 코멘트에 공허한 상투 어미('참고할 수 있습니다/만합니다')가 포함되었습니다.");

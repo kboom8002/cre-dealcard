@@ -36,7 +36,7 @@ import {
 } from "@/lib/ai-quota-guard";
 import { toApiError } from "@/lib/api-error";
 
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 const log = createModuleLogger("route");
 
@@ -299,7 +299,7 @@ export async function POST(req: NextRequest) {
         maxTokens: 1200,
         responseFormat: "json_object",
       },
-      { allowMock: false },
+      { allowMock: false, timeoutMs: 45_000 },
     );
 
     if ((llmResult as { isMock?: boolean }).isMock) {

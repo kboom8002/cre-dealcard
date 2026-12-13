@@ -92,9 +92,18 @@ export function MonthlyGlassStatCard({
     chart.chartType === "reference_cost_financing" ||
     chart.unit === "만원/평" ||
     (colCount === 4 && chart.unit === "%" && chart.sourceMode === "reference_benchmark");
+  const isLiveBokRateSeries =
+    chart.chartType === "bok_loan_rate_cap_spread" && chart.sourceMode === "public_db";
   const hasOfficialInSeries = series.some((pt) =>
     /공식|한은/.test(pt.displaySecondary || ""),
   );
+  const authorityLines = authority
+    .split(/\s*\|\s*/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const tableSubtitle = chart.subtitle
+    ? chart.subtitle.replace(/^막대:\s*월\s*거래건수\(건\)\s*·\s*하단(?: 수치)?:/, "표: 월별 거래건수(건) · 우측:")
+    : "";
 
   return (
     <div
@@ -178,19 +187,6 @@ export function MonthlyGlassStatCard({
               </span>
             )}
           </div>
-
-          <span
-            data-testid={sourceTestId}
-            className="text-sm font-semibold"
-            style={{ color: "#475569" }}
-          >
-            {authority}
-            {chart.asOf &&
-            chart.asOf !== "시장 기준 참고치 기준" &&
-            !authority.includes(chart.asOf)
-              ? ` (${chart.asOf})`
-              : ""}
-          </span>
         </div>
 
         {/* 2. 제목 & 대표 핵심 지표 박스 (max-w-[440px] 매거진 단일 컬럼에서는 데스크톱 새창 포함 항상 상하 적층으로 줄깨짐 원천 차단) */}
@@ -209,14 +205,24 @@ export function MonthlyGlassStatCard({
               {chart.title ? <KoreanSafeText text={chart.title} /> : null}
             </h3>
             {chart.subtitle && (
-              <p
-                className="break-keep text-sm font-medium"
-                style={{ color: "#334155" }}
-              >
-                <KoreanSafeText
-                  text={`${chart.subtitle}${chart.unit ? ` · 단위: ${chart.unit}` : ""}`}
-                />
-              </p>
+              <>
+                <p
+                  className="monthly-stat-subtitle-chart break-keep text-sm font-medium"
+                  style={{ color: "#334155" }}
+                >
+                  <KoreanSafeText
+                    text={`${chart.subtitle}${chart.unit && !chart.subtitle.includes(`(${chart.unit})`) ? ` · 단위: ${chart.unit}` : ""}`}
+                  />
+                </p>
+                {tableSubtitle && tableSubtitle !== chart.subtitle && (
+                  <p
+                    className="monthly-stat-subtitle-table hidden break-keep text-sm font-medium"
+                    style={{ color: "#334155" }}
+                  >
+                    <KoreanSafeText text={tableSubtitle} />
+                  </p>
+                )}
+              </>
             )}
           </div>
 
@@ -296,9 +302,35 @@ export function MonthlyGlassStatCard({
             })()}
             {isHorizontalComparison ? (
               <div className="space-y-2.5 pt-1">
+                {isLiveBokRateSeries && (
+                  <p className="text-sm font-extrabold text-slate-700 break-keep">
+                    기업 신규 대출금리 월별 추이 (한국은행 ECOS 공식)
+                  </p>
+                )}
                 {series.map((pt, idx) => {
-                  const rawPct = Math.round((pt.primaryValue / maxPrimary) * 100);
+                  // 실측 금리 시계열(3.5~5.2%)은 3.0% 기점 구간 스케일로 월별 변동폭 변별력을 확보한다
+                  const domainMin = isLiveBokRateSeries ? 3.0 : 0;
+                  const domainMax = isLiveBokRateSeries
+                    ? Math.max(5.0, Math.ceil((maxPrimary + 0.35) * 10) / 10)
+                    : maxPrimary;
+                  const rawPct = Math.round(
+                    ((pt.primaryValue - domainMin) / Math.max(0.2, domainMax - domainMin)) * 100,
+                  );
                   const barWidthPct = Math.max(12, Math.min(100, rawPct));
+                  const refMarkerPct =
+                    isLiveBokRateSeries && chart.referenceLine
+                      ? Math.max(
+                          6,
+                          Math.min(
+                            96,
+                            Math.round(
+                              ((chart.referenceLine.value - domainMin) /
+                                Math.max(0.2, domainMax - domainMin)) *
+                                100,
+                            ),
+                          ),
+                        )
+                      : null;
                   const primaryText = pt.displayPrimary || String(pt.primaryValue);
                   const rawSecondaryText =
                     pt.displaySecondary ||
@@ -363,7 +395,7 @@ export function MonthlyGlassStatCard({
                           {primaryText}
                         </span>
                       </div>
-                      <div className="h-2.5 w-full rounded-full bg-slate-200/80 overflow-hidden">
+                      <div className="relative h-2.5 w-full rounded-full bg-slate-200/80 overflow-hidden">
                         <div
                           className="h-full rounded-full transition-all"
                           style={{
@@ -377,6 +409,14 @@ export function MonthlyGlassStatCard({
                                   : theme.barMuted,
                           }}
                         />
+                        {refMarkerPct !== null && (
+                          <span
+                            aria-hidden="true"
+                            title={chart.referenceLine?.label}
+                            className="pointer-events-none absolute inset-y-0 w-0.5 bg-indigo-900/75"
+                            style={{ left: `${refMarkerPct}%` }}
+                          />
+                        )}
                       </div>
                     </div>
                   );
@@ -386,7 +426,7 @@ export function MonthlyGlassStatCard({
               <div
                 className={`monthly-stat-bars-vertical grid items-end pt-2 ${
                   colCount >= 5
-                    ? "grid-cols-3 sm:grid-cols-6 gap-x-2 gap-y-3"
+                    ? "grid-cols-3 sm:grid-cols-6 gap-x-2 gap-y-4"
                     : colCount === 4
                       ? "grid-cols-4 gap-1.5"
                       : colCount === 3
@@ -397,11 +437,16 @@ export function MonthlyGlassStatCard({
                   minHeight: isPreview ? "7.5rem" : "8.5rem",
                 }}
               >
+                <div className="monthly-stat-table-header hidden border-b border-slate-300 pb-1.5 text-sm font-extrabold text-slate-600">
+                  <span>월</span>
+                  <span>거래건수</span>
+                  <span>평당가(중앙)</span>
+                </div>
                 {series.map((pt, idx) => {
                   const rawPct = Math.round((pt.primaryValue / maxPrimary) * 100);
                   const barHeightPx = Math.max(
                     20,
-                    Math.min(isPreview ? 64 : 76, Math.round(((isPreview ? 64 : 76) * Math.max(24, rawPct)) / 100)),
+                    Math.min(isPreview ? 58 : 68, Math.round(((isPreview ? 58 : 68) * Math.max(24, rawPct)) / 100)),
                   );
                   const isFocal =
                     pt.displaySecondary === "선택 권역" || idx === series.length - 1;
@@ -419,7 +464,7 @@ export function MonthlyGlassStatCard({
                     <div
                       key={`${pt.label}-${idx}`}
                       data-testid="monthly-stat-bar"
-                      className="monthly-stat-vertical-item grid min-w-0 grid-rows-[auto_76px_auto_auto] items-end justify-items-center gap-y-1 text-center"
+                      className="monthly-stat-vertical-item flex min-w-0 flex-col items-center justify-end gap-y-1 rounded-xl bg-slate-50/75 px-1 py-2 text-center"
                     >
                       <span
                         className="monthly-stat-v-val text-sm max-w-full break-keep text-center font-extrabold tabular-nums leading-tight"
@@ -427,7 +472,7 @@ export function MonthlyGlassStatCard({
                       >
                         {primaryText}
                       </span>
-                      <div className="monthly-stat-v-track flex h-[76px] w-full items-end justify-center">
+                      <div className="monthly-stat-v-track flex w-full items-end justify-center pt-0.5">
                         <div
                           className="w-full max-w-[36px] sm:max-w-[44px] rounded-t-lg transition-all"
                           style={{
@@ -514,17 +559,40 @@ export function MonthlyGlassStatCard({
                 </table>
               </div>
             </details>
-            <p className="monthly-stat-footnote text-sm leading-snug text-slate-600 break-keep">
-              출처: {chart.authorityLabel}
-              {chart.asOf && !chart.authorityLabel.includes(chart.asOf) ? ` · 기준: ${chart.asOf}` : ""}
-              {chart.cutoffKst ? ` (마감 ${chart.cutoffKst.slice(0, 10)})` : ""}
-              {hasOfficialInSeries && chart.sourceMode === "reference_benchmark"
-                ? " · 기준금리 외 항목은 총임대료 기준 당사 참고 시뮬레이션(동봉 매물 수익률과 무관)"
-                : ""}
-              {String(chart.chartType).startsWith("molit_")
-                ? " · 주의: 최근 달은 실거래 신고 기한(계약 후 30일) 전이라 추후 건수가 늘어날 수 있습니다."
-                : ""}
-            </p>
+            <div
+              data-testid={sourceTestId}
+              className="monthly-stat-footnote space-y-0.5 text-sm leading-snug text-slate-600 break-keep"
+            >
+              {authorityLines.length > 1 ? (
+                authorityLines.map((line, lIdx) => (
+                  <p key={lIdx} className="m-0">
+                    <KoreanSafeText text={lIdx === 0 ? `출처 · ${line}` : `참고 · ${line}`} />
+                  </p>
+                ))
+              ) : (
+                <p className="m-0">
+                  <KoreanSafeText
+                    text={`출처: ${authority}${
+                      chart.asOf &&
+                      chart.asOf !== "시장 기준 참고치 기준" &&
+                      !authority.includes(chart.asOf)
+                        ? ` · 기준: ${chart.asOf}`
+                        : ""
+                    }${chart.cutoffKst ? ` (마감 ${chart.cutoffKst.slice(0, 10)})` : ""}`}
+                  />
+                </p>
+              )}
+              {hasOfficialInSeries && chart.sourceMode === "reference_benchmark" && (
+                <p className="m-0">
+                  기준금리 외 항목은 총임대료 기준 당사 참고 시뮬레이션(동봉 매물 수익률과 무관)
+                </p>
+              )}
+              {String(chart.chartType).startsWith("molit_") && (
+                <p className="m-0">
+                  주의: 최근 달(잠정)은 실거래 신고 기한(계약 후 30일) 전이라 추후 건수가 늘어날 수 있습니다.
+                </p>
+              )}
+            </div>
           </div>
         )}
 

@@ -405,8 +405,11 @@ function buildNewsletterCaseGrounding(
         ch.asOf &&
         ch.asOf !== "시장 기준 참고치 기준" &&
         !String(ch.authorityLabel ?? "").includes(ch.asOf);
+      const refSuffix = ch.referenceLine
+        ? ` | 기준선=${ch.referenceLine.label}:${ch.referenceLine.displayValue}`
+        : "";
       const chartText = fictionalizeShowcaseTextForEgress(
-        `[${ch.regionLabel}] ${ch.title} | 대표값=${ch.highlightMetric?.value ?? ""} (${ch.highlightMetric?.deltaText ?? ""}) | ${ch.sourceMode === "reference_benchmark" ? "항목" : "시계열"}=[${seriesSummary}] | 출처=${ch.authorityLabel}${showAsOf ? ` (${ch.asOf})` : ""}`,
+        `[${ch.regionLabel}] ${ch.title} | 대표값=${ch.highlightMetric?.value ?? ""} (${ch.highlightMetric?.deltaText ?? ""}) | ${ch.sourceMode === "reference_benchmark" ? "항목" : "시계열"}=[${seriesSummary}]${refSuffix} | 출처=${ch.authorityLabel}${showAsOf ? ` (${ch.asOf})` : ""}`,
       );
       slots.push({
         slotId: `chart[${idx}]`,

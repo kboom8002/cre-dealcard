@@ -15,6 +15,7 @@ import {
   inferPublisherFromUrl,
   isArticleFreshForCadence,
   isCreRelevantArticle,
+  isFactlessOrUnderSpecifiedStub,
   resolveNewsChannel,
   type MagazineCadenceKind,
   type NewsPoolItem,
@@ -76,10 +77,17 @@ function mapDbRowToNewsPoolItem(row: Record<string, unknown>): NewsPoolItem | nu
       : typeof row.content === 'string'
         ? row.content.trim()
         : '';
+  // 구버전 3단 파이프(|) 요약은 '2,742.5㎡ -> 5㎡' 등 수치 절단·왜곡 이력이 있어 제외한다
+  if (rawSummary.includes(' | ') || /\|\s*(?:지구단위계획|매각\s*조건|브로커\s*임플리케이션|추천\s*액션)/.test(rawSummary)) {
+    return null;
+  }
   const cleanSummary = cleanRowSummary(rawSummary);
   const rawUrl = typeof row.url === 'string' ? row.url : undefined;
 
-  if (!isCreRelevantArticle({ title, summary: cleanSummary, topic: String(row.topic ?? ''), url: rawUrl })) {
+  if (
+    !isCreRelevantArticle({ title, summary: cleanSummary, topic: String(row.topic ?? ''), url: rawUrl }) ||
+    isFactlessOrUnderSpecifiedStub(title, cleanSummary)
+  ) {
     return null;
   }
 
@@ -181,7 +189,7 @@ export async function loadStratifiedExternalNewsPoolFromDb(
   const regionCodes = mapPreferredRegionsToStandardCodes(opts.preferredRegions);
   const preferredChannels = Array.isArray(opts.preferredChannels) ? [...opts.preferredChannels] : [];
   const excludeClusters = new Set(opts.excludeEventClusterIds ?? []);
-  const minCompleteness = opts.minCompletenessScore ?? 40;
+  const minCompleteness = opts.minCompletenessScore ?? 48;
   const targetLimit = Math.max(12, Math.min(120, opts.limit ?? 60));
 
   const collected: NewsPoolItem[] = [];
@@ -324,10 +332,23 @@ export async function loadStratifiedExternalNewsPoolFromDb(
         })
       : collected;
 
-  // 4) 동일 사건 중복 제거(다중보도 합산) + 권역 우선·출처등급·채널 균형 층화 선별
+  // 4) 동일 사건 + 동일 권역/동일 가격조정 주제 중복 제거(다중보도 합산) + 권역 우선·출처등급·채널 균형 층화 선별
+  const extractTopicBucketKey = (item: NewsPoolItem): string | null => {
+    const txt = `${item.title} ${item.summary ?? ''}`;
+    const regKey = (item.regions ?? []).find((r) => r !== 'all') ?? '';
+    if (regKey && /(?:매매가|빌딩값|빌딩\s*가격|거래가).*(?:하락|뚝|급락)/.test(txt)) {
+      return `${regKey}:price_drop`;
+    }
+    return null;
+  };
   const deduped: NewsPoolItem[] = [];
   for (const item of regionFiltered) {
-    const existingIdx = deduped.findIndex((prev) => areArticlesSameEvent(prev.title, item.title));
+    const itemBucket = extractTopicBucketKey(item);
+    const existingIdx = deduped.findIndex((prev) => {
+      if (areArticlesSameEvent(prev.title, item.title)) return true;
+      if (itemBucket && extractTopicBucketKey(prev) === itemBucket) return true;
+      return false;
+    });
     if (existingIdx >= 0) {
       const prev = deduped[existingIdx];
       const nextCov = (prev.coverageCount ?? 1) + (item.coverageCount ?? 1);

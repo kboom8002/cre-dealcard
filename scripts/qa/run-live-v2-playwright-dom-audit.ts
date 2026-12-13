@@ -466,6 +466,16 @@ async function main(): Promise<void> {
                 });
               }
             }
+            for (const rowEl of Array.from(
+              xlargeScope.querySelectorAll<HTMLElement>(".monthly-stat-vertical-item"),
+            )) {
+              const r = rowEl.getBoundingClientRect();
+              if (r.height > 76) {
+                xlargeHeaderWraps.push(
+                  `21px 표 행 과다 여백(${Math.round(r.height)}px > 76px): "${(rowEl.innerText || "").replace(/\s+/g, " ").trim().slice(0, 24)}"`,
+                );
+              }
+            }
           }
 
           const hierarchyInversions: Array<{ title: string; titlePx: number; briefPx: number }> = [];

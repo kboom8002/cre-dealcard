@@ -24,9 +24,13 @@ async function main() {
     buildWeeklyMarketDigest,
     recordCollectorHealth,
   } = await import("@/domain/external/cadence-rollup");
-  const { evaluateArticleFactCard, isCleanCreResearchReport } = await import(
+  const { evaluateArticleFactCard, isCleanCreResearchReport, isTruncatedHeadline } = await import(
     "@/domain/external/fact-card-extractor"
   );
+  const { isCreRelevantArticle, isFactlessOrUnderSpecifiedStub } = await import(
+    "@/domain/magazine/news-channels"
+  );
+  const { addDays, todayKst } = await import("@/lib/magazine/kst");
   const args = process.argv.slice(2);
   const monthsArg = args.find((a) => a.startsWith("--months="));
   const months = monthsArg ? Math.max(1, Math.min(12, parseInt(monthsArg.split("=")[1], 10) || 6)) : 6;
@@ -42,6 +46,7 @@ async function main() {
   const skipNews = args.includes("--skip-news");
   const skipMacro = args.includes("--skip-macro");
   const cleanGossipReports = args.includes("--clean-gossip-reports");
+  const purgeLegacyNews = args.includes("--purge-legacy-news");
   const retagRecentNews = args.includes("--retag-recent-news");
 
   const supabase = createServiceClient();
@@ -93,6 +98,93 @@ async function main() {
       await supabase.from("external_reports").delete().in("id", dirtyIds);
     }
     console.log(`   ↳ 오염 리포트 삭제: ${dirtyIds.length}건`);
+  }
+
+  // 2-A) external_news 레거시 오염·만료·저품질 행 전수 정리 (옵션)
+  if (purgeLegacyNews) {
+    console.log("\n🧹 [2-A/5] external_news 레거시 오염·만료·저품질 행 전수 정리...");
+    const cutoffYmd = addDays(todayKst(), -45);
+    const reasons: Record<string, number> = {
+      expired_over_45d: 0,
+      legacy_pipe_summary: 0,
+      truncated_title: 0,
+      truncated_or_thin_summary: 0,
+      irrelevant_or_factless: 0,
+      low_completeness: 0,
+    };
+    const deleteIds: string[] = [];
+    let scanned = 0;
+    let offset = 0;
+    const pageSize = 500;
+    while (true) {
+      const { data: batch, error: qErr } = await supabase
+        .from("external_news")
+        .select("id, title, summary, content, source, url, topic, channel, published_at, created_at, completeness_score")
+        .order("created_at", { ascending: false })
+        .range(offset, offset + pageSize - 1);
+      if (qErr) {
+        console.error("   ↳ 조회 실패:", qErr.message);
+        break;
+      }
+      const list = (batch ?? []) as Array<Record<string, any>>;
+      if (list.length === 0) break;
+      scanned += list.length;
+      for (const r of list) {
+        const title = String(r.title ?? "").trim();
+        const rawSummary = String(r.summary ?? r.content ?? "").trim();
+        const pubYmd = String(r.published_at ?? r.created_at ?? "").slice(0, 10);
+        let reason: string | null = null;
+        if (!pubYmd || pubYmd < cutoffYmd) {
+          reason = "expired_over_45d";
+        } else if (rawSummary.includes(" | ") || /\|\s*(?:지구단위계획|매각\s*조건|브로커\s*임플리케이션|추천\s*액션)/.test(rawSummary)) {
+          reason = "legacy_pipe_summary";
+        } else if (!title || isTruncatedHeadline(title)) {
+          reason = "truncated_title";
+        } else if (rawSummary.length < 70 || (/\.\.\.|…/.test(rawSummary) && rawSummary.length < 180)) {
+          reason = "truncated_or_thin_summary";
+        } else if (
+          !isCreRelevantArticle({
+            title,
+            summary: rawSummary,
+            topic: String(r.topic ?? ""),
+            channel: typeof r.channel === "string" ? r.channel : undefined,
+            url: typeof r.url === "string" ? r.url : undefined,
+          }) ||
+          isFactlessOrUnderSpecifiedStub(title, rawSummary)
+        ) {
+          reason = "irrelevant_or_factless";
+        } else {
+          const card = evaluateArticleFactCard({
+            title,
+            summary: rawSummary,
+            content: typeof r.content === "string" ? r.content : undefined,
+            source: typeof r.source === "string" ? r.source : undefined,
+            url: typeof r.url === "string" ? r.url : undefined,
+            topic: typeof r.topic === "string" ? r.topic : undefined,
+            publishedAt: r.published_at || r.created_at,
+          });
+          if (card.completenessScore < 40) {
+            reason = "low_completeness";
+          }
+        }
+        if (reason) {
+          reasons[reason] = (reasons[reason] ?? 0) + 1;
+          deleteIds.push(String(r.id));
+        }
+      }
+      if (list.length < pageSize) break;
+      offset += pageSize;
+    }
+    let deleted = 0;
+    for (let i = 0; i < deleteIds.length; i += 100) {
+      const chunk = deleteIds.slice(i, i + 100);
+      const { error: delErr } = await supabase.from("external_news").delete().in("id", chunk);
+      if (!delErr) deleted += chunk.length;
+    }
+    console.log(
+      `   ↳ 스캔 ${scanned}건 → 오염·만료 삭제 ${deleted}건 · 보존 ${scanned - deleted}건`,
+      reasons,
+    );
   }
 
   // 2-B) 최근 400건 external_news 8대 권역·채널·팩트카드 재태깅 (옵션)

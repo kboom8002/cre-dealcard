@@ -295,7 +295,7 @@ export function evaluateArticleFactCard(params: {
     rejectReasons.push("MISSING_PUBLISHED_AT");
   }
 
-  // 제목과 본문이 사실상 동일(스텁)하거나 종결어미 없는 단편 개조식 스텁이면 감점
+  // 제목과 본문이 사실상 동일(스텁)하거나 수치·결론 없는 단신 스텁이면 대폭 감점
   const normT = title.replace(/\s+/g, "");
   const normB = body.replace(/\s+/g, "");
   if (normT.length >= 8 && normB.length <= normT.length + 16 && normB.startsWith(normT.slice(0, 12))) {
@@ -304,6 +304,13 @@ export function evaluateArticleFactCard(params: {
   } else if (body.length > 0 && body.length < 70 && !/[다요][.!?]?$/.test(body)) {
     score -= 20;
     rejectReasons.push("NOMINAL_STUB");
+  } else if (
+    verifiedNumbers.length === 0 &&
+    body.length < 100 &&
+    /(?:다뤘습니다|발표했습니다|추진됩니다|우려하고\s*있습니다)\.?$/.test(body)
+  ) {
+    score -= 40;
+    rejectReasons.push("FACTLESS_ANNOUNCEMENT_STUB");
   }
 
   const completenessScore = Math.max(0, Math.min(100, score));

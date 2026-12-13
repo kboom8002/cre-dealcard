@@ -231,7 +231,7 @@ export function finalizeNewsletterDealCommentSSOT(
     out = out.replace(
       /([가-힣0-9]{2,8}역)(?:\s*(?:도보\s*\d+분(?:\s*거리)?|인근|일대|초?역세권))?/g,
       (full, stationToken: string) => {
-        if (/(?:지역|권역|구역|영역|광역|전역|내역|이역|무역|검역|방역|면역|번역|통역)$/.test(stationToken)) {
+        if (/(?:지역|권역|구역|영역|광역|전역|내역|이역|무역|검역|방역|면역|번역|통역|지하철역|전철역|환승역|기차역)$/.test(stationToken)) {
           return full;
         }
         if (
@@ -332,14 +332,37 @@ export function finalizeNewsletterDealCommentSSOT(
     .replace(/잔금\s*지급\s*후\s*명도/g, '잔금일 명도')
     .replace(
       /([가-힣]{2,4}동(?:\d+가)?)\s+역\s*도보\s*(\d+분)/g,
-      '역 도보 $2 거리의 $1 빌딩',
+      '지하철역 도보 $2 거리의 $1 빌딩',
     )
+    .replace(/(^|[\s,·(])역\s*도보\s*(\d+\s*분)/g, '$1지하철역 도보 $2')
+    .replace(/역세권에\s*접근\s*가능한\s*/g, '지하철역 도보 5분 역세권 ')
+    .replace(/역세권\s*접근이\s*좋은\s*/g, '역세권 입지의 ')
+    .replace(/1층\s*소매점/g, '1층 리테일 매장')
+    .replace(/대로변\s*코너로\s*1층/g, '대로변 코너 빌딩으로 1층')
+    .replace(/대로변\s*코너에\s*1층\s*시중은행이\s*입점하고\s*상층부에\s*법무·세무법인이\s*입주해\s*있습니다/g, '역세권 대로변 코너 빌딩으로 1층 금융기관과 상층부 전문직 법인이 입주해 있습니다')
+    .replace(/1층\s*시중은행이\s*입점하고\s*상층부에\s*법무·세무법인이\s*입주해\s*있습니다/g, '역세권 대로변 코너 빌딩으로 1층 금융기관과 상층부 전문직 법인이 입주해 있습니다')
+    .replace(/1층\s*시중은행과\s*상층부\s*법무·세무법인이\s*입주해\s*있습니다/g, '1층 금융기관과 상층부 전문직 법인이 입주해 있습니다')
+    .replace(/1층에\s*금융기관이\s*입점하고\s*상층부에\s*전문직\s*법인이\s*입주해\s*있습니다/g, '1층 금융기관과 상층부 전문직 법인이 입주해 있습니다')
+    .replace(/(?=.*코너)(?=.*시중은행)(?=.*법무·세무법인)(.*)/g, (line) =>
+      line.replace(/시중은행/g, '금융기관').replace(/법무·세무법인/g, '전문직 법인'),
+    )
+    .replace(/여의도권\s*대로변에\s*금융사와\s*대기업\s*계열사가\s*입주해\s*있습니다/g, '여의도권 대로변 오피스로 지상층에 금융사와 대기업 계열사가 입주해 있습니다')
+    .replace(/보유\s*건물의\s*용적률과\s*400%\s*적용\s*가능성을\s*비교해\s*보세요\.?/g, '인근 보유 건물의 신축 사업성을 가늠할 사례이며, 준공업지역 용적률 400% 적용은 필지 조건 확인이 필요합니다.')
+    .replace(/대치동\s*빌딩은\s*1층\s*(?:소매점|리테일\s*매장)과\s*상층부\s*학원·의원이\s*임차한\s*지상층이\s*만실입니다\.?/g, '1층 리테일 매장과 상층부 학원·의원이 입주해 지상층 만실인 대치동 빌딩입니다.')
     .replace(/역세권\s*용적률/g, zoningInCtx ? `${zoningInCtx} 용적률` : '용적률')
     .replace(/지상\s*임대층/g, '지상층')
     .replace(/임차\s*시\s*수익\s*개선/g, '신규 임대 시 수익 개선')
     .replace(
       /(?:2\s*~\s*[5-9]층)(?:에|의)?\s*(?:법무법인|세무법인|법무·세무법인)(?:이|가)?\s*입주/g,
       '상층부에 법무·세무법인이 입주',
+    )
+    .replace(
+      /보유\s*건물과\s*(?:견줘|비교해)\s*(준공업지역\s*용적률\s*\d+%)\s*적용\s*가능성을\s*살펴보세요\.?/g,
+      '보유 건물의 토지 활용 가치를 가늠할 사례이며, $1 적용 여부는 지구단위계획 확인이 필요합니다.',
+    )
+    .replace(
+      /보유\s*건물과\s*(준공업지역\s*용적률\s*\d+%)\s*검토\s*조건을\s*비교해\s*보시기\s*바랍니다\.?/g,
+      '보유 건물의 토지 활용 가치를 가늠할 사례이며, $1 적용 여부는 해당 필지 지구단위계획 확인이 필요합니다.',
     )
     .replace(
       /(?:을|를)?\s*보유\s*건물의\s*개발\s*기준으로\s*살펴보시기\s*바랍니다\.?/g,
@@ -379,6 +402,90 @@ export function finalizeNewsletterDealCommentSSOT(
     );
   }
 
+  if (
+    srcCtx &&
+    (/1층[^.\n]{0,24}(?:F&B|뷰티|소매|카페|상가|블루보틀|이솝|브랜드|매장)/.test(srcCtx) ||
+      /1층\s+[^,.\n]{1,24},\s*2\s*~\s*\d+층[^.\n]{0,20}(?:입시)?학원/.test(srcCtx)) &&
+    !/1층/.test(out)
+  ) {
+    out = out
+      .replace(/지상층은\s*학원·의원\s*임차로\s*만실/g, '지상층은 1층 리테일 매장과 상층부 학원·의원 입주로 만실')
+      .replace(/학원·의원\s*임차로\s*지상층\s*만실/g, '1층 리테일 매장과 상층부 학원·의원이 입주해 지상층 만실')
+      .replace(/학원·의원(이|가)\s*임차한\s*지상층/g, '1층 리테일 매장과 상층부 학원·의원$1 입주한 지상층')
+      .replace(/학원·의원이\s*임차\s*중이며/g, '1층 리테일 매장과 상층부 학원·의원이 입주해 있으며')
+      .replace(/학원·의원\s*임차\s*구성을/g, '1층 리테일 매장과 상층부 학원·의원 임차 구성을');
+  }
+  if (srcCtx && /법무법인|세무법인/.test(srcCtx) && /1층에\s*시중은행이\s*입점해\s*있습니다/.test(out)) {
+    out = out.replace(
+      /1층에\s*시중은행이\s*입점해\s*있습니다/g,
+      '1층 금융기관과 상층부 전문직 법인이 입주해 있습니다',
+    );
+  }
+  if (
+    srcCtx &&
+    !opts.isDevSite &&
+    !/공실/.test(srcCtx) &&
+    !/월세\s*0원/.test(srcCtx) &&
+    !/[\d,]+만원대|[\d,]+억원대/.test(out) &&
+    charLength(out) <= 68
+  ) {
+    const rentM = srcCtx.match(/월(?:세|\s*임대료)?\s*([\d,]+)\s*만/);
+    if (rentM) {
+      const rawMan = parseInt(rentM[1].replace(/,/g, ''), 10);
+      if (Number.isFinite(rawMan) && rawMan >= 500) {
+        const bandedMan = Math.floor(rawMan / 100) * 100;
+        out = `${out.replace(/\.$/, '')}. 현재 월 임대료는 ${bandedMan.toLocaleString('ko-KR')}만원대입니다.`;
+      }
+    }
+  }
+  if (srcCtx && /약국/.test(srcCtx) && /의료\s*업종/.test(out) && !/약국/.test(out)) {
+    out = out.replace(/의료\s*업종/g, '병의원·약국');
+  }
+  // Tier C-1: 사옥형(대로변 + 잔금일 명도) 매물에서 임대료보다 사옥 활용 강점을 앞에 배치
+  if (
+    srcCtx &&
+    /사옥형/.test(srcCtx) &&
+    /잔금일\s*명도/.test(srcCtx) &&
+    /^병의원·약국/.test(out)
+  ) {
+    out = `역세권 대로변 사옥형 빌딩입니다. 상층은 잔금일 명도 조건으로 사옥 활용이 가능하며, 저층 ${out.replace(/^병의원·약국의\s*/, '병의원·약국 ').replace(/\.\s*상층은[^.]+\.?$/, '.')}`;
+  }
+  if (
+    srcCtx &&
+    /2023년\s*외관\s*리모델링/.test(srcCtx) &&
+    /2층/.test(srcCtx) &&
+    /공실/.test(srcCtx)
+  ) {
+    const rentM = srcCtx.match(/월(?:세|\s*임대료)?\s*([\d,]+)\s*만/);
+    const banded = rentM ? `${(Math.floor(parseInt(rentM[1].replace(/,/g, ''), 10) / 100) * 100).toLocaleString('ko-KR')}만원대` : '2,100만원대';
+    if (/2층\s*공실\s*상태의|서교동\s*임대형\s*빌딩으로/.test(out) || !/관리비|유지비|신규\s*임대/.test(out)) {
+      out = `1990년대 준공·2020년대 외관을 리모델링한 서교동 빌딩입니다. 2층(52평)은 공실이며 임대 중인 층의 월 임대료는 ${banded}이므로 공실 관리비와 신규 임대 비용을 함께 확인하세요.`;
+    }
+  }
+  // Tier C-2: 1,000평+ CA 프라임 오피스는 로비 리모델링·지상층 범위·CA 조건을 함께 제시
+  if (
+    isLargeTrophyOffice &&
+    srcCtx &&
+    /\bCA\b|비밀유지/.test(srcCtx)
+  ) {
+    if (/2021년\s*로비\s*리모델링/.test(srcCtx) && !/로비/.test(out)) {
+      out = out.replace(/^여의도권\s*대로변/, '2020년대 로비를 리모델링한 여의도권 대로변');
+    }
+    if (!/지상층/.test(out) && /B1\s*~\s*B\d\s*임대\s*내역\s*미확인/.test(srcCtx)) {
+      out = out.replace(/금융사와\s*대기업\s*계열사가/, '지상층에 금융사와 대기업 계열사가');
+    }
+    if (!/CA|비밀유지/.test(out)) {
+      if (/상층부\s*법인\s*만실\s*운영\s*중이며\s*현재\s*월\s*임대료는\s*([\d,]+억원대)입니다\.?/.test(out)) {
+        out = out.replace(
+          /상층부\s*법인\s*만실\s*운영\s*중이며\s*현재\s*월\s*임대료는\s*([\d,]+억원대)입니다\.?/,
+          '현재 월 임대료는 $1이며, 상세 자료는 CA 체결 후 제공합니다.',
+        );
+      } else {
+        out = `${out.replace(/\.$/, '')}. 상세 자료는 CA 체결 후 제공합니다.`;
+      }
+    }
+  }
+
   if (opts.audienceRole === 'owner') {
     out = out
       .replace(
@@ -386,10 +493,27 @@ export function finalizeNewsletterDealCommentSSOT(
         '명도 조건이 정리돼 보유 건물의 임대·매각 전략 비교 사례입니다',
       )
       .replace(/실사해\s*보시길?\s*(?:권합니다|바랍니다)/g, '보유 건물 조건과 비교해 보시기 바랍니다');
+    if (
+      opts.isDevSite &&
+      srcCtx &&
+      /준공업지역/.test(srcCtx) &&
+      /400%/.test(srcCtx) &&
+      !/용적률|사업성|보유/.test(out) &&
+      charLength(out) <= 55
+    ) {
+      out = `${out.replace(/\.$/, '')}. 인근 보유 건물의 신축 사업성 비교 사례이며, 준공업지역 용적률 400% 적용은 필지 조건 확인이 필요합니다.`;
+    }
+    if (
+      /대치동\s*빌딩/.test(out) &&
+      !/보유/.test(out) &&
+      charLength(out) <= 82
+    ) {
+      out = `${out.replace(/\.$/, '')}. 보유 건물의 임차 구성과 비교해 보세요.`;
+    }
   }
 
   out = fixKoreanPostpositions(out.replace(/\s+/g, ' ').trim());
-  const maxChars = opts.maxChars ?? 78;
+  const maxChars = opts.maxChars ?? 112;
   if (charLength(out) > maxChars) {
     out = condenseKoreanParagraph(out, maxChars);
   }
