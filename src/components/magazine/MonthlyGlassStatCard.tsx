@@ -312,19 +312,19 @@ export function MonthlyGlassStatCard({
               <div className="space-y-2.5 pt-1">
                 {isLiveBokRateSeries && (
                   <p className="text-sm font-extrabold text-slate-700 break-keep">
-                    기업 신규 대출금리 월별 추이 (한국은행 ECOS 공식)
+                    <KoreanSafeText text="기업 신규 대출금리 월별 추이 (한국은행 ECOS 공식)" />
                   </p>
                 )}
                 {series.map((pt, idx) => {
-                  // 실측 금리 시계열(3.5~5.2%)은 3.0% 기점 구간 스케일로 월별 변동폭 변별력을 확보한다
-                  const domainMin = isLiveBokRateSeries ? 3.0 : 0;
+                  // 막대 길이 왜곡(Truncated Axis) 원천 차단을 위해 모든 가로 막대는 반드시 0% 기점에서 산출한다
+                  const domainMin = 0;
                   const domainMax = isLiveBokRateSeries
-                    ? Math.max(5.0, Math.ceil((maxPrimary + 0.35) * 10) / 10)
+                    ? Math.max(5.5, Math.ceil((maxPrimary + 0.5) * 2) / 2)
                     : maxPrimary;
                   const rawPct = Math.round(
                     ((pt.primaryValue - domainMin) / Math.max(0.2, domainMax - domainMin)) * 100,
                   );
-                  const barWidthPct = Math.max(12, Math.min(100, rawPct));
+                  const barWidthPct = Math.max(8, Math.min(100, rawPct));
                   const refMarkerPct =
                     isLiveBokRateSeries && chart.referenceLine
                       ? Math.max(
@@ -429,6 +429,21 @@ export function MonthlyGlassStatCard({
                     </div>
                   );
                 })}
+                {isLiveBokRateSeries && (() => {
+                  const axisMax = Math.max(5.5, Math.ceil((maxPrimary + 0.5) * 2) / 2);
+                  return (
+                    <div
+                      data-testid="monthly-stat-zero-axis"
+                      className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 pt-1 border-t border-slate-200/80 text-sm font-semibold text-slate-500 tabular-nums"
+                    >
+                      <span>0%</span>
+                      {chart.referenceLine && (
+                        <span>기준선 {chart.referenceLine.displayValue}</span>
+                      )}
+                      <span>{axisMax.toFixed(1)}%</span>
+                    </div>
+                  );
+                })()}
               </div>
             ) : (
               <div
@@ -588,7 +603,17 @@ export function MonthlyGlassStatCard({
               {authorityLines.length > 1 ? (
                 authorityLines.map((line, lIdx) => (
                   <p key={lIdx} className="m-0">
-                    <KoreanSafeText text={lIdx === 0 ? `출처 · ${line}` : `참고 · ${line}`} />
+                    <KoreanSafeText
+                      text={
+                        lIdx === 0
+                          ? /^출처/.test(line)
+                            ? line
+                            : `출처 · ${line}`
+                          : /^참고/.test(line)
+                            ? line
+                            : `참고 · ${line}`
+                      }
+                    />
                   </p>
                 ))
               ) : (

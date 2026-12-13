@@ -5,7 +5,7 @@
 import type { Live14CaseShowcaseDataset } from "./live-14case-showcase-types";
 
 export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
-  "generatedAt": "2026-12-13T12:11:29.180Z",
+  "generatedAt": "2026-12-13T12:52:24.239Z",
   "generatorCommand": "npx tsx scripts/qa/generate-live-v2-holdout-showcase.ts",
   "modelSlug": "gpt-6.1-terra",
   "liveNewsFetchedCount": 64,
@@ -299,13 +299,13 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         }
       ],
       "monthlyCharts": [],
-      "headline": "업무·상업시설 경매 사상 첫 1만 건 초과",
-      "briefingBody": "• 전국 일반 상가 공실률은 13.7%를 기록했습니다.\n• 미 연준의 금리 인상에 리츠 배당 매력 약화 우려가 나왔습니다.\n• 쿠시먼은 성수 무신사 매장 조성비를 예산 대비 10% 절감했다고 밝혔습니다.",
+      "headline": "업무·상업시설 경매, 처음 1만 건 돌파",
+      "briefingBody": "• 전국 일반 상가 공실률은 13.7%로 집계됐습니다.\n• 미 연준 금리 인상에 리츠 배당 매력 약화가 우려됩니다.\n• 쿠시먼은 무신사 메가스토어 성수의 매장 조성 비용을 예산 대비 10% 절감했다고 밝혔습니다.",
       "unitIssues": [
         {
           "id": "b3fbef4d-c834-434f-836e-399683e875d0",
           "title": "업무·상업시설 경매 첫 1만 건 돌파",
-          "brief": "업무·상업시설 경매가 처음으로 1만 건을 넘었습니다. 전국 일반 상가 공실률은 13.7%였고 상가 임대가격지수는 0.02% 하락했습니다.",
+          "brief": "업무·상업시설 경매가 처음으로 1만 건을 넘었습니다. 한국부동산원이 집계한 전국 일반 상가 공실률은 13.7%로 공실 부담도 나타났습니다.",
           "memoTone": "sky",
           "channel": "real_estate",
           "topic": "auction",
@@ -320,8 +320,8 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         },
         {
           "id": "880dac3f-5814-41cd-b556-50ea66140cb7",
-          "title": "미 연준 금리 인상에 리츠주 흔들, 배당 매력 우려",
-          "brief": "미국 연방준비제도의 금리 인상에 리츠주가 흔들리며 배당 매력 약화 가능성이 제기됐습니다. 상업용 부동산 공실률도 리츠 투자심리에 영향을 미칩니다.",
+          "title": "미 연준 금리 인상에 리츠 변동성 확대, 배당 매력 우려",
+          "brief": "미국 연방준비제도의 금리 인상에 리츠 변동성이 커지며 배당 매력 약화 가능성이 제기됐습니다. 상업용 부동산 공실률도 리츠 투자심리에 변수로 작용합니다.",
           "memoTone": "amber",
           "channel": "economy_finance",
           "topic": "finance",
@@ -336,8 +336,8 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         },
         {
           "id": "5b7687ea-100f-4a4a-899c-d14070ff1e87",
-          "title": "무신사 메가스토어 성수, 매장 조성비 예산 대비 10% 절감",
-          "brief": "쿠시먼앤드웨이크필드 코리아는 무신사 메가스토어 성수의 매장 조성 비용을 예산 대비 10% 절감했다고 밝혔습니다. 설계변경을 검토했으며 매장은 지하 1층~지상 4층입니다.",
+          "title": "무신사 성수 매장 조성 비용 예산 대비 10% 절감",
+          "brief": "쿠시먼은 무신사 메가스토어 성수의 매장 조성 비용을 예산 대비 10% 절감했다고 밝혔습니다. 설계변경을 검토했으며 매장은 지하 1층~지상 4층 규모입니다.",
           "memoTone": "mint",
           "channel": "commercial_trend",
           "topic": "commercial_trend",
@@ -355,14 +355,14 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
       "dealComments": {},
       "clusterUsedFallback": false,
       "modelSlug": "gpt-6.1-terra",
-      "latencyMs": 38473,
+      "latencyMs": 39173,
       "warnings": [],
       "oracles": [
         {
           "id": "NL-OR-01",
           "label": "실수집 뉴스 + 실 LLM 클러스터링 직출 · 채널 비중복",
           "passed": true,
-          "detail": "gpt-6.1-terra 실시간 생성 · 이슈 3건(2~3건 가변허용) (38473ms)",
+          "detail": "gpt-6.1-terra 실시간 생성 · 이슈 3건(2~3건 가변허용) (39173ms)",
           "severity": "S0"
         },
         {
@@ -734,13 +734,13 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         }
       ],
       "monthlyCharts": [],
-      "headline": "연준 금리 인상에 리츠 배당 매력 약화 우려",
-      "briefingBody": "• 상업용 부동산 공실률도 리츠 투자심리에 영향을 미칩니다.\n• 개정세법으로 종부세는 10.5조원 증가할 전망입니다.\n• 성수동2가 IT 업무시설에 용적률 560%가 적용됩니다.",
+      "headline": "연준 금리 인상, 리츠 변동성 확대·배당 우려",
+      "briefingBody": "• 상업용 부동산 공실률은 리츠 투자심리의 변수입니다.\n• 국회예산정책처는 내년부터 5년간 세수가 11조7,427억 원 늘 것으로 추계했습니다.\n• 성수동2가 업무시설에 용적률 560%가 적용됩니다.",
       "unitIssues": [
         {
           "id": "880dac3f-5814-41cd-b556-50ea66140cb7",
-          "title": "연준 금리 인상에 리츠주 흔들, 배당 매력 약화 우려",
-          "brief": "연준의 금리 인상에 리츠주가 흔들리며 배당 매력 약화 가능성이 제기됐습니다. 상업용 부동산 공실률도 리츠 투자심리에 영향을 미칩니다.",
+          "title": "연준 금리 인상에 리츠 변동성 확대, 배당 매력 약화 우려",
+          "brief": "연준의 금리 인상에 리츠 변동성이 커지며 배당 매력 약화 가능성이 제기됐습니다. 상업용 부동산 공실률도 리츠 투자심리에 변수로 작용합니다.",
           "memoTone": "amber",
           "channel": "economy_finance",
           "topic": "finance",
@@ -756,7 +756,7 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         {
           "id": "0c77e8d1-cbe8-4299-96e9-33d023947caf",
           "title": "국회예산정책처, 내년부터 5년간 세수 11조7,427억 원 증가 추계",
-          "brief": "국회예산정책처는 개정세법으로 내년부터 5년간 세수가 11조7,427억 원 늘 것으로 추계했습니다. 종부세는 10.5조원 늘고 소득세·법인세는 6조원 줄 전망입니다.",
+          "brief": "국회예산정책처는 개정세법으로 내년부터 5년간 세수가 11조7,427억 원 늘 것으로 추계했습니다. 종부세는 10.5조 원 늘지만 소득세·법인세는 6조 원 줄어들 전망입니다.",
           "memoTone": "peach",
           "channel": "tax_wealth",
           "topic": "tax",
@@ -772,7 +772,7 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         {
           "id": "1c6dc45b-520d-42a7-912b-a147c181c8cc",
           "title": "성수동 지상 11층 IT 업무시설, 용적률 560% 적용",
-          "brief": "서울 성동구 성수동2가에 용적률 560%를 적용한 지상 11층 IT 업무시설이 들어섭니다. 서울시는 1,289㎡ 부지의 계획 변경안을 조건부 가결했습니다.",
+          "brief": "서울시는 성동구 성수동2가 1,289㎡ 부지에 용적률 560%를 적용합니다. 매입 조건을 함께 따져 볼 대목입니다.",
           "memoTone": "sky",
           "channel": "real_estate",
           "topic": "development",
@@ -806,14 +806,16 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
       },
       "clusterUsedFallback": false,
       "modelSlug": "gpt-6.1-terra",
-      "latencyMs": 33621,
-      "warnings": [],
+      "latencyMs": 55171,
+      "warnings": [
+        "이슈 #3: 카드 글자 수 예산(제목 44자·해설 96자)을 넘어 완결된 문장으로 압축했습니다."
+      ],
       "oracles": [
         {
           "id": "NL-OR-01",
           "label": "실수집 뉴스 + 실 LLM 클러스터링 직출 · 채널 비중복",
           "passed": true,
-          "detail": "gpt-6.1-terra 실시간 생성 · 이슈 3건(3~5건 가변허용) (33621ms)",
+          "detail": "gpt-6.1-terra 실시간 생성 · 이슈 3건(3~5건 가변허용) (55171ms)",
           "severity": "S0"
         },
         {
@@ -943,12 +945,12 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
           "chartType": "molit_tx_price_trend",
           "title": "영등포구(여의도 포함) 통건물 월별 실거래량 · 연면적 평당가 중앙값",
           "subtitle": "막대: 월 거래건수(건) · 하단: 연면적 평당가 중앙값(만원/평)",
-          "authorityLabel": "국토교통부 실거래가 공개시스템 (통건물 연면적 평당가 중앙값 · 3건 미만 미산출)",
+          "authorityLabel": "국토교통부 실거래가 공개시스템 (영등포구(11560) 일반 통건물 · 5억 이상 · 해제·지분 제외 · 연면적 평당가 중앙값 · 3건 미만 미산출)",
           "asOf": "2026-10 마감 · 2026-11 신고 집계 중",
           "unit": "건",
           "secondaryUnit": "만원/평",
           "highlightMetric": {
-            "label": "최근 마감월(10월) 실거래 요약",
+            "label": "10월 마감 실거래 요약",
             "value": "6건 · 연면적 평당 2,528만 원(중앙값)",
             "deltaText": "전월(9월) 대비 -1건 · 11월(잠정) 4건 집계 중",
             "tone": "neutral"
@@ -997,7 +999,7 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
               "displaySecondary": "2,165만"
             }
           ],
-          "buyerImplication": "영등포·여의도 통건물 실거래가 10월 마감 기준 6건 체결되었습니다. 표본이 적어 거래 건물의 입지·규모에 따라 월별 중앙값 변동이 클 수 있으며, 3건 미만 월은 중앙값을 표시하지 않습니다.",
+          "buyerImplication": "영등포구(여의도 포함) 일반 통건물(5억 이상) 실거래가 10월 마감 기준 6건 체결되었습니다. 표본이 적어 거래 건물의 입지·규모에 따라 월별 중앙값 변동이 클 수 있으며, 3건 미만 월은 중앙값을 표시하지 않습니다.",
           "isPlaceholder": false,
           "sourceMode": "public_db",
           "completenessStatus": "complete",
@@ -1061,13 +1063,13 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
           "sourceMode": "public_db"
         }
       ],
-      "headline": "여의도 삼부 1,735가구 재건축 수정가결",
-      "briefingBody": "• 여의도 삼부아파트는 최고 59층 재건축으로 업무·상업 기능이 더해집니다.\n• 금리 인상에 서울 꼬마빌딩은 약세, 중대형 빌딩은 상대적 강세였습니다.\n• 한국은 재산 관련 세수 비중이 OECD 3년 연속 1위였습니다.",
+      "headline": "여의도 삼부 최고 59층, 주거·업무 복합화",
+      "briefingBody": "• 여의도 삼부 부지 대부분이 일반상업지역으로 바뀝니다.\n• 서울 꼬마빌딩은 약세, 중대형은 상대적 강세를 보였습니다.\n• 한국의 재산 관련 세수 비중은 OECD 3년째 1위입니다.",
       "unitIssues": [
         {
           "id": "2d46737f-b283-4e4b-91c5-324185ef01ad",
-          "title": "여의도 삼부 최고 59층 재건축, 상업지역 전환",
-          "brief": "서울시가 여의도 삼부아파트를 최고 59층, 1,735가구로 재건축하는 계획을 수정가결했습니다. 부지 대부분이 일반상업지역으로 바뀌어 업무·상업 기능이 더해집니다.",
+          "title": "여의도 삼부 최고 59층 복합단지 계획 수정가결",
+          "brief": "서울시는 여의도 삼부아파트를 최고 59층 복합단지로 바꾸는 계획을 수정가결했습니다. 부지 대부분이 일반상업지역으로 바뀌어 주거와 업무·상업 기능이 함께 들어섭니다.",
           "memoTone": "sky",
           "channel": "real_estate",
           "topic": "transaction",
@@ -1082,8 +1084,8 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         },
         {
           "id": "73b451f6-b7e6-4724-878e-b673274289b5",
-          "title": "기준금리 인상에 서울 꼬마빌딩 약세",
-          "brief": "국토교통부 실거래가 분석 결과 서울 꼬마빌딩은 약세, 중대형 빌딩은 강세였습니다. 기준금리 인상으로 대출 의존도가 높은 개인투자자가 많은 꼬마빌딩 시장이 타격을 받았습니다.",
+          "title": "서울 꼬마빌딩 약세, 중대형과 온도차",
+          "brief": "국토교통부 실거래가 분석 결과(빌딩온부동산중개), 서울 꼬마빌딩은 약세, 중대형 빌딩은 상대적 강세를 보였습니다. 대출 금리와 만기 차환 조건을 먼저 따져 봐야 합니다.",
           "memoTone": "amber",
           "channel": "economy_finance",
           "topic": "market_trend",
@@ -1098,8 +1100,8 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         },
         {
           "id": "967693ef-7d4c-4ac0-a2eb-77c48c3a39ff",
-          "title": "한국 재산 관련 세수 비중, OECD 3년 연속 1위",
-          "brief": "한국은 전체 세수에서 재산 관련 세금이 차지하는 비중이 OECD 회원국 중 3년 연속 가장 높았습니다. 세목별 세부담 변화와 보유 기간별 세무 영향을 미리 확인해야 합니다.",
+          "title": "한국 재산 관련 세금 비중 OECD 3년 연속 1위",
+          "brief": "한국은 OECD 회원국 중 전체 세수에서 재산 관련 세금이 차지하는 비중이 3년 연속 가장 높았습니다. 세목별 세부담 변화와 보유 기간별 세무 영향을 미리 확인해야 합니다.",
           "memoTone": "peach",
           "channel": "tax_wealth",
           "topic": "tax",
@@ -1114,8 +1116,8 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         },
         {
           "id": "4235a326-59b7-4dd6-86c0-78d2f7eb6642",
-          "title": "북촌·서촌 올해 9월까지 매출 역대 최고",
-          "brief": "쿠시먼앤드웨이크필드 코리아에 따르면 북촌·서촌은 올해 9월까지 나란히 역대 최고 매출을 기록했습니다. 관광객이 늘며 패션·뷰티 쇼핑 상권으로 바뀌었습니다.",
+          "title": "북촌·서촌 올해 9월까지 나란히 역대 최고 매출",
+          "brief": "쿠시먼앤드웨이크필드 코리아에 따르면 북촌·서촌은 올해 9월까지 나란히 역대 최고 매출을 냈습니다. 관광객 증가와 함께 패션·뷰티 등 쇼핑 상권으로 바뀌었습니다.",
           "memoTone": "mint",
           "channel": "commercial_trend",
           "topic": "commercial_trend",
@@ -1163,7 +1165,7 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
       },
       "clusterUsedFallback": false,
       "modelSlug": "gpt-6.1-terra",
-      "latencyMs": 54100,
+      "latencyMs": 61029,
       "warnings": [
         "이슈 #2: 카드 글자 수 예산(제목 44자·해설 96자)을 넘어 완결된 문장으로 압축했습니다.",
         "이슈 #3: 카드 글자 수 예산(제목 44자·해설 96자)을 넘어 완결된 문장으로 압축했습니다."
@@ -1173,7 +1175,7 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
           "id": "NL-OR-01",
           "label": "실수집 뉴스 + 실 LLM 클러스터링 직출 · 채널 비중복",
           "passed": true,
-          "detail": "gpt-6.1-terra 실시간 생성 · 이슈 4건(3~5건 가변허용) (54100ms)",
+          "detail": "gpt-6.1-terra 실시간 생성 · 이슈 4건(3~5건 가변허용) (61029ms)",
           "severity": "S0"
         },
         {
@@ -1303,61 +1305,60 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
           "chartType": "molit_tx_price_trend",
           "title": "성수·성동 통건물 월별 실거래량 · 연면적 평당가 중앙값",
           "subtitle": "막대: 월 거래건수(건) · 하단: 연면적 평당가 중앙값(만원/평)",
-          "authorityLabel": "국토교통부 실거래가 공개시스템 (통건물 연면적 평당가 중앙값 · 3건 미만 미산출)",
+          "authorityLabel": "국토교통부 실거래가 공개시스템 (성동구(11200) 일반 통건물 · 5억 이상 · 해제·지분 제외 · 연면적 평당가 중앙값 · 3건 미만 미산출)",
           "asOf": "2026-10 마감 · 2026-11 신고 집계 중",
           "unit": "건",
           "secondaryUnit": "만원/평",
           "highlightMetric": {
-            "label": "최근 마감월(10월) 실거래 요약",
-            "value": "4건 · 연면적 평당 3,529만 원(중앙값)",
-            "deltaText": "전월(9월) 대비 -12건 · 11월(잠정) 7건 집계 중",
+            "label": "10월 마감 실거래 요약",
+            "value": "1건 · 평당가 표본 부족(3건 미만)",
+            "deltaText": "전월(9월) 대비 -7건 · 11월(잠정) 5건 집계 중",
             "tone": "neutral"
           },
           "series": [
             {
               "label": "6월",
-              "primaryValue": 23,
-              "secondaryValue": 3878,
-              "displayPrimary": "23건",
-              "displaySecondary": "3,878만"
+              "primaryValue": 14,
+              "secondaryValue": 6525,
+              "displayPrimary": "14건",
+              "displaySecondary": "6,525만"
             },
             {
               "label": "7월",
-              "primaryValue": 13,
-              "secondaryValue": 8178,
-              "displayPrimary": "13건",
-              "displaySecondary": "8,178만"
+              "primaryValue": 12,
+              "secondaryValue": 8671,
+              "displayPrimary": "12건",
+              "displaySecondary": "8,671만"
             },
             {
               "label": "8월",
-              "primaryValue": 17,
-              "secondaryValue": 4433,
-              "displayPrimary": "17건",
-              "displaySecondary": "4,433만"
+              "primaryValue": 13,
+              "secondaryValue": 4906,
+              "displayPrimary": "13건",
+              "displaySecondary": "4,906만"
             },
             {
               "label": "9월",
-              "primaryValue": 16,
-              "secondaryValue": 3578,
-              "displayPrimary": "16건",
-              "displaySecondary": "3,578만"
+              "primaryValue": 8,
+              "secondaryValue": 6263,
+              "displayPrimary": "8건",
+              "displaySecondary": "6,263만"
             },
             {
               "label": "10월",
-              "primaryValue": 4,
-              "secondaryValue": 3529,
-              "displayPrimary": "4건",
-              "displaySecondary": "3,529만"
+              "primaryValue": 1,
+              "displayPrimary": "1건",
+              "displaySecondary": "표본 부족"
             },
             {
               "label": "11월(잠정)",
-              "primaryValue": 7,
-              "secondaryValue": 3892,
-              "displayPrimary": "7건",
-              "displaySecondary": "3,892만"
+              "primaryValue": 5,
+              "secondaryValue": 5044,
+              "displayPrimary": "5건",
+              "displaySecondary": "5,044만"
             }
           ],
-          "buyerImplication": "성수·성동 통건물 실거래가 10월 마감 기준 4건 체결되었습니다. 표본이 적어 거래 건물의 입지·규모에 따라 월별 중앙값 변동이 클 수 있으며, 3건 미만 월은 중앙값을 표시하지 않습니다.",
+          "buyerImplication": "성수·성동 일반 통건물(5억 이상) 실거래가 10월 마감 기준 1건 체결되었습니다. 표본이 적어 거래 건물의 입지·규모에 따라 월별 중앙값 변동이 클 수 있으며, 3건 미만 월은 중앙값을 표시하지 않습니다.",
           "isPlaceholder": false,
           "sourceMode": "public_db",
           "completenessStatus": "complete",
@@ -1421,13 +1422,13 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
           "sourceMode": "public_db"
         }
       ],
-      "headline": "연준 긴축에 리츠주 흔들",
-      "briefingBody": "• 리츠 투자심리는 상업용 부동산 공실률에도 영향을 받습니다.\n• 국회는 5년 세수 11조7,427억 원, 종부세 10.5조 원 증가를 추계했습니다.\n• 성수동2가 지상 11층 IT 업무시설 계획이 조건부 가결됐습니다.",
+      "headline": "연준 금리 인상, 리츠 배당 매력 약화 우려",
+      "briefingBody": "• 상업용 부동산 공실률도 리츠 투자심리의 변수입니다.\n• 세수는 내년부터 5년간 11조7,427억 원 늘어날 전망입니다.\n• 성수동 IT 업무시설 계획이 용적률 560%로 조건부 가결됐습니다.",
       "unitIssues": [
         {
           "id": "880dac3f-5814-41cd-b556-50ea66140cb7",
-          "title": "연준 금리 인상에 리츠주 흔들·배당 매력 약화 우려",
-          "brief": "연준의 금리 인상에 리츠주가 흔들리며 배당 매력이 약해질 가능성이 제기됐습니다. 상업용 부동산 공실률도 리츠 투자심리에 영향을 미칩니다.",
+          "title": "연준 금리 인상에 리츠 변동성 확대, 배당 매력 약화 우려",
+          "brief": "연준의 금리 인상에 리츠 변동성이 커지며 배당 매력이 약해질 가능성이 제기됐습니다. 상업용 부동산 공실률도 리츠 투자심리에 변수로 작용합니다.",
           "memoTone": "amber",
           "channel": "economy_finance",
           "topic": "finance",
@@ -1442,8 +1443,8 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         },
         {
           "id": "0c77e8d1-cbe8-4299-96e9-33d023947caf",
-          "title": "내년부터 5년간 세수 11조7,427억 원 증가 전망",
-          "brief": "국회예산정책처는 개정세법에 따라 내년부터 5년간 세수가 11조7,427억 원 늘 것으로 추계했습니다. 종부세는 10.5조원 늘고 소득세·법인세는 6조원 줄 전망입니다.",
+          "title": "개정세법에 내년부터 5년간 세수 11조7,427억 원 증가 전망",
+          "brief": "국회예산정책처는 개정세법에 따라 내년부터 5년간 세수가 11조7,427억 원 늘 것으로 추계했습니다. 세목별 세부담 변화와 보유 기간별 세무 영향을 미리 확인해야 합니다.",
           "memoTone": "peach",
           "channel": "tax_wealth",
           "topic": "tax",
@@ -1458,8 +1459,8 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         },
         {
           "id": "1c6dc45b-520d-42a7-912b-a147c181c8cc",
-          "title": "성수동2가 지상 11층 IT 업무시설 계획 조건부 가결",
-          "brief": "서울시는 성수동2가 1,289㎡ 부지의 지상 11층 IT 업무시설 건립 계획 변경안을 조건부 가결했습니다. 해당 시설에는 용적률 560%가 적용됩니다.",
+          "title": "성수동 지상 11층 IT 업무시설에 용적률 560% 적용",
+          "brief": "서울시는 성수동2가 1,289㎡ 부지의 지상 11층 IT 업무시설 계획 변경안을 조건부 가결했습니다. 해당 시설에는 용적률 560%가 적용됩니다.",
           "memoTone": "sky",
           "channel": "real_estate",
           "topic": "development",
@@ -1474,8 +1475,8 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         },
         {
           "id": "5b7687ea-100f-4a4a-899c-d14070ff1e87",
-          "title": "무신사 성수 매장 조성 비용 예산 대비 10% 절감",
-          "brief": "쿠시먼앤드웨이크필드 코리아는 무신사 메가스토어 성수의 매장 조성 비용을 예산 대비 10% 절감했다고 밝혔습니다. 권역 유동 인구와 임차 업종 다변화 흐름을 살펴야 합니다.",
+          "title": "무신사 메가스토어 성수, 매장 조성 비용 예산 대비 10% 절감",
+          "brief": "쿠시먼앤드웨이크필드 코리아는 무신사 메가스토어 성수의 프로젝트관리를 맡았습니다. 설계변경 검토로 매장 조성 비용을 예산 대비 10% 절감했다고 밝혔습니다.",
           "memoTone": "mint",
           "channel": "commercial_trend",
           "topic": "commercial_trend",
@@ -1518,22 +1519,22 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         }
       ],
       "dealComments": {
-        "DC-GEN2-04": "성수동1가 양면 도로 코너의 정방형 신축부지로, 기존 건물 명도 협의가 완료됐습니다. 인근 보유 건물의 신축 사업성 비교 사례이며, 준공업지역 용적률 400% 적용은 필지 조건 확인이 필요합니다.",
-        "DC-GEN2-01": "대치동 빌딩은 지상층 만실로 1층 리테일 매장과 상층부 학원·의원이 입주해 있으며 현재 월 임대료는 3,400만원대입니다. 보유 건물의 임차 구성과 비교해 보세요."
+        "DC-GEN2-04": "성수동1가 준공업지역의 양면 도로 코너에 자리한 정방형 신축부지입니다. 인근 보유 건물의 신축 사업성 비교 사례이며, 준공업지역 용적률 400% 적용은 필지 조건 확인이 필요합니다.",
+        "DC-GEN2-01": "대치동 빌딩은 지상층 만실로 1층 리테일 매장과 상층부 학원·의원이 입주해 있으며, 현재 월 임대료는 3,400만원대입니다. 보유 건물의 임차 구성과 비교해 보세요."
       },
       "clusterUsedFallback": false,
       "modelSlug": "gpt-6.1-terra",
-      "latencyMs": 72182,
+      "latencyMs": 53207,
       "warnings": [
-        "이슈 #4: 카드 글자 수 예산(제목 44자·해설 96자)을 넘어 완결된 문장으로 압축했습니다.",
-        "글자 수 한도(24자)를 넘어 완결된 문장으로 축약했습니다."
+        "이슈 #2: 카드 글자 수 예산(제목 44자·해설 96자)을 넘어 완결된 문장으로 압축했습니다.",
+        "이슈 #4: 카드 글자 수 예산(제목 44자·해설 96자)을 넘어 완결된 문장으로 압축했습니다."
       ],
       "oracles": [
         {
           "id": "NL-OR-01",
           "label": "실수집 뉴스 + 실 LLM 클러스터링 직출 · 채널 비중복",
           "passed": true,
-          "detail": "gpt-6.1-terra 실시간 생성 · 이슈 4건(3~5건 가변허용) (72182ms)",
+          "detail": "gpt-6.1-terra 실시간 생성 · 이슈 4건(3~5건 가변허용) (53207ms)",
           "severity": "S0"
         },
         {

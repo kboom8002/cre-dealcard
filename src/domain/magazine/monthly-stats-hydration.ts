@@ -83,10 +83,18 @@ export const MONTHLY_GRAPHIC_PAIR_PRESETS: readonly MonthlyChartPairPreset[] = [
 
 export const REGION_SIGUNGU_CODES: Readonly<Record<MonthlyRegionKey, readonly string[]>> = {
   gbd: ['11680', '11650'],
-  seongsu: ['11200', '11215'],
+  seongsu: ['11200'],
   ybd: ['11560'],
   mapo_yongsan: ['11440', '11170'],
   cbd: ['11110', '11140'],
+};
+
+const REGION_SIGUNGU_SCOPE_LABEL: Readonly<Record<MonthlyRegionKey, string>> = {
+  gbd: '강남구(11680)·서초구(11650)',
+  seongsu: '성동구(11200)',
+  ybd: '영등포구(11560)',
+  mapo_yongsan: '마포구(11440)·용산구(11170)',
+  cbd: '종로구(11110)·중구(11140)',
 };
 
 const ALL_PAIR_MAP: Readonly<Record<MonthlyChartPairId, readonly [MonthlyChartType, MonthlyChartType]>> = {
@@ -111,7 +119,7 @@ export function resolveMonthlyGraphicPair(rawPairId: unknown): {
 
 export const REGION_DISTRICT_KEYWORDS: Readonly<Record<MonthlyRegionKey, readonly string[]>> = {
   gbd: ['강남구', '서초구', '역삼', '논현', '신사', '서초'],
-  seongsu: ['성동구', '광진구', '성수', '왕십리', '자양'],
+  seongsu: ['성동구', '성수', '왕십리'],
   ybd: ['영등포구', '여의도', '당산', '양평', '문래'],
   mapo_yongsan: ['마포구', '용산구', '홍대', '합정', '연남', '한남'],
   cbd: ['종로구', '중구', '을지로', '광화문', '명동'],
@@ -962,20 +970,25 @@ export function hydrateMonthlyChartsFromDbRows(
             ? `${completedLast.label} ${completedLast.displayPrimary}(${completedPrev.label} 대비 ${diff}건)`
             : `${completedLast.label} ${completedLast.displayPrimary}(${completedPrev.label}과 동일)`;
       const hasAnyMedianSample = series.some((pt) => pt.secondaryValue !== undefined);
+      const dbRegionBadgeLabel =
+        regionKey === 'ybd' ? '영등포구(여의도 포함)' : preset.label;
+      const dbDistrictHeading =
+        regionKey === 'ybd' ? '영등포구(여의도 포함)' : meta.primaryDistrict;
+      const dbSigunguScope = REGION_SIGUNGU_SCOPE_LABEL[regionKey];
       liveTxChart = {
         id: `${regionKey}-molit_tx_price_trend`,
         regionKey,
-        regionLabel: preset.label,
+        regionLabel: dbRegionBadgeLabel,
         chartType: 'molit_tx_price_trend',
         title: hasAnyMedianSample
-          ? `${meta.primaryDistrict} 통건물 월별 실거래량 · ${unitBasisLabel} 중앙값`
-          : `${meta.primaryDistrict} 통건물 월별 실거래 건수 추이`,
+          ? `${dbDistrictHeading} 통건물 월별 실거래량 · ${unitBasisLabel} 중앙값`
+          : `${dbDistrictHeading} 통건물 월별 실거래 건수 추이`,
         subtitle: hasAnyMedianSample
           ? `막대: 월 거래건수(건) · 하단 수치: ${unitBasisLabel} 중앙값(만원/평)`
           : '막대: 월별 통건물 실거래 신고 건수(건)',
         authorityLabel: hasAnyMedianSample
-          ? `국토교통부 실거래가 공개시스템 (통건물 ${unitBasisLabel} 중앙값)`
-          : '국토교통부 실거래가 공개시스템 (신고기한 30일 반영 집계)',
+          ? `국토교통부 실거래가 공개시스템 (${dbSigunguScope} 일반 통건물 · 5억 이상 · 해제·지분 제외 · ${unitBasisLabel} 중앙값 · 3건 미만 미산출)`
+          : `국토교통부 실거래가 공개시스템 (${dbSigunguScope} 일반 통건물 · 5억 이상 · 해제·지분 제외 · 신고기한 30일 반영)`,
         asOf: isIncompleteFetch
           ? `${sortedMonths[completedLastIdx]} 일부 수집 (상한/오류로 누락 가능)`
           : latestIsProvisional
@@ -989,8 +1002,8 @@ export function hydrateMonthlyChartsFromDbRows(
           label: isIncompleteFetch
             ? `최근 관측 거래건수 (일부 수집) · 중앙 ${unitBasisLabel}`
             : latestIsProvisional
-              ? `최근 마감월(${completedLast.label}) 거래 · 중앙 ${unitBasisLabel}`
-              : `최근 집계 거래건수 · 중앙 ${unitBasisLabel}`,
+              ? `${completedLast.label} 마감 실거래 요약`
+              : `최근 집계 실거래 요약`,
           value: completedLast.displaySecondary && completedLast.secondaryValue !== undefined
             ? `${completedLast.displayPrimary} · ${unitBasisLabel} 중앙 ${completedLast.displaySecondary}`
             : completedLast.displayPrimary,
@@ -1002,7 +1015,7 @@ export function hydrateMonthlyChartsFromDbRows(
           tone: isIncompleteFetch ? 'neutral' : diff >= 0 ? 'positive' : 'neutral',
         },
         series,
-        buyerImplication: `${meta.primaryDistrict} 통건물 실거래가 ${completedLast.label} 마감 기준 ${completedLast.displayPrimary} 체결되었습니다. 표본이 적어 거래 건물의 입지·규모에 따라 월별 중앙값 변동이 클 수 있으며, 3건 미만 월은 중앙값을 표시하지 않습니다.`,
+        buyerImplication: `${dbDistrictHeading} 일반 통건물(5억 이상) 실거래가 ${completedLast.label} 마감 기준 ${completedLast.displayPrimary} 체결되었습니다. 표본이 적어 거래 건물의 입지·규모에 따라 월별 중앙값 변동이 클 수 있으며, 3건 미만 월은 중앙값을 표시하지 않습니다.`,
         isPlaceholder: false,
         sourceMode: 'public_db',
       };
@@ -1136,8 +1149,11 @@ export function hydrateMonthlyChartsFromRpcRows(
         : diff < 0
           ? `전월(${completedPrev.label}) 대비 ${diff}건`
           : `전월(${completedPrev.label})과 동일`;
-    const txRegionBadgeLabel = regionKey === 'ybd' ? '영등포구(여의도 포함)' : preset.label;
-    const txDistrictHeading = regionKey === 'ybd' ? '영등포구(여의도 포함)' : meta.primaryDistrict;
+    const txRegionBadgeLabel =
+      regionKey === 'ybd' ? '영등포구(여의도 포함)' : preset.label;
+    const txDistrictHeading =
+      regionKey === 'ybd' ? '영등포구(여의도 포함)' : meta.primaryDistrict;
+    const txSigunguScope = REGION_SIGUNGU_SCOPE_LABEL[regionKey];
     const unitAreaPrefix = useLandBasis ? '대지' : '연면적';
     liveTxChart = {
       id: `${regionKey}-molit_tx_price_trend`,
@@ -1146,7 +1162,7 @@ export function hydrateMonthlyChartsFromRpcRows(
       chartType: 'molit_tx_price_trend',
       title: `${txDistrictHeading} 통건물 월별 실거래량 · ${unitBasisLabel} 중앙값`,
       subtitle: `막대: 월 거래건수(건) · 하단: ${unitBasisLabel} 중앙값(만원/평)`,
-      authorityLabel: `국토교통부 실거래가 공개시스템 (통건물 ${unitBasisLabel} 중앙값 · 3건 미만 미산출)`,
+      authorityLabel: `국토교통부 실거래가 공개시스템 (${txSigunguScope} 일반 통건물 · 5억 이상 · 해제·지분 제외 · ${unitBasisLabel} 중앙값 · 3건 미만 미산출)`,
       asOf: latestIsProvisional
         ? `${completedLastYm} 마감 · ${latestYm} 신고 집계 중`
         : `${latestYm} 마감 집계`,
@@ -1154,12 +1170,12 @@ export function hydrateMonthlyChartsFromRpcRows(
       secondaryUnit: '만원/평',
       highlightMetric: {
         label: latestIsProvisional
-          ? `최근 마감월(${completedLast.label}) 실거래 요약`
+          ? `${completedLast.label} 마감 실거래 요약`
           : `최근 집계 실거래 요약`,
         value:
           completedLast.secondaryValue !== undefined && completedLast.displaySecondary
             ? `${completedLast.displayPrimary} · ${unitAreaPrefix} 평당 ${completedLast.displaySecondary} 원(중앙값)`
-            : completedLast.displayPrimary,
+            : `${completedLast.displayPrimary} · 평당가 표본 부족(3건 미만)`,
         deltaText:
           input.txCompletenessStatus === 'partial' || input.txCompletenessStatus === 'missing'
             ? '일부 구간만 수집됨 · 전월 대비 미산출'
@@ -1174,7 +1190,7 @@ export function hydrateMonthlyChartsFromRpcRows(
               : 'neutral',
       },
       series,
-      buyerImplication: `${meta.primaryDistrict} 통건물 실거래가 ${completedLast.label} 마감 기준 ${completedLast.displayPrimary} 체결되었습니다. 표본이 적어 거래 건물의 입지·규모에 따라 월별 중앙값 변동이 클 수 있으며, 3건 미만 월은 중앙값을 표시하지 않습니다.`,
+      buyerImplication: `${txDistrictHeading} 일반 통건물(5억 이상) 실거래가 ${completedLast.label} 마감 기준 ${completedLast.displayPrimary} 체결되었습니다. 표본이 적어 거래 건물의 입지·규모에 따라 월별 중앙값 변동이 클 수 있으며, 3건 미만 월은 중앙값을 표시하지 않습니다.`,
       isPlaceholder: false,
       sourceMode: 'public_db',
       completenessStatus: input.txCompletenessStatus ?? 'complete',
