@@ -852,11 +852,22 @@ export function normalizeMagazineEditorialCopy(
       "10월 서울 오피스 거래액의 48%를 삼성동 브이플렉스가",
     )
     .replace(/브이플렉스가를\s+/g, "브이플렉스가 ")
+    .replace(/10월\s*브이플렉스가\s*서울\s*거래액의\s*48%/g, "10월 브이플렉스가 서울 오피스빌딩 거래액의 48%")
+    .replace(/서울\s*거래액의\s*48%/g, "서울 오피스빌딩 거래액의 48%")
+    .replace(/(^|•\s+)삼부는\s+/gm, "$1여의도 삼부아파트는 ")
+    .replace(/(^|•\s+)삼부\s+재건축안은\s+/gm, "$1여의도 삼부 재건축안은 ")
+    .replace(/검토\s*등을\s*통해\s*/g, "검토로 ")
+    .replace(/늘\s*듯합니다/g, "늘 전망입니다")
+    .replace(/2020년대\s+(외관|로비)(을|를)/g, "2020년대에 $1$2")
+    .replace(/(?<!비밀유지계약\()CA\s*체결\s*후/g, "비밀유지계약(CA) 체결 후")
+    .replace(/역세권\s*이용이\s*가능하고/g, "지하철역 도보권 입지로")
     .replace(/강남\s*꼬마빌딩은\s*중·상층부의\s*새\s*임차\s*수요가\s*필요합니다/g, "강남 꼬마빌딩 중·상층부 공실은 소형 오피스 등 새 임차 수요 발굴이 관건입니다")
     .replace(/중·상층부는\s*허용\s*용도와\s*법규에\s*맞춰\s*소형\s*오피스\s*등\s*새\s*임차\s*수요를\s*찾아야\s*합니다/g, "중·상층부 공실은 허용 용도와 법규 범위에서 소형 오피스 등 새 임차 수요로 채우는 방안이 제시됩니다");
 
   if (opts?.isHeadline) {
     out = out
+      .replace(/^(?:빌딩온|쿠시먼)(?:\s*분석)?,?\s*/, "")
+      .replace(/주거·업무$/, "주거·업무 복합")
       .replace(/빌딩\s*조달/g, "매수 자금 조달")
       .replace(/중대형은\s*강세/g, "중대형과 온도차")
       .replace(/약세·중대형\s*강세/g, "약세, 중대형과 온도차")
@@ -983,12 +994,6 @@ export function repairExtrinsicEntityAndPartialScope(
         );
       }
     }
-  }
-  if (/K패션·뷰티/.test(factBookContext)) {
-    out = out
-      .replace(/삼청동(?:에)?\s*첫\s*플래그십(?:을|\s*스토어를)?\s*연\s*브랜드(?:가|는)?/g, "삼청동에 첫 플래그십을 연 K패션·뷰티 업계가")
-      .replace(/삼청동\s*첫\s*플래그십\s*연\s*브랜드/g, "K패션·뷰티, 삼청동 첫 플래그십")
-      .replace(/업계가가/g, "업계가");
   }
   return out
     .replace(/부문\s*(?:업무|오피스)·상가(?:\s*일부)?/g, "부문")
@@ -1423,7 +1428,7 @@ export function repairAxiosClusterOutputBlock(
     const rawBrief = formatAxiosTwoLineBrief(groundedBrief, {
       title,
       channel,
-      maxTotalChars: hasTwoGroundedSents ? 118 : AXIOS_BRIEF_MAX_CHARS,
+      maxTotalChars: hasTwoGroundedSents ? 132 : AXIOS_BRIEF_MAX_CHARS,
     });
     const brief = ensureTwoSentenceAxiosBrief(rawBrief, channel, audienceRole);
 

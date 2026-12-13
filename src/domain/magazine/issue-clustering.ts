@@ -2044,15 +2044,15 @@ export function clusterArticlesIntoFiveIssues(
       }
     }
     score += regionMatches * 24;
-    // 비선호 하위권역(북촌·서촌·종로 등) 단독 중심 기사는 설정 권역 밖 이탈 방지를 위해 감점
+    // 비선호 하위권역(북촌·서촌·종로·경희궁길·삼청동 등) 단독 중심 기사는 설정 권역 밖 이탈 방지를 위해 감점
     const NON_MATCHED_SEOUL_SUBZONE_RE =
-      /(?:북촌|서촌|종로|을지로|명동|광화문|여의도|영등포|성수|마포|홍대|연남|서교|합정|강남|서초|송파|잠실|용산|한남|이태원|강동|천호|분당|판교)/;
+      /(?:북촌|서촌|종로|을지로|명동|광화문|경희궁길|삼청동|인사동|신당동|여의도|영등포|성수|마포|홍대|연남|서교|합정|강남|서초|송파|잠실|용산|한남|이태원|강동|천호|분당|판교)/;
     const hasForeignDistrictFocusInTitle =
       expandedRegions.length > 0 &&
       regionMatches === 0 &&
-      NON_MATCHED_SEOUL_SUBZONE_RE.test(String(item.title ?? ''));
+      NON_MATCHED_SEOUL_SUBZONE_RE.test(`${item.title ?? ''} ${String(item.summary ?? '').slice(0, 80)}`);
     if (hasForeignDistrictFocusInTitle) {
-      score -= 24;
+      score -= 34;
     }
     // 해외 미술품 경매(아트바젤·바스키아 등)처럼 한국 상업용 부동산과 무관한 라이프 기사는 대폭 감점해 가변 개수 모드에서 억지 충원 방지
     if (
@@ -2322,12 +2322,16 @@ export function clusterArticlesIntoFiveIssues(
     clusters.push({ primary: entry.item, related, channel: entry.channel });
   }
 
-  const isCultureRelevant = (item: NewsPoolItem, ch: SpecificNewsChannelId): boolean =>
-    ch !== 'culture_lifestyle' ||
-    !opts.allowVariableCount ||
-    /건축|공간|주택|골목|빌딩|사옥|리모델링|서울|도심|박물관|미술관/.test(
-      `${item.title ?? ''} ${item.summary ?? ''}`,
-    );
+  const isCultureRelevant = (item: NewsPoolItem, ch: SpecificNewsChannelId): boolean => {
+    if (ch !== 'culture_lifestyle' || !opts.allowVariableCount) return true;
+    const hay = `${item.title ?? ''} ${item.summary ?? ''}`;
+    if (!/건축|공간|주택|골목|빌딩|사옥|리모델링|서울|도심|박물관|미술관/.test(hay)) return false;
+    if (expandedRegions.length > 0) {
+      const matchesLocal = expandedRegions.some((rk) => rk.length >= 2 && hay.includes(rk));
+      if (!matchesLocal) return false;
+    }
+    return true;
+  };
 
   // 라운드로빈으로 선호 채널에서 나머지 이슈를 채운다 (pass 0에서는 이미 채운 채널·동일 자문사 브랜드 건너뛰기)
   let pass = 0;

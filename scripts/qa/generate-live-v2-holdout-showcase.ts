@@ -91,6 +91,7 @@ import {
   inferPublisherFromUrl,
   isArticleFreshForCadence,
   isCreRelevantArticle,
+  isFactlessOrUnderSpecifiedStub,
   resolveNewsChannel,
   type NewsChannelId,
   type NewsPoolItem,
@@ -369,6 +370,7 @@ async function harvestLiveExternalNewsPool(): Promise<{
                 : undefined;
               if (!isArticleFreshForCadence(publishedAt, "monthly")) continue;
               if (!desc || isBodylessNewsStub({ title, summary: desc })) continue;
+              if (/(?:\.\.\.|…)\s*$/.test(title) || isFactlessOrUnderSpecifiedStub(title, desc)) continue;
               if (!isCreRelevantArticle({ title, summary: desc, url: link })) continue;
               seenUrls.add(link);
               const ch = resolveNewsChannel({

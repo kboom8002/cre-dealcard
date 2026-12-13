@@ -103,7 +103,7 @@ async function main(): Promise<void> {
 
   const catalog = buildLive14GroundingCatalog(filteredDataset, dataset.dealCardCases);
   const evaluatedBuild = newsletterOnly
-    ? `cre-live-v4-nl-r3-${resolveGitShortSha()}`
+    ? `cre-live-v4-nl-r4-${resolveGitShortSha()}`
     : `cre-live-v3-r5-${resolveGitShortSha()}`;
 
   const nlSheetName = "contact-sheet-live-v2-newsletter.png";
@@ -335,6 +335,12 @@ async function main(): Promise<void> {
 
   for (const f of filesToWrite) {
     fs.writeFileSync(f.absPath, f.text, "utf8");
+  }
+
+  const corruptedEgressMatch = bundleMd.match(/일대,\d|일대\s*㎡|일대\s*[~-]\s*\d+\s*층|샘플동/);
+  if (corruptedEgressMatch) {
+    console.error(`❌ 반출 번들 과잉 마스킹 어절/수치 훼손 검출: "${corruptedEgressMatch[0]}"`);
+    process.exit(1);
   }
 
   console.log(`[3/3] CC-05 외부 반출 보안 감사 실행 중...`);

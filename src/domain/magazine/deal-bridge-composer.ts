@@ -336,7 +336,11 @@ export function finalizeNewsletterDealCommentSSOT(
     )
     .replace(/(^|[\s,·(])역\s*도보\s*(\d+\s*분)/g, '$1지하철역 도보 $2')
     .replace(/역세권에\s*접근\s*가능한\s*/g, '지하철역 도보 5분 역세권 ')
+    .replace(/역세권\s*이용이\s*가능하고/g, '지하철역 도보권 입지로')
     .replace(/역세권\s*접근이\s*좋은\s*/g, '역세권 입지의 ')
+    .replace(/(?:^|\s)\d{1,2}m\s*대로변/g, (m) => (m.startsWith(' ') ? ' 대로변' : '대로변'))
+    .replace(/2020년대\s+(외관|로비)(을|를)/g, '2020년대에 $1$2')
+    .replace(/(?<!비밀유지계약\()CA\s*체결\s*후/g, '비밀유지계약(CA) 체결 후')
     .replace(/1층\s*소매점/g, '1층 리테일 매장')
     .replace(/대로변\s*코너로\s*1층/g, '대로변 코너 빌딩으로 1층')
     .replace(/대로변\s*코너에\s*1층\s*시중은행이\s*입점하고\s*상층부에\s*법무·세무법인이\s*입주해\s*있습니다/g, '역세권 대로변 코너 빌딩으로 1층 금융기관과 상층부 전문직 법인이 입주해 있습니다')
@@ -415,9 +419,9 @@ export function finalizeNewsletterDealCommentSSOT(
       .replace(/학원·의원이\s*임차\s*중이며/g, '1층 리테일 매장과 상층부 학원·의원이 입주해 있으며')
       .replace(/학원·의원\s*임차\s*구성을/g, '1층 리테일 매장과 상층부 학원·의원 임차 구성을');
   }
-  if (srcCtx && /법무법인|세무법인/.test(srcCtx) && /1층에\s*시중은행이\s*입점해\s*있습니다/.test(out)) {
+  if (srcCtx && /법무법인|세무법인/.test(srcCtx) && /1층에는?\s*시중은행이\s*입점해\s*있습니다/.test(out)) {
     out = out.replace(
-      /1층에\s*시중은행이\s*입점해\s*있습니다/g,
+      /1층에는?\s*시중은행이\s*입점해\s*있습니다/g,
       '1층 금융기관과 상층부 전문직 법인이 입주해 있습니다',
     );
   }
@@ -459,7 +463,7 @@ export function finalizeNewsletterDealCommentSSOT(
     const rentM = srcCtx.match(/월(?:세|\s*임대료)?\s*([\d,]+)\s*만/);
     const banded = rentM ? `${(Math.floor(parseInt(rentM[1].replace(/,/g, ''), 10) / 100) * 100).toLocaleString('ko-KR')}만원대` : '2,100만원대';
     if (/2층\s*공실\s*상태의|서교동\s*임대형\s*빌딩으로/.test(out) || !/관리비|유지비|신규\s*임대/.test(out)) {
-      out = `1990년대 준공·2020년대 외관을 리모델링한 서교동 빌딩입니다. 2층(52평)은 공실이며 임대 중인 층의 월 임대료는 ${banded}이므로 공실 관리비와 신규 임대 비용을 함께 확인하세요.`;
+      out = `1990년대에 준공하고 2020년대에 외관을 리모델링한 서교동 빌딩입니다. 2층(52평)은 공실이며 임대 중인 층의 월 임대료는 ${banded}입니다. 공실 관리비와 신규 임대 비용도 함께 확인하세요.`;
     }
   }
   // Tier C-2: 1,000평+ CA 프라임 오피스는 로비 리모델링·지상층 범위·CA 조건을 함께 제시
@@ -469,19 +473,32 @@ export function finalizeNewsletterDealCommentSSOT(
     /\bCA\b|비밀유지/.test(srcCtx)
   ) {
     if (/2021년\s*로비\s*리모델링/.test(srcCtx) && !/로비/.test(out)) {
-      out = out.replace(/^여의도권\s*대로변/, '2020년대 로비를 리모델링한 여의도권 대로변');
+      out = out.replace(/^여의도권\s*대로변/, '2020년대에 로비를 리모델링한 여의도권 대로변');
     }
     if (!/지상층/.test(out) && /B1\s*~\s*B\d\s*임대\s*내역\s*미확인/.test(srcCtx)) {
       out = out.replace(/금융사와\s*대기업\s*계열사가/, '지상층에 금융사와 대기업 계열사가');
     }
     if (!/CA|비밀유지/.test(out)) {
-      if (/상층부\s*법인\s*만실\s*운영\s*중이며\s*현재\s*월\s*임대료는\s*([\d,]+억원대)입니다\.?/.test(out)) {
+      if (/상층부\s*법인\s*만실\s*운영\s*중이며\s*(?:현재\s*)?월\s*임대료는\s*([\d,]+억원대)입니다\.?/.test(out)) {
         out = out.replace(
-          /상층부\s*법인\s*만실\s*운영\s*중이며\s*현재\s*월\s*임대료는\s*([\d,]+억원대)입니다\.?/,
-          '현재 월 임대료는 $1이며, 상세 자료는 CA 체결 후 제공합니다.',
+          /상층부\s*법인\s*만실\s*운영\s*중이며\s*(?:현재\s*)?월\s*임대료는\s*([\d,]+억원대)입니다\.?/,
+          '현재 월 임대료는 $1이며, 상세 자료는 비밀유지계약(CA) 체결 후 제공합니다.',
+        );
+      } else if (/(?:현재\s*)?월\s*임대료는\s*([\d,]+억원대)(?:,\s*|이며\s*|입니다\.\s*)주차는\s*\d+대\s*이상입니다\.?/.test(out)) {
+        out = out.replace(
+          /(?:현재\s*)?월\s*임대료는\s*([\d,]+억원대)(?:,\s*|이며\s*|입니다\.\s*)주차는\s*\d+대\s*이상입니다\.?/,
+          '현재 월 임대료는 $1이며, 상세 자료는 비밀유지계약(CA) 체결 후 제공합니다.',
+        );
+      } else if (/입주해\s*있으며\s*상층부\s*법인\s*만실[^.]*\.?/.test(out)) {
+        out = out.replace(
+          /입주해\s*있으며\s*상층부\s*법인\s*만실[^.]*\.?/,
+          '입주해 있습니다. 상세 자료는 비밀유지계약(CA) 체결 후 제공합니다.',
         );
       } else {
-        out = `${out.replace(/\.$/, '')}. 상세 자료는 CA 체결 후 제공합니다.`;
+        out = `${out.replace(/\.$/, '')}. 상세 자료는 비밀유지계약(CA) 체결 후 제공합니다.`;
+      }
+      if (charLength(out) > (opts.maxChars ?? 112)) {
+        out = out.replace(/여의도권\s*대로변\s*오피스/, '여의도권 오피스');
       }
     }
   }
@@ -504,9 +521,9 @@ export function finalizeNewsletterDealCommentSSOT(
       out = `${out.replace(/\.$/, '')}. 인근 보유 건물의 신축 사업성 비교 사례이며, 준공업지역 용적률 400% 적용은 필지 조건 확인이 필요합니다.`;
     }
     if (
-      /대치동\s*빌딩/.test(out) &&
+      /대치동\s*(?:임대\s*)?빌딩/.test(out) &&
       !/보유/.test(out) &&
-      charLength(out) <= 82
+      charLength(out) <= 88
     ) {
       out = `${out.replace(/\.$/, '')}. 보유 건물의 임차 구성과 비교해 보세요.`;
     }

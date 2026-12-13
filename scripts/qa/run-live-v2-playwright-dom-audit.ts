@@ -96,7 +96,9 @@ async function main(): Promise<void> {
       "LIVE_V2_GEN2_SHOWCASE_DATASET 가 비어 있습니다. 먼저 npm run qa:live-v2:generate 를 실행하십시오.",
     );
   }
-  if (!fs.existsSync(path.join(ROOT, ".next", "BUILD_ID"))) {
+  const baseUrlArg = process.argv.slice(2).find((a) => a.startsWith("--base-url="));
+  const externalBaseUrl = baseUrlArg ? baseUrlArg.slice("--base-url=".length).replace(/\/+$/, "") : "";
+  if (!externalBaseUrl && !fs.existsSync(path.join(ROOT, ".next", "BUILD_ID"))) {
     throw new Error(".next 프로덕션 빌드가 없습니다. 먼저 npm run build 를 실행하십시오.");
   }
 
@@ -104,30 +106,36 @@ async function main(): Promise<void> {
   fs.mkdirSync(CELLS_DIR, { recursive: true });
 
   const port = Number(process.env.QA_V2_DOM_PORT || 3099);
-  const ephemeralQaKey = `qa-v2-${randomUUID()}`;
+  const ephemeralQaKey = externalBaseUrl ? (process.env.QA_ACCESS_KEY || "") : `qa-v2-${randomUUID()}`;
+  const baseUrl = externalBaseUrl || `http://127.0.0.1:${port}`;
+  const qaParam = ephemeralQaKey ? `qaKey=${encodeURIComponent(ephemeralQaKey)}&` : "";
   const nextBin = path.join(ROOT, "node_modules", "next", "dist", "bin", "next");
 
-  console.log(`[1/3] Next.js 프로덕션 서버 기동 중 (port=${port})...`);
-  const serverProc = spawn(process.execPath, [nextBin, "start", "-p", String(port)], {
-    cwd: ROOT,
-    env: {
-      ...process.env,
-      PORT: String(port),
-      NODE_ENV: "production",
-      QA_ACCESS_KEY: ephemeralQaKey,
-    },
-    stdio: ["ignore", "pipe", "pipe"],
-    windowsHide: true,
-  });
-
+  let serverProc: ReturnType<typeof spawn> | null = null;
   const serverLogs: string[] = [];
-  serverProc.stdout?.on("data", (d) => serverLogs.push(String(d)));
-  serverProc.stderr?.on("data", (d) => serverLogs.push(String(d)));
+  if (externalBaseUrl) {
+    console.log(`[1/3] 원격 프로덕션 서버 대상 연결 확인 중 (${baseUrl})...`);
+  } else {
+    console.log(`[1/3] Next.js 프로덕션 서버 기동 중 (port=${port})...`);
+    serverProc = spawn(process.execPath, [nextBin, "start", "-p", String(port)], {
+      cwd: ROOT,
+      env: {
+        ...process.env,
+        PORT: String(port),
+        NODE_ENV: "production",
+        QA_ACCESS_KEY: ephemeralQaKey,
+      },
+      stdio: ["ignore", "pipe", "pipe"],
+      windowsHide: true,
+    });
+    serverProc.stdout?.on("data", (d) => serverLogs.push(String(d)));
+    serverProc.stderr?.on("data", (d) => serverLogs.push(String(d)));
+  }
 
   try {
     const firstCase = dataset.newsletterCases[0] ?? dataset.dealCardCases[0];
     await waitForServerReady(
-      `http://127.0.0.1:${port}/qa-live-showcase/v2?qaKey=${encodeURIComponent(ephemeralQaKey)}&case=${firstCase.id}&embed=1`,
+      `${baseUrl}/qa-live-showcase/v2?${qaParam}case=${firstCase.id}&embed=1`,
     );
     console.log(`[2/3] Playwright 실브라우저로 ${totalCases}종 실렌더링 바운딩 박스 감사 중...`);
 
@@ -164,7 +172,7 @@ async function main(): Promise<void> {
       ];
 
       for (const target of orderedTargets) {
-        const url = `http://127.0.0.1:${port}/qa-live-showcase/v2?qaKey=${encodeURIComponent(ephemeralQaKey)}&case=${encodeURIComponent(target.id)}&scale=${target.scale}&embed=1`;
+        const url = `${baseUrl}/qa-live-showcase/v2?${qaParam}case=${encodeURIComponent(target.id)}&scale=${target.scale}&embed=1`;
         await page.goto(url, { waitUntil: "networkidle" });
         await page.locator("#qa-v2-capture-root").waitFor({ state: "visible", timeout: 15_000 });
         await page.evaluate(
@@ -570,7 +578,7 @@ async function main(): Promise<void> {
       for (const sanityId of ["NL-GEN2-M2", "DC-GEN2-01"]) {
         const sc = sanityId === "NL-GEN2-M2" ? "xlarge" : "normal";
         await deskPage.goto(
-          `http://127.0.0.1:${port}/qa-live-showcase/v2?qaKey=${encodeURIComponent(ephemeralQaKey)}&case=${sanityId}&scale=${sc}&embed=0`,
+          `${baseUrl}/qa-live-showcase/v2?${qaParam}case=${sanityId}&scale=${sc}&embed=0`,
           { waitUntil: "networkidle" },
         );
         await deskPage.locator("#qa-v2-capture-root").waitFor({ state: "visible" });
@@ -616,7 +624,7 @@ async function main(): Promise<void> {
       `# Live Pipeline v2 Layer 2 (L2) Playwright DOM 물리 감사 리포트`,
       ``,
       `- 감사 시각: \`${report.auditedAt}\``,
-      `- 대상 케이스: **${report.totalCasesAudited}건** (실 Next.js 프로덕션 서버 \`:${port}\` 렌더링)`,
+      `- 대상 케이스: **${report.totalCasesAudited}건** (${externalBaseUrl ? `실 Vercel 프로덕션 \`${baseUrl}\`` : `실 Next.js 프로덕션 서버 \`:${port}\``} 렌더링)`,
       `- 종합 판정: **${report.passed ? "✅ PASS" : "❌ FAIL"}** (P0=${totalP0}건 · P1=${totalP1}건)`,
       ``,
       `| Case ID | Scale | Overflow(px) | Clipped | Overlap | Touch<42 | Orphan | Status |`,
@@ -651,7 +659,7 @@ async function main(): Promise<void> {
     console.error("Server logs on error:\n", serverLogs.join("").slice(-2000));
     throw err;
   } finally {
-    killProcessTree(serverProc.pid);
+    if (serverProc) killProcessTree(serverProc.pid);
   }
 }
 

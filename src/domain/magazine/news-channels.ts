@@ -278,11 +278,12 @@ export function isFactlessOrUnderSpecifiedStub(title: string, summary: string): 
   const t = String(title ?? "").trim();
   const s = String(summary ?? "").trim();
   if (!s) return true;
-  // 1) 수치·결론이 전무한 발표 단신 스텁 (예: "쿠시먼 3분기 서울 리테일 보고서 발표. 보고서는 서울 리테일 시장을 다뤘습니다.", "서울소비경기지수를 살펴본 내용입니다. 해당 지수의 대상 시점은 2026년 11월입니다.")
+  // 1) 수치·결론이 전무한 발표 단신·행사 참석 사진 캡션 스텁 (예: "쿠시먼 3분기 서울 리테일 보고서 발표...", "한자리에 모인 금융수장들 ... 참석했습니다.")
   if (
-    s.length < 130 &&
     !CONCRETE_METRIC_RE.test(s) &&
-    /(?:다뤘습니다|발표했습니다|추진됩니다|우려하고\s*있습니다|내놓았습니다|공개했습니다|살펴본\s*내용입니다|대상\s*시점은[^.]{0,24}입니다|안내문에\s*수록됐습니다|압축파일에\s*포함됐습니다)\.?$/.test(s)
+    ((s.length < 130 &&
+      /(?:다뤘습니다|발표했습니다|추진됩니다|우려하고\s*있습니다|내놓았습니다|공개했습니다|살펴본\s*내용입니다|대상\s*시점은[^.]{0,24}입니다|안내문에\s*수록됐습니다|압축파일에\s*포함됐습니다|열렸습니다|개최했습니다)\.?$/.test(s)) ||
+      (s.length < 220 && /(?:도\s*)?참석했습니다\.?$/.test(s)))
   ) {
     return true;
   }
@@ -304,6 +305,14 @@ export function isFactlessOrUnderSpecifiedStub(title: string, summary: string): 
     /(?:공실률|수익률|상승률|하락률|임대료|매출)[^\n]{0,18}\d+(?:\.\d+)?%|\d+(?:\.\d+)?%\s*(?:가로수길|성수동|강남|홍대|명동)/.test(t) &&
     !/\d+(?:\.\d+)?%/.test(s)
   ) {
+    return true;
+  }
+  // 5) 중간이 여러 번 말줄임표('...'/'…')로 끊겨 주체(브랜드·기업)가 소실된 검색 스니펫 차단
+  if ((s.match(/\.\.\.|…/g) ?? []).length >= 2 || /^지난해\s+서울\s+삼청동에\s+첫\s+플래그십/.test(s)) {
+    return true;
+  }
+  // 6) 조사 보고서 귀속이 오기된 레거시 명동 세계 9위 스텁 차단 (원래 Main Streets Across the World 조사)
+  if (/서울\s*리테일\s*보고서에서\s*명동은\s*전\s*세계\s*임대료\s*9위/.test(s)) {
     return true;
   }
   return false;

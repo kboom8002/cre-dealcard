@@ -748,7 +748,7 @@ export async function finalizeAndSelfCriticIssueCardsV3(input: {
       formatAxiosTwoLineBrief(normalizedBriefRaw, {
         title: cleanTitle,
         channel: resolvedChannel,
-        maxTotalChars: hasTwoSents ? 116 : 96,
+        maxTotalChars: hasTwoSents ? 132 : 96,
       }),
       resolvedChannel,
       audienceRole,
@@ -881,7 +881,7 @@ export async function finalizeAndSelfCriticIssueCardsV3(input: {
                   normalizeMagazineEditorialCopy(candidate, { audienceRole }),
                   sourceCtx,
                 ),
-                { title: nextTitle, channel: ch, maxTotalChars: 118 },
+                { title: nextTitle, channel: ch, maxTotalChars: 132 },
               ),
               ch,
               audienceRole,
