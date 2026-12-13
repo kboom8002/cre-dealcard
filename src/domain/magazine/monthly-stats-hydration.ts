@@ -496,10 +496,11 @@ function buildBokLoanRateChart(
   const rebOfficeRegion = regionKey === 'cbd' ? '도심' : meta.primaryDistrict;
 
   const latestPeriodLabel = hasLiveRates ? series[series.length - 1].label : '';
+  const shortRegionChip = rebOfficeRegion === '영등포·여의도' ? '여의도권' : rebOfficeRegion;
   return {
     id: `${regionKey}-bok_loan_rate_cap_spread`,
     regionKey,
-    regionLabel: hasLiveRates ? `전국 금리 × ${rebOfficeRegion}` : regionLabel,
+    regionLabel: hasLiveRates ? `금리 × ${shortRegionChip}` : regionLabel,
     chartType: 'bok_loan_rate_cap_spread',
     title: hasLiveRates
       ? `기업 신규 대출금리(전국) 추이 vs ${rebOfficeRegion} 참고 수익률`

@@ -809,6 +809,82 @@ export function detectEditorialSelfCriticDefects(
     });
   }
 
+  // v5 R2: 3사 수렴 귀속·표지·문장 자가검증 5종
+  if (/국토교통부\s*실거래가\s*집계\s*분석에서/.test(s)) {
+    findings.push({
+      ruleId: 'SC-MOLIT-FALSE-ATTR',
+      slotKind,
+      reason: '민간 중개업체의 실거래 분석을 국토교통부 공식 분석처럼 오인시키는 귀속 표현입니다.',
+      rewriteExamples: [
+        {
+          before: '국토교통부 실거래가 집계 분석에서 서울 꼬마빌딩은 약세였습니다.',
+          after: '업계가 국토교통부 실거래가를 분석한 결과, 서울 꼬마빌딩은 약세였습니다.',
+          why: '원천 자료 제공기관과 분석 주체 분리',
+        },
+      ],
+    });
+  }
+
+  if (/줄인\s*것으로\s*집계됐습니다|절감됐다고\s*관리사가\s*밝혔습니다/.test(s)) {
+    findings.push({
+      ruleId: 'SC-PM-AGGREGATED-MISATTR',
+      slotKind,
+      reason: '단일 PM 자문사의 자체 발표를 "집계됐습니다" 또는 모호한 "관리사"로 왜곡했습니다.',
+      rewriteExamples: [
+        {
+          before: '무신사 메가스토어 성수는 조성 비용을 10% 줄인 것으로 집계됐습니다.',
+          after: 'PM을 맡은 쿠시먼앤드웨이크필드 코리아는 설계변경 검토로 조성 비용을 예산 대비 10% 줄였다고 밝혔습니다.',
+          why: '발표 주체 명시 및 통계 오독 차단',
+        },
+      ],
+    });
+  }
+
+  if (slotKind === 'headline' && (s.match(/서울/g) ?? []).length >= 2) {
+    findings.push({
+      ruleId: 'SC-DOUBLE-SEOUL-HEADLINE',
+      slotKind,
+      reason: '표지 헤드라인에 "서울"이 두 번 중복되어 가독성이 떨어집니다.',
+      rewriteExamples: [
+        {
+          before: '서울 실거래가 분석, 서울 꼬마빌딩 약세',
+          after: '금리 부담에 서울 꼬마빌딩 약세, 중대형 강세',
+          why: '중복 지명 제거 및 핵심 원인·대비 명시',
+        },
+      ],
+    });
+  }
+
+  if ((slotKind === 'headline' || slotKind === 'issue_title') && /업무복합시설\s*수정가결/.test(s)) {
+    findings.push({
+      ruleId: 'SC-FACILITY-APPROVED-NO-PLAN',
+      slotKind,
+      reason: '의결 대상인 "계획"이 빠져 시설 자체가 수정가결된 것처럼 읽힙니다.',
+      rewriteExamples: [
+        {
+          before: '강남구 20층 업무복합시설 수정가결',
+          after: '논현동 20층 개발 계획 수정가결',
+          why: '위치(논현동)와 의결 대상(계획) 복원',
+        },
+      ],
+    });
+  }
+
+  if (/본PF\s*2,600억\s*원이\s*마무리됐습니다/.test(s)) {
+    findings.push({
+      ruleId: 'SC-AMOUNT-AS-SUBJECT-PF',
+      slotKind,
+      reason: '자금 조달 주체 대신 금액이 주어가 된 비문입니다.',
+      rewriteExamples: [
+        {
+          before: '용산 전자상가 본PF 2,600억 원이 마무리됐습니다.',
+          after: '블리츠운용이 용산 전자상가 본PF 2,600억 원 조달을 마치고 착공했습니다.',
+          why: '조달 주체와 착공 사실 명시',
+        },
+      ],
+    });
+  }
+
   return findings;
 }
 

@@ -606,6 +606,15 @@ export function lintNewsletterRecordV2(
           "블라인드 가드(v5): 공개 추천 코멘트에 구간화('~평대') 없는 정확한 층별·부분 면적(예: '2층(52평)')이 노출되었습니다.",
         );
       }
+      if (/(?:지하\s*)?B1\s*~\s*B\d[^.\n]{0,20}미확인/.test(dc.rawWildMemo) && !/미확인/.test(comment)) {
+        push(
+          "L0-NL-10",
+          `dealComments[${deal.id}]`,
+          "P0",
+          comment,
+          "지하층 미확인 일관 공시 가드(v5 R2): 원문에 지하층(B1~B2/B4) 임대 내역 미확인이 명시돼 있으나 코멘트에 누락되었습니다.",
+        );
+      }
     }
   }
   if (

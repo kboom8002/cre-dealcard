@@ -709,14 +709,22 @@ function buildAssignableDealFromRecord(dc: LiveDealCardCaseRecord): AssignableDe
   const facts = extractMemoStructuredFacts(dc.rawWildMemo);
   const isDevSite =
     c.posture === "value_add" &&
-    /신축부지|개발부지/.test(dc.rawWildMemo) &&
-    (facts.yieldPct ?? 99) < 1.5;
+    /신축부지|개발부지/.test(dc.rawWildMemo);
+
+  // Policy 1-A: 번호형 동(성수동1가 등) + 코너 신축부지는 공개 뉴스레터 타일에서도 생활권('서울숲권')으로 격상
+  const elevatedRegion =
+    isDevSite && /성수동\d가/.test(c.region)
+      ? "서울숲권"
+      : isDevSite && /[가-힣]+동\d가/.test(c.region)
+        ? c.region.replace(/[가-힣]+동\d가/, "핵심 권역")
+        : c.region;
+  const elevatedTitle = (c.headline || summary.headline).replace(/성수동\d가/g, "서울숲권");
 
   return {
     id: dc.id,
-    title: c.headline || summary.headline,
-    address: c.region,
-    areaSignal: c.region,
+    title: elevatedTitle,
+    address: elevatedRegion,
+    areaSignal: elevatedRegion,
     assetType: summary.use,
     areaLabel: normalizeNewsletterDealAreaLabel(summary.areaLabel || c.area),
     price: c.priceBand,

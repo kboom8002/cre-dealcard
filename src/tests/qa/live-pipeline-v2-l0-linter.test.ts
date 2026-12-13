@@ -1015,4 +1015,62 @@ describe("Wave 1 SSOT: finalizeDealCardCopyLine & L0 Pre-LLM Linter", () => {
     const pyeongViolations = lintNewsletterRecordV2(badPyeongNl, dealMap);
     expect(pyeongViolations.some((v) => v.ruleId === "L0-NL-10" && v.message.includes("52평"))).toBe(true);
   });
+
+  it("v5 R2 졸업 회귀: DC-GEN2-06 지하 미확인 공시 통일 · DC-GEN2-04 서울숲권 격상 · 국토부/PM 귀속 교정 · 48% 부동산플래닛 분모 보존", () => {
+    // 1) DC-GEN2-06 (문정동) 지하 B1~B2 미확인 자동 공시 + L0 차단
+    const munjeongComment = finalizeNewsletterDealCommentSSOT(
+      "역세권 대로변 코너 빌딩으로 1층 금융기관과 상층부 전문직 법인이 입주해 있습니다. 현재 월 임대료는 4,900만원대입니다.",
+      {
+        region: "송파구 문정동",
+        audienceRole: "buyer",
+        sourceContext: "송파구 문정동 / 1층 시중은행, 2~7층 법무법인·세무법인 임대 중(지하 B1~B2 임대 내역 미확인) / 보증금 12억 월세 4,900만",
+      },
+    );
+    expect(munjeongComment).toContain("지하층 미확인");
+    expect(munjeongComment).toContain("4,900만원대");
+
+    const badMunjeongDeal = makeCleanDeal("DC-GEN2-06", {
+      rawWildMemo: "송파구 문정동 / 2~7층 법무법인·세무법인 임대 중(지하 B1~B2 임대 내역 미확인) / 월세 4,900만",
+    });
+    const badMunjeongNl = makeCleanNewsletter("NL-V5R2-UNCONFIRMED", {
+      selectedDeals: [{ ...makeCleanNewsletter().selectedDeals[0], id: "DC-GEN2-06" }],
+      dealComments: {
+        "DC-GEN2-06": "역세권 대로변 코너 빌딩으로 1층 금융기관과 상층부 전문직 법인이 입주해 있습니다. 현재 월 임대료는 4,900만원대입니다.",
+      },
+    });
+    const unconfViolations = lintNewsletterRecordV2(badMunjeongNl, new Map([[badMunjeongDeal.id, badMunjeongDeal]]));
+    expect(unconfViolations.some((v) => v.ruleId === "L0-NL-10" && v.message.includes("지하층 미확인"))).toBe(true);
+
+    // 2) DC-GEN2-04 (owner) 서울숲권 권역 격상 + DC-GEN2-01 (owner) 건물주 비교 관점
+    const devOwner = finalizeNewsletterDealCommentSSOT("성수동1가 신축부지입니다.", {
+      region: "성동구 성수동1가",
+      isDevSite: true,
+      audienceRole: "owner",
+      sourceContext: "성동구 성수동1가 준공업지역 용적률 400% 신축 적지 / 기존 건물 명도 협의 완료",
+    });
+    expect(devOwner).toContain("서울숲권");
+    expect(devOwner).not.toContain("성수동1가");
+    expect(devOwner).not.toContain("필지 요건");
+
+    const daechiOwner = finalizeNewsletterDealCommentSSOT("대치동 임대형 빌딩은 지상층 만실입니다.", {
+      region: "강남구 대치동",
+      audienceRole: "owner",
+      sourceContext: "강남구 대치동 / 1층 리테일, 2~5층 학원·의원 지상 전 층 임대중 / 월세 3,450만",
+    });
+    expect(daechiOwner).toContain("근생·임대 빌딩");
+    expect(daechiOwner).toContain("보유 건물");
+
+    // 3) 국토부·PM 귀속 교정 및 48% 부동산플래닛 분모 보존
+    expect(normalizeMagazineEditorialCopy("국토교통부 실거래가 집계 분석에서 서울 꼬마빌딩은 약세였습니다.")).toContain(
+      "업계가 국토교통부 실거래가를 분석한 결과",
+    );
+    expect(
+      normalizeMagazineEditorialCopy("무신사 메가스토어 성수는 매장 조성 비용을 예산 대비 10% 줄인 것으로 집계됐습니다."),
+    ).toContain("쿠시먼앤드웨이크필드 코리아");
+    expect(
+      normalizeMagazineEditorialCopy("10월 브이플렉스 매각액은 서울 오피스 거래액의 48%였습니다."),
+    ).toContain("부동산플래닛 집계 10월 서울 오피스빌딩 거래액(8,815억 원)의 48%");
+    expect(normalizeMagazineEditorialCopy("강남구 20층 업무복합시설 수정가결")).toBe("논현동 20층 개발 계획 수정가결");
+    expect(normalizeMagazineEditorialCopy("서울 집합건물 고령 매도 40% 돌파")).toBe("서울 집합건물 매도자 40%가 60세 이상");
+  });
 });
