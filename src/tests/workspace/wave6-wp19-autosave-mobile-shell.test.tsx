@@ -205,6 +205,61 @@ describe("Wave 6 — WP-19: <900ms Keepalive Autosave Flush, Mobile Shell Polish
       expect(onSave).not.toHaveBeenCalled();
       root = createRoot(container);
     });
+
+    it("skips duplicate keepalive unload save for the exact in-flight payload/version, and skips duplicate immediate retry after matching failure", async () => {
+      let rejectFirstSave!: (err: unknown) => void;
+      const onSave = vi.fn().mockImplementationOnce(
+        () =>
+          new Promise((_, reject) => {
+            rejectFirstSave = reject;
+          })
+      );
+      const latestAutosaveRef: { current: UseWorkspaceAutosaveResult | null } = {
+        current: null,
+      };
+
+      function DedupHarness({ title }: { title: string }) {
+        latestAutosaveRef.current = useWorkspaceAutosave({
+          id: "deal-inflight-dedup",
+          data: { title },
+          expectedVersion: 7,
+          debounceMs: 900,
+          onSave,
+        });
+        return <div>{title}</div>;
+      }
+
+      await act(async () => {
+        root.render(<DedupHarness title="초기 제목" />);
+      });
+      await act(async () => {
+        root.render(<DedupHarness title="변경 제목" />);
+      });
+
+      // Start manual flush -> request #1 is now in flight for ("deal-inflight-dedup", "변경 제목", 7)
+      let flush1!: Promise<boolean>;
+      let flush2!: Promise<boolean>;
+      await act(async () => {
+        flush1 = latestAutosaveRef.current!.flush();
+      });
+      expect(onSave).toHaveBeenCalledTimes(1);
+
+      // Dispatch pagehide while exact same payload/version is in flight -> keepalive MUST NOT fire duplicate request #2
+      await act(async () => {
+        window.dispatchEvent(new Event("pagehide"));
+      });
+      expect(onSave).toHaveBeenCalledTimes(1);
+
+      // Enqueue second flush while first is failing -> must NOT fire duplicate retry on failure
+      await act(async () => {
+        flush2 = latestAutosaveRef.current!.flush();
+        rejectFirstSave(new Error("network down"));
+      });
+      const [ok1, ok2] = await Promise.all([flush1, flush2]);
+      expect(ok1).toBe(false);
+      expect(ok2).toBe(false);
+      expect(onSave).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe("2. useEditionAutosave (keepalive: true unmount & pagehide flush)", () => {

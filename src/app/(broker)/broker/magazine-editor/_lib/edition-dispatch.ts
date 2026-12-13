@@ -19,6 +19,164 @@ import {
   resolveSendCompletionBanner,
 } from "./edition-helpers";
 
+import type { HonestSaveState } from "@/lib/ux/lexicon";
+import type { AutosaveStatus } from "@/components/magazine-editor/useEditionAutosave";
+
+export type NewsletterPublishOriginState =
+  | "private_draft"
+  | "published_clean"
+  | "published_dirty"
+  | "conflict_or_error";
+
+export function resolvePublishOriginState(params: {
+  isPublished: boolean;
+  publishedUrl: string | null;
+  saveState: HonestSaveState;
+  autosaveStatus?: AutosaveStatus;
+}): NewsletterPublishOriginState {
+  if (
+    params.saveState === "conflict" ||
+    params.saveState === "error" ||
+    params.autosaveStatus === "conflict" ||
+    params.autosaveStatus === "locked"
+  ) {
+    return "conflict_or_error";
+  }
+  if (!params.isPublished || !params.publishedUrl) {
+    return "private_draft";
+  }
+  if (params.saveState === "dirty" || params.autosaveStatus === "dirty") {
+    return "published_dirty";
+  }
+  return "published_clean";
+}
+
+export function getAudienceSegmentLabel(segment: NewsletterTargetSegment): string {
+  if (segment === "buyer") return "매수 관심 고객";
+  if (segment === "seller") return "매도 관심 고객";
+  return "전체 구독 고객";
+}
+
+export interface LiveSendPreflightResult {
+  subscriberCount: number;
+  segmentCounts: { all: number; buyer: number; seller: number } | null;
+  segmentEligibleCounts: { all: number; buyer: number; seller: number } | null;
+  eligibleCount: number;
+  sendRuntimeStatus: {
+    sendEnabled: boolean;
+    dryRun: boolean;
+    hasResendKey: boolean;
+  } | null;
+  emailBlocked: boolean;
+}
+
+export async function fetchLiveSendPreflight(params: {
+  targetSegment: NewsletterTargetSegment;
+  fallbackSubscriberCount: number;
+  fallbackSegmentCounts?: { all: number; buyer: number; seller: number } | null;
+  fallbackSegmentEligibleCounts?: { all: number; buyer: number; seller: number } | null;
+  fallbackRuntimeStatus?: {
+    sendEnabled: boolean;
+    dryRun: boolean;
+    hasResendKey: boolean;
+  } | null;
+}): Promise<LiveSendPreflightResult> {
+  let subscriberCount = params.fallbackSubscriberCount;
+  let segmentCounts = params.fallbackSegmentCounts ?? null;
+  let segmentEligibleCounts = params.fallbackSegmentEligibleCounts ?? null;
+  let sendRuntimeStatus = params.fallbackRuntimeStatus ?? null;
+
+  if (typeof fetch !== "undefined") {
+    try {
+      const [edRes, anRes] = await Promise.all([
+        fetch("/api/magazine/editions?broker_id=me&type=all&limit=50", {
+          cache: "no-store",
+        }).catch(() => null),
+        fetch("/api/broker/magazine/analytics?tier=warm", {
+          cache: "no-store",
+        }).catch(() => null),
+      ]);
+      if (edRes && edRes.ok) {
+        const edJson = (await edRes.json().catch(() => null)) as Record<string, unknown> | null;
+        if (edJson && typeof edJson === "object") {
+          if (typeof edJson.subscriberCount === "number") {
+            subscriberCount = edJson.subscriberCount;
+          }
+          const parseSeg = (rawSeg: unknown) => {
+            if (!rawSeg || typeof rawSeg !== "object") return null;
+            const rec = rawSeg as Record<string, unknown>;
+            if (
+              typeof rec.all === "number" &&
+              typeof rec.buyer === "number" &&
+              typeof rec.seller === "number"
+            ) {
+              return { all: rec.all, buyer: rec.buyer, seller: rec.seller };
+            }
+            return null;
+          };
+          const parsedSeg = parseSeg(edJson.segmentCounts);
+          if (parsedSeg) segmentCounts = parsedSeg;
+          const parsedElig = parseSeg(edJson.segmentEligibleCounts);
+          if (parsedElig) segmentEligibleCounts = parsedElig;
+          const meta = edJson.meta as { sendEnabled?: unknown } | undefined;
+          if (typeof meta?.sendEnabled === "boolean") {
+            sendRuntimeStatus = {
+              sendEnabled: meta.sendEnabled,
+              dryRun: sendRuntimeStatus?.dryRun ?? false,
+              hasResendKey: sendRuntimeStatus?.hasResendKey ?? true,
+            };
+          }
+        }
+      }
+      if (anRes && anRes.ok) {
+        const anJson = (await anRes.json().catch(() => null)) as Record<string, unknown> | null;
+        if (anJson && typeof anJson === "object") {
+          const rt = anJson.sendRuntimeStatus as Record<string, unknown> | null | undefined;
+          if (
+            rt &&
+            typeof rt === "object" &&
+            typeof rt.sendEnabled === "boolean" &&
+            typeof rt.dryRun === "boolean" &&
+            typeof rt.hasResendKey === "boolean"
+          ) {
+            sendRuntimeStatus = {
+              sendEnabled: rt.sendEnabled,
+              dryRun: rt.dryRun,
+              hasResendKey: rt.hasResendKey,
+            };
+          }
+        }
+      }
+    } catch {
+      // keep fallback snapshot when offline
+    }
+  }
+
+  const audienceCount = segmentCounts
+    ? segmentCounts[params.targetSegment]
+    : subscriberCount;
+  const eligibleCount = segmentEligibleCounts
+    ? segmentEligibleCounts[params.targetSegment]
+    : audienceCount;
+  const emailBlocked =
+    subscriberCount === 0 ||
+    audienceCount === 0 ||
+    eligibleCount === 0 ||
+    Boolean(
+      sendRuntimeStatus &&
+        (!sendRuntimeStatus.sendEnabled || !sendRuntimeStatus.hasResendKey),
+    );
+
+  return {
+    subscriberCount,
+    segmentCounts,
+    segmentEligibleCounts,
+    eligibleCount,
+    sendRuntimeStatus,
+    emailBlocked,
+  };
+}
+
 export interface HistoryReceiptItem {
   id: string;
   recipientLabel: string;

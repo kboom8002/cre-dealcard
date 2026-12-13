@@ -12,14 +12,14 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import {
+  computeCard4Hash,
   generateAiOgHeadline,
   type Card4Data,
 } from '@/lib/deal-card/card4-schema';
 import { findExactAskingPriceLeakages } from '@/lib/deal-card/blind-guard';
 import {
   evaluateDealCardReadiness,
-  resolvePublicDealCardArea,
-  resolvePublicDealCardRegion,
+  projectPublicDealCardDisplay,
 } from '@/lib/deal-card/readiness';
 import { repairDealCardLine } from '@/lib/deal-card/copy-limits';
 import { DealCardLineText } from '@/components/broker/deal-card/DealCardLineText';
@@ -210,6 +210,15 @@ export function PreSendConfirmationSheet({
     ? flushResult.status
     : 'flushing';
 
+  const publicDisplay = projectPublicDealCardDisplay(card4);
+  const publicOgHash = card4.disclosurePolicy
+    ? computeCard4Hash({
+        ...card4,
+        publicArea: publicDisplay.area,
+        publicRegion: publicDisplay.region,
+      })
+    : card4.card4_hash;
+
   const resolveShareUrls = async (): Promise<{ publicUrl: string; ogImageUrl: string }> => {
     let effectiveId = resolveEffectiveDealId?.() || dealIdRef.current || dealId;
     if (effectiveId.startsWith('bld-') && onEnsureCanonicalIdRef.current) {
@@ -224,13 +233,14 @@ export function PreSendConfirmationSheet({
     return {
       publicUrl: `${safeOrigin}/dc/${effectiveId}`,
       ogImageUrl: `${safeOrigin}/api/og/deal/${effectiveId}/kakao-v2${
-        card4.card4_hash ? `?v=sz2-${card4.card4_hash}` : '?v=sz2'
+        publicOgHash ? `?v=sz2-${publicOgHash}` : '?v=sz2'
       }`,
     };
   };
-  const resolvedRegion = resolvePublicDealCardRegion(card4) || card4.region?.trim() || '';
-  const resolvedArea = resolvePublicDealCardArea(card4);
+  const resolvedRegion = publicDisplay.region;
+  const resolvedArea = publicDisplay.area;
   const headlineDisplay =
+    publicDisplay.headline ||
     repairDealCardLine(card4.headline) ||
     generateAiOgHeadline(card4);
 
@@ -461,7 +471,7 @@ export function PreSendConfirmationSheet({
                 <div className="p-3.5 text-center">
                   <p className="text-sm font-semibold text-slate-700">{TERMS.priceLabel}</p>
                   <p className="text-lg font-extrabold text-amber-900 mt-0.5 break-keep">
-                    {card4.priceBand || '—'}
+                    {publicDisplay.priceBand || card4.priceBand || '—'}
                   </p>
                 </div>
               </div>
@@ -556,6 +566,45 @@ export function PreSendConfirmationSheet({
             >
               돌아가 면적 채우기
             </button>
+          </div>
+        )}
+
+        {readiness.priceConflicts.length > 0 && (
+          <div
+            role="alert"
+            data-testid="presend-price-conflict-alert"
+            className="p-4 rounded-xl border border-red-300 bg-red-50 text-red-900 space-y-2.5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <p className="text-base font-bold">
+                ⚠ 공개 가격과 문구 안의 호가가 서로 다릅니다
+              </p>
+              {onJumpToField && (
+                <button
+                  type="button"
+                  data-testid="presend-jump-price-conflict-btn"
+                  onClick={() => {
+                    const firstConflict = readiness.priceConflicts[0];
+                    const unitId =
+                      typeof firstConflict?.pointIndex === 'number'
+                        ? `dc-unit-point-${firstConflict.pointIndex}`
+                        : 'dc-unit-headline';
+                    handleClose();
+                    onJumpToField(unitId, firstConflict?.fieldLabel || '호가를 맞출 문구');
+                  }}
+                  className="min-h-[44px] px-3 py-1.5 rounded-lg border border-red-400 bg-white hover:bg-red-100 text-red-900 text-sm font-bold cursor-pointer"
+                >
+                  해당 칸으로 이동
+                </button>
+              )}
+            </div>
+            <ul className="space-y-1">
+              {readiness.priceConflicts.map((c, idx) => (
+                <li key={idx} className="text-sm text-red-800 font-medium break-keep">
+                  • {c.reason}
+                </li>
+              ))}
+            </ul>
           </div>
         )}
 

@@ -91,6 +91,7 @@ export function ImListSidebar({
       ? IM_POSTURE_FILTER_TABS.find((tab) => tab.id === postureFilter)
       : undefined;
   const realCount = filteredItems.filter((it) => !isSampleSeedImItem(it)).length;
+  const hasActiveFilter = Boolean(searchQuery.trim()) || postureFilter !== "all";
   const isRawEmpty =
     filteredItems.length === 0 && !searchQuery.trim() && postureFilter === "all" && !loadError;
 
@@ -98,9 +99,9 @@ export function ImListSidebar({
     <WorkspaceListPanel
       testId="im-list-slot"
       bodyLabel={
-        isRawEmpty
-          ? undefined
-          : realCount > 0
+        hasActiveFilter
+          ? <>검색 결과 {realCount}건</>
+          : isRawEmpty || realCount > 0
             ? <>보유 제안서(IM) {realCount}건</>
             : <>체험 예시 · 내 제안서 0건</>
       }

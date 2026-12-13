@@ -212,6 +212,7 @@ export async function GET(req: NextRequest) {
         })
       : rawDistList;
     let recentDistributions: Array<{
+      editionId: string | null;
       createdAt: string | null;
       date: string | null;
       issueDate: string | null;
@@ -232,12 +233,13 @@ export async function GET(req: NextRequest) {
           ? meta.scheduled_for_iso
           : null;
       return {
+        editionId: typeof meta.edition_id === "string" && meta.edition_id ? meta.edition_id : null,
         createdAt,
         date: createdAt
           ? toKstDate(ev.created_at instanceof Date ? ev.created_at : new Date(createdAt))
           : null,
         issueDate: typeof meta.issue_date === "string" ? meta.issue_date : null,
-        sentCount: (meta.sent_count as number | undefined) ?? 0,
+        sentCount: meta.dry_run === true ? 0 : ((meta.sent_count as number | undefined) ?? 0),
         failedCount: (meta.failed_count as number | undefined) ?? 0,
         recordedCount: (meta.recorded_count as number | undefined) ?? 0,
         queuedCount:
@@ -351,9 +353,11 @@ export async function GET(req: NextRequest) {
       "calc_simulate",
     ]);
     const meaningfulReplierSet = new Set<string>();
+    let meaningfulReplyEventCount = 0;
     for (const ev of eventRows) {
       const kind = classifyEvent(ev as TemperatureEvent);
       if (!kind || !MEANINGFUL_REPLY_KINDS.has(kind)) continue;
+      meaningfulReplyEventCount += 1;
       const metaSubId =
         ev.metadata && typeof ev.metadata === "object" && typeof ev.metadata.subscriber_id === "string"
           ? ev.metadata.subscriber_id.trim()
@@ -362,6 +366,7 @@ export async function GET(req: NextRequest) {
       if (actorKey) meaningfulReplierSet.add(actorKey);
     }
     const meaningfulReplierIds = Array.from(meaningfulReplierSet);
+    const meaningfulUniqueReplierCount = meaningfulReplierSet.size;
 
     const viewRows = eventRows.filter(r => r.event_type === "page_view");
     const totalViews = viewRows.length;
@@ -439,11 +444,14 @@ export async function GET(req: NextRequest) {
       new Date(now),
     );
 
-    // 8. 최신 에디션 독자 투표 결과 (+ 시간대별 분포: 실데이터만, 5건 미만 숨김)
+    // 8. 선택 에디션(없으면 최신 에디션) 독자 투표 결과 (+ 시간대별 분포: 실데이터만, 5건 미만 숨김)
     let latestPollResults: Record<string, unknown> | null = null;
     let pollUnavailable: "NOT_MIGRATED" | null = null;
-    if (editions.length > 0) {
-      const latestEdition = editions[0];
+    const pollTargetEdition = editionIdParam
+      ? scopeEditions.find((e) => e.id === editionIdParam) ?? null
+      : editions[0] ?? null;
+    if (pollTargetEdition) {
+      const latestEdition = pollTargetEdition;
       const rawDate = (latestEdition.published_at as string | null | undefined) || (latestEdition.created_at as string | null | undefined);
       const pollDate = rawDate ? toKstDate(new Date(rawDate)) : null;
 
@@ -531,6 +539,7 @@ export async function GET(req: NextRequest) {
       status: DeliveryReceiptStatus;
     };
     let deliveryReceipts: DeliveryReceipt[] = [];
+    let receiptsStatus: "ok" | "unavailable" = "ok";
     const deliveredRecipientIdSet = new Set<string>();
     const offlineReplies: Array<{
       id: string;
@@ -540,6 +549,7 @@ export async function GET(req: NextRequest) {
       channel: "phone" | "kakao";
       note: string;
       loggedAt: string;
+      clientRequestId?: string;
     }> = [];
     try {
       const subMap = new Map<string, { name: string; contact: string }>();
@@ -599,13 +609,75 @@ export async function GET(req: NextRequest) {
         dispRes = await runDispQuery(DISPATCH_COLS_BASE);
       }
 
-      const viewActRes = await supabase
+      let offlineQuery = supabase
         .from("activity_events")
-        .select("id, event_type, created_at, metadata")
+        .select("id, entity_id, created_at, metadata")
         .eq("actor_id", ctx.userId)
-        .in("event_type", ["magazine_view", "magazine_offline_reply"])
+        .eq("event_type", "magazine_offline_reply")
         .order("created_at", { ascending: false })
         .limit(200);
+      if (editionIdParam) {
+        offlineQuery = offlineQuery.eq("entity_id", editionIdParam);
+      }
+
+      const [viewActRes, offlineActRes] = await Promise.all([
+        supabase
+          .from("activity_events")
+          .select("id, event_type, created_at, metadata")
+          .eq("actor_id", ctx.userId)
+          .eq("event_type", "magazine_view")
+          .order("created_at", { ascending: false })
+          .limit(200),
+        offlineQuery,
+      ]);
+
+      const offlineActRows =
+        !offlineActRes?.error && Array.isArray(offlineActRes?.data)
+          ? (offlineActRes.data as Array<{ id?: unknown; entity_id?: unknown; event_type?: unknown; created_at?: unknown; metadata?: unknown }>)
+          : [];
+      const seenOfflineReqIds = new Set<string>();
+      const seenOfflineRowIds = new Set<string>();
+      for (const ev of offlineActRows) {
+        const meta = (ev?.metadata && typeof ev.metadata === "object" ? ev.metadata : {}) as Record<string, unknown>;
+        const evType = typeof ev?.event_type === "string" ? ev.event_type : "magazine_offline_reply";
+        if (evType !== "magazine_offline_reply" && meta.source !== "offline_reply") continue;
+        const edId =
+          (typeof meta.edition_id === "string" && meta.edition_id) ||
+          (typeof ev?.entity_id === "string" && ev.entity_id) ||
+          null;
+        if (editionIdParam && edId !== editionIdParam) continue;
+        const clientReqId =
+          typeof meta.client_request_id === "string" && meta.client_request_id.trim()
+            ? meta.client_request_id.trim()
+            : undefined;
+        if (clientReqId && seenOfflineReqIds.has(clientReqId)) continue;
+        const clientName =
+          (typeof meta.client_name === "string" && meta.client_name.trim()) || "구독 고객";
+        const clientKey =
+          (typeof meta.client_key === "string" && meta.client_key.trim()) ||
+          clientName.toLowerCase();
+        const channel = meta.channel === "kakao" ? "kakao" : "phone";
+        const note = typeof meta.note === "string" ? meta.note : "";
+        const loggedAt =
+          (typeof meta.logged_at === "string" && meta.logged_at) ||
+          (ev?.created_at ? String(ev.created_at) : new Date().toISOString());
+        const rowId =
+          (typeof ev?.id === "string" && ev.id) ||
+          `${clientKey}:${loggedAt}`;
+        if (seenOfflineRowIds.has(rowId)) continue;
+        seenOfflineRowIds.add(rowId);
+        if (clientReqId) seenOfflineReqIds.add(clientReqId);
+        offlineReplies.push({
+          id: rowId,
+          editionId: edId,
+          clientKey,
+          clientName,
+          channel,
+          note,
+          loggedAt,
+          ...(clientReqId ? { clientRequestId: clientReqId } : {}),
+        });
+      }
 
       const openBySubAndEd = new Map<string, string>();
       const sidViews: Array<{ subscriberId: string; editionId: string | null; issueDate: string | null; openedAt: string }> = [];
@@ -617,30 +689,6 @@ export async function GET(req: NextRequest) {
         const meta = (ev?.metadata && typeof ev.metadata === "object" ? ev.metadata : {}) as Record<string, unknown>;
         const evType = typeof ev?.event_type === "string" ? ev.event_type : "";
         if (evType === "magazine_offline_reply" || meta.source === "offline_reply") {
-          const edId = typeof meta.edition_id === "string" && meta.edition_id ? meta.edition_id : null;
-          if (editionIdParam && edId !== editionIdParam) continue;
-          const clientName =
-            (typeof meta.client_name === "string" && meta.client_name.trim()) || "구독 고객";
-          const clientKey =
-            (typeof meta.client_key === "string" && meta.client_key.trim()) ||
-            clientName.toLowerCase();
-          const channel = meta.channel === "kakao" ? "kakao" : "phone";
-          const note = typeof meta.note === "string" ? meta.note : "";
-          const loggedAt =
-            (typeof meta.logged_at === "string" && meta.logged_at) ||
-            (ev?.created_at ? String(ev.created_at) : new Date().toISOString());
-          const rowId =
-            (typeof ev?.id === "string" && ev.id) ||
-            `${clientKey}:${loggedAt}`;
-          offlineReplies.push({
-            id: rowId,
-            editionId: edId,
-            clientKey,
-            clientName,
-            channel,
-            note,
-            loggedAt,
-          });
           continue;
         }
         if (meta.source !== "sid_link") continue;
@@ -664,6 +712,9 @@ export async function GET(req: NextRequest) {
       }
 
       const dispQueryOk = !dispRes?.error;
+      if (!dispQueryOk) {
+        receiptsStatus = "unavailable";
+      }
       const rawDispRows =
         dispQueryOk && Array.isArray(dispRes?.data)
           ? (dispRes.data as Array<Record<string, unknown>>)
@@ -671,7 +722,14 @@ export async function GET(req: NextRequest) {
       const dispRows = rawDispRows.filter((row) => {
         const st = String(row?.status ?? "").trim().toLowerCase();
         const br = String(row?.blocked_reason ?? "").trim().toUpperCase();
-        if (st === "dry_run" || br === "CANCELLED") return false;
+        if (
+          st === "dry_run" ||
+          row?.dry_run === true ||
+          row?.is_dry_run === true ||
+          br === "CANCELLED"
+        ) {
+          return false;
+        }
         if (editionIdParam && String(row?.edition_id ?? "") !== editionIdParam) return false;
         return true;
       });
@@ -720,9 +778,14 @@ export async function GET(req: NextRequest) {
 
       if (dispQueryOk && recentDistributions.length > 0) {
         recentDistributions = recentDistributions.map((dist) => {
+          if (dist.dryRun) return dist;
           if (!dist.asyncQueued || dist.sentCount > 0) return dist;
           const matching = dispRows.filter((row) => {
             const edId = typeof row.edition_id === "string" ? row.edition_id : "";
+            // W12: 날짜 단독 매칭 금지 — edition_id 기준 우선 매칭
+            if (dist.editionId) {
+              return edId === dist.editionId;
+            }
             const rowEdDate = edId ? edDateMap.get(edId) : undefined;
             if (dist.issueDate && rowEdDate) {
               return rowEdDate === dist.issueDate;
@@ -844,15 +907,21 @@ export async function GET(req: NextRequest) {
       }
     } catch {
       deliveryReceipts = [];
+      receiptsStatus = "unavailable";
     }
 
-    const offlineUniqueClients = new Set(offlineReplies.map((r) => r.clientKey));
+    const offlineUniqueClients = new Set(
+      offlineReplies.map((r) => `${r.editionId ?? "draft"}::${r.clientKey}`),
+    );
 
     return NextResponse.json({
       scope: editionIdParam ? "edition" : "all",
       editionId: editionIdParam,
       deliveredRecipientIds: Array.from(deliveredRecipientIdSet),
       meaningfulReplierIds,
+      meaningfulUniqueReplierCount,
+      meaningfulReplyEventCount,
+      receiptsStatus,
       offlineReplies,
       offlineReplyActivityCount: offlineReplies.length,
       offlineUniqueClientCount: offlineUniqueClients.size,
@@ -923,9 +992,56 @@ export async function POST(req: NextRequest) {
     const clientKey = clientName.toLowerCase().replace(/\s+/g, " ");
     const channel: "phone" | "kakao" = body?.channel === "kakao" ? "kakao" : "phone";
     const note = typeof body?.note === "string" ? body.note.trim().slice(0, 300) : "";
+    const clientRequestId =
+      typeof body?.clientRequestId === "string" && body.clientRequestId.trim()
+        ? body.clientRequestId.trim().slice(0, 120)
+        : null;
     const loggedAt = new Date().toISOString();
 
     const supabase = createServiceClient();
+    if (clientRequestId) {
+      const { data: existingRows } = await supabase
+        .from("activity_events")
+        .select("id, entity_id, metadata, created_at")
+        .eq("event_type", "magazine_offline_reply")
+        .eq("actor_id", ctx.userId)
+        .order("created_at", { ascending: false })
+        .limit(50);
+
+      const matched = (existingRows ?? []).find((row) => {
+        const meta =
+          row?.metadata && typeof row.metadata === "object"
+            ? (row.metadata as Record<string, unknown>)
+            : null;
+        return meta?.client_request_id === clientRequestId;
+      });
+      if (matched) {
+        const meta = (matched.metadata ?? {}) as Record<string, unknown>;
+        return NextResponse.json(
+          {
+            ok: true,
+            deduped: true,
+            entry: {
+              id: typeof matched.id === "string" && matched.id ? matched.id : `${clientKey}:${loggedAt}`,
+              editionId:
+                typeof meta.edition_id === "string"
+                  ? meta.edition_id
+                  : typeof matched.entity_id === "string"
+                    ? matched.entity_id
+                    : editionId,
+              clientKey: typeof meta.client_key === "string" ? meta.client_key : clientKey,
+              clientName: typeof meta.client_name === "string" ? meta.client_name : clientName,
+              channel: meta.channel === "kakao" ? "kakao" : channel,
+              note: typeof meta.note === "string" ? meta.note : note,
+              loggedAt: typeof meta.logged_at === "string" ? meta.logged_at : loggedAt,
+              clientRequestId,
+            },
+          },
+          { status: 200 },
+        );
+      }
+    }
+
     const { data, error } = await supabase
       .from("activity_events")
       .insert({
@@ -942,6 +1058,7 @@ export async function POST(req: NextRequest) {
           channel,
           note,
           logged_at: loggedAt,
+          ...(clientRequestId ? { client_request_id: clientRequestId } : {}),
         },
       })
       .select("id")
@@ -963,6 +1080,7 @@ export async function POST(req: NextRequest) {
           channel,
           note,
           loggedAt,
+          ...(clientRequestId ? { clientRequestId } : {}),
         },
       },
       { status: 201 },

@@ -121,6 +121,11 @@ export function useWorkspaceAutosave<T>(
   const pendingTimerKeyRef = useRef<string | null>(null);
   const intervalTimerRef = useRef<NodeJS.Timeout | null>(null);
   const inFlightPromiseRef = useRef<Promise<boolean> | null>(null);
+  const inFlightMetaRef = useRef<{
+    key: string;
+    json: string;
+    version: number | string | null;
+  } | null>(null);
   const isMountedRef = useRef<boolean>(true);
 
   // Synchronously track active key & latest data during render so <900ms unmount / item switch never loses edits
@@ -195,11 +200,55 @@ export function useWorkspaceAutosave<T>(
         return false;
       }
 
+      const storedFailedBeforeLock = failedSavesByKeyRef.current.get(flushedKey);
+      const candidateDataBeforeLock =
+        overrideData !== undefined
+          ? overrideData
+          : activeKeyRef.current === flushedKey
+          ? lastSavedJsonRef.current !== null &&
+            lastSavedJsonRef.current === JSON.stringify(dataRef.current) &&
+            storedFailedBeforeLock
+            ? storedFailedBeforeLock.data
+            : dataRef.current
+          : latestDataByIdRef.current.get(flushedKey) ??
+            storedFailedBeforeLock?.data ??
+            dataRef.current;
+      const candidateJsonBeforeLock = JSON.stringify(candidateDataBeforeLock);
+      const candidateVersionBeforeLock = ignoreConflict
+        ? null
+        : overrideExpectedVersion !== undefined
+        ? overrideExpectedVersion
+        : activeKeyRef.current === flushedKey
+        ? expectedVersionRef.current
+        : expectedVersionByKeyRef.current.get(flushedKey) ?? null;
+
       // Concurrency lock: await in-flight save before starting another
       if (inFlightPromiseRef.current) {
+        const prevInFlightMeta = inFlightMetaRef.current;
         try {
           const prevOk = await inFlightPromiseRef.current;
           if (cancelledKeysRef.current.has(flushedKey)) {
+            return false;
+          }
+          const latestAfterAwaitData =
+            overrideData !== undefined
+              ? overrideData
+              : activeKeyRef.current === flushedKey
+              ? dataRef.current
+              : latestDataByIdRef.current.get(flushedKey) ?? dataRef.current;
+          const latestAfterAwaitJson = JSON.stringify(latestAfterAwaitData);
+          const sameAsInFlight = Boolean(
+            prevInFlightMeta &&
+              prevInFlightMeta.key === flushedKey &&
+              prevInFlightMeta.json === candidateJsonBeforeLock &&
+              prevInFlightMeta.json === latestAfterAwaitJson &&
+              prevInFlightMeta.version === candidateVersionBeforeLock
+          );
+          if (prevOk && !ignoreConflict && sameAsInFlight) {
+            return true;
+          }
+          if (!prevOk && !ignoreConflict && sameAsInFlight) {
+            // Do not immediately fire a duplicate retry when the exact same payload/version just failed.
             return false;
           }
           if (
@@ -214,7 +263,14 @@ export function useWorkspaceAutosave<T>(
             return true;
           }
         } catch {
-          // ignore previous errors
+          if (
+            !ignoreConflict &&
+            prevInFlightMeta &&
+            prevInFlightMeta.key === flushedKey &&
+            prevInFlightMeta.json === candidateJsonBeforeLock
+          ) {
+            return false;
+          }
         }
       }
 
@@ -338,9 +394,15 @@ export function useWorkspaceAutosave<T>(
           return false;
         } finally {
           inFlightPromiseRef.current = null;
+          inFlightMetaRef.current = null;
         }
       })();
 
+      inFlightMetaRef.current = {
+        key: flushedKey,
+        json: jsonToSave,
+        version: versionToSend,
+      };
       inFlightPromiseRef.current = saveOperation;
       return saveOperation;
     },
@@ -380,6 +442,15 @@ export function useWorkspaceAutosave<T>(
         key === activeKeyRef.current
           ? expectedVersionRef.current
           : expectedVersionByKeyRef.current.get(key) ?? null;
+      const inFlight = inFlightMetaRef.current;
+      if (
+        inFlight &&
+        inFlight.key === key &&
+        inFlight.json === latestJson &&
+        inFlight.version === ver
+      ) {
+        return;
+      }
       void executeSave(false, key, latestData, ver, true);
     }
   }, [executeSave]);

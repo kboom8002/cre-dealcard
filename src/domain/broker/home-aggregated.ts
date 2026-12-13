@@ -11,6 +11,15 @@ import {
 } from "@/lib/workspace/workspace-repository";
 import { computeBrokerInboxPendingCount } from "@/lib/inbox/inbox-pending-count";
 import { computeBrokerStatutoryCompleteness } from "@/lib/legal/broker-statutory-disclosure";
+import {
+  isSampleImSeedId,
+  selectCanonicalImRepresentatives,
+  stripImPrefixFromUuid,
+} from "@/domain/im/canonical-im-collection";
+import {
+  selectTodayScheduledCallbacksKst,
+  type CallbackActivityRow,
+} from "@/domain/inbox/callback-schedule";
 
 export interface BrokerHomeStatutoryStatus {
   isComplete: boolean;
@@ -57,6 +66,7 @@ export interface BrokerHomePendingRequestPreview {
 
 export interface BrokerHomeHealthStatus {
   dealsOk: boolean;
+  imOk?: boolean;
   magazineOk: boolean;
   inboxOk: boolean;
   fetchedAt: string;
@@ -484,6 +494,8 @@ export async function getAggregatedBrokerHomeData(
         if (!restoredImIds.has(alias)) deletedImIds.add(alias);
       }
     } else if (act.event_type === "im_restored" || act.event_type === "im_upserted") {
+      const hasValidPayload = Boolean(meta.im_item && typeof meta.im_item === "object");
+      if (!hasValidPayload) continue;
       const normImBld = normalizeImBuildingAlias(imMetaId || bId);
       if (!deletedImIds.has(bId) && !deletedImIds.has(normImBld)) {
         restoredImIds.add(normImBld || bId);
@@ -684,32 +696,40 @@ export async function getAggregatedBrokerHomeData(
   const totalBuildings = activeDealcards.length;
   const recentBuilding = activeDealcards[0] || null;
 
-  // Compute IM count & pending inbox count accurately
-  const distinctImUnits = new Set<string>();
-  for (const imItem of canonicalImRows) {
-    if (!deletedImIds.has(imItem.id)) {
-      distinctImUnits.add(imItem.id);
-    }
-  }
-  for (const qb of quickOwned) {
-    if (!deletedImIds.has(qb.id) && !seenImKeys.has(qb.id)) {
-      distinctImUnits.add(qb.id);
-    }
-  }
+  // Compute IM count & pending inbox count using canonical representative rules (W08 parity with get-summary)
+  const canonicalRepresentatives = selectCanonicalImRepresentatives(
+    canonicalImRows.map((row) => ({
+      id: row.id,
+      canonicalId: row.id,
+      buildingId: row.id,
+      status: row.status,
+      updatedAt: row.updated_at,
+      createdAt: row.created_at,
+      row,
+    })),
+    deletedImIds,
+  );
+  const distinctImUnits = new Set<string>(
+    canonicalRepresentatives.map((rep) => rep.id),
+  );
   for (const restoredId of restoredImIds) {
-    if (!deletedImIds.has(restoredId) && !seenImKeys.has(restoredId)) {
-      distinctImUnits.add(restoredId);
+    const cleanRestored = stripImPrefixFromUuid(restoredId) || restoredId;
+    if (
+      cleanRestored &&
+      !isSampleImSeedId([cleanRestored, restoredId]) &&
+      !deletedImIds.has(restoredId) &&
+      !deletedImIds.has(cleanRestored) &&
+      !seenImKeys.has(restoredId) &&
+      !seenImKeys.has(cleanRestored)
+    ) {
+      distinctImUnits.add(cleanRestored);
     }
   }
 
-  let imCount =
-    distinctImUnits.size > 0
-      ? distinctImUnits.size
-      : wsRes.tableAvailable && wsItems.length > 0
-        ? 0
-        : totalBuildings;
+  let imCount = distinctImUnits.size;
 
   const dealsQueryOk = !buildingsRes?.error || wsRes.tableAvailable !== false;
+  let imQueryOk = !buildingsRes?.error && wsRes.tableAvailable !== false;
   let inboxQueryOk = !activityRes?.error;
   let magazineQueryOk = false;
 
@@ -734,20 +754,31 @@ export async function getAggregatedBrokerHomeData(
     ]);
 
     pendingInboxCount = computedPending;
+    if (docsRes.error) {
+      imQueryOk = false;
+    }
 
     if (docsRes.data.length > 0) {
       for (const d of docsRes.data) {
-        const bId = String(d.building_id || d.id || "");
-        if (!bId || deletedImIds.has(bId) || deletedImIds.has(String(d.id || ""))) continue;
-        if (!seenImKeys.has(bId)) {
+        const bId = String(d.building_id || d.id || "").trim();
+        const docId = String(d.id || "").trim();
+        if (
+          !bId ||
+          isSampleImSeedId([bId, docId]) ||
+          deletedImIds.has(bId) ||
+          deletedImIds.has(`im-${bId}`) ||
+          (docId && deletedImIds.has(docId))
+        ) {
+          continue;
+        }
+        if (!seenImKeys.has(bId) && !seenImKeys.has(`im-${bId}`)) {
           distinctImUnits.add(bId);
         }
       }
-      if (distinctImUnits.size > 0) {
-        imCount = distinctImUnits.size;
-      }
+      imCount = distinctImUnits.size;
     }
   } catch {
+    imQueryOk = false;
     inboxQueryOk = false;
   }
 
@@ -778,23 +809,54 @@ export async function getAggregatedBrokerHomeData(
     let edQuery: any = dbClient
       .from("magazine_editions")
       .select("id, status, title, edition_label, updated_at, created_at");
+    let countQuery: any = dbClient
+      .from("magazine_editions")
+      .select("id", { count: "exact", head: true });
     if (edQuery) {
       if (brokerKeys.length > 1 && typeof edQuery.in === "function") {
         edQuery = edQuery.in("broker_id", brokerKeys);
+        if (countQuery && typeof countQuery.in === "function") {
+          countQuery = countQuery.in("broker_id", brokerKeys);
+        }
       } else if (typeof edQuery.eq === "function") {
         edQuery = edQuery.eq("broker_id", userId);
+        if (countQuery && typeof countQuery.eq === "function") {
+          countQuery = countQuery.eq("broker_id", userId);
+        }
+      }
+      if (typeof edQuery.neq === "function") {
+        edQuery = edQuery.neq("status", "archived");
+      }
+      if (countQuery && typeof countQuery.neq === "function") {
+        countQuery = countQuery.neq("status", "archived");
+      }
+      if (typeof edQuery.order === "function") {
+        edQuery = edQuery.order("updated_at", { ascending: false });
       }
       if (typeof edQuery.limit === "function") {
         edQuery = edQuery.limit(50);
       }
-      const edRes = await edQuery;
+      const [edRes, countRes] = await Promise.all([
+        edQuery,
+        countQuery && typeof countQuery.neq === "function"
+          ? Promise.resolve(countQuery).catch(() => null)
+          : Promise.resolve(null),
+      ]);
       if (!edRes?.error) {
         magazineQueryOk = true;
         const edRows = Array.isArray(edRes?.data) ? edRes.data : [];
         const nonArchived = edRows.filter(
           (row: { status?: string | null }) => row?.status !== "archived",
         );
-        activeEditionsCount = nonArchived.length;
+        const exactCount =
+          countRes &&
+          !countRes.error &&
+          typeof countRes.count === "number" &&
+          Number.isFinite(countRes.count)
+            ? countRes.count
+            : null;
+        activeEditionsCount =
+          exactCount !== null ? Math.max(exactCount, nonArchived.length) : nonArchived.length;
         const sortByRecency = (
           a: { updated_at?: string | null; created_at?: string | null },
           b: { updated_at?: string | null; created_at?: string | null },
@@ -1080,72 +1142,55 @@ export async function getAggregatedBrokerHomeData(
     };
   }
 
-  const kstDateFmt = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Seoul",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  });
-  const todayKstDate = kstDateFmt.format(new Date());
-  const kstTimeFmt = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Seoul",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
-  const callbackStatusOverrides = new Map<string, string>();
-  for (const act of activities) {
-    if (act.event_type === "callback_status_updated") {
-      const m = (act.metadata && typeof act.metadata === "object" ? act.metadata : {}) as Record<string, unknown>;
-      const targetId = String(m.callback_event_id || m.thread_id || "");
-      const status = String(m.callback_status || "");
-      if (targetId && status && !callbackStatusOverrides.has(targetId)) {
-        callbackStatusOverrides.set(targetId, status);
+  // Fetch dedicated callback activities so general activity 100-row limit cannot evict confirmed callbacks
+  let dedicatedCallbackRows: CallbackActivityRow[] = [];
+  try {
+    let cbQuery: any = dbClient
+      .from("activity_events")
+      .select("id, entity_type, event_type, entity_id, actor_id, metadata, created_at");
+    if (cbQuery && typeof cbQuery.in === "function" && typeof cbQuery.or === "function") {
+      cbQuery = cbQuery
+        .or(`actor_id.eq.${userId},broker_id.eq.${userId}`)
+        .in("event_type", ["call_note_recorded", "callback_status_updated"])
+        .order("created_at", { ascending: false })
+        .limit(200);
+      const cbRes = await cbQuery;
+      if (!cbRes?.error && Array.isArray(cbRes?.data)) {
+        dedicatedCallbackRows = cbRes.data as CallbackActivityRow[];
       }
     }
+  } catch {
+    dedicatedCallbackRows = [];
   }
-  const scheduledCallbacks: BrokerHomeScheduledCallback[] = [];
-  const seenCallbackThread = new Set<string>();
-  for (const act of activities) {
-    if (act.event_type !== "call_note_recorded") continue;
-    const m = (act.metadata && typeof act.metadata === "object" ? act.metadata : {}) as Record<string, unknown>;
-    if (m.callback_confirmed !== true || typeof m.callback_at !== "string" || !m.callback_at.trim()) {
-      continue;
-    }
-    const cbDate = new Date(m.callback_at);
-    const cbMs = cbDate.getTime();
-    if (!Number.isFinite(cbMs)) continue;
-    const cbKstDate = kstDateFmt.format(cbDate);
-    if (cbKstDate > todayKstDate) continue;
-    const cbId = String(act.id || m.callback_at);
-    const threadId = String(m.thread_id || m.raw_client_id || "");
-    const status =
-      callbackStatusOverrides.get(cbId) ||
-      callbackStatusOverrides.get(threadId) ||
-      String(m.callback_status || "scheduled");
-    if (status === "completed" || status === "cancelled") continue;
-    if (threadId && seenCallbackThread.has(threadId)) continue;
-    if (threadId) seenCallbackThread.add(threadId);
-    const [, mm, dd] = cbKstDate.split("-");
-    const hhmm = kstTimeFmt.format(cbDate);
-    const cbLabel = `${Number(mm)}/${Number(dd)} ${hhmm}`;
-    const bldMatch = activeDealcards.find((b) => b.id === String(m.building_id || ""));
-    scheduledCallbacks.push({
-      id: cbId,
-      threadId,
-      clientName:
-        (typeof m.client_name === "string" && m.client_name.trim()) || "확인된 고객",
+
+  const seenActIds = new Set<string>();
+  const combinedCallbackActs: CallbackActivityRow[] = [];
+  for (const row of [...dedicatedCallbackRows, ...(activities as CallbackActivityRow[])]) {
+    if (!row) continue;
+    const rid = String(row.id || "");
+    if (rid && seenActIds.has(rid)) continue;
+    if (rid) seenActIds.add(rid);
+    combinedCallbackActs.push(row);
+  }
+
+  const scheduledCallbacks: BrokerHomeScheduledCallback[] = selectTodayScheduledCallbacksKst(
+    combinedCallbackActs,
+  ).map((cb) => {
+    const bldMatch = activeDealcards.find((b) => b.id === cb.buildingId);
+    return {
+      id: cb.id,
+      threadId: cb.threadId,
+      clientName: cb.clientName,
       buildingTitle:
-        (typeof m.building_title === "string" && m.building_title.trim()) ||
-        bldMatch?.name ||
-        "상담 매물",
-      callbackAt: m.callback_at,
-      callbackLabel: cbLabel,
-      actionLabel:
-        (typeof m.callback_action === "string" && m.callback_action.trim()) || "다시 연락하기",
-      note: typeof m.note === "string" ? m.note : "",
-    });
-  }
+        cb.buildingTitle !== "상담 매물"
+          ? cb.buildingTitle
+          : bldMatch?.name || "상담 매물",
+      callbackAt: cb.callbackAt,
+      callbackLabel: cb.callbackLabel,
+      actionLabel: cb.actionLabel,
+      note: cb.note,
+    };
+  });
 
   const inboxBadgeCount = pendingInboxCount > 0 ? pendingInboxCount : viewsCount;
   const inboxBadgeLabel = !inboxQueryOk
@@ -1204,15 +1249,15 @@ export async function getAggregatedBrokerHomeData(
       href: "/broker/w/im",
       icon: "📊",
       badge: {
-        count: dealsQueryOk ? imCount : 0,
-        label: !dealsQueryOk
+        count: imQueryOk ? imCount : 0,
+        label: !imQueryOk
           ? "확인 불가"
           : imCount > 0
             ? `보유 ${imCount}건`
             : "0건",
         href: "/broker/w/im",
-        highlight: dealsQueryOk && imCount > 0,
-        isError: !dealsQueryOk,
+        highlight: imQueryOk && imCount > 0,
+        isError: !imQueryOk,
       },
       shortcutNumber: 3,
     },
@@ -1243,6 +1288,7 @@ export async function getAggregatedBrokerHomeData(
     scheduledCallbacks,
     health: {
       dealsOk: dealsQueryOk,
+      imOk: imQueryOk,
       magazineOk: magazineQueryOk,
       inboxOk: inboxQueryOk,
       fetchedAt: new Date().toISOString(),

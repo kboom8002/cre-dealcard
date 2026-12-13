@@ -6,6 +6,10 @@ import { hasExistingRentRollData } from "@/components/workspace/RentRollGrid";
 import type { RentRollRowItem } from "@/lib/rent-roll/tsv-parser";
 import { formatKoreanCurrencyReadout } from "@/lib/rent-roll/tsv-parser";
 import {
+  resolveEffectiveRentRollStatus,
+  summarizeRentRollContracts,
+} from "@/lib/rent-roll/summarize-contracts";
+import {
   PreviewCausalityBar,
   PreviewPregenerationCard,
   PreviewEditableUnit,
@@ -197,9 +201,12 @@ export function ImPreviewPane({
     () => computeExpectedRentComparison(rentRoll, expectedRentRoll),
     [rentRoll, expectedRentRoll]
   );
-  const hasAnyRentRollAmounts = rentRoll.some(
-    (r) => (r.depositManwon || 0) > 0 || (r.monthlyRentManwon || 0) > 0
+  const contractSummary = React.useMemo(
+    () => summarizeRentRollContracts(rentRoll),
+    [rentRoll]
   );
+  const hasAnyRentRollAmounts =
+    contractSummary.totalDepositManwon > 0 || contractSummary.totalMonthlyRentManwon > 0;
   const hasExpectedRentRoll = hasExistingRentRollData(expectedRentRoll);
   const [failedCadastralUrl, setFailedCadastralUrl] = React.useState<string | null>(null);
   const hasVisibleCadastralImage = Boolean(
@@ -291,8 +298,11 @@ export function ImPreviewPane({
               Boolean(r.tenantName?.trim())
           )}
           hasVerifiedRentRollAmounts={
-            rentRoll.length > 0 ? hasAnyRentRollAmounts : undefined
+            rentRoll.length > 0 ? hasAnyRentRollAmounts && contractSummary.unconfirmedUnitCount === 0 : undefined
           }
+          confirmedUnitCount={contractSummary.confirmedUnitCount}
+          totalUnitCount={contractSummary.totalUnitCount}
+          unconfirmedUnitCount={contractSummary.unconfirmedUnitCount}
           photoCount={photoEntries.length}
           onFocusEditorUnit={onFocusEditorUnit}
           trailingSlot={isCompactLiveDraft ? fullscreenLinkEl : undefined}
@@ -324,7 +334,7 @@ export function ImPreviewPane({
                 부동산뉴스 넣기 ›
               </Link>
               <Link
-                href={`/broker/w/inbox?buildingId=${encodeURIComponent(handoffBuildingId)}`}
+                href={`/broker/w/inbox?buildingId=${encodeURIComponent(handoffBuildingId)}&intent=inquiries`}
                 data-testid="im-handoff-inbox-link"
                 className="inline-flex min-h-[44px] items-center font-bold text-[#1D4ED8] hover:underline whitespace-nowrap"
               >
@@ -647,12 +657,14 @@ export function ImPreviewPane({
               onActivate={onFocusEditorUnit}
               className="bg-white rounded-xl p-3.5 border border-[#CBD5E1] space-y-2"
             >
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
                 <span className="text-sm font-bold text-[#515154] bg-slate-100 px-2.5 py-0.5 rounded">
                   {secNo("06")} 층별 임대차 현황
                 </span>
                 <span className="text-sm font-bold text-[#065F46]">
-                  총 {rentRoll.length}개 호실
+                  {contractSummary.unconfirmedUnitCount > 0
+                    ? `계약 확인 ${contractSummary.confirmedUnitCount}/${contractSummary.totalUnitCount}호실 (미확인 ${contractSummary.unconfirmedUnitCount}호실)`
+                    : `총 ${rentRoll.length}개 호실`}
                 </span>
               </div>
               <div className="rounded-lg border border-slate-200 overflow-hidden">
@@ -667,20 +679,34 @@ export function ImPreviewPane({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {rentRoll.slice(0, 6).map((r, i) => (
-                      <tr key={i}>
-                        <td className="py-1.5 px-2 font-bold text-slate-900">
-                          {r.floor}
-                        </td>
-                        <td className="py-1.5 px-2 text-slate-700">
-                          {maskImTenantDisplay(r, resolvedDisclosure)}
-                        </td>
-                        <td className="py-1.5 px-2 text-right font-mono text-slate-900">
-                          {(r.depositManwon ?? 0).toLocaleString()} /{" "}
-                          {(r.monthlyRentManwon ?? 0).toLocaleString()}
-                        </td>
-                      </tr>
-                    ))}
+                    {rentRoll.slice(0, 6).map((r, i) => {
+                      const rowSt = resolveEffectiveRentRollStatus(r);
+                      return (
+                        <tr key={i}>
+                          <td className="py-1.5 px-2 font-bold text-slate-900">
+                            {r.floor}
+                          </td>
+                          <td className="py-1.5 px-2 text-slate-700">
+                            {rowSt === "unconfirmed"
+                              ? "미확인"
+                              : rowSt === "free"
+                                ? "무상임대"
+                                : rowSt === "merged_contract"
+                                  ? `${maskImTenantDisplay(r, resolvedDisclosure)} (통합계약)`
+                                  : maskImTenantDisplay(r, resolvedDisclosure)}
+                          </td>
+                          <td className="py-1.5 px-2 text-right font-mono text-slate-900">
+                            {rowSt === "unconfirmed"
+                              ? "미확인"
+                              : rowSt === "merged_contract"
+                                ? "통합계약"
+                                : rowSt === "free"
+                                  ? "무상"
+                                  : `${(r.depositManwon ?? 0).toLocaleString()} / ${(r.monthlyRentManwon ?? 0).toLocaleString()}`}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -756,7 +782,7 @@ export function ImPreviewPane({
               </span>
               <div className="p-3 bg-emerald-50/70 rounded-lg border border-emerald-200 space-y-1.5 text-sm">
                 <div className="flex justify-between">
-                  <span className="text-slate-700">현행 보증금 / 월 임대료</span>
+                  <span className="text-slate-700">현행 보증금 / 확인분 월합계</span>
                   <strong className="text-slate-900">
                     {totalDepositManwon.toLocaleString()}만 /{" "}
                     {totalRentManwon.toLocaleString()}만

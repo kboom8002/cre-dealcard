@@ -1,4 +1,5 @@
 import { formatRelativeKo } from '@/lib/ux/lexicon';
+import { reduceConfirmedCallbacks } from '@/domain/inbox/callback-schedule';
 import {
   normalizeClientEmail,
   normalizeTransactionalBasis,
@@ -68,6 +69,8 @@ export function mapGateAndViewAndInquiryItems(params: {
       return {
         id: gr.id,
         type: 'gate_request' as const,
+        inquiryKind: 'gate_request' as const,
+        originRecordId: String(gr.id),
         status: effectiveGrStatus,
         expires_at: gr.expires_at || null,
         building_id: gr.building_id,
@@ -91,6 +94,10 @@ export function mapGateAndViewAndInquiryItems(params: {
 
   const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const existingGateIds = new Set(gateItems.map((g: any) => String(g.id)));
+  const existingLedgerIds = new Set<string>([
+    ...existingGateIds,
+    ...inqData.map((inq: any) => String(inq?.id || '')).filter(Boolean),
+  ]);
   for (const ev of actGateData) {
     const meta = (ev.metadata as Record<string, any>) || {};
     if (meta.broker_id && String(meta.broker_id) !== userId) continue;
@@ -98,15 +105,24 @@ export function mapGateAndViewAndInquiryItems(params: {
     if (!bId || forbiddenBuildingSet.has(bId) || deletedBuildingSet.has(bId)) continue;
     if (allOwnedBuildingIds.length > 0 && UUID_RE.test(bId) && !allOwnedBuildingIds.includes(bId)) continue;
     if (!((meta.broker_id && String(meta.broker_id) === userId) || allOwnedBuildingIds.includes(bId))) continue;
-    const gateId = String(meta.gate_request_id || ev.entity_id || `gr-act-${ev.id}`);
-    if (existingGateIds.has(gateId)) continue;
+    const canonicalOriginId = String(meta.gate_request_id || meta.request_id || meta.inquiry_id || '').trim();
+    const gateId = canonicalOriginId || String(ev.entity_id || `gr-act-${ev.id}`);
+    if (
+      existingGateIds.has(gateId) ||
+      existingLedgerIds.has(gateId) ||
+      (canonicalOriginId && existingLedgerIds.has(canonicalOriginId))
+    ) {
+      continue;
+    }
     // Real UUID-building gate requests are authoritative in `gate_requests` (`grData`).
     // Never resurrect deleted/historical UUID audit events (or `intent.pro_im_request` telemetry
     // keyed on the building UUID itself) as fake pending rows that 404 on approval.
-    if (UUID_RE.test(bId) && (!meta.gate_request_id || UUID_RE.test(gateId))) {
+    if (UUID_RE.test(bId) && (!canonicalOriginId || UUID_RE.test(gateId))) {
       continue;
     }
     existingGateIds.add(gateId);
+    existingLedgerIds.add(gateId);
+    if (canonicalOriginId) existingLedgerIds.add(canonicalOriginId);
     const rawReasonInput =
       typeof meta.reason === 'string'
         ? meta.reason
@@ -138,6 +154,8 @@ export function mapGateAndViewAndInquiryItems(params: {
     gateItems.push({
       id: gateId,
       type: 'gate_request' as const,
+      inquiryKind: 'gate_request' as const,
+      originRecordId: canonicalOriginId || gateId,
       status: 'submitted',
       building_id: bId,
       buildingId: bId,
@@ -297,7 +315,9 @@ export function mapGateAndViewAndInquiryItems(params: {
       const isPending = !isDeletedBld && (rawStatus === 'submitted' || rawStatus === 'pending' || rawStatus === 'broker_review');
       return {
         id: inq.id,
-        type: 'gate_request' as const,
+        type: 'property_inquiry' as const,
+        inquiryKind: 'property_inquiry' as const,
+        originRecordId: String(inq.id),
         status: rawStatus,
         building_id: inq.building_id,
         buildingId: inq.building_id,
@@ -551,29 +571,6 @@ export function reduceGovernanceAndAuditEvents(params: {
           }
         }
       }
-    } else if (act.event_type === 'callback_status_updated' && meta.callback_confirmed === true) {
-      const cbStatus =
-        meta.callback_status === 'completed' ||
-        meta.callback_status === 'snoozed' ||
-        meta.callback_status === 'cancelled' ||
-        meta.callback_status === 'scheduled'
-          ? meta.callback_status
-          : null;
-      if (cbStatus) {
-        const tsMs = toSafeEpochMs(act.created_at);
-        for (const k of new Set([tKey, rawKey].filter(Boolean))) {
-          const prev = nextCallbackByThreadId.get(k);
-          if (!prev || tsMs >= prev.updatedAtMs) {
-            nextCallbackByThreadId.set(k, {
-              at: typeof meta.callback_at === 'string' ? meta.callback_at : prev?.at || '',
-              action: typeof meta.callback_action === 'string' ? meta.callback_action : prev?.action || '',
-              confirmed: true,
-              status: cbStatus,
-              updatedAtMs: tsMs,
-            });
-          }
-        }
-      }
     }
   }
 
@@ -588,30 +585,58 @@ export function reduceGovernanceAndAuditEvents(params: {
       timestamp: formatRelativeKo(act.created_at) || '방금',
       createdAt: act.created_at,
     };
-    const tsMs = toSafeEpochMs(act.created_at);
     for (const k of new Set([tKey, rawKey].filter(Boolean))) {
       const existing = callNotesByThreadId.get(k) || [];
       if (!existing.some((e) => e.description === noteItem.description)) {
         existing.push(noteItem);
         callNotesByThreadId.set(k, existing);
       }
-      if (meta.callback_confirmed === true && typeof meta.callback_at === 'string' && meta.callback_at.trim()) {
-        const prevCb = nextCallbackByThreadId.get(k);
-        if (!prevCb || tsMs >= prevCb.updatedAtMs) {
-          nextCallbackByThreadId.set(k, {
-            at: meta.callback_at.trim(),
-            action: typeof meta.callback_action === 'string' ? meta.callback_action : '',
-            confirmed: true,
-            status:
-              meta.callback_status === 'completed' ||
-              meta.callback_status === 'snoozed' ||
-              meta.callback_status === 'cancelled'
-                ? meta.callback_status
-                : 'scheduled',
-            updatedAtMs: tsMs,
-          });
-        }
-      }
+    }
+  }
+
+  const callbackRows = [...govActs, ...noteActs]
+    .filter(
+      (act) =>
+        act &&
+        (act.event_type === 'call_note_recorded' || act.event_type === 'callback_status_updated')
+    )
+    .map((act) => {
+      const meta = (
+        act.metadata && typeof act.metadata === 'object' ? act.metadata : {}
+      ) as Record<string, unknown>;
+      const fallbackThreadId = String(
+        meta.thread_id ||
+          meta.request_id ||
+          meta.raw_client_id ||
+          (act.entity_id && act.entity_id !== userId ? act.entity_id : '') ||
+          ''
+      ).trim();
+      return {
+        id: act.id ? String(act.id) : null,
+        event_type: String(act.event_type),
+        entity_id: act.entity_id ? String(act.entity_id) : null,
+        created_at: act.created_at ? String(act.created_at) : null,
+        metadata: {
+          ...meta,
+          ...(fallbackThreadId && !meta.thread_id ? { thread_id: fallbackThreadId } : {}),
+        },
+      };
+    });
+
+  for (const rec of reduceConfirmedCallbacks(callbackRows)) {
+    const rawAction =
+      rec.actionLabel === 'call' || rec.actionLabel === 'tour' || rec.actionLabel === 'send_material'
+        ? rec.actionLabel
+        : '';
+    const stripped = rec.threadId.replace(/^(?:srv-|custom[-_]|cli-)/, '');
+    for (const k of new Set([rec.threadId, stripped].filter(Boolean))) {
+      nextCallbackByThreadId.set(k, {
+        at: rec.callbackAt,
+        action: rawAction,
+        confirmed: rec.confirmed,
+        status: rec.status,
+        updatedAtMs: rec.updatedAtMs,
+      });
     }
   }
 

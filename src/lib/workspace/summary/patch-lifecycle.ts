@@ -6,11 +6,14 @@ import { assertPublishable } from "@/lib/legal/publish-gate";
 import { evaluateDealCardPublishContent } from "@/lib/deal-card/publish-content-gate";
 import { syncLegacyBuildingPublishedStatus } from "@/lib/deal-card/publish-sync";
 import {
+  computeCard4Hash,
   normalizeCard4PointCandidates,
   updateDealCard4,
   type Card4Data,
   type DealCardGenerationSource,
 } from "@/lib/deal-card/card4-schema";
+import { projectPublicDealCardDisplay } from "@/lib/deal-card/readiness";
+import { buildSanitizedDealCardPublicSnapshot } from "@/lib/deal-card/public-snapshot";
 import { normalizeDealCardCopy } from "@/lib/deal-card/copy-limits";
 import { type UnconvertedMemoItem } from "@/lib/deal-card/memo-pairing";
 import {
@@ -626,6 +629,10 @@ export async function handlePatchWorkspaceLifecycle(
               area: persistedSentCard4.area,
               gfaPyung: persistedSentCard4.gfaPyung,
               landAreaPyung: persistedSentCard4.landAreaPyung,
+              ...(sourceSentCard4.disclosurePolicy
+                ? { disclosurePolicy: sourceSentCard4.disclosurePolicy }
+                : {}),
+              ...(sourceSentCard4.areaBasis ? { areaBasis: sourceSentCard4.areaBasis } : {}),
               priceBand: persistedSentCard4.priceBand,
               points: persistedSentCard4.points,
               ...(normalizedSentCandidates !== undefined
@@ -646,11 +653,26 @@ export async function handlePatchWorkspaceLifecycle(
                 : {}),
               ...(sourceSentCard4.pointTones ? { pointTones: sourceSentCard4.pointTones } : {}),
               ...(sourceSentCard4.pointBriefs ? { pointBriefs: sourceSentCard4.pointBriefs } : {}),
+              ...(sourceSentCard4.disclosurePolicy
+                ? { disclosurePolicy: sourceSentCard4.disclosurePolicy }
+                : {}),
+              ...(sourceSentCard4.areaBasis ? { areaBasis: sourceSentCard4.areaBasis } : {}),
             };
           }
         } catch {
           // Non-blocking
         }
+      }
+      if (persistedSentCard4) {
+        const pubProj = projectPublicDealCardDisplay(persistedSentCard4);
+        persistedSentCard4 = {
+          ...persistedSentCard4,
+          card4_hash: computeCard4Hash({
+            ...persistedSentCard4,
+            publicArea: pubProj.area,
+            publicRegion: pubProj.region,
+          }),
+        };
       }
       if (allowMemStore) {
         updateQuickImCard4(buildingId, persistedSentCard4, {
@@ -663,25 +685,28 @@ export async function handlePatchWorkspaceLifecycle(
     let wsCanonicalId: string | undefined;
     let savedVersion: number | undefined;
     try {
+      const sanitizedPubSnapshot = persistedSentCard4
+        ? buildSanitizedDealCardPublicSnapshot({
+            card4: persistedSentCard4 as unknown as Record<string, unknown>,
+            brokerProfile: brokerProfileMeta || null,
+          })
+        : undefined;
       const stateRes = await updateWorkspaceItemState(supabase, {
         id: buildingId,
         userId,
         isAdmin,
         kind: "dealcard",
         status: "sent",
-        ...(persistedSentCard4
+        ...(sanitizedPubSnapshot
           ? {
-              publishedSnapshot: {
-                card4: persistedSentCard4,
-                brokerProfile: brokerProfileMeta || null,
-              },
+              publishedSnapshot: sanitizedPubSnapshot,
             }
           : {}),
       });
       if (stateRes.item) {
         wsCanonicalId = stateRes.item.id;
         savedVersion = stateRes.item.version;
-      } else if (persistedSentCard4) {
+      } else if (persistedSentCard4 && sanitizedPubSnapshot) {
         const verifiedSsotBuildingId =
           isUuid(buildingId) && ctx.buildingExistsInSsot !== false ? buildingId : null;
         const upRes = await upsertWorkspaceItem(supabase, {
@@ -695,7 +720,7 @@ export async function handlePatchWorkspaceLifecycle(
           address: persistedSentCard4.region,
           priceBand: persistedSentCard4.priceBand,
           draftPayload: { card4: persistedSentCard4, brokerProfile: brokerProfileMeta || null },
-          publishedSnapshot: { card4: persistedSentCard4, brokerProfile: brokerProfileMeta || null },
+          publishedSnapshot: sanitizedPubSnapshot,
         });
         wsCanonicalId = upRes.item?.id;
         savedVersion = upRes.item?.version;

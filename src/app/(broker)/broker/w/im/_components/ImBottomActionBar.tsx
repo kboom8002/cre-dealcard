@@ -18,6 +18,7 @@ export interface ImBottomActionBarProps {
   isDownloadingPptx: boolean;
   isDownloadingPdf?: boolean;
   isShareLinkCopied?: boolean;
+  isBlocked?: boolean;
   previewLifecycle: PreviewLifecycleState;
   generateButtonLabel: string;
   selectedEdition?: EditorialEditionId;
@@ -45,6 +46,7 @@ export function ImBottomActionBar({
   isDownloadingPptx,
   isDownloadingPdf = false,
   isShareLinkCopied = false,
+  isBlocked = false,
   previewLifecycle,
   generateButtonLabel,
   selectedEdition = "institutional_standard",
@@ -66,6 +68,10 @@ export function ImBottomActionBar({
   React.useEffect(() => {
     setExportOpen(defaultExportOpen);
   }, [defaultExportOpen]);
+
+  if (isBlocked) {
+    return null;
+  }
 
   return (
     <div

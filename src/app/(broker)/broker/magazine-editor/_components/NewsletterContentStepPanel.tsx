@@ -34,6 +34,7 @@ import type {
 import type {
   AxiosUnitIssue,
   MonthlyRegionalChart,
+  MonthlySeriesCompletenessStatus,
 } from "@/domain/magazine/types";
 import {
   resolveToneDecision,
@@ -41,7 +42,10 @@ import {
   type ToneAckSignature,
 } from "@/domain/magazine/tone-signal-engine";
 import { classifyEventCategory } from "@/domain/magazine/event-taxonomy-c1-c8";
+import { findEditionCrossSurfaceDivergences } from "@/lib/magazine/issue-reconcile";
 import type { NewsletterCadence } from "@/lib/magazine/newsletter-cadence";
+import type { HonestSaveState } from "@/lib/ux/lexicon";
+import type { PendingAiClusterDiff } from "../_hooks/useNewsletterCurationAndCharts";
 
 export interface NewsletterContentStepPanelProps {
   cadence: NewsletterCadence;
@@ -49,6 +53,10 @@ export interface NewsletterContentStepPanelProps {
   yearMonthLabel: string;
   regionFocus: string;
   headline: string;
+  summary?: string;
+  saveState?: HonestSaveState;
+  onOpenConflictCompare?: () => void;
+  onRetrySave?: () => void;
   sections: { id: string; enabled: boolean }[];
   isSectionEnabled: (id: string) => boolean;
   onToggleSection: (sectionId: string, nextEnabled?: boolean) => void;
@@ -56,6 +64,8 @@ export interface NewsletterContentStepPanelProps {
   monthlyPairId: MonthlyChartPairId;
   monthlyCharts: MonthlyRegionalChart[];
   monthlyLiveDbAvailable: boolean;
+  monthlyStatsError?: string | null;
+  txCompletenessStatus?: MonthlySeriesCompletenessStatus | null;
   onChangeMonthlyRegion: (nextRegion: MonthlyRegionKey) => void;
   onChangeMonthlyPair: (nextPair: MonthlyChartPairId) => void;
   onUpdateMonthlyChartField: (
@@ -69,6 +79,13 @@ export interface NewsletterContentStepPanelProps {
   onChangeBriefingBody: (val: string) => void;
   unitIssues: AxiosUnitIssue[];
   onChangeUnitIssues: (next: AxiosUnitIssue[]) => void;
+  onReconcileSurfaceCounts?: () => void;
+  candidateIssues?: AxiosUnitIssue[];
+  pendingAiClusterDiff?: PendingAiClusterDiff | null;
+  onApplyCandidateIssue?: (idx: number, issue: AxiosUnitIssue) => void;
+  onDismissAiClusterDiff?: () => void;
+  lastEditedIssueId?: string | null;
+  onRecordEditedIssueId?: (issueId: string) => void;
   newsPool: NewsPoolItem[];
   preferredRegions: string[];
   preferredChannels: SpecificNewsChannelId[];
@@ -99,6 +116,10 @@ export function NewsletterContentStepPanel({
   yearMonthLabel,
   regionFocus,
   headline,
+  summary = "",
+  saveState = "idle",
+  onOpenConflictCompare,
+  onRetrySave,
   sections,
   isSectionEnabled,
   onToggleSection,
@@ -106,6 +127,8 @@ export function NewsletterContentStepPanel({
   monthlyPairId,
   monthlyCharts,
   monthlyLiveDbAvailable,
+  monthlyStatsError = null,
+  txCompletenessStatus = null,
   onChangeMonthlyRegion,
   onChangeMonthlyPair,
   onUpdateMonthlyChartField,
@@ -116,6 +139,13 @@ export function NewsletterContentStepPanel({
   onChangeBriefingBody,
   unitIssues,
   onChangeUnitIssues,
+  onReconcileSurfaceCounts,
+  candidateIssues = [],
+  pendingAiClusterDiff = null,
+  onApplyCandidateIssue,
+  onDismissAiClusterDiff,
+  lastEditedIssueId = null,
+  onRecordEditedIssueId,
   newsPool,
   preferredRegions,
   preferredChannels,
@@ -142,14 +172,53 @@ export function NewsletterContentStepPanel({
   const [localStatTuneOpen, setLocalStatTuneOpen] = React.useState<boolean>(() =>
     monthlyCharts.some((c) => c.sourceMode === "broker_custom"),
   );
-  const [dealsExpanded, setDealsExpanded] = React.useState<boolean>(
-    () => selectedDealIds.length > 0,
+  const [dealsExpanded, setDealsExpanded] = React.useState<boolean>(false);
+  const [candidateTrayOpen, setCandidateTrayOpen] = React.useState<boolean>(false);
+
+  const crossSurfaceDivergences = React.useMemo(
+    () =>
+      findEditionCrossSurfaceDivergences({
+        headline,
+        summary,
+        briefingBody,
+        unitIssues,
+      }),
+    [briefingBody, headline, summary, unitIssues],
   );
-  React.useEffect(() => {
-    if (selectedDealIds.length > 0) {
-      setDealsExpanded(true);
+
+  const targetReviewIssueIdx = React.useMemo(() => {
+    if (unitIssues.length === 0) return 0;
+    if (lastEditedIssueId) {
+      const matched = unitIssues.findIndex((u) => u.id === lastEditedIssueId);
+      if (matched >= 0) return matched;
     }
-  }, [selectedDealIds.length]);
+    return Math.max(0, Math.min(activeIssueIndex, unitIssues.length - 1));
+  }, [activeIssueIndex, lastEditedIssueId, unitIssues]);
+
+  const handleManuscriptJump = () => {
+    if (unitIssues.length === 0) {
+      onNotifyEditorFocus("nl-unit-issue-0");
+      if (typeof document !== "undefined") {
+        const panel = document.querySelector('[data-testid="axios-issues-editor-panel"]') as HTMLElement | null;
+        panel?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+        const emptyBtn = document.querySelector('[data-testid="seed-five-issues-empty-btn"]') as HTMLElement | null;
+        emptyBtn?.focus?.();
+      }
+      return;
+    }
+    onNotifyEditorFocus(`nl-unit-issue-${targetReviewIssueIdx}`);
+    onChangeActiveIssueIndex?.(targetReviewIssueIdx);
+    if (typeof document !== "undefined") {
+      const card = document.querySelector(
+        `[data-testid="axios-issue-card-editor-${targetReviewIssueIdx}"]`,
+      ) as HTMLElement | null;
+      card?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+      const titleInput = document.querySelector(
+        `#axios-issue-title-${targetReviewIssueIdx}`,
+      ) as HTMLInputElement | null;
+      titleInput?.focus?.();
+    }
+  };
   const toneDecision = React.useMemo(() => {
     const signals: ClassifiedMarketSignal[] = unitIssues.map((u, idx) => ({
       id: u.id || `issue-${idx}`,
@@ -196,6 +265,207 @@ export function NewsletterContentStepPanel({
       aria-labelledby="newsletter-tab-content"
       className="space-y-4"
     >
+      {(saveState === "conflict" || saveState === "error") && (
+        <section
+          data-testid="content-conflict-priority-bar"
+          role="alert"
+          className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-rose-950 flex flex-wrap items-center justify-between gap-2"
+        >
+          <span className="text-sm font-extrabold">
+            {saveState === "conflict"
+              ? "다른 탭이나 기기에서 수정되어 자동 저장이 멈췄습니다. 먼저 비교해 선택해 주세요."
+              : "서버 저장에 실패해 임시 저장됨 상태입니다. 연결 확인 후 다시 저장해 주세요."}
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            {saveState === "conflict" && onOpenConflictCompare && (
+              <button
+                type="button"
+                data-testid="content-conflict-compare-btn"
+                onClick={onOpenConflictCompare}
+                className="min-h-[44px] rounded-lg bg-rose-700 px-3.5 py-1.5 text-sm font-extrabold text-white hover:bg-rose-800 cursor-pointer"
+              >
+                서버 원고와 내 원고 비교
+              </button>
+            )}
+            {saveState === "error" && onRetrySave && (
+              <button
+                type="button"
+                data-testid="content-retry-save-btn"
+                onClick={onRetrySave}
+                className="min-h-[44px] rounded-lg border border-rose-400 bg-white px-3.5 py-1.5 text-sm font-extrabold text-rose-900 hover:bg-rose-100 cursor-pointer"
+              >
+                서버에 다시 저장
+              </button>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* W09: 원고 우선 요약·바로가기 바 (자동 저장/재선택 없이 최근 편집 기사 제목으로 바로 이동) */}
+      <section
+        data-testid="newsletter-manuscript-jump-bar"
+        aria-label="원고 검토 바로가기"
+        className="rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-4 py-3 flex flex-wrap items-center justify-between gap-2"
+      >
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <p className="text-sm font-extrabold text-[#0F172A] truncate">
+            {headline.trim() || `${yearMonthLabel} 원고`}
+          </p>
+          <p className="text-sm font-medium text-[#475569]">
+            {unitIssues.length > 0
+              ? `이슈 ${unitIssues.length}건 · 추천 매물 ${selectedDealIds.length}건`
+              : "이슈 0건 · 먼저 핵심 기사를 고르세요"}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {candidateIssues.length > 0 && (
+            <button
+              type="button"
+              data-testid="toggle-candidate-tray-btn"
+              onClick={() => setCandidateTrayOpen((prev) => !prev)}
+              className="min-h-[44px] rounded-lg border border-[#CBD5E1] bg-white px-3 py-1.5 text-sm font-bold text-[#334155] hover:bg-slate-100 cursor-pointer"
+            >
+              후보 보관함 ({candidateIssues.length})
+            </button>
+          )}
+          <button
+            type="button"
+            data-testid="manuscript-jump-issues-btn"
+            onClick={handleManuscriptJump}
+            className="min-h-[44px] rounded-lg bg-[#1E293B] hover:bg-[#1D1D1F] px-4 py-1.5 text-sm font-extrabold text-white cursor-pointer"
+          >
+            {unitIssues.length > 0 ? `기사 ${unitIssues.length}건 검토` : "기사 고르기"}
+          </button>
+        </div>
+      </section>
+
+      {crossSurfaceDivergences.length > 0 && (
+        <section
+          data-testid="edition-cross-surface-divergence-notice"
+          role="alert"
+          className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 flex flex-wrap items-center justify-between gap-2"
+        >
+          <span className="font-bold">
+            제목 또는 요약의 수치({crossSurfaceDivergences.map((d) => `${d.surfaceValues.join(", ")} ↔ ${d.issueValues.join(", ")}`).join(" / ")})가 본문 이슈와 다릅니다. 발행 전 같은 시점 숫자로 맞춰 주세요.
+          </span>
+          {onReconcileSurfaceCounts && (
+            <button
+              type="button"
+              data-testid="reconcile-edition-counts-btn"
+              onClick={onReconcileSurfaceCounts}
+              className="min-h-[44px] rounded-lg border border-amber-400 bg-white px-3 py-1.5 text-sm font-extrabold text-amber-950 hover:bg-amber-100 cursor-pointer"
+            >
+              본문 수치로 맞추기
+            </button>
+          )}
+        </section>
+      )}
+
+      {pendingAiClusterDiff && (
+        <section
+          data-testid="ai-cluster-diff-panel"
+          aria-label="AI 제안 비교 후 본문에 적용"
+          className="rounded-xl border border-blue-300 bg-blue-50/70 p-4 space-y-3 text-slate-900"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-sm font-extrabold text-slate-900">
+                제안된 이슈와 현재 원고를 비교한 뒤 필요한 항목만 적용하세요
+              </p>
+              <p className="text-sm font-medium text-slate-700">
+                현재 편집 중인 본문은 그대로 유지됩니다.
+              </p>
+            </div>
+            {onDismissAiClusterDiff && (
+              <button
+                type="button"
+                data-testid="dismiss-ai-diff-btn"
+                onClick={onDismissAiClusterDiff}
+                className="min-h-[44px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-bold text-slate-800 hover:bg-slate-100 cursor-pointer"
+              >
+                취소
+              </button>
+            )}
+          </div>
+          <div className="space-y-2">
+            {pendingAiClusterDiff.issues.map((cand, idx) => {
+              const current = unitIssues[idx];
+              return (
+                <div
+                  key={`${cand.id}-${idx}`}
+                  data-testid={`ai-diff-item-${idx}`}
+                  className="rounded-lg border border-blue-200 bg-white p-3 flex flex-wrap items-center justify-between gap-3"
+                >
+                  <div className="min-w-0 flex-1 space-y-1">
+                    {current && (
+                      <p className="text-sm text-slate-500 line-through truncate">
+                        현재: {current.title}
+                      </p>
+                    )}
+                    <p className="text-sm font-bold text-slate-900">
+                      제안: {cand.title}
+                    </p>
+                    <p className="text-sm text-slate-700">{cand.brief}</p>
+                  </div>
+                  {onApplyCandidateIssue && (
+                    <button
+                      type="button"
+                      data-testid={`apply-ai-candidate-issue-${idx}`}
+                      onClick={() => onApplyCandidateIssue(idx, cand)}
+                      className="min-h-[44px] rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] px-3.5 py-1.5 text-sm font-extrabold text-white cursor-pointer shrink-0"
+                    >
+                      본문에 적용
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {candidateTrayOpen && candidateIssues.length > 0 && (
+        <section
+          data-testid="candidate-issues-tray"
+          aria-label="새로고침된 뉴스 후보 보관함"
+          className="rounded-xl border border-slate-300 bg-white p-4 space-y-2.5 text-slate-900"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm font-extrabold">후보 보관함 (본문에 자동 반영되지 않음)</p>
+            <button
+              type="button"
+              onClick={() => setCandidateTrayOpen(false)}
+              className="min-h-[36px] rounded border border-slate-300 px-2.5 py-1 text-sm font-bold text-slate-700 cursor-pointer"
+            >
+              닫기
+            </button>
+          </div>
+          <div className="space-y-2">
+            {candidateIssues.slice(0, 5).map((cand, idx) => (
+              <div
+                key={`tray-${cand.id}-${idx}`}
+                className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 flex flex-wrap items-center justify-between gap-2"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-bold text-slate-900 truncate">{cand.title}</p>
+                  <p className="text-sm text-slate-600 truncate">{cand.brief}</p>
+                </div>
+                {onApplyCandidateIssue && (
+                  <button
+                    type="button"
+                    data-testid={`apply-tray-candidate-${idx}`}
+                    onClick={() => onApplyCandidateIssue(idx, cand)}
+                    className="min-h-[40px] rounded-md border border-[#1D4ED8] bg-white px-3 py-1 text-sm font-bold text-[#1D4ED8] hover:bg-blue-50 cursor-pointer shrink-0"
+                  >
+                    본문에 적용
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       <BlockSelectionGrid
         sections={sections}
         onToggleSection={onToggleSection}
@@ -464,13 +734,22 @@ export function NewsletterContentStepPanel({
               const parsedIdx = Number(idxStr);
               if (Number.isInteger(parsedIdx) && parsedIdx >= 0) {
                 onChangeActiveIssueIndex?.(parsedIdx);
+                const iss = unitIssues[parsedIdx];
+                if (iss?.id) onRecordEditedIssueId?.(iss.id);
               }
             }
           }}
         >
           <AxiosIssuesEditorPanel
             unitIssues={unitIssues}
-            onChangeUnitIssues={onChangeUnitIssues}
+            onChangeUnitIssues={(next) => {
+              const changed = next.find(
+                (u, i) =>
+                  u.title !== unitIssues[i]?.title || u.brief !== unitIssues[i]?.brief,
+              );
+              if (changed?.id) onRecordEditedIssueId?.(changed.id);
+              onChangeUnitIssues(next);
+            }}
             newsPool={newsPool}
             cadenceLabel={yearMonthLabel}
             preferredRegions={preferredRegions}
@@ -528,15 +807,34 @@ export function NewsletterContentStepPanel({
             <h3 className="text-base font-bold text-[#1D1D1F]">
               월간 상단 주요 통계 그래픽 2선
             </h3>
-            <span className="rounded border border-[#CBD5E1] bg-white px-2.5 py-0.5 text-sm font-bold text-[#334155]">
-              {monthlyCharts.some((c) => c.sourceMode === "broker_custom")
-                ? "중개사 직접 입력"
-                : monthlyLiveDbAvailable ||
-                    monthlyCharts.some((c) => c.sourceMode === "public_db")
-                  ? "공공 DB 실측 집계"
-                  : "시장 기준 참고치"}
+            <span
+              data-testid="monthly-stats-completeness-badge"
+              className="rounded border border-[#CBD5E1] bg-white px-2.5 py-0.5 text-sm font-bold text-[#334155]"
+            >
+              {monthlyStatsError || txCompletenessStatus === "missing"
+                ? "자료를 불러오지 못했습니다"
+                : txCompletenessStatus === "partial"
+                  ? "잠정치 · 일부 구간 수집"
+                  : txCompletenessStatus === "confirmed_zero"
+                    ? `${yearMonthLabel} · 0건 (단위: 건)`
+                    : monthlyCharts.some((c) => c.sourceMode === "broker_custom")
+                      ? "중개사 직접 입력"
+                      : monthlyLiveDbAvailable ||
+                          monthlyCharts.some((c) => c.sourceMode === "public_db")
+                        ? "공공 DB 실측 집계"
+                        : "참고 지표"}
             </span>
           </div>
+
+          {monthlyStatsError && (
+            <div
+              data-testid="monthly-stats-error-banner"
+              role="alert"
+              className="mx-4 mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-sm font-bold text-amber-950"
+            >
+              {monthlyStatsError}
+            </div>
+          )}
 
           <div className="p-4 space-y-3.5">
             <div

@@ -23,10 +23,7 @@ import { POSTIT_TONE_STYLES } from '@/components/broker/deal-card/Card4ConfirmCa
 import { DealCardLineText } from '@/components/broker/deal-card/DealCardLineText';
 import { PreviewEditableUnit } from '@/components/workspace/preview-sync/PreviewEditableUnit';
 import { normalizePriceBandInput } from '@/lib/deal-card/price-band';
-import {
-  resolvePublicDealCardArea,
-  resolvePublicDealCardRegion,
-} from '@/lib/deal-card/readiness';
+import { projectPublicDealCardDisplay } from '@/lib/deal-card/readiness';
 import { TERMS } from '@/lib/ux/lexicon';
 
 export type DealCardPreviewViewFilter = 'all' | 'bubble' | 'detail';
@@ -163,11 +160,12 @@ export function KakaoBubblePreview({
     }, 3000);
   };
 
-  const regionText = resolvePublicDealCardRegion(card4) || card4.region?.trim() || '—';
-  const useText = card4.use?.trim() || '—';
-  const resolvedArea = resolvePublicDealCardArea(card4);
+  const publicDisplay = projectPublicDealCardDisplay(card4);
+  const regionText = publicDisplay.region || '—';
+  const useText = publicDisplay.use || '—';
+  const resolvedArea = publicDisplay.area;
   const areaText = resolvedArea || '—';
-  const priceText = normalizePriceBandInput(card4.priceBand) || '—';
+  const priceText = publicDisplay.priceBand || normalizePriceBandInput(card4.priceBand) || '—';
   const cleanBrokerName = brokerName?.trim() || '중개사 프로필 미설정';
   const hasConfiguredBroker =
     Boolean(cleanBrokerName) &&
@@ -184,6 +182,7 @@ export function KakaoBubblePreview({
   // SSOT: 편집기 "한 줄 제목" 입력값(card4.headline)을 그대로 24자 교정해 쓴다.
   // 비어 있을 때만 편집기의 "AI 추천"과 같은 파생 제목을 보여준다 (조용한 불일치 금지).
   const bubbleTitle =
+    publicDisplay.headline ||
     repairDealCardLine(card4.headline, DEAL_CARD_HEADLINE_MAX) ||
     (hasCardContent ? deriveDealCardHeadline(card4) : '한 줄 제목을 입력해 주세요');
 

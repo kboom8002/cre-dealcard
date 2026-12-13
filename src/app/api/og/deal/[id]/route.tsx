@@ -8,6 +8,7 @@ import { cleanBlindPoints } from "@/lib/deal-card/blind-guard";
 import { healCorruptedRegionLabel } from "@/domain/building/dealcard-publication/banding-engine";
 import { formatPriceRange } from "@/lib/deal-card/price-band";
 import { collectSensitiveNeedles, maskNeedles } from "@/domain/public-projection/deal-card";
+import { projectPublicDealCardDisplay, resolvePublicDealCardRegion } from "@/lib/deal-card/readiness";
 import { isUuid } from "@/lib/im-lite/quick-generate-store";
 import { resolveOgDealGuard, resolvePublicDealWorkspaceGuard } from "@/lib/og/deal-public-guard";
 import {
@@ -566,11 +567,22 @@ export async function GET(
       ? healCorruptedRegionLabel(rawAreaSignalInput, regionFallbackSources)
       : rawAreaSignalInput;
 
+  const card4Projection = card4 ? projectPublicDealCardDisplay(card4) : null;
+  const card4Disclosure = card4?.disclosurePolicy as
+    | { regionLevel?: "dong" | "gu"; areaMode?: "exact" | "band" | "hidden" }
+    | undefined;
+  const projectedAreaSignal = card4Disclosure?.regionLevel
+    ? resolvePublicDealCardRegion({
+        region: healedAreaSignal,
+        disclosurePolicy: card4Disclosure,
+      }) || healedAreaSignal
+    : healedAreaSignal;
   const attrs = {
     ...rawAttrs,
     askingPriceKrw,
-    areaSignal: healedAreaSignal,
+    areaSignal: projectedAreaSignal,
     priceBand:
+      card4Projection?.priceBand ||
       card4?.priceBand ||
       imSsot.price_band ||
       imBody?.priceBand ||
@@ -591,10 +603,16 @@ export async function GET(
     operating: "운영형",
   };
 
-  const rawRegionLabel = healCorruptedRegionLabel(
-    String(card4?.region || attrs.areaSignal || teaserView.region || safeBuilding.area_signal || "서울"),
+  const baseRawRegionLabel = healCorruptedRegionLabel(
+    String(card4Projection?.region || card4?.region || attrs.areaSignal || teaserView.region || safeBuilding.area_signal || "서울"),
     regionFallbackSources
   );
+  const rawRegionLabel = card4Disclosure?.regionLevel
+    ? resolvePublicDealCardRegion({
+        region: baseRawRegionLabel,
+        disclosurePolicy: card4Disclosure,
+      }) || baseRawRegionLabel
+    : baseRawRegionLabel;
   const needles = collectSensitiveNeedles(
     imNeedleAddress ? { ...safeBuilding, address: imNeedleAddress } : safeBuilding,
     rawRegionLabel

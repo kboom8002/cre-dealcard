@@ -58,6 +58,7 @@ export interface WorkspaceMemoMemoryState {
 export interface SummaryDealCardItem {
   id: string;
   canonicalId?: string;
+  buildingId?: string | null;
   legacyId?: string | null;
   title: string;
   region: string;
@@ -79,6 +80,7 @@ export interface ImSummaryItem {
   canonicalId?: string;
   legacyId?: string | null;
   buildingId: string;
+  hasVerifiedBuildingId?: boolean;
   title: string;
   address: string;
   askingPriceManwon: number;

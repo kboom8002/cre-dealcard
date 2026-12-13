@@ -9,6 +9,10 @@ import {
   resolveCard4AreaLabel,
   type Card4Data,
 } from '@/lib/deal-card/card4-schema';
+import {
+  projectPublicDealCardDisplay,
+  resolvePublicDealCardArea,
+} from '@/lib/deal-card/readiness';
 import { formatPriceRange, parseLegacyBand } from '@/lib/deal-card/price-band';
 import { collectSensitiveNeedles, maskNeedles } from '@/domain/public-projection/deal-card';
 import { cleanBlindPoints } from '@/lib/deal-card/blind-guard';
@@ -444,21 +448,41 @@ export async function GET(
   let card4Hash: string;
 
   if (bodyCard4?.region && bodyCard4?.use && bodyCard4?.priceBand && bodyCard4?.points) {
-    region = healCorruptedRegionLabel(bodyCard4.region, regionFallbackSources);
+    const rawHealedRegion = healCorruptedRegionLabel(bodyCard4.region, regionFallbackSources);
     use = bodyCard4.use;
     priceBand = bodyCard4.priceBand;
     points = cleanBlindPoints(bodyCard4.points) as [string, string, string];
-    card4Hash =
-      bodyCard4.card4_hash ||
-      computeCard4Hash({
-        posture: bodyCard4.posture,
-        region,
-        use,
-        priceBand,
-        points,
-        area: bodyCard4.area,
-        headline: bodyCard4.headline,
-      });
+    const projectedBodyCard4 = projectPublicDealCardDisplay({
+      ...bodyCard4,
+      region: rawHealedRegion,
+      use,
+      priceBand,
+      points,
+    });
+    region = projectedBodyCard4.region || rawHealedRegion;
+    card4Hash = bodyCard4.disclosurePolicy
+      ? computeCard4Hash({
+          posture: bodyCard4.posture,
+          region: rawHealedRegion,
+          use,
+          priceBand,
+          points,
+          area: bodyCard4.area,
+          headline: bodyCard4.headline,
+          disclosurePolicy: bodyCard4.disclosurePolicy,
+          publicArea: projectedBodyCard4.area,
+          publicRegion: projectedBodyCard4.region,
+        })
+      : bodyCard4.card4_hash ||
+        computeCard4Hash({
+          posture: bodyCard4.posture,
+          region: rawHealedRegion,
+          use,
+          priceBand,
+          points,
+          area: bodyCard4.area,
+          headline: bodyCard4.headline,
+        });
   } else {
     region = healCorruptedRegionLabel(
       String(
@@ -512,21 +536,27 @@ export async function GET(
       ? Math.round(m2ToPyeong(safeBuilding.land_area_sqm))
       : undefined;
 
-  const areaLabel = resolveCard4AreaLabel(
-    bodyCard4 || {
-      posture:
-        safeBuilding.investment_posture === 'development' ||
-        safeBuilding.investment_posture === 'value_add'
-          ? 'value_add'
-          : safeBuilding.investment_posture === 'owner_occupied'
-          ? 'owner_occupied'
-          : 'income',
-    },
-    {
-      gfaPyung: fallbackGfaPyung,
-      landAreaPyung: fallbackLandPyung,
-    }
-  );
+  const areaLabel = bodyCard4?.disclosurePolicy
+    ? resolvePublicDealCardArea({
+        ...bodyCard4,
+        gfaPyung: bodyCard4.gfaPyung ?? fallbackGfaPyung,
+        landAreaPyung: bodyCard4.landAreaPyung ?? fallbackLandPyung,
+      }) || '별도 문의'
+    : resolveCard4AreaLabel(
+        bodyCard4 || {
+          posture:
+            safeBuilding.investment_posture === 'development' ||
+            safeBuilding.investment_posture === 'value_add'
+              ? 'value_add'
+              : safeBuilding.investment_posture === 'owner_occupied'
+              ? 'owner_occupied'
+              : 'income',
+        },
+        {
+          gfaPyung: fallbackGfaPyung,
+          landAreaPyung: fallbackLandPyung,
+        }
+      );
 
   // WP-14 & DealCard P1-4: Zero-redirect 200 ImageResponse with short 5-minute CDN TTL so revoked/deleted cards expire promptly
   const cacheControl = 'public, max-age=60, s-maxage=300, stale-while-revalidate=600';

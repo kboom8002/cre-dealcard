@@ -40,14 +40,23 @@ import {
   type ImDisclosurePolicy,
 } from "@/domain/building/mobile-im/disclosure-policy";
 import {
+  applySingleStaleHighlightItem,
   computeExpectedRentComparison,
+  computeImLiveFactRevision,
   detectStaleHighlightNumbers,
   extractBriefHeadlineClip,
   refineHighlightTextWithLiveFacts,
   type ImFieldSourceKey,
   type ImFieldSourceMap,
   type ImPublishedBaseline,
+  type LiveImNumericFacts,
 } from "../_lib/im-math-and-copy-helpers";
+import {
+  getRentRollRowDepositManwon,
+  getRentRollRowMonthlyRentManwon,
+  resolveEffectiveRentRollStatus,
+  summarizeRentRollContracts,
+} from "@/lib/rent-roll/summarize-contracts";
 import type { ImPostitStyle } from "./ImPreviewPane";
 import {
   UUID_REGEX,
@@ -185,6 +194,8 @@ export interface ImEditorPanelsProps {
   onRegenerateSingleHighlight?: (idx: number) => void;
   onRevertSingleHighlight?: (idx: number) => void;
   canRevertHighlight?: (idx: number) => boolean;
+  onApplyHighlightFix?: (idx: number, nextHighlight: ImAxiosHighlight) => void;
+  onFocusHighlightCard?: (idx: number) => void;
   publishedBaseline?: ImPublishedBaseline;
   fieldDiffs?: ReadonlyArray<{ label: string; liveValue: string; draftValue: string }>;
   exportEditionScope?: "draft" | "published";
@@ -302,6 +313,8 @@ export function ImEditorPanels({
   onRegenerateSingleHighlight,
   onRevertSingleHighlight,
   canRevertHighlight,
+  onApplyHighlightFix,
+  onFocusHighlightCard,
   publishedBaseline,
   fieldDiffs = [],
   exportEditionScope = "draft",
@@ -316,7 +329,12 @@ export function ImEditorPanels({
     setInternalRentRollSubTab(next);
     onChangeRentRollSubTab?.(next);
   };
-  const [dismissedStaleSignatures, setDismissedStaleSignatures] = useState<Record<number, string>>({});
+  const [historicalPromptOpenCardKey, setHistoricalPromptOpenCardKey] = useState<string | null>(null);
+  const [historicalDraftByCardKey, setHistoricalDraftByCardKey] = useState<Record<string, string>>({});
+  const [historicalBasisErrorCardKey, setHistoricalBasisErrorCardKey] = useState<string | null>(null);
+  const [localRevertStackByCardKey, setLocalRevertStackByCardKey] = useState<
+    Record<string, ImAxiosHighlight[]>
+  >({});
   const resolvedDisclosure = resolveImDisclosurePolicy(disclosurePolicy);
   const [pasteNotice, setPasteNotice] = useState<string | null>(null);
   const [isAddSubLotOpen, setIsAddSubLotOpen] = useState<boolean>(false);
@@ -399,32 +417,25 @@ export function ImEditorPanels({
     currentItem ? { ...currentItem, address } : null
   );
 
+  const actualContractSummary = useMemo(
+    () => summarizeRentRollContracts(rentRoll),
+    [rentRoll]
+  );
+
+  const expectedContractSummary = useMemo(
+    () => summarizeRentRollContracts(expectedRentRoll),
+    [expectedRentRoll]
+  );
+
   const computedExpectedDeposit = useMemo(() => {
     if (typeof expectedDepositManwon === "number") return expectedDepositManwon;
-    return (
-      Math.round(
-        expectedRentRoll.reduce(
-          (s, r) =>
-            s + (r.status !== "vacant" && r.status !== "owner" ? Number(r.depositManwon ?? 0) : 0),
-          0
-        ) * 10
-      ) / 10
-    );
-  }, [expectedDepositManwon, expectedRentRoll]);
+    return expectedContractSummary.totalDepositManwon;
+  }, [expectedDepositManwon, expectedContractSummary.totalDepositManwon]);
 
   const computedExpectedRent = useMemo(() => {
     if (typeof expectedRentManwon === "number") return expectedRentManwon;
-    return (
-      Math.round(
-        expectedRentRoll.reduce(
-          (s, r) =>
-            s +
-            (r.status !== "vacant" && r.status !== "owner" ? Number(r.monthlyRentManwon ?? 0) : 0),
-          0
-        ) * 10
-      ) / 10
-    );
-  }, [expectedRentManwon, expectedRentRoll]);
+    return expectedContractSummary.totalMonthlyRentManwon;
+  }, [expectedRentManwon, expectedContractSummary.totalMonthlyRentManwon]);
 
   const hasExpectedData = hasExistingRentRollData(expectedRentRoll);
 
@@ -447,18 +458,34 @@ export function ImEditorPanels({
     [rentRoll, expectedRentRoll]
   );
 
-  const liveNumericFacts = useMemo(() => {
+  const liveNumericFacts = useMemo<LiveImNumericFacts>(() => {
     const capRatePct =
       askingPriceManwon > 0 && totalRentManwon > 0
         ? ((totalRentManwon * 12 * 0.95) / askingPriceManwon) * 100
         : 0;
-    return {
+    const unitFacts = rentRoll
+      .filter((r) => resolveEffectiveRentRollStatus(r) === "occupied")
+      .map((r) => ({
+        floor: String(r.floor || "").trim(),
+        unit: String(r.unit || "").trim(),
+        monthlyRentManwon: getRentRollRowMonthlyRentManwon(r),
+        depositManwon: getRentRollRowDepositManwon(r),
+      }));
+    const baseFacts: Omit<LiveImNumericFacts, "factRevision"> = {
       askingPriceManwon,
       totalDepositManwon,
       totalRentManwon,
       calculatedYield,
       capRatePct,
       expectedYieldPct: computedExpectedYield,
+      expectedRentManwon: computedExpectedRent,
+      expectedDepositManwon: computedExpectedDeposit,
+      unitFacts,
+      unconfirmedUnitCount: actualContractSummary.unconfirmedUnitCount,
+    };
+    return {
+      ...baseFacts,
+      factRevision: computeImLiveFactRevision(baseFacts),
     };
   }, [
     askingPriceManwon,
@@ -466,6 +493,10 @@ export function ImEditorPanels({
     totalRentManwon,
     calculatedYield,
     computedExpectedYield,
+    computedExpectedRent,
+    computedExpectedDeposit,
+    rentRoll,
+    actualContractSummary.unconfirmedUnitCount,
   ]);
 
   const highlightStaleResults = useMemo(
@@ -473,8 +504,9 @@ export function ImEditorPanels({
     [axiosHighlights, liveNumericFacts]
   );
 
+  const firstStaleCardIdx = highlightStaleResults.findIndex((res) => res.unresolvedStale);
   const activeStaleHighlightCount = highlightStaleResults.filter(
-    (res, idx) => res.hasStale && dismissedStaleSignatures[idx] !== res.signature
+    (res) => res.unresolvedStale
   ).length;
 
   const renderFieldSourceBadge = (key: ImFieldSourceKey) => {
@@ -1684,6 +1716,8 @@ export function ImEditorPanels({
                 floorsBelow={currentItem?.floorsBelow}
                 buildingFloors={buildingFloors}
                 askingPriceManwon={askingPriceManwon}
+                activeRowId={activeRentRollRowId}
+                onActiveRowChange={onActiveRentRollRowChange}
                 disableAutoScaffold={true}
                 extraToolbarAction={
                   onExpectedExcelRentRollImport ? (
@@ -2049,26 +2083,61 @@ export function ImEditorPanels({
 
           <div className="space-y-3">
             {axiosHighlights.map((item, idx) => {
+              const cardKey = item.id || `hl-${idx}-${item.tone}`;
               const style = postitStyles[item.tone] || postitStyles.amber;
               const staleRes = highlightStaleResults[idx] || {
                 hasStale: false,
+                isAcknowledged: false,
+                unresolvedStale: false,
                 staleTokens: [],
                 signature: "",
+                items: [],
               };
-              const showStaleWarning =
-                staleRes.hasStale && dismissedStaleSignatures[idx] !== staleRes.signature;
+              const showStaleWarning = staleRes.unresolvedStale;
               const showPostureMismatch = idx === 1 && postureMismatchWarning;
+              const localStack = localRevertStackByCardKey[cardKey] || [];
+              const hasAnyRevert = Boolean(canRevertHighlight?.(idx)) || localStack.length > 0;
+              const applyWithHistory = (nextCard: ImAxiosHighlight) => {
+                const stamped: ImAxiosHighlight = {
+                  ...nextCard,
+                  id: item.id || cardKey,
+                };
+                if (onApplyHighlightFix) {
+                  onApplyHighlightFix(idx, stamped);
+                } else {
+                  setLocalRevertStackByCardKey((prev) => ({
+                    ...prev,
+                    [cardKey]: [...(prev[cardKey] || []), { ...item }],
+                  }));
+                  const next = axiosHighlights.map((h, i) => (i === idx ? stamped : h));
+                  onChangeAxiosHighlights(next);
+                }
+              };
+              const handleRevertCard = () => {
+                if (canRevertHighlight?.(idx) && onRevertSingleHighlight) {
+                  onRevertSingleHighlight(idx);
+                  return;
+                }
+                if (localStack.length === 0) return;
+                const prevCard = localStack[localStack.length - 1];
+                setLocalRevertStackByCardKey((prev) => ({
+                  ...prev,
+                  [cardKey]: localStack.slice(0, -1),
+                }));
+                const next = axiosHighlights.map((h, i) => (i === idx ? prevCard : h));
+                onChangeAxiosHighlights(next);
+              };
               const handleSyncHeadlineFromBrief = () => {
                 const firstSeg = extractBriefHeadlineClip(item.brief || "", 28);
                 if (!firstSeg) return;
                 const next = axiosHighlights.map((h, i) =>
-                  i === idx ? { ...h, headline: firstSeg } : h
+                  i === idx ? { ...h, headline: firstSeg, staleAcknowledgement: undefined } : h
                 );
                 onChangeAxiosHighlights(next);
               };
               return (
                 <div
-                  key={idx}
+                  key={cardKey}
                   data-testid={`im-axios-postit-${idx}`}
                   onFocusCapture={() => onNotifyEditorFocus(`im-unit-highlight-${idx}`)}
                   style={{ borderLeftColor: style.badgeText }}
@@ -2089,11 +2158,11 @@ export function ImEditorPanels({
                           이 카드만 다시 쓰기
                         </button>
                       )}
-                      {onRevertSingleHighlight && canRevertHighlight?.(idx) && (
+                      {hasAnyRevert && (
                         <button
                           type="button"
                           data-testid={`im-axios-revert-card-${idx}`}
-                          onClick={() => onRevertSingleHighlight(idx)}
+                          onClick={handleRevertCard}
                           className="min-h-[44px] px-2.5 rounded-md border border-[#CBD5E1] bg-white hover:bg-slate-50 text-sm font-bold text-[#475569] cursor-pointer"
                         >
                           이전 문구로 되돌리기
@@ -2145,42 +2214,164 @@ export function ImEditorPanels({
                     </div>
                   )}
 
+                  {staleRes.isAcknowledged && item.staleAcknowledgement && (
+                    <div
+                      data-testid={`im-axios-historical-badge-${idx}`}
+                      className="rounded-md border border-slate-300 bg-slate-100 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-sm text-[#334155]"
+                    >
+                      <span className="font-bold break-keep">
+                        과거 기준 표시됨 · {item.staleAcknowledgement.basisLabel}
+                      </span>
+                      <button
+                        type="button"
+                        data-testid={`im-axios-clear-historical-${idx}`}
+                        onClick={() => {
+                          const next = axiosHighlights.map((h, i) =>
+                            i === idx ? { ...h, staleAcknowledgement: undefined } : h
+                          );
+                          onChangeAxiosHighlights(next);
+                        }}
+                        className="min-h-[44px] px-2.5 rounded-md border border-[#CBD5E1] bg-white text-sm font-bold text-[#334155] hover:bg-slate-50 cursor-pointer"
+                      >
+                        현재 기준 재검토
+                      </button>
+                    </div>
+                  )}
+
                   {showStaleWarning && (
                     <div
                       data-testid={`im-axios-stale-warning-${idx}`}
                       role="alert"
-                      className="rounded-md border border-amber-400 bg-amber-50 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-sm text-amber-950"
+                      className="rounded-md border border-amber-400 bg-amber-50 px-3 py-2.5 space-y-2 text-sm text-amber-950"
                     >
-                      <span className="font-bold break-keep">
-                        정정 전 수치({staleRes.staleTokens.join(", ")})가 포함되어 있습니다 · 문장 확인
-                      </span>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <button
-                          type="button"
-                          data-testid={`im-axios-refine-stale-${idx}`}
-                          onClick={() => {
-                            const updated = refineHighlightTextWithLiveFacts(item, liveNumericFacts);
-                            const next = axiosHighlights.map((h, i) => (i === idx ? updated : h));
-                            onChangeAxiosHighlights(next);
-                          }}
-                          className="min-h-[44px] px-3 rounded-md bg-amber-700 hover:bg-amber-800 text-white text-sm font-bold cursor-pointer"
-                        >
-                          이 카드만 새 수치로 다듬기
-                        </button>
-                        <button
-                          type="button"
-                          data-testid={`im-axios-keep-stale-${idx}`}
-                          onClick={() =>
-                            setDismissedStaleSignatures((prev) => ({
-                              ...prev,
-                              [idx]: staleRes.signature,
-                            }))
-                          }
-                          className="min-h-[44px] px-3 rounded-md border border-amber-400 bg-white text-amber-950 hover:bg-amber-100 text-sm font-bold cursor-pointer"
-                        >
-                          그대로 유지
-                        </button>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-bold break-keep">
+                          정정 전 수치({staleRes.staleTokens.join(", ")})가 포함되어 있습니다 · 문장 확인
+                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <button
+                            type="button"
+                            data-testid={`im-axios-refine-stale-${idx}`}
+                            onClick={() => {
+                              const updated = refineHighlightTextWithLiveFacts(item, liveNumericFacts);
+                              applyWithHistory(updated);
+                            }}
+                            className="min-h-[44px] px-3 rounded-md bg-amber-700 hover:bg-amber-800 text-white text-sm font-bold cursor-pointer"
+                          >
+                            이 카드만 새 수치로 다듬기
+                          </button>
+                          <button
+                            type="button"
+                            data-testid={`im-axios-mark-historical-${idx}`}
+                            onClick={() => {
+                              setHistoricalBasisErrorCardKey(null);
+                              setHistoricalPromptOpenCardKey((prev) =>
+                                prev === cardKey ? null : cardKey
+                              );
+                            }}
+                            className="min-h-[44px] px-3 rounded-md border border-amber-400 bg-white text-amber-950 hover:bg-amber-100 text-sm font-bold cursor-pointer"
+                          >
+                            과거 기준으로 표시
+                          </button>
+                        </div>
                       </div>
+
+                      {staleRes.items.length > 0 && (
+                        <div className="space-y-1 pt-1 border-t border-amber-200">
+                          {staleRes.items.map((stItem, itemIdx) => (
+                            <div
+                              key={stItem.id}
+                              className="flex flex-wrap items-center justify-between gap-2 rounded bg-white/80 px-2.5 py-1.5 border border-amber-200"
+                            >
+                              <span className="font-semibold text-amber-950 break-keep">
+                                {stItem.targetLabel}:{" "}
+                                <span className="line-through text-[#991B1B]">{stItem.token}</span>{" "}
+                                → <strong className="text-[#047857]">{stItem.expectedDisplay}</strong>
+                              </span>
+                              <button
+                                type="button"
+                                data-testid={`im-axios-apply-item-${idx}-${itemIdx}`}
+                                onClick={() => {
+                                  const nextCard = applySingleStaleHighlightItem(item, stItem);
+                                  applyWithHistory(nextCard);
+                                }}
+                                className="min-h-[44px] px-2.5 rounded-md border border-amber-400 bg-white hover:bg-amber-100 text-sm font-bold text-amber-950 cursor-pointer shrink-0"
+                              >
+                                {stItem.expectedDisplay} 적용
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {historicalPromptOpenCardKey === cardKey && (
+                        <div
+                          data-testid={`im-axios-historical-form-${idx}`}
+                          className="rounded-md border border-amber-300 bg-white p-2.5 space-y-2"
+                        >
+                          <label
+                            htmlFor={`im-axios-historical-basis-input-${idx}`}
+                            className="block text-sm font-bold text-[#0F172A]"
+                          >
+                            기준 시점 또는 산식 라벨 (예: 2026.11 종전 임대차 기준)
+                          </label>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <input
+                              id={`im-axios-historical-basis-input-${idx}`}
+                              type="text"
+                              data-testid={`im-axios-historical-basis-input-${idx}`}
+                              value={historicalDraftByCardKey[cardKey] || ""}
+                              onChange={(e) => {
+                                setHistoricalDraftByCardKey((prev) => ({
+                                  ...prev,
+                                  [cardKey]: e.target.value,
+                                }));
+                                if (historicalBasisErrorCardKey === cardKey) {
+                                  setHistoricalBasisErrorCardKey(null);
+                                }
+                              }}
+                              placeholder="예: 2026.11 이전 공개본 기준"
+                              className="min-w-[200px] flex-1 min-h-[44px] px-3 rounded-md border border-[#94A3B8] text-sm font-semibold text-[#0F172A]"
+                            />
+                            <button
+                              type="button"
+                              data-testid={`im-axios-historical-confirm-${idx}`}
+                              onClick={() => {
+                                const basis = (historicalDraftByCardKey[cardKey] || "").trim();
+                                if (!basis) {
+                                  setHistoricalBasisErrorCardKey(cardKey);
+                                  return;
+                                }
+                                const next = axiosHighlights.map((h, i) =>
+                                  i === idx
+                                    ? {
+                                        ...h,
+                                        id: h.id || cardKey,
+                                        staleAcknowledgement: {
+                                          factRevision: liveNumericFacts.factRevision || "",
+                                          basisLabel: basis,
+                                          acknowledgedAt: new Date().toISOString(),
+                                          signature: staleRes.signature,
+                                        },
+                                      }
+                                    : h
+                                );
+                                onChangeAxiosHighlights(next);
+                                setHistoricalPromptOpenCardKey(null);
+                                setHistoricalBasisErrorCardKey(null);
+                              }}
+                              className="min-h-[44px] px-3 rounded-md bg-[#1E293B] hover:bg-[#0F172A] text-white text-sm font-bold cursor-pointer"
+                            >
+                              기준 확정
+                            </button>
+                          </div>
+                          {historicalBasisErrorCardKey === cardKey && (
+                            <p role="alert" className="text-sm font-bold text-[#991B1B]">
+                              기준 시점이나 산식 라벨을 입력해 주세요.
+                            </p>
+                          )}
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -2200,7 +2391,9 @@ export function ImEditorPanels({
                       value={item.headline}
                       onChange={(e) => {
                         const next = axiosHighlights.map((h, i) =>
-                          i === idx ? { ...h, headline: e.target.value } : h
+                          i === idx
+                            ? { ...h, headline: e.target.value, staleAcknowledgement: undefined }
+                            : h
                         );
                         onChangeAxiosHighlights(next);
                       }}
@@ -2225,7 +2418,13 @@ export function ImEditorPanels({
                       value={item.brief}
                       onChange={(e) => {
                         const next = axiosHighlights.map((h, i) =>
-                          i === idx ? { ...h, brief: e.target.value.slice(0, 300) } : h
+                          i === idx
+                            ? {
+                                ...h,
+                                brief: e.target.value.slice(0, 300),
+                                staleAcknowledgement: undefined,
+                              }
+                            : h
                         );
                         onChangeAxiosHighlights(next);
                       }}
@@ -3026,7 +3225,16 @@ export function ImEditorPanels({
                     </span>
                     <button
                       type="button"
-                      onClick={() => onChangeEditorTab("axios_brief")}
+                      data-testid="im-step4-jump-stale-btn"
+                      onClick={() => {
+                        const targetIdx = firstStaleCardIdx >= 0 ? firstStaleCardIdx : 0;
+                        if (onFocusHighlightCard) {
+                          onFocusHighlightCard(targetIdx);
+                        } else {
+                          onChangeEditorTab("axios_brief");
+                          onNotifyEditorFocus(`im-unit-highlight-${targetIdx}`);
+                        }
+                      }}
                       className="min-h-[44px] px-2 text-sm font-bold text-[#1D4ED8] underline cursor-pointer"
                     >
                       3단계에서 확인 →

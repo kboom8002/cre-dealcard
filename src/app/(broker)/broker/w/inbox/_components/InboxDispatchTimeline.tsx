@@ -2,23 +2,29 @@
 
 import React from "react";
 import { formatListDate } from "@/lib/workspace/list-date";
+import { parseKstCallbackDate, toKstIsoString } from "@/domain/inbox/callback-schedule";
 import {
   type InboxThreadItem,
   formatDispatchChannelLabel,
   formatDispatchStatusBadge,
+  getInboxThreadDisplayTitle,
   isAnonymousViewerThread,
+  stripInternalTestPrefix,
 } from "./inbox-types";
 
 export interface InboxDispatchTimelineProps {
   thread: InboxThreadItem;
+  disambiguator?: string;
   callNote: string;
   callbackAt?: string;
   callbackAction?: "call" | "tour" | "send_material" | "";
   busyAction: string | null;
+  noteSaveFailure?: string | null;
   onCallNoteChange: (next: string) => void;
   onCallbackAtChange?: (next: string) => void;
   onCallbackActionChange?: (next: "call" | "tour" | "send_material" | "") => void;
   onSaveCallNote: () => void;
+  onRetryCallNote?: () => void;
   onUpdateCallbackStatus?: (
     status: "completed" | "snoozed" | "cancelled",
     snoozeAt?: string
@@ -63,18 +69,28 @@ function getEventProvenanceBadge(ev: InboxThreadItem["events"][number]): {
 
 export function InboxDispatchTimeline({
   thread,
+  disambiguator = "",
   callNote,
   callbackAt = "",
   callbackAction = "",
   busyAction,
+  noteSaveFailure = null,
   onCallNoteChange,
   onCallbackAtChange,
   onCallbackActionChange,
   onSaveCallNote,
+  onRetryCallNote,
   onUpdateCallbackStatus,
 }: InboxDispatchTimelineProps) {
   const [activityFilter, setActivityFilter] = React.useState<ActivityFilterKind>("all");
+  const noteSubjectId = React.useId();
   const isAnon = isAnonymousViewerThread(thread);
+  const displayTitle = getInboxThreadDisplayTitle(thread);
+  const cleanBuildingLabel =
+    stripInternalTestPrefix((thread.buildingTitle || "").trim()) || "매물 미지정";
+  const noteSubjectText = isAnon
+    ? `${cleanBuildingLabel} · 익명 열람에 대한 내부 메모`
+    : `${displayTitle}${disambiguator ? ` (${disambiguator})` : ""} · ${cleanBuildingLabel} 상담 메모`;
 
   React.useEffect(() => {
     setActivityFilter("all");
@@ -165,8 +181,8 @@ export function InboxDispatchTimeline({
                 data-testid="inbox-callback-snooze-btn"
                 disabled={Boolean(busyAction)}
                 onClick={() => {
-                  const baseMs = Date.parse(thread.nextCallback?.at || "") || Date.now();
-                  const nextIso = new Date(baseMs + 24 * 3600_000).toISOString().slice(0, 16);
+                  const parsedBase = parseKstCallbackDate(thread.nextCallback?.at) ?? new Date();
+                  const nextIso = toKstIsoString(new Date(parsedBase.getTime() + 24 * 3600_000));
                   onUpdateCallbackStatus("snoozed", nextIso);
                 }}
                 className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-[#CBD5E1] bg-white px-3 py-1 text-sm font-bold text-[#334155] hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
@@ -190,15 +206,23 @@ export function InboxDispatchTimeline({
       <div>
         <label
           htmlFor="inbox-call-note-input"
-          className="mb-1.5 block text-sm font-bold text-[#334155]"
+          className="mb-1 block text-sm font-bold text-[#334155]"
         >
           {isAnon ? "✍️ 이 매물의 내부 메모 남기기" : "✍️ 통화 · 상담 메모 남기기"}
         </label>
+        <p
+          id={noteSubjectId}
+          data-testid="inbox-call-note-subject"
+          className="mb-1.5 text-sm font-semibold text-[#1E3A8A] break-words"
+        >
+          {noteSubjectText}
+        </p>
         <div className="flex flex-col gap-2 sm:flex-row">
           <input
             id="inbox-call-note-input"
             data-testid="inbox-call-note-input"
             data-v4-input="true"
+            aria-describedby={noteSubjectId}
             type="text"
             value={callNote}
             onChange={(e) => onCallNoteChange(e.target.value)}
@@ -225,6 +249,24 @@ export function InboxDispatchTimeline({
             메모 저장
           </button>
         </div>
+        {noteSaveFailure && (
+          <div
+            role="alert"
+            data-testid="inbox-note-save-error"
+            className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-md border border-rose-300 bg-rose-50 px-3 py-2 text-sm font-semibold text-[#991B1B]"
+          >
+            <span>{noteSaveFailure}</span>
+            <button
+              type="button"
+              data-testid="inbox-note-retry-btn"
+              disabled={Boolean(busyAction)}
+              onClick={() => (onRetryCallNote ? onRetryCallNote() : onSaveCallNote())}
+              className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-rose-300 bg-white px-3 py-1 text-sm font-bold text-[#991B1B] hover:bg-rose-100 disabled:opacity-50 cursor-pointer"
+            >
+              다시 저장
+            </button>
+          </div>
+        )}
 
         {!isAnon && (
           <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -330,16 +372,21 @@ export function InboxDispatchTimeline({
         {/* 발송 감사 타임라인 */}
         {showDispatch && (
           <div className="space-y-2" data-testid="inbox-dispatch-audit-timeline">
-            <h4 className="text-sm font-bold text-[#334155]">자료 발송 내역</h4>
+            <h4 className="text-sm font-bold text-[#334155]">자료 준비·전달 기록</h4>
             {dispatchHistory.length === 0 ? (
               <p className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] p-3 text-sm text-[#515154]">
-                아직 발송·복사 내역이 없습니다. 이메일 발송이나 카톡 문구·링크 복사 시 이곳에 기록됩니다.
+                아직 자료 준비·전달 기록이 없습니다. 이메일 발송이나 카톡 문구·링크 복사 시 이곳에 기록됩니다.
               </p>
             ) : (
               <ul className="space-y-2" data-testid="inbox-dispatch-history-list">
                 {dispatchHistory.map((item) => {
                   const channelLabel = formatDispatchChannelLabel(item.channel);
-                  const statusBadge = formatDispatchStatusBadge(item.status);
+                  const statusBadge = formatDispatchStatusBadge(item.status, {
+                    acceptedAt: item.acceptedAt,
+                    deliveredAt: item.deliveredAt,
+                    repliedAt: item.repliedAt,
+                    createdAt: item.createdAt,
+                  });
                   const channelCls =
                     item.channel === "email"
                       ? "border border-blue-200 bg-blue-50 text-[#1E3A8A]"

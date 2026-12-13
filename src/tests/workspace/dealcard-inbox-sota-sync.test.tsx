@@ -514,6 +514,80 @@ describe("DealCard & Inbox SOTA Bidirectional Sync & Senior Physics (Wave 1)", (
     }
   });
 
+  it("[DC-W01-LINKS] aligns all 3 DealCard -> IM handoff links to verified buildingId and keeps /dc/ and newsletter canonicalId separate", async () => {
+    const bldA = "11111111-1111-4111-8111-111111111111";
+    const dcB = "22222222-2222-4222-8222-222222222222";
+    const imC = "33333333-3333-4333-8333-333333333333";
+    global.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/api/broker/profile")) {
+        return new Response(JSON.stringify({ ok: true, data: { display_name: "홍중개" } }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          dealcards: [
+            {
+              id: dcB,
+              canonicalId: dcB,
+              buildingId: bldA,
+              hasVerifiedBuildingId: true,
+              title: "역삼 상가",
+              region: "강남구 역삼동",
+              use: "근린생활시설",
+              priceBand: "90억대",
+              status: "sent",
+              version: 3,
+              updatedAt: "2026-12-13T08:00:00.000Z",
+              updatedAtIso: "2026-12-13T08:00:00.000Z",
+              card4: {
+                headline: "역삼 코너 상가",
+                posture: "income",
+                region: "강남구 역삼동",
+                use: "근린생활시설",
+                area: "연면적 110평",
+                priceBand: "90억대",
+                points: ["역세권 입지", "만실 운영", "대로변 코너"],
+              },
+            },
+          ],
+          ims: [
+            {
+              id: imC,
+              canonicalId: imC,
+              buildingId: bldA,
+              hasVerifiedBuildingId: true,
+              title: "역삼 상가",
+            },
+          ],
+          unconvertedMemos: [],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }) as typeof fetch;
+
+    await act(async () => {
+      root.render(<DealCardsWorkspacePage />);
+    });
+    await flushMicrotasks();
+
+    expect(
+      container.querySelector('[data-testid="dealcard-quick-im-link"]')?.getAttribute("href")
+    ).toBe(`/broker/w/im?buildingId=${bldA}`);
+    expect(
+      container.querySelector('[data-testid="dealcard-open-im-link"]')?.getAttribute("href")
+    ).toBe(`/broker/w/im?buildingId=${bldA}`);
+    expect(
+      container.querySelector('[data-testid="dealcard-handoff-im-link"]')?.getAttribute("href")
+    ).toBe(`/broker/w/im?buildingId=${bldA}`);
+    expect(
+      container.querySelector('[data-testid="dealcard-handoff-newsletter-link"]')?.getAttribute("href")
+    ).toBe(`/broker/w/newsletter?addDealId=${dcB}`);
+  });
+
   it("[SENIOR-PHYSICS-01] has zero sub-44px interactive heights or text-xs tokens in upgraded DealCard & Inbox UI files", () => {
     const filesToCheck = [
       "src/components/workspace/list/WorkspaceList.tsx",

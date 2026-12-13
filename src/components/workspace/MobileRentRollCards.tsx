@@ -3,6 +3,10 @@
 import React, { useState, useEffect, useRef } from "react";
 import type { RentRollRowItem, RentRollStatus } from "@/lib/rent-roll/tsv-parser";
 import { formatKoreanCurrencyReadout, parseManwonAmount } from "@/lib/rent-roll/tsv-parser";
+import {
+  resolveEffectiveRentRollStatus,
+  summarizeRentRollContracts,
+} from "@/lib/rent-roll/summarize-contracts";
 import { parseLeaseExpiryDate } from "@/lib/rent-roll/date-parser";
 import { PYEONG_TO_SQM_V15 } from "@/domain/building/mobile-im/rentroll-meta";
 
@@ -89,9 +93,10 @@ export function MobileRentRollCards({
       });
     } else {
       const saved = prevNonVacantRef.current[rowKey];
+      const isResetPlaceholderUse = row.use === "공실" || row.use === "미확인";
       const restoredUse = row.status === "vacant"
-        ? (saved?.use ?? (row.use === "공실" ? "" : row.use))
-        : (row.use === "공실" ? "" : row.use);
+        ? (saved?.use ?? (isResetPlaceholderUse ? "" : row.use))
+        : (isResetPlaceholderUse ? "" : row.use);
       const restoredTenant = row.status === "vacant"
         ? (saved?.tenantName ?? (row.tenantName === "공실" ? undefined : row.tenantName))
         : row.tenantName;
@@ -122,19 +127,73 @@ export function MobileRentRollCards({
     }
   };
 
+  const contractSummary = summarizeRentRollContracts(rows);
+  const basicFilledCount = rows.filter((r) =>
+    Boolean(r.floor?.trim() && (r.unit?.trim() || r.use?.trim()))
+  ).length;
   const currentFloor = rows[safeFloorIndex];
   const currentRowKey = currentFloor ? (currentFloor.id || String(safeFloorIndex)) : String(safeFloorIndex);
-  const isCurrentVacant = currentFloor?.status === "vacant";
-  const isCurrentOwner = currentFloor?.status === "owner";
-  const isDepositDisabled = isCurrentVacant || isCurrentOwner;
+  const currentStatus = currentFloor ? resolveEffectiveRentRollStatus(currentFloor) : "unconfirmed";
+  const isCurrentVacant = currentStatus === "vacant";
+  const isCurrentOwner = currentStatus === "owner";
+  const isCurrentUnconfirmed = currentStatus === "unconfirmed";
+  const isCurrentFree = currentStatus === "free";
+  const isCurrentMerged = currentStatus === "merged_contract";
+  const isDepositDisabled =
+    isCurrentVacant || isCurrentOwner || isCurrentUnconfirmed || isCurrentFree || isCurrentMerged;
+  const isRentDisabled =
+    isCurrentVacant || isCurrentUnconfirmed || isCurrentFree || isCurrentMerged;
+
+  const getStatusShortLabel = (st: RentRollStatus) => {
+    switch (st) {
+      case "vacant":
+        return "공실";
+      case "owner":
+        return "자가";
+      case "unconfirmed":
+        return "미확인";
+      case "free":
+        return "무상";
+      case "merged_contract":
+        return "통합계약";
+      default:
+        return "임대중";
+    }
+  };
 
   return (
     <div className={`space-y-4 ${className}`} data-testid="mobile-rent-roll-cards">
+      {/* Contract confirmation & confirmed monthly sum banner */}
+      <div
+        data-testid="mobile-rent-roll-summary"
+        className="rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3.5 py-2.5 text-sm space-y-1"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 font-bold text-[#0F172A]">
+          <span>
+            기본 정보 {basicFilledCount}/{contractSummary.totalUnitCount}
+          </span>
+          <span className="text-[#475569]">
+            {contractSummary.unconfirmedUnitCount > 0
+              ? `계약 확인 ${contractSummary.confirmedUnitCount}/${contractSummary.totalUnitCount}호실 (미확인 ${contractSummary.unconfirmedUnitCount}호실)`
+              : `계약 확인 ${contractSummary.confirmedUnitCount}/${contractSummary.totalUnitCount}호실`}
+          </span>
+        </div>
+        <div className="flex items-center justify-between text-sm font-extrabold text-[#1D4ED8]">
+          <span>확인분 월합계</span>
+          <span>
+            {formatKoreanCurrencyReadout(contractSummary.totalMonthlyRentManwon).replace(/^=\s*/, "") ||
+              "0원"}
+          </span>
+        </div>
+      </div>
+
       {/* Floor navigation tabs (<640px) */}
       <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
         {rows.map((row, idx) => {
           const isActive = idx === safeFloorIndex;
-          const isVacant = row.status === "vacant";
+          const rowSt = resolveEffectiveRentRollStatus(row);
+          const isVacant = rowSt === "vacant";
+          const isUnconf = rowSt === "unconfirmed";
           return (
             <button
               key={row.id || idx}
@@ -148,6 +207,8 @@ export function MobileRentRollCards({
                   ? "bg-[#0F172A] text-white border-[#0F172A] shadow-sm"
                   : isVacant
                   ? "bg-[#FEF3C7] text-[#92400E] border-[#FDE68A]"
+                  : isUnconf
+                  ? "bg-[#FFF7ED] text-[#9A3412] border-[#FED7AA]"
                   : "bg-white text-[#334155] border-[#CBD5E1] hover:bg-[#F3F2EE]"
               }`}
             >
@@ -157,7 +218,7 @@ export function MobileRentRollCards({
                   isActive ? "bg-white/20 text-white" : "bg-[#F3F2EE] text-[#475569]"
                 }`}
               >
-                {row.status === "vacant" ? "공실" : row.status === "owner" ? "자가" : "임대중"}
+                {getStatusShortLabel(rowSt)}
               </span>
             </button>
           );
@@ -198,21 +259,21 @@ export function MobileRentRollCards({
             )}
           </div>
 
-          {/* Status selector 3 pills */}
+          {/* Status selector */}
           <div>
             <label className="block text-base font-bold text-[#0F172A] mb-2">
               임대 현황 (상태)
             </label>
             <div className="grid grid-cols-3 gap-2">
-              {(["occupied", "vacant", "owner"] as const).map((st) => {
-                const label = st === "occupied" ? "임대중" : st === "vacant" ? "공실" : "자가";
-                const isSelected = currentFloor.status === st;
+              {(["occupied", "unconfirmed", "vacant", "owner", "free", "merged_contract"] as const).map((st) => {
+                const label = getStatusShortLabel(st);
+                const isSelected = currentStatus === st;
                 return (
                   <button
                     key={st}
                     type="button"
                     onClick={() => handleStatusChange(safeFloorIndex, st)}
-                    className={`min-h-[48px] py-2.5 px-3 rounded-xl text-base font-bold border transition-all cursor-pointer ${
+                    className={`min-h-[48px] py-2.5 px-2 rounded-xl text-base font-bold border transition-all cursor-pointer ${
                       isSelected
                         ? "bg-[#0F172A] text-white border-[#0F172A] shadow-sm"
                         : "bg-[#FAF9F5] text-[#334155] border-[#CBD5E1] hover:bg-white"
@@ -423,21 +484,21 @@ export function MobileRentRollCards({
                   월 임대료 (만 원)
                 </label>
                 <span className="text-sm font-bold text-[#1D4ED8]">
-                  {formatKoreanCurrencyReadout(currentFloor.status === "vacant" ? 0 : currentFloor.monthlyRentManwon)}
+                  {formatKoreanCurrencyReadout(isRentDisabled ? 0 : currentFloor.monthlyRentManwon)}
                 </span>
               </div>
               <input
                 type="text"
                 inputMode="decimal"
-                disabled={currentFloor.status === "vacant"}
+                disabled={isRentDisabled}
                 value={
-                  currentFloor.status === "vacant"
+                  isRentDisabled
                     ? ""
                     : cellDraft?.key === `${currentRowKey}:rent`
                     ? cellDraft.value
                     : (currentFloor.monthlyRentManwon || "")
                 }
-                placeholder="0"
+                placeholder={isCurrentUnconfirmed ? "미확인" : isCurrentMerged ? "통합" : "0"}
                 onFocus={() =>
                   setCellDraft({
                     key: `${currentRowKey}:rent`,
@@ -458,7 +519,7 @@ export function MobileRentRollCards({
                   });
                 }}
                 className={`w-full min-h-[48px] px-3 text-[max(16px,1.125rem)] font-semibold text-right tabular-nums rounded-xl border outline-none ${
-                  currentFloor.status === "vacant"
+                  isRentDisabled
                     ? "bg-[#F1F5F9] text-[#94A3B8] border-[#CBD5E1]"
                     : "border-[#64748B] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/20"
                 }`}

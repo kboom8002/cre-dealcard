@@ -17,22 +17,42 @@ import JSZip from "jszip";
 const h = vi.hoisted(() => ({
   pathname: "/broker/w/dealcards",
   searchParamsStr: "",
+  cachedStr: "\0",
+  cachedParams: new URLSearchParams(),
   push: vi.fn(),
   replace: vi.fn(),
+  router: null as null | {
+    push: ReturnType<typeof vi.fn>;
+    replace: ReturnType<typeof vi.fn>;
+    refresh: ReturnType<typeof vi.fn>;
+    prefetch: ReturnType<typeof vi.fn>;
+    back: ReturnType<typeof vi.fn>;
+  },
   redirectCalls: [] as string[],
   supabaseFrom: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({
-    push: h.push,
-    replace: h.replace,
-    refresh: vi.fn(),
-    prefetch: vi.fn(),
-    back: vi.fn(),
-  }),
+  useRouter: () => {
+    if (!h.router) {
+      h.router = {
+        push: h.push,
+        replace: h.replace,
+        refresh: vi.fn(),
+        prefetch: vi.fn(),
+        back: vi.fn(),
+      };
+    }
+    return h.router;
+  },
   usePathname: () => h.pathname,
-  useSearchParams: () => new URLSearchParams(h.searchParamsStr),
+  useSearchParams: () => {
+    if (h.cachedStr !== h.searchParamsStr) {
+      h.cachedStr = h.searchParamsStr;
+      h.cachedParams = new URLSearchParams(h.searchParamsStr);
+    }
+    return h.cachedParams;
+  },
   redirect: (url: string) => {
     h.redirectCalls.push(url);
     const err = new Error(`NEXT_REDIRECT:${url}`) as Error & { digest: string };
@@ -220,7 +240,7 @@ describe("CRE DealCard UX Release Gates R01–R10", () => {
           JSON.stringify({
             ok: true,
             userId: "broker-hanbit",
-            items: [
+            ims: [
               {
                 id: HANBIT_A_ID,
                 buildingId: HANBIT_A_ID,

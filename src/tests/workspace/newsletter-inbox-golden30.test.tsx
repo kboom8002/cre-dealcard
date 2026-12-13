@@ -394,6 +394,17 @@ describe("Newsletter & Inbox 30-Item Golden Test Dry-Run (NL-G01~08, IB-G01~16, 
       await act(async () => {
         step3ActionBtn.click();
       });
+      const publishConfirmBtn = document.querySelector(
+        '[data-testid="w04-publish-confirm-submit-btn"]'
+      ) as HTMLButtonElement | null;
+      const sendConfirmBtn = document.querySelector(
+        '[data-testid="w04-send-confirm-submit-btn"]'
+      ) as HTMLButtonElement | null;
+      if (publishConfirmBtn || sendConfirmBtn) {
+        await act(async () => {
+          (publishConfirmBtn ?? sendConfirmBtn)!.click();
+        });
+      }
 
       expect(lastIssuePostBody).not.toBeNull();
       expect(Array.isArray(lastIssuePostBody.featuredDeals)).toBe(true);

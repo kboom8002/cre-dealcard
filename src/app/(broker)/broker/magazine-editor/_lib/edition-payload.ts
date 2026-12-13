@@ -131,6 +131,7 @@ export function buildSelectedDealSnapshots(
 
 /**
  * 월간(monthly) 및 시장 통계 섹션 활성 여부에 맞춰 유효한 월간 통계 차트만 추린다.
+ * 실패(missing)·실측 0건(confirmed_zero)·부분(partial) 상태의 차트는 벤치마크로 대체하지 않고 정직하게 보존한다.
  */
 export function resolvePopulatedMonthlyCharts(
   cadence: NewsletterCadence,
@@ -148,9 +149,12 @@ export function resolvePopulatedMonthlyCharts(
   return cadence === "monthly" && marketDataEnabled
     ? candidateCharts.filter(
         (c) =>
-          c.isPlaceholder !== true &&
-          Array.isArray(c.series) &&
-          c.series.length > 0,
+          c.completenessStatus === "missing" ||
+          c.completenessStatus === "confirmed_zero" ||
+          c.completenessStatus === "partial" ||
+          (c.isPlaceholder !== true &&
+            Array.isArray(c.series) &&
+            c.series.length > 0),
       )
     : [];
 }

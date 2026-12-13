@@ -100,6 +100,7 @@ export const Card4Schema = z.object({
   }),
   pairedMemoId: z.string().optional(),
   generationSource: DealCardGenerationSourceSchema.optional(),
+  areaBasis: z.enum(['manual', 'ledger']).optional(),
   card4_version: z.number().int().positive().default(1),
   card4_hash: z.string().length(64).optional(),
 });
@@ -222,6 +223,9 @@ export interface Card4HashInput {
   points: [string, string, string] | string[];
   area?: string;
   headline?: string;
+  disclosurePolicy?: DealCardDisclosurePolicy;
+  publicArea?: string;
+  publicRegion?: string;
 }
 
 /**
@@ -239,13 +243,30 @@ export function computeCard4Hash(card: Card4HashInput): string {
   const trimmedArea = (card.area || '').trim();
   const trimmedHeadline = (card.headline || '').trim();
   const trimmedPosture = (card.posture || '').trim();
+  const trimmedPublicArea = (card.publicArea || '').trim();
+  const trimmedPublicRegion = (card.publicRegion || '').trim();
+  const normDisclosure =
+    card.disclosurePolicy &&
+    (card.disclosurePolicy.areaMode || card.disclosurePolicy.regionLevel)
+      ? {
+          ...(card.disclosurePolicy.areaMode
+            ? { areaMode: card.disclosurePolicy.areaMode }
+            : {}),
+          ...(card.disclosurePolicy.regionLevel
+            ? { regionLevel: card.disclosurePolicy.regionLevel }
+            : {}),
+        }
+      : undefined;
 
   const canonicalObj: Record<string, unknown> = {
     ...(trimmedArea ? { area: trimmedArea } : {}),
+    ...(normDisclosure ? { disclosurePolicy: normDisclosure } : {}),
     ...(trimmedHeadline ? { headline: trimmedHeadline } : {}),
     points: normalizedPoints,
     ...(trimmedPosture ? { posture: trimmedPosture } : {}),
     priceBand: (card.priceBand || '').trim(),
+    ...(trimmedPublicArea ? { publicArea: trimmedPublicArea } : {}),
+    ...(trimmedPublicRegion ? { publicRegion: trimmedPublicRegion } : {}),
     region: (card.region || '').trim(),
     use: (card.use || '').trim(),
   };
@@ -296,6 +317,8 @@ export interface UpdateDealCard4Input {
     area?: string;
     gfaPyung?: number;
     landAreaPyung?: number;
+    disclosurePolicy?: DealCardDisclosurePolicy;
+    areaBasis?: 'manual' | 'ledger';
     priceBand: string;
     points: [string, string, string];
     pointCandidates?: Array<Card4PointCandidate | string>;
@@ -377,7 +400,15 @@ export async function updateDealCard4(
       posture: input.card4.posture ?? currentCard4?.posture,
       points: repairedPoints,
     });
-  const newHash = computeCard4Hash({ ...input.card4, headline: resolvedHeadline, points: repairedPoints });
+  const resolvedDisclosurePolicy =
+    input.card4.disclosurePolicy ?? currentCard4?.disclosurePolicy;
+  const resolvedAreaBasis = input.card4.areaBasis ?? currentCard4?.areaBasis;
+  const newHash = computeCard4Hash({
+    ...input.card4,
+    headline: resolvedHeadline,
+    points: repairedPoints,
+    ...(resolvedDisclosurePolicy ? { disclosurePolicy: resolvedDisclosurePolicy } : {}),
+  });
 
   const resolvedPointBriefs = input.card4.pointBriefs ?? currentCard4?.pointBriefs;
   const resolvedPointCandidates = normalizeCard4PointCandidates(
@@ -406,6 +437,8 @@ export async function updateDealCard4(
     ...(input.card4.landAreaPyung ?? currentCard4?.landAreaPyung
       ? { landAreaPyung: input.card4.landAreaPyung ?? currentCard4?.landAreaPyung }
       : {}),
+    ...(resolvedDisclosurePolicy ? { disclosurePolicy: resolvedDisclosurePolicy } : {}),
+    ...(resolvedAreaBasis ? { areaBasis: resolvedAreaBasis } : {}),
     priceBand: input.card4.priceBand.trim(),
     points: repairedPoints,
     ...(resolvedPointCandidates ? { pointCandidates: resolvedPointCandidates } : {}),

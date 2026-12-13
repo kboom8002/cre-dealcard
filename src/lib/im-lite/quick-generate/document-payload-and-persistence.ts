@@ -25,6 +25,17 @@ import { mergeExistingCompanionCard4 } from './card4-and-markdown-builder';
 import type { DbBrokerProfileSnapshot } from './existing-building-resolver';
 import { filterPersistedPhotosForDb } from './photo-storage-offload';
 import { formatCanonicalHighlightKeyPoints } from '@/lib/im-lite/axios-highlights-normalizer';
+import {
+  computeImLiveFactRevision,
+  detectStaleHighlightNumbers,
+  type LiveImNumericFacts,
+} from '@/app/(broker)/broker/w/im/_lib/im-math-and-copy-helpers';
+import {
+  getRentRollRowDepositManwon,
+  getRentRollRowMonthlyRentManwon,
+  resolveEffectiveRentRollStatus,
+  summarizeRentRollContracts,
+} from '@/lib/rent-roll/summarize-contracts';
 
 export async function evaluateQuickGeneratePublishGate(params: {
   body: Record<string, any>;
@@ -81,6 +92,135 @@ export async function evaluateQuickGeneratePublishGate(params: {
   let effectiveStatus: 'draft' | 'published' = requestedStatus;
   let statutoryReady = false;
   let sharedServiceSupabase: any = null;
+
+  if (requestedStatus === 'published' && !preservePublished) {
+    const rawHighlights = Array.isArray(body.axiosHighlights)
+      ? body.axiosHighlights
+      : Array.isArray(body.axios_highlights)
+        ? body.axios_highlights
+        : Array.isArray((fullDocBody as any)?.axiosHighlights)
+          ? (fullDocBody as any).axiosHighlights
+          : Array.isArray((fullDocBody as any)?.axios_highlights)
+            ? (fullDocBody as any).axios_highlights
+            : [];
+
+    if (rawHighlights.length > 0) {
+      const rawRentRoll = Array.isArray((fullDocBody as any)?.rent_roll)
+        ? (fullDocBody as any).rent_roll
+        : Array.isArray(body.rentRoll)
+          ? body.rentRoll
+          : [];
+      const rawExpectedRoll = Array.isArray((fullDocBody as any)?.expected_rent_roll)
+        ? (fullDocBody as any).expected_rent_roll
+        : Array.isArray(body.expectedRentRoll)
+          ? body.expectedRentRoll
+          : [];
+
+      const rrSummary = summarizeRentRollContracts(rawRentRoll);
+      const expSummary = summarizeRentRollContracts(rawExpectedRoll);
+      const docVal =
+        (fullDocBody as any)?.basicImDocument?.facts?.valuation ??
+        (fullDocBody as any)?.basicImDoc?.facts?.valuation ??
+        {};
+      const askingPriceManwon =
+        Number(
+          docVal.askingPriceManwon ??
+            body.askingPriceManwon ??
+            (fullDocBody as any)?.ssot_summary?.asking_price_manwon ??
+            0,
+        ) || 0;
+      const totalDepositManwon =
+        rrSummary.totalUnitCount > 0
+          ? rrSummary.totalDepositManwon
+          : Number((fullDocBody as any)?.ssot_summary?.total_deposit_manwon ?? 0) || 0;
+      const totalRentManwon =
+        rrSummary.totalUnitCount > 0
+          ? rrSummary.totalMonthlyRentManwon
+          : Number((fullDocBody as any)?.ssot_summary?.monthly_rent_total_manwon ?? 0) || 0;
+
+      const calculatedYield =
+        Number(docVal.grossYieldPct ?? (fullDocBody as any)?.heroCard?.grossYieldPct ?? 0) ||
+        (askingPriceManwon > totalDepositManwon && totalRentManwon > 0
+          ? ((totalRentManwon * 12) / (askingPriceManwon - totalDepositManwon)) * 100
+          : 0);
+      const capRatePct =
+        Number(docVal.capRatePct ?? (fullDocBody as any)?.heroCard?.capRateBase ?? 0) ||
+        (askingPriceManwon > 0 && totalRentManwon > 0
+          ? ((totalRentManwon * 12 * 0.95) / askingPriceManwon) * 100
+          : 0);
+      const expectedYieldPct =
+        rawExpectedRoll.length > 0 &&
+        askingPriceManwon > expSummary.totalDepositManwon &&
+        expSummary.totalMonthlyRentManwon > 0
+          ? ((expSummary.totalMonthlyRentManwon * 12) /
+              (askingPriceManwon - expSummary.totalDepositManwon)) *
+            100
+          : 0;
+
+      const unitFacts = rawRentRoll
+        .filter((r: any) => r && resolveEffectiveRentRollStatus(r) === 'occupied')
+        .map((r: any) => ({
+          floor: String(r.floor || '').trim(),
+          unit: String(r.unit || r.unit_label || '').trim(),
+          monthlyRentManwon: getRentRollRowMonthlyRentManwon(r),
+          depositManwon: getRentRollRowDepositManwon(r),
+        }));
+
+      const baseLiveFacts: Omit<LiveImNumericFacts, 'factRevision'> = {
+        askingPriceManwon,
+        totalDepositManwon,
+        totalRentManwon,
+        calculatedYield,
+        capRatePct,
+        expectedYieldPct,
+        expectedRentManwon: expSummary.totalMonthlyRentManwon,
+        expectedDepositManwon: expSummary.totalDepositManwon,
+        unitFacts,
+        unconfirmedUnitCount: rrSummary.unconfirmedUnitCount,
+      };
+      const liveFacts: LiveImNumericFacts = {
+        ...baseLiveFacts,
+        factRevision: computeImLiveFactRevision(baseLiveFacts),
+      };
+
+      const conflicts = rawHighlights
+        .map((hl: any, idx: number) => {
+          if (!hl || typeof hl !== 'object') return null;
+          const res = detectStaleHighlightNumbers(
+            {
+              headline: String(hl.headline || ''),
+              brief: String(hl.brief || ''),
+              staleAcknowledgement: hl.staleAcknowledgement,
+            },
+            liveFacts,
+          );
+          if (!res.unresolvedStale) return null;
+          return {
+            index: idx,
+            id: typeof hl.id === 'string' && hl.id ? hl.id : `hl-${idx + 1}`,
+            staleTokens: res.staleTokens,
+          };
+        })
+        .filter(Boolean) as Array<{ index: number; id: string; staleTokens: string[] }>;
+
+      if (conflicts.length > 0 && explicitPublishRequested) {
+        return {
+          ok: false,
+          response: NextResponse.json(
+            {
+              ok: false,
+              code: 'IM_STALE_HIGHLIGHT_NUMBERS',
+              error:
+                '핵심 장점 문구에 현재 임대차표·희망가와 다른 정정 전 수치가 남아 있어 발행할 수 없습니다.',
+              conflicts,
+              staleTokens: conflicts.flatMap((c) => c.staleTokens),
+            },
+            { status: 422 },
+          ),
+        };
+      }
+    }
+  }
 
   if (requestedStatus === 'published' && authUserId) {
     if (shouldPersistDb) {

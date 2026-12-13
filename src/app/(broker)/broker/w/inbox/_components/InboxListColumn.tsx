@@ -20,14 +20,28 @@ import {
   getInboxStatusBadge,
   getInboxThreadDisambiguator,
   getInboxThreadDisplayTitle,
-  hasReachableContact,
   isAnonymousViewerThread,
   isCallbackDueTodayOrPast,
   isPriorityHotThread,
   isValidCallPhone,
   matchesInboxThreadFilter,
   stripInternalTestPrefix,
+  summarizeBuildingInboxScope,
 } from "./inbox-types";
+
+export interface InboxBuildingContextProp {
+  id: string;
+  label: string;
+  count: number;
+  intent?: "inquiries" | "reactions";
+  viewMode?: "inquiries" | "anonymous" | "all";
+  inquiryCount?: number;
+  anonymousViewCount?: number;
+  registeredClientCount?: number;
+  reachableContactCount?: number;
+  isLoading?: boolean;
+  isPartial?: boolean;
+}
 
 export interface InboxListColumnProps {
   threads: InboxThreadItem[];
@@ -57,8 +71,10 @@ export interface InboxListColumnProps {
   editionContext?: { id?: string; label?: string; fallbackToSubscribers?: boolean } | null;
   onClearEditionContext?: () => void;
   onShowAllSubscribers?: () => void;
-  buildingContext?: { id: string; label: string; count: number } | null;
+  buildingContext?: InboxBuildingContextProp | null;
   onClearBuildingContext?: () => void;
+  onViewBuildingAnonymous?: () => void;
+  onViewBuildingInquiries?: () => void;
   includeArchived?: boolean;
   onToggleIncludeArchived?: () => void;
 }
@@ -102,25 +118,49 @@ export function InboxListColumn({
   onShowAllSubscribers,
   buildingContext = null,
   onClearBuildingContext,
+  onViewBuildingAnonymous,
+  onViewBuildingInquiries,
   includeArchived = false,
   onToggleIncludeArchived,
 }: InboxListColumnProps) {
   const [mobileExtraOpen, setMobileExtraOpen] = React.useState(false);
 
-  const allCount = threads.length;
-  const registeredThreads = threads.filter((t) =>
-    matchesInboxThreadFilter(t, "registered", "")
+  const scopeThreads = React.useMemo(() => {
+    if (!buildingContext?.id) return threads;
+    const bid = buildingContext.id.trim();
+    return threads.filter(
+      (t) => (!includeArchived ? !t.isArchived : true) && Boolean(t.buildingId) && t.buildingId.trim() === bid
+    );
+  }, [threads, buildingContext?.id, includeArchived]);
+
+  const effectivePendingThreads = React.useMemo(
+    () =>
+      buildingContext?.id
+        ? scopeThreads.filter(
+            (t) => t.status === "pending_gate" || t.gateStatus === "pending"
+          )
+        : [],
+    [buildingContext?.id, scopeThreads]
   );
-  const registeredCount = registeredThreads.length;
-  const reachableContactCount = registeredThreads.filter((t) =>
-    hasReachableContact(t)
+  const effectivePendingCount = buildingContext?.id
+    ? effectivePendingThreads.length
+    : pendingCount;
+  const effectiveFirstPendingThread = buildingContext?.id
+    ? effectivePendingThreads[0]
+    : firstPendingThread;
+
+  const scopeSummary = summarizeBuildingInboxScope(scopeThreads, { includeArchived });
+  const allCount = scopeThreads.length;
+  const registeredCount = scopeThreads.filter((t) =>
+    matchesInboxThreadFilter(t, "registered", "")
   ).length;
-  const anonymousCount = threads.filter((t) =>
+  const reachableContactCount = scopeSummary.reachableContactCount;
+  const anonymousCount = scopeThreads.filter((t) =>
     matchesInboxThreadFilter(t, "anonymous", "")
   ).length;
-  const dueCallbackCount = threads.filter((t) => isCallbackDueTodayOrPast(t)).length;
+  const dueCallbackCount = scopeThreads.filter((t) => isCallbackDueTodayOrPast(t)).length;
 
-  const baseTabThreads = threads.filter((t) =>
+  const baseTabThreads = scopeThreads.filter((t) =>
     matchesInboxThreadFilter(t, activeFilter, searchQuery)
   );
   const hotCount = baseTabThreads.filter((t) => isPriorityHotThread(t)).length;
@@ -149,7 +189,7 @@ export function InboxListColumn({
   const listControls = (
     <>
       {/* 1열 최상단 트리아지 요약: 회신할 요청 / 오늘 다시 연락 / 익명 매물 반응 (INBOX-08, INBOX-20) */}
-      {threads.length > 0 && (
+      {scopeThreads.length > 0 && (
         <div
           data-testid="inbox-triage-summary"
           className="grid grid-cols-3 gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-1.5 text-center"
@@ -160,7 +200,7 @@ export function InboxListColumn({
             className="min-h-[44px] rounded-md bg-white px-2 py-1.5 text-sm font-bold text-[#0F172A] border border-[#E2E8F0] hover:border-amber-300 hover:bg-amber-50/60 cursor-pointer"
           >
             <span className="block text-sm font-semibold text-[#475569]">회신할 요청</span>
-            <span className="block text-sm font-extrabold text-[#B45309]">{pendingCount}건</span>
+            <span className="block text-sm font-extrabold text-[#B45309]">{effectivePendingCount}건</span>
           </button>
           <div className="min-h-[44px] rounded-md bg-white px-2 py-1.5 text-sm font-bold text-[#0F172A] border border-[#E2E8F0]">
             <span className="block text-sm font-semibold text-[#475569]">오늘 다시 연락</span>
@@ -178,7 +218,7 @@ export function InboxListColumn({
       )}
 
       {/* 1열 최상단 긴급 트리아지: IM 승인 대기 알림 바 (pending_gate > 0 일 때 최우선 노출) */}
-      {pendingCount > 0 && (
+      {effectivePendingCount > 0 && (
         <div
           data-testid="inbox-todo-summary-card"
           className="flex min-h-[48px] flex-col gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2"
@@ -191,40 +231,40 @@ export function InboxListColumn({
           >
             <span className="inline-flex items-center gap-1 min-w-0 truncate">
               <span aria-hidden="true">🔔</span>
-              <span>상세자료 요청 {pendingCount}건</span>
+              <span>상세자료 요청 {effectivePendingCount}건</span>
             </span>
             <span aria-hidden="true">›</span>
           </button>
-          {firstPendingThread && (
+          {effectiveFirstPendingThread && (
             <div
-              key={`todo-quick-${firstPendingThread.id}`}
-              data-testid={`quick-todo-card-${firstPendingThread.id}`}
+              key={`todo-quick-${effectiveFirstPendingThread.id}`}
+              data-testid={`quick-todo-card-${effectiveFirstPendingThread.id}`}
               className="flex w-full min-w-0 items-center justify-between gap-2 pt-1 border-t border-amber-200"
             >
               <button
                 type="button"
-                onClick={() => onSelectThread(firstPendingThread.id)}
+                onClick={() => onSelectThread(effectiveFirstPendingThread.id)}
                 title={
-                  firstPendingThread.clientCompany?.trim()
-                    ? `${firstPendingThread.clientName} (${firstPendingThread.clientCompany.trim()})`
-                    : firstPendingThread.clientName
+                  effectiveFirstPendingThread.clientCompany?.trim()
+                    ? `${effectiveFirstPendingThread.clientName} (${effectiveFirstPendingThread.clientCompany.trim()})`
+                    : effectiveFirstPendingThread.clientName
                 }
                 className="min-w-0 flex-1 min-h-[44px] truncate rounded-md px-1 text-left text-sm font-bold text-[#0F172A] cursor-pointer hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
               >
-                {firstPendingThread.clientName}
-                {firstPendingThread.clientCompany?.trim() ? (
+                {effectiveFirstPendingThread.clientName}
+                {effectiveFirstPendingThread.clientCompany?.trim() ? (
                   <>
                     {" "}
                     <span className="font-semibold text-[#334155]">
-                      ({firstPendingThread.clientCompany.trim()})
+                      ({effectiveFirstPendingThread.clientCompany.trim()})
                     </span>
                   </>
                 ) : null}
               </button>
               <button
                 type="button"
-                data-testid={`quick-review-btn-${firstPendingThread.id}`}
-                onClick={() => onSelectThread(firstPendingThread.id)}
+                data-testid={`quick-review-btn-${effectiveFirstPendingThread.id}`}
+                onClick={() => onSelectThread(effectiveFirstPendingThread.id)}
                 className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-md border border-amber-300 bg-white px-3 py-1.5 text-sm font-bold text-[#B45309] shadow-2xs transition hover:bg-amber-50 cursor-pointer whitespace-nowrap"
               >
                 확인·승인하기 ›
@@ -234,27 +274,77 @@ export function InboxListColumn({
         </div>
       )}
 
-      {/* 3단계 IM -> 문의 고객 매물 필터 컨텍스트 배너 */}
-      {buildingContext && buildingContext.id && (
-        <div
-          data-testid="inbox-building-context-banner"
-          className="flex items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm"
-        >
-          <span className="min-w-0 flex-1 truncate font-bold text-[#065F46]">
-            🏢 {stripInternalTestPrefix(buildingContext.label)} 문의 고객 {buildingContext.count}명
-          </span>
-          {onClearBuildingContext && (
-            <button
-              type="button"
-              data-testid="inbox-clear-building-context-btn"
-              onClick={onClearBuildingContext}
-              className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-md border border-emerald-300 bg-white px-2.5 py-1 text-sm font-bold text-[#065F46] hover:bg-emerald-100/60 cursor-pointer whitespace-nowrap"
-            >
-              전체 보기
-            </button>
-          )}
-        </div>
-      )}
+      {/* 3단계 IM -> 문의 / 반응 매물 필터 컨텍스트 배너 (W05 · L04) */}
+      {buildingContext && buildingContext.id && (() => {
+        const cleanBldLabel = stripInternalTestPrefix(buildingContext.label);
+        const bannerTitle =
+          buildingContext.intent === "inquiries"
+            ? `${cleanBldLabel} 문의`
+            : `${cleanBldLabel}의 반응`;
+        const inqCount = buildingContext.inquiryCount ?? buildingContext.count;
+        const anonViews = buildingContext.anonymousViewCount ?? 0;
+        const isNarrowed = Boolean(searchQuery.trim() || hotOnly);
+        return (
+          <div
+            data-testid="inbox-building-context-banner"
+            className="flex flex-col gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <p
+                  data-testid="inbox-building-context-title"
+                  className="truncate font-bold text-[#065F46]"
+                >
+                  🏢 {bannerTitle}
+                </p>
+                <p
+                  data-testid="inbox-building-context-summary"
+                  className="text-sm font-semibold text-[#047857]"
+                >
+                  {buildingContext.isLoading
+                    ? "확인 중"
+                    : `문의 ${inqCount}건 · 익명 열람 ${anonViews}회`}
+                  {!buildingContext.isLoading && buildingContext.isPartial
+                    ? " · 현재 불러온 기록 기준"
+                    : ""}
+                </p>
+                {isNarrowed && (
+                  <p
+                    data-testid="inbox-building-narrowed-count"
+                    className="text-sm font-semibold text-[#065F46]"
+                  >
+                    현재 표시 {filteredThreads.length}건
+                  </p>
+                )}
+              </div>
+              {onClearBuildingContext && (
+                <button
+                  type="button"
+                  data-testid="inbox-clear-building-context-btn"
+                  onClick={onClearBuildingContext}
+                  className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-md border border-emerald-300 bg-white px-2.5 py-1 text-sm font-bold text-[#065F46] hover:bg-emerald-100/60 cursor-pointer whitespace-nowrap"
+                >
+                  전체 보기
+                </button>
+              )}
+            </div>
+            {buildingContext.intent === "inquiries" &&
+              buildingContext.viewMode === "anonymous" &&
+              onViewBuildingInquiries && (
+                <div className="flex flex-wrap items-center gap-2 border-t border-emerald-200 pt-1.5">
+                  <button
+                    type="button"
+                    data-testid="inbox-back-to-building-inquiries-btn"
+                    onClick={onViewBuildingInquiries}
+                    className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-emerald-300 bg-white px-3 py-1 text-sm font-bold text-[#065F46] hover:bg-emerald-100/60 cursor-pointer"
+                  >
+                    문의 {inqCount}건만 보기
+                  </button>
+                </div>
+              )}
+          </div>
+        );
+      })()}
 
       {/* 4단계 부동산뉴스 연계 컨텍스트 배너 (INBOX-17) */}
       {editionContext && (editionContext.id || editionContext.label) && (
@@ -395,6 +485,22 @@ export function InboxListColumn({
           >
             표시 {filteredThreads.length}건
           </span>
+          {(Boolean(searchQuery.trim()) || hotOnly || activeFilter !== "all") && (
+            <span
+              data-testid="inbox-filtered-visible-count"
+              className="text-sm font-semibold text-[#334155] whitespace-nowrap"
+            >
+              현재 표시 {filteredThreads.length}건
+            </span>
+          )}
+          {(loadingMoreClients || hasMoreClients) && (
+            <span
+              data-testid="inbox-scope-completeness-badge"
+              className="text-sm font-semibold text-[#475569] whitespace-nowrap"
+            >
+              {loadingMoreClients ? "확인 중" : "현재 불러온 기록 기준"}
+            </span>
+          )}
           <span
             data-testid="inbox-reachable-contact-count"
             className="text-sm font-semibold text-[#047857] whitespace-nowrap"
@@ -473,6 +579,8 @@ export function InboxListColumn({
 
   const isRawEmpty =
     threads.length === 0 &&
+    !buildingContext?.id &&
+    !editionContext &&
     !searchQuery.trim() &&
     activeFilter === "all" &&
     !hotOnly;
@@ -520,7 +628,7 @@ export function InboxListColumn({
               </button>
             )}
           </div>
-        ) : threads.length === 0 ? (
+        ) : threads.length === 0 && !buildingContext?.id && !editionContext ? (
           <div
             data-testid="inbox-empty-state"
             className="flex flex-col items-center justify-center rounded-lg border border-[#CBD5E1] bg-white p-5 text-center shadow-2xs"
@@ -559,7 +667,9 @@ export function InboxListColumn({
               {editionContext && (editionContext.id || editionContext.label)
                 ? "이 호 열람 확인 0건"
                 : buildingContext && buildingContext.id
-                ? "이 매물에 연결된 고객 기록이 없습니다."
+                ? buildingContext.intent === "inquiries" && buildingContext.viewMode === "inquiries"
+                  ? "이 매물에 접수된 문의가 없습니다"
+                  : "이 매물에 연결된 기록이 없습니다."
                 : includeArchived
                 ? "보관된 고객·요청이 없습니다."
                 : hotOnly
@@ -569,6 +679,21 @@ export function InboxListColumn({
                 : "선택한 조건에 맞는 고객이 없습니다."}
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2">
+              {buildingContext &&
+                buildingContext.id &&
+                buildingContext.intent === "inquiries" &&
+                buildingContext.viewMode === "inquiries" &&
+                (buildingContext.anonymousViewCount ?? 0) > 0 &&
+                onViewBuildingAnonymous && (
+                  <button
+                    type="button"
+                    data-testid="inbox-view-building-anon-btn"
+                    onClick={onViewBuildingAnonymous}
+                    className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-blue-300 bg-blue-50 px-4 py-2 text-sm font-bold text-[#1D4ED8] hover:bg-blue-100 cursor-pointer"
+                  >
+                    열람 반응 {buildingContext.anonymousViewCount}회 보기
+                  </button>
+                )}
               {editionContext && (editionContext.id || editionContext.label) && onShowAllSubscribers && (
                 <button
                   type="button"

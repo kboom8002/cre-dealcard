@@ -572,3 +572,407 @@ describe("Wave 2 Track D Regression Suite (R07–R10, NEWS-08/10/18/19)", () => 
     expect(String((fetchMock.mock.calls as unknown[][])[0]?.[0] ?? "")).toContain("editionId=ed-loop-1");
   });
 });
+
+
+describe("W04 Origin-Separated Publish, Copy, Preflight & W12 Reply Scoping Audit", () => {
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  function buildPublishParams(
+    overrides: Partial<Parameters<typeof useNewsletterPublishAndDispatch>[0]> = {},
+  ): Parameters<typeof useNewsletterPublishAndDispatch>[0] {
+    return {
+      activeStep: "send",
+      setActiveStep: vi.fn(),
+      handleSelectStep: vi.fn(),
+      cadence: "weekly",
+      autoMeta: {
+        editionNumber: 1,
+        yearMonthLabel: "2026년 12월 2주",
+        slotSlug: "weekly-2026-12-13",
+        cadenceBadge: "주간",
+      },
+      issueDateStr: "2026-12-13",
+      setIssueDateStr: vi.fn(),
+      editionId: "11111111-1111-4111-8111-111111111111",
+      setEditionId: vi.fn(),
+      effectiveSlotSlug: "weekly-2026-12-13",
+      draftSlotSlugOverride: null,
+      setDraftSlotSlugOverride: vi.fn(),
+      editions: [],
+      setEditions: vi.fn(),
+      selectedSavedEdition: null,
+      isPublished: false,
+      setIsPublished: vi.fn(),
+      republishAsToday: false,
+      publishedUrl: null,
+      setPublishedUrl: vi.fn(),
+      saveState: "saved",
+      setSaveState: vi.fn(),
+      setLocalStorageMode: vi.fn(),
+      setLastSavedAt: vi.fn(),
+      headline: "강남구 주간 시황 브리핑",
+      summary: "요약",
+      briefingTitle: "",
+      briefingBody: "강남권 거래 흐름 요약",
+      regionFocus: "강남구",
+      marketTemp: null,
+      toneStance: "neutral",
+      showMarketTempBadge: false,
+      monthlyRegion: "gangnam",
+      monthlyPairId: "tx_count_price",
+      monthlyCharts: [],
+      deals: [],
+      selectedDealIds: [],
+      dealComments: {},
+      unitIssues: [],
+      preferredRegions: ["강남구"],
+      preferredChannels: ["molit"],
+      sections: [
+        { id: "field_note", enabled: true },
+        { id: "news_curation", enabled: true },
+        { id: "featured_deals", enabled: true },
+      ],
+      isSectionEnabled: () => true,
+      targetSegment: "buyer",
+      sendMode: "web_only",
+      subscriberCount: 0,
+      selectedAudienceCount: 0,
+      eligibleAudienceCount: 0,
+      segmentCounts: { all: 0, buyer: 0, seller: 0 },
+      segmentEligibleCounts: { all: 0, buyer: 0, seller: 0 },
+      setSubscriberCount: vi.fn(),
+      setSegmentCounts: vi.fn(),
+      setSegmentEligibleCounts: vi.fn(),
+      autosaveStatus: "saved",
+      onOpenConflictCompare: vi.fn(),
+      brokerId: "broker-1",
+      brokerSlug: "gangnam-kim",
+      setBrokerSlug: vi.fn(),
+      brokerName: "김중개",
+      brokerOffice: "강남공인",
+      brokerPhone: "02-555-1234",
+      savingLockRef: { current: false },
+      scopeUidRef: { current: "broker-1" },
+      hydratedSlotKeyRef: { current: null },
+      serverRegionFocusByIdRef: { current: new Map() },
+      lastSyncedRegionFocusRef: { current: "강남구" },
+      autosave: {
+        syncUpdatedAt: vi.fn(),
+        markClean: vi.fn(),
+      },
+      buildEditionRegionPatchPayload: vi.fn((focusValue: string) => ({
+        content: { regionFocus: focusValue },
+      })),
+      syncUrlParams: vi.fn(),
+      setStatusBanner: vi.fn(),
+      ...overrides,
+    };
+  }
+
+  it("W04: private_draft에서 인사말만 복사(0 발행)·링크복사 확인취소(0 호출)·확정공개(1 발행)·복사실패 재복사(총 1발행)를 보장한다", async () => {
+    let publishCalls = 0;
+    const clipboardWrites: string[] = [];
+    let failNextClipboard = false;
+    const prevExecCommand = document.execCommand;
+    document.execCommand = vi.fn(() => false);
+    clipboardWriteMock.mockImplementation(async (txt: string) => {
+      if (failNextClipboard) {
+        failNextClipboard = false;
+        throw new Error("clipboard denied");
+      }
+      clipboardWrites.push(txt);
+    });
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        const method = init?.method ?? "GET";
+        if (url.includes("/api/magazine/issues") && method === "POST") {
+          publishCalls += 1;
+          return new Response(
+            JSON.stringify({
+              ok: true,
+              editionId: "11111111-1111-4111-8111-111111111111",
+              publicUrl: "https://example.com/n/gangnam-kim/weekly-2026-12-13",
+              edition: { updated_at: "2026-12-13T10:10:00Z" },
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        return new Response(JSON.stringify({ ok: true }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }),
+    );
+
+    let hookRef!: ReturnType<typeof useNewsletterPublishAndDispatch>;
+    function DraftHarness() {
+      hookRef = useNewsletterPublishAndDispatch(buildPublishParams());
+      return null;
+    }
+
+    render(<DraftHarness />);
+    expect(hookRef.originState).toBe("private_draft");
+
+    // 1. 인사말만 복사: 발행 0건, URL 미포함 클립보드 1건
+    await act(async () => {
+      await hookRef.handleCopyGreetingOnly();
+    });
+    expect(publishCalls).toBe(0);
+    expect(clipboardWrites).toHaveLength(1);
+    expect(clipboardWrites[0]).not.toContain("/n/gangnam-kim");
+
+    // 2. 링크 복사 클릭 시 암묵적 발행 금지 → 확인 모달 상태 진입 + 취소 시 발행/클립보드 0건
+    await act(async () => {
+      await hookRef.handleCopyLink();
+    });
+    expect(publishCalls).toBe(0);
+    expect(hookRef.pendingPublishConfirm?.intent).toBe("publish_and_copy_link");
+    act(() => {
+      hookRef.cancelPendingPublish();
+    });
+    expect(publishCalls).toBe(0);
+    expect(clipboardWrites).toHaveLength(1);
+
+    // 3. 확정 공개 시 클립보드 실패 → 발행 1건 완료 + retryCopyUrl 보존 + 재복사 시 총 발행 여전히 1건
+    failNextClipboard = true;
+    await act(async () => {
+      await hookRef.handleCopyLink();
+    });
+    await act(async () => {
+      await hookRef.confirmPendingPublish();
+    });
+    expect(publishCalls).toBe(1);
+    expect(hookRef.retryCopyUrl).toContain("/n/gangnam-kim/weekly-2026-12-13");
+
+    await act(async () => {
+      await hookRef.handleRetryCopyUrl();
+    });
+    expect(publishCalls).toBe(1);
+    expect(clipboardWrites).toHaveLength(2);
+    expect(clipboardWrites[1]).toContain("/n/gangnam-kim/weekly-2026-12-13");
+    clipboardWriteMock.mockReset();
+    document.execCommand = prevExecCommand;
+  });
+
+  it("W04: published_clean/published_dirty 링크 재복사는 발행 0건, 3명 발송 중 더블클릭 1건 & 실시간 3->2 감소 시 중단 후 재확인한다", async () => {
+    let publishCalls = 0;
+    let distributeCalls = 0;
+    const distributeClientIds: string[] = [];
+    let currentBuyerEligible = 3;
+    let pendingConfirmSnapshots: Array<number> = [];
+
+    vi.stubGlobal("navigator", {
+      clipboard: { writeText: vi.fn(async () => {}) },
+    });
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        const method = init?.method ?? "GET";
+        if (url.includes("/api/magazine/editions") && method === "GET") {
+          return new Response(
+            JSON.stringify({
+              ok: true,
+              subscriberCount: currentBuyerEligible,
+              segmentCounts: { all: currentBuyerEligible, buyer: currentBuyerEligible, seller: 0 },
+              segmentEligibleCounts: { all: currentBuyerEligible, buyer: currentBuyerEligible, seller: 0 },
+              sendRuntimeStatus: { sendEnabled: true, dryRun: false, hasResendKey: true },
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        if (url.includes("/api/magazine/issues") && method === "POST") {
+          publishCalls += 1;
+          return new Response(
+            JSON.stringify({
+              ok: true,
+              editionId: "22222222-2222-4222-8222-222222222222",
+              publicUrl: "https://example.com/n/gangnam-kim/weekly-2026-12-13",
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        if (url.includes("/api/broker/magazine/distribute") && method === "POST") {
+          distributeCalls += 1;
+          const body = JSON.parse(String(init?.body ?? "{}")) as { clientRequestId?: string };
+          if (body.clientRequestId) distributeClientIds.push(body.clientRequestId);
+          return new Response(
+            JSON.stringify({
+              ok: true,
+              editionId: "22222222-2222-4222-8222-222222222222",
+              publicUrl: "https://example.com/n/gangnam-kim/weekly-2026-12-13",
+              stats: { deliveredCount: currentBuyerEligible, failedCount: 0, skippedCount: 0, queuedCount: 0 },
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        return new Response(JSON.stringify({ ok: true }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }),
+    );
+
+    let hookRef!: ReturnType<typeof useNewsletterPublishAndDispatch>;
+    function PublishedHarness(props: {
+      isPublished: boolean;
+      autosaveStatus: "saved" | "dirty" | "conflict";
+      editionId: string | null;
+    }) {
+      hookRef = useNewsletterPublishAndDispatch(
+        buildPublishParams({
+          editionId: props.editionId,
+          isPublished: props.isPublished,
+          autosaveStatus: props.autosaveStatus,
+          publishedUrl: props.isPublished
+            ? "https://example.com/n/gangnam-kim/weekly-2026-12-13"
+            : null,
+          subscriberCount: 3,
+          selectedAudienceCount: 3,
+          eligibleAudienceCount: 3,
+          segmentCounts: { all: 3, buyer: 3, seller: 0 },
+          segmentEligibleCounts: { all: 3, buyer: 3, seller: 0 },
+        }),
+      );
+      if (hookRef.pendingSendConfirm) {
+        pendingConfirmSnapshots.push(hookRef.pendingSendConfirm.eligibleCount);
+      }
+      return null;
+    }
+
+    // 1. published_dirty 기존 공개본 링크 복사 → 발행 호출 0건
+    const { rerender } = render(
+      <PublishedHarness
+        editionId="22222222-2222-4222-8222-222222222222"
+        isPublished
+        autosaveStatus="dirty"
+      />,
+    );
+    expect(hookRef.originState).toBe("published_dirty");
+    await act(async () => {
+      await hookRef.handleCopyLink();
+    });
+    expect(publishCalls).toBe(0);
+
+    // 2. 발송 확인 모달(3명) 오픈 후 실시간 2명 감소 시 1차 실행 중단 후 2명으로 재확인, 이후 더블클릭 시 1회만 발송
+    rerender(<PublishedHarness editionId={null} isPublished={false} autosaveStatus="saved" />);
+    await act(async () => {
+      await hookRef.handleSendSelected();
+    });
+    expect(hookRef.pendingSendConfirm?.eligibleCount).toBe(3);
+
+    currentBuyerEligible = 2;
+    await act(async () => {
+      await hookRef.confirmPendingSend();
+    });
+    expect(distributeCalls).toBe(0);
+    expect(hookRef.pendingSendConfirm?.eligibleCount).toBe(2);
+    expect(hookRef.pendingSendConfirm?.countChangedNotice).toContain("3명 → 2명");
+
+    // 더블클릭(연속 2회 confirmPendingSend) → 1회만 distribute 호출 + clientRequestId 고정
+    await act(async () => {
+      await Promise.all([hookRef.confirmPendingSend(), hookRef.confirmPendingSend()]);
+    });
+    expect(distributeCalls).toBe(1);
+    expect(distributeClientIds).toHaveLength(1);
+    expect(pendingConfirmSnapshots.length).toBeGreaterThan(0);
+  });
+
+  it("W12: receiptsStatus unavailable 안내·editionId+clientKey 고유 집계·clientRequestId 중복 제거를 검증한다", async () => {
+    const onLogOffline = vi.fn(async () => {});
+    const { rerender } = render(
+      <NewsletterHistoryStepPanel
+        historyReceipts={[]}
+        historyDistributions={[]}
+        historyLoading={false}
+        historyError={null}
+        receiptsStatus="unavailable"
+        cancellingSchedule={false}
+        onRefreshHistory={vi.fn()}
+        onCancelSchedule={vi.fn()}
+        insightsTab="outreach"
+        onChangeInsightsTab={vi.fn()}
+        brokerSlug="gangnam-kim"
+        brokerName="김중개"
+        sendDisabled={false}
+        issueDateStr="2026-12-13"
+        editionId="ed-w12-a"
+        isPublished
+        headline="12월호"
+        deals={[]}
+        deliveredRecipientIds={["c1", "c2"]}
+        meaningfulReplierIds={["c1"]}
+        meaningfulUniqueReplierCount={1}
+        meaningfulReplyEventCount={3}
+        offlineReplies={[]}
+        onLogOfflineReply={onLogOffline}
+      />,
+    );
+
+    expect(screen.getByTestId("delivery-receipts-unavailable-banner")).toBeTruthy();
+    expect(screen.getByTestId("meaningful-reply-metrics-summary").textContent).toContain("고유 회신 1명");
+    expect(screen.getByTestId("meaningful-reply-metrics-summary").textContent).toContain("유효 회신 활동 3건");
+
+    // 같은 clientRequestId가 서버 목록과 로컬 낙관적 항목에 동시 존재해도 1건으로 병합
+    rerender(
+      <NewsletterHistoryStepPanel
+        historyReceipts={[]}
+        historyDistributions={[]}
+        historyLoading={false}
+        historyError={null}
+        receiptsStatus="ok"
+        historyScope="all"
+        cancellingSchedule={false}
+        onRefreshHistory={vi.fn()}
+        onCancelSchedule={vi.fn()}
+        insightsTab="outreach"
+        onChangeInsightsTab={vi.fn()}
+        brokerSlug="gangnam-kim"
+        brokerName="김중개"
+        sendDisabled={false}
+        issueDateStr="2026-12-13"
+        editionId="ed-w12-a"
+        isPublished
+        headline="12월호"
+        deals={[]}
+        deliveredRecipientIds={["c1", "c2"]}
+        meaningfulReplierIds={["c1"]}
+        offlineReplies={[
+          {
+            id: "srv-1",
+            editionId: "ed-w12-a",
+            clientKey: "김대표",
+            clientName: "김대표",
+            channel: "phone",
+            note: "문의",
+            loggedAt: "2026-12-13T10:00:00Z",
+            clientRequestId: "req-dup-1",
+          },
+          {
+            id: "srv-2",
+            editionId: "ed-w12-b",
+            clientKey: "김대표",
+            clientName: "김대표",
+            channel: "kakao",
+            note: "다른 호 회신",
+            loggedAt: "2026-12-13T10:05:00Z",
+            clientRequestId: "req-other-edition",
+          },
+        ]}
+        onLogOfflineReply={onLogOffline}
+      />,
+    );
+
+    // 서로 다른 두 호(ed-w12-a, ed-w12-b)의 김대표는 (editionId, clientKey) 기준으로 2명으로 집계
+    expect(screen.getByTestId("meaningful-reply-metrics-summary").textContent).toContain(
+      "오프라인 전화·카톡 답장 활동 2건 (고유 고객 2명)",
+    );
+  });
+});

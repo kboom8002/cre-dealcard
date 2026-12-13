@@ -14,7 +14,8 @@ import { isOwnerOrAdmin } from '@/domain/public-projection/access';
 import { getServerViewer } from '@/lib/server-viewer';
 import { getCanonicalSiteUrl } from '@/lib/site-url';
 import { getWorkspaceItemByAnyId } from '@/lib/workspace/workspace-repository';
-import type { Card4Data } from '@/lib/deal-card/card4-schema';
+import { computeCard4Hash, type Card4Data } from '@/lib/deal-card/card4-schema';
+import { projectPublicDealCardDisplay } from '@/lib/deal-card/readiness';
 import {
   getInboxState,
   getQuickImRecord,
@@ -409,30 +410,47 @@ function buildDealCardDataFromQuickRecord(
     quickRec.buildingName,
     quickRec.card4.headline,
   ]);
-  const healedCard4 =
+  const healedCard4Base =
     healedRegion === quickRec.card4.region
       ? quickRec.card4
       : { ...quickRec.card4, region: healedRegion };
+  const quickProj = projectPublicDealCardDisplay(healedCard4Base);
+  const quickAreaMode = healedCard4Base.disclosurePolicy?.areaMode;
+  const hideQuickRawArea = quickAreaMode === "hidden" || quickAreaMode === "band";
+  const healedCard4 = {
+    ...healedCard4Base,
+    region: quickProj.region || healedRegion,
+    area: quickProj.area,
+    ...(hideQuickRawArea ? { gfaPyung: undefined, landAreaPyung: undefined } : {}),
+  };
   return {
     building: {
       id: quickRec.buildingId,
       address: quickRec.address,
       building_name: quickRec.buildingName,
-      area_signal: healedRegion,
+      area_signal: healedCard4.region,
       asset_type: healedCard4.use,
       main_usage: healedCard4.use,
       price_band: healedCard4.priceBand,
       asking_price_krw: (quickRec.askingPriceManwon || 0) * 10_000,
-      gross_floor_area_sqm: quickRec.specs?.gfaSqm,
-      land_area_sqm: quickRec.specs?.landAreaSqm,
-      total_floor_area_pyung: quickRec.specs?.gfaSqm ? Math.round(m2ToPyeong(quickRec.specs.gfaSqm)) : undefined,
-      land_area_pyung: quickRec.specs?.landAreaSqm ? Math.round(m2ToPyeong(quickRec.specs.landAreaSqm)) : undefined,
+      ...(hideQuickRawArea
+        ? {}
+        : {
+            gross_floor_area_sqm: quickRec.specs?.gfaSqm,
+            land_area_sqm: quickRec.specs?.landAreaSqm,
+            total_floor_area_pyung: quickRec.specs?.gfaSqm
+              ? Math.round(m2ToPyeong(quickRec.specs.gfaSqm))
+              : undefined,
+            land_area_pyung: quickRec.specs?.landAreaSqm
+              ? Math.round(m2ToPyeong(quickRec.specs.landAreaSqm))
+              : undefined,
+          }),
       zoning: quickRec.specs?.zoning,
     } as Record<string, unknown>,
     signalCard: {
       id: quickRec.buildingId,
-      title: `${healedRegion} ${healedCard4.use} ${healedCard4.priceBand}`.trim(),
-      area_signal: healedRegion,
+      title: `${healedCard4.region} ${healedCard4.use} ${healedCard4.priceBand}`.trim(),
+      area_signal: healedCard4.region,
       asset_type: healedCard4.use,
       price_band: healedCard4.priceBand,
       deal_points: healedCard4.points,
@@ -784,16 +802,21 @@ const getDealCardData = cache(async (id: string) => {
       ? snap.points
       : [];
     const snapPosture = strOrNull(rawSnapCard4?.posture) || strOrNull(snap.posture) || "income";
-    const snapCard4 = rawSnapCard4
+    const normalizedSnapPoints: [string, string, string] = [
+      typeof snapPoints[0] === "string" ? snapPoints[0] : "",
+      typeof snapPoints[1] === "string" ? snapPoints[1] : "",
+      typeof snapPoints[2] === "string" ? snapPoints[2] : "",
+    ];
+    const baseSnapCard4: Partial<Card4Data> = rawSnapCard4
       ? {
-          ...rawSnapCard4,
+          ...(rawSnapCard4 as Partial<Card4Data>),
           headline: snapHeadline,
           region: snapRegion,
           use: snapUse,
           priceBand: snapPriceBand,
           area: snapArea,
-          points: snapPoints,
-          posture: snapPosture,
+          points: normalizedSnapPoints,
+          posture: snapPosture as Card4Data["posture"],
         }
       : {
           headline: snapHeadline,
@@ -801,9 +824,29 @@ const getDealCardData = cache(async (id: string) => {
           use: snapUse,
           priceBand: snapPriceBand,
           area: snapArea,
-          points: snapPoints,
-          posture: snapPosture,
+          points: normalizedSnapPoints,
+          posture: snapPosture as Card4Data["posture"],
         };
+    const snapProjected = projectPublicDealCardDisplay(baseSnapCard4);
+    const snapAreaMode = baseSnapCard4.disclosurePolicy?.areaMode;
+    const hideSnapRawArea = snapAreaMode === "hidden" || snapAreaMode === "band";
+    const resolvedSnapRegion = snapProjected.region || snapRegion;
+    const resolvedSnapArea = snapProjected.area;
+    const resolvedSnapPriceBand = snapProjected.priceBand || snapPriceBand;
+    const resolvedSnapHeadline = snapProjected.headline || snapHeadline;
+    const resolvedSnapPoints = snapProjected.points;
+    const snapCard4: Record<string, unknown> = {
+      ...baseSnapCard4,
+      headline: resolvedSnapHeadline,
+      region: resolvedSnapRegion,
+      priceBand: resolvedSnapPriceBand,
+      area: resolvedSnapArea,
+      points: resolvedSnapPoints,
+    };
+    if (hideSnapRawArea) {
+      delete snapCard4.gfaPyung;
+      delete snapCard4.landAreaPyung;
+    }
     const isPublishedProjection = Boolean(guard.projection?.snapshot);
     const rawSnapshotProfile = snap.brokerProfile || snap.broker_profile || null;
     let resolvedBrokerProfile: PublicDealCardBrokerInput | null =
@@ -922,21 +965,21 @@ const getDealCardData = cache(async (id: string) => {
     return {
       building: {
         id: guard.item.buildingId || guard.item.id,
-        area_signal: snapRegion,
+        area_signal: resolvedSnapRegion,
         asset_type: snapUse,
-        price_band: snapPriceBand,
-        size_signal: snapArea,
-        ...(demoGfaSqm && demoGfaSqm > 0 ? { total_area_sqm: demoGfaSqm } : {}),
+        price_band: resolvedSnapPriceBand,
+        size_signal: resolvedSnapArea,
+        ...(!hideSnapRawArea && demoGfaSqm && demoGfaSqm > 0 ? { total_area_sqm: demoGfaSqm } : {}),
         investment_posture: snapPosture,
         is_verified: Boolean(snap.is_verified),
       } as Record<string, unknown>,
       signalCard: {
         id: guard.item.id,
-        title: snapHeadline,
-        area_signal: snapRegion,
+        title: resolvedSnapHeadline,
+        area_signal: resolvedSnapRegion,
         asset_type: snapUse,
-        price_band: snapPriceBand,
-        deal_points: snapPoints,
+        price_band: resolvedSnapPriceBand,
+        deal_points: resolvedSnapPoints,
         status: isPublishedProjection ? "published" : "draft",
         visibility: "public_blind",
       } as SignalCardView,
@@ -944,7 +987,7 @@ const getDealCardData = cache(async (id: string) => {
         status: isPublishedProjection ? "published" : "draft",
         body: {
           card4: snapCard4,
-          ogTitle: snapHeadline,
+          ogTitle: resolvedSnapHeadline,
         },
       } as TeaserDocView,
       brokerProfile: resolvedBrokerProfile,
@@ -1548,9 +1591,18 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   const siteUrl = getCanonicalSiteUrl();
   const teaserCard4 = (data.teaserDoc?.body as Record<string, unknown> | undefined)?.card4 as
-    | Record<string, unknown>
+    | Partial<Card4Data>
     | undefined;
-  const card4Hash = typeof teaserCard4?.card4_hash === "string" ? teaserCard4.card4_hash : undefined;
+  const projectedForHash = teaserCard4 ? projectPublicDealCardDisplay(teaserCard4) : null;
+  const card4Hash = teaserCard4?.disclosurePolicy
+    ? computeCard4Hash({
+        ...(teaserCard4 as Card4Data),
+        publicArea: projectedForHash?.area ?? '',
+        publicRegion: projectedForHash?.region ?? '',
+      })
+    : typeof teaserCard4?.card4_hash === "string"
+    ? teaserCard4.card4_hash
+    : undefined;
   const absoluteOgImage = `${siteUrl}/api/og/deal/${id}/kakao-v2${card4Hash ? `?v=sz2-${encodeURIComponent(card4Hash)}` : '?v=sz2'}`;
 
   return {

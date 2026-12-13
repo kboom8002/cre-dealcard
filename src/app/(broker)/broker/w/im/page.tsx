@@ -86,7 +86,7 @@ import {
   buildDuplicatedImItem,
 } from "./_components/ImEditorHeaderActions";
 import { ImWorkspaceModals } from "./_components/ImWorkspaceModals";
-import { useImServerHydration } from "./_hooks/useImServerHydration";
+import { useImServerHydration, resolveImTargetCandidates } from "./_hooks/useImServerHydration";
 import {
   applyImItemPatchToList,
   buildImAiPointsRequestBody,
@@ -100,12 +100,21 @@ import {
 } from "./_lib/im-page-helpers";
 import {
   clearImResumeState,
+  computeImLiveFactRevision,
+  detectStaleHighlightNumbers,
   readImResumeState,
   writeImResumeState,
   type ImFieldSourceKey,
   type ImFieldSourceMap,
   type ImPublishedBaseline,
+  type LiveImNumericFacts,
 } from "./_lib/im-math-and-copy-helpers";
+import {
+  getRentRollRowDepositManwon,
+  getRentRollRowMonthlyRentManwon,
+  resolveEffectiveRentRollStatus,
+  summarizeRentRollContracts,
+} from "@/lib/rent-roll/summarize-contracts";
 import type { EditorialEditionId } from "@/domain/building/mobile-im/pptx/pptx-theme";
 
 export {
@@ -124,7 +133,10 @@ function ImWorkspaceInner() {
   const searchParams = useSearchParams();
   const { showUndoToast } = useUndoToast();
 
-  const buildingIdParam = searchParams.get("buildingId") || searchParams.get("id");
+  const rawBuildingIdParam = searchParams.get("buildingId");
+  const rawIdParam = searchParams.get("id");
+  const buildingIdParam = rawBuildingIdParam || rawIdParam;
+  const exactImIdParam = rawBuildingIdParam && rawIdParam ? rawIdParam : null;
   const newParam = searchParams.get("new");
   const isFreshParam =
     searchParams.get("fresh") === "1" || newParam === "1" || newParam === "true";
@@ -149,6 +161,9 @@ function ImWorkspaceInner() {
   );
   const [activeSlideFilter, setActiveSlideFilter] = useState<string>("all");
   const [missingTargetBuildingId, setMissingTargetBuildingId] = useState<string | null>(null);
+  const [ambiguousTargetCandidates, setAmbiguousTargetCandidates] = useState<ImListItem[]>([]);
+  const [awaitingExplicitSelection, setAwaitingExplicitSelection] = useState<boolean>(false);
+  const [summaryLoadError, setSummaryLoadError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string>(() => {
     if (initialFreshItem?.id) return initialFreshItem.id;
     if (buildingIdParam && !isFreshParam) return "";
@@ -271,7 +286,7 @@ function ImWorkspaceInner() {
   );
 
   const replaceBuildingQueryUrl = useCallback(
-    (targetBid: string, normalizeListTab = true) => {
+    (targetBid: string, normalizeListTab = true, exactImId?: string) => {
       try {
         const baseSearch =
           typeof window !== "undefined"
@@ -279,7 +294,11 @@ function ImWorkspaceInner() {
             : searchParams.toString();
         const nextParams = new URLSearchParams(baseSearch);
         nextParams.set("buildingId", targetBid);
-        nextParams.delete("id");
+        if (exactImId) {
+          nextParams.set("id", exactImId);
+        } else {
+          nextParams.delete("id");
+        }
         nextParams.delete("fresh");
         if (normalizeListTab && nextParams.get("tab") === "list") {
           nextParams.set("tab", "editor");
@@ -298,11 +317,17 @@ function ImWorkspaceInner() {
     (nextId: string, options?: { syncUrl?: boolean; listSnapshot?: ImListItem[] }) => {
       if (!nextId) return;
       userInteractedRef.current = true;
+      setAwaitingExplicitSelection(false);
       setMissingTargetBuildingId(null);
+      setAmbiguousTargetCandidates([]);
       const sourceList = options?.listSnapshot || itemsRef.current;
       const matched = sourceList.find((i) => i.id === nextId || i.buildingId === nextId);
       const resolvedId = matched ? matched.id : nextId;
       const urlTargetId = matched?.buildingId || resolvedId;
+      const hasMultiSameBuilding = Boolean(
+        matched?.buildingId &&
+          sourceList.filter((i) => i.buildingId === matched.buildingId).length > 1
+      );
 
       selectedIdRef.current = resolvedId;
       setSelectedId(resolvedId);
@@ -312,26 +337,64 @@ function ImWorkspaceInner() {
         inFlightSelfUrlIdsRef.current.add(currentQueryId);
       }
       inFlightSelfUrlIdsRef.current.add(urlTargetId);
+      if (hasMultiSameBuilding && matched) {
+        inFlightSelfUrlIdsRef.current.add(matched.id);
+      }
       lastAppliedQueryIdRef.current = urlTargetId;
       pendingUrlBuildingIdRef.current = urlTargetId;
 
       if (options?.syncUrl !== false) {
-        replaceBuildingQueryUrl(urlTargetId, true);
+        replaceBuildingQueryUrl(
+          urlTargetId,
+          true,
+          hasMultiSameBuilding && matched ? matched.id : undefined
+        );
       }
     },
     [replaceBuildingQueryUrl, searchParams]
   );
 
   const currentItem = useMemo(() => {
-    if (missingTargetBuildingId) return undefined;
+    if (missingTargetBuildingId || awaitingExplicitSelection) return undefined;
+    if (ambiguousTargetCandidates.length > 1) return undefined;
     const found = items.find((i) => i.id === selectedId);
     if (found) return found;
     if (buildingIdParam && !isFreshParam) return undefined;
+    if (summaryLoadError) return undefined;
     return items[0];
-  }, [items, selectedId, missingTargetBuildingId, buildingIdParam, isFreshParam]);
+  }, [
+    items,
+    selectedId,
+    missingTargetBuildingId,
+    awaitingExplicitSelection,
+    ambiguousTargetCandidates.length,
+    buildingIdParam,
+    isFreshParam,
+    summaryLoadError,
+  ]);
+
+  const isTargetLoading =
+    !isHydrated && Boolean(buildingIdParam) && !isFreshParam && !currentItem;
+  const isTargetLoadError =
+    Boolean(summaryLoadError) && !currentItem && !isTargetLoading;
+  const isTargetMissing =
+    Boolean(missingTargetBuildingId) &&
+    !summaryLoadError &&
+    !isTargetLoading &&
+    !currentItem;
+  const isTargetAmbiguous =
+    ambiguousTargetCandidates.length > 1 &&
+    !summaryLoadError &&
+    !isTargetLoading &&
+    !currentItem;
+  const isTargetBlocked =
+    isTargetLoading ||
+    isTargetLoadError ||
+    isTargetMissing ||
+    isTargetAmbiguous ||
+    (awaitingExplicitSelection && !currentItem);
 
   const [imTitle, setImTitle] = useState<string>(currentItem?.title || "");
-  const [summaryLoadError, setSummaryLoadError] = useState<string | null>(null);
   const [selectedPptxEdition, setSelectedPptxEdition] =
     useState<EditorialEditionId>("institutional_standard");
   const [address, setAddress] = useState<string>(currentItem?.address || "");
@@ -506,14 +569,9 @@ function ImWorkspaceInner() {
       !publishedBaselineByIdRef.current[item.id]
     ) {
       const rr = item.rentRoll || [];
-      const depSum = rr.reduce(
-        (s, r) => s + (r.status !== "vacant" && r.status !== "owner" ? Number(r.depositManwon || 0) : 0),
-        0
-      );
-      const rentSum = rr.reduce(
-        (s, r) => s + (r.status !== "vacant" && r.status !== "owner" ? Number(r.monthlyRentManwon || 0) : 0),
-        0
-      );
+      const rrSummary = summarizeRentRollContracts(rr);
+      const depSum = rrSummary.totalDepositManwon;
+      const rentSum = rrSummary.totalMonthlyRentManwon;
       publishedBaselineByIdRef.current[item.id] = {
         title: item.title,
         address: item.address,
@@ -562,6 +620,7 @@ function ImWorkspaceInner() {
 
   useImServerHydration({
     buildingIdParam,
+    exactImIdParam,
     isFreshParam,
     initialFreshStarterItem: initialFreshItem,
     initialHydrationDoneRef,
@@ -577,6 +636,7 @@ function ImWorkspaceInner() {
     setItems,
     setSelectedId,
     setMissingTargetBuildingId,
+    setAmbiguousTargetCandidates,
     setIsHydrated,
     setBrokerName,
     setBrokerageName,
@@ -594,16 +654,18 @@ function ImWorkspaceInner() {
       setSummaryLoadError(message);
       showUndoToast({ message, variant: "destructive" });
     },
+    onLoadSuccess: () => {
+      setSummaryLoadError(null);
+    },
   });
 
-  const totalRentManwon = useMemo(
-    () => sumRentRollMetric(rentRoll, "monthlyRentManwon", "rent_manwon"),
+  const actualContractSummary = useMemo(
+    () => summarizeRentRollContracts(rentRoll),
     [rentRoll]
   );
-  const totalDepositManwon = useMemo(
-    () => sumRentRollMetric(rentRoll, "depositManwon", "deposit_manwon"),
-    [rentRoll]
-  );
+
+  const totalRentManwon = actualContractSummary.totalMonthlyRentManwon;
+  const totalDepositManwon = actualContractSummary.totalDepositManwon;
   const expectedRentManwon = useMemo(
     () => sumRentRollMetric(expectedRentRoll, "monthlyRentManwon", "rent_manwon"),
     [expectedRentRoll]
@@ -647,6 +709,59 @@ function ImWorkspaceInner() {
     return 0;
   }, [askingPriceManwon, totalRentManwon, totalDepositManwon, rentRoll.length, investmentPosture, currentItem]);
 
+  const liveNumericFacts = useMemo<LiveImNumericFacts>(() => {
+    const capRatePct =
+      askingPriceManwon > 0 && totalRentManwon > 0
+        ? ((totalRentManwon * 12 * 0.95) / askingPriceManwon) * 100
+        : 0;
+    const unitFacts = rentRoll
+      .filter((r) => resolveEffectiveRentRollStatus(r) === "occupied")
+      .map((r) => ({
+        floor: String(r.floor || "").trim(),
+        unit: String(r.unit || "").trim(),
+        monthlyRentManwon: getRentRollRowMonthlyRentManwon(r),
+        depositManwon: getRentRollRowDepositManwon(r),
+      }));
+    const baseFacts: Omit<LiveImNumericFacts, "factRevision"> = {
+      askingPriceManwon,
+      totalDepositManwon,
+      totalRentManwon,
+      calculatedYield,
+      capRatePct,
+      expectedYieldPct,
+      expectedRentManwon,
+      expectedDepositManwon,
+      unitFacts,
+      unconfirmedUnitCount: actualContractSummary.unconfirmedUnitCount,
+    };
+    return {
+      ...baseFacts,
+      factRevision: computeImLiveFactRevision(baseFacts),
+    };
+  }, [
+    askingPriceManwon,
+    totalDepositManwon,
+    totalRentManwon,
+    calculatedYield,
+    expectedYieldPct,
+    expectedRentManwon,
+    expectedDepositManwon,
+    rentRoll,
+    actualContractSummary.unconfirmedUnitCount,
+  ]);
+
+  const unresolvedStaleHighlights = useMemo(
+    () =>
+      axiosHighlights
+        .map((hl, idx) => ({
+          idx,
+          hl,
+          res: detectStaleHighlightNumbers(hl, liveNumericFacts),
+        }))
+        .filter((entry) => entry.res.unresolvedStale),
+    [axiosHighlights, liveNumericFacts]
+  );
+
   const autosaveData = useMemo(
     () => stripVolatileAutosaveFields(currentItem),
     [currentItem]
@@ -659,6 +774,7 @@ function ImWorkspaceInner() {
     ready: isHydrated,
     enabled:
       isHydrated &&
+      !isTargetBlocked &&
       !missingTargetBuildingId &&
       Boolean(currentItem) &&
       !isProvisioningSheet &&
@@ -779,35 +895,50 @@ function ImWorkspaceInner() {
   };
 
   useEffect(() => {
-    const queryId = searchParams.get("buildingId") || searchParams.get("id");
+    const rawBid = searchParams.get("buildingId");
+    const rawId = searchParams.get("id");
+    const queryId = rawBid || rawId;
+    const exactImId = rawBid && rawId ? rawId : null;
     if (!queryId) return;
-    if (queryId === pendingUrlBuildingIdRef.current) {
-      lastAppliedQueryIdRef.current = queryId;
+    if (awaitingExplicitSelection || summaryLoadError) return;
+    const effectiveMatchToken = exactImId || queryId;
+    if (
+      queryId === pendingUrlBuildingIdRef.current ||
+      (exactImId && exactImId === pendingUrlBuildingIdRef.current)
+    ) {
+      lastAppliedQueryIdRef.current = effectiveMatchToken;
       pendingUrlBuildingIdRef.current = null;
       inFlightSelfUrlIdsRef.current.clear();
       return;
     }
     if (
-      queryId === lastAppliedQueryIdRef.current ||
+      effectiveMatchToken === lastAppliedQueryIdRef.current ||
       (pendingUrlBuildingIdRef.current !== null &&
-        inFlightSelfUrlIdsRef.current.has(queryId))
+        inFlightSelfUrlIdsRef.current.has(effectiveMatchToken))
     ) {
       return;
     }
-    const match = items.find((i) => i.id === queryId || i.buildingId === queryId);
+    const { match, ambiguous } = resolveImTargetCandidates(items, queryId, exactImId);
     if (match) {
-      lastAppliedQueryIdRef.current = queryId;
-      setMissingTargetBuildingId(null);
+      lastAppliedQueryIdRef.current = effectiveMatchToken;
+      setMissingTargetBuildingId((prev) => (prev === null ? prev : null));
+      setAmbiguousTargetCandidates((prev) => (prev.length === 0 ? prev : []));
       if (match.id !== selectedIdRef.current) {
         selectedIdRef.current = match.id;
         setSelectedId(match.id);
       }
+    } else if (ambiguous.length > 1 && isHydrated && !isFreshParam) {
+      setMissingTargetBuildingId((prev) => (prev === null ? prev : null));
+      setAmbiguousTargetCandidates(ambiguous);
+      selectedIdRef.current = "";
+      setSelectedId("");
     } else if (isHydrated && !isFreshParam) {
+      setAmbiguousTargetCandidates((prev) => (prev.length === 0 ? prev : []));
       setMissingTargetBuildingId(queryId);
       selectedIdRef.current = "";
       setSelectedId("");
     }
-  }, [searchParams, items, isHydrated, isFreshParam]);
+  }, [searchParams, items, isHydrated, isFreshParam, awaitingExplicitSelection, summaryLoadError]);
 
   useEffect(() => {
     if (!isHydrated || !currentItem?.id || missingTargetBuildingId) return;
@@ -894,13 +1025,42 @@ function ImWorkspaceInner() {
           return;
         }
         setSummaryLoadError(null);
+        const hasServerArray = Array.isArray(data.ims) || Array.isArray(data.imList);
         const serverList =
           Array.isArray(data.ims) && data.ims.length > 0
             ? (data.ims as ImListItem[])
             : Array.isArray(data.imList) && data.imList.length > 0
             ? (data.imList as ImListItem[])
             : [];
-        if (serverList.length === 0) return;
+        if (serverList.length === 0) {
+          if (hasServerArray && currentUserIdRef.current) {
+            const nonSampleLocal = itemsRef.current.filter((it) => !isSampleSeedImItem(it));
+            if (nonSampleLocal.length !== itemsRef.current.length) {
+              itemsRef.current = nonSampleLocal;
+              setItems(nonSampleLocal);
+              persistImItems(nonSampleLocal, currentUserIdRef.current);
+              if (
+                nonSampleLocal.length === 0 ||
+                !nonSampleLocal.some((it) => it.id === selectedIdRef.current)
+              ) {
+                const nextSel = nonSampleLocal[0]?.id || "";
+                selectedIdRef.current = nextSel;
+                setSelectedId(nextSel);
+              }
+            }
+          }
+          if (hasServerArray && buildingIdParam && !isFreshParam && !awaitingExplicitSelection) {
+            const { match: localMatch, ambiguous: localAmbiguous } = resolveImTargetCandidates(
+              itemsRef.current,
+              buildingIdParam,
+              exactImIdParam
+            );
+            if (!localMatch && localAmbiguous.length <= 1) {
+              setMissingTargetBuildingId(buildingIdParam);
+            }
+          }
+          return;
+        }
 
         const uid = currentUserIdRef.current;
         const {
@@ -916,6 +1076,42 @@ function ImWorkspaceInner() {
           inFlightDeletedIds: inFlightDeletedImIdsRef.current,
           currentSelectedId: selectedIdRef.current,
         });
+        if (buildingIdParam && !isFreshParam && !awaitingExplicitSelection) {
+          const { match: targetMatch, ambiguous: targetAmbiguous } = resolveImTargetCandidates(
+            sortedNext,
+            buildingIdParam,
+            exactImIdParam
+          );
+          if (targetMatch) {
+            setMissingTargetBuildingId(null);
+            setAmbiguousTargetCandidates([]);
+            selectedIdRef.current = targetMatch.id;
+            setSelectedId(targetMatch.id);
+            itemsRef.current = sortedNext;
+            setItems(sortedNext);
+            persistImItems(sortedNext, uid);
+            applyItemToFormState(targetMatch);
+            return;
+          } else if (targetAmbiguous.length > 1) {
+            setMissingTargetBuildingId(null);
+            setAmbiguousTargetCandidates(targetAmbiguous);
+            selectedIdRef.current = "";
+            setSelectedId("");
+            itemsRef.current = sortedNext;
+            setItems(sortedNext);
+            persistImItems(sortedNext, uid);
+            return;
+          } else {
+            setAmbiguousTargetCandidates([]);
+            setMissingTargetBuildingId(buildingIdParam);
+            selectedIdRef.current = "";
+            setSelectedId("");
+            itemsRef.current = sortedNext;
+            setItems(sortedNext);
+            persistImItems(sortedNext, uid);
+            return;
+          }
+        }
         if (nextSelectedId !== selectedIdRef.current) {
           selectedIdRef.current = nextSelectedId;
           setSelectedId(nextSelectedId);
@@ -1355,7 +1551,9 @@ function ImWorkspaceInner() {
 
   const handleCreateNew = () => {
     skipNextResumeRestoreRef.current = true;
+    setAwaitingExplicitSelection(false);
     setMissingTargetBuildingId(null);
+    setAmbiguousTargetCandidates([]);
     const freshIds = mintUniqueFreshImIds();
     const newItem = createBlankImItem({
       id: freshIds.id,
@@ -1632,6 +1830,7 @@ function ImWorkspaceInner() {
     rows.map((r) => ({
       ...r,
       ...(r.contractGroup ? { contract_group: r.contractGroup } : {}),
+      ...(r.parentContractId ? { parent_contract_id: r.parentContractId } : {}),
       ...(r.areaSqmIsProxy ? { area_sqm_is_proxy: r.areaSqmIsProxy } : {}),
       ...(r.legalBasis ? { legal_basis: r.legalBasis } : {}),
       ...(r.firstContractDate ? { first_contract_date: r.firstContractDate } : {}),
@@ -1754,12 +1953,24 @@ function ImWorkspaceInner() {
     }
   };
 
+  const guardStaleHighlightsForPublishOrExport = (actionLabel: string): boolean => {
+    if (unresolvedStaleHighlights.length === 0) return true;
+    const firstBad = unresolvedStaleHighlights[0];
+    setActiveEditorTab("axios_brief");
+    setActionAlertCode("IM_STALE_HIGHLIGHT_NUMBERS");
+    setActionAlert(
+      `핵심 장점 카드 ${firstBad.idx + 1}번의 수치(${firstBad.res.staleTokens[0] || firstBad.res.items[0]?.targetLabel || "이전 기준"})가 최신 입력·임대현황과 다릅니다. 카드를 최신 수치로 반영하거나 '과거 기준으로 표시'로 기준을 밝힌 뒤 ${actionLabel}을(를) 진행해 주세요.`
+    );
+    sync.focusEditorUnit(`im-unit-highlight-${firstBad.idx}`);
+    return false;
+  };
+
   const ensureProvisionedImTarget = async (
     actionLabel: string,
     options?: { forceDraft?: boolean }
   ): Promise<{ buildingId: string; documentId?: string } | null> => {
-    if (missingTargetBuildingId || !currentItem) {
-      setActionAlert("매물을 먼저 선택하거나 새로 만들어 주세요.");
+    if (isTargetBlocked || !currentItem) {
+      setActionAlert("제안서를 먼저 선택하거나 새로 만들어 주세요.");
       return null;
     }
     const targetId = currentItem?.id || selectedIdRef.current;
@@ -1854,6 +2065,19 @@ function ImWorkspaceInner() {
         autosave.markClean(stripVolatileAutosaveFields(nextCleanItem));
         return { buildingId: targetBid, documentId: targetDocId };
       }
+      if (res.status === 422 && data?.code === "IM_STALE_HIGHLIGHT_NUMBERS") {
+        if (selectedIdRef.current === targetId) {
+          const firstIdx = unresolvedStaleHighlights[0]?.idx ?? 0;
+          setActiveEditorTab("axios_brief");
+          setActionAlertCode("IM_STALE_HIGHLIGHT_NUMBERS");
+          setActionAlert(
+            data?.error ||
+              "핵심 장점 카드에 최신 임대·매가와 다른 구버전 수치가 남아 있어 발행할 수 없습니다."
+          );
+          sync.focusEditorUnit(`im-unit-highlight-${firstIdx}`);
+        }
+        return null;
+      }
       if (res.status === 422 && (data?.code === "STATUTORY_DISCLOSURE_INCOMPLETE" || data?.missingLabels)) {
         if (selectedIdRef.current === targetId) {
           const missingStr =
@@ -1894,7 +2118,7 @@ function ImWorkspaceInner() {
 
   const handleOpenStudio = async (e: React.MouseEvent<HTMLElement>) => {
     e.preventDefault();
-    if (isProvisioningSheet || missingTargetBuildingId || !currentItem) return;
+    if (isProvisioningSheet || isTargetBlocked || !currentItem) return;
     const existingBid = currentItem?.buildingId || "";
     const isPublishedDirty = Boolean(
       currentItem?.status === "published" &&
@@ -1955,7 +2179,17 @@ function ImWorkspaceInner() {
 
   const handleDownloadPptx = async (e?: React.MouseEvent<HTMLElement>) => {
     e?.preventDefault();
-    if (isProvisioningSheet || isDownloadingPptx || missingTargetBuildingId || !currentItem) return;
+    if (isProvisioningSheet || isDownloadingPptx || isTargetBlocked || !currentItem) return;
+    const isPublishedDirty = Boolean(
+      currentItem?.status === "published" &&
+        (currentItem.isDirty || currentItem.hasUnpublishedEdits)
+    );
+    if (
+      !(isPublishedDirty && exportEditionScope === "published") &&
+      !guardStaleHighlightsForPublishOrExport("PPTX 내려받기")
+    ) {
+      return;
+    }
     const target = await resolveExportTarget("PPTX 내려받기");
     if (!target?.buildingId) return;
     const stamp = resolveExportEditionStamp();
@@ -2022,8 +2256,18 @@ function ImWorkspaceInner() {
       isProvisioningSheet ||
       isDownloadingPdf ||
       isDownloadingPptx ||
-      missingTargetBuildingId ||
+      isTargetBlocked ||
       !currentItem
+    ) {
+      return;
+    }
+    const isPublishedDirty = Boolean(
+      currentItem?.status === "published" &&
+        (currentItem.isDirty || currentItem.hasUnpublishedEdits)
+    );
+    if (
+      !(isPublishedDirty && exportEditionScope === "published") &&
+      !guardStaleHighlightsForPublishOrExport("PDF 저장")
     ) {
       return;
     }
@@ -2062,7 +2306,12 @@ function ImWorkspaceInner() {
   };
 
   const handleCopyImShareLink = async () => {
-    if (isProvisioningSheet || isGenerating || missingTargetBuildingId || !currentItem) return;
+    if (isProvisioningSheet || isGenerating || isTargetBlocked || !currentItem) return;
+    const isAlreadyPublishedShare =
+      currentItem?.status === "published" && UUID_REGEX.test(currentItem?.buildingId || "");
+    if (!isAlreadyPublishedShare && !guardStaleHighlightsForPublishOrExport("IM 링크 복사")) {
+      return;
+    }
     setActionAlert(null);
     const result = await copyTextFromPromise(async () => {
       let targetBuildingId = currentItem?.buildingId || "";
@@ -2144,7 +2393,7 @@ function ImWorkspaceInner() {
 
   const handleOpenFullscreen = async (e: React.MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault();
-    if (isProvisioningSheet || missingTargetBuildingId || !currentItem) return;
+    if (isProvisioningSheet || isTargetBlocked || !currentItem) return;
     const existingBid = currentItem?.buildingId || "";
     const existingDocQs = currentItem?.documentId
       ? `?doc=${encodeURIComponent(currentItem.documentId)}`
@@ -2177,14 +2426,15 @@ function ImWorkspaceInner() {
   };
 
   const handleQuickGenerate = async () => {
-    if (missingTargetBuildingId || !currentItem) {
-      setActionAlert("매물을 먼저 선택하거나 새로 만들어 주세요.");
+    if (isTargetBlocked || !currentItem) {
+      setActionAlert("제안서를 먼저 선택하거나 새로 만들어 주세요.");
       return;
     }
     const targetId = currentItem?.id || selectedIdRef.current;
     const originItem = currentItem;
     await waitForPendingPhotoCompressions();
     setActionAlert(null);
+    setActionAlertCode(null);
     if (!address.trim()) {
       setActiveEditorTab("specs");
       setActionAlert("건물 주소를 입력하면 바로 IM을 만들 수 있어요.");
@@ -2193,6 +2443,9 @@ function ImWorkspaceInner() {
     if (!askingPriceManwon || askingPriceManwon <= 0) {
       setActiveEditorTab("specs");
       setActionAlert("희망 매매가를 입력하면 바로 IM을 만들 수 있어요.");
+      return;
+    }
+    if (!guardStaleHighlightsForPublishOrExport("IM 발행")) {
       return;
     }
 
@@ -2370,7 +2623,15 @@ function ImWorkspaceInner() {
           originItem?.status === "published"
             ? " (기존 고객 공개본과 현재 작업 초안은 안전하게 보존되었습니다.)"
             : "";
-        if (
+        if (res.status === 422 && data?.code === "IM_STALE_HIGHLIGHT_NUMBERS") {
+          const firstIdx = unresolvedStaleHighlights[0]?.idx ?? 0;
+          setActiveEditorTab("axios_brief");
+          setActionAlertCode("IM_STALE_HIGHLIGHT_NUMBERS");
+          setActionAlert(
+            `${data?.error || "핵심 장점 카드에 최신 임대·매가와 다른 구버전 수치가 남아 있어 발행할 수 없습니다."}${preserveHint}`
+          );
+          sync.focusEditorUnit(`im-unit-highlight-${firstIdx}`);
+        } else if (
           res.status === 422 &&
           (data?.code === "STATUTORY_DISCLOSURE_INCOMPLETE" || data?.missingLabels)
         ) {
@@ -2628,6 +2889,8 @@ function ImWorkspaceInner() {
       rentRollLength: reqRentRoll.length,
       totalRentManwon: reqTotalRent,
       totalDepositManwon: reqTotalDep,
+      confirmedUnitCount: actualContractSummary.confirmedUnitCount,
+      unconfirmedUnitCount: actualContractSummary.unconfirmedUnitCount,
     });
     commitGeneratedHighlights(
       fallbackHighlights,
@@ -2649,6 +2912,8 @@ function ImWorkspaceInner() {
       rentRollLength: rentRoll.length,
       totalRentManwon,
       totalDepositManwon,
+      confirmedUnitCount: actualContractSummary.confirmedUnitCount,
+      unconfirmedUnitCount: actualContractSummary.unconfirmedUnitCount,
     });
     const nextCard = generated[cardIdx];
     if (!nextCard) return;
@@ -2685,6 +2950,34 @@ function ImWorkspaceInner() {
     }));
     setAxiosHighlights(nextHighlights);
     syncCurrentItemPatch({ axiosHighlights: nextHighlights }, targetId);
+  };
+
+  const handleApplyHighlightFix = (cardIdx: number, nextCard: ImAxiosHighlight) => {
+    const targetId = currentItem?.id || selectedIdRef.current;
+    const prevCard = axiosHighlights[cardIdx];
+    const nextHighlights = axiosHighlights.map((h, i) => (i === cardIdx ? nextCard : h));
+    if (prevCard) {
+      setHighlightRevertMap((prev) => ({
+        ...prev,
+        [cardIdx]: [...(prev[cardIdx] || []), { ...prevCard }],
+      }));
+    }
+    setAxiosHighlights(nextHighlights);
+    syncCurrentItemPatch({ axiosHighlights: nextHighlights }, targetId);
+    setActionAlert(null);
+    setActionAlertCode(null);
+    showUndoToast({
+      message: nextCard.staleAcknowledgement
+        ? `핵심 장점 ${cardIdx + 1}번 카드를 과거 기준(${nextCard.staleAcknowledgement.basisLabel})으로 표시했어요`
+        : `핵심 장점 ${cardIdx + 1}번 카드 수치를 최신 입력에 맞춰 반영했어요`,
+      variant: "success",
+      undoAction: () => {
+        if (!prevCard) return;
+        const restored = nextHighlights.map((h, i) => (i === cardIdx ? prevCard : h));
+        setAxiosHighlights(restored);
+        syncCurrentItemPatch({ axiosHighlights: restored }, targetId);
+      },
+    });
   };
 
   const normalizedPosture = normalizePostureForSelector(investmentPosture);
@@ -2928,7 +3221,11 @@ function ImWorkspaceInner() {
           tabParam === "rentroll-deck"
         }
         editorTitle={(() => {
-          if (missingTargetBuildingId) return "매물을 찾을 수 없습니다";
+          if (isTargetLoading) return "제안서 찾는 중";
+          if (isTargetLoadError) return "제안서 목록을 불러오지 못했습니다";
+          if (isTargetMissing) return "이 제안서를 찾을 수 없습니다";
+          if (isTargetAmbiguous) return "같은 매물의 제안서 선택";
+          if (awaitingExplicitSelection && !currentItem) return "제안서 목록에서 선택해 주세요";
           const baseVerb =
             currentItem && (currentItem.status === "published" || hasMeaningfulImInput)
               ? "제안서(IM) 고치기"
@@ -2952,7 +3249,7 @@ function ImWorkspaceInner() {
         })()}
         previewTitle={TERMS.customerPreviewTitle}
         editorHeaderActions={
-          missingTargetBuildingId ? undefined : (
+          isTargetBlocked || !currentItem ? undefined : (
             <ImEditorHeaderActions
               currentItem={currentItem}
               onDuplicate={handleDuplicateIm}
@@ -2981,7 +3278,77 @@ function ImWorkspaceInner() {
           />
         }
         editorSlot={
-          missingTargetBuildingId ? (
+          isTargetLoading ? (
+            <div
+              role="status"
+              data-testid="im-target-loading-panel"
+              className="rounded-xl border border-[#CBD5E1] bg-white p-6 space-y-2"
+            >
+              <h2 className="text-lg font-extrabold text-[#0F172A]">제안서 찾는 중</h2>
+              <p className="text-sm font-medium text-[#475569] break-keep">
+                요청한 제안서({buildingIdParam}) 정보를 서버에서 확인하고 있습니다.
+              </p>
+            </div>
+          ) : isTargetLoadError ? (
+            <div
+              role="alert"
+              data-testid="im-load-error-panel"
+              className="rounded-xl border-2 border-red-300 bg-red-50 p-6 space-y-4"
+            >
+              <div className="space-y-1.5">
+                <h2 className="text-lg font-extrabold text-red-900">
+                  제안서(IM) 목록을 불러오지 못했습니다
+                </h2>
+                <p className="text-sm font-semibold text-red-900 break-keep">
+                  {summaryLoadError}
+                </p>
+              </div>
+              <button
+                type="button"
+                data-testid="im-load-error-retry-btn"
+                onClick={() => {
+                  void handleManualSync();
+                }}
+                className="min-h-[44px] px-4 py-2 rounded-md bg-red-700 hover:bg-red-800 text-white text-sm font-bold cursor-pointer"
+              >
+                다시 불러오기
+              </button>
+            </div>
+          ) : isTargetAmbiguous ? (
+            <div
+              role="region"
+              aria-label="제안서 선택"
+              data-testid="im-ambiguous-target-panel"
+              className="rounded-xl border-2 border-blue-300 bg-blue-50 p-6 space-y-4"
+            >
+              <div className="space-y-1.5">
+                <h2 className="text-lg font-extrabold text-[#1E3A8A]">
+                  같은 매물에 연결된 제안서가 {ambiguousTargetCandidates.length}건 있습니다
+                </h2>
+                <p className="text-sm font-semibold text-slate-700 break-keep">
+                  임의로 첫 번째 항목을 열지 않았습니다. 편집할 제안서를 직접 선택해 주세요.
+                </p>
+              </div>
+              <div className="space-y-2">
+                {ambiguousTargetCandidates.map((cand) => (
+                  <button
+                    key={cand.id}
+                    type="button"
+                    data-testid={`im-ambiguous-pick-${cand.id}`}
+                    onClick={() => selectImItem(cand.id)}
+                    className="w-full min-h-[44px] px-4 py-2.5 rounded-lg border border-blue-300 bg-white hover:bg-blue-100 text-left flex items-center justify-between gap-3 cursor-pointer"
+                  >
+                    <span className="text-sm font-bold text-[#0F172A] truncate">
+                      {cand.title || "새 IM"} ({IM_POSTURE_LABELS[cand.investmentPosture || ""] || cand.investmentPosture || "수익형"})
+                    </span>
+                    <span className="text-xs font-mono text-[#475569] shrink-0">
+                      {cand.id}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : isTargetMissing ? (
             <div
               role="alert"
               data-testid="im-missing-target-banner"
@@ -2989,10 +3356,10 @@ function ImWorkspaceInner() {
             >
               <div className="space-y-1.5">
                 <h2 className="text-lg font-extrabold text-[#92400E]">
-                  이 매물을 찾을 수 없습니다
+                  이 제안서를 찾을 수 없습니다
                 </h2>
                 <p className="text-sm font-semibold text-amber-950 break-keep">
-                  요청한 매물(<span className="font-mono">{missingTargetBuildingId}</span>)이 현재 계정의 목록에 없거나 삭제되었습니다. 다른 매물로 자동 전환하지 않고 편집·공유를 잠금 처리했습니다.
+                  요청한 제안서(<span className="font-mono">{missingTargetBuildingId}</span>)를 현재 목록에서 찾지 못했습니다. 다른 제안서로 자동 전환하지 않고 편집·공유를 잠금 처리했습니다.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2.5">
@@ -3000,6 +3367,13 @@ function ImWorkspaceInner() {
                   type="button"
                   data-testid="im-missing-pick-list-btn"
                   onClick={() => {
+                    setAwaitingExplicitSelection(true);
+                    setMissingTargetBuildingId(null);
+                    setAmbiguousTargetCandidates([]);
+                    lastAppliedQueryIdRef.current = null;
+                    pendingUrlBuildingIdRef.current = null;
+                    selectedIdRef.current = "";
+                    setSelectedId("");
                     const firstInteractive = document.querySelector<HTMLElement>(
                       '[data-testid="im-list-slot"] button, [data-testid="im-list-slot"] input'
                     );
@@ -3008,7 +3382,7 @@ function ImWorkspaceInner() {
                   }}
                   className="min-h-[44px] px-4 py-2 rounded-md border border-amber-500 bg-white hover:bg-amber-100 text-sm font-bold text-[#92400E] cursor-pointer"
                 >
-                  목록에서 매물 고르기
+                  제안서 목록에서 선택
                 </button>
                 <button
                   type="button"
@@ -3019,6 +3393,26 @@ function ImWorkspaceInner() {
                   새 제안서 만들기
                 </button>
               </div>
+            </div>
+          ) : awaitingExplicitSelection && !currentItem ? (
+            <div
+              role="region"
+              data-testid="im-awaiting-selection-panel"
+              className="rounded-xl border border-[#CBD5E1] bg-white p-6 space-y-3"
+            >
+              <h2 className="text-lg font-extrabold text-[#0F172A]">
+                제안서를 선택해 주세요
+              </h2>
+              <p className="text-sm font-medium text-[#475569] break-keep">
+                왼쪽 목록에서 편집할 제안서를 직접 선택하거나 새 제안서를 만들어 시작할 수 있습니다.
+              </p>
+              <button
+                type="button"
+                onClick={handleCreateNew}
+                className="min-h-[44px] px-4 py-2 rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-sm font-bold cursor-pointer"
+              >
+                새 제안서 만들기
+              </button>
             </div>
           ) : (
             <ImEditorPanels
@@ -3280,6 +3674,10 @@ function ImWorkspaceInner() {
             canRevertHighlight={(cardIdx) =>
               Boolean(highlightRevertMap[cardIdx] && highlightRevertMap[cardIdx].length > 0)
             }
+            onApplyHighlightFix={handleApplyHighlightFix}
+            onFocusHighlightCard={(cardIdx) =>
+              sync.focusEditorUnit(`im-unit-highlight-${cardIdx}`)
+            }
             publishedBaseline={activeBaseline}
             fieldDiffs={publishedFieldDiffs}
             exportEditionScope={exportEditionScope}
@@ -3288,13 +3686,21 @@ function ImWorkspaceInner() {
           )
         }
         previewSlot={
-          missingTargetBuildingId ? (
+          isTargetBlocked ? (
             <div
               data-testid="im-missing-target-preview"
               className="rounded-xl border border-[#CBD5E1] bg-white p-5 text-center space-y-2"
             >
               <p className="text-sm font-bold text-[#334155]">
-                매물을 찾을 수 없어 미리보기를 표시할 수 없습니다.
+                {isTargetLoading
+                  ? "제안서 찾는 중..."
+                  : isTargetLoadError
+                  ? "제안서 목록을 불러오지 못해 미리보기를 표시할 수 없습니다."
+                  : isTargetAmbiguous
+                  ? "편집할 제안서를 먼저 선택하면 미리보기가 열립니다."
+                  : isTargetMissing
+                  ? "이 제안서를 찾을 수 없어 미리보기를 표시할 수 없습니다."
+                  : "목록에서 제안서를 선택하면 미리보기가 표시됩니다."}
               </p>
             </div>
           ) : (
@@ -3349,31 +3755,36 @@ function ImWorkspaceInner() {
           )
         }
         previewTabSlot={
-          <ImPreviewTabSwitcher
-            previewTab={previewTab}
-            onChangePreviewTab={setPreviewTab}
-            slideCount={basicImSlides.length}
-          />
+          isTargetBlocked ? undefined : (
+            <ImPreviewTabSwitcher
+              previewTab={previewTab}
+              onChangePreviewTab={setPreviewTab}
+              slideCount={basicImSlides.length}
+            />
+          )
         }
         primaryActionSlot={
-          <ImBottomActionBar
-            activeEditorTab={activeEditorTab}
-            previewTab={previewTab}
-            isGenerating={isGenerating}
-            isProvisioningSheet={isProvisioningSheet}
-            isDownloadingPptx={isDownloadingPptx}
-            isDownloadingPdf={isDownloadingPdf}
-            isShareLinkCopied={isShareLinkCopied}
-            previewLifecycle={previewLifecycle}
-            generateButtonLabel={generateButtonLabel}
-            selectedEdition={selectedPptxEdition}
-            onChangeEdition={setSelectedPptxEdition}
-            onQuickGenerate={handleQuickGenerate}
-            onCopyShareLink={handleCopyImShareLink}
-            onDownloadPptx={handleDownloadPptx}
-            onDownloadPdf={handleDownloadPdf}
-            onOpenStudio={handleOpenStudio}
-          />
+          isTargetBlocked ? undefined : (
+            <ImBottomActionBar
+              activeEditorTab={activeEditorTab}
+              previewTab={previewTab}
+              isGenerating={isGenerating}
+              isProvisioningSheet={isProvisioningSheet}
+              isDownloadingPptx={isDownloadingPptx}
+              isDownloadingPdf={isDownloadingPdf}
+              isShareLinkCopied={isShareLinkCopied}
+              previewLifecycle={previewLifecycle}
+              generateButtonLabel={generateButtonLabel}
+              selectedEdition={selectedPptxEdition}
+              onChangeEdition={setSelectedPptxEdition}
+              onQuickGenerate={handleQuickGenerate}
+              onCopyShareLink={handleCopyImShareLink}
+              onDownloadPptx={handleDownloadPptx}
+              onDownloadPdf={handleDownloadPdf}
+              onOpenStudio={handleOpenStudio}
+              isBlocked={isTargetBlocked}
+            />
+          )
         }
         saveState={
           autosave.status === "idle" &&

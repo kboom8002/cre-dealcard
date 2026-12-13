@@ -1,0 +1,383 @@
+import type { RentRollRowItem, RentRollStatus } from './tsv-parser';
+
+export interface RentRollContractRowLike {
+  id?: string;
+  floor?: string;
+  unit?: string;
+  unit_label?: string;
+  use?: string;
+  tenantName?: string;
+  tenant_name?: string;
+  tenant_type?: string;
+  contractGroup?: string;
+  contract_group?: string;
+  parentContractId?: string;
+  parent_contract_id?: string;
+  depositManwon?: number;
+  deposit_manwon?: number;
+  deposit?: number;
+  monthlyRentManwon?: number;
+  rent_manwon?: number;
+  monthlyRent?: number;
+  rent?: number;
+  maintenanceManwon?: number;
+  mgmt_fee_manwon?: number;
+  maintenance?: number;
+  leaseExpiry?: string;
+  lease_end?: string;
+  lease_state?: string;
+  is_vacant?: boolean;
+  status?: RentRollStatus | string;
+  note?: string;
+}
+
+export interface RentRollContractSummary {
+  totalUnitCount: number;
+  confirmedUnitCount: number;
+  unconfirmedUnitCount: number;
+  occupiedUnitCount: number;
+  vacantUnitCount: number;
+  ownerUnitCount: number;
+  freeUnitCount: number;
+  mergedContractUnitCount: number;
+  confirmedContractCount: number;
+  unenteredOccupiedCount: number;
+  groupedContractCount: number;
+  confirmedRentRollAmountUnits: number;
+  totalDepositManwon: number;
+  totalMonthlyRentManwon: number;
+  totalMaintenanceManwon: number;
+  annualRentManwon: number;
+  isFullOccupancyEligible: boolean;
+}
+
+const VALID_EXPLICIT_STATUSES = new Set<RentRollStatus>([
+  'occupied',
+  'vacant',
+  'owner',
+  'unconfirmed',
+  'free',
+  'merged_contract',
+]);
+
+const PLACEHOLDER_TENANT_RE = /^(?:-|없음|해당없음|미확인|공실|자가|자가사용)$/;
+const INTEGRATED_NOTE_RE = /(?:통합\s*포함|금액\s*합산|합산\s*반영됨|통합\s*계약)/;
+
+export function getRentRollRowDepositManwon(row: RentRollContractRowLike): number {
+  const raw = Number(row.depositManwon ?? row.deposit_manwon ?? row.deposit ?? 0);
+  return Number.isFinite(raw) && raw > 0 ? raw : 0;
+}
+
+export function getRentRollRowMonthlyRentManwon(row: RentRollContractRowLike): number {
+  const raw = Number(
+    row.monthlyRentManwon ?? row.rent_manwon ?? row.monthlyRent ?? row.rent ?? 0,
+  );
+  return Number.isFinite(raw) && raw > 0 ? raw : 0;
+}
+
+export function getRentRollRowMaintenanceManwon(row: RentRollContractRowLike): number {
+  const raw = Number(
+    row.maintenanceManwon ?? row.mgmt_fee_manwon ?? row.maintenance ?? 0,
+  );
+  return Number.isFinite(raw) && raw > 0 ? raw : 0;
+}
+
+export function getRentRollRowContractGroupKey(
+  row: RentRollContractRowLike,
+  referencedParentIds?: ReadonlySet<string>,
+): string {
+  const grp = String(row.contractGroup ?? row.contract_group ?? '').trim();
+  if (grp) return `grp:${grp}`;
+  const parentId = String(row.parentContractId ?? row.parent_contract_id ?? '').trim();
+  if (parentId) return `parent:${parentId}`;
+  const rowId = String(row.id ?? '').trim();
+  if (rowId && referencedParentIds?.has(rowId)) {
+    return `parent:${rowId}`;
+  }
+  return '';
+}
+
+/**
+ * Resolves the effective RentRollStatus for both new UI rows and legacy/golden snapshots.
+ * CRITICAL INVARIANT: Legacy/golden rows where `status` is omitted but real tenant_name or
+ * positive rent/deposit exists MUST still evaluate as `'occupied'`.
+ */
+export function resolveEffectiveRentRollStatus(
+  row: RentRollContractRowLike | null | undefined,
+): RentRollStatus {
+  if (!row) return 'unconfirmed';
+
+  const rawStatus = typeof row.status === 'string' ? row.status.trim() : '';
+  const rawLeaseState = typeof row.lease_state === 'string' ? row.lease_state.trim() : '';
+  const rawUse = typeof row.use === 'string' ? row.use.trim() : '';
+  const rawTenant = String(row.tenantName ?? row.tenant_name ?? '').trim();
+  const rawNote = typeof row.note === 'string' ? row.note.trim() : '';
+
+  if (row.is_vacant === true || rawStatus === 'vacant' || rawLeaseState === '공실' || rawUse === '공실') {
+    return 'vacant';
+  }
+  if (
+    rawStatus === 'owner' ||
+    rawLeaseState === '자가사용' ||
+    rawLeaseState === '자가' ||
+    rawUse === '자가사용' ||
+    rawUse === '자가'
+  ) {
+    return 'owner';
+  }
+  if (rawStatus === 'free' || rawLeaseState === '무상임대' || rawLeaseState === '무상') {
+    return 'free';
+  }
+  if (
+    rawStatus === 'merged_contract' ||
+    rawLeaseState === '통합계약' ||
+    rawLeaseState === '다른 호실 통합계약'
+  ) {
+    return 'merged_contract';
+  }
+  if (
+    rawStatus === 'unconfirmed' ||
+    rawLeaseState === '미확인' ||
+    rawLeaseState === '임대 여부 미확인'
+  ) {
+    return 'unconfirmed';
+  }
+  if (rawStatus && VALID_EXPLICIT_STATUSES.has(rawStatus as RentRollStatus)) {
+    return rawStatus as RentRollStatus;
+  }
+  if (rawLeaseState === '임대중' || rawLeaseState === '임차중') {
+    return 'occupied';
+  }
+
+  // Omitted status: legacy/golden compatibility check
+  if (
+    String(row.id ?? '').startsWith('rr-vacant-synth-') ||
+    rawUse === '미확인' ||
+    /현황\s*미확인|점유\s*미확인|임대\s*여부\s*미확인/.test(rawNote)
+  ) {
+    return 'unconfirmed';
+  }
+
+  const dep = getRentRollRowDepositManwon(row);
+  const rent = getRentRollRowMonthlyRentManwon(row);
+  const maint = getRentRollRowMaintenanceManwon(row);
+  const hasRealTenant = Boolean(rawTenant && !PLACEHOLDER_TENANT_RE.test(rawTenant));
+  const hasRealUse = Boolean(
+    rawUse &&
+      !PLACEHOLDER_TENANT_RE.test(rawUse) &&
+      rawUse !== '근린생활시설' &&
+      rawUse !== '업무시설',
+  );
+  const rawExpiry = String(row.leaseExpiry ?? row.lease_end ?? '').trim();
+  const hasExpiry = Boolean(rawExpiry && rawExpiry !== '-');
+
+  if (dep > 0 || rent > 0 || maint > 0 || hasRealTenant || hasRealUse || hasExpiry) {
+    if (dep === 0 && rent === 0 && INTEGRATED_NOTE_RE.test(`${rawTenant} ${rawNote}`)) {
+      return 'merged_contract';
+    }
+    return 'occupied';
+  }
+
+  return 'unconfirmed';
+}
+
+export function isRentRollRowRevenueExcluded(status: RentRollStatus): boolean {
+  return (
+    status === 'vacant' ||
+    status === 'owner' ||
+    status === 'unconfirmed' ||
+    status === 'free'
+  );
+}
+
+/**
+ * Shared pure aggregator for RentRoll contracts & amounts:
+ * - Excludes 'vacant', 'owner', 'unconfirmed', 'free' from rent/deposit/maint totals.
+ * - Deduplicates amounts across integrated contracts sharing `contractGroup` or `parentContractId`
+ *   and skips secondary 'merged_contract' rows so B1+B2 integrated contracts sum once.
+ * - Separates confirmed units vs unconfirmed units and blocks '만실' when unconfirmedUnitCount > 0.
+ */
+export function summarizeRentRollContracts(
+  rowsInput: readonly RentRollContractRowLike[] | null | undefined,
+): RentRollContractSummary {
+  const rows = Array.isArray(rowsInput) ? rowsInput.filter(Boolean) : [];
+  if (rows.length === 0) {
+    return {
+      totalUnitCount: 0,
+      confirmedUnitCount: 0,
+      unconfirmedUnitCount: 0,
+      occupiedUnitCount: 0,
+      vacantUnitCount: 0,
+      ownerUnitCount: 0,
+      freeUnitCount: 0,
+      mergedContractUnitCount: 0,
+      confirmedContractCount: 0,
+      unenteredOccupiedCount: 0,
+      groupedContractCount: 0,
+      confirmedRentRollAmountUnits: 0,
+      totalDepositManwon: 0,
+      totalMonthlyRentManwon: 0,
+      totalMaintenanceManwon: 0,
+      annualRentManwon: 0,
+      isFullOccupancyEligible: false,
+    };
+  }
+
+  const referencedParentIds = new Set<string>();
+  for (const r of rows) {
+    const pid = String(r.parentContractId ?? r.parent_contract_id ?? '').trim();
+    if (pid) referencedParentIds.add(pid);
+  }
+
+  // Track which contract groups have positive confirmed amounts so secondary zero/copied rows merge cleanly
+  const groupsWithPositiveAmounts = new Set<string>();
+  const allGroups = new Set<string>();
+  for (const r of rows) {
+    const st = resolveEffectiveRentRollStatus(r);
+    const grpKey = getRentRollRowContractGroupKey(r, referencedParentIds);
+    if (grpKey) allGroups.add(grpKey);
+    if (st === 'occupied' && grpKey) {
+      const dep = getRentRollRowDepositManwon(r);
+      const rent = getRentRollRowMonthlyRentManwon(r);
+      if (dep > 0 || rent > 0) {
+        groupsWithPositiveAmounts.add(grpKey);
+      }
+    }
+  }
+
+  let totalDeposit = 0;
+  let totalRent = 0;
+  let totalMaint = 0;
+  let unconfirmedUnitCount = 0;
+  let occupiedUnitCount = 0;
+  let vacantUnitCount = 0;
+  let ownerUnitCount = 0;
+  let freeUnitCount = 0;
+  let mergedContractUnitCount = 0;
+  let confirmedUnitCount = 0;
+  let confirmedContractCount = 0;
+  let unenteredOccupiedCount = 0;
+  let confirmedRentRollAmountUnits = 0;
+
+  const summedGroupKeys = new Set<string>();
+  const countedContractGroups = new Set<string>();
+
+  for (const r of rows) {
+    const st = resolveEffectiveRentRollStatus(r);
+    const dep = getRentRollRowDepositManwon(r);
+    const rent = getRentRollRowMonthlyRentManwon(r);
+    const maint = getRentRollRowMaintenanceManwon(r);
+    const grpKey = getRentRollRowContractGroupKey(r, referencedParentIds);
+
+    if (st === 'unconfirmed') {
+      unconfirmedUnitCount += 1;
+      continue;
+    }
+
+    confirmedUnitCount += 1;
+
+    if (st === 'vacant') {
+      vacantUnitCount += 1;
+      continue;
+    }
+
+    if (st === 'owner') {
+      ownerUnitCount += 1;
+      if (grpKey) {
+        if (!countedContractGroups.has(grpKey)) {
+          countedContractGroups.add(grpKey);
+          confirmedContractCount += 1;
+        }
+      } else {
+        confirmedContractCount += 1;
+      }
+      continue;
+    }
+
+    if (st === 'free') {
+      freeUnitCount += 1;
+      if (grpKey) {
+        if (!countedContractGroups.has(grpKey)) {
+          countedContractGroups.add(grpKey);
+          confirmedContractCount += 1;
+        }
+      } else {
+        confirmedContractCount += 1;
+      }
+      continue;
+    }
+
+    if (st === 'merged_contract') {
+      mergedContractUnitCount += 1;
+      if (grpKey) {
+        if (!countedContractGroups.has(grpKey)) {
+          countedContractGroups.add(grpKey);
+          confirmedContractCount += 1;
+        }
+      }
+      // Secondary merged_contract row NEVER contributes amounts again
+      continue;
+    }
+
+    // st === 'occupied'
+    occupiedUnitCount += 1;
+    const hasPositiveAmount = dep > 0 || rent > 0;
+    const groupHasAmounts = Boolean(grpKey && groupsWithPositiveAmounts.has(grpKey));
+
+    if (hasPositiveAmount || groupHasAmounts) {
+      confirmedRentRollAmountUnits += 1;
+      if (grpKey) {
+        if (!countedContractGroups.has(grpKey)) {
+          countedContractGroups.add(grpKey);
+          confirmedContractCount += 1;
+        }
+      } else {
+        confirmedContractCount += 1;
+      }
+    } else {
+      unenteredOccupiedCount += 1;
+    }
+
+    if (grpKey) {
+      if (!summedGroupKeys.has(grpKey) && (hasPositiveAmount || !groupHasAmounts)) {
+        summedGroupKeys.add(grpKey);
+        totalDeposit += dep;
+        totalRent += rent;
+        totalMaint += maint;
+      }
+    } else {
+      totalDeposit += dep;
+      totalRent += rent;
+      totalMaint += maint;
+    }
+  }
+
+  const totalDepositManwon = Math.round(totalDeposit * 10) / 10;
+  const totalMonthlyRentManwon = Math.round(totalRent * 10) / 10;
+  const totalMaintenanceManwon = Math.round(totalMaint * 10) / 10;
+  const annualRentManwon = Math.round(totalMonthlyRentManwon * 12 * 10) / 10;
+
+  return {
+    totalUnitCount: rows.length,
+    confirmedUnitCount,
+    unconfirmedUnitCount,
+    occupiedUnitCount,
+    vacantUnitCount,
+    ownerUnitCount,
+    freeUnitCount,
+    mergedContractUnitCount,
+    confirmedContractCount,
+    unenteredOccupiedCount,
+    groupedContractCount: allGroups.size,
+    confirmedRentRollAmountUnits,
+    totalDepositManwon,
+    totalMonthlyRentManwon,
+    totalMaintenanceManwon,
+    annualRentManwon,
+    isFullOccupancyEligible:
+      rows.length > 0 &&
+      unconfirmedUnitCount === 0 &&
+      vacantUnitCount === 0 &&
+      occupiedUnitCount > 0,
+  };
+}

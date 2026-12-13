@@ -11,6 +11,7 @@ import {
   type PreviewLifecycleState,
 } from "@/components/workspace/preview-sync/useEditorPreviewSync";
 import {
+  computeCard4Hash,
   generateAiOgHeadline,
   type Card4Data,
   type DealCardGenerationSource,
@@ -18,6 +19,7 @@ import {
 import {
   computeDealCardFieldDiffs,
   evaluateDealCardReadiness,
+  projectPublicDealCardDisplay,
   resolvePublicDealCardArea,
   resolvePublicDealCardRegion,
 } from "@/lib/deal-card/readiness";
@@ -46,6 +48,8 @@ import {
   classifyDealCardOriginGroup,
   isDealCandidateMemo,
   parseMemoIntoCard4,
+  resolveLinkedImTarget,
+  type AccountImRecord,
   type DealCardOriginGroup,
   type LinkedImSpecSummary,
   type UnconvertedMemoItem,
@@ -303,6 +307,17 @@ function DealCardsWorkspaceInner() {
   const [linkedImByBuildingId, setLinkedImByBuildingId] = useState<
     Record<string, LinkedImSpecSummary>
   >({});
+  const [accountIms, setAccountIms] = useState<AccountImRecord[]>([]);
+  const [lastServerSavedAtById, setLastServerSavedAtById] = useState<Record<string, string>>({});
+  const [conflictRecovery, setConflictRecovery] = useState<{
+    cardId: string;
+    serverVersion?: number;
+    localDraft: Card4Data;
+  } | null>(null);
+  const [saveNavError, setSaveNavError] = useState<string | null>(null);
+  const [areaBasisConflictById, setAreaBasisConflictById] = useState<
+    Record<string, { manualLabel: string; ledgerLabel: string }>
+  >({});
   const [isHydrated, setIsHydrated] = useState(false);
   const [summaryLoadError, setSummaryLoadError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -350,11 +365,17 @@ function DealCardsWorkspaceInner() {
   const canonicalPromotionAttemptedRef = useRef<Set<string>>(new Set());
   const autosaveActionsRef = useRef<{
     cancelPending: (key?: string) => void;
-    markClean: () => void;
+    markClean: (overrideCleanData?: Card4Data) => void;
   }>({
     cancelPending: () => {},
     markClean: () => {},
   });
+  const navSeqRef = useRef(0);
+  const pendingImNavRef = useRef<{ cardId: string; href: string; promise: Promise<void> } | null>(
+    null
+  );
+  const conflictRecoveryRef = useRef(conflictRecovery);
+  conflictRecoveryRef.current = conflictRecovery;
   const userInteractedRef = useRef<boolean>(false);
   const userEditedIdsRef = useRef<Set<string>>(new Set());
   const serverVersionByIdRef = useRef<Map<string, number>>(new Map());
@@ -711,7 +732,28 @@ function DealCardsWorkspaceInner() {
         }
         if (data?.ok && Array.isArray(data.ims)) {
           const nextImMap: Record<string, LinkedImSpecSummary> = {};
+          const nextAccountIms: AccountImRecord[] = [];
           for (const rawIm of data.ims as Array<Record<string, unknown>>) {
+            const rawId = typeof rawIm?.id === "string" ? rawIm.id.trim() : "";
+            const rawBuildingId =
+              typeof rawIm?.buildingId === "string" ? rawIm.buildingId.trim() : "";
+            const hasVerifiedBld =
+              typeof rawIm?.hasVerifiedBuildingId === "boolean"
+                ? rawIm.hasVerifiedBuildingId
+                : Boolean(rawBuildingId);
+            if (rawId || rawBuildingId) {
+              nextAccountIms.push({
+                id: rawId || rawBuildingId,
+                canonicalId:
+                  typeof rawIm?.canonicalId === "string" ? rawIm.canonicalId.trim() : null,
+                buildingId: rawBuildingId || null,
+                hasVerifiedBuildingId: hasVerifiedBld,
+                legacyId: typeof rawIm?.legacyId === "string" ? rawIm.legacyId.trim() : null,
+                documentId:
+                  typeof rawIm?.documentId === "string" ? rawIm.documentId.trim() : null,
+                title: typeof rawIm?.title === "string" ? rawIm.title : null,
+              });
+            }
             const bId = String(rawIm?.buildingId || rawIm?.id || "").trim();
             if (!bId) continue;
             const summary: LinkedImSpecSummary = {
@@ -734,6 +776,7 @@ function DealCardsWorkspaceInner() {
             }
           }
           setLinkedImByBuildingId(nextImMap);
+          setAccountIms(nextAccountIms);
         }
         if (data?.ok && Array.isArray(data.unconvertedMemos)) {
           setUnconvertedMemos((prevLocalMemos) => {
@@ -769,6 +812,7 @@ function DealCardsWorkspaceInner() {
           const serverAliasToCanonical = new Map<string, string>();
           const serverDirtyIds = new Set<string>();
           const serverCleanIds = new Set<string>();
+          const initialServerSavedAt: Record<string, string> = {};
           for (const rawSrv of data.dealcards as HydratedDealCardItem[]) {
             const aliasIds = getDealCardAliasIds(rawSrv);
             for (const aliasId of aliasIds) {
@@ -778,6 +822,12 @@ function DealCardsWorkspaceInner() {
               }
             }
             if (rawSrv?.id) {
+              const srvTs =
+                (isValidIsoTimestamp(rawSrv.updatedAtIso) ? rawSrv.updatedAtIso : undefined) ??
+                (isValidIsoTimestamp(rawSrv.updatedAt) ? rawSrv.updatedAt : undefined);
+              if (srvTs) {
+                initialServerSavedAt[rawSrv.id] = srvTs;
+              }
               const srvVer =
                 typeof (rawSrv as { version?: unknown }).version === "number"
                   ? (rawSrv as { version: number }).version
@@ -808,6 +858,9 @@ function DealCardsWorkspaceInner() {
               for (const id of serverIds) next.add(id);
               return next;
             });
+          }
+          if (Object.keys(initialServerSavedAt).length > 0) {
+            setLastServerSavedAtById((prev) => ({ ...prev, ...initialServerSavedAt }));
           }
           if (serverDirtyIds.size > 0 || serverCleanIds.size > 0) {
             setDirtySentIds((prev) => {
@@ -984,6 +1037,12 @@ function DealCardsWorkspaceInner() {
                   if (!userEditedIdsRef.current.has(targetItem.id)) {
                     setCurrentCard4(targetItem.card4);
                     setSyncedBuildingId(targetItem.id);
+                    const cleanTargetCard4 = targetItem.card4;
+                    queueMicrotask(() => {
+                      if (!autosaveRef.current.dirty && autosaveRef.current.status !== "saving") {
+                        autosaveActionsRef.current.markClean(cleanTargetCard4);
+                      }
+                    });
                   }
                 } else if (rawPreferred && !userInteractedRef.current) {
                   resolvedActiveIdRef.current = null;
@@ -1259,10 +1318,12 @@ function DealCardsWorkspaceInner() {
       id,
       data: payloadCard4,
       expectedVersion,
+      keepalive = false,
     }: {
       id: string;
       data: Card4Data;
       expectedVersion?: number | string | null;
+      keepalive?: boolean;
     }) => {
       if (!id) throw new Error("Missing buildingId");
       if (inFlightDeletedIdsRef.current.has(id)) {
@@ -1286,6 +1347,7 @@ function DealCardsWorkspaceInner() {
       const res = await fetch("/api/broker/workspace/summary", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
+        ...(keepalive ? { keepalive: true } : {}),
         body: JSON.stringify({
           action: "upsert",
           buildingId: id,
@@ -1309,9 +1371,12 @@ function DealCardsWorkspaceInner() {
       if (!res.ok) {
         const errBody = await res.json().catch(() => null);
         if (res.status === 409) {
-          if (typeof errBody?.currentVersion === "number") {
-            serverVersionByIdRef.current.set(id, errBody.currentVersion);
-          }
+          setConflictRecovery({
+            cardId: id,
+            serverVersion:
+              typeof errBody?.currentVersion === "number" ? errBody.currentVersion : undefined,
+            localDraft: payloadCard4,
+          });
           throw Object.assign(
             new Error(errBody?.error || "다른 화면에서 먼저 수정되어 저장 버전이 다릅니다."),
             { status: 409, serverVersion: errBody?.currentVersion }
@@ -1342,6 +1407,47 @@ function DealCardsWorkspaceInner() {
       }
       if (savedVersion !== undefined) {
         serverVersionByIdRef.current.set(effectiveId, savedVersion);
+      }
+      setConflictRecovery((prev) =>
+        prev && (prev.cardId === id || prev.cardId === effectiveId) ? null : prev
+      );
+      setSaveNavError(null);
+      const serverUpdatedAt =
+        typeof data?.updatedAt === "string" && isValidIsoTimestamp(data.updatedAt)
+          ? data.updatedAt
+          : undefined;
+      if (serverUpdatedAt) {
+        setLastServerSavedAtById((prev) => ({
+          ...prev,
+          [effectiveId]: serverUpdatedAt,
+        }));
+      } else if (!data?.deduplicated) {
+        const fallbackNow = new Date().toISOString();
+        setLastServerSavedAtById((prev) => ({
+          ...prev,
+          [effectiveId]: fallbackNow,
+        }));
+      }
+      if (
+        !data?.deduplicated &&
+        (savedVersion !== undefined || serverUpdatedAt !== undefined || typeof data?.hasUnpublishedEdits === "boolean")
+      ) {
+        setItems((prev) => {
+          const next = prev.map((it) =>
+            it.id === effectiveId || it.id === id
+              ? ({
+                  ...it,
+                  ...(savedVersion !== undefined ? { version: savedVersion } : {}),
+                  ...(serverUpdatedAt ? { updatedAt: serverUpdatedAt, updatedAtIso: serverUpdatedAt } : {}),
+                  ...(typeof data?.hasUnpublishedEdits === "boolean"
+                    ? { hasUnpublishedEdits: data.hasUnpublishedEdits }
+                    : {}),
+                } as BuildingListItem)
+              : it
+          );
+          itemsRef.current = next;
+          return next;
+        });
       }
       if (promotedUuid) {
         promoteLegacyDealCardId(id, promotedUuid, { savedSnapshot: payloadCard4 });
@@ -1398,14 +1504,14 @@ function DealCardsWorkspaceInner() {
   autosaveActionsRef.current = {
     cancelPending: (key?: string) =>
       (autosave as { cancelPending?: (k?: string) => void }).cancelPending?.(key),
-    markClean: () => autosave.markClean(),
+    markClean: (overrideCleanData?: Card4Data) => autosave.markClean(overrideCleanData),
   };
   useEffect(() => {
     autosaveRef.current = autosave;
     autosaveActionsRef.current = {
       cancelPending: (key?: string) =>
         (autosave as { cancelPending?: (k?: string) => void }).cancelPending?.(key),
-      markClean: () => autosave.markClean(),
+      markClean: (overrideCleanData?: Card4Data) => autosave.markClean(overrideCleanData),
     };
   });
 
@@ -1415,12 +1521,12 @@ function DealCardsWorkspaceInner() {
   const inFlightDeletedIdsRef = useRef<Set<string>>(new Set());
 
   const handleManualSync = useCallback(
-    async (opts?: { silent?: boolean }) => {
+    async (opts?: { silent?: boolean; skipFlush?: boolean }) => {
       if (manualSyncBusyRef.current) return;
       manualSyncBusyRef.current = true;
       if (!opts?.silent) setIsManualSyncing(true);
       try {
-        if (autosaveRef.current.dirty) {
+        if (autosaveRef.current.dirty && !opts?.skipFlush && !conflictRecoveryRef.current) {
           await autosaveRef.current.flush();
         }
         const res = await fetch("/api/broker/workspace/summary", {
@@ -1452,7 +1558,57 @@ function DealCardsWorkspaceInner() {
         }
         setSummaryLoadError(null);
 
+        if (Array.isArray(data.ims)) {
+          const nextImMap: Record<string, LinkedImSpecSummary> = {};
+          const nextAccountIms: AccountImRecord[] = [];
+          for (const rawIm of data.ims as Array<Record<string, unknown>>) {
+            const rawId = typeof rawIm?.id === "string" ? rawIm.id.trim() : "";
+            const rawBuildingId =
+              typeof rawIm?.buildingId === "string" ? rawIm.buildingId.trim() : "";
+            const hasVerifiedBld =
+              typeof rawIm?.hasVerifiedBuildingId === "boolean"
+                ? rawIm.hasVerifiedBuildingId
+                : Boolean(rawBuildingId);
+            if (rawId || rawBuildingId) {
+              nextAccountIms.push({
+                id: rawId || rawBuildingId,
+                canonicalId:
+                  typeof rawIm?.canonicalId === "string" ? rawIm.canonicalId.trim() : null,
+                buildingId: rawBuildingId || null,
+                hasVerifiedBuildingId: hasVerifiedBld,
+                legacyId: typeof rawIm?.legacyId === "string" ? rawIm.legacyId.trim() : null,
+                documentId:
+                  typeof rawIm?.documentId === "string" ? rawIm.documentId.trim() : null,
+                title: typeof rawIm?.title === "string" ? rawIm.title : null,
+              });
+            }
+            const bId = String(rawIm?.buildingId || rawIm?.id || "").trim();
+            if (!bId) continue;
+            const summary: LinkedImSpecSummary = {
+              buildingId: bId,
+              title: typeof rawIm.title === "string" ? rawIm.title : undefined,
+              gfaSqm:
+                typeof rawIm.gfaSqm === "number" || typeof rawIm.gfaSqm === "string"
+                  ? rawIm.gfaSqm
+                  : null,
+              landAreaSqm:
+                typeof rawIm.landAreaSqm === "number" || typeof rawIm.landAreaSqm === "string"
+                  ? rawIm.landAreaSqm
+                  : null,
+              askingPriceManwon:
+                typeof rawIm.askingPriceManwon === "number" ? rawIm.askingPriceManwon : null,
+            };
+            nextImMap[bId] = summary;
+            if (typeof rawIm.canonicalId === "string" && rawIm.canonicalId.trim()) {
+              nextImMap[rawIm.canonicalId.trim()] = summary;
+            }
+          }
+          setLinkedImByBuildingId(nextImMap);
+          setAccountIms(nextAccountIms);
+        }
+
         const uid = currentUserIdRef.current;
+        const syncServerSavedAt: Record<string, string> = {};
         const serverAliasIds = new Set<string>();
         const serverAliasToCanonical = new Map<string, string>();
         const serverList: HydratedDealCardItem[] = data.dealcards
@@ -1469,6 +1625,12 @@ function DealCardsWorkspaceInner() {
               }
             }
             if (hydrated?.id) {
+              const srvTs =
+                (isValidIsoTimestamp(hydrated.updatedAtIso) ? hydrated.updatedAtIso : undefined) ??
+                (isValidIsoTimestamp(hydrated.updatedAt) ? hydrated.updatedAt : undefined);
+              if (srvTs) {
+                syncServerSavedAt[hydrated.id] = srvTs;
+              }
               const srvVer =
                 typeof (hydrated as { version?: unknown }).version === "number"
                   ? (hydrated as { version: number }).version
@@ -1580,11 +1742,21 @@ function DealCardsWorkspaceInner() {
             setSelectedId(promotedActiveId);
             setSyncedBuildingId(promotedActiveId);
           }
-          if (!autosaveRef.current.dirty && promotedActiveId) {
-            const matched = sortedMergedNext.find((m) => m.id === promotedActiveId);
+          if (Object.keys(syncServerSavedAt).length > 0) {
+            setLastServerSavedAtById((prev) => ({ ...prev, ...syncServerSavedAt }));
+          }
+          if ((!autosaveRef.current.dirty && autosaveRef.current.status !== "saving") || opts?.skipFlush) {
+            const targetSyncedId = promotedActiveId || resolvedActiveIdRef.current;
+            const matched = targetSyncedId
+              ? sortedMergedNext.find((m) => m.id === targetSyncedId)
+              : undefined;
             if (matched) {
+              if (opts?.skipFlush) {
+                userEditedIdsRef.current.delete(matched.id);
+              }
               setCurrentCard4(matched.card4);
               setSyncedBuildingId(matched.id);
+              autosaveActionsRef.current.markClean(matched.card4);
             }
           }
         } else if (!allowInitialDemoSeed() || userInteractedRef.current || inFlightDeletedIdsRef.current.size > 0) {
@@ -2073,10 +2245,22 @@ function DealCardsWorkspaceInner() {
         );
         const generatedCard4: Card4Data = {
           ...rawGenerated,
+          ...(prevCard4Snapshot.disclosurePolicy
+            ? { disclosurePolicy: prevCard4Snapshot.disclosurePolicy }
+            : {}),
           ...(hasManualPriceToKeep ? { priceBand: prevCard4Snapshot.priceBand } : {}),
           ...(hasManualAreaToKeep ? { area: prevCard4Snapshot.area } : {}),
           card4_version: prevCard4Snapshot.card4_version || rawGenerated.card4_version || 1,
         };
+        if (hasManualAreaToKeep && prevCard4Snapshot.area?.trim() && rawGenerated.area?.trim()) {
+          setAreaBasisConflictById((prev) => ({
+            ...prev,
+            [targetId]: {
+              manualLabel: prevCard4Snapshot.area!.trim(),
+              ledgerLabel: rawGenerated.area!.trim(),
+            },
+          }));
+        }
         if (hasManualPriceToKeep || hasManualAreaToKeep) {
           setSelectiveApplyPrompt({
             ...(hasManualPriceToKeep
@@ -2350,22 +2534,18 @@ function DealCardsWorkspaceInner() {
   const handleFlushSave = useCallback(async (): Promise<boolean> => {
     const activeId = resolvedActiveIdRef.current;
     if (!activeId) return false;
-    const isAlreadySaved =
+    const isAlreadyClean =
       syncedServerIds.has(activeId) &&
       !autosave.dirty &&
-      autosave.status === "saved";
-    if (isAlreadySaved) return true;
+      (autosave.status === "idle" || autosave.status === "saved");
+    if (isAlreadyClean) return true;
 
-    const flushed = await autosave.flush();
-    if (flushed) return true;
-
-    try {
-      await performServerSave({ id: activeId, data: currentCard4Ref.current });
-      return true;
-    } catch {
-      return false;
+    const ok = await autosave.flush();
+    if (!ok && !conflictRecoveryRef.current) {
+      setSaveNavError("저장에 실패했습니다. 연결을 확인한 뒤 다시 저장해 주세요.");
     }
-  }, [autosave, performServerSave, syncedServerIds]);
+    return ok;
+  }, [autosave, syncedServerIds]);
 
   const handleMarkSent = useCallback(async (): Promise<boolean> => {
     const activeId = resolvedActiveIdRef.current;
@@ -2430,11 +2610,32 @@ function DealCardsWorkspaceInner() {
         return next;
       });
       setItems((prev) => {
-        const nowIso = new Date().toISOString();
-        const publishedSnapshotCard4: Card4Data = {
+        const nowIso =
+          typeof data?.updatedAt === "string" && isValidIsoTimestamp(data.updatedAt)
+            ? data.updatedAt
+            : new Date().toISOString();
+        setLastServerSavedAtById((prevTs) => ({
+          ...prevTs,
+          [effectiveId]: nowIso,
+        }));
+        const baseSnap: Card4Data = {
           ...currentCard4Ref.current,
           points: [...currentCard4Ref.current.points] as [string, string, string],
         };
+        const snapProj = projectPublicDealCardDisplay(baseSnap);
+        const publishedHash = computeCard4Hash({
+          ...baseSnap,
+          publicArea: snapProj.area,
+          publicRegion: snapProj.region,
+        });
+        const publishedSnapshotCard4: Card4Data = {
+          ...baseSnap,
+          card4_hash: publishedHash,
+        };
+        if (resolvedActiveIdRef.current === effectiveId || resolvedActiveIdRef.current === targetId) {
+          setCurrentCard4(publishedSnapshotCard4);
+          currentCard4Ref.current = publishedSnapshotCard4;
+        }
         const latestHeadline = (publishedSnapshotCard4.headline || "").trim();
         const next = prev.map((it) =>
           it.id === effectiveId || it.id === targetId
@@ -2445,6 +2646,7 @@ function DealCardsWorkspaceInner() {
                 updatedAt: nowIso,
                 updatedAtIso: nowIso,
                 hasUnpublishedEdits: false,
+                card4: publishedSnapshotCard4,
                 publishedCard4: publishedSnapshotCard4,
                 ...(latestHeadline ? { publishedHeadline: latestHeadline } : {}),
               } as BuildingListItem)
@@ -3194,11 +3396,21 @@ function DealCardsWorkspaceInner() {
     (it) => classifyDealCardOriginGroup(it) === "manual"
   );
 
+  const convertedMemoIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const it of items) {
+      if (it.pairedMemoId) set.add(it.pairedMemoId);
+      if (it.card4?.pairedMemoId) set.add(it.card4.pairedMemoId);
+    }
+    return set;
+  }, [items]);
+
   const hiddenNonDealMemoCount = unconvertedMemos.filter(
-    (m) => !isDealCandidateMemo(m.routingType, false)
+    (m) => !convertedMemoIds.has(m.id) && !isDealCandidateMemo(m.routingType, false)
   ).length;
 
   const filteredUnconvertedMemos = unconvertedMemos.filter((m) => {
+    if (convertedMemoIds.has(m.id)) return false;
     if (!isDealCandidateMemo(m.routingType, showOtherMemos)) return false;
     if (!normalizedQuery) return true;
     const searchable = `${m.memoText} ${m.routingSummary || ""}`.toLowerCase();
@@ -3323,11 +3535,99 @@ function DealCardsWorkspaceInner() {
       ? `/dc/${encodeURIComponent(liveCanonicalId)}`
       : null;
 
-  const activeLinkedImSummary = activeItem
-    ? getDealCardAliasIds(activeItem as HydratedDealCardItem)
+  const linkedImTarget = useMemo(
+    () =>
+      resolveLinkedImTarget(
+        activeItem as HydratedDealCardItem | null,
+        accountIms
+      ),
+    [activeItem, accountIms]
+  );
+
+  const activeLinkedImSummary = useMemo(() => {
+    if (!activeItem) return null;
+    if (linkedImTarget.status === "linked" && linkedImTarget.matchedIm) {
+      const m = linkedImTarget.matchedIm;
+      return (
+        (m.buildingId && linkedImByBuildingId[m.buildingId]) ||
+        linkedImByBuildingId[m.id] ||
+        (m.canonicalId && linkedImByBuildingId[m.canonicalId]) || {
+          buildingId: m.buildingId || m.id,
+          title: m.title ?? undefined,
+        }
+      );
+    }
+    if (accountIms.length > 0) {
+      return null;
+    }
+    return (
+      getDealCardAliasIds(activeItem as HydratedDealCardItem)
         .map((aid) => linkedImByBuildingId[aid])
         .find(Boolean) ?? null
-    : null;
+    );
+  }, [activeItem, accountIms.length, linkedImByBuildingId, linkedImTarget]);
+
+  const handleOpenImTarget = useCallback(
+    async (href: string) => {
+      const cardId = resolvedActiveIdRef.current;
+      if (!cardId) {
+        router.push(href);
+        return;
+      }
+
+      if (
+        pendingImNavRef.current &&
+        pendingImNavRef.current.cardId === cardId &&
+        pendingImNavRef.current.href === href
+      ) {
+        return pendingImNavRef.current.promise;
+      }
+
+      const isAlreadyClean =
+        syncedServerIds.has(cardId) &&
+        !autosaveRef.current.dirty &&
+        autosaveRef.current.status !== "saving" &&
+        autosaveRef.current.status !== "error" &&
+        autosaveRef.current.status !== "offline" &&
+        (autosaveRef.current.status === "idle" || autosaveRef.current.status === "saved") &&
+        !conflictRecoveryRef.current;
+      if (isAlreadyClean) {
+        router.push(href);
+        return;
+      }
+
+      const mySeq = ++navSeqRef.current;
+      const baselineJson = JSON.stringify(currentCard4Ref.current);
+      setSaveNavError(null);
+
+      const navPromise = (async () => {
+        const ok = await autosaveRef.current.flush().catch(() => false);
+        if (!ok) {
+          if (!conflictRecoveryRef.current) {
+            setSaveNavError("저장에 실패해 제안서(IM)로 이동하지 못했습니다. 다시 저장해 주세요.");
+          }
+          return;
+        }
+        if (navSeqRef.current !== mySeq || resolvedActiveIdRef.current !== cardId) {
+          return;
+        }
+        const latestJson = JSON.stringify(currentCard4Ref.current);
+        if (latestJson !== baselineJson) {
+          setSaveNavError("저장 중 추가 수정이 있어 이동을 멈췄습니다. 다시 저장해 주세요.");
+          return;
+        }
+        router.push(href);
+      })().finally(() => {
+        if (pendingImNavRef.current?.promise === navPromise) {
+          pendingImNavRef.current = null;
+        }
+      });
+
+      pendingImNavRef.current = { cardId, href, promise: navPromise };
+      return navPromise;
+    },
+    [router, syncedServerIds]
+  );
 
   const activeItemLabel = selectedMemoOnly
     ? "미생성 매물 메모"
@@ -3436,7 +3736,92 @@ function DealCardsWorkspaceInner() {
     });
   };
 
+  const activeConflict =
+    conflictRecovery &&
+    resolvedActiveId &&
+    (conflictRecovery.cardId === resolvedActiveId ||
+      (activeItem as HydratedDealCardItem | null)?.canonicalId === conflictRecovery.cardId ||
+      (activeItem as HydratedDealCardItem | null)?.legacyId === conflictRecovery.cardId)
+      ? conflictRecovery
+      : null;
+
   const editorSlot = (
+    <div className="space-y-3">
+      {activeConflict && (
+        <div
+          role="alert"
+          data-testid="dealcard-version-conflict-banner"
+          className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-rose-950 space-y-2"
+        >
+          <p className="text-sm font-extrabold text-[#991B1B]">
+            ⚠ 다른 창에서 변경됨 — 현재 편집본을 보호하기 위해 자동으로 덮어쓰지 않았습니다
+            {typeof activeConflict.serverVersion === "number"
+              ? ` (서버 v${activeConflict.serverVersion})`
+              : ""}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              data-testid="dealcard-conflict-check-server-btn"
+              onClick={() => {
+                setConflictRecovery(null);
+                setSaveNavError(null);
+                void handleManualSync({ silent: false, skipFlush: true });
+              }}
+              className="min-h-[44px] px-3.5 py-1.5 rounded-lg bg-white border border-rose-300 hover:bg-rose-100 text-sm font-bold text-[#991B1B] cursor-pointer"
+            >
+              서버 버전 확인
+            </button>
+            <button
+              type="button"
+              data-testid="dealcard-conflict-recover-draft-btn"
+              onClick={() => {
+                const draftToKeep = activeConflict.localDraft;
+                setConflictRecovery(null);
+                setSaveNavError(null);
+                if (resolvedActiveIdRef.current) {
+                  setCurrentCard4(draftToKeep);
+                  currentCard4Ref.current = draftToKeep;
+                  if (typeof activeConflict.serverVersion === "number") {
+                    serverVersionByIdRef.current.set(
+                      resolvedActiveIdRef.current,
+                      activeConflict.serverVersion
+                    );
+                  }
+                }
+                showUndoToast({
+                  message: "작성 중이던 편집본을 그대로 남겼습니다. 확인 후 다시 저장해 주세요.",
+                });
+              }}
+              className="min-h-[44px] px-3.5 py-1.5 rounded-lg bg-[#991B1B] hover:bg-rose-900 text-sm font-bold text-white cursor-pointer"
+            >
+              편집본 회수
+            </button>
+          </div>
+        </div>
+      )}
+      {!activeConflict && (saveNavError || autosave.status === "error") && (
+        <div
+          role="alert"
+          data-testid="dealcard-save-error-banner"
+          className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-amber-950 flex flex-wrap items-center justify-between gap-2"
+        >
+          <span className="text-sm font-bold break-keep">
+            ⚠ {saveNavError || "저장에 실패했습니다. 입력 내용은 유지되고 있습니다."}
+          </span>
+          <button
+            type="button"
+            data-testid="dealcard-retry-save-btn"
+            onClick={() => {
+              setSaveNavError(null);
+              void handleFlushSave();
+            }}
+            className="min-h-[44px] px-3.5 py-1.5 rounded-lg border border-amber-400 bg-white hover:bg-amber-100 text-sm font-bold text-amber-950 cursor-pointer shrink-0"
+          >
+            다시 저장
+          </button>
+        </div>
+      )}
     <DealCardEditorColumn
       selectedMemoOnly={selectedMemoOnly}
       activeItem={activeItem}
@@ -3517,11 +3902,28 @@ function DealCardsWorkspaceInner() {
       }
       onFocusEditorUnit={notifyDealCardEditorFocus}
       onOpenImForBuilding={(buildingId) => {
-        void handleFlushSave();
-        router.push(`/broker/w/im?buildingId=${encodeURIComponent(buildingId)}`);
+        void handleOpenImTarget(`/broker/w/im?buildingId=${encodeURIComponent(buildingId)}`);
+      }}
+      imTargetHref={linkedImTarget.href}
+      imTargetStatus={linkedImTarget.status}
+      onOpenImTarget={(href) => {
+        void handleOpenImTarget(href);
+      }}
+      areaBasisNotice={resolvedActiveId ? areaBasisConflictById[resolvedActiveId] ?? null : null}
+      onSelectAreaBasis={(basis) => {
+        if (!resolvedActiveId) return;
+        const notice = areaBasisConflictById[resolvedActiveId];
+        if (!notice) return;
+        const latest = currentCard4Ref.current;
+        handleCardChangeFor(resolvedActiveId, {
+          ...latest,
+          area: basis === "manual" ? notice.manualLabel : notice.ledgerLabel,
+          areaBasis: basis,
+        });
       }}
       linkedImSummary={activeLinkedImSummary}
     />
+    </div>
   );
 
   const previewSlot = (
@@ -3553,6 +3955,11 @@ function DealCardsWorkspaceInner() {
       viewFilter={previewViewFilter}
       onViewFilterChange={setPreviewViewFilter}
       hideModeTabs={true}
+      imTargetHref={linkedImTarget.href}
+      imTargetStatus={linkedImTarget.status}
+      onOpenImTarget={(href) => {
+        void handleOpenImTarget(href);
+      }}
       onStartInput={() => {
         if (typeof window !== "undefined" && window.innerWidth < 1280) {
           window.dispatchEvent(new CustomEvent("workspace:focus-editor"));
@@ -3582,7 +3989,9 @@ function DealCardsWorkspaceInner() {
     <div className={isDealCardPreGeneration ? "hidden xl:block space-y-1.5" : "space-y-1.5"}>
       {!isDealCardPreGeneration && !isTargetMissing && (
         <>
-          {(!activeReadiness.blindResult.isValid || !activeReadiness.priceBandValid) && (
+          {(!activeReadiness.blindResult.isValid ||
+            !activeReadiness.priceBandValid ||
+            activeReadiness.priceConflicts.length > 0) && (
             <p
               data-testid="dealcard-presend-readiness-alert"
               role="status"
@@ -3590,7 +3999,9 @@ function DealCardsWorkspaceInner() {
             >
               {!activeReadiness.blindResult.isValid
                 ? `⚠ 비공개 점검 필요: ${activeReadiness.blindResult.violations[0]?.reason}`
-                : `⚠ 가격대 점검 필요: ${activeReadiness.priceBandReason}`}
+                : !activeReadiness.priceBandValid
+                ? `⚠ 가격대 점검 필요: ${activeReadiness.priceBandReason}`
+                : `⚠ 호가 불일치: ${activeReadiness.priceConflicts[0]?.reason}`}
             </p>
           )}
           <p
@@ -3701,13 +4112,13 @@ function DealCardsWorkspaceInner() {
       />
     ) : undefined;
 
-  const activeSavedTimestampRaw =
-    activeItem && syncedServerIds.has(activeItem.id)
-      ? (activeItem as { updatedAtIso?: string }).updatedAtIso || activeItem.updatedAt
+  const activeServerSavedAtRaw =
+    resolvedActiveId && syncedServerIds.has(resolvedActiveId)
+      ? lastServerSavedAtById[resolvedActiveId] ?? null
       : null;
   const activeSavedTimestamp =
-    activeSavedTimestampRaw && Number.isFinite(new Date(activeSavedTimestampRaw).getTime())
-      ? activeSavedTimestampRaw
+    activeServerSavedAtRaw && Number.isFinite(new Date(activeServerSavedAtRaw).getTime())
+      ? activeServerSavedAtRaw
       : null;
 
   return (
@@ -3749,11 +4160,13 @@ function DealCardsWorkspaceInner() {
         previewSlot={previewSlot}
         primaryActionSlot={primaryActionSlot}
         saveState={
-          autosave.status === "idle" && activeItem && syncedServerIds.has(activeItem.id)
+          activeConflict
+            ? "conflict"
+            : autosave.status === "idle" && activeItem && syncedServerIds.has(activeItem.id)
             ? "saved"
             : autosave.status
         }
-        lastSavedAt={autosave.lastSavedAt ?? activeSavedTimestamp}
+        lastSavedAt={activeSavedTimestamp ?? autosave.lastSavedAt}
         onRetrySave={() => {
           void handleFlushSave();
         }}

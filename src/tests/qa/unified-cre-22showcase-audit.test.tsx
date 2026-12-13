@@ -409,7 +409,10 @@ async function mapImScenarioToRun(sc: ShowcaseImScenario): Promise<ImPpgtScoreRe
       monthlyRentManwon: r.monthlyRentManwon,
       maintenanceManwon: r.maintenanceManwon,
       leaseExpiry: r.leaseExpiry,
-      status: r.status,
+      status:
+        r.status === 'owner' || r.status === 'occupied' || r.status === 'vacant'
+          ? r.status
+          : 'vacant',
     }));
   }
 

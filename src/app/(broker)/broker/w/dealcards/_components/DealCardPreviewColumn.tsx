@@ -36,6 +36,9 @@ export interface DealCardPreviewColumnProps {
   viewFilter?: DealCardPreviewViewFilter;
   onViewFilterChange?: (next: DealCardPreviewViewFilter) => void;
   hideModeTabs?: boolean;
+  imTargetHref?: string;
+  imTargetStatus?: "linked" | "ambiguous" | "none";
+  onOpenImTarget?: (href: string) => void;
   onStartInput: () => void;
   onResyncPublished: () => void;
   onSkipMemoManual: () => void;
@@ -64,6 +67,9 @@ export function DealCardPreviewColumn({
   viewFilter,
   onViewFilterChange,
   hideModeTabs = false,
+  imTargetHref,
+  imTargetStatus,
+  onOpenImTarget,
   onStartInput,
   onResyncPublished,
   onSkipMemoManual,
@@ -293,15 +299,35 @@ export function DealCardPreviewColumn({
             >
               📰 이번 호 부동산뉴스 초안에 담기 →
             </Link>
-            <Link
-              href={`/broker/w/im?buildingId=${encodeURIComponent(normalizedDealId)}`}
-              data-testid="dealcard-handoff-im-link"
-              className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-300 bg-white/90 px-3 py-2 text-sm font-bold text-[#1D1D1F] transition hover:bg-slate-50"
-            >
-              {linkedImSummary
-                ? "📊 연결된 제안서(IM) 열기 →"
-                : "📊 이 매물로 제안서(IM) 만들기 →"}
-            </Link>
+            {(() => {
+              const resolvedImHref =
+                imTargetHref || `/broker/w/im?buildingId=${encodeURIComponent(normalizedDealId)}`;
+              const resolvedImStatus =
+                imTargetStatus ?? (linkedImSummary ? "linked" : "none");
+              const handoffImLabel =
+                resolvedImStatus === "linked"
+                  ? "📊 연결된 제안서(IM) 열기 →"
+                  : resolvedImStatus === "ambiguous"
+                  ? "📊 제안서(IM) 버전 선택 →"
+                  : "📊 이 매물로 제안서(IM) 만들기 →";
+              return (
+                <Link
+                  href={resolvedImHref}
+                  data-testid="dealcard-handoff-im-link"
+                  onClick={(e) => {
+                    if (!onOpenImTarget) return;
+                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+                      return;
+                    }
+                    e.preventDefault();
+                    onOpenImTarget(resolvedImHref);
+                  }}
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-300 bg-white/90 px-3 py-2 text-sm font-bold text-[#1D1D1F] transition hover:bg-slate-50"
+                >
+                  {handoffImLabel}
+                </Link>
+              );
+            })()}
           </div>
         </div>
       )}

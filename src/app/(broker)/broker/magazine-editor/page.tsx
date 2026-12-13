@@ -1,7 +1,9 @@
 "use client";
 
-import React, { Suspense, useCallback, useEffect, useMemo } from "react";
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { Copy, Save, Trash2 } from "lucide-react";
+import { reconcileEditionSurfaceCount } from "@/lib/magazine/issue-reconcile";
+import { copyText } from "@/lib/ux/clipboard";
 import { WorkspaceShell } from "@/components/workspace/WorkspaceShell";
 import { EditorHeaderActionButton } from "@/components/workspace/list/WorkspaceList";
 import {
@@ -61,6 +63,9 @@ function MagazineEditorWorkspace() {
   const s = useNewsletterStudioDraftState();
 
   const curation = useNewsletterCurationAndCharts({
+    editionId: s.editionId,
+    editionGenerationRef: s.editionGenerationRef,
+    userEditGenerationRef: s.userEditGenerationRef,
     cadence: s.cadence, issueYear: s.issueYear, issueMonth: s.issueMonth,
     monthlyRegion: s.monthlyRegion, setMonthlyRegion: s.setMonthlyRegion,
     monthlyPairId: s.monthlyPairId, setMonthlyPairId: s.setMonthlyPairId,
@@ -116,6 +121,20 @@ function MagazineEditorWorkspace() {
     ? s.segmentEligibleCounts[s.targetSegment]
     : selectedAudienceCount;
 
+  const [conflictCompareOpen, setConflictCompareOpen] = useState(false);
+  const [conflictMergeHeadline, setConflictMergeHeadline] = useState("");
+  const [conflictMergeBriefing, setConflictMergeBriefing] = useState("");
+  const [conflictMergeLoading, setConflictMergeLoading] = useState(false);
+  const [conflictMergeNotice, setConflictMergeNotice] = useState<string | null>(null);
+  const [localDraftCompareOpen, setLocalDraftCompareOpen] = useState(false);
+
+  const openConflictCompareModal = useCallback(() => {
+    setConflictMergeHeadline(s.headline);
+    setConflictMergeBriefing(s.briefingBody);
+    setConflictMergeNotice(null);
+    setConflictCompareOpen(true);
+  }, [s.headline, s.briefingBody]);
+
   const dispatch = useNewsletterPublishAndDispatch({
     activeStep: s.activeStep, setActiveStep: s.setActiveStep, cadence: s.cadence, autoMeta: s.autoMeta,
     issueDateStr: s.issueDateStr, setIssueDateStr: s.setIssueDateStr,
@@ -136,6 +155,13 @@ function MagazineEditorWorkspace() {
     subscriberCount: s.subscriberCount,
     selectedAudienceCount,
     eligibleAudienceCount,
+    segmentCounts: s.segmentCounts,
+    segmentEligibleCounts: s.segmentEligibleCounts,
+    setSubscriberCount: s.setSubscriberCount,
+    setSegmentCounts: s.setSegmentCounts,
+    setSegmentEligibleCounts: s.setSegmentEligibleCounts,
+    autosaveStatus: s.autosave.status,
+    onOpenConflictCompare: openConflictCompareModal,
     brokerId: s.brokerId, brokerSlug: s.brokerSlug, setBrokerSlug: s.setBrokerSlug,
     brokerName: s.brokerName, brokerOffice: s.brokerOffice, brokerPhone: s.brokerPhone,
     savingLockRef: s.savingLockRef, scopeUidRef: s.scopeUidRef, hydratedSlotKeyRef: s.hydratedSlotKeyRef,
@@ -221,7 +247,35 @@ function MagazineEditorWorkspace() {
 
   const activeReaderPreviewUrl = appendTargetSegmentToUrl(s.publishedUrl, s.targetSegment);
   const hasContentDraftGlobal =
-    s.briefingBody.trim().length > 0 || s.selectedDealIds.length > 0;
+    s.briefingBody.trim().length > 0 ||
+    s.selectedDealIds.length > 0 ||
+    s.unitIssues.some(
+      (iss) => iss.title.trim().length > 0 || iss.brief.trim().length > 0,
+    );
+  const isAllEnabledContentAuthored = useMemo(() => {
+    const fieldNoteOk =
+      !isSectionEnabled("field_note") || s.briefingBody.trim().length > 0;
+    const newsOk =
+      !isSectionEnabled("news_curation") ||
+      s.unitIssues.some(
+        (iss) => iss.title.trim().length > 0 || iss.brief.trim().length > 0,
+      );
+    const dealsOk =
+      !isSectionEnabled("featured_deals") || s.selectedDealIds.length > 0;
+    const marketDataOk =
+      s.cadence !== "monthly" ||
+      !isSectionEnabled("market_data") ||
+      (s.monthlyCharts.length > 0 && !curation.monthlyStatsError);
+    return fieldNoteOk && newsOk && dealsOk && marketDataOk;
+  }, [
+    isSectionEnabled,
+    s.briefingBody,
+    s.unitIssues,
+    s.selectedDealIds.length,
+    s.cadence,
+    s.monthlyCharts.length,
+    curation.monthlyStatsError,
+  ]);
   const isContentStaleBanner = (() => {
     if (!hasContentDraftGlobal || s.isPublished || !s.lastSavedAt) {
       return false;
@@ -255,7 +309,7 @@ function MagazineEditorWorkspace() {
                       tab.key === "title"
                         ? s.headline.trim().length > 0
                         : tab.key === "content"
-                          ? hasContentDraftGlobal && !isStaleContentDraft
+                          ? isAllEnabledContentAuthored && !isStaleContentDraft
                           : tab.key === "send"
                             ? s.isPublished && s.saveState === "saved"
                             : false;
@@ -332,6 +386,12 @@ function MagazineEditorWorkspace() {
             s.isPublished &&
             Boolean(activeReaderPreviewUrl)
           }
+          retryCopyUrl={dispatch.retryCopyUrl}
+          onRetryCopyUrl={() => {
+            void dispatch.handleRetryCopyUrl();
+          }}
+          hasPendingLocalDraft={Boolean(s.pendingLocalDraftRestore)}
+          onOpenLocalDraftCompare={() => setLocalDraftCompareOpen(true)}
         />
 
         {s.isPublished && activeReaderPreviewUrl && s.activeStep !== "send" && (
@@ -341,25 +401,38 @@ function MagazineEditorWorkspace() {
           >
             <div className="min-w-0 flex-1 space-y-0.5">
               <p className="text-sm font-bold text-[#1D1D1F]">
-                {previewLifecycle === "published_dirty"
-                  ? "발행본에 아직 반영되지 않은 수정이 있습니다"
-                  : "공개 독자 화면 링크"}
+                {dispatch.originState === "conflict_or_error"
+                  ? "서버 원고와 충돌이 있습니다 · 비교 후 해결해 주세요"
+                  : dispatch.originState === "published_dirty"
+                    ? "공개본 이후 수정 사항이 있습니다 (기존 공개 링크는 유지됨)"
+                    : "공개 독자 화면 링크"}
               </p>
               <p className="truncate font-mono text-sm text-[#515154]">
                 {activeReaderPreviewUrl}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-              {previewLifecycle === "published_dirty" && (
+              {dispatch.originState === "conflict_or_error" ? (
                 <button
                   type="button"
-                  data-testid="newsletter-inline-resync-btn"
-                  disabled={dispatch.sending || s.saveState === "saving"}
-                  onClick={() => void dispatch.handleServerSave({ saveAsDraft: false })}
-                  className="min-h-[44px] rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] px-3 py-1.5 text-sm font-bold text-white disabled:opacity-50 cursor-pointer"
+                  data-testid="newsletter-inline-conflict-btn"
+                  onClick={openConflictCompareModal}
+                  className="min-h-[44px] rounded-md bg-amber-600 hover:bg-amber-700 px-3 py-1.5 text-sm font-bold text-white cursor-pointer"
                 >
-                  발행본에 수정 반영
+                  서버 원고와 내 원고 비교
                 </button>
+              ) : (
+                dispatch.originState === "published_dirty" && (
+                  <button
+                    type="button"
+                    data-testid="newsletter-inline-resync-btn"
+                    disabled={dispatch.sending || s.saveState === "saving"}
+                    onClick={() => void dispatch.handlePublishWebOnly()}
+                    className="min-h-[44px] rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] px-3 py-1.5 text-sm font-bold text-white disabled:opacity-50 cursor-pointer"
+                  >
+                    수정한 내용 검토 후 공개
+                  </button>
+                )
               )}
               <a
                 href={activeReaderPreviewUrl}
@@ -376,7 +449,7 @@ function MagazineEditorWorkspace() {
                 onClick={() => void dispatch.handleCopyLink()}
                 className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-900 hover:bg-slate-100 cursor-pointer"
               >
-                복사
+                {dispatch.originState === "published_dirty" ? "기존 공개본 링크 복사" : "복사"}
               </button>
             </div>
           </div>
@@ -515,11 +588,23 @@ function MagazineEditorWorkspace() {
             yearMonthLabel={s.autoMeta.yearMonthLabel}
             regionFocus={s.regionFocus}
             headline={s.headline}
+            summary={s.summary}
+            saveState={s.saveState}
+            onOpenConflictCompare={openConflictCompareModal}
+            onRetrySave={() => {
+              if (!s.isPublished && isUuidLike(s.editionId)) {
+                void s.autosave.saveNow();
+                return;
+              }
+              void dispatch.handleDraftSaveClick();
+            }}
             sections={s.sections}
             isSectionEnabled={isSectionEnabled}
             onToggleSection={curation.handleToggleSection}
             monthlyRegion={s.monthlyRegion} monthlyPairId={s.monthlyPairId}
             monthlyCharts={s.monthlyCharts} monthlyLiveDbAvailable={s.monthlyLiveDbAvailable}
+            monthlyStatsError={curation.monthlyStatsError}
+            txCompletenessStatus={curation.txCompletenessStatus}
             onChangeMonthlyRegion={curation.handleChangeMonthlyRegion}
             onChangeMonthlyPair={curation.handleChangeMonthlyPair}
             onUpdateMonthlyChartField={curation.handleUpdateMonthlyChartField}
@@ -535,6 +620,36 @@ function MagazineEditorWorkspace() {
             onChangeUnitIssues={(next) => {
               s.setUnitIssues(next); s.persistLocalDraft({ unitIssues: next });
             }}
+            onReconcileSurfaceCounts={() => {
+              const res = reconcileEditionSurfaceCount({
+                headline: s.headline,
+                summary: s.summary,
+                briefingBody: s.briefingBody,
+                unitIssues: s.unitIssues,
+              });
+              if (res.changed || res.unitIssues !== s.unitIssues) {
+                s.setHeadline(res.headline);
+                s.setSummary(res.summary);
+                s.setBriefingBody(res.briefingBody);
+                s.setUnitIssues(res.unitIssues);
+                s.persistLocalDraft({
+                  headline: res.headline,
+                  summary: res.summary,
+                  briefingBody: res.briefingBody,
+                  unitIssues: res.unitIssues,
+                });
+                s.setStatusBanner({
+                  tone: "success",
+                  message: "제목·요약·브리핑의 수치를 최신 이슈 기준으로 일괄 정정했습니다.",
+                });
+              }
+            }}
+            candidateIssues={curation.candidateIssues}
+            pendingAiClusterDiff={curation.pendingAiClusterDiff}
+            onApplyCandidateIssue={curation.applyCandidateIssueToUnit}
+            onDismissAiClusterDiff={curation.dismissAiClusterDiff}
+            lastEditedIssueId={s.lastEditedIssueId}
+            onRecordEditedIssueId={s.recordEditedIssueId}
             newsPool={s.newsPool} preferredRegions={s.preferredRegions} preferredChannels={s.preferredChannels}
             deals={s.deals} selectedDeals={selectedDeals} selectedDealIds={s.selectedDealIds}
             onToggleDeal={curation.handleToggleDeal} dealComments={s.dealComments}
@@ -554,14 +669,20 @@ function MagazineEditorWorkspace() {
 
         {s.activeStep === "send" && (
           <NewsletterSendStepPanel
-            editionId={s.editionId} headline={s.headline} briefingBody={s.briefingBody}
+            editionId={s.editionId}
+            originState={dispatch.originState}
+            headline={s.headline} briefingBody={s.briefingBody}
             selectedDealCount={s.selectedDealIds.length}
             enabledNewsCount={isSectionEnabled("news_curation") ? s.unitIssues.length : 0}
             briefingEnabled={isSectionEnabled("field_note")} dealsEnabled={isSectionEnabled("featured_deals")}
             newsEnabled={isSectionEnabled("news_curation")} targetSegment={s.targetSegment}
             onChangeTargetSegment={(nextSeg) => { s.setTargetSegment(nextSeg); s.persistLocalDraft({ targetSegment: nextSeg }); }}
             sendMode={s.sendMode}
-            onChangeSendMode={(nextMode) => { s.setSendMode(nextMode); s.persistLocalDraft({ sendMode: nextMode }); }}
+            onChangeSendMode={(nextMode) => {
+              s.userSelectedSendModeRef.current = true;
+              s.setSendMode(nextMode);
+              s.persistLocalDraft({ sendMode: nextMode });
+            }}
             subscriberCount={s.subscriberCount} highInterestCount={s.highInterestCount}
             segmentCounts={s.segmentCounts} segmentEligibleCounts={s.segmentEligibleCounts}
             selectedAudienceCount={selectedAudienceCount} emailBlocked={dispatch.emailBlocked}
@@ -576,7 +697,11 @@ function MagazineEditorWorkspace() {
             onBulkSubscribersImported={curation.handleBulkSubscribersImported}
             onKakaoShare={() => void dispatch.handleKakaoShare()} onCopyLink={() => void dispatch.handleCopyLink()}
             onCopyKakaoGreeting={() => void dispatch.handleCopyKakaoGreeting()}
-            onPublishWebOnly={(opts) => void dispatch.handlePublishWebOnly(opts)}
+            onCopyGreetingOnly={() => void dispatch.handleCopyGreetingOnly()}
+            retryCopyUrl={dispatch.retryCopyUrl}
+            onRetryCopyUrl={() => void dispatch.handleRetryCopyUrl()}
+            onOpenConflictCompare={openConflictCompareModal}
+            onPublishWebOnly={() => void dispatch.handlePublishWebOnly()}
             onBackToContent={() => s.handleSelectStep("content")}
             onSendSelected={(opts) => void dispatch.handleSendSelected(opts)}
           />
@@ -597,6 +722,9 @@ function MagazineEditorWorkspace() {
             deals={s.deals.map((d) => ({ id: d.id, title: d.title }))}
             deliveredRecipientIds={dispatch.deliveredRecipientIds}
             meaningfulReplierIds={dispatch.meaningfulReplierIds}
+            meaningfulUniqueReplierCount={dispatch.meaningfulUniqueReplierCount}
+            meaningfulReplyEventCount={dispatch.meaningfulReplyEventCount}
+            receiptsStatus={dispatch.receiptsStatus}
             offlineReplies={dispatch.offlineReplies} onLogOfflineReply={dispatch.logOfflineReply}
             historyScope={dispatch.historyScope}
             onToggleHistoryScope={() => {
@@ -653,6 +781,7 @@ function MagazineEditorWorkspace() {
         cadence={s.cadence}
         monthlyRegion={s.monthlyRegion}
         monthlyCharts={s.monthlyCharts}
+        monthlyStatsError={curation.monthlyStatsError}
         formattedPreviewBriefing={formattedPreviewBriefing}
         unitIssues={s.unitIssues}
         selectedDeals={selectedDeals}
@@ -674,6 +803,7 @@ function MagazineEditorWorkspace() {
     <div className={hideMobilePrimaryMirror ? "hidden xl:block" : undefined}>
       <NewsletterPrimaryActionButton
         isPublished={s.isPublished}
+        originState={dispatch.originState}
         previewLifecycle={previewLifecycle}
         activeStep={s.activeStep}
         headline={s.headline}
@@ -686,7 +816,8 @@ function MagazineEditorWorkspace() {
         onDraftSaveClick={() => void dispatch.handleDraftSaveClick()}
         onSelectSendStep={() => s.handleSelectStep("send")}
         onSendSelected={(opts) => void dispatch.handleSendSelected(opts)}
-        onPublishWebOnly={(opts) => void dispatch.handlePublishWebOnly(opts)}
+        onPublishWebOnly={() => void dispatch.handlePublishWebOnly()}
+        onOpenConflictCompare={openConflictCompareModal}
       />
     </div>
   );
@@ -760,23 +891,20 @@ function MagazineEditorWorkspace() {
         saveState={s.saveState}
         lastSavedAt={s.lastSavedAt}
         onRetrySave={() => {
-          if (!s.isPublished && isUuidLike(s.editionId)) {
-            void s.autosave.saveNow().then((ok) => {
-              if (!ok) void dispatch.handleServerSave({ saveAsDraft: true });
-            });
+          if (s.autosave.status === "conflict") {
+            openConflictCompareModal();
             return;
           }
-          void dispatch.handleServerSave({ saveAsDraft: !s.isPublished });
+          if (!s.isPublished && isUuidLike(s.editionId)) {
+            void s.autosave.saveNow();
+            return;
+          }
+          void dispatch.handleDraftSaveClick();
         }}
         onResolveConflict={() => {
-          if (!s.isPublished && isUuidLike(s.editionId)) {
-            void s.autosave.overwriteNow().then((ok) => {
-              if (!ok) void dispatch.handleServerSave({ saveAsDraft: true });
-            });
-            return;
-          }
-          void dispatch.handleServerSave({ saveAsDraft: !s.isPublished });
+          openConflictCompareModal();
         }}
+        onOpenConflictCompare={openConflictCompareModal}
         onManualSync={() => {
           void s.handleManualSync();
         }}
@@ -793,6 +921,341 @@ function MagazineEditorWorkspace() {
         onCancel={() => s.setPendingDeleteEdition(null)}
         onConfirm={() => void s.handleConfirmDeleteEdition()}
       />
+
+      {conflictCompareOpen && (
+        <div
+          data-testid="conflict-compare-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label="서버 원고와 내 원고 비교"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+        >
+          <div className="w-full max-w-2xl rounded-2xl border border-slate-200 bg-white p-5 shadow-xl space-y-4">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-3">
+              <div>
+                <h2 className="text-lg font-extrabold text-slate-900">
+                  서버 원고와 내 원고 비교
+                </h2>
+                <p className="text-xs font-medium text-slate-600">
+                  자동 덮어쓰기를 중단하고 원고를 보호하고 있습니다. 서버본을 선택하거나 차이를 병합해 저장해 주세요.
+                </p>
+              </div>
+              <button
+                type="button"
+                data-testid="conflict-compare-close-btn"
+                onClick={() => setConflictCompareOpen(false)}
+                className="min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                닫기
+              </button>
+            </div>
+
+            {conflictMergeNotice && (
+              <div
+                role="status"
+                data-testid="conflict-compare-notice"
+                className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900"
+              >
+                {conflictMergeNotice}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
+                <p className="text-xs font-extrabold text-slate-700">
+                  서버 최신 원고{" "}
+                  {s.autosave.conflictInfo?.currentUpdatedAt
+                    ? `(${s.autosave.conflictInfo.currentUpdatedAt})`
+                    : ""}
+                </p>
+                <p className="text-sm font-bold text-slate-900">
+                  {s.autosave.conflictInfo?.currentEdition?.title || "(서버 제목 정보 없음)"}
+                </p>
+                <p className="text-xs text-slate-700 whitespace-pre-wrap max-h-40 overflow-y-auto">
+                  {String(
+                    s.autosave.conflictInfo?.currentEdition?.content?.briefing_body_md ??
+                      s.autosave.conflictInfo?.currentEdition?.content?.briefing ??
+                      s.autosave.conflictInfo?.currentEdition?.field_note?.comment ??
+                      "서버 본문과 비교해 병합할 내용을 오른쪽에서 다듬어 주세요.",
+                  )}
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-blue-200 bg-blue-50/40 p-3 space-y-2">
+                <p className="text-xs font-extrabold text-blue-900">내 원고 (병합 편집 가능)</p>
+                <input
+                  type="text"
+                  data-testid="conflict-merge-headline-input"
+                  aria-label="병합할 표지 제목"
+                  value={conflictMergeHeadline}
+                  onChange={(e) => setConflictMergeHeadline(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-bold text-slate-900"
+                />
+                <textarea
+                  data-testid="conflict-merge-briefing-input"
+                  aria-label="병합할 브리핑 본문"
+                  value={conflictMergeBriefing}
+                  onChange={(e) => setConflictMergeBriefing(e.target.value)}
+                  rows={5}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 pt-3">
+              <button
+                type="button"
+                data-testid="conflict-choose-server-btn"
+                onClick={() => {
+                  const srv = s.autosave.conflictInfo?.currentEdition;
+                  if (srv) {
+                    s.chooseServerInConflictCompare(srv);
+                  } else {
+                    s.autosave.acceptServerState(
+                      s.autosave.conflictInfo?.currentUpdatedAt ?? null,
+                    );
+                    s.setSaveState("saved");
+                  }
+                  setConflictCompareOpen(false);
+                }}
+                className="min-h-[44px] rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-bold text-slate-800 hover:bg-slate-50 cursor-pointer"
+              >
+                서버본 선택
+              </button>
+              <button
+                type="button"
+                data-testid="conflict-copy-local-btn"
+                onClick={() => {
+                  const text = [
+                    conflictMergeHeadline.trim(),
+                    conflictMergeBriefing.trim(),
+                    ...s.unitIssues.map((iss, i) => `${i + 1}. ${iss.title}\n${iss.brief}`),
+                  ]
+                    .filter(Boolean)
+                    .join("\n\n");
+                  void copyText(text).then((ok) => {
+                    setConflictMergeNotice(
+                      ok
+                        ? "내 수정본을 클립보드에 복사했습니다."
+                        : "클립보드 복사가 차단되었습니다. 오른쪽 입력창에서 직접 복사해 주세요.",
+                    );
+                  });
+                }}
+                className="min-h-[44px] rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-bold text-slate-800 hover:bg-slate-50 cursor-pointer"
+              >
+                내 수정본 복사
+              </button>
+              <button
+                type="button"
+                data-testid="conflict-merge-save-btn"
+                disabled={conflictMergeLoading}
+                onClick={() => {
+                  const comparedUpdatedAt =
+                    s.autosave.conflictInfo?.currentEdition?.updated_at ??
+                    s.autosave.conflictInfo?.currentUpdatedAt ??
+                    null;
+                  setConflictMergeLoading(true);
+                  setConflictMergeNotice(null);
+                  void s
+                    .applyMergedConflictAndSave(
+                      {
+                        headline: conflictMergeHeadline,
+                        briefingBody: conflictMergeBriefing,
+                        unitIssues: s.unitIssues,
+                      },
+                      comparedUpdatedAt,
+                    )
+                    .then((ok) => {
+                      setConflictMergeLoading(false);
+                      if (ok) {
+                        setConflictCompareOpen(false);
+                      } else {
+                        setConflictMergeNotice(
+                          "그사이 서버 원고가 다시 갱신되었거나 저장에 실패했습니다. 최신 서버 원고와 다시 비교해 주세요.",
+                        );
+                      }
+                    });
+                }}
+                className="min-h-[44px] rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-2 text-sm font-extrabold text-white disabled:opacity-50 cursor-pointer"
+              >
+                {conflictMergeLoading ? "병합 저장 중…" : "차이 병합 후 저장"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {localDraftCompareOpen && s.pendingLocalDraftRestore && (
+        <div
+          data-testid="local-draft-compare-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label="이 기기에 저장된 수정본 비교"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+        >
+          <div className="w-full max-w-xl rounded-2xl border border-slate-200 bg-white p-5 shadow-xl space-y-4">
+            <h2 className="text-lg font-extrabold text-slate-900">
+              이 기기에 저장된 수정본 비교
+            </h2>
+            <p className="text-sm text-slate-700">
+              서버 원고를 먼저 안전하게 불러왔습니다. 이 기기에 남아 있던 미저장 수정본을 적용할지, 서버 원고를 유지할지 선택해 주세요.
+            </p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-1">
+                <p className="font-extrabold text-slate-700">서버 원고 (현재 화면)</p>
+                <p className="font-bold text-slate-900">
+                  {s.pendingLocalDraftRestore.serverEdition.title || "(제목 없음)"}
+                </p>
+                <p className="text-slate-700 line-clamp-4 whitespace-pre-wrap">
+                  {s.pendingLocalDraftRestore.serverEdition.briefingBody || "(본문 없음)"}
+                </p>
+              </div>
+              <div className="rounded-xl border border-blue-200 bg-blue-50/40 p-3 space-y-1">
+                <p className="font-extrabold text-blue-900">이 기기 수정본</p>
+                <p className="font-bold text-slate-900">
+                  {typeof s.pendingLocalDraftRestore.localDraft.headline === "string" &&
+                  s.pendingLocalDraftRestore.localDraft.headline
+                    ? s.pendingLocalDraftRestore.localDraft.headline
+                    : "(제목 없음)"}
+                </p>
+                <p className="text-slate-700 line-clamp-4 whitespace-pre-wrap">
+                  {typeof s.pendingLocalDraftRestore.localDraft.briefingBody === "string" &&
+                  s.pendingLocalDraftRestore.localDraft.briefingBody
+                    ? s.pendingLocalDraftRestore.localDraft.briefingBody
+                    : "(본문 없음)"}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 pt-3">
+              <button
+                type="button"
+                data-testid="local-draft-close-btn"
+                onClick={() => setLocalDraftCompareOpen(false)}
+                className="min-h-[44px] rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                닫기
+              </button>
+              <button
+                type="button"
+                data-testid="local-draft-keep-server-btn"
+                onClick={() => {
+                  s.keepServerBaselineForLocalDraft();
+                  setLocalDraftCompareOpen(false);
+                }}
+                className="min-h-[44px] rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-bold text-slate-800 hover:bg-slate-50 cursor-pointer"
+              >
+                서버 기준 유지
+              </button>
+              <button
+                type="button"
+                data-testid="local-draft-apply-btn"
+                onClick={() => {
+                  s.applyLocalDraftRestore();
+                  setLocalDraftCompareOpen(false);
+                }}
+                className="min-h-[44px] rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-2 text-sm font-extrabold text-white cursor-pointer"
+              >
+                이 기기 수정본 불러오기
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {dispatch.pendingPublishConfirm && (
+        <div
+          data-testid="w04-publish-confirm-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label="웹 공개 확인"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xl space-y-4">
+            <h2 className="text-lg font-extrabold text-slate-900">
+              {dispatch.pendingPublishConfirm.isRepublishDirty
+                ? "수정한 내용을 공개본에 반영할까요?"
+                : "웹에 공개할까요?"}
+            </h2>
+            <p className="text-sm font-medium text-slate-700">
+              링크가 있는 사람은 이 호를 볼 수 있습니다. 이메일은 발송되지 않습니다.
+            </p>
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                data-testid="w04-publish-confirm-cancel-btn"
+                onClick={dispatch.cancelPendingPublish}
+                className="min-h-[44px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                취소
+              </button>
+              <button
+                type="button"
+                data-testid="w04-publish-confirm-submit-btn"
+                disabled={dispatch.sending}
+                onClick={() => void dispatch.confirmPendingPublish()}
+                className="min-h-[44px] rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-2 text-sm font-extrabold text-white disabled:opacity-50 cursor-pointer"
+              >
+                {dispatch.sending ? "공개 중…" : "공개 확정"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {dispatch.pendingSendConfirm && (
+        <div
+          data-testid="w04-send-confirm-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label="발송 대상 최종 확인"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xl space-y-4">
+            <h2 className="text-lg font-extrabold text-slate-900">
+              {dispatch.pendingSendConfirm.audienceLabel}{" "}
+              {dispatch.pendingSendConfirm.eligibleCount}명에게 이메일{" "}
+              {dispatch.pendingSendConfirm.scheduleMorning ? "예약 " : ""}보내기
+            </h2>
+            {dispatch.pendingSendConfirm.countChangedNotice && (
+              <div
+                role="alert"
+                data-testid="w04-send-count-changed-alert"
+                className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-bold text-amber-900"
+              >
+                {dispatch.pendingSendConfirm.countChangedNotice}
+              </div>
+            )}
+            <p className="text-sm text-slate-700">
+              {dispatch.pendingSendConfirm.requiresPublishFirst
+                ? "공개 링크가 생성되며 동시에 선택한 수신 대상에게만 발송됩니다."
+                : "선택한 수신 동의 고객에게만 발송됩니다."}
+            </p>
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                data-testid="w04-send-confirm-cancel-btn"
+                onClick={dispatch.cancelPendingSend}
+                className="min-h-[44px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                취소
+              </button>
+              <button
+                type="button"
+                data-testid="w04-send-confirm-submit-btn"
+                disabled={dispatch.sending}
+                onClick={() => void dispatch.confirmPendingSend()}
+                className="min-h-[44px] rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-2 text-sm font-extrabold text-white disabled:opacity-50 cursor-pointer"
+              >
+                {dispatch.sending
+                  ? "처리 중…"
+                  : `${dispatch.pendingSendConfirm.audienceLabel} ${dispatch.pendingSendConfirm.eligibleCount}명에게 ${
+                      dispatch.pendingSendConfirm.scheduleMorning ? "예약 발송" : "발송 실행"
+                    }`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

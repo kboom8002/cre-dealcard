@@ -1,4 +1,12 @@
 import type { RentRollRowItem } from "@/lib/rent-roll/tsv-parser";
+import { normalizeFloorName } from "@/lib/rent-roll/tsv-parser";
+import {
+  getRentRollRowContractGroupKey,
+  getRentRollRowMonthlyRentManwon,
+  isRentRollRowRevenueExcluded,
+  resolveEffectiveRentRollStatus,
+  summarizeRentRollContracts,
+} from "@/lib/rent-roll/summarize-contracts";
 import type { ImAxiosHighlight } from "../_components/im-workspace-types";
 
 export interface ImFieldSourceInfo {
@@ -107,134 +115,463 @@ export function extractBriefHeadlineClip(rawBrief: string, maxLen = 28): string 
   return candidate.replace(/[0-9.,]+$/, "").trim() || candidate.trim();
 }
 
+export type StaleHighlightItemKind =
+  | "current_yield"
+  | "cap_rate"
+  | "expected_yield"
+  | "unit_rent"
+  | "expected_rent"
+  | "total_rent"
+  | "asking_price"
+  | "unconfirmed_occupancy";
+
+export interface StaleHighlightMatchItem {
+  id: string;
+  field: "headline" | "brief";
+  kind: StaleHighlightItemKind;
+  token: string;
+  targetLabel: string;
+  expectedDisplay: string;
+  replacementText: string;
+  start: number;
+  end: number;
+}
+
 export interface StaleHighlightCheckResult {
   hasStale: boolean;
+  isAcknowledged: boolean;
+  unresolvedStale: boolean;
   staleTokens: string[];
   signature: string;
+  items: StaleHighlightMatchItem[];
+}
+
+export interface LiveImUnitFact {
+  floor: string;
+  unit: string;
+  monthlyRentManwon: number;
+  depositManwon: number;
 }
 
 export interface LiveImNumericFacts {
+  factRevision?: string;
   askingPriceManwon: number;
   totalDepositManwon: number;
   totalRentManwon: number;
   calculatedYield: number;
   capRatePct?: number;
   expectedYieldPct?: number;
+  expectedRentManwon?: number;
+  expectedDepositManwon?: number;
+  unitFacts?: LiveImUnitFact[];
+  unconfirmedUnitCount?: number;
 }
 
-/**
- * IM-09: 장점 카드 문장 안에 적힌 수익률(%)·월세(만원)·매매가(억) 수치가
- * 현재 계산된 임대차표·희망가 수치와 불일치(정정 전 수치)인지 탐지한다.
- */
-export function detectStaleHighlightNumbers(
-  highlight: Pick<ImAxiosHighlight, "headline" | "brief">,
+export function computeImLiveFactRevision(
+  facts: Omit<LiveImNumericFacts, "factRevision">,
+): string {
+  const unitKey = (facts.unitFacts || [])
+    .map(
+      (u) =>
+        `${normalizeFloorName(u.floor || "")}:${String(u.unit || "").trim()}:${Math.round(
+          u.monthlyRentManwon || 0,
+        )}:${Math.round(u.depositManwon || 0)}`,
+    )
+    .join(",");
+  return [
+    Math.round(facts.askingPriceManwon || 0),
+    Math.round(facts.totalDepositManwon || 0),
+    Math.round(facts.totalRentManwon || 0),
+    Number((facts.calculatedYield || 0).toFixed(2)),
+    Number((facts.capRatePct || 0).toFixed(2)),
+    Number((facts.expectedYieldPct || 0).toFixed(2)),
+    Math.round(facts.expectedRentManwon || 0),
+    Math.round(facts.expectedDepositManwon || 0),
+    facts.unconfirmedUnitCount ?? 0,
+    unitKey,
+  ].join("|");
+}
+
+const HISTORICAL_CLAUSE_RE =
+  /(?:\d{4}\s*[./년-]\s*\d{1,2}\s*(?:월\s*)?기준|이전\s*공개본|종전\s*공개본|과거\s*(?:기준|실적|수치)|정정\s*전|당시\s*기준)/;
+const NON_YIELD_RATIO_PREFIX_RE =
+  /건폐율|용적률|공실|임대율|인상|상승|감소|증가|운영비\s*비율|지분|할인|보유세|수수료|취득세|대출|ltv/i;
+const RENEWAL_CONTEXT_RE =
+  /갱신|정상화|기대\s*수익률|예상\s*수익률|인상\s*후|조정\s*후|만실\s*가정/;
+const NOI_CAP_CONTEXT_RE =
+  /순수익률|자본환원|cap\s*rate|noi|운영비\s*(?:5%|차감)|매매가\s*기준/i;
+const UNIT_OR_FLOOR_REF_RE =
+  /(B\d+\s*호?|\d{1,4}\s*호|지하\s*\d+\s*층|\d+\s*층|\d+\s*F)/i;
+
+function extractLocalClause(text: string, idx: number, endIdx: number): {
+  clausePrefix: string;
+  clauseSuffix: string;
+  fullClause: string;
+} {
+  const before = text.slice(0, idx);
+  let lastSep = -1;
+  for (let i = before.length - 1; i >= Math.max(0, before.length - 50); i--) {
+    const ch = before[i];
+    if (ch === "\n" || ch === "·" || ch === "," || ch === "|" || ch === "(") {
+      lastSep = i;
+      break;
+    }
+    if (ch === "." && !(i > 0 && /\d/.test(before[i - 1]) && /\d/.test(before[i + 1] || ""))) {
+      lastSep = i;
+      break;
+    }
+  }
+  const clausePrefix = before.slice(lastSep + 1);
+  const after = text.slice(endIdx, endIdx + 36);
+  const afterSepIdx = after.search(/[\n·,|)]|\.(?!\d)/);
+  const clauseSuffix = afterSepIdx >= 0 ? after.slice(0, afterSepIdx) : after;
+  return {
+    clausePrefix,
+    clauseSuffix,
+    fullClause: `${clausePrefix} ${clauseSuffix}`,
+  };
+}
+
+function findMatchingUnitRentFact(
+  clausePrefix: string,
+  unitFacts: LiveImUnitFact[] | undefined,
+): { label: string; rentManwon: number } | null {
+  if (!Array.isArray(unitFacts) || unitFacts.length === 0) return null;
+
+  const unitMatch = clausePrefix.match(/(B?\d{2,4})\s*호/i);
+  if (unitMatch) {
+    const rawUnit = unitMatch[1].toUpperCase();
+    const matchedUnits = unitFacts.filter((u) => {
+      const normU = String(u.unit || "")
+        .replace(/\s+/g, "")
+        .replace(/호$/, "")
+        .toUpperCase();
+      return normU === rawUnit;
+    });
+    if (matchedUnits.length > 0) {
+      const sumRent =
+        Math.round(matchedUnits.reduce((s, u) => s + (u.monthlyRentManwon || 0), 0) * 10) / 10;
+      return { label: `${unitMatch[1]}호 월세`, rentManwon: sumRent };
+    }
+  }
+
+  const floorMatch = clausePrefix.match(/(지하\s*\d+\s*층|\d+\s*층|B\d+|\d+F)/i);
+  if (floorMatch) {
+    const normFloor = normalizeFloorName(floorMatch[1]);
+    const matchedFloors = unitFacts.filter(
+      (u) => normalizeFloorName(u.floor || "") === normFloor,
+    );
+    if (matchedFloors.length > 0) {
+      const sumRent =
+        Math.round(matchedFloors.reduce((s, u) => s + (u.monthlyRentManwon || 0), 0) * 10) / 10;
+      return { label: `${normFloor} 월세`, rentManwon: sumRent };
+    }
+  }
+
+  return null;
+}
+
+function scanFieldStaleItems(
+  rawText: string,
+  field: "headline" | "brief",
   facts: LiveImNumericFacts,
-): StaleHighlightCheckResult {
-  const text = `${highlight.headline || ""} ${highlight.brief || ""}`.trim();
-  if (!text) return { hasStale: false, staleTokens: [], staleTokensRaw: [], signature: "" } as StaleHighlightCheckResult;
+): StaleHighlightMatchItem[] {
+  const text = rawText || "";
+  if (!text.trim()) return [];
+  const items: StaleHighlightMatchItem[] = [];
 
-  const staleTokens: string[] = [];
-
-  // 1) Percentage checks (ignore %p delta, 100%, or area/far ratios preceded by 용적률/건폐율/지분/임대율/공실률/인상률)
+  // 1) Percentage checks (strict separation: current_yield vs cap_rate vs expected_yield)
   const pctRegex = /(\d+(?:\.\d+)?)\s*%/g;
   let m: RegExpExecArray | null;
   while ((m = pctRegex.exec(text)) !== null) {
     const token = m[0].replace(/\s+/g, "");
     const val = Number(m[1]);
     const idx = m.index;
-    const prefix = text.slice(Math.max(0, idx - 18), idx);
-    const suffix = text.slice(idx + m[0].length, idx + m[0].length + 4);
-    if (/^p\b/i.test(suffix)) continue;
-    if (/건폐율|용적률|공실|임대율|인상|상승|감소|증가|운영비|지분|할인|보유세/.test(prefix)) continue;
+    const endIdx = idx + m[0].length;
+    const rawSuffix = text.slice(endIdx, endIdx + 10);
+    if (/^\s*p\b/i.test(rawSuffix)) continue;
+
+    const { clausePrefix, clauseSuffix, fullClause } = extractLocalClause(text, idx, endIdx);
+    const shortPrefix = text.slice(Math.max(0, idx - 24), idx);
+    if (
+      NON_YIELD_RATIO_PREFIX_RE.test(clausePrefix) ||
+      NON_YIELD_RATIO_PREFIX_RE.test(shortPrefix) ||
+      /^\s*(?:인상|상승|감소|증가)/.test(clauseSuffix)
+    ) {
+      continue;
+    }
+    if (HISTORICAL_CLAUSE_RE.test(fullClause)) continue;
     if (!Number.isFinite(val) || val <= 0 || val >= 20) continue;
 
-    const validYields = [facts.calculatedYield, facts.capRatePct ?? 0, facts.expectedYieldPct ?? 0].filter(
-      (y) => Number.isFinite(y) && y > 0,
-    );
-    if (validYields.length > 0) {
-      const matchesAny = validYields.some((y) => Math.abs(y - val) <= 0.03);
-      if (!matchesAny && !staleTokens.includes(token)) {
-        staleTokens.push(token);
+    if (RENEWAL_CONTEXT_RE.test(fullClause)) {
+      const expYield = facts.expectedYieldPct ?? 0;
+      if (expYield > 0 && Math.abs(expYield - val) > 0.03) {
+        const expectedDisplay = `${expYield.toFixed(2)}%`;
+        items.push({
+          id: `${field}:pct:${idx}:${token}`,
+          field,
+          kind: "expected_yield",
+          token,
+          targetLabel: "갱신·기대수익률",
+          expectedDisplay,
+          replacementText: expectedDisplay,
+          start: idx,
+          end: endIdx,
+        });
+      }
+      continue;
+    }
+
+    if (NOI_CAP_CONTEXT_RE.test(fullClause)) {
+      const capRate = facts.capRatePct ?? 0;
+      if (capRate > 0 && Math.abs(capRate - val) > 0.03) {
+        const expectedDisplay = `${capRate.toFixed(2)}%`;
+        items.push({
+          id: `${field}:pct:${idx}:${token}`,
+          field,
+          kind: "cap_rate",
+          token,
+          targetLabel: "순수익률(NOI)",
+          expectedDisplay,
+          replacementText: expectedDisplay,
+          start: idx,
+          end: endIdx,
+        });
+      }
+      continue;
+    }
+
+    // Default: current yield (NEVER allow expectedYieldPct to excuse stale current yield)
+    if (Number.isFinite(facts.calculatedYield) && facts.calculatedYield > 0) {
+      if (Math.abs(facts.calculatedYield - val) > 0.03) {
+        const expectedDisplay = `${facts.calculatedYield.toFixed(2)}%`;
+        items.push({
+          id: `${field}:pct:${idx}:${token}`,
+          field,
+          kind: "current_yield",
+          token,
+          targetLabel: "현행 임대수익률",
+          expectedDisplay,
+          replacementText: expectedDisplay,
+          start: idx,
+          end: endIdx,
+        });
       }
     }
   }
 
-  // 2) Monthly rent mentions in 만원 (when clearly referring to 월세/임대료/수익)
-  if (facts.totalRentManwon > 0) {
-    const rentRegex = /(?:월\s*임대료|월\s*임대수익|월세|월\s*수익)\s*(?:약\s*)?([\d,]+(?:\.\d+)?)\s*만/g;
-    while ((m = rentRegex.exec(text)) !== null) {
-      const numVal = Number(m[1].replace(/,/g, ""));
-      const token = `${m[1]}만`;
-      if (Number.isFinite(numVal) && numVal > 0 && Math.abs(numVal - facts.totalRentManwon) >= 1) {
-        if (!staleTokens.includes(token)) staleTokens.push(token);
+  // 2) Monthly rent mentions in 만원 (unit/floor vs renewal vs building total)
+  const rentRegex =
+    /((?:월\s*임대료|월\s*임대\s*수익|월\s*임대\s*수입|월세|월\s*수익|월\s*수입|월\s*합계)\s*(?:합계\s*)?(?:약\s*)?)([\d,]+(?:\.\d+)?)\s*만/g;
+  while ((m = rentRegex.exec(text)) !== null) {
+    const prefixStr = m[1];
+    const numStr = m[2];
+    const numVal = Number(numStr.replace(/,/g, ""));
+    const numStart = m.index + prefixStr.length;
+    const numEnd = numStart + numStr.length + 1; // includes '만'
+    const token = `${numStr}만`;
+    if (!Number.isFinite(numVal) || numVal <= 0) continue;
+
+    const { clausePrefix, fullClause } = extractLocalClause(text, m.index, m.index + m[0].length);
+    if (HISTORICAL_CLAUSE_RE.test(fullClause)) continue;
+
+    if (RENEWAL_CONTEXT_RE.test(fullClause)) {
+      const expRent = facts.expectedRentManwon ?? 0;
+      if (expRent > 0 && Math.abs(numVal - expRent) >= 1) {
+        const expectedDisplay = `${Math.round(expRent).toLocaleString()}만`;
+        items.push({
+          id: `${field}:rent:${numStart}:${token}`,
+          field,
+          kind: "expected_rent",
+          token,
+          targetLabel: "갱신 후 월합계",
+          expectedDisplay,
+          replacementText: expectedDisplay,
+          start: numStart,
+          end: numEnd,
+        });
       }
+      continue;
+    }
+
+    if (UNIT_OR_FLOOR_REF_RE.test(clausePrefix)) {
+      const unitFact = findMatchingUnitRentFact(clausePrefix, facts.unitFacts);
+      if (unitFact && unitFact.rentManwon > 0 && Math.abs(numVal - unitFact.rentManwon) >= 1) {
+        const expectedDisplay = `${Math.round(unitFact.rentManwon).toLocaleString()}만`;
+        items.push({
+          id: `${field}:rent:${numStart}:${token}`,
+          field,
+          kind: "unit_rent",
+          token,
+          targetLabel: unitFact.label,
+          expectedDisplay,
+          replacementText: expectedDisplay,
+          start: numStart,
+          end: numEnd,
+        });
+      }
+      // Never compare or replace a unit/floor rent with building total
+      continue;
+    }
+
+    if (facts.totalRentManwon > 0 && Math.abs(numVal - facts.totalRentManwon) >= 1) {
+      const expectedDisplay = `${Math.round(facts.totalRentManwon).toLocaleString()}만`;
+      items.push({
+        id: `${field}:rent:${numStart}:${token}`,
+        field,
+        kind: "total_rent",
+        token,
+        targetLabel: "확인분 월합계",
+        expectedDisplay,
+        replacementText: expectedDisplay,
+        start: numStart,
+        end: numEnd,
+      });
     }
   }
 
-  // 3) Asking price mentions in 억 (when clearly referring to 매매가/매각가/희망가)
+  // 3) Asking price mentions in 억
   if (facts.askingPriceManwon > 0) {
     const liveEok = facts.askingPriceManwon / 10000;
-    const priceRegex = /(?:매매가|매각가|희망가|매매\s*희망가|매각\s*희망가)\s*(?:약\s*)?(\d+(?:\.\d+)?)\s*억/g;
+    const priceRegex =
+      /((?:매매가|매각가|희망가|매매\s*희망가|매각\s*희망가)\s*(?:약\s*)?)(\d+(?:\.\d+)?)\s*억/g;
     while ((m = priceRegex.exec(text)) !== null) {
-      const numVal = Number(m[1]);
-      const token = `${m[1]}억`;
+      const prefixStr = m[1];
+      const numStr = m[2];
+      const numVal = Number(numStr);
+      const numStart = m.index + prefixStr.length;
+      const numEnd = numStart + numStr.length + 1; // includes '억'
+      const token = `${numStr}억`;
+      const { fullClause } = extractLocalClause(text, m.index, m.index + m[0].length);
+      if (HISTORICAL_CLAUSE_RE.test(fullClause)) continue;
       if (Number.isFinite(numVal) && numVal > 0 && Math.abs(numVal - liveEok) >= 0.05) {
-        if (!staleTokens.includes(token)) staleTokens.push(token);
+        const eokStr = Number(liveEok.toFixed(2)).toString();
+        const expectedDisplay = `${eokStr}억`;
+        items.push({
+          id: `${field}:price:${numStart}:${token}`,
+          field,
+          kind: "asking_price",
+          token,
+          targetLabel: "희망 매매가",
+          expectedDisplay,
+          replacementText: expectedDisplay,
+          start: numStart,
+          end: numEnd,
+        });
       }
     }
   }
 
+  // 4) Full-occupancy ('만실') claim check when unconfirmed units exist
+  if ((facts.unconfirmedUnitCount ?? 0) > 0) {
+    const fullOccRegex = /(만실|전\s*층\s*(?:임대|입점|임차))/g;
+    while ((m = fullOccRegex.exec(text)) !== null) {
+      const { fullClause } = extractLocalClause(text, m.index, m.index + m[0].length);
+      if (HISTORICAL_CLAUSE_RE.test(fullClause) || /만실\s*가정/.test(fullClause)) continue;
+      items.push({
+        id: `${field}:occ:${m.index}:${m[0]}`,
+        field,
+        kind: "unconfirmed_occupancy",
+        token: m[0],
+        targetLabel: "미확인 호실 포함",
+        expectedDisplay: "확인된 호실 기준",
+        replacementText: "확인된 호실 임대",
+        start: m.index,
+        end: m.index + m[0].length,
+      });
+    }
+  }
+
+  return items;
+}
+
+/**
+ * IM-09 & W11: 장점 카드 문장 안에 적힌 수익률(%)·월세(만원)·매매가(억)·만실 표현이
+ * 현재 계산된 임대차표·희망가 수치 및 호실 확인 상태와 불일치인지 문맥 기반으로 탐지한다.
+ */
+export function detectStaleHighlightNumbers(
+  highlight: Pick<ImAxiosHighlight, "headline" | "brief" | "staleAcknowledgement">,
+  facts: LiveImNumericFacts,
+): StaleHighlightCheckResult {
+  const headlineItems = scanFieldStaleItems(highlight.headline || "", "headline", facts);
+  const briefItems = scanFieldStaleItems(highlight.brief || "", "brief", facts);
+  const items = [...headlineItems, ...briefItems];
+  const staleTokens: string[] = [];
+  for (const it of items) {
+    if (!staleTokens.includes(it.token)) {
+      staleTokens.push(it.token);
+    }
+  }
+  const hasStale = staleTokens.length > 0;
+  const signature = staleTokens.join("|");
+  const ack = highlight.staleAcknowledgement;
+  const hasBasis = Boolean(ack?.basisLabel && ack.basisLabel.trim().length > 0);
+  const revisionMatches = facts.factRevision
+    ? ack?.factRevision === facts.factRevision
+    : Boolean(ack?.signature && ack.signature === signature);
+  const isAcknowledged = Boolean(hasStale && hasBasis && revisionMatches);
+
   return {
-    hasStale: staleTokens.length > 0,
+    hasStale,
+    isAcknowledged,
+    unresolvedStale: hasStale && !isAcknowledged,
     staleTokens,
-    signature: staleTokens.join("|"),
+    signature,
+    items,
   };
 }
 
 /**
- * IM-09: 단일 카드 안의 정정 전 수치를 현재 실시간 계산 값으로 안전하게 교체한다.
+ * W11: 단일 스태일 수치 항목만 안전하게 교체한다 (나머지 문구·타 호실 수치 보존).
+ */
+export function applySingleStaleHighlightItem(
+  highlight: ImAxiosHighlight,
+  item: StaleHighlightMatchItem,
+): ImAxiosHighlight {
+  const targetStr = item.field === "headline" ? highlight.headline || "" : highlight.brief || "";
+  if (
+    item.start < 0 ||
+    item.end > targetStr.length ||
+    item.start >= item.end
+  ) {
+    return highlight;
+  }
+  const nextStr = `${targetStr.slice(0, item.start)}${item.replacementText}${targetStr.slice(
+    item.end,
+  )}`;
+  return {
+    ...highlight,
+    staleAcknowledgement: undefined,
+    ...(item.field === "headline" ? { headline: nextStr } : { brief: nextStr }),
+  };
+}
+
+/**
+ * IM-09 & W11: 단일 카드 안의 정정 전 수치를 현재 실시간 계산 값으로 문맥에 맞게 안전하게 교체한다.
  */
 export function refineHighlightTextWithLiveFacts(
   highlight: ImAxiosHighlight,
   facts: LiveImNumericFacts,
 ): ImAxiosHighlight {
-  const replaceInText = (raw: string): string => {
+  const applyFieldItems = (
+    raw: string,
+    field: "headline" | "brief",
+  ): string => {
+    const fieldItems = scanFieldStaleItems(raw, field, facts).sort(
+      (a, b) => b.start - a.start,
+    );
     let out = raw;
-    if (facts.calculatedYield > 0) {
-      out = out.replace(/(\d+(?:\.\d+)?)\s*%/g, (full, numStr, offset) => {
-        const val = Number(numStr);
-        const prefix = out.slice(Math.max(0, offset - 18), offset);
-        const suffix = out.slice(offset + full.length, offset + full.length + 4);
-        if (/^p\b/i.test(suffix)) return full;
-        if (/건폐율|용적률|공실|임대율|인상|상승|감소|증가|운영비|지분|할인|보유세/.test(prefix)) {
-          return full;
-        }
-        if (!Number.isFinite(val) || val <= 0 || val >= 20) return full;
-        if (Math.abs(val - facts.calculatedYield) <= 0.03) return full;
-        if (facts.capRatePct && Math.abs(val - facts.capRatePct) <= 0.03) return full;
-        return `${facts.calculatedYield.toFixed(2)}%`;
-      });
-    }
-    if (facts.totalRentManwon > 0) {
-      out = out.replace(
-        /((?:월\s*임대료|월\s*임대수익|월세|월\s*수익)\s*(?:약\s*)?)([\d,]+(?:\.\d+)?)\s*만/g,
-        (_, prefix) => `${prefix}${Math.round(facts.totalRentManwon).toLocaleString()}만`,
-      );
-    }
-    if (facts.askingPriceManwon > 0) {
-      const eokStr = Number((facts.askingPriceManwon / 10000).toFixed(2)).toString();
-      out = out.replace(
-        /((?:매매가|매각가|희망가|매매\s*희망가|매각\s*희망가)\s*(?:약\s*)?)(\d+(?:\.\d+)?)\s*억/g,
-        (_, prefix) => `${prefix}${eokStr}억`,
-      );
+    for (const item of fieldItems) {
+      out = `${out.slice(0, item.start)}${item.replacementText}${out.slice(item.end)}`;
     }
     return out;
   };
 
   return {
     ...highlight,
-    headline: replaceInText(highlight.headline || ""),
-    brief: replaceInText(highlight.brief || ""),
+    staleAcknowledgement: undefined,
+    headline: applyFieldItems(highlight.headline || "", "headline"),
+    brief: applyFieldItems(highlight.brief || "", "brief"),
   };
 }
 
@@ -259,15 +596,19 @@ export function computeExpectedRentComparison(
   actualRows: RentRollRowItem[],
   expectedRows: RentRollRowItem[],
 ): ExpectedRentComparisonStats {
-  const rowDep = (r: RentRollRowItem) =>
-    r.status === "vacant" || r.status === "owner" ? 0 : Number(r.depositManwon ?? 0) || 0;
-  const rowRent = (r: RentRollRowItem) =>
-    r.status === "vacant" || r.status === "owner" ? 0 : Number(r.monthlyRentManwon ?? 0) || 0;
+  const actualSummary = summarizeRentRollContracts(actualRows);
+  const expectedSummary = summarizeRentRollContracts(expectedRows);
 
-  const actualDepositManwon = Math.round(actualRows.reduce((s, r) => s + rowDep(r), 0) * 10) / 10;
-  const expectedDepositManwon = Math.round(expectedRows.reduce((s, r) => s + rowDep(r), 0) * 10) / 10;
-  const actualRentManwon = Math.round(actualRows.reduce((s, r) => s + rowRent(r), 0) * 10) / 10;
-  const expectedRentManwon = Math.round(expectedRows.reduce((s, r) => s + rowRent(r), 0) * 10) / 10;
+  const actualDepositManwon = actualSummary.totalDepositManwon;
+  const expectedDepositManwon = expectedSummary.totalDepositManwon;
+  const actualRentManwon = actualSummary.totalMonthlyRentManwon;
+  const expectedRentManwon = expectedSummary.totalMonthlyRentManwon;
+
+  const rowRent = (r: RentRollRowItem) => {
+    const st = resolveEffectiveRentRollStatus(r);
+    if (isRentRollRowRevenueExcluded(st) || st === "merged_contract") return 0;
+    return getRentRollRowMonthlyRentManwon(r);
+  };
 
   const overallGrowthPct =
     actualRentManwon > 0 && expectedRentManwon !== actualRentManwon
@@ -278,7 +619,20 @@ export function computeExpectedRentComparison(
   let adjustedActualRentManwon = 0;
   let adjustedExpectedRentManwon = 0;
 
+  const actualParentIds = new Set<string>(
+    actualRows.map((r) => String(r.parentContractId ?? "").trim()).filter(Boolean),
+  );
+  const expectedParentIds = new Set<string>(
+    expectedRows.map((r) => String(r.parentContractId ?? "").trim()).filter(Boolean),
+  );
+  const seenAdjustedGroupKeys = new Set<string>();
+
   expectedRows.forEach((expRow, idx) => {
+    const expGroupKey = getRentRollRowContractGroupKey(expRow, expectedParentIds);
+    if (expGroupKey) {
+      if (seenAdjustedGroupKeys.has(expGroupKey)) return;
+      seenAdjustedGroupKeys.add(expGroupKey);
+    }
     const baseMatch =
       (expRow.id ? actualRows.find((a) => a.id === expRow.id) : undefined) ||
       actualRows.find(
@@ -286,6 +640,11 @@ export function computeExpectedRentComparison(
           String(a.floor || "").trim() === String(expRow.floor || "").trim() &&
           String(a.unit || "").trim() === String(expRow.unit || "").trim(),
       ) ||
+      (expGroupKey
+        ? actualRows.find(
+            (a) => getRentRollRowContractGroupKey(a, actualParentIds) === expGroupKey,
+          )
+        : undefined) ||
       (actualRows.length === expectedRows.length ? actualRows[idx] : undefined);
     const baseRent = baseMatch ? rowRent(baseMatch) : 0;
     const nextRent = rowRent(expRow);

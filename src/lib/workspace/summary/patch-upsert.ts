@@ -13,6 +13,8 @@ import {
   type DealCardGenerationSource,
 } from "@/lib/deal-card/card4-schema";
 import { normalizeDealCardCopy } from "@/lib/deal-card/copy-limits";
+import { projectPublicDealCardDisplay } from "@/lib/deal-card/readiness";
+import { buildSanitizedDealCardPublicSnapshot } from "@/lib/deal-card/public-snapshot";
 import {
   isUuid,
   markDealCardRestored,
@@ -31,6 +33,142 @@ import {
 } from "./types-and-helpers";
 import type { PatchContext } from "./patch-lifecycle";
 import { handlePatchWorkspaceImUpsert } from "./patch-upsert-im";
+
+function normalizeDisclosurePolicyValue(policy?: Card4Data["disclosurePolicy"] | null) {
+  return {
+    regionLevel: policy?.regionLevel === "gu" ? "gu" : "dong",
+    areaMode:
+      policy?.areaMode === "band" || policy?.areaMode === "hidden"
+        ? policy.areaMode
+        : "exact",
+  };
+}
+
+function normalizeStringArray(arr?: readonly (string | null | undefined)[] | null): string[] {
+  if (!Array.isArray(arr)) return [];
+  return arr.map((v) => (typeof v === "string" ? v.trim() : ""));
+}
+
+function areCanonicalDraftStatesEqual(params: {
+  existingWs: NonNullable<Awaited<ReturnType<typeof getWorkspaceItemByAnyId>>>;
+  outCard4: Card4Data;
+  incomingPrivateMemo: string | undefined;
+  incomingPairedMemoId: string | undefined;
+  incomingGenSource: DealCardGenerationSource | undefined;
+  incomingManagementName: string | undefined;
+  incomingInternalCode: string | undefined;
+}): boolean {
+  const { existingWs, outCard4 } = params;
+  const draft = (existingWs.draftPayload || {}) as Record<string, unknown>;
+  const prevCard4 = (draft.card4 || {}) as Partial<Card4Data>;
+
+  const prevPolicy = normalizeDisclosurePolicyValue(prevCard4.disclosurePolicy);
+  const nextPolicy = normalizeDisclosurePolicyValue(outCard4.disclosurePolicy);
+  if (
+    prevPolicy.regionLevel !== nextPolicy.regionLevel ||
+    prevPolicy.areaMode !== nextPolicy.areaMode
+  ) {
+    return false;
+  }
+
+  if (
+    (prevCard4.headline || "").trim() !== (outCard4.headline || "").trim() ||
+    (prevCard4.region || "").trim() !== (outCard4.region || "").trim() ||
+    (prevCard4.use || "").trim() !== (outCard4.use || "").trim() ||
+    (prevCard4.posture || "income") !== (outCard4.posture || "income") ||
+    (prevCard4.area || "").trim() !== (outCard4.area || "").trim() ||
+    (prevCard4.gfaPyung ?? null) !== (outCard4.gfaPyung ?? null) ||
+    (prevCard4.landAreaPyung ?? null) !== (outCard4.landAreaPyung ?? null) ||
+    (prevCard4.areaBasis ?? null) !== (outCard4.areaBasis ?? null) ||
+    (prevCard4.priceBand || "").trim() !== (outCard4.priceBand || "").trim()
+  ) {
+    return false;
+  }
+
+  const prevPoints = normalizeStringArray(prevCard4.points);
+  const nextPoints = normalizeStringArray(outCard4.points);
+  if (JSON.stringify(prevPoints) !== JSON.stringify(nextPoints)) return false;
+
+  const prevTones = Array.isArray(prevCard4.pointTones) ? prevCard4.pointTones : [];
+  const nextTones = Array.isArray(outCard4.pointTones) ? outCard4.pointTones : [];
+  if (JSON.stringify(prevTones) !== JSON.stringify(nextTones)) return false;
+
+  const prevBriefs = normalizeStringArray(prevCard4.pointBriefs);
+  const nextBriefs = normalizeStringArray(outCard4.pointBriefs);
+  if (JSON.stringify(prevBriefs) !== JSON.stringify(nextBriefs)) return false;
+
+  const prevMemo = typeof draft.memoText === "string" ? draft.memoText : "";
+  const nextMemo =
+    params.incomingPrivateMemo !== undefined ? params.incomingPrivateMemo : prevMemo;
+  if (prevMemo !== nextMemo) return false;
+
+  const prevPaired =
+    (typeof draft.pairedMemoId === "string" && draft.pairedMemoId.trim()) ||
+    (typeof prevCard4.pairedMemoId === "string" && prevCard4.pairedMemoId.trim()) ||
+    "";
+  const nextPaired =
+    (typeof params.incomingPairedMemoId === "string" && params.incomingPairedMemoId.trim()) ||
+    prevPaired;
+  if (prevPaired !== nextPaired) return false;
+
+  const prevMgmt = typeof draft.managementName === "string" ? draft.managementName.trim() : "";
+  const nextMgmt =
+    params.incomingManagementName !== undefined ? params.incomingManagementName : prevMgmt;
+  if (prevMgmt !== nextMgmt) return false;
+
+  const prevCode = typeof draft.internalCode === "string" ? draft.internalCode.trim() : "";
+  const nextCode =
+    params.incomingInternalCode !== undefined ? params.incomingInternalCode : prevCode;
+  if (prevCode !== nextCode) return false;
+
+  const prevGen =
+    (typeof draft.generationSource === "string" ? draft.generationSource : undefined) ||
+    prevCard4.generationSource ||
+    "";
+  const nextGen = params.incomingGenSource ?? prevGen;
+  if (prevGen !== nextGen) return false;
+
+  return true;
+}
+
+function hasPublicDisplayDiff(
+  nextCard4: Card4Data,
+  publishedCard4: Partial<Card4Data> | null | undefined,
+): boolean {
+  if (!publishedCard4) return true;
+  const nextPub = projectPublicDealCardDisplay(nextCard4);
+  const prevPub = projectPublicDealCardDisplay(publishedCard4);
+  if (
+    nextPub.headline !== prevPub.headline ||
+    nextPub.region !== prevPub.region ||
+    nextPub.use !== prevPub.use ||
+    nextPub.area !== prevPub.area ||
+    nextPub.priceBand !== prevPub.priceBand ||
+    JSON.stringify(nextPub.points) !== JSON.stringify(prevPub.points)
+  ) {
+    return true;
+  }
+  if ((nextCard4.posture || "income") !== (publishedCard4.posture || "income")) {
+    return true;
+  }
+  const prevPolicy = normalizeDisclosurePolicyValue(publishedCard4.disclosurePolicy);
+  const nextPolicy = normalizeDisclosurePolicyValue(nextCard4.disclosurePolicy);
+  if (
+    prevPolicy.regionLevel !== nextPolicy.regionLevel ||
+    prevPolicy.areaMode !== nextPolicy.areaMode
+  ) {
+    return true;
+  }
+  const prevTones = Array.isArray(publishedCard4.pointTones) ? publishedCard4.pointTones : [];
+  const nextTones = Array.isArray(nextCard4.pointTones) ? nextCard4.pointTones : [];
+  if (JSON.stringify(prevTones) !== JSON.stringify(nextTones)) return true;
+
+  const prevBriefs = normalizeStringArray(publishedCard4.pointBriefs);
+  const nextBriefs = normalizeStringArray(nextCard4.pointBriefs);
+  if (JSON.stringify(prevBriefs) !== JSON.stringify(nextBriefs)) return true;
+
+  return false;
+}
 
 const strictDbMode = () =>
   isRealProductionRuntime() || process.env.REQUIRE_WORKSPACE_ITEMS_TABLE === "1";
@@ -125,7 +263,16 @@ export async function handlePatchWorkspaceUpsert(
       : undefined;
   const { pointCandidates: _rawCandidates, ...restNormalizedCard4 } = normalizedCard4;
   void _rawCandidates;
-  const incomingSigHash = computeCard4Hash(normalizedCard4);
+  const projectedForHash = projectPublicDealCardDisplay({
+    ...restNormalizedCard4,
+    ...(card4.disclosurePolicy ? { disclosurePolicy: card4.disclosurePolicy } : {}),
+  });
+  const incomingSigHash = computeCard4Hash({
+    ...normalizedCard4,
+    ...(card4.disclosurePolicy ? { disclosurePolicy: card4.disclosurePolicy } : {}),
+    publicArea: projectedForHash.area,
+    publicRegion: projectedForHash.region,
+  });
   let outCard4: Card4Data = {
     ...restNormalizedCard4,
     ...(normalizedPointCandidates && normalizedPointCandidates.length > 0
@@ -133,6 +280,8 @@ export async function handlePatchWorkspaceUpsert(
       : {}),
     ...(card4.pointTones ? { pointTones: card4.pointTones } : {}),
     ...(card4.pointBriefs ? { pointBriefs: card4.pointBriefs } : {}),
+    ...(card4.disclosurePolicy ? { disclosurePolicy: card4.disclosurePolicy } : {}),
+    ...(card4.areaBasis ? { areaBasis: card4.areaBasis } : {}),
     ...(incomingPairedMemoId ? { pairedMemoId: incomingPairedMemoId } : {}),
     ...(incomingGenSource ? { generationSource: incomingGenSource } : {}),
     card4_version: (card4.card4_version || 1) + 1,
@@ -172,12 +321,123 @@ export async function handlePatchWorkspaceUpsert(
     }
   }
 
+  const incomingManagementName =
+    typeof body?.managementName === "string" ? body.managementName.trim() : undefined;
+  const incomingInternalCode =
+    typeof body?.internalCode === "string" ? body.internalCode.trim() : undefined;
+
+  // Fetch existing workspace item & enforce expectedVersion / DB-wide idempotent no-op BEFORE any writes!
+  const existingWs = await getWorkspaceItemByAnyId(
+    supabase,
+    buildingId,
+    "dealcard",
+    isAdmin ? undefined : userId
+  ).catch(() => null);
+
+  const effectiveExpectedVersion =
+    body?.strictVersionCheck !== false &&
+    typeof body?.expectedVersion === "number" &&
+    body.expectedVersion > 0
+      ? body.expectedVersion
+      : undefined;
+
+  if (
+    effectiveExpectedVersion !== undefined &&
+    existingWs &&
+    effectiveExpectedVersion !== existingWs.version
+  ) {
+    return NextResponse.json(
+      {
+        ok: false,
+        code: "VERSION_CONFLICT",
+        error: "다른 화면에서 먼저 수정되었습니다. 새로고침 후 다시 시도해 주세요.",
+        conflict: true,
+        currentVersion: existingWs.version,
+      },
+      { status: 409 }
+    );
+  }
+
+  if (
+    existingWs &&
+    !isExplicitPublish &&
+    areCanonicalDraftStatesEqual({
+      existingWs,
+      outCard4,
+      incomingPrivateMemo,
+      incomingPairedMemoId,
+      incomingGenSource,
+      incomingManagementName,
+      incomingInternalCode,
+    })
+  ) {
+    const existingDraft = (existingWs.draftPayload || {}) as Record<string, unknown>;
+    const existingCard4 = (existingDraft.card4 || outCard4) as Card4Data;
+    const existingPairedMemoId =
+      (typeof existingDraft.pairedMemoId === "string" && existingDraft.pairedMemoId.trim()) ||
+      existingCard4.pairedMemoId ||
+      incomingPairedMemoId;
+    const existingGenSource =
+      (existingDraft.generationSource === "ai_memo" || existingDraft.generationSource === "manual"
+        ? existingDraft.generationSource
+        : existingCard4.generationSource) || incomingGenSource;
+    return NextResponse.json({
+      ok: true,
+      id: existingWs.id,
+      legacyId: isUuid(buildingId) ? existingWs.legacyId ?? null : buildingId,
+      buildingId,
+      persisted: true,
+      deduplicated: true,
+      card4: existingCard4,
+      pairedMemoId: existingPairedMemoId,
+      generationSource: existingGenSource,
+      version: existingWs.version,
+      updatedAt: existingWs.updatedAt,
+      hasUnpublishedEdits: Boolean(existingDraft.hasUnpublishedEdits),
+      hash: existingWs.docHash || existingCard4.card4_hash || incomingSigHash,
+    });
+  }
+
   if (allowMemStore) markDealCardRestored(buildingId);
 
   const memoMem = getWorkspaceMemoMemory();
   const memUnconverted = getUserMap(memoMem.unconvertedByUser, userId);
   const memConvertedMap = getUserMap(memoMem.convertedMemoToBuildingByUser, userId);
   const memPairingByBuilding = getUserMap(memoMem.pairingByUserBuilding, userId);
+
+  const memRecentUpserts = getUserMap(memoMem.recentUpsertByUserBuilding, userId);
+  const upsertSignature = JSON.stringify({
+    h: incomingSigHash,
+    c: normalizedPointCandidates ?? card4.pointCandidates ?? null,
+    t: card4.pointTones ?? null,
+    b: card4.pointBriefs ?? null,
+    m: incomingPrivateMemo ?? "",
+    p: incomingPairedMemoId ?? "",
+    g: incomingGenSource ?? "",
+    mg: incomingManagementName ?? "",
+    ic: incomingInternalCode ?? "",
+    s: body?.status ?? "",
+  });
+  const recentUpsert = allowMemStore ? memRecentUpserts.get(buildingId) : undefined;
+  if (
+    recentUpsert &&
+    recentUpsert.signature === upsertSignature &&
+    Date.now() - recentUpsert.atMs < 5000
+  ) {
+    return NextResponse.json({
+      ok: true,
+      buildingId,
+      persisted: true,
+      deduplicated: true,
+      card4: recentUpsert.card4,
+      pairedMemoId: incomingPairedMemoId ?? recentUpsert.pairedMemoId,
+      generationSource: incomingGenSource,
+      version: recentUpsert.version,
+      updatedAt: existingWs?.updatedAt,
+      hasUnpublishedEdits: Boolean(existingWs?.draftPayload?.hasUnpublishedEdits),
+      hash: recentUpsert.hash ?? incomingSigHash,
+    });
+  }
 
   let syncedPairedMemoId = incomingPairedMemoId;
   if (incomingPrivateMemo !== undefined || incomingPairedMemoId) {
@@ -225,67 +485,6 @@ export async function handlePatchWorkspaceUpsert(
     }
   }
 
-  const memRecentUpserts = getUserMap(memoMem.recentUpsertByUserBuilding, userId);
-  const upsertSignature = JSON.stringify({
-    h: incomingSigHash,
-    c: normalizedPointCandidates ?? card4.pointCandidates ?? null,
-    t: card4.pointTones ?? null,
-    b: card4.pointBriefs ?? null,
-    m: incomingPrivateMemo ?? "",
-    p: syncedPairedMemoId ?? "",
-    g: incomingGenSource ?? "",
-    s: body?.status ?? "",
-  });
-  const recentUpsert = allowMemStore ? memRecentUpserts.get(buildingId) : undefined;
-  if (
-    recentUpsert &&
-    recentUpsert.signature === upsertSignature &&
-    Date.now() - recentUpsert.atMs < 5000
-  ) {
-    return NextResponse.json({
-      ok: true,
-      buildingId,
-      persisted: true,
-      deduplicated: true,
-      card4: recentUpsert.card4,
-      pairedMemoId: syncedPairedMemoId ?? recentUpsert.pairedMemoId,
-      generationSource: incomingGenSource,
-      version: recentUpsert.version,
-      hash: recentUpsert.hash ?? incomingSigHash,
-    });
-  }
-
-  const existingWs = await getWorkspaceItemByAnyId(
-    supabase,
-    buildingId,
-    "dealcard",
-    isAdmin ? undefined : userId
-  ).catch(() => null);
-
-  const effectiveExpectedVersion =
-    body?.strictVersionCheck !== false &&
-    typeof body?.expectedVersion === "number" &&
-    body.expectedVersion > 0
-      ? body.expectedVersion
-      : undefined;
-
-  if (
-    effectiveExpectedVersion !== undefined &&
-    existingWs &&
-    effectiveExpectedVersion !== existingWs.version
-  ) {
-    return NextResponse.json(
-      {
-        ok: false,
-        code: "VERSION_CONFLICT",
-        error: "다른 화면에서 먼저 수정되었습니다. 새로고침 후 다시 시도해 주세요.",
-        conflict: true,
-        currentVersion: existingWs.version,
-      },
-      { status: 409 }
-    );
-  }
-
   const existingPointCandidates =
     normalizedPointCandidates === undefined
       ? normalizeCard4PointCandidates(
@@ -301,6 +500,8 @@ export async function handlePatchWorkspaceUpsert(
       : {}),
     ...(card4.pointTones ? { pointTones: card4.pointTones } : {}),
     ...(card4.pointBriefs ? { pointBriefs: card4.pointBriefs } : {}),
+    ...(card4.disclosurePolicy ? { disclosurePolicy: card4.disclosurePolicy } : {}),
+    ...(card4.areaBasis ? { areaBasis: card4.areaBasis } : {}),
     ...(syncedPairedMemoId ? { pairedMemoId: syncedPairedMemoId } : {}),
     ...(incomingGenSource ? { generationSource: incomingGenSource } : {}),
     card4_version: nextVersion,
@@ -328,6 +529,8 @@ export async function handlePatchWorkspaceUpsert(
         area: card4.area,
         gfaPyung: card4.gfaPyung,
         landAreaPyung: card4.landAreaPyung,
+        ...(card4.disclosurePolicy ? { disclosurePolicy: card4.disclosurePolicy } : {}),
+        ...(card4.areaBasis ? { areaBasis: card4.areaBasis } : {}),
         priceBand: card4.priceBand,
         points: card4.points,
         ...(normalizedPointCandidates !== undefined ? { pointCandidates: normalizedPointCandidates } : {}),
@@ -381,6 +584,8 @@ export async function handlePatchWorkspaceUpsert(
           : {}),
         ...(card4.pointTones ? { pointTones: card4.pointTones } : {}),
         ...(card4.pointBriefs ? { pointBriefs: card4.pointBriefs } : {}),
+        ...(card4.disclosurePolicy ? { disclosurePolicy: card4.disclosurePolicy } : {}),
+        ...(card4.areaBasis ? { areaBasis: card4.areaBasis } : {}),
         ...(syncedPairedMemoId ? { pairedMemoId: syncedPairedMemoId } : {}),
         ...(incomingGenSource ? { generationSource: incomingGenSource } : {}),
         card4_version: version,
@@ -394,6 +599,8 @@ export async function handlePatchWorkspaceUpsert(
   }
 
   let canonicalId = isUuid(buildingId) ? buildingId : "";
+  let savedUpdatedAt: string | undefined = existingWs?.updatedAt;
+  let nextHasUnpublishedEdits = false;
   let wsStatus: "draft" | "sent" | "published" = isExplicitPublish
     ? body?.status === "published"
       ? "published"
@@ -410,15 +617,19 @@ export async function handlePatchWorkspaceUpsert(
     if (!preservePublishedState && "hasUnpublishedEdits" in existingDraftPayload) {
       delete existingDraftPayload.hasUnpublishedEdits;
     }
-    const incomingManagementName =
-      typeof body?.managementName === "string" ? body.managementName.trim() : undefined;
-    const incomingInternalCode =
-      typeof body?.internalCode === "string" ? body.internalCode.trim() : undefined;
+    const publishedCard4 =
+      (existingWs?.publishedSnapshot as { card4?: Partial<Card4Data> } | null | undefined)?.card4;
+    nextHasUnpublishedEdits = preservePublishedState
+      ? publishedCard4
+        ? hasPublicDisplayDiff(outCard4, publishedCard4)
+        : Boolean(existingDraftPayload.hasUnpublishedEdits ?? true)
+      : false;
     const draftPayload = {
       ...existingDraftPayload,
       card4: {
         ...outCard4,
         ...(card4.disclosurePolicy ? { disclosurePolicy: card4.disclosurePolicy } : {}),
+        ...(card4.areaBasis ? { areaBasis: card4.areaBasis } : {}),
       },
       ...(incomingPrivateMemo !== undefined ? { memoText: incomingPrivateMemo } : {}),
       ...(syncedPairedMemoId ? { pairedMemoId: syncedPairedMemoId } : {}),
@@ -426,10 +637,16 @@ export async function handlePatchWorkspaceUpsert(
       ...(incomingManagementName !== undefined ? { managementName: incomingManagementName } : {}),
       ...(incomingInternalCode !== undefined ? { internalCode: incomingInternalCode } : {}),
       brokerProfile: brokerProfileMeta || existingDraftPayload.brokerProfile || null,
-      ...(preservePublishedState ? { hasUnpublishedEdits: true } : {}),
+      ...(preservePublishedState ? { hasUnpublishedEdits: nextHasUnpublishedEdits } : {}),
     };
     const verifiedSsotBuildingId =
       isUuid(buildingId) && ctx.buildingExistsInSsot !== false ? buildingId : null;
+    const sanitizedSnapshot = isExplicitPublish
+      ? buildSanitizedDealCardPublicSnapshot({
+          card4: outCard4 as unknown as Record<string, unknown>,
+          brokerProfile: brokerProfileMeta || null,
+        })
+      : undefined;
     const wsRes = await upsertWorkspaceItem(supabase, {
       id: existingWs?.id || (verifiedSsotBuildingId ? buildingId : undefined),
       legacyId: verifiedSsotBuildingId ? null : existingWs?.legacyId || buildingId,
@@ -442,8 +659,8 @@ export async function handlePatchWorkspaceUpsert(
       address: outCard4.region,
       priceBand: outCard4.priceBand,
       draftPayload,
-      ...(isExplicitPublish
-        ? { publishedSnapshot: { card4: outCard4, brokerProfile: brokerProfileMeta || null } }
+      ...(isExplicitPublish && sanitizedSnapshot
+        ? { publishedSnapshot: sanitizedSnapshot }
         : preservePublishedState && existingWs
         ? { publishedSnapshot: existingWs.publishedSnapshot }
         : {}),
@@ -454,6 +671,9 @@ export async function handlePatchWorkspaceUpsert(
         : {}),
     });
     canonicalId = wsRes.item?.id || canonicalId || buildingId;
+    if (wsRes.item?.updatedAt) {
+      savedUpdatedAt = wsRes.item.updatedAt;
+    }
   } catch (err) {
     return repoErrorResponse(err);
   }
@@ -482,7 +702,7 @@ export async function handlePatchWorkspaceUpsert(
             ? { legacy_id: existingWs.legacyId }
             : {}),
         status: isExplicitPublish ? wsStatus : "draft",
-        ...(preservePublishedState ? { has_unpublished_edits: true } : {}),
+        ...(preservePublishedState ? { has_unpublished_edits: nextHasUnpublishedEdits } : {}),
         card4: outCard4,
         broker_profile: brokerProfileMeta,
         has_private_memo: hasPrivateMemo,
@@ -530,6 +750,8 @@ export async function handlePatchWorkspaceUpsert(
     pairedMemoId: syncedPairedMemoId,
     generationSource: incomingGenSource,
     version,
+    ...(savedUpdatedAt ? { updatedAt: savedUpdatedAt } : {}),
+    ...(preservePublishedState ? { hasUnpublishedEdits: nextHasUnpublishedEdits } : {}),
     hash,
   });
 }

@@ -4,6 +4,10 @@
  */
 
 import { m2ToPyeong, pyeongToM2 } from '@/domain/building/im-core/facts/area';
+import {
+  resolveEffectiveRentRollStatus,
+  summarizeRentRollContracts,
+} from '@/lib/rent-roll/summarize-contracts';
 
 export interface RentRollSummaryMetrics {
   safeRentRoll: any[];
@@ -13,12 +17,12 @@ export interface RentRollSummaryMetrics {
   maxFloorAbove: number;
   maxFloorBelow: number;
   vacantUnitsCount: number;
+  unconfirmedUnitsCount: number;
+  confirmedUnitsCount: number;
+  isFullOccupancyEligible: boolean;
 }
 
 export function summarizeRentRollTotalsAndFloors(rentRoll: unknown): RentRollSummaryMetrics {
-  let totalDepositManwon = 0;
-  let totalMonthlyRentManwon = 0;
-  let totalMaintManwon = 0;
   let maxFloorAbove = 0;
   let maxFloorBelow = 0;
   let vacantUnitsCount = 0;
@@ -68,38 +72,24 @@ export function summarizeRentRollTotalsAndFloors(rentRoll: unknown): RentRollSum
       }
     }
 
-    const isVacant =
-      r.status === 'vacant' ||
-      r.is_vacant === true ||
-      r.lease_state === '공실' ||
-      r.use === '공실';
-    const isOwner =
-      !isVacant &&
-      (r.status === 'owner' ||
-        r.lease_state === '자가사용' ||
-        r.use === '자가사용' ||
-        r.use === '자가');
-    if (isVacant) {
+    if (resolveEffectiveRentRollStatus(r) === 'vacant') {
       vacantUnitsCount++;
-    } else if (!isOwner) {
-      totalDepositManwon += Number(r.depositManwon ?? r.deposit_manwon ?? r.deposit ?? 0);
-      totalMonthlyRentManwon += Number(
-        r.monthlyRentManwon ?? r.rent_manwon ?? r.monthlyRent ?? r.rent ?? 0,
-      );
-      totalMaintManwon += Number(
-        r.maintenanceManwon ?? r.mgmt_fee_manwon ?? r.maintenance ?? 0,
-      );
     }
   }
 
+  const contractSummary = summarizeRentRollContracts(safeRentRoll);
+
   return {
     safeRentRoll,
-    totalDepositManwon: Math.round(totalDepositManwon * 10) / 10,
-    totalMonthlyRentManwon: Math.round(totalMonthlyRentManwon * 10) / 10,
-    totalMaintManwon: Math.round(totalMaintManwon * 10) / 10,
+    totalDepositManwon: contractSummary.totalDepositManwon,
+    totalMonthlyRentManwon: contractSummary.totalMonthlyRentManwon,
+    totalMaintManwon: contractSummary.totalMaintenanceManwon,
     maxFloorAbove,
     maxFloorBelow,
     vacantUnitsCount,
+    unconfirmedUnitsCount: contractSummary.unconfirmedUnitCount,
+    confirmedUnitsCount: contractSummary.confirmedUnitCount,
+    isFullOccupancyEligible: contractSummary.isFullOccupancyEligible,
   };
 }
 
@@ -380,8 +370,18 @@ export function buildMappedFloorLeasesAndVacancy(params: {
 }): {
   mappedFloorLeases: any[];
   vacancyPct: number;
+  unconfirmedUnitsCount: number;
+  isFullOccupancyEligible: boolean;
 } {
   const { safeRentRollWithAreas, existingFloorLeases } = params;
+  const contractSummary = summarizeRentRollContracts(safeRentRollWithAreas);
+  const seenAmountGroupKeys = new Set<string>();
+  const referencedParentIds = new Set<string>(
+    safeRentRollWithAreas
+      .map((r: any) => String(r?.parentContractId ?? r?.parent_contract_id ?? '').trim())
+      .filter(Boolean),
+  );
+
   const mappedFloorLeases =
     safeRentRollWithAreas.length > 0
       ? safeRentRollWithAreas.map((r: any, idx: number) => {
@@ -389,22 +389,45 @@ export function buildMappedFloorLeasesAndVacancy(params: {
             existingFloorLeases.length === safeRentRollWithAreas.length
               ? existingFloorLeases[idx] || {}
               : {};
-          const isVacant =
-            r.status === 'vacant' ||
-            r.is_vacant === true ||
-            r.lease_state === '공실' ||
-            r.use === '공실';
-          const isOwner =
-            !isVacant &&
-            (r.status === 'owner' ||
-              r.lease_state === '자가사용' ||
-              r.use === '자가사용' ||
-              r.use === '자가');
-          const depMan = Number(r.depositManwon ?? r.deposit_manwon ?? r.deposit ?? 0);
-          const rentMan = Number(
+          const effectiveStatus = resolveEffectiveRentRollStatus(r);
+          const isVacant = effectiveStatus === 'vacant';
+          const isOwner = effectiveStatus === 'owner';
+          const isUnconfirmed = effectiveStatus === 'unconfirmed';
+          const isFree = effectiveStatus === 'free';
+          const isMergedSecondary = effectiveStatus === 'merged_contract';
+
+          const rawDepMan = Number(r.depositManwon ?? r.deposit_manwon ?? r.deposit ?? 0);
+          const rawRentMan = Number(
             r.monthlyRentManwon ?? r.rent_manwon ?? r.monthlyRent ?? r.rent ?? 0,
           );
-          const mgmtMan = Number(r.maintenanceManwon ?? r.mgmt_fee_manwon ?? r.maintenance ?? 0);
+          const rawMgmtMan = Number(r.maintenanceManwon ?? r.mgmt_fee_manwon ?? r.maintenance ?? 0);
+
+          const contractGroupVal =
+            String(r.contract_group ?? r.contractGroup ?? prevFl.contract_group ?? '').trim() ||
+            undefined;
+          const parentContractIdVal =
+            String(r.parent_contract_id ?? r.parentContractId ?? prevFl.parent_contract_id ?? '').trim() ||
+            undefined;
+          const dedupeGrpKey =
+            contractGroupVal ||
+            parentContractIdVal ||
+            (r.id && referencedParentIds.has(String(r.id)) ? String(r.id) : '');
+
+          let suppressDuplicateAmounts = false;
+          if (dedupeGrpKey && effectiveStatus === 'occupied') {
+            if (seenAmountGroupKeys.has(dedupeGrpKey)) {
+              suppressDuplicateAmounts = true;
+            } else if (rawDepMan > 0 || rawRentMan > 0) {
+              seenAmountGroupKeys.add(dedupeGrpKey);
+            }
+          }
+
+          const zeroOutAmounts =
+            isVacant || isUnconfirmed || isFree || isMergedSecondary || suppressDuplicateAmounts;
+          const depMan = zeroOutAmounts ? 0 : rawDepMan;
+          const rentMan = zeroOutAmounts ? 0 : rawRentMan;
+          const mgmtMan = zeroOutAmounts ? 0 : rawMgmtMan;
+
           const areaM2 = Number(r.area_m2 ?? r.area_sqm ?? r.areaSqm ?? 0);
           const areaPy = Number(r.area_pyeong ?? r.areaPyeong ?? 0);
           const exclusiveSqm =
@@ -420,7 +443,15 @@ export function buildMappedFloorLeasesAndVacancy(params: {
               r.tenant_type ||
               r.tenantName ||
               r.tenant_name ||
-              (isVacant ? '공실' : isOwner ? '자가사용' : '근린생활시설'),
+              (isVacant
+                ? '공실'
+                : isOwner
+                  ? '자가사용'
+                  : isUnconfirmed
+                    ? '미확인'
+                    : isFree
+                      ? '무상임대'
+                      : '근린생활시설'),
           ).trim();
           const slashParts = rawUse
             .split(/\s*\/\s*/)
@@ -447,16 +478,17 @@ export function buildMappedFloorLeasesAndVacancy(params: {
           const explicitTenantName = String(r.tenantName || r.tenant_name || '').trim();
           const resolvedTenantName = isVacant
             ? '공실'
-            : isOwner
-              ? explicitTenantName || splitTenantName || '자가사용'
-              : explicitTenantName || splitTenantName || splitUse;
+            : isUnconfirmed
+              ? explicitTenantName || '미확인'
+              : isOwner
+                ? explicitTenantName || splitTenantName || '자가사용'
+                : isFree
+                  ? explicitTenantName || splitTenantName || '무상임대'
+                  : explicitTenantName || splitTenantName || splitUse;
           const rowNote =
             r.note !== undefined && String(r.note).trim().length > 0
               ? String(r.note).trim()
               : prevFl.note;
-          const contractGroupVal =
-            String(r.contract_group ?? r.contractGroup ?? prevFl.contract_group ?? '').trim() ||
-            undefined;
           const isProxyVal = Boolean(
             r.area_sqm_is_proxy ?? r.areaSqmIsProxy ?? prevFl.area_sqm_is_proxy,
           );
@@ -465,30 +497,43 @@ export function buildMappedFloorLeasesAndVacancy(params: {
             String(
               r.first_contract_date ?? r.firstContractDate ?? prevFl.first_contract_date ?? '',
             ).trim() || undefined;
+          const leaseStateLabel = isVacant
+            ? '공실'
+            : isOwner
+              ? '자가사용'
+              : isUnconfirmed
+                ? '미확인'
+                : isFree
+                  ? '무상임대'
+                  : isMergedSecondary
+                    ? '통합계약'
+                    : '임대중';
           return {
             floor: normFloor,
             unit_label: normUnit,
             tenant_name: resolvedTenantName,
-            tenant_type: isVacant ? '공실' : splitUse,
-            use: isVacant ? '공실' : splitUse,
+            tenant_type: isVacant ? '공실' : isUnconfirmed ? '미확인' : splitUse,
+            use: isVacant ? '공실' : isUnconfirmed ? '미확인' : splitUse,
             area_sqm: areaM2,
             area_m2: areaM2,
             area_pyeong: areaPy,
             ...(exclusiveSqm ? { exclusive_area_sqm: exclusiveSqm } : {}),
             ...(isProxyVal ? { area_sqm_is_proxy: true } : {}),
             ...(contractGroupVal ? { contract_group: contractGroupVal } : {}),
+            ...(parentContractIdVal ? { parent_contract_id: parentContractIdVal } : {}),
             ...(legalBasisVal ? { legal_basis: legalBasisVal } : {}),
             ...(firstContractVal ? { first_contract_date: firstContractVal } : {}),
-            deposit_manwon: isVacant ? 0 : depMan,
-            deposit_krw: isVacant ? 0 : depMan * 10000,
-            rent_manwon: isVacant ? 0 : rentMan,
-            rent_krw: isVacant ? 0 : rentMan * 10000,
-            mgmt_fee_manwon: isVacant ? 0 : mgmtMan,
-            lease_state: isVacant ? '공실' : isOwner ? '자가사용' : '임대중',
+            deposit_manwon: depMan,
+            deposit_krw: depMan * 10000,
+            rent_manwon: rentMan,
+            rent_krw: rentMan * 10000,
+            mgmt_fee_manwon: mgmtMan,
+            lease_state: leaseStateLabel,
             is_vacant: isVacant,
-            lease_end: isVacant
-              ? '-'
-              : String(r.leaseExpiry || r.lease_end || r.expiryDate || prevFl.lease_end || '-'),
+            lease_end:
+              isVacant || isUnconfirmed
+                ? '-'
+                : String(r.leaseExpiry || r.lease_end || r.expiryDate || prevFl.lease_end || '-'),
             ...(rowNote ? { note: rowNote, remark: rowNote } : {}),
             source: 'broker',
           };
@@ -498,6 +543,7 @@ export function buildMappedFloorLeasesAndVacancy(params: {
   const leasableFloorLeases = mappedFloorLeases.filter(
     (fl) =>
       fl.lease_state !== '자가사용' &&
+      fl.lease_state !== '미확인' &&
       !/(주차|옥탑|기계식|루프탑|부대)/.test(`${fl.floor} ${fl.unit_label} ${fl.tenant_name}`),
   );
   const vacantCount = leasableFloorLeases.filter((fl) => fl.is_vacant).length;
@@ -506,7 +552,12 @@ export function buildMappedFloorLeasesAndVacancy(params: {
       ? Math.round((vacantCount / leasableFloorLeases.length) * 1000) / 10
       : 0;
 
-  return { mappedFloorLeases, vacancyPct };
+  return {
+    mappedFloorLeases,
+    vacancyPct,
+    unconfirmedUnitsCount: contractSummary.unconfirmedUnitCount,
+    isFullOccupancyEligible: contractSummary.isFullOccupancyEligible,
+  };
 }
 
 export function normalizeExpectedRentRollRows(params: {

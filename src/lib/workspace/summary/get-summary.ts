@@ -418,6 +418,12 @@ export async function handleGetWorkspaceSummary(ctx: GetSummaryContext) {
     } else if (wsIt.kind === "im") {
       for (const a of aliases) {
         if (!activeWsImAliases.has(a)) deletedImIds.add(a);
+        const imPrefixMatch = String(a).match(
+          /^im-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i
+        );
+        if (imPrefixMatch?.[1] && !activeWsImAliases.has(imPrefixMatch[1])) {
+          deletedImIds.add(imPrefixMatch[1]);
+        }
       }
     }
   }
@@ -477,8 +483,10 @@ export async function handleGetWorkspaceSummary(ctx: GetSummaryContext) {
       continue;
     }
     if (act.event_type === "im_deleted" && imKey) {
-      if (!restoredOrActiveImIds.has(imKey)) {
+      const strippedImKey = imKey.replace(/^im-/i, "");
+      if (!restoredOrActiveImIds.has(imKey) && !restoredOrActiveImIds.has(strippedImKey)) {
         deletedImIds.add(imKey);
+        if (strippedImKey && strippedImKey !== imKey) deletedImIds.add(strippedImKey);
         if (bId && bId !== userId) deletedImIds.add(bId);
       }
       continue;
@@ -809,16 +817,32 @@ export async function handleGetWorkspaceSummary(ctx: GetSummaryContext) {
   }
 
   const seenImIds = new Set<string>();
-  const seenImBldIds = new Set<string>();
+  const seenImBldKeys = new Set<string>();
   const finalImList = imList.filter((im) => {
-    if (deletedImIds.has(im.id) || (im.buildingId && deletedImIds.has(im.buildingId))) return false;
-    if (im.id) {
-      if (seenImIds.has(im.id)) return false;
-      seenImIds.add(im.id);
+    const idTrim = String(im.id || "").trim();
+    const bldTrim = String(im.buildingId || "").trim();
+    const canonicalTrim = String(im.canonicalId || "").trim();
+    const legacyTrim = String(im.legacyId || "").trim();
+    if (/^im-doc-0[1-3]$/.test(idTrim) || /^im-doc-0[1-3]$/.test(legacyTrim)) {
+      return false;
     }
-    if (im.buildingId && isUuid(im.buildingId)) {
-      if (seenImBldIds.has(im.buildingId)) return false;
-      seenImBldIds.add(im.buildingId);
+    if (
+      (idTrim && deletedImIds.has(idTrim)) ||
+      (bldTrim && deletedImIds.has(bldTrim)) ||
+      (legacyTrim && deletedImIds.has(legacyTrim)) ||
+      (canonicalTrim && deletedImIds.has(canonicalTrim))
+    ) {
+      return false;
+    }
+    if (idTrim) {
+      if (seenImIds.has(idTrim)) return false;
+      seenImIds.add(idTrim);
+    }
+    // Preserve distinct workspace IM items (unique canonicalId) sharing one buildingId;
+    // only deduplicate legacy/synthetic items without distinct canonicalIds.
+    if (bldTrim && isUuid(bldTrim) && !canonicalTrim) {
+      if (seenImBldKeys.has(bldTrim)) return false;
+      seenImBldKeys.add(bldTrim);
     }
     return true;
   });

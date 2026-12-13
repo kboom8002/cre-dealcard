@@ -80,8 +80,6 @@ import {
   executeRemoteEditionRestore,
 } from "../_lib/edition-helpers";
 import {
-  patchEditionRegionFocusRequest,
-  scheduleRegionFocusPatch,
   syncServerRegionFocusMap,
 } from "../_lib/edition-dispatch";
 import {
@@ -92,6 +90,40 @@ import {
   resolveAppliedEditionFields,
   writeExplicitNewSlotMarker,
 } from "../_lib/edition-bootstrap";
+
+export interface PendingLocalDraftRestore {
+  editionId: string;
+  slotKey: string;
+  serverEdition: SavedEditionSummary;
+  localDraft: Record<string, unknown>;
+}
+
+function isLocalDraftDifferentFromServer(
+  parsedSlot: Record<string, unknown>,
+  serverFields: ReturnType<typeof resolveAppliedEditionFields>,
+): boolean {
+  const localData = parseHydratedDraftData(parsedSlot);
+  const localHeadline = (localData.headline ?? "").trim();
+  const localBriefing = (localData.briefingBody ?? "").trim();
+  if (localHeadline !== serverFields.headline.trim()) return true;
+  if (localBriefing !== serverFields.briefingBody.trim()) return true;
+  if (localData.selectedDealIds) {
+    if (JSON.stringify(localData.selectedDealIds) !== JSON.stringify(serverFields.selectedDealIds)) {
+      return true;
+    }
+  }
+  if (localData.unitIssuesUpdate?.issues) {
+    const normalizeIssues = (arr: readonly AxiosUnitIssue[]) =>
+      arr.map((u) => ({ id: u.id, title: u.title.trim(), brief: u.brief.trim() }));
+    if (
+      JSON.stringify(normalizeIssues(localData.unitIssuesUpdate.issues)) !==
+      JSON.stringify(normalizeIssues(serverFields.unitIssues))
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
 
 export function mergeAddedDealId(
   currentIds: string[],
@@ -273,6 +305,19 @@ export function useNewsletterStudioDraftState() {
   );
   const [isWorkspaceHydrated, setIsWorkspaceHydrated] = useState<boolean>(false);
   const [hasUserEditedDraft, setHasUserEditedDraft] = useState<boolean>(false);
+  const [userEditGeneration, setUserEditGeneration] = useState<number>(0);
+  const userEditGenerationRef = useRef<number>(0);
+  const editionGenerationRef = useRef<number>(0);
+  const bumpEditionGeneration = useCallback(() => {
+    editionGenerationRef.current += 1;
+    return editionGenerationRef.current;
+  }, []);
+  const [pendingLocalDraftRestore, setPendingLocalDraftRestore] =
+    useState<PendingLocalDraftRestore | null>(null);
+  const [lastEditedIssueIdByEdition, setLastEditedIssueIdByEdition] = useState<
+    Record<string, string>
+  >({});
+  const userSelectedSendModeRef = useRef<boolean>(false);
   const [isManualSyncing, setIsManualSyncing] = useState<boolean>(false);
   const manualSyncBusyRef = useRef<boolean>(false);
   const lastAutoSyncPullAtRef = useRef<number>(0);
@@ -495,6 +540,7 @@ export function useNewsletterStudioDraftState() {
         toneStance: NewsletterToneStance;
         showMarketTempBadge: boolean;
       }>,
+      opts?: { skipUserEdit?: boolean },
     ) => {
       const targetEditionId =
         nextPatch && "editionId" in nextPatch ? (nextPatch.editionId ?? null) : editionId;
@@ -578,14 +624,20 @@ export function useNewsletterStudioDraftState() {
           };
           saveDraftRecordToSlots({ slotKey, activeScopeUid, payload: localRecord });
           hydratedSlotKeyRef.current = slotKey;
-          userEditedSinceMountRef.current = true;
+          if (!opts?.skipUserEdit) {
+            userEditedSinceMountRef.current = true;
+          }
         }
       } catch {
         // ignore storage quota errors
       }
-      setHasUserEditedDraft(true);
-      setLocalStorageMode("local_only");
-      setSaveState("dirty");
+      if (!opts?.skipUserEdit) {
+        userEditGenerationRef.current += 1;
+        setUserEditGeneration(userEditGenerationRef.current);
+        setHasUserEditedDraft(true);
+        setLocalStorageMode("local_only");
+        setSaveState("dirty");
+      }
     },
     [
       brokerId, brokerSlug, editionId, draftSlotSlugOverride, headline, summary,
@@ -668,6 +720,8 @@ export function useNewsletterStudioDraftState() {
       ed: SavedEditionSummary,
       opts?: { syncUrl?: boolean; openMobileEditor?: boolean; effectiveSlugOverride?: string },
     ) => {
+      bumpEditionGeneration();
+      userSelectedSendModeRef.current = false;
       const targetSlotKey = makeSlotStorageKey(
         ed.id,
         ed.cadence ?? "monthly",
@@ -680,6 +734,8 @@ export function useNewsletterStudioDraftState() {
         opts?.effectiveSlugOverride ?? brokerSlug,
         scopeUidRef.current,
       );
+      const f = resolveAppliedEditionFields(ed, (opts?.effectiveSlugOverride ?? brokerSlug).trim());
+      let detectedPendingLocalDraft: PendingLocalDraftRestore | null = null;
       if (typeof window !== "undefined") {
         try {
           const parsedSlot = readScopedWorkspaceJson<Record<string, unknown> | null>(
@@ -699,30 +755,14 @@ export function useNewsletterStudioDraftState() {
               parsedSlot.serverPublished !== true &&
               parsedSlot.serverSavedDraft !== true &&
               parsedSlot.isExplicitNewSlot !== true;
-            if (isDirtySlot) {
-              writeLastActiveSlotKey(activeScopeUid, targetSlotKey);
-              removeScopedWorkspaceKey(LEGACY_DRAFT_STORAGE_KEY, activeScopeUid);
-              if (
-                typeof parsedSlot.regionFocus !== "string" &&
-                typeof parsedSlot.region_focus !== "string"
-              ) {
-                const srvRegionFocus = serverRegionFocusByIdRef.current.get(ed.id) ?? "";
-                setRegionFocus(srvRegionFocus);
-                lastSyncedRegionFocusRef.current = srvRegionFocus;
-              }
-              if (typeof parsedSlot.sendMode !== "string") {
-                setSendMode("now");
-              }
-              hydrateFromParsedDraft(
-                { ...parsedSlot, editionId: ed.id },
-                targetSlotKey,
-              );
-              if (opts?.syncUrl !== false) {
-                syncUrlParams(ed.id, ed.cadence ?? "monthly", {
-                  openMobileEditor: opts?.openMobileEditor,
-                });
-              }
-              return;
+            if (isDirtySlot && isLocalDraftDifferentFromServer(parsedSlot, f)) {
+              // 서버 원고 기준본을 먼저 로드하고, 기기 임시본은 비교 모달에서 선택할 때까지 덮어쓰지 않음 (W03)
+              detectedPendingLocalDraft = {
+                editionId: ed.id,
+                slotKey: targetSlotKey,
+                serverEdition: ed,
+                localDraft: { ...parsedSlot, editionId: ed.id },
+              };
             }
           }
         } catch {
@@ -730,7 +770,7 @@ export function useNewsletterStudioDraftState() {
         }
       }
 
-      const f = resolveAppliedEditionFields(ed, (opts?.effectiveSlugOverride ?? brokerSlug).trim());
+      setPendingLocalDraftRestore(detectedPendingLocalDraft);
       setEditionId(ed.id);
       setDraftSlotSlugOverride(null);
       setCadence(f.anchor.cadence);
@@ -778,7 +818,15 @@ export function useNewsletterStudioDraftState() {
       setSaveState("saved");
       setLastSavedAt(f.lastSavedAt);
       setHasUserEditedDraft(false);
-      setStatusBanner(null);
+      setStatusBanner(
+        detectedPendingLocalDraft
+          ? {
+              tone: "info",
+              message:
+                "이 기기에 저장된 수정본이 있습니다. 현재는 서버 원고를 기준으로 열려 있으며 비교 후 반영할 수 있습니다.",
+            }
+          : null,
+      );
 
       try {
         if (typeof window !== "undefined") {
@@ -803,7 +851,7 @@ export function useNewsletterStudioDraftState() {
         });
       }
     },
-    [brokerId, brokerSlug, hydrateFromParsedDraft, syncUrlParams],
+    [brokerId, brokerSlug, bumpEditionGeneration, syncUrlParams],
   );
 
   const currentServerEditionUpdatedAt = useMemo(
@@ -945,53 +993,160 @@ export function useNewsletterStudioDraftState() {
   );
 
   const autosave = useNewsletterServerDraftSync({
-    hydrated: isWorkspaceHydrated, hasUserEdited: hasUserEditedDraft, editionId, brokerId,
+    hydrated: isWorkspaceHydrated, hasUserEdited: hasUserEditedDraft, userEditGeneration, editionId, brokerId,
     isPublished, cadence, effectiveSlotSlug, issueDateStr, headline, summary, briefingTitle,
-    briefingBody, marketTemp, toneStance, showMarketTempBadge, monthlyRegion, monthlyPairId,
+    briefingBody, regionFocus, marketTemp, toneStance, showMarketTempBadge, monthlyRegion, monthlyPairId,
     monthlyCharts, selectedDealIds, dealComments, unitIssues, preferredRegions,
     preferredChannels, sections, targetSegment, initialUpdatedAt: currentServerEditionUpdatedAt,
     onDraftBootstrapped: handleServerDraftBootstrapped,
     onServerSynced: handleServerDraftSynced,
     onSavingStatus: setSaveState,
+    onStatusBanner: setStatusBanner,
   });
 
-  useEffect(() => {
-    const targetId = editionId ?? "";
-    if (!isWorkspaceHydrated || isPublished || !isUuidLike(targetId)) return;
-    if (saveState === "saving" || saveState === "conflict") return;
-    const trimmedFocus = regionFocus.trim();
-    if (trimmedFocus === lastSyncedRegionFocusRef.current) return;
-    return scheduleRegionFocusPatch(650, async () => {
-      if (typeof fetch === "undefined") return;
-      try {
-        const { ok, updatedAt: nextUpdatedAt } = await patchEditionRegionFocusRequest(
-          targetId,
-          buildEditionRegionPatchPayload(trimmedFocus),
+  const keepServerBaselineForLocalDraft = useCallback(() => {
+    const pending = pendingLocalDraftRestore;
+    setPendingLocalDraftRestore(null);
+    setStatusBanner(null);
+    if (!pending) return;
+    try {
+      markSlotSyncedOnServer({
+        brokerId,
+        brokerSlug,
+        scopeUidHint: scopeUidRef.current,
+        editionId: pending.editionId,
+        cadence,
+        effectiveSlotSlug,
+        isoStr: pending.serverEdition.updatedAt ?? new Date().toISOString(),
+      });
+    } catch {
+      // ignore storage errors
+    }
+  }, [brokerId, brokerSlug, cadence, effectiveSlotSlug, pendingLocalDraftRestore]);
+
+  const applyLocalDraftRestore = useCallback(() => {
+    const pending = pendingLocalDraftRestore;
+    if (!pending) return;
+    setPendingLocalDraftRestore(null);
+    hydrateFromParsedDraft(pending.localDraft, pending.slotKey);
+    userEditGenerationRef.current += 1;
+    setUserEditGeneration(userEditGenerationRef.current);
+    setHasUserEditedDraft(true);
+    setLocalStorageMode("local_only");
+    setSaveState("dirty");
+    setStatusBanner({
+      tone: "info",
+      message: "이 기기에 저장되어 있던 수정본을 불러왔습니다. 저장을 눌러 서버에 반영해 주세요.",
+    });
+  }, [hydrateFromParsedDraft, pendingLocalDraftRestore]);
+
+  const chooseServerInConflictCompare = useCallback(
+    (serverEdition: {
+      title?: string | null;
+      content?: Record<string, unknown> | null;
+      field_note?: Record<string, unknown> | null;
+      updated_at?: string | null;
+    }) => {
+      const content =
+        serverEdition.content && typeof serverEdition.content === "object"
+          ? serverEdition.content
+          : {};
+      const fieldNote =
+        serverEdition.field_note && typeof serverEdition.field_note === "object"
+          ? serverEdition.field_note
+          : {};
+      const nextHeadline = String(
+        serverEdition.title ?? content.headline ?? "",
+      ).trim();
+      const nextBriefing = String(
+        content.briefing_body_md ??
+          content.briefing ??
+          fieldNote.comment ??
+          "",
+      ).trim();
+      const nextIssues = Array.isArray(content.unitIssues)
+        ? (content.unitIssues as AxiosUnitIssue[])
+        : null;
+
+      setHeadline(nextHeadline);
+      if (typeof content.summary === "string") setSummary(content.summary);
+      if (typeof content.briefing_title === "string") setBriefingTitle(content.briefing_title);
+      setBriefingBody(nextBriefing);
+      if (typeof content.regionFocus === "string") {
+        setRegionFocus(content.regionFocus);
+        lastSyncedRegionFocusRef.current = content.regionFocus;
+      }
+      if (nextIssues) setUnitIssues(nextIssues);
+
+      const serverUpdatedAt = serverEdition.updated_at ?? null;
+      autosave.acceptServerState(serverUpdatedAt);
+      setLocalStorageMode("none");
+      setSaveState("saved");
+      setHasUserEditedDraft(false);
+      if (serverUpdatedAt) setLastSavedAt(serverUpdatedAt);
+      if (editionId) {
+        setEditions((prev) =>
+          prev.map((e) =>
+            e.id === editionId
+              ? {
+                  ...e,
+                  title: nextHeadline || e.title,
+                  briefingBody: nextBriefing,
+                  ...(nextIssues ? { unitIssues: nextIssues } : {}),
+                  updatedAt: serverUpdatedAt ?? e.updatedAt,
+                }
+              : e,
+          ),
         );
-        if (!ok) return;
-        if (nextUpdatedAt) autosave.syncUpdatedAt(nextUpdatedAt);
-        autosave.markClean();
-        serverRegionFocusByIdRef.current.set(targetId, trimmedFocus);
-        lastSyncedRegionFocusRef.current = trimmedFocus;
         try {
           markSlotSyncedOnServer({
-            brokerId, brokerSlug, scopeUidHint: scopeUidRef.current, editionId: targetId,
-            cadence, effectiveSlotSlug, isoStr: nextUpdatedAt ?? new Date().toISOString(),
+            brokerId,
+            brokerSlug,
+            scopeUidHint: scopeUidRef.current,
+            editionId,
+            cadence,
+            effectiveSlotSlug,
+            isoStr: serverUpdatedAt ?? new Date().toISOString(),
           });
         } catch {
           // ignore storage errors
         }
-        setLocalStorageMode("none");
-        setSaveState((prev) => (prev === "saving" ? prev : "saved"));
-        setLastSavedAt(nextUpdatedAt ? new Date(nextUpdatedAt) : new Date());
-      } catch {
-        // keep local draft; retry on next edit or manual save
       }
-    });
-  }, [
-    autosave, brokerId, brokerSlug, buildEditionRegionPatchPayload, cadence,
-    editionId, effectiveSlotSlug, isPublished, isWorkspaceHydrated, regionFocus, saveState,
-  ]);
+      setStatusBanner({
+        tone: "success",
+        message: "서버 최신 원고를 선택하여 현재 편집 화면에 반영했습니다.",
+      });
+    },
+    [autosave, brokerId, brokerSlug, cadence, editionId, effectiveSlotSlug],
+  );
+
+  const applyMergedConflictAndSave = useCallback(
+    async (
+      merged: {
+        headline: string;
+        briefingBody: string;
+        unitIssues: AxiosUnitIssue[];
+      },
+      comparedServerUpdatedAt: string | null,
+    ): Promise<boolean> => {
+      setHeadline(merged.headline);
+      setBriefingBody(merged.briefingBody);
+      setUnitIssues(merged.unitIssues);
+      userEditGenerationRef.current += 1;
+      setUserEditGeneration(userEditGenerationRef.current);
+      setHasUserEditedDraft(true);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      const ok = await autosave.saveWithExpectedUpdatedAt(comparedServerUpdatedAt);
+      if (ok) {
+        setStatusBanner({
+          tone: "success",
+          message: "병합한 원고를 서버에 안전하게 저장했습니다.",
+        });
+      }
+      return ok;
+    },
+    [autosave],
+  );
 
   // ── 초기 데이터 및 슬롯별 로컬·서버 초안 복원 ──
   useEffect(() => {
@@ -1373,14 +1528,14 @@ export function useNewsletterStudioDraftState() {
                       Boolean(draftSavedAt) &&
                       (!serverUpdatedAt || draftSavedAt >= serverUpdatedAt);
 
-                    if (!draftIsDirty && !draftIsNewerOrSame) {
+                    if (draftIsDirty || !draftIsNewerOrSame) {
                       applyEditionToEditorState(matchedServerEd, {
                         syncUrl: false,
                         effectiveSlugOverride: currentBrokerSlug,
                       });
                     } else {
                       restoredLocalIssuesRef.current = true;
-                      if (!draftIsDirty && typeof initialDraft?.regionFocus !== "string") {
+                      if (typeof initialDraft?.regionFocus !== "string") {
                         const srvRf = serverRegionFocusByIdRef.current.get(matchedServerEd.id) ?? "";
                         if (srvRf) {
                           setRegionFocus(srvRf);
@@ -1620,6 +1775,14 @@ export function useNewsletterStudioDraftState() {
       },
     ) => {
       setActiveStep(nextStep);
+      if (nextStep === "send" && !userSelectedSendModeRef.current) {
+        const eligibleForSeg = segmentEligibleCounts
+          ? segmentEligibleCounts[targetSegment]
+          : subscriberCount;
+        if (subscriberCount === 0 || eligibleForSeg === 0 || sendDisabled) {
+          setSendMode("web_only");
+        }
+      }
       const resolvedEdId =
         opts && "editionIdOverride" in opts ? (opts.editionIdOverride ?? null) : editionId;
       const activeScopeUid = resolveNewsletterScopeUid(
@@ -1669,6 +1832,9 @@ export function useNewsletterStudioDraftState() {
 
   const handleStartNewThisMonth = useCallback(
     (overrideCadence?: NewsletterCadence) => {
+      bumpEditionGeneration();
+      userSelectedSendModeRef.current = false;
+      setPendingLocalDraftRestore(null);
       persistCurrentSlotIfDirty();
       const nextCadence = overrideCadence ?? cadence;
       const nowKst = kstParts();
@@ -1780,6 +1946,9 @@ export function useNewsletterStudioDraftState() {
   const handleChangeCadence = useCallback(
     (nextCadence: NewsletterCadence) => {
       if (nextCadence === cadence) return;
+      bumpEditionGeneration();
+      userSelectedSendModeRef.current = false;
+      setPendingLocalDraftRestore(null);
       const leavingSavedEdition = editionId !== null;
       persistCurrentSlotIfDirty();
       setDraftSlotSlugOverride(null);
@@ -1867,26 +2036,29 @@ export function useNewsletterStudioDraftState() {
             ),
           });
           setUnitIssues(nextIssues);
-          persistLocalDraft({
-            editionId: null,
-            slotSlug: null,
-            cadence: nextCadence,
-            issueYear: nextYear,
-            issueMonth: nextMonth,
-            issueDateStr: nextDateStr,
-            headline: "",
-            summary: "",
-            briefingTitle: "",
-            briefingBody: "",
-            regionFocus: "",
-            marketTemp: null,
-            toneStance: "neutral",
-            showMarketTempBadge: false,
-            selectedDealIds: [],
-            dealComments: {},
-            sections: baseSections,
-            unitIssues: nextIssues,
-          });
+          persistLocalDraft(
+            {
+              editionId: null,
+              slotSlug: null,
+              cadence: nextCadence,
+              issueYear: nextYear,
+              issueMonth: nextMonth,
+              issueDateStr: nextDateStr,
+              headline: "",
+              summary: "",
+              briefingTitle: "",
+              briefingBody: "",
+              regionFocus: "",
+              marketTemp: null,
+              toneStance: "neutral",
+              showMarketTempBadge: false,
+              selectedDealIds: [],
+              dealComments: {},
+              sections: baseSections,
+              unitIssues: nextIssues,
+            },
+            { skipUserEdit: true },
+          );
         }
         syncUrlParams(null, nextCadence);
       }
@@ -1918,6 +2090,7 @@ export function useNewsletterStudioDraftState() {
   const handleChangeIssueDate = useCallback(
     (nextDate: string) => {
       if (!isValidIsoDate(nextDate)) return;
+      bumpEditionGeneration();
       persistCurrentSlotIfDirty();
       setDraftSlotSlugOverride(null);
       setIssueDateStr(nextDate);
@@ -1938,6 +2111,7 @@ export function useNewsletterStudioDraftState() {
 
   const handleChangeYearMonth = useCallback(
     (meta: AutoIssueMetadata) => {
+      bumpEditionGeneration();
       persistCurrentSlotIfDirty();
       setDraftSlotSlugOverride(null);
       setIssueYear(meta.year);
@@ -1975,6 +2149,9 @@ export function useNewsletterStudioDraftState() {
   const handleDuplicateEdition = useCallback(
     (ed: SavedEditionSummary, e: React.MouseEvent<HTMLButtonElement>) => {
       e.stopPropagation();
+      bumpEditionGeneration();
+      userSelectedSendModeRef.current = false;
+      setPendingLocalDraftRestore(null);
       persistCurrentSlotIfDirty();
       const c = buildClonedEditionState(ed, computeDistinctSlotSlug);
 
@@ -2149,7 +2326,17 @@ export function useNewsletterStudioDraftState() {
       manualSyncBusyRef.current = true;
       if (!opts?.silent) setIsManualSyncing(true);
       try {
-        if (!isPublished && isUuidLike(editionId) && saveState !== "conflict") await autosave.saveNow();
+        // W03: 재진입·탭 복귀·창 포커스(silent)에서는 쓰기 0건 보장, 명시적 수동 동기화 + 실제 사용자 수정이 있을 때만 저장
+        if (
+          !opts?.silent &&
+          !isPublished &&
+          isUuidLike(editionId) &&
+          saveState === "dirty" &&
+          autosave.dirty &&
+          userEditGenerationRef.current > 0
+        ) {
+          await autosave.saveNow();
+        }
         const res = await fetch("/api/magazine/editions?broker_id=me&type=all&limit=50", {
           cache: "no-store",
         });
@@ -2202,7 +2389,16 @@ export function useNewsletterStudioDraftState() {
     if (/jsdom/i.test(navigator.userAgent || "")) return;
     const pullIfIdle = () => {
       if (document.visibilityState === "hidden") return;
-      if (savingLockRef.current || saveState === "saving" || saveState === "conflict") return;
+      if (
+        savingLockRef.current ||
+        saveState === "saving" ||
+        saveState === "conflict" ||
+        saveState === "dirty" ||
+        saveState === "error" ||
+        userEditGenerationRef.current > 0
+      ) {
+        return;
+      }
       const nowMs = Date.now();
       if (nowMs - lastAutoSyncPullAtRef.current < 2500) return;
       lastAutoSyncPullAtRef.current = nowMs;
@@ -2216,11 +2412,27 @@ export function useNewsletterStudioDraftState() {
     };
   }, [handleManualSync, saveState]);
 
+  const recordEditedIssueId = useCallback(
+    (issueId: string | null | undefined) => {
+      const cleanId = (issueId ?? "").trim();
+      if (!cleanId) return;
+      const key = editionId || effectiveSlotSlug || "default";
+      setLastEditedIssueIdByEdition((prev) =>
+        prev[key] === cleanId ? prev : { ...prev, [key]: cleanId },
+      );
+    },
+    [editionId, effectiveSlotSlug],
+  );
+  const lastEditedIssueId =
+    lastEditedIssueIdByEdition[editionId || effectiveSlotSlug || "default"] ?? null;
+
   return {
     activeStep,
     setActiveStep,
     activeIssueIndex,
     handleChangeActiveIssueIndex,
+    lastEditedIssueId,
+    recordEditedIssueId,
     cadence,
     issueDateStr,
     setIssueDateStr,
@@ -2331,6 +2543,16 @@ export function useNewsletterStudioDraftState() {
     setPendingDeleteEdition,
     isWorkspaceHydrated,
     isManualSyncing,
+    editionGenerationRef,
+    userEditGeneration,
+    userEditGenerationRef,
+    pendingLocalDraftRestore,
+    setPendingLocalDraftRestore,
+    keepServerBaselineForLocalDraft,
+    applyLocalDraftRestore,
+    chooseServerInConflictCompare,
+    applyMergedConflictAndSave,
+    userSelectedSendModeRef,
     savingLockRef,
     scopeUidRef,
     hydratedSlotKeyRef,

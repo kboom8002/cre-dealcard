@@ -67,6 +67,7 @@ export function WorkspaceHelpButton({
 }: WorkspaceHelpButtonProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
   const { openHelpDrawer } = useSeniorHelp();
   const target = WORKSPACE_TUTORIAL_TARGETS[workspace] ?? WORKSPACE_TUTORIAL_TARGETS.common;
 
@@ -79,7 +80,11 @@ export function WorkspaceHelpButton({
       }
     };
     const onKeyDown = (evt: KeyboardEvent) => {
-      if (evt.key === "Escape") setOpen(false);
+      if (evt.key === "Escape") {
+        evt.stopPropagation();
+        setOpen(false);
+        window.requestAnimationFrame(() => triggerRef.current?.focus());
+      }
     };
     document.addEventListener("mousedown", onPointerDown);
     document.addEventListener("touchstart", onPointerDown);
@@ -94,6 +99,7 @@ export function WorkspaceHelpButton({
   return (
     <div ref={rootRef} className={`relative inline-block ${className}`}>
       <button
+        ref={triggerRef}
         type="button"
         data-testid="workspace-help-trigger"
         aria-haspopup="menu"

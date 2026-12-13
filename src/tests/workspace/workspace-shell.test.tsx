@@ -26,6 +26,7 @@ import React, { act } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { WorkspaceShell } from '@/components/workspace/WorkspaceShell';
+import { FONT_SCALE_EVENT, FONT_SCALE_STORAGE_KEY } from '@/components/workspace/FontScaleToggle';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -59,6 +60,10 @@ describe('M3 Workspace: 3-Column WorkspaceShell (WP-P2-02 & WP-P2-03)', () => {
       root.unmount();
     });
     container.remove();
+    delete document.documentElement.dataset.fontScale;
+    window.localStorage.removeItem(FONT_SCALE_STORAGE_KEY);
+    Object.defineProperty(window, 'innerWidth', { value: 1024, configurable: true, writable: true });
+    Object.defineProperty(window, 'innerHeight', { value: 768, configurable: true, writable: true });
   });
 
   it('renders standard 3-column layout headers and content slots', async () => {
@@ -244,5 +249,77 @@ describe('M3 Workspace: 3-Column WorkspaceShell (WP-P2-02 & WP-P2-03)', () => {
       window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
     });
     expect(previewCol.getAttribute('data-col-width')).toBe('440');
+  });
+
+  it('W07: collapses topbar to overflow menu on 1093px+xlarge and 375x400 compact height while preserving 390x844 normal controls', async () => {
+    // 1. 390x844 normal fontScale -> tier 0, direct profile & mobile font scale buttons visible
+    Object.defineProperty(window, 'innerWidth', { value: 390, configurable: true, writable: true });
+    Object.defineProperty(window, 'innerHeight', { value: 844, configurable: true, writable: true });
+    delete document.documentElement.dataset.fontScale;
+
+    await act(async () => {
+      root.render(
+        <WorkspaceShell
+          workspace="dealcards"
+          selectedBuildingId="bld-390"
+          listSlot={<div>목록</div>}
+          editorSlot={<div>에디터</div>}
+          previewSlot={<div>미리보기</div>}
+        />
+      );
+    });
+
+    const topbarNormal = container.querySelector('[data-testid="workspace-topbar"]') as HTMLElement;
+    expect(topbarNormal.getAttribute('data-collapse-tier')).toBe('0');
+    expect(container.querySelector('[data-testid="workspace-nav-profile"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="workspace-mobile-font-scale-btn"]')).not.toBeNull();
+
+    // 2. 1093x768 + xlarge -> tier 2 overflow menu, Esc restores focus to menu trigger
+    Object.defineProperty(window, 'innerWidth', { value: 1093, configurable: true, writable: true });
+    Object.defineProperty(window, 'innerHeight', { value: 768, configurable: true, writable: true });
+    document.documentElement.dataset.fontScale = 'xlarge';
+    await act(async () => {
+      window.dispatchEvent(new Event(FONT_SCALE_EVENT));
+      window.dispatchEvent(new Event('resize'));
+    });
+
+    expect(container.querySelector('[data-testid="workspace-topbar"]')?.getAttribute('data-collapse-tier')).toBe('2');
+    const menuBtn = container.querySelector('[data-testid="workspace-topbar-menu-btn"]') as HTMLButtonElement;
+    expect(menuBtn).not.toBeNull();
+
+    await act(async () => {
+      menuBtn.click();
+    });
+    expect(container.querySelector('[data-testid="workspace-topbar-overflow-menu"]')).not.toBeNull();
+
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    expect(container.querySelector('[data-testid="workspace-topbar-overflow-menu"]')).toBeNull();
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 25));
+    });
+    expect(document.activeElement).toBe(menuBtn);
+
+    // 3. 375x400 with primaryActionSlot -> compact editor layout + tier 2
+    delete document.documentElement.dataset.fontScale;
+    Object.defineProperty(window, 'innerWidth', { value: 375, configurable: true, writable: true });
+    Object.defineProperty(window, 'innerHeight', { value: 400, configurable: true, writable: true });
+    await act(async () => {
+      root.render(
+        <WorkspaceShell
+          workspace="dealcards"
+          selectedBuildingId="bld-375"
+          listSlot={<div>목록</div>}
+          editorSlot={<div>에디터</div>}
+          previewSlot={<div>미리보기</div>}
+          primaryActionSlot={<button type="button">검토</button>}
+        />
+      );
+      window.dispatchEvent(new Event(FONT_SCALE_EVENT));
+      window.dispatchEvent(new Event('resize'));
+    });
+
+    expect(container.querySelector('[data-testid="workspace-topbar"]')?.getAttribute('data-collapse-tier')).toBe('2');
   });
 });

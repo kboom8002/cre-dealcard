@@ -43,6 +43,10 @@ export interface InboxDispatchHistoryItem {
   createdAt: string;
   bounceReason?: string;
   shareUrl?: string;
+  acceptedAt?: string;
+  deliveredAt?: string;
+  repliedAt?: string;
+  providerEvidence?: string;
 }
 
 export interface ParsedGateReason {
@@ -376,6 +380,7 @@ export function toDispatchHistoryEntry(ev: Record<string, unknown>): InboxDispat
         : assetKind === 'dealcard'
         ? '딜카드 이메일 발송'
         : 'IM 자료 이메일 발송';
+    const isSimulated = meta.simulated === true;
     return {
       id: String(ev.id),
       eventType,
@@ -384,8 +389,12 @@ export function toDispatchHistoryEntry(ev: Record<string, unknown>): InboxDispat
         typeof meta.subject === 'string' && meta.subject.trim()
           ? meta.subject.trim()
           : fallbackTitle,
-      status: meta.simulated === true ? 'simulated' : 'sent',
+      status: isSimulated ? 'simulated' : 'sent',
       createdAt,
+      ...(!isSimulated && createdAt ? { acceptedAt: createdAt } : {}),
+      ...(typeof meta.message_id === 'string' && meta.message_id.trim()
+        ? { providerEvidence: meta.message_id.trim() }
+        : {}),
     };
   }
   if (eventType === 'inbox_outbound_prepared') {
@@ -395,12 +404,39 @@ export function toDispatchHistoryEntry(ev: Record<string, unknown>): InboxDispat
         : assetKind === 'dealcard'
         ? '카톡 인사말+딜카드 문구 준비'
         : '카톡 인사말+IM 문구 준비';
+    const isCopyFailed = meta.copy_failed === true || meta.status === 'copy_failed';
     return {
       id: String(ev.id),
       eventType,
       channel: 'copy',
       title,
-      status: 'prepared',
+      status: isCopyFailed ? 'copy_failed' : 'prepared',
+      createdAt,
+    };
+  }
+  if (eventType === 'inbox_outbound_copy_failed') {
+    const title =
+      assetKind === 'magazine'
+        ? '카톡 인사말+뉴스레터 문구 복사 실패'
+        : assetKind === 'dealcard'
+        ? '카톡 인사말+딜카드 문구 복사 실패'
+        : '카톡 인사말+IM 문구 복사 실패';
+    return {
+      id: String(ev.id),
+      eventType,
+      channel: 'copy',
+      title,
+      status: 'copy_failed',
+      createdAt,
+    };
+  }
+  if (eventType === 'share_dialog_opened' || eventType === 'kakao_share_opened') {
+    return {
+      id: String(ev.id),
+      eventType,
+      channel: String(meta.channel || 'link'),
+      title: typeof meta.title === 'string' && meta.title.trim() ? meta.title.trim() : '공유 창 열림',
+      status: 'share_opened',
       createdAt,
     };
   }
@@ -461,12 +497,14 @@ export function toDispatchHistoryEntry(ev: Record<string, unknown>): InboxDispat
     };
   }
   if (eventType === 'dealcard_sent' || eventType === 'im_link_sent') {
+    const channel = String(meta.channel || 'link');
+    const isShareWindow = channel === 'kakao_share' || meta.share_opened === true;
     return {
       id: String(ev.id),
       eventType,
-      channel: String(meta.channel || 'link'),
-      title: eventType === 'dealcard_sent' ? '딜카드 링크 발송' : 'IM 전용 링크 발송',
-      status: 'sent',
+      channel,
+      title: eventType === 'dealcard_sent' ? '딜카드 링크 발급 (전달 미확인)' : 'IM 전용 링크 발급 (전달 미확인)',
+      status: meta.confirmed === true ? 'sent' : isShareWindow ? 'share_opened' : 'approved_issued',
       createdAt,
     };
   }
@@ -498,6 +536,18 @@ export function toDispatchHistoryEntry(ev: Record<string, unknown>): InboxDispat
       title: '이메일 수신 서버 전달 완료',
       status: 'delivered',
       createdAt,
+      ...(createdAt ? { deliveredAt: createdAt } : {}),
+    };
+  }
+  if (eventType === 'email_replied' || eventType === 'inbox_reply_received') {
+    return {
+      id: String(ev.id),
+      eventType,
+      channel: String(meta.channel || 'email'),
+      title: typeof meta.subject === 'string' && meta.subject.trim() ? meta.subject.trim() : '고객 회신 확인',
+      status: 'replied',
+      createdAt,
+      ...(createdAt ? { repliedAt: createdAt } : {}),
     };
   }
   if (eventType === 'email_bounced') {

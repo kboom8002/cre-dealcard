@@ -9,6 +9,9 @@ export interface ImDeckReadinessBarProps {
   landAreaSqm: string;
   hasRentRollRow: boolean;
   hasVerifiedRentRollAmounts?: boolean;
+  confirmedUnitCount?: number;
+  totalUnitCount?: number;
+  unconfirmedUnitCount?: number;
   photoCount: number;
   onFocusEditorUnit?: (unitId: string) => void;
   trailingSlot?: React.ReactNode;
@@ -32,6 +35,9 @@ export function ImDeckReadinessBar({
   landAreaSqm,
   hasRentRollRow,
   hasVerifiedRentRollAmounts,
+  confirmedUnitCount,
+  totalUnitCount,
+  unconfirmedUnitCount,
   photoCount,
   onFocusEditorUnit,
   trailingSlot,
@@ -74,6 +80,8 @@ export function ImDeckReadinessBar({
 
   const readyCount = items.filter((item) => item.ready).length;
   const allReady = readyCount === items.length;
+  const hasUnconfirmedUnits = typeof unconfirmedUnitCount === "number" && unconfirmedUnitCount > 0;
+  const showBasicInfoSplit = hasVerifiedRentRollAmounts === false || hasUnconfirmedUnits;
 
   return (
     <div
@@ -88,16 +96,18 @@ export function ImDeckReadinessBar({
             allReady ? "text-[#047857]" : "text-[#92400E]"
           }`}
         >
-          {allReady && hasVerifiedRentRollAmounts === false
-            ? `기본 입력 ${readyCount}/5`
-            : `${readyCount}/5 채워짐`}
+          {showBasicInfoSplit ? `기본 정보 ${readyCount}/5` : `${readyCount}/5 채워짐`}
         </span>
-        {hasVerifiedRentRollAmounts === false && (
+        {showBasicInfoSplit && (
           <span
             data-testid="im-deck-readiness-unverified-rent"
             className="inline-flex items-center rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-sm font-bold text-amber-950 shrink-0"
           >
-            임대차 금액 미확인
+            {typeof confirmedUnitCount === "number" &&
+            typeof totalUnitCount === "number" &&
+            hasUnconfirmedUnits
+              ? `계약 확인 ${confirmedUnitCount}/${totalUnitCount}호실 (미확인 ${unconfirmedUnitCount}호실)`
+              : "임대차 금액 미확인"}
           </span>
         )}
         {items.map((item) => (

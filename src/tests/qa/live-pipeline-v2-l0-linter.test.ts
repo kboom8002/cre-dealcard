@@ -487,7 +487,7 @@ describe("Wave 1 SSOT: finalizeDealCardCopyLine & L0 Pre-LLM Linter", () => {
     const dc3 = parseMemoIntoCard4(
       "서초구 반포동 732-11 / 대지 130평 연면적 480평 B2~7F / 1~3층 한의원·치과·약국, 4~7층 매도 법인 사용(잔금일 명도) / 매가 185억",
     );
-    expect(dc3.area).toContain("연면적 400평대");
+    expect(dc3.area).toMatch(/연면적 400평(?:대|\s*이상\s*500평\s*미만)/);
 
     const roadAndCash = finalizeDealCardCopyLine("12m·8m 코너 · 월 임대료 4,900만원대 현금흐름", {
       isHeadline: false,

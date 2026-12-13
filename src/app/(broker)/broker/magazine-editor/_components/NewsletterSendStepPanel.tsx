@@ -32,11 +32,13 @@ import {
 import { copyText } from "@/lib/ux/clipboard";
 import type { DistributeOutcomeCardData } from "./distribute-result-helper";
 import type { NewsletterStepKey } from "./magazine-workspace-types";
+import type { NewsletterPublishOriginState } from "../_lib/edition-dispatch";
 
 export type SendDeliveryMode = "now" | "schedule_0830" | "web_only";
 
 export interface NewsletterSendStepPanelProps {
   editionId?: string | null;
+  originState?: NewsletterPublishOriginState;
   headline: string;
   briefingBody: string;
   selectedDealCount: number;
@@ -79,6 +81,10 @@ export interface NewsletterSendStepPanelProps {
   onKakaoShare: () => void;
   onCopyLink: () => void;
   onCopyKakaoGreeting?: () => void;
+  onCopyGreetingOnly?: () => void;
+  retryCopyUrl?: string | null;
+  onRetryCopyUrl?: () => void;
+  onOpenConflictCompare?: () => void;
   onPublishWebOnly?: (opts?: { scheduleMorning?: boolean }) => void;
   onBackToContent: () => void;
   onSendSelected: (opts?: { scheduleMorning?: boolean }) => void;
@@ -108,6 +114,7 @@ const SEND_MODE_OPTIONS: readonly {
 
 export function NewsletterSendStepPanel({
   editionId = null,
+  originState: controlledOriginState,
   headline,
   briefingBody,
   selectedDealCount,
@@ -146,6 +153,10 @@ export function NewsletterSendStepPanel({
   onKakaoShare,
   onCopyLink,
   onCopyKakaoGreeting,
+  onCopyGreetingOnly,
+  retryCopyUrl = null,
+  onRetryCopyUrl,
+  onOpenConflictCompare,
   onPublishWebOnly,
   onBackToContent,
   onSendSelected,
@@ -204,8 +215,17 @@ export function NewsletterSendStepPanel({
     }
   }, [editionId, publicUrl, shortPublicUrl]);
 
+  const resolvedOriginState: NewsletterPublishOriginState =
+    controlledOriginState ??
+    (!isPublished || !publicUrl
+      ? "private_draft"
+      : isDirty
+        ? "published_dirty"
+        : "published_clean");
+
   const hasReadyEditionUrl = Boolean(isPublished && publicUrl && !isDirty);
-  const effectiveVipUrl = hasReadyEditionUrl
+  const hasExistingPublishedUrl = Boolean(isPublished && publicUrl);
+  const effectiveVipUrl = hasExistingPublishedUrl
     ? (useShortUrl && derivedShortUrl ? derivedShortUrl : publicUrl!)
     : "(웹 공개 완료 후 실제 주소가 생성됩니다)";
 
@@ -224,8 +244,39 @@ export function NewsletterSendStepPanel({
     [headline, briefingBody, effectiveVipUrl, brokerName, brokerOffice, brokerPhone, cadence, honorificPreset],
   );
 
+  const handleCopyVipGreetingOnly = async () => {
+    if (onCopyGreetingOnly) {
+      onCopyGreetingOnly();
+      return;
+    }
+    const noUrlText = buildNewsletterKakaoGreeting({
+      headline,
+      briefingBody,
+      publicUrl: "",
+      brokerName,
+      brokerOffice,
+      brokerPhone,
+      cadence,
+      honorificPreset,
+    })
+      .split("\n")
+      .filter((line) => !line.trim().startsWith("▶ 소식지 바로 보기:"))
+      .join("\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+    const copied = await copyText(noUrlText);
+    if (copied) {
+      setVipCopyError(false);
+      setVipCopied(true);
+      setTimeout(() => setVipCopied(false), 2500);
+    } else {
+      setVipCopied(false);
+      setVipCopyError(true);
+    }
+  };
+
   const handleCopyVipGreeting = async () => {
-    if (!hasReadyEditionUrl) {
+    if (!hasExistingPublishedUrl) {
       setVipCopied(false);
       return;
     }
@@ -279,8 +330,35 @@ export function NewsletterSendStepPanel({
       id="newsletter-panel-send"
       role="tabpanel"
       aria-labelledby="newsletter-tab-send"
+      data-origin-state={resolvedOriginState}
       className="space-y-5"
     >
+      {resolvedOriginState === "conflict_or_error" && (
+        <section
+          data-testid="send-step-conflict-notice"
+          role="alert"
+          className="rounded-2xl border border-rose-300 bg-rose-50 p-4 text-rose-950 flex flex-wrap items-center justify-between gap-3"
+        >
+          <div className="space-y-1">
+            <p className="text-base font-extrabold">
+              저장 충돌 또는 오류가 있어 수정본을 공개·발송할 수 없습니다
+            </p>
+            <p className="text-sm font-medium text-rose-900">
+              먼저 서버 원고와 내 원고를 비교해 저장 상태를 정리한 뒤 공개·발송해 주세요.
+            </p>
+          </div>
+          {onOpenConflictCompare && (
+            <button
+              type="button"
+              data-testid="send-step-conflict-compare-btn"
+              onClick={onOpenConflictCompare}
+              className="inline-flex min-h-[44px] items-center rounded-xl bg-rose-700 px-4 py-2 text-sm font-extrabold text-white hover:bg-rose-800 cursor-pointer"
+            >
+              서버 원고와 내 원고 비교
+            </button>
+          )}
+        </section>
+      )}
       {hasRuntimeSendWarning && sendRuntimeStatus && (
         <section
           data-testid="send-runtime-warning"
@@ -567,7 +645,11 @@ export function NewsletterSendStepPanel({
               className="min-h-[48px] rounded-md bg-[#FEE500] border border-[#EAB308]/40 px-4 py-2.5 text-base font-bold text-[#191919] hover:bg-[#F7DE00] flex items-center justify-center gap-2 cursor-pointer"
             >
               <MessageCircle className="h-5 w-5" aria-hidden="true" />
-              <span>카톡으로 공유</span>
+              <span>
+                {resolvedOriginState === "published_dirty"
+                  ? "기존 공개본 카톡 공유"
+                  : "카톡으로 공유"}
+              </span>
             </button>
 
             {onCopyKakaoGreeting && (
@@ -578,7 +660,13 @@ export function NewsletterSendStepPanel({
                 className="min-h-[48px] rounded-md border border-[#CBD5E1] bg-white px-4 py-2.5 text-base font-bold text-[#1D1D1F] hover:bg-[#F8FAFC] flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Copy className="h-5 w-5" aria-hidden="true" />
-                <span>인사말 + 링크 복사</span>
+                <span>
+                  {resolvedOriginState === "published_dirty"
+                    ? "기존 공개본 인사말 복사"
+                    : resolvedOriginState === "private_draft"
+                      ? "공개하고 인사말·링크 복사"
+                      : "인사말 + 링크 복사"}
+                </span>
               </button>
             )}
 
@@ -589,8 +677,65 @@ export function NewsletterSendStepPanel({
               className="min-h-[48px] rounded-md border border-[#CBD5E1] bg-white px-4 py-2.5 text-base font-bold text-[#1D1D1F] hover:bg-[#F8FAFC] flex items-center justify-center gap-2 cursor-pointer"
             >
               <Copy className="h-5 w-5" aria-hidden="true" />
-              <span>링크 복사</span>
+              <span>
+                {resolvedOriginState === "published_dirty"
+                  ? "기존 공개본 링크 복사"
+                  : resolvedOriginState === "private_draft"
+                    ? "공개하고 링크 복사"
+                    : "링크 복사"}
+              </span>
             </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {resolvedOriginState === "private_draft" && (
+              <>
+                <button
+                  type="button"
+                  data-testid="copy-greeting-only-btn"
+                  onClick={() => void handleCopyVipGreetingOnly()}
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm font-bold text-[#334155] hover:bg-[#F8FAFC] cursor-pointer"
+                >
+                  <Copy className="h-4 w-4" aria-hidden="true" />
+                  <span>인사말만 복사</span>
+                </button>
+                {onPublishWebOnly && (
+                  <button
+                    type="button"
+                    data-testid="explicit-publish-web-btn"
+                    disabled={sending}
+                    onClick={() => onPublishWebOnly()}
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-[#1D4ED8] bg-blue-50 px-3.5 py-2 text-sm font-extrabold text-[#1E3A8A] hover:bg-blue-100 disabled:opacity-50 cursor-pointer"
+                  >
+                    <Link2 className="h-4 w-4" aria-hidden="true" />
+                    <span>웹에 공개하기</span>
+                  </button>
+                )}
+              </>
+            )}
+            {resolvedOriginState === "published_dirty" && onPublishWebOnly && (
+              <button
+                type="button"
+                data-testid="review-publish-dirty-btn"
+                disabled={sending}
+                onClick={() => onPublishWebOnly()}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-amber-400 bg-amber-50 px-3.5 py-2 text-sm font-extrabold text-amber-950 hover:bg-amber-100 disabled:opacity-50 cursor-pointer"
+              >
+                <Link2 className="h-4 w-4" aria-hidden="true" />
+                <span>수정한 내용 검토 후 공개</span>
+              </button>
+            )}
+            {retryCopyUrl && onRetryCopyUrl && (
+              <button
+                type="button"
+                data-testid="retry-copy-published-link-btn"
+                onClick={onRetryCopyUrl}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-emerald-400 bg-emerald-50 px-3.5 py-2 text-sm font-extrabold text-emerald-900 hover:bg-emerald-100 cursor-pointer"
+              >
+                <Copy className="h-4 w-4" aria-hidden="true" />
+                <span>링크 다시 복사</span>
+              </button>
+            )}
           </div>
 
           {/* WP-P0-4: 시니어 중개사 전용 VIP 단골 1:1 카톡 복붙·공유 팩 */}
@@ -661,18 +806,30 @@ export function NewsletterSendStepPanel({
                 className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950"
               >
                 <span className="font-bold">
-                  {isDirty
-                    ? "수정 사항이 아직 웹 공개본에 반영되지 않았습니다. 반영 후 실제 주소를 복사하세요."
-                    : "아직 웹에 공개되지 않아 실제 링크가 없습니다. 먼저 웹에 공개해 링크를 만들어 주세요."}
+                  {resolvedOriginState === "conflict_or_error"
+                    ? "저장 충돌 또는 오류가 있어 먼저 비교·해결이 필요합니다."
+                    : isDirty
+                      ? "수정 사항이 아직 웹 공개본에 반영되지 않았습니다. 기존 공개본 링크만 복사하거나 수정본을 공개하세요."
+                      : "아직 웹에 공개되지 않아 실제 링크가 없습니다. 인사말만 복사하거나 먼저 웹에 공개하세요."}
                 </span>
                 <button
                   type="button"
                   data-testid="vip-publish-now-btn"
                   disabled={sending}
-                  onClick={() => (onPublishWebOnly ? onPublishWebOnly() : onCopyLink())}
+                  onClick={() =>
+                    resolvedOriginState === "conflict_or_error" && onOpenConflictCompare
+                      ? onOpenConflictCompare()
+                      : onPublishWebOnly
+                        ? onPublishWebOnly()
+                        : onCopyLink()
+                  }
                   className="inline-flex min-h-[44px] items-center rounded-md border border-amber-400 bg-white px-3 py-1.5 text-sm font-bold text-amber-950 hover:bg-amber-100 disabled:opacity-50 cursor-pointer"
                 >
-                  웹에 공개해 링크 받기
+                  {resolvedOriginState === "conflict_or_error"
+                    ? "서버 원고와 내 원고 비교"
+                    : isDirty
+                      ? "수정한 내용 검토 후 공개"
+                      : "웹에 공개하기"}
                 </button>
               </div>
             )}
@@ -700,7 +857,7 @@ export function NewsletterSendStepPanel({
             <button
               type="button"
               data-testid="vip-kakao-copy-btn"
-              disabled={!hasReadyEditionUrl}
+              disabled={!hasExistingPublishedUrl}
               onClick={handleCopyVipGreeting}
               className="w-full min-h-[48px] rounded-md bg-[#FEE500] hover:bg-[#F7DE00] border border-[#EAB308]/50 px-4 py-2.5 text-base font-extrabold text-[#191919] flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
@@ -713,9 +870,11 @@ export function NewsletterSendStepPanel({
                 <>
                   <Copy className="h-5 w-5" aria-hidden="true" />
                   <span>
-                    {hasReadyEditionUrl
-                      ? "호칭 맞춤 인사말 + 링크 한 번에 복사"
-                      : "웹에 공개한 뒤 인사말 + 링크 복사 가능"}
+                    {resolvedOriginState === "published_dirty" && hasExistingPublishedUrl
+                      ? "기존 공개본 인사말 + 링크 복사"
+                      : hasReadyEditionUrl
+                        ? "호칭 맞춤 인사말 + 링크 한 번에 복사"
+                        : "웹에 공개한 뒤 인사말 + 링크 복사 가능"}
                   </span>
                 </>
               )}

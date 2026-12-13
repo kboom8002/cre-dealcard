@@ -3,10 +3,11 @@
 import React, { useState, useEffect, useCallback, useRef, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { RefreshCw } from "lucide-react";
+import { Menu, RefreshCw, X } from "lucide-react";
 import { WorkspaceBottomNav, DEFAULT_WORKSPACE_TABS } from "./WorkspaceBottomNav";
 import { SAVE_STATE_LABELS, formatRelativeKo, type HonestSaveState } from "@/lib/ux/lexicon";
 import { WORKSPACE_IDENTITY, type WorkspaceServiceId } from "@/lib/ux/workspace-identity";
+import { useMobileKeyboardSafeZone } from "@/lib/ux/use-mobile-keyboard-safe-zone";
 import {
   FontScaleToggle,
   FONT_SCALE_STORAGE_KEY,
@@ -133,6 +134,8 @@ export interface WorkspaceShellProps {
   lastSavedAt?: Date | string | number | null;
   /** Retry handler shown when saveState === 'error' */
   onRetrySave?: () => void;
+  /** Conflict compare handler (W03): prefers safe side-by-side compare modal over blind overwrite */
+  onOpenConflictCompare?: () => void;
   /** Conflict overwrite handler shown when saveState === 'conflict' (409 EDIT_CONFLICT) */
   onResolveConflict?: () => Promise<void> | void;
   /** Optional manual sync handler to pull latest server state across open tabs/devices */
@@ -213,6 +216,7 @@ export function WorkspaceShell({
   saveState,
   lastSavedAt,
   onRetrySave,
+  onOpenConflictCompare,
   onResolveConflict,
   onManualSync,
   isSyncing = false,
@@ -318,6 +322,26 @@ export function WorkspaceShell({
     };
   }, [navBadges?.inbox]);
   const [isEditorFocusExpanded, setIsEditorFocusExpanded] = useState(false);
+  const wideTableSnapshotRef = useRef<{
+    railCollapsed: boolean;
+    previewDrawerOpen: boolean;
+    editorScrollTop: number;
+    tableScrollLeft: number;
+  } | null>(null);
+  const topbarRef = useRef<HTMLElement | null>(null);
+  const topbarOverflowMenuBtnRef = useRef<HTMLButtonElement | null>(null);
+  const [topbarCollapseTier, setTopbarCollapseTier] = useState<0 | 1 | 2>(0);
+  const [isTopbarMenuOpen, setIsTopbarMenuOpen] = useState(false);
+  const editorScrollRef = useRef<HTMLDivElement | null>(null);
+  const previewDrawerAsideRef = useRef<HTMLElement | null>(null);
+  const previewDrawerHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const drawerTriggerRef = useRef<HTMLElement | null>(null);
+  const mobileEditorTabBtnRef = useRef<HTMLButtonElement | null>(null);
+  const mobileKeyboardSafeZone = useMobileKeyboardSafeZone();
+  const [viewportMetrics, setViewportMetrics] = useState<{ width: number; height: number }>({
+    width: 1280,
+    height: 800,
+  });
   const effectiveBadges: Partial<Record<"dealcards" | "im" | "magazine" | "inbox", number>> = {
     ...navBadges,
     inbox: navBadges?.inbox ?? (inboxPending > 0 ? inboxPending : undefined),
@@ -345,17 +369,28 @@ export function WorkspaceShell({
           return (
             <span className="inline-flex flex-wrap items-center gap-1.5">
               <span>{text}</span>
-              {onResolveConflict && (
+              {onOpenConflictCompare ? (
                 <button
                   type="button"
-                  data-testid="workspace-conflict-overwrite-btn"
-                  onClick={() => {
-                    void onResolveConflict();
-                  }}
+                  data-testid="workspace-conflict-compare-btn"
+                  onClick={onOpenConflictCompare}
                   className="inline-flex min-h-[44px] items-center rounded-lg bg-rose-700 px-2.5 py-1 text-sm font-extrabold text-white hover:bg-rose-800 cursor-pointer"
                 >
-                  내 수정본으로 덮어쓰기
+                  서버 원고와 내 원고 비교
                 </button>
+              ) : (
+                onResolveConflict && (
+                  <button
+                    type="button"
+                    data-testid="workspace-conflict-overwrite-btn"
+                    onClick={() => {
+                      void onResolveConflict();
+                    }}
+                    className="inline-flex min-h-[44px] items-center rounded-lg bg-rose-700 px-2.5 py-1 text-sm font-extrabold text-white hover:bg-rose-800 cursor-pointer"
+                  >
+                    내 수정본으로 덮어쓰기
+                  </button>
+                )
               )}
               <button
                 type="button"
@@ -400,57 +435,30 @@ export function WorkspaceShell({
     view: "list" | "editor" | "preview";
   } | null>(null);
   const [eventAnnouncement, setEventAnnouncement] = useState("");
-  const [isMobileKeyboardOpen, setIsMobileKeyboardOpen] = useState(false);
+  const isMobileKeyboardOpen = mobileKeyboardSafeZone.isKeyboardOpen;
 
-  // Mobile virtual keyboard detection via visualViewport + editable element focus
+  // Measure visible viewport + detect low-height compact editor threshold (<160px remaining body) (W07)
   useEffect(() => {
-    if (typeof window === "undefined" || typeof document === "undefined") return;
-    const isEditableTarget = (el: Element | null): boolean => {
-      if (!el || !(el instanceof HTMLElement)) return false;
-      const tag = el.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA") {
-        const inputType = (el as HTMLInputElement).type?.toLowerCase();
-        return !["checkbox", "radio", "button", "submit", "file", "range"].includes(inputType);
-      }
-      return el.isContentEditable;
-    };
-
-    let blurTimer: ReturnType<typeof setTimeout> | null = null;
-    const syncKeyboardState = () => {
-      if (blurTimer) {
-        clearTimeout(blurTimer);
-        blurTimer = null;
-      }
-      const narrowViewport = window.innerWidth < 1024;
-      if (!narrowViewport) {
-        setIsMobileKeyboardOpen(false);
-        return;
-      }
-      const activeEl = document.activeElement;
-      const inEditorBody = Boolean(
-        activeEl?.closest('[data-testid="workspace-col-editor"]')
-      );
-      const focusedEditable = isEditableTarget(activeEl) && inEditorBody;
+    if (typeof window === "undefined") return;
+    const syncMetrics = () => {
       const vv = window.visualViewport;
-      const heightShrunk = vv ? vv.height < window.innerHeight * 0.8 : false;
-      setIsMobileKeyboardOpen(Boolean(focusedEditable || (isEditableTarget(activeEl) && heightShrunk)));
+      const width = Math.round(vv?.width || window.innerWidth || 1280);
+      const height = Math.round(vv?.height || window.innerHeight || 800);
+      setViewportMetrics((prev) =>
+        prev.width === width && prev.height === height ? prev : { width, height },
+      );
     };
-    const handleFocusOut = () => {
-      if (blurTimer) clearTimeout(blurTimer);
-      blurTimer = setTimeout(syncKeyboardState, 80);
-    };
-
+    syncMetrics();
     const vv = window.visualViewport;
-    vv?.addEventListener("resize", syncKeyboardState);
-    document.addEventListener("focusin", syncKeyboardState);
-    document.addEventListener("focusout", handleFocusOut);
+    vv?.addEventListener("resize", syncMetrics);
+    window.addEventListener("resize", syncMetrics);
+    window.addEventListener("orientationchange", syncMetrics);
     return () => {
-      if (blurTimer) clearTimeout(blurTimer);
-      vv?.removeEventListener("resize", syncKeyboardState);
-      document.removeEventListener("focusin", syncKeyboardState);
-      document.removeEventListener("focusout", handleFocusOut);
+      vv?.removeEventListener("resize", syncMetrics);
+      window.removeEventListener("resize", syncMetrics);
+      window.removeEventListener("orientationchange", syncMetrics);
     };
-  }, []);
+  }, [currentFontScale]);
 
   const routeSyncKey = `${activeBuildingId ?? ""}|${queryMemoId ?? ""}|${rawQueryTab ?? ""}|${
     mobileStartOnList ? "1" : "0"
@@ -477,6 +485,62 @@ export function WorkspaceShell({
       ? mobileOverride.view
       : derivedMobileView;
 
+  const estimatedRemainingBodyHeight =
+    viewportMetrics.height - 56 - (saveState === "conflict" ? 132 : 84) - (primaryActionSlot ? 124 : 0);
+  const isCompactEditorLayout =
+    mobileView === "editor" &&
+    (isMobileKeyboardOpen ||
+      (viewportMetrics.height > 0 && estimatedRemainingBodyHeight < 160));
+
+  // Topbar progressive overflow collapse across 1093x768-xlarge & 375x400-xlarge (W07)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const evaluateTopbar = () => {
+      const vw = window.innerWidth || 1280;
+      const isXlarge = currentFontScale === "xlarge";
+      const isLarge = currentFontScale === "large" || isXlarge;
+      let nextTier: 0 | 1 | 2 = 0;
+      if (
+        isCompactEditorLayout ||
+        (vw < 420 && isXlarge) ||
+        (vw >= 640 && vw < 1160 && isLarge)
+      ) {
+        nextTier = 2;
+      } else if ((vw >= 640 && vw < 960) || (vw >= 640 && vw < 1360 && isXlarge)) {
+        nextTier = 1;
+      }
+      const headerEl = topbarRef.current;
+      if (headerEl && headerEl.scrollWidth > headerEl.clientWidth + 2 && nextTier < 2) {
+        nextTier = (nextTier + 1) as 1 | 2;
+      }
+      setTopbarCollapseTier(nextTier);
+    };
+    evaluateTopbar();
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined" && topbarRef.current) {
+      ro = new ResizeObserver(evaluateTopbar);
+      ro.observe(topbarRef.current);
+    }
+    window.addEventListener("resize", evaluateTopbar);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", evaluateTopbar);
+    };
+  }, [currentFontScale, isCompactEditorLayout]);
+
+  useEffect(() => {
+    if (!isTopbarMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        setIsTopbarMenuOpen(false);
+        window.requestAnimationFrame(() => topbarOverflowMenuBtnRef.current?.focus());
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [isTopbarMenuOpen]);
+
   const derivedSelectionAnnouncement = activeBuildingId
     ? selectedLabel
       ? `선택: ${selectedLabel}`
@@ -486,17 +550,125 @@ export function WorkspaceShell({
 
   // Preview drawer state is managed via workspace:open-preview event and editor header toggle.
 
+  const openPreviewDrawer = useCallback(
+    (opts?: { triggerEl?: HTMLElement | null; focusSelector?: string }) => {
+      if (typeof document !== "undefined") {
+        const candidateTrigger =
+          opts?.triggerEl ??
+          (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+        if (candidateTrigger) {
+          drawerTriggerRef.current = candidateTrigger;
+        }
+      }
+      setIsPreviewDrawerOpen(true);
+      if (typeof window !== "undefined" && typeof document !== "undefined") {
+        const focusTarget = () => {
+          if (opts?.focusSelector) {
+            const targetEl = document.querySelector<HTMLElement>(opts.focusSelector);
+            if (targetEl) {
+              targetEl.scrollIntoView?.({ behavior: "smooth", block: "center" });
+              targetEl.focus({ preventScroll: false });
+              return;
+            }
+          }
+          previewDrawerHeadingRef.current?.focus();
+        };
+        if (typeof window.requestAnimationFrame === "function") {
+          window.requestAnimationFrame(() => window.requestAnimationFrame(focusTarget));
+        } else {
+          setTimeout(focusTarget, 20);
+        }
+      }
+    },
+    [],
+  );
+
+  const closePreviewDrawer = useCallback(
+    (opts?: { restoreFocus?: boolean }) => {
+      setIsPreviewDrawerOpen(false);
+      if (opts?.restoreFocus === false || typeof window === "undefined") return;
+      const restore = () => {
+        const trigger = drawerTriggerRef.current;
+        if (
+          trigger &&
+          trigger.isConnected &&
+          !trigger.closest("[aria-hidden='true']") &&
+          trigger.getClientRects().length > 0
+        ) {
+          trigger.focus();
+          return;
+        }
+        if (
+          mobileEditorTabBtnRef.current &&
+          mobileEditorTabBtnRef.current.isConnected &&
+          mobileEditorTabBtnRef.current.getClientRects().length > 0
+        ) {
+          mobileEditorTabBtnRef.current.focus();
+        }
+      };
+      if (typeof window.requestAnimationFrame === "function") {
+        window.requestAnimationFrame(restore);
+      } else {
+        setTimeout(restore, 0);
+      }
+    },
+    [],
+  );
+
+  const handleToggleWideEditor = useCallback(() => {
+    setIsEditorFocusExpanded((prev) => {
+      const next = !prev;
+      const tableScrollEl =
+        typeof document !== "undefined"
+          ? document.querySelector<HTMLElement>('[data-testid="rent-roll-scroll-container"]')
+          : null;
+      if (next) {
+        wideTableSnapshotRef.current = {
+          railCollapsed: isRailCollapsed,
+          previewDrawerOpen: isPreviewDrawerOpen,
+          editorScrollTop: editorScrollRef.current?.scrollTop ?? 0,
+          tableScrollLeft: tableScrollEl?.scrollLeft ?? 0,
+        };
+        setIsRailCollapsed(true);
+        setIsPreviewDrawerOpen(false);
+      } else if (wideTableSnapshotRef.current) {
+        const snap = wideTableSnapshotRef.current;
+        setIsRailCollapsed(snap.railCollapsed);
+        setIsPreviewDrawerOpen(snap.previewDrawerOpen);
+        if (typeof window !== "undefined") {
+          window.requestAnimationFrame(() => {
+            if (editorScrollRef.current) {
+              editorScrollRef.current.scrollTop = snap.editorScrollTop;
+            }
+            const nextTableScroll = document.querySelector<HTMLElement>(
+              '[data-testid="rent-roll-scroll-container"]',
+            );
+            if (nextTableScroll) {
+              nextTableScroll.scrollLeft = snap.tableScrollLeft;
+            }
+          });
+        }
+      }
+      return next;
+    });
+  }, [isRailCollapsed, isPreviewDrawerOpen]);
+
   // Close <1280px preview drawer on Escape or when viewport widens to >=1280px (xl)
   useEffect(() => {
     if (!isPreviewDrawerOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        setIsPreviewDrawerOpen(false);
+        const activeModal = document.querySelector('[role="dialog"][aria-modal="true"], [aria-modal="true"]');
+        if (activeModal && previewDrawerAsideRef.current && !previewDrawerAsideRef.current.contains(activeModal)) {
+          return;
+        }
+        e.preventDefault();
+        closePreviewDrawer({ restoreFocus: true });
       }
     };
     const handleResize = () => {
       if (window.innerWidth >= 1280) {
-        setIsPreviewDrawerOpen(false);
+        closePreviewDrawer({ restoreFocus: false });
       }
     };
     window.addEventListener("keydown", handleKeyDown);
@@ -505,7 +677,7 @@ export function WorkspaceShell({
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("resize", handleResize);
     };
-  }, [isPreviewDrawerOpen]);
+  }, [isPreviewDrawerOpen, closePreviewDrawer]);
 
   // Draggable 3-column widths state (Req 7) — SSR-safe default + async post-mount restore
   const [listColWidth, setListColWidth] = useState<number>(DEFAULT_LIST_WIDTH);
@@ -732,24 +904,15 @@ export function WorkspaceShell({
       >;
       const includeMobile = customEvent.detail?.includeMobile !== false;
       const focusSelector = customEvent.detail?.focusSelector;
+      const trigger =
+        typeof document !== "undefined" && document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
       if (typeof window !== "undefined" && window.innerWidth < 1024 && includeMobile) {
+        drawerTriggerRef.current = trigger;
         handleSelectTab("preview");
       }
-      setIsPreviewDrawerOpen(true);
-      if (focusSelector && typeof window !== "undefined" && typeof document !== "undefined") {
-        const focusTarget = () => {
-          const targetEl = document.querySelector<HTMLElement>(focusSelector);
-          if (targetEl) {
-            targetEl.scrollIntoView?.({ behavior: "smooth", block: "center" });
-            targetEl.focus({ preventScroll: false });
-          }
-        };
-        if (typeof window.requestAnimationFrame === "function") {
-          window.requestAnimationFrame(() => window.requestAnimationFrame(focusTarget));
-        } else {
-          setTimeout(focusTarget, 20);
-        }
-      }
+      openPreviewDrawer({ triggerEl: trigger, focusSelector });
     };
     const handleFocusEditor = (event: Event) => {
       const detail = (event as CustomEvent<{ unitId?: string }> | undefined)?.detail;
@@ -759,7 +922,7 @@ export function WorkspaceShell({
       if (typeof window !== "undefined" && window.innerWidth < 1024) {
         handleSelectTab("editor");
       }
-      setIsPreviewDrawerOpen(false);
+      closePreviewDrawer({ restoreFocus: false });
     };
     window.addEventListener("workspace:open-preview", handleOpenPreview);
     window.addEventListener("workspace:focus-editor", handleFocusEditor);
@@ -767,7 +930,7 @@ export function WorkspaceShell({
       window.removeEventListener("workspace:open-preview", handleOpenPreview);
       window.removeEventListener("workspace:focus-editor", handleFocusEditor);
     };
-  }, [handleSelectTab]);
+  }, [handleSelectTab, openPreviewDrawer, closePreviewDrawer]);
 
   // Delegated list item click tracking on Column 1 container (avoids non-interactive JSX click handlers)
   useEffect(() => {
@@ -904,6 +1067,9 @@ export function WorkspaceShell({
   });
 
   const renderResizer = (side: "left" | "right") => {
+    if (side === "right" && isEditorFocusExpanded) {
+      return null;
+    }
     const isLeft = side === "left";
     return (
       <button
@@ -947,106 +1113,202 @@ export function WorkspaceShell({
 
         {/* ── Fixed 56px Topbar ── */}
         <header
+          ref={topbarRef}
           data-testid="workspace-topbar"
-          className="h-14 shrink-0 bg-white border-b border-[#CBD5E1] px-2.5 sm:px-4 flex items-center justify-between gap-1.5 sm:gap-2 z-30 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+          data-collapse-tier={topbarCollapseTier}
+          className="h-14 shrink-0 bg-white border-b border-[#CBD5E1] px-2.5 sm:px-4 flex items-center justify-between gap-1.5 sm:gap-2 z-30 shadow-[0_1px_2px_rgba(15,23,42,0.04)] relative"
         >
-          <nav
-            aria-label="작업공간 메뉴"
-            className="hidden sm:flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar min-w-0 flex-1 bg-slate-100 p-1 rounded-lg border border-[#CBD5E1] max-w-fit"
-          >
-            {WS_TOPBAR_LINKS.map((link) => {
-              const isActive =
-                link.id === workspace ||
-                (link.id === "home" && pathname === "/broker") ||
-                (link.id === "magazine" &&
-                  (pathname.startsWith("/broker/magazine-editor") ||
-                    pathname.startsWith("/broker/w/magazine") ||
-                    pathname.startsWith("/broker/w/newsletter"))) ||
-                (link.id !== "home" && pathname.startsWith(link.href));
-              const badge = link.id !== "home" ? effectiveBadges[link.id as "dealcards" | "im" | "magazine" | "inbox"] : undefined;
+          {topbarCollapseTier === 2 ? (
+            <div className="flex items-center justify-between gap-2 w-full min-w-0">
+              <Link
+                href={WORKSPACE_IDENTITY[workspace === "common" ? "dealcards" : workspace]?.href || "/broker"}
+                prefetch={false}
+                data-testid={`workspace-nav-${workspace}`}
+                aria-current="page"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[44px] rounded-md bg-slate-100 border border-[#CBD5E1] text-sm font-bold text-[#0F172A] truncate"
+              >
+                <span>
+                  {WS_TOPBAR_LINKS.find((l) => l.id === workspace)?.label || resolvedEditorTitle}
+                </span>
+              </Link>
+              <button
+                ref={topbarOverflowMenuBtnRef}
+                type="button"
+                data-testid="workspace-topbar-menu-btn"
+                aria-haspopup="menu"
+                aria-expanded={isTopbarMenuOpen}
+                onClick={() => setIsTopbarMenuOpen((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] rounded-md border border-[#CBD5E1] bg-white hover:bg-slate-50 text-sm font-bold text-[#0F172A] shrink-0 cursor-pointer"
+              >
+                {isTopbarMenuOpen ? <X className="h-4 w-4" aria-hidden="true" /> : <Menu className="h-4 w-4" aria-hidden="true" />}
+                <span>전체 메뉴</span>
+              </button>
+            </div>
+          ) : (
+            <>
+              <nav
+                aria-label="작업공간 메뉴"
+                className="hidden sm:flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar min-w-0 flex-1 bg-slate-100 p-1 rounded-lg border border-[#CBD5E1] max-w-fit"
+              >
+                {WS_TOPBAR_LINKS.map((link) => {
+                  const isActive =
+                    link.id === workspace ||
+                    (link.id === "home" && pathname === "/broker") ||
+                    (link.id === "magazine" &&
+                      (pathname.startsWith("/broker/magazine-editor") ||
+                        pathname.startsWith("/broker/w/magazine") ||
+                        pathname.startsWith("/broker/w/newsletter"))) ||
+                    (link.id !== "home" && pathname.startsWith(link.href));
+                  const badge = link.id !== "home" ? effectiveBadges[link.id as "dealcards" | "im" | "magazine" | "inbox"] : undefined;
 
-              const activeClass =
-                link.id === "home"
-                  ? "bg-[#1E293B] text-white shadow-xs"
-                  : WORKSPACE_IDENTITY[link.id as WorkspaceServiceId].activePillClass;
+                  const activeClass =
+                    link.id === "home"
+                      ? "bg-[#1E293B] text-white shadow-xs"
+                      : WORKSPACE_IDENTITY[link.id as WorkspaceServiceId].activePillClass;
 
-              const linkHref =
-                link.id === "inbox" && badge && badge > 0
-                  ? "/broker/w/inbox?filter=todo"
-                  : link.href;
+                  const linkHref =
+                    link.id === "inbox" && badge && badge > 0
+                      ? "/broker/w/inbox?filter=todo"
+                      : link.href;
 
-              return (
-                <Link
-                  key={link.id}
-                  href={linkHref}
-                  prefetch={false}
-                  data-testid={`workspace-nav-${link.id}`}
-                  data-active-pill={isActive ? "true" : undefined}
-                  data-pastel-pill={isActive && link.id !== "home" ? "true" : undefined}
-                  aria-current={isActive ? "page" : undefined}
-                  className={`relative px-2.5 sm:px-3.5 py-1.5 min-h-[44px] rounded-md text-sm sm:text-base font-semibold flex items-center gap-1 sm:gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
-                    isActive
-                      ? activeClass
-                      : "text-[#334155] hover:text-[#0F172A] hover:bg-white/80"
-                  }`}
-                >
-                  {link.label}
-                  {badge && badge > 0 ? (
-                    <span
-                      data-testid={`workspace-nav-badge-${link.id}`}
-                      aria-label={`처리할 일 ${badge}건`}
-                      className="min-w-[22px] h-5 sm:h-6 px-1.5 rounded-full bg-[#E11D48] text-white text-sm font-bold flex items-center justify-center"
+                  return (
+                    <Link
+                      key={link.id}
+                      href={linkHref}
+                      prefetch={false}
+                      data-testid={`workspace-nav-${link.id}`}
+                      data-active-pill={isActive ? "true" : undefined}
+                      data-pastel-pill={isActive && link.id !== "home" ? "true" : undefined}
+                      aria-current={isActive ? "page" : undefined}
+                      className={`relative px-2.5 sm:px-3.5 py-1.5 min-h-[44px] rounded-md text-sm sm:text-base font-semibold flex items-center gap-1 sm:gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
+                        isActive
+                          ? activeClass
+                          : "text-[#334155] hover:text-[#0F172A] hover:bg-white/80"
+                      }`}
                     >
-                      {badge > 99 ? "99+" : badge}
-                    </span>
-                  ) : link.id === "inbox" && navBadges?.inbox === undefined && inboxPendingStatus === "error" ? (
-                    <span
-                      data-testid="workspace-nav-badge-inbox-error"
-                      role="button"
-                      tabIndex={0}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        loadInboxPending();
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          loadInboxPending();
-                        }
-                      }}
-                      title="요청 수를 확인하지 못했습니다 · 눌러서 다시 불러오기"
-                      className="px-1.5 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-amber-950 text-sm font-bold"
+                      {link.label}
+                      {badge && badge > 0 ? (
+                        <span
+                          data-testid={`workspace-nav-badge-${link.id}`}
+                          aria-label={`처리할 일 ${badge}건`}
+                          className="min-w-[22px] h-5 sm:h-6 px-1.5 rounded-full bg-[#E11D48] text-white text-sm font-bold flex items-center justify-center"
+                        >
+                          {badge > 99 ? "99+" : badge}
+                        </span>
+                      ) : link.id === "inbox" && navBadges?.inbox === undefined && inboxPendingStatus === "error" ? (
+                        <span
+                          data-testid="workspace-nav-badge-inbox-error"
+                          role="button"
+                          tabIndex={0}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            loadInboxPending();
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              loadInboxPending();
+                            }
+                          }}
+                          title="요청 수를 확인하지 못했습니다 · 눌러서 다시 불러오기"
+                          className="px-1.5 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-amber-950 text-sm font-bold"
+                        >
+                          확인 불가
+                        </span>
+                      ) : null}
+                    </Link>
+                  );
+                })}
+              </nav>
+
+              {/* Right tools / indicators */}
+              <div className="flex items-center gap-1 sm:gap-2 shrink-0 min-w-0 ml-auto sm:ml-0 pr-0.5">
+                {topbarCollapseTier === 1 ? (
+                  <button
+                    ref={topbarOverflowMenuBtnRef}
+                    type="button"
+                    data-testid="workspace-topbar-menu-btn"
+                    aria-haspopup="menu"
+                    aria-expanded={isTopbarMenuOpen}
+                    onClick={() => setIsTopbarMenuOpen((prev) => !prev)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] rounded-md border border-[#CBD5E1] bg-white hover:bg-slate-50 text-sm font-bold text-[#0F172A] shrink-0 cursor-pointer"
+                  >
+                    <Menu className="h-4 w-4" aria-hidden="true" />
+                    <span>설정·메뉴</span>
+                  </button>
+                ) : (
+                  <>
+                    <MobileFontScaleButton />
+
+                    <FontScaleToggle
+                      variant="stepper"
+                      className="hidden xl:inline-flex items-center ios-segmented-track bg-slate-100 p-[3px] rounded-md overflow-hidden border border-[#CBD5E1] gap-0.5 shrink-0"
+                    />
+
+                    <WorkspaceHelpButton workspace={workspace as HelpWorkspaceKey} />
+
+                    <Link
+                      href="/broker/profile"
+                      prefetch={false}
+                      data-testid="workspace-nav-profile"
+                      className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3.5 py-1.5 min-h-[44px] rounded-md bg-white hover:bg-slate-50 border border-[#CBD5E1] text-sm font-semibold text-[#0F172A] shadow-2xs transition-colors whitespace-nowrap shrink-0"
                     >
-                      확인 불가
-                    </span>
-                  ) : null}
-                </Link>
-              );
-            })}
-          </nav>
+                      <span>내 프로필</span>
+                    </Link>
+                  </>
+                )}
+              </div>
+            </>
+          )}
 
-          {/* Right tools / indicators */}
-          <div className="flex items-center gap-1 sm:gap-2 shrink-0 min-w-0 ml-auto sm:ml-0 pr-0.5">
-            <MobileFontScaleButton />
-
-            <FontScaleToggle
-              variant="stepper"
-              className="hidden xl:inline-flex items-center ios-segmented-track bg-slate-100 p-[3px] rounded-md overflow-hidden border border-[#CBD5E1] gap-0.5 shrink-0"
-            />
-
-            <WorkspaceHelpButton workspace={workspace as HelpWorkspaceKey} />
-
-            <Link
-              href="/broker/profile"
-              prefetch={false}
-              data-testid="workspace-nav-profile"
-              className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3.5 py-1.5 min-h-[44px] rounded-md bg-white hover:bg-slate-50 border border-[#CBD5E1] text-sm font-semibold text-[#0F172A] shadow-2xs transition-colors whitespace-nowrap shrink-0"
+          {isTopbarMenuOpen && (
+            <div
+              role="menu"
+              data-testid="workspace-topbar-overflow-menu"
+              aria-label="전체 메뉴 및 설정"
+              className="absolute right-2.5 top-full mt-1.5 w-72 max-w-[calc(100vw-20px)] rounded-2xl border border-slate-200 bg-white p-2 shadow-xl z-50 space-y-1.5"
             >
-              <span>내 프로필</span>
-            </Link>
-          </div>
+              <div className="space-y-1">
+                {WS_TOPBAR_LINKS.map((link) => {
+                  const badge = link.id !== "home" ? effectiveBadges[link.id as "dealcards" | "im" | "magazine" | "inbox"] : undefined;
+                  const linkHref =
+                    link.id === "inbox" && badge && badge > 0
+                      ? "/broker/w/inbox?filter=todo"
+                      : link.href;
+                  return (
+                    <Link
+                      key={link.id}
+                      href={linkHref}
+                      role="menuitem"
+                      onClick={() => setIsTopbarMenuOpen(false)}
+                      className="flex items-center justify-between gap-2 min-h-[44px] rounded-xl px-3 py-2 text-sm font-bold text-[#0F172A] hover:bg-slate-100"
+                    >
+                      <span>{link.label}</span>
+                      {badge && badge > 0 ? (
+                        <span className="px-2 py-0.5 rounded-full bg-[#E11D48] text-white text-xs font-extrabold">
+                          {badge}
+                        </span>
+                      ) : null}
+                    </Link>
+                  );
+                })}
+              </div>
+              <div className="border-t border-slate-200 pt-2 flex flex-wrap items-center gap-1.5">
+                <MobileFontScaleButton />
+                <WorkspaceHelpButton workspace={workspace as HelpWorkspaceKey} />
+                <Link
+                  href="/broker/profile"
+                  role="menuitem"
+                  onClick={() => setIsTopbarMenuOpen(false)}
+                  className="inline-flex min-h-[44px] items-center rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm font-bold text-[#0F172A] hover:bg-slate-50"
+                >
+                  내 프로필
+                </Link>
+              </div>
+            </div>
+          )}
         </header>
 
       {/* ── 3-Column Workspace Body ── */}
@@ -1131,7 +1393,10 @@ export function WorkspaceShell({
           }`}
         >
           {/* Editor Header — aligned on the exact same max-w-4xl horizontal axis as Editor Body */}
-          <div className="min-h-[52px] py-1 border-b border-[#CBD5E1] px-3 sm:px-5 flex items-center shrink-0 bg-white relative z-30 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <div
+            data-compact-editor={isCompactEditorLayout ? "true" : "false"}
+            className="min-h-[48px] py-1 border-b border-[#CBD5E1] px-3 sm:px-5 flex items-center shrink-0 bg-white relative z-30 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
+          >
             <div className={`w-full ${isEditorFocusExpanded ? "max-w-none" : "max-w-4xl"} mx-auto flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 min-w-0`}>
               <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                 {!isEmptyCollection && (
@@ -1171,10 +1436,16 @@ export function WorkspaceShell({
                     role="status"
                     aria-live="polite"
                     className={`flex items-center gap-1.5 text-sm font-semibold px-2.5 py-1 border shrink-0 ${
-                      saveState === "conflict" ? "flex-wrap rounded-md" : "rounded whitespace-nowrap"
+                      isCompactEditorLayout
+                        ? "rounded whitespace-nowrap"
+                        : saveState === "conflict"
+                          ? "flex-wrap rounded-md"
+                          : "rounded whitespace-nowrap"
                     } ${saveTone}`}
                   >
-                    <span className="truncate max-w-[140px] sm:max-w-none">{renderedSaveStatus}</span>
+                    <span className="truncate max-w-[140px] sm:max-w-none">
+                      {isCompactEditorLayout && saveState ? SAVE_STATE_LABELS[saveState] : renderedSaveStatus}
+                    </span>
                   </div>
                 ) : (
                   saveState !== undefined &&
@@ -1188,19 +1459,19 @@ export function WorkspaceShell({
                   )
                 )}
 
-                {allowFocusExpand && (
+                {allowFocusExpand && !isCompactEditorLayout && viewportMetrics.width >= 1024 && (
                   <button
                     type="button"
                     data-testid="workspace-editor-focus-expand-btn"
                     aria-pressed={isEditorFocusExpanded}
-                    onClick={() => setIsEditorFocusExpanded((prev) => !prev)}
+                    onClick={handleToggleWideEditor}
                     className="hidden lg:inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[44px] rounded-md border border-[#CBD5E1] bg-white hover:bg-slate-50 text-sm font-semibold text-[#0F172A] transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
                     {isEditorFocusExpanded ? "표 기본 너비" : "표 넓게 보기"}
                   </button>
                 )}
 
-                {editorHeaderActions && (
+                {!isCompactEditorLayout && editorHeaderActions && (
                   <div
                     data-testid="ws-editor-header-actions"
                     className="flex items-center gap-1.5 shrink-0"
@@ -1209,7 +1480,7 @@ export function WorkspaceShell({
                   </div>
                 )}
 
-                {onManualSync && (saveState === "error" || saveState === "conflict" || isSyncing) && (
+                {!isCompactEditorLayout && onManualSync && (saveState === "error" || saveState === "conflict" || isSyncing) && (
                   <button
                     type="button"
                     data-testid="workspace-manual-sync-btn"
@@ -1229,7 +1500,13 @@ export function WorkspaceShell({
                 <button
                   type="button"
                   data-testid="workspace-editor-preview-drawer-btn"
-                  onClick={() => setIsPreviewDrawerOpen(!isPreviewDrawerOpen)}
+                  onClick={(e) => {
+                    if (isPreviewDrawerOpen) {
+                      closePreviewDrawer({ restoreFocus: true });
+                    } else {
+                      openPreviewDrawer({ triggerEl: e.currentTarget });
+                    }
+                  }}
                   aria-expanded={isPreviewDrawerOpen}
                   className="hidden lg:inline-flex xl:hidden items-center gap-1 px-3 py-1.5 min-h-[44px] rounded-md border border-[#CBD5E1] bg-white hover:bg-slate-50 text-sm font-semibold text-[#0F172A] transition-colors cursor-pointer shrink-0"
                 >
@@ -1241,6 +1518,7 @@ export function WorkspaceShell({
                 {mobileView === "editor" && (
                   <div className="lg:hidden flex items-center ios-segmented-track bg-slate-100 p-[3px] rounded-md overflow-hidden border border-[#CBD5E1] shrink-0">
                     <button
+                      ref={mobileEditorTabBtnRef}
                       type="button"
                       data-testid="mobile-tab-editor"
                       onClick={() => handleSelectTab("editor")}
@@ -1265,14 +1543,48 @@ export function WorkspaceShell({
           </div>
 
           {/* Editor Body (dedicated scroll area below fixed top bar so sticky step tabs never overlap header) */}
-          <div data-testid="workspace-editor-scroll" className="flex-1 min-h-0 overflow-y-auto">
-            <div className={`p-3 sm:p-5 ${isEditorFocusExpanded ? "max-w-none" : "max-w-4xl"} w-full mx-auto pb-8`}>
+          <div ref={editorScrollRef} data-testid="workspace-editor-scroll" className="flex-1 min-h-0 overflow-y-auto">
+            <div className={`p-3 sm:p-5 ${isEditorFocusExpanded ? "max-w-none" : "max-w-4xl"} w-full mx-auto pb-8 space-y-3`}>
+              {isCompactEditorLayout && (saveState === "conflict" || saveState === "error") && (
+                <div
+                  role="alert"
+                  data-testid="workspace-compact-save-alert"
+                  className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2.5 text-sm font-bold text-rose-950"
+                >
+                  {renderedSaveStatus}
+                </div>
+              )}
               {editorSlot || children}
+              {isCompactEditorLayout && primaryActionSlot && (
+                <div
+                  data-testid="workspace-compact-inline-primary-action"
+                  className="pt-3 border-t border-[#CBD5E1] flex flex-col gap-2"
+                >
+                  {previewSlot && (
+                    <button
+                      type="button"
+                      data-testid="workspace-compact-preview-btn"
+                      onClick={(e) => {
+                        if (typeof window !== "undefined" && window.innerWidth < 1024) {
+                          drawerTriggerRef.current = e.currentTarget;
+                          handleSelectTab("preview");
+                        } else {
+                          openPreviewDrawer({ triggerEl: e.currentTarget });
+                        }
+                      }}
+                      className="min-h-[44px] px-3 rounded-lg border border-[#CBD5E1] bg-white hover:bg-slate-50 text-sm font-bold text-[#0F172A] cursor-pointer"
+                    >
+                      {previewDrawerLabel} 보기
+                    </button>
+                  )}
+                  <div className="w-full min-w-0">{primaryActionSlot}</div>
+                </div>
+              )}
             </div>
           </div>
 
           {/* Primary action mirror when Column 3 is hidden (<1280px desktop, mobile editor) */}
-          {primaryActionSlot && (
+          {primaryActionSlot && !isCompactEditorLayout && (
             <div
               data-testid="workspace-primary-action-mirror"
               data-keyboard-open={isMobileKeyboardOpen ? "true" : "false"}
@@ -1285,11 +1597,12 @@ export function WorkspaceShell({
                   <button
                     type="button"
                     data-testid="workspace-mirror-preview-btn"
-                    onClick={() => {
+                    onClick={(e) => {
                       if (typeof window !== "undefined" && window.innerWidth < 1024) {
+                        drawerTriggerRef.current = e.currentTarget;
                         handleSelectTab("preview");
                       } else {
-                        setIsPreviewDrawerOpen(true);
+                        openPreviewDrawer({ triggerEl: e.currentTarget });
                       }
                     }}
                     className="min-h-[44px] px-3 rounded-lg border border-[#CBD5E1] bg-slate-50 hover:bg-slate-100 text-sm font-bold text-[#0F172A] whitespace-nowrap shrink-0 cursor-pointer"
@@ -1313,17 +1626,20 @@ export function WorkspaceShell({
             aria-label={`${previewDrawerLabel} 서랍 닫기`}
             data-testid="workspace-preview-drawer-backdrop"
             data-modal-backdrop="true"
-            onClick={() => setIsPreviewDrawerOpen(false)}
+            onClick={() => closePreviewDrawer({ restoreFocus: true })}
             className="hidden lg:block xl:hidden fixed inset-0 z-30 bg-slate-900/35 backdrop-blur-[1px] border-0 p-0 cursor-default"
           />
         )}
 
         {/* ── Column 3: 확인하고 보내기 ── */}
         <aside
+          ref={previewDrawerAsideRef}
           data-testid="workspace-col-preview"
           data-col-width={previewColWidth}
           className={`shrink-0 border-l border-[#CBD5E1] bg-white flex-col z-20 ${
-            mobileView === "preview"
+            isEditorFocusExpanded
+              ? "hidden"
+              : mobileView === "preview"
               ? isPreviewDrawerOpen
                 ? "flex w-full fixed inset-x-0 top-14 bottom-0 lg:left-auto lg:right-0 lg:z-40 lg:w-[var(--ws-preview-w)] lg:shadow-[0_24px_48px_rgba(15,23,42,0.16)] xl:static xl:inset-auto xl:z-auto xl:w-[var(--ws-preview-w)] xl:shadow-none"
                 : "flex w-full fixed inset-x-0 top-14 bottom-0 lg:hidden xl:flex xl:static xl:inset-auto xl:w-[var(--ws-preview-w)]"
@@ -1358,9 +1674,11 @@ export function WorkspaceShell({
                 ‹ 목록으로
               </button>
               <h2
+                ref={previewDrawerHeadingRef}
+                tabIndex={-1}
                 className={`${
                   previewTabSlot ? "xl:sr-only text-sm" : "text-base sm:text-lg"
-                } font-bold text-[#0F172A] tracking-tight whitespace-nowrap`}
+                } font-bold text-[#0F172A] tracking-tight whitespace-nowrap focus:outline-none`}
               >
                 {previewTitle}
               </h2>
@@ -1370,7 +1688,8 @@ export function WorkspaceShell({
               {isPreviewDrawerOpen && (
                 <button
                   type="button"
-                  onClick={() => setIsPreviewDrawerOpen(false)}
+                  data-testid="workspace-preview-drawer-close-btn"
+                  onClick={() => closePreviewDrawer({ restoreFocus: true })}
                   aria-label={`${previewDrawerLabel} 닫기`}
                   className="hidden lg:inline-flex xl:hidden px-2.5 min-h-[44px] items-center justify-center rounded-md bg-white border border-[#CBD5E1] text-[#0F172A] text-sm font-semibold hover:bg-slate-50 cursor-pointer"
                 >

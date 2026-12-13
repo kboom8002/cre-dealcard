@@ -468,7 +468,7 @@ export function NewsletterPreviewCard({
                             </span>
                           </div>
                           <div className="nl-deal-quad-cell flex items-center justify-center border-b border-slate-400/25 px-3 py-2 text-center">
-                            <span className="line-clamp-1 text-sm font-extrabold text-sky-400">
+                            <span className="line-clamp-1 text-sm font-extrabold text-sky-300">
                               {quadUse}
                             </span>
                           </div>
@@ -558,7 +558,7 @@ export function NewsletterPreviewCard({
           className="border-t border-slate-200/80 pt-2 text-sm leading-snug text-slate-500 break-keep"
         >
           {selectedDeals.length > 0
-            ? "(광고) 중개 홍보 목적의 추천 매물 정보를 포함합니다 · 수신거부는 발행인 연락처로 요청하실 수 있습니다."
+            ? "(광고) 본 추천 매물은 구독자 대상 블라인드 요약 안내이며, 상세 소재지·면적·사용승인일 등 법정 명시사항은 IM 열람 시 제공됩니다 · 수신거부는 발행인 연락처로 요청하실 수 있습니다."
             : "(광고) 중개사무소 발행 부동산뉴스입니다 · 수신거부(구독 해지)는 위 연락처로 언제든 요청하실 수 있습니다."}
         </p>
       </PreviewEditableUnit>

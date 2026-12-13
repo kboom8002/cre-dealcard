@@ -361,10 +361,20 @@ describe("IM Workspace SOTA Minimalist Editor & Bidirectional Preview Sync (P1)"
     const publishedStored = storedList.find((it: { status?: string }) => it.status === "published");
     expect(publishedStored?.hasUnpublishedEdits).toBe(true);
 
-    // Click [변경사항 IM에 다시 반영하기] in PreviewCausalityBar -> returns to published_clean
+    // Click [변경사항 IM에 다시 반영하기] in PreviewCausalityBar -> W11 blocks publish until stale 4.2% highlight (card 1) is updated to 4.07%
     const resyncBtn = container.querySelector(
       '[data-testid="preview-causality-resync-btn"]'
     ) as HTMLButtonElement;
+    await act(async () => {
+      resyncBtn.click();
+    });
+    const refineStaleBtn = container.querySelector(
+      '[data-testid="im-axios-refine-stale-1"]'
+    ) as HTMLButtonElement | null;
+    expect(refineStaleBtn).not.toBeNull();
+    await act(async () => {
+      refineStaleBtn!.click();
+    });
     await act(async () => {
       resyncBtn.click();
     });

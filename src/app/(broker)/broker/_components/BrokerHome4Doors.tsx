@@ -90,6 +90,7 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
     }
   });
   const [todayLabel, setTodayLabel] = useState("");
+  const [setupExpanded, setSetupExpanded] = useState(false);
   const needsStatutorySetup = Boolean(statutory && !statutory.isComplete && !setupCompleted);
 
   useEffect(() => {
@@ -209,7 +210,7 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
   const showPendingRequestsBanner =
     doors.inbox.badge.count > 0 && doors.inbox.badge.href.includes("filter=todo");
   const hasHealthError = Boolean(
-    health && (!health.dealsOk || !health.magazineOk || !health.inboxOk),
+    health && (!health.dealsOk || health.imOk === false || !health.magazineOk || !health.inboxOk),
   );
 
   const handleToggleSetupDismiss = (nextDismissed: boolean) => {
@@ -264,8 +265,8 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 w-full sm:w-auto min-w-0">
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-1.5 sm:gap-2 w-full sm:w-auto min-w-0">
+          <div className="flex items-center gap-1.5 min-w-0 overflow-x-auto no-scrollbar">
             <FontScaleToggle variant="stepper" />
             <WorkspaceHelpButton workspace="home" />
             <button
@@ -273,7 +274,7 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
               data-testid="home-shortcuts-toggle-btn"
               onClick={handleToggleShortcuts}
               aria-pressed={shortcutsEnabled}
-              className="inline-flex items-center min-h-[44px] px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-sm font-semibold text-[#334155] cursor-pointer"
+              className="inline-flex items-center min-h-[44px] px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-sm font-semibold text-[#334155] whitespace-nowrap shrink-0 cursor-pointer"
             >
               {shortcutsEnabled ? "단축키 1~4 켜짐" : "단축키 꺼짐"}
             </button>
@@ -353,7 +354,7 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
             data-testid="home-resume-bar"
             className="relative ios-glass-card bg-white/90 backdrop-blur-2xl border border-[#007AFF]/20 rounded-3xl p-4 sm:p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_10px_28px_-8px_rgba(15,23,42,0.08)] transition-all space-y-3"
           >
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div className="flex items-center gap-3.5 min-w-0">
                 <span className="flex items-center justify-center min-w-[44px] min-h-[44px] w-[44px] h-[44px] rounded-2xl bg-[#1D1D1F] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_2px_8px_rgba(15,23,42,0.18)] shrink-0">
                   <Sparkles className="w-5 h-5 text-[#FFAA00]" aria-hidden="true" />
@@ -374,7 +375,7 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
                       {resumeItem.timeAgo}
                     </span>
                   </div>
-                  <h2 className="text-lg font-bold text-[#1D1D1F] truncate mt-0.5">
+                  <h2 className="text-lg font-bold text-[#1D1D1F] break-keep mt-0.5">
                     {resumeItem.title}
                   </h2>
                   {isPublishedResume && resumeItem.href.includes("/broker/w/im") && (
@@ -385,25 +386,26 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto min-w-0">
+                <Link
+                  href={resumeItem.href}
+                  data-testid="home-resume-primary-link"
+                  className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 px-4 py-2.5 min-h-[48px] rounded-2xl bg-[#1D4ED8] bg-gradient-to-b from-[#1A88FF] to-[#007AFF] hover:from-[#007AFF] hover:to-[#0062CC] text-white font-semibold text-base shadow-xs transition-all text-center break-keep"
+                >
+                  <span className="break-keep">{resumeCtaLabel}</span>
+                  <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                </Link>
                 {recentActivities.length > 1 && (
                   <button
                     type="button"
                     data-testid="home-recent-activities-toggle"
                     onClick={() => setShowRecentList((prev) => !prev)}
                     aria-expanded={showRecentList}
-                    className="min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-sm font-bold text-[#1D1D1F] cursor-pointer"
+                    className="w-full sm:w-auto min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-sm font-bold text-[#1D1D1F] cursor-pointer whitespace-nowrap"
                   >
                     {showRecentList ? "최근 작업 접기" : `최근 작업 보기 (${recentActivities.length})`}
                   </button>
                 )}
-                <Link
-                  href={resumeItem.href}
-                  className="inline-flex items-center justify-center gap-1.5 px-4.5 py-2.5 min-h-[48px] rounded-2xl bg-[#1D4ED8] bg-gradient-to-b from-[#1A88FF] to-[#007AFF] hover:from-[#007AFF] hover:to-[#0062CC] text-white font-semibold text-base shadow-xs transition-all whitespace-nowrap shrink-0"
-                >
-                  <span>{resumeCtaLabel}</span>
-                  <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
-                </Link>
               </div>
             </div>
 
@@ -480,30 +482,52 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
         )}
       </div>
 
-      {/* ── 2.5. 첫 시작 60초 법정 5항목 설정 카드 (미입력 시에만 노출) ── */}
-      {needsStatutorySetup && !setupDismissed && statutory && (
+      {/* ── 2.5. 첫 시작 60초 법정 5항목 설정 (기본 접힘 요약 · 필요 시 펼침) ── */}
+      {needsStatutorySetup && setupExpanded && !setupDismissed && statutory && (
         <QuickStatutorySetupCard
           statutory={statutory}
-          onCompleted={() => setSetupCompleted(true)}
-          onDismiss={() => handleToggleSetupDismiss(true)}
+          onCompleted={() => {
+            setSetupCompleted(true);
+            setSetupExpanded(false);
+          }}
+          onDismiss={() => {
+            setSetupExpanded(false);
+            handleToggleSetupDismiss(true);
+          }}
         />
       )}
-      {needsStatutorySetup && setupDismissed && statutory && (
+      {needsStatutorySetup && (!setupExpanded || setupDismissed) && statutory && (
         <div
           data-testid="home-statutory-collapsed-bar"
           className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-300 bg-amber-50/80 px-4 py-2.5 text-sm font-bold text-amber-950"
         >
           <span>
-            사무소 법정 정보 {statutory.filledCount}/{statutory.totalCount} 입력됨 · 미룬 상태가 저장되었습니다 (공개 전 입력 필요)
+            고객에게 공개하기 전 사무소 정보 확인 ({statutory.filledCount}/{statutory.totalCount})
+            {setupDismissed ? " · 미룬 상태가 저장되었습니다" : ""}
           </span>
-          <button
-            type="button"
-            data-testid="home-statutory-reopen-btn"
-            onClick={() => handleToggleSetupDismiss(false)}
-            className="min-h-[44px] rounded-xl border border-amber-400 bg-white px-3 py-1.5 text-sm font-extrabold text-amber-950 hover:bg-amber-100 cursor-pointer"
-          >
-            사무소 설정 펼치기
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              data-testid="home-statutory-reopen-btn"
+              onClick={() => {
+                handleToggleSetupDismiss(false);
+                setSetupExpanded(true);
+              }}
+              className="min-h-[44px] rounded-xl border border-amber-400 bg-white px-3 py-1.5 text-sm font-extrabold text-amber-950 hover:bg-amber-100 cursor-pointer"
+            >
+              사무소 정보 입력
+            </button>
+            {!setupDismissed && (
+              <button
+                type="button"
+                data-testid="quick-setup-dismiss-btn"
+                onClick={() => handleToggleSetupDismiss(true)}
+                className="min-h-[44px] rounded-xl border border-slate-300 bg-white/90 px-3 py-1.5 text-sm font-semibold text-[#475569] hover:bg-slate-50 cursor-pointer"
+              >
+                먼저 둘러보기
+              </button>
+            )}
+          </div>
         </div>
       )}
 

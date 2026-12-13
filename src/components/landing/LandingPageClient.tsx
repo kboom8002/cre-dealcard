@@ -161,19 +161,30 @@ export function LandingPageClient() {
       />
 
       <div className="w-full max-w-md z-10 flex flex-col items-center py-6">
-        {/* ── Brand Logo ── */}
+        {/* ── Brand Header + Topbar Quick Login (375×660 First-Screen Reachable) ── */}
         <motion.div
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6 }}
-          className="mb-3 flex items-center gap-3"
+          className="w-full mb-3 flex items-center justify-between gap-2"
         >
-          <div className="w-11 h-11 bg-blue-50 rounded-2xl border border-blue-200 flex items-center justify-center shadow-sm">
-            <Building2 className="w-5 h-5 text-blue-700" />
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-10 h-10 bg-blue-50 rounded-2xl border border-blue-200 flex items-center justify-center shadow-sm shrink-0">
+              <Building2 className="w-5 h-5 text-blue-700" />
+            </div>
+            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-950 truncate">
+              {COMPANY_LEGAL_CONFIG.serviceName}
+            </h1>
           </div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-950">
-            {COMPANY_LEGAL_CONFIG.serviceName}
-          </h1>
+          <Link
+            href="/login"
+            data-testid="landing-top-login-link"
+            onClick={() => haptic.light()}
+            className="inline-flex min-h-[44px] items-center justify-center gap-1 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold shadow-xs transition-colors whitespace-nowrap shrink-0"
+          >
+            <span>중개사 로그인</span>
+            <ChevronRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+          </Link>
         </motion.div>
 
         {/* ── 4-Door Summary Tagline ── */}

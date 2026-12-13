@@ -48,6 +48,7 @@ import {
   buildKakaoPresetDraftBody,
   buildRecommendedDealOutreach,
   groupAnonymousInboxThreads,
+  isAnonymousViewerThread,
   isPriorityHotThread,
   matchesInboxThreadFilter,
   normalizeServerThread,
@@ -57,6 +58,7 @@ import {
   pickDefaultInboxThreadId,
   rankMatchingInventoryDeals,
   sanitizeClientPhone,
+  summarizeBuildingInboxScope,
 } from "./_components/inbox-types";
 import { InboxListColumn } from "./_components/InboxListColumn";
 import { InboxEditorColumn } from "./_components/InboxEditorColumn";
@@ -115,12 +117,32 @@ const INITIAL_CLIENT_FORM: InboxClientFormValues = {
   newsletterOptIn: false,
 };
 
+function matchesThreadQueryAlias(t: InboxThreadItem, target: string): boolean {
+  const clean = target.trim();
+  if (!clean) return false;
+  if (t.id === clean) return true;
+  if (t.crmClientId && t.crmClientId === clean) return true;
+  const strippedTarget = clean.replace(/^(?:custom[-_]|cli-|srv-|sub_)/, "");
+  const strippedId = t.id.replace(/^(?:custom[-_]|cli-|srv-|sub_)/, "");
+  if (strippedTarget && strippedId === strippedTarget) return true;
+  if (strippedTarget && t.crmClientId && t.crmClientId === strippedTarget) return true;
+  if (clean === `custom_${strippedId}` || clean === `cli-${strippedId}`) return true;
+  return false;
+}
+
 interface PendingAiCandidate {
   headline: string;
   brief: string;
   baseHeadline: string;
   baseBrief: string;
   requestId: number;
+}
+
+interface FailedNotePayload {
+  note: string;
+  callbackAt: string;
+  callbackAction: "call" | "tour" | "send_material" | "";
+  idempotencyKey: string;
 }
 
 interface ThreadDraft {
@@ -136,8 +158,13 @@ interface ThreadDraft {
   copiedBundlePreview: string | null;
   copyBundleFailed: boolean;
   lastBundleShareUrl: string;
+  lastIssuedUrl: string;
   pendingAiCandidate: PendingAiCandidate | null;
   aiReplyHistory: string[];
+  noteSaveFailure: string | null;
+  aiReplyError: string | null;
+  inlineError: string | null;
+  lastFailedNotePayload: FailedNotePayload | null;
 }
 
 function buildDefaultThreadDraft(thread: InboxThreadItem): ThreadDraft {
@@ -163,8 +190,13 @@ function buildDefaultThreadDraft(thread: InboxThreadItem): ThreadDraft {
     copiedBundlePreview: null,
     copyBundleFailed: false,
     lastBundleShareUrl: "",
+    lastIssuedUrl: "",
     pendingAiCandidate: null,
     aiReplyHistory: [],
+    noteSaveFailure: null,
+    aiReplyError: null,
+    inlineError: null,
+    lastFailedNotePayload: null,
   };
 }
 
@@ -194,16 +226,28 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
   });
   const [hotOnly, setHotOnly] = useState<boolean>(false);
   const urlBuildingId = searchParams.get("buildingId")?.trim() || "";
+  const urlIntent: "inquiries" | "reactions" =
+    searchParams.get("intent")?.trim().toLowerCase() === "inquiries"
+      ? "inquiries"
+      : "reactions";
   const [buildingFilterId, setBuildingFilterId] = useState<string>(() => urlBuildingId);
+  const [buildingScopeViewMode, setBuildingScopeViewMode] = useState<
+    "inquiries" | "anonymous" | "all"
+  >(() => (urlBuildingId && urlIntent === "inquiries" ? "inquiries" : "all"));
   useEffect(() => {
+    setBuildingFilterId(urlBuildingId);
     if (urlBuildingId) {
-      setBuildingFilterId(urlBuildingId);
+      setBuildingScopeViewMode(urlIntent === "inquiries" ? "inquiries" : "all");
+    } else {
+      setBuildingScopeViewMode("all");
     }
-  }, [urlBuildingId]);
+  }, [urlBuildingId, urlIntent]);
   const handleClearBuildingContext = useCallback(() => {
     setBuildingFilterId("");
+    setBuildingScopeViewMode("all");
     const nextParams = new URLSearchParams(searchParams.toString());
     nextParams.delete("buildingId");
+    nextParams.delete("intent");
     const qs = nextParams.toString();
     try {
       router?.replace?.(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
@@ -251,11 +295,21 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
     () => searchParams.get("includeArchived") === "1"
   );
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedId, setSelectedId] = useState<string>(() =>
-    pickDefaultInboxThreadId(
-      groupAnonymousInboxThreads(initialThreads.map(normalizeServerThread))
-    )
-  );
+  const [selectedId, setSelectedId] = useState<string>(() => {
+    const initGrouped = groupAnonymousInboxThreads(
+      initialThreads.map(normalizeServerThread)
+    );
+    if (urlBuildingId) {
+      const summary = summarizeBuildingInboxScope(initGrouped, {
+        buildingId: urlBuildingId,
+        includeArchived: searchParams.get("includeArchived") === "1",
+      });
+      const pool =
+        urlIntent === "inquiries" ? summary.inquiryThreads : summary.scopedThreads;
+      return pickDefaultInboxThreadId(pool);
+    }
+    return pickDefaultInboxThreadId(initGrouped);
+  });
   const [mobileStayOnList, setMobileStayOnList] = useState<boolean>(true);
   const [callNote, setCallNote] = useState("");
   const [callbackAt, setCallbackAt] = useState("");
@@ -263,7 +317,13 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
   const [kakaoHeadline, setKakaoHeadline] = useState("");
   const [kakaoBrief, setKakaoBrief] = useState("");
   const [inlineActionError, setInlineActionError] = useState<string | null>(null);
+  const [globalInlineError, setGlobalInlineError] = useState<string | null>(null);
+  const [noteSaveFailure, setNoteSaveFailure] = useState<string | null>(null);
+  const [aiReplyError, setAiReplyError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [initialLoading, setInitialLoading] = useState<boolean>(
+    () => initialThreads.length === 0
+  );
   const [aiLoadingThreadIds, setAiLoadingThreadIds] = useState<Record<string, boolean>>({});
   const [aiReplyHistory, setAiReplyHistory] = useState<string[]>([]);
   const [pendingAiCandidate, setPendingAiCandidate] = useState<PendingAiCandidate | null>(null);
@@ -314,8 +374,8 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
   const [hasMoreClients, setHasMoreClients] = useState<boolean>(false);
   const [totalClientsCount, setTotalClientsCount] = useState<number | null>(null);
   const [loadingMoreClients, setLoadingMoreClients] = useState<boolean>(false);
-  const [busyAction, setBusyAction] = useState<string | null>(null);
-  const busyLockRef = useRef<boolean>(false);
+  const [busyByThreadId, setBusyByThreadId] = useState<Record<string, string>>({});
+  const busyLockByThreadRef = useRef<Record<string, boolean>>({});
   const anonConversionSourceRef = useRef<{
     threadId: string;
     buildingId: string;
@@ -356,7 +416,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
     [currentBrokerId]
   );
 
-  // Explicit thread selection helper — updates selection, locks query sync ref, and updates URL (INBOX-01 / PT-201)
+  // Explicit thread selection helper — updates selection, locks query sync ref, and updates URL (INBOX-01 / PT-201 / W05)
   const selectThread = (nextId: string, nextFilterOverride?: InboxFilterType) => {
     if (!nextId) return;
     const currentRawTarget =
@@ -373,8 +433,8 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
     nextParams.set("thread", nextId);
     nextParams.delete("id");
     nextParams.delete("threadId");
-    nextParams.delete("buildingId");
     nextParams.delete("clientId");
+    // W05: Preserve buildingId & intent across selectThread
     if (nextFilterOverride) {
       nextParams.set(
         "filter",
@@ -398,13 +458,41 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
     }
   };
 
+  const getScopedPoolForSelection = useCallback(
+    (
+      list: InboxThreadItem[],
+      filterVal: InboxFilterType,
+      queryVal: string,
+      hotVal: boolean
+    ): InboxThreadItem[] => {
+      if (buildingFilterId) {
+        const summary = summarizeBuildingInboxScope(list, {
+          buildingId: buildingFilterId,
+          includeArchived,
+        });
+        const scopedBase =
+          buildingScopeViewMode === "inquiries"
+            ? summary.inquiryThreads
+            : buildingScopeViewMode === "anonymous"
+            ? summary.anonymousThreads
+            : summary.scopedThreads;
+        return queryVal.trim()
+          ? scopedBase.filter((t) => matchesInboxThreadFilter(t, "all", queryVal))
+          : scopedBase;
+      }
+      return list.filter(
+        (t) =>
+          !t.isArchived &&
+          matchesInboxThreadFilter(t, filterVal, queryVal) &&
+          (!hotVal || isPriorityHotThread(t))
+      );
+    },
+    [buildingFilterId, buildingScopeViewMode, includeArchived]
+  );
+
   const handleSearchChange = (nextQuery: string) => {
     setSearchQuery(nextQuery);
-    const nextFiltered = threads.filter(
-      (t) =>
-        matchesInboxThreadFilter(t, activeFilter, nextQuery) &&
-        (!hotOnly || isPriorityHotThread(t))
-    );
+    const nextFiltered = getScopedPoolForSelection(threads, activeFilter, nextQuery, hotOnly);
     if (!nextFiltered.some((t) => t.id === selectedId)) {
       setSelectedId(nextFiltered[0]?.id || "");
     }
@@ -412,6 +500,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
 
   const handleFilterChange = (nextFilter: InboxFilterType) => {
     setBuildingFilterId("");
+    setBuildingScopeViewMode("all");
     setActiveFilter(nextFilter);
     const nextFiltered = threads.filter(
       (t) =>
@@ -426,10 +515,11 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
   const handleToggleHotOnly = () => {
     setHotOnly((prev) => {
       const nextHot = !prev;
-      const nextFiltered = threads.filter(
-        (t) =>
-          matchesInboxThreadFilter(t, activeFilter, searchQuery) &&
-          (!nextHot || isPriorityHotThread(t))
+      const nextFiltered = getScopedPoolForSelection(
+        threads,
+        activeFilter,
+        searchQuery,
+        nextHot
       );
       if (!nextFiltered.some((t) => t.id === selectedId)) {
         setSelectedId(nextFiltered[0]?.id || "");
@@ -561,12 +651,31 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
               const queryFilter = parseFilterParam(
                 searchParamsRef.current.get("filter")
               );
+              const activeBldId = searchParamsRef.current.get("buildingId")?.trim() || "";
+              const activeIntent =
+                searchParamsRef.current.get("intent")?.trim().toLowerCase() === "inquiries"
+                  ? "inquiries"
+                  : "reactions";
               if (opts?.switchToAllOnImport || (!hasPriorityItems && !queryFilter)) {
                 setActiveFilter("all");
               } else if (!queryFilter && hasPriorityItems) {
                 setActiveFilter("registered");
               }
               setSelectedId((curr) => {
+                if (activeBldId) {
+                  const summary = summarizeBuildingInboxScope(grouped, {
+                    buildingId: activeBldId,
+                    includeArchived: incArchived,
+                  });
+                  const scopedPool =
+                    activeIntent === "inquiries"
+                      ? summary.inquiryThreads
+                      : summary.scopedThreads;
+                  if (curr && scopedPool.some((t) => t.id === curr)) {
+                    return curr;
+                  }
+                  return pickDefaultInboxThreadId(scopedPool);
+                }
                 if (curr && grouped.some((t) => t.id === curr)) {
                   const curThread = grouped.find((t) => t.id === curr);
                   if (
@@ -591,6 +700,8 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
         }
       } catch {
         setLoadError("서버에 연결할 수 없어 고객 소통함을 불러오지 못했습니다. 다시 시도해 주세요.");
+      } finally {
+        setInitialLoading(false);
       }
     },
     [purgeInboxLocalStorage, includeArchived]
@@ -665,14 +776,16 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
       lastSyncedFilterParamRef.current = null;
     }
 
-    const queryTarget =
+    const threadParam =
       searchParams.get("thread") ||
       searchParams.get("threadId") ||
       searchParams.get("id") ||
       searchParams.get("clientId") ||
-      searchParams.get("buildingId") ||
       "";
-    const queryKey = `${queryTarget}::${rawFilter || ""}`;
+    const bIdParam = searchParams.get("buildingId")?.trim() || "";
+    const intentParam = searchParams.get("intent")?.trim().toLowerCase() || "";
+    const queryTarget = threadParam || bIdParam;
+    const queryKey = `${queryTarget}::${intentParam}::${rawFilter || ""}`;
 
     let matchedThreadId: string | null = null;
     if (!queryTarget) {
@@ -681,16 +794,28 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
       lastSyncedQueryKeyRef.current !== queryKey &&
       lastPushedQueryKeyRef.current !== queryKey
     ) {
-      const match = threads.find(
-        (t) => t.id === queryTarget || (Boolean(t.buildingId) && t.buildingId === queryTarget)
-      );
-      if (match) {
-        lastSyncedQueryKeyRef.current = queryKey;
-        matchedThreadId = match.id;
-        const effectiveFilter = parsedFilter ?? activeFilter;
-        if (!matchesInboxThreadFilter(match, effectiveFilter, "")) {
-          nextFilterToSet = "all";
+      if (threadParam) {
+        const pool = bIdParam
+          ? threads.filter((t) => Boolean(t.buildingId) && t.buildingId === bIdParam)
+          : threads;
+        const match = pool.find((t) => matchesThreadQueryAlias(t, threadParam));
+        if (match) {
+          lastSyncedQueryKeyRef.current = queryKey;
+          matchedThreadId = match.id;
+          const effectiveFilter = parsedFilter ?? activeFilter;
+          if (!matchesInboxThreadFilter(match, effectiveFilter, "")) {
+            nextFilterToSet = "all";
+          }
         }
+      } else if (bIdParam) {
+        const summary = summarizeBuildingInboxScope(threads, {
+          buildingId: bIdParam,
+          includeArchived,
+        });
+        const scopedPool =
+          intentParam === "inquiries" ? summary.inquiryThreads : summary.scopedThreads;
+        lastSyncedQueryKeyRef.current = queryKey;
+        matchedThreadId = pickDefaultInboxThreadId(scopedPool);
       }
     }
 
@@ -703,7 +828,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
       if (cancelled) return;
       if (nextFilterToSet !== null) {
         setActiveFilter(nextFilterToSet);
-        if (matchedThreadId === null) {
+        if (matchedThreadId === null && !bIdParam) {
           const targetFilter = nextFilterToSet;
           setSelectedId((curr) => {
             const curThread = threads.find((t) => t.id === curr);
@@ -719,13 +844,15 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
       }
       if (matchedThreadId !== null) {
         setSelectedId(matchedThreadId);
-        setMobileStayOnList(false);
+        if (matchedThreadId) {
+          setMobileStayOnList(false);
+        }
       }
     });
     return () => {
       cancelled = true;
     };
-  }, [searchParams, threads, activeFilter]);
+  }, [searchParams, threads, activeFilter, includeArchived]);
 
   const pendingThreads = useMemo(
     () => threads.filter((t) => t.status === "pending_gate" || t.gateStatus === "pending"),
@@ -750,14 +877,21 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
     }
 
     if (buildingFilterId) {
-      const bldMatches = threads.filter(
-        (t) => Boolean(t.buildingId) && t.buildingId === buildingFilterId
-      );
+      const summary = summarizeBuildingInboxScope(threads, {
+        buildingId: buildingFilterId,
+        includeArchived,
+      });
+      const scopedBase =
+        buildingScopeViewMode === "inquiries"
+          ? summary.inquiryThreads
+          : buildingScopeViewMode === "anonymous"
+          ? summary.anonymousThreads
+          : summary.scopedThreads;
       const narrowed = q
-        ? bldMatches.filter((t) => matchesInboxThreadFilter(t, "all", searchQuery))
-        : bldMatches;
+        ? scopedBase.filter((t) => matchesInboxThreadFilter(t, "all", searchQuery))
+        : scopedBase;
       const fallbackLabel =
-        bldMatches[0]?.buildingTitle ||
+        summary.scopedThreads[0]?.buildingTitle ||
         inventory.find((d) => d.buildingId === buildingFilterId)?.title ||
         searchParams.get("buildingLabel")?.trim() ||
         "선택 매물";
@@ -766,7 +900,18 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
         activeBuildingContext: {
           id: buildingFilterId,
           label: fallbackLabel,
-          count: bldMatches.length,
+          count:
+            buildingScopeViewMode === "inquiries"
+              ? summary.inquiryCount
+              : summary.scopedThreads.length,
+          intent: urlIntent,
+          viewMode: buildingScopeViewMode,
+          inquiryCount: summary.inquiryCount,
+          anonymousViewCount: summary.anonymousViewCount,
+          registeredClientCount: summary.registeredClientCount,
+          reachableContactCount: summary.reachableContactCount,
+          isLoading: initialLoading || loadingMoreClients,
+          isPartial: hasMoreClients,
         },
         editionFallbackToSubscribers: false,
       };
@@ -820,6 +965,11 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
     searchQuery,
     hotOnly,
     buildingFilterId,
+    buildingScopeViewMode,
+    urlIntent,
+    initialLoading,
+    loadingMoreClients,
+    hasMoreClients,
     activeEditionContext,
     includeArchived,
     inventory,
@@ -922,15 +1072,71 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
   });
   const activeThreadId = activeThread?.id ?? "";
   const activeAiReplyLoading = Boolean(activeThreadId && aiLoadingThreadIds[activeThreadId]);
+  const busyAction = activeThreadId
+    ? busyByThreadId[activeThreadId] ?? busyByThreadId["__global__"] ?? null
+    : busyByThreadId["__global__"] ?? null;
+  const effectiveInlineError = inlineActionError ?? globalInlineError;
+
+  const patchThreadDraft = useCallback(
+    (
+      targetThreadId: string,
+      fallbackThread: InboxThreadItem | null | undefined,
+      patch: Partial<ThreadDraft>
+    ) => {
+      if (!targetThreadId) return;
+      const existing =
+        threadDraftsRef.current[targetThreadId] ??
+        (fallbackThread ? buildDefaultThreadDraft(fallbackThread) : undefined);
+      if (!existing) return;
+      const nextDraft: ThreadDraft = { ...existing, ...patch };
+      threadDraftsRef.current[targetThreadId] = nextDraft;
+
+      if (activeThreadSnapshotRef.current?.id === targetThreadId) {
+        if ("callNote" in patch) {
+          callNoteRef.current = nextDraft.callNote;
+          setCallNote(nextDraft.callNote);
+        }
+        if ("callbackAt" in patch) setCallbackAt(nextDraft.callbackAt);
+        if ("callbackAction" in patch) setCallbackAction(nextDraft.callbackAction);
+        if ("kakaoHeadline" in patch) {
+          kakaoHeadlineRef.current = nextDraft.kakaoHeadline;
+          setKakaoHeadline(nextDraft.kakaoHeadline);
+        }
+        if ("kakaoBrief" in patch) {
+          kakaoBriefRef.current = nextDraft.kakaoBrief;
+          setKakaoBrief(nextDraft.kakaoBrief);
+        }
+        if ("outboundEmail" in patch) setOutboundEmail(nextDraft.outboundEmail);
+        if ("outboundBasis" in patch) setOutboundBasis(nextDraft.outboundBasis);
+        if ("outboundAssetKind" in patch) setOutboundAssetKind(nextDraft.outboundAssetKind);
+        if ("kakaoPresetKind" in patch) setKakaoPresetKind(nextDraft.kakaoPresetKind);
+        if ("copiedBundlePreview" in patch) setCopiedBundlePreview(nextDraft.copiedBundlePreview);
+        if ("copyBundleFailed" in patch) setCopyBundleFailed(nextDraft.copyBundleFailed);
+        if ("lastBundleShareUrl" in patch) setLastBundleShareUrl(nextDraft.lastBundleShareUrl);
+        if ("lastIssuedUrl" in patch) {
+          setLastIssuedUrl(
+            nextDraft.lastIssuedUrl
+              ? { threadId: targetThreadId, url: nextDraft.lastIssuedUrl }
+              : null
+          );
+        }
+        if ("pendingAiCandidate" in patch) setPendingAiCandidate(nextDraft.pendingAiCandidate);
+        if ("aiReplyHistory" in patch) setAiReplyHistory(nextDraft.aiReplyHistory);
+        if ("noteSaveFailure" in patch) setNoteSaveFailure(nextDraft.noteSaveFailure);
+        if ("aiReplyError" in patch) setAiReplyError(nextDraft.aiReplyError);
+        if ("inlineError" in patch) setInlineActionError(nextDraft.inlineError);
+      }
+    },
+    []
+  );
 
   const patchActiveDraft = useCallback(
     (patch: Partial<ThreadDraft>) => {
       const current = activeThreadSnapshotRef.current;
       if (!current) return;
-      const existing = threadDraftsRef.current[current.id] ?? buildDefaultThreadDraft(current);
-      threadDraftsRef.current[current.id] = { ...existing, ...patch };
+      patchThreadDraft(current.id, current, patch);
     },
-    []
+    [patchThreadDraft]
   );
 
   const handleCallNoteDraftChange = useCallback(
@@ -1000,7 +1206,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
     [patchActiveDraft]
   );
 
-  // Restore per-thread unsaved drafts when switching threads (INBOX-11)
+  // Restore per-thread unsaved drafts when switching threads (INBOX-11 / W12)
   useEffect(() => {
     let cancelled = false;
     queueMicrotask(() => {
@@ -1011,7 +1217,6 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
       setCorrectionNoticeOpen(false);
       setCorrectionNoticeText("");
       setEditingClientOpen(false);
-      setInlineActionError(null);
       setShowAlimtalkUpgradeSheet(false);
       if (!current) {
         setCallNote("");
@@ -1022,8 +1227,12 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
         setCopiedBundlePreview(null);
         setCopyBundleFailed(false);
         setLastBundleShareUrl("");
+        setLastIssuedUrl(null);
         setPendingAiCandidate(null);
         setAiReplyHistory([]);
+        setNoteSaveFailure(null);
+        setAiReplyError(null);
+        setInlineActionError(null);
         return;
       }
       const saved =
@@ -1044,27 +1253,39 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
       setCopiedBundlePreview(saved.copiedBundlePreview);
       setCopyBundleFailed(saved.copyBundleFailed);
       setLastBundleShareUrl(saved.lastBundleShareUrl);
+      setLastIssuedUrl(
+        saved.lastIssuedUrl ? { threadId: current.id, url: saved.lastIssuedUrl } : null
+      );
       setPendingAiCandidate(saved.pendingAiCandidate);
       setAiReplyHistory(saved.aiReplyHistory);
+      setNoteSaveFailure(saved.noteSaveFailure);
+      setAiReplyError(saved.aiReplyError);
+      setInlineActionError(saved.inlineError);
     });
     return () => {
       cancelled = true;
     };
   }, [activeThreadId]);
 
-  // Shared honest mutation helper
+  // Shared honest mutation helper — isolated per targetThread.id so A never blocks or overwrites B (W12)
   const postJsonHonest = async (
     actionKey: string,
     url: string,
     payload: Record<string, unknown>,
-    fallbackError: string
+    fallbackError: string,
+    targetThread?: InboxThreadItem | null
   ): Promise<{ ok: true; data: Record<string, unknown> } | { ok: false; error: string }> => {
-    if (busyLockRef.current) {
+    const lockKey = targetThread?.id || "__global__";
+    if (busyLockByThreadRef.current[lockKey]) {
       return { ok: false, error: "이전 요청을 처리 중입니다." };
     }
-    busyLockRef.current = true;
-    setBusyAction(actionKey);
-    setInlineActionError(null);
+    busyLockByThreadRef.current[lockKey] = true;
+    setBusyByThreadId((prev) => ({ ...prev, [lockKey]: actionKey }));
+    if (targetThread?.id) {
+      patchThreadDraft(targetThread.id, targetThread, { inlineError: null });
+    } else {
+      setGlobalInlineError(null);
+    }
     try {
       const res = await fetch(url, {
         method: "POST",
@@ -1079,7 +1300,11 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
             : typeof json?.error?.message === "string" && json.error.message.trim()
             ? json.error.message.trim()
             : `${fallbackError} (HTTP ${res.status})`;
-        setInlineActionError(errMsg);
+        if (targetThread?.id) {
+          patchThreadDraft(targetThread.id, targetThread, { inlineError: errMsg });
+        } else {
+          setGlobalInlineError(errMsg);
+        }
         showUndoToast({ message: errMsg, variant: "destructive" });
         return { ok: false, error: errMsg };
       }
@@ -1088,12 +1313,20 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
         data: json && typeof json === "object" ? (json as Record<string, unknown>) : {},
       };
     } catch {
-      setInlineActionError(fallbackError);
+      if (targetThread?.id) {
+        patchThreadDraft(targetThread.id, targetThread, { inlineError: fallbackError });
+      } else {
+        setGlobalInlineError(fallbackError);
+      }
       showUndoToast({ message: fallbackError, variant: "destructive" });
       return { ok: false, error: fallbackError };
     } finally {
-      busyLockRef.current = false;
-      setBusyAction(null);
+      delete busyLockByThreadRef.current[lockKey];
+      setBusyByThreadId((prev) => {
+        const next = { ...prev };
+        delete next[lockKey];
+        return next;
+      });
     }
   };
 
@@ -1137,7 +1370,8 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
         buildingId: targetThread.buildingId,
         shareToken: targetThread.shareToken,
       },
-      "IM 열람 승인 처리에 실패했습니다. 잠시 후 다시 시도해 주세요."
+      "IM 열람 승인 처리에 실패했습니다. 잠시 후 다시 시도해 주세요.",
+      targetThread
     );
 
     if (!apiRes.ok && apiRes.error.includes("만료된 열람 요청")) {
@@ -1149,7 +1383,8 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
           threadId: targetThread.id,
           buildingId: targetThread.buildingId,
         },
-        "만료된 열람 요청 초기화에 실패했습니다. 잠시 후 다시 시도해 주세요."
+        "만료된 열람 요청 초기화에 실패했습니다. 잠시 후 다시 시도해 주세요.",
+        targetThread
       );
       if (!resetRes.ok) return;
 
@@ -1162,7 +1397,8 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
           buildingId: targetThread.buildingId,
           shareToken: targetThread.shareToken,
         },
-        "IM 열람 승인 처리에 실패했습니다. 잠시 후 다시 시도해 주세요."
+        "IM 열람 승인 처리에 실패했습니다. 잠시 후 다시 시도해 주세요.",
+        targetThread
       );
     }
 
@@ -1199,8 +1435,10 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
     const copied = fullUrl ? await copyText(fullUrl) : false;
 
     if (shareUrl) {
-      setLastIssuedUrl({ threadId: targetThread.id, url: shareUrl });
-      setLastBundleShareUrl(shareUrl);
+      patchThreadDraft(targetThread.id, targetThread, {
+        lastIssuedUrl: shareUrl,
+        lastBundleShareUrl: shareUrl,
+      });
     }
 
     const nowIso = new Date().toISOString();
@@ -1256,7 +1494,8 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
         threadId: targetThread.id,
         buildingId: targetThread.buildingId,
       },
-      "IM 열람 거절 처리에 실패했습니다. 잠시 후 다시 시도해 주세요."
+      "IM 열람 거절 처리에 실패했습니다. 잠시 후 다시 시도해 주세요.",
+      targetThread
     );
     if (!apiRes.ok) return;
 
@@ -1369,6 +1608,10 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
   const handlePrepareCopyBundle = async () => {
     if (!activeThread) return;
     const targetThread = activeThread;
+    const targetThreadId = targetThread.id;
+    const snapshotHeadline = kakaoHeadline;
+    const snapshotBrief = kakaoBrief.trim();
+    const snapshotPresetKind = kakaoPresetKind;
     const resolvedAssetKind: "im" | "dealcard" | "magazine" =
       (outboundAssetKind === "im" || outboundAssetKind === "dealcard") &&
       !targetThread.buildingId.trim()
@@ -1376,21 +1619,22 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
         : outboundAssetKind;
 
     const apiRes = await postJsonHonest(
-      `copy-bundle:${targetThread.id}`,
+      `copy-bundle:${targetThreadId}`,
       "/api/broker/inbox/actions",
       {
         action: "prepare_copy_bundle",
-        threadId: targetThread.id,
-        clientId: targetThread.id,
+        threadId: targetThreadId,
+        clientId: targetThreadId,
         buildingId: targetThread.buildingId,
         buildingTitle: targetThread.buildingTitle,
         clientName: targetThread.clientName,
         assetKind: resolvedAssetKind,
-        headline: kakaoHeadline,
-        brief: kakaoBrief.trim(),
+        headline: snapshotHeadline,
+        brief: snapshotBrief,
         shareUrl: targetThread.shareUrl,
       },
-      "안내 문구 준비에 실패했습니다. 잠시 후 다시 시도해 주세요."
+      "안내 문구 준비에 실패했습니다. 잠시 후 다시 시도해 주세요.",
+      targetThread
     );
     if (!apiRes.ok) return;
 
@@ -1402,41 +1646,31 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
 
     const effectiveUrl = nextShareUrl || targetThread.shareUrl || "";
     const effectiveToken = nextShareToken || targetThread.shareToken || "";
-    if (nextShareUrl) {
-      setLastIssuedUrl({ threadId: targetThread.id, url: nextShareUrl });
-    }
-    if (effectiveUrl) {
-      setLastBundleShareUrl(effectiveUrl);
-    }
 
     const finalMessageText =
-      kakaoPresetKind === "intro" && messageText
+      snapshotPresetKind === "intro" && messageText
         ? messageText
         : effectiveUrl
-          ? buildKakaoOutreachPreset(kakaoPresetKind, {
+          ? buildKakaoOutreachPreset(snapshotPresetKind, {
               clientName: targetThread.clientName,
               buildingTitle: targetThread.buildingTitle,
               shareUrl: effectiveUrl,
-              headline: kakaoHeadline,
-              brief: kakaoBrief.trim(),
+              headline: snapshotHeadline,
+              brief: snapshotBrief,
             })
           : messageText;
 
-    if (finalMessageText) {
-      setCopiedBundlePreview(finalMessageText);
-    }
-
     const copied = finalMessageText ? await copyText(finalMessageText) : false;
-    setCopyBundleFailed(!copied);
-    patchActiveDraft({
-      copiedBundlePreview: finalMessageText || null,
+    patchThreadDraft(targetThreadId, targetThread, {
+      ...(finalMessageText ? { copiedBundlePreview: finalMessageText } : {}),
       copyBundleFailed: !copied,
-      lastBundleShareUrl: effectiveUrl,
+      ...(effectiveUrl ? { lastBundleShareUrl: effectiveUrl } : {}),
+      ...(nextShareUrl ? { lastIssuedUrl: nextShareUrl } : {}),
     });
 
     if (copied) {
       await confirmCopyBundleOnServer({
-        threadId: targetThread.id,
+        threadId: targetThreadId,
         buildingId: targetThread.buildingId,
         assetKind: resolvedAssetKind,
         shareToken: effectiveToken,
@@ -1449,14 +1683,14 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
       id: `disp-copy-${Date.now()}`,
       eventType: copied ? "inbox_outbound_copied" : "inbox_outbound_prepared",
       channel: resolvedAssetKind === "magazine" ? "newsletter" : "kakao_copy",
-      title: kakaoHeadline.trim() || targetThread.buildingTitle,
+      title: snapshotHeadline.trim() || targetThread.buildingTitle,
       status: copied ? "copied" : "copy_failed",
       createdAt: new Date().toISOString(),
     };
 
     setThreads((prev) => {
       const next = prev.map((t) =>
-        t.id === targetThread.id
+        t.id === targetThreadId
           ? {
               ...t,
               ...(nextShareUrl
@@ -1488,7 +1722,18 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
 
   const handleRetryCopyBundle = async () => {
     if (!activeThread || !copiedBundlePreview) return;
-    const copied = await copyText(copiedBundlePreview);
+    const targetThread = activeThread;
+    const targetThreadId = targetThread.id;
+    const previewSnapshot = copiedBundlePreview;
+    const snapshotHeadline = kakaoHeadline;
+    const resolvedAssetKind: "im" | "dealcard" | "magazine" =
+      (outboundAssetKind === "im" || outboundAssetKind === "dealcard") &&
+      !targetThread.buildingId.trim()
+        ? "magazine"
+        : outboundAssetKind;
+    const snapshotLastUrl = lastBundleShareUrl || targetThread.shareUrl || "";
+
+    const copied = await copyText(previewSnapshot);
     if (!copied) {
       showUndoToast({
         message: "클립보드 복사에 다시 실패했습니다. 본문을 직접 선택해 복사해 주세요.",
@@ -1496,32 +1741,26 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
       });
       return;
     }
-    setCopyBundleFailed(false);
-    patchActiveDraft({ copyBundleFailed: false });
-    const resolvedAssetKind: "im" | "dealcard" | "magazine" =
-      (outboundAssetKind === "im" || outboundAssetKind === "dealcard") &&
-      !activeThread.buildingId.trim()
-        ? "magazine"
-        : outboundAssetKind;
+    patchThreadDraft(targetThreadId, targetThread, { copyBundleFailed: false });
     await confirmCopyBundleOnServer({
-      threadId: activeThread.id,
-      buildingId: activeThread.buildingId,
+      threadId: targetThreadId,
+      buildingId: targetThread.buildingId,
       assetKind: resolvedAssetKind,
-      shareToken: activeThread.shareToken,
-      shareUrl: lastBundleShareUrl || activeThread.shareUrl || "",
+      shareToken: targetThread.shareToken,
+      shareUrl: snapshotLastUrl,
       copied: true,
     });
     const retryEntry: InboxDispatchHistoryItem = {
       id: `disp-copy-retry-${Date.now()}`,
       eventType: "inbox_outbound_copied",
       channel: resolvedAssetKind === "magazine" ? "newsletter" : "kakao_copy",
-      title: kakaoHeadline.trim() || activeThread.buildingTitle,
+      title: snapshotHeadline.trim() || targetThread.buildingTitle,
       status: "copied",
       createdAt: new Date().toISOString(),
     };
     setThreads((prev) => {
       const next = prev.map((t) =>
-        t.id === activeThread.id
+        t.id === targetThreadId
           ? {
               ...t,
               dispatchHistory: [retryEntry, ...(t.dispatchHistory || [])],
@@ -1539,32 +1778,37 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
 
   const handleSendInboxEmail = async () => {
     if (!activeThread) return;
-    const targetEmail = outboundEmail.trim() || (activeThread.clientEmail || "").trim();
-    const resolvedBasis = outboundBasis || activeThread.transactionalBasis || "";
+    const targetThread = activeThread;
+    const targetThreadId = targetThread.id;
+    const targetEmail = outboundEmail.trim() || (targetThread.clientEmail || "").trim();
+    const resolvedBasis = outboundBasis || targetThread.transactionalBasis || "";
+    const snapshotHeadline = kakaoHeadline;
+    const snapshotBrief = kakaoBrief.trim();
     const resolvedAssetKind: "im" | "dealcard" | "magazine" =
       (outboundAssetKind === "im" || outboundAssetKind === "dealcard") &&
-      !activeThread.buildingId.trim()
+      !targetThread.buildingId.trim()
         ? "magazine"
         : outboundAssetKind;
 
     const apiRes = await postJsonHonest(
-      `email:${activeThread.id}`,
+      `email:${targetThreadId}`,
       "/api/broker/inbox/actions",
       {
         action: "send_inbox_email",
-        threadId: activeThread.id,
-        clientId: activeThread.id,
-        buildingId: activeThread.buildingId,
-        buildingTitle: activeThread.buildingTitle,
-        clientName: activeThread.clientName,
+        threadId: targetThreadId,
+        clientId: targetThreadId,
+        buildingId: targetThread.buildingId,
+        buildingTitle: targetThread.buildingTitle,
+        clientName: targetThread.clientName,
         clientEmail: targetEmail,
         assetKind: resolvedAssetKind,
-        headline: kakaoHeadline,
-        brief: kakaoBrief.trim(),
-        shareUrl: activeThread.shareUrl,
+        headline: snapshotHeadline,
+        brief: snapshotBrief,
+        shareUrl: targetThread.shareUrl,
         ...(resolvedBasis ? { transactionalBasis: resolvedBasis } : {}),
       },
-      "이메일 발송에 실패했습니다. 이메일 주소를 확인해 주세요."
+      "이메일 발송에 실패했습니다. 이메일 주소를 확인해 주세요.",
+      targetThread
     );
     if (!apiRes.ok) return;
 
@@ -1574,18 +1818,20 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
       typeof apiRes.data.shareToken === "string" ? apiRes.data.shareToken : "";
 
     const isSimulated = Boolean(apiRes.data.simulated);
+    const nowIso = new Date().toISOString();
     const dispatchEntry: InboxDispatchHistoryItem = {
       id: `disp-email-${Date.now()}`,
       eventType: "inbox_email_sent",
       channel: "email",
-      title: kakaoHeadline.trim() || activeThread.buildingTitle,
+      title: snapshotHeadline.trim() || targetThread.buildingTitle,
       status: isSimulated ? "simulated" : "sent",
-      createdAt: new Date().toISOString(),
+      createdAt: nowIso,
+      ...(!isSimulated ? { acceptedAt: nowIso } : {}),
     };
 
     setThreads((prev) => {
       const next = prev.map((t) =>
-        t.id === activeThread.id
+        t.id === targetThreadId
           ? {
               ...t,
               clientEmail: targetEmail,
@@ -1610,8 +1856,10 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
       return next;
     });
     if (nextShareUrl) {
-      setLastIssuedUrl({ threadId: activeThread.id, url: nextShareUrl });
-      setLastBundleShareUrl(nextShareUrl);
+      patchThreadDraft(targetThreadId, targetThread, {
+        lastIssuedUrl: nextShareUrl,
+        lastBundleShareUrl: nextShareUrl,
+      });
     }
 
     const msg = isSimulated
@@ -1627,16 +1875,18 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
       showUndoToast({ message: ALIMTALK_EARLY_ACCESS_NOTICE, variant: "info" });
       return;
     }
-    if (busyLockRef.current) return;
-    busyLockRef.current = true;
-    setBusyAction(`alimtalk:${activeThread.id}`);
-    setInlineActionError(null);
+    const targetThread = activeThread;
+    const targetThreadId = targetThread.id;
+    if (busyLockByThreadRef.current[targetThreadId]) return;
+    busyLockByThreadRef.current[targetThreadId] = true;
+    setBusyByThreadId((prev) => ({ ...prev, [targetThreadId]: `alimtalk:${targetThreadId}` }));
+    patchThreadDraft(targetThreadId, targetThread, { inlineError: null });
 
     try {
-      const resolvedBasis = outboundBasis || activeThread.transactionalBasis || "";
+      const resolvedBasis = outboundBasis || targetThread.transactionalBasis || "";
       const resolvedAssetKind: "im" | "dealcard" | "magazine" =
         (outboundAssetKind === "im" || outboundAssetKind === "dealcard") &&
-        !activeThread.buildingId.trim()
+        !targetThread.buildingId.trim()
           ? "magazine"
           : outboundAssetKind;
 
@@ -1645,38 +1895,42 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "send_inbox_alimtalk",
-          threadId: activeThread.id,
-          clientId: activeThread.id,
-          buildingId: activeThread.buildingId,
-          buildingTitle: activeThread.buildingTitle,
-          clientName: activeThread.clientName,
-          clientPhone: activeThread.clientPhone,
+          threadId: targetThreadId,
+          clientId: targetThreadId,
+          buildingId: targetThread.buildingId,
+          buildingTitle: targetThread.buildingTitle,
+          clientName: targetThread.clientName,
+          clientPhone: targetThread.clientPhone,
           transactionalBasis: resolvedBasis,
           templateId: alimtalkTemplateId,
           assetKind: resolvedAssetKind,
           headline: kakaoHeadline,
           brief: kakaoBrief.trim(),
-          shareUrl: activeThread.shareUrl,
+          shareUrl: targetThread.shareUrl,
         }),
       });
       const json = await res.json().catch(() => null);
       if (!res.ok || json?.ok === false) {
         if (json?.code === "PLAN_UPGRADE_REQUIRED") {
           setSubscriptionTier("free");
-          setShowAlimtalkUpgradeSheet(true);
+          if (activeThreadSnapshotRef.current?.id === targetThreadId) {
+            setShowAlimtalkUpgradeSheet(true);
+          }
           return;
         }
         const errMsg =
           typeof json?.error === "string" && json.error.trim()
             ? json.error.trim()
             : "카카오 알림톡 발송 조건을 확인해 주세요.";
-        setInlineActionError(errMsg);
+        patchThreadDraft(targetThreadId, targetThread, { inlineError: errMsg });
         showUndoToast({ message: errMsg, variant: "destructive" });
         return;
       }
 
       if (json?.earlyAccess || json?.dispatched === false) {
-        setShowAlimtalkUpgradeSheet(true);
+        if (activeThreadSnapshotRef.current?.id === targetThreadId) {
+          setShowAlimtalkUpgradeSheet(true);
+        }
         showUndoToast({ message: ALIMTALK_EARLY_ACCESS_NOTICE, variant: "info" });
         return;
       }
@@ -1687,7 +1941,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
 
       setThreads((prev) => {
         const next = prev.map((t) =>
-          t.id === activeThread.id
+          t.id === targetThreadId
             ? {
                 ...t,
                 transactionalBasis:
@@ -1710,8 +1964,10 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
         return next;
       });
       if (nextShareUrl) {
-        setLastIssuedUrl({ threadId: activeThread.id, url: nextShareUrl });
-        setLastBundleShareUrl(nextShareUrl);
+        patchThreadDraft(targetThreadId, targetThread, {
+          lastIssuedUrl: nextShareUrl,
+          lastBundleShareUrl: nextShareUrl,
+        });
       }
 
       const okMsg = json?.simulated
@@ -1720,11 +1976,15 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
       showUndoToast({ message: okMsg, variant: "success" });
     } catch {
       const errMsg = "카카오 알림톡 발송 중 오류가 발생했습니다.";
-      setInlineActionError(errMsg);
+      patchThreadDraft(targetThreadId, targetThread, { inlineError: errMsg });
       showUndoToast({ message: errMsg, variant: "destructive" });
     } finally {
-      busyLockRef.current = false;
-      setBusyAction(null);
+      delete busyLockByThreadRef.current[targetThreadId];
+      setBusyByThreadId((prev) => {
+        const next = { ...prev };
+        delete next[targetThreadId];
+        return next;
+      });
     }
   };
 
@@ -1755,7 +2015,8 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
             ? "building_locked_by_broker"
             : "broker_locked",
       },
-      "열람 링크 잠금 처리에 실패했습니다. 잠시 후 다시 시도해 주세요."
+      "열람 링크 잠금 처리에 실패했습니다. 잠시 후 다시 시도해 주세요.",
+      targetThread
     );
     if (!apiRes.ok) return;
 
@@ -1812,7 +2073,8 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
         buildingId: targetThread.buildingId,
         shareToken: targetThread.shareToken,
       },
-      "열람 링크 잠금 해제에 실패했습니다. 잠시 후 다시 시도해 주세요."
+      "열람 링크 잠금 해제에 실패했습니다. 잠시 후 다시 시도해 주세요.",
+      targetThread
     );
     if (!apiRes.ok) return;
 
@@ -1860,7 +2122,8 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
         buildingId: targetThread.buildingId,
         subscribed: nextSubscribed,
       },
-      "뉴스레터 수신 설정 변경에 실패했습니다. 잠시 후 다시 시도해 주세요."
+      "뉴스레터 수신 설정 변경에 실패했습니다. 잠시 후 다시 시도해 주세요.",
+      targetThread
     );
     if (!apiRes.ok) return;
 
@@ -1922,7 +2185,8 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
         buildingId: targetThread.buildingId,
         message: msgText,
       },
-      "수치 정정 안내 게시에 실패했습니다. 잠시 후 다시 시도해 주세요."
+      "수치 정정 안내 게시에 실패했습니다. 잠시 후 다시 시도해 주세요.",
+      targetThread
     );
     if (!apiRes.ok) return;
 
@@ -1967,7 +2231,8 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
         threadId: targetThread.id,
         buildingId: targetThread.buildingId,
       },
-      "수치 정정 안내 해제에 실패했습니다. 잠시 후 다시 시도해 주세요."
+      "수치 정정 안내 해제에 실패했습니다. 잠시 후 다시 시도해 주세요.",
+      targetThread
     );
     if (!apiRes.ok) return;
 
@@ -1999,14 +2264,26 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
     showUndoToast({ message: toastMsg, variant: "success" });
   };
 
-  const handleAddCallNote = async () => {
-    if (!activeThread || !callNote.trim()) return;
-    const targetThread = activeThread;
+  const submitCallNoteForThread = async (params: {
+    targetThread: InboxThreadItem;
+    submittedNote: string;
+    submittedCallbackAt: string;
+    submittedCallbackAction: "call" | "tour" | "send_material" | "";
+    idempotencyKey: string;
+  }) => {
+    const {
+      targetThread,
+      submittedNote,
+      submittedCallbackAt,
+      submittedCallbackAction,
+      idempotencyKey,
+    } = params;
     const targetThreadId = targetThread.id;
-    const submittedNote = callNote.trim();
-    const submittedCallbackAt = callbackAt.trim();
-    const submittedCallbackAction = callbackAction;
-    const hasConfirmedCallback = Boolean(submittedCallbackAt);
+    const isAnonTarget =
+      isAnonymousViewerThread(targetThread) || targetThreadId.startsWith("view_");
+    const hasConfirmedCallback = Boolean(submittedCallbackAt) && !isAnonTarget;
+
+    patchThreadDraft(targetThreadId, targetThread, { noteSaveFailure: null });
 
     const apiRes = await postJsonHonest(
       `note:${targetThreadId}`,
@@ -2015,6 +2292,10 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
         action: "log_call",
         threadId: targetThreadId,
         buildingId: targetThread.buildingId,
+        clientName: targetThread.clientName,
+        buildingTitle: targetThread.buildingTitle,
+        idempotencyKey,
+        client_request_id: idempotencyKey,
         note: submittedNote,
         ...(hasConfirmedCallback
           ? {
@@ -2025,9 +2306,21 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
             }
           : {}),
       },
-      "통화 및 상담 기록 저장에 실패했습니다. 잠시 후 다시 시도해 주세요."
+      "통화 및 상담 기록 저장에 실패했습니다. 잠시 후 다시 시도해 주세요.",
+      targetThread
     );
-    if (!apiRes.ok) return;
+    if (!apiRes.ok) {
+      patchThreadDraft(targetThreadId, targetThread, {
+        noteSaveFailure: apiRes.error,
+        lastFailedNotePayload: {
+          note: submittedNote,
+          callbackAt: submittedCallbackAt,
+          callbackAction: submittedCallbackAction,
+          idempotencyKey,
+        },
+      });
+      return;
+    }
 
     const newEvent: RecipientEvent = {
       id: `ev-note-${Date.now()}`,
@@ -2036,8 +2329,13 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
       timestamp: "방금",
     };
 
+    const serverCallback =
+      apiRes.data.nextCallback && typeof apiRes.data.nextCallback === "object"
+        ? (apiRes.data.nextCallback as InboxThreadItem["nextCallback"])
+        : null;
+
     const nextCallbackObj = hasConfirmedCallback
-      ? {
+      ? serverCallback || {
           at: submittedCallbackAt,
           action: submittedCallbackAction,
           confirmed: true,
@@ -2061,24 +2359,25 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
       return next;
     });
 
-    if (
-      activeThreadSnapshotRef.current?.id === targetThreadId &&
-      callNoteRef.current.trim() === submittedNote
-    ) {
-      callNoteRef.current = "";
-      setCallNote("");
-      setCallbackAt("");
-      setCallbackAction("");
-      patchActiveDraft({ callNote: "", callbackAt: "", callbackAction: "" });
-    } else if (
-      threadDraftsRef.current[targetThreadId]?.callNote.trim() === submittedNote
-    ) {
-      threadDraftsRef.current[targetThreadId] = {
-        ...threadDraftsRef.current[targetThreadId],
+    const latestDraft = threadDraftsRef.current[targetThreadId];
+    const currentText =
+      activeThreadSnapshotRef.current?.id === targetThreadId
+        ? callNoteRef.current.trim()
+        : (latestDraft?.callNote || "").trim();
+
+    if (currentText === submittedNote) {
+      patchThreadDraft(targetThreadId, targetThread, {
         callNote: "",
         callbackAt: "",
         callbackAction: "",
-      };
+        noteSaveFailure: null,
+        lastFailedNotePayload: null,
+      });
+    } else {
+      patchThreadDraft(targetThreadId, targetThread, {
+        noteSaveFailure: null,
+        lastFailedNotePayload: null,
+      });
     }
 
     showUndoToast({
@@ -2086,6 +2385,45 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
         ? "통화 기록과 다음 연락 약속(확정)을 저장했습니다."
         : "통화 및 상담 기록을 저장했습니다.",
       variant: "success",
+    });
+  };
+
+  const handleAddCallNote = async () => {
+    if (!activeThread || !callNote.trim()) return;
+    const targetThread = activeThread;
+    const submittedNote = callNote.trim();
+    const submittedCallbackAt = callbackAt.trim();
+    const submittedCallbackAction = callbackAction;
+    const prevFailed = threadDraftsRef.current[targetThread.id]?.lastFailedNotePayload;
+    const idempotencyKey =
+      prevFailed && prevFailed.note === submittedNote
+        ? prevFailed.idempotencyKey
+        : `cn-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+    await submitCallNoteForThread({
+      targetThread,
+      submittedNote,
+      submittedCallbackAt,
+      submittedCallbackAction,
+      idempotencyKey,
+    });
+  };
+
+  const handleRetryCallNote = async () => {
+    if (!activeThread) return;
+    const targetThread = activeThread;
+    const savedDraft = threadDraftsRef.current[targetThread.id];
+    const failed = savedDraft?.lastFailedNotePayload;
+    const noteText = (callNoteRef.current || failed?.note || "").trim();
+    if (!noteText) return;
+    await submitCallNoteForThread({
+      targetThread,
+      submittedNote: noteText,
+      submittedCallbackAt: failed?.callbackAt ?? callbackAt.trim(),
+      submittedCallbackAction: failed?.callbackAction ?? callbackAction,
+      idempotencyKey:
+        failed?.idempotencyKey ||
+        `cn-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     });
   };
 
@@ -2113,7 +2451,8 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
         callbackAt: nextAt,
         callbackAction: targetThread.nextCallback?.action || "",
       },
-      "연락 약속 상태 변경에 실패했습니다. 잠시 후 다시 시도해 주세요."
+      "연락 약속 상태 변경에 실패했습니다. 잠시 후 다시 시도해 주세요.",
+      targetThread
     );
     if (!apiRes.ok) return;
 
@@ -2262,7 +2601,8 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
         buildingTitle: resolvedBuildingTitle,
         newsletterSubscribed: Boolean(existingThread.newsletterSubscribed),
       },
-      "기존 고객 연결에 실패했습니다. 잠시 후 다시 시도해 주세요."
+      "기존 고객 연결에 실패했습니다. 잠시 후 다시 시도해 주세요.",
+      existingThread
     );
     if (!apiRes.ok) return;
 
@@ -2632,6 +2972,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
       targetThread.id.startsWith("cli-") ||
       Boolean(targetThread.crmClientId);
 
+    const formSnapshot = { ...editClientForm };
     const apiRes = await postJsonHonest(
       `update_client:${targetThread.id}`,
       "/api/broker/inbox/actions",
@@ -2643,25 +2984,26 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
           ? targetThread.id
           : "",
         threadId: targetThread.id,
-        clientName: editClientForm.name.trim(),
+        clientName: formSnapshot.name.trim(),
         clientCompany,
         company: clientCompany,
         clientPhone: cleanPhone,
-        clientEmail: editClientForm.email.trim(),
-        transactionalBasis: editClientForm.basis || undefined,
-        clientGrade: editClientForm.grade,
+        clientEmail: formSnapshot.email.trim(),
+        transactionalBasis: formSnapshot.basis || undefined,
+        clientGrade: formSnapshot.grade,
         isVip,
-        clientRole: editClientForm.role,
-        budget: editClientForm.budget.trim(),
+        clientRole: formSnapshot.role,
+        budget: formSnapshot.budget.trim(),
         budgetManwon,
-        preferredRegion: editClientForm.region.trim(),
+        preferredRegion: formSnapshot.region.trim(),
         preferredRegions,
         freeMemo,
         buildingId: resolvedBuildingId,
         buildingTitle: resolvedBuildingTitle,
         newsletterSubscribed: Boolean(targetThread.newsletterSubscribed),
       },
-      "고객 정보 수정에 실패했습니다. 잠시 후 다시 시도해 주세요."
+      "고객 정보 수정에 실패했습니다. 잠시 후 다시 시도해 주세요.",
+      targetThread
     );
     if (!apiRes.ok) return;
 
@@ -2683,18 +3025,18 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
               ...(t.crmClientId || returnedClientId
                 ? { crmClientId: t.crmClientId || returnedClientId }
                 : {}),
-              clientName: editClientForm.name.trim(),
+              clientName: formSnapshot.name.trim(),
               clientCompany,
               clientPhone: cleanPhone,
-              clientEmail: editClientForm.email.trim(),
-              transactionalBasis: editClientForm.basis || null,
-              hasTransactionalBasis: Boolean(editClientForm.basis),
-              clientGrade: editClientForm.grade,
+              clientEmail: formSnapshot.email.trim(),
+              transactionalBasis: formSnapshot.basis || null,
+              hasTransactionalBasis: Boolean(formSnapshot.basis),
+              clientGrade: formSnapshot.grade,
               isVip,
-              clientRole: editClientForm.role,
-              budget: editClientForm.budget.trim(),
+              clientRole: formSnapshot.role,
+              budget: formSnapshot.budget.trim(),
               budgetManwon,
-              preferredRegion: editClientForm.region.trim(),
+              preferredRegion: formSnapshot.region.trim(),
               preferredRegions,
               freeMemo,
               buildingId: resolvedBuildingId,
@@ -2717,11 +3059,13 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
       persistThreads(next);
       return next;
     });
-    setOutboundEmail(editClientForm.email.trim());
-    setOutboundBasis(editClientForm.basis);
+    patchThreadDraft(targetThread.id, targetThread, {
+      outboundEmail: formSnapshot.email.trim(),
+      outboundBasis: formSnapshot.basis,
+    });
     setEditingClientOpen(false);
     showUndoToast({
-      message: `${editClientForm.name.trim()} 고객 정보를 수정했습니다.`,
+      message: `${formSnapshot.name.trim()} 고객 정보를 수정했습니다.`,
       variant: "success",
     });
   };
@@ -2741,7 +3085,8 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
         clientId: deletedSnapshot.id,
         threadId: deletedSnapshot.id,
       },
-      "고객 삭제 처리에 실패했습니다. 잠시 후 다시 시도해 주세요."
+      "고객 삭제 처리에 실패했습니다. 잠시 후 다시 시도해 주세요.",
+      deletedSnapshot
     );
     if (!apiRes.ok) return;
 
@@ -2801,7 +3146,8 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
         threadId: targetThread.id,
         buildingId: targetThread.buildingId,
       },
-      "보관 해제 처리에 실패했습니다. 잠시 후 다시 시도해 주세요."
+      "보관 해제 처리에 실패했습니다. 잠시 후 다시 시도해 주세요.",
+      targetThread
     );
     if (!apiRes.ok) return;
 
@@ -2827,7 +3173,8 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
         threadId: targetThread.id,
         buildingId: targetThread.buildingId,
       },
-      "보관 처리에 실패했습니다. 잠시 후 다시 시도해 주세요."
+      "보관 처리에 실패했습니다. 잠시 후 다시 시도해 주세요.",
+      targetThread
     );
     if (!apiRes.ok) return;
 
@@ -2835,10 +3182,8 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
     const remaining = threads.filter((t) => t.id !== targetThread.id);
     setThreads(remaining);
     persistThreads(remaining);
-    const nextVisible = remaining.filter((t) =>
-      matchesInboxThreadFilter(t, activeFilter, searchQuery)
-    );
-    setSelectedId(nextVisible[0]?.id || remaining[0]?.id || "");
+    const nextVisible = getScopedPoolForSelection(remaining, activeFilter, searchQuery, hotOnly);
+    setSelectedId(nextVisible[0]?.id || "");
     showUndoToast({
       message: "목록에서 보관(숨김) 처리했습니다.",
       variant: "success",
@@ -2854,13 +3199,21 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
     const targetThreadId = targetThread.id;
     const reqId = ++aiReplySeqRef.current;
     latestAiReqByThreadRef.current[targetThreadId] = reqId;
-    const baseHeadline = kakaoHeadlineRef.current;
-    const baseBrief = kakaoBriefRef.current;
-    const threadDraftHistory =
-      threadDraftsRef.current[targetThreadId]?.aiReplyHistory ?? aiReplyHistory;
+    const targetDraft =
+      threadDraftsRef.current[targetThreadId] ?? buildDefaultThreadDraft(targetThread);
+    const isInitiallyActive = activeThreadSnapshotRef.current?.id === targetThreadId;
+    const baseHeadline = isInitiallyActive ? kakaoHeadlineRef.current : targetDraft.kakaoHeadline;
+    const baseBrief = isInitiallyActive ? kakaoBriefRef.current : targetDraft.kakaoBrief;
+    const threadDraftHistory = targetDraft.aiReplyHistory;
+    const targetAssetKind = isInitiallyActive
+      ? outboundAssetKind
+      : targetDraft.outboundAssetKind;
+    const targetCallNote = isInitiallyActive
+      ? callNoteRef.current.trim()
+      : targetDraft.callNote.trim();
 
     setAiLoadingThreadIds((prev) => ({ ...prev, [targetThreadId]: true }));
-    setInlineActionError(null);
+    patchThreadDraft(targetThreadId, targetThread, { aiReplyError: null, inlineError: null });
     try {
       const lastEventText = targetThread.events?.[0]?.description || "";
       const res = await fetch("/api/broker/inbox/ai-reply", {
@@ -2870,10 +3223,10 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
           clientName: targetThread.clientName,
           clientRole: targetThread.clientRole,
           buildingTitle: targetThread.buildingTitle,
-          assetKind: outboundAssetKind,
+          assetKind: targetAssetKind,
           openCount: targetThread.openCount ?? 0,
           lastEventText,
-          callNote: callNoteRef.current.trim() || undefined,
+          callNote: targetCallNote || undefined,
           hasIm: targetThread.hasIm,
           avoidReplies: threadDraftHistory,
           attemptSeed: threadDraftHistory.length,
@@ -2890,7 +3243,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
 
       if (!res.ok || !json || !json.ok || !json.result?.headline || !json.result?.brief) {
         const errMsg = (json && !json.ok && json.error) || "AI 맞춤 답장을 작성하지 못했습니다.";
-        setInlineActionError(errMsg);
+        patchThreadDraft(targetThreadId, targetThread, { aiReplyError: errMsg });
         showUndoToast({ message: errMsg, variant: "destructive" });
         return;
       }
@@ -2902,33 +3255,19 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
       ).slice(-5);
       const isSameActiveThread =
         activeThreadSnapshotRef.current?.id === targetThreadId;
-
-      if (!isSameActiveThread) {
-        const existingDraft =
-          threadDraftsRef.current[targetThreadId] ?? buildDefaultThreadDraft(targetThread);
-        threadDraftsRef.current[targetThreadId] = {
-          ...existingDraft,
-          pendingAiCandidate: {
-            headline: nextHeadline,
-            brief: nextBrief,
-            baseHeadline,
-            baseBrief,
-            requestId: reqId,
-          },
-          aiReplyHistory: nextHistory,
-        };
-        showUndoToast({
-          message: `${targetThread.clientName} AI 추천 도착 · 해당 고객으로 돌아가서 비교 후 적용하세요.`,
-          variant: "info",
-        });
-        return;
-      }
-
+      const latestTargetDraft =
+        threadDraftsRef.current[targetThreadId] ?? targetDraft;
+      const currentHeadlineForTarget = isSameActiveThread
+        ? kakaoHeadlineRef.current
+        : latestTargetDraft.kakaoHeadline;
+      const currentBriefForTarget = isSameActiveThread
+        ? kakaoBriefRef.current
+        : latestTargetDraft.kakaoBrief;
       const brokerEditedSinceRequest =
-        kakaoHeadlineRef.current !== baseHeadline ||
-        kakaoBriefRef.current !== baseBrief;
+        currentHeadlineForTarget !== baseHeadline ||
+        currentBriefForTarget !== baseBrief;
 
-      if (brokerEditedSinceRequest) {
+      if (!isSameActiveThread || brokerEditedSinceRequest) {
         const candidate: PendingAiCandidate = {
           headline: nextHeadline,
           brief: nextBrief,
@@ -2936,34 +3275,42 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
           baseBrief,
           requestId: reqId,
         };
-        setPendingAiCandidate(candidate);
-        setAiReplyHistory(nextHistory);
-        patchActiveDraft({ pendingAiCandidate: candidate, aiReplyHistory: nextHistory });
+        patchThreadDraft(targetThreadId, targetThread, {
+          pendingAiCandidate: candidate,
+          aiReplyHistory: nextHistory,
+          aiReplyError: null,
+        });
         showUndoToast({
-          message: "AI 추천 도착 · 비교 후 적용해 주세요.",
+          message: !isSameActiveThread
+            ? `${targetThread.clientName} AI 추천 도착 · 해당 고객으로 돌아가서 비교 후 적용하세요.`
+            : "AI 추천 도착 · 비교 후 적용해 주세요.",
           variant: "info",
         });
         return;
       }
 
-      handleKakaoHeadlineDraftChange(nextHeadline);
-      handleKakaoBriefDraftChange(nextBrief);
-      setPendingAiCandidate(null);
-      setAiReplyHistory(nextHistory);
-      patchActiveDraft({ pendingAiCandidate: null, aiReplyHistory: nextHistory });
+      patchThreadDraft(targetThreadId, targetThread, {
+        kakaoHeadline: nextHeadline,
+        kakaoBrief: nextBrief,
+        pendingAiCandidate: null,
+        aiReplyHistory: nextHistory,
+        aiReplyError: null,
+      });
       showUndoToast({
         message: "AI가 고객 맞춤 답장을 작성했습니다.",
         variant: "success",
         undoLabel: "되돌리기",
         undoAction: () => {
-          handleKakaoHeadlineDraftChange(baseHeadline);
-          handleKakaoBriefDraftChange(baseBrief);
+          patchThreadDraft(targetThreadId, targetThread, {
+            kakaoHeadline: baseHeadline,
+            kakaoBrief: baseBrief,
+          });
         },
       });
     } catch {
       if (latestAiReqByThreadRef.current[targetThreadId] === reqId) {
         const errMsg = "AI 맞춤 답장 요청 중 오류가 발생했습니다.";
-        setInlineActionError(errMsg);
+        patchThreadDraft(targetThreadId, targetThread, { aiReplyError: errMsg });
         showUndoToast({ message: errMsg, variant: "destructive" });
       }
     } finally {
@@ -3134,6 +3481,8 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
             onShowAllSubscribers={handleShowAllSubscribers}
             buildingContext={activeBuildingContext}
             onClearBuildingContext={handleClearBuildingContext}
+            onViewBuildingAnonymous={() => setBuildingScopeViewMode("anonymous")}
+            onViewBuildingInquiries={() => setBuildingScopeViewMode("inquiries")}
             includeArchived={includeArchived}
             onToggleIncludeArchived={handleToggleIncludeArchived}
           />
@@ -3152,8 +3501,10 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
               if (activeEditionContext) handleClearEditionContext();
               setActiveFilter("all");
             }}
+            onViewBuildingAnonymous={() => setBuildingScopeViewMode("anonymous")}
             onShowAllSubscribers={handleShowAllSubscribers}
-            inlineActionError={inlineActionError}
+            inlineActionError={effectiveInlineError}
+            aiReplyError={aiReplyError}
             busyAction={busyAction}
             lastIssuedUrl={
               lastIssuedUrl?.threadId === activeThread?.id ? lastIssuedUrl?.url || "" : ""
@@ -3209,8 +3560,10 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
         previewSlot={
           <InboxPreviewColumn
             activeThread={activeThread}
+            allThreads={threads}
             activeInboxUnitId={activeInboxUnitId}
             busyAction={busyAction}
+            noteSaveFailure={noteSaveFailure}
             callNote={callNote}
             callbackAt={callbackAt}
             callbackAction={callbackAction}
@@ -3218,6 +3571,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
             onCallbackAtChange={handleCallbackAtDraftChange}
             onCallbackActionChange={handleCallbackActionDraftChange}
             onSaveCallNote={handleAddCallNote}
+            onRetryCallNote={handleRetryCallNote}
             onUpdateCallbackStatus={handleUpdateCallbackStatus}
             confirmLockOpen={confirmLockOpen}
             lockEntireBuilding={lockEntireBuilding}

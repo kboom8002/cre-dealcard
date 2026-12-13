@@ -1,12 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   MAX_NEWSLETTER_FEATURED_DEALS,
   type AssignableDealItem,
 } from "@/components/magazine-editor/DealSlotAssigner";
 import type { BulkImportApiResult } from "@/components/workspace/inbox/ContactBulkImportModal";
-import type { MonthlyRegionKey } from "@/domain/magazine/monthly-stats-charts";
+import {
+  MONTHLY_REGION_PRESETS,
+  type MonthlyRegionKey,
+} from "@/domain/magazine/monthly-stats-charts";
 import {
   buildDefaultMonthlyGraphicPair,
   type MonthlyChartPairId,
@@ -19,19 +22,51 @@ import {
   type NewsletterToneStance,
   type SpecificNewsChannelId,
 } from "@/domain/magazine/news-channels";
-import type { AxiosUnitIssue, MonthlyRegionalChart } from "@/domain/magazine/types";
+import type {
+  AxiosUnitIssue,
+  MonthlyRegionalChart,
+  MonthlySeriesCompletenessStatus,
+} from "@/domain/magazine/types";
 import type { NewsletterCadence } from "@/lib/magazine/newsletter-cadence";
-import {
-  normalizeSavedMonthlyCharts,
-  type StatusBannerState,
-} from "../_components/magazine-workspace-types";
+import type { StatusBannerState } from "../_components/magazine-workspace-types";
 import {
   applyMonthlyChartFieldPatch,
   requestAiNewsClusterIssues,
 } from "../_lib/edition-helpers";
 import { mergeIncomingNewsPool } from "../_lib/edition-bootstrap";
 
+export interface PendingAiClusterDiff {
+  issues: AxiosUnitIssue[];
+  isAi: boolean;
+  toneLabel: string;
+}
+
+function areIssuesIdentical(a: readonly AxiosUnitIssue[], b: readonly AxiosUnitIssue[]): boolean {
+  if (a.length !== b.length) return false;
+  return a.every(
+    (item, idx) =>
+      item.id === b[idx]?.id &&
+      item.title.trim() === (b[idx]?.title ?? "").trim() &&
+      item.brief.trim() === (b[idx]?.brief ?? "").trim() &&
+      item.channel === b[idx]?.channel &&
+      item.memoTone === b[idx]?.memoTone,
+  );
+}
+
+function isSingleIssueIdentical(a: AxiosUnitIssue | undefined, b: AxiosUnitIssue): boolean {
+  if (!a) return false;
+  return (
+    a.title.trim() === b.title.trim() &&
+    a.brief.trim() === b.brief.trim() &&
+    a.channel === b.channel &&
+    a.memoTone === b.memoTone
+  );
+}
+
 export interface UseNewsletterCurationAndChartsParams {
+  editionId?: string | null;
+  editionGenerationRef?: React.MutableRefObject<number>;
+  userEditGenerationRef?: React.MutableRefObject<number>;
   cadence: NewsletterCadence;
   issueYear: number;
   issueMonth: number;
@@ -77,6 +112,9 @@ export interface UseNewsletterCurationAndChartsParams {
 
 export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndChartsParams) {
   const {
+    editionId = null,
+    editionGenerationRef,
+    userEditGenerationRef,
     cadence,
     issueYear,
     issueMonth,
@@ -115,42 +153,174 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
     persistLocalDraft,
   } = p;
 
-  // 월간 상단 통계 그래픽 2선 — 공공 DB 적재 행 자동 승격
+  const [candidateIssues, setCandidateIssues] = useState<AxiosUnitIssue[]>([]);
+  const [pendingAiClusterDiff, setPendingAiClusterDiff] =
+    useState<PendingAiClusterDiff | null>(null);
+  const [monthlyStatsError, setMonthlyStatsError] = useState<string | null>(null);
+  const [txCompletenessStatus, setTxCompletenessStatus] =
+    useState<MonthlySeriesCompletenessStatus | null>(null);
+
+  const latestContextRef = useRef({
+    editionId: editionId ?? null,
+    cadence,
+    generation: editionGenerationRef?.current ?? 0,
+  });
+  latestContextRef.current = {
+    editionId: editionId ?? null,
+    cadence,
+    generation: editionGenerationRef?.current ?? 0,
+  };
+  const isStaleContext = useCallback(
+    (snap: {
+      editionId: string | null;
+      cadence: NewsletterCadence;
+      generation: number;
+    }) => {
+      const cur = latestContextRef.current;
+      return (
+        cur.editionId !== snap.editionId ||
+        cur.cadence !== snap.cadence ||
+        cur.generation !== snap.generation
+      );
+    },
+    [],
+  );
+
+  const latestUnitIssuesRef = useRef(unitIssues);
+  latestUnitIssuesRef.current = unitIssues;
+  const liveRefreshAbortRef = useRef<AbortController | null>(null);
+  const aiClusterAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    liveRefreshAbortRef.current?.abort();
+    liveRefreshAbortRef.current = null;
+    aiClusterAbortRef.current?.abort();
+    aiClusterAbortRef.current = null;
+    setPendingAiClusterDiff(null);
+    setCandidateIssues([]);
+    setMonthlyStatsError(null);
+    setTxCompletenessStatus(null);
+  }, [editionId, cadence]);
+
+  // 월간 상단 통계 그래픽 2선 — 공공 DB 적재 행 자동 승격 + C28 실패·부분·0건·참고 지표 구분
   useEffect(() => {
     if (cadence !== "monthly") return;
     if (typeof fetch === "undefined") return;
-    let active = true;
+    const controller = new AbortController();
+    const snap = { ...latestContextRef.current };
     const ym = `${issueYear}-${String(issueMonth).padStart(2, "0")}`;
     const qs = new URLSearchParams({
       region: monthlyRegion,
       pair: monthlyPairId,
       yearMonth: ym,
     });
-    fetch(`/api/broker/magazine/monthly-stats?${qs.toString()}`)
-      .then((res) => (res && res.ok ? res.json() : null), () => null)
-      .then((raw) => {
-        if (!active || !raw || typeof raw !== "object") return;
-        const json = raw as {
-          ok?: boolean;
-          regionKey?: string;
-          liveDbAvailable?: boolean;
-          charts?: unknown[];
-        };
-        if (!json.ok || json.regionKey !== monthlyRegion) return;
-        setMonthlyLiveDbAvailable(Boolean(json.liveDbAvailable));
-        if (json.liveDbAvailable === true) {
-          const valid = normalizeSavedMonthlyCharts(json.charts);
-          if (valid && valid.length > 0) {
+    fetch(`/api/broker/magazine/monthly-stats?${qs.toString()}`, {
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        if (!res) return { fetchOk: false as const, json: null };
+        const json = await res.json().then((v) => v, () => null);
+        return { fetchOk: res.ok, json };
+      })
+      .catch(() => ({ fetchOk: false as const, json: null }))
+      .then(({ fetchOk, json }) => {
+        if (controller.signal.aborted || isStaleContext(snap)) return;
+        const parsed =
+          json && typeof json === "object"
+            ? (json as {
+                ok?: boolean;
+                regionKey?: string;
+                liveDbAvailable?: boolean;
+                txCompletenessStatus?: MonthlySeriesCompletenessStatus;
+                errorMessage?: string;
+                charts?: unknown[];
+              })
+            : null;
+        if (!fetchOk || !parsed || parsed.ok === false) {
+          setMonthlyLiveDbAvailable(false);
+          setTxCompletenessStatus(parsed?.txCompletenessStatus ?? "missing");
+          setMonthlyStatsError(
+            parsed?.errorMessage || "자료를 불러오지 못했습니다",
+          );
+          const regionLabel =
+            MONTHLY_REGION_PRESETS.find((r) => r.key === monthlyRegion)?.shortLabel ??
+            monthlyRegion.toUpperCase();
+          setMonthlyCharts((prev) => {
+            if (prev.some((c) => c.sourceMode === "broker_custom")) return prev;
+            const base =
+              prev.length > 0
+                ? prev
+                : buildDefaultMonthlyGraphicPair(monthlyRegion, monthlyPairId);
+            return base.map((c) => ({
+              ...c,
+              regionKey: monthlyRegion,
+              regionLabel,
+              completenessStatus: "missing" as const,
+              isPlaceholder: true,
+              series: [],
+              placeholderNotice: "자료를 불러오지 못했습니다. 0건으로 단정하지 않고 미집계 상태로 표시합니다.",
+              highlightMetric: {
+                ...c.highlightMetric,
+                value: "조회 실패",
+                deltaText: "자료를 불러오지 못했습니다",
+                tone: "caution",
+              },
+            }));
+          });
+          return;
+        }
+        if (parsed.regionKey !== monthlyRegion) return;
+        setMonthlyStatsError(null);
+        setTxCompletenessStatus(parsed.txCompletenessStatus ?? null);
+        setMonthlyLiveDbAvailable(Boolean(parsed.liveDbAvailable));
+        if (Array.isArray(parsed.charts) && parsed.charts.length > 0) {
+          const validCharts = parsed.charts
+            .filter(
+              (c): c is MonthlyRegionalChart =>
+                Boolean(c) &&
+                typeof c === "object" &&
+                typeof (c as MonthlyRegionalChart).title === "string",
+            )
+            .slice(0, 2);
+          if (validCharts.length > 0) {
+            const enriched = validCharts.map((c) => {
+              const effectiveStatus =
+                c.completenessStatus ??
+                (String(c.chartType).startsWith("molit_")
+                  ? parsed.txCompletenessStatus
+                  : undefined);
+              if (effectiveStatus === "missing") {
+                return {
+                  ...c,
+                  completenessStatus: "missing" as const,
+                  isPlaceholder: true,
+                  series: [],
+                  placeholderNotice:
+                    c.placeholderNotice ||
+                    "자료를 불러오지 못했습니다. 0건으로 단정하지 않고 미집계 상태로 표시합니다.",
+                };
+              }
+              return effectiveStatus ? { ...c, completenessStatus: effectiveStatus } : c;
+            });
             setMonthlyCharts((prev) =>
-              prev.some((c) => c.sourceMode === "broker_custom") ? prev : valid,
+              prev.some((c) => c.sourceMode === "broker_custom") ? prev : enriched,
             );
           }
         }
       });
     return () => {
-      active = false;
+      controller.abort();
     };
-  }, [cadence, monthlyRegion, monthlyPairId, issueYear, issueMonth, setMonthlyCharts, setMonthlyLiveDbAvailable]);
+  }, [
+    cadence,
+    monthlyRegion,
+    monthlyPairId,
+    issueYear,
+    issueMonth,
+    isStaleContext,
+    setMonthlyCharts,
+    setMonthlyLiveDbAvailable,
+  ]);
 
   const handleChangeMonthlyRegion = useCallback(
     (nextRegion: MonthlyRegionKey) => {
@@ -309,6 +479,38 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
     ],
   );
 
+  const applyCandidateIssueToUnit = useCallback(
+    (idx: number, candidateIssue: AxiosUnitIssue) => {
+      const current = latestUnitIssuesRef.current;
+      const existing = current[idx];
+      if (isSingleIssueIdentical(existing, candidateIssue)) {
+        // 동일 값 재적용 시 dirty/저장 예약 생략 (W03)
+        setPendingAiClusterDiff((prev) => {
+          if (!prev) return null;
+          const remaining = prev.issues.filter((_, i) => i !== idx);
+          return remaining.length > 0 ? { ...prev, issues: remaining } : null;
+        });
+        return;
+      }
+      const next =
+        idx < current.length
+          ? current.map((item, i) => (i === idx ? candidateIssue : item))
+          : [...current, candidateIssue];
+      setUnitIssues(next);
+      persistLocalDraft({ unitIssues: next });
+      setPendingAiClusterDiff((prev) => {
+        if (!prev) return null;
+        const remaining = prev.issues.filter((_, i) => i !== idx);
+        return remaining.length > 0 ? { ...prev, issues: remaining } : null;
+      });
+    },
+    [persistLocalDraft, setUnitIssues],
+  );
+
+  const dismissAiClusterDiff = useCallback(() => {
+    setPendingAiClusterDiff(null);
+  }, []);
+
   const handleAiClusterIssues = useCallback(
     async (
       overrideRegions?: readonly string[],
@@ -316,6 +518,13 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
       overrideToneStance?: NewsletterToneStance,
     ) => {
       if (isAiClustering) return;
+      aiClusterAbortRef.current?.abort();
+      const controller = new AbortController();
+      aiClusterAbortRef.current = controller;
+      const snap = { ...latestContextRef.current };
+      const startEditGen = userEditGenerationRef?.current ?? 0;
+      const startIssuesSnap = [...latestUnitIssuesRef.current];
+
       setIsAiClustering(true);
       const activeRegions = overrideRegions ?? preferredRegions;
       const activeChannels = overrideChannels ?? preferredChannels;
@@ -323,8 +532,6 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
       const activeDealTitles = deals
         .filter((d) => selectedDealIds.includes(d.id))
         .map((d) => `${d.title} ${d.address}`);
-
-      if (unitIssues.length > 0) setPreviousIssuesSnapshot(unitIssues);
 
       try {
         const { unitIssues: nextIssues, isAi } = await requestAiNewsClusterIssues({
@@ -335,10 +542,41 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
           newsPool,
           toneStance: activeTone,
         });
+        if (controller.signal.aborted || isStaleContext(snap)) return;
+
+        const toneLabel = TONE_STANCE_META[activeTone].label;
+        const currentIssues = latestUnitIssuesRef.current;
+
+        if (areIssuesIdentical(currentIssues, nextIssues)) {
+          setPrefsPendingRecluster(false);
+          setStatusBanner({
+            tone: "info",
+            message: "새로 제안된 이슈가 현재 본문과 동일하여 원고를 그대로 유지했어요.",
+          });
+          return;
+        }
+
+        const editedInFlight =
+          (userEditGenerationRef !== undefined &&
+            userEditGenerationRef.current !== startEditGen) ||
+          !areIssuesIdentical(startIssuesSnap, currentIssues);
+
+        if (editedInFlight) {
+          // AI 작업 중 중개사가 본문을 수정한 경우 덮어쓰지 않고 비교/선택 패널을 띄움 (W03)
+          setPendingAiClusterDiff({ issues: nextIssues, isAi, toneLabel });
+          setPrefsPendingRecluster(false);
+          setStatusBanner({
+            tone: "info",
+            message:
+              "AI 제안이 도착했습니다. 편집 중인 본문을 보호하기 위해 차이를 확인한 뒤 필요한 이슈만 '본문에 적용'해 주세요.",
+          });
+          return;
+        }
+
+        if (currentIssues.length > 0) setPreviousIssuesSnapshot(currentIssues);
         setUnitIssues(nextIssues);
         setPrefsPendingRecluster(false);
         persistLocalDraft({ unitIssues: nextIssues, toneStance: activeTone });
-        const toneLabel = TONE_STANCE_META[activeTone].label;
         setStatusBanner({
           tone: "success",
           message: isAi
@@ -346,13 +584,19 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
             : `내 주력 권역·관심 분야와 '${toneLabel}' 온도에 맞춰 핵심 이슈 ${nextIssues.length}선을 구성했어요.`,
         });
       } finally {
-        setIsAiClustering(false);
+        if (aiClusterAbortRef.current === controller) {
+          aiClusterAbortRef.current = null;
+        }
+        if (!isStaleContext(snap)) {
+          setIsAiClustering(false);
+        }
       }
     },
     [
       cadence,
       deals,
       isAiClustering,
+      isStaleContext,
       newsPool,
       persistLocalDraft,
       preferredChannels,
@@ -363,7 +607,7 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
       setStatusBanner,
       setUnitIssues,
       toneStance,
-      unitIssues,
+      userEditGenerationRef,
     ],
   );
 
@@ -430,6 +674,11 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
 
   const handleRefreshLiveChannel = useCallback(
     async (channel: NewsChannelId, opts?: { backgroundMount?: boolean }) => {
+      liveRefreshAbortRef.current?.abort();
+      const controller = new AbortController();
+      liveRefreshAbortRef.current = controller;
+      const snap = { ...latestContextRef.current };
+
       try {
         const qs = new URLSearchParams({
           channel,
@@ -438,9 +687,12 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
           channels: preferredChannels.join(","),
           tone: toneStance,
         });
-        const res = await fetch(`/api/broker/magazine/news-channels?${qs.toString()}`);
+        const res = await fetch(`/api/broker/magazine/news-channels?${qs.toString()}`, {
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted || isStaleContext(snap)) return;
         if (!res.ok) {
-          if (res.status !== 401 && res.status !== 404) {
+          if (!opts?.backgroundMount && res.status !== 401 && res.status !== 404) {
             setStatusBanner({
               tone: "error",
               message:
@@ -455,82 +707,66 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
           (v) => v,
           () => null,
         )) as { ok: true; items?: NewsPoolItem[] } | null;
+        if (controller.signal.aborted || isStaleContext(snap)) return;
         if (json?.ok && Array.isArray(json.items) && json.items.length > 0) {
           const incoming = json.items;
           const merged = mergeIncomingNewsPool(newsPool, incoming, channel);
           setNewsPool(merged);
 
-          const wasCuratedOnly =
-            unitIssues.length === 0 ||
-            unitIssues.every((iss) => /^curated-/i.test(String(iss.id ?? "")));
-          const shouldReplaceIssues =
-            wasCuratedOnly || (!opts?.backgroundMount && channel === "all");
+          const activeDealTitles = deals
+            .filter((d) => selectedDealIds.includes(d.id))
+            .map((d) => d.title);
+          const nextCandidates = clusterArticlesIntoFiveIssues(merged, {
+            cadence,
+            preferredRegions,
+            preferredChannels,
+            dealKeywords: activeDealTitles,
+            toneStance,
+          });
+          setCandidateIssues(nextCandidates);
 
-          if (shouldReplaceIssues) {
-            const activeDealTitles = deals
-              .filter((d) => selectedDealIds.includes(d.id))
-              .map((d) => d.title);
-            const fastClustered = clusterArticlesIntoFiveIssues(merged, {
-              cadence,
-              preferredRegions,
-              preferredChannels,
-              dealKeywords: activeDealTitles,
-              toneStance,
+          // W03: 백그라운드 마운트 새로고침은 후보 보관함만 갱신하며 절대 unitIssues·persistLocalDraft·dirty 상태를 건드리지 않는다.
+          if (opts?.backgroundMount) {
+            return;
+          }
+
+          if (nextCandidates.length > 0) {
+            setPendingAiClusterDiff({
+              issues: nextCandidates,
+              isAi: false,
+              toneLabel: TONE_STANCE_META[toneStance].label,
             });
-            if (fastClustered.length > 0) {
-              setUnitIssues(fastClustered);
-              persistLocalDraft({ unitIssues: fastClustered });
-            }
-            // 실시간 수집 직후 LLM 저널리즘 재작성(ai-news-cluster)으로 검색 조각 없이 완결 카드 합성
-            if (!isAiClustering) {
-              setIsAiClustering(true);
-              try {
-                const { unitIssues: aiIssues, isAi } = await requestAiNewsClusterIssues({
-                  cadence,
-                  preferredRegions,
-                  preferredChannels,
-                  dealTitles: activeDealTitles,
-                  newsPool: merged,
-                  toneStance,
-                });
-                if (aiIssues.length > 0) {
-                  setUnitIssues(aiIssues);
-                  persistLocalDraft({ unitIssues: aiIssues });
-                  if (isAi) {
-                    setStatusBanner({
-                      tone: "success",
-                      message: "최신 뉴스를 불러와 AI가 제목과 해설을 깔끔하게 다듬었어요.",
-                    });
-                  }
-                }
-              } finally {
-                setIsAiClustering(false);
-              }
-            }
+            setStatusBanner({
+              tone: "info",
+              message: `최신 뉴스 후보 ${nextCandidates.length}건을 불러왔습니다. 필요한 이슈만 본문에 적용하세요.`,
+            });
           }
         }
       } catch {
-        setStatusBanner({
-          tone: "error",
-          message: "네트워크 오류로 최신 뉴스를 불러오지 못했어요.",
-        });
+        if (controller.signal.aborted || isStaleContext(snap)) return;
+        if (!opts?.backgroundMount) {
+          setStatusBanner({
+            tone: "error",
+            message: "네트워크 오류로 최신 뉴스를 불러오지 못했어요.",
+          });
+        }
+      } finally {
+        if (liveRefreshAbortRef.current === controller) {
+          liveRefreshAbortRef.current = null;
+        }
       }
     },
     [
       cadence,
       deals,
-      isAiClustering,
+      isStaleContext,
       newsPool,
-      persistLocalDraft,
       preferredChannels,
       preferredRegions,
       selectedDealIds,
-      setIsAiClustering,
       setNewsPool,
       setStatusBanner,
-      setUnitIssues,
       toneStance,
-      unitIssues,
     ],
   );
 
@@ -591,6 +827,12 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
   return {
     prefsPendingRecluster,
     clearPrefsPendingRecluster: () => setPrefsPendingRecluster(false),
+    candidateIssues,
+    pendingAiClusterDiff,
+    monthlyStatsError,
+    txCompletenessStatus,
+    applyCandidateIssueToUnit,
+    dismissAiClusterDiff,
     handleChangeMonthlyRegion,
     handleChangeMonthlyPair,
     handleUpdateMonthlyChartField,

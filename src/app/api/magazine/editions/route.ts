@@ -1022,12 +1022,19 @@ export async function PATCH(request: NextRequest) {
     }
     if (!data) {
       if (expectedUpdatedAt !== undefined) {
-        const current = await assertOwnsRow<{ id: string; updated_at: string | null }>(
+        const current = await assertOwnsRow<{
+          id: string;
+          title: string | null;
+          status: string | null;
+          content: unknown;
+          field_note: unknown;
+          updated_at: string | null;
+        }>(
           supabase,
           "magazine_editions",
           id,
           ctx,
-          { select: "id, updated_at" },
+          { select: "id, title, status, content, field_note, updated_at" },
         );
         if (current) {
           return NextResponse.json(
@@ -1038,6 +1045,7 @@ export async function PATCH(request: NextRequest) {
                 message: "다른 탭이나 기기에서 이 매거진이 수정되었습니다. 새로고침한 뒤 다시 편집해 주세요.",
               },
               currentUpdatedAt: current.updated_at,
+              currentEdition: current,
             },
             { status: 409 },
           );

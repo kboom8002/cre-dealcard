@@ -2,12 +2,13 @@ import { generateFloorScaffolding, rankFloorTopDown } from "@/components/workspa
 import type { RentRollImportPayload } from "@/components/broker/rent-roll-importer";
 import { toListTime } from "@/lib/workspace/list-date";
 import { extractMemoExactAddressAndPrice } from "@/lib/deal-card/memo-pairing";
-import type { RentRollRowItem } from "@/lib/rent-roll/tsv-parser";
+import type { RentRollRowItem, RentRollStatus } from "@/lib/rent-roll/tsv-parser";
 import {
   formatKoreanCurrencyReadout,
   normalizeFloorName,
   parseManwonAmount,
 } from "@/lib/rent-roll/tsv-parser";
+import { summarizeRentRollContracts } from "@/lib/rent-roll/summarize-contracts";
 import { pyeongToM2 } from "@/domain/building/im-core/facts/area";
 import type { BrokerExtrasFormState } from "@/domain/building/mobile-im/broker-extras";
 import {
@@ -31,11 +32,36 @@ export type ImEditorTabKey =
 
 export type ImPostureFilterKey = "all" | "income" | "owner" | "value_dev";
 
+export type ImHighlightFactTarget =
+  | { kind: "current_yield" }
+  | { kind: "cap_rate" }
+  | { kind: "expected_yield" }
+  | { kind: "total_rent" }
+  | { kind: "expected_rent" }
+  | { kind: "asking_price" }
+  | { kind: "unit_rent"; floor?: string; unit?: string };
+
+export interface ImHighlightFactBinding {
+  token: string;
+  target: ImHighlightFactTarget;
+  boundValue?: number;
+}
+
+export interface ImHighlightStaleAcknowledgement {
+  factRevision: string;
+  basisLabel: string;
+  acknowledgedAt: string;
+  signature?: string;
+}
+
 export interface ImAxiosHighlight {
+  id?: string;
   headline: string;
   brief: string;
   tone: "amber" | "sky" | "mint";
   bullets?: string[];
+  factBindings?: ImHighlightFactBinding[];
+  staleAcknowledgement?: ImHighlightStaleAcknowledgement;
 }
 
 export interface ImPhotoEntry {
@@ -51,6 +77,8 @@ export interface ImPhotoEntry {
 export interface ImListItem {
   id: string;
   buildingId: string;
+  canonicalId?: string;
+  legacyId?: string;
   documentId?: string;
   draftDocumentId?: string;
   publishedBaseline?: ImPublishedBaseline;
@@ -121,18 +149,21 @@ export const IM_POSTURE_FILTER_TABS = [
 
 export const DEFAULT_IM_AXIOS_HIGHLIGHTS: ImAxiosHighlight[] = [
   {
+    id: "hl-1",
     headline: "역세권 도보 3분 코너 · 전 층 우량 임차인 만실 운영",
     brief:
       "지하철역 주동선 코너 입지로 유동인구 흡인력·상권 가시성 검증 · 1층 카페 및 상층부 오피스 장기 계약 기반 안정적 현금흐름 확보",
     tone: "amber",
   },
   {
+    id: "hl-2",
     headline: "보증금 차감 순투자금 기준 연 4.2% · 현재 전 층 임대 중",
     brief:
       "보증금·월 임대료 구조 탄탄해 인수 즉시 안정적 임대 수익 확보 · 인근 유사 규모 근생빌딩 대비 합리적 임대료 수준으로 임차인 유지율 우수",
     tone: "sky",
   },
   {
+    id: "hl-3",
     headline: "제3종일반주거지역 토지 가치 · 중장기 리모델링 여력",
     brief:
       "대지면적 420.5㎡ 반듯한 코너 토지 · 향후 외관 개선 및 업종 재구성 시 임대수익과 자산가치 동반 상승 기대",
@@ -141,9 +172,9 @@ export const DEFAULT_IM_AXIOS_HIGHLIGHTS: ImAxiosHighlight[] = [
 ];
 
 export const BLANK_IM_HIGHLIGHTS: ImAxiosHighlight[] = [
-  { headline: "", brief: "", tone: "amber", bullets: [] },
-  { headline: "", brief: "", tone: "sky", bullets: [] },
-  { headline: "", brief: "", tone: "mint", bullets: [] },
+  { id: "hl-1", headline: "", brief: "", tone: "amber", bullets: [] },
+  { id: "hl-2", headline: "", brief: "", tone: "sky", bullets: [] },
+  { id: "hl-3", headline: "", brief: "", tone: "mint", bullets: [] },
 ];
 
 export const INITIAL_IM_LIST: ImListItem[] = [
@@ -945,11 +976,22 @@ export function mapRentRollImportPayloadToRows(
   const stamp = Date.now();
   return payload.floorLeases
     .map((r, idx): RentRollRowItem => {
-      const isVacantOrOwner =
-        r.lease_state === "자가사용" || r.lease_state === "공실" || Boolean(r.is_vacant);
-      const dep = isVacantOrOwner ? 0 : Number(r.deposit_manwon ?? 0);
-      const rent = isVacantOrOwner ? 0 : Number(r.rent_manwon ?? 0);
-      const mgmt = isVacantOrOwner ? 0 : Number(r.mgmt_fee_manwon ?? 0);
+      const rawLeaseState = String(r.lease_state ?? "").trim();
+      const rawNote = String(r.note ?? "").trim();
+      const isVacantState = rawLeaseState === "공실" || Boolean(r.is_vacant);
+      const isOwnerState = rawLeaseState === "자가사용" || rawLeaseState === "자가";
+      const isFreeState = rawLeaseState === "무상임대" || rawLeaseState === "무상";
+      const isMergedState =
+        rawLeaseState === "통합계약" || rawLeaseState === "다른 호실 통합계약";
+      const isUnconfirmedState =
+        rawLeaseState === "미확인" ||
+        rawLeaseState === "임대 여부 미확인" ||
+        /현황\s*미확인|임대\s*여부\s*미확인/.test(rawNote);
+      const isZeroOutStatus =
+        isVacantState || isOwnerState || isFreeState || isUnconfirmedState;
+      const dep = isZeroOutStatus ? 0 : Number(r.deposit_manwon ?? 0);
+      const rent = isZeroOutStatus ? 0 : Number(r.rent_manwon ?? 0);
+      const mgmt = isZeroOutStatus ? 0 : Number(r.mgmt_fee_manwon ?? 0);
       let tenantNameTrimmed = r.tenant_name?.trim() || undefined;
       let tenantTypeTrimmed = r.tenant_type?.trim() || undefined;
       if (
@@ -975,8 +1017,42 @@ export function mapRentRollImportPayloadToRows(
           tenantNameTrimmed = slashParts.slice(1).join(" / ");
         }
       }
+      const hasImportEvidence =
+        dep > 0 ||
+        rent > 0 ||
+        mgmt > 0 ||
+        Boolean(tenantNameTrimmed && tenantNameTrimmed !== "-" && tenantNameTrimmed !== "미확인") ||
+        Boolean(
+          tenantTypeTrimmed &&
+            tenantTypeTrimmed !== "-" &&
+            tenantTypeTrimmed !== "미확인" &&
+            tenantTypeTrimmed !== "근린생활시설" &&
+            tenantTypeTrimmed !== "업무시설"
+        ) ||
+        Boolean(r.lease_end && r.lease_end.trim() && r.lease_end.trim() !== "-") ||
+        Boolean(r.contract_group?.trim());
+
+      const resolvedStatus: RentRollStatus = isOwnerState
+        ? "owner"
+        : isVacantState
+          ? "vacant"
+          : isFreeState
+            ? "free"
+            : isMergedState
+              ? "merged_contract"
+              : isUnconfirmedState
+                ? "unconfirmed"
+                : rawLeaseState === "임대중" || rawLeaseState === "임차중" || hasImportEvidence
+                  ? "occupied"
+                  : "unconfirmed";
+
       const useLabel =
-        tenantTypeTrimmed || (r.is_vacant ? "공실" : "근린생활시설");
+        tenantTypeTrimmed ||
+        (resolvedStatus === "vacant"
+          ? "공실"
+          : resolvedStatus === "unconfirmed"
+            ? "미확인"
+            : "근린생활시설");
       const isProxyArea =
         Boolean(r.area_sqm_is_proxy) ||
         (r.area_sqm == null && typeof r.exclusive_area_sqm === "number" && r.exclusive_area_sqm > 0);
@@ -999,12 +1075,7 @@ export function mapRentRollImportPayloadToRows(
         monthlyRentManwon: rent,
         maintenanceManwon: mgmt,
         leaseExpiry: r.lease_end || "-",
-        status:
-          r.lease_state === "자가사용"
-            ? "owner"
-            : r.lease_state === "공실" || r.is_vacant
-            ? "vacant"
-            : "occupied",
+        status: resolvedStatus,
       };
     })
     .sort((a, b) => rankFloorTopDown(b.floor) - rankFloorTopDown(a.floor));
@@ -1351,6 +1422,8 @@ export function buildFallbackImHighlights(params: {
   handoverNote: string;
   zoning: string;
   rentRollLength: number;
+  confirmedUnitCount?: number;
+  unconfirmedUnitCount?: number;
   totalRentManwon: number;
   totalDepositManwon: number;
 }): ImAxiosHighlight[] {
@@ -1363,6 +1436,7 @@ export function buildFallbackImHighlights(params: {
   if (normP === "owner_occupied") {
     return [
       {
+        id: "hl-1",
         headline: `${regionPart} 사옥 추천 · 가시성 우수한 단독 건물`,
         brief: `${regionPart} 주요 도로 인접 입지로 방문객 접근성과 출퇴근 여건 우수${
           params.gfaSqm ? ` · 연면적 ${params.gfaSqm}㎡ 규모 법인 사옥 활용 적합` : ""
@@ -1370,31 +1444,66 @@ export function buildFallbackImHighlights(params: {
         tone: "amber",
       },
       {
+        id: "hl-2",
         headline: `${params.handoverNote || "입주 일정 협의 가능"} · 사옥 이전 용이`,
         brief: `명도 및 입주 일정 협의 가능 · 계획적인 사옥 이전 및 자체 공간 구성 유리`,
         tone: "sky",
       },
       {
+        id: "hl-3",
         headline: `${priceEok !== "0.0" && params.askingPriceManwon >= 10000 ? `매매가 ${priceEok}억 · ` : ""}${
           params.zoning || "우수 용도지역"
         } 토지 가치`,
         brief: `반듯한 대지 여건 구비 · 실사용 가치와 중장기 자산가치 보존 동시 유리`,
         tone: "mint",
+        ...(params.askingPriceManwon > 0
+          ? {
+              factBindings: [
+                {
+                  token: `${priceEok}억`,
+                  target: { kind: "asking_price" },
+                  boundValue: params.askingPriceManwon,
+                },
+              ],
+            }
+          : {}),
       },
     ];
   }
 
+  const unitScopeHeadline =
+    typeof params.unconfirmedUnitCount === "number" && params.unconfirmedUnitCount > 0
+      ? `${regionPart} 상권 · 확인된 ${params.confirmedUnitCount ?? params.rentRollLength}개 호실 임대 현황`
+      : `${regionPart} 상권 · 총 ${params.rentRollLength}개 호실 임차 운영`;
+  const unitScopeBriefPrefix =
+    typeof params.unconfirmedUnitCount === "number" && params.unconfirmedUnitCount > 0
+      ? `확인된 ${params.confirmedUnitCount ?? params.rentRollLength}개 호실 기준 (미확인 ${params.unconfirmedUnitCount}개 호실 별도)`
+      : `총 ${params.rentRollLength}개 호실 안정 업종 입점 운영 중`;
+
   return [
     {
-      headline: `${regionPart} 상권 · 총 ${params.rentRollLength}개 층 임차 운영`,
-      brief: `총 ${params.rentRollLength}개 층 안정 업종 입점 운영 중${
+      id: "hl-1",
+      headline: unitScopeHeadline,
+      brief: `${unitScopeBriefPrefix}${
         params.totalRentManwon > 0
-          ? ` · 월 임대료 합계 ${params.totalRentManwon.toLocaleString()}만 원`
+          ? ` · 확인분 월합계 ${params.totalRentManwon.toLocaleString()}만 원`
           : ""
       }`,
       tone: "amber",
+      ...(params.totalRentManwon > 0
+        ? {
+            factBindings: [
+              {
+                token: `${params.totalRentManwon.toLocaleString()}만`,
+                target: { kind: "total_rent" },
+                boundValue: params.totalRentManwon,
+              },
+            ],
+          }
+        : {}),
     },
     {
+      id: "hl-2",
       headline:
         saneYield > 0
           ? `순투자금 대비 연 ${yieldStr}% 임대 수익`
@@ -1404,8 +1513,20 @@ export function buildFallbackImHighlights(params: {
           ? `보증금 합계 ${params.totalDepositManwon.toLocaleString()}만 원 차감 실투자금 기준 연 ${yieldStr}% 수익률 형성`
           : `안정적인 임대차 구조 기반 꾸준한 임대 수익 기대`,
       tone: "sky",
+      ...(saneYield > 0
+        ? {
+            factBindings: [
+              {
+                token: `${yieldStr}%`,
+                target: { kind: "current_yield" },
+                boundValue: saneYield,
+              },
+            ],
+          }
+        : {}),
     },
     {
+      id: "hl-3",
       headline: `${params.zoning || "핵심 상권"} 토지 가치 및 가치 상승 여력`,
       brief: `향후 임대차 갱신 및 건물 관리 개선을 통한 추가 자산가치 상승 여력 확보`,
       tone: "mint",
@@ -1611,18 +1732,11 @@ export function sumRentRollMetric(
   field: "monthlyRentManwon" | "depositManwon",
   legacyField: "rent_manwon" | "deposit_manwon"
 ): number {
-  return (
-    Math.round(
-      rows.reduce(
-        (s, r) =>
-          s +
-          (r.status !== "vacant" && r.status !== "owner"
-            ? Number(r[field] ?? (r as unknown as Record<string, unknown>)[legacyField] ?? 0)
-            : 0),
-        0
-      ) * 10
-    ) / 10
-  );
+  void legacyField;
+  const summary = summarizeRentRollContracts(rows);
+  return field === "monthlyRentManwon"
+    ? summary.totalMonthlyRentManwon
+    : summary.totalDepositManwon;
 }
 
 export function resolveImCadastralImageUrl(

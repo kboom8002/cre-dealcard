@@ -9,6 +9,11 @@ import { resolveCanonicalAxiosHighlights } from "@/lib/im-lite/axios-highlights-
 import { brokerExtrasToForm } from "@/domain/building/mobile-im/broker-extras";
 import type { WorkspaceItemRecord } from "@/lib/workspace/workspace-repository";
 import {
+  buildImAliasSet,
+  isStrictUuid,
+  stripImPrefixFromUuid,
+} from "@/domain/im/canonical-im-collection";
+import {
   cleanBrokerField,
   formatRelativeTime,
   normalizeSummaryPhotoList,
@@ -26,6 +31,10 @@ export function mergeWorkspaceDealCard(wsItem: WorkspaceItemRecord, dealcards: A
     card4_version: Math.max(wsItem.version || 1, normalizedC4.card4_version || 1),
   };
   const preferredId = wsItem.buildingId || wsItem.id || wsItem.legacyId || "";
+  const verifiedBuildingId =
+    typeof wsItem.buildingId === "string" && wsItem.buildingId.trim()
+      ? wsItem.buildingId.trim()
+      : null;
   const aliasIds = new Set(
     [wsItem.id, wsItem.buildingId, wsItem.legacyId].filter((v): v is string => Boolean(v))
   );
@@ -103,7 +112,7 @@ export function mergeWorkspaceDealCard(wsItem: WorkspaceItemRecord, dealcards: A
   const mapped = {
     id: preferredId,
     canonicalId: wsItem.id,
-    buildingId: wsItem.buildingId,
+    buildingId: verifiedBuildingId,
     legacyId: wsItem.legacyId,
     title: wsItem.title || `${mergedCard4.region} ${mergedCard4.use}`.trim(),
     region: mergedCard4.region,
@@ -169,32 +178,22 @@ export function mergeWorkspaceIm(
 ) {
   const payload = (wsItem.draftPayload || {}) as Record<string, any>;
   const imObj = (payload.imItem && typeof payload.imItem === "object" ? payload.imItem : payload) as Record<string, any>;
-  const stripImPrefixUuid = (raw?: string | null): string => {
-    const s = String(raw || "").trim();
-    const m = s.match(/^im-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i);
-    return m ? m[1] : "";
-  };
   const inferredBldUuid =
-    stripImPrefixUuid(wsItem.legacyId) ||
-    stripImPrefixUuid(imObj.id) ||
-    stripImPrefixUuid(imObj.buildingId);
+    stripImPrefixFromUuid(wsItem.legacyId) ||
+    stripImPrefixFromUuid(imObj.id) ||
+    stripImPrefixFromUuid(imObj.buildingId);
+  const rawVerifiedBld = String(wsItem.buildingId || imObj.buildingId || inferredBldUuid || "").trim();
+  const hasVerifiedBuildingId = Boolean(rawVerifiedBld && isStrictUuid(rawVerifiedBld));
   const preferredId = String(imObj.id || wsItem.legacyId || wsItem.id);
-  const preferredBldId = String(
-    wsItem.buildingId || imObj.buildingId || inferredBldUuid || wsItem.legacyId || wsItem.id
-  );
-  const imAliasIds = new Set(
-    [
-      wsItem.id,
-      wsItem.buildingId,
-      wsItem.legacyId,
-      imObj.id,
-      imObj.buildingId,
-      inferredBldUuid,
-      preferredBldId ? `im-${preferredBldId}` : "",
-    ]
-      .map((v) => (typeof v === "string" ? v.trim() : ""))
-      .filter(Boolean)
-  );
+  const preferredBldId = rawVerifiedBld || String(wsItem.legacyId || wsItem.id);
+  const imAliasIds = buildImAliasSet([
+    wsItem.id,
+    wsItem.buildingId,
+    wsItem.legacyId,
+    imObj.id,
+    imObj.buildingId,
+    inferredBldUuid,
+  ]);
   let idx = -1;
   let prevItem: ImSummaryItem | undefined;
   for (let i = 0; i < imList.length; i++) {
@@ -268,6 +267,7 @@ export function mergeWorkspaceIm(
     canonicalId: wsItem.id,
     legacyId: wsItem.legacyId,
     buildingId: preferredBldId,
+    hasVerifiedBuildingId,
     title: String(imObj.title || wsItem.title || "매물 IM"),
     address: String(imObj.address || wsItem.address || "서울시 핵심 상권"),
     askingPriceManwon: Number(imObj.askingPriceManwon ?? 0),

@@ -46,6 +46,9 @@ export interface NewsletterHistoryStepPanelProps {
   deals: Array<{ id: string; title: string }>;
   deliveredRecipientIds?: string[];
   meaningfulReplierIds?: string[];
+  meaningfulUniqueReplierCount?: number;
+  meaningfulReplyEventCount?: number;
+  receiptsStatus?: "ok" | "unavailable";
   historyScope?: "edition" | "all";
   onToggleHistoryScope?: () => void;
   initialOfflineInquiryCount?: number;
@@ -55,6 +58,7 @@ export interface NewsletterHistoryStepPanelProps {
     clientName: string;
     channel: "phone" | "kakao";
     note: string;
+    clientRequestId?: string;
   }) => Promise<OfflineReplyEntry | void> | void;
 }
 
@@ -80,6 +84,9 @@ export function NewsletterHistoryStepPanel({
   deals,
   deliveredRecipientIds = [],
   meaningfulReplierIds = [],
+  meaningfulUniqueReplierCount,
+  meaningfulReplyEventCount,
+  receiptsStatus = "ok",
   historyScope = "edition",
   onToggleHistoryScope,
   initialOfflineInquiryCount = 0,
@@ -109,37 +116,66 @@ export function NewsletterHistoryStepPanel({
   }, [storageKey, scopeUid]);
 
   const mergedReplies = React.useMemo(() => {
-    const byId = new Map<string, OfflineReplyEntry>();
+    const byKey = new Map<string, OfflineReplyEntry>();
+    const seenClientReqIds = new Set<string>();
+    const scopedEditionId = (editionId ?? "").trim();
+
+    const matchesScope = (item: OfflineReplyEntry): boolean => {
+      if (historyScope !== "edition" || !scopedEditionId) return true;
+      if (!item.editionId) return false;
+      return item.editionId === scopedEditionId;
+    };
+
     for (const item of offlineReplies) {
-      if (item && typeof item.id === "string") byId.set(item.id, item);
+      if (!item || typeof item.id !== "string" || !matchesScope(item)) continue;
+      if (item.clientRequestId) {
+        if (seenClientReqIds.has(item.clientRequestId)) continue;
+        seenClientReqIds.add(item.clientRequestId);
+      }
+      byKey.set(item.id, item);
     }
+
     for (const item of localReplies) {
-      if (item && typeof item.id === "string" && !byId.has(item.id)) {
-        const hasServerTwin = offlineReplies.some(
-          (srv) =>
-            srv.clientKey === item.clientKey &&
-            srv.channel === item.channel &&
-            srv.note === item.note &&
-            Math.abs(Date.parse(srv.loggedAt) - Date.parse(item.loggedAt)) < 15_000,
-        );
-        if (!hasServerTwin) byId.set(item.id, item);
+      if (!item || typeof item.id !== "string" || byKey.has(item.id) || !matchesScope(item)) {
+        continue;
+      }
+      if (item.clientRequestId && seenClientReqIds.has(item.clientRequestId)) {
+        continue;
+      }
+      const hasServerTwin = offlineReplies.some(
+        (srv) =>
+          matchesScope(srv) &&
+          ((item.clientRequestId && srv.clientRequestId === item.clientRequestId) ||
+            (srv.clientKey === item.clientKey &&
+              srv.channel === item.channel &&
+              srv.note === item.note &&
+              Math.abs(Date.parse(srv.loggedAt) - Date.parse(item.loggedAt)) < 15_000)),
+      );
+      if (!hasServerTwin) {
+        if (item.clientRequestId) seenClientReqIds.add(item.clientRequestId);
+        byKey.set(item.id, item);
       }
     }
-    return Array.from(byId.values()).sort((a, b) =>
+    return Array.from(byKey.values()).sort((a, b) =>
       b.loggedAt.localeCompare(a.loggedAt),
     );
-  }, [offlineReplies, localReplies]);
+  }, [offlineReplies, localReplies, editionId, historyScope]);
 
   const offlineActivityCount =
     mergedReplies.length > 0 ? mergedReplies.length : initialOfflineInquiryCount;
   const offlineUniqueClientCount = React.useMemo(() => {
     if (mergedReplies.length === 0) return initialOfflineInquiryCount;
-    return new Set(mergedReplies.map((r) => r.clientKey).filter(Boolean)).size;
-  }, [mergedReplies, initialOfflineInquiryCount]);
+    return new Set(
+      mergedReplies
+        .filter((r) => Boolean(r.clientKey))
+        .map((r) => `${r.editionId ?? (editionId?.trim() || "draft")}::${r.clientKey}`),
+    ).size;
+  }, [mergedReplies, initialOfflineInquiryCount, editionId]);
 
   const handleAddOfflineReply = () => {
     const cleanName = replyClientName.trim() || "구독 고객";
     const clientKey = cleanName.toLowerCase().replace(/\s+/g, " ");
+    const clientRequestId = `off-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const entry: OfflineReplyEntry = {
       id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       editionId: editionId ?? null,
@@ -148,6 +184,7 @@ export function NewsletterHistoryStepPanel({
       channel: replyChannel,
       note: replyNote.trim(),
       loggedAt: new Date().toISOString(),
+      clientRequestId,
     };
     const nextLocal = [entry, ...localReplies];
     setLocalReplies(nextLocal);
@@ -165,6 +202,7 @@ export function NewsletterHistoryStepPanel({
       clientName: cleanName,
       channel: replyChannel,
       note: entry.note,
+      clientRequestId,
     });
   };
 
@@ -177,6 +215,18 @@ export function NewsletterHistoryStepPanel({
       }),
     [deliveredRecipientIds, meaningfulReplierIds, offlineUniqueClientCount],
   );
+  const displayUniqueRepliers =
+    typeof meaningfulUniqueReplierCount === "number"
+      ? meaningfulUniqueReplierCount
+      : replyMetrics.uniqueMeaningfulRepliers;
+  const displayReplyEventCount =
+    typeof meaningfulReplyEventCount === "number"
+      ? meaningfulReplyEventCount
+      : meaningfulReplierIds.length;
+  const displayReplyRatePct =
+    replyMetrics.uniqueDelivered > 0
+      ? Math.round((displayUniqueRepliers / replyMetrics.uniqueDelivered) * 1000) / 10
+      : 0;
 
   const inboxHandoffHref = React.useMemo(() => {
     if (editionId?.trim() || editionLabel?.trim() || headline.trim()) {
@@ -256,7 +306,7 @@ export function NewsletterHistoryStepPanel({
                       ? `미발송 상태 · 발송 후 정상 도달 대비 회신율이 집계됩니다. · 오프라인 전화·카톡 답장 활동 ${offlineActivityCount}건 (고유 고객 ${replyMetrics.offlineInquiryCount}명)`
                       : replyMetrics.uniqueDelivered === 0
                         ? `정상 도달 0명 (분모 0명 · 발송 대기 중이거나 도달 기록 없음) · 오프라인 전화·카톡 답장 활동 ${offlineActivityCount}건 (고유 고객 ${replyMetrics.offlineInquiryCount}명)`
-                        : `정상 도달 ${replyMetrics.uniqueDelivered}명 중 고유 회신 ${replyMetrics.uniqueMeaningfulRepliers}명 (${replyMetrics.meaningfulReplyRatePct}%${replyMetrics.uniqueMeaningfulRepliers === 0 ? " · 확인됨" : ""}) · 오프라인 전화·카톡 답장 활동 ${offlineActivityCount}건 (고유 고객 ${replyMetrics.offlineInquiryCount}명)`}
+                        : `정상 도달 ${replyMetrics.uniqueDelivered}명 중 고유 회신 ${displayUniqueRepliers}명 (${displayReplyRatePct}%${displayUniqueRepliers === 0 ? " · 확인됨" : ""})${displayReplyEventCount > 0 ? ` · 유효 회신 활동 ${displayReplyEventCount}건` : ""} · 오프라인 전화·카톡 답장 활동 ${offlineActivityCount}건 (고유 고객 ${replyMetrics.offlineInquiryCount}명)`}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -336,6 +386,16 @@ export function NewsletterHistoryStepPanel({
             </ul>
           )}
         </div>
+
+        {receiptsStatus === "unavailable" && (
+          <div
+            data-testid="delivery-receipts-unavailable-banner"
+            role="status"
+            className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-sm font-semibold text-amber-900"
+          >
+            수신·열람 로그 조회가 일시적으로 불안정합니다. 집계 요약만 우선 표시하며, 잠시 후 새로고침으로 다시 확인해 주세요.
+          </div>
+        )}
 
         <NewsletterDeliveryReceiptsPanel
           receipts={historyReceipts}

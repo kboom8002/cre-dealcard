@@ -14,6 +14,7 @@
  */
 import { validateBlindPoints, type BlindViolation } from './blind-guard';
 import { validateBlindPriceBand } from './price-band';
+import { detectDealCardPriceConflicts } from './readiness';
 
 /** Server-side fallback copy used when a card has no real card4 yet. */
 export const DEALCARD_PLACEHOLDER_REGION = '서울시 핵심권역';
@@ -33,6 +34,7 @@ export type DealCardPublishContentCode =
   | 'DEALCARD_EMPTY_CONTENT'
   | 'BLIND_GUARD_VIOLATION'
   | 'BLIND_PRICE_BAND_INVALID'
+  | 'ASKING_PRICE_CONFLICT_IN_COPY'
   | 'DEALCARD_PLACEHOLDER_COPY';
 
 export type DealCardPublishContentResult =
@@ -139,6 +141,26 @@ export function evaluateDealCardPublishContent(
         violations: blindCheck.violations,
       };
     }
+  }
+
+  const effectivePriceBand = cleanStr(card4.priceBand) || bands[0] || undefined;
+  const pts = Array.isArray(card4.points) ? card4.points : [];
+  const brfs = Array.isArray(card4.pointBriefs) ? card4.pointBriefs : [];
+  const priceConflicts = detectDealCardPriceConflicts({
+    priceBand: effectivePriceBand,
+    ...(headline ? { headline } : {}),
+    points: [cleanStr(pts[0]), cleanStr(pts[1]), cleanStr(pts[2])],
+    ...(brfs.length > 0
+      ? { pointBriefs: [cleanStr(brfs[0]), cleanStr(brfs[1]), cleanStr(brfs[2])] }
+      : {}),
+  });
+  if (priceConflicts.length > 0) {
+    return {
+      ok: false,
+      status: 422,
+      code: 'ASKING_PRICE_CONFLICT_IN_COPY',
+      error: priceConflicts[0].reason,
+    };
   }
 
   return { ok: true };

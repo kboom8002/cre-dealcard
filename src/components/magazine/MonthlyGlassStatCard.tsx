@@ -202,7 +202,15 @@ export function MonthlyGlassStatCard({
                 textShadow: TITLE_SHADOW,
               }}
             >
-              {chart.title ? <KoreanSafeText text={chart.title} /> : null}
+              {chart.title ? (
+                <KoreanSafeText
+                  text={
+                    chart.regionLabel && chart.title.startsWith(`${chart.regionLabel} `)
+                      ? chart.title.slice(chart.regionLabel.length + 1)
+                      : chart.title
+                  }
+                />
+              ) : null}
             </h3>
             {chart.subtitle && (
               <>
@@ -448,8 +456,17 @@ export function MonthlyGlassStatCard({
                     20,
                     Math.min(isPreview ? 58 : 68, Math.round(((isPreview ? 58 : 68) * Math.max(24, rawPct)) / 100)),
                   );
+                  const isProvisionalBar = /잠정/.test(pt.label);
+                  let lastClosedIdx = series.length - 1;
+                  for (let k = series.length - 1; k >= 0; k -= 1) {
+                    if (!/잠정/.test(series[k].label)) {
+                      lastClosedIdx = k;
+                      break;
+                    }
+                  }
                   const isFocal =
-                    pt.displaySecondary === "선택 권역" || idx === series.length - 1;
+                    !isProvisionalBar &&
+                    (pt.displaySecondary === "선택 권역" || idx === lastClosedIdx);
                   const primaryText = pt.displayPrimary || String(pt.primaryValue);
                   const rawSecondaryText =
                     pt.displaySecondary ||
@@ -468,7 +485,7 @@ export function MonthlyGlassStatCard({
                     >
                       <span
                         className="monthly-stat-v-val text-sm max-w-full break-keep text-center font-extrabold tabular-nums leading-tight"
-                        style={{ color: isFocal ? theme.pillInk : "#0F172A" }}
+                        style={{ color: isProvisionalBar ? "#64748B" : isFocal ? theme.pillInk : "#0F172A" }}
                       >
                         {primaryText}
                       </span>
@@ -477,14 +494,19 @@ export function MonthlyGlassStatCard({
                           className="w-full max-w-[36px] sm:max-w-[44px] rounded-t-lg transition-all"
                           style={{
                             height: `${barHeightPx}px`,
-                            background: isFocal ? theme.barActive : theme.barMuted,
+                            background: isProvisionalBar
+                              ? "repeating-linear-gradient(135deg, #CBD5E1 0px, #CBD5E1 4px, #E2E8F0 4px, #E2E8F0 8px)"
+                              : isFocal
+                                ? theme.barActive
+                                : theme.barMuted,
+                            border: isProvisionalBar ? "1px dashed #94A3B8" : undefined,
                             boxShadow: isFocal ? `0 4px 12px -2px ${theme.accent}55` : undefined,
                           }}
                         />
                       </div>
                       <span
                         className="monthly-stat-v-lbl mt-0.5 text-sm max-w-full break-keep text-center font-bold leading-tight"
-                        style={{ color: "#1E293B" }}
+                        style={{ color: isProvisionalBar ? "#64748B" : "#1E293B" }}
                       >
                         {pt.label}
                       </span>
@@ -492,7 +514,7 @@ export function MonthlyGlassStatCard({
                         <span
                           title={rawSecondaryText}
                           className="monthly-stat-v-sub text-sm max-w-full break-keep text-center font-semibold tabular-nums leading-tight"
-                          style={{ color: isFocal ? theme.focalLabelInk : "#475569" }}
+                          style={{ color: isProvisionalBar ? "#64748B" : isFocal ? theme.focalLabelInk : "#475569" }}
                         >
                           {secondaryText}
                         </span>

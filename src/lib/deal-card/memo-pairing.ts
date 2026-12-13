@@ -648,6 +648,7 @@ export function parseMemoIntoCard4(
     pointTones: prevCard4?.pointTones || ["amber", "sky", "mint"],
     provenance: prevCard4?.provenance || { points: ["ai", "ai", "ai"] },
     card4_version: prevCard4?.card4_version ?? 1,
+    ...(prevCard4?.disclosurePolicy ? { disclosurePolicy: prevCard4.disclosurePolicy } : {}),
     ...(prevCard4?.pairedMemoId ? { pairedMemoId: prevCard4.pairedMemoId } : {}),
   };
   const text = String(memoText || "").trim();
@@ -1001,7 +1002,7 @@ export function parseMemoIntoCard4(
     if (trimmedLine.length < 3) continue;
     const isConciseSingleBullet =
       trimmedLine.length <= 30 &&
-      !/(?:매매가|매각가|희망가|매가|대지\s*[\d,]|연면적\s*[\d,])/.test(trimmedLine);
+      !/(?:희망\s*매매가|희망\s*매각가|매매\s*희망가|매각\s*희망가|매도\s*희망가|매매가|매각가|희망가|매가|호가|대지\s*[\d,]|연면적\s*[\d,])/.test(trimmedLine);
     if (isConciseSingleBullet && !trimmedLine.includes(";")) {
       rawClauses.push(trimmedLine);
       continue;
@@ -1078,7 +1079,10 @@ export function parseMemoIntoCard4(
       /^(?:산\s*)?\d{1,5}(?:-\d{1,5})?(?:\s*번지)?(?:\s*외\s*\d*\s*필지)?(?:\s*(?:코너|역세권|도보권|근린생활시설|근생빌딩|근생|오피스빌딩|오피스|업무시설|사옥|신축부지|개발부지|빌딩|매각|매매))*$/.test(
         clause
       ) ||
-      /^(?:\d+\s*필지(?:\s*합산)?\s*)?(?:(?:기존\s*건물|현황\s*건물|구옥|구건물|건축물|전체|본건|합리적)\s*)?(?:대지|토지|대지면적|토지면적|연면적|건평|건축면적|매가|매매가|매각가|희망가|매입\s*단가|급매가?)(?:\s*\d+\s*필지)?(?:\s*합산|\s*합계|\s*총)?\s*[:：]?\s*(?:약\s*)?[\d,.]+\s*(?:평|㎡|m2|억|조)/i.test(
+      /^(?:\d+\s*필지(?:\s*합산)?\s*)?(?:(?:기존\s*건물|현황\s*건물|구옥|구건물|건축물|전체|본건|합리적)\s*)?(?:대지|토지|대지면적|토지면적|연면적|건평|건축면적|매가|매매가|매각가|희망가|희망\s*매매가|희망\s*매각가|매매\s*희망가|매각\s*희망가|매도\s*희망가|호가|매입\s*단가|급매가?)(?:\s*\d+\s*필지)?(?:\s*합산|\s*합계|\s*총)?\s*[:：]?\s*(?:약\s*)?[\d,.]+\s*(?:평|㎡|m2|억|조)/i.test(
+        clause
+      ) ||
+      /(?:희망\s*매매가|희망\s*매각가|매매\s*희망가|매각\s*희망가|매도\s*희망가|총\s*매매가|매매가|매각가|희망가|매가|호가)\s*[:：]?\s*(?:약\s*)?[\d,.]+\s*(?:~\s*[\d,.]+\s*)?(?:억|조)/i.test(
         clause
       )
     ) {
@@ -1125,8 +1129,7 @@ export function parseMemoIntoCard4(
   }
 
   const pendingAreaMode = area === "면적 확인 중";
-  const priceFallbackLine =
-    priceBand && priceBand !== "가격 협의" ? `매도 희망가 ${priceBand} 협의 가능` : "현장 여건 및 매입 조건 안내";
+  const priceFallbackLine = "현장 여건 및 매입 조건 안내";
   const fallbackByPosture: Record<DealCardPosture, [string, string, string]> = pendingAreaMode
     ? {
         income: [priceFallbackLine, "면적·임대 현황 확인 후 안내", "건축물대장·등기부 확인 후 제공"],
@@ -1296,6 +1299,172 @@ export interface LinkedImSpecSummary {
   corridorAccessHint?: string | null;
   capRateAsIs?: number | null;
   monthlyIncomeManwon?: number | null;
+}
+
+export interface AccountImRecord {
+  id: string;
+  canonicalId?: string | null;
+  buildingId?: string | null;
+  hasVerifiedBuildingId?: boolean;
+  legacyId?: string | null;
+  documentId?: string | null;
+  title?: string | null;
+}
+
+export type LinkedImTargetStatus = "linked" | "ambiguous" | "none";
+
+export interface ResolvedLinkedImTarget {
+  status: LinkedImTargetStatus;
+  href: string;
+  matchedIm: AccountImRecord | null;
+  matchedIms: AccountImRecord[];
+}
+
+function cleanTargetKey(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+/**
+ * Resolves the single authoritative IM navigation target for an active DealCard.
+ * - Verified `buildingId` matches `accountIms` strictly by verified `im.buildingId` (never by UUID shape or title alone).
+ * - Legacy cards without verified `buildingId` match only via confirmed server aliases (`legacyId` / `documentId`).
+ * - Multiple IMs on one building resolve to `"ambiguous"` (`/broker/w/im?buildingId=<A>&tab=list`).
+ * - Zero matches resolve to `"none"` with an explicit new-IM target.
+ */
+export function resolveLinkedImTarget(
+  activeItem:
+    | {
+        id?: string | null;
+        canonicalId?: string | null;
+        buildingId?: string | null;
+        hasVerifiedBuildingId?: boolean;
+        legacyId?: string | null;
+        documentId?: string | null;
+        title?: string | null;
+      }
+    | null
+    | undefined,
+  accountIms: readonly AccountImRecord[],
+): ResolvedLinkedImTarget {
+  if (!activeItem) {
+    return {
+      status: "none",
+      href: "/broker/w/im?new=1",
+      matchedIm: null,
+      matchedIms: [],
+    };
+  }
+
+  const verifiedBuildingId =
+    activeItem.hasVerifiedBuildingId !== false
+      ? cleanTargetKey(activeItem.buildingId)
+      : null;
+
+  if (verifiedBuildingId) {
+    const matches = accountIms.filter(
+      (im) =>
+        im.hasVerifiedBuildingId !== false &&
+        cleanTargetKey(im.buildingId) === verifiedBuildingId,
+    );
+
+    if (matches.length === 1) {
+      const matchedIm = matches[0];
+      const targetBuildingId =
+        matchedIm.hasVerifiedBuildingId !== false
+          ? cleanTargetKey(matchedIm.buildingId)
+          : null;
+      return {
+        status: "linked",
+        href: targetBuildingId
+          ? `/broker/w/im?buildingId=${encodeURIComponent(targetBuildingId)}`
+          : `/broker/w/im?id=${encodeURIComponent(matchedIm.id)}`,
+        matchedIm,
+        matchedIms: matches,
+      };
+    }
+
+    if (matches.length > 1) {
+      return {
+        status: "ambiguous",
+        href: `/broker/w/im?buildingId=${encodeURIComponent(verifiedBuildingId)}&tab=list`,
+        matchedIm: null,
+        matchedIms: matches,
+      };
+    }
+
+    return {
+      status: "none",
+      href: `/broker/w/im?buildingId=${encodeURIComponent(verifiedBuildingId)}&new=1`,
+      matchedIm: null,
+      matchedIms: [],
+    };
+  }
+
+  // Legacy card without verified buildingId: match only via confirmed server alias, never by title alone.
+  const activeLegacyKeys = new Set(
+    [cleanTargetKey(activeItem.legacyId), cleanTargetKey(activeItem.documentId)].filter(
+      Boolean,
+    ) as string[],
+  );
+  const activeLegacyFallbackId = cleanTargetKey(activeItem.id);
+
+  const matches = accountIms.filter((im) => {
+    const imLegacyId = cleanTargetKey(im.legacyId);
+    const imDocId = cleanTargetKey(im.documentId);
+    const imId = cleanTargetKey(im.id);
+    if (activeLegacyKeys.size > 0) {
+      return [imLegacyId, imDocId, imId].some(
+        (key) => key !== null && activeLegacyKeys.has(key),
+      );
+    }
+    if (activeLegacyFallbackId) {
+      return (
+        (imLegacyId !== null && imLegacyId === activeLegacyFallbackId) ||
+        (imDocId !== null && imDocId === activeLegacyFallbackId)
+      );
+    }
+    return false;
+  });
+
+  if (matches.length === 1) {
+    const matchedIm = matches[0];
+    const targetBuildingId =
+      matchedIm.hasVerifiedBuildingId !== false
+        ? cleanTargetKey(matchedIm.buildingId)
+        : null;
+    return {
+      status: "linked",
+      href: targetBuildingId
+        ? `/broker/w/im?buildingId=${encodeURIComponent(targetBuildingId)}`
+        : `/broker/w/im?id=${encodeURIComponent(matchedIm.id)}`,
+      matchedIm,
+      matchedIms: matches,
+    };
+  }
+
+  if (matches.length > 1) {
+    const sharedBuildingId =
+      matches[0].hasVerifiedBuildingId !== false
+        ? cleanTargetKey(matches[0].buildingId)
+        : null;
+    return {
+      status: "ambiguous",
+      href: sharedBuildingId
+        ? `/broker/w/im?buildingId=${encodeURIComponent(sharedBuildingId)}&tab=list`
+        : "/broker/w/im?tab=list",
+      matchedIm: null,
+      matchedIms: matches,
+    };
+  }
+
+  return {
+    status: "none",
+    href: "/broker/w/im?new=1",
+    matchedIm: null,
+    matchedIms: [],
+  };
 }
 
 /**

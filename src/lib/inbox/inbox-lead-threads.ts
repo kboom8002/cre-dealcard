@@ -114,6 +114,12 @@ export function appendGateAndInquiryThreads(
     if (!tid || seenThreadIds.has(tid) || isThreadArchived(tid)) continue;
     seenThreadIds.add(tid);
 
+    const sourceKind: 'gate_request' | 'property_inquiry' =
+      gr.inquiryKind === 'property_inquiry' || gr.type === 'property_inquiry'
+        ? 'property_inquiry'
+        : 'gate_request';
+    const canonicalOriginId = String(gr.originRecordId || tid).replace(/^srv-/, '').trim();
+
     const bIdStr = String(gr.building_id || '');
     const isDeletedBuilding =
       Boolean(gr.is_deleted_building) ||
@@ -191,7 +197,7 @@ export function appendGateAndInquiryThreads(
       threadEvents.push({
         id: `ev-approve-${tid}`,
         eventType: 'gate_request' as const,
-        description: 'IM 열람 요청을 승인하고 전용 링크를 발급했습니다.',
+        description: 'IM 열람 요청을 승인하고 전용 링크를 발급했습니다 (전달 미확인).',
         timestamp: formatRelativeKo(decisionOverride?.createdAt || gr.created_at) || '방금',
       });
     } else if (effectiveStatus === 'expired') {
@@ -219,7 +225,7 @@ export function appendGateAndInquiryThreads(
     const latestEventText =
       threadCallNotes[0]?.description ||
       (isApproved
-        ? 'IM 열람 요청을 승인하고 전용 링크를 전달했습니다.'
+        ? 'IM 열람 요청을 승인하고 전용 링크를 발급했습니다 (전달 미확인).'
         : effectiveStatus === 'expired'
           ? 'IM 열람 유효기간이 만료되었습니다.'
           : isRejected
@@ -270,7 +276,24 @@ export function appendGateAndInquiryThreads(
       return Boolean(emailNorm && tEmail === emailNorm);
     });
 
+    const inquiryRecord = {
+      id: canonicalOriginId || tid,
+      kind: sourceKind,
+      status: String(effectiveStatus || 'submitted'),
+      buildingId: bIdStr,
+    };
+
     if (duplicateLead) {
+      const existingRecords = Array.isArray(duplicateLead.inquiryRecords)
+        ? duplicateLead.inquiryRecords
+        : [];
+      if (!existingRecords.some((r: any) => String(r?.id || '') === inquiryRecord.id)) {
+        existingRecords.push(inquiryRecord);
+      }
+      duplicateLead.inquiryRecords = existingRecords;
+      if (!duplicateLead.sourceKind) {
+        duplicateLead.sourceKind = sourceKind;
+      }
       if (
         resolvedName &&
         resolvedName !== '이름 미입력 고객' &&
@@ -336,10 +359,12 @@ export function appendGateAndInquiryThreads(
 
     threads.push({
       id: tid,
+      sourceKind,
+      inquiryRecords: [inquiryRecord],
       clientName: resolvedName,
       clientPhone: resolvedPhone,
       clientEmail: emailNorm,
-      transactionalBasis: (gr.type === 'gate_request' ? 'im_request' : 'property_inquiry') as InboxTransactionalBasis,
+      transactionalBasis: (sourceKind === 'gate_request' ? 'im_request' : 'property_inquiry') as InboxTransactionalBasis,
       hasTransactionalBasis: true,
       clientCompany: resolvedCompany,
       requesterCompany: resolvedCompany,

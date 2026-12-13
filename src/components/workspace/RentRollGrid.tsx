@@ -7,6 +7,10 @@ import {
   formatKoreanCurrencyReadout,
   normalizeFloorName,
 } from "@/lib/rent-roll/tsv-parser";
+import {
+  resolveEffectiveRentRollStatus,
+  summarizeRentRollContracts,
+} from "@/lib/rent-roll/summarize-contracts";
 import { parseLeaseExpiryDate } from "@/lib/rent-roll/date-parser";
 import { PYEONG_TO_SQM_V15 } from "@/domain/building/mobile-im/rentroll-meta";
 import {
@@ -122,7 +126,7 @@ export function generateFloorScaffolding(
           monthlyRentManwon: 0,
           maintenanceManwon: 0,
           leaseExpiry: "",
-          status: "occupied" as RentRollStatus,
+          status: "unconfirmed" as RentRollStatus,
         } satisfies RentRollRowItem;
       })
       .filter((r): r is NonNullable<typeof r> => r !== null);
@@ -143,7 +147,7 @@ export function generateFloorScaffolding(
       monthlyRentManwon: 0,
       maintenanceManwon: 0,
       leaseExpiry: "",
-      status: "occupied",
+      status: "unconfirmed",
     });
   }
   for (let b = 1; b <= floorsBelow; b++) {
@@ -156,7 +160,7 @@ export function generateFloorScaffolding(
       monthlyRentManwon: 0,
       maintenanceManwon: 0,
       leaseExpiry: "",
-      status: "occupied",
+      status: "unconfirmed",
     });
   }
   return generated;
@@ -257,10 +261,11 @@ export function RentRollGrid({
       });
     } else {
       const saved = prevNonVacantRef.current[rowKey];
+      const isResetPlaceholderUse = row.use === "공실" || row.use === "미확인";
       const restoredUse =
         row.status === "vacant"
-          ? saved?.use ?? (row.use === "공실" ? "" : row.use)
-          : row.use === "공실"
+          ? saved?.use ?? (isResetPlaceholderUse ? "" : row.use)
+          : isResetPlaceholderUse
           ? ""
           : row.use;
       const restoredTenant =
@@ -308,7 +313,7 @@ export function RentRollGrid({
       monthlyRentManwon: 0,
       maintenanceManwon: 0,
       leaseExpiry: "",
-      status: "occupied",
+      status: "unconfirmed",
     };
     onChange([newRow, ...rows]);
   }, [rows, onChange]);
@@ -353,7 +358,7 @@ export function RentRollGrid({
         monthlyRentManwon: 0,
         maintenanceManwon: 0,
         leaseExpiry: "",
-        status: "occupied",
+        status: "unconfirmed",
       };
       nextRows.splice(index + 1, 0, inserted);
       onChange(nextRows);
@@ -495,7 +500,29 @@ export function RentRollGrid({
             const isVac =
               Boolean(fl.is_vacant) || fl.lease_state === "공실" || fl.tenant_type === "공실";
             const isOwner = !isVac && (fl.lease_state === "자가사용" || fl.lease_state === "자가");
-            const status: RentRollStatus = isVac ? "vacant" : isOwner ? "owner" : "occupied";
+            const isFree = !isVac && (fl.lease_state === "무상임대" || fl.lease_state === "무상");
+            const isMerged =
+              !isVac &&
+              (fl.lease_state === "통합계약" || fl.lease_state === "다른 호실 통합계약");
+            const isUnconfirmed =
+              !isVac &&
+              (fl.lease_state === "미확인" || fl.lease_state === "임대 여부 미확인");
+            const status: RentRollStatus = isVac
+              ? "vacant"
+              : isOwner
+              ? "owner"
+              : isFree
+              ? "free"
+              : isMerged
+              ? "merged_contract"
+              : isUnconfirmed
+              ? "unconfirmed"
+              : Number(fl.deposit_manwon) > 0 ||
+                Number(fl.rent_manwon) > 0 ||
+                Boolean(fl.tenant_name) ||
+                fl.lease_state === "임대중"
+              ? "occupied"
+              : "unconfirmed";
             const rawExpiry = String(fl.lease_end || fl.lease_expiry || "").trim();
             const parsedExp = parseLeaseExpiryDate(rawExpiry);
             const exclSqm = Number(fl.exclusive_area_sqm ?? fl.exclusiveAreaSqm);
@@ -626,30 +653,11 @@ export function RentRollGrid({
 
   // Summary calculations
   const totals = useMemo(() => {
-    const totalDeposit =
-      Math.round(
-        rows.reduce(
-          (s, r) => s + (r.status !== "vacant" && r.status !== "owner" ? r.depositManwon || 0 : 0),
-          0
-        ) * 10
-      ) / 10;
-    const totalRent =
-      Math.round(
-        rows.reduce(
-          (s, r) =>
-            s + (r.status !== "vacant" && r.status !== "owner" ? r.monthlyRentManwon || 0 : 0),
-          0
-        ) * 10
-      ) / 10;
-    const totalMaintenance =
-      Math.round(
-        rows.reduce(
-          (s, r) =>
-            s + (r.status !== "vacant" && r.status !== "owner" ? r.maintenanceManwon || 0 : 0),
-          0
-        ) * 10
-      ) / 10;
-    const annualRent = Math.round(totalRent * 12 * 10) / 10;
+    const summary = summarizeRentRollContracts(rows);
+    const totalDeposit = summary.totalDepositManwon;
+    const totalRent = summary.totalMonthlyRentManwon;
+    const totalMaintenance = summary.totalMaintenanceManwon;
+    const annualRent = summary.annualRentManwon;
 
     let grossYieldPct: number | null = null;
     let noiCapRatePct: number | null = null;
@@ -665,42 +673,9 @@ export function RentRollGrid({
       noiCapRatePct = (annualNoi / askingPriceManwon) * 100;
     }
 
-    const groupsWithAmounts = new Set<string>();
-    for (const r of rows) {
-      const grp = String(r.contractGroup || "").trim();
-      if (
-        grp &&
-        r.status === "occupied" &&
-        ((r.depositManwon || 0) > 0 || (r.monthlyRentManwon || 0) > 0)
-      ) {
-        groupsWithAmounts.add(grp);
-      }
-    }
-    const seenConfirmedGroups = new Set<string>();
-    const seenAllGroups = new Set<string>();
-    let confirmedCount = 0;
-    let unenteredCount = 0;
-    for (const r of rows) {
-      if (r.status === "vacant") continue;
-      const grp = String(r.contractGroup || "").trim();
-      if (grp) seenAllGroups.add(grp);
-      const hasAmounts =
-        (r.depositManwon || 0) > 0 ||
-        (r.monthlyRentManwon || 0) > 0 ||
-        r.status === "owner";
-      if (hasAmounts || (grp && groupsWithAmounts.has(grp))) {
-        if (grp) {
-          if (!seenConfirmedGroups.has(grp)) {
-            seenConfirmedGroups.add(grp);
-            confirmedCount += 1;
-          }
-        } else {
-          confirmedCount += 1;
-        }
-      } else if (r.status === "occupied") {
-        unenteredCount += 1;
-      }
-    }
+    const basicFilledCount = rows.filter((r) =>
+      Boolean(r.floor?.trim() && (r.unit?.trim() || r.use?.trim()))
+    ).length;
 
     return {
       totalDeposit,
@@ -710,14 +685,20 @@ export function RentRollGrid({
       capRate: grossYieldPct,
       grossYieldPct,
       noiCapRatePct,
-      confirmedCount,
-      unenteredCount,
-      groupedContractCount: seenAllGroups.size,
+      confirmedCount: summary.confirmedContractCount,
+      unenteredCount: summary.unenteredOccupiedCount,
+      confirmedUnitCount: summary.confirmedUnitCount,
+      totalUnitCount: summary.totalUnitCount,
+      unconfirmedUnitCount: summary.unconfirmedUnitCount,
+      groupedContractCount: summary.groupedContractCount,
+      basicFilledCount,
     };
   }, [rows, askingPriceManwon]);
 
   const activeRow =
-    activeCell && rows[activeCell.rowIdx] ? rows[activeCell.rowIdx] : null;
+    (activeCell && rows[activeCell.rowIdx]) ||
+    (activeRowId ? rows.find((r) => r.id === activeRowId) : null) ||
+    null;
   const showExclusiveCol =
     showExclusiveArea || rows.some((r) => (r.exclusiveAreaSqm ?? 0) > 0);
 
@@ -932,13 +913,13 @@ export function RentRollGrid({
         aria-label="층별 임대차 현황 입력표"
         className="overflow-hidden rounded-lg border border-[#CBD5E1] bg-white"
       >
-        <div className="overflow-x-auto">
+        <div data-testid="rent-roll-scroll-container" className="overflow-x-auto">
           <table className={`w-full ${showAllColumns ? "min-w-[1080px]" : "min-w-[680px]"} border-collapse text-sm`}>
             <thead>
               <tr className="bg-[#1E293B] text-white text-sm font-bold">
-                <th className="sticky left-0 z-20 bg-[#1E293B] py-2.5 px-1.5 text-center min-w-[64px] border-r border-slate-700">층</th>
+                <th className="sticky left-0 z-20 bg-[#1E293B] py-2.5 px-1.5 text-center w-[64px] min-w-[64px] border-r border-slate-700">층</th>
                 {showAllColumns && (
-                  <th className="sticky left-[64px] z-20 bg-[#1E293B] py-2.5 px-1.5 text-center min-w-[88px] border-r border-slate-700">호실</th>
+                  <th className="sticky left-[64px] z-20 bg-[#1E293B] py-2.5 px-1.5 text-center w-[88px] min-w-[88px] border-r border-slate-700">호실</th>
                 )}
                 <th className="py-2.5 px-2 text-left min-w-[130px] border-r border-slate-700">임차인</th>
                 <th className="py-2.5 px-2 text-left min-w-[120px] border-r border-slate-700">업종/용도</th>
@@ -972,14 +953,22 @@ export function RentRollGrid({
                 </tr>
               )}
               {rows.map((row, idx) => {
-                const isVacant = row.status === "vacant";
-                const isOwner = row.status === "owner";
+                const effectiveStatus = resolveEffectiveRentRollStatus(row);
+                const isVacant = effectiveStatus === "vacant";
+                const isOwner = effectiveStatus === "owner";
+                const isUnconfirmed = effectiveStatus === "unconfirmed";
+                const isFree = effectiveStatus === "free";
+                const isMergedContract = effectiveStatus === "merged_contract";
+                const isAmountExcluded =
+                  isVacant || isOwner || isUnconfirmed || isFree || isMergedContract;
                 const isSuspicious = Boolean(row.unitMistakeWarning);
                 const rowKey = row.id || String(idx);
                 const isActiveResumeRow = Boolean(activeRowId && row.id === activeRowId);
                 const stickyBg = isVacant
                   ? "bg-[#FFFBEB]"
-                  : isOwner
+                  : isUnconfirmed
+                  ? "bg-[#FFF7ED]"
+                  : isOwner || isFree || isMergedContract
                   ? "bg-[#F8FAFC]"
                   : isSuspicious
                   ? "bg-[#FEFCE8]"
@@ -1005,7 +994,9 @@ export function RentRollGrid({
                         ? "bg-blue-50/60"
                         : isVacant
                         ? "bg-amber-50/40"
-                        : isOwner
+                        : isUnconfirmed
+                        ? "bg-orange-50/40"
+                        : isOwner || isFree || isMergedContract
                         ? "bg-slate-50/80"
                         : isSuspicious
                         ? "bg-[#FEFCE8]"
@@ -1015,7 +1006,7 @@ export function RentRollGrid({
                     }`}
                   >
                     {/* Floor */}
-                    <td className={`sticky left-0 z-10 ${stickyBg} p-1 min-w-[64px] border-r border-[#E2E8F0]`}>
+                    <td className={`sticky left-0 z-10 ${stickyBg} p-1 w-[64px] min-w-[64px] border-r border-[#E2E8F0]`}>
                       <input
                         type="text"
                         aria-label={`${idx + 1}행 층`}
@@ -1034,7 +1025,7 @@ export function RentRollGrid({
 
                     {/* Unit */}
                     {showAllColumns && (
-                      <td className={`sticky left-[64px] z-10 ${stickyBg} p-1 min-w-[88px] border-r border-[#E2E8F0]`}>
+                      <td className={`sticky left-[64px] z-10 ${stickyBg} p-1 w-[88px] min-w-[88px] border-r border-[#E2E8F0]`}>
                         <input
                           type="text"
                           aria-label={`${idx + 1}행 호실`}
@@ -1203,15 +1194,25 @@ export function RentRollGrid({
                         data-rr-cell={`${idx}:depositManwon`}
                         data-rr-row={idx}
                         data-rr-col="depositManwon"
-                        disabled={isVacant || isOwner}
+                        disabled={isAmountExcluded}
                         value={
-                          isVacant || isOwner
+                          isAmountExcluded
                             ? ""
                             : cellDraft?.key === `${rowKey}:depositManwon`
                             ? cellDraft.value
                             : row.depositManwon || ""
                         }
-                        placeholder={isVacant || isOwner ? "-" : "미입력"}
+                        placeholder={
+                          isMergedContract
+                            ? "통합"
+                            : isFree
+                            ? "무상"
+                            : isUnconfirmed
+                            ? "미확인"
+                            : isVacant || isOwner
+                            ? "-"
+                            : "미입력"
+                        }
                         onFocus={() => {
                           setActiveCell({ rowIdx: idx, colKey: "depositManwon" });
                           setCellDraft({
@@ -1232,7 +1233,7 @@ export function RentRollGrid({
                         }}
                         onKeyDown={(e) => handleKeyDown(e, idx, "depositManwon")}
                         className={`w-full h-9 rounded-md border border-transparent px-1.5 text-right font-extrabold text-sm tabular-nums outline-none ${
-                          isVacant || isOwner
+                          isAmountExcluded
                             ? "bg-transparent text-[#94A3B8] cursor-not-allowed"
                             : "hover:border-slate-300 focus:border-[#1D4ED8] focus:bg-white bg-transparent text-[#0F172A]"
                         }`}
@@ -1248,15 +1249,25 @@ export function RentRollGrid({
                         data-rr-cell={`${idx}:monthlyRentManwon`}
                         data-rr-row={idx}
                         data-rr-col="monthlyRentManwon"
-                        disabled={isVacant}
+                        disabled={isVacant || isFree || isUnconfirmed || isMergedContract}
                         value={
-                          isVacant
+                          isVacant || isFree || isUnconfirmed || isMergedContract
                             ? ""
                             : cellDraft?.key === `${rowKey}:monthlyRentManwon`
                             ? cellDraft.value
                             : row.monthlyRentManwon || ""
                         }
-                        placeholder={isVacant ? "-" : "미입력"}
+                        placeholder={
+                          isMergedContract
+                            ? "통합"
+                            : isFree
+                            ? "무상"
+                            : isUnconfirmed
+                            ? "미확인"
+                            : isVacant
+                            ? "-"
+                            : "미입력"
+                        }
                         onFocus={() => {
                           setActiveCell({ rowIdx: idx, colKey: "monthlyRentManwon" });
                           setCellDraft({
@@ -1279,7 +1290,7 @@ export function RentRollGrid({
                         }}
                         onKeyDown={(e) => handleKeyDown(e, idx, "monthlyRentManwon")}
                         className={`w-full h-9 rounded-md border border-transparent px-1.5 text-right font-extrabold text-sm tabular-nums outline-none ${
-                          isVacant
+                          isVacant || isFree || isUnconfirmed || isMergedContract
                             ? "bg-transparent text-[#94A3B8]"
                             : "hover:border-slate-300 focus:border-[#1D4ED8] focus:bg-white bg-transparent text-[#1D4ED8]"
                         }`}
@@ -1296,15 +1307,15 @@ export function RentRollGrid({
                           data-rr-cell={`${idx}:maintenanceManwon`}
                           data-rr-row={idx}
                           data-rr-col="maintenanceManwon"
-                          disabled={isVacant}
+                          disabled={isVacant || isUnconfirmed || isMergedContract}
                           value={
-                            isVacant
+                            isVacant || isUnconfirmed || isMergedContract
                               ? ""
                               : cellDraft?.key === `${rowKey}:maintenanceManwon`
                               ? cellDraft.value
                               : row.maintenanceManwon || ""
                           }
-                          placeholder={isVacant ? "-" : "미입력"}
+                          placeholder={isVacant ? "-" : isUnconfirmed ? "미확인" : "미입력"}
                           onFocus={() => {
                             setActiveCell({ rowIdx: idx, colKey: "maintenanceManwon" });
                             setCellDraft({
@@ -1327,7 +1338,7 @@ export function RentRollGrid({
                           }}
                           onKeyDown={(e) => handleKeyDown(e, idx, "maintenanceManwon")}
                           className={`w-full h-9 rounded-md border border-transparent px-1 text-right font-semibold text-sm tabular-nums outline-none ${
-                            isVacant
+                            isVacant || isUnconfirmed || isMergedContract
                               ? "bg-transparent text-[#94A3B8]"
                               : "hover:border-slate-300 focus:border-[#1D4ED8] focus:bg-white bg-transparent text-[#334155]"
                           }`}
@@ -1357,23 +1368,28 @@ export function RentRollGrid({
                     )}
 
                     {/* Status Select */}
-                    <td className="p-1 min-w-[124px] border-r border-[#E2E8F0]">
+                    <td className="p-1 min-w-[136px] border-r border-[#E2E8F0]">
                       <select
                         aria-label={`${row.floor || `${idx + 1}행`} ${row.unit || ""} 임대 상태`.trim()}
                         data-testid={`rentroll-status-select-${idx}`}
-                        value={row.status}
+                        value={effectiveStatus}
                         onChange={(e) => handleStatusChange(idx, e.target.value as RentRollStatus)}
                         className={`min-h-[44px] w-full rounded-md border px-2 py-1 text-sm font-bold cursor-pointer outline-none focus:border-[#1D4ED8] ${
                           isVacant
                             ? "border-amber-300 bg-amber-50 text-[#92400E]"
-                            : isOwner
+                            : isUnconfirmed
+                            ? "border-orange-300 bg-orange-50 text-[#9A3412]"
+                            : isOwner || isFree || isMergedContract
                             ? "border-slate-300 bg-slate-100 text-[#334155]"
                             : "border-[#CBD5E1] bg-white text-[#1E293B]"
                         }`}
                       >
                         <option value="occupied">임대 중</option>
+                        <option value="unconfirmed">임대 여부 미확인</option>
                         <option value="vacant">공실</option>
                         <option value="owner">자가사용</option>
+                        <option value="free">무상 임대</option>
+                        <option value="merged_contract">다른 호실 통합계약</option>
                       </select>
                     </td>
 
@@ -1500,10 +1516,18 @@ export function RentRollGrid({
                 합계 ({rows.length}개 호실)
               </span>
               <span
+                data-testid="rent-roll-basic-counts"
+                className="text-sm font-bold text-[#334155] tabular-nums"
+              >
+                · 기본 정보 {totals.basicFilledCount}/{totals.totalUnitCount}
+              </span>
+              <span
                 data-testid="rent-roll-contract-counts"
                 className="text-sm font-bold text-[#475569] tabular-nums"
               >
-                · 계약 확인 {totals.confirmedCount}건 / 미입력 {totals.unenteredCount}건
+                {totals.unconfirmedUnitCount > 0
+                  ? `· 계약 확인 ${totals.confirmedUnitCount}/${totals.totalUnitCount}호실 (미확인 ${totals.unconfirmedUnitCount}호실)`
+                  : `· 계약 확인 ${totals.confirmedUnitCount}/${totals.totalUnitCount}호실 · 계약 확인 ${totals.confirmedCount}건 / 미입력 ${totals.unenteredCount}건`}
                 {totals.groupedContractCount > 0
                   ? ` (통합계약 ${totals.groupedContractCount}건)`
                   : ""}
@@ -1542,7 +1566,7 @@ export function RentRollGrid({
               </div>
             </div>
             <div className="flex items-baseline justify-between sm:block">
-              <div className="text-sm font-semibold text-[#64748B]">월 임대료 합계</div>
+              <div className="text-sm font-semibold text-[#64748B]">확인분 월합계</div>
               <div className="text-sm sm:text-base font-extrabold text-[#1D4ED8] tabular-nums">
                 {formatKoreanCurrencyReadout(totals.totalRent).replace(/^=\s*/, "") ||
                   `${totals.totalRent.toLocaleString()}만 원`}

@@ -40,6 +40,7 @@ export interface BlockSelectionGridProps {
   cadence?: "daily" | "weekly" | "monthly";
   sectionHasContent?: Record<string, boolean>;
   onJumpToSection?: (sectionId: string) => void;
+  defaultExpanded?: boolean;
 }
 
 export function BlockSelectionGrid({
@@ -49,7 +50,9 @@ export function BlockSelectionGrid({
   cadence = "monthly",
   sectionHasContent,
   onJumpToSection,
+  defaultExpanded = false,
 }: BlockSelectionGridProps) {
+  const [isExpanded, setIsExpanded] = React.useState<boolean>(defaultExpanded);
   const visibleBlocks = availableBlocks.filter((b) =>
     cadence === "monthly" ? true : b.id !== "market_data",
   );
@@ -57,6 +60,7 @@ export function BlockSelectionGrid({
     const found = sections.find((s) => s.id === id);
     return found ? found.enabled : true;
   };
+  const enabledCount = visibleBlocks.filter((b) => isEnabled(b.id)).length;
   const emptyEnabledBlocks = visibleBlocks.filter(
     (b) => isEnabled(b.id) && sectionHasContent && sectionHasContent[b.id] === false,
   );
@@ -71,17 +75,29 @@ export function BlockSelectionGrid({
         <div className="flex items-center gap-1.5">
           <LayoutGrid className="h-4 w-4 text-blue-700" aria-hidden="true" />
           <h3 className="text-sm font-extrabold text-slate-900">
-            포함 코너
+            포함 코너 ({enabledCount}/{visibleBlocks.length})
           </h3>
         </div>
-        <span className="text-sm font-medium text-slate-600">
-          {isEnabled("featured_deals")
-            ? "켜진 코너만 보입니다 · 추천 매물 포함 시 (광고)·수신거부 자동 표기"
-            : "켜진 코너만 고객 화면에 보입니다"}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm font-medium text-slate-600 hidden sm:inline">
+            {isEnabled("featured_deals")
+              ? "켜진 코너만 보입니다 · 추천 매물 포함 시 (광고)·수신거부 자동 표기"
+              : "켜진 코너만 고객 화면에 보입니다"}
+          </span>
+          <button
+            type="button"
+            data-testid="toggle-block-selection-grid-btn"
+            aria-expanded={isExpanded}
+            onClick={() => setIsExpanded((prev) => !prev)}
+            className="min-h-[44px] rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-bold text-slate-800 hover:bg-slate-50 cursor-pointer"
+          >
+            {isExpanded ? "코너 설정 접기 ▴" : "코너 설정 펼치기 ▾"}
+          </button>
+        </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className={isExpanded ? "space-y-2.5" : "hidden"}>
+        <div className="flex flex-wrap items-center gap-2">
         {visibleBlocks.map((block) => {
           const enabled = isEnabled(block.id);
           const hasContent = sectionHasContent ? sectionHasContent[block.id] : undefined;
@@ -139,27 +155,28 @@ export function BlockSelectionGrid({
             </button>
           );
         })}
-      </div>
-
-      {emptyEnabledBlocks.length > 0 && onJumpToSection && (
-        <div
-          data-testid="block-empty-jump-links"
-          className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2 text-sm"
-        >
-          <span className="font-bold text-amber-900">미작성 코너 바로 채우기:</span>
-          {emptyEnabledBlocks.map((block) => (
-            <button
-              key={block.id}
-              type="button"
-              data-testid={`block-jump-${block.id}`}
-              onClick={() => onJumpToSection(block.id)}
-              className="inline-flex min-h-[36px] items-center rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1 text-sm font-bold text-amber-950 hover:bg-amber-100 cursor-pointer"
-            >
-              {block.label} 입력 →
-            </button>
-          ))}
         </div>
-      )}
+
+        {emptyEnabledBlocks.length > 0 && onJumpToSection && (
+          <div
+            data-testid="block-empty-jump-links"
+            className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2 text-sm"
+          >
+            <span className="font-bold text-amber-900">미작성 코너 바로 채우기:</span>
+            {emptyEnabledBlocks.map((block) => (
+              <button
+                key={block.id}
+                type="button"
+                data-testid={`block-jump-${block.id}`}
+                onClick={() => onJumpToSection(block.id)}
+                className="inline-flex min-h-[36px] items-center rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1 text-sm font-bold text-amber-950 hover:bg-amber-100 cursor-pointer"
+              >
+                {block.label} 입력 →
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
     </section>
   );
 }

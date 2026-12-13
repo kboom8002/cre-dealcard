@@ -11,16 +11,20 @@ import {
   syncActiveBrokerSessionStorage,
 } from "@/lib/workspace/storage-namespace";
 import {
+  resolveCanonicalImGroupKey,
+  stripImPrefixFromUuid,
+} from "@/domain/im/canonical-im-collection";
+import {
   IM_STORAGE_KEY,
   INITIAL_IM_IDS,
   INITIAL_IM_LIST,
   SAMPLE_SEED_IDS,
-  UUID_REGEX,
   buildImItemFromDealCardRecord,
   cleanBrokerPlaceholder,
   createBlankImItem,
   formatPhoneHyphen,
   isRealUploadedPhotoUrl,
+  isSampleSeedImItem,
   resolveKnownTestAssetUrl,
   sortImWorkspaceItems,
   type ImListItem,
@@ -57,8 +61,34 @@ export function tryBuildImItemFromDealCardCache(
   }
 }
 
+export function resolveImTargetCandidates(
+  list: ImListItem[],
+  queryId: string | null,
+  exactImId: string | null = null
+): { match?: ImListItem; ambiguous: ImListItem[] } {
+  if (!queryId && !exactImId) return { match: undefined, ambiguous: [] };
+  if (exactImId) {
+    const exact = list.find(
+      (i) => i.id === exactImId || (i.canonicalId && i.canonicalId === exactImId)
+    );
+    if (exact) return { match: exact, ambiguous: [] };
+  }
+  if (queryId) {
+    const directIdMatch = list.find(
+      (i) => i.id === queryId || (i.canonicalId && i.canonicalId === queryId)
+    );
+    if (directIdMatch) return { match: directIdMatch, ambiguous: [] };
+
+    const bldMatches = list.filter((i) => i.buildingId === queryId);
+    if (bldMatches.length === 1) return { match: bldMatches[0], ambiguous: [] };
+    if (bldMatches.length > 1) return { match: undefined, ambiguous: bldMatches };
+  }
+  return { match: undefined, ambiguous: [] };
+}
+
 export interface UseImServerHydrationOptions {
   buildingIdParam: string | null;
+  exactImIdParam?: string | null;
   isFreshParam?: boolean;
   initialFreshStarterItem?: ImListItem | null;
   initialHydrationDoneRef: React.MutableRefObject<boolean>;
@@ -78,6 +108,7 @@ export interface UseImServerHydrationOptions {
   setItems: React.Dispatch<React.SetStateAction<ImListItem[]>>;
   setSelectedId: React.Dispatch<React.SetStateAction<string>>;
   setMissingTargetBuildingId?: React.Dispatch<React.SetStateAction<string | null>>;
+  setAmbiguousTargetCandidates?: React.Dispatch<React.SetStateAction<ImListItem[]>>;
   setIsHydrated: React.Dispatch<React.SetStateAction<boolean>>;
   setBrokerName: React.Dispatch<React.SetStateAction<string>>;
   setBrokerageName: React.Dispatch<React.SetStateAction<string>>;
@@ -87,10 +118,12 @@ export interface UseImServerHydrationOptions {
   persistImItems: (next: ImListItem[], explicitUserId?: string | null) => void;
   onFreshDraftCreated?: (buildingId: string) => void;
   onLoadError?: (message: string) => void;
+  onLoadSuccess?: () => void;
 }
 
 export function useImServerHydration({
   buildingIdParam,
+  exactImIdParam = null,
   isFreshParam = false,
   initialFreshStarterItem = null,
   initialHydrationDoneRef,
@@ -106,6 +139,7 @@ export function useImServerHydration({
   setItems,
   setSelectedId,
   setMissingTargetBuildingId,
+  setAmbiguousTargetCandidates,
   setIsHydrated,
   setBrokerName,
   setBrokerageName,
@@ -115,11 +149,16 @@ export function useImServerHydration({
   persistImItems,
   onFreshDraftCreated,
   onLoadError,
+  onLoadSuccess,
 }: UseImServerHydrationOptions) {
   const onLoadErrorRef = useRef(onLoadError);
   onLoadErrorRef.current = onLoadError;
+  const onLoadSuccessRef = useRef(onLoadSuccess);
+  onLoadSuccessRef.current = onLoadSuccess;
+  const profileUidPromiseRef = useRef<Promise<string | null> | null>(null);
+  const summaryHydratedRef = useRef(false);
   useEffect(() => {
-    fetch("/api/broker/profile")
+    profileUidPromiseRef.current = fetch("/api/broker/profile")
       .then((res) => {
         if (res.status === 401 || res.status === 403) {
           purgeWorkspaceClientStorage();
@@ -130,8 +169,10 @@ export function useImServerHydration({
         return res.ok ? res.json() : null;
       })
       .then((json) => {
-        const p = json?.data;
-        if (!p) return;
+        const p =
+          json?.data ||
+          (json?.userId ? { user_id: json.userId, id: json.userId } : null);
+        if (!p) return null;
         const profileUid = normalizeWorkspaceUserId(
           p.id || p.user_id || p.broker?.user_id || p.broker?.id
         );
@@ -178,8 +219,15 @@ export function useImServerHydration({
                   (it) =>
                     !(it?.ownerUserId && activeUid && it.ownerUserId !== activeUid)
                 );
+          if (summaryHydratedRef.current && profileUid && basePrev.length === 0) {
+            return basePrev;
+          }
           const rawSourceList =
-            basePrev.length > 0 ? sortImWorkspaceItems(basePrev) : INITIAL_IM_LIST;
+            basePrev.length > 0
+              ? sortImWorkspaceItems(basePrev)
+              : profileUid
+                ? []
+                : INITIAL_IM_LIST;
           const sourceList =
             isFreshParam &&
             initialFreshStarterItem &&
@@ -201,9 +249,11 @@ export function useImServerHydration({
           }
           return next;
         });
+        return profileUid;
       })
       .catch(() => {
         // Non-blocking fallback
+        return null;
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [persistImItems, applyItemToFormState]);
@@ -262,51 +312,32 @@ export function useImServerHydration({
         onFreshDraftCreated?.(freshStarterItem.buildingId);
       } else if (parsed.length > 0) {
         const sortedParsed = sortImWorkspaceItems(parsed);
-        const explicitMatch = initialQueryId
-          ? sortedParsed.find(
-              (i: ImListItem) =>
-                i.id === initialQueryId || i.buildingId === initialQueryId
-            )
-          : undefined;
-        const fromDcCache =
-          !explicitMatch && initialQueryId
-            ? tryBuildImItemFromDealCardCache(initialQueryId, initialUid)
-            : null;
-        const workingList = fromDcCache ? [fromDcCache, ...sortedParsed] : sortedParsed;
-        itemsRef.current = workingList;
-        setItems(workingList);
-        const match = fromDcCache || explicitMatch || (!initialQueryId ? workingList[0] : undefined);
+        itemsRef.current = sortedParsed;
+        setItems(sortedParsed);
+        const { match: explicitMatch, ambiguous } = initialQueryId
+          ? resolveImTargetCandidates(sortedParsed, initialQueryId, exactImIdParam)
+          : { match: undefined, ambiguous: [] };
+        const match = explicitMatch || (!initialQueryId ? sortedParsed[0] : undefined);
         if (match) {
           initialTargetId = match.id;
-          if ((explicitMatch || fromDcCache) && initialQueryId) {
+          if (explicitMatch && initialQueryId) {
             lastAppliedQueryIdRef.current = initialQueryId;
           }
           selectedIdRef.current = match.id;
           setSelectedId(match.id);
           applyItemToFormState(match);
           setMissingTargetBuildingId?.(null);
+          setAmbiguousTargetCandidates?.([]);
         } else if (initialQueryId) {
           selectedIdRef.current = "";
           setSelectedId("");
+          if (ambiguous.length > 1) {
+            setAmbiguousTargetCandidates?.(ambiguous);
+          }
         }
       } else if (initialQueryId) {
-        const fromDcCache = tryBuildImItemFromDealCardCache(
-          initialQueryId,
-          initialUid
-        );
-        if (fromDcCache) {
-          itemsRef.current = [fromDcCache];
-          setItems([fromDcCache]);
-          initialTargetId = fromDcCache.id;
-          lastAppliedQueryIdRef.current = initialQueryId;
-          selectedIdRef.current = fromDcCache.id;
-          setSelectedId(fromDcCache.id);
-          applyItemToFormState(fromDcCache);
-          setMissingTargetBuildingId?.(null);
-        } else {
-          selectedIdRef.current = "";
-          setSelectedId("");
-        }
+        selectedIdRef.current = "";
+        setSelectedId("");
       }
     } catch {
       // ignore
@@ -317,6 +348,7 @@ export function useImServerHydration({
       : "";
     Promise.all([
       resolveBrowserBrokerUserId(),
+      profileUidPromiseRef.current ?? Promise.resolve(null),
       fetch(`/api/broker/workspace/summary${suffix}`)
         .then(async (res) => {
           if (res.status === 401 || res.status === 403) {
@@ -329,19 +361,22 @@ export function useImServerHydration({
         })
         .catch(() => ({ __networkError: true } as const)),
     ])
-      .then(([authUid, data]) => {
+      .then(([browserAuthUid, profileResolvedUid, data]) => {
+        summaryHydratedRef.current = true;
+        const authUid = browserAuthUid ?? profileResolvedUid;
         if (data && ("__httpError" in data || "__networkError" in data)) {
           onLoadErrorRef.current?.(
             "제안서(IM) 목록을 불러오지 못했습니다. 다시 불러오기를 눌러 주세요."
           );
           if (initialQueryId && !freshStarterItem) {
-            const localFound = itemsRef.current.find(
-              (i) => i.id === initialQueryId || i.buildingId === initialQueryId
+            const { match: localFound } = resolveImTargetCandidates(
+              itemsRef.current,
+              initialQueryId,
+              exactImIdParam
             );
             if (!localFound) {
               selectedIdRef.current = "";
               setSelectedId("");
-              setMissingTargetBuildingId?.(initialQueryId);
             }
           }
           return;
@@ -354,17 +389,21 @@ export function useImServerHydration({
           itemsRef.current = INITIAL_IM_LIST;
           setItems(INITIAL_IM_LIST);
           if (initialQueryId && !freshStarterItem) {
-            const unauthMatch = INITIAL_IM_LIST.find(
-              (i) => i.id === initialQueryId || i.buildingId === initialQueryId
+            const { match: unauthMatch } = resolveImTargetCandidates(
+              INITIAL_IM_LIST,
+              initialQueryId,
+              exactImIdParam
             );
             if (unauthMatch) {
               selectedIdRef.current = unauthMatch.id;
               setSelectedId(unauthMatch.id);
               applyItemToFormState(unauthMatch);
               setMissingTargetBuildingId?.(null);
+              setAmbiguousTargetCandidates?.([]);
             } else {
               selectedIdRef.current = "";
               setSelectedId("");
+              setAmbiguousTargetCandidates?.([]);
               setMissingTargetBuildingId?.(initialQueryId);
             }
           } else if (INITIAL_IM_LIST[0]) {
@@ -373,6 +412,10 @@ export function useImServerHydration({
             applyItemToFormState(INITIAL_IM_LIST[0]);
           }
           return;
+        }
+
+        if (data?.ok) {
+          onLoadSuccessRef.current?.();
         }
 
         const resolvedUid =
@@ -413,19 +456,14 @@ export function useImServerHydration({
         const hasServerArray =
           Boolean(data?.ok) &&
           (Array.isArray(data?.ims) || Array.isArray(data?.imList));
-        const serverList =
-          Array.isArray(data?.ims) && data.ims.length > 0
-            ? data.ims
-            : Array.isArray(data?.imList) && data.imList.length > 0
-            ? data.imList
-            : null;
+        const serverList: ImListItem[] | null = Array.isArray(data?.ims)
+          ? data.ims
+          : Array.isArray(data?.imList)
+          ? data.imList
+          : null;
 
-        if (
-          data?.ok &&
-          (serverList ||
-            (hasServerArray && (switchedAccount || uidChangedSinceHydration)))
-        ) {
-          const effectiveServerList: ImListItem[] = serverList || [];
+        if (data?.ok && hasServerArray && serverList !== null) {
+          const effectiveServerList: ImListItem[] = serverList;
           setItems((prev) => {
             const rawLocalBase =
               scopedLocalForResolvedUser !== null
@@ -435,12 +473,26 @@ export function useImServerHydration({
               (loc) =>
                 !(loc.ownerUserId && resolvedUid && loc.ownerUserId !== resolvedUid)
             );
-            const localMap = new Map(safePrev.map((it) => [it.id, it]));
+            const localMap = new Map<string, ImListItem>();
+            for (const it of safePrev) {
+              localMap.set(it.id, it);
+              const stripped = stripImPrefixFromUuid(it.id);
+              if (stripped) localMap.set(stripped, it);
+            }
+            const srvBldCount = new Map<string, number>();
+            for (const srv of effectiveServerList) {
+              if (srv.buildingId) {
+                srvBldCount.set(srv.buildingId, (srvBldCount.get(srv.buildingId) || 0) + 1);
+              }
+            }
             const localBldMap = new Map(safePrev.map((it) => [it.buildingId, it]));
             const srvItems: ImListItem[] = effectiveServerList.map(
               (srv: ImListItem) => {
+                const allowBldFallback = (srvBldCount.get(srv.buildingId) || 0) <= 1;
                 const local =
-                  localMap.get(srv.id) || localBldMap.get(srv.buildingId);
+                  localMap.get(srv.id) ||
+                  localMap.get(stripImPrefixFromUuid(srv.id)) ||
+                  (allowBldFallback ? localBldMap.get(srv.buildingId) : undefined);
                 const hasLocalEdits = Boolean(
                   local?.isDirty || local?.hasUnpublishedEdits
                 );
@@ -567,6 +619,14 @@ export function useImServerHydration({
               if (loc.ownerUserId && resolvedUid && loc.ownerUserId !== resolvedUid) {
                 continue;
               }
+              const isSeedRow =
+                INITIAL_IM_IDS.has(loc.id) ||
+                SAMPLE_SEED_IDS.has(loc.id) ||
+                SAMPLE_SEED_IDS.has(loc.buildingId || "") ||
+                isSampleSeedImItem(loc);
+              if (isSeedRow && !loc.isDirty) {
+                continue;
+              }
               const isExplicitlyRequested =
                 Boolean(initialQueryId) &&
                 (loc.id === initialQueryId || loc.buildingId === initialQueryId);
@@ -575,7 +635,8 @@ export function useImServerHydration({
                 (loc.id === selectedIdRef.current ||
                   loc.buildingId === selectedIdRef.current);
               const isUserCreatedOrEdited =
-                !INITIAL_IM_IDS.has(loc.id) || Boolean(loc.isDirty);
+                (!isSeedRow && Boolean(loc.isDirty)) ||
+                (loc.id.startsWith("im-doc-fresh-") && !loc.documentId);
               const locKey = normalizeDedupeKey(loc);
               const hasSameServerDeal =
                 Boolean(locKey) &&
@@ -599,27 +660,43 @@ export function useImServerHydration({
             }
             const candidateRank = (it: ImListItem): number => {
               const matchesQuery = Boolean(
-                initialQueryId && (it.id === initialQueryId || it.buildingId === initialQueryId)
+                initialQueryId &&
+                  (it.id === initialQueryId ||
+                    it.buildingId === initialQueryId ||
+                    (exactImIdParam && it.id === exactImIdParam))
               );
               const isPublished = it.status === "published";
-              const hasUuidBld = Boolean(it.buildingId && UUID_REGEX.test(it.buildingId));
-              return (matchesQuery ? 4 : 0) + (isPublished ? 2 : 0) + (hasUuidBld ? 1 : 0);
+              const canonicalGrp = resolveCanonicalImGroupKey(it);
+              return (matchesQuery ? 4 : 0) + (isPublished ? 2 : 0) + (canonicalGrp ? 1 : 0);
             };
             const prioritizedCandidates = [...localOnlyItems, ...srvItems].sort(
               (a, b) => candidateRank(b) - candidateRank(a)
             );
-            const seenBldIds = new Set<string>();
+            const seenIds = new Set<string>();
+            const seenGroupKeys = new Set<string>();
             const seenAddrTitleKeys = new Set<string>();
             const mergedDeduped = prioritizedCandidates.filter((it) => {
               const isExplicitTarget = Boolean(
-                initialQueryId && (it.id === initialQueryId || it.buildingId === initialQueryId)
+                initialQueryId &&
+                  (it.id === initialQueryId ||
+                    it.buildingId === initialQueryId ||
+                    (exactImIdParam && it.id === exactImIdParam))
               );
-              if (it.buildingId && UUID_REGEX.test(it.buildingId)) {
-                if (!isExplicitTarget && seenBldIds.has(it.buildingId)) return false;
-                seenBldIds.add(it.buildingId);
+              const canonicalToken = String(it.canonicalId || "").trim();
+              const normId = stripImPrefixFromUuid(it.id) || it.id;
+              if (normId) {
+                const idDedupeKey = canonicalToken ? `${normId}::${canonicalToken}` : normId;
+                if (!isExplicitTarget && seenIds.has(idDedupeKey)) return false;
+                seenIds.add(idDedupeKey);
+              }
+              const groupKey = resolveCanonicalImGroupKey(it);
+              if (groupKey) {
+                const dedupeKey = canonicalToken ? `${groupKey}::${canonicalToken}` : groupKey;
+                if (!isExplicitTarget && seenGroupKeys.has(dedupeKey)) return false;
+                seenGroupKeys.add(dedupeKey);
               }
               const key = normalizeDedupeKey(it);
-              if (key && !it.title.includes("(사본)")) {
+              if (key && !it.title.includes("(사본)") && !canonicalToken) {
                 if (!isExplicitTarget && seenAddrTitleKeys.has(key)) return false;
                 seenAddrTitleKeys.add(key);
               }
@@ -627,51 +704,31 @@ export function useImServerHydration({
             });
             const merged = sortImWorkspaceItems(mergedDeduped);
 
-            const explicitSrvMatch = initialQueryId
-              ? merged.find(
-                  (i) => i.id === initialQueryId || i.buildingId === initialQueryId
-                )
-              : undefined;
-            const serverDcMatch =
-              !explicitSrvMatch && initialQueryId && Array.isArray(data?.dealcards)
-                ? data.dealcards.find(
-                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                    (dc: any) =>
-                      dc &&
-                      (dc.id === initialQueryId || dc.buildingId === initialQueryId)
-                  )
-                : null;
-            const builtSrvItem = serverDcMatch
-              ? buildImItemFromDealCardRecord(serverDcMatch)
-              : null;
-            const synthesizedSrvItem = builtSrvItem
-              ? resolvedUid
-                ? { ...builtSrvItem, ownerUserId: resolvedUid }
-                : builtSrvItem
-              : null;
-            const finalMerged = synthesizedSrvItem
-              ? [synthesizedSrvItem, ...merged]
-              : merged;
-            if (finalMerged.length > 0) {
+            const { match: explicitSrvMatch, ambiguous: ambiguousSrvMatches } = initialQueryId
+              ? resolveImTargetCandidates(merged, initialQueryId, exactImIdParam)
+              : { match: undefined, ambiguous: [] };
+            const finalMerged = merged;
+            if (finalMerged.length > 0 || resolvedUid) {
               persistImItems(finalMerged, resolvedUid);
             }
 
             const resolvedList =
               finalMerged.length > 0
                 ? finalMerged
-                : INITIAL_IM_LIST.map((it) => ({
-                    ...it,
-                    ...(resolvedUid ? { ownerUserId: resolvedUid } : {}),
-                    brokerName:
-                      cleanBrokerPlaceholder(it.brokerName) ||
-                      profileDefaultsRef.current.brokerName,
-                    brokerageName:
-                      cleanBrokerPlaceholder(it.brokerageName) ||
-                      profileDefaultsRef.current.brokerageName,
-                    brokerPhone:
-                      cleanBrokerPlaceholder(it.brokerPhone) ||
-                      profileDefaultsRef.current.brokerPhone,
-                  }));
+                : resolvedUid || initialQueryId
+                  ? []
+                  : INITIAL_IM_LIST.map((it) => ({
+                      ...it,
+                      brokerName:
+                        cleanBrokerPlaceholder(it.brokerName) ||
+                        profileDefaultsRef.current.brokerName,
+                      brokerageName:
+                        cleanBrokerPlaceholder(it.brokerageName) ||
+                        profileDefaultsRef.current.brokerageName,
+                      brokerPhone:
+                        cleanBrokerPlaceholder(it.brokerPhone) ||
+                        profileDefaultsRef.current.brokerPhone,
+                    }));
             const liveFreshStarter = freshStarterItem
               ? prev.find((p) => p.id === freshStarterItem.id) || freshStarterItem
               : null;
@@ -714,107 +771,136 @@ export function useImServerHydration({
                     )
                   : undefined;
               const targetMatch = initialQueryId
-                ? synthesizedSrvItem || explicitSrvMatch || freshStarterItem
+                ? explicitSrvMatch || freshStarterItem
                 : freshStarterItem ||
                   newestActiveUserItem ||
                   firstServerUserDraft ||
                   initialTargetMatch ||
                   activeResolvedList[0];
               if (targetMatch) {
-                if ((synthesizedSrvItem || explicitSrvMatch) && initialQueryId) {
+                if (explicitSrvMatch && initialQueryId) {
                   lastAppliedQueryIdRef.current = initialQueryId;
                 }
                 selectedIdRef.current = targetMatch.id;
                 setSelectedId(targetMatch.id);
                 applyItemToFormState(targetMatch);
                 setMissingTargetBuildingId?.(null);
+                setAmbiguousTargetCandidates?.([]);
               } else if (initialQueryId && !freshStarterItem) {
                 selectedIdRef.current = "";
                 setSelectedId("");
-                setMissingTargetBuildingId?.(initialQueryId);
+                if (ambiguousSrvMatches.length > 1) {
+                  setAmbiguousTargetCandidates?.(ambiguousSrvMatches);
+                  setMissingTargetBuildingId?.(null);
+                } else {
+                  setAmbiguousTargetCandidates?.([]);
+                  setMissingTargetBuildingId?.(initialQueryId);
+                }
+              } else if (activeResolvedList.length === 0) {
+                selectedIdRef.current = "";
+                setSelectedId("");
               }
             } else if (!activeResolvedList.some((i) => i.id === selectedIdRef.current)) {
               const prevSelectedBldId = safePrev.find(
                 (p) => p.id === selectedIdRef.current
               )?.buildingId;
-              const remapped = initialQueryId
-                ? resolvedList.find(
-                    (i) => i.id === initialQueryId || i.buildingId === initialQueryId
-                  )
-                : (prevSelectedBldId &&
-                    resolvedList.find(
-                      (i) =>
-                        i.id === prevSelectedBldId ||
-                        i.buildingId === prevSelectedBldId
-                    )) ||
-                  (pendingUrlBuildingIdRef.current &&
-                    resolvedList.find(
-                      (i) =>
-                        i.id === pendingUrlBuildingIdRef.current ||
-                        i.buildingId === pendingUrlBuildingIdRef.current
-                    )) ||
-                  resolvedList[0];
-              if (remapped) {
-                selectedIdRef.current = remapped.id;
-                setSelectedId(remapped.id);
+              const remappedTarget = initialQueryId
+                ? resolveImTargetCandidates(resolvedList, initialQueryId, exactImIdParam)
+                : {
+                    match:
+                      (prevSelectedBldId &&
+                        resolvedList.find(
+                          (i) =>
+                            i.id === prevSelectedBldId ||
+                            i.buildingId === prevSelectedBldId
+                        )) ||
+                      (pendingUrlBuildingIdRef.current &&
+                        resolvedList.find(
+                          (i) =>
+                            i.id === pendingUrlBuildingIdRef.current ||
+                            i.buildingId === pendingUrlBuildingIdRef.current
+                        )) ||
+                      resolvedList[0],
+                    ambiguous: [] as ImListItem[],
+                  };
+              if (remappedTarget.match) {
+                selectedIdRef.current = remappedTarget.match.id;
+                setSelectedId(remappedTarget.match.id);
                 setMissingTargetBuildingId?.(null);
+                setAmbiguousTargetCandidates?.([]);
               } else if (initialQueryId && !freshStarterItem) {
                 selectedIdRef.current = "";
                 setSelectedId("");
-                setMissingTargetBuildingId?.(initialQueryId);
+                if (remappedTarget.ambiguous.length > 1) {
+                  setAmbiguousTargetCandidates?.(remappedTarget.ambiguous);
+                  setMissingTargetBuildingId?.(null);
+                } else {
+                  setAmbiguousTargetCandidates?.([]);
+                  setMissingTargetBuildingId?.(initialQueryId);
+                }
               }
             }
             return activeResolvedList;
           });
         } else if (scopedLocalForResolvedUser !== null) {
-          const fromDcCache =
-            scopedLocalForResolvedUser.length === 0 && initialQueryId
-              ? tryBuildImItemFromDealCardCache(initialQueryId, resolvedUid)
-              : null;
-          const nextItemsBase = fromDcCache
-            ? [fromDcCache]
-            : scopedLocalForResolvedUser.length > 0
-            ? sortImWorkspaceItems(scopedLocalForResolvedUser)
-            : INITIAL_IM_LIST;
+          const nextItemsBase =
+            scopedLocalForResolvedUser.length > 0
+              ? sortImWorkspaceItems(scopedLocalForResolvedUser)
+              : resolvedUid || initialQueryId
+                ? []
+                : INITIAL_IM_LIST;
           const nextItems =
             freshStarterItem && !nextItemsBase.some((i) => i.id === freshStarterItem.id)
               ? [freshStarterItem, ...nextItemsBase]
               : nextItemsBase;
           itemsRef.current = nextItems;
           setItems(nextItems);
-          if (scopedLocalForResolvedUser.length > 0 || fromDcCache) {
+          if (scopedLocalForResolvedUser.length > 0 || resolvedUid) {
             persistImItems(nextItems, resolvedUid);
           }
-          const nextTarget = freshStarterItem
-            ? freshStarterItem
-            : initialQueryId
-            ? nextItems.find(
-                (i) => i.id === initialQueryId || i.buildingId === initialQueryId
-              )
-            : nextItems[0];
+          const resolvedLocal = initialQueryId
+            ? resolveImTargetCandidates(nextItems, initialQueryId, exactImIdParam)
+            : { match: nextItems[0], ambiguous: [] as ImListItem[] };
+          const nextTarget = freshStarterItem ? freshStarterItem : resolvedLocal.match;
           if (nextTarget && !userInteractedRef.current) {
             selectedIdRef.current = nextTarget.id;
             setSelectedId(nextTarget.id);
             applyItemToFormState(nextTarget);
             setMissingTargetBuildingId?.(null);
+            setAmbiguousTargetCandidates?.([]);
           } else if (initialQueryId && !freshStarterItem && !nextTarget) {
             selectedIdRef.current = "";
             setSelectedId("");
-            setMissingTargetBuildingId?.(initialQueryId);
+            if (resolvedLocal.ambiguous.length > 1) {
+              setAmbiguousTargetCandidates?.(resolvedLocal.ambiguous);
+              setMissingTargetBuildingId?.(null);
+            } else {
+              setAmbiguousTargetCandidates?.([]);
+              setMissingTargetBuildingId?.(initialQueryId);
+            }
           }
         } else if (initialQueryId && !freshStarterItem) {
-          const localMatch = itemsRef.current.find(
-            (i) => i.id === initialQueryId || i.buildingId === initialQueryId
+          const resolvedLocal = resolveImTargetCandidates(
+            itemsRef.current,
+            initialQueryId,
+            exactImIdParam
           );
-          if (localMatch) {
-            selectedIdRef.current = localMatch.id;
-            setSelectedId(localMatch.id);
-            applyItemToFormState(localMatch);
+          if (resolvedLocal.match) {
+            selectedIdRef.current = resolvedLocal.match.id;
+            setSelectedId(resolvedLocal.match.id);
+            applyItemToFormState(resolvedLocal.match);
             setMissingTargetBuildingId?.(null);
+            setAmbiguousTargetCandidates?.([]);
           } else {
             selectedIdRef.current = "";
             setSelectedId("");
-            setMissingTargetBuildingId?.(initialQueryId);
+            if (resolvedLocal.ambiguous.length > 1) {
+              setAmbiguousTargetCandidates?.(resolvedLocal.ambiguous);
+              setMissingTargetBuildingId?.(null);
+            } else {
+              setAmbiguousTargetCandidates?.([]);
+              setMissingTargetBuildingId?.(initialQueryId);
+            }
           }
         }
       })

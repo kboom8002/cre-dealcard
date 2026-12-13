@@ -7,8 +7,15 @@
 import { parseLeaseExpiryDate } from './date-parser';
 import { EXAMPLE_ROW_NOTE_RE, isExampleRentRollRow } from '@/lib/rentroll/example-row';
 import { PYEONG_TO_SQM_V15 } from '@/domain/building/mobile-im/rentroll-meta';
+import { summarizeRentRollContracts } from './summarize-contracts';
 
-export type RentRollStatus = 'occupied' | 'vacant' | 'owner';
+export type RentRollStatus =
+  | 'occupied'
+  | 'vacant'
+  | 'owner'
+  | 'unconfirmed'
+  | 'free'
+  | 'merged_contract';
 
 export interface RentRollRowItem {
   id: string;
@@ -21,6 +28,7 @@ export interface RentRollRowItem {
   areaPyeong?: number;
   areaSqmIsProxy?: boolean;
   contractGroup?: string;
+  parentContractId?: string;
   legalBasis?: string;
   firstContractDate?: string;
   depositManwon: number;
@@ -443,8 +451,13 @@ export function parseTsvRentRoll(
       rawNote = '';
     }
 
+    const parsedDep = parseManwonAmount(rawDeposit);
+    const parsedRent = parseManwonAmount(rawRent);
+    const parsedMaint = parseManwonAmount(rawMaintenance);
+
     // Status resolution (guard against notes like "공실 아님" or "공실 체크 금지")
-    let status: RentRollStatus = 'occupied';
+    let status: RentRollStatus = 'unconfirmed';
+    const rawStatusTrimmed = rawStatus.trim().toLowerCase();
     const combinedStatusText = `${rawStatus} ${rawNote} ${rawExpiry} ${use}`.toLowerCase();
     const isExplicitlyNotVacant =
       combinedStatusText.includes('공실 아님') ||
@@ -455,6 +468,22 @@ export function parseTsvRentRoll(
       combinedStatusText.includes('공실 해소') ||
       combinedStatusText.includes('공실전환') ||
       combinedStatusText.includes('임대전환');
+
+    const trimmedUse = use.trim();
+    const isUsePlaceholderOrUnitToken =
+      !trimmedUse ||
+      /^(?:-|미확인|미입력|공란|없음|근린생활시설|업무시설|b?\d{1,4}호?)$/i.test(trimmedUse);
+    const trimmedExpiry = rawExpiry.trim();
+    const hasValidExpiry = Boolean(
+      trimmedExpiry && trimmedExpiry !== '-' && trimmedExpiry !== '0'
+    );
+    const hasEvidence =
+      parsedDep.manwon > 0 ||
+      parsedRent.manwon > 0 ||
+      parsedMaint.manwon > 0 ||
+      Boolean(tenantName && tenantName !== '-' && tenantName !== '미입력' && tenantName !== '미확인') ||
+      hasValidExpiry ||
+      !isUsePlaceholderOrUnitToken;
 
     if (
       combinedStatusText.includes('자가') ||
@@ -467,11 +496,31 @@ export function parseTsvRentRoll(
       (combinedStatusText.includes('공실') || combinedStatusText.includes('vacant'))
     ) {
       status = 'vacant';
+    } else if (
+      rawStatusTrimmed.includes('무상') ||
+      combinedStatusText.includes('무상임대') ||
+      combinedStatusText.includes('무료임대') ||
+      /\bfree\b/.test(rawStatusTrimmed)
+    ) {
+      status = 'free';
+    } else if (
+      rawStatusTrimmed.includes('통합') ||
+      rawStatusTrimmed.includes('merged_contract') ||
+      INTEGRATED_SECONDARY_ROW_RE.test(combinedStatusText)
+    ) {
+      status = 'merged_contract';
+    } else if (
+      rawStatusTrimmed.includes('미확인') ||
+      rawStatusTrimmed.includes('unconfirmed') ||
+      rawStatusTrimmed.includes('확인필요')
+    ) {
+      status = 'unconfirmed';
+    } else if (
+      /임대\s*중|임차\s*중|입점|occupied/.test(rawStatusTrimmed) ||
+      hasEvidence
+    ) {
+      status = 'occupied';
     }
-
-    const parsedDep = parseManwonAmount(rawDeposit);
-    const parsedRent = parseManwonAmount(rawRent);
-    const parsedMaint = parseManwonAmount(rawMaintenance);
     const parseAreaToken = (raw: string): number => {
       const s = String(raw || '').replace(/,/g, '').trim();
       const n = parseFloat(s);
@@ -537,7 +586,12 @@ export function parseTsvRentRoll(
       id: `rr-${startIdIndex + rows.length}`,
       floor: normalizeFloorName(floor || `${rows.length + 1}F`),
       unit: unit || '',
-      use: status === 'vacant' && (!use || use === '공실') ? '공실' : (use || '근린생활시설'),
+      use:
+        status === 'vacant' && (!use || use === '공실')
+          ? '공실'
+          : status === 'unconfirmed'
+            ? use || '미확인'
+            : use || '근린생활시설',
       ...(tenantName ? { tenantName } : {}),
       ...(Number.isFinite(areaSqmVal) && areaSqmVal > 0 ? { areaSqm: areaSqmVal } : {}),
       ...(areaSqmIsProxy ? { areaSqmIsProxy: true } : {}),
@@ -546,8 +600,16 @@ export function parseTsvRentRoll(
         : {}),
       ...(Number.isFinite(areaPyVal) && areaPyVal > 0 ? { areaPyeong: areaPyVal } : {}),
       depositManwon: parsedDep.manwon,
-      monthlyRentManwon: status === 'vacant' && parsedRent.manwon === 0 ? 0 : parsedRent.manwon,
-      maintenanceManwon: status === 'vacant' && parsedMaint.manwon === 0 ? 0 : parsedMaint.manwon,
+      monthlyRentManwon:
+        (status === 'vacant' || status === 'unconfirmed' || status === 'free') &&
+        parsedRent.manwon === 0
+          ? 0
+          : parsedRent.manwon,
+      maintenanceManwon:
+        (status === 'vacant' || status === 'unconfirmed' || status === 'free') &&
+        parsedMaint.manwon === 0
+          ? 0
+          : parsedMaint.manwon,
       leaseExpiry: rawExpiry,
       normalizedExpiry: expiryResult.normalized,
       isExpired: expiryResult.isExpired,
@@ -562,15 +624,10 @@ export function parseTsvRentRoll(
       ? synthesizeMissingVacantFloors(rows)
       : rows.map((r) => ({ ...r, floor: normalizeFloorName(r.floor) }));
 
-  const totalDepositManwon = Math.round(
-    finalRows.reduce((sum, r) => sum + (r.status !== 'vacant' ? r.depositManwon || 0 : 0), 0) * 10
-  ) / 10;
-  const totalMonthlyRentManwon = Math.round(
-    finalRows.reduce((sum, r) => sum + (r.status !== 'vacant' ? r.monthlyRentManwon || 0 : 0), 0) * 10
-  ) / 10;
-  const totalMaintenanceManwon = Math.round(
-    finalRows.reduce((sum, r) => sum + (r.status !== 'vacant' ? r.maintenanceManwon || 0 : 0), 0) * 10
-  ) / 10;
+  const contractSummary = summarizeRentRollContracts(finalRows);
+  const totalDepositManwon = contractSummary.totalDepositManwon;
+  const totalMonthlyRentManwon = contractSummary.totalMonthlyRentManwon;
+  const totalMaintenanceManwon = contractSummary.totalMaintenanceManwon;
 
   const summaryMessage = `${finalRows.length}개 층 행이 파싱되었습니다.${
     hasUnitMistakes ? ' (원 단위 의심 금액 자동 보정됨)' : ''
@@ -737,6 +794,7 @@ export function analyzeParsedRentRollForIm(
 
   for (const r of parsed.rows) {
     const isSynthUnconfirmed =
+      r.status === 'unconfirmed' ||
       r.id.startsWith('rr-vacant-synth-') ||
       r.use === '미확인' ||
       Boolean(r.note && /현황\s*미확인|점유\s*미확인/.test(r.note));

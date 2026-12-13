@@ -189,3 +189,111 @@ describe("R18 Data Integrity Regression Suite (D01–D05)", () => {
     expect(card.parcelLegalContext?.pnu).toBe("1168010100101230045");
   });
 });
+
+
+describe("C28 Cross-Surface Count Reconciliation & Honest Monthly Completeness", () => {
+  it("C28-1: unitIssues가 3건→2건으로 정정되면 headline·summary·briefingBody 불일치를 검출하고 일괄 2건으로 정합화한다", async () => {
+    const {
+      findEditionCrossSurfaceDivergences,
+      reconcileEditionSurfaceCount,
+    } = await import("@/lib/magazine/issue-reconcile");
+
+    const divergences = findEditionCrossSurfaceDivergences({
+      headline: "강남구 오피스 주요 거래 3건 긴급 브리핑",
+      summary: "이번 주 핵심 거래 3건 정리",
+      briefingBody: "핵심 거래 3건이 모두 상한가 부근에서 체결되었습니다.",
+      unitIssues: [
+        {
+          id: "iss-1",
+          title: "강남구 오피스 거래 2건 확정",
+          brief: "최종 집계 결과 2건으로 정정되었습니다.",
+          channel: "molit",
+          memoTone: "amber",
+          bullets: ["기존 요약: 거래 3건 완료", "신규 확인: 2건 잔금 완료"],
+        },
+      ],
+    });
+
+    expect(divergences.map((d) => d.surface)).toEqual(["headline", "summary", "briefingBody"]);
+    const reconciled = reconcileEditionSurfaceCount({
+      headline: "강남구 오피스 주요 거래 3건 긴급 브리핑",
+      summary: "이번 주 핵심 거래 3건 정리",
+      briefingBody: "핵심 거래 3건이 모두 상한가 부근에서 체결되었습니다.",
+      unitIssues: [
+        {
+          id: "iss-1",
+          title: "강남구 오피스 거래 2건 확정",
+          brief: "최종 집계 결과 2건으로 정정되었습니다.",
+          channel: "molit",
+          memoTone: "amber",
+          bullets: ["기존 요약: 거래 3건 완료", "신규 확인: 2건 잔금 완료"],
+        },
+      ],
+    });
+
+    expect(reconciled.changed).toBe(true);
+    expect(reconciled.headline).toContain("2건");
+    expect(reconciled.summary).toContain("2건");
+    expect(reconciled.briefingBody).toContain("2건");
+    expect(reconciled.unitIssues[0]?.bullets).toBeUndefined();
+  });
+
+  it("C28-2: monthly-stats 차트는 missing/partial/confirmed_zero/reference 상태를 가짜 0건이나 기준치로 덮지 않는다", async () => {
+    const { resolvePopulatedMonthlyCharts } = await import(
+      "@/app/(broker)/broker/magazine-editor/_lib/edition-payload"
+    );
+
+    const preserved = resolvePopulatedMonthlyCharts(
+      "monthly",
+      [{ id: "market_data", enabled: true }],
+      [
+        {
+          id: "chart-missing",
+          title: "강남구 월간 매매",
+          region: "강남구",
+          metric: "거래건수",
+          highlightValue: "자료를 불러오지 못했습니다",
+          buyerImplication: "잠시 후 다시 확인해 주세요.",
+          series: [],
+          sourceLabel: "국토부 실거래가",
+          sourceMode: "live_db",
+          completenessStatus: "missing",
+          isPlaceholder: true,
+        },
+        {
+          id: "chart-partial",
+          title: "서초구 월간 매매",
+          region: "서초구",
+          metric: "거래건수",
+          highlightValue: "15일 기준 잠정치 · 12건",
+          buyerImplication: "월중 집계 기준입니다.",
+          series: [{ label: "12월(잠정)", value: 12, isPartial: true }],
+          sourceLabel: "국토부 실거래가",
+          sourceMode: "live_db",
+          completenessStatus: "partial",
+        },
+        {
+          id: "chart-zero",
+          title: "종로구 월간 매매",
+          region: "종로구",
+          metric: "거래건수",
+          highlightValue: "2026년 12월 · 0건 확인",
+          buyerImplication: "확정 신고 0건입니다.",
+          series: [{ label: "12월", value: 0 }],
+          sourceLabel: "국토부 실거래가",
+          sourceMode: "live_db",
+          completenessStatus: "confirmed_zero",
+        },
+      ],
+      "gangnam",
+      "tx_count_price",
+    );
+
+    expect(preserved).toHaveLength(3);
+    expect(preserved[0]?.completenessStatus).toBe("missing");
+    expect(preserved[0]?.highlightValue).toContain("자료를 불러오지 못했습니다");
+    expect(preserved[1]?.completenessStatus).toBe("partial");
+    expect(preserved[1]?.highlightValue).toContain("잠정치");
+    expect(preserved[2]?.completenessStatus).toBe("confirmed_zero");
+  });
+});

@@ -137,7 +137,7 @@ describe("Wave 2 Track B: IM UX-01..UX-17 & R02/R03/77억 Math", () => {
 
     const missingBanner = container.querySelector('[data-testid="im-missing-target-banner"]');
     expect(missingBanner).not.toBeNull();
-    expect(missingBanner?.textContent).toContain("이 매물을 찾을 수 없습니다");
+    expect(missingBanner?.textContent).toContain("이 제안서를 찾을 수 없습니다");
     expect(container.querySelector('[data-testid="im-missing-pick-list-btn"]')).not.toBeNull();
     expect(container.querySelector('[data-testid="im-missing-create-new-btn"]')).not.toBeNull();
     expect(container.querySelector('[data-testid="im-tab-panel-specs"]')).toBeNull();

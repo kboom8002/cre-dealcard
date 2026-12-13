@@ -155,6 +155,7 @@ export function AxiosIssuesEditorPanel({
 }: AxiosIssuesEditorPanelProps) {
   const [swappingIndex, setSwappingIndex] = useState<number | null>(null);
   const [expandedToolsIdx, setExpandedToolsIdx] = useState<number | null>(null);
+  const [headerToolsExpanded, setHeaderToolsExpanded] = useState<boolean>(false);
   const [openSubtitleMap, setOpenSubtitleMap] = useState<Record<number, boolean>>({});
   const [channelFilter, setChannelFilter] = useState<NewsChannelId>("all");
   const [isRefreshingLive, setIsRefreshingLive] = useState(false);
@@ -302,6 +303,22 @@ export function AxiosIssuesEditorPanel({
           <div className="flex flex-wrap items-center gap-1.5 shrink-0">
             <button
               type="button"
+              data-testid="toggle-axios-tools-btn"
+              aria-expanded={headerToolsExpanded}
+              onClick={() => setHeaderToolsExpanded((prev) => !prev)}
+              className="min-h-[44px] inline-flex items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] px-3 py-1.5 text-sm font-bold text-[#334155] transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <span>{headerToolsExpanded ? "보조 도구 접기 ▴" : "새로고침·AI 도구 ▾"}</span>
+            </button>
+            <div
+              className={
+                headerToolsExpanded || isAiClustering || isRefreshingLive
+                  ? "flex flex-wrap items-center gap-1.5 shrink-0"
+                  : "hidden"
+              }
+            >
+            <button
+              type="button"
               data-testid="refresh-live-news-btn"
               disabled={isRefreshingLive}
               onClick={() => void handleRefreshAllLive()}
@@ -347,6 +364,7 @@ export function AxiosIssuesEditorPanel({
                   : `AI로 이슈 ${issues.length > 0 ? `${issues.length}선` : "목록"} 다시 고르기`}
               </span>
             </button>
+            </div>
           </div>
         </div>
       </div>

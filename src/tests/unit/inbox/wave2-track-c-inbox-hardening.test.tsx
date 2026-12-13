@@ -488,9 +488,9 @@ describe('Wave 2 Track C: Inbox Comprehensive Hardening (INBOX-01..22, D07, D08)
     });
 
     expect(getInboxThreadDisambiguator(dup1, [dup1, dup2])).toContain('한강캐피탈');
-    expect(formatDispatchStatusBadge('approved_issued').label).toBe('승인됨 · 전용 링크 발급 · 전달 미확인');
+    expect(formatDispatchStatusBadge('approved_issued').label).toBe('링크 발급 · 전달 미확인');
     expect(formatDispatchStatusBadge('simulated').label).toBe('시험 발송 · 실제 발송 0');
-    expect(formatDispatchStatusBadge('copy_failed').label).toBe('문구 준비됨 · 복사 실패');
+    expect(formatDispatchStatusBadge('copy_failed').label).toBe('복사 실패 · 다시 시도');
     expect(
       toDispatchHistoryEntry({
         id: 'ev-sim',

@@ -5,6 +5,7 @@ import { buildAttrsFromSsotLite } from "@/lib/ssot-adapter";
 import { projectToTeaser } from "@/domain/deal/teaser/teaser-projector";
 import { filterValidTiles } from "@/domain/teaser/filter-valid-tiles";
 import { collectSensitiveNeedles, maskNeedles } from "@/domain/public-projection/deal-card";
+import { projectPublicDealCardDisplay, resolvePublicDealCardRegion } from "@/lib/deal-card/readiness";
 import { cleanBlindPoints } from "@/lib/deal-card/blind-guard";
 import { healCorruptedRegionLabel } from "@/domain/building/dealcard-publication/banding-engine";
 import { isUuid } from "@/lib/im-lite/quick-generate-store";
@@ -300,18 +301,36 @@ export async function GET(
       ? healCorruptedRegionLabel(rawAreaSignalInput, regionFallbackSources)
       : rawAreaSignalInput;
 
+  const card4Projection = card4 ? projectPublicDealCardDisplay(card4) : null;
+  const card4Disclosure = card4?.disclosurePolicy as
+    | { regionLevel?: "dong" | "gu"; areaMode?: "exact" | "band" | "hidden" }
+    | undefined;
+  const projectedAreaSignal =
+    typeof healedAreaSignal === "string" && card4Disclosure?.regionLevel
+      ? resolvePublicDealCardRegion({
+          region: healedAreaSignal,
+          disclosurePolicy: card4Disclosure,
+        }) || healedAreaSignal
+      : healedAreaSignal;
+
   const attrs = {
     ...rawAttrs,
-    areaSignal: healedAreaSignal,
-    priceBand: card4?.priceBand || rawAttrs.priceBand || safeBuilding.price_band,
+    areaSignal: projectedAreaSignal,
+    priceBand: card4Projection?.priceBand || card4?.priceBand || rawAttrs.priceBand || safeBuilding.price_band,
     assetType: card4?.use || rawAttrs.assetType || safeBuilding.asset_type,
     investmentPosture: inferredPosture,
   };
   const teaserView = projectToTeaser(attrs);
-  const rawRegionDisplay = healCorruptedRegionLabel(
-    String(card4?.region || attrs.areaSignal || teaserView.region || safeBuilding.area_signal || "서울권역"),
+  const baseRegionDisplay = healCorruptedRegionLabel(
+    String(card4Projection?.region || card4?.region || attrs.areaSignal || teaserView.region || safeBuilding.area_signal || "서울권역"),
     regionFallbackSources
   );
+  const rawRegionDisplay = card4Disclosure?.regionLevel
+    ? resolvePublicDealCardRegion({
+        region: baseRegionDisplay,
+        disclosurePolicy: card4Disclosure,
+      }) || baseRegionDisplay
+    : baseRegionDisplay;
   const needles = collectSensitiveNeedles(safeBuilding, rawRegionDisplay);
   const sanitizeKakaoText = (text: string, fallback: string): string => {
     const masked = maskNeedles(String(text || ""), needles);
@@ -365,13 +384,14 @@ export async function GET(
   const rawTiles = (teaserView.postureHeroTiles || [
     { emoji: "💰", label: "매각가", value: priceDisplay },
     { emoji: "📍", label: "권역", value: regionDisplay },
-  ]).map((tile) =>
-    tile.label === "매각가"
-      ? { ...tile, value: priceDisplay }
-      : tile.label === "권역"
-      ? { ...tile, value: regionDisplay }
-      : tile
-  );
+  ]).map((tile) => {
+    if (tile.label === "매각가") return { ...tile, value: priceDisplay };
+    if (tile.label === "권역" || tile.label === "지역") return { ...tile, value: regionDisplay };
+    if (/면적|대지|토지|규모|연면적/.test(tile.label) && card4Projection) {
+      return { ...tile, value: card4Projection.area || (card4Disclosure?.areaMode === "hidden" ? "별도 문의" : tile.value) };
+    }
+    return tile;
+  });
   // Ensure no hardcoded dummy metrics (filter out 3.6%, 35%, 1,800만원 or fake metrics)
   const heroTiles = filterValidTiles(rawTiles)
     .filter((t) => !/3\.6%|35%|1,800만원/.test(t.value))

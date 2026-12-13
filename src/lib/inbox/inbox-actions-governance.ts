@@ -12,9 +12,16 @@ import {
   revokeShareLinkToken,
 } from '@/lib/security/share-link-tokens';
 import { updateWorkspaceItemState, WorkspaceRepositoryError } from '@/lib/workspace/workspace-repository';
+import { parseKstCallbackDate, toKstIsoString } from '@/domain/inbox/callback-schedule';
 import { isIgnorableSchemaError } from './inbox-schema-caps';
 
 type GovernanceSupabase = ReturnType<typeof createServiceClient>;
+
+/** W12: Bounded in-process idempotency cache for call notes across retries without DB. */
+const seenCallNoteIdempotencyCache = new Map<
+  string,
+  { description: string; nextCallback: Record<string, unknown> | null }
+>();
 
 /** WP-7.3E P2-10: input caps mirroring inbox-import.ts (memo ≤ 1000). */
 export const MAX_CALL_NOTE_LENGTH = 1000;
@@ -440,21 +447,67 @@ export async function handleCallNoteAction(params: {
     }
   }
 
+  const isAnonThread = /^view_/i.test(threadId) || body?.isAnonymous === true;
+  if (body?.callbackConfirmed === true && isAnonThread) {
+    return NextResponse.json(
+      { ok: false, error: '익명 열람 스레드에는 연락 약속을 확정할 수 없습니다.' },
+      { status: 400 }
+    );
+  }
+
   const rawCallbackAt = typeof body?.callbackAt === 'string' ? body.callbackAt.trim() : '';
+  const parsedCallbackDate = rawCallbackAt ? parseKstCallbackDate(rawCallbackAt) : null;
   const hasExplicitCallback =
-    body?.callbackConfirmed === true && rawCallbackAt.length > 0 && Number.isFinite(Date.parse(rawCallbackAt));
+    body?.callbackConfirmed === true && !isAnonThread && parsedCallbackDate !== null;
   const rawCallbackAction =
     body?.callbackAction === 'call' || body?.callbackAction === 'tour' || body?.callbackAction === 'send_material'
       ? body.callbackAction
       : '';
-  const nextCallback = hasExplicitCallback
-    ? {
-        at: rawCallbackAt,
-        action: rawCallbackAction as 'call' | 'tour' | 'send_material' | '',
-        confirmed: true,
-        status: 'scheduled' as const,
-      }
-    : null;
+  const nextCallback =
+    hasExplicitCallback && parsedCallbackDate
+      ? {
+          at: toKstIsoString(parsedCallbackDate),
+          action: rawCallbackAction as 'call' | 'tour' | 'send_material' | '',
+          confirmed: true,
+          status: 'scheduled' as const,
+        }
+      : null;
+
+  const clientRequestId =
+    typeof body?.idempotencyKey === 'string' && body.idempotencyKey.trim()
+      ? body.idempotencyKey.trim()
+      : typeof body?.client_request_id === 'string' && body.client_request_id.trim()
+        ? body.client_request_id.trim()
+        : typeof body?.clientRequestId === 'string' && body.clientRequestId.trim()
+          ? body.clientRequestId.trim()
+          : '';
+  const clientName =
+    typeof body?.clientName === 'string' && body.clientName.trim()
+      ? body.clientName.trim()
+      : typeof body?.client_name === 'string' && body.client_name.trim()
+        ? body.client_name.trim()
+        : '';
+  const buildingTitle =
+    typeof body?.buildingTitle === 'string' && body.buildingTitle.trim()
+      ? body.buildingTitle.trim()
+      : typeof body?.building_title === 'string' && body.building_title.trim()
+        ? body.building_title.trim()
+        : '';
+
+  const cacheKey = clientRequestId ? `${userId}::${threadId || buildingId}::${clientRequestId}` : '';
+  if (cacheKey && seenCallNoteIdempotencyCache.has(cacheKey)) {
+    const cached = seenCallNoteIdempotencyCache.get(cacheKey)!;
+    return NextResponse.json({
+      ok: true,
+      persisted: true,
+      dbPersisted: Boolean(supabaseClient && isUuid(userId)),
+      deduplicated: true,
+      action,
+      threadId,
+      description: cached.description,
+      ...(cached.nextCallback ? { nextCallback: cached.nextCallback } : {}),
+    });
+  }
 
   if (supabaseClient && isUuid(userId)) {
     const rawClientId = threadId.replace(/^(?:custom[-_]|cli-)/, '');
@@ -465,6 +518,42 @@ export async function handleCallNoteAction(params: {
         ? rawClientId
         : userId;
 
+    if (clientRequestId) {
+      try {
+        const dupRes = await supabaseClient
+          .from('activity_events')
+          .select('id, metadata')
+          .eq('actor_id', userId)
+          .eq('event_type', 'call_note_recorded')
+          .order('created_at', { ascending: false })
+          .limit(50);
+        const dupHit = Array.isArray(dupRes?.data)
+          ? dupRes.data.find((r: any) => {
+              const m = r?.metadata as Record<string, unknown> | undefined;
+              return (
+                m &&
+                String(m.client_request_id || '') === clientRequestId &&
+                (!threadId || !m.thread_id || String(m.thread_id) === threadId)
+              );
+            })
+          : null;
+        if (dupHit) {
+          return NextResponse.json({
+            ok: true,
+            persisted: true,
+            dbPersisted: true,
+            deduplicated: true,
+            action,
+            threadId,
+            description,
+            ...(nextCallback ? { nextCallback } : {}),
+          });
+        }
+      } catch {
+        // non-blocking dedupe check
+      }
+    }
+
     const { error: eventErr } = await supabaseClient.from('activity_events').insert({
       actor_id: userId,
       event_type: 'call_note_recorded',
@@ -474,6 +563,9 @@ export async function handleCallNoteAction(params: {
         thread_id: threadId || null,
         raw_client_id: rawClientId || null,
         building_id: buildingId || null,
+        client_name: clientName || null,
+        building_title: buildingTitle || null,
+        ...(clientRequestId ? { client_request_id: clientRequestId } : {}),
         note: description,
         ...(nextCallback
           ? {
@@ -497,6 +589,17 @@ export async function handleCallNoteAction(params: {
       );
     }
     dbPersisted = true;
+  }
+
+  if (cacheKey) {
+    if (seenCallNoteIdempotencyCache.size > 500) {
+      const oldestKey = seenCallNoteIdempotencyCache.keys().next().value;
+      if (oldestKey) seenCallNoteIdempotencyCache.delete(oldestKey);
+    }
+    seenCallNoteIdempotencyCache.set(cacheKey, {
+      description,
+      nextCallback,
+    });
   }
 
   appendInboxCallNote(threadId || buildingId || userId, description, '방금 전');
@@ -523,6 +626,12 @@ export async function handleUpdateCallbackStatusAction(params: {
   if (!threadId) {
     return NextResponse.json({ ok: false, error: '대상 고객(threadId)이 필요합니다.' }, { status: 400 });
   }
+  if (/^view_/i.test(threadId) || body?.isAnonymous === true) {
+    return NextResponse.json(
+      { ok: false, error: '익명 열람 스레드에는 연락 약속을 확정할 수 없습니다.' },
+      { status: 400 }
+    );
+  }
   const status =
     body?.callbackStatus === 'completed' ||
     body?.callbackStatus === 'snoozed' ||
@@ -533,7 +642,9 @@ export async function handleUpdateCallbackStatusAction(params: {
   if (!status) {
     return NextResponse.json({ ok: false, error: '올바른 약속 상태가 필요합니다.' }, { status: 400 });
   }
-  const callbackAt = typeof body?.callbackAt === 'string' ? body.callbackAt.trim() : '';
+  const rawCallbackAt = typeof body?.callbackAt === 'string' ? body.callbackAt.trim() : '';
+  const parsedCbDate = rawCallbackAt ? parseKstCallbackDate(rawCallbackAt) : null;
+  const callbackAt = parsedCbDate ? toKstIsoString(parsedCbDate) : rawCallbackAt;
   const callbackAction =
     body?.callbackAction === 'call' || body?.callbackAction === 'tour' || body?.callbackAction === 'send_material'
       ? body.callbackAction

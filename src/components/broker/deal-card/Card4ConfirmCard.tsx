@@ -150,6 +150,12 @@ export interface Card4ConfirmCardProps {
   onPreviewPoint?: (pointIndex: 0 | 1 | 2) => void;
   /** Optional contextual action slot rendered inline on the right of Section 1 header */
   headerActionsSlot?: React.ReactNode;
+  /** Optional explicit basis conflict detected when generating/reconciling manual vs ledger area */
+  areaBasisNotice?: {
+    manualLabel: string;
+    ledgerLabel: string;
+  } | null;
+  onSelectAreaBasis?: (basis: 'manual' | 'ledger') => void;
   isSaving?: boolean;
   isDirty?: boolean;
   className?: string;
@@ -250,6 +256,8 @@ export function Card4ConfirmCard({
   onFocusUnit,
   onPreviewPoint,
   headerActionsSlot,
+  areaBasisNotice,
+  onSelectAreaBasis,
   className = '',
 }: Card4ConfirmCardProps) {
   const [aiHeadlineBusy, setAiHeadlineBusy] = useState(false);
@@ -1384,6 +1392,66 @@ export function Card4ConfirmCard({
                   ⚠ 면적이 비어 있어 고객 카드에 &apos;—&apos;로 나갑니다 (예: 약 200평대)
                 </p>
               )}
+              {areaBasisNotice && (
+                <div
+                  data-testid="card4-area-basis-selector"
+                  role="region"
+                  aria-label="면적 기준 선택"
+                  className="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-sm text-amber-950 space-y-2"
+                >
+                  <p className="font-bold break-keep">
+                    직접 입력({areaBasisNotice.manualLabel})과 공부({areaBasisNotice.ledgerLabel})가 다릅니다. 사용할 기준을 고르세요.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      data-testid="card4-area-basis-manual-btn"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => {
+                        if (onSelectAreaBasis) {
+                          onSelectAreaBasis('manual');
+                        } else {
+                          onChange({
+                            ...card4,
+                            area: areaBasisNotice.manualLabel,
+                            areaBasis: 'manual',
+                          });
+                        }
+                      }}
+                      className={`min-h-[44px] px-3 py-1.5 rounded-md border text-sm font-bold cursor-pointer ${
+                        card4.areaBasis === 'manual'
+                          ? 'border-[#1D4ED8] bg-blue-50 text-[#1D4ED8]'
+                          : 'border-amber-400 bg-white hover:bg-amber-100 text-amber-950'
+                      }`}
+                    >
+                      직접 입력 ({areaBasisNotice.manualLabel})
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="card4-area-basis-ledger-btn"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => {
+                        if (onSelectAreaBasis) {
+                          onSelectAreaBasis('ledger');
+                        } else {
+                          onChange({
+                            ...card4,
+                            area: areaBasisNotice.ledgerLabel,
+                            areaBasis: 'ledger',
+                          });
+                        }
+                      }}
+                      className={`min-h-[44px] px-3 py-1.5 rounded-md border text-sm font-bold cursor-pointer ${
+                        card4.areaBasis === 'ledger'
+                          ? 'border-[#1D4ED8] bg-blue-50 text-[#1D4ED8]'
+                          : 'border-amber-400 bg-white hover:bg-amber-100 text-amber-950'
+                      }`}
+                    >
+                      공부 기준 ({areaBasisNotice.ledgerLabel})
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Item 4: 가격 */}
@@ -1683,6 +1751,45 @@ export function Card4ConfirmCard({
             className="p-3 rounded-lg bg-amber-50 border border-amber-300 text-amber-950 text-sm font-semibold"
           >
             {aiFeedback}
+          </div>
+        )}
+
+        {readiness.priceConflicts.length > 0 && (
+          <div
+            data-testid="card4-price-conflict-alert"
+            role="alert"
+            className="p-3.5 rounded-lg bg-rose-50 border border-rose-300 text-rose-950 flex flex-wrap items-center justify-between gap-3"
+          >
+            <div className="space-y-1 flex-1 min-w-0">
+              <p className="text-sm font-bold text-[#991B1B]">
+                공개 가격과 문구 안의 호가가 맞지 않습니다
+              </p>
+              {readiness.priceConflicts.map((conflict, idx) => (
+                <p key={idx} className="text-sm font-medium text-rose-900 break-keep">
+                  {conflict.reason}
+                </p>
+              ))}
+            </div>
+            <button
+              type="button"
+              data-testid="card4-price-conflict-jump-btn"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                const firstConflict = readiness.priceConflicts[0];
+                const selector =
+                  typeof firstConflict?.pointIndex === 'number'
+                    ? `#card4-point-input-${firstConflict.pointIndex}`
+                    : '#card4-headline-input';
+                const target = document.querySelector<HTMLElement>(selector);
+                if (target) {
+                  target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  target.focus();
+                }
+              }}
+              className="min-h-[44px] px-3.5 py-2 rounded-md border border-rose-400 bg-white hover:bg-rose-100 text-[#991B1B] text-sm font-bold cursor-pointer shrink-0"
+            >
+              해당 칸으로 이동
+            </button>
           </div>
         )}
 

@@ -63,6 +63,11 @@ export interface DealCardEditorColumnProps {
   onHeadlineOnlyChange?: (targetId: string, headline: string) => void;
   onFocusEditorUnit: (unitId: string) => void;
   onOpenImForBuilding: (buildingId: string) => void;
+  imTargetHref?: string;
+  imTargetStatus?: "linked" | "ambiguous" | "none";
+  onOpenImTarget?: (href: string) => void;
+  areaBasisNotice?: { manualLabel: string; ledgerLabel: string } | null;
+  onSelectAreaBasis?: (basis: "manual" | "ledger") => void;
   linkedImSummary?: LinkedImSpecSummary | null;
   justRefilledTick?: number;
 }
@@ -111,6 +116,11 @@ export function DealCardEditorColumn({
   onHeadlineOnlyChange,
   onFocusEditorUnit,
   onOpenImForBuilding,
+  imTargetHref,
+  imTargetStatus,
+  onOpenImTarget,
+  areaBasisNotice = null,
+  onSelectAreaBasis,
   linkedImSummary = null,
   justRefilledTick = 0,
 }: DealCardEditorColumnProps) {
@@ -118,6 +128,28 @@ export function DealCardEditorColumn({
   const [deliveryNoteInput, setDeliveryNoteInput] = useState("");
   const [showDeliveryForm, setShowDeliveryForm] = useState(false);
   const [isLoggingDelivery, setIsLoggingDelivery] = useState(false);
+  const isRevisitPublished = Boolean(
+    !isAwaitingMemoGeneration &&
+      !isBlankCard &&
+      !selectedMemoOnly &&
+      activeItem?.status === "sent"
+  );
+  const [isPrivateMetaExpanded, setIsPrivateMetaExpanded] = useState(!isRevisitPublished);
+  const [isPairedMemoExpanded, setIsPairedMemoExpanded] = useState(!isRevisitPublished);
+
+  useEffect(() => {
+    setIsPrivateMetaExpanded(!isRevisitPublished);
+    setIsPairedMemoExpanded(!isRevisitPublished);
+  }, [editorTargetId, isRevisitPublished]);
+
+  const jumpToEditorField = (selector: string) => {
+    const el = document.querySelector<HTMLElement>(selector);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.focus();
+    }
+  };
+
   const imReconciliation = reconcileCard4WithLinkedIm(effectiveCard4, linkedImSummary);
 
   useEffect(() => {
@@ -358,7 +390,71 @@ export function DealCardEditorColumn({
         </div>
       )}
 
-      {!isAwaitingMemoGeneration && activeItem && !selectedMemoOnly && (
+      {isRevisitPublished && activeItem && (
+        <div
+          data-testid="dealcard-revisit-overview"
+          className="rounded-xl border border-[#CBD5E1] bg-white px-4 py-3 space-y-2.5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0 space-y-0.5">
+              <p className="text-base font-extrabold text-[#0F172A] truncate">
+                {managementName.trim() ||
+                  activeItem.title ||
+                  effectiveCard4.region ||
+                  "발행된 매물"}
+              </p>
+              <p className="text-sm font-medium text-[#475569] break-keep">
+                고객 제목: {(effectiveCard4.headline || "").trim() || "미입력"} · 공개 가격:{" "}
+                {(effectiveCard4.priceBand || "").trim() || "미입력"}
+              </p>
+            </div>
+            <span
+              data-testid="dealcard-revisit-diff-status"
+              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-sm font-bold shrink-0 ${
+                previewLifecycle === "published_dirty"
+                  ? "border-amber-300 bg-amber-50 text-amber-950"
+                  : "border-emerald-200 bg-emerald-50 text-emerald-900"
+              }`}
+            >
+              {previewLifecycle === "published_dirty"
+                ? "초안 수정됨 · 반영 대기"
+                : "고객 화면과 동일"}
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              data-testid="dealcard-revisit-jump-headline"
+              onClick={() => jumpToEditorField("#card4-headline-input")}
+              className="min-h-[44px] px-3 py-1.5 rounded-lg border border-[#CBD5E1] bg-slate-50 hover:bg-slate-100 text-sm font-bold text-[#0F172A] cursor-pointer"
+            >
+              한 줄 제목 바로 고치기
+            </button>
+            <button
+              type="button"
+              data-testid="dealcard-revisit-jump-priceband"
+              onClick={() => jumpToEditorField("#card4-priceband-input")}
+              className="min-h-[44px] px-3 py-1.5 rounded-lg border border-[#CBD5E1] bg-slate-50 hover:bg-slate-100 text-sm font-bold text-[#0F172A] cursor-pointer"
+            >
+              공개 가격 바로 고치기
+            </button>
+          </div>
+        </div>
+      )}
+
+      {!isAwaitingMemoGeneration && activeItem && !selectedMemoOnly && (() => {
+        const resolvedImHref =
+          imTargetHref ||
+          `/broker/w/im?buildingId=${encodeURIComponent(liveCanonicalId || activeItem.id)}`;
+        const resolvedImStatus =
+          imTargetStatus ?? (linkedImSummary ? "linked" : "none");
+        const quickImLabel =
+          resolvedImStatus === "linked"
+            ? "연결된 IM 열기"
+            : resolvedImStatus === "ambiguous"
+            ? "IM 버전 선택"
+            : "IM 만들기";
+        return (
         <div
           data-testid="dealcard-private-meta-bar"
           className="rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 space-y-2"
@@ -368,6 +464,17 @@ export function DealCardEditorColumn({
               🔒 나만 보는 매물 관리명·코드 (고객에게 절대 비노출)
             </span>
             <div className="flex flex-wrap items-center gap-2">
+              {isRevisitPublished && (
+                <button
+                  type="button"
+                  data-testid="dealcard-private-meta-toggle"
+                  aria-expanded={isPrivateMetaExpanded}
+                  onClick={() => setIsPrivateMetaExpanded((v) => !v)}
+                  className="min-h-[44px] px-3 py-1 rounded-md border border-[#CBD5E1] bg-white hover:bg-slate-50 text-[#334155] text-sm font-bold cursor-pointer"
+                >
+                  {isPrivateMetaExpanded ? "관리 정보 접기" : "관리 정보·전달 기록 열기"}
+                </button>
+              )}
               {previewLifecycle === "published_dirty" && (
                 <button
                   type="button"
@@ -385,21 +492,25 @@ export function DealCardEditorColumn({
                 </button>
               )}
               <a
-                href={`/broker/w/im?buildingId=${encodeURIComponent(liveCanonicalId || activeItem.id)}`}
+                href={resolvedImHref}
                 data-testid="dealcard-quick-im-link"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={(e) => {
                   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
                   e.preventDefault();
-                  onOpenImForBuilding(liveCanonicalId || activeItem.id);
+                  if (onOpenImTarget) {
+                    onOpenImTarget(resolvedImHref);
+                  } else {
+                    onOpenImForBuilding(liveCanonicalId || activeItem.id);
+                  }
                 }}
                 className="min-h-[44px] px-3 py-1 rounded-md border border-[#CBD5E1] bg-slate-50 hover:bg-slate-100 text-[#0F172A] text-sm font-semibold inline-flex items-center cursor-pointer"
               >
-                {linkedImSummary ? "연결된 IM 열기" : "IM 만들기"}
+                {quickImLabel}
               </a>
             </div>
           </div>
-          {onPrivateMetaChange && (
+          {isPrivateMetaExpanded && onPrivateMetaChange && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <input
                 type="text"
@@ -421,7 +532,7 @@ export function DealCardEditorColumn({
               />
             </div>
           )}
-          {activeItem.status === "sent" && onLogDelivery && (
+          {isPrivateMetaExpanded && activeItem.status === "sent" && onLogDelivery && (
             <div className="pt-1 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
               <div className="text-sm font-medium text-[#475569]">
                 {Array.isArray(activeItem.deliveryLogs) && activeItem.deliveryLogs.length > 0
@@ -474,25 +585,61 @@ export function DealCardEditorColumn({
             </div>
           )}
         </div>
-      )}
+        );
+      })()}
 
-      <PairedMemoTopCard
-        mode={isAwaitingMemoGeneration ? "capture" : "paired"}
-        memoText={activeMemoText}
-        onMemoTextChange={onMemoTextChange}
-        onGenerateFromMemo={onGenerateFromMemo}
-        onSaveMemoOnly={onSaveMemoOnly}
-        onSkipMemoManual={onSkipMemoManual}
-        onFillSample={!selectedMemoOnly ? onFillSample : undefined}
-        showSampleFill={!isAwaitingMemoGeneration && isBlankCard && !selectedMemoOnly}
-        hasSavedMemos={hasSavedMemos}
-        onOpenMemoImportModal={onOpenMemoImportModal}
-        isGenerating={isGeneratingFromMemo}
-        memoSaveStatus={memoSaveStatus}
-        generationSource={activeGenerationSource}
-        textareaRef={memoTextareaRef}
-        selectiveApplyPrompt={selectiveApplyPrompt}
-      />
+      {isRevisitPublished && !isPairedMemoExpanded ? (
+        <div
+          data-testid="dealcard-paired-memo-collapsed"
+          className="rounded-xl border border-[#CBD5E1] bg-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2"
+        >
+          <span className="text-sm font-bold text-[#334155]">
+            원본 매물 메모 보관 중 (필요할 때만 펼쳐 확인)
+          </span>
+          <button
+            type="button"
+            data-testid="dealcard-paired-memo-toggle"
+            aria-expanded="false"
+            onClick={() => setIsPairedMemoExpanded(true)}
+            className="min-h-[44px] px-3 py-1.5 rounded-lg border border-[#CBD5E1] bg-slate-50 hover:bg-slate-100 text-sm font-bold text-[#0F172A] cursor-pointer"
+          >
+            메모 원본 보기
+          </button>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {isRevisitPublished && (
+            <div className="flex justify-end">
+              <button
+                type="button"
+                data-testid="dealcard-paired-memo-toggle"
+                aria-expanded="true"
+                onClick={() => setIsPairedMemoExpanded(false)}
+                className="min-h-[44px] px-3 py-1 rounded-lg border border-[#CBD5E1] bg-white hover:bg-slate-50 text-sm font-bold text-[#334155] cursor-pointer"
+              >
+                메모 원본 접기
+              </button>
+            </div>
+          )}
+          <PairedMemoTopCard
+            mode={isAwaitingMemoGeneration ? "capture" : "paired"}
+            memoText={activeMemoText}
+            onMemoTextChange={onMemoTextChange}
+            onGenerateFromMemo={onGenerateFromMemo}
+            onSaveMemoOnly={onSaveMemoOnly}
+            onSkipMemoManual={onSkipMemoManual}
+            onFillSample={!selectedMemoOnly ? onFillSample : undefined}
+            showSampleFill={!isAwaitingMemoGeneration && isBlankCard && !selectedMemoOnly}
+            hasSavedMemos={hasSavedMemos}
+            onOpenMemoImportModal={onOpenMemoImportModal}
+            isGenerating={isGeneratingFromMemo}
+            memoSaveStatus={memoSaveStatus}
+            generationSource={activeGenerationSource}
+            textareaRef={memoTextareaRef}
+            selectiveApplyPrompt={selectiveApplyPrompt}
+          />
+        </div>
+      )}
 
       <div
         data-testid="dealcard-card4-stage"
@@ -560,17 +707,30 @@ export function DealCardEditorColumn({
           }
           onFocusUnit={onFocusEditorUnit}
           onPreviewPoint={onPreviewPoint}
+          areaBasisNotice={areaBasisNotice}
+          onSelectAreaBasis={onSelectAreaBasis}
         />
 
         {!isAwaitingMemoGeneration && activeItem && (() => {
           const targetImBuildingId = liveCanonicalId || activeItem.id;
+          const resolvedImHref =
+            imTargetHref ||
+            `/broker/w/im?buildingId=${encodeURIComponent(targetImBuildingId)}`;
+          const resolvedImStatus =
+            imTargetStatus ?? (linkedImSummary ? "linked" : "none");
+          const openImLabel =
+            resolvedImStatus === "linked"
+              ? "연결된 제안서(IM) 열기"
+              : resolvedImStatus === "ambiguous"
+              ? "제안서(IM) 버전 선택"
+              : "이 매물로 제안서(IM) 만들기";
           return (
             <div className="flex items-center justify-between gap-2 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5">
               <span className="text-sm font-medium text-[#475569]">
                 딜카드 확인이 끝나면 상세 제안서(IM)로 바로 이어갈 수 있습니다.
               </span>
               <a
-                href={`/broker/w/im?buildingId=${encodeURIComponent(targetImBuildingId)}`}
+                href={resolvedImHref}
                 data-testid="dealcard-open-im-link"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={(e) => {
@@ -578,13 +738,15 @@ export function DealCardEditorColumn({
                     return;
                   }
                   e.preventDefault();
-                  onOpenImForBuilding(targetImBuildingId);
+                  if (onOpenImTarget) {
+                    onOpenImTarget(resolvedImHref);
+                  } else {
+                    onOpenImForBuilding(targetImBuildingId);
+                  }
                 }}
                 className="min-h-[44px] px-3 py-1.5 rounded-md bg-white hover:bg-slate-100 text-[#0F172A] border border-[#CBD5E1] text-sm font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap"
               >
-                <span>
-                  {linkedImSummary ? "연결된 제안서(IM) 열기" : "이 매물로 제안서(IM) 만들기"}
-                </span>
+                <span>{openImLabel}</span>
                 <ArrowRight className="h-4 w-4 text-[#475569]" aria-hidden="true" />
               </a>
             </div>

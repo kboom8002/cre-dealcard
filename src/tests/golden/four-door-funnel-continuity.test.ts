@@ -231,7 +231,7 @@ describe("G-UX-06: 4-Door Funnel Continuity Oracle", () => {
         "/broker/w/dealcards?buildingId=bld-test-1"
       );
       expect(screen.getByTestId("im-handoff-inbox-link").getAttribute("href")).toBe(
-        "/broker/w/inbox?buildingId=bld-test-1"
+        "/broker/w/inbox?buildingId=bld-test-1&intent=inquiries"
       );
     });
 

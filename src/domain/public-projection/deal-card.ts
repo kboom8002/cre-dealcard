@@ -324,6 +324,23 @@ export function toPublicDealCard(input: ToPublicDealCardInput): PublicDealCard {
 
   // Server-only intermediate values — NEVER returned.
   const rawAttrs = buildAttrsFromSsotLite(safeBuilding);
+  const card4Disclosure =
+    card4.disclosurePolicy && typeof card4.disclosurePolicy === 'object'
+      ? (card4.disclosurePolicy as { regionLevel?: 'dong' | 'gu'; areaMode?: 'exact' | 'band' | 'hidden' })
+      : undefined;
+  const rawAreaSignal =
+    rawAttrs.areaSignal ||
+    signalCard?.area_signal ||
+    safeBuilding.area_signal ||
+    strOrNull(card4.region) ||
+    strOrNull(imBody.region_display);
+  const projectedAttrsAreaSignal =
+    card4Disclosure?.regionLevel === 'gu' && typeof rawAreaSignal === 'string'
+      ? resolvePublicDealCardRegion({
+          region: rawAreaSignal,
+          disclosurePolicy: card4Disclosure,
+        }) || rawAreaSignal
+      : rawAreaSignal;
   const card4Posture = strOrNull(card4.posture);
   const mappedInvestmentPosture =
     card4Posture === 'value_add'
@@ -332,12 +349,7 @@ export function toPublicDealCard(input: ToPublicDealCardInput): PublicDealCard {
   const attrs: Record<string, unknown> = {
     ...rawAttrs,
     ...(mappedInvestmentPosture ? { investmentPosture: mappedInvestmentPosture } : {}),
-    areaSignal:
-      rawAttrs.areaSignal ||
-      signalCard?.area_signal ||
-      safeBuilding.area_signal ||
-      strOrNull(card4.region) ||
-      strOrNull(imBody.region_display),
+    areaSignal: projectedAttrsAreaSignal,
     priceBand:
       rawAttrs.priceBand ||
       signalCard?.price_band ||
@@ -354,6 +366,13 @@ export function toPublicDealCard(input: ToPublicDealCardInput): PublicDealCard {
 
   const needles = collectSensitiveNeedles(building ?? null, str(card4.region));
   const clean = (s: string) => maskNeedles(s, needles);
+  const baseRegionLabelForCopy = clean(str(card4.region) || str(teaserView.region) || str(safeBuilding.area_signal));
+  const resolvedRegionLabelForCopy = card4Disclosure?.regionLevel
+    ? resolvePublicDealCardRegion({
+        region: baseRegionLabelForCopy,
+        disclosurePolicy: card4Disclosure,
+      }) || baseRegionLabelForCopy
+    : baseRegionLabelForCopy;
 
   const hasMinimalData = !!(
     attrs.areaSignal ||
@@ -366,8 +385,8 @@ export function toPublicDealCard(input: ToPublicDealCardInput): PublicDealCard {
 
   // ── OG (mirrors previous generateMetadata, with card4 SSoT priority) ──
   const card4Headline =
-    card4.region || card4.use || card4.priceBand
-      ? `${str(card4.region || safeBuilding.area_signal || '서울시')} ${str(card4.use || safeBuilding.asset_type || '근린생활시설')} ${str(card4.priceBand || safeBuilding.price_band || '')}`.trim()
+    resolvedRegionLabelForCopy || card4.use || card4.priceBand
+      ? `${str(resolvedRegionLabelForCopy || '서울시')} ${str(card4.use || safeBuilding.asset_type || '근린생활시설')} ${str(card4.priceBand || safeBuilding.price_band || '')}`.trim()
       : '';
   const ogTitle = str(card4.headline)
     || str(imBody.card4Headline)
@@ -375,8 +394,8 @@ export function toPublicDealCard(input: ToPublicDealCardInput): PublicDealCard {
     || str(imBody.ogTitle)
     || str(signalCard?.title)
     || card4Headline
-    || `${safeBuilding.area_signal || '상업용 부동산'} ${safeBuilding.asset_type || '매물'} 매각`;
-  const rawArea = str(card4.region) || str(safeBuilding.area_signal) || '서울 주요';
+    || `${resolvedRegionLabelForCopy || '상업용 부동산'} ${safeBuilding.asset_type || '매물'} 매각`;
+  const rawArea = resolvedRegionLabelForCopy || '서울 주요';
   const areaFormatted = rawArea.endsWith('권역') ? rawArea : rawArea.endsWith('권') ? `${rawArea}역` : `${rawArea} 권역`;
   const card4PointsList = Array.isArray(card4.points)
     ? card4.points.filter((p: unknown): p is string => typeof p === 'string' && p.length > 0)
@@ -400,8 +419,14 @@ export function toPublicDealCard(input: ToPublicDealCardInput): PublicDealCard {
     str(signalCard?.title) ||
     card4Headline ||
     '';
-  const hookCopy = str(imBody.hookCopy) || str(body.hookCopy) || teaserView.hookCopy
-    || `${str(card4.region) || teaserView.region || '비공개 권역'} ${str(card4.use) || safeBuilding.asset_type || '빌딩'} 매각`;
+  const rawHookCopy = str(imBody.hookCopy) || str(body.hookCopy) || teaserView.hookCopy
+    || `${resolvedRegionLabelForCopy || '비공개 권역'} ${str(card4.use) || safeBuilding.asset_type || '빌딩'} 매각`;
+  const hideExactAreaInPublic =
+    card4Disclosure?.areaMode === 'hidden' || card4Disclosure?.areaMode === 'band';
+  const hookCopy =
+    hideExactAreaInPublic && /\d+(?:\.\d+)?\s*평(?!\s*(?:이상|미만|대))/.test(rawHookCopy)
+      ? `${resolvedRegionLabelForCopy || '비공개 권역'} ${str(card4.use) || safeBuilding.asset_type || '빌딩'} 매각`
+      : rawHookCopy;
   const posture = mappedInvestmentPosture || teaserView.posture || 'income';
   const postureLabel = teaserView.postureLabel || '임대수익형';
   const urgencyRaw = teaserView.urgencyTag || body.urgencyTag;
@@ -452,14 +477,14 @@ export function toPublicDealCard(input: ToPublicDealCardInput): PublicDealCard {
     assetType: str(attrs.assetType) || str(attrs.asset_type),
     askingPriceEok: bandedMidKrw !== null ? positiveOrNull(round1(bandedMidKrw / 100_000_000)) : null,
     annualRentEok: monthlyRentKrw !== null ? positiveOrNull(round1((monthlyRentKrw * 12) / 100_000_000)) : null,
-    totalFloorAreaPyung: positiveOrNull(attrs.totalFloorAreaPyung),
-    landAreaPyung: positiveOrNull(attrs.landAreaPyung),
+    totalFloorAreaPyung: hideExactAreaInPublic ? null : positiveOrNull(attrs.totalFloorAreaPyung),
+    landAreaPyung: hideExactAreaInPublic ? null : positiveOrNull(attrs.landAreaPyung),
     roomCount: positiveOrNull(spec.totalRoomCount ?? attrs.roomCount),
     averageDailyRateManwon: positiveOrNull(spec.averageDailyRate),
     occupancyRatePct: positiveOrNull(spec.occupancyRate),
     gopMarginPct: positiveOrNull(spec.gopMargin),
-    pricePerPyung: positiveOrNull(attrs.pricePerPyung),
-    comparableAvgPricePerPyung: positiveOrNull(attrs.comparableAvgPricePerPyung),
+    pricePerPyung: hideExactAreaInPublic ? null : positiveOrNull(attrs.pricePerPyung),
+    comparableAvgPricePerPyung: hideExactAreaInPublic ? null : positiveOrNull(attrs.comparableAvgPricePerPyung),
     sliderAxis2: slider
       ? { label: str(slider.label), min: Number(slider.min), max: Number(slider.max), step: Number(slider.step), unit: str(slider.unit) }
       : null,
@@ -656,11 +681,6 @@ export function toPublicDealCard(input: ToPublicDealCardInput): PublicDealCard {
     return trimmed;
   };
 
-  const card4Disclosure =
-    card4.disclosurePolicy && typeof card4.disclosurePolicy === 'object'
-      ? (card4.disclosurePolicy as { regionLevel?: 'dong' | 'gu'; areaMode?: 'exact' | 'band' | 'hidden' })
-      : undefined;
-
   const resolvedHeroArea = (() => {
     if (card4Disclosure?.areaMode === 'hidden') {
       return '별도 문의';
@@ -711,11 +731,32 @@ export function toPublicDealCard(input: ToPublicDealCardInput): PublicDealCard {
       hookCopy: clean(hookCopy),
       posture,
       postureLabel,
-      postureHeroTiles: (teaserView.postureHeroTiles || []).map((t) => ({
-        emoji: str(t.emoji),
-        label: str(t.label),
-        value: clean(str(t.label) === '매각가' && str(card4.priceBand) ? str(card4.priceBand) : str(t.value)),
-      })),
+      postureHeroTiles: (teaserView.postureHeroTiles || []).map((t) => {
+        const label = str(t.label);
+        let tileValue = str(t.value);
+        if (label === '매각가') {
+          tileValue = resolvedBandedPrice || str(card4.priceBand) || tileValue;
+        } else if (/권역|지역|위치/.test(label)) {
+          tileValue = resolvedRegionLabel || tileValue;
+        } else if (/면적|대지|토지|규모|연면적/.test(label)) {
+          if (card4Disclosure?.areaMode === 'hidden') {
+            tileValue = '별도 문의';
+          } else if (card4Disclosure?.areaMode === 'band') {
+            tileValue = resolvedHeroArea || tileValue;
+          }
+        } else if (/평당|평단가/.test(label)) {
+          if (card4Disclosure?.areaMode === 'hidden') {
+            tileValue = '별도 문의';
+          } else if (card4Disclosure?.areaMode === 'band') {
+            tileValue = '상세 확인';
+          }
+        }
+        return {
+          emoji: str(t.emoji),
+          label,
+          value: clean(tileValue),
+        };
+      }),
       bandedPrice: resolvedBandedPrice,
       bandedCapRate: str(teaserView.bandedCapRate),
       bandedArea: resolvedHeroArea,

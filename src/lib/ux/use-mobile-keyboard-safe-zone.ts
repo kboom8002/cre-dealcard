@@ -120,6 +120,7 @@ export function useMobileKeyboardSafeZone(): MobileKeyboardSafeZone {
     vv?.addEventListener("resize", handleViewportChange);
     vv?.addEventListener("scroll", handleViewportChange);
     window.addEventListener("resize", handleViewportChange);
+    window.addEventListener("orientationchange", handleViewportChange);
     document.addEventListener("focusin", handleFocusIn);
     document.addEventListener("focusout", handleFocusOut);
 
@@ -128,6 +129,7 @@ export function useMobileKeyboardSafeZone(): MobileKeyboardSafeZone {
       vv?.removeEventListener("resize", handleViewportChange);
       vv?.removeEventListener("scroll", handleViewportChange);
       window.removeEventListener("resize", handleViewportChange);
+      window.removeEventListener("orientationchange", handleViewportChange);
       document.removeEventListener("focusin", handleFocusIn);
       document.removeEventListener("focusout", handleFocusOut);
     };

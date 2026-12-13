@@ -474,12 +474,35 @@ export function DealCardListColumn({
     postureFilter === "all" &&
     hiddenNonDealMemoCount === 0;
 
+  const visibleCardCount = simpleListDealCards.length;
+  const visibleMemoCount =
+    viewMode === "simple"
+      ? includeMemosInSimpleList
+        ? filteredUnconvertedMemos.length
+        : 0
+      : originGroupFilter === "all" || originGroupFilter === "unconverted_memo"
+      ? filteredUnconvertedMemos.length
+      : 0;
+  const isListFiltered = Boolean(
+    searchQuery.trim() || originGroupFilter !== "all" || postureFilter !== "all"
+  );
+  const listBodyLabel = isRawEmpty
+    ? undefined
+    : isListFiltered
+    ? visibleMemoCount > 0
+      ? `검색 결과 카드 ${visibleCardCount}건 · 메모 ${visibleMemoCount}건`
+      : `검색 결과 카드 ${visibleCardCount}건`
+    : visibleMemoCount > 0
+    ? `딜카드 ${visibleCardCount}건 · 메모 ${visibleMemoCount}건`
+    : `딜카드 ${visibleCardCount}건`;
+
   return (
     <WorkspaceListPanel
       testId="dealcard-airtable-list"
-      bodyLabel={isRawEmpty ? undefined : <>내 딜카드 목록 {totalVisibleCount}건</>}
+      bodyLabel={listBodyLabel}
       controls={
         <>
+          <span className="sr-only">내 딜카드 목록</span>
           <button
             type="button"
             onClick={onCreateNew}

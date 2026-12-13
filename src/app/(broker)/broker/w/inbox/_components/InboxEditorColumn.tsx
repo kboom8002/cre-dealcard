@@ -47,12 +47,22 @@ export interface InboxEditorColumnProps {
   activeThread: InboxThreadItem | null;
   allThreads?: ReadonlyArray<InboxThreadItem>;
   hasAnyThreads?: boolean;
-  buildingContext?: { id: string; label: string; count: number } | null;
+  buildingContext?: {
+    id: string;
+    label: string;
+    count: number;
+    intent?: "inquiries" | "reactions";
+    viewMode?: "inquiries" | "anonymous" | "all";
+    inquiryCount?: number;
+    anonymousViewCount?: number;
+  } | null;
   editionContext?: { id?: string; label?: string } | null;
   onClearFilterContext?: () => void;
+  onViewBuildingAnonymous?: () => void;
   onShowAllSubscribers?: () => void;
   activeEditorTab?: InboxEditorTabType;
   inlineActionError: string | null;
+  aiReplyError?: string | null;
   busyAction: string | null;
   lastIssuedUrl?: string;
   kakaoHeadline: string;
@@ -112,8 +122,10 @@ export function InboxEditorColumn({
   buildingContext = null,
   editionContext = null,
   onClearFilterContext,
+  onViewBuildingAnonymous,
   onShowAllSubscribers,
   inlineActionError,
+  aiReplyError = null,
   busyAction,
   lastIssuedUrl = "",
   kakaoHeadline,
@@ -238,7 +250,9 @@ export function InboxEditorColumn({
             {editionContext && (editionContext.id || editionContext.label)
               ? "이 호 열람 확인 0건"
               : buildingContext && buildingContext.id
-              ? `${stripInternalTestPrefix(buildingContext.label)} 매물에 연결된 고객이 없습니다`
+              ? buildingContext.intent === "inquiries" && buildingContext.viewMode === "inquiries"
+                ? "이 매물에 접수된 문의가 없습니다"
+                : `${stripInternalTestPrefix(buildingContext.label)} 매물에 연결된 기록이 없습니다`
               : hasAnyThreads
               ? "고객을 고르거나 새로 등록해 주세요"
               : "첫 고객을 등록해 보세요"}
@@ -247,12 +261,27 @@ export function InboxEditorColumn({
             {editionContext && (editionContext.id || editionContext.label)
               ? "이 호에서 확인된 뉴스레터 열람 기록이 아직 없습니다. 필요하시면 전체 구독 고객 보기로 전환해 주세요."
               : buildingContext && buildingContext.id
-              ? "다른 고객에게 잘못 발송되지 않도록 선택된 매물 필터가 비어 있을 때는 발송 창을 숨깁니다."
+              ? "다른 매물이나 고객에게 잘못 발송되지 않도록 선택된 매물 범위가 비어 있을 때는 발송 창을 숨깁니다."
               : hasAnyThreads
               ? "딜카드·IM 전용 링크 발송과 승인 응대를 바로 시작할 수 있어요."
               : "고객 연락처를 등록하거나 명단을 불러오면 전용 링크 발송을 바로 시작할 수 있어요."}
           </p>
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+            {buildingContext &&
+              buildingContext.id &&
+              buildingContext.intent === "inquiries" &&
+              buildingContext.viewMode === "inquiries" &&
+              (buildingContext.anonymousViewCount ?? 0) > 0 &&
+              onViewBuildingAnonymous && (
+                <button
+                  type="button"
+                  data-testid="inbox-editor-view-building-anon-btn"
+                  onClick={onViewBuildingAnonymous}
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-blue-300 bg-blue-50 px-4 py-2 text-sm font-bold text-[#1D4ED8] hover:bg-blue-100 cursor-pointer"
+                >
+                  열람 반응 {buildingContext.anonymousViewCount}회 보기
+                </button>
+              )}
             {editionContext && (editionContext.id || editionContext.label) && onShowAllSubscribers && (
               <button
                 type="button"
@@ -352,28 +381,30 @@ export function InboxEditorColumn({
             </div>
           )}
 
-          {/* 익명 매물 반응 확인 및 고객 연결 배너 (INBOX-03) */}
+          {/* 익명 매물 반응 확인 및 고객 연결 배너 (W06 · L05) */}
           {isAnon && (
-            <div
-              data-testid="inbox-anon-convert-card"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3"
-            >
-              <div className="min-w-0 flex-1 space-y-0.5">
-                <p className="text-sm font-bold text-amber-950">
-                  [{cleanBuildingLabel}] 익명 열람 합계 {activeThread.openCount}회 · 고객 미확인
-                </p>
-                <p className="text-sm text-amber-900 break-keep">
-                  먼저 아래 매물 반응·관심 섹션을 확인하세요. 실제 통화나 문의가 확인된 경우에만 확인된 근거를 선택해 고객에 연결할 수 있습니다.
-                </p>
-              </div>
-              <button
-                type="button"
-                data-testid="inbox-convert-anon-btn"
-                onClick={() => onConvertAnonToClient?.(activeThread)}
-                className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] px-3.5 py-2 text-sm font-bold text-white transition cursor-pointer whitespace-nowrap"
+            <div className="@container">
+              <div
+                data-testid="inbox-anon-convert-card"
+                className="flex flex-col @md:flex-row @md:flex-wrap @md:items-center @md:justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3"
               >
-                문의 확인 후 고객 등록·연결
-              </button>
+                <div className="min-w-[14rem] flex-1 basis-[16rem] space-y-1">
+                  <p className="text-sm font-bold text-amber-950 break-words">
+                    {cleanBuildingLabel} · 익명 열람 {activeThread.openCount}회
+                  </p>
+                  <p className="text-sm text-amber-900 break-keep">
+                    고객 신원은 아직 확인되지 않았습니다. 실제 통화나 문의가 확인된 경우에만 근거를 선택해 고객에 연결할 수 있습니다.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  data-testid="inbox-convert-anon-btn"
+                  onClick={() => onConvertAnonToClient?.(activeThread)}
+                  className="inline-flex min-h-[44px] w-full @md:w-auto shrink-0 items-center justify-center rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] px-3.5 py-2 text-center text-sm font-bold leading-snug text-white whitespace-normal break-keep transition cursor-pointer"
+                >
+                  문의 확인 후 고객 연결
+                </button>
+              </div>
             </div>
           )}
 
@@ -955,6 +986,16 @@ export function InboxEditorColumn({
                     );
                   })}
                 </div>
+
+                {aiReplyError && (
+                  <div
+                    role="alert"
+                    data-testid="inbox-ai-reply-error"
+                    className="rounded-md border border-rose-300 bg-rose-50 px-3 py-2 text-sm font-semibold text-[#991B1B]"
+                  >
+                    {aiReplyError}
+                  </div>
+                )}
 
                 {pendingAiCandidate && (
                   <div

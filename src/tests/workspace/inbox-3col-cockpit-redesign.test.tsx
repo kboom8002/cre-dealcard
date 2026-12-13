@@ -302,7 +302,8 @@ describe("고객 소통함 3열 CRM Cockpit 재균형 & 익명 스레드 소유�
 
     const convertCard = container.querySelector('[data-testid="inbox-anon-convert-card"]');
     expect(convertCard).not.toBeNull();
-    expect(convertCard?.textContent).toContain("익명 열람 합계 3회");
+    expect(convertCard?.textContent).toContain("영등포구 양평동4가 업무시설 · 익명 열람 3회");
+    expect(convertCard?.textContent).toContain("고객 신원은 아직 확인되지 않았습니다");
     const convertBtn = container.querySelector('[data-testid="inbox-convert-anon-btn"]') as HTMLButtonElement;
     await act(async () => {
       convertBtn.click();

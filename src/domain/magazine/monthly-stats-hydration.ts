@@ -491,10 +491,10 @@ function buildBokLoanRateChart(
   return {
     id: `${regionKey}-bok_loan_rate_cap_spread`,
     regionKey,
-    regionLabel,
+    regionLabel: hasLiveRates ? `전국 금리 × ${rebOfficeRegion}` : regionLabel,
     chartType: 'bok_loan_rate_cap_spread',
     title: hasLiveRates
-      ? `기업 신규 대출금리 추이 vs ${rebOfficeRegion} 참고 수익률`
+      ? `기업 신규 대출금리(전국) 추이 vs ${rebOfficeRegion} 참고 수익률`
       : `${rebOfficeRegion} 오피스 금리·수익률 비교 예시`,
     subtitle: hasLiveRates
       ? '한국은행 예금은행 기업대출금리(신규취급액, 전국 연 %) 공식 추이와 당사 권역 참고 수익률(총임대료 기준) 비교'

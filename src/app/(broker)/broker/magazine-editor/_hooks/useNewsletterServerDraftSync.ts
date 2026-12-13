@@ -17,13 +17,17 @@ import type {
 } from "@/domain/magazine/types";
 import type { NewsletterCadence } from "@/lib/magazine/newsletter-cadence";
 import type { HonestSaveState } from "@/lib/ux/lexicon";
-import { isUuidLike } from "../_components/magazine-workspace-types";
+import {
+  isUuidLike,
+  type StatusBannerState,
+} from "../_components/magazine-workspace-types";
 
 const NEW_DRAFT_BOOTSTRAP_DEBOUNCE_MS = 1_500;
 
 export interface UseNewsletterServerDraftSyncOptions {
   hydrated: boolean;
   hasUserEdited: boolean;
+  userEditGeneration?: number;
   editionId: string | null;
   brokerId: string;
   isPublished: boolean;
@@ -34,6 +38,7 @@ export interface UseNewsletterServerDraftSyncOptions {
   summary: string;
   briefingTitle: string;
   briefingBody: string;
+  regionFocus?: string;
   marketTemp: MarketTemperature | null;
   toneStance?: NewsletterToneStance;
   showMarketTempBadge?: boolean;
@@ -56,6 +61,7 @@ export interface UseNewsletterServerDraftSyncOptions {
   }) => void;
   onServerSynced: (updatedAt: Date | string) => void;
   onSavingStatus?: (status: HonestSaveState) => void;
+  onStatusBanner?: (banner: StatusBannerState | null) => void;
 }
 
 export function useNewsletterServerDraftSync(
@@ -64,6 +70,7 @@ export function useNewsletterServerDraftSync(
   const {
     hydrated,
     hasUserEdited,
+    userEditGeneration,
     editionId,
     brokerId,
     isPublished,
@@ -74,6 +81,7 @@ export function useNewsletterServerDraftSync(
     summary,
     briefingTitle,
     briefingBody,
+    regionFocus = "",
     marketTemp,
     toneStance = "neutral",
     showMarketTempBadge = false,
@@ -92,6 +100,7 @@ export function useNewsletterServerDraftSync(
     onDraftBootstrapped,
     onServerSynced,
     onSavingStatus,
+    onStatusBanner,
   } = opts;
 
   const buildPatchPayload = useCallback((): EditionPatchPayload => {
@@ -136,6 +145,7 @@ export function useNewsletterServerDraftSync(
       ai_briefing: briefingBody.trim(),
       briefing_title: briefingTitle.trim(),
       briefing_body_md: briefingBody.trim(),
+      regionFocus: regionFocus.trim(),
       market_temp: marketTemp,
       tone_stance: toneStance,
       show_market_temp_badge: showMarketTempBadge,
@@ -183,6 +193,7 @@ export function useNewsletterServerDraftSync(
     summary,
     briefingTitle,
     briefingBody,
+    regionFocus,
     marketTemp,
     toneStance,
     showMarketTempBadge,
@@ -208,6 +219,7 @@ export function useNewsletterServerDraftSync(
         summary,
         briefingTitle,
         briefingBody,
+        regionFocus,
         marketTemp,
         toneStance,
         showMarketTempBadge,
@@ -227,6 +239,7 @@ export function useNewsletterServerDraftSync(
       summary,
       briefingTitle,
       briefingBody,
+      regionFocus,
       marketTemp,
       toneStance,
       showMarketTempBadge,
@@ -251,6 +264,7 @@ export function useNewsletterServerDraftSync(
     signature,
     getPayload: buildPatchPayload,
     initialUpdatedAt,
+    userEditGeneration,
   });
 
   const prevAutosaveStatusRef = useRef(autosave.status);
@@ -259,19 +273,53 @@ export function useNewsletterServerDraftSync(
     prevAutosaveStatusRef.current = autosave.status;
     if (prev === autosave.status) return;
 
+    if (autosave.status === "dirty") {
+      onSavingStatus?.("dirty");
+      return;
+    }
     if (autosave.status === "saving") {
       onSavingStatus?.("saving");
       return;
     }
     if (autosave.status === "saved") {
-      onServerSynced(autosave.lastSavedAt ?? new Date());
+      onServerSynced?.(autosave.lastSavedAt ?? new Date());
       return;
     }
     if (autosave.status === "conflict") {
       onSavingStatus?.("conflict");
+      onStatusBanner?.({
+        tone: "warning",
+        message:
+          "다른 탭이나 기기에서 이 호가 수정되었습니다. '서버 원고와 내 원고 비교'를 눌러 확인한 뒤 저장해 주세요.",
+      });
+      return;
     }
-    // 401/404/network errors gracefully preserve local_only draft without blocking the broker
-  }, [autosave.status, autosave.lastSavedAt, onSavingStatus, onServerSynced]);
+    if (autosave.status === "locked") {
+      onSavingStatus?.("error");
+      onStatusBanner?.({
+        tone: "warning",
+        message:
+          "이미 공개된 호수(PUBLISHED_LOCKED)는 초안 자동 저장으로 바꿀 수 없습니다. 수정 반영 또는 정정 발행을 이용해 주세요.",
+      });
+      return;
+    }
+    if (autosave.status === "error") {
+      onSavingStatus?.("error");
+      if (autosave.errorKind === "auth") {
+        onStatusBanner?.({
+          tone: "error",
+          message:
+            "로그인이 만료되었거나 권한이 없습니다(401/403). 다시 로그인해 주세요. 작성 중인 내용은 이 기기에 임시 저장됨 상태로 보존됩니다.",
+        });
+      } else {
+        onStatusBanner?.({
+          tone: "warning",
+          message:
+            "임시 저장됨 · 서버에 다시 저장해 주세요. 네트워크가 복구되면 다시 시도할 수 있습니다.",
+        });
+      }
+    }
+  }, [autosave.status, autosave.lastSavedAt, autosave.errorKind, onSavingStatus, onServerSynced, onStatusBanner]);
 
   // 2) Brand-new unsaved draft on an authenticated broker session -> bootstrap draft row & PATCH
   const latestBuildPayloadRef = useRef(buildPatchPayload);
@@ -296,6 +344,7 @@ export function useNewsletterServerDraftSync(
       isPublished ||
       Boolean(editionId) ||
       !hasUserEdited ||
+      (userEditGeneration !== undefined && userEditGeneration <= 0) ||
       !brokerId.trim() ||
       !hasAuthoredMeaningfulDraft
     ) {
@@ -380,6 +429,7 @@ export function useNewsletterServerDraftSync(
     isPublished,
     editionId,
     hasUserEdited,
+    userEditGeneration,
     brokerId,
     hasAuthoredMeaningfulDraft,
     cadence,
@@ -392,7 +442,8 @@ export function useNewsletterServerDraftSync(
     () => ({
       ...autosave,
       overwriteNow: autosave.overwrite,
+      signature,
     }),
-    [autosave],
+    [autosave, signature],
   );
 }

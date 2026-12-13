@@ -11,6 +11,7 @@ import {
   computePriorityContactSignal,
   formatClientRoleLabel,
   formatPhoneKo,
+  getInboxThreadDisambiguator,
   isAnonymousViewerThread,
   isValidCallPhone,
 } from "./inbox-types";
@@ -20,8 +21,10 @@ export type { InboxAlimtalkTemplateId };
 
 export interface InboxPreviewColumnProps {
   activeThread: InboxThreadItem | null;
+  allThreads?: ReadonlyArray<InboxThreadItem>;
   activeInboxUnitId: string | null;
   busyAction: string | null;
+  noteSaveFailure?: string | null;
   callNote?: string;
   callbackAt?: string;
   callbackAction?: "call" | "tour" | "send_material" | "";
@@ -29,6 +32,7 @@ export interface InboxPreviewColumnProps {
   onCallbackAtChange?: (next: string) => void;
   onCallbackActionChange?: (next: "call" | "tour" | "send_material" | "") => void;
   onSaveCallNote?: () => void;
+  onRetryCallNote?: () => void;
   onUpdateCallbackStatus?: (
     status: "completed" | "snoozed" | "cancelled",
     snoozeAt?: string
@@ -78,8 +82,10 @@ export interface InboxPreviewColumnProps {
 
 export function InboxPreviewColumn({
   activeThread,
+  allThreads = [],
   activeInboxUnitId,
   busyAction,
+  noteSaveFailure = null,
   callNote = "",
   callbackAt = "",
   callbackAction = "",
@@ -87,6 +93,7 @@ export function InboxPreviewColumn({
   onCallbackAtChange,
   onCallbackActionChange,
   onSaveCallNote = () => {},
+  onRetryCallNote,
   onUpdateCallbackStatus,
   confirmLockOpen,
   lockEntireBuilding,
@@ -109,6 +116,9 @@ export function InboxPreviewColumn({
 }: InboxPreviewColumnProps) {
   const prioritySignal = computePriorityContactSignal(activeThread);
   const isAnon = isAnonymousViewerThread(activeThread);
+  const disambiguator = activeThread
+    ? getInboxThreadDisambiguator(activeThread, allThreads)
+    : "";
   const [govOpen, setGovOpen] = React.useState(false);
 
   React.useEffect(() => {
@@ -154,14 +164,17 @@ export function InboxPreviewColumn({
           {/* 1. 상시 노출 다음 연락 약속 + 통화·상담 메모 + 통합 활동 타임라인 (INBOX-19: 모바일·드로어 즉시 접근 우선 배치) */}
           <InboxDispatchTimeline
             thread={activeThread}
+            disambiguator={disambiguator}
             callNote={callNote}
             callbackAt={callbackAt}
             callbackAction={callbackAction}
             busyAction={busyAction}
+            noteSaveFailure={noteSaveFailure}
             onCallNoteChange={onCallNoteChange}
             onCallbackAtChange={onCallbackAtChange}
             onCallbackActionChange={onCallbackActionChange}
             onSaveCallNote={onSaveCallNote}
+            onRetryCallNote={onRetryCallNote}
             onUpdateCallbackStatus={onUpdateCallbackStatus}
           />
 

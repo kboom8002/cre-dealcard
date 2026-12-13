@@ -32,6 +32,7 @@ import type {
 } from "./magazine-workspace-types";
 import { NewsletterPreviewCard } from "./NewsletterPreviewCard";
 import type { SendDeliveryMode } from "./NewsletterSendStepPanel";
+import type { NewsletterPublishOriginState } from "../_lib/edition-dispatch";
 
 export interface NewsletterPreviewBodyProps {
   previewLifecycle: PreviewLifecycleState;
@@ -50,6 +51,7 @@ export interface NewsletterPreviewBodyProps {
   cadence: NewsletterCadence;
   monthlyRegion: MonthlyRegionKey;
   monthlyCharts: MonthlyRegionalChart[];
+  monthlyStatsError?: string | null;
   collapseSecondaryChart?: boolean;
   formattedPreviewBriefing: string;
   unitIssues: AxiosUnitIssue[];
@@ -82,6 +84,7 @@ export function NewsletterPreviewBody({
   cadence,
   monthlyRegion,
   monthlyCharts,
+  monthlyStatsError = null,
   collapseSecondaryChart = false,
   formattedPreviewBriefing,
   unitIssues,
@@ -95,6 +98,15 @@ export function NewsletterPreviewBody({
 }: NewsletterPreviewBodyProps) {
   return (
     <>
+      {cadence === "monthly" && isSectionEnabled("market_data") && monthlyStatsError && (
+        <div
+          data-testid="preview-monthly-stats-error-notice"
+          role="alert"
+          className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-sm font-bold text-amber-950"
+        >
+          {monthlyStatsError}
+        </div>
+      )}
       <NewsletterPreviewCard
         previewLifecycle={previewLifecycle}
         activeUnitId={activeUnitId}
@@ -154,37 +166,68 @@ export function NewsletterPreviewBody({
 export function MagazineStatusBanner({
   statusBanner,
   suppressUrlInput = false,
+  retryCopyUrl = null,
+  onRetryCopyUrl,
+  hasPendingLocalDraft = false,
+  onOpenLocalDraftCompare,
 }: {
   statusBanner: StatusBannerState | null;
   suppressUrlInput?: boolean;
+  retryCopyUrl?: string | null;
+  onRetryCopyUrl?: () => void;
+  hasPendingLocalDraft?: boolean;
+  onOpenLocalDraftCompare?: () => void;
 }) {
-  if (!statusBanner) return null;
+  if (!statusBanner && !hasPendingLocalDraft) return null;
   return (
     <div
       role={
-        statusBanner.tone === "error" || statusBanner.tone === "warning"
+        statusBanner?.tone === "error" || statusBanner?.tone === "warning"
           ? "alert"
           : "status"
       }
       data-testid="newsletter-status-banner"
       className={`rounded-xl border px-4 py-3 text-sm font-bold space-y-2 ${
-        statusBanner.tone === "error"
+        statusBanner?.tone === "error"
           ? "border-rose-200 bg-rose-50 text-rose-900"
-          : statusBanner.tone === "warning"
+          : statusBanner?.tone === "warning"
             ? "border-amber-300 bg-amber-50 text-amber-950"
-            : statusBanner.tone === "success"
+            : statusBanner?.tone === "success"
               ? "border-emerald-200 bg-emerald-50 text-emerald-900"
               : "border-blue-200 bg-blue-50 text-blue-900"
       }`}
     >
       <div className="flex flex-wrap items-center gap-2.5">
-        {statusBanner.tone === "success" ? (
+        {statusBanner?.tone === "success" ? (
           <CheckCircle2 className="h-5 w-5 text-emerald-700 shrink-0" aria-hidden="true" />
         ) : (
           <AlertCircle className="h-5 w-5 shrink-0" aria-hidden="true" />
         )}
-        <span className="flex-1 min-w-[200px]">{statusBanner.message}</span>
-        {statusBanner.profileCtaHref && (
+        <span className="flex-1 min-w-[200px]">
+          {statusBanner?.message ??
+            "이 기기에 저장되지 않은 수정본이 있습니다. 서버 원고와 비교해 선택할 수 있습니다."}
+        </span>
+        {hasPendingLocalDraft && onOpenLocalDraftCompare && (
+          <button
+            type="button"
+            data-testid="compare-local-draft-btn"
+            onClick={onOpenLocalDraftCompare}
+            className="inline-flex min-h-[44px] items-center rounded-lg border border-blue-400 bg-white px-3 py-1.5 text-sm font-extrabold text-blue-900 hover:bg-blue-50 cursor-pointer shrink-0"
+          >
+            이 기기에 저장된 수정본 비교
+          </button>
+        )}
+        {retryCopyUrl && onRetryCopyUrl && (
+          <button
+            type="button"
+            data-testid="banner-retry-copy-link-btn"
+            onClick={onRetryCopyUrl}
+            className="inline-flex min-h-[44px] items-center rounded-lg border border-emerald-400 bg-white px-3 py-1.5 text-sm font-extrabold text-emerald-900 hover:bg-emerald-50 cursor-pointer shrink-0"
+          >
+            링크 다시 복사
+          </button>
+        )}
+        {statusBanner?.profileCtaHref && (
           <Link
             href={statusBanner.profileCtaHref}
             data-testid="statutory-profile-link"
@@ -195,7 +238,7 @@ export function MagazineStatusBanner({
           </Link>
         )}
       </div>
-      {statusBanner.fallbackUrl && !suppressUrlInput && (
+      {statusBanner?.fallbackUrl && !suppressUrlInput && (
         <input
           type="text"
           readOnly
@@ -212,6 +255,7 @@ export function MagazineStatusBanner({
 
 export interface NewsletterPrimaryActionButtonProps {
   isPublished: boolean;
+  originState?: NewsletterPublishOriginState;
   previewLifecycle: PreviewLifecycleState;
   activeStep: NewsletterStepKey;
   headline?: string;
@@ -225,6 +269,7 @@ export interface NewsletterPrimaryActionButtonProps {
   onSelectSendStep: () => void;
   onSendSelected: (opts?: { scheduleMorning?: boolean }) => void;
   onPublishWebOnly?: (opts?: { scheduleMorning?: boolean }) => void;
+  onOpenConflictCompare?: () => void;
 }
 
 /**
@@ -232,6 +277,7 @@ export interface NewsletterPrimaryActionButtonProps {
  */
 export function NewsletterPrimaryActionButton({
   isPublished,
+  originState,
   previewLifecycle,
   activeStep,
   headline,
@@ -245,6 +291,7 @@ export function NewsletterPrimaryActionButton({
   onSelectSendStep,
   onSendSelected,
   onPublishWebOnly,
+  onOpenConflictCompare,
 }: NewsletterPrimaryActionButtonProps) {
   const effectiveAudienceCount = selectedAudienceCount ?? subscriberCount;
   const isSendActionBlocked =
@@ -276,22 +323,27 @@ export function NewsletterPrimaryActionButton({
     onSendSelected();
   };
 
+  const isConflictOrError =
+    originState === "conflict_or_error" || saveState === "conflict";
+
   const primaryButton = (
     <button
       type="button"
       data-testid="newsletter-primary-send-btn"
       onClick={
-        isPublished && previewLifecycle === "published_dirty"
-          ? onDraftSaveClick
-          : sendMode === "web_only"
-            ? () => (onPublishWebOnly ? onPublishWebOnly() : onSendSelected())
-            : missingCoverTitle
-              ? () => onSendSelected()
-              : activeStep !== "send"
-                ? onSelectSendStep
-                : handleModeDispatch
+        isConflictOrError && onOpenConflictCompare
+          ? onOpenConflictCompare
+          : isPublished && previewLifecycle === "published_dirty"
+            ? onDraftSaveClick
+            : sendMode === "web_only"
+              ? () => (onPublishWebOnly ? onPublishWebOnly() : onSendSelected())
+              : missingCoverTitle
+                ? () => onSendSelected()
+                : activeStep !== "send"
+                  ? onSelectSendStep
+                  : handleModeDispatch
       }
-      disabled={sending || saveState === "saving" || isSendActionBlocked}
+      disabled={sending || saveState === "saving" || (!isConflictOrError && isSendActionBlocked)}
       aria-busy={sending || saveState === "saving"}
       className="w-full inline-flex min-h-[56px] items-center justify-center gap-2 rounded-md px-6 py-3 text-base font-bold text-white transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer bg-[#1D4ED8] hover:bg-[#1E40AF]"
     >
@@ -300,6 +352,11 @@ export function NewsletterPrimaryActionButton({
         <>
           <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
           <span>{sending ? "보내는 중…" : "반영 중…"}</span>
+        </>
+      ) : isConflictOrError && onOpenConflictCompare ? (
+        <>
+          <AlertCircle className="h-5 w-5" aria-hidden="true" />
+          <span>서버 원고와 내 원고 비교</span>
         </>
       ) : missingCoverTitle ? (
         <>

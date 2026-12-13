@@ -8,15 +8,209 @@
 import {
   resolveCard4AreaLabel,
   type Card4Data,
+  type DealCardDisclosurePolicy,
   type DealCardPosture,
 } from './card4-schema';
 import {
+  findExactAskingPriceLeakages,
   suggestFallbackRegion,
   validateBlindPoints,
   type BlindValidationResult,
 } from './blind-guard';
-import { validateBlindPriceBand } from './price-band';
+import { parseLegacyBand, validateBlindPriceBand } from './price-band';
 import { POSTURE_LABELS, TERMS } from '@/lib/ux/lexicon';
+
+export interface DealCardPriceConflict {
+  field: 'headline' | 'point' | 'pointBrief';
+  pointIndex?: 0 | 1 | 2;
+  unitId: string;
+  fieldLabel: string;
+  matchedText: string;
+  publicPriceBand: string;
+  reason: string;
+}
+
+const NON_ASKING_CLAUSE_RE =
+  /(?:보증금|임대보증금|전세(?:금)?|월세|월\s*임대료|임대료|연\s*임대료|관리비|융자|대출(?:금)?|근저당|담보|채권최고액|감정(?:평가)?(?:가)?|탁상\s*감정(?:가)?|공시(?:지가|가)|과거\s*매입(?:가|금액)?|종전\s*매입(?:가)?|매입(?:가|금액)|취득(?:가|원가)|매각\s*사례|매매\s*사례|실거래(?:가)?|평당(?:가)?|평단가|계약금|중도금|잔금|리모델링\s*비용|공사비|건축비)/;
+const ASKING_LABEL_RE =
+  /(?:희망\s*매매가|희망\s*매각가|매매\s*희망가|매각\s*희망가|매도\s*희망가|총\s*매매가|매매가|매각가|매가|희망가|호가|매물가)/;
+const COMP_CONTEXT_RE = /(?:인근|주변|시세|대비|비교|사례|거래)/;
+const NON_ASKING_AFTER_RE =
+  /^\s*(?:\/평|원?\/평|이상\s*(?:임대|보증|대출|감정)|이하\s*(?:임대|보증|대출)|투입|증액|절감|수익|매출|임대|보증|대출|융자|감정)/;
+const ASKING_AFTER_RE = /^\s*(?:매물|급매|매각|매매|호가|협의|선|수준|빌딩|사옥|건물)/;
+
+function koreanParticleRago(text: string): string {
+  const trimmed = text.trim();
+  if (!trimmed) return '라고';
+  const lastChar = trimmed.charCodeAt(trimmed.length - 1);
+  if (lastChar >= 0xac00 && lastChar <= 0xd7a3) {
+    return (lastChar - 0xac00) % 28 !== 0 ? '이라고' : '라고';
+  }
+  return '라고';
+}
+
+function findBandedAskingPriceMentions(text: string): Array<{ text: string; start: number; end: number }> {
+  if (!text || typeof text !== 'string') return [];
+
+  // Exact asking-price leakages stay in their own blind-guard category
+  const exactHits = findExactAskingPriceLeakages(text);
+  const exactSpans: Array<[number, number]> = [];
+  for (const hit of exactHits) {
+    let from = 0;
+    while (from < text.length) {
+      const idx = text.indexOf(hit, from);
+      if (idx < 0) break;
+      exactSpans.push([idx, idx + hit.length]);
+      from = idx + hit.length;
+    }
+  }
+
+  const rawMatches: Array<{ text: string; start: number; end: number }> = [];
+  const patterns: RegExp[] = [
+    /(\d+(?:,\d{3})*(?:\.\d+)?)\s*(?:억)?\s*[~-]\s*(\d+(?:,\d{3})*(?:\.\d+)?)\s*억(?:원)?(?:\s*대)?/g,
+    /(\d+(?:,\d{3})*(?:\.\d+)?)\s*억(?:원)?\s*대/g,
+    /(\d+(?:,\d{3})*(?:\.\d+)?)\s*억(?:원)?\s*(?:이상|미만)/g,
+  ];
+  for (const re of patterns) {
+    re.lastIndex = 0;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(text)) !== null) {
+      rawMatches.push({ text: m[0].trim(), start: m.index, end: m.index + m[0].length });
+    }
+  }
+
+  const deduped: Array<{ text: string; start: number; end: number }> = [];
+  for (const cand of rawMatches) {
+    if (exactSpans.some(([es, ee]) => cand.start < ee && cand.end > es)) continue;
+    if (deduped.some((d) => cand.start < d.end && cand.end > d.start)) continue;
+    deduped.push(cand);
+  }
+
+  const out: Array<{ text: string; start: number; end: number }> = [];
+  for (const cand of deduped) {
+    const beforeAll = text.slice(0, cand.start);
+    const lastSepIdx = Math.max(
+      beforeAll.lastIndexOf(','),
+      beforeAll.lastIndexOf('·'),
+      beforeAll.lastIndexOf('/'),
+      beforeAll.lastIndexOf('\n'),
+      beforeAll.lastIndexOf(';'),
+      beforeAll.lastIndexOf('('),
+    );
+    const clauseBefore = beforeAll.slice(lastSepIdx + 1);
+    const after = text.slice(cand.end, cand.end + 24);
+
+    if (NON_ASKING_AFTER_RE.test(after)) continue;
+
+    let hasAskingLabelAfterNonAsking = false;
+    const nonAskingMatch = clauseBefore.match(NON_ASKING_CLAUSE_RE);
+    const askingMatch = clauseBefore.match(ASKING_LABEL_RE);
+    if (askingMatch && nonAskingMatch) {
+      hasAskingLabelAfterNonAsking =
+        (askingMatch.index ?? -1) > (nonAskingMatch.index ?? -1);
+    }
+    if (nonAskingMatch && !hasAskingLabelAfterNonAsking) continue;
+
+    const hasAskingContext = Boolean(askingMatch) || ASKING_AFTER_RE.test(after);
+    if (COMP_CONTEXT_RE.test(clauseBefore) && !askingMatch) continue;
+    if (!hasAskingContext && clauseBefore.trim().length > 0 && !/^(?:약\s*)?$/.test(clauseBefore.trim())) {
+      // If there's preceding text without an explicit asking label, still check standalone asking phrases like "매물 50억대"
+      if (!/(?:매물|급매|매각|매매|호가|가격)/.test(clauseBefore)) continue;
+    }
+
+    out.push(cand);
+  }
+
+  return out;
+}
+
+export function detectDealCardPriceConflicts(
+  card4: Partial<Card4Data> | null | undefined,
+): DealCardPriceConflict[] {
+  if (!card4) return [];
+  const priceBand = (card4.priceBand || '').trim();
+  if (!priceBand || /협의|미정|문의/.test(priceBand)) return [];
+
+  const parsedPub = parseLegacyBand(priceBand);
+  const pubMin = parsedPub.minKrw;
+  const pubMax = parsedPub.maxKrw > 0 ? parsedPub.maxKrw : Number.POSITIVE_INFINITY;
+  if (pubMin === 0 && !Number.isFinite(pubMax)) return [];
+
+  const slots: Array<{
+    field: 'headline' | 'point' | 'pointBrief';
+    pointIndex?: 0 | 1 | 2;
+    unitId: string;
+    fieldLabel: string;
+    text: string;
+  }> = [];
+
+  const pts = Array.isArray(card4.points) ? card4.points : [];
+  for (let i = 0; i < 3; i++) {
+    const t = typeof pts[i] === 'string' ? pts[i].trim() : '';
+    if (t) {
+      slots.push({
+        field: 'point',
+        pointIndex: i as 0 | 1 | 2,
+        unitId: `dc-unit-point-${i}`,
+        fieldLabel: `장점 ${i + 1}`,
+        text: t,
+      });
+    }
+  }
+  const headline = typeof card4.headline === 'string' ? card4.headline.trim() : '';
+  if (headline) {
+    slots.push({
+      field: 'headline',
+      unitId: 'dc-unit-headline',
+      fieldLabel: '한 줄 제목',
+      text: headline,
+    });
+  }
+  const briefs = Array.isArray(card4.pointBriefs) ? card4.pointBriefs : [];
+  for (let i = 0; i < 3; i++) {
+    const t = typeof briefs[i] === 'string' ? briefs[i].trim() : '';
+    if (t) {
+      slots.push({
+        field: 'pointBrief',
+        pointIndex: i as 0 | 1 | 2,
+        unitId: `dc-unit-point-${i}`,
+        fieldLabel: `장점 ${i + 1} 부가설명`,
+        text: t,
+      });
+    }
+  }
+
+  const conflicts: DealCardPriceConflict[] = [];
+  for (const slot of slots) {
+    const mentions = findBandedAskingPriceMentions(slot.text);
+    for (const m of mentions) {
+      const parsedMention = parseLegacyBand(m.text);
+      const mMin = parsedMention.minKrw;
+      const mMax = parsedMention.maxKrw > 0 ? parsedMention.maxKrw : Number.POSITIVE_INFINITY;
+      if (mMin === 0 && !Number.isFinite(mMax)) continue;
+      if (mMax <= pubMin || pubMax <= mMin) {
+        const subjectLabel =
+          slot.field === 'point'
+            ? `장점 ${(slot.pointIndex ?? 0) + 1}`
+            : slot.field === 'headline'
+              ? '한 줄 제목'
+              : `장점 ${(slot.pointIndex ?? 0) + 1} 부가설명`;
+        conflicts.push({
+          field: slot.field,
+          ...(slot.pointIndex !== undefined ? { pointIndex: slot.pointIndex } : {}),
+          unitId: slot.unitId,
+          fieldLabel: slot.fieldLabel,
+          matchedText: m.text,
+          publicPriceBand: priceBand,
+          reason: `공개 가격은 ${priceBand}입니다. ${subjectLabel}에는 ${m.text}${koreanParticleRago(m.text)} 적혀 있습니다`,
+        });
+        break;
+      }
+    }
+  }
+
+  return conflicts;
+}
 
 export interface DealCardReadinessResult {
   isReady: boolean;
@@ -27,6 +221,7 @@ export interface DealCardReadinessResult {
   blindResult: BlindValidationResult;
   priceBandValid: boolean;
   priceBandReason?: string;
+  priceConflicts: DealCardPriceConflict[];
   headlinePresent: boolean;
   hasAnyPoint: boolean;
 }
@@ -41,7 +236,7 @@ export function evaluateDealCardReadiness(
     : ['', '', ''];
   const region = (safe.region || '').trim();
   const use = (safe.use || '').trim();
-  const area = (safe.area !== undefined ? safe.area : resolveCard4AreaLabel(safe)).trim();
+  const area = resolvePublicDealCardArea(safe);
   const priceBand = (safe.priceBand || '').trim();
   const headline = (safe.headline || '').trim();
 
@@ -74,6 +269,9 @@ export function evaluateDealCardReadiness(
     ? validateBlindPriceBand(priceBand)
     : { valid: false, reason: '블라인드 가격 구간을 입력해 주세요.' };
   const priceBandValid = priceBand ? priceBandCheck.valid : true;
+  const priceConflicts = opts?.awaitingMemoGeneration
+    ? []
+    : detectDealCardPriceConflicts(safe);
 
   const hasAnyPoint = points.some((p) => Boolean((p || '').trim()));
   const awaiting = Boolean(opts?.awaitingMemoGeneration);
@@ -82,6 +280,7 @@ export function evaluateDealCardReadiness(
     !awaiting &&
     blindResult.isValid &&
     priceBandValid &&
+    priceConflicts.length === 0 &&
     missingRequired.length === 0;
 
   const isReady = canPublish && hasArea && hasAnyPoint;
@@ -95,6 +294,7 @@ export function evaluateDealCardReadiness(
     blindResult,
     priceBandValid,
     priceBandReason: priceBandCheck.reason,
+    priceConflicts,
     headlinePresent: Boolean(headline),
     hasAnyPoint,
   };
@@ -144,6 +344,20 @@ export function computeDealCardFieldDiffs(
       : resolveCard4AreaLabel(draftCard4);
   pushIfChanged('면적', liveArea, draftArea);
 
+  const areaModeLabel = (m?: string) =>
+    m === 'hidden' ? '별도 문의' : m === 'band' ? '광역 구간' : '입력대로';
+  const regionLevelLabel = (r?: string) => (r === 'gu' ? '구 단위' : '동 단위');
+  pushIfChanged(
+    '공개 면적 방식',
+    areaModeLabel(publishedCard4.disclosurePolicy?.areaMode),
+    areaModeLabel(draftCard4.disclosurePolicy?.areaMode),
+  );
+  pushIfChanged(
+    '공개 지역 범위',
+    regionLevelLabel(publishedCard4.disclosurePolicy?.regionLevel),
+    regionLevelLabel(draftCard4.disclosurePolicy?.regionLevel),
+  );
+
   pushIfChanged('가격대', publishedCard4.priceBand, draftCard4.priceBand);
   pushIfChanged('한 줄 제목', publishedCard4.headline, draftCard4.headline);
 
@@ -181,35 +395,69 @@ export function resolvePublicDealCardArea(card4: Partial<Card4Data>): string {
   const areaMode = card4.disclosurePolicy?.areaMode;
   if (areaMode === 'hidden') return '별도 문의';
 
-  const rawArea =
-    card4.area !== undefined ? card4.area.trim() : resolveCard4AreaLabel(card4);
-
   if (areaMode === 'band') {
-    if (!rawArea) {
+    // Treat card4.area === undefined identically to "" and classify from raw unrounded gfaPyung/landAreaPyung FIRST
+    const explicitArea = (card4.area ?? '').trim();
+    if (!explicitArea) {
       const posture = card4.posture || 'income';
-      if (posture === 'value_add' && card4.landAreaPyung) {
+      if (
+        posture === 'value_add' &&
+        typeof card4.landAreaPyung === 'number' &&
+        Number.isFinite(card4.landAreaPyung) &&
+        card4.landAreaPyung > 0
+      ) {
         return formatExplicitAreaRange('토지', card4.landAreaPyung);
       }
-      if (card4.gfaPyung) return formatExplicitAreaRange('연면적', card4.gfaPyung);
-      if (card4.landAreaPyung) return formatExplicitAreaRange('토지', card4.landAreaPyung);
+      if (typeof card4.gfaPyung === 'number' && Number.isFinite(card4.gfaPyung) && card4.gfaPyung > 0) {
+        return formatExplicitAreaRange('연면적', card4.gfaPyung);
+      }
+      if (typeof card4.landAreaPyung === 'number' && Number.isFinite(card4.landAreaPyung) && card4.landAreaPyung > 0) {
+        return formatExplicitAreaRange('토지', card4.landAreaPyung);
+      }
       return '';
     }
-    if (/(?:이상\s*[\d,]+(?:\.\d+)?평\s*미만|\d+(?:\.\d+)?~\d+(?:\.\d+)?평|50평\s*미만|별도\s*문의|평대)/.test(rawArea)) {
-      return rawArea;
+    if (/(?:이상\s*[\d,]+(?:\.\d+)?평\s*미만|\d+(?:\.\d+)?~\d+(?:\.\d+)?평|50평\s*미만|별도\s*문의|평대|면적\s*확인\s*중)/.test(explicitArea)) {
+      return explicitArea;
     }
-    const m = rawArea.match(/(토지면적|토지|대지면적|대지|연면적|연)?\s*(?:약\s*)?([\d,]+(?:\.\d+)?)\s*평/);
+    const m = explicitArea.match(/(토지면적|토지|대지면적|대지|연면적|연)?\s*(?:약\s*)?([\d,]+(?:\.\d+)?)\s*평/);
     if (m) {
-      const val = Number(m[2].replace(/,/g, ''));
+      const parsedVal = Number(m[2].replace(/,/g, ''));
       const prefix: '연면적' | '토지' =
         m[1] && /(?:토지|대지)/.test(m[1])
           ? '토지'
-          : card4.posture === 'value_add' && !m[1]
-            ? '토지'
-            : '연면적';
-      return formatExplicitAreaRange(prefix, val);
+          : m[1] && /(?:연면적|연)/.test(m[1])
+            ? '연면적'
+            : card4.posture === 'value_add'
+              ? '토지'
+              : '연면적';
+      const hasDecimal = m[2].includes('.');
+      let classifyVal = parsedVal;
+      if (
+        !hasDecimal &&
+        prefix === '연면적' &&
+        typeof card4.gfaPyung === 'number' &&
+        Number.isFinite(card4.gfaPyung) &&
+        card4.gfaPyung > 0 &&
+        Math.round(card4.gfaPyung) === parsedVal
+      ) {
+        classifyVal = card4.gfaPyung;
+      } else if (
+        !hasDecimal &&
+        prefix === '토지' &&
+        typeof card4.landAreaPyung === 'number' &&
+        Number.isFinite(card4.landAreaPyung) &&
+        card4.landAreaPyung > 0 &&
+        Math.round(card4.landAreaPyung) === parsedVal
+      ) {
+        classifyVal = card4.landAreaPyung;
+      }
+      return formatExplicitAreaRange(prefix, classifyVal);
     }
+    return explicitArea;
   }
 
+  const rawArea =
+    card4.area !== undefined ? card4.area.trim() : resolveCard4AreaLabel(card4);
   return rawArea;
 }
 
@@ -220,4 +468,40 @@ export function resolvePublicDealCardRegion(card4: Partial<Card4Data>): string {
     return suggestFallbackRegion(region);
   }
   return region;
+}
+
+export interface PublicDealCardDisplayProjection {
+  region: string;
+  use: string;
+  area: string;
+  priceBand: string;
+  headline: string;
+  points: [string, string, string];
+  disclosurePolicy?: DealCardDisclosurePolicy;
+}
+
+export function projectPublicDealCardDisplay(
+  card4: Partial<Card4Data> | null | undefined,
+): PublicDealCardDisplayProjection {
+  const safe = card4 ?? {};
+  const region = resolvePublicDealCardRegion(safe) || (safe.region || '').trim();
+  const area = resolvePublicDealCardArea(safe);
+  const use = (safe.use || '').trim();
+  const priceBand = (safe.priceBand || '').trim();
+  const headline = (safe.headline || '').trim();
+  const rawPts = Array.isArray(safe.points) ? safe.points : [];
+  const points: [string, string, string] = [
+    String(rawPts[0] ?? '').trim(),
+    String(rawPts[1] ?? '').trim(),
+    String(rawPts[2] ?? '').trim(),
+  ];
+  return {
+    region,
+    use,
+    area,
+    priceBand,
+    headline,
+    points,
+    ...(safe.disclosurePolicy ? { disclosurePolicy: safe.disclosurePolicy } : {}),
+  };
 }

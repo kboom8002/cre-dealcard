@@ -283,6 +283,13 @@ describe("P2 뉴스레터 에디터 미니멀리스트 인지 최적화 & 양방
     await act(async () => {
       fireEvent.click(screen.getByTestId("copy-link-btn"));
     });
+    // W04: 미공개 초안에서 복사 클릭만으로는 자동 발행하지 않고 확인 모달을 먼저 연다
+    expect(screen.getByTestId("preview-causality-bar").getAttribute("data-lifecycle")).toBe(
+      "live_draft",
+    );
+    await act(async () => {
+      fireEvent.click(await screen.findByTestId("w04-publish-confirm-submit-btn"));
+    });
 
     await waitFor(() =>
       expect(screen.getByTestId("preview-causality-bar").getAttribute("data-lifecycle")).toBe(

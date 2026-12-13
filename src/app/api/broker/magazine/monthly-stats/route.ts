@@ -25,11 +25,15 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-async function safeSupabaseRows<T>(query: PromiseLike<{ data: T[] | null }>): Promise<{ data: T[] | null }> {
+async function safeSupabaseRows<T>(
+  query: PromiseLike<{ data: T[] | null; error?: unknown }>,
+): Promise<{ data: T[] | null; failed: boolean }> {
   try {
-    return await query;
+    const res = await query;
+    if (res && res.error) return { data: null, failed: true };
+    return { data: res?.data ?? null, failed: res?.data === null };
   } catch {
-    return { data: null };
+    return { data: null, failed: true };
   }
 }
 
@@ -116,9 +120,10 @@ export async function GET(request: NextRequest) {
     ]);
 
     const rawTxs = Array.isArray(txRes?.data) ? (txRes.data as DbTransactionRow[]) : [];
+    const txFailed = txRes.failed;
     const dbPageLimitReached = rawTxs.length >= 500;
     let txCompletenessStatus: "complete" | "partial" | "confirmed_zero" | "missing" =
-      dbPageLimitReached ? "partial" : "complete";
+      dbPageLimitReached ? "partial" : txFailed ? "missing" : "complete";
     let txTotalCount = rawTxs.length;
     let txPageLimitReached = dbPageLimitReached;
 
@@ -145,7 +150,7 @@ export async function GET(request: NextRequest) {
         txTotalCount = meta.totalCount;
         txPageLimitReached = meta.pageLimitReached;
         txCompletenessStatus = meta.completenessStatus;
-      } else if (liveApiError) {
+      } else if (liveApiError || txFailed) {
         txCompletenessStatus = "missing";
       } else if (liveMolit.length === 0 && matchedTxs.length === 0) {
         txCompletenessStatus = "confirmed_zero";
@@ -163,7 +168,7 @@ export async function GET(request: NextRequest) {
         }));
       }
     } else if (!hasRpcLiveTx && matchedTxs.length === 0 && !dbPageLimitReached) {
-      txCompletenessStatus = "confirmed_zero";
+      txCompletenessStatus = txFailed ? "missing" : "confirmed_zero";
     }
 
     const rentalRows = Array.isArray(rentalRes?.data)
@@ -192,7 +197,7 @@ export async function GET(request: NextRequest) {
       : [];
     const bokLoanRates = dbBokRates.length > 0 ? dbBokRates : Array.isArray(bokRes) ? bokRes : [];
 
-    const charts = hasRpcLiveTx
+    const rawCharts = hasRpcLiveTx
       ? hydrateMonthlyChartsFromRpcRows({
           regionKey,
           yearMonth,
@@ -215,6 +220,76 @@ export async function GET(request: NextRequest) {
           txCompletenessStatus,
         });
 
+    const todayKstDay = toKstDate(new Date()).slice(8, 10).replace(/^0/, "");
+    const charts = rawCharts.map((c, idx) => {
+      const requestedType = pair[idx];
+      const isTxSlot =
+        String(c.chartType).startsWith("molit_") ||
+        requestedType === "molit_tx_price_trend" ||
+        requestedType === "molit_price_band_mix";
+      if (!isTxSlot) {
+        if (c.sourceMode === "reference_benchmark" && !c.subtitle.includes("참고 지표")) {
+          return {
+            ...c,
+            subtitle: `${c.subtitle} · 참고 지표`,
+          };
+        }
+        return c;
+      }
+      if (txCompletenessStatus === "missing") {
+        return {
+          ...c,
+          completenessStatus: "missing" as const,
+          isPlaceholder: true,
+          series: [],
+          placeholderNotice:
+            "자료를 불러오지 못했습니다. 0건으로 단정하지 않고 미집계 상태로 표시합니다.",
+          highlightMetric: {
+            label: `${yearMonth ?? "최근 6개월"} 실거래 집계`,
+            value: "자료를 불러오지 못했습니다",
+            deltaText: "조회 실패 · 미집계",
+            tone: "caution" as const,
+          },
+        };
+      }
+      if (txCompletenessStatus === "confirmed_zero" && matchedTxs.length === 0) {
+        const periodLabel = yearMonth ? `${yearMonth} 기준` : "최근 6개월 기준";
+        return {
+          ...c,
+          completenessStatus: "confirmed_zero" as const,
+          sourceMode: "public_db" as const,
+          isPlaceholder: false,
+          unit: "건",
+          asOf: `${periodLabel} · 단위: 건`,
+          subtitle: `${periodLabel} 상업용 통건물 실거래 0건 (단위: 건)`,
+          highlightMetric: {
+            label: `${periodLabel} 실거래 건수`,
+            value: "0건 (실측 확인)",
+            deltaText: `${periodLabel} · 단위: 건`,
+            tone: "neutral" as const,
+          },
+        };
+      }
+      if (txCompletenessStatus === "partial") {
+        return {
+          ...c,
+          completenessStatus: "partial" as const,
+          isProvisional: true,
+          asOf: `${todayKstDay}일 기준 잠정치`,
+          highlightMetric: {
+            ...c.highlightMetric,
+            deltaText: c.highlightMetric?.deltaText?.includes("잠정치")
+              ? c.highlightMetric.deltaText
+              : `${todayKstDay}일 기준 잠정치 · 일부 구간 수집`,
+          },
+        };
+      }
+      return {
+        ...c,
+        completenessStatus: c.completenessStatus ?? txCompletenessStatus,
+      };
+    });
+
     const liveDbAvailable = charts.some((c) => c.sourceMode === "public_db");
 
     return NextResponse.json({
@@ -228,12 +303,18 @@ export async function GET(request: NextRequest) {
       charts,
     });
   } catch {
-    return NextResponse.json({
-      ok: true,
-      regionKey,
-      pairId,
-      liveDbAvailable: false,
-      charts: buildDefaultMonthlyGraphicPair(regionKey, pair),
-    });
+    return NextResponse.json(
+      {
+        ok: false,
+        regionKey,
+        pairId,
+        liveDbAvailable: false,
+        txCompletenessStatus: "missing",
+        fetchError: true,
+        errorMessage: "자료를 불러오지 못했습니다",
+        charts: [],
+      },
+      { status: 500 },
+    );
   }
 }

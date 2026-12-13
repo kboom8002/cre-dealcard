@@ -122,3 +122,169 @@ export function reconcileManualIssueEdit(
 
   return next;
 }
+
+export interface EditionCrossSurfaceDivergence {
+  unit: string;
+  surface: 'headline' | 'summary' | 'briefingBody';
+  surfaceValues: string[];
+  issueValues: string[];
+  issueIndex: number;
+  issueTitle: string;
+}
+
+/**
+ * C28: 호수 전체(표지 제목 · 세 줄 요약 · 시장 브리핑 본문)와 핵심 이슈(unitIssues) 사이의
+ * 동시점 수치 불일치(예: 계약 3건 → 2건 정정 후 제목/요약에 3건 잔존)를 탐지한다.
+ */
+export function findEditionCrossSurfaceDivergences(params: {
+  headline: string;
+  summary?: string;
+  briefingBody: string;
+  unitIssues: readonly AxiosUnitIssue[];
+}): EditionCrossSurfaceDivergence[] {
+  const { headline, summary = '', briefingBody, unitIssues } = params;
+  if (!Array.isArray(unitIssues) || unitIssues.length === 0) return [];
+
+  const issueUnitMap = new Map<
+    string,
+    { values: Set<string>; issueIndex: number; issueTitle: string }
+  >();
+  unitIssues.forEach((iss, idx) => {
+    const text = `${iss.title ?? ''} ${iss.brief ?? ''}`.trim();
+    const extracted = extractTrackedUnitNumbers(text);
+    for (const [unit, vals] of extracted.entries()) {
+      let entry = issueUnitMap.get(unit);
+      if (!entry) {
+        entry = { values: new Set<string>(), issueIndex: idx, issueTitle: iss.title ?? '' };
+        issueUnitMap.set(unit, entry);
+      }
+      for (const v of vals) entry.values.add(v);
+    }
+  });
+
+  const surfaces: Array<{ key: 'headline' | 'summary' | 'briefingBody'; text: string }> = [
+    { key: 'headline', text: headline },
+    { key: 'summary', text: summary },
+    { key: 'briefingBody', text: briefingBody },
+  ];
+
+  const out: EditionCrossSurfaceDivergence[] = [];
+  for (const s of surfaces) {
+    if (!s.text || !s.text.trim()) continue;
+    const sMap = extractTrackedUnitNumbers(s.text);
+    for (const [unit, sVals] of sMap.entries()) {
+      const issueEntry = issueUnitMap.get(unit);
+      if (!issueEntry || issueEntry.values.size === 0) continue;
+      // 단일 정정 값(예: unitIssues에 '2'만 있고, surface에 '3'만 남은 경우) 등 불일치 검출
+      const staleInSurface = [...sVals].filter((v) => !issueEntry.values.has(v));
+      if (staleInSurface.length > 0 && issueEntry.values.size === 1) {
+        out.push({
+          unit,
+          surface: s.key,
+          surfaceValues: staleInSurface.map((v) => `${v}${unit}`),
+          issueValues: [...issueEntry.values].map((v) => `${v}${unit}`),
+          issueIndex: issueEntry.issueIndex,
+          issueTitle: issueEntry.issueTitle,
+        });
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * C28: 정정된 수치(예: '3건' → '2건')를 표지 제목·요약·브리핑 본문·이슈 파생 문구에 일괄 정합화한다.
+ */
+export function reconcileEditionSurfaceCount(params: {
+  headline: string;
+  summary: string;
+  briefingBody: string;
+  unitIssues: readonly AxiosUnitIssue[];
+}): {
+  headline: string;
+  summary: string;
+  briefingBody: string;
+  unitIssues: AxiosUnitIssue[];
+  changed: boolean;
+} {
+  const divergences = findEditionCrossSurfaceDivergences(params);
+  const cleanedIssues = params.unitIssues.map((iss) => {
+    const cleaned = reconcileManualIssueEdit(iss, {});
+    const primary = `${cleaned.title ?? ''} ${cleaned.brief ?? ''}`.trim();
+    if (!primary) return cleaned;
+    let nextBullets = cleaned.bullets;
+    if (Array.isArray(nextBullets) && nextBullets.length > 0) {
+      const kept = nextBullets.filter(
+        (b) => findUnitNumberDivergence(primary, b).length === 0,
+      );
+      nextBullets = kept.length >= 2 ? kept : undefined;
+    }
+    const nextSubtitle =
+      cleaned.subtitle && findUnitNumberDivergence(primary, cleaned.subtitle).length > 0
+        ? undefined
+        : cleaned.subtitle;
+    const derived = [cleaned.what, cleaned.meaning, cleaned.check, cleaned.canonicalBody]
+      .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+      .join(' ');
+    const dropDerived = derived ? findUnitNumberDivergence(primary, derived).length > 0 : false;
+    return {
+      ...cleaned,
+      bullets: nextBullets,
+      subtitle: nextSubtitle,
+      ...(dropDerived
+        ? {
+            canonicalBody: undefined,
+            what: undefined,
+            meaning: undefined,
+            check: undefined,
+            mobileCardBrief: undefined,
+          }
+        : {}),
+    };
+  });
+  let nextHeadline = params.headline;
+  let nextSummary = params.summary;
+  let nextBriefing = params.briefingBody;
+  let changed = false;
+
+  for (const div of divergences) {
+    if (div.issueValues.length !== 1 || div.surfaceValues.length !== 1) continue;
+    const targetVal = div.issueValues[0];
+    const staleVal = div.surfaceValues[0];
+    const escapedStaleNum = staleVal.slice(0, staleVal.length - div.unit.length);
+    const unitPattern =
+      div.unit === '억'
+        ? '억(?:\\s*원)?'
+        : div.unit === '만'
+          ? '만(?:\\s*원)?'
+          : div.unit.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(`\\b${escapedStaleNum}\\s*(${unitPattern})`, 'g');
+    if (div.surface === 'headline') {
+      const updated = nextHeadline.replace(re, targetVal);
+      if (updated !== nextHeadline) {
+        nextHeadline = updated;
+        changed = true;
+      }
+    } else if (div.surface === 'summary') {
+      const updated = nextSummary.replace(re, targetVal);
+      if (updated !== nextSummary) {
+        nextSummary = updated;
+        changed = true;
+      }
+    } else if (div.surface === 'briefingBody') {
+      const updated = nextBriefing.replace(re, targetVal);
+      if (updated !== nextBriefing) {
+        nextBriefing = updated;
+        changed = true;
+      }
+    }
+  }
+
+  return {
+    headline: nextHeadline,
+    summary: nextSummary,
+    briefingBody: nextBriefing,
+    unitIssues: cleanedIssues,
+    changed,
+  };
+}
