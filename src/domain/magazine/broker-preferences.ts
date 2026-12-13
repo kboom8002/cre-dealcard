@@ -175,24 +175,31 @@ export function expandRegionKeywords(regions: readonly string[]): string[] {
     if (!trimmed) continue;
     result.add(trimmed);
 
-    const preset = BROKER_REGION_PRESETS.find(
-      (p) => p.label === trimmed || p.id === trimmed || p.shortLabel === trimmed,
-    );
-    if (preset) {
-      for (const kw of preset.keywords) {
-        result.add(kw);
-      }
-    }
-
     const tokens = trimmed
       .split(/[·,/|\s]+/)
       .map((t) => t.trim())
       .filter((t) => t.length >= 2);
+    const candidateTerms = new Set<string>([trimmed]);
     for (const token of tokens) {
       result.add(token);
+      candidateTerms.add(token);
       const stripped = token.replace(/(?:구|동|시|군|역)$/, "");
       if (stripped.length >= 2) {
         result.add(stripped);
+        candidateTerms.add(stripped);
+      }
+    }
+
+    const matchedPresets = BROKER_REGION_PRESETS.filter(
+      (p) =>
+        p.label === trimmed ||
+        p.id === trimmed ||
+        p.shortLabel === trimmed ||
+        p.keywords.some((kw) => candidateTerms.has(kw)),
+    );
+    for (const preset of matchedPresets) {
+      for (const kw of preset.keywords) {
+        result.add(kw);
       }
     }
   }

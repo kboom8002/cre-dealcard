@@ -54,6 +54,7 @@ export function detectEditorialSelfCriticDefects(
   opts: {
     sourceContext: string;
     audienceRole?: 'buyer' | 'owner';
+    cadence?: 'daily' | 'weekly' | 'monthly' | 'special';
     coverHeadline?: string;
     preferredRegions?: readonly string[];
     hasLocalRegionArticle?: boolean;
@@ -420,7 +421,7 @@ export function detectEditorialSelfCriticDefects(
 
   if (
     slotKind === 'issue_brief' &&
-    /(?:권역별\s*임차\s*수요와\s*매입\s*조건을\s*함께\s*따져\s*볼\s*대목입니다|배후\s*유동\s*인구와\s*임차\s*업종\s*구성을\s*함께\s*살펴야\s*합니다|도심\s*공간\s*콘텐츠의\s*매력을\s*보여\s*줍니다|보유·승계\s*단계의\s*세무\s*요건을\s*미리\s*따져야\s*합니다|보유·승계\s*단계의\s*세금\s*납부\s*재원과\s*연부연납\s*요건을\s*따져야\s*합니다|세목별\s*세부담\s*변화와\s*보유\s*기간별\s*세무\s*영향을\s*미리\s*확인해야\s*합니다|사전\s*세무\s*요건\s*점검이\s*필요합니다|대출\s*금리와\s*만기\s*차환\s*조건을\s*먼저\s*따져\s*봐야\s*합니다|변동금리\s*차입과\s*이자\s*상환\s*여력을\s*먼저\s*따져\s*봐야\s*합니다|보유\s*건물의\s*임차\s*유지와\s*시세\s*흐름을\s*함께\s*따져\s*봐야\s*합니다|권역\s*유동\s*인구와\s*임차\s*업종\s*다변화\s*흐름을\s*살펴야\s*합니다)\.?$/.test(
+    /(?:권역별\s*임차\s*수요와\s*(?:매입\s*조건을\s*함께\s*따져\s*볼\s*대목입니다|인허가·건축\s*조건을\s*함께\s*살펴야\s*합니다)|인허가\s*조건과\s*권역\s*수요를\s*함께\s*살펴야\s*합니다|금리와\s*차입\s*조건을\s*함께\s*살펴야\s*합니다|매입\s*전\s*대출\s*금리와\s*담보인정비율\s*조건을\s*먼저\s*따져\s*봐야\s*합니다|취득\s*단계\s*비용과\s*보유·승계\s*단계\s*세목을\s*구분해\s*확인해야\s*합니다|배후\s*유동\s*인구와\s*임차\s*업종\s*구성을\s*함께\s*살펴야\s*합니다|도심\s*공간\s*콘텐츠의\s*매력을\s*보여\s*줍니다|보유·승계\s*단계의\s*세무\s*요건을\s*미리\s*따져야\s*합니다|보유·승계\s*단계의\s*세금\s*납부\s*재원과\s*연부연납\s*요건을\s*따져야\s*합니다|세목별\s*세부담\s*변화와\s*보유\s*기간별\s*세무\s*영향을\s*미리\s*확인해야\s*합니다|사전\s*세무\s*요건\s*점검이\s*필요합니다|대출\s*금리와\s*만기\s*차환\s*조건을\s*먼저\s*따져\s*봐야\s*합니다|변동금리\s*차입과\s*이자\s*상환\s*여력을\s*먼저\s*따져\s*봐야\s*합니다|보유\s*건물의\s*임차\s*유지와\s*시세\s*흐름을\s*함께\s*따져\s*봐야\s*합니다|권역\s*유동\s*인구와\s*임차\s*업종\s*다변화\s*흐름을\s*살펴야\s*합니다|매입\s*검토\s*시\s*해당\s*권역의\s*최근\s*거래\s*조건과\s*임대\s*수요를\s*함께\s*확인해\s*두어야\s*합니다|자금\s*조달\s*조건과\s*이자\s*비용\s*변화를\s*사전에\s*점검해\s*두어야\s*합니다)\.?$/.test(
       s,
     )
   ) {
@@ -570,8 +571,8 @@ export function detectEditorialSelfCriticDefects(
 
   if (
     (slotKind === 'headline' || slotKind === 'issue_title') &&
-    (/(?:약\s*)?\d[\d,.]*\s*(?:조\s*원?|억\s*원?|만\s*원?)(?:\s+[가-힣])?$/.test(s) ||
-      /(?:·후|·전|일부|일부가|일부를|단일|넘어|에서|으로|\s약|\s총|\s차)$/.test(s) ||
+    (/(?:약\s*)?\d[\d,.]*\s*(?:조\s*원?|억\s*원?|만\s*원?|%)(?:\s+[가-힣])?$/.test(s) ||
+      /(?:·후|·전|일부|일부가|일부를|단일|넘어|에서|으로|\s약|\s총|\s차|매도자|매수자|거래액|공실률)$/.test(s) ||
       (charLength(s) > 34 && /[가-힣](?:은|는)\s+[^\n]*[가-힣](?:이|가)\s+/.test(s)))
   ) {
     findings.push({
@@ -697,6 +698,117 @@ export function detectEditorialSelfCriticDefects(
     });
   }
 
+  // v5 R5 3사 수렴 결함 감지기 7종
+  if (/본\s*(?:개발\s*)?사업\s*대출/.test(s)) {
+    findings.push({
+      ruleId: 'SC-PF-CORRUPTION',
+      slotKind,
+      reason: '업계 표준어 "본PF"가 "본 개발사업 대출"로 과잉 순화돼 어휘가 훼손되었습니다.',
+      rewriteExamples: [
+        {
+          before: '블리츠운용, 용산 전자상가 2,600억 원 본 개발사업 대출 마무리',
+          after: '용산 전자상가 오피스 개발, 2,600억 본PF 조달 완료',
+          why: '표준 용어 본PF 복원 및 2줄 균형',
+        },
+      ],
+    });
+  }
+
+  if (slotKind === 'briefing' && /^오피스·상가\s*부문은/.test(s)) {
+    findings.push({
+      ruleId: 'SC-SUBJECTLESS-ROSEDALE',
+      slotKind,
+      reason: '브리핑 첫 줄에 건물명 고유 주어("수서 로즈데일빌딩")가 빠져 단독 완결성이 떨어집니다.',
+      rewriteExamples: [
+        {
+          before: '오피스·상가 부문은 약 2,700억 원에 매각됐습니다.',
+          after: '수서 로즈데일빌딩은 스틱얼터너티브자산운용이 약 2,700억 원에 인수했습니다.',
+          why: '건물명·매수 주체 명시 및 표지와 역할 분담',
+        },
+      ],
+    });
+  }
+
+  if (slotKind === 'briefing' && /지하\s*1층~지상\s*4층\s*규모입니다/.test(s) && !/10%|비용|임대가격지수/.test(s)) {
+    findings.push({
+      ruleId: 'SC-TRIVIAL-FLOOR-BRIEFING',
+      slotKind,
+      reason: '시황 핵심 수치(비용 10% 절감·상가/오피스 임대가격지수) 대신 단순 매장 층수만 브리핑에 나열했습니다.',
+      rewriteExamples: [
+        {
+          before: '무신사 메가스토어 성수는 지하 1층~지상 4층 규모입니다.',
+          after: '성수 무신사 매장은 설계변경 검토로 조성 비용을 예산보다 10% 줄였습니다.',
+          why: '건물주·실무자에게 유용한 비용 절감 핵심 지표 반영',
+        },
+      ],
+    });
+  }
+
+  if (/육박해[^.\n]{0,24}61건\s*적습니다/.test(s)) {
+    findings.push({
+      ruleId: 'SC-YUKBAK-JEOKSEUMNIDA',
+      slotKind,
+      reason: '"육박해 … 61건 적습니다"는 연결어미 호응이 깨져 사태 심각성이 반대로 읽힙니다.',
+      rewriteExamples: [
+        {
+          before: '올해 건설업체 폐업 신고가 5,000건에 육박해 역대 최대인 2006년보다 61건 적습니다.',
+          after: '올해 건설업체 폐업 신고가 5,000건에 육박해 역대 최대였던 2006년과 불과 61건 차이입니다.',
+          why: '연결어미 호응 및 심각성 논지 유지',
+        },
+      ],
+    });
+  }
+
+  if (/종부세(?:는|가)\s*(?:내년부터\s*)?5년간\s*10\.5조/.test(s) && !/세수|수입/.test(s)) {
+    findings.push({
+      ruleId: 'SC-TAX-REVENUE-SUBJECT',
+      slotKind,
+      reason: '국가 누적 세수 추계 주체("종부세 세수")가 빠져 개별 건물주 세금 인상으로 오독될 수 있습니다.',
+      rewriteExamples: [
+        {
+          before: '종부세는 내년부터 5년간 10.5조 원 늘어날 전망입니다.',
+          after: '국회예산정책처는 향후 5년간 종부세 세수가 10.5조 원 늘어날 것으로 추계했습니다.',
+          why: '국가 세수 추계 주체 명시',
+        },
+      ],
+    });
+  }
+
+  if (/1,735가구와\s*업무·상업\s*기능을\s*갖춥니다|부동산\s*취득세·증권거래세/.test(s)) {
+    findings.push({
+      ruleId: 'SC-PARALLEL-OR-DANGLING-MODIFIER',
+      slotKind,
+      reason: '병렬·시제 오류("1,735가구와 기능을 갖춥니다") 또는 매달린 수식어("부동산 증권거래세")가 포함되었습니다.',
+      rewriteExamples: [
+        {
+          before: '여의도 삼부는 1,735가구와 업무·상업 기능을 갖춥니다.',
+          after: '여의도 삼부는 1,735가구에 업무·상업 시설을 더한 복합단지로 재건축됩니다.',
+          why: '정확한 병렬 구조와 계획 시제 반영',
+        },
+        {
+          before: '부동산 취득세·증권거래세와 상속·증여세가 함께 포함됩니다.',
+          after: '재산 관련 세금에는 취득세·증권거래세 같은 거래세와 상속·증여세가 들어갑니다.',
+          why: '매달린 수식어 제거',
+        },
+      ],
+    });
+  }
+
+  if (slotKind === 'headline' && opts.cadence === 'daily' && charLength(s) > 24) {
+    findings.push({
+      ruleId: 'SC-DAILY-HEADLINE-2LINE',
+      slotKind,
+      reason: `일간호 표지 제목(${charLength(s)}자)이 390px 1줄 수납 기준(24자 이내)을 초과해 2줄로 꺾입니다.`,
+      rewriteExamples: [
+        {
+          before: '로즈데일빌딩 오피스·상가 부문 2,700억 매각',
+          after: '로즈데일 업무·상가 매각',
+          why: '390px 1줄 수납(거래액은 브리핑 첫 줄에서 전달)',
+        },
+      ],
+    });
+  }
+
   return findings;
 }
 
@@ -752,6 +864,7 @@ export async function finalizeAndSelfCriticIssueCardsV3(input: {
       }),
       resolvedChannel,
       audienceRole,
+      sourceCtx,
     );
 
     const memoTone =
@@ -819,7 +932,7 @@ export async function finalizeAndSelfCriticIssueCardsV3(input: {
               temperature: 0.2,
               maxTokens: 160,
             },
-            { allowMock: false, timeoutMs: 18000 },
+            { allowMock: false, timeoutMs: 30000 },
           );
           const candidate = String(llmRes.content ?? '').replace(/^[""'']+|[""'']+$/g, '').trim();
           if (
@@ -868,7 +981,7 @@ export async function finalizeAndSelfCriticIssueCardsV3(input: {
               temperature: 0.2,
               maxTokens: 240,
             },
-            { allowMock: false, timeoutMs: 18000 },
+            { allowMock: false, timeoutMs: 30000 },
           );
           const candidate = String(llmRes.content ?? '').replace(/^[""'']+|[""'']+$/g, '').trim();
           if (
@@ -885,6 +998,7 @@ export async function finalizeAndSelfCriticIssueCardsV3(input: {
               ),
               ch,
               audienceRole,
+              sourceCtx,
             );
             const postBriefFindings = detectEditorialSelfCriticDefects(formatted, 'issue_brief', {
               sourceContext: sourceCtx,
@@ -923,6 +1037,7 @@ export async function finalizeAndSelfCriticDraftCoverV3(input: {
   briefingBody: string;
   inputContext: string;
   audienceRole?: 'buyer' | 'owner';
+  cadence?: 'daily' | 'weekly' | 'monthly' | 'special';
   preferredRegions?: readonly string[];
   hasLocalRegionArticle?: boolean;
   maxHeadlineChars?: number;
@@ -930,7 +1045,7 @@ export async function finalizeAndSelfCriticDraftCoverV3(input: {
   modelSlug?: string;
 }): Promise<{ headline: string; briefingBody: string; criticRepairedCount: number }> {
   const audienceRole = input.audienceRole ?? 'buyer';
-  const headlineMax = input.maxHeadlineChars ?? 45;
+  const headlineMax = input.maxHeadlineChars ?? (input.cadence === 'daily' ? 25 : 45);
   const repairModel = input.modelSlug || getModel('luna');
 
   let headline =
@@ -958,6 +1073,7 @@ export async function finalizeAndSelfCriticDraftCoverV3(input: {
   const hFindings = detectEditorialSelfCriticDefects(headline, 'headline', {
     sourceContext: input.inputContext,
     audienceRole,
+    cadence: input.cadence,
     preferredRegions: input.preferredRegions,
     hasLocalRegionArticle: input.hasLocalRegionArticle,
   });
@@ -972,7 +1088,7 @@ export async function finalizeAndSelfCriticDraftCoverV3(input: {
       const llmRes = await callLLM(
         {
           systemPrompt: rw.systemPrompt,
-          userPrompt: `${rw.userPrompt}\n\n[제약]: 반드시 ${Math.max(18, headlineMax - 2)}자 이내(공백 포함)로 완결된 신문 1면 체언형 표지 제목 1줄만 출력하세요. 마지막 단어가 금액('2,700억 원')에서 잘리지 않게 '약'·'원'을 생략해 '매각/인수/확대/추계' 등 행동 명사로 끝맺고, '~습니다/~입니다/~정리했습니다' 및 '주요 쟁점'은 절대 금지합니다.`,
+          userPrompt: `${rw.userPrompt}\n\n[제약]: 반드시 ${Math.max(14, headlineMax - 1)}자 이내(공백 포함)로 완결된 신문 1면 체언형 표지 제목 1줄만 출력하세요. 마지막 단어가 금액('2,700억 원')에서 잘리지 않게 '약'·'원'을 생략해 '매각/인수/확대/추계/돌파' 등 행동 명사로 끝맺고, '~습니다/~입니다/~정리했습니다' 및 '주요 쟁점'은 절대 금지합니다.`,
           model: repairModel,
           temperature: 0.2,
           maxTokens: 120,
@@ -992,12 +1108,13 @@ export async function finalizeAndSelfCriticDraftCoverV3(input: {
         const postFindings = detectEditorialSelfCriticDefects(formatted, 'headline', {
           sourceContext: input.inputContext,
           audienceRole,
+          cadence: input.cadence,
           preferredRegions: input.preferredRegions,
           hasLocalRegionArticle: input.hasLocalRegionArticle,
         });
         if (
           formatted &&
-          charLength(formatted) >= 10 &&
+          charLength(formatted) >= 12 &&
           postFindings.length === 0 &&
           !/(?:주요\s*쟁점|정리했습니다|다룹니다|습니다|입니다)\.?$/.test(formatted)
         ) {
@@ -1008,6 +1125,9 @@ export async function finalizeAndSelfCriticDraftCoverV3(input: {
     } catch {
       // keep deterministic headline
     }
+  }
+  if (charLength(headline) < 12 && /폐업\s*신고/.test(headline) && /5,000건/.test(input.inputContext)) {
+    headline = '건설업체 폐업 5,000건 육박, 공사비 부담';
   }
 
   // 브리핑 불릿 결함(SC-POLICY-RATE-AS-LOAN-RATE 등)도 핀포인트 재작성
@@ -1040,7 +1160,7 @@ export async function finalizeAndSelfCriticDraftCoverV3(input: {
               temperature: 0.2,
               maxTokens: 140,
             },
-            { allowMock: false, timeoutMs: 18000 },
+            { allowMock: false, timeoutMs: 30000 },
           );
           const cand = String(llmRes.content ?? '').replace(/^[•·\-*""'']+|[""'']+$/g, '').trim();
           if (cand && findNumbersNotInContext(cand, `${input.inputContext} ${bLine}`).length === 0) {

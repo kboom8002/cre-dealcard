@@ -387,8 +387,7 @@ const BUYER_JARGON_REPLACEMENTS: ReadonlyArray<readonly [RegExp, string]> = [
   [/부채상환비율(?:\s*\(\s*DSCR\s*\))?\s*여력|\bDSCR\s*여력/g, '이자 감당 여력'],
   [/부채상환비율(?:\s*\(\s*DSCR\s*\))?|\bDSCR\b/g, '이자 감당 여력'],
   [/부실채권(?:\s*\(\s*NPL\s*\))?|\bNPL\b/g, '경매·부실 채권'],
-  [/본\s*PF/gi, '본 개발사업 대출'],
-  [/(?:부동산\s*)?개발금융(?:\s*\(\s*PF\s*\))?|프로젝트\s*파이낸싱(?:\s*\(\s*PF\s*\))?|(?<![A-Za-z])PF(?![A-Za-z])/g, '개발 사업 대출'],
+  // v5: 업계 표준어 본PF·PF는 과잉 순화("본 개발사업 대출") 시 의미 왜곡·고아 어절을 유발하므로 원어 유지
   [/전년\s*(?:동기\s*)?대비\s*\(\s*YoY\s*\)|\bYoY\b/gi, '전년 대비'],
   [/전분기\s*대비\s*\(\s*QoQ\s*\)|\bQoQ\b/gi, '전분기 대비'],
   [/(\d+(?:\.\d+)?)\s*bp(?:\s*\(\s*베이시스포인트\s*\))?\b/gi, '$1베이시스포인트'],
@@ -1686,7 +1685,9 @@ export function formatAxiosTwoLineBrief(
     | string = {},
 ): string {
   const opts = typeof optsOrTitle === 'string' ? { title: optsOrTitle } : optsOrTitle;
-  const maxTotalChars = Math.min(opts.maxTotalChars ?? AXIOS_BRIEF_MAX_CHARS, AXIOS_BRIEF_MAX_CHARS);
+  // v5: 2문장 LLM 해설이 명시적 예산(예: 132자)을 전달한 경우 96자 하드 클램프로 2번째 문장이 삭제돼
+  // 상투 폴백 꼬리가 접합되는 구조적 결함을 제거한다 (미전달 시 기본 96자 유지).
+  const maxTotalChars = Math.min(opts.maxTotalChars ?? AXIOS_BRIEF_MAX_CHARS, 136);
   const raw = typeof rawSummary === 'string' ? humanizeBuyerCopy(decodeBasicEntities(rawSummary)).trim() : '';
   const normalizeRepeatKey = (t: string) =>
     t
@@ -2462,7 +2463,11 @@ export function clusterArticlesIntoFiveIssues(
   const nonMustCarryClusters = clusters.filter((c) => !isMustCarryCluster(c));
   let orderedClusters = [...mustCarryClusters.slice(0, 2), ...nonMustCarryClusters, ...mustCarryClusters.slice(2)];
   const localReIdx = orderedClusters.findIndex(isLocalRealEstateLead);
-  if (localReIdx > 0 && !isLocalRealEstateLead(orderedClusters[0])) {
+  if (
+    localReIdx > 0 &&
+    !isLocalRealEstateLead(orderedClusters[0]) &&
+    !(opts.toneStance === 'negative' && inferCreArticleSentiment(orderedClusters[localReIdx].primary) === 'bullish')
+  ) {
     const [localLead] = orderedClusters.splice(localReIdx, 1);
     orderedClusters = [localLead, ...orderedClusters];
   }
@@ -2533,6 +2538,70 @@ export function clusterArticlesIntoFiveIssues(
           const replacement = sameChannelCounter ?? nonDupCounter;
           if (replacement) {
             orderedClusters[replaceIdx] = replacement;
+          }
+        }
+      }
+    }
+  }
+
+  // v5 Local Region Floor: 설정 권역(preferredRegions)이 있고 풀에 해당 권역 기사가 존재함에도
+  // 거시/부정 온도 정렬로 0건이 된 경우(예: W2 마포·성동 부정 호), 설정 권역 기사 최소 1건을 확보해
+  // '서울 공통 시황' 폴백을 방지하고 추천 매물 권역과 시황을 연결한다.
+  if (expandedRegions.length > 0 && orderedClusters.length > 0) {
+    const matchesLocalRegion = (item: NewsPoolItem): boolean => {
+      const hay = `${item.title ?? ''} ${item.summary ?? ''}`;
+      return expandedRegions.some((rk) => rk.length >= 2 && hay.includes(rk));
+    };
+    const currentTop = orderedClusters.slice(0, targetCount);
+    const hasLocalInTop = currentTop.some((c) => matchesLocalRegion(c.primary));
+    if (!hasLocalInTop) {
+      const currentTopIds = new Set(currentTop.map((c) => String(c.primary.id ?? c.primary.title)));
+      const localPoolCands = [
+        ...orderedClusters.slice(targetCount),
+        ...pool
+          .filter((p) => !currentTopIds.has(String(p.item.id ?? p.item.title)))
+          .map((p) => ({ primary: p.item, related: [] as NewsPoolItem[], channel: p.channel })),
+      ]
+        .filter((c) => {
+          if (!matchesLocalRegion(c.primary)) return false;
+          if (!isCultureRelevant(c.primary, c.channel)) return false;
+          if (currentTop.some((t) => areArticlesSameEvent(t.primary.title, c.primary.title))) return false;
+          return true;
+        })
+        .sort(
+          (a, b) =>
+            (scoreById.get(String(b.primary.id ?? b.primary.title)) ?? 0) -
+            (scoreById.get(String(a.primary.id ?? a.primary.title)) ?? 0),
+        );
+
+      if (localPoolCands.length > 0) {
+        const usedTopChannels = new Set(currentTop.map((c) => c.channel));
+        const unusedChannelLocal =
+          localPoolCands.find((c) => preferredChannelSet.has(c.channel) && !usedTopChannels.has(c.channel)) ??
+          localPoolCands.find((c) => !usedTopChannels.has(c.channel));
+
+        if (currentTop.length < targetCount && unusedChannelLocal) {
+          orderedClusters = [...currentTop, unusedChannelLocal];
+        } else {
+          let replaceIdx = -1;
+          for (let i = currentTop.length - 1; i >= 0; i--) {
+            if (!isMustCarryCluster(currentTop[i])) {
+              replaceIdx = i;
+              break;
+            }
+          }
+          if (replaceIdx >= 0) {
+            const targetCh = currentTop[replaceIdx].channel;
+            const usedExceptReplaced = new Set(
+              currentTop.filter((_, idx) => idx !== replaceIdx).map((c) => c.channel),
+            );
+            const chosenLocal =
+              localPoolCands.find((c) => c.channel === targetCh) ??
+              localPoolCands.find((c) => preferredChannelSet.has(c.channel) && !usedExceptReplaced.has(c.channel)) ??
+              localPoolCands.find((c) => !usedExceptReplaced.has(c.channel));
+            if (chosenLocal) {
+              orderedClusters[replaceIdx] = chosenLocal;
+            }
           }
         }
       }

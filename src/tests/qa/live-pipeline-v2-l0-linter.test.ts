@@ -3,12 +3,15 @@ import { finalizeDealCardCopyLine } from "@/lib/deal-card/ai-copy-finalize";
 import { parseMemoIntoCard4 } from "@/lib/deal-card/memo-pairing";
 import {
   clusterArticlesIntoFiveIssues,
+  formatAxiosTwoLineBrief,
+  humanizeBuyerCopy,
   isBodylessNewsStub,
 } from "@/domain/magazine/issue-clustering";
 import { buildDefaultMonthlyGraphicPair } from "@/domain/magazine/monthly-stats-hydration";
 import {
   hasUnanchoredMultiplierClaim,
   isCreRelevantArticle,
+  isFactlessOrUnderSpecifiedStub,
 } from "@/domain/magazine/news-channels";
 import {
   ensureTwoSentenceAxiosBrief,
@@ -931,5 +934,85 @@ describe("Wave 1 SSOT: finalizeDealCardCopyLine & L0 Pre-LLM Linter", () => {
     expect(nlRules.has("L0-NL-04")).toBe(true);
     expect(nlRules.has("L0-NL-09")).toBe(true);
     expect(nlRules.has("L0-NL-10")).toBe(true);
+  });
+
+  it("v5 구조 업그레이드: 4522e5ee 분모 탈락 스텁 차단·본PF 원어 보존·2문장 132자 보존·원문 2-팩트 합성·2층(52평) 블라인드 차단", () => {
+    // 1) 94자 분모 탈락 압구정 12% 스텁 차단
+    expect(
+      isFactlessOrUnderSpecifiedStub(
+        '압구정 12%·역삼 9% 뚝…"사두면 오른다" 빌딩 투자공식 깨졌다',
+        "압구정은 12%, 역삼은 9% 하락하며 ‘사두면 오른다’는 빌딩 투자공식이 깨졌습니다. 강남역 매출의 65.7%, 외국인 매출의 80.1%는 의료·뷰티 부문이었습니다.",
+      ),
+    ).toBe(true);
+
+    // 2) 본PF 원어 보존 (본 개발사업 대출 치환 회귀 원천 차단)
+    expect(humanizeBuyerCopy("용산 전자상가 2,600억 본PF 마무리")).toContain("본PF");
+    expect(humanizeBuyerCopy("용산 전자상가 2,600억 본PF 마무리")).not.toContain("본 개발사업 대출");
+    expect(normalizeMagazineEditorialCopy("2,600억 원 본 개발사업 대출 마무리")).toContain("본PF");
+
+    // 3) formatAxiosTwoLineBrief 132자 2문장 보존 (96자 절단으로 2문장 삭제 버그 해결)
+    const richTwoSent =
+      "업무·상업시설 경매가 처음으로 1만 건을 넘었습니다. 한국부동산원 기준 전국 일반 상가 공실률은 13.7%를 기록했습니다.";
+    const formatted = formatAxiosTwoLineBrief(richTwoSent, { maxTotalChars: 132 });
+    expect(formatted).toContain("13.7%");
+    expect(formatted.split(/(?<=[.!?])\s+/).length).toBeGreaterThanOrEqual(2);
+
+    // 4) ensureTwoSentenceAxiosBrief 원문 2-팩트 합성 (인허가 상투 꼬리·부동산 증권거래세 제거)
+    const rosedale2 = ensureTwoSentenceAxiosBrief(
+      "서울 강남구 수서동 로즈데일빌딩 오피스·상가 부문을 스틱얼터너티브자산운용이 약 2,700억 원에 인수했습니다.",
+      "real_estate",
+      "buyer",
+      "수서동 로즈데일빌딩 오피스·상가 부문은 2019년 인수 이후 7년 만에 약 2,700억 원에 매각됐다.",
+    );
+    expect(rosedale2).not.toContain("인허가·건축 조건");
+    expect(rosedale2).toContain("7년");
+
+    const oecd2 = ensureTwoSentenceAxiosBrief(
+      "한국의 재산 관련 세수 비중이 OECD 회원국 중 3년 연속 1위를 기록했습니다.",
+      "tax_wealth",
+      "buyer",
+      "재산 관련 세금에는 취득세·증권거래세 등 거래세와 상속·증여세가 포함된다.",
+    );
+    expect(oecd2).not.toContain("부동산 취득세·증권거래세");
+    expect(oecd2).toContain("취득세·증권거래세 같은 거래세");
+
+    // 5) Deal-Bridge 2층(52평) 정확 평수 차단 + DC-GEN2-07 W1/M1 일관성 + L0 exact pyeong 차단
+    const seogyoComment = finalizeNewsletterDealCommentSSOT(
+      "1990년대 준공·2020년대 외관 리모델링을 마친 서교동 준주거 빌딩입니다. 2층(52평)은 공실이며 월 2,100만원대입니다.",
+      {
+        region: "마포구 서교동",
+        audienceRole: "buyer",
+        sourceContext: "마포구 서교동 준주거지역 / 1996년 준공, 2023년 외관 리모델링 / 2층(52평) 공실 / 월세 2,100만",
+      },
+    );
+    expect(seogyoComment).not.toContain("52평");
+    expect(seogyoComment).not.toContain("준공·2020년대 외관 리모델링을 마친");
+    expect(seogyoComment).toContain("2,100만원대");
+
+    const yeouidoComment = finalizeNewsletterDealCommentSSOT(
+      "여의도권 대로변 오피스로 지상층에 금융사와 대기업 계열사가 입주해 만실 운영 중입니다.",
+      {
+        region: "영등포구 여의도권",
+        gfaPyung: 1450,
+        isCaGatedPrimeAsset: true,
+        audienceRole: "buyer",
+        sourceContext: "여의도권 오피스 / 2021년 로비 리모델링 / 1층 시중은행, 2~12층 법인 만실 (B1~B4 임대 내역 미확인) / CA 필수 / 월 1.4억",
+      },
+    );
+    expect(yeouidoComment).not.toContain("만실");
+    expect(yeouidoComment).toContain("지하층 미확인");
+    expect(yeouidoComment).toContain("비밀유지계약(CA)");
+
+    // L0-NL-10 정확 평수(52평) 차단 검증
+    const baseDeal = makeCleanDeal("DC-GEN2-02");
+    const dealMap = new Map([[baseDeal.id, baseDeal]]);
+    const badPyeongNl = makeCleanNewsletter("NL-V5-PYEONG", {
+      selectedDeals: [{ ...makeCleanNewsletter().selectedDeals[0], id: "DC-GEN2-02" }],
+      dealComments: {
+        "DC-GEN2-02": "서교동 준주거 빌딩입니다. 2층(52평)은 공실이며 현재 월 임대료는 2,100만원대입니다.",
+      },
+    });
+    const pyeongViolations = lintNewsletterRecordV2(badPyeongNl, dealMap);
+    expect(pyeongViolations.some((v) => v.ruleId === "L0-NL-10" && v.message.includes("52평"))).toBe(true);
   });
 });

@@ -1315,12 +1315,21 @@ async function runV2NewsletterCase(
     toneStance: seed.toneStance,
     audienceRole: seed.audienceRole,
     isXlarge: seed.defaultFontScale === "xlarge",
-    selectedIssues: briefingPriorityIssues.map((u) => ({
-      id: u.id,
-      title: u.title,
-      brief: u.brief,
-      source: formatShortIssueSource({ sources: u.sources, url: u.url }),
-    })),
+    selectedIssues: briefingPriorityIssues.map((u) => {
+      const matchedSrc = matchedRawArticles.find(
+        (a) =>
+          (u.url && a.url && a.url.trim() === u.url.trim()) ||
+          String(a.id) === String(u.id) ||
+          areArticlesSameEvent(a.title, u.title),
+      );
+      return {
+        id: u.id,
+        title: u.title,
+        brief: u.brief,
+        what: matchedSrc?.summary ? `${u.brief} [원문 추가 팩트: ${matchedSrc.summary.slice(0, 220)}]` : u.brief,
+        source: formatShortIssueSource({ sources: u.sources, url: u.url }),
+      };
+    }),
   });
 
   const userDraftPrompt =
@@ -1359,7 +1368,8 @@ async function runV2NewsletterCase(
     ),
   };
 
-  const headlineMax = seed.defaultFontScale === "xlarge" ? 24 : 28;
+  const headlineMax =
+    seed.cadence === "daily" ? 25 : seed.defaultFontScale === "xlarge" ? 24 : 28;
   const repairedDraft = repairDraftOutputBlock(rawDraftCandidate, inputContext, {
     monthLabel: seed.yearMonthLabel,
     preferredRegions,
@@ -1372,6 +1382,7 @@ async function runV2NewsletterCase(
     briefingBody: repairedDraft.result.briefingBody,
     inputContext,
     audienceRole: seed.audienceRole,
+    cadence: seed.cadence,
     preferredRegions,
     hasLocalRegionArticle,
     maxHeadlineChars: headlineMax,
@@ -1404,6 +1415,7 @@ async function runV2NewsletterCase(
         hasCreditEvidence,
         audienceRole: seed.audienceRole,
         sourceContext: dc.rawWildMemo,
+        maxChars: seed.defaultFontScale === "xlarge" ? 90 : 108,
       },
     );
     const rentMatchForPrompt =
@@ -1458,6 +1470,7 @@ async function runV2NewsletterCase(
           hasCreditEvidence,
           audienceRole: seed.audienceRole,
           sourceContext: dc.rawWildMemo,
+          maxChars: seed.defaultFontScale === "xlarge" ? 90 : 108,
         },
       );
     } catch {

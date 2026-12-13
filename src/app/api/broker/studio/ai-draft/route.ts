@@ -356,8 +356,9 @@ export async function POST(req: NextRequest) {
       briefingBody: repaired.result.briefingBody,
       inputContext,
       audienceRole: input.audienceRole,
+      cadence: input.cadence,
       preferredRegions,
-      maxHeadlineChars: 45,
+      maxHeadlineChars: input.cadence === "daily" ? 25 : 28,
       enableLlmPinpointRepair: true,
     });
 

@@ -80,7 +80,7 @@ export const AxiosIssueItemSchema = z.object({
   brief: z
     .string()
     .min(28)
-    .max(AXIOS_BRIEF_MAX_CHARS)
+    .max(Math.max(AXIOS_BRIEF_MAX_CHARS, 136))
     .refine((val) => !/…|\.\.\./.test(val) && /(?:다|요|죠)\.$/.test(val.trim()), {
       message: "이슈 해설은 개조식(~음/~됨)이나 잘림 없이 완결된 한국어 평서문(~다.)으로 끝나야 합니다.",
     }),
