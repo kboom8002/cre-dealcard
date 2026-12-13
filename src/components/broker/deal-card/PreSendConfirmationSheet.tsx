@@ -13,11 +13,14 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import {
   generateAiOgHeadline,
-  resolveCard4AreaLabel,
   type Card4Data,
 } from '@/lib/deal-card/card4-schema';
-import { validateBlindPoints } from '@/lib/deal-card/blind-guard';
-import { validateBlindPriceBand } from '@/lib/deal-card/price-band';
+import { findExactAskingPriceLeakages } from '@/lib/deal-card/blind-guard';
+import {
+  evaluateDealCardReadiness,
+  resolvePublicDealCardArea,
+  resolvePublicDealCardRegion,
+} from '@/lib/deal-card/readiness';
 import { repairDealCardLine } from '@/lib/deal-card/copy-limits';
 import { DealCardLineText } from '@/components/broker/deal-card/DealCardLineText';
 import { copyText, COPY_FAILED_MESSAGE } from '@/lib/ux/clipboard';
@@ -35,10 +38,14 @@ export interface PreSendConfirmationSheetProps {
   card4: Card4Data;
   dealId: string;
   isSaved: boolean;
+  isPublished?: boolean;
+  managementName?: string;
+  internalCode?: string;
   onFlushSave: () => Promise<boolean>;
   resolveEffectiveDealId?: () => string;
   onEnsureCanonicalId?: () => Promise<string | null>;
   onAutoMask?: () => void;
+  onJumpToField?: (unitId: string, fieldLabel?: string) => void;
   onSendToSelf?: () => Promise<void>;
   onSendToClient?: () => void | boolean | Promise<boolean | void>;
   onCopyLink?: () => void | boolean | Promise<boolean | void>;
@@ -53,10 +60,14 @@ export function PreSendConfirmationSheet({
   card4,
   dealId,
   isSaved,
+  isPublished = false,
+  managementName,
+  internalCode,
   onFlushSave,
   resolveEffectiveDealId,
   onEnsureCanonicalId,
   onAutoMask,
+  onJumpToField,
   onSendToClient,
   onCopyLink,
   onAfterCopy,
@@ -72,6 +83,7 @@ export function PreSendConfirmationSheet({
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
   const [feedbackTone, setFeedbackTone] = useState<'info' | 'error'>('info');
   const [publishedShareUrl, setPublishedShareUrl] = useState<string | null>(null);
+  const [lastCopyPayload, setLastCopyPayload] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const primaryBtnRef = useRef<HTMLButtonElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -82,6 +94,7 @@ export function PreSendConfirmationSheet({
   const handleClose = useCallback(() => {
     setActionFeedback(null);
     setPublishedShareUrl(null);
+    setLastCopyPayload(null);
     setIsSubmitting(false);
     setManualFlushing(false);
     setFlushResult(null);
@@ -91,30 +104,16 @@ export function PreSendConfirmationSheet({
   useEffect(() => {
     if (!isOpen) {
       setPublishedShareUrl(null);
+      setLastCopyPayload(null);
     }
   }, [isOpen, dealId]);
 
-  // Validate points + header fields
-  const blindResult = validateBlindPoints(
-    [
-      ...card4.points,
-      card4.region || '',
-      card4.use || '',
-      card4.area || '',
-      card4.priceBand || '',
-      ...(card4.headline ? [card4.headline] : []),
-    ],
-    {
-      region: card4.region,
-      assetType: card4.use,
-    },
-  );
+  const readiness = evaluateDealCardReadiness(card4);
+  const { blindResult, missingRequired } = readiness;
   const sensitiveWarnings = blindResult.violations;
-
-  const missingRequired: string[] = [];
-  if (!card4.region?.trim()) missingRequired.push(TERMS.regionLabel);
-  if (!card4.use?.trim()) missingRequired.push(TERMS.useLabel);
-  if (!card4.priceBand?.trim()) missingRequired.push(TERMS.priceLabel);
+  const hasAskingPriceLeakageInCopy = [...card4.points, card4.headline || ''].some(
+    (txt) => findExactAskingPriceLeakages(txt).length > 0,
+  );
 
   useEffect(() => {
     if (!isOpen) return;
@@ -229,22 +228,16 @@ export function PreSendConfirmationSheet({
       }`,
     };
   };
-  const resolvedArea =
-    card4.area !== undefined ? card4.area.trim() : resolveCard4AreaLabel(card4);
+  const resolvedRegion = resolvePublicDealCardRegion(card4) || card4.region?.trim() || '';
+  const resolvedArea = resolvePublicDealCardArea(card4);
   const headlineDisplay =
     repairDealCardLine(card4.headline) ||
     generateAiOgHeadline(card4);
 
-  const priceBandCheck = card4.priceBand?.trim()
-    ? validateBlindPriceBand(card4.priceBand)
-    : { valid: true };
-
   const isAllValid =
     Boolean(dealId) &&
     saveStepState === 'done' &&
-    blindResult.isValid &&
-    priceBandCheck.valid &&
-    missingRequired.length === 0;
+    readiness.canPublish;
 
   const handleRetrySave = async () => {
     setManualFlushing(true);
@@ -267,6 +260,7 @@ export function PreSendConfirmationSheet({
       }
       const { publicUrl: targetPublicUrl } = await resolveShareUrls();
       setPublishedShareUrl(targetPublicUrl);
+      setLastCopyPayload(targetPublicUrl);
       const ok = await copyText(targetPublicUrl);
       if (ok) {
         setFeedbackTone('info');
@@ -274,7 +268,7 @@ export function PreSendConfirmationSheet({
         onAfterCopy?.();
       } else {
         setFeedbackTone('error');
-        setActionFeedback(COPY_FAILED_MESSAGE);
+        setActionFeedback(`공개 링크는 열렸습니다. ${COPY_FAILED_MESSAGE}`);
       }
     } finally {
       setIsSubmitting(false);
@@ -282,7 +276,7 @@ export function PreSendConfirmationSheet({
   };
 
   const buildKakaoSummaryText = (targetPublicUrl: string): string => {
-    const specLine = [card4.region, card4.use, card4.area, card4.priceBand]
+    const specLine = [resolvedRegion, card4.use, resolvedArea, card4.priceBand]
       .map((s) => (s || '').trim())
       .filter(Boolean)
       .join(' · ');
@@ -312,15 +306,17 @@ export function PreSendConfirmationSheet({
         return;
       }
       const { publicUrl: targetPublicUrl } = await resolveShareUrls();
+      const summaryText = buildKakaoSummaryText(targetPublicUrl);
       setPublishedShareUrl(targetPublicUrl);
-      const ok = await copyText(buildKakaoSummaryText(targetPublicUrl));
+      setLastCopyPayload(summaryText);
+      const ok = await copyText(summaryText);
       if (ok) {
         setFeedbackTone('info');
         setActionFeedback('✓ 카톡 3줄 요약문과 링크를 함께 복사했어요.');
         onAfterCopy?.();
       } else {
         setFeedbackTone('error');
-        setActionFeedback(COPY_FAILED_MESSAGE);
+        setActionFeedback(`공개 링크는 열렸습니다. ${COPY_FAILED_MESSAGE}`);
       }
     } finally {
       setIsSubmitting(false);
@@ -342,27 +338,31 @@ export function PreSendConfirmationSheet({
       }
       const { publicUrl: targetPublicUrl, ogImageUrl: targetOgImageUrl } =
         await resolveShareUrls();
+      const summaryText = buildKakaoSummaryText(targetPublicUrl);
       const outcome = await shareKakaoFeed({
         title: headlineDisplay,
         imageUrl: targetOgImageUrl,
         url: targetPublicUrl,
         buttonTitle: '자세히 보기',
-        fallbackText: buildKakaoSummaryText(targetPublicUrl),
+        fallbackText: summaryText,
       });
 
       if (outcome === 'kakao') {
         setPublishedShareUrl(targetPublicUrl);
+        setLastCopyPayload(targetPublicUrl);
         setFeedbackTone('info');
-        setActionFeedback('✓ 카카오톡 공유 창을 열었어요.');
+        setActionFeedback('✓ 카카오톡 공유 창을 열었어요 (발행됨 · 링크 공개 중).');
       } else if (outcome === 'copied') {
         setPublishedShareUrl(targetPublicUrl);
+        setLastCopyPayload(summaryText);
         setFeedbackTone('info');
         setActionFeedback('✓ 링크를 복사했어요. 카카오톡 대화창에 붙여넣어 보내세요.');
         onAfterCopy?.();
       } else {
         setPublishedShareUrl(targetPublicUrl);
+        setLastCopyPayload(summaryText);
         setFeedbackTone('error');
-        setActionFeedback(COPY_FAILED_MESSAGE);
+        setActionFeedback(`공개 링크는 열렸습니다. ${COPY_FAILED_MESSAGE}`);
       }
     } finally {
       setIsSubmitting(false);
@@ -400,10 +400,17 @@ export function PreSendConfirmationSheet({
               data-testid="presend-target-identity"
               className="text-sm font-bold text-[#1D4ED8] mt-1 break-keep"
             >
-              {card4.region?.trim() || '지역 미입력'} · {headlineDisplay}
+              {[
+                internalCode ? `[${internalCode}]` : null,
+                managementName || null,
+                resolvedRegion || '지역 미입력',
+                headlineDisplay,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             </p>
             <p className="text-sm text-slate-600 mt-0.5">
-              보내기 전에 썸네일과 한 줄 제목을 한 번 더 확인해 주세요
+              카카오톡으로 보내기 전에 썸네일과 한 줄 제목을 한 번 더 확인해 주세요
             </p>
           </div>
           <button
@@ -418,53 +425,63 @@ export function PreSendConfirmationSheet({
           </button>
         </div>
 
-        {/* Thumbnail Summary Card */}
-        <div
-          className="rounded-2xl overflow-hidden border border-slate-300 bg-slate-50 text-slate-900"
-        >
-          <div className="grid grid-cols-2 border-b border-slate-200">
-            <div className="p-3.5 border-r border-slate-200 text-center">
-              <p className="text-sm font-semibold text-slate-700">{TERMS.regionLabel}</p>
-              <p className="text-lg font-extrabold text-slate-900 mt-0.5 break-keep">
-                {card4.region || '—'}
-              </p>
-            </div>
-            <div className="p-3.5 text-center">
-              <p className="text-sm font-semibold text-slate-700">{TERMS.useLabel}</p>
-              <p className="text-lg font-extrabold text-sky-900 mt-0.5 break-keep">
-                {card4.use || '—'}
-              </p>
+        {/* 3 Clear Preview Blocks (COMMON-08): 1. 카톡 말풍선 / 2. 복사될 요약문+상세 / 3. 숨기는 비공개 정보 */}
+        <div className="space-y-4">
+          <div data-testid="presend-block-bubble" className="space-y-1.5">
+            <p className="text-sm font-extrabold text-slate-800">1. 카톡 말풍선 (썸네일 · 한 줄 제목)</p>
+            <div className="rounded-2xl overflow-hidden border border-slate-300 bg-slate-50 text-slate-900">
+              <div className="grid grid-cols-2 border-b border-slate-200">
+                <div className="p-3.5 border-r border-slate-200 text-center">
+                  <p className="text-sm font-semibold text-slate-700">{TERMS.regionLabel}</p>
+                  <p className="text-lg font-extrabold text-slate-900 mt-0.5 break-keep">
+                    {resolvedRegion || '—'}
+                  </p>
+                </div>
+                <div className="p-3.5 text-center">
+                  <p className="text-sm font-semibold text-slate-700">{TERMS.useLabel}</p>
+                  <p className="text-lg font-extrabold text-sky-900 mt-0.5 break-keep">
+                    {card4.use || '—'}
+                  </p>
+                </div>
+              </div>
+              <div className="grid grid-cols-2">
+                <div
+                  data-testid="presend-area-chip"
+                  className="p-3.5 border-r border-slate-200 text-center"
+                >
+                  <p className="text-sm font-semibold text-slate-700">{TERMS.areaLabel}</p>
+                  <p
+                    className={`text-lg font-extrabold mt-0.5 break-keep ${
+                      resolvedArea ? 'text-slate-900' : 'text-slate-500'
+                    }`}
+                  >
+                    {resolvedArea || '— (미입력)'}
+                  </p>
+                </div>
+                <div className="p-3.5 text-center">
+                  <p className="text-sm font-semibold text-slate-700">{TERMS.priceLabel}</p>
+                  <p className="text-lg font-extrabold text-amber-900 mt-0.5 break-keep">
+                    {card4.priceBand || '—'}
+                  </p>
+                </div>
+              </div>
+              <div className="bg-white text-slate-900 px-4 py-3 border-t border-slate-200">
+                <DealCardLineText
+                  text={headlineDisplay}
+                  preRepaired
+                  className="text-base font-extrabold"
+                />
+              </div>
             </div>
           </div>
-          <div className="grid grid-cols-2">
-            <div
-              data-testid="presend-area-chip"
-              className="p-3.5 border-r border-slate-200 text-center"
-            >
-              <p className="text-sm font-semibold text-slate-700">{TERMS.areaLabel}</p>
-              <p
-                className={`text-lg font-extrabold mt-0.5 break-keep ${
-                  resolvedArea ? 'text-slate-900' : 'text-slate-500'
-                }`}
-              >
-                {resolvedArea || '— (미입력)'}
-              </p>
-            </div>
-            <div className="p-3.5 text-center">
-              <p className="text-sm font-semibold text-slate-700">{TERMS.priceLabel}</p>
-              <p className="text-lg font-extrabold text-amber-900 mt-0.5 break-keep">
-                {card4.priceBand || '—'}
-              </p>
-            </div>
-          </div>
-          <div className="bg-white text-slate-900 px-4 py-3 border-t border-slate-200 space-y-2">
-            <DealCardLineText
-              text={headlineDisplay}
-              preRepaired
-              className="text-base font-extrabold"
-            />
-            {Array.isArray(card4.points) && card4.points.some((p) => p && p.trim()) && (
-              <ul className="space-y-1 border-t border-slate-100 pt-2 text-sm font-medium text-slate-700">
+
+          <div
+            data-testid="presend-block-summary"
+            className="rounded-2xl border border-slate-200 bg-white p-3.5 space-y-2"
+          >
+            <p className="text-sm font-extrabold text-slate-800">2. 복사될 요약문 + 받는 화면 상세</p>
+            {Array.isArray(card4.points) && card4.points.some((p) => p && p.trim()) ? (
+              <ul className="space-y-1 text-sm font-medium text-slate-700">
                 {card4.points
                   .map((p) => (p || '').trim())
                   .filter(Boolean)
@@ -475,12 +492,19 @@ export function PreSendConfirmationSheet({
                     </li>
                   ))}
               </ul>
+            ) : (
+              <p className="text-sm text-slate-500">장점 3줄이 아직 비어 있습니다.</p>
             )}
-            {sensitiveWarnings.length === 0 && blindResult.isValid && (
-              <p className="text-sm font-semibold text-emerald-800 border-t border-slate-100 pt-1.5">
-                🔒 번지·소유주 연락처·임차인 상호 비공개 점검 완료
-              </p>
-            )}
+          </div>
+
+          <div
+            data-testid="presend-block-private"
+            className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3.5 space-y-1 text-sm text-emerald-950"
+          >
+            <p className="font-extrabold">3. 숨기는 비공개 정보 (고객 화면 제외)</p>
+            <p className="font-medium break-keep">
+              🔒 지번·도로명 건물번호·건물 고유명·원본 메모·소유주 연락처·관리 별칭은 고객에게 절대 나가지 않습니다.
+            </p>
           </div>
         </div>
 
@@ -488,13 +512,33 @@ export function PreSendConfirmationSheet({
         {missingRequired.length > 0 && (
           <div
             role="alert"
-            className="p-4 rounded-xl border border-amber-300 bg-amber-50 text-amber-950 text-sm font-semibold"
+            className="p-4 rounded-xl border border-amber-300 bg-amber-50 text-amber-950 text-sm font-semibold flex flex-wrap items-center justify-between gap-2"
           >
-            ⚠ {missingRequired.join(', ')} 항목을 먼저 입력해 주세요.
+            <span>⚠ {missingRequired.join(', ')} 항목을 먼저 입력해 주세요.</span>
+            {onJumpToField && (
+              <button
+                type="button"
+                data-testid="presend-jump-missing-btn"
+                onClick={() => {
+                  const firstMissing = missingRequired[0];
+                  const unitId =
+                    firstMissing === TERMS.regionLabel
+                      ? 'dc-unit-region'
+                      : firstMissing === TERMS.useLabel
+                      ? 'dc-unit-use'
+                      : 'dc-unit-price';
+                  handleClose();
+                  onJumpToField(unitId, firstMissing);
+                }}
+                className="min-h-[44px] px-3 py-1.5 rounded-lg border border-amber-400 bg-white hover:bg-amber-100 text-amber-950 font-bold cursor-pointer shrink-0"
+              >
+                입력칸으로 이동
+              </button>
+            )}
           </div>
         )}
 
-        {missingRequired.length === 0 && !card4.area?.trim() && (
+        {missingRequired.length === 0 && !readiness.hasArea && (
           <div
             role="status"
             data-testid="presend-area-advisory"
@@ -503,7 +547,11 @@ export function PreSendConfirmationSheet({
             <span>참고: 면적 칸이 비어 있어 고객 카드에 &apos;—&apos;로 표시됩니다.</span>
             <button
               type="button"
-              onClick={handleClose}
+              data-testid="presend-jump-area-btn"
+              onClick={() => {
+                handleClose();
+                onJumpToField?.('dc-unit-area', TERMS.areaLabel);
+              }}
               className="min-h-[44px] px-3 py-1.5 rounded-lg border border-amber-400 bg-white hover:bg-amber-100 text-amber-950 text-sm font-bold transition cursor-pointer shrink-0"
             >
               돌아가 면적 채우기
@@ -519,18 +567,48 @@ export function PreSendConfirmationSheet({
           >
             <div className="flex flex-wrap items-center justify-between gap-2.5">
               <p className="text-base font-bold">
-                ⚠ 건물 위치가 드러날 수 있는 표현을 고쳐 주세요
+                ⚠ 건물 위치 또는 호가가 드러날 수 있는 표현을 고쳐 주세요
               </p>
-              {onAutoMask && (
-                <button
-                  type="button"
-                  data-testid="presend-auto-mask-btn"
-                  onClick={onAutoMask}
-                  className="min-h-[48px] px-3.5 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white text-sm font-extrabold transition cursor-pointer shrink-0"
-                >
-                  민감정보 자동으로 가리기
-                </button>
-              )}
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {hasAskingPriceLeakageInCopy && onAutoMask && (
+                  <button
+                    type="button"
+                    data-testid="presend-fix-asking-price-btn"
+                    onClick={onAutoMask}
+                    className="min-h-[44px] px-3 py-2 rounded-xl border border-red-400 bg-white hover:bg-red-100 text-red-900 text-sm font-extrabold transition cursor-pointer"
+                  >
+                    가격 구간으로 맞추기
+                  </button>
+                )}
+                {onAutoMask && (
+                  <button
+                    type="button"
+                    data-testid="presend-auto-mask-btn"
+                    onClick={onAutoMask}
+                    className="min-h-[48px] px-3.5 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white text-sm font-extrabold transition cursor-pointer"
+                  >
+                    민감정보 자동으로 가리기
+                  </button>
+                )}
+                {onJumpToField && (
+                  <button
+                    type="button"
+                    data-testid="presend-jump-blind-btn"
+                    onClick={() => {
+                      const firstIdx = sensitiveWarnings[0]?.pointIndex;
+                      const unitId =
+                        firstIdx === 0 || firstIdx === 1 || firstIdx === 2
+                          ? `dc-unit-point-${firstIdx}`
+                          : 'dc-unit-headline';
+                      handleClose();
+                      onJumpToField(unitId, '문구 수정');
+                    }}
+                    className="min-h-[44px] px-3 py-1.5 rounded-lg border border-red-400 bg-white hover:bg-red-100 text-red-900 text-sm font-bold cursor-pointer"
+                  >
+                    해당 칸으로 이동
+                  </button>
+                )}
+              </div>
             </div>
             <ul className="space-y-1">
               {sensitiveWarnings.map((v, i) => (
@@ -542,16 +620,31 @@ export function PreSendConfirmationSheet({
           </div>
         )}
 
-        {!priceBandCheck.valid && (
+        {!readiness.priceBandValid && (
           <div
             role="alert"
             data-testid="presend-priceband-alert"
-            className="p-4 rounded-xl border border-red-300 bg-red-50 text-red-900 space-y-1"
+            className="p-4 rounded-xl border border-red-300 bg-red-50 text-red-900 flex flex-wrap items-center justify-between gap-2.5"
           >
-            <p className="text-base font-bold">⚠ 블라인드 가격 구간을 확인해 주세요</p>
-            <p className="text-sm text-red-800 font-medium">
-              {priceBandCheck.reason || '정확한 매매가를 직접 노출하지 않고 5% 이상 구간으로 입력해 주세요.'}
-            </p>
+            <div className="space-y-1">
+              <p className="text-base font-bold">⚠ 블라인드 가격 구간을 확인해 주세요</p>
+              <p className="text-sm text-red-800 font-medium">
+                {readiness.priceBandReason || '정확한 매매가를 직접 노출하지 않고 5% 이상 구간으로 입력해 주세요.'}
+              </p>
+            </div>
+            {onJumpToField && (
+              <button
+                type="button"
+                data-testid="presend-jump-priceband-btn"
+                onClick={() => {
+                  handleClose();
+                  onJumpToField('dc-unit-price', TERMS.priceLabel);
+                }}
+                className="min-h-[44px] px-3 py-1.5 rounded-lg border border-red-400 bg-white hover:bg-red-100 text-red-900 text-sm font-bold cursor-pointer shrink-0"
+              >
+                가격 구간으로 맞추기
+              </button>
+            )}
           </div>
         )}
 
@@ -638,7 +731,8 @@ export function PreSendConfirmationSheet({
                 type="button"
                 data-testid="presend-re-copy-btn"
                 onClick={async () => {
-                  const ok = await copyText(publishedShareUrl);
+                  const textToCopy = lastCopyPayload || publishedShareUrl;
+                  const ok = await copyText(textToCopy);
                   setFeedbackTone(ok ? 'info' : 'error');
                   setActionFeedback(
                     ok
@@ -648,7 +742,7 @@ export function PreSendConfirmationSheet({
                 }}
                 className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-bold text-slate-900 hover:bg-slate-100 transition cursor-pointer"
               >
-                복사
+                다시 복사
               </button>
             </div>
           </div>
@@ -664,7 +758,13 @@ export function PreSendConfirmationSheet({
             disabled={!isAllValid || isSubmitting}
             className="w-full min-h-[52px] px-5 py-3 rounded-xl bg-yellow-400 hover:bg-yellow-500 text-slate-900 text-base font-black shadow-sm transition active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer"
           >
-            <span>{isSubmitting ? '발행 확인 중…' : '카카오톡으로 보내기'}</span>
+            <span>
+              {isSubmitting
+                ? '발행 확인 중…'
+                : isPublished
+                ? '카톡으로 다시 공유'
+                : '공개 링크 만들고 카톡 공유'}
+            </span>
           </button>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -675,7 +775,7 @@ export function PreSendConfirmationSheet({
               disabled={!isAllValid || isSubmitting}
               className="w-full min-h-[48px] px-4 py-2.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-900 text-base font-bold transition active:scale-[0.98] disabled:opacity-40 flex items-center justify-center gap-2 cursor-pointer"
             >
-              <span>요약문+링크 복사</span>
+              <span>{isPublished ? '요약문+링크 다시 복사' : '요약문+링크 복사'}</span>
             </button>
 
             <button
@@ -685,7 +785,7 @@ export function PreSendConfirmationSheet({
               disabled={!isAllValid || isSubmitting}
               className="w-full min-h-[48px] px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-base font-semibold transition active:scale-[0.98] disabled:opacity-40 flex items-center justify-center gap-2 cursor-pointer"
             >
-              <span>{TERMS.copyLink}</span>
+              <span>{isPublished ? '링크 다시 복사' : '공개 링크 만들고 복사'}</span>
             </button>
           </div>
         </div>

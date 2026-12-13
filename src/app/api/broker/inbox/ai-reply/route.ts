@@ -46,7 +46,7 @@ function buildFallbackPool(input: z.infer<typeof aiReplyRequestSchema>): AiReply
         brief: `${clientLabel}님께 맞춰 추린 이번 주 상권 흐름과 실매물 요약을 편하게 보시라고 먼저 보내드립니다. 궁금하신 건물은 편하신 시간에 바로 말씀 주세요.`,
       },
       {
-        headline: `${clientLabel}님 맞춤 부동산 소식지 도착했습니다`,
+        headline: `${clientLabel}님 맞춤 부동산뉴스 도착했습니다`,
         brief: `최근 관심 갖고 계신 권역 흐름과 실제 임차·매매 분위기를 알기 쉽게 정리했습니다.${noteHint ? ` 지난번 말씀 주신 내용도 함께 살폈습니다.` : ''} 편하실 때 가볍게 살펴보시지요.`,
       },
       {

@@ -1632,8 +1632,18 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
   const card = projectPublic(id, data);
   const { hero, broker, cta, og, pointProvenance } = card;
   const useDisplay = card.postureWidget.assetType || "상업용 매물";
+  const rawBandedArea = (hero.bandedArea || "").trim();
+  const isLandArea =
+    /^(?:토지면적|토지|대지면적|대지)\b/.test(rawBandedArea) ||
+    (!/^연면적\b/.test(rawBandedArea) &&
+      (hero.posture === "development" || hero.posture === "value_add"));
+  const areaFieldLabel = isLandArea
+    ? /^대지/.test(rawBandedArea)
+      ? "대지"
+      : "토지"
+    : "연면적";
   const areaDisplay =
-    (hero.bandedArea || "").replace(/^연면적\s*/, "").trim() || "—";
+    rawBandedArea.replace(/^(?:연면적|토지면적|대지면적|토지|대지)\s*/, "").trim() || "—";
 
   // 데이터 최소성 검사
   if (!card.hasMinimalData && !isPreviewMode) {
@@ -1706,7 +1716,7 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
               </span>
             </div>
             <div className="py-1.5 pr-3 break-keep tabular-nums">
-              <span className="block text-[15px] font-semibold text-slate-300">연면적</span>
+              <span className="block text-[15px] font-semibold text-slate-300">{areaFieldLabel}</span>
               <span className="block text-base font-extrabold text-[#E2E8F0] mt-0.5">
                 {areaDisplay}
               </span>

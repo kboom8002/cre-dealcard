@@ -99,7 +99,7 @@ function buildOutreachSharePayload(opts: {
     ? buildOgImageUrl({ baseUrl: origin, slug: opts.brokerSlug, date: opts.editionDate })
     : new URL(`/api/og/magazine?brokerId=${encodeURIComponent(opts.brokerSlug)}`, origin).toString();
   const titleLine = opts.shareTitle ? `\n📌 이번 호 주제: ${opts.shareTitle}` : '';
-  const text = `안녕하세요, ${opts.brokerName || '담당'} 중개사입니다.${titleLine}\n이번 주 상업용 빌딩 시장 동향과 추천 매물 소식지를 보내드립니다.\n\n👉 이번 주 소식지 보기:\n${issueUrl}\n\n👉 이메일로 매주 편하게 받아보기(무료 구독):\n${subUrl}`;
+  const text = `안녕하세요, ${opts.brokerName || '담당'} 중개사입니다.${titleLine}\n이번 주 상업용 빌딩 시장 동향과 추천 매물 부동산뉴스를 보내드립니다.\n\n👉 이번 주 부동산뉴스 보기:\n${issueUrl}\n\n👉 이메일로 매주 편하게 받아보기(무료 구독):\n${subUrl}`;
   return { text, issueUrl, subUrl, ogImageUrl };
 }
 
@@ -313,7 +313,7 @@ function SubscriberManagement({ brokerSlug, brokerName, baseUrl, sendDayLabel, s
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5">
         <div className="min-w-0">
           <p className="text-sm font-bold text-amber-950">
-            💬 카카오톡·문자 공유 (인사말 + 소식지 주소 한 번에 복사)
+            💬 카카오톡·문자 공유 (인사말 + 부동산뉴스 주소 한 번에 복사)
           </p>
           <p className="text-sm text-amber-900">
             이메일 등록 고객에게는 매주 자동 발송되며, 카톡 고객에게는 아래 버튼으로 복사해 단톡방·1:1 채팅에 붙여넣으세요.
@@ -331,7 +331,7 @@ function SubscriberManagement({ brokerSlug, brokerName, baseUrl, sendDayLabel, s
               shareTitle,
             });
             navigator.clipboard.writeText(text).then(
-              () => toast.success('카톡·문자용 인사말과 소식지 주소가 복사되었습니다! 채팅방에 붙여넣기(Ctrl+V) 하세요.', { duration: 8000 }),
+              () => toast.success('카톡·문자용 인사말과 부동산뉴스 주소가 복사되었습니다! 채팅방에 붙여넣기(Ctrl+V) 하세요.', { duration: 8000 }),
               () => toast.error('복사에 실패했습니다. 다시 시도해 주세요.'),
             );
           }}
@@ -526,7 +526,7 @@ function SubscriberManagement({ brokerSlug, brokerName, baseUrl, sendDayLabel, s
         />
       ) : null}
 
-      {/* 상세 패널 (Modal, 오른쪽) */}
+      {/* 상세 패널 (Modal) */}
       <SubscriberDetailModal
         subscriber={selectedSub}
         onClose={() => setSelectedSub(null)}
@@ -574,7 +574,7 @@ function OutreachPanel({
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3">
           <div>
             <p className="text-sm font-bold text-amber-950">💬 카카오톡 단톡방·문자 발송용 인사말 복사</p>
-            <p className="text-sm text-amber-900">이번 주 소식지 주소와 무료 구독 신청 링크가 포함된 안부 인사말을 복사합니다.</p>
+            <p className="text-sm text-amber-900">이번 주 부동산뉴스 주소와 무료 구독 신청 링크가 포함된 안부 인사말을 복사합니다.</p>
           </div>
           <button
             type="button"
@@ -587,7 +587,7 @@ function OutreachPanel({
                 shareTitle,
               });
               navigator.clipboard.writeText(text).then(
-                () => toast.success('카톡·문자용 인사말과 소식지 주소가 복사되었습니다! 채팅방에 붙여넣기(Ctrl+V) 하세요.', { duration: 8000 }),
+                () => toast.success('카톡·문자용 인사말과 부동산뉴스 주소가 복사되었습니다! 채팅방에 붙여넣기(Ctrl+V) 하세요.', { duration: 8000 }),
                 () => toast.error('복사에 실패했습니다. 다시 시도해 주세요.'),
               );
             }}

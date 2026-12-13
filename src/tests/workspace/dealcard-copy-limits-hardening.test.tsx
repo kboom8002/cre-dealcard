@@ -20,6 +20,7 @@ import {
   countDealCardChars,
   deriveDealCardHeadline,
   endsWithDanglingParticle,
+  fixKoreanPostpositions,
   isCompleteDealCardLine,
   normalizeDealCardCopy,
   repairDealCardLine,
@@ -33,6 +34,7 @@ import {
 import { DealCardCopyStrictOutputSchema } from '@/ai/schemas/broker-deal-card';
 import { DEAL_CARD_AI_SYSTEM_PROMPT } from '@/lib/deal-card/ai-copy-schema';
 import { generateAiOgHeadline, type Card4Data } from '@/lib/deal-card/card4-schema';
+import { bandPublicSpecClauseForBlindCard } from '@/lib/deal-card/memo-pairing';
 import { Card4ConfirmCard } from '@/components/broker/deal-card/Card4ConfirmCard';
 import { KakaoBubblePreview } from '@/components/broker/deal-card/KakaoBubblePreview';
 import {
@@ -152,6 +154,31 @@ describe('1. copy-limits repair helper (2.1 root fix — no mid-word hard slicin
       { fillHeadline: true },
     );
     expect(empty.headline).toBe('');
+  });
+
+  it('normalizes 받침-aware Korean postpositions (~으로→~로) and guards road-width vs detached-building phrases', () => {
+    expect(repairDealCardLine('20m 대로변 접면으로 사옥 노출 유리')).toBe(
+      '20m 대로변 입지로 사옥 노출 유리',
+    );
+    expect(fixKoreanPostpositions('내방역 15m 단독 사옥')).toContain('15m 도로변');
+    expect(fixKoreanPostpositions('방배동 15m 도로변 사옥형 빌딩 빌딩')).toBe(
+      '방배동 15m 도로변 사옥형 빌딩',
+    );
+    expect(
+      bandPublicSpecClauseForBlindCard(bandPublicSpecClauseForBlindCard('월 3,800만원 임대수익')),
+    ).toBe('월 3,800만원대 임대수익');
+    expect(bandPublicSpecClauseForBlindCard('급매물 매입 조건 안내')).not.toContain('협의물');
+
+    const parkingPrompt = buildDealCardCopyPrompt({
+      mode: 'both',
+      postureTitle: '사옥용',
+      region: '강남구',
+      use: '메디컬빌딩',
+      facts: { parkingCount: 14 },
+    });
+    expect(
+      stripUngroundedNumbers('자주식 주차 10대 이상·승강기 확보', parkingPrompt.factContext).cleaned,
+    ).toContain('10대 이상');
   });
 });
 
@@ -443,5 +470,9 @@ describe('4. customer view never single-line-truncates advantage lines', () => {
     for (const forbidden of ['truncate', 'line-clamp-1', 'whitespace-nowrap', 'text-ellipsis']) {
       expect(pointsSection).not.toContain(forbidden);
     }
+  });
+
+  it('collapses duplicate 매입 조건 협의 phrases from 급매 + 매입 협의 가능 (Round 3 DC-LIVE-08 regression)', () => {
+    expect(bandPublicSpecClauseForBlindCard('급매 매입 협의 가능')).toBe('매입 조건 협의');
   });
 });

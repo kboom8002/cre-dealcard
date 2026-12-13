@@ -326,7 +326,7 @@ describe("Phase 2 Wave 5 UX Co-Evolution Contracts", () => {
         isSectionEnabled={() => false}
       />
     );
-    expect(previewHtml).toContain("12월 10일(목) 발행 예정 · 아직 안 보냄");
+    expect(previewHtml).toContain("기준일 12월 10일(목) · 예약 없음");
   });
 
   it("[UX-INBOX] displays human date in pending gate card and locks approve button when building is missing/'매물'", () => {

@@ -37,6 +37,8 @@ export interface FetchComparableTransactionsOptions {
 export function isWholeBuildingTransactionItem(t: Record<string, unknown>): boolean {
   const bldgType = String(t.buildingType ?? '').trim();
   if (bldgType === '집합') return false;
+  const shareType = String(t.shareDealingType ?? '').trim();
+  if (shareType === '지분' || /지분/.test(shareType)) return false;
   const plottage = parseFloat(String(t.plottageAr ?? '0')) || 0;
   const bldgAr = parseFloat(String(t.buildingAr ?? t.bldgArea ?? t.totArea ?? t.area ?? '0')) || 0;
   if (plottage <= 0 && bldgAr > 0 && bldgAr < 66) return false;
@@ -87,7 +89,9 @@ function parseXmlItems(xml: string): Record<string, unknown>[] | null {
   return items;
 }
 
-async function parseMolitItemsFromResponse(res: Response): Promise<Record<string, unknown>[] | null> {
+async function parseMolitItemsWithMetaFromResponse(
+  res: Response,
+): Promise<{ items: Record<string, unknown>[]; totalCount: number | null } | null> {
   if (!res || !res.ok || (typeof res.status === 'number' && (res.status < 200 || res.status >= 300))) {
     return null;
   }
@@ -95,9 +99,16 @@ async function parseMolitItemsFromResponse(res: Response): Promise<Record<string
   let data: any = null;
   if (typeof res.text === 'function') {
     const rawText = (await res.text()).trim();
-    if (!rawText) return [];
+    if (!rawText) return { items: [], totalCount: 0 };
     if (rawText.startsWith('<')) {
-      return parseXmlItems(rawText);
+      const items = parseXmlItems(rawText);
+      if (!items) return null;
+      const totalRaw = extractXmlTag(rawText, 'totalCount');
+      const totalNum = totalRaw ? parseInt(totalRaw, 10) : NaN;
+      return {
+        items,
+        totalCount: Number.isFinite(totalNum) && totalNum >= 0 ? totalNum : null,
+      };
     }
     try {
       data = JSON.parse(rawText);
@@ -119,14 +130,26 @@ async function parseMolitItemsFromResponse(res: Response): Promise<Record<string
     return null;
   }
 
+  const rawTotal = data?.response?.body?.totalCount;
+  const parsedTotal = typeof rawTotal === 'number' ? rawTotal : parseInt(String(rawTotal ?? ''), 10);
+  const totalCount = Number.isFinite(parsedTotal) && parsedTotal >= 0 ? parsedTotal : null;
+
   const rawItem = data?.response?.body?.items?.item;
   if (Array.isArray(rawItem)) {
-    return rawItem.filter((x): x is Record<string, unknown> => Boolean(x && typeof x === 'object'));
+    return {
+      items: rawItem.filter((x): x is Record<string, unknown> => Boolean(x && typeof x === 'object')),
+      totalCount,
+    };
   }
   if (rawItem && typeof rawItem === 'object') {
-    return [rawItem as Record<string, unknown>];
+    return { items: [rawItem as Record<string, unknown>], totalCount };
   }
-  return [];
+  return { items: [], totalCount };
+}
+
+async function parseMolitItemsFromResponse(res: Response): Promise<Record<string, unknown>[] | null> {
+  const parsed = await parseMolitItemsWithMetaFromResponse(res);
+  return parsed ? parsed.items : null;
 }
 
 /**
@@ -260,95 +283,187 @@ export interface WholeBuildingMonthlyTxItem {
   buildingType: string;
 }
 
+export interface WholeBuildingMonthlyTxFetchMeta {
+  totalCount: number;
+  pageLimitReached: boolean;
+  apiError: boolean;
+  completenessStatus: 'complete' | 'partial' | 'confirmed_zero' | 'missing';
+}
+
+export interface WholeBuildingMonthlyTxFetchResult extends WholeBuildingMonthlyTxFetchMeta {
+  items: WholeBuildingMonthlyTxItem[];
+}
+
 const MONTHLY_TX_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 const MONTHLY_TX_MAX_CACHE = 24;
+const MONTHLY_TX_PAGE_SIZE = 200;
+const MONTHLY_TX_MAX_PAGES = 5;
 const monthlyTxCache = new Map<
   string,
-  { expiresAt: number; items: WholeBuildingMonthlyTxItem[] }
+  { expiresAt: number; result: WholeBuildingMonthlyTxFetchResult }
 >();
 
 /**
- * 월간 뉴스레터 상단 차트용 — 복수 시군구의 최근 N개월 통건물(일반) 실거래를 일괄 조회한다.
+ * 월간 뉴스레터 상단 차트용 — 복수 시군구의 최근 N개월 통건물(일반) 실거래를 페이지네이션하여 완전 조회한다.
  * - 계약해제(cdealType === 'O') 및 구분상가·오피스텔 호실(buildingType === '집합') 제외
- * - 5초 타임아웃 + 6시간 메모리 LRU 캐시
+ * - 누락/페이지 상한 도달 시 completenessStatus='partial'|'missing' 으로 정직 보고
  */
-export async function fetchMonthlyWholeBuildingTransactions(
+export async function fetchMonthlyWholeBuildingTransactionsWithMeta(
   sigunguCodes: readonly string[],
   months = 6,
-): Promise<WholeBuildingMonthlyTxItem[]> {
+): Promise<WholeBuildingMonthlyTxFetchResult> {
   const apiKey = (process.env.DATA_GO_KR_API_KEY || process.env.MOLIT_API_KEY || '').trim();
   if (!apiKey || !Array.isArray(sigunguCodes) || sigunguCodes.length === 0) {
-    return [];
+    return {
+      items: [],
+      totalCount: 0,
+      pageLimitReached: false,
+      apiError: true,
+      completenessStatus: 'missing',
+    };
   }
 
   const safeMonths = Math.max(2, Math.min(12, Math.floor(months)));
   const normalizedCodes = Array.from(new Set(sigunguCodes.map((c) => c.trim()).filter(Boolean))).sort();
-  if (normalizedCodes.length === 0) return [];
+  if (normalizedCodes.length === 0) {
+    return {
+      items: [],
+      totalCount: 0,
+      pageLimitReached: false,
+      apiError: true,
+      completenessStatus: 'missing',
+    };
+  }
 
   const cacheKey = `${normalizedCodes.join(',')}:${safeMonths}`;
   const nowMs = Date.now();
   const cached = monthlyTxCache.get(cacheKey);
   if (cached && cached.expiresAt > nowMs) {
-    return cached.items;
+    return cached.result;
   }
 
   const targetMonths = getRecentMonths(safeMonths);
   const collected: WholeBuildingMonthlyTxItem[] = [];
+  let totalCountSum = 0;
+  let pageLimitReached = false;
+  let apiError = false;
 
   await Promise.all(
     normalizedCodes.flatMap((sigunguCode) =>
       targetMonths.map(async (ym) => {
         try {
-          const url = `https://apis.data.go.kr/1613000/RTMSDataSvcNrgTrade/getRTMSDataSvcNrgTrade?ServiceKey=${encodeURIComponent(apiKey)}&LAWD_CD=${encodeURIComponent(sigunguCode)}&DEAL_YMD=${ym}&numOfRows=200&pageNo=1&_type=json`;
-          const res = await fetchWithRetry(url, { timeoutMs: 5000, maxRetries: 0 });
-          if (!res.ok) return;
-          const itemsArray = await parseMolitItemsFromResponse(res);
-          if (!itemsArray) return;
+          let monthTotalCount: number | null = null;
+          let monthRawFetched = 0;
+          for (let pageNo = 1; pageNo <= MONTHLY_TX_MAX_PAGES; pageNo++) {
+            const url = `https://apis.data.go.kr/1613000/RTMSDataSvcNrgTrade/getRTMSDataSvcNrgTrade?ServiceKey=${encodeURIComponent(apiKey)}&LAWD_CD=${encodeURIComponent(sigunguCode)}&DEAL_YMD=${ym}&numOfRows=${MONTHLY_TX_PAGE_SIZE}&pageNo=${pageNo}&_type=json`;
+            const res = await fetchWithRetry(url, { timeoutMs: 5000, maxRetries: 0 });
+            if (!res.ok) {
+              apiError = true;
+              break;
+            }
+            const parsed = await parseMolitItemsWithMetaFromResponse(res);
+            if (!parsed) {
+              apiError = true;
+              break;
+            }
+            if (pageNo === 1 && parsed.totalCount !== null) {
+              monthTotalCount = parsed.totalCount;
+            }
+            const itemsArray = parsed.items;
+            monthRawFetched += itemsArray.length;
 
-          for (const t of itemsArray) {
-            if (String(t.cdealType || '').trim() === 'O') continue;
-            if (!isWholeBuildingTransactionItem(t)) continue;
+            for (const t of itemsArray) {
+              if (String(t.cdealType || '').trim() === 'O') continue;
+              if (!isWholeBuildingTransactionItem(t)) continue;
 
-            const dealAmtManwon =
-              parseInt(String(t.dealAmount || '0').replace(/,/g, '').trim(), 10) || 0;
-            if (dealAmtManwon <= 0) continue;
-            const dealAmountKrw = dealAmtManwon * 10_000;
-            if (!Number.isFinite(dealAmountKrw) || dealAmountKrw <= 0) continue;
+              const dealAmtManwon =
+                parseInt(String(t.dealAmount || '0').replace(/,/g, '').trim(), 10) || 0;
+              if (dealAmtManwon <= 0) continue;
+              const dealAmountKrw = dealAmtManwon * 10_000;
+              if (!Number.isFinite(dealAmountKrw) || dealAmountKrw <= 0) continue;
 
-            const landAreaM2 = parsePositiveFinite(t.plottageAr);
-            const buildingAreaM2 = parsePositiveFinite(
-              t.buildingAr ?? t.bldgArea ?? t.totArea ?? t.area,
-            );
-            if (landAreaM2 <= 0 && buildingAreaM2 <= 0) continue;
+              const landAreaM2 = parsePositiveFinite(t.plottageAr);
+              const buildingAreaM2 = parsePositiveFinite(
+                t.buildingAr ?? t.bldgArea ?? t.totArea ?? t.area,
+              );
+              if (landAreaM2 <= 0 && buildingAreaM2 <= 0) continue;
 
-            const dealYear = parseInt(String(t.dealYear || ym.slice(0, 4)), 10);
-            const dealMonth = parseInt(String(t.dealMonth || ym.slice(4, 6)), 10);
-            if (!Number.isFinite(dealYear) || !Number.isFinite(dealMonth)) continue;
+              const dealYear = parseInt(String(t.dealYear || ym.slice(0, 4)), 10);
+              const dealMonth = parseInt(String(t.dealMonth || ym.slice(4, 6)), 10);
+              if (!Number.isFinite(dealYear) || !Number.isFinite(dealMonth)) continue;
 
-            collected.push({
-              ym: `${dealYear}-${String(dealMonth).padStart(2, '0')}`,
-              dealYear,
-              dealMonth,
-              sigunguCode,
-              dong: String(t.umdNm || t.dong || '').trim(),
-              dealAmountManwon: dealAmtManwon,
-              dealAmountKrw,
-              buildingAreaM2,
-              landAreaM2,
-              buildingType: String(t.buildingType || '일반').trim() || '일반',
-            });
+              collected.push({
+                ym: `${dealYear}-${String(dealMonth).padStart(2, '0')}`,
+                dealYear,
+                dealMonth,
+                sigunguCode,
+                dong: String(t.umdNm || t.dong || '').trim(),
+                dealAmountManwon: dealAmtManwon,
+                dealAmountKrw,
+                buildingAreaM2,
+                landAreaM2,
+                buildingType: String(t.buildingType || '일반').trim() || '일반',
+              });
+            }
+
+            if (itemsArray.length < MONTHLY_TX_PAGE_SIZE) {
+              break;
+            }
+            if (monthTotalCount !== null && monthRawFetched >= monthTotalCount) {
+              break;
+            }
+            if (pageNo === MONTHLY_TX_MAX_PAGES) {
+              pageLimitReached = true;
+            }
           }
+          totalCountSum += monthTotalCount ?? monthRawFetched;
         } catch (err) {
+          apiError = true;
           logger.warn('Monthly MOLIT fetch failed', { sigunguCode, ym, err });
         }
       }),
     ),
   );
 
+  const completenessStatus: WholeBuildingMonthlyTxFetchMeta['completenessStatus'] =
+    apiError && collected.length === 0
+      ? 'missing'
+      : pageLimitReached || apiError
+        ? 'partial'
+        : collected.length === 0
+          ? 'confirmed_zero'
+          : 'complete';
+
+  const result: WholeBuildingMonthlyTxFetchResult = {
+    items: collected,
+    totalCount: totalCountSum,
+    pageLimitReached,
+    apiError,
+    completenessStatus,
+  };
+
   if (monthlyTxCache.size >= MONTHLY_TX_MAX_CACHE) {
     const oldest = monthlyTxCache.keys().next().value;
     if (oldest) monthlyTxCache.delete(oldest);
   }
-  monthlyTxCache.set(cacheKey, { expiresAt: nowMs + MONTHLY_TX_CACHE_TTL_MS, items: collected });
-  return collected;
+  monthlyTxCache.set(cacheKey, { expiresAt: nowMs + MONTHLY_TX_CACHE_TTL_MS, result });
+  return result;
+}
+
+export async function fetchMonthlyWholeBuildingTransactions(
+  sigunguCodes: readonly string[],
+  months = 6,
+): Promise<WholeBuildingMonthlyTxItem[]> {
+  const res = await fetchMonthlyWholeBuildingTransactionsWithMeta(sigunguCodes, months);
+  const out = [...res.items];
+  Object.defineProperty(out, '__fetchMeta', {
+    value: {
+      totalCount: res.totalCount,
+      pageLimitReached: res.pageLimitReached,
+      apiError: res.apiError,
+      completenessStatus: res.completenessStatus,
+    } satisfies WholeBuildingMonthlyTxFetchMeta,
+    enumerable: false,
+  });
+  return out;
 }

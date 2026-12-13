@@ -214,7 +214,8 @@ describe("DealCard left list — 간단히 / 자세히 redesign", () => {
     });
     expect(q(container, "dealcard-item-dc-ready-1")).toBeNull();
     expect(q(container, "dealcard-item-dc-owner-2")).not.toBeNull();
-    expect(q(container, "dealcard-item-dc-owner-2")?.getAttribute("data-selected")).toBe("true");
+    // UX-01 / DEAL-12: posture filter only filters the list and does NOT auto-switch activeItem
+    expect(q(container, "dealcard-item-dc-owner-2")?.getAttribute("data-selected")).toBe("false");
     const postureChip = q(container, "ws-list-active-filter-posture");
     expect(postureChip?.textContent).toContain("사옥·개발");
 

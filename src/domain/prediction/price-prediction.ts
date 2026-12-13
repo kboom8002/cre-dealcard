@@ -3,13 +3,18 @@
  * Fetches data from 국토부 실거래가 API and stores in external_transactions.
  */
 import { createServiceClient } from '@/lib/supabase/service';
+import {
+  MOLIT_NRG_TRADE_URL,
+  normalizeMolitWholeBuildingItem,
+  parseMolitPagePayload,
+  syncMolitTransactionsRolling,
+} from '@/domain/external/molit-tx-etl';
 
 import { createModuleLogger } from '@/lib/logger';
 const log = createModuleLogger('price-prediction');
 
 
 const MOLIT_API_KEY = process.env.MOLIT_API_KEY || process.env.DATA_GO_KR_API_KEY || '';
-const MOLIT_BASE_URL = 'https://apis.data.go.kr/1613000/RTMSOBJSvc';
 
 // 서울 25개 구 코드 (법정동 코드 앞 5자리)
 const SEOUL_DISTRICT_CODES: Record<string, string> = {
@@ -53,109 +58,54 @@ export async function fetchMolitTransactions(
   districtCode: string,
   yearMonth: string, // YYYYMM
 ): Promise<MolitTransaction[]> {
-  const params = new URLSearchParams({
-    serviceKey: MOLIT_API_KEY,
-    pageNo: '1',
-    numOfRows: '1000',
-    LAWD_CD: districtCode,
-    DEAL_YMD: yearMonth,
-  });
+  const apiKey = process.env.DATA_GO_KR_API_KEY || process.env.MOLIT_API_KEY || MOLIT_API_KEY;
+  if (!apiKey) return [];
 
-  const url = `${MOLIT_BASE_URL}/getRTMSDataSvcNonLandRTMSInfoDetail?${params}`;
-
-  const resp = await fetch(url);
+  const url = `${MOLIT_NRG_TRADE_URL}?ServiceKey=${encodeURIComponent(apiKey)}&LAWD_CD=${encodeURIComponent(districtCode)}&DEAL_YMD=${encodeURIComponent(yearMonth)}&numOfRows=500&pageNo=1&_type=json`;
+  const resp = await fetch(url, { signal: AbortSignal.timeout(10_000) });
   if (!resp.ok) throw new Error(`MOLIT API error: ${resp.status}`);
 
   const text = await resp.text();
+  const parsed = parseMolitPagePayload(text);
+  if (!parsed) return [];
 
-  // Parse XML using robust CDATA-aware tag-extractor
   const items: MolitTransaction[] = [];
-  const itemMatches = text.matchAll(/<item>([\s\S]*?)<\/item>/g);
-
-  for (const match of itemMatches) {
-    const item = match[1];
-    const get  = (tag: string) => parseXmlTag(item, tag);
-
-    const priceStr = get('거래금액').replace(/,/g, '');
-    const price    = parseInt(priceStr) * 10_000; // 만원 → 원
-    if (isNaN(price) || price < 2_000_000_000) continue; // 20억 미만 제외
-    if (price > 30_000_000_000) continue; // 300억 초과 제외
-
-    const buildingType = get('건물유형').trim();
-    if (buildingType === '집합') continue; // 구분소유 호실 제외(통건물 기준)
-    if (get('해제여부').trim() === 'O') continue;
-
-    const usageType = get('용도');
-    if (!['근린생활시설', '업무시설', '주상복합', '상업용'].some((u) => usageType.includes(u))) continue;
-
+  for (const raw of parsed.items) {
+    const norm = normalizeMolitWholeBuildingItem(raw, districtCode, yearMonth, {
+      minPriceKrw: 500_000_000,
+      maxPriceKrw: 300_000_000_000,
+    });
+    if (!norm.tx) continue;
     items.push({
-      address:          get('도로명'),
-      district:         get('시군구'),
-      dong:             get('법정동'),
-      transactionPrice: price,
-      buildingArea:     parseFloat(get('전용면적') || '0'),
-      floors:           parseInt(get('층') || '0'),
-      builtYear:        parseInt(get('건축년도') || '0'),
-      usageType,
-      transactionDate:  `${get('년')}-${get('월').padStart(2,'0')}-${get('일').padStart(2,'0')}`,
-      rawData:          { raw: item.slice(0, 500) },
+      address: norm.tx.address,
+      district: norm.tx.district,
+      dong: norm.tx.dong,
+      transactionPrice: norm.tx.transactionPrice,
+      buildingArea: norm.tx.buildingArea,
+      floors: norm.tx.floors ?? 0,
+      builtYear: norm.tx.builtYear ?? 0,
+      usageType: norm.tx.usageType,
+      transactionDate: norm.tx.transactionDate,
+      rawData: norm.tx.rawItem,
     });
   }
 
   return items;
 }
 
-// ─── Batch ETL for all Seoul districts ────────────────────────────────
+// ─── Batch ETL for all Seoul districts + Bundang (통합 RTMSDataSvcNrgTrade ETL 위임) ──
 
 export async function runMolitETL(months = 12): Promise<{ fetched: number; stored: number }> {
   const supabase = createServiceClient();
-  let totalFetched = 0;
-  let totalStored  = 0;
-
-  const now    = new Date();
-  const yearMonths: string[] = [];
-  for (let i = 0; i < months; i++) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    yearMonths.push(`${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}`);
+  const res = await syncMolitTransactionsRolling(supabase, {
+    sigunguCodes: Object.values(SEOUL_DISTRICT_CODES),
+    months,
+    delayMs: 60,
+  });
+  if (res.errors.length > 0) {
+    log.warn(`[ETL] completed with ${res.errors.length} warnings`, { sample: res.errors[0] });
   }
-
-  for (const [district, code] of Object.entries(SEOUL_DISTRICT_CODES)) {
-    for (const ym of yearMonths) {
-      try {
-        const items = await fetchMolitTransactions(code, ym);
-        totalFetched += items.length;
-
-        if (items.length > 0) {
-          const rows = items.map((t) => ({
-            source:            'molit',
-            address:           t.address,
-            district:          t.district || district,
-            dong:              t.dong,
-            transaction_price: t.transactionPrice,
-            building_area:     t.buildingArea,
-            floors:            t.floors,
-            built_year:        t.builtYear,
-            usage_type:        t.usageType,
-            transaction_date:  t.transactionDate,
-            raw_data:          t.rawData,
-          }));
-
-          const { data } = await supabase
-            .from('external_transactions')
-            .upsert(rows, { onConflict: 'address,transaction_date,transaction_price', ignoreDuplicates: true })
-            .select('id');
-          totalStored += data?.length ?? 0;
-        }
-
-        // Rate limiting
-        await new Promise((r) => setTimeout(r, 100));
-      } catch (e) {
-        log.warn(`[ETL] failed ${district} ${ym}:`, e);
-      }
-    }
-  }
-
-  return { fetched: totalFetched, stored: totalStored };
+  return { fetched: res.filteredWholeBuilding, stored: res.upserted };
 }
 
 // ─── Heuristic price estimator (no ML model yet) ──────────────────────

@@ -9,11 +9,14 @@ import {
 } from "@/ai/prompts/magazine-taskflow";
 import { rewriteDealCardBlindPlaceholders } from "@/ai/prompts/broker-deal-card";
 import { cleanBlindPoints } from "@/lib/deal-card/blind-guard";
+import { bandPublicSpecClauseForBlindCard } from "@/lib/deal-card/memo-pairing";
+import { fixKoreanPostpositions } from "@/lib/deal-card/copy-limits";
 import { requireBroker } from "@/lib/auth-guard";
 import {
   formatMarketBriefingThreeBullets,
   humanizeBuyerCopy,
 } from "@/domain/magazine/issue-clustering";
+import { finalizeNewsletterDealCommentSSOT } from "@/domain/magazine/deal-bridge-composer";
 import {
   AI_COMMENT_WARNING_INPUT_NOT_IN_CONTEXT,
   aiCommentRequestSchema,
@@ -140,15 +143,16 @@ export async function POST(req: NextRequest) {
 
     const repaired = isBriefingMode
       ? repairBriefingPolishOutputBlock(text, groundingContext)
-      : repairCommentOutputBlock(text, comment);
+      : repairCommentOutputBlock(text, tf8.factBookContext || groundingContext);
 
     const finalComment = isBriefingMode
       ? formatMarketBriefingThreeBullets(repaired.comment || text)
-      : rewriteDealCardBlindPlaceholders(
-          cleanBlindPoints([
-            humanizeBuyerCopy(repaired.comment || text).replace(/\s+/g, " ").trim(),
-          ])[0] || "",
-        ).trim();
+      : finalizeNewsletterDealCommentSSOT(repaired.comment || text, {
+          region: regionFocus,
+          isDevSite: posture === "value_add" && /신축부지|개발부지/.test(groundingContext),
+          hasSelfParking: /자주식/.test(groundingContext) && !/자주식.*금지/.test(groundingContext),
+          hasCreditEvidence: /신용등급|연체\s*없|지급보증/.test(groundingContext),
+        });
 
     const body: AiCommentResponse & { envelope?: unknown } = {
       ok: true,

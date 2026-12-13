@@ -54,14 +54,14 @@ export const MONTHLY_REGION_PRESETS: readonly MonthlyRegionPreset[] = [
   },
   {
     key: 'seongsu',
-    label: '성수·광진 권역',
-    shortLabel: '성수·광진',
-    districts: '성동구 성수동1·2가·왕십리 / 광진구 자양·화양',
+    label: '성수·성동 권역',
+    shortLabel: '성수·성동',
+    districts: '성동구 성수동1·2가·왕십리',
     buyerFocus: '브랜드 매장·크리에이티브 사옥 수요 및 대지 평당가 비교 중심',
   },
   {
     key: 'ybd',
-    label: '영등포·여의도 권역 (YBD)',
+    label: '여의도권(YBD)',
     shortLabel: '영등포·여의도',
     districts: '영등포구 여의도·당산·양평·문래',
     buyerFocus: '안정적 금융·업무 배후 임차수요 및 실질 연 수익률 비교 중심',

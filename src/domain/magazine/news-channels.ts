@@ -19,6 +19,36 @@ export type NewsChannelId =
 
 export type SpecificNewsChannelId = Exclude<NewsChannelId, "all">;
 
+export type MagazineCadenceKind = "daily" | "weekly" | "monthly" | "special";
+
+export const CADENCE_FRESHNESS_MAX_DAYS: Readonly<Record<MagazineCadenceKind, number>> = {
+  daily: 7,
+  weekly: 14,
+  monthly: 35,
+  special: 35,
+} as const;
+
+/**
+ * 발행 주기별 기사 신선도 하드 게이트 (publishedAt 미기재 합성/단위테스트 픽스처는 통과)
+ */
+export function isArticleFreshForCadence(
+  publishedAt: string | null | undefined,
+  cadence: MagazineCadenceKind = "monthly",
+  referenceNowMs: number = Date.now(),
+): boolean {
+  if (!publishedAt || typeof publishedAt !== "string" || !publishedAt.trim()) {
+    return true;
+  }
+  const pubMs = Date.parse(publishedAt.trim());
+  if (!Number.isFinite(pubMs)) {
+    return true;
+  }
+  const maxDays = CADENCE_FRESHNESS_MAX_DAYS[cadence] ?? 35;
+  const ageDays = (referenceNowMs - pubMs) / 86_400_000;
+  // 미래 시각 오차(-2일) ~ 주기별 상한(+0.5일 타임존 여유)만 허용
+  return ageDays <= maxDays + 0.5;
+}
+
 /**
  * 뉴스레터 거래 온도 3단계 (콘텐츠 선별 + 카피라이팅 프레이밍 공용 SSOT)
  * - 기본값: "positive" (긍정적 · 매수 활기)
@@ -73,7 +103,7 @@ export function normalizeNewsletterToneStance(
 const CRE_BULLISH_SIGNAL_RE =
   /반등|회복|완화|인하|돌파|활발|급증|확대|호조|만실|선호|수혜|최고가|흥행|모이는|늘어|커져|상승|유리/g;
 const CRE_BEARISH_SIGNAL_RE =
-  /위축|급감|침체|공실\s*증가|공실률\s*상승|공실\s*우려|공실\s*경고|하락|경매|유찰|연체|이자\s*부담|역마진|동결|과세\s*강화|감정평가\s*확대|공사비\s*급등|공사비\s*상승|양극화|급매|관망세|주의|경계|냉각|멈춰/g;
+  /위축|급감|침체|공실\s*증가|공실률\s*상승|공실\s*우려|공실\s*경고|공실에도|임대료\s*못\s*내|하락|경매|유찰|연체|이자\s*부담|역마진|동결|과세\s*강화|감정평가\s*확대|공사비\s*급등|공사비\s*상승|양극화|급매|관망세|주의|경계|냉각|멈춰/g;
 
 /**
  * 실시간 RSS·DB 뉴스 기사의 제목·요약에서 상업용 부동산 거래 온도 감성(bullish/neutral/bearish)을 결정론적으로 판별한다.
@@ -196,7 +226,7 @@ export function isSpecificNewsChannelId(value: unknown): value is SpecificNewsCh
 }
 
 const NON_CRE_GOSSIP_RE =
-  /여가수|연예인|아이돌|걸그룹|보이그룹|가수\s*[가-힣A-Za-z]|배우\s*[가-힣A-Za-z]|탤런트|개그맨|개그우먼|아나운서|방송인|유튜버|인플루언서|톱스타|셀럽|소속사|예능|드라마\s*출연|열애|결별|이혼\s*소송|불륜|스캔들|사생활|마약|폭행|성폭행|살인|구속\s*기소|구속영장|음주운전|도박|프로야구|프로축구|올림픽\s*메달|손흥민|오타니|탄핵|특검|계엄|공천|대선\s*후보|총선\s*출마|명의\s*(?:로\s*)?바꾸면|증여세가\s*['"‘“]?헉|현재\s*시세는\s*$|원빈\s*·?\s*이나영|비\s*·?\s*김태희|서장훈|권상우|전지현|송혜교|하정우|유재석|\d{4}년\s*\d+(?:\.\d+)?억(?:원)?에?\s*(?:산|매입한?)\s*[^.]{0,30}(?:건물|빌딩)/i;
+  /여가수|연예인|아이돌|걸그룹|보이그룹|가수\s*[가-힣A-Za-z]|배우\s*[가-힣A-Za-z]|탤런트|개그맨|개그우먼|아나운서|방송인|유튜버|인플루언서|톱스타|셀럽|소속사|예능|드라마\s*출연|열애|결별|이혼\s*소송|불륜|스캔들|사생활|마약|폭행|성폭행|살인|구속\s*기소|구속영장|음주운전|도박|프로야구|프로축구|올림픽\s*메달|손흥민|오타니|탄핵|특검|계엄|공천|대선\s*후보|총선\s*출마|명의\s*(?:로\s*)?바꾸면|증여세가\s*['"‘“]?헉|현재\s*시세는\s*$|가난\s*코스프레|장윤정|도경완|박수홍|김구라|강호동|신동엽|[가-힣]{2,4}\s*부부의?\s*부동산\s*투자|\d+\s*억(?:원)?\s*주택서[^.]{0,30}논쟁|원빈\s*·?\s*이나영|비\s*·?\s*김태희|서장훈|권상우|전지현|송혜교|하정우|유재석|\d{4}년\s*\d+(?:\.\d+)?억(?:원)?에?\s*(?:산|매입한?)\s*[^.]{0,30}(?:건물|빌딩)|이태원동\s*꼬마빌딩[^.]{0,30}(?:2024년|억에\s*(?:산|매입)|시세\s*차익)/i;
 
 const CELEBRITY_HOME_GOSSIP_RE =
   /(?:여가수|연예인|아이돌|걸그룹|보이그룹|가수|배우|탤런트|개그맨|개그우먼|아나운서|방송인|유명인|톱스타|셀럽)[\s\S]*(?:집|자택|빌라|아파트|저택|펜트하우스|건물|빌딩|경매|공매|낙찰)|(?:집|자택|빌라|아파트|저택|펜트하우스|건물|빌딩|경매|공매|낙찰)[\s\S]*(?:여가수|연예인|아이돌|걸그룹|보이그룹|가수|배우|탤런트|개그맨|개그우먼|아나운서|방송인|유명인|톱스타|셀럽)/i;
@@ -214,25 +244,35 @@ export function isBlockedGossipNewsUrl(rawUrl?: string | null): boolean {
   }
 }
 
-/** 책 출간 홍보·무료 특강·모집·무관 생활 잡담 등 PR/스팸성 노이즈 차단 */
+/** 책 출간 홍보·무료 특강·모집·행사·경품·경쟁사 매물광고·지방 분양홍보·무관 생활 잡담 등 PR/스팸성 노이즈 차단 */
 const PROMO_PR_NOISE_RE =
-  /신간\s*(?:출간|출시|발간|펴내)|출간\s*기념|저서\s*(?:출간|발간)|북토크|무료\s*세미나|특강\s*(?:개최|모집)|수강생\s*모집|웨비나\s*참여|참여기업\s*모집|모델하우스\s*오픈|홍보관\s*오픈|유료\s*강의|김치의\s*날|김장\s*체험|결혼식장|하객\s*\d+명/i;
+  /신간\s*(?:출간|출시|발간|펴내)|출간\s*기념|저서\s*(?:출간|발간)|북토크|무료\s*세미나|특강\s*(?:개최|모집)|수강생\s*모집|웨비나\s*참여|참여기업\s*모집|참가\s*신청과\s*상세한\s*강연|강연\s*내용은\s*네이버|모델하우스\s*오픈|홍보관\s*오픈|유료\s*강의|김치의\s*날|김장\s*체험|결혼식장|하객\s*\d+명|스탬프\s*투어|경품\s*(?:증정|이벤트|추첨|\d+명)|치킨\s*등\s*경품|보드게임\s*참여|오늘밤\s*서울은|서울윈터페스티벌|야간\s*명소\s*안내\s*캠페인|테마코스\s*안내|안전성\s*조사\s*리콜|리콜\s*공표|위해식품|수거·폐기|매경부동산\s*(?:추천매물|단신)|부동산\s*추천매물|추천매물을?\s*소개|매각\s*매물로\s*나왔|고정수요\s*품어|계약\s*문턱을\s*낮춘|하늘채\s*그라운드|선화3차/i;
 
 /** 개별 주식 종목 리포트·주가조작·어닝 리포트 차단 */
 const STOCK_TICKER_NOISE_RE =
   /\[핀포인트\]|목표주가|목표가\s*(?:상향|하향|유지)|투자의견\s*(?:매수|중립|매도)|어닝\s*서프라이즈|자본비율\s*복병|주가조작|시세조종|상장폐지|코스닥\s*상장/i;
 
-/** 증시·빅테크·AI 거품·첨단산업 기업여신 등 비부동산 산업·증시 기사 (제목에 직접 CRE 시그널이 없을 때 차단) */
+/** 증시·빅테크·AI 거품·반도체·첨단산업 기업여신 등 비부동산 산업·증시 기사 (제목에 직접 CRE 시그널이 없을 때 차단) */
 const NON_CRE_EQUITY_TECH_MACRO_RE =
-  /AI\s*거품|빅테크|첨단\s*대출|생산적\s*금융|국내\s*증시|코스피\s*\d|코스닥\s*\d|나스닥\s*(?:지수|급락|급등)/i;
+  /AI\s*거품|빅테크|첨단\s*대출|생산적\s*금융|국내\s*증시|코스피\s*\d|코스닥\s*\d|나스닥\s*(?:지수|급락|급등)|반도체\s*투톱|삼성전자\s*[·,]\s*SK하이닉스|서브프라임\s*모기지\s*(?:실수|사태는)/i;
 
-/** 가계 예·적금 특판 및 보험사 종신·연금보험 판촉 기사 (상업용 부동산과 무관한 금융상품 기사 차단) */
+/** 묶음 단신·편의점 신상품 출시·1인용 소호 공유오피스 체험기·연말 패션 리스트클 등 B2B 빌딩 투자 무관 잡기사 차단 */
+const ROUNDUP_AND_SOLO_OFFICE_NOISE_RE =
+  /^\[(?:유통소식|유통브리핑|유통가\s*소식|월요기획|주간기획|연말결산|송년기획|기획특집|단신|인사|부고|포토|동정|알림|공고|게시판|이벤트|오늘의\s*메모|한줄뉴스)\]|(?:GS25|CU|세븐일레븐|이마트24)[^.]{0,35}(?:디저트|도시락|삼각김밥|딸기|신상품\s*출시)|패션마켓\s*핫\s*이슈|핫\s*이슈\s*\d+|올해의?\s*(?:패션|유통)\s*이슈|1인용?\s*공유\s*오피스|혼자\s*(?:쓸|쓰는)\s*(?:공유\s*)?사무실|AI로\s*사무실\s*구하기|화상회의가\s*잦아\s*별도\s*사무실/i;
+
+/** 가계 예·적금 특판·보험 판촉 및 기명 칼럼/잡담 기사 차단 */
+const SIGNED_COLUMN_NOISE_RE =
+  /^\[[^\]]*(?:광화문에서|머니&엔터|부동산\s*칼럼|칼럼|기고|사설|시론)[^\]]*\]|^\[[가-힣A-Za-z0-9\s·&]+\/[가-힣A-Za-z0-9\s]+\]/i;
+
 const NON_CRE_RETAIL_FINANCE_PROMO_RE =
   /종신보험|변액보험|연금보험|실손보험|치매보험|보험사\s*자산관리|정기예금|특판\s*(?:예금|적금)|파킹통장|예금\s*금리\s*매력|신규\s*예금\s*중\s*연/i;
 
-/** 순수 주거용 아파트·청약·재초환·시공사 수주 노이즈 (직접 CRE 시그널 동반 없을 때만 차단) */
+const MUNICIPAL_STARTUP_AWARD_RE =
+  /CES\s*20\d{2}|혁신상\s*\d+개\s*수상|창업허브\s*(?:지원|입주)|연구개발에?\s*\d+억/i;
+
+/** 순수 주거용 아파트·주담대·분양 잔금·청약·재초환·시공사 수주 노이즈 (직접 CRE 시그널 동반 없을 때만 차단) */
 const RESIDENTIAL_ONLY_NOISE_RE =
-  /국평|재초환|재건축\s*초과이익|청약\s*경쟁률|일반분양|입주자\s*모집|무순위\s*청약|줍줍|신생아\s*특례|전세사기|전셋값|분양가상한제|빌라왕|재당첨\s*제한|정비사업\s*(?:수주|시공|\d+(?:\.\d+)?조)|시공권\s*수주|주공\s*\d|래미안|힐스테이트|디에이치|아크로\s*(?:리버|베스티뉴)|자이\s*분양|올파포|헬리오시티|둔촌주공|집값|주간\s*아파트|아파트\s*(?:값|매매가격지수|매매|전세|청약|분양|경매|포기|단지)|전세\s*물건|월세\s*전환.*아파트/i;
+  /국평|재초환|재건축\s*초과이익|청약\s*경쟁률|일반분양|입주자\s*모집|무순위\s*청약|줍줍|신생아\s*특례|전세사기|전셋값|분양가상한제|빌라왕|재당첨\s*제한|정비사업\s*(?:수주|시공|\d+(?:\.\d+)?조)|시공권\s*수주|주공\s*\d|래미안|힐스테이트|디에이치|아크로\s*(?:리버|베스티뉴)|자이\s*분양|올파포|헬리오시티|둔촌주공|집값|주간\s*아파트|아파트\s*(?:값|매매가격지수|매매|전세|청약|분양|경매|포기|단지)|전세\s*물건|월세\s*전환.*아파트|주택담보대출|주담대|분양\s*잔금|수분양자\s*잔금|보금자리론|디딤돌\s*대출/i;
 
 /** 직접 CRE·빌딩·오피스·상권·빌딩세무 핵심 시그널 (주거 노이즈 오차단 방지용) */
 const DIRECT_CRE_OVERRIDE_RE =
@@ -241,6 +281,18 @@ const DIRECT_CRE_OVERRIDE_RE =
 /** 일반 종합지 50건 피드에서 CRE·자산가 핵심 기사만 골라내는 채널별 강한 시그널 판별 */
 const STRONG_CHANNEL_SIGNAL_RE =
   /꼬마빌딩|상업용\s*부동산|오피스|근린생활|근생|빌딩|사옥|통건물|상가\s*(?:임대|매매|공실|경매)|물류센터|지식산업센터|리츠|REIT|지구단위계획|역세권\s*(?:개발|활성화|확대)|철도\s*지하화|기준금리|금통위|한국은행|연준|담보대출\s*금리|기업대출\s*금리|회사채|국고채|상속세|증여세|양도소득세|양도세|종부세|감정평가|가족법인|가업승계|세법\s*개정|상권|팝업스토어|플래그십|리테일|병의원\s*임차|미술품\s*경매|아트페어|프리즈\s*서울|건축\s*디자인|공간\s*리모델링|CBRE|쿠시먼|JLL|세빌스|부동산플래닛|알스퀘어/i;
+
+/**
+ * 비교 시점(전월·전년 대비 등)과 비교 기준 금액 없이 "10배 껑충" 같은 단편 배수만 주장하는 저근거 스니펫을 판별한다.
+ */
+export function hasUnanchoredMultiplierClaim(text: string): boolean {
+  const s = String(text ?? "").replace(/\s+/g, " ").trim();
+  if (!s) return false;
+  if (!/\d+(?:\.\d+)?\s*배\s*(?:껑충|급증|증가|뛰었|뛰어|늘었|확대|상승|돌파)/.test(s)) {
+    return false;
+  }
+  return !/(?:전월|전달|전년|동기|대비|보다|지난해|작년|직전|기존)/.test(s);
+}
 
 /**
  * 상업용 부동산(CRE) 및 자산가 뉴스레터 품격에 맞지 않는
@@ -256,6 +308,10 @@ export function isCreRelevantArticle(item: {
   const summary = String(item.summary ?? "").trim();
   const combined = `${title} ${summary}`.trim();
   if (!title) return false;
+
+  if (hasUnanchoredMultiplierClaim(combined)) {
+    return false;
+  }
 
   if (isBlockedGossipNewsUrl(item.url)) {
     return false;
@@ -278,6 +334,12 @@ export function isCreRelevantArticle(item: {
   if (NON_CRE_RETAIL_FINANCE_PROMO_RE.test(combined) && !DIRECT_CRE_OVERRIDE_RE.test(title)) {
     return false;
   }
+  if (MUNICIPAL_STARTUP_AWARD_RE.test(combined) && !DIRECT_CRE_OVERRIDE_RE.test(combined)) {
+    return false;
+  }
+  if (ROUNDUP_AND_SOLO_OFFICE_NOISE_RE.test(combined) && !DIRECT_CRE_OVERRIDE_RE.test(title)) {
+    return false;
+  }
   // 다수 무관 이슈를 한 줄에 짜깁기한 종합 브리핑·리그테이블 요약본 차단 (1카드=1단일 논지 보장)
   if (
     /^\[(?:Special|부동산\s*먼데이\s*시그널|오늘의\s*주요\s*뉴스|조간\s*브리핑|석간\s*브리핑|뉴스\s*브리핑)\]/i.test(
@@ -294,6 +356,15 @@ export function isCreRelevantArticle(item: {
     return false;
   }
   if (RESIDENTIAL_ONLY_NOISE_RE.test(combined) && !DIRECT_CRE_OVERRIDE_RE.test(combined)) {
+    return false;
+  }
+  if (SIGNED_COLUMN_NOISE_RE.test(title)) {
+    return false;
+  }
+  if (
+    (/(?:년|年|연)\s*8%대/.test(combined) || /종부세\s*압박.*급매/.test(combined)) &&
+    !DIRECT_CRE_OVERRIDE_RE.test(combined)
+  ) {
     return false;
   }
   return true;
@@ -449,6 +520,16 @@ export type NewsPoolItem = {
   mustCarry?: boolean;
   /** 정적 큐레이션 폴백 예문 여부 */
   isCuratedFallback?: boolean;
+  /** 표준 8대 권역 코드 배열 */
+  regions?: string[];
+  /** 입수 출처 등급 (공공 1차 / 리서치 / 언론 메타) */
+  sourceTier?: "official_kogl1" | "research_house" | "media_meta";
+  /** 동일 사건 클러스터 ID */
+  eventClusterId?: string;
+  /** 동일 사건 다중 보도 매체 수 */
+  coverageCount?: number;
+  /** 정형 팩트 완성도 점수 (0~100) */
+  completenessScore?: number;
 };
 
 /**
@@ -503,6 +584,22 @@ export const OFFICIAL_PUBLIC_RSS_FEEDS: readonly ChannelRssFeedSpec[] = [
     baseScore: 8,
     isOfficialPublic: true,
   },
+  {
+    name: "서울시 문화 공식",
+    url: "https://news.seoul.go.kr/culture/feed",
+    channel: "culture_lifestyle",
+    defaultTopic: "culture",
+    baseScore: 8,
+    isOfficialPublic: true,
+  },
+  {
+    name: "서울시 교통 공식",
+    url: "https://news.seoul.go.kr/traffic/feed",
+    channel: "real_estate",
+    defaultTopic: "development",
+    baseScore: 8,
+    isOfficialPublic: true,
+  },
 ] as const;
 
 /**
@@ -523,8 +620,15 @@ export const OFFICIAL_GOV_GOOGLE_QUERIES: readonly {
     score: 9,
   },
   {
-    label: "한국은행·국세청 금리·빌딩세무",
-    query: "(한국은행 OR 국세청) (기준금리 OR 기업대출 금리 OR 꼬마빌딩 감정평가 OR 상속증여)",
+    label: "한국은행 기준금리·기업대출",
+    query: "한국은행 (기준금리 OR 기업대출 금리 OR 상업용부동산 대출)",
+    channel: "economy_finance",
+    topic: "rate",
+    score: 9,
+  },
+  {
+    label: "국세청 빌딩 세무·감정평가",
+    query: "국세청 (꼬마빌딩 감정평가 OR 상업용부동산 상속증여 OR 양도세)",
     channel: "tax_wealth",
     topic: "tax",
     score: 9,
@@ -920,7 +1024,7 @@ const TOPIC_TO_CHANNEL: Readonly<Record<string, SpecificNewsChannelId>> = {
   tech: "commercial_trend",
 };
 
-const CULTURE_RE = /미술|전시|갤러리|박물관|경매.*작품|아트|아르떼|건축\s*디자인|클래식|공연|오페라|콘서트|와인|미식|골프|웰니스|건강|여행|인문|라이프/;
+const CULTURE_RE = /미술|전시|갤러리(?!아)|박물관|경매.*작품|아트|아르떼|건축\s*디자인|클래식|공연|오페라|콘서트|와인|미식|골프|웰니스|건강|여행|인문|라이프/;
 const TAX_RE = /세무|절세|상속|증여|양도세|양도소득|종부세|종합부동산세|취득세|가업승계|가족법인|감정평가.*과세|부담부증여|세법/;
 const COMMERCIAL_RE = /상권|팝업|플래그십|핫플레이스|리테일|F&B|프랜차이즈|카페|베이커리|병의원|메디컬\s*임차|성수동.*브랜드|한남동.*브랜드|유통|프롭테크/;
 const ECONOMY_RE = /기준금리|한국은행|금통위|연준|Fed|환율|채권|국채|물가|인플레이션|GDP|거시경제|담보대출\s*금리|금융시장|자산배분/;
@@ -948,6 +1052,8 @@ export function inferPublisherFromUrl(rawUrl?: string | null): string {
     if (host.includes("fnnews.com")) return "파이낸셜뉴스";
     if (host.includes("asiae.co.kr")) return "아시아경제";
     if (host.includes("newdaily.co.kr")) return "뉴데일리";
+    if (host.includes("thedailyeconomy.kr")) return "더데일리이코노미";
+    if (host.includes("bizwatch.co.kr")) return "비즈워치";
     if (host.includes("todayeconomic.com")) return "투데이이코노믹";
     if (host.includes("raonnews.com")) return "라온뉴스";
     if (host.includes("cbre.com") || host.includes("cbre.co.kr")) return "CBRE 코리아";
@@ -1012,6 +1118,15 @@ export function resolveNewsChannel(item: {
     !MACRO_RATE_EXCLUSIVE_RE.test(text)
   ) {
     return "real_estate";
+  }
+
+  // 한국은행·기준금리·통화정책 단독 기사가 tax_wealth 쿼리로 수집되더라도 economy_finance 로 정정한다
+  if (
+    rawChannel === "tax_wealth" &&
+    MACRO_RATE_EXCLUSIVE_RE.test(text) &&
+    !TAX_RE.test(text)
+  ) {
+    return "economy_finance";
   }
 
   if (

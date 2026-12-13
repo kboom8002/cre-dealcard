@@ -1174,6 +1174,8 @@ select {
   --text-reader: 18px;
   --text-body: 18px;
   --text-base: 18px;
+  --text-lg: 20px;
+  --text-xl: 22px;
   --text-sm: 16.5px;
   --text-label: 16.5px;
   --text-caption: 15.5px;
@@ -1185,9 +1187,182 @@ select {
   --text-reader: 20px;
   --text-body: 20px;
   --text-base: 20px;
+  --text-lg: 22px;
+  --text-xl: 24px;
   --text-sm: 18px;
   --text-label: 18px;
   --text-caption: 16.5px;
+}
+
+/* 21px xlarge 시니어 큰글씨 모드: 전 요소 최소 18px 보장 + 4분할 타일 2×2 유지·칩/배지 충돌 원천 차단 */
+[data-font-scale="xlarge"] .axios-card-header-row,
+[data-reader-scale="xlarge"] .axios-card-header-row {
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+[data-font-scale="xlarge"] .monthly-stat-bar-row,
+[data-reader-scale="xlarge"] .monthly-stat-bar-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+}
+[data-font-scale="xlarge"] .monthly-stat-bar-value,
+[data-reader-scale="xlarge"] .monthly-stat-bar-value {
+  align-self: flex-end;
+}
+[data-font-scale="xlarge"] .axios-brief-lead,
+[data-reader-scale="xlarge"] .axios-brief-lead {
+  display: block;
+  margin-bottom: 4px;
+  text-wrap: pretty;
+}
+[data-font-scale="xlarge"] .axios-brief-tail,
+[data-reader-scale="xlarge"] .axios-brief-tail {
+  display: block;
+  text-wrap: pretty;
+}
+[data-font-scale="xlarge"] .axios-card-badge,
+[data-reader-scale="xlarge"] .axios-card-badge,
+[data-font-scale="xlarge"] .axios-card-source,
+[data-reader-scale="xlarge"] .axios-card-source,
+[data-font-scale="xlarge"] .monthly-stat-pill,
+[data-reader-scale="xlarge"] .monthly-stat-pill,
+[data-font-scale="xlarge"] .monthly-stat-bar-badge,
+[data-reader-scale="xlarge"] .monthly-stat-bar-badge,
+[data-font-scale="xlarge"] .monthly-stat-footnote,
+[data-reader-scale="xlarge"] .monthly-stat-footnote {
+  font-size: 18px !important;
+  line-height: 1.35 !important;
+}
+[data-font-scale="xlarge"] .axios-card-badge,
+[data-reader-scale="xlarge"] .axios-card-badge {
+  padding-left: 6px;
+  padding-right: 6px;
+  letter-spacing: -0.03em;
+}
+[data-font-scale="xlarge"] .axios-card-source,
+[data-reader-scale="xlarge"] .axios-card-source {
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+[data-font-scale="xlarge"] .axios-card-badge,
+[data-reader-scale="xlarge"] .axios-card-badge,
+[data-font-scale="xlarge"] .monthly-stat-pill,
+[data-reader-scale="xlarge"] .monthly-stat-pill,
+[data-font-scale="xlarge"] .monthly-stat-bar-badge,
+[data-reader-scale="xlarge"] .monthly-stat-bar-badge {
+  white-space: nowrap;
+}
+[data-font-scale="xlarge"] [data-testid="preview-monthly-stats-section"] p,
+[data-reader-scale="xlarge"] [data-testid="preview-monthly-stats-section"] p,
+[data-font-scale="xlarge"] [data-testid="preview-monthly-stats-section"] span,
+[data-reader-scale="xlarge"] [data-testid="preview-monthly-stats-section"] span,
+[data-font-scale="xlarge"] [data-testid="preview-monthly-stats-section"] summary,
+[data-reader-scale="xlarge"] [data-testid="preview-monthly-stats-section"] summary,
+[data-font-scale="xlarge"] [data-testid="preview-broker-contact-section"] p,
+[data-reader-scale="xlarge"] [data-testid="preview-broker-contact-section"] p,
+[data-font-scale="xlarge"] [data-testid="preview-broker-contact-section"] span,
+[data-reader-scale="xlarge"] [data-testid="preview-broker-contact-section"] span,
+[data-font-scale="xlarge"] [data-testid="preview-broker-contact-section"] a,
+[data-reader-scale="xlarge"] [data-testid="preview-broker-contact-section"] a,
+[data-font-scale="xlarge"] [data-testid="preview-broker-contact-section"] button,
+[data-reader-scale="xlarge"] [data-testid="preview-broker-contact-section"] button,
+[data-font-scale="xlarge"] [data-testid="preview-statutory-footer"],
+[data-reader-scale="xlarge"] [data-testid="preview-statutory-footer"],
+[data-font-scale="xlarge"] [data-testid="preview-statutory-footer"] *,
+[data-reader-scale="xlarge"] [data-testid="preview-statutory-footer"] *,
+[data-font-scale="xlarge"] [data-testid="preview-featured-deals-section"] span,
+[data-reader-scale="xlarge"] [data-testid="preview-featured-deals-section"] span,
+[data-font-scale="xlarge"] [data-testid="preview-featured-deals-section"] p,
+[data-reader-scale="xlarge"] [data-testid="preview-featured-deals-section"] p,
+[data-font-scale="xlarge"] [data-testid="preview-featured-deals-section"] a,
+[data-reader-scale="xlarge"] [data-testid="preview-featured-deals-section"] a,
+[data-font-scale="xlarge"] [data-testid="preview-featured-deals-section"] button,
+[data-reader-scale="xlarge"] [data-testid="preview-featured-deals-section"] button,
+[data-font-scale="xlarge"] [data-testid="preview-axios-postit-section"] p,
+[data-reader-scale="xlarge"] [data-testid="preview-axios-postit-section"] p,
+[data-font-scale="xlarge"] [data-testid="preview-axios-postit-section"] span,
+[data-reader-scale="xlarge"] [data-testid="preview-axios-postit-section"] span,
+[data-font-scale="xlarge"] [data-testid="preview-market-briefing-section"] span,
+[data-reader-scale="xlarge"] [data-testid="preview-market-briefing-section"] span,
+[data-font-scale="xlarge"] [data-testid="preview-market-briefing-section"] p,
+[data-reader-scale="xlarge"] [data-testid="preview-market-briefing-section"] p,
+[data-font-scale="xlarge"] [data-testid="preview-market-briefing-section"] li,
+[data-reader-scale="xlarge"] [data-testid="preview-market-briefing-section"] li,
+[data-font-scale="xlarge"] header p,
+[data-reader-scale="xlarge"] header p,
+[data-font-scale="xlarge"] header span,
+[data-reader-scale="xlarge"] header span,
+[data-font-scale="xlarge"] [data-magazine-viewer-root] header a,
+[data-reader-scale="xlarge"] header a,
+[data-font-scale="xlarge"] [data-magazine-viewer-root] header button,
+[data-reader-scale="xlarge"] header button,
+[data-font-scale="xlarge"] [data-magazine-viewer-root] header div,
+[data-reader-scale="xlarge"] header div {
+  font-size: max(18px, 1em);
+  line-height: 1.45;
+}
+[data-font-scale="xlarge"] .nl-deal-quad-grid,
+[data-reader-scale="xlarge"] .nl-deal-quad-grid {
+  grid-template-columns: 1fr !important;
+  grid-template-rows: auto !important;
+}
+[data-font-scale="xlarge"] .nl-deal-quad-cell,
+[data-reader-scale="xlarge"] .nl-deal-quad-cell {
+  padding: 9px 14px;
+  border-right: none !important;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.25);
+  justify-content: flex-start;
+  text-align: left;
+}
+[data-font-scale="xlarge"] .nl-deal-quad-cell:last-child,
+[data-reader-scale="xlarge"] .nl-deal-quad-cell:last-child {
+  border-bottom: none;
+}
+[data-font-scale="xlarge"] .nl-deal-quad-cell span,
+[data-reader-scale="xlarge"] .nl-deal-quad-cell span {
+  font-size: 18px !important;
+  line-height: 1.35;
+  display: block !important;
+  -webkit-line-clamp: unset !important;
+  overflow: visible !important;
+  word-break: keep-all;
+}
+[data-font-scale="xlarge"] .monthly-stat-bars-vertical,
+[data-reader-scale="xlarge"] .monthly-stat-bars-vertical {
+  grid-template-columns: 1fr !important;
+  min-height: 0 !important;
+  gap: 8px !important;
+  padding-top: 2px !important;
+}
+[data-font-scale="xlarge"] .monthly-stat-vertical-item,
+[data-reader-scale="xlarge"] .monthly-stat-vertical-item {
+  display: flex !important;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+  text-align: left !important;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+  padding-bottom: 6px;
+}
+[data-font-scale="xlarge"] .monthly-stat-vertical-item:last-child,
+[data-reader-scale="xlarge"] .monthly-stat-vertical-item:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+[data-font-scale="xlarge"] .monthly-stat-v-track,
+[data-reader-scale="xlarge"] .monthly-stat-v-track {
+  display: none !important;
+}
+[data-font-scale="xlarge"] .monthly-stat-v-lbl,
+[data-reader-scale="xlarge"] .monthly-stat-v-lbl,
+[data-font-scale="xlarge"] .monthly-stat-v-val,
+[data-reader-scale="xlarge"] .monthly-stat-v-val,
+[data-font-scale="xlarge"] .monthly-stat-v-sub,
+[data-reader-scale="xlarge"] .monthly-stat-v-sub {
+  font-size: 18px !important;
 }
 
 .ws-touch-target {

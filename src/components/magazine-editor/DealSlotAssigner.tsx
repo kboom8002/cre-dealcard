@@ -33,6 +33,9 @@ export interface DealSlotAssignerProps {
   dealComments?: Record<string, string>;
   onChangeDealComment?: (dealId: string, comment: string) => void;
   toneStance?: NewsletterToneStance;
+  defaultExpanded?: boolean;
+  expanded?: boolean;
+  onToggleExpanded?: () => void;
 }
 
 export const MAX_NEWSLETTER_FEATURED_DEALS = 6;
@@ -62,8 +65,31 @@ export function DealSlotAssigner({
   dealComments = {},
   onChangeDealComment,
   toneStance = "positive",
+  defaultExpanded = true,
+  expanded,
+  onToggleExpanded,
 }: DealSlotAssignerProps) {
+  const [internalExpanded, setInternalExpanded] = React.useState<boolean>(
+    () => defaultExpanded || selectedDealIds.length > 0,
+  );
+  React.useEffect(() => {
+    if (selectedDealIds.length > 0) setInternalExpanded(true);
+  }, [selectedDealIds.length]);
+  const isExpanded = expanded !== undefined ? expanded : internalExpanded;
+  const handleToggleExpand = () => {
+    if (onToggleExpanded) onToggleExpanded();
+    else setInternalExpanded((prev) => !prev);
+  };
   const isAtMaxLimit = selectedDealIds.length >= MAX_NEWSLETTER_FEATURED_DEALS;
+  const titleCounts = React.useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const d of deals) {
+      const displayPublicPrice = d.priceBand || d.price;
+      const sanitized = sanitizeCandidateDisplayTitle(d.title, displayPublicPrice);
+      counts.set(sanitized, (counts.get(sanitized) ?? 0) + 1);
+    }
+    return counts;
+  }, [deals]);
   const orderedDeals = React.useMemo(() => {
     const selectedSet = new Set(selectedDealIds);
     const picked: AssignableDealItem[] = [];
@@ -87,11 +113,27 @@ export function DealSlotAssigner({
         </span>
       }
       headerAction={
-        <span className="rounded border border-slate-300 bg-slate-100 px-2.5 py-0.5 text-sm font-bold text-slate-900 tabular-nums">
-          선택됨 {selectedDealIds.length}건 (최대 {MAX_NEWSLETTER_FEATURED_DEALS}건)
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            data-testid="deal-slot-selected-count"
+            className="rounded border border-slate-300 bg-slate-100 px-2.5 py-0.5 text-sm font-bold text-slate-900 tabular-nums"
+          >
+            선택됨 {selectedDealIds.length}건 (최대 {MAX_NEWSLETTER_FEATURED_DEALS}건) · {selectedDealIds.length}/{MAX_NEWSLETTER_FEATURED_DEALS}
+          </span>
+          {deals.length > 0 && (
+            <button
+              type="button"
+              data-testid="toggle-deal-slot-assigner-btn"
+              aria-expanded={isExpanded}
+              onClick={handleToggleExpand}
+              className="min-h-[44px] rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-bold text-slate-800 hover:bg-slate-50 cursor-pointer"
+            >
+              {isExpanded ? "목록 접기 ▴" : "매물 선택 펼치기 ▾"}
+            </button>
+          )}
+        </div>
       }
-      bodyClassName="p-4 space-y-3"
+      bodyClassName={isExpanded || deals.length === 0 ? "p-4 space-y-3" : "hidden"}
     >
       {deals.length === 0 ? (
         <div className="rounded-lg border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-5 text-center space-y-1">
@@ -114,6 +156,17 @@ export function DealSlotAssigner({
               deal.title,
               displayPublicPrice,
             );
+            const isDuplicateTitle = (titleCounts.get(cleanDisplayTitle) ?? 0) > 1;
+            const shortIdClue = deal.id.length > 6 ? deal.id.slice(-6) : deal.id;
+            const distinguishingClues = [
+              deal.address && deal.address !== "주소 미입력" ? deal.address : "",
+              deal.areaLabel || "",
+              displayPublicPrice && displayPublicPrice !== "-" ? displayPublicPrice : "",
+              isDuplicateTitle ? `식별 ${shortIdClue}` : "",
+            ].filter(Boolean);
+            const checkboxAriaLabel = `${cleanDisplayTitle}${
+              distinguishingClues.length > 0 ? ` (${distinguishingClues.join(" · ")})` : ""
+            } 매물 선택`;
             const fallbackSeed = [cleanDisplayTitle, deal.address, displayPublicPrice, deal.yield]
               .filter((v) => v && v !== "-")
               .join(" · ");
@@ -143,7 +196,7 @@ export function DealSlotAssigner({
                       checked={isSelected}
                       disabled={isDisabledByCap}
                       onChange={() => onToggleDeal(deal.id)}
-                      aria-label={`${deal.title} 매물 선택`}
+                      aria-label={checkboxAriaLabel}
                       className="h-5 w-5 shrink-0 rounded border-[#94A3B8] text-[#1D4ED8] focus:ring-[#1D4ED8] disabled:cursor-not-allowed"
                     />
                     <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-md border border-[#CBD5E1] bg-[#F1F5F9]">
@@ -162,16 +215,29 @@ export function DealSlotAssigner({
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="break-keep text-[15px] font-bold text-slate-900">
-                        {cleanDisplayTitle}
-                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="break-keep text-[15px] font-bold text-slate-900">
+                          {cleanDisplayTitle}
+                        </p>
+                        {isDuplicateTitle && (
+                          <span
+                            data-testid={`deal-duplicate-clue-${deal.id}`}
+                            className="rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-sm font-bold text-amber-950"
+                          >
+                            {deal.areaLabel || deal.address || `식별 ${shortIdClue}`}
+                          </span>
+                        )}
+                      </div>
                       <p className="break-keep text-sm font-medium text-[#515154]">
-                        {deal.address} · 희망가 {displayPublicPrice}
+                        {deal.address}
+                        {deal.areaLabel ? ` · ${deal.areaLabel}` : ""}
+                        {` · 희망가 ${displayPublicPrice}`}
                         {deal.yield && deal.yield !== "-"
                           ? ` · 연 수익률 ${deal.yield}(실투자금 기준)`
                           : deal.landPricePerPyeongLabel
                             ? ` · ${deal.landPricePerPyeongLabel}`
                             : ""}
+                        {isDuplicateTitle ? ` · 식별 ${shortIdClue}` : ""}
                       </p>
                     </div>
                   </div>
@@ -186,7 +252,7 @@ export function DealSlotAssigner({
                           : "border-[#CBD5E1] bg-white text-[#1D1D1F]"
                     }`}
                   >
-                    {isSelected ? "✓ 선택됨" : isDisabledByCap ? "6건 한도" : "+ 담기"}
+                    {isSelected ? "✓ 선택됨" : isDisabledByCap ? `${MAX_NEWSLETTER_FEATURED_DEALS}건 한도` : "+ 담기"}
                   </span>
                 </label>
 

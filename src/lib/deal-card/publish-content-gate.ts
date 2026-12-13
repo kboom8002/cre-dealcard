@@ -91,6 +91,21 @@ export function evaluateDealCardPublishContent(
     };
   }
 
+  const bands = [card4?.priceBand, ...(opts?.extraPriceBands ?? [])]
+    .map(cleanStr)
+    .filter((b) => b.length > 0);
+  for (const band of bands) {
+    const bandCheck = validateBlindPriceBand(band);
+    if (!bandCheck.valid) {
+      return {
+        ok: false,
+        status: 422,
+        code: 'BLIND_PRICE_BAND_INVALID',
+        error: bandCheck.reason || '블라인드 가격 구간 형식을 확인해 주세요.',
+      };
+    }
+  }
+
   // Points first so violation.pointIndex 0..2 still maps onto the 3 point inputs.
   const texts: string[] = [];
   for (const p of Array.isArray(card4.points) ? card4.points : []) {
@@ -122,21 +137,6 @@ export function evaluateDealCardPublishContent(
           blindCheck.violations[0]?.reason ||
           '건물 위치가 드러날 수 있는 표현이 포함되어 있습니다.',
         violations: blindCheck.violations,
-      };
-    }
-  }
-
-  const bands = [card4?.priceBand, ...(opts?.extraPriceBands ?? [])]
-    .map(cleanStr)
-    .filter((b) => b.length > 0);
-  for (const band of bands) {
-    const bandCheck = validateBlindPriceBand(band);
-    if (!bandCheck.valid) {
-      return {
-        ok: false,
-        status: 422,
-        code: 'BLIND_PRICE_BAND_INVALID',
-        error: bandCheck.reason || '블라인드 가격 구간 형식을 확인해 주세요.',
       };
     }
   }

@@ -164,13 +164,13 @@ describe('Adversarial Challenge 2: Price Band & Currency SSOT Edge Cases', () =>
   });
 
   it('parseLegacyBand handles standard Korean expressions accurately', () => {
-    expect(parseLegacyBand('90억대').label).toBe('90~100억');
+    expect(parseLegacyBand('90억대').label).toBe('90억대');
     expect(parseLegacyBand('50~60억원대').label).toBe('50~60억');
     expect(parseLegacyBand('110~120억').label).toBe('110~120억');
     expect(parseLegacyBand('100억 이상').label).toBe('100억 이상');
     expect(parseLegacyBand('30억 미만').label).toBe('30억 미만');
-    // 115억 without range uses 20억 bandwidth interval [100~120억]
-    expect(parseLegacyBand('115억').label).toBe('100~120억');
+    // 115억 without range uses 10억 "OO억대" policy [110억대]
+    expect(parseLegacyBand('115억').label).toBe('110억대');
   });
 
   it('formatPriceRangeTooltip handles zero and boundary prices', () => {

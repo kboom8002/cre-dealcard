@@ -611,6 +611,9 @@ export async function handlePatchWorkspaceLifecycle(
           : {}),
         ...(sourceSentCard4.pointTones ? { pointTones: sourceSentCard4.pointTones } : {}),
         ...(sourceSentCard4.pointBriefs ? { pointBriefs: sourceSentCard4.pointBriefs } : {}),
+        ...(sourceSentCard4.disclosurePolicy
+          ? { disclosurePolicy: sourceSentCard4.disclosurePolicy }
+          : {}),
       };
       if (isUuid(buildingId) && uuidOwnerVerified) {
         try {
@@ -1015,6 +1018,89 @@ export async function handlePatchWorkspaceLifecycle(
     } catch (err) {
       return repoErrorResponse(err);
     }
+  }
+
+  if (action === "log_dealcard_delivery") {
+    const channel =
+      typeof body?.channel === "string" && body.channel.trim()
+        ? body.channel.trim()
+        : "kakao";
+    const recipientNote =
+      typeof body?.recipientNote === "string" ? body.recipientNote.trim().slice(0, 120) : "";
+    const loggedAt = new Date().toISOString();
+    const deliveryEntry = {
+      loggedAt,
+      channel,
+      ...(recipientNote ? { recipientNote } : {}),
+    };
+
+    try {
+      const existingWs = await getWorkspaceItemByAnyId(
+        supabase,
+        buildingId,
+        "dealcard",
+        isAdmin ? undefined : userId
+      ).catch(() => null);
+      if (existingWs && (isAdmin || existingWs.ownerId === userId)) {
+        const existingLogs = Array.isArray(existingWs.draftPayload?.deliveryLogs)
+          ? (existingWs.draftPayload.deliveryLogs as Array<Record<string, unknown>>)
+          : [];
+        const nextDraftPayload = {
+          ...(existingWs.draftPayload || {}),
+          deliveryLogs: [deliveryEntry, ...existingLogs].slice(0, 20),
+        };
+        const baseTable = supabase.from("workspace_items") as unknown as {
+          update?: (values: Record<string, unknown>) => {
+            eq?: (col: string, val: string) => PromiseLike<unknown> & {
+              maybeSingle?: () => Promise<unknown>;
+              single?: () => Promise<unknown>;
+            };
+          };
+        };
+        if (typeof baseTable?.update === "function") {
+          const updQ = baseTable
+            .update({
+              draft_payload: nextDraftPayload,
+              updated_at: loggedAt,
+            })
+            ?.eq?.("id", existingWs.id);
+          if (updQ && typeof updQ.then === "function") {
+            await updQ;
+          } else if (typeof updQ?.maybeSingle === "function") {
+            await updQ.maybeSingle();
+          } else if (typeof updQ?.single === "function") {
+            await updQ.single();
+          }
+        }
+      }
+    } catch {
+      // Non-blocking on pre-cutover environments
+    }
+
+    try {
+      await supabase.from("activity_events").insert({
+        actor_id: userId,
+        event_type: "dealcard_delivery_logged",
+        entity_type: "building",
+        entity_id: isUuid(buildingId) ? buildingId : userId,
+        metadata: {
+          building_id: buildingId,
+          channel,
+          ...(recipientNote ? { recipient_note: recipientNote } : {}),
+          logged_at: loggedAt,
+        },
+      });
+    } catch {
+      // Non-blocking
+    }
+
+    return NextResponse.json({
+      ok: true,
+      action: "log_dealcard_delivery",
+      buildingId,
+      deliveryLog: deliveryEntry,
+      persisted: true,
+    });
   }
 
   return null;

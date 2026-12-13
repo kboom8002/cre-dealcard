@@ -196,7 +196,7 @@ describe('Wave 1 Step 1.2: Inbox P0 (A3-01, A3-02, A3-03, A5-01, A5-06)', () => 
       id: 'ev-1',
       eventType: 'gate_request_approved',
       channel: 'link',
-      status: 'sent',
+      status: 'approved_issued',
       title: 'IM 승인 · 전용 링크 발급',
       shareUrl: `/im-lite/${BLD_ID}?token=slk.tok.abc`,
     });

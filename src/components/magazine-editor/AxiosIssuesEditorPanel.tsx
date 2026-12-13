@@ -37,16 +37,84 @@ const CURATED_FALLBACK_TITLE_SET = new Set(
   ),
 );
 
-function isCuratedFallbackPoolOnly(issues: readonly AxiosUnitIssue[]): boolean {
-  if (issues.length === 0) return false;
-  return issues.every((issue) => {
-    const id = typeof issue.id === "string" ? issue.id.trim() : "";
-    if (id && (CURATED_FALLBACK_ID_SET.has(id) || /^curated-/i.test(id))) return true;
-    const normTitle = typeof issue.title === "string" ? issue.title.replace(/^\[.*?\]\s*/, "").trim() : "";
-    return Boolean(normTitle && CURATED_FALLBACK_TITLE_SET.has(normTitle));
-  });
+type IssueProvenanceKind = "live" | "curated_example" | "manual_unverified";
+
+function classifyIssueProvenance(issue: AxiosUnitIssue): IssueProvenanceKind {
+  const id = typeof issue.id === "string" ? issue.id.trim() : "";
+  const normTitle =
+    typeof issue.title === "string" ? issue.title.replace(/^\[.*?\]\s*/, "").trim() : "";
+  if (
+    issue.isCuratedFallback === true ||
+    (id && (CURATED_FALLBACK_ID_SET.has(id) || /^curated-/i.test(id))) ||
+    Boolean(normTitle && CURATED_FALLBACK_TITLE_SET.has(normTitle))
+  ) {
+    return "curated_example";
+  }
+  const hasValidUrl =
+    typeof issue.url === "string" && /^https?:\/\//i.test(issue.url.trim());
+  const hasPublishedAt = Boolean(
+    (typeof issue.publishedAt === "string" && issue.publishedAt.trim().length > 0) ||
+      (typeof issue.publishedAtYmd === "string" && issue.publishedAtYmd.trim().length > 0),
+  );
+  if (hasValidUrl && hasPublishedAt) {
+    return "live";
+  }
+  return "manual_unverified";
+}
+
+function summarizeIssuesProvenance(issues: readonly AxiosUnitIssue[]): {
+  kind: "live" | "curated_example" | "manual_unverified" | "mixed";
+  label: string;
+  liveCount: number;
+  curatedCount: number;
+  manualCount: number;
+} {
+  let liveCount = 0;
+  let curatedCount = 0;
+  let manualCount = 0;
+  for (const iss of issues) {
+    const k = classifyIssueProvenance(iss);
+    if (k === "live") liveCount += 1;
+    else if (k === "curated_example") curatedCount += 1;
+    else manualCount += 1;
+  }
+  if (issues.length > 0 && curatedCount === issues.length) {
+    return { kind: "curated_example", label: "참고 예시", liveCount, curatedCount, manualCount };
+  }
+  if (issues.length > 0 && liveCount === issues.length) {
+    return { kind: "live", label: "실시간 수집", liveCount, curatedCount, manualCount };
+  }
+  if (issues.length > 0 && liveCount === 0 && curatedCount === 0) {
+    return {
+      kind: "manual_unverified",
+      label: "수기 · 출처 미확인",
+      liveCount,
+      curatedCount,
+      manualCount,
+    };
+  }
+  if (liveCount > 0) {
+    return {
+      kind: "mixed",
+      label: `실시간 ${liveCount}건 · 미확인 ${manualCount + curatedCount}건`,
+      liveCount,
+      curatedCount,
+      manualCount,
+    };
+  }
+  return {
+    kind: "manual_unverified",
+    label: "수기 · 출처 미확인",
+    liveCount,
+    curatedCount,
+    manualCount,
+  };
 }
 import { editorToast } from "@/components/magazine-editor/editor-toaster";
+import {
+  findUnitNumberDivergence,
+  reconcileManualIssueEdit,
+} from "@/lib/magazine/issue-reconcile";
 
 export interface AxiosIssuesEditorPanelProps {
   unitIssues: AxiosUnitIssue[];
@@ -63,6 +131,8 @@ export interface AxiosIssuesEditorPanelProps {
   canUndoRecluster?: boolean;
   onUndoRecluster?: () => void;
   onOpenPreferences?: () => void;
+  activeIssueIndex?: number;
+  onChangeActiveIssueIndex?: (idx: number) => void;
 }
 
 export function AxiosIssuesEditorPanel({
@@ -73,13 +143,15 @@ export function AxiosIssuesEditorPanel({
   preferredRegions,
   preferredChannels,
   dealTitles,
-  toneStance = "positive",
+  toneStance = "neutral",
   onAiClusterIssues,
   isAiClustering = false,
   onRefreshLiveChannel,
   canUndoRecluster = false,
   onUndoRecluster,
   onOpenPreferences,
+  activeIssueIndex = 0,
+  onChangeActiveIssueIndex,
 }: AxiosIssuesEditorPanelProps) {
   const [swappingIndex, setSwappingIndex] = useState<number | null>(null);
   const [expandedToolsIdx, setExpandedToolsIdx] = useState<number | null>(null);
@@ -100,6 +172,7 @@ export function AxiosIssuesEditorPanel({
 
   // 실제 상태(unitIssues)와 화면 표시를 1:1 일치시켜 미저장 유령 카드 발생을 원천 차단한다
   const issues: AxiosUnitIssue[] = unitIssues.slice(0, ISSUE_CARD_COUNT);
+  const provenanceSummary = summarizeIssuesProvenance(issues);
 
   const handleSeedInitialIssues = () => {
     const clustered = clusterArticlesIntoFiveIssues(newsPool, {
@@ -109,11 +182,13 @@ export function AxiosIssuesEditorPanel({
       toneStance,
     });
     onChangeUnitIssues(clustered);
-    editorToast.success("핵심 시장 이슈 5선을 채웠습니다.");
+    editorToast.success(`핵심 시장 이슈 ${clustered.length}선을 채웠습니다.`);
   };
 
   const handleUpdateIssue = (idx: number, patch: Partial<AxiosUnitIssue>) => {
-    const next = issues.map((item, i) => (i === idx ? { ...item, ...patch } : item));
+    const next = issues.map((item, i) =>
+      i === idx ? reconcileManualIssueEdit(item, patch) : item,
+    );
     onChangeUnitIssues(next);
   };
 
@@ -139,7 +214,9 @@ export function AxiosIssuesEditorPanel({
       toneStance,
     });
     onChangeUnitIssues(reclustered);
-    editorToast.success("AI가 내 권역·관심 분야 기반으로 핵심 시장 이슈 5선을 재구성했습니다.");
+    editorToast.success(
+      `AI가 내 권역·관심 분야 기반으로 핵심 시장 이슈 ${reclustered.length}선을 재구성했습니다.`,
+    );
   };
 
   const handleReplaceSingleIssue = (idx: number, item: NewsPoolItem) => {
@@ -164,6 +241,7 @@ export function AxiosIssuesEditorPanel({
       sentiment: resolvedSentiment,
       sources: item.source ? [item.source] : [NEWS_CHANNEL_MAP[ch]?.shortLabel ?? "시장 브리핑"],
       ...(item.url ? { url: item.url } : {}),
+      ...(item.publishedAt ? { publishedAt: item.publishedAt } : {}),
       articleCount: 1,
     };
     const next =
@@ -202,18 +280,20 @@ export function AxiosIssuesEditorPanel({
                 {cadenceLabel} 핵심 이슈 브리핑
               </h2>
               <span className="rounded bg-[#F1F5F9] border border-[#CBD5E1] px-2 py-0.5 text-sm font-bold text-[#334155] whitespace-nowrap">
-                {issues.length > 0 ? `${issues.length}건` : "미작성"}
+                {issues.length > 0 ? `${issues.length}선 (${issues.length}건)` : "미작성"}
               </span>
               {issues.length > 0 && (
                 <span
                   data-testid="axios-source-freshness-badge"
                   className={
-                    isCuratedFallbackPoolOnly(issues)
+                    provenanceSummary.kind === "curated_example"
                       ? "rounded bg-amber-50 border border-amber-200 px-2 py-0.5 text-sm font-bold text-amber-900 whitespace-nowrap"
-                      : "rounded bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-sm font-bold text-[#047857] whitespace-nowrap"
+                      : provenanceSummary.kind === "live"
+                        ? "rounded bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-sm font-bold text-[#047857] whitespace-nowrap"
+                        : "rounded bg-slate-100 border border-slate-300 px-2 py-0.5 text-sm font-bold text-slate-800 whitespace-nowrap"
                   }
                 >
-                  {isCuratedFallbackPoolOnly(issues) ? "참고 예시" : "실시간 기사 반영"}
+                  {provenanceSummary.label}
                 </span>
               )}
             </div>
@@ -262,7 +342,9 @@ export function AxiosIssuesEditorPanel({
             >
               <Sparkles className="w-4 h-4 text-white/90" aria-hidden="true" />
               <span>
-                {isAiClustering ? "AI 맞춤 이슈 생성 중..." : "AI로 이슈 5선 다시 고르기"}
+                {isAiClustering
+                  ? "AI 맞춤 이슈 생성 중..."
+                  : `AI로 이슈 ${issues.length > 0 ? `${issues.length}선` : "목록"} 다시 고르기`}
               </span>
             </button>
           </div>
@@ -270,7 +352,7 @@ export function AxiosIssuesEditorPanel({
       </div>
 
       {/* 참고 예시 풀 단독 사용 시 정직한 출처 고지 배지 */}
-      {issues.length > 0 && isCuratedFallbackPoolOnly(issues) && (
+      {issues.length > 0 && provenanceSummary.kind === "curated_example" && (
         <div
           data-testid="axios-fallback-pool-notice"
           role="status"
@@ -290,7 +372,7 @@ export function AxiosIssuesEditorPanel({
             아직 등록된 핵심 시장 이슈가 없습니다
           </p>
           <p className="text-sm font-medium text-[#515154]">
-            내 권역·관심 분야 기사를 바탕으로 핵심 이슈 5선을 바로 채워 넣습니다.
+            내 권역·관심 분야 기사를 바탕으로 핵심 이슈를 바로 채워 넣습니다.
           </p>
           <button
             type="button"
@@ -299,7 +381,7 @@ export function AxiosIssuesEditorPanel({
             className="min-h-[44px] inline-flex items-center gap-1.5 rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] px-4 py-2 text-sm font-bold text-white transition-colors cursor-pointer"
           >
             <Sparkles className="w-4 h-4" aria-hidden="true" />
-            <span>핵심 이슈 5선 자동 채우기</span>
+            <span>핵심 이슈 자동 채우기</span>
           </button>
         </div>
       ) : (
@@ -321,15 +403,26 @@ export function AxiosIssuesEditorPanel({
               sources: issue.sources,
               url: issue.url,
             });
+            const cardProvenance = classifyIssueProvenance(issue);
+            const safeIssueUrl =
+              typeof issue.url === "string" && /^https?:\/\//i.test(issue.url.trim())
+                ? issue.url.trim()
+                : null;
 
             return (
               <div
                 key={`${issue.id}-${idx}`}
                 data-testid={`axios-issue-card-editor-${idx}`}
+                data-active-issue={idx === activeIssueIndex ? "true" : "false"}
+                onFocusCapture={() => onChangeActiveIssueIndex?.(idx)}
                 style={{
                   borderLeftColor: toneMeta.accentBar,
                 }}
-                className="rounded-lg border border-[#CBD5E1] border-l-[3px] bg-[#F8FAFC] p-3.5 transition-all space-y-2.5"
+                className={`rounded-lg border border-l-[3px] bg-[#F8FAFC] p-3.5 transition-all space-y-2.5 ${
+                  idx === activeIssueIndex
+                    ? "border-[#1D4ED8] ring-1 ring-[#1D4ED8]/20"
+                    : "border-[#CBD5E1]"
+                }`}
               >
                 {/* 카드 상단 메타 바: 이슈 분야 선택 배지 + 짧은 출처 + 보조 도구 접기/펼치기 */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -359,6 +452,33 @@ export function AxiosIssuesEditorPanel({
                       >
                         {shortSource}
                       </span>
+                    )}
+                    <span
+                      data-testid={`axios-editor-issue-provenance-${idx}`}
+                      className={`inline-flex items-center rounded border px-2 py-0.5 text-sm font-bold ${
+                        cardProvenance === "live"
+                          ? "border-emerald-200 bg-emerald-50 text-[#047857]"
+                          : cardProvenance === "curated_example"
+                            ? "border-amber-200 bg-amber-50 text-amber-900"
+                            : "border-slate-300 bg-slate-100 text-slate-700"
+                      }`}
+                    >
+                      {cardProvenance === "live"
+                        ? "실시간 수집"
+                        : cardProvenance === "curated_example"
+                          ? "참고 예시"
+                          : "수기 · 출처 미확인"}
+                    </span>
+                    {safeIssueUrl && (
+                      <a
+                        href={safeIssueUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-testid={`axios-editor-issue-link-${idx}`}
+                        className="inline-flex min-h-[36px] items-center rounded border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-sm font-bold text-[#1D4ED8] hover:bg-blue-100"
+                      >
+                        원문 열기 ↗
+                      </a>
                     )}
                   </div>
 
@@ -536,7 +656,7 @@ export function AxiosIssuesEditorPanel({
                           handleUpdateIssue(idx, { subtitle: undefined });
                           setOpenSubtitleMap((prev) => ({ ...prev, [idx]: false }));
                         }}
-                        className="text-xs font-bold text-slate-500 hover:text-slate-800 underline cursor-pointer"
+                        className="text-sm font-bold text-slate-600 hover:text-slate-900 underline cursor-pointer"
                       >
                         부제 빼기
                       </button>
@@ -549,7 +669,7 @@ export function AxiosIssuesEditorPanel({
                       value={issue.subtitle ?? ""}
                       onChange={(e) =>
                         handleUpdateIssue(idx, {
-                          subtitle: e.target.value.replace(/[\r\n]+/g, " ").slice(0, 40),
+                          subtitle: e.target.value.replace(/[\r\n]+/g, " "),
                         })
                       }
                       placeholder="예: 기준금리 3.25%, 올해 세 번째 인상"
@@ -564,7 +684,7 @@ export function AxiosIssuesEditorPanel({
                       onClick={() =>
                         setOpenSubtitleMap((prev) => ({ ...prev, [idx]: true }))
                       }
-                      className="inline-flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-[#1D4ED8] cursor-pointer"
+                      className="inline-flex items-center gap-1 text-sm font-bold text-slate-600 hover:text-[#1D4ED8] cursor-pointer"
                     >
                       <span>+ 한 줄 부제 직접 추가 (선택)</span>
                     </button>
@@ -611,6 +731,70 @@ export function AxiosIssuesEditorPanel({
                         : "border-[#94A3B8] focus:border-[#1D4ED8] focus:ring-[#1D4ED8]/15"
                     }`}
                   />
+                  {(() => {
+                    const titleBriefDiv = findUnitNumberDivergence(issue.title, issue.brief);
+                    const derivedText = [
+                      ...(issue.bullets ?? []),
+                      issue.subtitle ?? "",
+                      issue.what ?? "",
+                      issue.meaning ?? "",
+                      issue.check ?? "",
+                      issue.canonicalBody ?? "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ");
+                    const derivedDiv = derivedText
+                      ? findUnitNumberDivergence(`${issue.title} ${issue.brief}`, derivedText)
+                      : [];
+                    if (titleBriefDiv.length === 0 && derivedDiv.length === 0) return null;
+                    const divSummary = [...titleBriefDiv, ...derivedDiv]
+                      .map((d) => `${d.primaryValues.join(", ")} ↔ ${d.secondaryValues.join(", ")}`)
+                      .join(" / ");
+                    return (
+                      <div
+                        data-testid={`axios-issue-divergence-notice-${idx}`}
+                        role="status"
+                        className="mt-1.5 flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950"
+                      >
+                        <span className="font-bold">
+                          카드 안의 수치가 다릅니다 ({divSummary}). 발행 전 본문 수치를 확인해 주세요.
+                        </span>
+                        {derivedDiv.length > 0 && (
+                          <button
+                            type="button"
+                            data-testid={`axios-issue-clear-derived-${idx}`}
+                            onClick={() => {
+                              const cleaned = issues.map((item, i) =>
+                                i === idx
+                                  ? {
+                                      ...item,
+                                      bullets: undefined,
+                                      canonicalBody: undefined,
+                                      what: undefined,
+                                      meaning: undefined,
+                                      check: undefined,
+                                      mobileCardBrief: undefined,
+                                      subtitle:
+                                        item.subtitle &&
+                                        findUnitNumberDivergence(
+                                          `${item.title} ${item.brief}`,
+                                          item.subtitle,
+                                        ).length > 0
+                                          ? undefined
+                                          : item.subtitle,
+                                    }
+                                  : item,
+                              );
+                              onChangeUnitIssues(cleaned);
+                            }}
+                            className="inline-flex min-h-[36px] items-center rounded border border-amber-400 bg-white px-2.5 py-1 text-sm font-bold text-amber-950 hover:bg-amber-100 cursor-pointer"
+                          >
+                            기존 부가 문구 비우기
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 {/* 기사 교체 드로어 */}

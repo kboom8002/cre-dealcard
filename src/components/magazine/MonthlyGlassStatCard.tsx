@@ -9,6 +9,7 @@
  */
 import React from "react";
 import type { MonthlyRegionalChart } from "@/domain/magazine/types";
+import { KoreanSafeText } from "@/components/common/KoreanSafeText";
 
 export type MonthlyGlassStatSize = "preview" | "viewer";
 
@@ -16,6 +17,7 @@ export interface MonthlyGlassStatCardProps {
   index: number;
   chart: MonthlyRegionalChart;
   size?: MonthlyGlassStatSize;
+  audienceRole?: "buyer" | "owner";
   cardTestId?: string;
   sourceTestId?: string;
 }
@@ -63,6 +65,7 @@ export function MonthlyGlassStatCard({
   index,
   chart,
   size = "viewer",
+  audienceRole = "buyer",
   cardTestId,
   sourceTestId,
 }: MonthlyGlassStatCardProps) {
@@ -84,6 +87,14 @@ export function MonthlyGlassStatCard({
   const sourceBadge = chart.sourceMode ? SOURCE_BADGE_LABEL[chart.sourceMode] : null;
   const colCount = Math.max(2, Math.min(6, series.length || 4));
   const isPreview = size === "preview";
+  const isHorizontalComparison =
+    chart.chartType === "bok_loan_rate_cap_spread" ||
+    chart.chartType === "reference_cost_financing" ||
+    chart.unit === "만원/평" ||
+    (colCount === 4 && chart.unit === "%" && chart.sourceMode === "reference_benchmark");
+  const hasOfficialInSeries = series.some((pt) =>
+    /공식|한은/.test(pt.displaySecondary || ""),
+  );
 
   return (
     <div
@@ -115,8 +126,8 @@ export function MonthlyGlassStatCard({
       />
 
       <div
-        className={`relative m-[3px] rounded-[1.35rem] backdrop-blur-xl space-y-3.5 ${
-          isPreview ? "p-4" : "p-5"
+        className={`relative m-[3px] rounded-[1.35rem] backdrop-blur-xl ${
+          isPreview ? "space-y-2.5 p-3.5" : "space-y-3 p-5"
         }`}
         style={{
           backgroundColor: "rgba(255, 255, 255, 0.62)",
@@ -127,7 +138,7 @@ export function MonthlyGlassStatCard({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
             <span
-              className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-sm font-black leading-snug break-keep tracking-[0.04em]"
+              className="monthly-stat-pill inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-sm font-black leading-snug break-keep tracking-[0.04em]"
               style={{
                 backgroundColor: theme.pillBg,
                 borderColor: theme.pillBorder,
@@ -142,7 +153,9 @@ export function MonthlyGlassStatCard({
                   boxShadow: `0 0 6px ${theme.accent}66`,
                 }}
               />
-              <span>통계 {statNo} · {chart.regionLabel}</span>
+              <span>
+                {chart.sourceMode === "reference_benchmark" ? "참고" : "통계"} {statNo} · {chart.regionLabel}
+              </span>
             </span>
             {sourceBadge && (
               <span
@@ -156,6 +169,14 @@ export function MonthlyGlassStatCard({
                 {sourceBadge}
               </span>
             )}
+            {(chart.completenessStatus === "partial" || chart.completenessStatus === "missing") && (
+              <span
+                data-testid={cardTestId ? `${cardTestId}-completeness` : undefined}
+                className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-sm font-bold text-amber-950"
+              >
+                {chart.completenessStatus === "partial" ? "일부 구간 수집" : "표본 수집 미완료"}
+              </span>
+            )}
           </div>
 
           <span
@@ -164,7 +185,11 @@ export function MonthlyGlassStatCard({
             style={{ color: "#475569" }}
           >
             {authority}
-            {chart.asOf && !authority.includes(chart.asOf) ? ` (${chart.asOf})` : ""}
+            {chart.asOf &&
+            chart.asOf !== "시장 기준 참고치 기준" &&
+            !authority.includes(chart.asOf)
+              ? ` (${chart.asOf})`
+              : ""}
           </span>
         </div>
 
@@ -172,7 +197,7 @@ export function MonthlyGlassStatCard({
         <div className="flex flex-col gap-2.5">
           <div className="min-w-0 flex-1 space-y-1">
             <h3
-              className={`break-keep font-extrabold leading-snug text-slate-900 ${
+              className={`break-keep text-balance font-extrabold leading-snug text-slate-900 ${
                 isPreview ? "text-base" : "text-lg"
               }`}
               style={{
@@ -181,26 +206,23 @@ export function MonthlyGlassStatCard({
                 textShadow: TITLE_SHADOW,
               }}
             >
-              {chart.title}
+              {chart.title ? <KoreanSafeText text={chart.title} /> : null}
             </h3>
             {chart.subtitle && (
               <p
                 className="break-keep text-sm font-medium"
                 style={{ color: "#334155" }}
               >
-                {chart.subtitle}
-                {chart.unit ? ` · 단위: ${chart.unit}` : ""}
+                <KoreanSafeText
+                  text={`${chart.subtitle}${chart.unit ? ` · 단위: ${chart.unit}` : ""}`}
+                />
               </p>
             )}
           </div>
 
           {chart.highlightMetric && (
             <div
-              className={`shrink-0 rounded-2xl border px-3.5 py-2.5 backdrop-blur-md ${
-                isPreview
-                  ? "flex flex-wrap items-baseline justify-between gap-2 w-full"
-                  : "flex flex-wrap items-baseline justify-between gap-2 w-full sm:w-auto sm:block sm:text-right"
-              }`}
+              className="shrink-0 rounded-2xl border px-3 py-2 backdrop-blur-md flex flex-col gap-0.5 w-full"
               style={{
                 backgroundColor: "rgba(255, 255, 255, 0.86)",
                 borderColor: theme.pillBorder,
@@ -208,30 +230,24 @@ export function MonthlyGlassStatCard({
               }}
             >
               <span
-                className="block text-sm font-semibold"
+                className="block text-sm font-semibold break-keep"
                 style={{ color: "#475569" }}
               >
-                {chart.highlightMetric.label}
+                <KoreanSafeText text={chart.highlightMetric.label} />
               </span>
-              <div
-                className={
-                  isPreview
-                    ? "flex items-baseline gap-2"
-                    : "flex items-baseline gap-2 sm:block"
-                }
-              >
+              <div className="flex flex-col gap-0.5">
                 <span
-                  className="block text-base font-extrabold tabular-nums"
+                  className="block text-base font-extrabold tabular-nums break-keep"
                   style={{ color: "#0F172A" }}
                 >
-                  {chart.highlightMetric.value}
+                  <KoreanSafeText text={chart.highlightMetric.value} />
                 </span>
                 {chart.highlightMetric.deltaText && (
                   <span
-                    className="block text-sm font-bold"
+                    className="block text-sm font-semibold break-keep"
                     style={{ color: "#047857" }}
                   >
-                    {chart.highlightMetric.deltaText}
+                    <KoreanSafeText text={chart.highlightMetric.deltaText} />
                   </span>
                 )}
               </div>
@@ -248,93 +264,199 @@ export function MonthlyGlassStatCard({
               borderColor: "rgba(15, 23, 42, 0.10)",
             }}
           >
-            {chart.referenceLine && (
+            {chart.referenceLine && (() => {
+              const isOfficialRef = /공식|한은|한국은행/.test(chart.referenceLine.label);
+              return (
+                <div
+                  data-testid={cardTestId ? `${cardTestId}-ref-line` : undefined}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2"
+                  style={
+                    isOfficialRef
+                      ? {
+                          backgroundColor: "#ECFDF5",
+                          borderColor: "#0F766E55",
+                          color: "#0F766E",
+                        }
+                      : {
+                          backgroundColor: theme.pillBg,
+                          borderColor: theme.pillBorder,
+                          color: theme.pillInk,
+                          borderStyle: "dashed",
+                        }
+                  }
+                >
+                  <span className="text-sm font-extrabold break-keep">
+                    <KoreanSafeText text={chart.referenceLine.label} />
+                  </span>
+                  <span className="text-sm font-black tabular-nums whitespace-nowrap">
+                    {chart.referenceLine.displayValue}
+                  </span>
+                </div>
+              );
+            })()}
+            {isHorizontalComparison ? (
+              <div className="space-y-2.5 pt-1">
+                {series.map((pt, idx) => {
+                  const rawPct = Math.round((pt.primaryValue / maxPrimary) * 100);
+                  const barWidthPct = Math.max(12, Math.min(100, rawPct));
+                  const primaryText = pt.displayPrimary || String(pt.primaryValue);
+                  const rawSecondaryText =
+                    pt.displaySecondary ||
+                    (pt.secondaryValue !== undefined ? String(pt.secondaryValue) : "");
+                  const isOfficial = /공식|한은/.test(rawSecondaryText);
+                  const isSimulated =
+                    !isOfficial &&
+                    (chart.sourceMode === "reference_benchmark" || /당사\s*예시|참고/.test(rawSecondaryText));
+                  const showBadge = isOfficial || /관측/.test(rawSecondaryText) || (hasOfficialInSeries && isSimulated);
+                  const badgeLabel = isOfficial ? "공식" : /관측/.test(rawSecondaryText) ? "관측" : "예시";
+                  const isFocal =
+                    isOfficial ||
+                    pt.displaySecondary === "선택 권역" ||
+                    pt.label.includes("수익률") ||
+                    pt.label.includes("상업담보");
+
+                  return (
+                    <div
+                      key={`${pt.label}-${idx}`}
+                      data-testid="monthly-stat-bar"
+                      className="space-y-1"
+                    >
+                      <div className="monthly-stat-bar-row flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span
+                            className="monthly-stat-bar-label font-bold text-sm break-keep whitespace-nowrap"
+                            style={{ color: "#0F172A" }}
+                          >
+                            {pt.label}
+                          </span>
+                          {showBadge && (
+                            <span
+                              className="monthly-stat-bar-badge rounded-md border px-1.5 py-0.5 text-sm font-extrabold leading-none whitespace-nowrap"
+                              style={
+                                isOfficial
+                                  ? {
+                                      backgroundColor: "#ECFDF5",
+                                      borderColor: "#0F766E55",
+                                      color: "#0F766E",
+                                    }
+                                  : badgeLabel === "예시"
+                                    ? {
+                                        backgroundColor: "#F8FAFC",
+                                        borderColor: "#94A3B866",
+                                        color: "#475569",
+                                      }
+                                    : {
+                                        backgroundColor: "#EEF2FF",
+                                        borderColor: "#6366F144",
+                                        color: "#3730A3",
+                                      }
+                              }
+                            >
+                              {badgeLabel}
+                            </span>
+                          )}
+                        </div>
+                        <span
+                          className="monthly-stat-bar-value font-extrabold text-sm tabular-nums whitespace-nowrap shrink-0"
+                          style={{ color: isOfficial ? "#0F766E" : isFocal ? theme.pillInk : "#0F172A" }}
+                        >
+                          {primaryText}
+                        </span>
+                      </div>
+                      <div className="h-2.5 w-full rounded-full bg-slate-200/80 overflow-hidden">
+                        <div
+                          className="h-full rounded-full transition-all"
+                          style={{
+                            width: `${barWidthPct}%`,
+                            background: isOfficial
+                              ? "#0F766E"
+                              : hasOfficialInSeries && isSimulated
+                                ? "repeating-linear-gradient(135deg, #64748B 0px, #64748B 6px, #94A3B8 6px, #94A3B8 12px)"
+                                : isFocal
+                                  ? theme.barActive
+                                  : theme.barMuted,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
               <div
-                data-testid={cardTestId ? `${cardTestId}-ref-line` : undefined}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed px-3 py-1.5"
+                className={`monthly-stat-bars-vertical grid items-end pt-2 ${
+                  colCount >= 5
+                    ? "grid-cols-3 sm:grid-cols-6 gap-x-2 gap-y-3"
+                    : colCount === 4
+                      ? "grid-cols-4 gap-1.5"
+                      : colCount === 3
+                        ? "grid-cols-3 gap-2"
+                        : "grid-cols-2 gap-2"
+                }`}
                 style={{
-                  backgroundColor: theme.pillBg,
-                  borderColor: theme.pillBorder,
-                  color: theme.pillInk,
+                  minHeight: isPreview ? "7.5rem" : "8.5rem",
                 }}
               >
-                <span className="text-sm font-extrabold">
-                  {chart.referenceLine.label}
-                </span>
-                <span className="text-sm font-black tabular-nums">
-                  {chart.referenceLine.displayValue}
-                </span>
+                {series.map((pt, idx) => {
+                  const rawPct = Math.round((pt.primaryValue / maxPrimary) * 100);
+                  const barHeightPx = Math.max(
+                    20,
+                    Math.min(isPreview ? 64 : 76, Math.round(((isPreview ? 64 : 76) * Math.max(24, rawPct)) / 100)),
+                  );
+                  const isFocal =
+                    pt.displaySecondary === "선택 권역" || idx === series.length - 1;
+                  const primaryText = pt.displayPrimary || String(pt.primaryValue);
+                  const rawSecondaryText =
+                    pt.displaySecondary ||
+                    (pt.secondaryValue !== undefined ? String(pt.secondaryValue) : "");
+                  // 이미 발행·저장된 과거 데이터에 긴 접두어("연면적 평당가 중앙 ")가 남아있어도 막대 아래에선 숫자만 깔끔히 표기
+                  const secondaryText =
+                    colCount >= 5
+                      ? rawSecondaryText.replace(/^(?:연면적|대지)\s*평당가\s*중앙\s*/g, "").trim()
+                      : rawSecondaryText;
+
+                  return (
+                    <div
+                      key={`${pt.label}-${idx}`}
+                      data-testid="monthly-stat-bar"
+                      className="monthly-stat-vertical-item grid min-w-0 grid-rows-[auto_76px_auto_auto] items-end justify-items-center gap-y-1 text-center"
+                    >
+                      <span
+                        className="monthly-stat-v-val text-sm max-w-full break-keep text-center font-extrabold tabular-nums leading-tight"
+                        style={{ color: isFocal ? theme.pillInk : "#0F172A" }}
+                      >
+                        {primaryText}
+                      </span>
+                      <div className="monthly-stat-v-track flex h-[76px] w-full items-end justify-center">
+                        <div
+                          className="w-full max-w-[36px] sm:max-w-[44px] rounded-t-lg transition-all"
+                          style={{
+                            height: `${barHeightPx}px`,
+                            background: isFocal ? theme.barActive : theme.barMuted,
+                            boxShadow: isFocal ? `0 4px 12px -2px ${theme.accent}55` : undefined,
+                          }}
+                        />
+                      </div>
+                      <span
+                        className="monthly-stat-v-lbl mt-0.5 text-sm max-w-full break-keep text-center font-bold leading-tight"
+                        style={{ color: "#1E293B" }}
+                      >
+                        {pt.label}
+                      </span>
+                      {secondaryText && (
+                        <span
+                          title={rawSecondaryText}
+                          className="monthly-stat-v-sub text-sm max-w-full break-keep text-center font-semibold tabular-nums leading-tight"
+                          style={{ color: isFocal ? theme.focalLabelInk : "#475569" }}
+                        >
+                          {secondaryText}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
-            <div
-              className={`grid items-end pt-2 ${
-                colCount >= 5
-                  ? "grid-cols-3 sm:grid-cols-6 gap-x-2 gap-y-3"
-                  : colCount === 4
-                    ? "grid-cols-2 sm:grid-cols-4 gap-2"
-                    : "grid-cols-2 sm:grid-cols-3 gap-2"
-              }`}
-              style={{
-                minHeight: isPreview ? "7.5rem" : "8.5rem",
-              }}
-            >
-              {series.map((pt, idx) => {
-                const rawPct = Math.round((pt.primaryValue / maxPrimary) * 100);
-                const barHeightPx = Math.max(
-                  20,
-                  Math.min(isPreview ? 64 : 76, Math.round(((isPreview ? 64 : 76) * Math.max(24, rawPct)) / 100)),
-                );
-                const isFocal =
-                  pt.displaySecondary === "선택 권역" || idx === series.length - 1;
-                const primaryText = pt.displayPrimary || String(pt.primaryValue);
-                const rawSecondaryText =
-                  pt.displaySecondary ||
-                  (pt.secondaryValue !== undefined ? String(pt.secondaryValue) : "");
-                // 이미 발행·저장된 과거 데이터에 긴 접두어("연면적 평당가 중앙 ")가 남아있어도 막대 아래에선 숫자만 깔끔히 표기
-                const secondaryText =
-                  colCount >= 5
-                    ? rawSecondaryText.replace(/^(?:연면적|대지)\s*평당가\s*중앙\s*/g, "").trim()
-                    : rawSecondaryText;
-
-                return (
-                  <div
-                    key={`${pt.label}-${idx}`}
-                    data-testid="monthly-stat-bar"
-                    className="flex min-w-0 flex-col items-center justify-end gap-1 text-center"
-                  >
-                    <span
-                      className="text-sm max-w-full truncate font-extrabold tabular-nums leading-tight"
-                      style={{ color: isFocal ? theme.pillInk : "#0F172A" }}
-                    >
-                      {primaryText}
-                    </span>
-                    <div
-                      className="w-full max-w-[44px] rounded-t-lg transition-all"
-                      style={{
-                        height: `${barHeightPx}px`,
-                        background: isFocal ? theme.barActive : theme.barMuted,
-                        boxShadow: isFocal ? `0 4px 12px -2px ${theme.accent}55` : undefined,
-                      }}
-                    />
-                    <span
-                      className="mt-0.5 text-sm max-w-full truncate font-bold leading-tight"
-                      style={{ color: "#1E293B" }}
-                    >
-                      {pt.label}
-                    </span>
-                    {secondaryText && (
-                      <span
-                        title={rawSecondaryText}
-                        className="text-sm max-w-full truncate font-semibold tabular-nums leading-tight"
-                        style={{ color: isFocal ? theme.focalLabelInk : "#475569" }}
-                      >
-                        {secondaryText}
-                      </span>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
           </div>
         ) : chart.completenessStatus === "missing" ? (
           <div
@@ -356,41 +478,49 @@ export function MonthlyGlassStatCard({
           </div>
         )}
 
-        {/* M6.2 동일 수치 HTML 표 + 실거래 신고 30일 시차 주의 (R-CHT-10, R-CHT-14) */}
+        {/* M6.2 동일 수치 HTML 표(접이식) + 출처 · 실거래 신고 30일 시차 주의 (R-CHT-10, R-CHT-14) */}
         {series.length > 0 && (
-          <div className="space-y-1.5 rounded-xl border border-slate-200 bg-white/95 p-3 text-xs text-slate-800">
-            <div className="overflow-x-auto">
-              <table role="table" data-testid="monthly-stat-data-table" className="w-full text-left border-collapse tabular-nums">
-                <thead>
-                  <tr className="border-b border-slate-200 text-slate-600">
-                    <th scope="col" className="py-1 pr-2 font-bold">기준</th>
-                    <th scope="col" className="py-1 px-2 font-bold text-right">{chart.unit}</th>
-                    {chart.secondaryUnit && (
-                      <th scope="col" className="py-1 pl-2 font-bold text-right">{chart.secondaryUnit}</th>
-                    )}
-                  </tr>
-                </thead>
-                <tbody>
-                  {series.map((pt, rIdx) => (
-                    <tr key={`${pt.label}-tbl-${rIdx}`} className="border-b border-slate-100 last:border-0">
-                      <td className="py-1 pr-2 font-semibold text-slate-900">{pt.label}</td>
-                      <td className="py-1 px-2 text-right font-bold text-slate-900">
-                        {pt.displayPrimary || `${pt.primaryValue}${chart.unit}`}
-                      </td>
+          <div className="space-y-1.5 rounded-xl border border-slate-200 bg-white/95 p-3 text-sm text-slate-800">
+            <details className="group">
+              <summary className="cursor-pointer select-none font-bold text-slate-700 hover:text-slate-950">
+                세부 수치 표 보기
+              </summary>
+              <div className="mt-2 overflow-x-auto">
+                <table role="table" data-testid="monthly-stat-data-table" className="w-full text-left border-collapse tabular-nums">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-slate-600">
+                      <th scope="col" className="py-1 pr-2 font-bold">기준</th>
+                      <th scope="col" className="py-1 px-2 font-bold text-right">{chart.unit}</th>
                       {chart.secondaryUnit && (
-                        <td className="py-1 pl-2 text-right text-slate-700">
-                          {pt.displaySecondary || (pt.secondaryValue !== undefined ? String(pt.secondaryValue) : "-")}
-                        </td>
+                        <th scope="col" className="py-1 pl-2 font-bold text-right">{chart.secondaryUnit}</th>
                       )}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <p className="text-[11px] leading-snug text-slate-600">
+                  </thead>
+                  <tbody>
+                    {series.map((pt, rIdx) => (
+                      <tr key={`${pt.label}-tbl-${rIdx}`} className="border-b border-slate-100 last:border-0">
+                        <td className="py-1 pr-2 font-semibold text-slate-900">{pt.label}</td>
+                        <td className="py-1 px-2 text-right font-bold text-slate-900">
+                          {pt.displayPrimary || `${pt.primaryValue}${chart.unit}`}
+                        </td>
+                        {chart.secondaryUnit && (
+                          <td className="py-1 pl-2 text-right text-slate-700">
+                            {pt.displaySecondary || (pt.secondaryValue !== undefined ? String(pt.secondaryValue) : "-")}
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+            <p className="monthly-stat-footnote text-sm leading-snug text-slate-600 break-keep">
               출처: {chart.authorityLabel}
               {chart.asOf && !chart.authorityLabel.includes(chart.asOf) ? ` · 기준: ${chart.asOf}` : ""}
               {chart.cutoffKst ? ` (마감 ${chart.cutoffKst.slice(0, 10)})` : ""}
+              {hasOfficialInSeries && chart.sourceMode === "reference_benchmark"
+                ? " · 기준금리 외 항목은 총임대료 기준 당사 참고 시뮬레이션(동봉 매물 수익률과 무관)"
+                : ""}
               {String(chart.chartType).startsWith("molit_")
                 ? " · 주의: 최근 달은 실거래 신고 기한(계약 후 30일) 전이라 추후 건수가 늘어날 수 있습니다."
                 : ""}
@@ -398,10 +528,10 @@ export function MonthlyGlassStatCard({
           </div>
         )}
 
-        {/* 4. 매수자 핵심 시사점 */}
-        {chart.buyerImplication && series.length > 0 && (
+        {/* 4. 핵심 시사점 (매수자/건물주 역할 분기 — preview에서는 참고 벤치마크 중복 장문 압축) */}
+        {chart.buyerImplication && series.length > 0 && !(isPreview && chart.sourceMode === "reference_benchmark") && (
           <div
-            className="rounded-2xl border px-3.5 py-2.5 text-sm font-medium leading-relaxed break-keep"
+            className="rounded-2xl border px-3 py-2 text-sm font-medium leading-relaxed break-keep"
             style={{
               backgroundColor: "rgba(236, 253, 245, 0.88)",
               borderColor: "rgba(5, 150, 105, 0.26)",
@@ -409,7 +539,7 @@ export function MonthlyGlassStatCard({
             }}
           >
             <strong className="font-extrabold" style={{ color: "#065F46" }}>
-              💡 매수자 체크포인트:
+              {audienceRole === "owner" ? "💡 건물주 체크포인트:" : "💡 매수자 체크포인트:"}
             </strong>{" "}
             {chart.buyerImplication}
           </div>

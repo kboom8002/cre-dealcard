@@ -21,6 +21,7 @@ import {
   resolveCanonicalDealHeadline,
 } from "@/lib/deal-card/canonical-summary";
 import {
+  readScopedWorkspaceJson,
   removeScopedWorkspaceKey,
   writeScopedWorkspaceJson,
 } from "@/lib/workspace/storage-namespace";
@@ -35,6 +36,7 @@ import {
   writeLastActiveSlotKey,
   type AssignableDealWithMetrics,
   type LocalNewsletterDraft,
+  type NewsletterStepKey,
   type SavedEditionSummary,
 } from "../_components/magazine-workspace-types";
 
@@ -703,4 +705,76 @@ export function applyServerDraftSyncedUpdate(
       : e,
   );
 }
+
+export interface EditionResumeMeta {
+  lastStep?: NewsletterStepKey;
+  activeIssueIndex?: number;
+  updatedAt?: string;
+}
+
+const RESUME_META_KEY_PREFIX = "newsletter-resume-meta::";
+
+export function makeResumeMetaStorageKey(
+  editionId: string | null | undefined,
+  slotSlug: string | null | undefined,
+): string {
+  const idPart = (editionId ?? "").trim();
+  const slugPart = (slotSlug ?? "").trim();
+  return `${RESUME_META_KEY_PREFIX}${idPart || slugPart || "default"}`;
+}
+
+export function readEditionResumeMeta(
+  scopeUid: string | null | undefined,
+  editionId: string | null | undefined,
+  slotSlug: string | null | undefined,
+): EditionResumeMeta | null {
+  try {
+    if (typeof window === "undefined") return null;
+    const key = makeResumeMetaStorageKey(editionId, slotSlug);
+    const parsed = readScopedWorkspaceJson<EditionResumeMeta | null>(key, scopeUid, null);
+    if (!parsed || typeof parsed !== "object") return null;
+    const validStep: NewsletterStepKey | undefined =
+      parsed.lastStep === "title" ||
+      parsed.lastStep === "content" ||
+      parsed.lastStep === "send" ||
+      parsed.lastStep === "history"
+        ? parsed.lastStep
+        : undefined;
+    const validIdx =
+      typeof parsed.activeIssueIndex === "number" &&
+      Number.isInteger(parsed.activeIssueIndex) &&
+      parsed.activeIssueIndex >= 0
+        ? parsed.activeIssueIndex
+        : undefined;
+    return {
+      ...(validStep ? { lastStep: validStep } : {}),
+      ...(validIdx !== undefined ? { activeIssueIndex: validIdx } : {}),
+      ...(typeof parsed.updatedAt === "string" ? { updatedAt: parsed.updatedAt } : {}),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function writeEditionResumeMeta(
+  scopeUid: string | null | undefined,
+  editionId: string | null | undefined,
+  slotSlug: string | null | undefined,
+  patch: EditionResumeMeta,
+): void {
+  try {
+    if (typeof window === "undefined") return;
+    const key = makeResumeMetaStorageKey(editionId, slotSlug);
+    const prev = readEditionResumeMeta(scopeUid, editionId, slotSlug) ?? {};
+    const next: EditionResumeMeta = {
+      ...prev,
+      ...patch,
+      updatedAt: new Date().toISOString(),
+    };
+    writeScopedWorkspaceJson(key, scopeUid, next);
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
 

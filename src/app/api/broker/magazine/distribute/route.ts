@@ -17,6 +17,25 @@ export const maxDuration = 120;
 
 const TARGETS = ["all", "buyer", "seller"] as const;
 
+const RECENT_DISTRIBUTE_IDEMPOTENCY = new Map<
+  string,
+  { ts: number; status: number; body: Record<string, unknown> }
+>();
+const INFLIGHT_DISTRIBUTE_REQUESTS = new Map<
+  string,
+  Promise<{ status: number; body: Record<string, unknown> }>
+>();
+const IDEMPOTENCY_TTL_MS = 5 * 60_000;
+
+function pruneIdempotencyCache(now: number) {
+  if (RECENT_DISTRIBUTE_IDEMPOTENCY.size <= 100) return;
+  for (const [k, v] of RECENT_DISTRIBUTE_IDEMPOTENCY.entries()) {
+    if (now - v.ts > IDEMPOTENCY_TTL_MS) {
+      RECENT_DISTRIBUTE_IDEMPOTENCY.delete(k);
+    }
+  }
+}
+
 /**
  * POST /api/broker/magazine/distribute
  * 에디션 발송(이메일/알림톡). 모든 발송은 sendGate를 경유하며,
@@ -42,6 +61,10 @@ export async function POST(req: NextRequest) {
 
     const action = typeof body.action === "string" ? body.action : undefined;
     const editionId = typeof body.editionId === "string" && body.editionId ? body.editionId : undefined;
+    const clientRequestId =
+      typeof body.clientRequestId === "string" && body.clientRequestId.trim()
+        ? body.clientRequestId.trim()
+        : undefined;
     const supabase = createServiceClient();
 
     if (action === "cancel_schedule") {
@@ -192,6 +215,32 @@ export async function POST(req: NextRequest) {
     const scheduleMorning = body.scheduleMorning === true;
     const forceAsync = body.async === true || scheduleMorning;
     const forceSync = body.sync === true && !scheduleMorning;
+
+    const idempotencyKey = clientRequestId
+      ? `${ctx.userId}:${editionId ?? issueDate}:${target}:${scheduleMorning ? "sched" : "now"}:${clientRequestId}`
+      : null;
+
+    if (idempotencyKey) {
+      const nowMs = Date.now();
+      pruneIdempotencyCache(nowMs);
+      const cached = RECENT_DISTRIBUTE_IDEMPOTENCY.get(idempotencyKey);
+      if (cached && nowMs - cached.ts <= IDEMPOTENCY_TTL_MS) {
+        return NextResponse.json(
+          { ...cached.body, deduplicated: true },
+          { status: cached.status },
+        );
+      }
+      const inflight = INFLIGHT_DISTRIBUTE_REQUESTS.get(idempotencyKey);
+      if (inflight) {
+        const res = await inflight;
+        return NextResponse.json(
+          { ...res.body, deduplicated: true },
+          { status: res.status },
+        );
+      }
+    }
+
+    const executeDispatch = async (): Promise<{ status: number; body: Record<string, unknown> }> => {
     let useAsyncQueue = forceAsync;
     if (!forceAsync && !forceSync) {
       const { count: activeSubCount } = await supabase
@@ -230,37 +279,41 @@ export async function POST(req: NextRequest) {
       }
 
       const scheduledForIso = scheduleMorning ? computeNextKst0830Iso() : undefined;
+      const brokerTargetKey = ctx.slug ?? ctx.userId;
       const queueRes = await enqueueMagazineDispatch(
         supabase,
-        ctx.slug,
+        brokerTargetKey,
         edition,
         scheduledForIso ? { scheduledForIso } : undefined,
       );
       if (queueRes.queueUnavailable) {
         if (scheduleMorning) {
-          return NextResponse.json(
-            {
+          return {
+            status: 503,
+            body: {
               success: false,
               blocked: "SCHEDULE_UNAVAILABLE",
               message: queueRes.message,
               published,
               sent: 0,
             },
-            { status: 503 },
-          );
+          };
         }
         // D2 사전 컷오버: 대기열 스키마(000003) 미적용 → 기존 동기 발송 경로로 폴백(아래로 진행)
         log.warn(`[api/broker/magazine/distribute] queue unavailable — falling back to sync send for ${ctx.slug}`);
       } else {
         if (!queueRes.ok && queueRes.blockedReason) {
-          return NextResponse.json({
-            success: false,
-            blocked: queueRes.blockedReason,
-            message: queueRes.message,
-            published,
-            sent: 0,
-            result: queueRes,
-          });
+          return {
+            status: 200,
+            body: {
+              success: false,
+              blocked: queueRes.blockedReason,
+              message: queueRes.message,
+              published,
+              sent: 0,
+              result: queueRes,
+            },
+          };
         }
 
         let alreadyScheduled = false;
@@ -282,40 +335,47 @@ export async function POST(req: NextRequest) {
           }
         }
 
-        return NextResponse.json({
-          success: true,
-          asyncQueued: true,
-          ...(alreadyScheduled ? { alreadyScheduled: true } : {}),
-          ...(promotedScheduledCount > 0 ? { promoted: promotedScheduledCount } : {}),
-          ...(scheduledForIso ? { scheduledForIso } : {}),
-          published,
-          dryRun: queueRes.dryRun,
-          subscriberCount: queueRes.subscriberCount,
-          total: queueRes.total,
-          queued: effectiveQueued,
-          sent: 0,
-          failed: 0,
-          blocked: queueRes.blocked,
-          ...(alreadyScheduled
-            ? { message: `이미 오전 08:30 예약 발송이 등록되어 있습니다. (예약 ${effectiveQueued}건)` }
-            : {}),
-          result: queueRes,
-        });
+        return {
+          status: 200,
+          body: {
+            success: true,
+            asyncQueued: true,
+            ...(alreadyScheduled ? { alreadyScheduled: true } : {}),
+            ...(promotedScheduledCount > 0 ? { promoted: promotedScheduledCount } : {}),
+            ...(scheduledForIso ? { scheduledForIso } : {}),
+            published,
+            dryRun: queueRes.dryRun,
+            subscriberCount: queueRes.subscriberCount,
+            total: queueRes.total,
+            queued: effectiveQueued,
+            sent: 0,
+            failed: 0,
+            blocked: queueRes.blocked,
+            ...(alreadyScheduled
+              ? { message: `이미 오전 08:30 예약 발송이 등록되어 있습니다. (예약 ${effectiveQueued}건)` }
+              : {}),
+            result: queueRes,
+          },
+        };
       }
     }
 
-    const result = await distributeMagazine(supabase, ctx.slug, edition);
+    const brokerTargetKey = ctx.slug ?? ctx.userId;
+    const result = await distributeMagazine(supabase, brokerTargetKey, edition);
 
     if (!result.ok && result.blockedReason === "SEND_DISABLED") {
       // 발행은 별도로 완료되었을 수 있으므로 200 + 중지 사유로 전달(에디터가 안내 문구 표시)
-      return NextResponse.json({
-        success: false,
-        blocked: "SEND_DISABLED",
-        message: result.message,
-        published,
-        sent: 0,
-        result,
-      });
+      return {
+        status: 200,
+        body: {
+          success: false,
+          blocked: "SEND_DISABLED",
+          message: result.message,
+          published,
+          sent: 0,
+          result,
+        },
+      };
     }
 
     log.info(`[api/broker/magazine/distribute] Completed for broker ${ctx.slug}`, {
@@ -326,15 +386,38 @@ export async function POST(req: NextRequest) {
       dryRun: result.dryRun,
     });
 
-    return NextResponse.json({
-      success: true,
-      published,
-      dryRun: result.dryRun,
-      sent: result.sent,
-      failed: result.failed,
-      blocked: result.blocked,
-      result,
-    });
+    return {
+      status: 200,
+      body: {
+        success: true,
+        published,
+        dryRun: result.dryRun,
+        sent: result.sent,
+        failed: result.failed,
+        blocked: result.blocked,
+        result,
+      },
+    };
+    };
+
+    if (!idempotencyKey) {
+      const outcome = await executeDispatch();
+      return NextResponse.json(outcome.body, { status: outcome.status });
+    }
+
+    const promise = executeDispatch();
+    INFLIGHT_DISTRIBUTE_REQUESTS.set(idempotencyKey, promise);
+    try {
+      const outcome = await promise;
+      RECENT_DISTRIBUTE_IDEMPOTENCY.set(idempotencyKey, {
+        ts: Date.now(),
+        status: outcome.status,
+        body: outcome.body,
+      });
+      return NextResponse.json(outcome.body, { status: outcome.status });
+    } finally {
+      INFLIGHT_DISTRIBUTE_REQUESTS.delete(idempotencyKey);
+    }
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
     log.error("[api/broker/magazine/distribute] Error:", message);

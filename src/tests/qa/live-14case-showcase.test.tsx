@@ -6,8 +6,10 @@ import QaLiveShowcasePage from "@/app/qa-live-showcase/page";
 import {
   detectMustCarryArticle,
   formatMarketBriefingThreeBullets,
+  humanizeBuyerCopy,
 } from "@/domain/magazine/issue-clustering";
-import { isCreRelevantArticle } from "@/domain/magazine/news-channels";
+import { isCreRelevantArticle, resolveNewsChannel } from "@/domain/magazine/news-channels";
+import { buildTf8CommentPrompt, repairCommentOutputBlock } from "@/ai/prompts/magazine-taskflow";
 import { cleanBlindPoints, validateBlindPoints } from "@/lib/deal-card/blind-guard";
 import { parseMemoIntoCard4 } from "@/lib/deal-card/memo-pairing";
 import {
@@ -66,7 +68,7 @@ describe("실파이프라인 직출 14종 산출물 감사 쇼케이스 (/qa-liv
       ]).isValid,
     ).toBe(true);
 
-    // (c) 칼럼/기고('[김성웅 돋보기]')가 기준금리 결정 mustCarry 슬롯을 선점하지 않음
+    // (c) 칼럼/기고('[김성웅 돋보기]') 및 전문가 설문·전망 기사가 기준금리 결정 mustCarry 슬롯을 선점하지 않음
     expect(
       detectMustCarryArticle({
         title: "[김성웅 돋보기] 기준금리 인상에 대한 적절한 대처 필요",
@@ -74,6 +76,42 @@ describe("실파이프라인 직출 14종 산출물 감사 쇼케이스 (/qa-liv
         channel: "economy_finance",
       }),
     ).toBe(false);
+    expect(
+      detectMustCarryArticle({
+        title: "채권전문가 54%, 11월 기준금리 인상 전망",
+        summary: "금융투자협회 채권시장지표 설문 응답자의 54%가 인상을 전망했다.",
+        channel: "economy_finance",
+      }),
+    ).toBe(false);
+    expect(
+      detectMustCarryArticle({
+        title: "[광화문에서/지민구] 끝나지 않은 기준금리 인상… 年8%대 시대까지 대비해야",
+        summary: "동아일보 칼럼",
+        channel: "economy_finance",
+      }),
+    ).toBe(false);
+    expect(
+      isCreRelevantArticle({
+        title: "[광화문에서/지민구] 끝나지 않은 기준금리 인상… 年8%대 시대까지 대비해야",
+        summary: "동아일보",
+      }),
+    ).toBe(false);
+
+    // DC-LIVE-03 복합 사옥+저층 병의원 매물이 메디컬빌딩이 아닌 사옥형 빌딩 + 400평대 + 160억대로 파싱됨
+    const dc03 = parseMemoIntoCard4(
+      "강남구 논현동 731-14 한빛사옥 / 언주역 도보 3분 20m 대로변 / 제3종일반주거지역 대지 142평 연면적 465평 B2~6F 2017년 신축급(승강기 1대, 자주식 주차 14대) / 1~2층 병의원·약국 임대중(보 3억/월 1,900만), 3~6층 매도법인 본사 자가사용중(잔금시 즉시 명도 인도 가능) / 희망 매매가 165억",
+    );
+    expect(dc03.use).toBe("사옥형 빌딩");
+    expect(dc03.region).toBe("강남구 논현동");
+    expect(dc03.area).toBe("연면적 400평대");
+    expect(dc03.priceBand).toBe("160억대");
+    expect(
+      resolveNewsChannel({
+        channel: "tax_wealth",
+        title: "한국은행, 기준금리 연 3.00%로 동결",
+        summary: "금통위가 기준금리를 3.00%로 유지했다.",
+      }),
+    ).toBe("economy_finance");
 
     // (d) 다중 무관 이슈 종합 브리핑·리그테이블 차단
     expect(
@@ -95,6 +133,42 @@ describe("실파이프라인 직출 14종 산출물 감사 쇼케이스 (/qa-liv
     );
     expect(formattedBullets).toContain("12배 뛰었습니다.");
     expect(formattedBullets).toContain("납부 재원입니다.");
+
+    // (f) 부분 공실 층수('3층')가 factBookContext에 포함될 때 repairCommentOutputBlock이 '은 공실이며'로 절단하지 않음 (Round 3 DC-LIVE-02 회귀)
+    const commentTf8 = buildTf8CommentPrompt({
+      comment: "성동구 성수동2가 근린생활시설",
+      occupancyNote: "일부 층(3층) 공실, 지상 일부 층 임대(월 2,600만원대)",
+      points: ["지상 일부 층 임대 월 2,600만원대", "3층 공실 활용 가능"],
+    });
+    const repairedPartialComment = repairCommentOutputBlock(
+      "3층은 공실이며 지상 일부 층 임대 월 2,600만원대입니다.",
+      commentTf8.factBookContext,
+    );
+    expect(repairedPartialComment.comment).toContain("3층은 공실");
+    expect(repairedPartialComment.comment).not.toMatch(/(?:^|\s)은\s*공실/);
+
+    // (g) Round 4 회귀: DC-02/06 과잉 용도 단정 차단, 플래그십 보존, 미확인 자주식 제거
+    const dc02 = parseMemoIntoCard4(
+      "성동구 성수동2가 523-8 서원빌딩 매각 / 성수역 도보 5분 12m 도로 접 / 준공업지역 대지 115평 연면적 340평 / 1~2층 카페·쇼룸, 4~5층 IT사무실 임대중이고 3층 공실 / 매가 118억",
+    );
+    expect(dc02.use).toBe("상가·사무실");
+    const dc06 = parseMemoIntoCard4(
+      "영등포구 당산동4가 312-4, 312-5 외 1필지 대림프라자 / 당산역 도보 4분 25m 대로변 / 준공업지역 연면적 590평 / 1층 투썸플레이스·약국, 2~6층 학원·클리닉 / 매각가 132억",
+    );
+    expect(dc06.use).toBe("상가·의원 빌딩");
+    expect(jungGuCard.headline).not.toMatch(/도심권\s+도심/);
+    expect(humanizeBuyerCopy("플래그십 스토어와 팝업스토어")).toBe("플래그십 스토어와 팝업스토어");
+    const strippedSelfPark = repairCommentOutputBlock(
+      "자주식 주차 5대 이상 가능합니다.",
+      "방배동 사옥형 빌딩 주차 5대 이상",
+    );
+    expect(strippedSelfPark.comment).not.toContain("자주식");
+    const preservedBandedPrice = cleanBlindPoints([
+      "논현동 160억대 사옥형 빌딩, 연면적 400평대",
+    ])[0];
+    expect(preservedBandedPrice).toContain("논현동 160억대");
+    expect(preservedBandedPrice).toContain("400평대");
+    expect(preservedBandedPrice).not.toContain("인근억대");
   });
 
   it("4. /qa-live-showcase UI가 3열 감사 레이아웃(원문 출처 · 390px/21px 실컴포넌트 · 오라클/빨간펜)을 정상 렌더링하고 전환한다", () => {

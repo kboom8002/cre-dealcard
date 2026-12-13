@@ -46,18 +46,11 @@ import { useNewsletterCurationAndCharts } from "./_hooks/useNewsletterCurationAn
 import { useNewsletterPublishAndDispatch } from "./_hooks/useNewsletterPublishAndDispatch";
 
 export {
-  getPrimaryTabsForCadence,
-  type EditorPrimaryTabKey,
-  type EditorPrimaryTabDef,
-  type NewsletterStepKey,
+  getPrimaryTabsForCadence, type EditorPrimaryTabKey, type EditorPrimaryTabDef, type NewsletterStepKey,
 } from "./_components/magazine-workspace-types";
 export { mergeAddedDealId };
 
-const STEP_TABS: readonly {
-  key: NewsletterStepKey;
-  label: string;
-  shortDesc: string;
-}[] = [
+const STEP_TABS: readonly { key: NewsletterStepKey; label: string; shortDesc: string }[] = [
   { key: "title", label: "1. 제목", shortDesc: "연·월 선택 및 표지 제목" },
   { key: "content", label: "2. 내용", shortDesc: "시장 브리핑과 추천 매물" },
   { key: "send", label: "3. 발행·발송", shortDesc: "웹 링크 발행 및 고객 발송" },
@@ -83,8 +76,9 @@ function MagazineEditorWorkspace() {
     savingPrefs: s.savingPrefs, setSavingPrefs: s.setSavingPrefs,
     isAiClustering: s.isAiClustering, setIsAiClustering: s.setIsAiClustering,
     toneStance: s.toneStance, setSubscriberCount: s.setSubscriberCount,
-    setHighInterestCount: s.setHighInterestCount, setStatusBanner: s.setStatusBanner,
-    persistLocalDraft: s.persistLocalDraft,
+    setHighInterestCount: s.setHighInterestCount,
+    setSegmentCounts: s.setSegmentCounts, setSegmentEligibleCounts: s.setSegmentEligibleCounts,
+    setStatusBanner: s.setStatusBanner, persistLocalDraft: s.persistLocalDraft,
   });
 
   // 실브라우저 진입 시 최신 수집 뉴스(external_news)를 백그라운드로 1회 적재한다
@@ -115,6 +109,13 @@ function MagazineEditorWorkspace() {
     ? s.editions.find((e) => e.id === s.editionId) ?? null
     : null;
 
+  const selectedAudienceCount = s.segmentCounts
+    ? s.segmentCounts[s.targetSegment]
+    : s.subscriberCount;
+  const eligibleAudienceCount = s.segmentEligibleCounts
+    ? s.segmentEligibleCounts[s.targetSegment]
+    : selectedAudienceCount;
+
   const dispatch = useNewsletterPublishAndDispatch({
     activeStep: s.activeStep, setActiveStep: s.setActiveStep, cadence: s.cadence, autoMeta: s.autoMeta,
     issueDateStr: s.issueDateStr, setIssueDateStr: s.setIssueDateStr,
@@ -132,6 +133,9 @@ function MagazineEditorWorkspace() {
     deals: s.deals, selectedDealIds: s.selectedDealIds, dealComments: s.dealComments,
     unitIssues: s.unitIssues, preferredRegions: s.preferredRegions, preferredChannels: s.preferredChannels,
     sections: s.sections, isSectionEnabled, targetSegment: s.targetSegment, sendMode: s.sendMode,
+    subscriberCount: s.subscriberCount,
+    selectedAudienceCount,
+    eligibleAudienceCount,
     brokerId: s.brokerId, brokerSlug: s.brokerSlug, setBrokerSlug: s.setBrokerSlug,
     brokerName: s.brokerName, brokerOffice: s.brokerOffice, brokerPhone: s.brokerPhone,
     savingLockRef: s.savingLockRef, scopeUidRef: s.scopeUidRef, hydratedSlotKeyRef: s.hydratedSlotKeyRef,
@@ -240,7 +244,7 @@ function MagazineEditorWorkspace() {
               <>
                 <div
                   role="tablist"
-                  aria-label="부동산뉴스 작성 4단계"
+                  aria-label="뉴스레터 작성 4단계"
                   className="grid w-full grid-cols-2 sm:grid-cols-4 gap-1 rounded-lg border border-[#CBD5E1] bg-slate-200/75 p-1"
                 >
                   {STEP_TABS.map((tab) => {
@@ -323,7 +327,10 @@ function MagazineEditorWorkspace() {
         <MagazineStatusBanner
           statusBanner={s.statusBanner}
           suppressUrlInput={
-            s.activeStep === "send" && s.isPublished && Boolean(activeReaderPreviewUrl)
+            s.statusBanner?.tone !== "error" &&
+            s.activeStep === "send" &&
+            s.isPublished &&
+            Boolean(activeReaderPreviewUrl)
           }
         />
 
@@ -433,6 +440,7 @@ function MagazineEditorWorkspace() {
               title: u.title,
               brief: u.brief,
               source: u.sources?.[0],
+              sentiment: u.sentiment,
             }))}
             monthlyStatsSummary={s.monthlyCharts
               .slice(0, 2)
@@ -445,6 +453,12 @@ function MagazineEditorWorkspace() {
             onUndoRecluster={curation.handleUndoReclusterIssues}
             savingPrefs={s.savingPrefs}
             isAiClustering={s.isAiClustering}
+            prefsPendingRecluster={curation.prefsPendingRecluster}
+            onSavePreferencesOnly={() => void curation.handleSavePreferencesOnly()}
+            onBrowseCandidateIssues={() => {
+              s.handleSelectStep("content");
+              sync.notifyEditorFocus("nl-unit-issue-0");
+            }}
             onSavePreferencesAndCluster={() => void curation.handleSavePreferencesAndCluster()}
             onTogglePreferredRegion={curation.handleTogglePreferredRegion}
             onTogglePreferredChannel={curation.handleTogglePreferredChannel}
@@ -504,97 +518,63 @@ function MagazineEditorWorkspace() {
             sections={s.sections}
             isSectionEnabled={isSectionEnabled}
             onToggleSection={curation.handleToggleSection}
-            monthlyRegion={s.monthlyRegion}
-            monthlyPairId={s.monthlyPairId}
-            monthlyCharts={s.monthlyCharts}
-            monthlyLiveDbAvailable={s.monthlyLiveDbAvailable}
+            monthlyRegion={s.monthlyRegion} monthlyPairId={s.monthlyPairId}
+            monthlyCharts={s.monthlyCharts} monthlyLiveDbAvailable={s.monthlyLiveDbAvailable}
             onChangeMonthlyRegion={curation.handleChangeMonthlyRegion}
             onChangeMonthlyPair={curation.handleChangeMonthlyPair}
             onUpdateMonthlyChartField={curation.handleUpdateMonthlyChartField}
             onResetMonthlyCharts={curation.handleResetMonthlyCharts}
             statTuneOpen={s.statTuneOpen}
-            onToggleStatTune={(next) =>
-              s.setStatTuneOpen((prev) => (next !== undefined ? next : !prev))
-            }
+            onToggleStatTune={(next) => s.setStatTuneOpen((prev) => (next !== undefined ? next : !prev))}
             briefingBody={s.briefingBody}
             onChangeBriefingBody={(val) => {
-              s.setBriefingBody(val);
-              s.setBriefingTitle("");
-              s.persistLocalDraft({
-                summary: "",
-                briefingTitle: "",
-                briefingBody: val,
-              });
+              s.setBriefingBody(val); s.setBriefingTitle("");
+              s.persistLocalDraft({ summary: "", briefingTitle: "", briefingBody: val });
             }}
             unitIssues={s.unitIssues}
             onChangeUnitIssues={(next) => {
-              s.setUnitIssues(next);
-              s.persistLocalDraft({ unitIssues: next });
+              s.setUnitIssues(next); s.persistLocalDraft({ unitIssues: next });
             }}
-            newsPool={s.newsPool}
-            preferredRegions={s.preferredRegions}
-            preferredChannels={s.preferredChannels}
-            deals={s.deals}
-            selectedDeals={selectedDeals}
-            selectedDealIds={s.selectedDealIds}
-            onToggleDeal={curation.handleToggleDeal}
-            dealComments={s.dealComments}
+            newsPool={s.newsPool} preferredRegions={s.preferredRegions} preferredChannels={s.preferredChannels}
+            deals={s.deals} selectedDeals={selectedDeals} selectedDealIds={s.selectedDealIds}
+            onToggleDeal={curation.handleToggleDeal} dealComments={s.dealComments}
             onChangeDealComment={curation.handleChangeDealComment}
             isAiClustering={s.isAiClustering}
             onAiClusterIssues={() => void curation.handleAiClusterIssues()}
             onRefreshLiveChannel={curation.handleRefreshLiveChannel}
             canUndoRecluster={s.previousIssuesSnapshot !== null}
             onUndoRecluster={curation.handleUndoReclusterIssues}
-            onOpenPreferences={() => {
-              s.setIsPrefsOpen(true);
-              s.handleSelectStep("title");
-            }}
+            onOpenPreferences={() => { s.setIsPrefsOpen(true); s.handleSelectStep("title"); }}
             onNotifyEditorFocus={sync.notifyEditorFocus}
             onBackToTitle={() => s.handleSelectStep("title")}
             onNextToSend={() => s.handleSelectStep("send")}
+            activeIssueIndex={s.activeIssueIndex} onChangeActiveIssueIndex={s.handleChangeActiveIssueIndex}
           />
         )}
 
         {s.activeStep === "send" && (
           <NewsletterSendStepPanel
-            headline={s.headline}
-            briefingBody={s.briefingBody}
+            editionId={s.editionId} headline={s.headline} briefingBody={s.briefingBody}
             selectedDealCount={s.selectedDealIds.length}
             enabledNewsCount={isSectionEnabled("news_curation") ? s.unitIssues.length : 0}
-            briefingEnabled={isSectionEnabled("field_note")}
-            dealsEnabled={isSectionEnabled("featured_deals")}
-            newsEnabled={isSectionEnabled("news_curation")}
-            targetSegment={s.targetSegment}
-            onChangeTargetSegment={(nextSeg) => {
-              s.setTargetSegment(nextSeg);
-              s.persistLocalDraft({ targetSegment: nextSeg });
-            }}
+            briefingEnabled={isSectionEnabled("field_note")} dealsEnabled={isSectionEnabled("featured_deals")}
+            newsEnabled={isSectionEnabled("news_curation")} targetSegment={s.targetSegment}
+            onChangeTargetSegment={(nextSeg) => { s.setTargetSegment(nextSeg); s.persistLocalDraft({ targetSegment: nextSeg }); }}
             sendMode={s.sendMode}
-            onChangeSendMode={(nextMode) => {
-              s.setSendMode(nextMode);
-              s.persistLocalDraft({ sendMode: nextMode });
-            }}
-            subscriberCount={s.subscriberCount}
-            highInterestCount={s.highInterestCount}
-            sending={dispatch.sending}
-            isPublished={s.isPublished}
-            isPastPublished={
-              Boolean(s.todayStr) && s.isPublished && s.issueDateStr < s.todayStr
-            }
-            republishAsToday={s.republishAsToday}
-            onChangeRepublishAsToday={s.setRepublishAsToday}
-            publicUrl={activeReaderPreviewUrl}
-            brokerName={s.brokerName}
-            brokerOffice={s.brokerOffice}
-            brokerPhone={s.brokerPhone}
-            cadence={s.cadence}
-            distributeOutcome={dispatch.distributeOutcome}
+            onChangeSendMode={(nextMode) => { s.setSendMode(nextMode); s.persistLocalDraft({ sendMode: nextMode }); }}
+            subscriberCount={s.subscriberCount} highInterestCount={s.highInterestCount}
+            segmentCounts={s.segmentCounts} segmentEligibleCounts={s.segmentEligibleCounts}
+            selectedAudienceCount={selectedAudienceCount} emailBlocked={dispatch.emailBlocked}
+            sending={dispatch.sending} isPublished={s.isPublished}
+            isDirty={previewLifecycle === "published_dirty"}
+            isPastPublished={Boolean(s.todayStr) && s.isPublished && s.issueDateStr < s.todayStr}
+            republishAsToday={s.republishAsToday} onChangeRepublishAsToday={s.setRepublishAsToday}
+            publicUrl={activeReaderPreviewUrl} brokerName={s.brokerName} brokerOffice={s.brokerOffice}
+            brokerPhone={s.brokerPhone} cadence={s.cadence} distributeOutcome={dispatch.distributeOutcome}
             sendRuntimeStatus={dispatch.sendRuntimeStatus}
-            onJumpToStep={(step) => s.handleSelectStep(step)}
-            onNotifyEditorFocus={sync.notifyEditorFocus}
+            onJumpToStep={(step) => s.handleSelectStep(step)} onNotifyEditorFocus={sync.notifyEditorFocus}
             onBulkSubscribersImported={curation.handleBulkSubscribersImported}
-            onKakaoShare={() => void dispatch.handleKakaoShare()}
-            onCopyLink={() => void dispatch.handleCopyLink()}
+            onKakaoShare={() => void dispatch.handleKakaoShare()} onCopyLink={() => void dispatch.handleCopyLink()}
             onCopyKakaoGreeting={() => void dispatch.handleCopyKakaoGreeting()}
             onPublishWebOnly={(opts) => void dispatch.handlePublishWebOnly(opts)}
             onBackToContent={() => s.handleSelectStep("content")}
@@ -605,23 +585,25 @@ function MagazineEditorWorkspace() {
         {s.activeStep === "history" && (
           <NewsletterHistoryStepPanel
             queuedBadgeLabel="⏳ 발송 대기"
-            historyReceipts={dispatch.historyReceipts}
-            historyDistributions={dispatch.historyDistributions}
-            historyLoading={dispatch.historyLoading}
-            historyError={dispatch.historyError}
+            historyReceipts={dispatch.historyReceipts} historyDistributions={dispatch.historyDistributions}
+            historyLoading={dispatch.historyLoading} historyError={dispatch.historyError}
             cancellingSchedule={dispatch.cancellingSchedule}
             onRefreshHistory={() => void dispatch.fetchHistoryAnalytics()}
             onCancelSchedule={() => void dispatch.handleCancelSchedule()}
-            insightsTab={s.insightsTab}
-            onChangeInsightsTab={s.setInsightsTab}
-            brokerSlug={s.brokerSlug}
-            brokerName={s.brokerName}
-            sendDisabled={s.sendDisabled}
-            issueDateStr={s.issueDateStr}
-            editionId={s.editionId}
-            editionLabel={s.autoMeta.yearMonthLabel}
-            headline={s.headline}
+            insightsTab={s.insightsTab} onChangeInsightsTab={s.setInsightsTab}
+            brokerSlug={s.brokerSlug} brokerName={s.brokerName} sendDisabled={s.sendDisabled}
+            issueDateStr={s.issueDateStr} editionId={s.editionId} editionLabel={s.autoMeta.yearMonthLabel}
+            isPublished={s.isPublished} headline={s.headline}
             deals={s.deals.map((d) => ({ id: d.id, title: d.title }))}
+            deliveredRecipientIds={dispatch.deliveredRecipientIds}
+            meaningfulReplierIds={dispatch.meaningfulReplierIds}
+            offlineReplies={dispatch.offlineReplies} onLogOfflineReply={dispatch.logOfflineReply}
+            historyScope={dispatch.historyScope}
+            onToggleHistoryScope={() => {
+              const nextScope = dispatch.historyScope === "edition" ? "all" : "edition";
+              dispatch.setHistoryScope(nextScope);
+              void dispatch.fetchHistoryAnalytics({ scope: nextScope });
+            }}
           />
         )}
       </div>
@@ -657,6 +639,11 @@ function MagazineEditorWorkspace() {
         yearMonthLabel={s.autoMeta.yearMonthLabel}
         issueDate={s.issueDateStr}
         publishedAt={selectedSavedEdition?.publishedAt ?? null}
+        scheduledForIso={
+          dispatch.distributeOutcome?.scheduledForIso ??
+          dispatch.historyDistributions.find((d) => (d.scheduledCount ?? 0) > 0 && d.scheduledForIso)?.scheduledForIso ??
+          null
+        }
         marketTemp={s.marketTemp}
         showMarketTempBadge={s.showMarketTempBadge}
         headline={s.headline}
@@ -691,6 +678,8 @@ function MagazineEditorWorkspace() {
         activeStep={s.activeStep}
         headline={s.headline}
         subscriberCount={s.subscriberCount}
+        selectedAudienceCount={selectedAudienceCount}
+        emailBlocked={dispatch.emailBlocked}
         sending={dispatch.sending}
         saveState={s.saveState}
         sendMode={s.sendMode}
@@ -702,38 +691,34 @@ function MagazineEditorWorkspace() {
     </div>
   );
 
-  const showHeaderDraftSaveBtn = s.isPublished || s.saveState !== "saved";
-
   const editorHeaderActions = (
     <div className="flex flex-wrap items-center gap-1.5">
-      {showHeaderDraftSaveBtn && (
-        <button
-          type="button"
-          data-testid="newsletter-draft-save-btn"
-          disabled={s.saveState === "saving"}
-          onClick={() => void dispatch.handleDraftSaveClick()}
-          className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-bold transition disabled:opacity-60 cursor-pointer whitespace-nowrap ${
-            s.isPublished && previewLifecycle === "published_dirty"
-              ? "border-amber-400 bg-amber-50 text-amber-950 hover:bg-amber-100"
+      <button
+        type="button"
+        data-testid="newsletter-draft-save-btn"
+        disabled={s.saveState === "saving"}
+        onClick={() => void dispatch.handleDraftSaveClick()}
+        className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-bold transition disabled:opacity-60 cursor-pointer whitespace-nowrap ${
+          s.isPublished && previewLifecycle === "published_dirty"
+            ? "border-amber-400 bg-amber-50 text-amber-950 hover:bg-amber-100"
+            : s.saveState === "saved"
+              ? "border-emerald-300 bg-emerald-50 text-[#047857] hover:bg-emerald-100"
+              : "border-[#CBD5E1] bg-white text-[#1D1D1F] hover:bg-[#F8FAFC]"
+        }`}
+      >
+        <Save className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <span>
+          {s.saveState === "saving"
+            ? "저장 중…"
+            : s.isPublished
+              ? previewLifecycle === "published_dirty"
+                ? "발행본에 수정 반영"
+                : "저장됨 ✓"
               : s.saveState === "saved"
-                ? "border-emerald-300 bg-emerald-50 text-[#047857] hover:bg-emerald-100"
-                : "border-[#CBD5E1] bg-white text-[#1D1D1F] hover:bg-[#F8FAFC]"
-          }`}
-        >
-          <Save className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>
-            {s.saveState === "saving"
-              ? "저장 중…"
-              : s.isPublished
-                ? previewLifecycle === "published_dirty"
-                  ? "발행본에 수정 반영"
-                  : "저장됨 ✓"
-                : s.saveState === "saved"
-                  ? "저장됨 ✓"
-                  : "지금 저장"}
-          </span>
-        </button>
-      )}
+                ? "저장됨 ✓"
+                : "지금 저장"}
+        </span>
+      </button>
       {selectedSavedEdition && (
         <details className="relative group" data-testid="newsletter-header-actions-menu">
           <summary className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] px-2.5 py-1.5 text-sm font-bold text-[#334155] cursor-pointer list-none select-none whitespace-nowrap">

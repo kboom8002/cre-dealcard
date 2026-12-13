@@ -40,9 +40,8 @@ export function getBandWidth(priceKrw: number, bandType: PriceBandType = 'standa
   if (priceKrw < 1 * EOK) return 1000 * MAN;     // 1,000만
   if (priceKrw < 30 * EOK) return 5 * EOK;       // 5억 (>= 16.7%)
   if (priceKrw < 100 * EOK) return 10 * EOK;     // 10억 (>= 10.0%)
-  if (priceKrw < 300 * EOK) return 20 * EOK;     // 20억 (>= 6.7%)
-  if (priceKrw < 1000 * EOK) return 50 * EOK;    // 50억 (>= 5.0%)
-  if (priceKrw < 2000 * EOK) return 100 * EOK;   // 100억 (>= 5.0%)
+  if (priceKrw < 1000 * EOK) return 10 * EOK;    // 10억 단위 'OO억대' (Tier-C 확정)
+  if (priceKrw < 2000 * EOK) return 100 * EOK;   // 100억 단위 'O,OOO억대'
   if (priceKrw < 4000 * EOK) return 200 * EOK;   // 200억 (>= 5.0%)
   if (priceKrw < 1 * JO) return 500 * EOK;       // 500억 (>= 5.0%)
   const minJoStep = Math.ceil((priceKrw * 0.05) / (1000 * EOK)) * (1000 * EOK);
@@ -143,6 +142,13 @@ export function formatPriceRange(priceKrw: number, bandType: PriceBandType = 'st
 
   const lowerEok = Math.floor(lower / EOK);
   const upperEok = Math.floor(upper / EOK);
+
+  // Tier-C 2-A 확정(30억 이상): 'OO억대' 표기로 일원화 (예: 64억→60억대, 79억→70억대, 92억→90억대, 118억→110억대, 2,000억→2,000억대)
+  if (bandType === 'standard' && priceKrw >= 30 * EOK) {
+    const unitEok = priceKrw >= 1000 * EOK ? 100 : 10;
+    const flooredEok = Math.floor(Math.floor(priceKrw / EOK) / unitEok) * unitEok;
+    return `${flooredEok.toLocaleString('ko-KR')}억대`;
+  }
 
   // If both lower and upper are whole 억 (and lower > 0):
   if (lower % EOK === 0 && upper % EOK === 0 && lower > 0) {
@@ -314,7 +320,12 @@ export function parseLegacyBand(raw?: string | null): ParsedPriceBand {
   if (daeMatch) {
     const baseEok = parseInt(daeMatch[1], 10);
     const baseKrw = baseEok * EOK;
-    const width = getBandWidth(baseKrw, 'standard');
+    const width =
+      baseKrw >= 30 * EOK && baseKrw < 1000 * EOK
+        ? 10 * EOK
+        : baseKrw >= 1000 * EOK && baseKrw < JO
+          ? 100 * EOK
+          : getBandWidth(baseKrw, 'standard');
     const lower = Math.floor(baseKrw / width) * width;
     const upper = lower + width;
     return {
@@ -499,9 +510,13 @@ export function validateBlindPriceBand(
     const denom = exactPriceKrw && exactPriceKrw > 0 ? Math.max(parsed, exactPriceKrw) : parsed;
     const trailingStep = getTrailingStepKrw(parsed);
     const bandWidth = getBandWidth(parsed, 'standard');
+    const passesOver100EokDae =
+      suffixMatch[2] === '대' &&
+      ((parsed >= 100 * EOK && parsed < 1000 * EOK && parsed % (10 * EOK) === 0) ||
+        (parsed >= 1000 * EOK && parsed % (100 * EOK) === 0));
     const passesTrailingStep = trailingStep > 0 && trailingStep / denom >= 0.05;
     const passesBandStep = bandWidth > 0 && parsed % bandWidth === 0 && bandWidth / denom >= 0.05;
-    if (!passesTrailingStep && !passesBandStep) {
+    if (!passesOver100EokDae && !passesTrailingStep && !passesBandStep) {
       return { valid: false, reason: '블라인드 가격 구간 폭은 최소 5% 이상이어야 합니다.' };
     }
     return { valid: true };

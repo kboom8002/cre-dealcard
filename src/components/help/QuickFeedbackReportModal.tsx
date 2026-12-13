@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 import { toast } from "sonner";
 import { BROKER_FEEDBACK_SYSTEM_GUIDE } from "@/lib/tutorial/broker-tutorial-data";
+import { copyText } from "@/lib/ux/clipboard";
 
 export interface QuickFeedbackReportModalProps {
   isOpen: boolean;
@@ -100,13 +101,13 @@ export function QuickFeedbackReportModal({
       `5. 접수 일시 및 경로: ${new Date().toLocaleString("ko-KR")} (${pathname})`,
     ].join("\n");
 
-    try {
-      await navigator.clipboard.writeText(reportText);
+    const copied = await copyText(reportText);
+    if (copied) {
       setIsCopied(true);
       toast.success("✅ 제보 양식이 복사되었습니다! 카톡이나 메일로 붙여넣기(Ctrl+V) 하세요.");
       setTimeout(() => setIsCopied(false), 2500);
-    } catch {
-      toast.error("복사에 실패했습니다.");
+    } else {
+      toast.error("복사에 실패했습니다. 아래 제보 내용을 직접 선택해 복사해 주세요.");
     }
   };
 

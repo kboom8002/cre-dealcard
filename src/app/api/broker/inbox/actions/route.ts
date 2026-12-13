@@ -12,6 +12,7 @@ import {
   handleCallNoteAction,
   handleCorrectionNoticeAction,
   handleLinkRevokeAction,
+  handleUpdateCallbackStatusAction,
 } from '@/lib/inbox/inbox-actions-governance';
 import {
   handleDeleteClientAction,
@@ -27,6 +28,7 @@ const CORRECTION_ACTIONS = new Set(['correction_notice', 'clear_correction_notic
 const CLIENT_UPSERT_ACTIONS = new Set(['upsert_client', 'update_client', 'update_client_profile']);
 const OUTBOUND_ACTIONS = new Set([
   'prepare_copy_bundle',
+  'confirm_copy_bundle',
   'send_inbox_email',
   'send_client_email',
   'send_email',
@@ -143,6 +145,9 @@ export async function POST(req: NextRequest) {
     }
     if (action === 'add_call_note' || action === 'log_call') {
       return handleCallNoteAction({ action, userId, buildingId, threadId, body });
+    }
+    if (action === 'update_callback_status') {
+      return handleUpdateCallbackStatusAction({ action, userId, buildingId, threadId, body });
     }
     if (action === 'toggle_newsletter' || action === 'toggle_newsletter_subscription') {
       return handleToggleNewsletterAction({ action, userId, buildingId, threadId, clientId, body });

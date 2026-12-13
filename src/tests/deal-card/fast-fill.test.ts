@@ -58,7 +58,7 @@ describe('WP-P1-04: Fast-Fill Extraction Endpoint', () => {
     // Verify 4 items derived from building facts
     expect(json.card4.region).toContain('신사동');
     expect(json.card4.use).toBe('근린생활시설');
-    expect(json.card4.priceBand).toBe('90~100억'); // Formatted by price band SSOT
+    expect(json.card4.priceBand).toBe('90억대'); // Formatted by price band SSOT (Tier-C 2-A)
     expect(json.card4.points).toHaveLength(3);
 
     // Provenance should be 'public'
@@ -89,7 +89,7 @@ describe('WP-P1-04: Fast-Fill Extraction Endpoint', () => {
     expect(json.success).toBe(true);
     expect(json.card4.region).toContain('성수동');
     expect(json.card4.use).toBe('근린생활시설');
-    expect(json.card4.priceBand).toBe('80~90억');
+    expect(json.card4.priceBand).toBe('80억대');
     expect(json.card4.provenance.points).toEqual(['broker', 'broker', 'broker']);
   });
 

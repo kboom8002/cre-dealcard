@@ -82,36 +82,50 @@ export function LandingPageClient() {
   const haptic = useHaptic();
   const [currentIndex, setCurrentIndex] = useState(0);
   const [progress, setProgress] = useState(0);
+  const [isPaused, setIsPaused] = useState<boolean>(() => {
+    if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
+      return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    }
+    return false;
+  });
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const progressRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const startTimers = useCallback(() => {
+  const stopTimers = useCallback(() => {
+    if (timerRef.current) clearInterval(timerRef.current);
     if (progressRef.current) clearInterval(progressRef.current);
+    timerRef.current = null;
+    progressRef.current = null;
+  }, []);
+
+  const startTimers = useCallback(() => {
+    stopTimers();
+    if (isPaused) return;
     const step = 100 / (AUTO_PLAY_MS / 50);
     progressRef.current = setInterval(() => {
       setProgress((p) => Math.min(p + step, 100));
     }, 50);
 
-    if (timerRef.current) clearInterval(timerRef.current);
     timerRef.current = setInterval(() => {
       setCurrentIndex((prev) => (prev + 1) % WORKSPACE_DOORS.length);
       setProgress(0);
     }, AUTO_PLAY_MS);
-  }, []);
+  }, [isPaused, stopTimers]);
 
   useEffect(() => {
     startTimers();
     return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-      if (progressRef.current) clearInterval(progressRef.current);
+      stopTimers();
     };
-  }, [startTimers]);
+  }, [startTimers, stopTimers]);
 
-  const goToSlide = (idx: number) => {
+  const goToSlide = (idx: number, pauseAuto = true) => {
     haptic.light();
     setCurrentIndex(idx);
     setProgress(0);
-    startTimers();
+    if (pauseAuto) {
+      setIsPaused(true);
+    }
   };
 
   const feat = WORKSPACE_DOORS[currentIndex];
@@ -173,7 +187,13 @@ export function LandingPageClient() {
         </motion.p>
 
         {/* ── 4-Door Feature Carousel ── */}
-        <div className="w-full relative mb-3" style={{ minHeight: 260 }}>
+        <div
+          className="w-full relative mb-3"
+          style={{ minHeight: 260 }}
+          onMouseEnter={() => stopTimers()}
+          onMouseLeave={() => startTimers()}
+          onFocus={() => setIsPaused(true)}
+        >
           <AnimatePresence mode="wait">
             <motion.div
               key={currentIndex}
@@ -247,41 +267,58 @@ export function LandingPageClient() {
           </AnimatePresence>
         </div>
 
-        {/* ── Dot indicators + progress ── */}
-        <div className="flex items-center gap-1.5 mb-5">
-          {WORKSPACE_DOORS.map((f, idx) => (
-            <button
-              key={f.id}
-              type="button"
-              onClick={() => goToSlide(idx)}
-              className="relative p-1 min-h-[44px] flex items-center justify-center"
-              aria-label={`${f.title} 슬라이드 보기`}
-            >
-              <div
-                className={`rounded-full transition-all duration-300 ${
-                  currentIndex === idx
-                    ? "w-7 h-2 bg-slate-900"
-                    : "w-2 h-2 bg-slate-300 hover:bg-slate-400"
-                }`}
-              />
-              {currentIndex === idx && (
+        {/* ── Dot indicators + Autoplay Toggle ── */}
+        <div className="flex items-center justify-center gap-2 mb-4">
+          <div className="flex items-center gap-1.5">
+            {WORKSPACE_DOORS.map((f, idx) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => goToSlide(idx, true)}
+                className="relative p-1 min-h-[44px] flex items-center justify-center"
+                aria-label={`${f.title} 슬라이드 보기`}
+              >
                 <div
-                  className="absolute inset-x-1 top-1/2 -translate-y-1/2 h-2 rounded-full bg-blue-600/35 origin-left"
-                  style={{
-                    transform: `scaleX(${progress / 100})`,
-                    transition: "transform 50ms linear",
-                  }}
+                  className={`rounded-full transition-all duration-300 ${
+                    currentIndex === idx
+                      ? "w-7 h-2 bg-slate-900"
+                      : "w-2 h-2 bg-slate-300 hover:bg-slate-400"
+                  }`}
                 />
-              )}
-            </button>
-          ))}
+                {currentIndex === idx && (
+                  <div
+                    className="absolute inset-x-1 top-1/2 -translate-y-1/2 h-2 rounded-full bg-blue-600/35 origin-left"
+                    style={{
+                      transform: `scaleX(${progress / 100})`,
+                      transition: "transform 50ms linear",
+                    }}
+                  />
+                )}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            data-testid="landing-autoplay-toggle"
+            aria-pressed={isPaused}
+            onClick={() => setIsPaused((prev) => !prev)}
+            className="min-h-[44px] px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-sm font-bold text-slate-800 cursor-pointer"
+          >
+            {isPaused ? "소개 자동 넘김 재생" : "자동 넘김 멈춤"}
+          </button>
         </div>
+
+        <p className="text-sm font-bold text-slate-600 mb-2">
+          기능 소개 미리보기 전환 (실제 업무 시작은 아래 로그인 후)
+        </p>
 
         {/* ── 4-Door Quick Switcher Strip ── */}
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.3, duration: 0.5 }}
+          role="tablist"
+          aria-label="4대 기능 소개 미리보기"
           className="w-full grid grid-cols-4 gap-2 mb-6"
         >
           {WORKSPACE_DOORS.map((f, idx) => {
@@ -290,7 +327,9 @@ export function LandingPageClient() {
               <button
                 key={f.id}
                 type="button"
-                onClick={() => goToSlide(idx)}
+                role="tab"
+                aria-selected={currentIndex === idx}
+                onClick={() => goToSlide(idx, true)}
                 className={`min-h-[56px] flex flex-col items-center justify-center gap-1.5 px-2 py-2.5 rounded-xl transition-all duration-200 ${
                   currentIndex === idx
                     ? "bg-white border border-slate-400 shadow-sm"

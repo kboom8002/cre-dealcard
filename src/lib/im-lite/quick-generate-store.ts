@@ -136,6 +136,7 @@ export interface StoredQuickImRecord {
   docBody?: Record<string, any>;
   fullDocBody?: Record<string, any>;
   isRevoked?: boolean;
+  preservePublishedSnapshot?: boolean;
   revokedTokens?: string[];
   correctionNotice?: {
     message: string;
@@ -1059,7 +1060,9 @@ function getStoreMap(): Map<string, StoredQuickImRecord> {
 export function saveQuickImRecord(record: StoredQuickImRecord): void {
   if (!isVitestStoreEnabled()) return;
   const store = getStoreMap();
-  store.set(record.buildingId, record);
+  if (!(record.preservePublishedSnapshot && store.has(record.buildingId))) {
+    store.set(record.buildingId, record);
+  }
   store.set(record.documentId, record);
 }
 

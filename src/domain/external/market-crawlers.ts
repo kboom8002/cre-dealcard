@@ -8,6 +8,7 @@ import {
   OFFICIAL_PUBLIC_RSS_FEEDS,
   areArticlesSameEvent,
   hasStrongCreOrChannelSignal,
+  isArticleFreshForCadence,
   isCreRelevantArticle,
   resolveNewsChannel,
   type SpecificNewsChannelId,
@@ -22,6 +23,12 @@ import {
   computeNewsImportance,
   NEWS_SUMMARY_SYSTEM_PROMPT,
 } from "./naver-search";
+import { STANDARD_REGION_SPECS } from "./collector-regions";
+import {
+  evaluateArticleFactCard,
+  isCleanCreResearchReport,
+  isTruncatedHeadline,
+} from "./fact-card-extractor";
 import { crawlYoutubeTrends } from "./youtube-crawler";
 
 import { createModuleLogger } from '@/lib/logger';
@@ -135,6 +142,7 @@ interface RawNewsItem {
   defaultTopic?: string;
   defaultChannel?: SpecificNewsChannelId;
   topicPrior?: number;
+  coverageCount?: number;
 }
 
 export interface ScoredNews {
@@ -149,6 +157,7 @@ export interface ScoredNews {
   channel: SpecificNewsChannelId;
   sentiment: string;
   summary: string;
+  coverageCount?: number;
 }
 
 function toIsoPublishedAt(raw?: string): string | undefined {
@@ -180,20 +189,36 @@ function ruleBasedScore(item: RawNewsItem): ScoredNews {
     channel,
     sentiment: "neutral",
     summary: item.description.slice(0, 150),
+    coverageCount: item.coverageCount ?? 1,
   };
 }
 
 /**
- * 5대 채널(부동산·경제금리·절세상속·상권트렌드·문화라이프) 균형 선별기 (최대 maxTotal건)
- * - 부동산 기사 대량 유입으로 절세·상권·문화 채널이 0건으로 밀리는 현상을 원천 방지
+ * 5대 채널 × 8대 권역 균형 선별기 (최대 maxTotal건)
+ * - 절단 제목(`...`) 차단 + 5대 채널 최소 쿼터 + 8대 권역 최소 1건씩 우선 확보
  */
 export function selectBalancedTopNews(
   scored: readonly ScoredNews[],
   maxTotal = 25,
 ): ScoredNews[] {
+  const effectiveMax = Math.min(25, Math.max(1, Math.floor(maxTotal)));
   const relevant = scored
-    .filter((item) => item.score >= 4 && isCreRelevantArticle({ title: item.title, summary: item.description, topic: item.topic, url: item.link }))
-    .sort((a, b) => b.score - a.score);
+    .filter(
+      (item) =>
+        item.score >= 4 &&
+        !isTruncatedHeadline(item.title) &&
+        isCreRelevantArticle({
+          title: item.title,
+          summary: item.description,
+          topic: item.topic,
+          url: item.link,
+        }),
+    )
+    .sort((a, b) => {
+      const scoreDiff = b.score - a.score;
+      if (scoreDiff !== 0) return scoreDiff;
+      return (b.coverageCount ?? 1) - (a.coverageCount ?? 1);
+    });
 
   const channels: SpecificNewsChannelId[] = [
     "real_estate",
@@ -203,17 +228,17 @@ export function selectBalancedTopNews(
     "culture_lifestyle",
   ];
   const minQuota: Record<SpecificNewsChannelId, number> = {
-    real_estate: 8,
+    real_estate: 7,
     economy_finance: 4,
     tax_wealth: 4,
     commercial_trend: 4,
-    culture_lifestyle: 3,
+    culture_lifestyle: 2,
   };
 
   const picked: ScoredNews[] = [];
   const pickedUrls = new Set<string>();
   const tryAdd = (item: ScoredNews): boolean => {
-    if (picked.length >= maxTotal) return false;
+    if (picked.length >= effectiveMax) return false;
     if (pickedUrls.has(item.link)) return false;
     if (picked.some((prev) => areArticlesSameEvent(prev.title, item.title))) return false;
     pickedUrls.add(item.link);
@@ -221,19 +246,38 @@ export function selectBalancedTopNews(
     return true;
   };
 
-  // 1단계: 5대 채널별 최소 쿼터 우선 확보
-  for (const ch of channels) {
-    let added = 0;
+  // 1단계: 핵심 7대 권역별 최소 2건씩 우선 확보 (강남 편중·타 권역 0건 방지)
+  const priorityRegions = [
+    "gbd",
+    "seongsu",
+    "mapo_yongsan",
+    "cbd",
+    "ybd",
+    "songpa_gangdong",
+    "bundang_pangyo",
+  ];
+  for (const reg of priorityRegions) {
+    let regAdded = 0;
     for (const item of relevant) {
-      if (added >= minQuota[ch] || picked.length >= maxTotal) break;
+      if (regAdded >= 2 || picked.length >= effectiveMax) break;
+      if (!item.regions.includes(reg)) continue;
+      if (tryAdd(item)) regAdded += 1;
+    }
+  }
+
+  // 2단계: 5대 채널별 최소 쿼터 확보
+  for (const ch of channels) {
+    let added = picked.filter((p) => p.channel === ch).length;
+    for (const item of relevant) {
+      if (added >= minQuota[ch] || picked.length >= effectiveMax) break;
       if (item.channel !== ch) continue;
       if (tryAdd(item)) added += 1;
     }
   }
 
-  // 2단계: 잔여 슬롯을 전체 점수 순으로 채움
+  // 3단계: 잔여 슬롯을 전체 점수·다중보도 순으로 채움
   for (const item of relevant) {
-    if (picked.length >= maxTotal) break;
+    if (picked.length >= effectiveMax) break;
     tryAdd(item);
   }
 
@@ -259,7 +303,7 @@ async function scoreNewsChunk(items: RawNewsItem[]): Promise<ScoredNews[]> {
 - 4~5점: 간접 관련 건설·경기 지표
 - 1~3점 (반드시 탈락): 순수 아파트 청약·국평·재초환·전세·시공사 수주, 책 출간·세미나·강의 홍보 PR, 개별 주식 종목 리포트(목표가/자본비율), 연예·정치·가십
 
-■ 권역 판단: gbd(강남/서초/송파), seongsu(성수/성동/왕십리), ybd(여의도/영등포/마포), 그 외 all
+■ 권역 판단 (복수 선택 가능): gbd(강남/서초), seongsu(성수/성동/광진), mapo_yongsan(마포/홍대/용산/한남), cbd(종로/중구/광화문/을지로/명동/북촌), ybd(여의도/영등포/문래), songpa_gangdong(송파/잠실/문정/강동), bundang_pangyo(분당/판교), seoul_other(마곡/가산/청량리/서울기타), 해당 없으면 all
 ■ 토픽 분류 (반드시 1개): transaction, rental, market_trend, development, policy, auction, finance, economy, tax, commercial_trend, culture
 ■ 감성 판단: bullish, bearish, neutral
 
@@ -292,6 +336,13 @@ async function scoreNewsChunk(items: RawNewsItem[]): Promise<ScoredNews[]> {
         source: item.feedSource,
       });
       const publishedAt = item.publishedAt ?? toIsoPublishedAt(item.pubDate);
+      const detRegions = detectRegions(`${item.title} ${item.description}`);
+      const llmRegions = Array.isArray(s.regions)
+        ? s.regions.filter((r): r is string => typeof r === "string" && r.trim().length > 0)
+        : [];
+      const mergedRegions = Array.from(
+        new Set([...detRegions, ...llmRegions].filter((r) => r !== "all")),
+      );
       return {
         title: item.title,
         link: item.link,
@@ -299,14 +350,12 @@ async function scoreNewsChunk(items: RawNewsItem[]): Promise<ScoredNews[]> {
         feedSource: item.feedSource,
         ...(publishedAt ? { publishedAt } : {}),
         score: Math.max(1, Math.min(10, s.score)),
-        regions:
-          Array.isArray(s.regions) && s.regions.length
-            ? s.regions
-            : detectRegions(`${item.title} ${item.description}`),
+        regions: mergedRegions.length > 0 ? mergedRegions : ["all"],
         topic,
         channel,
         sentiment: s.sentiment || "neutral",
         summary: item.description.slice(0, 150),
+        coverageCount: item.coverageCount ?? 1,
       };
     });
   } catch (err) {
@@ -351,9 +400,10 @@ async function enhancedSummarize(title: string, content: string): Promise<string
   }
 }
 
-async function fetchGoogleNewsRssQuery(query: string, limit = 5): Promise<RssItem[]> {
+async function fetchGoogleNewsRssQuery(query: string, limit = 5, windowDays = 21): Promise<RssItem[]> {
   try {
-    const gUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=ko&gl=KR&ceid=KR:ko`;
+    const qWithWindow = /\bwhen:\d+d\b/i.test(query) ? query : `${query} when:${windowDays}d`;
+    const gUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(qWithWindow)}&hl=ko&gl=KR&ceid=KR:ko`;
     const res = await fetch(gUrl, {
       headers: { "User-Agent": "CREDealCard-Bot/1.0" },
       signal: AbortSignal.timeout(6000),
@@ -366,6 +416,15 @@ async function fetchGoogleNewsRssQuery(query: string, limit = 5): Promise<RssIte
   }
 }
 
+function isMissingNewNewsColError(err: { code?: string; message?: string } | null | undefined): boolean {
+  if (!err) return false;
+  return (
+    err.code === "42703" ||
+    err.code === "PGRST204" ||
+    /column .* does not exist|schema cache/i.test(String(err.message ?? ""))
+  );
+}
+
 export async function crawlCreNews(supabase: SupabaseClient): Promise<any[]> {
   const results: any[] = [];
   const rawItems: RawNewsItem[] = [];
@@ -373,14 +432,36 @@ export async function crawlCreNews(supabase: SupabaseClient): Promise<any[]> {
 
   const pushCandidate = (cand: RawNewsItem) => {
     if (!cand.title || !cand.link || seenUrls.has(cand.link)) return;
-    if (!isCreRelevantArticle({ title: cand.title, summary: cand.description, topic: cand.defaultTopic, url: cand.link })) {
+    // 입수 하드 게이트: 절단 제목(`...`), 35자 미만 빈 스텁, 35일 초과 구기사 차단
+    if (isTruncatedHeadline(cand.title)) return;
+    const trimmedDesc = String(cand.description ?? "").trim();
+    if (trimmedDesc.length < 35) return;
+    const normT = cand.title.replace(/\s+/g, "");
+    const normD = trimmedDesc.replace(/\s+/g, "");
+    if (normT.length >= 8 && normD.length <= normT.length + 14 && normD.startsWith(normT.slice(0, 12))) {
       return;
     }
-    if (rawItems.some((prev) => areArticlesSameEvent(prev.title, cand.title))) {
+    const pubIso = cand.publishedAt ?? toIsoPublishedAt(cand.pubDate);
+    if (pubIso && !isArticleFreshForCadence(pubIso, "monthly")) return;
+    if (!isCreRelevantArticle({ title: cand.title, summary: trimmedDesc, topic: cand.defaultTopic, url: cand.link })) {
       return;
     }
+
+    // 동일 사건 중복 보도 병합: coverageCount를 누적하고 본문이 더 충실한 기사를 대표로 유지
+    const existingIdx = rawItems.findIndex((prev) => areArticlesSameEvent(prev.title, cand.title));
+    if (existingIdx >= 0) {
+      const prev = rawItems[existingIdx];
+      const nextCoverage = (prev.coverageCount ?? 1) + 1;
+      const candRich = trimmedDesc.length > (prev.description?.length ?? 0) + 25;
+      rawItems[existingIdx] = candRich
+        ? { ...cand, publishedAt: pubIso ?? prev.publishedAt, coverageCount: nextCoverage }
+        : { ...prev, coverageCount: nextCoverage };
+      seenUrls.add(cand.link);
+      return;
+    }
+
     seenUrls.add(cand.link);
-    rawItems.push(cand);
+    rawItems.push({ ...cand, publishedAt: pubIso, coverageCount: cand.coverageCount ?? 1 });
   };
 
   // Phase 1-A: 실측 검증된 경제지 13종 + 정부·지자체 1차 공식 RSS 2종
@@ -442,6 +523,13 @@ export async function crawlCreNews(supabase: SupabaseClient): Promise<any[]> {
         fallbackSource: "구글뉴스",
       })),
     ),
+    ...STANDARD_REGION_SPECS.slice(0, 7).map((spec) => ({
+      query: spec.newsSearchQuery,
+      channel: (spec.key === "seongsu" || spec.key === "mapo_yongsan" ? "commercial_trend" : "real_estate") as SpecificNewsChannelId,
+      topic: spec.key === "seongsu" || spec.key === "mapo_yongsan" ? "commercial_trend" : "transaction",
+      score: 9,
+      fallbackSource: `${spec.label} 시황`,
+    })),
   ];
 
   await Promise.allSettled(
@@ -502,11 +590,11 @@ export async function crawlCreNews(supabase: SupabaseClient): Promise<any[]> {
   // ── LLM 배치 적합성 판단 (전 소스 통합 게이트) ───────────────────────────────
   const scoredItems = await scoreNewsBatch(rawItems);
 
-  // ── 5대 채널 균형 상위 25건 선별 + 동일 사건 중복 배제 ───────────────────────
+  // ── 5대 채널 × 8대 권역 균형 상위 25건 선별 + 동일 사건 중복 배제 ──────────────
   const topItems = selectBalancedTopNews(scoredItems, 25);
 
-  // ── 상위 뉴스 강화 요약(유계 동시성 5) + DB 저장 ───────────────────────────
-  const newsMap = new Map<string, any>();
+  // ── 상위 뉴스 강화 요약(유계 동시성 5) + 정형 Fact-Card 구조화 + DB 저장 ────────
+  const newsMap = new Map<string, { full: Record<string, unknown>; base: Record<string, unknown> }>();
   const SUMMARIZE_CONCURRENCY = 5;
   for (let i = 0; i < topItems.length; i += SUMMARIZE_CONCURRENCY) {
     const batch = topItems.slice(i, i + SUMMARIZE_CONCURRENCY);
@@ -517,35 +605,75 @@ export async function crawlCreNews(supabase: SupabaseClient): Promise<any[]> {
           item.score >= 7
             ? await enhancedSummarize(item.title, item.description)
             : item.summary;
-        return {
+        const publishedAt = item.publishedAt ?? null;
+        const title = item.feedSource === "BigKinds" ? `[BigKinds] ${item.title}` : item.title;
+        const factCard = evaluateArticleFactCard({
+          title,
+          summary,
+          content: item.description,
+          source: item.feedSource,
           url: item.link,
-          title: item.feedSource === "BigKinds" ? `[BigKinds] ${item.title}` : item.title,
+          topic: item.topic,
+          channel: item.channel,
+          publishedAt,
+        });
+        const mergedRegions = Array.from(
+          new Set([...item.regions, ...factCard.regions].filter((r) => r !== "all")),
+        );
+        const finalRegions = mergedRegions.length > 0 ? mergedRegions : ["all"];
+        const base = {
+          url: item.link,
+          title,
           source: item.feedSource,
           summary,
           content: item.description.slice(0, 500),
           sentiment: item.sentiment,
           importance_score: item.score,
-          regions: item.regions,
+          regions: finalRegions,
           topic: item.topic,
-          published_at: item.publishedAt ?? new Date().toISOString(),
+          published_at: publishedAt,
         };
+        const full = {
+          ...base,
+          is_truncated_title: factCard.isTruncatedTitle,
+          event_cluster_id: factCard.eventClusterId,
+          coverage_count: item.coverageCount ?? 1,
+          source_tier: factCard.sourceTier,
+          completeness_score: factCard.completenessScore,
+          channel: factCard.channel,
+          fact_card: factCard,
+        };
+        return { url: item.link, full, base };
       }),
     );
     for (const row of enrichedBatch) {
-      if (row) newsMap.set(row.url, row);
+      if (row) newsMap.set(row.url, { full: row.full, base: row.base });
     }
   }
 
-  const newsToUpsert = Array.from(newsMap.values());
-  if (newsToUpsert.length > 0) {
-    const { data, error } = await supabase
+  const newsEntries = Array.from(newsMap.values());
+  if (newsEntries.length > 0) {
+    const fullRows = newsEntries.map((e) => e.full);
+    const fullRes = await supabase
       .from("external_news")
-      .upsert(newsToUpsert, { onConflict: "url" })
+      .upsert(fullRows, { onConflict: "url" })
       .select();
-    if (!error && data) {
-      results.push(...data);
-    } else if (error) {
-      log.warn("[crawlCreNews] Bulk upsert failed:", error);
+
+    if (!fullRes.error && fullRes.data) {
+      results.push(...fullRes.data);
+    } else if (isMissingNewNewsColError(fullRes.error)) {
+      const baseRows = newsEntries.map((e) => e.base);
+      const baseRes = await supabase
+        .from("external_news")
+        .upsert(baseRows, { onConflict: "url" })
+        .select();
+      if (!baseRes.error && baseRes.data) {
+        results.push(...baseRes.data);
+      } else if (baseRes.error) {
+        log.warn("[crawlCreNews] Base fallback upsert failed:", baseRes.error);
+      }
+    } else if (fullRes.error) {
+      log.warn("[crawlCreNews] Bulk upsert failed:", fullRes.error);
     }
   }
 
@@ -590,6 +718,7 @@ export async function ingestGlobalReports(supabase: SupabaseClient): Promise<any
     const pubDate = params.rawPubDate ? new Date(params.rawPubDate) : null;
     if (!title || !safeHttpUrl(reportUrl) || !pubDate || Number.isNaN(pubDate.getTime())) return;
     if (reportsMap.has(reportUrl)) return;
+    if (!isCleanCreResearchReport({ title, summary: desc })) return;
     if (!isCreRelevantArticle({ title, summary: desc })) return;
     if (!CRE_RESEARCH_REPORT_RE.test(`${title} ${desc}`)) return;
     for (const existing of reportsMap.values()) {

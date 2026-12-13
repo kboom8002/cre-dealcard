@@ -341,6 +341,7 @@ export async function handleGetInbox(req: NextRequest) {
         'newsletter_subscription_toggled',
         'magazine_subscribed',
         'magazine_unsubscribed',
+        'callback_status_updated',
       ], 500),
       { data: [] }
     ),
@@ -348,7 +349,9 @@ export async function handleGetInbox(req: NextRequest) {
     safeQ<LooseQueryResult>(
       buildActivityQ([
         'inbox_email_sent',
+        'inbox_outbound_prepared',
         'inbox_outbound_copied',
+        'inbox_manual_delivered',
         'inbox_alimtalk_sent',
         'magazine_sent',
         'dealcard_sent',
@@ -845,6 +848,7 @@ export async function handleGetInbox(req: NextRequest) {
     callNotesByThreadId: reduced.callNotesByThreadId,
     decisionByThreadId: reduced.decisionByThreadId,
     revokedByThreadId: reduced.revokedByThreadId,
+    nextCallbackByThreadId: reduced.nextCallbackByThreadId,
     issuedTokenByThreadId: reduced.issuedTokenByThreadId,
     newsletterStateByKey: reduced.newsletterStateByKey,
     shareLinks,
@@ -854,6 +858,7 @@ export async function handleGetInbox(req: NextRequest) {
     buildingTitleById,
     imBuildingIdSet,
     dealCardBuildingIdSet,
+    ...(includeArchived ? { archivedThreadIds: reduced.archivedThreadIds } : {}),
     isThreadArchived,
   };
 

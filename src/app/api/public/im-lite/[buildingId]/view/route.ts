@@ -198,6 +198,7 @@ export async function POST(
         metadata: {
           building_id: buildingId,
           view_type: 'im_lite',
+          event_phase: 'dwell',
           referrer,
           user_agent_hash: userAgentHash,
           dwell_seconds: safeDwell,
@@ -232,6 +233,7 @@ export async function POST(
         metadata: {
           building_id: buildingId,
           view_type: 'im_lite',
+          event_phase: 'enter',
           referrer,
           user_agent_hash: userAgentHash,
           section_viewed: sectionViewed ? sectionViewed.slice(0, 60) : null,

@@ -563,7 +563,8 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
       const areaToken = (String(areaCell).match(/\d[\d,]*(?:\.\d+)?/) ?? [''])[0];
       const isVac = tenantRaw.includes('공실') || floor.includes('공실');
       const useRaw = String(r[is7Col ? 1 : 2] || '').trim();
-      const label = !isVac && MASKED_TENANT_RE.test(tenantRaw) && useRaw && useRaw !== '-' ? useRaw : tenantRaw;
+      const isMaskedCell = MASKED_TENANT_RE.test(tenantRaw) || tenantRaw === '상호 비공개';
+      const label = !isVac && isMaskedCell && useRaw && useRaw !== '-' ? useRaw : tenantRaw;
       const regUse = resolveFloorUseFromRegister(floor);
       const rawUseHint = regUse || (useRaw && useRaw !== '-' ? `${useRaw} ${tenantRaw}` : tenantRaw);
       const useCategory = isVac

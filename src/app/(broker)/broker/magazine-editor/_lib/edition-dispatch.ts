@@ -121,6 +121,7 @@ export async function executeSendSelectedEdition(params: {
   brokerSlug: string;
   yearMonthLabel: string;
   scheduleMorning?: boolean;
+  clientRequestId?: string;
   handleServerSave: (opts?: {
     saveAsDraft?: boolean;
     refreshPublishDate?: boolean;
@@ -190,6 +191,7 @@ export async function executeSendSelectedEdition(params: {
       effectiveSlotSlug: params.effectiveSlotSlug,
       publicUrl,
       scheduleMorning: params.scheduleMorning,
+      clientRequestId: params.clientRequestId,
       isUuidLike,
     });
   if (outcome) {

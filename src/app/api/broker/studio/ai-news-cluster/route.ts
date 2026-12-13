@@ -11,10 +11,11 @@ import {
   normalizePreferredRegions,
 } from "@/domain/magazine/broker-preferences";
 import { clusterArticlesIntoFiveIssues } from "@/domain/magazine/issue-clustering";
+import { finalizeAndSelfCriticIssueCardsV3 } from "@/domain/magazine/edition-pipeline-v3";
 import { filterPoolForExternalLlmInput } from "@/domain/magazine/publish-rights-gate";
 import {
   isNonCuratedLiveArticle,
-  loadRecentExternalNewsPool,
+  loadStratifiedExternalNewsPool,
 } from "@/lib/magazine/external-news-service";
 import { CURATED_CHANNEL_POOL, type NewsPoolItem } from "@/domain/magazine/news-channels";
 import {
@@ -54,6 +55,7 @@ export const aiNewsClusterRequestSchema = z.object({
   preferredChannels: z.array(z.string().trim().max(40)).max(5).optional(),
   dealTitles: z.array(z.string().trim().max(200)).max(20).optional(),
   toneStance: z.enum(["positive", "neutral", "negative"]).optional().default("positive"),
+  audienceRole: z.enum(["owner", "buyer"]).optional(),
   articles: z.array(articleItemSchema).max(60).optional(),
 });
 
@@ -133,12 +135,20 @@ export async function POST(req: NextRequest) {
   ) as unknown as NewsPoolItem[];
   const clientRealArticles = clientArticles.filter(isNonCuratedLiveArticle);
 
-  // 클라이언트가 초기 냉간 진입 등으로 실수집 기사를 보내지 못한 경우 서버가 직접 최신 external_news를 적재한다
-  const serverFallbackArticles =
-    clientRealArticles.length < 5 ? await loadRecentExternalNewsPool(35) : [];
+  // 클라이언트가 충분한 권역·채널 실수집 기사를 보내지 못한 경우 서버가 주기×권역×채널 층화 풀(리서치 리포트 포함)을 보강 적재한다
+  const requestedCadence = parsed.data.cadence ?? "monthly";
+  const serverStratifiedArticles =
+    clientRealArticles.length < 15
+      ? await loadStratifiedExternalNewsPool({
+          cadence: requestedCadence,
+          preferredRegions,
+          preferredChannels,
+          limit: 60,
+        })
+      : [];
   const seenUrlsOrTitles = new Set<string>();
   const effectiveArticles: NewsPoolItem[] = [];
-  for (const item of [...clientRealArticles, ...serverFallbackArticles, ...clientArticles]) {
+  for (const item of [...clientRealArticles, ...serverStratifiedArticles, ...clientArticles]) {
     const k = String(item.url || item.id || item.title).trim();
     if (!k || seenUrlsOrTitles.has(k)) continue;
     seenUrlsOrTitles.add(k);
@@ -146,14 +156,18 @@ export async function POST(req: NextRequest) {
   }
 
   const toneStance = parsed.data.toneStance ?? "positive";
+  const audienceRole = parsed.data.audienceRole ?? "buyer";
 
-  // 1. 결정론적 단일 이벤트 클러스터링 베이스라인 (가십 노이즈 제거 + 권역/채널/거래온도 가중치 적용)
+  // 1. 결정론적 단일 이벤트 클러스터링 베이스라인 (가십 노이즈 제거 + 권역/채널/거래온도/독자역할/가변슬롯 적용)
   const baselineClusters = clusterArticlesIntoFiveIssues(effectiveArticles, {
     cadence: parsed.data.cadence ?? "monthly",
     preferredRegions,
     preferredChannels,
     dealKeywords: dealTitles,
     toneStance,
+    audienceRole,
+    enforceLiveFreshness: true,
+    allowVariableCount: true,
   });
 
   // 2. TaskFlow TF8 프롬프트 생성 — 정적 큐레이션 예문은 고객용 클러스터에 절대 섞지 않는다
@@ -170,6 +184,7 @@ export async function POST(req: NextRequest) {
     preferredChannels,
     dealTitles,
     toneStance,
+    audienceRole,
     candidateIssues: baselineClusters,
   });
 
@@ -204,11 +219,21 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const { unitIssues, warnings, envelope } = repairAxiosClusterOutputBlock(
+    const { unitIssues: rawRepairedIssues, warnings, envelope } = repairAxiosClusterOutputBlock(
       parsedIssues,
       baselineClusters,
       factBookContext,
+      { audienceRole },
     );
+    const visibleSourceContext = filteredSourceArticles
+      .map((a) => `${a.title} ${a.summary ?? ""}`)
+      .join(" ");
+    const { unitIssues } = await finalizeAndSelfCriticIssueCardsV3({
+      unitIssues: rawRepairedIssues,
+      visibleSourceContext,
+      audienceRole,
+      enableLlmPinpointRepair: true,
+    });
 
     // AI Core 출력 계약 검증: 개별 카드 단위로 검증해 정상 LLM 카드는 보존하고 위반 카드만 결정론 폴백으로 핀포인트 교체
     const contract = AxiosClusterOutputSchema.safeParse({ unitIssues });

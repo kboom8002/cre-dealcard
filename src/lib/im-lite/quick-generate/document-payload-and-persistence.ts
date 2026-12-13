@@ -6,6 +6,7 @@
 
 import { NextResponse, after } from 'next/server';
 import { brokerExtrasToForm, type BrokerExtras } from '@/domain/building/mobile-im/broker-extras';
+import { resolveImDisclosurePolicy } from '@/domain/building/mobile-im/disclosure-policy';
 import { indexIMSections } from '@/domain/building/mobile-im/im-embedding-indexer';
 import { evaluateRAGIndexingEligibility } from '@/domain/building/mobile-im/rag-hygiene';
 import type { RentRollMeta } from '@/domain/building/mobile-im/rentroll-meta';
@@ -60,10 +61,23 @@ export async function evaluateQuickGeneratePublishGate(params: {
     brokerOfficeObj,
   } = params;
 
+  const preservePublished = body.preservePublishedSnapshot === true;
   const explicitPublishRequested =
-    body.publishStatus === 'published' || body.status === 'published';
+    !preservePublished && (body.publishStatus === 'published' || body.status === 'published');
   const requestedStatus: 'draft' | 'published' =
-    body.publishStatus === 'draft' || body.status === 'draft' ? 'draft' : 'published';
+    preservePublished || body.publishStatus === 'draft' || body.status === 'draft'
+      ? 'draft'
+      : 'published';
+  if (fullDocBody && typeof fullDocBody === 'object') {
+    const resolvedDisclosure = resolveImDisclosurePolicy(
+      body.disclosurePolicy ?? body.disclosure_policy ?? (fullDocBody as any).disclosurePolicy,
+    );
+    (fullDocBody as any).disclosurePolicy = resolvedDisclosure;
+    (fullDocBody as any).disclosure_policy = resolvedDisclosure;
+    if (preservePublished) {
+      (fullDocBody as any).preservePublishedSnapshot = true;
+    }
+  }
   let effectiveStatus: 'draft' | 'published' = requestedStatus;
   let statutoryReady = false;
   let sharedServiceSupabase: any = null;
@@ -519,6 +533,7 @@ export function buildQuickImRecordPayload(params: {
       specialtyAssets: dbBrokerProfile?.specialtyAssets,
       bio: dbBrokerProfile?.bio,
     },
+    ...(fullDocBody?.preservePublishedSnapshot ? { preservePublishedSnapshot: true } : {}),
     fullDocBody,
     createdAt: nowIso,
     updatedAt: nowIso,
@@ -697,20 +712,32 @@ export async function persistDocumentWorkspaceAndCompanionDealCard(params: {
     ssot_summary: ssotSummary,
   };
 
+  const ownerScopeForIm = isAdmin ? undefined : persistedOwnerId;
+  const existingImWs =
+    effectiveStatus === 'draft'
+      ? await getWorkspaceItemByAnyId(supabase, buildingId, 'im', ownerScopeForIm).catch(
+          () => null,
+        )
+      : null;
+  const keepPublishedLive = existingImWs?.status === 'published';
+
   const savedImWs = await upsertWorkspaceItem(supabase, {
-    id: documentId,
+    id: keepPublishedLive && existingImWs?.id ? existingImWs.id : documentId,
     buildingId,
     ownerId: persistedOwnerId,
     isAdmin,
     kind: 'im',
-    status: effectiveStatus === 'published' ? 'published' : 'draft',
-    title: resolvedTitle,
-    address: cleanAddress,
-    priceBand: card4.priceBand,
+    status: effectiveStatus === 'published' || keepPublishedLive ? 'published' : 'draft',
+    title: keepPublishedLive && existingImWs?.title ? existingImWs.title : resolvedTitle,
+    address: keepPublishedLive && existingImWs?.address ? existingImWs.address : cleanAddress,
+    priceBand:
+      keepPublishedLive && existingImWs?.priceBand ? existingImWs.priceBand : card4.priceBand,
     draftPayload: imWorkspacePayload,
     ...(effectiveStatus === 'published'
       ? { publishedSnapshot: buildSanitizedImPublicSnapshot(imWorkspacePayload) }
-      : {}),
+      : keepPublishedLive && existingImWs?.publishedSnapshot
+        ? { publishedSnapshot: existingImWs.publishedSnapshot }
+        : {}),
     docHash: basicImDoc.docHash,
   });
 

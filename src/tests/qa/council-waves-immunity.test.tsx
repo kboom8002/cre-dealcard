@@ -858,14 +858,14 @@ describe('Wave 4 — 3-Frontier Council Consensus & Critical Remediation Immunit
     expect(res.reconciledCard4.area).toBe('연면적 499평');
     expect(res.reconciledCard4.gfaPyung).toBe(499);
     expect(res.reconciledCard4.landAreaPyung).toBe(145);
-    expect(res.reconciledCard4.priceBand).toBe('100~120억');
+    expect(res.reconciledCard4.priceBand).toBe('110억대');
 
     // Also verify memo parser does not carry stale gfaPyung === landAreaPyung when only land area is given
     const reparsed = parseMemoIntoCard4(
       '영등포구 당산동1가 근린생활시설, 대지 145평, 매매가 115억, 만실 임대중',
       { gfaPyung: 145, posture: 'income' },
     );
-    expect(reparsed.area).toBe('토지 145평');
+    expect(reparsed.area).toBe('토지 100평대');
 
     expect(stripInternalQaMemoTag('[PAIR-GOLDEN-SYNTHETIC] 가람 업무시설 소개')).toBe('가람 업무시설 소개');
     expect(summarizeMemoOneLine('[PAIR-GOLDEN-SYNTHETIC] 가람 업무시설 소개')).not.toContain(
@@ -1014,15 +1014,15 @@ describe('Wave 4 — 3-Frontier Council Consensus & Critical Remediation Immunit
       />,
     );
 
-    // Extract text of anonOnce row -> '1회 열람' must appear ONCE, never twice!
+    // Extract text of anonOnce row -> '익명 열람 합계 1회 · 고객 미확인' must appear cleanly without promoting to contactable hot lead
     const anonOnceMatch = html.match(
       /data-testid="inbox-thread-row-view_bld1_anon_fp1"[\s\S]*?<\/div>\s*<\/div>/,
     );
     const anonOncePlain = (anonOnceMatch?.[0] || html).replace(/<[^>]+>/g, ' ');
-    expect((anonOncePlain.match(/1회 열람/g) || []).length).toBe(1);
+    expect(anonOncePlain).toContain('익명 열람 합계 1회');
 
-    // Anonymous repeat row shows '🔥 반복 열람' (NOT '🔥 먼저 연락'), while contactable row keeps '🔥 먼저 연락'
-    expect(html).toContain('🔥 반복 열람');
+    // Anonymous repeat row shows honest unconfirmed anonymous aggregate, while contactable row keeps '🔥 먼저 연락'
+    expect(html).toContain('익명 열람 합계 6회 · 고객 미확인');
     expect(html).toContain('🔥 먼저 연락');
     expect(html).not.toContain('미등록 열람자 · 6회 열람 · 🔥 먼저 연락');
   });

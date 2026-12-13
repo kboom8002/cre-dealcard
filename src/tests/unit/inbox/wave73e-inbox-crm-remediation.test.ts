@@ -816,11 +816,40 @@ describe('WP-7.3E Inbox CRM remediation', () => {
       expect(res.status).toBe(200);
       const json = await res.json();
       expect(json.shareToken).toBeTruthy();
-      const ev = h.db.activity_events.find((e) => e.event_type === 'inbox_outbound_copied');
+      const ev = h.db.activity_events.find((e) => e.event_type === 'inbox_outbound_prepared');
       expect(ev?.metadata?.share_token).toBeUndefined();
       expect(ev?.metadata?.share_token_hash).toBe(hashShareTokenForAudit(json.shareToken));
       expect(String(ev?.metadata?.share_url)).not.toContain('token=');
       expect(JSON.stringify(ev?.metadata)).not.toContain(json.shareToken);
+      expect(h.db.activity_events.some((e) => e.event_type === 'inbox_outbound_copied')).toBe(false);
+
+      const confirmFail = await handleOutboundChannelAction({
+        action: 'confirm_copy_bundle',
+        userId: BROKER_A,
+        buildingId: BUILDING_UUID,
+        threadId: `custom_${CLIENT_CONFIRMED}`,
+        clientId: '',
+        shareToken: json.shareToken,
+        origin: 'https://credeal.net',
+        body: { copied: false, shareUrl: json.shareUrl },
+      });
+      expect(confirmFail.status).toBe(200);
+      expect(h.db.activity_events.some((e) => e.event_type === 'inbox_outbound_copied')).toBe(false);
+
+      const confirmOk = await handleOutboundChannelAction({
+        action: 'confirm_copy_bundle',
+        userId: BROKER_A,
+        buildingId: BUILDING_UUID,
+        threadId: `custom_${CLIENT_CONFIRMED}`,
+        clientId: '',
+        shareToken: json.shareToken,
+        origin: 'https://credeal.net',
+        body: { copied: true, shareUrl: json.shareUrl },
+      });
+      expect(confirmOk.status).toBe(200);
+      const copiedEv = h.db.activity_events.find((e) => e.event_type === 'inbox_outbound_copied');
+      expect(copiedEv?.metadata?.share_token_hash).toBe(hashShareTokenForAudit(json.shareToken));
+      expect(copiedEv?.metadata?.share_token).toBeUndefined();
     });
 
     it('fails closed for marketing email when UNSUBSCRIBE_SECRET is missing (transactional still allowed)', async () => {

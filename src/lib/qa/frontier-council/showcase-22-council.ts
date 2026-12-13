@@ -192,27 +192,8 @@ export function fictionalizeShowcaseTextForEgress(raw: string): string {
   if (!raw) return '';
   let s = raw;
 
-  // 1) Mask explicit lot numbers after administrative dong/ga/eup/myeon/ri BEFORE place-name substitution.
-  //    CRITICAL: Exclude non-administrative '*면' nouns (접면/전면/측면/후면/양면/이면/평면/단면/화면/지면) AND
-  //    never match numbers followed by floor/unit/metric suffixes (`1층`, `2호선`, `100평`) so `접면 1층` NEVER turns into `접면 일대층`!
-  s = s.replace(
-    /(?:^|(?<=[\s(·,/]))(?!(?:접면|전면|측면|후면|양면|이면|평면|단면|화면|지면|방면|정면|내면|외면|표면|금리|대출금리|기준금리|가산금리|변동금리|고정금리|조달금리|권리|관리|수리|정리|분리|거리|자리|처리|유리|불리|합리|복리|단리)\s)([가-힣0-9]{1,12}(?:동(?:\d+가)?|[1-9]가|읍|면|리))\s+(?:산\s*)?\d{1,4}(?:-\d{1,4})?(?:\s*외\s*\d+\s*필지)?(?!\.\d|\d|\s*(?:층|F|호|호선|평|㎡|억|만|원|%|%p|년|월|일|분|초|개|건|대|필지|m|km))/g,
-    '$1 일대',
-  );
-  // Also scrub parenthesized raw integer lot numbers in QA oracle notes (e.g. `지번(1263)` -> `지번(비공개)`)
-  s = s.replace(/지번\(\s*\d{1,5}(?:-\d{1,5})?\s*\)/g, '지번(비공개)');
-  s = s.replace(
-    /(?:^|(?<=[\s(·,/]))(?!(?:메모로|주소로|카톡으로|문자로|링크로|파일로|사진으로|자동으로|바로|하나로|따로|서로|새로|앞으로|뒤로|위로|아래로)\s)([가-힣0-9]{1,14}(?:대로|로|길))\s+\d{1,4}(?:-\d{1,3})?(?!\.\d|\d|\s*(?:길|번길|호선|층|평|억|만|원|%|%p|년|월|일|분|초|개|건|실|대|회|단계|자|줄|장|m|km))/g,
-    '$1 일대',
-  );
-
-  for (const [orig, fictional] of SORTED_FORWARD_ALIASES) {
-    if (s.includes(orig)) {
-      s = s.split(orig).join(fictional);
-    }
-  }
-
-  // 2) Protect ISO dates, year-quarters, floor ranges, and case/archetype IDs
+  // 0) Protect ISO dates, year-quarters, floor ranges, and case/archetype IDs BEFORE lot/road regexes
+  //    so "사옥으로 3~6층" NEVER turns into "사옥으로 일대~6층".
   const saved: string[] = [];
   const protect = (re: RegExp) => {
     s = s.replace(re, (m) => {
@@ -225,6 +206,27 @@ export function fictionalizeShowcaseTextForEgress(raw: string): string {
   protect(/\b20\d{2}-\d{1,2}(?:분기|월|호)\b/g);
   protect(/(?:지하|지상|B)?\d{1,2}(?:\s*[·,~-]\s*(?:지하|지상|B)?\d{1,2})*\s*(?:층|F|호|호선)/gi);
   protect(/\b(?:NL-(?:D|W|M)[12]|DC-0[1-8]|IM-0[1-8]|A\d{2}|Sample-[KLMP]|BRK-UX-\d{2})\b/g);
+
+  // 1) Mask explicit lot numbers after administrative dong/ga/eup/myeon/ri BEFORE place-name substitution.
+  //    CRITICAL: Exclude non-administrative '*면' nouns (접면/전면/측면/후면/양면/이면/평면/단면/화면/지면) AND
+  //    never match numbers followed by floor/unit/metric suffixes (`1층`, `2호선`, `100평`) so `접면 1층` NEVER turns into `접면 일대층`!
+  s = s.replace(
+    /(?:^|(?<=[\s(·,/]))(?!(?:접면|전면|측면|후면|양면|이면|평면|단면|화면|지면|방면|정면|내면|외면|표면|금리|대출금리|기준금리|가산금리|변동금리|고정금리|조달금리|권리|관리|수리|정리|분리|거리|자리|처리|유리|불리|합리|복리|단리)\s)([가-힣0-9]{1,12}(?:동(?:\d+가)?|[1-9]가|읍|면|리))\s+(?:산\s*)?\d{1,4}(?:-\d{1,4})?(?:\s*번지)?(?:\s*외\s*\d+\s*필지)?(?!-|~|·|\.\d|\d|\s*(?:층|F|호|호선|평|㎡|조|천|백|십|억|만|원|%|%p|년|월|일(?!대)|분|초|개|건|대|필지|m|km))/g,
+    '$1 일대',
+  );
+  // Also scrub parenthesized raw integer lot numbers in QA oracle notes (e.g. `지번(1263)` -> `지번(비공개)`)
+  s = s.replace(/지번\(\s*\d{1,5}(?:-\d{1,5})?\s*\)/g, '지번(비공개)');
+  s = s.replace(
+    /(?:^|(?<=[\s(·,/]))(?![가-힣]+으로\s)(?!(?:메모로|주소로|카톡으로|문자로|링크로|파일로|사진으로|자동으로|바로|하나로|따로|서로|새로|앞으로|뒤로|위로|아래로)\s)([가-힣0-9]{1,14}(?:대로|로|길))\s+\d{1,4}(?:-\d{1,3})?(?!-|~|·|\.\d|\d|\s*(?:길|번길|호선|층|F|평|조|천|백|십|억|만|원|%|%p|년|월|일(?!대)|분|초|개|건|실|대|회|단계|자|줄|장|m|km))/g,
+    '$1 일대',
+  );
+  s = s.replace(/일대(?:\s+일대)+/g, '일대');
+
+  for (const [orig, fictional] of SORTED_FORWARD_ALIASES) {
+    if (s.includes(orig)) {
+      s = s.split(orig).join(fictional);
+    }
+  }
 
   s = s
     .replace(SHARE_TOKEN_SCRUB_RE, 'redacted-token')

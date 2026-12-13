@@ -107,6 +107,14 @@ describe('Workspace Trio Advancement (DealCard · IM · Client Inbox)', () => {
 
       // Column 3: 4-Quadrant OG preview & Scrollable Mobile Detail preview
       expect(container.querySelector('[data-testid="og-quadrant-preview"]')).not.toBeNull();
+      const postitModeTab = container.querySelector(
+        '[data-testid="preview-mode-postit"]'
+      ) as HTMLButtonElement;
+      if (postitModeTab) {
+        await act(async () => {
+          postitModeTab.click();
+        });
+      }
       const mobileDetailScroll = container.querySelector(
         '[data-testid="dealcard-mobile-detail-scroll"]'
       );
@@ -132,7 +140,7 @@ describe('Workspace Trio Advancement (DealCard · IM · Client Inbox)', () => {
       // Column 1: IM list + posture switcher
       const listSlot = container.querySelector('[data-testid="im-list-slot"]');
       expect(listSlot).not.toBeNull();
-      expect(listSlot?.textContent).toContain('보유 IM 목록');
+      expect(listSlot?.querySelector('[aria-label^="보유 IM 목록"]')).not.toBeNull();
 
       const postureSwitcher = container.querySelector('[data-testid="im-posture-switcher"]');
       expect(postureSwitcher).not.toBeNull();
@@ -217,12 +225,12 @@ describe('Workspace Trio Advancement (DealCard · IM · Client Inbox)', () => {
 
       // Column 1: Todo summary card + 3-way filter tabs
       const listSlot = container.querySelector('[data-testid="inbox-list-slot"]');
-      expect(listSlot?.textContent).toContain('IM 승인 대기 1건');
+      expect(listSlot?.textContent).toContain('상세자료 요청 1건');
 
       const filterTabs = container.querySelector('[data-testid="inbox-filter-tabs"]');
       expect(filterTabs).not.toBeNull();
       expect(filterTabs?.textContent).toContain('전체 (1)');
-      expect(filterTabs?.textContent).toContain('연락처 고객 (1)');
+      expect(filterTabs?.textContent).toContain('등록 고객 (1)');
       expect(filterTabs?.textContent).toContain('익명 열람 (0)');
 
       // Column 2: Single-canvas editor with outbound message panel & Kakao message inputs

@@ -25,6 +25,7 @@ import {
   isBuildingShareLinkRevoked,
   verifyShareLinkToken,
 } from '@/lib/security/share-link-tokens';
+import { parseGateRequestReason } from '@/lib/inbox/inbox-helpers';
 import { upsertBrokerClientFromInbound } from '@/lib/inbox/upsert-broker-client';
 
 const log = createModuleLogger('public-gate-submit');
@@ -421,7 +422,35 @@ export async function POST(req: NextRequest) {
       resolvedGateBuildingId || (isUuid(effectiveDealId) ? effectiveDealId : null);
 
     let insertedGateRequestId: string | null = null;
+    let reusedPendingGateId: string | null = null;
+    const targetBuildingKey = gateTargetBuildingId || effectiveDealId;
+
     if (gateTargetBuildingId) {
+      try {
+        const { data: existingPendingRows } = await supabase
+          .from('gate_requests')
+          .select('id, status, reason')
+          .eq('building_id', gateTargetBuildingId)
+          .in('status', ['submitted', 'pending', 'broker_review'])
+          .order('created_at', { ascending: false })
+          .limit(25);
+        for (const row of Array.isArray(existingPendingRows) ? existingPendingRows : []) {
+          const parsedExisting = parseGateRequestReason((row as Record<string, unknown>)?.reason);
+          const existingPhoneNorm = parsedExisting.requesterPhone
+            ? normalizeKoreanMobilePhone(parsedExisting.requesterPhone)
+            : '';
+          if (existingPhoneNorm && existingPhoneNorm === normalizedPhone && (row as Record<string, unknown>)?.id) {
+            reusedPendingGateId = String((row as Record<string, unknown>).id);
+            insertedGateRequestId = reusedPendingGateId;
+            break;
+          }
+        }
+      } catch {
+        // non-blocking on minimal mocks
+      }
+    }
+
+    if (gateTargetBuildingId && !reusedPendingGateId) {
       try {
         const gateReasonPayload = JSON.stringify({
           name: cleanName,
@@ -480,46 +509,84 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    if (!reusedPendingGateId && targetBuildingKey) {
+      try {
+        const { data: existingEvents } = await supabase
+          .from('activity_events')
+          .select('id, metadata')
+          .eq('event_type', 'gate_request_created')
+          .order('created_at', { ascending: false })
+          .limit(30);
+        for (const ev of Array.isArray(existingEvents) ? existingEvents : []) {
+          const meta =
+            ev?.metadata && typeof ev.metadata === 'object'
+              ? (ev.metadata as Record<string, unknown>)
+              : {};
+          const evBuilding = String(meta.building_id || '').trim();
+          const evPhoneRaw = typeof meta.requester_phone === 'string' ? meta.requester_phone : '';
+          const evPhoneNorm = evPhoneRaw ? normalizeKoreanMobilePhone(evPhoneRaw) : '';
+          if (
+            evBuilding === targetBuildingKey &&
+            evPhoneNorm &&
+            evPhoneNorm === normalizedPhone &&
+            typeof meta.gate_request_id === 'string' &&
+            meta.gate_request_id.trim()
+          ) {
+            reusedPendingGateId = meta.gate_request_id.trim();
+            if (!insertedGateRequestId && isUuid(reusedPendingGateId)) {
+              insertedGateRequestId = reusedPendingGateId;
+            }
+            break;
+          }
+        }
+      } catch {
+        // non-blocking
+      }
+    }
+
     const eventGateRequestId =
+      reusedPendingGateId ||
       insertedGateRequestId ||
       `gr-submit-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
-    // 7b. Record gate_request_created in activity_events so submissions appear in /broker/w/inbox
-    try {
-      await supabase.from('activity_events').insert({
-        actor_id: party.id && isUuid(party.id) ? party.id : null,
-        actor_role: 'anonymous',
-        event_type: 'gate_request_created',
-        entity_type: 'gate_request',
-        entity_id:
-          insertedGateRequestId ||
-          (isUuid(effectiveDealId)
-            ? effectiveDealId
-            : party.id && isUuid(party.id)
-            ? party.id
-            : null),
-        metadata: {
-          gate_request_id: eventGateRequestId,
-          building_id: gateTargetBuildingId || effectiveDealId,
-          broker_id: brokerId,
-          party_id: party.id,
-          requester_name: cleanName,
-          requester_phone: normalizedPhone,
-          ...(cleanEmail ? { email: cleanEmail, requester_email: cleanEmail } : {}),
-          ...(cleanCompany
-            ? { company: cleanCompany, requester_company: cleanCompany }
-            : {}),
-          ...(cleanMemo ? { memo: cleanMemo, message: cleanMemo } : {}),
-          requested_level: 'G2',
-          budget_band: budgetLabel,
-          purpose: normalizedFormData.purpose,
-          financing: normalizedFormData.financing,
-          consent_agreed: true,
-          form_source: 'gate_g2',
-        },
-      });
-    } catch {
-      // non-blocking
+    // 7b. Record gate_request_created in activity_events only for new gate requests (D07 deduplication)
+    if (!reusedPendingGateId) {
+      try {
+        await supabase.from('activity_events').insert({
+          actor_id: party.id && isUuid(party.id) ? party.id : null,
+          actor_role: 'anonymous',
+          event_type: 'gate_request_created',
+          entity_type: 'gate_request',
+          entity_id:
+            insertedGateRequestId ||
+            (isUuid(effectiveDealId)
+              ? effectiveDealId
+              : party.id && isUuid(party.id)
+              ? party.id
+              : null),
+          metadata: {
+            gate_request_id: eventGateRequestId,
+            building_id: gateTargetBuildingId || effectiveDealId,
+            broker_id: brokerId,
+            party_id: party.id,
+            requester_name: cleanName,
+            requester_phone: normalizedPhone,
+            ...(cleanEmail ? { email: cleanEmail, requester_email: cleanEmail } : {}),
+            ...(cleanCompany
+              ? { company: cleanCompany, requester_company: cleanCompany }
+              : {}),
+            ...(cleanMemo ? { memo: cleanMemo, message: cleanMemo } : {}),
+            requested_level: 'G2',
+            budget_band: budgetLabel,
+            purpose: normalizedFormData.purpose,
+            financing: normalizedFormData.financing,
+            consent_agreed: true,
+            form_source: 'gate_g2',
+          },
+        });
+      } catch {
+        // non-blocking
+      }
     }
 
     // 8. Auto-upsert into broker_clients CRM (idempotent, non-blocking)

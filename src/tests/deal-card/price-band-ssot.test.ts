@@ -8,9 +8,9 @@ import {
 
 describe('WP-P1-01: Price Band & Currency SSOT', () => {
   describe('formatPriceRange', () => {
-    it('formats 95억 strictly as "90~100억" (spec §2 Edge Case 4)', () => {
+    it('formats 95억 as "90억대" under Tier-C 2-A OO억대 unification', () => {
       const result = formatPriceRange(95 * 1_0000_0000);
-      expect(result).toBe('90~100억');
+      expect(result).toBe('90억대');
     });
 
     it('tooltip for 95억 reads "90억 이상 100억 미만"', () => {
@@ -31,16 +31,19 @@ describe('WP-P1-01: Price Band & Currency SSOT', () => {
       expect(formatPriceRange(7 * 1_0000_0000)).toBe('5~10억');
     });
 
-    it('handles 100~300억 with 20억 bandwidth', () => {
-      // 150억 -> 140~160억
-      expect(formatPriceRange(150 * 1_0000_0000)).toBe('140~160억');
-      // 110억 -> 100~120억
-      expect(formatPriceRange(110 * 1_0000_0000)).toBe('100~120억');
+    it('handles 100~300억 with 10억 "OO억대" format (Tier-C policy)', () => {
+      // 150억 -> 150억대, 110억 -> 110억대, 118억 -> 110억대, 132억 -> 130억대, 260억 -> 260억대
+      expect(formatPriceRange(150 * 1_0000_0000)).toBe('150억대');
+      expect(formatPriceRange(110 * 1_0000_0000)).toBe('110억대');
+      expect(formatPriceRange(118 * 1_0000_0000)).toBe('110억대');
+      expect(formatPriceRange(132 * 1_0000_0000)).toBe('130억대');
+      expect(formatPriceRange(260 * 1_0000_0000)).toBe('260억대');
     });
 
-    it('handles 300억+ with 50억 bandwidth', () => {
-      // 320억 -> 300~350억
-      expect(formatPriceRange(320 * 1_0000_0000)).toBe('300~350억');
+    it('handles 300억+ with "OO억대" format', () => {
+      // 320억 -> 320억대, 1,200억 -> 1,200억대
+      expect(formatPriceRange(320 * 1_0000_0000)).toBe('320억대');
+      expect(formatPriceRange(1200 * 1_0000_0000)).toBe('1,200억대');
     });
 
     it('handles coarse bandwidth when requested', () => {
@@ -78,7 +81,7 @@ describe('WP-P1-01: Price Band & Currency SSOT', () => {
       const parsed = parseLegacyBand('90억대');
       expect(parsed.minKrw).toBe(90 * 1_0000_0000);
       expect(parsed.maxKrw).toBe(100 * 1_0000_0000);
-      expect(parsed.label).toBe('90~100억');
+      expect(parsed.label).toBe('90억대');
     });
 
     it('parses range strings like "50~60억원대" and "50~60억"', () => {

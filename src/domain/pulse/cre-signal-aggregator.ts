@@ -15,35 +15,50 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { toKstDate, todayKst } from "@/lib/magazine/kst";
 import { pulsePeriodLabel, normalizePulseRegion } from "@/lib/magazine/period-label";
 
+export function formatCountTransition(prev: number, curr: number): string {
+  if (prev === curr) return `${curr}건 유지`;
+  return `${prev}건에서 ${curr}건`;
+}
+
 // ── 시그널 스냅샷 타입 ─────────────────────────────────────────
 export interface CRESignalSnapshot {
   region: string;
   period: string;
+  scope: {
+    region: string;
+    period: string;
+    officeId: string | null;
+  };
 
   demand: {
     gateRequests: number;
     gateRequestsDelta: number;
+    gateRequestsTransition: string;
     buyerIntents: number;
     buyerIntentsDelta: number;
+    buyerIntentsTransition: string;
     sMatchCount: number;
   };
 
   supply: {
     newDealCards: number;
     newDealCardsDelta: number;
+    newDealCardsTransition: string;
     activeDealCards: number;
     newLeaseSpaces: number;
   };
 
   price: {
-    avgPriceGapPct: number;
-    priceGapDelta: number;
-    resistanceThreshold: number;
+    avgPriceGapPct: number | null;
+    priceGapDelta: number | null;
+    resistanceThreshold: number | null;
+    dataStatus: "observed" | "insufficient_data";
   };
 
   sentiment: {
     agoraQuestions: number;
     agoraQuestionsDelta: number;
+    agoraQuestionsTransition: string;
     topCategories: string[];
     hotThreadCount: number;
   };
@@ -92,12 +107,13 @@ function getWeekLabel(date: Date = new Date()): string {
 export class CRESignalAggregator {
   constructor(private supabase: SupabaseClient) {}
 
-  /** 이벤트 카운트 집계 (기간별) */
+  /** 이벤트 카운트 집계 (기간·권역·오피스 스코프) */
   private async countEvents(
     eventType: string,
     start: string,
     end: string,
     region?: string,
+    officeId?: string,
   ): Promise<number> {
     let query = this.supabase
       .from("activity_events")
@@ -110,6 +126,9 @@ export class CRESignalAggregator {
       // metadata JSONB 내부의 region 또는 area_signal 필터를 적용
       query = query.or(`metadata->>region.eq.${region},metadata->>area_signal.eq.${region}`);
     }
+    if (officeId) {
+      query = query.eq("metadata->>office_id", officeId);
+    }
 
     const { count, error } = await query;
     assertOk(`activity_events(${eventType}) count`, error);
@@ -121,12 +140,13 @@ export class CRESignalAggregator {
     region: string,
     thisWeek: { start: string; end: string },
     lastWeek: { start: string; end: string },
+    officeId?: string,
   ) {
     const [gates, gatesPrev, buyers, buyersPrev] = await Promise.all([
-      this.countEvents("gate_request_created", thisWeek.start, thisWeek.end, region),
-      this.countEvents("gate_request_created", lastWeek.start, lastWeek.end, region),
-      this.countEvents("buyer_intent_created", thisWeek.start, thisWeek.end, region),
-      this.countEvents("buyer_intent_created", lastWeek.start, lastWeek.end, region),
+      this.countEvents("gate_request_created", thisWeek.start, thisWeek.end, region, officeId),
+      this.countEvents("gate_request_created", lastWeek.start, lastWeek.end, region, officeId),
+      this.countEvents("buyer_intent_created", thisWeek.start, thisWeek.end, region, officeId),
+      this.countEvents("buyer_intent_created", lastWeek.start, lastWeek.end, region, officeId),
     ]);
 
     // match_results 테이블에서 해당 region(building_ssot_lite의 area_signal)에 속하는 S등급 매칭 수 카운트
@@ -138,13 +158,15 @@ export class CRESignalAggregator {
     assertOk("match_results S-grade count", sErr);
 
     const delta = (curr: number, prev: number) =>
-      prev === 0 ? (curr > 0 ? 100 : 0) : Math.round(((curr - prev) / prev) * 100);
+      prev === 0 ? 0 : Math.round(((curr - prev) / prev) * 100);
 
     return {
       gateRequests: gates,
       gateRequestsDelta: delta(gates, gatesPrev),
+      gateRequestsTransition: formatCountTransition(gatesPrev, gates),
       buyerIntents: buyers,
       buyerIntentsDelta: delta(buyers, buyersPrev),
+      buyerIntentsTransition: formatCountTransition(buyersPrev, buyers),
       sMatchCount: sCount ?? 0,
     };
   }
@@ -154,10 +176,11 @@ export class CRESignalAggregator {
     region: string,
     thisWeek: { start: string; end: string },
     lastWeek: { start: string; end: string },
+    officeId?: string,
   ) {
     const [newCards, newCardsPrev] = await Promise.all([
-      this.countEvents("building_ssot_lite_created", thisWeek.start, thisWeek.end, region),
-      this.countEvents("building_ssot_lite_created", lastWeek.start, lastWeek.end, region),
+      this.countEvents("building_ssot_lite_created", thisWeek.start, thisWeek.end, region, officeId),
+      this.countEvents("building_ssot_lite_created", lastWeek.start, lastWeek.end, region, officeId),
     ]);
 
     const { count: activeCards, error: activeErr } = await this.supabase
@@ -175,11 +198,12 @@ export class CRESignalAggregator {
     assertOk("lease_spaces active count", leaseErr);
 
     const delta = (curr: number, prev: number) =>
-      prev === 0 ? (curr > 0 ? 100 : 0) : Math.round(((curr - prev) / prev) * 100);
+      prev === 0 ? 0 : Math.round(((curr - prev) / prev) * 100);
 
     return {
       newDealCards: newCards,
       newDealCardsDelta: delta(newCards, newCardsPrev),
+      newDealCardsTransition: formatCountTransition(newCardsPrev, newCards),
       activeDealCards: activeCards ?? 0,
       newLeaseSpaces: leaseSpaces ?? 0,
     };
@@ -195,25 +219,41 @@ export class CRESignalAggregator {
       .limit(2);
     assertOk("market_leading_indicators select", error);
 
-    // TODO(C-01 후속): 지표 부재 시 8.5/15 기본값은 근거 없는 값이다. 타입을 nullable 로 바꾸려면
-    // pulse-generator 프롬프트/computePulseScore 까지 같이 고쳐야 하므로(소유자 다름) 보고서에 후속으로 남긴다.
-    if (!data || data.length === 0) {
-      return { avgPriceGapPct: 8.5, priceGapDelta: 0, resistanceThreshold: 15 };
+    const latest = data?.[0]?.price_resistance_band as {
+      avgPriceGapPct?: number | null;
+      resistanceThresholdPct?: number | null;
+    } | null;
+    const prev = data?.[1]?.price_resistance_band as { avgPriceGapPct?: number | null } | null;
+
+    if (
+      !data ||
+      data.length === 0 ||
+      latest?.avgPriceGapPct == null ||
+      latest?.resistanceThresholdPct == null
+    ) {
+      return {
+        avgPriceGapPct: null,
+        priceGapDelta: null,
+        resistanceThreshold: null,
+        dataStatus: "insufficient_data" as const,
+      };
     }
 
-    const latest = data[0].price_resistance_band as { avgPriceGapPct: number; resistanceThresholdPct: number } | null;
-    const prev = data[1]?.price_resistance_band as { avgPriceGapPct: number } | null;
+    const latestGap = Number(latest.avgPriceGapPct);
+    const prevGap = prev?.avgPriceGapPct != null ? Number(prev.avgPriceGapPct) : null;
 
     return {
-      avgPriceGapPct: latest?.avgPriceGapPct ?? 8.5,
-      priceGapDelta: prev
-        ? Math.round(((latest?.avgPriceGapPct ?? 8.5) - prev.avgPriceGapPct) * 10) / 10
-        : 0,
-      resistanceThreshold: latest?.resistanceThresholdPct ?? 15,
+      avgPriceGapPct: latestGap,
+      priceGapDelta:
+        prevGap != null && Number.isFinite(prevGap)
+          ? Math.round((latestGap - prevGap) * 10) / 10
+          : null,
+      resistanceThreshold: Number(latest.resistanceThresholdPct),
+      dataStatus: "observed" as const,
     };
   }
 
-  /** 체감 시그널 (아고라 기반) */
+  /** 체감 시그널 (아고라 기반 — 권역·기간 스코프 엄격 적용) */
   private async aggregateSentiment(
     region: string,
     thisWeek: { start: string; end: string },
@@ -223,6 +263,7 @@ export class CRESignalAggregator {
       const { count, error } = await this.supabase
         .from("agora_threads")
         .select("id", { count: "exact", head: true })
+        .eq("region", region)
         .gte("created_at", start)
         .lte("created_at", end);
       assertOk("agora_threads count", error);
@@ -234,10 +275,11 @@ export class CRESignalAggregator {
       countThreads(lastWeek.start, lastWeek.end),
     ]);
 
-    // Top categories
+    // Top categories (scoped to region & week)
     const { data: cats, error: catsErr } = await this.supabase
       .from("agora_threads")
       .select("category")
+      .eq("region", region)
       .gte("created_at", thisWeek.start)
       .lte("created_at", thisWeek.end);
     assertOk("agora_threads categories", catsErr);
@@ -254,14 +296,18 @@ export class CRESignalAggregator {
     const { count: hotCount, error: hotErr } = await this.supabase
       .from("agora_threads")
       .select("id", { count: "exact", head: true })
-      .eq("is_hot", true);
+      .eq("region", region)
+      .eq("is_hot", true)
+      .gte("created_at", thisWeek.start)
+      .lte("created_at", thisWeek.end);
     assertOk("agora_threads hot count", hotErr);
 
-    const delta = prev === 0 ? (curr > 0 ? 100 : 0) : Math.round(((curr - prev) / prev) * 100);
+    const delta = prev === 0 ? 0 : Math.round(((curr - prev) / prev) * 100);
 
     return {
       agoraQuestions: curr,
       agoraQuestionsDelta: delta,
+      agoraQuestionsTransition: formatCountTransition(prev, curr),
       topCategories,
       hotThreadCount: hotCount ?? 0,
     };
@@ -311,7 +357,7 @@ export class CRESignalAggregator {
   }
 
   /** 종합 펄스 점수 계산 */
-  private computePulseScore(snapshot: Omit<CRESignalSnapshot, "pulseScore" | "trendDirection" | "region" | "period">) {
+  private computePulseScore(snapshot: Omit<CRESignalSnapshot, "pulseScore" | "trendDirection" | "region" | "period" | "scope">) {
     let score = 50; // baseline
 
     // 수요 가산
@@ -322,8 +368,10 @@ export class CRESignalAggregator {
     // 공급 감산 (공급 과다 시 점수 하락)
     if (snapshot.supply.newDealCardsDelta > 30) score -= 5;
 
-    // 가격 gap 축소 → 상승
-    if (snapshot.price.priceGapDelta < 0) score += 5;
+    // 가격 gap 축소 → 상승 (실측 데이터가 있을 때만 반영)
+    if (snapshot.price.dataStatus === "observed" && snapshot.price.priceGapDelta != null && snapshot.price.priceGapDelta < 0) {
+      score += 5;
+    }
 
     // 체감 가산
     score += Math.min(snapshot.sentiment.agoraQuestionsDelta * 0.1, 5);
@@ -335,7 +383,7 @@ export class CRESignalAggregator {
   }
 
   /** 트렌드 방향 결정 */
-  private determineTrend(snapshot: Omit<CRESignalSnapshot, "pulseScore" | "trendDirection" | "region" | "period">) {
+  private determineTrend(snapshot: Omit<CRESignalSnapshot, "pulseScore" | "trendDirection" | "region" | "period" | "scope">) {
     const demandDelta = snapshot.demand.gateRequestsDelta + snapshot.demand.buyerIntentsDelta;
     const supplyDelta = snapshot.supply.newDealCardsDelta;
     const gap = demandDelta - supplyDelta;
@@ -350,7 +398,11 @@ export class CRESignalAggregator {
    * `region` 은 권역 코드(gbd 등) 또는 한글 지명(강남구 등)을 받아 코드로 정규화한다.
    * 매핑되지 않는 지역은 기본 권역으로 대체하지 않고 오류로 처리한다(D2-04).
    */
-  async generateWeeklySnapshot(region: string, now: Date = new Date()): Promise<CRESignalSnapshot> {
+  async generateWeeklySnapshot(
+    region: string,
+    now: Date = new Date(),
+    opts?: { officeId?: string },
+  ): Promise<CRESignalSnapshot> {
     const regionCode = normalizePulseRegion(region);
     if (!regionCode) {
       throw new Error(`[CRESignalAggregator] Unmapped pulse region: "${region}"`);
@@ -358,10 +410,11 @@ export class CRESignalAggregator {
     const thisWeek = getWeekRange(0, now);
     const lastWeek = getWeekRange(1, now);
     const period = pulsePeriodLabel(todayKst(now));
+    const officeId = opts?.officeId?.trim() || undefined;
 
     const [demand, supply, price, sentiment, partner] = await Promise.all([
-      this.aggregateDemand(regionCode, thisWeek, lastWeek),
-      this.aggregateSupply(regionCode, thisWeek, lastWeek),
+      this.aggregateDemand(regionCode, thisWeek, lastWeek, officeId),
+      this.aggregateSupply(regionCode, thisWeek, lastWeek, officeId),
       this.aggregatePrice(regionCode),
       this.aggregateSentiment(regionCode, thisWeek, lastWeek),
       this.aggregatePartner(thisWeek),
@@ -374,6 +427,11 @@ export class CRESignalAggregator {
     return {
       region: regionCode,
       period,
+      scope: {
+        region: regionCode,
+        period,
+        officeId: officeId ?? null,
+      },
       demand,
       supply,
       price,

@@ -407,6 +407,8 @@ describe("Cross-workspace parity upgrade (I-01, N-02/I-05, N-04, N-07, N-08, I-0
             memoTone: "amber",
             channel: "real_estate",
             sentiment: "bullish",
+            url: "https://example.com/news/1",
+            publishedAt: "2026-12-10T09:00:00Z",
           },
         ]}
         onChangeUnitIssues={vi.fn()}
@@ -416,7 +418,7 @@ describe("Cross-workspace parity upgrade (I-01, N-02/I-05, N-04, N-07, N-08, I-0
     );
 
     expect(screen.getByTestId("axios-source-freshness-badge").textContent).toBe(
-      "실시간 기사 반영",
+      "실시간 수집",
     );
   });
 

@@ -36,18 +36,24 @@ export type InboxTransactionalBasis =
 export interface RecipientEvent {
   id: string;
   eventType: "open" | "dwell" | "gate_request" | "share";
+  sourceEventType?: string;
+  editionId?: string;
   description: string;
   timestamp: string;
   sectionName?: string;
 }
 
 export type InboxDispatchStatus =
+  | "approved_issued"
   | "sent"
+  | "accepted"
   | "simulated"
   | "delivered"
+  | "manual_delivered"
   | "bounced"
   | "complained"
   | "copied"
+  | "copy_failed"
   | "prepared"
   | "imported"
   | "logged";
@@ -106,6 +112,18 @@ export interface InboxThreadItem {
   crmClientId?: string;
   hasIm?: boolean;
   hasDealCard?: boolean;
+  isArchived?: boolean;
+  pendingArchiveRetry?: {
+    linkedClientId: string;
+    linkedClientName: string;
+    buildingId: string;
+  } | null;
+  nextCallback?: {
+    at: string;
+    action?: "call" | "tour" | "send_material" | "";
+    confirmed: boolean;
+    status: "scheduled" | "completed" | "snoozed" | "cancelled";
+  } | null;
 }
 
 export interface BrokerInventoryDeal {
@@ -169,13 +187,75 @@ export function isAnonymousViewerThread(
   );
 }
 
+export function hasReachableContact(
+  thread: InboxThreadItem | null | undefined
+): boolean {
+  if (!thread || isAnonymousViewerThread(thread)) return false;
+  return (
+    isValidCallPhone(thread.clientPhone) ||
+    Boolean((thread.clientEmail || "").trim() && (thread.clientEmail || "").includes("@"))
+  );
+}
+
+/**
+ * 동명이인 고객·유사 매물명을 구분하기 위한 보조 식별 문구(회사·연락처 끝 4자리·권역)를 반환한다 (INBOX-22).
+ */
+export function getInboxThreadDisambiguator(
+  thread: InboxThreadItem,
+  allThreads: ReadonlyArray<InboxThreadItem>
+): string {
+  const myTitle = getInboxThreadDisplayTitle(thread).trim().toLowerCase();
+  if (!myTitle) return "";
+  const duplicateCount = allThreads.filter(
+    (other) => getInboxThreadDisplayTitle(other).trim().toLowerCase() === myTitle
+  ).length;
+  if (duplicateCount <= 1) return "";
+
+  const isAnon = isAnonymousViewerThread(thread);
+  const company = !isAnon ? (thread.clientCompany || "").trim() : "";
+  const phoneDigits = (thread.clientPhone || "").replace(/\D/g, "");
+  const last4 = phoneDigits.length >= 4 ? `끝자리 ${phoneDigits.slice(-4)}` : "";
+  const region =
+    (thread.preferredRegion || "").trim() ||
+    (thread.preferredRegions && thread.preferredRegions[0] ? thread.preferredRegions[0].trim() : "");
+  const cleanBld = stripInternalTestPrefix((thread.buildingTitle || "").trim());
+  const bldHint =
+    cleanBld && cleanBld.toLowerCase() !== myTitle && cleanBld !== "관심 매물 미지정"
+      ? cleanBld
+      : "";
+
+  return [company, last4, region, bldHint].filter(Boolean).slice(0, 2).join(" · ");
+}
+
+/**
+ * 명시적으로 확정된 다음 연락 약속(`callback_confirmed === true`, `status === "scheduled"`) 중
+ * 오늘(KST 기준) 또는 이미 지난 일정인지 판별한다 (INBOX-08, INBOX-20).
+ */
+export function isCallbackDueTodayOrPast(
+  thread: InboxThreadItem | null | undefined,
+  nowMs = Date.now()
+): boolean {
+  if (!thread?.nextCallback) return false;
+  if (!thread.nextCallback.confirmed || thread.nextCallback.status !== "scheduled") return false;
+  const atMs = Date.parse(thread.nextCallback.at);
+  if (!Number.isFinite(atMs)) return false;
+  const kstOffsetMs = 9 * 3600_000;
+  const kstNow = new Date(nowMs + kstOffsetMs);
+  const kstEndOfTodayUtcMs =
+    Date.UTC(kstNow.getUTCFullYear(), kstNow.getUTCMonth(), kstNow.getUTCDate(), 23, 59, 59, 999) -
+    kstOffsetMs;
+  return atMs <= kstEndOfTodayUtcMs;
+}
+
 /**
  * '🔥 관심 높음만 보기' 토글과 목록 필터가 동일하게 사용하는 SSOT.
+ * 익명 열람 스레드(`view_*`)는 절대 관심 높음으로 승격하지 않는다 (INBOX-01).
  */
 export function isPriorityHotThread(
   thread: InboxThreadItem | null | undefined
 ): boolean {
   if (!thread || thread.status === "revoked") return false;
+  if (isAnonymousViewerThread(thread)) return false;
   return (
     thread.status === "high_interest" ||
     thread.openCount >= 2 ||
@@ -479,6 +559,12 @@ export function formatDispatchChannelLabel(
 export function formatDispatchStatusBadge(
   status: InboxDispatchHistoryItem["status"] | string
 ): { label: string; cls: string } {
+  if (status === "approved_issued") {
+    return {
+      label: "승인됨 · 전용 링크 발급 · 전달 미확인",
+      cls: "border border-emerald-200 bg-emerald-50 text-emerald-900",
+    };
+  }
   if (status === "bounced") {
     return {
       label: "⚠️ 이메일 반송됨",
@@ -497,15 +583,33 @@ export function formatDispatchStatusBadge(
       cls: "border border-emerald-200 bg-emerald-100 text-emerald-900",
     };
   }
+  if (status === "manual_delivered") {
+    return {
+      label: "직접 전달 기록",
+      cls: "border border-teal-200 bg-teal-50 text-teal-900",
+    };
+  }
+  if (status === "simulated") {
+    return {
+      label: "시험 발송 · 실제 발송 0",
+      cls: "border border-amber-300 bg-amber-50 text-amber-950",
+    };
+  }
   if (status === "copied") {
     return {
-      label: "링크 복사됨",
+      label: "문구 복사됨",
       cls: "border border-sky-200 bg-sky-50 text-sky-900",
+    };
+  }
+  if (status === "copy_failed") {
+    return {
+      label: "문구 준비됨 · 복사 실패",
+      cls: "border border-amber-300 bg-amber-50 text-amber-950",
     };
   }
   if (status === "prepared") {
     return {
-      label: "링크 준비됨",
+      label: "문구 준비됨",
       cls: "border border-indigo-200 bg-indigo-50 text-indigo-900",
     };
   }
@@ -521,8 +625,14 @@ export function formatDispatchStatusBadge(
       cls: "border border-slate-200 bg-slate-50 text-slate-700",
     };
   }
+  if (status === "sent" || status === "accepted") {
+    return {
+      label: "이메일 발송 접수",
+      cls: "border border-blue-200 bg-blue-50 text-blue-900",
+    };
+  }
   return {
-    label: "발송 완료",
+    label: "기록됨",
     cls: "border border-slate-200 bg-slate-100 text-slate-800",
   };
 }
@@ -663,11 +773,7 @@ export function matchesInboxThreadFilter(
     return isAnonymousViewerThread(thread) && thread.status !== "pending_gate";
   }
   if (filter === "todo") {
-    return (
-      thread.status === "pending_gate" ||
-      thread.status === "high_interest" ||
-      thread.openCount >= 3
-    );
+    return thread.status === "pending_gate" || thread.gateStatus === "pending";
   }
   if (filter === "views" || filter === "viewed") {
     return (
@@ -716,21 +822,36 @@ export function normalizeServerThread(rawInput: unknown): InboxThreadItem {
   const parsedReason = parseRawGateReason(
     raw?.detail || raw?.reason || raw?.gateReason || raw?.cleanMessage
   );
+  const rawPhoneCandidate = String(
+    raw?.clientPhone || raw?.requesterPhone || parsedReason.requesterPhone || ""
+  ).trim();
+  const phone = sanitizeClientPhone(rawPhoneCandidate);
+  const rescuedEmailFromPhone = rawPhoneCandidate.includes("@") ? rawPhoneCandidate : "";
+  const resolvedNormalizedEmail =
+    typeof raw?.clientEmail === "string" && raw.clientEmail.trim()
+      ? raw.clientEmail.trim()
+      : typeof raw?.requester_email === "string" && raw.requester_email.trim()
+      ? raw.requester_email.trim()
+      : typeof raw?.requesterEmail === "string" && raw.requesterEmail.trim()
+      ? raw.requesterEmail.trim()
+      : typeof raw?.email === "string" && raw.email.trim()
+      ? raw.email.trim()
+      : parsedReason.requesterEmail || rescuedEmailFromPhone;
+  const rawIdStr = String(raw?.id || "");
+  const isAnonRaw =
+    rawIdStr.startsWith("view_") && !isValidCallPhone(phone) && !resolvedNormalizedEmail;
+
   const rawStatus = String(raw?.status || "active");
   const mappedStatus: InboxThreadItem["status"] =
     rawStatus === "pending_gate"
       ? "pending_gate"
       : rawStatus === "revoked"
       ? "revoked"
-      : rawStatus === "hot_lead" || rawStatus === "high_interest" || Number(raw?.openCount) >= 3
+      : !isAnonRaw &&
+        (rawStatus === "hot_lead" || rawStatus === "high_interest" || Number(raw?.openCount) >= 3)
       ? "high_interest"
       : "active";
 
-  const rawPhoneCandidate = String(
-    raw?.clientPhone || raw?.requesterPhone || parsedReason.requesterPhone || ""
-  ).trim();
-  const phone = sanitizeClientPhone(rawPhoneCandidate);
-  const rescuedEmailFromPhone = rawPhoneCandidate.includes("@") ? rawPhoneCandidate : "";
   const clientName =
     String(
       raw?.clientName ||
@@ -746,15 +867,16 @@ export function normalizeServerThread(rawInput: unknown): InboxThreadItem {
   const hasDealCard: boolean | undefined =
     typeof raw?.hasDealCard === "boolean" ? raw.hasDealCard : undefined;
   const openCountRaw = Math.max(0, Number(raw?.openCount ?? 0));
-  const rawIdStr = String(raw?.id || "");
   const hasActualView = openCountRaw > 0 || rawIdStr.startsWith("view_");
-  const cleanMessage =
-    String(
-      raw?.cleanMessage ||
-        parsedReason.cleanMessage ||
-        raw?.latestEvent ||
-        (hasActualView ? "상세 자료를 열람했습니다." : "")
-    ).trim() || (hasActualView ? "상세 자료를 열람했습니다." : "상담 이력을 확인해 주세요.");
+  const rawCleanMessage = String(
+    raw?.cleanMessage ?? parsedReason.cleanMessage ?? ""
+  ).trim();
+  const cleanMessage = isAnonRaw
+    ? ""
+    : rawCleanMessage === "상세 자료를 열람했습니다" ||
+      rawCleanMessage === "상세 자료를 열람했습니다."
+    ? ""
+    : rawCleanMessage;
 
   const focusedSections = Array.isArray(raw?.focusedSections)
     ? raw.focusedSections.filter((s: unknown): s is string => typeof s === "string" && s.trim().length > 0)
@@ -771,6 +893,12 @@ export function normalizeServerThread(rawInput: unknown): InboxThreadItem {
             ev?.eventType === "share"
               ? ev.eventType
               : "open",
+          ...(typeof ev?.sourceEventType === "string" && ev.sourceEventType
+            ? { sourceEventType: ev.sourceEventType }
+            : {}),
+          ...(typeof ev?.editionId === "string" && ev.editionId
+            ? { editionId: ev.editionId }
+            : {}),
           description:
             parseRawGateReason(ev?.description).cleanMessage ||
             String(ev?.description || "상세 자료를 열람했습니다."),
@@ -783,7 +911,7 @@ export function normalizeServerThread(rawInput: unknown): InboxThreadItem {
         {
           id: `ev-${raw?.id || Date.now()}`,
           eventType: "gate_request",
-          description: `IM 열람 요청: ${cleanMessage}`,
+          description: `IM 열람 요청: ${cleanMessage || "IM 열람을 요청했습니다."}`,
           timestamp: String(raw?.updatedAt || "방금"),
         },
       ]
@@ -865,6 +993,11 @@ export function normalizeServerThread(rawInput: unknown): InboxThreadItem {
               : "kakao_copy",
           title: String(d?.title || buildingTitle),
           status:
+            d?.status === "approved_issued" ||
+            d?.status === "accepted" ||
+            d?.status === "simulated" ||
+            d?.status === "manual_delivered" ||
+            d?.status === "copy_failed" ||
             d?.status === "bounced" ||
             d?.status === "complained" ||
             d?.status === "delivered" ||
@@ -889,16 +1022,7 @@ export function normalizeServerThread(rawInput: unknown): InboxThreadItem {
     id: String(raw?.id || `thread-${Date.now()}`),
     clientName,
     clientPhone: phone,
-    clientEmail:
-      typeof raw?.clientEmail === "string" && raw.clientEmail.trim()
-        ? raw.clientEmail.trim()
-        : typeof raw?.requester_email === "string" && raw.requester_email.trim()
-        ? raw.requester_email.trim()
-        : typeof raw?.requesterEmail === "string" && raw.requesterEmail.trim()
-        ? raw.requesterEmail.trim()
-        : typeof raw?.email === "string" && raw.email.trim()
-        ? raw.email.trim()
-        : parsedReason.requesterEmail || rescuedEmailFromPhone,
+    clientEmail: resolvedNormalizedEmail,
     transactionalBasis:
       raw?.transactionalBasis === "im_request" ||
       raw?.transactionalBasis === "property_inquiry" ||
@@ -924,10 +1048,11 @@ export function normalizeServerThread(rawInput: unknown): InboxThreadItem {
     buildingTitle,
     buildingId,
     latestEvent:
-      mappedStatus === "pending_gate"
-        ? `IM 열람 요청: ${cleanMessage}`
-        : cleanMessage,
-    detail: cleanMessage,
+      String(raw?.latestEvent || "").trim() ||
+      (mappedStatus === "pending_gate"
+        ? `IM 열람 요청: ${cleanMessage || "IM 열람을 요청했습니다."}`
+        : cleanMessage || (hasActualView ? "상세 자료를 열람했습니다." : "")),
+    detail: String(raw?.detail || "").trim() || cleanMessage,
     cleanMessage,
     gateStatus:
       raw?.gateStatus === "pending" || mappedStatus === "pending_gate"
@@ -968,6 +1093,10 @@ export function normalizeServerThread(rawInput: unknown): InboxThreadItem {
       : {}),
     ...(hasIm !== undefined ? { hasIm } : {}),
     ...(hasDealCard !== undefined ? { hasDealCard } : {}),
+    ...(typeof raw?.isArchived === "boolean" ? { isArchived: raw.isArchived } : {}),
+    ...(raw?.nextCallback && typeof raw.nextCallback === "object"
+      ? { nextCallback: raw.nextCallback as InboxThreadItem["nextCallback"] }
+      : {}),
   };
 }
 
@@ -1000,6 +1129,13 @@ export function getInboxStatusBadge(item: InboxThreadItem): {
     return {
       text: "요청 거절됨",
       cls: "bg-slate-200 text-slate-700 border border-slate-300",
+      tone: "muted",
+    };
+  }
+  if (isAnonymousViewerThread(item)) {
+    return {
+      text: `익명 열람 합계 ${item.openCount}회 · 고객 미확인`,
+      cls: "bg-slate-100 text-slate-700 border border-slate-200",
       tone: "muted",
     };
   }
@@ -1148,7 +1284,7 @@ export function groupAnonymousInboxThreads(
       openCount: totalOpens,
       dwellSeconds: totalDwell,
       events: mergedEvents,
-      status: totalOpens >= 2 ? "high_interest" : primary.status,
+      status: primary.status === "revoked" ? "revoked" : "active",
       latestEvent: `${cleanTitle} 자료를 총 ${totalOpens}회 열람했습니다 (같은 날 ${group.length}건 묶음)`,
     });
   }

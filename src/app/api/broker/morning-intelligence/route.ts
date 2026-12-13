@@ -34,9 +34,23 @@ const REGION_MAP: Record<string, { district: string; areaSignals: string[]; pnu:
 
 export async function GET(request: NextRequest) {
   try {
-    const region = request.nextUrl.searchParams.get("region") || "gbd";
+    const rawRegion = request.nextUrl.searchParams.get("region");
+    const region = rawRegion?.trim() || "gbd";
     const regionKey = region.toLowerCase();
-    const regionInfo = REGION_MAP[regionKey] || REGION_MAP.gbd;
+    const regionInfo = REGION_MAP[regionKey];
+    if (!regionInfo) {
+      return NextResponse.json(
+        {
+          success: false,
+          status: "unsupported_region",
+          statusLabel: "분석 자료 없음",
+          region,
+          error: `지원되지 않는 권역("${region}")입니다. 분석 자료 없음.`,
+        },
+        { status: 400 },
+      );
+    }
+    const officeId = request.nextUrl.searchParams.get("officeId")?.trim() || null;
     const { district, areaSignals, pnu, districtCode } = regionInfo;
 
     // ── 인증 ─────────────────────────────────────────────────────────────────
@@ -96,6 +110,13 @@ export async function GET(request: NextRequest) {
       serviceClient.from("magazine_editions").select("view_count, published_at").eq("broker_id", user.id).eq("status", "published").order("published_at", { ascending: false }).limit(3),
     ]);
 
+    // 실제 활성 구독자 수 집계 (가짜 12명 폴백 제거)
+    const { count: activeSubscriberCount } = await serviceClient
+      .from("magazine_subscribers")
+      .select("id", { count: "exact", head: true })
+      .eq("broker_id", user.id)
+      .eq("status", "active");
+
     // ── 내 매물 컨텍스트 ───────────────────────────────────────────────────────
     const myDeals = myDealCards.data || [];
     const myBuyers = myBuyerIntents.data || [];
@@ -121,9 +142,16 @@ export async function GET(request: NextRequest) {
       areaSignals.some(sig => tx.dong?.includes(sig) || tx.address?.includes(sig))
     );
 
-    // ── AI 브리핑 생성 (전체 데이터 소스 균형 배분) ─────────────────────────
-    // 뉴스를 토픽별로 그룹핑하여 AI에 전달
-    const newsItems = newsData.data || [];
+    // ── AI 브리핑 생성 (전체 데이터 소스 균형 배분, 권역 스코프 필터 우선) ───
+    // 뉴스를 현재 권역(district / areaSignals / regionKey)에 매칭되는 항목 우선으로 필터링
+    const allNewsItems = newsData.data || [];
+    const regionMatchedNews = allNewsItems.filter((n) => {
+      const regionsArr = Array.isArray(n.regions) ? n.regions.map((r: unknown) => String(r).toLowerCase()) : [];
+      if (regionsArr.includes(regionKey) || regionsArr.includes(district.toLowerCase())) return true;
+      const text = `${n.title ?? ""} ${n.summary ?? ""}`;
+      return text.includes(district) || areaSignals.some((sig) => text.includes(sig));
+    });
+    const newsItems = regionMatchedNews.length > 0 ? regionMatchedNews : allNewsItems;
     const topicGroups: Record<string, typeof newsItems> = {};
     for (const n of newsItems) {
       const t = n.topic || "market_trend";
@@ -342,47 +370,76 @@ ${magazineSummary}
       source: "한국부동산원",
     } : null;
 
-    // ── 복합 투자자 심리 지수 ────────────────────────────────────────────────
+    // ── 복합 투자자 심리 지수 (관측 부재 시 50 하드코딩 금지) ──────────────
     // (A) 뉴스 심리 40%: bullish=80 / neutral=50 / bearish=20
     const newsSentimentMap: Record<string, number> = { bullish: 80, neutral: 50, bearish: 20 };
     const newsScores = newsItems
-      .filter(n => n.sentiment)
-      .map(n => newsSentimentMap[n.sentiment as string] ?? 50);
-    const newsSentiment = newsScores.length > 0
-      ? newsScores.reduce((a, b) => a + b, 0) / newsScores.length
-      : 50;
+      .filter((n) => n.sentiment && n.sentiment in newsSentimentMap)
+      .map((n) => newsSentimentMap[n.sentiment as string]);
+    const newsSentiment =
+      newsScores.length > 0
+        ? newsScores.reduce((a, b) => a + b, 0) / newsScores.length
+        : null;
 
     // (B) 경매 최저가율 30%: minimum_bid / appraised_value (낙찰가율 프록시)
     const auctionRatios = (dbAuctions.data || [])
-      .filter(a => Number(a.appraised_value) > 0)
-      .map(a => Math.min(100, (Number(a.minimum_bid) / Number(a.appraised_value)) * 100));
-    const auctionSentiment = auctionRatios.length > 0
-      ? auctionRatios.reduce((a, b) => a + b, 0) / auctionRatios.length
-      : 50;
+      .filter((a) => Number(a.appraised_value) > 0)
+      .map((a) => Math.min(100, (Number(a.minimum_bid) / Number(a.appraised_value)) * 100));
+    const auctionSentiment =
+      auctionRatios.length > 0
+        ? auctionRatios.reduce((a, b) => a + b, 0) / auctionRatios.length
+        : null;
 
-    // (C) 거래량 변화율 30%: 최근 30일 vs 이전 30일
+    // (C) 거래량 변화율 30%: 최근 30일 vs 이전 30일 ("0건에서 N건" 표기 포함)
     const recentCount = recentTxCount?.count ?? 0;
     const prevCount = prevTxCount?.count ?? 0;
-    const volumeChange = prevCount > 0 ? ((recentCount / prevCount) - 1) * 100 : 0;
-    const volumeSentiment = Math.min(100, Math.max(0, 50 + volumeChange));
+    const volumeTransition =
+      prevCount === recentCount ? `${recentCount}건 유지` : `${prevCount}건에서 ${recentCount}건`;
+    const volumeChangePct =
+      prevCount > 0 ? Math.round((((recentCount / prevCount) - 1) * 100) * 10) / 10 : null;
+    const volumeSentiment =
+      prevCount > 0
+        ? Math.min(100, Math.max(0, 50 + ((recentCount / prevCount) - 1) * 100))
+        : recentCount > 0
+          ? 70
+          : null;
 
-    // 복합 지수 (0~100)
-    const averageSentiment = Math.round(
-      newsSentiment * 0.4 + auctionSentiment * 0.3 + volumeSentiment * 0.3
-    );
+    const weightedParts: Array<{ score: number; weight: number }> = [];
+    if (newsSentiment != null) weightedParts.push({ score: newsSentiment, weight: 0.4 });
+    if (auctionSentiment != null) weightedParts.push({ score: auctionSentiment, weight: 0.3 });
+    if (volumeSentiment != null) weightedParts.push({ score: volumeSentiment, weight: 0.3 });
+
+    const totalWeight = weightedParts.reduce((sum, p) => sum + p.weight, 0);
+    const averageSentiment =
+      totalWeight > 0
+        ? Math.round(weightedParts.reduce((sum, p) => sum + p.score * p.weight, 0) / totalWeight)
+        : null;
     const sentimentDataPoints = {
       newsCount: newsScores.length,
       auctionCount: auctionRatios.length,
       recentTxCount: recentCount,
       prevTxCount: prevCount,
+      volumeTransition,
+      volumeChangePct,
+      dataStatus: averageSentiment != null ? ("observed" as const) : ("insufficient_data" as const),
     };
 
-    const sentimentStatus = averageSentiment >= 70 ? "과열 (Overheated)" : averageSentiment <= 40 ? "위축 (Contracted)" : "보합 (Neutral)";
-    const sentimentDescription = averageSentiment >= 70
-      ? "매도호가가 상승하고 리모델링 목적의 선매수 문의가 가열되는 국면입니다."
-      : averageSentiment <= 40
-        ? "임차 공실 경계감과 이자 부담으로 매수 결정이 보류되는 시점입니다."
-        : "매도인과 매수인 간 호가 갭이 존재하여 관망세가 짙은 구간입니다.";
+    const sentimentStatus =
+      averageSentiment == null
+        ? "분석 자료 없음"
+        : averageSentiment >= 70
+          ? "과열 (Overheated)"
+          : averageSentiment <= 40
+            ? "위축 (Contracted)"
+            : "보합 (Neutral)";
+    const sentimentDescription =
+      averageSentiment == null
+        ? "최근 30일 실거래·경매·뉴스 관측 표본이 부족하여 심리 지수를 산출하지 않았습니다."
+        : averageSentiment >= 70
+          ? "매도호가가 상승하고 리모델링 목적의 선매수 문의가 가열되는 국면입니다."
+          : averageSentiment <= 40
+            ? "임차 공실 경계감과 이자 부담으로 매수 결정이 보류되는 시점입니다."
+            : "매도인과 매수인 간 호가 갭이 존재하여 관망세가 짙은 구간입니다.";
 
     // ── 공시지가 ───────────────────────────────────────────────────────────────
     const landPriceArr = landPrices.data || [];
@@ -439,6 +496,14 @@ ${magazineSummary}
       success: true,
       region,
       district,
+      scope: {
+        region: regionKey,
+        district,
+        periodStart: thirtyDaysAgo,
+        periodEnd: new Date().toISOString().split("T")[0],
+        brokerId: user.id,
+        officeId,
+      },
       sharingUrl,
       brokerSlug,
       myStats: {
@@ -446,7 +511,7 @@ ${magazineSummary}
         buyerCount: myBuyers.length,
         magazineStats: {
           viewCount: Number(avgViews) || 0,
-          subscriberCount: (brokerProfileResult?.data as any)?.subscriber_count || 12, // Dummy fallback if field missing
+          subscriberCount: activeSubscriberCount ?? 0,
           lastPublishDate: myMagazines.length > 0 && myMagazines[0].published_at 
             ? new Date(myMagazines[0].published_at).toISOString().slice(0, 10) 
             : undefined

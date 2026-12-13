@@ -436,6 +436,9 @@ export function appendCrmAndSubscriberThreads(
     const corrMsg =
       (bId && inboxState.correctionNotices?.[bId]?.message) || inboxState.correctionNotices?.[tid]?.message || '';
 
+    const customCallback = ctx.nextCallbackByThreadId?.get(tid) || (strippedId ? ctx.nextCallbackByThreadId?.get(strippedId) : undefined);
+    const customArchived = Boolean(ctx.archivedThreadIds && (ctx.archivedThreadIds.has(tid) || (strippedId && ctx.archivedThreadIds.has(strippedId))));
+
     threads.push({
       id: tid,
       ...(strippedId || rawId ? { crmClientId: strippedId || rawId } : {}),
@@ -480,6 +483,17 @@ export function appendCrmAndSubscriberThreads(
       tags,
       ...(resolvedHasIm !== undefined ? { hasIm: resolvedHasIm } : {}),
       ...(resolvedHasDealCard !== undefined ? { hasDealCard: resolvedHasDealCard } : {}),
+      ...(customArchived ? { isArchived: true } : {}),
+      ...(customCallback
+        ? {
+            nextCallback: {
+              at: customCallback.at,
+              action: customCallback.action || '',
+              confirmed: customCallback.confirmed,
+              status: customCallback.status,
+            },
+          }
+        : {}),
       events: [
         ...customViews.scopedViews.map((vRaw: unknown) => {
           const v = asRecord(vRaw);
@@ -489,10 +503,12 @@ export function appendCrmAndSubscriberThreads(
           return {
             id: `ev-view-${String(v.id || '')}`,
             eventType: dwellSec > 0 ? ('dwell' as const) : ('open' as const),
+            sourceEventType: typeof v.event_type === 'string' ? v.event_type : undefined,
+            ...(typeof v.editionId === 'string' && v.editionId ? { editionId: v.editionId } : {}),
             description:
               dwellSec > 0
                 ? `자료 ${dwellSec}초 열람${secViewed ? ` (${formatImSectionLabel(secViewed)})` : ''}`
-                : `${secName || formatImSectionLabel(secViewed) || '추천 매물'} 링크 열람`,
+                : `${secName || formatImSectionLabel(secViewed) || (typeof v.label === 'string' && v.label) || '추천 매물'} 링크 열람`,
             timestamp: formatRelativeKo(typeof v.created_at === 'string' ? v.created_at : '') || '방금',
             sectionName: secName || formatImSectionLabel(secViewed),
           };
@@ -701,6 +717,9 @@ export function appendCrmAndSubscriberThreads(
     const lastSubActivityAt = String(firstSubNote?.createdAt || row?.created_at || '');
     const subViewStats = aggregateThreadViews(viewItems, subTid, '', false);
 
+    const subCallback = ctx.nextCallbackByThreadId?.get(subTid) || ctx.nextCallbackByThreadId?.get(rawSubId);
+    const subArchived = Boolean(ctx.archivedThreadIds && (ctx.archivedThreadIds.has(subTid) || ctx.archivedThreadIds.has(rawSubId)));
+
     threads.push({
       id: subTid,
       clientName: displayName,
@@ -738,7 +757,36 @@ export function appendCrmAndSubscriberThreads(
       focusedSections: subViewStats.focusedSections,
       newsletterSubscribed: effectiveSubscribed,
       newsletterStatus: subNewsletterStatus,
+      ...(subArchived ? { isArchived: true } : {}),
+      ...(subCallback
+        ? {
+            nextCallback: {
+              at: subCallback.at,
+              action: subCallback.action || '',
+              confirmed: subCallback.confirmed,
+              status: subCallback.status,
+            },
+          }
+        : {}),
       events: [
+        ...subViewStats.scopedViews.map((vRaw: unknown) => {
+          const v = asRecord(vRaw);
+          const dwellSec = Number(v.dwellSeconds ?? 0);
+          const secViewed = typeof v.sectionViewed === 'string' ? v.sectionViewed : null;
+          const secName = typeof v.sectionName === 'string' ? v.sectionName : '';
+          return {
+            id: `ev-view-${String(v.id || '')}`,
+            eventType: dwellSec > 0 ? ('dwell' as const) : ('open' as const),
+            sourceEventType: typeof v.event_type === 'string' ? v.event_type : undefined,
+            ...(typeof v.editionId === 'string' && v.editionId ? { editionId: v.editionId } : {}),
+            description:
+              dwellSec > 0
+                ? `자료 ${dwellSec}초 열람${secViewed ? ` (${formatImSectionLabel(secViewed)})` : ''}`
+                : `${secName || formatImSectionLabel(secViewed) || (typeof v.label === 'string' && v.label) || '뉴스레터를 열람했습니다'}`,
+            timestamp: formatRelativeKo(typeof v.created_at === 'string' ? v.created_at : '') || '방금',
+            sectionName: secName || formatImSectionLabel(secViewed),
+          };
+        }),
         ...subNotes.map((nRaw: unknown) => {
           const n = asRecord(nRaw);
           return {
@@ -873,7 +921,9 @@ export function attachDispatchAndFilterThreads(params: {
         return true;
       case 'todo':
       case 'requests':
-        return t.status === 'pending_gate' || t.gateStatus === 'pending' || !t.isRead;
+        return t.status === 'pending_gate' || t.gateStatus === 'pending';
+      case 'archived':
+        return t.isArchived === true;
       case 'viewed':
       case 'views':
         return openCount > 0 || dwellSeconds > 0 || t.status === 'high_interest' || isAnonView;

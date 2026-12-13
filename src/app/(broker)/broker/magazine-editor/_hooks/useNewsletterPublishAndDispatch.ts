@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { AssignableDealItem } from "@/components/magazine-editor/DealSlotAssigner";
 import { getNextPublishHint } from "@/components/magazine-editor/MagazinePublishChecklist";
 import type { NewsletterTargetSegment } from "@/components/broker/studio/SendListSummaryBar";
@@ -28,6 +28,16 @@ import {
   type StatusBannerState,
 } from "../_components/magazine-workspace-types";
 import type { SendDeliveryMode } from "../_components/NewsletterSendStepPanel";
+
+export interface OfflineReplyEntry {
+  id: string;
+  editionId: string | null;
+  clientKey: string;
+  clientName: string;
+  channel: "phone" | "kakao";
+  note: string;
+  loggedAt: string;
+}
 import type {
   DeliveryReceiptRowItem,
   DistributionSummaryRowItem,
@@ -94,6 +104,9 @@ export interface UseNewsletterPublishAndDispatchParams {
   isSectionEnabled: (id: string) => boolean;
   targetSegment: NewsletterTargetSegment;
   sendMode: SendDeliveryMode;
+  subscriberCount?: number;
+  selectedAudienceCount?: number;
+  eligibleAudienceCount?: number;
   brokerId: string;
   brokerSlug: string;
   setBrokerSlug: React.Dispatch<React.SetStateAction<string>>;
@@ -173,6 +186,9 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
     isSectionEnabled,
     targetSegment,
     sendMode,
+    subscriberCount = 0,
+    selectedAudienceCount,
+    eligibleAudienceCount,
     brokerId,
     brokerSlug,
     setBrokerSlug,
@@ -192,8 +208,17 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
   } = p;
 
   const [sending, setSending] = useState<boolean>(false);
+  const actionLockRef = useRef<boolean>(false);
+  const editionIdRef = useRef<string | null>(editionId);
+  editionIdRef.current = editionId;
+  const pendingClientRequestRef = useRef<{ key: string; id: string } | null>(null);
+
   const [historyReceipts, setHistoryReceipts] = useState<DeliveryReceiptRowItem[]>([]);
   const [historyDistributions, setHistoryDistributions] = useState<DistributionSummaryRowItem[]>([]);
+  const [deliveredRecipientIds, setDeliveredRecipientIds] = useState<string[]>([]);
+  const [meaningfulReplierIds, setMeaningfulReplierIds] = useState<string[]>([]);
+  const [offlineReplies, setOfflineReplies] = useState<OfflineReplyEntry[]>([]);
+  const [historyScope, setHistoryScope] = useState<"edition" | "all">("edition");
   const [historyLoading, setHistoryLoading] = useState<boolean>(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [cancellingSchedule, setCancellingSchedule] = useState<boolean>(false);
@@ -202,66 +227,151 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
     dryRun: boolean;
     hasResendKey: boolean;
   } | null>(null);
+  const sendRuntimeFetchedRef = useRef<boolean>(false);
   const [distributeOutcome, setDistributeOutcome] = useState<DistributeOutcomeCardData | null>(null);
 
-  const fetchHistoryAnalytics = useCallback(async (opts?: { silent?: boolean }) => {
-    if (typeof fetch === "undefined") return;
-    if (!opts?.silent) {
-      setHistoryLoading(true);
-      setHistoryError(null);
-    }
-    try {
-      const res = await fetch("/api/broker/magazine/analytics?tier=warm", {
-        cache: "no-store",
+  const resolvedAudienceCount = selectedAudienceCount ?? subscriberCount;
+  const resolvedEligibleCount = eligibleAudienceCount ?? resolvedAudienceCount;
+  const emailBlocked =
+    subscriberCount === 0 ||
+    resolvedAudienceCount === 0 ||
+    resolvedEligibleCount === 0 ||
+    Boolean(
+      sendRuntimeStatus &&
+        (!sendRuntimeStatus.sendEnabled || !sendRuntimeStatus.hasResendKey),
+    );
+
+  const applyRuntimeStatusIfChanged = useCallback(
+    (rawStatus: { sendEnabled?: unknown; dryRun?: unknown; hasResendKey?: unknown } | null | undefined) => {
+      if (
+        !rawStatus ||
+        typeof rawStatus !== "object" ||
+        typeof rawStatus.sendEnabled !== "boolean" ||
+        typeof rawStatus.dryRun !== "boolean" ||
+        typeof rawStatus.hasResendKey !== "boolean"
+      ) {
+        return;
+      }
+      const next = {
+        sendEnabled: rawStatus.sendEnabled,
+        dryRun: rawStatus.dryRun,
+        hasResendKey: rawStatus.hasResendKey,
+      };
+      sendRuntimeFetchedRef.current = true;
+      setSendRuntimeStatus((prev) => {
+        if (
+          prev &&
+          prev.sendEnabled === next.sendEnabled &&
+          prev.dryRun === next.dryRun &&
+          prev.hasResendKey === next.hasResendKey
+        ) {
+          return prev;
+        }
+        return next;
       });
-      if (!res.ok) {
-        if (!opts?.silent) {
-          setHistoryError("발송·수신확인 내역을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.");
+    },
+    [],
+  );
+
+  const fetchHistoryAnalytics = useCallback(
+    async (opts?: { silent?: boolean; scope?: "edition" | "all" }) => {
+      if (typeof fetch === "undefined") return;
+      const effectiveScope = opts?.scope ?? historyScope;
+      if (effectiveScope === "edition" && !editionId && !opts?.silent) {
+        setHistoryReceipts([]);
+        setHistoryDistributions([]);
+        setDeliveredRecipientIds([]);
+        setMeaningfulReplierIds([]);
+        setHistoryError(null);
+        setHistoryLoading(false);
+        if (!sendRuntimeFetchedRef.current) {
+          try {
+            const res = await fetch("/api/broker/magazine/analytics?tier=warm", {
+              cache: "no-store",
+            });
+            if (res.ok) {
+              const json = (await res.json().catch(() => null)) as {
+                sendRuntimeStatus?: { sendEnabled?: unknown; dryRun?: unknown; hasResendKey?: unknown } | null;
+              } | null;
+              applyRuntimeStatusIfChanged(json?.sendRuntimeStatus);
+            }
+          } catch {
+            // silent runtime probe failure
+          }
         }
         return;
       }
-      const json = (await res.json().catch(() => null)) as {
-        deliveryReceipts?: unknown;
-        recentDistributions?: unknown;
-        sendRuntimeStatus?: {
-          sendEnabled?: unknown;
-          dryRun?: unknown;
-          hasResendKey?: unknown;
-        } | null;
-      } | null;
-      if (
-        json?.sendRuntimeStatus &&
-        typeof json.sendRuntimeStatus === "object" &&
-        typeof json.sendRuntimeStatus.sendEnabled === "boolean" &&
-        typeof json.sendRuntimeStatus.dryRun === "boolean" &&
-        typeof json.sendRuntimeStatus.hasResendKey === "boolean"
-      ) {
-        setSendRuntimeStatus({
-          sendEnabled: json.sendRuntimeStatus.sendEnabled,
-          dryRun: json.sendRuntimeStatus.dryRun,
-          hasResendKey: json.sendRuntimeStatus.hasResendKey,
+
+      if (!opts?.silent) {
+        setHistoryLoading(true);
+        setHistoryError(null);
+      }
+      try {
+        const query =
+          effectiveScope === "edition" && editionId
+            ? `/api/broker/magazine/analytics?tier=warm&editionId=${encodeURIComponent(editionId)}`
+            : "/api/broker/magazine/analytics?tier=warm";
+        const res = await fetch(query, {
+          cache: "no-store",
         });
+        if (!res.ok) {
+          if (!opts?.silent) {
+            setHistoryError("발송·수신확인 내역을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.");
+          }
+          return;
+        }
+        const json = (await res.json().catch(() => null)) as {
+          deliveryReceipts?: unknown;
+          recentDistributions?: unknown;
+          deliveredRecipientIds?: unknown;
+          meaningfulReplierIds?: unknown;
+          offlineReplies?: unknown;
+          sendRuntimeStatus?: {
+            sendEnabled?: unknown;
+            dryRun?: unknown;
+            hasResendKey?: unknown;
+          } | null;
+        } | null;
+        applyRuntimeStatusIfChanged(json?.sendRuntimeStatus);
+        if (!opts?.silent) {
+          setHistoryReceipts(
+            Array.isArray(json?.deliveryReceipts)
+              ? (json.deliveryReceipts as DeliveryReceiptRowItem[])
+              : [],
+          );
+          setHistoryDistributions(
+            Array.isArray(json?.recentDistributions)
+              ? (json.recentDistributions as DistributionSummaryRowItem[])
+              : [],
+          );
+          setDeliveredRecipientIds(
+            Array.isArray(json?.deliveredRecipientIds)
+              ? (json.deliveredRecipientIds.filter((id): id is string => typeof id === "string"))
+              : [],
+          );
+          setMeaningfulReplierIds(
+            Array.isArray(json?.meaningfulReplierIds)
+              ? (json.meaningfulReplierIds.filter((id): id is string => typeof id === "string"))
+              : [],
+          );
+          setOfflineReplies(
+            Array.isArray(json?.offlineReplies)
+              ? (json.offlineReplies as OfflineReplyEntry[])
+              : [],
+          );
+        }
+      } catch {
+        if (!opts?.silent) {
+          setHistoryError("네트워크 연결을 확인한 뒤 다시 시도해 주세요.");
+        }
+      } finally {
+        if (!opts?.silent) {
+          setHistoryLoading(false);
+        }
       }
-      setHistoryReceipts(
-        Array.isArray(json?.deliveryReceipts)
-          ? (json.deliveryReceipts as DeliveryReceiptRowItem[])
-          : [],
-      );
-      setHistoryDistributions(
-        Array.isArray(json?.recentDistributions)
-          ? (json.recentDistributions as DistributionSummaryRowItem[])
-          : [],
-      );
-    } catch {
-      if (!opts?.silent) {
-        setHistoryError("네트워크 연결을 확인한 뒤 다시 시도해 주세요.");
-      }
-    } finally {
-      if (!opts?.silent) {
-        setHistoryLoading(false);
-      }
-    }
-  }, []);
+    },
+    [applyRuntimeStatusIfChanged, editionId, historyScope],
+  );
 
   const handleCancelSchedule = useCallback(async () => {
     if (cancellingSchedule) return;
@@ -307,10 +417,11 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
       void fetchHistoryAnalytics();
       return;
     }
-    if (activeStep === "send" && sendRuntimeStatus === null) {
+    if (activeStep === "send" && !sendRuntimeFetchedRef.current) {
+      sendRuntimeFetchedRef.current = true;
       void fetchHistoryAnalytics({ silent: true });
     }
-  }, [activeStep, fetchHistoryAnalytics, sendRuntimeStatus]);
+  }, [activeStep, fetchHistoryAnalytics]);
 
   const handleServerSave = useCallback(
     async (opts?: {
@@ -324,12 +435,13 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
       errorBanner?: StatusBannerState;
     }> => {
       const fallbackIsoDate = resolveFallbackIssueIsoDate(issueDateStr, autoMeta.dateStr);
+      const currentEditionId = editionIdRef.current;
 
       if (savingLockRef.current) {
         return {
           ok: false,
           publicUrl: publishedUrl,
-          savedEditionId: editionId,
+          savedEditionId: currentEditionId,
           savedIssueDate: fallbackIsoDate,
         };
       }
@@ -339,7 +451,7 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
 
       const issueSlug = effectiveSlotSlug;
       const hasPublishedCollision =
-        !editionId &&
+        !currentEditionId &&
         editions.some(
           (e) =>
             e.status === "published" &&
@@ -359,7 +471,7 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
         const trimmedRegionFocus = regionFocus.trim();
         const requestBody = {
           ...buildIssueRequestBody({
-            editionId,
+            editionId: currentEditionId,
             cadence,
             autoMeta,
             fallbackIsoDate,
@@ -402,7 +514,7 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
             brokerId,
             brokerSlug,
             scopeUidHint: scopeUidRef.current,
-            editionId,
+            editionId: currentEditionId,
             issueSlug,
             fallbackIsoDate,
             shouldSaveAsDraft,
@@ -428,6 +540,7 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
           });
           if (parsed.returnedSlug) setBrokerSlug(parsed.returnedSlug);
           if (parsed.nextId) {
+            editionIdRef.current = parsed.nextId;
             setEditionId(parsed.nextId);
             setDraftSlotSlugOverride(null);
           }
@@ -497,7 +610,7 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
         let errorStatus = res.status;
         let errorJson = await res.json().then((v) => v, () => null);
 
-        if (!shouldSaveAsDraft && res.status === 404 && editionId) {
+        if (!shouldSaveAsDraft && res.status === 404 && currentEditionId) {
           const basePublishPatch = buildPublishPatchBody({
             isPublished,
             fallbackIsoDate,
@@ -527,7 +640,7 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
                   },
                 }
               : { ...basePublishPatch, regionFocus: trimmedRegionFocus };
-          const patchRes = await fetch(`/api/magazine/editions/${encodeURIComponent(editionId)}/publish`, {
+          const patchRes = await fetch(`/api/magazine/editions/${encodeURIComponent(currentEditionId)}/publish`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(publishPatchBody),
@@ -539,10 +652,10 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
               brokerSlug,
               fallbackIsoDate,
               fallbackAnchorDate: autoMeta.dateStr,
-              editionId,
+              editionId: currentEditionId,
               targetSegment,
             });
-            serverRegionFocusByIdRef.current.set(editionId, trimmedRegionFocus);
+            serverRegionFocusByIdRef.current.set(currentEditionId, trimmedRegionFocus);
             setPublishedUrl(fallbackUrl);
             setIsPublished(true);
             setLocalStorageMode("none");
@@ -551,7 +664,7 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
             return {
               ok: true,
               publicUrl: fallbackUrl,
-              savedEditionId: editionId,
+              savedEditionId: currentEditionId,
               savedIssueDate: fallbackIsoDate,
             };
           }
@@ -660,63 +773,69 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
   }, [handleServerSave, isPublished, setStatusBanner]);
 
   const handleCopyLink = useCallback(async () => {
-    const existingUrl = appendTargetSegmentToUrl(publishedUrl, targetSegment);
-    const needsServerSave =
-      !existingUrl ||
-      !isPublished ||
-      saveState === "dirty" ||
-      saveState === "error" ||
-      saveState === "conflict";
+    if (actionLockRef.current) return;
+    actionLockRef.current = true;
+    try {
+      const existingUrl = appendTargetSegmentToUrl(publishedUrl, targetSegment);
+      const needsServerSave =
+        !existingUrl ||
+        !isPublished ||
+        saveState === "dirty" ||
+        saveState === "error" ||
+        saveState === "conflict";
 
-    if (needsServerSave && !headline.trim()) {
-      handleSelectStep("title", { preserveBanner: true });
-      setStatusBanner({
-        tone: "error",
-        message: "표지 제목을 입력하면 바로 보낼 수 있어요",
+      if (needsServerSave && !headline.trim()) {
+        handleSelectStep("title", { preserveBanner: true });
+        setStatusBanner({
+          tone: "error",
+          message: "표지 제목을 입력하면 바로 보낼 수 있어요",
+        });
+        return;
+      }
+
+      if (!needsServerSave && existingUrl) {
+        const copied = await copyText(existingUrl);
+        if (copied) {
+          setStatusBanner({ tone: "success", message: "링크를 복사했어요" });
+        } else {
+          setStatusBanner({
+            tone: "error",
+            message: COPY_FAILED_MESSAGE,
+            fallbackUrl: existingUrl,
+          });
+        }
+        return;
+      }
+
+      let saveErrorBanner: StatusBannerState | null = null;
+      const { ok, text: resolvedCopiedUrl } = await copyTextFromPromise(async () => {
+        const saved = await handleServerSave({ saveAsDraft: false });
+        if (!saved.ok || !saved.publicUrl) {
+          saveErrorBanner = saved.errorBanner ?? {
+            tone: "error",
+            message: "아직 뉴스레터 주소를 만들지 못했어요. 잠시 후 다시 시도해 주세요.",
+          };
+          return null;
+        }
+        return appendTargetSegmentToUrl(saved.publicUrl, targetSegment);
       });
-      return;
-    }
 
-    if (!needsServerSave && existingUrl) {
-      const copied = await copyText(existingUrl);
-      if (copied) {
+      if (saveErrorBanner) {
+        setStatusBanner(saveErrorBanner);
+        return;
+      }
+
+      if (ok) {
         setStatusBanner({ tone: "success", message: "링크를 복사했어요" });
       } else {
         setStatusBanner({
           tone: "error",
           message: COPY_FAILED_MESSAGE,
-          fallbackUrl: existingUrl,
+          fallbackUrl: resolvedCopiedUrl ?? undefined,
         });
       }
-      return;
-    }
-
-    let saveErrorBanner: StatusBannerState | null = null;
-    const { ok, text: resolvedCopiedUrl } = await copyTextFromPromise(async () => {
-      const saved = await handleServerSave({ saveAsDraft: false });
-      if (!saved.ok || !saved.publicUrl) {
-        saveErrorBanner = saved.errorBanner ?? {
-          tone: "error",
-          message: "아직 뉴스레터 주소를 만들지 못했어요. 잠시 후 다시 시도해 주세요.",
-        };
-        return null;
-      }
-      return appendTargetSegmentToUrl(saved.publicUrl, targetSegment);
-    });
-
-    if (saveErrorBanner) {
-      setStatusBanner(saveErrorBanner);
-      return;
-    }
-
-    if (ok) {
-      setStatusBanner({ tone: "success", message: "링크를 복사했어요" });
-    } else {
-      setStatusBanner({
-        tone: "error",
-        message: COPY_FAILED_MESSAGE,
-        fallbackUrl: resolvedCopiedUrl ?? undefined,
-      });
+    } finally {
+      actionLockRef.current = false;
     }
   }, [
     handleSelectStep,
@@ -730,84 +849,90 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
   ]);
 
   const handleCopyKakaoGreeting = useCallback(async () => {
-    if (!headline.trim()) {
-      handleSelectStep("title", { preserveBanner: true });
-      setStatusBanner({
-        tone: "error",
-        message: "표지 제목을 입력하면 바로 보낼 수 있어요",
-      });
-      return;
-    }
+    if (actionLockRef.current) return;
+    actionLockRef.current = true;
+    try {
+      if (!headline.trim()) {
+        handleSelectStep("title", { preserveBanner: true });
+        setStatusBanner({
+          tone: "error",
+          message: "표지 제목을 입력하면 바로 보낼 수 있어요",
+        });
+        return;
+      }
 
-    const existingUrl = appendTargetSegmentToUrl(publishedUrl, targetSegment);
-    const needsServerSave =
-      !existingUrl ||
-      !isPublished ||
-      saveState === "dirty" ||
-      saveState === "error" ||
-      saveState === "conflict";
+      const existingUrl = appendTargetSegmentToUrl(publishedUrl, targetSegment);
+      const needsServerSave =
+        !existingUrl ||
+        !isPublished ||
+        saveState === "dirty" ||
+        saveState === "error" ||
+        saveState === "conflict";
 
-    if (!needsServerSave && existingUrl) {
-      const greetingText = buildNewsletterKakaoGreeting({
-        headline: headline.trim(),
-        briefingBody,
-        publicUrl: existingUrl,
-        brokerName,
-        brokerOffice,
-        brokerPhone,
-        cadence,
+      if (!needsServerSave && existingUrl) {
+        const greetingText = buildNewsletterKakaoGreeting({
+          headline: headline.trim(),
+          briefingBody,
+          publicUrl: existingUrl,
+          brokerName,
+          brokerOffice,
+          brokerPhone,
+          cadence,
+        });
+        const copied = await copyText(greetingText);
+        if (copied) {
+          setStatusBanner({ tone: "success", message: "카카오톡 인사말을 복사했어요" });
+        } else {
+          setStatusBanner({
+            tone: "error",
+            message: COPY_FAILED_MESSAGE,
+            fallbackUrl: existingUrl,
+          });
+        }
+        return;
+      }
+
+      let saveErrorBanner: StatusBannerState | null = null;
+      let resolvedTargetUrl: string | undefined;
+      const { ok } = await copyTextFromPromise(async () => {
+        const saved = await handleServerSave({ saveAsDraft: false });
+        if (!saved.ok || !saved.publicUrl) {
+          saveErrorBanner = saved.errorBanner ?? {
+            tone: "error",
+            message: "아직 뉴스레터 주소를 만들지 못했어요. 잠시 후 다시 시도해 주세요.",
+          };
+          return null;
+        }
+        const nextUrl = appendTargetSegmentToUrl(saved.publicUrl, targetSegment);
+        if (!nextUrl) return null;
+        resolvedTargetUrl = nextUrl;
+        return buildNewsletterKakaoGreeting({
+          headline: headline.trim(),
+          briefingBody,
+          publicUrl: nextUrl,
+          brokerName,
+          brokerOffice,
+          brokerPhone,
+          cadence,
+        });
       });
-      const copied = await copyText(greetingText);
-      if (copied) {
+
+      if (saveErrorBanner) {
+        setStatusBanner(saveErrorBanner);
+        return;
+      }
+
+      if (ok) {
         setStatusBanner({ tone: "success", message: "카카오톡 인사말을 복사했어요" });
       } else {
         setStatusBanner({
           tone: "error",
           message: COPY_FAILED_MESSAGE,
-          fallbackUrl: existingUrl,
+          fallbackUrl: resolvedTargetUrl,
         });
       }
-      return;
-    }
-
-    let saveErrorBanner: StatusBannerState | null = null;
-    let resolvedTargetUrl: string | undefined;
-    const { ok } = await copyTextFromPromise(async () => {
-      const saved = await handleServerSave({ saveAsDraft: false });
-      if (!saved.ok || !saved.publicUrl) {
-        saveErrorBanner = saved.errorBanner ?? {
-          tone: "error",
-          message: "아직 뉴스레터 주소를 만들지 못했어요. 잠시 후 다시 시도해 주세요.",
-        };
-        return null;
-      }
-      const nextUrl = appendTargetSegmentToUrl(saved.publicUrl, targetSegment);
-      if (!nextUrl) return null;
-      resolvedTargetUrl = nextUrl;
-      return buildNewsletterKakaoGreeting({
-        headline: headline.trim(),
-        briefingBody,
-        publicUrl: nextUrl,
-        brokerName,
-        brokerOffice,
-        brokerPhone,
-        cadence,
-      });
-    });
-
-    if (saveErrorBanner) {
-      setStatusBanner(saveErrorBanner);
-      return;
-    }
-
-    if (ok) {
-      setStatusBanner({ tone: "success", message: "카카오톡 인사말을 복사했어요" });
-    } else {
-      setStatusBanner({
-        tone: "error",
-        message: COPY_FAILED_MESSAGE,
-        fallbackUrl: resolvedTargetUrl,
-      });
+    } finally {
+      actionLockRef.current = false;
     }
   }, [
     briefingBody,
@@ -826,64 +951,70 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
   ]);
 
   const handleKakaoShare = useCallback(async () => {
-    if (!headline.trim()) {
-      handleSelectStep("title", { preserveBanner: true });
-      setStatusBanner({
-        tone: "error",
-        message: "표지 제목을 입력하면 바로 보낼 수 있어요",
-      });
-      return;
-    }
-
-    let targetUrl = appendTargetSegmentToUrl(publishedUrl, targetSegment);
-    let shareIssueDate = issueDateStr;
-    const needsServerSave =
-      !targetUrl || !isPublished || saveState === "dirty" || saveState === "error" || saveState === "conflict";
-    if (needsServerSave) {
-      const saved = await handleServerSave({ saveAsDraft: false });
-      if (!saved.ok || !saved.publicUrl) {
-        setStatusBanner(
-          saved.errorBanner ?? {
-            tone: "error",
-            message: "뉴스레터 저장에 실패해 공유 창을 열지 못했어요. 잠시 후 다시 눌러 주세요.",
-          },
-        );
+    if (actionLockRef.current) return;
+    actionLockRef.current = true;
+    try {
+      if (!headline.trim()) {
+        handleSelectStep("title", { preserveBanner: true });
+        setStatusBanner({
+          tone: "error",
+          message: "표지 제목을 입력하면 바로 보낼 수 있어요",
+        });
         return;
       }
-      targetUrl = appendTargetSegmentToUrl(saved.publicUrl, targetSegment);
-      shareIssueDate = saved.savedIssueDate || issueDateStr;
-    }
 
-    const briefingSnippet = briefingBody
-      .split("\n")
-      .map((line) => line.replace(/^\s*[•·▪▸\-*]\s*/, "").trim())
-      .filter(Boolean)
-      .join(" ")
-      .replace(/\s+/g, " ")
-      .trim()
-      .slice(0, 80);
-    const pubBase = resolvePublicBaseUrl() ?? getSiteOrigin();
-    const ogSlug = decodeURIComponent(
-      brokerSlug.trim() || targetUrl?.match(/\/magazine\/([^/?#]+)/)?.[1] || "magazine",
-    );
-    const shareOutcome = await shareKakaoFeed({
-      title: headline.trim(),
-      description: briefingSnippet || `${autoMeta.yearMonthLabel} 뉴스레터`,
-      imageUrl: buildOgImageUrl({ baseUrl: pubBase, slug: ogSlug, date: shareIssueDate }),
-      url: targetUrl!,
-      buttonTitle: "뉴스레터 열기",
-    });
+      let targetUrl = appendTargetSegmentToUrl(publishedUrl, targetSegment);
+      let shareIssueDate = issueDateStr;
+      const needsServerSave =
+        !targetUrl || !isPublished || saveState === "dirty" || saveState === "error" || saveState === "conflict";
+      if (needsServerSave) {
+        const saved = await handleServerSave({ saveAsDraft: false });
+        if (!saved.ok || !saved.publicUrl) {
+          setStatusBanner(
+            saved.errorBanner ?? {
+              tone: "error",
+              message: "뉴스레터 저장에 실패해 공유 창을 열지 못했어요. 잠시 후 다시 눌러 주세요.",
+            },
+          );
+          return;
+        }
+        targetUrl = appendTargetSegmentToUrl(saved.publicUrl, targetSegment);
+        shareIssueDate = saved.savedIssueDate || issueDateStr;
+      }
 
-    if (shareOutcome === "kakao") {
-      setStatusBanner({ tone: "success", message: "카카오톡 공유 창을 열었어요" });
-    } else if (shareOutcome === "copied") {
-      setStatusBanner({ tone: "success", message: "링크를 복사했어요" });
-    } else {
-      setStatusBanner({
-        tone: "error",
-        message: COPY_FAILED_MESSAGE,
-        fallbackUrl: targetUrl ?? undefined,
+      const briefingSnippet = briefingBody
+        .split("\n")
+        .map((line) => line.replace(/^\s*[•·▪▸\-*]\s*/, "").trim())
+        .filter(Boolean)
+        .join(" ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 80);
+      const pubBase = resolvePublicBaseUrl() ?? getSiteOrigin();
+      const ogSlug = decodeURIComponent(
+        brokerSlug.trim() || targetUrl?.match(/\/magazine\/([^/?#]+)/)?.[1] || "magazine",
+      );
+      const shareOutcome = await shareKakaoFeed({
+        title: headline.trim(),
+        description: briefingSnippet || `${autoMeta.yearMonthLabel} 뉴스레터`,
+        imageUrl: buildOgImageUrl({ baseUrl: pubBase, slug: ogSlug, date: shareIssueDate }),
+        url: targetUrl!,
+        buttonTitle: "뉴스레터 열기",
       });
+
+      if (shareOutcome === "kakao") {
+        setStatusBanner({ tone: "success", message: "카카오톡 공유 창을 열었어요" });
+      } else if (shareOutcome === "copied") {
+        setStatusBanner({ tone: "success", message: "링크를 복사했어요" });
+      } else {
+        setStatusBanner({
+          tone: "error",
+          message: COPY_FAILED_MESSAGE,
+          fallbackUrl: targetUrl ?? undefined,
+        });
+      }
+    } finally {
+      actionLockRef.current = false;
     }
   }, [
     autoMeta.yearMonthLabel,
@@ -901,9 +1032,8 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
   ]);
 
   const handleSendSelected = useCallback(
-    async (opts?: { scheduleMorning?: boolean }) => {
-      if (sending) return;
-
+    async (opts?: { scheduleMorning?: boolean; force?: boolean }) => {
+      if (sending || actionLockRef.current) return;
       const briefingOn = isSectionEnabled("field_note");
       const dealsOn = isSectionEnabled("featured_deals");
       const newsOn = isSectionEnabled("news_curation");
@@ -924,8 +1054,28 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
         return;
       }
 
+      if (emailBlocked && !opts?.force) {
+        setStatusBanner({
+          tone: "warning",
+          message:
+            "이메일 발송 가능 대상이 없거나 발송 설정이 비활성화되어 있습니다. 아래 '웹에 공개해 링크 받기'를 이용해 주세요.",
+        });
+        return;
+      }
+
+      actionLockRef.current = true;
       setSending(true);
       setStatusBanner(null);
+
+      const reqKey = `${editionIdRef.current ?? effectiveSlotSlug}:${targetSegment}:${opts?.scheduleMorning ? "sched" : "now"}`;
+      if (!pendingClientRequestRef.current || pendingClientRequestRef.current.key !== reqKey) {
+        const randId =
+          typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+            ? crypto.randomUUID()
+            : `req-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+        pendingClientRequestRef.current = { key: reqKey, id: randId };
+      }
+      const clientRequestId = pendingClientRequestRef.current.id;
 
       try {
         const saved = await executeSendSelectedEdition({
@@ -942,15 +1092,18 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
           brokerSlug,
           yearMonthLabel: autoMeta.yearMonthLabel,
           scheduleMorning: opts?.scheduleMorning,
+          clientRequestId,
           handleServerSave,
           onOutcome: setDistributeOutcome,
         });
         setStatusBanner(saved.banner);
         if (saved.ok) {
+          pendingClientRequestRef.current = null;
           setActiveStep("send");
           syncUrlParams(saved.savedEditionId ?? editionId, cadence, { nextStep: "send" });
         }
       } finally {
+        actionLockRef.current = false;
         setSending(false);
       }
     },
@@ -959,8 +1112,8 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
       briefingBody,
       brokerSlug,
       cadence,
-      editionId,
       effectiveSlotSlug,
+      emailBlocked,
       handleSelectStep,
       handleServerSave,
       headline,
@@ -986,7 +1139,7 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
         await handleSendSelected({ scheduleMorning: true });
         return;
       }
-      if (sending) return;
+      if (sending || actionLockRef.current) return;
       const briefingOn = isSectionEnabled("field_note");
       const dealsOn = isSectionEnabled("featured_deals");
       const newsOn = isSectionEnabled("news_curation");
@@ -1007,6 +1160,7 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
         return;
       }
 
+      actionLockRef.current = true;
       setSending(true);
       setStatusBanner(null);
 
@@ -1038,6 +1192,7 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
           message: "웹 링크 발행을 완료했어요. 아래 복사 버튼으로 카카오톡·문자에 바로 전달하세요.",
         });
       } finally {
+        actionLockRef.current = false;
         setSending(false);
       }
     },
@@ -1060,14 +1215,67 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
     ],
   );
 
+  const logOfflineReply = useCallback(
+    async (input: { clientName: string; channel: "phone" | "kakao"; note: string }) => {
+      const cleanName = input.clientName.trim() || "구독 고객";
+      const clientKey = cleanName.toLowerCase().replace(/\s+/g, " ");
+      const optimistic: OfflineReplyEntry = {
+        id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        editionId: editionId ?? null,
+        clientKey,
+        clientName: cleanName,
+        channel: input.channel,
+        note: input.note.trim(),
+        loggedAt: new Date().toISOString(),
+      };
+      setOfflineReplies((prev) => [optimistic, ...prev]);
+      if (typeof fetch === "undefined") return optimistic;
+      try {
+        const res = await fetch("/api/broker/magazine/analytics", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            editionId: editionId ?? null,
+            clientName: cleanName,
+            channel: input.channel,
+            note: input.note.trim(),
+          }),
+        });
+        if (res.ok) {
+          const json = (await res.json().catch(() => null)) as {
+            entry?: OfflineReplyEntry;
+          } | null;
+          if (json?.entry?.id) {
+            const persisted = json.entry;
+            setOfflineReplies((prev) =>
+              prev.map((item) => (item.id === optimistic.id ? persisted : item)),
+            );
+            return persisted;
+          }
+        }
+      } catch {
+        // local optimistic entry already kept + persisted via NewsletterHistoryStepPanel localStorage
+      }
+      return optimistic;
+    },
+    [editionId],
+  );
+
   return {
     sending,
     historyReceipts,
     historyDistributions,
+    deliveredRecipientIds,
+    meaningfulReplierIds,
+    offlineReplies,
+    logOfflineReply,
+    historyScope,
+    setHistoryScope,
     historyLoading,
     historyError,
     cancellingSchedule,
     sendRuntimeStatus,
+    emailBlocked,
     distributeOutcome,
     fetchHistoryAnalytics,
     handleCancelSchedule,

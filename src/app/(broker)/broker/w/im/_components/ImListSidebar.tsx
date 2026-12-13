@@ -4,6 +4,7 @@ import React from "react";
 import { Copy, Search, Trash2 } from "lucide-react";
 import { IM_POSTURE_LABELS, TERMS } from "@/lib/ux/lexicon";
 import { formatHumanListTime } from "@/lib/workspace/list-date";
+import { formatKoreanCurrencyReadout } from "@/lib/rent-roll/tsv-parser";
 import type { ListViewMode } from "@/components/workspace/list/useListViewMode";
 import {
   WorkspaceListPanel,
@@ -28,6 +29,28 @@ function sanitizeImListTitle(raw?: string | null): string {
     .replace(/^\[(?:합성시험|테스트|TEST|QA)[^\]]*\]\s*/i, "")
     .trim();
   return stripped || trimmed || "새 IM";
+}
+
+function buildSimpleRowMetaText(item: ImListItem): string {
+  const tokens = String(item.address || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  const guDong = tokens
+    .filter((t) => /(?:구|군|동|읍|면|가)$/.test(t) && !/특별시|광역시|특별자치/.test(t))
+    .slice(0, 2)
+    .join(" ");
+  const priceStr =
+    item.askingPriceManwon && item.askingPriceManwon > 0
+      ? formatKoreanCurrencyReadout(item.askingPriceManwon).replace(/^=\s*/, "")
+      : "";
+  const versionTag =
+    item.versionLabel &&
+    item.versionLabel !== TERMS.statusPublished &&
+    item.versionLabel !== TERMS.statusDraft
+      ? item.versionLabel
+      : "";
+  return [guDong, priceStr, versionTag].filter(Boolean).join(" · ");
 }
 
 export interface ImListSidebarProps {
@@ -227,16 +250,30 @@ export function ImListSidebar({
                     ? { label: TERMS.statusPublished, tone: "sent" }
                     : { label: TERMS.statusDraft, tone: "draft" }
                 }
-                meta={
-                  isSample ? (
-                    <span
-                      data-testid={`im-sample-badge-${item.id}`}
-                      className="inline-flex items-center rounded bg-amber-50 border border-amber-200 px-1.5 py-0.5 text-sm font-bold text-[#B45309] shrink-0"
-                    >
-                      [체험 예시]
+                meta={(() => {
+                  const metaText = buildSimpleRowMetaText(item);
+                  if (!isSample && !metaText) return undefined;
+                  return (
+                    <span className="inline-flex items-center gap-1.5 flex-wrap min-w-0">
+                      {isSample && (
+                        <span
+                          data-testid={`im-sample-badge-${item.id}`}
+                          className="inline-flex items-center rounded bg-amber-50 border border-amber-200 px-1.5 py-0.5 text-sm font-bold text-[#B45309] shrink-0"
+                        >
+                          [체험 예시]
+                        </span>
+                      )}
+                      {metaText && (
+                        <span
+                          data-testid={`im-simple-meta-${item.id}`}
+                          className="text-sm font-medium text-[#64748B] truncate"
+                        >
+                          {metaText}
+                        </span>
+                      )}
                     </span>
-                  ) : undefined
-                }
+                  );
+                })()}
                 selected={item.id === selectedItemId}
                 onSelect={() => onSelectItem(item.id)}
                 actions={

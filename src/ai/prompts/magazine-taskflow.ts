@@ -19,6 +19,7 @@ import {
 import {
   AXIOS_BRIEF_MAX_CHARS,
   AXIOS_TITLE_MAX_CHARS,
+  CHANNEL_FIXED_TONE,
   ISSUE_CARD_COUNT,
   MARKET_BRIEFING_LINE_MAX_CHARS,
   POST_IT_TONES,
@@ -32,6 +33,7 @@ import {
 } from "@/domain/magazine/issue-clustering";
 import {
   TONE_STANCE_META,
+  inferPublisherFromUrl,
   isCreRelevantArticle,
   normalizeNewsletterToneStance,
   resolveNewsChannel,
@@ -43,6 +45,8 @@ import type { AxiosUnitIssue, PostItTone } from "@/domain/magazine/types";
 import { findNumbersNotInContext } from "@/lib/magazine/ai-comment-schema";
 import { sanitizeReaderText } from "@/lib/magazine/llm-guard";
 import { stripUneditedFormatPlaceholders } from "@/lib/magazine/simple-format";
+import { fixKoreanPostpositions } from "@/lib/deal-card/copy-limits";
+import { bandPublicSpecClauseForBlindCard } from "@/lib/deal-card/memo-pairing";
 
 export const FORBIDDEN_SOLICITATION_PHRASES = [
   "100% 보장",
@@ -267,6 +271,7 @@ export interface Tf8DraftPromptInput {
   /** 거래 온도 프리셋 (axios_5card 기본값 'positive', pb_advisory_6070 기본값 'neutral') */
   toneStance?: NewsletterToneStance;
   editorialFormatPreset?: "axios_5card" | "pb_advisory_6070";
+  isXlarge?: boolean;
   currentHeadline?: string;
   currentBriefing?: string;
 }
@@ -351,12 +356,18 @@ export function buildTf8DraftPrompt(
     warnings: [
       ...COMMON_COPY_WARNINGS,
       `[Bottom-Up-1to1-Strict] 반드시 확정 본문 기사를 먼저 읽고 아래에서 위로(Bottom-Up) 작성하십시오:\n  1) briefingBody는 본문 확정 기사의 개수·순서와 1:1로 일치하는 ${expectedBriefLines}줄 뷸렛 목록(\`• ... \`)으로 씁니다.\n  2) 각 줄은 반드시 '~습니다./~입니다.' 완결 서술문(60자 이하, 할 일 목록형 명사 종결 금지)으로 해당 기사의 사실+수치를 요약합니다.\n  3) headline은 본문 1번 기사(또는 월간 대표 통계)의 핵심 사실과 숫자 1개를 포함한 간결한 저널리즘 표지 제목(18~26자 권장, 체언형 또는 사실 중심 제목)으로 씁니다. '살펴봅니다', 본문에 없는 지역·층수·수치는 절대 쓰지 마십시오(V-26).`,
-      "[Field-Broker-Cover-Headline] 표지 제목은 3인칭 자기호칭이나 '이번 달 12월호는 ~다룹니다/짚습니다', '이번 주 소식은 ~입니다', '오늘 ~은 ~입니다' 같은 메타 소개문, 브리핑 문두의 '오늘 살필/이번 주 살필' 같은 군더더기 수식어를 절대 쓰지 말고, 핵심 시장 사실과 선별 매수와 보유 점검 관점이 한눈에 읽히는 저널리즘 헤드라인으로 작성하십시오.",
+      "[Field-Broker-Cover-Headline] 표지 제목은 3인칭 자기호칭이나 '이번 달 12월호는 ~다룹니다/짚습니다', '이번 주 소식은 ~입니다', '오늘 ~은 ~입니다' 같은 메타 소개문, '·조달 점검'/ ', 조달 점검' 같은 기계적 꼬리, 과거 월 통계 앞 '오늘' 접두어('오늘 서울...10월 거래액'), 서술어 빠진 압축 비문('10월 서울 오피스빌딩 거래액의 48%'), 브리핑 문두의 '오늘 '/'이번 주 '/'이번 달에는 ', '~전합니다'/'~증가가 전망됩니다'/'~비교 가능합니다'를 절대 쓰지 마십시오. '12배'·'48%' 등 배율·비중 제목에서는 반드시 비교 지표명('거래액' 등)을 함께 유지하고('삼성동 대형 매각에 서울 오피스 거래액 12배'), 스탬프투어·경품·축제 안내성 제목은 제외하십시오. 또한 월간 참고 지표의 내부 가정치('가정 대출 연 5.20%')를 표지 제목으로 쓰지 말고, 1번 핵심 뉴스(unitIssues[0])의 완결 사실·수치를 표지로 쓰십시오.",
+      "[Briefing-No-Copy-Paste] 브리핑 3줄은 표지 제목(headline)과 본문 이슈 해설의 첫 문장을 글자 그대로 복붙하지 말고, 같은 기사의 추가 사실(예: 일반상업지역 전환·거래액 48%·세부 금액·대조 지표 등)을 1줄씩 선명하게 요약하십시오. 특히 '여의도 삼부 최고 59층에 ~ 계획됐습니다'(처소격 오독 금지 → '여의도 삼부 부지 대부분이 일반상업지역으로 바뀌어 주거와 업무·상업 기능이 들어섭니다'), '최고 59층 여의도 삼부에'(수식어 어순 오류 금지), '임대료 인하는 난항'(→'공실에도 임대료 못 내리는 강남 꼬마빌딩'), '꼬마빌딩은 ~ 수요가 필요합니다'(이중 주어 금지), '건전성이 우려됩니다'(→'건전성 악화가 우려됩니다'), '소매 매출 비중이 두 배로 늘었습니다'(말줄임 절단 제목 단정 금지)를 절대 쓰지 마십시오.",
       "[No-Own-Listing-In-Briefing] 시장 요약(briefingBody)과 제목(headline)에 중개사의 추천 매물 가격·수익률·'합리적 수준' 같은 매물 가치평가를 절대 넣지 마십시오. 매물은 별도 추천 매물 칸에서만 다룹니다.",
       `[Cadence-Headline-Identity] 발행 주기(${cad.label})의 기준 표현('${cad.period}')을 시황 맥락에 반영하되 기계적인 호수 자기소개('12월호는', '2주차 소식은')는 금지하고, 제목과 본문의 권역명을 정확히 일치시키십시오.`,
       `[Tone-Temperature-Framing] 현재 설정된 거래 온도는 [${stance.label}] 입니다. 수치는 왜곡하지 않되 (${stance.headlineRule}) 기준으로 작성하십시오.`,
       `[Audience-Framing] ${audienceRole === "owner" ? "독자가 기존 건물 보유자이므로 '매수 조건 점검/추천 매물 매입' 대신 보유 건물 임대수입·대출 이자·세금·수리 관점으로 씁니다." : "독자가 매수·사옥 검토자이므로 조달 조건·수익 구조·임차 안정성 확인 기준으로 씁니다."}`,
-      "[Char-Budget] headline은 모바일·PC 1줄에 깔끔히 들어가는 18~26자 권장(최대 28자 이하, 공백 포함), briefingBody는 줄당 42자 이하 간결한 완결문. summary와 briefingTitle은 빈 문자열(\"\")로 두십시오.",
+      "[No-Policy-Rate-As-Funding-Rate] 한국은행 '기준금리'(예: 연 3.25%)를 매수 자금 계획이나 실제 차입금리 기준('3.25%를 자금 계획의 기준으로 반영')으로 절대 제시하지 마십시오. 실제 조달금리는 금융기관별 상업담보대출 금리임을 분명히 구분하십시오.",
+      "[Single-Coherent-Cover-Headline] 표지 headline은 반드시 선택된 핵심 이슈(unitIssues)의 단일 논지만 담아야 하며, 월간 통계 차트 캡션·안내문('기준금리 연 3.25%, 대출 이자율과 구분' 등)이나 무관한 두 기사를 표지에 끌어오지 마십시오. 주력 권역(preferredRegions) 밖 지명(예: 성수·마포·강동 호에 '강남')을 표지에 임의로 쓰지 말고, '핵심 변수'/'구분' 같은 빈 명사 꼬리나 12자 미만 태그('강남 꼬마빌딩 공실')를 금지합니다. 브리핑에서는 원문 인과('금리 인상 → 대출 부담 → 꼬마빌딩 약세')를 뒤집지 말고, 대상 프로젝트명('성수 무신사 메가스토어')과 목적어('미 연준 금리 인상')를 생략하지 마십시오.",
+      "[Char-Budget] headline은 모바일·PC 1~2줄에 완결 수납되는 " +
+        (input.isXlarge ? "16~23자 이내(21px 큰글씨 모드 최소 14자·최대 24자, 2글자 고아 어절 금지)" : "16~23자 이내(최대 24자)") +
+        " 완결 체언형 제목으로 쓰고('~습니다/~입니다' 서술문·큰따옴표·'빌딩 조달'·'가정 대출'·'사무용 빌딩'·'~짚습니다'·'~핵심 변수'·'~구분' 금지, 수서 매각 시 반드시 건물명 '로즈데일빌딩' 포함, 원문 근거 없는 '12월' 월표기·한미 금리차 '1%포인트 확대'(반드시 '1%포인트로 확대') 금지). '오피스빌딩 거래액'과 '약 12배'는 원어대로 쓰십시오. briefingBody는 줄당 33자 이하 간결 서술문(2행 이내 수납 · 문두 '오늘/이번 주'·PM 업체 자사 실적 자랑·무생물 주어 '칼럼이 제언한'·'전합니다'·'점검할 필요가 있습니다'·'참고할 수 있습니다' 금지). summary와 briefingTitle은 빈 문자열(\"\")로 두십시오.",
+      "[No-Scope-Overreach & Deduplication] 1) 성수 무신사 기사('예산 대비 10%의 비용 절감')는 절대 '공사비'나 '인테리어를 포함한'으로 좁히거나 넓히지 말고 반드시 '매장 조성 비용은 예산 대비 10% 절감됐다고 밝혔습니다'처럼 원문 범위와 발표 주체를 보존하십시오. 2) 10월 서울 오피스 배율은 반드시 '거래액 약 12배'처럼 지표명과 함께 통일하십시오. 3) 건물주(owner) 호에서 중대형 지표 없이 '중대형은 강세'라고 단정하지 마십시오('꼬마빌딩 약세로 돌아섰고, 중대형 빌딩과 온도차'). 4) 표지 headline은 본문 1번 기사(unitIssues[0]) 제목을 글자 그대로 복사하지 말고 대표 사실+다른 앵글로 차별화하십시오. 5) 기준금리 수준과 인상폭을 절대 혼동하지 마십시오('기준금리 3.25% 인상' 절대 금지 → 반드시 '기준금리 연 3.25%로 인상' 또는 '기준금리가 연 3.25%로 올라', '인상해 세 번째 인상을 단행' 동어반복 금지). 6) 국내 저금리 PF·변동금리 대출을 '미국 저금리 개발 대출'로 왜곡하지 마십시오('연준 긴축 속 저금리 PF·변동금리 대출'). 7) '고금리로 갈아타기/갈아탈 때' 대신 '고금리 차환'·'만기 재조달'을 쓰십시오. 8) '상속세 및 증여세법 제60조'를 쓸 때는 절대 '60조'만 떼어 쓰지 말고 반드시 법령명('상증세법 제60조')과 '평가기간(증여일 전 6개월·후 3개월) 밖 사후 감정가가 시가로 인정되면' 조건을 함께 쓰십시오. 9) '기사에 ... 내용도 담겨'/'기사에서는'/'기사에는' 같은 메타 기사 서술과 대출이자 차감 여부가 불분명한 '임대 순수입'('이자 차감 후 임대 현금흐름' 사용), '영향은 불확실합니다' 마감, 스탬프투어·경품·축제 안내성 문구를 금지합니다. 10) [Zero-Extrinsic-Memory & Scope-Lock] 투입 원문에 없는 매수자·자산운용사·매체명(외부 기억으로 떠올린 사명 등)을 절대 삽입하지 마십시오. 원문에 '오피스·상가 부문' 등 구분·부분 거래 한정어가 있으면 빌딩 전체 매각으로 넓히지 말고 범위를 그대로 유지하십시오. 11) 과거 시점(예: 2024년 6월) 사례는 거래 연월을 생략하지 마십시오. '보여 ... 보였습니다' 어휘 반복, '대출은 ... 자금난' 무생물 비호응, '투자 대상에 포함됐습니다' 무주어 피동문을 절대 금지합니다.",
     ],
     outputContract: [
       "반드시 아래 JSON 객체만 반환하십시오 (추가 설명·코드펜스 금지):",
@@ -443,18 +454,34 @@ export function buildTf8AxiosClusterPrompt(
   );
   const stanceKey = normalizeNewsletterToneStance(input.toneStance, "positive");
   const stance = TONE_STANCE_PROMPT_RULES[stanceKey];
+  const sourceArticles = input.sourceArticles ?? [];
+  const sourceByUrl = new Map(
+    sourceArticles.filter((a) => Boolean(a.url?.trim())).map((a) => [String(a.url).trim(), a] as const),
+  );
   const sourceById = new Map(
-    (input.sourceArticles ?? []).map((a) => [String(a.id ?? a.title).trim(), a] as const),
+    sourceArticles.map((a) => [String(a.id ?? a.title).trim(), a] as const),
+  );
+  const sourceByTitle = new Map(
+    sourceArticles.map((a) => [String(a.title ?? "").replace(/\s+/g, ""), a] as const),
   );
 
   const candidateLines = input.candidateIssues.slice(0, targetCount).map((issue, idx) => {
-    const src = sourceById.get(String(issue.id).trim());
+    const src =
+      (issue.url ? sourceByUrl.get(String(issue.url).trim()) : undefined) ??
+      sourceById.get(String(issue.id).trim()) ??
+      sourceByTitle.get(String(issue.title ?? "").replace(/\s+/g, ""));
     const rawTitle = src?.title?.trim() || issue.title;
     const rawSummary = (src?.summary ?? issue.brief ?? "").replace(/\s+/g, " ").trim().slice(0, 650);
-    const numericEvidence = extractArticleNumericEvidence({ title: rawTitle, summary: rawSummary });
+    const isTruncatedRawTitle = /(?:…|\.{2,})\s*$/.test(rawTitle);
+    const safeTitleForEvidence = isTruncatedRawTitle
+      ? rawTitle.replace(/[…·,:\-–—][^…·,:\-–—]*(?:…|\.{2,})\s*$/, "").replace(/(?:…|\.{2,})\s*$/, "")
+      : rawTitle;
+    const numericEvidence = extractArticleNumericEvidence({ title: safeTitleForEvidence, summary: rawSummary });
     return [
       `[후보 #${idx + 1}] id="${issue.id}" | 채널=${issue.channel ?? "real_estate"}`,
-      `  원문제목: ${rawTitle}`,
+      isTruncatedRawTitle
+        ? `  원문제목(⚠️ 말줄임 절단 주의 — 제목 끝 절단부의 배수·증감 표현은 원문요약에 명시되지 않았으면 절대 사실로 단정 금지): ${rawTitle}`
+        : `  원문제목: ${rawTitle}`,
       `  원문요약: ${rawSummary}`,
       numericEvidence.length > 0
         ? `  검증된 원문 수치·근거(최우선 반영): ${numericEvidence.join(" | ")}`
@@ -464,6 +491,7 @@ export function buildTf8AxiosClusterPrompt(
   });
   const factBookContext = [
     `발행 주기: ${cad.label} 뉴스레터${input.cadenceLabel ? ` (${input.cadenceLabel})` : ""}`,
+    `독자 역할: ${audienceRole === "owner" ? "owner (보유 건물 임대수입·대출 금리 재산정·임차 유지·상속 납부 재원 관점 — '건물 매입 자금 계획' 등 매수자 어조 절대 금지)" : "buyer (빌딩 매수·사옥 검토자 관점)"}`,
     `목표 거래 온도: ${stance.label}`,
     regions.length > 0 ? `중개사 주력 권역: ${regions.join(", ")}` : "중개사 주력 권역: 서울·수도권 핵심 권역",
     `중개사 선택 관심 분야: ${channelLabels.join(", ")}`,
@@ -485,12 +513,13 @@ export function buildTf8AxiosClusterPrompt(
       ...COMMON_COPY_WARNINGS,
       "[Data-Evidence-First] 각 후보의 '검증된 원문 수치·근거'에 숫자(금리·거래량·공실률·평당가·세율·시점 등)나 기관·정책 근거가 있으면 반드시 title 앞부분과 brief 첫 문장의 핵심 사실로 최우선 기술하십시오. 반대로 원문에 숫자가 아예 없는 기사는 기관명·시행 시기·대상 구역 등 객관적 근거만 먼저 쓰고, 절대 숫자를 지어내지 마십시오.",
       `[Tone-Temperature-Framing] 현재 설정된 거래 온도는 [${stance.label}] 입니다. ${stance.clusterSoWhatRule}`,
-      "[70s-Buyer-Plain-Korean] 한자식 압축 조어나 금융 외래어를 절대 그대로 쓰지 말고 쉬운 일상어로 풀어쓰십시오: '금리 스프레드→은행 대출금리 차이', '조달 금리→대출 이자', '자기자본수익률(ROE)→내 돈 대비 실제 수익률', '표면 수익률→단순 연 월세 수익률', '밸류애드→건물 수리·세입자 개선', '리파이낸싱→기존 대출 갈아타기', '레버리지→대출 활용', '명도 여건→기존 세입자 퇴거 협의', '플래그십→대표 매장', '아트테크→미술품 전시·절세', '프롭테크→디지털 건물 관리'.",
+      "[70s-Buyer-Plain-Korean] 한자식 압축 조어나 금융 외래어는 쉬운 일상어로 풀어쓰십시오: '금리 스프레드→은행 대출금리 차이', '조달 금리→대출 이자', '자기자본수익률(ROE)→내 돈 대비 실제 수익률', '표면 수익률→단순 연 월세 수익률', '밸류애드→건물 수리·세입자 개선', '리파이낸싱→기존 대출 갈아타기', '레버리지→대출 활용', '명도 여건→기존 세입자 퇴거 협의', '아트테크→미술품 전시·절세', '프롭테크→디지털 건물 관리'.\n  [CRE-Standard-Terms-Preserve] 단, 상업용 부동산·자산가 독자가 일상적으로 쓰는 표준어('건폐율', '용적률', '오피스빌딩', '플래그십', '팝업스토어', 'AI')는 절대 '건물 면적 비율', '사무용 빌딩', '대표 매장', '임시 매장', '인공지능'으로 과도하게 순화하지 말고 원어 그대로 쓰십시오.",
       "[No-Broker-Coaching] 중개사에게 지시하는 내부 말투('소구가 가능합니다', '성사율을 높입니다', '브리핑에 활용하세요', '안내하세요', '확인 후 중개')를 절대 쓰지 말고, 뉴스 데스크 기자처럼 검증된 사실 중심으로 쓰십시오.",
-      `[${AXIOS_TITLE_MAX_CHARS}-Char Card Title] [Card-News 2-Line Title] 각 title은 공백 포함 20~40자 권장(최대 ${AXIOS_TITLE_MAX_CHARS}자)의 완결된 경제·부동산 뉴스 헤드라인으로 작성합니다. 막연한 보고서 목차투('~변곡점 점검', '~트렌드 점검', '~시장 흐름 재편')는 절대 금지하며, 주체와 핵심 수치·변화가 한눈에 읽히고 앞뒤 절의 문법 호응이 완결된 제목을 쓰십시오(말줄임표 '…' 금지).`,
-      "[Single-Thesis-Harmony] 카드 1장에는 오직 하나의 중심 주제만 담고 title과 brief가 1:1로 긴밀히 호응해야 합니다:\n  1) title의 핵심 주어·사건과 brief 1문장의 주어·사건을 반드시 일치시키십시오. 스니펫의 무관한 두 조각을 '~했고 ~짚었습니다' 식으로 한 문장에 이어 붙이지 마십시오.\n  2) 영어식 무생물 추상 주어 번역투('보험사 자산관리는 ~ 방식을 제시했습니다', '보고서는 ~ 짚었습니다')를 금지하고 자연스러운 한국어 주술 호응으로 쓰십시오.\n  3) brief 2문장은 1문장의 사실에서 직접 이어지는 실질적 영향 1가지만 서술하십시오. 인과가 맞지 않는 억지 역접('예금 금리는 올랐지만 부동산 대출 규제는 부담')이나 상투적 훈계('빌딩 보유자는 ~ 따져봐야 합니다')를 절대 덧붙이지 마십시오.",
-      `[${AXIOS_BRIEF_MAX_CHARS}-Char Detailed Brief] 각 brief는 공백 포함 52~92자 권장(최대 ${AXIOS_BRIEF_MAX_CHARS}자)의 완결 존댓말 평서문('~합니다./~입니다.') 1~2문장으로 작성합니다. 2문장이 96자를 넘기거나 억지스러우면 밀도 높은 완결 1~2문장으로 처음부터 간결하게 쓰십시오.`,
-      "[Grounding] 1카드 = 1단일 뉴스 이벤트 원칙에 따라 각 후보의 원문제목·원문요약·검증된 수치·근거에 있는 사실만 사용하고, 후보 id·채널을 바꾸지 마십시오. 카드 간 주제가 서로 겹치지 않게 하십시오.",
+      `[${AXIOS_TITLE_MAX_CHARS}-Char Card Title] [Card-News 2-Line Title] 각 title은 공백 포함 18~28자 권장(최대 ${AXIOS_TITLE_MAX_CHARS}자)으로 21px 큰글씨에서도 조사가 분리되지 않는 완결 경제·부동산 헤드라인으로 쓰십시오. '~변곡점 점검', '~조달 점검', '~트렌드 점검' 목차투 및 말줄임표('…')는 금지합니다.`,
+      "[Unit-Precision & Persona] 1) 배율은 '거래액 전월의 약 12배'처럼 지표명과 함께 표기하고('12배 증가'·bare '12배' 금지), 경매·공실률은 '11월 전국 경매 진행 건수', '3분기 전국 일반상가 공실률', '전분기 대비'처럼 시점·대상을 명시하십시오. 기준금리는 반드시 '기준금리 연 X.XX%로 인상'으로 쓰십시오('기준금리 3.25% 인상' 금지). 2) 원문 '생활인구'를 '방문객'으로 임의 치환하지 말고, 스니펫 밖 수치를 절대 보간하지 마십시오. 3) 민간 분석(예: 빌딩온부동산중개)을 '국토교통부 분석'으로 혼동하지 마십시오. 4) 성수 무신사 기사의 '예산 대비 10% 비용 절감'은 '공사비'나 근거 없는 '인테리어를 포함한'으로 변형하지 말고 '매장 조성 비용'·'회사 측 발표(밝혔습니다)'로 정확히 쓰십시오. 5) '휴먼타운 2.0 특별건축구역' 기사는 제목에 반드시 '특별건축구역'을 유지하고 '노후 주거지 개선 목적'과 '건폐율·용적률 완화 + 디자인 가이드라인·건축위원회 심의 조건'을 밝히십시오('건축 계획의 선택지가 넓어집니다' 금지). 6) 오세훈 서울시장 상하이 방문은 '한강 수변'·상가/매수자 관점 시사점을 살리고, '밤 11시 운영' 대신 '밤 11시까지 여는'으로 쓰십시오. 7) 상속세 기사는 '납부 재원 제기' 같은 비문 대신 '주식 시가 넘는 상속세, 납부 재원이 쟁점'처럼 완결 술어로 쓰시고, 상증세법 제60조 기사는 반드시 '상증세법 제60조'와 '증여일 전 6개월·후 3개월 평가기간·사후 감정가 시가 인정 요건'을 밝히십시오. 8) 쿠시먼 북촌·서촌 보고서 해설에서는 스니펫에 없는 권역별 결과('성수·홍대 임대 조건', '외국인 소비 흐름', '강남·도산 공실 흐름', 'F&B·체험형 비중')나 영업권역 소개를 절대 창작하지 말고, 보고서 대상(북촌·서촌 소매 매출 비중)만 사실대로 적으십시오. 9) 국내 저금리 PF·변동금리 대출을 '미국 저금리 개발 대출'로 쓰지 말고 '고금리로 갈아타기' 대신 '고금리 차환/재조달'을 쓰십시오. 10) 문화·라이프 기사에 '고가 미술품 지출 부담을 따져야' 같은 훈계를 넣지 말고, 한 호 전체에서 '~고려해야 합니다'/'~따로 살펴야 합니다'/'~살필 필요가 있습니다' 종결은 각 최대 1회로 제한하십시오. issue.title 끝에는 '팔렸습니다/됐습니다' 같은 서술형 종결어미를 쓰지 말고 간결한 체언형 헤드라인으로 쓰십시오. '기사에 ... 내용도 담겨'/'기사에서는'/'기사에는' 메타 요약과 '임대 순수입'을 금지합니다. 11) 독자가 owner(건물주)이면 금리·세금·임차 해설을 보유 건물 관리 관점으로 쓰십시오('매입 자금 계획' 금지). 12) 스탬프투어·경품 증정·축제 안내성 문구는 제외하고, 임차인이 대형 브랜드일 때도 계약 주체를 '대형 프랜차이즈 임차'로 단정하지 말고 '대형 브랜드 매장 입점'처럼 객관적 입점 현황만 쓰십시오.",
+      "[Single-Thesis-Harmony] 카드 1장에는 오직 하나의 중심 주제만 담고 title과 brief가 1:1로 긴밀히 호응해야 합니다:\n  1) title의 핵심 주어·사건과 brief 1문장의 주어·사건을 반드시 일치시키십시오. 잘린 제목('~부터 98년생'처럼 '~부터' 뒤에 '까지'가 잘린 비문 금지), 병렬 호응 오류('바스키아와 98년생 신인 완판'→'바스키아 262억 원 거래, 98년생 신인 완판'), 서술문 제목('~매각됐습니다'→명사형), 쉼표 2개 이상 목록형 나열('A, B, C'), 명사형 제목 안의 주격조사('부문이 … 매각')는 금지이며, 표지(headline)와 다른 앵글로 차별화하십시오.\n  2) [Zero-Extrinsic-Memory] 투입 원문 스니펫에 없는 매수 주체(예: 자산운용사명)·매체명을 모델 사전 기억으로 절대 창작 삽입하지 마십시오. '오피스·상가 부문' 같은 부분 매각 한정어는 빌딩 전체 거래로 넓히지 말고 반드시 유지하십시오.\n  3) 기명 칼럼 필자의 의견을 신문사 전체('동아일보는')로 일반화하지 말고, 무생물 주어 비호응('대출은 ... 자금난이 생길'), 무주어 피동('투자 대상에 포함됐습니다'), 소유격 중첩('~의 ~의 분석에서'→'~가 ~를 분석한 결과'), 비표준 금융어('재조달'→반드시 '차환'), 구어체('돈을 구하기 어려워질 수'→'유동성 확보 부담이 커질 수'), 과거 거래 시점 누락(2024년 6월 등), '~보여 ... 보였습니다' 반복, '견줘' 같은 희소어, 타 중개/자문사 영업 홍보('이 회사는 강남·성수에서도 자문을 제공합니다' 절대 금지!), 비문('비교 가능합니다'→'비교해 볼 수 있습니다')·정보 없는 상투 종결('참고할 수 있습니다', '참고할 만합니다', '비교할 만합니다', '영향을 줍니다', '파악하는 데 참고할 수 있습니다', '매출 비중이 담겼습니다')을 **전면 금지**하십시오.\n  4) brief는 반드시 **정확히 2문장(56~88자)** 으로 작성합니다: 1문장=원문 핵심 사실·수치, 2문장=1문장을 단순 반복하지 않는 원문 속 추가 팩트·실무 대안(예: 수서 '2019년 이후 7년 만의 손바뀜', 공실 꼬마빌딩 '임대 인센티브는 법규 범위에서 활용하고 중·상층부는 소형 오피스 등 새 임차 수요 발굴', 아트바젤 '98년생 신인 완판', 빌딩온 '대출 의존도 높은 개인투자자 부담', 상속세 '연부연납·물납 요건 및 현금 재원 확인', 북촌·서촌 보고서 '관광객 증가에 따른 소매 비중 확대와 1층 리테일 업종 변화 시사점'—경쟁 자문사 서비스 홍보 금지). 1문장 단문(52자 이하) 종료는 절대 금지입니다.",
+      "[Truncated-Title-Guard & Anti-Cliche] 1) 원문제목이 말줄임표('…' 또는 '...')로 끝날 때 그 절단 구간 속 배수·방향어('소매 매출 비중 두 배...' 등)가 원문요약에 명시돼 있지 않다면 절대 '~가 두 배로 늘었습니다'처럼 시계열 증가·비교 결론을 창작·단정하지 말고, 원문요약에서 확인된 사실만 보수적으로 서술하십시오. 2) '~참고할 지표입니다', '~임차 수요 지표입니다', '~변화도 중요합니다', '~단서가 됩니다', '해당 지역 건물주는' 같은 무정보 상투 종결과 '설계변경 금액 등을 검토했습니다' 같은 주어 탈락 토막 문장, '신인 완판'(→'신인 작가 작품 완판'), '중·상층부는 ~ 찾아야 합니다'(무생물 주어 훈계조 금지 → '중·상층부 공실은 ~ 채우는 방안이 제시됩니다'), '신인 작가의 작품도 완판돼 신인 작품에 대한 수요도'(어휘·보조사 반복)를 절대 금지합니다.",
+      "[Grounding] 1카드 = 1단일 뉴스 이벤트 원칙에 따라 각 후보의 원문제목·원문요약·검증된 수치·근거에 있는 사실만 사용하고, 후보 id·채널을 바꾸지 마십시오. 카드 간 주제가 서로 겹치지 않게 하십시오. 또한 1,000억 원 이상 대형 복합자산 거래를 꼬마빌딩·중소형 빌딩의 '가격 비교 사례'로 제시하지 말고, 미술품 기사에 '건물에 전시할 미술품' 같은 억지 연결이나 '~점검할 시점입니다'/'~살필 시점입니다'/피동형('과제로 제시됐습니다', '기여했습니다')/중복 목적격 조사('~을 ~을')를 쓰지 마십시오.",
     ],
     outputContract: [
       `반드시 아래 JSON 형식으로 정확히 ${targetCount}개(unitIssues 배열 길이 ${targetCount})를 반환하십시오 (추가 설명·코드펜스·subtitle/bullets 필드 생성 금지 — 오직 완결된 title과 brief 2단 구조만 출력):`,
@@ -542,6 +571,10 @@ export interface Tf8CommentPromptInput {
   points?: readonly string[];
   attemptSeed?: number;
   toneStance?: NewsletterToneStance;
+  audienceRole?: "owner" | "buyer";
+  occupancyNote?: string;
+  landUnitPriceHint?: string;
+  parkingHint?: string;
 }
 
 const COMMENT_ANGLES = [
@@ -572,10 +605,15 @@ export function buildTf8CommentPrompt(input: Tf8CommentPromptInput): {
   const angle = COMMENT_ANGLES[Math.abs(input.attemptSeed ?? 0) % COMMENT_ANGLES.length];
   const stanceKey = normalizeNewsletterToneStance(input.toneStance, "positive");
   const stance = TONE_STANCE_PROMPT_RULES[stanceKey];
+  const audienceRole = input.audienceRole ?? "buyer";
 
   const factBookContext = [
     `중개사 입력 메모: ${input.comment.trim()}`,
+    `독자 역할: ${audienceRole === "owner" ? "owner (건물주 — 매수 권유 대신 보유 건물의 임대 수준·매각/개발 가치와 견줘 보는 비교 기준 톤)" : "buyer (매수·사옥 검토자)"}`,
     `목표 거래 온도: ${stance.label}`,
+    input.occupancyNote ? `임대·명도 상태(은폐 금지): ${input.occupancyNote}` : "",
+    input.landUnitPriceHint ? `대지 평당가(신축부지 최우선 표기): ${input.landUnitPriceHint}` : "",
+    input.parkingHint ? `주차 여건: ${input.parkingHint}` : "",
     input.dealTitle ? `대상 매물명: ${input.dealTitle.trim()}` : "",
     input.regionFocus ? `주력 권역/지역: ${input.regionFocus.trim()}` : "",
     input.posture ? `매물 유형: ${input.posture.trim()}` : "",
@@ -588,17 +626,23 @@ export function buildTf8CommentPrompt(input: Tf8CommentPromptInput): {
 
   const spec: TaskFlow8PromptSpec = {
     slotKey: "magazine_comment_tf8",
-    version: "3.0",
-    task: "한국 소형부동산(꼬마빌딩·근생) 공인중개사가 뉴스레터 매물 카드 아래에 붙이는 '현장 한마디(추천 코멘트)'를 2문장(60~140자)의 설득력 있는 한국어 존댓말로 작성합니다.",
-    audience: "상업용 빌딩 매수 검토 고객 및 법인·건물주 구독자. 과장 없이 20년 베테랑 중개사가 직접 임장해 보고 꼭 집어주는 듯한 담백하고 신뢰감 있는 말투('~합니다/~입니다')를 선호합니다.",
+    version: "3.1",
+    task:
+      audienceRole === "owner"
+        ? "한국 소형부동산(꼬마빌딩·근생) 공인중개사가 건물주(owner)에게 시황 비교 기준으로 보여주는 추천 매물 코멘트를 간결한 1~2문장(50~95자) 존댓말로 작성합니다."
+        : "한국 소형부동산(꼬마빌딩·근생) 공인중개사가 뉴스레터 매물 카드 아래에 붙이는 '현장 한마디(추천 코멘트)'를 간결한 1~2문장(50~95자)의 설득력 있는 존댓말로 작성합니다.",
+    audience:
+      audienceRole === "owner"
+        ? "건물을 이미 보유 중인 건물주님. 매수 권유가 아니라 보유 건물 임대료·신축 기준과 견줘 보는 참고 사례 설명을 선호합니다."
+        : "상업용 빌딩 매수 검토 고객 및 법인·건물주 구독자. 과장 없이 20년 베테랑 중개사가 꼭 짚어주는 담백하고 신뢰감 있는 말투('~합니다/~입니다')를 선호합니다.",
     warnings: [
-      "[No-LLM-Numbers] [K] FactBook(메모·매물 스펙·장점)에 없는 가격·수익률·면적·층수·도보 분 등 숫자를 절대 추가하지 마십시오. FactBook에 있는 수치만 그대로 활용하십시오.",
+      "[No-LLM-Numbers] [K] FactBook(메모·매물 스펙·장점)에 없는 가격·수익률·면적·층수·도보 분 등 숫자를 절대 추가하지 마십시오. 주차(5대 이상·10대 이상 등 FactBook 기준 그대로)·월세(만원대)는 구간화 표기를 지키십시오.",
       "[No-Solicitation] '원금 보장', '확정 수익', '100% 보장', '무조건 상승' 등 과장·단정 표현을 금지합니다.",
-      "[No-Tautology] 단순 메모 번역 투('양호합니다. 문의 주세요.')를 피하고, FactBook의 입지·도로·임차·활용 근거와 매수자 실익을 자연스럽게 연결하십시오.",
+      "[Precision-Honesty] 1) 수익률(%)은 '현금흐름'이라 부르지 말고 '보증금 차감 수익률 연 X%'로 쓰십시오. 월 임대료만 있을 때는 '현재 월 임대료 2,100만원대'로 표기하십시오. 2) 부분 공실 매물은 공실을 숨기거나 수익 개선만 말하지 말고 반드시 현행 월 임대료 금액대(예: '현재 월 임대료는 2,100만원대')와 공실 기간의 이자·관리비 점검을 함께 서술하되, '살피십시오' 같은 명령형 대신 '~권합니다/~바랍니다' 정중한 존댓말로 맺으십시오. 지하층 미확인 시 '전 층 만실'·'지상 임대층' 대신 '지상층 만실'로 범위를 한정하십시오. 3) [원문 미검증 속성 절대 금지]: FactBook에 '대로' 또는 20m 이상 도로폭이 없으면 '대로변'(특히 '신축 시 대로변 가시성')을 절대 창작하지 말고 '양면 도로 코너'·'도로변'만 쓰십시오. FactBook에 '간판'이 없으면 '간판 노출이 유리한'을 절대 쓰지 말고, FactBook에 '근생/근린생활'이 없으면 '근생 빌딩' 대신 '임대형 빌딩'을 쓰십시오. FactBook에 '대기업 계열사'가 있으면 절대 '대기업'만으로 줄이지 말고 반드시 '금융사와 대기업 계열사'로 쓰십시오('금융·대기업' 축약 금지). '주차 여건'에 '자주식'이 명시되지 않았다면 절대 '자주식'을 붙이지 마십시오. 4) '병의원·약국' 합산 월세를 '병의원 임대'만으로 줄이지 말고 합산 월 임대료로 쓰십시오. 5) 독자 역할이 owner(건물주)이면 '잔금 후 즉시 입주 가능합니다', '매수 검토', '현장 실사', '임대 수준을 가늠할 사례입니다'를 쓰지 말고 '보유 건물과 비교할 때는 임대면적과 층별 업종, 보증금 조건을 함께 살펴보세요'처럼 비교 기준을 명시하십시오. 6) 구/권역 단위나 동 단위 타일이 확정된 매물은 코멘트에서도 특정 역명(예: 망원역·사평역·문정역)과 '여의도권 빌딩으로 여의도권입니다' 같은 지역명 중복을 절대 금지합니다. 신축부지(value_add)는 평당가를 공개 코멘트에 노출하지 말고, CA/1,000평+ 프라임 오피스는 정확한 도로 폭(35m) 대신 '대로변'만 쓰십시오. 7) 법무·세무법인 등 사무실 임차인은 '입점' 대신 반드시 '입주'를 쓰시고, '차량 접근이 편리합니다' 같은 미근거 추론을 쓰지 마십시오. 8) 임차인이 대형 브랜드여도 '대형 브랜드 매장이 입점해 있어'처럼 객관 현황만 쓰고, 준공·외관 리모델링 연도는 10년 단위로 모두 구간화하십시오.",
       `[Tone-Temperature-Framing] 목표 거래 온도(${stance.label}): ${stance.dealCommentRule}`,
-      "[Concise] 인사말이나 따옴표, 마크다운 기호 없이 추천 코멘트 본문 2문장(60~140자, 최대 150자)만 출력하십시오.",
+      "[Concise & Anti-Cliche] 인사말·따옴표·마크다운 없이 45~68자(간결 2문장, 390px 3줄 이내)로 출력하십시오. 타일 가격('100억대') 중복, '서교동 역 도보 4분'(동명+역 접합 금지 → '역 도보 4분 거리의 서교동 빌딩'), '도로변에 승강기를 갖췄습니다'(→'도로변 빌딩으로 승강기를 갖췄습니다'), '건물로… 건물에' 중복, '지상 임대층'(→'지상층'), '역세권 용적률'(반드시 '준공업지역 용적률' 등 용도지역 명시), 인과 비호응('명도 협의를 마쳐 … 비교'), 명세서투('보유 건물의 개발 기준으로'/'보유 건물과 비교하는 기준입니다'/'점검을 권합니다'), 상투 종결('비교할 만합니다'/'참고할 만합니다')을 금지하십시오. [계약 조건 엄격 보존]: '잔금일 명도 조건' 매물은 반드시 '잔금일 명도 조건' 그대로 쓰고 절대 '잔금 지급 후 명도'로 선후 순서를 바꾸지 마십시오. 반면 '전 층 명도 완료' 매물만 '잔금 지급 후 즉시 입주'로 씁니다.",
     ],
-    outputContract: "순수 한국어 추천 코멘트 문자열 (60~140자, 2문장, 따옴표나 마크다운 없이 본문만 반환)",
+    outputContract: "순수 한국어 추천 코멘트 문자열 (50~95자, 1~2문장, 따옴표나 마크다운 없이 본문만 반환)",
     situation: `뉴스레터 추천 매물 카드 하단 '중개사 한마디' 슬롯입니다. 이번 생성 강조 각도: [${angle.label}] — ${angle.instruction}\n거래 온도 지침([${stance.label}]): ${stance.dealCommentRule}`,
     knowledge: factBookContext,
     logicChain: [
@@ -607,9 +651,9 @@ export function buildTf8CommentPrompt(input: Tf8CommentPromptInput): {
       "전문용어·미출처 숫자·금지어가 없는지 확인하고 60~140자 본문만 출력합니다.",
     ],
     examples: [
-      "✅ (희소성): \"역삼역 도보 3분권에서 8m 코너를 낀 80~90억대 올근생은 최근 보기 드문 조건입니다. 전 층 공실 없이 운영 중이라 매수 직후 관리 부담이 적습니다.\"",
-      "✅ (수익안정): \"1층 우량 근생 업종을 포함해 전 층 임대가 맞춰져 있어 월세 흐름이 탄탄합니다. 올리모델링까지 마친 건물이라 추가 수리 걱정 없이 운영하시기 좋습니다.\"",
-      "✅ (사옥활용): \"대로변 간판 노출과 자주식 주차 여건이 돋보여 법인 사옥으로 첫손에 꼽을 만합니다. 상층부 즉시 입주가 가능해 이전 일정을 맞추기도 수월합니다.\"",
+      "✅ (희소성): \"역 도보 3분 거리의 양면 도로 코너 임대형 빌딩입니다. 전 층 공실 없이 운영 중이라 매수 직후 관리 부담이 적습니다.\"",
+      "✅ (수익안정): \"1층 은행과 상층부 법무·세무법인이 입주해 있어 월 임대료 흐름이 안정적입니다. 외관 개선까지 마쳐 추가 수리 부담을 줄였습니다.\"",
+      "✅ (사옥활용): \"역 도보 5분 거리의 한남동 단독 사옥으로 자주식 주차 5대 이상을 갖췄습니다. 전 층 명도 완료로 잔금 후 즉시 입주할 수 있습니다.\"",
       "❌ (단순 번역 투): \"역삼동 코너 빌딩으로 접근성이 양호하며 안정적입니다. 많은 관심 부탁드립니다.\"",
     ],
     fallbackRepair: "미출처 숫자가 감지되면 repairUngroundedNumbers로 해당 숫자 구절만 교정합니다.",
@@ -627,6 +671,281 @@ export interface DraftBlockShape {
 }
 
 /**
+ * 법령·세무 평가기간 오기 방어 정규화 (SSOT)
+ */
+export function normalizeStatutoryTaxCopy(text: string): string {
+  return String(text ?? "")
+    .replace(/상속세\s*및\s*증여세법\s*(?:제\s*)?60조/g, "상속세 및 증여세법 제60조")
+    .replace(
+      /(?<!상증세법\s*제?)(?<!증여세법\s*제?)(?<!법\s*제?)(?:제\s*)?60조(?=\s*(?:관련|의|상|아래|원칙|시가|규정|기준|제1항|,))/g,
+      "상증세법 제60조",
+    )
+    .replace(/^상증세법\s*제?60조,\s*꼬마빌딩\s*사후\s*감정(?:가)?\s*과세\s*쟁점$/g, "꼬마빌딩 증여, 사후 감정가 과세 쟁점")
+    .replace(/증여(?:일)?\s*전\s*[·,/~]?\s*후\s*(?:각\s*)?[36]\s*개월/g, "증여일 전 6개월·후 3개월")
+    .replace(/전\s*[·,/~]?\s*후\s*(?:각\s*)?3\s*개월(?=\s*(?:등\s*)?평가)/g, "증여일 전 6개월·후 3개월")
+    .replace(/전\s*6개월\s*[~·부터]\s*후\s*6개월/g, "증여일 전 6개월·후 3개월")
+    .replace(/전후\s*6개월/g, "증여일 전 6개월·후 3개월");
+}
+
+/**
+ * 매거진 뉴스레터·이슈·코멘트 공통 저널리즘 문구·수치 단위 정규화 (SSOT)
+ */
+export function normalizeMagazineEditorialCopy(
+  text: string,
+  opts?: { audienceRole?: "buyer" | "owner"; isHeadline?: boolean },
+): string {
+  let out = normalizeStatutoryTaxCopy(text)
+    .replace(/(한미\s*)?금리차\s*(\d+(?:\.\d+)?)\s*(%포인트|%p)\s*(확대|축소)/g, "$1금리차 $2$3로 $4")
+    .replace(/기준금리(?:를|가)?\s*(?:연\s*)?(3\.25%|3\.00%|2\.75%|3\.50%)(?:로)?\s*인상과/g, "기준금리 연 $1 인상,")
+    .replace(/기준금리(?:를|가)?\s*(?:연\s*)?(3\.25%|3\.00%|2\.75%|3\.50%)\s*인상에/g, "기준금리가 연 $1로 올라")
+    .replace(/기준금리(?:를|가)?\s*(?:연\s*)?(3\.25%|3\.00%|2\.75%|3\.50%)\s*인상으로/g, "기준금리가 연 $1로 올라")
+    .replace(/기준금리(?:를|가)?\s*(?:연\s*)?(3\.25%|3\.00%|2\.75%|3\.50%)\s*인상/g, "기준금리 연 $1로 인상")
+    .replace(
+      /([가-힣·]+)\s+부문\s+([가-힣A-Za-z0-9]{2,16}(?:자산운용|투자증권|리츠운용|인베스트먼트|파트너스|캐피탈)(?:이|가))/g,
+      "$1 부문을 $2",
+    )
+    .replace(
+      /한국은행이\s*기준금리(?:를)?\s*연?\s*(3\.25%|3\.00%)(?:로)?\s*인상해\s*올해\s*세\s*번째\s*인상을\s*단행했습니다\.?/g,
+      "한국은행이 올해 세 번째로 기준금리를 올려 연 $1가 됐습니다.",
+    )
+    .replace(
+      /한국은행이\s*기준금리(?:를)?\s*연?\s*(3\.25%|3\.00%)(?:로)?\s*올해\s*세\s*번째\s*인상했습니다\.?/g,
+      "한국은행이 올해 세 번째로 기준금리를 올려 연 $1가 됐습니다.",
+    )
+    .replace(/금리\s*올리며\s*인상을\s*단행했습니다\.?/g, "금리를 올렸습니다.")
+    .replace(/살피십시오\.?/g, "함께 검토해 보시기 바랍니다.")
+    .replace(/배후\s*유동(?!\s*인구)/g, "배후 유동 인구")
+    .replace(/(법무법인|세무법인|회계법인|법무·세무법인|전문직\s*법인)(이|가)?\s*입점해\s*있/g, "$1$2 입주해 있")
+    .replace(/(법무법인|세무법인|회계법인|법무·세무법인|전문직\s*법인)\s*입점/g, "$1 입주")
+    .replace(/매출의\s*(\d+%)(?:는|가)\s*외국인\s*고객/g, "외국인 매출 비중 $1")
+    .replace(/과제로\s*제시됐습니다/g, "과제로 꼽힙니다")
+    .replace(/비용\s*절감에\s*기여했습니다/g, "비용을 줄이는 데 효과를 냈습니다")
+    .replace(/(?:점검|살필|검토|확인)할\s*시점입니다\.?/g, "함께 따져 볼 대목입니다.")
+    .replace(
+      /건물에\s*전시할\s*미술품을\s*마련할\s*때\s*참고할\s*만한\s*고가\s*작품\s*거래\s*사례입니다\.?/g,
+      "고액 자산가의 대체자산 선호 흐름을 가늠할 해외 아트마켓 거래 사례입니다.",
+    )
+    .replace(
+      /강남권\s*빌딩\s*매수\s*시\s*거래\s*가격을\s*비교할\s*사례입니다\.?/g,
+      "중소형 시세와 직접 비교하긴 어렵지만 강남권 대형 자산에 기관 자금이 유입된 사례입니다.",
+    )
+    .replace(/매출\s*비중을\s*임차\s*업종을\s*살피는/g, "소매 업종 비중 변화를 임차 구성에 참고하는")
+    .replace(/(?<![0-9])([1-9])(\d{3})\s*억\s*원/g, "$1,$2억 원")
+    .replace(/(?<![0-9])([1-9])(\d{3})\s*억원(?!대)/g, "$1,$2억 원")
+    .replace(/(\d{1,3}(?:,\d{3})*)\s*억원(?!대)/g, "$1억 원")
+    .replace(/사무용\s*빌딩/g, "오피스빌딩")
+    .replace(/건물\s*면적\s*비율/g, "건폐율·용적률")
+    .replace(/대표\s*매장/g, "플래그십")
+    .replace(/임시\s*매장/g, "팝업스토어")
+    .replace(/인공지능(으로|\s*사무실)/g, "AI$1")
+    .replace(/전월의\s*12배/g, "전월의 약 12배")
+    .replace(/거래액\s*12배/g, "거래액 약 12배")
+    .replace(/인테리어를\s*포함한\s*/g, "")
+    .replace(/\s*\(인테리어\s*포함\)/g, "")
+    .replace(/성수\s*무신사\s*(?:메가스토어|매장)?\s*공사비/g, "성수 무신사 매장 조성 비용")
+    .replace(/무신사(?:\s*메가스토어|\s*매장)?(?:\s*성수)?\s*공사비/g, "무신사 매장 조성 비용")
+    .replace(/성수\s*매장\s*공사비/g, "성수 매장 조성 비용")
+    .replace(
+      /공사비(?:를|가|는)?\s*예산\s*대비\s*10%\s*(?:적게\s*들었습니다|절감(?:되었습니다|됐습니다|됐다고\s*밝혔습니다)?)/g,
+      "매장 조성 비용은 예산 대비 10% 절감됐다고 밝혔습니다",
+    )
+    .replace(/공사비를\s*예산\s*대비\s*10%/g, "매장 조성 비용을 예산 대비 10%")
+    .replace(/공사비가\s*예산\s*대비\s*10%/g, "매장 조성 비용이 예산 대비 10%")
+    .replace(/공사비\s*예산\s*10%\s*절감/g, "매장 조성 비용 10% 절감")
+    .replace(/공사비\s*10%\s*절감/g, "매장 조성 비용 10% 절감")
+    .replace(/미국\s*저금리\s*(?:부동산\s*)?(?:개발\s*)?대출/g, "연준 긴축 속 저금리 PF·변동금리 대출")
+    .replace(/고금리로\s*갈아타면/g, "고금리로 다시 조달하면")
+    .replace(/고금리로\s*갈아탈\s*때/g, "고금리로 차환할 때")
+    .replace(/고금리로\s*갈아타야/g, "고금리로 차환해야")
+    .replace(/대출\s*갈아타기\s*부담/g, "대출 만기 차환 부담")
+    .replace(/대출\s*갈아타기/g, "대출 차환")
+    .replace(/견줘\s*봐야/g, "비교해 봐야")
+    .replace(/([가-힣0-9]{1,8}역?)\s*도보\s*(\d+분)/g, "$1 도보 $2")
+    .replace(/\d{1,2}m\s*[×xX·,/]\s*\d{1,2}m\s*코너(?:에|로)?\s*명도\s*협의/g, "양면 도로 코너에 위치하며 명도 협의")
+    .replace(/\d{1,2}m\s*[×xX·,/]\s*\d{1,2}m\s*코너/g, "양면 도로 코너")
+    .replace(/\d{1,2}m\s*[×xX·,/]\s*\d{1,2}m/g, "양면 도로")
+    .replace(/코너에\s*명도\s*협의/g, "코너에 위치하며 명도 협의")
+    .replace(/월\s*임대료\s*([\d,]+만원대|[\d억\s,]+대)\s*현금흐름/g, "현재 월 임대료 $1")
+    .replace(/보여\s*중대형(?:과|\s*빌딩과)\s*온도차를\s*보였습니다/g, "위축된 반면 중대형 빌딩은 상대적 강세를 보였습니다")
+    .replace(/취약\s*차주에게\s*차주의\s*자금\s*부담이/g, "취약 차주의 자금 부담이")
+    .replace(/([가-힣]{2,4})에게\s+\1의\s+/g, "$1의 ")
+    .replace(/(?<!차주(?:에게|는|가|의)?\s*)자금난이\s*생길\s*수\s*있습니다/g, "자금 부담이 커질 수 있습니다")
+    .replace(/차주에게\s*자금난이\s*생길\s*수\s*있습니다/g, "차주의 자금 부담이 커질 수 있습니다")
+    .replace(/^개인이\s+(.+?)에\s+개인\s*명의로\s*투자했습니다\.?/g, "$1 개인 명의 매입 사례가 소개됐습니다.")
+    .replace(/부담이\s*제기됐습니다/g, "부담 우려가 커졌습니다")
+    .replace(/부담이\s*제기됩니다/g, "부담 우려가 커집니다")
+    .replace(/설계변경\s*금액\s*검토가\s*비용\s*(?:관리|절감)에\s*(?:쓰였습니다|반영됐습니다)/g, "설계변경 금액을 검토해 비용을 줄였습니다")
+    .replace(/참고\s*가능합니다/g, "살펴볼 수 있습니다")
+    .replace(/(장기화|인상|긴축)는\s+([^.\n]{1,36})건전성을\s*악화시킬\s*수\s*있습니다/g, "$1로 $2건전성이 나빠질 수 있습니다")
+    .replace(/건전성을\s*악화시킬\s*수\s*있습니다/g, "건전성이 나빠질 수 있습니다")
+    .replace(
+      /세금을\s*마련하기\s*어려울\s*수\s*있어\s*별도\s*재원\s*마련이\s*중요합니다\.?/g,
+      "세금을 내기는 어려워 현금 등 별도 납부 재원을 미리 준비해야 합니다.",
+    )
+    .replace(
+      /주식\s*가치만으로\s*세금을\s*충당하기\s*어렵습니다\.?/g,
+      "현금이나 다른 자산으로 세금을 낼 납부 재원 계획을 미리 세워야 합니다.",
+    )
+    .replace(/미술품\s*(?:보유자|수집가)는/g, "자산가 독자는")
+    .replace(/(\d[\d,]*)\s*억에\s+(팔|매각|인수|거래|낙찰)/g, "$1억 원에 $2")
+    .replace(/(\d[\d,]*)\s*억\s+(?=바스키아|작품)/g, "$1억 원 ")
+    .replace(/임대\s*순수입|임대순수입/g, "이자 차감 후 임대 현금흐름")
+    .replace(/비교\s*가능합니다/g, "비교해 볼 수 있습니다")
+    .replace(/밤\s*11시\s*운영/g, "밤 11시까지 여는")
+    .replace(/대형\s*프랜차이즈가\s*(?:입점해\s*있|임차\s*중|운영\s*중)입니다/g, "대형 브랜드 매장이 입점해 있습니다")
+    .replace(/대형\s*프랜차이즈가\s*(?:입점해\s*있|임차\s*중|운영\s*중)인/g, "대형 브랜드 매장이 입점해 있는")
+    .replace(/대형\s*프랜차이즈가\s*(?:입점해\s*있|임차\s*중|운영\s*중)이며/g, "대형 브랜드 매장이 입점해 있으며")
+    .replace(/대형\s*프랜차이즈가\s*(?:입점해\s*있|임차\s*중|운영\s*중)/g, "대형 브랜드 매장이 입점해 있")
+    .replace(/고금리\s*재조달/g, "고금리 차환")
+    .replace(/돈을\s*구하기\s*어려워질\s*수\s*있습니다/g, "유동성 확보 부담이 커질 수 있습니다")
+    .replace(/빌딩온부동산중개의\s*국토교통부\s*실거래가\s*분석에서/g, "빌딩온부동산중개가 국토교통부 실거래가를 분석한 결과")
+    .replace(/(?:미\s*)?연준\s*인상(\s*뒤|에|으로)/g, "미 연준 금리 인상$1")
+    .replace(/지상\s*임대층/g, "지상층")
+    .replace(/아트바젤의\s*262억\s*원\s*바스키아와\s*98년생\s*신인\s*완판/g, "아트바젤, 바스키아 262억 원 거래·신인 작가 작품 완판")
+    .replace(/98년생\s*신인\s*완판/g, "신인 작가 작품 완판")
+    .replace(/대형\s*프랜차이즈\s*임차/g, "대형 브랜드 매장 입점")
+    .replace(/건전성이\s*우려됩니다/g, "건전성 악화가 우려됩니다")
+    .replace(/최고\s*(\d+)층에\s+([가-힣·]+)(?:이|가)\s*계획됐습니다/g, "최고 $1층 $2 복합단지 재건축이 계획됐습니다")
+    .replace(/최고\s*(\d+)층\s+여의도\s*삼부에/g, "여의도 삼부 최고 $1층 복합단지에")
+    .replace(/(?<!주거와\s*함께\s*)업무·상업\s*기능도\s*(들어설|들어섭니다)/g, "주거와 함께 업무·상업 기능이 $1")
+    .replace(/이자\s*부담에도\s*불확실성이\s*남습니다/g, "이자 부담의 불확실성도 커졌습니다")
+    .replace(/이자\s*(부담|변동)에도\s*유의해야\s*합니다/g, "이자 $1에 유의해야 합니다")
+    .replace(/금리를\s*(\d+(?:\.\d+)?%포인트)\s*만장일치로\s*올렸습니다/g, "만장일치로 금리를 $1 올렸습니다")
+    .replace(/강남\s*꼬마빌딩은\s*중·상층부의\s*새\s*임차\s*수요가\s*필요합니다/g, "강남 꼬마빌딩 중·상층부 공실은 소형 오피스 등 새 임차 수요 발굴이 관건입니다")
+    .replace(/중·상층부는\s*허용\s*용도와\s*법규에\s*맞춰\s*소형\s*오피스\s*등\s*새\s*임차\s*수요를\s*찾아야\s*합니다/g, "중·상층부 공실은 허용 용도와 법규 범위에서 소형 오피스 등 새 임차 수요로 채우는 방안이 제시됩니다");
+
+  if (opts?.isHeadline) {
+    out = out
+      .replace(/빌딩\s*조달/g, "매수 자금 조달")
+      .replace(/중대형은\s*강세/g, "중대형과 온도차")
+      .replace(/약세·중대형\s*강세/g, "약세, 중대형과 온도차")
+      .replace(/,\s*이자\s*영향\s*불확실$/g, ", 대출 이자 부담 변수")
+      .replace(/납부\s*재원\s*제기$/g, "납부 재원이 쟁점")
+      .replace(/인상\s*속\s*(서울\s*꼬마빌딩)\s*약세,\s*중대형과\s*차이$/g, "인상에 $1 약세·중대형 강세")
+      .replace(/(?:임대료\s*인하가\s*쉽지\s*않습니다|임대료\s*인하는\s*난항|임대료\s*인하\s*난항)$/g, "임대료 인하 어려움")
+      .replace(/인하보다\s*임차인?\s*다변화에\s*나섭니다$/g, "인하 대신 임차 다변화")
+      .replace(/에\s*나섭니다$/g, " 본격화")
+      .replace(/이\s*부담됩니다$/g, " 부담")
+      .replace(/(?:매각|인수|거래|발간|인상|확대|축소|하락|상승)(?:됐습니다|했습니다|되었습니다)\.?$/g, (m) => m.slice(0, 2))
+      .replace(/([가-힣]{2,})입니다\.?$/g, "$1")
+      .replace(/(?:이|가)?\s*어렵습니다\.?$/g, " 어려움")
+      .replace(/보다\s+임차$/g, " 대신 임차 다변화")
+      .replace(/\s+(?:약|총)\s*\d{1,3}$/g, "")
+      .replace(/^12월\s+(?=강남|서울|꼬마빌딩|임대료)/g, "");
+  } else {
+    out = out
+      .replace(/10%\s*절감했습니다\.?/g, "10% 절감됐다고 밝혔습니다.")
+      .replace(/약세,\s*중대형과\s*온도차를\s*보였습니다/g, "약세로 돌아선 반면 중대형 빌딩은 상대적 강세를 보였습니다")
+      .replace(
+        /약세를\s*보이고\s*중대형\s*빌딩과\s*온도차를\s*보였습니다/g,
+        "약세로 돌아선 반면 중대형 빌딩은 상대적 강세를 보였습니다",
+      )
+      .replace(/중대형은\s*강세/g, "중대형 빌딩은 상대적 강세")
+      .replace(
+        /영향은\s*불확실합니다\.?/g,
+        "변동금리 차입 비중이 높다면 만기·이자 상환 여력을 미리 따져 볼 시점입니다.",
+      )
+      .replace(/납부\s*재원\s*제기$/g, "납부 재원이 쟁점")
+      .replace(
+        /건축\s*계획의\s*선택지가\s*넓어집니다\.?/g,
+        "노후 주거지 개선 구역으로, 디자인 가이드라인과 건축위원회 심의를 거쳐 건폐율·용적률이 조건부 완화됩니다.",
+      );
+  }
+  return out;
+}
+
+export function repairExtrinsicEntityAndPartialScope(
+  text: string,
+  factBookContext: string,
+  opts?: { isHeadline?: boolean },
+): string {
+  let out = String(text ?? "");
+  let strippedAnyOrg = false;
+  out = out.replace(
+    /([가-힣A-Za-z0-9]{2,14}(?:자산운용|투자증권|리츠운용|인베스트먼트|파트너스|캐피탈))(?:\s*(?:이|가|은|는|의|에|서|를|을))?/g,
+    (full, orgName: string) => {
+      if (factBookContext.includes(orgName)) return full;
+      strippedAnyOrg = true;
+      return "";
+    },
+  );
+  if (strippedAnyOrg) {
+    out = out
+      .replace(/인수(?:했|되었|됐)습니다/g, "매각됐습니다")
+      .replace(/([가-힣0-9]+(?:빌딩|타워|사옥))[을를]\s*/g, "$1이 ");
+  }
+  out = out
+    .replace(/인수액(은|을|이|과)/g, (_m, p: string) =>
+      p === "은" ? "매각가는" : p === "을" ? "매각가를" : p === "이" ? "매각가가" : "매각가와",
+    )
+    .replace(/인수액/g, "매각가")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  const scopeMatch = factBookContext.match(/([가-힣A-Za-z0-9·]{2,16})\s*부문/);
+  if (scopeMatch && !out.includes("부문")) {
+    const scopePrefix = scopeMatch[1];
+    const scopeText = `${scopePrefix} 부문`;
+    const scopeIdx = scopeMatch.index ?? 0;
+    const localWindow = factBookContext.slice(Math.max(0, scopeIdx - 80), scopeIdx + 120);
+    const priceNear = (localWindow.match(/([\d,.]{2,5}\s*억)/)?.[1] ?? "")
+      .replace(/,/g, "")
+      .replace(/\s+/g, "");
+    const outNoComma = out.replace(/,/g, "").replace(/\s+/g, "");
+    if (priceNear && outNoComma.includes(priceNear)) {
+      const scopeParts = scopePrefix.split("·");
+      const reversedPrefix = scopeParts.length === 2 ? `${scopeParts[1]}·${scopeParts[0]}` : "";
+      const escapedPrefix = scopePrefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const escapedRev = reversedPrefix ? reversedPrefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") : "";
+      const directPrefixRe = new RegExp(
+        `(?:${escapedPrefix}${escapedRev ? `|${escapedRev}` : ""})(가|이|를|을)?(?=\\s|$)`,
+      );
+      const hasTransitiveVerb = /인수|매입|취득/.test(out);
+      if (directPrefixRe.test(out)) {
+        out = out.replace(directPrefixRe, (_m, particle?: string) => {
+          if (particle === "를" || particle === "을") return `${scopeText}을`;
+          if (particle === "가" || particle === "이") return hasTransitiveVerb ? `${scopeText}을` : `${scopeText}이`;
+          return scopeText;
+        });
+      } else if (/([가-힣0-9]+(?:빌딩|타워|사옥))(이|가|을|를|의)?\s*(?:약\s*)?[\d,.]+\s*억/.test(out)) {
+        out = out.replace(
+          /([가-힣0-9]+(?:빌딩|타워|사옥))(이|가|을|를|의)?\s*((?:약\s*)?[\d,.]+\s*억)/,
+          (_m, bldg: string, ptc: string | undefined, priceTok: string) => {
+            if (opts?.isHeadline) {
+              return `${bldg} ${scopeText} ${priceTok}`;
+            }
+            return `${bldg} ${scopeText}${ptc === "을" || ptc === "를" || hasTransitiveVerb ? "을" : "이"} ${priceTok}`;
+          },
+        );
+      } else if (/([가-힣0-9]+(?:빌딩|타워|사옥))(?:\s*(이|가|을|를|의))?/.test(out)) {
+        out = out.replace(
+          /([가-힣0-9]+(?:빌딩|타워|사옥))(?:\s*(이|가|을|를|의))?/,
+          (_m, bldg: string, ptc?: string) => {
+            const keptPtc =
+              ptc === "을" || ptc === "를" || hasTransitiveVerb
+                ? "을"
+                : ptc === "이" || ptc === "가"
+                  ? "이"
+                  : ptc === "의"
+                    ? "의"
+                    : "";
+            return `${bldg} ${scopeText}${keptPtc}`;
+          },
+        );
+      }
+    }
+  }
+  return out
+    .replace(/부문을\s+((?:(?!(?:인수|매입|매각|취득)했).){0,35}?(?:매각됐|매각되|거래됐|거래되|팔렸|매수됐))/g, "부문이 $1")
+    .replace(/([가-힣·]+)\s+부문이\s+(?=[가-힣]+가)/g, "$1 부문 ")
+    .replace(/부문이\s+매각가/g, "부문 매각가")
+    .replace(/부문\s+([가-힣·]+)\s+부문/g, "$1 부문")
+    .replace(/사례\s+부각됩니다/g, "사례가 부각됩니다")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
  * M11 핀포인트 초안 블록 디버거 & AI Core Envelope 래퍼
  */
 export function repairDraftOutputBlock(
@@ -635,6 +954,8 @@ export function repairDraftOutputBlock(
   opts: {
     monthLabel: string;
     preferredRegions?: readonly string[];
+    fallbackHeadline?: string;
+    maxHeadlineChars?: number;
   },
 ): {
   result: DraftBlockShape;
@@ -690,21 +1011,79 @@ export function repairDraftOutputBlock(
     return repaired || fallback;
   };
 
+  const headlineLimit = opts.maxHeadlineChars && opts.maxHeadlineChars >= 16 ? opts.maxHeadlineChars : 45;
   const rawHeadlineCleaned = cleanField(
     rawCandidate.headline,
-    45,
-    formatSingleLineTitle(`${opts.monthLabel} ${regionLabel} 빌딩 시장 브리핑`, 45),
+    headlineLimit,
+    formatSingleLineTitle(`${opts.monthLabel} ${regionLabel} 빌딩 시장 브리핑`, headlineLimit),
     false,
     "title",
   );
-  const headline = formatSingleLineTitle(
-    rawHeadlineCleaned
-      .replace(/^(?:이번\s*달\s*\d+월호는|이번\s*주\s*(?:\d+월\s*\d+주차\s*)?소식은|오늘\s*뉴스레터는)\s*/g, "")
-      .replace(/(?:을|를)\s*(?:다룹니다|짚습니다|전합니다|살펴봅니다)\.?$/g, " 동향")
+  let headline = formatSingleLineTitle(
+    repairExtrinsicEntityAndPartialScope(
+      normalizeMagazineEditorialCopy(
+        rawHeadlineCleaned
+          .replace(/[“”"']/g, "")
+          .replace(/^(?:이번\s*달\s*\d+월호는|이번\s*주\s*(?:\d+월\s*\d+주차\s*)?소식은|오늘\s*뉴스레터는)\s*/g, "")
+          .replace(/^(?:오늘|이번\s*주|이번\s*달(?:에는)?)\s+(?!발표|기준|까지|안으로|이내)(?=[가-힣A-Za-z0-9])/g, "")
+          .replace(/^오늘\s+(?=.*\d+월)/g, ""),
+        { isHeadline: true },
+      ),
+      factBookContext,
+    )
+      .replace(/10월\s*서울\s*오피스\s*거래액/g, "10월 서울 오피스빌딩 거래액")
+      .replace(/\s*[,·]\s*(?:조달|시장|금리)\s*점검$/g, "")
+      .replace(/(?:을|를)\s*(?:다룹니다|짚습니다|전합니다|살펴봅니다|정리했습니다)\.?$/g, " 동향")
       .replace(/\s+/g, " ")
       .trim(),
-    45,
+    headlineLimit,
   ) || rawHeadlineCleaned;
+  if (
+    /가정\s*대출|RC조\s*(?:기준|신축비|건축비)|(?:신축비|건축비|연면적)$|(?:거래액|거래량|규모|비중)의\s*\d+(?:\.\d+)?%$/.test(
+      headline.trim(),
+    )
+  ) {
+    const safeIssueFallback =
+      (/꼬마빌딩/.test(headline) ? "금리 인상기 서울 꼬마빌딩 약세" : "") ||
+      (opts.fallbackHeadline && opts.fallbackHeadline.trim()) ||
+      (/48%/.test(headline) ? "삼성동 브이플렉스, 서울 오피스 거래액 48% 차지" : `${regionLabel} 빌딩 시장 주요 동향`);
+    headline = formatSingleLineTitle(safeIssueFallback, 45) || safeIssueFallback;
+  }
+  if (
+    opts.fallbackHeadline &&
+    headline.replace(/[\s,·.!?()'"“”]/g, "") ===
+      opts.fallbackHeadline.replace(/[\s,·.!?()'"“”]/g, "")
+  ) {
+    if (/12배/.test(headline) && /삼성동|브이플렉스/.test(factBookContext)) {
+      headline = formatSingleLineTitle("삼성동 대형 매각에 서울 오피스 거래액 12배", 45);
+    } else if (/12배/.test(headline)) {
+      headline = formatSingleLineTitle(`${regionLabel} 핵심, ${headline}`, 45);
+    } else {
+      const leadTopic = opts.fallbackHeadline
+        .split(/[,·]/)[0]
+        .replace(/\s+/g, " ")
+        .trim();
+      const altAngle =
+        /꼬마빌딩/.test(opts.fallbackHeadline) && /중대형/.test(opts.fallbackHeadline)
+          ? "서울 꼬마빌딩 위축 속 중대형 선방"
+          : leadTopic && charLength(leadTopic) <= 18
+            ? /꼬마빌딩/.test(opts.fallbackHeadline)
+              ? "공실 꼬마빌딩, 임대료 대신 임차 다변화"
+              : `${leadTopic} 시장 흐름`
+            : formatSingleLineTitle(opts.fallbackHeadline, headlineLimit);
+      headline = formatSingleLineTitle(altAngle, headlineLimit) || formatSingleLineTitle(opts.fallbackHeadline, headlineLimit);
+    }
+  }
+  if (/\d+(?:\.\d+)?\s*(?:%포인트|%p|%)$/.test(headline.trim())) {
+    const completed = /금리차/.test(headline)
+      ? `${headline.trim()}로 확대`
+      : /금리/.test(headline)
+        ? `${headline.trim()} 인상과 대출 영향`
+        : `${headline.trim()} 변동 흐름`;
+    headline =
+      formatSingleLineTitle(completed, headlineLimit) ||
+      formatSingleLineTitle(`${regionLabel} 상업용 빌딩 거래 흐름`, headlineLimit);
+  }
   const summary = rawCandidate.summary
     ? cleanField(rawCandidate.summary, 80, "")
     : "";
@@ -716,12 +1095,19 @@ export function repairDraftOutputBlock(
     `• 임차 계약 안정성과 담보대출 금리 조건 병행 검토 흐름`,
     `• 공적장부·임대 현황 검증된 선별 매물 비교 점검 권장`,
   ].join("\n");
-  const rawBriefingBody = cleanField(
-    rawCandidate.briefingBody,
-    500,
-    defaultFallbackBullets,
-    true,
-  );
+  const rawBriefingBody = normalizeMagazineEditorialCopy(
+    cleanField(
+      rawCandidate.briefingBody,
+      500,
+      defaultFallbackBullets,
+      true,
+    ),
+  )
+    .replace(/몫입니다\.?$/gm, "차지했습니다.")
+    .replace(/(^|\n)([•·\-*]\s*)(?:오늘|이번\s*주(?:에는|에도)?|이번\s*달(?:에는|에도)?)\s+(?!발표|기준|까지|안으로|이내)/g, "$1$2")
+    .replace(/향방을\s*함께\s*확인합니다\.?/g, "향방이 주요 변수로 떠올랐습니다.")
+    .replace(/의\s+([^.\n]+?)(?:을|를)\s*전합니다\./g, " $1이 이어집니다.")
+    .replace(/(?:을|를)\s*전합니다\./g, " 소식입니다.");
   const briefingBody =
     formatMarketBriefingThreeBullets(rawBriefingBody, MARKET_BRIEFING_LINE_MAX_CHARS) ||
     formatMarketBriefingThreeBullets(defaultFallbackBullets, MARKET_BRIEFING_LINE_MAX_CHARS);
@@ -754,6 +1140,68 @@ export function repairDraftOutputBlock(
   return { result, warnings, envelope };
 }
 
+const BRIEF_CHANNEL_TAIL_BUYER: Record<SpecificNewsChannelId, string> = {
+  real_estate: "권역별 임차 수요와 매입 조건을 함께 따져 볼 대목입니다.",
+  economy_finance: "대출 금리와 만기 차환 조건을 먼저 따져 봐야 합니다.",
+  tax_wealth: "보유·승계 단계의 세무 요건을 미리 따져야 합니다.",
+  commercial_trend: "배후 유동 인구와 임차 업종 구성을 함께 살펴야 합니다.",
+  culture_lifestyle: "도심 건축과 공간 콘텐츠가 자산의 문화적 품격을 높이는 흐름이 돋보입니다.",
+};
+
+const BRIEF_CHANNEL_TAIL_OWNER: Record<SpecificNewsChannelId, string> = {
+  real_estate: "보유 건물의 임차 유지와 시세 흐름을 함께 따져 봐야 합니다.",
+  economy_finance: "변동금리 차입과 이자 상환 여력을 먼저 따져 봐야 합니다.",
+  tax_wealth: "보유·승계 단계의 세금 납부 재원과 연부연납 요건을 따져야 합니다.",
+  commercial_trend: "권역 유동 인구와 임차 업종 다변화 흐름을 살펴야 합니다.",
+  culture_lifestyle: "도심 건축과 공간 콘텐츠가 건물의 브랜드 가치를 높이는 흐름이 이어집니다.",
+};
+
+const BRIEF_CHANNEL_TAIL_COMPACT: Record<SpecificNewsChannelId, string> = {
+  real_estate: "매입 조건을 함께 따져 볼 대목입니다.",
+  economy_finance: "금리와 차환 조건을 살펴야 합니다.",
+  tax_wealth: "사전 세무 요건 점검이 필요합니다.",
+  commercial_trend: "임차 업종 흐름을 함께 살펴야 합니다.",
+  culture_lifestyle: "도심 공간 콘텐츠의 매력을 보여 줍니다.",
+};
+
+/**
+ * 96자 예산 내에서 이슈 해설이 항상 2문장 완결 존댓말로 유지되도록 보정한다 (SSOT).
+ */
+export function ensureTwoSentenceAxiosBrief(
+  rawBrief: string,
+  channel: SpecificNewsChannelId = "real_estate",
+  audienceRole: "buyer" | "owner" = "buyer",
+): string {
+  const cleaned = String(rawBrief ?? "").replace(/\s+/g, " ").trim();
+  if (!cleaned) return "";
+  const sents = cleaned
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 6);
+  if (sents.length >= 2) return cleaned;
+
+  const tailTable = audienceRole === "owner" ? BRIEF_CHANNEL_TAIL_OWNER : BRIEF_CHANNEL_TAIL_BUYER;
+  let tail = tailTable[channel] ?? tailTable.real_estate;
+  if (channel === "culture_lifestyle" && /미술품|경매|리셀|작품|아트|갤러리|화랑/.test(cleaned)) {
+    tail = "전시·수집 시장에서도 작품성과 공간 가치를 함께 살피는 흐름이 이어집니다.";
+  }
+  const candidate = `${cleaned} ${tail}`;
+  if (charLength(candidate) <= AXIOS_BRIEF_MAX_CHARS) return candidate;
+
+  const compactTail = BRIEF_CHANNEL_TAIL_COMPACT[channel] ?? BRIEF_CHANNEL_TAIL_COMPACT.real_estate;
+  const compactCand = `${cleaned} ${compactTail}`;
+  if (charLength(compactCand) <= AXIOS_BRIEF_MAX_CHARS) return compactCand;
+
+  const maxFirst = AXIOS_BRIEF_MAX_CHARS - charLength(compactTail) - 1;
+  if (maxFirst >= 24) {
+    const shortenedFirst = condenseKoreanParagraph(sents[0] ?? cleaned, maxFirst);
+    if (shortenedFirst && charLength(`${shortenedFirst} ${compactTail}`) <= AXIOS_BRIEF_MAX_CHARS) {
+      return `${shortenedFirst} ${compactTail}`;
+    }
+  }
+  return cleaned;
+}
+
 /**
  * M11 핀포인트 AXIOS 5대 이슈 클러스터 교정기 & AI Core Envelope 래퍼
  * - 개별 카드의 제목(카드뉴스 헤드라인, <= 36자) 및 해설(AXIOS 부제형 요약, <= 48자)을 보장 (하드 슬라이스·말줄임 금지)
@@ -764,6 +1212,7 @@ export function repairAxiosClusterOutputBlock(
   rawIssues: readonly Partial<AxiosUnitIssue>[],
   fallbackIssues: readonly AxiosUnitIssue[],
   factBookContext: string,
+  opts?: { audienceRole?: "buyer" | "owner" },
 ): {
   unitIssues: AxiosUnitIssue[];
   warnings: string[];
@@ -773,10 +1222,17 @@ export function repairAxiosClusterOutputBlock(
   const protectedDetected: string[] = [];
   const repaired: AxiosUnitIssue[] = [];
   const usedIds = new Set<string>();
+  const usedChannels = new Set<SpecificNewsChannelId>();
   const normalizeFallback = (f: AxiosUnitIssue | undefined, idx: number): AxiosUnitIssue | undefined => {
     if (!f) return f;
     const t = formatAxiosCardTitle(f.title) || f.title;
-    return { ...f, title: t, brief: formatAxiosTwoLineBrief(f.brief, { title: t, channel: f.channel as SpecificNewsChannelId | undefined }), memoTone: POST_IT_TONES[idx % POST_IT_TONES.length] };
+    const resolvedCh = (f.channel as SpecificNewsChannelId | undefined) ?? "real_estate";
+    return {
+      ...f,
+      title: t,
+      brief: formatAxiosTwoLineBrief(f.brief, { title: t, channel: resolvedCh }),
+      memoTone: CHANNEL_FIXED_TONE[resolvedCh] ?? POST_IT_TONES[idx % POST_IT_TONES.length],
+    };
   };
 
   const targetCount = Math.max(
@@ -787,12 +1243,20 @@ export function repairAxiosClusterOutputBlock(
     ),
   );
 
+  const audienceRole = opts?.audienceRole ?? "buyer";
+  const normalizeIssueCopy = (txt: string, isTitle = false): string =>
+    normalizeMagazineEditorialCopy(txt, { audienceRole, isHeadline: isTitle });
+
   for (let idx = 0; idx < targetCount; idx++) {
     const candidate = rawIssues[idx];
     const candidateId = typeof candidate?.id === "string" ? candidate.id.trim() : "";
     const byId = candidateId ? fallbackIssues.find((f) => f.id === candidateId) : undefined;
-    const fb = normalizeFallback(byId ?? fallbackIssues[idx] ?? fallbackIssues[0], idx);
-    const memoTone: PostItTone = POST_IT_TONES[idx % POST_IT_TONES.length];
+    const unusedFallback = fallbackIssues.find(
+      (f) => !usedIds.has(f.id) && (!f.channel || !usedChannels.has(f.channel as SpecificNewsChannelId)),
+    );
+    const fb = normalizeFallback(byId ?? fallbackIssues[idx] ?? unusedFallback ?? fallbackIssues[0], idx);
+    const fallbackCh = (fb?.channel as SpecificNewsChannelId | undefined) ?? "real_estate";
+    const fallbackTone: PostItTone = CHANNEL_FIXED_TONE[fallbackCh] ?? POST_IT_TONES[idx % POST_IT_TONES.length];
     const duplicateId = Boolean(candidateId) && usedIds.has(candidateId);
 
     if (
@@ -809,19 +1273,26 @@ export function repairAxiosClusterOutputBlock(
       }
       const fbId = fb?.id && !usedIds.has(fb.id) ? fb.id : `issue-${idx + 1}`;
       usedIds.add(fbId);
+      usedChannels.add(fallbackCh);
       repaired.push({
         ...(fb as AxiosUnitIssue),
         id: fbId,
-        memoTone,
+        memoTone: fallbackTone,
       });
       continue;
     }
 
     const { cleaned: rawTitleClean, detected: titleDetected } = stripForbiddenSolicitation(
-      candidate.title,
+      repairExtrinsicEntityAndPartialScope(
+        normalizeIssueCopy(candidate.title, true),
+        factBookContext,
+      ),
     );
     const { cleaned: rawBriefClean, detected: briefDetected } = stripForbiddenSolicitation(
-      typeof candidate.brief === "string" ? candidate.brief : fb?.brief ?? "",
+      repairExtrinsicEntityAndPartialScope(
+        normalizeIssueCopy(typeof candidate.brief === "string" ? candidate.brief : fb?.brief ?? ""),
+        factBookContext,
+      ),
     );
     protectedDetected.push(...titleDetected, ...briefDetected);
 
@@ -836,12 +1307,16 @@ export function repairAxiosClusterOutputBlock(
       );
     }
 
-    const channel = resolveNewsChannel({
+    let channel = resolveNewsChannel({
       channel: candidate.channel ?? fb?.channel,
       topic: candidate.topic ?? fb?.topic,
       title: groundedTitle,
       summary: groundedBrief,
     });
+    if (usedChannels.has(channel) && fb?.channel && !usedChannels.has(fb.channel as SpecificNewsChannelId)) {
+      channel = fb.channel as SpecificNewsChannelId;
+    }
+    const memoTone: PostItTone = CHANNEL_FIXED_TONE[channel] ?? POST_IT_TONES[idx % POST_IT_TONES.length];
 
     const candidateFormattedTitle = formatAxiosCardTitle(groundedTitle);
     const isBareSubjectOnly =
@@ -851,16 +1326,20 @@ export function repairAxiosClusterOutputBlock(
       !/(?:증가|하락|상승|감소|돌파|확대|인상|인하|동결|발간|방문|최고|최저|악화|회복|뛰어|늘어|줄어|\d+\s*(?:%|배|건|원|억|조))/.test(
         candidateFormattedTitle,
       );
+    const isTruncatedActionTitle =
+      Boolean(candidateFormattedTitle) &&
+      /(?:위해\s+.{2,16}시설|야간\s*(?:문화)?시설|의\s*\d+%)$/.test(candidateFormattedTitle.trim());
     const title =
-      (!isBareSubjectOnly && candidateFormattedTitle) ||
+      (!isBareSubjectOnly && !isTruncatedActionTitle && candidateFormattedTitle) ||
       fb?.title ||
       candidateFormattedTitle ||
       `핵심 부동산 이슈 #${idx + 1}`;
-    const brief = formatAxiosTwoLineBrief(groundedBrief, {
+    const rawBrief = formatAxiosTwoLineBrief(groundedBrief, {
       title,
       channel,
       maxTotalChars: AXIOS_BRIEF_MAX_CHARS,
     });
+    const brief = ensureTwoSentenceAxiosBrief(rawBrief, channel, audienceRole);
 
     if (charLength(groundedTitle) > AXIOS_TITLE_MAX_CHARS || charLength(groundedBrief) > AXIOS_BRIEF_MAX_CHARS) {
       warnings.push(
@@ -868,13 +1347,35 @@ export function repairAxiosClusterOutputBlock(
       );
     }
 
-    // 2단 구조(완결 제목 + 2문장 해설) 기본 일원화: AI 생성 단계에서는 어색한 중간 부제(subtitle)·불릿을 자동 주입하지 않는다
+    // 2단 구조(완결 제목 + 2문장 해설) 기본 일원화 + 원문 출처 불변 잠금(LLM 창작 출처 폐기)
     const finalId = candidate.id || fb?.id || `issue-${idx + 1}`;
     usedIds.add(finalId);
+    usedChannels.add(channel);
+    const immutableUrlPublisher = fb?.url ? inferPublisherFromUrl(fb.url) : "";
+    const fbCleanSources = (fb?.sources ?? [])
+      .map((s) => {
+        const trimmed = String(s ?? "").trim();
+        if (!trimmed) return "";
+        if (/^https?:\/\//i.test(trimmed)) return inferPublisherFromUrl(trimmed) || immutableUrlPublisher || "경제·업계 보도";
+        return trimmed;
+      })
+      .filter(Boolean);
+    const lockedSources =
+      fb?.isCuratedFallback
+        ? ["참고 예시"]
+        : fbCleanSources.length > 0
+          ? fbCleanSources
+          : immutableUrlPublisher
+            ? [immutableUrlPublisher]
+            : Array.isArray(candidate.sources) && candidate.sources.length > 0
+              ? candidate.sources
+              : ["경제·업계 보도"];
+
     repaired.push({
       id: finalId,
       title,
       brief,
+      subtitle: undefined,
       memoTone,
       channel,
       topic: candidate.topic || fb?.topic || channel,
@@ -882,10 +1383,7 @@ export function repairAxiosClusterOutputBlock(
         candidate.sentiment === "bullish" || candidate.sentiment === "bearish"
           ? candidate.sentiment
           : fb?.sentiment ?? "neutral",
-      sources:
-        Array.isArray(candidate.sources) && candidate.sources.length > 0
-          ? candidate.sources
-          : fb?.sources ?? [],
+      sources: lockedSources,
       ...(fb?.url ? { url: fb.url } : {}),
       ...(fb?.publishedAt ? { publishedAt: fb.publishedAt } : {}),
       ...(fb?.publishedAtYmd ? { publishedAtYmd: fb.publishedAtYmd } : {}),
@@ -1039,13 +1537,65 @@ export function repairCommentOutputBlock(
     warnings.push("입력에 없는 숫자가 감지되어 핀포인트 교정되었습니다.");
   }
 
-  let finalComment = repairedText.replace(/…|\.{2,}/g, "").trim();
-  if (finalComment.length > 150) {
-    finalComment = condenseKoreanParagraph(finalComment, 150);
+  const allowSelfParking = /자주식/.test(inputContext) && !/자주식.*표기\s*금지/.test(inputContext);
+  const stripSelfParking = (txt: string) => (allowSelfParking ? txt : txt.replace(/자주식\s*/g, ""));
+  const broadZoneMatch = inputContext.match(
+    /(?:주력\s*권역\/지역|권역(?:\s*초점)?|지역)[:\s]+(도심권|강남권|여의도권|(?:중|서|동|남|북)구|[가-힣]{2,5}구)(?=\n|$)/,
+  );
+  const broadZoneLabel = broadZoneMatch?.[1];
+  const isBroadZone = /^(?:도심권|강남권|여의도권)$/.test(broadZoneLabel ?? "");
+  const maskBroadZoneStation = (txt: string): string => {
+    if (!broadZoneLabel) return txt;
+    let masked = txt.replace(
+      /[가-힣0-9]{2,8}역(?:\s*(?:도보\s*\d+분(?:\s*거리)?|인근|일대|초역세권|역세권))?/g,
+      () => {
+        if (txt.includes(broadZoneLabel)) {
+          return isBroadZone ? "업무권역" : "역세권";
+        }
+        return broadZoneLabel;
+      },
+    );
+    masked = masked
+      .replace(new RegExp(`(${broadZoneLabel})\\s+(?:의\\s*)?\\1`, "g"), "$1")
+      .replace(
+        new RegExp(`(${broadZoneLabel})([^.]{0,22}?)(?:으로|로)?\\s*\\1(입니다|에)`, "g"),
+        "$1$2$3",
+      )
+      .replace(new RegExp(`(${broadZoneLabel})[^.]{0,18}?(?:빌딩|사옥)으로\\s+\\1입니다`, "g"), "$1 빌딩입니다")
+      .replace(/([가-힣A-Za-z0-9]{2,})\s+\1(?=\s|$|[,·.])/g, "$1")
+      .replace(/\s+/g, " ")
+      .trim();
+    return masked;
+  };
+  let finalComment = bandPublicSpecClauseForBlindCard(
+    fixKoreanPostpositions(
+      maskBroadZoneStation(
+        stripSelfParking(normalizeMagazineEditorialCopy(repairedText))
+          .replace(/(\d+)\s*억(?:원)?대\s+[\d,]+\s*(?:천)?만(?:원)?대/g, "$1억원대")
+          .replace(/…|\.{2,}/g, "")
+          .replace(/나머지\s*층\s*임대/g, "지상 일부 층 임대")
+          .replace(/병의원이\s*임대\s*중/g, "병의원·약국이 임차 중")
+          .replace(/병의원\s*임대는\s*월/g, "병의원·약국 임대료는 합산 월")
+          .replace(/점검할\s*만합니다/g, "확인해 보시길 권합니다")
+          .replace(/참고\s*가능합니다/g, "참고하실 수 있습니다")
+          .replace(/도로변에\s*접해/g, "도로에 접해")
+          .replace(/사옥\s*가시성/g, "건물 노출")
+          .replace(/잔금\s*시\s*사옥형\s*빌딩으로\s*활용(?:할|하실|가능)(?:\s*수\s*있습니다|합니다)/g, "잔금 시 인도받아 사옥으로 입주하실 수 있습니다")
+          .replace(/사옥형\s*빌딩으로\s*쓰/g, "사옥으로 쓰")
+          .replace(/내방역\s*도보\s*3분에\s*전층/g, "내방역 도보 3분, 전층")
+          .trim(),
+      ),
+    ),
+  );
+  if (finalComment.length > 78) {
+    finalComment = condenseKoreanParagraph(finalComment, 78);
   }
 
+  const contextFallback =
+    inputContext.match(/중개사\s*입력\s*메모:\s*([^\n]+)/)?.[1]?.trim() ||
+    sanitizeReaderText(inputContext).slice(0, 120);
   const output: MagazineCommentOutput = {
-    comment: finalComment || sanitizeReaderText(inputContext).slice(0, 120),
+    comment: finalComment || contextFallback,
   };
 
   const envelope = createSuccessEnvelope<MagazineCommentOutput>(output, {

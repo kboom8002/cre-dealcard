@@ -64,6 +64,12 @@ import {
 import { ReaderFontScaleToggle } from "@/components/ui/ReaderFontScaleToggle";
 import { formatPnuLotShortLabel } from "@/lib/address/multi-parcel-format";
 import { resolveDualLineAddress } from "@/domain/building/mobile-im/pptx/address-display";
+import {
+  extractImDisclosurePolicyFromBody,
+  maskImAddressInProse,
+  maskImAddressToDong,
+  maskImTenantDisplay,
+} from "@/domain/building/mobile-im/disclosure-policy";
 
 export { isInAppWebView, buildKakaoExternalOpenUrl };
 
@@ -685,19 +691,24 @@ export function MobileIMViewer({
         "-",
     };
 
+    const v2Policy = extractImDisclosurePolicyFromBody(initialDoc as Record<string, unknown> | null);
+    const rawFactsAddress =
+      ssotSummary?.address ||
+      enrichment?.meta?.address ||
+      layers?.asset_identity?.address ||
+      initialDoc?.areaSignal ||
+      initialDoc?.blindName ||
+      "서울시 핵심 권역";
+
     const rawFacts = {
       buildingId,
       title:
         initialDoc?.blindName ||
         initialDoc?.fullName ||
         `${initialDoc?.areaSignal || ""} ${initialDoc?.assetType || "상업용 자산"}`.trim(),
-      address:
-        ssotSummary?.address ||
-        enrichment?.meta?.address ||
-        layers?.asset_identity?.address ||
-        initialDoc?.areaSignal ||
-        initialDoc?.blindName ||
-        "서울시 핵심 권역",
+      address: v2Policy.hideAddressDetail
+        ? maskImAddressToDong(rawFactsAddress, v2Policy)
+        : rawFactsAddress,
       posture: (hero.posture || ssotSummary?.investment_posture || "core_income") as any,
       asking_price_manwon: baseAskingManwon,
       total_gross_area_sqm:
@@ -1653,18 +1664,31 @@ export function MobileIMViewer({
     });
   }, [initialDoc, ssotData, overviewSec, coverSec, basicDoc, multiParcels.length]);
 
-  const canonicalDisplayAddress =
+  const disclosurePolicy = useMemo(
+    () => extractImDisclosurePolicyFromBody(initialDoc as Record<string, unknown> | null),
+    [initialDoc]
+  );
+
+  const rawCanonicalDisplayAddress =
     viewerDualAddr.singleLine ||
     overviewSec?.data?.address ||
     coverSec?.data?.address ||
     basicDoc.facts.address ||
     basicDoc.metadata.address;
 
-  const verifiedMapAddressQuery =
+  const canonicalDisplayAddress = disclosurePolicy.hideAddressDetail
+    ? maskImAddressToDong(rawCanonicalDisplayAddress, disclosurePolicy)
+    : rawCanonicalDisplayAddress;
+
+  const rawMapAddressQuery =
     viewerDualAddr.fullJibunLine ||
     viewerDualAddr.roadLine ||
-    canonicalDisplayAddress ||
+    rawCanonicalDisplayAddress ||
     "";
+
+  const verifiedMapAddressQuery = disclosurePolicy.hideAddressDetail
+    ? maskImAddressToDong(rawMapAddressQuery, disclosurePolicy)
+    : rawMapAddressQuery;
 
   if (isRevoked) {
     return (
@@ -2026,7 +2050,7 @@ export function MobileIMViewer({
               {(summarySec?.data?.investmentPoints || []).map((pt: string, idx: number) => (
                 <li key={idx} className="flex items-start gap-2">
                   <span className="text-[#1D4ED8] font-bold">✓</span>
-                  <span>{pt}</span>
+                  <span>{maskImAddressInProse(pt, disclosurePolicy)}</span>
                 </li>
               ))}
             </ul>
@@ -2156,7 +2180,7 @@ export function MobileIMViewer({
             )}
             {legacyLocationContent && (
               <p className="text-sm text-[#475569] leading-relaxed">
-                {legacyLocationContent}
+                {maskImAddressInProse(legacyLocationContent, disclosurePolicy)}
               </p>
             )}
             {locationPoiList.length > 0 && (
@@ -2252,11 +2276,12 @@ export function MobileIMViewer({
                   name={basicDoc.metadata.title || canonicalDisplayAddress || "본건"}
                   addressQuery={verifiedMapAddressQuery}
                   isBlind={
-                    !isBrokerPreview &&
-                    (/\*\*\*|비공개|블라인드|일대/.test(
-                      String(initialDoc?.blindName || canonicalDisplayAddress || "")
-                    ) ||
-                      !hasVerifiedPublicLedger)
+                    disclosurePolicy.hideAddressDetail ||
+                    (!isBrokerPreview &&
+                      (/\*\*\*|비공개|블라인드|일대/.test(
+                        String(initialDoc?.blindName || canonicalDisplayAddress || "")
+                      ) ||
+                        !hasVerifiedPublicLedger))
                   }
                 />
               </div>
@@ -2333,9 +2358,10 @@ export function MobileIMViewer({
                   {multiParcels.map((p: any, idx: number) => {
                     const formattedLot =
                       typeof p?.pnu === "string" ? formatPnuLotShortLabel(p.pnu) : "";
-                    const jibunText =
-                      p?.jibun ||
-                      (formattedLot ? `${formattedLot}번지` : `필지 ${idx + 1}`);
+                    const jibunText = disclosurePolicy.hideAddressDetail
+                      ? `필지 ${idx + 1} (번지 비공개)`
+                      : p?.jibun ||
+                        (formattedLot ? `${formattedLot}번지` : `필지 ${idx + 1}`);
                     return (
                       <tr key={p?.pnu || idx}>
                         <td className="py-2 px-3 font-semibold text-[#0F172A]">{jibunText}</td>
@@ -2416,7 +2442,9 @@ export function MobileIMViewer({
               <thead className="bg-[#FAF9F5] border-b border-[#CBD5E1] font-bold text-[#0F172A]">
                 <tr>
                   <th className="sticky left-0 z-10 bg-[#FAF9F5] py-2.5 px-2.5 sm:px-3 whitespace-nowrap">층</th>
-                  <th className="py-2.5 px-2.5 sm:px-3">업종/용도</th>
+                  <th className="py-2.5 px-2.5 sm:px-3">
+                    {disclosurePolicy.hideTenantNames ? "업종 (상호 비공개)" : "임차인·업종 (상호 공개)"}
+                  </th>
                   <th className="py-2.5 px-2.5 sm:px-3 text-right whitespace-nowrap">보증금(만)</th>
                   <th className="py-2.5 px-2.5 sm:px-3 text-right whitespace-nowrap">월세(만)</th>
                   <th className="py-2.5 px-2.5 sm:px-3 text-right whitespace-nowrap">만기</th>
@@ -2432,21 +2460,15 @@ export function MobileIMViewer({
                 ) : (
                   rentRows.map((r: any, idx: number) => {
                     const floorLabel = r.floor || "-";
-                    const cleanTenant = String(r.tenantName ?? r.tenant ?? "").trim();
-                    let rawUse = String(r.use ?? r.tenant_type ?? "").trim();
-                    if (cleanTenant && rawUse.startsWith(`${cleanTenant} / `)) {
-                      rawUse = rawUse.slice(cleanTenant.length + 3).trim();
-                    }
-                    const useLabel =
-                      cleanTenant && rawUse && rawUse !== cleanTenant
-                        ? `${cleanTenant} (${rawUse})`
-                        : rawUse ||
-                          cleanTenant ||
-                          (r.status === "vacant"
-                            ? "공실"
-                            : r.status === "owner"
-                            ? "자가사용"
-                            : "임대중");
+                    const useLabel = maskImTenantDisplay(
+                      r,
+                      disclosurePolicy,
+                      r.status === "vacant"
+                        ? "공실"
+                        : r.status === "owner"
+                        ? "자가사용"
+                        : "임대중"
+                    );
                     const hasExplicitDep =
                       (r.depositManwon !== undefined && r.depositManwon !== null && r.depositManwon !== "") ||
                       (r.deposit_manwon !== undefined && r.deposit_manwon !== null && r.deposit_manwon !== "") ||
@@ -2533,7 +2555,9 @@ export function MobileIMViewer({
                   <thead className="bg-[#FFFBEB] border-b border-[#FCD34D] font-bold text-[#0F172A]">
                     <tr>
                       <th className="py-2 px-2 sm:px-3 whitespace-nowrap">층</th>
-                      <th className="py-2 px-2 sm:px-3">업종/용도</th>
+                      <th className="py-2 px-2 sm:px-3">
+                        {disclosurePolicy.hideTenantNames ? "업종 (상호 비공개)" : "임차인·업종 (상호 공개)"}
+                      </th>
                       <th className="py-2 px-2 sm:px-3 text-right whitespace-nowrap">보증금(만)</th>
                       <th className="py-2 px-2 sm:px-3 text-right whitespace-nowrap">월세(만)</th>
                       <th className="py-2 px-2 sm:px-3 text-right whitespace-nowrap">비고/조건</th>
@@ -2543,16 +2567,8 @@ export function MobileIMViewer({
                     {expectedRentRows.map((er: any, idx: number) => {
                       const base = rentRows[idx] ?? rentRows.find((br: any) => String(br?.floor ?? "").trim() === String(er?.floor ?? "").trim());
                       const floorLabel = String(er?.floor ?? "-").trim() || "-";
-                      const cleanTenant = String(er?.tenantName ?? er?.tenant ?? "").trim();
-                      let rawUse = String(er?.use ?? er?.sector ?? er?.purpose ?? "").trim();
-                      if (cleanTenant && rawUse.startsWith(`${cleanTenant} / `)) {
-                        rawUse = rawUse.slice(cleanTenant.length + 3).trim();
-                      }
-                      const useLabel =
-                        cleanTenant && rawUse && rawUse !== cleanTenant
-                          ? `${cleanTenant} (${rawUse})`
-                          : rawUse || cleanTenant || "-";
-                      const baseUseLabel = base ? String(base?.use ?? base?.tenantName ?? "").trim() : "";
+                      const useLabel = maskImTenantDisplay(er, disclosurePolicy, "-");
+                      const baseUseLabel = base ? maskImTenantDisplay(base, disclosurePolicy, "") : "";
                       const depMan =
                         Number(
                           er?.depositManwon ??
@@ -2605,7 +2621,7 @@ export function MobileIMViewer({
                       const noteLabel = translatedNote || statusLabelKo || "-";
                       const depChanged = Boolean(base) && Math.round(depMan) !== Math.round(baseDep);
                       const rentChanged = Boolean(base) && Math.round(rentMan) !== Math.round(baseRent);
-                      const useChanged = Boolean(base) && useLabel !== baseUseLabel && rawUse !== baseUseLabel;
+                      const useChanged = Boolean(base) && useLabel !== baseUseLabel;
                       return (
                         <tr key={idx} className="hover:bg-[#FFFDF5]">
                           <td className="py-2 px-2 sm:px-3 font-bold text-[#0F172A] whitespace-nowrap">{floorLabel}</td>

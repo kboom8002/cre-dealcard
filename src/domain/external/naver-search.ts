@@ -5,9 +5,12 @@ import {
   areArticlesSameEvent,
   hasStrongCreOrChannelSignal,
   inferPublisherFromUrl,
+  isArticleFreshForCadence,
   isCreRelevantArticle,
   type SpecificNewsChannelId,
 } from "@/domain/magazine/news-channels";
+import { detectStandardRegions } from "./collector-regions";
+import { isTruncatedHeadline } from "./fact-card-extractor";
 import { decodeEntities, stripTags, safeHttpUrl } from "@/lib/magazine/escape";
 import { todayKst } from "@/lib/magazine/kst";
 
@@ -58,14 +61,9 @@ export function cleanNewsText(s: string | null | undefined): string {
 
 export const sanitizeNaverText = cleanNewsText;
 
-/** 수집 대상 권역 코드 판정 (제목+내용 키워드 기반 규칙). 해당 없으면 ["all"]. */
+/** 수집 대상 권역 코드 판정 (표준 8대 권역 SSOT). 해당 없으면 ["all"]. */
 export function detectRegions(text: string): string[] {
-  const regions: string[] = [];
-  if (/강남|서초|송파|GBD|테헤란/.test(text)) regions.push("gbd");
-  if (/성수|성동|왕십리|뚝섬/.test(text)) regions.push("seongsu");
-  if (/여의도|영등포|마포|YBD/.test(text)) regions.push("ybd");
-  if (regions.length === 0) regions.push("all");
-  return regions;
+  return detectStandardRegions(text);
 }
 
 const CRE_DIRECT_RE = /꼬마빌딩|빌딩|상업용|오피스|상가|근생|근린|공실|임대|경매|사옥|지식산업센터|리모델링/;
@@ -223,8 +221,8 @@ export interface NaverRawNewsCandidate {
 }
 
 /**
- * 5대 채널(부동산·경제금리·절세상속·상권트렌드·문화라이프) 고신호 CRE 전용 네이버 뉴스 쿼리
- * - 기존 광역 아파트·주가 노이즈 유발어("부동산 규제 LTV DSR", "서울시 도시계획 재개발") 교체
+ * 5대 채널 × 표준 8대 권역 고신호 CRE 전용 네이버 뉴스 매트릭스 쿼리
+ * - 기존 7개 정적 쿼리(강남 편중·6개 권역 0건)를 8대 권역 × 5대 채널 15개 정밀 쿼리로 확장
  */
 export const NAVER_CRE_NEWS_KEYWORDS: ReadonlyArray<{
   query: string;
@@ -232,13 +230,24 @@ export const NAVER_CRE_NEWS_KEYWORDS: ReadonlyArray<{
   channel: SpecificNewsChannelId;
   score: number;
 }> = [
+  // 5대 핵심 채널 베이스
   { query: "꼬마빌딩 매매 실거래", topic: "transaction", channel: "real_estate", score: 9 },
   { query: "상업용부동산 오피스 공실률 임대", topic: "rental", channel: "real_estate", score: 9 },
   { query: "서울 역세권 지구단위계획 빌딩 개발", topic: "development", channel: "real_estate", score: 8 },
-  { query: "상업용부동산 담보대출 금리 한국은행", topic: "finance", channel: "economy_finance", score: 8 },
+  { query: "상업용부동산 담보대출 금리 한국은행", topic: "finance", channel: "economy_finance", score: 9 },
+  { query: "시중은행 기업대출 금리 상업용 빌딩", topic: "finance", channel: "economy_finance", score: 8 },
   { query: "꼬마빌딩 증여 상속 감정평가 절세", topic: "tax", channel: "tax_wealth", score: 9 },
-  { query: "성수 한남 강남 상권 리테일 임차", topic: "commercial_trend", channel: "commercial_trend", score: 8 },
+  { query: "상업용 빌딩 양도소득세 가족법인 세무", topic: "tax", channel: "tax_wealth", score: 8 },
+  { query: "성수 한남 홍대 상권 리테일 팝업 임차", topic: "commercial_trend", channel: "commercial_trend", score: 8 },
   { query: "건축 디자인 공간 리모델링 미술 전시", topic: "culture", channel: "culture_lifestyle", score: 7 },
+  // 표준 권역 특화 (마포·용산·성수·종로·여의도·송파·강동·분당 기아 영구 해소)
+  { query: "강남 서초 논현 역삼 빌딩 오피스 매매", topic: "transaction", channel: "real_estate", score: 9 },
+  { query: "성수 성동구 서울숲 빌딩 상권 임대", topic: "commercial_trend", channel: "commercial_trend", score: 9 },
+  { query: "마포 홍대 서교 용산 한남 꼬마빌딩 상권", topic: "commercial_trend", channel: "commercial_trend", score: 9 },
+  { query: "종로 중구 광화문 을지로 오피스 빌딩 개발", topic: "development", channel: "real_estate", score: 8 },
+  { query: "여의도 영등포 문래 오피스 빌딩 재건축", topic: "development", channel: "real_estate", score: 8 },
+  { query: "송파 잠실 문정 강동 천호 빌딩 오피스 상권", topic: "transaction", channel: "real_estate", score: 8 },
+  { query: "판교 분당 오피스 빌딩 공실률 사옥 매매", topic: "rental", channel: "real_estate", score: 8 },
 ];
 
 /**
@@ -280,11 +289,14 @@ export async function fetchNaverCRENewsRaw(perQueryLimit = 4): Promise<NaverRawN
         const newsUrl: string = (item.originallink || item.link || "").trim();
 
         if (!safeHttpUrl(newsUrl) || !title || seenUrls.has(newsUrl)) continue;
+        if (isTruncatedHeadline(title)) continue;
+        if (!desc || desc.length < 35) continue;
         if (!hasStrongCreOrChannelSignal({ title, summary: desc, topic: kw.topic, url: newsUrl })) continue;
         if (collected.some((prev) => areArticlesSameEvent(prev.title, title))) continue;
 
         const parsedTime = typeof item.pubDate === "string" ? Date.parse(item.pubDate) : NaN;
         const publishedAt = Number.isFinite(parsedTime) ? new Date(parsedTime).toISOString() : undefined;
+        if (publishedAt && !isArticleFreshForCadence(publishedAt, "monthly")) continue;
         const resolvedPublisher = inferPublisherFromUrl(newsUrl) || "경제·업계 보도";
 
         seenUrls.add(newsUrl);

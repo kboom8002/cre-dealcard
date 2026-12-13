@@ -11,6 +11,7 @@ import {
   computePriorityContactSignal,
   formatClientRoleLabel,
   formatPhoneKo,
+  isAnonymousViewerThread,
   isValidCallPhone,
 } from "./inbox-types";
 import { InboxDispatchTimeline } from "./InboxDispatchTimeline";
@@ -22,8 +23,16 @@ export interface InboxPreviewColumnProps {
   activeInboxUnitId: string | null;
   busyAction: string | null;
   callNote?: string;
+  callbackAt?: string;
+  callbackAction?: "call" | "tour" | "send_material" | "";
   onCallNoteChange?: (next: string) => void;
+  onCallbackAtChange?: (next: string) => void;
+  onCallbackActionChange?: (next: "call" | "tour" | "send_material" | "") => void;
   onSaveCallNote?: () => void;
+  onUpdateCallbackStatus?: (
+    status: "completed" | "snoozed" | "cancelled",
+    snoozeAt?: string
+  ) => void;
   confirmLockOpen: boolean;
   lockEntireBuilding: boolean;
   correctionNoticeOpen: boolean;
@@ -72,8 +81,13 @@ export function InboxPreviewColumn({
   activeInboxUnitId,
   busyAction,
   callNote = "",
+  callbackAt = "",
+  callbackAction = "",
   onCallNoteChange = () => {},
+  onCallbackAtChange,
+  onCallbackActionChange,
   onSaveCallNote = () => {},
+  onUpdateCallbackStatus,
   confirmLockOpen,
   lockEntireBuilding,
   correctionNoticeOpen,
@@ -94,6 +108,7 @@ export function InboxPreviewColumn({
   onClearCorrectionNotice,
 }: InboxPreviewColumnProps) {
   const prioritySignal = computePriorityContactSignal(activeThread);
+  const isAnon = isAnonymousViewerThread(activeThread);
   const [govOpen, setGovOpen] = React.useState(false);
 
   React.useEffect(() => {
@@ -122,7 +137,7 @@ export function InboxPreviewColumn({
       ) : (
         <>
           {/* 집중 열람 먼저 연락 배너 */}
-          {prioritySignal?.isPriority && activeThread.gateStatus !== "pending" && (
+          {prioritySignal?.isPriority && !isAnon && activeThread.gateStatus !== "pending" && (
             <div
               data-testid="inbox-priority-contact-banner"
               className="rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 space-y-0.5"
@@ -136,7 +151,21 @@ export function InboxPreviewColumn({
             </div>
           )}
 
-          {/* 1. 고객 CRM 요약 카드 */}
+          {/* 1. 상시 노출 다음 연락 약속 + 통화·상담 메모 + 통합 활동 타임라인 (INBOX-19: 모바일·드로어 즉시 접근 우선 배치) */}
+          <InboxDispatchTimeline
+            thread={activeThread}
+            callNote={callNote}
+            callbackAt={callbackAt}
+            callbackAction={callbackAction}
+            busyAction={busyAction}
+            onCallNoteChange={onCallNoteChange}
+            onCallbackAtChange={onCallbackAtChange}
+            onCallbackActionChange={onCallbackActionChange}
+            onSaveCallNote={onSaveCallNote}
+            onUpdateCallbackStatus={onUpdateCallbackStatus}
+          />
+
+          {/* 2. 고객 CRM 요약 카드 */}
           <div
             data-testid="inbox-client-summary-card"
             className="space-y-3 rounded-[10px] border border-[#CBD5E1] bg-white p-4"
@@ -277,38 +306,64 @@ export function InboxPreviewColumn({
                 onActivate={onFocusEditorUnit}
                 className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-2.5 space-y-2"
               >
-                {activeThread.cleanMessage?.trim() &&
-                  activeThread.cleanMessage.trim() !== (activeThread.freeMemo || "").trim() && (
-                    <div
-                      data-testid="inbox-summary-clean-message"
-                      className="rounded-md border border-[#CBD5E1] bg-white px-3 py-2"
-                    >
+                {!isAnon &&
+                activeThread.cleanMessage?.trim() &&
+                activeThread.cleanMessage.trim() !== (activeThread.freeMemo || "").trim() ? (
+                  <div
+                    data-testid="inbox-summary-clean-message"
+                    className="rounded-md border border-[#CBD5E1] bg-white px-3 py-2 space-y-1"
+                  >
+                    <div className="flex items-center justify-between gap-2">
                       <dt className="font-semibold text-[#515154]">요청·문의 내용</dt>
-                      <dd className="mt-0.5 font-medium text-[#1D1D1F] whitespace-pre-line break-words">
-                        {activeThread.cleanMessage.trim()}
-                      </dd>
+                      <span
+                        data-testid="inbox-summary-provenance-badge"
+                        className="inline-flex items-center rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-sm font-bold text-amber-950"
+                      >
+                        고객 문의
+                      </span>
                     </div>
-                  )}
-                {activeThread.freeMemo?.trim() && (
-                  <div className="rounded-md border border-[#CBD5E1] bg-white px-3 py-2">
-                    <dt className="font-semibold text-[#515154]">상담 메모</dt>
-                    <dd className="mt-0.5 font-medium text-[#1D1D1F] whitespace-pre-line break-words">
-                      {activeThread.freeMemo}
+                    <dd className="font-medium text-[#1D1D1F] whitespace-pre-line break-words">
+                      {activeThread.cleanMessage.trim()}
                     </dd>
                   </div>
-                )}
-                {!activeThread.cleanMessage?.trim() && !activeThread.freeMemo?.trim() && (
+                ) : (
                   <div
-                    data-testid="inbox-summary-message-fallback"
-                    className="rounded-md border border-dashed border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#515154]"
+                    data-testid="inbox-summary-clean-message"
+                    className="rounded-md border border-dashed border-[#CBD5E1] bg-white px-3 py-2 space-y-1"
                   >
-                    보낼 안내 메시지를 작성해 보세요
+                    <div className="flex items-center justify-between gap-2">
+                      <dt className="font-semibold text-[#515154]">요청·문의 내용</dt>
+                      <span
+                        data-testid="inbox-summary-provenance-badge"
+                        className={`inline-flex items-center rounded border px-2 py-0.5 text-sm font-bold ${
+                          isAnon || activeThread.openCount > 0
+                            ? "border-blue-200 bg-blue-50 text-[#1E3A8A]"
+                            : "border-slate-200 bg-slate-100 text-slate-700"
+                        }`}
+                      >
+                        {isAnon || activeThread.openCount > 0 ? "자료 열람" : "중개사 메모"}
+                      </span>
+                    </div>
+                    <dd className="text-sm font-medium text-[#515154]">문의 없음</dd>
+                  </div>
+                )}
+                {activeThread.freeMemo?.trim() && (
+                  <div className="rounded-md border border-[#CBD5E1] bg-white px-3 py-2 space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <dt className="font-semibold text-[#515154]">상담 메모</dt>
+                      <span className="inline-flex items-center rounded border border-slate-300 bg-slate-100 px-2 py-0.5 text-sm font-bold text-slate-800">
+                        중개사 메모
+                      </span>
+                    </div>
+                    <dd className="font-medium text-[#1D1D1F] whitespace-pre-line break-words">
+                      {activeThread.freeMemo}
+                    </dd>
                   </div>
                 )}
               </PreviewEditableUnit>
               <PreviewEditableUnit
                 unitId="ib-unit-history"
-                label="열람 횟수 및 상담 기록"
+                label={isAnon ? "이 매물의 내부 메모 · 익명 열람 기록" : "열람 횟수 및 상담 기록"}
                 testId="preview-unit-inbox-history"
                 badgePosition="inside"
                 badgeText="메모 남기기 ›"
@@ -347,10 +402,14 @@ export function InboxPreviewColumn({
                   <button
                     type="button"
                     data-testid="toggle-newsletter-btn"
-                    disabled={Boolean(busyAction)}
+                    disabled={Boolean(busyAction) || isAnon}
+                    aria-disabled={isAnon}
+                    title={isAnon ? "고객 연락처를 등록한 뒤 수신 설정을 변경할 수 있습니다" : undefined}
                     onClick={onToggleNewsletter}
-                    className={`inline-flex min-h-[44px] items-center justify-center rounded-md border px-3 py-1.5 text-sm font-bold transition disabled:opacity-50 cursor-pointer ${
-                      activeThread.newsletterSubscribed
+                    className={`inline-flex min-h-[44px] items-center justify-center rounded-md border px-3 py-1.5 text-sm font-bold transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${
+                      isAnon
+                        ? "border-[#E2E8F0] bg-[#F8FAFC] text-slate-500"
+                        : activeThread.newsletterSubscribed
                         ? "border-emerald-300 bg-emerald-50 text-[#047857] hover:bg-emerald-100"
                         : activeThread.newsletterStatus === "pending" ||
                           (activeThread.id.startsWith("sub_") &&
@@ -359,7 +418,9 @@ export function InboxPreviewColumn({
                         : "border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F8FAFC]"
                     }`}
                   >
-                    {activeThread.newsletterSubscribed
+                    {isAnon
+                      ? "고객 등록 후 설정"
+                      : activeThread.newsletterSubscribed
                       ? "수신 동의"
                       : activeThread.newsletterStatus === "pending" ||
                         (activeThread.id.startsWith("sub_") &&
@@ -404,15 +465,6 @@ export function InboxPreviewColumn({
             )}
           </div>
 
-          {/* 2. 상시 노출 통화·상담 메모 + 통합 활동 타임라인 (답장 작성 중 바로 참조) */}
-          <InboxDispatchTimeline
-            thread={activeThread}
-            callNote={callNote}
-            busyAction={busyAction}
-            onCallNoteChange={onCallNoteChange}
-            onSaveCallNote={onSaveCallNote}
-          />
-
           {/* 3. 접이식 전용 링크 잠금 · 수치 정정 관리 */}
           <details
             data-testid="inbox-link-governance-disclosure"
@@ -444,12 +496,14 @@ export function InboxPreviewColumn({
             </summary>
 
             <div data-testid="inbox-link-governance-card" className="pb-2 pt-3 border-t border-[#E2E8F0] mt-1">
-              {!hasLinkTarget && (
+              {(!hasLinkTarget || isAnon) && (
                 <p
                   data-testid="inbox-link-governance-disabled-hint"
                   className="mb-2.5 rounded-md border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-2 text-sm font-semibold text-[#515154]"
                 >
-                  연결된 매물이 없어 링크 관리가 비활성화됩니다
+                  {isAnon
+                    ? "익명 열람 스레드에는 고객별 링크 잠금·정정 안내를 사용할 수 없습니다"
+                    : "연결된 매물이 없어 링크 관리가 비활성화됩니다"}
                 </p>
               )}
               {activeThread.status === "revoked" ? (
@@ -472,7 +526,7 @@ export function InboxPreviewColumn({
                   <button
                     type="button"
                     data-testid="lock-share-link-trigger-btn"
-                    disabled={Boolean(busyAction) || !hasLinkTarget}
+                    disabled={Boolean(busyAction) || !hasLinkTarget || isAnon}
                     onClick={onOpenConfirmLock}
                     className="inline-flex min-h-[44px] w-full items-center justify-center rounded-md border border-[#CBD5E1] bg-white px-4 py-2 text-sm font-bold text-[#1D1D1F] transition hover:border-rose-300 hover:text-[#991B1B] hover:bg-rose-50/40 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                   >
@@ -487,6 +541,14 @@ export function InboxPreviewColumn({
                   <p className="text-sm font-bold text-[#991B1B]">
                     이 고객의 열람 링크를 잠글까요?
                   </p>
+                  <div
+                    data-testid="inbox-lock-scope-summary"
+                    className="rounded-md border border-rose-200 bg-white px-3 py-2 text-sm text-[#334155] space-y-0.5"
+                  >
+                    <p>대상 고객: <strong>{activeThread.clientName}</strong></p>
+                    <p>대상 매물: <strong>{activeThread.buildingTitle || "매물 미지정"}</strong></p>
+                    <p>적용 범위: <strong>{lockEntireBuilding ? "이 매물 전체 열람 링크" : "이 고객 전용 열람 링크"}</strong></p>
+                  </div>
                   {Boolean(activeThread.buildingId.trim()) && (
                     <div className="flex items-center gap-2 rounded-md border border-rose-200 bg-white px-3 py-2">
                       <input
@@ -568,7 +630,7 @@ export function InboxPreviewColumn({
                   <button
                     type="button"
                     data-testid="open-correction-notice-btn"
-                    disabled={Boolean(busyAction) || !hasLinkTarget}
+                    disabled={Boolean(busyAction) || !hasLinkTarget || isAnon}
                     onClick={onOpenCorrectionNotice}
                     className="inline-flex min-h-[44px] w-full items-center justify-center rounded-md border border-[#CBD5E1] bg-white px-4 py-2 text-sm font-bold text-[#1D1D1F] transition hover:bg-[#F8FAFC] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                   >
@@ -579,6 +641,9 @@ export function InboxPreviewColumn({
                     data-testid="correction-notice-inline-box"
                     className="space-y-2.5 rounded-lg border border-amber-300 bg-amber-50 p-3.5"
                   >
+                    <p className="text-sm font-semibold text-amber-950">
+                      대상 매물: {activeThread.buildingTitle || "매물 미지정"} · 대상 고객: {activeThread.clientName}
+                    </p>
                     <label
                       htmlFor="correction-notice-input"
                       className="block text-sm font-bold text-amber-950"

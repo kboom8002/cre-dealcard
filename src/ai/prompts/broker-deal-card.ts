@@ -357,14 +357,19 @@ const CONDITIONAL_FACILITY_GUARDS: ReadonlyArray<{ lineRe: RegExp; contextRe: Re
   { lineRe: /주차\s*(?:공간\s*)?확보|주차\s*\d+\s*대/, contextRe: /주차\s*[1-9]|parkingCount=[1-9]/ },
   { lineRe: /리모델링|올수리|대수선/, contextRe: /리모델링|올수리|대수선|remodelingYear/ },
   { lineRe: /남향\s*필지/, contextRe: /남향/ },
+  { lineRe: /대로변/, contextRe: /대로변|대로|(?<![0-9])(?:2[0-9]|[3-9]\d)\s*m/ },
+  { lineRe: /간판\s*(?:노출|효과|가시성)/, contextRe: /간판/ },
+  { lineRe: /근생|근린생활/, contextRe: /근생|근린생활/ },
 ];
 
 export function rewriteDealCardBlindPlaceholders(raw: string): string {
   return String(raw ?? '')
-    .replace(/OO사옥|○○사옥/g, '단독 사옥')
+    .replace(/(?:OO|○○)사옥(?=\s*빌딩)/g, '사옥형')
+    .replace(/OO사옥|○○사옥/g, '사옥형 빌딩')
     .replace(/OO빌딩|○○빌딩/g, '근생 빌딩')
     .replace(/OO타워|○○타워/g, '업무용 빌딩')
-    .replace(/관계자\s*사옥/g, '단독 사옥')
+    .replace(/관계자\s*사옥/g, '사옥형 빌딩')
+    .replace(/(사옥형\s*빌딩)\s+빌딩/g, '$1')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -379,6 +384,9 @@ export function isDisqualifiedDealCardStrength(
   if (DEAL_CARD_NON_BROKER_JARGON_RE.test(s)) return true;
   if (DEAL_CARD_BARE_NEUTRAL_SPEC_RE.test(s)) return true;
   if (/OO(?:사옥|빌딩|타워|스퀘어|프라자|플라자|빌라|오피스텔)|●●●|\[연락처 비공개\]/.test(s)) {
+    return true;
+  }
+  if (/매입\s*조건\s*협의|협의\s*기회/.test(s)) {
     return true;
   }
 
@@ -423,8 +431,9 @@ export const DEAL_CARD_COPY_TF8_SPEC: DealCardCopyTf8Spec = {
     "[총 6개+ 분산 도출] points/both 모드에서는 6대 소구 축(yield:수익·현금흐름, tenant:임차·운영, location:입지·접근성, scarcity:도로·가시성, building:건물·스펙, value:가치·활용)에 걸쳐 검증 가능한 후보(pointCandidates)를 만들고, 그중 매물 유형에 가장 잘 맞는 서로 다른 3개 축을 recommended=true 및 points 3개로 추천하십시오.",
     "[근거 Grounding] [K] FactBook 에 있는 사실만 사용합니다. FactBook 에 없는 숫자(수익률 %, 도보 분, 층수, 연도, 금액, 평수, 주차 대수, 도로폭 m)·역 이름·임차인 상호나 확인되지 않은 '통창·석재 마감·올수리·승강기·자주식 주차'를 절대 창작하지 마십시오. 단, FactBook 에 수익률이 3.5% 이상이고 인근 권역 평균보다 높으면 '권역 평균 상회' 비교 표현을 활용할 수 있습니다.",
     "[제목 공식 — 입지 앵커 결합 & 단순 칩 복붙 금지] headline 은 '[권역/역세권 앵커] + [핵심 차별점] + [매물 성격]'(예: '교대역 먹자골목 시세대비 급매 근생', '당산권역 다필지 통합 코너 빌딩', '이대역 정방형 코너 상업지 신축부지')으로 작성하십시오. 셀링포인트 없이 썸네일 칩(지역+용도)만 그대로 나열하는 제목('서초구 잠원동 근린생활시설')이나 입지 없는 추상 제목('안정 임대수익 매물')은 금지입니다. 또한 철거·개발용 노후 '신축 부지'를 절대 '신축급'으로 쓰지 마십시오.",
-    "[블라인드] 상세 지번(번지), 건물 고유 이름(OO빌딩·OO타워·OO사옥 표기 포함), 프랜차이즈 상호(스타벅스 등→'대형 카페'로 일반화), 소유주 정보를 쓰지 마십시오.",
+    "[블라인드] 상세 지번(번지), 건물 고유 이름(OO빌딩·OO타워·OO사옥 표기 포함), 프랜차이즈 상호(스타벅스·올리브영·투썸플레이스 등), 소유주 정보를 쓰지 마십시오. 1층 카페·브랜드 연상 업종('대형 카페', '1층 카페' 등)은 제목(headline)에 절대 쓰지 마십시오.",
     "[현장 어휘 준수·번역체·주식용어 금지] 투자 권유, 원금·수익 보장, 시세차익 단정 금지. 주식 용어 '배당/배당수익률'은 절대 금지이며 '임대수익/현금흐름'을 쓰십시오. '처분 유연성', '오피스 수요 흡수', '업사이드', '솔루션', '포트폴리오', '밸류업', '검토(검토 부지/매물)', '캡레이트', '캡익스' 같은 번역투·컨설팅 조어와 '황금 입지·폭발적 미래가치' 같은 분양 찌라시 상투어를 전면 금지합니다. '60대', '자산가', '시니어' 등 독자 연령·계층 직접 표기 절대 금지.",
+    "[절충형 블라인드 & 지표 정확성] 1) 월세·보증금·주차(5대 이상)·연식은 전 카드 공통으로 반드시 구간화('월 2,600만원대', '주차 10대 이상', '주차 30대 이상', '1990년대 준공·2020년대 외관 리모델링', '2020년대 로비 리모델링')하고, 정확한 준공·리모델링 연도와 교차도로 두 폭의 정확한 결합 수치('12m·8m 코너'→'양면 도로 코너')를 노출하지 마십시오. 행두 가운뎃점('·') 방지를 위해 두 항목 병렬에는 쉼표(', ')를 우선 사용하십시오. [원문 미검증 속성 절대 금지]: 원문에 '대로' 또는 20m 이상 도로폭이 없으면 '대로변'(특히 '신축 대로변')을 절대 쓰지 말고 '양면 도로 코너'·'도로변'만 쓰십시오. 원문에 '간판'이 없으면 '간판 노출 유리'·'간판 효과'를 절대 창작하지 말고, 원문에 '근생/근린생활'이 없으면 '근생 빌딩' 대신 '임대형 빌딩'을 쓰십시오. 2) 지하층 임대가 확인되지 않은 건물은 '전 층 만실'·'지상 임대층'을 절대 쓰지 말고, 1층을 포함한 지상층 전체의 만실이 명시적으로 확인된 경우에만 '지상층 만실'을 쓰십시오. 1층은 임차 업종만 기재되고 2~12층만 만실로 적혀 있다면 '지상층 만실' 대신 '1층 시중은행·2~12층 법인 입주'처럼 확인된 범위만 쓰십시오. 원문에 '대기업 계열사'가 있으면 절대 '대기업'만으로 줄이지 말고 반드시 '금융사·대기업 계열사 입주 오피스'처럼 '계열사'를 보존하십시오('금융·대기업' 축약 금지). 또한 메모에 '승강기 유'만 있고 전 층 정차 근거가 없으면 '전 층 승강기 운행'을 절대 단정하지 말고 '승강기 보유'만 쓰십시오. 임차인이 대형 브랜드여도 '대형 브랜드 임대형 빌딩' 같은 모호한 접합 대신 '대형 브랜드 매장 입점' 또는 '금융·법인 입주 코너 빌딩'처럼 객관적 현황만 쓰고, 법무·세무법인 등 사무실 임차인에는 반드시 '입주'('입점'·'법인 임대' 금지, 정밀 층수 결합 방지를 위해 '상층부 법무·세무법인 입주' 우선)를 쓰며 신용등급 근거 없이 '우량' 수식어를 붙이지 마십시오. 핵심 포인트 3줄 안에서 '일반상업지역 대로변', '2층 공실', '~ 편리' 같은 동일 어구나 종결어를 두 줄 이상 반복하지 말고 로비 리모델링·주차 대수·역 도보 거리를 고르게 배분하십시오. 3) 총 월세를 순수 '현금흐름'으로 동일시하지 말고 '월 임대료 4,900만원대'처럼 간결히 쓰십시오(1,000평+ 대형 오피스는 '월세' 대신 반드시 '월 임대료 1억원대' 사용, '프라임'·'업무권 접근 편리' 금지 → '1층 시중은행, 일반상업지역 대로변' 등 실물 스펙 우선). 4) 부분 공실 임대형(income) 매물은 완료된 외관 리모델링을 수익 개선 원인처럼 엮지 말고(예: '성수동 3층 임대 시 수익 개선 기대') '추가 임대'로 공실을 흐리지 않으며, 반드시 현행 월 임대료(예: '월 2,100만원대 임대 중, 2층 공실')와 '신규 임대 시 수익 개선'('임차 시' 오용 금지)을 함께 명시하십시오. 리모델링 언급 시 원문 준공 연대('1990년대 준공·2020년대 외관 리모델링')를 함께 밝혀 연식 오인을 막고, '준주거지' 대신 '준주거' 또는 '준주거지역'을 쓰며, '대중교통 접근 편리'·'지하철 접근 편리' 같은 범용 상투구를 금지합니다. 5) [Policy 1-A 위치 수위 일치] 상단 타일(구·동 또는 권역)과 제목/장점의 위치 수위를 일치시키십시오. 제목에 특정 역명(예: 망원역·사평역·서울숲역·한강진역·문정역·국회의사당역)과 정확한 도로 폭('12m', '25m', '35m'), '도로변' 단독 수식, '대지'·'부지' 중복을 넣지 말고, 타일의 동명('대치동', '서교동', '반포동', '한남동', '문정동') 또는 '여의도권'을 18자 이내 1줄로 쓰십시오. 제목과 장점 3줄에서 동일 키워드('지상층 만실', '사옥형 빌딩' 등)를 중복하지 마십시오. 6) 상층 명도·저층 임대 사옥형(예: 1~3층 임대+4~7층 명도)은 '반포동 저층 임대·상층 실사용 사옥' 제목과 함께 장점 3줄에 저층 메디컬 임차 및 월 임대료('1~3층 메디컬 임차, 월 2,400만원대')를 포함하십시오. 전층 명도 사옥형은 '한남동 전 층 명도 즉시 입주 사옥'(18자 이내 1줄)으로 쓰고, '간판 노출' 창작 대신 '도로변 단독 사옥, 자주식 주차 5대 이상'과 '2010년대 준공, 승강기 보유'처럼 실물 스펙을 채우십시오. 7) 신축부지(value_add)는 대지 평당가와 단기 임시 월세('단기 임시 임대', '월 임대료 600만원대' 등 0.4%대 저수익 역산 유발 항목)를 장점 3줄에 절대 노출하지 말고, 용적률 근거인 용도지역을 정확히 명시('역세권 용적률' 금지 → '준공업지역, 용적률 400% 검토')하며 '역 4분 성수동1가 정방형 신축부지', '양면 도로 코너, 정방형 대지', '역 도보 4분, 명도 협의 완료' 중심으로 작성하십시오.",
   ],
   outputContract: [
     "반드시 아래 JSON 객체 하나만 반환하십시오 (설명·마크다운·코드펜스 금지):",
@@ -451,13 +460,13 @@ export const DEAL_CARD_COPY_TF8_SPEC: DealCardCopyTf8Spec = {
   ],
   fewShotGood: [
     '[임대수익형] "전 층 만실·연 4.3% 권역 평균 상회" (yield, recommended=true)',
-    '[임대수익형] "역 도보 3분 8m 코너, 1층 카페 입점" (location, recommended=true)',
-    '[임대수익형] "2021년 올리모델링, 추가 수리 불필요" (building, recommended=true)',
+    '[임대수익형] "역 도보 3분 8m 코너, 유동 접근 우수" (location, recommended=true)',
+    '[임대수익형] "2020년대 올리모델링, 추가 수리 불필요" (building, recommended=true)',
     '[임대수익형 예비] "승강기·자주식 6대, 도심 주차 경쟁력" (building, recommended=false)',
-    '[임대수익형 예비] "8m 양면 코너, 전 층 간판 노출" (scarcity, recommended=false)',
+    '[임대수익형 예비] "양면 도로 코너, 정방형 필지" (scarcity, recommended=false)',
     '[임대수익형 예비] "임대수익 운용 후 사옥 전환도 가능" (value, recommended=false)',
     '[입지] "신사·잠원역 더블 역세권" (location)',
-    '[사옥형] "상층부 명도 완료, 계약 후 즉시 입주" (tenant) / "대로변 사옥 노출·자주식 주차 7대" (scarcity)',
+    '[사옥형] "상층부 명도 완료, 계약 후 즉시 입주" (tenant) / "도로변 단독 사옥, 자주식 주차 5대 이상" (scarcity)',
     '[신축·개발] "잔여 용적률 풍부, 신축 시 연면적 확대" (value) / "6m 코너 정방형 대지, 설계·가시성 우수" (scarcity)',
   ],
   fewShotBad: [
@@ -569,6 +578,7 @@ export function buildDealCardCopyPrompt(input: DealCardCopyPromptInput): {
 
   const yieldVal = typeof input.facts?.yieldPct === "number" ? input.facts.yieldPct : undefined;
   const isLowYield = yieldVal !== undefined && yieldVal < 3.5;
+  const isDevSiteMemo = /신축부지|개발부지/.test(String(input.facts?.memoSummary ?? ""));
   const benchVal =
     typeof input.facts?.regionalBenchmarkYieldPct === "number"
       ? input.facts.regionalBenchmarkYieldPct
@@ -582,11 +592,15 @@ export function buildDealCardCopyPrompt(input: DealCardCopyPromptInput): {
     .filter(([k]) => {
       if (isLowYield && (k === "yieldPct" || k === "regionalBenchmarkYieldPct")) return false;
       if (k === "regionalBenchmarkYieldPct" && !benchmarkNote) return false;
+      if (isDevSiteMemo && k === "landUnitPriceHint") return false;
       return true;
     })
     .map(([k, v]) => {
       const label = factLabels[k] ?? k;
-      const displayVal = typeof v === "boolean" ? (v ? "있음" : "없음") : String(v);
+      let displayVal = typeof v === "boolean" ? (v ? "있음" : "없음") : String(v);
+      if (isDevSiteMemo && k === "memoSummary") {
+        displayVal = displayVal.replace(/\([^)]*평당[^)]*\)/g, "").replace(/대지\s*평당[^,)]+/g, "").trim();
+      }
       return `${label}=${displayVal}`;
     });
   if (benchmarkNote) formattedFacts.push(`수익률 비교=${benchmarkNote}`);
@@ -637,8 +651,22 @@ export function buildDealCardCopyPrompt(input: DealCardCopyPromptInput): {
       if (k === "yieldPct") return `수익률 ${v}%`;
       if (k === "regionalBenchmarkYieldPct") return `권역 평균 수익률 ${v}%`;
       if (k === "roadWidthMeters") return `${v}m 도로`;
-      if (k === "parkingCount") return `주차 ${v}대`;
-      if (k === "remodelingYear") return `${v}년 리모델링`;
+      if (k === "parkingCount") {
+        const n = Number(v);
+        const banded =
+          Number.isFinite(n) && n >= 5 ? (n >= 20 ? Math.floor(n / 10) * 10 : n >= 10 ? 10 : 5) : null;
+        return banded ? `주차 ${v}대 주차 ${banded}대 이상` : `주차 ${v}대`;
+      }
+      if (k === "completionYear") {
+        const y = Number(v);
+        const decade = Number.isFinite(y) ? `${Math.floor(y / 10) * 10}년대` : "";
+        return `${v}년 ${decade} 준공`.trim();
+      }
+      if (k === "remodelingYear") {
+        const y = Number(v);
+        const decade = Number.isFinite(y) ? `${Math.floor(y / 10) * 10}년대` : "";
+        return `${v}년 ${decade} 리모델링`.trim();
+      }
       return `${factLabels[k] ?? k} ${String(v)}`;
     }),
   ]

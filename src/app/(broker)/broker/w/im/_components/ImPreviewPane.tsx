@@ -19,6 +19,13 @@ import {
   type LocationGradeKey,
   type LocationGradeValue,
 } from "@/domain/building/mobile-im/broker-extras";
+import {
+  maskImAddressToDong,
+  maskImTenantDisplay,
+  resolveImDisclosurePolicy,
+  type ImDisclosurePolicy,
+} from "@/domain/building/mobile-im/disclosure-policy";
+import { computeExpectedRentComparison } from "../_lib/im-math-and-copy-helpers";
 import { KakaoStaticMap } from "@/app/(public)/im-lite/[buildingId]/components/kakao-static-map";
 import { ImDeckReadinessBar } from "./ImDeckReadinessBar";
 import {
@@ -130,6 +137,10 @@ export interface ImPreviewPaneProps {
   onChangeSlideFilter: (next: string) => void;
   basicImSlides: BasicImSlideSummary[];
   renderSlideCard: (slide: BasicImSlideSummary) => React.ReactNode;
+  disclosurePolicy?: ImDisclosurePolicy;
+  publishedTitle?: string | null;
+  draftTitle?: string | null;
+  fieldDiffs?: ReadonlyArray<{ label: string; liveValue: string; draftValue: string }>;
 }
 
 export function ImPreviewPane({
@@ -175,7 +186,20 @@ export function ImPreviewPane({
   onChangeSlideFilter,
   basicImSlides,
   renderSlideCard,
+  disclosurePolicy,
+  publishedTitle,
+  draftTitle,
+  fieldDiffs,
 }: ImPreviewPaneProps) {
+  const resolvedDisclosure = resolveImDisclosurePolicy(disclosurePolicy);
+  const maskedPreviewAddress = maskImAddressToDong(address, resolvedDisclosure);
+  const expectedComparison = React.useMemo(
+    () => computeExpectedRentComparison(rentRoll, expectedRentRoll),
+    [rentRoll, expectedRentRoll]
+  );
+  const hasAnyRentRollAmounts = rentRoll.some(
+    (r) => (r.depositManwon || 0) > 0 || (r.monthlyRentManwon || 0) > 0
+  );
   const hasExpectedRentRoll = hasExistingRentRollData(expectedRentRoll);
   const [failedCadastralUrl, setFailedCadastralUrl] = React.useState<string | null>(null);
   const hasVisibleCadastralImage = Boolean(
@@ -244,8 +268,11 @@ export function ImPreviewPane({
           lifecycle={previewLifecycle}
           compactLiveDraft
           onResyncPublished={onQuickGenerate}
-          resyncButtonLabel="변경사항 IM에 다시 반영하기"
+          resyncButtonLabel="고친 내용 고객 화면에 공개하기"
           isSyncing={isGenerating}
+          publishedTitle={publishedTitle}
+          draftTitle={draftTitle}
+          fieldDiffs={fieldDiffs}
           auxActionSlot={!isCompactLiveDraft ? fullscreenLinkEl : undefined}
         />
       </div>
@@ -263,10 +290,49 @@ export function ImPreviewPane({
               r.status === "owner" ||
               Boolean(r.tenantName?.trim())
           )}
+          hasVerifiedRentRollAmounts={
+            rentRoll.length > 0 ? hasAnyRentRollAmounts : undefined
+          }
           photoCount={photoEntries.length}
           onFocusEditorUnit={onFocusEditorUnit}
           trailingSlot={isCompactLiveDraft ? fullscreenLinkEl : undefined}
         />
+      )}
+
+      {previewLifecycle === "published_clean" && handoffBuildingId && (
+        <div
+          data-testid="im-cross-door-handoff"
+          className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-1.5 text-sm shadow-2xs space-y-0.5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-0.5">
+            <span className="font-bold text-[#334155] whitespace-nowrap">
+              중개사 다음 작업 (고객 화면 미노출):
+            </span>
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+              <Link
+                href={`/broker/w/dealcards?buildingId=${encodeURIComponent(handoffBuildingId)}`}
+                data-testid="im-handoff-dealcard-link"
+                className="inline-flex min-h-[44px] items-center font-bold text-[#1D4ED8] hover:underline whitespace-nowrap"
+              >
+                딜카드 고치기 ›
+              </Link>
+              <Link
+                href={`/broker/w/newsletter?addDealId=${encodeURIComponent(handoffBuildingId)}`}
+                data-testid="im-handoff-newsletter-link"
+                className="inline-flex min-h-[44px] items-center font-bold text-[#1D4ED8] hover:underline whitespace-nowrap"
+              >
+                부동산뉴스 넣기 ›
+              </Link>
+              <Link
+                href={`/broker/w/inbox?buildingId=${encodeURIComponent(handoffBuildingId)}`}
+                data-testid="im-handoff-inbox-link"
+                className="inline-flex min-h-[44px] items-center font-bold text-[#1D4ED8] hover:underline whitespace-nowrap"
+              >
+                문의 고객 보기 ›
+              </Link>
+            </div>
+          </div>
+        </div>
       )}
 
       {previewLifecycle === "pre_generation" ? (
@@ -341,7 +407,7 @@ export function ImPreviewPane({
                   : cleanCoverTitle) || "표지 제목을 입력해 주세요"}
               </h3>
               <p className="text-sm text-[#475569] break-keep">
-                {address || "주소 미입력"}
+                {maskedPreviewAddress || "주소 미입력"}
               </p>
               <div className="pt-2 border-t border-[#F1F5F9] flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-base font-bold">
                 <span className="text-[#0F172A] whitespace-nowrap shrink-0">
@@ -357,40 +423,6 @@ export function ImPreviewPane({
                 </span>
               </div>
             </PreviewEditableUnit>
-
-            {previewLifecycle === "published_clean" && handoffBuildingId && (
-              <div
-                data-testid="im-cross-door-handoff"
-                className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-0.5 rounded-xl border border-[#CBD5E1] bg-white px-3 py-0.5 text-sm shadow-2xs"
-              >
-                <span className="font-semibold text-[#475569] whitespace-nowrap">
-                  이 매물로 이어서:
-                </span>
-                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
-                  <Link
-                    href={`/broker/w/dealcards?buildingId=${encodeURIComponent(handoffBuildingId)}`}
-                    data-testid="im-handoff-dealcard-link"
-                    className="inline-flex min-h-[44px] items-center font-bold text-[#1D4ED8] hover:underline whitespace-nowrap"
-                  >
-                    딜카드 고치기 ›
-                  </Link>
-                  <Link
-                    href={`/broker/w/newsletter?addDealId=${encodeURIComponent(handoffBuildingId)}`}
-                    data-testid="im-handoff-newsletter-link"
-                    className="inline-flex min-h-[44px] items-center font-bold text-[#1D4ED8] hover:underline whitespace-nowrap"
-                  >
-                    부동산뉴스 넣기 ›
-                  </Link>
-                  <Link
-                    href={`/broker/w/inbox?buildingId=${encodeURIComponent(handoffBuildingId)}`}
-                    data-testid="im-handoff-inbox-link"
-                    className="inline-flex min-h-[44px] items-center font-bold text-[#1D4ED8] hover:underline whitespace-nowrap"
-                  >
-                    문의 고객 보기 ›
-                  </Link>
-                </div>
-              </div>
-            )}
 
             {/* Section: Investment Highlights (Body 01) */}
             <PreviewEditableUnit
@@ -502,13 +534,13 @@ export function ImPreviewPane({
                 {secNo("04")} 입지 및 교통
               </span>
               <p className="text-sm font-semibold text-[#1D1D1F] break-keep">
-                {address || "주소 미입력"}
+                {maskedPreviewAddress || "주소 미입력"}
               </p>
               <div
                 data-testid="im-preview-location-signals"
                 className="grid grid-cols-2 gap-1.5 pt-0.5"
               >
-                {resolveClientLocationSignals(locationGrades, address).map((sig) => {
+                {resolveClientLocationSignals(locationGrades, maskedPreviewAddress).map((sig) => {
                   const meta = LOCATION_SIGNAL_META[sig.grade];
                   return (
                     <div
@@ -519,7 +551,7 @@ export function ImPreviewPane({
                       }}
                       className="rounded-md border px-2 py-1.5 flex items-center justify-between gap-1"
                     >
-                      <span className="text-xs font-extrabold text-[#0F172A] truncate">
+                      <span className="text-sm font-extrabold text-[#0F172A] truncate">
                         {sig.label}
                       </span>
                       <span
@@ -527,7 +559,7 @@ export function ImPreviewPane({
                           backgroundColor: meta.pillBg,
                           color: meta.pillText,
                         }}
-                        className="text-[11px] font-extrabold px-1.5 py-0.5 rounded-full shrink-0"
+                        className="text-sm font-extrabold px-2 py-0.5 rounded-full shrink-0"
                       >
                         {sig.grade}
                       </span>
@@ -537,7 +569,12 @@ export function ImPreviewPane({
               </div>
               {typeof lat === "number" && typeof lng === "number" && Number.isFinite(lat) && Number.isFinite(lng) && (
                 <div className="h-32 rounded-lg overflow-hidden border border-slate-200">
-                  <KakaoStaticMap lat={lat} lng={lng} name={cleanCoverTitle || address || "본건"} />
+                  <KakaoStaticMap
+                    lat={lat}
+                    lng={lng}
+                    name={cleanCoverTitle || maskedPreviewAddress || "본건"}
+                    isBlind={resolvedDisclosure.hideAddressDetail}
+                  />
                 </div>
               )}
             </PreviewEditableUnit>
@@ -623,7 +660,9 @@ export function ImPreviewPane({
                   <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold">
                     <tr>
                       <th className="py-1.5 px-2">층</th>
-                      <th className="py-1.5 px-2">업종 (상호 비공개)</th>
+                      <th className="py-1.5 px-2">
+                        {resolvedDisclosure.hideTenantNames ? "업종 (상호 비공개)" : "임차인·업종 (상호 공개)"}
+                      </th>
                       <th className="py-1.5 px-2 text-right">보증금/월세(만)</th>
                     </tr>
                   </thead>
@@ -634,7 +673,7 @@ export function ImPreviewPane({
                           {r.floor}
                         </td>
                         <td className="py-1.5 px-2 text-slate-700">
-                          {r.tenantName ? `${r.tenantName} (${r.use || "—"})` : r.use || "—"}
+                          {maskImTenantDisplay(r, resolvedDisclosure)}
                         </td>
                         <td className="py-1.5 px-2 text-right font-mono text-slate-900">
                           {(r.depositManwon ?? 0).toLocaleString()} /{" "}
@@ -670,7 +709,9 @@ export function ImPreviewPane({
                     <thead className="bg-amber-50/70 border-b border-amber-200 text-amber-950 font-bold">
                       <tr>
                         <th className="py-1.5 px-2">층</th>
-                        <th className="py-1.5 px-2">임차인·업종</th>
+                        <th className="py-1.5 px-2">
+                          {resolvedDisclosure.hideTenantNames ? "업종 (상호 비공개)" : "임차인·업종 (상호 공개)"}
+                        </th>
                         <th className="py-1.5 px-2 text-right">보증금/월세(만)</th>
                       </tr>
                     </thead>
@@ -686,7 +727,7 @@ export function ImPreviewPane({
                           <tr key={i} className={changed ? "bg-amber-50/40 italic" : ""}>
                             <td className="py-1.5 px-2 font-bold text-slate-900">{r.floor}</td>
                             <td className={`py-1.5 px-2 ${changed ? "text-amber-900 font-semibold" : "text-slate-700"}`}>
-                              {r.tenantName ? `${r.tenantName} (${r.use || "—"})` : r.use || "—"}
+                              {maskImTenantDisplay(r, resolvedDisclosure)}
                             </td>
                             <td className={`py-1.5 px-2 text-right font-mono ${changed ? "text-amber-900 font-bold" : "text-slate-900"}`}>
                               {(r.depositManwon ?? 0).toLocaleString()} /{" "}
@@ -722,20 +763,20 @@ export function ImPreviewPane({
                   </strong>
                 </div>
                 <div className="flex justify-between font-extrabold text-[#065F46] pt-1 border-t border-emerald-200/80">
-                  <span>현행 임대수익률</span>
+                  <span>현행 임대수익률 (보증금 차감 실투자금 기준)</span>
                   <span>{calculatedYield.toFixed(2)}%</span>
                 </div>
                 {hasExpectedRentRoll && expectedYieldPct > 0 && (
                   <>
                     <div className="flex justify-between text-sm text-slate-600 pt-1 border-t border-emerald-200/60">
-                      <span>정상화 후 보증금 / 월 임대료</span>
+                      <span>갱신·정상화 가정 보증금 / 월세</span>
                       <strong>
                         {expectedDepositManwon.toLocaleString()}만 /{" "}
                         {expectedRentManwon.toLocaleString()}만
                       </strong>
                     </div>
                     <div className="flex justify-between font-extrabold text-[#B45309]">
-                      <span>기대수익률 (조건 정상화 가정)</span>
+                      <span>갱신·정상화 가정 기대수익률 (실투자금 기준)</span>
                       <span>
                         {expectedYieldPct.toFixed(2)}%
                         {calculatedYield > 0 && expectedYieldPct > calculatedYield
@@ -743,6 +784,31 @@ export function ImPreviewPane({
                           : ""}
                       </span>
                     </div>
+                    {(expectedComparison.overallGrowthPct !== null ||
+                      expectedComparison.adjustedGrowthPct !== null) && (
+                      <div className="text-sm text-amber-950 font-semibold space-y-0.5 pt-0.5">
+                        {expectedComparison.overallGrowthPct !== null && (
+                          <div>
+                            전체 월세: {expectedComparison.actualRentManwon.toLocaleString()}만 →{" "}
+                            {expectedComparison.expectedRentManwon.toLocaleString()}만 (
+                            {expectedComparison.overallGrowthPct >= 0 ? "+" : ""}
+                            {expectedComparison.overallGrowthPct.toFixed(1)}%)
+                          </div>
+                        )}
+                        {expectedComparison.adjustedGrowthPct !== null && (
+                          <div>
+                            조정 호실({expectedComparison.adjustedRowCount}건):{" "}
+                            {expectedComparison.adjustedActualRentManwon.toLocaleString()}만 →{" "}
+                            {expectedComparison.adjustedExpectedRentManwon.toLocaleString()}만 (
+                            {expectedComparison.adjustedGrowthPct >= 0 ? "+" : ""}
+                            {expectedComparison.adjustedGrowthPct.toFixed(1)}%)
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    <p className="text-sm text-[#64748B] break-keep">
+                      ※ 임차인 재계약·수선비·보증금 확정 전 참고용 추정치 (증빙 필요)
+                    </p>
                   </>
                 )}
               </div>
@@ -887,40 +953,6 @@ export function ImPreviewPane({
               <React.Fragment key={slide.id || slide.no}>{renderSlideCard(slide)}</React.Fragment>
             ))}
           </div>
-
-          {previewLifecycle === "published_clean" && handoffBuildingId && (
-            <div
-              data-testid="im-cross-door-handoff"
-              className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-0.5 rounded-xl border border-[#CBD5E1] bg-white px-3 py-0.5 text-sm shadow-2xs"
-            >
-              <span className="font-semibold text-[#475569] whitespace-nowrap">
-                이 매물로 이어서:
-              </span>
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
-                <Link
-                  href={`/broker/w/dealcards?buildingId=${encodeURIComponent(handoffBuildingId)}`}
-                  data-testid="im-handoff-dealcard-link"
-                  className="inline-flex min-h-[44px] items-center font-bold text-[#1D4ED8] hover:underline whitespace-nowrap"
-                >
-                  딜카드 고치기 ›
-                </Link>
-                <Link
-                  href={`/broker/w/newsletter?addDealId=${encodeURIComponent(handoffBuildingId)}`}
-                  data-testid="im-handoff-newsletter-link"
-                  className="inline-flex min-h-[44px] items-center font-bold text-[#1D4ED8] hover:underline whitespace-nowrap"
-                >
-                  부동산뉴스 넣기 ›
-                </Link>
-                <Link
-                  href={`/broker/w/inbox?buildingId=${encodeURIComponent(handoffBuildingId)}`}
-                  data-testid="im-handoff-inbox-link"
-                  className="inline-flex min-h-[44px] items-center font-bold text-[#1D4ED8] hover:underline whitespace-nowrap"
-                >
-                  고객 소통에서 문의 보기 ›
-                </Link>
-              </div>
-            </div>
-          )}
         </div>
       )}
     </div>

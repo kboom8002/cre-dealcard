@@ -33,6 +33,13 @@ import {
   aiCommentResponseSchema,
   findNumbersNotInContext,
 } from '@/lib/magazine/ai-comment-schema';
+import {
+  normalizeMagazineEditorialCopy,
+  normalizeStatutoryTaxCopy,
+  repairAxiosClusterOutputBlock,
+  repairCommentOutputBlock,
+  repairDraftOutputBlock,
+} from '@/ai/prompts/magazine-taskflow';
 
 function req(body: unknown) {
   return new NextRequest('http://localhost/api/broker/studio/ai-comment', {
@@ -101,5 +108,74 @@ describe('ai-comment 라우트', () => {
 
   it('잘못된 요청은 400', async () => {
     expect((await POST(req({}))).status).toBe(400);
+  });
+});
+
+describe('magazine-taskflow Round 7 SSOT 정규화 계약', () => {
+  it('normalizeStatutoryTaxCopy: 약칭 60조와 평가기간 전후 6개월을 법령 기준 문구로 교정한다', () => {
+    expect(normalizeStatutoryTaxCopy('60조 관련 평가기간 전후 6개월 기준 적용')).toBe(
+      '상증세법 제60조 관련 평가기간 증여일 전 6개월·후 3개월 기준 적용',
+    );
+    expect(normalizeMagazineEditorialCopy('대형 프랜차이즈가 임차 중입니다')).toBe(
+      '대형 브랜드 매장이 입점해 있습니다',
+    );
+  });
+
+  it('repairDraftOutputBlock: 1번 이슈와 중복되는 12배 표지 제목 재작성 시 거래액 지표명을 보존한다', () => {
+    const dupTitle = '서울 오피스 10월 거래 전월의 12배';
+    const { result } = repairDraftOutputBlock(
+      {
+        headline: dupTitle,
+        briefingBody: '• 서울 오피스빌딩 10월 거래액이 전월의 12배로 집계됐습니다.',
+      },
+      '삼성동 브이플렉스 매각으로 서울 오피스빌딩 10월 거래액 전월의 약 12배',
+      {
+        monthLabel: '2026년 12월',
+        preferredRegions: ['강남구'],
+        fallbackHeadline: '서울 오피스 10월 거래 전월의 약 12배',
+      },
+    );
+
+    expect(result.headline).toContain('거래액');
+    expect(result.headline).toContain('12배');
+    expect(result.briefingBody).toContain('약 12배');
+  });
+
+  it('repairAxiosClusterOutputBlock / repairCommentOutputBlock: 프랜차이즈 계약 단정 및 리모델링 연도 노출을 교정한다', () => {
+    const cluster = repairAxiosClusterOutputBlock(
+      [
+        {
+          id: 'issue-1',
+          title: '상속세 및 증여세법 60조 평가 기준 점검',
+          brief: '60조 관련 시가 평가 시 대형 프랜차이즈가 임차 중인 상가도 비교해 볼 수 있습니다.',
+          channel: 'tax_wealth',
+          sentiment: 'neutral',
+          sources: ['세무경제'],
+        },
+      ],
+      [
+        {
+          id: 'issue-1',
+          title: '상속세 및 증여세법 제60조 평가 기준 점검',
+          brief: '상증세법 제60조 기준에 따라 시가 산정 요건을 함께 확인합니다.',
+          memoTone: 'lavender',
+          channel: 'tax_wealth',
+          sentiment: 'neutral',
+          sources: ['세무경제'],
+        },
+      ],
+      '상속세 및 증여세법 제60조 시가 대형 프랜차이즈',
+    );
+    expect(cluster.unitIssues[0].title).toContain('제60조');
+    expect(cluster.unitIssues[0].brief).toContain('상증세법 제60조');
+    expect(cluster.unitIssues[0].brief).toContain('대형 브랜드 매장');
+
+    const commentRes = repairCommentOutputBlock(
+      '1층 대형 프랜차이즈가 임차 중이며 2022년 외관 리모델링을 마쳤습니다.',
+      '1층 대형 프랜차이즈 2022년 외관 리모델링',
+    );
+    expect(commentRes.comment).toContain('대형 브랜드 매장이 입점해 있');
+    expect(commentRes.comment).toContain('2020년대 외관 리모델링');
+    expect(commentRes.comment).not.toContain('2022년');
   });
 });

@@ -29,6 +29,11 @@ import {
 import { toPublicDealCard } from '@/domain/public-projection/deal-card';
 import { projectToTeaser } from '@/domain/deal/teaser/teaser-projector';
 import { filterValidTiles } from '@/domain/teaser/filter-valid-tiles';
+import { bandPublicSpecClauseForBlindCard } from '@/lib/deal-card/memo-pairing';
+import {
+  DEAL_CARD_COPY_TF8_SPEC,
+  isDisqualifiedDealCardStrength,
+} from '@/ai/prompts/broker-deal-card';
 
 describe('Deal Card Pipeline Preemptive Contracts (DC-G1 ~ DC-G6)', () => {
   describe('DC-G1: QuickImStore updateQuickImCard4 Upsert & Malformed Payload Guard', () => {
@@ -139,9 +144,9 @@ describe('Deal Card Pipeline Preemptive Contracts (DC-G1 ~ DC-G6)', () => {
   });
 
   describe('DC-G3: price-band & Teaser Banding Comma and NaN/Infinity Guards', () => {
-    it('parseLegacyBand strips commas before matching 억대 so "1,200억대" preserves >=5% width band without corrupting into "200~210억"', () => {
+    it('parseLegacyBand strips commas before matching 억대 so "1,200억대" preserves 100억 unit without corrupting into "200~210억"', () => {
       const parsed = parseLegacyBand('1,200억대');
-      expect(parsed?.label).toBe('1,200~1,300억');
+      expect(parsed?.label).toBe('1,200억대');
       expect(parsed?.label).not.toBe('200~210억');
       expect(parsed?.minKrw).toBe(1200_0000_0000);
     });
@@ -256,6 +261,26 @@ describe('Deal Card Pipeline Preemptive Contracts (DC-G1 ~ DC-G6)', () => {
       ]);
       expect(validTiles).toHaveLength(1);
       expect(validTiles[0].label).toBe('연면적');
+    });
+  });
+
+  describe('DC-G7: Round 7 SSOT Blind Banding, Franchise Counterparty & Strength Disqualification', () => {
+    it('bands exact remodeling years to decades and neutralizes franchise lease phrasing while keeping 급매 contract', () => {
+      const banded = bandPublicSpecClauseForBlindCard(
+        '2022년 외관 리모델링, 대형 프랜차이즈가 임차 중',
+      );
+      expect(banded).toContain('2020년대 외관 리모델링');
+      expect(banded).not.toContain('2022년');
+      expect(banded).toContain('대형 브랜드 매장이 입점해 있');
+      expect(banded).not.toContain('대형 프랜차이즈');
+    });
+
+    it('disqualifies vague negotiating/opportunity phrases and decouples exterior remodeling from yield', () => {
+      expect(isDisqualifiedDealCardStrength('매입 조건 협의 기회')).toBe(true);
+      expect(isDisqualifiedDealCardStrength('매입 조건 협의')).toBe(true);
+      const specWarnings = DEAL_CARD_COPY_TF8_SPEC.warnings.join('\n');
+      expect(specWarnings).toContain('성수동 3층 임대 시 수익 개선 기대');
+      expect(specWarnings).not.toContain('외관 리모델링 수익개선');
     });
   });
 });

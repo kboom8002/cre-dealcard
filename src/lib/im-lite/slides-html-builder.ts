@@ -9,6 +9,11 @@ import { computeLocationFourGrades } from '@/domain/building/mobile-im/pptx/loca
 import { mergeSubwayLinesFromSpots } from '@/domain/building/mobile-im/pptx/location-poi-selector';
 import { triageLandUseRegulations } from '@/lib/external/land-use-api';
 import { resolveCanonicalAxiosHighlights } from '@/lib/im-lite/axios-highlights-normalizer';
+import {
+  extractImDisclosurePolicyFromBody,
+  maskImAddressToDong,
+  maskImTenantDisplay,
+} from '@/domain/building/mobile-im/disclosure-policy';
 import type { InvestmentPosture } from '@/domain/ontology';
 
 type GalleryPhotoInput = Parameters<typeof planGallerySlides>[0][number];
@@ -135,12 +140,22 @@ export function buildSlidesHtmlExport(params: {
       : [];
   const parcelCount = Number(ssot.parcel_count ?? (parcels.length > 0 ? parcels.length : 1)) || 1;
 
+  const disclosurePolicy = extractImDisclosurePolicyFromBody(content);
   const rawAddr = ssot.address || content?.resolved_address || building?.address || '-';
-  const addr = normalizeMultiLotAddressDisplay(String(rawAddr), parcelCount);
-  const roadAddr = String(ssot.road_address || br.newPlatPlc || '').trim();
-  const jibunAddr = normalizeMultiLotAddressDisplay(
-    String(ssot.jibun_address || lup.ldCodeNm || rawAddr || '-'),
-    parcelCount
+  const addr = maskImAddressToDong(
+    normalizeMultiLotAddressDisplay(String(rawAddr), parcelCount),
+    disclosurePolicy
+  );
+  const rawRoadAddr = String(ssot.road_address || br.newPlatPlc || '').trim();
+  const roadAddr = disclosurePolicy.hideAddressDetail
+    ? maskImAddressToDong(rawRoadAddr, disclosurePolicy)
+    : rawRoadAddr;
+  const jibunAddr = maskImAddressToDong(
+    normalizeMultiLotAddressDisplay(
+      String(ssot.jibun_address || lup.ldCodeNm || rawAddr || '-'),
+      parcelCount
+    ),
+    disclosurePolicy
   );
 
   const askManwon = Number(ssot.asking_price_manwon ?? content?.askingPriceManwon ?? 0);
@@ -312,7 +327,7 @@ export function buildSlidesHtmlExport(params: {
           <div class="kpi-box"><div class="lbl">대지면적</div><div class="val">${landSqm > 0 ? `${landSqm.toLocaleString()}㎡ (${(landSqm * 0.3025).toFixed(1)}평)` : '-'}</div></div>
           <div class="kpi-box"><div class="lbl">연면적</div><div class="val">${gfaSqm > 0 ? `${gfaSqm.toLocaleString()}㎡ (${(gfaSqm * 0.3025).toFixed(1)}평)` : '-'}</div></div>
           <div class="kpi-box"><div class="lbl">건축규모</div><div class="val">${escapeHtml(scaleStr)}</div></div>
-          <div class="kpi-box"><div class="lbl">${expectedYieldDisplay ? '기대수익률 (안정화 기준)' : '현행 임대수익률'}</div><div class="val">${escapeHtml(expectedYieldDisplay || grossYield)}</div></div>
+          <div class="kpi-box"><div class="lbl">현행 임대수익률</div><div class="val">${escapeHtml(grossYield)}</div>${expectedYieldDisplay ? `<div class="sub-note" style="margin-top:4px;color:#B45309;font-weight:700;">갱신·정상화 가정 ${escapeHtml(expectedYieldDisplay)} (추정치·증빙 필요)</div>` : ''}</div>
           <div class="kpi-box"><div class="lbl">공실 현황 (면적 기준)</div><div class="val">${escapeHtml(vacancySummaryText)}</div></div>
         </div>
         <div style="display:grid;gap:10px;">
@@ -617,7 +632,7 @@ export function buildSlidesHtmlExport(params: {
       const bodyRows = chunk
         .map((r: any) => {
           const floor = escapeHtml(String(r.floor ?? '-'));
-          const tenant = escapeHtml(String(r.tenant_name ?? r.tenantName ?? r.tenant ?? '-'));
+          const tenant = escapeHtml(maskImTenantDisplay(r, disclosurePolicy, '-'));
           const dep = Number(r.deposit_manwon ?? r.depositManwon ?? 0);
           const rent = Number(r.rent_manwon ?? r.monthlyRentManwon ?? 0);
           const mgmt = Number(r.mgmt_fee_manwon ?? r.managementFeeManwon ?? 0);
@@ -641,16 +656,27 @@ export function buildSlidesHtmlExport(params: {
         })
         .join('');
       const colSpan = hasExclusive ? 7 : 6;
+      const rowsDepTotal = rows.reduce(
+        (s: number, r: any) => s + Number(r?.deposit_manwon ?? r?.depositManwon ?? 0),
+        0,
+      );
+      const rowsRentTotal = rows.reduce(
+        (s: number, r: any) => s + Number(r?.rent_manwon ?? r?.monthlyRentManwon ?? 0),
+        0,
+      );
+      const displayDepTotal = rows.length > 0 ? Math.round(rowsDepTotal * 10) / 10 : totalDepManwon;
+      const displayRentTotal = rows.length > 0 ? Math.round(rowsRentTotal * 10) / 10 : totalRentManwon;
+      const tenantHeader = disclosurePolicy.hideTenantNames ? '업종 (상호 비공개)' : '임차인';
       bodySlidesHtml.push((slideNo) => `
         <section class="im-slide-page" data-slide-key="rentRoll">
           <div class="slide-head"><span class="kicker">${slideNo} · RENT ROLL</span><h2>${escapeHtml(heading + pageSuffix)}</h2></div>
           <div class="slide-body">
             <div style="display:flex;justify-content:space-between;align-items:center;">
               <p class="sub-note">${escapeHtml(note)}</p>
-              <p class="sub-note" style="font-weight:800;color:#0F172A;">보증금 합계 ${totalDepManwon.toLocaleString()}만원 · 월임대료 합계 ${totalRentManwon.toLocaleString()}만원 · 공실 ${escapeHtml(vacancySummaryText)}</p>
+              <p class="sub-note" style="font-weight:800;color:#0F172A;">보증금 합계 ${displayDepTotal.toLocaleString()}만원 · 월임대료 합계 ${displayRentTotal.toLocaleString()}만원 · 공실 ${escapeHtml(vacancySummaryText)}</p>
             </div>
             <table class="slide-table compact-table">
-              <thead><tr><th>층</th><th>임차인</th><th>임대면적(${unitSym})</th>${hasExclusive ? `<th>전용면적(${unitSym})</th>` : ''}<th>보증금</th><th>월임대료</th><th>관리비</th></tr></thead>
+              <thead><tr><th>층</th><th>${tenantHeader}</th><th>임대면적(${unitSym})</th>${hasExclusive ? `<th>전용면적(${unitSym})</th>` : ''}<th>보증금</th><th>월임대료</th><th>관리비</th></tr></thead>
               <tbody>${bodyRows || `<tr><td colspan="${colSpan}">임대차 세부 내역은 현장 실사 단계에서 확인됩니다.</td></tr>`}</tbody>
             </table>
           </div>
@@ -667,7 +693,7 @@ export function buildSlidesHtmlExport(params: {
     pushLeaseTableSlides(
       expectedLeases,
       '기대수익률 임대차 현황',
-      '※ 공실 해소 및 임대조건 정상화 가정 기준',
+      '※ 임차인 재계약·수선비·보증금 확정 전 참고용 추정치 (증빙 필요)',
       expectedRentRollMeta || rentRollMeta
     );
   }

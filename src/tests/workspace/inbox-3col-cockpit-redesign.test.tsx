@@ -234,22 +234,22 @@ describe("고객 소통함 3열 CRM Cockpit 재균형 & 익명 스레드 소유�
     // 3열 헤더가 소통함 문맥으로 표기됨 (최상단 원형 번호 없음)
     const shellText = container.querySelector('[data-testid="workspace-shell"]')?.textContent || "";
     expect(shellText).toContain("고객 목록");
-    expect(shellText).toContain("고객 응대 · 자료 발송");
+    expect(shellText).toContain("고객 응대");
     expect(shellText).toContain("고객 정보 · 상담 기록");
     expect(shellText).not.toContain("① 고객 목록");
-    expect(shellText).not.toContain("② 고객 응대 · 자료 발송");
+    expect(shellText).not.toContain("② 고객 응대");
     expect(shellText).not.toContain("③ 고객 정보 · 상담 기록");
 
-    // 1열: pendingCount === 0 이므로 "지금 할 일 0건" 배너 미노출, 관심 높음만 보기(2)는 정확한 건수와 일치
+    // 1열: pendingCount === 0 이므로 배너 미노출, 관심 높음만 보기(1)는 익명 열람 제외 건수와 일치 (INBOX-01)
     expect(container.querySelector('[data-testid="inbox-todo-summary-card"]')).toBeNull();
     const hotChip = container.querySelector('[data-testid="inbox-hot-only-chip"]') as HTMLButtonElement;
-    expect(hotChip.textContent).toContain("관심 높음만 (2)");
-    expect(container.querySelector('[data-testid="inbox-list-visible-count"]')?.textContent).toBe("표시 3건");
+    expect(hotChip.textContent).toContain("관심 높음만 (1)");
+    expect(container.querySelector('[data-testid="inbox-list-visible-count"]')?.textContent).toBe("표시 2건");
 
     await act(async () => {
       hotChip.click();
     });
-    expect(container.querySelector('[data-testid="inbox-list-visible-count"]')?.textContent).toBe("표시 2건");
+    expect(container.querySelector('[data-testid="inbox-list-visible-count"]')?.textContent).toBe("표시 1건");
     expect(container.querySelector('[data-testid="inbox-thread-row-custom_cust_2"]')).toBeNull();
     await act(async () => {
       hotChip.click();
@@ -283,12 +283,18 @@ describe("고객 소통함 3열 CRM Cockpit 재균형 & 익명 스레드 소유�
       root.render(<InboxWorkspacePage initialThreads={TEST_THREADS} />);
     });
 
+    const anonTab = container.querySelector('[data-testid="inbox-filter-chip-anonymous"]') as HTMLButtonElement;
+    await act(async () => {
+      anonTab.click();
+    });
+
     const anonRow = container.querySelector(
       `[data-testid="inbox-thread-row-view_${EDITION_UUID_OWN}_anon_fp99"]`
     ) as HTMLElement;
     expect(anonRow).not.toBeNull();
     expect(anonRow.textContent).toContain("영등포구 양평동4가 업무시설");
-    expect(anonRow.textContent).toContain("미등록 열람자");
+    expect(anonRow.textContent).toContain("고객 미확인");
+    expect(anonRow.textContent).not.toContain("관심 높음");
 
     await act(async () => {
       anonRow.click();
@@ -296,6 +302,7 @@ describe("고객 소통함 3열 CRM Cockpit 재균형 & 익명 스레드 소유�
 
     const convertCard = container.querySelector('[data-testid="inbox-anon-convert-card"]');
     expect(convertCard).not.toBeNull();
+    expect(convertCard?.textContent).toContain("익명 열람 합계 3회");
     const convertBtn = container.querySelector('[data-testid="inbox-convert-anon-btn"]') as HTMLButtonElement;
     await act(async () => {
       convertBtn.click();
@@ -306,6 +313,10 @@ describe("고객 소통함 3열 CRM Cockpit 재균형 & 익명 스레드 소유�
     expect(dialog?.textContent).toContain("익명 열람자를 정식 고객으로 등록");
     const buildingInput = dialog?.querySelector("#new-client-building") as HTMLInputElement;
     expect(buildingInput.value).toBe("영등포구 양평동4가 업무시설");
+    const memoInput = dialog?.querySelector("#new-client-free-memo") as HTMLTextAreaElement;
+    expect(memoInput.value).toBe("");
+    const basisSelect = dialog?.querySelector("#new-client-basis") as HTMLSelectElement;
+    expect(basisSelect.required).toBe(true);
   });
 
   it("통합 [+ 고객 등록] 모달 안의 [엑셀·명단 대량 등록] 탭 전환과 3열 타임라인 필터를 지원한다", async () => {

@@ -14,6 +14,8 @@
  *    (hotel, hospital, logistics, knowledge industry center).
  */
 
+import { formatPriceRange, parseKoreanPriceKrw } from './price-band';
+
 export interface BlindViolation {
   pointIndex: number;
   pointText: string;
@@ -309,6 +311,8 @@ const GENERIC_BUILDING_TERMS = new Set([
   '우량임차',
   '명도완료',
   '즉시입주',
+  '입주',
+  '완료',
   '확보',
   '여유',
   '올수리',
@@ -402,7 +406,7 @@ const GENERIC_BUILDING_TERMS = new Set([
   '연구소',
 ]);
 
-// Generic road terms that should not be flagged as road-name addresses
+// Generic road terms and Korean instrumental nouns ending in 로/으로 that must not be flagged as road-name addresses
 const GENERIC_ROAD_TERMS = new Set([
   '도로',
   '차로',
@@ -416,6 +420,43 @@ const GENERIC_ROAD_TERMS = new Set([
   '보행로',
   '진입로',
   '출입로',
+  '건물로',
+  '매물로',
+  '사옥으로',
+  '입지로',
+  '규모로',
+  '기준으로',
+  '영향으로',
+  '목적으로',
+  '용도로',
+  '조건으로',
+  '단독으로',
+  '위치로',
+  '이유로',
+  '결과로',
+  '구조로',
+  '형태로',
+  '방향으로',
+  '방식으로',
+  '비율로',
+  '금액으로',
+  '가격으로',
+  '월세로',
+  '임대료로',
+  '수익률로',
+  '단위로',
+  '중심으로',
+  '기반으로',
+  '배경으로',
+  '일환으로',
+  '대상으로',
+  '수준으로',
+  '코너로',
+  '대로로',
+  '신축으로',
+  '임대로',
+  '매각으로',
+  '매매로',
 ]);
 
 // Sensitive tenant brand names that can uniquely pinpoint a commercial property
@@ -590,10 +631,10 @@ function isExecutiveTitlePiiMatch(matchText: string): boolean {
 }
 
 const ROAD_ADDRESS_RE =
-  /([가-힣]{2,10}(?:(?:대로|로|길)(?:\s*\d{1,4}(?:번)?길)?|\s*\d{1,4}(?:번)?길))\s*(\d{1,5}(?:-\d{1,5})?)(?![0-9-]|\s*(?:가|(?:(?:번)?길|층|F|호선|분|초|평|㎡|m|km|억|만|원|%|대|년|개월|일|차선|차로|인|개|호|실)(?![가-힣])))/g;
+  /([가-힣]{2,10}(?:(?:대로|로|길)(?:\s*\d{1,4}(?:번)?길)?|\s*\d{1,4}(?:번)?길))\s*(\d{1,5}(?:-\d{1,5})?)(?![0-9-·~×x*]|\s*(?:가|층(?=(?:에서|으로|부터|까지|[은는이가을를의에로과와도만])|[^가-힣]|$)|(?:(?:번)?길|F|호선|분|초|평대?|천평대?|㎡|km|cm|mm|m|억(?:원)?대?|만(?:원)?대?|원|%|대|년|개월|일|차선|차로|인|개|호|실)(?![가-힣])))/g;
 
 const DONG_PARCEL_RE =
-  /([가-힣]{1,10}(?:동|읍|면|리)(?:\s*\d+가)?|[가-힣]{1,10}\s*\d+가)\s*(?:산\s*)?(\d{1,5}(?:-\d{1,5})?(?:\s*번지)?(?:\s*[,/·]\s*(?:산\s*)?\d{1,5}(?:-\d{1,5})?(?:\s*번지)?)*)(?:\s*외\s*\d*\s*필지(?:\s*\((?:\s*(?:산\s*)?\d{1,5}(?:-\d{1,5})?\s*[,/·]?\s*)+\))?)?(?![0-9-]|\s*(?:가|(?:층|F|호선|분|초|평|㎡|m|km|억|만|원|%|대|년|개월|일|호|실|번\s*출구|출구|차선|차로|인|개|곳|건)(?![가-힣])))/g;
+  /([가-힣]{1,10}(?:동|읍|면|리)(?:\s*\d+가)?|[가-힣]{1,10}\s*\d+가)\s*(?:산\s*)?(\d{1,5}(?:-\d{1,5})?(?:\s*번지)?(?:\s*[,/·]\s*(?:산\s*)?\d{1,5}(?:-\d{1,5})?(?:\s*번지)?)*)(?:\s*외\s*\d*\s*필지(?:\s*\((?:\s*(?:산\s*)?\d{1,5}(?:-\d{1,5})?\s*[,/·]?\s*)+\))?)?(?![0-9-·~×x*]|\s*(?:가|층(?=(?:에서|으로|부터|까지|[은는이가을를의에로과와도만])|[^가-힣]|$)|(?:F|호선|분|초|평대?|천평대?|㎡|km|cm|mm|m|억(?:원)?대?|만(?:원)?대?|원|%|대|년|개월|일|호|실|번\s*출구|출구|차선|차로|인|개|곳|건)(?![가-힣])))/g;
 
 const BUILDING_NAME_RE =
   /(?:([가-힣A-Za-z0-9]{1,8})\s+)?([A-Za-z]|[가-힣A-Za-z0-9]{2,15})(\s*)(빌딩|타워|스퀘어|펠리스|팰리스|프라자|플라자|센터|캐슬|하우스|맨션|빌라|오피스텔|파크|몰|회관|사옥)(?=(?:에서|으로|부터|까지|[은는이가을를의에로과와도만·,/])|[^\w가-힣]|$)/g;
@@ -602,7 +643,7 @@ const COMPOUND_FIRST_TOKEN_RE = /^(?:더|뉴|라|르|그)$/;
 
 function isSafeBuildingPrefix(token2: string, hasSpace: boolean): boolean {
   if (GENERIC_BUILDING_TERMS.has(token2)) return true;
-  if (/^\d+(?:층|F|평|㎡|m|억|만|원|년|개월|개|호|실|분|초|%|대|종|차선|동)?$/i.test(token2)) {
+  if (/^\d+(?:층|F|평대?|천평대?|㎡|m|억(?:원)?대?|만(?:원)?대?|원|년|개월|개|호|실|분|초|%|대|종|차선|동)?$/i.test(token2)) {
     return true;
   }
   if (
@@ -850,7 +891,66 @@ export function checkSensitivePoint(text: string, pointIndex: number): BlindViol
     });
   }
 
+  // 6. Exact asking-price leakage in points/headline (preserving lease/deposit/rent/per-pyeong/range metrics)
+  const askingPriceMatches = findExactAskingPriceLeakages(text);
+  for (const matchedPrice of askingPriceMatches) {
+    violations.push({
+      pointIndex,
+      pointText: text,
+      reason: `정확한 매매 호가(${matchedPrice})는 구간 형태로 적어야 합니다. 블라인드 가격 구간으로 맞춰 주세요.`,
+      keyword: matchedPrice,
+      severity: 'error',
+    });
+  }
+
   return violations;
+}
+
+const LEASE_OR_NON_ASKING_PREFIX_RE =
+  /(?:보증금|월세|임대료|임대\s*수익|관리비|전세(?:금)?|융자|대출|평당|연\s*수익|수익률?|매출|감정(?:가)?|공시(?:지가)?|시세|약정|계약금|중도금|잔금)\s*[:：]?\s*$/;
+
+const LABELED_EXACT_ASKING_RE =
+  /(?:매매\s*희망가|매각\s*희망가|총\s*매매가|매매가|매각가|매가|희망가|호가)\s*[:：]?\s*(?:약\s*)?\d+(?:,\d{3})*(?:\.\d+)?\s*(?:조(?:\s*\d+(?:,\d{3})*(?:\.\d+)?\s*억)?|억(?:\s*\d+(?:,\d{3})*\s*천|\s*\d+(?:,\d{3})*\s*만)?|천\s*만)(?:\s*원)?(?![~-]|(?:\s*(?:[~-]|대|이상|미만|부터|까지)))/g;
+
+const UNLABELED_EXACT_ASKING_RE =
+  /(?<![가-힣0-9.~-])(\d+(?:,\d{3})*(?:\.\d+)?\s*(?:조(?:\s*\d+(?:,\d{3})*\s*억)?|억(?:\s*\d+(?:,\d{3})*\s*(?:천|만))?)(?:\s*원)?)(?=\s*(?:매매|매각|급매|매물|건물|빌딩|사옥|협의|선|수준)?(?:\s|$|[,·/()]))/g;
+
+export function findExactAskingPriceLeakages(text: string): string[] {
+  if (!text || typeof text !== 'string') return [];
+  const hits: string[] = [];
+  const seenSpans: Array<[number, number]> = [];
+
+  const pushHit = (matchText: string, start: number, end: number) => {
+    const clean = matchText.trim();
+    if (!clean) return;
+    if (seenSpans.some(([s, e]) => start < e && end > s)) return;
+    seenSpans.push([start, end]);
+    hits.push(clean);
+  };
+
+  LABELED_EXACT_ASKING_RE.lastIndex = 0;
+  let lm: RegExpExecArray | null;
+  while ((lm = LABELED_EXACT_ASKING_RE.exec(text)) !== null) {
+    const tail = text.slice(lm.index + lm[0].length);
+    if (/^\s*(?:[~-]|원\s*대|원?\s*이상|원?\s*미만)/.test(tail)) continue;
+    pushHit(lm[0], lm.index, lm.index + lm[0].length);
+  }
+
+  UNLABELED_EXACT_ASKING_RE.lastIndex = 0;
+  let um: RegExpExecArray | null;
+  while ((um = UNLABELED_EXACT_ASKING_RE.exec(text)) !== null) {
+    const start = um.index;
+    const end = start + um[0].length;
+    const before = text.slice(Math.max(0, start - 16), start);
+    const tail = text.slice(end);
+    if (/[~-]\s*$/.test(before)) continue;
+    if (LEASE_OR_NON_ASKING_PREFIX_RE.test(before)) continue;
+    if (/^\s*(?:[~-]|원?\s*대|원?\s*이상|원?\s*미만|부터|까지)/.test(tail)) continue;
+    if (/^(?:수익|월세|임대|보증|관리|대출|융자)/.test(tail.trim())) continue;
+    pushHit(um[0], start, end);
+  }
+
+  return hits;
 }
 
 /**
@@ -1100,6 +1200,20 @@ export function cleanBlindPoints(points: string[]): string[] {
       /(?:1층\s*)?(?:대형|유명)?\s*(?:프랜차이즈|브랜드)(?:\s*(?:카페|매장|점포|임차인))?\s*(?:입점|임차|계약)\s*(?:협의\s*중|논의\s*중|추진\s*중)/g,
       (m) => (/^1층/.test(m.trim()) ? '1층 대로변 가시성·임차 수요 우수' : '전면 상가 가시성·임차 수요 우수'),
     );
+
+    // Mask exact asking prices in copy into blind price ranges (preserving lease/deposit metrics)
+    const askingHits = findExactAskingPriceLeakages(cleaned);
+    for (const hit of askingHits) {
+      const krw = parseKoreanPriceKrw(hit);
+      if (krw && krw > 0) {
+        const banded = formatPriceRange(krw, 'standard');
+        const labelPrefixMatch = hit.match(
+          /^(매매\s*희망가|매각\s*희망가|총\s*매매가|매매가|매각가|매가|희망가|호가)\s*[:：]?\s*/,
+        );
+        const replacement = labelPrefixMatch ? `${labelPrefixMatch[1]} ${banded}` : banded;
+        cleaned = cleaned.replace(hit, replacement);
+      }
+    }
 
     return cleaned;
   });

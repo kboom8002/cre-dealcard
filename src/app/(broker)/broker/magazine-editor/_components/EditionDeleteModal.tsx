@@ -5,7 +5,7 @@ import { ConfirmDeleteModal } from "@/components/workspace/ConfirmDeleteModal";
 import type { SavedEditionSummary } from "./magazine-workspace-types";
 
 export const PUBLISHED_EDITION_DELETE_WARNING =
-  "이미 발행된 소식지입니다. 삭제하면 고객에게 보낸 열람 링크도 더 이상 열리지 않습니다. 정말 삭제하시겠습니까?";
+  "이미 발행된 뉴스레터입니다. 삭제하면 고객에게 보낸 열람 링크도 더 이상 열리지 않습니다. 정말 삭제하시겠습니까?";
 
 export interface EditionDeleteModalProps {
   targetEdition: SavedEditionSummary | null;

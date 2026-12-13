@@ -28,6 +28,7 @@ import {
 import { verifyShareLinkToken } from '@/lib/security/share-link-tokens';
 import { checkRateLimit } from '@/lib/rate-limiter';
 import { createModuleLogger } from '@/lib/logger';
+import { extractImDisclosurePolicyFromBody } from '@/domain/building/mobile-im/disclosure-policy';
 
 const log = createModuleLogger('resolve-im-render-request');
 
@@ -915,6 +916,7 @@ export async function resolveImLiteRenderRequest(
     hasViolation,
     hasJointCollateral,
     releaseTier: isBasicIM ? 'fact_om' : ((body.releaseTier as ReleaseTier) || 'decision_im'),
+    disclosurePolicy: extractImDisclosurePolicyFromBody(renderBody),
     docno: body.docno ?? `IM-${buildingId.substring(0, 6).toUpperCase()}`,
     doc: {
       title: doc.title || body.buildingName || 'Mobile IM',

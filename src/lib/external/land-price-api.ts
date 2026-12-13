@@ -55,14 +55,24 @@ export function selectLatestLandPriceRecord(rawItems: unknown): Record<string, a
   return valid[0] ?? null;
 }
 
-export async function fetchLandPrice(pnu: string): Promise<LandPriceData | null> {
+export async function fetchLandPrice(
+  pnu: string,
+  targetYear?: number,
+): Promise<LandPriceData | null> {
+  const explicitYear =
+    typeof targetYear === 'number' && Number.isFinite(targetYear) && targetYear >= 1990
+      ? Math.floor(targetYear)
+      : null;
+
   // ═══════════════════════════════════════════════════════════
   // 1차: 브이월드 토지특성속성조회 (getLandCharacteristics)
   // ═══════════════════════════════════════════════════════════
   const vworldKey = getVWorldApiKey();
   if (vworldKey && vworldKey !== "") {
     const currentYear = new Date().getFullYear();
-    const yearsToTry = [currentYear.toString(), (currentYear - 1).toString()];
+    const yearsToTry = explicitYear
+      ? [String(explicitYear)]
+      : [currentYear.toString(), (currentYear - 1).toString()];
 
     for (const stdrYear of yearsToTry) {
       try {
@@ -74,8 +84,15 @@ export async function fetchLandPrice(pnu: string): Promise<LandPriceData | null>
         });
         if (res.ok) {
           const data = await res.json();
-          const items = data?.landCharacteristicss?.field ?? data?.indvdLandPrices?.field;
-          const item = selectLatestLandPriceRecord(items);
+          const rawField = data?.landCharacteristicss?.field ?? data?.indvdLandPrices?.field;
+          const filteredField =
+            explicitYear && Array.isArray(rawField)
+              ? rawField.filter((it: Record<string, unknown>) => {
+                  const y = String(it?.stdrYear ?? '').trim();
+                  return !y || Number(y) === explicitYear;
+                })
+              : rawField;
+          const item = selectLatestLandPriceRecord(filteredField);
 
           if (item) {
             const price = parseFloat(String(item.pblntfPclnd ?? item.pclndVal));
@@ -83,6 +100,12 @@ export async function fetchLandPrice(pnu: string): Promise<LandPriceData | null>
               String(item.stdrYear ?? '').trim() ||
               stdrYear ||
               (item.lastUpdtDt ? String(item.lastUpdtDt).substring(0, 4) : String(currentYear));
+            if (explicitYear && Number(resolvedYear) !== explicitYear) {
+              logger.warn(
+                `V-World 공시지가 연도 불일치 (요청 ${explicitYear} vs 응답 ${resolvedYear}, PNU: ${pnu})`,
+              );
+              continue;
+            }
             logger.info(`V-World 공시지가 조회 성공 (${resolvedYear}): ${price.toLocaleString()}원/㎡ (PNU: ${pnu})`);
             return {
               pricePerSqm: price,
@@ -92,7 +115,7 @@ export async function fetchLandPrice(pnu: string): Promise<LandPriceData | null>
               _source: 'vworld',
             };
           } else {
-            logger.info(`V-World 공시지가 ${stdrYear}년 데이터 없음, 이전 연도 확인 시도`);
+            logger.info(`V-World 공시지가 ${stdrYear}년 데이터 없음`);
           }
         } else {
           const body = await res.text().catch(() => '');
@@ -110,9 +133,10 @@ export async function fetchLandPrice(pnu: string): Promise<LandPriceData | null>
   const publicApiKey = getPublicDataApiKey();
   if (publicApiKey) {
     try {
+      const yearQuery = explicitYear ? `&stdrYear=${explicitYear}` : '';
       const fallbackUrl =
         `https://apis.data.go.kr/1611000/nsdi/IndvdLandPriceService/attr/getIndvdLandPriceAttr` +
-        `?ServiceKey=${encodeURIComponent(publicApiKey)}&pnu=${pnu}&format=json&numOfRows=30&pageNo=1`;
+        `?ServiceKey=${encodeURIComponent(publicApiKey)}&pnu=${pnu}${yearQuery}&format=json&numOfRows=30&pageNo=1`;
       const res = await fetchWithRetry(fallbackUrl, {
         timeoutMs: 10_000,
         maxRetries: 1,
@@ -123,12 +147,25 @@ export async function fetchLandPrice(pnu: string): Promise<LandPriceData | null>
           data?.indvdLandPrices?.field ??
           data?.response?.body?.items?.item ??
           data?.landCharacteristicss?.field;
-        const latest = selectLatestLandPriceRecord(rawItems);
+        const yearScopedItems =
+          explicitYear && Array.isArray(rawItems)
+            ? rawItems.filter(
+                (it: Record<string, unknown>) =>
+                  Number(String(it?.stdrYear ?? '').trim()) === explicitYear,
+              )
+            : rawItems;
+        const latest = selectLatestLandPriceRecord(yearScopedItems);
         if (latest) {
           const price = parseFloat(String(latest.pblntfPclnd ?? latest.pclndVal));
           const resolvedYear =
             String(latest.stdrYear ?? '').trim() ||
             (latest.lastUpdtDt ? String(latest.lastUpdtDt).substring(0, 4) : String(new Date().getFullYear()));
+          if (explicitYear && Number(resolvedYear) !== explicitYear) {
+            logger.warn(
+              `data.go.kr 공시지가 연도 불일치 (요청 ${explicitYear} vs 응답 ${resolvedYear}, PNU: ${pnu})`,
+            );
+            return null;
+          }
           logger.info(`data.go.kr 공시지가 폴백 조회 성공 (${resolvedYear}): ${price.toLocaleString()}원/㎡ (PNU: ${pnu})`);
           return {
             pricePerSqm: price,

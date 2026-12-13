@@ -40,6 +40,7 @@ export interface NewsletterPreviewBodyProps {
   yearMonthLabel: string;
   issueDate?: string | null;
   publishedAt?: string | null;
+  scheduledForIso?: string | null;
   marketTemp: MarketTemperature | null;
   showMarketTempBadge?: boolean;
   headline: string;
@@ -49,6 +50,7 @@ export interface NewsletterPreviewBodyProps {
   cadence: NewsletterCadence;
   monthlyRegion: MonthlyRegionKey;
   monthlyCharts: MonthlyRegionalChart[];
+  collapseSecondaryChart?: boolean;
   formattedPreviewBriefing: string;
   unitIssues: AxiosUnitIssue[];
   selectedDeals: AssignableDealItem[];
@@ -70,6 +72,7 @@ export function NewsletterPreviewBody({
   yearMonthLabel,
   issueDate,
   publishedAt,
+  scheduledForIso = null,
   marketTemp,
   showMarketTempBadge = false,
   headline,
@@ -79,6 +82,7 @@ export function NewsletterPreviewBody({
   cadence,
   monthlyRegion,
   monthlyCharts,
+  collapseSecondaryChart = false,
   formattedPreviewBriefing,
   unitIssues,
   selectedDeals,
@@ -98,6 +102,7 @@ export function NewsletterPreviewBody({
         yearMonthLabel={yearMonthLabel}
         issueDate={issueDate}
         publishedAt={publishedAt}
+        scheduledForIso={scheduledForIso}
         marketTemp={marketTemp}
         showMarketTempBadge={showMarketTempBadge}
         headline={headline}
@@ -107,6 +112,7 @@ export function NewsletterPreviewBody({
         cadence={cadence}
         monthlyRegion={monthlyRegion}
         monthlyCharts={monthlyCharts}
+        collapseSecondaryChart={collapseSecondaryChart}
         formattedPreviewBriefing={formattedPreviewBriefing}
         unitIssues={unitIssues}
         selectedDeals={selectedDeals}
@@ -210,6 +216,8 @@ export interface NewsletterPrimaryActionButtonProps {
   activeStep: NewsletterStepKey;
   headline?: string;
   subscriberCount?: number;
+  selectedAudienceCount?: number;
+  emailBlocked?: boolean;
   sending: boolean;
   saveState: HonestSaveState;
   sendMode?: SendDeliveryMode;
@@ -228,6 +236,8 @@ export function NewsletterPrimaryActionButton({
   activeStep,
   headline,
   subscriberCount = 0,
+  selectedAudienceCount,
+  emailBlocked = false,
   sending,
   saveState,
   sendMode = "now",
@@ -236,6 +246,12 @@ export function NewsletterPrimaryActionButton({
   onSendSelected,
   onPublishWebOnly,
 }: NewsletterPrimaryActionButtonProps) {
+  const effectiveAudienceCount = selectedAudienceCount ?? subscriberCount;
+  const isSendActionBlocked =
+    activeStep === "send" &&
+    !(isPublished && previewLifecycle === "published_dirty") &&
+    sendMode !== "web_only" &&
+    emailBlocked;
   const missingCoverTitle =
     headline !== undefined &&
     !headline.trim() &&
@@ -250,6 +266,9 @@ export function NewsletterPrimaryActionButton({
       }
       return;
     }
+    if (emailBlocked) {
+      return;
+    }
     if (sendMode === "schedule_0830") {
       onSendSelected({ scheduleMorning: true });
       return;
@@ -257,79 +276,115 @@ export function NewsletterPrimaryActionButton({
     onSendSelected();
   };
 
+  const primaryButton = (
+    <button
+      type="button"
+      data-testid="newsletter-primary-send-btn"
+      onClick={
+        isPublished && previewLifecycle === "published_dirty"
+          ? onDraftSaveClick
+          : sendMode === "web_only"
+            ? () => (onPublishWebOnly ? onPublishWebOnly() : onSendSelected())
+            : missingCoverTitle
+              ? () => onSendSelected()
+              : activeStep !== "send"
+                ? onSelectSendStep
+                : handleModeDispatch
+      }
+      disabled={sending || saveState === "saving" || isSendActionBlocked}
+      aria-busy={sending || saveState === "saving"}
+      className="w-full inline-flex min-h-[56px] items-center justify-center gap-2 rounded-md px-6 py-3 text-base font-bold text-white transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer bg-[#1D4ED8] hover:bg-[#1E40AF]"
+    >
+      {sending ||
+      (isPublished && previewLifecycle === "published_dirty" && saveState === "saving") ? (
+        <>
+          <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+          <span>{sending ? "보내는 중…" : "반영 중…"}</span>
+        </>
+      ) : missingCoverTitle ? (
+        <>
+          <Send className="h-5 w-5" aria-hidden="true" />
+          <span>
+            {activeStep === "send"
+              ? effectiveAudienceCount === 0 || sendMode === "web_only"
+                ? "1단계 제목 입력 후 웹 링크 발행"
+                : `1단계 제목 입력 후 ${effectiveAudienceCount}명에게 보내기`
+              : "보내기 전 확인하기"}
+          </span>
+        </>
+      ) : isPublished && previewLifecycle === "published_dirty" ? (
+        <>
+          <Save className="h-5 w-5" aria-hidden="true" />
+          <span>변경사항 발행본에 반영</span>
+        </>
+      ) : isPublished && previewLifecycle === "published_clean" && activeStep !== "send" ? (
+        <>
+          <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+          <span>발행 완료 · 공유</span>
+        </>
+      ) : sendMode === "web_only" ? (
+        <>
+          <Link2 className="h-5 w-5" aria-hidden="true" />
+          <span>웹 링크만 발행·복사</span>
+        </>
+      ) : activeStep !== "send" ? (
+        <>
+          <Send className="h-5 w-5" aria-hidden="true" />
+          <span>받는 고객 확인 후 보내기</span>
+        </>
+      ) : isSendActionBlocked ? (
+        <>
+          <Send className="h-5 w-5" aria-hidden="true" />
+          <span>
+            {effectiveAudienceCount === 0
+              ? "선택 그룹 0명 · 이메일 발송 불가"
+              : "이메일 발송 불가 · 웹 공개만 가능"}
+          </span>
+        </>
+      ) : sendMode === "schedule_0830" ? (
+        <>
+          <CalendarClock className="h-5 w-5" aria-hidden="true" />
+          <span>오전 08:30 예약 발송 준비</span>
+        </>
+      ) : isPublished && previewLifecycle === "published_clean" ? (
+        <>
+          <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+          <span>다시 보내기</span>
+        </>
+      ) : (
+        <>
+          <Send className="h-5 w-5" aria-hidden="true" />
+          <span>
+            {effectiveAudienceCount > 0 ? `구독자 ${effectiveAudienceCount}명에게 보내기` : "구독자에게 보내기"}
+          </span>
+        </>
+      )}
+    </button>
+  );
+
+  const showSecondaryWebOnly = isSendActionBlocked && !missingCoverTitle;
+  const showMissingTitleHint = missingCoverTitle && activeStep !== "send";
+
+  if (!showSecondaryWebOnly && !showMissingTitleHint) {
+    return primaryButton;
+  }
+
   return (
     <div className="space-y-1.5">
-      <button
-        type="button"
-        data-testid="newsletter-primary-send-btn"
-        onClick={
-          isPublished && previewLifecycle === "published_dirty"
-            ? onDraftSaveClick
-            : activeStep !== "send"
-              ? onSelectSendStep
-              : handleModeDispatch
-        }
-        disabled={sending || saveState === "saving" || missingCoverTitle}
-        aria-busy={sending || saveState === "saving"}
-        className="w-full inline-flex min-h-[56px] items-center justify-center gap-2 rounded-md px-6 py-3 text-base font-bold text-white transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer bg-[#1D4ED8] hover:bg-[#1E40AF]"
-      >
-        {sending ||
-        (isPublished && previewLifecycle === "published_dirty" && saveState === "saving") ? (
-          <>
-            <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-            <span>{sending ? "보내는 중…" : "반영 중…"}</span>
-          </>
-        ) : missingCoverTitle ? (
-          <>
-            <Send className="h-5 w-5" aria-hidden="true" />
-            <span>
-              {activeStep === "send"
-                ? subscriberCount === 0 || sendMode === "web_only"
-                  ? "1단계 제목 입력 후 웹 링크 발행"
-                  : `1단계 제목 입력 후 ${subscriberCount}명에게 보내기`
-                : "보내기 전 확인하기"}
-            </span>
-          </>
-        ) : isPublished && previewLifecycle === "published_dirty" ? (
-          <>
-            <Save className="h-5 w-5" aria-hidden="true" />
-            <span>변경사항 발행본에 반영</span>
-          </>
-        ) : isPublished && previewLifecycle === "published_clean" && activeStep !== "send" ? (
-          <>
-            <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
-            <span>발행 완료 · 공유</span>
-          </>
-        ) : activeStep !== "send" ? (
-          <>
-            <Send className="h-5 w-5" aria-hidden="true" />
-            <span>받는 고객 확인 후 보내기</span>
-          </>
-        ) : sendMode === "web_only" ? (
-          <>
-            <Link2 className="h-5 w-5" aria-hidden="true" />
-            <span>웹 링크만 발행·복사</span>
-          </>
-        ) : sendMode === "schedule_0830" ? (
-          <>
-            <CalendarClock className="h-5 w-5" aria-hidden="true" />
-            <span>오전 08:30 예약 발송 준비</span>
-          </>
-        ) : isPublished && previewLifecycle === "published_clean" ? (
-          <>
-            <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
-            <span>다시 보내기</span>
-          </>
-        ) : (
-          <>
-            <Send className="h-5 w-5" aria-hidden="true" />
-            <span>
-              {subscriberCount > 0 ? `구독자 ${subscriberCount}명에게 보내기` : "구독자에게 보내기"}
-            </span>
-          </>
-        )}
-      </button>
-      {missingCoverTitle && activeStep !== "send" && (
+      {primaryButton}
+      {showSecondaryWebOnly && (
+        <button
+          type="button"
+          data-testid="newsletter-primary-web-only-btn"
+          disabled={sending || saveState === "saving"}
+          onClick={() => (onPublishWebOnly ? onPublishWebOnly() : onSendSelected())}
+          className="w-full inline-flex min-h-[48px] items-center justify-center gap-2 rounded-md border border-[#1D4ED8] bg-white px-4 py-2 text-sm font-extrabold text-[#1D4ED8] hover:bg-blue-50 disabled:opacity-50 cursor-pointer"
+        >
+          <Link2 className="h-4 w-4" aria-hidden="true" />
+          <span>웹에 공개해 링크 받기</span>
+        </button>
+      )}
+      {showMissingTitleHint && (
         <p
           data-testid="newsletter-send-lock-hint"
           className="text-center text-sm font-semibold text-[#64748B]"

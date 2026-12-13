@@ -18,8 +18,11 @@ import {
   formatClientRoleLabel,
   formatPhoneKo,
   getInboxStatusBadge,
+  getInboxThreadDisambiguator,
   getInboxThreadDisplayTitle,
+  hasReachableContact,
   isAnonymousViewerThread,
+  isCallbackDueTodayOrPast,
   isPriorityHotThread,
   isValidCallPhone,
   matchesInboxThreadFilter,
@@ -53,8 +56,11 @@ export interface InboxListColumnProps {
   onRetryLoad?: () => void;
   editionContext?: { id?: string; label?: string; fallbackToSubscribers?: boolean } | null;
   onClearEditionContext?: () => void;
+  onShowAllSubscribers?: () => void;
   buildingContext?: { id: string; label: string; count: number } | null;
   onClearBuildingContext?: () => void;
+  includeArchived?: boolean;
+  onToggleIncludeArchived?: () => void;
 }
 
 const CRM_FILTER_CHIPS: ReadonlyArray<{
@@ -93,18 +99,26 @@ export function InboxListColumn({
   onRetryLoad,
   editionContext = null,
   onClearEditionContext,
+  onShowAllSubscribers,
   buildingContext = null,
   onClearBuildingContext,
+  includeArchived = false,
+  onToggleIncludeArchived,
 }: InboxListColumnProps) {
   const [mobileExtraOpen, setMobileExtraOpen] = React.useState(false);
 
   const allCount = threads.length;
-  const registeredCount = threads.filter((t) =>
+  const registeredThreads = threads.filter((t) =>
     matchesInboxThreadFilter(t, "registered", "")
+  );
+  const registeredCount = registeredThreads.length;
+  const reachableContactCount = registeredThreads.filter((t) =>
+    hasReachableContact(t)
   ).length;
   const anonymousCount = threads.filter((t) =>
     matchesInboxThreadFilter(t, "anonymous", "")
   ).length;
+  const dueCallbackCount = threads.filter((t) => isCallbackDueTodayOrPast(t)).length;
 
   const baseTabThreads = threads.filter((t) =>
     matchesInboxThreadFilter(t, activeFilter, searchQuery)
@@ -134,6 +148,35 @@ export function InboxListColumn({
 
   const listControls = (
     <>
+      {/* 1열 최상단 트리아지 요약: 회신할 요청 / 오늘 다시 연락 / 익명 매물 반응 (INBOX-08, INBOX-20) */}
+      {threads.length > 0 && (
+        <div
+          data-testid="inbox-triage-summary"
+          className="grid grid-cols-3 gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-1.5 text-center"
+        >
+          <button
+            type="button"
+            onClick={() => onFilterChange("todo")}
+            className="min-h-[44px] rounded-md bg-white px-2 py-1.5 text-sm font-bold text-[#0F172A] border border-[#E2E8F0] hover:border-amber-300 hover:bg-amber-50/60 cursor-pointer"
+          >
+            <span className="block text-sm font-semibold text-[#475569]">회신할 요청</span>
+            <span className="block text-sm font-extrabold text-[#B45309]">{pendingCount}건</span>
+          </button>
+          <div className="min-h-[44px] rounded-md bg-white px-2 py-1.5 text-sm font-bold text-[#0F172A] border border-[#E2E8F0]">
+            <span className="block text-sm font-semibold text-[#475569]">오늘 다시 연락</span>
+            <span className="block text-sm font-extrabold text-[#1D4ED8]">{dueCallbackCount}건</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => onFilterChange("anonymous")}
+            className="min-h-[44px] rounded-md bg-white px-2 py-1.5 text-sm font-bold text-[#0F172A] border border-[#E2E8F0] hover:border-slate-400 cursor-pointer"
+          >
+            <span className="block text-sm font-semibold text-[#475569]">익명 매물 반응</span>
+            <span className="block text-sm font-extrabold text-[#334155]">{anonymousCount}건</span>
+          </button>
+        </div>
+      )}
+
       {/* 1열 최상단 긴급 트리아지: IM 승인 대기 알림 바 (pending_gate > 0 일 때 최우선 노출) */}
       {pendingCount > 0 && (
         <div
@@ -213,15 +256,15 @@ export function InboxListColumn({
         </div>
       )}
 
-      {/* 4단계 부동산뉴스 소식지 연계 컨텍스트 배너 */}
+      {/* 4단계 부동산뉴스 연계 컨텍스트 배너 (INBOX-17) */}
       {editionContext && (editionContext.id || editionContext.label) && (
         <div
           data-testid="inbox-newsletter-edition-banner"
-          className="flex flex-col gap-1 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm"
+          className="flex flex-col gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="min-w-0 flex-1 truncate font-bold text-[#1E3A8A]">
-              📰 {editionContext.label ? `${editionContext.label} 구독·열람 고객` : "선택한 부동산뉴스 구독·열람 고객"}
+              📰 {editionContext.label ? `${editionContext.label} 열람 고객` : "선택한 부동산뉴스 열람 고객"}
             </span>
             {onClearEditionContext && (
               <button
@@ -234,10 +277,25 @@ export function InboxListColumn({
               </button>
             )}
           </div>
-          {editionContext.fallbackToSubscribers && (
-            <p className="text-sm font-medium text-[#1E40AF]">
-              이 호수의 연락처 열람 기록이 아직 없어 전체 구독 고객을 표시합니다.
-            </p>
+          {filteredThreads.length === 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-blue-200">
+              <p
+                data-testid="inbox-edition-zero-readers-notice"
+                className="text-sm font-semibold text-[#1E40AF]"
+              >
+                이 호 열람 확인 0건
+              </p>
+              {onShowAllSubscribers && (
+                <button
+                  type="button"
+                  data-testid="inbox-show-all-subscribers-btn"
+                  onClick={onShowAllSubscribers}
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-blue-400 bg-white px-3 py-1 text-sm font-bold text-[#1D4ED8] hover:bg-blue-100 cursor-pointer whitespace-nowrap"
+                >
+                  전체 구독 고객 보기
+                </button>
+              )}
+            </div>
           )}
         </div>
       )}
@@ -254,7 +312,7 @@ export function InboxListColumn({
         </button>
       </div>
 
-      {/* 1열 기본 3분할 탭: 전체 · 연락처 고객 · 익명 열람 */}
+      {/* 1열 기본 3분할 탭: 등록 고객 · 익명 열람 · 전체 (INBOX-04) */}
       <div
         role="tablist"
         aria-label="고객 소통함 분류"
@@ -263,7 +321,7 @@ export function InboxListColumn({
       >
         {(
           [
-            { key: "registered", label: `연락처 고객 (${registeredCount})` },
+            { key: "registered", label: `등록 고객 (${registeredCount})` },
             { key: "anonymous", label: `익명 열람 (${anonymousCount})` },
             { key: "all", label: `전체 (${allCount})` },
           ] as const
@@ -330,12 +388,18 @@ export function InboxListColumn({
           </button>
         )}
 
-        <div className={`flex items-center gap-2 ${hotCount > 0 || hotOnly ? "" : "ml-auto w-full justify-between"}`}>
+        <div className={`flex flex-wrap items-center gap-2 ${hotCount > 0 || hotOnly ? "" : "ml-auto w-full justify-between"}`}>
           <span
             data-testid="inbox-list-visible-count"
             className="text-sm font-semibold text-[#475569] whitespace-nowrap"
           >
             표시 {filteredThreads.length}건
+          </span>
+          <span
+            data-testid="inbox-reachable-contact-count"
+            className="text-sm font-semibold text-[#047857] whitespace-nowrap"
+          >
+            연락 수단 확인됨 ({reachableContactCount})
           </span>
           <button
             type="button"
@@ -384,6 +448,21 @@ export function InboxListColumn({
                     </button>
                   );
                 })}
+                {onToggleIncludeArchived && (
+                  <button
+                    type="button"
+                    aria-pressed={includeArchived}
+                    data-testid="inbox-archived-toggle-btn"
+                    onClick={onToggleIncludeArchived}
+                    className={`inline-flex min-h-[44px] items-center justify-center rounded-md border px-3 py-1.5 text-sm font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                      includeArchived
+                        ? "border-[#1D4ED8] bg-blue-50 text-[#1D4ED8]"
+                        : "border-[#CBD5E1] bg-white text-[#334155] hover:bg-slate-50"
+                    }`}
+                  >
+                    보관됨 보기
+                  </button>
+                )}
               </div>
             </div>
           }
@@ -472,25 +551,49 @@ export function InboxListColumn({
             </div>
           </div>
         ) : filteredThreads.length === 0 ? (
-          <div className="rounded-lg border border-[#CBD5E1] bg-white p-5 text-center">
+          <div
+            data-testid="inbox-filtered-empty-state"
+            className="rounded-lg border border-[#CBD5E1] bg-white p-5 text-center space-y-3"
+          >
             <p className="text-base font-semibold text-[#0F172A]">
-              {hotOnly
+              {editionContext && (editionContext.id || editionContext.label)
+                ? "이 호 열람 확인 0건"
+                : buildingContext && buildingContext.id
+                ? "이 매물에 연결된 고객 기록이 없습니다."
+                : includeArchived
+                ? "보관된 고객·요청이 없습니다."
+                : hotOnly
                 ? "선택한 조건에서 관심 높음 고객이 없습니다."
                 : activeFilter === "todo"
                 ? "현재 승인 대기 중인 요청이 없습니다."
                 : "선택한 조건에 맞는 고객이 없습니다."}
             </p>
-            <button
-              type="button"
-              onClick={() => {
-                onSearchChange("");
-                if (hotOnly && onToggleHotOnly) onToggleHotOnly();
-                onFilterChange("all");
-              }}
-              className="mt-3 inline-flex min-h-[44px] items-center justify-center rounded-md border border-[#CBD5E1] bg-white px-4 py-2 text-sm font-semibold text-[#334155] hover:bg-slate-50 cursor-pointer"
-            >
-              전체 고객 보기
-            </button>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {editionContext && (editionContext.id || editionContext.label) && onShowAllSubscribers && (
+                <button
+                  type="button"
+                  data-testid="inbox-empty-show-all-subscribers-btn"
+                  onClick={onShowAllSubscribers}
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-blue-300 bg-blue-50 px-4 py-2 text-sm font-bold text-[#1D4ED8] hover:bg-blue-100 cursor-pointer"
+                >
+                  전체 구독 고객 보기
+                </button>
+              )}
+              <button
+                type="button"
+                data-testid="inbox-empty-show-all-clients-btn"
+                onClick={() => {
+                  onSearchChange("");
+                  if (hotOnly && onToggleHotOnly) onToggleHotOnly();
+                  if (buildingContext?.id && onClearBuildingContext) onClearBuildingContext();
+                  if (editionContext && onClearEditionContext) onClearEditionContext();
+                  onFilterChange("all");
+                }}
+                className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-[#CBD5E1] bg-white px-4 py-2 text-sm font-semibold text-[#334155] hover:bg-slate-50 cursor-pointer"
+              >
+                전체 고객 보기
+              </button>
+            </div>
           </div>
         ) : viewMode === "simple" ? (
           <DateGroupedList
@@ -502,10 +605,16 @@ export function InboxListColumn({
               const statusBadge = getInboxStatusBadge(item);
               const isAnon = isAnonymousViewerThread(item);
               const displayTitle = getInboxThreadDisplayTitle(item);
+              const disambiguator = getInboxThreadDisambiguator(item, threads);
               const prioritySignal =
-                item.gateStatus !== "pending" ? computePriorityContactSignal(item) : null;
+                !isAnon && item.gateStatus !== "pending" ? computePriorityContactSignal(item) : null;
               const cleanCompany = item.clientCompany?.trim() || "";
               const cleanEmail = !cleanCompany ? item.clientEmail?.trim() || "" : "";
+              const hasPhone = isValidCallPhone(item.clientPhone);
+              const hasEmail = Boolean((item.clientEmail || "").trim());
+              const channelHint = !isAnon
+                ? [hasPhone ? "전화" : "", hasEmail ? "이메일" : ""].filter(Boolean).join("·") || "연락처 미등록"
+                : "";
               const openCountLabel = item.openCount > 0 ? `${item.openCount}회 열람` : "";
               const hotSingleBadge = prioritySignal?.isPriority
                 ? item.openCount >= 2
@@ -518,11 +627,15 @@ export function InboxListColumn({
               const cleanBuildingTitle = stripInternalTestPrefix(item.buildingTitle || "") || item.buildingTitle;
               const trailingParts = isAnon
                 ? [
-                    "연락처 없는 익명 열람",
-                    effectiveHeatOrCount,
+                    item.pendingArchiveRetry
+                      ? "고객 등록됨 · 원래 기록 정리 필요"
+                      : "고객 미확인 · 익명 열람",
+                    disambiguator,
                   ].filter(Boolean)
                 : [
                     displayTitle !== cleanBuildingTitle ? cleanBuildingTitle : "",
+                    disambiguator && !cleanCompany ? disambiguator : "",
+                    channelHint,
                     cleanEmail,
                     hotSingleBadge && statusBadge.text !== "관심 높음"
                       ? hotSingleBadge
@@ -545,14 +658,17 @@ export function InboxListColumn({
               return (
                 <SimpleListRow
                   testId={`inbox-thread-row-${item.id}`}
-                  title={displayTitle}
+                  title={disambiguator ? `${displayTitle} (${disambiguator})` : displayTitle}
                   date={item.lastActivityAt || item.updatedAt}
                   dateLabelOverride={formatHumanListTime(item.lastActivityAt || item.updatedAt)}
                   status={{ label: statusBadge.text, tone: statusBadge.tone }}
                   meta={metaNode}
                   selected={activeThread?.id === item.id}
                   onSelect={() => onSelectThread(item.id)}
-                  dataAttrs={{ "data-unread": item.isRead ? "false" : "true" }}
+                  dataAttrs={{
+                    "data-unread": item.isRead ? "false" : "true",
+                    "aria-label": disambiguator ? `${displayTitle} (${disambiguator})` : displayTitle,
+                  }}
                 />
               );
             }}
@@ -562,10 +678,11 @@ export function InboxListColumn({
             const isSelected = activeThread?.id === item.id;
             const isAnon = isAnonymousViewerThread(item);
             const displayTitle = getInboxThreadDisplayTitle(item);
+            const disambiguator = getInboxThreadDisambiguator(item, threads);
             const statusBadge = getInboxStatusBadge(item);
             const prioritySignal =
-              item.gateStatus !== "pending" ? computePriorityContactSignal(item) : null;
-            const showVipBadge = item.isVip === true || item.clientGrade === "VIP";
+              !isAnon && item.gateStatus !== "pending" ? computePriorityContactSignal(item) : null;
+            const showVipBadge = !isAnon && (item.isVip === true || item.clientGrade === "VIP");
             const showRoleBadge =
               item.clientRole && item.clientRole !== "buyer" && !item.id.startsWith("view_");
             const showBounceBadge =
@@ -576,10 +693,21 @@ export function InboxListColumn({
                 ? `🔥 ${item.openCount}회 열람`
                 : "🔥 먼저 연락"
               : "";
-            const openCountLabel = item.openCount > 0 ? `${item.openCount}회 열람` : "";
+            const hasPhone = isValidCallPhone(item.clientPhone);
+            const hasEmail = Boolean((item.clientEmail || "").trim());
+            const contactChannelTag = !isAnon
+              ? hasPhone && hasEmail
+                ? "전화·이메일"
+                : hasPhone
+                ? "전화 가능"
+                : hasEmail
+                ? "이메일 가능"
+                : "연락처 미등록"
+              : "";
             const metaTags = [
               showVipBadge ? "⭐ VIP" : "",
               hotTagLabel,
+              contactChannelTag,
               showRoleBadge ? formatClientRoleLabel(item.clientRole) : "",
               showBounceBadge
                 ? item.emailDeliveryStatus === "complained"
@@ -594,6 +722,7 @@ export function InboxListColumn({
                 role="button"
                 tabIndex={0}
                 aria-current={isSelected ? "true" : undefined}
+                aria-label={disambiguator ? `${displayTitle} (${disambiguator})` : displayTitle}
                 data-selected={isSelected ? "true" : "false"}
                 data-testid={`inbox-thread-row-${item.id}`}
                 onClick={() => onSelectThread(item.id)}
@@ -628,6 +757,11 @@ export function InboxListColumn({
                     <div className="flex items-center justify-between gap-2">
                       <span className="truncate text-base font-bold text-[#0F172A]">
                         {displayTitle}
+                        {disambiguator ? (
+                          <span className="ml-1 text-sm font-semibold text-[#475569]">
+                            ({disambiguator})
+                          </span>
+                        ) : null}
                       </span>
                       <span
                         className={`inline-flex shrink-0 items-center rounded px-2 py-0.5 text-sm font-semibold ${statusBadge.cls}`}
@@ -637,9 +771,9 @@ export function InboxListColumn({
                     </div>
                     <p className="mt-0.5 truncate text-sm font-medium text-[#334155]">
                       {isAnon
-                        ? !hotTagLabel && openCountLabel && statusBadge.text !== openCountLabel
-                          ? `연락처 없는 익명 열람 · ${openCountLabel}`
-                          : "연락처 없는 익명 열람"
+                        ? item.pendingArchiveRetry
+                          ? "고객 등록됨 · 원래 기록 정리 필요"
+                          : "고객 미확인 · 익명 열람"
                         : item.id.startsWith("sub_") && isValidCallPhone(item.clientPhone)
                         ? `${formatPhoneKo(item.clientPhone)} · ${stripInternalTestPrefix(item.buildingTitle || "") || item.buildingTitle}`
                         : stripInternalTestPrefix(item.buildingTitle || "") || item.buildingTitle}

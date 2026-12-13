@@ -384,23 +384,49 @@ export function toDispatchHistoryEntry(ev: Record<string, unknown>): InboxDispat
         typeof meta.subject === 'string' && meta.subject.trim()
           ? meta.subject.trim()
           : fallbackTitle,
-      status: 'sent',
+      status: meta.simulated === true ? 'simulated' : 'sent',
+      createdAt,
+    };
+  }
+  if (eventType === 'inbox_outbound_prepared') {
+    const title =
+      assetKind === 'magazine'
+        ? '카톡 인사말+뉴스레터 문구 준비'
+        : assetKind === 'dealcard'
+        ? '카톡 인사말+딜카드 문구 준비'
+        : '카톡 인사말+IM 문구 준비';
+    return {
+      id: String(ev.id),
+      eventType,
+      channel: 'copy',
+      title,
+      status: 'prepared',
       createdAt,
     };
   }
   if (eventType === 'inbox_outbound_copied') {
     const title =
       assetKind === 'magazine'
-        ? '카톡 인사말+뉴스레터 링크 복사'
+        ? '카톡 인사말+뉴스레터 문구 복사'
         : assetKind === 'dealcard'
-        ? '카톡 인사말+딜카드 링크 복사'
-        : '카톡 인사말+IM 링크 복사';
+        ? '카톡 인사말+딜카드 문구 복사'
+        : '카톡 인사말+IM 문구 복사';
     return {
       id: String(ev.id),
       eventType,
       channel: 'copy',
       title,
       status: 'copied',
+      createdAt,
+    };
+  }
+  if (eventType === 'inbox_manual_delivered') {
+    return {
+      id: String(ev.id),
+      eventType,
+      channel: String(meta.channel || 'link'),
+      title: typeof meta.title === 'string' && meta.title.trim() ? meta.title.trim() : '직접 전달 기록',
+      status: 'manual_delivered',
       createdAt,
     };
   }
@@ -459,7 +485,7 @@ export function toDispatchHistoryEntry(ev: Record<string, unknown>): InboxDispat
       eventType,
       channel: String(meta.channel || 'link'),
       title: 'IM 승인 · 전용 링크 발급',
-      status: 'sent',
+      status: 'approved_issued',
       createdAt,
       ...(resolvedUrl ? { shareUrl: resolvedUrl } : {}),
     };

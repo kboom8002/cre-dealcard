@@ -15,6 +15,7 @@ import { Newspaper } from "lucide-react";
 import { SubscribeCard } from "@/components/magazine/SubscribeCard";
 import { SubscriberShareButton } from "@/components/magazine/SubscriberShareButton";
 import { MonthlyGlassStatCard } from "@/components/magazine/MonthlyGlassStatCard";
+import { MonthlySecondaryChartToggle } from "@/components/magazine/MonthlySecondaryChartToggle";
 import { ActionCardView } from "@/components/im/action-card-view";
 import { PoweredByBadge } from "@/components/ui/PoweredByBadge";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -457,16 +458,33 @@ export function MagazineView({
                     </span>
                   </div>
                   <div className="space-y-3.5">
-                    {validMonthlyCharts.map((chart, idx) => (
-                      <MonthlyGlassStatCard
-                        key={chart.id || idx}
-                        index={idx}
-                        chart={chart}
-                        size="viewer"
-                        cardTestId={`viewer-monthly-chart-card-${idx}`}
-                        sourceTestId={`viewer-monthly-chart-source-${idx}`}
-                      />
-                    ))}
+                    {validMonthlyCharts.map((chart, idx) => {
+                      const cardEl = (
+                        <MonthlyGlassStatCard
+                          key={chart.id || idx}
+                          index={idx}
+                          chart={chart}
+                          size="viewer"
+                          cardTestId={`viewer-monthly-chart-card-${idx}`}
+                          sourceTestId={`viewer-monthly-chart-source-${idx}`}
+                        />
+                      );
+                      if (idx === 1) {
+                        const compactHint = chart.highlightMetric?.value
+                          ? ` (${chart.highlightMetric.value})`
+                          : "";
+                        return (
+                          <MonthlySecondaryChartToggle
+                            key={chart.id || idx}
+                            title={chart.title}
+                            compactHint={compactHint}
+                          >
+                            {cardEl}
+                          </MonthlySecondaryChartToggle>
+                        );
+                      }
+                      return cardEl;
+                    })}
                   </div>
                 </>
               )}

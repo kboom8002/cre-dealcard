@@ -687,6 +687,36 @@ export async function handleOutboundChannelAction(params: {
   const headline = typeof body?.headline === 'string' ? body.headline.trim() : '';
   const brief = typeof body?.brief === 'string' ? body.brief.trim().slice(0, 1000) : '';
 
+  if (action === 'confirm_copy_bundle') {
+    const copied = body?.copied === true;
+    const rawConfirmUrl = typeof body?.shareUrl === 'string' ? body.shareUrl.trim() : '';
+    if (copied && isUuid(userId)) {
+      const supabaseConfirm = createServiceClient();
+      try {
+        await supabaseConfirm.from('activity_events').insert({
+          actor_id: userId,
+          event_type: 'inbox_outbound_copied',
+          entity_type: 'building',
+          entity_id: buildingId && isUuid(buildingId) ? buildingId : userId,
+          metadata: {
+            thread_id: recipientRef,
+            building_id: buildingId || null,
+            asset_kind: assetKind,
+            share_token_hash: hashShareTokenForAudit(shareToken) || null,
+            share_url: stripShareTokenFromUrl(rawConfirmUrl),
+          },
+        });
+      } catch {
+        // non-blocking
+      }
+    }
+    return NextResponse.json({
+      ok: true,
+      action,
+      copied,
+    });
+  }
+
   const rawEmailCandidate = body?.clientEmail ?? body?.toEmail ?? body?.email;
   const precheckedEmail = isEmailAction
     ? normalizeClientEmail(typeof rawEmailCandidate === 'string' ? rawEmailCandidate : null)
@@ -813,7 +843,7 @@ export async function handleOutboundChannelAction(params: {
       brief,
       assetKind,
     });
-    await logOutboundEvent('inbox_outbound_copied', {
+    await logOutboundEvent('inbox_outbound_prepared', {
       thread_id: recipientRef,
       building_id: buildingId || null,
       asset_kind: assetKind,

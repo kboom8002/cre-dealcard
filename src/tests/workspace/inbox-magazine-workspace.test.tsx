@@ -156,7 +156,7 @@ describe('M5 Workspaces: Broker Inbox & Weekly Magazine (WP-P5-01 ~ WP-P5-05)', 
       expect(listSlot).not.toBeNull();
 
       expect(listSlot?.textContent).toContain('전체');
-      expect(listSlot?.textContent).toContain('연락처 고객');
+      expect(listSlot?.textContent).toContain('등록 고객');
       expect(listSlot?.textContent).toContain('익명 열람');
 
       expect(listSlot?.textContent).toContain('박동원 회장');
@@ -208,6 +208,17 @@ describe('M5 Workspaces: Broker Inbox & Weekly Magazine (WP-P5-01 ~ WP-P5-05)', 
       });
 
       const editorSlot = container.querySelector('[data-testid="inbox-editor-slot"]');
+      // Pending gate (thread-02) is selected by default
+      expect(editorSlot?.textContent).toContain('최영진 원장');
+
+      const thread1 = container.querySelector(
+        '[data-testid="inbox-thread-row-thread-01"]'
+      ) as HTMLElement;
+      expect(thread1).not.toBeNull();
+      await act(async () => {
+        thread1.click();
+      });
+
       expect(editorSlot?.textContent).toContain('박동원 회장');
       expect(editorSlot?.textContent).toContain('영등포구 양평동 꼬마빌딩');
 
@@ -228,6 +239,13 @@ describe('M5 Workspaces: Broker Inbox & Weekly Magazine (WP-P5-01 ~ WP-P5-05)', 
     it('displays prominent high-interest callout for leads with >= 3 opens', async () => {
       await act(async () => {
         root.render(<InboxWorkspacePage initialThreads={SAMPLE_THREADS} />);
+      });
+
+      const thread1 = container.querySelector(
+        '[data-testid="inbox-thread-row-thread-01"]'
+      ) as HTMLElement;
+      await act(async () => {
+        thread1.click();
       });
 
       const editorSlot = container.querySelector('[data-testid="inbox-editor-slot"]');
@@ -349,6 +367,13 @@ describe('M5 Workspaces: Broker Inbox & Weekly Magazine (WP-P5-01 ~ WP-P5-05)', 
     it('renders section dwell badges and client summary metadata', async () => {
       await act(async () => {
         root.render(<InboxWorkspacePage initialThreads={SAMPLE_THREADS} />);
+      });
+
+      const thread1 = container.querySelector(
+        '[data-testid="inbox-thread-row-thread-01"]'
+      ) as HTMLElement;
+      await act(async () => {
+        thread1.click();
       });
 
       const summaryCard = container.querySelector('[data-testid="inbox-client-summary-card"]');

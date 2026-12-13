@@ -34,6 +34,20 @@ import {
   type LocationGradeKey,
   type LocationGradeValue,
 } from "@/domain/building/mobile-im/broker-extras";
+import {
+  formatImDisclosureScopeLabel,
+  resolveImDisclosurePolicy,
+  type ImDisclosurePolicy,
+} from "@/domain/building/mobile-im/disclosure-policy";
+import {
+  computeExpectedRentComparison,
+  detectStaleHighlightNumbers,
+  extractBriefHeadlineClip,
+  refineHighlightTextWithLiveFacts,
+  type ImFieldSourceKey,
+  type ImFieldSourceMap,
+  type ImPublishedBaseline,
+} from "../_lib/im-math-and-copy-helpers";
 import type { ImPostitStyle } from "./ImPreviewPane";
 import {
   UUID_REGEX,
@@ -154,6 +168,27 @@ export interface ImEditorPanelsProps {
   generateButtonLabel: string;
   onQuickGenerate: () => void;
   onCopyShareLink?: () => void;
+
+  // UX-04 / UX-05 / UX-08 / UX-09 / UX-11 / UX-12 / UX-14 extensions
+  mainPurpose?: string;
+  disclosurePolicy?: ImDisclosurePolicy;
+  onChangeDisclosurePolicy?: (next: ImDisclosurePolicy) => void;
+  fieldSources?: ImFieldSourceMap;
+  rentRollSubTab?: "actual" | "expected";
+  onChangeRentRollSubTab?: (next: "actual" | "expected") => void;
+  activeRentRollRowId?: string | null;
+  onActiveRentRollRowChange?: (rowId: string | null) => void;
+  resumeNotice?: string | null;
+  onDismissResumeNotice?: () => void;
+  postureMismatchWarning?: boolean;
+  onDismissPostureMismatch?: () => void;
+  onRegenerateSingleHighlight?: (idx: number) => void;
+  onRevertSingleHighlight?: (idx: number) => void;
+  canRevertHighlight?: (idx: number) => boolean;
+  publishedBaseline?: ImPublishedBaseline;
+  fieldDiffs?: ReadonlyArray<{ label: string; liveValue: string; draftValue: string }>;
+  exportEditionScope?: "draft" | "published";
+  onChangeExportEditionScope?: (scope: "draft" | "published") => void;
 }
 
 export function ImEditorPanels({
@@ -252,11 +287,37 @@ export function ImEditorPanels({
   generateButtonLabel,
   onQuickGenerate,
   onCopyShareLink,
+  mainPurpose,
+  disclosurePolicy,
+  onChangeDisclosurePolicy,
+  fieldSources,
+  rentRollSubTab: controlledRentRollSubTab,
+  onChangeRentRollSubTab,
+  activeRentRollRowId = null,
+  onActiveRentRollRowChange,
+  resumeNotice = null,
+  onDismissResumeNotice,
+  postureMismatchWarning = false,
+  onDismissPostureMismatch,
+  onRegenerateSingleHighlight,
+  onRevertSingleHighlight,
+  canRevertHighlight,
+  publishedBaseline,
+  fieldDiffs = [],
+  exportEditionScope = "draft",
+  onChangeExportEditionScope,
 }: ImEditorPanelsProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const exteriorFileInputRef = useRef<HTMLInputElement>(null);
   const interiorFileInputRef = useRef<HTMLInputElement>(null);
-  const [rentRollSubTab, setRentRollSubTab] = useState<"actual" | "expected">("actual");
+  const [internalRentRollSubTab, setInternalRentRollSubTab] = useState<"actual" | "expected">("actual");
+  const rentRollSubTab = controlledRentRollSubTab ?? internalRentRollSubTab;
+  const setRentRollSubTab = (next: "actual" | "expected") => {
+    setInternalRentRollSubTab(next);
+    onChangeRentRollSubTab?.(next);
+  };
+  const [dismissedStaleSignatures, setDismissedStaleSignatures] = useState<Record<number, string>>({});
+  const resolvedDisclosure = resolveImDisclosurePolicy(disclosurePolicy);
   const [pasteNotice, setPasteNotice] = useState<string | null>(null);
   const [isAddSubLotOpen, setIsAddSubLotOpen] = useState<boolean>(false);
   const [subLotDraft, setSubLotDraft] = useState<string>("");
@@ -381,6 +442,76 @@ export function ImEditorPanels({
     computedExpectedRent,
   ]);
 
+  const expectedComparison = useMemo(
+    () => computeExpectedRentComparison(rentRoll, expectedRentRoll),
+    [rentRoll, expectedRentRoll]
+  );
+
+  const liveNumericFacts = useMemo(() => {
+    const capRatePct =
+      askingPriceManwon > 0 && totalRentManwon > 0
+        ? ((totalRentManwon * 12 * 0.95) / askingPriceManwon) * 100
+        : 0;
+    return {
+      askingPriceManwon,
+      totalDepositManwon,
+      totalRentManwon,
+      calculatedYield,
+      capRatePct,
+      expectedYieldPct: computedExpectedYield,
+    };
+  }, [
+    askingPriceManwon,
+    totalDepositManwon,
+    totalRentManwon,
+    calculatedYield,
+    computedExpectedYield,
+  ]);
+
+  const highlightStaleResults = useMemo(
+    () => axiosHighlights.map((hl) => detectStaleHighlightNumbers(hl, liveNumericFacts)),
+    [axiosHighlights, liveNumericFacts]
+  );
+
+  const activeStaleHighlightCount = highlightStaleResults.filter(
+    (res, idx) => res.hasStale && dismissedStaleSignatures[idx] !== res.signature
+  ).length;
+
+  const renderFieldSourceBadge = (key: ImFieldSourceKey) => {
+    const src = fieldSources?.[key];
+    if (src?.kind === "ledger") {
+      return (
+        <span
+          data-testid={`im-field-source-${key}`}
+          className="inline-flex items-center rounded bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 text-sm font-bold text-[#047857]"
+        >
+          공부 자동 조회{src.fetchedAt ? ` · ${src.fetchedAt}` : ""}
+        </span>
+      );
+    }
+    if (src?.kind === "manual") {
+      return (
+        <span
+          data-testid={`im-field-source-${key}`}
+          className="inline-flex items-center rounded bg-slate-100 border border-[#CBD5E1] px-1.5 py-0.5 text-sm font-semibold text-[#475569]"
+        >
+          직접 입력
+        </span>
+      );
+    }
+    if (showSampleBanner || src?.kind === "sample") {
+      return (
+        <span
+          data-testid={`im-field-source-${key}`}
+          className="inline-flex items-center rounded bg-amber-50 border border-amber-200 px-1.5 py-0.5 text-sm font-bold text-[#B45309]"
+        >
+          예시값
+        </span>
+      );
+    }
+    return null;
+  };
+
   return (
     <div className="space-y-4 w-full pb-28 xl:pb-6" data-testid="im-editor-slot">
       <button
@@ -401,6 +532,25 @@ export function ImEditorPanels({
           className="fixed bottom-24 right-5 z-50 px-4 py-3 rounded-lg bg-[#1E293B] text-white text-sm font-bold shadow-lg border border-slate-700 flex items-center gap-2"
         >
           <span>📊 PPTX 자료 다운로드 중입니다...</span>
+        </div>
+      )}
+
+      {resumeNotice && (
+        <div
+          role="status"
+          data-testid="im-resume-notice-banner"
+          className="p-3 rounded-lg bg-blue-50 border border-blue-200 text-sm font-bold text-[#1E3A8A] flex items-center justify-between gap-2"
+        >
+          <span>{resumeNotice}</span>
+          {onDismissResumeNotice && (
+            <button
+              type="button"
+              onClick={onDismissResumeNotice}
+              className="min-h-[44px] px-2.5 text-sm font-bold text-[#1D4ED8] hover:underline cursor-pointer shrink-0"
+            >
+              닫기
+            </button>
+          )}
         </div>
       )}
 
@@ -525,13 +675,22 @@ export function ImEditorPanels({
         {/* 카드 1: 건물 주소 적기 */}
         <EditorSectionCard
           title="건물 주소 적기"
-          meta={<span className="text-sm font-medium text-[#64748B]">· 번지는 고객에게 안 보여요</span>}
+          meta={
+            <span className="text-sm font-medium text-[#64748B]">
+              {resolvedDisclosure.hideAddressDetail
+                ? "· 번지는 고객에게 안 보여요 (동까지만 표기)"
+                : "· 상세 번지·도로명까지 고객에게 공개됩니다"}
+            </span>
+          }
           bodyClassName="p-3.5 space-y-2"
         >
           <div data-testid="im-address-section" className="space-y-2.5">
-            <label htmlFor="im-address-input" className={WORKBENCH_V4.fieldLabel}>
-              건물 주소 (필수)
-            </label>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label htmlFor="im-address-input" className={WORKBENCH_V4.fieldLabel}>
+                건물 주소 (필수)
+              </label>
+              {renderFieldSourceBadge("address")}
+            </div>
             <div onFocusCapture={() => onNotifyEditorFocus("im-unit-location")} className="space-y-2">
               <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
                 <input
@@ -723,10 +882,62 @@ export function ImEditorPanels({
 
             </div>
           </div>
+          {onChangeDisclosurePolicy && (
+            <div
+              data-testid="im-disclosure-policy-controls"
+              className="pt-2 border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2 text-sm"
+            >
+              <span className="font-bold text-[#334155]">
+                고객 공개 범위 ({formatImDisclosureScopeLabel(resolvedDisclosure)})
+              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  data-testid="im-disclosure-addr-toggle"
+                  aria-pressed={!resolvedDisclosure.hideAddressDetail}
+                  onClick={() =>
+                    onChangeDisclosurePolicy({
+                      ...resolvedDisclosure,
+                      hideAddressDetail: !resolvedDisclosure.hideAddressDetail,
+                    })
+                  }
+                  className={`min-h-[44px] px-2.5 py-1 rounded-md border text-sm font-bold cursor-pointer transition ${
+                    resolvedDisclosure.hideAddressDetail
+                      ? "bg-white border-[#CBD5E1] text-[#334155] hover:bg-slate-50"
+                      : "bg-blue-50 border-[#1D4ED8] text-[#1D4ED8]"
+                  }`}
+                >
+                  {resolvedDisclosure.hideAddressDetail ? "주소: 동까지만 (비공개)" : "주소: 상세 번지 공개"}
+                </button>
+                <button
+                  type="button"
+                  data-testid="im-disclosure-tenant-toggle"
+                  aria-pressed={!resolvedDisclosure.hideTenantNames}
+                  onClick={() =>
+                    onChangeDisclosurePolicy({
+                      ...resolvedDisclosure,
+                      hideTenantNames: !resolvedDisclosure.hideTenantNames,
+                    })
+                  }
+                  className={`min-h-[44px] px-2.5 py-1 rounded-md border text-sm font-bold cursor-pointer transition ${
+                    resolvedDisclosure.hideTenantNames
+                      ? "bg-white border-[#CBD5E1] text-[#334155] hover:bg-slate-50"
+                      : "bg-blue-50 border-[#1D4ED8] text-[#1D4ED8]"
+                  }`}
+                >
+                  {resolvedDisclosure.hideTenantNames ? "임차상호: 비공개" : "임차상호: 상호 공개"}
+                </button>
+              </div>
+            </div>
+          )}
         </EditorSectionCard>
 
         {/* 카드 2: 매물 유형 — 주소 조회 직후 세일즈 포스처 확정 */}
-        <EditorSectionCard title={TERMS.postureSectionTitle} bodyClassName="p-3.5">
+        <EditorSectionCard
+          title={TERMS.postureSectionTitle}
+          meta={`· 제안서 초점 (건축물대장 용도: ${mainPurpose || zoning || "미조회"})`}
+          bodyClassName="p-3.5"
+        >
           <div
             data-testid="im-posture-selector-section"
             onFocusCapture={() => onNotifyEditorFocus("im-unit-cover")}
@@ -1010,22 +1221,25 @@ export function ImEditorPanels({
           <FieldGroupWell label="면적 · 용도지역 · 준공일" data-testid="im-building-specs-section">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div onFocusCapture={() => onNotifyEditorFocus("im-unit-building")}>
-                <div className="min-h-[26px] flex items-center justify-between mb-1">
+                <div className="min-h-[26px] flex flex-wrap items-center justify-between gap-1 mb-1">
                   <label htmlFor="im-gfa-input" className={WORKBENCH_V4.fieldLabel}>
                     연면적 (㎡)
                   </label>
-                  {Number(String(gfaSqm || "").replace(/,/g, "")) > 0 && (
-                    <span
-                      data-testid="im-gfa-pyeong-badge"
-                      className="text-sm font-bold text-[#1D4ED8] bg-blue-50 border border-blue-200 px-2 py-0.5 rounded"
-                    >
-                      약{" "}
-                      {Math.round(
-                        m2ToPyeong(Number(String(gfaSqm || "").replace(/,/g, "")))
-                      ).toLocaleString()}
-                      평
-                    </span>
-                  )}
+                  <div className="flex items-center gap-1">
+                    {renderFieldSourceBadge("gfaSqm")}
+                    {Number(String(gfaSqm || "").replace(/,/g, "")) > 0 && (
+                      <span
+                        data-testid="im-gfa-pyeong-badge"
+                        className="text-sm font-bold text-[#1D4ED8] bg-blue-50 border border-blue-200 px-2 py-0.5 rounded"
+                      >
+                        약{" "}
+                        {Math.round(
+                          m2ToPyeong(Number(String(gfaSqm || "").replace(/,/g, "")))
+                        ).toLocaleString()}
+                        평
+                      </span>
+                    )}
+                  </div>
                 </div>
                 <input
                   id="im-gfa-input"
@@ -1040,22 +1254,25 @@ export function ImEditorPanels({
               </div>
 
               <div onFocusCapture={() => onNotifyEditorFocus("im-unit-land")}>
-                <div className="min-h-[26px] flex items-center justify-between mb-1">
+                <div className="min-h-[26px] flex flex-wrap items-center justify-between gap-1 mb-1">
                   <label htmlFor="im-land-area-input" className={WORKBENCH_V4.fieldLabel}>
                     대지면적 (㎡)
                   </label>
-                  {Number(String(landAreaSqm || "").replace(/,/g, "")) > 0 && (
-                    <span
-                      data-testid="im-land-pyeong-badge"
-                      className="text-sm font-bold text-[#1D4ED8] bg-blue-50 border border-blue-200 px-2 py-0.5 rounded"
-                    >
-                      약{" "}
-                      {Math.round(
-                        m2ToPyeong(Number(String(landAreaSqm || "").replace(/,/g, "")))
-                      ).toLocaleString()}
-                      평
-                    </span>
-                  )}
+                  <div className="flex items-center gap-1">
+                    {renderFieldSourceBadge("landAreaSqm")}
+                    {Number(String(landAreaSqm || "").replace(/,/g, "")) > 0 && (
+                      <span
+                        data-testid="im-land-pyeong-badge"
+                        className="text-sm font-bold text-[#1D4ED8] bg-blue-50 border border-blue-200 px-2 py-0.5 rounded"
+                      >
+                        약{" "}
+                        {Math.round(
+                          m2ToPyeong(Number(String(landAreaSqm || "").replace(/,/g, "")))
+                        ).toLocaleString()}
+                        평
+                      </span>
+                    )}
+                  </div>
                 </div>
                 <input
                   id="im-land-area-input"
@@ -1074,6 +1291,7 @@ export function ImEditorPanels({
                   <label htmlFor="im-zoning-input" className={WORKBENCH_V4.fieldLabel}>
                     용도지역
                   </label>
+                  {renderFieldSourceBadge("zoning")}
                 </div>
                 <input
                   id="im-zoning-input"
@@ -1092,6 +1310,7 @@ export function ImEditorPanels({
                   <label htmlFor="im-completion-date-input" className={WORKBENCH_V4.fieldLabel}>
                     준공일 (사용승인일)
                   </label>
+                  {renderFieldSourceBadge("completionDate")}
                 </div>
                 <input
                   id="im-completion-date-input"
@@ -1174,20 +1393,22 @@ export function ImEditorPanels({
         </EditorSectionCard>
 
         <div className="pt-1 flex flex-wrap items-center justify-between gap-2">
-          <span className="text-sm font-semibold text-[#515154]">
+          <span
+            data-testid="im-step1-next-hint"
+            className="text-sm font-semibold text-[#515154]"
+          >
             {!address.trim() || askingPriceManwon <= 0
-              ? "💡 건물 주소와 희망 매매가를 입력하면 다음 단계로 넘어갈 수 있습니다."
+              ? "임대차표부터 먼저 입력할 수 있어요 · 발행 전 주소와 희망 매매가가 필요합니다"
               : "✓ 기본 정보 입력이 완료되었습니다."}
           </span>
           <button
             type="button"
             data-testid="im-next-to-rentroll-btn"
-            disabled={!address.trim() || askingPriceManwon <= 0}
             onClick={() => {
               onClearActionAlert();
               onChangeEditorTab("rentroll");
             }}
-            className="min-h-[48px] px-5 py-2.5 rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] disabled:opacity-40 disabled:cursor-not-allowed text-white text-base font-bold transition cursor-pointer"
+            className="min-h-[48px] px-5 py-2.5 rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] text-white text-base font-bold transition cursor-pointer"
           >
             다음 단계 (2단계 임대현황) →
           </button>
@@ -1224,7 +1445,7 @@ export function ImEditorPanels({
                       : "text-[#515154] hover:text-[#1D1D1F] border-transparent"
                   }`}
                 >
-                  지금 임대 현황 ({rentRoll.length}개 호실)
+                  현재 임대 현황 (계약 · {rentRoll.length}개 호실)
                 </button>
                 <button
                   type="button"
@@ -1238,8 +1459,7 @@ export function ImEditorPanels({
                       : "text-[#515154] hover:text-[#1D1D1F] border-transparent"
                   }`}
                 >
-                  기대수익률{" "}
-                  {hasExpectedData ? `(${expectedRentRoll.length}개 호실)` : "(선택)"}
+                  갱신·정상화 가정 (예상{hasExpectedData ? ` · ${expectedRentRoll.length}개 호실` : " · 선택"})
                 </button>
               </div>
 
@@ -1263,7 +1483,7 @@ export function ImEditorPanels({
                           "0원"}
                       </span>
                       <span className="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-[#047857]">
-                        기대 연 {computedExpectedYield.toFixed(2)}%
+                        기대 연 {computedExpectedYield.toFixed(2)}% (실투자금 기준)
                       </span>
                     </>
                   ) : (
@@ -1281,7 +1501,7 @@ export function ImEditorPanels({
                           "0원"}
                       </span>
                       <span className="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-[#047857]">
-                        연 {calculatedYield.toFixed(2)}%
+                        연 {calculatedYield.toFixed(2)}% (실투자금 기준)
                       </span>
                     </>
                   )}
@@ -1332,6 +1552,8 @@ export function ImEditorPanels({
                   floorsBelow={currentItem?.floorsBelow}
                   buildingFloors={buildingFloors}
                   askingPriceManwon={askingPriceManwon}
+                  activeRowId={activeRentRollRowId}
+                  onActiveRowChange={onActiveRentRollRowChange}
                   extraToolbarAction={
                     <button
                       type="button"
@@ -1352,7 +1574,7 @@ export function ImEditorPanels({
             <div className="space-y-3" data-testid="im-expected-rentroll-panel">
               <div className="rounded-md bg-[#F8FAFC] border border-[#CBD5E1] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-sm text-[#334155]">
                 <span className="font-medium break-keep">
-                  공실 해소·정상화 가정을 입력하면 IM <strong>기대수익률 슬라이드</strong>가 자동 추가됩니다.
+                  갱신·정상화 가정을 입력하면 IM <strong>기대수익률 슬라이드</strong>가 추가됩니다. (분모: 매매가 − 보증금)
                 </span>
                 <div className="flex flex-wrap items-center gap-1.5">
                   {onCopyActualToExpectedRentRoll && (
@@ -1380,6 +1602,45 @@ export function ImEditorPanels({
                   )}
                 </div>
               </div>
+              {hasExpectedData && (
+                <div
+                  data-testid="im-expected-comparison-card"
+                  className="rounded-md border border-amber-300 bg-amber-50/70 px-3 py-2 space-y-1 text-sm text-amber-950"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 font-bold">
+                    <span>
+                      보증금: {expectedComparison.expectedDepositManwon.toLocaleString()}만 원 (
+                      {expectedComparison.depositChanged ? "보증금 변경 반영" : "보증금 기존 유지"})
+                    </span>
+                    <span>
+                      분모(실투자금):{" "}
+                      {formatKoreanCurrencyReadout(
+                        Math.max(0, askingPriceManwon - expectedComparison.expectedDepositManwon)
+                      ).replace(/^=\s*/, "") || "0원"}
+                    </span>
+                  </div>
+                  {expectedComparison.overallGrowthPct !== null && (
+                    <div className="font-semibold">
+                      전체 월세 인상률: {expectedComparison.actualRentManwon.toLocaleString()}만 →{" "}
+                      {expectedComparison.expectedRentManwon.toLocaleString()}만 (
+                      {expectedComparison.overallGrowthPct >= 0 ? "+" : ""}
+                      {expectedComparison.overallGrowthPct.toFixed(1)}%)
+                    </div>
+                  )}
+                  {expectedComparison.adjustedGrowthPct !== null && (
+                    <div className="font-semibold">
+                      조정 대상 호실 합계 인상률 ({expectedComparison.adjustedRowCount}건):{" "}
+                      {expectedComparison.adjustedActualRentManwon.toLocaleString()}만 →{" "}
+                      {expectedComparison.adjustedExpectedRentManwon.toLocaleString()}만 (
+                      {expectedComparison.adjustedGrowthPct >= 0 ? "+" : ""}
+                      {expectedComparison.adjustedGrowthPct.toFixed(1)}%)
+                    </div>
+                  )}
+                  <div className="text-sm font-medium text-[#78350F]">
+                    ※ 임차인 재계약·수선비·보증금 확정 전 참고용 추정치 (증빙 필요)
+                  </div>
+                </div>
+              )}
               {onExpectedExcelRentRollImport && (
                 <div
                   className={isExpectedImportOpen ? "block" : "hidden"}
@@ -1789,14 +2050,16 @@ export function ImEditorPanels({
           <div className="space-y-3">
             {axiosHighlights.map((item, idx) => {
               const style = postitStyles[item.tone] || postitStyles.amber;
+              const staleRes = highlightStaleResults[idx] || {
+                hasStale: false,
+                staleTokens: [],
+                signature: "",
+              };
+              const showStaleWarning =
+                staleRes.hasStale && dismissedStaleSignatures[idx] !== staleRes.signature;
+              const showPostureMismatch = idx === 1 && postureMismatchWarning;
               const handleSyncHeadlineFromBrief = () => {
-                const rawBrief = (item.brief || "").trim();
-                if (!rawBrief) return;
-                const firstSeg = rawBrief
-                  .split(/[.。\n·—]|,\s+/)[0]
-                  .replace(/^[•·\-*]\s*/, "")
-                  .trim()
-                  .slice(0, 28);
+                const firstSeg = extractBriefHeadlineClip(item.brief || "", 28);
                 if (!firstSeg) return;
                 const next = axiosHighlights.map((h, i) =>
                   i === idx ? { ...h, headline: firstSeg } : h
@@ -1815,13 +2078,111 @@ export function ImEditorPanels({
                     <span className="text-sm font-bold px-2 py-0.5 rounded bg-[#E2E8F0] text-[#1D1D1F]">
                       {style.label}
                     </span>
-                    <span
-                      data-testid={`im-axios-point-char-count-${idx}`}
-                      className="text-sm font-semibold text-[#515154] tabular-nums"
-                    >
-                      {(item.brief || "").length}/300자
-                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {onRegenerateSingleHighlight && (
+                        <button
+                          type="button"
+                          data-testid={`im-axios-regen-card-${idx}`}
+                          onClick={() => onRegenerateSingleHighlight(idx)}
+                          className="min-h-[44px] px-2.5 rounded-md border border-[#CBD5E1] bg-white hover:bg-slate-50 text-sm font-bold text-[#1D4ED8] cursor-pointer"
+                        >
+                          이 카드만 다시 쓰기
+                        </button>
+                      )}
+                      {onRevertSingleHighlight && canRevertHighlight?.(idx) && (
+                        <button
+                          type="button"
+                          data-testid={`im-axios-revert-card-${idx}`}
+                          onClick={() => onRevertSingleHighlight(idx)}
+                          className="min-h-[44px] px-2.5 rounded-md border border-[#CBD5E1] bg-white hover:bg-slate-50 text-sm font-bold text-[#475569] cursor-pointer"
+                        >
+                          이전 문구로 되돌리기
+                        </button>
+                      )}
+                      <span
+                        data-testid={`im-axios-point-char-count-${idx}`}
+                        className="text-sm font-semibold text-[#515154] tabular-nums"
+                      >
+                        {(item.brief || "").length}/300자
+                      </span>
+                    </div>
                   </div>
+
+                  {showPostureMismatch && (
+                    <div
+                      data-testid="im-posture-mismatch-banner"
+                      role="status"
+                      className="rounded-md border border-blue-300 bg-blue-50 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-sm text-[#1E3A8A]"
+                    >
+                      <span className="font-bold break-keep">
+                        매물 유형이 변경되어 제목과 기존 문구가 다를 수 있습니다
+                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {onDismissPostureMismatch && (
+                          <button
+                            type="button"
+                            data-testid="im-posture-mismatch-keep-btn"
+                            onClick={onDismissPostureMismatch}
+                            className="min-h-[44px] px-3 rounded-md border border-blue-300 bg-white text-sm font-bold text-[#1E3A8A] hover:bg-blue-100 cursor-pointer"
+                          >
+                            유지
+                          </button>
+                        )}
+                        {onRegenerateSingleHighlight && (
+                          <button
+                            type="button"
+                            data-testid="im-posture-mismatch-rewrite-btn"
+                            onClick={() => {
+                              onRegenerateSingleHighlight(idx);
+                              onDismissPostureMismatch?.();
+                            }}
+                            className="min-h-[44px] px-3 rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-sm font-bold cursor-pointer"
+                          >
+                            유형에 맞게 다시 쓰기
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {showStaleWarning && (
+                    <div
+                      data-testid={`im-axios-stale-warning-${idx}`}
+                      role="alert"
+                      className="rounded-md border border-amber-400 bg-amber-50 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-sm text-amber-950"
+                    >
+                      <span className="font-bold break-keep">
+                        정정 전 수치({staleRes.staleTokens.join(", ")})가 포함되어 있습니다 · 문장 확인
+                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          data-testid={`im-axios-refine-stale-${idx}`}
+                          onClick={() => {
+                            const updated = refineHighlightTextWithLiveFacts(item, liveNumericFacts);
+                            const next = axiosHighlights.map((h, i) => (i === idx ? updated : h));
+                            onChangeAxiosHighlights(next);
+                          }}
+                          className="min-h-[44px] px-3 rounded-md bg-amber-700 hover:bg-amber-800 text-white text-sm font-bold cursor-pointer"
+                        >
+                          이 카드만 새 수치로 다듬기
+                        </button>
+                        <button
+                          type="button"
+                          data-testid={`im-axios-keep-stale-${idx}`}
+                          onClick={() =>
+                            setDismissedStaleSignatures((prev) => ({
+                              ...prev,
+                              [idx]: staleRes.signature,
+                            }))
+                          }
+                          className="min-h-[44px] px-3 rounded-md border border-amber-400 bg-white text-amber-950 hover:bg-amber-100 text-sm font-bold cursor-pointer"
+                        >
+                          그대로 유지
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
                   <div className="space-y-1">
                     <label
@@ -2566,9 +2927,6 @@ export function ImEditorPanels({
                                         type="button"
                                         data-testid={`im-photo-make-hero-${idx}`}
                                         onClick={() => {
-                                          if (!isExt && onUpdatePhotoMeta) {
-                                            onUpdatePhotoMeta(idx, { category: "exterior" });
-                                          }
                                           onReorderPhoto(idx, 0);
                                         }}
                                         className="min-h-[44px] inline-flex items-center px-2.5 rounded-md text-sm font-bold border border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100 cursor-pointer whitespace-nowrap"
@@ -2633,6 +2991,114 @@ export function ImEditorPanels({
               </FieldGroupWell>
             );
           })()}
+
+          {/* UX-04: 발행 전 최종 검토 · 판본 비교 요약 카드 */}
+          <div
+            data-testid="im-step4-publish-review-card"
+            className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] p-4 space-y-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-base font-extrabold text-[#0F172A]">
+                발행 전 최종 검토 · 판본 비교
+              </h3>
+              <span className="rounded-full border border-[#CBD5E1] bg-white px-2.5 py-0.5 text-sm font-bold text-[#334155]">
+                {currentItem?.status === "published"
+                  ? currentItem.hasUnpublishedEdits || currentItem.isDirty
+                    ? "수정 초안 미반영 상태"
+                    : "고객 공개본과 일치"
+                  : "신규 발행 대기 초안"}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
+              <div className="rounded-md border border-[#E2E8F0] bg-white p-2.5 space-y-1">
+                <div className="font-bold text-[#475569]">공개 범위 (4개 출력 동일)</div>
+                <div className="font-extrabold text-[#0F172A]">
+                  {formatImDisclosureScopeLabel(resolvedDisclosure)}
+                </div>
+              </div>
+              <div className="rounded-md border border-[#E2E8F0] bg-white p-2.5 space-y-1">
+                <div className="font-bold text-[#475569]">장점 문구 수치 검증</div>
+                {activeStaleHighlightCount > 0 ? (
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <span className="font-extrabold text-[#B45309]">
+                      정정 전 수치 포함 문장 {activeStaleHighlightCount}건 확인 필요
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onChangeEditorTab("axios_brief")}
+                      className="min-h-[44px] px-2 text-sm font-bold text-[#1D4ED8] underline cursor-pointer"
+                    >
+                      3단계에서 확인 →
+                    </button>
+                  </div>
+                ) : (
+                  <div className="font-extrabold text-[#047857]">
+                    ✓ 핵심 장점 수치 일치
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {currentItem?.status === "published" && fieldDiffs.length > 0 && (
+              <div
+                data-testid="im-step4-version-diff-list"
+                className="rounded-md border border-amber-300 bg-amber-50 p-3 space-y-1 text-sm text-amber-950"
+              >
+                <div className="font-extrabold">
+                  현재 고객 공개본 vs 수정 초안 차이 ({fieldDiffs.length}건)
+                </div>
+                {fieldDiffs.map((d) => (
+                  <div key={d.label} className="break-keep">
+                    <span className="font-bold">{d.label}:</span> 고객 화면{" "}
+                    <span className="font-semibold text-emerald-900">{d.liveValue}</span> → 초안{" "}
+                    <span className="font-extrabold text-amber-950">{d.draftValue}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {currentItem?.status === "published" &&
+              (currentItem.hasUnpublishedEdits || currentItem.isDirty) &&
+              onChangeExportEditionScope && (
+                <div
+                  data-testid="im-step4-export-scope-selector"
+                  className="rounded-md border border-[#CBD5E1] bg-white p-3 space-y-2 text-sm"
+                >
+                  <div className="font-bold text-[#1D1D1F]">
+                    미리보기·PPTX/PDF 내보내기 기준 판본 선택
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      data-testid="im-export-scope-draft-btn"
+                      aria-pressed={exportEditionScope === "draft"}
+                      onClick={() => onChangeExportEditionScope("draft")}
+                      className={`min-h-[44px] px-3 py-1.5 rounded-md border text-sm font-bold cursor-pointer ${
+                        exportEditionScope === "draft"
+                          ? "bg-[#1D4ED8] text-white border-[#1D4ED8]"
+                          : "bg-white text-[#334155] border-[#CBD5E1] hover:bg-slate-50"
+                      }`}
+                    >
+                      수정 초안 판으로 보기/받기
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="im-export-scope-published-btn"
+                      aria-pressed={exportEditionScope === "published"}
+                      onClick={() => onChangeExportEditionScope("published")}
+                      className={`min-h-[44px] px-3 py-1.5 rounded-md border text-sm font-bold cursor-pointer ${
+                        exportEditionScope === "published"
+                          ? "bg-[#047857] text-white border-[#047857]"
+                          : "bg-white text-[#334155] border-[#CBD5E1] hover:bg-slate-50"
+                      }`}
+                    >
+                      현재 고객 공개본으로 받기
+                    </button>
+                  </div>
+                </div>
+              )}
+          </div>
         </EditorSectionCard>
       </div>
     </div>

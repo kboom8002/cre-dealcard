@@ -23,6 +23,10 @@ export interface BrokerPreferencesSectionProps {
   onUndoRecluster: () => void;
   savingPrefs: boolean;
   isAiClustering: boolean;
+  prefsPendingRecluster?: boolean;
+  issueCount?: number;
+  onSavePreferencesOnly?: () => void;
+  onBrowseCandidateIssues?: () => void;
   onSavePreferencesAndCluster: () => void;
   onTogglePreferredRegion: (regionLabel: string) => void;
   onTogglePreferredChannel: (channelId: SpecificNewsChannelId) => void;
@@ -37,6 +41,10 @@ export function BrokerPreferencesSection({
   onUndoRecluster,
   savingPrefs,
   isAiClustering,
+  prefsPendingRecluster = false,
+  issueCount = 5,
+  onSavePreferencesOnly,
+  onBrowseCandidateIssues,
   onSavePreferencesAndCluster,
   onTogglePreferredRegion,
   onTogglePreferredChannel,
@@ -68,7 +76,7 @@ export function BrokerPreferencesSection({
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm font-medium text-[#515154]">
-          선택한 권역과 관심 분야로 핵심 이슈 5선과 초안을 맞춥니다.
+          선택한 권역과 관심 분야로 핵심 이슈{issueCount > 0 ? ` ${issueCount}선` : ""}과 초안을 맞춥니다. (칩 선택만으로는 기존 편집 카드가 바뀌지 않습니다.)
         </p>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -83,6 +91,17 @@ export function BrokerPreferencesSection({
               <span>이전 이슈 복원</span>
             </button>
           )}
+          {onSavePreferencesOnly && (
+            <button
+              type="button"
+              data-testid="save-broker-prefs-only-btn"
+              disabled={savingPrefs || isAiClustering}
+              onClick={onSavePreferencesOnly}
+              className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm font-bold text-[#1E293B] hover:bg-[#F8FAFC] disabled:opacity-50 cursor-pointer"
+            >
+              관심 권역·분야만 저장
+            </button>
+          )}
           <GenerativeActionButton
             testId="save-broker-prefs-btn"
             disabled={savingPrefs || isAiClustering}
@@ -95,6 +114,28 @@ export function BrokerPreferencesSection({
           </GenerativeActionButton>
         </div>
       </div>
+
+      {prefsPendingRecluster && (
+        <div
+          data-testid="prefs-pending-recluster-banner"
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-sm text-[#1E3A8A]"
+        >
+          <span className="font-bold">
+            조건이 바뀌었습니다 · 기존 편집 카드는 그대로 유지됩니다.
+          </span>
+          {onBrowseCandidateIssues && (
+            <button
+              type="button"
+              data-testid="prefs-browse-candidates-btn"
+              onClick={onBrowseCandidateIssues}
+              className="inline-flex min-h-[44px] items-center rounded-md border border-blue-300 bg-white px-3 py-1.5 text-sm font-bold text-[#1D4ED8] hover:bg-blue-100 cursor-pointer"
+            >
+              후보 기사 보기 / 선택 카드만 교체 →
+            </button>
+          )}
+        </div>
+      )}
 
       <FieldGroupWell label="주력 상권 · 권역 선택 (복수 선택)">
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="주력 권역 선택">

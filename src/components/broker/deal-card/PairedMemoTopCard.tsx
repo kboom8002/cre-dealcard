@@ -12,6 +12,13 @@ import {
 } from "@/components/workspace/EditorPrimitives";
 import { WORKBENCH_V4 } from "@/components/workspace/tokens";
 
+export interface SelectiveMemoApplyPrompt {
+  priceBandDiff?: { current: string; parsed: string };
+  areaDiff?: { current: string; parsed: string };
+  onApplyFields: (opts: { applyPrice?: boolean; applyArea?: boolean }) => void;
+  onDismiss: () => void;
+}
+
 export interface PairedMemoTopCardProps {
   mode: "capture" | "paired";
   memoText: string;
@@ -27,6 +34,7 @@ export interface PairedMemoTopCardProps {
   memoSaveStatus?: "idle" | "saving" | "saved";
   generationSource?: DealCardGenerationSource;
   textareaRef?: React.RefObject<HTMLTextAreaElement | null>;
+  selectiveApplyPrompt?: SelectiveMemoApplyPrompt | null;
 }
 
 export function PairedMemoTopCard({
@@ -44,6 +52,7 @@ export function PairedMemoTopCard({
   memoSaveStatus = "idle",
   generationSource = "ai_memo",
   textareaRef,
+  selectiveApplyPrompt = null,
 }: PairedMemoTopCardProps) {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const prevModeRef = useRef(mode);
@@ -177,10 +186,10 @@ export function PairedMemoTopCard({
             value={memoText}
             onChange={(e) => onMemoTextChange(e.target.value)}
             onKeyDown={handleKeyDown}
-            rows={isCaptureMode ? 5 : 3}
+            rows={isCaptureMode ? 5 : 2}
             placeholder="예: 서교동 395-12 코너 근생, 연면적 280평, 매매가 85억, 전층 만실"
             className={`${WORKBENCH_V4.textareaWell} ${
-              isCaptureMode ? "min-h-[128px]" : "min-h-[84px]"
+              isCaptureMode ? "min-h-[128px]" : "min-h-[60px]"
             }`}
           />
           <p className="text-sm font-medium text-[#515154]">
@@ -203,9 +212,9 @@ export function PairedMemoTopCard({
                 </GenerativeActionButton>
               </div>
 
-              {((onSaveMemoOnly && hasSavedMemos) || onFillSample || onSkipMemoManual) && (
+              {(onSaveMemoOnly || onFillSample || onSkipMemoManual) && (
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                  {onSaveMemoOnly && hasSavedMemos && (
+                  {onSaveMemoOnly && (
                     <button
                       type="button"
                       data-testid="dealcard-save-memo-only-btn"
@@ -262,6 +271,47 @@ export function PairedMemoTopCard({
               >
                 메모로 다시 채우기
               </GenerativeActionButton>
+            </div>
+          )}
+          {!isCaptureMode && selectiveApplyPrompt && (
+            <div
+              data-testid="dealcard-memo-selective-apply"
+              role="status"
+              className="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-3 space-y-2 text-sm text-amber-950"
+            >
+              <p className="font-bold break-keep">
+                기존에 직접 입력한 가격·면적은 그대로 두었습니다. 메모에서 읽은 새 값으로 바꿀까요?
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {selectiveApplyPrompt.priceBandDiff && (
+                  <button
+                    type="button"
+                    data-testid="dealcard-memo-apply-price-btn"
+                    onClick={() => selectiveApplyPrompt.onApplyFields({ applyPrice: true })}
+                    className="min-h-[44px] px-3 py-1.5 rounded-md border border-amber-400 bg-white hover:bg-amber-100 font-bold cursor-pointer"
+                  >
+                    가격 적용 ({selectiveApplyPrompt.priceBandDiff.parsed})
+                  </button>
+                )}
+                {selectiveApplyPrompt.areaDiff && (
+                  <button
+                    type="button"
+                    data-testid="dealcard-memo-apply-area-btn"
+                    onClick={() => selectiveApplyPrompt.onApplyFields({ applyArea: true })}
+                    className="min-h-[44px] px-3 py-1.5 rounded-md border border-amber-400 bg-white hover:bg-amber-100 font-bold cursor-pointer"
+                  >
+                    면적 적용 ({selectiveApplyPrompt.areaDiff.parsed})
+                  </button>
+                )}
+                <button
+                  type="button"
+                  data-testid="dealcard-memo-keep-manual-btn"
+                  onClick={selectiveApplyPrompt.onDismiss}
+                  className="min-h-[44px] px-3 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 font-semibold text-slate-700 cursor-pointer"
+                >
+                  기존 값 유지
+                </button>
+              </div>
             </div>
           )}
         </FieldGroupWell>

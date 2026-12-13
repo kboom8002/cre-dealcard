@@ -36,6 +36,8 @@ export interface RentRollGridProps {
   extraToolbarAction?: React.ReactNode;
   disableAutoScaffold?: boolean;
   className?: string;
+  activeRowId?: string | null;
+  onActiveRowChange?: (rowId: string | null) => void;
 }
 
 export function hasExistingRentRollData(rows?: RentRollRowItem[]): boolean {
@@ -170,6 +172,8 @@ export function RentRollGrid({
   extraToolbarAction,
   disableAutoScaffold = false,
   className = "",
+  activeRowId = null,
+  onActiveRowChange,
 }: RentRollGridProps) {
   const [isMobile, setIsMobile] = useState<boolean>(false);
   const [isCompact, setIsCompact] = useState<boolean>(false);
@@ -184,6 +188,7 @@ export function RentRollGrid({
     source: "table" | "ai";
   } | null>(null);
   const [showExclusiveArea, setShowExclusiveArea] = useState<boolean>(false);
+  const [showAllColumns, setShowAllColumns] = useState<boolean>(true);
   const prevNonVacantRef = useRef<Record<string, { use: string; tenantName?: string }>>({});
   const containerRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
@@ -660,6 +665,43 @@ export function RentRollGrid({
       noiCapRatePct = (annualNoi / askingPriceManwon) * 100;
     }
 
+    const groupsWithAmounts = new Set<string>();
+    for (const r of rows) {
+      const grp = String(r.contractGroup || "").trim();
+      if (
+        grp &&
+        r.status === "occupied" &&
+        ((r.depositManwon || 0) > 0 || (r.monthlyRentManwon || 0) > 0)
+      ) {
+        groupsWithAmounts.add(grp);
+      }
+    }
+    const seenConfirmedGroups = new Set<string>();
+    const seenAllGroups = new Set<string>();
+    let confirmedCount = 0;
+    let unenteredCount = 0;
+    for (const r of rows) {
+      if (r.status === "vacant") continue;
+      const grp = String(r.contractGroup || "").trim();
+      if (grp) seenAllGroups.add(grp);
+      const hasAmounts =
+        (r.depositManwon || 0) > 0 ||
+        (r.monthlyRentManwon || 0) > 0 ||
+        r.status === "owner";
+      if (hasAmounts || (grp && groupsWithAmounts.has(grp))) {
+        if (grp) {
+          if (!seenConfirmedGroups.has(grp)) {
+            seenConfirmedGroups.add(grp);
+            confirmedCount += 1;
+          }
+        } else {
+          confirmedCount += 1;
+        }
+      } else if (r.status === "occupied") {
+        unenteredCount += 1;
+      }
+    }
+
     return {
       totalDeposit,
       totalRent,
@@ -668,6 +710,9 @@ export function RentRollGrid({
       capRate: grossYieldPct,
       grossYieldPct,
       noiCapRatePct,
+      confirmedCount,
+      unenteredCount,
+      groupedContractCount: seenAllGroups.size,
     };
   }, [rows, askingPriceManwon]);
 
@@ -771,6 +816,15 @@ export function RentRollGrid({
               </button>
             </div>
           </details>
+          <button
+            type="button"
+            data-testid="rent-roll-columns-toggle"
+            aria-pressed={!showAllColumns}
+            onClick={() => setShowAllColumns((prev) => !prev)}
+            className="min-h-[44px] px-3 py-1.5 rounded-md bg-white hover:bg-[#F1F5F9] border border-[#CBD5E1] text-[#334155] text-sm font-bold cursor-pointer shrink-0 transition whitespace-nowrap"
+          >
+            {showAllColumns ? "기본 열" : "전체 열"}
+          </button>
           <button
             type="button"
             data-testid="rent-roll-add-floor-btn"
@@ -879,21 +933,29 @@ export function RentRollGrid({
         className="overflow-hidden rounded-lg border border-[#CBD5E1] bg-white"
       >
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1080px] border-collapse text-sm">
+          <table className={`w-full ${showAllColumns ? "min-w-[1080px]" : "min-w-[680px]"} border-collapse text-sm`}>
             <thead>
               <tr className="bg-[#1E293B] text-white text-sm font-bold">
-                <th className="py-2.5 px-1.5 text-center min-w-[64px] border-r border-slate-700">층</th>
-                <th className="py-2.5 px-1.5 text-center min-w-[88px] border-r border-slate-700">호실</th>
+                <th className="sticky left-0 z-20 bg-[#1E293B] py-2.5 px-1.5 text-center min-w-[64px] border-r border-slate-700">층</th>
+                {showAllColumns && (
+                  <th className="sticky left-[64px] z-20 bg-[#1E293B] py-2.5 px-1.5 text-center min-w-[88px] border-r border-slate-700">호실</th>
+                )}
                 <th className="py-2.5 px-2 text-left min-w-[130px] border-r border-slate-700">임차인</th>
                 <th className="py-2.5 px-2 text-left min-w-[120px] border-r border-slate-700">업종/용도</th>
-                <th className="py-2.5 px-1.5 text-right min-w-[84px] border-r border-slate-700">면적(㎡)</th>
-                {showExclusiveCol && (
+                {showAllColumns && (
+                  <th className="py-2.5 px-1.5 text-right min-w-[84px] border-r border-slate-700">면적(㎡)</th>
+                )}
+                {showAllColumns && showExclusiveCol && (
                   <th className="py-2.5 px-1.5 text-right min-w-[84px] border-r border-slate-700">전용(㎡)</th>
                 )}
                 <th className="py-2.5 px-1.5 text-right min-w-[104px] border-r border-slate-700">보증금(만)</th>
                 <th className="py-2.5 px-1.5 text-right min-w-[88px] border-r border-slate-700">월세(만)</th>
-                <th className="py-2.5 px-1.5 text-right min-w-[82px] border-r border-slate-700">관리비(만)</th>
-                <th className="py-2.5 px-1.5 text-center min-w-[108px] border-r border-slate-700">만기일</th>
+                {showAllColumns && (
+                  <th className="py-2.5 px-1.5 text-right min-w-[82px] border-r border-slate-700">관리비(만)</th>
+                )}
+                {showAllColumns && (
+                  <th className="py-2.5 px-1.5 text-center min-w-[108px] border-r border-slate-700">만기일</th>
+                )}
                 <th className="py-2.5 px-1.5 text-center min-w-[144px] border-r border-slate-700">상태</th>
                 <th className="py-2.5 px-1.5 text-center min-w-[92px]">호실·관리</th>
               </tr>
@@ -902,7 +964,7 @@ export function RentRollGrid({
               {rows.length === 0 && (
                 <tr>
                   <td
-                    colSpan={showExclusiveCol ? 12 : 11}
+                    colSpan={showAllColumns ? (showExclusiveCol ? 12 : 11) : 7}
                     className="py-6 px-4 text-center text-sm font-semibold text-slate-600"
                   >
                     입력된 임대차 내역이 없습니다. 상단 버튼으로 붙여넣거나 [+ 층 추가]를 눌러 입력하세요.
@@ -914,18 +976,34 @@ export function RentRollGrid({
                 const isOwner = row.status === "owner";
                 const isSuspicious = Boolean(row.unitMistakeWarning);
                 const rowKey = row.id || String(idx);
+                const isActiveResumeRow = Boolean(activeRowId && row.id === activeRowId);
+                const stickyBg = isVacant
+                  ? "bg-[#FFFBEB]"
+                  : isOwner
+                  ? "bg-[#F8FAFC]"
+                  : isSuspicious
+                  ? "bg-[#FEFCE8]"
+                  : isActiveResumeRow
+                  ? "bg-[#EFF6FF]"
+                  : idx % 2 === 0
+                  ? "bg-white"
+                  : "bg-[#FAFCFF]";
 
                 return (
                   <tr
                     key={rowKey}
                     role="row"
-                    onFocusCapture={() =>
+                    data-rr-row-id={row.id || undefined}
+                    onFocusCapture={() => {
                       setActiveCell((prev) =>
                         prev?.rowIdx === idx ? prev : { rowIdx: idx, colKey: "floor" }
-                      )
-                    }
+                      );
+                      if (row.id) onActiveRowChange?.(row.id);
+                    }}
                     className={`transition-colors ${
-                      isVacant
+                      isActiveResumeRow
+                        ? "bg-blue-50/60"
+                        : isVacant
                         ? "bg-amber-50/40"
                         : isOwner
                         ? "bg-slate-50/80"
@@ -937,7 +1015,7 @@ export function RentRollGrid({
                     }`}
                   >
                     {/* Floor */}
-                    <td className="p-1 min-w-[64px] border-r border-[#E2E8F0]">
+                    <td className={`sticky left-0 z-10 ${stickyBg} p-1 min-w-[64px] border-r border-[#E2E8F0]`}>
                       <input
                         type="text"
                         aria-label={`${idx + 1}행 층`}
@@ -955,20 +1033,30 @@ export function RentRollGrid({
                     </td>
 
                     {/* Unit */}
-                    <td className="p-1 min-w-[88px] border-r border-[#E2E8F0]">
-                      <input
-                        type="text"
-                        aria-label={`${idx + 1}행 호실`}
-                        data-rr-cell={`${idx}:unit`}
-                        data-rr-row={idx}
-                        data-rr-col="unit"
-                        value={row.unit}
-                        placeholder="호실"
-                        onChange={(e) => handleUpdateRow(idx, { unit: e.target.value })}
-                        onKeyDown={(e) => handleKeyDown(e, idx, "unit")}
-                        className="w-full h-9 rounded-md border border-transparent hover:border-slate-300 focus:border-[#1D4ED8] focus:bg-white bg-transparent px-1.5 text-center text-sm font-semibold text-[#334155] outline-none"
-                      />
-                    </td>
+                    {showAllColumns && (
+                      <td className={`sticky left-[64px] z-10 ${stickyBg} p-1 min-w-[88px] border-r border-[#E2E8F0]`}>
+                        <input
+                          type="text"
+                          aria-label={`${idx + 1}행 호실`}
+                          data-rr-cell={`${idx}:unit`}
+                          data-rr-row={idx}
+                          data-rr-col="unit"
+                          value={row.unit}
+                          placeholder="호실"
+                          onChange={(e) => handleUpdateRow(idx, { unit: e.target.value })}
+                          onKeyDown={(e) => handleKeyDown(e, idx, "unit")}
+                          className="w-full h-9 rounded-md border border-transparent hover:border-slate-300 focus:border-[#1D4ED8] focus:bg-white bg-transparent px-1.5 text-center text-sm font-semibold text-[#334155] outline-none"
+                        />
+                        {row.contractGroup && (
+                          <div
+                            data-testid={`rentroll-contract-group-${idx}`}
+                            className="mt-0.5 rounded bg-blue-50 px-1 py-0.5 text-center text-sm font-bold text-[#1D4ED8] truncate"
+                          >
+                            통합:{row.contractGroup}
+                          </div>
+                        )}
+                      </td>
+                    )}
 
                     {/* Tenant Name */}
                     <td className="p-1 min-w-[130px] border-r border-[#E2E8F0]">
@@ -1013,53 +1101,55 @@ export function RentRollGrid({
                     </td>
 
                     {/* Area (㎡) */}
-                    <td className="p-1 min-w-[84px] border-r border-[#E2E8F0]">
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        aria-label={`${idx + 1}행 면적`}
-                        data-rr-cell={`${idx}:areaSqm`}
-                        data-rr-row={idx}
-                        data-rr-col="areaSqm"
-                        title="숫자(㎡) 또는 '33평' 입력 시 자동 환산"
-                        value={
-                          cellDraft?.key === `${rowKey}:areaSqm`
-                            ? cellDraft.value
-                            : row.areaSqm
-                            ? String(row.areaSqm)
-                            : ""
-                        }
-                        placeholder="㎡ / 평"
-                        onFocus={() =>
-                          setCellDraft({
-                            key: `${rowKey}:areaSqm`,
-                            value: row.areaSqm ? String(row.areaSqm) : "",
-                          })
-                        }
-                        onChange={(e) => {
-                          const raw = e.target.value;
-                          setCellDraft({ key: `${rowKey}:areaSqm`, value: raw });
-                          handleUpdateRow(idx, {
-                            areaSqm: parseAreaCellValue(raw),
-                            areaPyeong: undefined,
-                            areaSqmIsProxy: undefined,
-                          });
-                        }}
-                        onBlur={(e) => {
-                          setCellDraft(null);
-                          handleUpdateRow(idx, {
-                            areaSqm: parseAreaCellValue(e.target.value),
-                            areaPyeong: undefined,
-                            areaSqmIsProxy: undefined,
-                          });
-                        }}
-                        onKeyDown={(e) => handleKeyDown(e, idx, "areaSqm")}
-                        className="w-full h-9 rounded-md border border-transparent hover:border-slate-300 focus:border-[#1D4ED8] focus:bg-white bg-transparent px-1 text-right text-sm font-semibold tabular-nums text-[#334155] outline-none"
-                      />
-                    </td>
+                    {showAllColumns && (
+                      <td className="p-1 min-w-[84px] border-r border-[#E2E8F0]">
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          aria-label={`${idx + 1}행 면적`}
+                          data-rr-cell={`${idx}:areaSqm`}
+                          data-rr-row={idx}
+                          data-rr-col="areaSqm"
+                          title="숫자(㎡) 또는 '33평' 입력 시 자동 환산"
+                          value={
+                            cellDraft?.key === `${rowKey}:areaSqm`
+                              ? cellDraft.value
+                              : row.areaSqm
+                              ? String(row.areaSqm)
+                              : ""
+                          }
+                          placeholder="㎡ / 평"
+                          onFocus={() =>
+                            setCellDraft({
+                              key: `${rowKey}:areaSqm`,
+                              value: row.areaSqm ? String(row.areaSqm) : "",
+                            })
+                          }
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            setCellDraft({ key: `${rowKey}:areaSqm`, value: raw });
+                            handleUpdateRow(idx, {
+                              areaSqm: parseAreaCellValue(raw),
+                              areaPyeong: undefined,
+                              areaSqmIsProxy: undefined,
+                            });
+                          }}
+                          onBlur={(e) => {
+                            setCellDraft(null);
+                            handleUpdateRow(idx, {
+                              areaSqm: parseAreaCellValue(e.target.value),
+                              areaPyeong: undefined,
+                              areaSqmIsProxy: undefined,
+                            });
+                          }}
+                          onKeyDown={(e) => handleKeyDown(e, idx, "areaSqm")}
+                          className="w-full h-9 rounded-md border border-transparent hover:border-slate-300 focus:border-[#1D4ED8] focus:bg-white bg-transparent px-1 text-right text-sm font-semibold tabular-nums text-[#334155] outline-none"
+                        />
+                      </td>
+                    )}
 
                     {/* Exclusive Area (㎡, optional) */}
-                    {showExclusiveCol && (
+                    {showAllColumns && showExclusiveCol && (
                       <td className="p-1 min-w-[84px] border-r border-[#E2E8F0]">
                         <input
                           type="text"
@@ -1121,7 +1211,7 @@ export function RentRollGrid({
                             ? cellDraft.value
                             : row.depositManwon || ""
                         }
-                        placeholder={isVacant || isOwner ? "-" : "0"}
+                        placeholder={isVacant || isOwner ? "-" : "미입력"}
                         onFocus={() => {
                           setActiveCell({ rowIdx: idx, colKey: "depositManwon" });
                           setCellDraft({
@@ -1166,7 +1256,7 @@ export function RentRollGrid({
                             ? cellDraft.value
                             : row.monthlyRentManwon || ""
                         }
-                        placeholder="0"
+                        placeholder={isVacant ? "-" : "미입력"}
                         onFocus={() => {
                           setActiveCell({ rowIdx: idx, colKey: "monthlyRentManwon" });
                           setCellDraft({
@@ -1197,70 +1287,74 @@ export function RentRollGrid({
                     </td>
 
                     {/* Maintenance Fee (만) */}
-                    <td className="p-1 min-w-[82px] border-r border-[#E2E8F0]">
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        aria-label={`${idx + 1}행 관리비`}
-                        data-rr-cell={`${idx}:maintenanceManwon`}
-                        data-rr-row={idx}
-                        data-rr-col="maintenanceManwon"
-                        disabled={isVacant}
-                        value={
-                          isVacant
-                            ? ""
-                            : cellDraft?.key === `${rowKey}:maintenanceManwon`
-                            ? cellDraft.value
-                            : row.maintenanceManwon || ""
-                        }
-                        placeholder="0"
-                        onFocus={() => {
-                          setActiveCell({ rowIdx: idx, colKey: "maintenanceManwon" });
-                          setCellDraft({
-                            key: `${rowKey}:maintenanceManwon`,
-                            value: row.maintenanceManwon ? String(row.maintenanceManwon) : "",
-                          });
-                        }}
-                        onChange={(e) => {
-                          const raw = e.target.value;
-                          setCellDraft({ key: `${rowKey}:maintenanceManwon`, value: raw });
-                          handleUpdateRow(idx, {
-                            maintenanceManwon: parseManwonCellValue(raw),
-                          });
-                        }}
-                        onBlur={(e) => {
-                          setCellDraft(null);
-                          handleUpdateRow(idx, {
-                            maintenanceManwon: parseManwonCellValue(e.target.value),
-                          });
-                        }}
-                        onKeyDown={(e) => handleKeyDown(e, idx, "maintenanceManwon")}
-                        className={`w-full h-9 rounded-md border border-transparent px-1 text-right font-semibold text-sm tabular-nums outline-none ${
-                          isVacant
-                            ? "bg-transparent text-[#94A3B8]"
-                            : "hover:border-slate-300 focus:border-[#1D4ED8] focus:bg-white bg-transparent text-[#334155]"
-                        }`}
-                      />
-                    </td>
+                    {showAllColumns && (
+                      <td className="p-1 min-w-[82px] border-r border-[#E2E8F0]">
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          aria-label={`${idx + 1}행 관리비`}
+                          data-rr-cell={`${idx}:maintenanceManwon`}
+                          data-rr-row={idx}
+                          data-rr-col="maintenanceManwon"
+                          disabled={isVacant}
+                          value={
+                            isVacant
+                              ? ""
+                              : cellDraft?.key === `${rowKey}:maintenanceManwon`
+                              ? cellDraft.value
+                              : row.maintenanceManwon || ""
+                          }
+                          placeholder={isVacant ? "-" : "미입력"}
+                          onFocus={() => {
+                            setActiveCell({ rowIdx: idx, colKey: "maintenanceManwon" });
+                            setCellDraft({
+                              key: `${rowKey}:maintenanceManwon`,
+                              value: row.maintenanceManwon ? String(row.maintenanceManwon) : "",
+                            });
+                          }}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            setCellDraft({ key: `${rowKey}:maintenanceManwon`, value: raw });
+                            handleUpdateRow(idx, {
+                              maintenanceManwon: parseManwonCellValue(raw),
+                            });
+                          }}
+                          onBlur={(e) => {
+                            setCellDraft(null);
+                            handleUpdateRow(idx, {
+                              maintenanceManwon: parseManwonCellValue(e.target.value),
+                            });
+                          }}
+                          onKeyDown={(e) => handleKeyDown(e, idx, "maintenanceManwon")}
+                          className={`w-full h-9 rounded-md border border-transparent px-1 text-right font-semibold text-sm tabular-nums outline-none ${
+                            isVacant
+                              ? "bg-transparent text-[#94A3B8]"
+                              : "hover:border-slate-300 focus:border-[#1D4ED8] focus:bg-white bg-transparent text-[#334155]"
+                          }`}
+                        />
+                      </td>
+                    )}
 
                     {/* Expiry */}
-                    <td className="p-1 min-w-[108px] border-r border-[#E2E8F0]">
-                      <input
-                        type="text"
-                        aria-label={`${idx + 1}행 계약만기`}
-                        data-rr-cell={`${idx}:leaseExpiry`}
-                        data-rr-row={idx}
-                        data-rr-col="leaseExpiry"
-                        disabled={isVacant}
-                        value={row.leaseExpiry}
-                        placeholder={isVacant ? "-" : "27.05"}
-                        onChange={(e) => handleExpiryChange(idx, e.target.value)}
-                        onKeyDown={(e) => handleKeyDown(e, idx, "leaseExpiry")}
-                        className={`w-full h-9 rounded-md border border-transparent hover:border-slate-300 focus:border-[#1D4ED8] focus:bg-white bg-transparent px-1 text-center font-semibold text-sm tabular-nums outline-none ${
-                          row.isExpired ? "text-[#991B1B]" : "text-[#0F172A]"
-                        }`}
-                      />
-                    </td>
+                    {showAllColumns && (
+                      <td className="p-1 min-w-[108px] border-r border-[#E2E8F0]">
+                        <input
+                          type="text"
+                          aria-label={`${idx + 1}행 계약만기`}
+                          data-rr-cell={`${idx}:leaseExpiry`}
+                          data-rr-row={idx}
+                          data-rr-col="leaseExpiry"
+                          disabled={isVacant}
+                          value={row.leaseExpiry}
+                          placeholder={isVacant ? "-" : "27.05"}
+                          onChange={(e) => handleExpiryChange(idx, e.target.value)}
+                          onKeyDown={(e) => handleKeyDown(e, idx, "leaseExpiry")}
+                          className={`w-full h-9 rounded-md border border-transparent hover:border-slate-300 focus:border-[#1D4ED8] focus:bg-white bg-transparent px-1 text-center font-semibold text-sm tabular-nums outline-none ${
+                            row.isExpired ? "text-[#991B1B]" : "text-[#0F172A]"
+                          }`}
+                        />
+                      </td>
+                    )}
 
                     {/* Status Select */}
                     <td className="p-1 min-w-[124px] border-r border-[#E2E8F0]">
@@ -1404,6 +1498,15 @@ export function RentRollGrid({
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="text-sm sm:text-base font-extrabold text-[#0F172A]">
                 합계 ({rows.length}개 호실)
+              </span>
+              <span
+                data-testid="rent-roll-contract-counts"
+                className="text-sm font-bold text-[#475569] tabular-nums"
+              >
+                · 계약 확인 {totals.confirmedCount}건 / 미입력 {totals.unenteredCount}건
+                {totals.groupedContractCount > 0
+                  ? ` (통합계약 ${totals.groupedContractCount}건)`
+                  : ""}
               </span>
               {totals.grossYieldPct !== null && (
                 <span

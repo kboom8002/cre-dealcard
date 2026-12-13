@@ -1,7 +1,10 @@
 "use client";
 
-import { useCallback, useEffect } from "react";
-import type { AssignableDealItem } from "@/components/magazine-editor/DealSlotAssigner";
+import { useCallback, useEffect, useState } from "react";
+import {
+  MAX_NEWSLETTER_FEATURED_DEALS,
+  type AssignableDealItem,
+} from "@/components/magazine-editor/DealSlotAssigner";
 import type { BulkImportApiResult } from "@/components/workspace/inbox/ContactBulkImportModal";
 import type { MonthlyRegionKey } from "@/domain/magazine/monthly-stats-charts";
 import {
@@ -62,6 +65,12 @@ export interface UseNewsletterCurationAndChartsParams {
   toneStance: NewsletterToneStance;
   setSubscriberCount: React.Dispatch<React.SetStateAction<number>>;
   setHighInterestCount: React.Dispatch<React.SetStateAction<number>>;
+  setSegmentCounts?: React.Dispatch<
+    React.SetStateAction<{ all: number; buyer: number; seller: number } | null>
+  >;
+  setSegmentEligibleCounts?: React.Dispatch<
+    React.SetStateAction<{ all: number; buyer: number; seller: number } | null>
+  >;
   setStatusBanner: React.Dispatch<React.SetStateAction<StatusBannerState | null>>;
   persistLocalDraft: (patch?: Record<string, unknown>) => void;
 }
@@ -100,6 +109,8 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
     toneStance,
     setSubscriberCount,
     setHighInterestCount,
+    setSegmentCounts,
+    setSegmentEligibleCounts,
     setStatusBanner,
     persistLocalDraft,
   } = p;
@@ -196,12 +207,20 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
     persistLocalDraft({ monthlyCharts: resetCharts });
   }, [monthlyPairId, monthlyRegion, persistLocalDraft, setMonthlyCharts]);
 
+  const [prefsPendingRecluster, setPrefsPendingRecluster] = useState(false);
+
   const handleToggleDeal = useCallback(
     (dealId: string) => {
       setSelectedDealIds((prev) => {
-        const next = prev.includes(dealId)
-          ? prev.filter((id) => id !== dealId)
-          : [...prev, dealId];
+        if (prev.includes(dealId)) {
+          const next = prev.filter((id) => id !== dealId);
+          persistLocalDraft({ selectedDealIds: next });
+          return next;
+        }
+        if (prev.length >= MAX_NEWSLETTER_FEATURED_DEALS) {
+          return prev;
+        }
+        const next = [...prev, dealId];
         persistLocalDraft({ selectedDealIds: next });
         return next;
       });
@@ -258,34 +277,15 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
           : [...prev, regionLabel].slice(0, 5);
         const nextFocus = next.join(", ");
         setRegionFocus(nextFocus);
-        if (unitIssues.length > 0) setPreviousIssuesSnapshot(unitIssues);
-        const reclustered = clusterArticlesIntoFiveIssues(newsPool, {
-          cadence,
-          preferredRegions: next,
-          preferredChannels,
-          dealKeywords: deals
-            .filter((d) => selectedDealIds.includes(d.id))
-            .map((d) => d.title),
-          toneStance,
-        });
-        setUnitIssues(reclustered);
-        persistLocalDraft({ preferredRegions: next, regionFocus: nextFocus, unitIssues: reclustered });
+        setPrefsPendingRecluster(true);
+        persistLocalDraft({ preferredRegions: next, regionFocus: nextFocus });
         return next;
       });
     },
     [
-      cadence,
-      deals,
-      newsPool,
       persistLocalDraft,
-      preferredChannels,
-      selectedDealIds,
       setPreferredRegions,
-      setPreviousIssuesSnapshot,
       setRegionFocus,
-      setUnitIssues,
-      toneStance,
-      unitIssues,
     ],
   );
 
@@ -298,33 +298,14 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
             ? prev.filter((c) => c !== channelId)
             : prev
           : [...prev, channelId];
-        if (unitIssues.length > 0) setPreviousIssuesSnapshot(unitIssues);
-        const reclustered = clusterArticlesIntoFiveIssues(newsPool, {
-          cadence,
-          preferredRegions,
-          preferredChannels: next,
-          dealKeywords: deals
-            .filter((d) => selectedDealIds.includes(d.id))
-            .map((d) => d.title),
-          toneStance,
-        });
-        setUnitIssues(reclustered);
-        persistLocalDraft({ preferredChannels: next, unitIssues: reclustered });
+        setPrefsPendingRecluster(true);
+        persistLocalDraft({ preferredChannels: next });
         return next;
       });
     },
     [
-      cadence,
-      deals,
-      newsPool,
       persistLocalDraft,
-      preferredRegions,
-      selectedDealIds,
       setPreferredChannels,
-      setPreviousIssuesSnapshot,
-      setUnitIssues,
-      toneStance,
-      unitIssues,
     ],
   );
 
@@ -355,13 +336,14 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
           toneStance: activeTone,
         });
         setUnitIssues(nextIssues);
+        setPrefsPendingRecluster(false);
         persistLocalDraft({ unitIssues: nextIssues, toneStance: activeTone });
         const toneLabel = TONE_STANCE_META[activeTone].label;
         setStatusBanner({
           tone: "success",
           message: isAi
-            ? `내 주력 권역·관심 분야와 '${toneLabel}' 온도에 맞춰 핵심 이슈 5선을 새로 구성했어요.`
-            : `내 주력 권역·관심 분야와 '${toneLabel}' 온도에 맞춰 핵심 이슈 5선을 구성했어요.`,
+            ? `내 주력 권역·관심 분야와 '${toneLabel}' 온도에 맞춰 핵심 이슈 ${nextIssues.length}선을 새로 구성했어요.`
+            : `내 주력 권역·관심 분야와 '${toneLabel}' 온도에 맞춰 핵심 이슈 ${nextIssues.length}선을 구성했어요.`,
         });
       } finally {
         setIsAiClustering(false);
@@ -384,6 +366,38 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
       unitIssues,
     ],
   );
+
+  const handleSavePreferencesOnly = useCallback(async () => {
+    if (savingPrefs) return;
+    setSavingPrefs(true);
+    try {
+      const prefRes = await fetch("/api/broker/magazine/preferences", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          preferredRegions,
+          preferredChannels,
+        }),
+      }).then(
+        (r) => r,
+        () => null,
+      );
+      if (prefRes && !prefRes.ok) {
+        setStatusBanner({
+          tone: "error",
+          message:
+            "권역·관심 분야 설정을 서버에 저장하지 못했어요. 잠시 후 다시 시도해 주세요.",
+        });
+        return;
+      }
+      setStatusBanner({
+        tone: "success",
+        message: "관심 상권·뉴스 분야 설정만 저장했어요. 현재 편집 중인 이슈 카드는 그대로 유지됩니다.",
+      });
+    } finally {
+      setSavingPrefs(false);
+    }
+  }, [preferredChannels, preferredRegions, savingPrefs, setSavingPrefs, setStatusBanner]);
 
   const handleSavePreferencesAndCluster = useCallback(async () => {
     if (savingPrefs) return;
@@ -552,13 +566,31 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
             if (typeof edJson.highInterestCount === "number") {
               setHighInterestCount(edJson.highInterestCount);
             }
+            const parseSeg = (rawSeg: unknown) => {
+              if (!rawSeg || typeof rawSeg !== "object") return null;
+              const rec = rawSeg as Record<string, unknown>;
+              if (
+                typeof rec.all === "number" &&
+                typeof rec.buyer === "number" &&
+                typeof rec.seller === "number"
+              ) {
+                return { all: rec.all, buyer: rec.buyer, seller: rec.seller };
+              }
+              return null;
+            };
+            const nextSeg = parseSeg(edJson.segmentCounts);
+            if (nextSeg && setSegmentCounts) setSegmentCounts(nextSeg);
+            const nextElig = parseSeg(edJson.segmentEligibleCounts);
+            if (nextElig && setSegmentEligibleCounts) setSegmentEligibleCounts(nextElig);
           });
       }
     },
-    [setHighInterestCount, setStatusBanner, setSubscriberCount],
+    [setHighInterestCount, setSegmentCounts, setSegmentEligibleCounts, setStatusBanner, setSubscriberCount],
   );
 
   return {
+    prefsPendingRecluster,
+    clearPrefsPendingRecluster: () => setPrefsPendingRecluster(false),
     handleChangeMonthlyRegion,
     handleChangeMonthlyPair,
     handleUpdateMonthlyChartField,
@@ -570,6 +602,7 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
     handleTogglePreferredRegion,
     handleTogglePreferredChannel,
     handleAiClusterIssues,
+    handleSavePreferencesOnly,
     handleSavePreferencesAndCluster,
     handleRefreshLiveChannel,
     handleBulkSubscribersImported,

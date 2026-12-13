@@ -10,6 +10,8 @@ export interface SendListSummaryBarProps {
   onChangeTargetSegment: (segment: NewsletterTargetSegment) => void;
   totalSubscriberCount?: number;
   highInterestCount?: number;
+  segmentCounts?: { all: number; buyer: number; seller: number } | null;
+  segmentEligibleCounts?: { all: number; buyer: number; seller: number } | null;
   sendDayLabel?: string;
 }
 
@@ -40,8 +42,16 @@ export function SendListSummaryBar({
   onChangeTargetSegment,
   totalSubscriberCount = 0,
   highInterestCount = 0,
+  segmentCounts = null,
+  segmentEligibleCounts = null,
   sendDayLabel,
 }: SendListSummaryBarProps) {
+  const selectedSegCount = segmentCounts
+    ? segmentCounts[targetSegment]
+    : totalSubscriberCount;
+  const selectedSegEligibleCount = segmentEligibleCounts
+    ? segmentEligibleCounts[targetSegment]
+    : selectedSegCount;
   return (
     <section
       data-testid="send-list-summary-bar"
@@ -60,7 +70,9 @@ export function SendListSummaryBar({
           <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-sm font-bold text-slate-800">
             {totalSubscriberCount === 0
               ? "수신 구독자 없음 (웹 링크·카톡 공유)"
-              : `구독 고객 ${totalSubscriberCount}명`}
+              : segmentCounts
+                ? `전체 ${totalSubscriberCount}명 · 선택 그룹 ${selectedSegCount}명 (이메일 가능 ${selectedSegEligibleCount}명)`
+                : `구독 고객 ${totalSubscriberCount}명`}
           </span>
           {highInterestCount > 0 && (
             <span
@@ -72,7 +84,7 @@ export function SendListSummaryBar({
           )}
           {sendDayLabel && (
             <span className="rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-sm font-bold text-blue-900">
-              정기 발송 요일: {sendDayLabel}
+              정기 발송 요일 안내: {sendDayLabel} (자동 예약 아님)
             </span>
           )}
         </div>
@@ -85,6 +97,8 @@ export function SendListSummaryBar({
       >
         {TARGET_OPTIONS.map((opt) => {
           const isSelected = targetSegment === opt.id;
+          const optCount = segmentCounts ? segmentCounts[opt.id] : null;
+          const optEligible = segmentEligibleCounts ? segmentEligibleCounts[opt.id] : null;
           return (
             <button
               key={opt.id}
@@ -101,6 +115,7 @@ export function SendListSummaryBar({
               <div className="flex items-center justify-between gap-2">
                 <span className="text-base font-extrabold text-slate-900">
                   {opt.label}
+                  {optCount !== null ? ` (${optCount}명)` : ""}
                 </span>
                 {isSelected && (
                   <Check className="h-5 w-5 text-blue-700 shrink-0" aria-hidden="true" />
@@ -108,6 +123,9 @@ export function SendListSummaryBar({
               </div>
               <p className="text-sm font-medium text-slate-600">
                 {opt.description}
+                {optEligible !== null && optCount !== null && optEligible !== optCount
+                  ? ` · 이메일 수신 가능 ${optEligible}명`
+                  : ""}
               </p>
             </button>
           );

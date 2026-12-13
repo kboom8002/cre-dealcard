@@ -230,6 +230,13 @@ export function mapGateAndViewAndInquiryItems(params: {
         viewer_info: viewerName,
         viewerName,
         visitorFp,
+        eventPhase: typeof meta.event_phase === 'string' ? meta.event_phase : undefined,
+        editionId:
+          typeof meta.edition_id === 'string' && meta.edition_id.trim()
+            ? meta.edition_id.trim()
+            : isMagazineView && evt.entity_id
+              ? String(evt.entity_id).trim()
+              : null,
         sectionName,
         sectionViewed: typeof meta.section_viewed === 'string' && meta.section_viewed.trim() ? meta.section_viewed.trim() : null,
         dwellSeconds: typeof meta.dwell_seconds === 'number' && Number.isFinite(meta.dwell_seconds) ? meta.dwell_seconds : 0,
@@ -348,6 +355,10 @@ export function reduceGovernanceAndAuditEvents(params: {
   const decisionByThreadId = new Map<string, { decision: 'approved' | 'rejected' | 'pending' | 'submitted'; shareToken?: string; createdAt?: string }>();
   const callNotesByThreadId = new Map<string, Array<{ id: string; description: string; timestamp: string; createdAt?: string }>>();
   const revokedByThreadId = new Map<string, { revoked: boolean; revokedAt?: string; shareToken?: string }>();
+  const nextCallbackByThreadId = new Map<
+    string,
+    { at: string; action?: string; confirmed: boolean; status: 'scheduled' | 'completed' | 'snoozed' | 'cancelled'; updatedAtMs: number }
+  >();
   const issuedTokenByThreadId = new Map<string, string>();
   const newsletterStateByKey = new Map<string, { subscribed: boolean; createdAtMs: number }>();
   const deletedClientIdSet = new Set<string>();
@@ -540,6 +551,29 @@ export function reduceGovernanceAndAuditEvents(params: {
           }
         }
       }
+    } else if (act.event_type === 'callback_status_updated' && meta.callback_confirmed === true) {
+      const cbStatus =
+        meta.callback_status === 'completed' ||
+        meta.callback_status === 'snoozed' ||
+        meta.callback_status === 'cancelled' ||
+        meta.callback_status === 'scheduled'
+          ? meta.callback_status
+          : null;
+      if (cbStatus) {
+        const tsMs = toSafeEpochMs(act.created_at);
+        for (const k of new Set([tKey, rawKey].filter(Boolean))) {
+          const prev = nextCallbackByThreadId.get(k);
+          if (!prev || tsMs >= prev.updatedAtMs) {
+            nextCallbackByThreadId.set(k, {
+              at: typeof meta.callback_at === 'string' ? meta.callback_at : prev?.at || '',
+              action: typeof meta.callback_action === 'string' ? meta.callback_action : prev?.action || '',
+              confirmed: true,
+              status: cbStatus,
+              updatedAtMs: tsMs,
+            });
+          }
+        }
+      }
     }
   }
 
@@ -554,11 +588,29 @@ export function reduceGovernanceAndAuditEvents(params: {
       timestamp: formatRelativeKo(act.created_at) || '방금',
       createdAt: act.created_at,
     };
+    const tsMs = toSafeEpochMs(act.created_at);
     for (const k of new Set([tKey, rawKey].filter(Boolean))) {
       const existing = callNotesByThreadId.get(k) || [];
       if (!existing.some((e) => e.description === noteItem.description)) {
         existing.push(noteItem);
         callNotesByThreadId.set(k, existing);
+      }
+      if (meta.callback_confirmed === true && typeof meta.callback_at === 'string' && meta.callback_at.trim()) {
+        const prevCb = nextCallbackByThreadId.get(k);
+        if (!prevCb || tsMs >= prevCb.updatedAtMs) {
+          nextCallbackByThreadId.set(k, {
+            at: meta.callback_at.trim(),
+            action: typeof meta.callback_action === 'string' ? meta.callback_action : '',
+            confirmed: true,
+            status:
+              meta.callback_status === 'completed' ||
+              meta.callback_status === 'snoozed' ||
+              meta.callback_status === 'cancelled'
+                ? meta.callback_status
+                : 'scheduled',
+            updatedAtMs: tsMs,
+          });
+        }
       }
     }
   }
@@ -582,6 +634,7 @@ export function reduceGovernanceAndAuditEvents(params: {
     decisionByThreadId,
     callNotesByThreadId,
     revokedByThreadId,
+    nextCallbackByThreadId,
     issuedTokenByThreadId,
     newsletterStateByKey,
     deletedClientIdSet,

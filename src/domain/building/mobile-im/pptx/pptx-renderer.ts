@@ -67,6 +67,12 @@ import { applyStudioThemeOverrides, applyStudioSlideOverrides } from './studio-o
 import { splitFloorAndUnit } from '../floor-unit-resolver';
 import { parseStationName, formatStationLabel } from './binder/station-name';
 import { sortRentRollTopDown } from './archetypes/a24-rentroll-stacking';
+import {
+  extractExplicitImDisclosurePolicyFromBody,
+  resolveImDisclosurePolicy,
+  type ImDisclosurePolicy,
+} from '../disclosure-policy';
+import { applyImDisclosurePolicyToDeck } from './apply-disclosure-policy';
 
 import { createModuleLogger } from '@/lib/logger';
 const log = createModuleLogger('pptx-renderer');
@@ -283,6 +289,8 @@ export interface MobileImPptxInput {
   editorialEdition?: EditorialEditionId;
   /** 입지도 랜드마크 풀 오프라인 픽스처 (렌더 경로 전용, LLM 프롬프트와 무관) */
   landmarkPoolFixture?: import('@/lib/external/landmark-pool').LandmarkPool | null;
+  /** UX-05 공개 범위 정책 (live 라우트·명시 입력에서 전달, 미지정 시 pre-policy 오프라인 스냅샷 호환) */
+  disclosurePolicy?: ImDisclosurePolicy;
 }
 
 export interface PreparedSlideDeck {
@@ -403,6 +411,7 @@ function computeApprovedRenderCacheKey(input: MobileImPptxInput): string | null 
     hasViolation: Boolean(input.hasViolation),
     hasJointCollateral: Boolean(input.hasJointCollateral),
     releaseTier: input.releaseTier ?? null,
+    disclosurePolicy: input.disclosurePolicy ?? extractExplicitImDisclosurePolicyFromBody(body) ?? null,
     docno: input.docno ?? body.docno ?? null,
     title: input.doc?.title ?? body.buildingName ?? null,
     approvedAt,
@@ -670,6 +679,12 @@ export class MobileImPptxRenderer {
       const isBasicPreset = theme.presetId === 'credeal_basic';
 
       // S9: Basic IM 프리셋 혼입 방지 가드 (basic-im-contract.ts §3)
+      const deckDisclosurePolicy = input.disclosurePolicy
+        ? resolveImDisclosurePolicy(input.disclosurePolicy)
+        : extractExplicitImDisclosurePolicyFromBody(
+            input.doc.body as Record<string, unknown> | undefined,
+          );
+
       if (isBasicPreset) {
         const forbidden: Set<string> = new Set(BASIC_IM_EXCLUSION);
         const violations = sequence.filter(s => forbidden.has(s.archetype));
@@ -1394,7 +1409,16 @@ export class MobileImPptxRenderer {
               `매입 후 전략 — 전환 시 안정화 기대수익률 ${stabVal.toFixed(2)}%${deltaTag} · 중개인입력`;
           }
         }
-        if (isBasicPreset) {
+        if (deckDisclosurePolicy) {
+          applyImDisclosurePolicyToDeck(
+            dataMap as Record<string, unknown>,
+            deckDisclosurePolicy,
+            input.doc.body as Record<string, unknown> | undefined,
+            input.building as Record<string, unknown> | undefined,
+          );
+        }
+
+      if (isBasicPreset) {
           dataMap['land'] = buildBasicLandSlideData({
             existingLandData: dataMap['land'],
             enrichment,
@@ -1854,14 +1878,22 @@ export class MobileImPptxRenderer {
         }
         const autoYs = buildYieldSetFromBody(input.doc.body as Record<string, any>);
         const asIsPct = autoYs.grossYieldNetOfDeposit;
-        if (autoYs.stabilized && autoYs.stabilized.kind !== 'reserve_excluded' && autoYs.stabilized.value > 0) {
+        const stabilizedSub =
+          autoYs.stabilized && autoYs.stabilized.kind !== 'reserve_excluded' && autoYs.stabilized.value > 0
+            ? `가정 기대 ${autoYs.stabilized.value.toFixed(2)}% (증빙 필요)`
+            : undefined;
+        if (asIsPct != null && asIsPct > 0) {
           autoStats.push({
-            label: autoYs.stabilized.label || '기대수익률',
-            value: `${autoYs.stabilized.value.toFixed(2)}%`,
-            ...(asIsPct != null && asIsPct > 0 ? { sub: `현행 ${asIsPct.toFixed(2)}%` } : {}),
+            label: '현행 임대수익률',
+            value: `${asIsPct.toFixed(2)}%`,
+            ...(stabilizedSub ? { sub: stabilizedSub } : {}),
           });
-        } else if (asIsPct != null && asIsPct > 0) {
-          autoStats.push({ label: '현행 임대수익률', value: `${asIsPct.toFixed(2)}%` });
+        } else if (autoYs.stabilized && autoYs.stabilized.kind !== 'reserve_excluded' && autoYs.stabilized.value > 0) {
+          autoStats.push({
+            label: `${autoYs.stabilized.label || '기대수익률'} (참고)`,
+            value: `${autoYs.stabilized.value.toFixed(2)}%`,
+            sub: '추정치 · 증빙 필요',
+          });
         }
         const gfaNum = Number(ssot.total_gross_area_sqm ?? bldg.total_gross_area_sqm ?? enrichment?.buildingRegister?.totalArea ?? enrichment?.buildingRegister?.totArea ?? 0);
         if (Number.isFinite(gfaNum) && gfaNum > 0) {
@@ -1986,6 +2018,15 @@ export class MobileImPptxRenderer {
           ].slice(0, 3);
         }
       }
+      if (deckDisclosurePolicy) {
+        applyImDisclosurePolicyToDeck(
+          dataMap as Record<string, unknown>,
+          deckDisclosurePolicy,
+          input.doc.body as Record<string, unknown> | undefined,
+          input.building as Record<string, unknown> | undefined,
+        );
+      }
+
       if (isBasicPreset) {
         normalizeAreaRowsPrecision(dataMap, {
           totArea: Number(enrichment?.buildingRegister?.totalArea ?? enrichment?.buildingRegister?.totArea) || null,
@@ -2075,6 +2116,15 @@ export class MobileImPptxRenderer {
             }
           }
         }
+      }
+
+      if (deckDisclosurePolicy) {
+        applyImDisclosurePolicyToDeck(
+          dataMap as Record<string, unknown>,
+          deckDisclosurePolicy,
+          input.doc.body as Record<string, unknown> | undefined,
+          input.building as Record<string, unknown> | undefined,
+        );
       }
 
       return {

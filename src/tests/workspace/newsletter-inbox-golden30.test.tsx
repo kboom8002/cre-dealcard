@@ -352,9 +352,19 @@ describe("Newsletter & Inbox 30-Item Golden Test Dry-Run (NL-G01~08, IB-G01~16, 
         nextToContentBtn.click();
       });
 
+      const expandDealsBtn = container.querySelector(
+        '[data-testid="toggle-deal-slot-assigner-btn"]'
+      ) as HTMLButtonElement | null;
+      if (expandDealsBtn && expandDealsBtn.getAttribute("aria-expanded") !== "true") {
+        await act(async () => {
+          expandDealsBtn.click();
+        });
+      }
+
       const dealCheckboxes = Array.from(
-        container.querySelectorAll('input[type="checkbox"]')
+        container.querySelectorAll('[data-testid="deal-slot-assigner"] input[type="checkbox"]')
       ) as HTMLInputElement[];
+      expect(dealCheckboxes.length).toBeGreaterThanOrEqual(3);
       for (const cb of dealCheckboxes.slice(0, 3)) {
         if (!cb.checked) {
           await act(async () => {
@@ -364,9 +374,25 @@ describe("Newsletter & Inbox 30-Item Golden Test Dry-Run (NL-G01~08, IB-G01~16, 
       }
       expect(container.innerHTML).not.toContain("images.unsplash.com");
 
-      // NL-G05 & NL-G08: Publish to server and verify featuredDeals snapshot + published status
+      // NL-G05 & NL-G08: Step 2 primary button advances to Step 3 confirmation, then explicit web-only publish (0 subscribers) posts featuredDeals
+      const step2ActionBtn = container.querySelector(
+        '[data-testid="newsletter-primary-send-btn"]'
+      ) as HTMLButtonElement;
+      expect(step2ActionBtn).not.toBeNull();
       await act(async () => {
-        sendBtn.click();
+        step2ActionBtn.click();
+      });
+      const step3WebPublishBtn = container.querySelector(
+        '[data-testid="newsletter-primary-web-only-btn"]'
+      ) as HTMLButtonElement | null;
+      const step3ActionBtn =
+        step3WebPublishBtn ??
+        (container.querySelector(
+          '[data-testid="newsletter-primary-send-btn"]'
+        ) as HTMLButtonElement);
+      expect(step3ActionBtn).not.toBeNull();
+      await act(async () => {
+        step3ActionBtn.click();
       });
 
       expect(lastIssuePostBody).not.toBeNull();

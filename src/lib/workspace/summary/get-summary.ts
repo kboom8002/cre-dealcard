@@ -49,6 +49,7 @@ export interface GetSummaryContext {
   userId: string;
   role: string;
   targetId: string | null;
+  targetMemoId?: string | null;
   brokerProfile: BrokerProfileMeta | null;
 }
 
@@ -57,6 +58,7 @@ const SUMMARY_ACTIVITY_TYPES = [
   "dealcard_deleted",
   "dealcard_restored",
   "dealcard_sent",
+  "dealcard_delivery_logged",
   "dealcard_memo_paired",
   "unconverted_memo_saved",
   "unconverted_memo_deleted",
@@ -74,7 +76,7 @@ function safeRunQuery<T>(q: any, fallback: T): Promise<T> {
 }
 
 export async function handleGetWorkspaceSummary(ctx: GetSummaryContext) {
-  const { supabase, userId, role, targetId, brokerProfile } = ctx;
+  const { supabase, userId, role, targetId, targetMemoId, brokerProfile } = ctx;
   const isAdmin = role === "admin";
   const allowMemStore = isWorkspaceMemoryEnabled();
 
@@ -375,6 +377,10 @@ export async function handleGetWorkspaceSummary(ctx: GetSummaryContext) {
   const deletedBuildingIds = new Set<string>();
   const restoredOrActiveBuildingIds = new Set<string>();
   const sentBuildingIds = new Set<string>();
+  const deliveryLogsByBuilding = new Map<
+    string,
+    Array<{ loggedAt: string; channel?: string; recipientNote?: string }>
+  >();
   const customUpsertedByBuilding = new Map<string, any>();
   const privateMemoPairingByBuilding = new Map<string, any>();
   const actUnconvertedMemos = new Map<string, UnconvertedMemoItem>();
@@ -544,6 +550,26 @@ export async function handleGetWorkspaceSummary(ctx: GetSummaryContext) {
       for (const alias of dcAliases) {
         sentBuildingIds.add(alias);
       }
+    } else if (act.event_type === "dealcard_delivery_logged") {
+      const loggedAt =
+        typeof meta.logged_at === "string" && meta.logged_at
+          ? meta.logged_at
+          : String(act.created_at || "");
+      if (loggedAt) {
+        const entry = {
+          loggedAt,
+          ...(typeof meta.channel === "string" && meta.channel ? { channel: meta.channel } : {}),
+          ...(typeof meta.recipient_note === "string" && meta.recipient_note
+            ? { recipientNote: meta.recipient_note }
+            : {}),
+        };
+        for (const alias of dcAliases) {
+          const prevLogs = deliveryLogsByBuilding.get(alias) || [];
+          if (!prevLogs.some((l) => l.loggedAt === loggedAt)) {
+            deliveryLogsByBuilding.set(alias, [...prevLogs, entry].slice(0, 20));
+          }
+        }
+      }
     }
   }
 
@@ -705,12 +731,29 @@ export async function handleGetWorkspaceSummary(ctx: GetSummaryContext) {
         generationSource: memPair?.generationSource || actPair?.generationSource || dc.generationSource,
         pairedMemoId: resolvedPairedMemoId,
       });
+      const dcAliases = [dc.id, dc.canonicalId, dc.buildingId, dc.legacyId].filter(
+        (v): v is string => Boolean(v)
+      );
+      const actDeliveryLogs = dcAliases.flatMap((aid) => deliveryLogsByBuilding.get(aid) || []);
+      const existingDeliveryLogs = Array.isArray(dc.deliveryLogs) ? dc.deliveryLogs : [];
+      const mergedDeliveryLogs = [...existingDeliveryLogs];
+      for (const l of actDeliveryLogs) {
+        if (!mergedDeliveryLogs.some((e) => e.loggedAt === l.loggedAt)) {
+          mergedDeliveryLogs.push(l);
+        }
+      }
+      const effectiveStatus =
+        dc.status === "sent" || sentBuildingIds.has(dc.id) || (allowMemStore && isDealCardSent(dc.id))
+          ? ("sent" as const)
+          : ("draft" as const);
+      const resolvedPublishedCard4 =
+        dc.publishedCard4 ??
+        (effectiveStatus === "sent" && !dc.hasUnpublishedEdits ? dc.card4 : undefined);
       return {
         ...dc,
-        status:
-          dc.status === "sent" || sentBuildingIds.has(dc.id) || (allowMemStore && isDealCardSent(dc.id))
-            ? ("sent" as const)
-            : ("draft" as const),
+        status: effectiveStatus,
+        ...(resolvedPublishedCard4 ? { publishedCard4: resolvedPublishedCard4 } : {}),
+        ...(mergedDeliveryLogs.length > 0 ? { deliveryLogs: mergedDeliveryLogs } : {}),
         card4: {
           ...dc.card4,
           ...(resolvedPairedMemoId ? { pairedMemoId: resolvedPairedMemoId } : {}),
@@ -785,6 +828,51 @@ export async function handleGetWorkspaceSummary(ctx: GetSummaryContext) {
     ? finalDealcards.filter((dc: Record<string, any>) => !/^bld-0[1-3]$/.test(String(dc.id)))
     : finalDealcards;
 
+  let missingTarget:
+    | { kind: "dealcard" | "memo"; id: string; reason: "deleted_or_archived" | "converted" | "not_found" }
+    | undefined;
+  const trimmedTargetId = targetId?.trim() || "";
+  const trimmedMemoId = targetMemoId?.trim() || "";
+  if (trimmedTargetId) {
+    const matchedDc = cleanDealcards.some(
+      (dc: Record<string, any>) =>
+        dc.id === trimmedTargetId ||
+        dc.canonicalId === trimmedTargetId ||
+        dc.buildingId === trimmedTargetId ||
+        dc.legacyId === trimmedTargetId
+    );
+    if (!matchedDc) {
+      const archivedMatch = wsRes.items.some(
+        (wsIt) =>
+          wsIt.kind === "dealcard" &&
+          (wsIt.status === "archived" || Boolean(wsIt.deletedAt)) &&
+          [wsIt.id, wsIt.buildingId, wsIt.legacyId].includes(trimmedTargetId)
+      );
+      missingTarget = {
+        kind: "dealcard",
+        id: trimmedTargetId,
+        reason:
+          deletedBuildingIds.has(trimmedTargetId) || archivedMatch
+            ? "deleted_or_archived"
+            : "not_found",
+      };
+    }
+  } else if (trimmedMemoId) {
+    const matchedMemo = unconvertedMemos.some((m) => m.id === trimmedMemoId);
+    if (!matchedMemo) {
+      missingTarget = {
+        kind: "memo",
+        id: trimmedMemoId,
+        reason:
+          actDeletedMemoIds.has(trimmedMemoId) || memDeletedMemos.has(trimmedMemoId)
+            ? "deleted_or_archived"
+            : actConvertedMemoToBuilding.has(trimmedMemoId) || memConvertedMap.has(trimmedMemoId)
+            ? "converted"
+            : "not_found",
+      };
+    }
+  }
+
   return {
     ok: true,
     dealcards: cleanDealcards,
@@ -792,5 +880,6 @@ export async function handleGetWorkspaceSummary(ctx: GetSummaryContext) {
     imList: finalImList,
     ims: finalImList,
     brokerProfile,
+    ...(missingTarget ? { missingTarget } : {}),
   };
 }

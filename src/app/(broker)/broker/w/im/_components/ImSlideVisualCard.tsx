@@ -9,6 +9,10 @@ import {
   type LocationGradeValue,
 } from "@/domain/building/mobile-im/broker-extras";
 import {
+  maskImTenantDisplay,
+  type ImDisclosurePolicy,
+} from "@/domain/building/mobile-im/disclosure-policy";
+import {
   resolveRenderablePhotoSrc,
   type BasicImSlideSummary,
   type ImAxiosHighlight,
@@ -44,6 +48,7 @@ export interface ImSlideVisualCardProps {
   brokerageName: string;
   address?: string;
   locationGrades?: Partial<Record<LocationGradeKey, LocationGradeValue>>;
+  disclosurePolicy?: ImDisclosurePolicy;
 }
 
 export function ImSlideVisualCard({
@@ -62,6 +67,7 @@ export function ImSlideVisualCard({
   brokerageName,
   address,
   locationGrades,
+  disclosurePolicy,
 }: ImSlideVisualCardProps) {
   const semanticId = slide.id || slide.no;
   const slideUnitId = slide.unitId || SLIDE_NO_TO_UNIT_ID[semanticId] || "im-unit-cover";
@@ -194,7 +200,7 @@ export function ImSlideVisualCard({
                   className="flex items-center justify-between gap-2 truncate"
                 >
                   <span className="font-bold text-slate-800 truncate">
-                    {r.floor} · {r.tenantName ? `${r.tenantName}(${r.use || "임대"})` : r.use || "임대"}
+                    {r.floor} · {maskImTenantDisplay(r, disclosurePolicy, "임대")}
                   </span>
                   <span className="font-mono text-slate-700 shrink-0 tabular-nums">
                     {(r.depositManwon ?? 0).toLocaleString()}/

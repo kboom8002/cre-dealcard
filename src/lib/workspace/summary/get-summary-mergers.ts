@@ -78,9 +78,28 @@ export function mergeWorkspaceDealCard(wsItem: WorkspaceItemRecord, dealcards: A
       ? (pubSnapObj.card4 as Partial<Card4Data>)
       : null;
   const isWsSent = wsItem.status === "sent" || wsItem.status === "published";
+  const resolvedPublishedCard4: Card4Data | null = pubSnapCard4
+    ? normalizeDealCardCopy(pubSnapCard4 as Card4Data, { fillHeadline: true })
+    : isWsSent && !payload.hasUnpublishedEdits
+    ? mergedCard4
+    : null;
   const resolvedPublishedHeadline =
-    (typeof pubSnapCard4?.headline === "string" && pubSnapCard4.headline.trim()) ||
+    (typeof resolvedPublishedCard4?.headline === "string" && resolvedPublishedCard4.headline.trim()) ||
     (isWsSent && !payload.hasUnpublishedEdits ? mergedCard4.headline : undefined);
+  const resolvedManagementName =
+    typeof payload.managementName === "string" && payload.managementName.trim()
+      ? payload.managementName.trim()
+      : undefined;
+  const resolvedInternalCode =
+    typeof payload.internalCode === "string" && payload.internalCode.trim()
+      ? payload.internalCode.trim()
+      : undefined;
+  const resolvedDeliveryLogs = Array.isArray(payload.deliveryLogs)
+    ? payload.deliveryLogs.filter(
+        (d: unknown): d is { loggedAt: string; channel?: string; recipientNote?: string } =>
+          Boolean(d && typeof d === "object" && typeof (d as { loggedAt?: unknown }).loggedAt === "string")
+      )
+    : undefined;
   const mapped = {
     id: preferredId,
     canonicalId: wsItem.id,
@@ -96,6 +115,12 @@ export function mergeWorkspaceDealCard(wsItem: WorkspaceItemRecord, dealcards: A
     ...(typeof wsItem.version === "number" ? { version: wsItem.version } : {}),
     hasUnpublishedEdits: Boolean(payload.hasUnpublishedEdits),
     ...(resolvedPublishedHeadline ? { publishedHeadline: resolvedPublishedHeadline } : {}),
+    ...(resolvedPublishedCard4 ? { publishedCard4: resolvedPublishedCard4 } : {}),
+    ...(resolvedManagementName ? { managementName: resolvedManagementName } : {}),
+    ...(resolvedInternalCode ? { internalCode: resolvedInternalCode } : {}),
+    ...(resolvedDeliveryLogs && resolvedDeliveryLogs.length > 0
+      ? { deliveryLogs: resolvedDeliveryLogs }
+      : {}),
     card4: mergedCard4,
     ...(typeof fallbackMemoText === "string" ? { memoText: fallbackMemoText } : {}),
     ...(fallbackPairedMemoId ? { pairedMemoId: fallbackPairedMemoId } : {}),

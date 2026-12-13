@@ -24,6 +24,10 @@ export interface PreviewCausalityBarProps {
   publishedTitle?: string | null;
   /** Pending unpublished draft title in published_dirty state */
   draftTitle?: string | null;
+  /** Structured per-field differences between live published snapshot and current draft (UX-04) */
+  fieldDiffs?: ReadonlyArray<{ label: string; liveValue: string; draftValue: string }>;
+  /** Optional explicit boundary note distinguishing live web link update from pasted text */
+  channelScopeNote?: string;
 }
 
 export function PreviewCausalityBar({
@@ -40,6 +44,8 @@ export function PreviewCausalityBar({
   compactLiveDraft = false,
   publishedTitle,
   draftTitle,
+  fieldDiffs,
+  channelScopeNote,
 }: PreviewCausalityBarProps) {
   if (lifecycle === "pre_generation") {
     return (
@@ -77,7 +83,12 @@ export function PreviewCausalityBar({
   if (lifecycle === "published_dirty") {
     const cleanPublishedTitle = publishedTitle?.trim() || "";
     const cleanDraftTitle = draftTitle?.trim() || "";
-    const showTitleComparison = Boolean(cleanPublishedTitle || cleanDraftTitle);
+    const normalizedFieldDiffs = (fieldDiffs ?? []).filter(
+      (d) => d.liveValue.trim() !== d.draftValue.trim(),
+    );
+    const showTitleComparison = Boolean(
+      cleanPublishedTitle || cleanDraftTitle || normalizedFieldDiffs.length > 0,
+    );
     return (
       <div
         data-testid="preview-causality-bar"
@@ -108,10 +119,18 @@ export function PreviewCausalityBar({
                     <span className="font-extrabold">「{cleanDraftTitle}」</span>
                   </p>
                 )}
+                {normalizedFieldDiffs.map((diff) => (
+                  <p key={diff.label} data-testid="preview-causality-field-diff" className="break-keep">
+                    <span className="font-bold text-slate-800">{diff.label}:</span>{" "}
+                    <span className="text-emerald-800 font-semibold">고객 화면 {diff.liveValue || "(비어 있음)"}</span>{" "}
+                    <span aria-hidden="true">→</span>{" "}
+                    <span className="text-amber-900 font-extrabold">수정 초안 {diff.draftValue || "(비어 있음)"}</span>
+                  </p>
+                ))}
               </div>
             )}
             <p className="text-sm text-amber-900 break-keep">
-              아래 버튼을 누르면 고객 링크에도 적용됩니다
+              {channelScopeNote || "아래 버튼을 누르면 고객 링크 화면에 적용됩니다 (이미 카톡에 붙여 넣은 문구는 자동 변경되지 않습니다)"}
             </p>
           </div>
           {auxActionSlot && <div className="shrink-0">{auxActionSlot}</div>}

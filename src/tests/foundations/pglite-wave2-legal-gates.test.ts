@@ -472,19 +472,19 @@ describe('Wave 2 Legal & Compliance Gates (Real PGlite SQL)', () => {
   });
 
   it('WP 2-D: enforces single price-band SSOT >= 5% width and 조 unit across formatters', () => {
-    expect(formatPriceRange(200_000_000_000)).toBe('2,000~2,200억');
+    expect(formatPriceRange(200_000_000_000)).toBe('2,000억대');
     expect(formatPriceRange(1_200_000_000_000)).toBe('1조 2,000억~1조 3,000억');
     expect(formatKrw(1_000_000_000_000)).toBe('1조');
     expect(parseKoreanPriceKrw('1조 2,000억')).toBe(1_200_000_000_000);
-    expect(bandPriceDisplay(2_000_0000, 'range')).toBe('2,000~2,200억');
-    expect(formatBlindPriceBandFromManwon(2_000_0000)).toBe('2,000~2,200억');
+    expect(bandPriceDisplay(2_000_0000, 'range')).toBe('2,000억대');
+    expect(formatBlindPriceBandFromManwon(2_000_0000)).toBe('2,000억대');
 
     expect(validateBlindPriceBand('200억').valid).toBe(false);
     expect(validateBlindPriceBand('2,000~2,050억', 200_000_000_000).valid).toBe(false);
     expect(validateBlindPriceBand('2,000~2,200억', 200_000_000_000).valid).toBe(true);
 
     const parsedCard = parseMemoIntoCard4('강남구 역삼동 근생빌딩 매매가 2,000억');
-    expect(parsedCard.priceBand).toBe('2,000~2,200억');
+    expect(parsedCard.priceBand).toBe('2,000억대');
   });
 
   it('WP 2-E: enforces privacyConsent=true on PII gate-requests (400) and issues signed HttpOnly verification cookie', async () => {

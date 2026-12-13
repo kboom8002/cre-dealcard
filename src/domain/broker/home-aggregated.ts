@@ -33,6 +33,33 @@ export interface BrokerHomeResumeItem {
   timeAgo: string;
   href: string;
   statusText?: string;
+  hasConfirmedDelivery?: boolean;
+  kind?: "dealcard" | "im" | "magazine";
+}
+
+export interface BrokerHomeScheduledCallback {
+  id: string;
+  threadId: string;
+  clientName: string;
+  buildingTitle: string;
+  callbackAt: string;
+  callbackLabel: string;
+  actionLabel: string;
+  note: string;
+}
+
+export interface BrokerHomePendingRequestPreview {
+  count: number;
+  clientName?: string;
+  buildingTitle?: string;
+  timeAgo?: string;
+}
+
+export interface BrokerHomeHealthStatus {
+  dealsOk: boolean;
+  magazineOk: boolean;
+  inboxOk: boolean;
+  fetchedAt: string;
 }
 
 export interface BrokerDoorBadge {
@@ -40,6 +67,7 @@ export interface BrokerDoorBadge {
   label: string;
   href: string;
   highlight?: boolean;
+  isError?: boolean;
 }
 
 export interface BrokerDoorConfig {
@@ -53,6 +81,7 @@ export interface BrokerDoorConfig {
 }
 
 export interface AggregatedBrokerHomeData {
+  userId?: string;
   profile: {
     displayName: string;
     photoUrl: string | null;
@@ -60,6 +89,10 @@ export interface AggregatedBrokerHomeData {
   };
   statutory?: BrokerHomeStatutoryStatus;
   resumeItem: BrokerHomeResumeItem | null;
+  recentActivities?: BrokerHomeResumeItem[];
+  pendingRequestPreview?: BrokerHomePendingRequestPreview | null;
+  scheduledCallbacks?: BrokerHomeScheduledCallback[];
+  health?: BrokerHomeHealthStatus;
   doors: {
     dealcards: BrokerDoorConfig;
     im: BrokerDoorConfig;
@@ -676,6 +709,10 @@ export async function getAggregatedBrokerHomeData(
         ? 0
         : totalBuildings;
 
+  const dealsQueryOk = !buildingsRes?.error || wsRes.tableAvailable !== false;
+  let inboxQueryOk = !activityRes?.error;
+  let magazineQueryOk = false;
+
   let pendingInboxCount = 0;
   try {
     const dbBldIds = dbBuildings.map((b) => b.id);
@@ -711,7 +748,7 @@ export async function getAggregatedBrokerHomeData(
       }
     }
   } catch {
-    // Non-blocking fallback
+    inboxQueryOk = false;
   }
 
   const recentImItem = canonicalImRows.sort(
@@ -722,6 +759,13 @@ export async function getAggregatedBrokerHomeData(
 
   let activeEditionsCount = 0;
   let recentDraftEdition: {
+    id: string;
+    title: string;
+    lastStep?: string;
+    updated_at: string | null;
+    created_at: string | null;
+  } | null = null;
+  let recentPublishedEdition: {
     id: string;
     title: string;
     updated_at: string | null;
@@ -744,18 +788,23 @@ export async function getAggregatedBrokerHomeData(
         edQuery = edQuery.limit(50);
       }
       const edRes = await edQuery;
-      if (Array.isArray(edRes?.data)) {
-        const nonArchived = edRes.data.filter(
+      if (!edRes?.error) {
+        magazineQueryOk = true;
+        const edRows = Array.isArray(edRes?.data) ? edRes.data : [];
+        const nonArchived = edRows.filter(
           (row: { status?: string | null }) => row?.status !== "archived",
         );
         activeEditionsCount = nonArchived.length;
+        const sortByRecency = (
+          a: { updated_at?: string | null; created_at?: string | null },
+          b: { updated_at?: string | null; created_at?: string | null },
+        ) =>
+          new Date(b.updated_at || b.created_at || 0).getTime() -
+          new Date(a.updated_at || a.created_at || 0).getTime();
+
         const draftEds = nonArchived
           .filter((row: { status?: string | null }) => row?.status === "draft")
-          .sort(
-            (a: { updated_at?: string | null; created_at?: string | null }, b: { updated_at?: string | null; created_at?: string | null }) =>
-              new Date(b.updated_at || b.created_at || 0).getTime() -
-              new Date(a.updated_at || a.created_at || 0).getTime(),
-          ) as Array<{
+          .sort(sortByRecency) as Array<{
           id?: string | null;
           title?: string | null;
           edition_label?: string | null;
@@ -773,10 +822,39 @@ export async function getAggregatedBrokerHomeData(
             created_at: draftEds[0].created_at ?? null,
           };
         }
+        const pubEds = nonArchived
+          .filter((row: { status?: string | null }) => row?.status === "published")
+          .sort(sortByRecency) as Array<{
+          id?: string | null;
+          title?: string | null;
+          edition_label?: string | null;
+          updated_at?: string | null;
+          created_at?: string | null;
+        }>;
+        if (pubEds[0]?.id) {
+          recentPublishedEdition = {
+            id: String(pubEds[0].id),
+            title:
+              String(pubEds[0].title || "").trim() ||
+              String(pubEds[0].edition_label || "").trim() ||
+              "공개한 부동산뉴스",
+            updated_at: pubEds[0].updated_at ?? null,
+            created_at: pubEds[0].created_at ?? null,
+          };
+        }
       }
     }
   } catch {
-    // Non-blocking fallback
+    magazineQueryOk = false;
+  }
+
+  const confirmedDealcardDeliveryIds = new Set<string>();
+  for (const act of activities) {
+    if (act.event_type === "dealcard_delivery_logged") {
+      const meta = (act.metadata && typeof act.metadata === "object" ? act.metadata : {}) as Record<string, unknown>;
+      const bId = String(meta.building_id || act.entity_id || "").trim();
+      if (bId) confirmedDealcardDeliveryIds.add(bId);
+    }
   }
 
   const isPublishedOrDoneStatus = (status?: string | null) =>
@@ -788,6 +866,7 @@ export async function getAggregatedBrokerHomeData(
     updated_at?: string | null;
     created_at?: string | null;
     href: string;
+    kind: "dealcard" | "im" | "magazine";
     isDraft: true;
   }> = [];
 
@@ -799,6 +878,7 @@ export async function getAggregatedBrokerHomeData(
         updated_at: d.updated_at,
         created_at: d.created_at,
         href: `/broker/w/dealcards?buildingId=${encodeURIComponent(d.id)}&tab=editor`,
+        kind: "dealcard",
         isDraft: true,
       });
     }
@@ -811,6 +891,7 @@ export async function getAggregatedBrokerHomeData(
         updated_at: imRow.updated_at,
         created_at: imRow.created_at,
         href: `/broker/w/im?buildingId=${encodeURIComponent(imRow.id)}&tab=editor`,
+        kind: "im",
         isDraft: true,
       });
     }
@@ -822,6 +903,7 @@ export async function getAggregatedBrokerHomeData(
       updated_at: recentDraftEdition.updated_at,
       created_at: recentDraftEdition.created_at,
       href: `/broker/w/newsletter?editionId=${encodeURIComponent(recentDraftEdition.id)}`,
+      kind: "magazine",
       isDraft: true,
     });
   }
@@ -834,14 +916,61 @@ export async function getAggregatedBrokerHomeData(
 
   const latestDraftCandidate = draftCandidates[0] || null;
 
-  const latestRecentCandidate = (() => {
-    if (recentBuilding && recentImItem) {
-      const dcTs = new Date(recentBuilding.updated_at || recentBuilding.created_at || 0).getTime();
-      const imTs = new Date(recentImItem.updated_at || recentImItem.created_at || 0).getTime();
-      return imTs > dcTs ? recentImItem : recentBuilding;
-    }
-    return recentBuilding || recentImItem || null;
-  })();
+  const recentPublishedCandidates: Array<{
+    id: string;
+    title: string;
+    updated_at?: string | null;
+    created_at?: string | null;
+    href: string;
+    statusText: string;
+    hasConfirmedDelivery: boolean;
+    kind: "dealcard" | "im" | "magazine";
+  }> = [];
+  if (recentBuilding) {
+    const isPub = recentBuilding.status === "published" || recentBuilding.status === "sent";
+    recentPublishedCandidates.push({
+      id: recentBuilding.id,
+      title: recentBuilding.name || recentBuilding.address || recentBuilding.area_signal || "작업 중인 매물",
+      updated_at: recentBuilding.updated_at,
+      created_at: recentBuilding.created_at,
+      href: `/broker/w/dealcards?buildingId=${encodeURIComponent(recentBuilding.id)}`,
+      statusText: recentBuilding.status === "archived" ? "보관됨" : isPub ? "발행됨" : "작업 중",
+      hasConfirmedDelivery: confirmedDealcardDeliveryIds.has(recentBuilding.id),
+      kind: "dealcard",
+    });
+  }
+  if (recentImItem) {
+    const isPub = recentImItem.status === "published" || recentImItem.status === "sent";
+    recentPublishedCandidates.push({
+      id: recentImItem.id,
+      title: recentImItem.name || recentImItem.address || recentImItem.area_signal || "작업 중인 제안서(IM)",
+      updated_at: recentImItem.updated_at,
+      created_at: recentImItem.created_at,
+      href: `/broker/w/im?buildingId=${encodeURIComponent(recentImItem.id)}`,
+      statusText: recentImItem.status === "archived" ? "보관됨" : isPub ? "발행됨" : "작업 중",
+      hasConfirmedDelivery: false,
+      kind: "im",
+    });
+  }
+  if (recentPublishedEdition) {
+    recentPublishedCandidates.push({
+      id: recentPublishedEdition.id,
+      title: recentPublishedEdition.title,
+      updated_at: recentPublishedEdition.updated_at,
+      created_at: recentPublishedEdition.created_at,
+      href: `/broker/w/newsletter?editionId=${encodeURIComponent(recentPublishedEdition.id)}`,
+      statusText: "발행됨",
+      hasConfirmedDelivery: false,
+      kind: "magazine",
+    });
+  }
+  recentPublishedCandidates.sort(
+    (a, b) =>
+      new Date(b.updated_at || b.created_at || 0).getTime() -
+      new Date(a.updated_at || a.created_at || 0).getTime(),
+  );
+
+  const latestRecentCandidate = recentPublishedCandidates[0] || null;
 
   let resumeItem: BrokerHomeResumeItem | null = null;
   if (latestDraftCandidate) {
@@ -853,32 +982,51 @@ export async function getAggregatedBrokerHomeData(
       ),
       href: latestDraftCandidate.href,
       statusText: "작업 중",
+      kind: latestDraftCandidate.kind,
     };
   } else if (latestRecentCandidate) {
-    const title =
-      latestRecentCandidate.name ||
-      latestRecentCandidate.address ||
-      latestRecentCandidate.area_signal ||
-      "작업 중인 매물";
-    const targetBase =
-      latestRecentCandidate.kind === "im" ? "/broker/w/im" : "/broker/w/dealcards";
-    const isPublishedResume =
-      latestRecentCandidate.status === "published" || latestRecentCandidate.status === "sent";
     resumeItem = {
       id: latestRecentCandidate.id,
-      title,
+      title: latestRecentCandidate.title,
       timeAgo: formatRelativeTime(
         latestRecentCandidate.updated_at || latestRecentCandidate.created_at,
       ),
-      href: `${targetBase}?buildingId=${encodeURIComponent(latestRecentCandidate.id)}`,
-      statusText:
-        latestRecentCandidate.status === "archived"
-          ? "보관됨"
-          : isPublishedResume
-            ? "발행됨"
-            : "작업 중",
+      href: latestRecentCandidate.href,
+      statusText: latestRecentCandidate.statusText,
+      hasConfirmedDelivery: latestRecentCandidate.hasConfirmedDelivery,
+      kind: latestRecentCandidate.kind,
     };
   }
+
+  const recentActivitiesMap = new Map<string, BrokerHomeResumeItem>();
+  for (const dc of draftCandidates) {
+    const key = `${dc.kind}:${dc.id}`;
+    if (!recentActivitiesMap.has(key)) {
+      recentActivitiesMap.set(key, {
+        id: dc.id,
+        title: dc.title,
+        timeAgo: formatRelativeTime(dc.updated_at || dc.created_at),
+        href: dc.href,
+        statusText: "작업 중",
+        kind: dc.kind,
+      });
+    }
+  }
+  for (const pc of recentPublishedCandidates) {
+    const key = `${pc.kind}:${pc.id}`;
+    if (!recentActivitiesMap.has(key)) {
+      recentActivitiesMap.set(key, {
+        id: pc.id,
+        title: pc.title,
+        timeAgo: formatRelativeTime(pc.updated_at || pc.created_at),
+        href: pc.href,
+        statusText: pc.statusText,
+        hasConfirmedDelivery: pc.hasConfirmedDelivery,
+        kind: pc.kind,
+      });
+    }
+  }
+  const recentActivities = Array.from(recentActivitiesMap.values()).slice(0, 4);
 
   const viewsCount = activities.filter(
     (a) =>
@@ -891,17 +1039,121 @@ export async function getAggregatedBrokerHomeData(
       a.event_type === "magazine_view",
   ).length;
 
-  const rawMagazineCount = activities.filter(
-    (a) => a.entity_type === "magazine" || a.event_type === "magazine_published",
-  ).length;
-  const magazineCount = Math.max(activeEditionsCount, rawMagazineCount);
+  // UX-10 (HOME-06): Distinct edition count only — never inflate magazine count with view/activity rows.
+  const distinctEditionFallbackIds = new Set<string>();
+  for (const a of activities) {
+    if (a.event_type === "magazine_published" && a.entity_id) {
+      distinctEditionFallbackIds.add(String(a.entity_id));
+    }
+  }
+  const magazineCount = magazineQueryOk
+    ? activeEditionsCount
+    : distinctEditionFallbackIds.size;
+
+  // UX-19 (HOME-08 & COMMON-07): Extract latest pending gate request preview & confirmed scheduled callbacks due today.
+  let pendingRequestPreview: BrokerHomePendingRequestPreview | null = null;
+  if (pendingInboxCount > 0) {
+    const latestGateAct = activities.find(
+      (a) => a.event_type === "gate_request_created",
+    );
+    const gateMeta = (
+      latestGateAct?.metadata && typeof latestGateAct.metadata === "object"
+        ? latestGateAct.metadata
+        : {}
+    ) as Record<string, unknown>;
+    const bldMatch = activeDealcards.find(
+      (b) => b.id === String(gateMeta.building_id || latestGateAct?.entity_id || ""),
+    );
+    pendingRequestPreview = {
+      count: pendingInboxCount,
+      clientName:
+        typeof gateMeta.requester_name === "string" && gateMeta.requester_name.trim()
+          ? gateMeta.requester_name.trim()
+          : undefined,
+      buildingTitle:
+        (typeof gateMeta.building_title === "string" && gateMeta.building_title.trim()
+          ? gateMeta.building_title.trim()
+          : undefined) || bldMatch?.name,
+      timeAgo: latestGateAct?.created_at
+        ? formatRelativeTime(latestGateAct.created_at)
+        : undefined,
+    };
+  }
+
+  const kstDateFmt = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Seoul",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+  const todayKstDate = kstDateFmt.format(new Date());
+  const kstTimeFmt = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Seoul",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+  const callbackStatusOverrides = new Map<string, string>();
+  for (const act of activities) {
+    if (act.event_type === "callback_status_updated") {
+      const m = (act.metadata && typeof act.metadata === "object" ? act.metadata : {}) as Record<string, unknown>;
+      const targetId = String(m.callback_event_id || m.thread_id || "");
+      const status = String(m.callback_status || "");
+      if (targetId && status && !callbackStatusOverrides.has(targetId)) {
+        callbackStatusOverrides.set(targetId, status);
+      }
+    }
+  }
+  const scheduledCallbacks: BrokerHomeScheduledCallback[] = [];
+  const seenCallbackThread = new Set<string>();
+  for (const act of activities) {
+    if (act.event_type !== "call_note_recorded") continue;
+    const m = (act.metadata && typeof act.metadata === "object" ? act.metadata : {}) as Record<string, unknown>;
+    if (m.callback_confirmed !== true || typeof m.callback_at !== "string" || !m.callback_at.trim()) {
+      continue;
+    }
+    const cbDate = new Date(m.callback_at);
+    const cbMs = cbDate.getTime();
+    if (!Number.isFinite(cbMs)) continue;
+    const cbKstDate = kstDateFmt.format(cbDate);
+    if (cbKstDate > todayKstDate) continue;
+    const cbId = String(act.id || m.callback_at);
+    const threadId = String(m.thread_id || m.raw_client_id || "");
+    const status =
+      callbackStatusOverrides.get(cbId) ||
+      callbackStatusOverrides.get(threadId) ||
+      String(m.callback_status || "scheduled");
+    if (status === "completed" || status === "cancelled") continue;
+    if (threadId && seenCallbackThread.has(threadId)) continue;
+    if (threadId) seenCallbackThread.add(threadId);
+    const [, mm, dd] = cbKstDate.split("-");
+    const hhmm = kstTimeFmt.format(cbDate);
+    const cbLabel = `${Number(mm)}/${Number(dd)} ${hhmm}`;
+    const bldMatch = activeDealcards.find((b) => b.id === String(m.building_id || ""));
+    scheduledCallbacks.push({
+      id: cbId,
+      threadId,
+      clientName:
+        (typeof m.client_name === "string" && m.client_name.trim()) || "확인된 고객",
+      buildingTitle:
+        (typeof m.building_title === "string" && m.building_title.trim()) ||
+        bldMatch?.name ||
+        "상담 매물",
+      callbackAt: m.callback_at,
+      callbackLabel: cbLabel,
+      actionLabel:
+        (typeof m.callback_action === "string" && m.callback_action.trim()) || "다시 연락하기",
+      note: typeof m.note === "string" ? m.note : "",
+    });
+  }
 
   const inboxBadgeCount = pendingInboxCount > 0 ? pendingInboxCount : viewsCount;
-  const inboxBadgeLabel =
-    pendingInboxCount > 0
+  const inboxBadgeLabel = !inboxQueryOk
+    ? "확인 불가"
+    : pendingInboxCount > 0
       ? `상세자료 요청 ${pendingInboxCount}건`
       : viewsCount > 0
-        ? `열람 ${viewsCount}명`
+        ? `열람 ${viewsCount}회`
         : "새 소식 없음";
 
   const recentImTarget = recentImItem || recentBuilding;
@@ -910,42 +1162,57 @@ export async function getAggregatedBrokerHomeData(
     magazine: {
       id: "magazine",
       title: "부동산뉴스",
-      subtitle: "일간·주간·월간 고객 소식지",
+      subtitle: "일간·주간·월간 부동산뉴스",
       href: "/broker/w/newsletter",
       icon: "📰",
       badge: {
-        count: magazineCount,
-        label: magazineCount > 0 ? `보유 ${magazineCount}건` : "0건",
+        count: magazineQueryOk ? magazineCount : 0,
+        label: !magazineQueryOk
+          ? "확인 불가"
+          : magazineCount > 0
+            ? `보유 ${magazineCount}건`
+            : "0건",
         href: "/broker/w/newsletter",
-        highlight: magazineCount > 0,
+        highlight: magazineQueryOk && magazineCount > 0,
+        isError: !magazineQueryOk,
       },
       shortcutNumber: 1,
     },
     dealcards: {
       id: "dealcards",
       title: "딜카드",
-      subtitle: "30초 만들기 · 카톡으로 보내기",
+      subtitle: "매물 메모 보관 · 카톡 블라인드 카드",
       href: "/broker/w/dealcards",
       icon: "📄",
       badge: {
-        count: totalBuildings,
-        label: totalBuildings > 0 ? `보유 ${totalBuildings}건` : "0건",
+        count: dealsQueryOk ? totalBuildings : 0,
+        label: !dealsQueryOk
+          ? "확인 불가"
+          : totalBuildings > 0
+            ? `보유 ${totalBuildings}건`
+            : "0건",
         href: "/broker/w/dealcards",
-        highlight: totalBuildings > 0,
+        highlight: dealsQueryOk && totalBuildings > 0,
+        isError: !dealsQueryOk,
       },
       shortcutNumber: 2,
     },
     im: {
       id: "im",
       title: "제안서(IM)",
-      subtitle: "3분 완성 · PDF·PPT로 받기",
+      subtitle: "임대표·수익률 포함 제안서(PDF·PPTX)",
       href: "/broker/w/im",
       icon: "📊",
       badge: {
-        count: imCount,
-        label: imCount > 0 ? `보유 ${imCount}건` : "0건",
+        count: dealsQueryOk ? imCount : 0,
+        label: !dealsQueryOk
+          ? "확인 불가"
+          : imCount > 0
+            ? `보유 ${imCount}건`
+            : "0건",
         href: "/broker/w/im",
-        highlight: imCount > 0,
+        highlight: dealsQueryOk && imCount > 0,
+        isError: !dealsQueryOk,
       },
       shortcutNumber: 3,
     },
@@ -956,19 +1223,30 @@ export async function getAggregatedBrokerHomeData(
       href: "/broker/w/inbox",
       icon: "💬",
       badge: {
-        count: inboxBadgeCount,
+        count: inboxQueryOk ? inboxBadgeCount : 0,
         label: inboxBadgeLabel,
         href: pendingInboxCount > 0 ? "/broker/w/inbox?filter=todo" : "/broker/w/inbox",
-        highlight: pendingInboxCount > 0 || viewsCount > 0,
+        highlight: inboxQueryOk && (pendingInboxCount > 0 || viewsCount > 0),
+        isError: !inboxQueryOk,
       },
       shortcutNumber: 4,
     },
   };
 
   return {
+    userId,
     profile,
     statutory,
     resumeItem,
+    recentActivities,
+    pendingRequestPreview,
+    scheduledCallbacks,
+    health: {
+      dealsOk: dealsQueryOk,
+      magazineOk: magazineQueryOk,
+      inboxOk: inboxQueryOk,
+      fetchedAt: new Date().toISOString(),
+    },
     doors,
   };
 }

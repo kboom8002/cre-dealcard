@@ -90,6 +90,9 @@ export interface IssueMetadataFormProps {
   onChangeIssueDate?: (next: string) => void;
   /** 거래 온도 프리셋 (전달 시 제목 추천 칩을 온도에 맞춰 반환) */
   toneStance?: NewsletterToneStance;
+  /** 선택된 이슈·권역 근거 (과장된 추천 제목 억제용) */
+  selectedIssues?: ReadonlyArray<{ title: string; sentiment?: string }>;
+  regionFocus?: string;
   /** 표지에 시장 분위기 배지 표시 여부 */
   showMarketTempBadge?: boolean;
   onChangeShowMarketTempBadge?: (next: boolean) => void;
@@ -121,6 +124,8 @@ export function IssueMetadataForm({
   issueDate,
   onChangeIssueDate,
   toneStance,
+  selectedIssues,
+  regionFocus,
   showMarketTempBadge = false,
   onChangeShowMarketTempBadge,
 }: IssueMetadataFormProps) {
@@ -161,8 +166,12 @@ export function IssueMetadataForm({
   });
   const headlineTooLong = headline.trim().length > 45;
   const titlePresets = React.useMemo(
-    () => buildNewsletterTitlePresets(brokerName, cadence, safeMonth, toneStance),
-    [brokerName, cadence, safeMonth, toneStance],
+    () =>
+      buildNewsletterTitlePresets(brokerName, cadence, safeMonth, toneStance, {
+        selectedIssues,
+        regionFocus,
+      }),
+    [brokerName, cadence, safeMonth, toneStance, selectedIssues, regionFocus],
   );
 
   const handleYearChange = (nextYear: number) => {
@@ -292,6 +301,13 @@ export function IssueMetadataForm({
               <span>{isScheduleOpen ? "날짜 접기 ▴" : "날짜 바꾸기 ▾"}</span>
             </button>
           </div>
+          <p data-testid="cadence-guidance-text" className="text-sm font-medium text-[#515154]">
+            {cadence === "daily"
+              ? "일간 브리핑 안내: 당일 시장 브리핑과 핵심 이슈 5선을 짧고 빠르게 발행합니다."
+              : cadence === "weekly"
+                ? "주간 브리핑 안내: 월~일 한 주 핵심 이슈와 추천 매물을 정리해 정기 발송에 적합합니다."
+                : "월간 뉴스레터 안내: 월간 통계 2선과 핵심 이슈·추천 매물을 종합 리포트로 발행합니다."}
+          </p>
 
           <div className={isScheduleOpen ? "space-y-3 pt-1" : "hidden"}>
             {cadence === "monthly" ? (

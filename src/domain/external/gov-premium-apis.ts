@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { xmlText, xmlAll } from "@/lib/utils/xml-parser";
 import { fetchLandPrice } from "@/lib/external/land-price-api";
 import { todayKst, parseIssueDate } from "@/lib/magazine/kst";
+import { syncMolitTransactionsRolling } from "./molit-tx-etl";
 
 import { createModuleLogger } from '@/lib/logger';
 const log = createModuleLogger('gov-premium-apis');
@@ -42,8 +43,9 @@ const DISTRICT_NAME_BY_LAWD: Record<string, string> = {
   "41192": "부천시",
 };
 
-// ─── A1: MOLIT 상업·업무용 부동산 실거래가 API ─────────────────────────────────
-// https://apis.data.go.kr/1613000/RTMSDataSvcSh/getRTMSDataSvcSh
+// ─── A1: MOLIT 상업·업무용 부동산 실거래가 API (통합 RTMSDataSvcNrgTrade ETL 위임) ──
+// 기존 RTMSDataSvcSh(단독/다가구) 오호출 및 당월 1개월 단건 조회 결함을 해소하고
+// 최근 3개월 롤링 통건물(일반·비지분·비해제) 실거래를 멱등 적재한다.
 export async function fetchCommercialTransactions(
   supabase: SupabaseClient,
   region: string,
@@ -53,66 +55,32 @@ export async function fetchCommercialTransactions(
     return [];
   }
 
-  const ym = todayKst().slice(0, 7).replace("-", "");
   const lawdCodes = REGION_LAWD[region] || ["11680"];
-  const results: any[] = [];
+  const res = await syncMolitTransactionsRolling(supabase, {
+    sigunguCodes: lawdCodes,
+    months: 3,
+    delayMs: 50,
+    maxPages: 3,
+  });
 
-  for (const lawd of lawdCodes) {
-    try {
-      const url = `https://apis.data.go.kr/1613000/RTMSDataSvcSh/getRTMSDataSvcSh?serviceKey=${encodeURIComponent(MOLIT_API_KEY)}&LAWD_CD=${lawd}&DEAL_YMD=${ym}&numOfRows=100&pageNo=1`;
-      const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
-      if (!res.ok) continue;
-      const xml = await res.text();
-      const items = xmlAll(xml, "item");
-
-      const txMap = new Map<string, any>();
-      for (const item of items) {
-        const address = xmlText(item, "지번");
-        const dong = xmlText(item, "법정동");
-        const usageType = xmlText(item, "용도");
-        const price = parseInt(xmlText(item, "거래금액").replace(/,/g, ""), 10) * 10000; // 만원→원
-        const area = parseFloat(xmlText(item, "건물면적") || xmlText(item, "전용면적") || "0");
-        const dealYear = xmlText(item, "년");
-        const dealMonth = xmlText(item, "월");
-        const dealDay = xmlText(item, "일");
-        const txDate = `${dealYear}-${String(dealMonth).padStart(2, "0")}-${String(dealDay).padStart(2, "0")}`;
-
-        // 가격/거래일을 해석할 수 없는 행은 저장하지 않는다 (NaN·가짜 날짜 적재 금지)
-        if (!Number.isFinite(price) || price <= 0 || !parseIssueDate(txDate)) continue;
-
-        const key = `${address}_${txDate}_${price}`;
-        txMap.set(key, {
-          address,
-          dong,
-          district: DISTRICT_NAME_BY_LAWD[lawd] ?? region,
-          usage_type: usageType || "상업용",
-          transaction_price: price,
-          building_area: area,
-          transaction_date: txDate,
-        });
-      }
-
-      const transactionsToUpsert = Array.from(txMap.values());
-      if (transactionsToUpsert.length > 0) {
-        const { data, error } = await supabase
-          .from("external_transactions")
-          .upsert(transactionsToUpsert, {
-            onConflict: "address,transaction_date,transaction_price",
-            ignoreDuplicates: true,
-          })
-          .select();
-
-        if (error) {
-          log.error(`[MOLIT] external_transactions upsert failed for ${region}/${lawd}:`, error);
-        } else if (data) {
-          results.push(...data);
-        }
-      }
-    } catch (err) {
-      log.warn(`[MOLIT] Region ${region}/${lawd} failed:`, err);
-    }
+  if (res.errors.length > 0) {
+    log.warn(`[MOLIT] Region ${region} completed with ${res.errors.length} warnings`, {
+      sampleError: res.errors[0],
+    });
   }
-  return results;
+
+  // 기존 호출부 호환: 적재/유지된 건수 요약 배열 반환
+  const { data } = await supabase
+    .from("external_transactions")
+    .select("id, district, dong, address, transaction_price, building_area, land_area, transaction_date")
+    .in(
+      "district",
+      lawdCodes.map((c) => DISTRICT_NAME_BY_LAWD[c] ?? region),
+    )
+    .order("transaction_date", { ascending: false })
+    .limit(50);
+
+  return data ?? [];
 }
 
 // ─── A1b: 한국부동산원 임대동향 (공공데이터포털) ──────────────────────────────────
@@ -247,12 +215,12 @@ export async function fetchCommercialDistrict(supabase: SupabaseClient, district
       log.warn(`[SEMAS] District ${districtCode} — no store count in response; nothing stored`);
       return null;
     }
-    // 점포수 기반 상권 인덱스 간이 계산 (실측 점포수에서만 파생)
+    // 점포수 기반 상권 밀도 파생 지표 (등록 점포수 totalStores 에서만 계산; 실제 매출액·유동인구·폐업률은 API 미제공)
     const salesIdx = Math.min(10, totalStores / 500);
     const footfallIdx = Math.min(10, totalStores / 400);
     const district = {
       district_code: districtCode,
-      district_name: dcInfo.name,
+      district_name: `${dcInfo.name} (점포수 기반 파생)`,
       sales_volume_index: parseFloat(salesIdx.toFixed(1)),
       footfall_index: parseFloat(footfallIdx.toFixed(1)),
     };
@@ -271,10 +239,16 @@ export async function fetchCommercialDistrict(supabase: SupabaseClient, district
 // ─── A6: 개별공시지가 API (국토부) ─────────────────────────────────────────────
 // https://apis.data.go.kr/1611000/nsdi/EnsIdvLandPriceService/wgs84/getEnsIdvLandPriceInfos
 export async function fetchOfficialLandPrice(supabase: SupabaseClient, pnu: string, year: number): Promise<any> {
-  const result = await fetchLandPrice(pnu);
+  const result = await fetchLandPrice(pnu, year);
   const pricePerSqm = result?.pricePerSqm ?? 0;
   if (!pricePerSqm) {
     log.warn(`[OfficialLandPrice] No data for PNU ${pnu} year ${year}`);
+    return null;
+  }
+  if (Number(result?.baseYear) !== year) {
+    log.warn(
+      `[OfficialLandPrice] Base year mismatch for PNU ${pnu}: requested ${year}, got ${result?.baseYear} — skipping store`,
+    );
     return null;
   }
 

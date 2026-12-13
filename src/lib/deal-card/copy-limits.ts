@@ -28,7 +28,7 @@ const NOUN_ENDING_WHITELIST: readonly string[] = [
   '상가', '호가', '시가', '평가', '단가', '대가', '지가', '주가', '원가', '증가', '추가', '부가', '휴가',
   '매매가', '분양가', '감정가', '낙찰가', '전세가', '임대가', '공시가', '거래가',
   '번화가', '학원가', '대학가', '주택가', '상권가',
-  '임차인', '매수인', '매도인', '법인', '개인', '디자인', '확인', '주인', '거래인', '중개인',
+  '임차인', '매수인', '매도인', '법인', '개인', '외국인', '내국인', '신인', '상인', '관리인', '디자인', '캠페인', '라인', '체인', '온라인', '오프라인', '확인', '주인', '거래인', '중개인',
   '직장인', '유동인', '승인', '할인', '요인',
   '대로', '도로', '차로', '통로', '경로', '진로', '선로', '수로', '교차로',
   '양화로', '논현로', '학동로', '언주로', '선릉로', '역삼로', '청담로', '뚝섬로', '독막로', '동교로', '홍익로', '신촌로', '통일로', '율곡로', '대학로', '보광로', '경인로', '가락로', '오금로', '을지로', '퇴계로', '종로', '성수로',
@@ -229,6 +229,32 @@ function stripInnerParticles(tokens: string[]): string[] {
   });
 }
 
+const POSTPOSITION_EXCEPTIONS = new Set(['스스로', '서로', '따로', '바로', '새로']);
+
+/**
+ * 한국어 받침 규칙에 맞춰 '으로/로' 조사를 정규화하고 도로폭 수식 누락('15m 단독 사옥'→'15m 도로변 사옥')을 교정한다.
+ * - 받침 없음(종성 0) 또는 ㄹ받침(종성 8) 뒤의 '으로' → '로' (예: "입지으로" → "입지로", "건물으로" → "건물로")
+ */
+export function fixKoreanPostpositions(text: string): string {
+  return String(text ?? '')
+    .replace(/(\d+(?:\.\d+)?m)\s+(단독\s*사옥|사옥|빌딩|근생|오피스)/g, '$1 도로변 $2')
+    .replace(/(사옥형\s*빌딩)\s+빌딩/g, '$1')
+    .replace(/빌딩\s+빌딩/g, '빌딩')
+    .replace(/사옥\s+사옥/g, '사옥')
+    .replace(/[·,\s]+단순\s*임대수익률$/g, '')
+    .replace(/([가-힣]{1,8})으로(?=\s|$|[,·.)])/g, (full, word: string) => {
+      if (POSTPOSITION_EXCEPTIONS.has(word)) return full;
+      const lastChar = Array.from(word).pop() ?? '';
+      const code = lastChar.charCodeAt(0);
+      if (code < 0xac00 || code > 0xd7a3) return full;
+      const jong = (code - 0xac00) % 28;
+      if (jong === 0 || jong === 8) {
+        return `${word}로`;
+      }
+      return full;
+    });
+}
+
 function basicNormalize(raw: string): string {
   let s = String(raw ?? '');
   // " — 부연설명" 꼬리 제거 (IM 하이라이트 headline — brief 결합 형식)
@@ -249,6 +275,7 @@ function basicNormalize(raw: string): string {
     .replace(/리모델링\s*밸류애드/g, '임대 재구성')
     .replace(/임대수익\s*상승\s*여력/g, '월세 수입 추가 확보')
     .replace(/메인\s*거리\s*전면\s*코너/g, '메인 상권 코너 입지')
+    .replace(/대로변\s*접면으로/g, '대로변 입지로')
     .replace(/대로변\s*접면/g, '대로변 입지')
     .replace(/잔금\s*후\s*6\s*개월\s*(?:내\s*)?매도인\s*(?:책임\s*)?명도\s*협의/g, '잔금 후 6개월 내 매도인 명도 조건')
     .replace(/(?:단독\s*사옥\s*사용\s*또는\s*층별\s*임대\s*가능|층별\s*임대·용도\s*확인\s*후\s*사옥\s*활용)/g, '사옥 직접 사용·통임대 모두 검토 가능')
@@ -263,7 +290,7 @@ function basicNormalize(raw: string): string {
     .replace(/\s+/g, ' ')
     .trim();
   s = s.replace(/[\s.,!?~;:·、。]+$/u, '').replace(/^[\s,·]+/, '').trim();
-  return s;
+  return fixKoreanPostpositions(s);
 }
 
 /** "신사역과 잠원역" → "신사·잠원역", "A 및 B" → "A·B" */
@@ -865,7 +892,7 @@ export function deriveDealCardHeadlineCandidates(src: DealCardHeadlineSource): s
   if (anchor) {
     const postureTag =
       posture === 'owner_occupied'
-        ? '단독 사옥 빌딩'
+        ? '법인 사옥 빌딩'
         : assetNoun === '신축부지'
           ? '역세권 신축부지'
           : '알짜 수익형 빌딩';

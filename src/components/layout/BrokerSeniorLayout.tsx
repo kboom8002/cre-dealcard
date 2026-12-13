@@ -185,6 +185,7 @@ function BrokerSeniorLayoutInner({ children }: { children: React.ReactNode }) {
                     prefetch={true}
                     data-testid={`workspace-nav-${item.id}`}
                     data-active-pill={isActive ? "true" : undefined}
+                    aria-current={isActive ? "page" : undefined}
                     className={
                       isActive
                         ? `px-3.5 py-2 min-h-[44px] inline-flex items-center rounded-xl text-sm sm:text-base font-semibold transition-colors whitespace-nowrap ${item.activePillClass}`
@@ -208,6 +209,7 @@ function BrokerSeniorLayoutInner({ children }: { children: React.ReactNode }) {
                 href="/broker/profile"
                 data-testid="workspace-nav-profile"
                 data-active-pill={pathname.startsWith("/broker/profile") ? "true" : undefined}
+                aria-current={pathname.startsWith("/broker/profile") ? "page" : undefined}
                 className={
                   pathname.startsWith("/broker/profile")
                     ? "px-3.5 py-2 min-h-[44px] inline-flex items-center rounded-xl text-sm sm:text-base font-semibold bg-[#1D1D1F] text-white transition-colors whitespace-nowrap"

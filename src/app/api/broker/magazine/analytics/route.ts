@@ -9,7 +9,7 @@ import { VISITOR_HASH_LIKE } from "@/lib/magazine/visitor-hash";
 import { isMagazineSendDryRun, isMagazineSendEnabled, isMagazineTrackingEnabled } from '@/lib/magazine/send-flags';
 import { isMissingColumnError } from "@/lib/magazine/subscriber-view";
 import { computeTemperatures, loadSubscriberEvents, TEMPERATURE_LOOKBACK_DAYS } from "@/lib/magazine/subscriber-temperature";
-import { computeBuyerTemperature, emptyTemperatureDistribution, type TemperatureEvent } from "@/domain/magazine/buyer-temperature";
+import { classifyEvent, computeBuyerTemperature, emptyTemperatureDistribution, type TemperatureEvent } from "@/domain/magazine/buyer-temperature";
 import { hotLeadThresholdMeta, parseHotLeadLimit, parseHotLeadTier, selectHotLeads } from "@/lib/magazine/hot-lead-filter";
 import {
   KPI_DEFINITIONS,
@@ -149,7 +149,9 @@ export async function GET(req: NextRequest) {
     }
 
 
-    // ── 전체 브로커 매거진 성과 대시보드 ──
+    // ── 전체 브로커 또는 단일 에디션(?editionId=) 매거진 성과 대시보드 ──
+    const editionIdParamRaw = searchParams.get("editionId")?.trim() || null;
+    const editionIdParam = editionIdParamRaw || null;
     const hotLeadTier = parseHotLeadTier(searchParams.get("tier"));
     if (!hotLeadTier) {
       return jsonError("INVALID_PARAMETER", "tier 는 hot, warm, all 중 하나여야 합니다.", 400);
@@ -198,11 +200,17 @@ export async function GET(req: NextRequest) {
         .eq("actor_id", ctx.userId) // uuid 컬럼 — slug를 넣으면 22P02
         .eq("event_type", "magazine_distributed")
         .order("created_at", { ascending: false })
-        .limit(10),
+        .limit(editionIdParam ? 50 : 10),
       "distribution history",
     );
 
-    const distList = Array.isArray(distEvents) ? distEvents : [];
+    const rawDistList = Array.isArray(distEvents) ? distEvents : [];
+    const distList = editionIdParam
+      ? rawDistList.filter((ev) => {
+          const meta = (ev?.metadata ?? {}) as Record<string, unknown>;
+          return meta.edition_id === editionIdParam;
+        })
+      : rawDistList;
     let recentDistributions: Array<{
       createdAt: string | null;
       date: string | null;
@@ -279,23 +287,81 @@ export async function GET(req: NextRequest) {
     ) as Array<{ id: string; status?: string | null; published_at?: string | null; created_at?: string | null; [k: string]: unknown }>;
     const editions = scopeEditions.slice(0, 20);
     const editionIds = scopeEditions.map(e => e.id);
+    let targetEventEditionIds = editionIds;
+    if (editionIdParam) {
+      if (editionIds.includes(editionIdParam)) {
+        targetEventEditionIds = [editionIdParam];
+      } else {
+        const ownedExtra = await assertOwnsRow<{ id: string }>(
+          supabase,
+          "magazine_editions",
+          editionIdParam,
+          ctx,
+          { select: "id" },
+        );
+        targetEventEditionIds = ownedExtra ? [editionIdParam] : [];
+      }
+    }
 
     // 5. 열람 통계 (최근 30일, v2 방문자만 · edition_id 연결된 이벤트만)
-    let eventRows: AnalyticsRow[] = [];
-    if (editionIds.length > 0) {
-      eventRows = must(
-        await supabase
+    type ScopedAnalyticsRow = AnalyticsRow & {
+      target_url?: string | null;
+      target_param?: string | null;
+      metadata?: Record<string, unknown> | null;
+    };
+    let eventRows: ScopedAnalyticsRow[] = [];
+    if (targetEventEditionIds.length > 0) {
+      let evRes: {
+        data: ScopedAnalyticsRow[] | null;
+        error: { code?: string; message?: string } | null;
+      } = (await supabase
+        .from("magazine_analytics_events")
+        .select("event_type, visitor_id, section_id, dwell_seconds, scroll_pct, target_url, target_param, created_at, metadata")
+        .in("edition_id", targetEventEditionIds)
+        .like("visitor_id", VISITOR_HASH_LIKE)
+        .gte("created_at", thirtyDaysAgo)
+        .order("created_at", { ascending: false })
+        .limit(MAX_EVENT_ROWS)) as unknown as {
+        data: ScopedAnalyticsRow[] | null;
+        error: { code?: string; message?: string } | null;
+      };
+      if (evRes.error && isMissingColumnError(evRes.error)) {
+        evRes = (await supabase
           .from("magazine_analytics_events")
           .select("event_type, visitor_id, section_id, dwell_seconds, scroll_pct, created_at, metadata")
-          .in("edition_id", editionIds)
+          .in("edition_id", targetEventEditionIds)
           .like("visitor_id", VISITOR_HASH_LIKE)
           .gte("created_at", thirtyDaysAgo)
           .order("created_at", { ascending: false })
-          .limit(MAX_EVENT_ROWS),
-        "events",
-      ) as AnalyticsRow[];
+          .limit(MAX_EVENT_ROWS)) as unknown as {
+          data: ScopedAnalyticsRow[] | null;
+          error: { code?: string; message?: string } | null;
+        };
+      }
+      eventRows = must(evRes as { data: ScopedAnalyticsRow[] | null; error: { message?: string } | null }, "events") ?? [];
     }
     const truncated = eventRows.length >= MAX_EVENT_ROWS;
+
+    const MEANINGFUL_REPLY_KINDS = new Set([
+      "im_request",
+      "phone_click",
+      "listing_click",
+      "inquiry",
+      "poll_vote",
+      "calc_simulate",
+    ]);
+    const meaningfulReplierSet = new Set<string>();
+    for (const ev of eventRows) {
+      const kind = classifyEvent(ev as TemperatureEvent);
+      if (!kind || !MEANINGFUL_REPLY_KINDS.has(kind)) continue;
+      const metaSubId =
+        ev.metadata && typeof ev.metadata === "object" && typeof ev.metadata.subscriber_id === "string"
+          ? ev.metadata.subscriber_id.trim()
+          : "";
+      const actorKey = metaSubId || (typeof ev.visitor_id === "string" ? ev.visitor_id.trim() : "");
+      if (actorKey) meaningfulReplierSet.add(actorKey);
+    }
+    const meaningfulReplierIds = Array.from(meaningfulReplierSet);
 
     const viewRows = eventRows.filter(r => r.event_type === "page_view");
     const totalViews = viewRows.length;
@@ -465,6 +531,16 @@ export async function GET(req: NextRequest) {
       status: DeliveryReceiptStatus;
     };
     let deliveryReceipts: DeliveryReceipt[] = [];
+    const deliveredRecipientIdSet = new Set<string>();
+    const offlineReplies: Array<{
+      id: string;
+      editionId: string | null;
+      clientKey: string;
+      clientName: string;
+      channel: "phone" | "kakao";
+      note: string;
+      loggedAt: string;
+    }> = [];
     try {
       const subMap = new Map<string, { name: string; contact: string }>();
       for (const s of activeSubscribers) {
@@ -498,14 +574,17 @@ export async function GET(req: NextRequest) {
       const DISPATCH_COLS_BASE =
         "id, edition_id, subscriber_id, channel, status, created_at";
 
-      const runDispQuery = async (cols: string) =>
-        supabase
+      const runDispQuery = async (cols: string) => {
+        let q = supabase
           .from("magazine_dispatch_logs")
           .select(cols)
           .in("broker_id", brokerIds)
-          .neq("status", "dry_run")
-          .order("created_at", { ascending: false })
-          .limit(500);
+          .neq("status", "dry_run");
+        if (editionIdParam) {
+          q = q.eq("edition_id", editionIdParam);
+        }
+        return q.order("created_at", { ascending: false }).limit(500);
+      };
 
       let dispRes: {
         data: unknown;
@@ -522,20 +601,48 @@ export async function GET(req: NextRequest) {
 
       const viewActRes = await supabase
         .from("activity_events")
-        .select("created_at, metadata")
+        .select("id, event_type, created_at, metadata")
         .eq("actor_id", ctx.userId)
-        .eq("event_type", "magazine_view")
+        .in("event_type", ["magazine_view", "magazine_offline_reply"])
         .order("created_at", { ascending: false })
-        .limit(100);
+        .limit(200);
 
       const openBySubAndEd = new Map<string, string>();
       const sidViews: Array<{ subscriberId: string; editionId: string | null; issueDate: string | null; openedAt: string }> = [];
       const viewActRows =
         !viewActRes?.error && Array.isArray(viewActRes?.data)
-          ? (viewActRes.data as Array<{ created_at?: unknown; metadata?: unknown }>)
+          ? (viewActRes.data as Array<{ id?: unknown; event_type?: unknown; created_at?: unknown; metadata?: unknown }>)
           : [];
       for (const ev of viewActRows) {
         const meta = (ev?.metadata && typeof ev.metadata === "object" ? ev.metadata : {}) as Record<string, unknown>;
+        const evType = typeof ev?.event_type === "string" ? ev.event_type : "";
+        if (evType === "magazine_offline_reply" || meta.source === "offline_reply") {
+          const edId = typeof meta.edition_id === "string" && meta.edition_id ? meta.edition_id : null;
+          if (editionIdParam && edId !== editionIdParam) continue;
+          const clientName =
+            (typeof meta.client_name === "string" && meta.client_name.trim()) || "구독 고객";
+          const clientKey =
+            (typeof meta.client_key === "string" && meta.client_key.trim()) ||
+            clientName.toLowerCase();
+          const channel = meta.channel === "kakao" ? "kakao" : "phone";
+          const note = typeof meta.note === "string" ? meta.note : "";
+          const loggedAt =
+            (typeof meta.logged_at === "string" && meta.logged_at) ||
+            (ev?.created_at ? String(ev.created_at) : new Date().toISOString());
+          const rowId =
+            (typeof ev?.id === "string" && ev.id) ||
+            `${clientKey}:${loggedAt}`;
+          offlineReplies.push({
+            id: rowId,
+            editionId: edId,
+            clientKey,
+            clientName,
+            channel,
+            note,
+            loggedAt,
+          });
+          continue;
+        }
         if (meta.source !== "sid_link") continue;
         const subId = typeof meta.subscriber_id === "string"
           ? meta.subscriber_id
@@ -546,6 +653,7 @@ export async function GET(req: NextRequest) {
         const openedAt = ev?.created_at ? String(ev.created_at) : "";
         if (!openedAt) continue;
         const edId = typeof meta.edition_id === "string" && meta.edition_id ? meta.edition_id : null;
+        if (editionIdParam && edId !== editionIdParam) continue;
         const issueDate = typeof meta.issue_date === "string" && meta.issue_date ? meta.issue_date : null;
         sidViews.push({ subscriberId: subId, editionId: edId, issueDate, openedAt });
         if (edId) {
@@ -563,7 +671,9 @@ export async function GET(req: NextRequest) {
       const dispRows = rawDispRows.filter((row) => {
         const st = String(row?.status ?? "").trim().toLowerCase();
         const br = String(row?.blocked_reason ?? "").trim().toUpperCase();
-        return st !== "dry_run" && br !== "CANCELLED";
+        if (st === "dry_run" || br === "CANCELLED") return false;
+        if (editionIdParam && String(row?.edition_id ?? "") !== editionIdParam) return false;
+        return true;
       });
 
       // 해지·일시정지된 과거 수신자도 이름·연락처가 보존되도록 status 필터 없이 보충 조회
@@ -655,6 +765,15 @@ export async function GET(req: NextRequest) {
       }
 
       if (dispRows.length > 0) {
+        for (const row of dispRows) {
+          const subId = typeof row.subscriber_id === "string" ? row.subscriber_id.trim() : "";
+          const edId = typeof row.edition_id === "string" ? row.edition_id.trim() : "";
+          const { rawStatus } = classifyDispRow(row);
+          const openedAt = subId && edId ? (openBySubAndEd.get(`${subId}:${edId}`) ?? null) : null;
+          if (subId && (SENT_STATUSES.has(rawStatus) || Boolean(openedAt))) {
+            deliveredRecipientIdSet.add(subId);
+          }
+        }
         deliveryReceipts = dispRows.slice(0, 30).map((row, idx) => {
           const subId = typeof row.subscriber_id === "string" ? row.subscriber_id : "";
           const edId = typeof row.edition_id === "string" ? row.edition_id : "";
@@ -727,7 +846,16 @@ export async function GET(req: NextRequest) {
       deliveryReceipts = [];
     }
 
+    const offlineUniqueClients = new Set(offlineReplies.map((r) => r.clientKey));
+
     return NextResponse.json({
+      scope: editionIdParam ? "edition" : "all",
+      editionId: editionIdParam,
+      deliveredRecipientIds: Array.from(deliveredRecipientIdSet),
+      meaningfulReplierIds,
+      offlineReplies,
+      offlineReplyActivityCount: offlineReplies.length,
+      offlineUniqueClientCount: offlineUniqueClients.size,
       subscriberCount: subscriberCount ?? 0,
       editions: editions ?? [],
       lastDistribution,
@@ -769,6 +897,78 @@ export async function GET(req: NextRequest) {
     });
   } catch (err: any) {
     log.error("[GET /api/broker/magazine/analytics]", err?.message ?? String(err));
+    return jsonError("INTERNAL_ERROR", GENERIC_ERROR_MESSAGE, 500);
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const { ctx, error: authError } = await requireBrokerContext(req);
+    if (authError || !ctx) return authError ?? jsonError("UNAUTHORIZED", "인증이 필요합니다.", 401);
+
+    const body = (await req.json().catch(() => null)) as {
+      editionId?: unknown;
+      clientName?: unknown;
+      channel?: unknown;
+      note?: unknown;
+      clientRequestId?: unknown;
+    } | null;
+
+    const editionId =
+      typeof body?.editionId === "string" && body.editionId.trim()
+        ? body.editionId.trim()
+        : null;
+    const rawName = typeof body?.clientName === "string" ? body.clientName.trim() : "";
+    const clientName = rawName || "구독 고객";
+    const clientKey = clientName.toLowerCase().replace(/\s+/g, " ");
+    const channel: "phone" | "kakao" = body?.channel === "kakao" ? "kakao" : "phone";
+    const note = typeof body?.note === "string" ? body.note.trim().slice(0, 300) : "";
+    const loggedAt = new Date().toISOString();
+
+    const supabase = createServiceClient();
+    const { data, error } = await supabase
+      .from("activity_events")
+      .insert({
+        event_type: "magazine_offline_reply",
+        entity_type: "magazine_edition",
+        entity_id: editionId,
+        actor_id: ctx.userId,
+        metadata: {
+          source: "offline_reply",
+          broker_id: ctx.userId,
+          edition_id: editionId,
+          client_key: clientKey,
+          client_name: clientName,
+          channel,
+          note,
+          logged_at: loggedAt,
+        },
+      })
+      .select("id")
+      .single();
+
+    if (error) {
+      log.warn("[POST /api/broker/magazine/analytics] insert error:", error.message);
+      return jsonError("INTERNAL_ERROR", GENERIC_ERROR_MESSAGE, 500);
+    }
+
+    return NextResponse.json(
+      {
+        ok: true,
+        entry: {
+          id: typeof data?.id === "string" && data.id ? data.id : `${clientKey}:${loggedAt}`,
+          editionId,
+          clientKey,
+          clientName,
+          channel,
+          note,
+          loggedAt,
+        },
+      },
+      { status: 201 },
+    );
+  } catch (err: unknown) {
+    log.error("[POST /api/broker/magazine/analytics]", err instanceof Error ? err.message : String(err));
     return jsonError("INTERNAL_ERROR", GENERIC_ERROR_MESSAGE, 500);
   }
 }

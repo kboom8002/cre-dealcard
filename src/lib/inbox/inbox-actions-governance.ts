@@ -440,6 +440,22 @@ export async function handleCallNoteAction(params: {
     }
   }
 
+  const rawCallbackAt = typeof body?.callbackAt === 'string' ? body.callbackAt.trim() : '';
+  const hasExplicitCallback =
+    body?.callbackConfirmed === true && rawCallbackAt.length > 0 && Number.isFinite(Date.parse(rawCallbackAt));
+  const rawCallbackAction =
+    body?.callbackAction === 'call' || body?.callbackAction === 'tour' || body?.callbackAction === 'send_material'
+      ? body.callbackAction
+      : '';
+  const nextCallback = hasExplicitCallback
+    ? {
+        at: rawCallbackAt,
+        action: rawCallbackAction as 'call' | 'tour' | 'send_material' | '',
+        confirmed: true,
+        status: 'scheduled' as const,
+      }
+    : null;
+
   if (supabaseClient && isUuid(userId)) {
     const rawClientId = threadId.replace(/^(?:custom[-_]|cli-)/, '');
     const entityUuid =
@@ -459,6 +475,14 @@ export async function handleCallNoteAction(params: {
         raw_client_id: rawClientId || null,
         building_id: buildingId || null,
         note: description,
+        ...(nextCallback
+          ? {
+              callback_at: nextCallback.at,
+              callback_action: nextCallback.action,
+              callback_confirmed: true,
+              callback_status: 'scheduled',
+            }
+          : {}),
       },
     });
 
@@ -484,5 +508,91 @@ export async function handleCallNoteAction(params: {
     action,
     threadId,
     description,
+    ...(nextCallback ? { nextCallback } : {}),
+  });
+}
+
+export async function handleUpdateCallbackStatusAction(params: {
+  action: string;
+  userId: string;
+  buildingId: string;
+  threadId: string;
+  body: Record<string, any>;
+}) {
+  const { action, userId, buildingId, threadId, body } = params;
+  if (!threadId) {
+    return NextResponse.json({ ok: false, error: '대상 고객(threadId)이 필요합니다.' }, { status: 400 });
+  }
+  const status =
+    body?.callbackStatus === 'completed' ||
+    body?.callbackStatus === 'snoozed' ||
+    body?.callbackStatus === 'cancelled' ||
+    body?.callbackStatus === 'scheduled'
+      ? body.callbackStatus
+      : null;
+  if (!status) {
+    return NextResponse.json({ ok: false, error: '올바른 약속 상태가 필요합니다.' }, { status: 400 });
+  }
+  const callbackAt = typeof body?.callbackAt === 'string' ? body.callbackAt.trim() : '';
+  const callbackAction =
+    body?.callbackAction === 'call' || body?.callbackAction === 'tour' || body?.callbackAction === 'send_material'
+      ? body.callbackAction
+      : '';
+
+  let supabaseClient: ReturnType<typeof createServiceClient> | null = null;
+  try {
+    supabaseClient = createServiceClient();
+  } catch (err: any) {
+    const msg = String(err?.message || '');
+    if (
+      !(
+        process.env.NODE_ENV === 'test' &&
+        msg.includes('getServerEnv must not be called on the client')
+      )
+    ) {
+      return NextResponse.json(
+        { ok: false, persisted: false, error: '연락 약속 상태 저장을 위해 데이터베이스에 연결할 수 없습니다.' },
+        { status: 503 }
+      );
+    }
+  }
+
+  if (supabaseClient && isUuid(userId)) {
+    const rawClientId = threadId.replace(/^(?:custom[-_]|cli-)/, '');
+    const entityUuid =
+      buildingId && isUuid(buildingId)
+        ? buildingId
+        : rawClientId && isUuid(rawClientId)
+        ? rawClientId
+        : userId;
+    const { error: evErr } = await supabaseClient.from('activity_events').insert({
+      actor_id: userId,
+      event_type: 'callback_status_updated',
+      entity_type: 'building',
+      entity_id: entityUuid,
+      metadata: {
+        thread_id: threadId,
+        raw_client_id: rawClientId || null,
+        building_id: buildingId || null,
+        callback_status: status,
+        callback_at: callbackAt || null,
+        callback_action: callbackAction || '',
+        callback_confirmed: true,
+      },
+    });
+    if (evErr && !isIgnorableSchemaError(evErr)) {
+      return NextResponse.json(
+        { ok: false, persisted: false, error: '연락 약속 상태 저장 중 오류가 발생했습니다.' },
+        { status: 500 }
+      );
+    }
+  }
+
+  return NextResponse.json({
+    ok: true,
+    action,
+    threadId,
+    callbackStatus: status,
+    ...(callbackAt ? { callbackAt } : {}),
   });
 }

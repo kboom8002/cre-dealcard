@@ -89,6 +89,8 @@ export interface NewsletterContentStepPanelProps {
   onNextToSend: () => void;
   toneAck?: ToneAckSignature | null;
   onChangeToneAck?: (next: ToneAckSignature | null) => void;
+  activeIssueIndex?: number;
+  onChangeActiveIssueIndex?: (idx: number) => void;
 }
 
 export function NewsletterContentStepPanel({
@@ -134,10 +136,20 @@ export function NewsletterContentStepPanel({
   onNextToSend,
   toneAck,
   onChangeToneAck,
+  activeIssueIndex = 0,
+  onChangeActiveIssueIndex,
 }: NewsletterContentStepPanelProps) {
   const [localStatTuneOpen, setLocalStatTuneOpen] = React.useState<boolean>(() =>
     monthlyCharts.some((c) => c.sourceMode === "broker_custom"),
   );
+  const [dealsExpanded, setDealsExpanded] = React.useState<boolean>(
+    () => selectedDealIds.length > 0,
+  );
+  React.useEffect(() => {
+    if (selectedDealIds.length > 0) {
+      setDealsExpanded(true);
+    }
+  }, [selectedDealIds.length]);
   const toneDecision = React.useMemo(() => {
     const signals: ClassifiedMarketSignal[] = unitIssues.map((u, idx) => ({
       id: u.id || `issue-${idx}`,
@@ -188,6 +200,39 @@ export function NewsletterContentStepPanel({
         sections={sections}
         onToggleSection={onToggleSection}
         cadence={cadence}
+        sectionHasContent={{
+          market_data: monthlyCharts.some(
+            (c) => !c.isPlaceholder && Array.isArray(c.series) && c.series.length > 0,
+          ),
+          field_note: briefingBody.trim().length > 0,
+          news_curation: unitIssues.length > 0,
+          featured_deals: selectedDealIds.length > 0,
+        }}
+        onJumpToSection={(sectionId) => {
+          const testIdMap: Record<string, string> = {
+            market_data: "monthly-stats-authoring-card",
+            field_note: "market-briefing-editor",
+            news_curation: "axios-issues-editor-panel",
+            featured_deals: "deal-slot-assigner",
+          };
+          const unitIdMap: Record<string, string> = {
+            market_data: "nl-unit-stats-0",
+            field_note: "nl-unit-briefing",
+            news_curation: "nl-unit-issue-0",
+            featured_deals: "nl-unit-deals",
+          };
+          if (sectionId === "featured_deals") {
+            setDealsExpanded(true);
+          }
+          if (unitIdMap[sectionId]) onNotifyEditorFocus(unitIdMap[sectionId]);
+          const target =
+            typeof document !== "undefined"
+              ? document.querySelector(`[data-testid="${testIdMap[sectionId] ?? ""}"]`)
+              : null;
+          if (target && typeof (target as HTMLElement).scrollIntoView === "function") {
+            (target as HTMLElement).scrollIntoView({ behavior: "smooth", block: "start" });
+          }
+        }}
       />
 
       {!isSectionEnabled("field_note") && (
@@ -370,31 +415,7 @@ export function NewsletterContentStepPanel({
         </div>
       </section>
 
-      {/* 2. 추천 매물 고르기 */}
-      <div
-        onFocusCapture={(e) => {
-          const target = e.target as HTMLElement | null;
-          const itemEl = target?.closest("[data-testid^='deal-slot-item-']");
-          const testId = itemEl?.getAttribute("data-testid") ?? "";
-          const dealId = testId.replace("deal-slot-item-", "");
-          if (dealId) {
-            onNotifyEditorFocus(`nl-unit-deal-${dealId}`);
-          } else {
-            onNotifyEditorFocus("nl-unit-deals");
-          }
-        }}
-      >
-        <DealSlotAssigner
-          deals={deals}
-          selectedDealIds={selectedDealIds}
-          onToggleDeal={onToggleDeal}
-          dealComments={dealComments}
-          onChangeDealComment={onChangeDealComment}
-          toneStance={toneStance}
-        />
-      </div>
-
-      {/* 3. 핵심 시장 이슈 5선 + M4 톤·근거 경고 배너 */}
+      {/* 2. 핵심 시장 이슈 5선 + M4 톤·근거 경고 배너 */}
       {toneDecision.requiresAck && (
         <div
           data-testid="tone-ack-warning"
@@ -407,7 +428,7 @@ export function NewsletterContentStepPanel({
               : "추천 매물이 동봉된 호수에 긍정 톤이 적용되었습니다. 반대 근거 병기 여부를 확인해 주세요."}
           </p>
           {toneDecision.suggestedNarrowTitle && (
-            <p className="text-xs font-semibold text-amber-900">
+            <p className="text-sm font-semibold text-amber-900">
               범위 축소 대안 제목 제안: {toneDecision.suggestedNarrowTitle}
             </p>
           )}
@@ -440,6 +461,10 @@ export function NewsletterContentStepPanel({
             const idxStr = testId.replace("axios-issue-card-editor-", "");
             if (idxStr !== "") {
               onNotifyEditorFocus(`nl-unit-issue-${idxStr}`);
+              const parsedIdx = Number(idxStr);
+              if (Number.isInteger(parsedIdx) && parsedIdx >= 0) {
+                onChangeActiveIssueIndex?.(parsedIdx);
+              }
             }
           }}
         >
@@ -458,9 +483,39 @@ export function NewsletterContentStepPanel({
             canUndoRecluster={canUndoRecluster}
             onUndoRecluster={onUndoRecluster}
             onOpenPreferences={onOpenPreferences}
+            activeIssueIndex={activeIssueIndex}
+            onChangeActiveIssueIndex={onChangeActiveIssueIndex}
           />
         </div>
       )}
+
+      {/* 3. 추천 매물 고르기 (기본 접힘 · 선택된 매물이 있거나 펼치기 시 확장) */}
+      <div
+        onFocusCapture={(e) => {
+          const target = e.target as HTMLElement | null;
+          const itemEl = target?.closest("[data-testid^='deal-slot-item-']");
+          const testId = itemEl?.getAttribute("data-testid") ?? "";
+          const dealId = testId.replace("deal-slot-item-", "");
+          if (dealId) {
+            setDealsExpanded(true);
+            onNotifyEditorFocus(`nl-unit-deal-${dealId}`);
+          } else {
+            onNotifyEditorFocus("nl-unit-deals");
+          }
+        }}
+      >
+        <DealSlotAssigner
+          deals={deals}
+          selectedDealIds={selectedDealIds}
+          onToggleDeal={onToggleDeal}
+          dealComments={dealComments}
+          onChangeDealComment={onChangeDealComment}
+          toneStance={toneStance}
+          defaultExpanded={false}
+          expanded={dealsExpanded}
+          onToggleExpanded={() => setDealsExpanded((prev) => !prev)}
+        />
+      </div>
 
       {/* 4. 월간 상단 주요 통계 그래픽 2선 */}
       {cadence === "monthly" && isSectionEnabled("market_data") && (

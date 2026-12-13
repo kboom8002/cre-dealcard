@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { requireBrokerContext, jsonError } from "@/lib/magazine/authz";
 import { checkRateLimit } from "@/lib/rate-limiter";
-import { decodeEntities, safeHttpUrl } from "@/lib/magazine/escape";
+import { safeHttpUrl } from "@/lib/magazine/escape";
 import { cleanNewsText, computeNewsImportance, detectRegions } from "@/domain/external/naver-search";
 import { parseRSSItems } from "@/domain/external/market-crawlers";
 import {
@@ -17,6 +17,7 @@ import {
   hasStrongCreOrChannelSignal,
   inferCreArticleSentiment,
   inferPublisherFromUrl,
+  isArticleFreshForCadence,
   isCreRelevantArticle,
   isSpecificNewsChannelId,
   normalizeNewsletterToneStance,
@@ -26,8 +27,9 @@ import {
   type NewsletterToneStance,
   type SpecificNewsChannelId,
 } from "@/domain/magazine/news-channels";
-import { clusterArticlesIntoFiveIssues } from "@/domain/magazine/issue-clustering";
+import { clusterArticlesIntoFiveIssues, isBodylessNewsStub } from "@/domain/magazine/issue-clustering";
 import { normalizePreferredRegions } from "@/domain/magazine/broker-preferences";
+import { loadStratifiedExternalNewsPoolFromDb } from "@/domain/magazine/external-news-loader";
 import { sanitizeReaderText } from "@/lib/magazine/llm-guard";
 
 export const dynamic = "force-dynamic";
@@ -96,22 +98,6 @@ async function fetchLiveChannelNews(opts: {
     }
   }
 
-  if (!trimmedQuery && opts.toneStance === "negative") {
-    searchTargets.push({
-      query: "꼬마빌딩 상가 공실 금리부담 급매 감정평가",
-      channel: targetChannel ?? "real_estate",
-      topic: "vacancy",
-      score: 9,
-    });
-  } else if (!trimmedQuery && opts.toneStance === "positive") {
-    searchTargets.push({
-      query: "꼬마빌딩 중소형빌딩 거래량 반등 금리완화 사옥매입",
-      channel: targetChannel ?? "real_estate",
-      topic: "transaction",
-      score: 9,
-    });
-  }
-
   const naverId = process.env.NAVER_CLIENT_ID || "";
   const naverSecret = process.env.NAVER_CLIENT_SECRET || "";
 
@@ -139,6 +125,11 @@ async function fetchLiveChannelNews(opts: {
               const link = String(item.originallink || item.link || "").trim();
               if (!title || !safeHttpUrl(link) || seenUrls.has(link)) continue;
               if (!hasStrongCreOrChannelSignal({ title, summary: desc, topic: target.topic, url: link })) continue;
+              const pubMs = typeof item.pubDate === "string" ? Date.parse(item.pubDate) : NaN;
+              const publishedAt = Number.isFinite(pubMs) ? new Date(pubMs).toISOString() : undefined;
+              if (!isArticleFreshForCadence(publishedAt, "monthly")) continue;
+              if (!desc || isBodylessNewsStub({ title, summary: desc })) continue;
+              if (!isCreRelevantArticle({ title, summary: desc, url: link })) continue;
               seenUrls.add(link);
               const ch = resolveNewsChannel({
                 channel: target.channel,
@@ -146,17 +137,14 @@ async function fetchLiveChannelNews(opts: {
                 title,
                 summary: desc,
               });
-              const pubMs = typeof item.pubDate === "string" ? Date.parse(item.pubDate) : NaN;
-              const publishedAt = Number.isFinite(pubMs) ? new Date(pubMs).toISOString() : undefined;
-              const summaryText = desc || `${title} 관련 최신 시장 브리핑입니다.`;
               collected.push({
                 id: `live-${Buffer.from(link).toString("base64url").slice(0, 20)}`,
                 title,
-                summary: summaryText,
+                summary: desc,
                 source: inferPublisherFromUrl(link) || "경제·업계 보도",
                 url: link,
                 ...(publishedAt ? { publishedAt } : {}),
-                sentiment: inferCreArticleSentiment({ title, summary: summaryText }),
+                sentiment: inferCreArticleSentiment({ title, summary: desc }),
                 importance_score: computeNewsImportance(title, desc, target.score),
                 topic: target.topic,
                 channel: ch,
@@ -168,9 +156,9 @@ async function fetchLiveChannelNews(opts: {
         }
       }
 
-      // 1-B. Google News 한국어 RSS 검색 (키 불필요)
+      // 1-B. Google News 한국어 RSS 검색 (키 불필요 — 신선도 35일·스텁·CRE 적합도 하드 게이트 적용)
       try {
-        const gUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(target.query)}&hl=ko&gl=KR&ceid=KR:ko`;
+        const gUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(`${target.query} when:35d`)}&hl=ko&gl=KR&ceid=KR:ko`;
         const res = await fetch(gUrl, {
           headers: { "User-Agent": "CREDealCard-Bot/1.0" },
           signal: AbortSignal.timeout(4000),
@@ -180,28 +168,37 @@ async function fetchLiveChannelNews(opts: {
           const items = parseRSSItems(xml, 4);
           for (const item of items) {
             if (seenUrls.has(item.link)) continue;
-            seenUrls.add(item.link);
+            const pubMs = item.pubDate ? Date.parse(item.pubDate) : NaN;
+            const publishedAt = Number.isFinite(pubMs) ? new Date(pubMs).toISOString() : undefined;
+            if (!isArticleFreshForCadence(publishedAt, "monthly")) continue;
             // Google News 제목 끝의 " - 언론사명" 분리
             const parts = item.title.split(/\s+-\s+/);
-            const press = parts.length > 1 ? parts.pop()!.trim() : "뉴스브리핑";
+            const press = parts.length > 1 ? parts.pop()!.trim() : "경제·업계 보도";
             const cleanTitle = parts.join(" - ").trim() || item.title;
-            const desc = item.description && item.description !== item.title
-              ? item.description.slice(0, 220)
-              : `${cleanTitle} 관련 최신 시장 소식입니다. 건물 매수와 임대차 조건을 점검하실 때 함께 참고하시기 좋습니다.`;
+            if (/(?:\.\.\.|…)\s*$/.test(cleanTitle)) continue;
+            const rawDesc =
+              item.description && item.description !== item.title ? item.description.slice(0, 220) : "";
+            if (!rawDesc || isBodylessNewsStub({ title: cleanTitle, summary: rawDesc })) continue;
+            if (!hasStrongCreOrChannelSignal({ title: cleanTitle, summary: rawDesc, topic: target.topic, url: item.link })) {
+              continue;
+            }
+            if (!isCreRelevantArticle({ title: cleanTitle, summary: rawDesc, url: item.link })) continue;
+            seenUrls.add(item.link);
             const ch = resolveNewsChannel({
               channel: target.channel,
               topic: target.topic,
               title: cleanTitle,
-              summary: desc,
+              summary: rawDesc,
               source: press,
             });
             collected.push({
               id: `rss-${Buffer.from(item.link).toString("base64url").slice(0, 20)}`,
               title: cleanTitle,
-              summary: desc,
-              source: press,
+              summary: rawDesc,
+              source: inferPublisherFromUrl(item.link) || press,
               url: item.link,
-              sentiment: inferCreArticleSentiment({ title: cleanTitle, summary: desc }),
+              ...(publishedAt ? { publishedAt } : {}),
+              sentiment: inferCreArticleSentiment({ title: cleanTitle, summary: rawDesc }),
               importance_score: target.score,
               topic: target.topic,
               channel: ch,
@@ -236,10 +233,16 @@ async function fetchLiveChannelNews(opts: {
           for (const item of items) {
             if (picked >= 3) break;
             if (seenUrls.has(item.link)) continue;
-            if (!feed.isOfficialPublic && !hasStrongCreOrChannelSignal({ title: item.title, summary: item.description })) {
+            const pubMs = item.pubDate ? Date.parse(item.pubDate) : NaN;
+            const publishedAt = Number.isFinite(pubMs) ? new Date(pubMs).toISOString() : undefined;
+            if (!isArticleFreshForCadence(publishedAt, "monthly")) continue;
+            if (isBodylessNewsStub({ title: item.title, summary: item.description })) {
               continue;
             }
-            if (!isCreRelevantArticle({ title: item.title, summary: item.description })) continue;
+            if (!hasStrongCreOrChannelSignal({ title: item.title, summary: item.description })) {
+              continue;
+            }
+            if (!isCreRelevantArticle({ title: item.title, summary: item.description, url: item.link })) continue;
             if (collected.some((prev) => areArticlesSameEvent(prev.title, item.title))) continue;
             seenUrls.add(item.link);
             const ch = resolveNewsChannel({
@@ -251,13 +254,14 @@ async function fetchLiveChannelNews(opts: {
             });
             const feedSummary =
               item.description ||
-              `${item.title} (${feed.name}) 관련 최신 시장 소식입니다. 건물 매수와 보유 관리에 참고해 보세요.`;
+              `${item.title} (${feed.name}) 발표 내용입니다.`;
             collected.push({
               id: `feed-${Buffer.from(item.link).toString("base64url").slice(0, 20)}`,
               title: item.title,
               summary: feedSummary,
               source: feed.name,
               url: item.link,
+              ...(publishedAt ? { publishedAt } : {}),
               sentiment: inferCreArticleSentiment({ title: item.title, summary: feedSummary }),
               importance_score: feed.baseScore,
               topic: feed.defaultTopic,
@@ -311,49 +315,19 @@ export async function GET(req: NextRequest) {
     const toneParam = searchParams.get("tone");
     const toneStance = toneParam ? normalizeNewsletterToneStance(toneParam) : undefined;
 
-    const supabase = createServiceClient();
-    const { data: dbRows } = await supabase
-      .from("external_news")
-      .select("id, title, summary, source, url, sentiment, importance_score, topic, published_at, created_at")
-      .order("published_at", { ascending: false, nullsFirst: false })
-      .order("created_at", { ascending: false })
-      .order("importance_score", { ascending: false })
-      .limit(60);
+    const cadenceParam = searchParams.get("cadence");
+    const cadence =
+      cadenceParam === "daily" || cadenceParam === "weekly" || cadenceParam === "monthly"
+        ? cadenceParam
+        : "monthly";
 
-    const dbNews = ((dbRows ?? []) as Record<string, unknown>[])
-      .map((n) => {
-        const cleanT = cleanNewsText(String(n.title ?? ""));
-        const cleanS = typeof n.summary === "string" ? decodeEntities(n.summary) : "";
-        const rawUrl = typeof n.url === "string" && safeHttpUrl(n.url) ? n.url : undefined;
-        const rawSource = typeof n.source === "string" ? cleanNewsText(n.source) : "";
-        const resolvedSource =
-          !rawSource || /네이버뉴스/i.test(rawSource)
-            ? inferPublisherFromUrl(rawUrl) || rawSource || "뉴스"
-            : rawSource;
-        const publishedAt =
-          typeof n.published_at === "string" && n.published_at.trim()
-            ? n.published_at.trim()
-            : typeof n.created_at === "string" && n.created_at.trim()
-              ? n.created_at.trim()
-              : undefined;
-        return {
-          id: String(n.id ?? n.title ?? ""),
-          title: cleanT,
-          summary: cleanS,
-          source: resolvedSource,
-          url: rawUrl,
-          publishedAt,
-          sentiment: inferCreArticleSentiment({
-            title: cleanT,
-            summary: cleanS,
-            sentiment: typeof n.sentiment === "string" ? n.sentiment : undefined,
-          }),
-          importance_score: typeof n.importance_score === "number" ? n.importance_score : 7,
-          topic: typeof n.topic === "string" ? n.topic : "market_trend",
-          created_at: typeof n.created_at === "string" ? n.created_at : undefined,
-        };
-      })
-      .filter((item) => isCreRelevantArticle(item));
+    const supabase = createServiceClient();
+    const dbNews = await loadStratifiedExternalNewsPoolFromDb(supabase, {
+      cadence,
+      preferredRegions: normalizePreferredRegions(regionsParam),
+      preferredChannels: channelsParam.length > 0 ? channelsParam : undefined,
+      limit: 60,
+    });
 
     const liveItems = live ? await fetchLiveChannelNews({ channel: channelParam, query, toneStance }) : [];
 
@@ -372,7 +346,7 @@ export async function GET(req: NextRequest) {
           importance_score: item.importance_score,
           regions: detectRegions(`${item.title} ${item.summary}`),
           topic: item.topic,
-          published_at: item.publishedAt ?? item.created_at ?? new Date().toISOString(),
+          published_at: item.publishedAt ?? item.created_at ?? null,
         }));
       if (upsertRows.length > 0) {
         await supabase.from("external_news").upsert(upsertRows, { onConflict: "url" });

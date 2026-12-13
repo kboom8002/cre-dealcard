@@ -451,7 +451,7 @@ describe("G-UX-03: Preview <-> Editor Bidirectional Causality Oracle", () => {
     });
 
     it("Inbox: every InboxPreviewColumn unitId exists in inboxPreviewUnits and selectors exist in InboxEditorColumn/DispatchTimeline", () => {
-      const inboxPageSrc = readSrc("src/app/(broker)/broker/w/inbox/page.tsx");
+      const inboxPageSrc = readSrc("src/app/(broker)/broker/w/inbox/page.tsx").replace(/\r\n/g, "\n");
       const inboxPreviewSrc = readSrc("src/app/(broker)/broker/w/inbox/_components/InboxPreviewColumn.tsx");
       const inboxEditorSrc = [
         readSrc("src/app/(broker)/broker/w/inbox/_components/InboxEditorColumn.tsx"),

@@ -2,6 +2,7 @@
 
 import React from "react";
 import { Building2 } from "lucide-react";
+import { KoreanSafeText } from "@/components/common/KoreanSafeText";
 import {
   PreviewEditableUnit,
   type PreviewLifecycleState,
@@ -38,6 +39,7 @@ import {
   resolveEditionPublicDateAndHeader,
 } from "@/lib/magazine/edition-public-date";
 import { resolveCanonicalDealSummary } from "@/lib/deal-card/canonical-summary";
+import { findUnitNumberDivergence } from "@/lib/magazine/issue-reconcile";
 
 export interface NewsletterPreviewCardProps {
   previewLifecycle: PreviewLifecycleState;
@@ -47,12 +49,15 @@ export interface NewsletterPreviewCardProps {
   editionLabel?: string | null;
   issueDate?: string | null;
   publishedAt?: string | null;
+  scheduledForIso?: string | null;
   marketTemp: MarketTemperature | null;
   showMarketTempBadge?: boolean;
   headline: string;
   brokerName: string;
   brokerOffice: string;
   brokerPhone: string;
+  brokerRegNumber?: string;
+  brokerOfficeAddress?: string;
   cadence: NewsletterCadence;
   monthlyRegion: MonthlyRegionKey;
   monthlyCharts: MonthlyRegionalChart[];
@@ -60,6 +65,9 @@ export interface NewsletterPreviewCardProps {
   unitIssues: AxiosUnitIssue[];
   selectedDeals: AssignableDealItem[];
   dealComments: Record<string, string>;
+  audienceRole?: "buyer" | "owner";
+  collapseSecondaryChart?: boolean;
+  scopeBadgeLabel?: string | null;
   isSectionEnabled: (id: string) => boolean;
 }
 
@@ -71,12 +79,15 @@ export function NewsletterPreviewCard({
   editionLabel,
   issueDate,
   publishedAt,
+  scheduledForIso = null,
   marketTemp,
   showMarketTempBadge = false,
   headline,
   brokerName,
   brokerOffice,
   brokerPhone,
+  brokerRegNumber,
+  brokerOfficeAddress,
   cadence,
   monthlyRegion,
   monthlyCharts,
@@ -84,6 +95,9 @@ export function NewsletterPreviewCard({
   unitIssues,
   selectedDeals,
   dealComments,
+  audienceRole = "buyer",
+  collapseSecondaryChart = false,
+  scopeBadgeLabel = null,
   isSectionEnabled,
 }: NewsletterPreviewCardProps) {
   const isPublishedPreview =
@@ -102,14 +116,35 @@ export function NewsletterPreviewCard({
   const draftKoreanDate = parsedDraftDate
     ? `${parsedDraftDate.getUTCMonth() + 1}월 ${parsedDraftDate.getUTCDate()}일(${["일", "월", "화", "수", "목", "금", "토"][parsedDraftDate.getUTCDay()]})`
     : dotDate;
+  const scheduledKstBadge = (() => {
+    if (!scheduledForIso) return null;
+    const d = new Date(scheduledForIso);
+    if (Number.isNaN(d.getTime())) return null;
+    try {
+      return new Intl.DateTimeFormat("ko-KR", {
+        timeZone: "Asia/Seoul",
+        month: "numeric",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      }).format(d);
+    } catch {
+      return scheduledForIso.slice(0, 16);
+    }
+  })();
   const issueBadgeLabel = yearMonthLabel.trim()
     ? dotDate
       ? isPublishedPreview
-        ? `${yearMonthLabel.trim()} · ${dotDate} 발행`
-        : `${yearMonthLabel.trim()} · ${draftKoreanDate} 발행 예정 · 아직 안 보냄`
+        ? scheduledKstBadge
+          ? `${yearMonthLabel.trim()} · ${dotDate} 발행 · ${scheduledKstBadge} 발송 예약`
+          : `${yearMonthLabel.trim()} · ${dotDate} 발행`
+        : scheduledKstBadge
+          ? `${yearMonthLabel.trim()} · ${scheduledKstBadge} 예약 확정`
+          : `${yearMonthLabel.trim()} · 기준일 ${draftKoreanDate} · 예약 없음`
       : isPublishedPreview
         ? yearMonthLabel.trim()
-        : `${yearMonthLabel.trim()} · 작성 중`
+        : `${yearMonthLabel.trim()} · 작성 중 · 예약 없음`
     : resolvedDateHeader.displayDateLabel;
 
   return (
@@ -130,9 +165,20 @@ export function NewsletterPreviewCard({
           className="rounded-xl px-2.5 pt-3.5 pb-2 -mx-2.5"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-sm font-extrabold text-blue-900">
-              {issueBadgeLabel} 부동산뉴스
+            <span
+              data-testid="preview-ad-disclosure"
+              className="rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-sm font-extrabold text-blue-900"
+            >
+              (광고) {issueBadgeLabel} 부동산뉴스
             </span>
+            {scopeBadgeLabel && (
+              <span
+                data-testid="preview-scope-badge"
+                className="rounded-full border border-slate-300 bg-slate-100 px-2.5 py-0.5 text-sm font-bold text-slate-700"
+              >
+                {scopeBadgeLabel}
+              </span>
+            )}
             {showMarketTempBadge && marketTemp && (
               <span className="rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-sm font-bold text-slate-800">
                 시장 분위기: {formatReaderMarketStatusLabel(marketTemp)}
@@ -150,10 +196,13 @@ export function NewsletterPreviewCard({
         >
           <h2
             data-single-line-title="true"
-            className="break-keep leading-snug text-xl font-extrabold text-slate-900"
+            className="break-keep text-balance leading-snug text-xl font-extrabold text-slate-900"
           >
-            {headline.trim() ||
-              "표지 제목이 비어 있어요 · 눌러서 1단계 제목 입력하기 →"}
+            {headline.trim() ? (
+              <KoreanSafeText text={headline.trim()} />
+            ) : (
+              "표지 제목이 비어 있어요 · 눌러서 1단계 제목 입력하기 →"
+            )}
           </h2>
         </PreviewEditableUnit>
 
@@ -166,43 +215,6 @@ export function NewsletterPreviewCard({
           </p>
         )}
       </header>
-
-      {cadence === "monthly" && isSectionEnabled("market_data") && (
-        <section
-          data-testid="preview-monthly-stats-section"
-          className="space-y-3"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-base font-extrabold text-slate-900">
-              이달의 주요 시장 통계 2선
-            </h3>
-            <span className="text-sm font-bold text-slate-600">
-              {MONTHLY_REGION_PRESETS.find((p) => p.key === monthlyRegion)?.shortLabel ??
-                "강남·서초"}{" "}
-              기준
-            </span>
-          </div>
-          <div className="pt-3.5 space-y-4">
-            {monthlyCharts.slice(0, 2).map((chart, idx) => (
-              <PreviewEditableUnit
-                key={chart.id || idx}
-                unitId={`nl-unit-stats-${idx}`}
-                label={`주요 통계 그래픽 ${idx + 1}번`}
-                isActive={activeUnitId === `nl-unit-stats-${idx}`}
-                onActivate={onFocusEditorUnit}
-                className="rounded-2xl"
-              >
-                <MonthlyGlassStatCard
-                  index={idx}
-                  chart={chart}
-                  size="preview"
-                  cardTestId={`preview-monthly-chart-card-${idx}`}
-                />
-              </PreviewEditableUnit>
-            ))}
-          </div>
-        </section>
-      )}
 
       {isSectionEnabled("field_note") &&
         formattedPreviewBriefing.trim().length > 0 && (() => {
@@ -233,19 +245,89 @@ export function NewsletterPreviewCard({
                         >
                           •
                         </span>
-                        <span className="break-keep">{item}</span>
+                        <span className="break-keep">
+                          <KoreanSafeText text={item} />
+                        </span>
                       </li>
                     ))}
                   </ul>
                 ) : (
                   <p className="whitespace-pre-line break-keep">
-                    {formattedPreviewBriefing.trim()}
+                    <KoreanSafeText text={formattedPreviewBriefing.trim()} />
                   </p>
                 )}
               </div>
             </PreviewEditableUnit>
           );
         })()}
+
+      {cadence === "monthly" && isSectionEnabled("market_data") && monthlyCharts.length > 0 && (
+        <section
+          data-testid="preview-monthly-stats-section"
+          className="space-y-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            <h3 className="text-base font-extrabold text-slate-900 whitespace-nowrap">
+              {monthlyCharts.every((c) => c.sourceMode === "reference_benchmark")
+                ? monthlyCharts.length >= 2
+                  ? "이달의 참고 지표 2선"
+                  : "이달의 참고 지표"
+                : monthlyCharts.some((c) => c.sourceMode === "reference_benchmark") &&
+                    monthlyCharts.some((c) => c.sourceMode === "public_db")
+                  ? "이달의 시장 통계 · 참고 지표 (카드별 출처 분리)"
+                  : monthlyCharts.length >= 2
+                    ? "이달의 주요 시장 통계 2선"
+                    : "이달의 주요 시장 통계"}
+            </h3>
+            <span className="text-sm font-bold text-slate-600 whitespace-nowrap">
+              {monthlyCharts.some((c) => c.regionLabel === "서울 공통")
+                ? `${MONTHLY_REGION_PRESETS.find((p) => p.key === monthlyRegion)?.shortLabel ?? "강남·서초"} · 서울 공통`
+                : `${MONTHLY_REGION_PRESETS.find((p) => p.key === monthlyRegion)?.shortLabel ?? "강남·서초"} 기준`}
+            </span>
+          </div>
+          <div className="pt-2.5 space-y-3.5">
+            {monthlyCharts.slice(0, 2).map((chart, idx) => {
+              const cardNode = (
+                <PreviewEditableUnit
+                  key={chart.id || idx}
+                  unitId={`nl-unit-stats-${idx}`}
+                  label={`주요 통계 그래픽 ${idx + 1}번`}
+                  isActive={activeUnitId === `nl-unit-stats-${idx}`}
+                  onActivate={onFocusEditorUnit}
+                  className="rounded-2xl"
+                >
+                  <MonthlyGlassStatCard
+                    index={idx}
+                    chart={chart}
+                    size="preview"
+                    audienceRole={audienceRole}
+                    cardTestId={`preview-monthly-chart-card-${idx}`}
+                    sourceTestId={`preview-monthly-chart-source-${idx}`}
+                  />
+                </PreviewEditableUnit>
+              );
+              if (collapseSecondaryChart && idx === 1) {
+                const compactHint = chart.highlightMetric?.value
+                  ? ` (${chart.highlightMetric.value})`
+                  : "";
+                return (
+                  <details
+                    key={chart.id || idx}
+                    data-testid="preview-monthly-secondary-accordion"
+                    className="rounded-2xl border border-slate-300 bg-slate-50/90 px-3.5 py-3"
+                  >
+                    <summary className="cursor-pointer font-extrabold text-slate-900 break-keep">
+                      <KoreanSafeText text={`추가 참고 지표 펼쳐보기 · ${chart.title}${compactHint}`} />
+                    </summary>
+                    <div className="pt-3">{cardNode}</div>
+                  </details>
+                );
+              }
+              return cardNode;
+            })}
+          </div>
+        </section>
+      )}
 
       {isSectionEnabled("news_curation") && unitIssues.length > 0 && (
         <section
@@ -264,13 +346,24 @@ export function NewsletterPreviewCard({
                 title: cleanTitle,
                 channel: resolvedChannel,
               });
-              const cleanSubtitle = issue.subtitle
+              const primaryCardText = `${cleanTitle} ${cleanBrief}`.trim();
+              const cleanSubtitleRaw = issue.subtitle
                 ? formatAxiosIssueSubtitle(
                     issue.subtitle,
                     cleanTitle,
                     AXIOS_SUBTITLE_MAX_CHARS,
                     cleanBrief,
                   ) || undefined
+                : undefined;
+              const cleanSubtitle =
+                cleanSubtitleRaw &&
+                findUnitNumberDivergence(primaryCardText, cleanSubtitleRaw).length === 0
+                  ? cleanSubtitleRaw
+                  : undefined;
+              const cleanBullets = Array.isArray(issue.bullets)
+                ? issue.bullets.filter(
+                    (b) => findUnitNumberDivergence(primaryCardText, String(b ?? "")).length === 0,
+                  )
                 : undefined;
               const shortSource = formatShortIssueSource({
                 sources: issue.sources,
@@ -291,9 +384,10 @@ export function NewsletterPreviewCard({
                       tone={issue.memoTone}
                       title={cleanTitle}
                       subtitle={cleanSubtitle}
-                      bullets={issue.bullets}
+                      bullets={cleanBullets}
                       brief={cleanBrief}
                       size="preview"
+                      audienceRole={audienceRole}
                       channelEmoji={chMeta.emoji}
                       channelLabel={
                         chMeta.shortLabel || NEWS_CHANNEL_MAP.real_estate.shortLabel
@@ -346,7 +440,10 @@ export function NewsletterPreviewCard({
                   explicitAreaLabel: deal.areaLabel,
                 });
                 const quadUse = summary.use;
-                const quadArea = summary.areaLabel || "규모 상세확인";
+                const quadArea =
+                  summary.areaLabel && summary.areaLabel !== "규모 상세확인"
+                    ? summary.areaLabel
+                    : "면적 IM 참조";
                 const quadPrice =
                   (deal.priceBand && deal.priceBand.trim()) ||
                   (deal.price && deal.price !== "-" ? deal.price : "가격 협의");
@@ -363,37 +460,41 @@ export function NewsletterPreviewCard({
                         <div
                           data-testid={`preview-deal-blind-grid-${deal.id}`}
                           data-theme-lock="dark"
-                          className="grid grid-cols-2 grid-rows-2 bg-[#0F172A] text-white"
+                          className="nl-deal-quad-grid grid grid-cols-2 grid-rows-2 bg-[#0F172A] text-white"
                         >
-                          <div className="flex items-center justify-center border-b border-r border-slate-400/25 px-3 py-2 text-center">
+                          <div className="nl-deal-quad-cell flex items-center justify-center border-b border-r border-slate-400/25 px-3 py-2 text-center">
                             <span className="line-clamp-1 text-sm font-extrabold text-slate-50">
                               {quadRegion}
                             </span>
                           </div>
-                          <div className="flex items-center justify-center border-b border-slate-400/25 px-3 py-2 text-center">
+                          <div className="nl-deal-quad-cell flex items-center justify-center border-b border-slate-400/25 px-3 py-2 text-center">
                             <span className="line-clamp-1 text-sm font-extrabold text-sky-400">
                               {quadUse}
                             </span>
                           </div>
-                          <div className="flex items-center justify-center border-r border-slate-400/25 px-3 py-2 text-center">
+                          <div className="nl-deal-quad-cell flex items-center justify-center border-r border-slate-400/25 px-3 py-2 text-center">
                             <span className="line-clamp-1 text-sm font-extrabold text-slate-200">
                               {quadArea}
                             </span>
                           </div>
-                          <div className="flex items-center justify-center px-3 py-2 text-center">
+                          <div className="nl-deal-quad-cell flex items-center justify-center px-3 py-2 text-center">
                             <span className="line-clamp-1 text-sm font-extrabold text-amber-400">
                               {quadPrice}
                             </span>
                           </div>
                         </div>
-                        <div className="flex items-center justify-between gap-2 bg-amber-50/90 px-3.5 py-2.5 border-t border-amber-200">
-                          <p className="min-w-0 flex-1 line-clamp-1 text-sm font-extrabold text-slate-900">
-                            {dealComments[deal.id]?.trim() ||
-                              (deal.yield && deal.yield !== "-"
-                                ? `연 수익률 ${deal.yield} · 핵심 상권 추천 매물`
-                                : "핵심 상권 매물 · 딜카드에서 세부 특징 확인")}
+                        <div className="flex flex-col gap-2 bg-amber-50/90 px-3.5 py-2.5 border-t border-amber-200">
+                          <p className="min-w-0 break-keep text-sm font-bold leading-snug text-slate-900">
+                            <KoreanSafeText
+                              text={
+                                dealComments[deal.id]?.trim() ||
+                                (deal.yield && deal.yield !== "-"
+                                  ? `연 수익률 ${deal.yield} · 핵심 상권 추천 매물`
+                                  : "핵심 상권 매물 · 딜카드에서 세부 특징 확인")
+                              }
+                            />
                           </p>
-                          <span className="shrink-0 rounded-lg bg-amber-500 px-2.5 py-1 text-sm font-extrabold text-slate-950">
+                          <span className="self-end shrink-0 rounded-lg bg-amber-500 px-2.5 py-1 text-sm font-extrabold text-slate-950">
                             {deal.hasIm === true ? "IM · 딜카드" : "딜카드 보기"}
                           </span>
                         </div>
@@ -431,6 +532,13 @@ export function NewsletterPreviewCard({
                 {brokerOffice.trim()}
               </p>
             )}
+            {(brokerRegNumber?.trim() || brokerOfficeAddress?.trim()) && (
+              <p className="text-sm font-medium text-slate-500 break-keep">
+                {[brokerRegNumber?.trim(), brokerOfficeAddress?.trim()]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            )}
           </div>
           {brokerPhone.trim() && (
             <span className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-sm font-extrabold text-emerald-900">
@@ -438,8 +546,20 @@ export function NewsletterPreviewCard({
             </span>
           )}
         </div>
-        <p className="text-sm font-medium text-slate-600 leading-relaxed">
-          추천 매물 상세 자료(IM) 열람이나 매수·임대·자산관리 상담이 필요하시면 언제든 편하게 문의해 주세요.
+        <p className="text-sm font-medium text-slate-600 leading-relaxed break-keep">
+          {selectedDeals.length === 0
+            ? "본 부동산뉴스는 시황 정보 제공 목적으로 발행되었습니다. 발행처 확인 및 관련 문의는 위 연락처로 요청하실 수 있습니다."
+            : audienceRole === "owner"
+              ? "보유 건물 임대·세무 현황이나 시세·임대차 비교 자료가 필요하시면 위 연락처로 문의해 주세요."
+              : "추천 매물 상세 자료(IM) 열람이나 매수·임대·자산관리 상담이 필요하시면 위 연락처로 문의해 주세요."}
+        </p>
+        <p
+          data-testid="preview-statutory-footer"
+          className="border-t border-slate-200/80 pt-2 text-sm leading-snug text-slate-500 break-keep"
+        >
+          {selectedDeals.length > 0
+            ? "(광고) 중개 홍보 목적의 추천 매물 정보를 포함합니다 · 수신거부는 발행인 연락처로 요청하실 수 있습니다."
+            : "(광고) 중개사무소 발행 부동산뉴스입니다 · 수신거부(구독 해지)는 위 연락처로 언제든 요청하실 수 있습니다."}
         </p>
       </PreviewEditableUnit>
 

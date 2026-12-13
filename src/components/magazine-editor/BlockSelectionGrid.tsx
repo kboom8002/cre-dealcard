@@ -38,6 +38,8 @@ export interface BlockSelectionGridProps {
   onToggleSection: (sectionId: string, nextEnabled: boolean) => void;
   availableBlocks?: readonly Omit<NewsletterBlockItem, "enabled">[];
   cadence?: "daily" | "weekly" | "monthly";
+  sectionHasContent?: Record<string, boolean>;
+  onJumpToSection?: (sectionId: string) => void;
 }
 
 export function BlockSelectionGrid({
@@ -45,6 +47,8 @@ export function BlockSelectionGrid({
   onToggleSection,
   availableBlocks = DEFAULT_NEWSLETTER_BLOCKS,
   cadence = "monthly",
+  sectionHasContent,
+  onJumpToSection,
 }: BlockSelectionGridProps) {
   const visibleBlocks = availableBlocks.filter((b) =>
     cadence === "monthly" ? true : b.id !== "market_data",
@@ -53,6 +57,9 @@ export function BlockSelectionGrid({
     const found = sections.find((s) => s.id === id);
     return found ? found.enabled : true;
   };
+  const emptyEnabledBlocks = visibleBlocks.filter(
+    (b) => isEnabled(b.id) && sectionHasContent && sectionHasContent[b.id] === false,
+  );
 
   return (
     <section
@@ -77,6 +84,14 @@ export function BlockSelectionGrid({
       <div className="flex flex-wrap items-center gap-2">
         {visibleBlocks.map((block) => {
           const enabled = isEnabled(block.id);
+          const hasContent = sectionHasContent ? sectionHasContent[block.id] : undefined;
+          const stateLabel = !enabled
+            ? "미포함"
+            : hasContent === false
+              ? "포함됨 · 미작성"
+              : hasContent === true
+                ? "작성됨"
+                : null;
           return (
             <button
               key={block.id}
@@ -89,18 +104,62 @@ export function BlockSelectionGrid({
               onClick={() => onToggleSection(block.id, !enabled)}
               className={`min-h-[44px] rounded-lg border px-3.5 py-1.5 text-sm font-bold transition-all inline-flex items-center gap-2 cursor-pointer ${
                 enabled
-                  ? "border-emerald-300 bg-emerald-50/70 text-slate-900"
+                  ? hasContent === false
+                    ? "border-amber-300 bg-amber-50/70 text-slate-900"
+                    : "border-emerald-300 bg-emerald-50/70 text-slate-900"
                   : "border-slate-200 bg-[#F8FAFC] text-slate-600 hover:bg-white"
               }`}
             >
-              <span className={enabled ? "text-emerald-800 font-extrabold" : "text-slate-400"}>
+              <span
+                className={
+                  enabled
+                    ? hasContent === false
+                      ? "text-amber-800 font-extrabold"
+                      : "text-emerald-800 font-extrabold"
+                    : "text-slate-400"
+                }
+              >
                 {enabled ? "✓" : "○"}
               </span>
               <span>{block.label}</span>
+              {stateLabel && (
+                <span
+                  data-testid={`block-status-${block.id}`}
+                  className={`rounded-full px-2 py-0.5 text-sm font-bold ${
+                    !enabled
+                      ? "bg-slate-200/70 text-slate-700"
+                      : hasContent === false
+                        ? "bg-amber-100 text-amber-950"
+                        : "bg-emerald-100 text-emerald-900"
+                  }`}
+                >
+                  {stateLabel}
+                </span>
+              )}
             </button>
           );
         })}
       </div>
+
+      {emptyEnabledBlocks.length > 0 && onJumpToSection && (
+        <div
+          data-testid="block-empty-jump-links"
+          className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2 text-sm"
+        >
+          <span className="font-bold text-amber-900">미작성 코너 바로 채우기:</span>
+          {emptyEnabledBlocks.map((block) => (
+            <button
+              key={block.id}
+              type="button"
+              data-testid={`block-jump-${block.id}`}
+              onClick={() => onJumpToSection(block.id)}
+              className="inline-flex min-h-[36px] items-center rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1 text-sm font-bold text-amber-950 hover:bg-amber-100 cursor-pointer"
+            >
+              {block.label} 입력 →
+            </button>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

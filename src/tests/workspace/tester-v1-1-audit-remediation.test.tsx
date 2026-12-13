@@ -393,15 +393,20 @@ describe("Human Tester V-1.1 Audit Remediation Suite (Positive + Negative Pairs)
     expect(readyBadge?.textContent).toBe("준비 완료");
     expect(draftBadge?.textContent).toBe("작성 중");
 
-    // Clicking 사옥·개발 tab auto-selects dc-incomplete-2
+    // Clicking 사옥·개발 tab filters the list without auto-switching active selection (UX-01 / DEAL-12)
     const ownerValTab = container.querySelector(
       '[data-testid="dealcard-posture-tab-owner_value"]'
     ) as HTMLButtonElement;
     await act(async () => {
       ownerValTab.click();
     });
-    const selectedRow = container.querySelector('[data-testid="dealcard-item-dc-incomplete-2"]');
-    expect(selectedRow?.getAttribute("data-selected")).toBe("true");
+    const filteredRow = container.querySelector('[data-testid="dealcard-item-dc-incomplete-2"]') as HTMLElement;
+    expect(filteredRow).not.toBeNull();
+    expect(filteredRow.getAttribute("data-selected")).toBe("false");
+    await act(async () => {
+      filteredRow.click();
+    });
+    expect(filteredRow.getAttribute("data-selected")).toBe("true");
   });
 
   it("[V1.1-P17] MagazineEditorPage provides 1-click carryover from Step ① Cover title/summary into Step ② Market Briefing", async () => {

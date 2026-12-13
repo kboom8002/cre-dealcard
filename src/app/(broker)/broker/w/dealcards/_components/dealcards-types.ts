@@ -12,7 +12,8 @@ import {
   parseMemoIntoCard4,
   type UnconvertedMemoItem,
 } from "@/lib/deal-card/memo-pairing";
-import { cleanBlindPoints, validateBlindPoints } from "@/lib/deal-card/blind-guard";
+import { cleanBlindPoints } from "@/lib/deal-card/blind-guard";
+import { evaluateDealCardReadiness } from "@/lib/deal-card/readiness";
 import {
   deriveDealCardHeadline,
   isCompleteDealCardLine,
@@ -35,6 +36,13 @@ export interface BuildingListItem {
   card4: Card4Data;
   /** 마지막으로 고객 공개 링크에 반영된 제목 스냅샷 (published_dirty 상태 비교용) */
   publishedHeadline?: string;
+  /** 마지막으로 고객 공개 링크에 반영된 전체 Card4 스냅샷 (UX-04) */
+  publishedCard4?: Card4Data | null;
+  /** 중개사 전용 비공개 내부 관리명 및 매물 코드 (공개 스냅샷에 절대 포함되지 않음, DEAL-13) */
+  managementName?: string;
+  internalCode?: string;
+  /** 중개사가 직접 남긴 전달 기록 (복사/창 열기만으로는 자동 기록하지 않음, DEAL-01/DEAL-23) */
+  deliveryLogs?: Array<{ loggedAt: string; channel?: string; recipientNote?: string }>;
   /** 중개사 전용 비공개 원본 메모 — 고객 카톡·공유 링크(/dc/[id])·썸네일에는 절대 노출되지 않음 */
   memoText?: string;
   pairedMemoId?: string;
@@ -322,43 +330,36 @@ export function isSampleDealCardItem(
 }
 
 export function describeDealCardStatus(item: BuildingListItem) {
-  const itemBlind = item.awaitingMemoGeneration
-    ? { isValid: true }
-    : validateBlindPoints([
-        ...item.card4.points,
-        item.card4.region || "",
-        item.card4.use || "",
-        item.card4.area || "",
-        item.card4.priceBand || "",
-        item.card4.headline || "",
-      ]);
-  const isCardReady =
-    !item.awaitingMemoGeneration &&
-    itemBlind.isValid &&
-    Boolean(item.card4.region?.trim()) &&
-    Boolean(item.card4.use?.trim()) &&
-    Boolean(item.card4.area?.trim()) &&
-    Boolean(item.card4.priceBand?.trim()) &&
-    item.card4.points.some((p) => Boolean(p?.trim()));
+  const readiness = evaluateDealCardReadiness(item.card4, {
+    awaitingMemoGeneration: item.awaitingMemoGeneration,
+  });
+  const itemBlind = readiness.blindResult;
+  const isCardReady = readiness.isReady;
+  const hasDeliveryLog = Boolean(item.deliveryLogs && item.deliveryLogs.length > 0);
   const statusTitle = !itemBlind.isValid
-    ? "지번·건물명 등 비공개 식별 정보를 확인해 주세요"
+    ? "지번·건물명·호가 등 비공개 식별 정보를 확인해 주세요"
+    : !readiness.priceBandValid
+    ? readiness.priceBandReason || "블라인드 가격 구간을 확인해 주세요"
     : item.status === "sent"
-    ? "고객에게 카톡·링크로 발송된 딜카드입니다"
+    ? hasDeliveryLog
+      ? "공개 링크가 열려 있고, 중개사 전달 기록이 남아 있습니다"
+      : "발행됨 · 링크 공개 중 (복사나 카톡 창 열기만으로는 전달 기록이 남지 않습니다)"
     : isCardReady
-    ? "필수 항목 입력 완료 — [카톡으로 보내기]를 누르면 '보냄'으로 전환됩니다"
+    ? "필수 항목 입력 완료 — [카톡으로 보내기]를 누르면 '발행됨'으로 전환됩니다"
     : "권역·용도·면적·가격대와 장점 1개 이상을 입력하면 '준비 완료'가 됩니다";
-  const simpleStatus: { label: string; tone: ListStatusTone } = !itemBlind.isValid
-    ? { label: "확인 필요", tone: "warn" }
-    : item.status === "sent"
-    ? { label: TERMS.statusSent, tone: "sent" }
-    : isCardReady
-    ? { label: "준비 완료", tone: "ready" }
-    : { label: TERMS.statusDraft, tone: "draft" };
+  const simpleStatus: { label: string; tone: ListStatusTone } =
+    !itemBlind.isValid || !readiness.priceBandValid
+      ? { label: "확인 필요", tone: "warn" }
+      : item.status === "sent"
+      ? { label: hasDeliveryLog ? "전달 기록됨" : TERMS.statusPublished, tone: "sent" }
+      : isCardReady
+      ? { label: "준비 완료", tone: "ready" }
+      : { label: TERMS.statusDraft, tone: "draft" };
   const rowTitle =
     item.awaitingMemoGeneration && !item.region
       ? "새 메모 · 딜카드 작성 중"
       : item.title || "새 딜카드";
-  return { itemBlind, isCardReady, statusTitle, simpleStatus, rowTitle };
+  return { itemBlind, isCardReady, readiness, statusTitle, simpleStatus, rowTitle };
 }
 
 export function isBlankDealCardDraft(item: BuildingListItem | null | undefined): boolean {

@@ -6,26 +6,75 @@ import {
   type InboxThreadItem,
   formatDispatchChannelLabel,
   formatDispatchStatusBadge,
+  isAnonymousViewerThread,
 } from "./inbox-types";
 
 export interface InboxDispatchTimelineProps {
   thread: InboxThreadItem;
   callNote: string;
+  callbackAt?: string;
+  callbackAction?: "call" | "tour" | "send_material" | "";
   busyAction: string | null;
   onCallNoteChange: (next: string) => void;
+  onCallbackAtChange?: (next: string) => void;
+  onCallbackActionChange?: (next: "call" | "tour" | "send_material" | "") => void;
   onSaveCallNote: () => void;
+  onUpdateCallbackStatus?: (
+    status: "completed" | "snoozed" | "cancelled",
+    snoozeAt?: string
+  ) => void;
 }
 
 type ActivityFilterKind = "all" | "send" | "view" | "memo";
 
+function formatCallbackActionLabel(action?: string): string {
+  if (action === "call") return "전화 연락";
+  if (action === "tour") return "현장 임장";
+  if (action === "send_material") return "자료 전달";
+  return "후속 연락";
+}
+
+function getEventProvenanceBadge(ev: InboxThreadItem["events"][number]): {
+  label: string;
+  cls: string;
+} {
+  if (ev.eventType === "gate_request") {
+    return {
+      label: "고객 문의",
+      cls: "border border-amber-300 bg-amber-50 text-amber-950",
+    };
+  }
+  const isBrokerMemo =
+    ev.id.startsWith("ev-note-") ||
+    ev.description.startsWith("통화 기록:") ||
+    ev.description.includes("고객 직접 등록") ||
+    ev.eventType === "share";
+  if (isBrokerMemo) {
+    return {
+      label: "중개사 메모",
+      cls: "border border-slate-300 bg-slate-100 text-slate-800",
+    };
+  }
+  return {
+    label: "자료 열람",
+    cls: "border border-blue-200 bg-blue-50 text-[#1E3A8A]",
+  };
+}
+
 export function InboxDispatchTimeline({
   thread,
   callNote,
+  callbackAt = "",
+  callbackAction = "",
   busyAction,
   onCallNoteChange,
+  onCallbackAtChange,
+  onCallbackActionChange,
   onSaveCallNote,
+  onUpdateCallbackStatus,
 }: InboxDispatchTimelineProps) {
   const [activityFilter, setActivityFilter] = React.useState<ActivityFilterKind>("all");
+  const isAnon = isAnonymousViewerThread(thread);
 
   React.useEffect(() => {
     setActivityFilter("all");
@@ -87,12 +136,63 @@ export function InboxDispatchTimeline({
         </div>
       )}
 
+      {thread.nextCallback?.confirmed && thread.nextCallback.status === "scheduled" && (
+        <div
+          data-testid="inbox-confirmed-callback-card"
+          className="rounded-lg border border-blue-300 bg-blue-50 p-3 space-y-2"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-sm font-bold text-[#1E3A8A]">
+              📅 다음 연락 약속(확정) · {formatCallbackActionLabel(thread.nextCallback.action)}
+            </span>
+            <span className="text-sm font-bold text-[#1D4ED8]">
+              {formatListDate(thread.nextCallback.at)}
+            </span>
+          </div>
+          {onUpdateCallbackStatus && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                data-testid="inbox-callback-complete-btn"
+                disabled={Boolean(busyAction)}
+                onClick={() => onUpdateCallbackStatus("completed")}
+                className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-emerald-300 bg-white px-3 py-1 text-sm font-bold text-[#047857] hover:bg-emerald-50 disabled:opacity-50 cursor-pointer"
+              >
+                완료
+              </button>
+              <button
+                type="button"
+                data-testid="inbox-callback-snooze-btn"
+                disabled={Boolean(busyAction)}
+                onClick={() => {
+                  const baseMs = Date.parse(thread.nextCallback?.at || "") || Date.now();
+                  const nextIso = new Date(baseMs + 24 * 3600_000).toISOString().slice(0, 16);
+                  onUpdateCallbackStatus("snoozed", nextIso);
+                }}
+                className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-[#CBD5E1] bg-white px-3 py-1 text-sm font-bold text-[#334155] hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+              >
+                내일로 미루기
+              </button>
+              <button
+                type="button"
+                data-testid="inbox-callback-cancel-btn"
+                disabled={Boolean(busyAction)}
+                onClick={() => onUpdateCallbackStatus("cancelled")}
+                className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-rose-200 bg-white px-3 py-1 text-sm font-bold text-[#991B1B] hover:bg-rose-50 disabled:opacity-50 cursor-pointer"
+              >
+                약속 취소
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
       <div>
         <label
           htmlFor="inbox-call-note-input"
           className="mb-1.5 block text-sm font-bold text-[#334155]"
         >
-          ✍️ 통화 · 상담 메모 남기기
+          {isAnon ? "✍️ 이 매물의 내부 메모 남기기" : "✍️ 통화 · 상담 메모 남기기"}
         </label>
         <div className="flex flex-col gap-2 sm:flex-row">
           <input
@@ -108,7 +208,11 @@ export function InboxDispatchTimeline({
                 onSaveCallNote();
               }
             }}
-            placeholder="예: 금주 금요일 오후 현장 답사 희망"
+            placeholder={
+              isAnon
+                ? "예: 이 매물 열람 흐름 내부 참고 메모"
+                : "예: 금주 금요일 오후 현장 답사 희망"
+            }
             className="min-h-[48px] flex-1 min-w-0 rounded-md border border-[#94A3B8] bg-white px-3.5 py-2 text-base font-medium text-[#1D1D1F] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 focus:outline-none"
           />
           <button
@@ -121,13 +225,60 @@ export function InboxDispatchTimeline({
             메모 저장
           </button>
         </div>
+
+        {!isAnon && (
+          <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="inbox-callback-at-input"
+                className="mb-1 block text-sm font-semibold text-[#475569]"
+              >
+                다음 연락 약속(확정 · 선택)
+              </label>
+              <input
+                id="inbox-callback-at-input"
+                data-testid="inbox-callback-at-input"
+                type="datetime-local"
+                value={callbackAt}
+                onChange={(e) => onCallbackAtChange?.(e.target.value)}
+                className="min-h-[44px] w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 text-sm font-medium text-[#1D1D1F] focus:border-[#1D4ED8] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="inbox-callback-action-select"
+                className="mb-1 block text-sm font-semibold text-[#475569]"
+              >
+                약속 유형 (선택)
+              </label>
+              <select
+                id="inbox-callback-action-select"
+                data-testid="inbox-callback-action-select"
+                value={callbackAction}
+                onChange={(e) =>
+                  onCallbackActionChange?.(
+                    e.target.value as "call" | "tour" | "send_material" | ""
+                  )
+                }
+                className="min-h-[44px] w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 text-sm font-medium text-[#1D1D1F] focus:border-[#1D4ED8] focus:outline-none"
+              >
+                <option value="">선택 안 함 (일반 메모)</option>
+                <option value="call">전화 연락</option>
+                <option value="tour">현장 임장</option>
+                <option value="send_material">자료 전달</option>
+              </select>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* 통합 활동 타임라인 필터 */}
       <div className="border-t border-[#E2E8F0] pt-3 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-base font-bold text-[#1D1D1F]">
-            🕒 이 고객과 주고받은 기록
+            {isAnon
+              ? "🕒 이 매물의 내부 메모 · 익명 열람 기록"
+              : "🕒 이 고객과의 상담 기록"}
           </h3>
           {(isBounced || isComplained) && (
             <span
@@ -243,7 +394,9 @@ export function InboxDispatchTimeline({
         {/* 열람 및 상담 기록 */}
         {showEvents && (
           <div className="space-y-2 border-t border-[#E2E8F0] pt-3">
-            <h4 className="text-sm font-bold text-[#334155]">열람 및 상담 기록</h4>
+            <h4 className="text-sm font-bold text-[#334155]">
+              {isAnon ? "이 매물의 내부 메모 · 익명 열람 기록" : "열람 및 상담 기록"}
+            </h4>
             <ul className="space-y-2">
               {filteredEvents.length === 0 ? (
                 <li
@@ -260,26 +413,35 @@ export function InboxDispatchTimeline({
                   </p>
                 </li>
               ) : (
-                filteredEvents.map((ev) => (
-                  <li
-                    key={ev.id}
-                    className="flex items-start justify-between gap-2.5 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] p-3"
-                  >
-                    <div className="min-w-0 flex-1 space-y-0.5">
-                      <p className="text-sm font-medium text-slate-900 break-words">
-                        {ev.description}
-                      </p>
-                      {ev.sectionName && (
-                        <p className="text-sm text-slate-600">
-                          열람 섹션: {ev.sectionName}
+                filteredEvents.map((ev) => {
+                  const provenance = getEventProvenanceBadge(ev);
+                  return (
+                    <li
+                      key={ev.id}
+                      className="flex items-start justify-between gap-2.5 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] p-3"
+                    >
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <span
+                          data-testid={`inbox-event-provenance-${ev.id}`}
+                          className={`inline-flex items-center rounded px-2 py-0.5 text-sm font-bold ${provenance.cls}`}
+                        >
+                          {provenance.label}
+                        </span>
+                        <p className="text-sm font-medium text-slate-900 break-words">
+                          {ev.description}
                         </p>
-                      )}
-                    </div>
-                    <span className="shrink-0 text-sm text-slate-500 whitespace-nowrap">
-                      {ev.timestamp}
-                    </span>
-                  </li>
-                ))
+                        {ev.sectionName && (
+                          <p className="text-sm text-slate-600">
+                            열람 섹션: {ev.sectionName}
+                          </p>
+                        )}
+                      </div>
+                      <span className="shrink-0 text-sm text-slate-500 whitespace-nowrap">
+                        {ev.timestamp}
+                      </span>
+                    </li>
+                  );
+                })
               )}
             </ul>
           </div>

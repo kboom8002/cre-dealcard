@@ -217,15 +217,22 @@ export function getDefaultSectionsForCadence(
   ];
 }
 
+export interface TitlePresetGroundingOptions {
+  selectedIssues?: ReadonlyArray<{ title: string; sentiment?: string }>;
+  toneDecisionApplied?: "positive" | "neutral" | "negative";
+  regionFocus?: string;
+}
+
 /**
  * 중개인 이름 + 자주 쓰는 뉴스레터 제목 프리셋 생성기 (주기별 맞춤)
- * - 제목 작성이 부담스러운 중개인이 원클릭으로 선택 후 자유롭게 수정할 수 있도록 4종을 반환한다.
+ * - 근거 이슈·톤 판정에 맞춰 과장된 수식("매수 문의 늘어난" 등)을 피하고 사실 중심으로 4종을 반환한다.
  */
 export function buildNewsletterTitlePresets(
   brokerName: string | null | undefined,
   cadence: NewsletterCadence,
   month?: number,
   toneStance?: "positive" | "neutral" | "negative",
+  grounding?: TitlePresetGroundingOptions,
 ): string[] {
   const raw = typeof brokerName === "string" ? brokerName.trim() : "";
   const cleanName = raw.replace(/\s*(공인)?중개사(?:의)?$/u, "").trim();
@@ -235,7 +242,27 @@ export function buildNewsletterTitlePresets(
       ? Math.max(1, Math.min(12, Math.floor(month)))
       : kstParts().month;
 
-  if (toneStance === "negative") {
+  // 선택된 이슈·톤 결정 근거가 긍정 톤을 뒷받침하지 못하면 중립·사실 톤으로 낮춘다
+  let effectiveTone = toneStance;
+  if (grounding?.toneDecisionApplied) {
+    effectiveTone = grounding.toneDecisionApplied;
+  } else if (
+    effectiveTone === "positive" &&
+    Array.isArray(grounding?.selectedIssues) &&
+    grounding.selectedIssues.length > 0
+  ) {
+    const bullishCount = grounding.selectedIssues.filter(
+      (i) => i.sentiment === "bullish",
+    ).length;
+    const bearishCount = grounding.selectedIssues.filter(
+      (i) => i.sentiment === "bearish",
+    ).length;
+    if (bullishCount === 0 || bearishCount > bullishCount) {
+      effectiveTone = "neutral";
+    }
+  }
+
+  if (effectiveTone === "negative") {
     if (cadence === "daily") {
       return [
         `${prefix} 오늘 빌딩 공실·수지 점검 리포트`,
@@ -260,28 +287,30 @@ export function buildNewsletterTitlePresets(
     ];
   }
 
-  if (toneStance === "positive") {
+  if (effectiveTone === "positive") {
+    const regionChip = grounding?.regionFocus?.split(",")[0]?.trim();
+    const regionLead = regionChip ? `${regionChip} ` : "";
     if (cadence === "daily") {
       return [
-        `${prefix} 오늘 아침 우량 빌딩 선점 소식`,
-        `${prefix} 매수 활기 도는 오늘의 빌딩 브리핑`,
+        `${prefix} 오늘 ${regionLead}우량 빌딩 선별 소식`,
+        `${prefix} 임대수익·입지 중심 오늘의 빌딩 브리핑`,
         `${prefix} 오늘 눈여겨볼 역세권 추천 빌딩`,
-        `${prefix} 금리 완화 흐름 속 일간 빌딩 동향`,
+        `${prefix} 금리·거래 흐름 속 일간 빌딩 동향`,
       ];
     }
     if (cadence === "weekly") {
       return [
-        `${prefix} 이번 주 우량 빌딩 선점 브리핑`,
-        `${prefix} 매수 문의 늘어난 주간 빌딩 소식`,
+        `${prefix} 이번 주 ${regionLead}우량 빌딩 선별 브리핑`,
+        `${prefix} 실수요·우량 임차 중심 주간 빌딩 소식`,
         `${prefix} 이번 주 눈여겨볼 추천 빌딩 리포트`,
-        `${prefix} 회복 흐름 타는 주간 빌딩 핵심 동향`,
+        `${prefix} 핵심 상권 중심 주간 빌딩 주요 동향`,
       ];
     }
     return [
-      `${prefix} ${m}월 우량 빌딩 선점 브리핑`,
-      `${prefix} 매수 활기 도는 이달의 빌딩 소식`,
+      `${prefix} ${m}월 ${regionLead}우량 빌딩 선별 브리핑`,
+      `${prefix} 실수요·임대 안정 중심 이달의 빌딩 소식`,
       `${prefix} ${m}월 눈여겨볼 추천 빌딩 리포트`,
-      `${prefix} 회복 흐름 속 상업용 빌딩 동향`,
+      `${prefix} 핵심 상권 중심 상업용 빌딩 동향`,
     ];
   }
 

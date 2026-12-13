@@ -250,7 +250,7 @@ describe("Phase 2 Wave 4 UI/UX Co-Evolution Regressions", () => {
 
     expect(container.querySelector('[data-testid="inbox-hot-only-chip"]')).toBeNull();
     const edBanner = container.querySelector('[data-testid="inbox-newsletter-edition-banner"]');
-    expect(edBanner?.textContent).toContain("2026년 12월 1주차 주간호 구독·열람 고객");
+    expect(edBanner?.textContent).toContain("2026년 12월 1주차 주간호 열람 고객");
 
     await act(async () => {
       root.render(
@@ -278,7 +278,7 @@ describe("Phase 2 Wave 4 UI/UX Co-Evolution Regressions", () => {
     );
   });
 
-  it("[UX-NL] labels draft previews as '발행 예정' (never '발행') and wires Step 4 edition handoff to Inbox", async () => {
+  it("[UX-NL] labels draft previews with reference date and no-schedule notice (never '발행') and wires Step 4 edition handoff to Inbox", async () => {
     await act(async () => {
       root.render(
         <NewsletterPreviewCard
@@ -305,7 +305,9 @@ describe("Phase 2 Wave 4 UI/UX Co-Evolution Regressions", () => {
       );
     });
 
-    expect(container.textContent).toContain("발행 예정");
+    expect(container.textContent).toContain("기준일");
+    expect(container.textContent).toContain("예약 없음");
+    expect(container.textContent).not.toContain("발행 ·");
     expect(container.textContent).toContain("부동산뉴스");
 
     await act(async () => {

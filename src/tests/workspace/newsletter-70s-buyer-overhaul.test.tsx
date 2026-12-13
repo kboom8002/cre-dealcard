@@ -280,7 +280,7 @@ describe("요구사항 4: 70대 매수자 쉬운 말투 + 44/74자 예산 + 잘�
     expect(humanized).toContain("기존 대출 갈아타기");
     expect(humanized).toContain("내 돈 대비 실제 수익률");
     expect(humanized).toContain("수리·임차 개선");
-    expect(humanized).toContain("대표 매장");
+    expect(humanized).toContain("플래그십");
     expect(humanized).toContain("미술품 전시·절세");
     expect(humanized).toContain("디지털 건물 관리");
   });

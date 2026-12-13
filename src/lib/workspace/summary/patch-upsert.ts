@@ -80,6 +80,21 @@ export async function handlePatchWorkspaceUpsert(
       ? body.generationSource
       : card4.generationSource;
 
+  const isExplicitPublish = body?.status === "sent" || body?.status === "published";
+  if ((card4.priceBand && card4.priceBand.trim().length > 0) || isExplicitPublish) {
+    const bandCheck = validateBlindPriceBand(card4.priceBand);
+    if (!bandCheck.valid) {
+      return NextResponse.json(
+        {
+          ok: false,
+          code: "BLIND_PRICE_BAND_INVALID",
+          error: bandCheck.reason || "블라인드 가격 구간 형식을 확인해 주세요.",
+        },
+        { status: 422 }
+      );
+    }
+  }
+
   const blindCheck = validateBlindPoints(
     [
       ...(Array.isArray(card4.points) ? card4.points : []),
@@ -87,7 +102,6 @@ export async function handlePatchWorkspaceUpsert(
       card4.use || "",
       card4.headline || "",
       card4.area || "",
-      card4.priceBand || "",
     ],
     { region: card4.region, assetType: card4.use }
   );
@@ -102,21 +116,6 @@ export async function handlePatchWorkspaceUpsert(
       },
       { status: 422 }
     );
-  }
-
-  const isExplicitPublish = body?.status === "sent" || body?.status === "published";
-  if ((card4.priceBand && card4.priceBand.trim().length > 0) || isExplicitPublish) {
-    const bandCheck = validateBlindPriceBand(card4.priceBand);
-    if (!bandCheck.valid) {
-      return NextResponse.json(
-        {
-          ok: false,
-          code: "BLIND_PRICE_BAND_INVALID",
-          error: bandCheck.reason || "블라인드 가격 구간 형식을 확인해 주세요.",
-        },
-        { status: 422 }
-      );
-    }
   }
 
   const normalizedCard4 = normalizeDealCardCopy(card4, { fillHeadline: true });
@@ -411,12 +410,21 @@ export async function handlePatchWorkspaceUpsert(
     if (!preservePublishedState && "hasUnpublishedEdits" in existingDraftPayload) {
       delete existingDraftPayload.hasUnpublishedEdits;
     }
+    const incomingManagementName =
+      typeof body?.managementName === "string" ? body.managementName.trim() : undefined;
+    const incomingInternalCode =
+      typeof body?.internalCode === "string" ? body.internalCode.trim() : undefined;
     const draftPayload = {
       ...existingDraftPayload,
-      card4: outCard4,
+      card4: {
+        ...outCard4,
+        ...(card4.disclosurePolicy ? { disclosurePolicy: card4.disclosurePolicy } : {}),
+      },
       ...(incomingPrivateMemo !== undefined ? { memoText: incomingPrivateMemo } : {}),
       ...(syncedPairedMemoId ? { pairedMemoId: syncedPairedMemoId } : {}),
       ...(incomingGenSource ? { generationSource: incomingGenSource } : {}),
+      ...(incomingManagementName !== undefined ? { managementName: incomingManagementName } : {}),
+      ...(incomingInternalCode !== undefined ? { internalCode: incomingInternalCode } : {}),
       brokerProfile: brokerProfileMeta || existingDraftPayload.brokerProfile || null,
       ...(preservePublishedState ? { hasUnpublishedEdits: true } : {}),
     };

@@ -266,5 +266,14 @@ describe('WP-P1-02: Blind-Guard & k-Anonymity Validation', () => {
       expect(safeRes.isValid).toBe(true);
       expect(safeRes.violations).toHaveLength(0);
     });
+
+    it('preserves Korean instrumental nouns with ~로 and compound floor numbers (건물로, 1·2층에)', () => {
+      const input =
+        '홍대입구역 도보 4분 거리의 코너 건물로 1·2층에 대형 프랜차이즈가 입점해 있습니다.';
+      const cleaned = cleanBlindPoints([input])[0];
+      expect(cleaned).toContain('건물로');
+      expect(cleaned).toContain('1·2층');
+      expect(cleaned).not.toContain('인근·2층');
+    });
   });
 });

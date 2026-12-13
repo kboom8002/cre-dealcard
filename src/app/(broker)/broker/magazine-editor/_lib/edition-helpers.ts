@@ -320,6 +320,7 @@ export async function dispatchEditionDistribution(params: {
   effectiveSlotSlug: string;
   publicUrl: string;
   scheduleMorning?: boolean;
+  clientRequestId?: string;
   isUuidLike: (val: string | null | undefined) => boolean;
 }): Promise<{
   distAttempted: boolean;
@@ -338,6 +339,7 @@ export async function dispatchEditionDistribution(params: {
     effectiveSlotSlug,
     publicUrl,
     scheduleMorning,
+    clientRequestId,
     isUuidLike,
   } = params;
 
@@ -360,6 +362,7 @@ export async function dispatchEditionDistribution(params: {
           date: savedIssueDate,
           target: targetSegment,
           ...(scheduleMorning ? { scheduleMorning: true } : {}),
+          ...(clientRequestId ? { clientRequestId } : {}),
         }),
       });
       distStatus = distRes.status;
@@ -390,8 +393,10 @@ export async function dispatchEditionDistribution(params: {
         : `웹 발행을 완료했습니다. (${kstLabel} 오전 08:30 예약 발송 기준 등록 · 대기열 ${queuedCount}건)`;
     outcome = {
       ...outcome,
-      title: `오전 08:30 예약 발송 등록 (${kstLabel})`,
+      title: `오전 08:30 예약 발송 확정 (${kstLabel})`,
       message: msg,
+      scheduledForIso,
+      channelLabel: "이메일",
     };
   }
 

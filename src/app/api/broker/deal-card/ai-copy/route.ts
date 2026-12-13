@@ -28,9 +28,12 @@ import {
 import { requireBroker } from '@/lib/auth-guard';
 import {
   cleanBlindPoints,
-  stripSubjectiveNumericSpin,
   validateBlindPoints,
 } from '@/lib/deal-card/blind-guard';
+import {
+  finalizeDealCardCopyLine,
+  selectNonRedundantDealCardPoints,
+} from '@/lib/deal-card/ai-copy-finalize';
 import { parseKoreanPriceKrw } from '@/lib/deal-card/price-band';
 import { enrichDealCardPublicFacts } from '@/lib/deal-card/public-fact-enricher';
 import { getMarketDefaults } from '@/domain/ontology/market-data-provider';
@@ -43,20 +46,14 @@ import {
   type DealCardPointCandidate,
 } from '@/lib/deal-card/ai-copy-schema';
 import {
-  DEAL_CARD_HEADLINE_MAX,
   DEAL_CARD_LINE_MAX,
   GENERIC_POINT_FALLBACKS,
   deriveDealCardHeadline,
-  isCompleteDealCardLine,
   pickFreshDealCardHeadline,
-  repairDealCardLine,
   repairDealCardPoints,
-  stripChipRepetition,
   stripUngroundedNumbers,
 } from '@/lib/deal-card/copy-limits';
-import { getFieldStrengthTagsForPosture } from '@/lib/deal-card/field-strength-tags';
 import { POSTURE_LABELS } from '@/lib/ux/lexicon';
-import { humanizeSeniorBrokerTone } from '@/domain/building/mobile-im/broker-sales-tone-lexicon';
 import { createModuleLogger } from '@/lib/logger';
 import {
   buildAiUnavailable503Response,
@@ -281,36 +278,21 @@ export async function POST(req: NextRequest) {
       warnings.add(WARN_FALLBACK);
     }
 
-    /** 결정적 후처리: 근거 → 블라인드 → 비장점/미검증 스펙 차단 → (제목) 칩 중복 → 22자 교정 → 엄격 검증 */
+    /** 결정적 후처리 SSOT (`src/lib/deal-card/ai-copy-finalize.ts`) */
+    const isDevSiteAsset =
+      input.posture === 'value_add' && /신축부지|개발부지/.test(`${effectiveUse} ${prompt.factContext}`);
     const finalizeLine = (rawLine: string | undefined, isHeadline: boolean): string => {
-      const text = String(rawLine ?? '').trim();
-      if (!text) return '';
-      const { cleaned, stripped } = stripUngroundedNumbers(text, prompt.factContext);
-      if (stripped.length > 0) warnings.add(WARN_NUMBERS);
-      let line = humanizeSeniorBrokerTone(
-        rewriteDealCardBlindPlaceholders(cleanBlindPoints([cleaned || ''])[0] || ''),
-      );
-      line = stripSubjectiveNumericSpin(line)
-        .replace(/시세\s*대비\s*급매/g, '합리적 매입 조건')
-        .replace(/급매로\s*나온\s*/g, '')
-        .replace(/급매\s*(?=근생|빌딩|사옥|오피스|상가|매물|꼬마)/g, '')
-        .replace(/\s+급매$/g, ' 매입 협의')
-        .replace(/\s+,/g, ',')
-        .replace(/\s+/g, ' ')
-        .trim();
-      if (isHeadline) line = stripChipRepetition(line, { region: effectiveRegion, use: effectiveUse });
-      const lineBudget = isHeadline ? DEAL_CARD_HEADLINE_MAX : DEAL_CARD_LINE_MAX;
-      const repaired = repairDealCardLine(line, { max: lineBudget });
-      if (repaired !== line.trim()) warnings.add(WARN_REPAIRED);
-      const blind = validateBlindPoints([repaired]);
-      const safe = rewriteDealCardBlindPlaceholders(
-        blind.isValid ? repaired : repairDealCardLine(blind.cleanedPoints[0] || '', { max: lineBudget }),
-      );
-      if (!isCompleteDealCardLine(safe, lineBudget)) return '';
-      if (!isHeadline && isDisqualifiedDealCardStrength(safe, prompt.factContext)) {
-        return '';
-      }
-      return safe;
+      const finalized = finalizeDealCardCopyLine(rawLine, {
+        isHeadline,
+        region: effectiveRegion,
+        use: effectiveUse,
+        factContext: prompt.factContext,
+        posture: input.posture,
+        isDevSite: isDevSiteAsset,
+      });
+      if (finalized.strippedNumbers.length > 0) warnings.add(WARN_NUMBERS);
+      if (finalized.wasRepaired) warnings.add(WARN_REPAIRED);
+      return finalized.line;
     };
 
     const currentRepaired = repairDealCardPoints(
@@ -447,37 +429,15 @@ export async function POST(req: NextRequest) {
         pushCandidate(fallbackText, undefined, false);
       }
 
-      // 3. 상위 3개 추천 선정 (서로 다른 축 우선)
-      const pickedIndices: number[] = [];
-      const pickedAxes = new Set<DealCardPointAxis>();
-
-      // Pass 1: recommended 플래그 + 축 비중복
-      candidatePool.forEach((c, idx) => {
-        if (pickedIndices.length >= 3) return;
-        if (c.preferredRec && !pickedAxes.has(c.axis)) {
-          pickedIndices.push(idx);
-          pickedAxes.add(c.axis);
-        }
-      });
-      // Pass 2: 축 비중복 보충
-      candidatePool.forEach((c, idx) => {
-        if (pickedIndices.length >= 3) return;
-        if (!pickedIndices.includes(idx) && !pickedAxes.has(c.axis)) {
-          pickedIndices.push(idx);
-          pickedAxes.add(c.axis);
-        }
-      });
-      // Pass 3: 남은 후보 순서대로 3개 채움
-      candidatePool.forEach((_c, idx) => {
-        if (pickedIndices.length >= 3) return;
-        if (!pickedIndices.includes(idx)) {
-          pickedIndices.push(idx);
-        }
-      });
-
-      const pickedSet = new Set(pickedIndices);
-      const recommendedList = pickedIndices.map((idx) => candidatePool[idx]);
-      const reserveList = candidatePool.filter((_c, idx) => !pickedSet.has(idx));
+      // 3. 제목 선계산 후 제목과 중복되지 않는 서로 다른 축 우선으로 상위 3개 추천 선정
+      const precomputedHeadline =
+        input.mode === 'both'
+          ? finalizeLine(llmOut?.headline, true) || input.currentHeadline || ''
+          : input.currentHeadline || '';
+      const { recommendedList, reserveList } = selectNonRedundantDealCardPoints(
+        candidatePool,
+        precomputedHeadline,
+      );
 
       const pts = recommendedList.map((c) => c.text);
       while (pts.length < 3) {

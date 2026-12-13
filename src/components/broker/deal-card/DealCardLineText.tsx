@@ -8,11 +8,12 @@
  * - Server/Client 공용 (훅·이벤트 없음).
  */
 import React from 'react';
+import { KoreanSafeText } from '@/components/common/KoreanSafeText';
 import { repairDealCardLine } from '@/lib/deal-card/copy-limits';
 
 /** 줄바꿈 안전망 클래스 — 클리핑 계열 클래스 금지 (테스트로 고정). */
 export const DEAL_CARD_LINE_SAFE_CLASS =
-  'min-w-0 whitespace-normal break-keep [overflow-wrap:anywhere] leading-snug';
+  'min-w-0 whitespace-normal break-keep [overflow-wrap:break-word] leading-snug';
 
 export const FORBIDDEN_LINE_CLIP_CLASSES = [
   'truncate',
@@ -46,15 +47,39 @@ export function DealCardLineText({
 }: DealCardLineTextProps) {
   const value = (preRepaired ? String(text ?? '').trim() : repairDealCardLine(text, max)) || placeholder;
   const Tag = as;
+  const commaIdx = as === 'p' ? value.indexOf(', ') : -1;
+  const splitParts =
+    commaIdx > 0 && commaIdx < value.length - 3
+      ? [value.slice(0, commaIdx + 1), value.slice(commaIdx + 2)]
+      : null;
+  const useClauseSplit =
+    Boolean(
+      splitParts &&
+        splitParts[0].length <= 16 &&
+        splitParts[1].length <= 16 &&
+        !splitParts[1].includes(', '),
+    );
+  const headingBalanceClass = useClauseSplit ? '' : 'text-balance';
   return (
     <Tag
       data-testid={testId}
       data-single-line-title="true"
       data-line-safe="wrap"
       title={value}
-      className={`${DEAL_CARD_LINE_SAFE_CLASS} ${className}`.trim()}
+      className={`${DEAL_CARD_LINE_SAFE_CLASS} ${headingBalanceClass} ${className}`.trim()}
     >
-      {value}
+      {useClauseSplit && splitParts ? (
+        <>
+          <span className="inline-block">
+            <KoreanSafeText text={splitParts[0]} />
+          </span>{' '}
+          <span className="inline-block">
+            <KoreanSafeText text={splitParts[1]} />
+          </span>
+        </>
+      ) : (
+        <KoreanSafeText text={value} />
+      )}
     </Tag>
   );
 }

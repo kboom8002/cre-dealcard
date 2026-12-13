@@ -165,6 +165,7 @@ export async function distributeMagazine(
       entity_type: 'magazine_editions',
       metadata: {
         broker_id: broker.slug,
+        edition_id: edition.id ?? null,
         issue_date: issueDate,
         dry_run: deps.dryRun ?? isMagazineSendDryRun(),
         total: tally.total,

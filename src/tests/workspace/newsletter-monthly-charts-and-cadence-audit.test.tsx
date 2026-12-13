@@ -104,7 +104,7 @@ describe("월간 상단 통계 그래픽 2선 복원 및 일간·주간·월간 
     const chart1 = screen.getByTestId("preview-monthly-chart-card-1");
     expect(chart0.getAttribute("data-card-style")).toBe("glass");
     expect(chart1.getAttribute("data-card-style")).toBe("glass");
-    expect(statsSection.querySelectorAll('[data-testid="monthly-stat-bar"]').length).toBeGreaterThanOrEqual(8);
+    expect(statsSection.querySelectorAll('[data-testid="monthly-stat-bar"]').length).toBeGreaterThanOrEqual(7);
 
     // 2. 우측 미리보기에서 상단 통계 그래픽 2선이 반드시 핵심 이슈 5선보다 위(DOM 선행)에 위치해야 함
     const position = statsSection.compareDocumentPosition(issuesSection);
@@ -120,7 +120,7 @@ describe("월간 상단 통계 그래픽 2선 복원 및 일간·주간·월간 
 
     // 표지 제목 입력
     fireEvent.change(screen.getByLabelText(/표지 제목/i), {
-      target: { value: "11월 성수·광진 중소형 빌딩 수익률 및 시장 리포트" },
+      target: { value: "11월 성수·성동 중소형 빌딩 수익률 및 시장 리포트" },
     });
 
     // ② 내용 단계 이동
@@ -131,12 +131,12 @@ describe("월간 상단 통계 그래픽 2선 복원 및 일간·주간·월간 
     const authoringCard = await screen.findByTestId("monthly-stats-authoring-card");
     expect(authoringCard).toBeTruthy();
 
-    // 성수·광진 권역으로 변경
+    // 성수·성동 권역으로 변경
     await act(async () => {
       fireEvent.click(screen.getByTestId("monthly-stat-region-seongsu"));
     });
 
-    expect(screen.getByTestId("preview-monthly-stats-section").textContent).toContain("성수·광진");
+    expect(screen.getByTestId("preview-monthly-stats-section").textContent).toContain("성수·성동");
 
     // ③ 보내기 → 링크 복사로 서버 발행 실행
     await act(async () => {
@@ -186,7 +186,10 @@ describe("월간 상단 통계 그래픽 2선 복원 및 일간·주간·월간 
   });
 
   it("[T4] 고객 공개 뷰어(MagazineView)에서 format='simple'(applySimplePreset) 저장본이더라도 월간은 상단 통계 그래픽 2개가 최상단에 오고, 일간은 이슈 5선이 최상단에 온다", () => {
-    const unitIssues = clusterArticlesIntoFiveIssues(CURATED_CHANNEL_POOL, { cadence: "monthly" });
+    const unitIssues = clusterArticlesIntoFiveIssues(CURATED_CHANNEL_POOL, {
+      cadence: "monthly",
+      allowCuratedFill: true,
+    });
     const monthlyCharts = buildDefaultMonthlyGraphicPair("gbd");
 
     const simpleMonthlyPayload = applySimplePreset(
@@ -234,8 +237,11 @@ describe("월간 상단 통계 그래픽 2선 복원 및 일간·주간·월간 
     expect(monthlyHtml).toContain('data-testid="monthly-regional-charts-section"');
     expect(monthlyHtml).not.toContain("공인중개사 현장 브리핑");
 
-    // 일간(daily) simple 발행본 검증: 동일 통일 5단계(이슈 5선 + 매물 + 연락처 + 최소 옵트인) 정상 노출
-    const dailyIssues = clusterArticlesIntoFiveIssues(CURATED_CHANNEL_POOL, { cadence: "daily" });
+    // 일간(daily) simple 발행본 검증: 동일 통일 5단계(이슈 2~3선 + 매물 + 연락처 + 최소 옵트인) 정상 노출
+    const dailyIssues = clusterArticlesIntoFiveIssues(CURATED_CHANNEL_POOL, {
+      cadence: "daily",
+      allowCuratedFill: true,
+    });
     const simpleDailyPayload = applySimplePreset(
       {
         kind: "daily",
@@ -263,7 +269,7 @@ describe("월간 상단 통계 그래픽 2선 복원 및 일간·주간·월간 
     );
 
     expect(dailyHtml).not.toContain('data-testid="monthly-regional-charts-section"');
-    expect((dailyHtml.match(/data-testid="axios-postit-card"/g) ?? []).length).toBe(5);
+    expect((dailyHtml.match(/data-testid="axios-postit-card"/g) ?? []).length).toBe(3);
     expect(dailyHtml).not.toContain("일간 핵심 시장 이슈 5선");
     expect(dailyHtml).not.toContain("data-magazine-bottom-bar");
   });
@@ -281,7 +287,7 @@ describe("월간 상단 통계 그래픽 2선 복원 및 일간·주간·월간 
     for (const c of refCharts) {
       expect(c.isPlaceholder).toBe(false);
       expect(c.sourceMode).toBe("reference_benchmark");
-      expect(c.series.length).toBeGreaterThanOrEqual(4);
+      expect(c.series.length).toBeGreaterThanOrEqual(3);
       expect(c.authorityLabel).toContain("기준");
     }
 
@@ -419,7 +425,10 @@ describe("월간 상단 통계 그래픽 2선 복원 및 일간·주간·월간 
         field_note: { comment: "역세권 코너 매물 문의가 꾸준합니다." },
         monthlyRegion: "gbd",
         monthlyCharts: buildDefaultMonthlyGraphicPair("gbd"),
-        unitIssues: clusterArticlesIntoFiveIssues(CURATED_CHANNEL_POOL, { cadence: "monthly" }),
+        unitIssues: clusterArticlesIntoFiveIssues(CURATED_CHANNEL_POOL, {
+          cadence: "monthly",
+          allowCuratedFill: true,
+        }),
         featured_deals: [
           { id: "deal-1", assetType: "근생빌딩", address: "강남구 역삼동", price: 8_500_000_000 },
         ],

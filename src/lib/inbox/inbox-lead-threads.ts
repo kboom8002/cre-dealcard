@@ -19,6 +19,7 @@ export interface ThreadBuildContext {
   callNotesByThreadId: Map<string, Array<{ id: string; description: string; timestamp: string; createdAt?: string }>>;
   decisionByThreadId: Map<string, { decision: 'approved' | 'rejected' | 'pending' | 'submitted'; shareToken?: string; createdAt?: string }>;
   revokedByThreadId: Map<string, { revoked: boolean; revokedAt?: string; shareToken?: string }>;
+  nextCallbackByThreadId?: Map<string, { at: string; action?: string; confirmed: boolean; status: 'scheduled' | 'completed' | 'snoozed' | 'cancelled' }>;
   issuedTokenByThreadId: Map<string, string>;
   newsletterStateByKey: Map<string, { subscribed: boolean; createdAtMs: number }>;
   shareLinks: any[];
@@ -32,6 +33,7 @@ export interface ThreadBuildContext {
   buildingTitleById: Map<string, string>;
   imBuildingIdSet?: Set<string>;
   dealCardBuildingIdSet?: Set<string>;
+  archivedThreadIds?: Set<string>;
   isThreadArchived: (id: string) => boolean;
 }
 
@@ -57,8 +59,15 @@ export function aggregateThreadViews(
             (v) => v.building_id && String(v.building_id) === bIdStr && (!v.recipientId || v.recipientId === tid)
           )
         : [];
-  const openEvents = scopedViews.filter((v) => !(v.dwellSeconds > 0));
-  const openCount = scopedViews.length === 0 ? 0 : openEvents.length > 0 ? openEvents.length : scopedViews.length;
+  const openEvents = scopedViews.filter((v) => !(v.dwellSeconds > 0) && v.eventPhase !== 'dwell');
+  const openCount =
+    scopedViews.length === 0
+      ? 0
+      : openEvents.length > 0
+        ? openEvents.length
+        : scopedViews.some((v) => v.eventPhase === 'dwell' || v.dwellSeconds > 0)
+          ? 1
+          : scopedViews.length;
   const dwellSeconds = scopedViews.reduce(
     (acc, v) => acc + (typeof v.dwellSeconds === 'number' ? v.dwellSeconds : 0),
     0
@@ -159,6 +168,18 @@ export function appendGateAndInquiryThreads(
     const threadCallNotes = callNotesByThreadId.get(tid) || [];
     const baseRequestMsg = gr.cleanMessage || gr.reason || 'IM 열람을 요청했습니다.';
     const threadEvents: any[] = [
+      ...viewStats.scopedViews.map((v: any) => ({
+        id: `ev-view-${String(v.id || '')}`,
+        eventType: Number(v.dwellSeconds ?? 0) > 0 ? ('dwell' as const) : ('open' as const),
+        sourceEventType: typeof v.event_type === 'string' ? v.event_type : undefined,
+        ...(typeof v.editionId === 'string' && v.editionId ? { editionId: v.editionId } : {}),
+        description:
+          Number(v.dwellSeconds ?? 0) > 0
+            ? `자료 ${Number(v.dwellSeconds)}초 열람${v.sectionViewed ? ` (${formatImSectionLabel(v.sectionViewed)})` : ''}`
+            : `${v.sectionName || formatImSectionLabel(v.sectionViewed) || v.label || '상세 자료를 열람했습니다'}`,
+        timestamp: formatRelativeKo(typeof v.created_at === 'string' ? v.created_at : '') || '방금',
+        sectionName: v.sectionName || formatImSectionLabel(v.sectionViewed),
+      })),
       ...threadCallNotes.map((n) => ({
         id: n.id,
         eventType: 'dwell' as const,
@@ -307,6 +328,12 @@ export function appendGateAndInquiryThreads(
       continue;
     }
 
+    const resolvedNextCallback = ctx.nextCallbackByThreadId?.get(tid);
+    const resolvedIsArchived = Boolean(
+      ctx.archivedThreadIds &&
+        (ctx.archivedThreadIds.has(tid) || ctx.archivedThreadIds.has(tid.replace(/^srv-/, '')))
+    );
+
     threads.push({
       id: tid,
       clientName: resolvedName,
@@ -361,6 +388,17 @@ export function appendGateAndInquiryThreads(
         : ('none' as const),
       ...(resolvedHasIm !== undefined ? { hasIm: resolvedHasIm } : {}),
       ...(resolvedHasDealCard !== undefined ? { hasDealCard: resolvedHasDealCard } : {}),
+      ...(resolvedIsArchived ? { isArchived: true } : {}),
+      ...(resolvedNextCallback
+        ? {
+            nextCallback: {
+              at: resolvedNextCallback.at,
+              action: resolvedNextCallback.action || '',
+              confirmed: resolvedNextCallback.confirmed,
+              status: resolvedNextCallback.status,
+            },
+          }
+        : {}),
       events: threadEvents,
     });
   }
@@ -456,12 +494,19 @@ export function appendViewerThreads(ctx: ThreadBuildContext) {
         : '';
     const viewCallNotes = callNotesByThreadId.get(tid) || [];
 
-    const viewOpenEvents = group.filter((g) => !(g.dwellSeconds > 0));
-    const viewOpenCount = viewOpenEvents.length > 0 ? viewOpenEvents.length : group.length;
+    const viewOpenEvents = group.filter((g) => !(g.dwellSeconds > 0) && g.eventPhase !== 'dwell');
+    const viewOpenCount =
+      viewOpenEvents.length > 0
+        ? viewOpenEvents.length
+        : group.some((g) => g.eventPhase === 'dwell' || g.dwellSeconds > 0)
+          ? 1
+          : group.length;
     const viewDwellSeconds = group.reduce(
       (sum, g) => sum + (typeof g.dwellSeconds === 'number' ? g.dwellSeconds : 0),
       0
     );
+    const resolvedViewCallback = ctx.nextCallbackByThreadId?.get(tid);
+    const resolvedViewArchived = Boolean(ctx.archivedThreadIds?.has(tid));
 
     threads.push({
       id: tid,
@@ -471,7 +516,7 @@ export function appendViewerThreads(ctx: ThreadBuildContext) {
       transactionalBasis: null,
       hasTransactionalBasis: false,
       requesterCompany: '',
-      cleanMessage: '상세 자료를 열람했습니다',
+      cleanMessage: '',
       clientGrade: '일반' as const,
       isVip: false,
       clientRole: 'buyer' as InboxCrmClientRole,
@@ -501,11 +546,7 @@ export function appendViewerThreads(ctx: ThreadBuildContext) {
       dwellSeconds: viewDwellSeconds,
       lastViewedAt: first.created_at || null,
       isRead: true,
-      status: isRevoked
-        ? ('revoked' as const)
-        : viewOpenCount >= 3 || viewDwellSeconds >= 90
-          ? ('high_interest' as const)
-          : ('active' as const),
+      status: isRevoked ? ('revoked' as const) : ('active' as const),
       shareToken: resolvedShareToken,
       shareUrl: resolvedShareUrl,
       hasCorrectionNotice: Boolean(corrMsg),
@@ -519,6 +560,17 @@ export function appendViewerThreads(ctx: ThreadBuildContext) {
       newsletterSubscribed: Boolean(newsletterStateByKey.get(tid)?.subscribed),
       ...(resolvedHasIm !== undefined ? { hasIm: resolvedHasIm } : {}),
       ...(resolvedHasDealCard !== undefined ? { hasDealCard: resolvedHasDealCard } : {}),
+      ...(resolvedViewArchived ? { isArchived: true } : {}),
+      ...(resolvedViewCallback
+        ? {
+            nextCallback: {
+              at: resolvedViewCallback.at,
+              action: resolvedViewCallback.action || '',
+              confirmed: resolvedViewCallback.confirmed,
+              status: resolvedViewCallback.status,
+            },
+          }
+        : {}),
       events: [
         ...viewCallNotes.map((n) => ({
           id: n.id,
@@ -529,6 +581,8 @@ export function appendViewerThreads(ctx: ThreadBuildContext) {
         ...group.map((g) => ({
           id: `ev-${g.id}`,
           eventType: 'open' as const,
+          sourceEventType: typeof g.event_type === 'string' ? g.event_type : undefined,
+          ...(typeof g.editionId === 'string' && g.editionId ? { editionId: g.editionId } : {}),
           description: g.sectionName ? `${g.sectionName} 열람` : g.label || '상세 자료를 열람했습니다',
           timestamp: formatRelativeKo(g.created_at) || '방금',
           sectionName: g.sectionName,

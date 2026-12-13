@@ -63,6 +63,7 @@ export interface DealCardListColumnProps {
   isHydrated?: boolean;
   loadError?: string | null;
   onRetryLoad?: () => void;
+  activeItemLabel?: string | null;
 }
 
 export function DealCardListColumn({
@@ -98,6 +99,7 @@ export function DealCardListColumn({
   isHydrated = true,
   loadError = null,
   onRetryLoad,
+  activeItemLabel = null,
 }: DealCardListColumnProps) {
   const includeMemosInSimpleList =
     originGroupFilter === "unconverted_memo" ||
@@ -187,8 +189,15 @@ export function DealCardListColumn({
       !normMeta(displaySimpleTitle).includes(normRegionUse) &&
       !rowAlreadyCoversRegion &&
       (!showDistinctRowTitle || !normRowTitle.includes(normRegionUse));
+    const privateCodeLabel = [
+      item.internalCode?.trim() ? `[${item.internalCode.trim()}]` : null,
+      item.managementName?.trim() || null,
+    ]
+      .filter(Boolean)
+      .join(" ");
     const displaySimpleMeta = [
       isSample ? "[체험 예시]" : null,
+      privateCodeLabel || null,
       showRegionUseSub ? regionUseSub : null,
       showDistinctRowTitle ? rowTitle : null,
     ]
@@ -236,7 +245,13 @@ export function DealCardListColumn({
     const postureLabel = POSTURE_LABELS[itemPosture].shortBadge;
     const originGroup = classifyDealCardOriginGroup(item);
     const memoPreview = summarizeMemoOneLine(item.memoText, 34);
-    const { itemBlind, isCardReady, rowTitle } = describeDealCardStatus(item);
+    const { itemBlind, isCardReady, readiness, statusTitle, simpleStatus, rowTitle } = describeDealCardStatus(item);
+    const privateCodeLabel = [
+      item.internalCode?.trim() ? `[${item.internalCode.trim()}]` : null,
+      item.managementName?.trim() || null,
+    ]
+      .filter(Boolean)
+      .join(" ");
     const isSample = isSampleDealCardItem(item, syncedServerIds);
     const thumbFallback =
       (item.card4.region || item.region || item.title || "").trim().split(/\s+/).pop() || "";
@@ -312,17 +327,9 @@ export function DealCardListColumn({
               </div>
               <span
                 data-testid={`dealcard-status-badge-${item.id}`}
-                title={
-                  !itemBlind.isValid
-                    ? "지번·건물명 등 비공개 식별 정보를 확인해 주세요"
-                    : item.status === "sent"
-                    ? "고객에게 카톡·링크로 발송된 딜카드입니다"
-                    : isCardReady
-                    ? "필수 항목 입력 완료 — [카톡으로 보내기]를 누르면 '보냄'으로 전환됩니다"
-                    : "권역·용도·면적·가격대와 장점 1개 이상을 입력하면 '준비 완료'가 됩니다"
-                }
+                title={statusTitle}
                 className={`text-sm px-2 py-0.5 rounded font-semibold shrink-0 border ${
-                  !itemBlind.isValid
+                  !itemBlind.isValid || !readiness.priceBandValid
                     ? "bg-rose-50 text-[#B91C1C] border-rose-200"
                     : item.status === "sent"
                     ? "bg-emerald-50 text-[#047857] border-emerald-200"
@@ -331,15 +338,20 @@ export function DealCardListColumn({
                     : "bg-slate-100 text-[#475569] border-[#CBD5E1]"
                 }`}
               >
-                {!itemBlind.isValid
-                  ? "⚠ 확인 필요"
-                  : item.status === "sent"
-                  ? TERMS.statusSent
-                  : isCardReady
-                  ? "준비 완료"
-                  : TERMS.statusDraft}
+                {!itemBlind.isValid || !readiness.priceBandValid
+                  ? `⚠ ${simpleStatus.label}`
+                  : simpleStatus.label}
               </span>
             </div>
+
+            {privateCodeLabel && (
+              <p
+                data-testid={`dealcard-private-label-${item.id}`}
+                className="mt-1 text-sm font-semibold text-[#1E40AF] break-keep"
+              >
+                🔒 {privateCodeLabel}
+              </p>
+            )}
 
             {memoPreview && (
               <p
@@ -595,38 +607,44 @@ export function DealCardListColumn({
               </button>
             )}
           </div>
-        ) : totalVisibleCount === 0 && searchQuery.trim() ? (
+        ) : totalVisibleCount === 0 && (searchQuery.trim() || postureFilter !== "all" || originGroupFilter !== "all") ? (
           <div
-            data-testid="dealcard-empty-search"
+            data-testid={searchQuery.trim() ? "dealcard-empty-search" : "dealcard-empty-filter"}
             className="p-5 rounded-lg bg-white border border-[#CBD5E1] text-center space-y-3"
           >
             <p className="text-sm font-bold text-[#0F172A] break-keep">
-              &lsquo;{searchQuery.trim()}&rsquo; 검색 결과와 일치하는 메모·딜카드가 없습니다.
+              검색·필터 결과 없음 · 현재 편집 중: {activeItemLabel || "선택된 매물 없음"}
             </p>
-            <button
-              type="button"
-              data-testid="dealcard-clear-search-btn"
-              onClick={() => onSearchChange("")}
-              className="min-h-[44px] px-4 py-2 rounded-md bg-slate-100 hover:bg-slate-200 text-[#0F172A] border border-[#CBD5E1] text-sm font-semibold transition-colors cursor-pointer"
-            >
-              검색어 지우기
-            </button>
-          </div>
-        ) : totalVisibleCount === 0 && postureFilter !== "all" ? (
-          <div
-            data-testid="dealcard-empty-filter"
-            className="p-5 rounded-lg bg-white border border-[#CBD5E1] text-center space-y-3"
-          >
-            <p className="text-sm font-bold text-[#0F172A] break-keep">
-              선택한 유형의 딜카드가 아직 없습니다.
-            </p>
-            <button
-              type="button"
-              onClick={() => onPostureFilterChange("all")}
-              className="min-h-[44px] px-4 py-2 rounded-md bg-slate-100 hover:bg-slate-200 text-[#0F172A] border border-[#CBD5E1] text-sm font-semibold transition-colors cursor-pointer"
-            >
-              전체 보기
-            </button>
+            {searchQuery.trim() && (
+              <p className="text-sm font-medium text-[#475569] break-keep">
+                &lsquo;{searchQuery.trim()}&rsquo; 일치 항목이 없습니다.
+              </p>
+            )}
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {searchQuery.trim() && (
+                <button
+                  type="button"
+                  data-testid="dealcard-clear-search-btn"
+                  onClick={() => onSearchChange("")}
+                  className="min-h-[44px] px-4 py-2 rounded-md bg-slate-100 hover:bg-slate-200 text-[#0F172A] border border-[#CBD5E1] text-sm font-semibold transition-colors cursor-pointer"
+                >
+                  검색어 지우기
+                </button>
+              )}
+              {(postureFilter !== "all" || originGroupFilter !== "all") && (
+                <button
+                  type="button"
+                  data-testid="dealcard-clear-filter-btn"
+                  onClick={() => {
+                    onPostureFilterChange("all");
+                    onOriginGroupFilterChange("all");
+                  }}
+                  className="min-h-[44px] px-4 py-2 rounded-md bg-slate-100 hover:bg-slate-200 text-[#0F172A] border border-[#CBD5E1] text-sm font-semibold transition-colors cursor-pointer"
+                >
+                  전체 보기
+                </button>
+              )}
+            </div>
           </div>
         ) : viewMode === "simple" ? (
           <>

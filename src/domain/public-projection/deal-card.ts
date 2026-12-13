@@ -21,6 +21,10 @@ import { projectToTeaser } from '@/domain/deal/teaser/teaser-projector';
 import { parseLegacyBand } from '@/lib/deal-card/price-band';
 import { buildDeal3TierSpecs } from '@/lib/deal-card/field-strength-tags';
 import { sanitizeStatutoryField } from '@/lib/legal/broker-statutory-disclosure';
+import {
+  resolvePublicDealCardArea,
+  resolvePublicDealCardRegion,
+} from '@/lib/deal-card/readiness';
 
 // ── Schema ──────────────────────────────────────────────────────────────────
 
@@ -631,7 +635,13 @@ export function toPublicDealCard(input: ToPublicDealCardInput): PublicDealCard {
   const bandExistingAreaLabel = (rawLabel: string): string => {
     const trimmed = rawLabel.trim();
     if (!trimmed) return '';
-    if (/평대$/.test(trimmed)) return trimmed;
+    if (
+      /(?:평대|이상\s*[\d,]+(?:\.\d+)?평\s*미만|\d+(?:\.\d+)?~\d+(?:\.\d+)?평|50평\s*미만|별도\s*문의)/.test(
+        trimmed,
+      )
+    ) {
+      return trimmed;
+    }
     const m = trimmed.match(/(토지면적|토지|대지면적|대지|연면적|연)?\s*(?:약\s*)?([\d,]+(?:\.\d+)?)\s*평/);
     if (m) {
       const val = Number(m[2].replace(/,/g, ''));
@@ -646,7 +656,25 @@ export function toPublicDealCard(input: ToPublicDealCardInput): PublicDealCard {
     return trimmed;
   };
 
+  const card4Disclosure =
+    card4.disclosurePolicy && typeof card4.disclosurePolicy === 'object'
+      ? (card4.disclosurePolicy as { regionLevel?: 'dong' | 'gu'; areaMode?: 'exact' | 'band' | 'hidden' })
+      : undefined;
+
   const resolvedHeroArea = (() => {
+    if (card4Disclosure?.areaMode === 'hidden') {
+      return '별도 문의';
+    }
+    if (card4Disclosure?.areaMode === 'exact' || card4Disclosure?.areaMode === 'band') {
+      const projected = resolvePublicDealCardArea({
+        ...card4,
+        posture: normalizedCard4Posture,
+        gfaPyung: numOrNull(card4.gfaPyung) ?? rawGfaPyung ?? undefined,
+        landAreaPyung: numOrNull(card4.landAreaPyung) ?? rawLandPyung ?? undefined,
+        disclosurePolicy: card4Disclosure,
+      });
+      if (projected) return projected;
+    }
     const c4Area = clean(str(card4.area));
     if (normalizedCard4Posture === 'value_add' && (!c4Area || (/연면적/.test(c4Area) && rawLandPyung))) {
       const landBanded = formatPublicBlindAreaBand(rawLandPyung, '토지');
@@ -663,6 +691,14 @@ export function toPublicDealCard(input: ToPublicDealCardInput): PublicDealCard {
     return teaserArea || '면적 상세확인';
   })();
 
+  const baseRegionLabel = clean(str(card4.region) || str(teaserView.region));
+  const resolvedRegionLabel = card4Disclosure?.regionLevel
+    ? resolvePublicDealCardRegion({
+        region: baseRegionLabel,
+        disclosurePolicy: card4Disclosure,
+      }) || baseRegionLabel
+    : baseRegionLabel;
+
   const dto: PublicDealCard = {
     id,
     teaserConfigId: str(safeBuilding.id) || id,
@@ -670,7 +706,7 @@ export function toPublicDealCard(input: ToPublicDealCardInput): PublicDealCard {
     og: { title: clean(ogTitle), description: clean(ogDescription) },
     hero: {
       archetype: strOrNull(teaserView.archetypeResult?.primaryArchetype),
-      regionLabel: clean(str(card4.region) || str(teaserView.region)),
+      regionLabel: resolvedRegionLabel,
       title: clean(dealTitle),
       hookCopy: clean(hookCopy),
       posture,

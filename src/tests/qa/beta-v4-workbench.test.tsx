@@ -70,9 +70,9 @@ describe('Beta v4 Post-Co-Evolution Workbench & Synthetic Golden Kits (/qa-beta-
     expect(ownerRows).toHaveLength(3);
     expect(vacantRows03).toHaveLength(0);
 
-    // SYN-04: Redevelopment land site memo prioritizes land area ("토지 100평") over old building floor area (110평)
+    // SYN-04: Redevelopment land site memo prioritizes land area ("토지 100평대") over old building floor area (110평)
     const card04 = parseMemoIntoCard4(SYN_04_WILD_MEMO);
-    expect(card04.area).toBe('토지 100평');
+    expect(card04.area).toBe('토지 100평대');
 
     // SYN-05: 100% vacant 0-won rent-roll parses cleanly without NaN
     const tsv05 = parseTsvRentRoll(SYN_05_VACANT_TSV, 1);

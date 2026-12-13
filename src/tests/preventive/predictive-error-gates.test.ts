@@ -155,8 +155,8 @@ describe("Predictive Error Audit — Preventive Regression Gates (Gates 1-8)", (
     ].join("\n");
 
     const card1 = parseMemoIntoCard4(loop1Memo);
-    // Blind price band for 138억 is "120~140억" — must NOT fall back to comparison range "90~106억"
-    expect(card1.priceBand).toBe("120~140억");
+    // Blind price band for 138억 is "130억대" (Tier-C) — must NOT fall back to comparison range "90~106억"
+    expect(card1.priceBand).toBe("130억대");
     expect(card1.priceBand).not.toContain("90~106");
     expect(card1.posture).toBe("income");
     expect(card1.area).toBeTruthy();
@@ -173,7 +173,7 @@ describe("Predictive Error Audit — Preventive Regression Gates (Gates 1-8)", (
     ].join("\n");
 
     const card2 = parseMemoIntoCard4(loop2Memo);
-    expect(card2.priceBand).toBe("2,000~2,200억");
+    expect(card2.priceBand).toBe("2,000억대");
     expect(card2.posture).toBe("income");
     expect(card2.use).toContain("업무");
   });

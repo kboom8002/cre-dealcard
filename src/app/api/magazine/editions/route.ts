@@ -297,6 +297,29 @@ export async function GET(request: NextRequest) {
     const eventUnsubscribedKeys = new Set<string>();
     const buyerKeys = new Set<string>();
     const sellerKeys = new Set<string>();
+    const emailEligibleKeys = new Set<string>();
+    const emailEligibleBuyerKeys = new Set<string>();
+    const emailEligibleSellerKeys = new Set<string>();
+
+    const addEligibleSubscriberKey = (
+      k: string,
+      opts: { hasEmail: boolean; isSeller: boolean },
+    ) => {
+      subscriberKeys.add(k);
+      if (opts.isSeller) {
+        sellerKeys.add(k);
+      } else {
+        buyerKeys.add(k);
+      }
+      if (opts.hasEmail) {
+        emailEligibleKeys.add(k);
+        if (opts.isSeller) {
+          emailEligibleSellerKeys.add(k);
+        } else {
+          emailEligibleBuyerKeys.add(k);
+        }
+      }
+    };
 
     const recordDbUnsub = (k: string, unsubTs: number) => {
       if (!k) return;
@@ -444,17 +467,12 @@ export async function GET(request: NextRequest) {
           eventUnsubscribedKeys.add(k);
           continue;
         }
-        subscriberKeys.add(k);
         const subTags = extractSubscriberTags(s);
-        if (
+        const isSeller =
           segVal === "seller" ||
           segVal === "owner" ||
-          subTags.some((t) => /매도|건물주|seller|owner/i.test(t))
-        ) {
-          sellerKeys.add(k);
-        } else {
-          buyerKeys.add(k);
-        }
+          subTags.some((t) => /매도|건물주|seller|owner/i.test(t));
+        addEligibleSubscriberKey(k, { hasEmail: Boolean(eKey), isSeller });
         if (subTags.some((t) => /^(?:vip|high_interest)$/i.test(t) || /고관심|핫리드/i.test(t))) {
           vipCandidateKeys.add(k);
         }
@@ -462,7 +480,7 @@ export async function GET(request: NextRequest) {
     }
     if (subRows.length === 0 && typeof subRes?.count === "number" && subRes.count > 0) {
       for (let i = 0; i < subRes.count; i++) {
-        subscriberKeys.add(`mag-sub-${i}`);
+        addEligibleSubscriberKey(`mag-sub-${i}`, { hasEmail: true, isSeller: false });
       }
     }
 
@@ -521,12 +539,8 @@ export async function GET(request: NextRequest) {
             }
           }
         }
-        subscriberKeys.add(key);
-        if (tags.some((t: string) => /매도|건물주|seller|owner/i.test(t))) {
-          sellerKeys.add(key);
-        } else {
-          buyerKeys.add(key);
-        }
+        const isSeller = tags.some((t: string) => /매도|건물주|seller|owner/i.test(t));
+        addEligibleSubscriberKey(key, { hasEmail: Boolean(eKey), isSeller });
       } else if ((override && !override.subscribed) || explicitRowOptOut) {
         eventUnsubscribedKeys.add(key);
       }
@@ -596,8 +610,7 @@ export async function GET(request: NextRequest) {
             }
           }
         }
-        subscriberKeys.add(key);
-        buyerKeys.add(key);
+        addEligibleSubscriberKey(key, { hasEmail: Boolean(eKey), isSeller: false });
       } else if ((override && !override.subscribed) || explicitOptOut) {
         eventUnsubscribedKeys.add(key);
       }
@@ -614,8 +627,10 @@ export async function GET(request: NextRequest) {
           dbUnsubscribedAt.delete(canonical);
           dbUnsubscribedAt.delete(ovKey);
         }
-        subscriberKeys.add(canonical);
-        if (!sellerKeys.has(canonical)) buyerKeys.add(canonical);
+        addEligibleSubscriberKey(canonical, {
+          hasEmail: ovKey.startsWith("email:"),
+          isSeller: sellerKeys.has(canonical),
+        });
       } else {
         eventUnsubscribedKeys.add(canonical);
       }
@@ -661,8 +676,8 @@ export async function GET(request: NextRequest) {
             }
           }
         }
-        subscriberKeys.add(key);
-        buyerKeys.add(key);
+        const cEmailKey = normalizeEmailKey(cRec.clientEmail ?? cRec.email);
+        addEligibleSubscriberKey(key, { hasEmail: Boolean(cEmailKey), isSeller: false });
       } else if (
         (override && !override.subscribed) ||
         cConsentStatus === "unsubscribed" ||
@@ -681,6 +696,9 @@ export async function GET(request: NextRequest) {
         subscriberKeys.delete(uk);
         buyerKeys.delete(uk);
         sellerKeys.delete(uk);
+        emailEligibleKeys.delete(uk);
+        emailEligibleBuyerKeys.delete(uk);
+        emailEligibleSellerKeys.delete(uk);
       }
     }
 
@@ -725,6 +743,11 @@ export async function GET(request: NextRequest) {
         all: subscriberKeys.size,
         buyer: buyerKeys.size,
         seller: sellerKeys.size,
+      },
+      segmentEligibleCounts: {
+        all: emailEligibleKeys.size,
+        buyer: emailEligibleBuyerKeys.size,
+        seller: emailEligibleSellerKeys.size,
       },
       brokerPreferences,
     });

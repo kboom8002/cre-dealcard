@@ -8,6 +8,7 @@ export interface ImDeckReadinessBarProps {
   gfaSqm: string;
   landAreaSqm: string;
   hasRentRollRow: boolean;
+  hasVerifiedRentRollAmounts?: boolean;
   photoCount: number;
   onFocusEditorUnit?: (unitId: string) => void;
   trailingSlot?: React.ReactNode;
@@ -30,6 +31,7 @@ export function ImDeckReadinessBar({
   gfaSqm,
   landAreaSqm,
   hasRentRollRow,
+  hasVerifiedRentRollAmounts,
   photoCount,
   onFocusEditorUnit,
   trailingSlot,
@@ -86,8 +88,18 @@ export function ImDeckReadinessBar({
             allReady ? "text-[#047857]" : "text-[#92400E]"
           }`}
         >
-          {readyCount}/5 채워짐
+          {allReady && hasVerifiedRentRollAmounts === false
+            ? `기본 입력 ${readyCount}/5`
+            : `${readyCount}/5 채워짐`}
         </span>
+        {hasVerifiedRentRollAmounts === false && (
+          <span
+            data-testid="im-deck-readiness-unverified-rent"
+            className="inline-flex items-center rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-sm font-bold text-amber-950 shrink-0"
+          >
+            임대차 금액 미확인
+          </span>
+        )}
         {items.map((item) => (
           <button
             key={item.key}
@@ -95,8 +107,8 @@ export function ImDeckReadinessBar({
             data-testid={`im-readiness-chip-${item.key}`}
             onClick={() => onFocusEditorUnit?.(item.unitId)}
             className={`${
-              item.ready ? "sr-only xl:hidden" : "inline-flex min-h-[44px] xl:min-h-[32px]"
-            } shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-bold whitespace-nowrap transition cursor-pointer border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100`}
+              item.ready ? "sr-only xl:hidden" : "inline-flex min-h-[44px]"
+            } shrink-0 items-center gap-1 rounded-md border px-2.5 py-1 text-sm font-bold whitespace-nowrap transition cursor-pointer border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100`}
           >
             <span aria-hidden="true" className="text-[#B45309]">
               +

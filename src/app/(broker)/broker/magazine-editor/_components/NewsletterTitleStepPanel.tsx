@@ -49,6 +49,7 @@ export interface NewsletterTitleStepPanelProps {
     title: string;
     brief?: string;
     source?: string;
+    sentiment?: string;
   }>;
   monthlyStatsSummary?: string;
   isPrefsOpen: boolean;
@@ -57,6 +58,9 @@ export interface NewsletterTitleStepPanelProps {
   onUndoRecluster: () => void;
   savingPrefs: boolean;
   isAiClustering: boolean;
+  prefsPendingRecluster?: boolean;
+  onSavePreferencesOnly?: () => void;
+  onBrowseCandidateIssues?: () => void;
   onSavePreferencesAndCluster: () => void;
   onTogglePreferredRegion: (regionLabel: string) => void;
   onTogglePreferredChannel: (channelId: SpecificNewsChannelId) => void;
@@ -105,6 +109,9 @@ export function NewsletterTitleStepPanel({
   onUndoRecluster,
   savingPrefs,
   isAiClustering,
+  prefsPendingRecluster = false,
+  onSavePreferencesOnly,
+  onBrowseCandidateIssues,
   onSavePreferencesAndCluster,
   onTogglePreferredRegion,
   onTogglePreferredChannel,
@@ -126,8 +133,10 @@ export function NewsletterTitleStepPanel({
       ? `[자문 제${Math.floor(issueSerialNumber)}호]`
       : "";
   const coreSubject = headline.trim() || yearMonthLabel;
-  const leadSubjectPreview = `(광고) ${coreSubject}`;
-  const mobileGauge = measureMobileSubjectFit(leadSubjectPreview, 28);
+  const emailSubjectPreview = `(광고) ${coreSubject}${serialBadge ? ` · ${serialBadge}` : ""}`;
+  const kakaoSubjectPreview = `(광고) ${brokerName?.trim() || "공인중개사"} · ${coreSubject}`;
+  const mobileGauge = measureMobileSubjectFit(emailSubjectPreview, 28);
+  const kakaoGauge = measureMobileSubjectFit(kakaoSubjectPreview, 28);
   return (
     <div
       id="newsletter-panel-title"
@@ -161,32 +170,52 @@ export function NewsletterTitleStepPanel({
           showMarketTempBadge={showMarketTempBadge}
           onChangeShowMarketTempBadge={onChangeShowMarketTempBadge}
           toneStance={toneStance}
+          selectedIssues={selectedIssues}
+          regionFocus={regionFocus}
         />
         <div
           data-testid="mobile-subject-fit-gauge"
-          className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
+          className="mt-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm space-y-1.5"
         >
-          <div className="flex items-center gap-2 min-w-0">
-            {serialBadge && (
-              <span className="shrink-0 rounded-md bg-[#0F172A] px-2 py-0.5 text-xs font-extrabold text-amber-300">
-                {serialBadge.trim()}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              {serialBadge && (
+                <span className="shrink-0 rounded-md bg-[#0F172A] px-2 py-0.5 text-sm font-extrabold text-amber-300">
+                  {serialBadge.trim()}
+                </span>
+              )}
+              <span className="truncate font-semibold text-slate-700">
+                이메일 첫 줄(28자): <span className="text-slate-900">{mobileGauge.previewText}</span>
               </span>
-            )}
-            <span className="truncate font-semibold text-slate-700">
-              스마트폰 첫 줄(28자): <span className="text-slate-900">{mobileGauge.previewText}</span>
+            </div>
+            <span
+              className={`shrink-0 text-sm font-bold ${
+                mobileGauge.fitsFirstLine
+                  ? "text-[#047857]"
+                  : "text-[#B45309]"
+              }`}
+            >
+              {mobileGauge.fitsFirstLine
+                ? `적정 (${mobileGauge.length}/28자)`
+                : `주의 · 줄바꿈 (${mobileGauge.length}/28자)`}
             </span>
           </div>
-          <span
-            className={`shrink-0 text-sm font-bold ${
-              mobileGauge.fitsFirstLine
-                ? "text-[#047857]"
-                : "text-[#B45309]"
-            }`}
-          >
-            {mobileGauge.fitsFirstLine
-              ? `적정 (${mobileGauge.length}/28자)`
-              : `주의 · 줄바꿈 (${mobileGauge.length}/28자)`}
-          </span>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-1.5">
+            <span className="truncate font-semibold text-slate-700">
+              알림톡 첫 줄(28자): <span className="text-slate-900">{kakaoGauge.previewText}</span>
+            </span>
+            <span
+              className={`shrink-0 text-sm font-bold ${
+                kakaoGauge.fitsFirstLine
+                  ? "text-[#047857]"
+                  : "text-[#B45309]"
+              }`}
+            >
+              {kakaoGauge.fitsFirstLine
+                ? `적정 (${kakaoGauge.length}/28자)`
+                : `주의 · 줄바꿈 (${kakaoGauge.length}/28자)`}
+            </span>
+          </div>
         </div>
       </div>
 
@@ -228,6 +257,10 @@ export function NewsletterTitleStepPanel({
         onUndoRecluster={onUndoRecluster}
         savingPrefs={savingPrefs}
         isAiClustering={isAiClustering}
+        prefsPendingRecluster={prefsPendingRecluster}
+        issueCount={unitIssueTitles.length}
+        onSavePreferencesOnly={onSavePreferencesOnly}
+        onBrowseCandidateIssues={onBrowseCandidateIssues}
         onSavePreferencesAndCluster={onSavePreferencesAndCluster}
         onTogglePreferredRegion={onTogglePreferredRegion}
         onTogglePreferredChannel={onTogglePreferredChannel}

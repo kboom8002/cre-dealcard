@@ -29,12 +29,14 @@ import {
   KAKAO_HONORIFIC_OPTIONS,
   type KakaoHonorificPreset,
 } from "@/lib/magazine/kakao-greeting";
+import { copyText } from "@/lib/ux/clipboard";
 import type { DistributeOutcomeCardData } from "./distribute-result-helper";
 import type { NewsletterStepKey } from "./magazine-workspace-types";
 
 export type SendDeliveryMode = "now" | "schedule_0830" | "web_only";
 
 export interface NewsletterSendStepPanelProps {
+  editionId?: string | null;
   headline: string;
   briefingBody: string;
   selectedDealCount: number;
@@ -46,8 +48,13 @@ export interface NewsletterSendStepPanelProps {
   onChangeTargetSegment: (nextSeg: NewsletterTargetSegment) => void;
   subscriberCount: number;
   highInterestCount: number;
+  segmentCounts?: { all: number; buyer: number; seller: number } | null;
+  segmentEligibleCounts?: { all: number; buyer: number; seller: number } | null;
+  selectedAudienceCount?: number;
+  emailBlocked?: boolean;
   sending: boolean;
   isPublished?: boolean;
+  isDirty?: boolean;
   isPastPublished?: boolean;
   republishAsToday?: boolean;
   onChangeRepublishAsToday?: (next: boolean) => void;
@@ -100,6 +107,7 @@ const SEND_MODE_OPTIONS: readonly {
 ] as const;
 
 export function NewsletterSendStepPanel({
+  editionId = null,
   headline,
   briefingBody,
   selectedDealCount,
@@ -111,8 +119,13 @@ export function NewsletterSendStepPanel({
   onChangeTargetSegment,
   subscriberCount,
   highInterestCount,
+  segmentCounts = null,
+  segmentEligibleCounts = null,
+  selectedAudienceCount,
+  emailBlocked: emailBlockedProp,
   sending,
   isPublished = false,
+  isDirty = false,
   isPastPublished = false,
   republishAsToday = false,
   onChangeRepublishAsToday,
@@ -144,9 +157,26 @@ export function NewsletterSendStepPanel({
   const [honorificPreset, setHonorificPreset] = useState<KakaoHonorificPreset>("ceo");
   const [useShortUrl, setUseShortUrl] = useState(true);
   const [vipCopied, setVipCopied] = useState(false);
+  const [vipCopyError, setVipCopyError] = useState(false);
   useEffect(() => {
     setClientQuietHours(isQuietHoursKst(new Date()));
   }, []);
+
+  const resolvedAudienceCount =
+    selectedAudienceCount ??
+    (segmentCounts ? segmentCounts[targetSegment] : subscriberCount);
+  const resolvedEligibleCount = segmentEligibleCounts
+    ? segmentEligibleCounts[targetSegment]
+    : resolvedAudienceCount;
+  const emailBlocked =
+    emailBlockedProp ??
+    (subscriberCount === 0 ||
+      resolvedAudienceCount === 0 ||
+      resolvedEligibleCount === 0 ||
+      Boolean(
+        sendRuntimeStatus &&
+          (!sendRuntimeStatus.sendEnabled || !sendRuntimeStatus.hasResendKey),
+      ));
 
   const derivedShortUrl = React.useMemo(() => {
     if (shortPublicUrl) return shortPublicUrl;
@@ -154,19 +184,30 @@ export function NewsletterSendStepPanel({
     try {
       const parsed = new URL(publicUrl, "https://credeal.net");
       const parts = parsed.pathname.split("/").filter(Boolean);
-      // /magazine/{broker}/{editionLabel} -> /m/{editionLabel}
+      // /magazine/{broker}/{editionLabel} -> /m/{editionId or editionLabel}?target=...
       if (parts.length >= 3 && parts[0] === "magazine") {
-        return `${parsed.origin}/m/${encodeURIComponent(parts[2])}`;
+        const slugPart =
+          editionId && editionId.trim()
+            ? encodeURIComponent(editionId.trim())
+            : encodeURIComponent(parts[2]);
+        const targetParam = parsed.searchParams.get("target");
+        const qs = new URLSearchParams();
+        if (targetParam === "buyer" || targetParam === "seller") {
+          qs.set("target", targetParam);
+        }
+        const qStr = qs.toString();
+        return `${parsed.origin}/m/${slugPart}${qStr ? `?${qStr}` : ""}`;
       }
       return null;
     } catch {
       return null;
     }
-  }, [publicUrl, shortPublicUrl]);
+  }, [editionId, publicUrl, shortPublicUrl]);
 
-  const effectiveVipUrl =
-    (useShortUrl && derivedShortUrl ? derivedShortUrl : publicUrl) ||
-    "https://credeal.net (발행 후 링크 자동 반영)";
+  const hasReadyEditionUrl = Boolean(isPublished && publicUrl && !isDirty);
+  const effectiveVipUrl = hasReadyEditionUrl
+    ? (useShortUrl && derivedShortUrl ? derivedShortUrl : publicUrl!)
+    : "(웹 공개 완료 후 실제 주소가 생성됩니다)";
 
   const vipGreetingText = React.useMemo(
     () =>
@@ -184,14 +225,18 @@ export function NewsletterSendStepPanel({
   );
 
   const handleCopyVipGreeting = async () => {
-    try {
-      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(vipGreetingText);
-      }
+    if (!hasReadyEditionUrl) {
+      setVipCopied(false);
+      return;
+    }
+    const copied = await copyText(vipGreetingText);
+    if (copied) {
+      setVipCopyError(false);
       setVipCopied(true);
       setTimeout(() => setVipCopied(false), 2500);
-    } catch {
-      onCopyKakaoGreeting?.();
+    } else {
+      setVipCopied(false);
+      setVipCopyError(true);
     }
   };
   const sendMode = controlledSendMode ?? localSendMode;
@@ -214,6 +259,9 @@ export function NewsletterSendStepPanel({
       } else {
         onCopyLink();
       }
+      return;
+    }
+    if (emailBlocked) {
       return;
     }
     if (sendMode === "schedule_0830") {
@@ -315,6 +363,8 @@ export function NewsletterSendStepPanel({
             onChangeTargetSegment={onChangeTargetSegment}
             totalSubscriberCount={subscriberCount}
             highInterestCount={highInterestCount}
+            segmentCounts={segmentCounts}
+            segmentEligibleCounts={segmentEligibleCounts}
             sendDayLabel={MAGAZINE_SEND_DAY_LABEL}
           />
         </div>
@@ -426,7 +476,7 @@ export function NewsletterSendStepPanel({
 
           {sendMode === "schedule_0830" && (
             <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-950">
-              오전 08:30 예약 발송 선택됨: 웹 공개 후 야간 제한 시간(21:00~08:00 KST)을 피해 오전 08:30에 전달됩니다.
+              오전 08:30 예약 발송 선택됨 (아직 예약 등록 전 · 아래 실행 버튼을 눌러야 서버 예약이 확정됩니다)
             </p>
           )}
           {sendMode === "web_only" && (
@@ -554,7 +604,7 @@ export function NewsletterSendStepPanel({
                 <p className="text-sm font-extrabold text-[#1D1D1F]">
                   VIP 단골 1:1 카톡 바로 전달 (복붙 팩)
                 </p>
-                <p className="text-xs font-medium text-[#515154]">
+                <p className="text-sm font-medium text-[#515154]">
                   자동 발송이 꺼져 있거나 등록 구독자가 없어도 호칭 맞춤 인사말을 바로 복사해 보낼 수 있습니다.
                 </p>
               </div>
@@ -564,7 +614,7 @@ export function NewsletterSendStepPanel({
                   data-testid="vip-short-url-toggle"
                   aria-pressed={useShortUrl}
                   onClick={() => setUseShortUrl((prev) => !prev)}
-                  className={`min-h-[44px] rounded-md border px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+                  className={`min-h-[44px] rounded-md border px-3 py-1.5 text-sm font-bold transition cursor-pointer ${
                     useShortUrl
                       ? "border-[#1E293B] bg-[#1E293B] text-white"
                       : "border-[#CBD5E1] bg-white text-[#334155]"
@@ -605,11 +655,54 @@ export function NewsletterSendStepPanel({
               {vipGreetingText}
             </pre>
 
+            {!hasReadyEditionUrl && (
+              <div
+                data-testid="vip-publish-required-notice"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950"
+              >
+                <span className="font-bold">
+                  {isDirty
+                    ? "수정 사항이 아직 웹 공개본에 반영되지 않았습니다. 반영 후 실제 주소를 복사하세요."
+                    : "아직 웹에 공개되지 않아 실제 링크가 없습니다. 먼저 웹에 공개해 링크를 만들어 주세요."}
+                </span>
+                <button
+                  type="button"
+                  data-testid="vip-publish-now-btn"
+                  disabled={sending}
+                  onClick={() => (onPublishWebOnly ? onPublishWebOnly() : onCopyLink())}
+                  className="inline-flex min-h-[44px] items-center rounded-md border border-amber-400 bg-white px-3 py-1.5 text-sm font-bold text-amber-950 hover:bg-amber-100 disabled:opacity-50 cursor-pointer"
+                >
+                  웹에 공개해 링크 받기
+                </button>
+              </div>
+            )}
+
+            {vipCopyError && (
+              <div
+                data-testid="vip-manual-copy-notice"
+                role="alert"
+                className="space-y-2 rounded-md border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900"
+              >
+                <p className="font-bold">
+                  자동 복사에 실패했습니다. 아래 인사말 상자를 길게 눌러 직접 복사해 주세요.
+                </p>
+                <textarea
+                  readOnly
+                  rows={4}
+                  value={vipGreetingText}
+                  onFocus={(e) => e.currentTarget.select()}
+                  aria-label="직접 복사용 VIP 인사말"
+                  className="w-full rounded-md border border-rose-300 bg-white p-2 text-sm font-medium text-slate-900"
+                />
+              </div>
+            )}
+
             <button
               type="button"
               data-testid="vip-kakao-copy-btn"
+              disabled={!hasReadyEditionUrl}
               onClick={handleCopyVipGreeting}
-              className="w-full min-h-[48px] rounded-md bg-[#FEE500] hover:bg-[#F7DE00] border border-[#EAB308]/50 px-4 py-2.5 text-base font-extrabold text-[#191919] flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full min-h-[48px] rounded-md bg-[#FEE500] hover:bg-[#F7DE00] border border-[#EAB308]/50 px-4 py-2.5 text-base font-extrabold text-[#191919] flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
               {vipCopied ? (
                 <>
@@ -619,7 +712,11 @@ export function NewsletterSendStepPanel({
               ) : (
                 <>
                   <Copy className="h-5 w-5" aria-hidden="true" />
-                  <span>호칭 맞춤 인사말 + 링크 한 번에 복사</span>
+                  <span>
+                    {hasReadyEditionUrl
+                      ? "호칭 맞춤 인사말 + 링크 한 번에 복사"
+                      : "웹에 공개한 뒤 인사말 + 링크 복사 가능"}
+                  </span>
                 </>
               )}
             </button>
@@ -649,6 +746,21 @@ export function NewsletterSendStepPanel({
           >
             <p className="text-base font-bold">{distributeOutcome.title}</p>
             <p className="text-sm font-medium">{distributeOutcome.message}</p>
+            {distributeOutcome.scheduledForIso && (
+              <p
+                data-testid="distribute-confirmed-schedule-meta"
+                className="text-sm font-extrabold text-emerald-900"
+              >
+                서버 확정 예약: {new Intl.DateTimeFormat("ko-KR", {
+                  timeZone: "Asia/Seoul",
+                  month: "numeric",
+                  day: "numeric",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  hour12: false,
+                }).format(new Date(distributeOutcome.scheduledForIso))} KST · 채널 {distributeOutcome.channelLabel ?? "이메일"} · 대기 {distributeOutcome.queued.toLocaleString("ko-KR")}건
+              </p>
+            )}
             <div className="flex flex-wrap gap-2 text-sm font-bold">
               <span>발송 {distributeOutcome.sent}건</span>
               {distributeOutcome.queued > 0 && <span>· 대기열 {distributeOutcome.queued}건</span>}
@@ -666,6 +778,32 @@ export function NewsletterSendStepPanel({
               </ul>
             )}
           </section>
+        )}
+
+        {emailBlocked && sendMode !== "web_only" && (
+          <div
+            data-testid="email-dispatch-blocked-banner"
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+          >
+            <span className="font-bold">
+              {resolvedAudienceCount === 0
+                ? "선택한 그룹의 구독자가 0명이어서 이메일 발송을 진행할 수 없습니다."
+                : resolvedEligibleCount === 0
+                  ? "선택한 그룹에 이메일 수신이 가능한 구독자가 0명입니다."
+                  : "현재 이메일 발송이 비활성화되어 자동 이메일 발송을 진행할 수 없습니다."}
+            </span>
+            <button
+              type="button"
+              data-testid="step3-publish-web-only-btn"
+              disabled={sending}
+              onClick={() => (onPublishWebOnly ? onPublishWebOnly() : onCopyLink())}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-amber-400 bg-white px-3.5 py-2 text-sm font-extrabold text-amber-950 hover:bg-amber-100 disabled:opacity-50 cursor-pointer"
+            >
+              <Link2 className="h-4 w-4" aria-hidden="true" />
+              <span>웹에 공개해 링크 받기</span>
+            </button>
+          </div>
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -695,9 +833,9 @@ export function NewsletterSendStepPanel({
             type="button"
             data-testid="newsletter-step3-send-btn"
             onClick={handlePrimaryStep3Execute}
-            disabled={sending}
+            disabled={sending || (sendMode !== "web_only" && emailBlocked)}
             aria-busy={sending}
-            className="hidden xl:inline-flex min-h-[52px] items-center justify-center gap-2 rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] px-6 py-3 text-base font-bold text-white transition disabled:opacity-50 cursor-pointer"
+            className="hidden xl:inline-flex min-h-[52px] items-center justify-center gap-2 rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] px-6 py-3 text-base font-bold text-white transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
             {sending ? (
               <>
@@ -708,6 +846,15 @@ export function NewsletterSendStepPanel({
               <>
                 <Link2 className="h-5 w-5" aria-hidden="true" />
                 <span>웹 링크만 발행하기</span>
+              </>
+            ) : emailBlocked ? (
+              <>
+                <Send className="h-5 w-5" aria-hidden="true" />
+                <span>
+                  {resolvedAudienceCount === 0
+                    ? "수신 대상 0명 · 발송 불가"
+                    : "이메일 발송 불가 · 웹 공개만 가능"}
+                </span>
               </>
             ) : sendMode === "schedule_0830" ? (
               <>

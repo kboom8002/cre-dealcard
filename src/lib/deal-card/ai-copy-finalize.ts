@@ -1,0 +1,500 @@
+/**
+ * @file src/lib/deal-card/ai-copy-finalize.ts
+ * @description 딜카드 한 줄 제목 / 핵심 투자 포인트 결정적 최종 정제 SSOT.
+ *   `/api/broker/deal-card/ai-copy` 라우트와 QA v2 Cold Holdout 파이프라인이 동일한 정제 규칙을 실행한다.
+ */
+
+import {
+  isDisqualifiedDealCardStrength,
+  rewriteDealCardBlindPlaceholders,
+} from '@/ai/prompts/broker-deal-card';
+import { humanizeSeniorBrokerTone } from '@/domain/building/mobile-im/broker-sales-tone-lexicon';
+import {
+  cleanBlindPoints,
+  stripSubjectiveNumericSpin,
+  validateBlindPoints,
+} from '@/lib/deal-card/blind-guard';
+import {
+  DEAL_CARD_HEADLINE_MAX,
+  DEAL_CARD_LINE_MAX,
+  fixKoreanPostpositions,
+  isCompleteDealCardLine,
+  repairDealCardLine,
+  stripChipRepetition,
+  stripUngroundedNumbers,
+} from '@/lib/deal-card/copy-limits';
+import { bandPublicSpecClauseForBlindCard } from '@/lib/deal-card/memo-pairing';
+import type { DealCardPointAxis } from '@/lib/deal-card/ai-copy-schema';
+
+export interface FinalizeDealCardCopyLineOptions {
+  isHeadline: boolean;
+  region?: string;
+  use?: string;
+  factContext: string;
+  posture?: 'income' | 'owner_occupied' | 'value_add';
+  isDevSite?: boolean;
+  isCaGatedPrimeAsset?: boolean;
+}
+
+export interface FinalizeDealCardCopyLineResult {
+  line: string;
+  strippedNumbers: string[];
+  wasRepaired: boolean;
+}
+
+const DISALLOWED_GENERIC_FILLER_RE =
+  /^(?:역세권\s*접근성?|역세권,?\s*역세권(?:\s*접근성?)?|빌딩\s*매입\s*기회|근생\s*꼬마빌딩|근린생활시설|근생빌딩|꼬마빌딩|사옥형\s*빌딩|소형\s*빌딩|매물\s*매입\s*협의|매입\s*조건\s*협의(?:\s*기회)?|근린생활시설\s*활용\s*가능|(?:근린생활시설|업무시설|근생빌딩|꼬마빌딩)\s*용도\s*활용\s*가능)$/;
+
+/**
+ * 결정적 후처리: 근거 숫자 검증 → 블라인드 → 연도/임차인/과장 정제 → 칩 중복 제거 → 글자수 교정 → 실격 필터.
+ */
+export function finalizeDealCardCopyLine(
+  rawLine: string | undefined,
+  opts: FinalizeDealCardCopyLineOptions,
+): FinalizeDealCardCopyLineResult {
+  const text = String(rawLine ?? '').trim();
+  if (!text) {
+    return { line: '', strippedNumbers: [], wasRepaired: false };
+  }
+
+  const effectiveRegion = String(opts.region ?? '').trim();
+  const effectiveUse = String(opts.use ?? '').trim();
+
+  // 원문 연도(1996년, 2023년)·주차(14대, 34대)·월세(3,450만)에서 파생된 합법 구간화 숫자를 factContext에 보강해 stripUngroundedNumbers 오삭제를 차단
+  const derivedBandedTokens: string[] = [];
+  for (const ym of opts.factContext.matchAll(/(?<![0-9])(19\d{2}|20\d{2})\s*년/g)) {
+    const yr = parseInt(ym[1], 10);
+    if (Number.isFinite(yr)) derivedBandedTokens.push(`${Math.floor(yr / 10) * 10}년대`);
+  }
+  for (const pm of opts.factContext.matchAll(/주차[^\d]{0,8}(\d{1,3})\s*대/g)) {
+    const pk = parseInt(pm[1], 10);
+    if (Number.isFinite(pk) && pk >= 5) {
+      const step = pk >= 20 ? Math.floor(pk / 10) * 10 : pk >= 10 ? 10 : 5;
+      derivedBandedTokens.push(`${step}대 이상`);
+    }
+  }
+  const augmentedFactContext =
+    derivedBandedTokens.length > 0
+      ? `${opts.factContext} ${derivedBandedTokens.join(' ')}`
+      : opts.factContext;
+
+  const { cleaned, stripped } = stripUngroundedNumbers(text, augmentedFactContext);
+  let line = humanizeSeniorBrokerTone(
+    rewriteDealCardBlindPlaceholders(cleanBlindPoints([cleaned || ''])[0] || ''),
+  );
+  const isGuOrZoneLevel =
+    /^(?:도심권|강남권|여의도권|(?:중|서|동|남|북)구|[가-힣]{2,5}구)$/.test(
+      effectiveRegion,
+    );
+  const isLargeTrophyOffice =
+    Boolean(opts.isCaGatedPrimeAsset) ||
+    /^(?:도심권|강남권|여의도권)$/.test(effectiveRegion);
+  const isDevSite =
+    Boolean(opts.isDevSite) ||
+    (opts.posture === 'value_add' && /신축부지|개발부지/.test(opts.factContext)) ||
+    (/신축부지|신축 적지/.test(opts.factContext) && /용적률/.test(opts.factContext));
+  line = bandPublicSpecClauseForBlindCard(line, {
+    isLargeTrophyOffice,
+    isCaGatedPrimeAsset: Boolean(opts.isCaGatedPrimeAsset),
+    isDevSite,
+  });
+  // Policy 1-A 확정: 타일(구·동 또는 권역)과 제목/장점의 위치 수위 일치 — 특정 역명('망원역·사평역·서울숲역·한강진역·문정역') 제거
+  const dongToken =
+    effectiveRegion.match(/([가-힣0-9]{1,8}(?:동(?:\d+가)?|\d+가))$/)?.[1] || '';
+  if (effectiveRegion) {
+    line = line.replace(
+      /([가-힣0-9]{2,8}역)(?:\s*(?:인근|일대|초?역세권|도보\s*\d+분(?:\s*거리)?))?/g,
+      (full, stationToken: string) => {
+        if (/(?:지역|권역|구역|영역|광역|전역|내역|이역|무역|검역|방역|면역|번역|통역)$/.test(stationToken)) {
+          return full;
+        }
+        if (opts.isHeadline) {
+          if (dongToken && !line.includes(dongToken)) return dongToken;
+          if (isGuOrZoneLevel && !line.includes(effectiveRegion)) return effectiveRegion;
+          return '역세권';
+        }
+        return isLargeTrophyOffice ? '업무권역 대중교통' : '역세권';
+      },
+    );
+    if (isGuOrZoneLevel) {
+      let replacedGu = false;
+      line = line.replace(
+        /([가-힣]{2,5}동(?:\d+가)?)(?!구|도|로|시|리)(?:\s*(?:인근|일대))?/g,
+        (full, tok: string) => {
+          if (/^(?:유동|변동|연동|자동|공동|활동|운동|이동|전동|차동|기동|가동|진동|단독)$/.test(tok)) {
+            return full;
+          }
+          if (opts.isHeadline && !line.includes(effectiveRegion) && !replacedGu) {
+            replacedGu = true;
+            return effectiveRegion;
+          }
+          return '';
+        },
+      );
+    }
+    if (dongToken) {
+      line = line.replace(new RegExp(`(${dongToken})\\s+\\1`, 'g'), '$1');
+    }
+    line = line.replace(new RegExp(`(${effectiveRegion})\\s+\\1`, 'g'), '$1').replace(/^[,\s]+/, '').trim();
+  }
+  if (opts.isHeadline) {
+    line = line.replace(/\d{1,2}(?:\.\d+)?m\s*(?=대로변|도로변|도로|코너)/g, '');
+  }
+  const hasCreditEvidence = /신용등급|연체\s*없|지급보증|신용\s*우수/.test(
+    opts.factContext,
+  );
+  if (!hasCreditEvidence) {
+    line = line.replace(/우량\s+/g, '');
+  }
+  if (!/차량/.test(opts.factContext)) {
+    line = line.replace(/,?\s*차량\s*접근\s*(?:편리|우수|용이)/g, '');
+  }
+  const hasMainRoadInCtx = /대로변|대로|(?<![0-9])(?:2[0-9]|[3-9]\d)\s*m/.test(opts.factContext);
+  const hasSignboardInCtx = /간판/.test(opts.factContext);
+  const hasGeunsaengInCtx = /근생|근린생활/.test(opts.factContext);
+  const hasAffiliateOnlyInCtx =
+    /대기업\s*계열사/.test(opts.factContext) && !/대기업\s*본사/.test(opts.factContext);
+
+  if (!hasMainRoadInCtx) {
+    line = line
+      .replace(/신축\s*대로변\s*가시성(?:\s*우수)?/g, '양면 코너 입지')
+      .replace(/대로변\s*가시성(?:\s*우수)?/g, '양면 도로 코너 입지')
+      .replace(/대로변/g, '도로변');
+  }
+  if (!hasSignboardInCtx) {
+    line = line
+      .replace(/,?\s*간판\s*(?:노출|효과|가시성)(?:이|가)?\s*(?:유리|우수)?/g, '')
+      .replace(/^사옥형\s*빌딩,?\s*$/g, '');
+  }
+  if (!hasGeunsaengInCtx) {
+    line = line
+      .replace(/임대형\s*근생(?:\s*빌딩)?/g, '임대형 빌딩')
+      .replace(/근생\s*빌딩/g, '임대형 빌딩')
+      .replace(/(?:올)?근생(?![가-힣])/g, '임대')
+      .replace(/임대형\s+임대형/g, '임대형');
+  }
+  if (hasAffiliateOnlyInCtx) {
+    line = line
+      .replace(/금융·(?:대)?기업(?:\s*(?:임차|입주|입점))?/g, '금융사·대기업 계열사 입주')
+      .replace(/대기업(?!\s*계열사)/g, '대기업 계열사');
+  } else {
+    line = line.replace(/금융·(?:대)?기업/g, '금융사·대기업');
+  }
+  line = line
+    .replace(/기업\s*입점/g, '기업 입주')
+    .replace(/역세권\s*,\s*역세권/g, '역세권');
+  const zoningInCtx = opts.factContext.match(
+    /(준공업지역|일반상업지역|중심상업지역|근린상업지역|준주거지역|제[123]종일반주거지역)/,
+  )?.[1];
+  if (zoningInCtx && /역세권\s*용적률/.test(line)) {
+    line = line.replace(/역세권\s*용적률/g, `${zoningInCtx} 용적률`);
+  }
+  const hasLegalTaxTenant = /법무법인|세무법인/.test(opts.factContext);
+  line = line
+    .replace(/월\s*임대료\s*([\d,]+만원대|[\d억\s,]+대)\s*현금흐름/g, '현재 월 임대료 $1')
+    .replace(/(법무법인|세무법인|회계법인|법무·세무법인|전문직\s*법인)(이|가)?\s*입점/g, '$1$2 입주')
+    .replace(/대형\s*프랜차이즈/g, '대형 브랜드 매장')
+    .replace(/신축\s*구상/g, '신축 적지')
+    .replace(/잔금\s*즉시\s*입주/g, '잔금 후 즉시 입주')
+    .replace(/준주거지(?![가-힣])/g, opts.isHeadline ? '준주거' : '준주거지역')
+    .replace(/지상\s*임대층/g, '지상층')
+    .replace(/법인\s*임대\s*빌딩/g, hasLegalTaxTenant ? '전문직 법인 입주 빌딩' : '법인 임차 빌딩')
+    .replace(/상층\s*(?:직접\s*)?(?:입주|사용)\s*사옥/g, '상층 실사용 사옥')
+    .replace(/정방형\s*대지\s*신축부지/g, '정방형 신축부지')
+    .replace(/임차\s*시\s*수익\s*개선/g, '신규 임대 시 수익 개선')
+    .replace(/도로변\s+단독\s+사옥\s+간판\s+효과/g, '도로변 단독 사옥')
+    .replace(
+      /(?:2\s*~\s*[5-9]층)\s*(?:법무법인|세무법인)(?:,\s*|·)(?:세무법인|법무법인)\s*입주/g,
+      '상층부 법무·세무법인 입주',
+    )
+    .replace(/도로\s*접면과\s*승강기\s*확보/g, '도로변, 승강기 보유')
+    .replace(/도로\s*접면/g, '도로변')
+    .replace(/,?\s*검토\s*기준/g, '')
+    .replace(
+      /(?:사옥형\s*)?(?:빌딩|건물)\s*노출(?:\s*(?:유리|우수))?(?=$|,)/g,
+      opts.posture === 'owner_occupied'
+        ? '전 층 단독 사용 사옥'
+        : hasMainRoadInCtx
+          ? '대로변 코너 입지'
+          : '양면 도로 코너 입지',
+    )
+    .replace(/([가-힣A-Za-z0-9]{2,})\s+\1(?=\s|$|[,·.])/g, '$1');
+  if (/공실/.test(opts.factContext)) {
+    line = line.replace(
+      /([1-9]\d?층)\s*추가\s*임대\s*시\s*임대료\s*증대\s*여력/g,
+      '$1 공실, 신규 임대 시 수익 개선',
+    );
+  }
+  if (isLargeTrophyOffice) {
+    line = line.replace(/(?:현재\s*)?월세\s*([\d,]+억(?:원)?대)/g, '월 임대료 $1');
+  }
+  if (!opts.isHeadline) {
+    line = line.replace(/^현재\s+(월\s*임대료\s+[\d,]+만원대)$/g, '$1');
+  }
+  line = stripSubjectiveNumericSpin(line)
+    .replace(/시세\s*대비\s*급매/g, '')
+    .replace(/급매로\s*나온\s*/g, '')
+    .replace(/급매\s*(?=근생|빌딩|사옥|오피스|상가|매물|꼬마)/g, '')
+    .replace(/\s+급매$/g, '')
+    .replace(/(?<![가-힣])매\s+협의/g, '매입가 협의')
+    .replace(
+      /외관\s*리모델링\s*수익\s*개선/g,
+      opts.isHeadline ? '공실 임대 시 수익 개선 여력' : '외관 리모델링 완료',
+    )
+    .replace(/승강기\s*완비/g, '승강기 보유')
+    .replace(
+      /전\s*층\s*승강기\s*운행/g,
+      /전\s*층\s*승강기/.test(opts.factContext) ? '전 층 승강기 운행' : '승강기 보유',
+    )
+    .replace(/(?<![0-9])(19\d{2}|20\d{2})\s*년\s*신축급/g, (_m, yrStr: string) => {
+      const yr = parseInt(yrStr, 10);
+      return Number.isFinite(yr) ? `${Math.floor(yr / 10) * 10}년대 신축급` : _m;
+    })
+    .replace(/\s*등기부(?:상)?\s*(?:근저당|권리관계|열람)?\s*확인\s*(?:완료|요망|필요)?/g, '')
+    .replace(/\s+,/g, ',')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  line = fixKoreanPostpositions(line);
+  // 준공연도+리모델링연도가 원문(factContext)에 모두 있으나 리모델링만 노출되어 준공 연식이 숨겨진 경우 무손실 병기
+  if (!opts.isHeadline) {
+    const ctxCompMatch = opts.factContext.match(/(?<![0-9])(19\d{2}|20\d{2})\s*년\s*준공/);
+    if (ctxCompMatch && /(?:외관|로비|전면)?\s*(?:리모델링|개선)/.test(line) && !/준공/.test(line)) {
+      const compYr = parseInt(ctxCompMatch[1], 10);
+      if (Number.isFinite(compYr)) {
+        const compDecade = `${Math.floor(compYr / 10) * 10}년대`;
+        const withComp = `${compDecade} 준공·${line}`.replace(/,\s*승강기\s*보유$/, '');
+        if (Array.from(withComp).length <= DEAL_CARD_LINE_MAX) {
+          line = withComp;
+        }
+      }
+    }
+    const droppedRemodelDecadeMatch = line.match(
+      /^((?:19|20)\d0년대)\s*준공\s*(?:[·,/]\s*|\s+)(외관|로비|전면)?\s*(?:올)?(?:리모델링|개선|대수선)(?:\s*완료)?$/,
+    );
+    if (droppedRemodelDecadeMatch) {
+      const compDecade = droppedRemodelDecadeMatch[1];
+      const scope = droppedRemodelDecadeMatch[2] ?? '';
+      const ctxRemodelMatch = opts.factContext.match(
+        /(?<![0-9])(19\d{2}|20\d{2})\s*년(?:대)?\s*(?:외관\s*|로비\s*|전면\s*|부분\s*|올)?(?:리모델링|개선|대수선)/,
+      );
+      if (ctxRemodelMatch) {
+        const remYear = parseInt(ctxRemodelMatch[1], 10);
+        if (Number.isFinite(remYear)) {
+          const remDecade = `${Math.floor(remYear / 10) * 10}년대`;
+          line = `${compDecade} 준공, ${remDecade} ${scope ? `${scope} ` : ''}개선`;
+        }
+      }
+    }
+  }
+  if (
+    isDevSite &&
+    !opts.isHeadline &&
+    /(?:평당|단기\s*임시|임시\s*임대|임시\s*월세|월\s*임대료|월세\s*[\d,]+)/.test(line)
+  ) {
+    return { line: '', strippedNumbers: stripped, wasRepaired: true };
+  }
+  if (opts.isHeadline) {
+    line = stripChipRepetition(
+      line
+        .replace(/매입\s*조건\s*협의(?:\s*가능)?/g, '')
+        .replace(/(?:매입|계약|협의)?\s*조건\s+(?=근생|빌딩|상가|사옥|오피스|매물)/g, '')
+        .replace(/(?<![가-힣])매\s+협의(?:\s*가능)?/g, '')
+        .replace(/\s+,/g, ',')
+        .replace(/^[,·\s]+/, '')
+        .replace(/\s+/g, ' ')
+        .trim(),
+      { region: effectiveRegion, use: effectiveUse },
+    );
+  }
+
+  const lineBudget = opts.isHeadline ? DEAL_CARD_HEADLINE_MAX : DEAL_CARD_LINE_MAX;
+  const repaired = fixKoreanPostpositions(repairDealCardLine(line, { max: lineBudget }));
+  const wasRepaired = repaired !== line.trim();
+
+  const blind = validateBlindPoints([repaired]);
+  const safe = fixKoreanPostpositions(
+    rewriteDealCardBlindPlaceholders(
+      blind.isValid
+        ? repaired
+        : repairDealCardLine(blind.cleanedPoints[0] || '', { max: lineBudget }),
+    ),
+  );
+
+  if (!isCompleteDealCardLine(safe, lineBudget)) {
+    return { line: '', strippedNumbers: stripped, wasRepaired };
+  }
+
+  if (
+    !opts.isHeadline &&
+    (isDisqualifiedDealCardStrength(safe, opts.factContext) ||
+      DISALLOWED_GENERIC_FILLER_RE.test(safe))
+  ) {
+    return { line: '', strippedNumbers: stripped, wasRepaired };
+  }
+
+  return { line: safe, strippedNumbers: stripped, wasRepaired };
+}
+
+/**
+ * 확정된 제목(headline)과 장점 후보 간 불필요한 역명·동일 훅 반복 여부를 판별한다.
+ * - 단, 장점 후보가 새로운 구체 수치(층수·금액·평당가·주차 대수·용적률)나 용도지역을 추가하면 중복으로 보지 않는다.
+ */
+export function isPointRedundantWithHeadline(headline: string, pointText: string): boolean {
+  const h = String(headline ?? '').trim();
+  const p = String(pointText ?? '').trim();
+  if (!h || !p) return false;
+
+  const hStation = h.match(/([가-힣0-9]{2,8}역)/)?.[1];
+  const pStation = p.match(/([가-힣0-9]{2,8}역)/)?.[1];
+  const addsHighValueSpec =
+    /(?:\d+\s*~\s*\d+층|\d[\d,]*\s*(?:억|천만|만)\s*원?대|용적률\s*\d+%|주차\s*\d+대|\d+m\s*(?:대로|도로|코너)|양면\s*도로|준주거|준공업|상업지역|\d{4}년대\s*준공)/.test(
+      p,
+    );
+
+  // 제목에 이미 역명이 들어갔는데 장점이 같은 역명+도보/접근성만 말하는 경우 후순위화
+  if (hStation && pStation && hStation === pStation && !addsHighValueSpec) {
+    return true;
+  }
+
+  const REPEATED_HOOK_PHRASES = [
+    '명도 협의 완료',
+    '전층 명도 완료',
+    '전층 명도',
+    '잔금 즉시 입주',
+    '즉시 입주',
+    '명도 협의',
+    '수익 개선 기대',
+    '임대 여력',
+    '지상층 만실',
+    '지상 임대층 만실',
+    '지상 임대층',
+    '법인 임차',
+  ];
+  for (const phrase of REPEATED_HOOK_PHRASES) {
+    if (h.includes(phrase) && p.includes(phrase) && !addsHighValueSpec) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * 제목과의 중복을 피하고 서로 다른 소구축(axis)을 우선해 상위 3개 장점을 선별한다.
+ */
+export function selectNonRedundantDealCardPoints<
+  T extends { text: string; axis: DealCardPointAxis; preferredRec: boolean },
+>(
+  candidatePool: readonly T[],
+  headline: string,
+): { recommendedList: T[]; reserveList: T[] } {
+  const pickedIndices: number[] = [];
+  const pickedAxes = new Set<DealCardPointAxis>();
+  const pickedAnchors = new Set<string>();
+  const pickedRentBands = new Set<string>();
+  const pickedClauses = new Set<string>();
+  let pickedConvenientCount = 0;
+  const getOpeningAnchor = (s: string) =>
+    s.match(/^(역세권|역\s*도보|대로변)/)?.[1]?.replace(/\s+/g, '') ?? '';
+  const getRentBandKey = (s: string) =>
+    s.match(/([\d,]+(?:만원대|억원대))/)?.[1]?.replace(/,/g, '') ?? '';
+  const getDistinctClauses = (s: string): string[] => {
+    const out: string[] = [];
+    if (/일반상업지역\s*대로변/.test(s)) out.push('일반상업지역대로변');
+    if (/2층\s*(?:공실|신규\s*임대)/.test(s)) out.push('2층공실임대');
+    return out;
+  };
+  const endsWithConvenient = (s: string) => /편리\.?$/.test(s.trim());
+  const hasClauseOverlap = (s: string) => getDistinctClauses(s).some((cl) => pickedClauses.has(cl));
+  const recordPicked = (idx: number, c: T) => {
+    const anchor = getOpeningAnchor(c.text);
+    const rentKey = getRentBandKey(c.text);
+    pickedIndices.push(idx);
+    pickedAxes.add(c.axis);
+    if (anchor) pickedAnchors.add(anchor);
+    if (rentKey) pickedRentBands.add(rentKey);
+    for (const cl of getDistinctClauses(c.text)) pickedClauses.add(cl);
+    if (endsWithConvenient(c.text)) pickedConvenientCount += 1;
+  };
+  const scorePointSignal = (s: string): number => {
+    let score = 0;
+    if (/(?:월\s*[\d,]+(?:만원대|억원대)|임대료\s*[\d,]+(?:만원대|억원대)|용적률\s*\d+%)/.test(s)) {
+      score += 5;
+    }
+    if (/(?:정방형|준공업|상업지역|준주거|공실|자주식\s*주차)/.test(s)) {
+      score += 3;
+    }
+    if (/(?:리모델링|외관\s*개선|로비\s*개선|주차\s*\d+대|기계식|메디컬|시중은행|은행|명도|코너|단독\s*사옥|수익\s*개선|임대\s*여력|역\s*도보\s*\d+분)/.test(s)) {
+      score += 2;
+    }
+    if (/(?:대중교통|지하철|업무권|출퇴근|방문객)\s*접근\s*편리/.test(s)) {
+      score -= 5;
+    }
+    if (/^사옥형\s*빌딩/.test(s)) {
+      score -= 3;
+    }
+    return score;
+  };
+  const orderedIndices = candidatePool
+    .map((c, idx) => ({ c, idx }))
+    .sort((a, b) => scorePointSignal(b.c.text) - scorePointSignal(a.c.text))
+    .map((x) => x.idx);
+
+  // Pass 1: recommended + 축 비중복 + 제목 비중복 + 앞머리 입지 앵커·동일 월세 밴드·동일 구절·이중 '~편리' 비중복
+  for (const idx of orderedIndices) {
+    if (pickedIndices.length >= 3) break;
+    const c = candidatePool[idx];
+    const anchor = getOpeningAnchor(c.text);
+    const rentKey = getRentBandKey(c.text);
+    if (
+      c.preferredRec &&
+      !pickedAxes.has(c.axis) &&
+      (!anchor || !pickedAnchors.has(anchor)) &&
+      (!rentKey || !pickedRentBands.has(rentKey)) &&
+      !hasClauseOverlap(c.text) &&
+      !(endsWithConvenient(c.text) && pickedConvenientCount >= 1) &&
+      !isPointRedundantWithHeadline(headline, c.text)
+    ) {
+      recordPicked(idx, c);
+    }
+  }
+  // Pass 2: 일반 후보 + 축 비중복 + 제목 비중복 + 구절·편리 비중복
+  for (const idx of orderedIndices) {
+    if (pickedIndices.length >= 3) break;
+    const c = candidatePool[idx];
+    const anchor = getOpeningAnchor(c.text);
+    const rentKey = getRentBandKey(c.text);
+    if (
+      !pickedIndices.includes(idx) &&
+      !pickedAxes.has(c.axis) &&
+      (!anchor || !pickedAnchors.has(anchor)) &&
+      (!rentKey || !pickedRentBands.has(rentKey)) &&
+      !hasClauseOverlap(c.text) &&
+      !(endsWithConvenient(c.text) && pickedConvenientCount >= 1) &&
+      !isPointRedundantWithHeadline(headline, c.text)
+    ) {
+      recordPicked(idx, c);
+    }
+  }
+  // Pass 3: 축 비중복 (제목 중복 허용 보충)
+  candidatePool.forEach((c, idx) => {
+    if (pickedIndices.length >= 3) return;
+    if (!pickedIndices.includes(idx) && !pickedAxes.has(c.axis)) {
+      pickedIndices.push(idx);
+      pickedAxes.add(c.axis);
+    }
+  });
+  // Pass 4: 남은 후보 순서대로 3개 채움
+  candidatePool.forEach((_c, idx) => {
+    if (pickedIndices.length >= 3) return;
+    if (!pickedIndices.includes(idx)) {
+      pickedIndices.push(idx);
+    }
+  });
+
+  const pickedSet = new Set(pickedIndices);
+  return {
+    recommendedList: pickedIndices.map((idx) => candidatePool[idx]),
+    reserveList: candidatePool.filter((_c, idx) => !pickedSet.has(idx)),
+  };
+}

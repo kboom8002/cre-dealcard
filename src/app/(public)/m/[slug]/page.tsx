@@ -4,18 +4,26 @@ import { todayKst } from "@/lib/magazine/kst";
 
 interface ShortMagazinePageProps {
   params: Promise<{ slug: string }>;
+  searchParams?: Promise<{ target?: string; edition?: string }>;
 }
 
 /**
  * GET /m/[slug]
- * 뉴스레터 단축 URL (/m/2026-11 또는 /m/[editionId]) → 정식 공개 매거진 뷰어(/magazine/[brokerId]/[date])로 안전 리다이렉트 (L-01 404 방지)
+ * 뉴스레터 단축 URL (/m/2026-11 또는 /m/[editionId]?target=buyer|seller) → 정식 공개 매거진 뷰어(/magazine/[brokerId]/[date])로 안전 리다이렉트 (L-01 404 방지)
  */
-export default async function ShortMagazineRedirectPage({ params }: ShortMagazinePageProps) {
+export default async function ShortMagazineRedirectPage({
+  params,
+  searchParams,
+}: ShortMagazinePageProps) {
   const { slug } = await params;
+  const sp = (searchParams ? await searchParams : {}) ?? {};
+  const rawTarget = typeof sp.target === "string" ? sp.target.trim().toLowerCase() : "";
+  const validTarget = rawTarget === "buyer" || rawTarget === "seller" ? rawTarget : null;
+  const rawEditionQuery = typeof sp.edition === "string" ? sp.edition.trim() : "";
   const decodedSlug = decodeURIComponent(slug || "").trim();
-  const isUuidSlug = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-    decodedSlug
-  );
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const isUuidSlug = UUID_RE.test(decodedSlug);
+  const isUuidEditionQuery = UUID_RE.test(rawEditionQuery);
 
   try {
     const supabase = createServiceClient();
@@ -28,6 +36,8 @@ export default async function ShortMagazineRedirectPage({ params }: ShortMagazin
 
     if (isUuidSlug) {
       edQuery = edQuery.eq("id", decodedSlug);
+    } else if (isUuidEditionQuery) {
+      edQuery = edQuery.eq("id", rawEditionQuery);
     } else {
       edQuery = edQuery.eq("edition_label", decodedSlug);
     }
@@ -58,8 +68,13 @@ export default async function ShortMagazineRedirectPage({ params }: ShortMagazin
           ? matched.created_at.slice(0, 10)
           : todayKst();
 
+      const qs = new URLSearchParams();
+      qs.set("edition", String(matched.id));
+      if (validTarget) {
+        qs.set("target", validTarget);
+      }
       redirect(
-        `/magazine/${encodeURIComponent(String(matched.broker_id))}/${encodeURIComponent(rawDate)}?edition=${encodeURIComponent(String(matched.id))}`
+        `/magazine/${encodeURIComponent(String(matched.broker_id))}/${encodeURIComponent(rawDate)}?${qs.toString()}`
       );
     }
 

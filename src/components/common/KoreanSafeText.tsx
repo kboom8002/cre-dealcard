@@ -1,0 +1,63 @@
+/**
+ * @file src/components/common/KoreanSafeText.tsx
+ * @description 한국어 조판 안전 텍스트 렌더러 (Server/Client 공용).
+ *
+ * - ASCII 기호(`%`, `%p`), 통화 띄어쓰기(`2,700억 원`), 가운뎃점(`·`) 경계에서
+ *   조사(`3.25%` / `로`)나 구두점(`·세무법인`)이 다음 줄 첫머리로 떨어지는 현상을 방지한다.
+ * - 보이지 않는 제어문자(U+2060 등)를 삽입하지 않으므로 `textContent` / `innerText`가
+ *   원본 문자열과 100% 일치하여 SSR 테스트 및 위원회 원문 인용 검증(`CC-02`)을 깨뜨리지 않는다.
+ */
+import React from "react";
+
+const SAFE_TOKEN_RE =
+  /((?:지상|지하|최고|최저|전용|대지|연면적|월|연)\s+\d+(?:[.,~-]\d+)*(?:\s*(?:%포인트|%p|%|억\s*원대?|억원대?|만\s*원대?|만원대?|천\s*만\s*원대?|원|배|건|평대?|㎡|층|대|m))?(?:으로|에서|까지|부터|보다|에는|에도|[로은는이가을를의에과와도만])?|\d+(?:[.,~-]\d+)*(?:\s*(?:%포인트|%p|%|억\s*원대?|억원대?|만\s*원대?|만원대?|천\s*만\s*원대?|원|배|건|평대?|층|대|m))(?:으로|에서|까지|부터|보다|에는|에도|[로은는이가을를의에과와도만])?|(?:두|세|네)\s+배(?:로|가|는|에)?|(?:한미\s+금리차|현재\s+월세|월\s+임대료|기계식\s+주차|자주식\s+주차|대형\s+브랜드|브랜드\s+매장|도로\s+접면|사옥형\s+빌딩|단독\s+사옥|즉시\s+입주|잔금\s+후|신축\s+적지|정방형\s+대지|로비\s+개선|외관\s+개선|간판\s+효과|승강기\s+보유|승강기\s+구비|지상\s+임대층|임대료\s+인하|할\s+만합니다\.?|볼\s+만합니다\.?)|[가-힣0-9A-Za-z·]{1,6}\s+(?:수\s+있습니다|[가-힣]{2,6}(?:합니다|입니다|습니다|집니다|됩니다|납니다|섭니다))\.|[가-힣A-Za-z0-9]{1,12}(?:·[가-힣A-Za-z0-9]{1,12})+)/g;
+
+export function KoreanSafeText({ text }: { text: string }) {
+  const value = String(text ?? "");
+  if (!value) return null;
+
+  const nodes: React.ReactNode[] = [];
+  let lastIndex = 0;
+  SAFE_TOKEN_RE.lastIndex = 0;
+
+  let match: RegExpExecArray | null;
+  while ((match = SAFE_TOKEN_RE.exec(value)) !== null) {
+    if (match.index > lastIndex) {
+      nodes.push(value.slice(lastIndex, match.index));
+    }
+    const token = match[0];
+    if (token.includes("·") && !/\s/.test(token)) {
+      if (Array.from(token).length <= 12) {
+        nodes.push(
+          <span key={`${match.index}-m`} className="whitespace-nowrap">
+            {token}
+          </span>,
+        );
+      } else {
+        const matchIdx = match.index;
+        const parts = token.split("·");
+        parts.forEach((part, pIdx) => {
+          const isLast = pIdx === parts.length - 1;
+          nodes.push(
+            <span key={`${matchIdx}-mp-${pIdx}`} className="whitespace-nowrap">
+              {isLast ? part : `${part}·`}
+            </span>,
+          );
+        });
+      }
+    } else {
+      nodes.push(
+        <span key={`${match.index}-n`} className="whitespace-nowrap">
+          {token}
+        </span>,
+      );
+    }
+    lastIndex = match.index + token.length;
+  }
+
+  if (lastIndex < value.length) {
+    nodes.push(value.slice(lastIndex));
+  }
+
+  return <>{nodes}</>;
+}

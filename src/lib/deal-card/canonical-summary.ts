@@ -71,8 +71,14 @@ export function resolveCanonicalAreaLabel(input: {
       ? input.explicitAreaLabel.trim()
       : "";
 
+  const isDeliberateBlindOrPendingArea =
+    /(?:이상\s*[\d,]+(?:\.\d+)?평\s*미만|\d+(?:\.\d+)?~\d+(?:\.\d+)?평|50평\s*미만|별도\s*문의|천평대|백평대|평대|확인\s*중|확인\s*예정|추후\s*확인)/.test(explicit);
+  if (isDeliberateBlindOrPendingArea) {
+    return explicit;
+  }
+
   if (isLandPriorityPosture(input.posture)) {
-    if (landPy && landPy > 0) return `토지 ${landPy}평`;
+    if (landPy && landPy > 0) return `토지 ${landPy.toLocaleString("ko-KR")}평`;
     if (
       explicit &&
       (explicit.startsWith("토지") || explicit.startsWith("대지")) &&
@@ -80,13 +86,13 @@ export function resolveCanonicalAreaLabel(input: {
     ) {
       return explicit;
     }
-    if (gfaPy && gfaPy > 0) return `연면적 ${gfaPy}평`;
+    if (gfaPy && gfaPy > 0) return `연면적 ${gfaPy.toLocaleString("ko-KR")}평`;
     return /^(?:연면적|토지|대지)?\s*0+(?:\.0+)?\s*(?:평|㎡)/.test(explicit) ? "" : explicit;
   }
 
-  if (gfaPy && gfaPy > 0) return `연면적 ${gfaPy}평`;
+  if (gfaPy && gfaPy > 0) return `연면적 ${gfaPy.toLocaleString("ko-KR")}평`;
   if (explicit && !/^(?:연면적|토지|대지)?\s*0+(?:\.0+)?\s*(?:평|㎡)/.test(explicit)) return explicit;
-  if (landPy && landPy > 0) return `대지 ${landPy}평`;
+  if (landPy && landPy > 0) return `대지 ${landPy.toLocaleString("ko-KR")}평`;
   return "";
 }
 

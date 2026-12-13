@@ -25,8 +25,10 @@ import {
 import {
   cleanBlindPoints,
   detectSubjectiveNumericPhrases,
+  findExactAskingPriceLeakages,
   validateBlindPoints,
 } from '@/lib/deal-card/blind-guard';
+import { evaluateDealCardReadiness } from '@/lib/deal-card/readiness';
 import { getFieldStrengthTagsForPosture } from '@/lib/deal-card/field-strength-tags';
 import {
   DEAL_CARD_HEADLINE_MAX,
@@ -144,12 +146,38 @@ export interface Card4ConfirmCardProps {
   onSave?: () => void;
   onOpenPreSend?: () => void;
   onFocusUnit?: (unitId: string) => void;
+  /** 장점 3줄 중 특정 항목을 '받는 화면' 미리보기에서 강조·확인 (DEAL-20) */
+  onPreviewPoint?: (pointIndex: 0 | 1 | 2) => void;
   /** Optional contextual action slot rendered inline on the right of Section 1 header */
   headerActionsSlot?: React.ReactNode;
   isSaving?: boolean;
   isDirty?: boolean;
   className?: string;
 }
+
+interface Card4RecentChangeEntry {
+  id: string;
+  label: string;
+  timeLabel: string;
+  undo: () => void;
+}
+
+const PROVENANCE_BADGES: Readonly<
+  Record<ProvenanceSource, { label: string; className: string }>
+> = {
+  public: {
+    label: '공적장부 확인',
+    className: 'bg-emerald-50 text-emerald-900 border-emerald-200',
+  },
+  broker: {
+    label: '메모 근거',
+    className: 'bg-sky-50 text-sky-900 border-sky-200',
+  },
+  ai: {
+    label: '추천 문구 · 확인 필요',
+    className: 'bg-amber-50 text-amber-900 border-amber-200',
+  },
+};
 
 export const POSTIT_TONE_STYLES: Record<
   DealCardPointTone,
@@ -220,6 +248,7 @@ export function Card4ConfirmCard({
   onHeadlineOnlyChange,
   onOpenPreSend,
   onFocusUnit,
+  onPreviewPoint,
   headerActionsSlot,
   className = '',
 }: Card4ConfirmCardProps) {
@@ -231,6 +260,16 @@ export function Card4ConfirmCard({
   const [showAddressInputManual, setShowAddressInputManual] = useState(false);
   const [showAllStrengthTags, setShowAllStrengthTags] = useState(false);
   const [publicSourceBadges, setPublicSourceBadges] = useState<string[]>([]);
+  const [recentChanges, setRecentChanges] = useState<Card4RecentChangeEntry[]>([]);
+  const [pendingUndoConfirm, setPendingUndoConfirm] = useState<{
+    label: string;
+    onConfirm: () => void;
+  } | null>(null);
+  const [postureSwitchSummary, setPostureSwitchSummary] = useState<{
+    postureTitle: string;
+    prevArea: string;
+    nextArea: string;
+  } | null>(null);
 
   const isMountedRef = useRef(true);
   const aiHeadlineInFlightRef = useRef(false);
@@ -297,6 +336,29 @@ export function Card4ConfirmCard({
         hasCardContent),
   );
 
+  const recordChangeAndToast = (opts: {
+    label: string;
+    toastMessage: string;
+    undo: () => void;
+  }) => {
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    const entry: Card4RecentChangeEntry = {
+      id: `chg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      label: opts.label,
+      timeLabel: `${hh}:${mm}`,
+      undo: opts.undo,
+    };
+    setRecentChanges((prev) => [entry, ...prev].slice(0, 5));
+    showUndoToast({
+      message: opts.toastMessage,
+      undoAction: opts.undo,
+    });
+  };
+
+  const readiness = useMemo(() => evaluateDealCardReadiness(card4), [card4]);
+
   const priceBandCheck = useMemo(() => {
     const raw = (card4.priceBand || '').trim();
     if (!raw) return null;
@@ -310,7 +372,7 @@ export function Card4ConfirmCard({
     return { reason: check.reason, suggested };
   }, [card4.priceBand]);
 
-  // Validate blind guard rules across points + headline + fields
+  // Validate blind guard rules across points + headline + fields (excluding priceBand which has validateBlindPriceBand)
   const validation = useMemo(() => {
     return validateBlindPoints(card4.points, {
       region: card4.region,
@@ -323,11 +385,18 @@ export function Card4ConfirmCard({
       card4.region || '',
       card4.use || '',
       card4.area || '',
-      card4.priceBand || '',
       card4.headline || '',
     ]);
     return check.violations;
-  }, [card4.region, card4.use, card4.area, card4.priceBand, card4.headline]);
+  }, [card4.region, card4.use, card4.area, card4.headline]);
+
+  const hasAskingPriceLeakageInCopy = useMemo(
+    () =>
+      [...card4.points, card4.headline || ''].some(
+        (txt) => findExactAskingPriceLeakages(txt).length > 0,
+      ),
+    [card4.points, card4.headline],
+  );
 
   const numericSpinWarnings = useMemo(
     () => detectSubjectiveNumericPhrases(card4.points),
@@ -351,7 +420,6 @@ export function Card4ConfirmCard({
   const handleApplyStrengthTag = (tagLabel: string) => {
     const trimmed = repairDealCardLine(tagLabel);
     if (!trimmed) return;
-    const prevPoints: [string, string, string] = [...card4.points];
     let targetIdx: 0 | 1 | 2;
     if (focusedPointIdx !== null) {
       targetIdx = focusedPointIdx;
@@ -363,28 +431,54 @@ export function Card4ConfirmCard({
         targetIdx = lastFocusedPointIdxRef.current ?? 2;
       }
     }
-    const hadExistingValue = Boolean((card4.points[targetIdx] ?? '').trim());
-    if ((card4.points[targetIdx] ?? '').trim() === trimmed) return;
-    const nextPoints: [string, string, string] = [...card4.points];
-    nextPoints[targetIdx] = trimmed;
-    const provenanceList: [ProvenanceSource, ProvenanceSource, ProvenanceSource] = [
+    const prevSlotVal = card4.points[targetIdx] ?? '';
+    const prevProvList: [ProvenanceSource, ProvenanceSource, ProvenanceSource] = [
       ...(card4.provenance?.points ?? ['public', 'public', 'public']),
     ];
-    provenanceList[targetIdx] = 'broker';
+    const prevSlotProv = prevProvList[targetIdx];
+    const hadExistingValue = Boolean(prevSlotVal.trim());
+    if (prevSlotVal.trim() === trimmed) return;
+
+    const nextPoints: [string, string, string] = [...card4.points];
+    nextPoints[targetIdx] = trimmed;
+    const provenanceList: [ProvenanceSource, ProvenanceSource, ProvenanceSource] = [...prevProvList];
+    // Never auto-verify field facts as 'public' when clicking a template tag
+    provenanceList[targetIdx] = 'ai';
     onChange({
       ...card4,
       points: nextPoints,
       provenance: { points: provenanceList },
     });
-    showUndoToast({
-      message: hadExistingValue
+
+    const restoreSlot = (force = false) => {
+      const latest = card4Ref.current;
+      if (!force && (latest.points[targetIdx] ?? '').trim() !== trimmed) {
+        setPendingUndoConfirm({
+          label: `장점 ${targetIdx + 1}을 방금 직접 수정하셨어요. 그래도 '${prevSlotVal || '빈 칸'}'으로 되돌릴까요?`,
+          onConfirm: () => restoreSlot(true),
+        });
+        return;
+      }
+      const restoredPts: [string, string, string] = [...latest.points];
+      restoredPts[targetIdx] = prevSlotVal;
+      const restoredProv: [ProvenanceSource, ProvenanceSource, ProvenanceSource] = [
+        ...(latest.provenance?.points ?? ['broker', 'broker', 'broker']),
+      ];
+      restoredProv[targetIdx] = prevSlotProv;
+      onChangeRef.current({
+        ...latest,
+        points: restoredPts,
+        provenance: { points: restoredProv },
+      });
+      setPendingUndoConfirm(null);
+    };
+
+    recordChangeAndToast({
+      label: `장점 ${targetIdx + 1} 태그 반영 (${trimmed})`,
+      toastMessage: hadExistingValue
         ? `장점 ${targetIdx + 1} 문구를 바꿨어요`
         : `장점 ${targetIdx + 1}에 '${trimmed}'를 넣었어요`,
-      undoAction: () =>
-        onChangeRef.current({
-          ...card4Ref.current,
-          points: prevPoints,
-        }),
+      undo: () => restoreSlot(false),
     });
   };
 
@@ -465,9 +559,10 @@ export function Card4ConfirmCard({
           if (Array.isArray(data.warnings) && data.warnings.length > 0) {
             setAiFeedback(String(data.warnings[0]));
           }
-          showUndoToast({
-            message: 'AI가 한 줄 제목을 작성했어요',
-            undoAction: () => applyHeadline(prevSnapshot.headline ?? ''),
+          recordChangeAndToast({
+            label: 'AI 한 줄 제목 작성',
+            toastMessage: 'AI가 한 줄 제목을 작성했어요',
+            undo: () => applyHeadline(prevSnapshot.headline ?? ''),
           });
         }
       } else if (isMountedRef.current) {
@@ -487,9 +582,10 @@ export function Card4ConfirmCard({
       recentHeadlinesRef.current = [...recentHeadlinesRef.current.slice(-7), fallbackHeadline];
       applyHeadline(fallbackHeadline);
       if (isMountedRef.current) {
-        showUndoToast({
-          message: '한 줄 제목을 추천했어요',
-          undoAction: () => applyHeadline(prevSnapshot.headline ?? ''),
+        recordChangeAndToast({
+          label: '한 줄 제목 추천',
+          toastMessage: '한 줄 제목을 추천했어요',
+          undo: () => applyHeadline(prevSnapshot.headline ?? ''),
         });
       }
     } finally {
@@ -502,17 +598,44 @@ export function Card4ConfirmCard({
 
   const handlePostureChange = (posture: DealCardPosture) => {
     if (posture === currentPosture) return;
-    const prevSnapshot: Card4Data = { ...card4, points: [...card4.points] as [string, string, string] };
-    const commitForCard = onChange;
+    const prevPosture = currentPosture;
+    const prevArea = card4.area;
     const nextArea = resolveAreaOnPostureChange(card4, posture);
-    commitForCard({
+    onChange({
       ...card4,
       posture,
       area: nextArea,
     });
-    showUndoToast({
-      message: `${POSTURE_LABELS[posture].title} 기준으로 전환했어요`,
-      undoAction: () => commitForCard(prevSnapshot),
+    setPostureSwitchSummary({
+      postureTitle: POSTURE_LABELS[posture].title,
+      prevArea: (prevArea || '').trim(),
+      nextArea: (nextArea || '').trim(),
+    });
+    const restorePosture = (force = false) => {
+      const latest = card4Ref.current;
+      if (
+        !force &&
+        ((latest.posture || 'income') !== posture ||
+          (latest.area || '').trim() !== (nextArea || '').trim())
+      ) {
+        setPendingUndoConfirm({
+          label: '매물 유형 전환 후 면적 또는 유형을 직접 고치셨어요. 전환 전 상태로 되돌릴까요?',
+          onConfirm: () => restorePosture(true),
+        });
+        return;
+      }
+      onChangeRef.current({
+        ...latest,
+        posture: prevPosture,
+        area: prevArea,
+      });
+      setPostureSwitchSummary(null);
+      setPendingUndoConfirm(null);
+    };
+    recordChangeAndToast({
+      label: `매물 유형 변경 (${POSTURE_LABELS[posture].title})`,
+      toastMessage: `${POSTURE_LABELS[posture].title} 기준으로 전환했어요`,
+      undo: () => restorePosture(false),
     });
   };
 
@@ -577,11 +700,6 @@ export function Card4ConfirmCard({
   ) => {
     const incomingText = repairDealCardLine(candidate.text);
     if (!incomingText) return;
-    const prevSnapshot: Card4Data = {
-      ...card4,
-      points: [...card4.points] as [string, string, string],
-      ...(card4.pointCandidates ? { pointCandidates: [...card4.pointCandidates] } : {}),
-    };
     const targetIdx: 0 | 1 | 2 =
       slotIdx !== undefined
         ? slotIdx
@@ -590,15 +708,19 @@ export function Card4ConfirmCard({
           : lastFocusedPointIdxRef.current ?? 2;
 
     const replacedText = (card4.points[targetIdx] ?? '').trim();
+    const rawPrevSlotText = card4.points[targetIdx] ?? '';
+    const prevProvList: [ProvenanceSource, ProvenanceSource, ProvenanceSource] = [
+      ...(card4.provenance?.points ?? ['ai', 'ai', 'ai']),
+    ];
+    const prevSlotProv = prevProvList[targetIdx];
+    const prevCandidates = card4.pointCandidates ? [...card4.pointCandidates] : undefined;
     const incomingKey = incomingText.replace(/\s+/g, '');
     if (replacedText.replace(/\s+/g, '') === incomingKey) return;
 
     const nextPoints: [string, string, string] = [...card4.points];
     nextPoints[targetIdx] = incomingText;
 
-    const provenanceList: [ProvenanceSource, ProvenanceSource, ProvenanceSource] = [
-      ...(card4.provenance?.points ?? ['ai', 'ai', 'ai']),
-    ];
+    const provenanceList: [ProvenanceSource, ProvenanceSource, ProvenanceSource] = [...prevProvList];
     provenanceList[targetIdx] = 'ai';
 
     const existingPool = card4.pointCandidates ?? [];
@@ -623,10 +745,52 @@ export function Card4ConfirmCard({
       provenance: { points: provenanceList },
     });
 
-    showUndoToast({
-      message: `장점 ${targetIdx + 1}을 '${incomingText}'로 바꿨어요`,
-      undoAction: () => onChange(prevSnapshot),
+    const restoreCandidateSwap = (force = false) => {
+      const latest = card4Ref.current;
+      if (!force && (latest.points[targetIdx] ?? '').trim() !== incomingText) {
+        setPendingUndoConfirm({
+          label: `장점 ${targetIdx + 1}을 방금 직접 수정하셨어요. 그래도 '${rawPrevSlotText || '빈 칸'}'으로 되돌릴까요?`,
+          onConfirm: () => restoreCandidateSwap(true),
+        });
+        return;
+      }
+      const restoredPts: [string, string, string] = [...latest.points];
+      restoredPts[targetIdx] = rawPrevSlotText;
+      const restoredProv: [ProvenanceSource, ProvenanceSource, ProvenanceSource] = [
+        ...(latest.provenance?.points ?? ['ai', 'ai', 'ai']),
+      ];
+      restoredProv[targetIdx] = prevSlotProv;
+      onChangeRef.current({
+        ...latest,
+        points: restoredPts,
+        provenance: { points: restoredProv },
+        ...(prevCandidates !== undefined ? { pointCandidates: prevCandidates } : {}),
+      });
+      setPendingUndoConfirm(null);
+    };
+
+    recordChangeAndToast({
+      label: `장점 ${targetIdx + 1} 후보 교체 (${incomingText})`,
+      toastMessage: `장점 ${targetIdx + 1}을 '${incomingText}'로 바꿨어요`,
+      undo: () => restoreCandidateSwap(false),
     });
+  };
+
+  const mergeDedupCandidates = (
+    items: Array<{ text: string; axis?: Card4PointCandidate['axis'] }>,
+  ): Card4PointCandidate[] => {
+    const out: Card4PointCandidate[] = [];
+    const seen = new Set<string>();
+    for (const c of items) {
+      const cleaned = repairDealCardLine(c.text);
+      if (!cleaned) continue;
+      const key = cleaned.replace(/\s+/g, '').trim();
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      out.push({ text: cleaned, ...(c.axis ? { axis: c.axis } : {}) });
+      if (out.length >= 8) break;
+    }
+    return out;
   };
 
   const handleAiRecluster = async (explicitAddressQuery?: string) => {
@@ -637,7 +801,6 @@ export function Card4ConfirmCard({
       points: [...card4.points] as [string, string, string],
       ...(card4.pointCandidates ? { pointCandidates: [...card4.pointCandidates] } : {}),
     };
-    const commitForCard = onChange;
     const effectivePrivateAddress =
       (typeof explicitAddressQuery === 'string' && explicitAddressQuery.trim()) ||
       privateAddressInput.trim() ||
@@ -684,7 +847,7 @@ export function Card4ConfirmCard({
           repairDealCardLine(String(data.result.points[1] || '')),
           repairDealCardLine(String(data.result.points[2] || '')),
         ];
-        const nextCandidates: Card4PointCandidate[] = Array.isArray(data.result?.pointCandidates)
+        const rawCandidates: Card4PointCandidate[] = Array.isArray(data.result?.pointCandidates)
           ? data.result.pointCandidates
               .filter(
                 (c: unknown): c is { text: string; axis?: Card4PointCandidate['axis'] } =>
@@ -712,6 +875,7 @@ export function Card4ConfirmCard({
           setShowAddressInputManual(false);
         }
         const latest = card4Ref.current;
+        const hasExistingPoints = latest.points.some((p) => Boolean((p || '').trim()));
         const resolvedAreaFromPublic =
           !(latest.area ?? '').trim()
             ? currentPosture === 'value_add' && enrichedMeta?.landPyeong
@@ -720,62 +884,132 @@ export function Card4ConfirmCard({
                 ? `연면적 ${Math.round(enrichedMeta.gfaPyeong)}평`
                 : latest.area
             : latest.area;
-        commitForCard({
-          ...latest,
-          ...(!(latest.region ?? '').trim() && enrichedMeta?.regionDongLabel
-            ? { region: enrichedMeta.regionDongLabel }
-            : {}),
-          ...(!(latest.use ?? '').trim() && enrichedMeta?.mainUseLabel
-            ? { use: enrichedMeta.mainUseLabel }
-            : {}),
-          ...(resolvedAreaFromPublic !== undefined ? { area: resolvedAreaFromPublic } : {}),
-          ...(typeof data.result.headline === 'string' && !(latest.headline ?? '').trim()
-            ? { headline: repairDealCardLine(data.result.headline) }
-            : {}),
-          points: nextPts,
-          ...(nextCandidates.length > 0 ? { pointCandidates: nextCandidates } : {}),
-          provenance: { points: ['ai', 'ai', 'ai'] },
-        });
-        if (isMountedRef.current) {
-          if (Array.isArray(data.warnings) && data.warnings.length > 0) {
-            setAiFeedback(String(data.warnings[0]));
-          }
-          showUndoToast({
-            message:
-              enrichedMeta?.matched
-                ? '공공데이터를 조회해 검증된 현장 장점 3줄을 채웠어요'
-                : nextCandidates.length >= 6
-                  ? `AI가 장점 ${nextCandidates.length}개를 추천하고 상위 3개를 채웠어요`
-                  : 'AI가 장점 3줄을 작성했어요',
-            undoAction: () =>
-              commitForCard({
-                ...card4Ref.current,
-                points: prevSnapshot.points,
-                ...(prevSnapshot.pointCandidates ? { pointCandidates: prevSnapshot.pointCandidates } : {}),
-              }),
+
+        if (hasExistingPoints) {
+          // DEAL-09: preserve existing points; load all 6+ candidates into pointCandidates tray
+          const combinedCandidates = mergeDedupCandidates([
+            ...nextPts.map((text) => ({ text })),
+            ...rawCandidates,
+          ]);
+          const prevCandidates = latest.pointCandidates ? [...latest.pointCandidates] : undefined;
+          onChangeRef.current({
+            ...latest,
+            ...(!(latest.region ?? '').trim() && enrichedMeta?.regionDongLabel
+              ? { region: enrichedMeta.regionDongLabel }
+              : {}),
+            ...(!(latest.use ?? '').trim() && enrichedMeta?.mainUseLabel
+              ? { use: enrichedMeta.mainUseLabel }
+              : {}),
+            ...(resolvedAreaFromPublic !== undefined ? { area: resolvedAreaFromPublic } : {}),
+            ...(combinedCandidates.length > 0 ? { pointCandidates: combinedCandidates } : {}),
           });
+          if (isMountedRef.current) {
+            if (Array.isArray(data.warnings) && data.warnings.length > 0) {
+              setAiFeedback(String(data.warnings[0]));
+            }
+            recordChangeAndToast({
+              label: `AI 추천 후보 ${combinedCandidates.length}개 생성`,
+              toastMessage: `AI가 추천 장점 ${combinedCandidates.length}개를 아래 후보함에 담았어요 (기존 장점 유지)`,
+              undo: () =>
+                onChangeRef.current({
+                  ...card4Ref.current,
+                  ...(prevCandidates !== undefined ? { pointCandidates: prevCandidates } : { pointCandidates: undefined }),
+                }),
+            });
+          }
+        } else {
+          const prevPts = [...latest.points] as [string, string, string];
+          const prevProv = latest.provenance;
+          const prevCandidates = latest.pointCandidates ? [...latest.pointCandidates] : undefined;
+          const nextCandidates = mergeDedupCandidates(rawCandidates);
+          onChangeRef.current({
+            ...latest,
+            ...(!(latest.region ?? '').trim() && enrichedMeta?.regionDongLabel
+              ? { region: enrichedMeta.regionDongLabel }
+              : {}),
+            ...(!(latest.use ?? '').trim() && enrichedMeta?.mainUseLabel
+              ? { use: enrichedMeta.mainUseLabel }
+              : {}),
+            ...(resolvedAreaFromPublic !== undefined ? { area: resolvedAreaFromPublic } : {}),
+            ...(typeof data.result.headline === 'string' && !(latest.headline ?? '').trim()
+              ? { headline: repairDealCardLine(data.result.headline) }
+              : {}),
+            points: nextPts,
+            ...(nextCandidates.length > 0 ? { pointCandidates: nextCandidates } : {}),
+            provenance: { points: ['ai', 'ai', 'ai'] },
+          });
+          if (isMountedRef.current) {
+            if (Array.isArray(data.warnings) && data.warnings.length > 0) {
+              setAiFeedback(String(data.warnings[0]));
+            }
+            recordChangeAndToast({
+              label: 'AI 장점 3줄 채움',
+              toastMessage:
+                enrichedMeta?.matched
+                  ? '공공데이터를 조회해 검증된 현장 장점 3줄을 채웠어요'
+                  : nextCandidates.length >= 6
+                    ? `AI가 장점 ${nextCandidates.length}개를 추천하고 상위 3개를 채웠어요`
+                    : 'AI가 장점 3줄을 작성했어요',
+              undo: () =>
+                onChangeRef.current({
+                  ...card4Ref.current,
+                  points: prevPts,
+                  ...(prevProv ? { provenance: prevProv } : {}),
+                  ...(prevCandidates !== undefined ? { pointCandidates: prevCandidates } : {}),
+                }),
+            });
+          }
         }
       } else if (isMountedRef.current) {
         setAiFeedback(data?.error?.message || 'AI가 잠시 쉬고 있어요. 잠시 후 다시 눌러 주세요.');
       }
     } catch {
       const latest = card4Ref.current;
+      const hasExistingPoints = latest.points.some((p) => Boolean((p || '').trim()));
       const reclustered = reclusterDealCardPointsAsAxios(latest);
-      commitForCard({
-        ...latest,
-        ...reclustered,
-        ...(latest.area !== undefined ? { area: latest.area } : {}),
-      });
-      if (isMountedRef.current) {
-        showUndoToast({
-          message: '장점 3줄을 추천했어요',
-          undoAction: () =>
-            commitForCard({
-              ...card4Ref.current,
-              points: prevSnapshot.points,
-              ...(prevSnapshot.pointCandidates ? { pointCandidates: prevSnapshot.pointCandidates } : {}),
-            }),
+      if (hasExistingPoints) {
+        const prevCandidates = latest.pointCandidates ? [...latest.pointCandidates] : undefined;
+        const fallbackCandidates = mergeDedupCandidates([
+          ...reclustered.points.map((text) => ({ text })),
+          ...availableStrengthTags.slice(0, 4).map((t) => ({ text: t.label })),
+        ]);
+        onChangeRef.current({
+          ...latest,
+          pointCandidates: fallbackCandidates,
         });
+        if (isMountedRef.current) {
+          recordChangeAndToast({
+            label: `AI 추천 후보 ${fallbackCandidates.length}개 생성`,
+            toastMessage: `추천 장점 ${fallbackCandidates.length}개를 아래 후보함에 담았어요 (기존 장점 유지)`,
+            undo: () =>
+              onChangeRef.current({
+                ...card4Ref.current,
+                ...(prevCandidates !== undefined ? { pointCandidates: prevCandidates } : { pointCandidates: undefined }),
+              }),
+          });
+        }
+      } else {
+        const prevPts = [...latest.points] as [string, string, string];
+        const prevProv = latest.provenance;
+        const prevCandidates = latest.pointCandidates ? [...latest.pointCandidates] : undefined;
+        onChangeRef.current({
+          ...latest,
+          ...reclustered,
+          ...(latest.area !== undefined ? { area: latest.area } : {}),
+        });
+        if (isMountedRef.current) {
+          recordChangeAndToast({
+            label: '장점 3줄 추천 채움',
+            toastMessage: '장점 3줄을 추천했어요',
+            undo: () =>
+              onChangeRef.current({
+                ...card4Ref.current,
+                points: prevPts,
+                ...(prevProv ? { provenance: prevProv } : {}),
+                ...(prevCandidates !== undefined ? { pointCandidates: prevCandidates } : {}),
+              }),
+          });
+        }
       }
     } finally {
       aiPointsInFlightRef.current = false;
@@ -783,6 +1017,33 @@ export function Card4ConfirmCard({
         setAiPointsBusy(false);
       }
     }
+  };
+
+  const handleApplyAllBackupCandidates = () => {
+    const topThree = backupPointCandidates.slice(0, 3);
+    if (topThree.length === 0) return;
+    const prevPts = [...card4.points] as [string, string, string];
+    const prevProv = card4.provenance;
+    const nextPts: [string, string, string] = [
+      topThree[0]?.text || card4.points[0] || '',
+      topThree[1]?.text || card4.points[1] || '',
+      topThree[2]?.text || card4.points[2] || '',
+    ];
+    onChange({
+      ...card4,
+      points: nextPts,
+      provenance: { points: ['ai', 'ai', 'ai'] },
+    });
+    recordChangeAndToast({
+      label: '추천 장점 3개 일괄 반영',
+      toastMessage: '추천 후보 3개를 장점 1~3번에 반영했어요',
+      undo: () =>
+        onChangeRef.current({
+          ...card4Ref.current,
+          points: prevPts,
+          ...(prevProv ? { provenance: prevProv } : {}),
+        }),
+    });
   };
 
   const handleFieldChange = (
@@ -796,11 +1057,13 @@ export function Card4ConfirmCard({
   };
 
   const handleAutoClean = () => {
-    const prevSnapshot: Card4Data = {
-      ...card4,
-      points: [...card4.points] as [string, string, string],
-    };
-    const commitForCard = onChange;
+    const prevRegion = card4.region;
+    const prevUse = card4.use;
+    const prevArea = card4.area;
+    const prevPriceBand = card4.priceBand;
+    const prevHeadline = card4.headline;
+    const prevPoints: [string, string, string] = [...card4.points];
+
     const cleanedPts = cleanBlindPoints(card4.points).map((p) =>
       repairDealCardLine(p)
     ) as [string, string, string];
@@ -812,7 +1075,14 @@ export function Card4ConfirmCard({
     const cleanedArea = card4.area ? cleanBlindPoints([card4.area])[0] : card4.area;
     const cleanedPriceBand = card4.priceBand ? cleanBlindPoints([card4.priceBand])[0] : card4.priceBand;
 
-    commitForCard({
+    const changedRegion = cleanedRegion !== prevRegion;
+    const changedUse = cleanedUse !== prevUse;
+    const changedArea = cleanedArea !== prevArea;
+    const changedPriceBand = cleanedPriceBand !== prevPriceBand;
+    const changedHeadline = cleanedHeadline !== prevHeadline;
+    const changedPointIndices = ([0, 1, 2] as const).filter((i) => cleanedPts[i] !== prevPoints[i]);
+
+    onChange({
       ...card4,
       region: cleanedRegion,
       use: cleanedUse,
@@ -822,10 +1092,47 @@ export function Card4ConfirmCard({
       points: cleanedPts,
     });
 
-    showUndoToast({
-      message: '위치가 드러나는 표현을 자동으로 가렸어요',
-      undoAction: () => commitForCard(prevSnapshot),
+    const restoreCleanedFields = (force = false) => {
+      const latest = card4Ref.current;
+      const modifiedSinceClean =
+        (changedHeadline && (latest.headline ?? '') !== (cleanedHeadline ?? '')) ||
+        changedPointIndices.some((i) => (latest.points[i] ?? '') !== (cleanedPts[i] ?? ''));
+      if (!force && modifiedSinceClean) {
+        setPendingUndoConfirm({
+          label: '민감정보 가리기 이후 수정한 문구가 있어요. 가리기 전 원문으로 되돌릴까요?',
+          onConfirm: () => restoreCleanedFields(true),
+        });
+        return;
+      }
+      const nextPts: [string, string, string] = [...latest.points];
+      for (const i of changedPointIndices) {
+        nextPts[i] = prevPoints[i];
+      }
+      onChangeRef.current({
+        ...latest,
+        ...(changedRegion ? { region: prevRegion } : {}),
+        ...(changedUse ? { use: prevUse } : {}),
+        ...(changedArea ? { area: prevArea } : {}),
+        ...(changedPriceBand ? { priceBand: prevPriceBand } : {}),
+        ...(changedHeadline ? { headline: prevHeadline } : {}),
+        points: nextPts,
+      });
+      setPendingUndoConfirm(null);
+    };
+
+    recordChangeAndToast({
+      label: '비공개·민감정보 자동 가리기',
+      toastMessage: '위치가 드러나는 표현을 자동으로 가렸어요',
+      undo: () => restoreCleanedFields(false),
     });
+  };
+
+  const handleFixAskingPriceInCopy = () => {
+    handleAutoClean();
+    if (priceBandCheck) {
+      const el = document.getElementById('card4-priceband-input') as HTMLInputElement | null;
+      el?.focus();
+    }
   };
 
   const postureInfo = POSTURE_LABELS[currentPosture];
@@ -863,6 +1170,34 @@ export function Card4ConfirmCard({
       onFocusCapture={handleFocusCapture}
       onClickCapture={handleClickCapture}
     >
+      {pendingUndoConfirm && (
+        <div
+          data-testid="card4-undo-overwrite-confirm"
+          role="alert"
+          className="rounded-xl border-2 border-amber-400 bg-amber-50 p-3.5 text-sm text-amber-950 flex flex-wrap items-center justify-between gap-2.5"
+        >
+          <p className="font-bold break-keep">{pendingUndoConfirm.label}</p>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              data-testid="card4-undo-overwrite-confirm-btn"
+              onClick={pendingUndoConfirm.onConfirm}
+              className="min-h-[44px] px-3.5 py-1.5 rounded-lg bg-amber-900 hover:bg-amber-950 text-white font-bold cursor-pointer"
+            >
+              되돌리기 확인
+            </button>
+            <button
+              type="button"
+              data-testid="card4-undo-overwrite-cancel-btn"
+              onClick={() => setPendingUndoConfirm(null)}
+              className="min-h-[44px] px-3.5 py-1.5 rounded-lg border border-amber-400 bg-white hover:bg-amber-100 text-amber-950 font-semibold cursor-pointer"
+            >
+              유지하기
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* ══════════════════════════════════════════════════════════════════
        * SECTION 1: 매물 유형
        * ══════════════════════════════════════════════════════════════════ */}
@@ -907,6 +1242,38 @@ export function Card4ConfirmCard({
               );
             })}
           </div>
+          {postureSwitchSummary && (
+            <div
+              data-testid="card4-posture-switch-notice"
+              role="status"
+              className="mt-2.5 rounded-lg border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-sm text-sky-950 flex flex-wrap items-center justify-between gap-2"
+            >
+              <p className="font-semibold break-keep">
+                매입 목적을 <strong>{postureSwitchSummary.postureTitle}</strong> 기준으로 바꿨습니다 · 대표 면적:{' '}
+                {postureSwitchSummary.prevArea || '미입력'} → {postureSwitchSummary.nextArea || '미입력'} · 건축물 용도와 제목·장점은 그대로 유지했어요.
+              </p>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  data-testid="card4-posture-refresh-headline-btn"
+                  onClick={() => {
+                    setPostureSwitchSummary(null);
+                    void handleAiHeadlineGenerate();
+                  }}
+                  className="min-h-[44px] px-3 py-1 rounded-md border border-sky-300 bg-white hover:bg-sky-100 font-bold text-sky-950 cursor-pointer"
+                >
+                  제목 추천 새로 받기
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPostureSwitchSummary(null)}
+                  className="min-h-[44px] px-3 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-50 font-semibold text-slate-700 cursor-pointer"
+                >
+                  유지하기
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </EditorSectionCard>
 
@@ -1064,6 +1431,84 @@ export function Card4ConfirmCard({
                   )}
                 </div>
               )}
+            </div>
+          </div>
+
+          {/* 공개 범위 설정 (DEAL-18) */}
+          <div
+            data-testid="card4-disclosure-policy"
+            className="mt-3 pt-3 border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2 text-sm"
+          >
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="font-bold text-[#334155]">공개 면적 방식:</span>
+              {(
+                [
+                  { id: 'exact', label: '입력대로' },
+                  { id: 'band', label: '광역 구간' },
+                  { id: 'hidden', label: '별도 문의' },
+                ] as const
+              ).map((opt) => {
+                const active = (card4.disclosurePolicy?.areaMode || 'exact') === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    data-testid={`card4-disclosure-area-${opt.id}`}
+                    aria-pressed={active}
+                    onClick={() =>
+                      onChange({
+                        ...card4,
+                        disclosurePolicy: {
+                          ...card4.disclosurePolicy,
+                          areaMode: opt.id,
+                        },
+                      })
+                    }
+                    className={`min-h-[44px] px-2.5 py-1 rounded-md border font-semibold cursor-pointer transition ${
+                      active
+                        ? 'border-[#1D4ED8] bg-blue-50 text-[#1D4ED8]'
+                        : 'border-[#CBD5E1] bg-white text-[#475569] hover:bg-slate-50'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="font-bold text-[#334155]">공개 지역:</span>
+              {(
+                [
+                  { id: 'dong', label: '동 단위' },
+                  { id: 'gu', label: '구 단위' },
+                ] as const
+              ).map((opt) => {
+                const active = (card4.disclosurePolicy?.regionLevel || 'dong') === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    data-testid={`card4-disclosure-region-${opt.id}`}
+                    aria-pressed={active}
+                    onClick={() =>
+                      onChange({
+                        ...card4,
+                        disclosurePolicy: {
+                          ...card4.disclosurePolicy,
+                          regionLevel: opt.id,
+                        },
+                      })
+                    }
+                    className={`min-h-[44px] px-2.5 py-1 rounded-md border font-semibold cursor-pointer transition ${
+                      active
+                        ? 'border-[#1D4ED8] bg-blue-50 text-[#1D4ED8]'
+                        : 'border-[#CBD5E1] bg-white text-[#475569] hover:bg-slate-50'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </FieldGroupWell>
@@ -1249,21 +1694,38 @@ export function Card4ConfirmCard({
           >
             <div className="space-y-0.5">
               <p className="text-sm font-bold text-[#991B1B]">
-                건물 위치가 드러날 수 있는 단어가 있습니다
+                {hasAskingPriceLeakageInCopy
+                  ? '건물 위치 또는 정확한 매매 호가가 드러날 수 있는 단어가 있습니다'
+                  : '건물 위치가 드러날 수 있는 단어가 있습니다'}
               </p>
               <p className="text-sm font-medium text-rose-900">
-                번지·건물명·상호 등 비공개 정보를 안전한 표현으로 바꿀 수 있습니다
+                {hasAskingPriceLeakageInCopy
+                  ? '번지·건물명·상호와 정확한 매매가를 블라인드 구간으로 바꿀 수 있습니다'
+                  : '번지·건물명·상호 등 비공개 정보를 안전한 표현으로 바꿀 수 있습니다'}
               </p>
             </div>
-            <button
-              type="button"
-              data-testid="card4-blind-clean-btn"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={handleAutoClean}
-              className="min-h-[44px] px-4 py-2 rounded-md bg-[#991B1B] hover:bg-rose-900 text-white text-sm font-bold transition cursor-pointer shrink-0"
-            >
-              자동으로 가리기
-            </button>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {hasAskingPriceLeakageInCopy && (
+                <button
+                  type="button"
+                  data-testid="card4-fix-asking-price-btn"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={handleFixAskingPriceInCopy}
+                  className="min-h-[44px] px-4 py-2 rounded-md border border-rose-400 bg-white hover:bg-rose-100 text-[#991B1B] text-sm font-bold transition cursor-pointer"
+                >
+                  가격 구간으로 맞추기
+                </button>
+              )}
+              <button
+                type="button"
+                data-testid="card4-blind-clean-btn"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={handleAutoClean}
+                className="min-h-[44px] px-4 py-2 rounded-md bg-[#991B1B] hover:bg-rose-900 text-white text-sm font-bold transition cursor-pointer"
+              >
+                자동으로 가리기
+              </button>
+            </div>
           </div>
         )}
 
@@ -1277,6 +1739,9 @@ export function Card4ConfirmCard({
             const pointViolations = validation.violations.filter(
               (v) => v.pointIndex === idx
             );
+            const provSource: ProvenanceSource =
+              card4.provenance?.points?.[idx] || 'broker';
+            const provBadge = PROVENANCE_BADGES[provSource] || PROVENANCE_BADGES.broker;
 
             return (
               <div
@@ -1289,6 +1754,30 @@ export function Card4ConfirmCard({
                   isSlotFocused ? 'ring-2 ring-[#1D4ED8]/25 border-[#1D4ED8]/50' : ''
                 }`}
               >
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-0.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span
+                      data-testid={`card4-point-provenance-${idx}`}
+                      className={`inline-flex items-center rounded border px-2 py-0.5 text-sm font-semibold ${provBadge.className}`}
+                    >
+                      {provBadge.label}
+                    </span>
+                    <span className="inline-flex items-center rounded bg-slate-100 px-2 py-0.5 text-sm font-medium text-[#475569]">
+                      받는 화면에 노출
+                    </span>
+                  </div>
+                  {onPreviewPoint && (
+                    <button
+                      type="button"
+                      data-testid={`card4-point-preview-btn-${idx}`}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => onPreviewPoint(idx)}
+                      className="min-h-[44px] px-2.5 py-1 rounded-md border border-[#CBD5E1] bg-white hover:bg-slate-50 text-sm font-semibold text-[#1D4ED8] cursor-pointer"
+                    >
+                      받는 화면에서 확인
+                    </button>
+                  )}
+                </div>
                 <div className="flex items-center gap-2">
                   <label
                     htmlFor={`card4-point-input-${idx}`}
@@ -1362,6 +1851,17 @@ export function Card4ConfirmCard({
           <FieldGroupWell
             testId="card4-ai-candidates-tray"
             label={`추가 장점 후보 ${backupPointCandidates.length}개`}
+            headerAction={
+              <button
+                type="button"
+                data-testid="card4-ai-candidates-apply-all-btn"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={handleApplyAllBackupCandidates}
+                className="min-h-[44px] px-3 py-1 rounded-md border border-[#CBD5E1] bg-white hover:bg-slate-100 text-sm font-bold text-[#0F172A] cursor-pointer"
+              >
+                추천 3개 모두 반영
+              </button>
+            }
           >
             <p className="text-sm font-medium text-[#515154]">
               위 장점 1~3번 중 바꿀 번호를 눌러 교체하세요
@@ -1478,17 +1978,69 @@ export function Card4ConfirmCard({
           })()}
         </FieldGroupWell>
 
+        {recentChanges.length > 0 && (
+          <details
+            data-testid="card4-recent-history"
+            className="rounded-lg border border-[#CBD5E1] bg-slate-50 px-3.5 py-2.5 text-sm"
+          >
+            <summary className="min-h-[44px] flex items-center justify-between gap-2 font-bold text-[#334155] cursor-pointer">
+              <span>최근 고친 내역 ({recentChanges.length}건 · 토스트가 닫혀도 되돌릴 수 있어요)</span>
+              <span aria-hidden="true">▾</span>
+            </summary>
+            <ul className="mt-2 space-y-1.5 border-t border-slate-200 pt-2">
+              {recentChanges.map((entry) => (
+                <li
+                  key={entry.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-white border border-slate-200 px-2.5 py-1.5"
+                >
+                  <span className="font-medium text-[#0F172A] break-keep">
+                    <span className="text-[#64748B] tabular-nums mr-1.5">{entry.timeLabel}</span>
+                    {entry.label}
+                  </span>
+                  <button
+                    type="button"
+                    data-testid={`card4-history-undo-${entry.id}`}
+                    onClick={() => entry.undo()}
+                    className="min-h-[44px] px-3 py-1 rounded-md border border-slate-300 bg-slate-50 hover:bg-slate-100 font-bold text-[#1D4ED8] cursor-pointer shrink-0"
+                  >
+                    되돌리기
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+
         {onOpenPreSend && (
-          <div className="pt-3 border-t border-[#E2E8F0] flex justify-end">
-            <button
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={onOpenPreSend}
-              disabled={!validation.isValid || headerFieldViolations.length > 0}
-              className="min-h-[48px] px-6 py-2.5 rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-base font-bold transition active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 cursor-pointer"
-            >
-              <span>{TERMS.sendKakao}</span>
-            </button>
+          <div className="pt-3 border-t border-[#E2E8F0] space-y-2.5">
+            {(!readiness.canPublish || !readiness.hasArea || !readiness.hasAnyPoint) && (
+              <div
+                data-testid="card4-readiness-summary"
+                role="status"
+                className="rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-sm font-semibold text-amber-950"
+              >
+                {!readiness.blindResult.isValid
+                  ? `⚠ 비공개 점검 필요: ${readiness.blindResult.violations[0]?.reason}`
+                  : !readiness.priceBandValid
+                  ? `⚠ 가격대 확인 필요: ${readiness.priceBandReason}`
+                  : readiness.missingRequired.length > 0
+                  ? `⚠ 필수 입력 부족: ${readiness.missingRequired.join(', ')}`
+                  : !readiness.hasArea
+                  ? '참고: 면적 칸이 비어 있어 고객 카드에 —로 표시됩니다.'
+                  : '장점 1개 이상을 입력하면 고객에게 보낼 준비가 완료됩니다.'}
+              </div>
+            )}
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={onOpenPreSend}
+                disabled={!validation.isValid || headerFieldViolations.length > 0}
+                className="min-h-[48px] px-6 py-2.5 rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-base font-bold transition active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 cursor-pointer"
+              >
+                <span>{TERMS.sendKakao}</span>
+              </button>
+            </div>
           </div>
         )}
       </EditorSectionCard>

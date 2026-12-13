@@ -10,13 +10,15 @@ import {
   type BuildingRegisterFloorItem,
 } from "@/components/workspace/RentRollGrid";
 import type { RentRollRowItem } from "@/lib/rent-roll/tsv-parser";
-import {
-  normalizeFloorName,
-} from "@/lib/rent-roll/tsv-parser";
+import { formatKoreanCurrencyReadout, normalizeFloorName } from "@/lib/rent-roll/tsv-parser";
 import { formatPriceRange } from "@/lib/deal-card/price-band";
 import { UndoToastProvider, useUndoToast } from "@/components/workspace/UndoConfirmToast";
 import type { RentRollImportPayload } from "@/components/broker/rent-roll-importer";
 import type { RentRollMeta } from "@/domain/building/mobile-im/rentroll-meta";
+import {
+  resolveImDisclosurePolicy,
+  type ImDisclosurePolicy,
+} from "@/domain/building/mobile-im/disclosure-policy";
 import {
   EMPTY_BROKER_EXTRAS_FORM,
   brokerExtrasFormToInput,
@@ -96,6 +98,14 @@ import {
   stripVolatileAutosaveFields,
   syncSavedImToLocalStorageAndDealcards,
 } from "./_lib/im-page-helpers";
+import {
+  clearImResumeState,
+  readImResumeState,
+  writeImResumeState,
+  type ImFieldSourceKey,
+  type ImFieldSourceMap,
+  type ImPublishedBaseline,
+} from "./_lib/im-math-and-copy-helpers";
 import type { EditorialEditionId } from "@/domain/building/mobile-im/pptx/pptx-theme";
 
 export {
@@ -138,9 +148,12 @@ function ImWorkspaceInner() {
     tabParam === "rentroll-deck" || editorTabParam === "rentroll" ? "rentroll" : "specs",
   );
   const [activeSlideFilter, setActiveSlideFilter] = useState<string>("all");
-  const [selectedId, setSelectedId] = useState<string>(
-    () => initialFreshItem?.id || items[0]?.id || ""
-  );
+  const [missingTargetBuildingId, setMissingTargetBuildingId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string>(() => {
+    if (initialFreshItem?.id) return initialFreshItem.id;
+    if (buildingIdParam && !isFreshParam) return "";
+    return items[0]?.id || "";
+  });
   const selectedIdRef = useRef<string>(selectedId);
   selectedIdRef.current = selectedId;
   const itemsRef = useRef<ImListItem[]>(items);
@@ -184,6 +197,14 @@ function ImWorkspaceInner() {
   const [wonDraft, setWonDraft] = useState("");
   const [isPriceCalcOpen, setIsPriceCalcOpen] = useState(false);
   const [isRentRollImportOpen, setIsRentRollImportOpen] = useState(false);
+  const [rentRollSubTab, setRentRollSubTab] = useState<"actual" | "expected">("actual");
+  const [activeRentRollRowId, setActiveRentRollRowId] = useState<string | null>(null);
+  const [resumeNotice, setResumeNotice] = useState<string | null>(null);
+  const [exportEditionScope, setExportEditionScope] = useState<"draft" | "published">("draft");
+  const [postureMismatchWarning, setPostureMismatchWarning] = useState<boolean>(false);
+  const [highlightRevertMap, setHighlightRevertMap] = useState<Record<number, ImAxiosHighlight[]>>({});
+  const publishedBaselineByIdRef = useRef<Record<string, ImPublishedBaseline>>({});
+  const skipNextResumeRestoreRef = useRef<boolean>(false);
   const initialBrokerItem = initialFreshItem || INITIAL_IM_LIST[0];
   const [isBrokerSectionOpen, setIsBrokerSectionOpen] = useState<boolean>(
     () =>
@@ -277,6 +298,7 @@ function ImWorkspaceInner() {
     (nextId: string, options?: { syncUrl?: boolean; listSnapshot?: ImListItem[] }) => {
       if (!nextId) return;
       userInteractedRef.current = true;
+      setMissingTargetBuildingId(null);
       const sourceList = options?.listSnapshot || itemsRef.current;
       const matched = sourceList.find((i) => i.id === nextId || i.buildingId === nextId);
       const resolvedId = matched ? matched.id : nextId;
@@ -301,8 +323,12 @@ function ImWorkspaceInner() {
   );
 
   const currentItem = useMemo(() => {
-    return items.find((i) => i.id === selectedId) || items[0];
-  }, [items, selectedId]);
+    if (missingTargetBuildingId) return undefined;
+    const found = items.find((i) => i.id === selectedId);
+    if (found) return found;
+    if (buildingIdParam && !isFreshParam) return undefined;
+    return items[0];
+  }, [items, selectedId, missingTargetBuildingId, buildingIdParam, isFreshParam]);
 
   const [imTitle, setImTitle] = useState<string>(currentItem?.title || "");
   const [summaryLoadError, setSummaryLoadError] = useState<string | null>(null);
@@ -383,6 +409,12 @@ function ImWorkspaceInner() {
         ? DEFAULT_IM_AXIOS_HIGHLIGHTS
         : BLANK_IM_HIGHLIGHTS.map((h) => ({ ...h, bullets: [...(h.bullets || [])] })))
   );
+  const [disclosurePolicy, setDisclosurePolicy] = useState<ImDisclosurePolicy>(() =>
+    resolveImDisclosurePolicy(currentItem?.disclosurePolicy)
+  );
+  const [fieldSources, setFieldSources] = useState<ImFieldSourceMap>(
+    () => currentItem?.fieldSources || {}
+  );
   const [isBottomSheetOpen, setIsBottomSheetOpen] = useState(false);
   const [bottomSheetBuildingId, setBottomSheetBuildingId] = useState<string>(
     currentItem?.buildingId || "bld-01"
@@ -461,8 +493,72 @@ function ImWorkspaceInner() {
           ? DEFAULT_IM_AXIOS_HIGHLIGHTS
           : BLANK_IM_HIGHLIGHTS.map((h) => ({ ...h, bullets: [...(h.bullets || [])] })))
     );
+    setDisclosurePolicy(resolveImDisclosurePolicy(item.disclosurePolicy));
+    setFieldSources(item.fieldSources || {});
+    setPostureMismatchWarning(false);
+    setHighlightRevertMap({});
+    if (item.publishedBaseline) {
+      publishedBaselineByIdRef.current[item.id] = item.publishedBaseline;
+    } else if (
+      item.status === "published" &&
+      !item.hasUnpublishedEdits &&
+      !item.isDirty &&
+      !publishedBaselineByIdRef.current[item.id]
+    ) {
+      const rr = item.rentRoll || [];
+      const depSum = rr.reduce(
+        (s, r) => s + (r.status !== "vacant" && r.status !== "owner" ? Number(r.depositManwon || 0) : 0),
+        0
+      );
+      const rentSum = rr.reduce(
+        (s, r) => s + (r.status !== "vacant" && r.status !== "owner" ? Number(r.monthlyRentManwon || 0) : 0),
+        0
+      );
+      publishedBaselineByIdRef.current[item.id] = {
+        title: item.title,
+        address: item.address,
+        askingPriceManwon: item.askingPriceManwon ?? 0,
+        grossYieldPct: item.grossYieldPct ?? 0,
+        totalRentManwon: rentSum,
+        totalDepositManwon: depSum,
+        rentRollCount: rr.length,
+        photoCount: hydratedPhotos.entries.length,
+        publishedAt: item.updatedAtIso || item.updatedAt,
+      };
+    }
     setBottomSheetBuildingId(item.buildingId || "bld-01");
-  }, []);
+    if (skipNextResumeRestoreRef.current) {
+      skipNextResumeRestoreRef.current = false;
+      setRentRollSubTab("actual");
+      setActiveRentRollRowId(null);
+      setResumeNotice(null);
+    } else if (!tabParam && !editorTabParam) {
+      const savedResume = readImResumeState(item.id);
+      if (savedResume) {
+        setActiveEditorTab(savedResume.editorTab);
+        setRentRollSubTab(savedResume.rentRollSubTab);
+        if (savedResume.activeRowId) {
+          const existsInRows = nextRentRoll.some((r) => r.id === savedResume.activeRowId);
+          if (existsInRows) {
+            setActiveRentRollRowId(savedResume.activeRowId);
+            setResumeNotice(null);
+          } else {
+            setActiveRentRollRowId(null);
+            setResumeNotice(
+              "이전에 편집하던 임대차 행이 삭제되었거나 이동하여 목록 상단으로 안내합니다."
+            );
+          }
+        } else {
+          setActiveRentRollRowId(null);
+          setResumeNotice(null);
+        }
+      } else {
+        setRentRollSubTab("actual");
+        setActiveRentRollRowId(null);
+        setResumeNotice(null);
+      }
+    }
+  }, [tabParam, editorTabParam]);
 
   useImServerHydration({
     buildingIdParam,
@@ -480,6 +576,7 @@ function ImWorkspaceInner() {
     profileDefaultsRef,
     setItems,
     setSelectedId,
+    setMissingTargetBuildingId,
     setIsHydrated,
     setBrokerName,
     setBrokerageName,
@@ -562,6 +659,8 @@ function ImWorkspaceInner() {
     ready: isHydrated,
     enabled:
       isHydrated &&
+      !missingTargetBuildingId &&
+      Boolean(currentItem) &&
       !isProvisioningSheet &&
       !isDownloadingPdf &&
       !isDownloadingPptx,
@@ -698,12 +797,34 @@ function ImWorkspaceInner() {
     const match = items.find((i) => i.id === queryId || i.buildingId === queryId);
     if (match) {
       lastAppliedQueryIdRef.current = queryId;
+      setMissingTargetBuildingId(null);
       if (match.id !== selectedIdRef.current) {
         selectedIdRef.current = match.id;
         setSelectedId(match.id);
       }
+    } else if (isHydrated && !isFreshParam) {
+      setMissingTargetBuildingId(queryId);
+      selectedIdRef.current = "";
+      setSelectedId("");
     }
-  }, [searchParams, items]);
+  }, [searchParams, items, isHydrated, isFreshParam]);
+
+  useEffect(() => {
+    if (!isHydrated || !currentItem?.id || missingTargetBuildingId) return;
+    writeImResumeState(currentItem.id, {
+      editorTab: activeEditorTab,
+      rentRollSubTab,
+      activeRowId: activeRentRollRowId,
+      updatedAt: new Date().toISOString(),
+    });
+  }, [
+    isHydrated,
+    currentItem?.id,
+    missingTargetBuildingId,
+    activeEditorTab,
+    rentRollSubTab,
+    activeRentRollRowId,
+  ]);
 
   useEffect(() => {
     if (currentItem) {
@@ -1091,12 +1212,24 @@ function ImWorkspaceInner() {
           SAMPLE_SEED_IDS.has(originItem?.buildingId || "");
         const isDifferentFromSample =
           !reqAddress.includes("서교동") && !reqAddress.includes("양평동");
+        const todayDot = new Date().toISOString().slice(0, 10).replace(/-/g, ".");
+        const baseSources: ImFieldSourceMap = {
+          ...(originItem?.fieldSources || {}),
+          ...(nextGfa ? { gfaSqm: { kind: "ledger", fetchedAt: todayDot } } : {}),
+          ...(nextLand ? { landAreaSqm: { kind: "ledger", fetchedAt: todayDot } } : {}),
+          ...(nextZoning ? { zoning: { kind: "ledger", fetchedAt: todayDot } } : {}),
+          ...(nextCompletion ? { completionDate: { kind: "ledger", fetchedAt: todayDot } } : {}),
+        };
+        if (isStillSelected) {
+          setFieldSources(baseSources);
+        }
         const patch: Partial<ImListItem> = {
           ...(expandedMultiAddress ? { address: expandedMultiAddress } : {}),
           gfaSqm: nextGfa ? String(nextGfa) : originGfa,
           landAreaSqm: nextLand ? String(nextLand) : originLand,
           zoning: nextZoning ? String(nextZoning) : originZoning,
           completionDate: nextCompletion ? String(nextCompletion) : originCompletion,
+          fieldSources: baseSources,
           ...(nextPnu !== undefined ? { pnu: nextPnu } : {}),
           ...(nextLat !== undefined ? { lat: nextLat } : {}),
           ...(nextLng !== undefined ? { lng: nextLng } : {}),
@@ -1221,6 +1354,8 @@ function ImWorkspaceInner() {
   };
 
   const handleCreateNew = () => {
+    skipNextResumeRestoreRef.current = true;
+    setMissingTargetBuildingId(null);
     const freshIds = mintUniqueFreshImIds();
     const newItem = createBlankImItem({
       id: freshIds.id,
@@ -1230,6 +1365,7 @@ function ImWorkspaceInner() {
       brokerageName: profileDefaultsRef.current.brokerageName,
       brokerPhone: profileDefaultsRef.current.brokerPhone,
     });
+    clearImResumeState(newItem.id);
     const next = [newItem, ...items];
     itemsRef.current = next;
     setItems(next);
@@ -1540,6 +1676,7 @@ function ImWorkspaceInner() {
       parcels: parcels ?? originItem?.parcels,
       closingLine: brokerExtrasForm.closingLine,
       mainPurpose: originItem?.mainPurpose,
+      disclosurePolicy,
       brokerName,
       brokerageName,
       brokerPhone,
@@ -1618,8 +1755,13 @@ function ImWorkspaceInner() {
   };
 
   const ensureProvisionedImTarget = async (
-    actionLabel: string
+    actionLabel: string,
+    options?: { forceDraft?: boolean }
   ): Promise<{ buildingId: string; documentId?: string } | null> => {
+    if (missingTargetBuildingId || !currentItem) {
+      setActionAlert("매물을 먼저 선택하거나 새로 만들어 주세요.");
+      return null;
+    }
     const targetId = currentItem?.id || selectedIdRef.current;
     const originItem = currentItem;
     await waitForPendingPhotoCompressions();
@@ -1653,6 +1795,10 @@ function ImWorkspaceInner() {
     const parsedExtras = parseBrokerExtras(brokerExtrasFormToInput(brokerExtrasForm));
     const brokerExtrasPayload = parsedExtras.ok ? parsedExtras.value : brokerExtrasForm;
     const photosPayload = buildPhotosPayloadForRequest();
+    const shouldPreservePublished = Boolean(
+      originItem?.status === "published" &&
+        (options?.forceDraft || originItem.isDirty || originItem.hasUnpublishedEdits)
+    );
 
     setIsProvisioningSheet(true);
     setActionAlert(null);
@@ -1665,7 +1811,12 @@ function ImWorkspaceInner() {
           ...reqPayload,
           brokerExtras: brokerExtrasPayload,
           photos: photosPayload,
-          publishStatus: originItem?.status === "published" ? "published" : "draft",
+          publishStatus: shouldPreservePublished
+            ? "draft"
+            : originItem?.status === "published"
+            ? "published"
+            : "draft",
+          ...(shouldPreservePublished ? { preservePublishedSnapshot: true } : {}),
         }),
       });
       const data = await res.json().catch(() => null);
@@ -1675,14 +1826,21 @@ function ImWorkspaceInner() {
           typeof data.documentId === "string" && data.documentId
             ? data.documentId
             : existingDocId;
-        const persistedAsDraft = data?.publishStatus === "draft";
+        const persistedAsDraft = shouldPreservePublished || data?.publishStatus === "draft";
         const provisionPatch: Partial<ImListItem> = {
           buildingId: targetBid,
-          ...(targetDocId ? { documentId: targetDocId } : {}),
+          ...(shouldPreservePublished
+            ? {
+                ...(targetDocId ? { draftDocumentId: targetDocId } : {}),
+                hasUnpublishedEdits: true,
+              }
+            : {
+                ...(targetDocId ? { documentId: targetDocId } : {}),
+                ...(originItem?.status === "published" && !persistedAsDraft
+                  ? { hasUnpublishedEdits: false }
+                  : {}),
+              }),
           isDirty: false,
-          ...(originItem?.status === "published" && !persistedAsDraft
-            ? { hasUnpublishedEdits: false }
-            : {}),
         };
         const nextCleanItem: ImListItem | undefined = originItem
           ? {
@@ -1736,8 +1894,18 @@ function ImWorkspaceInner() {
 
   const handleOpenStudio = async (e: React.MouseEvent<HTMLElement>) => {
     e.preventDefault();
-    if (isProvisioningSheet) return;
-    const target = await ensureProvisionedImTarget("10면 슬라이드 편집");
+    if (isProvisioningSheet || missingTargetBuildingId || !currentItem) return;
+    const existingBid = currentItem?.buildingId || "";
+    const isPublishedDirty = Boolean(
+      currentItem?.status === "published" &&
+        (currentItem.isDirty || currentItem.hasUnpublishedEdits)
+    );
+    const target =
+      isPublishedDirty && exportEditionScope === "published" && UUID_REGEX.test(existingBid)
+        ? { buildingId: existingBid, documentId: currentItem.documentId }
+        : await ensureProvisionedImTarget("10면 슬라이드 편집", {
+            forceDraft: isPublishedDirty,
+          });
     if (target) {
       const editionQs =
         selectedPptxEdition && selectedPptxEdition !== "institutional_standard"
@@ -1749,22 +1917,48 @@ function ImWorkspaceInner() {
 
   const resolveExportTarget = async (actionLabel: string) => {
     const existingBid = currentItem?.buildingId || "";
+    const isPublishedDirty = Boolean(
+      currentItem?.status === "published" &&
+        (currentItem.isDirty || currentItem.hasUnpublishedEdits)
+    );
+    if (isPublishedDirty && exportEditionScope === "published" && UUID_REGEX.test(existingBid)) {
+      return { buildingId: existingBid, documentId: currentItem?.documentId };
+    }
     if (
       !UUID_REGEX.test(existingBid) ||
       !currentItem?.documentId ||
       currentItem?.isDirty ||
       currentItem?.hasUnpublishedEdits
     ) {
-      return ensureProvisionedImTarget(actionLabel);
+      return ensureProvisionedImTarget(actionLabel, { forceDraft: isPublishedDirty });
     }
     return { buildingId: existingBid, documentId: currentItem?.documentId };
   };
 
+  const resolveExportEditionStamp = () => {
+    const isPublishedDirty = Boolean(
+      currentItem?.status === "published" &&
+        (currentItem.isDirty || currentItem.hasUnpublishedEdits)
+    );
+    const isLivePublished =
+      currentItem?.status === "published" &&
+      (!isPublishedDirty || exportEditionScope === "published");
+    const scopeLabel = isLivePublished ? "고객 공개본 기준" : "수정 초안 기준";
+    const fileTag = isLivePublished ? "고객공개본" : "수정초안";
+    const priceLabel =
+      askingPriceManwon > 0
+        ? formatKoreanCurrencyReadout(askingPriceManwon).replace(/^=\s*/, "").replace(/\s+/g, "")
+        : "가격미입력";
+    const stampDate = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+    return { scopeLabel, fileTag, priceLabel, stampDate };
+  };
+
   const handleDownloadPptx = async (e?: React.MouseEvent<HTMLElement>) => {
     e?.preventDefault();
-    if (isProvisioningSheet || isDownloadingPptx) return;
+    if (isProvisioningSheet || isDownloadingPptx || missingTargetBuildingId || !currentItem) return;
     const target = await resolveExportTarget("PPTX 내려받기");
     if (!target?.buildingId) return;
+    const stamp = resolveExportEditionStamp();
 
     const buildPptxUrl = (bId: string, docId?: string | null) => {
       const docQs = docId
@@ -1783,7 +1977,9 @@ function ImWorkspaceInner() {
         cache: "no-store",
       });
       if (res.status === 404) {
-        const reprovisioned = await ensureProvisionedImTarget("PPTX 내려받기");
+        const reprovisioned = await ensureProvisionedImTarget("PPTX 내려받기", {
+          forceDraft: currentItem?.status === "published",
+        });
         if (reprovisioned?.buildingId) {
           res = await fetch(
             buildPptxUrl(reprovisioned.buildingId, reprovisioned.documentId),
@@ -1803,14 +1999,14 @@ function ImWorkspaceInner() {
         const safeName = (imTitle || currentItem?.title || "투자설명서")
           .replace(/[\\/:*?"<>|]/g, "_")
           .trim();
-        a.download = `${safeName || "IM"}_투자설명서.pptx`;
+        a.download = `${safeName || "IM"}_${stamp.fileTag}_${stamp.priceLabel}_${stamp.stampDate}_투자설명서.pptx`;
         document.body.appendChild(a);
         a.click();
         a.remove();
         window.setTimeout(() => URL.revokeObjectURL(blobUrl), 3000);
       }
       showUndoToast({
-        message: "📊 PPTX 투자설명서 다운로드를 완료했습니다.",
+        message: `📊 PPTX(${stamp.scopeLabel} · ${stamp.priceLabel} · ${stamp.stampDate}) 다운로드를 완료했습니다.`,
         variant: "success",
       });
     } catch {
@@ -1822,10 +2018,19 @@ function ImWorkspaceInner() {
 
   const handleDownloadPdf = async (e?: React.MouseEvent<HTMLElement>) => {
     e?.preventDefault();
-    if (isProvisioningSheet || isDownloadingPdf || isDownloadingPptx) return;
+    if (
+      isProvisioningSheet ||
+      isDownloadingPdf ||
+      isDownloadingPptx ||
+      missingTargetBuildingId ||
+      !currentItem
+    ) {
+      return;
+    }
     const target = await resolveExportTarget("PDF 저장");
     if (!target?.buildingId) return;
     const { buildingId: targetBuildingId, documentId: targetDocId } = target;
+    const stamp = resolveExportEditionStamp();
 
     setIsDownloadingPdf(true);
     try {
@@ -1835,12 +2040,12 @@ function ImWorkspaceInner() {
       const res = await exportSlidesToLandscapePdf({
         buildingId: targetBuildingId,
         docId: targetDocId,
-        filename: imTitle || currentItem?.title || "투자설명서",
+        filename: `${imTitle || currentItem?.title || "투자설명서"}_${stamp.fileTag}_${stamp.priceLabel}_${stamp.stampDate}`,
         editorialEdition: selectedPptxEdition,
       });
       if (res.ok) {
         showUndoToast({
-          message: `📄 16:9 가로형 PDF(${res.pageCount}면) 저장을 완료했습니다.`,
+          message: `📄 16:9 가로형 PDF(${res.pageCount}면 · ${stamp.scopeLabel} · ${stamp.priceLabel}) 저장을 완료했습니다.`,
           variant: "success",
         });
       } else {
@@ -1857,14 +2062,17 @@ function ImWorkspaceInner() {
   };
 
   const handleCopyImShareLink = async () => {
-    if (isProvisioningSheet || isGenerating) return;
+    if (isProvisioningSheet || isGenerating || missingTargetBuildingId || !currentItem) return;
     setActionAlert(null);
     const result = await copyTextFromPromise(async () => {
       let targetBuildingId = currentItem?.buildingId || "";
+      const isAlreadyPublishedUuid =
+        currentItem?.status === "published" && UUID_REGEX.test(targetBuildingId);
       if (
-        !UUID_REGEX.test(targetBuildingId) ||
-        currentItem?.isDirty ||
-        currentItem?.hasUnpublishedEdits
+        !isAlreadyPublishedUuid &&
+        (!UUID_REGEX.test(targetBuildingId) ||
+          currentItem?.isDirty ||
+          currentItem?.hasUnpublishedEdits)
       ) {
         const target = await ensureProvisionedImTarget("IM 링크 복사");
         if (!target?.buildingId) return null;
@@ -1936,20 +2144,26 @@ function ImWorkspaceInner() {
 
   const handleOpenFullscreen = async (e: React.MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault();
-    if (isProvisioningSheet) return;
+    if (isProvisioningSheet || missingTargetBuildingId || !currentItem) return;
     const existingBid = currentItem?.buildingId || "";
     const existingDocQs = currentItem?.documentId
       ? `?doc=${encodeURIComponent(currentItem.documentId)}`
       : "";
+    const isPublishedDirty = Boolean(
+      currentItem?.status === "published" &&
+        (currentItem.isDirty || currentItem.hasUnpublishedEdits)
+    );
     if (
       UUID_REGEX.test(existingBid) &&
-      !currentItem?.isDirty &&
-      !currentItem?.hasUnpublishedEdits
+      ((!currentItem?.isDirty && !currentItem?.hasUnpublishedEdits) ||
+        (isPublishedDirty && exportEditionScope === "published"))
     ) {
       setFullscreenModalUrl(`/im-lite/${encodeURIComponent(existingBid)}${existingDocQs}`);
       return;
     }
-    const target = await ensureProvisionedImTarget("전체화면 미리보기");
+    const target = await ensureProvisionedImTarget("전체화면 미리보기", {
+      forceDraft: isPublishedDirty,
+    });
     if (!target) {
       if (previewTab === "pptx") {
         setFullscreenModalUrl(
@@ -1963,6 +2177,10 @@ function ImWorkspaceInner() {
   };
 
   const handleQuickGenerate = async () => {
+    if (missingTargetBuildingId || !currentItem) {
+      setActionAlert("매물을 먼저 선택하거나 새로 만들어 주세요.");
+      return;
+    }
     const targetId = currentItem?.id || selectedIdRef.current;
     const originItem = currentItem;
     await waitForPendingPhotoCompressions();
@@ -2037,6 +2255,23 @@ function ImWorkspaceInner() {
         const nextExpectedRentRoll = hasExistingRentRollData(expectedRentRoll)
           ? [...expectedRentRoll]
           : [];
+        const nextBaseline: ImPublishedBaseline | undefined =
+          nextPublishStatus === "published"
+            ? {
+                title: resolvedTitle,
+                address: reqAddress,
+                askingPriceManwon: reqPrice,
+                grossYieldPct: reqYield || originItem?.grossYieldPct || 0,
+                totalRentManwon,
+                totalDepositManwon,
+                rentRollCount: reqRentRoll.length,
+                photoCount: syncedPhotos.length,
+                publishedAt: generatedAtIso,
+              }
+            : undefined;
+        if (nextBaseline && (nextResolvedId || targetId)) {
+          publishedBaselineByIdRef.current[nextResolvedId || targetId] = nextBaseline;
+        }
         setItems((prev) => {
           const nextItems = prev.map((it) =>
             it.id === targetId
@@ -2045,6 +2280,7 @@ function ImWorkspaceInner() {
                   id: nextResolvedId || it.id,
                   buildingId: data?.buildingId || it.buildingId,
                   ...(data?.documentId ? { documentId: data.documentId } : {}),
+                  draftDocumentId: undefined,
                   title: resolvedTitle,
                   address: reqAddress,
                   askingPriceManwon: reqPrice,
@@ -2071,6 +2307,8 @@ function ImWorkspaceInner() {
                   brokerPhone: reqBrokerPhone,
                   brokerExtrasForm: reqExtrasForm,
                   axiosHighlights: reqHighlights,
+                  disclosurePolicy,
+                  ...(nextBaseline ? { publishedBaseline: nextBaseline } : {}),
                   isDirty: false,
                   hasUnpublishedEdits: nextPublishStatus === "draft" && it.status === "published",
                   isSample: false,
@@ -2124,10 +2362,14 @@ function ImWorkspaceInner() {
           }
         }
         showUndoToast({
-          message: "IM과 딜카드를 만들었어요! 오른쪽 미리보기 화면에서 확인하거나 바로 내려받을 수 있습니다.",
+          message: "IM과 딜카드를 만들었어요! 미리보기 화면에서 확인하거나 바로 내려받을 수 있습니다.",
           variant: "success",
         });
       } else if (selectedIdRef.current === targetId) {
+        const preserveHint =
+          originItem?.status === "published"
+            ? " (기존 고객 공개본과 현재 작업 초안은 안전하게 보존되었습니다.)"
+            : "";
         if (
           res.status === 422 &&
           (data?.code === "STATUTORY_DISCLOSURE_INCOMPLETE" || data?.missingLabels)
@@ -2138,21 +2380,26 @@ function ImWorkspaceInner() {
               : "";
           setActionAlertCode("STATUTORY_DISCLOSURE_INCOMPLETE");
           setActionAlert(
-            `${data?.error || "공인중개사법 표시·광고 법정 정보가 누락되어 발행할 수 없습니다."}${missingStr}`
+            `${data?.error || "공인중개사법 표시·광고 법정 정보가 누락되어 발행할 수 없습니다."}${missingStr}${preserveHint}`
           );
         } else {
           setActionAlertCode(null);
           setActionAlert(
-            res.status === 413
+            (res.status === 413
               ? "첨부 사진 용량이 전송 한도를 초과했습니다. 사진을 다시 선택하면 자동으로 압축·변환하여 업로드합니다."
               : data?.error ||
-                "IM을 만드는 중 문제가 생겼어요. 입력 내용을 확인하고 다시 눌러 주세요."
+                "IM을 만드는 중 문제가 생겼어요. 입력 내용을 확인하고 다시 눌러 주세요.") +
+              preserveHint
           );
         }
       }
     } catch {
       if (selectedIdRef.current === targetId) {
-        setActionAlert("네트워크 연결을 확인한 뒤 다시 눌러 주세요.");
+        const preserveHint =
+          originItem?.status === "published"
+            ? " 기존 고객 공개본과 현재 작업 초안은 그대로 보존되었습니다."
+            : "";
+        setActionAlert(`네트워크 연결을 확인한 뒤 다시 눌러 주세요.${preserveHint}`);
       }
     } finally {
       setIsGenerating(false);
@@ -2388,6 +2635,58 @@ function ImWorkspaceInner() {
     );
   };
 
+  const handleRegenerateSingleHighlight = (cardIdx: number) => {
+    const targetId = currentItem?.id || selectedIdRef.current;
+    const prevCard = axiosHighlights[cardIdx];
+    const generated = buildFallbackImHighlights({
+      address,
+      askingPriceManwon,
+      calculatedYield,
+      investmentPosture,
+      gfaSqm,
+      handoverNote,
+      zoning,
+      rentRollLength: rentRoll.length,
+      totalRentManwon,
+      totalDepositManwon,
+    });
+    const nextCard = generated[cardIdx];
+    if (!nextCard) return;
+    const nextHighlights = axiosHighlights.map((h, i) => (i === cardIdx ? nextCard : h));
+    if (prevCard) {
+      setHighlightRevertMap((prev) => ({
+        ...prev,
+        [cardIdx]: [...(prev[cardIdx] || []), { ...prevCard }],
+      }));
+    }
+    setAxiosHighlights(nextHighlights);
+    syncCurrentItemPatch({ axiosHighlights: nextHighlights }, targetId);
+    showUndoToast({
+      message: `핵심 장점 ${cardIdx + 1}번 카드만 매물 정보에 맞춰 다시 작성했어요`,
+      variant: "success",
+      undoAction: () => {
+        if (!prevCard) return;
+        const restored = nextHighlights.map((h, i) => (i === cardIdx ? prevCard : h));
+        setAxiosHighlights(restored);
+        syncCurrentItemPatch({ axiosHighlights: restored }, targetId);
+      },
+    });
+  };
+
+  const handleRevertSingleHighlight = (cardIdx: number) => {
+    const targetId = currentItem?.id || selectedIdRef.current;
+    const stack = highlightRevertMap[cardIdx] || [];
+    if (stack.length === 0) return;
+    const prevCard = stack[stack.length - 1];
+    const nextHighlights = axiosHighlights.map((h, i) => (i === cardIdx ? prevCard : h));
+    setHighlightRevertMap((prev) => ({
+      ...prev,
+      [cardIdx]: stack.slice(0, -1),
+    }));
+    setAxiosHighlights(nextHighlights);
+    syncCurrentItemPatch({ axiosHighlights: nextHighlights }, targetId);
+  };
+
   const normalizedPosture = normalizePostureForSelector(investmentPosture);
   const postureKoreanLabel = IM_POSTURE_LABELS[investmentPosture] || "임대수익용";
 
@@ -2426,7 +2725,7 @@ function ImWorkspaceInner() {
   const generateButtonLabel = isGenerating
     ? "제안서(IM) 만드는 중…"
     : previewLifecycle === "published_dirty"
-    ? "고친 내용 고객 화면에 반영하기"
+    ? "변경사항 제안서(IM)에 반영"
     : previewLifecycle === "published_clean"
     ? "고객 화면 다시 반영"
     : isCurrentSampleIm
@@ -2482,7 +2781,87 @@ function ImWorkspaceInner() {
     brokerageName,
     brokerName,
     brokerPhone,
+    disclosurePolicy,
   });
+
+  const activeBaseline: ImPublishedBaseline | undefined =
+    currentItem?.publishedBaseline ||
+    (currentItem?.id ? publishedBaselineByIdRef.current[currentItem.id] : undefined);
+
+  const publishedFieldDiffs = useMemo(() => {
+    if (
+      !currentItem ||
+      currentItem.status !== "published" ||
+      !(currentItem.hasUnpublishedEdits || currentItem.isDirty)
+    ) {
+      return [];
+    }
+    const base = activeBaseline;
+    if (!base) {
+      return [
+        {
+          label: "편집 상태",
+          liveValue: "기존 고객 공개본",
+          draftValue: "수정 중인 초안 (아직 미반영)",
+        },
+      ];
+    }
+    const diffs: Array<{ label: string; liveValue: string; draftValue: string }> = [];
+    const liveTitle = (base.title || "").trim();
+    const draftTitleClean = (cleanCoverTitle || imTitle || "").trim();
+    if (liveTitle && draftTitleClean && liveTitle !== draftTitleClean) {
+      diffs.push({ label: "표지 제목", liveValue: liveTitle, draftValue: draftTitleClean });
+    }
+    const livePrice = base.askingPriceManwon ?? 0;
+    if (livePrice !== askingPriceManwon) {
+      const fmtP = (p: number) =>
+        p > 0 ? `${Number((p / 10000).toFixed(2)).toLocaleString()}억` : "미입력";
+      diffs.push({
+        label: "희망 매매가",
+        liveValue: fmtP(livePrice),
+        draftValue: fmtP(askingPriceManwon),
+      });
+    }
+    if (typeof base.totalRentManwon === "number" && Math.abs(base.totalRentManwon - totalRentManwon) >= 1) {
+      diffs.push({
+        label: "월세 합계",
+        liveValue: `${base.totalRentManwon.toLocaleString()}만`,
+        draftValue: `${totalRentManwon.toLocaleString()}만`,
+      });
+    }
+    if (typeof base.grossYieldPct === "number" && Math.abs(base.grossYieldPct - calculatedYield) >= 0.02) {
+      diffs.push({
+        label: "현행 수익률",
+        liveValue: `${base.grossYieldPct.toFixed(2)}%`,
+        draftValue: `${calculatedYield.toFixed(2)}%`,
+      });
+    }
+    if (typeof base.rentRollCount === "number" && base.rentRollCount !== rentRoll.length) {
+      diffs.push({
+        label: "임대현황 호실",
+        liveValue: `${base.rentRollCount}건`,
+        draftValue: `${rentRoll.length}건`,
+      });
+    }
+    if (typeof base.photoCount === "number" && base.photoCount !== photoEntries.length) {
+      diffs.push({
+        label: "첨부 사진",
+        liveValue: `${base.photoCount}장`,
+        draftValue: `${photoEntries.length}장`,
+      });
+    }
+    return diffs;
+  }, [
+    currentItem,
+    activeBaseline,
+    cleanCoverTitle,
+    imTitle,
+    askingPriceManwon,
+    totalRentManwon,
+    calculatedYield,
+    rentRoll.length,
+    photoEntries.length,
+  ]);
 
   const rentRollSlideNo = useMemo(
     () => basicImSlides.find((s) => s.unitId === "im-unit-rentroll")?.no || "all",
@@ -2522,6 +2901,7 @@ function ImWorkspaceInner() {
       brokerageName={brokerageName}
       address={address}
       locationGrades={brokerExtrasForm.locationGrades}
+      disclosurePolicy={disclosurePolicy}
     />
   );
 
@@ -2537,6 +2917,7 @@ function ImWorkspaceInner() {
     <>
       <WorkspaceShell
         workspace="im"
+        allowFocusExpand
         listTitle="보유 제안서(IM)"
         mobileStartOnList={
           !searchParams.get("tab") && !buildingIdParam && !isFreshParam
@@ -2546,18 +2927,38 @@ function ImWorkspaceInner() {
           tabParam === "editor" ||
           tabParam === "rentroll-deck"
         }
-        editorTitle={
-          currentItem && (currentItem.status === "published" || hasMeaningfulImInput)
-            ? "제안서(IM) 고치기"
-            : "제안서(IM) 만들기"
-        }
+        editorTitle={(() => {
+          if (missingTargetBuildingId) return "매물을 찾을 수 없습니다";
+          const baseVerb =
+            currentItem && (currentItem.status === "published" || hasMeaningfulImInput)
+              ? "제안서(IM) 고치기"
+              : "제안서(IM) 만들기";
+          const titleToken =
+            currentItem?.title && currentItem.title !== "새 IM"
+              ? currentItem.title.trim()
+              : "";
+          const priceToken =
+            askingPriceManwon > 0
+              ? `${Number((askingPriceManwon / 10000).toFixed(2)).toLocaleString()}억`
+              : "";
+          const versionToken =
+            currentItem?.status === "published"
+              ? currentItem.hasUnpublishedEdits || currentItem.isDirty
+                ? "수정 초안"
+                : "고객 공개본"
+              : currentItem?.versionLabel || "";
+          const metaParts = [titleToken, priceToken, versionToken].filter(Boolean);
+          return metaParts.length > 0 ? `${baseVerb} · ${metaParts.join(" · ")}` : baseVerb;
+        })()}
         previewTitle={TERMS.customerPreviewTitle}
         editorHeaderActions={
-          <ImEditorHeaderActions
-            currentItem={currentItem}
-            onDuplicate={handleDuplicateIm}
-            onDelete={handleDeleteIm}
-          />
+          missingTargetBuildingId ? undefined : (
+            <ImEditorHeaderActions
+              currentItem={currentItem}
+              onDuplicate={handleDuplicateIm}
+              onDelete={handleDeleteIm}
+            />
+          )
         }
         listSlot={
           <ImListSidebar
@@ -2580,7 +2981,47 @@ function ImWorkspaceInner() {
           />
         }
         editorSlot={
-          <ImEditorPanels
+          missingTargetBuildingId ? (
+            <div
+              role="alert"
+              data-testid="im-missing-target-banner"
+              className="rounded-xl border-2 border-amber-400 bg-amber-50 p-6 space-y-4"
+            >
+              <div className="space-y-1.5">
+                <h2 className="text-lg font-extrabold text-[#92400E]">
+                  이 매물을 찾을 수 없습니다
+                </h2>
+                <p className="text-sm font-semibold text-amber-950 break-keep">
+                  요청한 매물(<span className="font-mono">{missingTargetBuildingId}</span>)이 현재 계정의 목록에 없거나 삭제되었습니다. 다른 매물로 자동 전환하지 않고 편집·공유를 잠금 처리했습니다.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  data-testid="im-missing-pick-list-btn"
+                  onClick={() => {
+                    const firstInteractive = document.querySelector<HTMLElement>(
+                      '[data-testid="im-list-slot"] button, [data-testid="im-list-slot"] input'
+                    );
+                    firstInteractive?.focus();
+                    router?.replace?.("/broker/w/im?tab=list", { scroll: false });
+                  }}
+                  className="min-h-[44px] px-4 py-2 rounded-md border border-amber-500 bg-white hover:bg-amber-100 text-sm font-bold text-[#92400E] cursor-pointer"
+                >
+                  목록에서 매물 고르기
+                </button>
+                <button
+                  type="button"
+                  data-testid="im-missing-create-new-btn"
+                  onClick={handleCreateNew}
+                  className="min-h-[44px] px-4 py-2 rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-sm font-bold cursor-pointer"
+                >
+                  새 제안서 만들기
+                </button>
+              </div>
+            </div>
+          ) : (
+            <ImEditorPanels
             currentItem={currentItem}
             selectedId={selectedId}
             activeEditorTab={activeEditorTab}
@@ -2598,6 +3039,12 @@ function ImWorkspaceInner() {
             onCreateNew={handleCreateNew}
             normalizedPosture={normalizedPosture}
             onChangePosture={(id) => {
+              const hasManualCard2 = Boolean(
+                axiosHighlights[1]?.headline?.trim() || axiosHighlights[1]?.brief?.trim()
+              );
+              if (id !== investmentPosture && hasManualCard2) {
+                setPostureMismatchWarning(true);
+              }
               setInvestmentPosture(id);
               syncCurrentItemPatch({ investmentPosture: id });
             }}
@@ -2611,6 +3058,11 @@ function ImWorkspaceInner() {
             onChangeAddress={(nextVal) => {
               const didChangeAddr = nextVal.trim() !== address.trim();
               setAddress(nextVal);
+              const nextSources: ImFieldSourceMap = {
+                ...fieldSources,
+                address: { kind: "manual" },
+              };
+              setFieldSources(nextSources);
               if (didChangeAddr) {
                 setParcels(undefined);
                 setOfficialLandPricePerSqm(undefined);
@@ -2622,9 +3074,10 @@ function ImWorkspaceInner() {
                   officialLandPricePerSqm: undefined,
                   parcels: undefined,
                   isSample: false,
+                  fieldSources: nextSources,
                 });
               } else {
-                syncCurrentItemPatch({ address: nextVal });
+                syncCurrentItemPatch({ address: nextVal, fieldSources: nextSources });
               }
             }}
             isLookingUpAddress={isLookingUpAddress}
@@ -2659,7 +3112,12 @@ function ImWorkspaceInner() {
               setWonDraft(
                 nextPrice > 0 ? (nextPrice * 10000).toLocaleString("ko-KR") : ""
               );
-              syncCurrentItemPatch({ askingPriceManwon: nextPrice });
+              const nextSources: ImFieldSourceMap = {
+                ...fieldSources,
+                askingPriceManwon: { kind: "manual" },
+              };
+              setFieldSources(nextSources);
+              syncCurrentItemPatch({ askingPriceManwon: nextPrice, fieldSources: nextSources });
             }}
             priceEokPart={priceEokPart}
             priceManwonRemainder={priceManwonRemainder}
@@ -2667,29 +3125,49 @@ function ImWorkspaceInner() {
             gfaSqm={gfaSqm}
             onChangeGfaSqm={(next) => {
               setGfaSqm(next);
-              syncCurrentItemPatch({ gfaSqm: next });
+              const nextSources: ImFieldSourceMap = { ...fieldSources, gfaSqm: { kind: "manual" } };
+              setFieldSources(nextSources);
+              syncCurrentItemPatch({ gfaSqm: next, fieldSources: nextSources });
             }}
             landAreaSqm={landAreaSqm}
             onChangeLandAreaSqm={(next) => {
               setLandAreaSqm(next);
-              syncCurrentItemPatch({ landAreaSqm: next });
+              const nextSources: ImFieldSourceMap = {
+                ...fieldSources,
+                landAreaSqm: { kind: "manual" },
+              };
+              setFieldSources(nextSources);
+              syncCurrentItemPatch({ landAreaSqm: next, fieldSources: nextSources });
             }}
             onSwapGfaAndLand={() => {
               const prevGfa = gfaSqm;
               const prevLand = landAreaSqm;
               setGfaSqm(prevLand);
               setLandAreaSqm(prevGfa);
-              syncCurrentItemPatch({ gfaSqm: prevLand, landAreaSqm: prevGfa });
+              const nextSources: ImFieldSourceMap = {
+                ...fieldSources,
+                gfaSqm: { kind: "manual" },
+                landAreaSqm: { kind: "manual" },
+              };
+              setFieldSources(nextSources);
+              syncCurrentItemPatch({ gfaSqm: prevLand, landAreaSqm: prevGfa, fieldSources: nextSources });
             }}
             zoning={zoning}
             onChangeZoning={(next) => {
               setZoning(next);
-              syncCurrentItemPatch({ zoning: next });
+              const nextSources: ImFieldSourceMap = { ...fieldSources, zoning: { kind: "manual" } };
+              setFieldSources(nextSources);
+              syncCurrentItemPatch({ zoning: next, fieldSources: nextSources });
             }}
             completionDate={completionDate}
             onChangeCompletionDate={(next) => {
               setCompletionDate(next);
-              syncCurrentItemPatch({ completionDate: next });
+              const nextSources: ImFieldSourceMap = {
+                ...fieldSources,
+                completionDate: { kind: "manual" },
+              };
+              setFieldSources(nextSources);
+              syncCurrentItemPatch({ completionDate: next, fieldSources: nextSources });
             }}
             rentRoll={rentRoll}
             onChangeRentRoll={(nextRows) => {
@@ -2782,53 +3260,93 @@ function ImWorkspaceInner() {
             generateButtonLabel={generateButtonLabel}
             onQuickGenerate={handleQuickGenerate}
             onCopyShareLink={handleCopyImShareLink}
+            mainPurpose={currentItem?.mainPurpose}
+            disclosurePolicy={disclosurePolicy}
+            onChangeDisclosurePolicy={(nextPolicy) => {
+              setDisclosurePolicy(nextPolicy);
+              syncCurrentItemPatch({ disclosurePolicy: nextPolicy });
+            }}
+            fieldSources={fieldSources}
+            rentRollSubTab={rentRollSubTab}
+            onChangeRentRollSubTab={setRentRollSubTab}
+            activeRentRollRowId={activeRentRollRowId}
+            onActiveRentRollRowChange={setActiveRentRollRowId}
+            resumeNotice={resumeNotice}
+            onDismissResumeNotice={() => setResumeNotice(null)}
+            postureMismatchWarning={postureMismatchWarning}
+            onDismissPostureMismatch={() => setPostureMismatchWarning(false)}
+            onRegenerateSingleHighlight={handleRegenerateSingleHighlight}
+            onRevertSingleHighlight={handleRevertSingleHighlight}
+            canRevertHighlight={(cardIdx) =>
+              Boolean(highlightRevertMap[cardIdx] && highlightRevertMap[cardIdx].length > 0)
+            }
+            publishedBaseline={activeBaseline}
+            fieldDiffs={publishedFieldDiffs}
+            exportEditionScope={exportEditionScope}
+            onChangeExportEditionScope={setExportEditionScope}
           />
+          )
         }
         previewSlot={
-          <ImPreviewPane
-            currentItem={currentItem}
-            previewLifecycle={previewLifecycle}
-            previewTab={previewTab}
-            isGenerating={isGenerating}
-            isProvisioningSheet={isProvisioningSheet}
-            activeUnitId={sync.activeUnitId}
-            onFocusEditorUnit={sync.focusEditorUnit}
-            onQuickGenerate={handleQuickGenerate}
-            onOpenFullscreen={handleOpenFullscreen}
-            cleanCoverTitle={cleanCoverTitle}
-            address={address}
-            askingPriceManwon={askingPriceManwon}
-            calculatedYield={calculatedYield}
-            postureKoreanLabel={postureKoreanLabel}
-            photoEntries={photoEntries}
-            axiosHighlights={axiosHighlights}
-            postitStyles={postitStyles}
-            gfaSqm={gfaSqm}
-            completionDate={completionDate}
-            landAreaSqm={landAreaSqm}
-            zoning={zoning}
-            rentRoll={rentRoll}
-            expectedRentRoll={expectedRentRoll}
-            totalDepositManwon={totalDepositManwon}
-            totalRentManwon={totalRentManwon}
-            expectedDepositManwon={expectedDepositManwon}
-            expectedRentManwon={expectedRentManwon}
-            expectedYieldPct={expectedYieldPct}
-            compRows={brokerExtrasForm.compRows || []}
-            locationGrades={brokerExtrasForm.locationGrades}
-            lat={currentItem?.lat}
-            lng={currentItem?.lng}
-            parcels={parcels ?? currentItem?.parcels}
-            cadastralImageUrl={resolveImCadastralImageUrl(currentItem, parcels)}
-            brokerageName={brokerageName}
-            brokerName={brokerName}
-            brokerPhone={brokerPhone}
-            handoverNote={handoverNote}
-            activeSlideFilter={activeSlideFilter}
-            onChangeSlideFilter={setActiveSlideFilter}
-            basicImSlides={basicImSlides}
-            renderSlideCard={renderSlideVisualCard}
-          />
+          missingTargetBuildingId ? (
+            <div
+              data-testid="im-missing-target-preview"
+              className="rounded-xl border border-[#CBD5E1] bg-white p-5 text-center space-y-2"
+            >
+              <p className="text-sm font-bold text-[#334155]">
+                매물을 찾을 수 없어 미리보기를 표시할 수 없습니다.
+              </p>
+            </div>
+          ) : (
+            <ImPreviewPane
+              currentItem={currentItem}
+              previewLifecycle={previewLifecycle}
+              previewTab={previewTab}
+              isGenerating={isGenerating}
+              isProvisioningSheet={isProvisioningSheet}
+              activeUnitId={sync.activeUnitId}
+              onFocusEditorUnit={sync.focusEditorUnit}
+              onQuickGenerate={handleQuickGenerate}
+              onOpenFullscreen={handleOpenFullscreen}
+              cleanCoverTitle={cleanCoverTitle}
+              address={address}
+              askingPriceManwon={askingPriceManwon}
+              calculatedYield={calculatedYield}
+              postureKoreanLabel={postureKoreanLabel}
+              photoEntries={photoEntries}
+              axiosHighlights={axiosHighlights}
+              postitStyles={postitStyles}
+              gfaSqm={gfaSqm}
+              completionDate={completionDate}
+              landAreaSqm={landAreaSqm}
+              zoning={zoning}
+              rentRoll={rentRoll}
+              expectedRentRoll={expectedRentRoll}
+              totalDepositManwon={totalDepositManwon}
+              totalRentManwon={totalRentManwon}
+              expectedDepositManwon={expectedDepositManwon}
+              expectedRentManwon={expectedRentManwon}
+              expectedYieldPct={expectedYieldPct}
+              compRows={brokerExtrasForm.compRows || []}
+              locationGrades={brokerExtrasForm.locationGrades}
+              lat={currentItem?.lat}
+              lng={currentItem?.lng}
+              parcels={parcels ?? currentItem?.parcels}
+              cadastralImageUrl={resolveImCadastralImageUrl(currentItem, parcels)}
+              brokerageName={brokerageName}
+              brokerName={brokerName}
+              brokerPhone={brokerPhone}
+              handoverNote={handoverNote}
+              activeSlideFilter={activeSlideFilter}
+              onChangeSlideFilter={setActiveSlideFilter}
+              basicImSlides={basicImSlides}
+              renderSlideCard={renderSlideVisualCard}
+              disclosurePolicy={disclosurePolicy}
+              publishedTitle={activeBaseline?.title ?? null}
+              draftTitle={cleanCoverTitle || imTitle || null}
+              fieldDiffs={publishedFieldDiffs}
+            />
+          )
         }
         previewTabSlot={
           <ImPreviewTabSwitcher

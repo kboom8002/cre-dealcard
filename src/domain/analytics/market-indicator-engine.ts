@@ -5,21 +5,25 @@ import { createModuleLogger } from '@/lib/logger';
 const log = createModuleLogger('market-indicator-engine');
 
 
+export type MarketIndicatorStatus = "ok" | "unsupported_region" | "insufficient_data";
+
 export interface MarketIndicator {
   region: string;
   assetType: string;
   periodStart: string;
   periodEnd: string;
-  demandScore: number;
-  supplyScore: number;
-  avgHoldDays: number;
-  conversionRate: number;
+  status: MarketIndicatorStatus;
+  statusLabel: string;
+  demandScore: number | null;
+  supplyScore: number | null;
+  avgHoldDays: number | null;
+  conversionRate: number | null;
   priceResistanceBand: {
     avgPriceGapPct: number;
     resistanceThresholdPct: number;
-  };
-  absorptionRate: number;
-  trendDirection: "up" | "flat" | "down";
+  } | null;
+  absorptionRate: number | null;
+  trendDirection: "up" | "flat" | "down" | null;
 }
 
 /**
@@ -29,16 +33,20 @@ export class MarketIndicatorEngine {
   constructor(private supabase: SupabaseClient) {}
 
   /**
-   * Computes the demand score for a region and asset type.
-   * Based on matching S/A count, buyer/tenant intents, and activity.
+   * Maps supported region keys/names to official district names.
+   * Returns null for unsupported regions instead of defaulting silently to 강남구.
    */
-  private getDistrictName(region: string): string {
-    const r = region.toLowerCase();
+  private getDistrictName(region: string): string | null {
+    const r = region.trim().toLowerCase();
+    if (!r) return null;
     if (r.includes("gbd") || r.includes("강남") || r.includes("서초")) return "강남구";
-    if (r.includes("seongsu") || r.includes("성동")) return "성동구";
-    if (r.includes("ybd") || r.includes("영등포")) return "영등포구";
-    if (r.includes("cbd") || r.includes("종로") || r.includes("중구")) return "종로구";
-    return "강남구"; // Default
+    if (r.includes("seongsu") || r.includes("성수") || r.includes("성동")) return "성동구";
+    if (r.includes("ybd") || r.includes("영등포") || r.includes("여의도")) return "영등포구";
+    if (r.includes("cbd") || r.includes("종로") || r.includes("중구") || r.includes("광화문")) return "종로구";
+    if (r.includes("mapo") || r.includes("마포") || r.includes("홍대")) return "마포구";
+    if (r.includes("yongsan") || r.includes("용산")) return "용산구";
+    if (r.includes("pangyo") || r.includes("판교") || r.includes("분당")) return "성남시 분당구";
+    return null;
   }
 
   /**
@@ -46,7 +54,10 @@ export class MarketIndicatorEngine {
    * Based on matching S/A count, buyer/tenant intents, and activity.
    * Includes 3-layer fallback: Internal -> Public Big Data (MOLIT) -> Sentiment (Social/News)
    */
-  async computeDemandScore(region: string, assetType: string): Promise<number> {
+  async computeDemandScore(region: string, assetType: string): Promise<number | null> {
+    const district = this.getDistrictName(region);
+    if (!district) return null;
+
     try {
       // Layer 3: Internal transaction matching S/A count
       const { count: saleCount } = await this.supabase
@@ -69,7 +80,6 @@ export class MarketIndicatorEngine {
       }
 
       // Layer 2: Public Big Data (MOLIT real transactions)
-      const district = this.getDistrictName(region);
       const { data: txs } = await this.supabase
         .from("external_transactions")
         .select("transaction_price")
@@ -85,15 +95,18 @@ export class MarketIndicatorEngine {
         .from("social_sentiment")
         .select("sentiment_score");
 
-      if (sentiments && sentiments.length > 0) {
-        const avg = sentiments.reduce((acc, s) => acc + Number(s.sentiment_score || 50), 0) / sentiments.length;
+      const validSentiments = (sentiments ?? []).filter(
+        (s) => s.sentiment_score != null && Number.isFinite(Number(s.sentiment_score)),
+      );
+      if (validSentiments.length > 0) {
+        const avg = validSentiments.reduce((acc, s) => acc + Number(s.sentiment_score), 0) / validSentiments.length;
         return Math.round(avg);
       }
 
-      return 55; // Core fallback
+      return null;
     } catch (e) {
-      console.warn('[MarketIndicatorEngine] compute failed, using baseline:', e);
-      return 50; // Final fail-safe
+      console.warn('[MarketIndicatorEngine] computeDemandScore failed:', e);
+      return null;
     }
   }
 
@@ -102,7 +115,10 @@ export class MarketIndicatorEngine {
    * Based on active listings and new building/space registrations.
    * Fallback: Court auctions count
    */
-  async computeSupplyScore(region: string, assetType: string): Promise<number> {
+  async computeSupplyScore(region: string, assetType: string): Promise<number | null> {
+    const district = this.getDistrictName(region);
+    if (!district) return null;
+
     try {
       // Layer 3: Internal supply listings
       const { count: buildingCount } = await this.supabase
@@ -124,7 +140,6 @@ export class MarketIndicatorEngine {
       }
 
       // Layer 2: Public Big Data (Court Auctions for distressed listings supply)
-      const district = this.getDistrictName(region);
       const { count: auctionCount } = await this.supabase
         .from("auction_listings")
         .select("id", { count: "exact", head: true })
@@ -135,10 +150,10 @@ export class MarketIndicatorEngine {
         return Math.min(95, Math.max(20, 45 + auctionCount * 5));
       }
 
-      return 40; // Default baseline supply
+      return null;
     } catch (e) {
-      console.warn('[MarketIndicatorEngine] compute failed, using baseline:', e);
-      return 50; // Fallback
+      console.warn('[MarketIndicatorEngine] computeSupplyScore failed:', e);
+      return null;
     }
   }
 
@@ -146,7 +161,13 @@ export class MarketIndicatorEngine {
    * Heuristically computes price resistance band using match failures.
    * Fallback: Public vacancy rates and trend analysis
    */
-  async computePriceResistanceBand(region: string, assetType: string) {
+  async computePriceResistanceBand(
+    region: string,
+    assetType: string,
+  ): Promise<{ avgPriceGapPct: number; resistanceThresholdPct: number } | null> {
+    const district = this.getDistrictName(region);
+    if (!district) return null;
+
     try {
       // Layer 3: Internal match failure logs
       const { data } = await this.supabase
@@ -172,8 +193,8 @@ export class MarketIndicatorEngine {
         .eq("region", region.toLowerCase())
         .maybeSingle();
 
-      if (rentData) {
-        const vacancy = Number(rentData.vacancy_rate || 2.5);
+      if (rentData && rentData.vacancy_rate != null && Number.isFinite(Number(rentData.vacancy_rate))) {
+        const vacancy = Number(rentData.vacancy_rate);
         // Under high vacancy, buyer price resistance increases
         const avgPriceGapPct = 8.5 + (vacancy * 0.5);
         const resistanceThresholdPct = avgPriceGapPct * 1.5;
@@ -183,13 +204,10 @@ export class MarketIndicatorEngine {
         };
       }
 
-      return {
-        avgPriceGapPct: 8.5, // 8.5% default gap
-        resistanceThresholdPct: 15.0, // 15% default threshold
-      };
+      return null;
     } catch (e) {
-      console.warn('[MarketIndicatorEngine] compute failed, using baseline:', e);
-      return { avgPriceGapPct: 8.5, resistanceThresholdPct: 15.0 };
+      console.warn('[MarketIndicatorEngine] computePriceResistanceBand failed:', e);
+      return null;
     }
   }
 
@@ -197,7 +215,13 @@ export class MarketIndicatorEngine {
    * Computes average hold days and absorption rate from pipeline transitions.
    * Fallback: Public market vacancy rate
    */
-  async computeHoldAndAbsorption(region: string, assetType: string) {
+  async computeHoldAndAbsorption(
+    region: string,
+    assetType: string,
+  ): Promise<{ avgHoldDays: number; absorptionRate: number } | null> {
+    const district = this.getDistrictName(region);
+    if (!district) return null;
+
     try {
       // Layer 3: Internal pipeline transitions
       const { data } = await this.supabase
@@ -205,14 +229,15 @@ export class MarketIndicatorEngine {
         .select("hold_days");
 
       if (data && data.length > 0) {
-        const days = data.map((d) => Number(d.hold_days));
-        const avg = days.reduce((sum, v) => sum + v, 0) / days.length;
-        // Absorption rate is inversely proportional to hold days
-        const rate = Math.min(95, Math.max(20, 100 - (avg / 1.5)));
-        return {
-          avgHoldDays: Math.round(avg * 10) / 10 || 45,
-          absorptionRate: Math.round(rate),
-        };
+        const days = data.map((d) => Number(d.hold_days)).filter((v) => Number.isFinite(v) && v >= 0);
+        if (days.length > 0) {
+          const avg = days.reduce((sum, v) => sum + v, 0) / days.length;
+          const rate = Math.min(95, Math.max(20, 100 - (avg / 1.5)));
+          return {
+            avgHoldDays: Math.round(avg * 10) / 10,
+            absorptionRate: Math.round(rate),
+          };
+        }
       }
 
       // Layer 2: Public/Crawl data fallback (Vacancy-adjusted absorption rates)
@@ -222,8 +247,8 @@ export class MarketIndicatorEngine {
         .eq("region", region.toLowerCase())
         .maybeSingle();
 
-      if (rentData) {
-        const vacancy = Number(rentData.vacancy_rate || 2.5);
+      if (rentData && rentData.vacancy_rate != null && Number.isFinite(Number(rentData.vacancy_rate))) {
+        const vacancy = Number(rentData.vacancy_rate);
         // Higher vacancy = slower deals (higher hold days) and lower absorption
         const avgHoldDays = 30 + (vacancy * 5);
         const absorptionRate = Math.max(10, 100 - (vacancy * 10));
@@ -233,10 +258,10 @@ export class MarketIndicatorEngine {
         };
       }
 
-      return { avgHoldDays: 45, absorptionRate: 65 }; // Fallbacks
+      return null;
     } catch (e) {
-      console.warn('[MarketIndicatorEngine] compute failed, using baseline:', e);
-      return { avgHoldDays: 45, absorptionRate: 65 };
+      console.warn('[MarketIndicatorEngine] computeHoldAndAbsorption failed:', e);
+      return null;
     }
   }
 
@@ -244,17 +269,6 @@ export class MarketIndicatorEngine {
    * Synthesizes and saves a snapshot of market indicators.
    */
   async generateSnapshot(region: string, assetType: string): Promise<MarketIndicator> {
-    const demandScore = await this.computeDemandScore(region, assetType);
-    const supplyScore = await this.computeSupplyScore(region, assetType);
-    const priceBand = await this.computePriceResistanceBand(region, assetType);
-    const { avgHoldDays, absorptionRate } = await this.computeHoldAndAbsorption(region, assetType);
-
-    // Trend direction based on demand vs supply
-    let trendDirection: "up" | "flat" | "down" = "flat";
-    const gap = demandScore - supplyScore;
-    if (gap > 10) trendDirection = "up";
-    else if (gap < -10) trendDirection = "down";
-
     // Period: past 30 days
     const now = new Date();
     const periodEnd = now.toISOString().split("T")[0];
@@ -262,21 +276,71 @@ export class MarketIndicatorEngine {
     past30.setDate(now.getDate() - 30);
     const periodStart = past30.toISOString().split("T")[0];
 
+    const district = this.getDistrictName(region);
+    if (!district) {
+      return {
+        region,
+        assetType,
+        periodStart,
+        periodEnd,
+        status: "unsupported_region",
+        statusLabel: "분석 자료 없음",
+        demandScore: null,
+        supplyScore: null,
+        avgHoldDays: null,
+        conversionRate: null,
+        priceResistanceBand: null,
+        absorptionRate: null,
+        trendDirection: null,
+      };
+    }
+
+    const demandScore = await this.computeDemandScore(region, assetType);
+    const supplyScore = await this.computeSupplyScore(region, assetType);
+    const priceBand = await this.computePriceResistanceBand(region, assetType);
+    const holdAndAbsorption = await this.computeHoldAndAbsorption(region, assetType);
+
+    const avgHoldDays = holdAndAbsorption?.avgHoldDays ?? null;
+    const absorptionRate = holdAndAbsorption?.absorptionRate ?? null;
+
+    // Trend direction based on demand vs supply only when both observations exist
+    let trendDirection: "up" | "flat" | "down" | null = null;
+    if (demandScore != null && supplyScore != null) {
+      const gap = demandScore - supplyScore;
+      if (gap > 10) trendDirection = "up";
+      else if (gap < -10) trendDirection = "down";
+      else trendDirection = "flat";
+    }
+
+    const hasAllObservations =
+      demandScore != null &&
+      supplyScore != null &&
+      priceBand != null &&
+      avgHoldDays != null &&
+      absorptionRate != null &&
+      trendDirection != null;
+
     const indicator: MarketIndicator = {
       region,
       assetType,
       periodStart,
       periodEnd,
+      status: hasAllObservations ? "ok" : "insufficient_data",
+      statusLabel: hasAllObservations ? "실측 집계 완료" : "분석 자료 없음",
       demandScore,
       supplyScore,
       avgHoldDays,
-      conversionRate: Math.round(absorptionRate * 0.4), // conversion is fraction of absorption
+      conversionRate: absorptionRate != null ? Math.round(absorptionRate * 0.4) : null,
       priceResistanceBand: priceBand,
       absorptionRate,
       trendDirection,
     };
 
-    // Save snapshot to database
+    if (!hasAllObservations) {
+      return indicator;
+    }
+
+    // Save snapshot to database only when backed by real observations
     const { data, error } = await this.supabase
       .from("market_leading_indicators")
       .insert({

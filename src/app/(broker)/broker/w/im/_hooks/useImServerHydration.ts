@@ -77,6 +77,7 @@ export interface UseImServerHydrationOptions {
   }>;
   setItems: React.Dispatch<React.SetStateAction<ImListItem[]>>;
   setSelectedId: React.Dispatch<React.SetStateAction<string>>;
+  setMissingTargetBuildingId?: React.Dispatch<React.SetStateAction<string | null>>;
   setIsHydrated: React.Dispatch<React.SetStateAction<boolean>>;
   setBrokerName: React.Dispatch<React.SetStateAction<string>>;
   setBrokerageName: React.Dispatch<React.SetStateAction<string>>;
@@ -104,6 +105,7 @@ export function useImServerHydration({
   profileDefaultsRef,
   setItems,
   setSelectedId,
+  setMissingTargetBuildingId,
   setIsHydrated,
   setBrokerName,
   setBrokerageName,
@@ -273,7 +275,7 @@ export function useImServerHydration({
         const workingList = fromDcCache ? [fromDcCache, ...sortedParsed] : sortedParsed;
         itemsRef.current = workingList;
         setItems(workingList);
-        const match = fromDcCache || explicitMatch || workingList[0];
+        const match = fromDcCache || explicitMatch || (!initialQueryId ? workingList[0] : undefined);
         if (match) {
           initialTargetId = match.id;
           if ((explicitMatch || fromDcCache) && initialQueryId) {
@@ -282,6 +284,10 @@ export function useImServerHydration({
           selectedIdRef.current = match.id;
           setSelectedId(match.id);
           applyItemToFormState(match);
+          setMissingTargetBuildingId?.(null);
+        } else if (initialQueryId) {
+          selectedIdRef.current = "";
+          setSelectedId("");
         }
       } else if (initialQueryId) {
         const fromDcCache = tryBuildImItemFromDealCardCache(
@@ -296,6 +302,10 @@ export function useImServerHydration({
           selectedIdRef.current = fromDcCache.id;
           setSelectedId(fromDcCache.id);
           applyItemToFormState(fromDcCache);
+          setMissingTargetBuildingId?.(null);
+        } else {
+          selectedIdRef.current = "";
+          setSelectedId("");
         }
       }
     } catch {
@@ -324,6 +334,16 @@ export function useImServerHydration({
           onLoadErrorRef.current?.(
             "제안서(IM) 목록을 불러오지 못했습니다. 다시 불러오기를 눌러 주세요."
           );
+          if (initialQueryId && !freshStarterItem) {
+            const localFound = itemsRef.current.find(
+              (i) => i.id === initialQueryId || i.buildingId === initialQueryId
+            );
+            if (!localFound) {
+              selectedIdRef.current = "";
+              setSelectedId("");
+              setMissingTargetBuildingId?.(initialQueryId);
+            }
+          }
           return;
         }
         if (data && "__unauthorized" in data && data.__unauthorized) {
@@ -333,7 +353,21 @@ export function useImServerHydration({
           userInteractedRef.current = false;
           itemsRef.current = INITIAL_IM_LIST;
           setItems(INITIAL_IM_LIST);
-          if (INITIAL_IM_LIST[0]) {
+          if (initialQueryId && !freshStarterItem) {
+            const unauthMatch = INITIAL_IM_LIST.find(
+              (i) => i.id === initialQueryId || i.buildingId === initialQueryId
+            );
+            if (unauthMatch) {
+              selectedIdRef.current = unauthMatch.id;
+              setSelectedId(unauthMatch.id);
+              applyItemToFormState(unauthMatch);
+              setMissingTargetBuildingId?.(null);
+            } else {
+              selectedIdRef.current = "";
+              setSelectedId("");
+              setMissingTargetBuildingId?.(initialQueryId);
+            }
+          } else if (INITIAL_IM_LIST[0]) {
             selectedIdRef.current = INITIAL_IM_LIST[0].id;
             setSelectedId(INITIAL_IM_LIST[0].id);
             applyItemToFormState(INITIAL_IM_LIST[0]);
@@ -679,13 +713,13 @@ export function useImServerHydration({
                       (i) => i.id === initialTargetId || i.buildingId === initialTargetId
                     )
                   : undefined;
-              const targetMatch =
-                synthesizedSrvItem ||
-                explicitSrvMatch ||
-                freshStarterItem ||
-                (!initialQueryId ? newestActiveUserItem || firstServerUserDraft : undefined) ||
-                initialTargetMatch ||
-                activeResolvedList[0];
+              const targetMatch = initialQueryId
+                ? synthesizedSrvItem || explicitSrvMatch || freshStarterItem
+                : freshStarterItem ||
+                  newestActiveUserItem ||
+                  firstServerUserDraft ||
+                  initialTargetMatch ||
+                  activeResolvedList[0];
               if (targetMatch) {
                 if ((synthesizedSrvItem || explicitSrvMatch) && initialQueryId) {
                   lastAppliedQueryIdRef.current = initialQueryId;
@@ -693,28 +727,41 @@ export function useImServerHydration({
                 selectedIdRef.current = targetMatch.id;
                 setSelectedId(targetMatch.id);
                 applyItemToFormState(targetMatch);
+                setMissingTargetBuildingId?.(null);
+              } else if (initialQueryId && !freshStarterItem) {
+                selectedIdRef.current = "";
+                setSelectedId("");
+                setMissingTargetBuildingId?.(initialQueryId);
               }
             } else if (!activeResolvedList.some((i) => i.id === selectedIdRef.current)) {
               const prevSelectedBldId = safePrev.find(
                 (p) => p.id === selectedIdRef.current
               )?.buildingId;
-              const remapped =
-                (prevSelectedBldId &&
-                  resolvedList.find(
-                    (i) =>
-                      i.id === prevSelectedBldId ||
-                      i.buildingId === prevSelectedBldId
-                  )) ||
-                (pendingUrlBuildingIdRef.current &&
-                  resolvedList.find(
-                    (i) =>
-                      i.id === pendingUrlBuildingIdRef.current ||
-                      i.buildingId === pendingUrlBuildingIdRef.current
-                  )) ||
-                resolvedList[0];
+              const remapped = initialQueryId
+                ? resolvedList.find(
+                    (i) => i.id === initialQueryId || i.buildingId === initialQueryId
+                  )
+                : (prevSelectedBldId &&
+                    resolvedList.find(
+                      (i) =>
+                        i.id === prevSelectedBldId ||
+                        i.buildingId === prevSelectedBldId
+                    )) ||
+                  (pendingUrlBuildingIdRef.current &&
+                    resolvedList.find(
+                      (i) =>
+                        i.id === pendingUrlBuildingIdRef.current ||
+                        i.buildingId === pendingUrlBuildingIdRef.current
+                    )) ||
+                  resolvedList[0];
               if (remapped) {
                 selectedIdRef.current = remapped.id;
                 setSelectedId(remapped.id);
+                setMissingTargetBuildingId?.(null);
+              } else if (initialQueryId && !freshStarterItem) {
+                selectedIdRef.current = "";
+                setSelectedId("");
+                setMissingTargetBuildingId?.(initialQueryId);
               }
             }
             return activeResolvedList;
@@ -738,11 +785,36 @@ export function useImServerHydration({
           if (scopedLocalForResolvedUser.length > 0 || fromDcCache) {
             persistImItems(nextItems, resolvedUid);
           }
-          const nextTarget = freshStarterItem || nextItems[0];
+          const nextTarget = freshStarterItem
+            ? freshStarterItem
+            : initialQueryId
+            ? nextItems.find(
+                (i) => i.id === initialQueryId || i.buildingId === initialQueryId
+              )
+            : nextItems[0];
           if (nextTarget && !userInteractedRef.current) {
             selectedIdRef.current = nextTarget.id;
             setSelectedId(nextTarget.id);
             applyItemToFormState(nextTarget);
+            setMissingTargetBuildingId?.(null);
+          } else if (initialQueryId && !freshStarterItem && !nextTarget) {
+            selectedIdRef.current = "";
+            setSelectedId("");
+            setMissingTargetBuildingId?.(initialQueryId);
+          }
+        } else if (initialQueryId && !freshStarterItem) {
+          const localMatch = itemsRef.current.find(
+            (i) => i.id === initialQueryId || i.buildingId === initialQueryId
+          );
+          if (localMatch) {
+            selectedIdRef.current = localMatch.id;
+            setSelectedId(localMatch.id);
+            applyItemToFormState(localMatch);
+            setMissingTargetBuildingId?.(null);
+          } else {
+            selectedIdRef.current = "";
+            setSelectedId("");
+            setMissingTargetBuildingId?.(initialQueryId);
           }
         }
       })

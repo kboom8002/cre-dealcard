@@ -285,11 +285,17 @@ export default function BrokerProfilePage() {
     }
   }, [router]);
 
+  const [returnToHref, setReturnToHref] = useState<string>('/broker');
+
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       if (params.get('focus') === 'statutory') {
         setShowOptionalSections(false);
+      }
+      const rawReturnTo = params.get('returnTo') || '';
+      if (rawReturnTo.startsWith('/broker') && !rawReturnTo.startsWith('//')) {
+        setReturnToHref(rawReturnTo);
       }
     }
     let cancelled = false;
@@ -667,10 +673,11 @@ export default function BrokerProfilePage() {
 
         <div className="flex justify-start">
           <Link
-            href="/broker"
+            href={returnToHref}
+            data-testid="profile-return-link"
             className="inline-flex min-h-[48px] items-center justify-center rounded-xl border border-slate-300 bg-white hover:bg-slate-50 px-4 py-2.5 text-sm font-bold text-slate-800 transition-colors"
           >
-            4대 업무 홈으로 →
+            {returnToHref !== '/broker' ? '작업하던 화면으로 돌아가기 →' : '4대 업무 홈으로 →'}
           </Link>
         </div>
 

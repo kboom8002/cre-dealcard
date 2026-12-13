@@ -3,6 +3,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { auditEgressText, IM_POSTURES } from '@/lib/qa/frontier-council';
+import { fictionalizeShowcaseTextForEgress } from '@/lib/qa/frontier-council/showcase-22-council';
 import { collectSourceGoldenNeedles } from '../../../scripts/qa/council-fixtures/fictionalize-golden';
 import { renderFictionalNewsletterHtmls } from '../../../scripts/qa/council-fixtures/newsletter-fictional';
 import { writeCouncilEvidenceBundleFiles } from '../../../scripts/qa/council-pack/bundle';
@@ -33,8 +34,22 @@ describe('Frontier Council — CC-05 External Egress Gate & Fictionalized Fixtur
 
     // Benign ISO dates, floor ranges, dimensions, and WACC floats must have 0 hits
     const cleanText =
-      '2026-12-06 기준 지하 1~5층 390x844 뷰포트 WACC 0.07590732142857143 샘플구 샘플동 (상세 지번 비공개)';
+      '2026-12-06 기준 지하 1~5층 성수역 5분 거리로 3층 공실 390x844 뷰포트 WACC 0.07590732142857143 샘플구 샘플동 (상세 지번 비공개)';
     expect(auditEgressText(cleanText, 'clean')).toEqual([]);
+
+    // Instrumental particle "사옥으로 3~6층" must NEVER turn into "사옥으로 일대~6층" while raw road numbers still scrub
+    const floorSafe = fictionalizeShowcaseTextForEgress(
+      '언주역 대로변 사옥으로 3~6층은 잔금 시 입주 가능합니다.',
+    );
+    expect(floorSafe).toContain('사옥으로 3~6층은');
+    expect(floorSafe).not.toContain('일대~6층');
+
+    const roadScrubbed = fictionalizeShowcaseTextForEgress(
+      '서울 강남구 테헤란로 318 서초동 1364-28',
+    );
+    expect(roadScrubbed).toContain('일대');
+    expect(roadScrubbed).not.toContain('318');
+    expect(roadScrubbed).not.toContain('1364-28');
   });
 
   it('verifies all 5 committed fictionalized IM snapshots and 3 fictional newsletters have ZERO egress hits against live source needles', () => {

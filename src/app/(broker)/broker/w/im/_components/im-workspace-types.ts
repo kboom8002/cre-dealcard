@@ -10,8 +10,13 @@ import {
 } from "@/lib/rent-roll/tsv-parser";
 import { pyeongToM2 } from "@/domain/building/im-core/facts/area";
 import type { BrokerExtrasFormState } from "@/domain/building/mobile-im/broker-extras";
+import {
+  maskImAddressToDong,
+  type ImDisclosurePolicy,
+} from "@/domain/building/mobile-im/disclosure-policy";
 import type { RentRollMeta } from "@/domain/building/mobile-im/rentroll-meta";
 import type { EditorUnitTarget } from "@/components/workspace/preview-sync";
+import type { ImFieldSourceMap, ImPublishedBaseline } from "../_lib/im-math-and-copy-helpers";
 
 export type { RentRollRowItem, RentRollMeta };
 
@@ -47,6 +52,10 @@ export interface ImListItem {
   id: string;
   buildingId: string;
   documentId?: string;
+  draftDocumentId?: string;
+  publishedBaseline?: ImPublishedBaseline;
+  disclosurePolicy?: ImDisclosurePolicy;
+  fieldSources?: ImFieldSourceMap;
   title: string;
   address: string;
   askingPriceManwon?: number;
@@ -1143,6 +1152,7 @@ export function buildBasicImSlides(params: {
   brokerageName: string;
   brokerName: string;
   brokerPhone: string;
+  disclosurePolicy?: ImDisclosurePolicy;
 }): BasicImSlideSummary[] {
   const {
     cleanCoverTitle,
@@ -1167,7 +1177,9 @@ export function buildBasicImSlides(params: {
     brokerageName,
     brokerName,
     brokerPhone,
+    disclosurePolicy,
   } = params;
+  const maskedSlideAddress = maskImAddressToDong(address, disclosurePolicy);
 
   const rawBodySlides: Array<Omit<BasicImSlideSummary, "no">> = [
     {
@@ -1193,7 +1205,7 @@ export function buildBasicImSlides(params: {
       id: "04",
       unitId: "im-unit-location",
       title: "입지 정보",
-      summary: address || "주소 미입력",
+      summary: maskedSlideAddress || "주소 미입력",
       metric: "교통 접근성 및 배후 상권",
     },
     {
@@ -1317,7 +1329,7 @@ export function buildBasicImSlides(params: {
     no: "표지",
     unitId: "im-unit-cover",
     title: "표지",
-    summary: `${cleanCoverTitle || "매물"} · ${address || "주소 미입력"}`,
+    summary: `${cleanCoverTitle || "매물"} · ${maskedSlideAddress || "주소 미입력"}`,
     metric: `${formatKoreanCurrencyReadout(askingPriceManwon).replace(/^=\s*/, "")} (${postureKoreanLabel})`,
   };
 

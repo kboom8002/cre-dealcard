@@ -411,21 +411,21 @@ describe('Client Inbox Security & UX Overhaul (IB-01 ~ IB-28)', () => {
         root.render(<InboxWorkspacePage initialThreads={sampleThreads} />);
       });
 
-      // Column 1: "IM 승인 대기 1건" summary card with thread-focus [확인·승인하기 ›]
+      // Column 1: "상세자료 요청 1건" summary card with thread-focus [확인·승인하기 ›]
       const todoSummary = container.querySelector(
         '[data-testid="inbox-todo-summary-card"]'
       );
       expect(todoSummary).not.toBeNull();
-      expect(todoSummary?.textContent).toContain('IM 승인 대기 1건');
+      expect(todoSummary?.textContent).toContain('상세자료 요청 1건');
       expect(todoSummary?.textContent).toContain('확인·승인하기 ›');
 
-      // Column 1: 3 segment filter tabs (전체 · 연락처 고객 · 익명 열람)
+      // Column 1: 3 segment filter tabs (등록 고객 · 익명 열람 · 전체)
       const filterTabs = container.querySelector('[data-testid="inbox-filter-tabs"]');
       expect(filterTabs?.getAttribute('role')).toBe('tablist');
       const filterButtons = filterTabs?.querySelectorAll('[role="tab"]');
       expect(filterButtons?.length).toBe(3);
       expect(filterTabs?.textContent).toContain('전체');
-      expect(filterTabs?.textContent).toContain('연락처 고객');
+      expect(filterTabs?.textContent).toContain('등록 고객');
       expect(filterTabs?.textContent).toContain('익명 열람');
 
       // Column 2 directly renders pending gate card + unified outbound dispatch hub (no tab switching)

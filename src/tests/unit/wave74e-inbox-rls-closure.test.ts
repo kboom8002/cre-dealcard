@@ -889,11 +889,11 @@ describe('Wave 7.4E — Inbox CRM, SQL RLS & Cutover Migration Closure', () => {
       'imported',
       'logged',
     ]);
-    expect(formatDispatchStatusBadge('copied').label).toBe('링크 복사됨');
-    expect(formatDispatchStatusBadge('prepared').label).toBe('링크 준비됨');
+    expect(formatDispatchStatusBadge('copied').label).toBe('문구 복사됨');
+    expect(formatDispatchStatusBadge('prepared').label).toBe('문구 준비됨');
     expect(formatDispatchStatusBadge('imported').label).toBe('연락처 등록됨');
     expect(formatDispatchStatusBadge('logged').label).toBe('기록됨');
-    expect(formatDispatchStatusBadge('sent').label).toBe('발송 완료');
+    expect(formatDispatchStatusBadge('sent').label).toBe('이메일 발송 접수');
 
     // 2. P2-3: Zod .max(...) bounds on PUT /api/broker/clients/[id] & contacts routes
     const [validClient] = await execSql<{ id: string }>(

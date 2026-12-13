@@ -5,9 +5,15 @@ import {
   CURATED_CHANNEL_POOL,
   NEWS_CHANNELS,
   enrichNewsPoolWithChannels,
+  isArticleFreshForCadence,
+  isCreRelevantArticle,
   recommendBalancedNewsMix,
   resolveNewsChannel,
 } from "@/domain/magazine/news-channels";
+import {
+  buildDefaultMonthlyGraphicPair,
+  buildReferenceChartByType,
+} from "@/domain/magazine/monthly-stats-hydration";
 import { NewsCurationPanel } from "@/components/magazine-editor/NewsCurationPanel";
 import { SimpleNewsPicker } from "@/components/magazine-editor/simple/SimpleNewsPicker";
 import { NewsSection } from "@/components/magazine/viewer-sections";
@@ -186,5 +192,77 @@ describe("NewsCurationPanel & SimpleNewsPicker & NewsSection 다채널 UI 렌더
     expect(html).not.toContain("ISSUE 01");
     expect(html).toContain("원문 보기 ↗");
     expect(html).toContain('href="https://www.arte.co.kr/sample"');
+  });
+
+  it("isCreRelevantArticle: 스탬프투어·경품 증정·서울윈터페스티벌 등 행사 홍보 노이즈를 차단하고 CRE 기사는 통과시킨다", () => {
+    expect(
+      isCreRelevantArticle({
+        title: "서울윈터페스티벌 야간 명소 안내 캠페인…스탬프 투어 참여 시 치킨 등 경품 증정",
+        summary: "오늘밤 서울은 보드게임 참여 고객 대상 100명 경품 추첨 이벤트를 진행합니다.",
+      })
+    ).toBe(false);
+    expect(
+      isCreRelevantArticle({
+        title: "서울 야간 테마코스 안내와 스탬프 투어 경품 이벤트",
+        summary: "시민 참여형 행사 안내",
+      })
+    ).toBe(false);
+    expect(
+      isCreRelevantArticle({
+        title: "성수동 연무장길 꼬마빌딩 매각가 평당 1억 8천만 원 거래",
+        summary: "상업용 부동산 오피스·근생 건물 거래 동향",
+      })
+    ).toBe(true);
+    // v3 B2B 적합도 하드 게이트: 묶음 단신·1인 공유오피스·셀럽 부부 가십·반도체 투톱 차단
+    expect(
+      isCreRelevantArticle({
+        title: "[유통소식] GS25, 겨울 제철 딸기 디저트 출시",
+        summary: "르메르 국내 첫 플래그십 스토어 한남점 운영 소식 포함",
+      })
+    ).toBe(false);
+    expect(
+      isCreRelevantArticle({
+        title: "AI로 사무실 구하기…계속 조건 추가하고 질문해도 ‘글쎄!’ [AI Nexus]",
+        summary: "혼자 쓸 사무실을 구하기로 했지만 공유 오피스 1인용은 공간이 좁고 가격도 비쌌습니다.",
+      })
+    ).toBe(false);
+    expect(
+      isCreRelevantArticle({
+        title: "120억 주택서 '가난 코스프레' 논쟁 부른 장윤정 부부의 부동산 투자공식",
+        summary: "2024년 6월 서울 용산구 이태원동 꼬마빌딩을 개인 명의로 매입",
+      })
+    ).toBe(false);
+    expect(
+      isCreRelevantArticle({
+        title: "김진일 한은 금통위원 서브프라임 모기지 실수 반복 안 돼",
+        summary: "반도체 투톱인 삼성전자·SK하이닉스의 선방으로 한국은행 기준금리 결정",
+      })
+    ).toBe(false);
+  });
+
+  it("isArticleFreshForCadence: 주기별(일간 7일 · 주간 14일 · 월간 35일) 신선도 하드 컷오프를 강제한다", () => {
+    const refMs = Date.parse("2026-12-12T00:00:00Z");
+    expect(isArticleFreshForCadence("2026-12-08T00:00:00Z", "daily", refMs)).toBe(true);
+    expect(isArticleFreshForCadence("2026-04-22T00:00:00Z", "daily", refMs)).toBe(false);
+    expect(isArticleFreshForCadence("2026-11-30T00:00:00Z", "daily", refMs)).toBe(false);
+    expect(isArticleFreshForCadence("2026-11-30T00:00:00Z", "weekly", refMs)).toBe(true);
+    expect(isArticleFreshForCadence("2026-11-10T00:00:00Z", "weekly", refMs)).toBe(false);
+    expect(isArticleFreshForCadence("2026-11-10T00:00:00Z", "monthly", refMs)).toBe(true);
+    expect(isArticleFreshForCadence("2026-04-22T00:00:00Z", "monthly", refMs)).toBe(false);
+  });
+
+  it("monthly-stats-hydration: 고객 노출 라벨에서 v2026-H2 및 deltaText (가정치)를 제거하고 참고치 기준은 보존한다", () => {
+    const financingChart = buildReferenceChartByType("gangnam", "molit_tx_price_trend");
+    const bokChart = buildReferenceChartByType("gangnam", "bok_loan_rate_cap_spread");
+    const pairCharts = buildDefaultMonthlyGraphicPair("gangnam");
+
+    expect(financingChart.authorityLabel).not.toContain("v2026-H2");
+    expect(financingChart.title).toContain("참고치");
+    expect(bokChart.authorityLabel).not.toContain("v2026-H2");
+    expect(bokChart.highlightMetric?.deltaText).not.toContain("(가정치)");
+    for (const ch of pairCharts) {
+      expect(ch.authorityLabel).not.toContain("v2026-H2");
+      expect(ch.highlightMetric?.deltaText ?? "").not.toContain("(가정치)");
+    }
   });
 });

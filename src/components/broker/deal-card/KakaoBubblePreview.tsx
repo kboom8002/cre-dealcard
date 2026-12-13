@@ -23,6 +23,10 @@ import { POSTIT_TONE_STYLES } from '@/components/broker/deal-card/Card4ConfirmCa
 import { DealCardLineText } from '@/components/broker/deal-card/DealCardLineText';
 import { PreviewEditableUnit } from '@/components/workspace/preview-sync/PreviewEditableUnit';
 import { normalizePriceBandInput } from '@/lib/deal-card/price-band';
+import {
+  resolvePublicDealCardArea,
+  resolvePublicDealCardRegion,
+} from '@/lib/deal-card/readiness';
 import { TERMS } from '@/lib/ux/lexicon';
 
 export type DealCardPreviewViewFilter = 'all' | 'bubble' | 'detail';
@@ -92,6 +96,9 @@ export interface KakaoBubblePreviewProps {
   card4: Card4Data;
   dealId?: string;
   brokerName?: string;
+  brokerOffice?: string;
+  brokerRegNumber?: string;
+  brokerOfficeAddress?: string;
   brokerSpecialty?: string;
   brokerPhone?: string;
   activeUnitId?: string | null;
@@ -100,6 +107,7 @@ export interface KakaoBubblePreviewProps {
   onViewFilterChange?: (next: DealCardPreviewViewFilter) => void;
   hideModeTabs?: boolean;
   lifecycle?: 'pre_generation' | 'live_draft' | 'published_clean' | 'published_dirty';
+  caNotice?: string | null;
   className?: string;
 }
 
@@ -112,6 +120,9 @@ const DEFAULT_TONES: [DealCardPointTone, DealCardPointTone, DealCardPointTone] =
 export function KakaoBubblePreview({
   card4,
   brokerName = '중개사 프로필 미설정',
+  brokerOffice,
+  brokerRegNumber,
+  brokerOfficeAddress,
   brokerSpecialty = '상업용 부동산 중개',
   brokerPhone,
   activeUnitId = null,
@@ -120,6 +131,7 @@ export function KakaoBubblePreview({
   onViewFilterChange,
   hideModeTabs = false,
   lifecycle,
+  caNotice,
   className = '',
 }: KakaoBubblePreviewProps) {
   const [internalViewFilter, setInternalViewFilter] =
@@ -151,10 +163,9 @@ export function KakaoBubblePreview({
     }, 3000);
   };
 
-  const regionText = card4.region?.trim() || '—';
+  const regionText = resolvePublicDealCardRegion(card4) || card4.region?.trim() || '—';
   const useText = card4.use?.trim() || '—';
-  const resolvedArea =
-    card4.area !== undefined ? card4.area.trim() : resolveCard4AreaLabel(card4);
+  const resolvedArea = resolvePublicDealCardArea(card4);
   const areaText = resolvedArea || '—';
   const priceText = normalizePriceBandInput(card4.priceBand) || '—';
   const cleanBrokerName = brokerName?.trim() || '중개사 프로필 미설정';
@@ -402,23 +413,23 @@ export function KakaoBubblePreview({
           >
             {/* Compact 4-Item Summary Strip at top of detail view */}
             <div className="rounded-xl bg-white border border-slate-200 p-3.5 space-y-2.5 shadow-2xs">
-              <div className="grid grid-cols-2 gap-2 text-center text-sm font-extrabold">
-                <div className="py-2 px-2.5 rounded-lg bg-[#F3F2EE] border border-slate-200 text-slate-900 break-keep">
+              <div className="grid grid-cols-2 gap-2 text-center text-[14px] font-extrabold">
+                <div className="flex items-center justify-center py-2 px-1.5 rounded-lg bg-[#F3F2EE] border border-slate-200 text-slate-900 whitespace-nowrap">
                   {regionText}
                 </div>
-                <div className="py-2 px-2.5 rounded-lg bg-sky-50 border border-sky-200 text-sky-900 break-keep">
+                <div className="flex items-center justify-center py-2 px-1.5 rounded-lg bg-sky-50 border border-sky-200 text-sky-900 whitespace-nowrap">
                   {useText}
                 </div>
                 {resolvedArea ? (
                   <div
                     data-testid="dealcard-detail-area-chip"
-                    className="py-2 px-2.5 rounded-lg bg-[#F3F2EE] border border-slate-200 text-slate-800 break-keep"
+                    className="flex items-center justify-center py-2 px-1.5 rounded-lg bg-[#F3F2EE] border border-slate-200 text-slate-800 whitespace-nowrap"
                   >
                     {resolvedArea}
                   </div>
                 ) : null}
                 <div
-                  className={`py-2 px-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-950 break-keep ${
+                  className={`flex items-center justify-center py-2 px-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-950 whitespace-nowrap ${
                     resolvedArea ? '' : 'col-span-2'
                   }`}
                 >
@@ -433,10 +444,10 @@ export function KakaoBubblePreview({
               />
             </div>
 
-            {/* 장점 3줄 */}
+            {/* 핵심 포인트 */}
             <div className="space-y-2.5">
               <span className="block text-sm font-extrabold text-amber-900 px-0.5">
-                {TERMS.pointsSectionTitle}
+                핵심 포인트
               </span>
 
               {([0, 1, 2] as const).map((idx) => {
@@ -497,15 +508,20 @@ export function KakaoBubblePreview({
                     <span className="text-base font-extrabold text-slate-950 break-keep">
                       {cleanBrokerName}
                     </span>
-                    {hasConfiguredBroker && (
+                    {hasConfiguredBroker && !cleanBrokerName.includes('공인중개사') && (
                       <span className="text-sm px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold shrink-0">
                         공인중개사
                       </span>
                     )}
                   </div>
                   <p className="text-sm text-slate-600 mt-1 break-keep">
-                    {brokerSpecialty}
+                    {brokerOffice ? `${brokerOffice} · ${brokerSpecialty}` : brokerSpecialty}
                   </p>
+                  {(brokerRegNumber || brokerOfficeAddress) && (
+                    <p className="text-sm text-slate-600 mt-0.5 break-keep">
+                      {[brokerRegNumber, brokerOfficeAddress].filter(Boolean).join(' · ')}
+                    </p>
+                  )}
                 </div>
               </div>,
               {
@@ -517,10 +533,10 @@ export function KakaoBubblePreview({
               }
             )}
 
-            {/* 하단 두 버튼 고정: [전화하기] [IM 요청하기] */}
+            {/* 하단 두 버튼 고정: [전화하기] [상세 제안서(IM) 요청] — 40:60 비례로 390px 1행 고정 */}
             <div
               data-testid="preview-bottom-cta-group"
-              className="grid grid-cols-2 gap-2.5 pt-1"
+              className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2 pt-1"
             >
               <a
                 href={brokerPhone ? `tel:${brokerPhone.replace(/[^0-9]/g, '')}` : '#call'}
@@ -533,7 +549,7 @@ export function KakaoBubblePreview({
                   }
                 }}
                 data-testid="preview-cta-call-btn"
-                className="min-h-[48px] py-3 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-extrabold flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
+                className="min-h-[48px] py-3 px-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-extrabold flex items-center justify-center whitespace-nowrap shadow-sm cursor-pointer"
               >
                 <span>{TERMS.recipientCallCta}</span>
               </a>
@@ -545,11 +561,25 @@ export function KakaoBubblePreview({
                     '미리보기 화면입니다 — 실제 고객이 누르면 소통함에 상세 자료(IM) 요청이 도착합니다.'
                   )
                 }
-                className="min-h-[48px] py-3 px-3 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 text-sm font-extrabold flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
+                className="min-h-[48px] py-3 px-2 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 text-sm font-extrabold flex items-center justify-center whitespace-nowrap shadow-sm cursor-pointer"
               >
                 <span>{TERMS.recipientImRequestCta}</span>
               </button>
             </div>
+            {caNotice && (
+              <p
+                data-testid="preview-ca-requirement-notice"
+                className="text-sm font-bold text-slate-700 text-center break-keep"
+              >
+                {caNotice}
+              </p>
+            )}
+            <p
+              data-testid="preview-private-proposal-notice"
+              className="text-sm leading-snug text-slate-600 text-center break-keep"
+            >
+              1:1 맞춤 비공개 제안 자료 · 정식 중개대상물 상세 제원은 상담 및 IM 단계에서 제공됩니다.
+            </p>
             {previewHint && (
               <p
                 role="status"

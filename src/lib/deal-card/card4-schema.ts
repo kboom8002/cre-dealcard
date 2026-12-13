@@ -64,6 +64,13 @@ export const Card4ProvenanceSchema = z.object({
 
 export type Card4Provenance = z.infer<typeof Card4ProvenanceSchema>;
 
+export const DisclosurePolicySchema = z.object({
+  regionLevel: z.enum(['dong', 'gu']).optional(),
+  areaMode: z.enum(['exact', 'band', 'hidden']).optional(),
+});
+
+export type DealCardDisclosurePolicy = z.infer<typeof DisclosurePolicySchema>;
+
 export const Card4Schema = z.object({
   headline: z.string().optional(),
   posture: DealCardPostureSchema.optional(),
@@ -72,6 +79,7 @@ export const Card4Schema = z.object({
   area: z.string().optional(),
   gfaPyung: z.number().positive().optional(),
   landAreaPyung: z.number().positive().optional(),
+  disclosurePolicy: DisclosurePolicySchema.optional(),
   priceBand: z.string().min(1, '금액구간을 입력해주세요'),
   points: z.tuple([
     z.string().min(1, '특징 1을 입력해주세요'),

@@ -384,6 +384,20 @@ describe("Workspace 4-Screens Selection Lock & UI Malfunction Regression Suite",
 
       const firstCard = container.querySelector('[data-testid="dealcard-item-bld-01"]') as HTMLElement;
       const secondCard = container.querySelector('[data-testid="dealcard-item-bld-02"]') as HTMLElement;
+      const missingState = container.querySelector('[data-testid="dealcard-missing-target-state"]') as HTMLElement;
+      expect(missingState).not.toBeNull();
+      expect(missingState.textContent).toContain("이 매물을 찾을 수 없습니다");
+      expect(firstCard?.getAttribute("data-selected")).toBe("false");
+      const sendBtnWhenMissing = container.querySelector(
+        '[data-testid="workspace-primary-send-btn"]'
+      ) as HTMLButtonElement;
+      expect(sendBtnWhenMissing?.disabled).toBe(true);
+
+      // Selecting a real card from the list clears missing state and makes editor editable
+      await act(async () => {
+        firstCard.click();
+      });
+      expect(container.querySelector('[data-testid="dealcard-missing-target-state"]')).toBeNull();
       expect(firstCard?.getAttribute("data-selected")).toBe("true");
 
       // DC-01: Typing into headline must NOT freeze under ghost ?buildingId=

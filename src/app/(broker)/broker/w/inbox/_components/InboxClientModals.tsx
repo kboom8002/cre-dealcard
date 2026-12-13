@@ -120,6 +120,8 @@ export interface InboxNewClientModalProps {
   existingThreads?: InboxThreadItem[];
   busyAction: string | null;
   dialogTitle?: string;
+  isAnonConversion?: boolean;
+  onLinkExistingClient?: (existingThread: InboxThreadItem) => void;
   onSwitchToBulkImport?: () => void;
   onChange: (patch: Partial<InboxClientFormValues>) => void;
   onClose: () => void;
@@ -133,6 +135,8 @@ export function InboxNewClientModal({
   existingThreads = [],
   busyAction,
   dialogTitle = "신규 고객 등록",
+  isAnonConversion = false,
+  onLinkExistingClient,
   onSwitchToBulkImport,
   onChange,
   onClose,
@@ -299,10 +303,23 @@ export function InboxNewClientModal({
             <div
               data-testid="new-client-duplicate-warning"
               role="status"
-              className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-sm font-medium text-amber-900"
+              className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-sm font-medium text-amber-900"
             >
-              이미 등록된 고객과 연락처 또는 이메일이 같습니다:{" "}
-              <strong className="font-extrabold">{duplicateClientMatch.clientName}</strong>
+              <p>
+                이미 등록된 고객과 연락처 또는 이메일이 같습니다:{" "}
+                <strong className="font-extrabold">{duplicateClientMatch.clientName}</strong>
+              </p>
+              {onLinkExistingClient && (
+                <button
+                  type="button"
+                  data-testid="link-existing-client-btn"
+                  disabled={Boolean(busyAction)}
+                  onClick={() => onLinkExistingClient(duplicateClientMatch)}
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-amber-500 bg-white px-3 py-1.5 text-sm font-bold text-amber-950 hover:bg-amber-100 disabled:opacity-50 cursor-pointer"
+                >
+                  기존 고객에 연결
+                </button>
+              )}
             </div>
           )}
 
@@ -358,11 +375,17 @@ export function InboxNewClientModal({
               htmlFor="new-client-basis"
               className="mb-1 block text-sm font-bold text-slate-800"
             >
-              상담·안내 근거 (선택)
+              {isAnonConversion ? "확인된 문의·상담 근거 (필수)" : "상담·안내 근거 (선택)"}
             </label>
+            {isAnonConversion && (
+              <p className="mb-1.5 text-sm font-medium text-amber-900">
+                익명 열람 합계는 특정 고객의 개인 열람으로 자동 연결되지 않습니다. 실제로 통화·문의가 확인된 근거를 선택해 주세요.
+              </p>
+            )}
             <select
               id="new-client-basis"
               data-testid="new-client-basis-select"
+              required={isAnonConversion}
               value={values.basis}
               onChange={(e) =>
                 onChange({
@@ -371,7 +394,7 @@ export function InboxNewClientModal({
               }
               className="min-h-[48px] w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 focus:border-blue-600 focus:outline-none"
             >
-              <option value="">미확인 (상담 전)</option>
+              <option value="">{isAnonConversion ? "확인된 문의·상담 근거 선택 (필수)" : "미확인 (상담 전)"}</option>
               <option value="im_request">고객 IM 열람 요청</option>
               <option value="property_inquiry">고객 매물 문의 접수</option>
               <option value="tour_booking">현장 임장·미팅 예약</option>
@@ -511,7 +534,7 @@ export function InboxNewClientModal({
             <button
               type="submit"
               data-testid="submit-new-client-btn"
-              disabled={Boolean(busyAction)}
+              disabled={Boolean(busyAction) || (isAnonConversion && !values.basis)}
               className="inline-flex min-h-[48px] items-center justify-center rounded-xl bg-slate-900 px-5 py-2.5 text-base font-bold text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
             >
               고객 등록하기

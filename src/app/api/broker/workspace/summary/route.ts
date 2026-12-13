@@ -82,6 +82,7 @@ export async function GET(request: NextRequest) {
   const targetId =
     request.nextUrl.searchParams.get("buildingId") ||
     request.nextUrl.searchParams.get("id");
+  const targetMemoId = request.nextUrl.searchParams.get("memoId");
 
   const brokerProfile = await fetchVerifiedBrokerProfileMeta(supabase, userId);
 
@@ -91,6 +92,7 @@ export async function GET(request: NextRequest) {
       userId,
       role: auth.role || "broker",
       targetId,
+      targetMemoId,
       brokerProfile,
     });
 

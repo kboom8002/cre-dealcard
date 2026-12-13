@@ -24,17 +24,33 @@ import {
   formatClientRoleLabel,
   formatPhoneKo,
   getInboxStatusBadge,
+  getInboxThreadDisambiguator,
   getInboxThreadDisplayTitle,
   isAnonymousViewerThread,
   isValidCallPhone,
   stripInternalTestPrefix,
 } from "./inbox-types";
 
+const EMAIL_VALID_RE = /^[^\s@<>()[\]\\,;:\s]+@[^\s@<>()[\]\\,;:\s]+\.[^\s@<>()[\]\\,;:\s]{2,}$/;
+
+function formatBasisLabel(basis?: string | null, gateStatus?: string): string {
+  if (basis === "im_request" || gateStatus === "pending") return "IM 열람 요청";
+  if (basis === "property_inquiry") return "매물 문의 접수";
+  if (basis === "tour_booking") return "현장 임장·미팅 예약";
+  if (basis === "broker_manual") return "기존 상담 고객 안내";
+  return "일반 안내";
+}
+
 export type { InboxAlimtalkTemplateId };
 
 export interface InboxEditorColumnProps {
   activeThread: InboxThreadItem | null;
+  allThreads?: ReadonlyArray<InboxThreadItem>;
   hasAnyThreads?: boolean;
+  buildingContext?: { id: string; label: string; count: number } | null;
+  editionContext?: { id?: string; label?: string } | null;
+  onClearFilterContext?: () => void;
+  onShowAllSubscribers?: () => void;
   activeEditorTab?: InboxEditorTabType;
   inlineActionError: string | null;
   busyAction: string | null;
@@ -50,6 +66,8 @@ export interface InboxEditorColumnProps {
   alimtalkTemplateId?: InboxAlimtalkTemplateId;
   kakaoPresetKind?: KakaoOutreachPresetKind;
   copiedBundlePreview?: string | null;
+  copyBundleFailed?: boolean;
+  pendingAiCandidate?: { headline: string; brief: string } | null;
   showAlimtalkUpgradeSheet?: boolean;
   onSelectEditorTab?: (tab: InboxEditorTabType) => void;
   onKakaoHeadlineChange: (next: string) => void;
@@ -60,8 +78,13 @@ export interface InboxEditorColumnProps {
   onRejectRequest: (thread: InboxThreadItem) => void;
   onSendMaterial?: (kind: "im" | "dealcard" | "newsletter" | "magazine") => void;
   onArchiveThread: (thread: InboxThreadItem) => void;
+  onUnarchiveThread?: (thread: InboxThreadItem) => void;
+  onRetryArchiveOnly?: (thread: InboxThreadItem) => void;
   onCopyActiveShareLink?: () => void;
   onPrepareCopyBundle?: () => void;
+  onRetryCopyBundle?: () => void;
+  onApplyAiCandidate?: () => void;
+  onDismissAiCandidate?: () => void;
   onOutboundAssetKindChange?: (next: "im" | "dealcard" | "magazine") => void;
   onOutboundEmailChange?: (next: string) => void;
   onOutboundBasisChange?: (next: "" | InboxTransactionalBasis) => void;
@@ -84,7 +107,12 @@ export interface InboxEditorColumnProps {
 
 export function InboxEditorColumn({
   activeThread,
+  allThreads = [],
   hasAnyThreads = false,
+  buildingContext = null,
+  editionContext = null,
+  onClearFilterContext,
+  onShowAllSubscribers,
   inlineActionError,
   busyAction,
   lastIssuedUrl = "",
@@ -96,14 +124,20 @@ export function InboxEditorColumn({
   alimtalkTemplateId = "TPL_INBOX_IM_APPROVED",
   kakaoPresetKind = "intro",
   copiedBundlePreview = null,
+  copyBundleFailed = false,
+  pendingAiCandidate = null,
   showAlimtalkUpgradeSheet = false,
   onKakaoHeadlineChange,
   onKakaoBriefChange,
   onApproveAndSendIm,
   onRejectRequest,
-  onArchiveThread,
+  onUnarchiveThread,
+  onRetryArchiveOnly,
   onCopyActiveShareLink,
   onPrepareCopyBundle,
+  onRetryCopyBundle,
+  onApplyAiCandidate,
+  onDismissAiCandidate,
   onOutboundAssetKindChange,
   onOutboundEmailChange,
   onOutboundBasisChange,
@@ -149,6 +183,19 @@ export function InboxEditorColumn({
   const statusBadge = activeThread ? getInboxStatusBadge(activeThread) : null;
   const isAnon = isAnonymousViewerThread(activeThread);
   const displayTitle = activeThread ? getInboxThreadDisplayTitle(activeThread) : "";
+  const disambiguator = activeThread
+    ? getInboxThreadDisambiguator(activeThread, allThreads)
+    : "";
+  const cleanBuildingLabel = activeThread
+    ? stripInternalTestPrefix((activeThread.buildingTitle || "").trim()) || "매물 미지정"
+    : "매물 미지정";
+  const isEmailValid = EMAIL_VALID_RE.test(outboundEmail.trim());
+  const targetBasisLabel = activeThread
+    ? formatBasisLabel(outboundBasis || activeThread.transactionalBasis, activeThread.gateStatus)
+    : "일반 안내";
+  const targetRecipientLabel = isAnon
+    ? "고객 미확인 (익명 열람)"
+    : `${displayTitle}${activeThread?.clientCompany ? ` (${activeThread.clientCompany})` : ""}`;
   const effectiveSharePath = activeThread
     ? (activeThread.shareUrl || lastIssuedUrl || "").trim()
     : "";
@@ -183,32 +230,67 @@ export function InboxEditorColumn({
       data-testid="inbox-editor-slot"
     >
       {!activeThread ? (
-        <div className="rounded-[10px] border border-[#CBD5E1] bg-white p-8 text-center">
+        <div
+          data-testid="inbox-editor-empty-state"
+          className="rounded-[10px] border border-[#CBD5E1] bg-white p-8 text-center"
+        >
           <h2 className="text-lg font-bold text-[#1D1D1F]">
-            {hasAnyThreads ? "고객을 고르거나 새로 등록해 주세요" : "첫 고객을 등록해 보세요"}
+            {editionContext && (editionContext.id || editionContext.label)
+              ? "이 호 열람 확인 0건"
+              : buildingContext && buildingContext.id
+              ? `${stripInternalTestPrefix(buildingContext.label)} 매물에 연결된 고객이 없습니다`
+              : hasAnyThreads
+              ? "고객을 고르거나 새로 등록해 주세요"
+              : "첫 고객을 등록해 보세요"}
           </h2>
           <p className="mt-2 text-base text-[#515154]">
-            {hasAnyThreads
+            {editionContext && (editionContext.id || editionContext.label)
+              ? "이 호에서 확인된 뉴스레터 열람 기록이 아직 없습니다. 필요하시면 전체 구독 고객 보기로 전환해 주세요."
+              : buildingContext && buildingContext.id
+              ? "다른 고객에게 잘못 발송되지 않도록 선택된 매물 필터가 비어 있을 때는 발송 창을 숨깁니다."
+              : hasAnyThreads
               ? "딜카드·IM 전용 링크 발송과 승인 응대를 바로 시작할 수 있어요."
               : "고객 연락처를 등록하거나 명단을 불러오면 전용 링크 발송을 바로 시작할 수 있어요."}
           </p>
-          <button
-            type="button"
-            data-testid="inbox-empty-open-list-btn"
-            onClick={() => {
-              if (typeof window !== "undefined") {
-                window.dispatchEvent(new CustomEvent("workspace:open-list"));
-              }
-              if (typeof document !== "undefined") {
-                document
-                  .querySelector<HTMLButtonElement>('[data-testid="workspace-mobile-back-to-list-btn"]')
-                  ?.click();
-              }
-            }}
-            className="mt-4 inline-flex lg:hidden min-h-[44px] items-center justify-center rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] px-4 py-2 text-sm font-bold text-white transition cursor-pointer"
-          >
-            고객 목록 보기
-          </button>
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+            {editionContext && (editionContext.id || editionContext.label) && onShowAllSubscribers && (
+              <button
+                type="button"
+                data-testid="inbox-editor-show-all-subscribers-btn"
+                onClick={onShowAllSubscribers}
+                className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-blue-300 bg-blue-50 px-4 py-2 text-sm font-bold text-[#1D4ED8] hover:bg-blue-100 cursor-pointer"
+              >
+                전체 구독 고객 보기
+              </button>
+            )}
+            {(buildingContext?.id || editionContext) && onClearFilterContext && (
+              <button
+                type="button"
+                data-testid="inbox-editor-clear-filter-btn"
+                onClick={onClearFilterContext}
+                className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-[#CBD5E1] bg-white px-4 py-2 text-sm font-bold text-[#334155] hover:bg-slate-50 cursor-pointer"
+              >
+                전체 고객 보기
+              </button>
+            )}
+            <button
+              type="button"
+              data-testid="inbox-empty-open-list-btn"
+              onClick={() => {
+                if (typeof window !== "undefined") {
+                  window.dispatchEvent(new CustomEvent("workspace:open-list"));
+                }
+                if (typeof document !== "undefined") {
+                  document
+                    .querySelector<HTMLButtonElement>('[data-testid="workspace-mobile-back-to-list-btn"]')
+                    ?.click();
+                }
+              }}
+              className="inline-flex lg:hidden min-h-[44px] items-center justify-center rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] px-4 py-2 text-sm font-bold text-white transition cursor-pointer"
+            >
+              고객 목록 보기
+            </button>
+          </div>
         </div>
       ) : (
         <>
@@ -222,7 +304,55 @@ export function InboxEditorColumn({
             </div>
           )}
 
-          {/* 익명 열람자 전환 안내 배너 */}
+          {activeThread.isArchived && (
+            <div
+              data-testid="inbox-archived-thread-banner"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-300 bg-slate-100 px-4 py-2.5 text-sm"
+            >
+              <span className="font-bold text-slate-800">
+                이 기록은 목록에서 보관(숨김) 상태입니다.
+              </span>
+              {onUnarchiveThread && (
+                <button
+                  type="button"
+                  data-testid="inbox-unarchive-thread-btn"
+                  disabled={Boolean(busyAction)}
+                  onClick={() => onUnarchiveThread(activeThread)}
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-slate-400 bg-white px-3 py-1.5 text-sm font-bold text-slate-900 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+                >
+                  보관 해제(복원)
+                </button>
+              )}
+            </div>
+          )}
+
+          {isAnon && activeThread.pendingArchiveRetry && (
+            <div
+              data-testid="inbox-anon-archive-retry-banner"
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-400 bg-amber-50 px-4 py-3 text-sm"
+            >
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <p className="font-bold text-amber-950">
+                  고객 등록됨 · 원래 기록 정리 필요 ({activeThread.pendingArchiveRetry.linkedClientName})
+                </p>
+                <p className="text-amber-900">
+                  고객은 이미 등록되었으며 중복 생성되지 않습니다. 원래 익명 기록 보관만 다시 시도해 주세요.
+                </p>
+              </div>
+              <button
+                type="button"
+                data-testid="inbox-retry-archive-only-btn"
+                disabled={Boolean(busyAction)}
+                onClick={() => onRetryArchiveOnly?.(activeThread)}
+                className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-md bg-amber-700 px-3.5 py-2 text-sm font-bold text-white hover:bg-amber-800 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+              >
+                원래 기록 정리만 다시 시도
+              </button>
+            </div>
+          )}
+
+          {/* 익명 매물 반응 확인 및 고객 연결 배너 (INBOX-03) */}
           {isAnon && (
             <div
               data-testid="inbox-anon-convert-card"
@@ -230,10 +360,10 @@ export function InboxEditorColumn({
             >
               <div className="min-w-0 flex-1 space-y-0.5">
                 <p className="text-sm font-bold text-amber-950">
-                  연락처가 아직 없는 익명 열람자입니다 (총 {activeThread.openCount}회 열람)
+                  [{cleanBuildingLabel}] 익명 열람 합계 {activeThread.openCount}회 · 고객 미확인
                 </p>
                 <p className="text-sm text-amber-900 break-keep">
-                  누구인지 파악되셨다면 정식 고객으로 등록해 상담 이력을 이어갈 수 있습니다.
+                  먼저 아래 매물 반응·관심 섹션을 확인하세요. 실제 통화나 문의가 확인된 경우에만 확인된 근거를 선택해 고객에 연결할 수 있습니다.
                 </p>
               </div>
               <button
@@ -242,7 +372,7 @@ export function InboxEditorColumn({
                 onClick={() => onConvertAnonToClient?.(activeThread)}
                 className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] px-3.5 py-2 text-sm font-bold text-white transition cursor-pointer whitespace-nowrap"
               >
-                + 정식 고객으로 등록
+                문의 확인 후 고객 등록·연결
               </button>
             </div>
           )}
@@ -250,6 +380,7 @@ export function InboxEditorColumn({
           {/* 선택된 고객 상단 컨텍스트 바 */}
           <EditorSectionCard
             data-testid="inbox-editor-client-header"
+            aria-label={disambiguator ? `${displayTitle} (${disambiguator})` : displayTitle}
             bodyClassName="p-4 space-y-3"
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -258,6 +389,14 @@ export function InboxEditorColumn({
                   <h2 className="text-lg font-bold text-[#1D1D1F]">
                     {displayTitle}
                   </h2>
+                  {disambiguator && (
+                    <span
+                      data-testid="inbox-editor-disambiguator"
+                      className="inline-flex items-center rounded border border-[#CBD5E1] bg-slate-50 px-2 py-0.5 text-sm font-semibold text-[#475569]"
+                    >
+                      {disambiguator}
+                    </span>
+                  )}
                   {statusBadge && (
                     <span
                       data-testid="inbox-editor-status-badge"
@@ -393,6 +532,29 @@ export function InboxEditorColumn({
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  data-testid="inbox-editor-call-note-shortcut"
+                  onClick={() => {
+                    if (typeof window !== "undefined") {
+                      window.dispatchEvent(
+                        new CustomEvent("workspace:open-preview", {
+                          detail: {
+                            includeMobile: true,
+                            focusSelector: "#inbox-call-note-input",
+                          },
+                        })
+                      );
+                    }
+                    if (typeof document !== "undefined") {
+                      const el = document.querySelector<HTMLElement>("#inbox-call-note-input");
+                      el?.focus?.();
+                    }
+                  }}
+                  className={WORKBENCH_V4.tier3Utility}
+                >
+                  통화 메모
+                </button>
                 {validCallPhone ? (
                   <a
                     href={`tel:${activeThread.clientPhone.trim()}`}
@@ -417,7 +579,7 @@ export function InboxEditorColumn({
             {hasInquiryContext && (
               <FieldGroupWell label="문의 · 열람 요약" testId="inbox-editor-inquiry-context">
                 <div className="space-y-1.5 text-sm text-[#1D1D1F]">
-                  {showNonDupCleanMessage && activeThread.cleanMessage?.trim() && (
+                  {!isAnon && showNonDupCleanMessage && activeThread.cleanMessage?.trim() && (
                     <p className="font-medium leading-relaxed break-words">
                       {activeThread.cleanMessage.trim()}
                     </p>
@@ -428,7 +590,9 @@ export function InboxEditorColumn({
                     <div className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-[#334155]">
                       {activeThread.openCount > 0 && (
                         <span className="rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-[#1D4ED8]">
-                          열람 {activeThread.openCount}회
+                          {isAnon
+                            ? `익명 열람 합계 ${activeThread.openCount}회`
+                            : `열람 ${activeThread.openCount}회`}
                         </span>
                       )}
                       {activeThread.focusedSections &&
@@ -792,6 +956,42 @@ export function InboxEditorColumn({
                   })}
                 </div>
 
+                {pendingAiCandidate && (
+                  <div
+                    data-testid="inbox-ai-candidate-banner"
+                    role="status"
+                    className="space-y-2 rounded-lg border border-blue-300 bg-blue-50 p-3 text-sm"
+                  >
+                    <p className="font-bold text-[#1E3A8A]">
+                      AI 추천 도착 · 비교 후 적용
+                    </p>
+                    <div className="rounded-md border border-blue-200 bg-white p-2.5 text-[#1D1D1F] space-y-1">
+                      <p className="font-bold">{pendingAiCandidate.headline}</p>
+                      <p className="whitespace-pre-line break-words text-[#334155]">
+                        {pendingAiCandidate.brief}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        data-testid="inbox-apply-ai-candidate-btn"
+                        onClick={() => onApplyAiCandidate?.()}
+                        className="inline-flex min-h-[44px] items-center justify-center rounded-md bg-[#1D4ED8] px-3 py-1.5 text-sm font-bold text-white hover:bg-[#1E40AF] cursor-pointer"
+                      >
+                        추천 문구 적용
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="inbox-dismiss-ai-candidate-btn"
+                        onClick={() => onDismissAiCandidate?.()}
+                        className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 text-sm font-bold text-[#334155] hover:bg-slate-50 cursor-pointer"
+                      >
+                        현재 문구 유지
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 <div>
                   <label
                     htmlFor="inbox-kakao-headline-input"
@@ -829,6 +1029,12 @@ export function InboxEditorColumn({
                 </div>
 
                 <div className="pt-0.5 space-y-2">
+                  <div
+                    data-testid="inbox-copy-target-reminder"
+                    className="rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-sm font-semibold text-[#334155]"
+                  >
+                    수신 대상: <strong>{targetRecipientLabel}</strong> · 매물: <strong>{cleanBuildingLabel}</strong> · 요청: <strong>{targetBasisLabel}</strong>
+                  </div>
                   <button
                     type="button"
                     data-testid="inbox-copy-bundle-btn"
@@ -842,9 +1048,27 @@ export function InboxEditorColumn({
                   {copiedBundlePreview && (
                     <div
                       data-testid="inbox-copied-bundle-preview"
-                      className="rounded-md border border-[#CBD5E1] bg-white p-3 text-sm text-[#1D1D1F] whitespace-pre-line break-words"
+                      className="space-y-2 rounded-md border border-[#CBD5E1] bg-white p-3 text-sm text-[#1D1D1F] whitespace-pre-line break-words"
                     >
-                      {copiedBundlePreview}
+                      {copyBundleFailed && (
+                        <div
+                          data-testid="inbox-copy-failed-notice"
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-bold text-amber-950"
+                        >
+                          <span>문구 준비됨 · 클립보드 복사에 실패했습니다. 다시 복사해 주세요.</span>
+                          {onRetryCopyBundle && (
+                            <button
+                              type="button"
+                              data-testid="inbox-retry-copy-bundle-btn"
+                              onClick={onRetryCopyBundle}
+                              className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-amber-400 bg-white px-3 py-1 text-sm font-bold text-amber-950 hover:bg-amber-100 cursor-pointer"
+                            >
+                              다시 복사
+                            </button>
+                          )}
+                        </div>
+                      )}
+                      <div>{copiedBundlePreview}</div>
                     </div>
                   )}
                 </div>
@@ -926,13 +1150,27 @@ export function InboxEditorColumn({
                 </div>
               )}
 
-              <div className="pt-1">
+              <div className="pt-1 space-y-2">
+                <div
+                  data-testid="inbox-email-target-reminder"
+                  className="rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-sm font-semibold text-[#334155]"
+                >
+                  수신 대상: <strong>{targetRecipientLabel}</strong> · 매물: <strong>{cleanBuildingLabel}</strong> · 요청: <strong>{targetBasisLabel}</strong>
+                </div>
+                {!isEmailValid && (
+                  <p
+                    data-testid="inbox-email-disabled-hint"
+                    className="text-sm font-medium text-[#64748B]"
+                  >
+                    올바른 이메일 주소를 입력하면 이메일 발송 버튼이 활성화됩니다. (위 문구 복사는 바로 이용 가능합니다)
+                  </p>
+                )}
                 <button
                   type="button"
                   data-testid="inbox-send-email-btn"
-                  disabled={Boolean(busyAction)}
+                  disabled={Boolean(busyAction) || !isEmailValid}
                   onClick={() => onSendInboxEmail?.()}
-                  className="inline-flex min-h-[50px] w-full items-center justify-center rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-2.5 text-center text-base font-bold text-white transition disabled:opacity-50 cursor-pointer"
+                  className="inline-flex min-h-[50px] w-full items-center justify-center rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-2.5 text-center text-base font-bold text-white transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 >
                   이메일로 보내기
                 </button>

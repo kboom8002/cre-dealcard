@@ -25,6 +25,7 @@ import {
   deriveDealCardHeadline,
   repairDealCardLine,
   repairDealCardPoints,
+  fixKoreanPostpositions,
 } from "./copy-limits";
 
 export type DealCardOriginGroup = "ai_memo" | "unconverted_memo" | "manual";
@@ -167,11 +168,16 @@ export function extractMemoStructuredFacts(memoText: string): ExtractedMemoFacts
   }
 
   if (/코너|각지/.test(text)) {
-    const prefix = facts.roadWidthMeters ? `${facts.roadWidthMeters}m ` : "";
-    facts.roadContact = /대로변/.test(text) ? `${prefix}대로변 코너`.trim() : `${prefix}코너 입지`.trim();
+    const cornerWidthMatch = text.match(/(\d+(?:\.\d+)?)\s*m\s*[×x*]\s*(\d+(?:\.\d+)?)\s*m\s*(?:코너|각지)/i);
+    if (cornerWidthMatch) {
+      facts.roadContact = `${cornerWidthMatch[1]}m·${cornerWidthMatch[2]}m 도로 코너`;
+    } else {
+      const prefix = facts.roadWidthMeters ? `${facts.roadWidthMeters}m ` : "";
+      facts.roadContact = /대로변/.test(text) ? `${prefix}대로변 코너`.trim() : `${prefix}코너 입지`.trim();
+    }
   } else if (/대로변/.test(text)) {
     const prefix = facts.roadWidthMeters ? `${facts.roadWidthMeters}m ` : "";
-    facts.roadContact = `${prefix}대로변 접면`.trim();
+    facts.roadContact = `${prefix}대로변 입지`.trim();
   }
 
   const floorMatch = text.match(/(?:지하\s*\d+층\s*[~/·-]?\s*)?지상\s*\d+층|B\d+\s*[~/·-]\s*\d+F/i);
@@ -205,14 +211,30 @@ export function extractMemoStructuredFacts(memoText: string): ExtractedMemoFacts
     facts.hasElevator = true;
   }
 
-  if (/전\s*층\s*만실|올\s*만실/.test(text)) {
-    facts.occupancyStatus = "전 층 만실";
-  } else if (/즉시\s*입주|명도\s*완료/.test(text)) {
-    facts.occupancyStatus = "즉시 입주 가능";
+  const floorVacancyMatch = text.match(/([1-9]층(?:\([^)]+\))?\s*공실|일부\s*층?\s*공실)/);
+  const hasPartialRental = /(?:임대\s*중|임대중|보증금|월세)/.test(text);
+  const lowFloorClinicMatch = text.match(/([1-9]~[1-9]층\s*(?:병의원|의원|약국|병원)[^\n,.]*?(?:월\s*[\d,]+만(?:\s*원)?))/);
+  const upperHandoverMatch = text.match(/([1-9]~[1-9]층[^\n,.]*?잔금\s*시\s*명도)/);
+
+  if (floorVacancyMatch && hasPartialRental) {
+    const vacPart = floorVacancyMatch[1].replace(/\s+/g, " ").trim();
+    facts.occupancyStatus = `${vacPart}·지상 일부 층 임대 중(추가 임대 시 수익 개선 여력)`;
+  } else if (upperHandoverMatch && lowFloorClinicMatch) {
+    facts.occupancyStatus = "상층(3~6층) 잔금 시 인도·저층(1~2층) 병의원 임대(월 1,900만원대)";
+  } else if (/명도\s*협의\s*완료/.test(text)) {
+    facts.occupancyStatus = "기존 건물 명도 협의 완료";
+  } else if (/전\s*층\s*만실|올\s*만실/.test(text)) {
+    facts.occupancyStatus = /(?:지하\s*\d+|B\d)/i.test(text) && !/지하\s*.*임대/.test(text)
+      ? "지상 임대층 만실"
+      : "전 층 만실";
+  } else if (/전\s*층\s*명도\s*완료|즉시\s*입주/.test(text)) {
+    facts.occupancyStatus = "전층 명도 완료·즉시 입주";
   } else if (/명도\s*(?:가능|협의)/.test(text)) {
-    facts.occupancyStatus = "명도 협의 가능";
+    facts.occupancyStatus = "명도 조건 협의";
   } else if (/만실|공실\s*없/.test(text)) {
-    facts.occupancyStatus = "만실 운영";
+    facts.occupancyStatus = /(?:지하\s*\d+|B\d)/i.test(text) && !/지하\s*.*임대/.test(text)
+      ? "지상 임대층 만실 운영"
+      : "만실 운영";
   }
 
   // 연락처 제거 후 블라인드 정제된 안전 요약 생성 (브랜드·번지·건물명 사전 마스킹)
@@ -226,9 +248,9 @@ export function extractMemoStructuredFacts(memoText: string): ExtractedMemoFacts
     .trim()
     .slice(0, 1200);
 
-  // 1층/핵심 업종은 반드시 블라인드 일반 카테고리로만 추출
+  // 1층/핵심 업종은 반드시 블라인드 일반 카테고리로만 추출 (프랜차이즈 역추적 차단)
   if (/스타벅스|투썸플레이스|이디야|블루보틀|할리스|카페|커피/.test(text)) {
-    facts.anchorCategory = "대형 카페·식음료";
+    facts.anchorCategory = "우량 식음료·생활편의";
   } else if (/병원|의원|메디컬|치과|피부과|정형외과|한의원/.test(text)) {
     facts.anchorCategory = "병의원·의료 업종";
   } else if (/약국/.test(text)) {
@@ -243,14 +265,25 @@ export function extractMemoStructuredFacts(memoText: string): ExtractedMemoFacts
     facts.anchorCategory = "오피스·사옥 업종";
   }
 
+  const farNumberMatch = text.match(/용적률\s*(\d{2,4})%/);
   const farMatch = text.match(/(?:잔여\s*용적률|용적률\s*(?:여유|잔존|미달|상향)|신축\s*가능|증축\s*가능|합필\s*신축)/);
-  if (farMatch) {
+  if (farNumberMatch) {
+    facts.farPotential = /다필지|[2-9]\s*필지/.test(text)
+      ? `용적률 ${farNumberMatch[1]}% 검토(필지별 확인 필요)`
+      : `용적률 ${farNumberMatch[1]}% 검토 기준`;
+  } else if (farMatch) {
     facts.farPotential = farMatch[0].replace(/\s+/g, " ").trim();
   }
 
-  const landPriceMatch = (cleanedSummary || text).match(/(?:토지|대지)?\s*평당\s*[\d,.]+\s*만?원?(?:\s*대)?/);
-  if (landPriceMatch) {
-    facts.landUnitPriceHint = landPriceMatch[0].replace(/\s+/g, " ").trim();
+  const landPriceRawMatch = (cleanedSummary || text).match(/(?:토지|대지)?\s*평당\s*(?:약\s*)?([\d,.]+)\s*(만?원?)(?:\s*선|\s*대)?/);
+  if (landPriceRawMatch) {
+    const rawNum = parseFloat(landPriceRawMatch[1].replace(/,/g, ""));
+    if (Number.isFinite(rawNum) && rawNum >= 1000) {
+      const cheon = Math.floor(rawNum / 1000);
+      facts.landUnitPriceHint = `대지 평당 ${cheon}천만원대`;
+    } else {
+      facts.landUnitPriceHint = landPriceRawMatch[0].replace(/\s+/g, " ").trim();
+    }
   }
 
   if (cleanedSummary) {
@@ -401,6 +434,198 @@ export function extractMemoExactAddressAndPrice(memoText: string): ExtractedMemo
   return details;
 }
 
+function formatBandedDeposit(totalMan: number): string {
+  if (totalMan >= 100000) {
+    const tenEok = Math.floor(totalMan / 100000) * 10;
+    return `${tenEok.toLocaleString("ko-KR")}억대`;
+  }
+  if (totalMan >= 10000) {
+    const wholeEok = Math.floor(totalMan / 10000);
+    return `${wholeEok}억대`;
+  }
+  if (totalMan >= 1000) {
+    const thousandMan = Math.floor(totalMan / 1000) * 1000;
+    return `${thousandMan.toLocaleString("ko-KR")}만원대`;
+  }
+  return `${Math.max(100, Math.floor(totalMan / 100) * 100)}만원대`;
+}
+
+function formatBandedMonthlyRent(totalMan: number): string {
+  if (totalMan >= 10000) {
+    const wholeEok = Math.floor(totalMan / 10000);
+    return `${wholeEok}억원대`;
+  }
+  if (totalMan >= 1000) {
+    const hundredMan = Math.floor(totalMan / 100) * 100;
+    return `${hundredMan.toLocaleString("ko-KR")}만원대`;
+  }
+  const fiftyMan = Math.max(100, Math.floor(totalMan / 100) * 100);
+  return `${fiftyMan.toLocaleString("ko-KR")}만원대`;
+}
+
+function parseLooseKoreanAmountManwon(rawAmt: string): number | null {
+  const s = rawAmt.replace(/,/g, "").trim();
+  let total = 0;
+  let hit = false;
+  const eokM = s.match(/(\d+(?:\.\d+)?)\s*억/);
+  if (eokM) {
+    total += parseFloat(eokM[1]) * 10000;
+    hit = true;
+  }
+  const afterEok = eokM ? s.slice((eokM.index ?? 0) + eokM[0].length) : s;
+  const cheonM = afterEok.match(/(\d+(?:\.\d+)?)\s*천\s*만?/);
+  if (cheonM) {
+    total += parseFloat(cheonM[1]) * 1000;
+    hit = true;
+  }
+  const manM = afterEok.match(/(\d+(?:\.\d+)?)\s*만/);
+  if (manM && !cheonM) {
+    total += parseFloat(manM[1]);
+    hit = true;
+  }
+  return hit && total > 0 ? Math.round(total) : null;
+}
+
+/**
+ * Tier-C 절충형 블라인드 스펙 구간화 SSOT:
+ * - 공개 카드/코멘트에서 정밀 월세·보증금("월 2,600만 원", "월 임대료 3,800만원")을 구간화("월 2,600만원대")
+ * - 5대 이상 정밀 주차 대수("자주식 주차 14대")를 구간화("자주식 주차 10대 이상")
+ * - 초대형·희소 오피스(isLargeTrophyOffice)는 은행 지점·정밀 연도/면적 단서를 일반화
+ * - 한국어 받침 조사 정규화 및 도로폭 오해 방어 함께 적용
+ */
+export function bandPublicSpecClauseForBlindCard(
+  rawClause: string,
+  opts?: { isCaGatedPrimeAsset?: boolean; isLargeTrophyOffice?: boolean; isDevSite?: boolean },
+): string {
+  const isPrime = Boolean(opts?.isCaGatedPrimeAsset || opts?.isLargeTrophyOffice);
+  let c = String(rawClause ?? "");
+  c = c.replace(
+    /(계약\s*월세|월\s*임대료|월세|월)(는|가|이|도|은|\s*[:：])?\s*(?:합산\s*|약\s*)?(\d+)\s*억(?:원)?(?:대)?\s*[\d,.]+\s*(?:천\s*만?|만)(?:\s*원)?(?:\s*대)?/g,
+    (_m, label: string, particle: string | undefined, eokStr: string) => {
+      const normLabel =
+        label === "월" ? "월" : /계약/.test(label) ? "계약 월세" : /임대료/.test(label) ? "월 임대료" : "월세";
+      return `${normLabel}${particle ?? ""} ${eokStr}억원대`;
+    },
+  );
+  const depMatch = c.match(/보증금\s*(\d[\d,.\s]*(?:억(?:\s*[\d,.]+\s*(?:천만?|만))?|천만?|만))(?!(?:\s*원)?\s*(?:대|이상|내외|수준|선))(?:\s*원)?/);
+  const rentMatch = c.match(/(?:계약\s*월세|월\s*임대료|월세|월)\s*(\d[\d,.]*(?:\s*억(?:\s*[\d,.]+\s*(?:천\s*만?|만))?|\s*천\s*만?|\s*만))(?!(?:\s*[\d,]*\s*(?:천|만)|\s*(?:원)?\s*(?:원?대|이상|내외|수준|선)))(?:\s*원)?/);
+  if (depMatch && rentMatch) {
+    if (opts?.isCaGatedPrimeAsset) {
+      return "다수 승강기 완비·임대차 만기 확인";
+    }
+    const depMan = parseLooseKoreanAmountManwon(depMatch[1]);
+    const rentMan = parseLooseKoreanAmountManwon(rentMatch[1]);
+    if (depMan && rentMan) {
+      const rentPrefix = rentMan >= 10000 ? "계약 월세" : "월 임대료";
+      return `보증금 ${formatBandedDeposit(depMan)}·${rentPrefix} ${formatBandedMonthlyRent(rentMan)}`;
+    }
+  }
+  c = c.replace(/[2-9]\s*필지\s*(?:합산\s*)?/g, "");
+  if (isPrime && /(?:1층\s*)?(?:시중\s*)?은행|금융기관/.test(c)) {
+    c = c
+      .replace(/금융기관·법인\s*임차/g, "금융·기업 법인 임차")
+      .replace(/(?:1층\s*)?(?:시중\s*)?은행(?:·상층\s*법인)?/g, "금융·기업 입점")
+      .replace(/금융기관/g, "금융·기업");
+  }
+  c = c
+    .replace(/\d{1,2}m\s*[×xX·,/]\s*\d{1,2}m\s*코너/g, "양면 도로 코너")
+    .replace(/\d{1,2}m\s*[×xX·,/]\s*\d{1,2}m/g, "양면 도로")
+    .replace(/월\s*임대료\s*([\d,]+만원대|[\d억\s,]+대)\s*현금흐름/g, "현재 월 임대료 $1");
+  if (isPrime) {
+    c = c
+      .replace(/출퇴근\s*편리/g, "도심 업무권 입지")
+      .replace(/\d{1,2}(?:\.\d+)?m\s*(대로변|도로변|도로|코너)/g, "$1");
+  }
+  if (opts?.isDevSite) {
+    c = c
+      .replace(/(?:대지|토지)?\s*평당\s*(?:약\s*)?[\d,.]+\s*(?:억(?:\s*[\d,.]+\s*(?:천\s*만?|만))?|천\s*만|만)(?:\s*원)?(?:\s*대|\s*수준|\s*선)?\s*(?:[·,/]\s*)?/g, "")
+      .replace(/신축\s*구상/g, "신축 적지");
+  }
+  c = c.replace(/^1층\s+(?=[가-힣A-Za-z&]+·(?:[가-힣A-Za-z&]+·)*(?:의원|병의원|클리닉|쇼룸|스튜디오|사무실|오피스|학원))/, "");
+  c = c.replace(/(?<![0-9])(19\d{2}|20\d{2})\s*년\s*준공/g, (_m, yrStr: string) => {
+    const yr = parseInt(yrStr, 10);
+    return Number.isFinite(yr) ? `${Math.floor(yr / 10) * 10}년대 준공` : _m;
+  });
+  c = c.replace(
+    /(?<![0-9])(19\d{2}|20\d{2})\s*년\s*((?:외관\s*|로비\s*|전면\s*|부분\s*|올)?(?:리모델링|개선|대수선))/g,
+    (_m, yrStr: string, label: string) => {
+      const yr = parseInt(yrStr, 10);
+      return Number.isFinite(yr) ? `${Math.floor(yr / 10) * 10}년대 ${label}` : _m;
+    },
+  );
+  // 준공 연대 + 리모델링 연대 동시 기재 시 22자 1줄 예산에 맞게 '1990년대 준공, 2020년대 외관 개선'으로 무손실 압축 (행두 · 방지)
+  c = c.replace(
+    /((?:19|20)\d0년대)\s*준공\s*(?:[,·/]\s*|\s+및\s+|\s+)((?:19|20)\d0년대)\s*(외관|로비|전면)?\s*(?:올)?(?:리모델링|개선|대수선)(?:\s*완료)?/g,
+    (_m, compDec: string, remDec: string, scope?: string) =>
+      `${compDec} 준공, ${remDec} ${scope ? `${scope} ` : ""}개선`,
+  );
+  c = c
+    .replace(/(법무법인|세무법인|회계법인|법무·세무법인|전문직\s*법인)(이|가)?\s*입점해\s*있/g, "$1$2 입주해 있")
+    .replace(/(법무법인|세무법인|회계법인|법무·세무법인|전문직\s*법인)\s*입점/g, "$1 입주")
+    .replace(/신축\s*구상/g, "신축 적지")
+  c = c
+    .replace(/대형\s*프랜차이즈가\s*(?:입점해\s*있|임차\s*중|운영\s*중)입니다/g, "대형 브랜드 매장이 입점해 있습니다")
+    .replace(/대형\s*프랜차이즈가\s*(?:입점해\s*있|임차\s*중|운영\s*중)인/g, "대형 브랜드 매장이 입점해 있는")
+    .replace(/대형\s*프랜차이즈가\s*(?:입점해\s*있|임차\s*중|운영\s*중)이며/g, "대형 브랜드 매장이 입점해 있으며")
+    .replace(/대형\s*프랜차이즈가\s*(?:입점해\s*있|임차\s*중|운영\s*중)/g, "대형 브랜드 매장이 입점해 있")
+    .replace(/대형\s*프랜차이즈\s*임차/g, "대형 브랜드 매장 입점")
+    .replace(/대형\s*프랜차이즈(도|는)?\s*입점/g, (_m, p?: string) => `대형 브랜드 매장${p ?? ""} 입점`)
+    .replace(/대형\s*프랜차이즈/g, "대형 브랜드 매장");
+  if (rentMatch && !depMatch) {
+    const rentMan = parseLooseKoreanAmountManwon(rentMatch[1]);
+    if (rentMan) {
+      const hasImdaeryoPrefix = /계약\s*월세|월\s*임대료|월세/.test(rentMatch[0]);
+      const banded = formatBandedMonthlyRent(rentMan);
+      c = c.replace(rentMatch[0], hasImdaeryoPrefix ? `월 임대료 ${banded}` : `월 ${banded}`);
+    }
+  }
+  if (depMatch && !rentMatch) {
+    const depMan = parseLooseKoreanAmountManwon(depMatch[1]);
+    if (depMan) {
+      c = c.replace(depMatch[0], `보증금 ${formatBandedDeposit(depMan)}`);
+    }
+  }
+  c = c.replace(/((?:자주식|기계식|자주식·기계식)?\s*주차(?:\s*공간)?)\s*(\d{1,3})\s*대(?!\s*(?:이상|내외|수준|규모))/g, (full, prefix: string, numStr: string) => {
+    const n = parseInt(numStr, 10);
+    if (!Number.isFinite(n) || n < 5) return full;
+    const step = n >= 20 ? Math.floor(n / 10) * 10 : n >= 10 ? 10 : 5;
+    return `${prefix.replace(/\s+/g, " ").trim()} ${step}대 이상`;
+  });
+  c = c
+    .replace(/(?<!평당\s*)(\d+)\s*억(?:원)?(?:대)?\s+[\d,.]+\s*만(?:원)?대/g, "$1억원대")
+    .replace(/(\d+)\s*억(?:원)?대\s+[\d,]+\s*(?:천)?만(?:원)?대/g, "$1억원대")
+    .replace(/(?<!평당\s*)(?<!보증금\s*)(?<!전세금\s*)(매매가|매각가|매가|희망가|호가)\s*[:：]?\s*(?:약\s*)?(\d{2,4})\s*억(?:\s*원)?(?:\s*선|\s*수준)?(?!대|\s*~)/g, (_m, lbl: string, nStr: string) => {
+      const n = parseInt(nStr, 10);
+      return Number.isFinite(n) ? `${lbl} ${Math.floor(n / 10) * 10}억대` : _m;
+    })
+    .replace(/(?<!평당\s*)(?<!보증금\s*)(?<!전세금\s*)(\d{2,4})\s*억(?:\s*원)?\s*선(?!대|\s*이상|\s*~)/g, (_m, nStr: string) => {
+      const n = parseInt(nStr, 10);
+      return Number.isFinite(n) ? `${Math.floor(n / 10) * 10}억대` : _m;
+    })
+    .replace(/시세\s*대비\s*급매/g, "합리적 매입 단가")
+    .replace(/급매(?:로\s*나온|\s*물건|물건|물)?/g, "매입 조건 협의")
+    .replace(/매입\s*조건\s*협의(?:\s*매입(?:\s*조건)?\s*(?:협의(?:\s*가능)?|안내))+/g, "매입 조건 협의")
+    .replace(/(?:월\s*임대료|계약\s*월세|월세)\s*([\d,]+(?:억|만원)대)\s*수취/g, "월 임대료 $1")
+    .replace(/([가-힣A-Za-z0-9]{2,})\s+\1(?=\s|$|[,·.])/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
+  return fixKoreanPostpositions(c);
+}
+
+export function formatBlindAreaBand(prefix: "연면적" | "토지" | "대지", pyung: number): string {
+  if (!Number.isFinite(pyung) || pyung <= 0) return "면적 확인 중";
+  if (pyung < 50) return `${prefix} 50평 미만`;
+  if (pyung < 100) return `${prefix} 50평 이상 100평 미만`;
+  if (pyung < 1000) {
+    const lower = Math.floor(pyung / 100) * 100;
+    const upper = lower + 100;
+    return `${prefix} ${lower.toLocaleString("ko-KR")}평 이상 ${upper.toLocaleString("ko-KR")}평 미만`;
+  }
+  const lower = Math.floor(pyung / 1000) * 1000;
+  const upper = lower + 1000;
+  return `${prefix} ${lower.toLocaleString("ko-KR")}평 이상 ${upper.toLocaleString("ko-KR")}평 미만`;
+}
+
 /**
  * 카톡·문자·메모 원문에서 딜카드 4항목 + 장점 3줄 + 한 줄 제목을 안전하게 추출한다.
  * - 번지/건물명/상호 등 민감 식별자는 cleanBlindPoints 및 validateBlindPoints 로 자동 마스킹
@@ -503,34 +728,53 @@ export function parseMemoIntoCard4(
     region = cleanBlindPoints([region])[0]?.trim() || region;
   }
 
-  // 3. 용도(use) 추출 — 업무시설/오피스 우선순위(예: "업무시설, 근린생활시설" → "업무시설") 반영
+  // 3. 용도(use) 추출 — 지하 부속 창고 오탐 제거 · 대기업/금융 오피스 우선 · 임차 업종만으로 근생 단정 금지
+  const textForUse = text
+    .replace(/\([^)]*(?:기계실|창고|전기실|펌프실)[^)]*\)/g, " ")
+    .replace(/(?:B\d+|지하\s*\d*층?)[^/\n,]{0,16}(?:기계실|창고)/g, " ");
   let use = baseCard4.use || "";
-  const geunMatch = text.match(/근린생활시설|근생빌딩|근생상가|올근생|근생|꼬마빌딩/);
-  const officeMatch = text.match(/업무시설|오피스빌딩|오피스|사옥빌딩|사옥/);
-  if (/지식산업센터/.test(text)) {
+  const isDevSiteText = /(?:나대지|신축\s*부지|개발\s*부지|철거\s*후\s*신축)/.test(textForUse);
+  const geunMatch = textForUse.match(/근린생활시설|근생빌딩|근생상가|올근생|근생|꼬마빌딩/);
+  const explicitOfficeUseMatch = textForUse.match(/업무시설|오피스빌딩|오피스/);
+  const corporateOfficeSignal = /(?:증권|자산운용|대기업\s*계열사|금융사|금융회사|파이낸스타워|프라임\s*(?:대형\s*)?빌딩)/.test(textForUse);
+  const selfUseHintMatch = textForUse.match(/사옥빌딩|사옥/);
+  if (isDevSiteText && posture === "value_add") {
+    use = "신축부지";
+  } else if (/지식산업센터/.test(textForUse)) {
     use = "지식산업센터";
+  } else if (corporateOfficeSignal && !geunMatch) {
+    use = explicitOfficeUseMatch ? "업무시설" : "오피스 빌딩";
   } else if (
-    officeMatch &&
-    (!geunMatch || (officeMatch.index ?? 0) <= (geunMatch.index ?? 0) || /프라임\s*오피스|코어\s*오피스/.test(text))
+    explicitOfficeUseMatch &&
+    (!geunMatch ||
+      (explicitOfficeUseMatch.index ?? 0) <= (geunMatch.index ?? 0) ||
+      /프라임\s*오피스|코어\s*오피스/.test(textForUse))
   ) {
     use = "업무시설";
   } else if (geunMatch) {
     use = "근린생활시설";
-  } else if (officeMatch) {
+  } else if (explicitOfficeUseMatch) {
     use = "업무시설";
-  } else if (/숙박시설|호텔|모텔/.test(text)) {
+  } else if (/숙박시설|호텔|모텔/.test(textForUse)) {
     use = "숙박시설";
-  } else if (/물류센터|창고시설|물류|창고/.test(text)) {
+  } else if (/물류센터|창고시설|물류창고|단독\s*창고/.test(textForUse)) {
     use = "창고시설";
-  } else if (/메디컬\s*빌딩|병원\s*빌딩|전층\s*(?:병의원|병원|의원|클리닉)/.test(text)) {
+  } else if (/메디컬\s*빌딩|병원\s*빌딩|전층\s*(?:병의원|병원|의원|클리닉)/.test(textForUse)) {
     use = "메디컬빌딩";
-  } else if (/카페|음식점|식당|쇼룸|편집숍|베이커리|편의점|상가/.test(text)) {
-    use = "근린생활시설";
-  } else if (/병원|의원/.test(text)) {
+  } else if (selfUseHintMatch) {
+    use = "사옥형 빌딩";
+  } else if (/준공업지역/.test(textForUse) && /(?:사무실|쇼룸)/.test(textForUse)) {
+    use = "상가·사무실";
+  } else if (/(?:입시학원|학원|클리닉|병의원|의원)/.test(textForUse) && /(?:블루보틀|약국|카페|상가|식당|투썸플레이스|스타벅스)/.test(textForUse)) {
+    use = "근생·임대 빌딩";
+  } else if (/(?:법무법인|세무법인|회계법인|디자인\s*스튜디오|스튜디오|사무실)/.test(textForUse)) {
+    use = "임대형 빌딩";
+  } else if (/카페|음식점|식당|쇼룸|편집숍|베이커리|편의점|상가/.test(textForUse)) {
+    use = "임대형 빌딩";
+  } else if (/병원|의원/.test(textForUse)) {
     use = "메디컬빌딩";
-  } else if (/상가주택|다가구/.test(text)) {
-    use = "상가주택";
-  } else if (/나대지|신축\s*부지|개발\s*부지/.test(text)) {
+  } else if (/상가주택|다가구/.test(textForUse)) {
+  } else if (isDevSiteText) {
     use = "신축부지";
   }
 
@@ -589,12 +833,24 @@ export function parseMemoIntoCard4(
     : gfaSingleMatch
     ? toPyung(gfaSingleMatch[1], gfaSingleMatch[2])
     : undefined;
+  const exactGfaPyung = gfaTotalMatch
+    ? toExactPyungFloat(gfaTotalMatch[1], gfaTotalMatch[2])
+    : gfaSingleMatch
+    ? toExactPyungFloat(gfaSingleMatch[1], gfaSingleMatch[2])
+    : undefined;
   const parsedLandPyung = landTotalMatch
     ? toPyung(landTotalMatch[1], landTotalMatch[2])
     : summedLandPyung !== undefined
     ? summedLandPyung
     : landSingleMatch
     ? toPyung(landSingleMatch[1], landSingleMatch[2])
+    : undefined;
+  const exactLandPyung = landTotalMatch
+    ? toExactPyungFloat(landTotalMatch[1], landTotalMatch[2])
+    : summedLandPyung !== undefined
+    ? summedLandPyung
+    : landSingleMatch
+    ? toExactPyungFloat(landSingleMatch[1], landSingleMatch[2])
     : undefined;
 
   const landAreaPyung = parsedLandPyung ?? baseCard4.landAreaPyung;
@@ -606,12 +862,15 @@ export function parseMemoIntoCard4(
       : baseCard4.gfaPyung;
 
   let area = baseCard4.area;
-  if (posture === "value_add" && landAreaPyung) {
-    area = `토지 ${landAreaPyung.toLocaleString("ko-KR")}평`;
-  } else if (gfaPyung) {
-    area = `연면적 ${gfaPyung.toLocaleString("ko-KR")}평`;
-  } else if (landAreaPyung) {
-    area = `토지 ${landAreaPyung.toLocaleString("ko-KR")}평`;
+  const hasPendingAreaMemo = /(?:면적|연면적|대지|임대내역)[^\n]{0,30}(?:추후\s*확인|확인\s*예정|확인\s*중|떼봐야|미정)/.test(text);
+  if ((use === "신축부지" || isDevSiteText || posture === "value_add") && (exactLandPyung ?? landAreaPyung)) {
+    area = formatBlindAreaBand("토지", (exactLandPyung ?? landAreaPyung)!);
+  } else if (exactGfaPyung ?? gfaPyung) {
+    area = formatBlindAreaBand("연면적", (exactGfaPyung ?? gfaPyung)!);
+  } else if (exactLandPyung ?? landAreaPyung) {
+    area = formatBlindAreaBand("토지", (exactLandPyung ?? landAreaPyung)!);
+  } else if (!area && hasPendingAreaMemo) {
+    area = "면적 확인 중";
   }
 
   // 5. 가격 구간(priceBand) 추출 — 명시 매매가 라벨을 비교/감정가 범위(예: "인근 90~106억 대비 58억")보다 우선 판별
@@ -795,121 +1054,8 @@ export function parseMemoIntoCard4(
     }
   }
 
-  const formatBandedDeposit = (totalMan: number): string => {
-    if (totalMan >= 100000) {
-      const tenEok = Math.floor(totalMan / 100000) * 10;
-      return `${tenEok.toLocaleString("ko-KR")}억대`;
-    }
-    if (totalMan >= 10000) {
-      const wholeEok = Math.floor(totalMan / 10000);
-      return `${wholeEok}억대`;
-    }
-    if (totalMan >= 1000) {
-      const thousandMan = Math.floor(totalMan / 1000) * 1000;
-      return `${thousandMan.toLocaleString("ko-KR")}만원대`;
-    }
-    return `${Math.max(100, Math.floor(totalMan / 100) * 100)}만원대`;
-  };
-
-  const formatBandedMonthlyRent = (totalMan: number): string => {
-    if (totalMan >= 10000) {
-      const wholeEok = Math.floor(totalMan / 10000);
-      return `${wholeEok}억대`;
-    }
-    if (totalMan >= 1000) {
-      const hundredMan = Math.floor(totalMan / 100) * 100;
-      return `${hundredMan.toLocaleString("ko-KR")}만원대`;
-    }
-    const fiftyMan = Math.max(100, Math.floor(totalMan / 100) * 100);
-    return `${fiftyMan.toLocaleString("ko-KR")}만원대`;
-  };
-
-  const parseLooseKoreanAmountManwon = (rawAmt: string): number | null => {
-    const s = rawAmt.replace(/,/g, "").trim();
-    let total = 0;
-    let hit = false;
-    const eokM = s.match(/(\d+(?:\.\d+)?)\s*억/);
-    if (eokM) {
-      total += parseFloat(eokM[1]) * 10000;
-      hit = true;
-    }
-    const afterEok = eokM ? s.slice((eokM.index ?? 0) + eokM[0].length) : s;
-    const cheonM = afterEok.match(/(\d+(?:\.\d+)?)\s*천\s*만?/);
-    if (cheonM) {
-      total += parseFloat(cheonM[1]) * 1000;
-      hit = true;
-    }
-    const manM = afterEok.match(/(\d+(?:\.\d+)?)\s*만/);
-    if (manM && !cheonM) {
-      total += parseFloat(manM[1]);
-      hit = true;
-    }
-    return hit && total > 0 ? Math.round(total) : null;
-  };
-
-  /**
-   * R1~R7 True-Blind Spec auto-banding:
-   * - Exact deposit/monthly rent in public blind DealCard clauses are banded (`보증금 2억대·월 임대료 1,800만원대`)
-   *   so rival brokers cannot reverse-lookup exact rent rolls.
-   * - Exact parking counts >= 5 are banded (`주차 10대 이상`, `자주식 주차 20대 이상`) to prevent 건축물대장 reverse-matching.
-   * - Ungrounded `시세 대비 급매` / `수취` / `소유사` are normalized to factual field-broker phrasing.
-   */
-  const bandPublicSpecClauseForBlindCard = (rawClause: string): string => {
-    let c = rawClause;
-    const depMatch = c.match(/보증금\s*(\d[\d,.\s]*(?:억(?:\s*[\d,.]+\s*(?:천만?|만))?|천만?|만))\s*원?(?!\s*대)/);
-    const rentMatch = c.match(/(?:계약\s*월세|월\s*임대료|월세)\s*(\d[\d,.\s]*(?:억(?:\s*[\d,.]+\s*(?:천만?|만))?|천만?|만))\s*원?(?!\s*대)/);
-    if (depMatch && rentMatch) {
-      if (isCaGatedPrimeAsset) {
-        return "다수 승강기 완비·임대차 만기 확인";
-      }
-      const depMan = parseLooseKoreanAmountManwon(depMatch[1]);
-      const rentMan = parseLooseKoreanAmountManwon(rentMatch[1]);
-      if (depMan && rentMan) {
-        const rentPrefix = rentMan >= 10000 ? "계약 월세" : "월 임대료";
-        return `보증금 ${formatBandedDeposit(depMan)}·${rentPrefix} ${formatBandedMonthlyRent(rentMan)}`;
-      }
-    }
-    // 지적도 필지 분할 모양 단건 역추적 방지를 위해 '[2-9]필지' 숫자 표기 제거
-    c = c.replace(/[2-9]\s*필지\s*(?:합산\s*)?/g, "");
-    if (isCaGatedPrimeAsset && /금융기관/.test(c)) {
-      c = c.replace(/금융기관·법인\s*임차/, "다수 법인 임차 중").replace(/금융기관/g, "우량 법인");
-    }
-    // 1층에 다층 혼합 업종(의원·쇼룸·스튜디오·학원·사무실 등)이 모두 입점한 것처럼 오독되는 선행 '1층 ' 제거
-    c = c.replace(/^1층\s+(?=[가-힣A-Za-z&]+·(?:[가-힣A-Za-z&]+·)*(?:의원|병의원|클리닉|쇼룸|스튜디오|사무실|오피스|학원))/, "");
-    // 건축물대장 사용승인연도 단건 역추적 방지를 위해 정밀 준공연도를 연대(예: 2021년 준공 -> 2020년대 준공)로 구간화
-    c = c.replace(/(?<![0-9])(19\d{2}|20\d{2})\s*년\s*준공/g, (_m, yrStr: string) => {
-      const yr = parseInt(yrStr, 10);
-      return Number.isFinite(yr) ? `${Math.floor(yr / 10) * 10}년대 준공` : _m;
-    });
-    if (rentMatch && !depMatch) {
-      const rentMan = parseLooseKoreanAmountManwon(rentMatch[1]);
-      if (rentMan) {
-        c = c.replace(rentMatch[0], `월 임대료 ${formatBandedMonthlyRent(rentMan)}`);
-      }
-    }
-    if (depMatch && !rentMatch) {
-      const depMan = parseLooseKoreanAmountManwon(depMatch[1]);
-      if (depMan) {
-        c = c.replace(depMatch[0], `보증금 ${formatBandedDeposit(depMan)}`);
-      }
-    }
-    // Band exact parking counts >= 5 (`자주식 주차 14대` -> `자주식 주차 10대 이상`)
-    c = c.replace(/((?:자주식\s*)?주차(?:\s*공간)?)\s*(\d{1,3})\s*대(?!\s*(?:이상|내외|수준|규모))/g, (full, prefix: string, numStr: string) => {
-      const n = parseInt(numStr, 10);
-      if (!Number.isFinite(n) || n < 5) return full;
-      const step = n >= 20 ? Math.floor(n / 10) * 10 : n >= 10 ? 10 : 5;
-      return `${prefix} ${step}대 이상`;
-    });
-    // Scrub ungrounded '시세대비 급매' / '급매' claims & '수취' bank-receipt overclaim
-    c = c
-      .replace(/시세\s*대비\s*급매/g, "합리적 매입 단가")
-      .replace(/급매(?:로\s*나온|\s*물건)?/g, "매입 조건 협의")
-      .replace(/(?:월\s*임대료|계약\s*월세|월세)\s*([\d,]+(?:억|만원)대)\s*수취/g, "월 임대료 $1");
-    return c;
-  };
-
   const compactRentClause = (clause: string): string => {
-    const banded = bandPublicSpecClauseForBlindCard(clause);
+    const banded = bandPublicSpecClauseForBlindCard(clause, { isCaGatedPrimeAsset });
     if (banded.length <= DEAL_CARD_ONE_LINE_POINT_MAX) return banded;
     return banded;
   };
@@ -968,6 +1114,7 @@ export function parseMemoIntoCard4(
       !repaired.includes("OO-OO") &&
       !repaired.includes("OO번지") &&
       !isDisqualifiedDealCardStrength(repaired, sanitizedForClauses) &&
+      !/^(?:근생\s*꼬마빌딩|근린생활시설|근생빌딩|꼬마빌딩|사옥형\s*빌딩)$/.test(repaired) &&
       repaired !== region &&
       repaired !== use &&
       !candidatePoints.includes(repaired)
@@ -977,11 +1124,20 @@ export function parseMemoIntoCard4(
     if (candidatePoints.length >= 6) break;
   }
 
-  const fallbackByPosture: Record<DealCardPosture, [string, string, string]> = {
-    income: ["역세권 접근성 우수한 상권 입지", "다수 업종 임대차 승계 운영 조건", "호실별 임대차 만기·승계 조건 확인"],
-    owner_occupied: ["출퇴근 동선 편리한 역세권 입지", "전층 단독 사옥 활용 가능한 구조", "잔금 일정 맞춰 사옥 인도 협의"],
-    value_add: ["상업·역세권 전면 접도 개발 입지", "리모델링·신축 평면 구성 유리", "인수 및 명도 일정 협의 진행 가능"],
-  };
+  const pendingAreaMode = area === "면적 확인 중";
+  const priceFallbackLine =
+    priceBand && priceBand !== "가격 협의" ? `매도 희망가 ${priceBand} 협의 가능` : "현장 여건 및 매입 조건 안내";
+  const fallbackByPosture: Record<DealCardPosture, [string, string, string]> = pendingAreaMode
+    ? {
+        income: [priceFallbackLine, "면적·임대 현황 확인 후 안내", "건축물대장·등기부 확인 후 제공"],
+        owner_occupied: [priceFallbackLine, "면적·건물 규모 확인 후 안내", "건축물대장·명도 조건 확인 후 제공"],
+        value_add: [priceFallbackLine, "면적·용적률 확인 후 안내", "건축물대장·명도 조건 확인 후 제공"],
+      }
+    : {
+        income: ["역세권 상권 임차 수요 확보", "업종별 임대차 승계 조건 확인", "호실별 임대차 만기·승계 확인"],
+        owner_occupied: ["사옥 활용 가능한 대로변 입지", "임대차·명도 조건 확인 후 안내", "잔금 일정 맞춰 인도 협의"],
+        value_add: ["상업·역세권 전면 접도 개발 부지", "리모델링·신축 평면 구성 유리", "기존 건물 명도 협의 완료"],
+      };
 
   const existingValid = (baseCard4.points || []).map((p) => p.trim()).filter(Boolean);
   const mergedRawPoints = [...candidatePoints, ...existingValid];
@@ -1021,25 +1177,55 @@ export function parseMemoIntoCard4(
   const hasNumberedSubDongMultiLot =
     /동[1-9]가(?:\s|$)/.test(safeRegion) &&
     /(?:[2-9]\s*필지|다필지)/.test(`${sanitizedForClauses} ${joinedFinalPts}`);
-  if (isCaGatedPrimeAsset || hasTinyCbdDong || hasNumberedSubDongMultiLot) {
-    const guMatch = safeRegion.match(/((?:중|서|동|남|북)구|[가-힣]{2,5}구)/);
-    if (guMatch) {
-      safeRegion = guMatch[1];
+  const isLargeTrophyOffice =
+    ((typeof gfaPyung === "number" && gfaPyung >= 1000) ||
+      /CA\s*(?:필수|체결)|기밀유지/.test(text)) &&
+    (/업무시설|오피스/.test(safeUse) || /은행|시중은행|대기업|법인/.test(text));
+  if (isCaGatedPrimeAsset || isLargeTrophyOffice || hasTinyCbdDong || hasNumberedSubDongMultiLot) {
+    if (isLargeTrophyOffice) {
+      if (/(?:중구|종로구)/.test(safeRegion)) safeRegion = "도심권";
+      else if (/(?:강남구|서초구)/.test(safeRegion)) safeRegion = "강남권";
+      else if (/(?:영등포구)/.test(safeRegion)) safeRegion = "여의도권";
+      else {
+        const guMatch = safeRegion.match(/((?:중|서|동|남|북)구|[가-힣]{2,5}구)/);
+        if (guMatch) safeRegion = guMatch[1];
+      }
+      if (typeof gfaPyung === "number" && gfaPyung >= 1000) {
+        area = `연면적 ${Math.floor(gfaPyung / 1000)}천평대`;
+      } else if (typeof gfaPyung === "number" && gfaPyung >= 100) {
+        area = `연면적 ${Math.floor(gfaPyung / 100) * 100}평대`;
+      }
+    } else {
+      const guMatch = safeRegion.match(/((?:중|서|동|남|북)구|[가-힣]{2,5}구)/);
+      if (guMatch) {
+        safeRegion = guMatch[1];
+      }
     }
   }
   const cleanSafeReg = safeRegion
     .replace(/^서울(?:특별시|시)?\s*/, "")
     .replace(/^경기(?:도)?\s*/, "")
     .trim();
-  const isGuLevelBlind = /^(?:(?:중|서|동|남|북)구|[가-힣]{2,5}구)$/.test(cleanSafeReg);
+  const isGuLevelBlind = /^(?:(?:중|서|동|남|북)구|[가-힣]{2,5}구|도심권|강남권|여의도권)$/.test(cleanSafeReg);
   const anonymizeGuLevelLine = (pt: string) =>
-    pt
-      .replace(/[가-힣0-9]{2,6}역\s*(?:도보권|역세권|도보\s*\d+\s*분|인접|인근)?\s*/g, "역세권 ")
-      .replace(/\s*코너(?:로|에서|에|의|와|과)?\s*/g, " ")
-      .replace(/\s+(?:로|으로|에|의)(?=\s)/g, " ")
-      .replace(/\s+,/g, ",")
-      .replace(/\s+/g, " ")
-      .trim();
+    bandPublicSpecClauseForBlindCard(
+      pt
+        .replace(/([가-힣0-9]{2,8}역)\s*(?:도보\s*\d+\s*분(?:\s*거리)?|역세권|도보권|인접|인근)?\s*/g, (full, st: string) => {
+          if (/(?:지역|권역|구역|영역|광역|전역|내역|이역|무역|검역|방역|면역|번역|통역)$/.test(st)) {
+            return full;
+          }
+          return isLargeTrophyOffice ? (/도심|대로변|여의도|강남/.test(pt) ? "" : "업무권역 ") : "역세권 ";
+        })
+        .replace(/도심권\s+도심/g, "도심권")
+        .replace(/대로변\s+대로변/g, "대로변")
+        .replace(/\s*코너(?:로|에서|에|의|와|과)?\s*/g, " ")
+        .replace(/\s+(?:로|으로|에|의)(?=\s)/g, " ")
+        .replace(/\s+,/g, ",")
+        .replace(/([가-힣A-Za-z0-9]{2,})\s+\1(?=\s|$|[,·.])/g, "$1")
+        .replace(/\s+/g, " ")
+        .trim(),
+      { isCaGatedPrimeAsset, isLargeTrophyOffice },
+    );
   if (isGuLevelBlind) {
     points = repairDealCardPoints(
       points.map(anonymizeGuLevelLine),
@@ -1113,26 +1299,25 @@ export interface LinkedImSpecSummary {
 }
 
 /**
- * [CC-04 마스터 승인 정책] 동 단위 공개 블라인드 딜카드 면적 광역 구간화 SSOT.
- * - 100평 이상: 100평 단위 내림 구간 (`연면적 700평대`, `대지 100평대`, `연면적 4,000평대`)
- * - 50~100평 미만: 50평 단위 (`연면적 50평대`)
+ * [CC-04 마스터 승인 정책 / R19] 동 단위 공개 블라인드 딜카드 면적 광역 구간화 SSOT.
+ * - 100평 이상: 100평 단위 명시 구간 (`연면적 100평 이상 200평 미만`, `대지 100평 이상 200평 미만`)
+ * - 50~100평 미만: 50평 이상 100평 미만 (`연면적 50평 이상 100평 미만` — 90평을 '50평대'로 오기 금지)
  * - 50평 미만: `50평 미만`
- * 공적장부(건축물대장·토지대장) 동+용도+면적 10평 필터 단건 역추적을 원천 차단하며 항상 IM 실제 평수를 구간 안에 포함한다.
+ * 공적장부(건축물대장·토지대장) 원장 수치를 혼합하지 않으며 항상 IM 실제 평수를 구간 안에 포함한다.
  */
 export function formatTrueBlindAreaBand(params: {
   posture?: string | null;
   landAreaSqm?: number | null;
   gfaSqm?: number | null;
 }): string {
-  const isDev = params.posture === "development";
+  const isDev = params.posture === "development" || params.posture === "value_add";
   const rawSqm = isDev ? params.landAreaSqm : params.gfaSqm || params.landAreaSqm;
-  const prefix = isDev ? "대지" : "연면적";
+  const prefix = isDev ? "대지" : params.gfaSqm ? "연면적" : "대지";
   if (!rawSqm || rawSqm <= 0) return "면적 협의";
-  const py = Math.round(rawSqm / 3.3058);
-  if (py < 50) return `${prefix} 50평 미만`;
-  const step = py >= 100 ? 100 : 50;
-  const banded = Math.floor(py / step) * step;
-  return `${prefix} ${banded.toLocaleString("ko-KR")}평대`;
+  const rawPy = rawSqm / 3.305785;
+  const nearestInt = Math.round(rawPy);
+  const py = Math.abs(rawPy - nearestInt) < 1e-3 ? nearestInt : rawPy;
+  return formatBlindAreaBand(prefix, py);
 }
 
 export interface Card4ImReconciliationResult {

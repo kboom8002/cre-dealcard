@@ -115,6 +115,59 @@ const INITIAL_CLIENT_FORM: InboxClientFormValues = {
   newsletterOptIn: false,
 };
 
+interface PendingAiCandidate {
+  headline: string;
+  brief: string;
+  baseHeadline: string;
+  baseBrief: string;
+  requestId: number;
+}
+
+interface ThreadDraft {
+  callNote: string;
+  callbackAt: string;
+  callbackAction: "call" | "tour" | "send_material" | "";
+  kakaoHeadline: string;
+  kakaoBrief: string;
+  outboundEmail: string;
+  outboundBasis: "" | InboxTransactionalBasis;
+  outboundAssetKind: "im" | "dealcard" | "magazine";
+  kakaoPresetKind: KakaoOutreachPresetKind;
+  copiedBundlePreview: string | null;
+  copyBundleFailed: boolean;
+  lastBundleShareUrl: string;
+  pendingAiCandidate: PendingAiCandidate | null;
+  aiReplyHistory: string[];
+}
+
+function buildDefaultThreadDraft(thread: InboxThreadItem): ThreadDraft {
+  const safeClientGreetingName =
+    !thread.clientName?.trim() ||
+    /^(?:익명\s*열람객|미확인\s*열람객|열람객)$/i.test(thread.clientName.trim())
+      ? "고객"
+      : thread.clientName.trim();
+  return {
+    callNote: "",
+    callbackAt: "",
+    callbackAction: "",
+    kakaoHeadline: `[${thread.buildingTitle}] 상세 자료 안내`,
+    kakaoBrief: `${safeClientGreetingName}님, 관심 가져주신 [${thread.buildingTitle}] 자료와 임대 현황을 보내드립니다. 살펴보시면서 궁금하신 점은 편하게 말씀해 주세요.`,
+    outboundEmail: thread.clientEmail || "",
+    outboundBasis: thread.transactionalBasis || "",
+    outboundAssetKind: !thread.buildingId
+      ? "magazine"
+      : thread.hasIm === false
+      ? "dealcard"
+      : "im",
+    kakaoPresetKind: "intro",
+    copiedBundlePreview: null,
+    copyBundleFailed: false,
+    lastBundleShareUrl: "",
+    pendingAiCandidate: null,
+    aiReplyHistory: [],
+  };
+}
+
 function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
   const router = useRouter();
   const pathname = usePathname() || "/broker/w/inbox";
@@ -179,7 +232,24 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
       // ignore in test harnesses
     }
   }, [pathname, router, searchParams]);
+  const handleShowAllSubscribers = useCallback(() => {
+    setActiveFilter("newsletter");
+    const nextParams = new URLSearchParams(searchParams.toString());
+    nextParams.delete("editionId");
+    nextParams.delete("editionLabel");
+    nextParams.set("filter", "newsletter");
+    const qs = nextParams.toString();
+    try {
+      router?.replace?.(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    } catch {
+      // ignore in test harnesses
+    }
+  }, [pathname, router, searchParams]);
   const [newClientDialogTitle, setNewClientDialogTitle] = useState<string>("신규 고객 등록");
+  const [isAnonConversionModal, setIsAnonConversionModal] = useState<boolean>(false);
+  const [includeArchived, setIncludeArchived] = useState<boolean>(
+    () => searchParams.get("includeArchived") === "1"
+  );
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string>(() =>
     pickDefaultInboxThreadId(
@@ -188,12 +258,15 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
   );
   const [mobileStayOnList, setMobileStayOnList] = useState<boolean>(true);
   const [callNote, setCallNote] = useState("");
+  const [callbackAt, setCallbackAt] = useState("");
+  const [callbackAction, setCallbackAction] = useState<"call" | "tour" | "send_material" | "">("");
   const [kakaoHeadline, setKakaoHeadline] = useState("");
   const [kakaoBrief, setKakaoBrief] = useState("");
   const [inlineActionError, setInlineActionError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [aiReplyLoading, setAiReplyLoading] = useState(false);
+  const [aiLoadingThreadIds, setAiLoadingThreadIds] = useState<Record<string, boolean>>({});
   const [aiReplyHistory, setAiReplyHistory] = useState<string[]>([]);
+  const [pendingAiCandidate, setPendingAiCandidate] = useState<PendingAiCandidate | null>(null);
 
   // Column 3 sheets & inline governance states
   const [confirmLockOpen, setConfirmLockOpen] = useState(false);
@@ -232,6 +305,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
   const [kakaoPresetKind, setKakaoPresetKind] =
     useState<KakaoOutreachPresetKind>("intro");
   const [copiedBundlePreview, setCopiedBundlePreview] = useState<string | null>(null);
+  const [copyBundleFailed, setCopyBundleFailed] = useState<boolean>(false);
   const [lastBundleShareUrl, setLastBundleShareUrl] = useState<string>("");
   const [lastIssuedUrl, setLastIssuedUrl] = useState<{ threadId: string; url: string } | null>(null);
 
@@ -245,8 +319,12 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
   const anonConversionSourceRef = useRef<{
     threadId: string;
     buildingId: string;
+    buildingTitle?: string;
     hasIm?: boolean;
   } | null>(null);
+  const threadDraftsRef = useRef<Record<string, ThreadDraft>>({});
+  const aiReplySeqRef = useRef<number>(0);
+  const latestAiReqByThreadRef = useRef<Record<string, number>>({});
   const lastSyncedQueryKeyRef = useRef<string | null>(null);
   const lastPushedQueryKeyRef = useRef<string | null>(null);
   const lastSyncedFilterParamRef = useRef<string | null>(null);
@@ -370,11 +448,22 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
   }, [persistThreads, searchParams, initialThreads.length]);
 
   const refreshInboxFromServer = useCallback(
-    async (opts?: { switchToAllOnImport?: boolean; offset?: number; append?: boolean }) => {
+    async (opts?: {
+      switchToAllOnImport?: boolean;
+      offset?: number;
+      append?: boolean;
+      includeArchivedOverride?: boolean;
+    }) => {
       try {
         const reqOffset = typeof opts?.offset === "number" && opts.offset > 0 ? Math.trunc(opts.offset) : 0;
+        const incArchived =
+          typeof opts?.includeArchivedOverride === "boolean"
+            ? opts.includeArchivedOverride
+            : includeArchived;
         const res = await fetch(
-          `/api/broker/inbox?workspace=1&clientOffset=${reqOffset}&clientPageSize=50`
+          `/api/broker/inbox?workspace=1&clientOffset=${reqOffset}&clientPageSize=50${
+            incArchived ? "&includeArchived=1" : ""
+          }`
         );
         if (res.status === 401 || res.status === 403) {
           setLoadError(null);
@@ -504,8 +593,25 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
         setLoadError("서버에 연결할 수 없어 고객 소통함을 불러오지 못했습니다. 다시 시도해 주세요.");
       }
     },
-    [purgeInboxLocalStorage]
+    [purgeInboxLocalStorage, includeArchived]
   );
+
+  const handleToggleIncludeArchived = useCallback(() => {
+    setIncludeArchived((prev) => {
+      const next = !prev;
+      const nextParams = new URLSearchParams(searchParams.toString());
+      if (next) nextParams.set("includeArchived", "1");
+      else nextParams.delete("includeArchived");
+      const qs = nextParams.toString();
+      try {
+        router?.replace?.(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+      } catch {
+        // ignore in test harnesses
+      }
+      void refreshInboxFromServer({ includeArchivedOverride: next });
+      return next;
+    });
+  }, [pathname, router, searchParams, refreshInboxFromServer]);
 
   const handleLoadMoreClients = async () => {
     if (loadingMoreClients || !hasMoreClients) return;
@@ -622,7 +728,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
   }, [searchParams, threads, activeFilter]);
 
   const pendingThreads = useMemo(
-    () => threads.filter((t) => t.status === "pending_gate"),
+    () => threads.filter((t) => t.status === "pending_gate" || t.gateStatus === "pending"),
     [threads]
   );
   const pendingCount = pendingThreads.length;
@@ -630,55 +736,76 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
 
   const { filteredThreads, activeBuildingContext, editionFallbackToSubscribers } = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
+    if (includeArchived) {
+      const archivedRows = threads.filter(
+        (t) =>
+          t.isArchived === true &&
+          matchesInboxThreadFilter(t, "all", searchQuery)
+      );
+      return {
+        filteredThreads: archivedRows,
+        activeBuildingContext: null,
+        editionFallbackToSubscribers: false,
+      };
+    }
+
     if (buildingFilterId) {
       const bldMatches = threads.filter(
         (t) => Boolean(t.buildingId) && t.buildingId === buildingFilterId
       );
-      if (bldMatches.length > 0) {
-        const narrowed = q
-          ? bldMatches.filter((t) => matchesInboxThreadFilter(t, "all", searchQuery))
-          : bldMatches;
-        return {
-          filteredThreads: narrowed,
-          activeBuildingContext: {
-            id: buildingFilterId,
-            label: bldMatches[0]?.buildingTitle || "선택 매물",
-            count: bldMatches.length,
-          },
-          editionFallbackToSubscribers: false,
-        };
-      }
+      const narrowed = q
+        ? bldMatches.filter((t) => matchesInboxThreadFilter(t, "all", searchQuery))
+        : bldMatches;
+      const fallbackLabel =
+        bldMatches[0]?.buildingTitle ||
+        inventory.find((d) => d.buildingId === buildingFilterId)?.title ||
+        searchParams.get("buildingLabel")?.trim() ||
+        "선택 매물";
+      return {
+        filteredThreads: narrowed,
+        activeBuildingContext: {
+          id: buildingFilterId,
+          label: fallbackLabel,
+          count: bldMatches.length,
+        },
+        editionFallbackToSubscribers: false,
+      };
     }
 
     const base = threads.filter(
       (t) =>
+        !t.isArchived &&
         matchesInboxThreadFilter(t, activeFilter, searchQuery) &&
         (!hotOnly || isPriorityHotThread(t))
     );
 
     if (activeEditionContext && activeFilter === "newsletter") {
-      const edId = (activeEditionContext.id || "").toLowerCase();
-      const edLbl = (activeEditionContext.label || "").toLowerCase();
-      const verifiedReaders = base.filter((t) => {
-        if ((t.openCount ?? 0) > 0) return true;
-        return t.events.some((ev) => {
-          const desc = (ev.description || "").toLowerCase();
-          if (edId && desc.includes(edId)) return true;
-          if (edLbl && desc.includes(edLbl)) return true;
-          return /뉴스레터\s*(열람|오픈|읽음)|소식지\s*(열람|읽음)/.test(desc);
-        });
-      });
-      if (verifiedReaders.length > 0) {
-        return {
-          filteredThreads: verifiedReaders,
-          activeBuildingContext: null,
-          editionFallbackToSubscribers: false,
-        };
-      }
+      const edId = (activeEditionContext.id || "").trim().toLowerCase();
+      const edLbl = (activeEditionContext.label || "").trim().toLowerCase();
+      const verifiedReaders = base.filter((t) =>
+        t.events.some((ev) => {
+          const isMagEvent =
+            ev.sourceEventType === "magazine_view" ||
+            ev.sourceEventType === "magazine_section_view" ||
+            ev.sourceEventType === "magazine_to_im_click" ||
+            Boolean(ev.editionId);
+          if (!isMagEvent && !edId) return false;
+          if (edId) {
+            const evEdId = (ev.editionId || "").trim().toLowerCase();
+            if (evEdId) return evEdId === edId;
+            return isMagEvent && (ev.description || "").toLowerCase().includes(edId);
+          }
+          return (
+            Boolean(edLbl) &&
+            isMagEvent &&
+            (ev.description || "").toLowerCase().includes(edLbl)
+          );
+        })
+      );
       return {
-        filteredThreads: base,
+        filteredThreads: verifiedReaders,
         activeBuildingContext: null,
-        editionFallbackToSubscribers: base.length > 0,
+        editionFallbackToSubscribers: false,
       };
     }
 
@@ -687,20 +814,30 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
       activeBuildingContext: null,
       editionFallbackToSubscribers: false,
     };
-  }, [threads, activeFilter, searchQuery, hotOnly, buildingFilterId, activeEditionContext]);
+  }, [
+    threads,
+    activeFilter,
+    searchQuery,
+    hotOnly,
+    buildingFilterId,
+    activeEditionContext,
+    includeArchived,
+    inventory,
+    searchParams,
+  ]);
 
   const activeThread = useMemo(() => {
-    if (threads.length === 0) return null;
+    if (threads.length === 0 || filteredThreads.length === 0) return null;
     if (selectedId) {
-      return (
-        filteredThreads.find((t) => t.id === selectedId) ||
-        threads.find((t) => t.id === selectedId) ||
-        filteredThreads[0] ||
-        null
-      );
+      const inFiltered = filteredThreads.find((t) => t.id === selectedId);
+      if (inFiltered) return inFiltered;
+      if (!buildingFilterId && !activeEditionContext && !includeArchived) {
+        const inAll = threads.find((t) => t.id === selectedId);
+        if (inAll) return inAll;
+      }
     }
     return filteredThreads[0] || null;
-  }, [threads, filteredThreads, selectedId]);
+  }, [threads, filteredThreads, selectedId, buildingFilterId, activeEditionContext, includeArchived]);
 
   const inboxPreviewUnits = useMemo<Record<string, EditorUnitTarget<InboxEditorTabType>>>(
     () => ({
@@ -774,12 +911,96 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
   });
 
   const activeThreadSnapshotRef = useRef(activeThread);
+  const callNoteRef = useRef(callNote);
+  const kakaoHeadlineRef = useRef(kakaoHeadline);
+  const kakaoBriefRef = useRef(kakaoBrief);
   useEffect(() => {
     activeThreadSnapshotRef.current = activeThread;
+    callNoteRef.current = callNote;
+    kakaoHeadlineRef.current = kakaoHeadline;
+    kakaoBriefRef.current = kakaoBrief;
   });
   const activeThreadId = activeThread?.id ?? "";
+  const activeAiReplyLoading = Boolean(activeThreadId && aiLoadingThreadIds[activeThreadId]);
 
-  // Reset transient drafts, inline confirmations & error banners when switching threads
+  const patchActiveDraft = useCallback(
+    (patch: Partial<ThreadDraft>) => {
+      const current = activeThreadSnapshotRef.current;
+      if (!current) return;
+      const existing = threadDraftsRef.current[current.id] ?? buildDefaultThreadDraft(current);
+      threadDraftsRef.current[current.id] = { ...existing, ...patch };
+    },
+    []
+  );
+
+  const handleCallNoteDraftChange = useCallback(
+    (next: string) => {
+      callNoteRef.current = next;
+      setCallNote(next);
+      patchActiveDraft({ callNote: next });
+    },
+    [patchActiveDraft]
+  );
+
+  const handleCallbackAtDraftChange = useCallback(
+    (next: string) => {
+      setCallbackAt(next);
+      patchActiveDraft({ callbackAt: next });
+    },
+    [patchActiveDraft]
+  );
+
+  const handleCallbackActionDraftChange = useCallback(
+    (next: "call" | "tour" | "send_material" | "") => {
+      setCallbackAction(next);
+      patchActiveDraft({ callbackAction: next });
+    },
+    [patchActiveDraft]
+  );
+
+  const handleKakaoHeadlineDraftChange = useCallback(
+    (next: string) => {
+      kakaoHeadlineRef.current = next;
+      setKakaoHeadline(next);
+      patchActiveDraft({ kakaoHeadline: next });
+    },
+    [patchActiveDraft]
+  );
+
+  const handleKakaoBriefDraftChange = useCallback(
+    (next: string) => {
+      kakaoBriefRef.current = next;
+      setKakaoBrief(next);
+      patchActiveDraft({ kakaoBrief: next });
+    },
+    [patchActiveDraft]
+  );
+
+  const handleOutboundEmailDraftChange = useCallback(
+    (next: string) => {
+      setOutboundEmail(next);
+      patchActiveDraft({ outboundEmail: next });
+    },
+    [patchActiveDraft]
+  );
+
+  const handleOutboundBasisDraftChange = useCallback(
+    (next: "" | InboxTransactionalBasis) => {
+      setOutboundBasis(next);
+      patchActiveDraft({ outboundBasis: next });
+    },
+    [patchActiveDraft]
+  );
+
+  const handleOutboundAssetKindDraftChange = useCallback(
+    (next: "im" | "dealcard" | "magazine") => {
+      setOutboundAssetKind(next);
+      patchActiveDraft({ outboundAssetKind: next });
+    },
+    [patchActiveDraft]
+  );
+
+  // Restore per-thread unsaved drafts when switching threads (INBOX-11)
   useEffect(() => {
     let cancelled = false;
     queueMicrotask(() => {
@@ -789,36 +1010,42 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
       setLockEntireBuilding(false);
       setCorrectionNoticeOpen(false);
       setCorrectionNoticeText("");
-      setCallNote("");
       setEditingClientOpen(false);
       setInlineActionError(null);
-      setAiReplyHistory([]);
       setShowAlimtalkUpgradeSheet(false);
-      setCopiedBundlePreview(null);
-      setLastBundleShareUrl("");
       if (!current) {
+        setCallNote("");
+        setCallbackAt("");
+        setCallbackAction("");
         setOutboundEmail("");
         setOutboundBasis("");
+        setCopiedBundlePreview(null);
+        setCopyBundleFailed(false);
+        setLastBundleShareUrl("");
+        setPendingAiCandidate(null);
+        setAiReplyHistory([]);
         return;
       }
-      setOutboundEmail(current.clientEmail || "");
-      setOutboundBasis(current.transactionalBasis || "");
-      setOutboundAssetKind(
-        !current.buildingId
-          ? "magazine"
-          : current.hasIm === false
-          ? "dealcard"
-          : "im"
-      );
-      setKakaoHeadline(`[${current.buildingTitle}] 상세 자료 안내`);
-      const safeClientGreetingName =
-        !current.clientName?.trim() ||
-        /^(?:익명\s*열람객|미확인\s*열람객|열람객)$/i.test(current.clientName.trim())
-          ? "고객"
-          : current.clientName.trim();
-      setKakaoBrief(
-        `${safeClientGreetingName}님, 관심 가져주신 [${current.buildingTitle}] 자료와 임대 현황을 보내드립니다. 살펴보시면서 궁금하신 점은 편하게 말씀해 주세요.`
-      );
+      const saved =
+        threadDraftsRef.current[current.id] ?? buildDefaultThreadDraft(current);
+      threadDraftsRef.current[current.id] = saved;
+      callNoteRef.current = saved.callNote;
+      kakaoHeadlineRef.current = saved.kakaoHeadline;
+      kakaoBriefRef.current = saved.kakaoBrief;
+      setCallNote(saved.callNote);
+      setCallbackAt(saved.callbackAt);
+      setCallbackAction(saved.callbackAction);
+      setOutboundEmail(saved.outboundEmail);
+      setOutboundBasis(saved.outboundBasis);
+      setOutboundAssetKind(saved.outboundAssetKind);
+      setKakaoPresetKind(saved.kakaoPresetKind);
+      setKakaoHeadline(saved.kakaoHeadline);
+      setKakaoBrief(saved.kakaoBrief);
+      setCopiedBundlePreview(saved.copiedBundlePreview);
+      setCopyBundleFailed(saved.copyBundleFailed);
+      setLastBundleShareUrl(saved.lastBundleShareUrl);
+      setPendingAiCandidate(saved.pendingAiCandidate);
+      setAiReplyHistory(saved.aiReplyHistory);
     });
     return () => {
       cancelled = true;
@@ -980,7 +1207,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
     const approvalEvent: RecipientEvent = {
       id: `ev-approve-${Date.now()}`,
       eventType: "gate_request",
-      description: "IM 열람 요청을 승인하고 전용 링크를 발급했습니다.",
+      description: "IM 열람 요청을 승인하고 전용 링크를 발급했습니다 (전달 미확인).",
       timestamp: "방금",
     };
     const approvalDispatchEntry: InboxDispatchHistoryItem = {
@@ -988,7 +1215,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
       eventType: "gate_request_approved",
       channel: "link",
       title: "IM 승인 · 전용 링크 발급",
-      status: "sent",
+      status: "approved_issued",
       createdAt: nowIso,
       ...(shareUrl ? { shareUrl } : {}),
     };
@@ -1004,7 +1231,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
               shareUrl,
               lastActivityAt: nowIso,
               detail: "IM 열람 요청이 승인되었습니다.",
-              latestEvent: "IM 열람 요청을 승인하고 전용 링크를 전달했습니다.",
+              latestEvent: "IM 열람 요청을 승인하고 전용 링크를 발급했습니다 (전달 미확인).",
               events: [approvalEvent, ...t.events],
               dispatchHistory: [approvalDispatchEntry, ...(t.dispatchHistory || [])],
             }
@@ -1015,8 +1242,8 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
     });
 
     const msg = copied
-      ? "✓ 승인 완료! 고객 전용 열람 링크가 발급·복사되었습니다."
-      : "✓ 승인 완료! 고객 전용 열람 링크가 발급되었습니다.";
+      ? "✓ 승인 완료! 고객 전용 열람 링크가 발급·복사되었습니다 (전달 미확인)."
+      : "✓ 승인 완료! 고객 전용 열람 링크가 발급되었습니다 (직접 전달 필요).";
     showUndoToast({ message: msg, variant: "success", durationMs: 3000 });
   };
 
@@ -1063,24 +1290,25 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
 
   const handleKakaoPresetChange = (nextKind: KakaoOutreachPresetKind) => {
     setKakaoPresetKind(nextKind);
+    patchActiveDraft({ kakaoPresetKind: nextKind });
     if (!activeThread) return;
     const nextDraft = buildKakaoPresetDraftBody(nextKind, {
       clientName: activeThread.clientName,
       buildingTitle: activeThread.buildingTitle,
     });
-    setKakaoBrief(nextDraft);
+    handleKakaoBriefDraftChange(nextDraft);
     if (!copiedBundlePreview) return;
     const effectiveUrl = lastBundleShareUrl || activeThread.shareUrl || "";
     if (!effectiveUrl) return;
-    setCopiedBundlePreview(
-      buildKakaoOutreachPreset(nextKind, {
-        clientName: activeThread.clientName,
-        buildingTitle: activeThread.buildingTitle,
-        shareUrl: effectiveUrl,
-        headline: kakaoHeadline,
-        brief: nextDraft.trim(),
-      })
-    );
+    const nextPreview = buildKakaoOutreachPreset(nextKind, {
+      clientName: activeThread.clientName,
+      buildingTitle: activeThread.buildingTitle,
+      shareUrl: effectiveUrl,
+      headline: kakaoHeadline,
+      brief: nextDraft.trim(),
+    });
+    setCopiedBundlePreview(nextPreview);
+    patchActiveDraft({ copiedBundlePreview: nextPreview });
   };
 
   const handleConvertAnonToClient = (target: InboxThreadItem) => {
@@ -1094,6 +1322,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
     anonConversionSourceRef.current = {
       threadId: target.id,
       buildingId: (target.buildingId || "").trim(),
+      buildingTitle: isMeaningfulBuilding ? rawBuilding : "",
       hasIm: target.hasIm,
     };
     setNewClientForm({
@@ -1101,37 +1330,65 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
       role: "buyer",
       grade: "일반",
       buildingTitle: isMeaningfulBuilding ? rawBuilding : "",
-      freeMemo:
-        target.openCount > 0
-          ? `익명 열람 ${target.openCount}회 전환 (${rawBuilding || "자료"})`
-          : "",
+      freeMemo: "",
     });
+    setIsAnonConversionModal(true);
     setNewClientDialogTitle("익명 열람자를 정식 고객으로 등록");
     setShowNewClientModal(true);
   };
 
+  const confirmCopyBundleOnServer = async (params: {
+    threadId: string;
+    buildingId: string;
+    assetKind: "im" | "dealcard" | "magazine";
+    shareToken: string;
+    shareUrl: string;
+    copied: boolean;
+  }) => {
+    if (!params.copied) return;
+    try {
+      await fetch("/api/broker/inbox/actions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "confirm_copy_bundle",
+          copied: true,
+          threadId: params.threadId,
+          clientId: params.threadId,
+          buildingId: params.buildingId,
+          assetKind: params.assetKind,
+          shareToken: params.shareToken,
+          shareUrl: params.shareUrl,
+        }),
+      });
+    } catch {
+      // non-blocking audit confirm
+    }
+  };
+
   const handlePrepareCopyBundle = async () => {
     if (!activeThread) return;
+    const targetThread = activeThread;
     const resolvedAssetKind: "im" | "dealcard" | "magazine" =
       (outboundAssetKind === "im" || outboundAssetKind === "dealcard") &&
-      !activeThread.buildingId.trim()
+      !targetThread.buildingId.trim()
         ? "magazine"
         : outboundAssetKind;
 
     const apiRes = await postJsonHonest(
-      `copy-bundle:${activeThread.id}`,
+      `copy-bundle:${targetThread.id}`,
       "/api/broker/inbox/actions",
       {
         action: "prepare_copy_bundle",
-        threadId: activeThread.id,
-        clientId: activeThread.id,
-        buildingId: activeThread.buildingId,
-        buildingTitle: activeThread.buildingTitle,
-        clientName: activeThread.clientName,
+        threadId: targetThread.id,
+        clientId: targetThread.id,
+        buildingId: targetThread.buildingId,
+        buildingTitle: targetThread.buildingTitle,
+        clientName: targetThread.clientName,
         assetKind: resolvedAssetKind,
         headline: kakaoHeadline,
         brief: kakaoBrief.trim(),
-        shareUrl: activeThread.shareUrl,
+        shareUrl: targetThread.shareUrl,
       },
       "안내 문구 준비에 실패했습니다. 잠시 후 다시 시도해 주세요."
     );
@@ -1143,18 +1400,63 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
     const nextShareToken =
       typeof apiRes.data.shareToken === "string" ? apiRes.data.shareToken : "";
 
+    const effectiveUrl = nextShareUrl || targetThread.shareUrl || "";
+    const effectiveToken = nextShareToken || targetThread.shareToken || "";
+    if (nextShareUrl) {
+      setLastIssuedUrl({ threadId: targetThread.id, url: nextShareUrl });
+    }
+    if (effectiveUrl) {
+      setLastBundleShareUrl(effectiveUrl);
+    }
+
+    const finalMessageText =
+      kakaoPresetKind === "intro" && messageText
+        ? messageText
+        : effectiveUrl
+          ? buildKakaoOutreachPreset(kakaoPresetKind, {
+              clientName: targetThread.clientName,
+              buildingTitle: targetThread.buildingTitle,
+              shareUrl: effectiveUrl,
+              headline: kakaoHeadline,
+              brief: kakaoBrief.trim(),
+            })
+          : messageText;
+
+    if (finalMessageText) {
+      setCopiedBundlePreview(finalMessageText);
+    }
+
+    const copied = finalMessageText ? await copyText(finalMessageText) : false;
+    setCopyBundleFailed(!copied);
+    patchActiveDraft({
+      copiedBundlePreview: finalMessageText || null,
+      copyBundleFailed: !copied,
+      lastBundleShareUrl: effectiveUrl,
+    });
+
+    if (copied) {
+      await confirmCopyBundleOnServer({
+        threadId: targetThread.id,
+        buildingId: targetThread.buildingId,
+        assetKind: resolvedAssetKind,
+        shareToken: effectiveToken,
+        shareUrl: effectiveUrl,
+        copied: true,
+      });
+    }
+
     const dispatchEntry: InboxDispatchHistoryItem = {
       id: `disp-copy-${Date.now()}`,
-      eventType: "inbox_outbound_copied",
+      eventType: copied ? "inbox_outbound_copied" : "inbox_outbound_prepared",
       channel: resolvedAssetKind === "magazine" ? "newsletter" : "kakao_copy",
-      title: kakaoHeadline.trim() || activeThread.buildingTitle,
-      status: "copied",
+      title: kakaoHeadline.trim() || targetThread.buildingTitle,
+      status: copied ? "copied" : "copy_failed",
       createdAt: new Date().toISOString(),
     };
 
     setThreads((prev) => {
       const next = prev.map((t) =>
-        t.id === activeThread.id
+        t.id === targetThread.id
           ? {
               ...t,
               ...(nextShareUrl
@@ -1171,32 +1473,68 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
       return next;
     });
 
-    const effectiveUrl = nextShareUrl || activeThread.shareUrl || "";
-    if (nextShareUrl) {
-      setLastIssuedUrl({ threadId: activeThread.id, url: nextShareUrl });
+    if (copied) {
+      showUndoToast({
+        message: "안내 문구와 추적 링크를 복사했습니다.",
+        variant: "success",
+      });
+    } else {
+      showUndoToast({
+        message: "문구는 준비되었으나 클립보드 복사에 실패했습니다. 아래에서 다시 복사해 주세요.",
+        variant: "warning",
+      });
     }
-    if (effectiveUrl) {
-      setLastBundleShareUrl(effectiveUrl);
-    }
-    const finalMessageText =
-      kakaoPresetKind === "intro" && messageText
-        ? messageText
-        : effectiveUrl
-          ? buildKakaoOutreachPreset(kakaoPresetKind, {
-              clientName: activeThread.clientName,
-              buildingTitle: activeThread.buildingTitle,
-              shareUrl: effectiveUrl,
-              headline: kakaoHeadline,
-              brief: kakaoBrief.trim(),
-            })
-          : messageText;
+  };
 
-    if (finalMessageText) {
-      await copyText(finalMessageText);
-      setCopiedBundlePreview(finalMessageText);
+  const handleRetryCopyBundle = async () => {
+    if (!activeThread || !copiedBundlePreview) return;
+    const copied = await copyText(copiedBundlePreview);
+    if (!copied) {
+      showUndoToast({
+        message: "클립보드 복사에 다시 실패했습니다. 본문을 직접 선택해 복사해 주세요.",
+        variant: "destructive",
+      });
+      return;
     }
-    const toastMsg = "안내 문구와 추적 링크를 복사했습니다.";
-    showUndoToast({ message: toastMsg, variant: "success" });
+    setCopyBundleFailed(false);
+    patchActiveDraft({ copyBundleFailed: false });
+    const resolvedAssetKind: "im" | "dealcard" | "magazine" =
+      (outboundAssetKind === "im" || outboundAssetKind === "dealcard") &&
+      !activeThread.buildingId.trim()
+        ? "magazine"
+        : outboundAssetKind;
+    await confirmCopyBundleOnServer({
+      threadId: activeThread.id,
+      buildingId: activeThread.buildingId,
+      assetKind: resolvedAssetKind,
+      shareToken: activeThread.shareToken,
+      shareUrl: lastBundleShareUrl || activeThread.shareUrl || "",
+      copied: true,
+    });
+    const retryEntry: InboxDispatchHistoryItem = {
+      id: `disp-copy-retry-${Date.now()}`,
+      eventType: "inbox_outbound_copied",
+      channel: resolvedAssetKind === "magazine" ? "newsletter" : "kakao_copy",
+      title: kakaoHeadline.trim() || activeThread.buildingTitle,
+      status: "copied",
+      createdAt: new Date().toISOString(),
+    };
+    setThreads((prev) => {
+      const next = prev.map((t) =>
+        t.id === activeThread.id
+          ? {
+              ...t,
+              dispatchHistory: [retryEntry, ...(t.dispatchHistory || [])],
+            }
+          : t
+      );
+      persistThreads(next);
+      return next;
+    });
+    showUndoToast({
+      message: "안내 문구와 추적 링크를 복사했습니다.",
+      variant: "success",
+    });
   };
 
   const handleSendInboxEmail = async () => {
@@ -1663,16 +2001,29 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
 
   const handleAddCallNote = async () => {
     if (!activeThread || !callNote.trim()) return;
-    const trimmed = callNote.trim();
+    const targetThread = activeThread;
+    const targetThreadId = targetThread.id;
+    const submittedNote = callNote.trim();
+    const submittedCallbackAt = callbackAt.trim();
+    const submittedCallbackAction = callbackAction;
+    const hasConfirmedCallback = Boolean(submittedCallbackAt);
 
     const apiRes = await postJsonHonest(
-      `note:${activeThread.id}`,
+      `note:${targetThreadId}`,
       "/api/broker/inbox/actions",
       {
         action: "log_call",
-        threadId: activeThread.id,
-        buildingId: activeThread.buildingId,
-        note: trimmed,
+        threadId: targetThreadId,
+        buildingId: targetThread.buildingId,
+        note: submittedNote,
+        ...(hasConfirmedCallback
+          ? {
+              callbackAt: submittedCallbackAt,
+              callbackAction: submittedCallbackAction,
+              callbackConfirmed: true,
+              callbackStatus: "scheduled",
+            }
+          : {}),
       },
       "통화 및 상담 기록 저장에 실패했습니다. 잠시 후 다시 시도해 주세요."
     );
@@ -1681,17 +2032,27 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
     const newEvent: RecipientEvent = {
       id: `ev-note-${Date.now()}`,
       eventType: "dwell",
-      description: `통화 기록: ${trimmed}`,
+      description: `통화 기록: ${submittedNote}`,
       timestamp: "방금",
     };
 
+    const nextCallbackObj = hasConfirmedCallback
+      ? {
+          at: submittedCallbackAt,
+          action: submittedCallbackAction,
+          confirmed: true,
+          status: "scheduled" as const,
+        }
+      : undefined;
+
     setThreads((prev) => {
       const next = prev.map((t) =>
-        t.id === activeThread.id
+        t.id === targetThreadId
           ? {
               ...t,
-              memo: trimmed,
-              latestEvent: `통화 기록: ${trimmed}`,
+              memo: submittedNote,
+              latestEvent: `통화 기록: ${submittedNote}`,
+              ...(nextCallbackObj ? { nextCallback: nextCallbackObj } : {}),
               events: [newEvent, ...t.events],
             }
           : t
@@ -1699,8 +2060,286 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
       persistThreads(next);
       return next;
     });
-    setCallNote("");
-    showUndoToast({ message: "통화 및 상담 기록을 저장했습니다.", variant: "success" });
+
+    if (
+      activeThreadSnapshotRef.current?.id === targetThreadId &&
+      callNoteRef.current.trim() === submittedNote
+    ) {
+      callNoteRef.current = "";
+      setCallNote("");
+      setCallbackAt("");
+      setCallbackAction("");
+      patchActiveDraft({ callNote: "", callbackAt: "", callbackAction: "" });
+    } else if (
+      threadDraftsRef.current[targetThreadId]?.callNote.trim() === submittedNote
+    ) {
+      threadDraftsRef.current[targetThreadId] = {
+        ...threadDraftsRef.current[targetThreadId],
+        callNote: "",
+        callbackAt: "",
+        callbackAction: "",
+      };
+    }
+
+    showUndoToast({
+      message: hasConfirmedCallback
+        ? "통화 기록과 다음 연락 약속(확정)을 저장했습니다."
+        : "통화 및 상담 기록을 저장했습니다.",
+      variant: "success",
+    });
+  };
+
+  const handleUpdateCallbackStatus = async (
+    nextStatus: "completed" | "snoozed" | "cancelled",
+    snoozeAt?: string
+  ) => {
+    if (!activeThread?.nextCallback) return;
+    const targetThread = activeThread;
+    const nextAt =
+      nextStatus === "snoozed" && snoozeAt
+        ? snoozeAt
+        : targetThread.nextCallback?.at || "";
+    const resolvedStatus: "scheduled" | "completed" | "snoozed" | "cancelled" =
+      nextStatus === "snoozed" ? "scheduled" : nextStatus;
+
+    const apiRes = await postJsonHonest(
+      `callback:${targetThread.id}`,
+      "/api/broker/inbox/actions",
+      {
+        action: "update_callback_status",
+        threadId: targetThread.id,
+        buildingId: targetThread.buildingId,
+        callbackStatus: resolvedStatus,
+        callbackAt: nextAt,
+        callbackAction: targetThread.nextCallback?.action || "",
+      },
+      "연락 약속 상태 변경에 실패했습니다. 잠시 후 다시 시도해 주세요."
+    );
+    if (!apiRes.ok) return;
+
+    setThreads((prev) => {
+      const next = prev.map((t) =>
+        t.id === targetThread.id
+          ? {
+              ...t,
+              nextCallback: t.nextCallback
+                ? {
+                    ...t.nextCallback,
+                    at: nextAt,
+                    status: resolvedStatus,
+                  }
+                : null,
+            }
+          : t
+      );
+      persistThreads(next);
+      return next;
+    });
+
+    showUndoToast({
+      message:
+        nextStatus === "completed"
+          ? "연락 약속을 완료 처리했습니다."
+          : nextStatus === "snoozed"
+          ? "연락 약속을 내일로 미뤘습니다."
+          : "연락 약속을 취소했습니다.",
+      variant: "success",
+    });
+  };
+
+  const handleRetryArchiveOnly = async (anonThread: InboxThreadItem) => {
+    const retryInfo = anonThread.pendingArchiveRetry;
+    const archiveTargetBuildingId =
+      retryInfo?.buildingId || anonThread.buildingId || "";
+    let archiveOk = false;
+    try {
+      let archiveRes = await fetch("/api/broker/inbox/actions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "archive_thread",
+          threadId: anonThread.id,
+          ...(archiveTargetBuildingId ? { buildingId: archiveTargetBuildingId } : {}),
+        }),
+      });
+      const isNonUuidBld =
+        Boolean(archiveTargetBuildingId) &&
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+          archiveTargetBuildingId
+        );
+      if (!archiveRes.ok && isNonUuidBld) {
+        archiveRes = await fetch("/api/broker/inbox/actions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "archive_thread",
+            threadId: anonThread.id,
+          }),
+        });
+      }
+      archiveOk = archiveRes.ok;
+    } catch {
+      archiveOk = false;
+    }
+
+    if (!archiveOk) {
+      showUndoToast({
+        message: "원래 기록 보관에 다시 실패했습니다. 잠시 후 다시 시도해 주세요.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    anonConversionSourceRef.current = null;
+    setThreads((prev) => {
+      const next = prev.filter((t) => t.id !== anonThread.id);
+      persistThreads(next);
+      return next;
+    });
+    if (retryInfo?.linkedClientId) {
+      selectThread(retryInfo.linkedClientId);
+    }
+    showUndoToast({
+      message: "원래 익명 기록을 보관 정리했습니다.",
+      variant: "success",
+    });
+  };
+
+  const handleLinkExistingClient = async (existingThread: InboxThreadItem) => {
+    const conversionSource = anonConversionSourceRef.current;
+    const trimmedTitle = newClientForm.buildingTitle.trim();
+    const matchedInventory = trimmedTitle
+      ? inventory.find((d) => d.title === trimmedTitle || d.buildingId === trimmedTitle)
+      : undefined;
+    const resolvedBuildingId =
+      matchedInventory?.buildingId ||
+      conversionSource?.buildingId?.trim() ||
+      existingThread.buildingId ||
+      "";
+    const resolvedBuildingTitle =
+      trimmedTitle ||
+      matchedInventory?.title ||
+      existingThread.buildingTitle ||
+      "관심 매물 미지정";
+    const cleanPhone =
+      sanitizeClientPhone(newClientForm.phone) || existingThread.clientPhone;
+    const cleanEmail =
+      newClientForm.email.trim() || existingThread.clientEmail || "";
+    const resolvedBasis =
+      newClientForm.basis || existingThread.transactionalBasis || "";
+
+    const preservedNotes = [
+      existingThread.freeMemo?.trim() || "",
+      newClientForm.freeMemo.trim(),
+      conversionSource?.buildingTitle
+        ? `연결된 매물 반응: ${conversionSource.buildingTitle}`
+        : "",
+    ]
+      .filter((part, idx, arr) => Boolean(part) && arr.indexOf(part) === idx)
+      .join("\n");
+
+    const apiRes = await postJsonHonest(
+      `link_existing:${existingThread.id}`,
+      "/api/broker/inbox/actions",
+      {
+        action: "update_client",
+        clientId: existingThread.crmClientId || existingThread.id,
+        threadId: existingThread.id,
+        clientName: existingThread.clientName,
+        clientPhone: cleanPhone,
+        clientEmail: cleanEmail,
+        clientCompany:
+          (newClientForm.company || "").trim() || existingThread.clientCompany || "",
+        transactionalBasis: resolvedBasis || undefined,
+        clientGrade: existingThread.clientGrade,
+        isVip: existingThread.isVip,
+        clientRole: existingThread.clientRole || newClientForm.role,
+        budget: newClientForm.budget.trim() || existingThread.budget,
+        preferredRegion:
+          newClientForm.region.trim() || existingThread.preferredRegion,
+        freeMemo: preservedNotes,
+        buildingId: resolvedBuildingId,
+        buildingTitle: resolvedBuildingTitle,
+        newsletterSubscribed: Boolean(existingThread.newsletterSubscribed),
+      },
+      "기존 고객 연결에 실패했습니다. 잠시 후 다시 시도해 주세요."
+    );
+    if (!apiRes.ok) return;
+
+    let archiveOk = true;
+    if (conversionSource?.threadId) {
+      const archiveTargetBuildingId =
+        resolvedBuildingId || conversionSource.buildingId;
+      try {
+        const archiveRes = await fetch("/api/broker/inbox/actions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "archive_thread",
+            threadId: conversionSource.threadId,
+            ...(archiveTargetBuildingId ? { buildingId: archiveTargetBuildingId } : {}),
+          }),
+        });
+        archiveOk = archiveRes.ok;
+      } catch {
+        archiveOk = false;
+      }
+    }
+
+    setThreads((prev) => {
+      const next = prev
+        .filter((t) => {
+          if (conversionSource?.threadId && archiveOk && t.id === conversionSource.threadId) {
+            return false;
+          }
+          return true;
+        })
+        .map((t) => {
+          if (conversionSource?.threadId && !archiveOk && t.id === conversionSource.threadId) {
+            return {
+              ...t,
+              pendingArchiveRetry: {
+                linkedClientId: existingThread.id,
+                linkedClientName: existingThread.clientName,
+                buildingId: resolvedBuildingId || conversionSource.buildingId || "",
+              },
+            };
+          }
+          if (t.id === existingThread.id) {
+            return {
+              ...t,
+              clientPhone: cleanPhone,
+              clientEmail: cleanEmail,
+              transactionalBasis:
+                (resolvedBasis as InboxThreadItem["transactionalBasis"]) ||
+                t.transactionalBasis ||
+                null,
+              hasTransactionalBasis: Boolean(resolvedBasis || t.hasTransactionalBasis),
+              freeMemo: preservedNotes,
+              buildingId: resolvedBuildingId || t.buildingId,
+              buildingTitle: existingThread.buildingTitle || resolvedBuildingTitle,
+            };
+          }
+          return t;
+        });
+      persistThreads(next);
+      return next;
+    });
+
+    if (archiveOk) {
+      anonConversionSourceRef.current = null;
+    }
+    setNewClientForm(INITIAL_CLIENT_FORM);
+    setIsAnonConversionModal(false);
+    setShowNewClientModal(false);
+    setNewClientDialogTitle("신규 고객 등록");
+    selectThread(existingThread.id);
+    showUndoToast({
+      message: archiveOk
+        ? `기존 고객 '${existingThread.clientName}'에 매물 이력을 연결했습니다.`
+        : `기존 고객 '${existingThread.clientName}'에 연결되었으나 원래 기록 정리에 실패했습니다.`,
+      variant: archiveOk ? "success" : "warning",
+    });
   };
 
   // Create Custom Client with structured CRM fields
@@ -1709,6 +2348,14 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
     if (!newClientForm.name.trim()) return;
 
     const conversionSource = anonConversionSourceRef.current;
+    if (conversionSource && !newClientForm.basis) {
+      showUndoToast({
+        message: "익명 열람 기록을 고객으로 등록하려면 확인된 문의·상담 근거를 선택해 주세요.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     let canonicalId = `custom_${Date.now()}`;
     const cleanPhone = sanitizeClientPhone(newClientForm.phone);
     const clientCompany = (newClientForm.company || "").trim();
@@ -1767,9 +2414,10 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
       ? false
       : Boolean(jsonClient?.newsletterSubscribed);
 
+    let archiveOk = true;
+    const archiveTargetBuildingId = resolvedBuildingId || conversionSource?.buildingId || "";
     if (conversionSource?.threadId) {
-      const archiveTargetBuildingId = resolvedBuildingId || conversionSource.buildingId;
-      let archiveOk = false;
+      archiveOk = false;
       try {
         let archiveRes = await fetch("/api/broker/inbox/actions", {
           method: "POST",
@@ -1801,12 +2449,6 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
       }
       if (archiveOk) {
         anonConversionSourceRef.current = null;
-      } else {
-        showUndoToast({
-          message:
-            "고객 등록은 완료되었으나 기존 익명 열람 스레드 보관 처리에 실패했습니다. 잠시 후 수동으로 보관해 주세요.",
-          variant: "warning",
-        });
       }
     }
 
@@ -1870,15 +2512,31 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
 
     setThreads((prev) => {
       const customKey = buildCustomClientIdentityKey(created);
-      const withoutDup = prev.filter((t) => {
-        if (t.id === created.id) return false;
-        if (conversionSource?.threadId && t.id === conversionSource.threadId) return false;
-        if (t.id.startsWith("custom_")) {
-          const existingKey = buildCustomClientIdentityKey(t);
-          if (existingKey === customKey) return false;
-        }
-        return true;
-      });
+      const withoutDup = prev
+        .filter((t) => {
+          if (t.id === created.id) return false;
+          if (conversionSource?.threadId && archiveOk && t.id === conversionSource.threadId) {
+            return false;
+          }
+          if (t.id.startsWith("custom_")) {
+            const existingKey = buildCustomClientIdentityKey(t);
+            if (existingKey === customKey) return false;
+          }
+          return true;
+        })
+        .map((t) => {
+          if (conversionSource?.threadId && !archiveOk && t.id === conversionSource.threadId) {
+            return {
+              ...t,
+              pendingArchiveRetry: {
+                linkedClientId: canonicalId,
+                linkedClientName: created.clientName,
+                buildingId: archiveTargetBuildingId,
+              },
+            };
+          }
+          return t;
+        });
       const next = [created, ...withoutDup];
       persistThreads(next);
       return next;
@@ -1889,15 +2547,25 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
     if (shouldSwitchAll) {
       setActiveFilter("all");
     }
-    selectThread(canonicalId, shouldSwitchAll ? "all" : undefined);
+    selectThread(
+      conversionSource?.threadId && !archiveOk ? conversionSource.threadId : canonicalId,
+      shouldSwitchAll ? "all" : undefined
+    );
 
     const registrationToast =
-      newClientForm.newsletterOptIn && optInPending
+      conversionSource?.threadId && !archiveOk
+        ? "고객 등록됨 · 원래 기록 정리 필요 — [원래 기록 정리만 다시 시도]를 눌러 주세요."
+        : newClientForm.newsletterOptIn && optInPending
         ? "고객 이메일로 수신동의 확인 안내를 발송했습니다 (확인 완료 후 발송 가능)"
         : `${created.clientName} 고객이 등록되었습니다.`;
     setNewClientForm(INITIAL_CLIENT_FORM);
+    setIsAnonConversionModal(false);
     setShowNewClientModal(false);
-    showUndoToast({ message: registrationToast, variant: "success" });
+    setNewClientDialogTitle("신규 고객 등록");
+    showUndoToast({
+      message: registrationToast,
+      variant: conversionSource?.threadId && !archiveOk ? "warning" : "success",
+    });
   };
 
   const openEditCustomClientModal = (target: InboxThreadItem) => {
@@ -2124,6 +2792,32 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
     });
   };
 
+  const handleUnarchiveThread = async (targetThread: InboxThreadItem) => {
+    const apiRes = await postJsonHonest(
+      `unarchive:${targetThread.id}`,
+      "/api/broker/inbox/actions",
+      {
+        action: "unarchive_thread",
+        threadId: targetThread.id,
+        buildingId: targetThread.buildingId,
+      },
+      "보관 해제 처리에 실패했습니다. 잠시 후 다시 시도해 주세요."
+    );
+    if (!apiRes.ok) return;
+
+    setThreads((prev) => {
+      const exists = prev.some((t) => t.id === targetThread.id);
+      const next = exists
+        ? prev.map((t) =>
+            t.id === targetThread.id ? { ...t, isArchived: false } : t
+          )
+        : [{ ...targetThread, isArchived: false }, ...prev];
+      persistThreads(next);
+      return next;
+    });
+    showUndoToast({ message: "목록으로 복원했습니다.", variant: "success" });
+  };
+
   const handleArchiveThread = async (targetThread: InboxThreadItem) => {
     const apiRes = await postJsonHonest(
       `archive:${targetThread.id}`,
@@ -2137,6 +2831,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
     );
     if (!apiRes.ok) return;
 
+    const archivedSnapshot = { ...targetThread };
     const remaining = threads.filter((t) => t.id !== targetThread.id);
     setThreads(remaining);
     persistThreads(remaining);
@@ -2144,15 +2839,27 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
       matchesInboxThreadFilter(t, activeFilter, searchQuery)
     );
     setSelectedId(nextVisible[0]?.id || remaining[0]?.id || "");
-    const msg = "소통 목록에서 보관(숨김) 처리했습니다.";
-    showUndoToast({ message: msg, variant: "success" });
+    showUndoToast({
+      message: "목록에서 보관(숨김) 처리했습니다.",
+      variant: "success",
+      undoLabel: "되돌리기",
+      undoAction: async () => {
+        await handleUnarchiveThread(archivedSnapshot);
+        selectThread(archivedSnapshot.id);
+      },
+    });
   };
 
   const handleGenerateAiReply = async (targetThread: InboxThreadItem) => {
-    if (aiReplyLoading) return;
-    const prevHeadline = kakaoHeadline;
-    const prevBrief = kakaoBrief;
-    setAiReplyLoading(true);
+    const targetThreadId = targetThread.id;
+    const reqId = ++aiReplySeqRef.current;
+    latestAiReqByThreadRef.current[targetThreadId] = reqId;
+    const baseHeadline = kakaoHeadlineRef.current;
+    const baseBrief = kakaoBriefRef.current;
+    const threadDraftHistory =
+      threadDraftsRef.current[targetThreadId]?.aiReplyHistory ?? aiReplyHistory;
+
+    setAiLoadingThreadIds((prev) => ({ ...prev, [targetThreadId]: true }));
     setInlineActionError(null);
     try {
       const lastEventText = targetThread.events?.[0]?.description || "";
@@ -2166,45 +2873,123 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
           assetKind: outboundAssetKind,
           openCount: targetThread.openCount ?? 0,
           lastEventText,
-          callNote: callNote.trim() || undefined,
+          callNote: callNoteRef.current.trim() || undefined,
           hasIm: targetThread.hasIm,
-          avoidReplies: aiReplyHistory,
-          attemptSeed: aiReplyHistory.length,
+          avoidReplies: threadDraftHistory,
+          attemptSeed: threadDraftHistory.length,
         }),
       });
       const json = (await res.json().catch(() => null)) as
         | { ok: true; result?: { headline?: string; brief?: string } }
         | { ok: false; error?: string }
         | null;
+
+      if (latestAiReqByThreadRef.current[targetThreadId] !== reqId) {
+        return;
+      }
+
       if (!res.ok || !json || !json.ok || !json.result?.headline || !json.result?.brief) {
         const errMsg = (json && !json.ok && json.error) || "AI 맞춤 답장을 작성하지 못했습니다.";
         setInlineActionError(errMsg);
         showUndoToast({ message: errMsg, variant: "destructive" });
         return;
       }
+
       const nextHeadline = json.result.headline;
       const nextBrief = json.result.brief;
-      setKakaoHeadline(nextHeadline);
-      setKakaoBrief(nextBrief);
-      setAiReplyHistory((prev) =>
-        Array.from(new Set([...prev, `${nextHeadline}\n${nextBrief}`])).slice(-5)
-      );
+      const nextHistory = Array.from(
+        new Set([...threadDraftHistory, `${nextHeadline}\n${nextBrief}`])
+      ).slice(-5);
+      const isSameActiveThread =
+        activeThreadSnapshotRef.current?.id === targetThreadId;
+
+      if (!isSameActiveThread) {
+        const existingDraft =
+          threadDraftsRef.current[targetThreadId] ?? buildDefaultThreadDraft(targetThread);
+        threadDraftsRef.current[targetThreadId] = {
+          ...existingDraft,
+          pendingAiCandidate: {
+            headline: nextHeadline,
+            brief: nextBrief,
+            baseHeadline,
+            baseBrief,
+            requestId: reqId,
+          },
+          aiReplyHistory: nextHistory,
+        };
+        showUndoToast({
+          message: `${targetThread.clientName} AI 추천 도착 · 해당 고객으로 돌아가서 비교 후 적용하세요.`,
+          variant: "info",
+        });
+        return;
+      }
+
+      const brokerEditedSinceRequest =
+        kakaoHeadlineRef.current !== baseHeadline ||
+        kakaoBriefRef.current !== baseBrief;
+
+      if (brokerEditedSinceRequest) {
+        const candidate: PendingAiCandidate = {
+          headline: nextHeadline,
+          brief: nextBrief,
+          baseHeadline,
+          baseBrief,
+          requestId: reqId,
+        };
+        setPendingAiCandidate(candidate);
+        setAiReplyHistory(nextHistory);
+        patchActiveDraft({ pendingAiCandidate: candidate, aiReplyHistory: nextHistory });
+        showUndoToast({
+          message: "AI 추천 도착 · 비교 후 적용해 주세요.",
+          variant: "info",
+        });
+        return;
+      }
+
+      handleKakaoHeadlineDraftChange(nextHeadline);
+      handleKakaoBriefDraftChange(nextBrief);
+      setPendingAiCandidate(null);
+      setAiReplyHistory(nextHistory);
+      patchActiveDraft({ pendingAiCandidate: null, aiReplyHistory: nextHistory });
       showUndoToast({
         message: "AI가 고객 맞춤 답장을 작성했습니다.",
         variant: "success",
         undoLabel: "되돌리기",
         undoAction: () => {
-          setKakaoHeadline(prevHeadline);
-          setKakaoBrief(prevBrief);
+          handleKakaoHeadlineDraftChange(baseHeadline);
+          handleKakaoBriefDraftChange(baseBrief);
         },
       });
     } catch {
-      const errMsg = "AI 맞춤 답장 요청 중 오류가 발생했습니다.";
-      setInlineActionError(errMsg);
-      showUndoToast({ message: errMsg, variant: "destructive" });
+      if (latestAiReqByThreadRef.current[targetThreadId] === reqId) {
+        const errMsg = "AI 맞춤 답장 요청 중 오류가 발생했습니다.";
+        setInlineActionError(errMsg);
+        showUndoToast({ message: errMsg, variant: "destructive" });
+      }
     } finally {
-      setAiReplyLoading(false);
+      setAiLoadingThreadIds((prev) => {
+        const next = { ...prev };
+        delete next[targetThreadId];
+        return next;
+      });
     }
+  };
+
+  const handleApplyAiCandidate = () => {
+    if (!pendingAiCandidate) return;
+    handleKakaoHeadlineDraftChange(pendingAiCandidate.headline);
+    handleKakaoBriefDraftChange(pendingAiCandidate.brief);
+    setPendingAiCandidate(null);
+    patchActiveDraft({ pendingAiCandidate: null });
+    showUndoToast({
+      message: "AI 추천 문구를 적용했습니다.",
+      variant: "success",
+    });
+  };
+
+  const handleDismissAiCandidate = () => {
+    setPendingAiCandidate(null);
+    patchActiveDraft({ pendingAiCandidate: null });
   };
 
   const recommendedDeals = useMemo(
@@ -2225,14 +3010,14 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
         activeThread?.clientName,
         origin
       );
-      setKakaoHeadline(draft.headline);
-      setKakaoBrief(draft.brief);
+      handleKakaoHeadlineDraftChange(draft.headline);
+      handleKakaoBriefDraftChange(draft.brief);
       showUndoToast({
         message: `[${deal.title}] 추천 문구와 링크를 안내 칸에 채웠습니다.`,
         variant: "success",
       });
     },
-    [activeThread?.clientName, showUndoToast]
+    [activeThread?.clientName, handleKakaoBriefDraftChange, handleKakaoHeadlineDraftChange, showUndoToast]
   );
 
   const editorHeaderActions = activeThread ? (
@@ -2257,14 +3042,25 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
         />
       </>
     ) : !activeThread.id.startsWith("cli-") && !activeThread.id.startsWith("sub_") ? (
-      <EditorHeaderActionButton
-        testId="inbox-header-archive-btn"
-        label="보관"
-        title={`${activeThread.clientName} 스레드 보관`}
-        icon={<Archive className="h-4 w-4" aria-hidden="true" />}
-        disabled={Boolean(busyAction)}
-        onClick={() => void handleArchiveThread(activeThread)}
-      />
+      activeThread.isArchived ? (
+        <EditorHeaderActionButton
+          testId="inbox-header-unarchive-btn"
+          label="보관 해제"
+          title={`${activeThread.clientName} 보관 해제`}
+          icon={<Archive className="h-4 w-4" aria-hidden="true" />}
+          disabled={Boolean(busyAction)}
+          onClick={() => void handleUnarchiveThread(activeThread)}
+        />
+      ) : (
+        <EditorHeaderActionButton
+          testId="inbox-header-archive-btn"
+          label="목록에서 보관"
+          title={`${activeThread.clientName} 목록에서 보관`}
+          icon={<Archive className="h-4 w-4" aria-hidden="true" />}
+          disabled={Boolean(busyAction)}
+          onClick={() => void handleArchiveThread(activeThread)}
+        />
+      )
     ) : undefined
   ) : undefined;
 
@@ -2312,6 +3108,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
             onSelectThread={(id) => selectThread(id)}
             onOpenNewClientModal={() => {
               anonConversionSourceRef.current = null;
+              setIsAnonConversionModal(false);
               setNewClientForm(INITIAL_CLIENT_FORM);
               setNewClientDialogTitle("신규 고객 등록");
               setShowNewClientModal(true);
@@ -2334,14 +3131,28 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
                 : null
             }
             onClearEditionContext={handleClearEditionContext}
+            onShowAllSubscribers={handleShowAllSubscribers}
             buildingContext={activeBuildingContext}
             onClearBuildingContext={handleClearBuildingContext}
+            includeArchived={includeArchived}
+            onToggleIncludeArchived={handleToggleIncludeArchived}
           />
         }
         editorSlot={
           <InboxEditorColumn
             activeThread={activeThread}
+            allThreads={threads}
             hasAnyThreads={threads.length > 0}
+            buildingContext={activeBuildingContext}
+            editionContext={activeEditionContext}
+            onClearFilterContext={() => {
+              setSearchQuery("");
+              if (hotOnly) setHotOnly(false);
+              if (buildingFilterId) handleClearBuildingContext();
+              if (activeEditionContext) handleClearEditionContext();
+              setActiveFilter("all");
+            }}
+            onShowAllSubscribers={handleShowAllSubscribers}
             inlineActionError={inlineActionError}
             busyAction={busyAction}
             lastIssuedUrl={
@@ -2356,10 +3167,12 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
             alimtalkTemplateId={alimtalkTemplateId}
             kakaoPresetKind={kakaoPresetKind}
             copiedBundlePreview={copiedBundlePreview}
+            copyBundleFailed={copyBundleFailed}
+            pendingAiCandidate={pendingAiCandidate}
             showAlimtalkUpgradeSheet={showAlimtalkUpgradeSheet}
-            onKakaoHeadlineChange={setKakaoHeadline}
-            onKakaoBriefChange={setKakaoBrief}
-            onCallNoteChange={setCallNote}
+            onKakaoHeadlineChange={handleKakaoHeadlineDraftChange}
+            onKakaoBriefChange={handleKakaoBriefDraftChange}
+            onCallNoteChange={handleCallNoteDraftChange}
             onSaveCallNote={handleAddCallNote}
             onApproveAndSendIm={handleApproveAndSendIm}
             onRejectRequest={handleRejectRequest}
@@ -2367,11 +3180,16 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
               void handlePrepareCopyBundle();
             }}
             onArchiveThread={handleArchiveThread}
+            onUnarchiveThread={handleUnarchiveThread}
+            onRetryArchiveOnly={handleRetryArchiveOnly}
             onCopyActiveShareLink={handleCopyActiveShareLink}
             onPrepareCopyBundle={handlePrepareCopyBundle}
-            onOutboundAssetKindChange={setOutboundAssetKind}
-            onOutboundEmailChange={setOutboundEmail}
-            onOutboundBasisChange={setOutboundBasis}
+            onRetryCopyBundle={handleRetryCopyBundle}
+            onApplyAiCandidate={handleApplyAiCandidate}
+            onDismissAiCandidate={handleDismissAiCandidate}
+            onOutboundAssetKindChange={handleOutboundAssetKindDraftChange}
+            onOutboundEmailChange={handleOutboundEmailDraftChange}
+            onOutboundBasisChange={handleOutboundBasisDraftChange}
             onAlimtalkTemplateChange={setAlimtalkTemplateId}
             onKakaoPresetChange={handleKakaoPresetChange}
             onSendInboxEmail={handleSendInboxEmail}
@@ -2384,7 +3202,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
             onConvertAnonToClient={handleConvertAnonToClient}
             recommendedDeals={recommendedDeals}
             onApplyRecommendedDeal={handleApplyRecommendedDeal}
-            aiReplyLoading={aiReplyLoading}
+            aiReplyLoading={activeAiReplyLoading}
             aiReplyCount={aiReplyHistory.length}
           />
         }
@@ -2394,8 +3212,13 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
             activeInboxUnitId={activeInboxUnitId}
             busyAction={busyAction}
             callNote={callNote}
-            onCallNoteChange={setCallNote}
+            callbackAt={callbackAt}
+            callbackAction={callbackAction}
+            onCallNoteChange={handleCallNoteDraftChange}
+            onCallbackAtChange={handleCallbackAtDraftChange}
+            onCallbackActionChange={handleCallbackActionDraftChange}
             onSaveCallNote={handleAddCallNote}
+            onUpdateCallbackStatus={handleUpdateCallbackStatus}
             confirmLockOpen={confirmLockOpen}
             lockEntireBuilding={lockEntireBuilding}
             correctionNoticeOpen={correctionNoticeOpen}
@@ -2489,12 +3312,15 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
         existingThreads={threads}
         busyAction={busyAction}
         dialogTitle={newClientDialogTitle}
+        isAnonConversion={isAnonConversionModal}
+        onLinkExistingClient={handleLinkExistingClient}
         onSwitchToBulkImport={() => setBulkImportOpen(true)}
         onChange={(patch) =>
           setNewClientForm((prev) => ({ ...prev, ...patch }))
         }
         onClose={() => {
           anonConversionSourceRef.current = null;
+          setIsAnonConversionModal(false);
           setShowNewClientModal(false);
           setNewClientDialogTitle("신규 고객 등록");
         }}

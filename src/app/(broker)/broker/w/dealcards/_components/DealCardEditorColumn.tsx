@@ -4,9 +4,13 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Card4ConfirmCard } from "@/components/broker/deal-card/Card4ConfirmCard";
-import { PairedMemoTopCard } from "@/components/broker/deal-card/PairedMemoTopCard";
+import {
+  PairedMemoTopCard,
+  type SelectiveMemoApplyPrompt,
+} from "@/components/broker/deal-card/PairedMemoTopCard";
 import type { PreviewLifecycleState } from "@/components/workspace/preview-sync/useEditorPreviewSync";
 import type { Card4Data, DealCardGenerationSource } from "@/lib/deal-card/card4-schema";
+import type { DealCardFieldDiff } from "@/lib/deal-card/readiness";
 import {
   reconcileCard4WithLinkedIm,
   type LinkedImSpecSummary,
@@ -31,9 +35,21 @@ export interface DealCardEditorColumnProps {
   editorTargetId: string;
   effectiveCard4: Card4Data;
   publishedHeadline?: string | null;
+  fieldDiffs?: DealCardFieldDiff[];
   previewLifecycle?: PreviewLifecycleState;
   liveUrl?: string | null;
   publishError?: { message: string; code?: string } | null;
+  isTargetMissing?: boolean;
+  onPickOtherFromMissing?: () => void;
+  onNewMemoFromMissing?: () => void;
+  managementName?: string;
+  internalCode?: string;
+  onPrivateMetaChange?: (patch: { managementName?: string; internalCode?: string }) => void;
+  selectiveApplyPrompt?: SelectiveMemoApplyPrompt | null;
+  onLogDelivery?: (note?: string) => Promise<void> | void;
+  returnToPreSendLabel?: string | null;
+  onReturnToPreSend?: () => void;
+  onPreviewPoint?: (pointIndex: 0 | 1 | 2) => void;
   onResyncPublished?: () => void;
   onCopyLiveUrl?: (url: string) => void;
   onCreateNew: () => void;
@@ -67,9 +83,21 @@ export function DealCardEditorColumn({
   editorTargetId,
   effectiveCard4,
   publishedHeadline,
+  fieldDiffs,
   previewLifecycle,
   liveUrl,
   publishError,
+  isTargetMissing = false,
+  onPickOtherFromMissing,
+  onNewMemoFromMissing,
+  managementName = "",
+  internalCode = "",
+  onPrivateMetaChange,
+  selectiveApplyPrompt = null,
+  onLogDelivery,
+  returnToPreSendLabel = null,
+  onReturnToPreSend,
+  onPreviewPoint,
   onResyncPublished,
   onCopyLiveUrl,
   onCreateNew,
@@ -87,6 +115,9 @@ export function DealCardEditorColumn({
   justRefilledTick = 0,
 }: DealCardEditorColumnProps) {
   const [showRefilledHighlight, setShowRefilledHighlight] = useState(false);
+  const [deliveryNoteInput, setDeliveryNoteInput] = useState("");
+  const [showDeliveryForm, setShowDeliveryForm] = useState(false);
+  const [isLoggingDelivery, setIsLoggingDelivery] = useState(false);
   const imReconciliation = reconcileCard4WithLinkedIm(effectiveCard4, linkedImSummary);
 
   useEffect(() => {
@@ -100,6 +131,47 @@ export function DealCardEditorColumn({
     }, 3000);
     return () => window.clearTimeout(timer);
   }, [justRefilledTick]);
+
+  if (isTargetMissing) {
+    return (
+      <div
+        data-testid="dealcard-missing-target-state"
+        role="alert"
+        className="rounded-2xl border border-amber-300 bg-amber-50 p-6 text-center space-y-4"
+      >
+        <div className="space-y-1.5">
+          <p className="text-lg font-extrabold text-amber-950 break-keep">
+            이 매물을 찾을 수 없습니다 (삭제되었거나 보관함으로 이동됨)
+          </p>
+          <p className="text-sm font-medium text-amber-900 break-keep">
+            다른 매물을 잘못 덮어쓰지 않도록 자동 선택하지 않았습니다. 아래에서 원하는 작업을 골라 주세요.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center justify-center gap-2.5">
+          {onPickOtherFromMissing && (
+            <button
+              type="button"
+              data-testid="dealcard-missing-pick-other-btn"
+              onClick={onPickOtherFromMissing}
+              className="min-h-[44px] px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-900 text-sm font-bold cursor-pointer"
+            >
+              목록에서 다른 매물 고르기
+            </button>
+          )}
+          {onNewMemoFromMissing && (
+            <button
+              type="button"
+              data-testid="dealcard-missing-new-memo-btn"
+              onClick={onNewMemoFromMissing}
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-sm font-bold cursor-pointer"
+            >
+              새 매물 메모 남기기
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   const showInlineStatusStrip = Boolean(
     activeItem?.status === "sent" || previewLifecycle === "published_dirty" || publishError
@@ -137,7 +209,7 @@ export function DealCardEditorColumn({
                       </button>
                     )}
                   </div>
-                  {(publishedHeadline?.trim() || effectiveCard4.headline?.trim()) && (
+                  {(publishedHeadline?.trim() || effectiveCard4.headline?.trim() || (fieldDiffs && fieldDiffs.length > 0)) && (
                     <div
                       data-testid="dealcard-inline-title-diff"
                       className="rounded-xl border border-amber-300/90 bg-white/90 px-3 py-2 text-sm leading-snug text-slate-900 space-y-0.5"
@@ -155,16 +227,37 @@ export function DealCardEditorColumn({
                             <span className="font-extrabold">「{effectiveCard4.headline.trim()}」</span>
                           </p>
                         )}
+                      {(fieldDiffs || [])
+                        .filter((d) => d.label !== "한 줄 제목")
+                        .map((diff) => (
+                          <p key={diff.label} className="break-keep">
+                            <span className="font-bold text-slate-800">{diff.label}:</span>{" "}
+                            <span className="text-emerald-800 font-semibold">{diff.liveValue || "(비어 있음)"}</span>{" "}
+                            <span aria-hidden="true">→</span>{" "}
+                            <span className="text-amber-900 font-extrabold">{diff.draftValue || "(비어 있음)"}</span>
+                          </p>
+                        ))}
                     </div>
                   )}
                 </div>
               ) : (
-                <p
-                  data-testid="dealcard-inline-published-clean-label"
-                  className="text-sm font-bold"
-                >
-                  {TERMS.statusReflectedOnCustomer} · 고객에게 보낸 공개 링크가 활성화되어 있습니다.
-                </p>
+                <div className="space-y-2">
+                  <p
+                    data-testid="dealcard-inline-published-clean-label"
+                    className="text-sm font-bold"
+                  >
+                    {TERMS.statusPublished} · 링크 공개 중 ({TERMS.statusReflectedOnCustomer})
+                  </p>
+                  {Array.isArray(activeItem?.deliveryLogs) && activeItem.deliveryLogs.length > 0 && (
+                    <p
+                      data-testid="dealcard-delivery-log-summary"
+                      className="text-sm font-medium text-emerald-900"
+                    >
+                      전달 기록됨 ({activeItem.deliveryLogs.length}회 · 최근:{" "}
+                      {activeItem.deliveryLogs[0]?.recipientNote || "직접 기록"})
+                    </p>
+                  )}
+                </div>
               )}
 
               {liveUrl && (
@@ -247,6 +340,142 @@ export function DealCardEditorColumn({
         </div>
       )}
 
+      {returnToPreSendLabel && onReturnToPreSend && (
+        <div
+          data-testid="dealcard-return-to-presend-chip"
+          className="rounded-xl border border-blue-300 bg-blue-50 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2"
+        >
+          <span className="text-sm font-bold text-blue-950">
+            수정 후 카톡 보내기 확인 창으로 바로 돌아갈 수 있습니다 ({returnToPreSendLabel})
+          </span>
+          <button
+            type="button"
+            onClick={onReturnToPreSend}
+            className="min-h-[44px] px-3.5 py-1.5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-sm font-bold cursor-pointer shrink-0"
+          >
+            ← 확인 창으로 돌아가기
+          </button>
+        </div>
+      )}
+
+      {!isAwaitingMemoGeneration && activeItem && !selectedMemoOnly && (
+        <div
+          data-testid="dealcard-private-meta-bar"
+          className="rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 space-y-2"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-sm font-bold text-[#334155]">
+              🔒 나만 보는 매물 관리명·코드 (고객에게 절대 비노출)
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              {previewLifecycle === "published_dirty" && (
+                <button
+                  type="button"
+                  data-testid="dealcard-quick-diff-btn"
+                  onClick={() => {
+                    window.dispatchEvent(
+                      new CustomEvent("workspace:open-preview", {
+                        detail: { focusSelector: '[data-testid="preview-causality-bar"]' },
+                      })
+                    );
+                  }}
+                  className="min-h-[44px] px-3 py-1 rounded-md border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-950 text-sm font-bold cursor-pointer"
+                >
+                  고객 화면과 차이 보기
+                </button>
+              )}
+              <a
+                href={`/broker/w/im?buildingId=${encodeURIComponent(liveCanonicalId || activeItem.id)}`}
+                data-testid="dealcard-quick-im-link"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                  e.preventDefault();
+                  onOpenImForBuilding(liveCanonicalId || activeItem.id);
+                }}
+                className="min-h-[44px] px-3 py-1 rounded-md border border-[#CBD5E1] bg-slate-50 hover:bg-slate-100 text-[#0F172A] text-sm font-semibold inline-flex items-center cursor-pointer"
+              >
+                {linkedImSummary ? "연결된 IM 열기" : "IM 만들기"}
+              </a>
+            </div>
+          </div>
+          {onPrivateMetaChange && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <input
+                type="text"
+                data-testid="dealcard-private-management-name-input"
+                aria-label="나만 보는 매물 관리명"
+                value={managementName}
+                onChange={(e) => onPrivateMetaChange({ managementName: e.target.value })}
+                placeholder="내 관리 별칭 (예: 서교동 김대표 매물)"
+                className="min-h-[44px] rounded-md border border-[#CBD5E1] bg-slate-50 px-3 py-1.5 text-sm font-medium text-[#0F172A]"
+              />
+              <input
+                type="text"
+                data-testid="dealcard-private-internal-code-input"
+                aria-label="내부 매물 코드"
+                value={internalCode}
+                onChange={(e) => onPrivateMetaChange({ internalCode: e.target.value })}
+                placeholder="내부 관리 코드 (예: DC-204)"
+                className="min-h-[44px] rounded-md border border-[#CBD5E1] bg-slate-50 px-3 py-1.5 text-sm font-medium text-[#0F172A]"
+              />
+            </div>
+          )}
+          {activeItem.status === "sent" && onLogDelivery && (
+            <div className="pt-1 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+              <div className="text-sm font-medium text-[#475569]">
+                {Array.isArray(activeItem.deliveryLogs) && activeItem.deliveryLogs.length > 0
+                  ? `전달 기록됨 (${activeItem.deliveryLogs.length}회${
+                      activeItem.deliveryLogs[0]?.recipientNote
+                        ? ` · ${activeItem.deliveryLogs[0].recipientNote}`
+                        : ""
+                    })`
+                  : "아직 직접 남긴 전달 기록이 없습니다 (링크 발행과 별도)"}
+              </div>
+              {!showDeliveryForm ? (
+                <button
+                  type="button"
+                  data-testid="dealcard-log-delivery-btn"
+                  onClick={() => setShowDeliveryForm(true)}
+                  className="min-h-[44px] px-3 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-sm font-bold text-[#0F172A] cursor-pointer"
+                >
+                  전달 기록 남기기
+                </button>
+              ) : (
+                <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
+                  <input
+                    type="text"
+                    data-testid="dealcard-delivery-note-input"
+                    value={deliveryNoteInput}
+                    onChange={(e) => setDeliveryNoteInput(e.target.value)}
+                    placeholder="누구에게 보냈는지 메모 (선택)"
+                    className="min-h-[44px] flex-1 sm:w-52 rounded-md border border-[#CBD5E1] px-2.5 py-1 text-sm"
+                  />
+                  <button
+                    type="button"
+                    data-testid="dealcard-delivery-log-submit-btn"
+                    disabled={isLoggingDelivery}
+                    onClick={async () => {
+                      setIsLoggingDelivery(true);
+                      try {
+                        await onLogDelivery(deliveryNoteInput.trim() || undefined);
+                        setDeliveryNoteInput("");
+                        setShowDeliveryForm(false);
+                      } finally {
+                        setIsLoggingDelivery(false);
+                      }
+                    }}
+                    className="min-h-[44px] px-3 py-1 rounded-md bg-[#0F172A] text-white text-sm font-bold cursor-pointer"
+                  >
+                    기록 저장
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
       <PairedMemoTopCard
         mode={isAwaitingMemoGeneration ? "capture" : "paired"}
         memoText={activeMemoText}
@@ -262,6 +491,7 @@ export function DealCardEditorColumn({
         memoSaveStatus={memoSaveStatus}
         generationSource={activeGenerationSource}
         textareaRef={memoTextareaRef}
+        selectiveApplyPrompt={selectiveApplyPrompt}
       />
 
       <div
@@ -297,7 +527,7 @@ export function DealCardEditorColumn({
               <p className="text-sm font-bold leading-snug break-keep">
                 연결된 IM 제원({imReconciliation.summaryLabel})과 딜카드 표기가 다릅니다.
               </p>
-              <p className="text-xs font-medium text-amber-900 break-keep">
+              <p className="text-sm font-medium text-amber-900 break-keep">
                 {imReconciliation.reasons.join(" · ")}
               </p>
             </div>
@@ -329,6 +559,7 @@ export function DealCardEditorColumn({
               : undefined
           }
           onFocusUnit={onFocusEditorUnit}
+          onPreviewPoint={onPreviewPoint}
         />
 
         {!isAwaitingMemoGeneration && activeItem && (() => {

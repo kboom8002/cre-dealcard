@@ -1,0 +1,935 @@
+import { describe, expect, it } from "vitest";
+import { finalizeDealCardCopyLine } from "@/lib/deal-card/ai-copy-finalize";
+import { parseMemoIntoCard4 } from "@/lib/deal-card/memo-pairing";
+import {
+  clusterArticlesIntoFiveIssues,
+  isBodylessNewsStub,
+} from "@/domain/magazine/issue-clustering";
+import { buildDefaultMonthlyGraphicPair } from "@/domain/magazine/monthly-stats-hydration";
+import {
+  hasUnanchoredMultiplierClaim,
+  isCreRelevantArticle,
+} from "@/domain/magazine/news-channels";
+import {
+  ensureTwoSentenceAxiosBrief,
+  normalizeMagazineEditorialCopy,
+  repairAxiosClusterOutputBlock,
+  repairCommentOutputBlock,
+  repairDraftOutputBlock,
+  repairExtrinsicEntityAndPartialScope,
+} from "@/ai/prompts/magazine-taskflow";
+import {
+  finalizeNewsletterDealCommentSSOT,
+  normalizeNewsletterDealAreaLabel,
+} from "@/domain/magazine/deal-bridge-composer";
+import type {
+  Live14CaseShowcaseDataset,
+  LiveDealCardCaseRecord,
+  LiveNewsletterCaseRecord,
+} from "@/lib/qa/live-14case-showcase-types";
+import {
+  lintDealCardRecordV2,
+  lintLiveDatasetV2,
+  lintNewsletterRecordV2,
+  selectSmartCouncilSubset,
+} from "@/lib/qa/live-pipeline-v2-linter";
+
+function makeCleanDeal(id = "DC-GEN2-01", overrides: Partial<LiveDealCardCaseRecord> = {}): LiveDealCardCaseRecord {
+  return {
+    id,
+    category: "dealcard",
+    title: "신사동 근생",
+    subtitle: "만실 수익형",
+    auditFocus: "블라인드 검증",
+    rawWildMemo: "강남구 신사동 612-8 청담빌딩 / 25m 대로변 / 2016년 준공 / 월세 3,450만 / 자주식 주차 6대 / 매가 135억",
+    forbiddenBlindTokens: ["612-8", "청담빌딩"],
+    parsedBaselineCard4: {
+      region: "강남구 신사동",
+      use: "근린생활시설",
+      area: "연면적 200평대",
+      priceBand: "130억대",
+      headline: "가로수길 인접 수익형 근생",
+      posture: "income",
+      points: [
+        "월 임대료 3,400만원대 확보",
+        "2010년대 준공·상태 양호",
+        "자주식 주차 5대 이상 확보",
+      ],
+      provenance: { points: ["public", "broker", "ai"] },
+      card4_version: 1,
+    },
+    finalCard4: {
+      region: "강남구 신사동",
+      use: "근린생활시설",
+      area: "연면적 200평대",
+      priceBand: "130억대",
+      headline: "신사 가로수길 이면 만실 근생",
+      posture: "income",
+      points: [
+        "월 임대료 3,400만원대 확보",
+        "2010년대 준공, 외관 관리 양호",
+        "자주식 주차 5대 이상 확보",
+      ],
+      provenance: { points: ["public", "broker", "ai"] },
+      card4_version: 1,
+    },
+    pointCandidates: [],
+    aiSource: "llm",
+    modelSlug: "gpt-5.4-mini",
+    latencyMs: 500,
+    warnings: [],
+    oracles: [{ id: "DC-OR-01", label: "직출", passed: true, detail: "ok", severity: "S0" }],
+    ...overrides,
+  };
+}
+
+function makeCleanNewsletter(
+  id = "NL-GEN2-M1",
+  overrides: Partial<LiveNewsletterCaseRecord> = {},
+): LiveNewsletterCaseRecord {
+  const deals = [makeCleanDeal("DC-GEN2-01")];
+  return {
+    id,
+    category: "newsletter",
+    title: "월간 브리핑",
+    subtitle: "실측 + 차트",
+    auditFocus: "제목 호응 및 차트",
+    cadence: "monthly",
+    toneStance: "neutral",
+    voicePreset: "calm_advisor",
+    audienceRole: "buyer",
+    defaultFontScale: "normal",
+    yearMonthLabel: "2026년 12월",
+    issueDate: "2026-12-12",
+    monthlyRegion: "ybd",
+    preferredRegions: ["여의도"],
+    preferredChannels: ["real_estate", "economy_finance", "tax_wealth", "culture_lifestyle", "commercial_trend"],
+    brokerName: "박중개",
+    brokerOffice: "테스트중개법인",
+    brokerPhone: "02-555-0101",
+    rawCandidateArticles: [],
+    monthlyCharts: [
+      {
+        id: "c1",
+        regionKey: "ybd",
+        regionLabel: "여의도권",
+        chartType: "molit_tx_price_trend",
+        title: "여의도권 통건물 월별 실거래 건수 추이",
+        subtitle: "월별 통건물 실거래 추이",
+        authorityLabel: "국토교통부 실거래가 공개시스템",
+        asOf: "2026 하반기 참고",
+        unit: "만원/평",
+        highlightMetric: {
+          label: "RC조 참고 공사비",
+          value: "RC조 기준 평당 980만 원",
+          deltaText: "골조+기본마감 기준 · 실견적 별도",
+          tone: "neutral",
+        },
+        series: [
+          { label: "철골조", primaryValue: 1100, displayPrimary: "1,100만" },
+          { label: "RC조", primaryValue: 980, displayPrimary: "980만" },
+        ],
+        buyerImplication: "수선비 사전 반영",
+      },
+      {
+        id: "c2",
+        regionKey: "ybd",
+        regionLabel: "여의도권",
+        chartType: "bok_loan_rate_cap_spread",
+        title: "여의도권 금리·수익률 비교 참고치",
+        subtitle: "금리 vs 수익률 비교",
+        authorityLabel: "한은 기준금리(26.11.26) · 당사 기준 참고표",
+        asOf: "시장 기준 참고치 기준",
+        unit: "%",
+        highlightMetric: {
+          label: "예시 대출금리 · 여의도권 예상 임대수익률",
+          value: "대출금리 연 4.20% · 임대수익률 연 3.80%",
+          deltaText: "예시 대출금리가 임대수익률보다 0.40%p 높음",
+          tone: "neutral",
+        },
+        series: [
+          { label: "대출금리", primaryValue: 4.2, displayPrimary: "4.20%" },
+          { label: "수익률", primaryValue: 3.8, displayPrimary: "3.80%" },
+        ],
+        buyerImplication: "대출 조건 보수 점검",
+      },
+    ],
+    headline: "연준 금리 기조 속 여의도 프라임 임차 안정 주목",
+    briefingBody: [
+      "• 여의도권 중소형 빌딩 거래액이 전월의 약 2배 수준으로 집계됐습니다.",
+      "• 기업대출 금리 변동에 따라 자기자본 비중별 수익률 차이를 따져봐야 합니다.",
+      "• 법인 임차 비율이 높은 건물 중심으로 매수 문의가 이어집니다.",
+    ].join("\n"),
+    unitIssues: [
+      {
+        id: "i1",
+        title: "여의도 오피스빌딩 거래액 4,230억 원 기록",
+        brief: "여의도 권역 오피스 거래액이 전월의 약 2배로 증가했습니다. 차입 비용과 임차 구조를 함께 비교해 볼 수 있습니다.",
+        memoTone: "sky",
+        channel: "real_estate",
+        sentiment: "neutral",
+        sources: ["경제신문"],
+      },
+      {
+        id: "i2",
+        title: "기준금리 연 3.25% 유지, 대출 차환 여건 점검",
+        brief: "한국은행 기준금리가 연 3.25%로 유지되며 금융권 조달 여건이 엇갈렸습니다. 고금리 차환 시 이자 부담을 먼저 살필 필요가 있습니다.",
+        memoTone: "amber",
+        channel: "economy_finance",
+        sentiment: "neutral",
+        sources: ["금융일보"],
+      },
+      {
+        id: "i3",
+        title: "상증세법 제60조 감정평가 평가기간 기준 안내",
+        brief: "상증세법 제60조 기준 평가기간은 증여일 전 6개월·후 3개월입니다. 기간 밖 사후 감정가 인정 요건도 함께 확인해야 합니다.",
+        memoTone: "peach",
+        channel: "tax_wealth",
+        sentiment: "neutral",
+        sources: ["조세경제"],
+      },
+      {
+        id: "i4",
+        title: "한강 수변 야간 개방 문화공간 방문 증가",
+        brief: "한강 수변 문화시설이 밤 11시까지 여는 프로그램을 확대했습니다. 저녁 시간대 역세권 상권 유동 변화를 가늠할 사례입니다.",
+        memoTone: "lavender",
+        channel: "culture_lifestyle",
+        sentiment: "bullish",
+        sources: ["문화일보"],
+      },
+      {
+        id: "i5",
+        title: "성수 무신사 매장 조성 비용 예산 대비 10% 절감",
+        brief: "무신사 매장 조성 비용은 예산 대비 10% 절감됐다고 밝혔습니다. 리모델링 검토 시 초기 설계 단계의 예산 검증이 중요합니다.",
+        memoTone: "mint",
+        channel: "commercial_trend",
+        sentiment: "bullish",
+        sources: ["유통뉴스"],
+      },
+    ],
+    selectedDeals: [
+      {
+        id: deals[0].id,
+        title: deals[0].finalCard4.headline || "신사 근생",
+        address: "서울특별시 강남구 신사동",
+        areaSignal: "강남구 신사동",
+        assetType: "근린생활시설",
+        price: "130억대",
+        priceBand: "130억대",
+        areaLabel: "연면적 200평대",
+        yield: "연 3.8%",
+        photoUrl: "",
+      },
+    ],
+    dealComments: {
+      "DC-GEN2-01": "신사동 대로변에서 월 3,400만원대 임대료가 확인되는 만실 근생입니다. 자주식 주차 5대 이상으로 임차 선호도가 높습니다.",
+    },
+    clusterUsedFallback: false,
+    modelSlug: "gpt-5.4-mini",
+    latencyMs: 900,
+    warnings: [],
+    oracles: [{ id: "NL-OR-01", label: "직출", passed: true, detail: "ok", severity: "S0" }],
+    ...overrides,
+  };
+}
+
+describe("Wave 1 SSOT: finalizeDealCardCopyLine & L0 Pre-LLM Linter", () => {
+  it("finalizeDealCardCopyLine: 리모델링 연도 구간화·프랜차이즈 중립화·협의 기회 실격을 일관 적용한다", () => {
+    const remodeled = finalizeDealCardCopyLine("2022년 외관 리모델링 완료", {
+      isHeadline: false,
+      region: "마포구 서교동",
+      use: "근린생활시설",
+      factContext: "2022년 외관 리모델링 2020년대",
+    });
+    expect(remodeled.line).toContain("2020년대 외관 리모델링");
+    expect(remodeled.line).not.toContain("2022년");
+
+    const franchise = finalizeDealCardCopyLine("1층 대형 프랜차이즈가 임차 중", {
+      isHeadline: false,
+      region: "강남구 신사동",
+      use: "근린생활시설",
+      factContext: "1층 대형 프랜차이즈",
+    });
+    expect(franchise.line).toContain("대형 브랜드 매장이 입점");
+    expect(franchise.line).not.toContain("대형 프랜차이즈");
+
+    const opportunity = finalizeDealCardCopyLine("합리적 매입 조건 협의 기회", {
+      isHeadline: false,
+      region: "강동구 천호동",
+      use: "근린생활시설",
+      factContext: "매입 조건 협의",
+    });
+    expect(opportunity.line).toBe("");
+
+    const trophyHeadline = finalizeDealCardCopyLine("국회의사당역 지상 임대층 만실 빌딩", {
+      isHeadline: true,
+      region: "여의도권",
+      use: "업무시설",
+      factContext: "여의도권 국회의사당역 법인 임차 오피스",
+    });
+    expect(trophyHeadline.line).not.toContain("국회의사당역");
+    expect(trophyHeadline.line).toContain("여의도권");
+  });
+
+  it("lintDealCardRecordV2 & lintNewsletterRecordV2: 정상 v2 레코드는 P0 위반 0건으로 통과한다", () => {
+    const dc = makeCleanDeal();
+    const dealMap = new Map([[dc.id, dc]]);
+    const nl = makeCleanNewsletter();
+
+    const dcViolations = lintDealCardRecordV2(dc).filter((v) => v.severity === "P0");
+    const nlViolations = lintNewsletterRecordV2(nl, dealMap).filter((v) => v.severity === "P0");
+    expect(dcViolations).toEqual([]);
+    expect(nlViolations).toEqual([]);
+  });
+
+  it("L0 Linter: 경품/스탬프투어·v2026-H2·60조 약칭·정밀연도·자주식 창작 결함을 각각 해당 ruleId로 적발한다", () => {
+    const badDeal = makeCleanDeal("DC-BAD", {
+      rawWildMemo: "서초구 양재동 110-5 / 기계식 주차 14대 / 공실 포함",
+      forbiddenBlindTokens: ["110-5"],
+      finalCard4: {
+        region: "서초구 양재동",
+        use: "근린생활시설",
+        area: "연면적 200평대",
+        priceBand: "95억",
+        headline: "양재동 110-5 전 층 만실 빌딩",
+        posture: "income",
+        points: [
+          "2022년 외관 리모델링 완료",
+          "자주식 주차 14대 확보",
+          "매입 조건 협의 기회",
+        ],
+        provenance: { points: ["public", "broker", "ai"] },
+        card4_version: 1,
+      },
+    });
+    const dcRuleIds = new Set(lintDealCardRecordV2(badDeal).map((v) => v.ruleId));
+    expect(dcRuleIds.has("L0-DC-01")).toBe(true);
+    expect(dcRuleIds.has("L0-DC-03")).toBe(true);
+    expect(dcRuleIds.has("L0-DC-04")).toBe(true);
+    expect(dcRuleIds.has("L0-DC-06")).toBe(true);
+
+    const badNl = makeCleanNewsletter("NL-BAD", {
+      monthlyCharts: [
+        {
+          id: "bad-c",
+          regionKey: "ybd",
+          regionLabel: "여의도권",
+          chartType: "bok_loan_rate_cap_spread",
+          title: "금리 비교",
+          subtitle: "비교",
+          authorityLabel: "당사 기준표 v2026-H2",
+          asOf: "참고",
+          unit: "%",
+          highlightMetric: {
+            label: "비교",
+            value: "연 4.2%",
+            deltaText: "대출금리가 0.40%p 높음 (가정치)",
+            tone: "neutral",
+          },
+          series: [
+            { label: "A", primaryValue: 4.2, displayPrimary: "4.20%" },
+          ],
+          buyerImplication: "점검",
+        },
+      ],
+      unitIssues: [
+        {
+          id: "bad-1",
+          title: "서울윈터페스티벌 스탬프 투어 경품 증정",
+          brief: "60조 관련 평가기간 전후 6개월 기준이며 치킨 등 경품 이벤트가 열립니다. 참고 가능합니다",
+          memoTone: "sky",
+          channel: "economy_finance", // wrong tone for economy_finance
+          sentiment: "neutral",
+          sources: ["https://example.com/news"],
+        },
+      ],
+    });
+    const nlRuleIds = new Set(lintNewsletterRecordV2(badNl).map((v) => v.ruleId));
+    expect(nlRuleIds.has("L0-NL-01")).toBe(true);
+    expect(nlRuleIds.has("L0-NL-02")).toBe(true);
+    expect(nlRuleIds.has("L0-NL-03")).toBe(true);
+    expect(nlRuleIds.has("L0-NL-05")).toBe(true);
+    expect(nlRuleIds.has("L0-NL-06")).toBe(true);
+    expect(nlRuleIds.has("L0-NL-07")).toBe(true);
+    expect(nlRuleIds.has("L0-NL-09")).toBe(true);
+  });
+
+  it("lintLiveDatasetV2 & selectSmartCouncilSubset: 14종에서 <=12건 고위험/경계 샘플을 선별한다", () => {
+    const dealCardCases = Array.from({ length: 8 }, (_, idx) =>
+      makeCleanDeal(`DC-GEN2-0${idx + 1}`),
+    );
+    const newsletterCases = [
+      makeCleanNewsletter("NL-GEN2-D1", { cadence: "daily", monthlyCharts: [], unitIssues: makeCleanNewsletter().unitIssues.slice(0, 3) }),
+      makeCleanNewsletter("NL-GEN2-D2", { cadence: "daily", monthlyCharts: [], unitIssues: makeCleanNewsletter().unitIssues.slice(0, 3), selectedDeals: [], dealComments: {} }),
+      makeCleanNewsletter("NL-GEN2-W1", { cadence: "weekly", monthlyCharts: [] }),
+      makeCleanNewsletter("NL-GEN2-W2", { cadence: "weekly", monthlyCharts: [] }),
+      makeCleanNewsletter("NL-GEN2-M1", { cadence: "monthly" }),
+      makeCleanNewsletter("NL-GEN2-M2", { cadence: "monthly", defaultFontScale: "xlarge", headline: "성동 여의도 임대수익률 동향 점검" }),
+    ];
+    const ds: Live14CaseShowcaseDataset = {
+      generatedAt: "2026-12-12T00:00:00Z",
+      generatorCommand: "test",
+      modelSlug: "gpt-5.4-mini",
+      liveNewsFetchedCount: 50,
+      naverApiCount: 20,
+      rssCount: 20,
+      dbPoolCount: 10,
+      newsletterCases,
+      dealCardCases,
+    };
+
+    const lint = lintLiveDatasetV2(ds);
+    expect(lint.passed).toBe(true);
+    expect(lint.p0Count).toBe(0);
+
+    const subset = selectSmartCouncilSubset(ds, { maxCases: 12 });
+    expect(subset.selectedNewsletterIds).toHaveLength(6);
+    expect(subset.selectedDealCardIds).toHaveLength(6);
+    expect(subset.selectedAllIds.length).toBeLessThanOrEqual(12);
+  });
+
+  it("SSOT 보강 회귀: ensureTwoSentenceAxiosBrief · 표지 이번 주 제거 · 0.25%포인트 비오탐 · 구간화 숫자 인정", () => {
+    const twoSent = ensureTwoSentenceAxiosBrief(
+      "빌딩온부동산중개의 국토교통부 실거래가 분석에서 서울 꼬마빌딩은 약세로 돌아선 반면 중대형 빌딩은 상대적 강세를 보였습니다.",
+      "real_estate",
+    );
+    expect(twoSent.split(/(?<=[.!?])\s+/).filter(Boolean).length).toBeGreaterThanOrEqual(2);
+    expect(twoSent.length).toBeLessThanOrEqual(96);
+
+    const draft = repairDraftOutputBlock(
+      {
+        headline: "이번 주 서울 꼬마빌딩 약세, 중대형과 온도차",
+        briefingBody: "• 서울 꼬마빌딩 거래가 약세를 보였습니다.",
+      },
+      "서울 꼬마빌딩 약세 중대형 빌딩 상대적 강세",
+      { monthLabel: "2026년 12월", preferredRegions: ["여의도"] },
+    );
+    expect(draft.result.headline.startsWith("이번 주 ")).toBe(false);
+
+    // Fed 0.25%포인트 must NOT trigger L0-NL-10 value_add 0.x% violation
+    const devDeal = makeCleanDeal("DC-GEN2-04", {
+      rawWildMemo: "성수동1가 656-18 신축부지 대지 140평 용적률 400% 매가 168억",
+      finalCard4: {
+        region: "성동구 성수동1가",
+        use: "신축부지",
+        area: "대지 100평대",
+        priceBand: "160억대",
+        headline: "성수동1가 명도 협의 완료 신축부지",
+        posture: "value_add",
+        points: ["대지 100평대 정방형 코너", "용적률 400% 신축 적지", "기존 건물 명도 협의 완료"],
+        provenance: { points: ["public", "broker", "ai"] },
+        card4_version: 1,
+      },
+    });
+    const nlWithFedRate = makeCleanNewsletter("NL-GEN2-M2", {
+      headline: "한미 금리차 1%포인트, 이자 부담",
+      unitIssues: makeCleanNewsletter().unitIssues.map((u, idx) =>
+        idx === 0 ? { ...u, title: "미 연준 금리 0.25%포인트 인상", brief: "연준이 금리를 0.25%포인트 올렸습니다. 대출 이자를 살펴야 합니다." } : u,
+      ),
+      selectedDeals: [
+        {
+          id: "DC-GEN2-04",
+          title: "서울숲 신축부지",
+          address: "성동구 성수동1가",
+          areaSignal: "성동구 성수동1가",
+          assetType: "신축부지",
+          price: "160억대",
+          priceBand: "160억대",
+          areaLabel: "대지 100평대",
+          yield: "-",
+          photoUrl: "",
+        },
+      ],
+      dealComments: {
+        "DC-GEN2-04": "성수동1가 160억대 신축부지는 명도 협의도 완료됐습니다. 보유 건물 가치를 가늠할 사례입니다.",
+      },
+    });
+    const violations = lintNewsletterRecordV2(nlWithFedRate, new Map([[devDeal.id, devDeal]]));
+    expect(violations.filter((v) => v.ruleId === "L0-NL-10")).toEqual([]);
+
+    // Broad zone station leak protection in recommendation comments
+    const trophyComment = repairCommentOutputBlock(
+      "국회의사당역 도보 5분의 390억대 건물입니다. 지상 임대층 만실입니다.",
+      "주력 권역/지역: 여의도권\n가격대: 390억대\n대상 매물명: 여의도권 법인 임차 빌딩 도보 5분",
+    );
+    expect(trophyComment.comment).not.toContain("국회의사당역");
+    expect(trophyComment.comment).toContain("여의도권");
+
+    // Truncated percent-unit headline guard (both repair & linter catch)
+    const truncatedDraft = repairDraftOutputBlock(
+      { headline: "미 금리 0.25%포인트", briefingBody: "• 미 연준이 금리를 0.25%포인트 인상했습니다." },
+      "미 금리 0.25%포인트 인상",
+      { monthLabel: "2026년 12월", preferredRegions: ["성수"], maxHeadlineChars: 24 },
+    );
+    expect(truncatedDraft.result.headline).not.toMatch(/%포인트$/);
+    const badPctRule = lintNewsletterRecordV2(makeCleanNewsletter("NL-TRUNC", { headline: "미 금리 0.25%포인트" }));
+    expect(badPctRule.some((v) => v.ruleId === "L0-NL-08")).toBe(true);
+  });
+
+  it("Round 2 SSOT 방어: 지하 창고 오탐 차단 · 오피스/임대형 용도 정직화 · 사옥 연면적 우선 · 양면도로/현금흐름/어절중복 정제", () => {
+    const dc1 = parseMemoIntoCard4(
+      "강남구 대치동 912-14 청솔타워 / 1층 블루보틀, 2~5층 입시학원·의원 (B1 기계실·창고) / 대지 98평 연면적 310평 / 매가 108억",
+    );
+    expect(dc1.use).not.toBe("창고시설");
+
+    const dc7 = parseMemoIntoCard4(
+      "영등포구 여의도동 25-11 한강파이낸스타워 (CA 체결 후 상세 자료 제공) / 대지 290평 연면적 1,850평 B4~12F / 1층 시중은행, 2~12층 대기업 계열사 및 증권·자산운용사 법인 만실 / 매가 395억",
+    );
+    expect(dc7.use).toMatch(/오피스|업무시설/);
+    expect(dc7.points.join(" ")).not.toContain("임차 임차");
+    expect(dc7.points.join(" ")).not.toContain("국회의사당역");
+
+    const dc2 = parseMemoIntoCard4(
+      "마포구 서교동 441-6 / 1층 카페, 3~4층 디자인 스튜디오 임대중 / 대지 105평 연면적 290평 / 매가 92억",
+    );
+    expect(dc2.use).toBe("임대형 빌딩");
+
+    const dc3 = parseMemoIntoCard4(
+      "서초구 반포동 732-11 / 대지 130평 연면적 480평 B2~7F / 1~3층 한의원·치과·약국, 4~7층 매도 법인 사용(잔금일 명도) / 매가 185억",
+    );
+    expect(dc3.area).toContain("연면적 400평대");
+
+    const roadAndCash = finalizeDealCardCopyLine("12m·8m 코너 · 월 임대료 4,900만원대 현금흐름", {
+      isHeadline: false,
+      region: "송파구 문정동",
+      use: "임대형 빌딩",
+      factContext: "월세 4900만 4,900만원대 코너",
+    });
+    expect(roadAndCash.line).not.toMatch(/\d+m[·×]\d+m/);
+    expect(roadAndCash.line).not.toContain("현금흐름");
+
+    const dupZone = repairCommentOutputBlock(
+      "390억대 여의도권 빌딩으로 여의도권입니다. 지상 임대층은 만실입니다.",
+      "주력 권역/지역: 여의도권\n가격대: 390억대",
+    );
+    expect(dupZone.comment).not.toContain("여의도권 빌딩으로 여의도권입니다");
+
+    const compoundRent = finalizeDealCardCopyLine("월 임대료 1억 1,000만", {
+      isHeadline: false,
+      region: "여의도권",
+      use: "오피스 빌딩",
+      factContext: "월세 1억 1,500만",
+    });
+    expect(compoundRent.line).toBe("월 임대료 1억원대");
+
+    const exactAskLine = finalizeDealCardCopyLine("58억선 매매가 협의 가능", {
+      isHeadline: false,
+      region: "강동구 천호동",
+      use: "근린생활시설",
+      factContext: "매가 58억선 50억대 협의",
+    });
+    expect(exactAskLine.line).not.toContain("58억");
+    expect(exactAskLine.line).toContain("50억대");
+
+    const dongComment = repairCommentOutputBlock(
+      "문정역 도보 4분 임대형 빌딩입니다.",
+      "주력 권역/지역: 송파구 문정동\n가격대: 150억대",
+    );
+    expect(dongComment.comment).toContain("문정역");
+    expect(dongComment.comment).not.toContain("송파구이며");
+
+    const scopeFixed = repairExtrinsicEntityAndPartialScope(
+      "스틱얼터너티브자산운용이 서울 강남구 수서동 로즈데일빌딩을 약 2700억원에 인수했습니다.",
+      "서울 강남구 수서동 로즈데일빌딩의 오피스·상가 부문이 약 2700억원에 새 주인을 찾았다.",
+    );
+    expect(scopeFixed).not.toContain("스틱얼터너티브자산운용");
+    expect(scopeFixed).toContain("오피스·상가 부문");
+    expect(scopeFixed).toContain("매각됐습니다");
+  });
+
+  it("v3 6대 구조 결함 방어: 이중 연대 복원 · 조사 포함 복합금액 밴딩 · 출처 불변 잠금 · 법정 평가기간(전6/후3) · 차주 중복 제거 · 노후 기사 적발", () => {
+    // 1) Dual-decade restoration when LLM drops remodel decade
+    const dualDecade = finalizeDealCardCopyLine("1990년대 준공·외관 개선", {
+      isHeadline: false,
+      region: "마포구 서교동",
+      use: "임대형 빌딩",
+      factContext: "1996년 준공, 2023년 외관 리모델링, 승강기 유",
+    });
+    expect(dualDecade.line).toBe("1990년대 준공, 2020년대 외관 개선");
+
+    // 2) Particle-aware compound monthly rent banding in DealBridge SSOT
+    const bandedBridge = finalizeNewsletterDealCommentSSOT(
+      "여의도권 35m 대로변 오피스입니다. 지상 임대층 만실이며 현재 월 임대료는 1억 1,500만원대입니다.",
+      {
+        region: "여의도권",
+        gfaPyung: 1850,
+        isCaGatedPrimeAsset: true,
+        audienceRole: "buyer",
+      },
+    );
+    expect(bandedBridge).toContain("1억원대");
+    expect(bandedBridge).not.toContain("1,500만원대");
+    expect(normalizeNewsletterDealAreaLabel("규모 상세확인")).toBe("면적 IM 참조");
+
+    // 3) Statutory tax period & duplicate noun stem repair
+    const fixedCopy = normalizeMagazineEditorialCopy(
+      "꼬마빌딩 증여세는 증여일 전 ·후 3개월 평가기간에 따라 달라지며 취약 차주에게 차주의 자금 부담이 커질 수 있습니다.",
+    );
+    expect(fixedCopy).toContain("증여일 전 6개월·후 3개월");
+    expect(fixedCopy).not.toContain("차주에게 차주의");
+
+    // 4) Source immutability in repairAxiosClusterOutputBlock
+    const locked = repairAxiosClusterOutputBlock(
+      [
+        {
+          id: "art-1",
+          title: "수서 로즈데일빌딩 오피스·상가 부문 약 2700억원 매각",
+          brief: "강남구 수서동 로즈데일빌딩 오피스·상가 부문이 약 2700억원에 매각됐습니다. 수서권 중대형 거래 기준 사례입니다.",
+          channel: "real_estate",
+          sources: ["매일경제 부동산"], // LLM fabricated press name
+        },
+      ],
+      [
+        {
+          id: "art-1",
+          title: "수서 로즈데일빌딩 오피스·상가 2700억원에 팔렸다",
+          brief: "서울 강남구 수서동 로즈데일빌딩의 오피스·상가 부문이 약 2700억원에 새 주인을 찾았다.",
+          channel: "real_estate",
+          memoTone: "sky",
+          sentiment: "bullish",
+          sources: ["경제·업계 보도"],
+        },
+      ],
+      "서울 강남구 수서동 로즈데일빌딩의 오피스·상가 부문이 약 2700억원에 새 주인을 찾았다.",
+    );
+    expect(locked.unitIssues[0].sources).toEqual(["경제·업계 보도"]);
+
+    // 5) L0 catches stale article, fabricated source, dropped remodel decade, and '전·후 3개월'
+    const badStaleNl = makeCleanNewsletter("NL-V3-BAD", {
+      cadence: "daily",
+      issueDate: "2026-12-12",
+      monthlyCharts: [],
+      rawCandidateArticles: [
+        {
+          id: "r1",
+          title: "여의도 오피스빌딩 거래액 4,230억 원 기록",
+          summary: "여의도 거래액 집계",
+          source: "경제·업계 보도",
+          publishedAt: "2026-04-22T00:00:00Z",
+          channel: "real_estate",
+          fetchOrigin: "naver_api",
+        },
+      ],
+      unitIssues: [
+        {
+          id: "r1",
+          title: "여의도 오피스빌딩 거래액 4,230억 원 기록",
+          brief: "증여일 전·후 3개월 평가기간 기준이며 현재 월 임대료는 1억 1,500만원대입니다. 차입 조건을 함께 살펴야 합니다.",
+          memoTone: "sky",
+          channel: "real_estate",
+          sentiment: "neutral",
+          sources: ["매일경제 부동산"],
+          publishedAt: "2026-04-22T00:00:00Z",
+        },
+        makeCleanNewsletter().unitIssues[1],
+      ],
+    });
+    const nlV3Violations = lintNewsletterRecordV2(badStaleNl);
+    const nlV3Rules = new Set(nlV3Violations.map((v) => v.ruleId));
+    expect(nlV3Rules.has("L0-NL-01")).toBe(true); // stale 2026-04-22 in daily
+    expect(nlV3Rules.has("L0-NL-03")).toBe(true); // 전·후 3개월
+    expect(nlV3Rules.has("L0-NL-07")).toBe(true); // fabricated 매일경제 부동산 + 1억 1,500만원대
+
+    const droppedDecadeDeal = makeCleanDeal("DC-DROP-DECADE", {
+      rawWildMemo: "마포구 서교동 441-6 / 1996년 준공, 2023년 외관 리모델링 / 월세 2,100만 / 매가 92억",
+      finalCard4: {
+        ...makeCleanDeal().finalCard4,
+        region: "마포구 서교동",
+        use: "임대형 빌딩",
+        priceBand: "90억대",
+        points: ["현재 월 임대료 2,100만원대", "10m 도로변 접근성 확보", "1990년대 준공·외관 개선"],
+      },
+    });
+    expect(lintDealCardRecordV2(droppedDecadeDeal).some((v) => v.ruleId === "L0-DC-03")).toBe(true);
+  });
+
+  it("v3 Round 2 회귀: Policy 1-A/2-A/3-A · 스텁/무기준 배수 차단 · 부문 조사 복원 · 입주/살피십시오 교정", () => {
+    // 1) Title+URL bodyless RSS stub detection
+    expect(
+      isBodylessNewsStub({
+        title: "한국은행, 기준금리 3.25% 인상…올해 세 번째 인상",
+        summary: "한국은행, 기준금리 3.25% 인상…올해 세 번째 인상 https://www.thedailyeconomy.kr/",
+      }),
+    ).toBe(true);
+
+    // 2) Unanchored multiplier claim blocked, anchored claim allowed
+    expect(hasUnanchoredMultiplierClaim("10월 서울 오피스 거래액 10배 껑충 뛰었습니다")).toBe(true);
+    expect(
+      isCreRelevantArticle({
+        title: "10월 서울 오피스 거래액 10배 껑충",
+        summary: "부동산플래닛 분석에 따르면 서울 오피스 거래액은 10배 껑충 뛰었습니다.",
+      }),
+    ).toBe(false);
+    expect(
+      hasUnanchoredMultiplierClaim("10월 서울 오피스빌딩 거래액이 전월의 약 11.8배로 늘었습니다"),
+    ).toBe(false);
+
+    // 3) repairExtrinsicEntityAndPartialScope preserves object particle '을'
+    const scopeObj = repairExtrinsicEntityAndPartialScope(
+      "서울 강남구 수서동 로즈데일빌딩을 스틱얼터너티브자산운용이 약 2700억원에 인수했습니다.",
+      "스틱얼터너티브자산운용이 서울 강남구 수서동 로즈데일빌딩의 오피스·상가 부문을 약 2700억원에 인수했습니다.",
+    );
+    expect(scopeObj).toContain("오피스·상가 부문을 스틱얼터너티브자산운용이");
+
+    // 4) Policy 1-A DealCard: station name stripping, dev-site pyung-price suppression, CA 35m removal, 법무법인 입주
+    const dc2Headline = finalizeDealCardCopyLine("망원역 준주거 승강기 임대 빌딩", {
+      isHeadline: true,
+      region: "마포구 서교동",
+      use: "임대형 빌딩",
+      factContext: "서교동 준주거 승강기 2층 공실",
+    });
+    expect(dc2Headline.line).not.toContain("망원역");
+    expect(dc2Headline.line).toContain("서교동");
+
+    const dc4PyungDrop = finalizeDealCardCopyLine("평당 1억 2천만원대", {
+      isHeadline: false,
+      region: "성동구 성수동1가",
+      use: "신축부지",
+      posture: "value_add",
+      isDevSite: true,
+      factContext: "성수동1가 준공업지역 신축부지 용적률 400%",
+    });
+    expect(dc4PyungDrop.line).toBe("");
+
+    const dc6Tenant = finalizeDealCardCopyLine("2~7층 법무법인·세무법인 입점", {
+      isHeadline: false,
+      region: "송파구 문정동",
+      use: "임대형 빌딩",
+      factContext: "2~7층 법무법인·세무법인 임대 중",
+    });
+    expect(dc6Tenant.line).toContain("입주");
+    expect(dc6Tenant.line).not.toContain("입점");
+
+    const dc7Road = finalizeDealCardCopyLine("35m 대로변 건물 노출", {
+      isHeadline: false,
+      region: "여의도권",
+      use: "오피스 빌딩",
+      isCaGatedPrimeAsset: true,
+      factContext: "여의도권 대로변 오피스 빌딩 가시성",
+    });
+    expect(dc7Road.line).not.toContain("35m");
+
+    // 5) DealBridge SSOT normalization
+    const bridgeClean = finalizeNewsletterDealCommentSSOT(
+      "망원역 도보 4분 서교동 건물로 2층 공실 이자 부담도 살피십시오.",
+      { region: "마포구 서교동", audienceRole: "buyer" },
+    );
+    expect(bridgeClean).not.toContain("망원역");
+    expect(bridgeClean).not.toContain("살피십시오");
+
+    // 6) Policy 3-A: daily omits culture_lifestyle
+    const dailyIssues = clusterArticlesIntoFiveIssues(
+      [
+        {
+          id: "art-c",
+          title: "262억 원 바스키아 작품, 아트바젤 마이애미비치서 판매",
+          summary: "아트바젤 마이애미비치에서 바스키아 작품이 팔렸습니다.",
+          channel: "culture_lifestyle",
+          publishedAt: "2026-12-11T00:00:00Z",
+          importance_score: 9,
+        },
+        {
+          id: "art-re",
+          title: "강남 꼬마빌딩 공실에도 임대료 유지 흐름",
+          summary: "강남권 중소형 빌딩 임대 시장 동향입니다.",
+          channel: "real_estate",
+          publishedAt: "2026-12-11T00:00:00Z",
+          importance_score: 8,
+        },
+        {
+          id: "art-ec",
+          title: "미 연준 금리 0.25%포인트 인상, 한미 금리차 1%포인트",
+          summary: "연준이 금리를 0.25%포인트 인상했습니다.",
+          channel: "economy_finance",
+          publishedAt: "2026-12-11T00:00:00Z",
+          importance_score: 8,
+        },
+      ],
+      {
+        cadence: "daily",
+        preferredRegions: ["강남구"],
+        allowVariableCount: true,
+      },
+    );
+    expect(dailyIssues.some((u) => u.channel === "culture_lifestyle")).toBe(false);
+
+    // 7) Policy 2-A & seongsu label fix
+    const buyerRentalCharts = buildDefaultMonthlyGraphicPair("seongsu", "molit_bok", "buyer", {
+      includeConstructionCostChart: false,
+    });
+    expect(buyerRentalCharts).toHaveLength(1);
+    expect(buyerRentalCharts[0].regionLabel).toContain("성수·성동");
+    expect(buyerRentalCharts[0].regionLabel).not.toContain("광진");
+
+    // 8) L0 catches Policy 1-A / 3-A / grammar defects
+    const r2BadDeal = makeCleanDeal("DC-R2-BAD", {
+      rawWildMemo: "송파구 문정동 644-2 법조인프라자 / 문정역 도보 4분 25m 코너 / 법무법인 임대 중",
+      forbiddenBlindTokens: ["644-2"],
+      finalCard4: {
+        ...makeCleanDeal().finalCard4,
+        region: "송파구 문정동",
+        headline: "문정역 법무법인 빌딩",
+        points: ["현재 월 임대료 4,900만원대", "2~7층 법무·세무법인 입점", "25m 대로변 코너, 가시성 우수"],
+      },
+    });
+    const r2DcRules = new Set(lintDealCardRecordV2(r2BadDeal).map((v) => v.ruleId));
+    expect(r2DcRules.has("L0-DC-01")).toBe(true);
+    expect(r2DcRules.has("L0-DC-04")).toBe(true);
+  });
+
+  it("v3 Round 3: L0가 상투 어미·금리차 비문·무근거 전층 승강기·서술형 표지 제목·표준평균 차트를 차단한다", () => {
+    const baseNl = makeCleanNewsletter();
+    const r3BadNl = makeCleanNewsletter("NL-R3-BAD", {
+      headline: "한미 금리차 1%포인트 확대 부담됩니다",
+      monthlyCharts: [
+        {
+          id: "c-bad",
+          regionKey: "ybd",
+          regionLabel: "여의도권",
+          chartType: "reference_cost_financing",
+          title: "착공·설계 참고 건축비 (표준 평균)",
+          subtitle: "구조별 참고 단가",
+          authorityLabel: "국토부·건축시세",
+          asOf: "2026년 4분기",
+          unit: "만원/평",
+          highlightMetric: {
+            label: "RC조 참고 단가",
+            value: "평당 980만 원",
+            deltaText: "실견적 별도",
+            tone: "neutral",
+          },
+          series: [
+            { label: "표준 평균", primaryValue: 720, displayPrimary: "720만" },
+            { label: "S구조", primaryValue: 680, displayPrimary: "680만" },
+          ],
+          buyerImplication: "수선비 반영",
+        },
+      ],
+      unitIssues: [
+        baseNl.unitIssues[0],
+        {
+          ...baseNl.unitIssues[1],
+          brief: "금리 인상 기조 속에 임대인들의 자금 부담이 커졌습니다. 매수 예정자는 금융 조건을 참고할 수 있습니다.",
+        },
+      ],
+      dealComments: {
+        "DC-GEN2-01": "역삼동 건물로 역삼동 건물에 즉시 입주가 가능하며 수익률을 참고할 만합니다.",
+      },
+    });
+    const nlRules = new Set(lintNewsletterRecordV2(r3BadNl).map((v) => v.ruleId));
+    expect(nlRules.has("L0-NL-02")).toBe(true);
+    expect(nlRules.has("L0-NL-08")).toBe(true);
+    expect(nlRules.has("L0-NL-09")).toBe(true);
+    expect(nlRules.has("L0-NL-10")).toBe(true);
+
+    const baseDeal = makeCleanDeal();
+    const r3BadDeal = makeCleanDeal("DC-R3-BAD", {
+      rawWildMemo: "서초구 반포동 빌딩 B2~7F 승강기 유 / 15m 도로 접면",
+      finalCard4: {
+        ...baseDeal.finalCard4,
+        region: "서초구 반포동",
+        points: ["전 층 승강기 운행", "15m 도로 접면 코너, 검토 기준 양호", "즉시 입주 가능"],
+      },
+    });
+    const dcRules = new Set(lintDealCardRecordV2(r3BadDeal).map((v) => v.ruleId));
+    expect(dcRules.has("L0-DC-04")).toBe(true);
+  });
+
+  it("v3 Round 4: L0가 ~부터 절단·잔금일 명도 변조·동+역 접합·역세권 용적률·신축부지 임시월세를 차단한다", () => {
+    const baseNl = makeCleanNewsletter();
+    const baseDeal = makeCleanDeal("DC-GEN2-01", {
+      rawWildMemo: "서초구 반포동 732-11 / 4~7층 잔금일 명도 조건 / 준공업지역 용적률 400%",
+    });
+    const dealMap = new Map([[baseDeal.id, baseDeal]]);
+    const r4BadNl = makeCleanNewsletter("NL-R4-BAD", {
+      headline: "기준금리 연 3.25%, 대출 이자율과 구분",
+      unitIssues: [
+        {
+          ...baseNl.unitIssues[0],
+          title: "아트바젤 판매작, 262억 원 바스키아부터 98년생",
+          brief: "연준 긴축 속 고금리 재조달 우려가 나왔습니다. 취약 차주는 돈을 구하기 어려워질 수 있습니다.",
+        },
+        baseNl.unitIssues[1],
+      ],
+      dealComments: {
+        "DC-GEN2-01": "서교동 역 도보 4분 거리로 4~7층은 잔금 지급 후 명도받아 역세권 용적률 400%를 보유 건물의 개발 기준으로 살펴보시기 바랍니다.",
+      },
+    });
+    const nlRules = new Set(lintNewsletterRecordV2(r4BadNl, dealMap).map((v) => v.ruleId));
+    expect(nlRules.has("L0-NL-08")).toBe(true);
+    expect(nlRules.has("L0-NL-09")).toBe(true);
+    expect(nlRules.has("L0-NL-10")).toBe(true);
+
+    const r4BadDev = makeCleanDeal("DC-R4-DEV", {
+      rawWildMemo: "성동구 성수동1가 준공업지역 신축부지 용적률 400% 단기 임시 월세 600만 매가 168억",
+      finalCard4: {
+        ...baseDeal.finalCard4,
+        region: "성동구 성수동1가",
+        posture: "value_add",
+        use: "신축부지",
+        area: "토지 100평대",
+        priceBand: "160억대",
+        points: ["역세권 용적률 400%, 신축 적지", "정방형 대지, 신축 설계 유리", "단기 임시 임대, 월 임대료 600만원대"],
+      },
+    });
+    const devRules = new Set(lintDealCardRecordV2(r4BadDev).map((v) => v.ruleId));
+    expect(devRules.has("L0-DC-04")).toBe(true);
+    expect(devRules.has("L0-DC-06")).toBe(true);
+  });
+
+  it("v3 Round 5: L0가 발행일<기사일 시간역전·말줄임 단정·미근거 대로변/간판/근생·계열사 탈락·부분공실 월세 누락을 차단한다", () => {
+    const baseNl = makeCleanNewsletter();
+    const baseDeal = makeCleanDeal("DC-GEN2-01", {
+      rawWildMemo: "마포구 서교동 준주거지역 12m×8m 코너 / 1층 카페, 3~4층 임대중(보증금 4억 월 2,100만) 2층 공실 / 대기업 계열사 입주",
+      finalCard4: {
+        ...makeCleanDeal().finalCard4,
+        posture: "income",
+        region: "마포구 서교동",
+        headline: "서교동 금융·대기업 임차 빌딩",
+        points: [
+          "양면 도로 코너, 신축 대로변 가시성 우수",
+          "사옥형 빌딩, 간판 노출 유리",
+          "2층 공실, 임차 시 수익 개선 기대",
+        ],
+      },
+    });
+    const dcRules = new Set(lintDealCardRecordV2(baseDeal).map((v) => v.ruleId));
+    expect(dcRules.has("L0-DC-04")).toBe(true);
+    expect(dcRules.has("L0-DC-06")).toBe(true);
+
+    const dealMap = new Map([[baseDeal.id, baseDeal]]);
+    const r5BadNl = makeCleanNewsletter("NL-R5-BAD", {
+      issueDate: "2026-12-12",
+      rawCandidateArticles: [
+        {
+          id: "trunc-1",
+          title: "쿠시먼앤드웨이크필드, 북촌·서촌 보고서 발간…소매 매출 비중 두 배...",
+          summary: "쿠시먼앤드웨이크필드가 북촌·서촌 상권 보고서를 발간했다.",
+          source: "한국경제",
+          url: "https://www.hankyung.com/article/202612130001",
+          publishedAt: "2026-12-13T02:00:00.000Z",
+          channel: "commercial_trend",
+          fetchOrigin: "naver_api",
+        },
+      ],
+      briefingBody: "• 북촌·서촌의 소매 매출 비중이 두 배로 늘었습니다.\n• 여의도 삼부 최고 59층에 주거·업무·상업이 계획됐습니다.",
+      unitIssues: [
+        {
+          ...baseNl.unitIssues[0],
+          publishedAt: "2026-12-13T02:00:00.000Z",
+          title: "아트바젤 바스키아 262억 원 거래, 98년생 신인 완판",
+          brief: "북촌·서촌의 소매 매출 비중이 두 배로 늘었습니다. 소매 매출 비중은 상가 임차 수요 지표입니다.",
+        },
+        baseNl.unitIssues[1],
+      ],
+      dealComments: {
+        "DC-GEN2-01": "간판 노출이 유리한 서교동 근생 빌딩으로 대기업이 입주해 있으며 대로변 가시성이 좋습니다.",
+      },
+    });
+    const nlRules = new Set(lintNewsletterRecordV2(r5BadNl, dealMap).map((v) => v.ruleId));
+    expect(nlRules.has("L0-NL-11")).toBe(true);
+    expect(nlRules.has("L0-NL-04")).toBe(true);
+    expect(nlRules.has("L0-NL-09")).toBe(true);
+    expect(nlRules.has("L0-NL-10")).toBe(true);
+  });
+});

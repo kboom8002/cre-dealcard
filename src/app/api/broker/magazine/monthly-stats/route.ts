@@ -4,7 +4,10 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { requireBrokerContext, jsonError } from "@/lib/magazine/authz";
 import { toKstDate } from "@/lib/magazine/kst";
 import { fetchBokMonthlyLoanRates } from "@/lib/external/bok-ecos-api";
-import { fetchMonthlyWholeBuildingTransactions } from "@/lib/external/real-transaction-api";
+import {
+  fetchMonthlyWholeBuildingTransactions,
+  type WholeBuildingMonthlyTxFetchMeta,
+} from "@/lib/external/real-transaction-api";
 import { normalizeMonthlyRegionKey } from "@/domain/magazine/monthly-stats-charts";
 import {
   buildDefaultMonthlyGraphicPair,
@@ -84,7 +87,7 @@ export async function GET(request: NextRequest) {
       txQuery = (txQuery as { or: (expr: string) => typeof txQuery }).or(districtOrExpr);
     }
 
-    const [txRes, rentalRes, commRes, bokRes] = await Promise.all([
+    const [txRes, rentalRes, commRes, macroRes, bokRes] = await Promise.all([
       safeSupabaseRows<DbTransactionRow>(txQuery),
       safeSupabaseRows<DbRentalTrendRow>(
         supabase
@@ -100,10 +103,25 @@ export async function GET(request: NextRequest) {
           .select("district_name, sales_volume_index, footfall_index")
           .limit(30),
       ),
+      safeSupabaseRows<{ period_label: string; value: number }>(
+        supabase
+          .from("market_macro_series")
+          .select("period_label, value")
+          .eq("provider", "bok_ecos")
+          .eq("series_code", "BOK_CORP_LOAN_NEW")
+          .order("period_label", { ascending: false })
+          .limit(6),
+      ),
       fetchBokMonthlyLoanRates(6).catch(() => []),
     ]);
 
     const rawTxs = Array.isArray(txRes?.data) ? (txRes.data as DbTransactionRow[]) : [];
+    const dbPageLimitReached = rawTxs.length >= 500;
+    let txCompletenessStatus: "complete" | "partial" | "confirmed_zero" | "missing" =
+      dbPageLimitReached ? "partial" : "complete";
+    let txTotalCount = rawTxs.length;
+    let txPageLimitReached = dbPageLimitReached;
+
     let matchedTxs = rawTxs.filter((r) => {
       const hay = `${r.district ?? ""} ${r.dong ?? ""} ${r.address ?? ""}`;
       return keywords.some((kw) => hay.includes(kw)) || sigunguCodes.includes(String(r.district ?? ""));
@@ -116,7 +134,22 @@ export async function GET(request: NextRequest) {
 
     // DB 적재가 아직 부족한 권역이면 국토부 실거래가 API 직접 조회로 보충 (통건물 필터링 · 연면적/대지면적 분리 유지)
     if (!hasRpcLiveTx && matchedTxs.length < 2) {
-      const liveMolit = await fetchMonthlyWholeBuildingTransactions(sigunguCodes, 6).catch(() => []);
+      let liveApiError = false;
+      const liveMolit = await fetchMonthlyWholeBuildingTransactions(sigunguCodes, 6).catch(() => {
+        liveApiError = true;
+        return [];
+      });
+      const meta = (liveMolit as unknown as { __fetchMeta?: WholeBuildingMonthlyTxFetchMeta })
+        .__fetchMeta;
+      if (meta) {
+        txTotalCount = meta.totalCount;
+        txPageLimitReached = meta.pageLimitReached;
+        txCompletenessStatus = meta.completenessStatus;
+      } else if (liveApiError) {
+        txCompletenessStatus = "missing";
+      } else if (liveMolit.length === 0 && matchedTxs.length === 0) {
+        txCompletenessStatus = "confirmed_zero";
+      }
       if (liveMolit.length > 0) {
         matchedTxs = liveMolit.map((m) => ({
           transaction_date: `${m.ym}-01`,
@@ -129,6 +162,8 @@ export async function GET(request: NextRequest) {
           building_type: m.buildingType,
         }));
       }
+    } else if (!hasRpcLiveTx && matchedTxs.length === 0 && !dbPageLimitReached) {
+      txCompletenessStatus = "confirmed_zero";
     }
 
     const rentalRows = Array.isArray(rentalRes?.data)
@@ -142,7 +177,20 @@ export async function GET(request: NextRequest) {
       keywords.some((kw) => String(r.district_name ?? "").includes(kw)),
     );
 
-    const bokLoanRates = Array.isArray(bokRes) ? bokRes : [];
+    const dbBokRates = Array.isArray(macroRes?.data)
+      ? macroRes.data
+          .filter((r) => /^\d{4}-\d{2}$/.test(String(r.period_label ?? "")) && Number.isFinite(Number(r.value)))
+          .map((r) => {
+            const ymStr = String(r.period_label);
+            return {
+              ym: ymStr,
+              periodLabel: `${ymStr.slice(2, 4)}.${ymStr.slice(5, 7)}`,
+              corporateLoanRatePct: Number(r.value),
+            };
+          })
+          .reverse()
+      : [];
+    const bokLoanRates = dbBokRates.length > 0 ? dbBokRates : Array.isArray(bokRes) ? bokRes : [];
 
     const charts = hasRpcLiveTx
       ? hydrateMonthlyChartsFromRpcRows({
@@ -154,6 +202,7 @@ export async function GET(request: NextRequest) {
           rentalRows,
           commercialRows: matchedComm,
           bokLoanRates,
+          txCompletenessStatus,
         })
       : hydrateMonthlyChartsFromDbRows({
           regionKey,
@@ -163,6 +212,7 @@ export async function GET(request: NextRequest) {
           rentalRows,
           commercialRows: matchedComm,
           bokLoanRates,
+          txCompletenessStatus,
         });
 
     const liveDbAvailable = charts.some((c) => c.sourceMode === "public_db");
@@ -172,6 +222,9 @@ export async function GET(request: NextRequest) {
       regionKey,
       pairId,
       liveDbAvailable,
+      txCompletenessStatus,
+      txTotalCount,
+      txPageLimitReached,
       charts,
     });
   } catch {

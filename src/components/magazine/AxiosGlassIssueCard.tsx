@@ -10,12 +10,14 @@
  *    렌더링은 line-clamp/truncate 없이 자연 줄바꿈(break-keep)만 허용해 "잘리는 글 0건"을 보장
  */
 import React from "react";
+import { KoreanSafeText } from "@/components/common/KoreanSafeText";
 import {
   AXIOS_BRIEF_MAX_CHARS,
   AXIOS_TITLE_MAX_CHARS,
   POST_IT_TONE_META,
 } from "@/domain/magazine/issue-clustering";
 import type { PostItTone } from "@/domain/magazine/types";
+import { findUnitNumberDivergence } from "@/lib/magazine/issue-reconcile";
 
 export type AxiosGlassCardSize = "preview" | "viewer";
 
@@ -57,7 +59,7 @@ const SIZE_CLASS: Record<AxiosGlassCardSize, { pad: string; title: string; brief
   // 에디터 미리보기: rem 비례 스케일링(text-sm)으로 시니어 큰 글씨(xlarge 21px)까지 15px+ 보장
   preview: {
     pad: "p-4",
-    title: "text-base leading-[1.42]",
+    title: "text-lg leading-[1.42]",
     brief: "text-sm leading-[1.6]",
     chip: "text-sm",
   },
@@ -106,14 +108,33 @@ export function AxiosGlassIssueCard({
   const TitleTag = titleAs;
   const categoryText = channelLabel?.trim() || topic?.trim() || "";
   const indexBadgeSuffix = Number.isFinite(index) ? ` ${String(index + 1).padStart(2, "0")}` : "";
-  const cleanSource =
+  const rawCleanSource =
     source && source.trim() && source.trim() !== "AI 클러스터링 종합"
       ? source.trim()
       : "";
-  const cleanSubtitle = typeof subtitle === "string" ? subtitle.trim() : "";
+  const cleanSource = rawCleanSource === "경제·업계 보도" ? "업계 보도" : rawCleanSource;
+  const rawSubtitle = typeof subtitle === "string" ? subtitle.trim() : "";
+  const primaryText = `${title ?? ""} ${brief ?? ""}`.trim();
+  const cleanSubtitle =
+    rawSubtitle && (!primaryText || findUnitNumberDivergence(primaryText, rawSubtitle).length === 0)
+      ? rawSubtitle
+      : "";
   const cleanBullets = Array.isArray(bullets)
-    ? bullets.map((b) => String(b ?? "").trim()).filter(Boolean).slice(0, 3)
+    ? bullets
+        .map((b) => String(b ?? "").trim())
+        .filter((b) => Boolean(b) && (!primaryText || findUnitNumberDivergence(primaryText, b).length === 0))
+        .slice(0, 3)
     : [];
+  const hasBrief = Boolean(brief && brief.trim().length > 0);
+  const structuredNarrativeText = [what, meaning, check].filter(Boolean).join(" ").trim();
+  const showStructuredColumns =
+    Boolean(what || meaning || check) &&
+    !(hasBrief && structuredNarrativeText && findUnitNumberDivergence(primaryText, structuredNarrativeText).length > 0);
+  const safeCanonicalBody =
+    canonicalBody &&
+    !(hasBrief && findUnitNumberDivergence(primaryText, canonicalBody).length > 0)
+      ? canonicalBody
+      : undefined;
 
   // Fact(1문장) → So What(2문장) 시각 위계 분리 (내부 라벨 노출 없이 한 문단 안에서 리듬 구분)
   const splitIdx = brief ? brief.search(/(?<=[다요죠음됨]\.)\s+/) : -1;
@@ -145,12 +166,12 @@ export function AxiosGlassIssueCard({
           backgroundColor: "#FFFFFF",
         }}
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
+        <div className="axios-card-header-row flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
             {categoryText && (
               <span
                 data-testid={channelBadgeTestId}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-bold ${s.chip}`}
+                className={`axios-card-badge inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-bold whitespace-nowrap ${s.chip}`}
                 style={{
                   backgroundColor: meta.glassPillBg,
                   borderColor: meta.glassPillBorder,
@@ -172,7 +193,7 @@ export function AxiosGlassIssueCard({
           {cleanSource && (
             <span
               data-testid="axios-postit-source"
-              className="text-sm font-semibold text-slate-600 shrink-0"
+              className="axios-card-source text-sm font-semibold text-slate-600 shrink-0 whitespace-nowrap"
             >
               {cleanSource}
             </span>
@@ -185,14 +206,14 @@ export function AxiosGlassIssueCard({
           data-axios-headline-lines="2"
           data-max-chars={AXIOS_TITLE_MAX_CHARS}
           title={title}
-          className={`mt-3 break-keep [overflow-wrap:anywhere] tabular-nums font-extrabold tracking-[-0.02em] text-slate-900 ${s.title}`}
+          className={`mt-3 break-keep text-balance [overflow-wrap:break-word] tabular-nums font-extrabold tracking-[-0.02em] text-slate-900 ${s.title}`}
           style={{
             color: meta.titleColor,
             wordBreak: "keep-all",
             textShadow: TITLE_TEXT_SHADOW,
           }}
         >
-          {title}
+          <KoreanSafeText text={title} />
         </TitleTag>
 
         {/* 저널리즘 1줄 핵심 부제 ("비티의 인사이트 노트" 스타일 컬러 부제) */}
@@ -225,7 +246,7 @@ export function AxiosGlassIssueCard({
         )}
 
         {/* 3칸 Bottom-Up 정본(pb_advisory_6070) 또는 AXIOS 부제형 상세 해설 — 잘림 없음 */}
-        {what || meaning || check ? (
+        {showStructuredColumns ? (
           <div
             data-testid={briefTestId}
             className="mt-2.5 space-y-2 border-t border-slate-100 pt-2 text-[16px] leading-[1.6] text-slate-900 break-keep [overflow-wrap:anywhere] tabular-nums"
@@ -252,7 +273,7 @@ export function AxiosGlassIssueCard({
               </p>
             )}
           </div>
-        ) : (canonicalBody || brief) ? (
+        ) : (safeCanonicalBody || brief) ? (
           <p
             data-testid={briefTestId}
             data-axios-brief-lines="3"
@@ -266,15 +287,19 @@ export function AxiosGlassIssueCard({
               lineHeight: "var(--reader-line-height, undefined)",
             }}
           >
-            {canonicalBody ? (
-              canonicalBody
+            {safeCanonicalBody ? (
+              <KoreanSafeText text={safeCanonicalBody} />
             ) : soWhatSentence ? (
               <>
-                <span className="font-semibold text-slate-900">{factSentence}</span>{" "}
-                <span className="font-medium text-slate-700">{soWhatSentence}</span>
+                <span className="axios-brief-lead font-semibold text-slate-900">
+                  <KoreanSafeText text={factSentence} />
+                </span>{" "}
+                <span className="axios-brief-tail font-medium text-slate-700">
+                  <KoreanSafeText text={soWhatSentence} />
+                </span>
               </>
             ) : (
-              brief
+              <KoreanSafeText text={brief} />
             )}
           </p>
         ) : null}

@@ -228,7 +228,8 @@ describe("IM Workspace SOTA Minimalist Editor & Bidirectional Preview Sync (P1)"
 
     const previewScroll = container.querySelector('[data-testid="im-mobile-preview-scroll"]');
     expect(previewScroll).not.toBeNull();
-    expect(previewScroll?.textContent).toContain("서울특별시 강남구 역삼동 823-1");
+    expect(previewScroll?.textContent).toContain("서울특별시 강남구 역삼동");
+    expect(previewScroll?.textContent).not.toContain("823-1");
     expect(previewScroll?.textContent).toContain("65억");
     // Blank title must NOT show "새 IM" on the cover card
     expect(
@@ -406,8 +407,8 @@ describe("IM Workspace SOTA Minimalist Editor & Bidirectional Preview Sync (P1)"
     expect(eokInput).not.toBeNull();
     expect(manInput).not.toBeNull();
     expect(srPriceInput).not.toBeNull();
-    expect(gfaInput.compareDocumentPosition(wonInput) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(gfaInput.compareDocumentPosition(landInput) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(wonInput.compareDocumentPosition(gfaInput) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(wonInput.compareDocumentPosition(landInput) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     await act(async () => {
       priceCalcToggle.click();

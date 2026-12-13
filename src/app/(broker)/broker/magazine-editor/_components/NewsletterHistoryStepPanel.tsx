@@ -9,10 +9,20 @@ import { getSiteOrigin } from "@/lib/kakao/share";
 import { resolvePublicBaseUrl } from "@/lib/magazine/share-urls";
 import { computeMeaningfulReplyMetrics } from "@/domain/magazine/buyer-temperature";
 import {
+  readScopedWorkspaceJson,
+  writeScopedWorkspaceJson,
+} from "@/lib/workspace/storage-namespace";
+import type { OfflineReplyEntry } from "../_hooks/useNewsletterPublishAndDispatch";
+import {
   NewsletterDeliveryReceiptsPanel,
   type DeliveryReceiptRowItem,
   type DistributionSummaryRowItem,
 } from "./NewsletterDeliveryReceiptsPanel";
+
+function offlineReplyStorageKey(editionId?: string | null, issueDateStr?: string): string {
+  const scope = (editionId ?? "").trim() || (issueDateStr ?? "").trim() || "draft";
+  return `newsletter-offline-replies::${scope}`;
+}
 
 export interface NewsletterHistoryStepPanelProps {
   queuedBadgeLabel?: string;
@@ -31,12 +41,21 @@ export interface NewsletterHistoryStepPanelProps {
   issueDateStr: string;
   editionId?: string | null;
   editionLabel?: string | null;
+  isPublished?: boolean;
   headline: string;
   deals: Array<{ id: string; title: string }>;
   deliveredRecipientIds?: string[];
   meaningfulReplierIds?: string[];
+  historyScope?: "edition" | "all";
+  onToggleHistoryScope?: () => void;
   initialOfflineInquiryCount?: number;
   onIncrementOfflineInquiry?: () => void;
+  offlineReplies?: OfflineReplyEntry[];
+  onLogOfflineReply?: (input: {
+    clientName: string;
+    channel: "phone" | "kakao";
+    note: string;
+  }) => Promise<OfflineReplyEntry | void> | void;
 }
 
 export function NewsletterHistoryStepPanel({
@@ -56,22 +75,107 @@ export function NewsletterHistoryStepPanel({
   issueDateStr,
   editionId,
   editionLabel,
+  isPublished = false,
   headline,
   deals,
   deliveredRecipientIds = [],
   meaningfulReplierIds = [],
+  historyScope = "edition",
+  onToggleHistoryScope,
   initialOfflineInquiryCount = 0,
   onIncrementOfflineInquiry,
+  offlineReplies = [],
+  onLogOfflineReply,
 }: NewsletterHistoryStepPanelProps) {
-  const [offlineCount, setOfflineCount] = React.useState<number>(initialOfflineInquiryCount);
+  const storageKey = React.useMemo(
+    () => offlineReplyStorageKey(editionId, issueDateStr),
+    [editionId, issueDateStr],
+  );
+  const scopeUid = brokerSlug?.trim() || null;
+
+  const [localReplies, setLocalReplies] = React.useState<OfflineReplyEntry[]>(() => {
+    if (typeof window === "undefined") return [];
+    const saved = readScopedWorkspaceJson<OfflineReplyEntry[]>(storageKey, scopeUid, []);
+    return Array.isArray(saved) ? saved : [];
+  });
+  const [replyClientName, setReplyClientName] = React.useState<string>("");
+  const [replyChannel, setReplyChannel] = React.useState<"phone" | "kakao">("phone");
+  const [replyNote, setReplyNote] = React.useState<string>("");
+
+  React.useEffect(() => {
+    if (typeof window === "undefined") return;
+    const saved = readScopedWorkspaceJson<OfflineReplyEntry[]>(storageKey, scopeUid, []);
+    setLocalReplies(Array.isArray(saved) ? saved : []);
+  }, [storageKey, scopeUid]);
+
+  const mergedReplies = React.useMemo(() => {
+    const byId = new Map<string, OfflineReplyEntry>();
+    for (const item of offlineReplies) {
+      if (item && typeof item.id === "string") byId.set(item.id, item);
+    }
+    for (const item of localReplies) {
+      if (item && typeof item.id === "string" && !byId.has(item.id)) {
+        const hasServerTwin = offlineReplies.some(
+          (srv) =>
+            srv.clientKey === item.clientKey &&
+            srv.channel === item.channel &&
+            srv.note === item.note &&
+            Math.abs(Date.parse(srv.loggedAt) - Date.parse(item.loggedAt)) < 15_000,
+        );
+        if (!hasServerTwin) byId.set(item.id, item);
+      }
+    }
+    return Array.from(byId.values()).sort((a, b) =>
+      b.loggedAt.localeCompare(a.loggedAt),
+    );
+  }, [offlineReplies, localReplies]);
+
+  const offlineActivityCount =
+    mergedReplies.length > 0 ? mergedReplies.length : initialOfflineInquiryCount;
+  const offlineUniqueClientCount = React.useMemo(() => {
+    if (mergedReplies.length === 0) return initialOfflineInquiryCount;
+    return new Set(mergedReplies.map((r) => r.clientKey).filter(Boolean)).size;
+  }, [mergedReplies, initialOfflineInquiryCount]);
+
+  const handleAddOfflineReply = () => {
+    const cleanName = replyClientName.trim() || "구독 고객";
+    const clientKey = cleanName.toLowerCase().replace(/\s+/g, " ");
+    const entry: OfflineReplyEntry = {
+      id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      editionId: editionId ?? null,
+      clientKey,
+      clientName: cleanName,
+      channel: replyChannel,
+      note: replyNote.trim(),
+      loggedAt: new Date().toISOString(),
+    };
+    const nextLocal = [entry, ...localReplies];
+    setLocalReplies(nextLocal);
+    try {
+      if (typeof window !== "undefined") {
+        writeScopedWorkspaceJson(storageKey, scopeUid, nextLocal);
+      }
+    } catch {
+      // ignore storage errors
+    }
+    setReplyClientName("");
+    setReplyNote("");
+    onIncrementOfflineInquiry?.();
+    void onLogOfflineReply?.({
+      clientName: cleanName,
+      channel: replyChannel,
+      note: entry.note,
+    });
+  };
+
   const replyMetrics = React.useMemo(
     () =>
       computeMeaningfulReplyMetrics({
         deliveredRecipientIds,
         meaningfulReplierIds,
-        offlineInquiryCount: offlineCount,
+        offlineInquiryCount: offlineUniqueClientCount,
       }),
-    [deliveredRecipientIds, meaningfulReplierIds, offlineCount],
+    [deliveredRecipientIds, meaningfulReplierIds, offlineUniqueClientCount],
   );
 
   const inboxHandoffHref = React.useMemo(() => {
@@ -95,65 +199,177 @@ export function NewsletterHistoryStepPanel({
       aria-labelledby="newsletter-tab-history"
       className="space-y-5"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-blue-200 bg-blue-50/75 px-4 py-3">
-        <p className="text-sm font-bold text-[#1E3A8A]">
-          이번 호에서 추천한 매물을 보거나 구독 중인 고객을 바로 확인해 보세요.
-        </p>
-        <Link
-          href={inboxHandoffHref}
-          data-testid="newsletter-handoff-inbox-link"
-          className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[#1D4ED8]/30 bg-white px-3.5 py-2 text-sm font-bold text-[#1D4ED8] hover:bg-blue-50 transition whitespace-nowrap"
-        >
-          💬 이 소식지 구독·열람 고객 소통함에서 보기 →
-        </Link>
-      </div>
-      {/* 1. 이메일 수신확인형 발송·열람 내역 + T18 고유 수신자 기준 유효 회신율 */}
       <section
-        data-testid="meaningful-reply-metrics-card"
-        className="rounded-2xl border border-slate-200 bg-white p-4 text-slate-900 shadow-2xs flex flex-wrap items-center justify-between gap-3"
+        data-testid="edition-followup-section"
+        aria-label="이번 호 후속 대응"
+        className="space-y-4 rounded-2xl border border-blue-200 bg-blue-50/40 p-4"
       >
-        <div className="space-y-0.5">
-          <div className="flex items-center gap-2">
-            <h3 className="text-sm font-extrabold text-slate-900">
-              고유 수신자 기준 유효 회신율
-            </h3>
-            <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-bold text-slate-600">
-              Apple MPP 단순 오픈 착시 분리
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-base font-extrabold text-slate-900">
+              1. 이번 호 후속 대응
+            </h2>
+            <span className="rounded-full border border-blue-200 bg-white px-2.5 py-0.5 text-sm font-bold text-[#1D4ED8]">
+              {editionLabel ? `${editionLabel} 기준` : "현재 호 기준"}
             </span>
           </div>
-          <p className="text-xs text-slate-700 tabular-nums">
-            정상 도달 {replyMetrics.uniqueDelivered}명 중 고유 회신 {replyMetrics.uniqueMeaningfulRepliers}명 ({replyMetrics.meaningfulReplyRatePct}%) · 오프라인 전화·카톡 답장 {replyMetrics.offlineInquiryCount}건
-          </p>
+          <Link
+            href={inboxHandoffHref}
+            data-testid="newsletter-handoff-inbox-link"
+            className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[#1D4ED8]/30 bg-white px-3.5 py-2 text-sm font-bold text-[#1D4ED8] hover:bg-blue-50 transition whitespace-nowrap"
+          >
+            💬 이 부동산뉴스 구독·열람 고객 소통함에서 보기 →
+          </Link>
         </div>
-        <button
-          type="button"
-          data-testid="increment-offline-inquiry-btn"
-          onClick={() => {
-            setOfflineCount((c) => c + 1);
-            onIncrementOfflineInquiry?.();
-          }}
-          className="inline-flex min-h-[44px] items-center rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-xs font-extrabold text-slate-900 hover:bg-slate-100 cursor-pointer"
+
+        {/* 이메일 수신확인형 발송·열람 내역 + T18 고유 수신자 기준 유효 회신율 */}
+        <div
+          data-testid="meaningful-reply-metrics-card"
+          className="rounded-2xl border border-slate-200 bg-white p-4 text-slate-900 shadow-2xs space-y-3"
         >
-          + 전화·카톡 답장 기록 (+1)
-        </button>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-sm font-extrabold text-slate-900">
+                  고유 수신자 기준 유효 회신율
+                </h3>
+                <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-sm font-bold text-slate-700">
+                  {historyScope === "edition" ? "현재 호 기준" : "전체 호 합산"}
+                </span>
+                <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-sm font-bold text-slate-600">
+                  Apple MPP 단순 오픈 착시 분리
+                </span>
+              </div>
+              <p
+                data-testid="meaningful-reply-metrics-summary"
+                className="text-sm text-slate-700 tabular-nums"
+              >
+                {historyLoading
+                  ? "발송·유효 회신 집계를 불러오는 중입니다…"
+                  : historyError
+                    ? "집계 조회에 실패했어요. 아래 새로고침을 눌러 다시 확인해 주세요."
+                    : historyScope === "edition" &&
+                        (!editionId ||
+                          (!isPublished &&
+                            historyReceipts.length === 0 &&
+                            replyMetrics.uniqueDelivered === 0))
+                      ? `미발송 상태 · 발송 후 정상 도달 대비 회신율이 집계됩니다. · 오프라인 전화·카톡 답장 활동 ${offlineActivityCount}건 (고유 고객 ${replyMetrics.offlineInquiryCount}명)`
+                      : replyMetrics.uniqueDelivered === 0
+                        ? `정상 도달 0명 (분모 0명 · 발송 대기 중이거나 도달 기록 없음) · 오프라인 전화·카톡 답장 활동 ${offlineActivityCount}건 (고유 고객 ${replyMetrics.offlineInquiryCount}명)`
+                        : `정상 도달 ${replyMetrics.uniqueDelivered}명 중 고유 회신 ${replyMetrics.uniqueMeaningfulRepliers}명 (${replyMetrics.meaningfulReplyRatePct}%${replyMetrics.uniqueMeaningfulRepliers === 0 ? " · 확인됨" : ""}) · 오프라인 전화·카톡 답장 활동 ${offlineActivityCount}건 (고유 고객 ${replyMetrics.offlineInquiryCount}명)`}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {onToggleHistoryScope && (
+                <button
+                  type="button"
+                  data-testid="toggle-history-scope-btn"
+                  onClick={onToggleHistoryScope}
+                  className="inline-flex min-h-[44px] items-center rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-bold text-slate-800 hover:bg-slate-50 cursor-pointer"
+                >
+                  {historyScope === "edition" ? "전체 호 이력 보기" : "현재 호 이력만 보기"}
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1.4fr_auto] gap-2 border-t border-slate-100 pt-3">
+            <input
+              type="text"
+              data-testid="offline-reply-client-input"
+              aria-label="응답 고객명"
+              value={replyClientName}
+              onChange={(e) => setReplyClientName(e.target.value)}
+              placeholder="고객명 (예: 김대표)"
+              className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 placeholder:text-slate-400"
+            />
+            <select
+              data-testid="offline-reply-channel-select"
+              aria-label="응답 채널"
+              value={replyChannel}
+              onChange={(e) =>
+                setReplyChannel(e.target.value === "kakao" ? "kakao" : "phone")
+              }
+              className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-900"
+            >
+              <option value="phone">전화</option>
+              <option value="kakao">카톡</option>
+            </select>
+            <input
+              type="text"
+              data-testid="offline-reply-note-input"
+              aria-label="통화·카톡 메모"
+              value={replyNote}
+              onChange={(e) => setReplyNote(e.target.value)}
+              placeholder="메모 (예: 매수가 문의, 다음 주 미팅)"
+              className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 placeholder:text-slate-400"
+            />
+            <button
+              type="button"
+              data-testid="increment-offline-inquiry-btn"
+              onClick={handleAddOfflineReply}
+              className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-sm font-extrabold text-slate-900 hover:bg-slate-100 cursor-pointer whitespace-nowrap"
+            >
+              + 전화·카톡 답장 기록
+            </button>
+          </div>
+
+          {mergedReplies.length > 0 && (
+            <ul
+              data-testid="offline-reply-log-list"
+              className="space-y-1.5 border-t border-slate-100 pt-2.5"
+            >
+              {mergedReplies.slice(0, 6).map((item) => (
+                <li
+                  key={item.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm text-slate-800"
+                >
+                  <span className="font-bold">
+                    [{item.channel === "kakao" ? "카톡" : "전화"}] {item.clientName}
+                    {item.note ? ` · ${item.note}` : ""}
+                  </span>
+                  <span className="text-sm text-slate-500 tabular-nums">
+                    {item.loggedAt.slice(0, 10)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <NewsletterDeliveryReceiptsPanel
+          receipts={historyReceipts}
+          distributions={historyDistributions}
+          loading={historyLoading}
+          error={historyError}
+          cancellingSchedule={cancellingSchedule}
+          queuedBadgeLabel={queuedBadgeLabel}
+          onRefresh={onRefreshHistory}
+          onCancelSchedule={onCancelSchedule}
+        />
       </section>
 
-      <NewsletterDeliveryReceiptsPanel
-        receipts={historyReceipts}
-        distributions={historyDistributions}
-        loading={historyLoading}
-        error={historyError}
-        cancellingSchedule={cancellingSchedule}
-        queuedBadgeLabel={queuedBadgeLabel}
-        onRefresh={onRefreshHistory}
-        onCancelSchedule={onCancelSchedule}
-      />
-
-      {/* 2. 구독자 관리 · 발행 성과 요약 인라인 탭 */}
+      {/* 2. 전체 구독자 관리 · 매물 속보 (전역 채널) */}
       <section
-        aria-label="구독자 관리 및 발행 성과"
+        data-testid="global-subscriber-management-section"
+        aria-label="전체 구독자 관리 및 매물 속보"
         className="rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-2xs space-y-4"
       >
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-base font-extrabold text-slate-900">
+                2. 전체 구독자 관리 · 매물 속보
+              </h2>
+              <span className="rounded-full border border-slate-300 bg-slate-100 px-2.5 py-0.5 text-sm font-bold text-slate-700">
+                전체 호 공통 · 전역 관리
+              </span>
+            </div>
+            <p className="text-sm text-slate-600 mt-1">
+              현재 호 후속 대응과 분리된 전체 구독자 명단 등록·긴급 매물 속보 발송 공간입니다.
+            </p>
+          </div>
+        </div>
         <div
           role="tablist"
           aria-label="구독자 및 발행 성과 보기 전환"

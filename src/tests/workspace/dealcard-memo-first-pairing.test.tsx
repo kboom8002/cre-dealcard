@@ -196,7 +196,7 @@ describe("DealCard Memo-First Authoring, 1:1 Pairing & 3-Group List", () => {
 
     expect(regionInput.value).toBe("마포구 서교동");
     expect(useInput.value).toBe("근린생활시설");
-    expect(areaInput.value).toBe("연면적 280평");
+    expect(areaInput.value).toBe("연면적 200평 이상 300평 미만");
     expect(priceInput.value).toBe("80~90억");
     expect(headlineInput.value).toBe("홍대입구역 도보 3분 만실 코너");
 

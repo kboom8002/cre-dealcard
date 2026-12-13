@@ -173,6 +173,12 @@ describe("Wave 6 — WP-20A: Inbox & DealCards Modularization + CRM/Audit/Profil
       headerBulkBtn.click();
     });
 
+    await vi.waitFor(() => {
+      expect(
+        document.body.querySelector('[data-testid="contact-bulk-import-modal"]')
+      ).not.toBeNull();
+    });
+
     const modalEl = document.body.querySelector(
       '[data-testid="contact-bulk-import-modal"]'
     );

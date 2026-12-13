@@ -6,6 +6,7 @@ import {
   buildTf8DraftPrompt,
   repairDraftOutputBlock,
 } from "@/ai/prompts/magazine-taskflow";
+import { finalizeAndSelfCriticDraftCoverV3 } from "@/domain/magazine/edition-pipeline-v3";
 import {
   normalizePreferredChannels,
   normalizePreferredRegions,
@@ -350,13 +351,23 @@ export async function POST(req: NextRequest) {
       preferredRegions,
     });
 
+    const criticDraft = await finalizeAndSelfCriticDraftCoverV3({
+      headline: humanizeBuyerCopy(repaired.result.headline),
+      briefingBody: repaired.result.briefingBody,
+      inputContext,
+      audienceRole: input.audienceRole,
+      preferredRegions,
+      maxHeadlineChars: 45,
+      enableLlmPinpointRepair: true,
+    });
+
     const humanizedCandidate = {
-      headline: clampText(humanizeBuyerCopy(repaired.result.headline), 45, "title"),
+      headline: clampText(criticDraft.headline, 45, "title"),
       summary: repaired.result.summary ? clampText(humanizeBuyerCopy(repaired.result.summary), 80) : "",
       briefingTitle: repaired.result.briefingTitle
         ? clampText(humanizeBuyerCopy(repaired.result.briefingTitle), 30, "title")
         : "",
-      briefingBody: formatMarketBriefingThreeBullets(repaired.result.briefingBody),
+      briefingBody: formatMarketBriefingThreeBullets(criticDraft.briefingBody),
     };
 
     const finalValidated = aiDraftResultSchema.safeParse(humanizedCandidate);

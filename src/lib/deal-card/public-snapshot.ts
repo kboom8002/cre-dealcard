@@ -21,6 +21,8 @@ const DEALCARD_PUBLIC_FORBIDDEN_KEYS = new Set([
   'rent_roll',
   'draftPayload',
   'internalNotes',
+  'managementName',
+  'internalCode',
 ]);
 
 function stripDealCardPrivateKeys(val: unknown, depth = 0): unknown {

@@ -140,12 +140,12 @@ const REGION_BENCHMARK_META: Readonly<
       '메디컬·전문직·IT 사옥 임차 비중이 높은 건물은 장기 보유 시 임대료 재계약 여력이 안정적입니다.',
   },
   seongsu: {
-    primaryDistrict: '성동·광진',
+    primaryDistrict: '성수·성동',
     capRatePct: CAP_RATE_BENCHMARK.성동구,
     yieldImplication:
-      '성수·광진 권역은 리모델링 전후 임대료 격차가 커 초기 수익률과 대지 활용도를 함께 비교하는 것이 유리합니다.',
+      '성수·성동 권역은 리모델링 전후 임대료 격차가 커 초기 수익률과 대지 활용도를 함께 비교하는 것이 유리합니다.',
     costImplication:
-      '준공업·상업지 밸류애드 매수가 많은 권역으로 구조별 신축·대수선 단가와 브릿지·담보 금리 조건을 함께 따져봐야 합니다.',
+      '구조별 신축·대수선 단가와 담보·브릿지 금리 조건을 함께 따져 보시기 바랍니다.',
     vitalityImplication:
       '브랜드 쇼룸과 크리에이티브 사옥 수요가 결합되는 입지는 저층부 임대 수익 개선 폭이 돋보입니다.',
   },
@@ -155,7 +155,7 @@ const REGION_BENCHMARK_META: Readonly<
     yieldImplication:
       '영등포·여의도 권역은 서울 핵심 업무지구 중 연 수익률 기준치가 돋보여 안정적 월세 현금흐름을 원하는 매수자에게 적합합니다.',
     costImplication:
-      '당산·양평 역세권 근생·업무 빌딩은 자기자본 비율(40% 내외) 조정으로 이자부담 대비 순현금흐름 균형을 맞추기 유리합니다.',
+      '영등포·여의도 권역 빌딩은 구조별 공사비와 담보대출 금리 조건을 함께 비교해 총 조달 비용을 보수적으로 점검하는 것이 안전합니다.',
     vitalityImplication:
       '주중 금융·업무 배후 직장인 수요가 탄탄해 경기 변동에도 임차 유지력이 꾸준한 편입니다.',
   },
@@ -262,7 +262,11 @@ function buildReferenceYieldChart(regionKey: MonthlyRegionKey, regionLabel: stri
   };
 }
 
-function buildReferenceFinancingCostChart(regionKey: MonthlyRegionKey, regionLabel: string): MonthlyRegionalChart {
+function buildReferenceFinancingCostChart(
+  regionKey: MonthlyRegionKey,
+  regionLabel: string,
+  audienceRole: 'owner' | 'buyer' = 'buyer',
+): MonthlyRegionalChart {
   const meta = REGION_BENCHMARK_META[regionKey];
   const totalAcqPct =
     Math.round(
@@ -271,27 +275,21 @@ function buildReferenceFinancingCostChart(regionKey: MonthlyRegionKey, regionLab
 
   const series: MonthlyChartSeriesPoint[] = [
     {
-      label: '철골(SC)',
+      label: '철골조(S)',
       primaryValue: CONSTRUCTION_COST_PER_PYUNG.SC,
-      displayPrimary: `${CONSTRUCTION_COST_PER_PYUNG.SC}만`,
-      displaySecondary: '평당 표준',
+      displayPrimary: '630~730만',
+      displaySecondary: '평당 참고',
     },
     {
-      label: '일반 평균',
-      primaryValue: CONSTRUCTION_COST_PER_PYUNG.default,
-      displayPrimary: `${CONSTRUCTION_COST_PER_PYUNG.default}만`,
-      displaySecondary: '근생 기본',
-    },
-    {
-      label: '철근콘크리트',
+      label: 'RC조',
       primaryValue: CONSTRUCTION_COST_PER_PYUNG.RC,
-      displayPrimary: `${CONSTRUCTION_COST_PER_PYUNG.RC}만`,
+      displayPrimary: '700~800만',
       displaySecondary: '중소형 주력',
     },
     {
-      label: '철골철근(SRC)',
+      label: 'SRC조',
       primaryValue: CONSTRUCTION_COST_PER_PYUNG.SRC,
-      displayPrimary: `${CONSTRUCTION_COST_PER_PYUNG.SRC}만`,
+      displayPrimary: '800~900만',
       displaySecondary: '중대형 사옥',
     },
   ];
@@ -299,17 +297,17 @@ function buildReferenceFinancingCostChart(regionKey: MonthlyRegionKey, regionLab
   return {
     id: `${regionKey}-reference_cost_financing`,
     regionKey,
-    regionLabel,
+    regionLabel: '서울 공통',
     chartType: 'reference_cost_financing',
-    title: `${meta.primaryDistrict} 매수·신축 검토용 표준 건축단가 및 조달 기준`,
-    subtitle: `구조별 평당 건축단가(만원/평) · 상업용 대출 평균 ${COMMERCIAL_MORTGAGE.interestRatePct}% · 부대비용 ${totalAcqPct}%`,
-    authorityLabel: '중개사 참고용 추정치 · 공식 통계 아님',
-    asOf: '2026 하반기 기준 참고치',
+    title: '서울 신축 공사비 참고치',
+    subtitle: '구조별 연면적 평당 신축비 범위(설계·감리·인허가·철거·부가세 별도)',
+    authorityLabel: '당사 신축비 기준 참고표 · 공식 통계 아님',
+    asOf: '2026 하반기 참고',
     unit: '만원/평',
     highlightMetric: {
-      label: '담보대출 평균 · 권장 LTV',
-      value: `연 ${COMMERCIAL_MORTGAGE.interestRatePct}% · LTV ${COMMERCIAL_MORTGAGE.defaultLtvPct}%`,
-      deltaText: `취득세 등 부대비용 약 ${totalAcqPct}%`,
+      label: 'RC조(중소형 주력) 참고 공사비',
+      value: 'RC조 기준 연면적 평당 700~800만 원',
+      deltaText: '골조+기본마감 · 설계·감리·인허가·철거·부가세 별도 · 2026 하반기',
       tone: 'neutral',
     },
     series,
@@ -389,7 +387,7 @@ function buildBokBuyerImplication(params: {
     return `${params.primaryDistrict} 기대 임대수익률(연 ${params.expectedYieldPct.toFixed(1)}%)이 은행 대출금리(연 ${params.loanRatePct.toFixed(2)}%)보다 높아 월세 수입으로 이자 부담을 충분히 감당할 수 있는 흐름입니다.`;
   }
   const absGap = Math.abs(diffPct).toFixed(2);
-  return `${params.primaryDistrict} 기대 임대수익률(연 ${params.expectedYieldPct.toFixed(1)}%)이 은행 대출금리(연 ${params.loanRatePct.toFixed(2)}%)보다 연 ${absGap}% 낮아, 현금 비중을 60% 이상 두고 접근해야 매달 이자 역전 부담을 피할 수 있습니다.`;
+  return `당사 참고 예시 기준 오피스 수익률(연 ${params.expectedYieldPct.toFixed(1)}%, 총임대료 기준·공실/운영비 미차감)이 대출금리(연 ${params.loanRatePct.toFixed(2)}%)보다 ${absGap}%p 낮습니다. 실제 시장 평균이나 개별 매물 수익률이 아니므로 금융기관 견적과 매물 실사로 확인하시기 바랍니다.`;
 }
 
 export const BOK_INSUFFICIENT_DATA_NOTE =
@@ -445,38 +443,38 @@ function buildBokLoanRateChart(
         primaryValue: pt.corporateLoanRatePct,
         secondaryValue: meta.capRatePct,
         displayPrimary: `연 ${pt.corporateLoanRatePct.toFixed(2)}%`,
-        displaySecondary: `기대 ${meta.capRatePct.toFixed(1)}%`,
+        displaySecondary: `참고 ${meta.capRatePct.toFixed(1)}%`,
       }))
     : [
         {
-          label: '한은 기준금리',
+          label: '기준금리',
           primaryValue: basePolicyRatePct,
           secondaryValue: meta.capRatePct,
           displayPrimary: `연 ${basePolicyRatePct.toFixed(2)}%`,
-          displaySecondary: '정책 참고치',
+          displaySecondary: '공식·한은 11.26',
         },
         {
-          label: '권역 기대수익률',
+          label: '가정 수익률(당사 예시)',
           primaryValue: meta.capRatePct,
           secondaryValue: meta.capRatePct,
-          displayPrimary: `연 ${meta.capRatePct.toFixed(1)}%`,
-          displaySecondary: '선택 권역',
+          displayPrimary: `연 ${meta.capRatePct.toFixed(2)}%`,
+          displaySecondary: '당사 예시 · 총임대료',
         },
         {
-          label: singleLivePoint ? `${singleLivePoint.periodLabel} 대출` : '상업담보 기준',
+          label: singleLivePoint ? `${singleLivePoint.periodLabel} 대출` : '상업담보 대출',
           primaryValue: singleLivePoint
             ? singleLivePoint.corporateLoanRatePct
             : COMMERCIAL_MORTGAGE.interestRatePct,
           secondaryValue: meta.capRatePct,
           displayPrimary: `연 ${(singleLivePoint ? singleLivePoint.corporateLoanRatePct : COMMERCIAL_MORTGAGE.interestRatePct).toFixed(2)}%`,
-          displaySecondary: singleLivePoint ? '단일월 관측' : '시장 참고치',
+          displaySecondary: singleLivePoint ? '단일월 관측' : '담보 금리',
         },
         {
-          label: '신축 본PF 기준',
+          label: '신축 PF 대출',
           primaryValue: DEVELOPMENT_PF.mainPF.interestRatePct,
           secondaryValue: meta.capRatePct,
           displayPrimary: `연 ${DEVELOPMENT_PF.mainPF.interestRatePct.toFixed(2)}%`,
-          displaySecondary: '개발 참고치',
+          displaySecondary: '개발 금융',
         },
       ];
 
@@ -486,38 +484,48 @@ function buildBokLoanRateChart(
   const gapPct = Math.round((meta.capRatePct - latestRate) * 100) / 100;
   const rebOfficeRegion = regionKey === 'cbd' ? '도심' : meta.primaryDistrict;
 
+  const latestPeriodLabel = hasLiveRates ? series[series.length - 1].label : '';
   return {
     id: `${regionKey}-bok_loan_rate_cap_spread`,
     regionKey,
     regionLabel,
     chartType: 'bok_loan_rate_cap_spread',
     title: hasLiveRates
-      ? `전국 기업 신규 대출금리 vs ${rebOfficeRegion} 오피스 소득수익률`
-      : `${rebOfficeRegion} 대출금리와 오피스 임대수익률(소득수익률) 비교`,
+      ? `기업 신규 대출금리 추이 vs ${rebOfficeRegion} 참고 수익률`
+      : `${rebOfficeRegion} 오피스 금리·수익률 비교 예시`,
     subtitle: hasLiveRates
-      ? '한국은행 예금은행 기업대출금리(신규취급액, 전국 연 %)와 한국부동산원 권역 오피스 소득수익률(분기치×4 연환산 %) 비교'
-      : '상업담보 기준금리·신축 본PF 기준금리 참고치와 권역 오피스 소득수익률 비교',
+      ? '한국은행 예금은행 기업대출금리(신규취급액, 전국 연 %) 공식 추이와 권역 참고 기대수익률(총임대료 기준) 비교'
+      : '공식 한국은행 기준금리와 당사 참고 시뮬레이션(총임대료 기준 · 공실/운영비 미차감) 비교',
     authorityLabel: hasLiveRates
-      ? '한국은행 ECOS 예금은행 기업대출금리(신규취급액, 2026.10) · 한국부동산원 상업용부동산 임대동향조사(2026년 3분기 도심 오피스 소득수익률 분기치×4 연환산)'
-      : '시장 기준 참고치 (공식 통계 아님)',
+      ? `한국은행 ECOS 예금은행 기업대출금리(신규취급액, ${latestPeriodLabel} 기준 공식) · 수익률은 당사 권역 참고치`
+      : '한국은행 기준금리 발표(2026.11.26) · 당사 참고 시뮬레이션',
     asOf: hasLiveRates
-      ? `${series[series.length - 1].label} 한국은행 · 2026년 3분기 한국부동산원`
+      ? `${latestPeriodLabel} 한국은행 ECOS 공식`
       : '시장 기준 참고치 기준',
     unit: '%',
     highlightMetric: {
-      label: `전국 기업대출금리 · ${rebOfficeRegion} 소득수익률`,
-      value: `금리 연 ${latestRate.toFixed(2)}% · 소득수익률 연환산 ${meta.capRatePct.toFixed(2)}%`,
-      deltaText:
-        gapPct >= 0
-          ? `월세 수익이 이자보다 +${gapPct.toFixed(2)}%p 우위`
-          : `이자 부담이 수익률보다 ${Math.abs(gapPct).toFixed(2)}%p 높음`,
+      label: hasLiveRates
+        ? `전국 기업 신규 대출금리(${latestPeriodLabel}) · ${rebOfficeRegion} 참고 수익률`
+        : '당사 참고 예시 · 대출금리 vs 가정 수익률',
+      value: hasLiveRates
+        ? `대출금리 연 ${latestRate.toFixed(2)}% · 참고 수익률 연 ${meta.capRatePct.toFixed(2)}%`
+        : `대출 연 ${latestRate.toFixed(2)}% vs 가정 연 ${meta.capRatePct.toFixed(2)}% (${gapPct >= 0 ? `가정 수익률이 ${Math.abs(gapPct).toFixed(2)}%p 높음` : `대출금리가 ${Math.abs(gapPct).toFixed(2)}%p 높음`})`,
+      deltaText: hasLiveRates
+        ? gapPct >= 0
+          ? `참고 수익률이 기업대출금리보다 +${gapPct.toFixed(2)}%p 높음 (총임대료 기준·동봉 매물과 무관)`
+          : `기업대출금리가 참고 수익률보다 ${Math.abs(gapPct).toFixed(2)}%p 높음 (총임대료 기준·동봉 매물과 무관)`
+        : '당사 참고 가정 · 총임대료 기준(공실·운영비 미차감, 동봉 매물과 무관)',
       tone: gapPct >= 0 ? 'positive' : 'neutral',
     },
     series,
     referenceLine: {
-      label: `${rebOfficeRegion} 오피스 소득수익률(한국부동산원 3분기·연환산)`,
-      value: meta.capRatePct,
-      displayValue: `연환산 ${meta.capRatePct.toFixed(2)}%`,
+      label: hasLiveRates
+        ? `${rebOfficeRegion} 권역 참고 기대수익률 (당사 예시 · 총임대료 기준)`
+        : '한국은행 기준금리 (공식 · 2026.11.26)',
+      value: hasLiveRates ? meta.capRatePct : basePolicyRatePct,
+      displayValue: hasLiveRates
+        ? `연 ${meta.capRatePct.toFixed(2)}%`
+        : `연 ${basePolicyRatePct.toFixed(2)}%`,
     },
     buyerImplication: buildBokBuyerImplication({
       primaryDistrict: meta.primaryDistrict,
@@ -534,50 +542,62 @@ function buildPriceBandMixChart(
   regionKey: MonthlyRegionKey,
   regionLabel: string,
   txRows?: readonly DbTransactionRow[],
+  completenessStatusInput?: 'complete' | 'partial' | 'confirmed_zero' | 'missing',
 ): MonthlyRegionalChart {
   const meta = REGION_BENCHMARK_META[regionKey];
   const validRows = Array.isArray(txRows)
     ? txRows.filter((r) => isWholeBuildingDbRow(r) && typeof r.transaction_price === 'number' && r.transaction_price > 0)
     : [];
-  const hasLive = validRows.length >= 3;
 
-  let bUnder50 = 0;
-  let b50To100 = 0;
-  let bOver100 = 0;
+  let b30_100 = 0;
+  let b100_300 = 0;
+  let b300_500 = 0;
 
   for (const r of validRows) {
-    const p = Number(r.transaction_price);
-    if (p < 5_000_000_000) bUnder50 += 1;
-    else if (p < 10_000_000_000) b50To100 += 1;
-    else bOver100 += 1;
+    const { code } = classifyCreDealPriceBandKrw(Number(r.transaction_price), {
+      metricKind: 'sale_price',
+    });
+    if (code === 'b30_100') b30_100 += 1;
+    else if (code === 'b100_300') b100_300 += 1;
+    else if (code === 'b300_500') b300_500 += 1;
   }
 
-  // 표본이 3건 미만일 때 20% / 38% / 42% 등 임의 비중(%) 창작 금지 — 실제 관측 건수 또는 빈 배열만 반환
+  const bandTotal = b30_100 + b100_300 + b300_500;
+  const isTruncated = completenessStatusInput === 'partial' || completenessStatusInput === 'missing';
+  const hasLive = bandTotal >= 3 && !isTruncated;
+  const effectiveCompleteness: 'complete' | 'partial' | 'confirmed_zero' | 'missing' =
+    completenessStatusInput ?? (bandTotal === 0 ? 'confirmed_zero' : 'complete');
+
+  // 표본이 3건 미만이거나 수집이 불완전(partial/missing)일 때 임의 비중(%) 창작 금지 — 실제 관측 건수 또는 빈 배열만 반환
   if (!hasLive) {
-    const observedCount = validRows.length;
+    const observedCount = bandTotal;
     const observedSeries: MonthlyChartSeriesPoint[] =
       observedCount === 0
         ? []
         : [
             {
-              label: '50억 미만',
-              primaryValue: bUnder50,
-              displayPrimary: `${bUnder50}건`,
-              displaySecondary: '표본 부족',
+              label: '30~100억',
+              primaryValue: b30_100,
+              displayPrimary: `${b30_100}건`,
+              displaySecondary: isTruncated ? '일부 집계' : '표본 부족',
             },
             {
-              label: '50~100억 미만',
-              primaryValue: b50To100,
-              displayPrimary: `${b50To100}건`,
-              displaySecondary: '표본 부족',
+              label: '100~300억',
+              primaryValue: b100_300,
+              displayPrimary: `${b100_300}건`,
+              displaySecondary: isTruncated ? '일부 집계' : '표본 부족',
             },
             {
-              label: '100억 이상',
-              primaryValue: bOver100,
-              displayPrimary: `${bOver100}건`,
-              displaySecondary: '표본 부족',
+              label: '300~500억',
+              primaryValue: b300_500,
+              displayPrimary: `${b300_500}건`,
+              displaySecondary: isTruncated ? '일부 집계' : '표본 부족',
             },
           ];
+
+    const statusNote = isTruncated
+      ? '표본 일부만 수집됨 (비중 산출 보류)'
+      : MOLIT_BAND_INSUFFICIENT_DATA_NOTE;
 
     return {
       id: `${regionKey}-molit_price_band_mix`,
@@ -585,50 +605,59 @@ function buildPriceBandMixChart(
       regionLabel,
       chartType: 'molit_price_band_mix',
       title: `${meta.primaryDistrict} 금액대별 통건물 실거래 비중`,
-      subtitle: MOLIT_BAND_INSUFFICIENT_DATA_NOTE,
-      authorityLabel: '국토교통부 실거래가 공개시스템 (표본 대기)',
-      asOf: MOLIT_BAND_INSUFFICIENT_DATA_NOTE,
+      subtitle: statusNote,
+      authorityLabel: isTruncated
+        ? '국토교통부 실거래가 공개시스템 (일부 수집 · 상한 도달)'
+        : '국토교통부 실거래가 공개시스템 (표본 대기)',
+      asOf: statusNote,
       unit: '건',
       highlightMetric: {
         label: '실거래 표본 현황',
-        value: observedCount > 0 ? `관측 ${observedCount}건 (비중 산출 보류)` : '관측 0건 (표본 부족)',
-        deltaText: MOLIT_BAND_INSUFFICIENT_DATA_NOTE,
+        value:
+          observedCount > 0
+            ? `관측 ${observedCount}건 (비중 산출 보류)`
+            : isTruncated
+              ? '일부 구간 수집 실패'
+              : '관측 0건 (표본 부족)',
+        deltaText: statusNote,
         tone: 'neutral',
       },
       series: observedSeries,
-      buyerImplication: `${MOLIT_BAND_INSUFFICIENT_DATA_NOTE} — 당월 통건물 실거래가 3건 이상 확인되면 금액대별 실제 거래 비중(%)이 산출됩니다.`,
+      buyerImplication: `${statusNote} — 30~500억 구간 통건물 실거래 3건 이상이 완전 집계되면 비중(%)이 산출됩니다.`,
       isPlaceholder: true,
-      placeholderNotice: MOLIT_BAND_INSUFFICIENT_DATA_NOTE,
+      placeholderNotice: statusNote,
       sourceMode: 'reference_benchmark',
+      completenessStatus: effectiveCompleteness,
+      isProvisional: isTruncated,
     };
   }
 
-  const total = Math.max(1, bUnder50 + b50To100 + bOver100);
-  const pctUnder50 = Math.round((bUnder50 / total) * 100);
-  const pct50To100 = Math.round((b50To100 / total) * 100);
-  const pctOver100 = Math.max(0, 100 - pctUnder50 - pct50To100);
+  const total = Math.max(1, bandTotal);
+  const pct30To100 = Math.round((b30_100 / total) * 100);
+  const pct100To300 = Math.round((b100_300 / total) * 100);
+  const pct300To500 = Math.max(0, 100 - pct30To100 - pct100To300);
 
   const series: MonthlyChartSeriesPoint[] = [
     {
-      label: '50억 미만',
-      primaryValue: pctUnder50,
-      secondaryValue: bUnder50,
-      displayPrimary: `${pctUnder50}%`,
-      displaySecondary: `${bUnder50}건`,
+      label: '30~100억',
+      primaryValue: pct30To100,
+      secondaryValue: b30_100,
+      displayPrimary: `${pct30To100}%`,
+      displaySecondary: `${b30_100}건`,
     },
     {
-      label: '50~100억 미만',
-      primaryValue: pct50To100,
-      secondaryValue: b50To100,
-      displayPrimary: `${pct50To100}%`,
-      displaySecondary: `${b50To100}건`,
+      label: '100~300억',
+      primaryValue: pct100To300,
+      secondaryValue: b100_300,
+      displayPrimary: `${pct100To300}%`,
+      displaySecondary: `${b100_300}건`,
     },
     {
-      label: '100억 이상',
-      primaryValue: pctOver100,
-      secondaryValue: bOver100,
-      displayPrimary: `${pctOver100}%`,
-      displaySecondary: `${bOver100}건`,
+      label: '300~500억',
+      primaryValue: pct300To500,
+      secondaryValue: b300_500,
+      displayPrimary: `${pct300To500}%`,
+      displaySecondary: `${b300_500}건`,
     },
   ];
 
@@ -640,7 +669,7 @@ function buildPriceBandMixChart(
     regionLabel,
     chartType: 'molit_price_band_mix',
     title: `${meta.primaryDistrict} 금액대별 통건물 실거래 비중`,
-    subtitle: '50억 미만 · 50~100억 미만 · 100억 이상 매매 비중(%)',
+    subtitle: '30~100억 · 100~300억 · 300~500억(500억 포함) 매매 비중(%)',
     authorityLabel: '국토교통부 실거래가 공개시스템 DB 집계',
     asOf: `통건물 ${total}건 실측 기준`,
     unit: '%',
@@ -654,6 +683,7 @@ function buildPriceBandMixChart(
     buyerImplication: `${meta.primaryDistrict}에서는 ${topBand.label} 매물이 전체 거래의 ${topBand.displayPrimary}를 차지해 환금성과 매수 대기자 층이 가장 두텁습니다.`,
     isPlaceholder: false,
     sourceMode: 'public_db',
+    completenessStatus: 'complete',
   };
 }
 
@@ -735,6 +765,7 @@ export function buildRebCore3TrendChart(
 export function buildReferenceChartByType(
   regionKeyInput: unknown,
   chartType: MonthlyChartType,
+  audienceRole: 'owner' | 'buyer' = 'buyer',
 ): MonthlyRegionalChart {
   const regionKey = normalizeMonthlyRegionKey(regionKeyInput);
   const preset = MONTHLY_REGION_PRESETS.find((p) => p.key === regionKey) ?? MONTHLY_REGION_PRESETS[0];
@@ -745,7 +776,7 @@ export function buildReferenceChartByType(
     return buildReferenceYieldChart(regionKey, preset.label);
   }
   if (chartType === 'molit_tx_price_trend') {
-    return buildReferenceFinancingCostChart(regionKey, preset.label);
+    return buildReferenceFinancingCostChart(regionKey, preset.label, audienceRole);
   }
   if (chartType === 'bok_loan_rate_cap_spread') {
     return buildBokLoanRateChart(regionKey, preset.label);
@@ -763,16 +794,29 @@ export function buildReferenceChartByType(
 export function buildDefaultMonthlyGraphicPair(
   regionKeyInput?: unknown,
   pairOrId: MonthlyChartPairId | readonly [MonthlyChartType, MonthlyChartType] = 'molit_bok',
+  audienceRole: 'owner' | 'buyer' = 'buyer',
+  opts?: { includeConstructionCostChart?: boolean },
 ): MonthlyRegionalChart[] {
   const pair: readonly [MonthlyChartType, MonthlyChartType] =
     typeof pairOrId === 'string'
       ? (ALL_PAIR_MAP[pairOrId] ?? ALL_PAIR_MAP.molit_bok)
       : pairOrId;
 
-  return [
-    buildReferenceChartByType(regionKeyInput, pair[0]),
-    buildReferenceChartByType(regionKeyInput, pair[1]),
+  const charts = [
+    buildReferenceChartByType(regionKeyInput, pair[0], audienceRole),
+    buildReferenceChartByType(regionKeyInput, pair[1], audienceRole),
   ];
+  if (opts?.includeConstructionCostChart === false) {
+    return charts.filter((c) => c.chartType !== 'reference_cost_financing');
+  }
+  if (
+    charts.length === 2 &&
+    charts[0].chartType === 'reference_cost_financing' &&
+    charts[1].chartType === 'bok_loan_rate_cap_spread'
+  ) {
+    return [charts[1], charts[0]];
+  }
+  return charts;
 }
 
 export interface DbTransactionRow {
@@ -805,10 +849,13 @@ export interface HydrateMonthlyChartsFromDbInput {
   regionKey: unknown;
   yearMonth?: string;
   pair?: readonly [MonthlyChartType, MonthlyChartType];
+  audienceRole?: 'owner' | 'buyer';
+  includeConstructionCostChart?: boolean;
   transactions?: readonly DbTransactionRow[];
   rentalRows?: readonly DbRentalTrendRow[];
   commercialRows?: readonly DbCommercialDistrictRow[];
   bokLoanRates?: readonly BokMonthlyLoanRatePoint[];
+  txCompletenessStatus?: 'complete' | 'partial' | 'confirmed_zero' | 'missing';
 }
 
 /**
@@ -901,8 +948,11 @@ export function hydrateMonthlyChartsFromDbRows(
       const completedPrev = series[completedPrevIdx];
       const diff = completedLast.primaryValue - completedPrev.primaryValue;
       const latest = series[series.length - 1];
-      const completedDeltaLabel =
-        diff > 0
+      const isIncompleteFetch =
+        input.txCompletenessStatus === 'partial' || input.txCompletenessStatus === 'missing';
+      const completedDeltaLabel = isIncompleteFetch
+        ? '일부 구간만 수집됨 · 전월 대비 증감 미산출'
+        : diff > 0
           ? `${completedLast.label} ${completedLast.displayPrimary}(${completedPrev.label} 대비 +${diff}건)`
           : diff < 0
             ? `${completedLast.label} ${completedLast.displayPrimary}(${completedPrev.label} 대비 ${diff}건)`
@@ -922,23 +972,30 @@ export function hydrateMonthlyChartsFromDbRows(
         authorityLabel: hasAnyMedianSample
           ? `국토교통부 실거래가 공개시스템 (통건물 ${unitBasisLabel} 중앙값)`
           : '국토교통부 실거래가 공개시스템 (신고기한 30일 반영 집계)',
-        asOf: latestIsProvisional
-          ? `${sortedMonths[completedLastIdx]} 마감 · ${latestYm} 신고 집계 중`
-          : `${latestYm} 마감 집계`,
+        asOf: isIncompleteFetch
+          ? `${sortedMonths[completedLastIdx]} 일부 수집 (상한/오류로 누락 가능)`
+          : latestIsProvisional
+            ? `${sortedMonths[completedLastIdx]} 마감 · ${latestYm} 신고 집계 중`
+            : `${latestYm} 마감 집계`,
         unit: '건',
         secondaryUnit: '만원/평',
-        isProvisional: latestIsProvisional,
+        isProvisional: latestIsProvisional || isIncompleteFetch,
+        completenessStatus: input.txCompletenessStatus ?? 'complete',
         highlightMetric: {
-          label: latestIsProvisional
-            ? `최근 마감월(${completedLast.label}) 거래 · 중앙 ${unitBasisLabel}`
-            : `최근 집계 거래건수 · 중앙 ${unitBasisLabel}`,
+          label: isIncompleteFetch
+            ? `최근 관측 거래건수 (일부 수집) · 중앙 ${unitBasisLabel}`
+            : latestIsProvisional
+              ? `최근 마감월(${completedLast.label}) 거래 · 중앙 ${unitBasisLabel}`
+              : `최근 집계 거래건수 · 중앙 ${unitBasisLabel}`,
           value: completedLast.displaySecondary && completedLast.secondaryValue !== undefined
             ? `${completedLast.displayPrimary} · ${unitBasisLabel} 중앙 ${completedLast.displaySecondary}`
             : completedLast.displayPrimary,
-          deltaText: latestIsProvisional
-            ? `${completedDeltaLabel} · ${latest.label} ${latest.displayPrimary} 집계 진행 중`
-            : completedDeltaLabel,
-          tone: diff >= 0 ? 'positive' : 'neutral',
+          deltaText: isIncompleteFetch
+            ? completedDeltaLabel
+            : latestIsProvisional
+              ? `${completedDeltaLabel} · ${latest.label} ${latest.displayPrimary} 집계 진행 중`
+              : completedDeltaLabel,
+          tone: isIncompleteFetch ? 'neutral' : diff >= 0 ? 'positive' : 'neutral',
         },
         series,
         buyerImplication: `${meta.primaryDistrict} 통건물 실거래가 ${completedLast.label} 기준 ${completedLast.displayPrimary} 체결되며 소수 고가·저가 거래 왜곡을 뺀 ${unitBasisLabel} 중앙값 흐름을 확인하실 수 있습니다.`,
@@ -956,11 +1013,14 @@ export function hydrateMonthlyChartsFromDbRows(
     regionKey,
     yearMonth: input.yearMonth,
     pair,
+    audienceRole: input.audienceRole,
+    includeConstructionCostChart: input.includeConstructionCostChart,
     liveTxChart,
     transactionsForBand: txRowsForBand,
     rentalRows: input.rentalRows,
     commercialRows: input.commercialRows,
     bokLoanRates: input.bokLoanRates,
+    txCompletenessStatus: input.txCompletenessStatus,
   });
 }
 
@@ -977,11 +1037,14 @@ export interface HydrateMonthlyChartsFromRpcInput {
   regionKey: unknown;
   yearMonth?: string;
   pair?: readonly [MonthlyChartType, MonthlyChartType];
+  audienceRole?: 'owner' | 'buyer';
+  includeConstructionCostChart?: boolean;
   rpcRows: readonly RpcMonthlyTxStatRow[];
   transactions?: readonly DbTransactionRow[];
   rentalRows?: readonly DbRentalTrendRow[];
   commercialRows?: readonly DbCommercialDistrictRow[];
   bokLoanRates?: readonly BokMonthlyLoanRatePoint[];
+  txCompletenessStatus?: 'complete' | 'partial' | 'confirmed_zero' | 'missing';
 }
 
 /**
@@ -1070,17 +1133,28 @@ export function hydrateMonthlyChartsFromRpcRows(
             ? `${latest.displayPrimary} · ${unitBasisLabel} 중앙 ${latest.displaySecondary}`
             : latest.displayPrimary,
         deltaText:
-          diff > 0
-            ? `직전 집계월 대비 +${diff}건`
-            : diff < 0
-              ? `직전 집계월 대비 ${diff}건`
-              : '직전 집계월과 동일',
-        tone: diff >= 0 ? 'positive' : 'neutral',
+          input.txCompletenessStatus === 'partial' || input.txCompletenessStatus === 'missing'
+            ? '일부 구간만 수집됨 · 전월 대비 미산출'
+            : diff > 0
+              ? `직전 집계월 대비 +${diff}건`
+              : diff < 0
+                ? `직전 집계월 대비 ${diff}건`
+                : '직전 집계월과 동일',
+        tone:
+          input.txCompletenessStatus === 'partial' || input.txCompletenessStatus === 'missing'
+            ? 'neutral'
+            : diff >= 0
+              ? 'positive'
+              : 'neutral',
       },
       series,
       buyerImplication: `${meta.primaryDistrict} 통건물 실거래가 최근 월 ${latest.displayPrimary} 체결되며 표본 3건 이상 구간만 ${unitBasisLabel} 중앙값을 표시해 왜곡을 배제했습니다.`,
       isPlaceholder: false,
       sourceMode: 'public_db',
+      completenessStatus: input.txCompletenessStatus ?? 'complete',
+      ...(input.txCompletenessStatus === 'partial' || input.txCompletenessStatus === 'missing'
+        ? { isProvisional: true }
+        : {}),
     };
   }
 
@@ -1091,11 +1165,14 @@ export function hydrateMonthlyChartsFromRpcRows(
     regionKey,
     yearMonth: input.yearMonth,
     pair,
+    audienceRole: input.audienceRole,
+    includeConstructionCostChart: input.includeConstructionCostChart,
     liveTxChart,
     transactionsForBand: txRowsForBand,
     rentalRows: input.rentalRows,
     commercialRows: input.commercialRows,
     bokLoanRates: input.bokLoanRates,
+    txCompletenessStatus: input.txCompletenessStatus,
   });
 }
 
@@ -1103,11 +1180,14 @@ function finalizeHydratedMonthlyPair(params: {
   regionKey: MonthlyRegionKey;
   yearMonth?: string;
   pair: readonly [MonthlyChartType, MonthlyChartType];
+  audienceRole?: 'owner' | 'buyer';
+  includeConstructionCostChart?: boolean;
   liveTxChart: MonthlyRegionalChart | null;
   transactionsForBand: readonly DbTransactionRow[];
   rentalRows?: readonly DbRentalTrendRow[];
   commercialRows?: readonly DbCommercialDistrictRow[];
   bokLoanRates?: readonly BokMonthlyLoanRatePoint[];
+  txCompletenessStatus?: 'complete' | 'partial' | 'confirmed_zero' | 'missing';
 }): MonthlyRegionalChart[] {
   const { regionKey, pair, liveTxChart, transactionsForBand } = params;
   const preset = MONTHLY_REGION_PRESETS.find((p) => p.key === regionKey) ?? MONTHLY_REGION_PRESETS[0];
@@ -1181,30 +1261,35 @@ function finalizeHydratedMonthlyPair(params: {
       regionKey,
       regionLabel: preset.label,
       chartType: 'kosis_commercial_vitality',
-      title: `${meta.primaryDistrict} 주요 상권 매출·유동 활력 지수`,
-      subtitle: '적재된 상권정보 매출·유동 지수(pt) 비교',
-      authorityLabel: '상권정보 DB 집계',
-      asOf: params.yearMonth ? `${params.yearMonth} 조회` : '최근 적재 기준',
+      title: `${meta.primaryDistrict} 점포수 기반 상권 밀도 지표`,
+      subtitle: '점포수 파생 상권 지수(pt) · 실제 매출액·유동인구·폐업률은 미제공',
+      authorityLabel: '소상공인진흥공단 점포수 파생 지표 (실매출·유동 아님)',
+      asOf: params.yearMonth ? `${params.yearMonth} 점포수 기준` : '최근 점포수 기준',
       unit: 'pt',
       highlightMetric: {
-        label: `${latest.label} 매출 지수`,
+        label: `${latest.label} 점포 밀도 파생 지수`,
         value: latest.displayPrimary,
-        deltaText: latest.displaySecondary ?? '상권 DB 실측',
-        tone: 'positive',
+        deltaText: `${latest.displaySecondary ?? '점포수 파생'} (매출·폐업률 미제공)`,
+        tone: 'neutral',
       },
       series,
-      buyerImplication: meta.vitalityImplication,
+      buyerImplication: `${meta.vitalityImplication} (본 지표는 등록 점포 수 기반 파생 지수로, 실제 카드 매출·보행 유동·폐업률 수치는 별도 확인이 필요합니다.)`,
       isPlaceholder: false,
       sourceMode: 'public_db',
     };
   }
 
   const bokChart = buildBokLoanRateChart(regionKey, preset.label, params.bokLoanRates);
-  const bandChart = buildPriceBandMixChart(regionKey, preset.label, transactionsForBand);
+  const bandChart = buildPriceBandMixChart(
+    regionKey,
+    preset.label,
+    transactionsForBand,
+    params.txCompletenessStatus,
+  );
 
   const pickChart = (type: MonthlyChartType): MonthlyRegionalChart => {
     if (type === 'molit_tx_price_trend') {
-      return liveTxChart ?? buildReferenceChartByType(regionKey, type);
+      return liveTxChart ?? buildReferenceChartByType(regionKey, type, params.audienceRole);
     }
     if (type === 'bok_loan_rate_cap_spread') {
       return bokChart;
@@ -1216,12 +1301,23 @@ function finalizeHydratedMonthlyPair(params: {
       return buildRebCore3TrendChart(regionKey, preset.label, params.rentalRows);
     }
     if (type === 'reb_vacancy_cap_spread') {
-      return liveRentalChart ?? buildReferenceChartByType(regionKey, type);
+      return liveRentalChart ?? buildReferenceChartByType(regionKey, type, params.audienceRole);
     }
-    return liveCommercialChart ?? buildReferenceChartByType(regionKey, type);
+    return liveCommercialChart ?? buildReferenceChartByType(regionKey, type, params.audienceRole);
   };
 
-  return [pickChart(pair[0]), pickChart(pair[1])];
+  const selected = [pickChart(pair[0]), pickChart(pair[1])];
+  if (params.includeConstructionCostChart === false) {
+    return selected.filter((c) => c.chartType !== 'reference_cost_financing');
+  }
+  if (
+    selected.length === 2 &&
+    selected[0].chartType === 'reference_cost_financing' &&
+    selected[1].chartType === 'bok_loan_rate_cap_spread'
+  ) {
+    return [selected[1], selected[0]];
+  }
+  return selected;
 }
 
 // ── M6.1 예산 구간별 자체 집계 (confirmed_zero vs missing) · V-58 방향 일치 · T10 스냅샷 ──

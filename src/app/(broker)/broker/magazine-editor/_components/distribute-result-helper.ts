@@ -9,6 +9,8 @@ export interface DistributeOutcomeCardData {
   blockedTotal: number;
   blockedReasons: Array<{ code: string; label: string; count: number }>;
   dryRun: boolean;
+  scheduledForIso?: string | null;
+  channelLabel?: string;
 }
 
 const DISTRIBUTE_BLOCK_LABELS: Readonly<Record<string, string>> = {

@@ -91,6 +91,7 @@ export function WorkspaceBottomNav({
               prefetch={false}
               data-testid={`workspace-tab-${tab.id}`}
               data-active={isActive ? "true" : undefined}
+              aria-current={isActive ? "page" : undefined}
               className={`relative flex flex-col items-center justify-center min-h-[48px] min-w-0 overflow-hidden rounded-2xl transition-all px-0.5 pt-2 pb-1 ${
                 isActive
                   ? activeClass

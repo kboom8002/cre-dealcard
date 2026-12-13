@@ -218,10 +218,12 @@ export function MarketDataSection({
         )}
         {commercialDistrict && (
           <div>
-            <h3 className="mb-2 text-sm font-bold text-amber-800">상권 분석</h3>
+            <h3 className="mb-2 text-sm font-bold text-amber-800">
+              상권 밀도 분석 (점포수 파생 지표 · 실매출·폐업률 미제공)
+            </h3>
             <div className="grid grid-cols-2 gap-3">
-              <Stat value={String(commercialDistrict.sales_volume_index)} label="매출 지수" tone="text-amber-800" />
-              <Stat value={String(commercialDistrict.footfall_index)} label="유동인구 지수" tone="text-rose-800" />
+              <Stat value={String(commercialDistrict.sales_volume_index)} label="점포밀도 파생 지수 A" tone="text-amber-800" />
+              <Stat value={String(commercialDistrict.footfall_index)} label="점포밀도 파생 지수 B" tone="text-rose-800" />
             </div>
             <p className="mt-1 text-sm text-slate-700">
               <GlossaryText text={String(commercialDistrict.district_name ?? "")} seen={seen} />

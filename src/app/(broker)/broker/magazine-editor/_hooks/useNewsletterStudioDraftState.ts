@@ -69,9 +69,11 @@ import { useNewsletterServerDraftSync } from "./useNewsletterServerDraftSync";
 import {
   applyServerDraftSyncedUpdate,
   buildLocalDraftStorageRecord,
+  readEditionResumeMeta,
   resolvePopulatedMonthlyCharts,
   saveDraftRecordToSlots,
   upsertBootstrappedDraftSummary,
+  writeEditionResumeMeta,
 } from "../_lib/edition-payload";
 import {
   buildClonedEditionState,
@@ -150,6 +152,10 @@ export function useNewsletterStudioDraftState() {
   // ── 1. 단계 및 기본 메타 상태 ──
   const [activeStep, setActiveStep] = useState<NewsletterStepKey>(
     () => resolveMagazineQueryAction(searchParams).step ?? "title",
+  );
+  const [activeIssueIndex, setActiveIssueIndex] = useState<number>(0);
+  const explicitUrlStepOnMountRef = useRef<boolean>(
+    Boolean(resolveMagazineQueryAction(searchParams).step),
   );
   const [cadence, setCadence] = useState<NewsletterCadence>("monthly");
   const [issueDateStr, setIssueDateStr] = useState<string>(() => todayKst());
@@ -235,6 +241,16 @@ export function useNewsletterStudioDraftState() {
   const [editions, setEditions] = useState<SavedEditionSummary[]>([]);
   const [subscriberCount, setSubscriberCount] = useState<number>(0);
   const [highInterestCount, setHighInterestCount] = useState<number>(0);
+  const [segmentCounts, setSegmentCounts] = useState<{
+    all: number;
+    buyer: number;
+    seller: number;
+  } | null>(null);
+  const [segmentEligibleCounts, setSegmentEligibleCounts] = useState<{
+    all: number;
+    buyer: number;
+    seller: number;
+  } | null>(null);
 
   // ── 4. 정직한 저장·발행·발송·삭제확인 상태 ──
   const [saveState, setSaveState] = useState<HonestSaveState>("idle");
@@ -404,6 +420,32 @@ export function useNewsletterStudioDraftState() {
       }
       if (data.editionIdUpdate?.hasValue) setEditionId(data.editionIdUpdate.value);
 
+      const resolvedRestoredEdId = data.editionIdUpdate?.hasValue
+        ? data.editionIdUpdate.value
+        : null;
+      const resumeMeta = readEditionResumeMeta(
+        resolveNewsletterScopeUid(brokerId, brokerSlug, scopeUidRef.current),
+        resolvedRestoredEdId,
+        data.slotSlug,
+      );
+      if (!explicitUrlStepOnMountRef.current) {
+        const parsedLastStep =
+          parsed.lastStep === "title" ||
+          parsed.lastStep === "content" ||
+          parsed.lastStep === "send" ||
+          parsed.lastStep === "history"
+            ? parsed.lastStep
+            : undefined;
+        const stepToRestore = resumeMeta?.lastStep ?? parsedLastStep;
+        if (stepToRestore) setActiveStep(stepToRestore);
+      }
+      if (typeof resumeMeta?.activeIssueIndex === "number") {
+        const maxIdx = Math.max(0, (data.unitIssuesUpdate?.issues?.length ?? 5) - 1);
+        setActiveIssueIndex(Math.min(resumeMeta.activeIssueIndex, maxIdx));
+      } else {
+        setActiveIssueIndex(0);
+      }
+
       if (data.syncStatus === "published") {
         if (data.publishedUrl) setPublishedUrl(data.publishedUrl);
         setIsPublished(true);
@@ -524,11 +566,15 @@ export function useNewsletterStudioDraftState() {
             sendMode: nextSendMode,
             toneStance: nextToneStance,
             showMarketTempBadge: nextShowBadge,
+            lastStep: activeStep,
+            activeIssueIndex,
           } as typeof payload & {
             regionFocus: string;
             sendMode: SendDeliveryMode;
             toneStance: NewsletterToneStance;
             showMarketTempBadge: boolean;
+            lastStep: NewsletterStepKey;
+            activeIssueIndex: number;
           };
           saveDraftRecordToSlots({ slotKey, activeScopeUid, payload: localRecord });
           hydratedSlotKeyRef.current = slotKey;
@@ -688,6 +734,21 @@ export function useNewsletterStudioDraftState() {
       setEditionId(ed.id);
       setDraftSlotSlugOverride(null);
       setCadence(f.anchor.cadence);
+      const resumeMeta = readEditionResumeMeta(
+        activeScopeUid,
+        ed.id,
+        ed.slug,
+      );
+      if (resumeMeta?.lastStep && (opts?.syncUrl !== false || !explicitUrlStepOnMountRef.current)) {
+        setActiveStep(resumeMeta.lastStep);
+      }
+      if (typeof resumeMeta?.activeIssueIndex === "number") {
+        setActiveIssueIndex(
+          Math.min(resumeMeta.activeIssueIndex, Math.max(0, f.unitIssues.length - 1)),
+        );
+      } else {
+        setActiveIssueIndex(0);
+      }
       setIssueYear(f.anchor.year);
       setIssueMonth(f.anchor.month);
       setIssueDateStr(f.issueDateStr);
@@ -1082,6 +1143,22 @@ export function useNewsletterStudioDraftState() {
             if (typeof edJson.highInterestCount === "number") {
               setHighInterestCount(edJson.highInterestCount);
             }
+            const parseSegRecord = (rawSeg: unknown) => {
+              if (!rawSeg || typeof rawSeg !== "object") return null;
+              const rec = rawSeg as Record<string, unknown>;
+              if (
+                typeof rec.all === "number" &&
+                typeof rec.buyer === "number" &&
+                typeof rec.seller === "number"
+              ) {
+                return { all: rec.all, buyer: rec.buyer, seller: rec.seller };
+              }
+              return null;
+            };
+            const parsedSegCounts = parseSegRecord(edJson.segmentCounts);
+            if (parsedSegCounts) setSegmentCounts(parsedSegCounts);
+            const parsedSegEligible = parseSegRecord(edJson.segmentEligibleCounts);
+            if (parsedSegEligible) setSegmentEligibleCounts(parsedSegEligible);
             const bootstrapMeta = edJson.meta as { sendEnabled?: unknown } | undefined;
             const bootstrapSendEnabled =
               typeof bootstrapMeta?.sendEnabled === "boolean"
@@ -1516,6 +1593,22 @@ export function useNewsletterStudioDraftState() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams, isWorkspaceHydrated, deals]);
 
+  const handleChangeActiveIssueIndex = useCallback(
+    (nextIndex: number) => {
+      const safeIdx = Math.max(0, Math.floor(nextIndex));
+      setActiveIssueIndex(safeIdx);
+      const activeScopeUid = resolveNewsletterScopeUid(
+        brokerId,
+        brokerSlug,
+        scopeUidRef.current,
+      );
+      writeEditionResumeMeta(activeScopeUid, editionId, effectiveSlotSlug, {
+        activeIssueIndex: safeIdx,
+      });
+    },
+    [brokerId, brokerSlug, editionId, effectiveSlotSlug],
+  );
+
   const handleSelectStep = useCallback(
     (
       nextStep: NewsletterStepKey,
@@ -1527,14 +1620,24 @@ export function useNewsletterStudioDraftState() {
       },
     ) => {
       setActiveStep(nextStep);
+      const resolvedEdId =
+        opts && "editionIdOverride" in opts ? (opts.editionIdOverride ?? null) : editionId;
+      const activeScopeUid = resolveNewsletterScopeUid(
+        brokerId,
+        brokerSlug,
+        scopeUidRef.current,
+      );
+      writeEditionResumeMeta(activeScopeUid, resolvedEdId, effectiveSlotSlug, {
+        lastStep: nextStep,
+      });
       if (!opts?.preserveBanner) setStatusBanner(null);
       syncUrlParams(
-        opts && "editionIdOverride" in opts ? (opts.editionIdOverride ?? null) : editionId,
+        resolvedEdId,
         opts?.cadenceOverride ?? cadence,
         { nextStep, ...(opts?.openMobileEditor ? { openMobileEditor: true } : {}) },
       );
     },
-    [cadence, editionId, syncUrlParams],
+    [brokerId, brokerSlug, cadence, editionId, effectiveSlotSlug, syncUrlParams],
   );
 
   const findEditionFor = useCallback(
@@ -1609,6 +1712,9 @@ export function useNewsletterStudioDraftState() {
           preferredRegions,
           preferredChannels,
           toneStance: "neutral",
+          allowCuratedFill: newsPool.every((n) =>
+            Boolean(n.isCuratedFallback || /^curated-/i.test(String(n.id ?? ""))),
+          ),
         }),
       );
       setIsPublished(false);
@@ -1737,24 +1843,30 @@ export function useNewsletterStudioDraftState() {
         }
         if (!loadedSlotDraft) {
           const baseSections = buildDefaultEditorSections(nextCadence);
-          const nextSections =
-            nextCadence === "daily" && briefingBody.trim().length > 0
-              ? baseSections.map((s) =>
-                  s.id === "field_note" ? { ...s, enabled: true } : s,
-                )
-              : baseSections;
-          setSections(nextSections);
-          const nextIssues =
-            unitIssues.length > 0
-              ? unitIssues
-              : clusterArticlesIntoFiveIssues(newsPool, {
-                  cadence: nextCadence,
-                  preferredRegions,
-                  preferredChannels,
-                  dealKeywords: deals.map((d) => `${d.title} ${d.address}`),
-                  toneStance,
-                });
-          if (unitIssues.length === 0) setUnitIssues(nextIssues);
+          setHeadline("");
+          setSummary("");
+          setBriefingTitle("");
+          setBriefingBody("");
+          setRegionFocus("");
+          lastSyncedRegionFocusRef.current = "";
+          setMarketTemp(null);
+          setToneStance("neutral");
+          setShowMarketTempBadge(false);
+          setSelectedDealIds([]);
+          setDealComments({});
+          setActiveIssueIndex(0);
+          setSections(baseSections);
+          const nextIssues = clusterArticlesIntoFiveIssues(newsPool, {
+            cadence: nextCadence,
+            preferredRegions,
+            preferredChannels,
+            dealKeywords: [],
+            toneStance: "neutral",
+            allowCuratedFill: newsPool.every((n) =>
+              Boolean(n.isCuratedFallback || /^curated-/i.test(String(n.id ?? ""))),
+            ),
+          });
+          setUnitIssues(nextIssues);
           persistLocalDraft({
             editionId: null,
             slotSlug: null,
@@ -1762,7 +1874,17 @@ export function useNewsletterStudioDraftState() {
             issueYear: nextYear,
             issueMonth: nextMonth,
             issueDateStr: nextDateStr,
-            sections: nextSections,
+            headline: "",
+            summary: "",
+            briefingTitle: "",
+            briefingBody: "",
+            regionFocus: "",
+            marketTemp: null,
+            toneStance: "neutral",
+            showMarketTempBadge: false,
+            selectedDealIds: [],
+            dealComments: {},
+            sections: baseSections,
             unitIssues: nextIssues,
           });
         }
@@ -1770,16 +1892,14 @@ export function useNewsletterStudioDraftState() {
       }
       setStatusBanner({
         tone: "info",
-        message: `${NEWSLETTER_CADENCE_META[nextCadence].label} 뉴스레터(${nextMeta.yearMonthLabel})로 전환했어요.`,
+        message: `${NEWSLETTER_CADENCE_META[nextCadence].label} 새 작성 양식(${nextMeta.yearMonthLabel})으로 전환했어요. 지난 호 내용을 가져오려면 목록의 '복제'를 눌러 주세요.`,
       });
     },
     [
       applyEditionToEditorState,
-      briefingBody,
       brokerId,
       brokerSlug,
       cadence,
-      deals,
       editionId,
       findEditionFor,
       hydrateFromParsedDraft,
@@ -1792,8 +1912,6 @@ export function useNewsletterStudioDraftState() {
       preferredChannels,
       preferredRegions,
       syncUrlParams,
-      toneStance,
-      unitIssues,
     ],
   );
 
@@ -2101,6 +2219,8 @@ export function useNewsletterStudioDraftState() {
   return {
     activeStep,
     setActiveStep,
+    activeIssueIndex,
+    handleChangeActiveIssueIndex,
     cadence,
     issueDateStr,
     setIssueDateStr,
@@ -2181,6 +2301,10 @@ export function useNewsletterStudioDraftState() {
     setSubscriberCount,
     highInterestCount,
     setHighInterestCount,
+    segmentCounts,
+    setSegmentCounts,
+    segmentEligibleCounts,
+    setSegmentEligibleCounts,
     saveState,
     setSaveState,
     localStorageMode,

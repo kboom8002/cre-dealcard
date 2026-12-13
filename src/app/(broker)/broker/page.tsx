@@ -28,7 +28,7 @@ export default async function BrokerPage() {
   } = await supabase.auth.getUser();
 
   if (!user) {
-    redirect("/login");
+    redirect("/login?redirectTo=%2Fbroker");
   }
 
   // Aggregated single coordinated fetch conforming to query budget <= 3 (WP-P2-08)
