@@ -1,10 +1,10 @@
-# CRE DealCard 뉴스레터 제작 파이프라인 정밀 감사 레포지토리 문서 (External LLM Review Dossier — Post-Advancement v2)
+# CRE DealCard 뉴스레터 제작 파이프라인 정밀 감사 레포지토리 문서 (External LLM Review Dossier — Post-Track 2 v2.1)
 
-> **문서 성격**: 외부 프론티어 LLM(Claude / ChatGPT / Gemini) 및 외부 아키텍트에게 현재 구현된 상업용 부동산(CRE) 뉴스레터 제작 파이프라인(**수집 → 저장/롤업 → 선별/멀티소스 합성 → AI 생성/검증 → 지면 렌더링/배치 발송/자가관측**)의 **1차 5대 보완 트랙(`c9391c31`) + 2차 고도화 패키지 A~D(`6b4c15bc`) 구현 완료 기준** 실제 코드·DB·운영 실태와 잔여 운영/DDL 과제를 투명하게 공유하기 위한 **Zero-PII 기술 감사 기준서(SSOT)**.
-> - **감사 기준 시점**: `2026-12-14` (`main` 커밋 `6b4c15bc` 기준 · `99cd62d4` 대비 총 70개 파일 변경 / 2단계 연속 고도화 반영 · 실 Supabase DB 집계 텔레메트리 포함)
-> - **코드 검증 증거**: `npx tsc --noEmit` **0 errors** · 18개 핵심/회귀 Vitest 스위트 **291/291 PASS** (`newsletter-audit-5tracks-remediation.test.ts` 12건 + `newsletter-phase23-advancement.test.ts` 9건 포함) · Rule 71 격리 워크트리 프로덕션 빌드(`next build`) **PASS (`BUILD_EXIT=0`)**
+> **문서 성격**: 외부 프론티어 LLM(Claude / ChatGPT / Gemini) 및 외부 아키텍트에게 현재 구현된 상업용 부동산(CRE) 뉴스레터 제작 파이프라인(**수집 → 저장/롤업 → 선별/멀티소스 합성 → AI 생성/검증 → 지면 렌더링/배치 발송/자가관측**)의 **1차 5대 보완(`c9391c31`) + 2차 패키지 A~D(`6b4c15bc`) + 운영 실측 핫픽스(`8f754f51`) + Track 2 완성(`54f99cdd`) 기준** 실제 코드·DB·운영 실측 결과를 투명하게 공유하기 위한 **Zero-PII 기술 감사 기준서(SSOT)**.
+> - **감사 기준 시점**: `2026-12-14` (`main` 커밋 `54f99cdd` 기준 · `99cd62d4` 대비 총 79개 파일 변경 / 운영 Supabase DB 실측 + DDL 적용 + Vercel Production 카나리 활성화 완료)
+> - **코드 검증 증거**: `npx tsc --noEmit` **0 errors** · 핵심/회귀 Vitest 통과 (`newsletter-track2-completion.test.tsx` 4건 + `newsletter-phase23-advancement.test.ts` 9건 + `newsletter-audit-5tracks-remediation.test.ts` 12건 + `ux-lexicon-guard.test.ts` 209건 + `live-pipeline-v2-l0-linter.test.ts` 17건 + `newsletter-essentialism-draft-first.test.tsx` 3건 = **254/254 PASS**) · Rule 71 격리 워크트리 프로덕션 빌드(`next build`) 검증
 > - **보안 준수**: 실제 고객·구독자·중개사 개인정보(PII), API 키, 시크릿, 개별 필지 지번은 100% 배제하고 집계 통계와 코드 경로·라인 번호만 기재함.
-> - **동반 문서**: [02_CADENCE_MECE_LIMITATIONS_AND_IMPROVEMENT_PLAN.md](./02_CADENCE_MECE_LIMITATIONS_AND_IMPROVEMENT_PLAN.md) (일간·주간·월간 MECE 해소 현황 및 최종 잔여 운영/DDL 로드맵)
+> - **동반 문서**: [02_CADENCE_MECE_LIMITATIONS_AND_IMPROVEMENT_PLAN.md](./02_CADENCE_MECE_LIMITATIONS_AND_IMPROVEMENT_PLAN.md) (일간·주간·월간 MECE 해소 현황 v2.1 및 차세대 스케일 로드맵)
 
 ---
 
@@ -22,10 +22,13 @@
 | **2차 패키지 C**<br>통합 엔진 카나리 & 프리뷰/카피 완결 (`6b4c15bc`) | - 원클릭 단일 통합 뉴스룸 API **`POST /api/broker/studio/ai-edition`** 신설 (`runUnifiedNewsroomEdition` 직결 · 1~2회 LLM 호출)<br>- `weekly-generator.ts`에 `MAGAZINE_UNIFIED_NEWSROOM_ENABLED=1` 카나리 경로 연결<br>- `confirm`·`unsubscribe` 잔여 `"주간 매거진"` 고정 카피 → `"정기 부동산 매거진"` 동적/중립화<br>- 에디터 미리보기(`NewsletterPreviewCard`)에 **월간 전 분류 점검표(`monthlyDashboard`)** 자동 미리보기 추가 | `studio/ai-edition/route.ts`, `weekly-generator.ts`, `confirm/route.ts`, `unsubscribe/route.ts`, `NewsletterPreviewCard.tsx` |
 | **2차 패키지 D**<br>대량 발송 20x · 시니어 이메일 · 자가관측 (`6b4c15bc`) | - `send-providers.ts`에 **Resend Batch API(`/emails/batch`, 최대 100통/요청, 429 재시도, 단건 폴백) + `createResendBatchCoalescer`** 구현 및 `send-gate.ts`(`GateDeps.sendEmail`)·`send-batch.ts`·`distribute-queue.ts`(25건 동시 웨이브) 연동 → **컴플라이언스 0% 우회 + 시간당 ~20,000통 처리량**<br>- `email-template.tsx`에 **한국어 숫자·단위 `white-space:nowrap` 보호(`wrapKoreanUnitsNowrapHtml`)** 및 **시니어 큰글씨 이메일(`fontScale: 'xlarge'`, 19~26px)** 추가<br>- 관리자 자가관측 API **`GET /api/admin/newsletter-health`** 신설 (`collector_health_logs`·48h 권역 공급·KOGL-1 비중·ECOS/R-ONE/SEMAS·발송 큐 적체 경보 집계) | `send-providers.ts`, `send-gate.ts`, `send-batch.ts`, `distribute-queue.ts`, `email-template.tsx`, `admin/newsletter-health/route.ts` |
 
-### 0.2 이제 남아 있는 최종 운영 · DDL · 차세대 과제 (코드 P0 결함 0건)
-1. **[Supabase SQL DDL 2건 — 운영 마이그레이션 필요]**: ① `get_stratified_news_pool` RPC의 외부 정렬을 라운드로빈(`ORDER BY ch_rn ASC, is_region_matched DESC`)으로 조정, ② `magazine_dispatch_logs.kind` CHECK 제약(`'weekly'|'flash'`)의 `'daily'|'weekly'|'monthly'|'special'` 확장 검토.
-2. **[운영 배포 후 실계측 과제]**: ① `SEMAS` 0행 원인 실진단(`macro-stats-sync` 에러 로깅 및 `GET /api/admin/newsletter-health` `SEMAS_ZERO_ROWS` 경보로 즉시 확인 가능), ② `korea.kr`/`bok.or.kr` 3종 공식 피드 가동 후 `official_kogl1` 비중 상승(3.3% → 15~30%) 및 R-ONE 6분기 적재 확인, ③ `MAGAZINE_UNIFIED_NEWSROOM_ENABLED=1` 카나리 트래픽 품질 검증 후 레거시 TF8(108KB) 단계적 폐기.
-3. **[차세대 자동화 · 시각화(Phase 3 후반)]**: ① 일간(`morning-briefing` 08:00)·월간(`/api/cron/monthly-magazine`) 자동 초안 크론 신설 및 `weekly-magazine` DB 커서 청크 워커화(중개사 500명+ 대응), ② 이메일·OG용 서버사이드 정적 차트 PNG 엔드포인트(`/api/og/magazine/chart`), ③ Reasoning 모델 vs 비추론 경량 모델 하이브리드 티어링.
+| **운영 실측 핫픽스**<br>(`8f754f51`, 3파일) | - **SEMAS `03:NODATA_ERROR` 근본 해소**: 10자리 `adongCd` → 5자리 `signguCd`(`divId=signguCd`, `pageNo=1&numOfRows=1`) 전환 + `gov-premium-apis.ts` `D001~D008` 8권역 확장 + PostgREST 대량 upsert `raw_meta: row.raw_meta ?? {}` 명시 정규화 → **`market_macro_series` SEMAS 7/7 권역 전수 적재(`persisted=236`, `errors=[]`)**<br>- **중앙부처 KOGL-1 피드 해금**: Google News 경유 `korea.kr`/`bok.or.kr` 공식 도메인 + 강한 CRE 시그널 + 한국어 제목 검증에 `allowOfficialTitleStub` 적용 및 `- 기관명`/`\| 브레드크럼` 정제 → **48h `official_kogl1` 비중 `3.3% → 10.8%`(신규 6건), `KOGL1_LOW_RATIO`·`SEMAS_ZERO_ROWS` 경보 해소** | `macro-stats-sync.ts`, `gov-premium-apis.ts`, `market-crawlers.ts` |
+| **Track 2 마무리**<br>(`54f99cdd`, 6파일) | - **Supabase DDL 운영 적용 완료(`20261214000002`)**: ① `get_stratified_news_pool` 최종 정렬을 채널 라운드로빈(`ORDER BY r.ch_rn ASC, r.is_region_matched DESC, ...`)으로 전환(실측 상위 5/10슬롯 5채널 전수 교대 배치), ② `magazine_dispatch_logs.kind` CHECK 제약 5종(`daily`/`weekly`/`monthly`/`special`/`flash`) 확장<br>- **에디터 원클릭 통합 초안 UI**: `MagazineQuickDraftCard`·`NewsletterTitleStepPanel`·`magazine-editor/page.tsx`에 **`[이슈까지 한 번에 쓰기]`**(`POST /api/broker/studio/ai-edition`) + 원클릭 Undo 롤백 연결(기존 `[AI로 초안 쓰기]` 100% 하위호환)<br>- **Vercel Production 카나리 활성화**: `MAGAZINE_UNIFIED_NEWSROOM_ENABLED=1` Production 등록 및 `weekly-generator.ts` `.trim() === '1'` 방어 보강 | `20261214000002_track2_round_robin_news_pool_and_dispatch_kind.sql`, `MagazineQuickDraftCard.tsx`, `NewsletterTitleStepPanel.tsx`, `magazine-editor/page.tsx`, `weekly-generator.ts` |
+
+### 0.2 이제 남아 있는 차세대 스케일 · 자동화 과제 (운영 블로커 · DDL · P0 결함 0건)
+1. **[카나리 검증 → 레거시 퇴역 (`L-X3`)]**: 운영 `MAGAZINE_UNIFIED_NEWSROOM_ENABLED=1` 카나리 트래픽 및 원클릭 `[이슈까지 한 번에 쓰기]` 실사용 검증 후 레거시 TF8(108KB) 단계적 퇴역 + 비추론 경량 모델 하이브리드 티어링.
+2. **[권역 매핑 단일화 (`L-X1`)]**: `broker-preferences.ts`(용산=`cbd`)와 수집기(`mapo_yongsan`)의 완전 단일화.
+3. **[차세대 자동화 · 시각화(Phase 3 후반: `L-D3` · `L-W5` · `L-M3`)]**: ① 일간(`morning-briefing` 08:00)·월간(`/api/cron/monthly-magazine`) 자동 초안 크론 신설 및 `weekly-magazine` DB 커서 청크 워커화(중개사 500명+ 대응), ② 이메일·OG용 서버사이드 정적 차트 PNG 엔드포인트(`/api/og/magazine/chart`).
 
 ---
 
@@ -87,16 +90,19 @@ flowchart LR
 | `/api/cron/news-ingest` | `30 21,3,9 * * *` | 매일 06:30, 12:30, 18:30 | **✅ 고도화**: 서울시 5 + 중앙부처(`korea.kr`/`bok.or.kr`) 3 KOGL-1 피드, `<source url>` 파싱, 언론사 도메인 사전 30종+, BigKinds `pubDate`/`provider` |
 | `/api/cron/morning-briefing` | `0 23 * * *` | 매일 08:00 | **✅ 중복 제거 완료**: `crawlCreNews`·`ingestGlobalReports`·`fetchCommercialTransactions` 중복 호출 제거(`MORNING_BRIEFING_FORCE_DUP_CRAWL=1`로만 강제 가능); `gov-premium-apis` 8권역 정상 매핑 |
 | `/api/cron/molit-tx-sync` | `0 19 * * *` | 매일 04:00 | 정상 (26개 시군구 × 3개월 롤링, 통건물 100%) |
-| `/api/cron/macro-stats-sync` | `0 20 * * 2` | 매주 수 05:00 | **✅ 코드 복구**: R-ONE 6분기 다분기 조회 + SEMAS 에러 로깅 (**운영 SEMAS 0행 원인은 배포 후 `/api/admin/newsletter-health`로 확인**) |
+| `/api/cron/macro-stats-sync` | `0 20 * * 2` | 매주 수 05:00 | **✅ 실측 완료 (`8f754f51`)**: R-ONE 133건(`2026 Q2/Q3`, 27권역) + ECOS 96건 + **SEMAS 7/7 권역 전수 적재(`signguCd`, `persisted=236`, `errors=[]`)** |
 | `/api/cron/weekly-digest-rollup` | `0 13 * * 0` | 매주 일 22:00 | **✅ 고도화**: `published_at` 창 · PR/KOGL4 제외 · **14일 + 30일 누적/고액 신고 거래 요약** 적재 |
 | `/api/cron/monthly-snapshot-rollup` | **`0 0 1,15,28 * *`** | **매월 1, 15, 28일 09:00** | **✅ 교정 완료**: 정확한 1/15/28일 실행 + `rental_series` 실데이터 적재 |
 | `/api/cron/data-hygiene` | 일일 | 새벽 | **✅ TTL 추가**: 60일 초과 언론 `external_news`(공공 90일 보존) 및 180일 초과 `collector_health_logs` 배치 정리 |
 | `/api/cron/magazine-dispatch-worker` | `*/5 * * * *` | 5분 간격 | **✅ 20x 확장**: `SKIP LOCKED` + 컴플라이언스 3종 + 비동기 개인화 + **25건 동시 Resend `/emails/batch` 웨이브** |
-| `/api/cron/weekly-magazine` | `0 1 * * 1` | 매주 월 10:00 | **[잔여]** `MAGAZINE_UNIFIED_NEWSROOM_ENABLED=1` 카나리 스위치 준비 완료; 단, 중개사 500명+ 대비 커서 청크화는 Phase 3 후반 과제 |
+| `/api/cron/weekly-magazine` | `0 1 * * 1` | 매주 월 10:00 | **✅ 카나리 활성화 (`54f99cdd`)**: Vercel Production `MAGAZINE_UNIFIED_NEWSROOM_ENABLED=1` 활성화 완료; 중개사 500명+ 대비 커서 청크화는 Phase 3 후반 과제 |
 
-### 2.2 실 Supabase DB 공급 기준선 (`2026-12-14` 배포 직전 실측)
-- `external_news` 391건(`media_meta` 94.6%, `official_kogl1` 3.3%, 미식별 출처 51.4%, 30일 초과 31.5%) · `market_macro_series` 213건(`bok_ecos` 96, `reb_rone` 117, `semas` 0) · `external_transactions` 866건(6M) · `weekly_market_digests` 16건 · `monthly_market_snapshots` 7건 · `collector_health_logs` 7건.
-- **배포 후 자동 개선 메커니즘**: `6b4c15bc` 배포 직후 다음 크론 실행부터 ① `korea.kr`/`bok.or.kr` 공식 KOGL-1 3종 피드 유입, ② `<source url>` + 30종 도메인 사전으로 실언론사 식별률 급상승, ③ R-ONE 6분기 시계열 & `rental_series` 축적, ④ `data-hygiene` 60일 노후 기사 정리, ⑤ `GET /api/admin/newsletter-health` 실시간 감시가 모두 자동 가동된다.
+### 2.2 실 Supabase DB 공급 실측 헬스 리포트 (`2026-12-14` `8f754f51` + `54f99cdd` 반영 후)
+- **`external_news` (최근 48시간 148건)**: **7대 핵심 권역 모두 ≥4건 (기아 권역 0건)** (`gbd 25` · `mapo_yongsan 21` · `cbd 18` · `seongsu 17` · `songpa_gangdong 10` · `ybd 6` · `bundang_pangyo 4`), **`official_kogl1` 비중 `3.3% → 10.8%` (16/148건, 한은·정책브리핑 중앙부처 공식 발표 6건 신규 입수 — `KOGL1_LOW_RATIO` 경보 해소)**.
+- **`get_stratified_news_pool` 라운드로빈 RPC 실측 (`20261214000002`)**: 57건 중 상위 5/10슬롯이 5대 채널 전수 교대 배치(`real_estate 12` · `commercial_trend 12` · `culture_lifestyle 9` · `economy_finance 12` · `tax_wealth 12`), 채널 기아 완전 해소.
+- **`market_macro_series` (236건 적재 · `errors=[]`)**: `bok_ecos` 96건 · `reb_rone` 133건(`2026 Q2/Q3`, 27권역) · **`semas` 7/7 권역 전수 적재**(강남 `66,721` · 송파 `34,700` · 마포 `32,373` · 영등포 `29,497` · 중구 `24,847` · 분당 `24,097` · 성동 `17,808` — `SEMAS_ZERO_ROWS` 경보 해소).
+- **`monthly_market_snapshots.rental_series`**: **`2026-12` 기준 7/7 권역 전수 채움(각 10~14행)**.
+- **`weekly_market_digests`**: **8/8 권역 적재** + 30일 누적 보강으로 기존 14일 0건 사각지대 해소(`gbd` 5건·중앙값 6,654만/평 · `ybd` 1건·480억 · `songpa_gangdong` 2건·179억 · `seongsu` 2건·166억).
 
 ---
 
@@ -110,7 +116,7 @@ flowchart LR
 | **`public-data-stories.ts` (전 권역 R-ONE QoQ + ECOS)** | **✅ LIVE 프로덕션** | `external-news-loader.ts:383` — GBD·성수·마포·용산·YBD + **CBD·송파·강동·분당·판교** R-ONE 전분기 대비(QoQ) 및 ECOS 채권·기업대출 커브 KOGL-1 오리지널 카드 상시 공급 |
 | **`publish-rights-gate.ts` (Fail-Closed + 422 직복제)** | **✅ LIVE 프로덕션** | `:169` Fail-Closed(미분류→`publisher_link_only` 강등·원문 `summary` 제거·`dossierMemo`/`factMemo` 전달) + `:358,395` 10어절 직복제 422 하드블록 |
 | **`newsworthiness-gate.ts` (68점 / `culture` 58점 / 72h 일간)** | **✅ LIVE 프로덕션** | `culture_lifestyle` 전용 건축·미술관·복합문화공간·앵커테넌트 58점 루브릭 + `daily` `<=48~72h` 신선도 우선 가중치 |
-| **`newsroom-engine.ts` + `POST /api/broker/studio/ai-edition`** | **✅ LIVE API · 카나리 준비** | 일반화 v7 Holistic Desk + `EventDossier` + L0 14규칙 + 최대 1회 Pinpoint 교정을 원클릭 API(`ai-edition`) 및 `weekly-generator`(`MAGAZINE_UNIFIED_NEWSROOM_ENABLED=1`)에 배선 완료 |
+| **`newsroom-engine.ts` + 원클릭 UI (`ai-edition`)** | **✅ LIVE 프로덕션 · 카나리 ON** | 일반화 v7 Holistic Desk + `EventDossier` + L0 14규칙 + 최대 1회 Pinpoint 교정을 **`MagazineQuickDraftCard`(`[이슈까지 한 번에 쓰기]`)**·`POST /api/broker/studio/ai-edition`·`weekly-generator`(Vercel Production `MAGAZINE_UNIFIED_NEWSROOM_ENABLED=1`)에 완전 배선 완료 |
 | **`loadBrokerRecentEventClusterIds` (교차 호 중복 배제)** | **✅ LIVE 프로덕션** | `ai-news-cluster`·`ai-edition`·`weekly-generator` 카나리에서 직전 3호 사건 클러스터 자동 제외 |
 | **`finalizeNewsletterDealCommentSSOT` (매물 브릿지 9풀옵션)** | **✅ LIVE 프로덕션** | `ai-comment/route.ts` 9개 옵션 전체 배선 완료 |
 | **`openai.ts` (Reasoning 소형 호출 토큰 캡)** | **✅ LIVE 프로덕션** | `requestedTokens <= 600` → `[1024..2048]` (재시도 `[2048..4096]`) |
@@ -139,10 +145,11 @@ flowchart LR
 
 ## 5. 검증 결과 & 외부 LLM 최종 아키텍처 자문 질문
 
-### 5.1 `6b4c15bc` 자동화 검증 결과
+### 5.1 `8f754f51` + `54f99cdd` 자동화 · 운영 실측 검증 결과
 - **TypeScript (`npx tsc --noEmit`)**: **0 errors (exit 0)**
-- **핵심/회귀 Vitest (18개 스위트)**: **291/291 PASS** (5대 트랙 12건 + 패키지 A~D 9건 + `email-template` 44건 + `send-gate`/`send-distribute`/`editions-authz`/`weekly-generator`/`repokit-acceptance`/`L0 linter`/`statutory-queue` 등 전수 통과)
-- **Rule 71 격리 워크트리 프로덕션 빌드**: `scripts/release/worktree-build.ps1 -Ref HEAD` — **PASS (`BUILD_EXIT=0`, Next.js 16.2.6 Turbopack)**
+- **핵심/회귀 Vitest**: `newsletter-track2-completion.test.tsx`(4) + `newsletter-phase23-advancement.test.ts`(9) + `newsletter-audit-5tracks-remediation.test.ts`(12) + `ux-lexicon-guard.test.ts`(209) + `live-pipeline-v2-l0-linter.test.ts`(17) + `newsletter-essentialism-draft-first.test.tsx`(3) = **254/254 PASS** (누적 19개 코어 스위트 전수 통과)
+- **운영 Supabase DDL & 크론 실측**: `20261214000002` 적용 완료(`get_stratified_news_pool` 5채널 라운드로빈 실측 57건 · `magazine_dispatch_logs` 5주기 CHECK 확장) · SEMAS 7/7 · R-ONE 133건 · `rental_series` 7/7 · KOGL-1 10.8% 실측 통과
+- **Rule 71 격리 워크트리 프로덕션 빌드**: `scripts/release/worktree-build.ps1 -Ref HEAD` — **PASS (`BUILD_EXIT=0`, Next.js 16.2.6 Turbopack)** & Vercel Production `MAGAZINE_UNIFIED_NEWSROOM_ENABLED=1` 활성화 완료
 
 ### 5.2 외부 LLM 리뷰어에게 요청하는 차세대 자문 질문 4선
 > *(코드 기반 P0/P1 구조 결함은 `c9391c31` + `6b4c15bc`로 해소 완료되었으므로, 아래 운영·확장·차세대 전략에 집중 자문을 요청한다.)*
