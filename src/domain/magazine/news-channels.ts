@@ -34,6 +34,14 @@ export const CADENCE_FRESHNESS_MAX_DAYS: Readonly<Record<MagazineCadenceKind, nu
   special: 35,
 } as const;
 
+/** 일간 48~72h 속보 우선 신선도 창 (후보 부족 시 CADENCE_FRESHNESS_MAX_DAYS로 우아한 폴백) */
+export const CADENCE_FRESHNESS_STRICT_DAYS: Readonly<Record<MagazineCadenceKind, number>> = {
+  daily: 3,
+  weekly: 7,
+  monthly: 31,
+  special: 7,
+} as const;
+
 /**
  * 발행 주기별 기사 신선도 하드 게이트 (publishedAt 미기재 합성/단위테스트 픽스처는 통과)
  */
@@ -657,6 +665,8 @@ export type NewsPoolItem = {
   isCompetitorPr?: boolean;
   /** LLM에 원문 문장 대신 Fact-Atom만 투입됨을 표시 */
   llmFactOnly?: boolean;
+  /** 다중 출처 사건 종합 팩트 메모 (`EventDossier` — 원문 문장 미복제) */
+  dossierMemo?: string;
 };
 
 /**
@@ -733,6 +743,31 @@ export const OFFICIAL_PUBLIC_RSS_FEEDS: readonly ChannelRssFeedSpec[] = [
     channel: "tax_wealth",
     defaultTopic: "policy",
     baseScore: 8,
+    isOfficialPublic: true,
+  },
+  // S-A2 중앙부처 KOGL-1 공식 원천 직수집 (HTTP 200 실측 검증 완료 · korea.kr 정책브리핑 & bok.or.kr 공식 도메인 한정)
+  {
+    name: "정책브리핑 국토·도시 공식",
+    url: "https://news.google.com/rss/search?q=site%3Akorea.kr+(%EA%B5%AD%ED%86%A0%EA%B5%90%ED%86%B5%EB%B6%80+OR+%EB%B6%80%EB%8F%99%EC%82%B0+OR+%EC%83%81%EC%97%85%EC%9A%A9+OR+%EB%8F%84%EC%8B%9C%EA%B3%84%ED%9A%8D+OR+%EC%9A%A9%EC%A0%81%EB%A5%A0)+when%3A14d&hl=ko&gl=KR&ceid=KR:ko",
+    channel: "real_estate",
+    defaultTopic: "policy",
+    baseScore: 10,
+    isOfficialPublic: true,
+  },
+  {
+    name: "정책브리핑 세제·금융 공식",
+    url: "https://news.google.com/rss/search?q=site%3Akorea.kr+(%EA%B5%AD%EC%84%B8%EC%B2%AD+OR+%EA%B8%B0%ED%9A%8D%EC%9E%AC%EC%A0%95%EB%B6%80+OR+%EA%B8%88%EC%9C%B5%EC%9C%84%EC%9B%90%ED%9A%8C)+(%EC%83%81%EC%86%8D%EC%84%B8+OR+%EC%A6%9D%EC%97%AC%EC%84%B8+OR+%EC%A2%85%EB%B6%80%EC%84%B8+OR+%EB%8C%80%EC%B6%9C+OR+%EA%B8%88%EB%A6%AC)+when%3A14d&hl=ko&gl=KR&ceid=KR:ko",
+    channel: "tax_wealth",
+    defaultTopic: "tax",
+    baseScore: 10,
+    isOfficialPublic: true,
+  },
+  {
+    name: "한국은행 공식 보도자료",
+    url: "https://news.google.com/rss/search?q=site%3Abok.or.kr+(%EA%B8%B0%EC%A4%80%EA%B8%88%EB%A6%AC+OR+%EB%8C%80%EC%B6%9C%EA%B8%88%EB%A6%AC+OR+%EA%B8%88%EC%9C%B5%EC%95%88%EC%A0%95+OR+%EA%B2%BD%EC%A0%9C%EC%A0%84%EB%A7%9D)+when%3A14d&hl=ko&gl=KR&ceid=KR:ko",
+    channel: "economy_finance",
+    defaultTopic: "rate",
+    baseScore: 10,
     isOfficialPublic: true,
   },
 ] as const;
@@ -1196,12 +1231,44 @@ export function inferPublisherFromUrl(rawUrl?: string | null): string {
     if (host.includes("finomy.com")) return "현대경제신문";
     if (host.includes("todayeconomic.com")) return "투데이이코노믹";
     if (host.includes("raonnews.com")) return "라온뉴스";
+    if (host.includes("newsis.com")) return "뉴시스";
+    if (host.includes("news1.kr")) return "뉴스1";
+    if (host.includes("joseilbo.com")) return "조세일보";
+    if (host.includes("moneys.co.kr")) return "머니S";
+    if (host.includes("etoday.co.kr")) return "이투데이";
+    if (host.includes("ajunews.com")) return "아주경제";
+    if (host.includes("viva100.com")) return "브릿지경제";
+    if (host.includes("hankookilbo.com")) return "한국일보";
+    if (host.includes("hani.co.kr")) return "한겨레";
+    if (host.includes("khan.co.kr")) return "경향신문";
+    if (host.includes("kmib.co.kr")) return "국민일보";
+    if (host.includes("segye.com")) return "세계일보";
+    if (host.includes("munhwa.com")) return "문화일보";
+    if (host.includes("einfomax.co.kr")) return "연합인포맥스";
+    if (host.includes("dnews.co.kr") || host.includes("cnews.co.kr")) return "대한경제";
+    if (host.includes("dealsite.co.kr")) return "딜사이트";
+    if (host.includes("thebell.co.kr")) return "더벨";
+    if (host.includes("investchosun.com")) return "인베스트조선";
+    if (host.includes("sbs.co.kr")) return "SBS Biz";
+    if (host.includes("kbs.co.kr")) return "KBS";
+    if (host.includes("mbc.co.kr")) return "MBC";
+    if (host.includes("ytn.co.kr")) return "YTN";
     if (host.includes("cbre.com") || host.includes("cbre.co.kr")) return "CBRE 코리아";
     if (host.includes("cushmanwakefield.com")) return "Cushman & Wakefield";
+    if (host.includes("jll.co.kr") || host.includes("jll.com")) return "JLL 코리아";
+    if (host.includes("savills.co.kr") || host.includes("savills.com")) return "세빌스코리아";
+    if (host.includes("rsquare.co.kr")) return "알스퀘어";
+    if (host.includes("bdsplanet.com")) return "부동산플래닛";
+    if (host.includes("korea.kr")) return "대한민국 정책브리핑";
     if (host.includes("seoul.go.kr")) return "서울시";
-    if (host.includes("molit.go.kr")) return "국토부";
+    if (host.includes("molit.go.kr")) return "국토교통부";
+    if (host.includes("moef.go.kr")) return "기획재정부";
+    if (host.includes("fsc.go.kr")) return "금융위원회";
     if (host.includes("bok.or.kr")) return "한국은행";
     if (host.includes("nts.go.kr")) return "국세청";
+    if (host.includes("reb.or.kr")) return "한국부동산원";
+    if (host.includes("nabo.go.kr")) return "국회예산정책처";
+    if (host.includes("scourt.go.kr")) return "대법원";
     if (host.includes("naver.com")) {
       const oidMatch = rawUrl.match(/\/(?:mnews\/)?article\/(\d{3})\//);
       if (oidMatch) {

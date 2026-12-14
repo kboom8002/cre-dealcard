@@ -34,6 +34,7 @@ import {
   type GateRendered,
   type GateSubscriber,
 } from './send-gate';
+import { createResendBatchCoalescer } from './send-providers';
 
 const log = createModuleLogger('magazine-send-batch');
 
@@ -849,6 +850,13 @@ export function appendSid(url: string, subscriberId: string, brokerKey: string):
 
 export function renderFor(ctx: RunContext, t: PlannedTarget, unsubscribeUrl: string): GateRendered {
   const personalizedInsert = ctx.segmentInsertsBySubId?.get(t.sub.id);
+  const subProfile =
+    (t.sub as SubscriberRow).interest_profile &&
+    typeof (t.sub as SubscriberRow).interest_profile === 'object' &&
+    !Array.isArray((t.sub as SubscriberRow).interest_profile)
+      ? ((t.sub as SubscriberRow).interest_profile as Record<string, unknown>)
+      : null;
+  const emailFontScale = subProfile?.fontScale === 'xlarge' ? ('xlarge' as const) : undefined;
   const base: MagazineEmailInput = {
     brokerName: ctx.broker.senderName ?? '',
     officeName: ctx.broker.officeName ?? undefined,
@@ -860,6 +868,7 @@ export function renderFor(ctx: RunContext, t: PlannedTarget, unsubscribeUrl: str
     subscriberName: t.sub.subscriber_name ?? undefined,
     ...(t.sub.marketing_consent_at ? { consentDate: t.sub.marketing_consent_at } : {}),
     ...(personalizedInsert ? { personalizedInsert } : {}),
+    ...(emailFontScale ? { fontScale: emailFontScale } : {}),
     edition: { ...ctx.edition, url: appendSid(ctx.edition.url, t.sub.id, ctx.broker.slug) },
     unsubscribeUrl,
     isAd: true as const,
@@ -1143,9 +1152,30 @@ export async function runTargets(
     }
   }
 
-  for (let i = 0; i < resolvedTargets.length; i += concurrency) {
-    const batch = resolvedTargets.slice(i, i + concurrency);
+  // S-E2 Resend Batch API 병합기: 실발송 + 기본 sendEmail 사용 + 2건 이상 이메일일 때 25건 동시 sendGate → 1회 /emails/batch 호출
+  const emailTargetCount = resolvedTargets.filter((t) => t.channel === 'email').length;
+  const useResendBatch =
+    effectiveCtx.gateDeps?.dryRun !== true &&
+    !effectiveCtx.gateDeps?.sendEmail &&
+    opts?.concurrency === undefined &&
+    emailTargetCount >= 2 &&
+    process.env.MAGAZINE_RESEND_BATCH_ENABLED !== '0' &&
+    Boolean(process.env.RESEND_API_KEY);
+  const batchCoalescer = useResendBatch
+    ? createResendBatchCoalescer({ maxBatchSize: 50, flushDelayMs: 25 })
+    : null;
+  if (batchCoalescer) {
+    effectiveCtx = {
+      ...effectiveCtx,
+      gateDeps: { ...(effectiveCtx.gateDeps ?? {}), sendEmail: batchCoalescer.send },
+    };
+  }
+  const effectiveConcurrency = batchCoalescer ? 25 : concurrency;
+
+  for (let i = 0; i < resolvedTargets.length; i += effectiveConcurrency) {
+    const batch = resolvedTargets.slice(i, i + effectiveConcurrency);
     const results = await Promise.allSettled(batch.map((t) => runOne(effectiveCtx, t, dailyCap, tally, opts)));
+    if (batchCoalescer) await batchCoalescer.flush();
     results.forEach((r, idx) => {
       if (r.status === 'rejected') {
         log.error('send target threw', { error: r.reason instanceof Error ? r.reason.message : String(r.reason) });
@@ -1153,7 +1183,7 @@ export async function runTargets(
         (batch[idx].channel === 'email' ? tally.email : tally.kakao).failed += 1;
       }
     });
-    if (paceMs > 0 && i + concurrency < resolvedTargets.length) {
+    if (!batchCoalescer && paceMs > 0 && i + effectiveConcurrency < resolvedTargets.length) {
       await new Promise((resolve) => setTimeout(resolve, paceMs));
     }
   }

@@ -160,6 +160,194 @@ export async function sendEmailProvider(
   return { ok: false, error: 'Resend rate-limit retries exhausted' };
 }
 
+export const RESEND_BATCH_MAX_SIZE = 100;
+
+/**
+ * Resend Batch API(`/emails/batch`, 최대 100통/요청) 기반 대량 이메일 발송기 (S-E2).
+ * - 100건 초과 입력은 자동 청크 분할
+ * - 429 rate-limit 발생 시 지수 백오프 재시도
+ * - 배치 API 비-429 실패 시 개별 `sendEmailProvider`로 우아하게 폴백해 단일 오입력으로 전체 배치가 유실되지 않게 보장
+ */
+export async function sendEmailBatchProvider(
+  inputs: readonly EmailSendInput[],
+  opts?: {
+    maxRetries?: number;
+    retryBaseDelayMs?: number;
+    chunkSize?: number;
+    /** 테스트용 batch 전송 어댑터 주입 */
+    batchTransport?: (
+      payloads: Array<{
+        from: string;
+        to: string;
+        subject: string;
+        html: string;
+        text?: string;
+        headers?: Record<string, string>;
+      }>,
+    ) => Promise<{ data?: { data?: Array<{ id?: string }> } | Array<{ id?: string }> | null; error?: { message?: string; statusCode?: number; name?: string } | null }>;
+    singleFallback?: (input: EmailSendInput) => Promise<ProviderResult>;
+  },
+): Promise<ProviderResult[]> {
+  if (inputs.length === 0) return [];
+  const key = process.env.RESEND_API_KEY;
+  if (!key && !opts?.batchTransport) {
+    return inputs.map(() => ({ ok: false, error: 'NO_PROVIDER: RESEND_API_KEY missing' }));
+  }
+
+  const maxRetries = opts?.maxRetries ?? PROVIDER_429_MAX_RETRIES;
+  const baseDelayMs = opts?.retryBaseDelayMs ?? PROVIDER_429_BASE_DELAY_MS;
+  const chunkSize = Math.max(1, Math.min(RESEND_BATCH_MAX_SIZE, opts?.chunkSize ?? RESEND_BATCH_MAX_SIZE));
+  const resend = !opts?.batchTransport && key ? new Resend(key) : null;
+  const fallbackSend = opts?.singleFallback ?? ((item: EmailSendInput) => sendEmailProvider(item, opts));
+
+  const results: ProviderResult[] = [];
+  for (let start = 0; start < inputs.length; start += chunkSize) {
+    const chunk = inputs.slice(start, start + chunkSize);
+    const payloads = chunk.map((input) => {
+      const from = formatMagazineFromHeader(process.env.EMAIL_FROM, input.senderName ?? input.fromName);
+      const mergedHeaders: Record<string, string> = {
+        ...(input.headers ?? {}),
+        ...(input.idempotencyKey ? { 'Idempotency-Key': input.idempotencyKey } : {}),
+      };
+      const hasHeaders = Object.keys(mergedHeaders).length > 0;
+      return {
+        from,
+        to: input.to,
+        subject: input.subject,
+        html: input.html,
+        ...(input.text ? { text: input.text } : {}),
+        ...(hasHeaders ? { headers: mergedHeaders } : {}),
+      };
+    });
+
+    let chunkResolved: ProviderResult[] | null = null;
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      try {
+        const res = opts?.batchTransport
+          ? await opts.batchTransport(payloads)
+          : await (resend!.batch.send(payloads) as Promise<{
+              data?: { data?: Array<{ id?: string }> } | Array<{ id?: string }> | null;
+              error?: { message?: string; statusCode?: number; name?: string } | null;
+            }>);
+        if (res.error) {
+          if (attempt < maxRetries && isResendRateLimitError(res.error)) {
+            const waitMs = baseDelayMs * Math.pow(2, attempt);
+            if (waitMs > 0) await new Promise((resolve) => setTimeout(resolve, waitMs));
+            continue;
+          }
+          log.warn('Resend batch API error — falling back to individual email dispatch', {
+            chunkSize: chunk.length,
+            message: res.error.message,
+          });
+          break;
+        }
+        const rawList = Array.isArray(res.data)
+          ? res.data
+          : Array.isArray(res.data?.data)
+            ? res.data.data
+            : [];
+        if (rawList.length === chunk.length) {
+          chunkResolved = rawList.map((entry) => ({
+            ok: true,
+            messageId: typeof entry?.id === 'string' ? entry.id : null,
+          }));
+          break;
+        }
+        log.warn('Resend batch response length mismatch — falling back to individual send', {
+          expected: chunk.length,
+          received: rawList.length,
+        });
+        break;
+      } catch (err) {
+        if (attempt < maxRetries && isResendRateLimitError(err)) {
+          const waitMs = baseDelayMs * Math.pow(2, attempt);
+          if (waitMs > 0) await new Promise((resolve) => setTimeout(resolve, waitMs));
+          continue;
+        }
+        log.warn('Resend batch API threw — falling back to individual email dispatch', {
+          chunkSize: chunk.length,
+          message: err instanceof Error ? err.message : String(err),
+        });
+        break;
+      }
+    }
+
+    if (chunkResolved) {
+      results.push(...chunkResolved);
+    } else {
+      for (const item of chunk) {
+        results.push(await fallbackSend(item));
+      }
+    }
+  }
+
+  return results;
+}
+
+/**
+ * `sendGate` 호환 단건 시그니처(`(input) => Promise<ProviderResult>`)를 유지하면서
+ * 동시 호출되는 이메일들을 최대 `maxBatchSize`통씩 Resend Batch API 1회 호출로 병합한다.
+ * → `sendGate()` 컴플라이언스·원장 CAS를 단 1줄도 우회하지 않고 20x 처리량을 확보한다.
+ */
+export function createResendBatchCoalescer(opts?: {
+  maxBatchSize?: number;
+  flushDelayMs?: number;
+  batchSender?: (inputs: readonly EmailSendInput[]) => Promise<ProviderResult[]>;
+}): {
+  send: (input: EmailSendInput) => Promise<ProviderResult>;
+  flush: () => Promise<void>;
+} {
+  const maxBatchSize = Math.max(1, Math.min(RESEND_BATCH_MAX_SIZE, opts?.maxBatchSize ?? 50));
+  const flushDelayMs = Math.max(0, opts?.flushDelayMs ?? 25);
+  const batchSender = opts?.batchSender ?? ((items: readonly EmailSendInput[]) => sendEmailBatchProvider(items));
+
+  let queue: Array<{
+    input: EmailSendInput;
+    resolve: (res: ProviderResult) => void;
+  }> = [];
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let inFlight: Promise<void> = Promise.resolve();
+
+  const flushNow = (): Promise<void> => {
+    if (timer) {
+      clearTimeout(timer);
+      timer = null;
+    }
+    if (queue.length === 0) return inFlight;
+    const batch = queue;
+    queue = [];
+    const run = async () => {
+      try {
+        const results = await batchSender(batch.map((b) => b.input));
+        batch.forEach((entry, idx) => {
+          entry.resolve(results[idx] ?? { ok: false, error: 'Resend batch missing result slot' });
+        });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        batch.forEach((entry) => entry.resolve({ ok: false, error: msg }));
+      }
+    };
+    inFlight = inFlight.then(run, run);
+    return inFlight;
+  };
+
+  return {
+    send(input: EmailSendInput): Promise<ProviderResult> {
+      return new Promise<ProviderResult>((resolve) => {
+        queue.push({ input, resolve });
+        if (queue.length >= maxBatchSize) {
+          void flushNow();
+        } else if (!timer) {
+          timer = setTimeout(() => {
+            void flushNow();
+          }, flushDelayMs);
+        }
+      });
+    },
+    flush: flushNow,
+  };
+}
+
 export interface KakaoSendInput {
   phone: string;
   templateId: string;

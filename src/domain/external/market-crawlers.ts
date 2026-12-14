@@ -8,6 +8,7 @@ import {
   OFFICIAL_PUBLIC_RSS_FEEDS,
   areArticlesSameEvent,
   hasStrongCreOrChannelSignal,
+  inferPublisherFromUrl,
   isArticleFreshForCadence,
   isCreRelevantArticle,
   resolveNewsChannel,
@@ -60,11 +61,19 @@ export function unwrapCdata(s: string): string {
   return s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1");
 }
 
-export interface RssItem { title: string; link: string; description: string; pubDate?: string }
+export interface RssItem {
+  title: string;
+  link: string;
+  description: string;
+  pubDate?: string;
+  sourceUrl?: string;
+  sourceName?: string;
+}
 
 /**
  * RSS/Atom 아이템 파싱. title/description 은 CDATA 제거 + 태그 제거 + 엔티티 디코드,
  * link 는 CDATA 제거 + 엔티티 디코드 후 http(s) 검증을 통과한 것만 반환한다.
+ * Google News RSS의 `<source url="...">언론사</source>` 메타도 함께 복원한다.
  */
 export function parseRSSItems(xml: string, limit = 5): RssItem[] {
   const items: RssItem[] = [];
@@ -78,8 +87,18 @@ export function parseRSSItems(xml: string, limit = 5): RssItem[] {
     const link = decodeEntities(unwrapCdata(rawLink)).trim();
     const desc = cleanNewsText(unwrapCdata(innerTag(block, "description"))).slice(0, 500);
     const pubDate = cleanNewsText(unwrapCdata(innerTag(block, "pubDate"))) || undefined;
+    const rawSourceUrl = block.match(/<source\s[^>]*url="([^"]+)"/i)?.[1] ?? "";
+    const sourceUrl = decodeEntities(unwrapCdata(rawSourceUrl)).trim() || undefined;
+    const sourceName = cleanNewsText(unwrapCdata(innerTag(block, "source"))) || undefined;
     if (title && link && safeHttpUrl(link)) {
-      items.push({ title, link, description: desc, ...(pubDate ? { pubDate } : {}) });
+      items.push({
+        title,
+        link,
+        description: desc,
+        ...(pubDate ? { pubDate } : {}),
+        ...(sourceUrl && safeHttpUrl(sourceUrl) ? { sourceUrl } : {}),
+        ...(sourceName ? { sourceName } : {}),
+      });
     }
   }
   return items.slice(0, limit);
@@ -575,10 +594,14 @@ export async function crawlCreNews(supabase: SupabaseClient): Promise<any[]> {
         // 저작권 방화벽: 구글뉴스 제목 끝 언론사 표기가 없을 때 정부·공공 쿼리 라벨을 그대로 source에 주입하면
         // 언론 기사가 `gov_notice_fact`로 오승격되므로, 실제 공공 도메인 URL이 아니면 중립 출처로 고정한다.
         const isGovQuery = OFFICIAL_GOV_GOOGLE_QUERIES.some((gq) => gq.label === target.fallbackSource);
+        const domainCheckUrl = item.sourceUrl || item.link;
         const isOfficialDomainUrl = /(?:\.go\.kr|bok\.or\.kr|reb\.or\.kr|korea\.kr|nabo\.go\.kr|scourt\.go\.kr)(?:\/|$)/i.test(
-          item.link,
+          domainCheckUrl,
         );
-        const safeFallbackSource = isGovQuery && !isOfficialDomainUrl ? "공공·정책 보도" : target.fallbackSource;
+        const safeFallbackSource =
+          item.sourceName ||
+          inferPublisherFromUrl(domainCheckUrl) ||
+          (isGovQuery && !isOfficialDomainUrl ? "공공·정책 보도" : target.fallbackSource);
         const press = parts.length > 1 ? parts.pop()!.trim() : safeFallbackSource;
         const cleanTitle = parts.join(" - ").trim() || item.title;
         if (

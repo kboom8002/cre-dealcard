@@ -83,18 +83,22 @@ export const MONTHLY_GRAPHIC_PAIR_PRESETS: readonly MonthlyChartPairPreset[] = [
 
 export const REGION_SIGUNGU_CODES: Readonly<Record<MonthlyRegionKey, readonly string[]>> = {
   gbd: ['11680', '11650'],
-  seongsu: ['11200'],
+  seongsu: ['11200', '11215'],
   ybd: ['11560'],
   mapo_yongsan: ['11440', '11170'],
   cbd: ['11110', '11140'],
+  songpa_gangdong: ['11710', '11740'],
+  bundang_pangyo: ['41135'],
 };
 
 const REGION_SIGUNGU_SCOPE_LABEL: Readonly<Record<MonthlyRegionKey, string>> = {
   gbd: '강남구(11680)·서초구(11650)',
-  seongsu: '성동구(11200)',
+  seongsu: '성동구(11200)·광진구(11215)',
   ybd: '영등포구(11560)',
   mapo_yongsan: '마포구(11440)·용산구(11170)',
   cbd: '종로구(11110)·중구(11140)',
+  songpa_gangdong: '송파구(11710)·강동구(11740)',
+  bundang_pangyo: '성남시 분당구(41135)',
 };
 
 const ALL_PAIR_MAP: Readonly<Record<MonthlyChartPairId, readonly [MonthlyChartType, MonthlyChartType]>> = {
@@ -119,10 +123,12 @@ export function resolveMonthlyGraphicPair(rawPairId: unknown): {
 
 export const REGION_DISTRICT_KEYWORDS: Readonly<Record<MonthlyRegionKey, readonly string[]>> = {
   gbd: ['강남구', '서초구', '역삼', '논현', '신사', '서초'],
-  seongsu: ['성동구', '성수', '왕십리'],
+  seongsu: ['성동구', '광진구', '성수', '왕십리', '건대', '자양'],
   ybd: ['영등포구', '여의도', '당산', '양평', '문래'],
   mapo_yongsan: ['마포구', '용산구', '홍대', '합정', '연남', '한남'],
   cbd: ['종로구', '중구', '을지로', '광화문', '명동'],
+  songpa_gangdong: ['송파구', '강동구', '잠실', '문정', '석촌', '천호', '고덕'],
+  bundang_pangyo: ['분당구', '분당', '판교', '정자', '서현', '수내', '삼평'],
 };
 
 const REGION_BENCHMARK_META: Readonly<
@@ -186,6 +192,26 @@ const REGION_BENCHMARK_META: Readonly<
       '도심 노후 빌딩 매수 시 대수선·엘리베이터 신설 등 공사비 예산과 담보대출 금리 조건을 사전에 면밀히 비교하세요.',
     vitalityImplication:
       '외국인 방문 상권과 오피스 배후 상권이 인접해 층별 용도 구성을 다변화하면 공실 위험을 낮출 수 있습니다.',
+  },
+  songpa_gangdong: {
+    primaryDistrict: '송파·강동',
+    capRatePct: Math.round((((CAP_RATE_BENCHMARK.송파구 ?? 4.1) + (CAP_RATE_BENCHMARK.강동구 ?? 4.4)) / 2) * 10) / 10,
+    yieldImplication:
+      '송파·강동 권역은 잠실 MICE·문정 업무지구와 배후 주거 수요가 결합돼 병의원·학원·근생 임차 안정성을 함께 점검하는 것이 유리합니다.',
+    costImplication:
+      '역세권 노후 근생 리모델링 시 공사비 단가와 담보대출 금리 조건을 함께 따져 총 취득원가를 보수적으로 산정하세요.',
+    vitalityImplication:
+      '주거 밀집 배후와 업무지구 수요가 겹치는 생활밀착형 상권은 경기 변동에도 임대료 방어력이 꾸준합니다.',
+  },
+  bundang_pangyo: {
+    primaryDistrict: '분당·판교',
+    capRatePct: CAP_RATE_BENCHMARK.분당구 ?? 4.6,
+    yieldImplication:
+      '분당·판교 권역은 IT·테크 기업 사옥 수요가 두터우며 서울 도심 대비 합리적 진입가로 안정적 임대 현금흐름을 검토할 수 있습니다.',
+    costImplication:
+      '판교·정자 업무권역은 주차 대수와 전용률 경쟁력이 임차 조건을 좌우하므로 초기 개보수·조달 비용을 함께 점검하세요.',
+    vitalityImplication:
+      '주중 직장인 배후와 주말 가족 단위 소비가 결합된 역세권 상권은 우량 프랜차이즈·메디컬 임차 유지력이 높습니다.',
   },
 };
 
@@ -1025,7 +1051,27 @@ export function hydrateMonthlyChartsFromDbRows(
           tone: isIncompleteFetch ? 'neutral' : diff >= 0 ? 'positive' : 'neutral',
         },
         series,
-        buyerImplication: `${dbDistrictHeading} 일반 통건물(5억 이상) 실거래가 ${completedLast.label} 마감 기준 ${completedLast.displayPrimary} 체결되었습니다. 표본이 적어 거래 건물의 입지·규모에 따라 월별 중앙값 변동이 클 수 있으며, 3건 미만 월은 중앙값을 표시하지 않습니다.`,
+        buyerImplication: (() => {
+          const base = `${dbDistrictHeading} 일반 통건물(5억 이상) 실거래가 ${completedLast.label} 마감 기준 ${completedLast.displayPrimary} 체결되었습니다. 표본이 적어 거래 건물의 입지·규모에 따라 월별 중앙값 변동이 클 수 있으며, 3건 미만 월은 중앙값을 표시하지 않습니다.`;
+          if (completedLast.secondaryValue !== undefined) return base;
+          const rolling3m = series.slice(Math.max(0, completedLastIdx - 2), completedLastIdx + 1);
+          const rollingCount = rolling3m.reduce((sum, pt) => sum + Math.max(0, pt.primaryValue), 0);
+          if (rollingCount < 3) return base;
+          const medians = rolling3m
+            .map((pt) => pt.secondaryValue)
+            .filter((v): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0)
+            .sort((a, b) => a - b);
+          const mid = Math.floor(medians.length / 2);
+          const refMed =
+            medians.length === 0
+              ? null
+              : medians.length % 2 === 1
+                ? medians[mid]
+                : Math.round((medians[mid - 1] + medians[mid]) / 2);
+          return `${base} 다만 최근 3개월(${rolling3m[0]?.label}~${completedLast.label}) 누적 ${rollingCount}건${
+            refMed !== null ? `·참고 ${unitBasisLabel} 약 ${refMed.toLocaleString()}만 원/평 수준` : ''
+          }을 보조 지표로 함께 참고할 수 있습니다.`;
+        })(),
         isPlaceholder: false,
         sourceMode: 'public_db',
       };
@@ -1174,6 +1220,29 @@ export function hydrateMonthlyChartsFromRpcRows(
         : regionKey === 'seongsu'
           ? '성동구 전체(성수동 포함)'
           : meta.primaryDistrict;
+    // 저표본(<3건) 마감월 보강 (S-D4): 최근 3개 마감월 합산 거래건수·참고 중앙값 병기 (단월 표본 부족 정직 표기는 유지)
+    const rolling3mWindow = series.slice(Math.max(0, completedLastIdx - 2), completedLastIdx + 1);
+    const rolling3mCount = rolling3mWindow.reduce((sum, pt) => sum + Math.max(0, pt.primaryValue), 0);
+    const rolling3mMedians = rolling3mWindow
+      .map((pt) => pt.secondaryValue)
+      .filter((v): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0)
+      .sort((a, b) => a - b);
+    const mid3m = Math.floor(rolling3mMedians.length / 2);
+    const rolling3mRefMedian =
+      rolling3mMedians.length === 0
+        ? null
+        : rolling3mMedians.length % 2 === 1
+          ? rolling3mMedians[mid3m]
+          : Math.round((rolling3mMedians[mid3m - 1] + rolling3mMedians[mid3m]) / 2);
+    const lowSampleSupplement =
+      completedLast.secondaryValue === undefined && rolling3mCount >= 3
+        ? ` 다만 최근 3개월(${rolling3mWindow[0]?.label}~${completedLast.label}) 누적 ${rolling3mCount}건${
+            rolling3mRefMedian !== null
+              ? `·참고 ${unitBasisLabel} 약 ${rolling3mRefMedian.toLocaleString()}만 원/평 수준`
+              : ''
+          }을 보조 지표로 함께 참고할 수 있습니다.`
+        : '';
+
     const txSigunguScope = REGION_SIGUNGU_SCOPE_LABEL[regionKey];
     const unitAreaPrefix = useLandBasis ? '대지' : '연면적';
     liveTxChart = {
@@ -1211,7 +1280,7 @@ export function hydrateMonthlyChartsFromRpcRows(
               : 'neutral',
       },
       series,
-      buyerImplication: `${txDistrictHeading} 일반 통건물(5억 이상) 실거래가 ${completedLast.label} 마감 기준 ${completedLast.displayPrimary} 체결되었습니다. 표본이 적어 거래 건물의 입지·규모에 따라 월별 중앙값 변동이 클 수 있으며, 3건 미만 월은 중앙값을 표시하지 않습니다.`,
+      buyerImplication: `${txDistrictHeading} 일반 통건물(5억 이상) 실거래가 ${completedLast.label} 마감 기준 ${completedLast.displayPrimary} 체결되었습니다. 표본이 적어 거래 건물의 입지·규모에 따라 월별 중앙값 변동이 클 수 있으며, 3건 미만 월은 중앙값을 표시하지 않습니다.${lowSampleSupplement}`,
       isPlaceholder: false,
       sourceMode: 'public_db',
       completenessStatus: input.txCompletenessStatus ?? 'complete',

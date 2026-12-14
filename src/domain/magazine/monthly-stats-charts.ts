@@ -13,7 +13,14 @@
 
 import type { MonthlyRegionalChart } from './types';
 
-export type MonthlyRegionKey = 'gbd' | 'seongsu' | 'ybd' | 'mapo_yongsan' | 'cbd';
+export type MonthlyRegionKey =
+  | 'gbd'
+  | 'seongsu'
+  | 'ybd'
+  | 'mapo_yongsan'
+  | 'cbd'
+  | 'songpa_gangdong'
+  | 'bundang_pangyo';
 
 export type MonthlyChartType =
   | 'molit_tx_price_trend'
@@ -79,6 +86,20 @@ export const MONTHLY_REGION_PRESETS: readonly MonthlyRegionPreset[] = [
     shortLabel: '종로·중구 CBD',
     districts: '종로구 광화문·익선·안국 / 중구 을지로·명동·충무로',
     buyerFocus: '도심 재생·전통 업무권역 재편 및 관광·상가 회복 흐름 중심',
+  },
+  {
+    key: 'songpa_gangdong',
+    label: '송파·잠실·강동 권역',
+    shortLabel: '송파·강동',
+    districts: '송파구 잠실·문정·석촌·방이 / 강동구 천호·길동·고덕',
+    buyerFocus: '잠실 MICE·문정 법조단지 배후 및 대단지 상권 실수요 중심',
+  },
+  {
+    key: 'bundang_pangyo',
+    label: '분당·판교 권역 (BBD)',
+    shortLabel: '분당·판교',
+    districts: '성남시 분당구 판교·정자·서현·수내·백현',
+    buyerFocus: 'IT·테크 사옥 배후 수요 및 경기 남부 프라임 업무권역 수익성 중심',
   },
 ] as const;
 
@@ -254,6 +275,8 @@ const REGION_DATASETS: Readonly<Record<MonthlyRegionKey, RegionChartDataset>> = 
   ybd: createRegionPlaceholderDataset('영등포·여의도'),
   mapo_yongsan: createRegionPlaceholderDataset('마포·용산'),
   cbd: createRegionPlaceholderDataset('종로·중구(CBD)'),
+  songpa_gangdong: createRegionPlaceholderDataset('송파·강동'),
+  bundang_pangyo: createRegionPlaceholderDataset('분당·판교'),
 };
 
 export function normalizeMonthlyRegionKey(raw: unknown): MonthlyRegionKey {
@@ -261,7 +284,31 @@ export function normalizeMonthlyRegionKey(raw: unknown): MonthlyRegionKey {
   const v = raw.trim().toLowerCase();
   if (v === 'seongsu' || v.includes('성수') || v.includes('광진') || v.includes('성동')) return 'seongsu';
   if (v === 'ybd' || v.includes('여의도') || v.includes('영등포')) return 'ybd';
-  if (v === 'mapo_yongsan' || v.includes('마포') || v.includes('용산') || v.includes('한남') || v.includes('홍대')) {
+  if (
+    v === 'songpa_gangdong' ||
+    v === 'songpa' ||
+    v === 'gangdong' ||
+    v.includes('송파') ||
+    v.includes('잠실') ||
+    v.includes('문정') ||
+    v.includes('강동') ||
+    v.includes('천호')
+  ) {
+    return 'songpa_gangdong';
+  }
+  if (
+    v === 'bundang_pangyo' ||
+    v === 'pangyo_bundang' ||
+    v === 'bundang' ||
+    v === 'pangyo' ||
+    v === 'bbd' ||
+    v.includes('분당') ||
+    v.includes('판교') ||
+    v.includes('성남')
+  ) {
+    return 'bundang_pangyo';
+  }
+  if (v === 'mapo_yongsan' || v === 'mapo' || v === 'yongsan' || v.includes('마포') || v.includes('용산') || v.includes('한남') || v.includes('홍대')) {
     return 'mapo_yongsan';
   }
   if (v === 'cbd' || v.includes('종로') || v.includes('중구') || v.includes('을지로') || v.includes('광화문')) {

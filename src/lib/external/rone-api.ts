@@ -349,8 +349,17 @@ export const REGIONAL_COMMERCIAL_BENCHMARKS: readonly RegionalCommercialBenchmar
     source: '한국부동산원 R-ONE (상업용 임대동향 · 전국지가변동률)',
   },
   {
-    regionKey: 'pangyo_bundang',
-    regionLabel: '판교·분당',
+    regionKey: 'songpa_gangdong',
+    regionLabel: '송파·잠실·강동',
+    landPriceRatePct: 3.47,
+    rentalYieldPct: 4.26,
+    vacancyRatePct: 6.8,
+    quarterLabel: '최근 12개월 평균 (2025 Q2~2026 Q1)',
+    source: '한국부동산원 R-ONE (상업용 임대동향 · 전국지가변동률)',
+  },
+  {
+    regionKey: 'bundang_pangyo',
+    regionLabel: '분당·판교',
     landPriceRatePct: 2.86,
     rentalYieldPct: 4.74,
     vacancyRatePct: 5.1,
@@ -361,7 +370,8 @@ export const REGIONAL_COMMERCIAL_BENCHMARKS: readonly RegionalCommercialBenchmar
 
 export function getRegionalCommercialBenchmarks(regionKey?: string): RegionalCommercialBenchmark[] {
   if (!regionKey) return [...REGIONAL_COMMERCIAL_BENCHMARKS];
-  const norm = regionKey.trim().toLowerCase();
+  const rawNorm = regionKey.trim().toLowerCase();
+  const norm = rawNorm === 'pangyo_bundang' ? 'bundang_pangyo' : rawNorm;
   const matched = REGIONAL_COMMERCIAL_BENCHMARKS.filter(
     (b) => b.regionKey === norm || b.regionLabel.toLowerCase().includes(norm),
   );
@@ -386,6 +396,8 @@ export async function fetchRegionalCommercialBenchmarks(): Promise<RegionalComme
           ybd: '11560',
           seongsu: '11200',
           mapo_yongsan: '11440',
+          songpa_gangdong: '11710',
+          bundang_pangyo: '41135',
         };
         const code = sggMap[b.regionKey];
         if (!code) return b;

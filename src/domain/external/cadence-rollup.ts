@@ -86,9 +86,11 @@ export interface WeeklyDigestSummary {
   topEvents: DigestEventItem[];
   txSummary: {
     txCount14d: number;
+    txCount30d?: number;
     medianGfaPriceManwonPerPyeong: number | null;
     medianLandPriceManwonPerPyeong: number | null;
     maxDealPriceEok: number | null;
+    notableDealDistrict?: string | null;
     sampleDongs: string[];
   };
   researchHighlights: Array<{
@@ -132,6 +134,7 @@ export async function buildWeeklyMarketDigest(
   const weekLabel = isoWeekLabel(asOfIsoDate);
   const windowStart = addDays(asOfIsoDate, -7);
   const txWindowStart = addDays(asOfIsoDate, -14);
+  const txWindowStart30d = addDays(asOfIsoDate, -30);
   const windowStartIso = `${windowStart}T00:00:00+09:00`;
 
   const spec =
@@ -245,34 +248,45 @@ export async function buildWeeklyMarketDigest(
     topEvents.push(item);
   }
 
-  // 2) 최근 14일 통건물 실거래 요약
+  // 2) 최근 30일 누적 + 최근 14일 통건물 실거래 요약 (S-A5: 30일 신고시차로 인한 14일 0건 공백 보완)
   let txQ = supabase
     .from("external_transactions")
     .select("district, dong, transaction_price, building_area, land_area, transaction_date, raw_data")
-    .gte("transaction_date", txWindowStart)
+    .gte("transaction_date", txWindowStart30d)
     .order("transaction_date", { ascending: false })
-    .limit(500);
+    .limit(800);
   if (spec && spec.districtNames.length > 0) {
     txQ = txQ.in("district", [...spec.districtNames]);
   }
   const { data: txRows } = await txQ;
-  const cleanTxs = ((txRows ?? []) as Array<Record<string, any>>).filter((r) => {
+  const cleanTxs30d = ((txRows ?? []) as Array<Record<string, any>>).filter((r) => {
     const raw = (r.raw_data ?? {}) as Record<string, unknown>;
     if (String(raw.cdeal_type ?? "") === "O") return false;
     if (String(raw.buildingType ?? "") === "집합") return false;
     if (String(raw.shareDealingType ?? "") === "지분") return false;
     return Number(r.transaction_price) > 0;
   });
+  const cleanTxs = cleanTxs30d.filter(
+    (r) => String(r.transaction_date ?? "").slice(0, 10) >= txWindowStart,
+  );
+  const txPoolForMedian = cleanTxs.length >= 3 ? cleanTxs : cleanTxs30d;
 
-  const gfaPerPyeong = cleanTxs
+  const gfaPerPyeong = txPoolForMedian
     .filter((r) => Number(r.building_area) > 0)
     .map((r) => (Number(r.transaction_price) / (Number(r.building_area) / SQM_RATIO)) / 10_000);
-  const landPerPyeong = cleanTxs
+  const landPerPyeong = txPoolForMedian
     .filter((r) => Number(r.land_area) > 0)
     .map((r) => (Number(r.transaction_price) / (Number(r.land_area) / SQM_RATIO)) / 10_000);
-  const maxPrice = cleanTxs.reduce((mx, r) => Math.max(mx, Number(r.transaction_price) || 0), 0);
+  const topDeal = txPoolForMedian.reduce<Record<string, any> | null>(
+    (best, r) => (!best || Number(r.transaction_price) > Number(best.transaction_price) ? r : best),
+    null,
+  );
+  const maxPrice = topDeal ? Number(topDeal.transaction_price) || 0 : 0;
+  const notableDealDistrict = topDeal
+    ? [String(topDeal.district ?? "").trim(), String(topDeal.dong ?? "").trim()].filter(Boolean).join(" ") || null
+    : null;
   const sampleDongs = Array.from(
-    new Set(cleanTxs.map((r) => String(r.dong ?? "").trim()).filter(Boolean)),
+    new Set(txPoolForMedian.map((r) => String(r.dong ?? "").trim()).filter(Boolean)),
   ).slice(0, 6);
 
   // 3) 정화된 최근 14일 리서치 리포트
@@ -326,9 +340,11 @@ export async function buildWeeklyMarketDigest(
     topEvents,
     txSummary: {
       txCount14d: cleanTxs.length,
+      txCount30d: cleanTxs30d.length,
       medianGfaPriceManwonPerPyeong: computeMedian(gfaPerPyeong),
       medianLandPriceManwonPerPyeong: computeMedian(landPerPyeong),
       maxDealPriceEok: maxPrice > 0 ? Number((maxPrice / 1e8).toFixed(1)) : null,
+      notableDealDistrict,
       sampleDongs,
     },
     researchHighlights,

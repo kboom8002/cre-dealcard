@@ -21,9 +21,11 @@ const REGION_LAWD: Record<string, string[]> = {
   mapo:          ["11440", "11170"], // 마포구·용산구
   mapo_yongsan:  ["11440", "11170"], // 마포구·용산구
   cbd:           ["11110", "11140"], // 종로구·중구
-  songpa:        ["11710", "11740"], // 송파구·강동구
-  bundang:       ["41135"],          // 성남시 분당구
-  west_gyeonggi: ["28237", "41192"], // 부평구·부천시
+  songpa:          ["11710", "11740"], // 송파구·강동구
+  songpa_gangdong: ["11710", "11740"], // 송파구·강동구
+  bundang:         ["41135"],          // 성남시 분당구
+  bundang_pangyo:  ["41135"],          // 성남시 분당구
+  west_gyeonggi:   ["28237", "41192"], // 부평구·부천시
 };
 
 const DISTRICT_NAME_BY_LAWD: Record<string, string> = {
@@ -270,11 +272,23 @@ export async function fetchConstructionPermits(
   }
 
   const REGION_SIGUNGU: Record<string, { code: string; name: string }> = {
-    gbd:     { code: "11680", name: "강남구" },
-    seongsu: { code: "11200", name: "성동구" },
-    ybd:     { code: "11560", name: "영등포구" },
+    gbd:             { code: "11680", name: "강남구" },
+    seongsu:         { code: "11200", name: "성동구" },
+    ybd:             { code: "11560", name: "영등포구" },
+    mapo:            { code: "11440", name: "마포구" },
+    mapo_yongsan:    { code: "11440", name: "마포구" },
+    yongsan:         { code: "11170", name: "용산구" },
+    cbd:             { code: "11140", name: "중구" },
+    songpa:          { code: "11710", name: "송파구" },
+    songpa_gangdong: { code: "11710", name: "송파구" },
+    bundang:         { code: "41135", name: "분당구" },
+    bundang_pangyo:  { code: "41135", name: "분당구" },
   };
-  const regionInfo = REGION_SIGUNGU[region] || REGION_SIGUNGU.gbd;
+  const regionInfo = REGION_SIGUNGU[region];
+  if (!regionInfo) {
+    log.warn(`[ConstructionPermits] Unsupported region "${region}" — skipping to prevent cross-region pollution`);
+    return [];
+  }
   const results: any[] = [];
 
   try {

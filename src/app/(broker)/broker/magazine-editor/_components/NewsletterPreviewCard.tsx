@@ -15,6 +15,10 @@ import {
   type MonthlyRegionKey,
 } from "@/domain/magazine/monthly-stats-charts";
 import {
+  buildMonthlyDashboard,
+  deriveDashboardRowsFromIssues,
+} from "@/domain/magazine/monthly-dashboard";
+import {
   AXIOS_SUBTITLE_MAX_CHARS,
   formatAxiosCardTitle,
   formatAxiosIssueSubtitle,
@@ -326,6 +330,43 @@ export function NewsletterPreviewCard({
               return cardNode;
             })}
           </div>
+          {(() => {
+            const dash = buildMonthlyDashboard({
+              flowSummary: formattedPreviewBriefing || headline,
+              rowsByCategory: deriveDashboardRowsFromIssues({
+                issues: unitIssues,
+                monthlyCharts,
+              }),
+            });
+            if (!dash.checklistRows || dash.checklistRows.length === 0) return null;
+            return (
+              <div
+                data-testid="preview-monthly-dashboard-checklist"
+                className="rounded-2xl border border-slate-300 bg-white p-3.5 space-y-2.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="text-sm font-extrabold text-slate-900">
+                    이달의 전 분류 점검표 (톤 불변 · 자동 생성 미리보기)
+                  </h4>
+                </div>
+                <ul className="divide-y divide-slate-200 text-xs">
+                  {dash.checklistRows.map((row) => (
+                    <li key={row.categoryCode} className="py-1.5 flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <span className="font-extrabold text-slate-900">{row.categoryLabel}</span>
+                        <p className="text-slate-700 mt-0.5 break-keep">
+                          <KoreanSafeText text={row.summaryText} />
+                        </p>
+                      </div>
+                      <span className="shrink-0 rounded-full border border-slate-300 bg-slate-50 px-2 py-0.5 text-[11px] font-bold text-slate-900">
+                        {row.status}{row.metricValue ? ` · ${row.metricValue}` : ""}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })()}
         </section>
       )}
 

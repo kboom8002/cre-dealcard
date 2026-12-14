@@ -94,6 +94,21 @@ export interface MagazineEmailInput extends Omit<BaseMagazineEmailInput, 'editio
   downgradeFrequencyUrl?: string | null;
   /** WP-P1-3: 세그먼트 캐시 기반 구독자 맞춤 권역 인사이트 (없으면 생략) */
   personalizedInsert?: string | null;
+  /** S-D1 시니어 큰글씨 이메일 옵션 ('normal' | 'xlarge') */
+  fontScale?: 'normal' | 'xlarge';
+}
+
+/**
+ * 이메일 클라이언트(Gmail·Naver Mail·Outlook 등 `word-break:keep-all` 미지원 환경)에서
+ * 한국어 숫자·단위(예: `2,700억 원`, `3.25%`, `0.25%p`, `1,289㎡`, `52평`)가 행 끝에서 분단되지 않도록
+ * 인라인 `<span style="white-space:nowrap;">`로 보호한다. 반드시 `escapeHtml` 이후 텍스트에 적용한다.
+ */
+export function wrapKoreanUnitsNowrapHtml(escapedHtml: string): string {
+  if (!escapedHtml) return '';
+  return escapedHtml.replace(
+    /(\d[\d,.]*(?:\s*(?:~|-|∼)\s*\d[\d,.]*)?\s*(?:조\s*원|억\s*원|만\s*원|조|억|만|원|%p|%포인트|%|bp|㎡|평|층|가구|건|배|곳|대|분))/g,
+    '<span style="white-space:nowrap;">$1</span>',
+  );
 }
 
 export function resolveCadenceSubtitle(cadence?: string | null): string {
@@ -513,16 +528,22 @@ export function renderMagazineEmail(input: MagazineEmailInput): MagazineEmailRen
     .filter((n) => n.title);
 
   // ── 본문 HTML 조립 ──
+  const isXlargeEmail = input.fontScale === 'xlarge';
+  const fsH1 = isXlargeEmail ? 26 : 23;
+  const fsBody = isXlargeEmail ? 19 : 16;
+  const fsNewsTitle = isXlargeEmail ? 21 : 18;
+  const fsNewsBrief = isXlargeEmail ? 18 : 16;
+  const fsMeta = isXlargeEmail ? 16 : 14;
   const blocks: string[] = [];
 
   // 헤더
   blocks.push(
     `<tr><td class="mag-pad" style="padding:24px 28px 8px;font-family:${FONT};word-break:keep-all;">` +
-      `<div style="font-size:14px;font-weight:bold;line-height:1.5;color:${COLORS.muted};letter-spacing:0.5px;">(광고) ${escapeHtml(broker)} ${escapeHtml(cadenceSubtitle)}</div>` +
-      `<h1 style="margin:8px 0 6px;font-size:23px;line-height:1.4;color:${COLORS.text};font-weight:bold;word-break:keep-all;">${escapeHtml(title || cadenceSubtitle)}</h1>` +
-      (headerDateLine ? `<div style="font-size:14px;line-height:1.5;color:${COLORS.muted};">${escapeHtml(headerDateLine)}</div>` : '') +
+      `<div style="font-size:${fsMeta}px;font-weight:bold;line-height:1.5;color:${COLORS.muted};letter-spacing:0.5px;">(광고) ${escapeHtml(broker)} ${escapeHtml(cadenceSubtitle)}</div>` +
+      `<h1 style="margin:8px 0 6px;font-size:${fsH1}px;line-height:1.4;color:${COLORS.text};font-weight:bold;word-break:keep-all;">${wrapKoreanUnitsNowrapHtml(escapeHtml(title || cadenceSubtitle))}</h1>` +
+      (headerDateLine ? `<div style="font-size:${fsMeta}px;line-height:1.5;color:${COLORS.muted};">${escapeHtml(headerDateLine)}</div>` : '') +
       (showTempBadge && tempKey
-        ? `<div style="padding-top:10px;"><span style="display:inline-block;padding:5px 14px;border:1px solid ${TEMP_COLOR[tempKey]};font-size:14px;font-weight:bold;line-height:1.4;color:${TEMP_COLOR[tempKey]};background-color:${COLORS.cardBg};">시장 상태: ${escapeHtml(readerMarketLabel)}</span></div>`
+        ? `<div style="padding-top:10px;"><span style="display:inline-block;padding:5px 14px;border:1px solid ${TEMP_COLOR[tempKey]};font-size:${fsMeta}px;font-weight:bold;line-height:1.4;color:${TEMP_COLOR[tempKey]};background-color:${COLORS.cardBg};">시장 상태: ${escapeHtml(readerMarketLabel)}</span></div>`
         : '') +
       `</td></tr>`,
   );
@@ -532,14 +553,14 @@ export function renderMagazineEmail(input: MagazineEmailInput): MagazineEmailRen
     ? `<ul style="margin:6px 0 0;padding-left:20px;list-style-type:disc;">${parsedBriefing.items
         .map(
           (item) =>
-            `<li style="margin-bottom:6px;line-height:1.75;color:${COLORS.text};">${escapeHtml(item)}</li>`,
+            `<li style="margin-bottom:6px;line-height:1.75;color:${COLORS.text};">${wrapKoreanUnitsNowrapHtml(escapeHtml(item))}</li>`,
         )
         .join('')}</ul>`
     : headlineText
-      ? `<div>${hp(headlineText)}</div>`
+      ? `<div>${wrapKoreanUnitsNowrapHtml(hp(headlineText))}</div>`
       : '';
   blocks.push(
-    `<tr><td class="mag-pad" style="padding:12px 28px 4px;font-family:${FONT};font-size:16px;line-height:1.85;color:${COLORS.text};word-break:keep-all;overflow-wrap:break-word;">` +
+    `<tr><td class="mag-pad" style="padding:12px 28px 4px;font-family:${FONT};font-size:${fsBody}px;line-height:1.85;color:${COLORS.text};word-break:keep-all;overflow-wrap:break-word;">` +
       (who ? `<div style="padding-bottom:6px;font-weight:bold;">${escapeHtml(who)}님, 안녕하세요.</div>` : '') +
       briefingHtml +
       `</td></tr>`,
@@ -589,9 +610,9 @@ export function renderMagazineEmail(input: MagazineEmailInput): MagazineEmailRen
           .map(
             (n) =>
               `<tr><td style="padding:12px 14px;border-bottom:1px solid ${COLORS.border};font-family:${FONT};word-break:keep-all;overflow-wrap:break-word;">` +
-              `<div style="font-size:18px;font-weight:bold;line-height:1.5;color:#111111;">• ${escapeHtml(n.title)}${n.source ? ` <span style="display:inline-block;padding:1px 6px;border:1px solid ${COLORS.border};background-color:${COLORS.cardBg};font-size:14px;font-weight:bold;color:${COLORS.muted};">${escapeHtml(n.source)}${n.pubDate ? ` · ${escapeHtml(n.pubDate)}` : ''}</span>` : ''}</div>` +
+              `<div style="font-size:${fsNewsTitle}px;font-weight:bold;line-height:1.5;color:#111111;">• ${wrapKoreanUnitsNowrapHtml(escapeHtml(n.title))}${n.source ? ` <span style="display:inline-block;padding:1px 6px;border:1px solid ${COLORS.border};background-color:${COLORS.cardBg};font-size:${fsMeta}px;font-weight:bold;color:${COLORS.muted};">${escapeHtml(n.source)}${n.pubDate ? ` · ${escapeHtml(n.pubDate)}` : ''}</span>` : ''}</div>` +
               (n.brief
-                ? `<div style="font-size:16px;line-height:1.65;color:#111111;padding-top:4px;">${escapeHtml(n.brief)}</div>`
+                ? `<div style="font-size:${fsNewsBrief}px;line-height:1.65;color:#111111;padding-top:4px;">${wrapKoreanUnitsNowrapHtml(escapeHtml(n.brief))}</div>`
                 : '') +
               (n.url
                 ? `<div style="padding-top:4px;"><a href="${escapeHtml(n.url)}" target="_blank" rel="noopener noreferrer" style="font-size:13px;font-weight:bold;color:${COLORS.link};text-decoration:underline;">원문 보기 →</a></div>`

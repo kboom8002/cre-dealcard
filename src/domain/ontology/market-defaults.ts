@@ -85,15 +85,20 @@ export const OPERATING_DEFAULTS = {
   ffeReserveRatioPct: 4,
 } as const;
 
-// ── Cap Rate 벤치마크 (서울 주요 권역, 2026 Q3) ──
+// ── Cap Rate 벤치마크 (서울 주요 권역·분당, 2026 Q3) ──
 export const CAP_RATE_BENCHMARK: Record<string, number> = {
   강남구: 3.6,
   서초구: 3.8,
   중구: 4.0,
   종로구: 4.2,
+  용산구: 4.0,
   영등포구: 4.3,
   마포구: 4.5,
   성동구: 4.2,
+  광진구: 4.4,
+  송파구: 4.1,
+  강동구: 4.4,
+  분당구: 4.6,
   default: 4.5,
 } as const;
 

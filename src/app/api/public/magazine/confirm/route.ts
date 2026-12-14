@@ -75,7 +75,7 @@ function page(
 
 /** GET: 확인 버튼만. 토큰/브로커는 형식만 검사하고 DB는 조회하지 않는다. */
 function confirmFormPage(token: string, broker: string): Response {
-  const body = `<p style="margin:0 0 22px;font-size:17px;line-height:1.75;color:#1e293b;">아래 버튼을 누르면 매거진 구독 신청이 완료됩니다. 신청하신 채널(카카오톡·이메일)로 주간 매거진을 보내드립니다. 본인이 신청하지 않았다면 이 페이지를 닫아 주세요.</p>
+  const body = `<p style="margin:0 0 22px;font-size:17px;line-height:1.75;color:#1e293b;">아래 버튼을 누르면 매거진 구독 신청이 완료됩니다. 신청하신 채널(카카오톡·이메일)로 정기 부동산 매거진을 보내드립니다. 본인이 신청하지 않았다면 이 페이지를 닫아 주세요.</p>
 <form method="post" action="/api/public/magazine/confirm" style="margin:0;">
 <input type="hidden" name="t" value="${escapeHtml(token)}">
 <input type="hidden" name="b" value="${escapeHtml(broker)}">

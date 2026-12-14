@@ -86,7 +86,7 @@ export async function GET(request: NextRequest) {
       .select("transaction_date, transaction_price, building_area, land_area, district, dong, address, raw_data")
       .gte("transaction_date", sixMonthsAgo)
       .order("transaction_date", { ascending: false })
-      .limit(500);
+      .limit(1500);
     if (districtOrExpr && typeof (txQuery as { or?: (expr: string) => unknown }).or === "function") {
       txQuery = (txQuery as { or: (expr: string) => typeof txQuery }).or(districtOrExpr);
     }

@@ -72,20 +72,28 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    // 1. 뉴스 크롤링 + AI 요약 (배치 크기 5로 동시성 제한)
+    // 1. 보조 시그널 수집 (S-A3: crawlCreNews·ingestGlobalReports는 06:30 news-ingest, fetchCommercialTransactions는 04:00 molit-tx-sync가 전담하므로 중복 실행 제거)
+    const forceDupCrawl = process.env.MORNING_BRIEFING_FORCE_DUP_CRAWL === '1';
+    const crawlerTasks: Array<() => Promise<unknown[]>> = [
+      ...(forceDupCrawl
+        ? [() => crawlCreNews(supabase), () => ingestGlobalReports(supabase)]
+        : []),
+      () => trackSocialSentiment(supabase),
+      () => trackYoutubeTrends(supabase),
+      () => crawlAuctions(supabase),
+      () => computeRentalMarketRates(supabase),
+    ];
     const { results: crawlerResults } = await runBoundedBatches<unknown[]>(
-      [
-        () => crawlCreNews(supabase),
-        () => ingestGlobalReports(supabase),
-        () => trackSocialSentiment(supabase),
-        () => trackYoutubeTrends(supabase),
-        () => crawlAuctions(supabase),
-        () => computeRentalMarketRates(supabase),
-      ],
+      crawlerTasks,
       { batchSize: BATCH_SIZE, startedAt, budgetMs: TIME_BUDGET_MS },
     );
-    const [news = [], reports = [], sentiments = [], youtube = [], auctions = [], rentals = []] =
-      crawlerResults;
+    const offset = forceDupCrawl ? 2 : 0;
+    const news = forceDupCrawl ? (crawlerResults[0] ?? []) : [];
+    const reports = forceDupCrawl ? (crawlerResults[1] ?? []) : [];
+    const sentiments = crawlerResults[offset] ?? [];
+    const youtube = crawlerResults[offset + 1] ?? [];
+    const auctions = crawlerResults[offset + 2] ?? [];
+    const rentals = crawlerResults[offset + 3] ?? [];
 
     // 2. 보유 건물 중 대표 1개 (에너지 등급용 — 건물 없으면 생략, 가짜 UUID 금지)
     const { data: buildings } = await supabase
@@ -118,7 +126,7 @@ export async function GET(request: NextRequest) {
         () => fetchOfficialLandPrice(supabase, pnu, currentYear - 1),
       ]),
       ...activeRegions.map((r) => () => fetchConstructionPermits(supabase, r.presetId)),
-      ...activeRegions.map((r) => () => fetchCommercialTransactions(supabase, r.presetId)),
+      ...(forceDupCrawl ? activeRegions.map((r) => () => fetchCommercialTransactions(supabase, r.presetId)) : []),
     ];
 
     const { skippedForBudget } = await runBoundedBatches(govTasks, {

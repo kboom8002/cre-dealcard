@@ -75,6 +75,46 @@ export async function GET(req: NextRequest) {
     }
     results.sweptJobs = sweptJobs;
 
+    // 5. 뉴스레터 수집 테이블 TTL 정리 (S-A3): 60일 초과 언론 기사(공공은 90일), 180일 초과 헬스/주간롤업 아카이브 정리
+    const sixtyDaysAgo = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString();
+    const oneEightyDaysAgo = new Date(Date.now() - 180 * 24 * 60 * 60 * 1000).toISOString();
+    let purgedExternalNews = 0;
+    let purgedHealthLogs = 0;
+    try {
+      const { data: oldNews } = await supabase
+        .from('external_news')
+        .select('id, source_tier')
+        .lt('created_at', sixtyDaysAgo)
+        .limit(500);
+      const staleNewsIds = ((oldNews ?? []) as Array<{ id: string; source_tier?: string | null }>)
+        .filter((row) => row.source_tier !== 'official_kogl1')
+        .map((row) => row.id);
+      if (staleNewsIds.length > 0) {
+        const { error: delNewsErr } = await supabase
+          .from('external_news')
+          .delete()
+          .in('id', staleNewsIds);
+        if (!delNewsErr) purgedExternalNews = staleNewsIds.length;
+      }
+      const { data: oldHealth } = await supabase
+        .from('collector_health_logs')
+        .select('id')
+        .lt('created_at', oneEightyDaysAgo)
+        .limit(300);
+      const staleHealthIds = ((oldHealth ?? []) as Array<{ id: string }>).map((r) => r.id);
+      if (staleHealthIds.length > 0) {
+        const { error: delHealthErr } = await supabase
+          .from('collector_health_logs')
+          .delete()
+          .in('id', staleHealthIds);
+        if (!delHealthErr) purgedHealthLogs = staleHealthIds.length;
+      }
+    } catch (ttlErr) {
+      log.warn('[data-hygiene] Newsletter TTL cleanup skipped (schema or transient):', ttlErr);
+    }
+    results.purgedExternalNews = purgedExternalNews;
+    results.purgedHealthLogs = purgedHealthLogs;
+
     log.info('[data-hygiene] Completed:', results);
     return NextResponse.json({ status: 'ok', sweptJobs, results });
   } catch (err) {

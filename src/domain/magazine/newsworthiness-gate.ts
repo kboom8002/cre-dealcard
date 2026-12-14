@@ -33,6 +33,12 @@ const CAPITAL_OR_NATIONAL_RE =
 const HIGH_MONEY_IMPACT_RE =
   /기준금리|기업대출|담보대출|국고채|회사채|한미\s*(?:기준)?금리차|공실률|임대가격지수|임대료|오피스(?:빌딩)?\s*거래|통건물|꼬마빌딩|사옥|상업시설\s*경매|본\s*PF|지구단위계획|수정가결|조건부\s*가결|용적률|공공기여|상속세|증여세|종부세|취득세|양도세|재산\s*관련\s*세|건강보험료|건보료|세제개편|리츠\s*자산|매각|인수|집합건물\s*매도자|감정평가/;
 
+const CULTURE_SPACE_HIGH_RE =
+  /미술관|박물관|퐁피두|리움|건축상|프리츠커|도시\s*건축|건축\s*비엔날레|복합문화공간|문화\s*허브|아트페어|키아프|프리즈|경매\s*(?:낙찰|최고가)|바스키아|플래그십\s*(?:스토어|공간)|앵커\s*테넌트|랜드마크\s*(?:건축|공간)|리모델링\s*(?:디자인|상)|역사문화공간|도시재생\s*공간/;
+
+const CULTURE_SPACE_MEDIUM_RE =
+  /전시|갤러리|건축|공간\s*디자인|인테리어\s*트렌드|클래식|오페라|웰니스|골프장|리조트|미식|파인다이닝|문화\s*인프라/;
+
 const MEDIUM_MONEY_IMPACT_RE =
   /상권|리모델링|공사비|명도|임차\s*수요|병의원|메디컬|오피스\s*공급|재건축|복합단지|퐁피두|국제업무시설|업무시설/;
 
@@ -78,10 +84,17 @@ export function evaluateCreNewsworthiness(
     };
   }
 
-  // 1) Money Impact (0..35)
+  const isCultureChannel = item.channel === "culture_lifestyle";
+
+  // 1) Money Impact (0..35) — `culture_lifestyle` 채널은 자산가 공간·건축·아트·앵커 가치 전용 루브릭 적용 (S-C5)
   let moneyImpact = 12;
-  if (HIGH_MONEY_IMPACT_RE.test(combined)) moneyImpact = 32;
-  else if (MEDIUM_MONEY_IMPACT_RE.test(combined)) moneyImpact = 22;
+  if (isCultureChannel) {
+    if (CULTURE_SPACE_HIGH_RE.test(combined) || HIGH_MONEY_IMPACT_RE.test(combined)) moneyImpact = 28;
+    else if (CULTURE_SPACE_MEDIUM_RE.test(combined) || MEDIUM_MONEY_IMPACT_RE.test(combined)) moneyImpact = 20;
+  } else {
+    if (HIGH_MONEY_IMPACT_RE.test(combined)) moneyImpact = 32;
+    else if (MEDIUM_MONEY_IMPACT_RE.test(combined)) moneyImpact = 22;
+  }
   if (item.licenseKind === "public_stat_open" || item.licenseKind === "gov_notice_fact") {
     moneyImpact = Math.min(35, moneyImpact + 3);
   }
@@ -113,17 +126,24 @@ export function evaluateCreNewsworthiness(
     audienceRegionFit = Math.min(25, audienceRegionFit + 2);
   }
 
-  // 4) Cadence & Freshness (0..15)
+  // 4) Cadence & Freshness (0..15) — 일간(daily)은 48~72h 속보 우선 가중치 강화 (S-A4)
   let cadenceFreshness = 10;
   const refNow = opts.referenceNowMs ?? Date.now();
   if (item.publishedAt) {
     const ageDays = (refNow - Date.parse(item.publishedAt)) / 86_400_000;
     if (Number.isFinite(ageDays)) {
-      if (ageDays <= 3) cadenceFreshness = 15;
-      else if (ageDays <= 7) cadenceFreshness = 13;
-      else if (ageDays <= 14) cadenceFreshness = 11;
-      else if (ageDays <= 35) cadenceFreshness = 8;
-      else cadenceFreshness = 2;
+      if (opts.cadence === "daily") {
+        if (ageDays <= 2) cadenceFreshness = 15;
+        else if (ageDays <= 3) cadenceFreshness = 14;
+        else if (ageDays <= 7) cadenceFreshness = 8;
+        else cadenceFreshness = 2;
+      } else {
+        if (ageDays <= 3) cadenceFreshness = 15;
+        else if (ageDays <= 7) cadenceFreshness = 13;
+        else if (ageDays <= 14) cadenceFreshness = 11;
+        else if (ageDays <= 35) cadenceFreshness = 8;
+        else cadenceFreshness = 2;
+      }
     }
   }
   if ((item.coverageCount ?? 1) >= 2 || item.licenseKind === "public_stat_open") {
@@ -131,7 +151,7 @@ export function evaluateCreNewsworthiness(
   }
 
   const total = moneyImpact + factCompleteness + audienceRegionFit + cadenceFreshness;
-  const threshold = 68;
+  const threshold = isCultureChannel ? 58 : 68;
   return {
     total,
     moneyImpact,

@@ -190,6 +190,7 @@ export function filterPoolForExternalLlmInput<T extends Record<string, unknown>>
     }
     if (license === 'publisher_link_only') {
       const explicitMemo = asStr(item.factMemo || item.independentFactMemo);
+      const dossierMemo = asStr(item.dossierMemo);
       const rawAtoms = (item.factAtoms ?? item.fact_atoms) as StructuredFactAtoms | undefined;
       const clusterSources = (item.clusterSources ?? item.cluster_sources) as
         | ClusterSourceEntry[]
@@ -201,7 +202,7 @@ export function filterPoolForExternalLlmInput<T extends Record<string, unknown>>
               clusterSources: Array.isArray(clusterSources) ? clusterSources : undefined,
             })
           : '';
-      const safeFactMemo = explicitMemo || atomMemo;
+      const safeFactMemo = explicitMemo || dossierMemo || atomMemo;
       out.push({
         ...item,
         licenseKind: 'publisher_link_only',

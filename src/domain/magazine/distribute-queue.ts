@@ -57,6 +57,8 @@ import { KAKAO_TEMPLATE_WEEKLY_ISSUE } from './templates/kakao-template-codes';
 import type { MagazineDbClient } from './types';
 import { buildUnsubscribeUrl, issueUnsubToken } from './unsub-token';
 
+import { createResendBatchCoalescer } from './send-providers';
+
 const log = createModuleLogger('magazine-distribute-queue');
 const ENQUEUE_CHUNK_SIZE = 200;
 const MAX_DISPATCH_ATTEMPTS = 5;
@@ -656,22 +658,24 @@ export async function processMagazineDispatchQueueBatch(
     }
   };
 
-  for (let idx = 0; idx < rows.length; idx++) {
-    const row = rows[idx];
+  // S-E2 Resend Batch API 병합기: 실발송 이메일 워커에서 연속된 이메일 행들을 최대 25통 웨이브로 병렬 sendGate 통과 → 1회 /emails/batch 호출 (20x 처리량)
+  const useWorkerEmailBatch =
+    !effectiveDryRun &&
+    !sendGateDeps.sendEmail &&
+    opts.paceMs === undefined &&
+    process.env.MAGAZINE_RESEND_BATCH_ENABLED !== '0' &&
+    Boolean(process.env.RESEND_API_KEY);
+  const workerEmailCoalescer = useWorkerEmailBatch
+    ? createResendBatchCoalescer({ maxBatchSize: 50, flushDelayMs: 25 })
+    : null;
+  const activeGateDeps = workerEmailCoalescer
+    ? { ...sendGateDeps, sendEmail: workerEmailCoalescer.send }
+    : sendGateDeps;
+  const effectiveWorkerPaceMs = workerEmailCoalescer ? 0 : paceMs;
 
-    // P1-2 페이싱: provider 호출 간 최소 간격(≈2 req/s) — 동기 경로(send-batch)와 같은 처리율 상한
-    if (lastProviderCallAt !== null && paceMs > 0) {
-      const waitMs = paceMs - (clock() - lastProviderCallAt);
-      if (waitMs > 0) await sleep(waitMs);
-    }
-    // P1-2 시간 예산: maxDuration(60s) 전에 새 점유를 멈춘다. 남은 행은 상태 그대로 다음 tick 이 처리.
-    if (clock() - startedAt >= timeBudgetMs) {
-      await releaseUnprocessedClaimed(rows.slice(idx));
-      deferred += rows.length - idx;
-      log.info('[Worker] time budget reached — deferring remaining rows to next tick', { remaining: rows.length - idx });
-      break;
-    }
-
+  const processOneRow = async (
+    row: (typeof rows)[number],
+  ): Promise<'continue' | 'halt_429'> => {
     const prevAttempts =
       typeof row.attempt_count === 'number' && Number.isFinite(row.attempt_count) && row.attempt_count >= 0
         ? row.attempt_count
@@ -694,7 +698,7 @@ export async function processMagazineDispatchQueueBatch(
         });
       }
       blocked += 1;
-      continue;
+      return 'continue';
     }
 
     if (prevAttempts >= MAX_DISPATCH_ATTEMPTS) {
@@ -709,7 +713,7 @@ export async function processMagazineDispatchQueueBatch(
         .eq('id', row.id)
         .in('status', claimedViaRpc ? ['queued', 'pending_worker', 'retryable'] : ['pending_worker', 'retryable']);
       failed += 1;
-      continue;
+      return 'continue';
     }
 
     const nextAttemptCount = prevAttempts + 1;
@@ -727,12 +731,12 @@ export async function processMagazineDispatchQueueBatch(
       if (claim.error) {
         log.warn('[Worker] claim failed — leaving row for next tick', { id: row.id, code: (claim.error as { code?: string }).code });
         deferred += 1;
-        continue;
+        return 'continue';
       }
       if (!claim.data) {
         // 다른 tick 이 먼저 점유(또는 상태 변경) — 이 tick 은 손대지 않는다.
         deferred += 1;
-        continue;
+        return 'continue';
       }
     }
 
@@ -750,7 +754,7 @@ export async function processMagazineDispatchQueueBatch(
           updated_at: nowIso,
         });
         blocked += 1;
-        continue;
+        return 'continue';
       }
     }
 
@@ -772,7 +776,7 @@ export async function processMagazineDispatchQueueBatch(
         updated_at: nowIso,
       });
       blocked += 1;
-      continue;
+      return 'continue';
     }
 
     const suppKey = broker.userId || row.broker_user_id || row.broker_id;
@@ -825,7 +829,7 @@ export async function processMagazineDispatchQueueBatch(
         updated_at: nowIso,
       });
       blocked += 1;
-      continue;
+      return 'continue';
     }
 
     let hydratedEdition: HydratedOutboundEdition = {};
@@ -916,7 +920,7 @@ export async function processMagazineDispatchQueueBatch(
         updated_at: nowIso,
       });
       failed += 1;
-      continue;
+      return 'continue';
     }
 
     const effectiveCadence =
@@ -937,7 +941,7 @@ export async function processMagazineDispatchQueueBatch(
         cadence: effectiveCadence,
         rendered,
       },
-      { supabase, now, ...sendGateDeps, claimedDispatchId: row.id },
+      { supabase, now, ...activeGateDeps, claimedDispatchId: row.id },
     );
 
     // provider 가 실제로 호출된 경우(실발송 성공/실패)만 페이싱 기준 시각을 갱신한다.
@@ -997,10 +1001,8 @@ export async function processMagazineDispatchQueueBatch(
       deferred += 1;
       rateLimitStrikes += 1;
       if (rateLimitStrikes > BATCH_429_MAX_RETRIES) {
-        await releaseUnprocessedClaimed(rows.slice(idx + 1));
-        deferred += rows.length - idx - 1;
         log.warn('[Worker] provider rate limit persists — halting this tick', { strikes: rateLimitStrikes });
-        break;
+        return 'halt_429';
       }
       const backoffMs = rateLimitBaseDelayMs * Math.pow(2, rateLimitStrikes - 1);
       if (clock() - startedAt + backoffMs < timeBudgetMs) await sleep(backoffMs);
@@ -1030,6 +1032,53 @@ export async function processMagazineDispatchQueueBatch(
         updated_at: nowIso,
       });
       blocked += 1;
+    }
+    return 'continue';
+  };
+
+  const WORKER_EMAIL_BATCH_WAVE_SIZE = 25;
+  for (let idx = 0; idx < rows.length; idx++) {
+    // P1-2 시간 예산: maxDuration(60s) 전에 새 점유를 멈춘다. 남은 행은 상태 그대로 다음 tick 이 처리.
+    if (clock() - startedAt >= timeBudgetMs) {
+      await releaseUnprocessedClaimed(rows.slice(idx));
+      deferred += rows.length - idx;
+      log.info('[Worker] time budget reached — deferring remaining rows to next tick', { remaining: rows.length - idx });
+      break;
+    }
+
+    // S-E2: Resend Batch 활성 시 연속된 이메일 행을 최대 25건 동시 웨이브로 처리해 1회 /emails/batch HTTP 호출로 병합
+    if (workerEmailCoalescer && !quietHoursActive && rows[idx].channel === 'email') {
+      const wave: Array<(typeof rows)[number]> = [];
+      let cursor = idx;
+      while (
+        cursor < rows.length &&
+        wave.length < WORKER_EMAIL_BATCH_WAVE_SIZE &&
+        rows[cursor].channel === 'email'
+      ) {
+        wave.push(rows[cursor]);
+        cursor += 1;
+      }
+      const outcomes = await Promise.all(wave.map((wRow) => processOneRow(wRow)));
+      await workerEmailCoalescer.flush();
+      idx = cursor - 1;
+      if (outcomes.includes('halt_429')) {
+        await releaseUnprocessedClaimed(rows.slice(idx + 1));
+        deferred += rows.length - idx - 1;
+        break;
+      }
+      continue;
+    }
+
+    // 순차 경로(알림톡·dry-run·테스트 목): provider 호출 간 최소 간격(≈2 req/s) 유지
+    if (lastProviderCallAt !== null && effectiveWorkerPaceMs > 0) {
+      const waitMs = effectiveWorkerPaceMs - (clock() - lastProviderCallAt);
+      if (waitMs > 0) await sleep(waitMs);
+    }
+    const outcome = await processOneRow(rows[idx]);
+    if (outcome === 'halt_429') {
+      await releaseUnprocessedClaimed(rows.slice(idx + 1));
+      deferred += rows.length - idx - 1;
+      break;
     }
   }
 

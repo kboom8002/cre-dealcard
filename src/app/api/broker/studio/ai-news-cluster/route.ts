@@ -20,6 +20,7 @@ import {
   ensureFactAtomsOnPool,
   loadBrokerRecentEventClusterIds,
 } from "@/domain/magazine/newsroom-engine";
+import { enrichPoolWithEventDossiers } from "@/domain/magazine/event-dossier";
 import { createServiceClient } from "@/lib/supabase/service";
 import {
   isNonCuratedLiveArticle,
@@ -206,8 +207,11 @@ export async function POST(req: NextRequest) {
     mergedRawPool.push(item);
   }
 
+  // 다중 출처 사건 단위 EventDossier 합성 (교차확인 수치·매체별 고유 각도 보강)
+  const dossierEnrichedPool = enrichPoolWithEventDossiers(mergedRawPool);
+
   // Editor-in-Chief Newsworthiness Gate: 저신호 가십/취미/지방단독 기사 선제 차단
-  const nwScored = mergedRawPool.map((item) => ({
+  const nwScored = dossierEnrichedPool.map((item) => ({
     item,
     nw: evaluateCreNewsworthiness(item, {
       preferredRegions,

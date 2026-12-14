@@ -54,6 +54,8 @@ import { filterPoolForExternalLlmInput } from './publish-rights-gate';
 import {
   buildSafeFactAtomFallbackBrief,
   ensureFactAtomsOnPool,
+  loadBrokerRecentEventClusterIds,
+  runUnifiedNewsroomEdition,
 } from './newsroom-engine';
 import type { MagazineCadenceKind, NewsPoolItem } from './news-channels';
 import {
@@ -1104,31 +1106,69 @@ export const generateWeeklyMagazine = async (params: GenerateWeeklyParams): Prom
     const safePoolItems = filterPoolForExternalLlmInput(
       rawPoolItems as unknown as Array<Record<string, unknown>>,
     ) as unknown as NewsPoolItem[];
-    const clusteredIssues = clusterArticlesIntoFiveIssues(safePoolItems, {
-      cadence: effectiveCadence === 'special' ? 'daily' : effectiveCadence,
-      preferredRegions: regions,
-      allowCuratedFill: false,
-      allowVariableCount: true,
-    }).map((issue) => {
-      const matched = rawPoolItems.find(
-        (r) => String(r.id) === String(issue.id) || (issue.url && r.url === issue.url),
-      );
-      if (
-        matched &&
-        matched.licenseKind !== 'public_stat_open' &&
-        matched.licenseKind !== 'gov_notice_fact' &&
-        matched.licenseKind !== 'publisher_contracted'
-      ) {
-        return {
-          ...issue,
-          brief: buildSafeFactAtomFallbackBrief(matched, 'buyer'),
-          ...(matched.eventClusterId ? { eventClusterId: matched.eventClusterId } : {}),
-        };
+
+    // S-C1 카나리 통합 스위치: MAGAZINE_UNIFIED_NEWSROOM_ENABLED=1 일 때 단일 v7 Holistic + L0 14규칙 + Pinpoint 교정 경로 실행
+    if (process.env.MAGAZINE_UNIFIED_NEWSROOM_ENABLED === '1' && rawPoolItems.length > 0) {
+      try {
+        const recentClusterIds = await loadBrokerRecentEventClusterIds(
+          supabase,
+          [brokerCtx.broker.slug ?? brokerId, brokerId],
+          3,
+        );
+        const unified = await runUnifiedNewsroomEdition({
+          cadence: effectiveCadence,
+          monthLabel: `${Number(issueDate.slice(5, 7)) || now.getMonth() + 1}월`,
+          issueDate,
+          audienceRole: 'buyer',
+          toneStance: 'neutral',
+          preferredRegions: regions,
+          sourcePool: rawPoolItems,
+          excludeEventClusterIds: recentClusterIds,
+          cadenceDigestSummary: cadenceDigest.summaryLines.join('\n') || undefined,
+        });
+        if (unified.unitIssues.length > 0) {
+          content.unitIssues = unified.unitIssues;
+          if (unified.usedHolisticDesk && unified.headline.trim().length >= 4) {
+            content.headline = unified.headline;
+          }
+          if (unified.usedHolisticDesk && unified.briefingBody.trim().length >= 12) {
+            content.briefing = unified.briefingBody;
+          }
+        }
+      } catch (unifiedErr) {
+        log.warn('[weekly-generator] unified newsroom canary failed — falling back to safe deterministic clusters', {
+          unifiedErr,
+        });
       }
-      return issue;
-    });
-    if (clusteredIssues.length > 0) {
-      content.unitIssues = clusteredIssues;
+    }
+
+    if (!content.unitIssues || content.unitIssues.length === 0) {
+      const clusteredIssues = clusterArticlesIntoFiveIssues(safePoolItems, {
+        cadence: effectiveCadence === 'special' ? 'daily' : effectiveCadence,
+        preferredRegions: regions,
+        allowCuratedFill: false,
+        allowVariableCount: true,
+      }).map((issue) => {
+        const matched = rawPoolItems.find(
+          (r) => String(r.id) === String(issue.id) || (issue.url && r.url === issue.url),
+        );
+        if (
+          matched &&
+          matched.licenseKind !== 'public_stat_open' &&
+          matched.licenseKind !== 'gov_notice_fact' &&
+          matched.licenseKind !== 'publisher_contracted'
+        ) {
+          return {
+            ...issue,
+            brief: buildSafeFactAtomFallbackBrief(matched, 'buyer'),
+            ...(matched.eventClusterId ? { eventClusterId: matched.eventClusterId } : {}),
+          };
+        }
+        return issue;
+      });
+      if (clusteredIssues.length > 0) {
+        content.unitIssues = clusteredIssues;
+      }
     }
   }
   if (sources.transactions.length) content.recentTransactions = sources.transactions.slice(0, 5) as unknown as Array<Record<string, unknown>>;

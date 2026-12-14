@@ -36,6 +36,7 @@ import {
 import { evaluateArticleFactCard } from "@/domain/external/fact-card-extractor";
 import { filterPoolForExternalLlmInput } from "./publish-rights-gate";
 import { evaluateCreNewsworthiness } from "./newsworthiness-gate";
+import { enrichPoolWithEventDossiers } from "./event-dossier";
 import {
   lintNewsletterRecordV2,
   type L0Violation,
@@ -292,8 +293,8 @@ export async function runUnifiedNewsroomEdition(
   const excludeSet = new Set(input.excludeEventClusterIds ?? []);
   const coverMax = input.isXlarge ? 22 : input.cadence === "daily" ? 20 : 25;
 
-  // 1) 권원/Fact-Atom 보강 + 경쟁사 PR/KOGL-4/직전 호 중복 제거
-  const enrichedRawPool = ensureFactAtomsOnPool(input.sourcePool).filter((item) => {
+  // 1) 권원/Fact-Atom 보강 + 다중 출처 EventDossier 합성 + 경쟁사 PR/KOGL-4/직전 호 중복 제거
+  const enrichedRawPool = enrichPoolWithEventDossiers(ensureFactAtomsOnPool(input.sourcePool)).filter((item) => {
     if (item.isCompetitorPr) return false;
     if (item.licenseKind === "kogl_type4_restricted") return false;
     if (item.eventClusterId && excludeSet.has(item.eventClusterId)) return false;

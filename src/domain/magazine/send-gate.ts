@@ -28,6 +28,8 @@ import {
   hasKakaoProvider,
   sendEmailProvider,
   sendKakaoProvider,
+  type EmailSendInput,
+  type ProviderResult,
 } from './send-providers';
 
 export { hasEmailProvider, hasKakaoProvider };
@@ -121,6 +123,8 @@ export interface GateDeps {
    * 점유를 잃었으면(다른 tick 이 재점유) DUPLICATE 로 차단한다.
    */
   claimedDispatchId?: string;
+  /** S-E2: Resend Batch 병합기 등 이메일 전송 어댑터 주입 (기본: sendEmailProvider) */
+  sendEmail?: (input: EmailSendInput) => Promise<ProviderResult>;
 }
 
 interface DbErr {
@@ -454,9 +458,10 @@ export async function sendGate(input: GateInput, deps: GateDeps = {}): Promise<G
 
   // 10. 실발송
   const { rendered } = input;
+  const emailTransport = deps.sendEmail ?? sendEmailProvider;
   const result =
     channel === 'email'
-      ? await sendEmailProvider({
+      ? await emailTransport({
           to: sub.subscriber_email as string,
           subject: rendered.subject ?? '',
           html: rendered.body,

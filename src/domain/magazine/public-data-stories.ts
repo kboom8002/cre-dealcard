@@ -59,6 +59,15 @@ function getLatestPairByKey(rows: readonly MacroRow[], seriesCode: string, regio
   return [matched[0], matched[1] ?? null];
 }
 
+function formatQoqDelta(cur: MacroRow, prev: MacroRow | null, unit = "%p"): string {
+  if (!prev || cur.period_label === prev.period_label) return "";
+  const diff = Number((Number(cur.value) - Number(prev.value)).toFixed(2));
+  if (!Number.isFinite(diff)) return "";
+  if (diff === 0) return `(전분기 ${formatQuarterKo(prev.period_label)}과 동일)`;
+  const sign = diff > 0 ? "+" : "";
+  return `(전분기 대비 ${sign}${diff.toFixed(2)}${unit})`;
+}
+
 function hasRegionOverlap(expanded: readonly string[], targets: readonly string[]): boolean {
   if (expanded.length === 0) return false;
   return targets.some((t) => expanded.some((rk) => rk.includes(t) || t.includes(rk)));
@@ -258,6 +267,48 @@ export async function buildPublicDataCreStories(
             channel: "commercial_trend",
             topic: "commercial_trend",
             sentiment: "bearish",
+            importance: 10,
+          });
+        }
+      }
+
+      // CBD(종로·중구) R-ONE 오피스 + 중대형 상가 공실 비교 카드 (S-B3 확장)
+      if (hasRegionOverlap(expanded, ["종로", "중구", "광화문", "을지로", "명동", "CBD", "도심"])) {
+        const cbdRetPair = getLatestPairByKey(rows, "RONE_RETAIL_VACANCY", "cbd");
+        const myeongdongRet = getLatestByKey(rows, "RONE_RETAIL_VACANCY", "cbd_myeongdong");
+        const cbdOffPair = getLatestPairByKey(rows, "RONE_OFFICE_VACANCY", "cbd");
+        if (cbdRetPair) {
+          const [cbdRet, cbdRetPrev] = cbdRetPair;
+          const qoqTxt = formatQoqDelta(cbdRet, cbdRetPrev);
+          pushStory({
+            id: `pub-rone-retail-cbd-${cbdRet.period_label}`,
+            title: `도심(CBD) 중대형 상가 공실 ${fmtPct(cbdRet.value)}${qoqTxt ? ` ${qoqTxt}` : ""}, 서울 평균(${fmtPct(seoulVal)})과 비교`,
+            summary: `한국부동산원 R-ONE ${qKo} 임대동향조사에서 종로·중구 도심(CBD) 중대형 상가 공실률은 ${fmtPct(cbdRet.value)}${qoqTxt ? ` ${qoqTxt}` : ""}로 서울 평균(${fmtPct(seoulVal)})과 대비됩니다.${myeongdongRet ? ` 명동 상권 공실률은 ${fmtPct(myeongdongRet.value)}로 집계됐으며,` : ""}${cbdOffPair ? ` 같은 분기 도심 오피스 공실률은 ${fmtPct(cbdOffPair[0].value)}${formatQoqDelta(cbdOffPair[0], cbdOffPair[1])} 수준입니다.` : ""}`,
+            source: "공공데이터 분석 · 한국부동산원 R-ONE",
+            channel: "commercial_trend",
+            topic: "commercial_trend",
+            sentiment: Number(cbdRet.value) <= seoulVal ? "bullish" : "bearish",
+            importance: 10,
+          });
+        }
+      }
+
+      // 분당·판교(BBD) R-ONE 상권·오피스 공실 카드 (S-B3 확장)
+      if (hasRegionOverlap(expanded, ["분당", "판교", "정자", "서현", "성남", "BBD"])) {
+        const bbdRetPair = getLatestPairByKey(rows, "RONE_RETAIL_VACANCY", "bundang_pangyo");
+        const bbdOffPair = getLatestPairByKey(rows, "RONE_OFFICE_VACANCY", "bundang_pangyo");
+        if (bbdRetPair || bbdOffPair) {
+          const primary = bbdOffPair?.[0] ?? bbdRetPair![0];
+          const primaryPrev = bbdOffPair?.[1] ?? bbdRetPair?.[1] ?? null;
+          const qoqTxt = formatQoqDelta(primary, primaryPrev);
+          pushStory({
+            id: `pub-rone-bbd-${primary.period_label}`,
+            title: `분당·판교 ${bbdOffPair ? `오피스 공실 ${fmtPct(bbdOffPair[0].value)}` : `중대형 상가 공실 ${fmtPct(bbdRetPair![0].value)}`}${qoqTxt ? ` ${qoqTxt}` : ""}`,
+            summary: `한국부동산원 R-ONE ${qKo} 조사 기준 분당·판교 권역${bbdOffPair ? ` 오피스 공실률은 ${fmtPct(bbdOffPair[0].value)}${formatQoqDelta(bbdOffPair[0], bbdOffPair[1])}` : ""}${bbdRetPair ? `${bbdOffPair ? `, 중대형 상가 공실률은 ` : " 중대형 상가 공실률은 "}${fmtPct(bbdRetPair[0].value)}${formatQoqDelta(bbdRetPair[0], bbdRetPair[1])}` : ""}로 집계됐습니다. 서울 평균(${fmtPct(seoulVal)})과 비교해 판교·분당 테크 배후 상권의 임차 체력을 점검할 수 있습니다.`,
+            source: "공공데이터 분석 · 한국부동산원 R-ONE",
+            channel: bbdOffPair ? "real_estate" : "commercial_trend",
+            topic: bbdOffPair ? "rental" : "commercial_trend",
+            sentiment: Number(primary.value) <= seoulVal ? "bullish" : "neutral",
             importance: 10,
           });
         }

@@ -410,7 +410,7 @@ export async function GET(request: Request) {
       "이미 수신 거부 완료",
       `${brandHtml}
         <h1>이미 수신 거부가 완료된 상태입니다</h1>
-        <p>더 이상 카카오톡과 이메일로 주간 매거진이 발송되지 않습니다.<br>다시 받아보시려면 아래 버튼을 눌러 주세요.</p>
+        <p>더 이상 카카오톡과 이메일로 정기 부동산 매거진이 발송되지 않습니다.<br>다시 받아보시려면 아래 버튼을 눌러 주세요.</p>
         <div>
           <a class="action-link" href="${escapeHtml(resubHref)}">다시 구독 신청하기</a>
         </div>`,
@@ -421,7 +421,7 @@ export async function GET(request: Request) {
     "매거진 수신 거부",
     `${brandHtml}
       <h1>매거진 수신 거부</h1>
-      <p>더 이상 이 중개사의 매거진을 받지 않으시겠습니까?<br>수신 거부 시 카카오톡과 이메일로 발송되는 주간 매거진이 모두 중단됩니다.<br>아래 버튼을 누르면 즉시 수신 거부가 처리됩니다.</p>
+      <p>더 이상 이 중개사의 매거진을 받지 않으시겠습니까?<br>수신 거부 시 카카오톡과 이메일로 발송되는 정기 부동산 매거진이 모두 중단됩니다.<br>아래 버튼을 누르면 즉시 수신 거부가 처리됩니다.</p>
       <form method="POST" action="/api/public/magazine/unsubscribe" style="margin-bottom: 10px;">
         <input type="hidden" name="t" value="${escapeHtml(token)}">
         <input type="hidden" name="action" value="downgrade_monthly">

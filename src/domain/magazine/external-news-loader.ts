@@ -571,11 +571,18 @@ export async function loadCadenceDigestContextFromDb(
         const rk = String(row.region_key ?? 'seoul_all');
         const tx = (row.tx_summary ?? {}) as Record<string, unknown>;
         const txCount = typeof tx.txCount14d === 'number' ? tx.txCount14d : Number(tx.tx_count_14d ?? 0);
+        const txCount30d = typeof tx.txCount30d === 'number' ? tx.txCount30d : Number(tx.tx_count_30d ?? 0);
+        const maxDealEok = typeof tx.maxDealPriceEok === 'number' ? tx.maxDealPriceEok : null;
+        const notableDistrict = typeof tx.notableDealDistrict === 'string' && tx.notableDealDistrict ? tx.notableDealDistrict : null;
         const gfaMedRaw = tx.medianGfaPriceManwonPerPyeong ?? tx.median_gfa_price_manwon_per_pyeong;
         const gfaMed = typeof gfaMedRaw === 'number' && Number.isFinite(gfaMedRaw) && gfaMedRaw > 0 ? gfaMedRaw : null;
         if (txCount > 0) {
           summaryLines.push(
-            `[국토부 14일 통건물 실거래 · ${rk}] ${txCount}건 체결${gfaMed ? ` · 연면적 평당가 중앙값 ${Math.round(gfaMed).toLocaleString('ko-KR')}만 원` : ''}`,
+            `[국토부 14일 통건물 실거래 · ${rk}] ${txCount}건 체결${txCount30d > txCount ? ` (최근 30일 누적 ${txCount30d}건)` : ''}${gfaMed ? ` · 연면적 평당가 중앙값 ${Math.round(gfaMed).toLocaleString('ko-KR')}만 원` : ''}`,
+          );
+        } else if (txCount30d > 0) {
+          summaryLines.push(
+            `[국토부 최근 30일 누적 통건물 신고 · ${rk}] ${txCount30d}건(신고기한 30일 잠정)${gfaMed ? ` · 연면적 평당가 중앙값 ${Math.round(gfaMed).toLocaleString('ko-KR')}만 원` : ''}${maxDealEok && notableDistrict ? ` · 최고가 ${notableDistrict} ${maxDealEok}억 원` : ''}`,
           );
         }
         const events = Array.isArray(row.top_events) ? (row.top_events as Array<Record<string, unknown>>) : [];
