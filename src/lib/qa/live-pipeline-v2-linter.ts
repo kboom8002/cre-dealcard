@@ -412,7 +412,7 @@ export function lintNewsletterRecordV2(
   // L0-NL-08: Cover headline length & anti-duplication
   const isNarrativeBnikka = (str: string): boolean => {
     const clean = str.trim().replace(/[.!?]+$/, "");
-    if (/(?:습니다|입니다|해요|예요|에요|어요|아요|네요)$/.test(clean)) return true;
+    if (/(?:습니다|입니다|해요|예요|에요|어요|아요|네요|죠)$/.test(clean)) return true;
     if (!clean.endsWith("니다") || clean.length < 3) return false;
     const prevCode = clean.charCodeAt(clean.length - 3) - 0xac00;
     return prevCode >= 0 && prevCode < 11172 && prevCode % 28 === 17;

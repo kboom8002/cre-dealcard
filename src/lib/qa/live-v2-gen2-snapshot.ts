@@ -5,7 +5,7 @@
 import type { Live14CaseShowcaseDataset } from "./live-14case-showcase-types";
 
 export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
-  "generatedAt": "2026-12-14T00:14:02.037Z",
+  "generatedAt": "2026-12-14T00:34:14.311Z",
   "generatorCommand": "npx tsx scripts/qa/generate-live-v2-holdout-showcase.ts",
   "modelSlug": "gpt-6.1-terra",
   "liveNewsFetchedCount": 69,
@@ -298,13 +298,13 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         }
       ],
       "monthlyCharts": [],
-      "headline": "서울 집합건물 60세↑ 매도자 40% 돌파",
-      "briefingBody": "• 서울 집합건물 매도자 중 60세 이상이 40%를 넘었습니다.\n• 올해 건설업체 폐업 신고는 역대 최대인 2006년 연간 기록까지 61건 남았습니다.\n• 성수 무신사 매장은 설계변경 검토로 조성 비용이 예산 대비 10% 줄었습니다.",
+      "headline": "서울 집합건물 매도 60세 이상 40% 차지",
+      "briefingBody": "• 서울 집합건물 매도자 중 60세 이상이 40%를 넘었습니다.\n• 올해 건설업체 폐업 신고는 2006년 연간 기록까지 61건 남았습니다.\n• 성수 무신사 매장은 설계변경 검토로 조성 비용이 예산 대비 10% 줄었습니다.",
       "unitIssues": [
         {
           "id": "36d48e47-9877-4006-8a88-f47cffebc7f0",
-          "title": "서울 집합건물 매도자 중 60세 이상 첫 40% 돌파",
-          "brief": "서울 집합건물의 올해 60세 이상 매도자 비중이 처음으로 40%를 넘었습니다. 상가뿐 아니라 아파트·오피스텔·연립 매도자도 포함한 수치입니다.",
+          "title": "서울 집합건물 60세 이상 매도자 비중 첫 40% 돌파",
+          "brief": "올해 서울 집합건물의 60세 이상 매도자 비중이 처음으로 40%를 넘었습니다. 상가와 아파트 등이 함께 포함된 수치여서 상가 매도자 비중과 구분해야 합니다.",
           "memoTone": "sky",
           "channel": "real_estate",
           "topic": "market_trend",
@@ -320,7 +320,7 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         {
           "id": "d595a7d7-51d4-4963-8689-0be6ab144240",
           "title": "올해 건설업체 폐업 신고 5,000건 육박",
-          "brief": "올해 건설업체 폐업 신고가 5,000건에 육박했습니다. 역대 최대인 2006년보다 61건 적으며, 공사비와 금융비용 부담에 일감 감소도 겹쳤습니다.",
+          "brief": "올해 건설업체 폐업 신고가 5,000건에 육박해 역대 최대인 2006년 연간 기록까지 61건 남았습니다. 공사비와 금융비용 부담에 일감 감소까지 겹쳤습니다.",
           "memoTone": "amber",
           "channel": "economy_finance",
           "topic": "economy",
@@ -336,7 +336,7 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         {
           "id": "5b7687ea-100f-4a4a-899c-d14070ff1e87",
           "title": "성수 무신사 매장 조성 비용 예산 대비 10% 절감",
-          "brief": "쿠시먼은 성수 무신사 메가스토어 조성 비용을 예산 대비 10% 절감했다고 밝혔습니다. 이는 설계변경 등을 검토한 결과이며, 매장은 지하 1층부터 지상 4층까지입니다.",
+          "brief": "쿠시먼앤드웨이크필드 코리아는 무신사 메가스토어 성수의 매장 조성 비용을 예산 대비 10% 절감했다고 밝혔습니다. 이는 설계변경 등을 검토한 결과이며, 매장은 지하 1층부터 지상 4층까지입니다.",
           "memoTone": "mint",
           "channel": "commercial_trend",
           "topic": "commercial_trend",
@@ -354,14 +354,17 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
       "dealComments": {},
       "clusterUsedFallback": false,
       "modelSlug": "gpt-6.1-terra",
-      "latencyMs": 37415,
-      "warnings": [],
+      "latencyMs": 38856,
+      "warnings": [
+        "이슈 #3: 카드 글자 수 예산(제목 44자·해설 96자)을 넘어 완결된 문장으로 압축했습니다.",
+        "글자 수 한도(25자)를 넘어 완결된 문장으로 축약했습니다."
+      ],
       "oracles": [
         {
           "id": "NL-OR-01",
           "label": "실수집 뉴스 + 실 LLM 클러스터링 직출 · 채널 비중복",
           "passed": true,
-          "detail": "gpt-6.1-terra 실시간 생성 · 이슈 3건(2~3건 가변허용) (37415ms)",
+          "detail": "gpt-6.1-terra 실시간 생성 · 이슈 3건(2~3건 가변허용) (38856ms)",
           "severity": "S0"
         },
         {
