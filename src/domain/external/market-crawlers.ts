@@ -469,15 +469,20 @@ export async function crawlCreNews(supabase: SupabaseClient): Promise<any[]> {
   const rawItems: RawNewsItem[] = [];
   const seenUrls = new Set<string>();
 
-  const pushCandidate = (cand: RawNewsItem) => {
+  const pushCandidate = (cand: RawNewsItem & { allowOfficialTitleStub?: boolean }) => {
     if (!cand.title || !cand.link || seenUrls.has(cand.link)) return;
     // 입수 하드 게이트: 절단 제목(`...`), 35자 미만 빈 스텁, 35일 초과 구기사 차단
     if (isTruncatedHeadline(cand.title)) return;
     const trimmedDesc = String(cand.description ?? "").trim();
-    if (trimmedDesc.length < 35) return;
+    if (!cand.allowOfficialTitleStub && trimmedDesc.length < 35) return;
     const normT = cand.title.replace(/\s+/g, "");
     const normD = trimmedDesc.replace(/\s+/g, "");
-    if (normT.length >= 8 && normD.length <= normT.length + 14 && normD.startsWith(normT.slice(0, 12))) {
+    if (
+      !cand.allowOfficialTitleStub &&
+      normT.length >= 8 &&
+      normD.length <= normT.length + 14 &&
+      normD.startsWith(normT.slice(0, 12))
+    ) {
       return;
     }
     const pubIso = cand.publishedAt ?? toIsoPublishedAt(cand.pubDate);
@@ -532,18 +537,47 @@ export async function crawlCreNews(supabase: SupabaseClient): Promise<any[]> {
         const xml = await res.text();
         const items = parseRSSItems(xml, 50);
         let pickedForFeed = 0;
+        const isGoogleWrappedOfficial =
+          Boolean(feed.isOfficialPublic) && feed.url.includes("news.google.com/rss/");
         for (const item of items) {
           if (pickedForFeed >= 5) break;
-          if (!feed.isOfficialPublic && !hasStrongCreOrChannelSignal({ title: item.title, summary: item.description })) {
+          // Google News 경유 중앙부처 공식 피드(`site:korea.kr`, `site:bok.or.kr`)는 제목 끝 `- 기관명`·`| 브레드크럼` 제거 및 공식 도메인·한국어 검증
+          const rawTitleParts = isGoogleWrappedOfficial ? item.title.split(/\s+-\s+/) : [item.title];
+          const strippedDashTitle =
+            isGoogleWrappedOfficial && rawTitleParts.length > 1
+              ? rawTitleParts.slice(0, -1).join(" - ").trim()
+              : item.title;
+          const cleanTitle = isGoogleWrappedOfficial
+            ? strippedDashTitle.split(/\s*\|\s*/)[0].replace(/\s*-\s*(?:영상|카드뉴스|포토)$/, "").trim()
+            : strippedDashTitle;
+          if (isGoogleWrappedOfficial && (cleanTitle.length < 6 || !/[가-힣]/.test(cleanTitle))) {
+            continue;
+          }
+          const officialDomainOk =
+            !isGoogleWrappedOfficial ||
+            /(?:\.go\.kr|bok\.or\.kr|reb\.or\.kr|korea\.kr|nabo\.go\.kr|scourt\.go\.kr)(?:\/|$)/i.test(
+              item.sourceUrl || item.link,
+            );
+          if (!officialDomainOk) continue;
+
+          const effectiveDesc =
+            isGoogleWrappedOfficial
+              ? `${feed.name} 공식 발표: ${cleanTitle}`
+              : item.description;
+
+          if (!hasStrongCreOrChannelSignal({ title: cleanTitle, summary: effectiveDesc })) {
             continue;
           }
           const beforeLen = rawItems.length;
           pushCandidate({
             ...item,
+            title: cleanTitle,
+            description: effectiveDesc,
             feedSource: feed.name,
             defaultTopic: feed.defaultTopic,
             defaultChannel: feed.channel,
             topicPrior: feed.baseScore,
+            allowOfficialTitleStub: isGoogleWrappedOfficial,
           });
           if (rawItems.length > beforeLen) pickedForFeed += 1;
         }

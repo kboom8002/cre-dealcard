@@ -181,10 +181,15 @@ export async function fetchEnergyRating(supabase: SupabaseClient, buildingId: st
 
 // ─── A5: 소상공인 상권분석 API (SEMAS) ─────────────────────────────────────────
 // https://apis.data.go.kr/B553077/api/open/sdsc2/storeListInDong
-const SEMAS_DISTRICT_CODES: Record<string, { dongCode: string; name: string }> = {
-  "D001": { dongCode: "1120065000", name: "성수역 카페거리" },  // 성동구 성수동
-  "D002": { dongCode: "1168010800", name: "강남역 테헤란로" }, // 강남구 역삼동
-  "D003": { dongCode: "1156011000", name: "여의도 IFC몰 상권" }, // 영등포구 여의도동
+const SEMAS_DISTRICT_CODES: Record<string, { signguCd: string; name: string }> = {
+  "D001": { signguCd: "11200", name: "성수·성동 상권" },
+  "D002": { signguCd: "11680", name: "강남·테헤란로 상권" },
+  "D003": { signguCd: "11560", name: "여의도·영등포 상권" },
+  "D004": { signguCd: "11440", name: "마포·홍대 상권" },
+  "D005": { signguCd: "11140", name: "종로·중구 도심 상권" },
+  "D006": { signguCd: "11710", name: "잠실·송파 상권" },
+  "D007": { signguCd: "41135", name: "분당·판교 상권" },
+  "D008": { signguCd: "28237", name: "부평·부천 경기서부 상권" },
 };
 
 /**
@@ -205,7 +210,7 @@ export async function fetchCommercialDistrict(supabase: SupabaseClient, district
   }
 
   try {
-    const url = `https://apis.data.go.kr/B553077/api/open/sdsc2/storeListInDong?serviceKey=${encodeURIComponent(SEMAS_API_KEY)}&divId=adongCd&key=${dcInfo.dongCode}&pageIndex=1&pageSize=1&type=json`;
+    const url = `https://apis.data.go.kr/B553077/api/open/sdsc2/storeListInDong?serviceKey=${encodeURIComponent(SEMAS_API_KEY)}&divId=signguCd&key=${dcInfo.signguCd}&pageNo=1&numOfRows=1&type=json`;
     const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
     if (!res.ok) {
       log.warn(`[SEMAS] District ${districtCode} HTTP ${res.status} — nothing stored`);

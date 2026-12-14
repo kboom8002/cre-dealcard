@@ -147,18 +147,23 @@ async function fetchBokMarketBondRates(months = 12): Promise<MacroSeriesRow[]> {
  * SEMAS 소상공인 상권 점포수(실측) 8대 권역 대표 행정동(adongCd) 동기화.
  * (실측 미제공 매출/폐업률은 절대 추정·날조하지 않고 점포수만 저장)
  */
-const SEMAS_8_REGION_DONGS: ReadonlyArray<{
+/**
+ * SEMAS 소상공인시장진흥공단 상권정보 Open API (`sdsc2/storeListInDong`) — 7대 핵심 권역 시군구(`divId=signguCd`) 실측 점포수.
+ * (기존 10자리 `adongCd`는 SEMAS API에서 `03:NODATA_ERROR`를 반환하므로, 행정동 통폐합에도 불변이고
+ *  권역 통계 단위와 일치하는 5자리 `signguCd`로 실측 점포수만 저장. 추정·날조 금지)
+ */
+const SEMAS_7_REGION_SIGUNGU: ReadonlyArray<{
   regionKey: string;
-  adongCd: string;
+  signguCd: string;
   label: string;
 }> = [
-  { regionKey: "gbd", adongCd: "1168064000", label: "역삼1동(강남)" },
-  { regionKey: "seongsu", adongCd: "1120065000", label: "성수1가1동(성동)" },
-  { regionKey: "mapo_yongsan", adongCd: "1144066000", label: "서교동(마포)" },
-  { regionKey: "cbd", adongCd: "1114055000", label: "명동(중구)" },
-  { regionKey: "ybd", adongCd: "1156054000", label: "여의동(영등포)" },
-  { regionKey: "songpa_gangdong", adongCd: "1171064200", label: "문정2동(송파)" },
-  { regionKey: "bundang_pangyo", adongCd: "4113555000", label: "정자1동(분당)" },
+  { regionKey: "gbd", signguCd: "11680", label: "강남구(GBD)" },
+  { regionKey: "seongsu", signguCd: "11200", label: "성동구(성수)" },
+  { regionKey: "mapo_yongsan", signguCd: "11440", label: "마포구(홍대·합정)" },
+  { regionKey: "cbd", signguCd: "11140", label: "중구(도심 CBD)" },
+  { regionKey: "ybd", signguCd: "11560", label: "영등포구(여의도 YBD)" },
+  { regionKey: "songpa_gangdong", signguCd: "11710", label: "송파구(잠실·문정)" },
+  { regionKey: "bundang_pangyo", signguCd: "41135", label: "성남시 분당구(분당·판교)" },
 ];
 
 async function fetchSemasStoreCounts(
@@ -170,10 +175,10 @@ async function fetchSemasStoreCounts(
 
   const out: MacroSeriesRow[] = [];
   const errors: string[] = [];
-  for (const target of SEMAS_8_REGION_DONGS) {
+  for (const target of SEMAS_7_REGION_SIGUNGU) {
     try {
-      const url = `https://apis.data.go.kr/B553077/api/open/sdsc2/storeListInDong?serviceKey=${encodedKey}&pageNo=1&numOfRows=1&divId=adongCd&key=${target.adongCd}&type=json`;
-      const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
+      const url = `https://apis.data.go.kr/B553077/api/open/sdsc2/storeListInDong?serviceKey=${encodedKey}&pageNo=1&numOfRows=1&divId=signguCd&key=${target.signguCd}&type=json`;
+      const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
       if (!res.ok) {
         errors.push(`semas:${target.regionKey} HTTP ${res.status}`);
         continue;
@@ -201,7 +206,7 @@ async function fetchSemasStoreCounts(
         unit: "개",
         is_provisional: false,
         source_citation: `소상공인시장진흥공단 상권정보 (${target.label} · ${periodLabel})`,
-        raw_meta: { adongCd: target.adongCd, label: target.label },
+        raw_meta: { signguCd: target.signguCd, label: target.label },
       });
     } catch (err: unknown) {
       errors.push(`semas:${target.regionKey} ${err instanceof Error ? err.message : "timeout"}`);
@@ -536,9 +541,15 @@ export async function syncMacroMarketSeries(
   }
 
   if (rowsToUpsert.length > 0) {
+    // PostgREST bulk upsert는 배열 내 키 합집합을 컬럼으로 생성하므로, 일부 행(semas)만 raw_meta를 가지면
+    // 나머지 행에 NULL이 들어가 NOT NULL 제약을 위반한다. 모든 행에 명시적 raw_meta: {}를 보장한다.
+    const normalizedRows = rowsToUpsert.map((row) => ({
+      ...row,
+      raw_meta: row.raw_meta ?? {},
+    }));
     const { data, error } = await supabase
       .from("market_macro_series")
-      .upsert(rowsToUpsert, { onConflict: "provider,series_code,region_key,period_label" })
+      .upsert(normalizedRows, { onConflict: "provider,series_code,region_key,period_label" })
       .select("id");
 
     if (error) {
