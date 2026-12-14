@@ -4,14 +4,31 @@
  */
 import {
   isNonCuratedLiveArticle,
+  loadCadenceDigestContextFromDb,
   loadRecentExternalNewsPoolFromDb,
   loadStratifiedExternalNewsPoolFromDb,
+  type CadenceDigestContext,
   type StratifiedNewsPoolOptions,
 } from '@/domain/magazine/external-news-loader';
-import type { NewsPoolItem } from '@/domain/magazine/news-channels';
+import type { MagazineCadenceKind, NewsPoolItem } from '@/domain/magazine/news-channels';
 import { createServiceClient } from '@/lib/supabase/service';
 
-export { isNonCuratedLiveArticle, type StratifiedNewsPoolOptions };
+export { isNonCuratedLiveArticle, type CadenceDigestContext, type StratifiedNewsPoolOptions };
+
+export async function loadCadenceDigestContext(opts: {
+  cadence: MagazineCadenceKind;
+  preferredRegions?: readonly string[];
+}): Promise<CadenceDigestContext> {
+  if (process.env.NODE_ENV === 'test' || Boolean(process.env.VITEST)) {
+    return { cadence: opts.cadence, regionKeys: [], summaryLines: [], multiSourceClusterIds: [] };
+  }
+  try {
+    const supabase = createServiceClient();
+    return await loadCadenceDigestContextFromDb(supabase, opts);
+  } catch {
+    return { cadence: opts.cadence, regionKeys: [], summaryLines: [], multiSourceClusterIds: [] };
+  }
+}
 
 export async function loadStratifiedExternalNewsPool(
   opts: StratifiedNewsPoolOptions = {},

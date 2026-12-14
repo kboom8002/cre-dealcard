@@ -103,7 +103,7 @@ async function main(): Promise<void> {
 
   const catalog = buildLive14GroundingCatalog(filteredDataset, dataset.dealCardCases);
   const evaluatedBuild = newsletterOnly
-    ? `cre-live-v5-nl-r3-${resolveGitShortSha()}`
+    ? `cre-live-v6-nl-r1-${resolveGitShortSha()}`
     : `cre-live-v3-r5-${resolveGitShortSha()}`;
 
   const nlSheetName = "contact-sheet-live-v2-newsletter.png";

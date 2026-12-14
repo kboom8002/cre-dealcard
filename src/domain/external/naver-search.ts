@@ -218,11 +218,14 @@ export interface NaverRawNewsCandidate {
   defaultTopic: string;
   defaultChannel: SpecificNewsChannelId;
   topicPrior: number;
+  coverageCount?: number;
+  clusterSources?: Array<{ source: string; url: string; publishedAt?: string | null }>;
 }
 
 /**
- * 5대 채널 × 표준 8대 권역 고신호 CRE 전용 네이버 뉴스 매트릭스 쿼리
- * - 기존 7개 정적 쿼리(강남 편중·6개 권역 0건)를 8대 권역 × 5대 채널 15개 정밀 쿼리로 확장
+ * v6 5대 채널 × 표준 8대 권역 × 공공 1차(KOGL-1) 고신호 네이버 뉴스 매트릭스 쿼리
+ * - Naver Search API는 공백을 엄격한 AND로 처리하므로 반드시 2~3어절 정밀 쿼리로 분리한다.
+ * - 기존 7~8어절 AND 쿼리로 인해 마포·용산·여의도·송파·강동이 0~1건에 머물던 기아 현상을 원천 해소한다.
  */
 export const NAVER_CRE_NEWS_KEYWORDS: ReadonlyArray<{
   query: string;
@@ -230,32 +233,44 @@ export const NAVER_CRE_NEWS_KEYWORDS: ReadonlyArray<{
   channel: SpecificNewsChannelId;
   score: number;
 }> = [
-  // 5대 핵심 채널 베이스
-  { query: "꼬마빌딩 매매 실거래", topic: "transaction", channel: "real_estate", score: 9 },
-  { query: "상업용부동산 오피스 공실률 임대", topic: "rental", channel: "real_estate", score: 9 },
-  { query: "서울 역세권 지구단위계획 빌딩 개발", topic: "development", channel: "real_estate", score: 8 },
-  { query: "상업용부동산 담보대출 금리 한국은행", topic: "finance", channel: "economy_finance", score: 9 },
-  { query: "시중은행 기업대출 금리 상업용 빌딩", topic: "finance", channel: "economy_finance", score: 8 },
-  { query: "꼬마빌딩 증여 상속 감정평가 절세", topic: "tax", channel: "tax_wealth", score: 9 },
-  { query: "상업용 빌딩 양도소득세 가족법인 세무", topic: "tax", channel: "tax_wealth", score: 8 },
-  { query: "성수 한남 홍대 상권 리테일 팝업 임차", topic: "commercial_trend", channel: "commercial_trend", score: 8 },
-  { query: "건축 디자인 공간 리모델링 미술 전시", topic: "culture", channel: "culture_lifestyle", score: 7 },
-  // 표준 권역 특화 (마포·용산·성수·종로·여의도·송파·강동·분당 기아 영구 해소)
-  { query: "강남 서초 논현 역삼 빌딩 오피스 매매", topic: "transaction", channel: "real_estate", score: 9 },
-  { query: "성수 성동구 서울숲 빌딩 상권 임대", topic: "commercial_trend", channel: "commercial_trend", score: 9 },
-  { query: "마포 홍대 서교 용산 한남 꼬마빌딩 상권", topic: "commercial_trend", channel: "commercial_trend", score: 9 },
-  { query: "종로 중구 광화문 을지로 오피스 빌딩 개발", topic: "development", channel: "real_estate", score: 8 },
-  { query: "여의도 영등포 문래 오피스 빌딩 재건축", topic: "development", channel: "real_estate", score: 8 },
-  { query: "송파 잠실 문정 강동 천호 빌딩 오피스 상권", topic: "transaction", channel: "real_estate", score: 8 },
-  { query: "판교 분당 오피스 빌딩 공실률 사옥 매매", topic: "rental", channel: "real_estate", score: 8 },
+  // 1) 공공 1차·정책·통계 고신호 (KOGL-1 및 공식 기관 보도)
+  { query: "서울시 도시계획위원회", topic: "development", channel: "real_estate", score: 10 },
+  { query: "서울시 지구단위계획", topic: "development", channel: "real_estate", score: 9 },
+  { query: "한국은행 기준금리", topic: "finance", channel: "economy_finance", score: 10 },
+  { query: "한국은행 기업대출 금리", topic: "finance", channel: "economy_finance", score: 9 },
+  { query: "한국부동산원 상가 공실률", topic: "rental", channel: "real_estate", score: 10 },
+  { query: "국세청 꼬마빌딩 감정평가", topic: "tax", channel: "tax_wealth", score: 10 },
+  // 2) 5대 채널 베이스 (2~3어절 정밀 AND)
+  { query: "꼬마빌딩 매매", topic: "transaction", channel: "real_estate", score: 9 },
+  { query: "서울 오피스 거래", topic: "transaction", channel: "real_estate", score: 9 },
+  { query: "상업용 부동산 공실률", topic: "rental", channel: "real_estate", score: 9 },
+  { query: "상가 경매 낙찰", topic: "auction", channel: "real_estate", score: 8 },
+  { query: "부동산 PF 대출", topic: "finance", channel: "economy_finance", score: 9 },
+  { query: "상속세 증여세 부동산", topic: "tax", channel: "tax_wealth", score: 9 },
+  { query: "종부세 양도세 개정", topic: "tax", channel: "tax_wealth", score: 9 },
+  { query: "빌딩 증여 절세", topic: "tax", channel: "tax_wealth", score: 8 },
+  { query: "서울 상권 임대료", topic: "commercial_trend", channel: "commercial_trend", score: 9 },
+  { query: "성수동 팝업 상권", topic: "commercial_trend", channel: "commercial_trend", score: 9 },
+  { query: "건축 공간 리모델링", topic: "culture", channel: "culture_lifestyle", score: 8 },
+  { query: "서울 미술관 전시", topic: "culture", channel: "culture_lifestyle", score: 7 },
+  // 3) 8대 권역 개별 분리 쿼리 (2어절 — 기아 권역 0건 영구 해소)
+  { query: "강남 빌딩 매매", topic: "transaction", channel: "real_estate", score: 9 },
+  { query: "서초 오피스 개발", topic: "development", channel: "real_estate", score: 9 },
+  { query: "성수동 빌딩 오피스", topic: "development", channel: "real_estate", score: 9 },
+  { query: "마포 홍대 상권", topic: "commercial_trend", channel: "commercial_trend", score: 9 },
+  { query: "용산 한남 빌딩", topic: "development", channel: "real_estate", score: 9 },
+  { query: "여의도 오피스 재건축", topic: "development", channel: "real_estate", score: 9 },
+  { query: "송파 문정 오피스", topic: "transaction", channel: "real_estate", score: 9 },
+  { query: "강동 천호 개발", topic: "development", channel: "real_estate", score: 9 },
+  { query: "광화문 을지로 오피스", topic: "transaction", channel: "real_estate", score: 8 },
+  { query: "판교 분당 오피스", topic: "rental", channel: "real_estate", score: 8 },
 ];
 
 /**
- * 네이버 뉴스 API에서 5대 채널 고신호 후보 기사를 수집한다.
- * - 아파트/홍보/주식/가십 노이즈(`isCreRelevantArticle`) 및 동일 사건 중복(`areArticlesSameEvent`) 사전 제거
- * - `crawlCreNews()`가 LLM 적합성 배치 심사(`scoreNewsBatch`)에 통합 투입할 수 있도록 순수 후보 배열 반환
+ * 네이버 뉴스 API에서 5대 채널 × 8대 권역 고신호 후보 기사를 수집한다.
+ * - 동일 사건 다중 보도는 버리지 않고 `coverageCount`와 `clusterSources`에 누적해 주간/월간 교차검증 화제성을 보존한다.
  */
-export async function fetchNaverCRENewsRaw(perQueryLimit = 4): Promise<NaverRawNewsCandidate[]> {
+export async function fetchNaverCRENewsRaw(perQueryLimit = 5): Promise<NaverRawNewsCandidate[]> {
   const clientId = process.env.NAVER_CLIENT_ID || NAVER_CLIENT_ID;
   const clientSecret = process.env.NAVER_CLIENT_SECRET || NAVER_CLIENT_SECRET;
   if (!clientId || !clientSecret) return [];
@@ -267,7 +282,7 @@ export async function fetchNaverCRENewsRaw(perQueryLimit = 4): Promise<NaverRawN
     try {
       const url = new URL(NAVER_NEWS_URL);
       url.searchParams.set("query", kw.query);
-      url.searchParams.set("display", String(Math.max(5, perQueryLimit + 2)));
+      url.searchParams.set("display", String(Math.max(10, perQueryLimit * 3)));
       url.searchParams.set("sort", "date");
 
       const res = await fetch(url.toString(), {
@@ -285,19 +300,37 @@ export async function fetchNaverCRENewsRaw(perQueryLimit = 4): Promise<NaverRawN
       for (const item of json.items || []) {
         if (addedForQuery >= perQueryLimit) break;
         const title = cleanNewsText(item.title);
-        const desc = cleanNewsText(item.description).slice(0, 300);
+        const desc = cleanNewsText(item.description).slice(0, 320);
         const newsUrl: string = (item.originallink || item.link || "").trim();
 
         if (!safeHttpUrl(newsUrl) || !title || seenUrls.has(newsUrl)) continue;
         if (isTruncatedHeadline(title)) continue;
         if (!desc || desc.length < 35) continue;
+        if (!isCreRelevantArticle({ title, summary: desc, topic: kw.topic, url: newsUrl })) continue;
         if (!hasStrongCreOrChannelSignal({ title, summary: desc, topic: kw.topic, url: newsUrl })) continue;
-        if (collected.some((prev) => areArticlesSameEvent(prev.title, title))) continue;
 
         const parsedTime = typeof item.pubDate === "string" ? Date.parse(item.pubDate) : NaN;
         const publishedAt = Number.isFinite(parsedTime) ? new Date(parsedTime).toISOString() : undefined;
         if (publishedAt && !isArticleFreshForCadence(publishedAt, "monthly")) continue;
         const resolvedPublisher = inferPublisherFromUrl(newsUrl) || "경제·업계 보도";
+
+        const existingIdx = collected.findIndex((prev) => areArticlesSameEvent(prev.title, title));
+        if (existingIdx >= 0) {
+          const prev = collected[existingIdx];
+          const prevSources = prev.clusterSources ?? [
+            { source: prev.feedSource, url: prev.link, publishedAt: prev.publishedAt ?? null },
+          ];
+          if (!prevSources.some((s) => s.url === newsUrl)) {
+            prevSources.push({ source: resolvedPublisher, url: newsUrl, publishedAt: publishedAt ?? null });
+          }
+          collected[existingIdx] = {
+            ...prev,
+            coverageCount: Math.max((prev.coverageCount ?? 1) + 1, prevSources.length),
+            clusterSources: prevSources,
+          };
+          seenUrls.add(newsUrl);
+          continue;
+        }
 
         seenUrls.add(newsUrl);
         collected.push({
@@ -309,11 +342,13 @@ export async function fetchNaverCRENewsRaw(perQueryLimit = 4): Promise<NaverRawN
           defaultTopic: kw.topic,
           defaultChannel: kw.channel,
           topicPrior: kw.score,
+          coverageCount: 1,
+          clusterSources: [{ source: resolvedPublisher, url: newsUrl, publishedAt: publishedAt ?? null }],
         });
         addedForQuery += 1;
       }
 
-      await new Promise((r) => setTimeout(r, 120));
+      await new Promise((r) => setTimeout(r, 100));
     } catch (err) {
       log.warn(`[NaverNews] "${kw.query}" failed:`, err);
     }

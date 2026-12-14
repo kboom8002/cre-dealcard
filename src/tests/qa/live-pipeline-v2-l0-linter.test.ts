@@ -31,6 +31,14 @@ import type {
   LiveNewsletterCaseRecord,
 } from "@/lib/qa/live-14case-showcase-types";
 import {
+  classifyNewsLicenseKind,
+  detectCompetitorPrArticle,
+  extractStructuredFactAtoms,
+  findVerbatimCopyOverlap,
+  formatFactAtomsForLlm,
+} from "@/domain/magazine/fact-atoms";
+import { filterPoolForExternalLlmInput } from "@/domain/magazine/publish-rights-gate";
+import {
   lintDealCardRecordV2,
   lintLiveDatasetV2,
   lintNewsletterRecordV2,
@@ -1000,7 +1008,8 @@ describe("Wave 1 SSOT: finalizeDealCardCopyLine & L0 Pre-LLM Linter", () => {
       },
     );
     expect(yeouidoComment).not.toContain("만실");
-    expect(yeouidoComment).toContain("지하층 임대 현황");
+    expect(yeouidoComment).toContain("미확인");
+    expect(yeouidoComment).not.toMatch(/CA[^.]*확인할\s*수/);
     expect(yeouidoComment).toContain("비밀유지계약(CA)");
 
     // L0-NL-10 정확 평수(52평) 차단 검증
@@ -1059,7 +1068,7 @@ describe("Wave 1 SSOT: finalizeDealCardCopyLine & L0 Pre-LLM Linter", () => {
       audienceRole: "owner",
       sourceContext: "강남구 대치동 / 1층 리테일, 2~5층 학원·의원 지상 전 층 임대중 / 월세 3,450만",
     });
-    expect(daechiOwner).toContain("근생·임대 빌딩");
+    expect(daechiOwner).toContain("대치동 임대 빌딩");
     expect(daechiOwner).toContain("보유 건물");
 
     // 3) 국토부·PM 귀속 교정 및 48% 부동산플래닛 분모 보존
@@ -1076,7 +1085,7 @@ describe("Wave 1 SSOT: finalizeDealCardCopyLine & L0 Pre-LLM Linter", () => {
       "논현동 20층 개발안 수정가결",
     );
     expect(normalizeMagazineEditorialCopy("서울 집합건물 고령 매도 40% 돌파", { isHeadline: true })).toBe(
-      "서울 집합건물 매도자 40%가 60세 이상",
+      "서울 집합건물 매도자 60세 이상, 첫 40% 돌파",
     );
     // v5 R3: 표지 전용 정규식은 본문(isHeadline=false)에서 절대 실행되지 않아 "60세 이상를" 비문을 유발하지 않음
     const d2Body = normalizeMagazineEditorialCopy(
@@ -1097,5 +1106,234 @@ describe("Wave 1 SSOT: finalizeDealCardCopyLine & L0 Pre-LLM Linter", () => {
     expect(
       normalizeMagazineEditorialCopy("한국의 재산세·상속세 비중은 전체 세수의 11.5%로 OECD 1위입니다."),
     ).toContain("재산 관련 세수 비중은");
+  });
+
+  it("v6 저작권 방화벽(Fact-Atom)·경쟁사 PR 격리·R3 S0 차단·브리핑 비복제(L0-NL-12)·원문 직복제(L0-NL-13)", () => {
+    // 1) Competitor brokerage/PM PR quarantine vs neutral market research
+    expect(
+      detectCompetitorPrArticle({
+        title: "쿠시먼앤드웨이크필드, '무신사 메가스토어 성수' PM으로 비용 10% 절감",
+        summary: "쿠시먼앤드웨이크필드 코리아는 프로젝트 매니지먼트(PM)를 맡아 예산 대비 10% 절감에 성공했다고 밝혔다.",
+      }),
+    ).toBe(true);
+    expect(
+      detectCompetitorPrArticle({
+        title: "부동산플래닛: 10월 서울 오피스빌딩 거래액 8,815억 원 집계",
+        summary: "부동산플래닛이 국토교통부 실거래가를 분석한 결과 10월 서울 오피스빌딩 거래액은 8,815억 원으로 집계됐다.",
+      }),
+    ).toBe(false);
+
+    // 2) License classification & Fact-Atom extraction
+    expect(
+      classifyNewsLicenseKind({
+        source: "서울특별시 보도자료",
+        url: "https://mediahub.seoul.go.kr/archives/2012345",
+      }),
+    ).toBe("gov_notice_fact");
+    expect(
+      classifyNewsLicenseKind({
+        source: "한국경제",
+        url: "https://www.hankyung.com/article/202612130001",
+      }),
+    ).toBe("publisher_link_only");
+
+    const atoms = extractStructuredFactAtoms({
+      title: "서울시, 강남구 논현동 지상 20층 업무복합시설 계획 수정가결",
+      summary: "서울시 도시건축공동위원회는 강남구 논현동 역세권 부지 2,843㎡에 지상 20층 업무복합시설을 짓는 지구단위계획을 수정가결했다.",
+      source: "매일경제",
+      publishedAt: "2026-12-13T01:00:00Z",
+      channel: "real_estate",
+    });
+    expect(atoms.version).toBe(1);
+    expect(atoms.metrics.length).toBeGreaterThan(0);
+    const formattedAtoms = formatFactAtomsForLlm(atoms, {
+      clusterSources: [
+        { source: "매일경제", url: "https://mk.co.kr/1" },
+        { source: "한국경제", url: "https://hankyung.com/1" },
+      ],
+    });
+    expect(formattedAtoms).toContain("교차보도(2건)");
+
+    // 3) filterPoolForExternalLlmInput: strips competitor PR, passes Fact-Atoms when present, keeps T01 empty when absent
+    const filtered = filterPoolForExternalLlmInput([
+      {
+        id: "pr-1",
+        title: "쿠시먼앤드웨이크필드, 성수 매장 PM 비용 10% 절감",
+        summary: "프로젝트 매니지먼트(PM)를 수행해 비용을 줄였다.",
+        source: "뉴스1",
+        publishedAt: "2026-12-13T00:00:00Z",
+        isCompetitorPr: true,
+      },
+      {
+        id: "atom-1",
+        title: "서울시, 논현동 20층 수정가결",
+        summary: "원문 긴 기사 복제 문장입니다.",
+        source: "매일경제",
+        url: "https://www.mk.co.kr/news/1",
+        publishedAt: "2026-12-13T00:00:00Z",
+        licenseKind: "publisher_link_only",
+        factAtoms: atoms,
+      },
+      {
+        id: "t01-1",
+        title: "언론사 제목",
+        summary: "원문 요약은 비워야 함",
+        source: "한국경제",
+        url: "https://www.hankyung.com/article/1",
+        publishedAt: "2026-12-13T00:00:00Z",
+        licenseKind: "publisher_link_only",
+      },
+    ]);
+    expect(filtered.map((x) => x.id)).toEqual(["atom-1", "t01-1"]);
+    expect(filtered[0].summary).toContain("검증수치=");
+    expect(filtered[0].summary).not.toContain("원문 긴 기사 복제");
+    expect(filtered[1].summary).toBe("");
+
+    // 4) Verbatim 10-word copy overlap detector
+    const rawPressSummary =
+      "서울 강남구 수서동 로즈데일빌딩의 오피스 및 상가 부문이 약 2700억원 규모의 거래로 국내 자산운용사에 최종 매각됐다고 업계가 전했다";
+    expect(findVerbatimCopyOverlap(rawPressSummary, `브리핑: ${rawPressSummary}.`, 10)).not.toBeNull();
+    expect(
+      findVerbatimCopyOverlap(
+        rawPressSummary,
+        "강남권 오피스·상가 부문 대형 거래가 성사되며 수익형 자산의 가격 기준점이 새로 형성됐습니다.",
+        10,
+      ),
+    ).toBeNull();
+
+    // 5) Deal-Bridge v6 R3 S0 fixes: DC-GEN2-02 drops '외관만', DC-GEN2-01 owner drops '수익'
+    const seogyoV6 = finalizeNewsletterDealCommentSSOT(
+      "1990년대 준공, 2020년대 외관만 리모델링한 서교동 준주거 빌딩입니다. 2층은 공실이며 월 2,100만원대입니다.",
+      {
+        region: "마포구 서교동",
+        audienceRole: "buyer",
+        sourceContext: "마포구 서교동 / 1996년 준공, 2023년 외관 리모델링 / 2층(52평) 공실 / 월세 2,100만",
+      },
+    );
+    expect(seogyoV6).not.toContain("외관만");
+    expect(seogyoV6).toContain("외관 리모델링을 마친");
+
+    const daechiOwnerV6 = finalizeNewsletterDealCommentSSOT("대치동 임대형 빌딩은 지상층 만실입니다.", {
+      region: "강남구 대치동",
+      audienceRole: "owner",
+      sourceContext: "강남구 대치동 / 1층 리테일, 2~5층 학원·의원 지상 전 층 임대중 / 월세 3,450만",
+    });
+    expect(daechiOwnerV6).not.toContain("수익");
+    expect(daechiOwnerV6).toContain("비교 사례");
+
+    // 6) Policy 3-B: off-region foreign-subzone articles capped at max 1 after minVariableCount
+    const policy3bIssues = clusterArticlesIntoFiveIssues(
+      [
+        {
+          id: "in-1",
+          title: "여의도 삼부아파트 최고 59층 재건축 정비계획 가결",
+          summary: "서울시가 여의도 삼부아파트 최고 59층 1,735가구 정비계획을 수정가결했다.",
+          channel: "real_estate",
+          publishedAt: "2026-12-13T00:00:00Z",
+          importance_score: 9,
+        },
+        {
+          id: "in-2",
+          title: "용산 전자상가 본PF 2,600억 원 조달 착공",
+          summary: "블리츠자산운용이 용산 전자상가 부지 2,600억 원 본PF를 마무리했다.",
+          channel: "economy_finance",
+          publishedAt: "2026-12-13T00:00:00Z",
+          importance_score: 9,
+        },
+        {
+          id: "in-3",
+          title: "한국 재산 관련 세수 비중 OECD 3년 연속 1위",
+          summary: "OECD 통계 기준 한국 재산 관련 세수 비중은 전체 세수의 11.5%로 1위다.",
+          channel: "tax_wealth",
+          publishedAt: "2026-12-13T00:00:00Z",
+          importance_score: 8,
+        },
+        {
+          id: "off-1",
+          title: "종로 북촌·서촌 외국인 방문객 증가 상권 분석",
+          summary: "종로구 북촌과 서촌 일대 상권에 외국인 방문객이 꾸준히 유입되고 있다.",
+          channel: "commercial_trend",
+          publishedAt: "2026-12-13T00:00:00Z",
+          importance_score: 7,
+        },
+        {
+          id: "off-2",
+          title: "종로 경희궁길 오래된 공간 전시 2주간 수천 명 방문",
+          summary: "종로구 경희궁길 일대 노후 공간에서 열린 전시가 2주간 수천 명을 모았다.",
+          channel: "culture_lifestyle",
+          publishedAt: "2026-12-13T00:00:00Z",
+          importance_score: 7,
+        },
+      ],
+      {
+        cadence: "weekly",
+        preferredRegions: ["여의도", "송파", "용산"],
+        allowVariableCount: true,
+      },
+    );
+    const jongnoCount = policy3bIssues.filter((u) => /종로|북촌|서촌|경희궁/.test(`${u.title} ${u.brief}`)).length;
+    expect(jongnoCount).toBeLessThanOrEqual(1);
+
+    // 7) L0 v6 guards: chart 'vs', '40% 차지', '59층안에', '외관만', '지하층 CA 확인', L0-NL-12 briefing dup, L0-NL-13 verbatim & atom leak
+    const baseNl = makeCleanNewsletter();
+    const deal2 = makeCleanDeal("DC-GEN2-02", {
+      rawWildMemo: "마포구 서교동 / 1996년 준공, 2023년 외관 리모델링 / 2층(52평) 공실 / 월세 2,100만",
+    });
+    const deal7 = makeCleanDeal("DC-GEN2-07", {
+      rawWildMemo: "영등포구 여의도동 / 1층 은행, 2~12층 법인 만실 (지하 B1~B4 임대 내역 미확인) / CA 필수 / 월 1.4억",
+    });
+    const v6BadNl = makeCleanNewsletter("NL-V6-BAD", {
+      headline: "서울 집합건물 매도 60세 이상 40% 차지",
+      monthlyCharts: [
+        {
+          ...baseNl.monthlyCharts[1],
+          title: "여의도권 예시 대출금리 vs 임대수익률",
+        },
+      ],
+      rawCandidateArticles: [
+        {
+          id: "src-1",
+          title: "서울 집합건물 매도자 60세 이상 40% 돌파",
+          summary: rawPressSummary,
+          source: "한국경제",
+          url: "https://www.hankyung.com/article/202612130002",
+          publishedAt: "2026-12-12T00:00:00Z",
+          channel: "real_estate",
+          fetchOrigin: "naver_api",
+        },
+      ],
+      briefingBody: [
+        "• 여의도 오피스빌딩 거래액이 전월의 약 2배로 증가했습니다.",
+        "• 여의도 삼부 최고 59층안에 주거와 업무가 들어섭니다.",
+        "• 주체=서울시 검증수치=40% 돌파가 확인됐습니다.",
+      ].join("\n"),
+      unitIssues: [
+        {
+          ...baseNl.unitIssues[0],
+          brief: `${rawPressSummary}. 차입 조건을 함께 따져봐야 합니다.`,
+        },
+        {
+          ...baseNl.unitIssues[1],
+          brief: "여의도 오피스빌딩 거래액이 전월의 약 2배로 증가했습니다. 금융 여건도 함께 점검해야 합니다.",
+        },
+        baseNl.unitIssues[2],
+      ],
+      selectedDeals: [
+        { ...baseNl.selectedDeals[0], id: "DC-GEN2-02" },
+        { ...baseNl.selectedDeals[0], id: "DC-GEN2-07" },
+      ],
+      dealComments: {
+        "DC-GEN2-02": "서교동 준주거 빌딩은 2020년대 외관만 리모델링했으며 월 2,100만원대입니다.",
+        "DC-GEN2-07": "여의도권 오피스로 지하층 임대 현황은 CA 체결 후 확인할 수 있습니다.",
+      },
+    });
+    const v6Violations = lintNewsletterRecordV2(v6BadNl, new Map([[deal2.id, deal2], [deal7.id, deal7]]));
+    const v6Rules = new Set(v6Violations.map((v) => v.ruleId));
+    expect(v6Rules.has("L0-NL-02")).toBe(true); // chart vs
+    expect(v6Rules.has("L0-NL-08")).toBe(true); // 40% 차지
+    expect(v6Rules.has("L0-NL-09")).toBe(true); // 59층안에
+    expect(v6Rules.has("L0-NL-10")).toBe(true); // 외관만 리모델링 & 지하층 CA 확인할 수
+    expect(v6Rules.has("L0-NL-12")).toBe(true); // briefing[0] == issue[1] firstSent
+    expect(v6Rules.has("L0-NL-13")).toBe(true); // verbatim 10-word copy & factAtomLeak
   });
 });

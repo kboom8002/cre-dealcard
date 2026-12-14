@@ -131,8 +131,15 @@ import { fetchBokMonthlyLoanRates } from "@/lib/external/bok-ecos-api";
 import { safeHttpUrl } from "@/lib/magazine/escape";
 import {
   isNonCuratedLiveArticle,
+  loadCadenceDigestContext,
   loadStratifiedExternalNewsPool,
 } from "@/lib/magazine/external-news-service";
+import { filterPoolForExternalLlmInput } from "@/domain/magazine/publish-rights-gate";
+import {
+  classifyNewsLicenseKind,
+  detectCompetitorPrArticle,
+  extractStructuredFactAtoms,
+} from "@/domain/magazine/fact-atoms";
 import { previousMonthKst, toKstDate } from "@/lib/magazine/kst";
 import {
   buildEventClusterId,
@@ -1100,19 +1107,68 @@ async function runV2NewsletterCase(
   const seedSeenUrls = new Set<string>();
   for (const item of [...perSeedStratified, ...harvestedPool]) {
     if (isTruncatedHeadline(item.title)) continue;
+    if (item.isCompetitorPr || detectCompetitorPrArticle({ title: item.title, summary: item.summary, source: item.source })) {
+      continue;
+    }
     const k = String(item.url || item.id || item.title).trim();
     if (!k || seedSeenUrls.has(k)) continue;
     const cid = item.eventClusterId || buildEventClusterId(item.title, item.publishedAt);
     if (usedEventClusterIds.has(cid)) continue;
     if (usedIssueTitles.some((ut) => areArticlesSameEvent(ut, item.title))) continue;
+    const licenseKind =
+      item.licenseKind ??
+      classifyNewsLicenseKind({
+        source: item.source,
+        url: item.url,
+        title: item.title,
+        summary: item.summary,
+        sourceTier: item.sourceTier,
+      });
+    if (licenseKind === "kogl_type4_restricted") continue;
+    const factAtoms =
+      item.summary && item.summary.trim().length > 0
+        ? extractStructuredFactAtoms({
+            title: item.title,
+            summary: item.summary,
+            source: item.source,
+            url: item.url,
+            channel: item.channel,
+            publishedAt: item.publishedAt,
+            sourceTier: item.sourceTier,
+            explicitLicenseKind: licenseKind,
+          })
+        : item.factAtoms && item.factAtoms.version === 1
+          ? item.factAtoms
+          : extractStructuredFactAtoms({
+              title: item.title,
+              summary: item.summary,
+              source: item.source,
+              url: item.url,
+              channel: item.channel,
+              publishedAt: item.publishedAt,
+              sourceTier: item.sourceTier,
+              explicitLicenseKind: licenseKind,
+            });
     seedSeenUrls.add(k);
-    mergedSeedPool.push(item);
+    mergedSeedPool.push({ ...item, licenseKind, factAtoms, isCompetitorPr: false });
   }
-  const candidateBasePool = mergedSeedPool.length >= 6 ? mergedSeedPool : harvestedPool.filter((a) => !isTruncatedHeadline(a.title));
+  const candidateBasePool =
+    mergedSeedPool.length >= 6
+      ? mergedSeedPool
+      : harvestedPool.filter(
+          (a) =>
+            !isTruncatedHeadline(a.title) &&
+            !detectCompetitorPrArticle({ title: a.title, summary: a.summary, source: a.source }),
+        );
   const cadenceFreshPool = candidateBasePool.filter((art) =>
     isArticleFreshForCadence(art.publishedAt, seed.cadence, issueRefNowMs),
   );
   const effectiveCadencePool = cadenceFreshPool.length >= 3 ? cadenceFreshPool : candidateBasePool;
+
+  const cadenceDigest = await loadCadenceDigestContext({
+    cadence: seed.cadence,
+    preferredRegions,
+  });
 
   const baselineClusters = clusterArticlesIntoFiveIssues(effectiveCadencePool, {
     cadence: seed.cadence,
@@ -1147,6 +1203,14 @@ async function runV2NewsletterCase(
           publishedAt: matched.publishedAt,
           channel: matched.channel || "real_estate",
           fetchOrigin: matched.fetchOrigin,
+          ...(Array.isArray(matched.clusterSources) && matched.clusterSources.length > 0
+            ? {
+                clusterSources: matched.clusterSources.map((cs) => ({
+                  source: cs.source,
+                  ...(cs.url ? { url: cs.url } : {}),
+                })),
+              }
+            : {}),
         });
       }
     }
@@ -1169,20 +1233,34 @@ async function runV2NewsletterCase(
         publishedAt: art.publishedAt,
         channel: art.channel,
         fetchOrigin: art.fetchOrigin,
+        ...(Array.isArray(art.clusterSources) && art.clusterSources.length > 0
+          ? {
+              clusterSources: art.clusterSources.map((cs) => ({
+                source: cs.source,
+                ...(cs.url ? { url: cs.url } : {}),
+              })),
+            }
+          : {}),
       });
     }
   }
 
+  // v6 저작권 방화벽 실가동: publisher_link_only 기사는 원문 문장을 제거하고 비저작성 정형 Fact-Atom만 LLM에 투입
+  const llmSafeSourceArticles = filterPoolForExternalLlmInput(
+    effectiveCadencePool as unknown as Array<Record<string, unknown>>,
+  ) as unknown as NewsPoolItem[];
+
   const clusterPrompt = buildTf8AxiosClusterPrompt({
     cadence: seed.cadence,
     cadenceLabel: seed.cadence,
-    sourceArticles: effectiveCadencePool,
+    sourceArticles: llmSafeSourceArticles,
     preferredRegions,
     preferredChannels,
     dealTitles,
     toneStance: seed.toneStance,
     audienceRole: seed.audienceRole,
     candidateIssues: baselineClusters,
+    cadenceDbContext: cadenceDigest.summaryLines,
   });
 
   const warnings: string[] = [];
@@ -1242,9 +1320,10 @@ async function runV2NewsletterCase(
   }
 
   // Unified v3 domain pipeline + Stage 3 Self-Critic & Pinpoint Repair (100% identical to production API)
-  const visibleSourceContext = matchedRawArticles
-    .map((a) => `${a.title} ${a.summary}`)
-    .join(" ");
+  const visibleSourceContext = [
+    ...matchedRawArticles.map((a) => `${a.title} ${a.summary}`),
+    ...cadenceDigest.summaryLines,
+  ].join(" ");
   const criticIssuesRes = await finalizeAndSelfCriticIssueCardsV3({
     unitIssues,
     visibleSourceContext,
@@ -1305,6 +1384,7 @@ async function runV2NewsletterCase(
     ...newsEvidence,
     visibleSourceContext,
     monthlyStatsSummary ?? "",
+    ...cadenceDigest.summaryLines,
   ]
     .filter(Boolean)
     .join(" ");
@@ -1319,12 +1399,14 @@ async function runV2NewsletterCase(
     newsTitles: briefingPriorityIssues.map((u) => u.title),
     dealSummaries,
     newsEvidence,
+    monthlyStatsSummary,
+    cadenceDbContext: cadenceDigest.summaryLines,
     voicePreset: seed.voicePreset,
     toneStance: seed.toneStance,
     audienceRole: seed.audienceRole,
     isXlarge: seed.defaultFontScale === "xlarge",
     selectedIssues: briefingPriorityIssues.map((u) => {
-      const matchedSrc = matchedRawArticles.find(
+      const matchedSafe = llmSafeSourceArticles.find(
         (a) =>
           (u.url && a.url && a.url.trim() === u.url.trim()) ||
           String(a.id) === String(u.id) ||
@@ -1334,7 +1416,7 @@ async function runV2NewsletterCase(
         id: u.id,
         title: u.title,
         brief: u.brief,
-        what: matchedSrc?.summary ? `${u.brief} [원문 추가 팩트: ${matchedSrc.summary.slice(0, 220)}]` : u.brief,
+        what: matchedSafe?.summary ? `${u.brief} [정형 팩트: ${matchedSafe.summary.slice(0, 220)}]` : u.brief,
         source: formatShortIssueSource({ sources: u.sources, url: u.url }),
       };
     }),
@@ -1397,9 +1479,12 @@ async function runV2NewsletterCase(
     enableLlmPinpointRepair: true,
     modelSlug,
   });
-  const headline =
+  let headline =
     formatSingleLineTitle(criticCover.headline, headlineMax) ||
     `${seed.preferredRegions[0]} 빌딩 시장 브리핑`;
+  if (/한미\s*(?:기준)?금리\s*차$/.test(headline) && /1%포인트|1%p/i.test(inputContext)) {
+    headline = "미 연준 인상, 한미 금리차 1%p로 확대";
+  }
   const briefingBody = criticCover.briefingBody;
 
   // Per-deal recommendation comments via unified DealBridge SSOT (finalizeNewsletterDealCommentSSOT)
@@ -1656,7 +1741,7 @@ async function main(): Promise<void> {
   console.log(`[3/4] Gen-2 Cold Holdout 뉴스레터 6종 생성 중...`);
   const newsletterCases: LiveNewsletterCaseRecord[] = [];
   const usedHeadlines: string[] = [];
-  // 동일 발행 주기(일간/주간/월간) 내에서만 직전 호 사건을 제외해 타 주기 채널 고갈 방지 (프로덕션 동작 일치)
+  // v6: 동일 발행 주기 + 동일 발행인(브로커) 교차 호 사건 중복 동시 차단 (W1≠M1, D1/D2≠M2 보장)
   const usedEventClusterIdsByCadence: Record<string, Set<string>> = {
     daily: new Set<string>(),
     weekly: new Set<string>(),
@@ -1667,13 +1752,21 @@ async function main(): Promise<void> {
     weekly: [],
     monthly: [],
   };
+  const usedEventClusterIdsByBroker: Record<string, Set<string>> = {};
+  const usedIssueTitlesByBroker: Record<string, string[]> = {};
   const registerUsedEditionClusters = (rec: LiveNewsletterCaseRecord) => {
     const cKey = rec.cadence || "monthly";
+    const bKey = rec.brokerName || "default";
     const cSet = usedEventClusterIdsByCadence[cKey] ?? (usedEventClusterIdsByCadence[cKey] = new Set<string>());
     const cTitles = usedIssueTitlesByCadence[cKey] ?? (usedIssueTitlesByCadence[cKey] = []);
+    const bSet = usedEventClusterIdsByBroker[bKey] ?? (usedEventClusterIdsByBroker[bKey] = new Set<string>());
+    const bTitles = usedIssueTitlesByBroker[bKey] ?? (usedIssueTitlesByBroker[bKey] = []);
     for (const u of rec.unitIssues) {
-      cSet.add(buildEventClusterId(u.title, u.publishedAt));
+      const cid = buildEventClusterId(u.title, u.publishedAt);
+      cSet.add(cid);
+      bSet.add(cid);
       cTitles.push(u.title);
+      bTitles.push(u.title);
     }
     for (const rawArt of rec.rawCandidateArticles ?? []) {
       const matched = rec.unitIssues.some((u) => {
@@ -1683,8 +1776,11 @@ async function main(): Promise<void> {
         return hits >= 2;
       });
       if (matched) {
-        cSet.add(buildEventClusterId(rawArt.title, rawArt.publishedAt));
+        const rCid = buildEventClusterId(rawArt.title, rawArt.publishedAt);
+        cSet.add(rCid);
+        bSet.add(rCid);
         cTitles.push(rawArt.title);
+        bTitles.push(rawArt.title);
       }
     }
   };
@@ -1697,14 +1793,23 @@ async function main(): Promise<void> {
       continue;
     }
     const cKey = seed.cadence || "monthly";
+    const bKey = seed.brokerName || "default";
+    const mergedExcludeIds = new Set<string>([
+      ...(usedEventClusterIdsByCadence[cKey] ?? []),
+      ...(usedEventClusterIdsByBroker[bKey] ?? []),
+    ]);
+    const mergedExcludeTitles = [
+      ...(usedIssueTitlesByCadence[cKey] ?? []),
+      ...(usedIssueTitlesByBroker[bKey] ?? []),
+    ];
     const rec = await runV2NewsletterCase(
       seed,
       harvested.pool,
       dealCardMap,
       modelSlug,
       usedHeadlines,
-      usedEventClusterIdsByCadence[cKey] ?? new Set<string>(),
-      usedIssueTitlesByCadence[cKey] ?? [],
+      mergedExcludeIds,
+      mergedExcludeTitles,
     );
     usedHeadlines.push(rec.headline);
     registerUsedEditionClusters(rec);

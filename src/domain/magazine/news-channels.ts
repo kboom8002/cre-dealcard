@@ -9,6 +9,12 @@
  * 클라이언트·서버 공용 순수 모듈 (Node 전용 import 금지).
  */
 
+import type {
+  ClusterSourceEntry,
+  NewsLicenseKind,
+  StructuredFactAtoms,
+} from "./fact-atoms";
+
 export type NewsChannelId =
   | "all"
   | "real_estate"
@@ -226,7 +232,7 @@ export function isSpecificNewsChannelId(value: unknown): value is SpecificNewsCh
 }
 
 const NON_CRE_GOSSIP_RE =
-  /여가수|연예인|아이돌|걸그룹|보이그룹|가수\s*[가-힣A-Za-z]|배우\s*[가-힣A-Za-z]|탤런트|개그맨|개그우먼|아나운서|방송인|유튜버|인플루언서|톱스타|셀럽|소속사|예능|드라마\s*출연|열애|결별|이혼\s*소송|불륜|스캔들|사생활|마약|폭행|성폭행|살인|구속\s*기소|구속영장|음주운전|도박|프로야구|프로축구|올림픽\s*메달|손흥민|오타니|탄핵|특검|계엄|공천|대선\s*후보|총선\s*출마|명의\s*(?:로\s*)?바꾸면|증여세가\s*['"‘“]?헉|현재\s*시세는\s*$|가난\s*코스프레|장윤정|도경완|박수홍|김구라|강호동|신동엽|기안84|[가-힣]{2,4}\s*부부의?\s*부동산\s*투자|\d+\s*억(?:원)?\s*주택서[^.]{0,30}논쟁|원빈\s*·?\s*이나영|비\s*·?\s*김태희|서장훈|권상우|전지현|송혜교|하정우|유재석|\d{4}년\s*\d+(?:\.\d+)?억(?:원)?에?\s*(?:산|매입한?)\s*[^.]{0,30}(?:건물|빌딩)|이태원동\s*꼬마빌딩[^.]{0,30}(?:2024년|억에\s*(?:산|매입)|시세\s*차익)/i;
+  /여가수|연예인|아이돌|걸그룹|보이그룹|가수\s*[가-힣A-Za-z]|배우\s*[가-힣A-Za-z]|탤런트|개그맨|개그우먼|아나운서|방송인|유튜버|인플루언서|톱스타|셀럽|소속사|예능|드라마\s*출연|열애|결별|이혼\s*소송|불륜|스캔들|사생활|마약|폭행|성폭행|살인|구속\s*기소|구속영장|음주운전|도박|프로야구|프로축구|올림픽\s*메달|손흥민|오타니|탄핵|특검|계엄|공천|대선\s*후보|총선\s*출마|명의\s*(?:로\s*)?바꾸면|증여세가\s*['"‘“]?헉|현재\s*시세는\s*$|가난\s*코스프레|빌딩탭|나락에\s*빠뜨린|영화\s*좀\s*찍자|빌딩의\s*반전|건물주\s*된\s*비결|장윤정|도경완|박수홍|김구라|강호동|신동엽|기안84|양세형|양세찬|박나래|전현무|조세호|김종국|이효리|옥주현|손예진|현빈|원빈|이나영|김태희|서장훈|권상우|전지현|송혜교|하정우|유재석|차은우|장원영|아이유|이병헌|(?:^|[\s"'‘“])[가-힣]{2,4},\s*(?:\d+년\s*전\s*)?\d+(?:\.\d+)?억[^.\n]{0,24}(?:건물주|빌딩|건물)|[가-힣]{2,4}\s*부부의?\s*부동산\s*투자|\d+\s*억(?:원)?\s*주택서[^.]{0,30}논쟁|\d{4}년\s*\d+(?:\.\d+)?억(?:원)?에?\s*(?:산|매입한?)\s*[^.]{0,30}(?:건물|빌딩)|\d+년\s*전\s*\d+억에?\s*산\s*[^.]{0,20}(?:건물|빌딩)|이태원동\s*꼬마빌딩[^.]{0,30}(?:2024년|억에\s*(?:산|매입)|시세\s*차익)/i;
 
 const CELEBRITY_HOME_GOSSIP_RE =
   /(?:여가수|연예인|아이돌|걸그룹|보이그룹|가수|배우|탤런트|개그맨|개그우먼|아나운서|방송인|유명인|톱스타|셀럽)[\s\S]*(?:집|자택|빌라|아파트|저택|펜트하우스|건물|빌딩|경매|공매|낙찰)|(?:집|자택|빌라|아파트|저택|펜트하우스|건물|빌딩|경매|공매|낙찰)[\s\S]*(?:여가수|연예인|아이돌|걸그룹|보이그룹|가수|배우|탤런트|개그맨|개그우먼|아나운서|방송인|유명인|톱스타|셀럽)/i;
@@ -317,8 +323,26 @@ export function isFactlessOrUnderSpecifiedStub(title: string, summary: string): 
   if (/서울\s*리테일\s*보고서에서\s*명동은\s*전\s*세계\s*임대료\s*9위/.test(s)) {
     return true;
   }
+  // 7) v6: 핵심 항목('네 가지 날짜' 등)을 나열하지 않고 미끼 제목만 남긴 클릭베이트 티저 스텁 차단
+  if (
+    /(?:세|네|다섯|여섯|\d+)\s*가지\s*(?:날짜|비결|포인트|이유|전략|요건|방법|체크)/.test(`${t} ${s}`) &&
+    !/(?:\d{1,2}월\s*\d{1,2}일|1\.|①|첫째)/.test(s)
+  ) {
+    return true;
+  }
+  // 8) v6: 요약 말미가 '..'로 잘리면서 실질 비율/금액 근거(%/억/조/만/건)가 전무한 티저 부제 스텁 차단
+  if (/\.\.\s*$/.test(s) && !/(?:\d+(?:\.\d+)?%|\d+\s*(?:억|조|만|건))/.test(s)) {
+    return true;
+  }
   return false;
 }
+
+const NON_CRE_CSR_AND_FOOD_NOISE_RE =
+  /유산기부|기부\s*협약|사회공헌|감염질환재단|장학재단|식품가|이색\s*간식|크리스마스\s*(?:맞은|케이크|디저트|선물)|신제품\s*출시|겨울\s*간식|디지몬|포켓몬|애니메이션\s*전시|캐릭터\s*(?:전시|팝업)|어드벤처\s*전시/i;
+
+/** 정비사업·재개발 시공사 선정 및 건설사 누적 수주 홍보 (근린생활시설 부속 표기로 우회되지 않도록 무조건 차단) */
+const CONTRACTOR_REDEV_AWARD_NOISE_RE =
+  /(?:도시)?정비사업\s*(?:수주|시공권|누적\s*수주|\d+(?:\.\d+)?조)|시공권\s*(?:수주|확보)|재개발(?:을)?\s*수주|재개발\s*사업\s*총회|시공[자사]로\s*선정|\d+구역\s*(?:재개발\s*)?수주|누적\s*수주(?:액|\s*\d+조)/i;
 
 const LIFE_INSURANCE_SALES_PROMO_RE =
   /종신보험|사망보험|변액보험|연금보험|실손보험|치매보험|보험사\s*자산관리|보험\s*활용\s*상속/i;
@@ -331,7 +355,7 @@ const MUNICIPAL_STARTUP_AWARD_RE =
 
 /** 순수 주거용 아파트·주담대·분양 잔금·청약·재초환·시공사 수주 노이즈 (직접 CRE 시그널 동반 없을 때만 차단) */
 const RESIDENTIAL_ONLY_NOISE_RE =
-  /국평|재초환|재건축\s*초과이익|청약\s*경쟁률|일반분양|입주자\s*모집|무순위\s*청약|줍줍|신생아\s*특례|전세사기|전셋값|분양가상한제|빌라왕|재당첨\s*제한|정비사업\s*(?:수주|시공|\d+(?:\.\d+)?조)|시공권\s*수주|주공\s*\d|래미안|힐스테이트|디에이치|아크로\s*(?:리버|베스티뉴)|자이\s*분양|올파포|헬리오시티|둔촌주공|집값|주간\s*아파트|아파트\s*(?:값|매매가격지수|매매|전세|청약|분양|경매|포기|단지)|전세\s*물건|월세\s*전환.*아파트|주택담보대출|주담대|분양\s*잔금|수분양자\s*잔금|보금자리론|디딤돌\s*대출|1주택자(?:는|의)?\s*양도차익|장기\s*거주한\s*사람|일학개미|서학개미|일본\s*부동산\s*취득\s*목적\s*송금/i;
+  /국평|재초환|재건축\s*초과이익|청약\s*경쟁률|일반분양|입주자\s*모집|무순위\s*청약|줍줍|신생아\s*특례|전세사기|전셋값|분양가상한제|빌라왕|재당첨\s*제한|정비사업\s*(?:수주|시공|\d+(?:\.\d+)?조)|시공권\s*수주|재개발(?:을)?\s*수주|재개발\s*사업|시공[자사]로\s*선정|\d+구역\s*(?:재개발\s*)?수주|누적\s*수주(?:액|\s*\d+조)|종부세\s*비거주\s*공제|주공\s*\d|래미안|힐스테이트|디에이치|아크로\s*(?:리버|베스티뉴)|자이\s*분양|올파포|헬리오시티|둔촌주공|집값|주간\s*아파트|아파트\s*(?:값|매매가격지수|매매|전세|청약|분양|경매|포기|단지)|전세\s*물건|월세\s*전환.*아파트|주택담보대출|주담대|분양\s*잔금|수분양자\s*잔금|보금자리론|디딤돌\s*대출|1주택자(?:는|의)?\s*양도차익|장기\s*거주한\s*사람|일학개미|서학개미|일본\s*부동산\s*취득\s*목적\s*송금/i;
 
 /** 직접 CRE·빌딩·오피스·상권·빌딩세무 핵심 시그널 (주거 노이즈 오차단 방지용) */
 const DIRECT_CRE_OVERRIDE_RE =
@@ -347,7 +371,7 @@ const STRONG_CHANNEL_SIGNAL_RE =
 export function hasUnanchoredMultiplierClaim(text: string): boolean {
   const s = String(text ?? "").replace(/\s+/g, " ").trim();
   if (!s) return false;
-  if (!/\d+(?:\.\d+)?\s*배\s*(?:껑충|급증|증가|뛰었|뛰어|늘었|확대|상승|돌파)/.test(s)) {
+  if (!/\d+(?:\.\d+)?\s*배\s*(?:이상\s*↑|껑충|급증|증가|뛰었|뛰어|늘었|확대|상승|돌파)/.test(s)) {
     return false;
   }
   return !/(?:전월|전달|전년|동기|대비|보다|지난해|작년|직전|기존)/.test(s);
@@ -424,6 +448,12 @@ export function isCreRelevantArticle(item: {
     return false;
   }
   if (SUPERSEDED_OR_SCANDAL_NOISE_RE.test(combined)) {
+    return false;
+  }
+  if (NON_CRE_CSR_AND_FOOD_NOISE_RE.test(combined)) {
+    return false;
+  }
+  if (CONTRACTOR_REDEV_AWARD_NOISE_RE.test(combined)) {
     return false;
   }
   if (summary.length > 0 && isFactlessOrUnderSpecifiedStub(title, summary)) {
@@ -533,6 +563,18 @@ export function areArticlesSameEvent(titleA: string, titleB: string): boolean {
   if (!normA || !normB) return false;
   if (normA === normB) return true;
 
+  // v6 동일 사건 정규화: OECD 한국 재산 관련 세수 1위 보도 및 10월 서울 오피스 거래액 집계 충돌 기사 병합
+  const isOecdPropTax = (s: string) =>
+    /oecd/i.test(s) && /재산/.test(s) && /(?:1위|3년|11\.5%)/.test(s);
+  if (isOecdPropTax(titleA) && isOecdPropTax(titleB)) return true;
+
+  const isOctSeoulOfficeTx = (s: string) =>
+    /10월/.test(s) && /서울/.test(s) && /오피스/.test(s) && /거래/.test(s);
+  if (isOctSeoulOfficeTx(titleA) && isOctSeoulOfficeTx(titleB)) return true;
+
+  const isYeouidoSambu = (s: string) => /여의도/.test(s) && /삼부/.test(s);
+  if (isYeouidoSambu(titleA) && isYeouidoSambu(titleB)) return true;
+
   const setA = extractEventTokens(titleA);
   const setB = extractEventTokens(titleB);
   if (setA.size < 2 || setB.size < 2) return false;
@@ -598,6 +640,16 @@ export type NewsPoolItem = {
   coverageCount?: number;
   /** 정형 팩트 완성도 점수 (0~100) */
   completenessScore?: number;
+  /** v6 저작권 권원 등급 */
+  licenseKind?: NewsLicenseKind;
+  /** v6 비저작성 정형 팩트 원자 */
+  factAtoms?: StructuredFactAtoms;
+  /** v6 동일 사건 교차 보도 출처 배열 */
+  clusterSources?: ClusterSourceEntry[];
+  /** v6 경쟁 중개·PM사 홍보 기사 격리 플래그 */
+  isCompetitorPr?: boolean;
+  /** LLM에 원문 문장 대신 Fact-Atom만 투입됨을 표시 */
+  llmFactOnly?: boolean;
 };
 
 /**

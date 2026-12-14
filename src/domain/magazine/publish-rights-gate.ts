@@ -10,6 +10,11 @@
  */
 
 import { runNewsletterContentSuitabilityGate } from './quality-gate';
+import {
+  formatFactAtomsForLlm,
+  type ClusterSourceEntry,
+  type StructuredFactAtoms,
+} from './fact-atoms';
 
 export type AssetLicenseKind =
   | 'public_stat_open'
@@ -155,18 +160,34 @@ export function filterPoolForExternalLlmInput<T extends Record<string, unknown>>
   const out: Array<T & { llmFactOnly?: boolean }> = [];
   for (const item of pool) {
     if (!isRecord(item)) continue;
+    if (item.isCompetitorPr === true || item.is_competitor_pr === true) {
+      continue;
+    }
     const license = inferAssetLicenseKind(item);
     if (license === 'kogl_type4_restricted' || license === 'synthetic_training') {
       continue;
     }
     if (license === 'publisher_link_only') {
-      const factMemo = asStr(item.factMemo || item.independentFactMemo);
+      const explicitMemo = asStr(item.factMemo || item.independentFactMemo);
+      const rawAtoms = (item.factAtoms ?? item.fact_atoms) as StructuredFactAtoms | undefined;
+      const clusterSources = (item.clusterSources ?? item.cluster_sources) as
+        | ClusterSourceEntry[]
+        | undefined;
+      const atomMemo =
+        rawAtoms && typeof rawAtoms === 'object' && rawAtoms.version === 1
+          ? formatFactAtomsForLlm(rawAtoms, {
+              topicAnchor: asStr(item.title),
+              clusterSources: Array.isArray(clusterSources) ? clusterSources : undefined,
+            })
+          : '';
+      const safeFactMemo = explicitMemo || atomMemo;
       out.push({
         ...item,
-        summary: factMemo,
-        body: factMemo,
+        summary: safeFactMemo,
+        body: safeFactMemo,
         rawSourceExcerpt: undefined,
         excerpt: undefined,
+        content: undefined,
         llmFactOnly: true,
       });
       continue;

@@ -291,7 +291,7 @@ export function MonthlyGlassStatCard({
               borderColor: "rgba(15, 23, 42, 0.10)",
             }}
           >
-            {chart.referenceLine && (() => {
+            {chart.referenceLine && !(isLiveBokRateSeries && Boolean(chart.highlightMetric)) && (() => {
               const isOfficialRef = /공식|한은|한국은행/.test(chart.referenceLine.label);
               return (
                 <div

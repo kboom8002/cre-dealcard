@@ -23,6 +23,13 @@ import {
 } from './news-channels';
 import { mapPreferredRegionsToStandardCodes } from '@/domain/external/collector-regions';
 import {
+  classifyNewsLicenseKind,
+  detectCompetitorPrArticle,
+  extractStructuredFactAtoms,
+  type ClusterSourceEntry,
+  type StructuredFactAtoms,
+} from './fact-atoms';
+import {
   evaluateArticleFactCard,
   isCleanCreResearchReport,
   isTruncatedHeadline,
@@ -85,6 +92,13 @@ function mapDbRowToNewsPoolItem(row: Record<string, unknown>): NewsPoolItem | nu
   const rawUrl = typeof row.url === 'string' ? row.url : undefined;
 
   if (
+    row.is_competitor_pr === true ||
+    detectCompetitorPrArticle({ title, summary: cleanSummary, source: typeof row.source === 'string' ? row.source : undefined })
+  ) {
+    return null;
+  }
+
+  if (
     !isCreRelevantArticle({ title, summary: cleanSummary, topic: String(row.topic ?? ''), url: rawUrl }) ||
     isFactlessOrUnderSpecifiedStub(title, cleanSummary)
   ) {
@@ -118,6 +132,40 @@ function mapDbRowToNewsPoolItem(row: Record<string, unknown>): NewsPoolItem | nu
     publishedAt,
   });
 
+  const licenseKind = classifyNewsLicenseKind({
+    source: resolvedSource,
+    url: rawUrl,
+    title,
+    summary,
+    sourceTier: typeof row.source_tier === 'string' ? row.source_tier : card.sourceTier,
+    explicitLicenseKind: typeof row.license_kind === 'string' ? row.license_kind : undefined,
+  });
+  if (licenseKind === 'kogl_type4_restricted') {
+    return null;
+  }
+
+  const dbFactAtoms =
+    row.fact_atoms &&
+    typeof row.fact_atoms === 'object' &&
+    (row.fact_atoms as Record<string, unknown>).version === 1
+      ? (row.fact_atoms as StructuredFactAtoms)
+      : card.factAtoms;
+
+  const dbClusterSources: ClusterSourceEntry[] = Array.isArray(row.cluster_sources)
+    ? (row.cluster_sources as ClusterSourceEntry[]).filter((s) => s && typeof s.source === 'string')
+    : [];
+  const clusterSources: ClusterSourceEntry[] =
+    dbClusterSources.length > 0
+      ? dbClusterSources
+      : [
+          {
+            source: resolvedSource || '언론 보도',
+            url: rawUrl || '',
+            publishedAt: publishedAt ?? null,
+            licenseKind,
+          },
+        ];
+
   const dbRegions = Array.isArray(row.regions)
     ? (row.regions as unknown[]).filter((r): r is string => typeof r === 'string' && r.trim().length > 0)
     : [];
@@ -142,8 +190,8 @@ function mapDbRowToNewsPoolItem(row: Record<string, unknown>): NewsPoolItem | nu
 
   const coverageCount =
     typeof row.coverage_count === 'number' && Number.isFinite(row.coverage_count)
-      ? row.coverage_count
-      : 1;
+      ? Math.max(row.coverage_count, clusterSources.length)
+      : Math.max(1, clusterSources.length);
 
   return {
     id: String(row.id ?? row.url ?? title),
@@ -171,6 +219,10 @@ function mapDbRowToNewsPoolItem(row: Record<string, unknown>): NewsPoolItem | nu
     eventClusterId,
     coverageCount,
     completenessScore,
+    licenseKind,
+    factAtoms: dbFactAtoms,
+    clusterSources,
+    isCompetitorPr: false,
   };
 }
 
@@ -228,7 +280,7 @@ export async function loadStratifiedExternalNewsPoolFromDb(
       const scanLimit = Math.max(120, Math.min(300, targetLimit * 4));
       const { data, error } = await db
         .from('external_news')
-        .select('id, title, summary, content, source, url, sentiment, importance_score, regions, topic, published_at, created_at')
+        .select('id, title, summary, content, source, url, sentiment, importance_score, regions, topic, channel, published_at, created_at, event_cluster_id, coverage_count, source_tier, completeness_score, license_kind, fact_atoms, cluster_sources, is_competitor_pr')
         .order('published_at', { ascending: false, nullsFirst: false })
         .order('created_at', { ascending: false })
         .order('importance_score', { ascending: false })
@@ -351,18 +403,34 @@ export async function loadStratifiedExternalNewsPoolFromDb(
     });
     if (existingIdx >= 0) {
       const prev = deduped[existingIdx];
-      const nextCov = (prev.coverageCount ?? 1) + (item.coverageCount ?? 1);
+      const mergedClusterSources: ClusterSourceEntry[] = [];
+      const seenSrcUrls = new Set<string>();
+      for (const s of [...(prev.clusterSources ?? []), ...(item.clusterSources ?? [])]) {
+        const k = `${s.source}:${s.url}`;
+        if (!s.source || seenSrcUrls.has(k)) continue;
+        seenSrcUrls.add(k);
+        mergedClusterSources.push(s);
+      }
+      const nextCov = Math.max(
+        (prev.coverageCount ?? 1) + (item.coverageCount ?? 1),
+        mergedClusterSources.length,
+      );
       if ((item.completenessScore ?? 0) > (prev.completenessScore ?? 0)) {
-        deduped[existingIdx] = { ...item, coverageCount: nextCov };
+        deduped[existingIdx] = { ...item, coverageCount: nextCov, clusterSources: mergedClusterSources };
       } else {
-        deduped[existingIdx] = { ...prev, coverageCount: nextCov };
+        deduped[existingIdx] = { ...prev, coverageCount: nextCov, clusterSources: mergedClusterSources };
       }
       continue;
     }
     deduped.push(item);
   }
 
-  const tierRank = (t?: string) => (t === 'official_kogl1' ? 3 : t === 'research_house' ? 2 : 1);
+  const tierRank = (item: NewsPoolItem) =>
+    item.licenseKind === 'gov_notice_fact' || item.licenseKind === 'public_stat_open' || item.sourceTier === 'official_kogl1'
+      ? 4
+      : item.sourceTier === 'research_house'
+        ? 2
+        : 1;
   const isRegionHit = (item: NewsPoolItem) =>
     regionCodes.length > 0 &&
     Array.isArray(item.regions) &&
@@ -371,10 +439,10 @@ export async function loadStratifiedExternalNewsPoolFromDb(
   const ranked = [...deduped].sort((a, b) => {
     const rDiff = (isRegionHit(b) ? 1 : 0) - (isRegionHit(a) ? 1 : 0);
     if (rDiff !== 0) return rDiff;
-    const tDiff = tierRank(b.sourceTier) - tierRank(a.sourceTier);
+    const tDiff = tierRank(b) - tierRank(a);
     if (tDiff !== 0) return tDiff;
-    const scoreA = (a.completenessScore ?? 50) + (a.coverageCount ?? 1) * 8 + (a.importance_score ?? 7) * 3;
-    const scoreB = (b.completenessScore ?? 50) + (b.coverageCount ?? 1) * 8 + (b.importance_score ?? 7) * 3;
+    const scoreA = (a.completenessScore ?? 50) + (a.coverageCount ?? 1) * 10 + (a.importance_score ?? 7) * 3;
+    const scoreB = (b.completenessScore ?? 50) + (b.coverageCount ?? 1) * 10 + (b.importance_score ?? 7) * 3;
     if (scoreB !== scoreA) return scoreB - scoreA;
     return (Date.parse(b.publishedAt ?? '') || 0) - (Date.parse(a.publishedAt ?? '') || 0);
   });
@@ -437,4 +505,88 @@ export async function loadRecentExternalNewsPoolFromDb(
     minCompletenessScore: 30,
     limit,
   });
+}
+
+export interface CadenceDigestContext {
+  cadence: MagazineCadenceKind;
+  regionKeys: string[];
+  summaryLines: string[];
+  multiSourceClusterIds: string[];
+}
+
+/**
+ * v6 주기별 영속 롤업 소비기:
+ * - 주간(`weekly`): `weekly_market_digests`의 권역별 14일 통건물 실거래 요약 + 경매 요약 + 다중보도 화제 사건 로드
+ * - 월간(`monthly`): `monthly_market_snapshots`의 권역별 월별 실거래/금리 시계열 + 최상위 이슈 요약 로드
+ */
+export async function loadCadenceDigestContextFromDb(
+  db: MagazineDbClient,
+  opts: {
+    cadence: MagazineCadenceKind;
+    preferredRegions?: readonly string[];
+  },
+): Promise<CadenceDigestContext> {
+  const regionKeys = mapPreferredRegionsToStandardCodes(opts.preferredRegions);
+  const queryKeys = regionKeys.length > 0 ? Array.from(new Set([...regionKeys, 'seoul_all'])) : ['seoul_all'];
+  const summaryLines: string[] = [];
+  const multiSourceClusterIds: string[] = [];
+
+  try {
+    if (opts.cadence === 'weekly') {
+      const { data } = await db
+        .from('weekly_market_digests')
+        .select('week_label, region_key, tx_summary, top_events, coverage_stats')
+        .in('region_key', queryKeys)
+        .order('week_label', { ascending: false })
+        .limit(queryKeys.length);
+
+      for (const row of (data ?? []) as Array<Record<string, unknown>>) {
+        const rk = String(row.region_key ?? 'seoul_all');
+        const tx = (row.tx_summary ?? {}) as Record<string, unknown>;
+        const txCount = typeof tx.txCount14d === 'number' ? tx.txCount14d : 0;
+        const gfaMed = typeof tx.medianGfaPriceManwonPerPyeong === 'number' ? tx.medianGfaPriceManwonPerPyeong : null;
+        if (txCount > 0) {
+          summaryLines.push(
+            `[국토부 14일 통건물 실거래 · ${rk}] ${txCount}건 체결${gfaMed ? ` · 연면적 평당가 중앙값 ${gfaMed.toLocaleString('ko-KR')}만 원` : ''}`,
+          );
+        }
+        const events = Array.isArray(row.top_events) ? (row.top_events as Array<Record<string, unknown>>) : [];
+        for (const ev of events) {
+          if (typeof ev.coverageCount === 'number' && ev.coverageCount >= 2 && typeof ev.eventClusterId === 'string') {
+            multiSourceClusterIds.push(ev.eventClusterId);
+          }
+        }
+      }
+    } else if (opts.cadence === 'monthly') {
+      const { data } = await db
+        .from('monthly_market_snapshots')
+        .select('ym, region_key, tx_series, macro_series')
+        .in('region_key', queryKeys)
+        .order('ym', { ascending: false })
+        .limit(queryKeys.length);
+
+      for (const row of (data ?? []) as Array<Record<string, unknown>>) {
+        const rk = String(row.region_key ?? 'seoul_all');
+        const txSeries = Array.isArray(row.tx_series) ? (row.tx_series as Array<Record<string, unknown>>) : [];
+        const latestClosed = txSeries.find((pt) => !pt.isProvisional && typeof pt.txCount === 'number');
+        if (latestClosed) {
+          const ym = String(latestClosed.ym ?? row.ym ?? '');
+          const cnt = Number(latestClosed.txCount ?? 0);
+          const med = typeof latestClosed.gfaMedianManwon === 'number' ? latestClosed.gfaMedianManwon : null;
+          summaryLines.push(
+            `[국토부 월간 마감 실거래 · ${rk} ${ym}] 통건물 ${cnt}건${med ? ` · 연면적 평당가 중앙값 ${med.toLocaleString('ko-KR')}만 원` : ''}`,
+          );
+        }
+      }
+    }
+  } catch {
+    // 롤업 조회 실패 시 뉴스 풀만으로 안전 진행
+  }
+
+  return {
+    cadence: opts.cadence,
+    regionKeys,
+    summaryLines: Array.from(new Set(summaryLines)).slice(0, 4),
+    multiSourceClusterIds: Array.from(new Set(multiSourceClusterIds)),
+  };
 }

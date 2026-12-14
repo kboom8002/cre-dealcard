@@ -508,7 +508,7 @@ function buildBokLoanRateChart(
     regionLabel: hasLiveRates ? `금리 × ${shortRegionChip}` : regionLabel,
     chartType: 'bok_loan_rate_cap_spread',
     title: hasLiveRates
-      ? `기업 신규 대출금리(전국) 추이 vs ${rebOfficeRegion} 참고 수익률`
+      ? `기업 신규 대출금리(전국)와 ${rebOfficeRegion} 참고 수익률 비교`
       : `${rebOfficeRegion} 오피스 금리·수익률 비교 예시`,
     subtitle: hasLiveRates
       ? '한국은행 예금은행 기업대출금리(신규취급액, 전국 연 %) 공식 추이와 당사 권역 참고 수익률(총임대료 기준) 비교'
@@ -1153,14 +1153,21 @@ export function hydrateMonthlyChartsFromRpcRows(
     const completedPrev = series[completedPrevIdx];
     const completedLastYm = sortedRows[completedLastIdx].ym;
     const diff = completedLast.primaryValue - completedPrev.primaryValue;
+    const priorClosedSlice = series.slice(0, completedLastIdx).filter((s) => s.primaryValue > 0);
+    const priorAvg =
+      priorClosedSlice.length >= 3
+        ? priorClosedSlice.reduce((acc, s) => acc + s.primaryValue, 0) / priorClosedSlice.length
+        : null;
     const completedDeltaLabel =
-      diff > 0
-        ? `전월(${completedPrev.label}) 대비 +${diff}건`
-        : diff < 0
-          ? `전월(${completedPrev.label}) 대비 ${diff}건`
-          : `전월(${completedPrev.label})과 동일`;
+      completedLast.primaryValue <= 2 && priorAvg !== null && priorAvg >= 5 && diff < 0
+        ? `${priorClosedSlice[0].label}~${completedPrev.label} 월평균 ${priorAvg.toFixed(1)}건 대비 저점(${diff}건)`
+        : diff > 0
+          ? `전월(${completedPrev.label}) 대비 +${diff}건`
+          : diff < 0
+            ? `전월(${completedPrev.label}) 대비 ${diff}건`
+            : `전월(${completedPrev.label})과 동일`;
     const txRegionBadgeLabel =
-      regionKey === 'ybd' ? '영등포구(여의도 포함)' : preset.label;
+      regionKey === 'ybd' ? '영등포·여의도 권역' : preset.label;
     const txDistrictHeading =
       regionKey === 'ybd'
         ? '영등포구(여의도 포함)'

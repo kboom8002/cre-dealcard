@@ -15,6 +15,7 @@ import { finalizeAndSelfCriticIssueCardsV3 } from "@/domain/magazine/edition-pip
 import { filterPoolForExternalLlmInput } from "@/domain/magazine/publish-rights-gate";
 import {
   isNonCuratedLiveArticle,
+  loadCadenceDigestContext,
   loadStratifiedExternalNewsPool,
 } from "@/lib/magazine/external-news-service";
 import { CURATED_CHANNEL_POOL, type NewsPoolItem } from "@/domain/magazine/news-channels";
@@ -176,6 +177,10 @@ export async function POST(req: NextRequest) {
   const filteredSourceArticles = filterPoolForExternalLlmInput(
     rawSourcePool as unknown as Array<Record<string, unknown>>,
   ) as unknown as NewsPoolItem[];
+  const cadenceDigest = await loadCadenceDigestContext({
+    cadence,
+    preferredRegions,
+  });
   const { systemPrompt, userPrompt, factBookContext } = buildTf8AxiosClusterPrompt({
     cadence,
     cadenceLabel: cadence,
@@ -186,6 +191,7 @@ export async function POST(req: NextRequest) {
     toneStance,
     audienceRole,
     candidateIssues: baselineClusters,
+    cadenceDbContext: cadenceDigest.summaryLines,
   });
 
   try {

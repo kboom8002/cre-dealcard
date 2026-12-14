@@ -952,6 +952,9 @@ export function formatSingleLineTitle(raw: unknown, maxChars = 50): string {
   const cleaned = humanizeBuyerCopy(
     decodeBasicEntities(raw)
       .replace(/[\r\n]+/g, ' ')
+      .replace(/(\d+(?:\.\d+)?\s*배\s*이상)\s*↑/g, '$1 급증')
+      .replace(/↑/g, ' 상승')
+      .replace(/↓/g, ' 하락')
       .replace(/…|\.{2,}/g, ', ')
       .replace(/\s+/g, ' ')
       .replace(/,\s*,+/g, ',')
@@ -2088,20 +2091,34 @@ export function clusterArticlesIntoFiveIssues(
       score -= 18;
     }
 
-    // 서울·수도권 권역 브리핑에서 비수도권 지방 단독 기사(전남·광주·부산·대구 등)가 메인 슬롯을 잠식하지 않도록 감점
+    // 서울·수도권 권역 브리핑에서 비수도권 지방 단독 기사(창원·청주·대구 동성로·부산 등)가 메인 슬롯을 잠식하지 않도록 강하게 감점
+    const NON_CAPITAL_CITY_RE =
+      /(?:전남|전북|광주|부산|대구|대전|울산|경남|경북|충남|충북|강원|제주|창원|김해|진주|양산|거제|포항|구미|경주|안동|청주|충주|천안|아산|전주|군산|익산|여수|순천|목포|춘천|원주|강릉|속초|세종|동성로|대백\s*본점|성안길|해운대|광안리|서면|수성구|둔산동|상무지구)/;
     const hasCapitalFocus =
       expandedRegions.length === 0 ||
       expandedRegions.some((rk) =>
-        /서울|강남|서초|성수|왕십리|마포|홍대|합정|연남|종로|광화문|을지로|명동|중구|여의도|영등포|용산|송파|잠실|분당|판교|경기/.test(
+        /서울|강남|서초|성수|왕십리|마포|홍대|합정|연남|종로|광화문|을지로|명동|중구|여의도|영등포|용산|송파|잠실|강동|분당|판교|경기/.test(
           rk,
         ),
       );
     if (
       hasCapitalFocus &&
-      /(?:전남|전북|광주|부산|대구|대전|울산|경남|경북|충남|충북|강원|제주)/.test(item.title ?? '') &&
-      !/(?:서울|수도권|강남|서초|성수|마포|여의도|종로|중구|용산|송파|분당|판교)/.test(text)
+      NON_CAPITAL_CITY_RE.test(item.title ?? '') &&
+      !/(?:서울|수도권|강남|서초|성수|마포|여의도|종로|중구|용산|송파|강동|분당|판교|한국은행|국토부|OECD)/.test(item.title ?? '')
     ) {
-      score -= 22;
+      score -= 60;
+    }
+
+    // v6 Fact-Atom 밀도 점수: publisher_link_only 기사 중 검증 수치·행정단계·범위 팩트가 전무한 빈 기사는 강하게 후순위화하고,
+    // 검증 수치 2건 이상 보유한 데이터 기사는 우대한다.
+    if (item.factAtoms && item.factAtoms.version === 1) {
+      const mCnt = item.factAtoms.metrics.length;
+      const hasStageOrScope = Boolean(item.factAtoms.legalStage) || item.factAtoms.scopeNotes.length > 0;
+      if (mCnt === 0 && !hasStageOrScope) {
+        score -= 38;
+      } else if (mCnt >= 2) {
+        score += 12;
+      }
     }
 
     // 시장 전체 실거래·정책 기사 우대 / 단일 민간사 PR·주식 위주 상속 칼럼 후순위화
@@ -2151,8 +2168,45 @@ export function clusterArticlesIntoFiveIssues(
 
   const pushItem = (item: NewsPoolItem, isUserProvided = false) => {
     if (!isCreRelevantArticle({ title: item.title, summary: item.summary, topic: item.topic, url: item.url })) return;
+    // v6: 서울·수도권 권역 호에서는 창원·부산 등 지방 단독 도시 기사를 풀 단계에서 즉시 제외한다.
+    const isCapitalEdition =
+      expandedRegions.length > 0 &&
+      expandedRegions.some((rk) =>
+        /서울|강남|서초|성수|왕십리|마포|홍대|합정|연남|종로|광화문|을지로|명동|중구|여의도|영등포|용산|송파|잠실|강동|분당|판교|경기/.test(
+          rk,
+        ),
+      );
+    if (
+      isCapitalEdition &&
+      /(?:전남|전북|광주|부산|대구|대전|울산|경남|경북|충남|충북|강원|제주|창원|김해|진주|양산|거제|포항|구미|경주|안동|청주|충주|천안|아산|전주|군산|익산|여수|순천|목포|춘천|원주|강릉|속초|세종|동성로|대백\s*본점|성안길|해운대|광안리|서면|수성구|둔산동|상무지구)/.test(
+        String(item.title ?? ''),
+      ) &&
+      !/(?:서울|수도권|강남|서초|성수|마포|여의도|종로|중구|용산|송파|강동|분당|판교|한국은행|국토부|OECD)/.test(
+        String(item.title ?? ''),
+      )
+    ) {
+      return;
+    }
     const isCurated = Boolean(item.isCuratedFallback || /^curated-/i.test(String(item.id ?? '')));
     if (isCurated && opts.allowCuratedFill !== true) return;
+    // v6 저작권 방화벽 팩트 하한선: publisher_link_only 기사 중 실질 CRE 수치(금액·비율·면적·층수·건수·배율),
+    // 행정단계(수정가결·본PF 등), 범위 팩트가 전무한 빈 기사는 LLM이 일반론("성수동에는 건물이 있습니다")을
+    // 쓰게 만들므로 발행 풀에서 즉시 제외한다.
+    if (
+      !isCurated &&
+      item.licenseKind === 'publisher_link_only' &&
+      item.factAtoms &&
+      item.factAtoms.version === 1
+    ) {
+      const hasSubstantiveMetric = item.factAtoms.metrics.some((m) =>
+        /(?:조|억|만\s*원|%포인트|%p|%|bp|㎡|평|층|가구|건|배|개국)/.test(m.unit),
+      );
+      const hasAnyFact =
+        hasSubstantiveMetric ||
+        Boolean(item.factAtoms.legalStage) ||
+        item.factAtoms.scopeNotes.length > 0;
+      if (!hasAnyFact) return;
+    }
     if (
       opts.enforceLiveFreshness &&
       !isCurated &&
@@ -2347,6 +2401,20 @@ export function clusterArticlesIntoFiveIssues(
       const matchesLocal = expandedRegions.some((rk) => rk.length >= 2 && hay.includes(rk));
       if (!matchesLocal && FOREIGN_SUBZONE_RE.test(String(item.title ?? ''))) {
         return false;
+      }
+    }
+    // Policy 3-B (v6): 타 권역 지명이 제목에 명시된 기사는 최소 건수 확보 이후 한 호당 최대 1건으로 제한
+    if (opts.allowVariableCount && expandedRegions.length > 0) {
+      const isForeignTitled = (it: NewsPoolItem): boolean => {
+        const t = String(it.title ?? '');
+        if (!FOREIGN_SUBZONE_RE.test(t)) return false;
+        return !expandedRegions.some((rk) => rk.length >= 2 && t.includes(rk));
+      };
+      if (isForeignTitled(item)) {
+        const foreignCount = clusters.filter((c) => isForeignTitled(c.primary)).length;
+        if (foreignCount >= 1 && clusters.length >= minVariableCount) {
+          return false;
+        }
       }
     }
     return true;
@@ -2635,7 +2703,11 @@ export function clusterArticlesIntoFiveIssues(
       ...(isCurated ? ['참고 예시'] : []),
       ...(isCurated
         ? []
-        : [primary.source, ...related.map((r) => r.source)].map((s) => {
+        : [
+            primary.source,
+            ...(Array.isArray(primary.clusterSources) ? primary.clusterSources.map((cs) => cs.source) : []),
+            ...related.map((r) => r.source),
+          ].map((s) => {
             const cleaned = typeof s === 'string' ? s.trim() : '';
             if (!cleaned || /네이버뉴스/i.test(cleaned)) {
               return inferPublisherFromUrl(primary.url);
@@ -2643,6 +2715,9 @@ export function clusterArticlesIntoFiveIssues(
             if (/^https?:\/\//i.test(cleaned)) {
               return inferPublisherFromUrl(cleaned) || inferPublisherFromUrl(primary.url);
             }
+            if (/^Hankyung\s*RE$/i.test(cleaned)) return '한국경제 부동산';
+            if (/^Hankyung$/i.test(cleaned)) return '한국경제';
+            if (/^Maeil\s*Business/i.test(cleaned)) return '매일경제';
             return cleaned;
           })),
     ].filter(Boolean);
@@ -2679,7 +2754,11 @@ export function clusterArticlesIntoFiveIssues(
       ...(publishedAtYmd ? { publishedAtYmd } : {}),
       ...(isCurated ? { isCuratedFallback: true } : {}),
       ...(isMustCarryCluster(cluster) ? { mustCarry: true } : {}),
-      articleCount: 1 + related.length,
+      articleCount: Math.max(
+        1 + related.length,
+        primary.coverageCount ?? 1,
+        Array.isArray(primary.clusterSources) ? primary.clusterSources.length : 1,
+      ),
     };
   });
 }

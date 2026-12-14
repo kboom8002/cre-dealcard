@@ -18,6 +18,10 @@ import {
   isCreRelevantArticle,
   type SpecificNewsChannelId,
 } from "@/domain/magazine/news-channels";
+import {
+  classifyNewsLicenseKind,
+  findVerbatimCopyOverlap,
+} from "@/domain/magazine/fact-atoms";
 import { validateBlindPoints } from "@/lib/deal-card/blind-guard";
 import { toKstDate } from "@/lib/magazine/kst";
 import {
@@ -201,6 +205,9 @@ export function lintNewsletterRecordV2(
     if (/v2026-H2|가정\s*대출|표준\s*건축비|표준\s*평균/.test(labelStr)) {
       push("L0-NL-02", `chart[${i}]`, "P0", labelStr, "내부 버전 코드(v2026-H2) 또는 금지된 가정치/표준건축비/표준평균 라벨이 노출되었습니다.");
     }
+    if (/\bvs\b/i.test(ch.title)) {
+      push("L0-NL-02", `chart[${i}].title`, "P0", ch.title, "한국어 지면 차트 제목에 영어 약어 'vs'가 노출되었습니다 ('와 ... 비교' 사용 필수).");
+    }
     if (/\(가정치\)/.test(`${ch.highlightMetric?.value ?? ""} ${ch.highlightMetric?.deltaText ?? ""}`)) {
       push(
         "L0-NL-02",
@@ -267,6 +274,27 @@ export function lintNewsletterRecordV2(
   if (NL_UNIT_DISTORTION_RE.test(allCopy)) {
     const m = allCopy.match(NL_UNIT_DISTORTION_RE);
     push("L0-NL-04", "allCopy", "P0", m?.[0] ?? "", "금리·배수·비용 범위 또는 임대 순수입 단위 왜곡이 검출되었습니다.");
+  }
+  if (
+    /(?:재산세·상속세[^.\n]{0,28}OECD|OECD[^.\n]{0,28}재산세·상속세)/.test(allCopy) &&
+    !/재산\s*관련\s*세/.test(allCopy)
+  ) {
+    push(
+      "L0-NL-04",
+      "allCopy",
+      "P0",
+      "재산세·상속세 OECD",
+      "OECD 재산 관련 세수 통계(취득세·증권거래세·재산세·상증세 합계)를 '재산세·상속세'만으로 축소 왜곡했습니다.",
+    );
+  }
+  if (/(\d+%|\s*이상)(?:가|이)\s+[가-힣·]+(?:가|이)\s+차지했습니다/.test(allCopy)) {
+    push(
+      "L0-NL-04",
+      "allCopy",
+      "P0",
+      allCopy.match(/(\d+%|\s*이상)(?:가|이)\s+[가-힣·]+(?:가|이)\s+차지했습니다/)?.[0] ?? "",
+      "이중 주격 조사 비문('...가 ...가 차지했습니다')이 검출되었습니다.",
+    );
   }
   const hasPartialScopeSource = (nl.rawCandidateArticles || []).some((art) => {
     const srcText = `${art.title} ${art.summary}`;
@@ -367,6 +395,9 @@ export function lintNewsletterRecordV2(
   }
 
   // L0-NL-07: Overmasking / broken tokens / raw URLs / same-sentence zone dup
+  if (/[↑↓]/.test(`${nl.headline} ${nl.unitIssues.map((u) => u.title).join(" ")}`)) {
+    push("L0-NL-07", "titles", "P0", nl.headline, "제목에 화살표 기호(↑/↓)가 남아 있습니다 (완결 한국어 서술 사용 필수).");
+  }
   const brokenMatch = NL_BROKEN_OVERMASK_PATTERNS.map((re) => allCopy.match(re)).find(Boolean);
   if (brokenMatch) {
     push("L0-NL-07", "allCopy", "P0", brokenMatch[0] ?? "", "과잉 마스킹 어절 중복, 교차도로 폭 직출, OO플레이스홀더, URL 노출 또는 말줄임표가 검출되었습니다.");
@@ -384,6 +415,18 @@ export function lintNewsletterRecordV2(
       allowedPressTokens.add(rawSrc);
       const basePress = rawSrc.split(/\s+/)[0];
       if (basePress) allowedPressTokens.add(basePress);
+    }
+    if (Array.isArray(art.clusterSources)) {
+      for (const cs of art.clusterSources) {
+        const csSrc = String(cs?.source ?? "").trim();
+        if (csSrc) {
+          allowedPressTokens.add(csSrc);
+          const baseCs = csSrc.split(/\s+/)[0];
+          if (baseCs) allowedPressTokens.add(baseCs);
+        }
+        const csPub = inferPublisherFromUrl(cs?.url);
+        if (csPub) allowedPressTokens.add(csPub);
+      }
     }
   }
   const MAJOR_PRESS_RE =
@@ -440,8 +483,8 @@ export function lintNewsletterRecordV2(
   if (isNarrativeBnikka(headlineTrim)) {
     push("L0-NL-08", "headline", "P0", headlineTrim, "표지 제목은 서술문 종결(~습니다/~입니다/~ㅂ니다) 대신 간결한 체언형이어야 합니다.");
   }
-  if (/(?:일부가|일부를|단일|넘어)$|(?:\s|^)차$|(?:약\s*)?\d[\d,.]*\s*(?:조|억|만)(?:\s*원)?$/.test(headlineTrim)) {
-    push("L0-NL-08", "headline", "P0", headlineTrim, "표지 제목이 미완결 어절·금액('일부가'/'단일'/'넘어'/'차'/'2,700억')에서 절단되었습니다.");
+  if (/(?:일부가|일부를|단일|넘어|금리차)$|(?:\s|^)차$|(?:약\s*)?\d[\d,.]*\s*(?:조|억|만)(?:\s*원)?$/.test(headlineTrim)) {
+    push("L0-NL-08", "headline", "P0", headlineTrim, "표지 제목이 미완결 어절·금액('일부가'/'단일'/'넘어'/'금리차'/'2,700억')에서 절단되었습니다.");
   }
   if (
     /\d+(?:\.\d+)?\s*(?:%포인트|%p|%)$/.test(headlineTrim) &&
@@ -455,6 +498,22 @@ export function lintNewsletterRecordV2(
     if (normHead === normFirst) {
       push("L0-NL-08", "headline", "P0", headlineTrim, "표지 제목이 1번 이슈 제목과 글자 그대로 중복됩니다.");
     }
+  }
+  const has40BreakthroughSrc = (nl.rawCandidateArticles || []).some((a) =>
+    /40%\s*(?:돌파|초과|넘)/.test(`${a.title} ${a.summary}`),
+  );
+  if (has40BreakthroughSrc && /40%\s*차지/.test(headlineTrim)) {
+    push("L0-NL-08", "headline", "P0", headlineTrim, "원문의 '40% 돌파/초과' 통계를 '40% 차지'로 축소 왜곡했습니다.");
+  }
+  if (/59층안에/.test(allCopy)) {
+    push("L0-NL-09", "allCopy", "P0", "59층안에", "중의적 압축 표현('59층안에')이 포함되었습니다 ('59층 재건축안에' 사용 필수).");
+  }
+  const missingNounMatch = allCopy.match(/[가-힣]{1,6}(?:은|는|이|가|을|를)\s+입니다[.!?]?/);
+  if (missingNounMatch) {
+    push("L0-NL-09", "allCopy", "P0", missingNounMatch[0], "숫자·서술어 탈락으로 조사 뒤에 바로 '입니다'가 이어지는 깨진 문장이 검출되었습니다.");
+  }
+  if (/제공된\s*(?:자료|후보)(?:에|에서|상)\s*(?:비교\s*기준은\s*없|근거가\s*없|인물\s*관련\s*내용을\s*제외)|독립적인\s*사실을\s*확인할\s*수\s*없|독립\s*정보\s*부족/.test(allCopy)) {
+    push("L0-NL-09", "allCopy", "P0", "제공된 자료/후보 메타 거부 문구", "프롬프트 내부 방어/거부 문구가 고객 본문에 누출되었습니다.");
   }
 
   // v5 R3: 한국어 받침-조사(을/를) 결정론적 L0 P0 검증기 — "60세 이상를 넘었습니다"류 비문 원천 차단
@@ -678,6 +737,27 @@ export function lintNewsletterRecordV2(
           "미근거 임차 안정성 단정 차단(v5 R3): 계약 만기·연체 이력 근거 없이 '임차 구성이 안정적입니다'로 단정했습니다.",
         );
       }
+      if (/외관만\s*리모델링/.test(comment) && !/외관만/.test(dc.rawWildMemo)) {
+        push(
+          "L0-NL-10",
+          `dealComments[${deal.id}]`,
+          "P0",
+          comment,
+          "배타 조사 단정 차단(v6): 원문에 없는 '외관만 리모델링' 배타 단정('만')이 포함되었습니다.",
+        );
+      }
+      if (
+        /(?:지하\s*)?B1\s*~\s*B\d[^.\n]{0,20}미확인/.test(dc.rawWildMemo) &&
+        /지하층[^.\n]{0,28}(?:CA|비밀유지)[^.\n]{0,20}확인할\s*수/.test(comment)
+      ) {
+        push(
+          "L0-NL-10",
+          `dealComments[${deal.id}]`,
+          "P0",
+          comment,
+          "미확인 정보 확인 약속 차단(v6): 원문 '미확인' 지하층을 CA 체결 후 확인할 수 있다고 확대 약속했습니다.",
+        );
+      }
     }
   }
   if (
@@ -685,6 +765,73 @@ export function lintNewsletterRecordV2(
     /(?:현장에서\s*실사|잔금\s*후\s*즉시\s*(?:사옥\s*)?입주\s*가능|매수\s*검토)/.test(commentText)
   ) {
     push("L0-NL-10", "dealComments", "P0", commentText, "건물주(owner) 뉴스레터에 매수자 실사·즉시입주 권유 문구가 포함되었습니다.");
+  }
+
+  // L0-NL-12 (v6): 브리핑 ↔ 이슈 제목·첫 문장 복붙 방지 (어절 Jaccard >= 0.80 차단)
+  const tokSet = (s: string) =>
+    new Set((String(s ?? "").match(/[가-힣A-Za-z0-9]{2,}/g) ?? []).map((t) => t.toLowerCase()));
+  for (let bi = 0; bi < briefingParsed.items.length; bi += 1) {
+    const bTokens = tokSet(briefingParsed.items[bi]);
+    if (bTokens.size < 4) continue;
+    for (let ui = 0; ui < nl.unitIssues.length; ui += 1) {
+      const firstSent = nl.unitIssues[ui].brief.split(/(?<=[.!?])\s+/)[0] ?? "";
+      for (const cmp of [nl.unitIssues[ui].title, firstSent]) {
+        const cTokens = tokSet(cmp);
+        if (cTokens.size < 4) continue;
+        let inter = 0;
+        for (const t of bTokens) if (cTokens.has(t)) inter += 1;
+        const union = bTokens.size + cTokens.size - inter;
+        if (union > 0 && inter / union >= 0.82) {
+          push(
+            "L0-NL-12",
+            `briefing[${bi}]`,
+            "P0",
+            briefingParsed.items[bi],
+            `브리핑 ${bi + 1}번 줄이 이슈 ${ui + 1}번 문장과 거의 동일하게 복제되었습니다(Jaccard=${(inter / union).toFixed(2)}).`,
+          );
+          break;
+        }
+      }
+    }
+  }
+
+  // L0-NL-13 (v6): 저작권 방화벽 — Fact-Atom 내부 라벨 누출 및 publisher_link_only 원문 요약 10어절 이상 연속 직복제 차단
+  const generatedNewsBody = [
+    nl.headline,
+    nl.briefingBody,
+    ...nl.unitIssues.map((u) => `${u.title} ${u.brief}`),
+  ].join(" ");
+  const factAtomLeakMatch = generatedNewsBody.match(
+    /(?:주체|유형|검증수치|적용범위|역할·분모)=|교차보도\(\d+[건곳]\)|\[비저작성\s*정형\s*팩트\s*원자\]/,
+  );
+  if (factAtomLeakMatch) {
+    push(
+      "L0-NL-13",
+      "factAtomLeak",
+      "P0",
+      factAtomLeakMatch[0],
+      `Fact-Atom 내부 프롬프트 라벨(${factAtomLeakMatch[0]})이 최종 뉴스레터 문구에 누출되었습니다.`,
+    );
+  }
+  for (const art of nl.rawCandidateArticles || []) {
+    const lic = classifyNewsLicenseKind({
+      source: art.source,
+      url: art.url,
+      title: art.title,
+      summary: art.summary,
+    });
+    if (lic !== "publisher_link_only") continue;
+    const copiedSpan = findVerbatimCopyOverlap(art.summary, generatedNewsBody, 10);
+    if (copiedSpan) {
+      push(
+        "L0-NL-13",
+        "copyright",
+        "P0",
+        copiedSpan,
+        `저작권 방화벽 위반: 언론사 기사(${art.source}) 원문 요약 10어절 이상이 그대로 복제되었습니다.`,
+      );
+      break;
+    }
   }
 
   return violations;

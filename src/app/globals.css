@@ -1214,7 +1214,14 @@ select {
 }
 [data-font-scale="xlarge"] .monthly-stat-axis-ref,
 [data-reader-scale="xlarge"] .monthly-stat-axis-ref {
-  display: none;
+  display: block !important;
+  order: 3;
+  flex-basis: 100%;
+  text-align: center;
+  font-size: 18px !important;
+  font-weight: 800;
+  color: #312e81;
+  padding-top: 2px;
 }
 [data-font-scale="xlarge"] .axios-brief-lead,
 [data-reader-scale="xlarge"] .axios-brief-lead {
@@ -1332,8 +1339,8 @@ select {
 }
 [data-font-scale="xlarge"] .nl-deal-quad-cell span,
 [data-reader-scale="xlarge"] .nl-deal-quad-cell span {
-  font-size: 18px !important;
-  letter-spacing: -0.05em;
+  font-size: 19px !important;
+  letter-spacing: -0.02em;
   line-height: 1.25;
   display: block !important;
   -webkit-line-clamp: unset !important;

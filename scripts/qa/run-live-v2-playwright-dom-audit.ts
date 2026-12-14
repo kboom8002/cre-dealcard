@@ -484,6 +484,13 @@ async function main(): Promise<void> {
                 );
               }
             }
+            for (const refEl of Array.from(root.querySelectorAll<HTMLElement>(".monthly-stat-axis-ref"))) {
+              if (window.getComputedStyle(refEl).display === "none") {
+                xlargeHeaderWraps.push(
+                  `21px 차트 기준선 라벨 숨김(display:none): "${(refEl.textContent || "").trim()}"`,
+                );
+              }
+            }
           }
 
           const hierarchyInversions: Array<{ title: string; titlePx: number; briefPx: number }> = [];

@@ -50,6 +50,7 @@ export interface LiveSourceArticleProvenance {
   publishedAt?: string;
   channel: string;
   fetchOrigin: "naver_api" | "google_rss" | "press_rss" | "supabase_db";
+  clusterSources?: Array<{ source: string; url?: string }>;
 }
 
 export interface LiveDealCardCaseRecord {

@@ -16,6 +16,23 @@ import {
   type SpecificNewsChannelId,
 } from "@/domain/magazine/news-channels";
 import { detectStandardRegions } from "./collector-regions";
+import {
+  classifyNewsLicenseKind,
+  detectCompetitorPrArticle,
+  extractStructuredFactAtoms,
+  type NewsLicenseKind,
+  type StructuredFactAtoms,
+} from "@/domain/magazine/fact-atoms";
+
+export {
+  classifyNewsLicenseKind,
+  detectCompetitorPrArticle,
+  extractStructuredFactAtoms,
+  formatFactAtomsForLlm,
+  type ClusterSourceEntry,
+  type NewsLicenseKind,
+  type StructuredFactAtoms,
+} from "@/domain/magazine/fact-atoms";
 
 export type NewsSourceTier = "official_kogl1" | "research_house" | "media_meta";
 export type NewsSourceKind = "official_notice" | "press";
@@ -44,6 +61,9 @@ export interface ArticleFactCard {
   eventDate: string | null;
   completenessScore: number;
   rejectReasons: string[];
+  licenseKind: NewsLicenseKind;
+  isCompetitorPr: boolean;
+  factAtoms: StructuredFactAtoms;
 }
 
 const OFFICIAL_KOGL1_SOURCE_RE =
@@ -314,6 +334,31 @@ export function evaluateArticleFactCard(params: {
   }
 
   const completenessScore = Math.max(0, Math.min(100, score));
+  const licenseKind = classifyNewsLicenseKind({
+    source: params.source,
+    url: params.url,
+    title,
+    summary: body,
+    sourceTier,
+  });
+  const isCompetitorPr = detectCompetitorPrArticle({
+    title,
+    summary: body,
+    source: params.source,
+  });
+  if (isCompetitorPr) rejectReasons.push("COMPETITOR_PR");
+  if (licenseKind === "kogl_type4_restricted") rejectReasons.push("KOGL4_RESTRICTED");
+
+  const factAtoms = extractStructuredFactAtoms({
+    title,
+    summary: body,
+    source: params.source,
+    url: params.url,
+    channel,
+    publishedAt: params.publishedAt,
+    sourceTier,
+    explicitLicenseKind: licenseKind,
+  });
 
   return {
     sourceTier,
@@ -327,5 +372,8 @@ export function evaluateArticleFactCard(params: {
     eventDate,
     completenessScore,
     rejectReasons,
+    licenseKind,
+    isCompetitorPr,
+    factAtoms,
   };
 }

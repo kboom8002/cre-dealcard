@@ -164,9 +164,36 @@ export function normalizeBrokerPreferences(raw: unknown): BrokerNewsletterPrefer
   };
 }
 
+const DISTRICT_SUBZONE_SYNONYMS: Record<string, readonly string[]> = {
+  강남: ["강남", "역삼", "삼성", "대치", "테헤란로", "논현", "신사", "압구정", "청담", "수서", "개포", "도곡", "GBD"],
+  서초: ["서초", "반포", "방배", "양재", "교대", "잠원"],
+  마포: ["마포", "홍대", "합정", "연남", "동교", "서교", "상수", "망원", "공덕", "상암"],
+  홍대: ["마포", "홍대", "합정", "연남", "동교", "서교", "상수", "망원"],
+  합정: ["마포", "홍대", "합정", "서교", "망원", "상수"],
+  서교: ["마포", "홍대", "합정", "서교", "연남", "망원"],
+  성수: ["성수", "성동", "왕십리", "뚝섬", "서울숲", "금호", "옥수"],
+  성동: ["성수", "성동", "왕십리", "뚝섬", "서울숲", "금호", "옥수"],
+  서울숲: ["성수", "성동", "뚝섬", "서울숲"],
+  광진: ["광진", "건대", "구의", "자양", "화양"],
+  여의도: ["여의도", "영등포", "YBD", "국회의사당"],
+  영등포: ["여의도", "영등포", "당산", "문래", "양평", "YBD"],
+  종로: ["종로", "광화문", "북촌", "서촌", "삼청동", "인사동", "경희궁길", "종각", "CBD"],
+  중구: ["중구", "을지로", "명동", "충무로", "신당", "시청", "CBD"],
+  용산: ["용산", "한남", "이태원", "삼각지", "신용산", "전자상가", "서울역"],
+  한남: ["용산", "한남", "이태원", "삼각지"],
+  송파: ["송파", "잠실", "문정", "가락", "방이", "석촌", "풍납", "신천"],
+  잠실: ["송파", "잠실", "문정", "가락", "방이", "석촌", "신천"],
+  강동: ["강동", "천호", "길동", "둔촌", "고덕", "명일", "암사"],
+  분당: ["분당", "판교", "성남", "정자", "서현", "수내"],
+  판교: ["분당", "판교", "성남", "정자"],
+};
+
 /**
  * 권역 라벨 목록(예: ["강남·서초", "마포·홍대·합정", "동교동"])을
  * 클러스터링 및 프롬프트 매칭용 세부 행정동/권역 키워드 배열로 확장합니다.
+ * - 정확한 권역 프리셋("종로·중구·용산")을 지정한 경우에만 광역 프리셋 전체를 확장하고,
+ *   단일 자치구/권역("용산", "송파", "성수")을 지정한 경우에는 인접 타 자치구("종로", "강동", "광진")로
+ *   과잉 확장하지 않고 해당 자치구 내부 하위 지명만 정밀 확장합니다(v6 Policy 3-B).
  */
 export function expandRegionKeywords(regions: readonly string[]): string[] {
   const result = new Set<string>();
@@ -190,12 +217,30 @@ export function expandRegionKeywords(regions: readonly string[]): string[] {
       }
     }
 
-    const matchedPresets = BROKER_REGION_PRESETS.filter(
-      (p) =>
-        p.label === trimmed ||
-        p.id === trimmed ||
-        p.shortLabel === trimmed ||
-        p.keywords.some((kw) => candidateTerms.has(kw)),
+    const exactPresets = BROKER_REGION_PRESETS.filter(
+      (p) => p.label === trimmed || p.id === trimmed || p.shortLabel === trimmed,
+    );
+    if (exactPresets.length > 0) {
+      for (const preset of exactPresets) {
+        for (const kw of preset.keywords) {
+          result.add(kw);
+        }
+      }
+      continue;
+    }
+
+    let matchedDistrict = false;
+    for (const term of candidateTerms) {
+      const subzones = DISTRICT_SUBZONE_SYNONYMS[term];
+      if (subzones) {
+        matchedDistrict = true;
+        for (const kw of subzones) result.add(kw);
+      }
+    }
+    if (matchedDistrict) continue;
+
+    const matchedPresets = BROKER_REGION_PRESETS.filter((p) =>
+      p.keywords.some((kw) => candidateTerms.has(kw)),
     );
     for (const preset of matchedPresets) {
       for (const kw of preset.keywords) {
