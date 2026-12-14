@@ -1572,9 +1572,9 @@ export function WorkspaceShell({
                           openPreviewDrawer({ triggerEl: e.currentTarget });
                         }
                       }}
-                      className="min-h-[44px] px-3 rounded-lg border border-[#CBD5E1] bg-white hover:bg-slate-50 text-sm font-bold text-[#0F172A] cursor-pointer"
+                      className="lg:hidden min-h-[44px] px-3 rounded-lg border border-[#CBD5E1] bg-white hover:bg-slate-50 text-sm font-bold text-[#0F172A] cursor-pointer"
                     >
-                      {previewDrawerLabel} 보기
+                      {mobileTabLabels.preview} 탭으로 →
                     </button>
                   )}
                   <div className="w-full min-w-0">{primaryActionSlot}</div>
@@ -1605,9 +1605,9 @@ export function WorkspaceShell({
                         openPreviewDrawer({ triggerEl: e.currentTarget });
                       }
                     }}
-                    className="min-h-[44px] px-3 rounded-lg border border-[#CBD5E1] bg-slate-50 hover:bg-slate-100 text-sm font-bold text-[#0F172A] whitespace-nowrap shrink-0 cursor-pointer"
+                    className="lg:hidden min-h-[44px] px-3 rounded-lg border border-[#CBD5E1] bg-slate-50 hover:bg-slate-100 text-sm font-bold text-[#0F172A] whitespace-nowrap shrink-0 cursor-pointer"
                   >
-                    {previewDrawerLabel} 보기
+                    {mobileTabLabels.preview} 탭으로 →
                   </button>
                 )}
                 <div className="flex-1 min-w-0">{primaryActionSlot}</div>

@@ -875,7 +875,7 @@ export function RentRollGrid({
               data-testid="rent-roll-area-unit-sqm"
               aria-pressed={effectiveAreaUnit === "sqm"}
               onClick={() => handleSetAreaUnit("sqm")}
-              className={`min-h-[34px] px-2.5 py-0.5 rounded text-sm font-bold cursor-pointer transition ${
+              className={`min-h-[44px] px-3 py-1 rounded text-sm font-bold cursor-pointer transition ${
                 effectiveAreaUnit === "sqm"
                   ? "bg-[#1D4ED8] text-white"
                   : "text-[#475569] hover:bg-slate-100"
@@ -888,7 +888,7 @@ export function RentRollGrid({
               data-testid="rent-roll-area-unit-pyeong"
               aria-pressed={effectiveAreaUnit === "pyeong"}
               onClick={() => handleSetAreaUnit("pyeong")}
-              className={`min-h-[34px] px-2.5 py-0.5 rounded text-sm font-bold cursor-pointer transition ${
+              className={`min-h-[44px] px-3 py-1 rounded text-sm font-bold cursor-pointer transition ${
                 effectiveAreaUnit === "pyeong"
                   ? "bg-[#1D4ED8] text-white"
                   : "text-[#475569] hover:bg-slate-100"
@@ -1632,7 +1632,7 @@ export function RentRollGrid({
                               setContextMenuRowIdx(null);
                               insertRowAt(idx);
                             }}
-                            className="min-h-[40px] px-2.5 py-1 rounded-md text-left text-sm font-bold text-[#1D1D1F] hover:bg-slate-100 cursor-pointer whitespace-nowrap"
+                            className="min-h-[44px] px-2.5 py-1 rounded-md text-left text-sm font-bold text-[#1D1D1F] hover:bg-slate-100 cursor-pointer whitespace-nowrap"
                           >
                             ↑ 위에 행 추가
                           </button>
@@ -1645,7 +1645,7 @@ export function RentRollGrid({
                             }}
                             title={`${row.floor || `${idx + 1}층`}에 호실 추가`}
                             aria-label={`${row.floor || `${idx + 1}층`} 호실 추가`}
-                            className="min-h-[40px] px-2.5 py-1 rounded-md text-left text-sm font-extrabold text-[#1D4ED8] hover:bg-blue-50 cursor-pointer whitespace-nowrap"
+                            className="min-h-[44px] px-2.5 py-1 rounded-md text-left text-sm font-extrabold text-[#1D4ED8] hover:bg-blue-50 cursor-pointer whitespace-nowrap"
                           >
                             +{row.floor || `${idx + 1}F`} 호실 추가
                           </button>
@@ -1656,7 +1656,7 @@ export function RentRollGrid({
                               setContextMenuRowIdx(null);
                               duplicateRowAt(idx);
                             }}
-                            className="min-h-[40px] px-2.5 py-1 rounded-md text-left text-sm font-bold text-[#334155] hover:bg-slate-100 cursor-pointer whitespace-nowrap"
+                            className="min-h-[44px] px-2.5 py-1 rounded-md text-left text-sm font-bold text-[#334155] hover:bg-slate-100 cursor-pointer whitespace-nowrap"
                           >
                             ⧉ 행 복제
                           </button>
@@ -1668,7 +1668,7 @@ export function RentRollGrid({
                               setContextMenuRowIdx(null);
                               handleDeleteRow(idx);
                             }}
-                            className={`min-h-[40px] px-2.5 py-1 rounded-md text-left text-sm font-bold cursor-pointer whitespace-nowrap ${
+                            className={`min-h-[44px] px-2.5 py-1 rounded-md text-left text-sm font-bold cursor-pointer whitespace-nowrap ${
                               rows.length <= 1
                                 ? "text-[#CBD5E1] cursor-not-allowed"
                                 : "text-[#991B1B] hover:bg-[#FEE2E2]"

@@ -197,7 +197,7 @@ export function NewsletterTitleStepPanel({
             data-testid="newsletter-settings-toggle-btn"
             aria-expanded={isSettingsOpen}
             onClick={() => setIsSettingsOpen((prev) => !prev)}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-[#F8FAFC] hover:bg-[#F1F5F9] px-3 py-1 text-sm font-bold text-[#334155] transition cursor-pointer shrink-0 whitespace-nowrap"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-[#F8FAFC] hover:bg-[#F1F5F9] px-3 py-1.5 text-sm font-bold text-[#334155] transition cursor-pointer shrink-0 whitespace-nowrap"
           >
             <SlidersHorizontal className="h-4 w-4 text-[#475569]" aria-hidden="true" />
             <span>{isSettingsOpen ? "설정 접기 ▴" : "날짜·주기·지역 설정 ▾"}</span>
@@ -220,7 +220,7 @@ export function NewsletterTitleStepPanel({
                     type="button"
                     data-testid={`newsletter-inline-cadence-${cKey}`}
                     onClick={() => onChangeCadence(cKey)}
-                    className={`min-h-[40px] rounded-md border px-3 py-1 text-sm font-bold transition cursor-pointer ${
+                    className={`min-h-[44px] rounded-md border px-3 py-1.5 text-sm font-bold transition cursor-pointer ${
                       active
                         ? "border-[#1D4ED8] bg-blue-50 text-[#1E3A8A]"
                         : "border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F8FAFC]"
@@ -324,7 +324,7 @@ export function NewsletterTitleStepPanel({
               <span className="text-sm font-bold text-[#334155]">표지 시장 분위기 (선택)</span>
               <label
                 htmlFor="newsletter-show-market-temp-badge"
-                className="inline-flex min-h-[36px] items-center gap-1.5 text-sm font-bold text-[#334155] cursor-pointer"
+                className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-bold text-[#334155] cursor-pointer"
               >
                 <input
                   id="newsletter-show-market-temp-badge"
@@ -351,7 +351,7 @@ export function NewsletterTitleStepPanel({
                     type="button"
                     aria-pressed={isSelected}
                     onClick={() => onChangeMarketTemp(isSelected ? null : temp)}
-                    className={`min-h-[40px] rounded-md border px-2 py-1 text-sm font-bold flex items-center justify-center gap-1 cursor-pointer ${
+                    className={`min-h-[44px] rounded-md border px-2 py-1.5 text-sm font-bold flex items-center justify-center gap-1 cursor-pointer ${
                       isSelected
                         ? "border-[#1D4ED8] bg-blue-50 text-[#1E3A8A]"
                         : "border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F8FAFC]"

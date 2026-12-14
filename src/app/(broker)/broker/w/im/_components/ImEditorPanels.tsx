@@ -686,7 +686,7 @@ export function ImEditorPanels({
           {
             key: "media_publish",
             testId: "im-editor-tab-media_publish",
-            label: "4. 사진·완성",
+            label: "4. 사진·발행",
             srLabel: "4단계 사진·위치·만들기",
             done: photoNames.length > 0 || photoEntries.length > 0,
           },

@@ -4066,6 +4066,16 @@ function DealCardsWorkspaceInner() {
     />
   );
 
+  const missingDealCardCoreFields: string[] = [];
+  if (!effectiveCard4.region?.trim()) missingDealCardCoreFields.push("지역");
+  if (!effectiveCard4.use?.trim()) missingDealCardCoreFields.push("용도");
+  if (!effectiveCard4.area?.trim()) missingDealCardCoreFields.push("면적");
+  if (!effectiveCard4.priceBand?.trim()) missingDealCardCoreFields.push("가격");
+  const preGenerationSendLabel =
+    missingDealCardCoreFields.length > 0
+      ? `${missingDealCardCoreFields.join("·")} 입력 후 보내기`
+      : "지역·용도·면적·가격 입력 후 보내기";
+
   const primaryActionSlot = (
     <div className={isDealCardPreGeneration ? "hidden xl:block space-y-1.5" : "space-y-1.5"}>
       {!isDealCardPreGeneration && !isTargetMissing && (
@@ -4130,7 +4140,7 @@ function DealCardsWorkspaceInner() {
           {isTargetMissing
             ? "매물을 먼저 선택해 주세요"
             : isDealCardPreGeneration
-            ? "카톡으로 보내기 · 4칸 채우면 보낼 수 있어요"
+            ? preGenerationSendLabel
             : "카톡으로 보낼 카드 확인하기"}
         </span>
       </button>

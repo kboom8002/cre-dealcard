@@ -303,7 +303,7 @@ export function IssueMetadataForm({
                 data-testid="newsletter-ai-alt-titles"
                 className="pt-1 text-sm"
               >
-                <summary className="inline-flex min-h-[40px] items-center gap-1.5 font-bold text-[#1D4ED8] hover:underline cursor-pointer select-none">
+                <summary className="inline-flex min-h-[44px] items-center gap-1.5 font-bold text-[#1D4ED8] hover:underline cursor-pointer select-none">
                   <span>다른 제목 제안 ({aiAlternativeHeadlines.length}) ▾</span>
                 </summary>
                 <div className="mt-2 flex flex-wrap gap-2">

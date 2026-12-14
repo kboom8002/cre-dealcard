@@ -225,6 +225,15 @@ export function MagazineQuickDraftCard({
     }
   };
 
+  const cadenceShortTag =
+    cadence === "daily"
+      ? "일간"
+      : cadence === "weekly"
+        ? "주간"
+        : cadence === "monthly"
+          ? "월간"
+          : "";
+
   return (
     <section
       data-testid="magazine-quick-draft-card"
@@ -244,7 +253,7 @@ export function MagazineQuickDraftCard({
             </h3>
           </div>
           <p className="text-sm font-medium text-[#515154] break-keep">
-            내 권역·매물에 맞춰 제목과 브리핑을 채워요 · 실행 후 바로 되돌릴 수 있어요
+            {monthLabel.trim() ? `${monthLabel.trim()} 기준 · ` : ""}내 권역·매물에 맞춰 제목과 브리핑을 채워요 · 실행 후 바로 되돌릴 수 있어요
           </p>
         </div>
 
@@ -268,7 +277,7 @@ export function MagazineQuickDraftCard({
           ) : (
             <>
               <Sparkles className="h-4 w-4 text-white/90" aria-hidden="true" />
-              <span>AI로 초안 쓰기</span>
+              <span>AI로 초안 쓰기{cadenceShortTag ? ` (${cadenceShortTag})` : ""}</span>
             </>
           )}
         </button>

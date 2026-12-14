@@ -315,7 +315,7 @@ export function RentRollUnifiedIntake({
           href="/api/broker/excel-template/simple-rentroll"
           download="CREDEAL_simple_rentroll_template.xlsx"
           data-testid="rentroll-simple-template-btn"
-          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white hover:bg-slate-50 px-3 py-1.5 text-sm font-bold text-[#334155] whitespace-nowrap shrink-0"
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white hover:bg-slate-50 px-3 py-1.5 text-sm font-bold text-[#334155] whitespace-nowrap shrink-0"
         >
           <FileSpreadsheet className="h-4 w-4 text-[#047857]" aria-hidden="true" />
           <span>6열 간편 엑셀 양식 받기</span>
@@ -385,7 +385,7 @@ export function RentRollUnifiedIntake({
               <button
                 type="button"
                 onClick={onClose}
-                className="min-h-[40px] rounded-lg border border-[#CBD5E1] bg-white px-3 py-1.5 text-sm font-bold text-[#334155] hover:bg-slate-50 cursor-pointer"
+                className="min-h-[44px] rounded-lg border border-[#CBD5E1] bg-white px-3 py-1.5 text-sm font-bold text-[#334155] hover:bg-slate-50 cursor-pointer"
               >
                 닫기
               </button>
@@ -395,7 +395,7 @@ export function RentRollUnifiedIntake({
               data-testid="rentroll-unified-parse-text-btn"
               disabled={isParsing || textInput.trim().length < 4}
               onClick={() => void handleParseText()}
-              className="min-h-[40px] rounded-lg bg-[#1E293B] hover:bg-slate-900 disabled:opacity-45 px-4 py-1.5 text-sm font-bold text-white cursor-pointer"
+              className="min-h-[44px] rounded-lg bg-[#1E293B] hover:bg-slate-900 disabled:opacity-45 px-4 py-1.5 text-sm font-bold text-white cursor-pointer"
             >
               글 내용 표로 미리보기
             </button>
@@ -476,7 +476,7 @@ export function RentRollUnifiedIntake({
             <button
               type="button"
               onClick={() => setPreview(null)}
-              className="min-h-[40px] rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-1.5 text-sm font-bold text-[#334155] hover:bg-slate-50 cursor-pointer"
+              className="min-h-[44px] rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-1.5 text-sm font-bold text-[#334155] hover:bg-slate-50 cursor-pointer"
             >
               취소
             </button>
@@ -488,7 +488,7 @@ export function RentRollUnifiedIntake({
                 setPreview(null);
                 setTextInput("");
               }}
-              className="min-h-[40px] rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-1.5 text-sm font-bold text-white cursor-pointer"
+              className="min-h-[44px] rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-1.5 text-sm font-bold text-white cursor-pointer"
             >
               표에 반영하기 ({preview.rows.length}행)
             </button>

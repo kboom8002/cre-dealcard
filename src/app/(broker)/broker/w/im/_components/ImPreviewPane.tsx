@@ -70,6 +70,7 @@ export function ImPreviewTabSwitcher({
       <button
         type="button"
         role="tab"
+        data-testid="im-preview-tab-mobile"
         aria-selected={previewTab === "mobile"}
         onClick={() => onChangePreviewTab("mobile")}
         className={`min-h-[44px] px-2.5 py-1 text-sm font-semibold rounded-[9px] transition-all cursor-pointer whitespace-nowrap shrink-0 ${
@@ -83,6 +84,8 @@ export function ImPreviewTabSwitcher({
       <button
         type="button"
         role="tab"
+        data-testid="im-preview-tab-pptx"
+        title="발표자료 슬라이드 미리보기 및 PPTX 다운로드"
         aria-selected={previewTab === "pptx"}
         onClick={() => onChangePreviewTab("pptx")}
         className={`min-h-[44px] px-2.5 py-1 text-sm font-semibold rounded-[9px] transition-all cursor-pointer whitespace-nowrap shrink-0 ${

@@ -260,7 +260,7 @@ export function InboxEditorColumn({
                 : `${stripInternalTestPrefix(buildingContext.label)} 매물에 연결된 기록이 없습니다`
               : hasAnyThreads
               ? "고객을 고르거나 새로 등록해 주세요"
-              : "첫 고객을 등록해 보세요"}
+              : "받은 IM 요청 0건 · 등록 고객 0명"}
           </h2>
           <p className="mt-2 text-base text-[#515154]">
             {editionContext && (editionContext.id || editionContext.label)
@@ -269,7 +269,7 @@ export function InboxEditorColumn({
               ? "다른 매물이나 고객에게 잘못 발송되지 않도록 선택된 매물 범위가 비어 있을 때는 발송 창을 숨깁니다."
               : hasAnyThreads
               ? "딜카드·IM 전용 링크 발송과 승인 응대를 바로 시작할 수 있어요."
-              : "고객 연락처를 등록하거나 명단을 불러오면 전용 링크 발송을 바로 시작할 수 있어요."}
+              : "아직 들어온 자료 요청이 없어요. 고객 목록에서 단골 매수인을 등록하거나 명단을 불러오면 전용 링크 발송을 바로 시작할 수 있어요."}
           </p>
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
             {buildingContext &&

@@ -223,7 +223,7 @@ export function WorkspaceStepBar({
                 : "text-[#475569] hover:text-[#0F172A] hover:bg-white/60 border border-transparent"
             }`}
           >
-            <span className="break-keep">{tab.label}</span>
+            <span className="break-keep" aria-hidden={Boolean(tab.srLabel) || undefined}>{tab.label}</span>
             {tab.srLabel ? <span className="sr-only">{tab.srLabel}</span> : null}
             {tab.done && (
               <span className="text-[#047857] shrink-0" aria-label="완료">

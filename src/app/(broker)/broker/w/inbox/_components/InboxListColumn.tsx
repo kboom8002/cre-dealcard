@@ -429,7 +429,7 @@ export function InboxListColumn({
         role="tablist"
         aria-label="고객 소통함 분류"
         data-testid="inbox-filter-tabs"
-        className="ios-segmented-track flex flex-wrap gap-0.5 rounded-md border border-[#CBD5E1] bg-slate-100 p-[3px] overflow-hidden"
+        className="ios-segmented-track flex flex-wrap gap-0.5 rounded-md border border-[#CBD5E1] bg-slate-100 p-[3px]"
       >
         {(
           [
@@ -451,7 +451,7 @@ export function InboxListColumn({
               aria-selected={isSelected}
               data-testid={`inbox-filter-chip-${flt.key}`}
               onClick={() => onFilterChange(flt.key)}
-              className={`min-h-[44px] flex-1 min-w-0 rounded px-1.5 py-1.5 text-sm font-bold leading-snug whitespace-nowrap text-center transition-colors cursor-pointer ${
+              className={`min-h-[44px] flex-auto rounded px-2 py-1.5 text-sm font-bold leading-snug whitespace-nowrap text-center transition-colors cursor-pointer ${
                 isSelected
                   ? "ios-segmented-pill bg-white text-[#0F172A] shadow-2xs"
                   : "bg-transparent text-[#475569] hover:text-[#0F172A]"
@@ -472,7 +472,7 @@ export function InboxListColumn({
           onClick={() =>
             onFilterChange(activeFilter === "action_queue" ? "registered" : "action_queue")
           }
-          className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-md border px-3 py-1 text-sm font-bold transition-colors cursor-pointer whitespace-nowrap ${
+          className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-bold transition-colors cursor-pointer whitespace-nowrap ${
             activeFilter === "action_queue"
               ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
               : "border-[#BFDBFE] bg-blue-50/70 text-[#1E3A8A] hover:bg-blue-100/70"
@@ -629,10 +629,11 @@ export function InboxListColumn({
 
   const isRawEmpty =
     threads.length === 0 &&
+    !loadError &&
     !buildingContext?.id &&
     !editionContext &&
     !searchQuery.trim() &&
-    activeFilter === "all" &&
+    (activeFilter === "all" || activeFilter === "registered") &&
     !hotOnly;
 
   return (

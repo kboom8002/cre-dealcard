@@ -137,27 +137,37 @@ async function resolvePublicSeedUrls(): Promise<{ dcUrl: string; imUrl: string }
     }
   }
 
-  if (!dcUrl || !imUrl) {
-    const { data: docs } = await admin
+  if (!dcUrl) {
+    const { data: dcDoc } = await admin
       .from('document_objects')
-      .select('building_id, document_type')
+      .select('building_id')
       .eq('status', 'published')
-      .in('document_type', ['blind_teaser', 'im_lite', 'mobile_im'])
+      .eq('document_type', 'blind_teaser')
       .order('updated_at', { ascending: false })
-      .limit(16);
-    for (const d of docs ?? []) {
-      const bid = String(d.building_id || '').trim();
-      if (!bid) continue;
-      if (!dcUrl && d.document_type === 'blind_teaser') dcUrl = `/dc/${bid}`;
-      if (!imUrl && (d.document_type === 'im_lite' || d.document_type === 'mobile_im')) {
-        imUrl = `/im-lite/${bid}`;
-      }
+      .limit(1)
+      .maybeSingle();
+    if (dcDoc?.building_id) {
+      dcUrl = `/dc/${String(dcDoc.building_id).trim()}`;
+    }
+  }
+
+  if (!imUrl) {
+    const { data: imDoc } = await admin
+      .from('document_objects')
+      .select('building_id')
+      .eq('status', 'published')
+      .in('document_type', ['im_lite', 'mobile_im'])
+      .order('updated_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (imDoc?.building_id) {
+      imUrl = `/im-lite/${String(imDoc.building_id).trim()}`;
     }
   }
 
   if (!dcUrl) {
     const { data: sigs } = await admin
-      .from('signal_cards')
+      .from('building_signal_cards')
       .select('id, building_id')
       .eq('is_public', true)
       .limit(5);
@@ -378,6 +388,13 @@ async function probePageDom(
         Boolean(document.querySelector('[data-testid="blocking-paywall-modal"]'));
 
       // Buttons & tabs ergonomics
+      const getVisibleLabel = (el: HTMLElement): string => {
+        const clone = el.cloneNode(true) as HTMLElement;
+        clone.querySelectorAll('.sr-only, [aria-hidden="true"]').forEach((n) => n.remove());
+        const visible = (clone.textContent || '').replace(/\s+/g, ' ').trim();
+        return visible || (el.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim();
+      };
+
       const interactives = Array.from(
         document.querySelectorAll<HTMLElement>('button, a[href], [role="tab"], [role="switch"]'),
       ).filter(isVis);
@@ -392,9 +409,9 @@ async function probePageDom(
         if (btn.getAttribute('data-modal-backdrop') === 'true') continue;
         const rect = btn.getBoundingClientRect();
         if (rect.bottom < 0 || rect.top > vpH || rect.right < 0 || rect.left > vpW) continue;
-        const label = (btn.innerText || btn.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim();
-        if (label && observedButtons.length < 28 && !observedButtons.includes(label)) {
-          observedButtons.push(label.slice(0, 40));
+        const label = getVisibleLabel(btn);
+        if (label && observedButtons.length < 48 && !observedButtons.includes(label)) {
+          observedButtons.push(label.slice(0, 48));
         }
 
         if (btn.tagName === 'BUTTON' || btn.getAttribute('role') === 'tab') {
@@ -414,6 +431,15 @@ async function probePageDom(
               clippedDetails.push(`${label}(${btn.clientWidth}<${btn.scrollWidth})`);
             }
           }
+        }
+      }
+
+      for (const summaryEl of Array.from(document.querySelectorAll<HTMLElement>('summary')).filter(isVis)) {
+        const rect = summaryEl.getBoundingClientRect();
+        if (rect.bottom < 0 || rect.top > vpH || rect.right < 0 || rect.left > vpW) continue;
+        const label = getVisibleLabel(summaryEl);
+        if (label && observedButtons.length < 48 && !observedButtons.includes(label)) {
+          observedButtons.push(label.slice(0, 48));
         }
       }
 
@@ -862,7 +888,10 @@ async function runSinglePersonaJourney(params: {
         taskCompleted = false;
       }
     } else if (persona.id === 'BRK-UX-04') {
-      const slidesBtn = page.getByRole('button', { name: /발표자료/ }).first();
+      const slidesBtn = page
+        .locator('[data-testid="im-preview-tab-pptx"]:visible, [role="tab"]:visible')
+        .filter({ hasText: /발표자료/ })
+        .first();
       if (await slidesBtn.isVisible().catch(() => false)) {
         await slidesBtn.click();
         await page.waitForTimeout(300);

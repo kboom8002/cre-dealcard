@@ -1367,7 +1367,7 @@ export function MobileIMViewer({
     const rawPct = ((rentMan * 12) / denom) * 100;
     return rawPct <= 25 ? Number(rawPct.toFixed(2)) : 0;
   }, [ssotYieldSet, expectedRentRows, askingManwon]);
-  const hasVerifiedPublicLedger = useMemo(() => {
+  const verifiedLedgerBasis = useMemo(() => {
     const pnuCandidates = [
       basicDoc.facts.land.pnu,
       (initialDoc as any)?.pnu,
@@ -1401,8 +1401,45 @@ export function MobileIMViewer({
 
     const hasVerifiedComps = Array.isArray(compsList) && compsList.length > 0;
 
-    return Boolean(hasValidPnu || hasBuildingRegister || hasOfficialLandPrice || hasVerifiedComps);
-  }, [basicDoc.facts.land.pnu, initialDoc, ssotData, officialLandPriceWonSqm, compsList]);
+    const verified = Boolean(
+      hasValidPnu || hasBuildingRegister || hasOfficialLandPrice || hasVerifiedComps
+    );
+    if (!verified) {
+      return { verified: false, summary: "" };
+    }
+
+    const sources: string[] = [];
+    if (hasBuildingRegister) sources.push("건축물대장");
+    if (hasValidPnu) sources.push("토지대장");
+    if (hasOfficialLandPrice) sources.push("공시지가");
+    if (hasVerifiedComps) sources.push("인근 실거래");
+
+    const rawDateCandidates = [
+      basicDoc.metadata.generatedAt,
+      (initialDoc as any)?.updatedAt,
+      (initialDoc as any)?.updated_at,
+    ];
+    let formattedDate = "";
+    for (const candidate of rawDateCandidates) {
+      if (typeof candidate === "string" && candidate.trim()) {
+        const parsed = new Date(candidate.trim());
+        if (!Number.isNaN(parsed.getTime())) {
+          const yyyy = parsed.getUTCFullYear();
+          const mm = String(parsed.getUTCMonth() + 1).padStart(2, "0");
+          const dd = String(parsed.getUTCDate()).padStart(2, "0");
+          formattedDate = `${yyyy}.${mm}.${dd}`;
+          break;
+        }
+      }
+    }
+
+    const sourceText = sources.length > 0 ? `${sources.join("·")} 대조` : "공적장부 대조";
+    return {
+      verified: true,
+      summary: formattedDate ? `${sourceText} (${formattedDate} 기준)` : sourceText,
+    };
+  }, [basicDoc.facts.land.pnu, basicDoc.metadata.generatedAt, initialDoc, ssotData, officialLandPriceWonSqm, compsList]);
+  const hasVerifiedPublicLedger = verifiedLedgerBasis.verified;
   const subjectLandPricePerPyeongWon = Number(
     compsSec?.data?.subjectLandPricePerPyeongWon ?? pricePerPyeongLandWon
   );
@@ -1782,7 +1819,10 @@ export function MobileIMViewer({
                 </div>
               ) : null
             ) : hasVerifiedPublicLedger ? (
-              <span className="text-sm font-bold text-[#065F46] bg-[#ECFDF5] border border-[#A7F3D0] px-2.5 py-1 rounded-lg max-w-full break-keep">
+              <span
+                title={verifiedLedgerBasis.summary || undefined}
+                className="text-sm font-bold text-[#065F46] bg-[#ECFDF5] border border-[#A7F3D0] px-2.5 py-1 rounded-lg max-w-full break-keep"
+              >
                 ✓ 공적장부·실거래 검증필
               </span>
             ) : (
@@ -1918,6 +1958,14 @@ export function MobileIMViewer({
               </span>
             )}
           </div>
+          {hasVerifiedPublicLedger && verifiedLedgerBasis.summary && (
+            <p
+              data-testid="public-ledger-verified-basis"
+              className="text-sm text-[#475569] leading-snug break-keep"
+            >
+              {verifiedLedgerBasis.summary} · 상세 근거·임대차 자료는 하단 [간편 문의 · 자료 요청]으로 바로 받으실 수 있습니다.
+            </p>
+          )}
 
           {/* Cover photo or prestige dark slate box locked to dark theme */}
           <div
