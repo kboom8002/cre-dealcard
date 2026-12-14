@@ -52,15 +52,15 @@ import type { AxiosUnitIssue, MagazineDbClient } from "./types";
 const log = createModuleLogger("magazine-newsroom-engine");
 
 const v7OutputSchema = z.object({
-  headline: z.string().min(4).max(80),
-  briefingBullets: z.array(z.string().min(6).max(160)).min(2).max(5),
+  headline: z.string().min(4).max(120),
+  briefingBullets: z.array(z.string().min(6).max(260)).min(2).max(5),
   issues: z
     .array(
       z.object({
         id: z.string().min(1),
-        title: z.string().min(4).max(80),
-        factLine: z.string().min(6).max(200),
-        actionLine: z.string().max(200).optional().default(""),
+        title: z.string().min(4).max(120),
+        factLine: z.string().min(6).max(280),
+        actionLine: z.string().max(280).optional().default(""),
       }),
     )
     .min(1)
@@ -233,6 +233,7 @@ function buildLintableRecord(params: {
   briefingBody: string;
   unitIssues: readonly AxiosUnitIssue[];
   rawSourcePool: readonly NewsPoolItem[];
+  isXlarge?: boolean;
 }): LiveNewsletterCaseRecord {
   const cadenceNorm = params.cadence === "special" ? "daily" : params.cadence;
   return {
@@ -245,7 +246,7 @@ function buildLintableRecord(params: {
     toneStance: params.toneStance,
     voicePreset: "calm_advisor",
     audienceRole: params.audienceRole,
-    defaultFontScale: "normal",
+    defaultFontScale: params.isXlarge ? "xlarge" : "normal",
     yearMonthLabel: params.issueDate.slice(0, 7),
     issueDate: params.issueDate,
     monthlyRegion: "gbd",
@@ -311,9 +312,11 @@ export async function runUnifiedNewsroomEdition(
     }),
   }));
   const strictPassed = scored.filter((s) => s.nw.passed).map((s) => s.item);
-  // 저신호 하드 거부(total < 30)는 절대 통과시키지 않고, 70점 미달이지만 중급 신호인 경우만 부족 시 보충
+  // 주기별 최소 채널 다양성(일간 2채널 · 주간/월간 4채널)을 보장하되 저신호 하드 거부(total < 45)는 차단
+  const minRequiredChannels = input.cadence === "daily" || input.cadence === "special" ? 2 : 4;
+  const strictChannelCount = new Set(strictPassed.map((item) => item.channel ?? "real_estate")).size;
   const eligibleRawPool =
-    strictPassed.length >= 2
+    strictPassed.length >= minRequiredChannels && strictChannelCount >= minRequiredChannels
       ? strictPassed
       : scored
           .filter((s) => s.nw.total >= 45)
@@ -439,6 +442,7 @@ export async function runUnifiedNewsroomEdition(
       briefingBody: curBriefing,
       unitIssues: curIssues,
       rawSourcePool: enrichedRawPool,
+      isXlarge: input.isXlarge,
     });
     return lintNewsletterRecordV2(rec);
   };
@@ -446,9 +450,9 @@ export async function runUnifiedNewsroomEdition(
   let violations = runL0Check(headline, briefingBody, unitIssues);
   let p0Violations = violations.filter((v) => v.severity === "P0");
 
-  // 6) L0 P0 위반 감지 시 최대 1회 핀포인트 재집필(Pinpoint Rewrite)
+  // 6) L0 P0 위반 감지 시 최대 maxRepairAttempts회 핀포인트 재집필(Pinpoint Rewrite)
   const maxRepairs = input.maxRepairAttempts ?? 1;
-  if (usedHolisticDesk && p0Violations.length > 0 && maxRepairs > 0) {
+  for (let repairIdx = 0; repairIdx < maxRepairs && usedHolisticDesk && p0Violations.length > 0; repairIdx += 1) {
     try {
       const repairPrompt = buildV7PinpointRepairPrompt({
         currentDraft: { headline, briefingBody, unitIssues },
@@ -462,7 +466,7 @@ export async function runUnifiedNewsroomEdition(
           label: `newsroom.v7.repair.${input.cadence}`,
           tier: "terra",
           temperature: 0.2,
-          maxTokens: 1400,
+          maxTokens: 1600,
           systemPrompt: repairPrompt.systemPrompt,
           userPrompt: repairPrompt.userPrompt,
         },
@@ -495,6 +499,7 @@ export async function runUnifiedNewsroomEdition(
       log.warn("[newsroom-engine] pinpoint repair failed — keeping initial holistic draft", {
         error: err instanceof Error ? err.message : String(err),
       });
+      break;
     }
   }
 

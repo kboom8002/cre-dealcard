@@ -7,6 +7,7 @@ import type {
   AxiosUnitIssue,
   MonthlyRegionalChart,
 } from "@/domain/magazine/types";
+import type { MonthlyRegionKey } from "@/domain/magazine/monthly-stats-charts";
 import type { Card4Data } from "@/lib/deal-card/card4-schema";
 import type { NewsletterCadence } from "@/lib/magazine/newsletter-cadence";
 
@@ -88,7 +89,7 @@ export interface LiveNewsletterCaseRecord {
   defaultFontScale: LiveShowcaseFontScale;
   yearMonthLabel: string;
   issueDate: string;
-  monthlyRegion: "gbd" | "seongsu" | "ybd" | "mapo_yongsan" | "cbd";
+  monthlyRegion: MonthlyRegionKey;
   preferredRegions: string[];
   preferredChannels: string[];
   brokerName: string;

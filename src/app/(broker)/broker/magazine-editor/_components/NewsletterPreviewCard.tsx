@@ -346,21 +346,26 @@ export function NewsletterPreviewCard({
               >
                 <div className="flex items-center justify-between gap-2">
                   <h4 className="text-sm font-extrabold text-slate-900">
-                    이달의 전 분류 점검표 (톤 불변 · 자동 생성 미리보기)
+                    이달의 전 분류 점검표
                   </h4>
                 </div>
-                <ul className="divide-y divide-slate-200 text-xs">
+                <ul className="divide-y divide-slate-200 text-sm">
                   {dash.checklistRows.map((row) => (
-                    <li key={row.categoryCode} className="py-1.5 flex items-start justify-between gap-2">
-                      <div className="min-w-0 flex-1">
-                        <span className="font-extrabold text-slate-900">{row.categoryLabel}</span>
-                        <p className="text-slate-700 mt-0.5 break-keep">
-                          <KoreanSafeText text={row.summaryText} />
-                        </p>
+                    <li key={row.categoryCode} className="py-2 space-y-1">
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <span className="font-extrabold text-slate-900 break-keep">{row.categoryLabel}</span>
+                        <span className="shrink-0 whitespace-nowrap rounded-full border border-slate-300 bg-slate-50 px-2.5 py-0.5 text-xs font-bold text-slate-900">
+                          {row.status}
+                        </span>
                       </div>
-                      <span className="shrink-0 rounded-full border border-slate-300 bg-slate-50 px-2 py-0.5 text-[11px] font-bold text-slate-900">
-                        {row.status}{row.metricValue ? ` · ${row.metricValue}` : ""}
-                      </span>
+                      {row.metricValue && (
+                        <p className="text-xs font-bold text-slate-800 break-keep">
+                          <KoreanSafeText text={row.metricValue} />
+                        </p>
+                      )}
+                      <p className="text-slate-700 break-keep leading-relaxed">
+                        <KoreanSafeText text={row.summaryText} />
+                      </p>
                     </li>
                   ))}
                 </ul>

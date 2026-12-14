@@ -438,7 +438,7 @@ export function scrubPublicNewsTextForEgress(raw: string): string {
   protect(/(?:지하|지상|B)?\d{1,2}(?:\s*[·,~-]\s*(?:지하|지상|B)?\d{1,2})*\s*(?:층|F|호|호선)/gi);
   protect(/\d+(?:\.\d+)?\s*(?:%포인트|%p|%|배)\s*로\s+\d+(?:[.,-]\d+)*(?:\s*(?:위|개국|국|곳|건|명|대|%|배|억|만|조))?/g);
   protect(/\d{1,3}(?:,\d{3})+(?:\.\d+)?\s*(?:㎡|m²|평|억\s*원?|만\s*원?|원|건|가구|명|대)?/g);
-  protect(/\b(?:NL-GEN2-[DWM][12]|DC-GEN2-0[1-8]|NL-LIVE-[DWM][12]|DC-LIVE-0[1-8]|Sample-[KLMP])\b/g);
+  protect(/\b(?:NL-GEN2-[DWM][1-4]|DC-GEN2-0[1-8]|NL-LIVE-[DWM][1-4]|DC-LIVE-0[1-8]|Sample-[KLMP])\b/g);
 
   // 지번·도로명 건물번호만 안전 마스킹
   s = s.replace(
@@ -718,13 +718,18 @@ export function buildLive14EvidenceBundleMarkdown(
     nlSheetFileName?: string;
     dcSheetFileName?: string;
     monthlySheetFileName?: string;
+    emailSheetFileName?: string;
   },
 ): string {
   const nlCount = catalog.filter((c) => c.category === "newsletter").length;
   const dcCount = catalog.filter((c) => c.category === "dealcard").length;
+  const monthlyIds = catalog
+    .filter((c) => c.category === "newsletter" && /-M\d+$/.test(c.caseId))
+    .map((c) => c.caseId);
   const nlSheet = meta.nlSheetFileName ?? "contact-sheet-live-newsletter-6.png";
   const dcSheet = meta.dcSheetFileName ?? "contact-sheet-live-dealcard-8.png";
   const monthlySheet = meta.monthlySheetFileName;
+  const emailSheet = meta.emailSheetFileName;
   const heading =
     meta.titleKo ??
     `# CRE DealCard — 실파이프라인 ${catalog.length}종(부동산뉴스 ${nlCount} + 딜카드 ${dcCount}) 감사 증거 번들`;
@@ -737,9 +742,12 @@ export function buildLive14EvidenceBundleMarkdown(
         ]
       : monthlySheet
         ? [
-            `- 동봉 시각 인화지 2장 (딜카드 6종은 R5에서 86점·Tier A 0건으로 졸업 완료 → 본 라운드는 부동산뉴스 ${nlCount}종 단독 정밀 감사):`,
+            `- 동봉 시각 인화지 ${emailSheet ? "3장" : "2장"} (딜카드 6종은 R5에서 86점·Tier A 0건으로 졸업 완료 → 본 라운드는 부동산뉴스 ${nlCount}종 단독 정밀 감사):`,
             `  1. \`${nlSheet}\` — 일간·주간 부동산뉴스 4종(\`NL-GEN2-D1/D2/W1/W2\`, 390px 고해상도 실렌더링 인화지)`,
-            `  2. \`${monthlySheet}\` — 월간 부동산뉴스 2종(\`NL-GEN2-M1\` 15px · \`NL-GEN2-M2\` 21px 아주 크게, 차트·이슈 상/하 2분할 고해상도 실렌더링 인화지)`,
+            `  2. \`${monthlySheet}\` — 월간 부동산뉴스 ${monthlyIds.length || 2}종(${monthlyIds.map((id) => `\`${id}\``).join(" · ") || "`NL-GEN2-M1` · `NL-GEN2-M2`"}, 15px·21px 아주 크게 실렌더링 인화지)`,
+            ...(emailSheet
+              ? [`  3. \`${emailSheet}\` — 4지면 이메일 HTML 실렌더(\`NL-GEN2-M3\` 표준 + \`NL-GEN2-M4\` 시니어 21px xlarge)`]
+              : []),
           ]
         : [
             `- 동봉 시각 인화지 1장 (딜카드 6종은 R5에서 86점·Tier A 0건으로 졸업 완료 → 본 라운드는 부동산뉴스 ${nlCount}종 단독 감사):`,
@@ -818,6 +826,7 @@ export function buildLive14ProviderPrompt(
     nlSheetFileName?: string;
     dcSheetFileName?: string;
     monthlySheetFileName?: string;
+    emailSheetFileName?: string;
     packTitleKo?: string;
     extraPolicyLines?: readonly string[];
   },
@@ -828,6 +837,7 @@ export function buildLive14ProviderPrompt(
   const nlSheet = meta.nlSheetFileName ?? "contact-sheet-live-newsletter-6.png";
   const dcSheet = meta.dcSheetFileName ?? "contact-sheet-live-dealcard-8.png";
   const monthlySheet = meta.monthlySheetFileName;
+  const emailSheet = meta.emailSheetFileName;
   const bundleFile = meta.bundleFileName ?? "live-14-evidence-bundle.md";
   const schemaVer = meta.schemaVersion ?? LIVE_14_COUNCIL_SCHEMA_VERSION;
   const targetCases = meta.catalog ?? [];
@@ -863,8 +873,15 @@ export function buildLive14ProviderPrompt(
       : monthlySheet
         ? [
             `1. \`${nlSheet}\` (일간·주간 부동산뉴스 4종 \`NL-GEN2-D1/D2/W1/W2\` 390px 고해상도 인화지)`,
-            `2. \`${monthlySheet}\` (월간 부동산뉴스 2종 \`NL-GEN2-M1\` 15px · \`NL-GEN2-M2\` 21px 아주 크게, 상/하 2분할 고해상도 인화지)`,
-            `3. \`${bundleFile}\` (Part 0 대조군 4종 + 부동산뉴스 ${nlIds.length}종 [원문 입력 ↔ 산출물 슬롯] 전문 · 딜카드는 R5 86점 졸업 완료)`,
+            `2. \`${monthlySheet}\` (월간 부동산뉴스 ${nlIds.filter((id) => /-M\d+$/.test(id)).length || 2}종 ${nlIds.filter((id) => /-M\d+$/.test(id)).map((id) => `\`${id}\``).join(" · ") || "`NL-GEN2-M1` · `NL-GEN2-M2`"} 15px·21px 실렌더링 인화지)`,
+            ...(emailSheet
+              ? [
+                  `3. \`${emailSheet}\` (4지면 이메일 HTML 실렌더: \`NL-GEN2-M3\` 표준 + \`NL-GEN2-M4\` 시니어 21px xlarge)`,
+                  `4. \`${bundleFile}\` (Part 0 대조군 4종 + 부동산뉴스 ${nlIds.length}종 [원문 입력 ↔ 산출물 슬롯] 전문 · 딜카드는 R5 86점 졸업 완료)`,
+                ]
+              : [
+                  `3. \`${bundleFile}\` (Part 0 대조군 4종 + 부동산뉴스 ${nlIds.length}종 [원문 입력 ↔ 산출물 슬롯] 전문 · 딜카드는 R5 86점 졸업 완료)`,
+                ]),
           ]
         : [
             `1. \`${nlSheet}\` (부동산뉴스 ${nlIds.length}종 390px/21px 실렌더링 인화지 · 딜카드는 R5에서 86점 졸업 완료하여 본 라운드는 부동산뉴스 ${nlIds.length}종 단독 감사)`,

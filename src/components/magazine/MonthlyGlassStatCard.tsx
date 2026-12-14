@@ -210,11 +210,11 @@ export function MonthlyGlassStatCard({
             >
               {chart.title ? (
                 <KoreanSafeText
-                  text={
+                  text={(
                     chart.regionLabel && chart.title.startsWith(`${chart.regionLabel} `)
                       ? chart.title.slice(chart.regionLabel.length + 1)
                       : chart.title
-                  }
+                  ).replace(/\s+·\s+/g, "\u00A0· ")}
                 />
               ) : null}
             </h3>

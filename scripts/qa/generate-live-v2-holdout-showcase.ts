@@ -34,6 +34,8 @@ import {
   type V7HolisticEditionOutput,
 } from "@/ai/prompts/magazine-newsroom-v7";
 import { buildPublicDataCreStories } from "@/domain/magazine/public-data-stories";
+import { runUnifiedNewsroomEdition } from "@/domain/magazine/newsroom-engine";
+import { enrichPoolWithEventDossiers } from "@/domain/magazine/event-dossier";
 import {
   DealCardCopyLLMOutputSchema,
   type DealCardCopyLLMOutput,
@@ -1121,7 +1123,13 @@ async function runV2NewsletterCase(
     publicDataStories = [];
   }
 
-  // 에디션별 주기×권역×채널 층화 풀(DB RPC + 정화 리서치 + 직전 호 사건 제외) 우선 결합
+  // v8 Production-Direct: 실 Supabase 최신 롤업(주간 30일 누적 거래 · 월간 rental_series & SEMAS 7권역) + 라운드로빈 RPC 풀 로드
+  const cadenceDigest = await loadCadenceDigestContext({
+    cadence: seed.cadence,
+    preferredRegions,
+  }).catch(() => ({ summaryLines: [] as string[] }));
+
+  // 에디션별 주기×권역×채널 층화 풀(라운드 로빈 DB RPC + 정화 리서치 + 직전 호 사건 제외 + 공공 1차 카드)
   let perSeedStratified: HarvestedArticle[] = [];
   try {
     const dbSeedPool = await loadStratifiedExternalNewsPool({
@@ -1129,6 +1137,8 @@ async function runV2NewsletterCase(
       preferredRegions,
       preferredChannels,
       excludeEventClusterIds: Array.from(usedEventClusterIds),
+      includePublicDataStories: true,
+      audienceRole: seed.audienceRole,
       limit: 60,
     });
     perSeedStratified = dbSeedPool
@@ -1202,102 +1212,15 @@ async function runV2NewsletterCase(
       art.licenseKind === "public_stat_open" ||
       isArticleFreshForCadence(art.publishedAt, seed.cadence, issueRefNowMs),
   );
-  const effectiveCadencePool = cadenceFreshPool.length >= 3 ? cadenceFreshPool : candidateBasePool;
-
-  const baselineClusters = clusterArticlesIntoFiveIssues(effectiveCadencePool, {
-    cadence: seed.cadence,
-    preferredRegions,
-    preferredChannels,
-    dealKeywords: dealTitles,
-    toneStance: seed.toneStance,
-    audienceRole: seed.audienceRole,
-    enforceLiveFreshness: cadenceFreshPool.length >= 3,
-    referenceNowMs: issueRefNowMs,
-    allowVariableCount: true,
-  });
-
-  const matchedRawArticles: LiveSourceArticleProvenance[] = [];
-  const pushedRawIds = new Set<string>();
-  for (const cluster of baselineClusters) {
-    const matchedList = effectiveCadencePool.filter(
-      (a) =>
-        String(a.id ?? "") === String(cluster.id ?? "") ||
-        (cluster.url && a.url === cluster.url) ||
-        areArticlesSameEvent(a.title, cluster.title),
-    );
-    for (const matched of matchedList.slice(0, 2)) {
-      const matchedKey = String(matched.id ?? matched.title);
-      if (matchedKey && !pushedRawIds.has(matchedKey)) {
-        pushedRawIds.add(matchedKey);
-        matchedRawArticles.push({
-          id: matchedKey,
-          title: matched.title,
-          summary: matched.summary ?? "",
-          source: matched.source ?? "언론 보도",
-          url: matched.url,
-          publishedAt: matched.publishedAt,
-          channel: matched.channel || "real_estate",
-          fetchOrigin: matched.fetchOrigin,
-          ...(Array.isArray(matched.clusterSources) && matched.clusterSources.length > 0
-            ? {
-                clusterSources: matched.clusterSources.map((cs) => ({
-                  source: cs.source,
-                  ...(cs.url ? { url: cs.url } : {}),
-                })),
-              }
-            : {}),
-        });
-      }
-    }
-  }
-  for (const art of effectiveCadencePool) {
-    if (matchedRawArticles.length >= (seed.cadence === "daily" ? 6 : 8)) break;
-    const artKey = String(art.id ?? art.title);
-    if (!artKey || pushedRawIds.has(artKey)) continue;
-    if (
-      art.channel &&
-      seed.preferredChannels.includes(art.channel as SpecificNewsChannelId)
-    ) {
-      pushedRawIds.add(artKey);
-      matchedRawArticles.push({
-        id: artKey,
-        title: art.title,
-        summary: art.summary ?? "",
-        source: art.source ?? "언론 보도",
-        url: art.url,
-        publishedAt: art.publishedAt,
-        channel: art.channel,
-        fetchOrigin: art.fetchOrigin,
-        ...(Array.isArray(art.clusterSources) && art.clusterSources.length > 0
-          ? {
-              clusterSources: art.clusterSources.map((cs) => ({
-                source: cs.source,
-                ...(cs.url ? { url: cs.url } : {}),
-              })),
-            }
-          : {}),
-      });
-    }
-  }
-
-  // v7 저작권 방화벽 실가동: public_stat_open/gov_notice_fact는 1차 공공 원천 그대로, publisher_link_only는 Rich Fact-Dossier만 투입
-  const llmSafeSourceArticles = filterPoolForExternalLlmInput(
-    effectiveCadencePool as unknown as Array<Record<string, unknown>>,
-  ) as unknown as NewsPoolItem[];
+  const effectiveCadencePool = enrichPoolWithEventDossiers(
+    cadenceFreshPool.length >= 3 ? cadenceFreshPool : candidateBasePool,
+  ) as HarvestedArticle[];
 
   // 발행일(KST) >= 수록 기사 최신 발행일(KST) 불변량 동기화 (미래 기사 수록 시간 역전 원천 차단)
-  const articleKstDates = baselineClusters
-    .map((u) => {
-      const rawDate =
-        u.publishedAt ||
-        matchedRawArticles.find(
-          (a) =>
-            String(a.id) === String(u.id) ||
-            (u.url && a.url === u.url) ||
-            areArticlesSameEvent(a.title, u.title),
-        )?.publishedAt;
-      if (!rawDate) return "";
-      const ms = Date.parse(rawDate);
+  const articleKstDates = effectiveCadencePool
+    .map((a) => {
+      if (!a.publishedAt) return "";
+      const ms = Date.parse(a.publishedAt);
       return Number.isFinite(ms) ? toKstDate(new Date(ms)) : "";
     })
     .filter(Boolean);
@@ -1306,24 +1229,12 @@ async function runV2NewsletterCase(
 
   const minExpectedIssueCount = seed.cadence === "daily" ? 2 : 3;
   const expectedIssueCount = seed.cadence === "daily" ? 3 : 5;
-  const trimmedBaselineClusters = baselineClusters.slice(0, expectedIssueCount);
-  if (isLowSampleMonthlyTx && seed.toneStance === "negative") {
-    const roneLeadIdx = trimmedBaselineClusters.findIndex((u) =>
-      String(u.id ?? "").startsWith("pub-rone-retail-"),
-    );
-    if (roneLeadIdx > 0) {
-      const [leadCard] = trimmedBaselineClusters.splice(roneLeadIdx, 1);
-      trimmedBaselineClusters.unshift(leadCard);
-    }
-  }
-  const coverMax =
-    seed.defaultFontScale === "xlarge" ? 23 : seed.cadence === "daily" ? 20 : 25;
 
-  // ── CRE Newsroom v7: Single Holistic Desk 호출 (표지 + 3줄 브리핑 + 전체 이슈 카드 통합 편집) ──
+  // ── v8 Production-Direct: 실제 프로덕션 단일 통합 뉴스룸 엔진(`runUnifiedNewsroomEdition`) 직출 호출 ──
+  // (EventDossier 다중출처 합성 + Newsworthiness Gate 68/58점 + Fail-Closed 저작권 방화벽 +
+  //  Holistic Desk + L0 14규칙 + 10어절 직복제 차단 + 최대 2회 Pinpoint 교정)
   const warnings: string[] = [];
-  let clusterUsedFallback = false;
-
-  const v7Prompt = buildV7HolisticEditionPrompt({
+  const unified = await runUnifiedNewsroomEdition({
     cadence: seed.cadence,
     monthLabel: seed.yearMonthLabel,
     issueDate: effectiveIssueDate,
@@ -1331,125 +1242,70 @@ async function runV2NewsletterCase(
     toneStance: seed.toneStance,
     voicePreset: seed.voicePreset,
     preferredRegions,
-    isXlarge: seed.defaultFontScale === "xlarge",
-    candidateIssues: trimmedBaselineClusters,
-    safeSourcePool: llmSafeSourceArticles,
-    monthlyChartSummary: monthlyStatsSummary,
+    preferredChannels,
+    sourcePool: effectiveCadencePool,
+    excludeEventClusterIds: Array.from(usedEventClusterIds),
+    monthlyChartSummary: seed.cadence === "monthly" ? monthlyStatsSummary : undefined,
     isLowSampleMonthlyTx,
+    cadenceDigestSummary: cadenceDigest.summaryLines.join("\n") || undefined,
     usedHeadlines,
+    isXlarge: seed.defaultFontScale === "xlarge",
+    maxRepairAttempts: 2,
   });
 
-  const holisticLlmRes = await callLLM(
-    {
-      systemPrompt: v7Prompt.systemPrompt,
-      userPrompt: v7Prompt.userPrompt,
-      model: modelSlug,
-      temperature: 0.35,
-      maxTokens: 2800,
-      responseFormat: "json_object",
-    },
-    { allowMock: false, timeoutMs: 90_000 },
-  );
-
-  const holisticJson = extractJsonObject(holisticLlmRes.content || "") as Partial<V7HolisticEditionOutput> | null;
-  if (!holisticJson || !Array.isArray(holisticJson.issues) || holisticJson.issues.length === 0) {
-    clusterUsedFallback = true;
-    warnings.push("v7 통합 편집 JSON 파싱 실패 — 베이스라인 폴백");
+  const clusterUsedFallback = !unified.usedHolisticDesk;
+  if (clusterUsedFallback) {
+    warnings.push("runUnifiedNewsroomEdition Holistic Desk 폴백 발생");
+  }
+  if (unified.verbatimCleanedCount > 0) {
+    warnings.push(`저작권 10어절 직복제 안전 치환 ${unified.verbatimCleanedCount}건`);
   }
 
-  let finalized = finalizeV7HolisticEdition(holisticJson ?? {}, trimmedBaselineClusters, {
-    coverMax,
-    groundingContext: v7Prompt.groundingContext,
-    fallbackHeadline: trimmedBaselineClusters[0]?.title,
-  });
+  const headline = unified.headline;
+  const briefingBody = unified.briefingBody;
+  const unitIssues = unified.unitIssues;
 
-  // L0 검증 → P0 카피 결함 검출 시 최대 2회 Pinpoint Rewrite (파괴적 문자열 치환 ZERO)
-  for (let repairAttempt = 0; repairAttempt < 2; repairAttempt += 1) {
-    const probeRecord: LiveNewsletterCaseRecord = {
-      id: seed.id,
-      category: "newsletter",
-      title: seed.title,
-      subtitle: seed.subtitle,
-      auditFocus: seed.auditFocus,
-      cadence: seed.cadence,
-      toneStance: seed.toneStance,
-      voicePreset: seed.voicePreset,
-      audienceRole: seed.audienceRole,
-      defaultFontScale: seed.defaultFontScale,
-      yearMonthLabel: seed.yearMonthLabel,
-      issueDate: effectiveIssueDate,
-      monthlyRegion: seed.monthlyRegion,
-      preferredRegions: seed.preferredRegions,
-      preferredChannels: seed.preferredChannels,
-      brokerName: seed.brokerName,
-      brokerOffice: seed.brokerOffice,
-      brokerPhone: seed.brokerPhone,
-      rawCandidateArticles: matchedRawArticles,
-      monthlyCharts,
-      headline: finalized.headline,
-      briefingBody: finalized.briefingBody,
-      unitIssues: finalized.unitIssues,
-      selectedDeals: [],
-      dealComments: {},
-      clusterUsedFallback,
-      modelSlug,
-      latencyMs: Date.now() - startedAt,
-      warnings,
-      oracles: [],
-    };
-    const copyP0 = lintNewsletterRecordV2(probeRecord, dealCardMap).filter(
-      (v) =>
-        v.severity === "P0" &&
-        !v.slotId.startsWith("dealComments") &&
-        !v.slotId.startsWith("selectedDeals") &&
-        !v.slotId.startsWith("chart"),
-    );
-    if (copyP0.length === 0) break;
-
-    warnings.push(
-      `v7 Pinpoint Rewrite #${repairAttempt + 1}: ${copyP0.map((v) => `${v.ruleId}(${v.slotId})`).join(", ")}`,
-    );
-    const repairPrompt = buildV7PinpointRepairPrompt({
-      currentDraft: finalized,
-      violations: copyP0.map((v) => ({
-        ruleId: v.ruleId,
-        slotId: v.slotId,
-        message: v.message,
-        excerpt: v.excerpt,
-      })),
-      groundingContext: v7Prompt.groundingContext,
-      audienceRole: seed.audienceRole,
-      coverMax,
+  // 최종 출력 이슈(unitIssues)와 1:1 원문 근거 매핑 (ChatGPT Forensic Auditor 추적성 보장)
+  const matchedRawArticles: LiveSourceArticleProvenance[] = [];
+  const pushedRawIds = new Set<string>();
+  const pushRawProvenance = (art: HarvestedArticle) => {
+    const artKey = String(art.id ?? art.title);
+    if (!artKey || pushedRawIds.has(artKey)) return;
+    pushedRawIds.add(artKey);
+    matchedRawArticles.push({
+      id: artKey,
+      title: art.title,
+      summary: art.summary ?? "",
+      source: art.source ?? "언론 보도",
+      url: art.url,
+      publishedAt: art.publishedAt,
+      channel: art.channel || "real_estate",
+      fetchOrigin: art.fetchOrigin ?? "supabase_db",
+      ...(Array.isArray(art.clusterSources) && art.clusterSources.length > 0
+        ? {
+            clusterSources: art.clusterSources.map((cs) => ({
+              source: cs.source,
+              ...(cs.url ? { url: cs.url } : {}),
+            })),
+          }
+        : {}),
     });
-    try {
-      const repRes = await callLLM(
-        {
-          systemPrompt: repairPrompt.systemPrompt,
-          userPrompt: repairPrompt.userPrompt,
-          model: modelSlug,
-          temperature: 0.2,
-          maxTokens: 2600,
-          responseFormat: "json_object",
-        },
-        { allowMock: false, timeoutMs: 75_000 },
-      );
-      const repJson = extractJsonObject(repRes.content || "") as Partial<V7HolisticEditionOutput> | null;
-      if (repJson && Array.isArray(repJson.issues) && repJson.issues.length > 0) {
-        finalized = finalizeV7HolisticEdition(repJson, trimmedBaselineClusters, {
-          coverMax,
-          groundingContext: v7Prompt.groundingContext,
-          fallbackHeadline: finalized.headline,
-        });
-        clusterUsedFallback = false;
-      }
-    } catch {
-      break;
+  };
+  for (const iss of unitIssues) {
+    const matchedList = effectiveCadencePool.filter(
+      (a) =>
+        String(a.id ?? "") === String(iss.id ?? "") ||
+        (iss.url && a.url && a.url === iss.url) ||
+        areArticlesSameEvent(a.title, iss.title),
+    );
+    for (const m of matchedList.slice(0, 2)) pushRawProvenance(m);
+  }
+  for (const art of effectiveCadencePool) {
+    if (matchedRawArticles.length >= (seed.cadence === "daily" ? 6 : 9)) break;
+    if (art.channel && seed.preferredChannels.includes(art.channel as SpecificNewsChannelId)) {
+      pushRawProvenance(art);
     }
   }
-
-  const headline = finalized.headline;
-  const briefingBody = finalized.briefingBody;
-  const unitIssues = finalized.unitIssues;
 
   // Per-deal recommendation comments via unified DealBridge SSOT (finalizeNewsletterDealCommentSSOT)
   const dealComments: Record<string, string> = {};
@@ -1649,11 +1505,12 @@ function buildL0L1ReportMarkdown(
 
 async function main(): Promise<void> {
   const onlyIds = parseOnlyIds(process.argv.slice(2));
+  const newslettersOnly = process.argv.includes("--newsletters-only");
   const modelSlug = getModel("terra");
   fs.mkdirSync(DATA_OUT_DIR, { recursive: true });
 
   let existingDataset: Live14CaseShowcaseDataset | null = null;
-  if (onlyIds && fs.existsSync(DATASET_JSON_PATH)) {
+  if ((onlyIds || newslettersOnly) && fs.existsSync(DATASET_JSON_PATH)) {
     existingDataset = JSON.parse(
       fs.readFileSync(DATASET_JSON_PATH, "utf8"),
     ) as Live14CaseShowcaseDataset;
@@ -1692,7 +1549,7 @@ async function main(): Promise<void> {
 
   for (const seed of GEN2_DEAL_CARD_SEEDS) {
     const prev = existingDataset?.dealCardCases.find((d) => d.id === seed.id);
-    if (onlyIds && prev && !onlyIds.has(seed.id)) {
+    if ((newslettersOnly || (onlyIds && !onlyIds.has(seed.id))) && prev) {
       dealCardCases.push(prev);
       continue;
     }
@@ -1706,7 +1563,7 @@ async function main(): Promise<void> {
 
   const dealCardMap = new Map(dealCardCases.map((d) => [d.id, d]));
 
-  console.log(`[3/4] Gen-2 Cold Holdout 뉴스레터 6종 생성 중...`);
+  console.log(`[3/4] v8 Production-Direct Cold Holdout 뉴스레터 ${GEN2_NEWSLETTER_SEEDS.length}종 생성 중...`);
   const newsletterCases: LiveNewsletterCaseRecord[] = [];
   const usedHeadlines: string[] = [];
   // v6: 동일 발행 주기 + 동일 발행인(브로커) 교차 호 사건 중복 동시 차단 (W1≠M1, D1/D2≠M2 보장)
@@ -1762,12 +1619,14 @@ async function main(): Promise<void> {
     }
     const cKey = seed.cadence || "monthly";
     const bKey = seed.brokerName || "default";
+    // 동일 중개사 교차 호 중복은 항상 배제하되, 3곳 이상 독립 중개법인이 동시 발행하는 월간호는 타 법인 거시/세무 기사까지 막아 기아화되지 않도록 프로덕션(브로커 단위) 정책을 따른다.
+    const applyCadenceDedup = (usedEventClusterIdsByCadence[cKey]?.size ?? 0) < 10;
     const mergedExcludeIds = new Set<string>([
-      ...(usedEventClusterIdsByCadence[cKey] ?? []),
+      ...(applyCadenceDedup ? (usedEventClusterIdsByCadence[cKey] ?? []) : []),
       ...(usedEventClusterIdsByBroker[bKey] ?? []),
     ]);
     const mergedExcludeTitles = [
-      ...(usedIssueTitlesByCadence[cKey] ?? []),
+      ...(applyCadenceDedup ? (usedIssueTitlesByCadence[cKey] ?? []) : []),
       ...(usedIssueTitlesByBroker[bKey] ?? []),
     ];
     const rec = await runV2NewsletterCase(

@@ -319,6 +319,8 @@ export type PostItTone = 'amber' | 'sky' | 'mint' | 'lavender' | 'peach';
 /** AXIOS형 단위 이슈 (와이드 포스트잇 메모 카드 1건 — 저널리즘 단일 이벤트 표준) */
 export interface AxiosUnitIssue {
   id: string;
+  /** 교차 호 동일 사건 중복 배제용 클러스터 식별자 */
+  eventClusterId?: string;
   /** 이슈 주제목 (대조·인과형 저널리즘 2줄 권장 헤드라인, 44자 이내) */
   title: string;
   /** 핵심 변화 1줄 부제 (12~32자, 예: "기준금리 3.25%, 올해 세 번째 인상") */

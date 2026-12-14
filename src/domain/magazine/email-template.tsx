@@ -359,6 +359,7 @@ function monthlyChartsHtml(
 
 function monthlyDashboardHtml(
   dash: MagazineEmailInput['edition']['monthlyDashboard'],
+  fontSizePx = 13,
 ): { html: string; lines: string[] } {
   const rawRows = Array.isArray(dash?.checklistRows) ? dash!.checklistRows : [];
   if (rawRows.length === 0) return { html: '', lines: [] };
@@ -368,13 +369,13 @@ function monthlyDashboardHtml(
       const st = pt(r.status, 24);
       const sum = pt(r.summaryText, 90);
       const mv = pt(r.metricValue, 40);
-      return `<tr style="border-bottom:1px solid ${COLORS.border};"><td style="padding:6px 8px;font-weight:bold;color:${COLORS.text};">${escapeHtml(cat)}</td><td style="padding:6px 8px;font-weight:bold;color:${COLORS.link};">${escapeHtml(st)}</td><td style="padding:6px 8px;color:${COLORS.text};">${escapeHtml(sum)}${mv ? ` (${escapeHtml(mv)})` : ''}</td></tr>`;
+      return `<tr style="border-bottom:1px solid ${COLORS.border};"><td style="padding:6px 8px;font-weight:bold;color:${COLORS.text};word-break:keep-all;">${escapeHtml(cat)}</td><td style="padding:6px 8px;font-weight:bold;color:${COLORS.link};white-space:nowrap;">${escapeHtml(st)}</td><td style="padding:6px 8px;color:${COLORS.text};word-break:keep-all;">${wrapKoreanUnitsNowrapHtml(escapeHtml(sum))}${mv ? ` (${wrapKoreanUnitsNowrapHtml(escapeHtml(mv))})` : ''}</td></tr>`;
     })
     .join('');
   const lines = rawRows.map((r) => `- ${pt(r.categoryLabel, 40)} | ${pt(r.status, 24)} | ${pt(r.summaryText, 90)}`);
   const html =
     sectionTitle('이달의 전 분류 점검표') +
-    `<tr><td class="mag-pad" style="padding:0 28px 8px;"><table role="table" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${COLORS.panelBg}" style="background-color:${COLORS.panelBg};border:1px solid ${COLORS.border};border-collapse:collapse;font-family:${FONT};font-size:13px;"><thead><tr style="border-bottom:1px solid ${COLORS.border};background-color:${COLORS.cardBg};"><th align="left" style="padding:6px 8px;">분류</th><th align="left" style="padding:6px 8px;">상태</th><th align="left" style="padding:6px 8px;">핵심 요약</th></tr></thead><tbody>${rowsHtml}</tbody></table></td></tr>`;
+    `<tr><td class="mag-pad" style="padding:0 28px 8px;"><table role="table" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${COLORS.panelBg}" style="background-color:${COLORS.panelBg};border:1px solid ${COLORS.border};border-collapse:collapse;font-family:${FONT};font-size:${fontSizePx}px;line-height:1.5;"><thead><tr style="border-bottom:1px solid ${COLORS.border};background-color:${COLORS.cardBg};"><th align="left" style="padding:6px 8px;white-space:nowrap;">분류</th><th align="left" style="padding:6px 8px;white-space:nowrap;">상태</th><th align="left" style="padding:6px 8px;">핵심 요약</th></tr></thead><tbody>${rowsHtml}</tbody></table></td></tr>`;
   return { html, lines };
 }
 
@@ -502,7 +503,10 @@ export function renderMagazineEmail(input: MagazineEmailInput): MagazineEmailRen
   const viewOrigin = new URL(viewUrl).origin;
   const deals = dealsHtml(input.edition.deals, viewOrigin);
   const charts = monthlyChartsHtml(input.edition.monthlyCharts);
-  const dashboard = monthlyDashboardHtml(input.edition.monthlyDashboard);
+  const dashboard = monthlyDashboardHtml(
+    input.edition.monthlyDashboard,
+    input.fontScale === 'xlarge' ? 17 : 13,
+  );
   const tax = taxClinicHtml(input.edition.taxClinic);
 
   const fieldComment = expandCreTermsFirstOccurrence(pt(input.edition.fieldNote?.comment, 300));

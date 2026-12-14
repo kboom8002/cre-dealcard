@@ -108,8 +108,8 @@ async function main(): Promise<void> {
 
   const catalog = buildLive14GroundingCatalog(filteredDataset, dataset.dealCardCases);
   const evaluatedBuild = newsletterOnly
-    ? `cre-live-v7-nl-r4-${resolveGitShortSha()}`
-    : `cre-live-v7-r4-${resolveGitShortSha()}`;
+    ? `cre-live-v8-nl-r1-${resolveGitShortSha()}`
+    : `cre-live-v8-r1-${resolveGitShortSha()}`;
 
   // v7 R2 Bundle ↔ Live Dataset 전 슬롯 100% 텍스트 일치 잠금 (신사역≠강림역 · 3.5%로 12위≠중심로 위 영구 차단)
   const normEq = (s: string) => s.replace(/\s+/g, " ").trim();
@@ -167,15 +167,18 @@ async function main(): Promise<void> {
   const nlSheetName = "contact-sheet-live-v2-newsletter.png";
   const dcSheetName = "contact-sheet-live-v2-dealcard.png";
   const monthlySheetName = "contact-sheet-live-v2-monthly.png";
+  const emailSheetName = "contact-sheet-live-v2-email.png";
   const nlSheetPath = path.join(packDir, nlSheetName);
   const dcSheetPath = path.join(packDir, dcSheetName);
   const monthlySheetPath = path.join(packDir, monthlySheetName);
+  const emailSheetPath = path.join(packDir, emailSheetName);
 
   console.log(
-    `[1/3] Layer 2 실렌더링 캡처 PNG 기반 인화지 2장 합성 중 (선별 ${subset.selectedAllIds.length}건${newsletterOnly ? " · 일간/주간 4종 + 월간 2종 상/하 고해상도 분할" : ""})...`,
+    `[1/3] Layer 2 실렌더링 캡처 PNG 기반 인화지 합성 중 (선별 ${subset.selectedAllIds.length}건${newsletterOnly ? " · 일간/주간 4종 + 월간 4종 + 이메일 HTML 실렌더" : ""})...`,
   );
   let nlRes: { written: boolean; cellCount: number };
   let dcRes: { written: boolean; cellCount: number };
+  let emailRes: { written: boolean; cellCount: number } = { written: false, cellCount: 0 };
 
   if (newsletterOnly) {
     const dwCases = filteredDataset.newsletterCases.filter((n) => n.cadence !== "monthly");
@@ -188,30 +191,55 @@ async function main(): Promise<void> {
       cellHeight: 3600,
       gapPx: 20,
     });
-    const monthlySliceCells: Array<{ pngPath: string }> = [];
-    for (const mCase of mCases) {
-      const srcPath = path.join(cellsDir, `${mCase.id}.png`);
-      if (!fs.existsSync(srcPath)) continue;
-      const metaImg = await sharp(srcPath).metadata();
-      const w = metaImg.width ?? 780;
-      const h = metaImg.height ?? 10000;
-      const half = Math.ceil(h / 2);
-      const topPath = path.join(cellsDir, `${mCase.id}-top.png`);
-      const botPath = path.join(cellsDir, `${mCase.id}-bottom.png`);
-      await sharp(srcPath).extract({ left: 0, top: 0, width: w, height: half }).toFile(topPath);
-      await sharp(srcPath)
-        .extract({ left: 0, top: Math.max(0, half - 120), width: w, height: Math.min(h - Math.max(0, half - 120), h - half + 120) })
-        .toFile(botPath);
-      monthlySliceCells.push({ pngPath: topPath }, { pngPath: botPath });
+    if (mCases.length >= 3) {
+      dcRes = await composeContactSheetPng({
+        cells: mCases.map((n) => ({ pngPath: path.join(cellsDir, `${n.id}.png`) })),
+        outFile: monthlySheetPath,
+        columns: Math.min(4, mCases.length),
+        cellWidth: 680,
+        cellHeight: 4600,
+        gapPx: 20,
+      });
+    } else {
+      const monthlySliceCells: Array<{ pngPath: string }> = [];
+      for (const mCase of mCases) {
+        const srcPath = path.join(cellsDir, `${mCase.id}.png`);
+        if (!fs.existsSync(srcPath)) continue;
+        const metaImg = await sharp(srcPath).metadata();
+        const w = metaImg.width ?? 780;
+        const h = metaImg.height ?? 10000;
+        const half = Math.ceil(h / 2);
+        const topPath = path.join(cellsDir, `${mCase.id}-top.png`);
+        const botPath = path.join(cellsDir, `${mCase.id}-bottom.png`);
+        await sharp(srcPath).extract({ left: 0, top: 0, width: w, height: half }).toFile(topPath);
+        await sharp(srcPath)
+          .extract({ left: 0, top: Math.max(0, half - 120), width: w, height: Math.min(h - Math.max(0, half - 120), h - half + 120) })
+          .toFile(botPath);
+        monthlySliceCells.push({ pngPath: topPath }, { pngPath: botPath });
+      }
+      dcRes = await composeContactSheetPng({
+        cells: monthlySliceCells,
+        outFile: monthlySheetPath,
+        columns: 4,
+        cellWidth: 680,
+        cellHeight: 3600,
+        gapPx: 20,
+      });
     }
-    dcRes = await composeContactSheetPng({
-      cells: monthlySliceCells,
-      outFile: monthlySheetPath,
-      columns: 4,
-      cellWidth: 680,
-      cellHeight: 3600,
-      gapPx: 20,
-    });
+    const emailPngCandidates = [
+      path.join(cellsDir, "NL-GEN2-M3-email.png"),
+      path.join(cellsDir, "NL-GEN2-M4-email-xlarge.png"),
+    ].filter((p) => fs.existsSync(p));
+    if (emailPngCandidates.length > 0) {
+      emailRes = await composeContactSheetPng({
+        cells: emailPngCandidates.map((pngPath) => ({ pngPath })),
+        outFile: emailSheetPath,
+        columns: emailPngCandidates.length,
+        cellWidth: 780,
+        cellHeight: 4200,
+        gapPx: 24,
+      });
+    }
   } else {
     const nlCells = filteredDataset.newsletterCases.map((n) => ({
       pngPath: path.join(cellsDir, `${n.id}.png`),
@@ -320,11 +348,21 @@ async function main(): Promise<void> {
     ...anonymizedMedianLines,
     `  - 한국은행 ECOS 예금은행 기업대출금리(신규취급액, 통계표 \`121Y006\`, 2026.05 연 4.13% → 2026.10 연 4.55% 잠정치 공식 실측)`,
     `  - 한국은행 금융통화위원회 기준금리 발표 (2026.11.26 기준 연 3.25% 공식, 7·8·11월 세 차례 누적 +0.75%p) · 권역 기대수익률은 당사 권역 참고 예시로 분리 표기`,
-    ...(domReport
-      ? [
-          `- L2 실 Next.js Playwright DOM 감사: P0=${domReport.p0DefectCount}건 · P1=${domReport.p1FindingCount}건 (가로 넘침/겹침/잘림 실측 완료${domP1Details.length > 0 ? ` · P1 상세: ${domP1Details.join(" / ")}` : " · P1 0건"})`,
-        ]
-      : []),
+      ...(domReport
+        ? [
+            `- L2 실 Next.js Playwright DOM 감사: P0=${domReport.p0DefectCount}건 · P1=${domReport.p1FindingCount}건 (가로 넘침/겹침/잘림 실측 완료${domP1Details.length > 0 ? ` · P1 상세: ${domP1Details.join(" / ")}` : " · P1 0건"})`,
+            ...(domReport.emailSurfaceAudits && domReport.emailSurfaceAudits.length > 0
+              ? [
+                  `- 4지면 이메일 HTML 실렌더 감사: ${domReport.emailSurfaceAudits
+                    .map(
+                      (e) =>
+                        `${e.caseId}(${e.fontScale}, overflow=${e.horizontalOverflowPx}px, minFont=${e.minBodyFontPx}px, nowrap=${e.hasNowrapSpans}, ${e.passed ? "PASS" : "FAIL"})`,
+                    )
+                    .join(" | ")}`,
+                ]
+              : []),
+          ]
+        : []),
     `- 선별 근거: ${subset.selectedAllIds.map((id) => `\`${id}\`(${subset.selectionReasons[id]})`).join(", ")}`,
     ``,
   ].join("\n");
@@ -339,6 +377,7 @@ async function main(): Promise<void> {
       nlSheetFileName: nlSheetName,
       dcSheetFileName: dcSheetName,
       ...(newsletterOnly ? { monthlySheetFileName: monthlySheetName } : {}),
+      ...(emailRes.written ? { emailSheetFileName: emailSheetName } : {}),
     }) +
     "\n\n" +
     l0L2Preface;
@@ -374,6 +413,7 @@ async function main(): Promise<void> {
       files: [
         nlSheetName,
         ...(newsletterOnly ? [monthlySheetName] : [dcSheetName]),
+        ...(emailRes.written ? [emailSheetName] : []),
         "live-v2-evidence-bundle.md",
         "prompt-claude.md",
         "prompt-chatgpt.md",
@@ -395,10 +435,12 @@ async function main(): Promise<void> {
     ``,
     ...(newsletterOnly
       ? [
-          `## 1. 3개 프론티어 앱에 아래 3개 파일 첨부 + 전용 프롬프트 입력 (딜카드 6종은 R5 86점 졸업 완료 → 뉴스레터 6종 고해상도 2분할 인화지)`,
+          `## 1. 3개 프론티어 앱에 아래 파일 첨부 + 전용 프롬프트 입력 (v8 R1 Production-Direct 8종 홀드아웃 · 4지면 실렌더 포함)`,
           `1. \`${nlSheetName}\` (일간·주간 4종 \`D1/D2/W1/W2\`)`,
-          `2. \`${monthlySheetName}\` (월간 2종 \`M1 15px · M2 21px\` 상/하 고해상도 분할)`,
-          `3. \`live-v2-evidence-bundle.md\``,
+          `2. \`${monthlySheetName}\` (월간 4종 \`M1(여의도) · M2(성수 21px) · M3(송파·강동) · M4(분당·판교 21px)\`)`,
+          ...(emailRes.written
+            ? [`3. \`${emailSheetName}\` (이메일 HTML 실렌더: \`M3 표준\` + \`M4 시니어 21px xlarge\`)`, `4. \`live-v2-evidence-bundle.md\``]
+            : [`3. \`live-v2-evidence-bundle.md\``]),
         ]
       : [
           `## 1. 3개 프론티어 앱에 아래 3개 파일 첨부 + 전용 프롬프트 입력`,
@@ -454,7 +496,8 @@ async function main(): Promise<void> {
         nlSheetFileName: nlSheetName,
         dcSheetFileName: dcSheetName,
         ...(newsletterOnly ? { monthlySheetFileName: monthlySheetName } : {}),
-        packTitleKo: `# CRE DealCard v2 Smart Council (${subset.selectedAllIds.length}종) 감사 지시서 — ${LIVE_14_FRONTIER_ROLES[prov].appLabel}`,
+        ...(emailRes.written ? { emailSheetFileName: emailSheetName } : {}),
+        packTitleKo: `# CRE DealCard v8 R1 Production-Direct Smart Council (${subset.selectedAllIds.length}종) 감사 지시서 — ${LIVE_14_FRONTIER_ROLES[prov].appLabel}`,
       }),
     });
   }

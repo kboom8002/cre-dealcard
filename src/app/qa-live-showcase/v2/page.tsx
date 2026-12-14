@@ -137,12 +137,20 @@ function QaLiveShowcaseV2Inner() {
             brokerRegNumber={
               activeCase.brokerOffice.includes("센트럴")
                 ? "제11560-2026-00819호"
-                : "제11680-2026-00412호"
+                : activeCase.brokerOffice.includes("올림픽")
+                  ? "제11710-2026-00531호"
+                  : activeCase.brokerOffice.includes("판교")
+                    ? "제41135-2026-00274호"
+                    : "제11680-2026-00412호"
             }
             brokerOfficeAddress={
               activeCase.brokerOffice.includes("센트럴")
                 ? "서울 영등포구 여의대로 108"
-                : "서울 강남구 테헤란로 152"
+                : activeCase.brokerOffice.includes("올림픽")
+                  ? "서울 송파구 올림픽로 300"
+                  : activeCase.brokerOffice.includes("판교")
+                    ? "경기 성남시 분당구 판교역로 235"
+                    : "서울 강남구 테헤란로 152"
             }
             cadence={activeCase.cadence}
             monthlyRegion={activeCase.monthlyRegion}

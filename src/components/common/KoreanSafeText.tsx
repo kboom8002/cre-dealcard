@@ -20,12 +20,40 @@ export function KoreanSafeText({ text }: { text: string }) {
   let lastIndex = 0;
   SAFE_TOKEN_RE.lastIndex = 0;
 
+  const pushPlainSegment = (segment: string, keyPrefix: string) => {
+    if (!segment) return;
+    if (!segment.includes("·")) {
+      nodes.push(segment);
+      return;
+    }
+    const dotRe = /([^\s]+\s+·)(?=\s|$)/g;
+    let segIdx = 0;
+    let dm: RegExpExecArray | null;
+    while ((dm = dotRe.exec(segment)) !== null) {
+      if (dm.index > segIdx) nodes.push(segment.slice(segIdx, dm.index));
+      nodes.push(
+        <span key={`${keyPrefix}-d-${dm.index}`} className="whitespace-nowrap">
+          {dm[1]}
+        </span>,
+      );
+      segIdx = dm.index + dm[1].length;
+    }
+    if (segIdx < segment.length) nodes.push(segment.slice(segIdx));
+  };
+
   let match: RegExpExecArray | null;
   while ((match = SAFE_TOKEN_RE.exec(value)) !== null) {
     if (match.index > lastIndex) {
-      nodes.push(value.slice(lastIndex, match.index));
+      pushPlainSegment(value.slice(lastIndex, match.index), `pre-${match.index}`);
     }
-    const token = match[0];
+    let token = match[0];
+    let tokenEnd = match.index + token.length;
+    const trailingDot = value.slice(tokenEnd).match(/^(\s+·)(?=\s|$)/);
+    if (trailingDot) {
+      token += trailingDot[1];
+      tokenEnd += trailingDot[1].length;
+      SAFE_TOKEN_RE.lastIndex = tokenEnd;
+    }
     if (token.includes("·") && !/\s/.test(token)) {
       if (Array.from(token).length <= 12 && !/%·\d/.test(token)) {
         nodes.push(
@@ -52,11 +80,11 @@ export function KoreanSafeText({ text }: { text: string }) {
         </span>,
       );
     }
-    lastIndex = match.index + token.length;
+    lastIndex = tokenEnd;
   }
 
   if (lastIndex < value.length) {
-    nodes.push(value.slice(lastIndex));
+    pushPlainSegment(value.slice(lastIndex), "tail");
   }
 
   return <>{nodes}</>;

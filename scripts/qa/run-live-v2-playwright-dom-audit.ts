@@ -19,6 +19,7 @@ dotenv.config({ path: path.resolve(process.cwd(), ".env") });
 
 import { LIVE_V2_GEN2_SHOWCASE_DATASET } from "@/lib/qa/live-v2-gen2-snapshot";
 import type { LiveShowcaseFontScale } from "@/lib/qa/live-14case-showcase-types";
+import { renderMagazineEmail } from "@/domain/magazine/email-template";
 
 export interface DomCaseAuditMetric {
   caseId: string;
@@ -40,6 +41,19 @@ export interface DomCaseAuditMetric {
   screenshotPath: string;
 }
 
+export interface EmailSurfaceAuditMetric {
+  caseId: string;
+  fontScale: "normal" | "xlarge";
+  subject: string;
+  horizontalOverflowPx: number;
+  minBodyFontPx: number;
+  hasAdPrefix: boolean;
+  hasUnsubscribeLink: boolean;
+  hasNowrapSpans: boolean;
+  passed: boolean;
+  screenshotPath: string;
+}
+
 export interface LiveV2DomAuditReport {
   auditedAt: string;
   serverPort: number;
@@ -53,6 +67,7 @@ export interface LiveV2DomAuditReport {
     horizontalOverflowPx: number;
     clippedCount: number;
   }>;
+  emailSurfaceAudits?: EmailSurfaceAuditMetric[];
 }
 
 const ROOT = process.cwd();
@@ -65,7 +80,7 @@ async function waitForServerReady(url: string, timeoutMs = 45_000): Promise<void
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
     try {
-      const res = await fetch(url, { signal: AbortSignal.timeout(2000) });
+      const res = await fetch(url, { signal: AbortSignal.timeout(30_000) });
       if (res.status === 200) return;
     } catch {
       // retry
@@ -97,9 +112,11 @@ async function main(): Promise<void> {
     );
   }
   const baseUrlArg = process.argv.slice(2).find((a) => a.startsWith("--base-url="));
+  const useDevServer = process.argv.includes("--dev");
+  const newslettersOnly = process.argv.includes("--newsletters-only");
   const externalBaseUrl = baseUrlArg ? baseUrlArg.slice("--base-url=".length).replace(/\/+$/, "") : "";
-  if (!externalBaseUrl && !fs.existsSync(path.join(ROOT, ".next", "BUILD_ID"))) {
-    throw new Error(".next 프로덕션 빌드가 없습니다. 먼저 npm run build 를 실행하십시오.");
+  if (!externalBaseUrl && !useDevServer && !fs.existsSync(path.join(ROOT, ".next", "BUILD_ID"))) {
+    throw new Error(".next 프로덕션 빌드가 없습니다. --dev 또는 --base-url 옵션을 사용하거나 먼저 빌드하십시오.");
   }
 
   fs.mkdirSync(OUT_DIR, { recursive: true });
@@ -116,13 +133,14 @@ async function main(): Promise<void> {
   if (externalBaseUrl) {
     console.log(`[1/3] 원격 프로덕션 서버 대상 연결 확인 중 (${baseUrl})...`);
   } else {
-    console.log(`[1/3] Next.js 프로덕션 서버 기동 중 (port=${port})...`);
-    serverProc = spawn(process.execPath, [nextBin, "start", "-p", String(port)], {
+    const nextCmd = useDevServer ? "dev" : "start";
+    console.log(`[1/3] Next.js 서버 기동 중 (mode=${nextCmd}, port=${port})...`);
+    serverProc = spawn(process.execPath, [nextBin, nextCmd, "-p", String(port)], {
       cwd: ROOT,
       env: {
         ...process.env,
         PORT: String(port),
-        NODE_ENV: "production",
+        ...(useDevServer ? {} : { NODE_ENV: "production" }),
         QA_ACCESS_KEY: ephemeralQaKey,
       },
       stdio: ["ignore", "pipe", "pipe"],
@@ -136,8 +154,27 @@ async function main(): Promise<void> {
     const firstCase = dataset.newsletterCases[0] ?? dataset.dealCardCases[0];
     await waitForServerReady(
       `${baseUrl}/qa-live-showcase/v2?${qaParam}case=${firstCase.id}&embed=1`,
+      useDevServer ? 90_000 : 45_000,
     );
-    console.log(`[2/3] Playwright 실브라우저로 ${totalCases}종 실렌더링 바운딩 박스 감사 중...`);
+    const orderedTargets: Array<{
+      id: string;
+      category: "newsletter" | "dealcard";
+      scale: LiveShowcaseFontScale;
+    }> = [
+      ...dataset.newsletterCases.map((nl) => ({
+        id: nl.id,
+        category: "newsletter" as const,
+        scale: nl.defaultFontScale,
+      })),
+      ...(newslettersOnly
+        ? []
+        : dataset.dealCardCases.map((dc) => ({
+            id: dc.id,
+            category: "dealcard" as const,
+            scale: "normal" as const,
+          }))),
+    ];
+    console.log(`[2/3] Playwright 실브라우저로 ${orderedTargets.length}종 실렌더링 바운딩 박스 감사 중...`);
 
     const browser = await chromium.launch({ headless: true });
     const caseMetrics: DomCaseAuditMetric[] = [];
@@ -146,6 +183,7 @@ async function main(): Promise<void> {
       horizontalOverflowPx: number;
       clippedCount: number;
     }> = [];
+    const emailSurfaceAudits: EmailSurfaceAuditMetric[] = [];
 
     try {
       const mobileCtx = await browser.newContext({
@@ -153,23 +191,6 @@ async function main(): Promise<void> {
         deviceScaleFactor: 2,
       });
       const page = await mobileCtx.newPage();
-
-      const orderedTargets: Array<{
-        id: string;
-        category: "newsletter" | "dealcard";
-        scale: LiveShowcaseFontScale;
-      }> = [
-        ...dataset.newsletterCases.map((nl) => ({
-          id: nl.id,
-          category: "newsletter" as const,
-          scale: nl.defaultFontScale,
-        })),
-        ...dataset.dealCardCases.map((dc) => ({
-          id: dc.id,
-          category: "dealcard" as const,
-          scale: "normal" as const,
-        })),
-      ];
 
       for (const target of orderedTargets) {
         const url = `${baseUrl}/qa-live-showcase/v2?${qaParam}case=${encodeURIComponent(target.id)}&scale=${target.scale}&embed=1`;
@@ -576,14 +597,142 @@ async function main(): Promise<void> {
         );
       }
 
+      // 4지면 이메일 HTML 실렌더링 감사 (표준 NL-GEN2-M3 + 시니어 21px xlarge NL-GEN2-M4)
+      const emailTargets = dataset.newsletterCases.filter(
+        (nl) => nl.id === "NL-GEN2-M3" || nl.id === "NL-GEN2-M4",
+      );
+      if (emailTargets.length > 0) {
+        const emailCtx = await browser.newContext({
+          viewport: { width: 412, height: 900 },
+          deviceScaleFactor: 2,
+        });
+        const emailPage = await emailCtx.newPage();
+        for (const nl of emailTargets) {
+          const emailScale: "normal" | "xlarge" = nl.defaultFontScale === "xlarge" ? "xlarge" : "normal";
+          const rendered = renderMagazineEmail({
+            isAd: true,
+            brokerName: nl.brokerName,
+            officeName: nl.brokerOffice,
+            brokerContact: nl.brokerPhone,
+            officeRegNumber: nl.brokerOffice.includes("올림픽")
+              ? "제11710-2026-00531호"
+              : nl.brokerOffice.includes("판교")
+                ? "제41135-2026-00274호"
+                : "제11680-2026-00412호",
+            senderAddress: nl.brokerOffice.includes("올림픽")
+              ? "서울 송파구 올림픽로 300"
+              : nl.brokerOffice.includes("판교")
+                ? "경기 성남시 분당구 판교역로 235"
+                : "서울 강남구 테헤란로 152",
+            senderEmail: "briefing@credeal.net",
+            consentDate: "2026-10-15",
+            subscriberName: "김자산",
+            unsubscribeUrl: "https://www.credeal.net/api/magazine/unsubscribe?token=demo-token",
+            downgradeFrequencyUrl: "https://www.credeal.net/api/magazine/unsubscribe?token=demo-token&action=downgrade_monthly",
+            fontScale: emailScale,
+            edition: {
+              title: nl.headline,
+              headline: nl.briefingBody,
+              date: nl.issueDate,
+              cadence: nl.cadence,
+              url: `https://www.credeal.net/magazine/demo-broker/${nl.issueDate}`,
+              topNews: nl.unitIssues.map((u) => ({
+                id: u.id,
+                title: u.title,
+                brief: u.brief,
+                source: u.sources?.[0] ?? "공공·언론 보도",
+                sources: u.sources,
+                url: u.url,
+                publishedAt: u.publishedAt,
+              })),
+              deals: nl.selectedDeals.map((d) => ({
+                title: d.title,
+                areaLabel: d.areaSignal || d.address,
+                price: d.priceBand || d.price,
+                yield: d.yield !== "-" ? d.yield : undefined,
+                investmentPoint: nl.dealComments[d.id],
+                dealUrl: `https://www.credeal.net/dc/${d.id}`,
+              })),
+              monthlyCharts: nl.monthlyCharts.map((c) => ({
+                title: c.title,
+                value: c.highlightMetric?.value,
+                label: c.highlightMetric?.label,
+                deltaText: c.highlightMetric?.deltaText,
+                authorityLabel: c.authorityLabel,
+                asOf: c.asOf,
+                readingGuide: c.buyerImplication,
+                sourceMode: c.sourceMode,
+                series: (c.series || []).map((pt) => ({
+                  label: pt.label,
+                  value: pt.displayPrimary || String(pt.primaryValue),
+                  secondary: pt.displaySecondary,
+                })),
+              })),
+              monthlyDashboard: {
+                checklistRows: nl.monthlyCharts.map((c) => ({
+                  categoryLabel: c.regionLabel || c.title,
+                  status: "정상",
+                  summaryText: c.buyerImplication || c.title,
+                  metricValue: c.highlightMetric?.value || "-",
+                })),
+              },
+            },
+          });
+
+          await emailPage.setContent(rendered.html, { waitUntil: "load" });
+          const pngName = emailScale === "xlarge" ? `${nl.id}-email-xlarge.png` : `${nl.id}-email.png`;
+          const emailPngPath = path.join(CELLS_DIR, pngName);
+          await emailPage.screenshot({ path: emailPngPath, fullPage: true });
+          const eMetrics = await emailPage.evaluate(() => {
+            const overflowPx = Math.max(
+              0,
+              Math.round(document.documentElement.scrollWidth - document.documentElement.clientWidth),
+            );
+            const pSizes = Array.from(document.querySelectorAll<HTMLElement>("p, li"))
+              .map((el) => parseFloat(window.getComputedStyle(el).fontSize || "0"))
+              .filter((n) => Number.isFinite(n) && n > 0);
+            const minBodyFontPx = pSizes.length > 0 ? Math.min(...pSizes) : 0;
+            const nowrapCount = document.querySelectorAll('span[style*="white-space:nowrap"]').length;
+            return { overflowPx, minBodyFontPx, nowrapCount };
+          });
+          const hasAdPrefix = rendered.subject.startsWith("(광고)");
+          const hasUnsubscribeLink = rendered.html.includes("수신거부");
+          const hasNowrapSpans = eMetrics.nowrapCount > 0;
+          const passed =
+            eMetrics.overflowPx <= 2 &&
+            hasAdPrefix &&
+            hasUnsubscribeLink &&
+            (emailScale !== "xlarge" || eMetrics.minBodyFontPx >= 18);
+          emailSurfaceAudits.push({
+            caseId: nl.id,
+            fontScale: emailScale,
+            subject: rendered.subject,
+            horizontalOverflowPx: eMetrics.overflowPx,
+            minBodyFontPx: Math.round(eMetrics.minBodyFontPx * 10) / 10,
+            hasAdPrefix,
+            hasUnsubscribeLink,
+            hasNowrapSpans,
+            passed,
+            screenshotPath: path.relative(ROOT, emailPngPath).replace(/\\/g, "/"),
+          });
+          console.log(
+            `  - [EMAIL] ${nl.id} (${emailScale}): overflow=${eMetrics.overflowPx}px minFont=${eMetrics.minBodyFontPx}px nowrap=${eMetrics.nowrapCount} pass=${passed}`,
+          );
+        }
+        await emailCtx.close();
+      }
+
       // Desktop sanity check on representative NL-GEN2-M2 (21px) & DC-GEN2-01
       const deskCtx = await browser.newContext({
         viewport: { width: 1280, height: 900 },
         deviceScaleFactor: 1,
       });
       const deskPage = await deskCtx.newPage();
-      for (const sanityId of ["NL-GEN2-M2", "DC-GEN2-01"]) {
-        const sc = sanityId === "NL-GEN2-M2" ? "xlarge" : "normal";
+      const desktopTargetIds = newslettersOnly
+        ? ["NL-GEN2-M2", "NL-GEN2-M4"].filter((id) => dataset.newsletterCases.some((n) => n.id === id))
+        : ["NL-GEN2-M2", "DC-GEN2-01"];
+      for (const sanityId of desktopTargetIds) {
+        const sc = sanityId === "NL-GEN2-M2" || sanityId === "NL-GEN2-M4" ? "xlarge" : "normal";
         await deskPage.goto(
           `${baseUrl}/qa-live-showcase/v2?${qaParam}case=${sanityId}&scale=${sc}&embed=0`,
           { waitUntil: "networkidle" },
@@ -612,7 +761,8 @@ async function main(): Promise<void> {
       await browser.close();
     }
 
-    const totalP0 = caseMetrics.reduce((a, b) => a + b.p0DefectCount, 0);
+    const emailFailCount = emailSurfaceAudits.filter((e) => !e.passed).length;
+    const totalP0 = caseMetrics.reduce((a, b) => a + b.p0DefectCount, 0) + emailFailCount;
     const totalP1 = caseMetrics.reduce((a, b) => a + b.p1FindingCount, 0);
     const report: LiveV2DomAuditReport = {
       auditedAt: new Date().toISOString(),
@@ -623,6 +773,7 @@ async function main(): Promise<void> {
       passed: totalP0 === 0,
       cases: caseMetrics,
       desktopSanityChecks,
+      emailSurfaceAudits,
     };
 
     fs.writeFileSync(REPORT_JSON_PATH, JSON.stringify(report, null, 2), "utf8");
