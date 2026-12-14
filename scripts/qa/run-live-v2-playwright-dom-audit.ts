@@ -426,7 +426,7 @@ async function main(): Promise<void> {
               const currTrimStart = lineBuckets[li].trimStart();
               if (!currTrimStart) continue;
               const startsWithForbiddenPunct = /^[·,.)%]/.test(currTrimStart);
-              const splitAfterPercent = prevTrimEnd.endsWith("%") && /^[로은는이가을를에의]/.test(currTrimStart);
+              const splitAfterPercent = prevTrimEnd.endsWith("%") && /^[대로은는이가을를에의]/.test(currTrimStart);
               if (startsWithForbiddenPunct || splitAfterPercent) {
                 lineStartForbiddenTokens.push(
                   `"${prevTrimEnd.slice(-10)}" / "${currTrimStart.slice(0, 12)}"`,

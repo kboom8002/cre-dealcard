@@ -1110,6 +1110,7 @@ async function runV2NewsletterCase(
       preferredRegions,
       audienceRole: seed.audienceRole,
       cadence: seed.cadence,
+      toneStance: seed.toneStance,
       issueDateIso: `${todayKst}T09:00:00+09:00`,
     });
     publicDataStories = rawPubStories.map((st) => ({

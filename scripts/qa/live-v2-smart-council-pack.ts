@@ -103,25 +103,59 @@ async function main(): Promise<void> {
 
   const catalog = buildLive14GroundingCatalog(filteredDataset, dataset.dealCardCases);
   const evaluatedBuild = newsletterOnly
-    ? `cre-live-v7-nl-r1-${resolveGitShortSha()}`
-    : `cre-live-v7-r1-${resolveGitShortSha()}`;
+    ? `cre-live-v7-nl-r2-${resolveGitShortSha()}`
+    : `cre-live-v7-r2-${resolveGitShortSha()}`;
 
-  // v7 Bundle ↔ Live Dataset 100% 텍스트 일치 잠금 (신사역≠강림역 괴리 영구 차단)
+  // v7 R2 Bundle ↔ Live Dataset 전 슬롯 100% 텍스트 일치 잠금 (신사역≠강림역 · 3.5%로 12위≠중심로 위 영구 차단)
+  const normEq = (s: string) => s.replace(/\s+/g, " ").trim();
   for (const nl of filteredDataset.newsletterCases) {
     const g = catalog.find((c) => c.caseId === nl.id);
     const bundleHead = g?.outputSlots.find((s) => s.slotId === "headline")?.text ?? "";
-    if (bundleHead.replace(/\s+/g, " ").trim() !== nl.headline.replace(/\s+/g, " ").trim()) {
+    if (normEq(bundleHead) !== normEq(nl.headline)) {
       throw new Error(
         `[Bundle↔DOM 텍스트 불일치 차단] ${nl.id} 표지 불일치: bundle="${bundleHead}" vs live="${nl.headline}"`,
       );
     }
+    const liveBullets = nl.briefingBody
+      .split(/\n+/)
+      .map((l) => l.replace(/^[•·\-*]\s*/, "").trim())
+      .filter(Boolean);
+    for (let bi = 0; bi < liveBullets.length; bi += 1) {
+      const bBullet = g?.outputSlots.find((s) => s.slotId === `briefing[${bi}]`)?.text ?? "";
+      if (normEq(bBullet) !== normEq(liveBullets[bi])) {
+        throw new Error(
+          `[Bundle↔DOM 텍스트 불일치 차단] ${nl.id} briefing[${bi}] 불일치: bundle="${bBullet}" vs live="${liveBullets[bi]}"`,
+        );
+      }
+    }
     for (let i = 0; i < nl.unitIssues.length; i += 1) {
       const bTitle = g?.outputSlots.find((s) => s.slotId === `issue[${i}].title`)?.text ?? "";
-      if (bTitle.replace(/\s+/g, " ").trim() !== nl.unitIssues[i].title.replace(/\s+/g, " ").trim()) {
+      if (normEq(bTitle) !== normEq(nl.unitIssues[i].title)) {
         throw new Error(
           `[Bundle↔DOM 텍스트 불일치 차단] ${nl.id} issue[${i}].title 불일치: bundle="${bTitle}" vs live="${nl.unitIssues[i].title}"`,
         );
       }
+      const bBrief = g?.outputSlots.find((s) => s.slotId === `issue[${i}].brief`)?.text ?? "";
+      if (normEq(bBrief) !== normEq(nl.unitIssues[i].brief)) {
+        throw new Error(
+          `[Bundle↔DOM 텍스트 불일치 차단] ${nl.id} issue[${i}].brief 불일치: bundle="${bBrief}" vs live="${nl.unitIssues[i].brief}"`,
+        );
+      }
+    }
+    for (let di = 0; di < nl.selectedDeals.length; di += 1) {
+      const d = nl.selectedDeals[di];
+      const liveCmt = nl.dealComments[d.id] || d.title;
+      const bCmt = g?.outputSlots.find((s) => s.slotId === `deal[${di}].comment`)?.text ?? "";
+      if (normEq(bCmt) !== normEq(liveCmt)) {
+        throw new Error(
+          `[Bundle↔DOM 텍스트 불일치 차단] ${nl.id} deal[${di}].comment 불일치: bundle="${bCmt}" vs live="${liveCmt}"`,
+        );
+      }
+    }
+    if (/중심로\s*(?:위|국)/.test(g?.egressSafeRawInput ?? "") || /중심로\s*(?:위|국)/.test(g?.concatOutputText ?? "")) {
+      throw new Error(
+        `[스크러버 과잉 치환 차단] ${nl.id} 증거 번들에서 '중심로 위/국' 손상 문자열이 검출되었습니다.`,
+      );
     }
   }
 

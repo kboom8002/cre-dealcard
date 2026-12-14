@@ -4,6 +4,7 @@ import { parseMemoIntoCard4 } from "@/lib/deal-card/memo-pairing";
 import {
   clusterArticlesIntoFiveIssues,
   formatAxiosTwoLineBrief,
+  formatShortIssueSource,
   humanizeBuyerCopy,
   isBodylessNewsStub,
 } from "@/domain/magazine/issue-clustering";
@@ -1527,5 +1528,115 @@ describe("Wave 1 SSOT: finalizeDealCardCopyLine & L0 Pre-LLM Linter", () => {
     const v7Violations = lintNewsletterRecordV2(v7BadNl, new Map([[deal7.id, deal7]]));
     const l14Count = v7Violations.filter((v) => v.ruleId === "L0-NL-14").length;
     expect(l14Count).toBeGreaterThanOrEqual(5);
+  });
+
+  it("v7 Round 2 회귀: 3.5%로 12위/38개국 스크러버 무손실 보존 · 승계세/수익률역전/단위충돌/주택단독귀속 L0 차단 · 명동 권역외 배제 · 짧은 출처 1행화", () => {
+    // 1) UNMASKED_ROAD_BLDG_RE 오치환('중심로 위'/'중심로 국') 영구 봉쇄
+    const oecdText = "한국의 부동산 보유세 비중은 3.5%로 38개국 중 12위이며, 보유세 비중은 3.5%로 12위입니다. 테헤란로 123 건물번호는 가립니다.";
+    const scrubbed = scrubPublicNewsTextForEgress(oecdText);
+    expect(scrubbed).toContain("3.5%로 38개국");
+    expect(scrubbed).toContain("3.5%로 12위");
+    expect(scrubbed).not.toContain("중심로 위");
+    expect(scrubbed).not.toContain("중심로 국");
+    expect(scrubbed).not.toContain("테헤란로 123");
+
+    // 2) 공공데이터 짧은 출처 1행 통일
+    expect(formatShortIssueSource({ sources: ["공공데이터 분석 · 한국은행 ECOS"] })).toBe("한은 ECOS");
+    expect(formatShortIssueSource({ sources: ["공공데이터 분석 · 한국부동산원 R-ONE"] })).toBe("R-ONE 공식");
+
+    // 3) 쿠시먼앤드웨이크필드 '코리아' 임의 창작 제거
+    const cushAtom = extractStructuredFactAtoms({
+      title: "명동 세계 주요 상권 임대료 9위",
+      summary: "쿠시먼앤드웨이크필드 조사에서 명동이 9위를 기록했다.",
+      source: "매일경제",
+    });
+    expect(cushAtom.actor).toBe("쿠시먼앤드웨이크필드");
+
+    // 4) 권역 밖 명동(제목=명동, 요약에 강남·성수 언급)은 강남·성수 commercial_trend에서 차단
+    const clusteredM2 = clusterArticlesIntoFiveIssues(
+      [
+        {
+          id: "myeongdong-foreign",
+          title: "명동 세계 주요 상권 임대료 9위 기록",
+          summary: "강남·성수·명동 등 서울 리테일 조사에서 명동이 세계 9위를 기록했다.",
+          source: "매일경제",
+          channel: "commercial_trend",
+          importance_score: 10,
+          publishedAt: new Date().toISOString(),
+        },
+        {
+          id: "pub-rone-retail-gbd",
+          title: "강남권 상가 공실 양극화, 압구정 4.87% 대비 청담 26.40%",
+          summary: "한국부동산원 R-ONE 조사에서 압구정 4.87%, 청담 26.40%, 신사역 17.64%로 격차가 컸다.",
+          source: "공공데이터 분석 · 한국부동산원 R-ONE",
+          channel: "commercial_trend",
+          importance_score: 10,
+          licenseKind: "public_stat_open",
+          publishedAt: new Date().toISOString(),
+        },
+      ],
+      {
+        cadence: "monthly",
+        preferredRegions: ["성수·서울숲", "강남구"],
+        preferredChannels: ["commercial_trend"],
+        toneStance: "negative",
+        audienceRole: "owner",
+        allowVariableCount: true,
+      },
+    );
+    expect(clusteredM2.some((c) => c.title.includes("명동"))).toBe(false);
+    expect(clusteredM2.some((c) => c.title.includes("강남권"))).toBe(true);
+
+    // 5) L0 v7 R2 신규 P0 가드: 승계세, 성수 수익률 역전, 주택 세제 단독 11조7,427억, 기타 세목, 금리 vs 순임대수익(원), 무생물 주어, 100.58 누락
+    const baseNl = makeCleanNewsletter();
+    const r2BadNl = makeCleanNewsletter("NL-V7-R2-BAD", {
+      headline: "기업대출 4.55%, 성수 수익률 역전",
+      briefingBody: [
+        "• 서울 평균 공실률은 5.38%, 상속·증여세 비중은 OECD 평균의 6배입니다.",
+        "• 종부세 10.5조 원 증가 외 기타 세목도 합산한 추계입니다.",
+        "• 대출 만기 전 차환 금리와 순임대수익을 대조하고 승계세 재원을 계산해야 합니다.",
+      ].join("\n"),
+      unitIssues: [
+        {
+          ...baseNl.unitIssues[0],
+          title: "주택 세제 개편에 5년 세수 11조7,427억 원 순증",
+          brief: "개정세법으로 세수가 11조7,427억 원 순증합니다. 건물은 낮은 공실률에 안주하지 말고 대비해야 합니다.",
+        },
+        {
+          ...baseNl.unitIssues[1],
+          title: "여의도 오피스 임대지수 100.58, 상가 공실 8.06%",
+          brief: "영등포 소규모 상가 공실률이 8.06%로 서울 평균을 웃돌았습니다. 공실기 이자까지 자금계획에 넣어야 합니다.",
+        },
+      ],
+    });
+    const r2Violations = lintNewsletterRecordV2(r2BadNl).filter((v) => v.severity === "P0");
+    const r2Msgs = r2Violations.map((v) => v.message).join(" | ");
+    expect(r2Msgs).toContain("승계세");
+    expect(r2Msgs).toContain("수익률 역전");
+    expect(r2Msgs).toContain("주택 세제 개편 단독");
+    expect(r2Msgs).toContain("기타 세목");
+    expect(r2Msgs).toContain("단위가 불일치");
+    expect(r2Msgs).toContain("무생물 주어");
+    expect(r2Msgs).toContain("100.58");
+    expect(r2Msgs).toContain("억지 병합");
+
+    // 6) DealBridge v7 R2: 서교동 합니다체 통일 + 2층 신규 임대 여지, 여의도 CA 체결, 대치동 owner 주술 정합
+    const seogyo = finalizeNewsletterDealCommentSSOT("서교동 빌딩", {
+      region: "마포구 서교동",
+      audienceRole: "buyer",
+      sourceContext: "마포구 서교동 455-12 / 1995년 준공 / 2023년 외관 리모델링 / 2층 공실 / 월세 2,150만원",
+    });
+    expect(seogyo).toContain("점검해 보시기 바랍니다.");
+    expect(seogyo).toContain("2층 신규 임대 여지");
+
+    const ybd = finalizeNewsletterDealCommentSSOT("여의도 오피스", {
+      region: "여의도권",
+      gfaPyung: 1850,
+      isCaGatedPrimeAsset: true,
+      audienceRole: "buyer",
+      sourceContext: "영등포구 여의도동 / 2021년 로비 리모델링 / B1~B4 임대 내역 미확인 / 월세 1억 1,500만 / CA 체결 후 제공",
+    });
+    expect(ybd).toContain("1억원대, 지하층 현황은 미확인이며");
+    expect(ybd).toContain("비밀유지계약(CA) 체결 후 제공합니다.");
   });
 });

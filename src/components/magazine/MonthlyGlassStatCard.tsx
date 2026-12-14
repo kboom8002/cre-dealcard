@@ -88,7 +88,7 @@ export function MonthlyGlassStatCard({
     chart.chartType === "bok_loan_rate_cap_spread" && chart.sourceMode === "public_db";
   const sourceBadge =
     isLiveBokRateSeries && chart.referenceLine && /당사\s*예시|참고/.test(chart.referenceLine.label)
-      ? "공공 DB(금리) + 당사 예시(수익률)"
+      ? "공공 DB + 당사 예시"
       : chart.sourceMode
         ? SOURCE_BADGE_LABEL[chart.sourceMode]
         : null;
@@ -174,7 +174,7 @@ export function MonthlyGlassStatCard({
             </span>
             {sourceBadge && (
               <span
-                className="rounded-full border px-2.5 py-0.5 text-sm font-bold"
+                className="monthly-stat-source-badge rounded-full border px-2.5 py-0.5 text-sm font-bold whitespace-nowrap"
                 style={{
                   backgroundColor: "rgba(255, 255, 255, 0.88)",
                   borderColor: "rgba(15, 23, 42, 0.12)",
@@ -199,7 +199,7 @@ export function MonthlyGlassStatCard({
         <div className="flex flex-col gap-2.5">
           <div className="min-w-0 flex-1 space-y-1">
             <h3
-              className={`break-keep text-balance font-extrabold leading-snug text-slate-900 ${
+              className={`monthly-stat-title break-keep text-balance font-extrabold leading-snug text-slate-900 ${
                 isPreview ? "text-base" : "text-lg"
               }`}
               style={{
@@ -501,9 +501,15 @@ export function MonthlyGlassStatCard({
                     pt.displaySecondary ||
                     (pt.secondaryValue !== undefined ? String(pt.secondaryValue) : "");
                   // 이미 발행·저장된 과거 데이터에 긴 접두어("연면적 평당가 중앙 ")가 남아있어도 막대 아래에선 숫자만 깔끔히 표기
+                  // 6열 세로 막대에서는 상단 부제에 '(만원/평)' 단위가 명시돼 있으므로 끝 '만' 중복 표기 제거로 1행 정렬 보장
+                  const compactLabel =
+                    colCount >= 5 ? pt.label.replace(/\(잠정\)/g, "*").trim() : pt.label;
                   const secondaryText =
                     colCount >= 5
-                      ? rawSecondaryText.replace(/^(?:연면적|대지)\s*평당가\s*중앙\s*/g, "").trim()
+                      ? rawSecondaryText
+                          .replace(/^(?:연면적|대지)\s*평당가\s*중앙\s*/g, "")
+                          .replace(/만\s*원?$/g, "")
+                          .trim()
                       : rawSecondaryText;
 
                   return (
@@ -540,17 +546,18 @@ export function MonthlyGlassStatCard({
                         />
                       </div>
                       <span
-                        className={`monthly-stat-v-lbl mt-0.5 max-w-full break-keep text-center font-bold leading-tight ${
+                        title={pt.label}
+                        className={`monthly-stat-v-lbl mt-0.5 max-w-full whitespace-nowrap text-center font-bold leading-tight ${
                           colCount >= 5 ? "text-[11px]" : "text-sm"
                         }`}
                         style={{ color: isProvisionalBar ? "#64748B" : "#1E293B" }}
                       >
-                        {pt.label}
+                        {compactLabel}
                       </span>
                       {secondaryText && (
                         <span
                           title={rawSecondaryText}
-                          className={`monthly-stat-v-sub max-w-full break-keep text-center font-semibold tabular-nums leading-tight ${
+                          className={`monthly-stat-v-sub max-w-full whitespace-nowrap text-center font-semibold tabular-nums leading-tight ${
                             colCount >= 5 ? "text-[10.5px] tracking-tight" : "text-sm"
                           }`}
                           style={{ color: isProvisionalBar ? "#64748B" : isFocal ? theme.focalLabelInk : "#475569" }}
@@ -584,86 +591,88 @@ export function MonthlyGlassStatCard({
           </div>
         )}
 
-        {/* M6.2 동일 수치 HTML 표(접이식) + 출처 · 실거래 신고 30일 시차 주의 (R-CHT-10, R-CHT-14) */}
+        {/* M6.2 동일 수치 HTML 표 + 산출 기준(접이식) · 1줄 핵심 출처 상시 노출 (모바일 스크롤 밀도 최적화) */}
         {series.length > 0 && (
-          <div className="space-y-1.5 rounded-xl border border-slate-200 bg-white/95 p-3 text-sm text-slate-800">
-            <details className="monthly-stat-details-toggle group">
-              <summary className="cursor-pointer select-none font-bold text-slate-700 hover:text-slate-950">
-                세부 수치 표 보기
-              </summary>
-              <div className="mt-2 overflow-x-auto">
-                <table role="table" data-testid="monthly-stat-data-table" className="w-full text-left border-collapse tabular-nums">
-                  <thead>
-                    <tr className="border-b border-slate-200 text-slate-600">
-                      <th scope="col" className="py-1 pr-2 font-bold">기준</th>
-                      <th scope="col" className="py-1 px-2 font-bold text-right">{chart.unit}</th>
-                      {chart.secondaryUnit && (
-                        <th scope="col" className="py-1 pl-2 font-bold text-right">{chart.secondaryUnit}</th>
-                      )}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {series.map((pt, rIdx) => (
-                      <tr key={`${pt.label}-tbl-${rIdx}`} className="border-b border-slate-100 last:border-0">
-                        <td className="py-1 pr-2 font-semibold text-slate-900">{pt.label}</td>
-                        <td className="py-1 px-2 text-right font-bold text-slate-900">
-                          {pt.displayPrimary || `${pt.primaryValue}${chart.unit}`}
-                        </td>
-                        {chart.secondaryUnit && (
-                          <td className="py-1 pl-2 text-right text-slate-700">
-                            {pt.displaySecondary || (pt.secondaryValue !== undefined ? String(pt.secondaryValue) : "-")}
-                          </td>
-                        )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </details>
+          <div className="space-y-1.5 rounded-xl border border-slate-200 bg-white/95 p-2.5 text-sm text-slate-800">
             <div
               data-testid={sourceTestId}
               className="monthly-stat-footnote space-y-0.5 text-sm leading-snug text-slate-600 break-keep"
             >
-              {authorityLines.length > 1 ? (
-                authorityLines.map((line, lIdx) => (
-                  <p key={lIdx} className="m-0">
-                    <KoreanSafeText
-                      text={
-                        lIdx === 0
-                          ? /^출처/.test(line)
-                            ? line
-                            : `출처 · ${line}`
-                          : /^참고/.test(line)
-                            ? line
-                            : `참고 · ${line}`
-                      }
-                    />
-                  </p>
-                ))
-              ) : (
-                <p className="m-0">
-                  <KoreanSafeText
-                    text={`출처: ${authority}${
-                      chart.asOf &&
-                      chart.asOf !== "시장 기준 참고치 기준" &&
-                      !authority.includes(chart.asOf)
-                        ? ` · 기준: ${chart.asOf}`
-                        : ""
-                    }${chart.cutoffKst ? ` (마감 ${chart.cutoffKst.slice(0, 10)})` : ""}`}
-                  />
-                </p>
-              )}
-              {hasOfficialInSeries && chart.sourceMode === "reference_benchmark" && (
-                <p className="m-0">
-                  기준금리 외 항목은 총임대료 기준 당사 참고 시뮬레이션(동봉 매물 수익률과 무관)
-                </p>
-              )}
-              {String(chart.chartType).startsWith("molit_") && (
-                <p className="m-0">
-                  주의: 최근 달(잠정)은 실거래 신고 기한(계약 후 30일) 전이라 추후 건수가 늘어날 수 있습니다.
+              <p className="m-0">
+                <KoreanSafeText
+                  text={
+                    authorityLines.length > 1
+                      ? /^출처/.test(authorityLines[0])
+                        ? authorityLines[0]
+                        : `출처 · ${authorityLines[0]}`
+                      : `출처: ${authority}${
+                          chart.asOf &&
+                          chart.asOf !== "시장 기준 참고치 기준" &&
+                          !authority.includes(chart.asOf)
+                            ? ` · ${chart.asOf}`
+                            : ""
+                        }`
+                  }
+                />
+              </p>
+              {String(chart.chartType).startsWith("molit_") && series.some((pt) => /잠정/.test(pt.label)) && (
+                <p className="m-0 text-xs text-slate-500">
+                  *잠정치(실거래 30일 신고 기한 내 집계 중)
                 </p>
               )}
             </div>
+            <details className="monthly-stat-details-toggle group">
+              <summary className="cursor-pointer select-none font-bold text-slate-700 hover:text-slate-950">
+                세부 수치·산출 기준 보기
+              </summary>
+              <div className="mt-2 space-y-2">
+                <div className="overflow-x-auto">
+                  <table role="table" data-testid="monthly-stat-data-table" className="w-full text-left border-collapse tabular-nums">
+                    <thead>
+                      <tr className="border-b border-slate-200 text-slate-600">
+                        <th scope="col" className="py-1 pr-2 font-bold">기준</th>
+                        <th scope="col" className="py-1 px-2 font-bold text-right">{chart.unit}</th>
+                        {chart.secondaryUnit && (
+                          <th scope="col" className="py-1 pl-2 font-bold text-right">{chart.secondaryUnit}</th>
+                        )}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {series.map((pt, rIdx) => (
+                        <tr key={`${pt.label}-tbl-${rIdx}`} className="border-b border-slate-100 last:border-0">
+                          <td className="py-1 pr-2 font-semibold text-slate-900">{pt.label}</td>
+                          <td className="py-1 px-2 text-right font-bold text-slate-900">
+                            {pt.displayPrimary || `${pt.primaryValue}${chart.unit}`}
+                          </td>
+                          {chart.secondaryUnit && (
+                            <td className="py-1 pl-2 text-right text-slate-700">
+                              {pt.displaySecondary || (pt.secondaryValue !== undefined ? String(pt.secondaryValue) : "-")}
+                            </td>
+                          )}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="space-y-1 border-t border-slate-100 pt-1.5 text-xs leading-snug text-slate-600 break-keep">
+                  {authorityLines.slice(1).map((line, lIdx) => (
+                    <p key={lIdx} className="m-0">
+                      <KoreanSafeText text={/^참고/.test(line) ? line : `참고 · ${line}`} />
+                    </p>
+                  ))}
+                  {hasOfficialInSeries && chart.sourceMode === "reference_benchmark" && (
+                    <p className="m-0">
+                      기준금리 외 항목은 총임대료 기준 당사 참고 시뮬레이션(동봉 매물 수익률과 무관)
+                    </p>
+                  )}
+                  {String(chart.chartType).startsWith("molit_") && (
+                    <p className="m-0">
+                      주의: 최근 달(잠정)은 실거래 신고 기한(계약 후 30일) 전이라 추후 건수가 늘어날 수 있습니다.
+                    </p>
+                  )}
+                </div>
+              </div>
+            </details>
           </div>
         )}
 

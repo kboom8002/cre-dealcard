@@ -1240,10 +1240,22 @@ select {
 [data-reader-scale="xlarge"] .axios-card-source,
 [data-font-scale="xlarge"] .monthly-stat-pill,
 [data-reader-scale="xlarge"] .monthly-stat-pill,
+[data-font-scale="xlarge"] .monthly-stat-source-badge,
+[data-reader-scale="xlarge"] .monthly-stat-source-badge,
 [data-font-scale="xlarge"] .monthly-stat-bar-badge,
 [data-reader-scale="xlarge"] .monthly-stat-bar-badge,
 [data-font-scale="xlarge"] .monthly-stat-footnote,
 [data-reader-scale="xlarge"] .monthly-stat-footnote {
+  font-size: 18px !important;
+  line-height: 1.3 !important;
+}
+[data-font-scale="xlarge"] .monthly-stat-title,
+[data-reader-scale="xlarge"] .monthly-stat-title {
+  font-size: 23px !important;
+  line-height: 1.35 !important;
+}
+[data-font-scale="xlarge"] .monthly-stat-footnote p,
+[data-reader-scale="xlarge"] .monthly-stat-footnote p {
   font-size: 18px !important;
   line-height: 1.35 !important;
 }

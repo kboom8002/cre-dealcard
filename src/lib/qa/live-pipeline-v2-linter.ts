@@ -259,7 +259,10 @@ export function lintNewsletterRecordV2(
     }
   }
 
-  // L0-NL-03: Statutory tax precision
+  // L0-NL-03: Statutory tax precision & non-statutory tax coinage guard (v7 R2)
+  if (/승계세/.test(allCopy)) {
+    push("L0-NL-03", "allCopy", "P0", "승계세", "현행 세법에 없는 비법정 세목 조어('승계세')가 사용되었습니다 ('상속·증여세' 사용 필수).");
+  }
   if (STATUTORY_BARE_60_RE.test(allCopy) || STATUTORY_WRONG_WINDOW_RE.test(allCopy)) {
     const m = allCopy.match(STATUTORY_BARE_60_RE) || allCopy.match(STATUTORY_WRONG_WINDOW_RE);
     push("L0-NL-03", "allCopy", "P0", m?.[0] ?? "", "상증세법 제60조 약칭 누락 또는 평가기간 오기(전·후 3개월 / 전후 6개월)가 검출되었습니다.");
@@ -489,8 +492,11 @@ export function lintNewsletterRecordV2(
   if (isNarrativeBnikka(headlineTrim)) {
     push("L0-NL-08", "headline", "P0", headlineTrim, "표지 제목은 서술문 종결(~습니다/~입니다/~ㅂ니다) 대신 간결한 체언형이어야 합니다.");
   }
-  if (/(?:일부가|일부를|단일|넘어|금리차)$|(?:\s|^)차$|(?:약\s*)?\d[\d,.]*\s*(?:조|억|만)(?:\s*원)?$/.test(headlineTrim)) {
-    push("L0-NL-08", "headline", "P0", headlineTrim, "표지 제목이 미완결 어절·금액('일부가'/'단일'/'넘어'/'금리차'/'2,700억')에서 절단되었습니다.");
+  if (/(?:일부가|일부를|단일|넘어|금리차|참고\s*수익률|예시\s*수익률)$|(?:\s|^)차$|(?:약\s*)?\d[\d,.]*\s*(?:조|억|만)(?:\s*원)?$/.test(headlineTrim)) {
+    push("L0-NL-08", "headline", "P0", headlineTrim, "표지 제목이 미완결 어절·금액('일부가'/'단일'/'넘어'/'금리차'/'참고 수익률'/'2,700억')에서 절단되었습니다.");
+  }
+  if (/\bvs\.?\b/i.test(headlineTrim)) {
+    push("L0-NL-08", "headline", "P0", headlineTrim, "한국어 표지 제목에 영어 약어 'vs'가 포함되었습니다 ('대비' 또는 '·' 사용 필수).");
   }
   if (
     /\d+(?:\.\d+)?\s*(?:%포인트|%p|%)$/.test(headlineTrim) &&
@@ -568,6 +574,9 @@ export function lintNewsletterRecordV2(
       push("L0-NL-09", `issue[${i}].bullets`, "P0", u.bullets[0] ?? "", "2단 카드 원칙 및 저작권 방화벽에 반하는 원문 스니펫 bullets 박스가 남아 있습니다.");
     }
     const titleTrim = u.title.trim();
+    if (/\bvs\.?\b/i.test(titleTrim)) {
+      push("L0-NL-09", `issue[${i}].title`, "P0", titleTrim, "한국어 이슈 제목에 영어 약어 'vs'가 포함되었습니다 ('대비' 또는 '·' 사용 필수).");
+    }
     if (isNarrativeBnikka(titleTrim)) {
       push("L0-NL-09", `issue[${i}].title`, "P0", titleTrim, "이슈 제목은 서술문 종결(~습니다/~입니다) 대신 간결한 체언형이어야 합니다.");
     }
@@ -843,11 +852,99 @@ export function lintNewsletterRecordV2(
     }
   }
 
-  // L0-NL-14 (v7): A급 한국 경제지 카피 품격 · 범위 보존 · 미출처 잠정통계 · 과장 라벨 차단
+  // L0-NL-14 (v7): A급 한국 경제지 카피 품격 · 범위 보존 · 미출처 잠정통계 · 과장 라벨 · 단위 정합 차단
+  const V7_R2_SCOPE_AND_TONE_GUARDS: ReadonlyArray<{ re: RegExp; ruleId: string; msg: string }> = [
+    {
+      re: /주택\s*세제\s*개편(?:에|으로)[^.\n]{0,20}11조\s*7,?427억/,
+      ruleId: "L0-NL-04",
+      msg: "개정세법 전체 5년간 세수 순증액(11조7,427억 원)을 주택 세제 개편 단독 효과로 오귀속했습니다.",
+    },
+    {
+      re: /기타\s*세목(?:도)?\s*합산/,
+      ruleId: "L0-NL-04",
+      msg: "원문 스니펫에 근거가 없는 '기타 세목도 합산한 추계' 문구를 창작했습니다.",
+    },
+    {
+      re: /(?:성수|강남|여의도|마포)\s*수익률\s*역전|참고\s*수익률을?\s*앞질렀/,
+      ruleId: "L0-NL-04",
+      msg: "당사 예시 수익률(공식 통계 아님, 8월부터 이미 상회)을 신규 시장 수익률 역전으로 과장 단정했습니다.",
+    },
+    {
+      re: /차환\s*금리와[^.\n]{0,22}순임대수익(?!률)/,
+      ruleId: "L0-NL-04",
+      msg: "금리(%)와 순임대수익 금액(원)을 직접 대조해 단위가 불일치합니다 ('연간 이자비용 vs 연간 순임대수익' 또는 '순임대수익률' 사용 필수).",
+    },
+    {
+      re: /(?:통건물\s*)?거래량[·,]?\s*평당가\s*동반\s*(?:하락|상승)/,
+      ruleId: "L0-NL-04",
+      msg: "소표본(10건 미만) 월간 실거래를 '거래량·평당가 동반 하락' 추세로 과잉 단정했습니다.",
+    },
+    {
+      re: /공실기|임대수익\s*방어선|순증\s*파장/,
+      ruleId: "L0-NL-14",
+      msg: "비표준 조어('공실기') 또는 주식·과장 표현('방어선'/'파장')이 사용되었습니다.",
+    },
+    {
+      re: /(?:건물|후보지|대출)(?:은|는)\s*[^.\n]{0,28}(?:안주하지|얹지|믿지)\s*말고/,
+      ruleId: "L0-NL-14",
+      msg: "무생물 주어에 인간 행위를 부여한 주술 호응 오류('건물은 안주하지/후보지는 얹지/대출은 믿지')가 검출되었습니다.",
+    },
+    {
+      re: /중심로\s*(?:위|국)/,
+      ruleId: "L0-NL-07",
+      msg: "도로명 정규식 과잉 치환 잔재('중심로 위/국')가 검출되었습니다.",
+    },
+  ];
+  for (const g of V7_R2_SCOPE_AND_TONE_GUARDS) {
+    const m = generatedNewsBody.match(g.re);
+    if (m) {
+      push(g.ruleId, "allCopy", "P0", m[0], g.msg);
+    }
+  }
+  const rawAllText = (nl.rawCandidateArticles || []).map((a) => `${a.title} ${a.summary}`).join(" ");
+  if (/쿠시먼앤드웨이크필드\s*코리아/.test(generatedNewsBody) && !/쿠시먼앤드웨이크필드\s*코리아/.test(rawAllText)) {
+    push("L0-NL-04", "allCopy", "P0", "쿠시먼앤드웨이크필드 코리아", "원문에 없는 '코리아' 법인 수식어를 출처 기관명에 임의 추가했습니다.");
+  }
+  if (/2\.4배/.test(rawAllText) && /(?<!약\s)두\s*배\s*격차/.test(nl.headline)) {
+    push("L0-NL-04", "headline", "P0", nl.headline, "실제 약 2.4배(2.38배) 공실률 격차를 표지에서 '두 배 격차'로 축소 표기했습니다.");
+  }
+  if (/영등포역\s*중대형\s*상가/.test(rawAllText) && /영등포\s*상가\s*17\.45%/.test(generatedNewsBody)) {
+    push("L0-NL-04", "allCopy", "P0", "영등포 상가 17.45%", "원문 '영등포역 중대형 상가 17.45%'의 역세권·중대형 한정어가 생략되었습니다.");
+  }
+  if (/기반시설/.test(rawAllText) && /성수동\d?가?[^.\n]{0,28}11층[^.\n]{0,28}조건부\s*가결/.test(generatedNewsBody) && !/기반시설/.test(generatedNewsBody)) {
+    push("L0-NL-04", "allCopy", "P0", "성수동 11층 조건부 가결 (기반시설 검토안 누락)", "성수동 11층 업무시설 조건부 가결 심의 대상인 '기반시설 검토안'이 누락되었습니다.");
+  }
+  if (/당사\s*총임대료\s*수익률/.test(nl.briefingBody) && !/참고|예시/.test(nl.briefingBody)) {
+    push("L0-NL-04", "briefingBody", "P0", nl.briefingBody, "당사 예시 수익률을 인용하면서 '참고' 또는 '예시' 한정어가 누락되었습니다.");
+  }
+  for (let bi = 0; bi < briefingParsed.items.length; bi += 1) {
+    const bLine = briefingParsed.items[bi];
+    if (/공실률/.test(bLine) && /상속·증여세/.test(bLine)) {
+      push("L0-NL-14", `briefing[${bi}]`, "P0", bLine, "서로 무관한 오피스 공실률과 OECD 상속·증여세 통계를 브리핑 1줄에 쉼표로 억지 병합했습니다.");
+    }
+  }
   const HOLLOW_TAIL_RE =
     /(?:확인할\s*필요가\s*있습니다|살펴볼\s*필요가\s*있습니다|살펴볼\s*수\s*있습니다|검토할\s*필요가\s*있습니다|칼럼이\s*나왔습니다)\.?$/;
   for (let i = 0; i < nl.unitIssues.length; i += 1) {
     const u = nl.unitIssues[i];
+    if (/100\.58/.test(u.title) && !/임대(?:가격)?지수|100\.58/.test(u.brief)) {
+      push(
+        "L0-NL-14",
+        `issue[${i}].brief`,
+        "P0",
+        u.title,
+        "제목에 제시한 '오피스 임대지수 100.58' 지표가 이슈 해설 본문에서 누락되었습니다.",
+      );
+    }
+    if (/상속·증여세\s*6배/.test(u.title) && !/비중/.test(u.title)) {
+      push(
+        "L0-NL-04",
+        `issue[${i}].title`,
+        "P0",
+        u.title,
+        "OECD 상속·증여세 6배 제목에 '비중' 한정어가 빠져 세율·세 부담 6배로 오독될 수 있습니다.",
+      );
+    }
     if (HOLLOW_TAIL_RE.test(u.brief.trim())) {
       push(
         "L0-NL-14",
@@ -885,7 +982,6 @@ export function lintNewsletterRecordV2(
       );
     }
   }
-  const rawAllText = (nl.rawCandidateArticles || []).map((a) => `${a.title} ${a.summary}`).join(" ");
   if (
     /4\.0(?:0)?\s*[~-]\s*4\.25%/.test(rawAllText) &&
     /연\s*4\.25%/.test(generatedNewsBody) &&

@@ -74,6 +74,7 @@ export async function buildPublicDataCreStories(
     preferredRegions?: readonly string[];
     audienceRole?: "buyer" | "owner";
     cadence?: "daily" | "weekly" | "monthly" | "special";
+    toneStance?: "positive" | "neutral" | "negative";
     issueDateIso?: string;
   } = {},
 ): Promise<NewsPoolItem[]> {
@@ -162,16 +163,39 @@ export async function buildPublicDataCreStories(
         const wangsimni = getLatestByKey(rows, "RONE_RETAIL_VACANCY", "seongsu_wangsimni");
         const seongsuOff = getLatestByKey(rows, "RONE_OFFICE_VACANCY", "seongsu");
         const seoulOff = getLatestByKey(rows, "RONE_OFFICE_VACANCY", "seoul");
+        const cheonho = hasRegionOverlap(expanded, ["강동", "천호"])
+          ? getLatestByKey(rows, "RONE_RETAIL_VACANCY", "gangdong_cheonho")
+          : null;
+        const sinchon = hasRegionOverlap(expanded, ["마포", "홍대", "서교", "합정", "연남", "망원"])
+          ? getLatestByKey(rows, "RONE_RETAIL_VACANCY", "mapo_sinchon")
+          : null;
+        const hongdae = hasRegionOverlap(expanded, ["마포", "홍대", "서교", "합정", "연남", "망원"])
+          ? getLatestByKey(rows, "RONE_RETAIL_VACANCY", "mapo_yongsan")
+          : null;
         if (seongsuRet) {
-          pushStory({
-            id: `pub-rone-retail-seongsu-${seoulRetail.period_label}`,
-            title: `성수(뚝섬) 중대형 상가 공실 ${fmtPct(seongsuRet.value)}, 서울 평균(${fmtPct(seoulVal)})의 절반 이하`,
-            summary: `한국부동산원 R-ONE ${qKo} 조사에서 성수(뚝섬) 중대형 상가 공실률은 ${fmtPct(seongsuRet.value)}${wangsimni ? `, 왕십리는 ${fmtPct(wangsimni.value)}` : ""}로 서울 평균(${fmtPct(seoulVal)})을 크게 밑돌았습니다.${seongsuOff && seoulOff ? ` 같은 분기 성수 오피스 공실률도 ${fmtPct(seongsuOff.value)}로 서울 평균(${fmtPct(seoulOff.value)})보다 낮아 임차 수요가 견고합니다.` : ""}`,
-            source: "공공데이터 분석 · 한국부동산원 R-ONE",
-            channel: "commercial_trend",
-            topic: "commercial_trend",
-            importance: 10,
-          });
+          if (opts.toneStance === "negative" && (cheonho || sinchon)) {
+            pushStory({
+              id: `pub-rone-retail-seongsu-contrast-${seoulRetail.period_label}`,
+              title: `성수 중대형 상가 공실 ${fmtPct(seongsuRet.value)}, ${cheonho ? `강동 천호 ${fmtPct(cheonho.value)}` : ""}${cheonho && sinchon ? "·" : ""}${sinchon ? `신촌 ${fmtPct(sinchon.value)}` : ""}와 상권 격차 뚜렷`,
+              summary: `한국부동산원 R-ONE ${qKo} 중대형 상가 공실률은 성수(뚝섬) ${fmtPct(seongsuRet.value)}로 서울 평균(${fmtPct(seoulVal)})의 절반 이하를 유지한 반면${hongdae ? `, 홍대·합정은 ${fmtPct(hongdae.value)}` : ""}${cheonho ? `, 강동 천호는 ${fmtPct(cheonho.value)}로 서울 평균 수준에 육박했고` : ""}${sinchon ? `, 인접 신촌·이대는 ${fmtPct(sinchon.value)}로 서울 평균을 크게 웃돌아` : ""} 성동·마포·강동권 내에서도 세부 상권별 공실 양극화가 뚜렷합니다.`,
+              source: "공공데이터 분석 · 한국부동산원 R-ONE",
+              channel: "commercial_trend",
+              topic: "commercial_trend",
+              sentiment: "bearish",
+              importance: 10,
+            });
+          } else {
+            pushStory({
+              id: `pub-rone-retail-seongsu-${seoulRetail.period_label}`,
+              title: `성수(뚝섬) 중대형 상가 공실 ${fmtPct(seongsuRet.value)}, 서울 평균(${fmtPct(seoulVal)})의 절반 이하`,
+              summary: `한국부동산원 R-ONE ${qKo} 조사에서 성수(뚝섬) 중대형 상가 공실률은 ${fmtPct(seongsuRet.value)}${wangsimni ? `, 왕십리는 ${fmtPct(wangsimni.value)}` : ""}로 서울 평균(${fmtPct(seoulVal)})을 크게 밑돌았습니다.${seongsuOff && seoulOff ? ` 같은 분기 성수 오피스 공실률도 ${fmtPct(seongsuOff.value)}로 서울 평균(${fmtPct(seoulOff.value)})보다 낮아 임차 수요가 견고합니다.` : ""}`,
+              source: "공공데이터 분석 · 한국부동산원 R-ONE",
+              channel: "commercial_trend",
+              topic: "commercial_trend",
+              sentiment: "bullish",
+              importance: 10,
+            });
+          }
         }
       }
 
@@ -183,11 +207,12 @@ export async function buildPublicDataCreStories(
         if (hongdae && mangwon && sinchon) {
           pushStory({
             id: `pub-rone-retail-mapo-${seoulRetail.period_label}`,
-            title: `마포권 상가 공실 격차, 망원 ${fmtPct(mangwon.value)}·연남 ${fmtPct(yeonnam?.value ?? hongdae.value)} 대비 신촌 ${fmtPct(sinchon.value)}`,
-            summary: `한국부동산원 R-ONE ${qKo} 중대형 상가 공실률 기준 망원역(${fmtPct(mangwon.value)})${yeonnam ? `·동교·연남(${fmtPct(yeonnam.value)})` : ""}·홍대·합정(${fmtPct(hongdae.value)})은 서울 평균(${fmtPct(seoulVal)})보다 낮았으나, 인접 신촌·이대는 ${fmtPct(sinchon.value)}로 높아 같은 마포·서북권에서도 골목별 온도차가 큽니다.`,
+            title: `마포권 중대형 상가 공실 격차, 망원 ${fmtPct(mangwon.value)}·연남 ${fmtPct(yeonnam?.value ?? hongdae.value)} 대비 신촌 ${fmtPct(sinchon.value)}`,
+            summary: `한국부동산원 R-ONE ${qKo} 중대형 상가 공실률 기준 망원역(${fmtPct(mangwon.value)})${yeonnam ? `·동교·연남(${fmtPct(yeonnam.value)})` : ""}·홍대·합정(${fmtPct(hongdae.value)})은 서울 평균(${fmtPct(seoulVal)})보다 낮았으나, 인접 신촌·이대는 ${fmtPct(sinchon.value)}로 높아 같은 마포·서북권에서도 골목별 공실 격차가 큽니다.`,
             source: "공공데이터 분석 · 한국부동산원 R-ONE",
             channel: "commercial_trend",
             topic: "commercial_trend",
+            sentiment: opts.toneStance === "negative" ? "bearish" : "neutral",
             importance: 10,
           });
         }
@@ -245,7 +270,7 @@ export async function buildPublicDataCreStories(
       if (hasRegionOverlap(expanded, ["여의도", "영등포", "YBD", "송파"]) && ybdOff) {
         pushStory({
           id: `pub-rone-office-ybd-${seoulOff.period_label}`,
-          title: `여의도 오피스 공실 ${fmtPct(ybdOff.value)}로 서울 최저, 영등포 상가(${fmtPct(ydpRet?.value ?? 17.45)})와 대비`,
+          title: `여의도 오피스 공실 ${fmtPct(ybdOff.value)}로 서울 최저, 영등포역 중대형 상가(${fmtPct(ydpRet?.value ?? 17.45)})와 대비`,
           summary: `한국부동산원 R-ONE ${qKo} 조사에서 여의도 오피스 공실률은 ${fmtPct(ybdOff.value)}로 서울 평균(${fmtPct(seoulOff.value)}) 대비 초저공실을 기록했습니다.${ydpOff ? ` 영등포·당산 오피스는 ${fmtPct(ydpOff.value)}` : ""}${ydpRet ? `, 영등포역 중대형 상가는 ${fmtPct(ydpRet.value)}` : ""}로 같은 권역에서도 오피스와 상가의 임차 체력이 크게 갈렸습니다.`,
           source: "공공데이터 분석 · 한국부동산원 R-ONE",
           channel: "real_estate",
@@ -253,10 +278,12 @@ export async function buildPublicDataCreStories(
           importance: 10,
         });
       } else if (hasRegionOverlap(expanded, ["강남", "서초"]) && teheranOff && nonhyeonOff) {
+        const gbdRatio = (nonhyeonOff.value / Math.max(0.1, teheranOff.value)).toFixed(1);
+        const gbdGapPp = (nonhyeonOff.value - teheranOff.value).toFixed(2);
         pushStory({
           id: `pub-rone-office-gbd-${seoulOff.period_label}`,
-          title: `테헤란로 오피스 공실 ${fmtPct(teheranOff.value)} 대비 논현·도산 ${fmtPct(nonhyeonOff.value)}, 강남 내 2.4배 격차`,
-          summary: `한국부동산원 R-ONE ${qKo} 오피스 공실률 기준 서울 평균은 ${fmtPct(seoulOff.value)}이며, 강남권에서는 테헤란로가 ${fmtPct(teheranOff.value)}로 견고한 반면 논현·도산대로는 ${fmtPct(nonhyeonOff.value)}로 두 배 이상 높았습니다. 강남권 빌딩도 대로·업무지구 인접 여부에 따라 공실 위험이 크게 달라집니다.`,
+          title: `테헤란로 오피스 공실 ${fmtPct(teheranOff.value)} 대비 논현·도산 ${fmtPct(nonhyeonOff.value)}, 강남 내 약 ${gbdRatio}배 격차`,
+          summary: `한국부동산원 R-ONE ${qKo} 오피스 공실률 기준 서울 평균은 ${fmtPct(seoulOff.value)}이며, 강남권에서는 테헤란로가 ${fmtPct(teheranOff.value)}로 견고한 반면 논현·도산대로는 ${fmtPct(nonhyeonOff.value)}로 약 ${gbdRatio}배(${gbdGapPp}%p 차이) 높았습니다. 강남권 빌딩도 대로·업무지구 인접 여부에 따라 공실 위험이 크게 달라집니다.`,
           source: "공공데이터 분석 · 한국부동산원 R-ONE",
           channel: "real_estate",
           topic: "rental",

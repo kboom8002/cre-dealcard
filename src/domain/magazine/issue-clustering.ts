@@ -944,6 +944,19 @@ function stripWrappingQuotes(text: string): string {
 }
 
 /**
+ * 실시간 입력 중(`onChange`) 한 줄 제목 정제기.
+ * - 스페이스바 공백(trailing space 포함), 단어 사이 공백, 한글 조합 문자를 절대 삭제하거나 압축하지 않는다.
+ * - 붙여넣기 등으로 들어온 개행 문자(`\r\n`, `\r`, `\n`)만 단일 공백으로 바꾼다.
+ */
+export function sanitizeLiveSingleLineInput(raw: unknown, maxChars = 60): string {
+  if (typeof raw !== 'string') return '';
+  const singleLine = raw.replace(/[\r\n]+/g, ' ');
+  const chars = Array.from(singleLine);
+  if (chars.length <= maxChars) return singleLine;
+  return chars.slice(0, maxChars).join('');
+}
+
+/**
  * 뉴스레터 표지 제목 등을 깔끔한 1줄(single-line)로 정제한다.
  * - 앞쪽 `[매체명]` 제거, 줄바꿈 제거, 불필요한 따옴표·말줄임 정리 (말줄임표 `…`/`...` 절대 미부착)
  * - 글자 수 초과 시 어절 경계 압축 + 매달린 조사·관형형 제거로 완결된 표현 유지
@@ -1184,9 +1197,9 @@ function normalizeSingleIssueSourceName(raw: string): string {
   if (/^한국은행|^한은(?:\s|$)/.test(trimmed)) return '한국은행';
   if (/^국세청(?:\s|$)/.test(trimmed)) return '국세청';
   if (/^서울시(?:\s|$)/.test(trimmed)) return '서울시';
-  if (/공공데이터.*부동산원|R-ONE/i.test(trimmed)) return '공공 · R-ONE';
-  if (/공공데이터.*한국은행|ECOS/i.test(trimmed)) return '공공 · 한은 ECOS';
-  if (/공공데이터.*국토/i.test(trimmed)) return '공공 · 국토부';
+  if (/공공데이터.*부동산원|R-ONE/i.test(trimmed)) return 'R-ONE 공식';
+  if (/공공데이터.*한국은행|ECOS/i.test(trimmed)) return '한은 ECOS';
+  if (/공공데이터.*국토/i.test(trimmed)) return '국토부 공식';
   if (/CRE\s*리서치/i.test(trimmed)) return 'CRE 리서치';
 
   const stripped = trimmed
@@ -2429,8 +2442,9 @@ export function clusterArticlesIntoFiveIssues(
       return true;
     }
     if (ch === 'commercial_trend' && expandedRegions.length > 0) {
-      const matchesLocal = expandedRegions.some((rk) => rk.length >= 2 && hay.includes(rk));
-      if (!matchesLocal && FOREIGN_SUBZONE_RE.test(String(item.title ?? ''))) {
+      const titleStr = String(item.title ?? '');
+      const titleMatchesLocal = expandedRegions.some((rk) => rk.length >= 2 && titleStr.includes(rk));
+      if (!titleMatchesLocal && FOREIGN_SUBZONE_RE.test(titleStr)) {
         return false;
       }
     }
@@ -2554,7 +2568,11 @@ export function clusterArticlesIntoFiveIssues(
   const isMustCarryCluster = (c: { primary: NewsPoolItem; channel: SpecificNewsChannelId }): boolean =>
     detectMustCarryArticle({ ...c.primary, channel: c.channel });
   const isLocalRealEstateLead = (c: { primary: NewsPoolItem; channel: SpecificNewsChannelId }): boolean => {
-    if (c.channel !== 'real_estate' || expandedRegions.length === 0) return false;
+    if (expandedRegions.length === 0) return false;
+    const isReOrPublicCommercial =
+      c.channel === 'real_estate' ||
+      (c.channel === 'commercial_trend' && c.primary.licenseKind === 'public_stat_open');
+    if (!isReOrPublicCommercial) return false;
     const hay = `${c.primary.title ?? ''} ${c.primary.summary ?? ''}`;
     return expandedRegions.some((rk) => rk.length >= 2 && hay.includes(rk));
   };
