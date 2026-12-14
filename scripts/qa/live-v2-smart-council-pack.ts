@@ -306,11 +306,10 @@ async function main(): Promise<void> {
     }
   }
   const domP1Details = domReport
-    ? domReport.cases.flatMap((c) =>
-        (c.findings || [])
-          .filter((f) => f.severity === "P1")
-          .map((f) => `${c.caseId}: ${f.message}`),
-      )
+    ? domReport.cases.flatMap((c) => [
+        ...(c.orphanWrapHeadings || []).map((o) => `${c.caseId} orphan: ${o}`),
+        ...(c.smallTouchTargets || []).map((t) => `${c.caseId} touch<42: ${t.text}`),
+      ])
     : [];
   const l0L2Preface = [
     `## [Smart Council 선별 및 L0/L2 사전 검증 요약]`,
