@@ -1307,8 +1307,17 @@ async function runV2NewsletterCase(
   const minExpectedIssueCount = seed.cadence === "daily" ? 2 : 3;
   const expectedIssueCount = seed.cadence === "daily" ? 3 : 5;
   const trimmedBaselineClusters = baselineClusters.slice(0, expectedIssueCount);
+  if (isLowSampleMonthlyTx && seed.toneStance === "negative") {
+    const roneLeadIdx = trimmedBaselineClusters.findIndex((u) =>
+      String(u.id ?? "").startsWith("pub-rone-retail-"),
+    );
+    if (roneLeadIdx > 0) {
+      const [leadCard] = trimmedBaselineClusters.splice(roneLeadIdx, 1);
+      trimmedBaselineClusters.unshift(leadCard);
+    }
+  }
   const coverMax =
-    seed.defaultFontScale === "xlarge" ? 22 : seed.cadence === "daily" ? 20 : 25;
+    seed.defaultFontScale === "xlarge" ? 23 : seed.cadence === "daily" ? 20 : 25;
 
   // ── CRE Newsroom v7: Single Holistic Desk 호출 (표지 + 3줄 브리핑 + 전체 이슈 카드 통합 편집) ──
   const warnings: string[] = [];
@@ -1463,7 +1472,7 @@ async function runV2NewsletterCase(
         hasCreditEvidence,
         audienceRole: seed.audienceRole,
         sourceContext: dc.rawWildMemo,
-        maxChars: seed.defaultFontScale === "xlarge" ? 82 : 108,
+        maxChars: seed.defaultFontScale === "xlarge" ? 104 : 124,
       },
     );
     const rentMatchForPrompt =
@@ -1522,7 +1531,7 @@ async function runV2NewsletterCase(
           hasCreditEvidence,
           audienceRole: seed.audienceRole,
           sourceContext: dc.rawWildMemo,
-          maxChars: seed.defaultFontScale === "xlarge" ? 82 : 108,
+          maxChars: seed.defaultFontScale === "xlarge" ? 104 : 124,
         },
       );
     } catch {

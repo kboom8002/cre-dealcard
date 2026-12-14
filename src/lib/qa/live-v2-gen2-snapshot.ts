@@ -5,11 +5,11 @@
 import type { Live14CaseShowcaseDataset } from "./live-14case-showcase-types";
 
 export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
-  "generatedAt": "2026-12-14T10:07:01.320Z",
+  "generatedAt": "2026-12-14T10:56:46.216Z",
   "generatorCommand": "npx tsx scripts/qa/generate-live-v2-holdout-showcase.ts",
   "modelSlug": "gpt-6.1-terra",
-  "liveNewsFetchedCount": 97,
-  "naverApiCount": 3,
+  "liveNewsFetchedCount": 96,
+  "naverApiCount": 2,
   "rssCount": 3,
   "dbPoolCount": 91,
   "newsletterCases": [
@@ -112,8 +112,8 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         },
         {
           "id": "pub-bok-curve-202610",
-          "title": "기업 신규 대출금리 연 4.55%·국고채 3년물 연 3.68%",
-          "summary": "한국은행 ECOS 공식 통계 기준 2026년 10월 예금은행 신규 기업대출금리는 연 4.55%(전월 대비 +0.06%p)를 기록했습니다. 2026년 11월 국고채 3년물은 연 3.68%, 회사채(AA- 3년)는 연 4.36%, 한은 기준금리는 연 3.25%로 상업용 빌딩 담보대출 조달 비용 부담이 이어지고 있습니다.",
+          "title": "기업 신규 대출금리(잠정) 연 4.55% · 국고채 3년물 연 3.68%",
+          "summary": "한국은행 ECOS 공식 통계 기준 2026년 10월 예금은행 신규 기업대출금리(잠정)는 연 4.55%(전월 대비 +0.06%p)를 기록했습니다. 2026년 11월 국고채 3년물은 연 3.68%, 회사채(AA- 3년)는 연 4.36%, 한은 기준금리는 연 3.25%로 상업용 빌딩 담보대출 조달 비용 부담이 이어지고 있습니다.",
           "source": "공공데이터 분석 · 한국은행 ECOS",
           "publishedAt": "2026-12-14T09:00:00+09:00",
           "channel": "economy_finance",
@@ -154,13 +154,13 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         }
       ],
       "monthlyCharts": [],
-      "headline": "강남 오피스 공실률 5.38%p 격차",
-      "briefingBody": "• 강남 오피스는 논현·도산대로의 공실률이 테헤란로의 약 2.4배입니다.\n• 지난 11월 기준금리는 연 3.25%로, 인상 폭은 0.75%p였습니다.\n• 매수 전 공실을 반영한 순임대수익과 대출 이자를 연간 기준으로 비교해야 합니다.",
+      "headline": "테헤란로·논현 오피스 공실 2.4배",
+      "briefingBody": "• 테헤란로와 논현·도산대로의 오피스 공실률은 약 2.4배 차이입니다.\n• 기준금리는 7월 이후 세 차례 누적 0.75%p 오른 연 3.25%입니다.\n• 강남 매물은 대로별 공실과 예상 임대료, 인수 대출 이자를 함께 따져야 합니다.",
       "unitIssues": [
         {
           "id": "pub-rone-office-gbd-2026 Q3",
-          "title": "테헤란로 3.90%·논현·도산 9.28%, 오피스 공실 격차",
-          "brief": "한국부동산원 2026년 3분기 오피스 공실률은 테헤란로 3.90%, 논현·도산대로 9.28%, 서울 평균 5.38%입니다. 강남권 매수 후보를 고를 때는 대로별 공실률과 임대료를 비교하고 예상 공실 기간을 수익성에 반영해야 합니다.",
+          "title": "테헤란로 공실 3.90% 대비 논현·도산 9.28%",
+          "brief": "한국부동산원의 2026년 3분기 오피스 공실률은 테헤란로 3.90%, 논현·도산대로 9.28%, 서울 평균 5.38%였습니다. 매수 후보 건물의 공실 면적과 임대료를 주변 대로별 시세와 비교하고 인수 대출 이자를 계산해야 합니다.",
           "memoTone": "sky",
           "channel": "real_estate",
           "topic": "rental",
@@ -174,8 +174,8 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         },
         {
           "id": "38e2168b-9cc9-4403-b3ca-b8418ca33eb8",
-          "title": "기준금리 연 3.25%, 임대료 증액과 이자 부담 점검",
-          "brief": "한국은행 기준금리는 지난 11월 연 3.25%를 기록했고, 인상 폭은 0.75%p였습니다. 임대차계약의 임대료 증액 조건과 예상 공실 기간을 반영해 감당할 수 있는 인수 대출 규모를 정해야 합니다.",
+          "title": "기준금리 세 차례 0.75%p 인상, 월세와 이자 비교",
+          "brief": "한국은행은 7월 이후 넉 달 새 기준금리를 세 차례 누적 0.75%p 올려 연 3.25%로 결정했습니다. 인수 대출 금리와 자기자본 비중을 조정해 공실 기간에도 임대수입으로 이자를 감당할 수 있는지 따져야 합니다.",
           "memoTone": "amber",
           "channel": "economy_finance",
           "topic": "finance",
@@ -191,8 +191,8 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         },
         {
           "id": "4218a4b5-e65f-43df-95a5-a2637a314dc2",
-          "title": "상속·증여세 비중 OECD 평균 6배, 승계 재원 관건",
-          "brief": "한국은 총조세 대비 상속·증여세 비중이 2.4%로 OECD 평균 0.4%의 6배이자 1위이며, 부동산 보유세는 3.5%로 38개국 중 12위입니다. 매수 전 개인·법인·공동명의별 취득·보유세를 비교하고 향후 상속·증여세 납부 재원도 마련해야 합니다.",
+          "title": "상속·증여세 비중 OECD 평균 6배, 명의별 세금 설계",
+          "brief": "한국의 총조세 대비 상속·증여세 비중은 2.4%로 OECD 평균의 6배이자 1위이며, 부동산 보유세는 3.5%로 38개국 중 12위입니다. 매수 전 개인·법인·공동명의별 취득·보유세와 향후 상속·증여세 납부 재원을 함께 설계해야 합니다.",
           "memoTone": "peach",
           "channel": "tax_wealth",
           "topic": "tax",
@@ -237,19 +237,19 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         }
       ],
       "dealComments": {
-        "DC-GEN2-01": "대치동 역세권 코너 빌딩으로 1층 리테일과 상층 학원·의원이 지상 전 층을 채웠습니다. 월 임대료는 3,400만원대이며, 자주식 주차 6대를 갖췄습니다.",
+        "DC-GEN2-01": "대치동 역세권 코너 빌딩입니다. 1층 리테일과 상층 학원·의원으로 지상 전 층이 임차돼 있으며, 월 임대료는 3,400만원대이고 자주식 주차 6대를 갖췄습니다.",
         "DC-GEN2-03": "반포동 대로변 사옥형 빌딩입니다. 4~7층은 잔금일 명도 조건으로 사옥 사용이 가능하며, 1~3층 병의원·약국 합산 월 임대료는 현재 2,400만원대입니다."
       },
       "clusterUsedFallback": false,
       "modelSlug": "gpt-6.1-terra",
-      "latencyMs": 37388,
+      "latencyMs": 24603,
       "warnings": [],
       "oracles": [
         {
           "id": "NL-OR-01",
           "label": "실수집 뉴스 + 실 LLM 클러스터링 직출 · 채널 비중복",
           "passed": true,
-          "detail": "gpt-6.1-terra 실시간 생성 · 이슈 3건(2~3건 가변허용) (37388ms)",
+          "detail": "gpt-6.1-terra 실시간 생성 · 이슈 3건(2~3건 가변허용) (24603ms)",
           "severity": "S0"
         },
         {
@@ -300,8 +300,8 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         },
         {
           "id": "pub-bok-curve-202610",
-          "title": "기업 신규 대출금리 연 4.55%·국고채 3년물 연 3.68%",
-          "summary": "한국은행 ECOS 공식 통계 기준 2026년 10월 예금은행 신규 기업대출금리는 연 4.55%(전월 대비 +0.06%p)를 기록했습니다. 2026년 11월 국고채 3년물은 연 3.68%, 회사채(AA- 3년)는 연 4.36%, 한은 기준금리는 연 3.25%로 상업용 빌딩 담보대출 조달 비용 부담이 이어지고 있습니다.",
+          "title": "기업 신규 대출금리(잠정) 연 4.55% · 국고채 3년물 연 3.68%",
+          "summary": "한국은행 ECOS 공식 통계 기준 2026년 10월 예금은행 신규 기업대출금리(잠정)는 연 4.55%(전월 대비 +0.06%p)를 기록했습니다. 2026년 11월 국고채 3년물은 연 3.68%, 회사채(AA- 3년)는 연 4.36%, 한은 기준금리는 연 3.25%로 상업용 빌딩 담보대출 조달 비용 부담이 이어지고 있습니다.",
           "source": "공공데이터 분석 · 한국은행 ECOS",
           "publishedAt": "2026-12-14T09:00:00+09:00",
           "channel": "economy_finance",
@@ -353,12 +353,12 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
       ],
       "monthlyCharts": [],
       "headline": "성수·천호 중대형 상가 공실 격차",
-      "briefingBody": "• 성수와 천호의 중대형 상가 공실률은 5.12%p 차이를 보였습니다.\n• 10월 신규 기업대출금리는 전월보다 0.06%p 오른 연 4.55%입니다.\n• 임차인 갱신 일정과 대출 만기별 차환 금리를 함께 점검해야 합니다.",
+      "briefingBody": "• 성수 중대형 상가 공실률은 4.37%, 천호는 9.49%입니다.\n• 10월 신규 기업대출금리는 전월보다 0.06%p 오른 연 4.55%(잠정)입니다.\n• 성수·천호 건물주는 임차인 계약과 대출 만기를 함께 챙겨야 합니다.",
       "unitIssues": [
         {
           "id": "pub-rone-retail-seongsu-contrast-2026 Q3",
-          "title": "성수 4.37% 대비 천호 9.49%, 중대형 상가 공실 격차",
-          "brief": "3분기 중대형 상가 공실률은 성수 4.37%, 홍대·합정 8.39%, 천호 9.49%, 서울 평균 9.90%였습니다. 건물주는 상권별 공실 격차를 반영해 임차인 갱신 일정을 앞당기고 업종별 임대 조건을 점검해야 합니다.",
+          "title": "중대형 상가 공실 성수 4.37% 대비 천호 9.49%",
+          "brief": "한국부동산원의 2026년 3분기 중대형 상가 공실률은 성수 4.37%, 천호 9.49%, 홍대·합정 8.39%였습니다. 계약 만기와 갱신요구권 행사 기간을 확인하고 임차인과 재계약 조건을 미리 협의해야 합니다.",
           "memoTone": "mint",
           "channel": "commercial_trend",
           "topic": "commercial_trend",
@@ -372,8 +372,8 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         },
         {
           "id": "pub-bok-curve-202610",
-          "title": "신규 기업대출 연 4.55%, 전월 대비 0.06%p 상승",
-          "brief": "10월 예금은행 신규 기업대출금리는 전월 대비 0.06%p 오른 연 4.55%를 기록했습니다. 대출 만기를 앞둔 건물주는 차환 조건을 미리 비교하고 고정·변동 금리별 이자 부담을 따져야 합니다.",
+          "title": "신규 기업대출금리 4.55%, 전월보다 0.06%p 상승",
+          "brief": "한국은행에 따르면 10월 신규 기업대출금리(잠정)는 연 4.55%, 11월 국고채 3년물은 연 3.68%였습니다. 대출 만기와 적용 금리를 확인하고 금융사별 차환 조건을 비교해 이자 부담에 대비해야 합니다.",
           "memoTone": "amber",
           "channel": "economy_finance",
           "topic": "rate",
@@ -387,8 +387,8 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         },
         {
           "id": "c5d5f83f-67b4-4378-8aa8-8e9177f58fae",
-          "title": "서울 오피스빌딩 거래액 약 12배, 단일 거래가 48%",
-          "brief": "10월 서울 오피스빌딩 거래액은 전월의 약 12배인 8,815억 원으로, 삼성동 브이플렉스 4,230억 원이 48%를 차지했습니다. 건물주는 대형 거래에 기대 매도가를 높이기보다 인근 유사 규모 통건물의 실거래가를 비교해야 합니다.",
+          "title": "서울 오피스 거래액 12배 급증, 단일 거래 48%",
+          "brief": "부동산플래닛에 따르면 10월 서울 오피스빌딩 거래액은 전월의 약 12배인 8,815억 원이며, 삼성동 브이플렉스가 4,230억 원으로 48%를 차지했습니다. 대형 거래 한 건이 전체의 절반가량을 차지한 만큼 매각 검토 시 인근 유사 규모 통건물 실거래가와 비교해야 합니다.",
           "memoTone": "sky",
           "channel": "real_estate",
           "topic": "transaction",
@@ -406,14 +406,16 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
       "dealComments": {},
       "clusterUsedFallback": false,
       "modelSlug": "gpt-6.1-terra",
-      "latencyMs": 28829,
-      "warnings": [],
+      "latencyMs": 25826,
+      "warnings": [
+        "v7 Pinpoint Rewrite #1: L0-NL-09(issue[2].title)"
+      ],
       "oracles": [
         {
           "id": "NL-OR-01",
           "label": "실수집 뉴스 + 실 LLM 클러스터링 직출 · 채널 비중복",
           "passed": true,
-          "detail": "gpt-6.1-terra 실시간 생성 · 이슈 3건(2~3건 가변허용) (28829ms)",
+          "detail": "gpt-6.1-terra 실시간 생성 · 이슈 3건(2~3건 가변허용) (25826ms)",
           "severity": "S0"
         },
         {
@@ -535,8 +537,8 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         },
         {
           "id": "pub-bok-curve-202610",
-          "title": "기업 신규 대출금리 연 4.55%·국고채 3년물 연 3.68%",
-          "summary": "한국은행 ECOS 공식 통계 기준 2026년 10월 예금은행 신규 기업대출금리는 연 4.55%(전월 대비 +0.06%p)를 기록했습니다. 2026년 11월 국고채 3년물은 연 3.68%, 회사채(AA- 3년)는 연 4.36%, 한은 기준금리는 연 3.25%로 상업용 빌딩 담보대출 조달 비용 부담이 이어지고 있습니다.",
+          "title": "기업 신규 대출금리(잠정) 연 4.55% · 국고채 3년물 연 3.68%",
+          "summary": "한국은행 ECOS 공식 통계 기준 2026년 10월 예금은행 신규 기업대출금리(잠정)는 연 4.55%(전월 대비 +0.06%p)를 기록했습니다. 2026년 11월 국고채 3년물은 연 3.68%, 회사채(AA- 3년)는 연 4.36%, 한은 기준금리는 연 3.25%로 상업용 빌딩 담보대출 조달 비용 부담이 이어지고 있습니다.",
           "source": "공공데이터 분석 · 한국은행 ECOS",
           "publishedAt": "2026-12-14T09:00:00+09:00",
           "channel": "economy_finance",
@@ -589,13 +591,13 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         }
       ],
       "monthlyCharts": [],
-      "headline": "여의도 오피스 공실 1.19%, 서울 최저",
-      "briefingBody": "• 여의도 오피스 공실률은 서울 평균을 크게 밑돌았습니다.\n• 기준금리는 연 3.25%로, 인상 폭은 0.75%p입니다.\n• 매수 전 공실 기간과 신규 대출 이자를 반영해 순수익을 따져야 합니다.",
+      "headline": "여의도 오피스·영등포역 상가 공실 격차",
+      "briefingBody": "• 여의도 오피스는 빈자리가 적지만 영등포역 중대형 상가는 공실이 높습니다.\n• 기준금리는 7월 이후 세 차례 0.75%p 오른 연 3.25%입니다.\n• 잠실·송파와 용산에서는 공실 기간의 대출 이자와 운영자금을 계산해야 합니다.",
       "unitIssues": [
         {
           "id": "pub-rone-office-ybd-2026 Q3",
-          "title": "여의도 오피스 1.19%·영등포역 중대형 상가 17.45%",
-          "brief": "3분기 여의도 오피스 공실률은 1.19%로 서울 평균 5.38%보다 낮았고, 영등포역 중대형 상가는 17.45%였습니다. 매수 후보의 용도와 입지에 맞춰 공실률을 비교하고, 임차인 이탈 시 대체 임차 수요를 따져야 합니다.",
+          "title": "여의도 오피스 공실 1.19% · 영등포역 상가 17.45%",
+          "brief": "한국부동산원의 2026년 3분기 조사에서 여의도 오피스 공실률은 1.19%로 서울 평균 5.38%보다 낮았고, 영등포역 중대형 상가는 17.45%였습니다. 사옥 후보는 여의도와 영등포·당산의 오피스 공실률과 임대료를 비교하고 인수 뒤 임차인 이탈에 따른 자금 부담을 계산해야 합니다.",
           "memoTone": "sky",
           "channel": "real_estate",
           "topic": "rental",
@@ -609,8 +611,8 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         },
         {
           "id": "38e2168b-9cc9-4403-b3ca-b8418ca33eb8",
-          "title": "기준금리 3.25%, 월세로 이자 감당이 관건",
-          "brief": "한국은행 기준금리는 연 3.25%로 0.75%p 인상됐으며, 월세로 이자를 감당할 수 있을지가 관건입니다. 매수 전 임대차 계약의 증액 조건을 점검하고, 공실·운영비를 뺀 연간 순임대수익과 신규 대출의 연간 이자비용을 비교해야 합니다.",
+          "title": "기준금리 넉 달 새 0.75%p 인상, 월세로 이자 감당할까",
+          "brief": "한국은행은 11월 기준금리를 연 3.25%로 올려 7월 이후 넉 달 새 세 차례 누적 0.75%p를 인상했습니다. 월세 상승을 전제하기보다 신규 담보대출의 금리별 이자와 자기자본 비중을 함께 따져야 합니다.",
           "memoTone": "amber",
           "channel": "economy_finance",
           "topic": "finance",
@@ -626,8 +628,8 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         },
         {
           "id": "4218a4b5-e65f-43df-95a5-a2637a314dc2",
-          "title": "상속·증여세 비중 OECD 평균 6배, 승계 재원 관건",
-          "brief": "총조세 대비 상속·증여세 비중은 한국 2.4%, OECD 평균 0.4%이며, 부동산 보유세는 3.5%로 38개국 중 12위입니다. 매수 전 개인·법인·공동명의별 취득·보유세와 향후 상속·증여세 납부 재원을 함께 따져야 합니다.",
+          "title": "상속·증여세 비중 OECD 평균 6배, 보유세는 12위",
+          "brief": "OECD에 따르면 한국의 총조세 대비 상속·증여세 비중은 2.4%로 평균 0.4%의 6배이자 1위이며, 부동산 보유세는 3.5%로 38개국 중 12위입니다. 매입 전 개인·법인·공동명의별 취득·보유세와 향후 상속·증여세 납부 재원을 함께 설계해야 합니다.",
           "memoTone": "peach",
           "channel": "tax_wealth",
           "topic": "tax",
@@ -644,8 +646,8 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         },
         {
           "id": "pub-rone-retail-ys-sp-2026 Q3",
-          "title": "잠실·송파 16.05%·용산역 14.15%, 상가 공실 부담",
-          "brief": "3분기 중대형 상가 공실률은 잠실·송파 16.05%, 용산역 14.15%로 서울 평균 9.90%를 웃돌았습니다. 상가 매수자는 권역별 공실률과 임대료를 비교하고, 임차인 교체에 걸릴 기간의 이자 버퍼를 계산해야 합니다.",
+          "title": "잠실·송파 상가 공실 16.05% · 용산역 14.15%",
+          "brief": "한국부동산원의 2026년 3분기 중대형 상가 공실률은 잠실·송파 16.05%, 용산역 14.15%로 서울 평균 9.90%를 웃돌았습니다. 두 권역의 후보 건물은 주변 상가 임대료와 공실률을 비교하고 새 임차인을 구할 때까지 필요한 대출 이자와 운영자금을 산정해야 합니다.",
           "memoTone": "mint",
           "channel": "commercial_trend",
           "topic": "commercial_trend",
@@ -706,14 +708,14 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
       },
       "clusterUsedFallback": false,
       "modelSlug": "gpt-6.1-terra",
-      "latencyMs": 37173,
+      "latencyMs": 42639,
       "warnings": [],
       "oracles": [
         {
           "id": "NL-OR-01",
           "label": "실수집 뉴스 + 실 LLM 클러스터링 직출 · 채널 비중복",
           "passed": true,
-          "detail": "gpt-6.1-terra 실시간 생성 · 이슈 4건(3~5건 가변허용) (37173ms)",
+          "detail": "gpt-6.1-terra 실시간 생성 · 이슈 4건(3~5건 가변허용) (42639ms)",
           "severity": "S0"
         },
         {
@@ -756,8 +758,8 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
       "rawCandidateArticles": [
         {
           "id": "pub-rone-retail-seongsu-contrast-2026 Q3",
-          "title": "성수 중대형 상가 공실 4.37%, 인접 신촌 12.33%와 상권 격차 뚜렷",
-          "summary": "한국부동산원 R-ONE 2026년 3분기 중대형 상가 공실률은 성수(뚝섬) 4.37%로 서울 평균(9.90%)의 절반 이하를 유지한 반면, 마포 홍대·합정은 8.39%, 인접 신촌·이대는 12.33%로 서울 평균을 크게 웃돌아 상권별 공실 양극화가 뚜렷합니다.",
+          "title": "성수 중대형 상가 공실 4.37% 대비 홍대·합정 8.39%, 상권 격차 뚜렷",
+          "summary": "한국부동산원 R-ONE 2026년 3분기 중대형 상가 공실률은 성수(뚝섬) 4.37%, 마포 망원역 1.25%로 낮았으나 홍대·합정은 8.39%, 인접 신촌·이대는 12.33%로 서울 평균(9.90%)과 큰 차이를 보여 골목·권역별 공실 양극화가 뚜렷합니다.",
           "source": "공공데이터 분석 · 한국부동산원 R-ONE",
           "publishedAt": "2026-12-14T09:00:00+09:00",
           "channel": "commercial_trend",
@@ -765,8 +767,8 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         },
         {
           "id": "pub-bok-curve-202610",
-          "title": "기업 신규 대출금리 연 4.55%·국고채 3년물 연 3.68%",
-          "summary": "한국은행 ECOS 공식 통계 기준 2026년 10월 예금은행 신규 기업대출금리는 연 4.55%(전월 대비 +0.06%p)를 기록했습니다. 2026년 11월 국고채 3년물은 연 3.68%, 회사채(AA- 3년)는 연 4.36%, 한은 기준금리는 연 3.25%로 상업용 빌딩 담보대출 조달 비용 부담이 이어지고 있습니다.",
+          "title": "기업 신규 대출금리(잠정) 연 4.55% · 국고채 3년물 연 3.68%",
+          "summary": "한국은행 ECOS 공식 통계 기준 2026년 10월 예금은행 신규 기업대출금리(잠정)는 연 4.55%(전월 대비 +0.06%p)를 기록했습니다. 2026년 11월 국고채 3년물은 연 3.68%, 회사채(AA- 3년)는 연 4.36%, 한은 기준금리는 연 3.25%로 상업용 빌딩 담보대출 조달 비용 부담이 이어지고 있습니다.",
           "source": "공공데이터 분석 · 한국은행 ECOS",
           "publishedAt": "2026-12-14T09:00:00+09:00",
           "channel": "economy_finance",
@@ -861,12 +863,12 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
       ],
       "monthlyCharts": [],
       "headline": "성수·홍대·합정 중대형 상가 공실 격차",
-      "briefingBody": "• 성수와 홍대·합정의 중대형 상가 공실률은 4.02%p 차이입니다.\n• 10월 신규 기업대출금리는 연 4.55%로 전월보다 0.06%p 올랐습니다.\n• 매수 전 공실 기간을 반영한 순임대수익과 인수 대출 이자를 비교해야 합니다.",
+      "briefingBody": "• 성수 중대형 상가 공실률은 홍대·합정보다 4.02%p 낮습니다.\n• 10월 신규 기업대출금리는 전월보다 0.06%p 오른 연 4.55%(잠정)입니다.\n• 성수와 홍대·합정 후보지는 골목별 공실과 인수 대출 이자를 함께 따져야 합니다.",
       "unitIssues": [
         {
           "id": "pub-rone-retail-seongsu-contrast-2026 Q3",
-          "title": "성수 상가 공실 4.37%, 신촌·이대 12.33%",
-          "brief": "2026년 3분기 중대형 상가 공실률은 성수 4.37%, 홍대·합정 8.39%, 신촌·이대 12.33%, 서울 평균 9.90%입니다. 매수자는 권역별 공실률과 실제 임대료를 비교하고, 후보 건물의 임차인 만기 일정까지 따져야 합니다.",
+          "title": "성수 4.37% · 홍대·합정 8.39%, 중대형 상가 공실",
+          "brief": "한국부동산원의 2026년 3분기 중대형 상가 공실률은 성수 4.37%, 홍대·합정 8.39%로 서울 평균은 9.90%였습니다. 두 상권의 매수 후보를 비교할 때 골목별 공실과 임대료를 살피고, 새 임차인을 구할 때까지 필요한 대출 이자와 운영자금을 계산해야 합니다.",
           "memoTone": "mint",
           "channel": "commercial_trend",
           "topic": "commercial_trend",
@@ -880,8 +882,8 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         },
         {
           "id": "pub-bok-curve-202610",
-          "title": "신규 기업대출 연 4.55%, 전달보다 0.06%p 상승",
-          "brief": "2026년 10월 예금은행 신규 기업대출금리는 연 4.55%로 전월보다 0.06%p 올랐고, 11월 국고채 3년물은 연 3.68%였습니다. 매수자는 인수 대출의 고정·변동금리 조건과 자기자본 비중별 연간 이자비용을 비교해야 합니다.",
+          "title": "신규 기업대출 연 4.55%, 인수 자금 부담",
+          "brief": "한국은행의 10월 신규 기업대출금리(잠정)는 연 4.55%였고, 11월 국고채 3년물은 연 3.68%였습니다. 인수 대출의 예상 금리를 순임대수익률과 비교하고, 금리가 올라도 이자를 감당할 수 있도록 자기자본 비중을 정해야 합니다.",
           "memoTone": "amber",
           "channel": "economy_finance",
           "topic": "rate",
@@ -895,8 +897,8 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         },
         {
           "id": "0c77e8d1-cbe8-4299-96e9-33d023947caf",
-          "title": "5년 세수 11.7조 원 순증, 종부세 10.5조 원 증가",
-          "brief": "개정세법에 따른 2027~2031년 세수는 11조7,427억 원 순증하고, 이 가운데 종부세가 10.5조 원 증가할 전망입니다. 매수자는 주택과 상가가 함께 있는 건물의 주택 부분과 부속토지 과세 구분을 확인해 종부세를 따져야 합니다.",
+          "title": "개정세법 5년 세수 11조7,427억 원 순증 추계",
+          "brief": "국회예산정책처는 2027~2031년 세수가 11조7,427억 원 순증하고, 세목별로는 종부세가 10.5조 원 증가할 것으로 추계했습니다. 주택과 상가가 함께 있는 건물을 검토할 때는 주택 부분과 부속토지의 과세 구분을 확인해 보유세 부담을 따져야 합니다.",
           "memoTone": "peach",
           "channel": "tax_wealth",
           "topic": "tax",
@@ -911,8 +913,8 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         },
         {
           "id": "1c6dc45b-520d-42a7-912b-a147c181c8cc",
-          "title": "성수동2가 11층 업무시설 조건부 가결, 용적률 560%",
-          "brief": "서울시는 성수동2가에 용적률 560%를 적용하는 11층 IT 업무시설 계획 변경안을 조건부 가결했습니다. 매수자는 인근 후보지의 용도지역과 허용 용적률을 따로 확인하고 개발 가능성을 매입가에 반영해야 합니다.",
+          "title": "성수동2가 11층 IT 업무시설 계획 조건부 가결",
+          "brief": "서울시는 성수동2가 1,289㎡ 대상지에 용적률 560%를 적용하는 11층 IT 업무시설 계획 변경안을 조건부 가결했습니다. 인근 사옥 후보를 검토할 때는 변경안의 조건과 후보 건물의 용적률을 확인하고 향후 주변 업무공간 공급도 고려해야 합니다.",
           "memoTone": "sky",
           "channel": "real_estate",
           "topic": "development",
@@ -942,18 +944,18 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         }
       ],
       "dealComments": {
-        "DC-GEN2-02": "2020년대에 외관 리모델링을 마친 1990년대 준공 서교동 빌딩입니다. 현재 2층은 공실이고 임대 중인 층의 월세는 2,100만원대이며, 공실 비용과 2층 임대 여지를 함께 따져야 합니다."
+        "DC-GEN2-02": "2020년대에 외관 리모델링을 마친 역세권 준주거 서교동 빌딩입니다. 현재 2층은 공실이고 임대 중인 층 월세는 2,100만원대로, 공실 비용을 감안해도 2층 임대 여지가 열려 있습니다."
       },
       "clusterUsedFallback": false,
       "modelSlug": "gpt-6.1-terra",
-      "latencyMs": 42366,
+      "latencyMs": 25147,
       "warnings": [],
       "oracles": [
         {
           "id": "NL-OR-01",
           "label": "실수집 뉴스 + 실 LLM 클러스터링 직출 · 채널 비중복",
           "passed": true,
-          "detail": "gpt-6.1-terra 실시간 생성 · 이슈 4건(3~5건 가변허용) (42366ms)",
+          "detail": "gpt-6.1-terra 실시간 생성 · 이슈 4건(3~5건 가변허용) (25147ms)",
           "severity": "S0"
         },
         {
@@ -1191,7 +1193,7 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
           "highlightMetric": {
             "label": "전국 기업 신규 대출금리(26.10) · 영등포·여의도 참고 수익률",
             "value": "대출금리 연 4.55% · 참고 수익률 연 4.30%",
-            "deltaText": "기업대출금리가 참고 수익률보다 0.25%p 높음 (총임대료 기준·동봉 매물과 무관)",
+            "deltaText": "기업대출금리가 참고 수익률보다 0.25%p 높음 · 총임대료 기준 당사 예시",
             "tone": "neutral"
           },
           "series": [
@@ -1236,13 +1238,13 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
           "sourceMode": "public_db"
         }
       ],
-      "headline": "영등포 통건물 평당 중앙값 2,528만원 기록",
-      "briefingBody": "• 영등포구 5억 원 이상 통건물 6건의 10월 연면적 평당가 중앙값은 2,528만 원입니다.\n• 10월 전국 기업 신규 대출금리 잠정치는 연 4.55%입니다.\n• 매수자는 공실·운영비를 뺀 순임대수익과 신규 대출 이자를 비교해야 합니다.",
+      "headline": "영등포 통건물 연면적 평당가 2,528만 원",
+      "briefingBody": "• 10월 영등포구 통건물 6건의 연면적 평당가 중앙값은 2,528만 원입니다.\n• 10월 신규 기업대출금리는 전월보다 0.06%p 오른 연 4.55%(잠정)입니다.\n• 여의도 사옥 후보는 오피스 임대지수와 상가 공실을 나눠 살펴야 합니다.",
       "unitIssues": [
         {
           "id": "6b98ed2f-c80e-4186-89c0-7d51f549df3b",
-          "title": "풍납동 33층·신사역 120m, 주변 입지 재점검",
-          "brief": "서울시 결정·변경안에는 송파구 풍납동 33층 아파트와 신사역 120m 빌딩 계획이 포함됐습니다. 송파구 매수자는 후보 건물의 용도지역과 허용 용적률을 확인하고 주변 개발에 따른 임차 수요 변화를 따져야 합니다.",
+          "title": "송파 풍납동 33층 아파트와 공공기여",
+          "brief": "서울시는 송파구 풍납동 33층 아파트 등을 포함한 결정·변경안 6건을 다뤘고, 현금 공공기여 약 1,572억 원을 확보했습니다. 풍납동 매수자는 후보지의 도시계획과 허용 용적률을 확인하고, 주변 개발이 임대수요에 미칠 영향도 따져야 합니다.",
           "memoTone": "sky",
           "channel": "real_estate",
           "topic": "development",
@@ -1257,8 +1259,8 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         },
         {
           "id": "8e0f025c-83de-4d48-88f0-82864c00ce23",
-          "title": "리츠 자산 130조 원 육박, 내부통제 허점 점검",
-          "brief": "리츠 자산총액은 2017년 31조7,051억 원에서 올해 130조 원에 육박했지만 내부통제 허점도 지적됐습니다. 직접 매입과 리츠 투자를 비교할 때는 기초자산의 임대차 내역과 운용사의 내부통제 체계를 함께 점검해야 합니다.",
+          "title": "130조 원 육박한 리츠 시장, 내부통제는 허술",
+          "brief": "올해 리츠 자산총액은 130조 원에 육박해 2017년 31조7,051억 원보다 커졌지만, 내부통제는 허술하다는 지적이 나왔습니다. 리츠와 직접 매입을 비교할 때는 수수료와 관리 구조를 살피고, 건물은 공실과 운영비를 반영한 순수익률로 따져야 합니다.",
           "memoTone": "amber",
           "channel": "economy_finance",
           "topic": "policy",
@@ -1273,8 +1275,8 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         },
         {
           "id": "pub-rone-small-rent-ybd-2026 Q3",
-          "title": "여의도 오피스 임대지수 강세, 소규모 상가 공실은 평균 상회",
-          "brief": "3분기 여의도 오피스 임대지수는 100.58(서울 100.30), 영등포·여의도 소규모 상가 공실률은 8.06%(서울 6.58%)였습니다. 매수자는 오피스와 상가 후보의 실제 임대료를 비교하고 상가는 공실 기간의 이자 부담까지 계산해야 합니다.",
+          "title": "여의도 오피스 지수 100.58, 소규모 상가 공실 8.06%",
+          "brief": "한국부동산원의 2026년 3분기 조사에서 여의도 오피스 임대지수는 100.58(서울 100.30), 영등포·여의도 소규모 상가 공실률은 8.06%(서울 6.58%)였습니다. 오피스와 상가를 비교할 때는 임대료뿐 아니라 유형별 공실 기간과 신규 담보대출 이자, 운영자금을 함께 계산해야 합니다.",
           "memoTone": "mint",
           "channel": "commercial_trend",
           "topic": "commercial_trend",
@@ -1321,16 +1323,16 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
       },
       "clusterUsedFallback": false,
       "modelSlug": "gpt-6.1-terra",
-      "latencyMs": 90399,
+      "latencyMs": 59922,
       "warnings": [
-        "v7 Pinpoint Rewrite #1: L0-NL-08(headline)"
+        "v7 Pinpoint Rewrite #1: L0-NL-14(issue[0])"
       ],
       "oracles": [
         {
           "id": "NL-OR-01",
           "label": "실수집 뉴스 + 실 LLM 클러스터링 직출 · 채널 비중복",
           "passed": true,
-          "detail": "gpt-6.1-terra 실시간 생성 · 이슈 3건(3~5건 가변허용) (90399ms)",
+          "detail": "gpt-6.1-terra 실시간 생성 · 이슈 3건(3~5건 가변허용) (59922ms)",
           "severity": "S0"
         },
         {
@@ -1389,7 +1391,7 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         },
         {
           "id": "pub-bok-owner-longcurve-2026-11",
-          "title": "장기 국고채 5년물 연 3.77%·10년물 연 3.90%, 건물주 차환 금리 기준선",
+          "title": "장기 국고채 5년 3.77% · 10년 3.90%, 차환 금리 기준선",
           "summary": "한국은행 ECOS 공식 통계 기준 2026년 11월 국고채 5년물은 연 3.77%, 10년물은 연 3.90%, 단기 CD(91일)는 연 3.37%, 기준금리는 연 3.25%로 집계됐습니다. 장기 채권금리와 단기 조달금리 격차는 빌딩 담보대출 만기 연장 시 고정·변동금리 선택의 핵심 기준입니다.",
           "source": "공공데이터 분석 · 한국은행 ECOS",
           "publishedAt": "2026-12-14T09:00:00+09:00",
@@ -1419,15 +1421,6 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
           "source": "공공데이터 분석 · 한국부동산원 R-ONE",
           "publishedAt": "2026-12-14T09:00:00+09:00",
           "channel": "commercial_trend",
-          "fetchOrigin": "supabase_db"
-        },
-        {
-          "id": "pub-bok-bond-spread-2026-11",
-          "title": "국고채 3년물 연 3.68%·회사채(AA-) 연 4.36%, 고정금리 조달 부담",
-          "summary": "한국은행 ECOS 공식 시장금리 기준 2026년 11월 국고채 3년물은 연 3.68%(전월 대비 -0.18%p), 국고채 10년물은 연 3.90%, 회사채(AA- 3년)는 연 4.36%, CD(91일)는 연 3.37%로 집계됐습니다. 채권금리 흐름은 상업용 빌딩 고정·혼합형 담보대출 가산금리와 차환 조건에 직접 반영됩니다.",
-          "source": "공공데이터 분석 · 한국은행 ECOS",
-          "publishedAt": "2026-12-14T09:00:00+09:00",
-          "channel": "economy_finance",
           "fetchOrigin": "supabase_db"
         },
         {
@@ -1503,6 +1496,22 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
             {
               "source": "매일경제",
               "url": "https://www.mk.co.kr/article/12220905"
+            }
+          ]
+        },
+        {
+          "id": "1b0e9709-9904-41f6-8acf-cd73d90a1900",
+          "title": "“큰손들 뭉칫돈 몰렸다”…서울 오피스 한 달 새 2.3조 거래",
+          "summary": "지난 10월 서울 오피스 시장에서 2조3000억원이 넘는 거래가 이뤄졌습니다. 거래대금의 90% 이상은 도심과 강남권역에 집중됐고, 300억원 이상 대형 거래가 대부분을 차지했습니다.",
+          "source": "매일경제 부동산",
+          "url": "https://www.mk.co.kr/news/realestate/12227507",
+          "publishedAt": "2026-12-07T01:06:25+00:00",
+          "channel": "economy_finance",
+          "fetchOrigin": "supabase_db",
+          "clusterSources": [
+            {
+              "source": "매일경제 부동산",
+              "url": "https://www.mk.co.kr/news/realestate/12227507"
             }
           ]
         }
@@ -1587,7 +1596,7 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
           "highlightMetric": {
             "label": "전국 기업 신규 대출금리(26.10) · 성수·성동 참고 수익률",
             "value": "대출금리 연 4.55% · 참고 수익률 연 4.20%",
-            "deltaText": "기업대출금리가 참고 수익률보다 0.35%p 높음 (총임대료 기준·동봉 매물과 무관)",
+            "deltaText": "기업대출금리가 참고 수익률보다 0.35%p 높음 · 총임대료 기준 당사 예시",
             "tone": "neutral"
           },
           "series": [
@@ -1632,13 +1641,28 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
           "sourceMode": "public_db"
         }
       ],
-      "headline": "청담 중대형 상가 공실 26.40% 경계",
-      "briefingBody": "• 청담 중대형 상가 공실률은 26.40%로 서울 평균을 크게 웃돕니다.\n• 성동구 5억 원 이상 통건물 거래는 9월 8건에서 10월 1건으로 줄었습니다.\n• 10월 기업대출 잠정금리 연 4.55%를 감안해 이자 부담을 점검해야 합니다.",
+      "headline": "청담 상가 공실률 26.4%와 서울의 격차",
+      "briefingBody": "• 청담 중대형 상가 공실률은 서울 평균의 약 2.7배입니다.\n• 10월 신규 기업대출금리는 전월보다 0.06%p 오른 연 4.55%(잠정)입니다.\n• 성동구 10월 5억 원 이상 통건물 거래가 1건인 만큼 차환 조건을 따져야 합니다.",
       "unitIssues": [
+        {
+          "id": "pub-rone-retail-gbd-2026 Q3",
+          "title": "중대형 상가 공실 격차, 청담 26.40% 대비 압구정 4.87%",
+          "brief": "한국부동산원의 2026년 3분기 조사에서 중대형 상가 공실률은 청담 26.40%, 압구정 4.87%, 서울 평균 9.90%였습니다. 계약 만기와 갱신요구권 행사 기간을 확인해 임차인과 미리 재계약 조건을 협의해야 합니다.",
+          "memoTone": "mint",
+          "channel": "commercial_trend",
+          "topic": "commercial_trend",
+          "sentiment": "bearish",
+          "sources": [
+            "공공데이터 분석 · 한국부동산원 R-ONE"
+          ],
+          "publishedAt": "2026-12-14T09:00:00+09:00",
+          "publishedAtYmd": "2026-12-14",
+          "articleCount": 2
+        },
         {
           "id": "36d48e47-9877-4006-8a88-f47cffebc7f0",
           "title": "서울 집합건물 매도자 60세 이상 비중 첫 40% 돌파",
-          "brief": "올해 서울 아파트·오피스텔·연립·상가 등 집합건물 매도자 중 60세 이상 비중이 처음으로 40%를 넘었습니다. 매도가를 정할 때 집합상가는 인근 유사 호실, 통건물은 유사 규모 건물의 실거래가와 비교해야 합니다.",
+          "brief": "올해 서울 아파트·오피스텔·연립·상가 등 집합건물 매도자 중 60세 이상 비중이 처음으로 40%를 넘었습니다. 연령 비중만으로 가격 하락을 단정하지 말고 집합상가는 유사 호실, 통건물은 유사 규모 실거래가와 비교해야 합니다.",
           "memoTone": "sky",
           "channel": "real_estate",
           "topic": "market_trend",
@@ -1653,8 +1677,8 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         },
         {
           "id": "pub-bok-owner-longcurve-2026-11",
-          "title": "국고채 5년물 3.77%·10년물 3.90%, 차환 금리 점검",
-          "brief": "2026년 11월 국고채 5년물은 연 3.77%, 10년물은 3.90%, CD 91일물은 3.37%, 기준금리는 3.25%였습니다. 총임대료 기준 당사 예시 수익률(연 4.20%)에 기대지 말고 공실·운영비와 대출 만기별 이자 부담을 따져야 합니다.",
+          "title": "국고채 5년 3.77% · 10년 3.90%, 차환 부담 대비",
+          "brief": "한국은행 ECOS의 11월 통계에서 국고채 5년물은 연 3.77%, 10년물은 연 3.90%, CD 91일물은 연 3.37%였습니다. 대출 만기를 앞둔 건물주는 고정·변동금리 제안과 중도상환수수료를 비교해 차환 조건을 협의해야 합니다.",
           "memoTone": "amber",
           "channel": "economy_finance",
           "topic": "rate",
@@ -1668,8 +1692,8 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
         },
         {
           "id": "0c77e8d1-cbe8-4299-96e9-33d023947caf",
-          "title": "개정세법 5년 세수 11조7,427억 원 순증, 종부세가 핵심",
-          "brief": "국회예산정책처는 개정세법으로 2027~2031년 세수가 11조7,427억 원 순증하며 이 가운데 종부세가 10.5조 원 증가할 것으로 추계했습니다. 주택과 상가가 함께 있는 건물 소유자는 주택 부분과 부속토지의 과세 구분부터 보유세 부담까지 점검해야 합니다.",
+          "title": "개정세법 5년 세수 11조7,427억 원 순증 전망",
+          "brief": "국회예산정책처는 개정세법으로 2027~2031년 세수가 11조7,427억 원 순증하고, 세목별로는 종부세가 10.5조 원 증가할 것으로 추계했습니다. 주택과 상가가 함께 있는 건물 소유자는 주택 부분과 부속토지의 과세 구분을 확인해 보유세 부담을 따져야 합니다.",
           "memoTone": "peach",
           "channel": "tax_wealth",
           "topic": "tax",
@@ -1681,21 +1705,6 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
           "publishedAt": "2026-12-08T07:06:57+00:00",
           "publishedAtYmd": "2026-12-08",
           "articleCount": 1
-        },
-        {
-          "id": "pub-rone-retail-gbd-2026 Q3",
-          "title": "강남 중대형 상가 공실, 압구정 4.87% 대비 청담 26.40%",
-          "brief": "한국부동산원 조사에서 2026년 3분기 중대형 상가 공실률은 청담 26.40%, 압구정 4.87%, 서울 평균 9.90%였습니다. 강남권 건물주는 입지별 공실 차이를 반영해 임차인 갱신 일정과 업종 재편에 따른 임대 조건을 점검해야 합니다.",
-          "memoTone": "mint",
-          "channel": "commercial_trend",
-          "topic": "commercial_trend",
-          "sentiment": "bearish",
-          "sources": [
-            "공공데이터 분석 · 한국부동산원 R-ONE"
-          ],
-          "publishedAt": "2026-12-14T09:00:00+09:00",
-          "publishedAtYmd": "2026-12-14",
-          "articleCount": 2
         }
       ],
       "selectedDeals": [
@@ -1728,18 +1737,21 @@ export const LIVE_V2_GEN2_SHOWCASE_DATASET: Live14CaseShowcaseDataset = {
       ],
       "dealComments": {
         "DC-GEN2-04": "서울숲권 코너 신축부지로 기존 건물 명도 협의를 마쳤습니다. 보유 건물의 신축 가능성을 가늠할 사례이며, 용적률은 인허가 전 확인이 필요합니다.",
-        "DC-GEN2-01": "1층 리테일·상층 학원·의원이 지상층을 채운 대치동 임대 빌딩입니다. 월 임대료는 3,400만원대이며, 보유 건물 임대 조건 비교 사례입니다."
+        "DC-GEN2-01": "1층 리테일·상층 학원·의원이 지상층을 채운 대치동 임대 빌딩입니다. 월 임대료는 3,400만원대로, 보유 건물의 임대면적과 보증금을 견줄 비교 사례입니다."
       },
       "clusterUsedFallback": false,
       "modelSlug": "gpt-6.1-terra",
-      "latencyMs": 58860,
-      "warnings": [],
+      "latencyMs": 69800,
+      "warnings": [
+        "v7 Pinpoint Rewrite #1: L0-NL-08(headline)",
+        "v7 Pinpoint Rewrite #2: L0-NL-08(headline)"
+      ],
       "oracles": [
         {
           "id": "NL-OR-01",
           "label": "실수집 뉴스 + 실 LLM 클러스터링 직출 · 채널 비중복",
           "passed": true,
-          "detail": "gpt-6.1-terra 실시간 생성 · 이슈 4건(3~5건 가변허용) (58860ms)",
+          "detail": "gpt-6.1-terra 실시간 생성 · 이슈 4건(3~5건 가변허용) (69800ms)",
           "severity": "S0"
         },
         {

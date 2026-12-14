@@ -529,9 +529,9 @@ function buildBokLoanRateChart(
         : `대출 연 ${latestRate.toFixed(2)}% vs 가정 연 ${meta.capRatePct.toFixed(2)}% (${gapPct >= 0 ? `가정 수익률이 ${Math.abs(gapPct).toFixed(2)}%p 높음` : `대출금리가 ${Math.abs(gapPct).toFixed(2)}%p 높음`})`,
       deltaText: hasLiveRates
         ? gapPct >= 0
-          ? `참고 수익률이 기업대출금리보다 +${gapPct.toFixed(2)}%p 높음 (총임대료 기준·동봉 매물과 무관)`
-          : `기업대출금리가 참고 수익률보다 ${Math.abs(gapPct).toFixed(2)}%p 높음 (총임대료 기준·동봉 매물과 무관)`
-        : '당사 참고 가정 · 총임대료 기준(공실·운영비 미차감, 동봉 매물과 무관)',
+          ? `참고 수익률이 기업대출금리보다 +${gapPct.toFixed(2)}%p 높음 · 총임대료 기준 당사 예시`
+          : `기업대출금리가 참고 수익률보다 ${Math.abs(gapPct).toFixed(2)}%p 높음 · 총임대료 기준 당사 예시`
+        : '당사 참고 가정 · 총임대료 기준(공실·운영비 미차감)',
       tone: gapPct >= 0 ? 'positive' : 'neutral',
     },
     series,

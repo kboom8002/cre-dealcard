@@ -208,13 +208,13 @@ export function lintNewsletterRecordV2(
     if (/\bvs\b/i.test(ch.title)) {
       push("L0-NL-02", `chart[${i}].title`, "P0", ch.title, "한국어 지면 차트 제목에 영어 약어 'vs'가 노출되었습니다 ('와 ... 비교' 사용 필수).");
     }
-    if (/\(가정치\)/.test(`${ch.highlightMetric?.value ?? ""} ${ch.highlightMetric?.deltaText ?? ""}`)) {
+    if (/\(가정치\)|동봉\s*매물과\s*무관/.test(`${ch.highlightMetric?.value ?? ""} ${ch.highlightMetric?.deltaText ?? ""}`)) {
       push(
         "L0-NL-02",
         `chart[${i}].highlightMetric`,
         "P0",
         ch.highlightMetric?.value || ch.highlightMetric?.deltaText || "",
-        "차트 대표값 또는 deltaText에 불필요한 '(가정치)' 꼬리가 남아 있습니다.",
+        "차트 대표값 또는 deltaText에 불필요한 '(가정치)' 꼬리 또는 내부 QA 문구('동봉 매물과 무관')가 남아 있습니다.",
       );
     }
     if (/보다\s*연\s*\d+\.\d+%(?!p|포인트)|현금\s*비중을\s*60%/.test(ch.buyerImplication ?? "")) {
@@ -492,8 +492,27 @@ export function lintNewsletterRecordV2(
   if (isNarrativeBnikka(headlineTrim)) {
     push("L0-NL-08", "headline", "P0", headlineTrim, "표지 제목은 서술문 종결(~습니다/~입니다/~ㅂ니다) 대신 간결한 체언형이어야 합니다.");
   }
-  if (/(?:일부가|일부를|단일|넘어|금리차|참고\s*수익률|예시\s*수익률|중앙값|동향|현황)$|(?:\s|^)차$|(?:약\s*)?\d[\d,.]*\s*(?:조|억|만)(?:\s*원)?$/.test(headlineTrim)) {
-    push("L0-NL-08", "headline", "P0", headlineTrim, "표지 제목이 미완결 어절·금액 또는 수치 없는 목차형('중앙값'/'동향'/'현황')으로 끝났습니다.");
+  const isCompletePyeongUnitHeadline = /평당가\s*(?:중앙값\s*)?\d[\d,]*\s*만\s*원$/.test(headlineTrim);
+  if (
+    /(?:일부가|일부를|단일|넘어|금리차|참고\s*수익률|예시\s*수익률|중앙값|동향|현황|경계)$|(?:\s|^)차$/.test(headlineTrim) ||
+    (!isCompletePyeongUnitHeadline && /(?:약\s*)?\d[\d,.]*\s*(?:조|억|만)(?:\s*원)?$/.test(headlineTrim))
+  ) {
+    push("L0-NL-08", "headline", "P0", headlineTrim, "표지 제목이 미완결 어절·금액·모호한 명사('경계') 또는 수치 없는 목차형('중앙값'/'동향'/'현황')으로 끝났습니다.");
+  }
+  if (/평당가[^.\n]{0,14}원선$/.test(headlineTrim)) {
+    push("L0-NL-08", "headline", "P0", headlineTrim, "정확한 평당가 중앙값 뒤에 근사 꼬리('원선')를 붙였습니다 ('연면적 평당가 2,528만 원' 사용 필수).");
+  }
+  if (nl.cadence === "monthly" && /청담/.test(headlineTrim) && !/\d/.test(headlineTrim)) {
+    push("L0-NL-08", "headline", "P0", headlineTrim, "월간 청담 표지 제목에 핵심 수치(26.4%)가 누락되었습니다 ('청담 상가 공실 26.4%, 서울 평균 2.7배' 권장).");
+  }
+  if (/평당\s*중앙값|(?:평당가?|중앙값)[^.\n]{0,16}기록$/.test(headlineTrim)) {
+    push("L0-NL-08", "headline", "P0", headlineTrim, "표지 제목에 '평당가' 탈자('평당 중앙값') 또는 신고가 오독 어미('기록')가 사용되었습니다 ('연면적 평당가 N만 원' 사용 필수).");
+  }
+  if (nl.cadence === "monthly" && /2,?528만/.test(headlineTrim) && !/연면적/.test(headlineTrim)) {
+    push("L0-NL-08", "headline", "P0", headlineTrim, "월간 통건물 평당가 표지에 분모 기준('연면적')이 생략되어 토지 평당가와 혼동될 수 있습니다.");
+  }
+  if (/5\.38%p/.test(headlineTrim) && /서울\s*평균\s*5\.38%/.test(allCopy)) {
+    push("L0-NL-04", "headline", "P0", headlineTrim, "표지 공실률 격차(5.38%p)가 본문의 '서울 평균 5.38%'와 숫자가 겹쳐 오독 위험이 있습니다 ('2.4배 차' 사용 필수).");
   }
   if (nl.toneStance === "negative" && /선방|호조|활기/.test(headlineTrim)) {
     push("L0-NL-08", "headline", "P0", headlineTrim, "보수·신중(negative) 관점 뉴스레터 표지에 낙관 표제어('선방'/'호조'/'활기')가 사용되었습니다.");
@@ -949,9 +968,67 @@ export function lintNewsletterRecordV2(
   if (nl.audienceRole === "buyer" && /차환/.test(generatedNewsBody)) {
     push("L0-NL-14", "allCopy", "P0", "매수자(buyer) 호 '차환' 혼입", "신규 매수자(buyer) 대상 호에 건물주 용어인 '차환'이 사용되었습니다 ('인수 대출' 또는 '신규 담보대출' 사용 필수).");
   }
-  if (/월세의\s*이자\s*부담\s*시험대|내렸지만\s*회사채|임대지수[^.\n]{0,20}공실률?\s*모두\s*(?:서울\s*)?평균\s*상회|주택이\s*섞인\s*겸용\s*건물주|개정세법\s*전체로|서울\s*평균\s*9\.90%를\s*사이에\s*뒀/.test(generatedNewsBody)) {
-    const m = generatedNewsBody.match(/월세의\s*이자\s*부담\s*시험대|내렸지만\s*회사채|임대지수[^.\n]{0,20}공실률?\s*모두\s*(?:서울\s*)?평균\s*상회|주택이\s*섞인\s*겸용\s*건물주|개정세법\s*전체로|서울\s*평균\s*9\.90%를\s*사이에\s*뒀/);
-    push("L0-NL-14", "allCopy", "P0", m?.[0] ?? "", "억지 역접('내렸지만 회사채')·반대 방향 묶음('모두 평균 상회')·부자연스러운 번역투/압축어가 검출되었습니다.");
+  if (/월세의\s*이자\s*부담\s*시험대|내렸지만\s*회사채|임대지수[^.\n]{0,20}공실률?\s*모두\s*(?:서울\s*)?평균\s*상회|주택이\s*섞인\s*겸용\s*건물주|개정세법\s*전체로|서울\s*평균\s*9\.90%를\s*사이에\s*뒀|잠정금리|이자\s*버퍼|갱신\s*일정을?\s*앞당|기준금리(?:는|를)[^.\n]{0,18}기록했|한국부동산원\s+202\d년\s+\d분기\s+(?:오피스|중대형|상가)/.test(generatedNewsBody)) {
+    const m = generatedNewsBody.match(/월세의\s*이자\s*부담\s*시험대|내렸지만\s*회사채|임대지수[^.\n]{0,20}공실률?\s*모두\s*(?:서울\s*)?평균\s*상회|주택이\s*섞인\s*겸용\s*건물주|개정세법\s*전체로|서울\s*평균\s*9\.90%를\s*사이에\s*뒀|잠정금리|이자\s*버퍼|갱신\s*일정을?\s*앞당|기준금리(?:는|를)[^.\n]{0,18}기록했|한국부동산원\s+202\d년\s+\d분기\s+(?:오피스|중대형|상가)/);
+    push("L0-NL-14", "allCopy", "P0", m?.[0] ?? "", "억지 역접·비표준 조어('잠정금리'/'이자 버퍼')·상가임대차법 오해('갱신 일정 앞당김')·기준금리 '기록했고'·조사 누락이 검출되었습니다.");
+  }
+  // v7 R4 Tier-A P0: 누적 인상(넉 달·세 차례 0.75%p)을 단일 시점 인상으로 왜곡 차단
+  if (/(?:세\s*번째\s*인상|넉\s*달여?\s*만에|누적)/.test(rawAllText) && /0\.75%/.test(rawAllText)) {
+    const checkSentences = [
+      ...briefingParsed.items.map((text, idx) => ({ slot: `briefing[${idx}]`, text })),
+      ...nl.unitIssues.flatMap((u, idx) =>
+        u.brief.split(/(?<=[.!?])\s+/).map((text) => ({ slot: `issue[${idx}].brief`, text })),
+      ),
+    ];
+    for (const s of checkSentences) {
+      if (!/0\.75%p?/.test(s.text)) continue;
+      const hasCumQualifier = /넉\s*달|세\s*차례|7월\s*이후|7~11월|누적|합산|세\s*번/.test(s.text);
+      const hasSingleStepFraming = /(?:지난\s*11월[^.\n]{0,20}인상\s*폭은\s*0\.75%p?|연\s*3\.25%로\s*0\.75%p?\s*인상)/.test(s.text);
+      if (!hasCumQualifier || hasSingleStepFraming) {
+        push(
+          "L0-NL-04",
+          s.slot,
+          "P0",
+          s.text,
+          "4개월 3차례 누적 기준금리 인상 폭(0.75%p)에서 누적 기간·횟수가 생략되어 11월 단일 인상처럼 왜곡되었습니다 ('7월 이후 넉 달 새 세 차례 누적 0.75%p' 명시 필수).",
+        );
+      }
+    }
+  }
+  // v7 R4 Tier-A P0: 세수 순증(11.7조)에 소득·법인세 -6조 상계를 가리는 '이 가운데 종부세 10.5조' 차단
+  if (/(?:순증|늘)(?:하고|하며|해)[^.\n]{0,16}이\s*가운데\s*종부세/.test(generatedNewsBody)) {
+    const m = generatedNewsBody.match(/(?:순증|늘)(?:하고|하며|해)[^.\n]{0,16}이\s*가운데\s*종부세/);
+    push(
+      "L0-NL-04",
+      "allCopy",
+      "P0",
+      m?.[0] ?? "순증 ... 이 가운데 종부세",
+      "소득·법인세 6조 감소가 상계된 순증액(11.7조)을 두고 '이 가운데 종부세 10.5조'로 써 비중을 오독시킵니다 ('세목별로는 종부세가 10.5조 원 증가' 사용 필수).",
+    );
+  }
+  // v7 R4 Tier-B P0: 표지↔이슈01 권역 축 이탈 차단 + 한 호당 '관건'/'점검' 상투어 남발 차단
+  if (
+    /성수/.test(headlineTrim) &&
+    /홍대/.test(headlineTrim) &&
+    nl.unitIssues[0]?.title &&
+    /신촌/.test(nl.unitIssues[0].title) &&
+    !/홍대/.test(nl.unitIssues[0].title)
+  ) {
+    push(
+      "L0-NL-14",
+      "issue[0].title",
+      "P0",
+      nl.unitIssues[0].title,
+      "표지는 '성수·홍대·합정'을 내세웠으나 1번 이슈 제목은 권역 밖 '신촌·이대'로 비교 축이 갈렸습니다.",
+    );
+  }
+  const gwanggeonCount = (generatedNewsBody.match(/관건/g) ?? []).length;
+  if (gwanggeonCount >= 2) {
+    push("L0-NL-14", "allCopy", "P0", `관건 ${gwanggeonCount}회 반복`, `한 호 안에 상투어 '관건'이 ${gwanggeonCount}회 반복되었습니다 (최대 1회 허용).`);
+  }
+  const jeomgeomCount = (generatedNewsBody.match(/점검/g) ?? []).length;
+  if (jeomgeomCount >= 3) {
+    push("L0-NL-14", "allCopy", "P0", `점검 ${jeomgeomCount}회 반복`, `한 호 안에 목차투 상투어 '점검'이 ${jeomgeomCount}회 반복되었습니다 (최대 2회 허용).`);
   }
   if (/당사\s*총임대료\s*수익률/.test(nl.briefingBody) && !/참고|예시/.test(nl.briefingBody)) {
     push("L0-NL-04", "briefingBody", "P0", nl.briefingBody, "당사 예시 수익률을 인용하면서 '참고' 또는 '예시' 한정어가 누락되었습니다.");
@@ -991,6 +1068,51 @@ export function lintNewsletterRecordV2(
         "P0",
         u.brief,
         "부동산 보유세 비중(3.5%) 서술에 '38개국 중 12위' 순위 맥락이 빠져 최상위 부담으로 오독될 수 있습니다.",
+      );
+    }
+    if (/11조\s*7,?427억|11\.7조/.test(u.title) && !/전망|추계|예상/.test(u.title)) {
+      push(
+        "L0-NL-04",
+        `issue[${i}].title`,
+        "P0",
+        u.title,
+        "향후 5년 세수 추계 제목에 '전망/추계' 한정어가 빠져 확정 징수 실적으로 오독될 수 있습니다.",
+      );
+    }
+    if (/거래액\s*약?\s*12배,\s*단일\s*거래가\s*48%/.test(u.title.trim()) && !/(?:급증|증가|확대|껑충)/.test(u.title)) {
+      push(
+        "L0-NL-09",
+        `issue[${i}].title`,
+        "P0",
+        u.title,
+        "거래액 배수 제목에 서술 명사('급증/확대')가 빠져 미완결 구문이 되었습니다 ('서울 오피스 거래액 12배 급증, 단일 거래 48%' 사용 필수).",
+      );
+    }
+    if (/12배/.test(u.title) && !/12배/.test(u.brief)) {
+      push(
+        "L0-NL-04",
+        `issue[${i}].brief`,
+        "P0",
+        u.brief,
+        "이슈 제목에 제시한 '전월의 약 12배' 및 '48%' 근거 수치가 상세 해설 본문에 누락되었습니다.",
+      );
+    }
+    if (/풍납/.test(`${u.title} ${u.brief}`) && /2,?528만/.test(`${u.title} ${u.brief}`)) {
+      push(
+        "L0-NL-14",
+        `issue[${i}]`,
+        "P0",
+        u.title,
+        "송파 풍납동 개발계획 카드에 상단 영등포구 월간 차트 수치(2,528만 원/6건)를 억지 혼합했습니다 (각 카드는 해당 원천 이슈만 독립 서술 필수).",
+      );
+    }
+    if (/풍납동/.test(u.title) && /신사역/.test(u.title) && !nl.preferredRegions.some((r) => /강남|신사/.test(r))) {
+      push(
+        "L0-NL-14",
+        `issue[${i}].title`,
+        "P0",
+        u.title,
+        "여의도·송파 권역 호의 풍납동 기사 제목에 설정 권역 밖 '신사역'이 혼입되었습니다.",
       );
     }
     if (/11조\s*7,?427억/.test(u.brief) && /10\.5조/.test(rawAllText) && !/10\.5조|종부세/.test(u.brief.split(/(?<=[.!?])\s+/)[0] ?? "")) {

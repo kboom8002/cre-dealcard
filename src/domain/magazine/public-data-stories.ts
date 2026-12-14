@@ -187,6 +187,18 @@ export async function buildPublicDataCreStories(
               sentiment: "bearish",
               importance: 10,
             });
+          } else if (opts.toneStance === "negative" && hongdae && !hasGangnamBearish) {
+            const mangwon = getLatestByKey(rows, "RONE_RETAIL_VACANCY", "mapo_mangwon");
+            pushStory({
+              id: `pub-rone-retail-seongsu-contrast-${seoulRetail.period_label}`,
+              title: `성수 중대형 상가 공실 ${fmtPct(seongsuRet.value)} 대비 홍대·합정 ${fmtPct(hongdae.value)}, 상권 격차 뚜렷`,
+              summary: `한국부동산원 R-ONE ${qKo} 중대형 상가 공실률은 성수(뚝섬) ${fmtPct(seongsuRet.value)}${mangwon ? `, 마포 망원역 ${fmtPct(mangwon.value)}` : ""}로 낮았으나 홍대·합정은 ${fmtPct(hongdae.value)}${sinchon ? `, 인접 신촌·이대는 ${fmtPct(sinchon.value)}` : ""}로 서울 평균(${fmtPct(seoulVal)})과 큰 차이를 보여 골목·권역별 공실 양극화가 뚜렷합니다.`,
+              source: "공공데이터 분석 · 한국부동산원 R-ONE",
+              channel: "commercial_trend",
+              topic: "commercial_trend",
+              sentiment: "bearish",
+              importance: 10,
+            });
           } else if (opts.toneStance === "negative" && sinchon && !hasGangnamBearish) {
             pushStory({
               id: `pub-rone-retail-seongsu-contrast-${seoulRetail.period_label}`,
@@ -323,8 +335,8 @@ export async function buildPublicDataCreStories(
       const ktbYmKo = formatYmKo(ktbCur.period_label);
       pushStory({
         id: `pub-bok-curve-${loanCur.period_label}`,
-        title: `기업 신규 대출금리 연 ${loanCur.value.toFixed(2)}%·국고채 3년물 연 ${ktbCur.value.toFixed(2)}%`,
-        summary: `한국은행 ECOS 공식 통계 기준 ${ymKo} 예금은행 신규 기업대출금리는 연 ${loanCur.value.toFixed(2)}%(${loanDiffTxt})를 기록했습니다. ${ktbYmKo} 국고채 3년물은 연 ${ktbCur.value.toFixed(2)}%${aa3Latest ? `, 회사채(AA- 3년)는 연 ${aa3Latest.value.toFixed(2)}%` : ""}${baseLatest ? `, 한은 기준금리는 연 ${baseLatest.value.toFixed(2)}%` : ""}로 상업용 빌딩 담보대출 조달 비용 부담이 이어지고 있습니다.`,
+        title: `기업 신규 대출금리(잠정) 연 ${loanCur.value.toFixed(2)}% · 국고채 3년물 연 ${ktbCur.value.toFixed(2)}%`,
+        summary: `한국은행 ECOS 공식 통계 기준 ${ymKo} 예금은행 신규 기업대출금리(잠정)는 연 ${loanCur.value.toFixed(2)}%(${loanDiffTxt})를 기록했습니다. ${ktbYmKo} 국고채 3년물은 연 ${ktbCur.value.toFixed(2)}%${aa3Latest ? `, 회사채(AA- 3년)는 연 ${aa3Latest.value.toFixed(2)}%` : ""}${baseLatest ? `, 한은 기준금리는 연 ${baseLatest.value.toFixed(2)}%` : ""}로 상업용 빌딩 담보대출 조달 비용 부담이 이어지고 있습니다.`,
         source: "공공데이터 분석 · 한국은행 ECOS",
         channel: "economy_finance",
         topic: "rate",
@@ -358,7 +370,7 @@ export async function buildPublicDataCreStories(
       const ymKo = formatYmKo(ktb5Latest.period_label);
       pushStory({
         id: `pub-bok-owner-longcurve-${ktb5Latest.period_label}`,
-        title: `장기 국고채 5년물 연 ${ktb5Latest.value.toFixed(2)}%·10년물 연 ${ktb10Latest.value.toFixed(2)}%, 건물주 차환 금리 기준선`,
+        title: `장기 국고채 5년 ${ktb5Latest.value.toFixed(2)}% · 10년 ${ktb10Latest.value.toFixed(2)}%, 차환 금리 기준선`,
         summary: `한국은행 ECOS 공식 통계 기준 ${ymKo} 국고채 5년물은 연 ${ktb5Latest.value.toFixed(2)}%, 10년물은 연 ${ktb10Latest.value.toFixed(2)}%, 단기 CD(91일)는 연 ${cd91Latest.value.toFixed(2)}%${baseLatest ? `, 기준금리는 연 ${baseLatest.value.toFixed(2)}%` : ""}로 집계됐습니다. 장기 채권금리와 단기 조달금리 격차는 빌딩 담보대출 만기 연장 시 고정·변동금리 선택의 핵심 기준입니다.`,
         source: "공공데이터 분석 · 한국은행 ECOS",
         channel: "economy_finance",

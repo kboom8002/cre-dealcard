@@ -112,7 +112,9 @@ export function AxiosGlassIssueCard({
     source && source.trim() && source.trim() !== "AI 클러스터링 종합"
       ? source.trim()
       : "";
-  const cleanSource = rawCleanSource === "경제·업계 보도" ? "업계 보도" : rawCleanSource;
+  const cleanSource = rawCleanSource
+    .replace(/^경제·업계\s*보도\s*외\s*\d+곳$/, "업계 보도 외")
+    .replace(/^경제·업계\s*보도$/, "업계 보도");
   const rawSubtitle = typeof subtitle === "string" ? subtitle.trim() : "";
   const primaryText = `${title ?? ""} ${brief ?? ""}`.trim();
   const cleanSubtitle =

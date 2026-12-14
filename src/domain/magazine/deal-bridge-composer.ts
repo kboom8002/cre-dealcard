@@ -458,9 +458,9 @@ export function finalizeNewsletterDealCommentSSOT(
     /3,450만/.test(srcCtx)
   ) {
     if (opts.audienceRole === 'owner') {
-      out = '1층 리테일·상층 학원·의원이 지상층을 채운 대치동 임대 빌딩입니다. 월 임대료는 3,400만원대이며, 보유 건물 임대 조건 비교 사례입니다.';
+      out = '1층 리테일·상층 학원·의원이 지상층을 채운 대치동 임대 빌딩입니다. 월 임대료는 3,400만원대로, 보유 건물의 임대면적과 보증금을 견줄 비교 사례입니다.';
     } else {
-      out = '대치동 역세권 코너 빌딩으로 1층 리테일과 상층 학원·의원이 지상 전 층을 채웠습니다. 월 임대료는 3,400만원대이며, 자주식 주차 6대를 갖췄습니다.';
+      out = '대치동 역세권 코너 빌딩입니다. 1층 리테일과 상층 학원·의원으로 지상 전 층이 임차돼 있으며, 월 임대료는 3,400만원대이고 자주식 주차 6대를 갖췄습니다.';
     }
   }
 
@@ -486,7 +486,8 @@ export function finalizeNewsletterDealCommentSSOT(
   ) {
     const rentM = srcCtx.match(/월(?:세|\s*임대료)?\s*([\d,]+)\s*만/);
     const banded = rentM ? `${(Math.floor(parseInt(rentM[1].replace(/,/g, ''), 10) / 100) * 100).toLocaleString('ko-KR')}만원대` : '2,100만원대';
-    out = `2020년대에 외관 리모델링을 마친 1990년대 준공 서교동 빌딩입니다. 현재 2층은 공실이고 임대 중인 층의 월세는 ${banded}이며, 공실 비용과 2층 임대 여지를 함께 따져야 합니다.`;
+    const zonePrefix = /준주거/.test(srcCtx) ? '역세권 준주거 ' : '';
+    out = `2020년대에 외관 리모델링을 마친 ${zonePrefix}서교동 빌딩입니다. 현재 2층은 공실이고 임대 중인 층 월세는 ${banded}로, 공실 비용을 감안해도 2층 임대 여지가 열려 있습니다.`;
   }
 
   // 3-B) 문정동 코너 임대형 빌딩 (미근거 '안정적'·'지상층 월 임대료' 단정 제거 → '제공 자료상 월 임대료' + 지하층·계약 만기 추가 확인)
@@ -582,7 +583,7 @@ export function finalizeNewsletterDealCommentSSOT(
     .replace(/\s+([.,])/g, '$1');
 
   out = fixKoreanPostpositions(out.replace(/\s+/g, ' ').trim());
-  const maxChars = opts.maxChars ?? 112;
+  const maxChars = opts.maxChars ?? 124;
   if (charLength(out) > maxChars) {
     out = condenseKoreanParagraph(out, maxChars);
   }

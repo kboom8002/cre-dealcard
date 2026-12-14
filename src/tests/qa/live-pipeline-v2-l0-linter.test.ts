@@ -1702,4 +1702,90 @@ describe("Wave 1 SSOT: finalizeDealCardCopyLine & L0 Pre-LLM Linter", () => {
     expect(r3Msgs).toContain("10.5조");
     expect(r3Msgs).toContain("현재 2층은 공실");
   });
+
+  it("v7 Round 4 회귀: 누적 0.75%p 기간 보존 · 세수 '이 가운데' 차단 · 표지 5.38%p 충돌 · 평당가 분모/기록 · 잠정금리/이자버퍼/갱신앞당김/관건·점검 반복 차단", () => {
+    const baseNl = makeCleanNewsletter("NL-V7-R4-BASE");
+    const r4BadNl = makeCleanNewsletter("NL-V7-R4-BAD", {
+      cadence: "monthly",
+      audienceRole: "buyer",
+      toneStance: "negative",
+      preferredRegions: ["여의도·영등포", "송파구"],
+      headline: "영등포 통건물 평당 중앙값 2,528만원 기록",
+      rawCandidateArticles: [
+        {
+          id: "bok-cum",
+          title: "한국은행 기준금리 연 3.25% 인상",
+          summary: "7월과 8월에 이어 올해 세 번째 인상으로, 넉 달여 만에 0.75%포인트가 올랐다.",
+          source: "업계 보도",
+          publishedAt: "2026-12-12T00:00:00Z",
+          channel: "economy_finance",
+          fetchOrigin: "supabase_db",
+        },
+        {
+          id: "tax-cum",
+          title: "개정세법 5년간 세수 11조7,427억 원 순증",
+          summary: "종부세 10.5조원 증가, 소득세·법인세 6조원 감소, 전체 11조7,427억원 순증 추계.",
+          source: "매일경제",
+          publishedAt: "2026-12-12T00:00:00Z",
+          channel: "tax_wealth",
+          fetchOrigin: "supabase_db",
+        },
+      ],
+      briefingBody: [
+        "• 지난 11월 기준금리는 연 3.25%로, 인상 폭은 0.75%p였습니다.",
+        "• 10월 기업대출 잠정금리 연 4.55%는 당사 예시 수익률보다 높습니다.",
+        "• 이자 버퍼를 점검하고 승계 재원 관건과 대출 관건을 점검해야 합니다.",
+      ].join("\n"),
+      unitIssues: [
+        {
+          ...baseNl.unitIssues[0],
+          channel: "real_estate",
+          memoTone: "sky",
+          title: "풍납동 33층·신사역 120m, 주변 입지 점검",
+          brief: "한국부동산원 2026년 3분기 오피스 공실률은 서울 평균 5.38%였습니다. 건물주는 임차인 갱신 일정을 앞당기고 임대 조건을 점검해야 합니다.",
+        },
+        {
+          ...baseNl.unitIssues[1],
+          channel: "tax_wealth",
+          memoTone: "peach",
+          title: "5년 세수 11.7조 원 순증, 종부세 10.5조 원 증가",
+          brief: "개정세법으로 2027~2031년 세수는 11조7,427억 원 순증하고, 이 가운데 종부세가 10.5조 원 증가할 전망입니다. 보유세 비중을 확인해야 합니다.",
+        },
+      ],
+    });
+    const r4Msgs = lintNewsletterRecordV2(r4BadNl)
+      .filter((v) => v.severity === "P0")
+      .map((v) => v.message)
+      .join(" | ");
+    expect(r4Msgs).toContain("누적 기간·횟수가 생략");
+    expect(r4Msgs).toContain("이 가운데 종부세");
+    expect(r4Msgs).toContain("전망/추계");
+    expect(r4Msgs).toContain("연면적");
+    expect(r4Msgs).toContain("평당가");
+    expect(r4Msgs).toContain("신사역");
+    expect(r4Msgs).toContain("관건");
+    expect(r4Msgs).toContain("점검");
+    expect(r4Msgs).toContain("잠정금리");
+
+    const d1CollisionNl = makeCleanNewsletter("NL-V7-R4-D1", {
+      headline: "강남 오피스 공실률 5.38%p 격차",
+      unitIssues: [
+        {
+          ...baseNl.unitIssues[0],
+          title: "테헤란로 3.90%·논현 9.28% 오피스 공실 격차",
+          brief: "한국부동산원의 2026년 3분기 조사에서 서울 평균 5.38%였습니다. 매수 전 공실 기간을 반영해야 합니다.",
+        },
+      ],
+    });
+    const d1Msgs = lintNewsletterRecordV2(d1CollisionNl).map((v) => v.message).join(" | ");
+    expect(d1Msgs).toContain("서울 평균 5.38%");
+
+    const daechiOwnerR4 = finalizeNewsletterDealCommentSSOT("대치동 임대 빌딩", {
+      region: "강남구 대치동",
+      audienceRole: "owner",
+      sourceContext: "강남구 대치동 / 1층 리테일, 2~5층 학원·의원 지상 전 층 임대중 / 월세 3,450만",
+    });
+    expect(daechiOwnerR4).toContain("보유 건물의 임대면적과 보증금");
+    expect(daechiOwnerR4).toContain("비교 사례");
+  });
 });

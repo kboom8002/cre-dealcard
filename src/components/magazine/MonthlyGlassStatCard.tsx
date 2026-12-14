@@ -576,10 +576,10 @@ export function MonthlyGlassStatCard({
                       {secondaryText && (
                         <span
                           title={rawSecondaryText}
-                          className={`monthly-stat-v-sub max-w-full whitespace-nowrap text-center font-semibold tabular-nums leading-tight ${
-                            colCount >= 5 ? "text-[10.5px] tracking-tight" : "text-sm"
+                          className={`monthly-stat-v-sub max-w-full whitespace-nowrap text-center font-bold tabular-nums leading-tight ${
+                            colCount >= 5 ? "text-[11px] tracking-tight" : "text-sm"
                           }`}
-                          style={{ color: isProvisionalBar ? "#64748B" : isFocal ? theme.focalLabelInk : "#475569" }}
+                          style={{ color: isProvisionalBar ? "#475569" : isFocal ? theme.focalLabelInk : "#374151" }}
                         >
                           {secondaryText}
                         </span>
@@ -635,8 +635,8 @@ export function MonthlyGlassStatCard({
                 />
               </p>
               {String(chart.chartType).startsWith("molit_") && series.some((pt) => /잠정/.test(pt.label)) && (
-                <p className="m-0 text-xs text-slate-500">
-                  *잠정치(실거래 30일 신고 기한 내 집계 중)
+                <p className="m-0 text-xs text-slate-600">
+                  <KoreanSafeText text="*잠정치(30일 신고 기한 집계 중)" />
                 </p>
               )}
             </div>
@@ -681,7 +681,7 @@ export function MonthlyGlassStatCard({
                   ))}
                   {hasOfficialInSeries && chart.sourceMode === "reference_benchmark" && (
                     <p className="m-0">
-                      기준금리 외 항목은 총임대료 기준 당사 참고 시뮬레이션(동봉 매물 수익률과 무관)
+                      기준금리 외 항목은 총임대료 기준 당사 참고 예시(개별 매물 수익률과 별개)
                     </p>
                   )}
                   {String(chart.chartType).startsWith("molit_") && (

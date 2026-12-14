@@ -17,6 +17,11 @@ import sharp from "sharp";
 dotenv.config({ path: path.resolve(process.cwd(), ".env.local") });
 dotenv.config({ path: path.resolve(process.cwd(), ".env") });
 
+import { createServiceClient } from "@/lib/supabase/service";
+import {
+  REGION_DISTRICT_KEYWORDS,
+  REGION_SIGUNGU_CODES,
+} from "@/domain/magazine/monthly-stats-hydration";
 import { FRONTIER_PROVIDERS } from "@/lib/qa/frontier-council/vocab";
 import {
   buildLive14EvidenceBundleMarkdown,
@@ -103,8 +108,8 @@ async function main(): Promise<void> {
 
   const catalog = buildLive14GroundingCatalog(filteredDataset, dataset.dealCardCases);
   const evaluatedBuild = newsletterOnly
-    ? `cre-live-v7-nl-r3-${resolveGitShortSha()}`
-    : `cre-live-v7-r3-${resolveGitShortSha()}`;
+    ? `cre-live-v7-nl-r4-${resolveGitShortSha()}`
+    : `cre-live-v7-r4-${resolveGitShortSha()}`;
 
   // v7 R2 Bundle ↔ Live Dataset 전 슬롯 100% 텍스트 일치 잠금 (신사역≠강림역 · 3.5%로 12위≠중심로 위 영구 차단)
   const normEq = (s: string) => s.replace(/\s+/g, " ").trim();
@@ -239,17 +244,86 @@ async function main(): Promise<void> {
   }
 
   console.log(`[2/3] Smart Council 증거 번들 및 3대 LLM 직교 프롬프트 생성 중...`);
+  const anonymizedMedianLines: string[] = [];
+  const monthlyNewsletterCases = filteredDataset.newsletterCases.filter((n) => n.cadence === "monthly");
+  if (monthlyNewsletterCases.length > 0) {
+    try {
+      const supabase = createServiceClient();
+      for (const mNl of monthlyNewsletterCases) {
+        const regKey = mNl.monthlyRegion;
+        const sigunguCodes = REGION_SIGUNGU_CODES[regKey] ?? [];
+        const keywords = REGION_DISTRICT_KEYWORDS[regKey] ?? [];
+        const txChart = mNl.monthlyCharts.find((c) => c.chartType === "molit_tx_price_trend");
+        if (!txChart || sigunguCodes.length === 0) continue;
+        const ymRange = ["2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"];
+        const { data: rawRows } = await supabase
+          .from("external_transactions")
+          .select("transaction_date, transaction_price, building_area, usage_type, building_type, cdeal_type, share_dealing_type, sigungu_code, district, dong, address, raw_data")
+          .gte("transaction_date", "2026-06-01")
+          .lt("transaction_date", "2026-12-01")
+          .limit(4000);
+        if (!Array.isArray(rawRows) || rawRows.length === 0) continue;
+        const buckets = new Map<string, number[]>();
+        for (const ym of ymRange) buckets.set(ym, []);
+        for (const row of rawRows as Array<Record<string, unknown>>) {
+          const price = Number(row.transaction_price ?? 0);
+          const bArea = Number(row.building_area ?? 0);
+          const rd = (row.raw_data && typeof row.raw_data === "object" ? row.raw_data : {}) as Record<string, unknown>;
+          const ym = String(row.transaction_date ?? "").slice(0, 7);
+          if (!buckets.has(ym) || price <= 0) continue;
+          if (String(row.usage_type ?? "") === "집합" || String(row.building_type ?? "") === "집합" || String(rd.buildingType ?? "") === "집합") continue;
+          if (String(row.cdeal_type ?? "") === "O" || String(rd.cdeal_type ?? "") === "O") continue;
+          if (String(row.share_dealing_type ?? "") === "지분" || String(rd.shareDealingType ?? "") === "지분") continue;
+          const sc = String(row.sigungu_code ?? "");
+          const rdSc = String(rd.sigunguCode ?? "");
+          const dist = String(row.district ?? "");
+          const dong = String(row.dong ?? "");
+          const addr = String(row.address ?? "");
+          const matchedSc = sigunguCodes.some((c) => sc === c || dist === c || rdSc === c);
+          const matchedKw = keywords.some((kw) => kw && (dist.includes(kw) || dong.includes(kw) || addr.includes(kw)));
+          if (!matchedSc && !matchedKw) continue;
+          if (bArea > 0) {
+            const ppy = (price / (bArea * 0.3025)) / 10000;
+            buckets.get(ym)!.push(ppy);
+          }
+        }
+        const monthAuditSummaries = ymRange.map((ym) => {
+          const vals = [...(buckets.get(ym) ?? [])].sort((a, b) => a - b);
+          const roundedList = vals.map((v) => Math.round(v));
+          if (vals.length < 3) {
+            return `${ym}(n=${vals.length}, 표본 부족 미산출)`;
+          }
+          const mid = Math.floor(vals.length / 2);
+          const med = vals.length % 2 === 1 ? Math.round(vals[mid]) : Math.round((vals[mid - 1] + vals[mid]) / 2);
+          return `${ym}(n=${vals.length}, 정렬=[${roundedList.join(",")}], 중앙값=${med.toLocaleString("ko-KR")}만)`;
+        });
+        anonymizedMedianLines.push(
+          `  - **${mNl.id} 비식별 월별 연면적 평당가 검산표** (시군구코드 \`${sigunguCodes.join(",")}\`, 산식 \`PERCENTILE_CONT(0.5) of price/(bldg_m2*0.3025)/10000\`, 주소·지번·계약일 100% 비포함): ${monthAuditSummaries.join(" | ")}`,
+        );
+      }
+    } catch {
+      // ignore if offline
+    }
+  }
+  const domP1Details = domReport
+    ? domReport.cases.flatMap((c) =>
+        (c.findings || [])
+          .filter((f) => f.severity === "P1")
+          .map((f) => `${c.caseId}: ${f.message}`),
+      )
+    : [];
   const l0L2Preface = [
     `## [Smart Council 선별 및 L0/L2 사전 검증 요약]`,
     `- 전체 Cold Holdout Gen-2: 14종 → 스마트 위원회 반출: **${subset.selectedAllIds.length}종** (뉴스레터 ${subset.selectedNewsletterIds.length} + 딜카드 ${subset.selectedDealCardIds.length})`,
     `- L0 결정론적 린터: P0=${l0.p0Count}건 · P1=${l0.p1Count}건`,
     `- 공공 통계 API 실측 참조(월간 차트 검증용):`,
     `  - 국토교통부 상업·업무용 실거래가 공개시스템 (\`RTMSDataSvcNrgTrade\`, 통건물 전용 — 계약해제 \`O\`·집합구분·지분거래 제외, 6개월 DB 영속 집계)`,
-    `  - 한국은행 ECOS 예금은행 기업대출금리(신규취급액, 통계표 \`121Y006\`, 2026.05 연 4.13% → 2026.10 연 4.55% 공식 실측)`,
-    `  - 한국은행 금융통화위원회 기준금리 발표 (2026.11.26 기준 연 3.25% 공식) · 권역 기대수익률은 당사 권역 참고치로 분리 표기`,
+    ...anonymizedMedianLines,
+    `  - 한국은행 ECOS 예금은행 기업대출금리(신규취급액, 통계표 \`121Y006\`, 2026.05 연 4.13% → 2026.10 연 4.55% 잠정치 공식 실측)`,
+    `  - 한국은행 금융통화위원회 기준금리 발표 (2026.11.26 기준 연 3.25% 공식, 7·8·11월 세 차례 누적 +0.75%p) · 권역 기대수익률은 당사 권역 참고 예시로 분리 표기`,
     ...(domReport
       ? [
-          `- L2 실 Next.js Playwright DOM 감사: P0=${domReport.p0DefectCount}건 · P1=${domReport.p1FindingCount}건 (가로 넘침/겹침/잘림 실측 완료)`,
+          `- L2 실 Next.js Playwright DOM 감사: P0=${domReport.p0DefectCount}건 · P1=${domReport.p1FindingCount}건 (가로 넘침/겹침/잘림 실측 완료${domP1Details.length > 0 ? ` · P1 상세: ${domP1Details.join(" / ")}` : " · P1 0건"})`,
         ]
       : []),
     `- 선별 근거: ${subset.selectedAllIds.map((id) => `\`${id}\`(${subset.selectionReasons[id]})`).join(", ")}`,
