@@ -1078,17 +1078,25 @@ async function runV2NewsletterCase(
       ? monthlyCharts
           .slice(0, 2)
           .map((ch) => {
-            const serStr = (ch.series || [])
-              .map((pt) =>
-                pt.displaySecondary
-                  ? `${pt.label}:${pt.displayPrimary || pt.primaryValue}(${pt.displaySecondary})`
-                  : `${pt.label}:${pt.displayPrimary || pt.primaryValue}`,
-              )
-              .join(", ");
-            const refStr = ch.referenceLine
-              ? ` | 기준선=${ch.referenceLine.label} ${ch.referenceLine.displayValue}`
-              : "";
-            return `- [${ch.regionLabel}] ${ch.title}: 대표값=${ch.highlightMetric?.value ?? ""} (${ch.highlightMetric?.deltaText ?? ""}) | 시계열=[${serStr}]${refStr} | 출처=${ch.authorityLabel}`;
+            const closedSeries = (ch.series || []).filter((pt) => !/잠정/.test(pt.label));
+            const provSeries = (ch.series || []).filter((pt) => /잠정/.test(pt.label));
+            const lastClosed = closedSeries[closedSeries.length - 1];
+            const prevClosed = closedSeries[closedSeries.length - 2];
+            const lastProv = provSeries[provSeries.length - 1];
+            const summaryLine =
+              ch.chartType === "molit_tx_price_trend"
+                ? [
+                    `마감월 공식 대표값=${ch.highlightMetric?.label ?? ""}: ${ch.highlightMetric?.value ?? ""} (${ch.highlightMetric?.deltaText ?? ""})`,
+                    prevClosed ? `직전 마감월=${prevClosed.label} ${prevClosed.displayPrimary || prevClosed.primaryValue}` : "",
+                    lastClosed ? `최신 마감월=${lastClosed.label} ${lastClosed.displayPrimary || lastClosed.primaryValue}${lastClosed.displaySecondary ? ` (${lastClosed.displaySecondary})` : ""}` : "",
+                    lastProv ? `신고 집계 중 잠정월(표지 단독 확정 금지)=${lastProv.label} ${lastProv.displayPrimary || lastProv.primaryValue}` : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")
+                : `대표값=${ch.highlightMetric?.value ?? ""} (${ch.highlightMetric?.deltaText ?? ""})${
+                    ch.referenceLine ? ` · 기준선=${ch.referenceLine.label} ${ch.referenceLine.displayValue}` : ""
+                  }`;
+            return `- [${ch.regionLabel}] ${ch.title}: ${summaryLine} (출처: ${ch.authorityLabel})`;
           })
           .join("\n")
       : undefined;
@@ -1246,11 +1254,12 @@ async function runV2NewsletterCase(
     sourcePool: effectiveCadencePool,
     excludeEventClusterIds: Array.from(usedEventClusterIds),
     monthlyChartSummary: seed.cadence === "monthly" ? monthlyStatsSummary : undefined,
+    monthlyCharts: seed.cadence === "monthly" ? monthlyCharts : undefined,
     isLowSampleMonthlyTx,
     cadenceDigestSummary: cadenceDigest.summaryLines.join("\n") || undefined,
     usedHeadlines,
     isXlarge: seed.defaultFontScale === "xlarge",
-    maxRepairAttempts: 2,
+    maxRepairAttempts: 3,
   });
 
   const clusterUsedFallback = !unified.usedHolisticDesk;
@@ -1589,9 +1598,13 @@ async function main(): Promise<void> {
     for (const u of rec.unitIssues) {
       const cid = buildEventClusterId(u.title, u.publishedAt);
       cSet.add(cid);
-      bSet.add(cid);
+      // 공식 공공 통계(R-ONE/ECOS/국토부)는 동일 주기 내 중복만 차단하고 일간→월간 교차 기아화를 방지한다.
+      const isPublicStat = (u.sources || []).some((s) => /한국부동산원|R-ONE|한국은행|ECOS|국토교통부|국세청|통계청/.test(String(s)));
+      if (!isPublicStat) {
+        bSet.add(cid);
+        bTitles.push(u.title);
+      }
       cTitles.push(u.title);
-      bTitles.push(u.title);
     }
     for (const rawArt of rec.rawCandidateArticles ?? []) {
       const matched = rec.unitIssues.some((u) => {
@@ -1602,10 +1615,13 @@ async function main(): Promise<void> {
       });
       if (matched) {
         const rCid = buildEventClusterId(rawArt.title, rawArt.publishedAt);
+        const isPublicStat = /한국부동산원|R-ONE|한국은행|ECOS|국토교통부|국세청|통계청/.test(String(rawArt.source ?? ""));
         cSet.add(rCid);
-        bSet.add(rCid);
         cTitles.push(rawArt.title);
-        bTitles.push(rawArt.title);
+        if (!isPublicStat) {
+          bSet.add(rCid);
+          bTitles.push(rawArt.title);
+        }
       }
     }
   };

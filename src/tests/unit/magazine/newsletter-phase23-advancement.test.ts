@@ -25,6 +25,7 @@ import {
   sendEmailBatchProvider,
   type EmailSendInput,
 } from '@/domain/magazine/send-providers';
+import { finalizeNewsletterDealCommentSSOT } from '@/domain/magazine/deal-bridge-composer';
 import {
   renderMagazineEmail,
   wrapKoreanUnitsNowrapHtml,
@@ -58,7 +59,67 @@ describe('Newsletter Phase 2/3 Advancement (Packages A–D)', () => {
       expect(octPt?.secondaryValue).toBeUndefined();
       expect(octPt?.displaySecondary).toBe('표본 부족');
       expect(txChart?.buyerImplication).toContain('최근 3개월');
-      expect(txChart?.buyerImplication).toContain('5,050만 원/평');
+      expect(txChart?.buyerImplication).toContain('누적 거래는 8건');
+      expect(txChart?.buyerImplication).not.toContain('5,050만 원/평');
+      expect(REGION_SIGUNGU_CODES.seongsu).toEqual(['11200']);
+    });
+
+    it('enforces v8 R2 Tier-A guards: honest yield>=loan implication, negotiation leak strip, and sentence-safe email clipping', () => {
+      const bbdCharts = hydrateMonthlyChartsFromRpcRows({
+        regionKey: 'bundang_pangyo',
+        audienceRole: 'owner',
+        rpcRows: [
+          { ym: '2026-10', tx_count: 1, gfa_sample_count: 1, land_sample_count: 1, gfa_median_manwon: null, land_median_manwon: null },
+        ],
+        bokLoanRates: [
+          { ym: '2026-09', periodLabel: '2026.09', corporateLoanRatePct: 4.5 },
+          { ym: '2026-10', periodLabel: '2026.10', corporateLoanRatePct: 4.55 },
+        ],
+      });
+      const bokChart = bbdCharts.find((c) => c.chartType === 'bok_loan_rate_cap_spread');
+      expect(bokChart?.buyerImplication).toContain('당사 참고 예시');
+      expect(bokChart?.buyerImplication).not.toContain('충분히 감당');
+
+      const sanitizedDeal = finalizeNewsletterDealCommentSSOT(
+        '천호동에서 지하철역까지 걸어서 갈 수 있는 근린생활시설입니다. 매매가 협의가 가능하며 세부 면적은 확인이 필요합니다.',
+        {
+          region: '강동구 천호동',
+          sourceContext: '강동구 천호동 418-5 근생 꼬마빌딩 급매물건임다,, 천호역 도보권 매가 58억선 협의가능 (면적이나 임대내역은 건축물대장 확인 후 안내)',
+          audienceRole: 'buyer',
+        },
+      );
+      expect(sanitizedDeal).not.toContain('협의');
+      expect(sanitizedDeal).toContain('건축물대장 확인 후');
+
+      const email = renderMagazineEmail({
+        brokerName: '판교밸리빌딩중개법인',
+        brokerContact: '031-708-5540',
+        unsubscribeUrl: 'https://www.credeal.net/api/magazine/unsubscribe?token=test',
+        isAd: true,
+        fontScale: 'xlarge',
+        edition: {
+          title: '분당·판교 상가·오피스 공실률 점검',
+          headline: '• 10월 통건물 거래가 1건에 그쳤습니다.',
+          date: '2026-12-14',
+          cadence: 'monthly',
+          url: 'https://www.credeal.net/magazine/demo/2026-12-14',
+          monthlyCharts: [
+            {
+              title: '기업대출금리와 분당·판교 참고 수익률 비교',
+              value: '연 4.55%',
+              readingGuide: bokChart?.buyerImplication,
+            },
+          ],
+          monthlyDashboard: {
+            checklistRows: [
+              { categoryLabel: '거래·가격', status: '엇갈림', summaryText: '분당구 통건물 10월 1건 체결.' },
+              { categoryLabel: '세제', status: '소식 없음', summaryText: '이달에 기준을 바꿀 확정 소식이 없었습니다.' },
+            ],
+          },
+        },
+      });
+      expect(email.html).not.toContain('…');
+      expect(email.html).toContain('그 외 분류(세제): 이달 확정 변동 소식 없음');
     });
 
     it('generates CBD and Bundang/Pangyo R-ONE public stories with QoQ delta when 2+ quarters exist', async () => {

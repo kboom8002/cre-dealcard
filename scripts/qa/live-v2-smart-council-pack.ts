@@ -108,8 +108,8 @@ async function main(): Promise<void> {
 
   const catalog = buildLive14GroundingCatalog(filteredDataset, dataset.dealCardCases);
   const evaluatedBuild = newsletterOnly
-    ? `cre-live-v8-nl-r1-${resolveGitShortSha()}`
-    : `cre-live-v8-r1-${resolveGitShortSha()}`;
+    ? `cre-live-v8-nl-r2-${resolveGitShortSha()}`
+    : `cre-live-v8-r2-${resolveGitShortSha()}`;
 
   // v7 R2 Bundle ↔ Live Dataset 전 슬롯 100% 텍스트 일치 잠금 (신사역≠강림역 · 3.5%로 12위≠중심로 위 영구 차단)
   const normEq = (s: string) => s.replace(/\s+/g, " ").trim();
@@ -317,16 +317,32 @@ async function main(): Promise<void> {
         }
         const monthAuditSummaries = ymRange.map((ym) => {
           const vals = [...(buckets.get(ym) ?? [])].sort((a, b) => a - b);
-          const roundedList = vals.map((v) => Math.round(v));
+          const rawDecimalList = vals.map((v) => v.toFixed(1));
           if (vals.length < 3) {
-            return `${ym}(n=${vals.length}, 표본 부족 미산출)`;
+            return `${ym}(n=${vals.length}, 표본 부족 미산출${vals.length > 0 ? `, 원시=[${rawDecimalList.join(",")}]` : ""})`;
           }
           const mid = Math.floor(vals.length / 2);
-          const med = vals.length % 2 === 1 ? Math.round(vals[mid]) : Math.round((vals[mid - 1] + vals[mid]) / 2);
-          return `${ym}(n=${vals.length}, 정렬=[${roundedList.join(",")}], 중앙값=${med.toLocaleString("ko-KR")}만)`;
+          const rawMed = vals.length % 2 === 1 ? vals[mid] : (vals[mid - 1] + vals[mid]) / 2;
+          const med = Math.round(rawMed);
+          return `${ym}(n=${vals.length}, 원시정렬=[${rawDecimalList.join(",")}], 원시중앙값=${rawMed.toFixed(1)}→반올림 ${med.toLocaleString("ko-KR")}만)`;
         });
+        // 최근 3개 마감월(8~10월) 합산 개별 표본 참고 중앙값도 병기 (저표본 월 검산 투명성)
+        const pooled3mVals = ["2026-08", "2026-09", "2026-10"]
+          .flatMap((ym) => buckets.get(ym) ?? [])
+          .sort((a, b) => a - b);
+        const pooled3mNote =
+          pooled3mVals.length >= 3
+            ? (() => {
+                const pMid = Math.floor(pooled3mVals.length / 2);
+                const pRaw =
+                  pooled3mVals.length % 2 === 1
+                    ? pooled3mVals[pMid]
+                    : (pooled3mVals[pMid - 1] + pooled3mVals[pMid]) / 2;
+                return ` | [8~10월 마감 3M 합산 개별표본 n=${pooled3mVals.length}, 원시중앙값=${pRaw.toFixed(1)}→반올림 ${Math.round(pRaw).toLocaleString("ko-KR")}만]`;
+              })()
+            : "";
         anonymizedMedianLines.push(
-          `  - **${mNl.id} 비식별 월별 연면적 평당가 검산표** (시군구코드 \`${sigunguCodes.join(",")}\`, 산식 \`PERCENTILE_CONT(0.5) of price/(bldg_m2*0.3025)/10000\`, 주소·지번·계약일 100% 비포함): ${monthAuditSummaries.join(" | ")}`,
+          `  - **${mNl.id} 비식별 월별 연면적 평당가 검산표** (시군구코드 \`${sigunguCodes.join(",")}\`, 산식 \`PERCENTILE_CONT(0.5) of price/(bldg_m2*0.3025)/10000\` 원시 소수 중앙값 산출 후 최종 정수 반올림 \`Math.round\`, 주소·지번·계약일 100% 비포함): ${monthAuditSummaries.join(" | ")}${pooled3mNote}`,
         );
       }
     } catch {

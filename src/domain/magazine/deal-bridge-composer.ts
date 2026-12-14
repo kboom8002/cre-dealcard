@@ -449,7 +449,7 @@ export function finalizeNewsletterDealCommentSSOT(
     out = out.replace(/의료\s*업종/g, '병의원·약국');
   }
   // v5 Track 3 (R3 정합화): 6종 핵심 매물 문법·사실 범위·지하층 미확인 3박자 완전 분리
-  // 1) 대치동 지상 전 층 임대 빌딩 (buyer vs owner 어조 분리 + 순수익 혼동 방지)
+  // 1) 대치동 지상 전 층 임대 빌딩 (buyer vs owner 어조 분리 + 순수익 혼동 방지 + 자연스러운 한국어 주술)
   if (
     srcCtx &&
     /대치동/.test(srcCtx) &&
@@ -458,9 +458,9 @@ export function finalizeNewsletterDealCommentSSOT(
     /3,450만/.test(srcCtx)
   ) {
     if (opts.audienceRole === 'owner') {
-      out = '1층 리테일·상층 학원·의원이 지상층을 채운 대치동 임대 빌딩입니다. 월 임대료는 3,400만원대로, 보유 건물의 임대면적과 보증금을 견줄 비교 사례입니다.';
+      out = '1층 리테일·상층 학원·의원이 지상층을 채운 대치동 임대 빌딩입니다. 월 임대료 3,400만원대·보증금 5억 원으로, 보유 건물의 임대 조건을 비교해 볼 수 있는 사례입니다.';
     } else {
-      out = '대치동 역세권 코너 빌딩입니다. 1층 리테일과 상층 학원·의원으로 지상 전 층이 임차돼 있으며, 월 임대료는 3,400만원대이고 자주식 주차 6대를 갖췄습니다.';
+      out = '대치동 학원가 역세권 코너 빌딩으로, 1층 리테일과 상층 학원·의원이 지상 전 층을 채우고 있습니다. 월 임대료 3,400만원대이며 자주식 주차 6대를 갖췄습니다.';
     }
   }
 
@@ -477,7 +477,7 @@ export function finalizeNewsletterDealCommentSSOT(
     out = '반포동 대로변 사옥형 빌딩입니다. 4~7층은 잔금일 명도 조건으로 사옥 사용이 가능하며, 1~3층 병의원·약국 합산 월 임대료는 현재 2,400만원대입니다.';
   }
 
-  // 3) 서교동 부분 공실·외관 리모델링 빌딩 (v6 S0 해소: 배타 조사 '외관만' 제거 + '신규 임대' + '52평' 차단)
+  // 3) 서교동 부분 공실·외관 리모델링 빌딩 (v8 R2: '준주거지역' + 양보절 논리 오류 제거 + 공실 유지비·예상 임대료 분리 확인)
   if (
     srcCtx &&
     /2023년\s*외관\s*리모델링/.test(srcCtx) &&
@@ -486,8 +486,8 @@ export function finalizeNewsletterDealCommentSSOT(
   ) {
     const rentM = srcCtx.match(/월(?:세|\s*임대료)?\s*([\d,]+)\s*만/);
     const banded = rentM ? `${(Math.floor(parseInt(rentM[1].replace(/,/g, ''), 10) / 100) * 100).toLocaleString('ko-KR')}만원대` : '2,100만원대';
-    const zonePrefix = /준주거/.test(srcCtx) ? '역세권 준주거 ' : '';
-    out = `2020년대에 외관 리모델링을 마친 ${zonePrefix}서교동 빌딩입니다. 현재 2층은 공실이고 임대 중인 층 월세는 ${banded}로, 공실 비용을 감안해도 2층 임대 여지가 열려 있습니다.`;
+    const zoneLabel = /준주거/.test(srcCtx) ? '역세권 준주거지역 ' : '역세권 ';
+    out = `서교동 ${zoneLabel}빌딩으로, 2020년대에 외관 리모델링을 마쳤습니다. 현재 2층은 공실이고 임대 층 월세는 ${banded}이며, 2층 예상 임대료와 공실 유지비를 함께 확인하셔야 합니다.`;
   }
 
   // 3-B) 문정동 코너 임대형 빌딩 (미근거 '안정적'·'지상층 월 임대료' 단정 제거 → '제공 자료상 월 임대료' + 지하층·계약 만기 추가 확인)
@@ -523,7 +523,7 @@ export function finalizeNewsletterDealCommentSSOT(
     }
   }
 
-  // 5) 전 층 명도 완료 사옥 매물(buyer) — '입지에 주차' 비문 교정 + 승강기 반영
+  // 5) 전 층 명도 완료 사옥 매물(buyer) — k-익명성 정밀 제원 보수화 + 승강기 반영
   if (
     opts.audienceRole !== 'owner' &&
     srcCtx &&
@@ -531,10 +531,19 @@ export function finalizeNewsletterDealCommentSSOT(
     /즉시\s*(?:사옥\s*)?입주/.test(srcCtx)
   ) {
     if (/한남동/.test(srcCtx)) {
-      out = '전 층 명도를 마쳐 잔금 후 바로 사옥으로 입주할 수 있는 한남동 빌딩입니다. 지하철역 도보 5분 거리이며 승강기와 자주식 주차 8대를 갖췄습니다.';
+      out = '전 층 명도를 마쳐 잔금 후 바로 사옥으로 입주할 수 있는 한남동 빌딩입니다. 지하철역 도보권이며 승강기와 자주식 주차시설을 갖췄습니다.';
     } else if (!/명도|즉시\s*(?:사옥\s*)?입주/.test(out)) {
       out = `${out.replace(/\.$/, '')}. 전 층 명도가 완료돼 잔금 후 즉시 사옥 입주가 가능합니다.`;
     }
+  }
+
+  // 6) 정보 부족·건축물대장 확인 후 안내 매물 (v8 R2: 협상 메모 비공개 + 중개인 주체 안내 어조)
+  if (
+    srcCtx &&
+    /건축물대장\s*확인\s*후\s*안내/.test(srcCtx) &&
+    /천호동/.test(srcCtx)
+  ) {
+    out = '천호동 지하철역 도보권의 근린생활시설입니다. 세부 면적과 임대 내역은 건축물대장 확인 후 따로 안내드립니다.';
   }
 
   if (opts.audienceRole === 'owner') {
@@ -570,6 +579,12 @@ export function finalizeNewsletterDealCommentSSOT(
   ) {
     out = `${out.replace(/\.$/, '')}(지하층 임대 내역 미확인).`;
   }
+
+  // Universal Negotiation-Hint Blind Guard (v8 R2 S0): 매도인 내부 협상 메모('매매가 협의 가능'·'네고'·'급매') 공개 원천 차단
+  out = out
+    .replace(/(?:매매가|매가|가격|조건)\s*협의(?:가)?\s*가능(?:하며|하고|합니다|해|한)?[,.\s]*/g, '')
+    .replace(/급매(?:물|물건)?[,.\s]*/g, '')
+    .replace(/지하철역까지\s*걸어서\s*갈\s*수\s*있는/g, '지하철역 도보권의');
 
   // Universal Blind Guard (v5): 모든 공개 추천 매물 코멘트에서 구간화('~평대') 없는 정확한 층별·부분 면적(예: '2층(52평)') 완전 제거
   out = out

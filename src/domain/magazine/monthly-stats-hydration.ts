@@ -83,7 +83,7 @@ export const MONTHLY_GRAPHIC_PAIR_PRESETS: readonly MonthlyChartPairPreset[] = [
 
 export const REGION_SIGUNGU_CODES: Readonly<Record<MonthlyRegionKey, readonly string[]>> = {
   gbd: ['11680', '11650'],
-  seongsu: ['11200', '11215'],
+  seongsu: ['11200'],
   ybd: ['11560'],
   mapo_yongsan: ['11440', '11170'],
   cbd: ['11110', '11140'],
@@ -93,7 +93,7 @@ export const REGION_SIGUNGU_CODES: Readonly<Record<MonthlyRegionKey, readonly st
 
 const REGION_SIGUNGU_SCOPE_LABEL: Readonly<Record<MonthlyRegionKey, string>> = {
   gbd: '강남구(11680)·서초구(11650)',
-  seongsu: '성동구(11200)·광진구(11215)',
+  seongsu: '성동구(11200)',
   ybd: '영등포구(11560)',
   mapo_yongsan: '마포구(11440)·용산구(11170)',
   cbd: '종로구(11110)·중구(11140)',
@@ -123,7 +123,7 @@ export function resolveMonthlyGraphicPair(rawPairId: unknown): {
 
 export const REGION_DISTRICT_KEYWORDS: Readonly<Record<MonthlyRegionKey, readonly string[]>> = {
   gbd: ['강남구', '서초구', '역삼', '논현', '신사', '서초'],
-  seongsu: ['성동구', '광진구', '성수', '왕십리', '건대', '자양'],
+  seongsu: ['성동구', '성수', '왕십리', '행당', '금호', '옥수'],
   ybd: ['영등포구', '여의도', '당산', '양평', '문래'],
   mapo_yongsan: ['마포구', '용산구', '홍대', '합정', '연남', '한남'],
   cbd: ['종로구', '중구', '을지로', '광화문', '명동'],
@@ -419,13 +419,17 @@ function buildBokBuyerImplication(params: {
 }): string {
   const diffPct = Math.round((params.expectedYieldPct - params.loanRatePct) * 100) / 100;
   if (diffPct >= 0) {
-    return `${params.primaryDistrict} 기대 임대수익률(연 ${params.expectedYieldPct.toFixed(1)}%)이 은행 대출금리(연 ${params.loanRatePct.toFixed(2)}%)보다 높아 월세 수입으로 이자 부담을 충분히 감당할 수 있는 흐름입니다.`;
+    const gapStr = diffPct.toFixed(2);
+    if (params.audienceRole === 'owner') {
+      return `당사 참고 예시 수익률(연 ${params.expectedYieldPct.toFixed(1)}%, 총임대료 기준·공실/운영비 미차감)이 기업대출금리(연 ${params.loanRatePct.toFixed(2)}%)보다 ${gapStr}%p 높습니다. 실제 이자 부담은 공실과 운영비를 뺀 순임대수입과 대출잔액·적용금리로 확인하셔야 합니다.`;
+    }
+    return `당사 참고 예시 수익률(연 ${params.expectedYieldPct.toFixed(1)}%, 총임대료 기준·공실/운영비 미차감)이 기업대출금리(연 ${params.loanRatePct.toFixed(2)}%)보다 ${gapStr}%p 높습니다. 실제 순수익률이 아니므로 공실·운영비와 금융기관 견적을 반영해 확인하시기 바랍니다.`;
   }
   const absGap = Math.abs(diffPct).toFixed(2);
   if (params.audienceRole === 'owner') {
-    return `당사 참고 예시 기준 권역 수익률(연 ${params.expectedYieldPct.toFixed(1)}%, 총임대료 기준·공실/운영비 미차감)이 기업대출금리(연 ${params.loanRatePct.toFixed(2)}%)보다 ${absGap}%p 낮습니다. 보유 건물의 실제 임대수입에서 공실 손실과 운영비를 차감한 뒤 대출 재약정 금리와 이자 부담을 기준으로 확인하시기 바랍니다.`;
+    return `당사 참고 예시 수익률(연 ${params.expectedYieldPct.toFixed(1)}%, 총임대료 기준·공실/운영비 미차감)이 기업대출금리(연 ${params.loanRatePct.toFixed(2)}%)보다 ${absGap}%p 낮습니다. 공실 손실과 운영비를 뺀 순임대수입 기준으로 대출 재약정 이자 부담을 확인하셔야 합니다.`;
   }
-  return `당사 참고 예시 기준 오피스 수익률(연 ${params.expectedYieldPct.toFixed(1)}%, 총임대료 기준·공실/운영비 미차감)이 대출금리(연 ${params.loanRatePct.toFixed(2)}%)보다 ${absGap}%p 낮습니다. 실제 시장 평균이나 개별 매물 수익률이 아니므로 금융기관 견적과 매물 실사로 확인하시기 바랍니다.`;
+  return `당사 참고 예시 수익률(연 ${params.expectedYieldPct.toFixed(1)}%, 총임대료 기준·공실/운영비 미차감)이 기업대출금리(연 ${params.loanRatePct.toFixed(2)}%)보다 ${absGap}%p 낮습니다. 공식 시장 평균이 아니므로 실제 차입 조건은 금융기관 견적과 매물 실사로 확인하세요.`;
 }
 
 export const BOK_INSUFFICIENT_DATA_NOTE =
@@ -1220,27 +1224,12 @@ export function hydrateMonthlyChartsFromRpcRows(
         : regionKey === 'seongsu'
           ? '성동구 전체(성수동 포함)'
           : meta.primaryDistrict;
-    // 저표본(<3건) 마감월 보강 (S-D4): 최근 3개 마감월 합산 거래건수·참고 중앙값 병기 (단월 표본 부족 정직 표기는 유지)
+    // 저표본(<3건) 마감월 보강 (S-D4): 최근 3개 마감월 누적 거래건수만 정직하게 병기 (중앙값의 중앙값 근사 금지)
     const rolling3mWindow = series.slice(Math.max(0, completedLastIdx - 2), completedLastIdx + 1);
     const rolling3mCount = rolling3mWindow.reduce((sum, pt) => sum + Math.max(0, pt.primaryValue), 0);
-    const rolling3mMedians = rolling3mWindow
-      .map((pt) => pt.secondaryValue)
-      .filter((v): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0)
-      .sort((a, b) => a - b);
-    const mid3m = Math.floor(rolling3mMedians.length / 2);
-    const rolling3mRefMedian =
-      rolling3mMedians.length === 0
-        ? null
-        : rolling3mMedians.length % 2 === 1
-          ? rolling3mMedians[mid3m]
-          : Math.round((rolling3mMedians[mid3m - 1] + rolling3mMedians[mid3m]) / 2);
     const lowSampleSupplement =
       completedLast.secondaryValue === undefined && rolling3mCount >= 3
-        ? ` 다만 최근 3개월(${rolling3mWindow[0]?.label}~${completedLast.label}) 누적 ${rolling3mCount}건${
-            rolling3mRefMedian !== null
-              ? `·참고 ${unitBasisLabel} 약 ${rolling3mRefMedian.toLocaleString()}만 원/평 수준`
-              : ''
-          }을 보조 지표로 함께 참고할 수 있습니다.`
+        ? ` 최근 3개월(${rolling3mWindow[0]?.label}~${completedLast.label}) 누적 거래는 ${rolling3mCount}건입니다.`
         : '';
 
     const txSigunguScope = REGION_SIGUNGU_SCOPE_LABEL[regionKey];

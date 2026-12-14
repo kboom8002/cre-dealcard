@@ -188,6 +188,25 @@ function pt(s: unknown, max: number): string {
   return clip(safeTemplateVar(stripTags(decodeEntities(typeof s === 'string' ? s : '')), { max: max * 2 }), max);
 }
 
+/** 한국어 문장 경계 안전 정제: 어절 중간 말줄임(…) 절단 방지 */
+function ptSentenceSafe(s: unknown, max: number): string {
+  const cleaned = safeTemplateVar(stripTags(decodeEntities(typeof s === 'string' ? s : '')), {
+    max: Math.max(max * 2, 400),
+  }).trim();
+  const chars = Array.from(cleaned);
+  if (chars.length <= max) return cleaned;
+  const slice = chars.slice(0, max).join('');
+  const lastEnd = Math.max(slice.lastIndexOf('.'), slice.lastIndexOf('!'), slice.lastIndexOf('?'));
+  if (lastEnd >= Math.floor(max * 0.4)) {
+    return slice.slice(0, lastEnd + 1).trim();
+  }
+  const lastSpace = slice.lastIndexOf(' ');
+  if (lastSpace >= Math.floor(max * 0.6)) {
+    return slice.slice(0, lastSpace).trim();
+  }
+  return clip(cleaned, max);
+}
+
 function wrapUrl(url: unknown, label: string): string {
   try {
     return assertAbsoluteHttpsUrl(url, label);
@@ -302,7 +321,7 @@ function monthlyChartsHtml(
         authorityLabel,
         asOf,
         sourceMode,
-        readingGuide: pt(c?.readingGuide, 120),
+        readingGuide: ptSentenceSafe(c?.readingGuide, 260),
         includeReportingLagNotice:
           c?.includeReportingLagNotice !== undefined
             ? c.includeReportingLagNotice === true
@@ -363,19 +382,30 @@ function monthlyDashboardHtml(
 ): { html: string; lines: string[] } {
   const rawRows = Array.isArray(dash?.checklistRows) ? dash!.checklistRows : [];
   if (rawRows.length === 0) return { html: '', lines: [] };
-  const rowsHtml = rawRows
+  const activeRows = rawRows.filter((r) => pt(r.status, 24) !== '소식 없음');
+  const emptyRows = rawRows.filter((r) => pt(r.status, 24) === '소식 없음');
+  const displayRows = activeRows.length > 0 ? activeRows : rawRows;
+  const catColWidth = fontSizePx >= 17 ? '28%' : '24%';
+  const rowsHtml = displayRows
     .map((r) => {
       const cat = pt(r.categoryLabel, 40);
       const st = pt(r.status, 24);
-      const sum = pt(r.summaryText, 90);
-      const mv = pt(r.metricValue, 40);
-      return `<tr style="border-bottom:1px solid ${COLORS.border};"><td style="padding:6px 8px;font-weight:bold;color:${COLORS.text};word-break:keep-all;">${escapeHtml(cat)}</td><td style="padding:6px 8px;font-weight:bold;color:${COLORS.link};white-space:nowrap;">${escapeHtml(st)}</td><td style="padding:6px 8px;color:${COLORS.text};word-break:keep-all;">${wrapKoreanUnitsNowrapHtml(escapeHtml(sum))}${mv ? ` (${wrapKoreanUnitsNowrapHtml(escapeHtml(mv))})` : ''}</td></tr>`;
+      const sum = ptSentenceSafe(r.summaryText, 180);
+      const mv = pt(r.metricValue, 60);
+      return `<tr style="border-bottom:1px solid ${COLORS.border};"><td width="${catColWidth}" style="width:${catColWidth};padding:6px 8px;font-weight:bold;color:${COLORS.text};word-break:keep-all;">${escapeHtml(cat)}</td><td style="padding:6px 8px;font-weight:bold;color:${COLORS.link};white-space:nowrap;">${escapeHtml(st)}</td><td style="padding:6px 8px;color:${COLORS.text};word-break:keep-all;">${wrapKoreanUnitsNowrapHtml(escapeHtml(sum))}${mv ? ` (${wrapKoreanUnitsNowrapHtml(escapeHtml(mv))})` : ''}</td></tr>`;
     })
     .join('');
-  const lines = rawRows.map((r) => `- ${pt(r.categoryLabel, 40)} | ${pt(r.status, 24)} | ${pt(r.summaryText, 90)}`);
+  const emptySummaryHtml =
+    activeRows.length > 0 && emptyRows.length > 0
+      ? `<tr><td colspan="3" style="padding:8px;color:${COLORS.muted};font-size:${Math.max(12, fontSizePx - 2)}px;word-break:keep-all;">그 외 분류(${escapeHtml(emptyRows.map((r) => pt(r.categoryLabel, 24)).join(' · '))}): 이달 확정 변동 소식 없음</td></tr>`
+      : '';
+  const lines = displayRows.map((r) => `- ${pt(r.categoryLabel, 40)} | ${pt(r.status, 24)} | ${ptSentenceSafe(r.summaryText, 180)}`);
+  if (activeRows.length > 0 && emptyRows.length > 0) {
+    lines.push(`- 그 외 분류(${emptyRows.map((r) => pt(r.categoryLabel, 24)).join(' · ')}): 이달 확정 변동 소식 없음`);
+  }
   const html =
     sectionTitle('이달의 전 분류 점검표') +
-    `<tr><td class="mag-pad" style="padding:0 28px 8px;"><table role="table" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${COLORS.panelBg}" style="background-color:${COLORS.panelBg};border:1px solid ${COLORS.border};border-collapse:collapse;font-family:${FONT};font-size:${fontSizePx}px;line-height:1.5;"><thead><tr style="border-bottom:1px solid ${COLORS.border};background-color:${COLORS.cardBg};"><th align="left" style="padding:6px 8px;white-space:nowrap;">분류</th><th align="left" style="padding:6px 8px;white-space:nowrap;">상태</th><th align="left" style="padding:6px 8px;">핵심 요약</th></tr></thead><tbody>${rowsHtml}</tbody></table></td></tr>`;
+    `<tr><td class="mag-pad" style="padding:0 28px 8px;"><table role="table" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${COLORS.panelBg}" style="background-color:${COLORS.panelBg};border:1px solid ${COLORS.border};border-collapse:collapse;font-family:${FONT};font-size:${fontSizePx}px;line-height:1.5;"><thead><tr style="border-bottom:1px solid ${COLORS.border};background-color:${COLORS.cardBg};"><th align="left" width="${catColWidth}" style="width:${catColWidth};padding:6px 8px;white-space:nowrap;">분류</th><th align="left" style="padding:6px 8px;white-space:nowrap;">상태</th><th align="left" style="padding:6px 8px;">핵심 요약</th></tr></thead><tbody>${rowsHtml}${emptySummaryHtml}</tbody></table></td></tr>`;
   return { html, lines };
 }
 

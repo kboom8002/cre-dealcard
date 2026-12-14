@@ -339,6 +339,9 @@ export function NewsletterPreviewCard({
               }),
             });
             if (!dash.checklistRows || dash.checklistRows.length === 0) return null;
+            const activeRows = dash.checklistRows.filter((r) => r.status !== "소식 없음");
+            const emptyRows = dash.checklistRows.filter((r) => r.status === "소식 없음");
+            const visibleRows = activeRows.length > 0 ? activeRows : dash.checklistRows;
             return (
               <div
                 data-testid="preview-monthly-dashboard-checklist"
@@ -350,7 +353,7 @@ export function NewsletterPreviewCard({
                   </h4>
                 </div>
                 <ul className="divide-y divide-slate-200 text-sm">
-                  {dash.checklistRows.map((row) => (
+                  {visibleRows.map((row) => (
                     <li key={row.categoryCode} className="py-2 space-y-1">
                       <div className="flex flex-wrap items-center justify-between gap-1.5">
                         <span className="font-extrabold text-slate-900 break-keep">{row.categoryLabel}</span>
@@ -369,6 +372,11 @@ export function NewsletterPreviewCard({
                     </li>
                   ))}
                 </ul>
+                {activeRows.length > 0 && emptyRows.length > 0 && (
+                  <p className="border-t border-slate-200 pt-2 text-xs text-slate-600 break-keep leading-relaxed">
+                    그 외 분류({emptyRows.map((r) => r.categoryLabel).join(" · ")}): 이달 확정 변동 소식 없음
+                  </p>
+                )}
               </div>
             );
           })()}

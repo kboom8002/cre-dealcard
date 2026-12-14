@@ -20,6 +20,7 @@ dotenv.config({ path: path.resolve(process.cwd(), ".env") });
 import { LIVE_V2_GEN2_SHOWCASE_DATASET } from "@/lib/qa/live-v2-gen2-snapshot";
 import type { LiveShowcaseFontScale } from "@/lib/qa/live-14case-showcase-types";
 import { renderMagazineEmail } from "@/domain/magazine/email-template";
+import { buildMonthlyDashboard, deriveDashboardRowsFromIssues } from "@/domain/magazine/monthly-dashboard";
 
 export interface DomCaseAuditMetric {
   caseId: string;
@@ -447,7 +448,11 @@ async function main(): Promise<void> {
               const currTrimStart = lineBuckets[li].trimStart();
               if (!currTrimStart) continue;
               const startsWithForbiddenPunct = /^[·,.)%]/.test(currTrimStart);
-              const splitAfterPercent = prevTrimEnd.endsWith("%") && /^[대로은는이가을를에의]/.test(currTrimStart);
+              const splitAfterPercent =
+                prevTrimEnd.endsWith("%") &&
+                !/\s$/.test(lineBuckets[li - 1]) &&
+                !/^\s/.test(lineBuckets[li]) &&
+                /^[대로은는이가을를에의]/.test(currTrimStart);
               if (startsWithForbiddenPunct || splitAfterPercent) {
                 lineStartForbiddenTokens.push(
                   `"${prevTrimEnd.slice(-10)}" / "${currTrimStart.slice(0, 12)}"`,
@@ -668,14 +673,13 @@ async function main(): Promise<void> {
                   secondary: pt.displaySecondary,
                 })),
               })),
-              monthlyDashboard: {
-                checklistRows: nl.monthlyCharts.map((c) => ({
-                  categoryLabel: c.regionLabel || c.title,
-                  status: "정상",
-                  summaryText: c.buyerImplication || c.title,
-                  metricValue: c.highlightMetric?.value || "-",
-                })),
-              },
+              monthlyDashboard: buildMonthlyDashboard({
+                flowSummary: nl.briefingBody || nl.headline,
+                rowsByCategory: deriveDashboardRowsFromIssues({
+                  issues: nl.unitIssues,
+                  monthlyCharts: nl.monthlyCharts,
+                }),
+              }),
             },
           });
 

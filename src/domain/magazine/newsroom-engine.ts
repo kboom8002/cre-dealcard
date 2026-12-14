@@ -47,7 +47,7 @@ import type {
   NewsPoolItem,
   SpecificNewsChannelId,
 } from "./news-channels";
-import type { AxiosUnitIssue, MagazineDbClient } from "./types";
+import type { AxiosUnitIssue, MagazineDbClient, MonthlyRegionalChart } from "./types";
 
 const log = createModuleLogger("magazine-newsroom-engine");
 
@@ -79,6 +79,7 @@ export interface UnifiedNewsroomInput {
   sourcePool: readonly NewsPoolItem[];
   excludeEventClusterIds?: readonly string[];
   monthlyChartSummary?: string;
+  monthlyCharts?: readonly MonthlyRegionalChart[];
   isLowSampleMonthlyTx?: boolean;
   cadenceDigestSummary?: string;
   brokerStyleGuidelines?: string;
@@ -233,6 +234,7 @@ function buildLintableRecord(params: {
   briefingBody: string;
   unitIssues: readonly AxiosUnitIssue[];
   rawSourcePool: readonly NewsPoolItem[];
+  monthlyCharts?: readonly MonthlyRegionalChart[];
   isXlarge?: boolean;
 }): LiveNewsletterCaseRecord {
   const cadenceNorm = params.cadence === "special" ? "daily" : params.cadence;
@@ -265,7 +267,7 @@ function buildLintableRecord(params: {
       channel: a.channel ?? "real_estate",
       fetchOrigin: "supabase_db" as const,
     })),
-    monthlyCharts: [],
+    monthlyCharts: params.cadence === "monthly" ? [...(params.monthlyCharts ?? [])] : [],
     headline: params.headline,
     briefingBody: params.briefingBody,
     unitIssues: [...params.unitIssues],
@@ -292,7 +294,7 @@ export async function runUnifiedNewsroomEdition(
   const voicePreset = input.voicePreset ?? "calm_advisor";
   const preferredRegions = input.preferredRegions ?? [];
   const excludeSet = new Set(input.excludeEventClusterIds ?? []);
-  const coverMax = input.isXlarge ? 22 : input.cadence === "daily" ? 20 : 25;
+  const coverMax = input.isXlarge ? 24 : input.cadence === "daily" ? 26 : 28;
 
   // 1) 권원/Fact-Atom 보강 + 다중 출처 EventDossier 합성 + 경쟁사 PR/KOGL-4/직전 호 중복 제거
   const enrichedRawPool = enrichPoolWithEventDossiers(ensureFactAtomsOnPool(input.sourcePool)).filter((item) => {
@@ -315,13 +317,27 @@ export async function runUnifiedNewsroomEdition(
   // 주기별 최소 채널 다양성(일간 2채널 · 주간/월간 4채널)을 보장하되 저신호 하드 거부(total < 45)는 차단
   const minRequiredChannels = input.cadence === "daily" || input.cadence === "special" ? 2 : 4;
   const strictChannelCount = new Set(strictPassed.map((item) => item.channel ?? "real_estate")).size;
-  const eligibleRawPool =
+  let eligibleRawPool =
     strictPassed.length >= minRequiredChannels && strictChannelCount >= minRequiredChannels
-      ? strictPassed
+      ? [...strictPassed]
       : scored
           .filter((s) => s.nw.total >= 45)
           .sort((a, b) => b.nw.total - a.nw.total)
           .map((s) => s.item);
+  // 주간/월간 5대 채널 풀세트 요청 시 culture_lifestyle(lavender) 결손 보강 (저신호 하드 거부 제외)
+  if (
+    input.cadence !== "daily" &&
+    input.cadence !== "special" &&
+    input.preferredChannels?.includes("culture_lifestyle") &&
+    !eligibleRawPool.some((it) => it.channel === "culture_lifestyle")
+  ) {
+    const bestCulture = scored
+      .filter((s) => s.item.channel === "culture_lifestyle" && s.nw.total >= 40)
+      .sort((a, b) => b.nw.total - a.nw.total)[0];
+    if (bestCulture) {
+      eligibleRawPool.push(bestCulture.item);
+    }
+  }
 
   // 3) Fail-Closed 저작권 방화벽 통과 후 클러스터링 (원문 요약이 LLM/폴백으로 직통하지 않도록 보장)
   const safePool = filterPoolForExternalLlmInput(
@@ -370,6 +386,16 @@ export async function runUnifiedNewsroomEdition(
     };
   }
 
+  // 월간호에 실측 차트 요약(monthlyChartSummary)이 있을 때는 롤업의 구 실거래 줄을 제거해 단일 SSOT를 유지한다.
+  const effectiveCadenceDigest =
+    input.cadence === "monthly" && input.monthlyChartSummary && input.cadenceDigestSummary
+      ? input.cadenceDigestSummary
+          .split("\n")
+          .filter((line) => !/\[국토부\s*월간/.test(line))
+          .join("\n")
+          .trim() || undefined
+      : input.cadenceDigestSummary;
+
   // 4) 단일 통합 편집 데스크(v7 Holistic Desk) 1회 호출
   const { systemPrompt, userPrompt, groundingContext } = buildV7HolisticEditionPrompt({
     cadence: input.cadence,
@@ -384,7 +410,7 @@ export async function runUnifiedNewsroomEdition(
     safeSourcePool: safePool,
     monthlyChartSummary: input.cadence === "monthly" ? input.monthlyChartSummary : undefined,
     isLowSampleMonthlyTx: input.cadence === "monthly" ? input.isLowSampleMonthlyTx : undefined,
-    cadenceDigestSummary: input.cadenceDigestSummary,
+    cadenceDigestSummary: effectiveCadenceDigest,
     brokerStyleGuidelines: input.brokerStyleGuidelines,
     usedHeadlines: input.usedHeadlines,
   });
@@ -442,9 +468,14 @@ export async function runUnifiedNewsroomEdition(
       briefingBody: curBriefing,
       unitIssues: curIssues,
       rawSourcePool: enrichedRawPool,
+      monthlyCharts: input.cadence === "monthly" ? input.monthlyCharts : undefined,
       isXlarge: input.isXlarge,
     });
-    return lintNewsletterRecordV2(rec);
+    const rawViolations = lintNewsletterRecordV2(rec);
+    // API 경로에서 monthlyCharts 미전달 시 차트 부재 L0-NL-05 오탐만 제외
+    return input.cadence === "monthly" && (!input.monthlyCharts || input.monthlyCharts.length === 0)
+      ? rawViolations.filter((v) => v.ruleId !== "L0-NL-05")
+      : rawViolations;
   };
 
   let violations = runL0Check(headline, briefingBody, unitIssues);

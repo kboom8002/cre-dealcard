@@ -176,11 +176,18 @@ export function deriveDashboardRowsFromIssues(input: {
         : classifyEventCategory(combined);
     if (rawCode === 'culture_lifestyle') continue;
 
-    const cleanSummary = (issue.what || issue.title || issue.brief || '')
+    const rawSummary = (issue.what || issue.title || issue.brief || '')
       .replace(/\b[A-Z]{4,}\d{2}\b/g, '')
       .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, 60);
+      .trim();
+    const cleanSummary =
+      rawSummary.length <= 90
+        ? rawSummary
+        : (() => {
+            const cut = rawSummary.slice(0, 90);
+            const sp = cut.lastIndexOf(' ');
+            return sp >= 50 ? cut.slice(0, sp).trim() : cut.trim();
+          })();
 
     const status: MonthlyDashboardStatus =
       issue.mustCarry || rawCode === 'C5'
