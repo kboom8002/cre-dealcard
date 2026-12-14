@@ -564,6 +564,9 @@ export function lintNewsletterRecordV2(
     if (typeof u.subtitle === "string" && u.subtitle.trim().length > 0) {
       push("L0-NL-09", `issue[${i}].subtitle`, "P0", u.subtitle, "2단 카드 원칙에 반하는 중간 subtitle이 남아 있습니다.");
     }
+    if (Array.isArray(u.bullets) && u.bullets.length > 0) {
+      push("L0-NL-09", `issue[${i}].bullets`, "P0", u.bullets[0] ?? "", "2단 카드 원칙 및 저작권 방화벽에 반하는 원문 스니펫 bullets 박스가 남아 있습니다.");
+    }
     const titleTrim = u.title.trim();
     if (isNarrativeBnikka(titleTrim)) {
       push("L0-NL-09", `issue[${i}].title`, "P0", titleTrim, "이슈 제목은 서술문 종결(~습니다/~입니다) 대신 간결한 체언형이어야 합니다.");

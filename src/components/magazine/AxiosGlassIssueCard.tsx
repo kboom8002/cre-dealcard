@@ -166,7 +166,7 @@ export function AxiosGlassIssueCard({
           backgroundColor: "#FFFFFF",
         }}
       >
-        <div className="axios-card-header-row flex flex-nowrap items-center justify-between gap-2">
+        <div className="axios-card-header-row flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
           <div className="flex items-center gap-1.5 min-w-0">
             {categoryText && (
               <span

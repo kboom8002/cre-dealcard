@@ -1184,6 +1184,9 @@ function normalizeSingleIssueSourceName(raw: string): string {
   if (/^한국은행|^한은(?:\s|$)/.test(trimmed)) return '한국은행';
   if (/^국세청(?:\s|$)/.test(trimmed)) return '국세청';
   if (/^서울시(?:\s|$)/.test(trimmed)) return '서울시';
+  if (/공공데이터.*부동산원|R-ONE/i.test(trimmed)) return '공공 · R-ONE';
+  if (/공공데이터.*한국은행|ECOS/i.test(trimmed)) return '공공 · 한은 ECOS';
+  if (/공공데이터.*국토/i.test(trimmed)) return '공공 · 국토부';
   if (/CRE\s*리서치/i.test(trimmed)) return 'CRE 리서치';
 
   const stripped = trimmed

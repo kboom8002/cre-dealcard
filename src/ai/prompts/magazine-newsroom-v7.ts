@@ -336,11 +336,17 @@ export function finalizeV7HolisticEdition(
     }
 
     // 출처(sources)·채널(channel)·고정 파스텔 톤(memoTone)·발행일(publishedAt)은 원천 100% 불변 잠금
+    // 2단 카드 원칙 & 저작권 방화벽: 원문 스니펫 기반 bullets/what/meaning/check/canonicalBody 완전 제거
     return {
       ...base,
       title,
       brief,
       subtitle: undefined,
+      bullets: undefined,
+      what: undefined,
+      meaning: undefined,
+      check: undefined,
+      canonicalBody: undefined,
     };
   });
 
