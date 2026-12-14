@@ -103,8 +103,8 @@ async function main(): Promise<void> {
 
   const catalog = buildLive14GroundingCatalog(filteredDataset, dataset.dealCardCases);
   const evaluatedBuild = newsletterOnly
-    ? `cre-live-v7-nl-r2-${resolveGitShortSha()}`
-    : `cre-live-v7-r2-${resolveGitShortSha()}`;
+    ? `cre-live-v7-nl-r3-${resolveGitShortSha()}`
+    : `cre-live-v7-r3-${resolveGitShortSha()}`;
 
   // v7 R2 Bundle ↔ Live Dataset 전 슬롯 100% 텍스트 일치 잠금 (신사역≠강림역 · 3.5%로 12위≠중심로 위 영구 차단)
   const normEq = (s: string) => s.replace(/\s+/g, " ").trim();

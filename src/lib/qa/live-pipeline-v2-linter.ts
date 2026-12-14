@@ -492,8 +492,14 @@ export function lintNewsletterRecordV2(
   if (isNarrativeBnikka(headlineTrim)) {
     push("L0-NL-08", "headline", "P0", headlineTrim, "표지 제목은 서술문 종결(~습니다/~입니다/~ㅂ니다) 대신 간결한 체언형이어야 합니다.");
   }
-  if (/(?:일부가|일부를|단일|넘어|금리차|참고\s*수익률|예시\s*수익률)$|(?:\s|^)차$|(?:약\s*)?\d[\d,.]*\s*(?:조|억|만)(?:\s*원)?$/.test(headlineTrim)) {
-    push("L0-NL-08", "headline", "P0", headlineTrim, "표지 제목이 미완결 어절·금액('일부가'/'단일'/'넘어'/'금리차'/'참고 수익률'/'2,700억')에서 절단되었습니다.");
+  if (/(?:일부가|일부를|단일|넘어|금리차|참고\s*수익률|예시\s*수익률|중앙값|동향|현황)$|(?:\s|^)차$|(?:약\s*)?\d[\d,.]*\s*(?:조|억|만)(?:\s*원)?$/.test(headlineTrim)) {
+    push("L0-NL-08", "headline", "P0", headlineTrim, "표지 제목이 미완결 어절·금액 또는 수치 없는 목차형('중앙값'/'동향'/'현황')으로 끝났습니다.");
+  }
+  if (nl.toneStance === "negative" && /선방|호조|활기/.test(headlineTrim)) {
+    push("L0-NL-08", "headline", "P0", headlineTrim, "보수·신중(negative) 관점 뉴스레터 표지에 낙관 표제어('선방'/'호조'/'활기')가 사용되었습니다.");
+  }
+  if (/약?\s*9\.9배/.test(headlineTrim)) {
+    push("L0-NL-08", "headline", "P0", headlineTrim, "1%대 저기저에서 산출된 과장 배율('9.9배')이 표지에 쓰였습니다 (실제 공실률 수치 대비 사용 필수).");
   }
   if (/\bvs\.?\b/i.test(headlineTrim)) {
     push("L0-NL-08", "headline", "P0", headlineTrim, "한국어 표지 제목에 영어 약어 'vs'가 포함되었습니다 ('대비' 또는 '·' 사용 필수).");
@@ -675,6 +681,19 @@ export function lintNewsletterRecordV2(
         /대기업(?!\s*계열사)/.test(comment)
       ) {
         push("L0-NL-10", `dealComments[${deal.id}]`, "P0", comment, "원문 '대기업 계열사'에서 '계열사' 한정어를 삭제해 신용도를 과장했습니다.");
+      }
+      if (
+        dc.finalCard4.posture === "income" &&
+        /2층[^.\n]{0,12}공실/.test(dc.rawWildMemo) &&
+        !/2층(?:은|이)?\s*(?:현재\s*)?공실|현재\s*2층(?:은|이)?\s*공실/.test(comment)
+      ) {
+        push(
+          "L0-NL-10",
+          `dealComments[${deal.id}]`,
+          "P0",
+          comment,
+          "현재 확정된 2층 공실 사실을 '2층 신규 임대 여지' 등으로 완곡 대체했습니다 ('현재 2층은 공실' 명시 필수).",
+        );
       }
       if (
         dc.finalCard4.posture === "income" &&
@@ -908,11 +927,31 @@ export function lintNewsletterRecordV2(
   if (/2\.4배/.test(rawAllText) && /(?<!약\s)두\s*배\s*격차/.test(nl.headline)) {
     push("L0-NL-04", "headline", "P0", nl.headline, "실제 약 2.4배(2.38배) 공실률 격차를 표지에서 '두 배 격차'로 축소 표기했습니다.");
   }
-  if (/영등포역\s*중대형\s*상가/.test(rawAllText) && /영등포\s*상가\s*17\.45%/.test(generatedNewsBody)) {
+  if (
+    /영등포역\s*중대형\s*상가/.test(rawAllText) &&
+    /영등포\s*상가\s*17\.45%/.test(generatedNewsBody)
+  ) {
     push("L0-NL-04", "allCopy", "P0", "영등포 상가 17.45%", "원문 '영등포역 중대형 상가 17.45%'의 역세권·중대형 한정어가 생략되었습니다.");
   }
-  if (/기반시설/.test(rawAllText) && /성수동\d?가?[^.\n]{0,28}11층[^.\n]{0,28}조건부\s*가결/.test(generatedNewsBody) && !/기반시설/.test(generatedNewsBody)) {
-    push("L0-NL-04", "allCopy", "P0", "성수동 11층 조건부 가결 (기반시설 검토안 누락)", "성수동 11층 업무시설 조건부 가결 심의 대상인 '기반시설 검토안'이 누락되었습니다.");
+  if (/기반시설\s*검토안/.test(generatedNewsBody) && !/기반시설/.test(rawAllText)) {
+    push("L0-NL-04", "allCopy", "P0", "기반시설 검토안", "투입 원문 스니펫에 없는 행정 안건명('기반시설 검토안')이 창작 표기되었습니다 ('계획 변경안' 사용 필수).");
+  }
+  if (/총임대료\s*참고치/.test(nl.briefingBody)) {
+    push("L0-NL-04", "briefingBody", "P0", nl.briefingBody, "브리핑에서 '수익률' 단위를 빼고 '총임대료 참고치'로 축약했습니다 ('당사 예시 수익률' 사용 필수).");
+  }
+  if (
+    nl.cadence === "monthly" &&
+    /(?:참고\s*수익률|총임대료\s*수익률|0\.25%p|0\.35%p)/.test(nl.briefingBody) &&
+    !/(?:당사\s*예시|예시\s*수익률|당사\s*권역\s*예시)/.test(nl.briefingBody)
+  ) {
+    push("L0-NL-04", "briefingBody", "P0", nl.briefingBody, "월간 브리핑에서 당사 예시 수익률을 언급하며 '당사 예시' 한정어가 누락되었습니다.");
+  }
+  if (nl.audienceRole === "buyer" && /차환/.test(generatedNewsBody)) {
+    push("L0-NL-14", "allCopy", "P0", "매수자(buyer) 호 '차환' 혼입", "신규 매수자(buyer) 대상 호에 건물주 용어인 '차환'이 사용되었습니다 ('인수 대출' 또는 '신규 담보대출' 사용 필수).");
+  }
+  if (/월세의\s*이자\s*부담\s*시험대|내렸지만\s*회사채|임대지수[^.\n]{0,20}공실률?\s*모두\s*(?:서울\s*)?평균\s*상회|주택이\s*섞인\s*겸용\s*건물주|개정세법\s*전체로|서울\s*평균\s*9\.90%를\s*사이에\s*뒀/.test(generatedNewsBody)) {
+    const m = generatedNewsBody.match(/월세의\s*이자\s*부담\s*시험대|내렸지만\s*회사채|임대지수[^.\n]{0,20}공실률?\s*모두\s*(?:서울\s*)?평균\s*상회|주택이\s*섞인\s*겸용\s*건물주|개정세법\s*전체로|서울\s*평균\s*9\.90%를\s*사이에\s*뒀/);
+    push("L0-NL-14", "allCopy", "P0", m?.[0] ?? "", "억지 역접('내렸지만 회사채')·반대 방향 묶음('모두 평균 상회')·부자연스러운 번역투/압축어가 검출되었습니다.");
   }
   if (/당사\s*총임대료\s*수익률/.test(nl.briefingBody) && !/참고|예시/.test(nl.briefingBody)) {
     push("L0-NL-04", "briefingBody", "P0", nl.briefingBody, "당사 예시 수익률을 인용하면서 '참고' 또는 '예시' 한정어가 누락되었습니다.");
@@ -943,6 +982,33 @@ export function lintNewsletterRecordV2(
         "P0",
         u.title,
         "OECD 상속·증여세 6배 제목에 '비중' 한정어가 빠져 세율·세 부담 6배로 오독될 수 있습니다.",
+      );
+    }
+    if (/보유세[^.\n]{0,16}3\.5%/.test(u.brief) && !/12위/.test(u.brief)) {
+      push(
+        "L0-NL-04",
+        `issue[${i}].brief`,
+        "P0",
+        u.brief,
+        "부동산 보유세 비중(3.5%) 서술에 '38개국 중 12위' 순위 맥락이 빠져 최상위 부담으로 오독될 수 있습니다.",
+      );
+    }
+    if (/11조\s*7,?427억/.test(u.brief) && /10\.5조/.test(rawAllText) && !/10\.5조|종부세/.test(u.brief.split(/(?<=[.!?])\s+/)[0] ?? "")) {
+      push(
+        "L0-NL-14",
+        `issue[${i}].brief`,
+        "P0",
+        u.brief,
+        "개정세법 11조7,427억 원 순증 1문장에 '종부세 10.5조 원 증가' 연결 고리가 빠져 2문장(겸용 건물 종부세)과 논리가 단절됩니다.",
+      );
+    }
+    if (/기준금리\s*인상/.test(`${u.title} ${u.brief}`) && /3\.25%/.test(rawAllText) && /월세/.test(`${u.title} ${u.brief}`) && !/3\.25%/.test(u.brief)) {
+      push(
+        "L0-NL-14",
+        `issue[${i}].brief`,
+        "P0",
+        u.brief,
+        "원문에 기준금리 연 3.25% 수치가 있음에도 해설에서 핵심 수치가 누락되었습니다.",
       );
     }
     if (HOLLOW_TAIL_RE.test(u.brief.trim())) {

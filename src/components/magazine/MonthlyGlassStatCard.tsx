@@ -141,7 +141,7 @@ export function MonthlyGlassStatCard({
       />
 
       <div
-        className={`relative m-[3px] rounded-[1.35rem] backdrop-blur-xl ${
+        className={`monthly-stat-inner relative m-[3px] rounded-[1.35rem] backdrop-blur-xl ${
           isPreview ? "space-y-2.5 p-3.5" : "space-y-3 p-5"
         }`}
         style={{
@@ -242,7 +242,7 @@ export function MonthlyGlassStatCard({
 
           {chart.highlightMetric && (
             <div
-              className="shrink-0 rounded-2xl border px-3 py-2 backdrop-blur-md flex flex-col gap-0.5 w-full"
+              className="monthly-stat-summary-box shrink-0 rounded-2xl border px-3 py-2 backdrop-blur-md flex flex-col gap-0.5 w-full"
               style={{
                 backgroundColor: "rgba(255, 255, 255, 0.86)",
                 borderColor: theme.pillBorder,
@@ -262,22 +262,41 @@ export function MonthlyGlassStatCard({
                 >
                   <KoreanSafeText text={chart.highlightMetric.value} />
                 </span>
-                {chart.highlightMetric.deltaText && (
-                  <span
-                    className="block text-sm font-semibold break-keep"
-                    style={{
-                      color:
-                        chart.highlightMetric.tone === "caution" ||
-                        /(?:-\d+\s*건|감소)/.test(chart.highlightMetric.deltaText)
-                          ? "#B91C1C"
-                          : chart.highlightMetric.tone === "neutral"
-                            ? "#475569"
-                            : "#047857",
-                    }}
-                  >
-                    <KoreanSafeText text={chart.highlightMetric.deltaText} />
-                  </span>
-                )}
+                {chart.highlightMetric.deltaText && (() => {
+                  const deltaParts = chart.highlightMetric.deltaText
+                    .split(/\s+·\s+/)
+                    .map((p) => p.trim())
+                    .filter(Boolean);
+                  const deltaColor =
+                    chart.highlightMetric.tone === "caution" ||
+                    /(?:-\d+\s*건|감소)/.test(chart.highlightMetric.deltaText)
+                      ? "#B91C1C"
+                      : chart.highlightMetric.tone === "neutral"
+                        ? "#475569"
+                        : "#047857";
+                  if (deltaParts.length >= 2) {
+                    return (
+                      <div className="monthly-stat-delta-list text-sm font-semibold break-keep" style={{ color: deltaColor }}>
+                        {deltaParts.map((part, pIdx) => (
+                          <span key={pIdx} className="monthly-stat-delta-item">
+                            <KoreanSafeText text={part} />
+                            {pIdx < deltaParts.length - 1 && (
+                              <span className="monthly-stat-delta-sep"> · </span>
+                            )}
+                          </span>
+                        ))}
+                      </div>
+                    );
+                  }
+                  return (
+                    <span
+                      className="block text-sm font-semibold break-keep"
+                      style={{ color: deltaColor }}
+                    >
+                      <KoreanSafeText text={chart.highlightMetric.deltaText} />
+                    </span>
+                  );
+                })()}
               </div>
             </div>
           )}
@@ -679,7 +698,7 @@ export function MonthlyGlassStatCard({
         {/* 4. 핵심 시사점 (매수자/건물주 역할 분기 — preview에서는 참고 벤치마크 중복 장문 압축) */}
         {chart.buyerImplication && series.length > 0 && !(isPreview && chart.sourceMode === "reference_benchmark") && (
           <div
-            className="rounded-2xl border px-3 py-2 text-sm font-medium leading-relaxed break-keep"
+            className="monthly-stat-check-box rounded-2xl border px-3 py-2 text-sm font-medium leading-relaxed break-keep"
             style={{
               backgroundColor: "rgba(236, 253, 245, 0.88)",
               borderColor: "rgba(5, 150, 105, 0.26)",

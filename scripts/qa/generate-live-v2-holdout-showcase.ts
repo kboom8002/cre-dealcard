@@ -1308,7 +1308,7 @@ async function runV2NewsletterCase(
   const expectedIssueCount = seed.cadence === "daily" ? 3 : 5;
   const trimmedBaselineClusters = baselineClusters.slice(0, expectedIssueCount);
   const coverMax =
-    seed.defaultFontScale === "xlarge" ? 22 : seed.cadence === "daily" ? 24 : 25;
+    seed.defaultFontScale === "xlarge" ? 22 : seed.cadence === "daily" ? 20 : 25;
 
   // ── CRE Newsroom v7: Single Holistic Desk 호출 (표지 + 3줄 브리핑 + 전체 이슈 카드 통합 편집) ──
   const warnings: string[] = [];
@@ -1339,7 +1339,7 @@ async function runV2NewsletterCase(
       maxTokens: 2800,
       responseFormat: "json_object",
     },
-    { allowMock: false, timeoutMs: 55_000 },
+    { allowMock: false, timeoutMs: 90_000 },
   );
 
   const holisticJson = extractJsonObject(holisticLlmRes.content || "") as Partial<V7HolisticEditionOutput> | null;
@@ -1422,7 +1422,7 @@ async function runV2NewsletterCase(
           maxTokens: 2600,
           responseFormat: "json_object",
         },
-        { allowMock: false, timeoutMs: 45_000 },
+        { allowMock: false, timeoutMs: 75_000 },
       );
       const repJson = extractJsonObject(repRes.content || "") as Partial<V7HolisticEditionOutput> | null;
       if (repJson && Array.isArray(repJson.issues) && repJson.issues.length > 0) {

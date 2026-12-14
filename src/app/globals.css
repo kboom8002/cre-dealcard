@@ -1254,6 +1254,24 @@ select {
   font-size: 23px !important;
   line-height: 1.35 !important;
 }
+[data-font-scale="xlarge"] .monthly-stat-inner,
+[data-reader-scale="xlarge"] .monthly-stat-inner {
+  padding: 12px 10px !important;
+}
+[data-font-scale="xlarge"] .monthly-stat-summary-box,
+[data-reader-scale="xlarge"] .monthly-stat-summary-box,
+[data-font-scale="xlarge"] .monthly-stat-check-box,
+[data-reader-scale="xlarge"] .monthly-stat-check-box {
+  padding: 10px 10px !important;
+}
+[data-font-scale="xlarge"] .monthly-stat-delta-item,
+[data-reader-scale="xlarge"] .monthly-stat-delta-item {
+  display: block !important;
+}
+[data-font-scale="xlarge"] .monthly-stat-delta-sep,
+[data-reader-scale="xlarge"] .monthly-stat-delta-sep {
+  display: none !important;
+}
 [data-font-scale="xlarge"] .monthly-stat-footnote p,
 [data-reader-scale="xlarge"] .monthly-stat-footnote p {
   font-size: 18px !important;
@@ -1351,8 +1369,9 @@ select {
 }
 [data-font-scale="xlarge"] .nl-deal-quad-cell span,
 [data-reader-scale="xlarge"] .nl-deal-quad-cell span {
-  font-size: 19px !important;
-  letter-spacing: -0.02em;
+  font-size: 19.5px !important;
+  font-weight: 900 !important;
+  letter-spacing: -0.025em;
   line-height: 1.25;
   display: block !important;
   -webkit-line-clamp: unset !important;

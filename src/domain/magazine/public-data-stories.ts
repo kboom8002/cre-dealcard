@@ -173,18 +173,32 @@ export async function buildPublicDataCreStories(
           ? getLatestByKey(rows, "RONE_RETAIL_VACANCY", "mapo_yongsan")
           : null;
         if (seongsuRet) {
-          if (opts.toneStance === "negative" && (cheonho || sinchon)) {
+          const hasGangnamBearish =
+            opts.toneStance === "negative" &&
+            hasRegionOverlap(expanded, ["강남", "서초", "청담", "신사", "압구정"]);
+          if (opts.toneStance === "negative" && cheonho) {
             pushStory({
               id: `pub-rone-retail-seongsu-contrast-${seoulRetail.period_label}`,
-              title: `성수 중대형 상가 공실 ${fmtPct(seongsuRet.value)}, ${cheonho ? `강동 천호 ${fmtPct(cheonho.value)}` : ""}${cheonho && sinchon ? "·" : ""}${sinchon ? `신촌 ${fmtPct(sinchon.value)}` : ""}와 상권 격차 뚜렷`,
-              summary: `한국부동산원 R-ONE ${qKo} 중대형 상가 공실률은 성수(뚝섬) ${fmtPct(seongsuRet.value)}로 서울 평균(${fmtPct(seoulVal)})의 절반 이하를 유지한 반면${hongdae ? `, 홍대·합정은 ${fmtPct(hongdae.value)}` : ""}${cheonho ? `, 강동 천호는 ${fmtPct(cheonho.value)}로 서울 평균 수준에 육박했고` : ""}${sinchon ? `, 인접 신촌·이대는 ${fmtPct(sinchon.value)}로 서울 평균을 크게 웃돌아` : ""} 성동·마포·강동권 내에서도 세부 상권별 공실 양극화가 뚜렷합니다.`,
+              title: `성수 중대형 상가 공실 ${fmtPct(seongsuRet.value)}, 강동 천호 ${fmtPct(cheonho.value)}${hongdae ? `·마포 ${fmtPct(hongdae.value)}` : ""}와 상권 격차`,
+              summary: `한국부동산원 R-ONE ${qKo} 중대형 상가 공실률은 성수(뚝섬) ${fmtPct(seongsuRet.value)}로 서울 평균(${fmtPct(seoulVal)})의 절반 이하를 유지한 반면${hongdae ? `, 마포 홍대·합정은 ${fmtPct(hongdae.value)}` : ""}, 강동 천호는 ${fmtPct(cheonho.value)}로 서울 평균에 육박해 성동·마포·강동권 안에서도 세부 상권별 공실 격차가 뚜렷합니다.`,
               source: "공공데이터 분석 · 한국부동산원 R-ONE",
               channel: "commercial_trend",
               topic: "commercial_trend",
               sentiment: "bearish",
               importance: 10,
             });
-          } else {
+          } else if (opts.toneStance === "negative" && sinchon && !hasGangnamBearish) {
+            pushStory({
+              id: `pub-rone-retail-seongsu-contrast-${seoulRetail.period_label}`,
+              title: `성수 중대형 상가 공실 ${fmtPct(seongsuRet.value)}, 인접 신촌 ${fmtPct(sinchon.value)}와 상권 격차 뚜렷`,
+              summary: `한국부동산원 R-ONE ${qKo} 중대형 상가 공실률은 성수(뚝섬) ${fmtPct(seongsuRet.value)}로 서울 평균(${fmtPct(seoulVal)})의 절반 이하를 유지한 반면${hongdae ? `, 마포 홍대·합정은 ${fmtPct(hongdae.value)}` : ""}, 인접 신촌·이대는 ${fmtPct(sinchon.value)}로 서울 평균을 크게 웃돌아 상권별 공실 양극화가 뚜렷합니다.`,
+              source: "공공데이터 분석 · 한국부동산원 R-ONE",
+              channel: "commercial_trend",
+              topic: "commercial_trend",
+              sentiment: "bearish",
+              importance: 10,
+            });
+          } else if (!hasGangnamBearish) {
             pushStory({
               id: `pub-rone-retail-seongsu-${seoulRetail.period_label}`,
               title: `성수(뚝섬) 중대형 상가 공실 ${fmtPct(seongsuRet.value)}, 서울 평균(${fmtPct(seoulVal)})의 절반 이하`,
@@ -245,8 +259,8 @@ export async function buildPublicDataCreStories(
         if (ybdSmallRet && seoulSmallRet) {
           pushStory({
             id: `pub-rone-small-rent-ybd-${ybdSmallRet.period_label}`,
-            title: `영등포·여의도 소규모 상가 공실 ${fmtPct(ybdSmallRet.value)}, 오피스 임대지수와 엇갈린 흐름`,
-            summary: `한국부동산원 R-ONE ${qKo} 조사에서 영등포·여의도 소규모 상가 공실률은 ${fmtPct(ybdSmallRet.value)}로 서울 평균(${fmtPct(seoulSmallRet.value)})을 웃돌았습니다.${ybdOffRentIdx && seoulOffRentIdx ? ` 반면 같은 분기 여의도 오피스 임대가격지수는 ${ybdOffRentIdx.value.toFixed(2)}로 서울 평균(${seoulOffRentIdx.value.toFixed(2)})을 앞서며 자산 유형별 온도차가 뚜렷했습니다.` : ""}`,
+            title: `여의도 오피스 임대지수(${ybdOffRentIdx ? ybdOffRentIdx.value.toFixed(2) : "강세"}) 강세·영등포·여의도 소규모 상가 공실(${fmtPct(ybdSmallRet.value)}) 평균 상회`,
+            summary: `한국부동산원 R-ONE ${qKo} 조사에서 영등포·여의도 소규모 상가 공실률은 ${fmtPct(ybdSmallRet.value)}로 서울 평균(${fmtPct(seoulSmallRet.value)})을 웃돌아 부담이 커졌습니다.${ybdOffRentIdx && seoulOffRentIdx ? ` 반면 같은 분기 여의도 오피스 임대가격지수는 ${ybdOffRentIdx.value.toFixed(2)}로 서울 평균(${seoulOffRentIdx.value.toFixed(2)})을 앞서 강세를 보이며 자산 유형별 온도차가 엇갈렸습니다.` : ""}`,
             source: "공공데이터 분석 · 한국부동산원 R-ONE",
             channel: "commercial_trend",
             topic: "commercial_trend",

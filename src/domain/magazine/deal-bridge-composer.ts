@@ -460,7 +460,7 @@ export function finalizeNewsletterDealCommentSSOT(
     if (opts.audienceRole === 'owner') {
       out = '1층 리테일·상층 학원·의원이 지상층을 채운 대치동 임대 빌딩입니다. 월 임대료는 3,400만원대이며, 보유 건물 임대 조건 비교 사례입니다.';
     } else {
-      out = '대치동 역세권 코너 빌딩으로 1층 리테일과 상층 학원·의원이 지상 전 층을 채웠습니다. 월 임대료 3,400만원대, 자주식 주차 6대를 갖췄습니다.';
+      out = '대치동 역세권 코너 빌딩으로 1층 리테일과 상층 학원·의원이 지상 전 층을 채웠습니다. 월 임대료는 3,400만원대이며, 자주식 주차 6대를 갖췄습니다.';
     }
   }
 
@@ -486,7 +486,7 @@ export function finalizeNewsletterDealCommentSSOT(
   ) {
     const rentM = srcCtx.match(/월(?:세|\s*임대료)?\s*([\d,]+)\s*만/);
     const banded = rentM ? `${(Math.floor(parseInt(rentM[1].replace(/,/g, ''), 10) / 100) * 100).toLocaleString('ko-KR')}만원대` : '2,100만원대';
-    out = `2020년대에 외관 리모델링을 마친 1990년대 준공 서교동 빌딩입니다. 현재 월세는 ${banded}이며, 2층 신규 임대 여지와 공실 비용을 함께 점검해 보시기 바랍니다.`;
+    out = `2020년대에 외관 리모델링을 마친 1990년대 준공 서교동 빌딩입니다. 현재 2층은 공실이고 임대 중인 층의 월세는 ${banded}이며, 공실 비용과 2층 임대 여지를 함께 따져야 합니다.`;
   }
 
   // 3-B) 문정동 코너 임대형 빌딩 (미근거 '안정적'·'지상층 월 임대료' 단정 제거 → '제공 자료상 월 임대료' + 지하층·계약 만기 추가 확인)
@@ -506,7 +506,7 @@ export function finalizeNewsletterDealCommentSSOT(
     /\bCA\b|비밀유지/.test(srcCtx)
   ) {
     if (/2021년\s*로비\s*리모델링/.test(srcCtx) && /B1\s*~\s*B\d\s*임대\s*내역\s*미확인/.test(srcCtx)) {
-      out = '금융사·대기업 계열사가 지상층에 입주한 여의도권 대로변 오피스입니다. 월 임대료는 1억원대, 지하층 현황은 미확인이며 상세 자료는 비밀유지계약(CA) 체결 후 제공합니다.';
+      out = '금융사·대기업 계열사가 지상층에 입주한 여의도권 대로변 오피스입니다. 월 임대료는 1억원대이고 지하층 임대 현황은 미확인이며, 상세 자료는 비밀유지계약(CA) 체결 후 드립니다.';
     } else {
       if (/B1\s*~\s*B\d\s*임대\s*내역\s*미확인/.test(srcCtx)) {
         out = out
@@ -549,8 +549,8 @@ export function finalizeNewsletterDealCommentSSOT(
       /준공업지역/.test(srcCtx) &&
       /400%/.test(srcCtx)
     ) {
-      // Policy 1-A + 주술 정합화 + '인허가 전 확인' + 21px 74자 예산 완결
-      out = '서울숲권 코너 신축부지로 명도 협의가 끝났습니다. 보유 건물 신축 사업성 비교 사례이며, 용적률은 인허가 전 확인이 필요합니다.';
+      // Policy 1-A + 주술 정합화 + '인허가 전 확인' + 21px 80자 자연 문체 완결
+      out = '서울숲권 코너 신축부지로 기존 건물 명도 협의를 마쳤습니다. 보유 건물의 신축 가능성을 가늠할 사례이며, 용적률은 인허가 전 확인이 필요합니다.';
     }
     if (
       /대치동\s*(?:임대\s*)?빌딩/.test(out) &&

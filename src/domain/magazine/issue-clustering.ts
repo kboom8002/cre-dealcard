@@ -2604,10 +2604,10 @@ export function clusterArticlesIntoFiveIssues(
       }
       const hasUnmatchedForeignSubzone = (candItem: NewsPoolItem): boolean => {
         if (expandedRegions.length === 0) return false;
-        const combined = `${candItem.title ?? ''} ${candItem.summary ?? ''}`;
-        if (expandedRegions.some((rk) => rk.length >= 2 && combined.includes(rk))) return false;
+        const titleStr = String(candItem.title ?? '');
+        if (expandedRegions.some((rk) => rk.length >= 2 && titleStr.includes(rk))) return false;
         return /(?:북촌|서촌|종로|을지로|명동|광화문|여의도|영등포|성수|마포|홍대|연남|서교|합정|강남|서초|송파|잠실|용산|한남|이태원|강동|천호|분당|판교)/.test(
-          String(candItem.title ?? ''),
+          titleStr,
         );
       };
       const counterCandidates = [
@@ -2637,7 +2637,7 @@ export function clusterArticlesIntoFiveIssues(
         }
         if (replaceIdx < 0) {
           for (let i = topSliced.length - 1; i >= 0; i--) {
-            if (!isMustCarryCluster(orderedClusters[i])) {
+            if (!isMustCarryCluster(orderedClusters[i]) && orderedClusters[i].primary.licenseKind !== 'public_stat_open') {
               replaceIdx = i;
               break;
             }

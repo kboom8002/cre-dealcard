@@ -190,8 +190,8 @@ function makeCleanNewsletter(
       },
       {
         id: "i2",
-        title: "기준금리 연 3.25% 유지, 대출 차환 여건 점검",
-        brief: "한국은행 기준금리가 연 3.25%로 유지되며 금융권 조달 여건이 엇갈렸습니다. 고금리 차환 시 이자 부담을 먼저 살필 필요가 있습니다.",
+        title: "기준금리 연 3.25% 유지, 신규 대출 여건 점검",
+        brief: "한국은행 기준금리가 연 3.25%로 유지되며 금융권 조달 여건이 엇갈렸습니다. 신규 담보대출 시 이자 부담을 먼저 살필 필요가 있습니다.",
         memoTone: "amber",
         channel: "economy_finance",
         sentiment: "neutral",
@@ -1620,14 +1620,14 @@ describe("Wave 1 SSOT: finalizeDealCardCopyLine & L0 Pre-LLM Linter", () => {
     expect(r2Msgs).toContain("100.58");
     expect(r2Msgs).toContain("억지 병합");
 
-    // 6) DealBridge v7 R2: 서교동 합니다체 통일 + 2층 신규 임대 여지, 여의도 CA 체결, 대치동 owner 주술 정합
+    // 6) DealBridge v7 R3: 서교동 2층 공실 명시 + 임대 여지, 여의도 서술어 보강 + CA 체결, 대치동 서술어 호응
     const seogyo = finalizeNewsletterDealCommentSSOT("서교동 빌딩", {
       region: "마포구 서교동",
       audienceRole: "buyer",
       sourceContext: "마포구 서교동 455-12 / 1995년 준공 / 2023년 외관 리모델링 / 2층 공실 / 월세 2,150만원",
     });
-    expect(seogyo).toContain("점검해 보시기 바랍니다.");
-    expect(seogyo).toContain("2층 신규 임대 여지");
+    expect(seogyo).toContain("현재 2층은 공실");
+    expect(seogyo).toContain("2층 임대 여지");
 
     const ybd = finalizeNewsletterDealCommentSSOT("여의도 오피스", {
       region: "여의도권",
@@ -1636,7 +1636,70 @@ describe("Wave 1 SSOT: finalizeDealCardCopyLine & L0 Pre-LLM Linter", () => {
       audienceRole: "buyer",
       sourceContext: "영등포구 여의도동 / 2021년 로비 리모델링 / B1~B4 임대 내역 미확인 / 월세 1억 1,500만 / CA 체결 후 제공",
     });
-    expect(ybd).toContain("1억원대, 지하층 현황은 미확인이며");
-    expect(ybd).toContain("비밀유지계약(CA) 체결 후 제공합니다.");
+    expect(ybd).toContain("1억원대이고 지하층 임대 현황은 미확인이며");
+    expect(ybd).toContain("비밀유지계약(CA) 체결 후 드립니다.");
+
+    // 7) v7 Round 3 L0 P0 가드: buyer 차환 금지, negative 선방 금지, ~동향 목차표지 금지, 기반시설 검토안 창작 금지, 당사 예시 누락 금지, 보유세 12위 누락 금지, 2층 공실 생략 금지
+    const seogyoDeal = makeCleanDeal("DC-GEN2-02", {
+      rawWildMemo: "마포구 서교동 455-12 / 1995년 준공 / 2023년 외관 리모델링 / 1층 카페·3~4층 스튜디오 월세 2,150만 / 2층(52평) 공실",
+    });
+    const r3BadNl = makeCleanNewsletter("NL-V7-R3-BAD", {
+      cadence: "monthly",
+      audienceRole: "buyer",
+      toneStance: "negative",
+      headline: "성수 상가 공실 4.37% 선방",
+      rawCandidateArticles: [
+        {
+          id: "ss-1",
+          title: "성수동2가 11층 IT 업무시설 조건부 가결",
+          summary: "서울시는 1289㎡ 부지의 계획 변경안을 조건부 가결했으며 용적률 560%가 적용된다.",
+          source: "파이낸셜뉴스",
+          publishedAt: "2026-12-12T00:00:00Z",
+          channel: "real_estate",
+          fetchOrigin: "supabase_db",
+        },
+        {
+          id: "tax-1",
+          title: "개정세법 5년간 세수 11조7,427억 원 순증",
+          summary: "종부세 10.5조원 증가, 소득세·법인세 6조원 감소, 전체 11조7,427억원 순증 추계.",
+          source: "매일경제",
+          publishedAt: "2026-12-12T00:00:00Z",
+          channel: "tax_wealth",
+          fetchOrigin: "supabase_db",
+        },
+      ],
+      briefingBody: [
+        "• 신규 기업대출 잠정금리는 당사 총임대료 참고치보다 0.25%p 높습니다.",
+        "• 매수 전에는 차환 금리와 순임대수익률을 비교해야 합니다.",
+        "• 공실 기간 이자를 자금 계획에 반영해야 합니다.",
+      ].join("\n"),
+      unitIssues: [
+        {
+          ...baseNl.unitIssues[0],
+          title: "성수동2가 11층 업무시설, 기반시설 검토안 조건부 가결",
+          brief: "서울시가 기반시설 검토안을 조건부 가결했습니다. 용적률을 확인해야 합니다.",
+        },
+        {
+          ...baseNl.unitIssues[1],
+          title: "개정세법 세수 11조7,427억 원 순증",
+          brief: "국회예산정책처는 개정세법 전체로 세수가 11조7,427억 원 순증한다고 추계했습니다. 보유세 비중은 3.5%입니다.",
+        },
+      ],
+      selectedDeals: [{ ...baseNl.selectedDeals[0], id: "DC-GEN2-02" }],
+      dealComments: {
+        "DC-GEN2-02": "2020년대에 외관 리모델링을 마친 서교동 빌딩입니다. 현재 월세는 2,100만원대이며 2층 신규 임대 여지를 점검하세요.",
+      },
+    });
+    const r3Msgs = lintNewsletterRecordV2(r3BadNl, new Map([[seogyoDeal.id, seogyoDeal]]))
+      .filter((v) => v.severity === "P0")
+      .map((v) => v.message)
+      .join(" | ");
+    expect(r3Msgs).toContain("낙관 표제어");
+    expect(r3Msgs).toContain("기반시설 검토안");
+    expect(r3Msgs).toContain("총임대료 참고치");
+    expect(r3Msgs).toContain("차환");
+    expect(r3Msgs).toContain("12위");
+    expect(r3Msgs).toContain("10.5조");
+    expect(r3Msgs).toContain("현재 2층은 공실");
   });
 });
