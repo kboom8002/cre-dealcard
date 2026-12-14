@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { createServiceClient } from "@/lib/supabase/service";
 import { escapeIlike } from "@/lib/utils/postgrest-escape";
-import { resolvePublicDealWorkspaceGuard } from "@/lib/og/deal-public-guard";
+import { resolvePublicDealWorkspaceGuardsBatch } from "@/lib/og/deal-public-guard";
 import { evaluateDealCardPublicVisibility } from "@/domain/public-projection/visibility";
 import { getCanonicalSiteUrl } from "@/lib/site-url";
 
@@ -93,22 +93,25 @@ async function filterPublicRegionDeals(
     // Non-blocking fallback when signal card lookup is unavailable in unit test mocks
   }
 
-  const verified = await Promise.all(
-    readyRows.map(async (row) => {
-      const id = String(row.id);
-      const guard = await resolvePublicDealWorkspaceGuard({ id, supabase });
-      if (guard.blocked) return null;
+  const guardMap = await resolvePublicDealWorkspaceGuardsBatch({
+    ids: candidateIds,
+    supabase,
+  });
 
-      const sig = signalCardMap.get(id);
-      const vis = evaluateDealCardPublicVisibility({
-        buildingStatus: row.status ?? "public_signal_ready",
-        signalCardVisibility: sig?.visibility ?? null,
-        signalCardStatus: sig?.status ?? null,
-        workspaceItemStatus: guard.workspaceItemStatus,
-      });
-      return vis.isPublic ? row : null;
-    }),
-  );
+  const verified = readyRows.map((row) => {
+    const id = String(row.id);
+    const guard = guardMap.get(id);
+    if (!guard || guard.blocked) return null;
+
+    const sig = signalCardMap.get(id);
+    const vis = evaluateDealCardPublicVisibility({
+      buildingStatus: row.status ?? "public_signal_ready",
+      signalCardVisibility: sig?.visibility ?? null,
+      signalCardStatus: sig?.status ?? null,
+      workspaceItemStatus: guard.workspaceItemStatus,
+    });
+    return vis.isPublic ? row : null;
+  });
 
   return verified.filter((item): item is BlindDealRegionRow => item !== null);
 }

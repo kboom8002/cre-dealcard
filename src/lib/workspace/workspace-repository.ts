@@ -172,7 +172,7 @@ export function canFallbackPreCutover(err: unknown): boolean {
   return true;
 }
 
-function mapRow(row: DbRow): WorkspaceItemRecord {
+export function mapWorkspaceRow(row: DbRow): WorkspaceItemRecord {
   const rawNotice =
     row.correction_notice && typeof row.correction_notice === 'object'
       ? (row.correction_notice as Record<string, unknown>)
@@ -231,6 +231,8 @@ function mapRow(row: DbRow): WorkspaceItemRecord {
         : String(row.updated_at || new Date().toISOString()),
   };
 }
+
+const mapRow = mapWorkspaceRow;
 
 export async function getWorkspaceItemByAnyId(
   supabase: unknown,

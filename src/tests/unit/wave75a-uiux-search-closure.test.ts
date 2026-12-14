@@ -281,59 +281,48 @@ describe("Wave 7.5A — Global UI/UX & Public Search/Region Security Closure", (
           }
           if (table === "workspace_items") {
             const orExpr = rec.orCalls[0] || "";
+            const rows: Array<Record<string, unknown>> = [];
             if (orExpr.includes(PUB_ID)) {
-              return {
-                data: [
-                  {
-                    id: PUB_ID,
-                    owner_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-                    kind: "dealcard",
-                    building_id: PUB_ID,
-                    status: "published",
-                    title: "강남역 오피스",
-                    address: "GBD 강남역",
-                    published_snapshot: { headline: "강남역 오피스" },
-                    draft_payload: {},
-                  },
-                ],
-              };
+              rows.push({
+                id: PUB_ID,
+                owner_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                kind: "dealcard",
+                building_id: PUB_ID,
+                status: "published",
+                title: "강남역 오피스",
+                address: "GBD 강남역",
+                published_snapshot: { headline: "강남역 오피스" },
+                draft_payload: {},
+              });
             }
             if (orExpr.includes(DRAFT_WS_ID)) {
-              return {
-                data: [
-                  {
-                    id: DRAFT_WS_ID,
-                    owner_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-                    kind: "dealcard",
-                    building_id: DRAFT_WS_ID,
-                    status: "draft",
-                    title: "논현동 초안",
-                    address: "논현동",
-                    published_snapshot: null,
-                    draft_payload: { secret: true },
-                  },
-                ],
-              };
+              rows.push({
+                id: DRAFT_WS_ID,
+                owner_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                kind: "dealcard",
+                building_id: DRAFT_WS_ID,
+                status: "draft",
+                title: "논현동 초안",
+                address: "논현동",
+                published_snapshot: null,
+                draft_payload: { secret: true },
+              });
             }
             if (orExpr.includes(REVOKED_WS_ID)) {
-              return {
-                data: [
-                  {
-                    id: REVOKED_WS_ID,
-                    owner_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-                    kind: "dealcard",
-                    building_id: REVOKED_WS_ID,
-                    status: "revoked",
-                    revoked_at: "2026-11-18T01:00:00Z",
-                    title: "회수 매물",
-                    address: "역삼동",
-                    published_snapshot: { headline: "회수 매물" },
-                    draft_payload: {},
-                  },
-                ],
-              };
+              rows.push({
+                id: REVOKED_WS_ID,
+                owner_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                kind: "dealcard",
+                building_id: REVOKED_WS_ID,
+                status: "revoked",
+                revoked_at: "2026-11-18T01:00:00Z",
+                title: "회수 매물",
+                address: "역삼동",
+                published_snapshot: { headline: "회수 매물" },
+                draft_payload: {},
+              });
             }
-            return { data: [] };
+            return { data: rows };
           }
           if (table === "lease_spaces") {
             return {
@@ -443,6 +432,9 @@ describe("Wave 7.5A — Global UI/UX & Public Search/Region Security Closure", (
       const searchBldCall = calls.find((c) => c.table === "building_ssot_lite")!;
       expect(searchBldCall.rangeCall).toEqual([0, 199]);
       expect(searchBldCall.orCalls[0].split(",")).toHaveLength(2);
+      // Batched guard lookup eliminates N+1 workspace_items / activity_events queries
+      expect(calls.filter((c) => c.table === "workspace_items").length).toBeLessThanOrEqual(2);
+      expect(calls.filter((c) => c.table === "activity_events").length).toBeLessThanOrEqual(2);
 
       // Space results: always link to live /space/[region] (never dormant /leasing/[slug] or /space/[region]/[id])
       const allSpacesElement = await SearchPage({

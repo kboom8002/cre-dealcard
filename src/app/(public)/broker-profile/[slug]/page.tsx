@@ -5,7 +5,7 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { serializeJsonLd, realEstateAgent, breadcrumb } from "@/lib/schema-org";
 import {
   isDemoSeedDisabledForProd,
-  resolvePublicDealWorkspaceGuard,
+  resolvePublicDealWorkspaceGuardsBatch,
 } from "@/lib/og/deal-public-guard";
 import {
   evaluateDealCardPublicVisibility,
@@ -88,25 +88,28 @@ async function getBrokerPublicDeals(
     // Non-blocking when signal cards lookup is unavailable in lightweight test mocks
   }
 
-  const verified = await Promise.all(
-    readyRows.map(async (row) => {
-      const id = String(row.id);
-      const guard = await resolvePublicDealWorkspaceGuard({ id, supabase });
-      if (guard.blocked) return null;
-      if (guard.item && !PUBLIC_WORKSPACE_ITEM_STATUSES.includes(guard.item.status)) {
-        return null;
-      }
+  const guardMap = await resolvePublicDealWorkspaceGuardsBatch({
+    ids: candidateIds,
+    supabase,
+  });
 
-      const sig = signalCardMap.get(id);
-      const vis = evaluateDealCardPublicVisibility({
-        buildingStatus: row.status ?? "public_signal_ready",
-        signalCardVisibility: sig?.visibility ?? null,
-        signalCardStatus: sig?.status ?? null,
-        workspaceItemStatus: guard.item?.status ?? guard.workspaceItemStatus ?? null,
-      });
-      return vis.isPublic ? row : null;
-    }),
-  );
+  const verified = readyRows.map((row) => {
+    const id = String(row.id);
+    const guard = guardMap.get(id);
+    if (!guard || guard.blocked) return null;
+    if (guard.item && !PUBLIC_WORKSPACE_ITEM_STATUSES.includes(guard.item.status)) {
+      return null;
+    }
+
+    const sig = signalCardMap.get(id);
+    const vis = evaluateDealCardPublicVisibility({
+      buildingStatus: row.status ?? "public_signal_ready",
+      signalCardVisibility: sig?.visibility ?? null,
+      signalCardStatus: sig?.status ?? null,
+      workspaceItemStatus: guard.item?.status ?? guard.workspaceItemStatus ?? null,
+    });
+    return vis.isPublic ? row : null;
+  });
 
   const visibleDeals = verified.filter(
     (item): item is BrokerPublicDealRow => item !== null,

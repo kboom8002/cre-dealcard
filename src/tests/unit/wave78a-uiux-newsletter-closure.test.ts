@@ -447,13 +447,14 @@ describe("Wave 7.8A — Global UI/UX & Newsletter Surgical Closure Suite", () =>
         }
         if (table === "workspace_items") {
           const expr = rec.orCalls[0] || "";
+          const rows: Array<Record<string, unknown>> = [];
           if (expr.includes(DRAFT_WS_1)) {
-            return { data: [{ id: DRAFT_WS_1, kind: "dealcard", building_id: DRAFT_WS_1, status: "draft" }] };
+            rows.push({ id: DRAFT_WS_1, kind: "dealcard", building_id: DRAFT_WS_1, status: "draft" });
           }
           if (expr.includes(REVOKED_WS_2)) {
-            return { data: [{ id: REVOKED_WS_2, kind: "dealcard", building_id: REVOKED_WS_2, status: "revoked", revoked_at: "2026-11-18T00:00:00Z" }] };
+            rows.push({ id: REVOKED_WS_2, kind: "dealcard", building_id: REVOKED_WS_2, status: "revoked", revoked_at: "2026-11-18T00:00:00Z" });
           }
-          return { data: [] };
+          return { data: rows };
         }
         return { data: [] };
       });

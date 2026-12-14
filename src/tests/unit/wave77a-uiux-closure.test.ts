@@ -392,59 +392,48 @@ describe("Wave 7.7A — Global UI/UX & Platform Closure Suite", () => {
           }
           if (table === "workspace_items") {
             const orExpr = rec.orCalls[0] || "";
+            const rows: Array<Record<string, unknown>> = [];
             if (orExpr.includes(PUB_DEAL_ID)) {
-              return {
-                data: [
-                  {
-                    id: PUB_DEAL_ID,
-                    owner_id: PUBLIC_BROKER_ID,
-                    kind: "dealcard",
-                    building_id: PUB_DEAL_ID,
-                    status: "published",
-                    title: "역삼 오피스",
-                    address: "역삼역",
-                    published_snapshot: { headline: "역삼 오피스" },
-                    draft_payload: {},
-                  },
-                ],
-              };
+              rows.push({
+                id: PUB_DEAL_ID,
+                owner_id: PUBLIC_BROKER_ID,
+                kind: "dealcard",
+                building_id: PUB_DEAL_ID,
+                status: "published",
+                title: "역삼 오피스",
+                address: "역삼역",
+                published_snapshot: { headline: "역삼 오피스" },
+                draft_payload: {},
+              });
             }
             if (orExpr.includes(DRAFT_WS_DEAL_ID)) {
-              return {
-                data: [
-                  {
-                    id: DRAFT_WS_DEAL_ID,
-                    owner_id: PUBLIC_BROKER_ID,
-                    kind: "dealcard",
-                    building_id: DRAFT_WS_DEAL_ID,
-                    status: "draft",
-                    title: "논현 초안",
-                    address: "논현동",
-                    published_snapshot: null,
-                    draft_payload: {},
-                  },
-                ],
-              };
+              rows.push({
+                id: DRAFT_WS_DEAL_ID,
+                owner_id: PUBLIC_BROKER_ID,
+                kind: "dealcard",
+                building_id: DRAFT_WS_DEAL_ID,
+                status: "draft",
+                title: "논현 초안",
+                address: "논현동",
+                published_snapshot: null,
+                draft_payload: {},
+              });
             }
             if (orExpr.includes(REVOKED_WS_DEAL_ID)) {
-              return {
-                data: [
-                  {
-                    id: REVOKED_WS_DEAL_ID,
-                    owner_id: PUBLIC_BROKER_ID,
-                    kind: "dealcard",
-                    building_id: REVOKED_WS_DEAL_ID,
-                    status: "revoked",
-                    revoked_at: "2026-11-18T14:00:00Z",
-                    title: "선릉 회수",
-                    address: "선릉역",
-                    published_snapshot: { headline: "선릉 회수" },
-                    draft_payload: {},
-                  },
-                ],
-              };
+              rows.push({
+                id: REVOKED_WS_DEAL_ID,
+                owner_id: PUBLIC_BROKER_ID,
+                kind: "dealcard",
+                building_id: REVOKED_WS_DEAL_ID,
+                status: "revoked",
+                revoked_at: "2026-11-18T14:00:00Z",
+                title: "선릉 회수",
+                address: "선릉역",
+                published_snapshot: { headline: "선릉 회수" },
+                draft_payload: {},
+              });
             }
-            return { data: [] };
+            return { data: rows };
           }
           return { data: [], count: 0 };
         },
