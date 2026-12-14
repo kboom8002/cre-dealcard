@@ -10,6 +10,7 @@ import {
   type NewsletterToneStance,
   type SpecificNewsChannelId,
 } from "@/domain/magazine/news-channels";
+import type { AxiosUnitIssue } from "@/domain/magazine/types";
 
 function useSafeShowUndoToast(): (input: UndoToastInput) => void {
   try {
@@ -29,6 +30,12 @@ export interface MagazineDraftSnapshot {
   briefingTitle: string;
   briefingBody: string;
   alternativeHeadlines?: string[];
+}
+
+export interface FullEditionDraftSnapshot extends MagazineDraftSnapshot {
+  unitIssues: AxiosUnitIssue[];
+  l0P0Count?: number;
+  usedHolisticDesk?: boolean;
 }
 
 export type NewsletterVoicePresetUi = "calm_advisor" | "field_broker" | "yield_focused";
@@ -77,10 +84,15 @@ export interface MagazineQuickDraftCardProps {
     source?: string;
   }>;
   monthlyStatsSummary?: string;
+  issueDate?: string;
+  isLowSampleMonthlyTx?: boolean;
   audienceRole?: "buyer" | "owner";
   isStaleDraft?: boolean;
   currentDraft: MagazineDraftSnapshot;
+  currentUnitIssues?: readonly AxiosUnitIssue[];
   onApplyDraft: (next: MagazineDraftSnapshot) => void;
+  /** 원클릭 통합 초안(표지·브리핑·핵심 이슈 동시 작성, POST /api/broker/studio/ai-edition) 적용 콜백 */
+  onApplyFullEdition?: (next: FullEditionDraftSnapshot) => void;
 }
 
 export function MagazineQuickDraftCard({
@@ -100,12 +112,18 @@ export function MagazineQuickDraftCard({
   newsEvidence = [],
   selectedIssues = [],
   monthlyStatsSummary,
+  issueDate,
+  isLowSampleMonthlyTx,
   audienceRole,
   isStaleDraft = false,
   currentDraft,
+  currentUnitIssues = [],
   onApplyDraft,
+  onApplyFullEdition,
 }: MagazineQuickDraftCardProps) {
   const [loading, setLoading] = useState(false);
+  const [fullEditionLoading, setFullEditionLoading] = useState(false);
+  const isBusy = loading || fullEditionLoading;
   const [localRegion, setLocalRegion] = useState(regionFocus);
   const [localTone, setLocalTone] = useState<NewsletterToneStance>("neutral");
   const [voicePreset, setVoicePreset] = useState<NewsletterVoicePresetUi>("calm_advisor");
@@ -141,7 +159,7 @@ export function MagazineQuickDraftCard({
   };
 
   const handleAiDraft = async () => {
-    if (loading) return;
+    if (isBusy) return;
     setLoading(true);
     setErrorMessage(null);
 
@@ -230,6 +248,103 @@ export function MagazineQuickDraftCard({
     }
   };
 
+  const handleAiFullEdition = async () => {
+    if (isBusy || !onApplyFullEdition) return;
+    setFullEditionLoading(true);
+    setErrorMessage(null);
+
+    const previousSnapshot: FullEditionDraftSnapshot = {
+      headline: currentDraft.headline,
+      summary: currentDraft.summary,
+      briefingTitle: currentDraft.briefingTitle,
+      briefingBody: currentDraft.briefingBody,
+      unitIssues: [...currentUnitIssues],
+    };
+
+    try {
+      const res = await fetch("/api/broker/studio/ai-edition", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          cadence: cadence ?? "weekly",
+          monthLabel: monthLabel.trim() || "이번 달 뉴스레터",
+          ...(issueDate ? { issueDate } : {}),
+          preferredRegions: preferredRegions.length > 0 ? [...preferredRegions] : undefined,
+          preferredChannels: preferredChannels.length > 0 ? [...preferredChannels] : undefined,
+          audienceRole: audienceRole ?? "buyer",
+          toneStance: effectiveToneStance,
+          voicePreset,
+          ...(monthlyStatsSummary?.trim() && cadence === "monthly"
+            ? { monthlyStatsSummary: monthlyStatsSummary.trim() }
+            : {}),
+          ...(cadence === "monthly" && typeof isLowSampleMonthlyTx === "boolean"
+            ? { isLowSampleMonthlyTx }
+            : {}),
+          ...(recentHeadlines.length > 0 ? { usedHeadlines: recentHeadlines } : {}),
+        }),
+      });
+
+      const json = (await res.json().catch(() => null)) as
+        | {
+            headline?: string;
+            briefingBody?: string;
+            unitIssues?: AxiosUnitIssue[];
+            l0P0Count?: number;
+            usedHolisticDesk?: boolean;
+            error?: string | { message?: string };
+          }
+        | null;
+
+      if (
+        !res.ok ||
+        !json ||
+        typeof json.headline !== "string" ||
+        !json.headline.trim() ||
+        !Array.isArray(json.unitIssues) ||
+        json.unitIssues.length === 0
+      ) {
+        const errText =
+          typeof json?.error === "string"
+            ? json.error
+            : json?.error && typeof json.error === "object" && json.error.message
+              ? json.error.message
+              : "AI가 잠시 쉬고 있어요. 잠시 후 다시 눌러 주세요.";
+        setErrorMessage(errText);
+        editorToast.error(errText);
+        return;
+      }
+
+      const nextSnapshot: FullEditionDraftSnapshot = {
+        headline: json.headline,
+        summary: "",
+        briefingTitle: "",
+        briefingBody: typeof json.briefingBody === "string" ? json.briefingBody : "",
+        unitIssues: json.unitIssues,
+        l0P0Count: json.l0P0Count,
+        usedHolisticDesk: json.usedHolisticDesk,
+      };
+
+      onApplyFullEdition(nextSnapshot);
+      setRecentHeadlines((prev) =>
+        Array.from(new Set([...prev, nextSnapshot.headline.trim()].filter(Boolean))).slice(-5),
+      );
+      setAttemptSeed((prev) => prev + 1);
+
+      showUndoToast({
+        message: `표지·브리핑·핵심 이슈 ${nextSnapshot.unitIssues.length}건을 한 번에 작성했어요`,
+        undoAction: () => {
+          onApplyFullEdition(previousSnapshot);
+        },
+      });
+    } catch {
+      const msg = "AI가 잠시 쉬고 있어요. 잠시 후 다시 눌러 주세요.";
+      setErrorMessage(msg);
+      editorToast.error(msg);
+    } finally {
+      setFullEditionLoading(false);
+    }
+  };
+
   const cadenceShortTag =
     cadence === "daily"
       ? "일간"
@@ -262,30 +377,54 @@ export function MagazineQuickDraftCard({
           </p>
         </div>
 
-        <button
-          type="button"
-          data-testid="ai-draft-btn"
-          onClick={handleAiDraft}
-          disabled={loading}
-          aria-busy={loading}
-          className={`w-full sm:w-auto inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md px-4 py-2 text-sm font-bold disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap transition-colors ${
-            isStaleDraft
-              ? "border border-[#CBD5E1] bg-white hover:bg-slate-50 text-[#1E293B]"
-              : "bg-[#1E293B] hover:bg-[#1D1D1F] text-white"
-          }`}
-        >
-          {loading ? (
-            <>
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              <span>AI가 쓰는 중…</span>
-            </>
-          ) : (
-            <>
-              <Sparkles className="h-4 w-4 text-white/90" aria-hidden="true" />
-              <span>AI로 초안 쓰기{cadenceShortTag ? ` (${cadenceShortTag})` : ""}</span>
-            </>
+        <div className="w-full sm:w-auto flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+          {onApplyFullEdition && (
+            <button
+              type="button"
+              data-testid="ai-full-edition-btn"
+              onClick={handleAiFullEdition}
+              disabled={isBusy}
+              aria-busy={fullEditionLoading}
+              className="w-full sm:w-auto inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-2 text-sm font-bold text-white disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap transition-colors"
+            >
+              {fullEditionLoading ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  <span>전체 원고 쓰는 중…</span>
+                </>
+              ) : (
+                <>
+                  <Sparkles className="h-4 w-4 text-white/90" aria-hidden="true" />
+                  <span>이슈까지 한 번에 쓰기</span>
+                </>
+              )}
+            </button>
           )}
-        </button>
+          <button
+            type="button"
+            data-testid="ai-draft-btn"
+            onClick={handleAiDraft}
+            disabled={isBusy}
+            aria-busy={loading}
+            className={`w-full sm:w-auto inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md px-4 py-2 text-sm font-bold disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap transition-colors ${
+              isStaleDraft || onApplyFullEdition
+                ? "border border-[#CBD5E1] bg-white hover:bg-slate-50 text-[#1E293B]"
+                : "bg-[#1E293B] hover:bg-[#1D1D1F] text-white"
+            }`}
+          >
+            {loading ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                <span>AI가 쓰는 중…</span>
+              </>
+            ) : (
+              <>
+                <Sparkles className="h-4 w-4 opacity-90" aria-hidden="true" />
+                <span>AI로 초안 쓰기{cadenceShortTag ? ` (${cadenceShortTag})` : ""}</span>
+              </>
+            )}
+          </button>
+        </div>
       </div>
 
       <div className="px-4 py-2.5 space-y-2.5">

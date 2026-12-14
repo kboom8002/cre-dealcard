@@ -1108,7 +1108,7 @@ export const generateWeeklyMagazine = async (params: GenerateWeeklyParams): Prom
     ) as unknown as NewsPoolItem[];
 
     // S-C1 카나리 통합 스위치: MAGAZINE_UNIFIED_NEWSROOM_ENABLED=1 일 때 단일 v7 Holistic + L0 14규칙 + Pinpoint 교정 경로 실행
-    if (process.env.MAGAZINE_UNIFIED_NEWSROOM_ENABLED === '1' && rawPoolItems.length > 0) {
+    if ((process.env.MAGAZINE_UNIFIED_NEWSROOM_ENABLED ?? '').trim() === '1' && rawPoolItems.length > 0) {
       try {
         const recentClusterIds = await loadBrokerRecentEventClusterIds(
           supabase,

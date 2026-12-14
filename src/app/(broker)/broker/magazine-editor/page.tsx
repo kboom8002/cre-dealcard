@@ -13,7 +13,10 @@ import {
   type EditorUnitTarget,
 } from "@/components/workspace/preview-sync";
 import { UndoToastProvider } from "@/components/workspace/UndoConfirmToast";
-import type { MagazineDraftSnapshot } from "@/components/broker/studio/MagazineQuickDraftCard";
+import type {
+  FullEditionDraftSnapshot,
+  MagazineDraftSnapshot,
+} from "@/components/broker/studio/MagazineQuickDraftCard";
 import { normalizeReadableBriefingText } from "@/lib/magazine/simple-format";
 import {
   formatMarketBriefingThreeBullets,
@@ -557,7 +560,13 @@ function MagazineEditorWorkspace() {
                     .join(" / ")
                 : undefined
             }
+            isLowSampleMonthlyTx={
+              s.cadence === "monthly" &&
+              (curation.txCompletenessStatus === "partial" ||
+                curation.txCompletenessStatus === "confirmed_zero")
+            }
             audienceRole={audienceRole}
+            currentUnitIssues={s.unitIssues}
             isPrefsOpen={s.isPrefsOpen}
             onTogglePrefsOpen={() => s.setIsPrefsOpen((prev) => !prev)}
             canUndoRecluster={s.previousIssuesSnapshot !== null}
@@ -614,6 +623,24 @@ function MagazineEditorWorkspace() {
                 summary: "",
                 briefingTitle: "",
                 briefingBody: nextBriefing,
+              });
+            }}
+            onApplyFullEdition={(next: FullEditionDraftSnapshot) => {
+              const nextHeadline = formatSingleLineTitle(next.headline, 50);
+              const nextBriefing = formatMarketBriefingThreeBullets(next.briefingBody);
+              s.setPreviousIssuesSnapshot(s.unitIssues);
+              s.setHeadline(nextHeadline);
+              s.setAiAlternativeHeadlines([]);
+              s.setSummary("");
+              s.setBriefingTitle("");
+              s.setBriefingBody(nextBriefing);
+              s.setUnitIssues(next.unitIssues);
+              s.persistLocalDraft({
+                headline: nextHeadline,
+                summary: "",
+                briefingTitle: "",
+                briefingBody: nextBriefing,
+                unitIssues: next.unitIssues,
               });
             }}
             onNotifyEditorFocus={sync.notifyEditorFocus}

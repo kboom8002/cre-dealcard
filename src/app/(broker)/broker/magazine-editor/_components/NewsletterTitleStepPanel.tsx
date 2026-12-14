@@ -8,8 +8,10 @@ import {
 } from "@/components/magazine-editor/IssueMetadataForm";
 import {
   MagazineQuickDraftCard,
+  type FullEditionDraftSnapshot,
   type MagazineDraftSnapshot,
 } from "@/components/broker/studio/MagazineQuickDraftCard";
+import type { AxiosUnitIssue } from "@/domain/magazine/types";
 import type {
   NewsletterToneStance,
   SpecificNewsChannelId,
@@ -65,7 +67,9 @@ export interface NewsletterTitleStepPanelProps {
     sentiment?: string;
   }>;
   monthlyStatsSummary?: string;
+  isLowSampleMonthlyTx?: boolean;
   audienceRole?: "buyer" | "owner";
+  currentUnitIssues?: readonly AxiosUnitIssue[];
   isPrefsOpen: boolean;
   onTogglePrefsOpen: () => void;
   canUndoRecluster: boolean;
@@ -84,6 +88,7 @@ export interface NewsletterTitleStepPanelProps {
   onChangeHeadline: (val: string) => void;
   onChangeMarketTemp: (nextTemp: MarketTemperature | null) => void;
   onApplyDraft: (next: MagazineDraftSnapshot) => void;
+  onApplyFullEdition?: (next: FullEditionDraftSnapshot) => void;
   onNotifyEditorFocus: (unitId: string) => void;
   onNextToContent: () => void;
   issueSerialNumber?: number;
@@ -118,7 +123,9 @@ export function NewsletterTitleStepPanel({
   unitIssueEvidence,
   selectedIssues,
   monthlyStatsSummary,
+  isLowSampleMonthlyTx,
   audienceRole,
+  currentUnitIssues,
   isPrefsOpen,
   onTogglePrefsOpen,
   canUndoRecluster,
@@ -137,6 +144,7 @@ export function NewsletterTitleStepPanel({
   onChangeHeadline,
   onChangeMarketTemp,
   onApplyDraft,
+  onApplyFullEdition,
   onNotifyEditorFocus,
   onNextToContent,
   issueSerialNumber,
@@ -407,6 +415,8 @@ export function NewsletterTitleStepPanel({
           newsEvidence={unitIssueEvidence}
           selectedIssues={selectedIssues}
           monthlyStatsSummary={monthlyStatsSummary}
+          issueDate={issueDateStr}
+          isLowSampleMonthlyTx={isLowSampleMonthlyTx}
           audienceRole={audienceRole}
           isStaleDraft={isStaleDraft}
           currentDraft={{
@@ -415,7 +425,9 @@ export function NewsletterTitleStepPanel({
             briefingTitle,
             briefingBody,
           }}
+          currentUnitIssues={currentUnitIssues}
           onApplyDraft={onApplyDraft}
+          onApplyFullEdition={onApplyFullEdition}
         />
       </div>
 
