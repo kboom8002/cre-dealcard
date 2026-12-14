@@ -30,6 +30,7 @@ import {
   isValidCallPhone,
   stripInternalTestPrefix,
 } from "./inbox-types";
+import type { BrokerActionQueueItem } from "@/domain/inbox/action-queue";
 
 const EMAIL_VALID_RE = /^[^\s@<>()[\]\\,;:\s]+@[^\s@<>()[\]\\,;:\s]+\.[^\s@<>()[\]\\,;:\s]{2,}$/;
 
@@ -113,6 +114,8 @@ export interface InboxEditorColumnProps {
   onApplyRecommendedDeal?: (deal: BrokerInventoryDeal) => void;
   aiReplyLoading?: boolean;
   aiReplyCount?: number;
+  actionQueueItem?: BrokerActionQueueItem | null;
+  onOpenEditCustomClient?: () => void;
 }
 
 export function InboxEditorColumn({
@@ -166,6 +169,8 @@ export function InboxEditorColumn({
   onApplyRecommendedDeal,
   aiReplyLoading = false,
   aiReplyCount = 0,
+  actionQueueItem = null,
+  onOpenEditCustomClient,
 }: InboxEditorColumnProps) {
   const [clientOrigin, setClientOrigin] = React.useState("");
   const [localAssetKind, setLocalAssetKind] = React.useState<"im" | "dealcard" | "magazine">(
@@ -408,6 +413,68 @@ export function InboxEditorColumn({
             </div>
           )}
 
+          {/* 지금 처리할 1순위 행동 배너 (V-I01) */}
+          {actionQueueItem && (
+            <div
+              data-testid="inbox-primary-action-banner"
+              className={`rounded-lg border px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 ${
+                actionQueueItem.priority === 1
+                  ? "border-amber-300 bg-amber-50/90 text-amber-950"
+                  : actionQueueItem.priority === 2
+                  ? "border-blue-300 bg-blue-50/80 text-[#1E3A8A]"
+                  : "border-[#CBD5E1] bg-[#F8FAFC] text-[#0F172A]"
+              }`}
+            >
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <span className="inline-flex items-center rounded bg-white/90 border border-current/20 px-2 py-0.5 text-sm font-extrabold">
+                  지금 할 일 · {actionQueueItem.reasonBadge}
+                </span>
+                <p className="text-sm font-bold break-keep">
+                  {actionQueueItem.reasonDetail}
+                </p>
+              </div>
+              <button
+                type="button"
+                data-testid="inbox-primary-action-cta"
+                disabled={Boolean(busyAction)}
+                onClick={() => {
+                  if (actionQueueItem.reason === "pending_gate") {
+                    const approveBtn = document.querySelector<HTMLButtonElement>(
+                      '[data-testid="approve-gate-primary-btn"]',
+                    );
+                    if (approveBtn && !approveBtn.disabled) {
+                      approveBtn.click();
+                      return;
+                    }
+                    onApproveAndSendIm(activeThread);
+                    return;
+                  }
+                  if (actionQueueItem.reason === "callback_today") {
+                    window.dispatchEvent(
+                      new CustomEvent("workspace:open-preview", {
+                        detail: { includeMobile: true, focusSelector: "#inbox-call-note-input" },
+                      }),
+                    );
+                    document.querySelector<HTMLElement>("#inbox-call-note-input")?.focus?.();
+                    return;
+                  }
+                  if (actionQueueItem.isAnonymous) {
+                    onConvertAnonToClient?.(activeThread);
+                    return;
+                  }
+                  const outboundEl = document.querySelector<HTMLElement>(
+                    '[data-testid="inbox-outbound-channel-bar"]',
+                  );
+                  outboundEl?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+                  document.querySelector<HTMLElement>('[data-testid="inbox-copy-bundle-btn"]')?.focus?.();
+                }}
+                className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] px-3.5 py-2 text-sm font-bold text-white cursor-pointer disabled:opacity-50"
+              >
+                {actionQueueItem.primaryActionLabel}
+              </button>
+            </div>
+          )}
+
           {/* 선택된 고객 상단 컨텍스트 바 */}
           <EditorSectionCard
             data-testid="inbox-editor-client-header"
@@ -523,39 +590,47 @@ export function InboxEditorColumn({
                       )}
 
                       {hasValidBuildingLink || showNewsletterLink ? (
-                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                          {hasValidBuildingLink && (
-                            <>
+                        <details
+                          data-testid="inbox-related-assets-disclosure"
+                          className="mt-2 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1"
+                        >
+                          <summary className="cursor-pointer list-none text-sm font-bold text-[#334155] py-1">
+                            매물 자료 열기 ▾
+                          </summary>
+                          <div className="pt-1.5 pb-1 flex flex-wrap items-center gap-1.5">
+                            {hasValidBuildingLink && (
+                              <>
+                                <Link
+                                  href={`/broker/w/dealcards?buildingId=${encodeURIComponent(
+                                    activeThread.buildingId.trim()
+                                  )}`}
+                                  data-testid="inbox-open-dealcard-link"
+                                  className={WORKBENCH_V4.tier3Utility}
+                                >
+                                  딜카드 편집 →
+                                </Link>
+                                <Link
+                                  href={`/broker/w/im?buildingId=${encodeURIComponent(
+                                    activeThread.buildingId.trim()
+                                  )}`}
+                                  data-testid="inbox-open-im-link"
+                                  className={WORKBENCH_V4.tier3Utility}
+                                >
+                                  {activeThread.hasIm === false ? "제안서(IM) 만들기 →" : "제안서(IM) 편집 →"}
+                                </Link>
+                              </>
+                            )}
+                            {showNewsletterLink && (
                               <Link
-                                href={`/broker/w/dealcards?buildingId=${encodeURIComponent(
-                                  activeThread.buildingId.trim()
-                                )}`}
-                                data-testid="inbox-open-dealcard-link"
+                                href="/broker/w/newsletter"
+                                data-testid="inbox-open-magazine-link"
                                 className={WORKBENCH_V4.tier3Utility}
                               >
-                                딜카드 편집 →
+                                부동산뉴스 →
                               </Link>
-                              <Link
-                                href={`/broker/w/im?buildingId=${encodeURIComponent(
-                                  activeThread.buildingId.trim()
-                                )}`}
-                                data-testid="inbox-open-im-link"
-                                className={WORKBENCH_V4.tier3Utility}
-                              >
-                                {activeThread.hasIm === false ? "제안서(IM) 만들기 →" : "제안서(IM) 편집 →"}
-                              </Link>
-                            </>
-                          )}
-                          {showNewsletterLink && (
-                            <Link
-                              href="/broker/w/newsletter"
-                              data-testid="inbox-open-magazine-link"
-                              className={WORKBENCH_V4.tier3Utility}
-                            >
-                              부동산뉴스 →
-                            </Link>
-                          )}
-                        </div>
+                            )}
+                          </div>
+                        </details>
                       ) : null}
                     </>
                   );
@@ -563,6 +638,17 @@ export function InboxEditorColumn({
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
+                {!isAnon && onOpenEditCustomClient && (
+                  <button
+                    type="button"
+                    data-testid="inbox-header-edit-client-btn"
+                    disabled={Boolean(busyAction)}
+                    onClick={onOpenEditCustomClient}
+                    className={WORKBENCH_V4.tier3Utility}
+                  >
+                    정보 수정
+                  </button>
+                )}
                 <button
                   type="button"
                   data-testid="inbox-editor-call-note-shortcut"

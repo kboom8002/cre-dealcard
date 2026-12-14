@@ -10,6 +10,7 @@ export type InboxFilterType =
   | "registered"
   | "anonymous"
   | "todo"
+  | "action_queue"
   | "views"
   | "viewed"
   | "vip"
@@ -884,6 +885,7 @@ export function parseFilterParam(raw: string | null): InboxFilterType | null {
   if (normalized === "registered") return "registered";
   if (normalized === "anonymous" || normalized === "anon") return "anonymous";
   if (normalized === "todo" || normalized === "im_requests") return "todo";
+  if (normalized === "action_queue" || normalized === "today") return "action_queue";
   if (normalized === "viewing" || normalized === "views") return "views";
   if (normalized === "viewed") return "viewed";
   if (normalized === "vip") return "vip";
@@ -941,6 +943,9 @@ export function matchesInboxThreadFilter(
   }
   if (filter === "todo") {
     return thread.status === "pending_gate" || thread.gateStatus === "pending";
+  }
+  if (filter === "action_queue") {
+    return true;
   }
   if (filter === "views" || filter === "viewed") {
     return (

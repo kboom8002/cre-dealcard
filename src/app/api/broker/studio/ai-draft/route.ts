@@ -67,7 +67,7 @@ export const AI_DRAFT_SYSTEM_PROMPT = [
   "2) [No-Solicitation] 투자 권유·단정 표현(원금 보장, 확정 수익, 무조건 상승 등)을 사용하지 마세요.",
   "3) [70s-Buyer-Plain-Korean] '스프레드', '레버리지', '자기자본수익률', '밸류애드', '리파이낸싱' 대신 쉬운 일상 우리말을 쓰세요.",
   "4) [O] Output Contract: 반드시 아래 JSON 키만 포함하여 응답하세요:",
-  '   { "headline": "45자 이내 뉴스레터 제목", "summary": "", "briefingTitle": "", "briefingBody": "• 로 시작하고 명사로 끝나는 44자 이내 3줄 개조식 시장 브리핑 (줄바꿈 \\n 구분)" }',
+  '   { "headline": "45자 이내 뉴스레터 제목", "alternativeHeadlines": ["같은 뉴스 근거 대안 제목 1", "같은 뉴스 근거 대안 제목 2"], "summary": "", "briefingTitle": "", "briefingBody": "• 로 시작하고 명사로 끝나는 44자 이내 3줄 개조식 시장 브리핑 (줄바꿈 \\n 구분)" }',
 ].join("\n");
 
 export const aiDraftRequestSchema = z.object({
@@ -105,6 +105,7 @@ export const aiDraftRequestSchema = z.object({
 
 export const aiDraftResultSchema = z.object({
   headline: z.string().trim().min(1).max(45),
+  alternativeHeadlines: z.array(z.string().trim().max(45)).max(2).optional().default([]),
   summary: z.string().trim().max(80).optional().default(""),
   briefingTitle: z.string().trim().max(30).optional().default(""),
   briefingBody: z.string().trim().min(1).max(500),
@@ -316,8 +317,15 @@ export async function POST(req: NextRequest) {
       return fail(502, "LLM_INVALID_JSON", "AI 응답 형식을 읽지 못했어요. 다시 한 번 눌러 주세요.");
     }
 
+    const rawAltList = Array.isArray(jsonObj.alternativeHeadlines)
+      ? jsonObj.alternativeHeadlines
+          .map((alt) => clampText(alt, 45, "title"))
+          .filter((alt) => Boolean(alt) && alt !== clampText(jsonObj.headline, 45, "title"))
+      : [];
+
     const rawCandidate = {
       headline: clampText(jsonObj.headline, 45, "title"),
+      alternativeHeadlines: Array.from(new Set(rawAltList)).slice(0, 2),
       summary: typeof jsonObj.summary === "string" && jsonObj.summary.trim() ? clampText(jsonObj.summary, 80) : "",
       briefingTitle:
         typeof jsonObj.briefingTitle === "string" && jsonObj.briefingTitle.trim()
@@ -362,8 +370,29 @@ export async function POST(req: NextRequest) {
       enableLlmPinpointRepair: true,
     });
 
+    const mainHeadlineOut = clampText(criticDraft.headline, 45, "title");
+    const llmAltCleaned = (validatedRaw.data.alternativeHeadlines ?? [])
+      .map((alt) => clampText(humanizeBuyerCopy(alt), 45, "title"))
+      .filter((alt) => Boolean(alt) && alt !== mainHeadlineOut && findNumbersNotInContext(alt, inputContext).length === 0);
+
+    // LLM이 대안 제목 2개를 덜 돌려준 경우 동일 호의 확정 이슈/권역 근거에서 파생한 대안 제목 보충
+    const newsFallbackAlts: string[] = [];
+    const regionHead = preferredRegions[0] || input.regionFocus || "상업용 빌딩";
+    const issueLead = input.selectedIssues?.[0]?.title || effectiveNewsTitles[0] || "";
+    const issueSecond = input.selectedIssues?.[1]?.title || effectiveNewsTitles[1] || "";
+    if (issueLead) {
+      newsFallbackAlts.push(clampText(humanizeBuyerCopy(issueLead), 45, "title"));
+    }
+    if (issueSecond) {
+      newsFallbackAlts.push(clampText(humanizeBuyerCopy(`${regionHead} · ${issueSecond}`), 45, "title"));
+    }
+    const mergedAltHeadlines = Array.from(
+      new Set([...llmAltCleaned, ...newsFallbackAlts].filter((t) => Boolean(t) && t !== mainHeadlineOut)),
+    ).slice(0, 2);
+
     const humanizedCandidate = {
-      headline: clampText(criticDraft.headline, 45, "title"),
+      headline: mainHeadlineOut,
+      alternativeHeadlines: mergedAltHeadlines,
       summary: repaired.result.summary ? clampText(humanizeBuyerCopy(repaired.result.summary), 80) : "",
       briefingTitle: repaired.result.briefingTitle
         ? clampText(humanizeBuyerCopy(repaired.result.briefingTitle), 30, "title")
@@ -372,7 +401,9 @@ export async function POST(req: NextRequest) {
     };
 
     const finalValidated = aiDraftResultSchema.safeParse(humanizedCandidate);
-    const finalResult = finalValidated.success ? finalValidated.data : repaired.result;
+    const finalResult = finalValidated.success
+      ? finalValidated.data
+      : { ...repaired.result, alternativeHeadlines: mergedAltHeadlines };
 
     const responseBody: AiDraftResponse = {
       ok: true,

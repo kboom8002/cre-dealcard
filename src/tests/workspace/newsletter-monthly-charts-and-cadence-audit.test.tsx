@@ -96,6 +96,10 @@ describe("월간 상단 통계 그래픽 2선 복원 및 일간·주간·월간 
   it("[T1] 월간 뉴스레터 기본 진입 시 상단 주요 통계 그래픽 2선(글래스모피즘 바 그래픽)이 핵심 이슈 5선보다 위에 표시된다", async () => {
     render(<MagazineEditorPage />);
 
+    await act(async () => {
+      fireEvent.click(await screen.findByTestId("quickstart-cadence-monthly"));
+    });
+
     const statsSection = await screen.findByTestId("preview-monthly-stats-section");
     const issuesSection = await screen.findByTestId("preview-axios-postit-section");
 
@@ -117,6 +121,10 @@ describe("월간 상단 통계 그래픽 2선 복원 및 일간·주간·월간 
     });
 
     render(<MagazineEditorPage />);
+
+    await act(async () => {
+      fireEvent.click(await screen.findByTestId("quickstart-cadence-monthly"));
+    });
 
     // 표지 제목 입력
     fireEvent.change(screen.getByLabelText(/표지 제목/i), {
@@ -145,6 +153,9 @@ describe("월간 상단 통계 그래픽 2선 복원 및 일간·주간·월간 
     await act(async () => {
       fireEvent.click(screen.getByTestId("copy-link-btn"));
     });
+    await act(async () => {
+      fireEvent.click(await screen.findByTestId("w04-publish-confirm-submit-btn"));
+    });
 
     await waitFor(() =>
       expect(fetchCalls.some((c) => c.url.includes("/api/magazine/issues") && c.method === "POST")).toBe(true),
@@ -161,18 +172,18 @@ describe("월간 상단 통계 그래픽 2선 복원 및 일간·주간·월간 
   it("[T3] 일간·주간·월간 전환 시 주기별 기획 구성과 AI 초안 카드 문구가 정확히 분리된다", async () => {
     render(<MagazineEditorPage />);
 
-    // 초기(월간): AI 초안 카드에 '이번 달' 표시 + 미리보기에 상단 통계 그래픽 2선 존재
-    expect(screen.getByTestId("magazine-quick-draft-card").textContent).toContain("이번 달");
-    expect(screen.queryByTestId("preview-monthly-stats-section")).not.toBeNull();
-
-    // 주간(weekly) 전환: AI 초안 카드가 '이번 주'로 바뀌고, 월간 통계 그래픽은 숨겨지며 이슈 5선이 표시됨
-    await act(async () => {
-      fireEvent.click(screen.getByTestId("quickstart-cadence-weekly"));
-    });
+    // 초기 기본값(주간 weekly): AI 초안 카드에 '이번 주' 표시, 월간 통계 그래픽 미표시, 이슈 5선 표시
     expect(screen.getByTestId("magazine-quick-draft-card").textContent).toContain("이번 주");
     expect(screen.queryByTestId("preview-monthly-stats-section")).toBeNull();
     expect(screen.getAllByTestId(/^preview-postit-card-/)).toHaveLength(5);
     expect(screen.getByTestId("preview-axios-postit-section").textContent).not.toContain("주간 핵심 시장 이슈 5선");
+
+    // 월간(monthly) 전환: AI 초안 카드가 '이번 달'로 바뀌고, 미리보기에 상단 통계 그래픽 2선 존재
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("quickstart-cadence-monthly"));
+    });
+    expect(screen.getByTestId("magazine-quick-draft-card").textContent).toContain("이번 달");
+    expect(screen.queryByTestId("preview-monthly-stats-section")).not.toBeNull();
 
     // 일간(daily) 전환: AI 초안 카드가 '오늘'로 바뀌고, 빈 장문 브리핑 박스 없이 이슈 5선이 바로 상단에 표시됨
     await act(async () => {

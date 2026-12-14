@@ -334,7 +334,7 @@ export function createBlankImItem(options?: {
     zoning: "",
     handoverNote: "",
     photoNames: [],
-    rentRoll: generateFloorScaffolding(3, 1),
+    rentRoll: [],
     axiosHighlights: BLANK_IM_HIGHLIGHTS.map((h) => ({ ...h })),
     brokerName: options?.brokerName || "",
     brokerageName: options?.brokerageName || "",

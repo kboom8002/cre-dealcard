@@ -233,11 +233,17 @@ export function collectSensitiveNeedles(
   addAddress(building.address);
   addAddress(building.road_address);
   addAddress(building.jibun_address);
+  addAddress(building.exactAddress);
+  addAddress(building.exact_address);
   addAddress(attrs.address);
   addAddress(attrs.rawAddress);
   addAddress(attrs.raw_address);
   addAddress(attrs.roadAddress);
   addAddress(attrs.jibunAddress);
+  addAddress(attrs.exactAddress);
+  addAddress(attrs.exact_address);
+  if (typeof building.pnu === 'string' && building.pnu.trim().length >= 10) needles.add(building.pnu.trim());
+  if (typeof attrs.pnu === 'string' && attrs.pnu.trim().length >= 10) needles.add(attrs.pnu.trim());
   addAddress(location.raw_address);
   addAddress(location.exact_address);
   addAddress(location.address);

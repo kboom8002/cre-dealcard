@@ -209,6 +209,14 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
     : "이어서 쓰기";
   const showPendingRequestsBanner =
     doors.inbox.badge.count > 0 && doors.inbox.badge.href.includes("filter=todo");
+  const primaryHeroKind: "pending_gate" | "callback_today" | "resume" | "quick_memo" =
+    showPendingRequestsBanner
+      ? "pending_gate"
+      : scheduledCallbacks.length > 0
+      ? "callback_today"
+      : resumeItem
+      ? "resume"
+      : "quick_memo";
   const hasHealthError = Boolean(
     health && (!health.dealsOk || health.imOk === false || !health.magazineOk || !health.inboxOk),
   );
@@ -274,9 +282,9 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
               data-testid="home-shortcuts-toggle-btn"
               onClick={handleToggleShortcuts}
               aria-pressed={shortcutsEnabled}
-              className="inline-flex items-center min-h-[44px] px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-sm font-semibold text-[#334155] whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center min-h-[44px] px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50/80 hover:bg-slate-100 text-sm font-medium text-[#475569] whitespace-nowrap shrink-0 cursor-pointer"
             >
-              {shortcutsEnabled ? "단축키 1~4 켜짐" : "단축키 꺼짐"}
+              {shortcutsEnabled ? "단축키 1~4" : "단축키 꺼짐"}
             </button>
           </div>
           <Link
@@ -323,13 +331,17 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
         </div>
       )}
 
-      {/* ── 2. First Action Priority: 1. Pending Requests → 2. Resume → 3. New Private Memo ── */}
-      <div className="space-y-2.5">
-        {showPendingRequestsBanner && (
+      {/* ── 2. First Action Priority: Single Hero (1순위) + Quiet Secondary Actions Bar ── */}
+      {(() => {
+        const pendingRequestsNode = showPendingRequestsBanner ? (
           <Link
             href="/broker/w/inbox?filter=todo"
             data-testid="home-pending-requests-banner"
-            className="flex min-h-[48px] flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-amber-400 bg-amber-50 hover:bg-amber-100 px-4 py-3 text-sm sm:text-base font-bold text-amber-950 transition-colors shadow-2xs"
+            className={`flex flex-wrap items-center justify-between gap-2 rounded-3xl border-2 border-amber-400 bg-amber-50 hover:bg-amber-100 text-amber-950 transition-colors ${
+              primaryHeroKind === "pending_gate"
+                ? "min-h-[60px] px-5 py-4 text-base font-extrabold shadow-sm"
+                : "min-h-[48px] px-4 py-3 text-sm sm:text-base font-bold shadow-2xs"
+            }`}
           >
             <span className="min-w-0 break-keep">
               🔔 상세자료 요청 {doors.inbox.badge.count}건 · 승인 대기
@@ -347,12 +359,48 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
               요청 확인하기 ›
             </span>
           </Link>
-        )}
+        ) : null;
 
-        {resumeItem && (
+        const callbacksNode =
+          scheduledCallbacks.length > 0 ? (
+            <section
+              data-testid="home-today-callbacks-section"
+              aria-label="오늘 다시 연락할 일정"
+              className={
+                primaryHeroKind === "callback_today"
+                  ? "rounded-3xl border-2 border-[#1D4ED8]/35 bg-blue-50/85 px-5 py-4 space-y-2.5 shadow-sm"
+                  : "rounded-2xl border border-blue-200/80 bg-blue-50/50 px-4 py-2.5 space-y-1.5"
+              }
+            >
+              <p className="text-sm font-extrabold text-[#1E3A8A]">
+                📞 오늘 다시 연락 ({scheduledCallbacks.length}건)
+              </p>
+              <ul className="space-y-1.5">
+                {scheduledCallbacks.map((cb) => (
+                  <li key={cb.id}>
+                    <Link
+                      href={`/broker/w/inbox?thread=${encodeURIComponent(cb.threadId)}`}
+                      className="flex flex-wrap items-center justify-between gap-2 min-h-[44px] rounded-xl border border-blue-200 bg-white px-3 py-2 text-sm text-[#0F172A] hover:bg-blue-50"
+                    >
+                      <span className="font-bold">
+                        {cb.clientName} · {cb.buildingTitle} ({cb.actionLabel})
+                      </span>
+                      <span className="font-semibold text-[#1D4ED8]">{cb.callbackLabel} ›</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null;
+
+        const resumeNode = resumeItem ? (
           <section
             data-testid="home-resume-bar"
-            className="relative ios-glass-card bg-white/90 backdrop-blur-2xl border border-[#007AFF]/20 rounded-3xl p-4 sm:p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_10px_28px_-8px_rgba(15,23,42,0.08)] transition-all space-y-3"
+            className={
+              primaryHeroKind === "resume"
+                ? "relative ios-glass-card bg-white/95 backdrop-blur-2xl border-2 border-[#007AFF]/25 rounded-3xl p-4 sm:p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_12px_30px_-8px_rgba(15,23,42,0.10)] transition-all space-y-3"
+                : "relative rounded-2xl border border-slate-200/90 bg-white/80 px-4 py-3 transition-all space-y-2.5"
+            }
           >
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div className="flex items-center gap-3.5 min-w-0">
@@ -390,7 +438,11 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
                 <Link
                   href={resumeItem.href}
                   data-testid="home-resume-primary-link"
-                  className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 px-4 py-2.5 min-h-[48px] rounded-2xl bg-[#1D4ED8] bg-gradient-to-b from-[#1A88FF] to-[#007AFF] hover:from-[#007AFF] hover:to-[#0062CC] text-white font-semibold text-base shadow-xs transition-all text-center break-keep"
+                  className={
+                    primaryHeroKind === "resume"
+                      ? "inline-flex w-full sm:w-auto items-center justify-center gap-1.5 px-4 py-2.5 min-h-[48px] rounded-2xl bg-[#1D4ED8] bg-gradient-to-b from-[#1A88FF] to-[#007AFF] hover:from-[#007AFF] hover:to-[#0062CC] text-white font-semibold text-base shadow-xs transition-all text-center break-keep"
+                      : "inline-flex w-full sm:w-auto items-center justify-center gap-1.5 px-3.5 py-2 min-h-[44px] rounded-xl border border-[#CBD5E1] bg-white hover:bg-slate-50 text-[#1D4ED8] font-bold text-sm transition-all text-center break-keep"
+                  }
                 >
                   <span className="break-keep">{resumeCtaLabel}</span>
                   <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -434,53 +486,69 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
               </ul>
             )}
           </section>
-        )}
+        ) : null;
 
-        {/* Quick Private Memo Entry (Always visible above statutory setup card so Day-0 brokers can log a memo immediately) */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-slate-300/80 bg-white/90 px-4 py-3 shadow-2xs">
-          <div className="min-w-0">
-            <p className="text-sm sm:text-base font-extrabold text-[#1D1D1F]">
-              매도인 전화를 받으셨나요? 고객에게 공개되지 않는 비공개 메모부터 남길 수 있어요.
-            </p>
+        const quickMemoNode = (
+          <div
+            className={
+              primaryHeroKind === "quick_memo"
+                ? "flex flex-wrap items-center justify-between gap-3 rounded-3xl border-2 border-[#EA580C]/30 bg-white px-5 py-4 shadow-sm"
+                : "flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-white/75 px-4 py-2.5"
+            }
+          >
+            <div className="min-w-0">
+              <p
+                className={
+                  primaryHeroKind === "quick_memo"
+                    ? "text-base sm:text-lg font-extrabold text-[#1D1D1F]"
+                    : "text-sm font-semibold text-[#475569]"
+                }
+              >
+                매도인 전화를 받으셨나요? 고객에게 공개되지 않는 비공개 메모부터 남길 수 있어요.
+              </p>
+            </div>
+            <Link
+              href="/broker/w/dealcards?new=1"
+              data-testid="home-quick-new-memo-btn"
+              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#EA580C]/40 bg-[#FFF7ED] hover:bg-[#FFEDD5] px-4 py-2 text-sm font-extrabold text-[#9A3412] whitespace-nowrap shrink-0"
+            >
+              <span>새 매물 메모 남기기</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </Link>
           </div>
-          <Link
-            href="/broker/w/dealcards?new=1"
-            data-testid="home-quick-new-memo-btn"
-            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#EA580C]/40 bg-[#FFF7ED] hover:bg-[#FFEDD5] px-4 py-2 text-sm font-extrabold text-[#9A3412] whitespace-nowrap shrink-0"
-          >
-            <span>새 매물 메모 남기기</span>
-            <ArrowRight className="w-4 h-4" aria-hidden="true" />
-          </Link>
-        </div>
+        );
 
-        {/* Confirmed Callback Tasks Due Today (UX-19 / COMMON-07) */}
-        {scheduledCallbacks.length > 0 && (
-          <section
-            data-testid="home-today-callbacks-section"
-            aria-label="오늘 다시 연락할 일정"
-            className="rounded-2xl border border-blue-200 bg-blue-50/70 px-4 py-3 space-y-2"
-          >
-            <p className="text-sm font-extrabold text-[#1E3A8A]">
-              📞 오늘 다시 연락 ({scheduledCallbacks.length}건)
-            </p>
-            <ul className="space-y-1.5">
-              {scheduledCallbacks.map((cb) => (
-                <li key={cb.id}>
-                  <Link
-                    href={`/broker/w/inbox?thread=${encodeURIComponent(cb.threadId)}`}
-                    className="flex flex-wrap items-center justify-between gap-2 min-h-[44px] rounded-xl border border-blue-200 bg-white px-3 py-2 text-sm text-[#0F172A] hover:bg-blue-50"
-                  >
-                    <span className="font-bold">
-                      {cb.clientName} · {cb.buildingTitle} ({cb.actionLabel})
-                    </span>
-                    <span className="font-semibold text-[#1D4ED8]">{cb.callbackLabel} ›</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-      </div>
+        const primaryHeroNode =
+          primaryHeroKind === "pending_gate"
+            ? pendingRequestsNode
+            : primaryHeroKind === "callback_today"
+            ? callbacksNode
+            : primaryHeroKind === "resume"
+            ? resumeNode
+            : quickMemoNode;
+
+        const secondaryNodes = [
+          primaryHeroKind !== "pending_gate" ? pendingRequestsNode : null,
+          primaryHeroKind !== "callback_today" ? callbacksNode : null,
+          primaryHeroKind !== "resume" ? resumeNode : null,
+          primaryHeroKind !== "quick_memo" ? quickMemoNode : null,
+        ].filter((n): n is React.ReactElement => n !== null);
+
+        return (
+          <div className="space-y-2.5">
+            <div data-testid="home-primary-hero" data-hero-kind={primaryHeroKind}>
+              {primaryHeroNode}
+            </div>
+            {secondaryNodes.length > 0 && (
+              <div data-testid="home-secondary-actions-bar" className="space-y-2">
+                {secondaryNodes.map((node, i) => (
+                  <React.Fragment key={i}>{node}</React.Fragment>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* ── 2.5. 첫 시작 60초 법정 5항목 설정 (기본 접힘 요약 · 필요 시 펼침) ── */}
       {needsStatutorySetup && setupExpanded && !setupDismissed && statutory && (

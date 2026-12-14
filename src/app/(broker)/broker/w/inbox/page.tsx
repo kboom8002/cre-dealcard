@@ -61,6 +61,11 @@ import {
   summarizeBuildingInboxScope,
 } from "./_components/inbox-types";
 import { InboxListColumn } from "./_components/InboxListColumn";
+import {
+  buildBrokerActionQueue,
+  sortThreadsByActionQueue,
+  type BrokerActionQueueItem,
+} from "@/domain/inbox/action-queue";
 import { InboxEditorColumn } from "./_components/InboxEditorColumn";
 import {
   InboxPreviewColumn,
@@ -861,6 +866,18 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
   const pendingCount = pendingThreads.length;
   const [viewMode, setViewMode] = useListViewMode();
 
+  const actionQueue = useMemo(
+    () => buildBrokerActionQueue({ threads }),
+    [threads],
+  );
+  const actionQueueByThreadId = useMemo(() => {
+    const map = new Map<string, BrokerActionQueueItem>();
+    for (const item of actionQueue) {
+      map.set(item.threadId, item);
+    }
+    return map;
+  }, [actionQueue]);
+
   const { filteredThreads, activeBuildingContext, editionFallbackToSubscribers } = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (includeArchived) {
@@ -954,8 +971,25 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
       };
     }
 
+    if (activeFilter === "action_queue") {
+      const queuedBase = sortThreadsByActionQueue(
+        base.filter((t) => actionQueueByThreadId.has(t.id)),
+        actionQueue,
+      );
+      return {
+        filteredThreads: queuedBase,
+        activeBuildingContext: null,
+        editionFallbackToSubscribers: false,
+      };
+    }
+
+    const sortedBase =
+      activeFilter === "registered" || activeFilter === "all"
+        ? sortThreadsByActionQueue(base, actionQueue)
+        : base;
+
     return {
-      filteredThreads: base,
+      filteredThreads: sortedBase,
       activeBuildingContext: null,
       editionFallbackToSubscribers: false,
     };
@@ -974,6 +1008,8 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
     includeArchived,
     inventory,
     searchParams,
+    actionQueue,
+    actionQueueByThreadId,
   ]);
 
   const activeThread = useMemo(() => {
@@ -3485,6 +3521,8 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
             onViewBuildingInquiries={() => setBuildingScopeViewMode("inquiries")}
             includeArchived={includeArchived}
             onToggleIncludeArchived={handleToggleIncludeArchived}
+            actionQueue={actionQueue}
+            actionQueueByThreadId={actionQueueByThreadId}
           />
         }
         editorSlot={
@@ -3555,6 +3593,10 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
             onApplyRecommendedDeal={handleApplyRecommendedDeal}
             aiReplyLoading={activeAiReplyLoading}
             aiReplyCount={aiReplyHistory.length}
+            actionQueueItem={
+              activeThread ? actionQueueByThreadId.get(activeThread.id) ?? null : null
+            }
+            onOpenEditCustomClient={handleOpenEditCustomClient}
           />
         }
         previewSlot={

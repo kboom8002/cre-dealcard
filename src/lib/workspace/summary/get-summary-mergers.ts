@@ -103,6 +103,14 @@ export function mergeWorkspaceDealCard(wsItem: WorkspaceItemRecord, dealcards: A
     typeof payload.internalCode === "string" && payload.internalCode.trim()
       ? payload.internalCode.trim()
       : undefined;
+  const resolvedExactAddress =
+    typeof payload.exactAddress === "string" && payload.exactAddress.trim()
+      ? payload.exactAddress.trim()
+      : undefined;
+  const resolvedPnu =
+    typeof payload.pnu === "string" && payload.pnu.trim()
+      ? payload.pnu.trim()
+      : undefined;
   const resolvedDeliveryLogs = Array.isArray(payload.deliveryLogs)
     ? payload.deliveryLogs.filter(
         (d: unknown): d is { loggedAt: string; channel?: string; recipientNote?: string } =>
@@ -127,6 +135,8 @@ export function mergeWorkspaceDealCard(wsItem: WorkspaceItemRecord, dealcards: A
     ...(resolvedPublishedCard4 ? { publishedCard4: resolvedPublishedCard4 } : {}),
     ...(resolvedManagementName ? { managementName: resolvedManagementName } : {}),
     ...(resolvedInternalCode ? { internalCode: resolvedInternalCode } : {}),
+    ...(resolvedExactAddress ? { exactAddress: resolvedExactAddress } : {}),
+    ...(resolvedPnu ? { pnu: resolvedPnu } : {}),
     ...(resolvedDeliveryLogs && resolvedDeliveryLogs.length > 0
       ? { deliveryLogs: resolvedDeliveryLogs }
       : {}),

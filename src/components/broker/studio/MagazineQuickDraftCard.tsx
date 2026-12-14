@@ -28,6 +28,7 @@ export interface MagazineDraftSnapshot {
   summary: string;
   briefingTitle: string;
   briefingBody: string;
+  alternativeHeadlines?: string[];
 }
 
 export type NewsletterVoicePresetUi = "calm_advisor" | "field_broker" | "yield_focused";
@@ -198,6 +199,9 @@ export function MagazineQuickDraftCard({
         summary: json.result.summary,
         briefingTitle: json.result.briefingTitle,
         briefingBody: json.result.briefingBody,
+        alternativeHeadlines: Array.isArray(json.result.alternativeHeadlines)
+          ? json.result.alternativeHeadlines
+          : [],
       };
 
       onApplyDraft(nextSnapshot);
@@ -233,10 +237,10 @@ export function MagazineQuickDraftCard({
             <Sparkles className="h-4 w-4 text-[#1D4ED8] shrink-0" aria-hidden="true" />
             <h3 className="text-base font-bold text-[#1D1D1F] break-keep">
               {cadence === "daily"
-                ? "오늘 일간 부동산뉴스 AI 초안"
+                ? "AI로 오늘 일간 초안 쓰기"
                 : cadence === "weekly"
-                  ? "이번 주 주간 부동산뉴스 AI 초안"
-                  : "이번 달 부동산뉴스 AI 초안"}
+                  ? "AI로 이번 주 주간 초안 쓰기"
+                  : "AI로 이번 달 월간 초안 쓰기"}
             </h3>
           </div>
           <p className="text-sm font-medium text-[#515154] break-keep">

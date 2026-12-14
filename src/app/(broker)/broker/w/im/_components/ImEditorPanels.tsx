@@ -6,6 +6,7 @@ import {
   hasExistingRentRollData,
   type BuildingRegisterFloorItem,
 } from "@/components/workspace/RentRollGrid";
+import { RentRollUnifiedIntake } from "@/components/workspace/RentRollUnifiedIntake";
 import type { RentRollRowItem } from "@/lib/rent-roll/tsv-parser";
 import { formatKoreanCurrencyReadout } from "@/lib/rent-roll/tsv-parser";
 import {
@@ -200,6 +201,18 @@ export interface ImEditorPanelsProps {
   fieldDiffs?: ReadonlyArray<{ label: string; liveValue: string; draftValue: string }>;
   exportEditionScope?: "draft" | "published";
   onChangeExportEditionScope?: (scope: "draft" | "published") => void;
+  onUnifiedRentRollImport?: (rows: RentRollRowItem[], sourceLabel?: string) => void;
+  pendingLedgerFloorMerge?: {
+    mergedRows: RentRollRowItem[];
+    addedFloors: string[];
+    missingFloors: string[];
+    ledgerCount: number;
+  } | null;
+  onApplyLedgerFloorMerge?: () => void;
+  onDismissLedgerFloorMerge?: () => void;
+  areaDisplayUnit?: "sqm" | "pyeong";
+  onChangeAreaDisplayUnit?: (next: "sqm" | "pyeong") => void;
+  onRequestAddressLookupFromRentRoll?: () => void;
 }
 
 export function ImEditorPanels({
@@ -319,6 +332,13 @@ export function ImEditorPanels({
   fieldDiffs = [],
   exportEditionScope = "draft",
   onChangeExportEditionScope,
+  onUnifiedRentRollImport,
+  pendingLedgerFloorMerge = null,
+  onApplyLedgerFloorMerge,
+  onDismissLedgerFloorMerge,
+  areaDisplayUnit,
+  onChangeAreaDisplayUnit,
+  onRequestAddressLookupFromRentRoll,
 }: ImEditorPanelsProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const exteriorFileInputRef = useRef<HTMLInputElement>(null);
@@ -1567,14 +1587,62 @@ export function ImEditorPanels({
                   }
                 }}
               >
-                <RentRollImporter
+                <RentRollUnifiedIntake
                   key={currentItem?.id || selectedId}
-                  hideTextMode
+                  existingRows={rentRoll}
                   hasExistingData={hasExistingRentRollData(rentRoll)}
-                  askingPriceManwon={askingPriceManwon}
-                  onImport={onExcelRentRollImport}
+                  onImport={(rows, label) => {
+                    if (onUnifiedRentRollImport) {
+                      onUnifiedRentRollImport(rows, label);
+                    } else {
+                      onChangeRentRoll(rows);
+                    }
+                    onToggleRentRollImport();
+                  }}
+                  onClose={onToggleRentRollImport}
                 />
               </div>
+
+              {pendingLedgerFloorMerge && (
+                <div
+                  data-testid="im-ledger-floor-merge-banner"
+                  role="status"
+                  className="rounded-lg border border-blue-300 bg-blue-50 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-sm text-[#1E3A8A]"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="font-bold break-keep">
+                      건축물대장 층 구성({pendingLedgerFloorMerge.ledgerCount}개 층)과 현재 임대차표가 다릅니다.
+                    </p>
+                    <p className="text-sm font-medium text-[#1D4ED8] break-keep">
+                      {pendingLedgerFloorMerge.addedFloors.length > 0
+                        ? `추가 가능한 공부 층: ${pendingLedgerFloorMerge.addedFloors.join(", ")} (기존 입력된 보증금·월세는 유지됩니다)`
+                        : "기존 입력된 보증금·월세는 유지하면서 층 구성을 맞출 수 있습니다."}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                    {onApplyLedgerFloorMerge && (
+                      <button
+                        type="button"
+                        data-testid="im-ledger-floor-merge-apply-btn"
+                        onClick={onApplyLedgerFloorMerge}
+                        className="min-h-[44px] px-3 rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-sm font-bold cursor-pointer"
+                      >
+                        층 구성 맞추기
+                      </button>
+                    )}
+                    {onDismissLedgerFloorMerge && (
+                      <button
+                        type="button"
+                        data-testid="im-ledger-floor-merge-dismiss-btn"
+                        onClick={onDismissLedgerFloorMerge}
+                        className="min-h-[44px] px-3 rounded-md border border-blue-300 bg-white hover:bg-blue-100 text-sm font-bold text-[#1E3A8A] cursor-pointer"
+                      >
+                        유지하기
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
 
               <div onFocusCapture={() => onNotifyEditorFocus("im-unit-rentroll")}>
                 <RentRollGrid
@@ -1586,6 +1654,15 @@ export function ImEditorPanels({
                   askingPriceManwon={askingPriceManwon}
                   activeRowId={activeRentRollRowId}
                   onActiveRowChange={onActiveRentRollRowChange}
+                  disableAutoScaffold={!address?.trim() && (!buildingFloors || buildingFloors.length === 0)}
+                  areaDisplayUnit={areaDisplayUnit}
+                  onChangeAreaDisplayUnit={onChangeAreaDisplayUnit}
+                  onOpenUnifiedIntake={() => {
+                    if (!isRentRollImportOpen) onToggleRentRollImport();
+                  }}
+                  onRequestAddressLookup={
+                    onRequestAddressLookupFromRentRoll ?? (() => onChangeEditorTab("specs"))
+                  }
                   extraToolbarAction={
                     <button
                       type="button"
@@ -1595,7 +1672,7 @@ export function ImEditorPanels({
                       className={WORKBENCH_V4.tier3Utility}
                     >
                       <span>
-                        {isRentRollImportOpen ? "📁 엑셀 접기 ▴" : "📁 엑셀 불러오기 ▾"}
+                        {isRentRollImportOpen ? "📥 입력창 접기 ▴" : "📥 받은 자료 넣기 (엑셀·사진·PDF·카톡) ▾"}
                       </span>
                     </button>
                   }
@@ -2360,7 +2437,7 @@ export function ImEditorPanels({
                                 setHistoricalPromptOpenCardKey(null);
                                 setHistoricalBasisErrorCardKey(null);
                               }}
-                              className="min-h-[44px] px-3 rounded-md bg-[#1E293B] hover:bg-[#0F172A] text-white text-sm font-bold cursor-pointer"
+                              className="min-h-[44px] px-3 rounded-md bg-[#1E293B] hover:bg-slate-900 text-white text-sm font-bold cursor-pointer"
                             >
                               기준 확정
                             </button>

@@ -57,6 +57,8 @@ function areCanonicalDraftStatesEqual(params: {
   incomingGenSource: DealCardGenerationSource | undefined;
   incomingManagementName: string | undefined;
   incomingInternalCode: string | undefined;
+  incomingExactAddress: string | undefined;
+  incomingPnu: string | undefined;
 }): boolean {
   const { existingWs, outCard4 } = params;
   const draft = (existingWs.draftPayload || {}) as Record<string, unknown>;
@@ -120,6 +122,15 @@ function areCanonicalDraftStatesEqual(params: {
   const nextCode =
     params.incomingInternalCode !== undefined ? params.incomingInternalCode : prevCode;
   if (prevCode !== nextCode) return false;
+
+  const prevExactAddr = typeof draft.exactAddress === "string" ? draft.exactAddress.trim() : "";
+  const nextExactAddr =
+    params.incomingExactAddress !== undefined ? params.incomingExactAddress : prevExactAddr;
+  if (prevExactAddr !== nextExactAddr) return false;
+
+  const prevPnu = typeof draft.pnu === "string" ? draft.pnu.trim() : "";
+  const nextPnu = params.incomingPnu !== undefined ? params.incomingPnu : prevPnu;
+  if (prevPnu !== nextPnu) return false;
 
   const prevGen =
     (typeof draft.generationSource === "string" ? draft.generationSource : undefined) ||
@@ -325,6 +336,10 @@ export async function handlePatchWorkspaceUpsert(
     typeof body?.managementName === "string" ? body.managementName.trim() : undefined;
   const incomingInternalCode =
     typeof body?.internalCode === "string" ? body.internalCode.trim() : undefined;
+  const incomingExactAddress =
+    typeof body?.exactAddress === "string" ? body.exactAddress.trim() : undefined;
+  const incomingPnu =
+    typeof body?.pnu === "string" ? body.pnu.trim() : undefined;
 
   // Fetch existing workspace item & enforce expectedVersion / DB-wide idempotent no-op BEFORE any writes!
   const existingWs = await getWorkspaceItemByAnyId(
@@ -369,6 +384,8 @@ export async function handlePatchWorkspaceUpsert(
       incomingGenSource,
       incomingManagementName,
       incomingInternalCode,
+      incomingExactAddress,
+      incomingPnu,
     })
   ) {
     const existingDraft = (existingWs.draftPayload || {}) as Record<string, unknown>;
@@ -391,6 +408,12 @@ export async function handlePatchWorkspaceUpsert(
       card4: existingCard4,
       pairedMemoId: existingPairedMemoId,
       generationSource: existingGenSource,
+      ...(typeof existingDraft.exactAddress === "string" && existingDraft.exactAddress.trim()
+        ? { exactAddress: existingDraft.exactAddress.trim() }
+        : {}),
+      ...(typeof existingDraft.pnu === "string" && existingDraft.pnu.trim()
+        ? { pnu: existingDraft.pnu.trim() }
+        : {}),
       version: existingWs.version,
       updatedAt: existingWs.updatedAt,
       hasUnpublishedEdits: Boolean(existingDraft.hasUnpublishedEdits),
@@ -416,6 +439,8 @@ export async function handlePatchWorkspaceUpsert(
     g: incomingGenSource ?? "",
     mg: incomingManagementName ?? "",
     ic: incomingInternalCode ?? "",
+    ea: incomingExactAddress ?? "",
+    pnu: incomingPnu ?? "",
     s: body?.status ?? "",
   });
   const recentUpsert = allowMemStore ? memRecentUpserts.get(buildingId) : undefined;
@@ -636,6 +661,8 @@ export async function handlePatchWorkspaceUpsert(
       ...(incomingGenSource ? { generationSource: incomingGenSource } : {}),
       ...(incomingManagementName !== undefined ? { managementName: incomingManagementName } : {}),
       ...(incomingInternalCode !== undefined ? { internalCode: incomingInternalCode } : {}),
+      ...(incomingExactAddress !== undefined ? { exactAddress: incomingExactAddress } : {}),
+      ...(incomingPnu !== undefined ? { pnu: incomingPnu } : {}),
       brokerProfile: brokerProfileMeta || existingDraftPayload.brokerProfile || null,
       ...(preservePublishedState ? { hasUnpublishedEdits: nextHasUnpublishedEdits } : {}),
     };
@@ -749,6 +776,16 @@ export async function handlePatchWorkspaceUpsert(
     card4: outCard4,
     pairedMemoId: syncedPairedMemoId,
     generationSource: incomingGenSource,
+    ...(incomingExactAddress !== undefined
+      ? { exactAddress: incomingExactAddress }
+      : typeof existingWs?.draftPayload?.exactAddress === "string" && existingWs.draftPayload.exactAddress.trim()
+      ? { exactAddress: String(existingWs.draftPayload.exactAddress).trim() }
+      : {}),
+    ...(incomingPnu !== undefined
+      ? { pnu: incomingPnu }
+      : typeof existingWs?.draftPayload?.pnu === "string" && existingWs.draftPayload.pnu.trim()
+      ? { pnu: String(existingWs.draftPayload.pnu).trim() }
+      : {}),
     version,
     ...(savedUpdatedAt ? { updatedAt: savedUpdatedAt } : {}),
     ...(preservePublishedState ? { hasUnpublishedEdits: nextHasUnpublishedEdits } : {}),

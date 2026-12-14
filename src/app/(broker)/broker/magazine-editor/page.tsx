@@ -52,12 +52,17 @@ export {
 } from "./_components/magazine-workspace-types";
 export { mergeAddedDealId };
 
-const STEP_TABS: readonly { key: NewsletterStepKey; label: string; shortDesc: string }[] = [
-  { key: "title", label: "1. 제목", shortDesc: "연·월 선택 및 표지 제목" },
-  { key: "content", label: "2. 내용", shortDesc: "시장 브리핑과 추천 매물" },
-  { key: "send", label: "3. 발행·발송", shortDesc: "웹 링크 발행 및 고객 발송" },
-  { key: "history", label: "4. 읽은 고객 보기", shortDesc: "발송 내역 · 열람 확인 · 구독자" },
+const PRIMARY_STEP_TABS: readonly { key: Exclude<NewsletterStepKey, "history">; label: string; shortDesc: string }[] = [
+  { key: "title", label: "1. 초안·제목", shortDesc: "AI 초안 생성 및 표지 제목" },
+  { key: "content", label: "2. 내용 다듬기", shortDesc: "시장 브리핑과 추천 매물" },
+  { key: "send", label: "3. 보내기", shortDesc: "카톡 전달 및 이메일 발송" },
 ] as const;
+
+const HISTORY_STEP_TAB = {
+  key: "history" as const,
+  label: "발송 기록",
+  shortDesc: "발송 내역 · 열람 확인 · 구독자",
+};
 
 function MagazineEditorWorkspace() {
   const s = useNewsletterStudioDraftState();
@@ -296,53 +301,71 @@ function MagazineEditorWorkspace() {
           {(() => {
             return (
               <>
-                <div
-                  role="tablist"
-                  aria-label="뉴스레터 작성 4단계"
-                  className="grid w-full grid-cols-2 sm:grid-cols-4 gap-1 rounded-lg border border-[#CBD5E1] bg-slate-200/75 p-1"
-                >
-                  {STEP_TABS.map((tab) => {
-                    const selected = s.activeStep === tab.key;
-                    const isStaleContentDraft =
-                      tab.key === "content" && isContentStaleBanner;
-                    const isDone =
-                      tab.key === "title"
-                        ? s.headline.trim().length > 0
-                        : tab.key === "content"
-                          ? isAllEnabledContentAuthored && !isStaleContentDraft
-                          : tab.key === "send"
-                            ? s.isPublished && s.saveState === "saved"
-                            : false;
-                    return (
-                      <button
-                        key={tab.key}
-                        type="button"
-                        role="tab"
-                        id={`newsletter-tab-${tab.key}`}
-                        aria-selected={selected}
-                        aria-controls={`newsletter-panel-${tab.key}`}
-                        data-testid={`step-tab-${tab.key}`}
-                        onClick={() => s.handleSelectStep(tab.key)}
-                        className={`min-h-[44px] rounded-md px-2.5 py-1.5 text-sm font-bold transition-colors flex items-center justify-center gap-1 overflow-hidden cursor-pointer ${
-                          selected
-                            ? "bg-white text-[#0F172A] shadow-2xs border border-[#CBD5E1]"
-                            : "text-[#475569] hover:text-[#0F172A] hover:bg-white/60 border border-transparent"
-                        }`}
-                      >
-                        <span className="truncate">{tab.label}</span>
-                        {isStaleContentDraft ? (
-                          <span
-                            aria-hidden="true"
-                            className="inline-block h-2 w-2 rounded-full bg-amber-500 shrink-0"
-                          />
-                        ) : isDone ? (
-                          <span className="text-[#047857] shrink-0" aria-label="완료">
-                            ✓<span className="sr-only">완료</span>
-                          </span>
-                        ) : null}
-                      </button>
-                    );
-                  })}
+                <div className="flex flex-wrap sm:flex-nowrap items-stretch gap-1.5">
+                  <div
+                    role="tablist"
+                    aria-label="뉴스레터 작성 3단계"
+                    className="grid flex-1 grid-cols-3 gap-1 rounded-lg border border-[#CBD5E1] bg-slate-200/75 p-1"
+                  >
+                    {PRIMARY_STEP_TABS.map((tab) => {
+                      const selected = s.activeStep === tab.key;
+                      const isStaleContentDraft =
+                        tab.key === "content" && isContentStaleBanner;
+                      const isDone =
+                        tab.key === "title"
+                          ? s.headline.trim().length > 0
+                          : tab.key === "content"
+                            ? isAllEnabledContentAuthored && !isStaleContentDraft
+                            : tab.key === "send"
+                              ? s.isPublished && s.saveState === "saved"
+                              : false;
+                      return (
+                        <button
+                          key={tab.key}
+                          type="button"
+                          role="tab"
+                          id={`newsletter-tab-${tab.key}`}
+                          aria-selected={selected}
+                          aria-controls={`newsletter-panel-${tab.key}`}
+                          data-testid={`step-tab-${tab.key}`}
+                          onClick={() => s.handleSelectStep(tab.key)}
+                          className={`min-h-[44px] rounded-md px-2.5 py-1.5 text-sm font-bold transition-colors flex items-center justify-center gap-1 overflow-hidden cursor-pointer ${
+                            selected
+                              ? "bg-white text-slate-900 shadow-2xs border border-[#CBD5E1]"
+                              : "text-[#475569] hover:text-slate-900 hover:bg-white/60 border border-transparent"
+                          }`}
+                        >
+                          <span className="truncate">{tab.label}</span>
+                          {isStaleContentDraft ? (
+                            <span
+                              aria-hidden="true"
+                              className="inline-block h-2 w-2 rounded-full bg-amber-500 shrink-0"
+                            />
+                          ) : isDone ? (
+                            <span className="text-[#047857] shrink-0" aria-label="완료">
+                              ✓<span className="sr-only">완료</span>
+                            </span>
+                          ) : null}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <button
+                    type="button"
+                    role="tab"
+                    id="newsletter-tab-history"
+                    aria-selected={s.activeStep === "history"}
+                    aria-controls="newsletter-panel-history"
+                    data-testid="step-tab-history"
+                    onClick={() => s.handleSelectStep(HISTORY_STEP_TAB.key)}
+                    className={`min-h-[44px] rounded-lg border px-3 py-1.5 text-sm font-bold transition-colors flex items-center justify-center gap-1 shrink-0 whitespace-nowrap cursor-pointer ${
+                      s.activeStep === "history"
+                        ? "border-[#1D4ED8] bg-blue-50 text-[#1E3A8A]"
+                        : "border-[#CBD5E1] bg-white text-[#475569] hover:bg-[#F8FAFC]"
+                    }`}
+                  >
+                    <span>{HISTORY_STEP_TAB.label}</span>
+                  </button>
                 </div>
                 {isContentStaleBanner && (
                   <div
@@ -464,6 +487,7 @@ function MagazineEditorWorkspace() {
             yearMonthLabel={s.autoMeta.yearMonthLabel}
             brokerName={s.brokerName}
             headline={s.headline}
+            aiAlternativeHeadlines={s.aiAlternativeHeadlines}
             summary={s.summary}
             briefingTitle={s.briefingTitle}
             briefingBody={s.briefingBody}
@@ -565,6 +589,9 @@ function MagazineEditorWorkspace() {
               const nextHeadline = formatSingleLineTitle(next.headline, 50);
               const nextBriefing = formatMarketBriefingThreeBullets(next.briefingBody);
               s.setHeadline(nextHeadline);
+              s.setAiAlternativeHeadlines(
+                Array.isArray(next.alternativeHeadlines) ? next.alternativeHeadlines : [],
+              );
               s.setSummary("");
               s.setBriefingTitle("");
               s.setBriefingBody(nextBriefing);

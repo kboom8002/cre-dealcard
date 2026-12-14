@@ -28,6 +28,7 @@ import {
   stripInternalTestPrefix,
   summarizeBuildingInboxScope,
 } from "./inbox-types";
+import type { BrokerActionQueueItem } from "@/domain/inbox/action-queue";
 
 export interface InboxBuildingContextProp {
   id: string;
@@ -77,6 +78,8 @@ export interface InboxListColumnProps {
   onViewBuildingInquiries?: () => void;
   includeArchived?: boolean;
   onToggleIncludeArchived?: () => void;
+  actionQueue?: readonly BrokerActionQueueItem[];
+  actionQueueByThreadId?: ReadonlyMap<string, BrokerActionQueueItem>;
 }
 
 const CRM_FILTER_CHIPS: ReadonlyArray<{
@@ -122,6 +125,8 @@ export function InboxListColumn({
   onViewBuildingInquiries,
   includeArchived = false,
   onToggleIncludeArchived,
+  actionQueue = [],
+  actionQueueByThreadId,
 }: InboxListColumnProps) {
   const [mobileExtraOpen, setMobileExtraOpen] = React.useState(false);
 
@@ -184,10 +189,27 @@ export function InboxListColumn({
           onClear: () => onFilterChange("all"),
         },
       ]
+    : activeFilter === "action_queue"
+    ? [
+        {
+          key: "action_queue",
+          label: "오늘 할 일만",
+          onClear: () => onFilterChange("registered"),
+        },
+      ]
     : [];
+
+  const actionQueueCount = actionQueue.length;
 
   const listControls = (
     <>
+      <p
+        data-testid="inbox-purpose-subtitle"
+        className="text-sm font-semibold text-[#475569] break-keep"
+      >
+        오늘 연락할 고객과 보낼 자료를 처리하는 곳
+      </p>
+
       {/* 1열 최상단 트리아지 요약: 회신할 요청 / 오늘 다시 연락 / 익명 매물 반응 (INBOX-08, INBOX-20) */}
       {scopeThreads.length > 0 && (
         <div
@@ -441,6 +463,34 @@ export function InboxListColumn({
         })}
       </div>
 
+      {/* 오늘 할 일 우선 필터 칩 (V-I01) */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <button
+          type="button"
+          data-testid="inbox-filter-chip-action-queue"
+          aria-pressed={activeFilter === "action_queue"}
+          onClick={() =>
+            onFilterChange(activeFilter === "action_queue" ? "registered" : "action_queue")
+          }
+          className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-md border px-3 py-1 text-sm font-bold transition-colors cursor-pointer whitespace-nowrap ${
+            activeFilter === "action_queue"
+              ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
+              : "border-[#BFDBFE] bg-blue-50/70 text-[#1E3A8A] hover:bg-blue-100/70"
+          }`}
+        >
+          <span>⚡ 오늘 할 일</span>
+          <span
+            className={`rounded-full px-1.5 py-0.5 text-sm font-extrabold ${
+              activeFilter === "action_queue"
+                ? "bg-white/20 text-white"
+                : "bg-white text-[#1D4ED8]"
+            }`}
+          >
+            {actionQueueCount}
+          </span>
+        </button>
+      </div>
+
       {/* 검색창 */}
       <div className="relative">
         <label htmlFor="inbox-search-input" className="sr-only">
@@ -658,6 +708,25 @@ export function InboxListColumn({
               </button>
             </div>
           </div>
+        ) : activeFilter === "action_queue" && filteredThreads.length === 0 ? (
+          <div
+            data-testid="inbox-action-queue-empty"
+            className="rounded-lg border border-[#CBD5E1] bg-white p-5 text-center space-y-3"
+          >
+            <p className="text-base font-bold text-[#0F172A] break-keep">
+              오늘 급히 처리할 요청·약속이 없습니다
+            </p>
+            <p className="text-sm text-[#475569] break-keep">
+              등록 고객 목록에서 최근 상담 내역을 확인하거나 새 고객을 등록해 자료를 보내 보세요.
+            </p>
+            <button
+              type="button"
+              onClick={() => onFilterChange("registered")}
+              className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-[#CBD5E1] bg-white px-4 py-2 text-sm font-bold text-[#334155] hover:bg-slate-50 cursor-pointer"
+            >
+              등록 고객 전체 보기
+            </button>
+          </div>
         ) : filteredThreads.length === 0 ? (
           <div
             data-testid="inbox-filtered-empty-state"
@@ -728,6 +797,7 @@ export function InboxListColumn({
             ariaLabel="고객 목록"
             renderRow={(item) => {
               const statusBadge = getInboxStatusBadge(item);
+              const queueItem = actionQueueByThreadId?.get(item.id);
               const isAnon = isAnonymousViewerThread(item);
               const displayTitle = getInboxThreadDisplayTitle(item);
               const disambiguator = getInboxThreadDisambiguator(item, threads);
@@ -769,8 +839,22 @@ export function InboxListColumn({
                         : "",
                   ].filter(Boolean);
               const metaNode =
-                cleanCompany || trailingParts.length > 0 ? (
+                queueItem || cleanCompany || trailingParts.length > 0 ? (
                   <>
+                    {queueItem && (
+                      <span
+                        data-testid={`inbox-action-reason-${item.id}`}
+                        className={`inline-flex items-center rounded border px-1.5 py-0.5 text-sm font-bold mr-1 ${
+                          queueItem.priority === 1
+                            ? "border-amber-300 bg-amber-50 text-amber-950"
+                            : queueItem.priority === 2
+                            ? "border-blue-300 bg-blue-50 text-[#1E3A8A]"
+                            : "border-slate-300 bg-slate-100 text-[#1E293B]"
+                        }`}
+                      >
+                        {queueItem.reasonBadge}
+                      </span>
+                    )}
                     {!isAnon && cleanCompany ? (
                       <span className="font-semibold text-[#334155]">
                         🏢 {cleanCompany}
@@ -813,6 +897,7 @@ export function InboxListColumn({
             const showBounceBadge =
               item.emailDeliveryStatus === "bounced" ||
               item.emailDeliveryStatus === "complained";
+            const queueItem = actionQueueByThreadId?.get(item.id);
             const hotTagLabel = prioritySignal?.isPriority
               ? item.openCount >= 2
                 ? `🔥 ${item.openCount}회 열람`
@@ -903,8 +988,22 @@ export function InboxListColumn({
                         ? `${formatPhoneKo(item.clientPhone)} · ${stripInternalTestPrefix(item.buildingTitle || "") || item.buildingTitle}`
                         : stripInternalTestPrefix(item.buildingTitle || "") || item.buildingTitle}
                     </p>
-                    {(metaTags.length > 0 || (!isAnon && (item.clientCompany?.trim() || item.clientEmail?.trim()))) && (
+                    {(queueItem || metaTags.length > 0 || (!isAnon && (item.clientCompany?.trim() || item.clientEmail?.trim()))) && (
                       <div className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-[#475569]">
+                        {queueItem && (
+                          <span
+                            data-testid={`inbox-action-reason-${item.id}`}
+                            className={`inline-flex items-center rounded border px-1.5 py-0.5 text-sm font-bold ${
+                              queueItem.priority === 1
+                                ? "border-amber-300 bg-amber-50 text-amber-950"
+                                : queueItem.priority === 2
+                                ? "border-blue-300 bg-blue-50 text-[#1E3A8A]"
+                                : "border-slate-300 bg-slate-100 text-[#1E293B]"
+                            }`}
+                          >
+                            {queueItem.reasonBadge}
+                          </span>
+                        )}
                         {!isAnon && item.clientCompany?.trim() && (
                           <span className="inline-flex items-center rounded border border-[#CBD5E1] bg-[#F8FAFC] px-1.5 py-0.5 text-sm font-semibold text-[#334155]">
                             🏢 {item.clientCompany.trim()}

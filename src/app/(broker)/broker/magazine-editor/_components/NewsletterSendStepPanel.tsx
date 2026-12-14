@@ -495,24 +495,104 @@ export function NewsletterSendStepPanel({
         />
       </div>
 
-      {/* 2. 어떻게 보낼까요? */}
+      {/* 2. 전달 방법 2갈래: ① 카톡으로 직접 전달 vs ② 구독자 이메일 발송 */}
       <section
         aria-label="2. 발송 방식"
         className="rounded-[10px] border border-[#CBD5E1] bg-white overflow-hidden text-[#1D1D1F]"
       >
-        <div className="bg-[#F8FAFC] border-b border-[#E2E8F0] px-4 py-3">
+        <div className="bg-[#F8FAFC] border-b border-[#E2E8F0] px-4 py-3 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-base font-bold text-[#1D1D1F]">
-            2. 발송 방식 및 공유
+            2. 전달 방식 선택 (카톡 전달 · 이메일 발송)
           </h3>
+          <span className="text-sm font-medium text-[#515154]">
+            원하는 경로 한 가지를 바로 실행하세요
+          </span>
         </div>
 
-        <div className="p-4 space-y-3.5">
+        <div className="p-4 space-y-4">
+          {/* ① 카톡으로 직접 전달 카드 */}
           <div
-            role="radiogroup"
-            aria-label="발송 방식 선택"
-            data-testid="send-mode-selector"
-            className="grid grid-cols-1 sm:grid-cols-3 gap-2.5"
+            data-testid="send-channel-kakao-card"
+            className="rounded-xl border border-amber-300/90 bg-[#FFFDF5] p-3.5 space-y-3"
           >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-base font-extrabold text-[#1D1D1F]">
+                ① 카톡으로 직접 전달
+              </p>
+              <span className="text-sm font-semibold text-[#515154]">
+                공개 링크를 만들고 인사말과 함께 바로 복사
+              </span>
+            </div>
+            <div className={`grid grid-cols-1 ${onCopyKakaoGreeting ? "sm:grid-cols-3" : "sm:grid-cols-2"} gap-2.5`}>
+              <button
+                type="button"
+                data-testid="kakao-share-btn"
+                onClick={onKakaoGreetingOrShare}
+                className="min-h-[48px] rounded-md bg-[#FEE500] border border-[#EAB308]/40 px-4 py-2.5 text-base font-bold text-[#191919] hover:bg-[#F7DE00] flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <MessageCircle className="h-5 w-5" aria-hidden="true" />
+                <span>
+                  {resolvedOriginState === "published_dirty"
+                    ? "기존 공개본 카톡 공유"
+                    : "카톡으로 공유"}
+                </span>
+              </button>
+
+              {onCopyKakaoGreeting && (
+                <button
+                  type="button"
+                  data-testid="copy-kakao-greeting-btn"
+                  onClick={onCopyKakaoGreeting}
+                  className="min-h-[48px] rounded-md border border-[#CBD5E1] bg-white px-4 py-2.5 text-base font-bold text-[#1D1D1F] hover:bg-[#F8FAFC] flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Copy className="h-5 w-5" aria-hidden="true" />
+                  <span>
+                    {resolvedOriginState === "published_dirty"
+                      ? "기존 공개본 인사말 복사"
+                      : resolvedOriginState === "private_draft"
+                        ? "공개하고 인사말·링크 복사"
+                        : "인사말 + 링크 복사"}
+                  </span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                data-testid="copy-link-btn"
+                onClick={onCopyLink}
+                className="min-h-[48px] rounded-md border border-[#CBD5E1] bg-white px-4 py-2.5 text-base font-bold text-[#1D1D1F] hover:bg-[#F8FAFC] flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Copy className="h-5 w-5" aria-hidden="true" />
+                <span>
+                  {resolvedOriginState === "published_dirty"
+                    ? "기존 공개본 링크 복사"
+                    : resolvedOriginState === "private_draft"
+                      ? "공개하고 링크 복사"
+                      : "링크 복사"}
+                </span>
+              </button>
+            </div>
+          </div>
+
+          {/* ② 구독자 이메일 발송 · 웹 링크 발행 카드 */}
+          <div
+            data-testid="send-channel-email-card"
+            className="rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] p-3.5 space-y-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-base font-extrabold text-[#1D1D1F]">
+                ② 구독자 이메일 발송 · 웹 링크 발행
+              </p>
+              <span className="text-sm font-semibold text-[#515154]">
+                지금 보내기 · 오전 08:30 예약 · 웹만 공개
+              </span>
+            </div>
+            <div
+              role="radiogroup"
+              aria-label="발송 방식 선택"
+              data-testid="send-mode-selector"
+              className="grid grid-cols-1 sm:grid-cols-3 gap-2.5"
+            >
             {SEND_MODE_OPTIONS.map((opt) => {
               const selected = sendMode === opt.id;
               const Icon =
@@ -558,10 +638,11 @@ export function NewsletterSendStepPanel({
             </p>
           )}
           {sendMode === "web_only" && (
-            <p className="rounded-md border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-2 text-sm font-semibold text-[#334155]">
+            <p className="rounded-md border border-[#CBD5E1] bg-white px-3 py-2 text-sm font-semibold text-[#334155]">
               웹 링크만 발행 선택됨: 이메일을 보내지 않고 공개 독자 링크만 생성합니다.
             </p>
           )}
+          </div>
 
           {isPastPublished && onChangeRepublishAsToday && (
             <div
@@ -637,57 +718,7 @@ export function NewsletterSendStepPanel({
             </div>
           )}
 
-          <div className={`grid grid-cols-1 ${onCopyKakaoGreeting ? "sm:grid-cols-3" : "sm:grid-cols-2"} gap-2.5`}>
-            <button
-              type="button"
-              data-testid="kakao-share-btn"
-              onClick={onKakaoGreetingOrShare}
-              className="min-h-[48px] rounded-md bg-[#FEE500] border border-[#EAB308]/40 px-4 py-2.5 text-base font-bold text-[#191919] hover:bg-[#F7DE00] flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <MessageCircle className="h-5 w-5" aria-hidden="true" />
-              <span>
-                {resolvedOriginState === "published_dirty"
-                  ? "기존 공개본 카톡 공유"
-                  : "카톡으로 공유"}
-              </span>
-            </button>
-
-            {onCopyKakaoGreeting && (
-              <button
-                type="button"
-                data-testid="copy-kakao-greeting-btn"
-                onClick={onCopyKakaoGreeting}
-                className="min-h-[48px] rounded-md border border-[#CBD5E1] bg-white px-4 py-2.5 text-base font-bold text-[#1D1D1F] hover:bg-[#F8FAFC] flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <Copy className="h-5 w-5" aria-hidden="true" />
-                <span>
-                  {resolvedOriginState === "published_dirty"
-                    ? "기존 공개본 인사말 복사"
-                    : resolvedOriginState === "private_draft"
-                      ? "공개하고 인사말·링크 복사"
-                      : "인사말 + 링크 복사"}
-                </span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              data-testid="copy-link-btn"
-              onClick={onCopyLink}
-              className="min-h-[48px] rounded-md border border-[#CBD5E1] bg-white px-4 py-2.5 text-base font-bold text-[#1D1D1F] hover:bg-[#F8FAFC] flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <Copy className="h-5 w-5" aria-hidden="true" />
-              <span>
-                {resolvedOriginState === "published_dirty"
-                  ? "기존 공개본 링크 복사"
-                  : resolvedOriginState === "private_draft"
-                    ? "공개하고 링크 복사"
-                    : "링크 복사"}
-              </span>
-            </button>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-200/70">
             {resolvedOriginState === "private_draft" && (
               <>
                 <button

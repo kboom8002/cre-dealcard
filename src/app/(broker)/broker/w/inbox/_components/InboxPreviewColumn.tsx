@@ -178,11 +178,19 @@ export function InboxPreviewColumn({
             onUpdateCallbackStatus={onUpdateCallbackStatus}
           />
 
-          {/* 2. 고객 CRM 요약 카드 */}
-          <div
-            data-testid="inbox-client-summary-card"
-            className="space-y-3 rounded-[10px] border border-[#CBD5E1] bg-white p-4"
+          {/* 2. 접이식 고객 상세 정보 · 연락처 (Col 2와 중복 방지, 기본 접힘) */}
+          <details
+            data-testid="inbox-client-summary-disclosure"
+            className="rounded-[10px] border border-[#CBD5E1] bg-white"
           >
+            <summary className="flex min-h-[44px] cursor-pointer items-center justify-between px-4 py-2.5 text-sm font-bold text-[#334155] list-none">
+              <span>고객 상세 정보 · 연락처</span>
+              <span aria-hidden="true">▾</span>
+            </summary>
+            <div
+              data-testid="inbox-client-summary-card"
+              className="space-y-3 border-t border-[#E2E8F0] p-4"
+            >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-base font-bold text-[#1D1D1F]">
                 고객 요약
@@ -476,7 +484,8 @@ export function InboxPreviewColumn({
                 )}
               </div>
             )}
-          </div>
+            </div>
+          </details>
 
           {/* 3. 접이식 전용 링크 잠금 · 수치 정정 관리 */}
           <details

@@ -189,7 +189,15 @@ export function useNewsletterStudioDraftState() {
   const explicitUrlStepOnMountRef = useRef<boolean>(
     Boolean(resolveMagazineQueryAction(searchParams).step),
   );
-  const [cadence, setCadence] = useState<NewsletterCadence>("monthly");
+  const rawQueryCadence = searchParams?.get?.("cadence");
+  const initialCadence: NewsletterCadence =
+    rawQueryCadence === "daily" ||
+    rawQueryCadence === "weekly" ||
+    rawQueryCadence === "monthly"
+      ? rawQueryCadence
+      : "weekly";
+  const [cadence, setCadence] = useState<NewsletterCadence>(initialCadence);
+  const [aiAlternativeHeadlines, setAiAlternativeHeadlines] = useState<string[]>([]);
   const [issueDateStr, setIssueDateStr] = useState<string>(() => todayKst());
   const [editionCadenceFilter, setEditionCadenceFilter] = useState<
     NewsletterCadence | "special" | "all"
@@ -251,7 +259,7 @@ export function useNewsletterStudioDraftState() {
   const [newsPool, setNewsPool] = useState<NewsPoolItem[]>(() => [...CURATED_CHANNEL_POOL]);
   const [unitIssues, setUnitIssues] = useState<AxiosUnitIssue[]>(() =>
     clusterArticlesIntoFiveIssues(CURATED_CHANNEL_POOL, {
-      cadence: "monthly",
+      cadence: initialCadence,
       preferredRegions: DEFAULT_PREFERRED_REGIONS,
       preferredChannels: DEFAULT_PREFERRED_CHANNELS,
       toneStance: "neutral",
@@ -267,7 +275,7 @@ export function useNewsletterStudioDraftState() {
   const [selectedDealIds, setSelectedDealIds] = useState<string[]>([]);
   const [dealComments, setDealComments] = useState<Record<string, string>>({});
   const [sections, setSections] = useState<{ id: string; enabled: boolean }[]>(() =>
-    buildDefaultEditorSections("monthly"),
+    buildDefaultEditorSections(initialCadence),
   );
   const [targetSegment, setTargetSegment] = useState<NewsletterTargetSegment>("all");
   const [editions, setEditions] = useState<SavedEditionSummary[]>([]);
@@ -2460,6 +2468,8 @@ export function useNewsletterStudioDraftState() {
     brokerPhone,
     headline,
     setHeadline,
+    aiAlternativeHeadlines,
+    setAiAlternativeHeadlines,
     summary,
     setSummary,
     briefingTitle,

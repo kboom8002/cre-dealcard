@@ -46,6 +46,7 @@ const MemoImportModal = dynamic(
 );
 import {
   classifyDealCardOriginGroup,
+  extractMemoExactAddressAndPrice,
   isDealCandidateMemo,
   parseMemoIntoCard4,
   resolveLinkedImTarget,
@@ -177,17 +178,23 @@ function hydrateDealCardItem(raw: HydratedDealCardItem): HydratedDealCardItem {
           ...(ensuredPublishedCard4 ? { publishedCard4: ensuredPublishedCard4 } : {}),
         }
       : base;
-  const iso = isValidIsoTimestamp(withPub.updatedAtIso)
-    ? withPub.updatedAtIso
-    : isValidIsoTimestamp(withPub.updatedAt)
-    ? withPub.updatedAt
+  const derivedExactAddr =
+    !withPub.exactAddress && typeof withPub.memoText === "string" && withPub.memoText.trim()
+      ? extractMemoExactAddressAndPrice(withPub.memoText).exactAddress
+      : undefined;
+  const withExactAddr =
+    derivedExactAddr ? { ...withPub, exactAddress: derivedExactAddr } : withPub;
+  const iso = isValidIsoTimestamp(withExactAddr.updatedAtIso)
+    ? withExactAddr.updatedAtIso
+    : isValidIsoTimestamp(withExactAddr.updatedAt)
+    ? withExactAddr.updatedAt
     : undefined;
-  if (!iso) return withPub;
-  if (withPub.updatedAt === iso && withPub.updatedAtIso === iso) {
-    return withPub;
+  if (!iso) return withExactAddr;
+  if (withExactAddr.updatedAt === iso && withExactAddr.updatedAtIso === iso) {
+    return withExactAddr;
   }
   return {
-    ...withPub,
+    ...withExactAddr,
     updatedAt: iso,
     updatedAtIso: iso,
   };
@@ -1366,6 +1373,10 @@ function DealCardsWorkspaceInner() {
           ...(matchedItem?.internalCode !== undefined
             ? { internalCode: matchedItem.internalCode }
             : {}),
+          ...(matchedItem?.exactAddress !== undefined
+            ? { exactAddress: matchedItem.exactAddress }
+            : {}),
+          ...(matchedItem?.pnu !== undefined ? { pnu: matchedItem.pnu } : {}),
         }),
       });
       if (!res.ok) {
@@ -2725,7 +2736,12 @@ function DealCardsWorkspaceInner() {
   }, [handleFlushSave, handleMarkSent, showUndoToast]);
 
   const handlePrivateMetaChange = useCallback(
-    (patch: { managementName?: string; internalCode?: string }) => {
+    (patch: {
+      managementName?: string;
+      internalCode?: string;
+      exactAddress?: string;
+      pnu?: string;
+    }) => {
       const targetId = resolvedActiveIdRef.current;
       if (!targetId) return;
       userEditedIdsRef.current.add(targetId);
@@ -2740,6 +2756,10 @@ function DealCardsWorkspaceInner() {
                 ...(patch.internalCode !== undefined
                   ? { internalCode: patch.internalCode }
                   : {}),
+                ...(patch.exactAddress !== undefined
+                  ? { exactAddress: patch.exactAddress }
+                  : {}),
+                ...(patch.pnu !== undefined ? { pnu: patch.pnu } : {}),
               }
             : it
         );
@@ -2754,6 +2774,60 @@ function DealCardsWorkspaceInner() {
     },
     [performServerSave, persistItems]
   );
+
+  const [isCreatingLinkedIm, setIsCreatingLinkedIm] = useState(false);
+  const [imCreateError, setImCreateError] = useState<string | null>(null);
+
+  const handleCreateLinkedIm = useCallback(async () => {
+    if (isCreatingLinkedIm) return;
+    const cardId = resolvedActiveIdRef.current;
+    if (!cardId) return;
+    setImCreateError(null);
+    setIsCreatingLinkedIm(true);
+    try {
+      const currentItem = itemsRef.current.find(
+        (it) =>
+          it.id === cardId ||
+          (it as HydratedDealCardItem).canonicalId === cardId ||
+          (it as HydratedDealCardItem).buildingId === cardId
+      ) as HydratedDealCardItem | undefined;
+      const needsFlush =
+        !syncedServerIds.has(cardId) ||
+        autosaveRef.current.dirty ||
+        autosaveRef.current.status === "saving";
+      if (needsFlush) {
+        const savedOk = await autosaveRef.current.flush().catch(() => false);
+        if (!savedOk) {
+          setImCreateError("딜카드 저장에 실패해 IM을 생성하지 못했습니다. 다시 시도해 주세요.");
+          return;
+        }
+      }
+      const res = await fetch("/api/broker/workspace/im/from-dealcard", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          dealcardId: currentItem?.canonicalId || currentItem?.id || cardId,
+          buildingId: currentItem?.buildingId || currentItem?.id || cardId,
+          ...(currentItem?.exactAddress?.trim()
+            ? { exactAddress: currentItem.exactAddress.trim() }
+            : {}),
+          ...(currentItem?.pnu?.trim() ? { pnu: currentItem.pnu.trim() } : {}),
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok || !data?.redirectHref) {
+        setImCreateError(
+          data?.error || "IM을 생성하지 못했습니다. 잠시 후 다시 시도해 주세요."
+        );
+        return;
+      }
+      router.push(String(data.redirectHref));
+    } catch {
+      setImCreateError("네트워크 오류로 IM을 생성하지 못했습니다. 다시 시도해 주세요.");
+    } finally {
+      setIsCreatingLinkedIm(false);
+    }
+  }, [isCreatingLinkedIm, router, syncedServerIds]);
 
   const handleLogDelivery = useCallback(
     async (recipientNote?: string) => {
@@ -3859,7 +3933,14 @@ function DealCardsWorkspaceInner() {
       onNewMemoFromMissing={handleCreateNew}
       managementName={activeItem?.managementName || ""}
       internalCode={activeItem?.internalCode || ""}
+      exactAddress={activeItem?.exactAddress || ""}
+      pnu={activeItem?.pnu || ""}
       onPrivateMetaChange={handlePrivateMetaChange}
+      isCreatingIm={isCreatingLinkedIm}
+      imCreateError={imCreateError}
+      onCreateLinkedIm={() => {
+        void handleCreateLinkedIm();
+      }}
       selectiveApplyPrompt={selectiveApplyPrompt}
       onLogDelivery={handleLogDelivery}
       returnToPreSendLabel={returnToPreSendLabel}

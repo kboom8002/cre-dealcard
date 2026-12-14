@@ -9,6 +9,10 @@ import {
   rankFloorTopDown,
   type BuildingRegisterFloorItem,
 } from "@/components/workspace/RentRollGrid";
+import {
+  consolidateRegisterFloorsForRentRoll,
+  mergeRentRollWithLedgerFloors,
+} from "@/lib/rent-roll/ledger-floor-reconciler";
 import type { RentRollRowItem } from "@/lib/rent-roll/tsv-parser";
 import { formatKoreanCurrencyReadout, normalizeFloorName } from "@/lib/rent-roll/tsv-parser";
 import { formatPriceRange } from "@/lib/deal-card/price-band";
@@ -214,6 +218,33 @@ function ImWorkspaceInner() {
   const [isRentRollImportOpen, setIsRentRollImportOpen] = useState(false);
   const [rentRollSubTab, setRentRollSubTab] = useState<"actual" | "expected">("actual");
   const [activeRentRollRowId, setActiveRentRollRowId] = useState<string | null>(null);
+  const [pendingLedgerFloorMerge, setPendingLedgerFloorMerge] = useState<{
+    mergedRows: RentRollRowItem[];
+    addedFloors: string[];
+    missingFloors: string[];
+    ledgerCount: number;
+  } | null>(null);
+  const [areaDisplayUnit, setAreaDisplayUnit] = useState<"sqm" | "pyeong">("sqm");
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("credeal-rentroll-area-unit-v1");
+      if (saved === "pyeong" || saved === "sqm") {
+        setAreaDisplayUnit(saved);
+      }
+    } catch {
+      // ignore storage failure
+    }
+  }, []);
+
+  const handleAreaDisplayUnitChange = useCallback((nextUnit: "sqm" | "pyeong") => {
+    setAreaDisplayUnit(nextUnit);
+    try {
+      window.localStorage.setItem("credeal-rentroll-area-unit-v1", nextUnit);
+    } catch {
+      // ignore storage failure
+    }
+  }, []);
   const [resumeNotice, setResumeNotice] = useState<string | null>(null);
   const [exportEditionScope, setExportEditionScope] = useState<"draft" | "published">("draft");
   const [postureMismatchWarning, setPostureMismatchWarning] = useState<boolean>(false);
@@ -503,6 +534,7 @@ function ImWorkspaceInner() {
     const nextRentRoll = item.rentRoll || generateFloorScaffolding(3, 1);
     latestRentRollRef.current = nextRentRoll;
     setRentRoll(nextRentRoll);
+    setPendingLedgerFloorMerge(null);
     setExpectedRentRoll(item.expectedRentRoll || []);
     setRentRollMeta(item.rentRollMeta);
     setExpectedRentRollMeta(item.expectedRentRollMeta);
@@ -1475,6 +1507,14 @@ function ImWorkspaceInner() {
         const liveRentRoll = isStillSelected
           ? latestRentRollRef.current
           : itemsRef.current.find((it) => it.id === targetId)?.rentRoll || originRentRoll;
+        const ledgerFloors = Array.isArray(data.floors) ? data.floors : undefined;
+        const ledgerAbove = Number(data.floorsAbove) || 0;
+        const ledgerBelow = Number(data.floorsBelow) || 0;
+        const ledgerRows = consolidateRegisterFloorsForRentRoll(
+          ledgerFloors,
+          ledgerAbove,
+          ledgerBelow,
+        );
 
         if (isSampleOrigin && isDifferentFromSample) {
           if (originPrice === 950000) {
@@ -1485,14 +1525,18 @@ function ImWorkspaceInner() {
             patch.askingPriceManwon = 0;
           }
           if (liveRentRoll.some((r) => r.id === "r-b1")) {
-            const freshRows = generateFloorScaffolding(
-              Number(data.floorsAbove) || 3,
-              Number(data.floorsBelow) || 1,
-              Array.isArray(data.floors) ? data.floors : undefined
-            );
+            const freshRows =
+              ledgerRows.length > 0
+                ? ledgerRows
+                : generateFloorScaffolding(
+                    ledgerAbove || 3,
+                    ledgerBelow || 1,
+                    ledgerFloors,
+                  );
             if (isStillSelected) {
               latestRentRollRef.current = freshRows;
               setRentRoll(freshRows);
+              setPendingLedgerFloorMerge(null);
             }
             patch.rentRoll = freshRows;
           }
@@ -1513,20 +1557,45 @@ function ImWorkspaceInner() {
             patch.photoNames = [];
             patch.photos = [];
           }
+        } else if (ledgerRows.length > 0) {
+          const hasUserData = hasExistingRentRollData(liveRentRoll);
+          if (!hasUserData) {
+            if (isStillSelected) {
+              latestRentRollRef.current = ledgerRows;
+              setRentRoll(ledgerRows);
+              setPendingLedgerFloorMerge(null);
+            }
+            patch.rentRoll = ledgerRows;
+          } else {
+            const mergeRes = mergeRentRollWithLedgerFloors(liveRentRoll, ledgerRows);
+            if (
+              isStillSelected &&
+              (mergeRes.summary.addedFloors.length > 0 ||
+                mergeRes.summary.unmatchedFloors.length > 0)
+            ) {
+              setPendingLedgerFloorMerge({
+                mergedRows: mergeRes.rows,
+                addedFloors: mergeRes.summary.addedFloors,
+                missingFloors: mergeRes.summary.unmatchedFloors,
+                ledgerCount: ledgerRows.length,
+              });
+            }
+          }
         } else if (
           liveRentRoll.every(
             (r) => r.id.startsWith("scaffold-") && !r.depositManwon && !r.monthlyRentManwon
           ) &&
-          (Number(data.floorsAbove) > 0 || Number(data.floorsBelow) > 0 || (Array.isArray(data.floors) && data.floors.length > 0))
+          (ledgerAbove > 0 || ledgerBelow > 0 || (Array.isArray(ledgerFloors) && ledgerFloors.length > 0))
         ) {
           const freshRows = generateFloorScaffolding(
-            Number(data.floorsAbove) || 3,
-            Number(data.floorsBelow) || 1,
-            Array.isArray(data.floors) ? data.floors : undefined
+            ledgerAbove || 3,
+            ledgerBelow || 1,
+            ledgerFloors
           );
           if (isStillSelected) {
             latestRentRollRef.current = freshRows;
             setRentRoll(freshRows);
+            setPendingLedgerFloorMerge(null);
           }
           patch.rentRoll = freshRows;
         }
@@ -1575,6 +1644,50 @@ function ImWorkspaceInner() {
     showUndoToast({
       message: "빈 IM을 새로 열었어요. 건물 주소와 희망 매매가부터 적어 보세요.",
       variant: "success",
+    });
+  };
+
+  const handleUnifiedRentRollImport = (
+    nextRows: RentRollRowItem[],
+    sourceLabel?: string,
+  ) => {
+    if (nextRows.length === 0) return;
+    const targetId = currentItem?.id || selectedIdRef.current;
+    const prevRows = [...latestRentRollRef.current];
+    latestRentRollRef.current = nextRows;
+    setRentRoll(nextRows);
+    setPendingLedgerFloorMerge(null);
+    syncCurrentItemPatch({ rentRoll: nextRows }, targetId);
+    showUndoToast({
+      message: `${sourceLabel || "받은 자료"}에서 ${nextRows.length}개 호실을 반영했어요`,
+      undoAction: () => {
+        if (selectedIdRef.current === targetId) {
+          latestRentRollRef.current = prevRows;
+          setRentRoll(prevRows);
+        }
+        syncCurrentItemPatch({ rentRoll: prevRows }, targetId);
+      },
+    });
+  };
+
+  const handleApplyLedgerFloorMerge = () => {
+    if (!pendingLedgerFloorMerge) return;
+    const targetId = currentItem?.id || selectedIdRef.current;
+    const prevRows = [...latestRentRollRef.current];
+    const nextRows = pendingLedgerFloorMerge.mergedRows;
+    latestRentRollRef.current = nextRows;
+    setRentRoll(nextRows);
+    setPendingLedgerFloorMerge(null);
+    syncCurrentItemPatch({ rentRoll: nextRows }, targetId);
+    showUndoToast({
+      message: `공부 층 구성에 맞춰 ${nextRows.length}행으로 정리했어요`,
+      undoAction: () => {
+        if (selectedIdRef.current === targetId) {
+          latestRentRollRef.current = prevRows;
+          setRentRoll(prevRows);
+        }
+        syncCurrentItemPatch({ rentRoll: prevRows }, targetId);
+      },
     });
   };
 
@@ -3592,6 +3705,13 @@ function ImWorkspaceInner() {
             onToggleRentRollImport={() => setIsRentRollImportOpen((prev) => !prev)}
             onExcelRentRollImport={handleExcelRentRollImport}
             onExpectedExcelRentRollImport={handleExpectedExcelRentRollImport}
+            onUnifiedRentRollImport={handleUnifiedRentRollImport}
+            pendingLedgerFloorMerge={pendingLedgerFloorMerge}
+            onApplyLedgerFloorMerge={handleApplyLedgerFloorMerge}
+            onDismissLedgerFloorMerge={() => setPendingLedgerFloorMerge(null)}
+            areaDisplayUnit={areaDisplayUnit}
+            onChangeAreaDisplayUnit={handleAreaDisplayUnitChange}
+            onRequestAddressLookupFromRentRoll={() => setActiveEditorTab("specs")}
             compRows={brokerExtrasForm.compRows || []}
             onChangeCompRows={(nextCompRows) => {
               const nextForm = { ...brokerExtrasForm, compRows: nextCompRows };

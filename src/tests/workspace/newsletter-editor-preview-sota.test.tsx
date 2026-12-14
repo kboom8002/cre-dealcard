@@ -96,6 +96,11 @@ describe("P2 뉴스레터 에디터 미니멀리스트 인지 최적화 & 양방
     const causalityBar = await screen.findByTestId("preview-causality-bar");
     expect(causalityBar.getAttribute("data-lifecycle")).toBe("pre_generation");
 
+    // 월간 통계 섹션 DOM 순서 검증을 위해 월간 주기로 전환
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("quickstart-cadence-monthly"));
+    });
+
     const pregenCard = screen.getByTestId("newsletter-preview-pregeneration-card");
     expect(pregenCard.textContent).toContain("내 뉴스레터가 완성됩니다");
     expect(pregenCard.textContent).toContain("표지 제목");
@@ -159,6 +164,11 @@ describe("P2 뉴스레터 에디터 미니멀리스트 인지 최적화 & 양방
 
   it("3. 미리보기 항목 클릭 시 해당 에디터 탭 전환 및 정확한 입력칸 포커스(이슈 #3, 통계 #2, 중개사 프로필 안내)와 역방향 포커스 하이라이트가 동작한다", async () => {
     render(<MagazineEditorPage />);
+
+    // 월간 통계 클릭 검증을 위해 월간 주기로 전환
+    await act(async () => {
+      fireEvent.click(await screen.findByTestId("quickstart-cadence-monthly"));
+    });
 
     // 초기 탭은 ① 제목("title")
     expect(screen.getByTestId("step-tab-title").getAttribute("aria-selected")).toBe("true");

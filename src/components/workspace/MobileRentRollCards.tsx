@@ -31,25 +31,44 @@ export function parseManwonCellValue(raw: string | number): number {
   return Number.isFinite(num) && num > 0 ? Math.round(num * 10) / 10 : 0;
 }
 
-export function parseAreaCellValue(raw: string | number): number | undefined {
+export function parseAreaCellValue(
+  raw: string | number,
+  defaultUnit: "sqm" | "pyeong" = "sqm",
+): number | undefined {
   if (typeof raw === "number") {
-    return Number.isFinite(raw) && raw > 0 ? Math.round(raw * 100) / 100 : undefined;
+    if (!Number.isFinite(raw) || raw <= 0) return undefined;
+    const sqm = defaultUnit === "pyeong" ? raw * PYEONG_TO_SQM_V15 : raw;
+    return Math.round(sqm * 100) / 100;
   }
   const rawStr = String(raw ?? "").trim();
   if (!rawStr) return undefined;
-  const isPyeong = /평|\bpy\b/i.test(rawStr);
+  const explicitPyeong = /평|\bpy\b/i.test(rawStr);
+  const explicitSqm = /㎡|m²|m2/i.test(rawStr);
+  const usePyeong = explicitPyeong || (!explicitSqm && defaultUnit === "pyeong");
   const cleaned = rawStr.replace(/,/g, "").replace(/㎡|m²|m2|평|py|\s/gi, "").trim();
   if (!cleaned) return undefined;
   const num = parseFloat(cleaned);
   if (!Number.isFinite(num) || num <= 0) return undefined;
-  const sqm = isPyeong ? num * PYEONG_TO_SQM_V15 : num;
+  const sqm = usePyeong ? num * PYEONG_TO_SQM_V15 : num;
   return Math.round(sqm * 100) / 100;
+}
+
+export function formatAreaValueForDisplay(
+  areaSqm: number | undefined,
+  unit: "sqm" | "pyeong",
+): string {
+  if (typeof areaSqm !== "number" || !Number.isFinite(areaSqm) || areaSqm <= 0) return "";
+  if (unit === "pyeong") {
+    return String(Math.round((areaSqm / PYEONG_TO_SQM_V15) * 10) / 10);
+  }
+  return String(areaSqm);
 }
 
 export interface MobileRentRollCardsProps {
   rows: RentRollRowItem[];
   onChange: (rows: RentRollRowItem[]) => void;
   onAddFloor?: () => void;
+  areaDisplayUnit?: "sqm" | "pyeong";
   className?: string;
 }
 
@@ -57,6 +76,7 @@ export function MobileRentRollCards({
   rows,
   onChange,
   onAddFloor,
+  areaDisplayUnit = "sqm",
   className = "",
 }: MobileRentRollCardsProps) {
   const [activeFloorIndex, setActiveFloorIndex] = useState<number>(0);
@@ -275,8 +295,8 @@ export function MobileRentRollCards({
                     onClick={() => handleStatusChange(safeFloorIndex, st)}
                     className={`min-h-[48px] py-2.5 px-2 rounded-xl text-base font-bold border transition-all cursor-pointer ${
                       isSelected
-                        ? "bg-[#0F172A] text-white border-[#0F172A] shadow-sm"
-                        : "bg-[#FAF9F5] text-[#334155] border-[#CBD5E1] hover:bg-white"
+                        ? "bg-[#1E293B] text-white border-[#1E293B] shadow-sm"
+                        : "bg-[#F8FAFC] text-[#334155] border-[#CBD5E1] hover:bg-white"
                     }`}
                   >
                     {label}
@@ -367,18 +387,20 @@ export function MobileRentRollCards({
             </div>
           </div>
 
-          {/* Area (㎡) */}
+          {/* Area (㎡ or 평 based on areaDisplayUnit) */}
           <div>
             <div className="flex items-center justify-between mb-1">
               <label
                 htmlFor={`mobile-rr-area-${currentRowKey}`}
                 className="text-sm font-semibold text-[#334155]"
               >
-                임대면적(㎡)
+                {areaDisplayUnit === "pyeong" ? "임대면적(평)" : "임대면적(㎡)"}
               </label>
               {(currentFloor.areaSqm ?? 0) > 0 && (
                 <span className="text-sm font-bold text-[#1D4ED8]">
-                  약 {((currentFloor.areaSqm ?? 0) / PYEONG_TO_SQM_V15).toFixed(1)}평
+                  {areaDisplayUnit === "pyeong"
+                    ? `약 ${(currentFloor.areaSqm ?? 0).toFixed(1)}㎡`
+                    : `약 ${((currentFloor.areaSqm ?? 0) / PYEONG_TO_SQM_V15).toFixed(1)}평`}
                   {currentFloor.areaSqmIsProxy ? " · 전용기준" : ""}
                 </span>
               )}
@@ -391,22 +413,20 @@ export function MobileRentRollCards({
               value={
                 cellDraft?.key === `${currentRowKey}:areaSqm`
                   ? cellDraft.value
-                  : currentFloor.areaSqm
-                  ? String(currentFloor.areaSqm)
-                  : ""
+                  : formatAreaValueForDisplay(currentFloor.areaSqm, areaDisplayUnit)
               }
-              placeholder="숫자(㎡) 또는 '33평' 입력 시 자동 환산"
+              placeholder={areaDisplayUnit === "pyeong" ? "예: 30" : "예: 99.2"}
               onFocus={() =>
                 setCellDraft({
                   key: `${currentRowKey}:areaSqm`,
-                  value: currentFloor.areaSqm ? String(currentFloor.areaSqm) : "",
+                  value: formatAreaValueForDisplay(currentFloor.areaSqm, areaDisplayUnit),
                 })
               }
               onChange={(e) => {
                 const raw = e.target.value;
                 setCellDraft({ key: `${currentRowKey}:areaSqm`, value: raw });
                 handleUpdateRow(safeFloorIndex, {
-                  areaSqm: parseAreaCellValue(raw),
+                  areaSqm: parseAreaCellValue(raw, areaDisplayUnit),
                   areaPyeong: undefined,
                   areaSqmIsProxy: undefined,
                 });
@@ -414,7 +434,7 @@ export function MobileRentRollCards({
               onBlur={(e) => {
                 setCellDraft(null);
                 handleUpdateRow(safeFloorIndex, {
-                  areaSqm: parseAreaCellValue(e.target.value),
+                  areaSqm: parseAreaCellValue(e.target.value, areaDisplayUnit),
                   areaPyeong: undefined,
                   areaSqmIsProxy: undefined,
                 });

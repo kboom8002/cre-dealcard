@@ -38,9 +38,11 @@ export interface BuildingListItem {
   publishedHeadline?: string;
   /** 마지막으로 고객 공개 링크에 반영된 전체 Card4 스냅샷 (UX-04) */
   publishedCard4?: Card4Data | null;
-  /** 중개사 전용 비공개 내부 관리명 및 매물 코드 (공개 스냅샷에 절대 포함되지 않음, DEAL-13) */
+  /** 중개사 전용 비공개 내부 관리명·매물 코드·정확 지번/PNU (공개 스냅샷에 절대 포함되지 않음, DEAL-13 / V-D01) */
   managementName?: string;
   internalCode?: string;
+  exactAddress?: string;
+  pnu?: string;
   /** 중개사가 직접 남긴 전달 기록 (복사/창 열기만으로는 자동 기록하지 않음, DEAL-01/DEAL-23) */
   deliveryLogs?: Array<{ loggedAt: string; channel?: string; recipientNote?: string }>;
   /** 중개사 전용 비공개 원본 메모 — 고객 카톡·공유 링크(/dc/[id])·썸네일에는 절대 노출되지 않음 */

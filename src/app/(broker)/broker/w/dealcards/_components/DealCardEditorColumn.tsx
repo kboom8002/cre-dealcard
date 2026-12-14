@@ -44,7 +44,17 @@ export interface DealCardEditorColumnProps {
   onNewMemoFromMissing?: () => void;
   managementName?: string;
   internalCode?: string;
-  onPrivateMetaChange?: (patch: { managementName?: string; internalCode?: string }) => void;
+  exactAddress?: string;
+  pnu?: string;
+  onPrivateMetaChange?: (patch: {
+    managementName?: string;
+    internalCode?: string;
+    exactAddress?: string;
+    pnu?: string;
+  }) => void;
+  isCreatingIm?: boolean;
+  imCreateError?: string | null;
+  onCreateLinkedIm?: () => void;
   selectiveApplyPrompt?: SelectiveMemoApplyPrompt | null;
   onLogDelivery?: (note?: string) => Promise<void> | void;
   returnToPreSendLabel?: string | null;
@@ -97,7 +107,12 @@ export function DealCardEditorColumn({
   onNewMemoFromMissing,
   managementName = "",
   internalCode = "",
+  exactAddress = "",
+  pnu = "",
   onPrivateMetaChange,
+  isCreatingIm = false,
+  imCreateError = null,
+  onCreateLinkedIm,
   selectiveApplyPrompt = null,
   onLogDelivery,
   returnToPreSendLabel = null,
@@ -448,20 +463,21 @@ export function DealCardEditorColumn({
           `/broker/w/im?buildingId=${encodeURIComponent(liveCanonicalId || activeItem.id)}`;
         const resolvedImStatus =
           imTargetStatus ?? (linkedImSummary ? "linked" : "none");
-        const quickImLabel =
-          resolvedImStatus === "linked"
-            ? "연결된 IM 열기"
-            : resolvedImStatus === "ambiguous"
-            ? "IM 버전 선택"
-            : "IM 만들기";
+        const quickImLabel = isCreatingIm
+          ? "공부·장점 불러오는 중…"
+          : resolvedImStatus === "linked"
+          ? "연결된 IM 열기"
+          : resolvedImStatus === "ambiguous"
+          ? "IM 버전 선택"
+          : "IM 만들기";
         return (
         <div
           data-testid="dealcard-private-meta-bar"
-          className="rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 space-y-2"
+          className="rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 space-y-2.5"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-sm font-bold text-[#334155]">
-              🔒 나만 보는 매물 관리명·코드 (고객에게 절대 비노출)
+              🔒 나만 보는 매물 관리명·지번 (고객에게 절대 비노출)
             </span>
             <div className="flex flex-wrap items-center gap-2">
               {isRevisitPublished && (
@@ -494,22 +510,64 @@ export function DealCardEditorColumn({
               <a
                 href={resolvedImHref}
                 data-testid="dealcard-quick-im-link"
+                aria-disabled={isCreatingIm ? "true" : undefined}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={(e) => {
                   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
                   e.preventDefault();
-                  if (onOpenImTarget) {
+                  if (isCreatingIm) return;
+                  if (resolvedImStatus === "none" && onCreateLinkedIm) {
+                    onCreateLinkedIm();
+                  } else if (onOpenImTarget) {
                     onOpenImTarget(resolvedImHref);
                   } else {
                     onOpenImForBuilding(liveCanonicalId || activeItem.id);
                   }
                 }}
-                className="min-h-[44px] px-3 py-1 rounded-md border border-[#CBD5E1] bg-slate-50 hover:bg-slate-100 text-[#0F172A] text-sm font-semibold inline-flex items-center cursor-pointer"
+                className={`min-h-[44px] px-3 py-1 rounded-md border text-sm font-bold inline-flex items-center cursor-pointer transition ${
+                  resolvedImStatus === "none"
+                    ? "border-[#1D4ED8] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white"
+                    : "border-[#CBD5E1] bg-slate-50 hover:bg-slate-100 text-[#0F172A]"
+                } ${isCreatingIm ? "opacity-60 pointer-events-none" : ""}`}
               >
                 {quickImLabel}
               </a>
             </div>
           </div>
+          {imCreateError && (
+            <div
+              role="alert"
+              data-testid="dealcard-im-create-error"
+              className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm font-bold text-red-900"
+            >
+              ⚠ {imCreateError}
+            </div>
+          )}
+          {onPrivateMetaChange && (!isRevisitPublished || isPrivateMetaExpanded) && (
+            <div className="space-y-1.5">
+              <label
+                htmlFor="dealcard-exact-address-input"
+                className="block text-sm font-bold text-[#334155]"
+              >
+                정확한 지번 (비공개 · IM 자동 연동)
+              </label>
+              <input
+                id="dealcard-exact-address-input"
+                type="text"
+                data-testid="dealcard-exact-address-input"
+                aria-label="정확한 지번 (고객 비공개 · IM 자동 연동)"
+                value={exactAddress}
+                onChange={(e) =>
+                  onPrivateMetaChange({
+                    exactAddress: e.target.value,
+                    ...(pnu ? { pnu } : {}),
+                  })
+                }
+                placeholder="예: 서울 강남구 역삼동 823-33 (고객 공개 화면에는 절대 노출되지 않습니다)"
+                className="w-full min-h-[44px] rounded-md border border-[#CBD5E1] bg-slate-50 px-3 py-1.5 text-sm font-medium text-[#0F172A] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
+              />
+            </div>
+          )}
           {isPrivateMetaExpanded && onPrivateMetaChange && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <input

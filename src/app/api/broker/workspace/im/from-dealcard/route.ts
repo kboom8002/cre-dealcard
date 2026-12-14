@@ -1,0 +1,426 @@
+/**
+ * POST /api/broker/workspace/im/from-dealcard
+ *
+ * 중개인이 딜카드에서 [IM 만들기]를 명시적으로 클릭했을 때만 실행되는 1-Click IM 생성 엔드포인트.
+ * - URL 직접 진입(GET)이나 존재하지 않는 ID로 암묵적 IM을 생성·폴백하는 W01/C02 금지 규정을 유지하면서,
+ *   명시적 사용자 클릭에 대해서만:
+ *   1) 대상 딜카드 로드 (없으면 404 DEALCARD_NOT_FOUND, 타 매물 폴백 0건)
+ *   2) 동일 buildingId의 IM이 이미 있으면 중복 생성 없이 기존 IM 반환 (`deduplicated: true`)
+ *   3) 비공개 exactAddress / 메모 지번으로 건축물대장·토지이용계획 조회 (best-effort)
+ *   4) 정규화된 대장 층별개요로 층별 렌트롤 사전 세팅 (`status: "unconfirmed"`)
+ *   5) 딜카드 `card4.points` 3개를 소제목 앵커(`seedHeadlines`)로 고정한 채 AI 장점 설명(`brief`) 자동 작성
+ */
+
+import crypto from "node:crypto";
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { createServiceClient } from "@/lib/supabase/service";
+import { requireBroker } from "@/lib/auth-guard";
+import { resolveAddress } from "@/lib/external/address-resolver";
+import { fetchBuildingRegister } from "@/lib/external/building-register-api";
+import { fetchLandUsePlan } from "@/lib/external/land-use-api";
+import { extractMemoExactAddressAndPrice } from "@/lib/deal-card/memo-pairing";
+import { isUuid } from "@/lib/im-lite/quick-generate-store";
+import { pyeongToM2 } from "@/domain/building/im-core/facts/area";
+import { consolidateRegisterFloorsForRentRoll } from "@/lib/rent-roll/ledger-floor-reconciler";
+import { generateImPointsWithSsotFallback } from "@/domain/building/mobile-im/im-points-generator";
+import {
+  getWorkspaceItemByAnyId,
+  upsertWorkspaceItem,
+  WorkspaceRepositoryError,
+} from "@/lib/workspace/workspace-repository";
+import { resolveCanonicalAxiosHighlights } from "@/lib/im-lite/axios-highlights-normalizer";
+import { formatPriceRange } from "@/lib/deal-card/price-band";
+import type { Card4Data } from "@/lib/deal-card/card4-schema";
+
+export const maxDuration = 60;
+
+const requestSchema = z.object({
+  dealcardId: z.string().trim().min(1).max(160).optional(),
+  buildingId: z.string().trim().min(1).max(160).optional(),
+  exactAddress: z.string().trim().max(240).optional(),
+  pnu: z.string().trim().max(30).optional(),
+});
+
+function formatUseAprDay(raw: unknown): string {
+  const str = String(raw || "").trim();
+  if (/^\d{8}$/.test(str)) return `${str.slice(0, 4)}-${str.slice(4, 6)}-${str.slice(6, 8)}`;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+  if (/^\d{4}$/.test(str)) return `${str}-01-01`;
+  return str;
+}
+
+function mapDealCardPostureToIm(raw?: string): string {
+  const norm = String(raw || "").trim().toLowerCase();
+  if (norm === "owner_occupied" || norm === "owner_occupier") return "owner_occupier";
+  if (norm === "value_add" || norm === "development") return "development";
+  return "core_income";
+}
+
+export async function POST(req: NextRequest) {
+  const auth = await requireBroker(req);
+  if (auth.error) return auth.error;
+
+  const userId = auth.user?.id || "";
+  const isAdmin = auth.role === "admin";
+  if (!userId) {
+    return NextResponse.json(
+      { ok: false, code: "UNAUTHORIZED", error: "로그인이 필요합니다." },
+      { status: 401 },
+    );
+  }
+
+  let bodyRaw: unknown;
+  try {
+    bodyRaw = await req.json();
+  } catch {
+    return NextResponse.json(
+      { ok: false, code: "BAD_REQUEST", error: "요청 형식이 올바르지 않습니다." },
+      { status: 400 },
+    );
+  }
+
+  const parsed = requestSchema.safeParse(bodyRaw);
+  if (!parsed.success || (!parsed.data.dealcardId && !parsed.data.buildingId)) {
+    return NextResponse.json(
+      { ok: false, code: "BAD_REQUEST", error: "대상 딜카드 ID가 필요합니다." },
+      { status: 400 },
+    );
+  }
+
+  const supabase = createServiceClient();
+  const lookupKey = parsed.data.buildingId || parsed.data.dealcardId || "";
+  const ownerScope = isAdmin ? undefined : userId;
+
+  let dealcardWs = await getWorkspaceItemByAnyId(
+    supabase,
+    lookupKey,
+    "dealcard",
+    ownerScope,
+  ).catch(() => null);
+
+  if (!dealcardWs && parsed.data.dealcardId && parsed.data.dealcardId !== lookupKey) {
+    dealcardWs = await getWorkspaceItemByAnyId(
+      supabase,
+      parsed.data.dealcardId,
+      "dealcard",
+      ownerScope,
+    ).catch(() => null);
+  }
+
+  if (!dealcardWs) {
+    return NextResponse.json(
+      {
+        ok: false,
+        code: "DEALCARD_NOT_FOUND",
+        error: "연결할 딜카드를 찾을 수 없습니다.",
+      },
+      { status: 404 },
+    );
+  }
+
+  // Verify or mint canonical shared buildingId so DealCard <-> IM share one envelope
+  const canonicalBuildingId =
+    (dealcardWs.buildingId && dealcardWs.buildingId.trim()) ||
+    (isUuid(dealcardWs.id) ? dealcardWs.id : "") ||
+    (dealcardWs.legacyId && dealcardWs.legacyId.trim()) ||
+    crypto.randomUUID();
+
+  // Deduplication: if IM already exists for this buildingId, return it directly
+  const existingImWs = await getWorkspaceItemByAnyId(
+    supabase,
+    canonicalBuildingId,
+    "im",
+    ownerScope,
+  ).catch(() => null);
+
+  if (existingImWs) {
+    const existingPayload = (existingImWs.draftPayload || {}) as Record<string, any>;
+    const existingImItem =
+      existingPayload.imItem && typeof existingPayload.imItem === "object"
+        ? existingPayload.imItem
+        : existingPayload;
+    return NextResponse.json({
+      ok: true,
+      deduplicated: true,
+      imId: existingImWs.id,
+      buildingId: canonicalBuildingId,
+      imItem: existingImItem,
+      redirectHref: `/broker/w/im?buildingId=${encodeURIComponent(canonicalBuildingId)}`,
+    });
+  }
+
+  const dcPayload = (dealcardWs.draftPayload || {}) as Record<string, any>;
+  const card4 = (dcPayload.card4 || {}) as Partial<Card4Data>;
+  const memoText = typeof dcPayload.memoText === "string" ? dcPayload.memoText : "";
+  const memoExtracted = memoText.trim() ? extractMemoExactAddressAndPrice(memoText) : {};
+
+  const resolvedExactAddress =
+    (parsed.data.exactAddress && parsed.data.exactAddress.trim()) ||
+    (typeof dcPayload.exactAddress === "string" && dcPayload.exactAddress.trim()) ||
+    memoExtracted.exactAddress ||
+    "";
+  const resolvedPnuInput =
+    (parsed.data.pnu && parsed.data.pnu.trim()) ||
+    (typeof dcPayload.pnu === "string" && dcPayload.pnu.trim()) ||
+    "";
+
+  // Best-effort server building register + land use lookup when exact address is available
+  let ledgerApplied = false;
+  let resolvedAddressOut = resolvedExactAddress;
+  let resolvedPnuOut = resolvedPnuInput;
+  let resolvedLat: number | undefined;
+  let resolvedLng: number | undefined;
+  let gfaSqmNum =
+    memoExtracted.gfaSqm ||
+    (card4.gfaPyung && card4.gfaPyung > 0
+      ? Math.round(pyeongToM2(card4.gfaPyung) * 100) / 100
+      : 0);
+  let landAreaSqmNum =
+    memoExtracted.landAreaSqm ||
+    (card4.landAreaPyung && card4.landAreaPyung > 0
+      ? Math.round(pyeongToM2(card4.landAreaPyung) * 100) / 100
+      : 0);
+  let zoningStr = memoExtracted.zoning || "";
+  let completionDateStr = memoExtracted.completionYear ? `${memoExtracted.completionYear}` : "";
+  let floorsAboveNum = memoExtracted.floorsAbove ?? 0;
+  let floorsBelowNum = memoExtracted.floorsBelow ?? 0;
+  let bcrPctNum: number | undefined;
+  let farPctNum: number | undefined;
+  let parkingTotalNum = memoExtracted.parkingCount;
+  let elevatorCountNum: number | undefined;
+  let registerBldName = memoExtracted.buildingName || "";
+  let registerFloorsRaw: Array<Record<string, any>> | undefined;
+
+  if (resolvedExactAddress) {
+    try {
+      const addrResolved = await Promise.race([
+        resolveAddress(resolvedExactAddress),
+        new Promise<null>((r) => setTimeout(() => r(null), 4500)),
+      ]);
+      if (addrResolved) {
+        resolvedAddressOut =
+          addrResolved.jibunAddress || addrResolved.roadAddress || resolvedExactAddress;
+        if (!resolvedPnuOut && addrResolved.pnu) {
+          resolvedPnuOut = addrResolved.pnu;
+        }
+        if (typeof addrResolved.lat === "number") resolvedLat = addrResolved.lat;
+        if (typeof addrResolved.lng === "number") resolvedLng = addrResolved.lng;
+
+        if (addrResolved.sigunguCd && addrResolved.bjdongCd && addrResolved.bun) {
+          const [bldReg, landUse] = await Promise.race([
+            Promise.all([
+              fetchBuildingRegister(
+                addrResolved.sigunguCd,
+                addrResolved.bjdongCd,
+                addrResolved.bun,
+                addrResolved.ji || "0000",
+                undefined,
+                addrResolved.platGbCd || "0",
+              ).catch(() => null),
+              addrResolved.pnu && addrResolved.pnu.length === 19
+                ? fetchLandUsePlan(addrResolved.pnu).catch(() => null)
+                : Promise.resolve(null),
+            ]),
+            new Promise<[null, null]>((r) => setTimeout(() => r([null, null]), 5500)),
+          ]);
+
+          if (bldReg) {
+            ledgerApplied = true;
+            if (bldReg.totalArea > 0) gfaSqmNum = Math.round(bldReg.totalArea * 100) / 100;
+            if (bldReg.platArea > 0) landAreaSqmNum = Math.round(bldReg.platArea * 100) / 100;
+            if (bldReg.useAprDay) {
+              completionDateStr = formatUseAprDay(bldReg.useAprDay);
+            }
+            if (bldReg.floorsAbove > 0) floorsAboveNum = bldReg.floorsAbove;
+            if (bldReg.floorsBelow > 0) floorsBelowNum = bldReg.floorsBelow;
+            if (bldReg.bcRat > 0) bcrPctNum = bldReg.bcRat;
+            if (bldReg.vlRat > 0) farPctNum = bldReg.vlRat;
+            if (typeof bldReg.parkingCount === "number" && bldReg.parkingCount > 0) {
+              parkingTotalNum = bldReg.parkingCount;
+            }
+            if (typeof bldReg.elevatorCount === "number" && bldReg.elevatorCount > 0) {
+              elevatorCountNum = bldReg.elevatorCount;
+            }
+            if (bldReg.buildingName && bldReg.buildingName.trim()) {
+              registerBldName = bldReg.buildingName.trim();
+            }
+            if (Array.isArray(bldReg.floors) && bldReg.floors.length > 0) {
+              registerFloorsRaw = bldReg.floors;
+            }
+          }
+          if (landUse?.zoningDistrict && landUse.zoningDistrict.trim()) {
+            zoningStr = landUse.zoningDistrict.trim();
+          }
+          if (!landAreaSqmNum && landUse?.landArea && landUse.landArea > 0) {
+            landAreaSqmNum = Math.round(landUse.landArea * 100) / 100;
+          }
+        }
+      }
+    } catch {
+      // Non-blocking: proceed with memo/card4 fields if external lookup fails
+    }
+  }
+
+  const rentRollScaffold = consolidateRegisterFloorsForRentRoll(
+    registerFloorsRaw,
+    floorsAboveNum,
+    floorsBelowNum,
+  );
+
+  const imTitle =
+    (registerBldName
+      ? `${String(card4.region || "").trim()} ${registerBldName}`.trim()
+      : "") ||
+    String(card4.headline || "").trim() ||
+    `${String(card4.region || "").trim()} ${String(card4.use || "").trim()}`.trim() ||
+    dealcardWs.title ||
+    "새 제안서(IM)";
+
+  const imPosture = mapDealCardPostureToIm(card4.posture);
+  const askingPriceManwon = memoExtracted.askingPriceManwon ?? 0;
+
+  // Generate 3 IM highlights anchoring DealCard's points as headlines & auto-expanding briefs
+  const seedHeadlines = Array.isArray(card4.points)
+    ? card4.points.map((p) => (typeof p === "string" ? p.trim() : "")).filter(Boolean).slice(0, 3)
+    : [];
+
+  const pointsRes = await generateImPointsWithSsotFallback(
+    {
+      address: resolvedAddressOut || String(card4.region || ""),
+      title: imTitle,
+      posture: imPosture,
+      ...(askingPriceManwon > 0 ? { askingPriceManwon } : {}),
+      ...(gfaSqmNum > 0 ? { gfaSqm: gfaSqmNum } : {}),
+      ...(landAreaSqmNum > 0 ? { landAreaSqm: landAreaSqmNum } : {}),
+      ...(zoningStr ? { zoning: zoningStr } : {}),
+      ...(completionDateStr ? { completionDate: completionDateStr } : {}),
+      ...(floorsAboveNum > 0 ? { floorsAbove: floorsAboveNum } : {}),
+      ...(floorsBelowNum > 0 ? { floorsBelow: floorsBelowNum } : {}),
+      ...(bcrPctNum ? { bcrPct: bcrPctNum } : {}),
+      ...(farPctNum ? { farPct: farPctNum } : {}),
+      ...(parkingTotalNum ? { parkingSpaces: parkingTotalNum } : {}),
+      ...(elevatorCountNum ? { elevators: elevatorCountNum } : {}),
+      ...(seedHeadlines.length > 0 ? { seedHeadlines } : {}),
+    },
+    { timeoutMs: 8000 },
+  );
+
+  const tones = ["amber", "sky", "mint"] as const;
+  const axiosHighlights = resolveCanonicalAxiosHighlights(
+    pointsRes.points.slice(0, 3).map((pt, idx) => ({
+      id: `hl-${idx + 1}`,
+      headline: seedHeadlines[idx] || pt.title,
+      brief: pt.body,
+      tone: tones[idx] ?? "amber",
+      bullets: [],
+    })),
+  );
+
+  const newImId = `im-${canonicalBuildingId}`;
+  const nowIso = new Date().toISOString();
+  const imItem = {
+    id: newImId,
+    buildingId: canonicalBuildingId,
+    title: imTitle,
+    address: resolvedAddressOut || String(card4.region || ""),
+    ...(resolvedPnuOut ? { pnu: resolvedPnuOut } : {}),
+    ...(typeof resolvedLat === "number" ? { lat: resolvedLat } : {}),
+    ...(typeof resolvedLng === "number" ? { lng: resolvedLng } : {}),
+    askingPriceManwon,
+    grossYieldPct: 0,
+    status: "draft" as const,
+    versionLabel: "작성 중",
+    updatedAt: nowIso,
+    updatedAtIso: nowIso,
+    investmentPosture: imPosture,
+    gfaSqm: gfaSqmNum > 0 ? String(gfaSqmNum) : "",
+    landAreaSqm: landAreaSqmNum > 0 ? String(landAreaSqmNum) : "",
+    zoning: zoningStr,
+    completionDate: completionDateStr,
+    ...(floorsAboveNum > 0 ? { floorsAbove: floorsAboveNum } : {}),
+    ...(floorsBelowNum > 0 ? { floorsBelow: floorsBelowNum } : {}),
+    ...(bcrPctNum ? { bcrPct: bcrPctNum } : {}),
+    ...(farPctNum ? { farPct: farPctNum } : {}),
+    ...(parkingTotalNum !== undefined ? { parkingTotal: parkingTotalNum } : {}),
+    ...(elevatorCountNum !== undefined ? { elevatorCount: elevatorCountNum } : {}),
+    handoverNote: "",
+    axiosHighlights,
+    photoNames: [],
+    rentRoll: rentRollScaffold,
+    sourceDealCardId: dealcardWs.id,
+    isSample: false,
+  };
+
+  try {
+    // Also persist buildingId / exactAddress on the DealCard if we resolved a fresh UUID or address
+    if (
+      (!dealcardWs.buildingId && isUuid(canonicalBuildingId)) ||
+      (resolvedExactAddress && resolvedExactAddress !== dcPayload.exactAddress) ||
+      (resolvedPnuOut && resolvedPnuOut !== dcPayload.pnu)
+    ) {
+      await upsertWorkspaceItem(supabase, {
+        id: dealcardWs.id,
+        legacyId: dealcardWs.legacyId,
+        buildingId: isUuid(canonicalBuildingId) ? canonicalBuildingId : dealcardWs.buildingId,
+        ownerId: userId,
+        isAdmin,
+        kind: "dealcard",
+        status: dealcardWs.status,
+        title: dealcardWs.title,
+        address: dealcardWs.address,
+        priceBand: dealcardWs.priceBand,
+        draftPayload: {
+          ...dcPayload,
+          ...(resolvedExactAddress ? { exactAddress: resolvedExactAddress } : {}),
+          ...(resolvedPnuOut ? { pnu: resolvedPnuOut } : {}),
+        },
+        ...(dealcardWs.publishedSnapshot ? { publishedSnapshot: dealcardWs.publishedSnapshot } : {}),
+      }).catch(() => undefined);
+    }
+
+    const imWsRes = await upsertWorkspaceItem(supabase, {
+      id: isUuid(newImId) ? newImId : undefined,
+      legacyId: newImId,
+      buildingId: isUuid(canonicalBuildingId) ? canonicalBuildingId : null,
+      ownerId: userId,
+      isAdmin,
+      kind: "im",
+      status: "draft",
+      title: imTitle,
+      address: resolvedAddressOut || String(card4.region || ""),
+      priceBand:
+        askingPriceManwon > 0
+          ? formatPriceRange(askingPriceManwon * 10_000)
+          : dealcardWs.priceBand,
+      draftPayload: {
+        ...imItem,
+        imItem,
+        imId: newImId,
+        sourceDealCardId: dealcardWs.id,
+      },
+    });
+
+    return NextResponse.json({
+      ok: true,
+      deduplicated: false,
+      imId: imWsRes.item?.id || newImId,
+      buildingId: canonicalBuildingId,
+      imItem,
+      ledgerLookupApplied: ledgerApplied,
+      highlightsSource: pointsRes.source,
+      redirectHref: `/broker/w/im?buildingId=${encodeURIComponent(canonicalBuildingId)}`,
+    });
+  } catch (err: unknown) {
+    if (err instanceof WorkspaceRepositoryError) {
+      return NextResponse.json(
+        { ok: false, code: err.code, error: err.message },
+        { status: err.status },
+      );
+    }
+    return NextResponse.json(
+      { ok: false, error: err instanceof Error ? err.message : "IM 생성에 실패했습니다." },
+      { status: 500 },
+    );
+  }
+}

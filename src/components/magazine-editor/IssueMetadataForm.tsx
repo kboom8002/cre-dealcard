@@ -5,7 +5,10 @@ import { Calendar, FileText } from "lucide-react";
 import type { NewsletterToneStance } from "@/domain/magazine/news-channels";
 import type { MarketTemperature } from "@/domain/magazine/types";
 import { MARKET_TEMP_CONFIG } from "@/domain/magazine/types";
-import { formatSingleLineTitle } from "@/domain/magazine/issue-clustering";
+import {
+  formatSingleLineTitle,
+  sanitizeLiveSingleLineInput,
+} from "@/domain/magazine/issue-clustering";
 import { kstParts } from "@/lib/magazine/kst";
 import {
   NEWSLETTER_CADENCE_META,
@@ -96,6 +99,14 @@ export interface IssueMetadataFormProps {
   /** 표지에 시장 분위기 배지 표시 여부 */
   showMarketTempBadge?: boolean;
   onChangeShowMarketTempBadge?: (next: boolean) => void;
+  /** true일 때 정형 4종 추천 제목 칩을 숨기고 AI 대안 제목만 접이식으로 표시 */
+  hideStaticPresets?: boolean;
+  /** AI 초안과 함께 생성된 대안 제목 목록 (최대 2개) */
+  aiAlternativeHeadlines?: string[];
+  /** 상단 요약 바가 주기·날짜 설정을 관리할 때 내부 날짜 카드 숨김 */
+  hideScheduleCard?: boolean;
+  /** 상단 요약 바/설정이 시장 분위기 카드를 관리할 때 내부 분위기 카드 숨김 */
+  hideMoodCard?: boolean;
 }
 
 const YEAR_OPTIONS = [2025, 2026, 2027] as const;
@@ -128,6 +139,10 @@ export function IssueMetadataForm({
   regionFocus,
   showMarketTempBadge = false,
   onChangeShowMarketTempBadge,
+  hideStaticPresets = false,
+  aiAlternativeHeadlines = [],
+  hideScheduleCard = false,
+  hideMoodCard = false,
 }: IssueMetadataFormProps) {
   const [isMoodOpen, setIsMoodOpen] = React.useState<boolean>(() => Boolean(marketTemp));
   const [prevMarketTemp, setPrevMarketTemp] = React.useState<MarketTemperature | null>(marketTemp);
@@ -217,7 +232,13 @@ export function IssueMetadataForm({
               type="text"
               data-v4-input="true"
               value={headline}
-              onChange={(e) => onChangeHeadline(formatSingleLineTitle(e.target.value, 50))}
+              onChange={(e) => onChangeHeadline(sanitizeLiveSingleLineInput(e.target.value, 60))}
+              onBlur={() => {
+                const edgeTrimmed = headline.trim();
+                if (edgeTrimmed !== headline) {
+                  onChangeHeadline(edgeTrimmed);
+                }
+              }}
               placeholder="예: 금리 인하 기대감 속 강남 중소형 빌딩 매수 흐름"
               className="w-full min-h-[48px] whitespace-nowrap overflow-hidden text-ellipsis rounded-md border border-[#94A3B8] bg-white pl-3.5 pr-12 py-2.5 text-[17px] font-bold text-[#1D1D1F] placeholder:text-slate-400 focus:border-[#1D4ED8] focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/15"
             />
@@ -246,38 +267,72 @@ export function IssueMetadataForm({
             </p>
           )}
 
-          {/* 자주 활용되는 제목 1-Click 추천 선택 */}
-          <div
-            data-testid="newsletter-title-presets"
-            className="pt-1 space-y-1.5"
-          >
-            <p className="text-sm font-bold text-[#334155]">
-              추천 제목
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-              {titlePresets.map((preset, idx) => {
-                const selected = headline.trim() === preset;
-                return (
-                  <button
-                    key={preset}
-                    type="button"
-                    data-testid={`title-preset-chip-${idx}`}
-                    onClick={() => onChangeHeadline(formatSingleLineTitle(preset, 50))}
-                    className={`min-h-[44px] rounded-md border px-3 py-1.5 text-left text-sm font-bold transition-colors cursor-pointer ${
-                      selected
-                        ? "border-[#1E293B] bg-[#1E293B] text-white"
-                        : "border-[#CBD5E1] bg-white text-[#1D1D1F] hover:bg-[#F1F5F9]"
-                    }`}
-                  >
-                    {preset}
-                  </button>
-                );
-              })}
+          {/* 정형 추천 제목 칩 (standalone 하위 호환용) vs AI 대안 제목 2개 접이식 토글 */}
+          {!hideStaticPresets ? (
+            <div
+              data-testid="newsletter-title-presets"
+              className="pt-1 space-y-1.5"
+            >
+              <p className="text-sm font-bold text-[#334155]">
+                추천 제목
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {titlePresets.map((preset, idx) => {
+                  const selected = headline.trim() === preset;
+                  return (
+                    <button
+                      key={preset}
+                      type="button"
+                      data-testid={`title-preset-chip-${idx}`}
+                      onClick={() => onChangeHeadline(formatSingleLineTitle(preset, 50))}
+                      className={`min-h-[44px] rounded-md border px-3 py-1.5 text-left text-sm font-bold transition-colors cursor-pointer ${
+                        selected
+                          ? "border-[#1E293B] bg-[#1E293B] text-white"
+                          : "border-[#CBD5E1] bg-white text-[#1D1D1F] hover:bg-[#F1F5F9]"
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          ) : (
+            aiAlternativeHeadlines.length > 0 && (
+              <details
+                data-testid="newsletter-ai-alt-titles"
+                className="pt-1 text-sm"
+              >
+                <summary className="inline-flex min-h-[40px] items-center gap-1.5 font-bold text-[#1D4ED8] hover:underline cursor-pointer select-none">
+                  <span>다른 제목 제안 ({aiAlternativeHeadlines.length}) ▾</span>
+                </summary>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {aiAlternativeHeadlines.slice(0, 2).map((alt, idx) => {
+                    const selected = headline.trim() === alt.trim();
+                    return (
+                      <button
+                        key={`${alt}-${idx}`}
+                        type="button"
+                        data-testid={`ai-alt-title-${idx}`}
+                        onClick={() => onChangeHeadline(formatSingleLineTitle(alt, 50))}
+                        className={`min-h-[44px] rounded-md border px-3 py-1.5 text-left text-sm font-bold transition-colors cursor-pointer ${
+                          selected
+                            ? "border-[#1D4ED8] bg-blue-50 text-[#1E3A8A]"
+                            : "border-[#CBD5E1] bg-white text-[#1D1D1F] hover:bg-[#F1F5F9]"
+                        }`}
+                      >
+                        {alt}
+                      </button>
+                    );
+                  })}
+                </div>
+              </details>
+            )
+          )}
         </div>
 
         {/* 2. 발행 호수 · 날짜 설정 */}
+        {!hideScheduleCard && (
         <div className="rounded-lg bg-[#F8FAFC] border border-[#CBD5E1] p-3.5 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
@@ -382,9 +437,10 @@ export function IssueMetadataForm({
             )}
           </div>
         </div>
+        )}
 
         {/* 3. 시장 분위기 배지 선택 */}
-        {onChangeMarketTemp && (
+        {!hideMoodCard && onChangeMarketTemp && (
           <div className="rounded-lg bg-[#F8FAFC] border border-[#CBD5E1] p-3.5 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <button
