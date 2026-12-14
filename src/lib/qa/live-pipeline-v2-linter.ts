@@ -457,6 +457,42 @@ export function lintNewsletterRecordV2(
     }
   }
 
+  // v5 R3: 한국어 받침-조사(을/를) 결정론적 L0 P0 검증기 — "60세 이상를 넘었습니다"류 비문 원천 차단
+  const EUL_STEM_SUFFIXES = ["서울", "가을", "마을", "거울", "겨울", "노을", "여울", "바울", "사울", "지을", "이을", "나을", "저을", "그을", "부을"];
+  const findBrokenKoreanObjectParticle = (text: string): string | null => {
+    const tokens = String(text ?? "").match(/[가-힣]{2,}(?=\s|[.,!?()'"“”]|$)/g) ?? [];
+    for (const tok of tokens) {
+      const last = tok[tok.length - 1];
+      const prev = tok.charCodeAt(tok.length - 2);
+      if (prev < 0xac00 || prev > 0xd7a3) continue;
+      const jongseong = (prev - 0xac00) % 28;
+      if (last === "를" && jongseong !== 0) return tok;
+      if (last === "을" && jongseong === 0 && !EUL_STEM_SUFFIXES.some((suf) => tok.endsWith(suf))) return tok;
+    }
+    return null;
+  };
+  const brokenSlots: Array<[string, string]> = [
+    ["headline", nl.headline],
+    ["briefingBody", nl.briefingBody],
+    ...nl.unitIssues.flatMap((u, i): Array<[string, string]> => [
+      [`issue[${i}].title`, u.title],
+      [`issue[${i}].brief`, u.brief],
+    ]),
+    ...Object.entries(nl.dealComments).map(([id, c]): [string, string] => [`dealComments[${id}]`, c]),
+  ];
+  for (const [slotId, txt] of brokenSlots) {
+    const badTok = findBrokenKoreanObjectParticle(txt);
+    if (badTok) {
+      push(
+        "L0-NL-09",
+        slotId,
+        "P0",
+        badTok,
+        `한국어 받침-조사 오결합("${badTok}")이 검출되었습니다. 표지 전용 정규식이나 압축 후처리 손상을 교정하십시오.`,
+      );
+    }
+  }
+
   // L0-NL-09: Structural completeness
   for (let i = 0; i < nl.unitIssues.length; i += 1) {
     const u = nl.unitIssues[i];
@@ -606,13 +642,40 @@ export function lintNewsletterRecordV2(
           "블라인드 가드(v5): 공개 추천 코멘트에 구간화('~평대') 없는 정확한 층별·부분 면적(예: '2층(52평)')이 노출되었습니다.",
         );
       }
-      if (/(?:지하\s*)?B1\s*~\s*B\d[^.\n]{0,20}미확인/.test(dc.rawWildMemo) && !/미확인/.test(comment)) {
+      if (
+        /(?:지하\s*)?B1\s*~\s*B\d[^.\n]{0,20}미확인/.test(dc.rawWildMemo) &&
+        !/미확인|추가\s*확인|확인(?:이\s*필요|할\s*수)/.test(comment)
+      ) {
         push(
           "L0-NL-10",
           `dealComments[${deal.id}]`,
           "P0",
           comment,
           "지하층 미확인 일관 공시 가드(v5 R2): 원문에 지하층(B1~B2/B4) 임대 내역 미확인이 명시돼 있으나 코멘트에 누락되었습니다.",
+        );
+      }
+      if (
+        /(?:지하\s*)?B1\s*~\s*B\d[^.\n]{0,20}미확인/.test(dc.rawWildMemo) &&
+        /(?:지상층\s*월\s*임대료|지상층은[^.\n]{0,28}월\s*[\d,]+[억만])/.test(comment)
+      ) {
+        push(
+          "L0-NL-10",
+          `dealComments[${deal.id}]`,
+          "P0",
+          comment,
+          "월세 층별 귀속 단정 차단(v5 R3): 지하층 미확인 매물에서 별도 층별 명세 없이 월 임대료를 지상층 전용으로 귀속했습니다.",
+        );
+      }
+      if (
+        /임차\s*구성이\s*안정적입니다/.test(comment) &&
+        !/잔여\s*(?:계약)?기간|연체\s*없|장기\s*계약|우량\s*신용/.test(dc.rawWildMemo)
+      ) {
+        push(
+          "L0-NL-10",
+          `dealComments[${deal.id}]`,
+          "P0",
+          comment,
+          "미근거 임차 안정성 단정 차단(v5 R3): 계약 만기·연체 이력 근거 없이 '임차 구성이 안정적입니다'로 단정했습니다.",
         );
       }
     }

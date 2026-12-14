@@ -496,7 +496,12 @@ function buildBokLoanRateChart(
   const rebOfficeRegion = regionKey === 'cbd' ? '도심' : meta.primaryDistrict;
 
   const latestPeriodLabel = hasLiveRates ? series[series.length - 1].label : '';
-  const shortRegionChip = rebOfficeRegion === '영등포·여의도' ? '여의도권' : rebOfficeRegion;
+  const shortRegionChip =
+    rebOfficeRegion === '영등포·여의도'
+      ? '여의도권'
+      : rebOfficeRegion === '성수·성동'
+        ? '성수권'
+        : rebOfficeRegion;
   return {
     id: `${regionKey}-bok_loan_rate_cap_spread`,
     regionKey,
@@ -1183,7 +1188,7 @@ export function hydrateMonthlyChartsFromRpcRows(
           : `최근 집계 실거래 요약`,
         value:
           completedLast.secondaryValue !== undefined && completedLast.displaySecondary
-            ? `${completedLast.displayPrimary} · ${unitAreaPrefix} 평당 중앙 ${completedLast.displaySecondary} 원`
+            ? `${completedLast.displayPrimary} · ${unitAreaPrefix} 평당가 중앙값 ${completedLast.displaySecondary} 원`
             : `${completedLast.displayPrimary} · 평당가 표본 부족(3건 미만)`,
         deltaText:
           input.txCompletenessStatus === 'partial' || input.txCompletenessStatus === 'missing'

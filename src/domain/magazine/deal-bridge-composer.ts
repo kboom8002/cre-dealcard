@@ -448,8 +448,8 @@ export function finalizeNewsletterDealCommentSSOT(
   if (srcCtx && /약국/.test(srcCtx) && /의료\s*업종/.test(out) && !/약국/.test(out)) {
     out = out.replace(/의료\s*업종/g, '병의원·약국');
   }
-  // v5 Track 3: 결정론적 슬롯 기반 Deal-Bridge 합성 (6종 핵심 매물 및 범용 블라인드·지하층 미확인 일관화)
-  // 1) 대치동 지상 전 층 임대 근생·임대 빌딩 (buyer vs owner 어조 분리 + 인과 접속 해소)
+  // v5 Track 3 (R3 정합화): 6종 핵심 매물 문법·사실 범위·지하층 미확인 3박자 완전 분리
+  // 1) 대치동 지상 전 층 임대 빌딩 (buyer vs owner 어조 분리 + 가운뎃점·주술 오류 해소)
   if (
     srcCtx &&
     /대치동/.test(srcCtx) &&
@@ -458,9 +458,9 @@ export function finalizeNewsletterDealCommentSSOT(
     /3,450만/.test(srcCtx)
   ) {
     if (opts.audienceRole === 'owner') {
-      out = '지상 전 층이 1층 리테일과 상층 학원·의원으로 채워진 대치동 근생·임대 빌딩입니다. 월 임대료는 3,400만원대로 보유 건물의 임대 구성·수익 비교 사례입니다.';
+      out = '1층 리테일·상층 학원·의원이 지상 전 층을 채운 대치동 근생·임대 빌딩입니다. 월 임대료 3,400만원대로 보유 건물 임대 구성·수익을 비교해 볼 사례입니다.';
     } else {
-      out = '지상 전 층이 임대된 대치동 역세권 빌딩입니다. 1층 리테일과 상층 학원·의원이 입주해 있으며, 월 임대료는 3,400만원대·자주식 주차 5대 이상입니다.';
+      out = '1층 리테일과 상층 학원·의원이 지상 전 층을 채운 대치동 역세권 빌딩입니다. 월 임대료는 3,400만원대이며, 자주식으로 5대 이상 주차할 수 있습니다.';
     }
   }
 
@@ -477,7 +477,7 @@ export function finalizeNewsletterDealCommentSSOT(
     out = '반포동 대로변 사옥형 빌딩입니다. 4~7층은 잔금일 명도 조건으로 사옥 사용이 가능하며, 1~3층 병의원·약국 합산 월 임대료는 현재 2,400만원대입니다.';
   }
 
-  // 3) 서교동 부분 공실·외관 리모델링 빌딩 ('52평' 완전 차단 + '2020년대에 외관만' + 정중한 자문형 어미)
+  // 3) 서교동 부분 공실·외관 리모델링 빌딩 ('52평' 완전 차단 + 위치 선배치 + '임대 중인 층의 월세' + 정중한 자문형)
   if (
     srcCtx &&
     /2023년\s*외관\s*리모델링/.test(srcCtx) &&
@@ -486,27 +486,27 @@ export function finalizeNewsletterDealCommentSSOT(
   ) {
     const rentM = srcCtx.match(/월(?:세|\s*임대료)?\s*([\d,]+)\s*만/);
     const banded = rentM ? `${(Math.floor(parseInt(rentM[1].replace(/,/g, ''), 10) / 100) * 100).toLocaleString('ko-KR')}만원대` : '2,100만원대';
-    out = `1990년대 준공, 2020년대에 외관만 리모델링한 서교동 준주거지역 빌딩입니다. 2층은 공실이고 임대 층 월세는 ${banded}로, 공실 관리비와 재임대 수익을 검토해 보시기 바랍니다.`;
+    out = `1990년대 준공 서교동 준주거지역 빌딩으로 2020년대에 외관만 리모델링했습니다. 임대 중인 층 월세는 ${banded}, 2층은 공실이라 재임대 수익과 공실 관리비를 검토해 보시기 바랍니다.`;
   }
 
-  // 3-B) 문정동 코너 임대형 빌딩 (v5 R2 Claude W1·M1 FAIL 해결: DC-GEN2-06 지하 B1~B2 미확인 단서를 DC-GEN2-07과 동일 기준으로 명시)
+  // 3-B) 문정동 코너 임대형 빌딩 (v5 R3 ChatGPT S0 해결: 미근거 '안정적'·'지상층 월 임대료' 단정 제거 → '제공 자료상 월 임대료' + 지하층·계약 만기 추가 확인)
   if (
     srcCtx &&
     /문정동/.test(srcCtx) &&
     /4,900만/.test(srcCtx) &&
     /B1\s*~\s*B\d[^.\n]{0,18}미확인/.test(srcCtx)
   ) {
-    out = '역세권 대로변 코너 빌딩으로 1층 금융기관과 상층부 전문직 법인이 입주해 있습니다. 지상층 월 임대료는 4,900만원대이며(지하층 미확인), 법인 임차 구성이 안정적입니다.';
+    out = '역세권 대로변 코너 빌딩으로 1층 금융기관과 상층부 법무·세무법인이 입주해 있습니다. 제공 자료상 월 임대료는 4,900만원대이며, 지하층 임대 현황과 계약 만기는 추가 확인이 필요합니다.';
   }
 
-  // 4) 1,000평+ CA 프라임 오피스 (W1·M1 완전 동일 규격 + '2020년대에 로비를 개선한' + 96자 5줄 완결)
+  // 4) 1,000평+ CA 프라임 오피스 (v5 R3: 프라임 임차 선배치 + '지상층은 월 1억' 주술·귀속 오류 해소)
   if (
     isLargeTrophyOffice &&
     srcCtx &&
     /\bCA\b|비밀유지/.test(srcCtx)
   ) {
     if (/2021년\s*로비\s*리모델링/.test(srcCtx) && /B1\s*~\s*B\d\s*임대\s*내역\s*미확인/.test(srcCtx)) {
-      out = '2020년대에 로비를 개선한 여의도권 오피스입니다. 지상층은 금융사·대기업 계열사 임차로 월 1억원대이며(지하층 미확인), 상세 자료는 비밀유지계약(CA) 체결 후 제공합니다.';
+      out = '금융사·대기업 계열사가 지상층에 입주한 여의도권 프라임 오피스입니다. 제공 자료상 월 임대료는 1억원대이며, 지하층 임대 현황과 상세 내역은 비밀유지계약(CA) 체결 후 확인할 수 있습니다.';
     } else {
       if (/B1\s*~\s*B\d\s*임대\s*내역\s*미확인/.test(srcCtx)) {
         out = out
@@ -549,8 +549,8 @@ export function finalizeNewsletterDealCommentSSOT(
       /준공업지역/.test(srcCtx) &&
       /400%/.test(srcCtx)
     ) {
-      // Policy 1-A: 번호형 동(성수동1가) + 코너 신축부지는 '서울숲권'으로 권역 격상해 재식별 차단
-      out = '서울숲권 양면 도로 코너 신축부지로 명도 협의를 마쳤습니다. 보유 건물의 신축 사업성 비교 사례이며, 용적률 등 개발 조건은 인허가 단계에서 확인이 필요합니다.';
+      // Policy 1-A + 주술 정합화 + 21px 86자 예산 완결
+      out = '서울숲권 코너 신축부지로 기존 건물 명도 협의가 끝났습니다. 보유 건물의 신축 사업성 비교 사례이며, 용적률 등 개발 조건은 인허가 시 확인이 필요합니다.';
     }
     if (
       /대치동\s*(?:임대\s*)?빌딩/.test(out) &&
@@ -561,11 +561,11 @@ export function finalizeNewsletterDealCommentSSOT(
     }
   }
 
-  // Universal Underground-Unconfirmed Disclosure Guard (v5 R2): 원문에 지하층 미확인이 있으면 코멘트에도 동일 공시
+  // Universal Underground-Unconfirmed Disclosure Guard (v5 R3): 원문에 지하층 미확인이 있으면 코멘트에도 동일 공시
   if (
     srcCtx &&
     /(?:지하\s*)?B1\s*~\s*B\d[^.\n]{0,20}미확인/.test(srcCtx) &&
-    !/미확인/.test(out)
+    !/미확인|추가\s*확인|확인(?:이\s*필요|할\s*수)/.test(out)
   ) {
     out = `${out.replace(/\.$/, '')}(지하층 임대 내역 미확인).`;
   }

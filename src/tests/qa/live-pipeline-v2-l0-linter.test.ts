@@ -1000,7 +1000,7 @@ describe("Wave 1 SSOT: finalizeDealCardCopyLine & L0 Pre-LLM Linter", () => {
       },
     );
     expect(yeouidoComment).not.toContain("만실");
-    expect(yeouidoComment).toContain("지하층 미확인");
+    expect(yeouidoComment).toContain("지하층 임대 현황");
     expect(yeouidoComment).toContain("비밀유지계약(CA)");
 
     // L0-NL-10 정확 평수(52평) 차단 검증
@@ -1026,8 +1026,10 @@ describe("Wave 1 SSOT: finalizeDealCardCopyLine & L0 Pre-LLM Linter", () => {
         sourceContext: "송파구 문정동 / 1층 시중은행, 2~7층 법무법인·세무법인 임대 중(지하 B1~B2 임대 내역 미확인) / 보증금 12억 월세 4,900만",
       },
     );
-    expect(munjeongComment).toContain("지하층 미확인");
+    expect(munjeongComment).toContain("지하층 임대 현황");
     expect(munjeongComment).toContain("4,900만원대");
+    expect(munjeongComment).not.toContain("안정적입니다");
+    expect(munjeongComment).not.toContain("지상층 월 임대료");
 
     const badMunjeongDeal = makeCleanDeal("DC-GEN2-06", {
       rawWildMemo: "송파구 문정동 / 2~7층 법무법인·세무법인 임대 중(지하 B1~B2 임대 내역 미확인) / 월세 4,900만",
@@ -1070,7 +1072,30 @@ describe("Wave 1 SSOT: finalizeDealCardCopyLine & L0 Pre-LLM Linter", () => {
     expect(
       normalizeMagazineEditorialCopy("10월 브이플렉스 매각액은 서울 오피스 거래액의 48%였습니다."),
     ).toContain("부동산플래닛 집계 10월 서울 오피스빌딩 거래액(8,815억 원)의 48%");
-    expect(normalizeMagazineEditorialCopy("강남구 20층 업무복합시설 수정가결")).toBe("논현동 20층 개발 계획 수정가결");
-    expect(normalizeMagazineEditorialCopy("서울 집합건물 고령 매도 40% 돌파")).toBe("서울 집합건물 매도자 40%가 60세 이상");
+    expect(normalizeMagazineEditorialCopy("강남구 20층 업무복합시설 수정가결", { isHeadline: true })).toBe(
+      "논현동 20층 개발안 수정가결",
+    );
+    expect(normalizeMagazineEditorialCopy("서울 집합건물 고령 매도 40% 돌파", { isHeadline: true })).toBe(
+      "서울 집합건물 매도자 40%가 60세 이상",
+    );
+    // v5 R3: 표지 전용 정규식은 본문(isHeadline=false)에서 절대 실행되지 않아 "60세 이상를" 비문을 유발하지 않음
+    const d2Body = normalizeMagazineEditorialCopy(
+      "올해 서울 집합건물 60세 이상 매도자 비중이 40%를 넘었습니다.",
+      { isHeadline: false },
+    );
+    expect(d2Body).not.toContain("이상를");
+    expect(d2Body).toContain("40%를 넘었습니다");
+
+    // v5 R3: L0 한국어 받침-조사(을/를) P0 차단 검증
+    const badParticleNl = makeCleanNewsletter("NL-V5R3-PARTICLE", {
+      briefingBody: "• 서울 집합건물 매도자 40%가 60세 이상를 넘었습니다.\n• 정상적인 두 번째 문장입니다.",
+    });
+    const particleViolations = lintNewsletterRecordV2(badParticleNl);
+    expect(particleViolations.some((v) => v.ruleId === "L0-NL-09" && v.excerpt === "이상를")).toBe(true);
+
+    // v5 R3: OECD 11.5% 세목 축소("재산세·상속세") 교정 검증
+    expect(
+      normalizeMagazineEditorialCopy("한국의 재산세·상속세 비중은 전체 세수의 11.5%로 OECD 1위입니다."),
+    ).toContain("재산 관련 세수 비중은");
   });
 });

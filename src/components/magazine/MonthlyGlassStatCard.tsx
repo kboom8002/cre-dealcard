@@ -264,7 +264,15 @@ export function MonthlyGlassStatCard({
                 {chart.highlightMetric.deltaText && (
                   <span
                     className="block text-sm font-semibold break-keep"
-                    style={{ color: "#047857" }}
+                    style={{
+                      color:
+                        chart.highlightMetric.tone === "caution" ||
+                        /(?:-\d+\s*건|감소)/.test(chart.highlightMetric.deltaText)
+                          ? "#B91C1C"
+                          : chart.highlightMetric.tone === "neutral"
+                            ? "#475569"
+                            : "#047857",
+                    }}
                   >
                     <KoreanSafeText text={chart.highlightMetric.deltaText} />
                   </span>
