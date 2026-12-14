@@ -77,6 +77,7 @@ export interface MagazineQuickDraftCardProps {
     source?: string;
   }>;
   monthlyStatsSummary?: string;
+  audienceRole?: "buyer" | "owner";
   isStaleDraft?: boolean;
   currentDraft: MagazineDraftSnapshot;
   onApplyDraft: (next: MagazineDraftSnapshot) => void;
@@ -99,6 +100,7 @@ export function MagazineQuickDraftCard({
   newsEvidence = [],
   selectedIssues = [],
   monthlyStatsSummary,
+  audienceRole,
   isStaleDraft = false,
   currentDraft,
   onApplyDraft,
@@ -171,7 +173,10 @@ export function MagazineQuickDraftCard({
                   .slice(0, 5),
               }
             : {}),
-          ...(monthlyStatsSummary?.trim() ? { monthlyStatsSummary: monthlyStatsSummary.trim() } : {}),
+          ...(monthlyStatsSummary?.trim() && (!cadence || cadence === "monthly")
+            ? { monthlyStatsSummary: monthlyStatsSummary.trim() }
+            : {}),
+          ...(audienceRole ? { audienceRole } : {}),
           voicePreset,
           toneStance: effectiveToneStance,
           currentHeadline: currentDraft.headline.trim() || undefined,

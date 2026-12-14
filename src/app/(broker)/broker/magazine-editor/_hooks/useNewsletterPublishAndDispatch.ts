@@ -1129,7 +1129,12 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
       const shareOutcome = await shareKakaoFeed({
         title: headline.trim(),
         description: briefingSnippet || `${autoMeta.yearMonthLabel} 뉴스레터`,
-        imageUrl: buildOgImageUrl({ baseUrl: pubBase, slug: ogSlug, date: shareIssueDate }),
+        imageUrl: buildOgImageUrl({
+          baseUrl: pubBase,
+          slug: ogSlug,
+          date: shareIssueDate,
+          editionId,
+        }),
         url: targetUrl,
         buttonTitle: "뉴스레터 열기",
       });

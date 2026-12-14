@@ -27,8 +27,8 @@ const SNAPSHOT_REGIONS: readonly (StandardCollectorRegionKey | "seoul_all")[] = 
 
 /**
  * GET /api/cron/monthly-snapshot-rollup
- * Vercel Cron: 매월 1일·15일·28일 05:30 KST (`30 20 1,15,28 * *` UTC)
- * M-1 마감 + 6개월 통건물 실거래·거시금리·30일 Top 이슈를 `monthly_market_snapshots`에 적재한다.
+ * Vercel Cron: 매월 1일·15일·28일 09:00 KST (`0 0 1,15,28 * *` UTC)
+ * M-1 마감 + 6개월 통건물 실거래·거시금리·R-ONE 임대·30일 Top 이슈를 `monthly_market_snapshots`에 적재한다.
  */
 export async function GET(request: NextRequest) {
   const authFailure = verifyCronRequest(request);

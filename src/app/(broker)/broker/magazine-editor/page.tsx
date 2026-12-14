@@ -20,6 +20,7 @@ import {
   formatSingleLineTitle,
   normalizeMarketBriefingPlain,
 } from "@/domain/magazine/issue-clustering";
+import type { ToneAckSignature } from "@/domain/magazine/tone-signal-engine";
 import { TERMS } from "@/lib/ux/lexicon";
 import {
   appendTargetSegmentToUrl,
@@ -76,7 +77,9 @@ function MagazineEditorWorkspace() {
     monthlyPairId: s.monthlyPairId, setMonthlyPairId: s.setMonthlyPairId,
     monthlyCharts: s.monthlyCharts, setMonthlyCharts: s.setMonthlyCharts,
     setMonthlyLiveDbAvailable: s.setMonthlyLiveDbAvailable,
-    deals: s.deals, selectedDealIds: s.selectedDealIds, setSelectedDealIds: s.setSelectedDealIds,
+    deals: s.deals,
+    audienceRole: s.targetSegment === "seller" ? "owner" : "buyer",
+    selectedDealIds: s.selectedDealIds, setSelectedDealIds: s.setSelectedDealIds,
     setDealComments: s.setDealComments, setSections: s.setSections,
     preferredRegions: s.preferredRegions, setPreferredRegions: s.setPreferredRegions,
     preferredChannels: s.preferredChannels, setPreferredChannels: s.setPreferredChannels,
@@ -132,6 +135,12 @@ function MagazineEditorWorkspace() {
   const [conflictMergeLoading, setConflictMergeLoading] = useState(false);
   const [conflictMergeNotice, setConflictMergeNotice] = useState<string | null>(null);
   const [localDraftCompareOpen, setLocalDraftCompareOpen] = useState(false);
+  const [toneAck, setToneAck] = useState<ToneAckSignature | null>(null);
+  const audienceRole: "buyer" | "owner" = s.targetSegment === "seller" ? "owner" : "buyer";
+
+  useEffect(() => {
+    setToneAck(null);
+  }, [s.editionId, s.cadence]);
 
   const openConflictCompareModal = useCallback(() => {
     setConflictMergeHeadline(s.headline);
@@ -539,11 +548,16 @@ function MagazineEditorWorkspace() {
               source: u.sources?.[0],
               sentiment: u.sentiment,
             }))}
-            monthlyStatsSummary={s.monthlyCharts
-              .slice(0, 2)
-              .map((c) => `${c.title} ${c.highlightMetric?.value ?? ""}`.trim())
-              .filter(Boolean)
-              .join(" / ")}
+            monthlyStatsSummary={
+              s.cadence === "monthly"
+                ? s.monthlyCharts
+                    .slice(0, 2)
+                    .map((c) => `${c.title} ${c.highlightMetric?.value ?? ""}`.trim())
+                    .filter(Boolean)
+                    .join(" / ")
+                : undefined
+            }
+            audienceRole={audienceRole}
             isPrefsOpen={s.isPrefsOpen}
             onTogglePrefsOpen={() => s.setIsPrefsOpen((prev) => !prev)}
             canUndoRecluster={s.previousIssuesSnapshot !== null}
@@ -690,6 +704,8 @@ function MagazineEditorWorkspace() {
             onNotifyEditorFocus={sync.notifyEditorFocus}
             onBackToTitle={() => s.handleSelectStep("title")}
             onNextToSend={() => s.handleSelectStep("send")}
+            toneAck={toneAck}
+            onChangeToneAck={setToneAck}
             activeIssueIndex={s.activeIssueIndex} onChangeActiveIssueIndex={s.handleChangeActiveIssueIndex}
           />
         )}
@@ -805,6 +821,9 @@ function MagazineEditorWorkspace() {
         brokerName={s.brokerName}
         brokerOffice={s.brokerOffice}
         brokerPhone={s.brokerPhone}
+        brokerRegNumber={s.brokerRegNumber}
+        brokerOfficeAddress={s.brokerOfficeAddress}
+        audienceRole={audienceRole}
         cadence={s.cadence}
         monthlyRegion={s.monthlyRegion}
         monthlyCharts={s.monthlyCharts}

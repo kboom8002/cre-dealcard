@@ -11,6 +11,8 @@
 
 import { runNewsletterContentSuitabilityGate } from './quality-gate';
 import {
+  classifyNewsLicenseKind,
+  findVerbatimCopyOverlap,
   formatFactAtomsForLlm,
   type ClusterSourceEntry,
   type StructuredFactAtoms,
@@ -65,6 +67,13 @@ export interface UnifiedPublishGateInput {
   selectedDealTitles?: string[];
   renderedEmailHtml?: string;
   renderedKakaoSummary?: string;
+  /** 저작권 방화벽(L0-NL-13) 원문 문장 직복제 검사용 외부 기사 원문 요약 목록 */
+  sourceExcerpts?: ReadonlyArray<{
+    id?: string;
+    source?: string;
+    summary?: string;
+    licenseKind?: string;
+  }>;
 }
 
 export interface UnifiedPublishGateResult {
@@ -150,9 +159,12 @@ export function inferAssetLicenseKind(item: Record<string, unknown>): AssetLicen
 }
 
 /**
- * T01/T02: 외부 LLM 입력 전 권원 필터링.
+ * T01/T02 + Fail-Closed 저작권 방화벽: 외부 LLM 입력 전 권원 필터링.
  * - kogl_type4_restricted, synthetic_training 자산은 모델 입력에서 완전히 제거한다.
- * - publisher_link_only 자산은 원문 본문(summary/body/excerpt)을 제거하고 독립 사실 메모 또는 제목+URL만 남긴다.
+ * - 권원 미표기(license === null) 자산도 기본값 Fail-Closed로 `classifyNewsLicenseKind`를 실행해
+ *   공공 1차(`gov_notice_fact`/`public_stat_open`)·계약 매체(`publisher_contracted`) 외에는
+ *   모두 `publisher_link_only`로 강등하고 원문 본문(summary/body/excerpt/content)을 제거한다.
+ * - `publisher_link_only` 자산은 독립 사실 메모 또는 정형 `factAtoms`만 남긴다(둘 다 없으면 빈 문자열).
  */
 export function filterPoolForExternalLlmInput<T extends Record<string, unknown>>(
   pool: readonly T[],
@@ -163,7 +175,16 @@ export function filterPoolForExternalLlmInput<T extends Record<string, unknown>>
     if (item.isCompetitorPr === true || item.is_competitor_pr === true) {
       continue;
     }
-    const license = inferAssetLicenseKind(item);
+    const inferred = inferAssetLicenseKind(item);
+    const license: AssetLicenseKind =
+      inferred ??
+      classifyNewsLicenseKind({
+        source: asStr(item.source),
+        url: asStr(item.url),
+        title: asStr(item.title),
+        summary: asStr(item.summary || item.body || item.content),
+        sourceTier: asStr(item.sourceTier || item.source_tier),
+      });
     if (license === 'kogl_type4_restricted' || license === 'synthetic_training') {
       continue;
     }
@@ -183,6 +204,7 @@ export function filterPoolForExternalLlmInput<T extends Record<string, unknown>>
       const safeFactMemo = explicitMemo || atomMemo;
       out.push({
         ...item,
+        licenseKind: 'publisher_link_only',
         summary: safeFactMemo,
         body: safeFactMemo,
         rawSourceExcerpt: undefined,
@@ -192,7 +214,7 @@ export function filterPoolForExternalLlmInput<T extends Record<string, unknown>>
       });
       continue;
     }
-    out.push({ ...item });
+    out.push({ ...item, licenseKind: license });
   }
   return out;
 }
@@ -327,6 +349,61 @@ export function evaluateUnifiedPublishGate(
           assetId: itemId || undefined,
           suggestion: '링크 전용 안내 또는 독립 확인 사실 메모(what/factMemo)로 교체하세요.',
         });
+      }
+
+      // L0-NL-13: 권원 미확인 매체 원문 문장 직복제(10어절 이상 연속 일치) 차단
+      const rawExcerpt = asStr(it.rawSourceExcerpt || mergedDecision?.rawSourceExcerpt);
+      const generatedBody = asStr(it.brief || it.canonicalBody || it.summary);
+      if (rawExcerpt && generatedBody) {
+        const overlap = findVerbatimCopyOverlap(rawExcerpt, generatedBody, 10);
+        if (overlap) {
+          hardBlocks.push(
+            `원문 문장 직복제(저작권 위험 · "${overlap.slice(0, 40)}")가 감지되었습니다(${itemId || `${entry.arrName}[${entry.index}]`}).`,
+          );
+          remediationHints.push({
+            fieldPath: `${entry.arrName}[${entry.index}]`,
+            assetId: itemId || undefined,
+            suggestion: '언론 원문 문장을 그대로 옮기지 말고 사실·수치만 추려 중개사 고유의 문장으로 새로 작성하세요.',
+          });
+        }
+      }
+    }
+  }
+
+  // 1.5. 외부 전달 원문 풀(`input.sourceExcerpts`) 대비 본문 전체 직복제(10어절 이상 연속 일치) 차단
+  if (Array.isArray(input.sourceExcerpts) && input.sourceExcerpts.length > 0) {
+    const generatedTexts: Array<{ slot: string; text: string }> = [];
+    for (const k of ['headline', 'briefing', 'ai_briefing'] as const) {
+      const v = asStr(content[k]);
+      if (v) generatedTexts.push({ slot: k, text: v });
+    }
+    unitIssues.forEach((u, idx) => {
+      if (!isRecord(u)) return;
+      const b = asStr(u.brief || u.canonicalBody);
+      if (b) generatedTexts.push({ slot: `unitIssues[${idx}].brief`, text: b });
+    });
+
+    for (const src of input.sourceExcerpts) {
+      if (!src || typeof src.summary !== 'string' || src.summary.trim().length < 20) continue;
+      const srcLic = src.licenseKind
+        ? inferAssetLicenseKind({ licenseKind: src.licenseKind })
+        : classifyNewsLicenseKind({ source: src.source, summary: src.summary });
+      if (srcLic === 'public_stat_open' || srcLic === 'gov_notice_fact' || srcLic === 'publisher_contracted') {
+        continue;
+      }
+      for (const gen of generatedTexts) {
+        const overlap = findVerbatimCopyOverlap(src.summary, gen.text, 10);
+        if (overlap) {
+          hardBlocks.push(
+            `원문 문장 직복제(저작권 위험 · "${overlap.slice(0, 40)}")가 ${gen.slot}에서 감지되었습니다.`,
+          );
+          remediationHints.push({
+            fieldPath: gen.slot,
+            assetId: src.id,
+            suggestion: '원문 문장을 10어절 이상 그대로 복사하지 말고 팩트 원자 기준으로 재작성하세요.',
+          });
+          break;
+        }
       }
     }
   }

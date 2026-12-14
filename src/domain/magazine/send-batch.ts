@@ -5,6 +5,7 @@
  * provider는 여기서 직접 호출하지 않는다(전부 sendGate 경유).
  */
 import { isUuid } from '@/lib/magazine/slug';
+import { addDays, todayKst } from '@/lib/magazine/kst';
 import { createModuleLogger } from '@/lib/logger';
 import { sanitizeStatutoryField } from '@/lib/legal/broker-statutory-disclosure';
 import { hashEmailForSuppression, loadSuppressedEmailHashesForBroker } from '@/lib/legal/email-suppression';
@@ -63,8 +64,73 @@ export const SUBSCRIBER_COLUMNS_PRECUTOVER =
 
 export interface SubscriberRow extends GateSubscriber {
   segment?: string | null;
-  interest_profile?: { tags?: { regions?: string[]; assetTypes?: string[] } } | Record<string, unknown> | null;
+  interest_profile?: {
+    preferredCadence?: string | null;
+    preferred_cadence?: string | null;
+    tags?: { regions?: string[]; assetTypes?: string[] };
+  } | Record<string, unknown> | null;
   client_id?: string | null;
+}
+
+/** 구독자 `interest_profile` JSONB에서 희망 수신 주기(`daily` | `weekly` | `monthly`)를 추출한다. */
+export function extractPreferredCadenceFromProfile(profile: unknown): string | null {
+  if (!profile || typeof profile !== 'object' || Array.isArray(profile)) return null;
+  const rec = profile as Record<string, unknown>;
+  const raw = rec.preferredCadence ?? rec.preferred_cadence;
+  if (typeof raw !== 'string') return null;
+  const norm = raw.trim().toLowerCase();
+  return norm === 'daily' || norm === 'weekly' || norm === 'monthly' ? norm : null;
+}
+
+/**
+ * R-CAD-05: 당일 KST 이미 타 에디션이 정상 발송(`status='sent'`)된 구독자 ID 집합을 조회한다.
+ * 동일 에디션의 멀티채널(email+kakao) 발송이나 재시도는 제외(`excludeEditionId`)해 자가 차단을 방지한다.
+ */
+export async function loadSentTodaySubscriberIds(
+  supabase: MagazineDbClient,
+  brokerKeys: readonly string[],
+  now: Date = new Date(),
+  excludeEditionId?: string | null,
+): Promise<Set<string>> {
+  const sentSet = new Set<string>();
+  const cleanKeys = brokerKeys.filter((k) => typeof k === 'string' && k.trim().length > 0);
+  if (cleanKeys.length === 0) return sentSet;
+  try {
+    const todayDate = todayKst(now);
+    const startIso = `${todayDate}T00:00:00+09:00`;
+    const endIso = `${addDays(todayDate, 1)}T00:00:00+09:00`;
+    const startMs = Date.parse(startIso);
+    const endMs = Date.parse(endIso);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const table = supabase.from('magazine_dispatch_logs') as any;
+    if (!table || typeof table.select !== 'function') return sentSet;
+    let q = table.select('subscriber_id, edition_id, idempotency_key, status, created_at');
+    if (typeof q?.in === 'function') q = q.in('broker_id', cleanKeys);
+    if (typeof q?.eq === 'function') q = q.eq('status', 'sent');
+    if (typeof q?.gte === 'function') q = q.gte('created_at', startIso);
+    if (typeof q?.lt === 'function') q = q.lt('created_at', endIso);
+    if (typeof q?.limit === 'function') q = q.limit(2000);
+    const res = await q;
+    if (res?.error || !Array.isArray(res?.data)) return sentSet;
+    for (const row of res.data as Array<Record<string, unknown>>) {
+      const st = String(row.status ?? '').trim().toLowerCase();
+      if (st !== 'sent') continue;
+      // 2년 수신동의 재확인 등 법정 안내 메일(edition_id 없음 또는 reconfirm: 키)은 뉴스레터 1일 1회 제한에 합산하지 않는다
+      const idemKey = typeof row.idempotency_key === 'string' ? row.idempotency_key.trim() : '';
+      if (idemKey.startsWith('reconfirm:')) continue;
+      const edId = typeof row.edition_id === 'string' ? row.edition_id.trim() : '';
+      if (!edId) continue;
+      if (excludeEditionId && edId === excludeEditionId) continue;
+      const createdAt = typeof row.created_at === 'string' ? row.created_at : '';
+      const createdMs = createdAt ? Date.parse(createdAt) : NaN;
+      if (Number.isFinite(createdMs) && (createdMs < startMs || createdMs >= endMs)) continue;
+      const subId = typeof row.subscriber_id === 'string' ? row.subscriber_id.trim() : '';
+      if (subId) sentSet.add(subId);
+    }
+  } catch {
+    // 모의 DB 또는 스키마 미적용 환경에서는 비차단으로 빈 집합 반환
+  }
+  return sentSet;
 }
 
 export type TargetSegment = 'all' | 'buyer' | 'seller';
@@ -156,6 +222,7 @@ export interface HydratedOutboundNews {
   source?: string;
   brief?: string;
   url?: string;
+  publishedAtYmd?: string;
 }
 
 export interface HydratedOutboundMonthlyChart {
@@ -165,8 +232,10 @@ export interface HydratedOutboundMonthlyChart {
   deltaText?: string;
   authorityLabel?: string;
   asOf?: string;
+  readingGuide?: string;
   sourceMode?: string;
   includeReportingLagNotice?: boolean;
+  series?: Array<{ label: string; value: string; secondary?: string }>;
 }
 
 export interface HydratedOutboundEdition {
@@ -175,10 +244,13 @@ export interface HydratedOutboundEdition {
   marketTemp?: string;
   showMarketTempBadge?: boolean;
   cadence?: string;
+  issueSerialNumber?: number;
   fieldNote?: { question?: string; comment?: string } | null;
   deals?: HydratedOutboundDeal[];
   topNews?: HydratedOutboundNews[];
   monthlyCharts?: HydratedOutboundMonthlyChart[];
+  monthlyDashboard?: MagazineEmailInput['edition']['monthlyDashboard'];
+  taxClinic?: MagazineEmailInput['edition']['taxClinic'];
 }
 
 const LOT_NUMBER_RE = /\b\d{1,5}(?:-\d{1,4})\b(?:\s*번지)?/g;
@@ -335,11 +407,19 @@ export async function hydrateEditionForOutboundEmail(
         (typeof n.summary === 'string' && n.summary.trim()) ||
         '';
       const newsBrief = rawBrief ? sanitizeOutboundProse(rawBrief) : '';
+      const rawPubYmd =
+        (typeof n.publishedAtYmd === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(n.publishedAtYmd.trim())
+          ? n.publishedAtYmd.trim()
+          : undefined) ||
+        (typeof n.publishedAt === 'string' && /^\d{4}-\d{2}-\d{2}/.test(n.publishedAt.trim())
+          ? n.publishedAt.trim().slice(0, 10)
+          : undefined);
       topNews.push({
         title: newsTitle,
         ...(newsSource ? { source: newsSource } : {}),
         ...(newsBrief ? { brief: newsBrief } : {}),
         ...(newsUrl ? { url: newsUrl } : {}),
+        ...(rawPubYmd ? { publishedAtYmd: rawPubYmd } : {}),
       });
     }
 
@@ -367,8 +447,43 @@ export async function hydrateEditionForOutboundEmail(
         const authorityLabel =
           typeof c.authorityLabel === 'string' ? sanitizeOutboundProse(c.authorityLabel) : undefined;
         const asOf = typeof c.asOf === 'string' ? sanitizeOutboundProse(c.asOf) : undefined;
+        const readingGuide =
+          typeof c.readingGuide === 'string' && c.readingGuide.trim()
+            ? sanitizeOutboundProse(c.readingGuide)
+            : typeof c.buyerImplication === 'string' && c.buyerImplication.trim()
+              ? sanitizeOutboundProse(c.buyerImplication)
+              : undefined;
         const sourceMode = typeof c.sourceMode === 'string' ? c.sourceMode : undefined;
         const chartType = typeof c.chartType === 'string' ? c.chartType : undefined;
+        const rawSeries = Array.isArray(c.series) ? c.series : [];
+        const unitStr = typeof c.unit === 'string' ? c.unit.trim() : '';
+        const series: Array<{ label: string; value: string; secondary?: string }> = [];
+        for (const pt of rawSeries.slice(0, 6)) {
+          if (!pt || typeof pt !== 'object') continue;
+          const p = pt as Record<string, unknown>;
+          const ptLabel = typeof p.label === 'string' ? p.label.trim() : '';
+          if (!ptLabel) continue;
+          const ptVal =
+            typeof p.formattedValue === 'string' && p.formattedValue.trim()
+              ? p.formattedValue.trim()
+              : typeof p.value === 'string' && p.value.trim()
+                ? p.value.trim()
+                : typeof p.value === 'number' && Number.isFinite(p.value)
+                  ? `${p.value.toLocaleString('ko-KR')}${unitStr ? (unitStr.startsWith('%') ? unitStr : ` ${unitStr}`) : ''}`
+                  : '';
+          if (!ptVal) continue;
+          const ptSec =
+            typeof p.secondary === 'string' && p.secondary.trim()
+              ? p.secondary.trim()
+              : typeof p.secondaryLabel === 'string' && p.secondaryLabel.trim()
+                ? p.secondaryLabel.trim()
+                : undefined;
+          series.push({
+            label: sanitizeOutboundProse(ptLabel),
+            value: sanitizeOutboundProse(ptVal),
+            ...(ptSec ? { secondary: sanitizeOutboundProse(ptSec) } : {}),
+          });
+        }
         monthlyCharts.push({
           title: chartTitle,
           ...(val ? { value: val } : {}),
@@ -376,13 +491,66 @@ export async function hydrateEditionForOutboundEmail(
           ...(delta ? { deltaText: delta } : {}),
           ...(authorityLabel ? { authorityLabel } : {}),
           ...(asOf ? { asOf } : {}),
+          ...(readingGuide ? { readingGuide } : {}),
           ...(sourceMode ? { sourceMode } : {}),
+          ...(series.length > 0 ? { series } : {}),
           includeReportingLagNotice: Boolean(chartType && chartType.startsWith('molit_')),
         });
       }
     }
 
-    const showMarketTempBadge = content.show_market_temp_badge === true;
+    const rawDash =
+      isMonthlyCadence &&
+      content.monthlyDashboard &&
+      typeof content.monthlyDashboard === 'object' &&
+      !Array.isArray(content.monthlyDashboard)
+        ? (content.monthlyDashboard as Record<string, unknown>)
+        : null;
+    const rawDashRows = Array.isArray(rawDash?.checklistRows) ? rawDash.checklistRows : [];
+    const checklistRows = rawDashRows
+      .filter((r): r is Record<string, unknown> => Boolean(r && typeof r === 'object'))
+      .slice(0, 8)
+      .map((r) => ({
+        categoryLabel: typeof r.categoryLabel === 'string' ? sanitizeOutboundProse(r.categoryLabel) : undefined,
+        status: typeof r.status === 'string' ? sanitizeOutboundProse(r.status) : undefined,
+        summaryText: typeof r.summaryText === 'string' ? sanitizeOutboundProse(r.summaryText) : undefined,
+        metricValue: typeof r.metricValue === 'string' ? sanitizeOutboundProse(r.metricValue) : undefined,
+      }))
+      .filter((r) => Boolean(r.categoryLabel || r.summaryText));
+    const monthlyDashboard = checklistRows.length > 0 ? { checklistRows } : undefined;
+
+    const rawTax =
+      (content.tax_clinic && typeof content.tax_clinic === 'object' && !Array.isArray(content.tax_clinic)
+        ? (content.tax_clinic as Record<string, unknown>)
+        : null) ??
+      (content.taxClinic && typeof content.taxClinic === 'object' && !Array.isArray(content.taxClinic)
+        ? (content.taxClinic as Record<string, unknown>)
+        : null);
+    const taxClinic =
+      rawTax && (typeof rawTax.title === 'string' || typeof rawTax.summary === 'string' || typeof rawTax.body === 'string')
+        ? {
+            title: typeof rawTax.title === 'string' ? sanitizeOutboundProse(rawTax.title) : undefined,
+            summary:
+              typeof rawTax.summary === 'string'
+                ? sanitizeOutboundProse(rawTax.summary)
+                : typeof rawTax.body === 'string'
+                  ? sanitizeOutboundProse(rawTax.body)
+                  : undefined,
+            checkPoints: Array.isArray(rawTax.checkPoints)
+              ? rawTax.checkPoints
+                  .filter((p): p is string => typeof p === 'string' && p.trim().length > 0)
+                  .map((p) => sanitizeOutboundProse(p))
+                  .slice(0, 5)
+              : undefined,
+          }
+        : undefined;
+
+    const rawSerial = content.issueSerialNumber ?? content.issue_serial_number;
+    const issueSerialNumber =
+      typeof rawSerial === 'number' && Number.isInteger(rawSerial) && rawSerial > 0 ? rawSerial : undefined;
+
+    const showMarketTempBadge =
+      content.show_market_temp_badge === true || content.showMarketTempBadge === true;
 
     return {
       title: rawTitle,
@@ -390,10 +558,13 @@ export async function hydrateEditionForOutboundEmail(
       marketTemp: rawTemp,
       showMarketTempBadge,
       cadence: rawCadence,
+      ...(issueSerialNumber !== undefined ? { issueSerialNumber } : {}),
       fieldNote,
       ...(deals.length > 0 ? { deals } : {}),
       ...(topNews.length > 0 ? { topNews } : {}),
       ...(monthlyCharts.length > 0 ? { monthlyCharts } : {}),
+      ...(monthlyDashboard ? { monthlyDashboard } : {}),
+      ...(taxClinic ? { taxClinic } : {}),
     };
   } catch {
     return {};
@@ -457,6 +628,15 @@ export function mergeHydratedEdition(
       : edition.monthlyCharts && edition.monthlyCharts.length > 0
         ? edition.monthlyCharts
         : hydrated.monthlyCharts,
+    monthlyDashboard: preferHydrated
+      ? (hydrated.monthlyDashboard ?? edition.monthlyDashboard)
+      : (edition.monthlyDashboard ?? hydrated.monthlyDashboard),
+    taxClinic: preferHydrated
+      ? (hydrated.taxClinic ?? edition.taxClinic)
+      : (edition.taxClinic ?? hydrated.taxClinic),
+    issueSerialNumber: preferHydrated
+      ? (hydrated.issueSerialNumber ?? edition.issueSerialNumber)
+      : (edition.issueSerialNumber ?? hydrated.issueSerialNumber),
   };
 }
 
@@ -678,6 +858,7 @@ export function renderFor(ctx: RunContext, t: PlannedTarget, unsubscribeUrl: str
     officeRegNumber: ctx.broker.officeRegNumber ?? undefined,
     representativeName: ctx.broker.representativeName ?? undefined,
     subscriberName: t.sub.subscriber_name ?? undefined,
+    ...(t.sub.marketing_consent_at ? { consentDate: t.sub.marketing_consent_at } : {}),
     ...(personalizedInsert ? { personalizedInsert } : {}),
     edition: { ...ctx.edition, url: appendSid(ctx.edition.url, t.sub.id, ctx.broker.slug) },
     unsubscribeUrl,
@@ -756,6 +937,9 @@ async function runOne(
   const maxRetries = opts?.maxRetries ?? BATCH_429_MAX_RETRIES;
   const retryBaseDelayMs = opts?.retryBaseDelayMs ?? BATCH_429_BASE_DELAY_MS;
 
+  const resolvedCadence =
+    ctx.edition.cadence || (ctx.kind === 'flash' ? 'special' : 'weekly');
+
   let res = await sendGate(
     {
       subscriber: t.sub,
@@ -766,6 +950,7 @@ async function runOne(
       brokerId: ctx.broker.slug,
       brokerUserId: ctx.broker.userId,
       kind: ctx.kind,
+      cadence: resolvedCadence,
       rendered,
       dailyCap,
     },
@@ -812,6 +997,7 @@ async function runOne(
         brokerId: ctx.broker.slug,
         brokerUserId: ctx.broker.userId,
         kind: ctx.kind,
+        cadence: resolvedCadence,
         rendered,
         dailyCap,
       },
@@ -849,25 +1035,49 @@ export async function runTargets(
   const concurrency = Math.max(1, Math.min(4, opts?.concurrency ?? BATCH_CONCURRENCY));
   const paceMs = Math.max(0, opts?.paceMs ?? BATCH_PACE_MS);
 
-  // 발송 직전 억제 목록(email_suppressions) 조회 — global + broker 범위 모두 차단
-  const suppressedHashes = await loadSuppressedEmailHashesForBroker(ctx.supabase, ctx.broker.userId);
-  const resolvedTargets =
-    suppressedHashes.size > 0
-      ? targets.map((t) => {
-          if (t.channel !== 'email') return t;
-          const h = hashEmailForSuppression(t.sub.subscriber_email || '');
-          return h && suppressedHashes.has(h) ? { ...t, sub: { ...t.sub, suppressed: true } } : t;
-        })
-      : targets;
+  // 발송 직전 억제 목록(email_suppressions) + 당일 KST 기발송 원장(R-CAD-05) 일괄 조회
+  const brokerKeysForLedger = [ctx.broker.slug, ctx.broker.userId].filter((k): k is string => Boolean(k));
+  const [suppressedHashes, sentTodaySubIds] = await Promise.all([
+    loadSuppressedEmailHashesForBroker(ctx.supabase, ctx.broker.userId),
+    ctx.kind === 'flash'
+      ? Promise.resolve(new Set<string>())
+      : loadSentTodaySubscriberIds(ctx.supabase, brokerKeysForLedger, ctx.gateDeps?.now ?? new Date(), ctx.editionId),
+  ]);
+  const resolvedTargets = targets.map((t) => {
+    const preferredCadence =
+      t.sub.preferred_cadence ?? extractPreferredCadenceFromProfile(t.sub.interest_profile);
+    const isSuppressed =
+      t.channel === 'email' &&
+      suppressedHashes.size > 0 &&
+      (() => {
+        const h = hashEmailForSuppression(t.sub.subscriber_email || '');
+        return Boolean(h && suppressedHashes.has(h));
+      })();
+    const alreadySentToday = t.sub.sent_today_kst === true || sentTodaySubIds.has(t.sub.id);
+    if (!preferredCadence && !isSuppressed && !alreadySentToday) return t;
+    return {
+      ...t,
+      sub: {
+        ...t.sub,
+        ...(preferredCadence ? { preferred_cadence: preferredCadence } : {}),
+        ...(isSuppressed ? { suppressed: true } : {}),
+        ...(alreadySentToday ? { sent_today_kst: true } : {}),
+      },
+    };
+  });
 
-  // 에디션 본문 섹션(fieldNote / 마스킹된 매물 / 주요 뉴스 / 발행주기) 배치당 1회 하이드레이션 (P1-3)
+  // 에디션 본문 섹션(fieldNote / 마스킹된 매물 / 주요 뉴스 / 월간 차트·대시보드 / 발행주기) 배치당 1회 하이드레이션 (P1-3)
   let effectiveCtx = ctx;
+  const needsMonthlyHydration =
+    (ctx.edition.cadence ?? '').toLowerCase() === 'monthly' &&
+    !(ctx.edition.monthlyCharts && ctx.edition.monthlyCharts.length > 0);
   const needsEditionHydration =
     resolvedTargets.length > 0 &&
     Boolean(ctx.editionId) &&
-    !ctx.edition.fieldNote &&
-    !(ctx.edition.deals && ctx.edition.deals.length > 0) &&
-    !(ctx.edition.topNews && ctx.edition.topNews.length > 0);
+    ((!ctx.edition.fieldNote &&
+      !(ctx.edition.deals && ctx.edition.deals.length > 0) &&
+      !(ctx.edition.topNews && ctx.edition.topNews.length > 0)) ||
+      needsMonthlyHydration);
   if (needsEditionHydration) {
     const hydrated = await hydrateEditionForOutboundEmail(ctx.supabase, ctx.editionId);
     effectiveCtx = {

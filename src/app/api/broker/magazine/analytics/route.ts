@@ -533,6 +533,9 @@ export async function GET(req: NextRequest) {
       editionLabel: string;
       channel?: string | null;
       sentAt: string | null;
+      deliveredAt?: string | null;
+      clickedAt?: string | null;
+      clickCount?: number;
       openedAt: string | null;
       scheduledFor?: string | null;
       editionId?: string | null;
@@ -580,7 +583,7 @@ export async function GET(req: NextRequest) {
       }
 
       const DISPATCH_COLS_EXT =
-        "id, edition_id, subscriber_id, channel, status, created_at, blocked_reason, next_attempt_at";
+        "id, edition_id, subscriber_id, channel, status, created_at, blocked_reason, next_attempt_at, delivered_at, clicked_at, click_count";
       const DISPATCH_COLS_BASE =
         "id, edition_id, subscriber_id, channel, status, created_at";
 
@@ -853,8 +856,17 @@ export async function GET(req: NextRequest) {
               : row.created_at instanceof Date
                 ? row.created_at.toISOString()
                 : null;
+          const deliveredAt =
+            typeof row.delivered_at === "string" && row.delivered_at ? row.delivered_at : null;
+          const clickedAt =
+            typeof row.clicked_at === "string" && row.clicked_at ? row.clicked_at : null;
+          const clickCount =
+            typeof row.click_count === "number" && Number.isFinite(row.click_count)
+              ? row.click_count
+              : 0;
+          // Apple MPP 프리페치로 왜곡되는 opened_at 대신 실제 사람 행동(sid_link 열람 또는 Resend 이메일 클릭)만 opened로 반영
           const openedAt =
-            subId && edId ? (openBySubAndEd.get(`${subId}:${edId}`) ?? null) : null;
+            (subId && edId ? (openBySubAndEd.get(`${subId}:${edId}`) ?? null) : null) ?? clickedAt;
           const { rawStatus, nextAttemptAt, isScheduled } = classifyDispRow(row);
           const status: DeliveryReceiptStatus = isScheduled
             ? "scheduled"
@@ -875,6 +887,9 @@ export async function GET(req: NextRequest) {
             editionLabel,
             channel: typeof row.channel === "string" ? row.channel : null,
             sentAt,
+            deliveredAt,
+            clickedAt,
+            clickCount,
             openedAt,
             scheduledFor: isScheduled ? nextAttemptAt : null,
             editionId: edId || null,

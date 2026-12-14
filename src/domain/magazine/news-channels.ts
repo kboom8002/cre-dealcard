@@ -609,6 +609,13 @@ export interface CuratedChannelNewsItem {
   cardTitle?: string;
   /** 카드뉴스 포스트잇 전용 편집 해설 (48자 이내, 완결된 1문장) */
   cardBrief?: string;
+  regions?: string[];
+  sourceTier?: "official_kogl1" | "research_house" | "media_meta";
+  eventClusterId?: string;
+  completenessScore?: number;
+  licenseKind?: NewsLicenseKind;
+  factAtoms?: StructuredFactAtoms;
+  isCompetitorPr?: boolean;
 }
 
 export type NewsPoolItem = {

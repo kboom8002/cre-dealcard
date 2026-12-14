@@ -14,7 +14,10 @@ import {
 import { extractArticleNumericEvidence } from "@/domain/magazine/issue-clustering";
 import { filterPoolForExternalLlmInput } from "@/domain/magazine/publish-rights-gate";
 import { loadBrokerStyleProfile } from "@/domain/magazine/broker-style-memory";
-import { loadRecentExternalNewsPool } from "@/lib/magazine/external-news-service";
+import {
+  loadCadenceDigestContext,
+  loadStratifiedExternalNewsPool,
+} from "@/lib/magazine/external-news-service";
 import { createServiceClient } from "@/lib/supabase/service";
 import { requireBroker } from "@/lib/auth-guard";
 import {
@@ -85,6 +88,7 @@ export const aiDraftRequestSchema = z.object({
   toneStance: z.enum(["positive", "neutral", "negative"]).optional().default("positive"),
   editorialFormatPreset: z.enum(["axios_5card", "pb_advisory_6070"]).optional(),
   audienceRole: z.enum(["owner", "buyer"]).optional(),
+  isLowSampleMonthlyTx: z.boolean().optional(),
   selectedIssues: z
     .array(
       z.object({
@@ -200,19 +204,40 @@ export async function POST(req: NextRequest) {
   if (quotaErr) return quotaErr;
 
   const input = parsedReq.data;
+  const effectiveCadence = input.cadence ?? "monthly";
+  // 주기 격리(Cadence Isolation): 일간·주간 초안에는 월간 차트 요약을 서버 측에서도 원천 배제한다
+  const safeMonthlyStatsSummary =
+    effectiveCadence === "monthly" ? input.monthlyStatsSummary : undefined;
+
   const preferredRegions = normalizePreferredRegions([
     ...(input.preferredRegions ?? []),
     ...(input.regionFocus ? [input.regionFocus] : []),
   ]);
   const preferredChannels = normalizePreferredChannels(input.preferredChannels);
 
-  // 클라이언트에서 뉴스 근거가 비어 넘어오면 최신 external_news 실수집 헤드라인·수치를 자동 보강해 공허한 상투적 표지 제목을 방지한다
+  // 주기별 영속 롤업(`weekly_market_digests` / `monthly_market_snapshots`) 근거 자동 소비
+  const cadenceDigest = await loadCadenceDigestContext({
+    cadence: effectiveCadence,
+    preferredRegions,
+  });
+
+  // 클라이언트에서 뉴스 근거가 비어 넘어오면 최신 층화 풀(공공데이터 포함)에서 자동 보강해 공허한 상투적 표지 제목을 방지한다
   let effectiveNewsTitles = (input.newsTitles ?? []).filter(Boolean);
-  let effectiveNewsEvidence = (input.newsEvidence ?? []).filter(Boolean);
+  let effectiveNewsEvidence = [
+    ...(input.newsEvidence ?? []).filter(Boolean),
+    ...cadenceDigest.summaryLines,
+  ];
   if (effectiveNewsTitles.length === 0) {
     const liveNews = filterPoolForExternalLlmInput(
-      await loadRecentExternalNewsPool(10) as unknown as Array<Record<string, unknown>>,
-    ) as unknown as Awaited<ReturnType<typeof loadRecentExternalNewsPool>>;
+      (await loadStratifiedExternalNewsPool({
+        cadence: effectiveCadence,
+        preferredRegions,
+        preferredChannels,
+        includePublicDataStories: true,
+        audienceRole: input.audienceRole ?? "buyer",
+        limit: 12,
+      })) as unknown as Array<Record<string, unknown>>,
+    ) as unknown as Awaited<ReturnType<typeof loadStratifiedExternalNewsPool>>;
     if (liveNews.length > 0) {
       effectiveNewsTitles = liveNews.slice(0, 5).map((n) => n.title);
       if (effectiveNewsEvidence.length === 0) {
@@ -232,7 +257,7 @@ export async function POST(req: NextRequest) {
     ...(input.dealSummaries ?? []),
     ...effectiveNewsTitles,
     ...effectiveNewsEvidence,
-    input.monthlyStatsSummary ?? "",
+    safeMonthlyStatsSummary ?? "",
     input.currentHeadline ?? "",
     input.currentBriefing ?? "",
   ].filter(Boolean);
@@ -265,7 +290,7 @@ export async function POST(req: NextRequest) {
     newsTitles: effectiveNewsTitles,
     dealSummaries: input.dealSummaries,
     newsEvidence: effectiveNewsEvidence,
-    monthlyStatsSummary: input.monthlyStatsSummary,
+    monthlyStatsSummary: safeMonthlyStatsSummary,
     voicePreset: effectiveVoicePreset,
     toneStance: effectiveToneStance,
     editorialFormatPreset: input.editorialFormatPreset,

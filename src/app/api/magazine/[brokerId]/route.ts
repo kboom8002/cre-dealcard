@@ -30,6 +30,10 @@ import {
   DEFAULT_THEME_COLOR,
 } from '@/domain/magazine/weekly-generator';
 import { runMagazineQualityGate } from '@/domain/magazine/quality-gate';
+import {
+  evaluateUnifiedPublishGate,
+  projectPublicEditionContent,
+} from '@/domain/magazine/publish-rights-gate';
 import { adaptBuildingToMagazineDeal } from '@/domain/magazine/deal-adapter';
 
 const log = createModuleLogger('api-magazine-broker');
@@ -355,14 +359,38 @@ export async function POST(request: NextRequest, { params }: RouteCtx) {
           { status: 422 },
         );
       }
+      // Track 1: 레거시 일간 생성 라우트도 단일 발행·저작권 게이트(`evaluateUnifiedPublishGate`)를 반드시 통과시킨다
+      const unifiedGate = evaluateUnifiedPublishGate({
+        content: gen.content,
+        cadence: 'daily',
+        surface: 'public_web',
+      });
+      if (!unifiedGate.passed && unifiedGate.httpStatus === 422) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error: {
+              code: unifiedGate.code ?? 'CONTENT_POLICY_BLOCKED',
+              message: unifiedGate.hardBlocks[0] ?? '발행 권원·정책 기준을 충족하지 못했습니다.',
+            },
+            hardBlocks: unifiedGate.hardBlocks,
+            remediationHints: unifiedGate.remediationHints,
+          },
+          { status: 422 },
+        );
+      }
+      const projectedPublicContent = projectPublicEditionContent(gen.content);
       const { error: upErr } = await supabase
         .from('magazine_issues')
-        .upsert({ broker_id: slug, issue_date: issueDate, content: gen.content }, { onConflict: 'broker_id,issue_date' });
+        .upsert(
+          { broker_id: slug, issue_date: issueDate, content: projectedPublicContent },
+          { onConflict: 'broker_id,issue_date' },
+        );
       if (upErr) {
         log.error('[api/magazine/POST] upsert failed', upErr.message);
         return jsonError('SAVE_FAILED', '저장하지 못했습니다. 잠시 후 다시 시도해 주세요.', 500);
       }
-      return NextResponse.json({ success: true, data: maskIssueForPublic(gen.content), issue_date: issueDate });
+      return NextResponse.json({ success: true, data: maskIssueForPublic(projectedPublicContent), issue_date: issueDate });
     }
 
     // ── 본문 저장 모드 (에디터) ──

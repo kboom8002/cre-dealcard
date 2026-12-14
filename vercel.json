@@ -156,7 +156,7 @@
     },
     {
       "path": "/api/cron/monthly-snapshot-rollup",
-      "schedule": "30 20 1,15,28 * *"
+      "schedule": "0 0 1,15,28 * *"
     }
   ]
 }

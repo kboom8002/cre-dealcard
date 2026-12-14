@@ -12,6 +12,7 @@ import {
   isCreRelevantArticle,
   type SpecificNewsChannelId,
 } from "@/domain/magazine/news-channels";
+import { detectCompetitorPrArticle } from "@/domain/magazine/fact-atoms";
 import { createModuleLogger } from "@/lib/logger";
 import {
   STANDARD_REGION_SPECS,
@@ -139,22 +140,47 @@ export async function buildWeeklyMarketDigest(
       : STANDARD_REGION_SPECS.find((s) => s.key === regionKey) ?? null;
 
   // 1) 7일간 뉴스 전수 조회 후 동일 사건 병합 + 완성도·권역·다중보도 순위화
-  const { data: rawNews } = await supabase
+  //    published_at 우선 신선도 검증 + 경쟁사 PR / KOGL-4 배제 + DB coverage_count 보존
+  const windowStartMs = Date.parse(windowStartIso);
+  const rawNewsFullRes = await supabase
     .from("external_news")
-    .select("id, title, summary, content, source, url, topic, regions, importance_score, published_at, created_at")
+    .select("id, title, summary, content, source, url, topic, regions, importance_score, published_at, created_at, coverage_count, is_competitor_pr, license_kind, source_tier")
     .gte("created_at", windowStartIso)
     .order("published_at", { ascending: false, nullsFirst: false })
     .order("created_at", { ascending: false })
     .limit(400);
+  let rawNews: Array<Record<string, any>> | null =
+    rawNewsFullRes.data as Array<Record<string, any>> | null;
+  if (rawNewsFullRes.error && isMissingTableOrCol(rawNewsFullRes.error)) {
+    const fallbackRes = await supabase
+      .from("external_news")
+      .select("id, title, summary, content, source, url, topic, regions, importance_score, published_at, created_at")
+      .gte("created_at", windowStartIso)
+      .order("published_at", { ascending: false, nullsFirst: false })
+      .order("created_at", { ascending: false })
+      .limit(400);
+    rawNews = fallbackRes.data as Array<Record<string, any>> | null;
+  }
 
   const clustered: DigestEventItem[] = [];
   for (const row of (rawNews ?? []) as Array<Record<string, any>>) {
     const title = String(row.title ?? "").trim();
     const summary = String(row.summary || row.content || "").trim();
     if (!title || isTruncatedHeadline(title)) continue;
+    if (
+      row.is_competitor_pr === true ||
+      row.license_kind === "kogl_type4_restricted" ||
+      detectCompetitorPrArticle({ title, summary, source: row.source })
+    ) {
+      continue;
+    }
     if (!isCreRelevantArticle({ title, summary, topic: row.topic, url: row.url })) continue;
 
     const publishedAt = String(row.published_at || row.created_at || new Date().toISOString());
+    const pubMs = Date.parse(publishedAt);
+    if (Number.isFinite(windowStartMs) && Number.isFinite(pubMs) && pubMs < windowStartMs) {
+      continue;
+    }
     const card = evaluateArticleFactCard({
       title,
       summary,
@@ -164,11 +190,12 @@ export async function buildWeeklyMarketDigest(
       topic: row.topic,
       publishedAt,
     });
-    if (card.completenessScore < 50) continue;
+    if (card.completenessScore < 50 || card.licenseKind === "kogl_type4_restricted" || card.isCompetitorPr) continue;
 
+    const rowCoverage = Math.max(1, Number(row.coverage_count) || 1);
     const existingIdx = clustered.findIndex((c) => areArticlesSameEvent(c.title, title));
     if (existingIdx >= 0) {
-      clustered[existingIdx].coverageCount += 1;
+      clustered[existingIdx].coverageCount += rowCoverage;
       if (card.completenessScore > clustered[existingIdx].completenessScore) {
         clustered[existingIdx].summary = summary;
         clustered[existingIdx].completenessScore = card.completenessScore;
@@ -189,8 +216,8 @@ export async function buildWeeklyMarketDigest(
       url: typeof row.url === "string" ? row.url : undefined,
       channel: card.channel,
       regions: mergedRegions.length > 0 ? mergedRegions : ["all"],
-      sourceTier: card.sourceTier,
-      coverageCount: 1,
+      sourceTier: String(row.source_tier || card.sourceTier),
+      coverageCount: rowCoverage,
       completenessScore: card.completenessScore,
       publishedAt,
       verifiedNumbers: card.verifiedNumbers,
@@ -388,35 +415,64 @@ export async function buildMonthlyMarketSnapshot(
     txSeries = [];
   }
 
-  // 2) 공공 거시·금리·임대 시계열 (`market_macro_series`)
-  let macroSeries: unknown[] = [];
+  // 2) 공공 거시·금리·임대 시계열 (`market_macro_series`) — macro_series & rental_series 분리 적재
+  let macroSeries: Array<Record<string, unknown>> = [];
+  let rentalSeries: Array<Record<string, unknown>> = [];
+  const regionFilterKeys =
+    regionKey === "seoul_all" ? ["national", "seoul"] : ["national", "seoul", regionKey];
   const macroRes = await supabase
     .from("market_macro_series")
     .select("provider, series_code, region_key, period_type, period_label, value, unit, source_citation")
-    .in("region_key", regionKey === "seoul_all" ? ["national", "seoul"] : ["national", "seoul", regionKey])
+    .in("region_key", regionFilterKeys)
     .order("period_label", { ascending: false })
-    .limit(48);
+    .limit(96);
   if (!macroRes.error && Array.isArray(macroRes.data)) {
-    macroSeries = macroRes.data;
+    const allMacro = macroRes.data as Array<Record<string, unknown>>;
+    rentalSeries = allMacro.filter((r) => String(r.provider ?? "") === "reb_rone").slice(0, 48);
+    macroSeries = allMacro.filter((r) => String(r.provider ?? "") !== "reb_rone").slice(0, 48);
   }
 
-  // 3) 최근 35일간 Top 이슈 + 리서치 리포트
+  // 3) 최근 35일간 Top 이슈 + 리서치 리포트 (published_at 신선도 검증 + 경쟁사 PR/KOGL-4 배제 + DB coverage_count 보존)
   const thirtyFiveDaysAgo = `${addDays(todayKst(), -35)}T00:00:00+09:00`;
-  const { data: rawNews } = await supabase
+  const thirtyFiveDaysAgoMs = Date.parse(thirtyFiveDaysAgo);
+  const rawNewsFullRes = await supabase
     .from("external_news")
-    .select("id, title, summary, content, source, url, topic, regions, importance_score, published_at, created_at")
+    .select("id, title, summary, content, source, url, topic, regions, importance_score, published_at, created_at, coverage_count, is_competitor_pr, license_kind, source_tier")
     .gte("created_at", thirtyFiveDaysAgo)
     .order("importance_score", { ascending: false })
     .order("published_at", { ascending: false, nullsFirst: false })
     .limit(500);
+  let rawNews: Array<Record<string, any>> | null =
+    rawNewsFullRes.data as Array<Record<string, any>> | null;
+  if (rawNewsFullRes.error && isMissingTableOrCol(rawNewsFullRes.error)) {
+    const fallbackRes = await supabase
+      .from("external_news")
+      .select("id, title, summary, content, source, url, topic, regions, importance_score, published_at, created_at")
+      .gte("created_at", thirtyFiveDaysAgo)
+      .order("importance_score", { ascending: false })
+      .order("published_at", { ascending: false, nullsFirst: false })
+      .limit(500);
+    rawNews = fallbackRes.data as Array<Record<string, any>> | null;
+  }
 
   const monthlyEvents: DigestEventItem[] = [];
   for (const row of (rawNews ?? []) as Array<Record<string, any>>) {
     const title = String(row.title ?? "").trim();
     const summary = String(row.summary || row.content || "").trim();
     if (!title || isTruncatedHeadline(title)) continue;
+    if (
+      row.is_competitor_pr === true ||
+      row.license_kind === "kogl_type4_restricted" ||
+      detectCompetitorPrArticle({ title, summary, source: row.source })
+    ) {
+      continue;
+    }
     if (!isCreRelevantArticle({ title, summary, topic: row.topic, url: row.url })) continue;
     const publishedAt = String(row.published_at || row.created_at || new Date().toISOString());
+    const pubMs = Date.parse(publishedAt);
+    if (Number.isFinite(thirtyFiveDaysAgoMs) && Number.isFinite(pubMs) && pubMs < thirtyFiveDaysAgoMs) {
+      continue;
+    }
     const card = evaluateArticleFactCard({
       title,
       summary,
@@ -426,11 +482,12 @@ export async function buildMonthlyMarketSnapshot(
       topic: row.topic,
       publishedAt,
     });
-    if (card.completenessScore < 55) continue;
+    if (card.completenessScore < 55 || card.licenseKind === "kogl_type4_restricted" || card.isCompetitorPr) continue;
 
+    const rowCoverage = Math.max(1, Number(row.coverage_count) || 1);
     const dupIdx = monthlyEvents.findIndex((e) => areArticlesSameEvent(e.title, title));
     if (dupIdx >= 0) {
-      monthlyEvents[dupIdx].coverageCount += 1;
+      monthlyEvents[dupIdx].coverageCount += rowCoverage;
       continue;
     }
     const rowRegions = Array.isArray(row.regions) ? (row.regions as string[]) : [];
@@ -444,8 +501,8 @@ export async function buildMonthlyMarketSnapshot(
       url: typeof row.url === "string" ? row.url : undefined,
       channel: card.channel,
       regions: mergedRegions.length > 0 ? mergedRegions : ["all"],
-      sourceTier: card.sourceTier,
-      coverageCount: 1,
+      sourceTier: String(row.source_tier || card.sourceTier),
+      coverageCount: rowCoverage,
       completenessScore: card.completenessScore,
       publishedAt,
       verifiedNumbers: card.verifiedNumbers,
@@ -474,7 +531,9 @@ export async function buildMonthlyMarketSnapshot(
 
   const citations = [
     `국토교통부 상업·업무용 부동산 매매 실거래가 (${targetYm} 기준${isProvisional ? ", 신고시차 잠정 포함" : ""})`,
-    ...(macroSeries.length > 0 ? ["한국은행 ECOS · 한국부동산원 R-ONE · 소상공인진흥공단 공식 시계열"] : []),
+    ...(macroSeries.length > 0 || rentalSeries.length > 0
+      ? ["한국은행 ECOS · 한국부동산원 R-ONE · 소상공인진흥공단 공식 시계열"]
+      : []),
   ];
 
   const { error } = await supabase.from("monthly_market_snapshots").upsert(
@@ -484,7 +543,7 @@ export async function buildMonthlyMarketSnapshot(
       is_provisional: isProvisional,
       tx_series: txSeries,
       macro_series: macroSeries,
-      rental_series: [],
+      rental_series: rentalSeries,
       top_events: topMonthlyEvents,
       research_highlights: researchHighlights,
       source_citations: citations,

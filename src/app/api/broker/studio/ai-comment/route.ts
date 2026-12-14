@@ -74,6 +74,11 @@ export async function POST(req: NextRequest) {
     priceBand,
     area,
     points,
+    gfaPyung,
+    isCaGatedPrimeAsset,
+    audienceRole,
+    sourceContext,
+    maxChars,
     toneStance,
     avoidComments,
     attemptSeed,
@@ -145,13 +150,35 @@ export async function POST(req: NextRequest) {
       ? repairBriefingPolishOutputBlock(text, groundingContext)
       : repairCommentOutputBlock(text, tf8.factBookContext || groundingContext);
 
+    const effectiveSourceContext = sourceContext || groundingContext;
+    const inferredGfaPyung =
+      typeof gfaPyung === "number" && Number.isFinite(gfaPyung)
+        ? gfaPyung
+        : (() => {
+            const m = `${area ?? ""} ${effectiveSourceContext}`.match(/연면적\s*([\d,]+(?:\.\d+)?)\s*평/);
+            if (!m) return undefined;
+            const n = Number(m[1].replace(/,/g, ""));
+            return Number.isFinite(n) && n > 0 ? n : undefined;
+          })();
+    const effectiveCaGated =
+      isCaGatedPrimeAsset === true ||
+      (typeof inferredGfaPyung === "number" &&
+        inferredGfaPyung >= 1000 &&
+        /CA|비밀유지|프라임|오피스/.test(effectiveSourceContext));
+
     const finalComment = isBriefingMode
       ? formatMarketBriefingThreeBullets(repaired.comment || text)
       : finalizeNewsletterDealCommentSSOT(repaired.comment || text, {
           region: regionFocus,
-          isDevSite: posture === "value_add" && /신축부지|개발부지/.test(groundingContext),
-          hasSelfParking: /자주식/.test(groundingContext) && !/자주식.*금지/.test(groundingContext),
-          hasCreditEvidence: /신용등급|연체\s*없|지급보증/.test(groundingContext),
+          gfaPyung: inferredGfaPyung ?? null,
+          isCaGatedPrimeAsset: effectiveCaGated,
+          isDevSite: posture === "value_add" && /신축부지|개발부지/.test(effectiveSourceContext),
+          hasSelfParking:
+            /자주식/.test(effectiveSourceContext) && !/자주식.*금지/.test(effectiveSourceContext),
+          hasCreditEvidence: /신용등급|연체\s*없|지급보증/.test(effectiveSourceContext),
+          audienceRole: audienceRole ?? "buyer",
+          sourceContext: effectiveSourceContext,
+          maxChars,
         });
 
     const body: AiCommentResponse & { envelope?: unknown } = {

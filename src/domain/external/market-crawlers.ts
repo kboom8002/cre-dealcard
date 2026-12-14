@@ -86,11 +86,11 @@ export function parseRSSItems(xml: string, limit = 5): RssItem[] {
 }
 
 // ─── BigKinds API 호출 ─────────────────────────────────────────────────────────
-async function fetchBigKindsNews(): Promise<RssItem[]> {
+async function fetchBigKindsNews(): Promise<Array<RssItem & { provider?: string }>> {
   if (!BIGKINDS_ACCESS_KEY) return [];
   const endDate = todayKst();
   const startDate = addDays(endDate, -3);
-  const results: RssItem[] = [];
+  const results: Array<RssItem & { provider?: string }> = [];
 
   for (const keyword of BIGKINDS_KEYWORDS.slice(0, 3)) {
     try {
@@ -119,10 +119,20 @@ async function fetchBigKindsNews(): Promise<RssItem[]> {
           const link = typeof doc.news_url === "string" ? doc.news_url.trim() : "";
           const title = cleanNewsText(doc.title);
           if (!title || !safeHttpUrl(link)) continue;
+          const pubDate =
+            typeof doc.published_at === "string" && doc.published_at.trim()
+              ? doc.published_at.trim()
+              : undefined;
+          const provider =
+            typeof doc.provider === "string" && doc.provider.trim()
+              ? doc.provider.trim()
+              : undefined;
           results.push({
             title,
             link,
             description: cleanNewsText(doc.content).slice(0, 300),
+            ...(pubDate ? { pubDate } : {}),
+            ...(provider ? { provider } : {}),
           });
         }
       }
@@ -562,11 +572,17 @@ export async function crawlCreNews(supabase: SupabaseClient): Promise<any[]> {
       const items = await fetchGoogleNewsRssQuery(target.query, 4);
       for (const item of items) {
         const parts = item.title.split(/\s+-\s+/);
-        const press = parts.length > 1 ? parts.pop()!.trim() : target.fallbackSource;
+        // 저작권 방화벽: 구글뉴스 제목 끝 언론사 표기가 없을 때 정부·공공 쿼리 라벨을 그대로 source에 주입하면
+        // 언론 기사가 `gov_notice_fact`로 오승격되므로, 실제 공공 도메인 URL이 아니면 중립 출처로 고정한다.
+        const isGovQuery = OFFICIAL_GOV_GOOGLE_QUERIES.some((gq) => gq.label === target.fallbackSource);
+        const isOfficialDomainUrl = /(?:\.go\.kr|bok\.or\.kr|reb\.or\.kr|korea\.kr|nabo\.go\.kr|scourt\.go\.kr)(?:\/|$)/i.test(
+          item.link,
+        );
+        const safeFallbackSource = isGovQuery && !isOfficialDomainUrl ? "공공·정책 보도" : target.fallbackSource;
+        const press = parts.length > 1 ? parts.pop()!.trim() : safeFallbackSource;
         const cleanTitle = parts.join(" - ").trim() || item.title;
-        const isGovSource = OFFICIAL_GOV_GOOGLE_QUERIES.some((gq) => gq.label === target.fallbackSource);
         if (
-          !isGovSource &&
+          !isGovQuery &&
           !hasStrongCreOrChannelSignal({
             title: cleanTitle,
             summary: item.description || cleanTitle,
@@ -595,7 +611,11 @@ export async function crawlCreNews(supabase: SupabaseClient): Promise<any[]> {
     try {
       const bkNews = await fetchBigKindsNews();
       for (const item of bkNews) {
-        pushCandidate({ ...item, feedSource: "BigKinds", topicPrior: 8 });
+        pushCandidate({
+          ...item,
+          feedSource: item.provider || "BigKinds",
+          topicPrior: 8,
+        });
       }
     } catch (err) {
       log.warn("[crawlCreNews] BigKinds failed:", err);

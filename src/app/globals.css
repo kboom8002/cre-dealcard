@@ -1182,10 +1182,10 @@ select {
 }
 [data-magazine-viewer-root][data-reader-scale="xlarge"],
 [data-font-scale="xlarge"] [data-magazine-viewer-root] {
-  --reader-font-size: 20px;
+  --reader-font-size: 21px;
   --reader-line-height: 1.65;
-  --text-reader: 20px;
-  --text-body: 20px;
+  --text-reader: 21px;
+  --text-body: 21px;
   --text-base: 20px;
   --text-lg: 22px;
   --text-xl: 24px;

@@ -314,10 +314,12 @@ export function NewsSection({
   items,
   unitIssues,
   cadence: _cadence = "weekly",
+  audienceRole = "buyer",
 }: {
   items: NewsItemView[];
   unitIssues?: AxiosUnitIssue[];
   cadence?: string;
+  audienceRole?: "buyer" | "owner";
 }) {
   const validUnitIssues = Array.isArray(unitIssues)
     ? unitIssues.filter((u) => isCreRelevantArticle({ title: u.title, summary: u.brief }))
@@ -438,6 +440,7 @@ export function NewsSection({
             check={card.check}
             canonicalBody={card.canonicalBody}
             size="viewer"
+            audienceRole={audienceRole}
             channelEmoji={card.channelMeta?.emoji}
             channelLabel={card.channelMeta?.shortLabel || card.topic || "부동산·시장"}
             topic={undefined}

@@ -49,6 +49,13 @@ import {
 } from './deal-adapter';
 import { glossStandardReaderCopy } from './editorial-copy-contract';
 import { clusterArticlesIntoFiveIssues } from './issue-clustering';
+import { loadCadenceDigestContextFromDb } from './external-news-loader';
+import { filterPoolForExternalLlmInput } from './publish-rights-gate';
+import {
+  buildSafeFactAtomFallbackBrief,
+  ensureFactAtomsOnPool,
+} from './newsroom-engine';
+import type { MagazineCadenceKind, NewsPoolItem } from './news-channels';
 import {
   generatePersonalizedInsert,
   __resetInsertCacheForTests,
@@ -880,6 +887,11 @@ export const generateWeeklyMagazine = async (params: GenerateWeeklyParams): Prom
   const now = params.now ?? new Date();
   const issueDate = params.issueDate ?? todayKst(now);
   if (!parseIssueDate(issueDate)) throw new Error(`잘못된 발행일입니다: ${issueDate}`);
+  const rawEditionType = (params.editionType ?? 'weekly').trim().toLowerCase();
+  const effectiveCadence: MagazineCadenceKind =
+    rawEditionType === 'daily' || rawEditionType === 'monthly' || rawEditionType === 'special'
+      ? rawEditionType
+      : 'weekly';
   const label = params.editionLabel ?? isoWeekLabel(issueDate);
 
   // 1. 브로커 프로필
@@ -893,11 +905,20 @@ export const generateWeeklyMagazine = async (params: GenerateWeeklyParams): Prom
   const regionKeywords = deriveRegionKeywords(regions, regionCode);
   const regionLabel = regionCode ? PULSE_REGION_LABELS_KO[regionCode] : regions[0] ?? '';
 
-  // 2. 병렬 데이터 수집
+  // 2. 병렬 데이터 수집 (주기별 영속 롤업 `weekly_market_digests` / `monthly_market_snapshots` 포함)
   const sourceErrors: string[] = [];
-  const [sources, deals] = await Promise.all([
+  const [sources, deals, cadenceDigest] = await Promise.all([
     fetchMarketSources(supabase, { regionCode, regionKeywords, issueDate, now }),
     fetchActiveDeals(supabase, brokerCtx.broker.user_id, sourceErrors),
+    loadCadenceDigestContextFromDb(supabase, {
+      cadence: effectiveCadence,
+      preferredRegions: regions,
+    }).catch(() => ({
+      cadence: effectiveCadence,
+      regionKeys: [] as string[],
+      summaryLines: [] as string[],
+      multiSourceClusterIds: [] as string[],
+    })),
   ]);
   sourceErrors.push(...sources.errors);
   if (sourceErrors.length) log.warn(`[weekly-generator] 소스 조회 오류 (${brokerId}):`, sourceErrors.slice(0, 5));
@@ -907,9 +928,9 @@ export const generateWeeklyMagazine = async (params: GenerateWeeklyParams): Prom
     throw new InsufficientSourceDataError();
   }
 
-  // 3. 커버 / 근거 사실
+  // 3. 커버 / 근거 사실 (주기별 롤업 근거 라인 병합)
   const cover = buildWeeklyCoverData(sources.pulse, sources.sentiment);
-  const facts = buildPromptFacts({
+  const baseFacts = buildPromptFacts({
     regionLabel: regionLabel || '미지정',
     news: sources.news,
     transactions: sources.transactions,
@@ -918,6 +939,10 @@ export const generateWeeklyMagazine = async (params: GenerateWeeklyParams): Prom
     rentalTrend: sources.rentalTrend,
     activeDealCount: brokerCtx.activeDealCount,
   });
+  const facts = {
+    ...baseFacts,
+    lines: [...baseFacts.lines, ...cadenceDigest.summaryLines],
+  };
 
   // 매물 목록(프롬프트용): 지번은 마스킹해서 LLM 에도 넘기지 않는다
   const dealDigest = deals
@@ -967,6 +992,14 @@ export const generateWeeklyMagazine = async (params: GenerateWeeklyParams): Prom
         .slice(0, 3)
     : [];
   const briefingText = studioBullets.length >= 2 ? studioBullets.join('\n') : aiBriefingFull;
+  const cadenceTitleNoun =
+    effectiveCadence === 'daily'
+      ? '일간 부동산 브리핑'
+      : effectiveCadence === 'monthly'
+        ? '월간 부동산 결산'
+        : effectiveCadence === 'special'
+          ? '호외 부동산 브리핑'
+          : '주간 부동산 소식지';
   const headline =
     (typeof output.headline === 'string' && output.headline.trim().length >= 4
       ? sanitizeReaderText(output.headline).slice(0, 44).trim()
@@ -976,8 +1009,8 @@ export const generateWeeklyMagazine = async (params: GenerateWeeklyParams): Prom
       .find((l) => l.trim().length > 5)
       ?.replace(/^[#*\-\s>]+/, '')
       .trim() ??
-    `${regionLabel ? `${regionLabel} ` : ''}상업용 부동산 주간 브리핑`;
-  const editionTitle = `${regionLabel ? `${regionLabel} ` : ''}주간 부동산 소식지 — ${label}`;
+    `${regionLabel ? `${regionLabel} ` : ''}상업용 부동산 ${cadenceTitleNoun}`;
+  const editionTitle = `${regionLabel ? `${regionLabel} ` : ''}${cadenceTitleNoun} — ${label}`;
 
   const teaserCards = generateMagazineTeaserCards(
     deals.map((d) => ({
@@ -990,11 +1023,14 @@ export const generateWeeklyMagazine = async (params: GenerateWeeklyParams): Prom
       },
     }))
   );
-  const monthlySummary = await buildMonthlySummary(supabase, regionKeywords, now);
+  const monthlySummary =
+    effectiveCadence === 'monthly' || effectiveCadence === 'weekly'
+      ? await buildMonthlySummary(supabase, regionKeywords, now)
+      : null;
 
   const content: EditionContentV1 = {
     schemaVersion: 1,
-    kind: 'weekly',
+    kind: effectiveCadence as EditionContentV1['kind'],
     issueDate,
     weekLabel: label,
     headline,
@@ -1046,8 +1082,8 @@ export const generateWeeklyMagazine = async (params: GenerateWeeklyParams): Prom
     }));
     content.topNews = sanitizedNews;
 
-    // WP-P1-1: Track B 스튜디오 즉시 호환용 AXIOS 단위 이슈 자동 클러스터링 (큐레이션 채움 금지)
-    const clusteredIssues = clusterArticlesIntoFiveIssues(
+    // WP-P1-1 + Track 1/3: 저작권 Fail-Closed + 주기별 가변 슬롯 클러스터링 (원문 직노출 차단)
+    const rawPoolItems: NewsPoolItem[] = ensureFactAtomsOnPool(
       sources.news.map((n) => ({
         id: n.id,
         title: sanitizeReaderText(n.title),
@@ -1064,8 +1100,33 @@ export const generateWeeklyMagazine = async (params: GenerateWeeklyParams): Prom
               : 'neutral'
         ) as 'bullish' | 'bearish' | 'neutral',
       })),
-      { cadence: 'weekly', preferredRegions: regions, allowCuratedFill: false },
     );
+    const safePoolItems = filterPoolForExternalLlmInput(
+      rawPoolItems as unknown as Array<Record<string, unknown>>,
+    ) as unknown as NewsPoolItem[];
+    const clusteredIssues = clusterArticlesIntoFiveIssues(safePoolItems, {
+      cadence: effectiveCadence === 'special' ? 'daily' : effectiveCadence,
+      preferredRegions: regions,
+      allowCuratedFill: false,
+      allowVariableCount: true,
+    }).map((issue) => {
+      const matched = rawPoolItems.find(
+        (r) => String(r.id) === String(issue.id) || (issue.url && r.url === issue.url),
+      );
+      if (
+        matched &&
+        matched.licenseKind !== 'public_stat_open' &&
+        matched.licenseKind !== 'gov_notice_fact' &&
+        matched.licenseKind !== 'publisher_contracted'
+      ) {
+        return {
+          ...issue,
+          brief: buildSafeFactAtomFallbackBrief(matched, 'buyer'),
+          ...(matched.eventClusterId ? { eventClusterId: matched.eventClusterId } : {}),
+        };
+      }
+      return issue;
+    });
     if (clusteredIssues.length > 0) {
       content.unitIssues = clusteredIssues;
     }
@@ -1115,7 +1176,7 @@ export const generateWeeklyMagazine = async (params: GenerateWeeklyParams): Prom
 
   const editionRow = {
     broker_id: brokerCtx.broker.slug ?? brokerId,
-    edition_type: (params.editionType ?? 'weekly') as 'weekly',
+    edition_type: effectiveCadence,
     edition_label: label,
     title: editionTitle,
     market_temp: cover.marketTemp,
@@ -1135,3 +1196,6 @@ export const generateWeeklyMagazine = async (params: GenerateWeeklyParams): Prom
   // 7. 저장 — 실패(CHECK 미적용 등)는 삼키지 않고 던진다. 공개 magazine_issues 에는 쓰지 않는다(D2-06).
   return saveEdition(supabase, editionRow, params.overwriteExisting ?? 'drafts');
 };
+
+/** 일간·주간·월간·호외 주기 통합 생성 진입점 (하위호환을 위해 generateWeeklyMagazine과 동일 구현 공유) */
+export const generateCadenceMagazine = generateWeeklyMagazine;

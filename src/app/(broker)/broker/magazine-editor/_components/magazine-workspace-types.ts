@@ -363,6 +363,7 @@ export function normalizeMonthlyPairId(raw: unknown): MonthlyChartPairId {
     raw === "molit_bok" ||
     raw === "molit_band" ||
     raw === "reb_molit" ||
+    raw === "reb_core3" ||
     raw === "molit_kosis" ||
     raw === "reb_kosis"
   ) {

@@ -34,7 +34,9 @@ import {
   isCleanCreResearchReport,
   isTruncatedHeadline,
 } from '@/domain/external/fact-card-extractor';
+import { buildPublicDataCreStories } from './public-data-stories';
 import type { MagazineDbClient } from './types';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 const CURATED_IDS = new Set(CURATED_CHANNEL_POOL.map((c) => c.id));
 
@@ -52,6 +54,10 @@ export interface StratifiedNewsPoolOptions {
   excludeEventClusterIds?: readonly string[];
   /** 정화된 `external_reports` 리서치 리포트를 주간/월간 풀에 합류할지 여부 (기본 true) */
   includeResearchReports?: boolean;
+  /** 공공데이터 오리지널 스토리(`market_macro_series` R-ONE/BOK/SEMAS) 자동 합류 여부 (기본 true) */
+  includePublicDataStories?: boolean;
+  /** 공공데이터 스토리 맞춤화용 독자 역할 */
+  audienceRole?: 'buyer' | 'owner';
   /** 최소 정형 팩트 완성도 점수 (기본 40) */
   minCompletenessScore?: number;
   limit?: number;
@@ -343,6 +349,7 @@ export async function loadStratifiedExternalNewsPoolFromDb(
             publishedAt,
           });
           if (card.eventClusterId && excludeClusters.has(card.eventClusterId)) continue;
+          if (card.licenseKind === 'kogl_type4_restricted' || card.isCompetitorPr) continue;
           collected.push({
             id: `report-${String(r.id ?? title)}`,
             title,
@@ -356,6 +363,9 @@ export async function loadStratifiedExternalNewsPoolFromDb(
             channel: card.channel,
             regions: card.regions,
             sourceTier: 'research_house',
+            licenseKind: card.licenseKind,
+            factAtoms: card.factAtoms,
+            isCompetitorPr: false,
             eventClusterId: card.eventClusterId,
             coverageCount: 2,
             completenessScore: Math.max(70, card.completenessScore),
@@ -364,6 +374,23 @@ export async function loadStratifiedExternalNewsPoolFromDb(
       }
     } catch {
       // external_reports 테이블 접근 실패 시 뉴스 풀만으로 진행
+    }
+  }
+
+  // 3-A) 저작권 100% 프리 자체 공공데이터 오리지널 스토리(`market_macro_series`) 자동 합류
+  if (opts.includePublicDataStories !== false) {
+    try {
+      const publicStories = await buildPublicDataCreStories(db as unknown as SupabaseClient, {
+        preferredRegions: opts.preferredRegions,
+        audienceRole: opts.audienceRole ?? 'buyer',
+        cadence,
+      });
+      for (const story of publicStories) {
+        if (story.eventClusterId && excludeClusters.has(story.eventClusterId)) continue;
+        collected.push(story);
+      }
+    } catch {
+      // market_macro_series 미적용/테스트 모의 DB에서는 안전 생략
     }
   }
 
@@ -535,7 +562,7 @@ export async function loadCadenceDigestContextFromDb(
     if (opts.cadence === 'weekly') {
       const { data } = await db
         .from('weekly_market_digests')
-        .select('week_label, region_key, tx_summary, top_events, coverage_stats')
+        .select('week_label, region_key, tx_summary, top_events, research_highlights, auction_summary, coverage_stats')
         .in('region_key', queryKeys)
         .order('week_label', { ascending: false })
         .limit(queryKeys.length);
@@ -543,24 +570,42 @@ export async function loadCadenceDigestContextFromDb(
       for (const row of (data ?? []) as Array<Record<string, unknown>>) {
         const rk = String(row.region_key ?? 'seoul_all');
         const tx = (row.tx_summary ?? {}) as Record<string, unknown>;
-        const txCount = typeof tx.txCount14d === 'number' ? tx.txCount14d : 0;
-        const gfaMed = typeof tx.medianGfaPriceManwonPerPyeong === 'number' ? tx.medianGfaPriceManwonPerPyeong : null;
+        const txCount = typeof tx.txCount14d === 'number' ? tx.txCount14d : Number(tx.tx_count_14d ?? 0);
+        const gfaMedRaw = tx.medianGfaPriceManwonPerPyeong ?? tx.median_gfa_price_manwon_per_pyeong;
+        const gfaMed = typeof gfaMedRaw === 'number' && Number.isFinite(gfaMedRaw) && gfaMedRaw > 0 ? gfaMedRaw : null;
         if (txCount > 0) {
           summaryLines.push(
-            `[국토부 14일 통건물 실거래 · ${rk}] ${txCount}건 체결${gfaMed ? ` · 연면적 평당가 중앙값 ${gfaMed.toLocaleString('ko-KR')}만 원` : ''}`,
+            `[국토부 14일 통건물 실거래 · ${rk}] ${txCount}건 체결${gfaMed ? ` · 연면적 평당가 중앙값 ${Math.round(gfaMed).toLocaleString('ko-KR')}만 원` : ''}`,
           );
         }
         const events = Array.isArray(row.top_events) ? (row.top_events as Array<Record<string, unknown>>) : [];
         for (const ev of events) {
-          if (typeof ev.coverageCount === 'number' && ev.coverageCount >= 2 && typeof ev.eventClusterId === 'string') {
-            multiSourceClusterIds.push(ev.eventClusterId);
+          const cov = Number(ev.coverageCount ?? ev.coverage_count ?? 1);
+          const cid = typeof ev.eventClusterId === 'string' ? ev.eventClusterId : typeof ev.event_cluster_id === 'string' ? ev.event_cluster_id : '';
+          if (cov >= 2 && cid) {
+            multiSourceClusterIds.push(cid);
           }
+        }
+        const highlights = Array.isArray(row.research_highlights)
+          ? (row.research_highlights as Array<Record<string, unknown>>)
+          : [];
+        if (highlights[0] && typeof highlights[0].title === 'string') {
+          const inst = String(highlights[0].institution ?? 'CRE 리서치').trim();
+          summaryLines.push(`[주간 리서치 · ${inst}] ${highlights[0].title.trim()}`);
+        }
+        const auctions = Array.isArray(row.auction_summary)
+          ? (row.auction_summary as Array<Record<string, unknown>>)
+          : [];
+        if (auctions[0] && typeof auctions[0].address === 'string') {
+          const minBid = typeof auctions[0].minimumBidEok === 'number' ? `최저가 ${auctions[0].minimumBidEok}억 원` : '';
+          const disc = typeof auctions[0].discountPct === 'number' ? `(${auctions[0].discountPct}% 저감)` : '';
+          summaryLines.push(`[입찰 예정 경매] ${auctions[0].address} ${minBid}${disc}`.trim());
         }
       }
     } else if (opts.cadence === 'monthly') {
       const { data } = await db
         .from('monthly_market_snapshots')
-        .select('ym, region_key, tx_series, macro_series')
+        .select('ym, region_key, is_provisional, tx_series, macro_series, rental_series, top_events')
         .in('region_key', queryKeys)
         .order('ym', { ascending: false })
         .limit(queryKeys.length);
@@ -568,14 +613,53 @@ export async function loadCadenceDigestContextFromDb(
       for (const row of (data ?? []) as Array<Record<string, unknown>>) {
         const rk = String(row.region_key ?? 'seoul_all');
         const txSeries = Array.isArray(row.tx_series) ? (row.tx_series as Array<Record<string, unknown>>) : [];
-        const latestClosed = txSeries.find((pt) => !pt.isProvisional && typeof pt.txCount === 'number');
+        const parseTxPoint = (pt: Record<string, unknown>) => {
+          const cntRaw = pt.txCount ?? pt.tx_count;
+          const cnt = typeof cntRaw === 'number' ? cntRaw : Number(cntRaw);
+          const medRaw = pt.gfaMedianManwon ?? pt.gfa_median_manwon;
+          const med = typeof medRaw === 'number' && Number.isFinite(medRaw) && medRaw > 0
+            ? medRaw
+            : Number.isFinite(Number(medRaw)) && Number(medRaw) > 0
+              ? Number(medRaw)
+              : null;
+          const isProv = pt.isProvisional === true || pt.is_provisional === true;
+          const ym = String(pt.ym ?? row.ym ?? '');
+          return { ym, cnt: Number.isFinite(cnt) ? cnt : 0, med, isProv };
+        };
+        const parsedSeries = txSeries.map(parseTxPoint).filter((pt) => pt.ym && pt.cnt > 0);
+        const latestClosed = parsedSeries.find((pt) => !pt.isProv) ?? parsedSeries[0];
         if (latestClosed) {
-          const ym = String(latestClosed.ym ?? row.ym ?? '');
-          const cnt = Number(latestClosed.txCount ?? 0);
-          const med = typeof latestClosed.gfaMedianManwon === 'number' ? latestClosed.gfaMedianManwon : null;
           summaryLines.push(
-            `[국토부 월간 마감 실거래 · ${rk} ${ym}] 통건물 ${cnt}건${med ? ` · 연면적 평당가 중앙값 ${med.toLocaleString('ko-KR')}만 원` : ''}`,
+            `[국토부 월간 ${latestClosed.isProv ? '잠정' : '마감'} 실거래 · ${rk} ${latestClosed.ym}] 통건물 ${latestClosed.cnt}건${latestClosed.med ? ` · 연면적 평당가 중앙값 ${Math.round(latestClosed.med).toLocaleString('ko-KR')}만 원` : ''}`,
           );
+        }
+
+        const macroSeries = Array.isArray(row.macro_series) ? (row.macro_series as Array<Record<string, unknown>>) : [];
+        const latestLoan = macroSeries.find((m) => String(m.series_code ?? '') === 'BOK_CORP_LOAN_NEW');
+        const latestBase = macroSeries.find((m) => String(m.series_code ?? '') === 'BOK_BASE_RATE');
+        if (latestLoan && Number.isFinite(Number(latestLoan.value))) {
+          summaryLines.push(
+            `[한국은행 ECOS 기업대출금리 · ${String(latestLoan.period_label ?? '')}] 연 ${Number(latestLoan.value).toFixed(2)}%${latestBase && Number.isFinite(Number(latestBase.value)) ? ` (기준금리 연 ${Number(latestBase.value).toFixed(2)}%)` : ''}`,
+          );
+        }
+
+        const rentalSeries = Array.isArray(row.rental_series)
+          ? (row.rental_series as Array<Record<string, unknown>>)
+          : macroSeries.filter((m) => String(m.provider ?? '') === 'reb_rone');
+        const latestOfficeVac = rentalSeries.find(
+          (r) => String(r.series_code ?? '') === 'RONE_OFFICE_VACANCY' && String(r.region_key ?? '') === rk,
+        );
+        if (latestOfficeVac && Number.isFinite(Number(latestOfficeVac.value))) {
+          summaryLines.push(
+            `[한국부동산원 R-ONE 오피스 공실률 · ${rk} ${String(latestOfficeVac.period_label ?? '')}] ${Number(latestOfficeVac.value).toFixed(2)}%`,
+          );
+        }
+
+        const events = Array.isArray(row.top_events) ? (row.top_events as Array<Record<string, unknown>>) : [];
+        for (const ev of events) {
+          const cov = Number(ev.coverageCount ?? ev.coverage_count ?? 1);
+          const cid = typeof ev.eventClusterId === 'string' ? ev.eventClusterId : typeof ev.event_cluster_id === 'string' ? ev.event_cluster_id : '';
+          if (cov >= 2 && cid) multiSourceClusterIds.push(cid);
         }
       }
     }
@@ -586,7 +670,7 @@ export async function loadCadenceDigestContextFromDb(
   return {
     cadence: opts.cadence,
     regionKeys,
-    summaryLines: Array.from(new Set(summaryLines)).slice(0, 4),
+    summaryLines: Array.from(new Set(summaryLines)).slice(0, 8),
     multiSourceClusterIds: Array.from(new Set(multiSourceClusterIds)),
   };
 }

@@ -50,6 +50,7 @@ import {
   buildMonthlyDashboard,
   deriveDashboardRowsFromIssues,
 } from "@/domain/magazine/monthly-dashboard";
+import { refreshBrokerStyleProfileNonBlocking } from "@/domain/magazine/broker-style-memory";
 import { createModuleLogger } from "@/lib/logger";
 
 const log = createModuleLogger("api-magazine-issues");
@@ -1308,6 +1309,12 @@ export async function POST(request: NextRequest) {
           },
         })
         .then(() => undefined, () => undefined);
+
+      // 발행 시 브로커 개인 문체 기억(BYOD Style Memory)을 /editions/[id]/publish 와 동일하게 갱신한다
+      void refreshBrokerStyleProfileNonBlocking(supabase, ctx.userId, brokerKeys, {
+        baselineContent: targetEdition?.content,
+        publishedContent: finalContent,
+      });
     }
 
     const origin = request.nextUrl.origin || getCanonicalSiteUrl();

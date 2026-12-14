@@ -15,6 +15,7 @@ import { Newspaper } from "lucide-react";
 import { SubscribeCard } from "@/components/magazine/SubscribeCard";
 import { SubscriberShareButton } from "@/components/magazine/SubscriberShareButton";
 import { MonthlyGlassStatCard } from "@/components/magazine/MonthlyGlassStatCard";
+import { KoreanSafeText } from "@/components/common/KoreanSafeText";
 import { MonthlySecondaryChartToggle } from "@/components/magazine/MonthlySecondaryChartToggle";
 import { ActionCardView } from "@/components/im/action-card-view";
 import { PoweredByBadge } from "@/components/ui/PoweredByBadge";
@@ -137,6 +138,10 @@ export function MagazineView({
       urlDate: date,
     }).displayDateLabel;
   const target = targetProp !== undefined ? parseViewerTarget(targetProp) : parseViewerTarget(data.target_segment);
+  const audienceRole: "buyer" | "owner" =
+    target === "seller" || data.audienceRole === "owner" || data.audience_role === "owner"
+      ? "owner"
+      : "buyer";
   const scoreEvidence = hasScoreEvidence(data);
   const title = buildMagazineTitle(cleanScoreText(data.headline as string | null | undefined, scoreEvidence), broker.name);
 
@@ -409,10 +414,10 @@ export function MagazineView({
                     </div>
                   </div>
 
-                  {/* 하단 골드 포인트: 한 줄 핵심 특징 + 딜카드 이동 안내 */}
+                  {/* 하단 골드 포인트: 핵심 특징(2줄 완독) + 딜카드 이동 안내 */}
                   <div className="flex items-center justify-between gap-2 bg-amber-50/90 px-3.5 py-2.5 border-t border-amber-300">
-                    <p className="min-w-0 flex-1 line-clamp-1 text-sm font-extrabold text-slate-900">
-                      {investmentPoint}
+                    <p className="nl-deal-comment min-w-0 flex-1 line-clamp-2 text-sm font-extrabold text-slate-900 leading-snug">
+                      <KoreanSafeText text={investmentPoint} />
                     </p>
                     <span className="shrink-0 rounded-lg bg-amber-500 px-2.5 py-1 text-sm font-extrabold text-slate-950">
                       딜카드 보기 ›
@@ -465,6 +470,7 @@ export function MagazineView({
                           index={idx}
                           chart={chart}
                           size="viewer"
+                          audienceRole={audienceRole}
                           cardTestId={`viewer-monthly-chart-card-${idx}`}
                           sourceTestId={`viewer-monthly-chart-source-${idx}`}
                         />
@@ -542,7 +548,7 @@ export function MagazineView({
       case "news_curation":
         return hasNewsOrUnitIssues ? (
           <Section>
-            <NewsSection items={topNews} unitIssues={unitIssues} cadence={editionKind} />
+            <NewsSection items={topNews} unitIssues={unitIssues} cadence={editionKind} audienceRole={audienceRole} />
           </Section>
         ) : null;
       case "featured_deals":
@@ -735,8 +741,8 @@ export function MagazineView({
               title={title}
               className={
                 coverImageUrl
-                  ? "mb-4 break-keep [overflow-wrap:anywhere] tabular-nums text-xl sm:text-2xl font-extrabold leading-snug tracking-tight text-white"
-                  : "mb-4 break-keep [overflow-wrap:anywhere] tabular-nums text-xl sm:text-2xl font-extrabold leading-snug tracking-tight text-[#0F172A]"
+                  ? "mb-4 break-keep [overflow-wrap:anywhere] [text-wrap:balance] tabular-nums text-xl sm:text-2xl font-extrabold leading-snug tracking-tight text-white"
+                  : "mb-4 break-keep [overflow-wrap:anywhere] [text-wrap:balance] tabular-nums text-xl sm:text-2xl font-extrabold leading-snug tracking-tight text-[#0F172A]"
               }
             >
               {title}

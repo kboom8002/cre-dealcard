@@ -50,15 +50,19 @@ export function buildViewerUrl(opts: { baseUrl: string; slug: string; date: stri
   ).toString();
 }
 
-/** 카카오/OG 썸네일 — 실제 라우트와 같은 쿼리형 절대 URL */
+/** 카카오/OG 썸네일 — 실제 라우트와 같은 쿼리형 절대 URL (동일 날짜 다중 에디션 식별용 edition 지원) */
 export function buildOgImageUrl(opts: {
   baseUrl: string;
   slug: string;
   date: string;
+  editionId?: string | null;
 }): string {
   const url = new URL('/api/og/magazine', opts.baseUrl);
   url.searchParams.set('brokerId', opts.slug);
   url.searchParams.set('date', opts.date);
+  if (opts.editionId && opts.editionId.trim()) {
+    url.searchParams.set('edition', opts.editionId.trim());
+  }
   return url.toString();
 }
 

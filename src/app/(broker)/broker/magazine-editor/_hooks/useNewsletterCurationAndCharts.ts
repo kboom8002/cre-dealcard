@@ -78,6 +78,7 @@ export interface UseNewsletterCurationAndChartsParams {
   setMonthlyCharts: React.Dispatch<React.SetStateAction<MonthlyRegionalChart[]>>;
   setMonthlyLiveDbAvailable: React.Dispatch<React.SetStateAction<boolean>>;
   deals: AssignableDealItem[];
+  audienceRole?: "buyer" | "owner";
   selectedDealIds: string[];
   setSelectedDealIds: React.Dispatch<React.SetStateAction<string[]>>;
   setDealComments: React.Dispatch<React.SetStateAction<Record<string, string>>>;
@@ -125,6 +126,7 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
     setMonthlyCharts,
     setMonthlyLiveDbAvailable,
     deals,
+    audienceRole = "buyer",
     selectedDealIds,
     setSelectedDealIds,
     setDealComments,
@@ -541,6 +543,7 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
           dealTitles: activeDealTitles,
           newsPool,
           toneStance: activeTone,
+          audienceRole,
         });
         if (controller.signal.aborted || isStaleContext(snap)) return;
 
@@ -682,6 +685,7 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
       try {
         const qs = new URLSearchParams({
           channel,
+          cadence,
           live: "1",
           regions: preferredRegions.join(","),
           channels: preferredChannels.join(","),

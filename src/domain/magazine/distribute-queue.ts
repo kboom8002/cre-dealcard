@@ -13,10 +13,12 @@ import {
   BATCH_PACE_MS,
   buildEditionUrl,
   emptyTally,
+  extractPreferredCadenceFromProfile,
   hydrateEditionForOutboundEmail,
   isRateLimitErrorDetail,
   loadActiveSubscribers,
   loadBrokerIdentity,
+  loadSentTodaySubscriberIds,
   mergeHydratedEdition,
   planTargets,
   renderFor,
@@ -29,6 +31,12 @@ import {
   type RunContext,
   type SubscriberRow,
 } from './send-batch';
+import {
+  buildSegmentCacheKey,
+  extractSubscriberInterestTags,
+  generatePersonalizedInsert,
+  isPersonalizedInsertEnabled,
+} from './personalized-insert';
 import {
   buildIdempotencyKey,
   casUpdateLedger,
@@ -591,6 +599,8 @@ export async function processMagazineDispatchQueueBatch(
 
   const brokerCache = new Map<string, BrokerIdentity | null>();
   const suppressionCache = new Map<string, Set<string>>();
+  const sentTodayCache = new Map<string, Set<string>>();
+  const segmentInsertCache = new Map<string, string>();
   const editionHydrationCache = new Map<string, HydratedOutboundEdition>();
   const baseUrl = resolveBaseUrl();
   let sent = 0;
@@ -773,6 +783,25 @@ export async function processMagazineDispatchQueueBatch(
     }
 
     const subSnapshot: SubscriberRow = { ...sourceSub };
+    const preferredCadence =
+      subSnapshot.preferred_cadence ?? extractPreferredCadenceFromProfile(subSnapshot.interest_profile);
+    if (preferredCadence) {
+      subSnapshot.preferred_cadence = preferredCadence;
+    }
+    if ((row.kind || 'weekly') !== 'flash') {
+      const sentCacheKey = `${row.broker_id}:${row.edition_id ?? 'none'}`;
+      let sentTodaySet = sentTodayCache.get(sentCacheKey);
+      if (!sentTodaySet) {
+        const brokerKeysForDay = [broker.slug, broker.userId, row.broker_id].filter(
+          (k): k is string => Boolean(k),
+        );
+        sentTodaySet = await loadSentTodaySubscriberIds(supabase, brokerKeysForDay, now, row.edition_id);
+        sentTodayCache.set(sentCacheKey, sentTodaySet);
+      }
+      if (sentTodaySet.has(subSnapshot.id)) {
+        subSnapshot.sent_today_kst = true;
+      }
+    }
     if (row.channel === 'email' && subSnapshot.subscriber_email) {
       const h = hashEmailForSuppression(subSnapshot.subscriber_email);
       if (h && suppressedHashes.has(h)) {
@@ -810,6 +839,60 @@ export async function processMagazineDispatchQueueBatch(
       }
     }
 
+    const mergedEditionForWorker = mergeHydratedEdition(
+      {
+        title: row.payload.title,
+        headline: row.payload.headline,
+        marketTemp: row.payload.marketTemp,
+        date: row.payload.date,
+        cadence: row.payload.cadence || (row.kind === 'flash' ? 'special' : undefined),
+        url: row.payload.editionUrl,
+      },
+      hydratedEdition,
+      { preferHydrated: true },
+    );
+
+    // Track 5: 비동기 워커에서도 동기 경로(send-batch)와 동일하게 세그먼트 캐시 기반 개인화 인서트 적용
+    let segmentInsertsBySubId: Map<string, string> | undefined;
+    if (
+      isPersonalizedInsertEnabled() &&
+      row.channel === 'email' &&
+      mergedEditionForWorker.topNews &&
+      mergedEditionForWorker.topNews.length > 0
+    ) {
+      const tags = extractSubscriberInterestTags(subSnapshot.interest_profile);
+      const segKey = tags ? buildSegmentCacheKey(row.payload.editionKey, tags) : null;
+      if (tags && segKey) {
+        let insight = segmentInsertCache.get(segKey);
+        if (insight === undefined) {
+          const newsForInsert = mergedEditionForWorker.topNews
+            .map((n) => ({ title: n.title ?? '', source: n.source }))
+            .filter((n) => n.title.trim().length > 0);
+          try {
+            insight =
+              newsForInsert.length > 0
+                ? (
+                    await generatePersonalizedInsert(
+                      tags,
+                      {
+                        theme_title: mergedEditionForWorker.title,
+                        ai_briefing: mergedEditionForWorker.headline,
+                      },
+                      newsForInsert,
+                    )
+                  ).trim()
+                : '';
+          } catch {
+            insight = '';
+          }
+          segmentInsertCache.set(segKey, insight);
+        }
+        if (insight) {
+          segmentInsertsBySubId = new Map([[subSnapshot.id, insight]]);
+        }
+      }
+    }
+
     const ctx: RunContext = {
       supabase,
       broker,
@@ -817,19 +900,9 @@ export async function processMagazineDispatchQueueBatch(
       editionKey: row.payload.editionKey,
       editionId: row.edition_id,
       baseUrl,
-      edition: mergeHydratedEdition(
-        {
-          title: row.payload.title,
-          headline: row.payload.headline,
-          marketTemp: row.payload.marketTemp,
-          date: row.payload.date,
-          cadence: row.payload.cadence || (row.kind === 'flash' ? 'special' : undefined),
-          url: row.payload.editionUrl,
-        },
-        hydratedEdition,
-        { preferHydrated: true },
-      ),
+      edition: mergedEditionForWorker,
       kakaoTemplateId: row.payload.kakaoTemplateId || KAKAO_TEMPLATE_WEEKLY_ISSUE,
+      ...(segmentInsertsBySubId ? { segmentInsertsBySubId } : {}),
     };
 
     let rendered: GateRendered;
@@ -846,6 +919,11 @@ export async function processMagazineDispatchQueueBatch(
       continue;
     }
 
+    const effectiveCadence =
+      mergedEditionForWorker.cadence ||
+      row.payload.cadence ||
+      (row.kind === 'flash' ? 'special' : 'weekly');
+
     const res = await sendGate(
       {
         subscriber: subSnapshot,
@@ -856,6 +934,7 @@ export async function processMagazineDispatchQueueBatch(
         brokerId: row.broker_id,
         brokerUserId: row.broker_user_id,
         kind: row.kind || 'weekly',
+        cadence: effectiveCadence,
         rendered,
       },
       { supabase, now, ...sendGateDeps, claimedDispatchId: row.id },

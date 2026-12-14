@@ -1,0 +1,556 @@
+/**
+ * @file src/domain/magazine/newsroom-engine.ts
+ * @description CRE DealCard 단일 프로덕션 뉴스룸 생성 엔진 (Production ↔ v7 Split-Brain 완전 제거 SSOT).
+ *
+ * 기존에 QA 하네스(`scripts/qa/generate-live-v2-showcase.ts`)에만 존재하던
+ *  1) Editor-in-Chief Newsworthiness Gate (`evaluateCreNewsworthiness`)
+ *  2) Fail-Closed 저작권 방화벽 (`filterPoolForExternalLlmInput` + `extractStructuredFactAtoms`)
+ *  3) 단일 통합 편집 데스크 (`buildV7HolisticEditionPrompt` + `finalizeV7HolisticEdition`)
+ *  4) 프로덕션 L0 검증 (`lintNewsletterRecordV2` + `findVerbatimCopyOverlap` 10어절 직복제 검출)
+ *  5) 1회 핀포인트 교정(`buildV7PinpointRepairPrompt`) + 저작권 안전 Fact-Atom 결정론 폴백
+ *  6) 직전 호 중복 사건 제외(`loadBrokerRecentEventClusterIds`)
+ * 을 단일 프로덕션 엔진으로 통합한다.
+ */
+
+import { z } from "zod";
+import { callMagazineJson, sanitizeReaderText } from "@/lib/magazine/llm-guard";
+import { createModuleLogger } from "@/lib/logger";
+import {
+  buildV7HolisticEditionPrompt,
+  buildV7PinpointRepairPrompt,
+  finalizeV7HolisticEdition,
+  type V7HolisticEditionOutput,
+  type V7ToneStance,
+  type V7VoicePreset,
+} from "@/ai/prompts/magazine-newsroom-v7";
+import {
+  clusterArticlesIntoFiveIssues,
+  parseMarketBriefingBullets,
+} from "./issue-clustering";
+import {
+  extractStructuredFactAtoms,
+  findVerbatimCopyOverlap,
+  formatFactAtomsForLlm,
+  type StructuredFactAtoms,
+} from "./fact-atoms";
+import { evaluateArticleFactCard } from "@/domain/external/fact-card-extractor";
+import { filterPoolForExternalLlmInput } from "./publish-rights-gate";
+import { evaluateCreNewsworthiness } from "./newsworthiness-gate";
+import {
+  lintNewsletterRecordV2,
+  type L0Violation,
+} from "@/lib/qa/live-pipeline-v2-linter";
+import type { LiveNewsletterCaseRecord } from "@/lib/qa/live-14case-showcase-types";
+import type {
+  MagazineCadenceKind,
+  NewsPoolItem,
+  SpecificNewsChannelId,
+} from "./news-channels";
+import type { AxiosUnitIssue, MagazineDbClient } from "./types";
+
+const log = createModuleLogger("magazine-newsroom-engine");
+
+const v7OutputSchema = z.object({
+  headline: z.string().min(4).max(80),
+  briefingBullets: z.array(z.string().min(6).max(160)).min(2).max(5),
+  issues: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        title: z.string().min(4).max(80),
+        factLine: z.string().min(6).max(200),
+        actionLine: z.string().max(200).optional().default(""),
+      }),
+    )
+    .min(1)
+    .max(5),
+});
+
+export interface UnifiedNewsroomInput {
+  cadence: MagazineCadenceKind;
+  monthLabel: string;
+  issueDate: string;
+  audienceRole?: "buyer" | "owner";
+  toneStance?: V7ToneStance;
+  voicePreset?: V7VoicePreset;
+  preferredRegions?: readonly string[];
+  preferredChannels?: readonly SpecificNewsChannelId[];
+  sourcePool: readonly NewsPoolItem[];
+  excludeEventClusterIds?: readonly string[];
+  monthlyChartSummary?: string;
+  isLowSampleMonthlyTx?: boolean;
+  cadenceDigestSummary?: string;
+  brokerStyleGuidelines?: string;
+  usedHeadlines?: readonly string[];
+  isXlarge?: boolean;
+  /** 최대 L0 핀포인트 교정 횟수 (기본 1) */
+  maxRepairAttempts?: number;
+}
+
+export interface UnifiedNewsroomOutput {
+  headline: string;
+  briefingBody: string;
+  unitIssues: AxiosUnitIssue[];
+  l0Violations: L0Violation[];
+  l0P0Count: number;
+  verbatimCleanedCount: number;
+  usedHolisticDesk: boolean;
+  model: string;
+  tokens: number;
+  isMock: boolean;
+}
+
+/**
+ * 브로커의 최근 N개 에디션(draft/published)에서 이미 사용한 `eventClusterId`를 읽어
+ * 일간·주간·월간 호 간 동일 사건 중복 발행을 방지한다.
+ */
+export async function loadBrokerRecentEventClusterIds(
+  db: MagazineDbClient,
+  brokerKeys: readonly string[],
+  recentLimit = 3,
+): Promise<string[]> {
+  if (!brokerKeys.length) return [];
+  try {
+    const { data, error } = await db
+      .from("magazine_editions")
+      .select("content")
+      .in("broker_id", [...brokerKeys])
+      .order("created_at", { ascending: false })
+      .limit(Math.max(1, Math.min(8, recentLimit)));
+    if (error || !Array.isArray(data)) return [];
+    const ids = new Set<string>();
+    for (const row of data as Array<{ content?: unknown }>) {
+      const content =
+        row.content && typeof row.content === "object" && !Array.isArray(row.content)
+          ? (row.content as Record<string, unknown>)
+          : null;
+      const issues = Array.isArray(content?.unitIssues) ? content.unitIssues : [];
+      for (const issue of issues) {
+        if (!issue || typeof issue !== "object") continue;
+        const rec = issue as Record<string, unknown>;
+        const cid = typeof rec.eventClusterId === "string" ? rec.eventClusterId.trim() : "";
+        if (cid) {
+          ids.add(cid);
+          continue;
+        }
+        const title = typeof rec.title === "string" ? rec.title.trim() : "";
+        if (title.length >= 6) {
+          const card = evaluateArticleFactCard({ title, summary: title });
+          if (card.eventClusterId) ids.add(card.eventClusterId);
+        }
+      }
+    }
+    return Array.from(ids);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * `publisher_link_only` 기사에 원문 문장 직복제·LLM 실패가 발생했을 때
+ * 절대로 언론 원문 요약을 그대로 노출하지 않고 비저작성 팩트 원자로 안전 문장을 합성한다.
+ */
+export function buildSafeFactAtomFallbackBrief(
+  article: {
+    title: string;
+    source?: string;
+    factAtoms?: StructuredFactAtoms;
+    licenseKind?: string;
+    summary?: string;
+  },
+  audienceRole: "buyer" | "owner" = "buyer",
+): string {
+  const lic = article.licenseKind ?? "publisher_link_only";
+  if (lic === "public_stat_open" || lic === "gov_notice_fact") {
+    const clean = sanitizeReaderText(article.summary || "").trim();
+    if (clean.length >= 16) return clean.slice(0, 140);
+  }
+  const atoms =
+    article.factAtoms && article.factAtoms.version === 1
+      ? article.factAtoms
+      : extractStructuredFactAtoms({
+          title: article.title,
+          summary: article.summary,
+          source: article.source,
+        });
+  const actor = atoms.actor || article.source || "시장";
+  const metricText = atoms.metrics
+    .slice(0, 2)
+    .map((m) => `${m.label ? `${m.label} ` : ""}${m.raw}`.trim())
+    .filter(Boolean)
+    .join(", ");
+  const regionText = atoms.regionTokens.slice(0, 2).join("·");
+  const factLine = metricText
+    ? `${actor} 발표 기준 ${regionText ? `${regionText} ` : ""}${atoms.eventType}에서 ${metricText} 수치가 확인됐습니다.`
+    : `${actor} 기준으로 ${regionText ? `${regionText} ` : ""}${atoms.eventProposition || article.title} 관련 동향이 집계됐습니다.`;
+  const actionLine =
+    audienceRole === "owner"
+      ? "보유 건물 조건과 임대차·대출 만기 일정에 미치는 영향을 함께 점검해야 합니다."
+      : "매입 검토 시 인근 실거래가와 금융·임대 조건을 원문 기준으로 확인해야 합니다.";
+  return `${factLine} ${actionLine}`;
+}
+
+/**
+ * 입력 기사에 누락된 `licenseKind`/`factAtoms`/`eventClusterId`를 보강해
+ * Fail-Closed 저작권 필터를 통과하면서도 Rich Fact-Dossier를 유지하도록 준비한다.
+ */
+export function ensureFactAtomsOnPool(pool: readonly NewsPoolItem[]): NewsPoolItem[] {
+  return pool.map((item) => {
+    if (item.licenseKind && item.factAtoms && item.factAtoms.version === 1 && item.eventClusterId) {
+      return item;
+    }
+    const card = evaluateArticleFactCard({
+      title: item.title,
+      summary: item.summary ?? "",
+      source: item.source,
+      url: item.url,
+      topic: item.topic,
+      channel: item.channel,
+      publishedAt: item.publishedAt ?? (item as { created_at?: string }).created_at,
+    });
+    return {
+      ...item,
+      licenseKind: item.licenseKind ?? card.licenseKind,
+      sourceTier: item.sourceTier ?? card.sourceTier,
+      factAtoms:
+        item.factAtoms && item.factAtoms.version === 1 ? item.factAtoms : card.factAtoms,
+      eventClusterId: item.eventClusterId ?? card.eventClusterId,
+      regions: item.regions && item.regions.length > 0 ? item.regions : card.regions,
+      isCompetitorPr: item.isCompetitorPr ?? card.isCompetitorPr,
+      completenessScore: item.completenessScore ?? card.completenessScore,
+    };
+  });
+}
+
+function buildLintableRecord(params: {
+  cadence: MagazineCadenceKind;
+  issueDate: string;
+  audienceRole: "buyer" | "owner";
+  toneStance: V7ToneStance;
+  preferredRegions: readonly string[];
+  headline: string;
+  briefingBody: string;
+  unitIssues: readonly AxiosUnitIssue[];
+  rawSourcePool: readonly NewsPoolItem[];
+}): LiveNewsletterCaseRecord {
+  const cadenceNorm = params.cadence === "special" ? "daily" : params.cadence;
+  return {
+    id: `prod-${params.cadence}`,
+    category: "newsletter",
+    title: params.headline,
+    subtitle: `prod-${params.cadence}`,
+    auditFocus: "production-l0",
+    cadence: cadenceNorm,
+    toneStance: params.toneStance,
+    voicePreset: "calm_advisor",
+    audienceRole: params.audienceRole,
+    defaultFontScale: "normal",
+    yearMonthLabel: params.issueDate.slice(0, 7),
+    issueDate: params.issueDate,
+    monthlyRegion: "gbd",
+    preferredRegions: [...params.preferredRegions],
+    preferredChannels: [],
+    brokerName: "담당 중개사",
+    brokerOffice: "중개법인",
+    brokerPhone: "",
+    rawCandidateArticles: params.rawSourcePool.map((a, idx) => ({
+      id: a.id || `src-${idx}`,
+      title: a.title,
+      source: a.source ?? "경제·업계 보도",
+      summary: a.summary ?? "",
+      url: a.url,
+      publishedAt: a.publishedAt ?? (a as { created_at?: string }).created_at,
+      channel: a.channel ?? "real_estate",
+      fetchOrigin: "supabase_db" as const,
+    })),
+    monthlyCharts: [],
+    headline: params.headline,
+    briefingBody: params.briefingBody,
+    unitIssues: [...params.unitIssues],
+    selectedDeals: [],
+    dealComments: {},
+    clusterUsedFallback: false,
+    modelSlug: "prod-newsroom-v7",
+    latencyMs: 0,
+    warnings: [],
+    oracles: [],
+  };
+}
+
+/**
+ * 프로덕션 통합 뉴스룸 엔진 실행:
+ * Newsworthiness Gate → Cadence Variable Clustering → Fail-Closed Rights Filter →
+ * v7 Holistic Desk → L0 + Verbatim 10-word Guard → Pinpoint Repair (최대 1회) → Fact-Atom Safe Guard.
+ */
+export async function runUnifiedNewsroomEdition(
+  input: UnifiedNewsroomInput,
+): Promise<UnifiedNewsroomOutput> {
+  const audienceRole = input.audienceRole ?? "buyer";
+  const toneStance = input.toneStance ?? "neutral";
+  const voicePreset = input.voicePreset ?? "calm_advisor";
+  const preferredRegions = input.preferredRegions ?? [];
+  const excludeSet = new Set(input.excludeEventClusterIds ?? []);
+  const coverMax = input.isXlarge ? 22 : input.cadence === "daily" ? 20 : 25;
+
+  // 1) 권원/Fact-Atom 보강 + 경쟁사 PR/KOGL-4/직전 호 중복 제거
+  const enrichedRawPool = ensureFactAtomsOnPool(input.sourcePool).filter((item) => {
+    if (item.isCompetitorPr) return false;
+    if (item.licenseKind === "kogl_type4_restricted") return false;
+    if (item.eventClusterId && excludeSet.has(item.eventClusterId)) return false;
+    return true;
+  });
+
+  // 2) Editor-in-Chief Newsworthiness Gate (저신호 가십/취미/지방단독 기사 선제 차단)
+  const scored = enrichedRawPool.map((item) => ({
+    item,
+    nw: evaluateCreNewsworthiness(item, {
+      preferredRegions,
+      audienceRole,
+      cadence: input.cadence,
+    }),
+  }));
+  const strictPassed = scored.filter((s) => s.nw.passed).map((s) => s.item);
+  // 저신호 하드 거부(total < 30)는 절대 통과시키지 않고, 70점 미달이지만 중급 신호인 경우만 부족 시 보충
+  const eligibleRawPool =
+    strictPassed.length >= 2
+      ? strictPassed
+      : scored
+          .filter((s) => s.nw.total >= 45)
+          .sort((a, b) => b.nw.total - a.nw.total)
+          .map((s) => s.item);
+
+  // 3) Fail-Closed 저작권 방화벽 통과 후 클러스터링 (원문 요약이 LLM/폴백으로 직통하지 않도록 보장)
+  const safePool = filterPoolForExternalLlmInput(
+    eligibleRawPool as unknown as Array<Record<string, unknown>>,
+  ) as unknown as NewsPoolItem[];
+
+  const baselineIssues = clusterArticlesIntoFiveIssues(safePool, {
+    cadence: input.cadence === "special" ? "daily" : input.cadence,
+    preferredRegions: [...preferredRegions],
+    preferredChannels: input.preferredChannels ? [...input.preferredChannels] : undefined,
+    toneStance,
+    allowCuratedFill: false,
+    allowVariableCount: true,
+  });
+
+  // 베이스라인 이슈에도 `publisher_link_only` 원문이 남지 않도록 Fact-Atom 안전 요약 적용
+  const safeBaselineIssues: AxiosUnitIssue[] = baselineIssues.map((issue) => {
+    const matchedRaw = enrichedRawPool.find(
+      (s) =>
+        String(s.id ?? "") === String(issue.id ?? "") ||
+        (issue.url && s.url && issue.url.trim() === s.url.trim()),
+    );
+    const safeBrief = matchedRaw
+      ? buildSafeFactAtomFallbackBrief(matchedRaw, audienceRole)
+      : issue.brief;
+    return {
+      ...issue,
+      brief: safeBrief,
+      ...(matchedRaw?.eventClusterId ? { eventClusterId: matchedRaw.eventClusterId } : {}),
+    };
+  });
+
+  if (safeBaselineIssues.length === 0) {
+    const emptyHeadline = `${preferredRegions[0] ? `${preferredRegions[0]} ` : ""}상업용 부동산 핵심 시황`;
+    return {
+      headline: emptyHeadline,
+      briefingBody: "• 이번 발행 주기에 검증된 신규 상업용 부동산 이슈가 집계되지 않았습니다.",
+      unitIssues: [],
+      l0Violations: [],
+      l0P0Count: 0,
+      verbatimCleanedCount: 0,
+      usedHolisticDesk: false,
+      model: "deterministic-empty",
+      tokens: 0,
+      isMock: false,
+    };
+  }
+
+  // 4) 단일 통합 편집 데스크(v7 Holistic Desk) 1회 호출
+  const { systemPrompt, userPrompt, groundingContext } = buildV7HolisticEditionPrompt({
+    cadence: input.cadence,
+    monthLabel: input.monthLabel,
+    issueDate: input.issueDate,
+    audienceRole,
+    toneStance,
+    voicePreset,
+    preferredRegions,
+    isXlarge: input.isXlarge,
+    candidateIssues: safeBaselineIssues,
+    safeSourcePool: safePool,
+    monthlyChartSummary: input.cadence === "monthly" ? input.monthlyChartSummary : undefined,
+    isLowSampleMonthlyTx: input.cadence === "monthly" ? input.isLowSampleMonthlyTx : undefined,
+    cadenceDigestSummary: input.cadenceDigestSummary,
+    brokerStyleGuidelines: input.brokerStyleGuidelines,
+    usedHeadlines: input.usedHeadlines,
+  });
+
+  let headline = safeBaselineIssues[0].title;
+  let briefingBody = safeBaselineIssues
+    .slice(0, 3)
+    .map((u) => `• ${u.brief.split(/(?<=[.!?])\s+/)[0] ?? u.title}`)
+    .join("\n");
+  let unitIssues = safeBaselineIssues;
+  let usedHolisticDesk = false;
+  let model = "deterministic-fact-atoms";
+  let tokens = 0;
+  let isMock = false;
+
+  try {
+    const { data, response } = await callMagazineJson(
+      {
+        label: `newsroom.v7.${input.cadence}`,
+        tier: "terra",
+        temperature: 0.35,
+        maxTokens: 1600,
+        systemPrompt,
+        userPrompt,
+      },
+      v7OutputSchema,
+    );
+    const finalized = finalizeV7HolisticEdition(data as Partial<V7HolisticEditionOutput>, safeBaselineIssues, {
+      coverMax,
+      groundingContext,
+      fallbackHeadline: safeBaselineIssues[0]?.title,
+    });
+    headline = finalized.headline;
+    briefingBody = finalized.briefingBody;
+    unitIssues = finalized.unitIssues;
+    usedHolisticDesk = true;
+    model = response.model;
+    tokens += response.tokens;
+    isMock = response.isMock;
+  } catch (err) {
+    log.warn("[newsroom-engine] holistic desk call failed — falling back to safe fact-atom draft", {
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
+
+  // 5) 프로덕션 L0 검증 (`lintNewsletterRecordV2` + `findVerbatimCopyOverlap`)
+  const runL0Check = (curHeadline: string, curBriefing: string, curIssues: readonly AxiosUnitIssue[]) => {
+    const rec = buildLintableRecord({
+      cadence: input.cadence,
+      issueDate: input.issueDate,
+      audienceRole,
+      toneStance,
+      preferredRegions,
+      headline: curHeadline,
+      briefingBody: curBriefing,
+      unitIssues: curIssues,
+      rawSourcePool: enrichedRawPool,
+    });
+    return lintNewsletterRecordV2(rec);
+  };
+
+  let violations = runL0Check(headline, briefingBody, unitIssues);
+  let p0Violations = violations.filter((v) => v.severity === "P0");
+
+  // 6) L0 P0 위반 감지 시 최대 1회 핀포인트 재집필(Pinpoint Rewrite)
+  const maxRepairs = input.maxRepairAttempts ?? 1;
+  if (usedHolisticDesk && p0Violations.length > 0 && maxRepairs > 0) {
+    try {
+      const repairPrompt = buildV7PinpointRepairPrompt({
+        currentDraft: { headline, briefingBody, unitIssues },
+        violations: p0Violations.slice(0, 8),
+        groundingContext,
+        audienceRole,
+        coverMax,
+      });
+      const { data: repaired, response: repairRes } = await callMagazineJson(
+        {
+          label: `newsroom.v7.repair.${input.cadence}`,
+          tier: "terra",
+          temperature: 0.2,
+          maxTokens: 1400,
+          systemPrompt: repairPrompt.systemPrompt,
+          userPrompt: repairPrompt.userPrompt,
+        },
+        v7OutputSchema,
+      );
+      const finalizedRepair = finalizeV7HolisticEdition(
+        repaired as Partial<V7HolisticEditionOutput>,
+        safeBaselineIssues,
+        {
+          coverMax,
+          groundingContext,
+          fallbackHeadline: headline,
+        },
+      );
+      const repairedViolations = runL0Check(
+        finalizedRepair.headline,
+        finalizedRepair.briefingBody,
+        finalizedRepair.unitIssues,
+      );
+      const repairedP0 = repairedViolations.filter((v) => v.severity === "P0");
+      if (repairedP0.length <= p0Violations.length) {
+        headline = finalizedRepair.headline;
+        briefingBody = finalizedRepair.briefingBody;
+        unitIssues = finalizedRepair.unitIssues;
+        violations = repairedViolations;
+        p0Violations = repairedP0;
+      }
+      tokens += repairRes.tokens;
+    } catch (err) {
+      log.warn("[newsroom-engine] pinpoint repair failed — keeping initial holistic draft", {
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  // 7) 저작권 방화벽 최종 안전망: `publisher_link_only` 원문과 10어절 이상 직복제가 잔존하면 Fact-Atom 문장으로 결정론 교체
+  let verbatimCleanedCount = 0;
+  const pressSources = enrichedRawPool.filter(
+    (s) => s.licenseKind !== "public_stat_open" && s.licenseKind !== "gov_notice_fact" && s.licenseKind !== "publisher_contracted",
+  );
+  unitIssues = unitIssues.map((issue) => {
+    const matchedRaw = pressSources.find(
+      (s) =>
+        String(s.id ?? "") === String(issue.id ?? "") ||
+        (issue.url && s.url && issue.url.trim() === s.url.trim()) ||
+        (s.summary && findVerbatimCopyOverlap(s.summary, issue.brief, 10) !== null),
+    );
+    if (matchedRaw && matchedRaw.summary && findVerbatimCopyOverlap(matchedRaw.summary, issue.brief, 10)) {
+      verbatimCleanedCount += 1;
+      return {
+        ...issue,
+        brief: buildSafeFactAtomFallbackBrief(matchedRaw, audienceRole),
+      };
+    }
+    return issue;
+  });
+
+  // 브리핑 불릿에도 직복제가 잔존하면 안전 문장으로 치환
+  if (pressSources.some((s) => s.summary && findVerbatimCopyOverlap(s.summary, briefingBody, 10))) {
+    const bullets = parseMarketBriefingBullets(briefingBody).items.map((line, idx) => {
+      const hit = pressSources.find((s) => s.summary && findVerbatimCopyOverlap(s.summary, line, 10));
+      if (!hit) return `• ${line}`;
+      verbatimCleanedCount += 1;
+      const fallback = unitIssues[idx]?.brief.split(/(?<=[.!?])\s+/)[0] || buildSafeFactAtomFallbackBrief(hit, audienceRole).split(/(?<=[.!?])\s+/)[0];
+      return `• ${fallback}`;
+    });
+    if (bullets.length > 0) {
+      briefingBody = bullets.join("\n");
+    }
+  }
+
+  if (verbatimCleanedCount > 0) {
+    violations = runL0Check(headline, briefingBody, unitIssues);
+    p0Violations = violations.filter((v) => v.severity === "P0");
+  }
+
+  // `formatFactAtomsForLlm` 참조 유지 (트리쉐이킹/타입 일관성)
+  void formatFactAtomsForLlm;
+
+  return {
+    headline,
+    briefingBody,
+    unitIssues,
+    l0Violations: violations,
+    l0P0Count: p0Violations.length,
+    verbatimCleanedCount,
+    usedHolisticDesk,
+    model,
+    tokens,
+    isMock,
+  };
+}

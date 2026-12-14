@@ -521,8 +521,10 @@ export async function requestAiNewsClusterIssues(params: {
   dealTitles: string[];
   newsPool: readonly NewsPoolItem[];
   toneStance?: NewsletterToneStance;
+  audienceRole?: "buyer" | "owner";
 }): Promise<{ unitIssues: AxiosUnitIssue[]; isAi: boolean }> {
   const toneStance = params.toneStance ?? "neutral";
+  const audienceRole = params.audienceRole ?? "buyer";
   try {
     const res = await fetch("/api/broker/studio/ai-news-cluster", {
       method: "POST",
@@ -533,6 +535,7 @@ export async function requestAiNewsClusterIssues(params: {
         preferredChannels: [...params.preferredChannels],
         dealTitles: params.dealTitles,
         toneStance,
+        audienceRole,
         articles: params.newsPool.slice(0, 30),
       }),
     });
@@ -553,6 +556,7 @@ export async function requestAiNewsClusterIssues(params: {
     preferredChannels: params.preferredChannels,
     dealKeywords: params.dealTitles,
     toneStance,
+    audienceRole,
   });
   return { unitIssues: fallback, isAi: false };
 }

@@ -376,6 +376,7 @@ export async function executeSendSelectedEdition(params: {
           baseUrl: pubBase,
           slug: ogSlug,
           date: saved.savedIssueDate || params.issueDateStr,
+          editionId: saved.savedEditionId,
         }),
         url: publicUrl,
         buttonTitle: "뉴스레터 열기",

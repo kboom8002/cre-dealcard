@@ -187,10 +187,21 @@ export async function GET(request: NextRequest) {
       Promise.resolve(
         supabase
           .from("broker_profiles")
-          .select("user_id, slug, name, card_name")
+          .select("user_id, slug, name, card_name, office_reg_number, office_address")
           .eq("user_id", ctx.userId)
           .maybeSingle()
-      ).catch(() => ({ data: null })),
+      )
+        .then(async (res) => {
+          if (res?.error && ((res.error as { code?: string }).code === "42703" || (res.error as { code?: string }).code === "PGRST204")) {
+            return supabase
+              .from("broker_profiles")
+              .select("user_id, slug, name, card_name")
+              .eq("user_id", ctx.userId)
+              .maybeSingle();
+          }
+          return res;
+        })
+        .catch(() => ({ data: null })),
     ]);
 
     const brokerProfileRow = (brokerProfileRes?.data ?? null) as {
@@ -202,6 +213,8 @@ export async function GET(request: NextRequest) {
       company_name?: string | null;
       phone?: string | null;
       display_name?: string | null;
+      office_reg_number?: string | null;
+      office_address?: string | null;
     } | null;
     const brokerSlug = ctx.slug || brokerProfileRow?.slug?.trim() || "";
 
@@ -727,6 +740,8 @@ export async function GET(request: NextRequest) {
       brokerProfileRow?.company_name?.trim() ||
       "";
     const brokerPhone = sanitizeBrokerPhone(prof?.phone || brokerProfileRow?.phone || "");
+    const brokerRegNumber = brokerProfileRow?.office_reg_number?.trim() || "";
+    const brokerOfficeAddress = brokerProfileRow?.office_address?.trim() || "";
 
     return NextResponse.json({
       editions: data ?? [],
@@ -737,6 +752,8 @@ export async function GET(request: NextRequest) {
       brokerName,
       brokerOffice,
       brokerPhone,
+      brokerRegNumber,
+      brokerOfficeAddress,
       subscriberCount: subscriberKeys.size,
       highInterestCount: highInterestKeys.size,
       segmentCounts: {
@@ -864,7 +881,7 @@ export async function POST(request: NextRequest) {
     const quotaErr = await enforceBrokerAiQuota(request, ctx.userId, "magazine_editions_generate");
     if (quotaErr) return quotaErr;
 
-    // Generate magazine content via domain generator
+    // Generate cadence-aware magazine content (daily/weekly/monthly/special) via unified generator
     const edition = await generateWeeklyMagazine({
       supabase,
       brokerId,

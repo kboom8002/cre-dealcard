@@ -48,6 +48,9 @@ export interface NewsletterPreviewBodyProps {
   brokerName: string;
   brokerOffice: string;
   brokerPhone: string;
+  brokerRegNumber?: string;
+  brokerOfficeAddress?: string;
+  audienceRole?: "buyer" | "owner";
   cadence: NewsletterCadence;
   monthlyRegion: MonthlyRegionKey;
   monthlyCharts: MonthlyRegionalChart[];
@@ -81,6 +84,9 @@ export function NewsletterPreviewBody({
   brokerName,
   brokerOffice,
   brokerPhone,
+  brokerRegNumber,
+  brokerOfficeAddress,
+  audienceRole = "buyer",
   cadence,
   monthlyRegion,
   monthlyCharts,
@@ -121,6 +127,9 @@ export function NewsletterPreviewBody({
         brokerName={brokerName}
         brokerOffice={brokerOffice}
         brokerPhone={brokerPhone}
+        brokerRegNumber={brokerRegNumber}
+        brokerOfficeAddress={brokerOfficeAddress}
+        audienceRole={audienceRole}
         cadence={cadence}
         monthlyRegion={monthlyRegion}
         monthlyCharts={monthlyCharts}

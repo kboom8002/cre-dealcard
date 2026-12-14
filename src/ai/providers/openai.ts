@@ -35,13 +35,19 @@ export class OpenAIProvider implements LLMProvider {
       model.includes("sol") ||
       model.includes("luna") ||
       model.includes("gpt-6");
-    // 추론 모델은 내부 reasoning_tokens가 max_completion_tokens를 함께 소비하므로 출력 절단 방지를 위해 3배 버퍼 부여
+    // 추론 모델은 내부 reasoning_tokens가 max_completion_tokens를 함께 소비하므로 출력 절단 방지를 위해 버퍼를 부여하되,
+    // 소형 호출(<=600 토큰: 단문 코멘트·핀포인트 교정 등)의 과도한 토큰 예산 팽창을 방지한다.
     const requestedTokens = params.maxTokens ?? 2048;
+    const isSmallRequest = requestedTokens <= 600;
     const firstTokenBudget = isReasoningModel
-      ? Math.min(Math.max(requestedTokens * 3, 3072), 8192)
+      ? isSmallRequest
+        ? Math.min(Math.max(requestedTokens * 3, 1024), 2048)
+        : Math.min(Math.max(requestedTokens * 3, 2560), 8192)
       : requestedTokens;
     const retryTokenBudget = isReasoningModel
-      ? Math.min(Math.max(firstTokenBudget * 2, 6144), 12288)
+      ? isSmallRequest
+        ? Math.min(Math.max(firstTokenBudget * 2, 2048), 4096)
+        : Math.min(Math.max(firstTokenBudget * 2, 5120), 12288)
       : requestedTokens;
 
     const attemptChat = async (tokenBudget: number) => {

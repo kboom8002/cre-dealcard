@@ -65,6 +65,7 @@ export interface NewsletterTitleStepPanelProps {
     sentiment?: string;
   }>;
   monthlyStatsSummary?: string;
+  audienceRole?: "buyer" | "owner";
   isPrefsOpen: boolean;
   onTogglePrefsOpen: () => void;
   canUndoRecluster: boolean;
@@ -117,6 +118,7 @@ export function NewsletterTitleStepPanel({
   unitIssueEvidence,
   selectedIssues,
   monthlyStatsSummary,
+  audienceRole,
   isPrefsOpen,
   onTogglePrefsOpen,
   canUndoRecluster,
@@ -405,6 +407,7 @@ export function NewsletterTitleStepPanel({
           newsEvidence={unitIssueEvidence}
           selectedIssues={selectedIssues}
           monthlyStatsSummary={monthlyStatsSummary}
+          audienceRole={audienceRole}
           isStaleDraft={isStaleDraft}
           currentDraft={{
             headline,

@@ -30,6 +30,7 @@ import {
 import { clusterArticlesIntoFiveIssues, isBodylessNewsStub } from "@/domain/magazine/issue-clustering";
 import { normalizePreferredRegions } from "@/domain/magazine/broker-preferences";
 import { loadStratifiedExternalNewsPoolFromDb } from "@/domain/magazine/external-news-loader";
+import { evaluateArticleFactCard } from "@/domain/external/fact-card-extractor";
 import { sanitizeReaderText } from "@/lib/magazine/llm-guard";
 
 export const dynamic = "force-dynamic";
@@ -60,7 +61,9 @@ async function fetchLiveChannelNews(opts: {
   channel: NewsChannelId;
   query?: string;
   toneStance?: NewsletterToneStance;
+  cadence?: "daily" | "weekly" | "monthly";
 }): Promise<CuratedChannelNewsItem[]> {
+  const effectiveCadence = opts.cadence ?? "monthly";
   const collected: CuratedChannelNewsItem[] = [];
   const seenUrls = new Set<string>();
   const targetChannel: SpecificNewsChannelId | null = isSpecificChannel(opts.channel)
@@ -127,9 +130,20 @@ async function fetchLiveChannelNews(opts: {
               if (!hasStrongCreOrChannelSignal({ title, summary: desc, topic: target.topic, url: link })) continue;
               const pubMs = typeof item.pubDate === "string" ? Date.parse(item.pubDate) : NaN;
               const publishedAt = Number.isFinite(pubMs) ? new Date(pubMs).toISOString() : undefined;
-              if (!isArticleFreshForCadence(publishedAt, "monthly")) continue;
+              if (!isArticleFreshForCadence(publishedAt, effectiveCadence)) continue;
               if (!desc || isBodylessNewsStub({ title, summary: desc })) continue;
               if (!isCreRelevantArticle({ title, summary: desc, url: link })) continue;
+              const resolvedSource = inferPublisherFromUrl(link) || "경제·업계 보도";
+              const card = evaluateArticleFactCard({
+                title,
+                summary: desc,
+                source: resolvedSource,
+                url: link,
+                topic: target.topic,
+                channel: target.channel,
+                publishedAt,
+              });
+              if (card.licenseKind === "kogl_type4_restricted" || card.isCompetitorPr) continue;
               seenUrls.add(link);
               const ch = resolveNewsChannel({
                 channel: target.channel,
@@ -141,13 +155,20 @@ async function fetchLiveChannelNews(opts: {
                 id: `live-${Buffer.from(link).toString("base64url").slice(0, 20)}`,
                 title,
                 summary: desc,
-                source: inferPublisherFromUrl(link) || "경제·업계 보도",
+                source: resolvedSource,
                 url: link,
                 ...(publishedAt ? { publishedAt } : {}),
                 sentiment: inferCreArticleSentiment({ title, summary: desc }),
                 importance_score: computeNewsImportance(title, desc, target.score),
                 topic: target.topic,
                 channel: ch,
+                licenseKind: card.licenseKind,
+                factAtoms: card.factAtoms,
+                sourceTier: card.sourceTier,
+                eventClusterId: card.eventClusterId,
+                regions: card.regions,
+                isCompetitorPr: false,
+                completenessScore: card.completenessScore,
               });
             }
           }
@@ -170,7 +191,7 @@ async function fetchLiveChannelNews(opts: {
             if (seenUrls.has(item.link)) continue;
             const pubMs = item.pubDate ? Date.parse(item.pubDate) : NaN;
             const publishedAt = Number.isFinite(pubMs) ? new Date(pubMs).toISOString() : undefined;
-            if (!isArticleFreshForCadence(publishedAt, "monthly")) continue;
+            if (!isArticleFreshForCadence(publishedAt, effectiveCadence)) continue;
             // Google News 제목 끝의 " - 언론사명" 분리
             const parts = item.title.split(/\s+-\s+/);
             const press = parts.length > 1 ? parts.pop()!.trim() : "경제·업계 보도";
@@ -183,6 +204,17 @@ async function fetchLiveChannelNews(opts: {
               continue;
             }
             if (!isCreRelevantArticle({ title: cleanTitle, summary: rawDesc, url: item.link })) continue;
+            const resolvedSource = inferPublisherFromUrl(item.link) || press;
+            const card = evaluateArticleFactCard({
+              title: cleanTitle,
+              summary: rawDesc,
+              source: resolvedSource,
+              url: item.link,
+              topic: target.topic,
+              channel: target.channel,
+              publishedAt,
+            });
+            if (card.licenseKind === "kogl_type4_restricted" || card.isCompetitorPr) continue;
             seenUrls.add(item.link);
             const ch = resolveNewsChannel({
               channel: target.channel,
@@ -195,13 +227,20 @@ async function fetchLiveChannelNews(opts: {
               id: `rss-${Buffer.from(item.link).toString("base64url").slice(0, 20)}`,
               title: cleanTitle,
               summary: rawDesc,
-              source: inferPublisherFromUrl(item.link) || press,
+              source: resolvedSource,
               url: item.link,
               ...(publishedAt ? { publishedAt } : {}),
               sentiment: inferCreArticleSentiment({ title: cleanTitle, summary: rawDesc }),
               importance_score: target.score,
               topic: target.topic,
               channel: ch,
+              licenseKind: card.licenseKind,
+              factAtoms: card.factAtoms,
+              sourceTier: card.sourceTier,
+              eventClusterId: card.eventClusterId,
+              regions: card.regions,
+              isCompetitorPr: false,
+              completenessScore: card.completenessScore,
             });
           }
         }
@@ -235,7 +274,7 @@ async function fetchLiveChannelNews(opts: {
             if (seenUrls.has(item.link)) continue;
             const pubMs = item.pubDate ? Date.parse(item.pubDate) : NaN;
             const publishedAt = Number.isFinite(pubMs) ? new Date(pubMs).toISOString() : undefined;
-            if (!isArticleFreshForCadence(publishedAt, "monthly")) continue;
+            if (!isArticleFreshForCadence(publishedAt, effectiveCadence)) continue;
             if (isBodylessNewsStub({ title: item.title, summary: item.description })) {
               continue;
             }
@@ -244,6 +283,19 @@ async function fetchLiveChannelNews(opts: {
             }
             if (!isCreRelevantArticle({ title: item.title, summary: item.description, url: item.link })) continue;
             if (collected.some((prev) => areArticlesSameEvent(prev.title, item.title))) continue;
+            const feedSummary =
+              item.description ||
+              `${item.title} (${feed.name}) 발표 내용입니다.`;
+            const card = evaluateArticleFactCard({
+              title: item.title,
+              summary: feedSummary,
+              source: feed.name,
+              url: item.link,
+              topic: feed.defaultTopic,
+              channel: feed.channel,
+              publishedAt,
+            });
+            if (card.licenseKind === "kogl_type4_restricted" || card.isCompetitorPr) continue;
             seenUrls.add(item.link);
             const ch = resolveNewsChannel({
               channel: feed.channel,
@@ -252,9 +304,6 @@ async function fetchLiveChannelNews(opts: {
               summary: item.description,
               source: feed.name,
             });
-            const feedSummary =
-              item.description ||
-              `${item.title} (${feed.name}) 발표 내용입니다.`;
             collected.push({
               id: `feed-${Buffer.from(item.link).toString("base64url").slice(0, 20)}`,
               title: item.title,
@@ -266,6 +315,13 @@ async function fetchLiveChannelNews(opts: {
               importance_score: feed.baseScore,
               topic: feed.defaultTopic,
               channel: ch,
+              licenseKind: card.licenseKind,
+              factAtoms: card.factAtoms,
+              sourceTier: card.sourceTier,
+              eventClusterId: card.eventClusterId,
+              regions: card.regions,
+              isCompetitorPr: false,
+              completenessScore: card.completenessScore,
             });
             picked += 1;
           }
@@ -329,27 +385,50 @@ export async function GET(req: NextRequest) {
       limit: 60,
     });
 
-    const liveItems = live ? await fetchLiveChannelNews({ channel: channelParam, query, toneStance }) : [];
+    const liveItems = live
+      ? await fetchLiveChannelNews({ channel: channelParam, query, toneStance, cadence })
+      : [];
 
-    // 실시간 수집 기사가 있으면 external_news 에 비차단 캐시 적재 시도
+    // 실시간 수집 기사가 있으면 external_news 에 비차단 캐시 적재 시도 (권원·fact_atoms 포함)
     if (liveItems.length > 0) {
-      const upsertRows = liveItems
+      const validLive = liveItems
         .filter((item) => item.url && safeHttpUrl(item.url) && isCreRelevantArticle(item))
-        .slice(0, 12)
-        .map((item) => ({
-          url: item.url!,
-          title: item.title,
-          source: item.source,
-          summary: item.summary,
-          content: item.summary,
-          sentiment: item.sentiment,
-          importance_score: item.importance_score,
-          regions: detectRegions(`${item.title} ${item.summary}`),
-          topic: item.topic,
-          published_at: item.publishedAt ?? item.created_at ?? null,
-        }));
-      if (upsertRows.length > 0) {
-        await supabase.from("external_news").upsert(upsertRows, { onConflict: "url" });
+        .slice(0, 12);
+      const upsertRowsFull = validLive.map((item) => ({
+        url: item.url!,
+        title: item.title,
+        source: item.source,
+        summary: item.summary,
+        content: item.summary,
+        sentiment: item.sentiment,
+        importance_score: item.importance_score,
+        regions: item.regions && item.regions.length > 0 ? item.regions : detectRegions(`${item.title} ${item.summary}`),
+        topic: item.topic,
+        published_at: item.publishedAt ?? item.created_at ?? null,
+        channel: item.channel,
+        license_kind: item.licenseKind ?? "publisher_link_only",
+        source_tier: item.sourceTier ?? "media_meta",
+        fact_atoms: item.factAtoms ?? null,
+        event_cluster_id: item.eventClusterId ?? null,
+        is_competitor_pr: item.isCompetitorPr === true,
+      }));
+      if (upsertRowsFull.length > 0) {
+        const upRes = await supabase.from("external_news").upsert(upsertRowsFull, { onConflict: "url" });
+        if (upRes.error && (upRes.error.code === "42703" || upRes.error.code === "PGRST204")) {
+          const baseRows = validLive.map((item) => ({
+            url: item.url!,
+            title: item.title,
+            source: item.source,
+            summary: item.summary,
+            content: item.summary,
+            sentiment: item.sentiment,
+            importance_score: item.importance_score,
+            regions: detectRegions(`${item.title} ${item.summary}`),
+            topic: item.topic,
+            published_at: item.publishedAt ?? item.created_at ?? null,
+          }));
+          await supabase.from("external_news").upsert(baseRows, { onConflict: "url" });
+        }
       }
     }
 
@@ -367,6 +446,8 @@ export async function GET(req: NextRequest) {
     });
 
     const unitIssues = clusterArticlesIntoFiveIssues(merged, {
+      cadence,
+      allowVariableCount: true,
       preferredRegions: normalizePreferredRegions(regionsParam),
       preferredChannels: channelsParam.length > 0 ? channelsParam : undefined,
       toneStance,

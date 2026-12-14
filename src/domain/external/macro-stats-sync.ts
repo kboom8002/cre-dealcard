@@ -161,20 +161,36 @@ const SEMAS_8_REGION_DONGS: ReadonlyArray<{
   { regionKey: "bundang_pangyo", adongCd: "4113555000", label: "정자1동(분당)" },
 ];
 
-async function fetchSemasStoreCounts(periodLabel: string): Promise<MacroSeriesRow[]> {
+async function fetchSemasStoreCounts(
+  periodLabel: string,
+): Promise<{ rows: MacroSeriesRow[]; errors: string[] }> {
   const apiKey = (process.env.SEMAS_API_KEY || "").trim();
-  if (!apiKey) return [];
+  if (!apiKey) return { rows: [], errors: [] };
   const encodedKey = apiKey.includes("%") ? apiKey : encodeURIComponent(apiKey);
 
   const out: MacroSeriesRow[] = [];
+  const errors: string[] = [];
   for (const target of SEMAS_8_REGION_DONGS) {
     try {
       const url = `https://apis.data.go.kr/B553077/api/open/sdsc2/storeListInDong?serviceKey=${encodedKey}&pageNo=1&numOfRows=1&divId=adongCd&key=${target.adongCd}&type=json`;
       const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
-      if (!res.ok) continue;
-      const json = (await res.json().catch(() => null)) as { body?: { totalCount?: number | string } } | null;
+      if (!res.ok) {
+        errors.push(`semas:${target.regionKey} HTTP ${res.status}`);
+        continue;
+      }
+      const json = (await res.json().catch(() => null)) as {
+        header?: { resultCode?: string; resultMsg?: string };
+        body?: { totalCount?: number | string };
+      } | null;
       const total = Number(json?.body?.totalCount);
-      if (!Number.isFinite(total) || total <= 0) continue;
+      if (!Number.isFinite(total) || total <= 0) {
+        const code = json?.header?.resultCode;
+        const msg = json?.header?.resultMsg;
+        if (code && code !== "00") {
+          errors.push(`semas:${target.regionKey} ${code}:${msg ?? "empty"}`);
+        }
+        continue;
+      }
       out.push({
         provider: "semas",
         series_code: "SEMAS_STORE_COUNT",
@@ -187,11 +203,11 @@ async function fetchSemasStoreCounts(periodLabel: string): Promise<MacroSeriesRo
         source_citation: `소상공인시장진흥공단 상권정보 (${target.label} · ${periodLabel})`,
         raw_meta: { adongCd: target.adongCd, label: target.label },
       });
-    } catch {
-      // 개별 권역 타임아웃 무시
+    } catch (err: unknown) {
+      errors.push(`semas:${target.regionKey} ${err instanceof Error ? err.message : "timeout"}`);
     }
   }
-  return out;
+  return { rows: out, errors: errors.slice(0, 4) };
 }
 
 /**
@@ -248,6 +264,21 @@ function formatRoneQuarterLabel(wrttime: string): string {
   return m ? `${m[1]} Q${m[2]}` : wrttime;
 }
 
+function recentRoneQuarterIds(count = 6, now = new Date()): string[] {
+  let year = now.getUTCFullYear();
+  let quarter = Math.floor(now.getUTCMonth() / 3) + 1;
+  const ids: string[] = [];
+  for (let i = 0; i < count; i += 1) {
+    ids.push(`${year}0${quarter}`);
+    quarter -= 1;
+    if (quarter < 1) {
+      quarter = 4;
+      year -= 1;
+    }
+  }
+  return ids;
+}
+
 async function fetchRoneCommercialQuarterRows(apiKey: string): Promise<{
   macroRows: MacroSeriesRow[];
   rentalTrendUpserts: Array<{ region: string; quarter: string; vacancy_rate: number; rental_index: number | null }>;
@@ -255,9 +286,11 @@ async function fetchRoneCommercialQuarterRows(apiKey: string): Promise<{
   const macroRows: MacroSeriesRow[] = [];
   const officeVacancyByRegionQuarter = new Map<string, number>();
   const officeIndexByRegionQuarter = new Map<string, number>();
+  const targetQuarters = recentRoneQuarterIds(6);
 
-  const fetchTable = async (statblId: string) => {
-    const url = `https://www.reb.or.kr/r-one/openapi/SttsApiTblData.do?KEY=${encodeURIComponent(apiKey)}&STATBL_ID=${statblId}&DTACYCLE_CD=QY&Type=json&pIndex=1&pSize=500`;
+  const fetchTableForQuarter = async (statblId: string, wrttimeId?: string) => {
+    const timeQuery = wrttimeId ? `&WRTTIME_IDTFR_ID=${encodeURIComponent(wrttimeId)}` : "";
+    const url = `https://www.reb.or.kr/r-one/openapi/SttsApiTblData.do?KEY=${encodeURIComponent(apiKey)}&STATBL_ID=${statblId}&DTACYCLE_CD=QY${timeQuery}&Type=json&pIndex=1&pSize=500`;
     const res = await fetchWithRetry(url, { timeoutMs: 10_000, maxRetries: 1 });
     if (!res.ok) return [] as Array<Record<string, unknown>>;
     const json = (await res.json().catch(() => null)) as {
@@ -266,12 +299,23 @@ async function fetchRoneCommercialQuarterRows(apiKey: string): Promise<{
     return json?.SttsApiTblData?.[1]?.row ?? [];
   };
 
+  /**
+   * 최근 6개 분기(`WRTTIME_IDTFR_ID`)를 명시 조회해 QoQ/YoY 비교용 다분기 시계열을 확보한다.
+   * 분기 지정 결과가 비어 있으면(신표본 초기 등) 기본 최신 페이지 조회로 안전 폴백한다.
+   */
+  const fetchTableMultiQuarter = async (statblId: string) => {
+    const perQuarter = await Promise.all(targetQuarters.map((q) => fetchTableForQuarter(statblId, q)));
+    const combined = perQuarter.flat();
+    if (combined.length > 0) return combined;
+    return fetchTableForQuarter(statblId);
+  };
+
   const [officeVacRows, officeIdxRows, retailVacRows, smallRetailVacRows, retailIdxRows] = await Promise.all([
-    fetchTable("T266043143871521"),
-    fetchTable("T261343143863762"),
-    fetchTable("T267693143622612"),
-    fetchTable("T262053143683833"),
-    fetchTable("T261873143732011"),
+    fetchTableMultiQuarter("T266043143871521"),
+    fetchTableMultiQuarter("T261343143863762"),
+    fetchTableMultiQuarter("T267693143622612"),
+    fetchTableMultiQuarter("T262053143683833"),
+    fetchTableMultiQuarter("T261873143732011"),
   ]);
 
   const officeMap = new Map(RONE_OFFICE_REGION_MAP.map((r) => [r.clsId, r]));
@@ -480,9 +524,12 @@ export async function syncMacroMarketSeries(
     result.skippedProviders.push("semas(SEMAS_API_KEY unset)");
   } else {
     try {
-      const semasRows = await fetchSemasStoreCounts(nowYm);
-      result.semasRows = semasRows.length;
-      rowsToUpsert.push(...semasRows);
+      const semasRes = await fetchSemasStoreCounts(nowYm);
+      result.semasRows = semasRes.rows.length;
+      rowsToUpsert.push(...semasRes.rows);
+      if (semasRes.errors.length > 0) {
+        result.errors.push(...semasRes.errors);
+      }
     } catch (err: unknown) {
       result.errors.push(`semas: ${err instanceof Error ? err.message : String(err)}`);
     }

@@ -480,14 +480,14 @@ export async function POST(req: NextRequest) {
     try {
       let logQ: LooseQuery = looseDb
         .from('magazine_dispatch_logs')
-        .select('id, edition_id, subscriber_id, broker_id, provider_msg_id, delivered_at, opened_at, clicked_at, open_count, click_count');
+        .select('id, edition_id, subscriber_id, broker_id, broker_user_id, provider_msg_id, delivered_at, opened_at, clicked_at, open_count, click_count');
       if (typeof logQ.eq === 'function') logQ = logQ.eq('provider_msg_id', emailId);
       if (typeof logQ.limit === 'function') logQ = logQ.limit(5);
       let logRes = await logQ;
       if (logRes?.error && isIgnorableSchemaError(logRes.error)) {
         let baseQ: LooseQuery = looseDb
           .from('magazine_dispatch_logs')
-          .select('id, edition_id, subscriber_id, broker_id, provider_msg_id');
+          .select('id, edition_id, subscriber_id, broker_id, broker_user_id, provider_msg_id');
         if (typeof baseQ.eq === 'function') baseQ = baseQ.eq('provider_msg_id', emailId);
         if (typeof baseQ.limit === 'function') baseQ = baseQ.limit(5);
         logRes = await baseQ;
@@ -499,11 +499,13 @@ export async function POST(req: NextRequest) {
         const logId = String(dRow.id || '').trim();
         const editionId = String(dRow.edition_id || '').trim();
         const subId = String(dRow.subscriber_id || '').trim();
+        const bUserId = String(dRow.broker_user_id || '').trim();
         const bId = String(dRow.broker_id || '').trim();
-        if (isUuid(bId)) {
-          dispatchMatchedBrokerIds.add(bId);
-          if (subId && !dispatchBrokerThreadMap.has(bId)) {
-            dispatchBrokerThreadMap.set(bId, `sub_${subId}`);
+        const resolvedBrokerUuid = isUuid(bUserId) ? bUserId : isUuid(bId) ? bId : '';
+        if (resolvedBrokerUuid) {
+          dispatchMatchedBrokerIds.add(resolvedBrokerUuid);
+          if (subId && !dispatchBrokerThreadMap.has(resolvedBrokerUuid)) {
+            dispatchBrokerThreadMap.set(resolvedBrokerUuid, `sub_${subId}`);
           }
         }
 
@@ -533,9 +535,14 @@ export async function POST(req: NextRequest) {
 
         if (isOpenOrClick && isUuid(editionId) && isUuid(subId)) {
           const isImLink = Boolean(sanitizedClickUrl && /\/im-lite\//i.test(sanitizedClickUrl));
+          // Track 5: 실제 사람 클릭(`email.clicked`)만 `v2_email_*` 접두로 기록해
+          // 기존 `VISITOR_HASH_LIKE('v2_%')` 분석·온도 집계에 자동 합류시키며,
+          // Apple MPP 프리페치로 왜곡되는 `email.opened`는 `email_*`로 격리해 과대 집계를 원천 차단한다.
+          const subPrefix = subId.replace(/-/g, '').slice(0, 16);
+          const visitorId = eventType === 'email.clicked' ? `v2_email_${subPrefix}` : `email_${subPrefix}`;
           await supabase.from('magazine_analytics_events').insert({
             edition_id: editionId,
-            visitor_id: `email_${subId.replace(/-/g, '').slice(0, 16)}`,
+            visitor_id: visitorId,
             event_type: eventType === 'email.clicked' ? 'click' : 'page_view',
             section_id: 'email_dispatch',
             target_url: sanitizedClickUrl,
