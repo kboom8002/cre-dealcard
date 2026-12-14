@@ -89,31 +89,87 @@ async function fetchBokMonthlyBaseRates(months = 24): Promise<MacroSeriesRow[]> 
 }
 
 /**
- * SEMAS 소상공인 상권 점포수(실측) 8대 권역 대표 행정동 동기화.
+ * 한국은행 ECOS 시장금리(721Y001, 월별) — 국고채 3·5·10년물, 회사채 AA- 3년, CD 91일 조회.
+ */
+const ECOS_BOND_ITEMS: ReadonlyArray<{ itemCode: string; seriesCode: string; label: string }> = [
+  { itemCode: "5020000", seriesCode: "BOK_KTB_3Y", label: "국고채(3년)" },
+  { itemCode: "5040000", seriesCode: "BOK_KTB_5Y", label: "국고채(5년)" },
+  { itemCode: "5050000", seriesCode: "BOK_KTB_10Y", label: "국고채(10년)" },
+  { itemCode: "7020000", seriesCode: "BOK_CORP_BOND_AA3Y", label: "회사채(3년, AA-)" },
+  { itemCode: "2010000", seriesCode: "BOK_CD_91D", label: "CD(91일)" },
+];
+
+async function fetchBokMarketBondRates(months = 12): Promise<MacroSeriesRow[]> {
+  const apiKey = (process.env.BOK_ECOS_API_KEY || process.env.ECOS_API_KEY || "").trim();
+  if (!apiKey) return [];
+
+  const now = new Date();
+  const endYm = `${now.getUTCFullYear()}${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
+  const startDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - months, 1));
+  const startYm = `${startDate.getUTCFullYear()}${String(startDate.getUTCMonth() + 1).padStart(2, "0")}`;
+
+  const out: MacroSeriesRow[] = [];
+  await Promise.all(
+    ECOS_BOND_ITEMS.map(async (spec) => {
+      try {
+        const url = `https://ecos.bok.or.kr/api/StatisticSearch/${encodeURIComponent(apiKey)}/json/kr/1/30/721Y001/M/${startYm}/${endYm}/${spec.itemCode}`;
+        const res = await fetchWithRetry(url, { timeoutMs: 8000, maxRetries: 1 });
+        if (!res.ok) return;
+        const json = (await res.json().catch(() => null)) as {
+          StatisticSearch?: { row?: Array<{ TIME?: string; DATA_VALUE?: string }> };
+        } | null;
+        for (const r of json?.StatisticSearch?.row ?? []) {
+          const rawTime = String(r.TIME ?? "").trim();
+          const val = parseFloat(String(r.DATA_VALUE ?? ""));
+          if (!/^\d{6}$/.test(rawTime) || !Number.isFinite(val)) continue;
+          const periodLabel = `${rawTime.slice(0, 4)}-${rawTime.slice(4, 6)}`;
+          out.push({
+            provider: "bok_ecos",
+            series_code: spec.seriesCode,
+            region_key: "national",
+            period_type: "M",
+            period_label: periodLabel,
+            value: Number(val.toFixed(3)),
+            unit: "%",
+            is_provisional: false,
+            source_citation: `한국은행 ECOS ${spec.label} (721Y001 · ${periodLabel})`,
+          });
+        }
+      } catch {
+        // 개별 채권 시계열 타임아웃 무시
+      }
+    }),
+  );
+  return out;
+}
+
+/**
+ * SEMAS 소상공인 상권 점포수(실측) 8대 권역 대표 행정동(adongCd) 동기화.
  * (실측 미제공 매출/폐업률은 절대 추정·날조하지 않고 점포수만 저장)
  */
 const SEMAS_8_REGION_DONGS: ReadonlyArray<{
   regionKey: string;
-  ldongCd: string;
+  adongCd: string;
   label: string;
 }> = [
-  { regionKey: "gbd", ldongCd: "1168010100", label: "역삼동(강남)" },
-  { regionKey: "seongsu", ldongCd: "1120011400", label: "성수동1가(성동)" },
-  { regionKey: "mapo_yongsan", ldongCd: "1144012000", label: "서교동(마포)" },
-  { regionKey: "cbd", ldongCd: "1114012400", label: "명동/을지로(중구)" },
-  { regionKey: "ybd", ldongCd: "1156011000", label: "여의도동(영등포)" },
-  { regionKey: "songpa_gangdong", ldongCd: "1171010800", label: "문정동(송파)" },
-  { regionKey: "bundang_pangyo", ldongCd: "4113510300", label: "정자동(분당)" },
+  { regionKey: "gbd", adongCd: "1168064000", label: "역삼1동(강남)" },
+  { regionKey: "seongsu", adongCd: "1120065000", label: "성수1가1동(성동)" },
+  { regionKey: "mapo_yongsan", adongCd: "1144066000", label: "서교동(마포)" },
+  { regionKey: "cbd", adongCd: "1114055000", label: "명동(중구)" },
+  { regionKey: "ybd", adongCd: "1156054000", label: "여의동(영등포)" },
+  { regionKey: "songpa_gangdong", adongCd: "1171064200", label: "문정2동(송파)" },
+  { regionKey: "bundang_pangyo", adongCd: "4113555000", label: "정자1동(분당)" },
 ];
 
 async function fetchSemasStoreCounts(periodLabel: string): Promise<MacroSeriesRow[]> {
   const apiKey = (process.env.SEMAS_API_KEY || "").trim();
   if (!apiKey) return [];
+  const encodedKey = apiKey.includes("%") ? apiKey : encodeURIComponent(apiKey);
 
   const out: MacroSeriesRow[] = [];
   for (const target of SEMAS_8_REGION_DONGS) {
     try {
-      const url = `https://apis.data.go.kr/B553077/api/open/sdsc2/storeListInDong?serviceKey=${encodeURIComponent(apiKey)}&divId=ldongCd&key=${target.ldongCd}&type=json&pageIndex=1&pageSize=1`;
+      const url = `https://apis.data.go.kr/B553077/api/open/sdsc2/storeListInDong?serviceKey=${encodedKey}&pageNo=1&numOfRows=1&divId=adongCd&key=${target.adongCd}&type=json`;
       const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
       if (!res.ok) continue;
       const json = (await res.json().catch(() => null)) as { body?: { totalCount?: number | string } } | null;
@@ -129,7 +185,7 @@ async function fetchSemasStoreCounts(periodLabel: string): Promise<MacroSeriesRo
         unit: "개",
         is_provisional: false,
         source_citation: `소상공인시장진흥공단 상권정보 (${target.label} · ${periodLabel})`,
-        raw_meta: { ldongCd: target.ldongCd, label: target.label },
+        raw_meta: { adongCd: target.adongCd, label: target.label },
       });
     } catch {
       // 개별 권역 타임아웃 무시
@@ -140,26 +196,50 @@ async function fetchSemasStoreCounts(periodLabel: string): Promise<MacroSeriesRo
 
 /**
  * 한국부동산원 R-ONE 상업용부동산 임대동향조사(2026년 3분기~ 신표본) 공식 분기 시계열 조회.
- * - 오피스 공실률(`T266043143871521`), 오피스 임대가격지수(`T261343143863762`), 중대형 상가 공실률(`T267693143622612`)
+ * - 오피스 공실률(`T266043143871521`), 오피스 임대가격지수(`T261343143863762`),
+ *   중대형 상가 공실률(`T267693143622612`), 소규모 상가 공실률(`T262053143683833`),
+ *   중대형 상가 임대가격지수(`T261873143732011`)
  */
 const RONE_OFFICE_REGION_MAP: ReadonlyArray<{ regionKey: string; clsId: string; label: string }> = [
-  { regionKey: "seoul", clsId: "500002", label: "서울" },
+  { regionKey: "seoul", clsId: "500002", label: "서울 전체" },
   { regionKey: "gbd", clsId: "510004", label: "서울 강남지역" },
+  { regionKey: "gbd_teheran", clsId: "520019", label: "테헤란로" },
+  { regionKey: "gbd_nonhyeon_dosan", clsId: "520016", label: "논현·도산대로" },
   { regionKey: "cbd", clsId: "510003", label: "서울 도심지역" },
+  { regionKey: "cbd_gwanghwamun", clsId: "520004", label: "광화문" },
+  { regionKey: "cbd_euljiro", clsId: "520009", label: "을지로" },
   { regionKey: "ybd", clsId: "510005", label: "서울 여의도지역" },
+  { regionKey: "ybd_yeongdeungpo", clsId: "520030", label: "영등포·당산" },
   { regionKey: "seongsu", clsId: "520029", label: "서울 성수" },
   { regionKey: "mapo_yongsan", clsId: "520026", label: "서울 공덕역(마포)" },
   { regionKey: "bundang_pangyo", clsId: "520064", label: "판교테크노밸리" },
+  { regionKey: "bundang_station", clsId: "520062", label: "분당역세권" },
 ];
 
 const RONE_RETAIL_REGION_MAP: ReadonlyArray<{ regionKey: string; clsId: string; label: string }> = [
-  { regionKey: "seoul", clsId: "500002", label: "서울" },
+  { regionKey: "seoul", clsId: "500002", label: "서울 전체" },
   { regionKey: "gbd", clsId: "510004", label: "서울 강남" },
+  { regionKey: "gbd_gangnamdaero", clsId: "520013", label: "강남대로" },
+  { regionKey: "gbd_teheran", clsId: "520025", label: "테헤란로" },
+  { regionKey: "gbd_apgujeong", clsId: "520021", label: "압구정" },
+  { regionKey: "gbd_sinsa", clsId: "520020", label: "신사역" },
+  { regionKey: "gbd_dosan", clsId: "520017", label: "도산대로" },
+  { regionKey: "gbd_cheongdam", clsId: "520024", label: "청담" },
   { regionKey: "cbd", clsId: "510003", label: "서울 도심" },
+  { regionKey: "cbd_myeongdong", clsId: "520007", label: "명동" },
+  { regionKey: "cbd_euljiro", clsId: "520009", label: "을지로" },
   { regionKey: "ybd", clsId: "510005", label: "서울 영등포신촌" },
-  { regionKey: "seongsu", clsId: "520044", label: "서울 뚝섬(성수)" },
-  { regionKey: "mapo_yongsan", clsId: "520034", label: "서울 홍대/합정" },
-  { regionKey: "songpa_gangdong", clsId: "520061", label: "서울 잠실/송파" },
+  { regionKey: "ybd_yeongdeungpo", clsId: "520033", label: "영등포역" },
+  { regionKey: "seongsu", clsId: "520044", label: "뚝섬(성수)" },
+  { regionKey: "seongsu_wangsimni", clsId: "520058", label: "왕십리" },
+  { regionKey: "mapo_yongsan", clsId: "520034", label: "홍대·합정" },
+  { regionKey: "mapo_mangwon", clsId: "520031", label: "망원역" },
+  { regionKey: "mapo_yeonnam", clsId: "520030", label: "동교·연남" },
+  { regionKey: "mapo_sinchon", clsId: "520032", label: "신촌·이대" },
+  { regionKey: "yongsan_station", clsId: "520059", label: "용산역" },
+  { regionKey: "yongsan_itaewon", clsId: "520060", label: "이태원" },
+  { regionKey: "songpa_gangdong", clsId: "520061", label: "잠실·송파" },
+  { regionKey: "gangdong_cheonho", clsId: "520064", label: "천호" },
   { regionKey: "bundang_pangyo", clsId: "520152", label: "분당역세권" },
 ];
 
@@ -186,10 +266,12 @@ async function fetchRoneCommercialQuarterRows(apiKey: string): Promise<{
     return json?.SttsApiTblData?.[1]?.row ?? [];
   };
 
-  const [officeVacRows, officeIdxRows, retailVacRows] = await Promise.all([
+  const [officeVacRows, officeIdxRows, retailVacRows, smallRetailVacRows, retailIdxRows] = await Promise.all([
     fetchTable("T266043143871521"),
     fetchTable("T261343143863762"),
     fetchTable("T267693143622612"),
+    fetchTable("T262053143683833"),
+    fetchTable("T261873143732011"),
   ]);
 
   const officeMap = new Map(RONE_OFFICE_REGION_MAP.map((r) => [r.clsId, r]));
@@ -257,6 +339,46 @@ async function fetchRoneCommercialQuarterRows(apiKey: string): Promise<{
     });
   }
 
+  for (const r of smallRetailVacRows) {
+    const spec = retailMap.get(String(r.CLS_ID ?? "").trim());
+    const val = Number(r.DTA_VAL);
+    const qRaw = String(r.WRTTIME_IDTFR_ID ?? "").trim();
+    if (!spec || !Number.isFinite(val) || !/^\d{6}$/.test(qRaw)) continue;
+    const qLabel = formatRoneQuarterLabel(qRaw);
+    const valRounded = Number(val.toFixed(2));
+    macroRows.push({
+      provider: "reb_rone",
+      series_code: "RONE_SMALL_RETAIL_VACANCY",
+      region_key: spec.regionKey,
+      period_type: "Q",
+      period_label: qLabel,
+      value: valRounded,
+      unit: "%",
+      is_provisional: false,
+      source_citation: `한국부동산원 R-ONE 상업용부동산 임대동향조사 소규모 상가 공실률 (${spec.label} · ${qLabel})`,
+    });
+  }
+
+  for (const r of retailIdxRows) {
+    const spec = retailMap.get(String(r.CLS_ID ?? "").trim());
+    const val = Number(r.DTA_VAL);
+    const qRaw = String(r.WRTTIME_IDTFR_ID ?? "").trim();
+    if (!spec || !Number.isFinite(val) || !/^\d{6}$/.test(qRaw)) continue;
+    const qLabel = formatRoneQuarterLabel(qRaw);
+    const valRounded = Number(val.toFixed(2));
+    macroRows.push({
+      provider: "reb_rone",
+      series_code: "RONE_RETAIL_RENT_INDEX",
+      region_key: spec.regionKey,
+      period_type: "Q",
+      period_label: qLabel,
+      value: valRounded,
+      unit: "index",
+      is_provisional: false,
+      source_citation: `한국부동산원 R-ONE 상업용부동산 임대동향조사 중대형 상가 임대가격지수 (${spec.label} · ${qLabel})`,
+    });
+  }
+
   const rentalTrendUpserts: Array<{
     region: string;
     quarter: string;
@@ -319,6 +441,9 @@ export async function syncMacroMarketSeries(
         });
         result.bokLoanRateRows += 1;
       }
+
+      const bondRows = await fetchBokMarketBondRates(12);
+      rowsToUpsert.push(...bondRows);
     } catch (err: unknown) {
       result.errors.push(`bok_ecos: ${err instanceof Error ? err.message : String(err)}`);
     }

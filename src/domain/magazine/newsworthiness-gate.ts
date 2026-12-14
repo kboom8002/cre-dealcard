@@ -1,0 +1,144 @@
+/**
+ * @file src/domain/magazine/newsworthiness-gate.ts
+ * @description CRE Newsroom v7 — 현업 빌딩 중개대표 기준 Editor-in-Chief Newsworthiness Gate (0~100점).
+ *
+ * 100억~400억 상업용 빌딩 매수자·건물주의 의사결정에 실질적 가치가 없는 잡기사(장난감/가챠숍, 소액 뷰티 매출,
+ * 기명 칼럼, 수치 없는 일반론)를 발행 풀에서 선제 차단하고, 돈·금리·공실·세금·인허가·대형 실거래에 직결되는
+ * 고가치 CRE 정보만 70점 커트라인으로 통과시킨다.
+ */
+
+import type { NewsPoolItem } from "./news-channels";
+import { expandRegionKeywords } from "./broker-preferences";
+
+export interface NewsworthinessScore {
+  total: number;
+  moneyImpact: number; // 0..35
+  factCompleteness: number; // 0..25
+  audienceRegionFit: number; // 0..25
+  cadenceFreshness: number; // 0..15
+  passed: boolean;
+  rejectReason?: string;
+}
+
+/** 100억~400억 빌딩 투자/보유 의사결정 가치가 없는 저신호 생활·소매·취미·주가 소재 즉시 차단 */
+const LOW_VALUE_NOISE_RE =
+  /장난감\s*가게|가챠\s*숍|피규어\s*매장|서브컬처|비주류\s*취향|무신사\s*뷰티[^.\n]{0,24}18억|개점\s*한\s*달[^.\n]{0,20}18억|크리스마스\s*(?:맞은|간식)|이색\s*간식|유산기부|정기총회|사잇돌대출|회사채\s*ETF|달러\s*ETF|KODEX|젠트리피케이션[^.\n]{0,24}브랜드씬|국내\s*은행주|은행주\s*(?:약세|강세|급락|하락)|금융주\s*(?:약세|급락)|리츠주\s*(?:약세|흔들)|자영업(?:자)?[^.\n]{0,24}대환|SK하이닉스\s*100조/i;
+
+const NON_CAPITAL_PROVINCIAL_RE =
+  /전남대|전남광주|전남|전북|광주시|광주광역시|부산|대구|대전|울산|세종시|세종\s*상가|충북|충남|경북|경남|강원|제주|창원|청주|전주/;
+
+const CAPITAL_OR_NATIONAL_RE =
+  /서울|수도권|강남|서초|송파|강동|성동|성수|마포|용산|여의도|영등포|종로|중구|분당|판교|전국|OECD|한국은행|국토부|국세청|기준금리/;
+
+const HIGH_MONEY_IMPACT_RE =
+  /기준금리|기업대출|담보대출|국고채|회사채|한미\s*(?:기준)?금리차|공실률|임대가격지수|임대료|오피스(?:빌딩)?\s*거래|통건물|꼬마빌딩|사옥|상업시설\s*경매|본\s*PF|지구단위계획|수정가결|조건부\s*가결|용적률|공공기여|상속세|증여세|종부세|취득세|양도세|재산\s*관련\s*세|건강보험료|건보료|세제개편|리츠\s*자산|매각|인수|집합건물\s*매도자|감정평가/;
+
+const MEDIUM_MONEY_IMPACT_RE =
+  /상권|리모델링|공사비|명도|임차\s*수요|병의원|메디컬|오피스\s*공급|재건축|복합단지|퐁피두|국제업무시설|업무시설/;
+
+export function evaluateCreNewsworthiness(
+  item: NewsPoolItem,
+  opts: {
+    preferredRegions?: readonly string[];
+    audienceRole?: "buyer" | "owner";
+    cadence?: "daily" | "weekly" | "monthly" | "special";
+    referenceNowMs?: number;
+  } = {},
+): NewsworthinessScore {
+  const title = String(item.title ?? "").trim();
+  const summary = String(item.summary ?? "").trim();
+  const combined = `${title} ${summary}`;
+
+  if (LOW_VALUE_NOISE_RE.test(combined)) {
+    return {
+      total: 18,
+      moneyImpact: 3,
+      factCompleteness: 5,
+      audienceRegionFit: 5,
+      cadenceFreshness: 5,
+      passed: false,
+      rejectReason: "빌딩 매수·보유 의사결정 가치 미달 소재(취미·소매 단신·주가·기명 칼럼)",
+    };
+  }
+
+  // 수도권 권역 설정 시 비수도권 지방 단독 상권 기사(예: 전남대 상권 39.6%) 차단
+  const expandedRegionsCheck = expandRegionKeywords(opts.preferredRegions ?? []);
+  const prefersCapital =
+    expandedRegionsCheck.length === 0 ||
+    expandedRegionsCheck.some((rk) => /서울|강남|서초|송파|강동|성수|성동|마포|용산|여의도|영등포|종로|중구|분당|판교/.test(rk));
+  if (prefersCapital && NON_CAPITAL_PROVINCIAL_RE.test(combined) && !CAPITAL_OR_NATIONAL_RE.test(combined)) {
+    return {
+      total: 24,
+      moneyImpact: 8,
+      factCompleteness: 8,
+      audienceRegionFit: 0,
+      cadenceFreshness: 8,
+      passed: false,
+      rejectReason: "설정 권역(수도권)과 무관한 지방 단독 상권 기사 차단",
+    };
+  }
+
+  // 1) Money Impact (0..35)
+  let moneyImpact = 12;
+  if (HIGH_MONEY_IMPACT_RE.test(combined)) moneyImpact = 32;
+  else if (MEDIUM_MONEY_IMPACT_RE.test(combined)) moneyImpact = 22;
+  if (item.licenseKind === "public_stat_open" || item.licenseKind === "gov_notice_fact") {
+    moneyImpact = Math.min(35, moneyImpact + 3);
+  }
+
+  // 2) Fact Completeness (0..25)
+  const numericMatches = combined.match(/\d[\d,.]*(?:\s*(?:~|-|∼)\s*\d[\d,.]*)?\s*(?:조|억|만\s*원|%p|%포인트|%|bp|㎡|평|층|가구|건|배|곳)/g) ?? [];
+  const atomMetrics = item.factAtoms?.metrics?.length ?? 0;
+  const hasStage = Boolean(item.factAtoms?.legalStage);
+  const hasScope = (item.factAtoms?.scopeNotes?.length ?? 0) > 0;
+  let factCompleteness = 6;
+  if (numericMatches.length >= 2 || atomMetrics >= 2) factCompleteness = 23;
+  else if (numericMatches.length >= 1 || atomMetrics >= 1 || hasStage) factCompleteness = 18;
+  else if (/건강보험료|건보료/.test(combined) && /꼬마빌딩|임대사업자/.test(combined)) factCompleteness = 17;
+  if (hasScope) factCompleteness = Math.min(25, factCompleteness + 2);
+
+  // 3) Audience & Region Fit (0..25)
+  const expandedRegions = expandRegionKeywords(opts.preferredRegions ?? []);
+  const regionHit =
+    expandedRegions.length === 0 ||
+    expandedRegions.some((rk) => rk.length >= 2 && combined.includes(rk));
+  const isMacroNational = /기준금리|연준|한미\s*금리차|기업대출|국고채|OECD|세제개편|국회예산정책처|종부세|상속세|증여세|건강보험료|리츠\s*자산|서울\s*오피스|서울\s*집합건물|서울\s*꼬마빌딩/.test(
+    combined,
+  );
+  let audienceRegionFit = regionHit ? 23 : isMacroNational ? 20 : 9;
+  if (opts.audienceRole === "owner" && /공실|임대료|임차|금리|대출|차환|보유세|종부세|상속|증여|매도|건보료|공사비/.test(combined)) {
+    audienceRegionFit = Math.min(25, audienceRegionFit + 2);
+  }
+  if (opts.audienceRole === "buyer" && /매각|인수|거래|본\s*PF|용적률|수정가결|조건부\s*가결|공실률|금리|수익률|세금|승계/.test(combined)) {
+    audienceRegionFit = Math.min(25, audienceRegionFit + 2);
+  }
+
+  // 4) Cadence & Freshness (0..15)
+  let cadenceFreshness = 10;
+  const refNow = opts.referenceNowMs ?? Date.now();
+  if (item.publishedAt) {
+    const ageDays = (refNow - Date.parse(item.publishedAt)) / 86_400_000;
+    if (Number.isFinite(ageDays)) {
+      if (ageDays <= 3) cadenceFreshness = 15;
+      else if (ageDays <= 7) cadenceFreshness = 13;
+      else if (ageDays <= 14) cadenceFreshness = 11;
+      else if (ageDays <= 35) cadenceFreshness = 8;
+      else cadenceFreshness = 2;
+    }
+  }
+  if ((item.coverageCount ?? 1) >= 2 || item.licenseKind === "public_stat_open") {
+    cadenceFreshness = Math.min(15, cadenceFreshness + 2);
+  }
+
+  const total = moneyImpact + factCompleteness + audienceRegionFit + cadenceFreshness;
+  const threshold = 68;
+  return {
+    total,
+    moneyImpact,
+    factCompleteness,
+    audienceRegionFit,
+    cadenceFreshness,
+    passed: total >= threshold,
+    ...(total < threshold ? { rejectReason: `뉴스 가치 점수 미달(${total}점 < ${threshold}점)` } : {}),
+  };
+}

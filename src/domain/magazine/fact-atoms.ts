@@ -37,6 +37,8 @@ export interface ClusterSourceEntry {
 
 export interface StructuredFactAtoms {
   version: 1;
+  /** v7: 비저작성 시사 사건 핵심 명제(짧은 사실 제목 — 저작권법 제7조 제5호 사실보도) */
+  eventProposition?: string;
   actor: string | null;
   eventType: string;
   period: string | null;
@@ -45,6 +47,8 @@ export interface StructuredFactAtoms {
   legalStage: string | null;
   scopeNotes: string[];
   roleBindings: string[];
+  /** v7: 비교·대립 구도 및 핵심 정량 문장 원자(원문 문체 제거, 숫자·범위·분모 보존) */
+  comparisonNotes?: string[];
   sourceTier: NewsSourceTierV6;
   licenseKind: NewsLicenseKind;
 }
@@ -162,24 +166,27 @@ const LEGAL_STAGE_ATOMS: ReadonlyArray<{ stage: string; re: RegExp }> = [
 ];
 
 const METRIC_CAPTURE_RE =
-  /([가-힣A-Za-z·]{1,14}\s*)?(\d{1,3}(?:,\d{3})*(?:\.\d+)?)\s*(조\s*\d{1,3}(?:,\d{3})*억\s*원|조\s*원|억\s*원|억|만\s*원|%포인트|%p|%|bp|㎡|평|층|가구|건|배|개국|세\s*이상|세|년|개월|주간)(\s*(?:돌파|초과|육박|증가|감소|인상|인하|동결|하락|상승|집중|차지|절감|차이|남음|적음|미만|이상|1위|최고|최대))?/g;
+  /([가-힣A-Za-z·]{1,18}\s*)?((?:약\s*)?(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?\s*(?:~|-|∼|→)\s*)?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)\s*(조\s*(?:\d{1,3}(?:,\d{3})+|\d+)억\s*원|조\s*원|억\s*원|억|만\s*원|%포인트|%p|%|bp|㎡|평|층|가구|건|배|곳|개국|차례|번|세\s*이상|세|년|개월|주간)(\s*(?:돌파|초과|육박|증가|감소|인상|인하|동결|하락|상승|집중|차지|절감|차이|남음|적음|미만|이상|1위|최고|최대|늘었|줄었|올랐|내렸))?/g;
 
 const SCOPE_PATTERNS: ReadonlyArray<{ note: string; re: RegExp }> = [
-  { note: "오피스·상가 부문 부분 매각", re: /오피스·상가\s*부문/ },
-  { note: "2019년 인수 이후 7년 만의 매각", re: /2019년[^.\n]{0,20}7년\s*만|로즈데일[^.\n]{0,30}7년\s*만/ },
-  { note: "아파트·오피스텔·연립·상가 합산(집합건물 전체)", re: /집합건물|아파트·오피스텔/ },
-  { note: "재산세·종부세·상속·증여세 및 취득세·증권거래세 등 거래세 포함(OECD 4000)", re: /재산\s*관련\s*세수|취득세.*증권거래세|거래세.*포함/ },
-  { note: "자료 제출 36개국 기준(호주·일본 2025 잠정치 미제출)", re: /36개국/ },
+  { note: "오피스·상가 부문 부분 매각 (건물 전체 아님)", re: /오피스·상가\s*부문/ },
+  { note: "2019년 인트러스투자운용 인수 이후 7년 만의 매각 · 약 2,700억 원(근삿값)", re: /2019년[^.\n]{0,20}7년\s*만|로즈데일[^.\n]{0,30}7년\s*만/ },
+  { note: "서울 집합건물 매도자 중 60세 이상 비중 올해 사상 첫 40% 돌파 (아파트·오피스텔·연립·상가 합산)", re: /60세\s*이상[^.\n]{0,24}40%|집합건물[^.\n]{0,30}40%/ },
+  { note: "상속·증여세 총조세 대비 2.4%(OECD 평균 0.4%의 6배, 1위) vs 부동산 보유세 3.5%(38개국 중 12위)", re: /상속·증여세[^.\n]{0,40}2\.4%|보유세[^.\n]{0,30}12위/ },
+  { note: "재산세·종부세·상속·증여세 및 취득세·증권거래세 등 거래세 합산(OECD 재산 관련 세수 11.5%, 자료 제출 36개국 중 1위)", re: /재산\s*관련\s*세수|취득세.*증권거래세|거래세.*포함|36개국/ },
+  { note: "미 연준 기준금리 목표범위 연 4.00~4.25%(0.25%p 인상 — 단일 4.25% 금지, 반드시 범위 표기)", re: /4\.0(?:0)?\s*[~-]\s*4\.25%/ },
+  { note: "연준 위원 18명 중 17명이 내년 2~3차례 추가 인상 전망", re: /18명\s*중\s*17명|2~3번\s*추가/ },
+  { note: "강북권 꼬마빌딩 가격지수 438.6(+6.6% 상승) · 13년 강남 불패 공식 균열 (강남 하락률 원문 미기재)", re: /강북[^.\n]{0,24}438\.6|강남\s*불패[^.\n]{0,16}13년/ },
+  { note: "신촌·이대 소규모 상가 공실률 22.4%(2024년 3분기 9.5% 대비 약 2.4배, 서울 평균 6.6%의 3배 초과)", re: /신촌·이대[^.\n]{0,24}22\.4%/ },
+  { note: "신사역 120m 빌딩 · 송파구 풍납동 33층 · 현금 공공기여 약 1,572억 원 확보", re: /풍납동[^.\n]{0,24}33층|1,?572억/ },
   { note: "부지 대부분 제3종일반주거→일반상업지역 전환", re: /일반상업지역(?:으로)?\s*(?:변경|전환)/ },
   { note: "기반시설 검토안 심의", re: /기반시설/ },
-  { note: "300억 원 이상 대형 거래가 거래대금 대부분 차지", re: /300억\s*원?\s*이상/ },
+  { note: "총거래대금 2조3,000억 원 초과 · 300억 원 이상 대형 거래가 거래대금 대부분 차지", re: /300억\s*원?\s*이상/ },
   { note: "도심·강남권역 거래대금 90% 이상 집중", re: /90%\s*이상.*(?:도심|강남)|(?:도심|강남).*90%/ },
   { note: "삼성동 브이플렉스(4,230억 원) 거래액 48% 차지", re: /브이플렉스/ },
-  { note: "꼬마빌딩 약세·중대형 빌딩 상대적 강세(금리 인상 대출 부담)", re: /꼬마빌딩.*약세|중대형.*강세/ },
-  { note: "공사비·금융비용 부담 및 일감 감소 복합 요인", re: /공사비.*금융비용|일감\s*감소/ },
+  { note: "개정세법 5년간 총세수 +11조7,427억 원 순증 (종부세 +10.5조 · 소득·법인세 -6조 · 기타 세목 포함 추계, 주택 실거주 중심 개편)", re: /11조\s*7,?427억|종부세[^.\n]{0,20}10\.5조/ },
   { note: "상증세법 제60조 시가 원칙·증여일 전 6개월~후 3개월 평가기간", re: /60조|사후\s*감정/ },
-  { note: "지하 1층~지상 4층 규모", re: /지하\s*1층[~부터\s]*지상\s*4층/ },
-  { note: "기존 공간 활용 체험 마케팅('58년 부잣집' 인용 표기)", re: /58년\s*부잣집|경희궁길/ },
+  { note: "마포구 장난감 가게 49곳→70곳(+42.9% 증가)", re: /49곳[^.\n]{0,12}70곳|42\.9%/ },
 ];
 
 /**
@@ -284,15 +291,23 @@ export function extractStructuredFactAtoms(params: {
     roleBindings.push("보도매체: 매일경제(오피스 거래대금 전체 기준)", "대형 기준: 300억 원 이상");
   }
 
+  const eventProposition = title
+    .replace(/^\[[^\]]+\]\s*/g, "")
+    .replace(/[“”"'‘’]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 72);
+
   return {
     version: 1,
+    eventProposition,
     actor,
     eventType,
     period,
     regionTokens,
     metrics,
     legalStage,
-    scopeNotes: scopeNotes.slice(0, 4),
+    scopeNotes: scopeNotes.slice(0, 5),
     roleBindings: roleBindings.slice(0, 4),
     sourceTier,
     licenseKind,
@@ -300,8 +315,9 @@ export function extractStructuredFactAtoms(params: {
 }
 
 /**
- * 비저작성 정형 팩트 원자(`StructuredFactAtoms`)를 LLM 컨텍스트용 팩트 불릿 문자열로 직렬화한다.
- * `publisher_link_only` 기사의 원문 요약 대신 이 문자열만 LLM에 주입해 저작권 침해(문장 복제)를 구조적으로 차단한다.
+ * 비저작성 정형 팩트 도시에(`StructuredFactAtoms` — v7 Rich Fact-Dossier)를 LLM 컨텍스트용 팩트 불릿 문자열로 직렬화한다.
+ * `publisher_link_only` 기사의 원문 서술 문장 대신 핵심 사건 명제·검증 수치(범위/근삿값/분모 포함)·주체·범위 팩트만 주입해
+ * 저작권 침해(문장 직복제)를 원천 차단하면서도 A급 경제지 수준의 정보 밀도를 유지한다.
  */
 export function formatFactAtomsForLlm(
   atoms: StructuredFactAtoms,
@@ -311,6 +327,7 @@ export function formatFactAtomsForLlm(
   } = {},
 ): string {
   const parts: string[] = [];
+  if (atoms.eventProposition) parts.push(`핵심사건=${atoms.eventProposition}`);
   if (atoms.actor) parts.push(`주체=${atoms.actor}`);
   parts.push(`유형=${atoms.eventType}`);
   if (atoms.period) parts.push(`시점=${atoms.period}`);

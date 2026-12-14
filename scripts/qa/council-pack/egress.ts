@@ -11,15 +11,34 @@ import { auditEgressPack, type EgressHit } from '../../../src/lib/qa/frontier-co
 import { collectSourceGoldenNeedles } from '../council-fixtures/fictionalize-golden';
 
 const PUBLIC_SUBWAY_STATION_RE = /^[가-힣0-9]{2,8}역$/;
+const PUBLIC_SEOUL_NEWS_PLACES = new Set([
+  '신사동',
+  '신사·압구정권역',
+  '잠원·신사권역',
+  '잠원동',
+  '서초동',
+  '서초권역',
+  '도산대로',
+  '논현로',
+  '테헤란로',
+  '대현동',
+  '이대권역',
+  '이대점',
+]);
 
 export function runFinalPackEgressAudit(params: {
   rootDir: string;
   packDir: string;
   writtenFiles: ReadonlyArray<{ where: string; absPath: string; text: string }>;
   extraNeedles?: readonly string[];
+  allowPublicSeoulNewsPlaces?: boolean;
 }): { passed: boolean; hits: EgressHit[] } {
   const sourceNeedles = [
-    ...collectSourceGoldenNeedles(params.rootDir).filter((n) => !PUBLIC_SUBWAY_STATION_RE.test(n)),
+    ...collectSourceGoldenNeedles(params.rootDir).filter(
+      (n) =>
+        !PUBLIC_SUBWAY_STATION_RE.test(n) &&
+        !(params.allowPublicSeoulNewsPlaces && PUBLIC_SEOUL_NEWS_PLACES.has(n)),
+    ),
     ...(params.extraNeedles ?? []),
   ];
 

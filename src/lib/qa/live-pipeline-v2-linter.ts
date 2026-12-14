@@ -235,6 +235,15 @@ export function lintNewsletterRecordV2(
         "건물주(owner) 호 차트 체크포인트에 매수자용 '매물 실사' 문구가 잔존합니다.",
       );
     }
+    if (ch.highlightMetric?.deltaText && /월평균\s*\d+(?:\.\d+)?건\s*대비\s*저점\s*\(-\d+건\)/.test(ch.highlightMetric.deltaText)) {
+      push(
+        "L0-NL-02",
+        `chart[${i}].highlightMetric.deltaText`,
+        "P0",
+        ch.highlightMetric.deltaText,
+        "월평균 대비 기준과 전월 대비 차감(-N건)을 한 괄호에 혼합 표기했습니다.",
+      );
+    }
     if (
       ch.regionKey === "seongsu" &&
       !nl.preferredRegions.some((r) => r.includes("광진")) &&
@@ -300,15 +309,12 @@ export function lintNewsletterRecordV2(
     const srcText = `${art.title} ${art.summary}`;
     const scopeMatch = srcText.match(/([가-힣·]+)\s*부문/);
     if (!scopeMatch) return false;
-    const firstIssue = nl.unitIssues[0];
-    if (!firstIssue) return false;
-    const firstIssueText = `${nl.headline} ${firstIssue.title} ${firstIssue.brief}`;
-    // Check if the first issue references the same transaction (matching shared location or price token from art)
     const sharedNum = srcText.match(/\d{3,4}억/)?.[0];
-    if (sharedNum && firstIssueText.includes(sharedNum) && !firstIssueText.includes("부문")) {
-      return true;
-    }
-    return false;
+    if (!sharedNum) return false;
+    return nl.unitIssues.some((u) => {
+      const txt = `${u.title} ${u.brief}`;
+      return txt.includes(sharedNum) && !txt.includes("부문");
+    });
   });
   if (hasPartialScopeSource) {
     push(
@@ -512,7 +518,7 @@ export function lintNewsletterRecordV2(
   if (missingNounMatch) {
     push("L0-NL-09", "allCopy", "P0", missingNounMatch[0], "숫자·서술어 탈락으로 조사 뒤에 바로 '입니다'가 이어지는 깨진 문장이 검출되었습니다.");
   }
-  if (/제공된\s*(?:자료|후보)(?:에|에서|상)\s*(?:비교\s*기준은\s*없|근거가\s*없|인물\s*관련\s*내용을\s*제외)|독립적인\s*사실을\s*확인할\s*수\s*없|독립\s*정보\s*부족/.test(allCopy)) {
+  if (/제공된\s*(?:자료|후보)(?:에|에서|상)\s*(?:비교\s*기준은\s*없|근거가\s*없|인물\s*관련\s*내용을\s*제외)|독립적인\s*사실을\s*확인할\s*수\s*없|독립\s*정보\s*부족|제공되지\s*않았습니다|확인되지\s*않았습니다|보도에\s*제시된/.test(allCopy)) {
     push("L0-NL-09", "allCopy", "P0", "제공된 자료/후보 메타 거부 문구", "프롬프트 내부 방어/거부 문구가 고객 본문에 누출되었습니다.");
   }
 
@@ -831,6 +837,85 @@ export function lintNewsletterRecordV2(
         `저작권 방화벽 위반: 언론사 기사(${art.source}) 원문 요약 10어절 이상이 그대로 복제되었습니다.`,
       );
       break;
+    }
+  }
+
+  // L0-NL-14 (v7): A급 한국 경제지 카피 품격 · 범위 보존 · 미출처 잠정통계 · 과장 라벨 차단
+  const HOLLOW_TAIL_RE =
+    /(?:확인할\s*필요가\s*있습니다|살펴볼\s*필요가\s*있습니다|살펴볼\s*수\s*있습니다|검토할\s*필요가\s*있습니다|칼럼이\s*나왔습니다)\.?$/;
+  for (let i = 0; i < nl.unitIssues.length; i += 1) {
+    const u = nl.unitIssues[i];
+    if (HOLLOW_TAIL_RE.test(u.brief.trim())) {
+      push(
+        "L0-NL-14",
+        `issue[${i}].brief`,
+        "P0",
+        u.brief.slice(-45),
+        "v7 A급 카피 위반: 공허한 관료체 어미('확인할 필요가 있습니다/살펴볼 수 있습니다/칼럼이 나왔습니다')가 검출되었습니다.",
+      );
+    }
+    if (/관련.{1,16}관련/.test(u.title)) {
+      push(
+        "L0-NL-14",
+        `issue[${i}].title`,
+        "P0",
+        u.title,
+        "v7 제목 중복 위반: 한 제목 안에 '관련' 어절이 2회 이상 중복되었습니다.",
+      );
+    }
+    if (/집합건물\s*통계/.test(`${u.title} ${u.brief}`) && !/40%/.test(`${u.title} ${u.brief}`)) {
+      push(
+        "L0-NL-14",
+        `issue[${i}]`,
+        "P0",
+        u.title,
+        "v7 뉴스 완결성 위반: 핵심 사건(60세 이상 첫 40% 돌파) 없이 통계 설명 주석만 남은 뉴스 카드입니다.",
+      );
+    }
+    if (!/\d/.test(u.brief) && !/(?:가결|심의|시행|발표|개편|인상|인하|동결|공실|명도|매각|인수|건보료|건강보험료)/.test(u.brief)) {
+      push(
+        "L0-NL-14",
+        `issue[${i}].brief`,
+        "P0",
+        u.brief,
+        "v7 팩트 밀도 위반: 숫자나 검증된 단계·사건 없이 일반론만 서술한 이슈 카드입니다.",
+      );
+    }
+  }
+  const rawAllText = (nl.rawCandidateArticles || []).map((a) => `${a.title} ${a.summary}`).join(" ");
+  if (
+    /4\.0(?:0)?\s*[~-]\s*4\.25%/.test(rawAllText) &&
+    /연\s*4\.25%/.test(generatedNewsBody) &&
+    !/4\.0(?:0)?\s*[~-]\s*4\.25%/.test(generatedNewsBody)
+  ) {
+    push(
+      "L0-NL-14",
+      "allCopy",
+      "P0",
+      "연 4.25% (목표범위 4.00~4.25% 축약)",
+      "v7 범위 보존 위반: 연준 기준금리 목표범위(4.00~4.25%)를 상단 단일값(연 4.25%)으로 축약했습니다.",
+    );
+  }
+  if (/14일간\s*\d+건/.test(generatedNewsBody) && !/14일간\s*\d+건/.test(rawAllText)) {
+    push(
+      "L0-NL-14",
+      "briefingBody",
+      "P0",
+      generatedNewsBody.match(/14일간\s*\d+건/)?.[0] ?? "14일간 N건",
+      "v7 출처 정합성 위반: 원문 후보 기사에 근거가 없는 신고기한 내 잠정 거래건수('14일간 N건')를 단정했습니다.",
+    );
+  }
+  for (const deal of nl.selectedDeals) {
+    const dc = dealMap?.get(deal.id);
+    const comment = nl.dealComments[deal.id] ?? "";
+    if (dc && /프라임\s*오피스/.test(comment) && !/프라임/.test(dc.rawWildMemo)) {
+      push(
+        "L0-NL-14",
+        `dealComments[${deal.id}]`,
+        "P0",
+        comment,
+        "v7 매물 등급 정직성 위반: 원문 메모에 근거가 없는 '프라임 오피스' 등급을 임의 격상했습니다.",
+      );
     }
   }
 

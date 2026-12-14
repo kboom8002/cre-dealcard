@@ -240,29 +240,33 @@ export const NAVER_CRE_NEWS_KEYWORDS: ReadonlyArray<{
   { query: "한국은행 기업대출 금리", topic: "finance", channel: "economy_finance", score: 9 },
   { query: "한국부동산원 상가 공실률", topic: "rental", channel: "real_estate", score: 10 },
   { query: "국세청 꼬마빌딩 감정평가", topic: "tax", channel: "tax_wealth", score: 10 },
-  // 2) 5대 채널 베이스 (2~3어절 정밀 AND)
-  { query: "꼬마빌딩 매매", topic: "transaction", channel: "real_estate", score: 9 },
-  { query: "서울 오피스 거래", topic: "transaction", channel: "real_estate", score: 9 },
-  { query: "상업용 부동산 공실률", topic: "rental", channel: "real_estate", score: 9 },
-  { query: "상가 경매 낙찰", topic: "auction", channel: "real_estate", score: 8 },
+  // 2) 6대 현업 CRE 핵심 축 (실거래/경매 · 인허가/PF · 금리/채권/리츠 · 빌딩세무/건보료 · 상권/공실 · 리모델링/명도)
+  { query: "꼬마빌딩 매매", topic: "transaction", channel: "real_estate", score: 10 },
+  { query: "서울 오피스 거래", topic: "transaction", channel: "real_estate", score: 10 },
+  { query: "상업용 부동산 공실률", topic: "rental", channel: "real_estate", score: 10 },
+  { query: "상가 경매 낙찰", topic: "auction", channel: "real_estate", score: 9 },
+  { query: "빌딩 리모델링 공사비", topic: "development", channel: "real_estate", score: 9 },
   { query: "부동산 PF 대출", topic: "finance", channel: "economy_finance", score: 9 },
-  { query: "상속세 증여세 부동산", topic: "tax", channel: "tax_wealth", score: 9 },
+  { query: "국고채 금리 대출", topic: "finance", channel: "economy_finance", score: 9 },
+  { query: "국내 리츠 자산", topic: "finance", channel: "economy_finance", score: 9 },
+  { query: "상속세 증여세 부동산", topic: "tax", channel: "tax_wealth", score: 10 },
   { query: "종부세 양도세 개정", topic: "tax", channel: "tax_wealth", score: 9 },
-  { query: "빌딩 증여 절세", topic: "tax", channel: "tax_wealth", score: 8 },
+  { query: "꼬마빌딩 건보료", topic: "tax", channel: "tax_wealth", score: 10 },
+  { query: "법인 빌딩 취득세", topic: "tax", channel: "tax_wealth", score: 9 },
   { query: "서울 상권 임대료", topic: "commercial_trend", channel: "commercial_trend", score: 9 },
-  { query: "성수동 팝업 상권", topic: "commercial_trend", channel: "commercial_trend", score: 9 },
+  { query: "성수동 상권 공실", topic: "commercial_trend", channel: "commercial_trend", score: 9 },
+  { query: "이태원 한남 상권", topic: "commercial_trend", channel: "commercial_trend", score: 9 },
   { query: "건축 공간 리모델링", topic: "culture", channel: "culture_lifestyle", score: 8 },
-  { query: "서울 미술관 전시", topic: "culture", channel: "culture_lifestyle", score: 7 },
   // 3) 8대 권역 개별 분리 쿼리 (2어절 — 기아 권역 0건 영구 해소)
   { query: "강남 빌딩 매매", topic: "transaction", channel: "real_estate", score: 9 },
   { query: "서초 오피스 개발", topic: "development", channel: "real_estate", score: 9 },
   { query: "성수동 빌딩 오피스", topic: "development", channel: "real_estate", score: 9 },
-  { query: "마포 홍대 상권", topic: "commercial_trend", channel: "commercial_trend", score: 9 },
+  { query: "마포 서교 상가", topic: "commercial_trend", channel: "commercial_trend", score: 9 },
   { query: "용산 한남 빌딩", topic: "development", channel: "real_estate", score: 9 },
-  { query: "여의도 오피스 재건축", topic: "development", channel: "real_estate", score: 9 },
+  { query: "여의도 오피스 재건축", topic: "development", channel: "real_estate", score: 10 },
   { query: "송파 문정 오피스", topic: "transaction", channel: "real_estate", score: 9 },
   { query: "강동 천호 개발", topic: "development", channel: "real_estate", score: 9 },
-  { query: "광화문 을지로 오피스", topic: "transaction", channel: "real_estate", score: 8 },
+  { query: "광화문 을지로 오피스", topic: "transaction", channel: "real_estate", score: 9 },
   { query: "판교 분당 오피스", topic: "rental", channel: "real_estate", score: 8 },
 ];
 
@@ -323,8 +327,15 @@ export async function fetchNaverCRENewsRaw(perQueryLimit = 5): Promise<NaverRawN
           if (!prevSources.some((s) => s.url === newsUrl)) {
             prevSources.push({ source: resolvedPublisher, url: newsUrl, publishedAt: publishedAt ?? null });
           }
+          // 복수 매체 병합 시 더 많은 검증 수치·풍부한 본문을 가진 스니펫을 우선 보존
+          const prevNums = (prev.description.match(/\d[\d,.]*(?:%|억|조|만|건|층|배)/g) ?? []).length;
+          const nextNums = (desc.match(/\d[\d,.]*(?:%|억|조|만|건|층|배)/g) ?? []).length;
+          const keepNextDesc =
+            nextNums > prevNums ||
+            (nextNums === prevNums && desc.length > prev.description.length + 20);
           collected[existingIdx] = {
             ...prev,
+            ...(keepNextDesc ? { description: desc } : {}),
             coverageCount: Math.max((prev.coverageCount ?? 1) + 1, prevSources.length),
             clusterSources: prevSources,
           };

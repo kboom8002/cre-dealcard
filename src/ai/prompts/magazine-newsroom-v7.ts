@@ -1,0 +1,406 @@
+/**
+ * @file src/ai/prompts/magazine-newsroom-v7.ts
+ * @description CRE Newsroom v7 — 한국 A급 경제지·1타 빌딩 중개대표 통합 편집 데스크 (Single Holistic Desk).
+ *
+ * 설계 원칙:
+ *  1. 표지 헤드라인 + 상단 3줄 브리핑 + 본문 3~4개 카드(제목·1줄 핵심 리드·1줄 실전 액션)를
+ *     단 1회의 통합 편집 호출로 함께 설계해 표지↔브리핑↔카드 간 100% 유기적 호응과 중복 0%를 보장한다.
+ *  2. 2,000줄 부정 금지 목록 대신 '핵심 팩트 락 7원칙 + A급 경제지·중개대표 Positive Few-Shot Stylebook'으로
+ *     AI의 분석·재조합·카피라이팅 역량을 극대화한다.
+ *  3. 저작권 방화벽: `publisher_link_only` 기사는 Rich Fact-Dossier(사건명제·범위/근삿값/분모 보존 수치·주체·출처)만
+ *     투입하고, 자체 공공데이터(`public_stat_open`)·공공 1차 보도자료(`gov_notice_fact`)와 함께
+ *     완전히 새로운 3단 카드뉴스로 재창작한다.
+ *  4. 파괴적 문자열 치환 정규식 금지 — 결함 감지 시 기계적 치환이 아닌 Pinpoint Rewrite로 자연 한국어를 유지한다.
+ */
+
+import type { AxiosUnitIssue } from "@/domain/magazine/types";
+import type { NewsPoolItem } from "@/domain/magazine/news-channels";
+import { formatFactAtomsForLlm } from "@/domain/magazine/fact-atoms";
+import { formatSingleLineTitle, parseMarketBriefingBullets } from "@/domain/magazine/issue-clustering";
+
+export type V7ToneStance = "positive" | "neutral" | "negative";
+export type V7VoicePreset = "calm_advisor" | "field_broker" | "yield_focused";
+
+export interface V7HolisticEditionInput {
+  cadence: "daily" | "weekly" | "monthly" | "special";
+  monthLabel: string;
+  issueDate: string;
+  audienceRole: "buyer" | "owner";
+  toneStance: V7ToneStance;
+  voicePreset: V7VoicePreset;
+  preferredRegions: readonly string[];
+  isXlarge?: boolean;
+  /** 선별된 3~4개 확정 후보 이슈 (Newsworthiness Gate 통과본) */
+  candidateIssues: readonly AxiosUnitIssue[];
+  /** 저작권 방화벽 통과 완료된 소스 목록 (publisher_link_only는 Rich Fact-Dossier 요약만 포함) */
+  safeSourcePool: readonly NewsPoolItem[];
+  /** 월간 차트 요약 (마감월 저표본 < 3건 여부 포함) */
+  monthlyChartSummary?: string;
+  /** 월간 마감월 거래량이 3건 미만(저표본)이면 실거래 건수 대신 금리/핵심 이슈로 표지 앵커링 */
+  isLowSampleMonthlyTx?: boolean;
+  /** 직전 다른 호에서 이미 사용한 표지 헤드라인 (중복 방지) */
+  usedHeadlines?: readonly string[];
+}
+
+export interface V7HolisticEditionOutput {
+  headline: string;
+  briefingBullets: string[];
+  issues: Array<{
+    id: string;
+    title: string;
+    factLine: string;
+    actionLine: string;
+  }>;
+}
+
+const AUDIENCE_DESC: Record<"buyer" | "owner", { who: string; actionFocus: string }> = {
+  buyer: {
+    who: "100억~400억대 상업용 빌딩 매수·사옥 검토 대표님",
+    actionFocus:
+      "LTV·자기자본 비중 조정, 권역별 공실률·임대료 비교 기준, 용적률·공공기여 체크, 법인·공동명의 승계 설계, 공실 기간 이자 버퍼 계산 등 매수 의사결정에 바로 쓰는 구체 실무 처방",
+  },
+  owner: {
+    who: "서울·수도권 상업용 빌딩 보유 건물주 대표님",
+    actionFocus:
+      "대출 만기·차환 금리 선점, 임차인 계약 갱신 및 업종 재편, 인근 통건물 실거래가와 구분한 매도 타이밍 판단, 주택·상가 과세 구분 및 보유세·상증세 사전 점검 등 자산 방어·밸류업 실무 처방",
+  },
+};
+
+const STANCE_ANGLE: Record<V7ToneStance, string> = {
+  positive:
+    "긍정·기회 포착 톤(단, 원문에 하락·공실·금리 부담 팩트가 있으면 숨기지 말고 '선별 기회·옥석 가리기'로 정직하게 병기)",
+  neutral:
+    "객관·냉철 자문 톤(상승 지표와 리스크 변수를 한 문장 대비 구조로 균형 있게 짚어 독자의 판단 기준을 선명하게 제시)",
+  negative:
+    "보수·리스크 방어 톤(공포 조장은 금지하되 공실·금리 역마진·세금·차환 부담을 숫자로 정면 직시하고 하방 방어 전략 제시)",
+};
+
+const CADENCE_MISSION: Record<V7HolisticEditionInput["cadence"], { label: string; coverMax: number; angle: string }> = {
+  daily: {
+    label: "일간 모닝 브리프",
+    coverMax: 24,
+    angle: "출근길 60초 만에 읽는 오늘의 핵심 빌딩·금리·상권 속보와 즉각 체크포인트",
+  },
+  weekly: {
+    label: "주간 빌딩 리포트",
+    coverMax: 25,
+    angle: "이번 주 서울 상업용 시장에서 자금·인허가·공실·세제가 움직인 핵심 축과 실전 판단 기준",
+  },
+  monthly: {
+    label: "월간 권역 결산호",
+    coverMax: 24,
+    angle: "이달 권역 실거래·금리·수익률·공실 공공데이터 결산과 중장기 자산 전략",
+  },
+  special: {
+    label: "긴급 호외",
+    coverMax: 25,
+    angle: "즉시 대응이 필요한 정책·금리·시장 변곡점 브리핑",
+  },
+};
+
+/**
+ * 후보 이슈 1건에 매칭되는 저작권 안전 Fact-Dossier 블록을 조립한다.
+ * - `public_stat_open` / `gov_notice_fact`: 공식 1차 원문 수치·출처 전문 제공 (KOGL-1 자유이용)
+ * - `publisher_link_only`: 원문 문장 없이 Rich Fact-Dossier(사건명제·범위/근삿값 보존 수치·주체·교차출처)만 제공
+ */
+function buildDossierBlockForIssue(
+  issue: AxiosUnitIssue,
+  idx: number,
+  safeSourcePool: readonly NewsPoolItem[],
+): string {
+  const matched = safeSourcePool.find(
+    (s) =>
+      String(s.id ?? "") === String(issue.id ?? "") ||
+      (issue.url && s.url && issue.url.trim() === s.url.trim()) ||
+      s.title.replace(/\s+/g, "").slice(0, 14) === issue.title.replace(/\s+/g, "").slice(0, 14),
+  );
+
+  const license = matched?.licenseKind ?? "publisher_link_only";
+  const sourceLabel = (issue.sources || []).join(" · ") || matched?.source || "경제·업계 보도";
+  const pubDate = issue.publishedAtYmd || matched?.publishedAt?.slice(0, 10) || "최근";
+
+  let dossierBody = "";
+  if (license === "public_stat_open" || license === "gov_notice_fact") {
+    dossierBody = `[1차 공공원천 · 자유이용] 제목: ${matched?.title ?? issue.title} / 원천 팩트: ${matched?.summary ?? issue.brief}`;
+  } else if (matched?.factAtoms && matched.factAtoms.version === 1) {
+    dossierBody = `[비저작성 Rich Fact-Dossier · 문장 직복제 금지] ${formatFactAtomsForLlm(matched.factAtoms, {
+      clusterSources: matched.clusterSources,
+    })}`;
+  } else {
+    dossierBody = `[비저작성 핵심 팩트 · 재창작 필수] 핵심사건=${matched?.title ?? issue.title} | 참고요약=${(matched?.summary ?? issue.brief).slice(0, 180)}`;
+  }
+
+  return [
+    `[이슈 #${idx + 1}] id="${issue.id}" | channel="${issue.channel}" | pub="${pubDate}" | 출처="${sourceLabel}"`,
+    `  ${dossierBody}`,
+  ].join("\n");
+}
+
+export function buildV7HolisticEditionPrompt(input: V7HolisticEditionInput): {
+  systemPrompt: string;
+  userPrompt: string;
+  groundingContext: string;
+} {
+  const cad = CADENCE_MISSION[input.cadence];
+  const aud = AUDIENCE_DESC[input.audienceRole];
+  const coverMax = input.isXlarge ? 22 : cad.coverMax;
+  const coverMin = input.isXlarge ? 14 : 16;
+
+  const dossierBlocks = input.candidateIssues.map((u, idx) =>
+    buildDossierBlockForIssue(u, idx, input.safeSourcePool),
+  );
+
+  const systemPrompt = [
+    `당신은 한국경제 집코노미·매일경제 부동산부 수석 데스크 출신이자 20년 경력의 서울 상업용 빌딩 전속 중개법인 대표입니다.`,
+    `독자인 ${aud.who}에게 발송할 "${cad.label}" 전체(표지 헤드라인 + 상단 3줄 브리핑 + 본문 카드 ${input.candidateIssues.length}건)를 단 한 번의 통합 편집으로 완성합니다.`,
+    ``,
+    `## 핵심 편집 철학 (A급 한국 경제지 카드뉴스 기준)`,
+    `1. **후킹과 뉴스 가치 최우선**: 독자가 카톡으로 열자마자 3초 안에 "이건 내 돈과 직결된다"고 느끼게 쓰십시오. 사건의 핵심 수치·대비 구도(A vs B)·변화 폭을 제목 전면으로 끌어올립니다.`,
+    `2. **공문서·쫄보 문체 영구 추방**: "~를 살펴볼 필요가 있습니다", "~를 확인할 수 있습니다", "~참고할 만합니다", "~칼럼이 나왔습니다", "~흐름이 나타났습니다" 같은 공허한 관료체·메타 보도를 절대 쓰지 마십시오.`,
+    `3. **명확한 2단 카드 공식 (각 이슈 = factLine + actionLine)**:`,
+    `   - \`title\` (18~34자, 체언형 또는 임팩트 헤드라인): 말줄임표(…)·화살표(↑↓)·서술어(~습니다/~입니다)·맨 끝 bare 금액("2.3조 원" 단독 끝맺음 → "2.3조 원 돌파/기록") 금지. 한 제목에 같은 단어("관련...관련") 반복 금지.`,
+    `   - \`factLine\` (1문장, 42~66자, '~습니다/~입니다'): 신문 리드 문장. 주체·수치·단위·비교군·분모를 군더더기 없이 정확히 박습니다.`,
+    `   - \`actionLine\` (1문장, 42~66자, '~해야 합니다/~유리합니다/~따져야 합니다/~관건입니다'): ${aud.actionFocus}. **반드시 해당 이슈의 실제 사건에만 직결된 액션**을 쓰십시오(예: 상가 공실 카드에 뜬금없는 사옥 증축·공공기여를 섞지 말 것). 투자 권유("원금 보장", "반드시 오릅니다", "지금 사세요")만 피하고, 현업 1타 중개사답게 구체적 판단 기준과 실행 액션을 날카롭게 제시하십시오.`,
+    `   - **메타 거부·출처 혼용 금지**: "제공되지 않았습니다", "확인되지 않았습니다", "보도에 제시된" 같은 프롬프트 방어 문구 금지. 또한 이슈 카드 본문에 다른 출처(차트 등)의 수치를 임의로 섞어 출처를 오기하지 마십시오. 표지·브리핑에서 참고 수익률을 가리킬 때는 "예시수익률" 대신 "참고 수익률" 또는 "수익률"을 쓰십시오.`,
+    `4. **표지 + 3줄 브리핑 + 본문 카드의 유기적 호응 (중복 0%)**:`,
+    `   - \`headline\` (${coverMin}~${coverMax}자, ${input.isXlarge ? "21px 큰글씨 2줄 균형 수납" : "390px 1~2줄 균형 수납"}): 이번 호를 관통하는 가장 임팩트 있는 단일 메인 훅. 1번 카드 제목을 글자 그대로 베끼지 말고 더 압축된 표지 카피로 차별화하십시오.`,
+    `   - \`briefingBullets\` (정확히 3줄, 각 32~48자, '~습니다/~입니다'): 서로 다른 3개 축(① 메인 이슈·차트 결론 ② 핵심 정량 수치·대비 근거 ③ 독자 실전 체크포인트)을 담되, 본문 카드 \`factLine\`과 어절이 60% 이상 겹치지 않게 편집장 시선으로 종합하십시오. 3줄 모두 "금융기관별 대출금리" 같은 동일 상투어로 끝내지 마십시오.`,
+    `5. **팩트·수치 절대 무결성 (Zero Hallucination & Exact Precision)**:`,
+    `   - 입력 Dossier와 월간 차트에 없는 숫자·지역·기관명은 절대 창작하지 마십시오.`,
+    `   - **범위(Range) 보존**: 연준 기준금리 "연 4.00~4.25%"를 절대 "연 4.25%" 단일값으로 축약하지 마십시오. "2~3차례"를 "2차례"로 좁히지 마십시오.`,
+    `   - **근삿값(Approx) 보존**: "약 2,700억 원", "2조3,000억 원 초과"에서 "약"/"초과"를 빼지 마십시오.`,
+    `   - **분모·구분 보존**: OECD 재산 과세 1위(11.5%)는 상속·증여세(2.4%, 평균의 6배, 1위)가 견인했고 부동산 보유세(3.5%)는 12위입니다(보유세가 1위인 것처럼 오독 금지). 개정세법 5년 순증 11조7,427억 원은 종부세(+10.5조)·소득·법인세(-6조) 외 기타 세목 증감까지 합산한 추계이며, 주택 실거주 중심 개편임을 구분하십시오. 집합건물 60세 이상 40% 돌파는 아파트·오피스텔·상가 합산 매도자 통계입니다. 강북 꼬마빌딩 지수 +6.6% 기사에서 원문에 없는 "강남 가격 하락"을 단정하지 마십시오.`,
+    `   - **잠정치 단정 금지**: Dossier에 없는 "최근 14일간 10건" 같은 미제공 통계를 절대 쓰지 마십시오.`,
+    `6. **저작권 완전 안전 창작**: \`[비저작성 Rich Fact-Dossier]\`로 들어온 언론사 기사는 사실 원자만 취해 중개사 고유의 문장 구조와 어휘로 100% 새롭게 집필하십시오(원문 문장 8어절 이상 연속 일치 금지).`,
+    ``,
+    `## A급 한국 경제지·중개대표 카피 Stylebook (Positive Few-Shot)`,
+    `- ✅ 표지 (21자): "수서 로즈데일, 7년 만에 약 2,700억 손바뀜"`,
+    `- ✅ 표지 (21자): "기업대출 연 4.55%, 성수 수익률 역전"`,
+    `- ✅ 표지 (22자): "여의도 오피스 공실 1.19%·삼부 59층 가결"`,
+    `- ✅ 카드 제목 (29자): "강남 상가 공실 양극화, 압구정 4.87% 대비 청담 26.4%"`,
+    `- ✅ factLine: "한국부동산원 2026년 3분기 조사에서 압구정(4.87%)·강남대로(6.40%)는 안정적인 반면 청담(26.40%)·신사역(17.64%)은 공실이 17%를 웃돌았습니다."`,
+    `- ✅ actionLine: "강남권 매수 시 '강남' 타이틀만 보지 말고, 도로별 공실률 차이를 반영해 월세 하방 위험을 가격 협상에 미리 깎아 넣어야 합니다."`,
+    `- ✅ 카드 제목 (29자): "상속·증여세 비중 OECD 평균의 6배, 보유세보다 승계 관건"`,
+    `- ✅ factLine: "한국은 전체 조세 중 재산 관련 세수 비중이 3년째 OECD 1위이며, 상속·증여세(2.4%)가 평균(0.4%)의 6배인 반면 보유세(3.5%)는 12위입니다."`,
+    `- ✅ actionLine: "빌딩 매수 전 단순 보유세보다 향후 가족법인·공동명의 등 승계 방식에 따른 상속·증여세 납부 재원 설계가 훨씬 중요합니다."`,
+    `- ✅ 카드 제목 (27자): "서울 집합건물 매도 10명 중 4명 60세 이상, 첫 40% 돌파"`,
+    `- ✅ factLine: "올해 서울 집합건물 매도자 가운데 60세 이상 비중이 사상 처음 40%를 넘었습니다(아파트·오피스텔·상가 합산 기준)."`,
+    `- ✅ actionLine: "고령 매물이 늘어나는 시기지만 주거가 섞인 통계인 만큼, 내 상가 매도가는 인근 통건물 실거래가와 분리해 잡아야 합니다."`,
+    `- ✅ 카드 제목 (25자): "강북 꼬마빌딩 6.6% 반등, 13년 '강남 불패' 균열"`,
+    `- ✅ factLine: "강북권 꼬마빌딩 가격지수가 438.6으로 6.6% 상승하며 13년 만에 '강남 불패' 구도에 변화가 나타났습니다."`,
+    `- ✅ actionLine: "강남·성수 보유자도 시세 상승 기대보다 현행 월세와 차환 금리 간 현금흐름 방어력을 우선 점검해야 합니다."`,
+    `- ❌ 금지 예: "집합건물 통계, 상가와 주거시설 함께 집계" (핵심 사건 40% 돌파 증발)`,
+    `- ❌ 금지 예: "건물주는 기존 대출의 이자 부담과 차환 조건을 확인할 필요가 있습니다." (공허한 상투 어미)`,
+    `- ❌ 금지 예: "미국 연준 기준금리 연 4.25%로 인상" (목표범위 4.00~4.25% 상단만 잘라 왜곡)`,
+  ].join("\n");
+
+  const monthlyCoverRule =
+    input.cadence === "monthly" && input.monthlyChartSummary
+      ? input.isLowSampleMonthlyTx
+        ? `\n[월간 저표본 표지 규칙] 이번 달 마감 실거래 표본이 3건 미만(이상 저표본)이므로 표지 헤드라인에 "월 거래 1건/표본 부족/공백"을 절대 쓰지 말고, Chart 02의 "기업 신규 대출금리 연 4.55% vs 권역 참고 수익률 역전(0.35%p)" 또는 핵심 권역 이슈로 표지를 작성하십시오!`
+        : `\n[월간 데이터 표지 규칙] 표지 헤드라인에 월간 차트의 정확한 마감월(예: "10월") 거래량·평당가 또는 대출금리-수익률 스프레드 핵심 팩트를 반영하십시오("월 6건"처럼 월 표기 생략 금지 → "영등포 10월 통건물 6건").`
+      : "";
+
+  const userPrompt = [
+    `## 발행 조건`,
+    `- 발행 호수/일시: ${input.monthLabel} (${input.issueDate} 발행 · ${cad.label})`,
+    `- 독자 역할: ${input.audienceRole} (${aud.who})`,
+    `- 거래 온도: ${STANCE_ANGLE[input.toneStance]}`,
+    `- 설정 주력 권역: ${input.preferredRegions.join(", ") || "서울 주요 상권"}`,
+    `- 폰트 크기: ${input.isXlarge ? "21px 아주 크게 (표지 14~22자, 문장 간결하게)" : "15px 표준 (표지 16~24자)"}`,
+    `- 이번 호 미션: ${cad.angle}`,
+    monthlyCoverRule,
+    input.monthlyChartSummary ? `\n## 월간 실측 차트 근거 (100% 공식 공공데이터)\n${input.monthlyChartSummary}` : "",
+    input.usedHeadlines && input.usedHeadlines.length > 0
+      ? `\n## 다른 호에서 이미 사용한 표지 제목 (중복 금지)\n${input.usedHeadlines.map((h, i) => `${i + 1}. ${h}`).join("\n")}`
+      : "",
+    `\n## 이번 호 확정 이슈 원천 Dossier (${input.candidateIssues.length}건 — 아래 id 순서와 개수를 그대로 유지)`,
+    ...dossierBlocks,
+    `\n## 출력 JSON 스키마 (코드펜스·부가설명 없이 순수 JSON 객체만 반환)`,
+    `{`,
+    `  "headline": "${coverMin}~${coverMax}자 임팩트 체언형 표지 제목 (따옴표·말줄임표·화살표·서술어 금지)",`,
+    `  "briefingBullets": [`,
+    `    "1줄차: 표지와 호응하는 핵심 시장·권역 결론 (32~48자, ~습니다/~입니다)",`,
+    `    "2줄차: 검증된 핵심 정량 수치·비교 근거 (32~48자, ~습니다/~입니다, 본문 1문장 복붙 금지)",`,
+    `    "3줄차: ${input.audienceRole === "owner" ? "건물주" : "매수자"} 당장 실행할 구체 체크포인트 (32~48자, ~습니다/~입니다)"`,
+    `  ],`,
+    `  "issues": [`,
+    `    {`,
+    `      "id": "위 [이슈 #1]의 id 그대로",`,
+    `      "title": "18~34자 A급 경제지 후킹 헤드라인 (체언형, 말줄임표·화살표·동어반복 금지)",`,
+    `      "factLine": "42~66자 핵심 팩트 1문장 (~습니다/~입니다, 범위·근삿값·분모 100% 보존)",`,
+    `      "actionLine": "42~66자 현업 1타 중개사 실전 액션 1문장 (~해야 합니다/~유리합니다/~관건입니다, 상투 어미 금지)"`,
+    `    }`,
+    `  ]`,
+    `}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  const groundingContext = [
+    input.monthlyChartSummary ?? "",
+    ...dossierBlocks,
+  ].join("\n");
+
+  return { systemPrompt, userPrompt, groundingContext };
+}
+
+/**
+ * v7 무파괴 검증·정제기: 파괴적 문자열 치환(170개 구 정규식) 대신
+ * 공백·따옴표·비분리 공백('한\u00A0달')·출처 불변 잠금·연준 밴드(`4.00~4.25%`) 보존만 최소 적용한다.
+ */
+export function finalizeV7HolisticEdition(
+  raw: Partial<V7HolisticEditionOutput>,
+  baselineIssues: readonly AxiosUnitIssue[],
+  opts: {
+    coverMax: number;
+    groundingContext: string;
+    fallbackHeadline?: string;
+  },
+): {
+  headline: string;
+  briefingBody: string;
+  unitIssues: AxiosUnitIssue[];
+} {
+  const cleanPunct = (s: string): string =>
+    String(s ?? "")
+      .replace(/[“”"]/g, "")
+      .replace(/\s+/g, " ")
+      .replace(/한\s+달/g, "한\u00A0달")
+      .replace(/두\s+배/g, "두\u00A0배")
+      .replace(/(\d+(?:\.\d+)?)\s*배/g, "$1배")
+      .replace(/↑/g, " 상승")
+      .replace(/↓/g, " 하락")
+      .replace(/\.\.\.|…/g, ", ")
+      .replace(/,\s*,+/g, ",")
+      .trim();
+
+  // 연준 목표범위(4.00~4.25%)가 groundingContext에 있는데 단일 '연 4.25%'로 깎였을 때만 비파괴 복원
+  const preserveFedRange = (s: string): string => {
+    if (!/4\.0(?:0)?\s*[~-]\s*4\.25%/.test(opts.groundingContext)) return s;
+    return s
+      .replace(/기준금리(?:를)?\s*(?:0\.25%p\s*(?:올려|인상해)\s*)?연\s*4\.25%(?:로|으로)/g, (m) =>
+        m.replace(/연\s*4\.25%/, "연 4.00~4.25%"),
+      )
+      .replace(/기준금리\s*연\s*4\.25%(?:로|으로)/g, "기준금리 연 4.00~4.25%로");
+  };
+
+  // bare 금액으로 끝나는 제목 방지 ("거래액 2.3조 원" → "거래액 2.3조 원 기록")
+  const completeBareCurrencyTitle = (t: string): string =>
+    t.replace(/((?:거래액|거래대금|매각가|공공기여)\s*(?:약\s*)?\d[\d,.]*\s*(?:조|억)\s*원)$/, "$1 기록");
+
+  const rawHead = completeBareCurrencyTitle(preserveFedRange(cleanPunct(String(raw.headline ?? ""))));
+  const headline =
+    formatSingleLineTitle(rawHead, opts.coverMax) ||
+    formatSingleLineTitle(opts.fallbackHeadline ?? baselineIssues[0]?.title ?? "서울 상업용 빌딩 핵심 시황", opts.coverMax);
+
+  const rawBullets = Array.isArray(raw.briefingBullets)
+    ? raw.briefingBullets.map((b) => preserveFedRange(cleanPunct(String(b ?? "").replace(/^[•·\-*]\s*/, "")))).filter(Boolean)
+    : [];
+  const normalizedBullets = rawBullets.slice(0, 3).map((b) => {
+    const ended = /[.!?]$/.test(b) ? b : `${b}.`;
+    return `• ${ended}`;
+  });
+  const briefingBody =
+    normalizedBullets.length >= 2
+      ? normalizedBullets.join("\n")
+      : parseMarketBriefingBullets(baselineIssues.slice(0, 3).map((u) => `• ${u.brief.split(/(?<=[.!?])\s+/)[0] ?? u.title}`).join("\n"))
+          .items.map((x) => `• ${x}`)
+          .join("\n");
+
+  const rawIssueMap = new Map<string, { title?: string; factLine?: string; actionLine?: string }>();
+  for (const item of raw.issues ?? []) {
+    if (item && typeof item.id === "string") {
+      rawIssueMap.set(item.id.trim(), item);
+    }
+  }
+
+  const unitIssues: AxiosUnitIssue[] = baselineIssues.map((base, idx) => {
+    const gen = rawIssueMap.get(base.id) ?? raw.issues?.[idx];
+    const titleRaw = completeBareCurrencyTitle(
+      preserveFedRange(cleanPunct(String(gen?.title ?? base.title))),
+    ).replace(/([가-힣]{2,4})\s+관련\s+([가-힣\s]{0,12})관련/g, "$1 관련 $2");
+    const title = formatSingleLineTitle(titleRaw, 42) || base.title;
+
+    const factLine = preserveFedRange(cleanPunct(String(gen?.factLine ?? "")));
+    const actionLine = preserveFedRange(cleanPunct(String(gen?.actionLine ?? "")));
+    let brief = "";
+    if (factLine && actionLine) {
+      const f = /[.!?]$/.test(factLine) ? factLine : `${factLine}.`;
+      const a = /[.!?]$/.test(actionLine) ? actionLine : `${actionLine}.`;
+      brief = `${f} ${a}`;
+    } else if (factLine) {
+      brief = /[.!?]$/.test(factLine) ? factLine : `${factLine}.`;
+    } else {
+      brief = base.brief;
+    }
+
+    // 출처(sources)·채널(channel)·고정 파스텔 톤(memoTone)·발행일(publishedAt)은 원천 100% 불변 잠금
+    return {
+      ...base,
+      title,
+      brief,
+      subtitle: undefined,
+    };
+  });
+
+  return { headline, briefingBody, unitIssues };
+}
+
+/**
+ * v7 L0 검증 실패 시 파괴적 정규식 대신 실패한 슬롯과 정확한 위반 사유만 주고
+ * 1회 핀포인트 재집필(Pinpoint Rewrite)을 요청하는 프롬프트 빌더.
+ */
+export function buildV7PinpointRepairPrompt(params: {
+  currentDraft: {
+    headline: string;
+    briefingBody: string;
+    unitIssues: readonly AxiosUnitIssue[];
+  };
+  violations: ReadonlyArray<{ ruleId: string; slotId: string; message: string; excerpt: string }>;
+  groundingContext: string;
+  audienceRole: "buyer" | "owner";
+  coverMax: number;
+}): { systemPrompt: string; userPrompt: string } {
+  const systemPrompt = [
+    `당신은 한국경제 집코노미 수석 교열·편집 데스크입니다.`,
+    `아래 뉴스레터 초안에서 자동 팩트·품질 게이트(L0)가 적발한 결함만 정확히 교정하고, 결함이 없는 문장은 높은 A급 품격을 그대로 유지하십시오.`,
+    `규칙:`,
+    `1. 원천 근거(Grounding Context)에 없는 숫자·기관·사실은 절대 창작 금지.`,
+    `2. 표지 제목은 14~${params.coverMax}자 체언형(서술어·화살표·말줄임표·bare 금액 금지).`,
+    `3. 브리핑은 정확히 3줄('~습니다/~입니다'), 이슈 해설은 2문장(factLine + 구체 실전 actionLine, '~확인할 필요가 있습니다/살펴볼 필요가 있습니다/참고할 만합니다' 상투 어미 금지).`,
+    `4. 연준 목표범위(4.00~4.25%)·근삿값('약 2,700억')·부분매각('오피스·상가 부문')·분모(상속·증여세 2.4% 1위 vs 보유세 3.5% 12위) 100% 보존.`,
+    `5. 코드펜스·설명 없이 순수 JSON 객체({ headline, briefingBullets, issues: [{ id, title, factLine, actionLine }] })만 반환.`,
+  ].join("\n");
+
+  const currentJson = JSON.stringify(
+    {
+      headline: params.currentDraft.headline,
+      briefingBullets: parseMarketBriefingBullets(params.currentDraft.briefingBody).items,
+      issues: params.currentDraft.unitIssues.map((u) => {
+        const sents = u.brief.split(/(?<=[.!?])\s+/).filter(Boolean);
+        return {
+          id: u.id,
+          title: u.title,
+          factLine: sents[0] ?? u.brief,
+          actionLine: sents.slice(1).join(" ") || "",
+        };
+      }),
+    },
+    null,
+    2,
+  );
+
+  const userPrompt = [
+    `## 적발된 L0 결함 (${params.violations.length}건 — 전량 해소 필수)`,
+    ...params.violations.map(
+      (v, i) => `${i + 1}. [${v.ruleId}] (${v.slotId}) ${v.message} (문제 발췌: "${v.excerpt}")`,
+    ),
+    `\n## 현재 초안 JSON`,
+    currentJson,
+    `\n## 원천 근거 (Grounding Context — 이 범위 밖 숫자 창작 금지)`,
+    params.groundingContext.slice(0, 4800),
+  ].join("\n");
+
+  return { systemPrompt, userPrompt };
+}

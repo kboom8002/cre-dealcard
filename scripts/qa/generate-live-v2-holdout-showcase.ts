@@ -24,16 +24,16 @@ import {
   rewriteDealCardBlindPlaceholders,
 } from "@/ai/prompts/broker-deal-card";
 import {
-  buildTf8AxiosClusterPrompt,
   buildTf8CommentPrompt,
-  buildTf8DraftPrompt,
-  ensureTwoSentenceAxiosBrief,
-  normalizeMagazineEditorialCopy,
-  repairAxiosClusterOutputBlock,
   repairCommentOutputBlock,
-  repairDraftOutputBlock,
-  repairExtrinsicEntityAndPartialScope,
 } from "@/ai/prompts/magazine-taskflow";
+import {
+  buildV7HolisticEditionPrompt,
+  buildV7PinpointRepairPrompt,
+  finalizeV7HolisticEdition,
+  type V7HolisticEditionOutput,
+} from "@/ai/prompts/magazine-newsroom-v7";
+import { buildPublicDataCreStories } from "@/domain/magazine/public-data-stories";
 import {
   DealCardCopyLLMOutputSchema,
   type DealCardCopyLLMOutput,
@@ -1075,17 +1075,53 @@ async function runV2NewsletterCase(
     monthlyCharts.length > 0
       ? monthlyCharts
           .slice(0, 2)
-          .map(
-            (ch) =>
-              `${ch.title}: ${ch.highlightMetric?.value ?? ""} (${ch.subtitle || ch.authorityLabel || ""})`,
-          )
-          .join(" / ")
+          .map((ch) => {
+            const serStr = (ch.series || [])
+              .map((pt) =>
+                pt.displaySecondary
+                  ? `${pt.label}:${pt.displayPrimary || pt.primaryValue}(${pt.displaySecondary})`
+                  : `${pt.label}:${pt.displayPrimary || pt.primaryValue}`,
+              )
+              .join(", ");
+            const refStr = ch.referenceLine
+              ? ` | 기준선=${ch.referenceLine.label} ${ch.referenceLine.displayValue}`
+              : "";
+            return `- [${ch.regionLabel}] ${ch.title}: 대표값=${ch.highlightMetric?.value ?? ""} (${ch.highlightMetric?.deltaText ?? ""}) | 시계열=[${serStr}]${refStr} | 출처=${ch.authorityLabel}`;
+          })
+          .join("\n")
       : undefined;
+
+  const isLowSampleMonthlyTx =
+    seed.cadence === "monthly" &&
+    monthlyCharts.some((ch) => {
+      if (ch.chartType !== "molit_tx_price_trend") return false;
+      const closedSeries = (ch.series || []).filter((pt) => !/잠정/.test(pt.label));
+      const lastClosed = closedSeries[closedSeries.length - 1];
+      return Boolean(lastClosed && lastClosed.primaryValue < 3);
+    });
 
   const todayKst = toKstDate(new Date());
   const issueRefNowMs = Math.max(Date.parse(seed.issueDate) || 0, Date.now());
+  // v7 Layer A: 공식 공공데이터(한국부동산원 R-ONE 2026 3Q 상권·오피스 공실률 + 한국은행 ECOS 금리 커브) 오리지널 카드 원천 주입
+  let publicDataStories: HarvestedArticle[] = [];
+  try {
+    const supabase = createServiceClient();
+    const rawPubStories = await buildPublicDataCreStories(supabase, {
+      preferredRegions,
+      audienceRole: seed.audienceRole,
+      cadence: seed.cadence,
+      issueDateIso: `${todayKst}T09:00:00+09:00`,
+    });
+    publicDataStories = rawPubStories.map((st) => ({
+      ...st,
+      fetchOrigin: "supabase_db" as const,
+    }));
+  } catch {
+    publicDataStories = [];
+  }
+
   // 에디션별 주기×권역×채널 층화 풀(DB RPC + 정화 리서치 + 직전 호 사건 제외) 우선 결합
-  let perSeedStratified: HarvestedNewsItem[] = [];
+  let perSeedStratified: HarvestedArticle[] = [];
   try {
     const dbSeedPool = await loadStratifiedExternalNewsPool({
       cadence: seed.cadence,
@@ -1098,14 +1134,14 @@ async function runV2NewsletterCase(
       .filter((item) => isNonCuratedLiveArticle(item) && !isTruncatedHeadline(item.title))
       .map((item) => ({
         ...item,
-        fetchOrigin: item.sourceTier === "research_house" ? "supabase_db" : "supabase_db",
+        fetchOrigin: "supabase_db" as const,
       }));
   } catch {
     perSeedStratified = [];
   }
-  const mergedSeedPool: HarvestedNewsItem[] = [];
+  const mergedSeedPool: HarvestedArticle[] = [];
   const seedSeenUrls = new Set<string>();
-  for (const item of [...perSeedStratified, ...harvestedPool]) {
+  for (const item of [...publicDataStories, ...perSeedStratified, ...harvestedPool]) {
     if (isTruncatedHeadline(item.title)) continue;
     if (item.isCompetitorPr || detectCompetitorPrArticle({ title: item.title, summary: item.summary, source: item.source })) {
       continue;
@@ -1155,20 +1191,17 @@ async function runV2NewsletterCase(
   const candidateBasePool =
     mergedSeedPool.length >= 6
       ? mergedSeedPool
-      : harvestedPool.filter(
+      : [...publicDataStories, ...harvestedPool].filter(
           (a) =>
             !isTruncatedHeadline(a.title) &&
             !detectCompetitorPrArticle({ title: a.title, summary: a.summary, source: a.source }),
         );
-  const cadenceFreshPool = candidateBasePool.filter((art) =>
-    isArticleFreshForCadence(art.publishedAt, seed.cadence, issueRefNowMs),
+  const cadenceFreshPool = candidateBasePool.filter(
+    (art) =>
+      art.licenseKind === "public_stat_open" ||
+      isArticleFreshForCadence(art.publishedAt, seed.cadence, issueRefNowMs),
   );
   const effectiveCadencePool = cadenceFreshPool.length >= 3 ? cadenceFreshPool : candidateBasePool;
-
-  const cadenceDigest = await loadCadenceDigestContext({
-    cadence: seed.cadence,
-    preferredRegions,
-  });
 
   const baselineClusters = clusterArticlesIntoFiveIssues(effectiveCadencePool, {
     cadence: seed.cadence,
@@ -1187,6 +1220,7 @@ async function runV2NewsletterCase(
   for (const cluster of baselineClusters) {
     const matchedList = effectiveCadencePool.filter(
       (a) =>
+        String(a.id ?? "") === String(cluster.id ?? "") ||
         (cluster.url && a.url === cluster.url) ||
         areArticlesSameEvent(a.title, cluster.title),
     );
@@ -1245,247 +1279,167 @@ async function runV2NewsletterCase(
     }
   }
 
-  // v6 저작권 방화벽 실가동: publisher_link_only 기사는 원문 문장을 제거하고 비저작성 정형 Fact-Atom만 LLM에 투입
+  // v7 저작권 방화벽 실가동: public_stat_open/gov_notice_fact는 1차 공공 원천 그대로, publisher_link_only는 Rich Fact-Dossier만 투입
   const llmSafeSourceArticles = filterPoolForExternalLlmInput(
     effectiveCadencePool as unknown as Array<Record<string, unknown>>,
   ) as unknown as NewsPoolItem[];
 
-  const clusterPrompt = buildTf8AxiosClusterPrompt({
-    cadence: seed.cadence,
-    cadenceLabel: seed.cadence,
-    sourceArticles: llmSafeSourceArticles,
-    preferredRegions,
-    preferredChannels,
-    dealTitles,
-    toneStance: seed.toneStance,
-    audienceRole: seed.audienceRole,
-    candidateIssues: baselineClusters,
-    cadenceDbContext: cadenceDigest.summaryLines,
-  });
-
-  const warnings: string[] = [];
-  let clusterUsedFallback = false;
-  let unitIssues: AxiosUnitIssue[] = [];
-
-  const clusterLlmRes = await callLLM(
-    {
-      systemPrompt: clusterPrompt.systemPrompt,
-      userPrompt: clusterPrompt.userPrompt,
-      model: modelSlug,
-      temperature: 0.35,
-      maxTokens: 2800,
-      responseFormat: "json_object",
-    },
-    { allowMock: false, timeoutMs: 45_000 },
-  );
-
-  const parsedClusterJson = extractJsonIssues(clusterLlmRes.content || "");
-  if (!parsedClusterJson || parsedClusterJson.length === 0) {
-    const safe = repairAxiosClusterOutputBlock(
-      baselineClusters,
-      baselineClusters,
-      clusterPrompt.factBookContext,
-      { audienceRole: seed.audienceRole },
-    );
-    unitIssues = safe.unitIssues;
-    warnings.push(...safe.warnings);
-    clusterUsedFallback = true;
-  } else {
-    const repairedCluster = repairAxiosClusterOutputBlock(
-      parsedClusterJson,
-      baselineClusters,
-      clusterPrompt.factBookContext,
-      { audienceRole: seed.audienceRole },
-    );
-    warnings.push(...repairedCluster.warnings);
-    const contract = AxiosClusterOutputSchema.safeParse({
-      unitIssues: repairedCluster.unitIssues,
-    });
-    if (contract.success) {
-      unitIssues = repairedCluster.unitIssues;
-    } else {
-      const safe = repairAxiosClusterOutputBlock(
-        baselineClusters,
-        baselineClusters,
-        clusterPrompt.factBookContext,
-        { audienceRole: seed.audienceRole },
-      );
-      unitIssues = repairedCluster.unitIssues.map((card, idx) =>
-        AxiosIssueItemSchema.safeParse(card).success
-          ? card
-          : (safe.unitIssues[idx] ?? card),
-      );
-      clusterUsedFallback = unitIssues.every((c, idx) => c === safe.unitIssues[idx]);
-    }
-  }
-
-  // Unified v3 domain pipeline + Stage 3 Self-Critic & Pinpoint Repair (100% identical to production API)
-  const visibleSourceContext = [
-    ...matchedRawArticles.map((a) => `${a.title} ${a.summary}`),
-    ...cadenceDigest.summaryLines,
-  ].join(" ");
-  const criticIssuesRes = await finalizeAndSelfCriticIssueCardsV3({
-    unitIssues,
-    visibleSourceContext,
-    audienceRole: seed.audienceRole,
-    enableLlmPinpointRepair: true,
-    modelSlug,
-  });
-  unitIssues = criticIssuesRes.unitIssues;
-
-  // Ensure daily=2..3, weekly/monthly=3..5 and unique channels
-  const minExpectedIssueCount = seed.cadence === "daily" ? 2 : 3;
-  const expectedIssueCount = seed.cadence === "daily" ? 3 : 5;
-  if (unitIssues.length > expectedIssueCount) {
-    unitIssues = unitIssues.slice(0, expectedIssueCount);
-  }
-
   // 발행일(KST) >= 수록 기사 최신 발행일(KST) 불변량 동기화 (미래 기사 수록 시간 역전 원천 차단)
-  const articleKstDates = unitIssues
+  const articleKstDates = baselineClusters
     .map((u) => {
       const rawDate =
         u.publishedAt ||
         matchedRawArticles.find(
-          (a) => (u.url && a.url === u.url) || areArticlesSameEvent(a.title, u.title),
+          (a) =>
+            String(a.id) === String(u.id) ||
+            (u.url && a.url === u.url) ||
+            areArticlesSameEvent(a.title, u.title),
         )?.publishedAt;
       if (!rawDate) return "";
       const ms = Date.parse(rawDate);
       return Number.isFinite(ms) ? toKstDate(new Date(ms)) : "";
     })
     .filter(Boolean);
-  const effectiveIssueDate = [seed.issueDate, todayKst, ...articleKstDates].sort().slice(-1)[0] || todayKst;
+  const effectiveIssueDate =
+    [seed.issueDate, todayKst, ...articleKstDates].sort().slice(-1)[0] || todayKst;
 
-  // 3줄 시장 브리핑은 핵심 부동산·금융·세무·상권 이슈를 우선 매핑 (문화·라이프 기사 브리핑 점유 방지)
-  const briefingPriorityIssues = [
-    ...unitIssues.filter((u) => u.channel !== "culture_lifestyle"),
-    ...unitIssues.filter((u) => u.channel === "culture_lifestyle"),
-  ].slice(0, 3);
-  const expandedPrefRegions = expandRegionKeywords(preferredRegions);
-  const hasLocalRegionArticle = unitIssues.some((u) => {
-    const hay = `${u.title} ${u.brief}`;
-    return expandedPrefRegions.some((rk) => rk.length >= 2 && hay.includes(rk));
-  });
+  const minExpectedIssueCount = seed.cadence === "daily" ? 2 : 3;
+  const expectedIssueCount = seed.cadence === "daily" ? 3 : 5;
+  const trimmedBaselineClusters = baselineClusters.slice(0, expectedIssueCount);
+  const coverMax =
+    seed.defaultFontScale === "xlarge" ? 22 : seed.cadence === "daily" ? 24 : 25;
 
-  const newsTitles = unitIssues.map((u) => u.title);
-  const newsEvidence = [
-    ...unitIssues.map((u) => `${u.title}: ${u.brief}`),
-    ...matchedRawArticles.flatMap((a) =>
-      extractArticleNumericEvidence({ title: a.title, summary: a.summary }),
-    ),
-  ].slice(0, 8);
+  // ── CRE Newsroom v7: Single Holistic Desk 호출 (표지 + 3줄 브리핑 + 전체 이슈 카드 통합 편집) ──
+  const warnings: string[] = [];
+  let clusterUsedFallback = false;
 
-  const inputContext = [
-    seed.yearMonthLabel,
-    ...preferredRegions,
-    ...dealTitles,
-    ...dealSummaries,
-    ...newsTitles,
-    ...unitIssues.map((u) => u.brief),
-    ...newsEvidence,
-    visibleSourceContext,
-    monthlyStatsSummary ?? "",
-    ...cadenceDigest.summaryLines,
-  ]
-    .filter(Boolean)
-    .join(" ");
-
-  const draftTf8 = buildTf8DraftPrompt({
-    monthLabel: seed.yearMonthLabel,
+  const v7Prompt = buildV7HolisticEditionPrompt({
     cadence: seed.cadence,
-    regionFocus: seed.preferredRegions.join(" · "),
-    preferredRegions,
-    preferredChannels,
-    dealTitles,
-    newsTitles: briefingPriorityIssues.map((u) => u.title),
-    dealSummaries,
-    newsEvidence,
-    monthlyStatsSummary,
-    cadenceDbContext: cadenceDigest.summaryLines,
-    voicePreset: seed.voicePreset,
-    toneStance: seed.toneStance,
+    monthLabel: seed.yearMonthLabel,
+    issueDate: effectiveIssueDate,
     audienceRole: seed.audienceRole,
+    toneStance: seed.toneStance,
+    voicePreset: seed.voicePreset,
+    preferredRegions,
     isXlarge: seed.defaultFontScale === "xlarge",
-    selectedIssues: briefingPriorityIssues.map((u) => {
-      const matchedSafe = llmSafeSourceArticles.find(
-        (a) =>
-          (u.url && a.url && a.url.trim() === u.url.trim()) ||
-          String(a.id) === String(u.id) ||
-          areArticlesSameEvent(a.title, u.title),
-      );
-      return {
-        id: u.id,
-        title: u.title,
-        brief: u.brief,
-        what: matchedSafe?.summary ? `${u.brief} [정형 팩트: ${matchedSafe.summary.slice(0, 220)}]` : u.brief,
-        source: formatShortIssueSource({ sources: u.sources, url: u.url }),
-      };
-    }),
+    candidateIssues: trimmedBaselineClusters,
+    safeSourcePool: llmSafeSourceArticles,
+    monthlyChartSummary: monthlyStatsSummary,
+    isLowSampleMonthlyTx,
+    usedHeadlines,
   });
 
-  const userDraftPrompt =
-    usedHeadlines.length > 0
-      ? `${draftTf8.userPrompt}\n\n[중복 표현 금지 — 아래 다른 호에서 이미 쓴 제목과 겹치지 않는 새 제목]\n${usedHeadlines
-          .map((h, i) => `${i + 1}. ${h}`)
-          .join("\n")}`
-      : draftTf8.userPrompt;
-
-  const draftLlmRes = await callLLM(
+  const holisticLlmRes = await callLLM(
     {
-      systemPrompt: draftTf8.systemPrompt,
-      userPrompt: userDraftPrompt,
+      systemPrompt: v7Prompt.systemPrompt,
+      userPrompt: v7Prompt.userPrompt,
       model: modelSlug,
-      temperature: 0.45,
-      maxTokens: 1200,
+      temperature: 0.35,
+      maxTokens: 2800,
       responseFormat: "json_object",
     },
-    { allowMock: false },
+    { allowMock: false, timeoutMs: 55_000 },
   );
 
-  const draftJson = extractJsonObject(draftLlmRes.content || "") ?? {};
-  const rawDraftCandidate = {
-    headline:
-      typeof draftJson.headline === "string"
-        ? formatSingleLineTitle(draftJson.headline.trim(), 45)
-        : `${seed.preferredRegions[0]} 빌딩 시장 주요 동향`,
-    summary: "",
-    briefingTitle: "",
-    briefingBody: formatMarketBriefingThreeBullets(
-      typeof draftJson.briefingBody === "string"
-        ? condenseKoreanParagraph(draftJson.briefingBody.trim(), 500, {
-            preserveParagraphs: true,
-          })
-        : "",
-    ),
-  };
-
-  const headlineMax =
-    seed.cadence === "daily" ? 25 : seed.defaultFontScale === "xlarge" ? 24 : 28;
-  const repairedDraft = repairDraftOutputBlock(rawDraftCandidate, inputContext, {
-    monthLabel: seed.yearMonthLabel,
-    preferredRegions,
-    fallbackHeadline: unitIssues[0]?.title,
-    maxHeadlineChars: headlineMax,
-  });
-  warnings.push(...repairedDraft.warnings);
-  const criticCover = await finalizeAndSelfCriticDraftCoverV3({
-    headline: humanizeBuyerCopy(repairedDraft.result.headline),
-    briefingBody: repairedDraft.result.briefingBody,
-    inputContext,
-    audienceRole: seed.audienceRole,
-    cadence: seed.cadence,
-    preferredRegions,
-    hasLocalRegionArticle,
-    maxHeadlineChars: headlineMax,
-    enableLlmPinpointRepair: true,
-    modelSlug,
-  });
-  let headline =
-    formatSingleLineTitle(criticCover.headline, headlineMax) ||
-    `${seed.preferredRegions[0]} 빌딩 시장 브리핑`;
-  if (/한미\s*(?:기준)?금리\s*차$/.test(headline) && /1%포인트|1%p/i.test(inputContext)) {
-    headline = "미 연준 인상, 한미 금리차 1%p로 확대";
+  const holisticJson = extractJsonObject(holisticLlmRes.content || "") as Partial<V7HolisticEditionOutput> | null;
+  if (!holisticJson || !Array.isArray(holisticJson.issues) || holisticJson.issues.length === 0) {
+    clusterUsedFallback = true;
+    warnings.push("v7 통합 편집 JSON 파싱 실패 — 베이스라인 폴백");
   }
-  const briefingBody = criticCover.briefingBody;
+
+  let finalized = finalizeV7HolisticEdition(holisticJson ?? {}, trimmedBaselineClusters, {
+    coverMax,
+    groundingContext: v7Prompt.groundingContext,
+    fallbackHeadline: trimmedBaselineClusters[0]?.title,
+  });
+
+  // L0 검증 → P0 카피 결함 검출 시 최대 2회 Pinpoint Rewrite (파괴적 문자열 치환 ZERO)
+  for (let repairAttempt = 0; repairAttempt < 2; repairAttempt += 1) {
+    const probeRecord: LiveNewsletterCaseRecord = {
+      id: seed.id,
+      category: "newsletter",
+      title: seed.title,
+      subtitle: seed.subtitle,
+      auditFocus: seed.auditFocus,
+      cadence: seed.cadence,
+      toneStance: seed.toneStance,
+      voicePreset: seed.voicePreset,
+      audienceRole: seed.audienceRole,
+      defaultFontScale: seed.defaultFontScale,
+      yearMonthLabel: seed.yearMonthLabel,
+      issueDate: effectiveIssueDate,
+      monthlyRegion: seed.monthlyRegion,
+      preferredRegions: seed.preferredRegions,
+      preferredChannels: seed.preferredChannels,
+      brokerName: seed.brokerName,
+      brokerOffice: seed.brokerOffice,
+      brokerPhone: seed.brokerPhone,
+      rawCandidateArticles: matchedRawArticles,
+      monthlyCharts,
+      headline: finalized.headline,
+      briefingBody: finalized.briefingBody,
+      unitIssues: finalized.unitIssues,
+      selectedDeals: [],
+      dealComments: {},
+      clusterUsedFallback,
+      modelSlug,
+      latencyMs: Date.now() - startedAt,
+      warnings,
+      oracles: [],
+    };
+    const copyP0 = lintNewsletterRecordV2(probeRecord, dealCardMap).filter(
+      (v) =>
+        v.severity === "P0" &&
+        !v.slotId.startsWith("dealComments") &&
+        !v.slotId.startsWith("selectedDeals") &&
+        !v.slotId.startsWith("chart"),
+    );
+    if (copyP0.length === 0) break;
+
+    warnings.push(
+      `v7 Pinpoint Rewrite #${repairAttempt + 1}: ${copyP0.map((v) => `${v.ruleId}(${v.slotId})`).join(", ")}`,
+    );
+    const repairPrompt = buildV7PinpointRepairPrompt({
+      currentDraft: finalized,
+      violations: copyP0.map((v) => ({
+        ruleId: v.ruleId,
+        slotId: v.slotId,
+        message: v.message,
+        excerpt: v.excerpt,
+      })),
+      groundingContext: v7Prompt.groundingContext,
+      audienceRole: seed.audienceRole,
+      coverMax,
+    });
+    try {
+      const repRes = await callLLM(
+        {
+          systemPrompt: repairPrompt.systemPrompt,
+          userPrompt: repairPrompt.userPrompt,
+          model: modelSlug,
+          temperature: 0.2,
+          maxTokens: 2600,
+          responseFormat: "json_object",
+        },
+        { allowMock: false, timeoutMs: 45_000 },
+      );
+      const repJson = extractJsonObject(repRes.content || "") as Partial<V7HolisticEditionOutput> | null;
+      if (repJson && Array.isArray(repJson.issues) && repJson.issues.length > 0) {
+        finalized = finalizeV7HolisticEdition(repJson, trimmedBaselineClusters, {
+          coverMax,
+          groundingContext: v7Prompt.groundingContext,
+          fallbackHeadline: finalized.headline,
+        });
+        clusterUsedFallback = false;
+      }
+    } catch {
+      break;
+    }
+  }
+
+  const headline = finalized.headline;
+  const briefingBody = finalized.briefingBody;
+  const unitIssues = finalized.unitIssues;
 
   // Per-deal recommendation comments via unified DealBridge SSOT (finalizeNewsletterDealCommentSSOT)
   const dealComments: Record<string, string> = {};
@@ -1508,7 +1462,7 @@ async function runV2NewsletterCase(
         hasCreditEvidence,
         audienceRole: seed.audienceRole,
         sourceContext: dc.rawWildMemo,
-        maxChars: seed.defaultFontScale === "xlarge" ? 90 : 108,
+        maxChars: seed.defaultFontScale === "xlarge" ? 82 : 108,
       },
     );
     const rentMatchForPrompt =
@@ -1534,7 +1488,11 @@ async function runV2NewsletterCase(
       landUnitPriceHint: isDevDeal ? undefined : facts.landUnitPriceHint,
       parkingHint:
         facts.parkingCount && facts.parkingCount >= 5
-          ? `${hasSelfParking ? "자주식 주차" : "주차"} ${facts.parkingCount >= 10 ? Math.floor(facts.parkingCount / 5) * 5 : 5}대 이상${hasSelfParking ? "" : " (주차 방식 미확인 — '자주식' 표기 금지)"}`
+          ? `${hasSelfParking ? "자주식 주차" : "주차"} ${
+              isCaPrime || facts.parkingCount >= 10
+                ? `${Math.floor(facts.parkingCount / 5) * 5}대 이상`
+                : `${facts.parkingCount}대`
+            }${hasSelfParking ? "" : " (주차 방식 미확인 — '자주식' 표기 금지)"}`
           : undefined,
     });
     try {
@@ -1563,7 +1521,7 @@ async function runV2NewsletterCase(
           hasCreditEvidence,
           audienceRole: seed.audienceRole,
           sourceContext: dc.rawWildMemo,
-          maxChars: seed.defaultFontScale === "xlarge" ? 90 : 108,
+          maxChars: seed.defaultFontScale === "xlarge" ? 82 : 108,
         },
       );
     } catch {

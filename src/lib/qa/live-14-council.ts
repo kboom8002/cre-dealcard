@@ -19,9 +19,19 @@ import { inferPublisherFromUrl } from "../../domain/magazine/news-channels";
 import { fictionalizeShowcaseTextForEgress } from "./frontier-council/showcase-22-council";
 import type { CouncilControlScores } from "./frontier-council/types";
 import {
+  DEMO_SYNTHETIC_UUIDS,
   FRONTIER_PROVIDERS,
   type FrontierProvider,
 } from "./frontier-council/vocab";
+import {
+  EMAIL_SCRUB_RE,
+  KR_PHONE_SCRUB_RE,
+  RAW_UUID_SCRUB_RE,
+  SHARE_TOKEN_SCRUB_RE,
+  UNMASKED_JIBUN_DASH_RE,
+  UNMASKED_LOT_SCRUB_RE,
+  UNMASKED_ROAD_BLDG_RE,
+} from "./telemetry-scrubber";
 import {
   LIVE_14CASE_CASE_IDS,
   type Live14CaseShowcaseDataset,
@@ -379,12 +389,97 @@ export function sanitizeForbiddenTokenForEgress(tok: string): string {
   return fictionalizeShowcaseTextForEgress(tok);
 }
 
+/**
+ * 공개 뉴스·공공통계(R-ONE/ECOS/MOLIT)·합성 Gen-2 뉴스레터 전용 반출 스크러버 (`v7`).
+ * - 실제 PII(전화번호·이메일·중개등록번호·지번·도로명 건물번호·UUID·좌표·토큰) 및
+ *   내부 IM 골든 사유 건물/중개인명만 비식별화하고,
+ *   공개 뉴스·공공통계의 서울 지하철역·행정동·대로명(`신사역`, `도산대로`, `테헤란로`, `서초동` 등)은
+ *   실브라우저 인화지(PNG)와 100% 동일하게 보존해 `신사역↔강림역` 괴리를 영구 차단한다.
+ */
+const PRIVATE_IM_ONLY_ALIASES: ReadonlyArray<readonly [string, string]> = [
+  ["에이치에비뉴호텔", "센트럴스테이호텔"],
+  ["JS부동산중개법인", "표준부동산중개법인"],
+  ["에이치 에비뉴", "센트럴 스테이"],
+  ["에이치에비뉴", "센트럴스테이"],
+  ["신반포로47길", "중앙강변로길"],
+  ["신촌로47번길", "서부중심번길"],
+  ["이화여대길", "서원캠퍼스"],
+  ["웰빙프라자", "청솔프라자"],
+  ["서운로6길", "남부중심길"],
+  ["동아빌딩", "청송빌딩"],
+  ["여삼빌딩", "태평빌딩"],
+  ["두원빌딩", "한빛빌딩"],
+  ["을지병원", "중앙병원"],
+  ["ICL빌딩", "KBL빌딩"],
+  ["FM빌딩", "HK빌딩"],
+  ["보정권역", "남곡권역"],
+  ["보정동", "남곡동"],
+  ["보정역", "남곡역"],
+  ["죽전역", "남산역"],
+  ["기흥구", "남원구"],
+  ["용인시", "남원시"],
+  ["서교석", "김기준"],
+];
+
+export function scrubPublicNewsTextForEgress(raw: string): string {
+  if (!raw) return "";
+  let s = raw;
+
+  const saved: string[] = [];
+  const protect = (re: RegExp) => {
+    s = s.replace(re, (m) => {
+      const idx = saved.length;
+      saved.push(m);
+      return `__PUB_PROT_${idx}__`;
+    });
+  };
+  protect(/\b(?:19|20)\d{2}[./-](?:0?[1-9]|1[0-2])(?:[./-](?:0?[1-9]|[12]\d|3[01]))?\b/g);
+  protect(/\b20\d{2}-\d{1,2}(?:분기|월|호)\b/g);
+  protect(/(?:지하|지상|B)?\d{1,2}(?:\s*[·,~-]\s*(?:지하|지상|B)?\d{1,2})*\s*(?:층|F|호|호선)/gi);
+  protect(/\d{1,3}(?:,\d{3})+(?:\.\d+)?\s*(?:㎡|m²|평|억\s*원?|만\s*원?|원|건|가구|명|대)?/g);
+  protect(/\b(?:NL-GEN2-[DWM][12]|DC-GEN2-0[1-8]|NL-LIVE-[DWM][12]|DC-LIVE-0[1-8]|Sample-[KLMP])\b/g);
+
+  // 지번·도로명 건물번호만 안전 마스킹
+  s = s.replace(
+    /(?:^|(?<=[\s(·,/]))(?!(?:접면|전면|측면|후면|양면|이면|평면|단면|화면|지면|방면|정면|내면|외면|표면|금리|대출금리|기준금리|가산금리|변동금리|고정금리|조달금리|권리|관리|수리|정리|분리|거리|자리|처리|유리|불리|합리|복리|단리)\s)([가-힣0-9]{1,12}(?:동(?:\d+가)?|[1-9]가|읍|면|리))\s+(?:산\s*)?\d{1,4}(?:-\d{1,4})?(?:\s*번지)?(?:\s*외\s*\d+\s*필지)?(?!-|~|·|,\d|\.\d|\d|\s*(?:층|F|호|호선|평|㎡|m²|조|천|백|십|억|만|원|%|%p|년|월|일(?!대)|분|초|개|건|대|필지|m|km))/g,
+    "$1 일대",
+  );
+  s = s.replace(/지번\(\s*\d{1,5}(?:-\d{1,5})?\s*\)/g, "지번(비공개)");
+  s = s.replace(
+    /(?:^|(?<=[\s(·,/]))(?![가-힣]+으로\s)(?!(?:메모로|주소로|카톡으로|문자로|링크로|파일로|사진으로|자동으로|바로|하나로|따로|서로|새로|앞으로|뒤로|위로|아래로)\s)([가-힣0-9]{1,14}(?:대로|로|길))\s+\d{1,4}(?:-\d{1,3})?(?!-|~|·|,\d|\.\d|\d|\s*(?:길|번길|호선|층|F|평|㎡|m²|조|천|백|십|억|만|원|%|%p|년|월|일(?!대)|분|초|개|건|실|대|회|단계|자|줄|장|m|km))/g,
+    "$1 일대",
+  );
+  s = s.replace(/일대(?:\s+일대)+/g, "일대");
+
+  for (const [orig, alias] of PRIVATE_IM_ONLY_ALIASES) {
+    if (s.includes(orig)) s = s.split(orig).join(alias);
+  }
+
+  s = s
+    .replace(SHARE_TOKEN_SCRUB_RE, "redacted-token")
+    .replace(EMAIL_SCRUB_RE, "contact-redacted")
+    .replace(/\b\d{5}-20\d{2}-\d{5}\b/g, "중개등록-비공개")
+    .replace(KR_PHONE_SCRUB_RE, "연락처 비공개")
+    .replace(RAW_UUID_SCRUB_RE, DEMO_SYNTHETIC_UUIDS[0])
+    .replace(/\b\d{19}\b/g, "0000000000000000000")
+    .replace(/\b3[3-8]\.\d{4,}\b/g, "0")
+    .replace(/\b12[4-9]\.\d{4,}\b/g, "0")
+    .replace(UNMASKED_LOT_SCRUB_RE, "샘플동 ")
+    .replace(UNMASKED_ROAD_BLDG_RE, "중심로 ")
+    .replace(/\b\d{1,4}번지\b/g, "번지비공개")
+    .replace(UNMASKED_JIBUN_DASH_RE, "일대");
+
+  s = s.replace(/__PUB_PROT_(\d+)__/g, (_, idx) => saved[Number(idx)] ?? "");
+  s = s.replace(/일대(?:\s+일대)+/g, "일대");
+  return s;
+}
+
 function buildNewsletterCaseGrounding(
   nl: LiveNewsletterCaseRecord,
   dealMap?: ReadonlyMap<string, LiveDealCardCaseRecord>,
 ): Live14CaseGrounding {
   const slots: Live14OutputSlot[] = [];
-  const cleanHeadline = fictionalizeShowcaseTextForEgress(nl.headline);
+  const cleanHeadline = scrubPublicNewsTextForEgress(nl.headline);
   slots.push({
     slotId: "headline",
     label: "표지 헤드라인",
@@ -408,7 +503,7 @@ function buildNewsletterCaseGrounding(
       const refSuffix = ch.referenceLine
         ? ` | 기준선=${ch.referenceLine.label}:${ch.referenceLine.displayValue}`
         : "";
-      const chartText = fictionalizeShowcaseTextForEgress(
+      const chartText = scrubPublicNewsTextForEgress(
         `[${ch.regionLabel}] ${ch.title} | 대표값=${ch.highlightMetric?.value ?? ""} (${ch.highlightMetric?.deltaText ?? ""}) | ${ch.sourceMode === "reference_benchmark" ? "항목" : "시계열"}=[${seriesSummary}]${refSuffix} | 출처=${ch.authorityLabel}${showAsOf ? ` (${ch.asOf})` : ""}`,
       );
       slots.push({
@@ -425,7 +520,7 @@ function buildNewsletterCaseGrounding(
     .map((l) => l.replace(/^[•·\-*]\s*/, "").trim())
     .filter(Boolean);
   bullets.forEach((b, idx) => {
-    const cleanB = fictionalizeShowcaseTextForEgress(b);
+    const cleanB = scrubPublicNewsTextForEgress(b);
     slots.push({
       slotId: `briefing[${idx}]`,
       label: `시장 브리핑 불릿 ${idx + 1}`,
@@ -435,8 +530,8 @@ function buildNewsletterCaseGrounding(
   });
 
   nl.unitIssues.forEach((iss, idx) => {
-    const cleanT = fictionalizeShowcaseTextForEgress(iss.title);
-    const cleanBr = fictionalizeShowcaseTextForEgress(iss.brief);
+    const cleanT = scrubPublicNewsTextForEgress(iss.title);
+    const cleanBr = scrubPublicNewsTextForEgress(iss.brief);
     slots.push({
       slotId: `issue[${idx}].title`,
       label: `이슈 0${idx + 1} 제목 (${iss.channel}/${iss.memoTone})`,
@@ -444,7 +539,7 @@ function buildNewsletterCaseGrounding(
       text: cleanT,
     });
     if (iss.subtitle && iss.subtitle.trim()) {
-      const cleanSub = fictionalizeShowcaseTextForEgress(iss.subtitle);
+      const cleanSub = scrubPublicNewsTextForEgress(iss.subtitle);
       slots.push({
         slotId: `issue[${idx}].subtitle`,
         label: `이슈 0${idx + 1} 부제`,
@@ -465,10 +560,10 @@ function buildNewsletterCaseGrounding(
   });
 
   nl.selectedDeals.forEach((d, idx) => {
-    const quad = fictionalizeShowcaseTextForEgress(
+    const quad = scrubPublicNewsTextForEgress(
       `${d.areaSignal || d.address} | ${d.assetType || ""} | ${d.areaLabel || "규모 상세확인"} | ${d.priceBand || d.price}`,
     );
-    const cmt = fictionalizeShowcaseTextForEgress(
+    const cmt = scrubPublicNewsTextForEgress(
       nl.dealComments[d.id] || d.title,
     );
     slots.push({
@@ -489,7 +584,7 @@ function buildNewsletterCaseGrounding(
     .map(
       (a, idx) => {
         const displaySrc = inferPublisherFromUrl(a.url) || a.source;
-        return `  - [원문기사 #${idx + 1} | ${a.fetchOrigin} | ${displaySrc} | ${a.publishedAt ? a.publishedAt.slice(0, 10) : a.channel}] 제목: "${sanitizeLive14RawInputForEgress(a.title)}" / 스니펫: "${sanitizeLive14RawInputForEgress(a.summary)}"`;
+        return `  - [원문기사 #${idx + 1} | ${a.fetchOrigin} | ${displaySrc} | ${a.publishedAt ? a.publishedAt.slice(0, 10) : a.channel}] 제목: "${scrubPublicNewsTextForEgress(a.title)}" / 스니펫: "${scrubPublicNewsTextForEgress(a.summary)}"`;
       },
     )
     .join("\n");
@@ -497,7 +592,16 @@ function buildNewsletterCaseGrounding(
     .map((d) => {
       const dc = dealMap?.get(d.id);
       if (!dc) return "";
-      return `  - [연결 매물 원문 근거 ${dc.id} (${dc.finalCard4.region} | ${dc.finalCard4.use} | ${dc.finalCard4.area || "면적 IM 참조"} | ${dc.finalCard4.priceBand})] 야생메모(비식별): "${sanitizeLive14RawInputForEgress(dc.rawWildMemo)}"`;
+      const maskedMemo = dc.rawWildMemo
+        .replace(
+          /([가-힣0-9]{1,10}(?:동(?:\d+가)?|[1-9]가))\s+(\d{1,4})-(\d{1,4})(?:\s*,\s*(\d{1,4})-(\d{1,4}))?/g,
+          (_m, dong: string, a1: string, b1: string, a2?: string, b2?: string) =>
+            a2 && b2
+              ? `${dong} [가상지번:${a1}번${b1}호·${a2}번${b2}호]`
+              : `${dong} [가상지번:${a1}번${b1}호]`,
+        )
+        .replace(/\b01[016789][-\s]?\d{3,4}[-\s]?\d{4}\b|\b0\d{1,2}[-\s]?\d{3,4}[-\s]?\d{4}\b/g, "[가상연락처-비공개]");
+      return `  - [연결 매물 원문 근거 ${dc.id} (${dc.finalCard4.region} | ${dc.finalCard4.use} | ${dc.finalCard4.area || "면적 IM 참조"} | ${dc.finalCard4.priceBand})] 야생메모(비식별): "${scrubPublicNewsTextForEgress(maskedMemo)}"`;
     })
     .filter(Boolean)
     .join("\n");
@@ -508,16 +612,18 @@ function buildNewsletterCaseGrounding(
   return {
     caseId: nl.id,
     category: "newsletter",
-    title: fictionalizeShowcaseTextForEgress(nl.title),
-    subtitle: fictionalizeShowcaseTextForEgress(nl.subtitle),
-    auditFocus: fictionalizeShowcaseTextForEgress(nl.auditFocus),
+    title: scrubPublicNewsTextForEgress(nl.title),
+    subtitle: scrubPublicNewsTextForEgress(nl.subtitle),
+    auditFocus: scrubPublicNewsTextForEgress(nl.auditFocus),
     metaSummary: `주기=${nl.cadence} | 관점=${nl.toneStance} | 독자=${nl.audienceRole} | 글자모드=${nl.defaultFontScale === "xlarge" ? "21px 큰글씨" : "15px 표준"} | 권역=${nl.preferredRegions.join(", ")} | 추천매물=${nl.selectedDeals.length}건`,
     egressSafeRawInput: combinedEgressInput,
     forbiddenBlindTokens: [],
     outputSlots: slots,
     concatOutputText: slots.map((s) => s.text).join(" "),
     targetCodePaths: [
-      "src/ai/prompts/magazine-taskflow.ts",
+      "src/ai/prompts/magazine-newsroom-v7.ts",
+      "src/domain/magazine/public-data-stories.ts",
+      "src/domain/magazine/newsworthiness-gate.ts",
       "src/domain/magazine/issue-clustering.ts",
       "src/domain/magazine/news-channels.ts",
       "src/components/magazine/AxiosGlassIssueCard.tsx",

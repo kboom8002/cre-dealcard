@@ -484,7 +484,7 @@ export function NewsletterPreviewCard({
                           </div>
                         </div>
                         <div className="flex flex-col gap-2 bg-amber-50/90 px-3.5 py-2.5 border-t border-amber-200">
-                          <p className="min-w-0 break-keep text-sm font-bold leading-snug text-slate-900">
+                          <p className="nl-deal-comment min-w-0 break-keep text-sm font-bold leading-snug text-slate-900">
                             <KoreanSafeText
                               text={
                                 dealComments[deal.id]?.trim() ||

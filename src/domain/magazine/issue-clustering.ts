@@ -27,6 +27,7 @@ import {
   type SpecificNewsChannelId,
 } from './news-channels';
 import { expandRegionKeywords } from './broker-preferences';
+import { evaluateCreNewsworthiness } from './newsworthiness-gate';
 
 export const ISSUE_CARD_COUNT = 5;
 
@@ -2042,20 +2043,24 @@ export function clusterArticlesIntoFiveIssues(
     if (preferredChannelSet.has(ch)) score += 15;
 
     let regionMatches = 0;
+    let titleRegionMatched = false;
+    const itemTitleStr = String(item.title ?? '');
     for (const rk of expandedRegions) {
       if (rk.length >= 2 && text.includes(rk)) {
         regionMatches += 1;
+        if (itemTitleStr.includes(rk)) titleRegionMatched = true;
         if (regionMatches >= 4) break;
       }
     }
-    score += regionMatches * 24;
-    // 비선호 하위권역(북촌·서촌·종로·경희궁길·삼청동 등) 단독 중심 기사는 설정 권역 밖 이탈 방지를 위해 감점
+    score += regionMatches * 24 + (titleRegionMatched ? 18 : 0);
+    // 비선호 하위권역(북촌·서촌·종로·명동·신당동 등) 단독 중심 기사는 본문에 타 권역이 나열돼도 감점
     const NON_MATCHED_SEOUL_SUBZONE_RE =
       /(?:북촌|서촌|종로|을지로|명동|광화문|경희궁길|삼청동|인사동|신당동|여의도|영등포|성수|마포|홍대|연남|서교|합정|강남|서초|송파|잠실|용산|한남|이태원|강동|천호|분당|판교)/;
     const hasForeignDistrictFocusInTitle =
       expandedRegions.length > 0 &&
-      regionMatches === 0 &&
-      NON_MATCHED_SEOUL_SUBZONE_RE.test(`${item.title ?? ''} ${String(item.summary ?? '').slice(0, 80)}`);
+      !titleRegionMatched &&
+      (regionMatches === 0 || NON_MATCHED_SEOUL_SUBZONE_RE.test(itemTitleStr)) &&
+      NON_MATCHED_SEOUL_SUBZONE_RE.test(`${itemTitleStr} ${String(item.summary ?? '').slice(0, 80)}`);
     if (hasForeignDistrictFocusInTitle) {
       score -= 34;
     }
@@ -2109,6 +2114,17 @@ export function clusterArticlesIntoFiveIssues(
       score -= 60;
     }
 
+    // v7: 자체 공공데이터 오리지널 기사(R-ONE·ECOS·국토부) 최우선 우대 + KOGL-1 공공 1차 보도는 권역 일치 시에만 우대
+    const matchesPreferredOrMacro =
+      expandedRegions.length === 0 ||
+      expandedRegions.some((rk) => rk.length >= 2 && text.includes(rk)) ||
+      /(?:서울시\s*전체|서울\s*전역|전국|한국은행|국토부|국세청|OECD)/.test(text);
+    if (item.licenseKind === 'public_stat_open') {
+      score += 38;
+    } else if (item.licenseKind === 'gov_notice_fact' && matchesPreferredOrMacro) {
+      score += 18;
+    }
+
     // v6 Fact-Atom 밀도 점수: publisher_link_only 기사 중 검증 수치·행정단계·범위 팩트가 전무한 빈 기사는 강하게 후순위화하고,
     // 검증 수치 2건 이상 보유한 데이터 기사는 우대한다.
     if (item.factAtoms && item.factAtoms.version === 1) {
@@ -2123,7 +2139,9 @@ export function clusterArticlesIntoFiveIssues(
 
     // 시장 전체 실거래·정책 기사 우대 / 단일 민간사 PR·주식 위주 상속 칼럼 후순위화
     const rawArticleText = `${item.title ?? ''} ${item.summary ?? ''}`;
-    if (/(?:실거래가|통건물\s*거래|오피스(?:빌딩)?\s*거래액|노후\s*건물\s*\d+(?:\.\d+)?%|특별건축구역)/.test(rawArticleText)) {
+    if (/(?:실거래가|통건물\s*거래|오피스(?:빌딩)?\s*거래액|노후\s*건물\s*\d+(?:\.\d+)?%)/.test(rawArticleText)) {
+      score += 10;
+    } else if (/특별건축구역/.test(rawArticleText) && matchesPreferredOrMacro) {
       score += 10;
     }
     if (/(?:PM\s*용역|프로젝트관리|보고서\s*발간|임차자문팀)/.test(rawArticleText) && !/(?:실거래가|거래액|공실률|특별건축구역)/.test(rawArticleText)) {
@@ -2189,6 +2207,16 @@ export function clusterArticlesIntoFiveIssues(
     }
     const isCurated = Boolean(item.isCuratedFallback || /^curated-/i.test(String(item.id ?? '')));
     if (isCurated && opts.allowCuratedFill !== true) return;
+    // v7 Editor-in-Chief Newsworthiness Gate: 100억~400억 빌딩 매수·보유 의사결정 가치가 없는 저신호 기사(가챠숍·소액 뷰티·기명 칼럼) 차단
+    if (!isCurated && opts.allowVariableCount) {
+      const nw = evaluateCreNewsworthiness(item, {
+        preferredRegions: opts.preferredRegions,
+        audienceRole: opts.audienceRole,
+        cadence: opts.cadence,
+        referenceNowMs: opts.referenceNowMs,
+      });
+      if (!nw.passed) return;
+    }
     // v6 저작권 방화벽 팩트 하한선: publisher_link_only 기사 중 실질 CRE 수치(금액·비율·면적·층수·건수·배율),
     // 행정단계(수정가결·본PF 등), 범위 팩트가 전무한 빈 기사는 LLM이 일반론("성수동에는 건물이 있습니다")을
     // 쓰게 만들므로 발행 풀에서 즉시 제외한다.
@@ -2426,7 +2454,7 @@ export function clusterArticlesIntoFiveIssues(
     let addedInPass = false;
     for (const ch of activeChannels) {
       if (clusters.length >= targetCount) break;
-      if (pass === 0 && usedChannels.has(ch)) continue;
+      if ((pass === 0 || opts.allowVariableCount) && usedChannels.has(ch)) continue;
       const list = (buckets.get(ch) ?? []).filter(
         (x) =>
           !usedIds.has(String(x.id ?? x.title)) &&

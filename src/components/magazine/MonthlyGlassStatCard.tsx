@@ -116,6 +116,7 @@ export function MonthlyGlassStatCard({
       data-card-style="glass"
       data-contrast-tier="wcag-aaa"
       data-source-mode={chart.sourceMode ?? "default"}
+      data-has-inline-table={!isHorizontalComparison && series.length > 0 ? "true" : undefined}
       className="relative isolate overflow-hidden rounded-3xl border"
       style={{
         background: theme.glassBackground,
@@ -462,7 +463,7 @@ export function MonthlyGlassStatCard({
               <div
                 className={`monthly-stat-bars-vertical grid items-end pt-2 ${
                   colCount >= 5
-                    ? "grid-cols-3 sm:grid-cols-6 gap-x-2 gap-y-4"
+                    ? "grid-cols-6 gap-x-1 gap-y-2"
                     : colCount === 4
                       ? "grid-cols-4 gap-1.5"
                       : colCount === 3
@@ -509,17 +510,23 @@ export function MonthlyGlassStatCard({
                     <div
                       key={`${pt.label}-${idx}`}
                       data-testid="monthly-stat-bar"
-                      className="monthly-stat-vertical-item flex min-w-0 flex-col items-center justify-end gap-y-1 rounded-xl bg-slate-50/75 px-1 py-2 text-center"
+                      className={`monthly-stat-vertical-item flex min-w-0 flex-col items-center justify-end gap-y-1 rounded-xl bg-slate-50/75 text-center ${
+                        colCount >= 5 ? "px-0.5 py-1.5" : "px-1 py-2"
+                      }`}
                     >
                       <span
-                        className="monthly-stat-v-val text-sm max-w-full break-keep text-center font-extrabold tabular-nums leading-tight"
+                        className={`monthly-stat-v-val max-w-full break-keep text-center font-extrabold tabular-nums leading-tight ${
+                          colCount >= 5 ? "text-xs" : "text-sm"
+                        }`}
                         style={{ color: isProvisionalBar ? "#64748B" : isFocal ? theme.pillInk : "#0F172A" }}
                       >
                         {primaryText}
                       </span>
                       <div className="monthly-stat-v-track flex w-full items-end justify-center pt-0.5">
                         <div
-                          className="w-full max-w-[36px] sm:max-w-[44px] rounded-t-lg transition-all"
+                          className={`w-full rounded-t-lg transition-all ${
+                            colCount >= 5 ? "max-w-[26px] sm:max-w-[36px]" : "max-w-[36px] sm:max-w-[44px]"
+                          }`}
                           style={{
                             height: `${barHeightPx}px`,
                             background: isProvisionalBar
@@ -533,7 +540,9 @@ export function MonthlyGlassStatCard({
                         />
                       </div>
                       <span
-                        className="monthly-stat-v-lbl mt-0.5 text-sm max-w-full break-keep text-center font-bold leading-tight"
+                        className={`monthly-stat-v-lbl mt-0.5 max-w-full break-keep text-center font-bold leading-tight ${
+                          colCount >= 5 ? "text-[11px]" : "text-sm"
+                        }`}
                         style={{ color: isProvisionalBar ? "#64748B" : "#1E293B" }}
                       >
                         {pt.label}
@@ -541,7 +550,9 @@ export function MonthlyGlassStatCard({
                       {secondaryText && (
                         <span
                           title={rawSecondaryText}
-                          className="monthly-stat-v-sub text-sm max-w-full break-keep text-center font-semibold tabular-nums leading-tight"
+                          className={`monthly-stat-v-sub max-w-full break-keep text-center font-semibold tabular-nums leading-tight ${
+                            colCount >= 5 ? "text-[10.5px] tracking-tight" : "text-sm"
+                          }`}
                           style={{ color: isProvisionalBar ? "#64748B" : isFocal ? theme.focalLabelInk : "#475569" }}
                         >
                           {secondaryText}
@@ -576,7 +587,7 @@ export function MonthlyGlassStatCard({
         {/* M6.2 동일 수치 HTML 표(접이식) + 출처 · 실거래 신고 30일 시차 주의 (R-CHT-10, R-CHT-14) */}
         {series.length > 0 && (
           <div className="space-y-1.5 rounded-xl border border-slate-200 bg-white/95 p-3 text-sm text-slate-800">
-            <details className="group">
+            <details className="monthly-stat-details-toggle group">
               <summary className="cursor-pointer select-none font-bold text-slate-700 hover:text-slate-950">
                 세부 수치 표 보기
               </summary>

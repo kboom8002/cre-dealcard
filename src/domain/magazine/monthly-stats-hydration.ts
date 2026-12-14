@@ -1160,7 +1160,7 @@ export function hydrateMonthlyChartsFromRpcRows(
         : null;
     const completedDeltaLabel =
       completedLast.primaryValue <= 2 && priorAvg !== null && priorAvg >= 5 && diff < 0
-        ? `${priorClosedSlice[0].label}~${completedPrev.label} 월평균 ${priorAvg.toFixed(1)}건 대비 저점(${diff}건)`
+        ? `전월(${completedPrev.label} ${completedPrev.displayPrimary}) 대비 ${diff}건 · ${priorClosedSlice[0].label}~${completedPrev.label} 월평균 ${priorAvg.toFixed(1)}건`
         : diff > 0
           ? `전월(${completedPrev.label}) 대비 +${diff}건`
           : diff < 0

@@ -1423,6 +1423,13 @@ select {
   letter-spacing: -0.05em;
   white-space: nowrap;
 }
+[data-font-scale="xlarge"] [data-has-inline-table="true"] .monthly-stat-details-toggle,
+[data-reader-scale="xlarge"] [data-has-inline-table="true"] .monthly-stat-details-toggle {
+  display: none !important;
+}
+.nl-deal-comment {
+  text-wrap: pretty;
+}
 
 .ws-touch-target {
   min-height: 48px;

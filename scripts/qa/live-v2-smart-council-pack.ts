@@ -103,8 +103,27 @@ async function main(): Promise<void> {
 
   const catalog = buildLive14GroundingCatalog(filteredDataset, dataset.dealCardCases);
   const evaluatedBuild = newsletterOnly
-    ? `cre-live-v6-nl-r1-${resolveGitShortSha()}`
-    : `cre-live-v3-r5-${resolveGitShortSha()}`;
+    ? `cre-live-v7-nl-r1-${resolveGitShortSha()}`
+    : `cre-live-v7-r1-${resolveGitShortSha()}`;
+
+  // v7 Bundle ↔ Live Dataset 100% 텍스트 일치 잠금 (신사역≠강림역 괴리 영구 차단)
+  for (const nl of filteredDataset.newsletterCases) {
+    const g = catalog.find((c) => c.caseId === nl.id);
+    const bundleHead = g?.outputSlots.find((s) => s.slotId === "headline")?.text ?? "";
+    if (bundleHead.replace(/\s+/g, " ").trim() !== nl.headline.replace(/\s+/g, " ").trim()) {
+      throw new Error(
+        `[Bundle↔DOM 텍스트 불일치 차단] ${nl.id} 표지 불일치: bundle="${bundleHead}" vs live="${nl.headline}"`,
+      );
+    }
+    for (let i = 0; i < nl.unitIssues.length; i += 1) {
+      const bTitle = g?.outputSlots.find((s) => s.slotId === `issue[${i}].title`)?.text ?? "";
+      if (bTitle.replace(/\s+/g, " ").trim() !== nl.unitIssues[i].title.replace(/\s+/g, " ").trim()) {
+        throw new Error(
+          `[Bundle↔DOM 텍스트 불일치 차단] ${nl.id} issue[${i}].title 불일치: bundle="${bTitle}" vs live="${nl.unitIssues[i].title}"`,
+        );
+      }
+    }
+  }
 
   const nlSheetName = "contact-sheet-live-v2-newsletter.png";
   const dcSheetName = "contact-sheet-live-v2-dealcard.png";
@@ -337,9 +356,9 @@ async function main(): Promise<void> {
     fs.writeFileSync(f.absPath, f.text, "utf8");
   }
 
-  const corruptedEgressMatch = bundleMd.match(/일대,\d|일대\s*㎡|일대\s*[~-]\s*\d+\s*층|샘플동/);
+  const corruptedEgressMatch = bundleMd.match(/일대,\d|일대\s*㎡|일대\s*[~-]\s*\d+\s*층|샘플동|강림역|강림동|중앙대로|남부동/);
   if (corruptedEgressMatch) {
-    console.error(`❌ 반출 번들 과잉 마스킹 어절/수치 훼손 검출: "${corruptedEgressMatch[0]}"`);
+    console.error(`❌ 반출 번들 과잉 마스킹 어절/수치 훼손 또는 가상지명 왜곡 검출: "${corruptedEgressMatch[0]}"`);
     process.exit(1);
   }
 
@@ -348,6 +367,7 @@ async function main(): Promise<void> {
     rootDir,
     packDir,
     writtenFiles: filesToWrite,
+    allowPublicSeoulNewsPlaces: true,
   });
 
   if (!egress.passed) {

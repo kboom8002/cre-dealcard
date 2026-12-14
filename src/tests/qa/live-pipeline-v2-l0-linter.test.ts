@@ -7,7 +7,13 @@ import {
   humanizeBuyerCopy,
   isBodylessNewsStub,
 } from "@/domain/magazine/issue-clustering";
-import { buildDefaultMonthlyGraphicPair } from "@/domain/magazine/monthly-stats-hydration";
+import {
+  buildDefaultMonthlyGraphicPair,
+  hydrateMonthlyChartsFromRpcRows,
+} from "@/domain/magazine/monthly-stats-hydration";
+import { evaluateCreNewsworthiness } from "@/domain/magazine/newsworthiness-gate";
+import { finalizeV7HolisticEdition } from "@/ai/prompts/magazine-newsroom-v7";
+import { scrubPublicNewsTextForEgress } from "@/lib/qa/live-14-council";
 import {
   hasUnanchoredMultiplierClaim,
   isCreRelevantArticle,
@@ -1335,5 +1341,191 @@ describe("Wave 1 SSOT: finalizeDealCardCopyLine & L0 Pre-LLM Linter", () => {
     expect(v6Rules.has("L0-NL-10")).toBe(true); // 외관만 리모델링 & 지하층 CA 확인할 수
     expect(v6Rules.has("L0-NL-12")).toBe(true); // briefing[0] == issue[1] firstSent
     expect(v6Rules.has("L0-NL-13")).toBe(true); // verbatim 10-word copy & factAtomLeak
+  });
+
+  it("v7 Newsroom: 뉴스가치 게이트·Rich Fact-Dossier 범위보존·Holistic 정제·M2 산술분리·신사역 보존·L0-NL-14 전수 검증", () => {
+    // 1) Newsworthiness Gate: 장난감/가챠숍·무신사 뷰티 18억 즉시 차단, R-ONE/ECOS/CRE 대형 이슈 통과
+    expect(
+      evaluateCreNewsworthiness({
+        title: "홍대 연남동 장난감 가게·가챠숍이 다시 번진다",
+        summary: "비주류 취향과 서브컬처 피규어 매장이 소규모 상가에 늘고 있다.",
+        channel: "commercial_trend",
+        publishedAt: "2026-12-13T00:00:00Z",
+      }).passed,
+    ).toBe(false);
+    expect(
+      evaluateCreNewsworthiness({
+        title: "무신사 뷰티 성수 오프라인 매장 개점 한 달 매출 18억",
+        summary: "무신사 뷰티 매장이 개점 한 달 만에 18억 원을 기록했다.",
+        channel: "commercial_trend",
+        publishedAt: "2026-12-13T00:00:00Z",
+      }).passed,
+    ).toBe(false);
+    expect(
+      evaluateCreNewsworthiness(
+        {
+          title: "여의도 오피스 공실 1.19%로 서울 최저, 영등포 상가(17.45%)와 대비",
+          summary: "한국부동산원 R-ONE 2026년 3분기 조사에서 여의도 오피스 공실률은 1.19%로 집계됐다.",
+          source: "공공데이터 분석 · 한국부동산원 R-ONE",
+          channel: "real_estate",
+          licenseKind: "public_stat_open",
+          publishedAt: "2026-12-14T00:00:00Z",
+        },
+        { preferredRegions: ["여의도", "송파구"], audienceRole: "buyer", cadence: "monthly" },
+      ).passed,
+    ).toBe(true);
+
+    // 2) Rich Fact-Dossier: 연준 4.00~4.25% 범위 + 콤마 없는 4자리 숫자(1735가구) 무손실 보존 + 지방 상권 차단
+    const fedAtom = extractStructuredFactAtoms({
+      title: "미 연준 기준금리 0.25%p 인상해 연 4.00~4.25%, 한미 금리차 1%p 확대",
+      summary: "연준이 기준금리를 연 4.00~4.25%로 0.25%p 올리며 내년 2~3차례 추가 인상을 시사했다.",
+      source: "연합인포맥스",
+      channel: "economy_finance",
+    });
+    expect(fedAtom.eventProposition).toContain("4.00~4.25%");
+    expect(fedAtom.metrics.some((m) => /4\.00~4\.25%/.test(m.raw))).toBe(true);
+    expect(fedAtom.scopeNotes.some((s) => /4\.00~4\.25%/.test(s))).toBe(true);
+
+    const sambuAtom = extractStructuredFactAtoms({
+      title: "여의도 삼부아파트, 최고 59층 1735가구로 재건축",
+      summary: "서울 영등포구 여의도 삼부아파트가 최고 59층, 1735가구 규모로 재건축된다.",
+      source: "아시아경제 부동산",
+      channel: "real_estate",
+    });
+    expect(sambuAtom.metrics.some((m) => m.raw === "1735가구")).toBe(true);
+    expect(sambuAtom.metrics.some((m) => m.raw === "735가구")).toBe(false);
+
+    expect(
+      evaluateCreNewsworthiness(
+        {
+          title: "임대료 깎아주고 싶어도 문의가 없다",
+          summary: "전남대 상권 중대형 상가 공실률 39.6%, 전남광주 평균 16.2% 초과",
+          channel: "commercial_trend",
+        },
+        { preferredRegions: ["여의도", "송파구"] },
+      ).passed,
+    ).toBe(false);
+
+    // 3) finalizeV7HolisticEdition: 연준 범위 복원 + bare 금액 완성 + 비분리 공백 + 관련 중복 제거
+    const baseIssue = makeCleanNewsletter().unitIssues[0];
+    const v7Out = finalizeV7HolisticEdition(
+      {
+        headline: "서울 오피스 거래액 2.3조 원",
+        briefingBullets: [
+          "미 연준이 기준금리를 0.25%p 올려 연 4.25%로 인상했습니다.",
+          "서울 오피스 거래대금은 한 달 만에 2조3,000억 원을 넘겼습니다.",
+          "고정금리 전환 조건과 LTV 한도를 사전 점검해야 합니다.",
+        ],
+        issues: [
+          {
+            id: baseIssue.id,
+            title: "재산 관련 세수 관련 3년 연속 1위",
+            factLine: "미 연준이 기준금리를 연 4.25%로 올려 조달 부담이 커졌습니다.",
+            actionLine: "만기 도래 건물주는 차환 스프레드를 미리 비교해 고정금리 비중을 늘려야 합니다.",
+          },
+        ],
+      },
+      [baseIssue],
+      {
+        coverMax: 24,
+        groundingContext: "연준 기준금리 연 4.00~4.25% 목표범위 0.25%p 인상",
+      },
+    );
+    expect(v7Out.headline).toContain("기록");
+    expect(v7Out.briefingBody).toContain("4.00~4.25%");
+    expect(v7Out.briefingBody).toContain("한\u00A0달");
+    expect(v7Out.unitIssues[0].title).not.toMatch(/관련.*관련/);
+    expect(v7Out.unitIssues[0].brief).toContain("4.00~4.25%");
+
+    // 4) M2 RPC Chart Arithmetic Separation: 전월(9월 8건) 대비 -7건 · 6월~9월 월평균 11.8건
+    const m2Charts = hydrateMonthlyChartsFromRpcRows({
+      regionKey: "seongsu",
+      yearMonth: "2026-11",
+      audienceRole: "owner",
+      rpcRows: [
+        { ym: "2026-06", tx_count: 15, gfa_sample_count: 15, land_sample_count: 15, gfa_median_manwon: 7000, land_median_manwon: 9000 },
+        { ym: "2026-07", tx_count: 13, gfa_sample_count: 13, land_sample_count: 13, gfa_median_manwon: 7100, land_median_manwon: 9100 },
+        { ym: "2026-08", tx_count: 11, gfa_sample_count: 11, land_sample_count: 11, gfa_median_manwon: 7200, land_median_manwon: 9200 },
+        { ym: "2026-09", tx_count: 8, gfa_sample_count: 8, land_sample_count: 8, gfa_median_manwon: 7300, land_median_manwon: 9300 },
+        { ym: "2026-10", tx_count: 1, gfa_sample_count: 1, land_sample_count: 1, gfa_median_manwon: null, land_median_manwon: null },
+        { ym: "2026-11", tx_count: 5, gfa_sample_count: 5, land_sample_count: 5, gfa_median_manwon: 7400, land_median_manwon: 9400 },
+      ],
+    });
+    const m2Delta = m2Charts[0].highlightMetric?.deltaText ?? "";
+    expect(m2Delta).toContain("전월(9월 8건) 대비 -7건");
+    expect(m2Delta).toContain("6월~9월 월평균 11.8건");
+    expect(m2Delta).not.toContain("월평균 11.8건 대비 저점(-7건)");
+
+    // 5) scrubPublicNewsTextForEgress: 신사역·도산대로 보존 (강림역 왜곡 0건) + PII/사유건물만 마스킹
+    const scrubbed = scrubPublicNewsTextForEgress(
+      "신사역 일대 120m 완화 및 도산대로 공실 17.40%, 문의 010-1234-5678 웰빙프라자",
+    );
+    expect(scrubbed).toContain("신사역");
+    expect(scrubbed).toContain("도산대로");
+    expect(scrubbed).not.toContain("강림역");
+    expect(scrubbed).not.toContain("010-1234-5678");
+    expect(scrubbed).not.toContain("웰빙프라자");
+
+    // 6) DealBridge v7: DC-GEN2-07 대로변 오피스(프라임 과장 제거), DC-GEN2-05 주차 8대·DC-GEN2-01 주차 6대 보존
+    const ybdComment = finalizeNewsletterDealCommentSSOT("여의도권 오피스 빌딩", {
+      region: "여의도권",
+      gfaPyung: 1850,
+      isCaGatedPrimeAsset: true,
+      audienceRole: "buyer",
+      sourceContext: "영등포구 여의도동 25-11 (CA 체결 후 제공) / 2021년 로비 리모델링 / B1~B4 임대 내역 미확인 / 월세 1억 1,500만",
+    });
+    expect(ybdComment).toContain("여의도권 대로변 오피스");
+    expect(ybdComment).not.toContain("프라임 오피스");
+
+    const hannamComment = finalizeNewsletterDealCommentSSOT("한남동 단독 사옥", {
+      region: "용산구 한남동",
+      hasSelfParking: true,
+      audienceRole: "buyer",
+      sourceContext: "용산구 한남동 / 승강기 유, 자주식 주차 8대 / 전 층 명도 완료로 잔금 후 즉시 사옥 입주 가능",
+    });
+    expect(hannamComment).toContain("자주식 주차 8대");
+
+    // 7) L0-NL-14: 관료체 어미·연준 4.25% 축약·뉴스없는 집합건물 통계·14일간 10건 미출처·관련 중복·프라임 과장 차단
+    const baseNl = makeCleanNewsletter();
+    const deal7 = makeCleanDeal("DC-GEN2-07", {
+      rawWildMemo: "영등포구 여의도동 / 연면적 1,850평 / 1층 은행, 2~12층 법인 만실 (B1~B4 임대 내역 미확인) / CA 체결 후 제공",
+    });
+    const v7BadNl = makeCleanNewsletter("NL-V7-BAD", {
+      rawCandidateArticles: [
+        {
+          id: "fed-1",
+          title: "미 연준 0.25%p 인상해 연 4.00~4.25%",
+          summary: "미 연준이 기준금리를 연 4.00~4.25%로 인상했다.",
+          source: "연합뉴스",
+          publishedAt: "2026-12-12T00:00:00Z",
+          channel: "economy_finance",
+          fetchOrigin: "naver_api",
+        },
+      ],
+      briefingBody: [
+        "• 최근 14일간 10건의 거래가 집계됐습니다.",
+        "• 미 연준이 기준금리를 연 4.25%로 인상했습니다.",
+        "• 임대차 계약 갱신 조건을 미리 점검해야 합니다.",
+      ].join("\n"),
+      unitIssues: [
+        {
+          ...baseNl.unitIssues[0],
+          title: "집합건물 통계, 상가와 주거시설 함께 집계",
+          brief: "집합건물 통계는 아파트와 상가를 함께 집계하는 구조입니다. 보유 건물 여건을 확인할 필요가 있습니다.",
+        },
+        {
+          ...baseNl.unitIssues[1],
+          title: "재산 관련 세수 관련 OECD 1위",
+          brief: "미 연준이 기준금리를 연 4.25%로 인상했습니다. 자금 조달 부담을 살펴볼 필요가 있습니다.",
+        },
+      ],
+      selectedDeals: [{ ...baseNl.selectedDeals[0], id: "DC-GEN2-07" }],
+      dealComments: {
+        "DC-GEN2-07": "여의도권 프라임 오피스로 월 임대료는 1억원대이며 지하층 임대 현황은 미확인입니다.",
+      },
+    });
+    const v7Violations = lintNewsletterRecordV2(v7BadNl, new Map([[deal7.id, deal7]]));
+    const l14Count = v7Violations.filter((v) => v.ruleId === "L0-NL-14").length;
+    expect(l14Count).toBeGreaterThanOrEqual(5);
   });
 });
