@@ -316,7 +316,7 @@ function monthlyChartsHtml(
     .map((c) => {
       const sourceMode = pt(c?.sourceMode, 40);
       const isRef = sourceMode === 'reference_benchmark';
-      const rawAuth = pt(c?.authorityLabel, 80);
+      const rawAuth = pt(c?.authorityLabel, 180);
       const authorityLabel = isRef
         ? rawAuth && !/공공통계|실시간\s*연동\s*대기|표본\s*부족/.test(rawAuth)
           ? rawAuth
@@ -328,7 +328,7 @@ function monthlyChartsHtml(
         title: pt(c?.title, 80),
         value: pt(c?.value, 40),
         label: pt(c?.label, 40),
-        deltaText: pt(c?.deltaText, 60),
+        deltaText: pt(c?.deltaText, 120),
         authorityLabel,
         asOf,
         sourceMode,
