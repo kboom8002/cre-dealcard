@@ -42,6 +42,17 @@ import {
   isLLMMockNotAllowedError,
 } from "@/lib/ai-quota-guard";
 import { toApiError } from "@/lib/api-error";
+import { isV10EnsembleAssembleEnabled } from "@/lib/magazine/send-flags";
+import {
+  loadVerifiedIssueAtoms,
+  loadVerifiedMasterEnsemble,
+} from "@/domain/magazine/v10-ensemble-repository";
+import { assembleBrokerEditionFromEnsemble } from "@/domain/magazine/v10-realtime-assembler";
+import {
+  normalizeV10Cadence,
+  normalizeV10EnsembleRegionKey,
+  resolvePeriodKeyForCadence,
+} from "@/domain/magazine/v10-ensemble-types";
 
 export const maxDuration = 120;
 
@@ -163,6 +174,49 @@ export async function POST(req: NextRequest) {
   const requestedCadence = parsed.data.cadence ?? "monthly";
   const toneStance = parsed.data.toneStance ?? "positive";
   const audienceRole = parsed.data.audienceRole ?? "buyer";
+
+  // v10 Layer C: 사전 검증('verified') 공용 앙상블이 있으면 <1초 실시간 재선별 반환
+  if (
+    isV10EnsembleAssembleEnabled() &&
+    (!parsed.data.excludeEventClusterIds || parsed.data.excludeEventClusterIds.length === 0) &&
+    (!parsed.data.articles || parsed.data.articles.length === 0)
+  ) {
+    try {
+      const v10Cadence = normalizeV10Cadence(requestedCadence);
+      const v10RegionKey = normalizeV10EnsembleRegionKey(preferredRegions);
+      const sb = createServiceClient();
+      const ensemble = await loadVerifiedMasterEnsemble(sb, {
+        cadence: v10Cadence,
+        regionKey: v10RegionKey,
+        audienceRole,
+        toneStance,
+        preferredPeriodKey: resolvePeriodKeyForCadence(v10Cadence),
+      });
+      if (ensemble) {
+        const atoms = await loadVerifiedIssueAtoms(sb, {
+          cadence: v10Cadence,
+          periodKey: ensemble.periodKey,
+          limit: 30,
+        });
+        const assembled = assembleBrokerEditionFromEnsemble({
+          ensemble,
+          atomPool: atoms,
+          preferredRegions,
+          preferredChannels,
+        });
+        if (assembled.unitIssues.length > 0) {
+          return NextResponse.json({
+            ok: true,
+            unitIssues: assembled.unitIssues,
+            envelope: { v10EnsembleMeta: assembled.meta },
+            usedFallback: false,
+          });
+        }
+      }
+    } catch {
+      // v10 미가용 시 기존 실시간 클러스터링/LLM 경로로 무중단 폴백
+    }
+  }
 
   // 직전 3개 발행/초안 호에서 이미 사용한 사건 클러스터를 자동 조회해 호 간 중복 배제
   const recentClusterIds = new Set<string>(parsed.data.excludeEventClusterIds ?? []);

@@ -1,0 +1,190 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { requireBroker } from "@/lib/auth-guard";
+import { createServiceClient } from "@/lib/supabase/service";
+import { isV10EnsembleAssembleEnabled } from "@/lib/magazine/send-flags";
+import { normalizePreferredChannels, normalizePreferredRegions } from "@/domain/magazine/broker-preferences";
+import {
+  loadVerifiedIssueAtoms,
+  loadVerifiedMasterEnsemble,
+} from "@/domain/magazine/v10-ensemble-repository";
+import {
+  assembleBrokerEditionFromEnsemble,
+  customizeSingleSlotWithSlotFreeze,
+} from "@/domain/magazine/v10-realtime-assembler";
+import {
+  normalizeV10Cadence,
+  normalizeV10EnsembleRegionKey,
+  resolvePeriodKeyForCadence,
+} from "@/domain/magazine/v10-ensemble-types";
+import { createModuleLogger } from "@/lib/logger";
+import { toApiError } from "@/lib/api-error";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const maxDuration = 30;
+
+const log = createModuleLogger("api-studio-assemble-edition");
+
+export const assembleEditionRequestSchema = z.object({
+  cadence: z.enum(["daily", "weekly", "monthly", "special"]).optional().default("weekly"),
+  regionFocus: z.string().trim().max(120).optional(),
+  preferredRegions: z.array(z.string().trim().max(40)).max(8).optional(),
+  preferredChannels: z.array(z.string().trim().max(40)).max(5).optional(),
+  audienceRole: z.enum(["buyer", "owner"]).optional().default("buyer"),
+  toneStance: z.enum(["positive", "neutral", "negative"]).optional().default("positive"),
+  voicePreset: z
+    .enum(["calm_advisor", "field_broker", "yield_focused"])
+    .optional()
+    .default("calm_advisor"),
+  isXlarge: z.boolean().optional().default(false),
+  deals: z
+    .array(
+      z.object({
+        id: z.string().max(100),
+        title: z.string().max(200).optional(),
+        region: z.string().max(80).optional(),
+        address: z.string().max(160).optional(),
+        gfaPyung: z.number().optional(),
+        isCaGatedPrimeAsset: z.boolean().optional(),
+        isDevSite: z.boolean().optional(),
+        hasSelfParking: z.boolean().optional(),
+        hasCreditEvidence: z.boolean().optional(),
+        comment: z.string().max(600).optional(),
+        sourceContext: z.string().max(800).optional(),
+      }),
+    )
+    .max(5)
+    .optional(),
+  customSlotEdit: z
+    .object({
+      slotId: z.string().trim().max(64),
+      brokerInstruction: z.string().trim().min(2).max(240),
+    })
+    .optional(),
+});
+
+/**
+ * POST /api/broker/studio/assemble-edition
+ * v10 Layer C: 사전 검증('verified') 공용 앙상블 + 이슈 원자를 1초 미만(LLM 0회)으로 실시간 조립한다.
+ * DB에 아직 verified 앙상블이 없으면 `{ ok: true, assembled: false }`를 반환해 기존 경로로 무중단 폴백한다.
+ */
+export async function POST(req: NextRequest) {
+  const auth = await requireBroker(req);
+  if (auth.error) return auth.error;
+
+  if (!isV10EnsembleAssembleEnabled()) {
+    return NextResponse.json({
+      ok: true,
+      assembled: false,
+      reason: "V10_ENSEMBLE_DISABLED",
+    });
+  }
+
+  let raw: unknown;
+  try {
+    raw = await req.json();
+  } catch {
+    return NextResponse.json(
+      { ok: false, error: { code: "BAD_REQUEST", message: "요청 형식이 올바르지 않습니다." } },
+      { status: 400 },
+    );
+  }
+
+  const parsed = assembleEditionRequestSchema.safeParse(raw);
+  if (!parsed.success) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: {
+          code: "BAD_REQUEST",
+          message: parsed.error.issues[0]?.message ?? "요청 항목이 올바르지 않습니다.",
+        },
+      },
+      { status: 400 },
+    );
+  }
+
+  try {
+    const startedAt = Date.now();
+    const input = parsed.data;
+    const cadence = normalizeV10Cadence(input.cadence);
+    const preferredRegions = normalizePreferredRegions([
+      ...(input.preferredRegions ?? []),
+      ...(input.regionFocus ? [input.regionFocus] : []),
+    ]);
+    const preferredChannels = normalizePreferredChannels(input.preferredChannels);
+    const regionKey = normalizeV10EnsembleRegionKey(preferredRegions, input.regionFocus);
+    const preferredPeriodKey = resolvePeriodKeyForCadence(cadence);
+
+    const supabase = createServiceClient();
+    const ensemble = await loadVerifiedMasterEnsemble(supabase, {
+      cadence,
+      regionKey,
+      audienceRole: input.audienceRole,
+      toneStance: input.toneStance,
+      preferredPeriodKey,
+    });
+
+    if (!ensemble) {
+      return NextResponse.json({
+        ok: true,
+        assembled: false,
+        reason: "NO_VERIFIED_ENSEMBLE",
+        regionKey,
+        cadence,
+      });
+    }
+
+    const atomPool = await loadVerifiedIssueAtoms(supabase, {
+      cadence,
+      periodKey: ensemble.periodKey,
+      limit: 30,
+    });
+
+    let assembled = assembleBrokerEditionFromEnsemble({
+      ensemble,
+      atomPool,
+      preferredRegions,
+      preferredChannels,
+      voicePreset: input.voicePreset,
+      deals: input.deals,
+      isXlarge: input.isXlarge,
+    });
+
+    let customSlotApplied = false;
+    if (input.customSlotEdit) {
+      const slotRes = await customizeSingleSlotWithSlotFreeze({
+        assembled,
+        slotId: input.customSlotEdit.slotId,
+        brokerInstruction: input.customSlotEdit.brokerInstruction,
+        groundingContext: ensemble.groundingContext,
+      });
+      assembled = slotRes.edition;
+      customSlotApplied = slotRes.applied;
+    }
+
+    const totalLatencyMs = Math.max(1, Date.now() - startedAt);
+    assembled.meta.latencyMs = totalLatencyMs;
+
+    log.info("[studio/assemble-edition] Assembled", {
+      cadence,
+      regionKey,
+      ensembleRegion: ensemble.regionKey,
+      audienceRole: input.audienceRole,
+      toneStance: input.toneStance,
+      voicePreset: input.voicePreset,
+      llmCalls: assembled.meta.llmCalls,
+      totalLatencyMs,
+    });
+
+    return NextResponse.json({
+      ok: true,
+      assembled: true,
+      edition: assembled,
+      customSlotApplied,
+    });
+  } catch (err) {
+    return toApiError(err);
+  }
+}

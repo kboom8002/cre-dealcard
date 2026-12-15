@@ -38,6 +38,17 @@ import {
   isLLMMockNotAllowedError,
 } from "@/lib/ai-quota-guard";
 import { toApiError } from "@/lib/api-error";
+import { isV10EnsembleAssembleEnabled } from "@/lib/magazine/send-flags";
+import {
+  loadVerifiedIssueAtoms,
+  loadVerifiedMasterEnsemble,
+} from "@/domain/magazine/v10-ensemble-repository";
+import { assembleBrokerEditionFromEnsemble } from "@/domain/magazine/v10-realtime-assembler";
+import {
+  normalizeV10Cadence,
+  normalizeV10EnsembleRegionKey,
+  resolvePeriodKeyForCadence,
+} from "@/domain/magazine/v10-ensemble-types";
 
 export const maxDuration = 120;
 
@@ -214,6 +225,54 @@ export async function POST(req: NextRequest) {
     ...(input.regionFocus ? [input.regionFocus] : []),
   ]);
   const preferredChannels = normalizePreferredChannels(input.preferredChannels);
+
+  // v10 Layer C: 사전 검증('verified') 공용 앙상블이 있으면 LLM 호출 0회 (<1초)로 즉시 반환
+  if (
+    isV10EnsembleAssembleEnabled() &&
+    !input.attemptSeed &&
+    !input.currentHeadline
+  ) {
+    try {
+      const v10Cadence = normalizeV10Cadence(effectiveCadence);
+      const v10RegionKey = normalizeV10EnsembleRegionKey(preferredRegions, input.regionFocus);
+      const sb = createServiceClient();
+      const ensemble = await loadVerifiedMasterEnsemble(sb, {
+        cadence: v10Cadence,
+        regionKey: v10RegionKey,
+        audienceRole: input.audienceRole ?? "buyer",
+        toneStance: input.toneStance ?? "positive",
+        preferredPeriodKey: resolvePeriodKeyForCadence(v10Cadence),
+      });
+      if (ensemble) {
+        const atoms = await loadVerifiedIssueAtoms(sb, {
+          cadence: v10Cadence,
+          periodKey: ensemble.periodKey,
+          limit: 30,
+        });
+        const assembled = assembleBrokerEditionFromEnsemble({
+          ensemble,
+          atomPool: atoms,
+          preferredRegions,
+          preferredChannels,
+          voicePreset: input.voicePreset ?? "calm_advisor",
+        });
+        return NextResponse.json({
+          ok: true,
+          result: {
+            headline: clampText(assembled.headline, 45, "title"),
+            alternativeHeadlines: assembled.alternativeHeadlines.slice(0, 2),
+            summary: "",
+            briefingTitle: "",
+            briefingBody: assembled.briefingBody,
+          },
+          warnings: [],
+          envelope: { v10EnsembleMeta: assembled.meta },
+        });
+      }
+    } catch {
+      // v10 미가용 시 기존 온디맨드 TF8 경로로 무중단 폴백
+    }
+  }
 
   // 주기별 영속 롤업(`weekly_market_digests` / `monthly_market_snapshots`) 근거 자동 소비
   const cadenceDigest = await loadCadenceDigestContext({

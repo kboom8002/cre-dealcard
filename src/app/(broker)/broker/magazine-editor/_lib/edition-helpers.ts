@@ -553,7 +553,62 @@ export function resolveSendCompletionBanner(params: {
 }
 
 /**
- * AI 핵심 이슈 5선 재구성 API를 호출하고 실패 시 결정론적 클러스터링으로 폴백한다.
+ * v10 Layer C: 사전 검증된 공용 마스터 앙상블 기반 1초 미만 실시간 조합 API를 호출한다.
+ */
+export async function requestV10AssembledEdition(params: {
+  cadence: NewsletterCadence;
+  preferredRegions: readonly string[];
+  preferredChannels: readonly SpecificNewsChannelId[];
+  toneStance?: NewsletterToneStance;
+  audienceRole?: "buyer" | "owner";
+  voicePreset?: "calm_advisor" | "field_broker" | "yield_focused";
+}): Promise<{
+  assembled: boolean;
+  headline?: string;
+  briefingBody?: string;
+  unitIssues?: AxiosUnitIssue[];
+}> {
+  try {
+    const res = await fetch("/api/broker/studio/assemble-edition", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        cadence: params.cadence,
+        preferredRegions: [...params.preferredRegions],
+        preferredChannels: [...params.preferredChannels],
+        toneStance: params.toneStance ?? "neutral",
+        audienceRole: params.audienceRole ?? "buyer",
+        voicePreset: params.voicePreset ?? "calm_advisor",
+      }),
+    });
+    const json = (await res.json().then(
+      (v) => v,
+      () => null,
+    )) as {
+      ok?: boolean;
+      assembled?: boolean;
+      edition?: {
+        headline?: string;
+        briefingBody?: string;
+        unitIssues?: AxiosUnitIssue[];
+      };
+    } | null;
+    if (res.ok && json?.ok && json.assembled && json.edition?.unitIssues?.length) {
+      return {
+        assembled: true,
+        headline: json.edition.headline,
+        briefingBody: json.edition.briefingBody,
+        unitIssues: json.edition.unitIssues,
+      };
+    }
+  } catch {
+    // 폴백 진행
+  }
+  return { assembled: false };
+}
+
+/**
+ * v10 실시간 앙상블 조합을 우선 시도하고, 미가용 시 AI 핵심 이슈 5선 재구성 API → 결정론적 클러스터링 순으로 폴백한다.
  */
 export async function requestAiNewsClusterIssues(params: {
   cadence: NewsletterCadence;
@@ -563,9 +618,23 @@ export async function requestAiNewsClusterIssues(params: {
   newsPool: readonly NewsPoolItem[];
   toneStance?: NewsletterToneStance;
   audienceRole?: "buyer" | "owner";
+  voicePreset?: "calm_advisor" | "field_broker" | "yield_focused";
 }): Promise<{ unitIssues: AxiosUnitIssue[]; isAi: boolean }> {
   const toneStance = params.toneStance ?? "neutral";
   const audienceRole = params.audienceRole ?? "buyer";
+
+  const v10Fast = await requestV10AssembledEdition({
+    cadence: params.cadence,
+    preferredRegions: params.preferredRegions,
+    preferredChannels: params.preferredChannels,
+    toneStance,
+    audienceRole,
+    voicePreset: params.voicePreset,
+  });
+  if (v10Fast.assembled && v10Fast.unitIssues && v10Fast.unitIssues.length > 0) {
+    return { unitIssues: v10Fast.unitIssues, isAi: true };
+  }
+
   try {
     const res = await fetch("/api/broker/studio/ai-news-cluster", {
       method: "POST",

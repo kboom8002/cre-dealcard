@@ -62,6 +62,17 @@ import {
   generatePersonalizedInsert,
   __resetInsertCacheForTests,
 } from './personalized-insert';
+import { isV10EnsembleAssembleEnabled } from '@/lib/magazine/send-flags';
+import {
+  loadVerifiedIssueAtoms,
+  loadVerifiedMasterEnsemble,
+} from './v10-ensemble-repository';
+import { assembleBrokerEditionFromEnsemble } from './v10-realtime-assembler';
+import {
+  normalizeV10Cadence,
+  normalizeV10EnsembleRegionKey,
+  resolvePeriodKeyForCadence,
+} from './v10-ensemble-types';
 
 export { generatePersonalizedInsert, __resetInsertCacheForTests };
 
@@ -1107,8 +1118,52 @@ export const generateWeeklyMagazine = async (params: GenerateWeeklyParams): Prom
       rawPoolItems as unknown as Array<Record<string, unknown>>,
     ) as unknown as NewsPoolItem[];
 
+    // v10 우선 소비: 사전 검증('verified') 공용 앙상블이 있으면 중복 LLM 호출 없이 <0.3초 조립
+    if (isV10EnsembleAssembleEnabled()) {
+      try {
+        const v10Cadence = normalizeV10Cadence(effectiveCadence);
+        const v10RegionKey = normalizeV10EnsembleRegionKey(regions);
+        const ensemble = await loadVerifiedMasterEnsemble(supabase as never, {
+          cadence: v10Cadence,
+          regionKey: v10RegionKey,
+          audienceRole: 'buyer',
+          toneStance: 'neutral',
+          preferredPeriodKey: resolvePeriodKeyForCadence(v10Cadence),
+        });
+        if (ensemble) {
+          const atoms = await loadVerifiedIssueAtoms(supabase as never, {
+            cadence: v10Cadence,
+            periodKey: ensemble.periodKey,
+            limit: 30,
+          });
+          const assembled = assembleBrokerEditionFromEnsemble({
+            ensemble,
+            atomPool: atoms,
+            preferredRegions: regions,
+          });
+          if (assembled.unitIssues.length > 0) {
+            content.unitIssues = assembled.unitIssues;
+            if (assembled.headline.trim().length >= 4) {
+              content.headline = assembled.headline;
+            }
+            if (assembled.briefingBody.trim().length >= 12) {
+              content.briefing = assembled.briefingBody;
+            }
+          }
+        }
+      } catch (v10Err) {
+        log.warn('[weekly-generator] v10 ensemble fast path skipped — falling back to standard path', {
+          v10Err,
+        });
+      }
+    }
+
     // S-C1 카나리 통합 스위치: MAGAZINE_UNIFIED_NEWSROOM_ENABLED=1 일 때 단일 v7 Holistic + L0 14규칙 + Pinpoint 교정 경로 실행
-    if ((process.env.MAGAZINE_UNIFIED_NEWSROOM_ENABLED ?? '').trim() === '1' && rawPoolItems.length > 0) {
+    if (
+      (!content.unitIssues || content.unitIssues.length === 0) &&
+      (process.env.MAGAZINE_UNIFIED_NEWSROOM_ENABLED ?? '').trim() === '1' &&
+      rawPoolItems.length > 0
+    ) {
       try {
         const recentClusterIds = await loadBrokerRecentEventClusterIds(
           supabase,

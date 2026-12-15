@@ -57,6 +57,21 @@ export function isMagazineTrackingEnabled(): boolean {
   return !(v === 'false' || v === '0');
 }
 
+/** v10 Layer C 실시간 마스터 앙상블 조합 활성 여부(기본 true, 'false'/'0' 시 비활성; VITEST 기본 비활성). */
+export function isV10EnsembleAssembleEnabled(): boolean {
+  const v = process.env.V10_ENSEMBLE_ASSEMBLE_ENABLED;
+  if (v === 'false' || v === '0') return false;
+  if (v === 'true' || v === '1') return true;
+  if (process.env.NODE_ENV === 'test' || Boolean(process.env.VITEST)) return false;
+  return true;
+}
+
+/** v10 Layer A/B 사전 배치 생성 크론 활성 여부(기본 true, 'false'/'0' 시 비활성). */
+export function isV10EnsembleBatchEnabled(): boolean {
+  const v = process.env.V10_ENSEMBLE_BATCH_ENABLED;
+  return !(v === 'false' || v === '0');
+}
+
 /** 발송 차단 사유 */
 export type SendBlockReason =
   | 'SEND_DISABLED'
