@@ -496,7 +496,7 @@ export function NewsletterPreviewCard({
         >
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-base font-extrabold text-slate-900">
-              {audienceRole === "owner" ? "인근 참고 사례" : "추천 매물"}
+              {audienceRole === "owner" ? "인근 매물 참고" : "추천 매물"}
             </h3>
             <span className="text-sm font-bold text-slate-600">
               {selectedDeals.length}건

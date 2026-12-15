@@ -435,7 +435,7 @@ export function checkV9SymmetricInvariants(
         exactQuote: t.slice(0, 44),
         message: "개정세법 세수 순증 추계(11조 7,427억 원) 첫 문장에 주요 세목 증감(종부세 약 10.5조 원 증가)이 누락됐습니다.",
         fixInstruction:
-          "'국회예산정책처는 2027~2031년 개정세법 전체 세수 11조 7,427억 원 순증, 종부세 10.5조 원 증가를 추계했습니다.'처럼 60자 이내에 종부세 10.5조 원 증가를 병기하십시오.",
+          "'국회예산정책처는 2027~2031년 개정세법 전체로 세수가 11조 7,427억 원 순증하고 종부세는 10.5조 원 늘 것으로 추계했습니다.'처럼 완결 복문으로 병기하십시오.",
       });
     }
 
@@ -733,7 +733,7 @@ export function checkV9SymmetricInvariants(
         fixInstruction: "'한국 상속·증여세 비중, OECD 1위' 또는 '기준금리 연 3.25%, 빌딩 인수 대출 부담'처럼 담백하게 쓰십시오.",
       });
     }
-    // 다모델 합의 Tier-B 가드 (담보 비중, 이중 동사, 압축 비문, DB 필터 누수, OECD 브리핑 불일치)
+    // 다모델 합의 Tier-B 가드 (담보 비중, 한도(LTV) 혼동, 조사 파괴, 세수 비문, 이중 동사, 압축 비문, DB 필터 누수, OECD 브리핑 불일치)
     if (/담보\s*비중/.test(t)) {
       push({
         slotId: s.slotId,
@@ -741,7 +741,42 @@ export function checkV9SymmetricInvariants(
         severity: "S1",
         exactQuote: "담보 비중",
         message: "비표준 표현 '담보 비중' 또는 가운뎃점 연쇄('담보 비중·고정·변동')가 쓰였습니다.",
-        fixInstruction: "현업 표준어 '대출 한도(LTV), 고정·변동 금리, 잔금 전 금리 확정 시점'으로 교체하십시오.",
+        fixInstruction: "현업 표준어 '대출 가능 금액과 담보인정비율(LTV), 고정·변동 금리, 잔금 전 금리 확정 시점'으로 교체하십시오.",
+      });
+    }
+    const ltvLimitConflation = t.match(/(?:대출\s*)?한도\s*\(\s*(?:LTV|대출\s*한도\s*비율)\s*\)/);
+    if (ltvLimitConflation) {
+      push({
+        slotId: s.slotId,
+        invariantId: "INV-15",
+        severity: "S0",
+        exactQuote: ltvLimitConflation[0],
+        message: `대출 가능 금액(한도)과 담보인정비율(LTV)을 괄호로 동의어 처리('${ltvLimitConflation[0]}')했습니다.`,
+        fixInstruction: "'대출 가능 금액과 담보인정비율(LTV)'로 개념을 분리하십시오.",
+      });
+    }
+    const brokenLtvJosa = t.match(/대출\s*한도\s*비율(?:와|는|가|를)(?=\s|[.,]|$)/);
+    if (brokenLtvJosa) {
+      push({
+        slotId: s.slotId,
+        invariantId: "INV-15",
+        severity: "S0",
+        exactQuote: brokenLtvJosa[0],
+        message: `용어 치환 뒤 받침 조사 교정이 누락돼 한국어 비문('${brokenLtvJosa[0]}')이 노출됐습니다.`,
+        fixInstruction: "'대출 한도 비율과(은/이/을)' 또는 '담보인정비율(LTV)과'로 조사를 교정하십시오.",
+      });
+    }
+    const brokenTaxSentence = t.match(
+      /개정세법\s*전체\s*(?:2027~2031년\s*)?5년간?\s*세수\s*11조\s*7,?427억\s*원\s*순증,\s*종부세/,
+    );
+    if (brokenTaxSentence) {
+      push({
+        slotId: s.slotId,
+        invariantId: "INV-03",
+        severity: "S0",
+        exactQuote: t.slice(0, 44),
+        message: "'개정세법 전체 5년간 세수 ... 순증, 종부세 ...'처럼 주격 조사가 빠지고 쉼표로 절단된 비문입니다.",
+        fixInstruction: "'국회예산정책처는 개정세법 전체로 5년간 세수가 11조 7,427억 원 순증하고, 종부세는 약 10.5조 원 증가할 것으로 추계했습니다.'로 고치십시오.",
       });
     }
     const awkwardR3Phrase = t.match(
@@ -1318,6 +1353,47 @@ export function checkV9SymmetricInvariants(
       }
     }
   }
+  if (/공실|대비/.test(edition.headline)) {
+    const coverRegionGroups: ReadonlyArray<{ label: string; tokens: readonly string[] }> = [
+      { label: "성수(뚝섬)", tokens: ["성수", "뚝섬"] },
+      { label: "청담", tokens: ["청담"] },
+      { label: "신사", tokens: ["신사"] },
+      { label: "압구정", tokens: ["압구정"] },
+      { label: "망원", tokens: ["망원"] },
+      { label: "홍대·합정", tokens: ["홍대", "합정"] },
+      { label: "천호", tokens: ["천호"] },
+      { label: "여의도", tokens: ["여의도"] },
+      { label: "영등포·당산", tokens: ["영등포", "당산"] },
+      { label: "테헤란로", tokens: ["테헤란로"] },
+      { label: "논현·도산", tokens: ["논현", "도산"] },
+      { label: "잠실·송파", tokens: ["잠실", "송파"] },
+      { label: "판교", tokens: ["판교"] },
+      { label: "분당역세권", tokens: ["분당역세권"] },
+    ];
+    const isComparisonCover = /대비/.test(edition.headline);
+    const vacancyIssues = edition.unitIssues.filter((u) => {
+      const txt = `${u.title ?? ""}\n${u.brief ?? ""}`;
+      return /공실/.test(txt) && /\d+\.\d+%/.test(txt);
+    });
+    const vacancyAnchorHaystack = vacancyIssues.map((u) => `${u.title ?? ""}\n${u.brief ?? ""}`).join("\n");
+    if (isComparisonCover && vacancyIssues.length > 0) {
+      for (const grp of coverRegionGroups) {
+        const appearsInCover = grp.tokens.some((tok) => edition.headline.includes(tok));
+        if (!appearsInCover) continue;
+        const appearsInVacancyIssue = grp.tokens.some((tok) => vacancyAnchorHaystack.includes(tok));
+        if (!appearsInVacancyIssue) {
+          push({
+            slotId: "headline",
+            invariantId: "INV-16",
+            severity: "S0",
+            exactQuote: `${edition.headline} (공실 이슈 미언급: ${grp.label})`,
+            message: `표지에 비교 축으로 내건 권역('${grp.label}')의 공실 수치가 본문 공실 이슈 카드에 없어 표지와 본문 비교가 엇갈립니다.`,
+            fixInstruction: `표지 비교 권역('${grp.label}')과 해당 공실률(%)을 공실 이슈 카드에 함께 해설하거나, 표지를 실제 본문 공실 이슈의 비교 권역으로 일치시키십시오.`,
+          });
+        }
+      }
+    }
+  }
   if (/공실과\s*무관/.test(edition.briefingBody) && bullets.length >= 3) {
     push({
       slotId: "briefing[2]",
@@ -1644,7 +1720,7 @@ export function checkV9SymmetricInvariants(
         exactQuote: factLine.slice(0, 36),
         message: `${isXlarge ? "21px 큰글씨 " : ""}이슈 첫 문장(볼드)이 ${factLen}자로 상한(${maxFact}자)을 초과합니다.`,
         fixInstruction: /11조/.test(factLine)
-          ? `반드시 ${maxFact}자 이내로 압축하되 '개정세법', '5년', '11조 7,427억 원', '종부세 10.5조 원 증가'를 모두 포함하십시오(예: '국회예산정책처는 5년 개정세법 세수 11조 7,427억 원 순증, 종부세 10.5조 원 증가를 추계했습니다.').`
+          ? `반드시 ${maxFact}자 이내로 압축하되 '개정세법', '5년', '11조 7,427억 원', '종부세 10.5조 원'을 모두 완결 문장으로 쓰십시오(예: '국회예산정책처는 개정세법 전체로 5년 세수가 11조 7,427억 원 순증하고 종부세는 10.5조 원 늘 것으로 추계했습니다.').`
           : `핵심 기관·시점·필수 수치만 남기고 ${maxFact - 4}자 이내의 간결한 단문 1문장으로 압축하십시오.`,
       });
     }

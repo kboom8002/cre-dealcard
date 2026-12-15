@@ -90,9 +90,9 @@ export const V9_ACTION_ANGLES: Record<V9AudienceRole, Record<V9IssueType, Action
     },
     rate: {
       primary:
-        "인수 금융 조건 비교 — 은행 두 곳 이상에서 대출 견적을 받아 대출 한도(LTV), 고정·변동 금리, 잔금 전 금리 확정 시점을 함께 따져 보기('비교 시 ... 비교'·'대출 ... 대출'·'담보 비중' 금지)",
+        "인수 금융 조건 비교 — 은행 두 곳 이상에서 대출 견적을 받아 대출 가능 금액과 담보인정비율(LTV), 고정·변동 금리, 잔금 전 금리 확정 시점을 함께 따져 보기('비교 시 ... 비교'·'대출 ... 대출'·'담보 비중'·'대출 한도(LTV)' 금지)",
       alt: "기준금리 변동을 반영한 신규 담보대출 견적을 다시 받아 순임대수익 대비 이자 부담을 계산",
-      sample: "인수 대출 견적을 받으실 때 대출 한도(LTV), 고정·변동 금리, 잔금 전 금리 확정 시점을 함께 따져 보실 때입니다.",
+      sample: "인수 대출 견적을 받으실 때 대출 가능 금액과 담보인정비율(LTV), 고정·변동 금리, 잔금 전 금리 확정 시점을 함께 따져 보실 때입니다.",
     },
     tax_holding: {
       primary:
@@ -190,7 +190,7 @@ export const V9_LEXICON_REPLACEMENTS: ReadonlyArray<{ bad: RegExp; standard: str
   { bad: /잠정금리/g, standard: "기업대출금리(잠정)" },
   { bad: /미산출됐습니다/g, standard: "산출하지 못했습니다" },
   { bad: /이자\s*버퍼/g, standard: "이자·운영자금" },
-  { bad: /담보\s*비중/g, standard: "대출 한도(LTV)" },
+  { bad: /담보\s*비중/g, standard: "대출 가능 금액과 담보인정비율(LTV)" },
 ];
 
 /**

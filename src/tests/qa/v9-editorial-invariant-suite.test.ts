@@ -36,6 +36,8 @@ import {
 } from "@/domain/magazine/visual-budget-v9";
 import { buildMonthlyDashboard, deriveDashboardRowsFromIssues } from "@/domain/magazine/monthly-dashboard";
 import { renderMagazineEmail } from "@/domain/magazine/email-template";
+import { humanizeBuyerCopy } from "@/domain/magazine/issue-clustering";
+import { finalizeNewsletterDealCommentSSOT } from "@/domain/magazine/deal-bridge-composer";
 
 function baseSnapshot(overrides: Partial<V9EditionSnapshot> = {}): V9EditionSnapshot {
   return {
@@ -591,5 +593,73 @@ describe("v9 Co-Architect Editorial OS + Claim-IR + Symmetric Invariants + Visua
     expect(m2Rows.C2?.summaryText).toContain("국고채");
     const m2Dash = buildMonthlyDashboard({ flowSummary: "테스트", rowsByCategory: m2Rows });
     expect(m2Dash.checklistRows.some((r) => r.categoryCode === "C2" && r.status !== "소식 없음")).toBe(true);
+  });
+
+  it("R4 자가유입 결함 회귀 방어: LTV 조사·동어반복, W2 표지↔본문 비교축, M2 호가 매물 표기 및 세수 비문", () => {
+    // 1) humanizeBuyerCopy: LTV와 → 대출 한도 비율과, 대출 한도(LTV) → 대출 가능 금액과 대출 한도 비율
+    const ltvParticleFixed = humanizeBuyerCopy("은행별 대출 견적별 LTV와 고정·변동 금리를 비교하세요.");
+    expect(ltvParticleFixed).toContain("대출 한도 비율과");
+    expect(ltvParticleFixed).not.toContain("대출 한도 비율와");
+
+    const ltvConflationFixed = humanizeBuyerCopy("두 은행 견적으로 대출 한도(LTV), 고정·변동 금리를 확인하세요.");
+    expect(ltvConflationFixed).toContain("대출 가능 금액과 대출 한도 비율");
+    expect(ltvConflationFixed).not.toContain("대출 한도(대출 한도 비율)");
+
+    // 2) finalizeNewsletterDealCommentSSOT: M2 신축부지 매물 '매각 사례' 오표기 차단
+    const m2OwnerDealComment = finalizeNewsletterDealCommentSSOT("서울숲권 코너 신축부지입니다.", {
+      region: "서울숲권",
+      isDevSite: true,
+      audienceRole: "owner",
+      sourceContext: "준공업지역 용적률 400% 명도 협의 완료 매가 168억",
+    });
+    expect(m2OwnerDealComment).toContain("매물로 나와 있습니다(호가 기준)");
+    expect(m2OwnerDealComment).not.toContain("매각 사례");
+
+    // 3) checkV9SymmetricInvariants: LTV 혼동·비율와·W2 비교축 이탈·M2 세수 비문 모두 S0 적발
+    const r4Regressions = checkV9SymmetricInvariants(
+      baseSnapshot({
+        cadence: "weekly",
+        headline: "성수(뚝섬) 대비 홍대·합정 공실 8.39%",
+        briefingBody: [
+          "• 한국부동산원 조사에서 망원역 공실률 1.25%와 홍대·합정 8.39%가 대비됐습니다.",
+          "• 한국은행은 11월 기준금리를 0.25%p 올려 연 3.25%로 정했습니다.",
+          "• 국회예산정책처는 개정세법 전체 세수를 추계했습니다.",
+        ].join("\n"),
+        unitIssues: [
+          {
+            id: "reg-1",
+            channel: "commercial_trend",
+            memoTone: "mint",
+            title: "망원역 1.25% 대비 홍대·합정 8.39% 공실 격차",
+            brief:
+              "망원역 중대형 상가 공실률은 1.25%로 홍대·합정(8.39%)보다 낮았습니다. 입지별 공실 추이를 확인하실 때입니다.",
+            sources: ["한국부동산원"],
+          },
+          {
+            id: "reg-2",
+            channel: "economy_finance",
+            memoTone: "amber",
+            title: "기준금리 연 3.25%, 대출 조건 비교",
+            brief:
+              "한국은행은 11월 기준금리를 0.25%p 올려 연 3.25%로 정했습니다. 대출 한도(LTV), 대출 한도 비율와 금리를 비교해 보시기 바랍니다.",
+            sources: ["한국은행"],
+          },
+          {
+            id: "reg-3",
+            channel: "tax_policy",
+            memoTone: "peach",
+            title: "개정세법, 5년간 종부세 10.5조 원 증가 추계",
+            brief:
+              "국회예산정책처는 개정세법 전체 5년간 세수 11조 7,427억 원 순증, 종부세 약 10.5조 원 증가를 추계했습니다. 부속 토지 세 부담을 확인해 보십시오.",
+            sources: ["매일경제"],
+          },
+        ],
+      }),
+    );
+
+    expect(r4Regressions.some((v) => v.invariantId === "INV-16" && v.severity === "S0" && v.message.includes("성수(뚝섬)"))).toBe(true);
+    expect(r4Regressions.some((v) => v.invariantId === "INV-15" && v.severity === "S0" && v.exactQuote === "대출 한도(LTV)")).toBe(true);
+    expect(r4Regressions.some((v) => v.invariantId === "INV-15" && v.severity === "S0" && v.exactQuote === "대출 한도 비율와")).toBe(true);
+    expect(r4Regressions.some((v) => v.invariantId === "INV-03" && v.severity === "S0" && v.message.includes("주격 조사가 빠지고"))).toBe(true);
   });
 });

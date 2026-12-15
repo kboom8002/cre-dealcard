@@ -129,8 +129,13 @@ const STANDARD_CRE_GLOSS_RULES: readonly StandardGlossRule[] = [
   {
     id: 'LTV',
     termRe: /\bLTV\b/,
-    alreadyGlossedRe: /(?:담보인정비율|대출한도비율)\s*\(\s*LTV\s*\)/,
-    replaceFirst: (s) => s.replace(/\bLTV\b/, '담보인정비율(LTV)'),
+    alreadyGlossedRe: /(?:담보인정비율|대출한도비율|대출\s*한도\s*비율)\s*\(\s*LTV\s*\)/,
+    replaceFirst: (s) => {
+      if (/(?:대출\s*)?한도\s*\(\s*LTV\s*\)/.test(s)) {
+        return s.replace(/(?:대출\s*)?한도\s*\(\s*LTV\s*\)/g, '대출 가능 금액과 담보인정비율(LTV)');
+      }
+      return s.replace(/\bLTV\b/, '담보인정비율(LTV)');
+    },
   },
   {
     id: 'DSCR',

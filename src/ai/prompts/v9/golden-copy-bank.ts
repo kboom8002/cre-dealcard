@@ -184,7 +184,7 @@ export const V9_GOLDEN_EDITIONS: readonly GoldenEditionExemplar[] = [
         issueType: "tax",
         ending: "E1",
         title: "개정세법, 5년간 종부세 10.5조 원 증가 추계",
-        factLine: "국회예산정책처는 개정세법 전체로 5년간 세수 11조 7,427억 원 순증, 종부세 약 10.5조 원 증가를 추계했습니다.",
+        factLine: "국회예산정책처는 개정세법 전체로 5년간 세수가 11조 7,427억 원 순증하고, 종부세는 약 10.5조 원 증가할 것으로 추계했습니다.",
         actionLine: "세제 개편 내용이 관심 건물 부속 토지의 세 부담에 미치는 영향을 취득 전 세무사와 확인해 보시길 권합니다.",
       },
     ],
