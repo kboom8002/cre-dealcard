@@ -17,7 +17,7 @@ import { formatShortIssueSource, parseMarketBriefingBullets } from './issue-clus
 import { buildMobileLead60CharHook, glossStandardReaderCopy } from './editorial-copy-contract';
 import { decodeEntities, escapeHtml, safePersonName, safeTemplateVar, stripTags } from '@/lib/magazine/escape';
 import { sanitizeStatutoryField } from '@/lib/legal/broker-statutory-disclosure';
-import { maskAddress } from '@/lib/magazine/pii';
+import { maskAddress } from '@/lib/magazine/pii-mask';
 import { parseIssueDate } from '@/lib/magazine/kst';
 import { resolveEditionPublicDateAndHeader } from '@/lib/magazine/edition-public-date';
 import { clip, formatDateDots, formatDateKo, formatKrwAmount } from './templates/format';

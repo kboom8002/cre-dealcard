@@ -1,4 +1,4 @@
-# 격리 워크트리 프로덕션 빌드 (릴리즈 게이트용)
+﻿# 격리 워크트리 프로덕션 빌드 (릴리즈 게이트용)
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/release/worktree-build.ps1 [-Ref HEAD]
 #
 # 안전 규칙 (2026-10-10 사고 재발 방지):
@@ -11,7 +11,7 @@
 #   이 링크들이 남아 git worktree remove 가 따라 들어가 메인 패키지를 삭제한다.
 #   → 삭제 전에 워크트리 전체의 재분석 지점(정션/심볼릭 링크)을 "들어가지 않고" 링크만 제거하고,
 #     정리 후 메인 node_modules 의 외부 패키지 무결성을 검증한다.
-param([string]$Ref = 'HEAD')
+param([string]$Ref = 'HEAD', [switch]$Webpack)
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $wt = Join-Path $repo '.deploy-check'
@@ -57,8 +57,8 @@ try {
   Set-Location $wt
   cmd /c "mklink /J node_modules `"$repo\node_modules`"" | Out-Null
   Get-ChildItem $repo -Filter '.env*' -File | ForEach-Object { Copy-Item $_.FullName $wt }
-  Write-Output "--- build ($Ref) ---"
-  npm run build
+  Write-Output "--- build ($Ref$(if ($Webpack) { ' --webpack' })) ---"
+  if ($Webpack) { npx next build --webpack } else { npm run build }
   $code = $LASTEXITCODE
   Write-Output "BUILD_EXIT=$code"
 } finally {
