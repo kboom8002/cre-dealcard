@@ -81,7 +81,10 @@ async function main(): Promise<void> {
     }
   }
 
-  const newsletterOnly = process.argv.includes("--newsletter-only");
+  const newsletterOnly =
+    process.argv.includes("--newsletter-only") || process.argv.includes("--newsletters-only");
+  const buildTagArg = process.argv.slice(2).find((a) => a.startsWith("--build-tag="));
+  const explicitBuildTag = buildTagArg ? buildTagArg.slice("--build-tag=".length).trim() : "";
   const l0 = lintLiveDatasetV2(dataset);
   const baseSubset = selectSmartCouncilSubset(dataset, {
     maxCases: 12,
@@ -109,9 +112,11 @@ async function main(): Promise<void> {
   };
 
   const catalog = buildLive14GroundingCatalog(filteredDataset, dataset.dealCardCases);
-  const evaluatedBuild = newsletterOnly
-    ? `cre-live-v8-nl-r4-${resolveGitShortSha()}`
-    : `cre-live-v8-r4-${resolveGitShortSha()}`;
+  const evaluatedBuild =
+    explicitBuildTag ||
+    (newsletterOnly
+      ? `cre-live-v8-nl-r5-${resolveGitShortSha()}`
+      : `cre-live-v8-r5-${resolveGitShortSha()}`);
 
   // v7 R2 Bundle ↔ Live Dataset 전 슬롯 100% 텍스트 일치 잠금 (신사역≠강림역 · 3.5%로 12위≠중심로 위 영구 차단)
   const normEq = (s: string) => s.replace(/\s+/g, " ").trim();
