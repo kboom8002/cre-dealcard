@@ -8,6 +8,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { resolveImLiteRenderRequest } from '@/lib/im-lite/resolve-im-pptx-input';
 import { recordFunnelEvent } from '@/lib/observability/funnel-slo';
 import { createModuleLogger } from '@/lib/logger';
+import {
+  buildExportLeakBlockedPayload,
+  scanHtmlForLeaks,
+  scanPdfBufferForLeaks,
+} from '@/domain/building/mobile-im/export-leak-scanner';
 
 const log = createModuleLogger('im-lite-pdf-route');
 
@@ -28,7 +33,14 @@ export async function GET(
     return resolved.response;
   }
 
-  const { startedAt, pptxInput, effectiveTier, buildingName } = resolved;
+  const {
+    startedAt,
+    pptxInput,
+    effectiveTier,
+    buildingName,
+    disclosurePolicy,
+    disclosureDenyTokens,
+  } = resolved;
 
   try {
     const [{ MobileImPptxRenderer, resolveDeckVisualAssetsForPdf }, { renderPreparedDeckToVectorHtml }, { renderHtmlToVectorPdf }] =
@@ -43,8 +55,40 @@ export async function GET(
     await resolveDeckVisualAssetsForPdf(deck);
 
     const vectorHtml = await renderPreparedDeckToVectorHtml(deck, { embedFonts: true });
+    const htmlScan = scanHtmlForLeaks(vectorHtml, disclosureDenyTokens, disclosurePolicy);
+    if (!htmlScan.ok) {
+      log.warn(
+        {
+          buildingId,
+          errorCode: htmlScan.errorCode,
+          locations: htmlScan.hits.slice(0, 5).map((h) => ({
+            category: h.category,
+            location: h.location,
+          })),
+        },
+        '[PDF] Vector HTML blocked by pre-export disclosure leak scanner',
+      );
+      return NextResponse.json(buildExportLeakBlockedPayload(htmlScan), { status: 422 });
+    }
+
     const slideCount = (vectorHtml.match(/<section class="im-slide-page/g) || []).length;
     const pdfBuffer = await renderHtmlToVectorPdf(vectorHtml);
+
+    const pdfScan = await scanPdfBufferForLeaks(pdfBuffer, disclosureDenyTokens, disclosurePolicy);
+    if (!pdfScan.ok) {
+      log.warn(
+        {
+          buildingId,
+          errorCode: pdfScan.errorCode,
+          locations: pdfScan.hits.slice(0, 5).map((h) => ({
+            category: h.category,
+            location: h.location,
+          })),
+        },
+        '[PDF] Final PDF buffer blocked by disclosure leak scanner',
+      );
+      return NextResponse.json(buildExportLeakBlockedPayload(pdfScan), { status: 422 });
+    }
 
     const safeName =
       buildingName

@@ -16,6 +16,16 @@ import {
   resolveProGrantByAnyId,
   verifyProGrantViewerAccess,
 } from '@/domain/gate/im-pro-grant-service';
+import {
+  extractImDisclosurePolicyFromBody,
+  maskImAddressToDong,
+} from '@/domain/building/mobile-im/disclosure-policy';
+import {
+  buildDisclosureDenyTokens,
+  buildExportLeakBlockedPayload,
+  sanitizeTextWithDisclosurePolicy,
+  scanPptxBufferForLeaks,
+} from '@/domain/building/mobile-im/export-leak-scanner';
 const log = createModuleLogger('route');
 
 export const runtime = 'nodejs';
@@ -275,8 +285,31 @@ export async function GET(
     const phoneLast4 = (grant.requester_phone || '0000').slice(-4);
     const timestamp = new Date().toISOString().slice(0, 16);
 
+    const disclosurePolicy = extractImDisclosurePolicyFromBody(body);
+    const rawDocTitle = doc.title || body.buildingName || 'Mobile IM Pro';
+    const disclosureDenyTokens = buildDisclosureDenyTokens({
+      docBody: body,
+      building,
+      title: rawDocTitle,
+      broker,
+      policy: disclosurePolicy,
+    });
+    const safeDocTitle =
+      sanitizeTextWithDisclosurePolicy(
+        String(rawDocTitle),
+        'title',
+        disclosurePolicy,
+        disclosureDenyTokens,
+      ) ||
+      maskImAddressToDong(rawAddr, disclosurePolicy) ||
+      'Mobile IM Pro';
+
     const result = await renderer.render({
       buildingId,
+      docId: doc.id || buildingId,
+      revisionKey: String(doc.updated_at || body.approved_at || doc.created_at || ''),
+      grantScope: `pro_grant:${effectiveGrantId}`,
+      disclosurePolicy,
       isPro: true, // P-C1 fix: Pro 시퀀스(30~40면) 활성화
       preset,
       posture,
@@ -287,7 +320,7 @@ export async function GET(
       releaseTier: (body.releaseTier as ReleaseTier) || 'decision_im',
       docno: body.docno ?? `IM-${buildingId.substring(0, 6).toUpperCase()}`,
       doc: {
-        title: doc.title || body.buildingName || 'Mobile IM Pro',
+        title: safeDocTitle,
         body,
         sections: body.sections,
       },
@@ -301,6 +334,27 @@ export async function GET(
       supabase,
       logoUrl: body.logoUrl ?? (broker as any)?.logo_url,
     });
+
+    const leakScan = await scanPptxBufferForLeaks(
+      result.buffer,
+      disclosureDenyTokens,
+      disclosurePolicy,
+    );
+    if (!leakScan.ok) {
+      log.warn(
+        {
+          buildingId,
+          grantId: effectiveGrantId,
+          errorCode: leakScan.errorCode,
+          locations: leakScan.hits.slice(0, 5).map((h) => ({
+            category: h.category,
+            location: h.location,
+          })),
+        },
+        '[PPTX Pro] Export blocked by disclosure leak scanner',
+      );
+      return NextResponse.json(buildExportLeakBlockedPayload(leakScan), { status: 422 });
+    }
 
     // 5. Upload to storage (best-effort)
     const ts = Date.now();
@@ -340,7 +394,7 @@ export async function GET(
     }
 
     // 7. Return PPTX
-    const buildingName = doc.title || doc.body?.buildingName || 'Mobile_IM';
+    const buildingName = safeDocTitle || 'Mobile_IM';
     const safeFilename = buildingName.replace(/[^a-zA-Z0-9\u3131-\u318E\u3200-\u321E\uAC00-\uD7A3]/g, '_') + '_Pro.pptx';
 
     return new NextResponse(new Uint8Array(result.buffer), {

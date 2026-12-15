@@ -23,7 +23,7 @@ import { resolveDisplayAreas } from '../binder/display-areas';
 import { parseBrokerParcels, summarizeParcels, type BrokerParcel } from '../../parcel-input';
 import { readBrokerExtras } from '../broker-extras-slides';
 import { REGULATORY_KIND_LABELS } from '../../broker-extras';
-import { SQM_RATIO } from '@/lib/utils/area-conversion';
+import { formatPyeong, SQM_RATIO } from '@/lib/utils/area-conversion';
 import { resolveOverviewSpecs, fmtPct } from '../spec-resolver';
 
 const { C, KR, NUM, M, CW } = L;
@@ -286,14 +286,13 @@ export function buildBasicLandSlideData(params: {
   }
   let areaText = '';
   if (effectiveAreaSqm > 0) {
-    const pyeong = effectiveAreaSqm / 3.305785;
     const multiSuffix =
       parcelSummary.isMulti && parcelSummary.count > 1
         ? parcelSummary.totalAreaM2
           ? ` · ${parcelSummary.count}필지 합계`
           : ` (외 ${parcelSummary.count - 1}필지)`
         : '';
-    areaText = `${fmtNum(effectiveAreaSqm, 1)}㎡ (${fmtNum(pyeong, 1)}평)${multiSuffix}`;
+    areaText = `${fmtNum(effectiveAreaSqm, 1)}㎡ (${formatPyeong(effectiveAreaSqm, 1)}평)${multiSuffix}`;
   }
 
   // 4) 개별공시지가(㎡당)
@@ -878,6 +877,7 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
     bold: true,
   });
 
+  const brokerRegText = String(d.brokerRegulationText || formatBrokerRegulationNotes(d.body) || '').trim();
   const triagedOther = triageLandUseRegulations(confirm);
   if (triagedOther.primaryText || triagedOther.secondaryText) {
     const runs: Array<{ text: string; options?: Record<string, any> }> = [];
@@ -923,7 +923,11 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
       fontSize: isComfort ? 11.0 : 9.8,
     });
   } else {
-    const emptyOther = '별도 지정 행위제한 없음 (공적장부 기준)';
+    const emptyOther = brokerRegText
+      ? '공적장부 원문 대조 필요 (하단 중개인 확인 규제 참조)'
+      : confirm?.source === 'vworld_api' || confirm?.source === 'offline_snapshot'
+        ? '별도 지정 행위제한 없음 (공적장부 기준)'
+        : '토지이용계획확인서 원문 실사 확인 필요';
     planEntries.push({
       label: '다른 법령 등에 따른\n지역·지구등',
       cellContent: emptyOther,
@@ -950,10 +954,9 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
     });
   }
 
-  const brokerRegText = String(d.brokerRegulationText || formatBrokerRegulationNotes(d.body) || '').trim();
   if (brokerRegText) {
     planEntries.push({
-      label: '중개인 확인 규제\n(● 중개인입력)',
+      label: '중개인 제공 규제 사항\n(공적장부 대조 전)',
       cellContent: brokerRegText,
       plainTextForSim: brokerRegText,
       plainLen: brokerRegText.length,
@@ -1099,7 +1102,7 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
         const densityBoxHeader = !hasAnyStatutoryMax
           ? '건축 밀도 · 건축물대장 현황'
           : isExistingOverMaxFar
-            ? '건축 밀도 · 공법 한도 대비 현황 (기축 특례 — 신축 시 현행 한도 적용)'
+            ? '건축 밀도 · 공법 한도 대비 현황 (현황 초과 — 허가 당시 기준 확인 필요)'
             : '건축 밀도 · 공법 한도 대비 현황';
         s.addText(densityBoxHeader, {
           x: leftX + 0.16,
@@ -1316,7 +1319,7 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
     }
   }
   if (!imgPlaced) {
-    s.addText('지적도 · 용도지역도\n(국토교통부 V-World 공간정보)', {
+    s.addText('용도지역·입지 개념도\n(공적 지적도 원문은 실사 단계에서 확인)', {
       x: rightX,
       y: mapY,
       w: rightW,
@@ -1346,14 +1349,17 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
   if (resolvedShares && resolvedShares.length >= 2) {
     const shareLines = resolvedShares.slice(0, 3).map((z: ZoningShareItem) => {
       const pctStr = Number(z.sharePct).toFixed(1);
-      const tot = z.totalAreaSqm && z.totalAreaSqm > 0 ? `총 대지면적 ${fmtNum(z.totalAreaSqm, 1)}㎡ 중 ` : '';
-      return `• ${z.zone}: ${tot}${pctStr}% 구성`;
+      if (z.totalAreaSqm && z.totalAreaSqm > 0) {
+        const partArea = fmtNum(Math.round((z.totalAreaSqm * Number(z.sharePct)) / 100), 0);
+        return `• ${z.zone}: 총 대지면적 ${fmtNum(z.totalAreaSqm, 0)}㎡ 중 ${pctStr}% 구성 (${partArea}㎡)`;
+      }
+      return `• ${z.zone}: ${pctStr}%`;
     });
     const ratioSummary = resolvedShares
       .slice(0, 3)
-      .map((z) => `${z.zone} ${Number(z.sharePct).toFixed(1)}%`)
+      .map((z: ZoningShareItem) => `${z.zone} ${Number(z.sharePct).toFixed(1)}%`)
       .join(' / ');
-    const calloutLines = [...shareLines, `(${ratioSummary})`];
+    const calloutLines = [...shareLines, `비율 구성: ${ratioSummary}`];
     const boxW = 4.10;
     const boxH = 0.24 + calloutLines.length * 0.20;
     const boxX = rightX + rightW - boxW - 0.14;

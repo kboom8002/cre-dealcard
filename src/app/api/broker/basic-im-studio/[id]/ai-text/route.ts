@@ -28,6 +28,11 @@ import {
   polishImCopyWithLexiconSync,
   validateImGeneratedCopy,
 } from '@/domain/building/mobile-im/workspace-ai-enhancer';
+import {
+  auditImCopyLexicon,
+  buildImCopyLexiconPromptGuard,
+  sanitizeImCopyLexicon,
+} from '@/domain/building/mobile-im/im-copy-lexicon-ssot';
 import { createModuleLogger } from '@/lib/logger';
 import {
   buildAiUnavailable503Response,
@@ -123,11 +128,13 @@ function buildDeterministicRefinement(
   const grossArea = pickStr(overrides.grossArea);
 
   const finalize = (draft: string) =>
-    sanitizeRefinedText(
-      polishImCopyWithLexiconSync(draft, {
-        tenantPoolSource,
-        preserveLinesAndMarkdown: true,
-      }),
+    sanitizeImCopyLexicon(
+      sanitizeRefinedText(
+        polishImCopyWithLexiconSync(draft, {
+          tenantPoolSource,
+          preserveLinesAndMarkdown: true,
+        }),
+      ),
     );
 
   if (fieldKey === 'investmentPoint2') {
@@ -157,7 +164,7 @@ function buildDeterministicRefinement(
     }
     if (tone === 'aggressive') {
       return finalize(
-        `${yieldBase ? `현행 수익률 ${yieldBase}에서 ` : ''}${vacancySignal ? `임대차 재편(${vacancySignal}) 및 ` : ''}공실 해소·저평가 호실 재구조화(Re-tenanting) 실행 시 ${yieldStab ? `안정화 수익률 ${yieldStab}까지 상승 여력이 풍부하며, ` : '임대수익 개선 여력이 풍부하며, '}${ask ? `매매가(${ask}) 대비 ` : ''}우수한 가치개선(Value-add) 자본차익이 기대됩니다.`,
+        `${yieldBase ? `현행 수익률 ${yieldBase}에서 ` : ''}${vacancySignal ? `임대차 재편(${vacancySignal}) 및 ` : ''}공실 해소·저평가 호실 재구조화(Re-tenanting) 실행 시 ${yieldStab ? `안정화 수익률 ${yieldStab}까지 개선 여력이 확보되며, ` : '임대수익 개선 여력이 확보되며, '}${ask ? `매매가(${ask}) 대비 ` : ''}단계적인 자산가치 제고가 기대됩니다.`,
       );
     }
     return finalize(
@@ -173,7 +180,7 @@ function buildDeterministicRefinement(
     }
     if (tone === 'aggressive') {
       return finalize(
-        `${transit} 역세권 입지와 ${zoning}의 희소성을 겸비한 핵심 수익형 빌딩입니다.${yieldBase ? ` 현행 ${yieldBase}의 안정적 현금흐름에 더해` : ''}${yieldStab ? ` 리테넌팅 및 임대차 재구조화 시 ${yieldStab}까지 가치개선(Value-add) 수익률 상승이 기대됩니다.` : ' 안정적 임차 재편을 통한 중장기 자산가치 제고가 기대됩니다.'}`,
+        `${transit} 역세권 입지와 ${zoning}의 핵심 입지 요건을 갖춘 수익형 빌딩입니다.${yieldBase ? ` 현행 ${yieldBase}의 안정적 현금흐름에 더해` : ''}${yieldStab ? ` 리테넌팅 및 임대차 재구조화 시 ${yieldStab}까지 수익률 개선이 예상됩니다.` : ' 안정적 임차 재편을 통한 중장기 자산가치 제고가 기대됩니다.'}`,
       );
     }
     return finalize(
@@ -209,7 +216,7 @@ function buildDeterministicRefinement(
       );
     }
     return finalize(
-      `${transit} 역세권 교통망과 풍부한 배후 오피스·주거 수요가 결합된 입지로, 공실 리스크가 낮고 임차인 선호도가 높은 핵심 권역입니다.`,
+      `${transit} 역세권 교통망과 견조한 배후 오피스·주거 수요가 결합된 입지로, 공실 리스크가 낮고 임차인 선호도가 높은 핵심 권역입니다.`,
     );
   }
 
@@ -289,7 +296,7 @@ function buildDeterministicRefinement(
     }
     if (tone === 'aggressive') {
       return finalize(
-        `검증된 입지와 가치개선(Value-add) 잠재력을 갖춘 ${buildingName}의 우선 매수 검토 및 투자의향서(LOI) 제출 관련 사항은 전담 자문팀으로 문의해 주시기 바랍니다.`,
+        `검증된 입지와 운영 수익성 개선 잠재력을 갖춘 ${buildingName}의 우선 매수 검토 및 투자의향서(LOI) 제출 관련 사항은 전담 자문팀으로 문의해 주시기 바랍니다.`,
       );
     }
     return finalize(
@@ -304,7 +311,7 @@ function buildDeterministicRefinement(
     return finalize(`${currentText.trim()} (공적장부 및 현행 계약 기준 확인)`);
   }
   if (tone === 'aggressive') {
-    return finalize(`${currentText.trim()} — 입지 희소성 및 임대차 재구조화를 통한 중장기 가치 제고 기대`);
+    return finalize(`${currentText.trim()} — 핵심 입지 조건 및 임대차 재구조화를 통한 중장기 가치 제고 기대`);
   }
   return finalize(currentText.trim());
 }
@@ -394,6 +401,7 @@ async function tryRefineWithSotaLlm(params: {
     `1. [중개인 현장 팩트 보존]: 중개인이 작성한 현재 초안(currentText)에 구체적 사실(임차 업종·상호, 장기계약 연수, 리모델링 이력, 명도 조건 등)이 있다면 절대 누락하지 말고 핵심 논거로 살려 문장을 다듬으세요.`,
     `2. [암산·날조 금지]: 제공된 [본건 SSOT 제원]과 [중개인 현재 초안]에 없는 숫자(수익률 %, 금액, 평수, 거리, 연도)나 유명 프랜차이즈 상호(스타벅스, 올리브영 등)는 절대 창작하지 마세요.`,
     `3. [표준 CRE 금융 어휘 & 암묵적 페르소나]: '60대 자산가', '은퇴 부부', '법인 대표 맞춤' 등 노골적 독자 지칭을 금지하고, '세입자'→'임차인', '올수리'→'전면 리모델링', '수익 극대화/확실한 수익'→'수익성 제고/예상 현금흐름' 등 표준 CRE 용어를 사용하세요.`,
+    buildImCopyLexiconPromptGuard(),
     `4. ${formatInstruction}`,
     refBlock.postureOverlay ? `\n[포스처 지침]\n${refBlock.postureOverlay}` : '',
     refBlock.fewShotBlock
@@ -467,13 +475,16 @@ async function tryRefineWithSotaLlm(params: {
       tenantPoolSource,
       maxChars: isBulletCallout ? 240 : 220,
     });
+    const lexAudit = auditImCopyLexicon(candidate);
 
-    if (val.ok || attempt === 2) {
-      const polished = sanitizeRefinedText(
-        await polishImCopyWithLexicon(candidate, {
-          tenantPoolSource,
-          preserveLinesAndMarkdown: true,
-        }),
+    if ((val.ok && lexAudit.ok) || attempt === 2) {
+      const polished = sanitizeImCopyLexicon(
+        sanitizeRefinedText(
+          await polishImCopyWithLexicon(candidate, {
+            tenantPoolSource,
+            preserveLinesAndMarkdown: true,
+          }),
+        ),
       );
       if (!polished) return null;
       // 2차 시도 후에도 미근거 숫자가 남아 있으면(평→㎡ 자동 변환 제외) 안전하게 결정론적 폴백으로 이관
@@ -487,7 +498,10 @@ async function tryRefineWithSotaLlm(params: {
     repairFeedback = buildImRepairFeedback({
       ungroundedNumbers: val.ungroundedNumbers,
       fabricatedBrands: val.fabricatedBrands,
-      forbiddenHits: val.forbiddenHits,
+      forbiddenHits: [
+        ...val.forbiddenHits,
+        ...lexAudit.hits.map((h) => `${h.category}:${h.match}`),
+      ],
       lengthNote: val.exceedsLength ? '공백 포함 180자 이내로 간결하게 압축하세요.' : undefined,
     });
   }

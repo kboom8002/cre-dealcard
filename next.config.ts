@@ -126,6 +126,9 @@ const nextConfig: NextConfig = {
     "/api/public/qa-sample-kit": ["./public/test-images/**", "./public/CREDEAL_rentroll_template_v1.5.xlsx"],
     "/api/public/im-lite/**": ["./public/fonts/**"],
     "/api/public/im-lite/*/pdf": ["./node_modules/@sparticuz/chromium/bin/**", "./public/fonts/**"],
+    "/api/public/im-pro/**": ["./public/fonts/**"],
+    "/api/broker/basic-im-studio/**": ["./public/fonts/**"],
+    "/api/broker/pptx-studio/**": ["./public/fonts/**"],
     "/api/**": ["./credeal/ssot/**"],
   },
   async redirects() {

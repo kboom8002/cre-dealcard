@@ -1,4 +1,4 @@
-import type { RentRollRowItem, RentRollStatus } from './tsv-parser';
+import type { RentAmountInputState, RentRollRowItem, RentRollStatus } from './tsv-parser';
 
 export interface RentRollContractRowLike {
   id?: string;
@@ -13,13 +13,17 @@ export interface RentRollContractRowLike {
   contract_group?: string;
   parentContractId?: string;
   parent_contract_id?: string;
-  depositManwon?: number;
-  deposit_manwon?: number;
-  deposit?: number;
-  monthlyRentManwon?: number;
-  rent_manwon?: number;
-  monthlyRent?: number;
-  rent?: number;
+  depositManwon?: number | null;
+  deposit_manwon?: number | null;
+  deposit?: number | null;
+  monthlyRentManwon?: number | null;
+  rent_manwon?: number | null;
+  monthlyRent?: number | null;
+  rent?: number | null;
+  depositInputState?: RentAmountInputState | string;
+  deposit_input_state?: RentAmountInputState | string;
+  monthlyRentInputState?: RentAmountInputState | string;
+  monthly_rent_input_state?: RentAmountInputState | string;
   maintenanceManwon?: number;
   mgmt_fee_manwon?: number;
   maintenance?: number;
@@ -44,6 +48,15 @@ export interface RentRollContractSummary {
   unenteredOccupiedCount: number;
   groupedContractCount: number;
   confirmedRentRollAmountUnits: number;
+  activeLeaseContractCount: number;
+  confirmedDepositContractCount: number;
+  confirmedRentContractCount: number;
+  missingDepositContractCount: number;
+  missingRentContractCount: number;
+  hasAnyMissingDeposit: boolean;
+  hasAnyMissingRent: boolean;
+  hasInvalidAmount: boolean;
+  isYieldComputable: boolean;
   totalDepositManwon: number;
   totalMonthlyRentManwon: number;
   totalMaintenanceManwon: number;
@@ -51,6 +64,35 @@ export interface RentRollContractSummary {
   isFullOccupancyEligible: boolean;
   firstUnenteredOccupiedRowIndex: number | null;
   firstUnenteredOccupiedRowId: string | null;
+  firstMissingFieldTarget: {
+    rowIndex: number;
+    rowId: string | null;
+    field: 'depositManwon' | 'monthlyRentManwon';
+  } | null;
+}
+
+export function resolveRentRollRowAmountState(
+  row: RentRollContractRowLike,
+  field: 'deposit' | 'monthlyRent',
+): RentAmountInputState {
+  const explicit =
+    field === 'deposit'
+      ? row.depositInputState ?? row.deposit_input_state
+      : row.monthlyRentInputState ?? row.monthly_rent_input_state;
+  if (explicit === 'missing' || explicit === 'entered' || explicit === 'invalid') {
+    return explicit;
+  }
+  const raw =
+    field === 'deposit'
+      ? row.depositManwon ?? row.deposit_manwon ?? row.deposit
+      : row.monthlyRentManwon ?? row.rent_manwon ?? row.monthlyRent ?? row.rent;
+  if (raw === null || raw === undefined) return 'missing';
+  if (String(raw).trim() === '') return 'missing';
+  const num = Number(raw);
+  if (!Number.isFinite(num) || num < 0) return 'invalid';
+  if (num > 0) return 'entered';
+  // Literal 0 without explicit inputState cannot distinguish scaffolded defaults from entered 0
+  return 'missing';
 }
 
 export interface DependentMergedContractRowMatch<
@@ -339,6 +381,15 @@ export function summarizeRentRollContracts(
       unenteredOccupiedCount: 0,
       groupedContractCount: 0,
       confirmedRentRollAmountUnits: 0,
+      activeLeaseContractCount: 0,
+      confirmedDepositContractCount: 0,
+      confirmedRentContractCount: 0,
+      missingDepositContractCount: 0,
+      missingRentContractCount: 0,
+      hasAnyMissingDeposit: false,
+      hasAnyMissingRent: false,
+      hasInvalidAmount: false,
+      isYieldComputable: false,
       totalDepositManwon: 0,
       totalMonthlyRentManwon: 0,
       totalMaintenanceManwon: 0,
@@ -346,6 +397,7 @@ export function summarizeRentRollContracts(
       isFullOccupancyEligible: false,
       firstUnenteredOccupiedRowIndex: null,
       firstUnenteredOccupiedRowId: null,
+      firstMissingFieldTarget: null,
     };
   }
 
@@ -355,17 +407,21 @@ export function summarizeRentRollContracts(
     if (pid) referencedParentIds.add(pid);
   }
 
-  // Track which contract groups have positive confirmed amounts so secondary zero/copied rows merge cleanly
+  // Track which contract groups have entered amounts so secondary zero/copied rows merge cleanly
   const groupsWithPositiveAmounts = new Set<string>();
+  const groupsWithDepositEntered = new Set<string>();
+  const groupsWithRentEntered = new Set<string>();
   const allGroups = new Set<string>();
   for (const r of rows) {
     const st = resolveEffectiveRentRollStatus(r);
     const grpKey = getRentRollRowContractGroupKey(r, referencedParentIds);
     if (grpKey) allGroups.add(grpKey);
     if (st === 'occupied' && grpKey) {
-      const dep = getRentRollRowDepositManwon(r);
-      const rent = getRentRollRowMonthlyRentManwon(r);
-      if (dep > 0 || rent > 0) {
+      const depState = resolveRentRollRowAmountState(r, 'deposit');
+      const rentState = resolveRentRollRowAmountState(r, 'monthlyRent');
+      if (depState === 'entered') groupsWithDepositEntered.add(grpKey);
+      if (rentState === 'entered') groupsWithRentEntered.add(grpKey);
+      if (depState === 'entered' || rentState === 'entered') {
         groupsWithPositiveAmounts.add(grpKey);
       }
     }
@@ -386,9 +442,19 @@ export function summarizeRentRollContracts(
   let confirmedRentRollAmountUnits = 0;
   let firstUnenteredOccupiedRowIndex: number | null = null;
   let firstUnenteredOccupiedRowId: string | null = null;
+  let firstMissingFieldTarget: {
+    rowIndex: number;
+    rowId: string | null;
+    field: 'depositManwon' | 'monthlyRentManwon';
+  } | null = null;
+  let hasInvalidAmount = false;
 
   const summedGroupKeys = new Set<string>();
   const countedContractGroups = new Set<string>();
+  const activeLeaseContracts = new Set<string>();
+  const confirmedDepositContracts = new Set<string>();
+  const confirmedRentContracts = new Set<string>();
+  let singletonIdx = 0;
 
   for (const { row: r, inputIndex } of indexedRows) {
     const st = resolveEffectiveRentRollStatus(r);
@@ -396,6 +462,8 @@ export function summarizeRentRollContracts(
     const rent = getRentRollRowMonthlyRentManwon(r);
     const maint = getRentRollRowMaintenanceManwon(r);
     const grpKey = getRentRollRowContractGroupKey(r, referencedParentIds);
+    const depState = resolveRentRollRowAmountState(r, 'deposit');
+    const rentState = resolveRentRollRowAmountState(r, 'monthlyRent');
 
     if (st === 'unconfirmed') {
       unconfirmedUnitCount += 1;
@@ -449,10 +517,35 @@ export function summarizeRentRollContracts(
 
     // st === 'occupied'
     occupiedUnitCount += 1;
-    const hasPositiveAmount = dep > 0 || rent > 0;
+    const contractIdentity = grpKey || `row:${String(r.id ?? '').trim() || `idx-${++singletonIdx}`}`;
+    activeLeaseContracts.add(contractIdentity);
+    if (depState === 'invalid' || rentState === 'invalid') {
+      hasInvalidAmount = true;
+    }
+
+    const rowHasDeposit = depState === 'entered' || Boolean(grpKey && groupsWithDepositEntered.has(grpKey));
+    const rowHasRent = rentState === 'entered' || Boolean(grpKey && groupsWithRentEntered.has(grpKey));
+    if (rowHasDeposit) confirmedDepositContracts.add(contractIdentity);
+    if (rowHasRent) confirmedRentContracts.add(contractIdentity);
+
+    if (!rowHasDeposit && firstMissingFieldTarget === null) {
+      firstMissingFieldTarget = {
+        rowIndex: inputIndex,
+        rowId: String(r.id ?? '').trim() || null,
+        field: 'depositManwon',
+      };
+    } else if (!rowHasRent && firstMissingFieldTarget === null) {
+      firstMissingFieldTarget = {
+        rowIndex: inputIndex,
+        rowId: String(r.id ?? '').trim() || null,
+        field: 'monthlyRentManwon',
+      };
+    }
+
+    const hasEnteredAmount = depState === 'entered' || rentState === 'entered';
     const groupHasAmounts = Boolean(grpKey && groupsWithPositiveAmounts.has(grpKey));
 
-    if (hasPositiveAmount || groupHasAmounts) {
+    if (hasEnteredAmount || groupHasAmounts) {
       confirmedRentRollAmountUnits += 1;
       if (grpKey) {
         if (!countedContractGroups.has(grpKey)) {
@@ -471,15 +564,15 @@ export function summarizeRentRollContracts(
     }
 
     if (grpKey) {
-      if (!summedGroupKeys.has(grpKey) && (hasPositiveAmount || !groupHasAmounts)) {
+      if (!summedGroupKeys.has(grpKey) && (hasEnteredAmount || !groupHasAmounts)) {
         summedGroupKeys.add(grpKey);
-        totalDeposit += dep;
-        totalRent += rent;
+        if (depState === 'entered') totalDeposit += dep;
+        if (rentState === 'entered') totalRent += rent;
         totalMaint += maint;
       }
     } else {
-      totalDeposit += dep;
-      totalRent += rent;
+      if (depState === 'entered') totalDeposit += dep;
+      if (rentState === 'entered') totalRent += rent;
       totalMaint += maint;
     }
   }
@@ -488,6 +581,23 @@ export function summarizeRentRollContracts(
   const totalMonthlyRentManwon = Math.round(totalRent * 10) / 10;
   const totalMaintenanceManwon = Math.round(totalMaint * 10) / 10;
   const annualRentManwon = Math.round(totalMonthlyRentManwon * 12 * 10) / 10;
+  const activeLeaseContractCount = activeLeaseContracts.size;
+  const confirmedDepositContractCount = confirmedDepositContracts.size;
+  const confirmedRentContractCount = confirmedRentContracts.size;
+  const missingDepositContractCount = Math.max(
+    0,
+    activeLeaseContractCount - confirmedDepositContractCount,
+  );
+  const missingRentContractCount = Math.max(
+    0,
+    activeLeaseContractCount - confirmedRentContractCount,
+  );
+  const isYieldComputable =
+    !hasInvalidAmount &&
+    missingDepositContractCount === 0 &&
+    missingRentContractCount === 0 &&
+    (activeLeaseContractCount > 0 || ownerUnitCount > 0 || freeUnitCount > 0 || vacantUnitCount > 0) &&
+    activeLeaseContractCount > 0;
 
   return {
     totalUnitCount: rows.length,
@@ -502,6 +612,15 @@ export function summarizeRentRollContracts(
     unenteredOccupiedCount,
     groupedContractCount: allGroups.size,
     confirmedRentRollAmountUnits,
+    activeLeaseContractCount,
+    confirmedDepositContractCount,
+    confirmedRentContractCount,
+    missingDepositContractCount,
+    missingRentContractCount,
+    hasAnyMissingDeposit: missingDepositContractCount > 0,
+    hasAnyMissingRent: missingRentContractCount > 0,
+    hasInvalidAmount,
+    isYieldComputable,
     totalDepositManwon,
     totalMonthlyRentManwon,
     totalMaintenanceManwon,
@@ -510,8 +629,11 @@ export function summarizeRentRollContracts(
       rows.length > 0 &&
       unconfirmedUnitCount === 0 &&
       vacantUnitCount === 0 &&
-      occupiedUnitCount > 0,
+      occupiedUnitCount > 0 &&
+      missingDepositContractCount === 0 &&
+      missingRentContractCount === 0,
     firstUnenteredOccupiedRowIndex,
     firstUnenteredOccupiedRowId,
+    firstMissingFieldTarget,
   };
 }

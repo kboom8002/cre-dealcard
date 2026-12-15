@@ -596,6 +596,7 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
           양호: { bg: '13243A', border: '315B8A', bar: '60A5FA', pillBg: '1E3A5F', pillFg: 'F8FAFC', dots: '●●●○', ratio: 0.75 },
           보통: { bg: '262012', border: '785D1F', bar: 'FBBF24', pillBg: '6B4E12', pillFg: 'F8FAFC', dots: '●●○○', ratio: 0.50 },
           '보완 필요': { bg: '2C171B', border: '7F343D', bar: 'F87171', pillBg: '7F2626', pillFg: 'F8FAFC', dots: '●○○○', ratio: 0.25 },
+          '확인 필요': { bg: '182032', border: '475569', bar: '94A3B8', pillBg: '334155', pillFg: 'F8FAFC', dots: '—', ratio: 0.0 },
         }
       : editionId === 'heritage_comfort'
         ? {
@@ -603,12 +604,14 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
             양호: { bg: 'FFFDF9', border: '9AAEC4', bar: '1E3A5F', pillBg: '1E3A5F', pillFg: 'FFFFFF', dots: '●●●○', ratio: 0.75 },
             보통: { bg: 'FFFDF9', border: 'C8B48A', bar: '6B4415', pillBg: '6B4415', pillFg: 'FFFFFF', dots: '●●○○', ratio: 0.50 },
             '보완 필요': { bg: 'FFFDF9', border: 'CFA29A', bar: '8B2626', pillBg: '8B2626', pillFg: 'FFFFFF', dots: '●○○○', ratio: 0.25 },
+            '확인 필요': { bg: 'FFFDF9', border: '94A3B8', bar: '64748B', pillBg: '475569', pillFg: 'FFFFFF', dots: '—', ratio: 0.0 },
           }
         : {
             우수: { bg: 'F2F9F8', border: '92C5BF', bar: '0F766E', pillBg: '0F4C5C', pillFg: 'FFFFFF', dots: '●●●●', ratio: 1.0 },
             양호: { bg: 'F4F8FC', border: 'ADC5DE', bar: '2B5B84', pillBg: '1E3A5F', pillFg: 'FFFFFF', dots: '●●●○', ratio: 0.75 },
             보통: { bg: 'FBF8F1', border: 'DFC98B', bar: 'B8860B', pillBg: '8B6508', pillFg: 'FFFFFF', dots: '●●○○', ratio: 0.50 },
             '보완 필요': { bg: 'FDF6F3', border: 'E0B5A2', bar: 'B05A2E', pillBg: '9B3B24', pillFg: 'FFFFFF', dots: '●○○○', ratio: 0.25 },
+            '확인 필요': { bg: 'F8FAFC', border: 'CBD5E1', bar: '64748B', pillBg: '475569', pillFg: 'FFFFFF', dots: '—', ratio: 0.0 },
           };
 
     const axisTitleFs = editionId === 'heritage_comfort' ? 11.0 : 10.2;
@@ -621,8 +624,8 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
       const rowIdx = Math.floor(idx / 2);
       const gx = textX + colIdx * (cardW + gGapX);
       const gy = y + rowIdx * (cardH + gGapY);
-      const gradeLabel = String(item.grade || '보통').trim();
-      const st = signalStyles[gradeLabel] ?? signalStyles['보통'];
+      const gradeLabel = String(item.grade || '확인 필요').trim();
+      const st = signalStyles[gradeLabel] ?? signalStyles['확인 필요'];
       const pillW = gradeLabel.length >= 4 ? 0.94 : 0.68;
       const pillH = 0.25;
       const basisRaw = String(item.basis || '').replace(/…/g, '').trim();
@@ -742,10 +745,14 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
     }
   }
 
-  if (left.source && y <= 6.40) {
+  const locSourceOut =
+    Boolean(macroTransitImg) && !brokerMapDrawn
+      ? '※ 위치 개념도(축척 없음) · 거리·주변 시설 정보 기준'
+      : left.source;
+  if (locSourceOut && y <= 6.40) {
     const noteY = Math.max(y + 0.04, 6.12);
     if (noteY <= 6.45) {
-      L.note(slide, textX, noteY, textW, left.source);
+      L.note(slide, textX, noteY, textW, locSourceOut);
     }
   }
 

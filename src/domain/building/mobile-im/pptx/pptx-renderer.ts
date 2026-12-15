@@ -46,7 +46,7 @@ import { buildYieldSetFromBody } from '../yield-set';
 import { resolveAreaInputUnit } from '../rentroll-meta';
 import { buildRentrollFactsNote } from './binder/rentroll-check-facts';
 import { buildProEvictionData } from './binder/pro-eviction';
-import { summarizeLeaseOccupancy, isNonLeasableLeaseRow } from '../lease-vacancy';
+import { summarizeLeaseOccupancy, isNonLeasableLeaseRow, sumLeasedRentRoll } from '../lease-vacancy';
 import { addFallbackContent, resetFallbackTracker, parseInlineMarkdown } from './pptx-markdown-fallback';
 import { sqmToPyeong, formatPyeong } from '@/lib/utils/area-conversion';
 import { collectBrokerMentionTexts } from './utils/broker-mention-texts';
@@ -68,6 +68,7 @@ import { splitFloorAndUnit } from '../floor-unit-resolver';
 import { parseStationName, formatStationLabel } from './binder/station-name';
 import { sortRentRollTopDown } from './archetypes/a24-rentroll-stacking';
 import {
+  IM_DISCLOSURE_POLICY_IMPL_VERSION,
   extractExplicitImDisclosurePolicyFromBody,
   resolveImDisclosurePolicy,
   type ImDisclosurePolicy,
@@ -291,6 +292,10 @@ export interface MobileImPptxInput {
   landmarkPoolFixture?: import('@/lib/external/landmark-pool').LandmarkPool | null;
   /** UX-05 공개 범위 정책 (live 라우트·명시 입력에서 전달, 미지정 시 pre-policy 오프라인 스냅샷 호환) */
   disclosurePolicy?: ImDisclosurePolicy;
+  /** R2-G04 캐시 격리용 문서·리비전·권한 범위 식별자 */
+  docId?: string;
+  revisionKey?: string;
+  grantScope?: string;
 }
 
 export interface PreparedSlideDeck {
@@ -383,7 +388,7 @@ async function acquirePptxRenderSlot(): Promise<() => void> {
 const MAX_APPROVED_PPTX_CACHE_ENTRIES = 24;
 const approvedPptxBinaryCache = new Map<string, MobileImPptxOutput>();
 
-function computeApprovedRenderCacheKey(input: MobileImPptxInput): string | null {
+export function computeApprovedRenderCacheKey(input: MobileImPptxInput): string | null {
   if (process.env.PPTX_DISABLE_BINARY_CACHE === '1') return null;
   if (process.env.DEPRECATE_LEGACY_WRITES === 'true') return null;
   if (input.grade === 'D') return null;
@@ -393,8 +398,34 @@ function computeApprovedRenderCacheKey(input: MobileImPptxInput): string | null 
   if (!approvedAt) return null;
 
   const ssot = (body.ssot_summary ?? {}) as Record<string, any>;
+  const resolvedDisclosurePolicy = input.disclosurePolicy
+    ? resolveImDisclosurePolicy(input.disclosurePolicy)
+    : extractExplicitImDisclosurePolicyFromBody(body) ?? null;
+  const docId =
+    input.docId ??
+    (input.doc as { id?: string } | undefined)?.id ??
+    body.doc_id ??
+    body.document_id ??
+    null;
+  const revisionKey =
+    input.revisionKey ??
+    body.revision_key ??
+    body.revisionKey ??
+    (input.doc as { updated_at?: string } | undefined)?.updated_at ??
+    body.updated_at ??
+    approvedAt;
+  const grantScope =
+    input.grantScope ??
+    body.grant_scope ??
+    body.grantScope ??
+    (input.isPro ? 'pro_grant' : 'public_lite');
+
   const signaturePayload = {
     buildingId: input.buildingId ?? null,
+    docId,
+    revisionKey,
+    grantScope,
+    policyImplVersion: IM_DISCLOSURE_POLICY_IMPL_VERSION,
     isPro: Boolean(input.isPro),
     preset: input.preset ?? null,
     editorialEdition:
@@ -411,7 +442,7 @@ function computeApprovedRenderCacheKey(input: MobileImPptxInput): string | null 
     hasViolation: Boolean(input.hasViolation),
     hasJointCollateral: Boolean(input.hasJointCollateral),
     releaseTier: input.releaseTier ?? null,
-    disclosurePolicy: input.disclosurePolicy ?? extractExplicitImDisclosurePolicyFromBody(body) ?? null,
+    disclosurePolicy: resolvedDisclosurePolicy,
     docno: input.docno ?? body.docno ?? null,
     title: input.doc?.title ?? body.buildingName ?? null,
     approvedAt,
@@ -763,10 +794,13 @@ export class MobileImPptxRenderer {
         dataMap['cover'].address = dualAddrForDeck.singleLine || ssotCover.address || input.doc.body?.resolved_address || '';
         const manuallyOverriddenCover = Boolean(input.doc.body?.manual_cover_title || input.doc.body?.cover_title_override);
         if (!manuallyOverriddenCover && (!rawCoverTitle || /기타|매각|Basic IM|^$/i.test(rawCoverTitle) || !/\d+\s*(?:억|만)/.test(rawCoverTitle))) {
+          const rawBldgNm = String(ssotCover.building_name ?? input.doc.body?.building_name ?? input.building?.building_name ?? enrichment?.buildingRegister?.bldNm ?? '');
+          const coverTitleSource = `${dataMap['cover'].address || ''} ${rawBldgNm}`;
+          const devPurpose = /개발\s*부지/.test(coverTitleSource) ? '' : '신축부지';
           const formattedTitle = formatBasicCoverTitle({
             address: dataMap['cover'].address || input.building?.address || input.doc.body?.heroCard?.address,
             buildingName: ssotCover.building_name ?? input.doc.body?.building_name ?? input.building?.building_name ?? enrichment?.buildingRegister?.bldNm,
-            mainPurpose: normalizedCoverAssetType || ssotCover.main_purpose || enrichment?.buildingRegister?.mainPurpose,
+            mainPurpose: posture === 'development' ? devPurpose : (normalizedCoverAssetType || ssotCover.main_purpose || enrichment?.buildingRegister?.mainPurpose),
             askingPriceManwon: Number(ssotCover.asking_price_manwon ?? input.doc.body?.asking_price_manwon ?? 0) || undefined,
           });
           if (formattedTitle) {
@@ -838,7 +872,7 @@ export class MobileImPptxRenderer {
           ['대지면적', fmtArea(ssot.land_area_sqm || br.platArea || heroCard.landAreaM2 || bldg.land_area_sqm)],
           ['지목', ssot.land_category || br.jimok || '-'],
           ['건축면적', fmtArea(overviewSpecs.archArea)],
-          ['연면적', fmtArea(ssot.total_gross_area_sqm || heroCard.totalGrossAreaSqm || bldg.total_area_sqm)],
+          [posture === 'development' ? '기존 연면적' : '연면적', fmtArea(ssot.total_gross_area_sqm || heroCard.totalGrossAreaSqm || bldg.total_area_sqm)],
           ...specHeadRows, // 용도지역 / 건폐율·용적률(현황+법정) / 사용승인일 / 층수 (알 수 없으면 행 생략)
           (() => {
             // D4: 건축물대장(br) 값 우선 → 기존 SSoT/hero/bldg 체인 → 중개인 입력(fallback). 전부 없으면 undefined → '-'
@@ -1046,7 +1080,7 @@ export class MobileImPptxRenderer {
               Number.isFinite(devMaxFar) &&
               devMaxFar > 0
             ) {
-              bldgRows.push(['허가 용적률', `${devMaxFar.toLocaleString()}% (● 중개인입력)`]);
+              bldgRows.push(['허가 용적률', `${devMaxFar.toLocaleString()}% (중개인 제공)`]);
             }
             const rawDevUse = String(devSpec.use ?? devSpec.targetUse ?? '').trim();
             const DEV_USE_KO: Record<string, string> = {
@@ -1059,7 +1093,7 @@ export class MobileImPptxRenderer {
             };
             const devUseLabel = rawDevUse ? (DEV_USE_KO[rawDevUse.toLowerCase()] ?? rawDevUse) : '';
             if (!existingLabels.has('주용도') && !existingLabels.has('계획 주용도') && devUseLabel) {
-              bldgRows.push(['계획 주용도', `${devUseLabel} (● 중개인입력)`]);
+              bldgRows.push(['계획 주용도', `${devUseLabel} (중개인 제공)`]);
             }
             const devTargetPy = Number(devSpec.targetScalePyeong ?? devSpec.targetScalePyung ?? bldg.layers?.planned_floor_area_pyung);
             if (
@@ -1068,7 +1102,7 @@ export class MobileImPptxRenderer {
               Number.isFinite(devTargetPy) &&
               devTargetPy > 0
             ) {
-              bldgRows.push(['목표 신축규모', `약 ${devTargetPy.toLocaleString()}평 (● 중개인입력)`]);
+              bldgRows.push(['목표 신축규모', `약 ${devTargetPy.toLocaleString()}평 (중개인 제공)`]);
             }
           }
 
@@ -1415,6 +1449,7 @@ export class MobileImPptxRenderer {
             deckDisclosurePolicy,
             input.doc.body as Record<string, unknown> | undefined,
             input.building as Record<string, unknown> | undefined,
+            input.broker as Record<string, unknown> | undefined,
           );
         }
 
@@ -1472,6 +1507,16 @@ export class MobileImPptxRenderer {
           if (factsNote) rrData.rentrollFactsNote = factsNote;
           if (isBasicPreset && input.doc.body?.show_stacking_plan !== true) {
             rrData.hideStackingPlan = true;
+          }
+          if (posture === 'owner_occupied' && Array.isArray(input.doc.body?.floor_leases)) {
+            const ownerOcc = summarizeLeaseOccupancy((input.doc.body.floor_leases as any[]).filter(Boolean));
+            if (ownerOcc.leased === 0 && ownerOcc.vacant === 0) {
+              rrData.kicker = 'OCCUPANCY & HANDOVER';
+              rrData.title = '층별 점유 및 인도 현황';
+              rrData.overrideHeaderTitle = true;
+              rrData.isOwnerOccupiedOnly = true;
+              rrData.summaryUnitCountLabel = '전 층 매도인 자가사용 (인도 협의)';
+            }
           }
         }
 
@@ -1608,6 +1653,8 @@ export class MobileImPptxRenderer {
         content: '',
         tables: [],
         metrics: {},
+        posture,
+        isBlind: Boolean(input.doc.body?.is_blind || input.doc.body?.blind),
         disclaimer: disclaimerText,
         footerText: [companyName, docno].filter(Boolean).join(' · '),
         logoUrl: input.logoUrl,
@@ -1638,6 +1685,15 @@ export class MobileImPptxRenderer {
       if (isBasicPreset) {
         dataMap['closing'].title = '문의 및 유의사항';
         (dataMap['closing'] as any).isBasicIm = true;
+        const closingLeases = Array.isArray(input.doc.body?.floor_leases) ? input.doc.body.floor_leases : [];
+        const closingOcc = closingLeases.length > 0 ? summarizeLeaseOccupancy(closingLeases.filter(Boolean)) : null;
+        const isAllVacantClosing = Boolean(
+          closingOcc &&
+          closingOcc.leased === 0 &&
+          closingOcc.vacant > 0 &&
+          Number(input.doc.body?.ssot_summary?.monthly_rent_total_manwon ?? 0) === 0,
+        );
+        (dataMap['closing'] as any).isAllVacant = isAllVacantClosing;
         (dataMap['closing'] as any).closingLine = readBrokerExtras(input.doc.body)?.closing_line ?? '';
         // 실제 DB 값만 사용 — 부재 필드는 '' → A10이 해당 행 생략 (Rule 34/37: 더미 플레이스홀더 금지)
         dataMap['closing'].brokerContact = {
@@ -1675,14 +1731,16 @@ export class MobileImPptxRenderer {
       const photos = rawPhotos.filter((p: any) => typeof p?.url === 'string' && !p.url.toLowerCase().endsWith('.wdp')
         && p.excluded !== true
         && !GALLERY_EXCLUDE_CATEGORIES.has(String(p.category || p.type || '').toLowerCase()));
+      const galUrls = (gallerySpecs[0]?.photos.map(p => p.url) || (rawPhotos.length > 0 ? photos.map((p: any) => p.url) : photoUrls)).filter((u: string) => !u?.toLowerCase().endsWith('.wdp'));
+      const galPhotos = (gallerySpecs[0]?.photos || photos).filter((p: any) => !p?.url?.toLowerCase().endsWith('.wdp'));
       dataMap['gallery'] = {
-        title: gallerySpecs[0]?.title || '건물 사진',
-        kicker: gallerySpecs[0]?.kicker || 'GALLERY',
+        title: (galPhotos.length === 0 && galUrls.length === 0) ? '현장 실사 안내' : (gallerySpecs[0]?.title || '현장 사진'),
+        kicker: (galPhotos.length === 0 && galUrls.length === 0) ? 'SITE INSPECTION' : (gallerySpecs[0]?.kicker || 'GALLERY'),
         content: '',
         tables: [],
         metrics: {},
-        photoUrls: (gallerySpecs[0]?.photos.map(p => p.url) || (rawPhotos.length > 0 ? photos.map((p: any) => p.url) : photoUrls)).filter((u: string) => !u?.toLowerCase().endsWith('.wdp')),
-        photos: (gallerySpecs[0]?.photos || photos).filter((p: any) => !p?.url?.toLowerCase().endsWith('.wdp')),
+        photoUrls: galUrls,
+        photos: galPhotos,
         layout: gallerySpecs[0]?.layout,
       };
 
@@ -1692,33 +1750,37 @@ export class MobileImPptxRenderer {
         const fin = input.doc.body?.financials as Record<string, any> | undefined;
         const hasSsotYield = fin?.grossYieldOnEquity != null && Number.isFinite(fin.grossYieldOnEquity);
 
-        // --- Fallback: 기존 자체 계산 로직 (기존 DB 문서 하위 호환) ---
+        // D10: 단일 YieldSet — 요약 슬라이드(heroCard.capRateBase)와 같은 body.financials / ssot / floor_leases 원천에서 읽는다.
+        const yieldSet = buildYieldSetFromBody(input.doc.body as Record<string, any>);
         const ssot = input.doc.body?.ssot_summary ?? {};
         const askManwon = Number(ssot.asking_price_manwon ?? input.doc.body?.asking_price_manwon ?? 0);
-        const depositKrw = Number(ssot.total_deposit_manwon ?? 0) * 10000;
-        const monthlyRentKrw = Number(ssot.monthly_rent_total_krw ?? 0);
-        const annualRentKrw = monthlyRentKrw * 12;
+        const rawDepositKrw =
+          yieldSet.assumptions.depositKrw > 0
+            ? yieldSet.assumptions.depositKrw
+            : Number(ssot.total_deposit_manwon ?? ssot.deposit_total_manwon ?? 0) * 10_000;
+        const rawMonthlyRentKrw = Number(
+          ssot.monthly_rent_total_krw ??
+            (ssot.monthly_rent_total_manwon != null ? Number(ssot.monthly_rent_total_manwon) * 10_000 : 0),
+        );
+        const effectiveAnnualRentKrw =
+          yieldSet.annualRentKrw > 0
+            ? yieldSet.annualRentKrw
+            : (hasSsotYield && fin?.annualRentBil)
+              ? fin.annualRentBil * 1_0000_0000
+              : rawMonthlyRentKrw * 12;
+        const leasesForYield = ((input.doc.body?.floor_leases || []) as Record<string, any>[]).filter(Boolean);
+        const occForYield = leasesForYield.length > 0 ? summarizeLeaseOccupancy(leasesForYield) : null;
         let vacPct = Number(ssot.vacancy_pct ?? 0);
-        // floor_leases에서 공실률 직접 산출 (ssot_summary.vacancy_pct 미설정 방어)
-        if (vacPct === 0 && input.doc.body?.floor_leases?.length) {
-          const leases = ((input.doc.body.floor_leases || []) as Record<string, any>[]).filter(Boolean);
-          // 점유 상태 SSOT(lease-vacancy): 자가사용은 공실·분모에서 제외, 월세 0 추정 공실 오판 방지
-          const occ = summarizeLeaseOccupancy(leases);
-          if (occ.vacant > 0 && occ.vacancyPct != null) {
-            vacPct = occ.vacancyPct;
-          }
+        if (vacPct === 0 && occForYield && occForYield.vacant > 0 && occForYield.vacancyPct != null) {
+          vacPct = occForYield.vacancyPct;
         }
         const askKrw = askManwon * 10000;
-        const denominator = askKrw - depositKrw;
-        const rawCapRateAsIs = (denominator > 0 && Number.isFinite(denominator) && Number.isFinite(annualRentKrw))
-          ? (annualRentKrw / denominator * 100)
+        const denominator = askKrw - rawDepositKrw;
+        const rawCapRateAsIs = (denominator > 0 && Number.isFinite(denominator) && Number.isFinite(effectiveAnnualRentKrw))
+          ? (effectiveAnnualRentKrw / denominator * 100)
           : 0;
         const fallbackCapRateAsIs = Number.isFinite(rawCapRateAsIs) && rawCapRateAsIs > 0 ? rawCapRateAsIs : 0;
 
-        // D10: 단일 YieldSet — 요약 슬라이드(heroCard.capRateBase)와 같은 body.financials에서 값·가정을 읽는다.
-        //   안정화 수익률 = (a) 실제 공실·자가사용 면적 × 중개인 목표임대료 (입력·면적이 있을 때만), 아니면
-        //   (b) '공실충당 N% 제외 기준 (참고)' — 시세 임대를 가정했다는 문구는 계산이 뒷받침할 때만 표기한다.
-        const yieldSet = buildYieldSetFromBody(input.doc.body as Record<string, any>);
         const capRateAsIs = yieldSet.grossYieldNetOfDeposit ?? (hasSsotYield ? fin!.grossYieldOnEquity : fallbackCapRateAsIs);
         const capRateStabilized = yieldSet.stabilized?.value;
 
@@ -1728,10 +1790,11 @@ export class MobileImPptxRenderer {
           content: '',
           tables: [],
           metrics: {},
-          annualRent: (hasSsotYield && fin?.annualRentBil) ? fin.annualRentBil * 1_0000_0000 : annualRentKrw,
-          totalDeposit: depositKrw,
+          annualRent: effectiveAnnualRentKrw,
+          totalDeposit: rawDepositKrw,
           askingPrice: askKrw,
           vacancyPct: vacPct,
+          leasedUnitCount: occForYield?.leased ?? (effectiveAnnualRentKrw > 0 ? 1 : 0),
           capRateAsIs,
           capRateStabilized,
           // D10: 목표임대료 계산이 실제로 뒷받침할 때만 캡션 존재 (공실충당 기준(참고)에는 캡션 없음)
@@ -1886,7 +1949,7 @@ export class MobileImPptxRenderer {
           autoStats.push({
             label: '현행 임대수익률',
             value: `${asIsPct.toFixed(2)}%`,
-            ...(stabilizedSub ? { sub: stabilizedSub } : {}),
+            sub: stabilizedSub ?? '운영비 차감 전 · 보증금 승계',
           });
         } else if (autoYs.stabilized && autoYs.stabilized.kind !== 'reserve_excluded' && autoYs.stabilized.value > 0) {
           autoStats.push({
@@ -1894,43 +1957,147 @@ export class MobileImPptxRenderer {
             value: `${autoYs.stabilized.value.toFixed(2)}%`,
             sub: '추정치 · 증빙 필요',
           });
+        } else if (posture === 'income' || posture === 'trading') {
+          const vacCheck = Number(ssot.vacancy_pct ?? 0);
+          if (vacCheck >= 100) {
+            autoStats.push({ label: '현행 임대수입', value: '없음 (전층 공실)' });
+          }
         }
         const gfaNum = Number(ssot.total_gross_area_sqm ?? bldg.total_gross_area_sqm ?? enrichment?.buildingRegister?.totalArea ?? enrichment?.buildingRegister?.totArea ?? 0);
-        if (Number.isFinite(gfaNum) && gfaNum > 0) {
+        if (Number.isFinite(gfaNum) && gfaNum > 0 && posture !== 'development') {
           autoStats.push({ label: '연면적', value: `${Number(gfaNum.toFixed(1)).toLocaleString()}㎡` });
-        } else if (ssot.size_signal) {
+        } else if (posture !== 'development' && ssot.size_signal) {
           autoStats.push({ label: '연면적', value: ssot.size_signal });
-        } else if (bldg.total_area_pyeong) {
+        } else if (posture !== 'development' && bldg.total_area_pyeong) {
           autoStats.push({ label: '연면적', value: `${bldg.total_area_pyeong}평` });
         }
         const landNum = Number(ssot.land_area_sqm ?? ssot.plat_area_sqm ?? bldg.land_area_sqm ?? enrichment?.buildingRegister?.platArea ?? 0);
         if (Number.isFinite(landNum) && landNum > 0) {
           autoStats.push({ label: '대지면적', value: `${Number(landNum.toFixed(1)).toLocaleString()}㎡` });
         }
+        if (posture === 'development') {
+          const askForDev = Number(ssot.asking_price_manwon ?? input.doc.body?.asking_price_manwon ?? 0);
+          if (askForDev > 0 && landNum > 0) {
+            const devLandPyMan = Math.round(askForDev / sqmToPyeong(landNum));
+            autoStats.push({
+              label: '토지 평당 매매가',
+              value: devLandPyMan >= 10_000 ? `${(devLandPyMan / 10_000).toFixed(2)}억/평` : `${devLandPyMan.toLocaleString('ko-KR')}만/평`,
+            });
+          }
+          const parcelsArr = Array.isArray(input.doc.body?.parcels) ? input.doc.body.parcels : [];
+          const zoningStr = String(ssot.zoning ?? bldg.zoning ?? ssot.use_zone ?? bldg.use_zone ?? '').trim();
+          if (parcelsArr.length > 1 || zoningStr) {
+            autoStats.push({
+              label: '필지 · 용도지역',
+              value: parcelsArr.length > 1 ? `${parcelsArr.length}필지 통합` : zoningStr,
+              ...(parcelsArr.length > 1 && zoningStr ? { sub: zoningStr } : {}),
+            });
+          }
+          const devFeas = (input.doc.body?.dev_feasibility ?? input.doc.body?.developmentSpec ?? {}) as Record<string, any>;
+          const farTarget = Number(devFeas.target_far_pct ?? devFeas.max_far_pct ?? devFeas.maxFAR ?? 0);
+          if (farTarget > 0) {
+            autoStats.push({
+              label: '검토 용적률 (미확정)',
+              value: `${farTarget}%`,
+              sub: '인허가 확인 필요',
+            });
+          }
+          const targetGfaPy = Number(devFeas.target_gfa_pyeong ?? devFeas.targetScalePyeong ?? 0);
+          if (targetGfaPy > 0) {
+            autoStats.push({
+              label: '계획 신축 연면적',
+              value: `약 ${Math.round(targetGfaPy).toLocaleString('ko-KR')}평`,
+              sub: '지하층 포함 검토안',
+            });
+          } else if (Number.isFinite(gfaNum) && gfaNum > 0) {
+            autoStats.push({ label: '현황 연면적', value: `${Number(gfaNum.toFixed(1)).toLocaleString()}㎡` });
+          }
+        }
+        if (posture === 'operating') {
+          const hotel = resolveHotelOperating(input.doc.body, input.building);
+          if (Number(hotel.total_rooms) > 0) {
+            autoStats.push({ label: '총 객실 수', value: `${hotel.total_rooms}실` });
+          }
+          if (Number(hotel.adr_krw) > 0) {
+            autoStats.push({
+              label: 'ADR (판매객실 평균요금)',
+              value: `${Number(hotel.adr_krw).toLocaleString('ko-KR')}원`,
+              sub: '최근 12개월 · 운영사 제공(미검증)',
+            });
+          }
+          if (hotel.occupancy_rate_pct != null && Number.isFinite(Number(hotel.occupancy_rate_pct))) {
+            autoStats.push({
+              label: 'OCC (가동률)',
+              value: `${hotel.occupancy_rate_pct}%`,
+              sub: '최근 12개월 · 운영사 제공(미검증)',
+            });
+          }
+          if (Number(hotel.revpar_krw) > 0) {
+            autoStats.push({ label: 'RevPAR (가용객실당 매출)', value: `${Number(hotel.revpar_krw).toLocaleString('ko-KR')}원` });
+          }
+          if (hotel.gop_margin_pct != null && Number.isFinite(Number(hotel.gop_margin_pct))) {
+            autoStats.push({ label: '영업이익률', value: `${hotel.gop_margin_pct}%` });
+          }
+          if (hotel.operator_name) {
+            autoStats.push({ label: '운영사', value: String(hotel.operator_name) });
+          }
+        }
         const askMan = Number(ssot.asking_price_manwon ?? input.doc.body?.asking_price_manwon ?? 0);
-        const depMan = Number(ssot.total_deposit_manwon ?? 0);
-        if (Number.isFinite(askMan) && askMan > 0 && Number.isFinite(depMan) && askMan > depMan) {
+        const depMan = Math.round(autoYs.assumptions.depositKrw / 10_000);
+        if (posture !== 'owner_occupied' && Number.isFinite(askMan) && askMan > 0 && depMan > 0 && askMan > depMan) {
           const eqMan = askMan - depMan;
           autoStats.push({
-            label: '실투자금',
+            label: '보증금 차감 매입가',
             value:
               eqMan >= 10000
                 ? `${Number((eqMan / 10000).toFixed(1)).toLocaleString('ko-KR', { maximumFractionDigits: 1 })}억원`
                 : `${eqMan.toLocaleString()}만원`,
           });
         }
-        // G-02: 사옥형 공실률 카드 압축 — 긴 vacancy_signal 대신 간결 텍스트
+        // G-02: 사옥형 점유 현황 — 공실률이 아닌 소유자 사용 여부 표시
         if (posture === 'owner_occupied') {
           const vacVal = Number(ssot.vacancy_pct ?? 0);
-          autoStats.push({ label: '공실 현황', value: vacVal === 0 ? '사옥 자가사용' : `${vacVal}%` });
-        } else if (ssot.vacancy_signal) {
-          autoStats.push({ label: '공실 현황', value: ssot.vacancy_signal });
-        } else if (ssot.vacancy_pct != null) {
-          autoStats.push({ label: '공실 현황', value: `${Number(Number(ssot.vacancy_pct).toFixed(1))}%` });
+          autoStats.push({ label: '점유 현황', value: vacVal === 0 ? '매도인 자가사용' : `${vacVal}%` });
+        } else if (posture !== 'operating' && posture !== 'development') {
+          if (ssot.vacancy_signal) {
+            autoStats.push({ label: '공실 현황', value: ssot.vacancy_signal });
+          } else if (ssot.vacancy_pct != null) {
+            const vacVal = Number(Number(ssot.vacancy_pct).toFixed(1));
+            if (vacVal >= 100 && !autoStats.some((s) => s.label === '현행 임대수입')) {
+              autoStats.push({ label: '공실 현황', value: '100% 공실' });
+            } else if (vacVal < 100) {
+              autoStats.push({ label: '공실 현황', value: `${vacVal}%` });
+            }
+          }
         }
-        if (autoStats.length < 6 && input.grade) autoStats.push({ label: '데이터 등급', value: input.grade });
-        if (autoStats.length < 6 && ssot.area_signal) autoStats.push({ label: '소재지', value: ssot.area_signal });
-        else if (autoStats.length < 6 && bldg.area_signal) autoStats.push({ label: '소재지', value: bldg.area_signal });
+        if (autoStats.length < 6 && posture === 'owner_occupied') {
+          const parkSpaces = Number(bldg.parking_spaces ?? ssot.parking_spaces ?? bldg.parking_count ?? ssot.parking_count ?? 0);
+          if (Number.isFinite(parkSpaces) && parkSpaces > 0) {
+            autoStats.push({ label: '주차 대수', value: `${parkSpaces}대` });
+          }
+        }
+        const askForLandUnit = Number(ssot.asking_price_manwon ?? input.doc.body?.asking_price_manwon ?? 0);
+        if (autoStats.length < 6 && posture !== 'trading' && askForLandUnit > 0 && landNum > 0 && !autoStats.some((s) => s.label.includes('평당'))) {
+          const landPyMan = Math.round(askForLandUnit / sqmToPyeong(landNum));
+          autoStats.push({
+            label: '토지 평당 매매가',
+            value: landPyMan >= 10_000 ? `${(landPyMan / 10_000).toFixed(2)}억/평` : `${landPyMan.toLocaleString('ko-KR')}만/평`,
+          });
+        }
+        if (autoStats.length < 6 && bldg.built_year && !autoStats.some((s) => s.label === '준공연도')) {
+          autoStats.push({ label: '준공연도', value: `${bldg.built_year}년` });
+        }
+        if (autoStats.length < 6 && !autoStats.some((s) => s.label === '주차 대수')) {
+          const parkSpaces = Number(bldg.parking_spaces ?? ssot.parking_spaces ?? bldg.parking_count ?? ssot.parking_count ?? 0);
+          if (Number.isFinite(parkSpaces) && parkSpaces > 0) {
+            autoStats.push({ label: '주차 대수', value: `${parkSpaces}대` });
+          }
+        }
+        if (autoStats.length < 6 && ssot.area_signal && !autoStats.some((s) => s.label === '소재지')) {
+          autoStats.push({ label: '소재지', value: ssot.area_signal });
+        } else if (autoStats.length < 6 && bldg.area_signal && !autoStats.some((s) => s.label === '소재지')) {
+          autoStats.push({ label: '소재지', value: bldg.area_signal });
+        }
         // FIX-RC5: building 테이블 폴백 소스 확대
         if (autoStats.length < 4) {
           if (bldg.built_year && !autoStats.some(s => s.label === '준공연도')) {
@@ -1946,6 +2113,64 @@ export class MobileImPptxRenderer {
         }
         if (autoStats.length > 0) {
           dataMap['summary'].metrics = autoStats;
+        }
+      }
+
+      // Deal Sheet Compact용 보완 검토 원장(상단 6대 KPI와 비중복 지표 구성)
+      if (dataMap['summary']) {
+        const ssotL = input.doc.body?.ssot_summary ?? {};
+        const bldgL = input.building ?? {};
+        const askL = Number(ssotL.asking_price_manwon ?? input.doc.body?.asking_price_manwon ?? 0);
+        const landL = Number(ssotL.land_area_sqm ?? bldgL.land_area_sqm ?? 0);
+        const gfaL = Number(ssotL.total_gross_area_sqm ?? bldgL.total_gross_area_sqm ?? 0);
+        const compRows: Array<[string, string]> = [];
+        if (askL > 0 && landL > 0) {
+          const lpy = Math.round(askL / sqmToPyeong(landL));
+          compRows.push([
+            '토지 평당 매매가',
+            lpy >= 10_000 ? `${(lpy / 10_000).toFixed(2)}억/평 (${lpy.toLocaleString('ko-KR')}만)` : `${lpy.toLocaleString('ko-KR')}만 원/평`,
+          ]);
+        }
+        if (askL > 0 && gfaL > 0) {
+          const gpy = Math.round(askL / sqmToPyeong(gfaL));
+          compRows.push(['연면적 평당 매매가', `${gpy.toLocaleString('ko-KR')}만 원/평`]);
+        }
+        const bcrVal = Number(ssotL.bcr_pct ?? bldgL.bcr_pct ?? 0);
+        const farVal = Number(ssotL.far_pct ?? bldgL.far_pct ?? 0);
+        if (bcrVal > 0 && farVal > 0) {
+          compRows.push(['건폐율 / 용적률', `${bcrVal}% / ${farVal}%`]);
+        }
+        const yr = Number(ssotL.built_year ?? bldgL.built_year ?? 0);
+        const flA = Number(ssotL.floors_above ?? bldgL.floors_above ?? 0);
+        const flB = Number(ssotL.floors_below ?? bldgL.floors_below ?? 0);
+        if (yr > 0 || flA > 0) {
+          const scalePart = flA > 0 ? (flB > 0 ? `지하 ${flB}층 · 지상 ${flA}층` : `지상 ${flA}층`) : '';
+          compRows.push(['준공 · 규모', [yr > 0 ? `${yr}년` : '', scalePart].filter(Boolean).join(' · ')]);
+        }
+        const leaseArr = Array.isArray(input.doc.body?.floor_leases) ? input.doc.body.floor_leases : [];
+        if (leaseArr.length > 0) {
+          const occS = summarizeLeaseOccupancy(leaseArr.filter(Boolean));
+          if (posture === 'trading' && occS.leased > 0) {
+            const summed = sumLeasedRentRoll(leaseArr.filter(Boolean));
+            const depEokStr = summed.depositManwon >= 10000
+              ? `${Number((summed.depositManwon / 10000).toFixed(2)).toLocaleString('ko-KR')}억 원`
+              : `${summed.depositManwon.toLocaleString('ko-KR')}만 원`;
+            compRows.push([
+              `현행 임대차 (${occS.leased}호실)`,
+              `보증금 ${depEokStr} · 월 ${summed.monthlyRentManwon.toLocaleString('ko-KR')}만 원`,
+            ]);
+          } else {
+            compRows.push(['임대차 구성', `임차 ${occS.leased} / 공실 ${occS.vacant}개 호실`]);
+          }
+        }
+        const compsGap = (dataMap['brokerComps'] as any)?.summaryCards?.find?.((c: any) => c.label === '괴리율')?.value;
+        if (compsGap) {
+          compRows.push(['인근 실거래 대비', `${String(compsGap)} (중개인·미검증)`]);
+        } else if (bldgL.parking_spaces != null && Number(bldgL.parking_spaces) > 0) {
+          compRows.push(['주차 대수', `${bldgL.parking_spaces}대`]);
+        }
+        if (compRows.length > 0) {
+          dataMap['summary'].complementaryLedgerRows = compRows.slice(0, 6);
         }
       }
       // ── 2b. 공동담보 경고 블록 주입 (hasJointCollateral) ──
@@ -1995,35 +2220,86 @@ export class MobileImPptxRenderer {
         const landDisp = findStatVal(/대지/);
         const gfaDisp = findStatVal(/연면적/);
         const yieldDisp = findStatVal(/수익률|Cap\s*Rate/i);
-        const eqDisp = findStatVal(/실투자금/);
+        const eqDisp = findStatVal(/보증금\s*차감|실투자금/);
+        const compLedger: Array<[string, string]> = Array.isArray((dataMap['summary'] as any)?.complementaryLedgerRows)
+          ? ((dataMap['summary'] as any).complementaryLedgerRows as Array<[string, string]>)
+          : [];
+        const rawLandPyUnit =
+          findStatVal(/토지\s*평당/) ||
+          compLedger.find(([k]) => /토지\s*평당/.test(String(k || '')))?.[1] ||
+          '';
+        const landPyUnitDisp = String(rawLandPyUnit).replace(/\s*\([^)]*\)/g, '').trim();
+        const normAskDisp = String(askDisp).replace(/\s*\(VAT\s*별도\)\s*/g, '').replace(/\s+/g, '').trim();
+        const normEqDisp = String(eqDisp).replace(/\s+/g, '').trim();
+        const showCoverEq =
+          posture !== 'owner_occupied' &&
+          Boolean(eqDisp && eqDisp !== '-' && (!normAskDisp || normEqDisp !== normAskDisp));
 
-        const ribbonParts = [
-          askDisp ? `호가 ${String(askDisp).replace(/\s*\(VAT\s*별도\)\s*/g, '').trim()}` : '',
+        const thirdRibbonPart =
+          posture === 'trading' && landPyUnitDisp
+            ? `평당 ${landPyUnitDisp.replace(/\/평$/, '').trim()}`
+            : yieldDisp && yieldDisp !== '-'
+              ? `수익률 ${yieldDisp}`
+              : gfaDisp
+                ? `연면적 ${gfaDisp}`
+                : '';
+        const askRibbonPart = askDisp
+          ? `매매 희망가 ${String(askDisp).replace(/\s*\(VAT\s*별도\)\s*/g, '').replace(/(\d)억원/g, '$1억 원').trim()}`
+          : '';
+        const subRibbonParts = [
           landDisp ? `대지 ${landDisp}` : '',
-          yieldDisp && yieldDisp !== '-' ? `수익률 ${yieldDisp}` : (gfaDisp ? `연면적 ${gfaDisp}` : ''),
+          thirdRibbonPart,
         ].filter(Boolean);
-        if (ribbonParts.length > 0) {
-          computedRibbonText = ribbonParts.join('  ·  ');
+        if (askRibbonPart && subRibbonParts.length > 0) {
+          computedRibbonText = `${askRibbonPart}\n${subRibbonParts.join(' · ')}`;
           setDealRibbonText(computedRibbonText);
+        } else {
+          const ribbonParts = [askRibbonPart, ...subRibbonParts].filter(Boolean);
+          if (ribbonParts.length > 0) {
+            computedRibbonText = ribbonParts.join(' · ');
+            setDealRibbonText(computedRibbonText);
+          }
         }
 
         if (dataMap['cover']) {
+          const existingGfaSqm = Number(
+            input.doc.body?.ssot_summary?.total_gross_area_sqm ??
+            input.building?.total_area_sqm ??
+            0,
+          );
+          const coverAreaLabel = posture === 'development' ? '대지 · 기존 연면적' : '대지 · 연면적';
+          const coverGfaDisp =
+            posture === 'development' && existingGfaSqm > 0
+              ? `${existingGfaSqm.toLocaleString('ko-KR')}㎡`
+              : gfaDisp;
+          const fmtCoverMoney = (s: string) =>
+            String(s)
+              .replace(/\s*\(VAT\s*별도\)\s*/g, '')
+              .replace(/(\d)억원/g, '$1억 원')
+              .replace(/(\d)만원/g, '$1만 원')
+              .trim();
+          const coverEqDisp = eqDisp ? fmtCoverMoney(String(eqDisp)) : '';
           (dataMap['cover'] as any).coverSummaryItems = [
-            ...(askDisp ? [{ label: '매매 희망가', value: String(askDisp).replace(/\s*\(VAT\s*별도\)\s*/g, '').trim() }] : []),
-            ...(eqDisp && eqDisp !== '-' ? [{ label: '보증금 차감 실투자금', value: eqDisp }] : []),
-            ...(landDisp || gfaDisp
-              ? [{ label: '대지 · 연면적', value: [landDisp, gfaDisp].filter(Boolean).join(' / ') }]
+            ...(askDisp ? [{ label: '매매 희망가', value: fmtCoverMoney(String(askDisp)) }] : []),
+            ...(showCoverEq ? [{ label: '보증금 차감 매입가', value: coverEqDisp }] : []),
+            ...(landDisp || coverGfaDisp
+              ? [{ label: coverAreaLabel, value: [landDisp, coverGfaDisp].filter(Boolean).join(' / ') }]
               : []),
             ...(yieldDisp && yieldDisp !== '-' ? [{ label: '임대 수익률', value: yieldDisp }] : []),
           ].slice(0, 3);
         }
       }
       if (deckDisclosurePolicy) {
+        if (Boolean((input.disclosurePolicy as any)?.isBlind || input.doc.body?.is_blind || input.doc.body?.blind)) {
+          if (dataMap['gallery']) (dataMap['gallery'] as any).isBlind = true;
+          if (dataMap['yieldFormula']) (dataMap['yieldFormula'] as any).isBlind = true;
+        }
         applyImDisclosurePolicyToDeck(
           dataMap as Record<string, unknown>,
           deckDisclosurePolicy,
           input.doc.body as Record<string, unknown> | undefined,
           input.building as Record<string, unknown> | undefined,
+          input.broker as Record<string, unknown> | undefined,
         );
       }
 
@@ -2124,8 +2400,19 @@ export class MobileImPptxRenderer {
           deckDisclosurePolicy,
           input.doc.body as Record<string, unknown> | undefined,
           input.building as Record<string, unknown> | undefined,
+          input.broker as Record<string, unknown> | undefined,
         );
       }
+
+      const projectedInput = deckDisclosurePolicy
+        ? {
+            ...input,
+            doc: {
+              ...input.doc,
+              title: dataMap['cover']?.title || input.doc.title,
+            },
+          }
+        : input;
 
       return {
         sequence,
@@ -2138,7 +2425,7 @@ export class MobileImPptxRenderer {
         warnings,
         editorialEdition: theme.editorialEdition,
         dealRibbonText: computedRibbonText,
-        input,
+        input: projectedInput,
       };
     });
   }
@@ -2277,9 +2564,11 @@ export class MobileImPptxRenderer {
           watermarkText: blockedWarning ?? (input.watermark ? watermarkText : undefined),
           data: {
             ...(dataMap[spec.dataKey] ?? {}),
-            kicker: spec.kicker,
+            kicker: (dataMap[spec.dataKey]?.overrideHeaderTitle && dataMap[spec.dataKey]?.kicker)
+              ? dataMap[spec.dataKey].kicker
+              : spec.kicker,
             // cover/closing 외에는 정형 PPTX 슬라이드 표준 제목(spec.title)을 최종 권위로 사용 (Rule 6)
-            title: (['cover', 'closing'].includes(spec.dataKey) && dataMap[spec.dataKey]?.title)
+            title: ((['cover', 'closing'].includes(spec.dataKey) || dataMap[spec.dataKey]?.overrideHeaderTitle) && dataMap[spec.dataKey]?.title)
               ? dataMap[spec.dataKey]?.title
               : (spec.title || dataMap[spec.dataKey]?.title || '세부 정보'),
           },

@@ -109,19 +109,71 @@ export async function buildA14Gallery(input: ArchetypeInput): Promise<ArchetypeO
     const fbMx = L.getMarginX();
     const fbCw = L.getContentW();
     const slide = L.light(input.pres);
-    L.head(slide, input.slideNum, input.data.kicker || 'Gallery', input.data.title || '현장 사진');
-    L.fallbackCard(slide, fbMx, 1.50, fbCw, 5.00, {
-      badge: '현장 실사 예정',
-      badgeKind: 'info',
-      title: '건축물 현황 및 물리적 실사 점검 안내',
-      leadText: '본 자산의 내·외관 상태 및 주요 설비 사양은 매수 실사 절차 진행 시 현장 방문 조사를 통해 상세 확인 및 촬영이 진행됩니다.',
-      checklist: [
-        '외관 파사드 마감재 보존 상태 및 균열·누수 흔적 정밀 점검',
-        '승강기, 기계식 주차설비, 수배전반 등 핵심 설비 내구연한 및 정기검사 이력',
-        '옥상 방수 상태, 지하층 결로/누수 여부 및 공용부(계단실·화장실) 관리 컨디션',
-        '법정 주차대수 확보 여부, 주차장 진입로 회전반경 및 층고 실측 검증',
-      ],
-      icon: 'building',
+    L.head(slide, input.slideNum, 'SITE INSPECTION', '현장 실사 안내');
+    const panelY = 1.48;
+    const panelH = 5.02;
+    slide.addShape('roundRect', {
+      x: fbMx, y: panelY, w: fbCw, h: panelH,
+      rectRadius: 0.06, fill: { color: C.bg }, line: { color: C.line, width: 0.8 },
+    });
+    slide.addShape('rect', {
+      x: fbMx, y: panelY, w: fbCw, h: 0.06,
+      fill: { color: C.brass }, line: { color: C.brass, width: 0 },
+    });
+    slide.addText('SITE INSPECTION CHECKLIST · 현장 실사 안내', {
+      x: fbMx + 0.30, y: panelY + 0.22, w: fbCw - 0.60, h: 0.24,
+      fontFace: L.NUM, fontSize: 9.5, bold: true, color: C.brass, charSpacing: 1.4, margin: 0,
+    });
+    const isBlindFb = Boolean(input.data?.isBlind);
+    slide.addText(
+      isBlindFb
+        ? '비공개 매각 원칙에 따라 현장 사진은 NDA 체결 후 별도 제공됩니다'
+        : '현장 사진은 실사 단계에서 확인하며, 아래 4대 핵심 항목을 우선 점검합니다',
+      {
+        x: fbMx + 0.30, y: panelY + 0.48, w: fbCw - 0.60, h: 0.34,
+        fontFace: KR, fontSize: 15.0, bold: true, color: C.ink, shrinkText: true, margin: 0,
+      },
+    );
+    slide.addText('내·외관 마감 및 주요 설비 사양은 현장 방문 실사를 통해 직접 확인하시기 바랍니다.', {
+      x: fbMx + 0.30, y: panelY + 0.84, w: fbCw - 0.60, h: 0.24,
+      fontFace: KR, fontSize: 10.5, color: C.body, shrinkText: true, margin: 0,
+    });
+
+    const cards = [
+      { no: '01 · 외관 · 파사드', head: '전면 도로 접면 및 마감 컨디션', body: '외관 파사드 마감재 보존 상태, 균열·누수 흔적 및 차량 진출입 동선 정밀 점검', accent: C.brass },
+      { no: '02 · 승강기 · 기계설비', head: '설비 내구연한 및 정기검사 이력', body: '승강기·기계식 주차설비·수배전반·냉난방 설비 유지관리 이력 및 교체 주기 확인', accent: C.ink },
+      { no: '03 · 방수 · 공용부', head: '옥상·지하층 결로 및 공용부 관리', body: '옥상 방수층 상태, 지하층 결로·누수 여부 및 로비·계단실·화장실 관리 수준 확인', accent: C.ink },
+      { no: '04 · 주차 · 층고 실측', head: '법정 주차대수 및 유효 층고 검증', body: '주차대수·회전반경·층별 유효 층고 실측 검증 및 주요 설비 운영 상태 점검', accent: C.brass },
+    ];
+    const gridGap = 0.20;
+    const gridW = (fbCw - 0.60 - gridGap) / 2;
+    const gridTop = panelY + 1.26;
+    const gridH = (panelH - 1.54 - gridGap) / 2;
+    cards.forEach((c, idx) => {
+      const col = idx % 2;
+      const row = Math.floor(idx / 2);
+      const cx = fbMx + 0.30 + col * (gridW + gridGap);
+      const cy = gridTop + row * (gridH + gridGap);
+      slide.addShape('roundRect', {
+        x: cx, y: cy, w: gridW, h: gridH,
+        rectRadius: 0.05, fill: { color: C.tint }, line: { color: C.line, width: 0.65 },
+      });
+      slide.addShape('rect', {
+        x: cx, y: cy + 0.08, w: 0.06, h: gridH - 0.16,
+        fill: { color: c.accent }, line: { color: c.accent, width: 0 },
+      });
+      slide.addText(c.no, {
+        x: cx + 0.22, y: cy + 0.16, w: gridW - 0.36, h: 0.24,
+        fontFace: KR, fontSize: 10.0, bold: true, color: c.accent, margin: 0,
+      });
+      slide.addText(c.head, {
+        x: cx + 0.22, y: cy + 0.42, w: gridW - 0.36, h: 0.32,
+        fontFace: KR, fontSize: 12.0, bold: true, color: C.ink, shrinkText: true, margin: 0,
+      });
+      slide.addText(c.body, {
+        x: cx + 0.22, y: cy + 0.78, w: gridW - 0.36, h: gridH - 0.92,
+        fontFace: KR, fontSize: 10.2, color: C.body, valign: 'top', lineSpacingMultiple: 1.24, shrinkText: true, margin: 0,
+      });
     });
     if (input.watermarkText) L.watermark(slide, input.watermarkText, false);
     L.foot(slide, input.slideNum, input.docno);

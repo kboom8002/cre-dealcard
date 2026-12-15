@@ -9,6 +9,16 @@ import { resolveOrSynthesizeQuickImRecord } from '@/lib/im-lite/quick-generate-s
 import { createServiceClient } from '@/lib/supabase/service';
 import type { ReleaseTier } from '@/domain/building/im-core/release-tier';
 import { isEditorialEditionId } from '@/domain/building/mobile-im/pptx/pptx-theme';
+import {
+  extractImDisclosurePolicyFromBody,
+  maskImAddressToDong,
+} from '@/domain/building/mobile-im/disclosure-policy';
+import {
+  buildDisclosureDenyTokens,
+  buildExportLeakBlockedPayload,
+  sanitizeTextWithDisclosurePolicy,
+  scanPptxBufferForLeaks,
+} from '@/domain/building/mobile-im/export-leak-scanner';
 
 export const maxDuration = 300;
 
@@ -368,10 +378,35 @@ export async function GET(
     );
     const renderer = new MobileImPptxRenderer();
 
-    const coverTitle = coverOv.title || project.title?.replace(/\s*Basic\s*IM$/i, '') || doc?.title || 'Basic IM';
+    const disclosurePolicy = extractImDisclosurePolicyFromBody(fullBody);
+    const rawCoverTitle =
+      coverOv.title || project.title?.replace(/\s*Basic\s*IM$/i, '') || doc?.title || 'Basic IM';
+    const disclosureDenyTokens = buildDisclosureDenyTokens({
+      docBody: fullBody,
+      building,
+      title: rawCoverTitle,
+      broker: effectiveBroker,
+      policy: disclosurePolicy,
+    });
+    const coverTitle =
+      sanitizeTextWithDisclosurePolicy(
+        String(rawCoverTitle),
+        'title',
+        disclosurePolicy,
+        disclosureDenyTokens,
+      ) ||
+      maskImAddressToDong(
+        String(fullBody?.ssot_summary?.address || building?.address || ''),
+        disclosurePolicy,
+      ) ||
+      'Basic IM';
 
     const result = await renderer.render({
       buildingId: project.dealId,
+      docId: doc?.id || project.id,
+      revisionKey: String((doc as any)?.updated_at || (project as any).updatedAt || fullBody.approved_at || ''),
+      grantScope: 'studio_download',
+      disclosurePolicy,
       preset: 'credeal_basic',
       editorialEdition: effectiveEditorialEdition,
       visualPreset: effectiveVisualPreset,
@@ -394,6 +429,23 @@ export async function GET(
       provenance: baseBody.provenance ?? {},
       supabase,
     });
+
+    const leakScan = await scanPptxBufferForLeaks(
+      result.buffer,
+      disclosureDenyTokens,
+      disclosurePolicy,
+    );
+    if (!leakScan.ok) {
+      console.warn('[basic-im-studio/download] Export blocked by disclosure leak scanner:', {
+        projectId: project.id,
+        errorCode: leakScan.errorCode,
+        locations: leakScan.hits.slice(0, 5).map((h) => ({
+          category: h.category,
+          location: h.location,
+        })),
+      });
+      return NextResponse.json(buildExportLeakBlockedPayload(leakScan), { status: 422 });
+    }
 
     const safeTitle = (coverTitle || 'Basic_IM').replace(/[^a-zA-Z0-9\u3131-\u318E\u3200-\u321E\uAC00-\uD7A3]/g, '_');
 

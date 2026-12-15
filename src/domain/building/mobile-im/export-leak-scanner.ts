@@ -1,0 +1,1126 @@
+import {
+  DEFAULT_IM_DISCLOSURE_POLICY,
+  maskImAddressInProse,
+  maskImAddressToDong,
+  resolveImDisclosurePolicy,
+  type ImDisclosurePolicy,
+} from './disclosure-policy';
+
+type UnknownRecord = Record<string, unknown>;
+
+export interface DisclosureDenyTokens {
+  addressDetailTokens: string[];
+  buildingNameTokens: string[];
+  tenantNameTokens: string[];
+  ownerPhoneTokens: string[];
+  privateMemoTokens: string[];
+  allowedBrokerTokens: string[];
+}
+
+export interface ExtraDenyTokensInput {
+  addressDetailTokens?: string[];
+  buildingNameTokens?: string[];
+  tenantNameTokens?: string[];
+  ownerPhoneTokens?: string[];
+  privateMemoTokens?: string[];
+}
+
+export interface ExportLeakHit {
+  category:
+    | 'addressDetail'
+    | 'buildingName'
+    | 'tenantName'
+    | 'ownerPhone'
+    | 'privateMemo'
+    | 'testPrivateCanary'
+    | 'detailLotPattern'
+    | 'scanFailure';
+  token: string;
+  location: string;
+  excerpt?: string;
+}
+
+export interface ExportLeakScanResult {
+  ok: boolean;
+  format: 'pptx' | 'html' | 'pdf';
+  hits: ExportLeakHit[];
+  errorCode?:
+    | 'EXPORT_LEAK_DETECTED'
+    | 'EXPORT_SCAN_FAILED'
+    | 'EMPTY_OR_UNREADABLE_ARTIFACT';
+  reason?: string;
+  scannedUnits: number;
+}
+
+const GENERIC_BUILDING_NAMES = new Set([
+  '빌딩',
+  '상업용 빌딩',
+  '근생 빌딩',
+  '오피스 빌딩',
+  '근린생활시설',
+  '업무시설',
+  '건물',
+  '본건',
+  '대상 건물',
+  '투자설명서',
+  'basic im',
+  'mobile im',
+  'pro im',
+  'credeal',
+  'credeal 투자설명서',
+  'credeal 모바일 투자설명서',
+]);
+
+const GENERIC_TENANT_NAMES = new Set([
+  '자가',
+  '자가사용',
+  '공실',
+  '임대',
+  '임대중',
+  '상호 비공개',
+  '임차업종',
+  '근린생활',
+  '근린생활시설',
+  '근생',
+  '사무실',
+  '오피스',
+  '상가',
+  '학원',
+  '약국',
+  '병원',
+  '의원',
+  '카페',
+  '음식점',
+  '식당',
+  '미용실',
+  '제과점',
+  '편의점',
+  '은행',
+  '주차장',
+  '창고',
+  '고시원',
+  '소매점',
+  '매장',
+  '점포',
+  '기타',
+  '업무시설',
+  '판매시설',
+  '교육연구시설',
+  '의료시설',
+  '-',
+]);
+
+const GENERIC_ROAD_WORDS = new Set([
+  '도로',
+  '대로',
+  '차로',
+  '진입로',
+  '보행로',
+  '산책로',
+  '출입로',
+  '일방통행로',
+  '이면도로',
+]);
+
+const TEST_PRIVATE_CANARY_RE = /\bTEST-PRIVATE-[A-Za-z0-9_-]+/gi;
+const PHONE_IN_MEMO_RE = /(?:\+?82[- ]?)?0\d{1,2}[-.\s]\d{3,4}[-.\s]\d{4}/g;
+
+const NON_ADMIN_MYEON_OR_GA =
+  '(?!(?:전|측|이|후|양|정|배|단|평|방|표|지|도|화)면(?![가-힣A-Za-z0-9]))(?!(?:매매|평당|분양|감정|공시지|실거래)가(?![가-힣A-Za-z0-9]))';
+const NON_UNIT_AFTER_NUM =
+  '(?![0-9.,-]*(?:m|cm|mm|km|㎡|평|차선|차로|층|호|분|초|%|년|월|일|억|만|원|배|개|대))';
+const NON_ROAD_COMMON_SUFFIX =
+  '(?!(?:[0-9]+차로|왕복[0-9]*차로|일방통행로|진입로|보행로|산책로|출입로|이면도로)(?![가-힣A-Za-z0-9]))';
+
+const DETAIL_LOT_IN_TEXT_RE = new RegExp(
+  `(?<![가-힣A-Za-z0-9])${NON_ADMIN_MYEON_OR_GA}([가-힣0-9]{1,12}(?:동(?:\\d+가)?|읍|면|리|가))\\s+(?:산\\s*)?\\d+(?:-\\d+)?${NON_UNIT_AFTER_NUM}(?:\\s*번지)?`,
+  'g',
+);
+const DETAIL_ROAD_IN_TEXT_RE = new RegExp(
+  `(?<![가-힣A-Za-z0-9])${NON_ROAD_COMMON_SUFFIX}([가-힣0-9]{2,15}(?:로|길))\\s+\\d+(?:-\\d+)?${NON_UNIT_AFTER_NUM}`,
+  'g',
+);
+
+function asRecord(v: unknown): UnknownRecord | null {
+  return v && typeof v === 'object' && !Array.isArray(v) ? (v as UnknownRecord) : null;
+}
+
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function addUniqueToken(set: Set<string>, raw: unknown, minLen = 2): void {
+  if (typeof raw !== 'string') return;
+  const trimmed = raw.trim();
+  if (trimmed.length >= minLen) {
+    set.add(trimmed);
+  }
+}
+
+function collectTestPrivateCanaries(value: unknown, out: Set<string>, depth = 0): void {
+  if (depth > 8 || value == null) return;
+  if (typeof value === 'string') {
+    const matches = value.match(TEST_PRIVATE_CANARY_RE);
+    if (matches) {
+      for (const m of matches) out.add(m);
+    }
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) collectTestPrivateCanaries(item, out, depth + 1);
+    return;
+  }
+  if (typeof value === 'object') {
+    for (const val of Object.values(value as UnknownRecord)) {
+      collectTestPrivateCanaries(val, out, depth + 1);
+    }
+  }
+}
+
+function extractAddressDetailFragments(
+  rawAddress: string,
+  hasAnyDongInProperty: boolean,
+  out: Set<string>,
+): void {
+  const trimmed = rawAddress.trim();
+  if (!trimmed || trimmed === '-') return;
+  const masked = maskImAddressToDong(trimmed, { hideAddressDetail: true, hideTenantNames: true });
+  if (masked && masked !== trimmed && trimmed.length >= 4) {
+    out.add(trimmed);
+  }
+
+  // Hyphenated lot numbers (e.g. 123-45, 648-23)
+  for (const m of trimmed.matchAll(/(?<![0-9-])\d{1,5}-\d{1,5}(?![0-9-])/g)) {
+    out.add(m[0]);
+  }
+
+  // Dong + lot number (e.g. "가상동 123-45", "양평동4가 117")
+  for (const m of trimmed.matchAll(
+    new RegExp(
+      `${NON_ADMIN_MYEON_OR_GA}([가-힣0-9]{1,12}(?:동(?:\\d+가)?|읍|면|리|가))\\s+(?:산\\s*)?(\\d+(?:-\\d+)?)${NON_UNIT_AFTER_NUM}`,
+      'g',
+    ),
+  )) {
+    out.add(`${m[1]} ${m[2]}`);
+  }
+
+  // Road + building number (e.g. "예시로 123", "동교로 123")
+  for (const m of trimmed.matchAll(
+    new RegExp(
+      `${NON_ROAD_COMMON_SUFFIX}([가-힣0-9]{2,15}(?:로|길))\\s+(\\d+(?:-\\d+)?)${NON_UNIT_AFTER_NUM}`,
+      'g',
+    ),
+  )) {
+    const roadName = m[1];
+    out.add(`${roadName} ${m[2]}`);
+    if (!hasAnyDongInProperty && !GENERIC_ROAD_WORDS.has(roadName)) {
+      out.add(roadName);
+    }
+  }
+
+  // Trailing explicit building name in address strings (e.g. "123-45 가상빌딩" or "(가상빌딩)")
+  for (const m of trimmed.matchAll(
+    /([가-힣A-Za-z0-9]{2,20}(?:빌딩|타워|프라자|플라자|센터|오피스텔|팰리스|스퀘어|메디컬|하우스))/g,
+  )) {
+    if (!GENERIC_BUILDING_NAMES.has(m[1].toLowerCase())) {
+      out.add(m[1]);
+    }
+  }
+}
+
+export function buildDisclosureDenyTokens(params: {
+  docBody?: Record<string, unknown> | null;
+  building?: Record<string, unknown> | null;
+  title?: string | null;
+  broker?: Record<string, unknown> | null;
+  policy?: Partial<ImDisclosurePolicy> | null;
+  extra?: ExtraDenyTokensInput;
+}): DisclosureDenyTokens {
+  const policy = resolveImDisclosurePolicy(params.policy);
+  const body = asRecord(params.docBody) ?? {};
+  const ssot = asRecord(body.ssot_summary) ?? asRecord(body.ssotSummary) ?? {};
+  const hero = asRecord(body.heroCard) ?? {};
+  const extras = asRecord(body.broker_extras) ?? asRecord(body.brokerExtrasForm) ?? {};
+  const enrichment = asRecord(body.enrichment) ?? {};
+  const br = asRecord(enrichment.buildingRegister) ?? {};
+  const lup = asRecord(enrichment.landUsePlan) ?? {};
+  const luc = asRecord(body.landUseConfirm) ?? {};
+  const building = asRecord(params.building) ?? {};
+  const broker = asRecord(params.broker) ?? asRecord(body.broker_contact) ?? {};
+
+  const allowedBrokerSet = new Set<string>();
+  for (const val of [
+    broker.office_address,
+    broker.officeAddress,
+    broker.address,
+    broker.phone,
+    broker.brokerPhone,
+    broker.company_name,
+    broker.company,
+    broker.brokerageName,
+    broker.registration_no,
+    broker.registrationNo,
+    broker.licenseNumber,
+    broker.display_name,
+    broker.displayName,
+    broker.brokerName,
+    broker.representative_name,
+    broker.representativeName,
+    broker.representative,
+    broker.email,
+  ]) {
+    addUniqueToken(allowedBrokerSet, val, 2);
+  }
+  const allowedBrokerTokens = Array.from(allowedBrokerSet).sort((a, b) => b.length - a.length);
+
+  const addressSet = new Set<string>();
+  const buildingNameSet = new Set<string>();
+  const tenantNameSet = new Set<string>();
+  const ownerPhoneSet = new Set<string>();
+  const privateMemoSet = new Set<string>();
+
+  // Always collect TEST-PRIVATE-* canary tokens anywhere in the docBody/building/title
+  collectTestPrivateCanaries(body, privateMemoSet);
+  collectTestPrivateCanaries(building, privateMemoSet);
+  collectTestPrivateCanaries(params.title, privateMemoSet);
+
+  // Private memos & owner phones are ALWAYS internal (never customer-facing)
+  const rawMemoValues = [
+    body.private_memo,
+    body.privateMemo,
+    body.internal_memo,
+    body.internalMemo,
+    ssot.private_memo,
+    ssot.privateMemo,
+    ssot.internal_memo,
+    ssot.internalMemo,
+    extras.private_memo,
+    extras.privateMemo,
+    building.private_memo,
+    building.privateMemo,
+  ];
+  for (const val of rawMemoValues) {
+    if (typeof val !== 'string') continue;
+    const trimmed = val.trim();
+    if (!trimmed) continue;
+    privateMemoSet.add(trimmed);
+    for (const part of trimmed.split(/[·\n|;/]+/)) {
+      const p = part.trim();
+      if (p.length >= 4 && !allowedBrokerSet.has(p)) {
+        privateMemoSet.add(p);
+      }
+    }
+    for (const phoneMatch of trimmed.matchAll(PHONE_IN_MEMO_RE)) {
+      if (!allowedBrokerSet.has(phoneMatch[0])) {
+        ownerPhoneSet.add(phoneMatch[0]);
+      }
+    }
+  }
+
+  for (const val of [
+    body.owner_phone,
+    body.ownerPhone,
+    body.landlord_phone,
+    body.landlordPhone,
+    ssot.owner_phone,
+    ssot.ownerPhone,
+    ssot.landlord_phone,
+    extras.owner_phone,
+    extras.ownerPhone,
+    building.owner_phone,
+    building.ownerPhone,
+    building.landlord_phone,
+  ]) {
+    if (typeof val === 'string') {
+      const t = val.trim();
+      if (t.length >= 6 && !allowedBrokerSet.has(t)) {
+        ownerPhoneSet.add(t);
+      }
+    }
+  }
+
+  if (policy.hideAddressDetail) {
+    const rawAddrCandidates: string[] = [];
+    const pushAddr = (v: unknown) => {
+      if (typeof v === 'string' && v.trim().length >= 4) {
+        rawAddrCandidates.push(v.trim());
+      }
+    };
+
+    for (const val of [
+      ssot.address,
+      ssot.road_address,
+      ssot.jibun_address,
+      body.address,
+      body.road_address,
+      body.jibun_address,
+      body.resolved_address,
+      hero.address,
+      building.address,
+      building.raw_address,
+      building.road_address,
+      building.jibun_address,
+      br.platPlc,
+      br.newPlatPlc,
+      lup.jibunAddress,
+      luc.jibunAddress,
+    ]) {
+      pushAddr(val);
+    }
+
+    const parcels = [
+      ...(Array.isArray(body.parcels) ? body.parcels : []),
+      ...(Array.isArray(ssot.parcels) ? ssot.parcels : []),
+    ];
+    for (const p of parcels) {
+      const rec = asRecord(p);
+      if (rec) {
+        pushAddr(rec.jibun);
+        pushAddr(rec.address);
+      }
+    }
+
+    const hasAnyDongInProperty = rawAddrCandidates.some((addr) =>
+      new RegExp(
+        `(?<![가-힣A-Za-z0-9])${NON_ADMIN_MYEON_OR_GA}[가-힣0-9]+(?:동(?:\\d+가)?|읍|면|리)(?![가-힣A-Za-z0-9])`,
+      ).test(addr.replace(/\([^)]*\)/g, '')),
+    );
+
+    for (const addr of rawAddrCandidates) {
+      if (!allowedBrokerSet.has(addr)) {
+        extractAddressDetailFragments(addr, hasAnyDongInProperty, addressSet);
+      }
+    }
+
+    for (const val of [
+      ssot.building_name,
+      ssot.buildingName,
+      body.building_name,
+      body.buildingName,
+      building.building_name,
+      building.name,
+      br.bldNm,
+    ]) {
+      if (typeof val !== 'string') continue;
+      const trimmed = val.trim();
+      if (!trimmed || trimmed.length < 2) continue;
+      if (GENERIC_BUILDING_NAMES.has(trimmed.toLowerCase())) continue;
+      if (allowedBrokerSet.has(trimmed)) continue;
+      buildingNameSet.add(trimmed);
+      // If building name is prefixed with region tokens (e.g. "마포구 동교동 가상 강변빌딩"),
+      // also add the trailing building-name core without the region prefix.
+      const strippedRegion = trimmed
+        .replace(/^(?:[가-힣]+(?:시|도|군|구|동(?:\d+가)?|읍|면|리)\s+)+/, '')
+        .trim();
+      if (
+        strippedRegion.length >= 2 &&
+        strippedRegion !== trimmed &&
+        !GENERIC_BUILDING_NAMES.has(strippedRegion.toLowerCase()) &&
+        !allowedBrokerSet.has(strippedRegion)
+      ) {
+        buildingNameSet.add(strippedRegion);
+      }
+    }
+  }
+
+  if (policy.hideTenantNames) {
+    const leaseArrays = [
+      ...(Array.isArray(body.floor_leases) ? body.floor_leases : []),
+      ...(Array.isArray(body.rent_roll) ? body.rent_roll : []),
+      ...(Array.isArray(body.rentRoll) ? body.rentRoll : []),
+      ...(Array.isArray(body.expected_rent_roll) ? body.expected_rent_roll : []),
+      ...(Array.isArray(body.expectedRentRoll) ? body.expectedRentRoll : []),
+    ];
+    for (const item of leaseArrays) {
+      const rec = asRecord(item);
+      if (!rec) continue;
+      const rawName = String(rec.tenant_name ?? rec.tenantName ?? rec.tenant ?? '').trim();
+      const rawUse = String(rec.use ?? rec.tenant_type ?? rec.sector ?? '').trim();
+      if (
+        rawName.length >= 2 &&
+        !GENERIC_TENANT_NAMES.has(rawName) &&
+        !(rawUse && rawName === rawUse && GENERIC_TENANT_NAMES.has(rawUse))
+      ) {
+        tenantNameSet.add(rawName);
+      }
+    }
+  }
+
+  // Merge caller-supplied extra deny tokens
+  if (params.extra) {
+    for (const t of params.extra.addressDetailTokens ?? []) addUniqueToken(addressSet, t);
+    for (const t of params.extra.buildingNameTokens ?? []) addUniqueToken(buildingNameSet, t);
+    for (const t of params.extra.tenantNameTokens ?? []) addUniqueToken(tenantNameSet, t);
+    for (const t of params.extra.ownerPhoneTokens ?? []) addUniqueToken(ownerPhoneSet, t);
+    for (const t of params.extra.privateMemoTokens ?? []) addUniqueToken(privateMemoSet, t);
+  }
+
+  // Remove any exact broker-allowed tokens from deny sets
+  for (const allowed of allowedBrokerTokens) {
+    addressSet.delete(allowed);
+    buildingNameSet.delete(allowed);
+    tenantNameSet.delete(allowed);
+    ownerPhoneSet.delete(allowed);
+    privateMemoSet.delete(allowed);
+  }
+
+  const sortLongest = (s: Set<string>) => Array.from(s).sort((a, b) => b.length - a.length);
+
+  return {
+    addressDetailTokens: sortLongest(addressSet),
+    buildingNameTokens: sortLongest(buildingNameSet),
+    tenantNameTokens: sortLongest(tenantNameSet),
+    ownerPhoneTokens: sortLongest(ownerPhoneSet),
+    privateMemoTokens: sortLongest(privateMemoSet),
+    allowedBrokerTokens,
+  };
+}
+
+export function sanitizeTextWithDisclosurePolicy(
+  rawText: string,
+  kind: 'address' | 'prose' | 'title' | 'caption',
+  policyInput?: Partial<ImDisclosurePolicy> | null,
+  deny?: DisclosureDenyTokens,
+): string {
+  const text = String(rawText ?? '');
+  if (!text) return text;
+  const policy = resolveImDisclosurePolicy(policyInput);
+
+  // Protect legitimate broker tokens during replacement so broker office/phone stay intact
+  const brokerPlaceholders: Array<{ token: string; placeholder: string }> = [];
+  let out = text;
+  if (deny?.allowedBrokerTokens?.length) {
+    deny.allowedBrokerTokens.forEach((tok, idx) => {
+      if (tok.length >= 4 && out.includes(tok)) {
+        const placeholder = `__CRE_BROKER_SAFE_${idx}__`;
+        brokerPlaceholders.push({ token: tok, placeholder });
+        out = out.split(tok).join(placeholder);
+      }
+    });
+  }
+
+  // Always strip private memos, owner phones, and TEST-PRIVATE-* canaries
+  if (deny?.privateMemoTokens?.length) {
+    for (const tok of deny.privateMemoTokens) {
+      if (tok.length >= 3 && out.includes(tok)) {
+        out = out.split(tok).join('');
+      }
+    }
+  }
+  if (deny?.ownerPhoneTokens?.length) {
+    for (const tok of deny.ownerPhoneTokens) {
+      if (tok.length >= 6 && out.includes(tok)) {
+        out = out.split(tok).join('');
+      }
+    }
+  }
+  out = out.replace(TEST_PRIVATE_CANARY_RE, '');
+
+  if (policy.hideAddressDetail) {
+    if (kind === 'address') {
+      if (deny?.addressDetailTokens?.length) {
+        for (const tok of deny.addressDetailTokens) {
+          if (tok.length >= 4 && out.includes(tok)) {
+            const maskedTok = maskImAddressToDong(tok, policy);
+            if (maskedTok !== tok && !tok.includes('__CRE_BROKER_SAFE_')) {
+              if (/^\d+(?:-\d+)?$/.test(tok)) {
+                out = out.replace(
+                  new RegExp(`(?<![0-9.-])${escapeRegExp(tok)}(?![0-9.-])`, 'g'),
+                  '',
+                );
+              } else {
+                out = out.split(tok).join(maskedTok === '상세 위치 비공개' ? '' : maskedTok);
+              }
+            }
+          }
+        }
+      }
+      const lines = out.split('\n').map((line) => {
+        const trimmed = line.trim();
+        if (!trimmed) return '';
+        if (/^\([^)]*(?:로|길)\s+\d+(?:-\d+)?[^)]*\)$/.test(trimmed)) {
+          const maskedInner = maskImAddressToDong(trimmed.slice(1, -1), policy);
+          return maskedInner && maskedInner !== '상세 위치 비공개' ? `(${maskedInner})` : '';
+        }
+        return maskImAddressToDong(trimmed, policy);
+      });
+      out = lines.filter(Boolean).join('\n');
+    } else {
+      if (deny?.addressDetailTokens?.length) {
+        for (const tok of deny.addressDetailTokens) {
+          if (tok.length >= 4 && out.includes(tok)) {
+            if (/^\d+(?:-\d+)?$/.test(tok)) {
+              out = out.replace(
+                new RegExp(`(?<![0-9.-])${escapeRegExp(tok)}(?![0-9.-])`, 'g'),
+                '',
+              );
+            } else {
+              const maskedTok = maskImAddressToDong(tok, policy);
+              const rep =
+                maskedTok === tok || maskedTok === '상세 위치 비공개' ? '' : maskedTok;
+              out = out.split(tok).join(rep);
+            }
+          }
+        }
+      }
+      out = maskImAddressInProse(out, policy);
+    }
+
+    if (deny?.buildingNameTokens?.length) {
+      for (const bName of deny.buildingNameTokens) {
+        if (bName.length < 2 || !out.includes(bName)) continue;
+        const rep = kind === 'title' ? '상업용 빌딩' : '';
+        out = out.split(bName).join(rep);
+      }
+    }
+  }
+
+  if (policy.hideTenantNames && deny?.tenantNameTokens?.length) {
+    for (const tName of deny.tenantNameTokens) {
+      if (tName.length < 2) continue;
+      const re = new RegExp(escapeRegExp(tName), 'gi');
+      out = out.replace(re, (match, offset: number, full: string) => {
+        const prevChar = offset > 0 ? (full[offset - 1] ?? '') : '';
+        const nextChar = full[offset + match.length] ?? '';
+        if (/[가-힣A-Za-z0-9]/.test(prevChar) || /[가-힣A-Za-z0-9]/.test(nextChar)) {
+          return match;
+        }
+        return '임차업종';
+      });
+    }
+  }
+
+  // Clean up residual punctuation/spacing from stripped segments
+  out = out
+    .replace(/\(\s*\)/g, '')
+    .replace(/(?:^|\s+)[·•]\s*(?=$|\s+[·•])/g, ' ')
+    .replace(/^\s*[·,/]\s*|\s*[·,/]\s*$/g, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
+
+  // Restore protected broker tokens
+  for (const { token, placeholder } of brokerPlaceholders) {
+    out = out.split(placeholder).join(token);
+  }
+
+  return out;
+}
+
+function decodeXmlEntities(s: string): string {
+  return s
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, dec) => String.fromCharCode(Number(dec)))
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+}
+
+function redactAllowedBrokerText(text: string, allowedTokens: readonly string[]): string {
+  let out = text;
+  for (const tok of allowedTokens) {
+    if (tok.length >= 3 && out.includes(tok)) {
+      out = out.split(tok).join(' __BROKER_SAFE__ ');
+    }
+  }
+  return out;
+}
+
+function checkTokenHitInText(
+  rawText: string,
+  location: string,
+  deny: DisclosureDenyTokens,
+  policy: ImDisclosurePolicy,
+  hits: ExportLeakHit[],
+  seenKeys: Set<string>,
+  opts?: { checkGenericPatterns?: boolean },
+): void {
+  if (!rawText) return;
+  const text = redactAllowedBrokerText(rawText, deny.allowedBrokerTokens);
+
+  const pushHit = (
+    category: ExportLeakHit['category'],
+    token: string,
+    excerptSource: string,
+    idx: number,
+  ) => {
+    const key = `${category}|${token}|${location}`;
+    if (seenKeys.has(key)) return;
+    seenKeys.add(key);
+    const start = Math.max(0, idx - 20);
+    const end = Math.min(excerptSource.length, idx + token.length + 20);
+    hits.push({
+      category,
+      token,
+      location,
+      excerpt: excerptSource.slice(start, end),
+    });
+  };
+
+  for (const m of text.matchAll(TEST_PRIVATE_CANARY_RE)) {
+    pushHit('testPrivateCanary', m[0], text, m.index ?? 0);
+  }
+
+  for (const tok of deny.privateMemoTokens) {
+    const idx = text.indexOf(tok);
+    if (idx !== -1) pushHit('privateMemo', tok, text, idx);
+  }
+
+  for (const tok of deny.ownerPhoneTokens) {
+    const idx = text.indexOf(tok);
+    if (idx !== -1) pushHit('ownerPhone', tok, text, idx);
+  }
+
+  if (policy.hideAddressDetail) {
+    for (const tok of deny.addressDetailTokens) {
+      if (/^\d+(?:-\d+)?$/.test(tok)) {
+        const lotRe = new RegExp(`(?<![0-9.-])${escapeRegExp(tok)}(?![0-9.-])`);
+        const match = lotRe.exec(text);
+        if (match) pushHit('addressDetail', tok, text, match.index);
+      } else {
+        const idx = text.indexOf(tok);
+        if (idx !== -1) pushHit('addressDetail', tok, text, idx);
+      }
+    }
+
+    for (const tok of deny.buildingNameTokens) {
+      const idx = text.indexOf(tok);
+      if (idx !== -1) pushHit('buildingName', tok, text, idx);
+    }
+
+    if (opts?.checkGenericPatterns !== false) {
+      for (const m of text.matchAll(DETAIL_LOT_IN_TEXT_RE)) {
+        pushHit('detailLotPattern', m[0], text, m.index ?? 0);
+      }
+      for (const m of text.matchAll(DETAIL_ROAD_IN_TEXT_RE)) {
+        pushHit('detailLotPattern', m[0], text, m.index ?? 0);
+      }
+    }
+  }
+
+  if (policy.hideTenantNames) {
+    for (const tok of deny.tenantNameTokens) {
+      const re = new RegExp(escapeRegExp(tok), 'i');
+      const match = re.exec(text);
+      if (match) {
+        const prevChar = match.index > 0 ? (text[match.index - 1] ?? '') : '';
+        const nextChar = text[match.index + match[0].length] ?? '';
+        if (!/[가-힣A-Za-z0-9]/.test(prevChar) && !/[가-힣A-Za-z0-9]/.test(nextChar)) {
+          pushHit('tenantName', tok, text, match.index);
+        }
+      }
+    }
+  }
+}
+
+export async function scanPptxBufferForLeaks(
+  buffer: Buffer | Uint8Array | null | undefined,
+  deny: DisclosureDenyTokens,
+  policyInput?: Partial<ImDisclosurePolicy> | null,
+): Promise<ExportLeakScanResult> {
+  const policy = resolveImDisclosurePolicy(policyInput);
+  if (!buffer || buffer.byteLength === 0) {
+    return {
+      ok: false,
+      format: 'pptx',
+      hits: [{ category: 'scanFailure', token: 'EMPTY_PPTX_BUFFER', location: 'buffer' }],
+      errorCode: 'EMPTY_OR_UNREADABLE_ARTIFACT',
+      reason: '생성된 PPTX 파일이 비어 있어 검사를 통과할 수 없습니다.',
+      scannedUnits: 0,
+    };
+  }
+
+  try {
+    const JSZip = (await import('jszip')).default;
+    const zip = await JSZip.loadAsync(buffer);
+    const entryNames = Object.keys(zip.files).filter((name) => !zip.files[name].dir);
+
+    const slideEntries = entryNames
+      .filter((n) => /^ppt\/slides\/slide\d+\.xml$/i.test(n))
+      .sort((a, b) => {
+        const na = Number(a.match(/slide(\d+)\.xml/i)?.[1] || 0);
+        const nb = Number(b.match(/slide(\d+)\.xml/i)?.[1] || 0);
+        return na - nb;
+      });
+
+    if (slideEntries.length === 0) {
+      return {
+        ok: false,
+        format: 'pptx',
+        hits: [{ category: 'scanFailure', token: 'NO_SLIDES_FOUND', location: 'zip' }],
+        errorCode: 'EMPTY_OR_UNREADABLE_ARTIFACT',
+        reason: 'PPTX 슬라이드 XML을 찾을 수 없어 검사를 완료하지 못했습니다.',
+        scannedUnits: 0,
+      };
+    }
+
+    const inspectEntries = entryNames.filter(
+      (n) =>
+        /^ppt\/slides\/slide\d+\.xml$/i.test(n) ||
+        /^ppt\/notesSlides\/notesSlide\d+\.xml$/i.test(n) ||
+        /^docProps\/.*\.xml$/i.test(n) ||
+        /^_rels\/.*\.rels$/i.test(n) ||
+        /^ppt\/.*\/_rels\/.*\.rels$/i.test(n) ||
+        /^ppt\/(?:charts|diagrams|comments)\/.*\.xml$/i.test(n),
+    );
+
+    const hits: ExportLeakHit[] = [];
+    const seenKeys = new Set<string>();
+
+    // Check ZIP entry names (including ppt/media/* filenames)
+    for (const entryName of entryNames) {
+      checkTokenHitInText(entryName, `zipEntry:${entryName}`, deny, policy, hits, seenKeys, {
+        checkGenericPatterns: false,
+      });
+    }
+
+    for (const entryName of inspectEntries) {
+      const xml = await zip.files[entryName].async('string');
+
+      // 1. Paragraph-concatenated <a:t> runs (catches split runs like <a:t>123</a:t><a:t>-45</a:t>)
+      const paragraphs = xml.match(/<a:p\b[^>]*>[\s\S]*?<\/a:p>/g) ?? [];
+      for (let pIdx = 0; pIdx < paragraphs.length; pIdx++) {
+        const para = paragraphs[pIdx];
+        const runs = Array.from(para.matchAll(/<a:t(?:\s[^>]*)?>([\s\S]*?)<\/a:t>/g)).map((m) =>
+          decodeXmlEntities(m[1]),
+        );
+        if (runs.length === 0) continue;
+        const joinedTight = runs.join('');
+        const joinedSpaced = runs.join(' ');
+        checkTokenHitInText(joinedTight, `${entryName}#p${pIdx + 1}:tight`, deny, policy, hits, seenKeys);
+        if (joinedSpaced !== joinedTight) {
+          checkTokenHitInText(
+            joinedSpaced,
+            `${entryName}#p${pIdx + 1}:spaced`,
+            deny,
+            policy,
+            hits,
+            seenKeys,
+          );
+        }
+      }
+
+      // 2. Full-entry concatenated <a:t> runs
+      const allRuns = Array.from(xml.matchAll(/<a:t(?:\s[^>]*)?>([\s\S]*?)<\/a:t>/g)).map((m) =>
+        decodeXmlEntities(m[1]),
+      );
+      if (allRuns.length > 0) {
+        checkTokenHitInText(allRuns.join(' '), `${entryName}#allRuns`, deny, policy, hits, seenKeys);
+        checkTokenHitInText(allRuns.join(''), `${entryName}#allRunsTight`, deny, policy, hits, seenKeys, {
+          checkGenericPatterns: false,
+        });
+      }
+
+      // 3. Alt-text, relationship targets, and document metadata attributes/tags
+      const attrMatches = Array.from(
+        xml.matchAll(/\b(?:descr|title|name|alt|Target|tooltip)="([^"]*)"/g),
+      ).map((m) => decodeXmlEntities(m[1]));
+      if (attrMatches.length > 0) {
+        checkTokenHitInText(
+          attrMatches.join(' '),
+          `${entryName}#attrs`,
+          deny,
+          policy,
+          hits,
+          seenKeys,
+          { checkGenericPatterns: true },
+        );
+      }
+
+      // 4. Tag-stripped text (catches docProps/<dc:title> etc.)
+      const stripped = decodeXmlEntities(xml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
+      if (stripped) {
+        checkTokenHitInText(stripped, `${entryName}#stripped`, deny, policy, hits, seenKeys);
+      }
+    }
+
+    return {
+      ok: hits.length === 0,
+      format: 'pptx',
+      hits,
+      ...(hits.length > 0
+        ? {
+            errorCode: 'EXPORT_LEAK_DETECTED',
+            reason: `PPTX 산출물에서 비공개 정보 ${hits.length}건이 감지되어 반출을 중단했습니다.`,
+          }
+        : {}),
+      scannedUnits: inspectEntries.length,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      format: 'pptx',
+      hits: [
+        {
+          category: 'scanFailure',
+          token: err instanceof Error ? err.message : 'PPTX_PARSE_ERROR',
+          location: 'zip',
+        },
+      ],
+      errorCode: 'EXPORT_SCAN_FAILED',
+      reason: 'PPTX 파일 무결성 검사 중 오류가 발생하여 반출을 차단했습니다.',
+      scannedUnits: 0,
+    };
+  }
+}
+
+export function scanHtmlForLeaks(
+  html: string | null | undefined,
+  deny: DisclosureDenyTokens,
+  policyInput?: Partial<ImDisclosurePolicy> | null,
+): ExportLeakScanResult {
+  const policy = resolveImDisclosurePolicy(policyInput);
+  if (!html || typeof html !== 'string' || html.trim().length === 0) {
+    return {
+      ok: false,
+      format: 'html',
+      hits: [{ category: 'scanFailure', token: 'EMPTY_HTML', location: 'html' }],
+      errorCode: 'EMPTY_OR_UNREADABLE_ARTIFACT',
+      reason: '생성된 HTML 문서가 비어 있어 반출을 차단했습니다.',
+      scannedUnits: 0,
+    };
+  }
+
+  try {
+    const hits: ExportLeakHit[] = [];
+    const seenKeys = new Set<string>();
+
+    // Strip base64 image data URIs before scanning attributes/HTML so binary image bytes never false-trigger
+    const htmlWithoutDataUris = html.replace(/data:image\/[a-zA-Z0-9+.-]+;base64,[A-Za-z0-9+/=]+/g, 'data:image/redacted');
+
+    const titleMatches = Array.from(htmlWithoutDataUris.matchAll(/<title[^>]*>([\s\S]*?)<\/title>/gi)).map(
+      (m) => decodeXmlEntities(m[1]),
+    );
+    if (titleMatches.length > 0) {
+      checkTokenHitInText(titleMatches.join(' '), 'html:title', deny, policy, hits, seenKeys);
+    }
+
+    const attrMatches = Array.from(
+      htmlWithoutDataUris.matchAll(/\b(?:alt|title|content|href|src|data-[a-z0-9-]+)="([^"]*)"/gi),
+    ).map((m) => decodeXmlEntities(m[1]));
+    if (attrMatches.length > 0) {
+      checkTokenHitInText(attrMatches.join(' '), 'html:attrs', deny, policy, hits, seenKeys);
+    }
+
+    const bodyNoScripts = htmlWithoutDataUris
+      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<script[\s\S]*?<\/script>/gi, ' ');
+    const visibleSpaced = decodeXmlEntities(bodyNoScripts.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
+    const visibleTight = decodeXmlEntities(bodyNoScripts.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim());
+
+    checkTokenHitInText(visibleSpaced, 'html:text', deny, policy, hits, seenKeys);
+    if (visibleTight !== visibleSpaced) {
+      checkTokenHitInText(visibleTight, 'html:textTight', deny, policy, hits, seenKeys);
+    }
+
+    return {
+      ok: hits.length === 0,
+      format: 'html',
+      hits,
+      ...(hits.length > 0
+        ? {
+            errorCode: 'EXPORT_LEAK_DETECTED',
+            reason: `HTML 산출물에서 비공개 정보 ${hits.length}건이 감지되어 반출을 중단했습니다.`,
+          }
+        : {}),
+      scannedUnits: 1,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      format: 'html',
+      hits: [
+        {
+          category: 'scanFailure',
+          token: err instanceof Error ? err.message : 'HTML_SCAN_ERROR',
+          location: 'html',
+        },
+      ],
+      errorCode: 'EXPORT_SCAN_FAILED',
+      reason: 'HTML 검사 중 오류가 발생하여 반출을 차단했습니다.',
+      scannedUnits: 0,
+    };
+  }
+}
+
+function extractRawPdfMetadataText(buffer: Buffer): string {
+  const latin = buffer.toString('latin1');
+  const utf8 = buffer.toString('utf8');
+  const fragments: string[] = [];
+
+  // XMP metadata blocks
+  for (const m of utf8.matchAll(/<x:xmpmeta[\s\S]*?<\/x:xmpmeta>/gi)) {
+    fragments.push(decodeXmlEntities(m[0].replace(/<[^>]+>/g, ' ')));
+  }
+
+  // Common PDF Info dictionary & URI entries
+  for (const m of latin.matchAll(/\/(?:Title|Subject|Author|Keywords|Creator|Producer|URI)\s*\(([^()]*)\)/g)) {
+    const raw = m[1];
+    // Handle UTF-16BE BOM (\xfe\xff) if present
+    if (raw.startsWith('\xfe\xff')) {
+      const bytes = Buffer.from(raw.slice(2), 'latin1');
+      let decoded = '';
+      for (let i = 0; i + 1 < bytes.length; i += 2) {
+        decoded += String.fromCharCode((bytes[i] << 8) | bytes[i + 1]);
+      }
+      fragments.push(decoded);
+    } else {
+      fragments.push(raw);
+    }
+  }
+
+  return fragments.join(' ').replace(/\s+/g, ' ').trim();
+}
+
+export async function scanPdfBufferForLeaks(
+  buffer: Buffer | Uint8Array | null | undefined,
+  deny: DisclosureDenyTokens,
+  policyInput?: Partial<ImDisclosurePolicy> | null,
+): Promise<ExportLeakScanResult> {
+  const policy = resolveImDisclosurePolicy(policyInput);
+  if (!buffer || buffer.byteLength < 32) {
+    return {
+      ok: false,
+      format: 'pdf',
+      hits: [{ category: 'scanFailure', token: 'EMPTY_PDF_BUFFER', location: 'pdf' }],
+      errorCode: 'EMPTY_OR_UNREADABLE_ARTIFACT',
+      reason: '생성된 PDF 파일이 비어 있어 검사를 통과할 수 없습니다.',
+      scannedUnits: 0,
+    };
+  }
+
+  const buf = Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer);
+  const header = buf.subarray(0, 5).toString('ascii');
+  if (header !== '%PDF-') {
+    return {
+      ok: false,
+      format: 'pdf',
+      hits: [{ category: 'scanFailure', token: 'INVALID_PDF_HEADER', location: 'pdf' }],
+      errorCode: 'EMPTY_OR_UNREADABLE_ARTIFACT',
+      reason: '유효하지 않은 PDF 형식이 감지되어 반출을 차단했습니다.',
+      scannedUnits: 0,
+    };
+  }
+
+  let extractedPages: string[] = [];
+  let pageCount = 0;
+
+  try {
+    const pdfMod = (await import('pdf-parse')) as {
+      PDFParse?: new (opts: { data: Uint8Array }) => {
+        getText: () => Promise<{
+          text?: string;
+          total?: number;
+          pages?: Array<{ text?: string; num?: number }>;
+        }>;
+        destroy?: () => Promise<void>;
+      };
+      default?: (buf: Buffer) => Promise<{ text?: string; numpages?: number }>;
+    };
+
+    if (typeof pdfMod.PDFParse === 'function') {
+      const parser = new pdfMod.PDFParse({ data: new Uint8Array(buf) });
+      try {
+        const res = await parser.getText();
+        if (Array.isArray(res?.pages) && res.pages.length > 0) {
+          extractedPages = res.pages.map((p) => String(p?.text ?? ''));
+          pageCount = Number(res?.total ?? res.pages.length) || res.pages.length;
+        } else {
+          const stripped = String(res?.text ?? '').replace(/^\s*--\s*\d+\s+of\s+\d+\s*--\s*$/gm, '');
+          extractedPages = stripped.split('\f');
+          pageCount = Number(res?.total ?? 0) || extractedPages.filter((p) => p.trim().length > 0).length;
+        }
+      } finally {
+        await parser.destroy?.().catch(() => {});
+      }
+    } else if (typeof pdfMod.default === 'function') {
+      const res = await pdfMod.default(buf);
+      const rawText = String(res?.text ?? '');
+      extractedPages = rawText.split('\f');
+      pageCount = Number(res?.numpages ?? 0) || extractedPages.filter((p) => p.trim().length > 0).length;
+    } else {
+      throw new Error('PDF_PARSER_UNAVAILABLE');
+    }
+  } catch (err) {
+    return {
+      ok: false,
+      format: 'pdf',
+      hits: [
+        {
+          category: 'scanFailure',
+          token: err instanceof Error ? err.message : 'PDF_EXTRACT_ERROR',
+          location: 'pdf-parse',
+        },
+      ],
+      errorCode: 'EXPORT_SCAN_FAILED',
+      reason: 'PDF 텍스트 추출에 실패하여 안전을 확인할 수 없으므로 반출을 차단했습니다.',
+      scannedUnits: 0,
+    };
+  }
+
+  const combinedExtractedText = extractedPages.join('\n').trim();
+  if (combinedExtractedText.length === 0 || pageCount < 1) {
+    return {
+      ok: false,
+      format: 'pdf',
+      hits: [{ category: 'scanFailure', token: 'EMPTY_PDF_TEXT', location: 'pdf-parse' }],
+      errorCode: 'EMPTY_OR_UNREADABLE_ARTIFACT',
+      reason: '텍스트를 읽을 수 없는 빈 PDF가 생성되어 반출을 차단했습니다.',
+      scannedUnits: pageCount,
+    };
+  }
+
+  const hits: ExportLeakHit[] = [];
+  const seenKeys = new Set<string>();
+
+  extractedPages.forEach((pageText, idx) => {
+    const trimmed = pageText.trim();
+    if (!trimmed) return;
+    checkTokenHitInText(trimmed, `pdf:page${idx + 1}`, deny, policy, hits, seenKeys);
+    const compact = trimmed.replace(/\s+/g, '');
+    if (compact !== trimmed) {
+      checkTokenHitInText(compact, `pdf:page${idx + 1}:compact`, deny, policy, hits, seenKeys, {
+        checkGenericPatterns: false,
+      });
+    }
+  });
+
+  const rawMeta = extractRawPdfMetadataText(buf);
+  if (rawMeta) {
+    checkTokenHitInText(rawMeta, 'pdf:metadata', deny, policy, hits, seenKeys);
+  }
+
+  return {
+    ok: hits.length === 0,
+    format: 'pdf',
+    hits,
+    ...(hits.length > 0
+      ? {
+          errorCode: 'EXPORT_LEAK_DETECTED',
+          reason: `PDF 산출물에서 비공개 정보 ${hits.length}건이 감지되어 반출을 중단했습니다.`,
+        }
+      : {}),
+    scannedUnits: Math.max(pageCount, extractedPages.filter((p) => p.trim().length > 0).length),
+  };
+}
+
+export function buildExportLeakBlockedPayload(scan: ExportLeakScanResult) {
+  return {
+    ok: false,
+    error: scan.errorCode || 'EXPORT_LEAK_DETECTED',
+    code: scan.errorCode || 'EXPORT_LEAK_DETECTED',
+    reason:
+      scan.reason ||
+      '공개 범위를 확인할 수 없거나 비공개 정보가 남아 있어 파일을 만들지 않았어요.',
+    suggestion: '공개 설정 확인하기 후 다시 받을 수 있어요.',
+    format: scan.format,
+    violationCount: scan.hits.length,
+    locations: scan.hits.slice(0, 10).map((h) => ({
+      category: h.category,
+      location: h.location,
+    })),
+  };
+}
+
+export { DEFAULT_IM_DISCLOSURE_POLICY };

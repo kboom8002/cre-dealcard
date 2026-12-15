@@ -62,8 +62,36 @@ export interface PendingSendConfirmState {
   scheduleLabel: string;
   draftRevisionKey: string;
   confirmedServerUpdatedAt: string | null;
+  confirmedRecipientSetDigest?: string | null;
+  confirmedSendMode?: SendDeliveryMode;
   revisionDisplayLabel: string;
   countChangedNotice?: string | null;
+}
+
+function buildDealVersionsMap(
+  selectedDealIds: readonly string[],
+  deals: readonly AssignableDealItem[],
+): Record<string, string> {
+  const map: Record<string, string> = {};
+  for (const id of selectedDealIds) {
+    const deal = deals.find((d) => d.id === id) as
+      | (AssignableDealItem & {
+          updatedAt?: string;
+          version?: string | number;
+          imId?: string;
+        })
+      | undefined;
+    if (deal) {
+      map[id] = [
+        deal.updatedAt ?? "",
+        deal.version ?? "",
+        deal.imId ?? "",
+        deal.title ?? "",
+        deal.priceBand ?? deal.price ?? "",
+      ].join("|");
+    }
+  }
+  return map;
 }
 
 function buildGreetingOnlyWithoutUrl(
@@ -347,7 +375,14 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
     selectedDealIds,
     dealComments,
     unitIssueCount: unitIssues.length,
+    unitIssues: unitIssues as unknown as ReadonlyArray<Record<string, unknown>>,
+    monthlyCharts,
+    activeSections: sections,
+    issueDate: issueDateStr,
+    dealVersions: buildDealVersionsMap(selectedDealIds, deals),
     targetSegment,
+    sendMode,
+    scheduleMorning: sendMode === "schedule_0830",
   });
   const currentRevisionDisplayLabel = editionId
     ? isPublished && originState === "published_clean"
@@ -518,45 +553,88 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
     [applyRuntimeStatusIfChanged, editionId, historyScope],
   );
 
-  const handleCancelSchedule = useCallback(async () => {
-    if (cancellingSchedule) return;
-    setCancellingSchedule(true);
-    try {
-      const res = await fetch("/api/broker/magazine/distribute", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "cancel_schedule" }),
-      });
-      const json = (await res.json().catch(() => null)) as {
-        ok?: boolean;
-        message?: string;
-        error?: { message?: string };
-      } | null;
-      if (!res.ok || json?.ok === false) {
+  const handleCancelSchedule = useCallback(
+    async (opts?: {
+      editionId?: string | null;
+      batchId?: string | null;
+      scheduleKey?: string | null;
+    }) => {
+      if (cancellingSchedule) return;
+      const fallbackDistEditionId = historyDistributions
+        .map((d) =>
+          (d.scheduledCount ?? 0) > 0 &&
+          typeof (d as { editionId?: unknown }).editionId === "string"
+            ? (d as { editionId?: string }).editionId
+            : null,
+        )
+        .find((v): v is string => Boolean(v));
+      const targetEditionId =
+        opts?.editionId?.trim() ||
+        editionId?.trim() ||
+        historyReceipts.find((r) => r.status === "scheduled" && r.editionId)?.editionId ||
+        fallbackDistEditionId ||
+        null;
+
+      if (!targetEditionId) {
         setStatusBanner({
           tone: "error",
           message:
-            json?.error?.message ||
-            json?.message ||
-            "예약 발송을 취소하지 못했어요. 잠시 후 다시 시도해 주세요.",
+            "취소할 호수를 먼저 선택해 주세요. 호수가 지정되지 않아 예약 취소를 중단했습니다.",
         });
         return;
       }
-      setDistributeOutcome((prev) => (prev?.scheduledForIso ? null : prev));
-      setStatusBanner({
-        tone: "success",
-        message: json?.message || "오전 08:30 예약 발송을 취소했어요.",
-      });
-      await fetchHistoryAnalytics();
-    } catch {
-      setStatusBanner({
-        tone: "error",
-        message: "네트워크 오류로 예약 발송을 취소하지 못했어요.",
-      });
-    } finally {
-      setCancellingSchedule(false);
-    }
-  }, [cancellingSchedule, fetchHistoryAnalytics, setStatusBanner]);
+
+      setCancellingSchedule(true);
+      try {
+        const res = await fetch("/api/broker/magazine/distribute", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "cancel_schedule",
+            editionId: targetEditionId,
+            ...(opts?.batchId ? { batchId: opts.batchId } : {}),
+            ...(opts?.scheduleKey ? { scheduleKey: opts.scheduleKey } : {}),
+          }),
+        });
+        const json = (await res.json().catch(() => null)) as {
+          ok?: boolean;
+          message?: string;
+          error?: { message?: string };
+        } | null;
+        if (!res.ok || json?.ok === false) {
+          setStatusBanner({
+            tone: "error",
+            message:
+              json?.error?.message ||
+              json?.message ||
+              "예약 발송을 취소하지 못했어요. 잠시 후 다시 시도해 주세요.",
+          });
+          return;
+        }
+        setDistributeOutcome((prev) => (prev?.scheduledForIso ? null : prev));
+        setStatusBanner({
+          tone: "success",
+          message: json?.message || "오전 08:30 예약 발송을 취소했어요.",
+        });
+        await fetchHistoryAnalytics();
+      } catch {
+        setStatusBanner({
+          tone: "error",
+          message: "네트워크 오류로 예약 발송을 취소하지 못했어요.",
+        });
+      } finally {
+        setCancellingSchedule(false);
+      }
+    },
+    [
+      cancellingSchedule,
+      editionId,
+      fetchHistoryAnalytics,
+      historyDistributions,
+      historyReceipts,
+      setStatusBanner,
+    ],
+  );
 
   useEffect(() => {
     if (activeStep === "history") {
@@ -1270,6 +1348,15 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
   const confirmPendingPublish = useCallback(async () => {
     const pending = pendingPublishConfirm;
     if (!pending || sending || actionLockRef.current) return;
+    if (!headline.trim()) {
+      setPendingPublishConfirm(null);
+      handleSelectStep("title", { preserveBanner: true });
+      setStatusBanner({
+        tone: "error",
+        message: "표지 제목을 입력하면 바로 보낼 수 있어요",
+      });
+      return;
+    }
     setPendingPublishConfirm(null);
     actionLockRef.current = true;
     setSending(true);
@@ -1293,8 +1380,8 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
         setStatusBanner({
           tone: "success",
           message: pending.isRepublishDirty
-            ? "수정한 내용을 공개본에 반영했어요."
-            : "웹 링크 발행을 완료했어요. 아래 복사 버튼으로 카카오톡·문자에 바로 전달하세요.",
+            ? "수정한 내용을 공개본에 반영했어요. 고객에게 보낸 메일은 없습니다."
+            : "웹에만 올렸어요. 고객에게 보낸 메일은 없습니다.",
         });
         return;
       }
@@ -1350,6 +1437,7 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
     cadence,
     executeKakaoShareWithUrl,
     executeWebPublishInternal,
+    handleSelectStep,
     headline,
     issueDateStr,
     pendingPublishConfirm,
@@ -1369,6 +1457,8 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
       confirmedEligibleCount: number;
       confirmedDraftRevisionKey: string;
       confirmedServerUpdatedAt: string | null;
+      confirmedRecipientSetDigest?: string | null;
+      confirmedSendMode?: SendDeliveryMode;
     }) => {
       if (sending || actionLockRef.current) return;
       actionLockRef.current = true;
@@ -1376,7 +1466,7 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
       setStatusBanner(null);
 
       try {
-        // W04 + UX-12: 발송 직전 서버의 유효 수신자 수·세그먼트·채널 가동 상태·원고 판을 다시 조회해 변동 시 즉시 중단·재확인
+        // W04 + UX-12 + G05: 발송 직전 서버의 유효 수신자 수·세그먼트·집합 다이제스트·채널 가동 상태·원고 판을 다시 조회해 변동 시 즉시 중단·재확인
         const preflight = await fetchLiveSendPreflight({
           editionId,
           targetSegment: opts.targetSegmentSnapshot,
@@ -1386,11 +1476,6 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
           fallbackRuntimeStatus: sendRuntimeStatus,
           fallbackSendDisabled: sendDisabled,
         });
-        setSubscriberCount?.(preflight.subscriberCount);
-        if (preflight.segmentCounts) setSegmentCounts?.(preflight.segmentCounts);
-        if (preflight.segmentEligibleCounts) {
-          setSegmentEligibleCounts?.(preflight.segmentEligibleCounts);
-        }
         setSubscribersLoadError?.(preflight.queryError);
         if (preflight.sendRuntimeStatus) {
           setSendDisabled?.(!preflight.sendRuntimeStatus.sendEnabled);
@@ -1407,6 +1492,12 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
           return;
         }
 
+        setSubscriberCount?.(preflight.subscriberCount);
+        if (preflight.segmentCounts) setSegmentCounts?.(preflight.segmentCounts);
+        if (preflight.segmentEligibleCounts) {
+          setSegmentEligibleCounts?.(preflight.segmentEligibleCounts);
+        }
+
         if (preflight.emailBlocked || preflight.eligibleCount === 0) {
           setPendingSendConfirm(null);
           onForceWebOnlySendMode?.();
@@ -1418,12 +1509,34 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
           return;
         }
 
+        const effectiveConfirmSendMode: SendDeliveryMode = opts.scheduleMorning
+          ? "schedule_0830"
+          : sendMode === "web_only" && opts.confirmedSendMode === "web_only"
+            ? "now"
+            : sendMode;
+        const liveRevisionKey = computeNewsletterDraftRevisionKey({
+          editionId,
+          headline,
+          briefingBody,
+          selectedDealIds,
+          dealComments,
+          unitIssueCount: unitIssues.length,
+          unitIssues: unitIssues as unknown as ReadonlyArray<Record<string, unknown>>,
+          monthlyCharts,
+          activeSections: sections,
+          issueDate: issueDateStr,
+          dealVersions: buildDealVersionsMap(selectedDealIds, deals),
+          targetSegment: opts.targetSegmentSnapshot,
+          sendMode: effectiveConfirmSendMode,
+          scheduleMorning: opts.scheduleMorning,
+        });
+
         const serverUpdatedAtDrifted =
           opts.confirmedServerUpdatedAt !== null &&
           preflight.latestEditionUpdatedAt !== null &&
           preflight.latestEditionUpdatedAt !== opts.confirmedServerUpdatedAt;
         const localRevisionDrifted =
-          currentDraftRevisionKey !== opts.confirmedDraftRevisionKey;
+          liveRevisionKey !== opts.confirmedDraftRevisionKey;
 
         if (localRevisionDrifted || serverUpdatedAtDrifted) {
           const nextRevKey = computeNewsletterDraftRevisionKey({
@@ -1433,7 +1546,14 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
             selectedDealIds,
             dealComments,
             unitIssueCount: unitIssues.length,
+            unitIssues: unitIssues as unknown as ReadonlyArray<Record<string, unknown>>,
+            monthlyCharts,
+            activeSections: sections,
+            issueDate: issueDateStr,
+            dealVersions: buildDealVersionsMap(selectedDealIds, deals),
             targetSegment: opts.targetSegmentSnapshot,
+            sendMode: opts.scheduleMorning ? "schedule_0830" : sendMode,
+            scheduleMorning: opts.scheduleMorning,
           });
           setPendingSendConfirm({
             scheduleMorning: opts.scheduleMorning,
@@ -1448,6 +1568,8 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
             draftRevisionKey: nextRevKey,
             confirmedServerUpdatedAt:
               preflight.latestEditionUpdatedAt ?? opts.confirmedServerUpdatedAt,
+            confirmedRecipientSetDigest: preflight.recipientSetDigest ?? null,
+            confirmedSendMode: opts.scheduleMorning ? "schedule_0830" : sendMode,
             revisionDisplayLabel: serverUpdatedAtDrifted
               ? `${currentRevisionDisplayLabel} · 서버 원고 갱신됨`
               : currentRevisionDisplayLabel,
@@ -1457,7 +1579,15 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
           return;
         }
 
-        if (preflight.eligibleCount !== opts.confirmedEligibleCount) {
+        const recipientSetDrifted =
+          Boolean(opts.confirmedRecipientSetDigest) &&
+          Boolean(preflight.recipientSetDigest) &&
+          preflight.recipientSetDigest !== opts.confirmedRecipientSetDigest;
+
+        if (
+          preflight.eligibleCount !== opts.confirmedEligibleCount ||
+          recipientSetDrifted
+        ) {
           setPendingSendConfirm({
             scheduleMorning: opts.scheduleMorning,
             targetSegment: opts.targetSegmentSnapshot,
@@ -1471,8 +1601,14 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
             draftRevisionKey: opts.confirmedDraftRevisionKey,
             confirmedServerUpdatedAt:
               preflight.latestEditionUpdatedAt ?? opts.confirmedServerUpdatedAt,
+            confirmedRecipientSetDigest: preflight.recipientSetDigest ?? null,
+            confirmedSendMode: opts.confirmedSendMode ?? sendMode,
             revisionDisplayLabel: currentRevisionDisplayLabel,
-            countChangedNotice: `수신 가능 고객 수가 변경되어 발송을 멈췄습니다 (${opts.confirmedEligibleCount}명 → ${preflight.eligibleCount}명). 변경된 인원을 확인한 뒤 다시 보내주세요.`,
+            countChangedNotice:
+              recipientSetDrifted &&
+              preflight.eligibleCount === opts.confirmedEligibleCount
+                ? "수신 대상 구성이 변경되어 발송을 멈췄습니다. 변경된 수신 대상을 확인한 뒤 다시 보내주세요."
+                : `수신 가능 고객 수가 변경되어 발송을 멈췄습니다 (${opts.confirmedEligibleCount}명 → ${preflight.eligibleCount}명). 변경된 인원을 확인한 뒤 다시 보내주세요.`,
           });
           return;
         }
@@ -1525,9 +1661,9 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
       briefingBody,
       brokerSlug,
       cadence,
-      currentDraftRevisionKey,
       currentRevisionDisplayLabel,
       dealComments,
+      deals,
       editionId,
       effectiveSlotSlug,
       handleServerSave,
@@ -1535,14 +1671,17 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
       isPublished,
       issueDateStr,
       marketTemp,
+      monthlyCharts,
       onForceWebOnlySendMode,
       originState,
       republishAsToday,
+      sections,
       segmentCounts,
       segmentEligibleCounts,
       selectedDealIds,
       selectedSavedEdition,
       sendDisabled,
+      sendMode,
       sendRuntimeStatus,
       sending,
       setActiveStep,
@@ -1554,7 +1693,7 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
       setSubscribersLoadError,
       subscriberCount,
       syncUrlParams,
-      unitIssues.length,
+      unitIssues,
     ],
   );
 
@@ -1566,6 +1705,8 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
       confirmedEligibleCount: pendingSendConfirm.eligibleCount,
       confirmedDraftRevisionKey: pendingSendConfirm.draftRevisionKey,
       confirmedServerUpdatedAt: pendingSendConfirm.confirmedServerUpdatedAt,
+      confirmedRecipientSetDigest: pendingSendConfirm.confirmedRecipientSetDigest,
+      confirmedSendMode: pendingSendConfirm.confirmedSendMode,
     });
   }, [executeConfirmedSend, pendingSendConfirm]);
 
@@ -1618,11 +1759,6 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
           fallbackRuntimeStatus: sendRuntimeStatus,
           fallbackSendDisabled: sendDisabled,
         });
-        setSubscriberCount?.(preflight.subscriberCount);
-        if (preflight.segmentCounts) setSegmentCounts?.(preflight.segmentCounts);
-        if (preflight.segmentEligibleCounts) {
-          setSegmentEligibleCounts?.(preflight.segmentEligibleCounts);
-        }
         setSubscribersLoadError?.(preflight.queryError);
         if (preflight.sendRuntimeStatus) {
           setSendDisabled?.(!preflight.sendRuntimeStatus.sendEnabled);
@@ -1638,6 +1774,12 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
           return;
         }
 
+        setSubscriberCount?.(preflight.subscriberCount);
+        if (preflight.segmentCounts) setSegmentCounts?.(preflight.segmentCounts);
+        if (preflight.segmentEligibleCounts) {
+          setSegmentEligibleCounts?.(preflight.segmentEligibleCounts);
+        }
+
         if ((preflight.emailBlocked || preflight.eligibleCount === 0) && !opts?.force) {
           onForceWebOnlySendMode?.();
           setStatusBanner({
@@ -1651,6 +1793,11 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
         const isSchedule = Boolean(opts?.scheduleMorning);
         const confirmServerUpdatedAt =
           preflight.latestEditionUpdatedAt ?? selectedSavedEdition?.updatedAt ?? null;
+        const effectiveSendMode: SendDeliveryMode = isSchedule
+          ? "schedule_0830"
+          : sendMode === "web_only"
+            ? "now"
+            : sendMode;
         const snapshotRevisionKey = computeNewsletterDraftRevisionKey({
           editionId,
           headline,
@@ -1658,10 +1805,17 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
           selectedDealIds,
           dealComments,
           unitIssueCount: unitIssues.length,
+          unitIssues: unitIssues as unknown as ReadonlyArray<Record<string, unknown>>,
+          monthlyCharts,
+          activeSections: sections,
+          issueDate: issueDateStr,
+          dealVersions: buildDealVersionsMap(selectedDealIds, deals),
           targetSegment,
+          sendMode: effectiveSendMode,
+          scheduleMorning: isSchedule,
         });
 
-        // W04 + UX-12: 매체·대상·인원·판·예약 시각을 표시하는 확인 창 오픈
+        // W04 + UX-12 + G05: 매체·대상·인원·판·예약 시각을 표시하는 확인 창 오픈
         setPendingSendConfirm({
           scheduleMorning: isSchedule,
           targetSegment,
@@ -1674,6 +1828,8 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
             : "확인 직후 즉시 발송",
           draftRevisionKey: snapshotRevisionKey,
           confirmedServerUpdatedAt: confirmServerUpdatedAt,
+          confirmedRecipientSetDigest: preflight.recipientSetDigest ?? null,
+          confirmedSendMode: sendMode,
           revisionDisplayLabel: currentRevisionDisplayLabel,
           countChangedNotice: null,
         });
@@ -1686,19 +1842,24 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
       briefingBody,
       currentRevisionDisplayLabel,
       dealComments,
+      deals,
       editionId,
       handleSelectStep,
       headline,
       isPublished,
       isSectionEnabled,
+      issueDateStr,
+      monthlyCharts,
       onForceWebOnlySendMode,
       onOpenConflictCompare,
       originState,
+      sections,
       segmentCounts,
       segmentEligibleCounts,
       selectedDealIds,
       selectedSavedEdition?.updatedAt,
       sendDisabled,
+      sendMode,
       sendRuntimeStatus,
       sending,
       setSegmentCounts,
@@ -1710,7 +1871,7 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
       subscriberCount,
       subscribersLoading,
       targetSegment,
-      unitIssues.length,
+      unitIssues,
     ],
   );
 
@@ -1769,7 +1930,7 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
         setRetryCopyUrl(null);
         setStatusBanner({
           tone: "success",
-          message: "웹 링크 발행을 완료했어요. 아래 복사 버튼으로 카카오톡·문자에 바로 전달하세요.",
+          message: "웹에만 올렸어요. 고객에게 보낸 메일은 없습니다.",
         });
       } finally {
         actionLockRef.current = false;

@@ -7,6 +7,19 @@ import {
   resolveProGrantByAnyId,
   verifyProGrantViewerAccess,
 } from '@/domain/gate/im-pro-grant-service';
+import {
+  extractImDisclosurePolicyFromBody,
+  maskImAddressInProse,
+  maskImTenantDisplay,
+  type ImDisclosurePolicy,
+} from '@/domain/building/mobile-im/disclosure-policy';
+import {
+  buildDisclosureDenyTokens,
+  buildExportLeakBlockedPayload,
+  sanitizeTextWithDisclosurePolicy,
+  scanHtmlForLeaks,
+  type DisclosureDenyTokens,
+} from '@/domain/building/mobile-im/export-leak-scanner';
 
 interface ProExportBrokerInfo {
   displayName: string;
@@ -164,8 +177,36 @@ function renderStructuredSectionHtml(title: string, data: unknown): string {
 function buildProHtmlExport(
   doc: any,
   grant: any,
-  options: { watermarkText: string; broker: ProExportBrokerInfo }
+  options: {
+    watermarkText: string;
+    broker: ProExportBrokerInfo;
+    policy: ImDisclosurePolicy;
+    denyTokens: DisclosureDenyTokens;
+  }
 ): string {
+  const maskProse = (s: unknown): string => {
+    let out = sanitizeTextWithDisclosurePolicy(
+      maskImAddressInProse(String(s ?? ''), options.policy),
+      'prose',
+      options.policy,
+      options.denyTokens,
+    );
+    if (options.policy.hideTenantNames && options.denyTokens.tenantNameTokens.length > 0) {
+      for (const tName of options.denyTokens.tenantNameTokens) {
+        if (tName.length >= 2 && out.includes(tName)) {
+          out = out.split(tName).join('임차업종');
+        }
+      }
+    }
+    return out;
+  };
+  const safeProTitle =
+    sanitizeTextWithDisclosurePolicy(
+      String(doc?.title || 'Pro IM'),
+      'title',
+      options.policy,
+      options.denyTokens,
+    ) || 'Pro IM';
   const hiddenSectionSet = new Set<string>(
     [
       ...(Array.isArray(doc?.hidden_sections) ? doc.hidden_sections : []),
@@ -183,8 +224,8 @@ function buildProHtmlExport(
       return !candidateKeys.some((k) => hiddenSectionSet.has(k));
     })
     .map((s: any) => `<section class="im-section">
-  <h2>${escapeHtml(s.title)}</h2>
-  <div class="section-content">${markdownToHtml(s.markdown || s.content || '')}</div>
+  <h2>${escapeHtml(maskProse(s.title))}</h2>
+  <div class="section-content">${markdownToHtml(maskProse(s.markdown || s.content || ''))}</div>
 </section>`)
     .join('\n');
 
@@ -275,8 +316,19 @@ function buildProHtmlExport(
               ${rawLeases
                 .map((t: any) => {
                   const floor = t.floor ?? t.floorLabel ?? '-';
-                  const bizType =
-                    t.tenant_type ?? t.tenantType ?? t.industry ?? t.use ?? t.tenant_name ?? t.tenantName ?? '-';
+                  const bizType = maskProse(
+                    maskImTenantDisplay(
+                      {
+                        tenant: t.tenant_name ?? t.tenantName ?? t.tenant,
+                        use: t.tenant_type ?? t.tenantType ?? t.industry ?? t.use,
+                        status: t.status,
+                        lease_state: t.lease_state ?? t.occupancy_status,
+                        is_vacant: t.is_vacant ?? t.isVacant,
+                      },
+                      options.policy,
+                      '-',
+                    ),
+                  );
                   const areaVal = t.area_sqm ?? t.areaSqm ?? t.exclusiveAreaSqm ?? t.area;
                   const depositVal = t.deposit_manwon ?? t.depositManwon ?? t.deposit;
                   const rentVal =
@@ -318,12 +370,28 @@ function buildProHtmlExport(
     `;
   }
 
-  const loanData =
-    doc?.loanSimulation ?? doc?.loan_scenario ?? doc?.loanScenario ?? doc?.loan_simulation ?? null;
+  const sanitizeStructured = (val: unknown): unknown => {
+    if (val == null) return val;
+    if (typeof val === 'string') return maskProse(val);
+    if (Array.isArray(val)) return val.map(sanitizeStructured);
+    if (typeof val === 'object') {
+      const out: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(val as Record<string, unknown>)) {
+        out[k] = sanitizeStructured(v);
+      }
+      return out;
+    }
+    return val;
+  };
+
+  const loanData = sanitizeStructured(
+    doc?.loanSimulation ?? doc?.loan_scenario ?? doc?.loanScenario ?? doc?.loan_simulation ?? null,
+  );
   const loanSimulationHtml = renderStructuredSectionHtml('금융 시뮬레이션', loanData);
 
-  const taxData =
-    doc?.taxScenarios ?? doc?.tax_scenarios ?? doc?.taxSimulation ?? doc?.tax_simulation ?? null;
+  const taxData = sanitizeStructured(
+    doc?.taxScenarios ?? doc?.tax_scenarios ?? doc?.taxSimulation ?? doc?.tax_simulation ?? null,
+  );
   const taxScenariosHtml = renderStructuredSectionHtml('세금 시나리오', taxData);
 
   return `<!DOCTYPE html>
@@ -331,7 +399,7 @@ function buildProHtmlExport(
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${escapeHtml(doc.title || 'Pro IM')} — CONFIDENTIAL</title>
+  <title>${escapeHtml(safeProTitle)} — CONFIDENTIAL</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -429,7 +497,7 @@ function buildProHtmlExport(
   <button class="no-print" onclick="window.print()">🖨️ PDF 다운로드 (워터마크 포함)</button>
   <div class="confidential-bar">STRICTLY CONFIDENTIAL</div>
   <div class="header">
-    <h1>${escapeHtml(doc.title || 'Pro IM Document')} <span class="badge">PRO</span></h1>
+    <h1>${escapeHtml(safeProTitle)} <span class="badge">PRO</span></h1>
     <div class="meta">크리딜 Mobile IM Pro &nbsp;|&nbsp; NDA 체결 완료 &nbsp;|&nbsp; 수신: ${escapeHtml(grant.requester_name)}</div>
   </div>
   
@@ -701,10 +769,32 @@ export async function GET(
   const phoneLast4 = (grant.requester_phone || '0000').slice(-4);
   const watermarkText = `${grant.requester_name} \u00b7 ${phoneLast4} \u00b7 ${timestamp}`;
 
+  const disclosurePolicy = extractImDisclosurePolicyFromBody(bodyContent);
+  const disclosureDenyTokens = buildDisclosureDenyTokens({
+    docBody: bodyContent,
+    title: bodyContent?.title || doc?.title,
+    broker: {
+      office_address: brokerInfo.officeAddress,
+      phone: brokerInfo.phone,
+      company_name: brokerInfo.company,
+      display_name: brokerInfo.displayName,
+      representative_name: brokerInfo.representativeName,
+      registration_no: brokerInfo.registrationNo,
+    },
+    policy: disclosurePolicy,
+  });
+
   const html = buildProHtmlExport(bodyContent, grant, {
     watermarkText,
     broker: brokerInfo,
+    policy: disclosurePolicy,
+    denyTokens: disclosureDenyTokens,
   });
+
+  const htmlScan = scanHtmlForLeaks(html, disclosureDenyTokens, disclosurePolicy);
+  if (!htmlScan.ok) {
+    return NextResponse.json(buildExportLeakBlockedPayload(htmlScan), { status: 422 });
+  }
 
   try {
     await supabase.from('activity_events').insert({

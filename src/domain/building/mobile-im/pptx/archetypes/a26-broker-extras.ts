@@ -276,16 +276,16 @@ function computeCompsColumnLayout(head: readonly string[]): {
   colAlign: Array<'left' | 'center' | 'right'>;
 } {
   const fixedSpecs: Record<string, { w: number; align: 'left' | 'center' | 'right'; flex?: number }> = {
-    '구분': { w: 0.78, align: 'center' },
-    '소재지': { w: 2.60, align: 'left', flex: 2.2 },
-    '도로': { w: 0.90, align: 'center' },
-    '지하철': { w: 1.35, align: 'left', flex: 0.8 },
-    '토지면적(평)': { w: 1.05, align: 'right' },
-    '연면적(평)': { w: 1.05, align: 'right' },
-    '가격(억)': { w: 1.15, align: 'right' },
-    '토지평당가(만원)': { w: 1.55, align: 'right' },
-    '본건 대비': { w: 1.10, align: 'right' },
-    '비고': { w: 1.80, align: 'left', flex: 1.5 },
+    '구분': { w: 0.72, align: 'center' },
+    '소재지': { w: 1.94, align: 'left', flex: 1.5 },
+    '도로': { w: 1.18, align: 'center' },
+    '지하철': { w: 1.48, align: 'left', flex: 0.9 },
+    '토지면적(평)': { w: 0.98, align: 'right' },
+    '연면적(평)': { w: 0.96, align: 'right' },
+    '가격(억)': { w: 0.96, align: 'right' },
+    '토지평당가(만원)': { w: 1.48, align: 'right' },
+    '본건 대비': { w: 1.00, align: 'right' },
+    '비고': { w: 2.14, align: 'left', flex: 1.9 },
   };
   const specs = head.map((h) => fixedSpecs[h] ?? { w: 1.20, align: 'left' as const, flex: 1 });
   const baseSum = specs.reduce((s, sp) => s + sp.w, 0);
@@ -334,14 +334,15 @@ function renderComps(slide: Slide, data: Record<string, any>): void {
     cards.forEach((c, i) => {
       const x = M + i * (cwid + gap);
       const isGap = c.label === '괴리율';
+      const isNegativeGap = isGap && String(c.value || '').trim().startsWith('-');
       slide.addShape('roundRect', {
         x, y, w: cwid, h: ch, rectRadius: 0.05,
-        fill: { color: isGap ? C.brassT : 'F3F6F7' },
-        line: { color: isGap ? C.brassS : 'E2E8EC', width: 0.75 },
+        fill: { color: isNegativeGap ? 'ECFDF5' : isGap ? C.brassT : 'F3F6F7' },
+        line: { color: isNegativeGap ? '10B981' : isGap ? C.brassS : 'E2E8EC', width: 0.75 },
       });
       slide.addText(c.label, { x: x + 0.14, y: y + 0.05, w: cwid - 0.28, h: 0.20, fontFace: KR, fontSize: 9.5, bold: true, color: C.mute2, margin: 0, valign: 'middle' });
       const vf = L.fitTextToBox(c.value, cwid - 0.28, 0.32, { minFontSize: 11, maxFontSize: 19, targetLines: 1, allowTruncate: false });
-      slide.addText(c.value, { x: x + 0.14, y: y + 0.26, w: cwid - 0.28, h: 0.32, fontFace: KR, fontSize: vf.fontSize, bold: true, color: isGap ? (C.brassD || '8A6A1F') : C.ink, margin: 0, valign: 'middle' });
+      slide.addText(c.value, { x: x + 0.14, y: y + 0.26, w: cwid - 0.28, h: 0.32, fontFace: KR, fontSize: vf.fontSize, bold: true, color: isNegativeGap ? '0F766E' : isGap ? (C.brassD || '8A6A1F') : C.ink, margin: 0, valign: 'middle' });
       slide.addText(c.sub, { x: x + 0.14, y: y + 0.59, w: cwid - 0.28, h: 0.20, fontFace: KR, fontSize: 8.5, color: C.mute2, margin: 0, valign: 'middle', shrinkText: true });
     });
     y += ch + 0.10;

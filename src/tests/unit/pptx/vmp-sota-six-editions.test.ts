@@ -257,7 +257,7 @@ describe('VMP-SOTA-20261204 — 6종 SOTA 지면 편집 디자인+레이아웃 �
         const s2Xml = xmls[1] || '';
         const bgHex = s2Xml.match(/<p:bg>[\s\S]*?<a:srgbClr val="([0-9A-Fa-f]{6})"/)?.[1]?.toUpperCase();
         expect(bgHex).toBe('FAF7F0');
-        expect(s2Xml).toMatch(/typeface="바탕"/);
+        expect(s2Xml).toMatch(/typeface="Gowun Batang"/);
         expect(allText).toMatch(/제1장/);
         expect(contrastRatioHex('18202C', 'FAF7F0')).toBeGreaterThanOrEqual(7.0);
       }

@@ -506,10 +506,11 @@ export function buildBrokerCompsData(extras: BrokerExtras, opts: BrokerDataMapOp
   const gapFormula = stats.gapBasis === '매물 평균'
     ? '괴리율 = (본건 환산 − 매물 평균) ÷ 매물 평균'
     : COMPS_GAP_FORMULA;
+  const gapWithDirection = `${gapFormula} · 본건 대비(%) 음수일수록 비교사례 대비 본건 단가 저렴`;
 
   return {
     title: '인근 시세 비교',
-    kicker: 'Market Comps',
+    kicker: 'MARKET COMPS',
     content: '',
     tables: [],
     metrics: {},
@@ -518,7 +519,7 @@ export function buildBrokerCompsData(extras: BrokerExtras, opts: BrokerDataMapOp
     tableRows,
     stats,
     summaryCards,
-    footnotes: stats.gapPct !== undefined ? [COMPS_FOOTNOTE, gapFormula] : [COMPS_FOOTNOTE],
+    footnotes: stats.gapPct !== undefined ? [COMPS_FOOTNOTE, gapWithDirection] : [COMPS_FOOTNOTE],
     sourceTag: BROKER_SOURCE_TAG,
     unverifiedTag: BROKER_UNVERIFIED_TAG,
   };

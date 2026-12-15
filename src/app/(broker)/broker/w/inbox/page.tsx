@@ -1260,7 +1260,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
   const [viewMode, setViewMode] = useListViewMode();
 
   const actionQueue = useMemo(
-    () => buildBrokerActionQueue({ threads }),
+    () => buildBrokerActionQueue({ threads }).filter((item) => !item.isAnonymous),
     [threads],
   );
   const actionQueueByThreadId = useMemo(() => {

@@ -25,6 +25,8 @@ export const DISCLOSURE_DEFAULT: Record<'basic' | 'pro', DisclosurePolicy> = {
   },
 };
 
+export const IM_DISCLOSURE_POLICY_IMPL_VERSION = '2026-12-15-g04-v2';
+
 export interface ImDisclosurePolicy {
   hideAddressDetail: boolean;
   hideTenantNames: boolean;
@@ -35,53 +37,78 @@ export const DEFAULT_IM_DISCLOSURE_POLICY: ImDisclosurePolicy = {
   hideTenantNames: true,
 };
 
+function resolveStrictBooleanFlag(
+  primary: unknown,
+  secondary: unknown,
+  defaultVal: boolean,
+): boolean {
+  if (primary === true || secondary === true) return true;
+  if (primary === false && (secondary === undefined || secondary === false)) return false;
+  if (secondary === false && primary === undefined) return false;
+  return defaultVal;
+}
+
 export function resolveImDisclosurePolicy(
   raw?: Partial<ImDisclosurePolicy> | Record<string, unknown> | null,
 ): ImDisclosurePolicy {
-  if (!raw || typeof raw !== 'object') {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return { ...DEFAULT_IM_DISCLOSURE_POLICY };
   }
   const obj = raw as Record<string, unknown>;
-  const hideAddressDetail =
-    typeof obj.hideAddressDetail === 'boolean'
-      ? obj.hideAddressDetail
-      : typeof obj.hide_address_detail === 'boolean'
-        ? obj.hide_address_detail
-        : DEFAULT_IM_DISCLOSURE_POLICY.hideAddressDetail;
-  const hideTenantNames =
-    typeof obj.hideTenantNames === 'boolean'
-      ? obj.hideTenantNames
-      : typeof obj.hide_tenant_names === 'boolean'
-        ? obj.hide_tenant_names
-        : DEFAULT_IM_DISCLOSURE_POLICY.hideTenantNames;
+  const hideAddressDetail = resolveStrictBooleanFlag(
+    obj.hideAddressDetail,
+    obj.hide_address_detail,
+    DEFAULT_IM_DISCLOSURE_POLICY.hideAddressDetail,
+  );
+  const hideTenantNames = resolveStrictBooleanFlag(
+    obj.hideTenantNames,
+    obj.hide_tenant_names,
+    DEFAULT_IM_DISCLOSURE_POLICY.hideTenantNames,
+  );
   return { hideAddressDetail, hideTenantNames };
 }
 
 export function extractExplicitImDisclosurePolicyFromBody(
   body?: Record<string, unknown> | null,
 ): ImDisclosurePolicy | null {
-  if (!body || typeof body !== 'object') {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
     return null;
   }
-  const candidate =
-    (body.disclosurePolicy as Record<string, unknown> | undefined) ??
-    (body.disclosure_policy as Record<string, unknown> | undefined) ??
-    ((body.ssot_summary as Record<string, unknown> | undefined)?.disclosure_policy as
-      | Record<string, unknown>
-      | undefined) ??
-    ((body.ssotSummary as Record<string, unknown> | undefined)?.disclosurePolicy as
-      | Record<string, unknown>
-      | undefined) ??
-    ((body.broker_extras as Record<string, unknown> | undefined)?.disclosure_policy as
-      | Record<string, unknown>
-      | undefined) ??
-    ((body.brokerExtrasForm as Record<string, unknown> | undefined)?.disclosurePolicy as
-      | Record<string, unknown>
-      | undefined);
-  if (!candidate || typeof candidate !== 'object') {
+  const ssotSummary =
+    (body.ssot_summary as Record<string, unknown> | undefined) ??
+    (body.ssotSummary as Record<string, unknown> | undefined);
+  const brokerExtras =
+    (body.broker_extras as Record<string, unknown> | undefined) ??
+    (body.brokerExtrasForm as Record<string, unknown> | undefined);
+  const basicDoc = body.basicImDocument as Record<string, unknown> | undefined;
+
+  const rawCandidates: unknown[] = [
+    body.disclosurePolicy,
+    body.disclosure_policy,
+    ssotSummary?.disclosure_policy,
+    ssotSummary?.disclosurePolicy,
+    brokerExtras?.disclosure_policy,
+    brokerExtras?.disclosurePolicy,
+    basicDoc?.disclosurePolicy,
+    basicDoc?.disclosure_policy,
+  ].filter((v) => v !== undefined && v !== null);
+
+  if (rawCandidates.length === 0) {
     return null;
   }
-  return resolveImDisclosurePolicy(candidate);
+
+  // Fail-closed: if any policy key exists and is malformed (non-object) or conflicting,
+  // combine all candidates with OR semantics (any true or invalid -> true).
+  const resolved = rawCandidates.map((c) =>
+    c && typeof c === 'object' && !Array.isArray(c)
+      ? resolveImDisclosurePolicy(c as Record<string, unknown>)
+      : { ...DEFAULT_IM_DISCLOSURE_POLICY },
+  );
+
+  return {
+    hideAddressDetail: resolved.some((r) => r.hideAddressDetail),
+    hideTenantNames: resolved.some((r) => r.hideTenantNames),
+  };
 }
 
 export function extractImDisclosurePolicyFromBody(
@@ -97,6 +124,13 @@ export function formatImDisclosureScopeLabel(policy?: Partial<ImDisclosurePolicy
   return `${addrLabel}, ${tenantLabel}`;
 }
 
+const NON_ADMIN_MYEON_OR_GA =
+  '(?!(?:전|측|이|후|양|정|배|단|평|방|표|지|도|화)면(?![가-힣A-Za-z0-9]))(?!(?:매매|평당|분양|감정|공시지|실거래)가(?![가-힣A-Za-z0-9]))';
+const NON_UNIT_AFTER_NUM =
+  '(?![0-9.,-]*(?:m|cm|mm|km|㎡|평|차선|차로|층|호|분|초|%|년|월|일|억|만|원|배|개|대))';
+const NON_ROAD_COMMON_SUFFIX =
+  '(?!(?:[0-9]+차로|왕복[0-9]*차로|일방통행로|진입로|보행로|산책로|출입로|이면도로)(?![가-힣A-Za-z0-9]))';
+
 export function maskImAddressToDong(
   rawAddress: string | null | undefined,
   policy?: Partial<ImDisclosurePolicy> | null,
@@ -106,37 +140,87 @@ export function maskImAddressToDong(
   const resolved = resolveImDisclosurePolicy(policy);
   if (!resolved.hideAddressDetail) return raw;
 
-  const parcelSuffixMatch = raw.match(/\s+외\s+(\d+)\s*필지\s*$/);
-  const parcelSuffix = parcelSuffixMatch ? ` 외 ${parcelSuffixMatch[1]}필지` : '';
+  let parenDongFallback = '';
+  const parenMatches = raw.match(/\(([^()]+)\)/g);
+  if (parenMatches) {
+    for (const p of parenMatches) {
+      const inner = p.slice(1, -1).split(',')[0].trim();
+      if (
+        /^[가-힣]{1,6}(?:동(?:\d+가)?|읍|면|리)$/.test(inner) &&
+        !/(?:빌딩|타워|프라자|플라자|센터|오피스|상가|아파트|단지|사무소|사옥|동호)/.test(inner)
+      ) {
+        parenDongFallback = inner;
+        break;
+      }
+    }
+  }
+
   let cleaned = raw
-    .replace(/\s*\([^)]*(?:로|길|번지|\d+-\d+)[^)]*\)/g, '')
+    .replace(/\bTEST-PRIVATE-[A-Za-z0-9_-]*/gi, '')
+    .replace(/\s*\([^)]*(?:로|길|번지|빌딩|타워|프라자|플라자|센터|사옥|오피스|상가|호|층|\d)[^)]*\)/g, '')
+    .replace(/\s*\([^)]*(?:동(?:\d+가)?|읍|면|리)\s*\)/g, '')
+    .replace(/\s+외\s+\d+\s*필지\s*$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const beforeDongMask = cleaned;
+  cleaned = cleaned.replace(
+    new RegExp(
+      `(?<![가-힣A-Za-z0-9])${NON_ADMIN_MYEON_OR_GA}([가-힣0-9]+(?:동(?:\\d+가)?|읍|면|리|가))\\s+(?:산\\s*)?\\d+(?:-\\d+)?${NON_UNIT_AFTER_NUM}(?:\\s*번지)?(?:\\s*[,/·]\\s*(?:산\\s*)?\\d+(?:-\\d+)?(?:\\s*번지)?)*.*$`,
+    ),
+    '$1',
+  );
+
+  const beforeRoadMask = cleaned;
+  cleaned = cleaned
+    .replace(
+      new RegExp(
+        `(?:^|\\s+)${NON_ROAD_COMMON_SUFFIX}([가-힣0-9]+(?:로|길))\\s+\\d+(?:-\\d+)?${NON_UNIT_AFTER_NUM}(?:\\s+.*)?$`,
+      ),
+      '',
+    )
+    .trim();
+
+  if (
+    cleaned !== beforeRoadMask &&
+    parenDongFallback &&
+    !/(?:동(?:\d+가)?|읍|면|리)\s*$/.test(cleaned)
+  ) {
+    cleaned = cleaned ? `${cleaned} ${parenDongFallback}` : parenDongFallback;
+  }
+
+  cleaned = cleaned
+    .replace(/\s+(?:산\s*)?\d+(?:-\d+)?(?:\s*번지)?$/, '')
     .replace(/\s+외\s+\d+\s*필지\s*$/g, '')
     .trim();
 
-  cleaned = cleaned.replace(
-    /([가-힣0-9]+(?:동(?:\d+가)?|읍|면|리|가))\s+(?:산\s*)?\d+(?:-\d+)?(?:\s*번지)?(?:\s*[,/·]\s*(?:산\s*)?\d+(?:-\d+)?(?:\s*번지)?)*.*$/,
-    '$1',
-  );
-  cleaned = cleaned.replace(
-    /([가-힣0-9]+(?:로|길))\s+\d+(?:-\d+)?(?:\s+.*)?$/,
-    '$1',
-  );
-  cleaned = cleaned.replace(/\s+(?:산\s*)?\d+(?:-\d+)?(?:\s*번지)?$/, '').trim();
-  return `${cleaned || raw}${parcelSuffix}`.trim();
+  if (!cleaned) {
+    return beforeDongMask || beforeRoadMask ? '상세 위치 비공개' : raw;
+  }
+  return cleaned;
 }
 
 export function maskImAddressInProse(
   prose: string,
-  policy: ImDisclosurePolicy = DEFAULT_IM_DISCLOSURE_POLICY,
+  policy: Partial<ImDisclosurePolicy> | null = DEFAULT_IM_DISCLOSURE_POLICY,
 ): string {
   const raw = String(prose || '');
-  if (!raw || !policy.hideAddressDetail) return raw;
+  const resolved = resolveImDisclosurePolicy(policy);
+  if (!raw || !resolved.hideAddressDetail) return raw;
+  const lotInProseRe = new RegExp(
+    `(?<![가-힣A-Za-z0-9])${NON_ADMIN_MYEON_OR_GA}([가-힣0-9]{1,12}(?:동(?:\\d+가)?|읍|면|리|가))\\s+(?:산\\s*)?\\d+(?:-\\d+)?${NON_UNIT_AFTER_NUM}(?:\\s*번지)?(?:\\s*[,/·]\\s*(?:산\\s*)?\\d+(?:-\\d+)?(?:\\s*번지)?)*(?:\\s*외\\s*\\d+\\s*필지)?`,
+    'g',
+  );
+  const roadInProseRe = new RegExp(
+    `(?:^|\\s+)${NON_ROAD_COMMON_SUFFIX}([가-힣0-9]+(?:로|길))\\s+\\d+(?:-\\d+)?${NON_UNIT_AFTER_NUM}(?:\\s*번지)?`,
+    'g',
+  );
   return raw
-    .replace(
-      /([가-힣0-9]+(?:동(?:\d+가)?|읍|면|리|가))\s+(?:산\s*)?\d+(?:-\d+)?(?:\s*번지)?(?:\s*[,/·]\s*(?:산\s*)?\d+(?:-\d+)?(?:\s*번지)?)*/g,
-      '$1',
-    )
-    .replace(/([가-힣0-9]+(?:로|길))\s+\d+(?:-\d+)?/g, '$1');
+    .replace(/\bTEST-PRIVATE-[A-Za-z0-9_-]*/gi, '')
+    .replace(lotInProseRe, '$1')
+    .replace(roadInProseRe, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
 }
 
 function escapeRegExpLiteral(s: string): string {
@@ -165,6 +249,11 @@ function extractCleanUseWithoutTenant(rawUse: string, rawTenant: string): string
       .replace(/^\s*[-·/]\s*|\s*[-·/]\s*$/g, '')
       .trim();
   }
+  cleanUse = cleanUse
+    .replace(/\bTEST-PRIVATE-[A-Za-z0-9_-]*/gi, '')
+    .replace(/^\s*[-·/]\s*|\s*[-·/]\s*$/g, '')
+    .trim();
+  if (cleanUse === '-') return '';
   return cleanUse;
 }
 
@@ -258,7 +347,7 @@ export function maskImTenantCellPair(
 
   return {
     tenant: '상호 비공개',
-    use: cleanUse || (rawTenant ? '임대중' : '-'),
+    use: cleanUse || (rawTenant || /occupied|임대/i.test(stateStr) ? '임대중' : '-'),
   };
 }
 

@@ -974,6 +974,34 @@ export function ImPreviewPane({
             {fullscreenLinkEl}
           </div>
 
+          {previewLifecycle === "published_dirty" && (
+            <div
+              data-testid="im-pptx-published-dirty-banner"
+              role="status"
+              className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950 space-y-1"
+            >
+              <div className="font-extrabold">
+                수정 중인 초안 (기존 고객 공개본과 별도 · 반영 전)
+              </div>
+              {fieldDiffs && fieldDiffs.length > 0 && (
+                <div className="space-y-0.5 text-sm">
+                  {fieldDiffs.map((diff) => (
+                    <div key={diff.label} data-testid="im-pptx-field-diff" className="break-keep">
+                      <span className="font-bold">{diff.label}:</span>{" "}
+                      <span className="font-semibold text-[#065F46]">
+                        기존 고객본 {diff.liveValue}
+                      </span>{" "}
+                      <span aria-hidden="true">→</span>{" "}
+                      <span className="font-extrabold text-[#92400E]">
+                        수정 합계 {diff.draftValue}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="space-y-3">
             {(activeSlideFilter === "all"
               ? basicImSlides

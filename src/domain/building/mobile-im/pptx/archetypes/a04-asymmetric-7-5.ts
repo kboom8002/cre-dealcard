@@ -474,11 +474,19 @@ export async function buildA04Asymmetric75(input: ArchetypeInput): Promise<Arche
         L.callout(slide, rx, 4.35, rw, 2.35, 'info', '권리관계 및 공적장부',
           '\u2022 등기부등본 갑구 소유권 확인\n\u2022 건축물대장 기재 사항 실물 대조\n\u2022 개별공시지가 및 실거래가 비교');
       } else {
-        L.callout(slide, rx, 1.80, rw, 2.3, 'info', '입지 및 자산 개요',
-          '• 투자 검토 대상 상업용 자산\n• 권리관계 및 임대차 계약 구조 분석\n• 상세 인접 인프라 및 입지 환경 분석');
-        const price2 = input.data.heroCard?.askingPriceDisplay || input.data.price_display || '';
-        L.callout(slide, rx, 4.35, rw, 2.35, 'info', '투자 수익 및 운영 현황',
-          '• 투자 검토 대상 자산\n• 임대차 계약 조건 및 운영비 구조 분석\n• 매입 후 운용 계획에 따른 수익성 분석');
+        const ssotB = (input.data.ssot_summary ?? {}) as Record<string, any>;
+        const bcrV = Number(ssotB.bcr_pct ?? 0);
+        const farV = Number(ssotB.far_pct ?? 0);
+        const builtYr = Number(ssotB.completion_year ?? 0);
+        const factBullets: string[] = [
+          bcrV > 0 && farV > 0 ? `• 건축 밀도 현황: 건폐율 ${bcrV}% / 용적률 ${farV}%` : '',
+          builtYr > 0 ? `• 사용승인연도: ${builtYr}년` : '',
+          '• 외관·실내 사진 및 세부 도면은 NDA 체결 후 별도 제공',
+          '• 세부 필지·소유권·임대차 원본은 의향서(LOI) 접수 후 열람',
+        ].filter(Boolean);
+        L.callout(slide, rx, 1.80, rw, 2.3, 'info', '비공개 자산 제원 및 자료 안내', factBullets.join('\n'));
+        L.callout(slide, rx, 4.35, rw, 2.35, 'info', '실사 및 추가 제공 자료 범위',
+          '• 건축물대장·등기부등본·토지이용계획확인서 원문\n• 호실별 임대차 계약서 및 관리비 정산 내역\n• 시설물·승강기·주차 설비 정기점검 이력서');
       }
     }
   }

@@ -27,6 +27,7 @@ import { resolveLeaseOccupancy, isNonLeasableLeaseRow } from './lease-vacancy';
 import { PYEONG_TO_SQM_V15, type RentRollMarketRent } from './rentroll-meta';
 import { parseLegacyPostAcquisitionPlanUnits, type AcquisitionPlanUnit } from './broker-extras';
 import { splitFloorAndUnit } from './floor-unit-resolver';
+import { summarizeRentRollContracts } from '@/lib/rent-roll/summarize-contracts';
 
 export type OpexSource = 'user' | 'assumed';
 export type StabilizedKind = 'broker_plan' | 'market_rent' | 'target_rent' | 'reserve_excluded';
@@ -209,6 +210,8 @@ export interface BuildYieldSetParams {
   postAcquisitionUnits?: AcquisitionPlanUnit[] | null;
   /** body.expected_rent_roll — 중개인 기대수익률 임대차 현황 전체 행 목록 (공실 해소·정상화 후) */
   expectedRentRoll?: unknown;
+  /** G03: 임대 금액이 전부 확인되어 0.00% 포함 확정 수익률 산출이 가능한 경우 true */
+  isYieldComputable?: boolean;
   /** broker_extras.summary_yield_basis ('auto' | 'current' | 'stabilized') */
   summaryYieldBasis?: 'auto' | 'current' | 'stabilized' | null;
 }
@@ -318,8 +321,13 @@ export function buildYieldSet(p: BuildYieldSetParams): YieldSet {
   const target = pos(p.targetRentPerPyeongManwon);
   const otherIncome = pos(p.otherIncomeKrw);
 
-  const grossYieldOnPrice = price > 0 && annualRent > 0 ? r2((annualRent / price) * 100) : null;
-  const grossYieldNetOfDeposit = net > 0 && annualRent > 0 ? r2((annualRent / net) * 100) : null;
+  // G03: explicit 0 annualRent (when askingPrice > deposit and ALL active leases confirmed 0) is valid 0.00%,
+  // while missing lease amounts set annualRentKrw=0 + block yield unless yieldComputable explicitly true.
+  const canComputeYieldFromInputs =
+    p.isYieldComputable !== false &&
+    (annualRent > 0 || (p.isYieldComputable === true && price > deposit));
+  const grossYieldOnPrice = price > 0 && canComputeYieldFromInputs ? r2((annualRent / price) * 100) : null;
+  const grossYieldNetOfDeposit = net > 0 && canComputeYieldFromInputs ? r2((annualRent / net) * 100) : null;
   // V05: 기타수입은 별도 줄 — 분자에만 더하고 헤드라인(②)에는 절대 합산하지 않는다
   const grossYieldInclOtherIncome = net > 0 && annualRent > 0 && otherIncome != null
     ? r2(((annualRent + otherIncome * 12) / net) * 100)
@@ -565,33 +573,59 @@ export function buildYieldSetFromBody(body: Record<string, any> | null | undefin
   const hero = (b.heroCard ?? {}) as Record<string, any>;
   const ssot = (b.ssot_summary ?? {}) as Record<string, any>;
 
+  const floorLeasesList = Array.isArray(b.floor_leases)
+    ? (b.floor_leases as Array<Record<string, any>>)
+    : Array.isArray(b.rent_roll)
+      ? (b.rent_roll as Array<Record<string, any>>)
+      : [];
+  const leasableFloorList = floorLeasesList.filter((r) => r && !isNonLeasableLeaseRow(r));
+  const floorSummary = summarizeRentRollContracts(leasableFloorList);
+  const hasIncompleteLeaseAmounts =
+    leasableFloorList.length > 0 &&
+    floorSummary.activeLeaseContractCount > 0 &&
+    !floorSummary.isYieldComputable;
+  const leasedFloorDepositKrw = floorSummary.totalDepositManwon * 10_000;
+  const leasedFloorMonthlyRentKrw = floorSummary.totalMonthlyRentManwon * 10_000;
+
   const askKrw = (numOrNull(ssot.asking_price_manwon ?? b.asking_price_manwon) ?? 0) * 10_000;
-  const depositKrw = numOrNull(fin.depositKrw) ?? (numOrNull(ssot.total_deposit_manwon) ?? 0) * 10_000;
+  const ssotDepositManwon =
+    numOrNull(ssot.total_deposit_manwon) ?? numOrNull(ssot.deposit_total_manwon);
+  const depositKrw =
+    numOrNull(fin.depositKrw) ??
+    (ssotDepositManwon != null ? ssotDepositManwon * 10_000 : null) ??
+    (leasedFloorDepositKrw > 0 ? leasedFloorDepositKrw : 0);
   const finRentKrw = (numOrNull(fin.annualRentBil) ?? 0) * 1e8;
   const ssotMonthlyRentKrw =
     numOrNull(ssot.monthly_rent_total_krw) ??
     (numOrNull(ssot.monthly_rent_total_manwon) != null
       ? Number(ssot.monthly_rent_total_manwon) * 10_000
-      : 0);
+      : null) ??
+    (leasedFloorMonthlyRentKrw > 0 ? leasedFloorMonthlyRentKrw : 0);
   const annualRentKrw =
-    finRentKrw > 0
-      ? finRentKrw
-      : numOrNull(ssot.annual_rent_krw) ?? ssotMonthlyRentKrw * 12;
+    hasIncompleteLeaseAmounts
+      ? 0
+      : finRentKrw > 0
+        ? finRentKrw
+        : numOrNull(ssot.annual_rent_krw) ?? ssotMonthlyRentKrw * 12;
 
   const explicitSsotNoiKrw =
-    numOrNull(ssot.noi_krw) ??
-    (numOrNull(ssot.noi_manwon) != null ? Number(ssot.noi_manwon) * 10_000 : null);
-  const noiBaseKrw =
-    numOrNull(fin.noiBaseKrw) ?? numOrNull(fin.annualNoi?.base) ?? explicitSsotNoiKrw;
+    hasIncompleteLeaseAmounts
+      ? null
+      : numOrNull(ssot.noi_krw) ??
+        (numOrNull(ssot.noi_manwon) != null ? Number(ssot.noi_manwon) * 10_000 : null);
+  const noiBaseKrw = hasIncompleteLeaseAmounts
+    ? null
+    : numOrNull(fin.noiBaseKrw) ?? numOrNull(fin.annualNoi?.base) ?? explicitSsotNoiKrw;
   const derivedExplicitCapRate =
     explicitSsotNoiKrw != null && explicitSsotNoiKrw > 0 && askKrw > 0
       ? Number(((explicitSsotNoiKrw / askKrw) * 100).toFixed(2))
       : null;
-  const noiCapRatePct =
-    numOrNull(fin.capRate?.base) ??
-    derivedExplicitCapRate ??
-    (explicitSsotNoiKrw != null ? numOrNull(ssot.cap_rate_pct) : null) ??
-    numOrNull(hero.capRateBase);
+  const noiCapRatePct = hasIncompleteLeaseAmounts
+    ? null
+    : numOrNull(fin.capRate?.base) ??
+      derivedExplicitCapRate ??
+      (explicitSsotNoiKrw != null ? numOrNull(ssot.cap_rate_pct) : null) ??
+      numOrNull(hero.capRateBase);
 
   let reservePct = numOrNull(fin.vacancyReservePct) ?? numOrNull(hero.vacancyReservePct);
   if (reservePct == null) {
@@ -643,6 +677,8 @@ export function buildYieldSetFromBody(body: Record<string, any> | null | undefin
     marketRent: b.rent_roll_meta && typeof b.rent_roll_meta === 'object' ? (b.rent_roll_meta as RentRollMarketRent) : null,
     postAcquisitionUnits: structuredUnits.length > 0 ? structuredUnits : null,
     expectedRentRoll: b.expected_rent_roll ?? b.expectedRentRoll ?? null,
+    isYieldComputable:
+      leasableFloorList.length > 0 ? floorSummary.isYieldComputable : undefined,
     summaryYieldBasis: b.broker_extras?.summary_yield_basis ?? null,
   });
 }

@@ -1224,6 +1224,9 @@ export function buildBasicImSlides(params: {
   brokerName: string;
   brokerPhone: string;
   disclosurePolicy?: ImDisclosurePolicy;
+  rentRoll?: RentRollRowItem[];
+  isYieldComputable?: boolean;
+  yieldBlockReason?: string | null;
 }): BasicImSlideSummary[] {
   const {
     cleanCoverTitle,
@@ -1249,8 +1252,43 @@ export function buildBasicImSlides(params: {
     brokerName,
     brokerPhone,
     disclosurePolicy,
+    rentRoll,
+    isYieldComputable,
+    yieldBlockReason,
   } = params;
   const maskedSlideAddress = maskImAddressToDong(address, disclosurePolicy);
+  const rrSum = rentRoll ? summarizeRentRollContracts(rentRoll) : null;
+  const effectiveYieldComputable =
+    typeof isYieldComputable === "boolean"
+      ? isYieldComputable
+      : rrSum
+        ? rrSum.isYieldComputable && askingPriceManwon > totalDepositManwon
+        : true;
+  const yieldMetricText = !effectiveYieldComputable
+    ? yieldBlockReason || "수익률 계산 대기 (금액 확인 필요)"
+    : expectedYieldPct > 0
+      ? `현행 ${calculatedYield.toFixed(2)}% → 기대 ${expectedYieldPct.toFixed(2)}%`
+      : `임대수익률 연 ${calculatedYield.toFixed(2)}%`;
+  const slide6DepositSummaryText =
+    rrSum && rrSum.activeLeaseContractCount > 0 && rrSum.confirmedDepositContractCount === 0
+      ? "보증금 미입력 · 계산 대기"
+      : rrSum && rrSum.hasAnyMissingDeposit
+        ? `확인된 보증금 ${
+            formatKoreanCurrencyReadout(totalDepositManwon).replace(/^=\s*/, "") || "0원"
+          } (${rrSum.confirmedDepositContractCount}/${rrSum.activeLeaseContractCount}건)`
+        : `보증금 합계 ${
+            formatKoreanCurrencyReadout(totalDepositManwon).replace(/^=\s*/, "") || "0원"
+          }`;
+  const slide6RentMetricText =
+    rrSum && rrSum.activeLeaseContractCount > 0 && rrSum.confirmedRentContractCount === 0
+      ? "월세 미입력 · 수익률 계산 대기"
+      : rrSum && rrSum.hasAnyMissingRent
+        ? `확인된 월세 ${
+            formatKoreanCurrencyReadout(totalRentManwon).replace(/^=\s*/, "") || "0원"
+          } (${rrSum.confirmedRentContractCount}/${rrSum.activeLeaseContractCount}건)`
+        : `월 임대수익 ${
+            formatKoreanCurrencyReadout(totalRentManwon).replace(/^=\s*/, "") || "0원"
+          }`;
 
   const rawBodySlides: Array<Omit<BasicImSlideSummary, "no">> = [
     {
@@ -1260,10 +1298,7 @@ export function buildBasicImSlides(params: {
       summary:
         axiosHighlights[0]?.headline ||
         `희망 매매가 ${formatKoreanCurrencyReadout(askingPriceManwon).replace(/^=\s*/, "")}`,
-      metric:
-        expectedYieldPct > 0
-          ? `현행 ${calculatedYield.toFixed(2)}% → 기대 ${expectedYieldPct.toFixed(2)}%`
-          : `임대수익률 연 ${calculatedYield.toFixed(2)}%`,
+      metric: yieldMetricText,
     },
     {
       id: "03",
@@ -1290,12 +1325,8 @@ export function buildBasicImSlides(params: {
       id: "06",
       unitId: "im-unit-rentroll",
       title: "층별 임대차 현황",
-      summary: `보증금 합계 ${
-        formatKoreanCurrencyReadout(totalDepositManwon).replace(/^=\s*/, "") || "0원"
-      }`,
-      metric: `월 임대수익 ${
-        formatKoreanCurrencyReadout(totalRentManwon).replace(/^=\s*/, "") || "0원"
-      }`,
+      summary: slide6DepositSummaryText,
+      metric: slide6RentMetricText,
     },
     ...(expectedRentRollLength > 0
       ? [
@@ -1315,13 +1346,17 @@ export function buildBasicImSlides(params: {
       id: "07",
       unitId: "im-unit-yield",
       title: "수익률 분석",
-      summary: `보증금 차감 실투자금 ${
-        formatKoreanCurrencyReadout(
-          Math.max(0, (askingPriceManwon || 0) - totalDepositManwon)
-        ).replace(/^=\s*/, "") || "0원"
-      }`,
-      metric:
-        expectedYieldPct > 0
+      summary:
+        askingPriceManwon > 0 && askingPriceManwon <= totalDepositManwon
+          ? "매매가 ≤ 보증금 · 실투자금 분모 확인 필요"
+          : `보증금 차감 실투자금 ${
+              formatKoreanCurrencyReadout(
+                Math.max(0, (askingPriceManwon || 0) - totalDepositManwon)
+              ).replace(/^=\s*/, "") || "0원"
+            }`,
+      metric: !effectiveYieldComputable
+        ? yieldBlockReason || "계산 대기"
+        : expectedYieldPct > 0
           ? `현행 ${calculatedYield.toFixed(2)}% · 기대 ${expectedYieldPct.toFixed(2)}%`
           : `연 ${calculatedYield.toFixed(2)}%`,
     },

@@ -96,7 +96,7 @@ export function CTALadder({
       <div
         data-testid="public-dealcard-sticky-cta"
         data-keyboard-hidden={isCtaHidden ? "true" : "false"}
-        className={`sticky bottom-3 z-30 grid grid-cols-2 gap-2.5 rounded-2xl border border-slate-300/90 bg-white/95 backdrop-blur-md p-2.5 shadow-[0_12px_28px_rgba(15,23,42,0.16)] transition-all duration-200 ${
+        className={`sticky bottom-1.5 z-30 grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2 rounded-2xl border border-slate-300/90 bg-white/95 backdrop-blur-md p-1.5 shadow-[0_12px_28px_rgba(15,23,42,0.16)] transition-all duration-200 ${
           isCtaHidden ? "opacity-0 pointer-events-none translate-y-full" : ""
         }`}
       >
@@ -111,8 +111,8 @@ export function CTALadder({
                 action: "phone_call",
               })
             }
-            className="flex w-full"
-            callClassName="w-full min-h-[52px] bg-white hover:bg-slate-50 text-[#0F172A] border border-slate-300 text-base font-extrabold py-3 px-4 rounded-xl transition-all flex items-center justify-center gap-2 shadow-xs active:scale-95 cursor-pointer"
+            className="flex w-full min-w-0"
+            callClassName="w-full min-h-[44px] bg-white hover:bg-slate-50 text-[#0F172A] border border-slate-300 text-[max(15px,0.9rem)] font-extrabold leading-tight py-2 px-2.5 rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-xs active:scale-95 cursor-pointer whitespace-nowrap"
             renderCallContent={<span>{TERMS.recipientCallCta}</span>}
           />
         ) : (
@@ -120,7 +120,7 @@ export function CTALadder({
             type="button"
             onClick={handleCallPhoneUnavailable}
             data-testid="public-dealcard-call-btn"
-            className="min-h-[52px] bg-white hover:bg-slate-50 text-[#0F172A] border border-slate-300 text-base font-extrabold py-3 px-4 rounded-xl transition-all flex items-center justify-center gap-2 shadow-xs active:scale-95 cursor-pointer"
+            className="min-h-[44px] w-full min-w-0 bg-white hover:bg-slate-50 text-[#0F172A] border border-slate-300 text-[max(15px,0.9rem)] font-extrabold leading-tight py-2 px-2.5 rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-xs active:scale-95 cursor-pointer whitespace-nowrap"
           >
             <span>{TERMS.recipientCallCta}</span>
           </button>
@@ -132,7 +132,7 @@ export function CTALadder({
             onClick={() => setShowContactModal(true)}
             data-testid="public-dealcard-im-request-btn"
             data-cta-action="상세 자료 요청 접수됨"
-            className="min-h-[52px] bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-sm sm:text-base font-extrabold py-3 px-3 rounded-xl transition-all flex items-center justify-center gap-1.5 text-center active:scale-95 cursor-pointer"
+            className="min-h-[44px] w-full min-w-0 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-[max(15px,0.88rem)] font-extrabold leading-tight py-2 px-2.5 rounded-xl transition-all flex items-center justify-center gap-1 text-center active:scale-95 cursor-pointer whitespace-nowrap"
           >
             <span>✅ 상세 자료 요청 접수됨</span>
           </button>
@@ -142,12 +142,22 @@ export function CTALadder({
             onClick={handleProImRequest}
             data-testid="public-dealcard-im-request-btn"
             data-cta-action={hasImDoc ? "상세 IM 신청하기" : "담당 중개사에게 상세 자료 요청"}
-            className="min-h-[52px] bg-amber-400 hover:bg-amber-500 text-slate-950 text-sm sm:text-base font-extrabold py-3 px-4 rounded-xl transition-all shadow-lg shadow-amber-500/20 flex items-center justify-center gap-1.5 text-center active:scale-95 cursor-pointer"
+            className="min-h-[44px] w-full min-w-0 bg-amber-400 hover:bg-amber-500 text-slate-950 text-[max(15px,0.88rem)] font-extrabold leading-tight py-2 px-2.5 rounded-xl transition-all shadow-lg shadow-amber-500/20 flex items-center justify-center gap-1 text-center active:scale-95 cursor-pointer whitespace-nowrap"
           >
             <span>{TERMS.recipientImRequestCta}</span>
           </button>
         )}
       </div>
+
+      {isVerified && (
+        <p
+          role="status"
+          data-testid="public-dealcard-request-receipt"
+          className="mt-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-center text-[max(15px,0.875rem)] font-bold text-emerald-900 break-keep"
+        >
+          자료 요청을 접수했어요. 담당 중개사가 확인할 예정입니다.
+        </p>
+      )}
 
       {hasValidPhone && (
         <div

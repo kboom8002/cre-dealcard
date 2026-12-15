@@ -195,7 +195,7 @@ export function FontScaleToggle({ className, variant = "segmented" }: FontScaleT
           data-testid="workspace-font-scale-current"
           aria-label={`현재 글자 크기 ${SHORT_FONT_LABELS[fontScale]} (누르면 다음 크기)`}
           onClick={handleCycle}
-          className="px-2.5 min-h-[44px] rounded-[9px] ios-segmented-pill bg-white text-[#1D1D1F] text-sm font-bold transition-colors cursor-pointer whitespace-nowrap"
+          className="px-2.5 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-[9px] ios-segmented-pill bg-white text-[#1D1D1F] text-sm font-bold transition-colors cursor-pointer whitespace-nowrap"
         >
           {SHORT_FONT_LABELS[fontScale]}
         </button>

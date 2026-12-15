@@ -15,9 +15,14 @@ import {
 import { projectPublicDealCardDisplay } from "@/lib/deal-card/readiness";
 import { buildSanitizedDealCardPublicSnapshot } from "@/lib/deal-card/public-snapshot";
 import { normalizeDealCardCopy } from "@/lib/deal-card/copy-limits";
+import {
+  checkPublishRevisionConflict,
+  verifyLinkedImAreaForPublish,
+} from "@/lib/deal-card/area-band-reconcile";
 import { type UnconvertedMemoItem } from "@/lib/deal-card/memo-pairing";
 import {
   deleteQuickImRecord,
+  getQuickImRecord,
   isUuid,
   markDealCardDeleted,
   markDealCardRestored,
@@ -116,6 +121,41 @@ async function findCanonicalMemoIdByRequestKey(
   }
   if (!supabase || typeof supabase.from !== "function") return null;
   try {
+    // 1) Direct JSON-path lookup so >50 subsequent activity events cannot evict the key
+    try {
+      let targeted: any = supabase
+        .from("activity_events")
+        .select("entity_id, metadata, created_at")
+        .eq("actor_id", userId);
+      if (targeted && typeof targeted.eq === "function") {
+        targeted = targeted.eq("event_type", "unconverted_memo_saved");
+        targeted = targeted.eq("metadata->>client_request_key", clientRequestKey);
+      }
+      if (targeted && typeof targeted.order === "function") {
+        targeted = targeted.order("created_at", { ascending: false });
+      }
+      if (targeted && typeof targeted.limit === "function") {
+        targeted = targeted.limit(5);
+      }
+      const targetedRes = targeted && typeof targeted.then === "function" ? await targeted : null;
+      const targetedRows = Array.isArray(targetedRes?.data) ? targetedRes.data : [];
+      for (const row of targetedRows) {
+        const meta =
+          row && typeof row.metadata === "object" && row.metadata
+            ? (row.metadata as Record<string, unknown>)
+            : null;
+        if (!meta || meta.client_request_key !== clientRequestKey) continue;
+        const candidate = String(meta.memo_id || row.entity_id || "").trim();
+        if (isUuid(candidate)) {
+          getMemoRequestKeyMapForUser(userId).set(clientRequestKey, candidate);
+          return candidate;
+        }
+      }
+    } catch {
+      // Mocks or Postgres setups rejecting metadata->> filter fall back to wider scan below
+    }
+
+    // 2) Deep scan up to 500 events so intervening activity bursts never cause duplicate memo creation
     let q: any = supabase
       .from("activity_events")
       .select("entity_id, metadata, created_at")
@@ -129,7 +169,7 @@ async function findCanonicalMemoIdByRequestKey(
       q = q.order("created_at", { ascending: false });
     }
     if (q && typeof q.limit === "function") {
-      q = q.limit(50);
+      q = q.limit(500);
     }
     const res = q && typeof q.then === "function" ? await q : null;
     const rows = Array.isArray(res?.data) ? res.data : [];
@@ -948,38 +988,69 @@ export async function handlePatchWorkspaceLifecycle(
       );
     }
     let persistedSentCard4: Card4Data | undefined;
-    // WP-7.3C P1-5: shared content gate (blind points + pointBriefs + headline,
-    // price band, placeholder copy). Without a body card4, gate whatever card4
-    // the repository would publish (existing snapshot, else the draft payload).
+    // WP-7.3C P1-5 & G01: fetch existing workspace item first to enforce revision conflict
+    // (409 VERSION_CONFLICT) & linked-IM area verification before any DB writes.
+    let existingForGate: Awaited<ReturnType<typeof getWorkspaceItemByAnyId>> = null;
+    try {
+      existingForGate = await getWorkspaceItemByAnyId(
+        supabase,
+        buildingId,
+        "dealcard",
+        isAdmin ? undefined : userId
+      );
+    } catch (err) {
+      return repoErrorResponse(err);
+    }
+
+    if (existingForGate) {
+      const serverDraftCard4 = (
+        (existingForGate.draftPayload as Record<string, unknown> | null)?.card4 ??
+        (existingForGate.publishedSnapshot as Record<string, unknown> | null)?.card4
+      ) as Partial<Card4Data> | undefined;
+      const revCheck = checkPublishRevisionConflict({
+        expectedVersion: body?.expectedVersion,
+        expectedCard4Hash: body?.expectedCard4Hash ?? body?.card4Hash,
+        currentVersion: existingForGate.version,
+        currentCard4: serverDraftCard4 ?? null,
+        currentDocHash: existingForGate.docHash,
+      });
+      if (revCheck.conflict) {
+        return NextResponse.json(
+          {
+            ok: false,
+            code: "VERSION_CONFLICT",
+            conflict: true,
+            ...(typeof revCheck.currentVersion === "number"
+              ? { currentVersion: revCheck.currentVersion }
+              : {}),
+            error:
+              revCheck.reason ||
+              "다른 화면에서 매물 내용이 갱신되어 이전 검수본을 발행할 수 없습니다. 최신 판을 다시 확인해 주세요.",
+          },
+          { status: 409 }
+        );
+      }
+    }
+
     let gateCard4: Partial<Card4Data> | undefined = card4 || undefined;
     if (!gateCard4) {
-      try {
-        const existingForGate = await getWorkspaceItemByAnyId(
-          supabase,
-          buildingId,
-          "dealcard",
-          isAdmin ? undefined : userId
+      if (!existingForGate) {
+        return NextResponse.json(
+          {
+            ok: false,
+            code: "DEALCARD_NOT_FOUND",
+            error: "발행할 딜카드를 찾을 수 없습니다.",
+            buildingId,
+            persisted: false,
+          },
+          { status: 404 }
         );
-        if (!existingForGate) {
-          return NextResponse.json(
-            {
-              ok: false,
-              code: "DEALCARD_NOT_FOUND",
-              error: "발행할 딜카드를 찾을 수 없습니다.",
-              buildingId,
-              persisted: false,
-            },
-            { status: 404 }
-          );
-        }
-        const existingCard4 =
-          (existingForGate?.draftPayload as Record<string, unknown> | null)?.card4 ??
-          (existingForGate?.publishedSnapshot as Record<string, unknown> | null)?.card4;
-        if (existingCard4 && typeof existingCard4 === "object") {
-          gateCard4 = existingCard4 as Partial<Card4Data>;
-        }
-      } catch (err) {
-        return repoErrorResponse(err);
+      }
+      const existingCard4 =
+        (existingForGate?.draftPayload as Record<string, unknown> | null)?.card4 ??
+        (existingForGate?.publishedSnapshot as Record<string, unknown> | null)?.card4;
+      if (existingCard4 && typeof existingCard4 === "object") {
+        gateCard4 = existingCard4 as Partial<Card4Data>;
       }
     }
     const contentGate = evaluateDealCardPublishContent(gateCard4);
@@ -992,6 +1063,26 @@ export async function handlePatchWorkspaceLifecycle(
           ...(contentGate.violations ? { violations: contentGate.violations } : {}),
         },
         { status: contentGate.status }
+      );
+    }
+    const areaGate = await verifyLinkedImAreaForPublish({
+      supabase,
+      userId,
+      isAdmin,
+      buildingId,
+      card4: gateCard4,
+      wsItem: existingForGate,
+      quickImRecord: allowMemStore ? getQuickImRecord(buildingId) : null,
+    });
+    if (!areaGate.ok) {
+      return NextResponse.json(
+        {
+          ok: false,
+          code: areaGate.code,
+          error: areaGate.error,
+          areaResult: areaGate.areaResult,
+        },
+        { status: areaGate.status }
       );
     }
     const sourceSentCard4 = (card4 || gateCard4) as Card4Data | undefined;

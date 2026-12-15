@@ -728,12 +728,54 @@ function ImWorkspaceInner() {
     return ((expectedRentManwon * 12) / netInv) * 100;
   }, [askingPriceManwon, expectedDepositManwon, expectedRentManwon, expectedRentRoll]);
 
+  const isActualYieldComputable =
+    actualContractSummary.activeLeaseContractCount === 0
+      ? Boolean(
+          askingPriceManwon > 0 &&
+            normalizePostureForSelector(investmentPosture) !== "owner_occupied" &&
+            normalizePostureForSelector(investmentPosture) !== "development" &&
+            currentItem?.grossYieldPct &&
+            currentItem.grossYieldPct > 0 &&
+            !currentItem.isDirty &&
+            !currentItem.hasUnpublishedEdits
+        )
+      : actualContractSummary.isYieldComputable &&
+        askingPriceManwon > 0 &&
+        askingPriceManwon > totalDepositManwon;
+
+  const actualYieldPendingReason = useMemo(() => {
+    if (
+      actualContractSummary.activeLeaseContractCount > 0 &&
+      !actualContractSummary.isYieldComputable
+    ) {
+      return "임대 금액 미입력 · 수익률 계산 대기";
+    }
+    if (
+      actualContractSummary.activeLeaseContractCount > 0 &&
+      askingPriceManwon > 0 &&
+      askingPriceManwon <= totalDepositManwon
+    ) {
+      return "매매가 ≤ 보증금 · 실투자금 분모 확인 필요";
+    }
+    if (!askingPriceManwon || askingPriceManwon <= 0) {
+      return "희망 매매가 미입력 · 수익률 계산 대기";
+    }
+    return null;
+  }, [actualContractSummary, askingPriceManwon, totalDepositManwon]);
+
   const calculatedYield = useMemo(() => {
     if (!askingPriceManwon || askingPriceManwon <= 0) return 0;
+    if (
+      actualContractSummary.activeLeaseContractCount > 0 &&
+      !actualContractSummary.isYieldComputable
+    ) {
+      return 0;
+    }
     const netInvestment = askingPriceManwon - totalDepositManwon;
     if (netInvestment <= 0) return 0;
-    const rawYield = ((totalRentManwon * 12) / netInvestment) * 100;
-    if (rawYield > 0) return rawYield;
+    if (actualContractSummary.activeLeaseContractCount > 0) {
+      return ((totalRentManwon * 12) / netInvestment) * 100;
+    }
     if (rentRoll.length > 0) return 0;
     const normP = normalizePostureForSelector(investmentPosture);
     if (
@@ -747,7 +789,15 @@ function ImWorkspaceInner() {
       return currentItem.grossYieldPct;
     }
     return 0;
-  }, [askingPriceManwon, totalRentManwon, totalDepositManwon, rentRoll.length, investmentPosture, currentItem]);
+  }, [
+    askingPriceManwon,
+    totalRentManwon,
+    totalDepositManwon,
+    rentRoll.length,
+    investmentPosture,
+    currentItem,
+    actualContractSummary,
+  ]);
 
   const liveNumericFacts = useMemo<LiveImNumericFacts>(() => {
     const capRatePct =
@@ -2124,7 +2174,41 @@ function ImWorkspaceInner() {
     }
   };
 
+  const guardIncompleteRentRollForPublishOrExport = (actionLabel: string): boolean => {
+    if (
+      actualContractSummary.activeLeaseContractCount > 0 &&
+      !actualContractSummary.isYieldComputable
+    ) {
+      const missingCount = Math.max(
+        actualContractSummary.missingRentContractCount,
+        actualContractSummary.missingDepositContractCount,
+      );
+      setActiveEditorTab("rentroll");
+      setActionAlertCode("IM_RENTROLL_AMOUNTS_INCOMPLETE");
+      setActionAlert(
+        `임대료를 확인할 호실이 ${missingCount}개 남아 있어 확정 수익률이 포함된 ${actionLabel}을(를) 보류했어요. 비공개 초안 저장은 계속 가능하며, 첫 빈칸을 채우면 바로 진행됩니다.`
+      );
+      return false;
+    }
+    if (
+      actualContractSummary.activeLeaseContractCount > 0 &&
+      askingPriceManwon > 0 &&
+      askingPriceManwon <= totalDepositManwon
+    ) {
+      setActiveEditorTab("rentroll");
+      setActionAlertCode("IM_NET_INVESTMENT_INVALID");
+      setActionAlert(
+        `희망 매매가(${askingPriceManwon.toLocaleString()}만 원)가 보증금 합계(${totalDepositManwon.toLocaleString()}만 원) 이하여서 실투자금 분모를 계산할 수 없어요. 확인 후 ${actionLabel}을(를) 진행해 주세요.`
+      );
+      return false;
+    }
+    return true;
+  };
+
   const guardStaleHighlightsForPublishOrExport = (actionLabel: string): boolean => {
+    if (!guardIncompleteRentRollForPublishOrExport(actionLabel)) {
+      return false;
+    }
     if (unresolvedStaleHighlights.length === 0) return true;
     const firstBad = unresolvedStaleHighlights[0];
     setActiveEditorTab("axios_brief");
@@ -3246,6 +3330,9 @@ function ImWorkspaceInner() {
     brokerName,
     brokerPhone,
     disclosurePolicy,
+    rentRoll,
+    isYieldComputable: isActualYieldComputable,
+    yieldBlockReason: actualYieldPendingReason,
   });
 
   const activeBaseline: ImPublishedBaseline | undefined =
@@ -3366,6 +3453,8 @@ function ImWorkspaceInner() {
       address={address}
       locationGrades={brokerExtrasForm.locationGrades}
       disclosurePolicy={disclosurePolicy}
+      publishedRentManwon={activeBaseline?.totalRentManwon ?? null}
+      isPublishedDirty={previewLifecycle === "published_dirty"}
     />
   );
 
@@ -3758,6 +3847,8 @@ function ImWorkspaceInner() {
             totalDepositManwon={totalDepositManwon}
             totalRentManwon={totalRentManwon}
             calculatedYield={calculatedYield}
+            isActualYieldComputable={isActualYieldComputable}
+            actualYieldPendingReason={actualYieldPendingReason}
             expectedDepositManwon={expectedDepositManwon}
             expectedRentManwon={expectedRentManwon}
             expectedYieldPct={expectedYieldPct}

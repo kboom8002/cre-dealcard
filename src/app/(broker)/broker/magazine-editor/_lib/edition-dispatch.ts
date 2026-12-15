@@ -211,19 +211,275 @@ export function computeNewsletterDraftRevisionKey(params: {
   dealComments: Readonly<Record<string, string>>;
   unitIssueCount: number;
   targetSegment: NewsletterTargetSegment;
+  sendMode?: SendDeliveryMode | string | null;
+  scheduledAt?: string | null;
+  scheduleMorning?: boolean;
+  issueDate?: string | null;
+  activeSections?:
+    | readonly string[]
+    | ReadonlyArray<{ id: string; enabled: boolean }>;
+  sectionOrder?: readonly string[];
+  unitIssues?: ReadonlyArray<Record<string, unknown>>;
+  monthlyChart?: unknown;
+  monthlyCharts?: readonly unknown[];
+  dealVersions?: Readonly<Record<string, string | number | null | undefined>>;
+  recipientIds?: readonly string[];
+  recipientSetDigest?: string | null;
 }): string {
-  const orderedComments = params.selectedDealIds
-    .map((id) => `${id}:${(params.dealComments[id] ?? "").trim()}`)
-    .join("|");
-  return [
-    params.editionId ?? "new",
-    params.targetSegment,
-    params.headline.trim(),
-    params.briefingBody.trim().length,
-    params.selectedDealIds.join(","),
-    orderedComments,
-    params.unitIssueCount,
-  ].join("::");
+  const orderedComments = params.selectedDealIds.map((id) => [
+    normalizeRevisionText(id),
+    normalizeRevisionText(params.dealComments[id] ?? ""),
+  ]);
+  const extraCommentKeys = Object.keys(params.dealComments)
+    .filter((id) => !params.selectedDealIds.includes(id))
+    .sort();
+  for (const id of extraCommentKeys) {
+    const val = normalizeRevisionText(params.dealComments[id] ?? "");
+    if (val) orderedComments.push([normalizeRevisionText(id), val]);
+  }
+
+  const orderedDealVersions = params.dealVersions
+    ? params.selectedDealIds.map((id) => [
+        normalizeRevisionText(id),
+        params.dealVersions?.[id] ?? null,
+      ])
+    : null;
+
+  const normalizedUnitIssues = Array.isArray(params.unitIssues)
+    ? params.unitIssues.map((issue) => canonicalizeRevisionValue(issue))
+    : null;
+
+  let recipientDigest: string | null = null;
+  if (
+    typeof params.recipientSetDigest === "string" &&
+    params.recipientSetDigest.trim().length > 0
+  ) {
+    recipientDigest = normalizeRevisionText(params.recipientSetDigest);
+  } else if (Array.isArray(params.recipientIds)) {
+    const uniqueSortedIds = Array.from(
+      new Set(
+        params.recipientIds
+          .map((id) => normalizeRevisionText(id))
+          .filter((id) => id.length > 0),
+      ),
+    ).sort();
+    recipientDigest = sha256HexPure(JSON.stringify(uniqueSortedIds));
+  }
+
+  const canonical = {
+    v: 2,
+    editionId: params.editionId ?? "new",
+    targetSegment: params.targetSegment,
+    sendMode: params.sendMode ? normalizeRevisionText(params.sendMode) : null,
+    scheduledAt: params.scheduledAt
+      ? normalizeRevisionText(params.scheduledAt)
+      : null,
+    scheduleMorning: params.scheduleMorning === true,
+    issueDate: params.issueDate ? normalizeRevisionText(params.issueDate) : null,
+    headline: normalizeRevisionText(params.headline),
+    briefingBody: normalizeRevisionText(params.briefingBody),
+    selectedDealIds: params.selectedDealIds.map((id) =>
+      normalizeRevisionText(id),
+    ),
+    dealComments: orderedComments,
+    dealVersions: orderedDealVersions,
+    unitIssueCount: Array.isArray(params.unitIssues)
+      ? params.unitIssues.length
+      : params.unitIssueCount,
+    unitIssues: normalizedUnitIssues,
+    activeSections: Array.isArray(params.activeSections)
+      ? canonicalizeRevisionValue(params.activeSections)
+      : null,
+    sectionOrder: Array.isArray(params.sectionOrder)
+      ? params.sectionOrder.map((s) => normalizeRevisionText(s))
+      : null,
+    monthlyChart:
+      params.monthlyChart !== undefined
+        ? canonicalizeRevisionValue(params.monthlyChart)
+        : null,
+    monthlyCharts: Array.isArray(params.monthlyCharts)
+      ? canonicalizeRevisionValue(params.monthlyCharts)
+      : null,
+    recipientSetDigest: recipientDigest,
+  };
+
+  return `rev2:${sha256HexPure(JSON.stringify(canonical))}`;
+}
+
+function normalizeRevisionText(value: unknown): string {
+  if (typeof value === "string") {
+    return value.replace(/\r\n?/g, "\n").trim();
+  }
+  if (typeof value === "number" || typeof value === "boolean") {
+    return String(value);
+  }
+  return "";
+}
+
+function canonicalizeRevisionValue(value: unknown): unknown {
+  if (value === null || value === undefined) return null;
+  if (typeof value === "string") {
+    return value.replace(/\r\n?/g, "\n").trim();
+  }
+  if (typeof value === "number") {
+    return Number.isFinite(value) ? value : null;
+  }
+  if (typeof value === "boolean") return value;
+  if (Array.isArray(value)) {
+    return value.map((item) => canonicalizeRevisionValue(item));
+  }
+  if (typeof value === "object") {
+    const rec = value as Record<string, unknown>;
+    const out: Record<string, unknown> = {};
+    const keys = Object.keys(rec).sort();
+    for (const k of keys) {
+      if (rec[k] !== undefined) {
+        out[k] = canonicalizeRevisionValue(rec[k]);
+      }
+    }
+    return out;
+  }
+  return String(value);
+}
+
+function sha256HexPure(input: string): string {
+  const bytes: number[] = [];
+  for (let i = 0; i < input.length; i += 1) {
+    let code = input.charCodeAt(i);
+    if (code < 0x80) {
+      bytes.push(code);
+    } else if (code < 0x800) {
+      bytes.push(0xc0 | (code >> 6), 0x80 | (code & 0x3f));
+    } else if (code >= 0xd800 && code <= 0xdbff && i + 1 < input.length) {
+      const next = input.charCodeAt(i + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        code = 0x10000 + (((code - 0xd800) << 10) | (next - 0xdc00));
+        i += 1;
+        bytes.push(
+          0xf0 | (code >> 18),
+          0x80 | ((code >> 12) & 0x3f),
+          0x80 | ((code >> 6) & 0x3f),
+          0x80 | (code & 0x3f),
+        );
+      } else {
+        bytes.push(
+          0xe0 | (code >> 12),
+          0x80 | ((code >> 6) & 0x3f),
+          0x80 | (code & 0x3f),
+        );
+      }
+    } else {
+      bytes.push(
+        0xe0 | (code >> 12),
+        0x80 | ((code >> 6) & 0x3f),
+        0x80 | (code & 0x3f),
+      );
+    }
+  }
+
+  const bitLenHi = Math.floor((bytes.length * 8) / 0x100000000);
+  const bitLenLo = (bytes.length * 8) >>> 0;
+  bytes.push(0x80);
+  while ((bytes.length % 64) !== 56) {
+    bytes.push(0);
+  }
+  bytes.push(
+    (bitLenHi >>> 24) & 0xff,
+    (bitLenHi >>> 16) & 0xff,
+    (bitLenHi >>> 8) & 0xff,
+    bitLenHi & 0xff,
+    (bitLenLo >>> 24) & 0xff,
+    (bitLenLo >>> 16) & 0xff,
+    (bitLenLo >>> 8) & 0xff,
+    bitLenLo & 0xff,
+  );
+
+  const K = [
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+  ];
+  const H = [
+    0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+    0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
+  ];
+  const W = new Array<number>(64);
+
+  for (let offset = 0; offset < bytes.length; offset += 64) {
+    for (let t = 0; t < 16; t += 1) {
+      const idx = offset + t * 4;
+      W[t] =
+        ((bytes[idx] << 24) |
+          (bytes[idx + 1] << 16) |
+          (bytes[idx + 2] << 8) |
+          bytes[idx + 3]) >>>
+        0;
+    }
+    for (let t = 16; t < 64; t += 1) {
+      const s0 =
+        ((W[t - 15] >>> 7) | (W[t - 15] << 25)) ^
+        ((W[t - 15] >>> 18) | (W[t - 15] << 14)) ^
+        (W[t - 15] >>> 3);
+      const s1 =
+        ((W[t - 2] >>> 17) | (W[t - 2] << 15)) ^
+        ((W[t - 2] >>> 19) | (W[t - 2] << 13)) ^
+        (W[t - 2] >>> 10);
+      W[t] = (W[t - 16] + s0 + W[t - 7] + s1) >>> 0;
+    }
+
+    let a = H[0];
+    let b = H[1];
+    let c = H[2];
+    let d = H[3];
+    let e = H[4];
+    let f = H[5];
+    let g = H[6];
+    let h = H[7];
+
+    for (let t = 0; t < 64; t += 1) {
+      const S1 =
+        ((e >>> 6) | (e << 26)) ^
+        ((e >>> 11) | (e << 21)) ^
+        ((e >>> 25) | (e << 7));
+      const ch = (e & f) ^ (~e & g);
+      const temp1 = (h + S1 + ch + K[t] + W[t]) >>> 0;
+      const S0 =
+        ((a >>> 2) | (a << 30)) ^
+        ((a >>> 13) | (a << 19)) ^
+        ((a >>> 22) | (a << 10));
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const temp2 = (S0 + maj) >>> 0;
+
+      h = g;
+      g = f;
+      f = e;
+      e = (d + temp1) >>> 0;
+      d = c;
+      c = b;
+      b = a;
+      a = (temp1 + temp2) >>> 0;
+    }
+
+    H[0] = (H[0] + a) >>> 0;
+    H[1] = (H[1] + b) >>> 0;
+    H[2] = (H[2] + c) >>> 0;
+    H[3] = (H[3] + d) >>> 0;
+    H[4] = (H[4] + e) >>> 0;
+    H[5] = (H[5] + f) >>> 0;
+    H[6] = (H[6] + g) >>> 0;
+    H[7] = (H[7] + h) >>> 0;
+  }
+
+  let hex = "";
+  for (let i = 0; i < 8; i += 1) {
+    hex += H[i].toString(16).padStart(8, "0");
+  }
+  return hex;
 }
 
 export function resolvePublishOriginState(params: {
@@ -257,6 +513,7 @@ export function getAudienceSegmentLabel(segment: NewsletterTargetSegment): strin
 
 export interface LiveSendPreflightResult {
   subscriberCount: number;
+  lastKnownSubscriberCount?: number | null;
   segmentCounts: { all: number; buyer: number; seller: number } | null;
   segmentEligibleCounts: { all: number; buyer: number; seller: number } | null;
   eligibleCount: number;
@@ -267,8 +524,65 @@ export interface LiveSendPreflightResult {
   } | null;
   emailBlocked: boolean;
   queryError: string | null;
+  lookupStatus?: "ok" | "error" | "confirmed_zero";
   latestEditionUpdatedAt: string | null;
   latestEditionHeadline: string | null;
+  recipientSetDigest?: string | null;
+}
+
+function parsePreflightSegmentCounts(
+  rawSeg: unknown,
+): { all: number; buyer: number; seller: number } | null {
+  if (!rawSeg || typeof rawSeg !== "object" || Array.isArray(rawSeg)) {
+    return null;
+  }
+  const rec = rawSeg as Record<string, unknown>;
+  if (
+    typeof rec.all === "number" &&
+    Number.isFinite(rec.all) &&
+    rec.all >= 0 &&
+    typeof rec.buyer === "number" &&
+    Number.isFinite(rec.buyer) &&
+    rec.buyer >= 0 &&
+    typeof rec.seller === "number" &&
+    Number.isFinite(rec.seller) &&
+    rec.seller >= 0
+  ) {
+    return { all: rec.all, buyer: rec.buyer, seller: rec.seller };
+  }
+  return null;
+}
+
+function computePreflightRecipientDigest(
+  edJson: Record<string, unknown>,
+  targetSegment: NewsletterTargetSegment,
+): string | null {
+  if (
+    typeof edJson.recipientSetDigest === "string" &&
+    edJson.recipientSetDigest.trim().length > 0
+  ) {
+    return edJson.recipientSetDigest.trim();
+  }
+  const segMap = edJson.segmentEligibleRecipientIds as
+    | Record<string, unknown>
+    | undefined;
+  const candidateIds =
+    segMap && typeof segMap === "object" && Array.isArray(segMap[targetSegment])
+      ? (segMap[targetSegment] as unknown[])
+      : Array.isArray(edJson.eligibleRecipientIds)
+        ? edJson.eligibleRecipientIds
+        : Array.isArray(edJson.recipientIds)
+          ? edJson.recipientIds
+          : null;
+  if (!candidateIds) return null;
+  const normalized = Array.from(
+    new Set(
+      candidateIds
+        .map((id) => normalizeRevisionText(id))
+        .filter((id) => id.length > 0),
+    ),
+  ).sort();
+  return sha256HexPure(JSON.stringify(normalized));
 }
 
 export async function fetchLiveSendPreflight(params: {
@@ -283,10 +597,16 @@ export async function fetchLiveSendPreflight(params: {
     hasResendKey: boolean;
   } | null;
   fallbackSendDisabled?: boolean;
+  timeoutMs?: number;
 }): Promise<LiveSendPreflightResult> {
+  const lastKnownSubscriberCount = params.fallbackSubscriberCount;
   let subscriberCount = params.fallbackSubscriberCount;
-  let segmentCounts = params.fallbackSegmentCounts ?? null;
-  let segmentEligibleCounts = params.fallbackSegmentEligibleCounts ?? null;
+  let segmentCounts: { all: number; buyer: number; seller: number } | null =
+    typeof fetch === "undefined" ? (params.fallbackSegmentCounts ?? null) : null;
+  let segmentEligibleCounts: { all: number; buyer: number; seller: number } | null =
+    typeof fetch === "undefined"
+      ? (params.fallbackSegmentEligibleCounts ?? null)
+      : null;
   let sendRuntimeStatus =
     params.fallbackRuntimeStatus ??
     (params.fallbackSendDisabled
@@ -295,45 +615,89 @@ export async function fetchLiveSendPreflight(params: {
   let queryError: string | null = null;
   let latestEditionUpdatedAt: string | null = null;
   let latestEditionHeadline: string | null = null;
+  let recipientSetDigest: string | null = null;
 
   if (typeof fetch !== "undefined") {
+    const controller =
+      typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timeoutMs =
+      typeof params.timeoutMs === "number" &&
+      Number.isFinite(params.timeoutMs) &&
+      params.timeoutMs > 0
+        ? params.timeoutMs
+        : 8000;
+    let timerId: ReturnType<typeof setTimeout> | null = null;
+
     try {
-      const [edRes, anRes] = await Promise.all([
-        fetch("/api/magazine/editions?broker_id=me&type=all&limit=50", {
-          cache: "no-store",
-        }).catch(() => null),
-        fetch("/api/broker/magazine/analytics?tier=warm", {
-          cache: "no-store",
-        }).catch(() => null),
+      const fetchInit: RequestInit = controller
+        ? { cache: "no-store", signal: controller.signal }
+        : { cache: "no-store" };
+      const pairPromise = Promise.all([
+        fetch("/api/magazine/editions?broker_id=me&type=all&limit=50", fetchInit).catch(
+          () => null,
+        ),
+        fetch("/api/broker/magazine/analytics?tier=warm", fetchInit).catch(
+          () => null,
+        ),
       ]);
-      if (!edRes || (!edRes.ok && edRes.status !== 404)) {
+      const [edRes, anRes] =
+        typeof setTimeout !== "undefined"
+          ? await Promise.race([
+              pairPromise,
+              new Promise<[null, null]>((_, reject) => {
+                timerId = setTimeout(() => {
+                  try {
+                    controller?.abort();
+                  } catch {
+                    // ignore abort error
+                  }
+                  reject(new Error("PREFLIGHT_TIMEOUT"));
+                }, timeoutMs);
+              }),
+            ])
+          : await pairPromise;
+
+      let hasEdRuntimeStatus = false;
+
+      if (!edRes || !edRes.ok) {
         queryError = "수신 대상을 확인하지 못했어요";
-      } else if (edRes.ok) {
-        const edJson = (await edRes.json().catch(() => null)) as Record<string, unknown> | null;
-        if (!edJson || typeof edJson !== "object") {
+      } else {
+        const edJson = (await edRes.json().catch(() => null)) as
+          | Record<string, unknown>
+          | null;
+        if (!edJson || typeof edJson !== "object" || Array.isArray(edJson)) {
           queryError = "수신 대상을 확인하지 못했어요";
         } else {
-          if (typeof edJson.subscriberCount === "number") {
-            subscriberCount = edJson.subscriberCount;
-          }
-          const parseSeg = (rawSeg: unknown) => {
-            if (!rawSeg || typeof rawSeg !== "object") return null;
-            const rec = rawSeg as Record<string, unknown>;
-            if (
-              typeof rec.all === "number" &&
-              typeof rec.buyer === "number" &&
-              typeof rec.seller === "number"
-            ) {
-              return { all: rec.all, buyer: rec.buyer, seller: rec.seller };
-            }
-            return null;
-          };
-          const parsedSeg = parseSeg(edJson.segmentCounts);
-          if (parsedSeg) segmentCounts = parsedSeg;
-          const parsedElig = parseSeg(edJson.segmentEligibleCounts);
-          if (parsedElig) segmentEligibleCounts = parsedElig;
+          const validSubCount =
+            typeof edJson.subscriberCount === "number" &&
+            Number.isFinite(edJson.subscriberCount) &&
+            edJson.subscriberCount >= 0;
+          const parsedElig = parsePreflightSegmentCounts(
+            edJson.segmentEligibleCounts,
+          );
+          const hasInvalidSegCounts =
+            edJson.segmentCounts !== undefined &&
+            parsePreflightSegmentCounts(edJson.segmentCounts) === null;
 
-          const edRt = edJson.sendRuntimeStatus as Record<string, unknown> | null | undefined;
+          if (!validSubCount || !parsedElig || hasInvalidSegCounts) {
+            queryError = "수신 대상을 확인하지 못했어요";
+          } else {
+            subscriberCount = edJson.subscriberCount as number;
+            segmentEligibleCounts = parsedElig;
+            segmentCounts =
+              edJson.segmentCounts !== undefined
+                ? parsePreflightSegmentCounts(edJson.segmentCounts)
+                : parsedElig;
+            recipientSetDigest = computePreflightRecipientDigest(
+              edJson,
+              params.targetSegment,
+            );
+          }
+
+          const edRt = edJson.sendRuntimeStatus as
+            | Record<string, unknown>
+            | null
+            | undefined;
           if (
             edRt &&
             typeof edRt === "object" &&
@@ -341,6 +705,7 @@ export async function fetchLiveSendPreflight(params: {
             typeof edRt.dryRun === "boolean" &&
             typeof edRt.hasResendKey === "boolean"
           ) {
+            hasEdRuntimeStatus = true;
             sendRuntimeStatus = {
               sendEnabled: edRt.sendEnabled,
               dryRun: edRt.dryRun,
@@ -355,6 +720,7 @@ export async function fetchLiveSendPreflight(params: {
                   ? edJson.sendEnabled
                   : undefined;
             if (typeof rawSendEnabled === "boolean") {
+              hasEdRuntimeStatus = true;
               sendRuntimeStatus = {
                 sendEnabled: rawSendEnabled,
                 dryRun: sendRuntimeStatus?.dryRun ?? false,
@@ -366,7 +732,11 @@ export async function fetchLiveSendPreflight(params: {
           if (params.editionId && Array.isArray(edJson.editions)) {
             const matchedRow = edJson.editions.find(
               (row): row is Record<string, unknown> =>
-                Boolean(row && typeof row === "object" && (row as Record<string, unknown>).id === params.editionId),
+                Boolean(
+                  row &&
+                    typeof row === "object" &&
+                    (row as Record<string, unknown>).id === params.editionId,
+                ),
             );
             if (matchedRow) {
               if (typeof matchedRow.updated_at === "string") {
@@ -381,10 +751,18 @@ export async function fetchLiveSendPreflight(params: {
           }
         }
       }
-      if (anRes && anRes.ok) {
-        const anJson = (await anRes.json().catch(() => null)) as Record<string, unknown> | null;
+
+      if (!anRes || (!anRes.ok && !hasEdRuntimeStatus)) {
+        queryError = "수신 대상을 확인하지 못했어요";
+      } else if (anRes.ok) {
+        const anJson = (await anRes.json().catch(() => null)) as
+          | Record<string, unknown>
+          | null;
         if (anJson && typeof anJson === "object") {
-          const rt = anJson.sendRuntimeStatus as Record<string, unknown> | null | undefined;
+          const rt = anJson.sendRuntimeStatus as
+            | Record<string, unknown>
+            | null
+            | undefined;
           if (
             rt &&
             typeof rt === "object" &&
@@ -402,7 +780,28 @@ export async function fetchLiveSendPreflight(params: {
       }
     } catch {
       queryError = "수신 대상을 확인하지 못했어요";
+    } finally {
+      if (timerId !== null && typeof clearTimeout !== "undefined") {
+        clearTimeout(timerId);
+      }
     }
+  }
+
+  if (queryError !== null) {
+    return {
+      subscriberCount: lastKnownSubscriberCount,
+      lastKnownSubscriberCount,
+      segmentCounts: null,
+      segmentEligibleCounts: null,
+      eligibleCount: 0,
+      sendRuntimeStatus,
+      emailBlocked: true,
+      queryError,
+      lookupStatus: "error",
+      latestEditionUpdatedAt,
+      latestEditionHeadline,
+      recipientSetDigest: null,
+    };
   }
 
   const audienceCount = segmentCounts
@@ -414,7 +813,7 @@ export async function fetchLiveSendPreflight(params: {
   const decision = resolveNewsletterSendDecision({
     desiredMode: "now",
     subscribersLoading: false,
-    subscribersLoadError: queryError,
+    subscribersLoadError: null,
     subscriberCount,
     selectedAudienceCount: audienceCount,
     eligibleAudienceCount: eligibleCount,
@@ -424,14 +823,17 @@ export async function fetchLiveSendPreflight(params: {
 
   return {
     subscriberCount,
+    lastKnownSubscriberCount,
     segmentCounts,
     segmentEligibleCounts,
     eligibleCount,
     sendRuntimeStatus,
     emailBlocked: decision.emailBlocked,
-    queryError,
+    queryError: null,
+    lookupStatus: eligibleCount === 0 ? "confirmed_zero" : "ok",
     latestEditionUpdatedAt,
     latestEditionHeadline,
+    recipientSetDigest,
   };
 }
 

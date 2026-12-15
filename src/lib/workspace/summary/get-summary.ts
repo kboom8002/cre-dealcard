@@ -195,11 +195,18 @@ export async function handleGetWorkspaceSummary(ctx: GetSummaryContext) {
     return combined;
   })();
 
-  const rawBuildings = [...(bldRes?.data || [])];
-  const buildingsTruncated = rawBuildings.length > CANONICAL_IM_FETCH_LIMITS.buildings;
+  const rawBuildingsUnsorted = [...(bldRes?.data || [])];
+  rawBuildingsUnsorted.sort((a: any, b: any) => {
+    const tDiff =
+      new Date(b?.updated_at || b?.created_at || 0).getTime() -
+      new Date(a?.updated_at || a?.created_at || 0).getTime();
+    if (Number.isFinite(tDiff) && tDiff !== 0) return tDiff;
+    return String(b?.id || "").localeCompare(String(a?.id || ""));
+  });
+  const buildingsTruncated = rawBuildingsUnsorted.length > CANONICAL_IM_FETCH_LIMITS.buildings;
   const buildings = buildingsTruncated
-    ? rawBuildings.slice(0, CANONICAL_IM_FETCH_LIMITS.buildings)
-    : rawBuildings;
+    ? rawBuildingsUnsorted.slice(0, CANONICAL_IM_FETCH_LIMITS.buildings)
+    : rawBuildingsUnsorted;
   if (targetId && isUuid(targetId) && !buildings.some((b) => b.id === targetId)) {
     const check = await assertBuildingOwner(supabase, targetId, userId, {
       allowAdmin: true,
@@ -229,28 +236,91 @@ export async function handleGetWorkspaceSummary(ctx: GetSummaryContext) {
         .filter((id) => Boolean(id) && isUuid(id)),
     ])
   );
-  let docQuery: any =
+  // Split blind_teaser vs IM queries so 500 recent DealCard teasers never push older IMs past the 500-row cap (R2-G10-03).
+  const docSelectCols =
+    "id, building_id, document_type, title, status, updated_at, created_at, card4:body->card4, dealPoints:body->dealPoints, card4Headline:body->card4Headline, card4Points:body->card4Points, ssot_summary:body->ssot_summary, version_no:body->version_no, rent_roll:body->rent_roll, floor_leases:body->floor_leases, axios_highlights:body->axios_highlights, handover_note:body->handover_note, broker_contact:body->broker_contact, investment_posture:body->investment_posture, photos_v2:body->photos_v2, photos:body->photos, parcels:body->parcels, pnus:body->pnus";
+
+  let teaserDocQuery: any =
     buildingIds.length > 0 && supabase && typeof supabase.from === "function"
-      ? supabase
-          .from("document_objects")
-          .select(
-            "id, building_id, document_type, title, status, updated_at, created_at, card4:body->card4, dealPoints:body->dealPoints, card4Headline:body->card4Headline, card4Points:body->card4Points, ssot_summary:body->ssot_summary, version_no:body->version_no, rent_roll:body->rent_roll, floor_leases:body->floor_leases, axios_highlights:body->axios_highlights, handover_note:body->handover_note, broker_contact:body->broker_contact, investment_posture:body->investment_posture, photos_v2:body->photos_v2, photos:body->photos, parcels:body->parcels, pnus:body->pnus"
-          )
-          .in("building_id", buildingIds)
+      ? supabase.from("document_objects").select(docSelectCols).in("building_id", buildingIds)
       : null;
-  if (docQuery && typeof docQuery.in === "function") {
-    docQuery = docQuery.in("document_type", ["blind_teaser", "mobile_im", "im_lite", "im_lite_draft"]);
+  if (teaserDocQuery && typeof teaserDocQuery.in === "function") {
+    teaserDocQuery = teaserDocQuery.in("document_type", ["blind_teaser"]);
   }
-  if (docQuery && typeof docQuery.neq === "function") docQuery = docQuery.neq("status", "archived");
-  if (docQuery && typeof docQuery.order === "function") docQuery = docQuery.order("created_at", { ascending: false });
-  if (docQuery && typeof docQuery.limit === "function") {
-    docQuery = docQuery.limit(CANONICAL_IM_FETCH_LIMITS.documents + 1);
+  if (teaserDocQuery && typeof teaserDocQuery.neq === "function") {
+    teaserDocQuery = teaserDocQuery.neq("status", "archived");
+  }
+  if (teaserDocQuery && typeof teaserDocQuery.order === "function") {
+    teaserDocQuery = teaserDocQuery.order("updated_at", { ascending: false });
+  }
+  if (teaserDocQuery && typeof teaserDocQuery.limit === "function") {
+    teaserDocQuery = teaserDocQuery.limit(CANONICAL_IM_FETCH_LIMITS.buildings + 1);
   }
 
-  const docsDataRes = await safeRunQuery<{ data: any[] | null }>(docQuery, { data: [] });
-  const rawDocs = (docsDataRes?.data || []) as any[];
-  const docsTruncated = rawDocs.length > CANONICAL_IM_FETCH_LIMITS.documents;
-  const docs = docsTruncated ? rawDocs.slice(0, CANONICAL_IM_FETCH_LIMITS.documents) : rawDocs;
+  let imDocQuery: any =
+    buildingIds.length > 0 && supabase && typeof supabase.from === "function"
+      ? supabase.from("document_objects").select(docSelectCols).in("building_id", buildingIds)
+      : null;
+  if (imDocQuery && typeof imDocQuery.in === "function") {
+    imDocQuery = imDocQuery.in("document_type", ["mobile_im", "im_lite", "im_lite_draft"]);
+  }
+  if (imDocQuery && typeof imDocQuery.neq === "function") {
+    imDocQuery = imDocQuery.neq("status", "archived");
+  }
+  if (imDocQuery && typeof imDocQuery.order === "function") {
+    imDocQuery = imDocQuery.order("updated_at", { ascending: false });
+  }
+  if (imDocQuery && typeof imDocQuery.limit === "function") {
+    imDocQuery = imDocQuery.limit(CANONICAL_IM_FETCH_LIMITS.documents + 1);
+  }
+
+  const [teaserDocsRes, imDocsRes] = await Promise.all([
+    safeRunQuery<{ data: any[] | null; error?: unknown }>(teaserDocQuery, { data: [] }),
+    safeRunQuery<{ data: any[] | null; error?: unknown }>(imDocQuery, { data: [] }),
+  ]);
+
+  const sortDocsDeterministically = (rows: any[]) =>
+    [...rows].sort((a: any, b: any) => {
+      const tDiff =
+        new Date(b?.updated_at || b?.created_at || 0).getTime() -
+        new Date(a?.updated_at || a?.created_at || 0).getTime();
+      if (Number.isFinite(tDiff) && tDiff !== 0) return tDiff;
+      return String(b?.id || "").localeCompare(String(a?.id || ""));
+    });
+
+  const rawTeaserDocs = sortDocsDeterministically(
+    ((teaserDocsRes?.data || []) as any[]).filter(
+      (d) => !d?.document_type || d.document_type === "blind_teaser"
+    )
+  ).slice(0, CANONICAL_IM_FETCH_LIMITS.buildings);
+
+  const rawImDocsAll = sortDocsDeterministically(
+    ((imDocsRes?.data || []) as any[]).filter(
+      (d) =>
+        !d?.document_type ||
+        d.document_type === "mobile_im" ||
+        d.document_type === "im_lite" ||
+        d.document_type === "im_lite_draft"
+    )
+  );
+  const docsTruncated = rawImDocsAll.length > CANONICAL_IM_FETCH_LIMITS.documents;
+  const rawImDocs = docsTruncated
+    ? rawImDocsAll.slice(0, CANONICAL_IM_FETCH_LIMITS.documents)
+    : rawImDocsAll;
+
+  const docMapById = new Map<string, any>();
+  for (const d of [...rawImDocs, ...rawTeaserDocs]) {
+    if (d?.id) {
+      docMapById.set(String(d.id), d);
+    }
+  }
+  const docs = docMapById.size > 0 ? Array.from(docMapById.values()) : [...rawImDocs, ...rawTeaserDocs];
+  const imQueryOk =
+    !(bldRes as { error?: unknown })?.error &&
+    !imDocsRes?.error &&
+    wsRes.tableAvailable !== false;
+  const dealsQueryOk =
+    !(bldRes as { error?: unknown })?.error || wsRes.tableAvailable !== false;
 
   // Map legacy buildings -> dealcards
   const dealcards: Array<Record<string, any>> = buildings.map((b) => {
@@ -1018,6 +1088,11 @@ export async function handleGetWorkspaceSummary(ctx: GetSummaryContext) {
     imList: finalImList,
     ims: finalImList,
     imTruncated,
+    imQueryOk,
+    health: {
+      dealsOk: dealsQueryOk,
+      imOk: imQueryOk,
+    },
     brokerProfile,
     ...(missingTarget ? { missingTarget } : {}),
   };

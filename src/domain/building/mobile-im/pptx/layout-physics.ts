@@ -23,6 +23,12 @@ export const MALGUN_GOTHIC_WIDTH_SAFETY_FACTOR = 1.08;
 export function getSafeFitWidthInches(widthInches: number, fontFace?: string): number {
   if (widthInches <= 0) return 0;
   const f = String(fontFace || '').toLowerCase();
+  if (f.includes('gowun') || f.includes('batang') || f.includes('명조') || f.includes('serif')) {
+    return widthInches / 1.10;
+  }
+  if (f.includes('inter')) {
+    return widthInches / 1.02;
+  }
   const isMalgunOrDefault = !f || f.includes('맑은') || f.includes('malgun') || f.includes('pretendard');
   return isMalgunOrDefault ? widthInches / MALGUN_GOTHIC_WIDTH_SAFETY_FACTOR : widthInches;
 }

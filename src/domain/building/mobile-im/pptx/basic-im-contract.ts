@@ -241,5 +241,5 @@ export const BASIC_IM_DESIGN = {
   vacancyBg: '#FBEFE8',
   vacancyText: '#B05A2E',
   assumptionBg: '#F6F1E4',
-  font: '맑은 고딕',
+  font: 'Pretendard',
 } as const;

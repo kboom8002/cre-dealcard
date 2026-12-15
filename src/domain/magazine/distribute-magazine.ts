@@ -11,6 +11,7 @@ import { getBrokerSubscriptionTier, type SubscriptionTier } from '@/domain/subsc
 import { isMagazineSendDryRun, isMagazineSendEnabled, SEND_DISABLED_MESSAGE } from '@/lib/magazine/send-flags';
 import { todayKst } from '@/lib/magazine/kst';
 import { createModuleLogger } from '@/lib/logger';
+import { hashEmailForSuppression, loadSuppressedEmailHashesForBroker } from '@/lib/legal/email-suppression';
 import type { MagazineDbClient } from './types';
 import { KAKAO_TEMPLATE_WEEKLY_ISSUE } from './templates/kakao-template-codes';
 import type { GateDeps } from './send-gate';
@@ -23,6 +24,9 @@ import {
   resolveBaseUrl,
   runTargets,
   segmentMatches,
+  SUBSCRIBER_COLUMNS,
+  SUBSCRIBER_COLUMNS_PRECUTOVER,
+  type SubscriberRow,
   type TargetSegment,
 } from './send-batch';
 
@@ -39,12 +43,24 @@ export interface DistributeMagazineEditionInput {
   market_temp?: string;
   /** DC-9: 구독자 segment 타깃. 기본 'all' */
   target?: TargetSegment;
+  /** G05: 승인 시점 계획/원고 판 식별자 */
+  approvalPlanKey?: string;
+  /** G05: 승인 시점 에디션 updated_at */
+  expectedEditionUpdatedAt?: string | null;
+  /** G05: 배치/일정 범위 식별자 */
+  batchId?: string;
+  scheduleKey?: string;
+  clientRequestId?: string;
 }
 
 export interface DistributeMagazineResult {
   /** false = 전체 발송 중지(blockedReason 참조). 개별 수신자 차단은 ok:true + blocked 집계 */
   ok: boolean;
-  blockedReason?: 'SEND_DISABLED';
+  blockedReason?:
+    | 'SEND_DISABLED'
+    | 'APPROVAL_PLAN_STALE'
+    | 'EDITION_NOT_PUBLISHED'
+    | 'EDITION_NOT_FOUND';
   message?: string;
   dryRun: boolean;
   /** 판정 대상 사람(고유 구독자) 수 */
@@ -94,6 +110,224 @@ function disabledResult(): DistributeMagazineResult {
   };
 }
 
+function blockedEditionResult(
+  blockedReason: NonNullable<DistributeMagazineResult['blockedReason']>,
+  message: string,
+  extra: { dryRun: boolean; isPaidTier: boolean; tier: SubscriptionTier },
+): DistributeMagazineResult {
+  return {
+    ok: false,
+    blockedReason,
+    message,
+    dryRun: extra.dryRun,
+    subscriberCount: 0,
+    total: 0,
+    sent: 0,
+    failed: 0,
+    recorded: 0,
+    blocked: { [blockedReason]: 1 },
+    segmentExcluded: 0,
+    kakaoSent: 0,
+    kakaoFailed: 0,
+    kakaoSkipped: 0,
+    emailSent: 0,
+    emailFailed: 0,
+    isPaidTier: extra.isPaidTier,
+    tier: extra.tier,
+  };
+}
+
+function isMissingEditionTableOrColumn(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const e = err as { code?: string; message?: string };
+  return (
+    e.code === '42P01' ||
+    e.code === 'PGRST205' ||
+    e.code === '42703' ||
+    e.code === 'PGRST204' ||
+    /does not exist|schema cache|column .* does not exist/i.test(e.message ?? '')
+  );
+}
+
+async function verifyEditionBeforeDispatch(
+  supabase: MagazineDbClient,
+  edition: DistributeMagazineEditionInput,
+): Promise<{ ok: true } | { ok: false; reason: NonNullable<DistributeMagazineResult['blockedReason']>; message: string }> {
+  if (!edition.id) return { ok: true };
+  const strict = Boolean(edition.approvalPlanKey || edition.expectedEditionUpdatedAt);
+
+  try {
+    let res = await supabase
+      .from('magazine_editions')
+      .select('id, status, title, content, updated_at')
+      .eq('id', edition.id)
+      .maybeSingle();
+
+    if (res.error && isMissingEditionTableOrColumn(res.error)) {
+      res = await supabase
+        .from('magazine_editions')
+        .select('id, status, title, content')
+        .eq('id', edition.id)
+        .maybeSingle();
+    }
+
+    if (res.error) {
+      if (!strict && isMissingEditionTableOrColumn(res.error)) {
+        return { ok: true };
+      }
+      return {
+        ok: false,
+        reason: 'APPROVAL_PLAN_STALE',
+        message: '발송 직전 에디션 상태를 확인하지 못해 발송을 중단했습니다.',
+      };
+    }
+
+    const row = res.data as Record<string, unknown> | null;
+    if (!row) {
+      if (!strict) return { ok: true };
+      return {
+        ok: false,
+        reason: 'EDITION_NOT_FOUND',
+        message: '발송 대상 에디션을 찾을 수 없어 발송을 중단했습니다.',
+      };
+    }
+
+    if (typeof row.status === 'string' && row.status !== 'published') {
+      return {
+        ok: false,
+        reason: 'EDITION_NOT_PUBLISHED',
+        message: '발행되지 않은 에디션은 발송할 수 없습니다.',
+      };
+    }
+
+    if (
+      edition.expectedEditionUpdatedAt &&
+      typeof row.updated_at === 'string' &&
+      row.updated_at !== edition.expectedEditionUpdatedAt
+    ) {
+      return {
+        ok: false,
+        reason: 'APPROVAL_PLAN_STALE',
+        message: '발송 직전 에디션이 수정되어 발송을 중단했습니다.',
+      };
+    }
+
+    if (edition.approvalPlanKey) {
+      const content =
+        row.content && typeof row.content === 'object' && !Array.isArray(row.content)
+          ? (row.content as Record<string, unknown>)
+          : null;
+      const serverPlanKey =
+        (typeof content?.approvalPlanKey === 'string' && content.approvalPlanKey.trim()) ||
+        (typeof content?.approval_plan_key === 'string' && content.approval_plan_key.trim()) ||
+        (typeof content?.revisionKey === 'string' && content.revisionKey.trim()) ||
+        null;
+      if (serverPlanKey && serverPlanKey !== edition.approvalPlanKey) {
+        return {
+          ok: false,
+          reason: 'APPROVAL_PLAN_STALE',
+          message: '승인된 원고 판과 달라 발송을 중단했습니다.',
+        };
+      }
+      if (
+        typeof row.title === 'string' &&
+        row.title.trim() &&
+        edition.title.trim() &&
+        row.title.trim() !== edition.title.trim()
+      ) {
+        return {
+          ok: false,
+          reason: 'APPROVAL_PLAN_STALE',
+          message: '발송 직전 제목이 변경되어 발송을 중단했습니다.',
+        };
+      }
+    }
+    return { ok: true };
+  } catch {
+    if (!strict) return { ok: true };
+    return {
+      ok: false,
+      reason: 'APPROVAL_PLAN_STALE',
+      message: '발송 직전 에디션 검증에 실패하여 발송을 중단했습니다.',
+    };
+  }
+}
+
+async function reverifySubscribersBeforeSend(
+  supabase: MagazineDbClient,
+  brokerUserId: string | null,
+  subscribers: SubscriberRow[],
+): Promise<SubscriberRow[]> {
+  if (subscribers.length === 0) return subscribers;
+  const subIds = Array.from(
+    new Set(subscribers.map((s) => s.id).filter((id): id is string => typeof id === 'string' && id.trim().length > 0)),
+  );
+  const freshMap = new Map<string, SubscriberRow>();
+  let freshQueryOk = false;
+
+  if (subIds.length > 0) {
+    try {
+      let res = await supabase
+        .from('magazine_subscribers')
+        .select(SUBSCRIBER_COLUMNS)
+        .in('id', subIds);
+      if (
+        res.error &&
+        (res.error.code === '42703' ||
+          res.error.code === 'PGRST204' ||
+          /column .* does not exist|schema cache/i.test(res.error.message ?? ''))
+      ) {
+        res = await supabase
+          .from('magazine_subscribers')
+          .select(SUBSCRIBER_COLUMNS_PRECUTOVER)
+          .in('id', subIds);
+      }
+      if (!res.error && Array.isArray(res.data)) {
+        freshQueryOk = true;
+        for (const row of res.data as SubscriberRow[]) {
+          if (row?.id) freshMap.set(row.id, row);
+        }
+      }
+    } catch {
+      freshQueryOk = false;
+    }
+  }
+
+  let suppressedHashes = new Set<string>();
+  try {
+    suppressedHashes = await loadSuppressedEmailHashesForBroker(supabase, brokerUserId);
+  } catch {
+    suppressedHashes = new Set<string>();
+  }
+
+  const nowIso = new Date().toISOString();
+  return subscribers.map((sub) => {
+    const fresh = freshQueryOk && sub.id ? freshMap.get(sub.id) : undefined;
+    const merged: SubscriberRow = fresh ? { ...sub, ...fresh } : { ...sub };
+    const consentStatus = String(merged.consent_status ?? '').trim().toLowerCase();
+    const isRevoked =
+      (freshQueryOk && sub.id && !fresh) ||
+      merged.status !== 'active' ||
+      Boolean(merged.unsubscribed_at) ||
+      consentStatus === 'unsubscribed' ||
+      consentStatus === 'revoked' ||
+      consentStatus === 'withdrawn';
+    if (isRevoked) {
+      merged.suppressed = true;
+      if (!merged.unsubscribed_at && (merged.status !== 'active' || consentStatus === 'revoked' || consentStatus === 'withdrawn')) {
+        merged.unsubscribed_at = nowIso;
+      }
+    }
+    if (merged.subscriber_email) {
+      const h = hashEmailForSuppression(merged.subscriber_email);
+      if (h && suppressedHashes.has(h)) {
+        merged.suppressed = true;
+      }
+    }
+    return merged;
+  });
+}
+
 export async function distributeMagazine(
   supabase: MagazineDbClient,
   brokerId: string,
@@ -104,6 +338,7 @@ export async function distributeMagazine(
   if (!isMagazineSendEnabled()) return disabledResult();
 
   const issueDate = edition.date || todayKst(deps.now);
+  const effectiveDryRun = deps.dryRun ?? isMagazineSendDryRun();
 
   // 1. 브로커·구독자 (에러는 throw — T2-02b)
   const broker = await loadBrokerIdentity(supabase, brokerId);
@@ -113,10 +348,25 @@ export async function distributeMagazine(
 
   // 2. 타깃 세그먼트 (DC-9)
   const target = edition.target ?? 'all';
-  const subscribers = rawSubscribers.filter((s) => segmentMatches(target, s.segment));
+  const filteredSubscribers = rawSubscribers.filter((s) => segmentMatches(target, s.segment));
 
   // 3. 구독 티어 (Free는 이메일만)
   const { tier, isPaid } = await getBrokerSubscriptionTier(supabase, broker.userId ?? '');
+
+  // 3b. G05: 발송 직전 에디션 승인판/발행상태 재검증 + 구독자 동의/수신거부/차단 재검증
+  const editionCheck = await verifyEditionBeforeDispatch(supabase, edition);
+  if (!editionCheck.ok) {
+    return blockedEditionResult(editionCheck.reason, editionCheck.message, {
+      dryRun: effectiveDryRun,
+      isPaidTier: isPaid,
+      tier,
+    });
+  }
+  const subscribers = await reverifySubscribersBeforeSend(
+    supabase,
+    broker.userId ?? null,
+    filteredSubscribers,
+  );
 
   const tally = emptyTally();
   const baseUrl = resolveBaseUrl();

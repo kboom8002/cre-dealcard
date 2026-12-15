@@ -64,6 +64,7 @@ export interface PendingCountPreloadedData {
     metadata?: Record<string, unknown> | null;
     created_at?: string | null;
   }>;
+  throwOnQueryError?: boolean;
 }
 
 /**
@@ -341,8 +342,9 @@ export async function computeBrokerInboxPendingCount(
             chunks.push(uuidBuildingIds.slice(i, i + 50));
           }
           const parts = await Promise.all(chunks.map((c) => selectGrChunk(c)));
+          const firstErr = parts.find((p) => Boolean(p?.error))?.error;
           const merged = parts.flatMap((p) => (Array.isArray(p?.data) ? p.data : []));
-          return { data: merged };
+          return { data: merged, error: firstErr };
         })()
       : Promise.resolve({ data: [] }),
     safeQ<any>(
@@ -365,6 +367,10 @@ export async function computeBrokerInboxPendingCount(
         })()
       : Promise.resolve({ data: [] }),
   ]);
+
+  if (preloaded?.throwOnQueryError && (grRes?.error || evRes?.error)) {
+    throw new Error('INBOX_PENDING_QUERY_FAILED');
+  }
 
   for (const row of grRes?.data || []) {
     const rId = String(row?.id || '');

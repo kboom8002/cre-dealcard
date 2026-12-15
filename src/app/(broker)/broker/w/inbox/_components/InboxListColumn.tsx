@@ -1022,8 +1022,8 @@ export function InboxListColumn({
                     alt={`${displayTitle} 항목`}
                   />
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-base font-bold text-[#0F172A]">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <span className="min-w-0 break-keep text-base font-bold text-[#0F172A]">
                         {displayTitle}
                         {disambiguator ? (
                           <span className="ml-1 text-sm font-semibold text-[#475569]">

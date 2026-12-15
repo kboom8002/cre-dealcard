@@ -16,6 +16,10 @@ import { assertPublishable } from '@/lib/legal/publish-gate';
 import { validateBlindPoints } from '@/lib/deal-card/blind-guard';
 import { validateBlindPriceBand } from '@/lib/deal-card/price-band';
 import { evaluateDealCardPublishContent } from '@/lib/deal-card/publish-content-gate';
+import {
+  checkPublishRevisionConflict,
+  verifyLinkedImAreaForPublish,
+} from '@/lib/deal-card/area-band-reconcile';
 import { syncLegacyBuildingPublishedStatus } from '@/lib/deal-card/publish-sync';
 import { normalizeDealCardCopy } from '@/lib/deal-card/copy-limits';
 import {
@@ -80,6 +84,13 @@ const UpdateSchema = z.object({
     area: z.string().optional(),
     gfaPyung: z.number().optional(),
     landAreaPyung: z.number().optional(),
+    disclosurePolicy: z
+      .object({
+        regionLevel: z.enum(['dong', 'gu']).optional(),
+        areaMode: z.enum(['exact', 'band', 'hidden']).optional(),
+      })
+      .optional(),
+    areaBasis: z.enum(['manual', 'ledger']).optional(),
     priceBand: z.string(),
     points: z.tuple([z.string(), z.string(), z.string()]),
     pointCandidates: z
@@ -109,6 +120,8 @@ const UpdateSchema = z.object({
     }).optional(),
   }).optional(),
   expectedVersion: z.number().optional(),
+  expectedCard4Hash: z.string().optional(),
+  card4Hash: z.string().optional(),
   status: z.enum(['draft', 'published', 'sent']).optional(),
 });
 
@@ -630,6 +643,31 @@ async function persistStandaloneWorkspaceCard4(params: {
   } | null = null;
 
   if (isPublishing) {
+    if (wsItem) {
+      const revCheck = checkPublishRevisionConflict({
+        expectedVersion: updateData.expectedVersion,
+        expectedCard4Hash: updateData.expectedCard4Hash ?? updateData.card4Hash,
+        currentVersion: wsItem.version,
+        currentCard4: wsCard4 ?? null,
+        currentDocHash: wsItem.docHash,
+      });
+      if (revCheck.conflict) {
+        return NextResponse.json(
+          {
+            ok: false,
+            code: 'VERSION_CONFLICT',
+            conflict: true,
+            ...(typeof revCheck.currentVersion === 'number'
+              ? { currentVersion: revCheck.currentVersion }
+              : {}),
+            error:
+              revCheck.reason ||
+              '다른 화면에서 먼저 수정되어 이전 검수본을 발행할 수 없습니다. 최신 판을 다시 확인해 주세요.',
+          },
+          { status: 409 }
+        );
+      }
+    }
     // WP-7.3C P1-5/P2: same content gate as summary mark_sent, applied to the exact
     // card4 that becomes the published snapshot (blocks placeholder fallback copy).
     const contentGate = evaluateDealCardPublishContent(nextCard4);
@@ -642,6 +680,26 @@ async function persistStandaloneWorkspaceCard4(params: {
           ...(contentGate.violations ? { violations: contentGate.violations } : {}),
         },
         { status: contentGate.status }
+      );
+    }
+    const areaGate = await verifyLinkedImAreaForPublish({
+      supabase: serviceClient,
+      userId,
+      isAdmin: role === 'admin',
+      buildingId: id,
+      card4: nextCard4,
+      wsItem,
+      quickImRecord: existingQuick,
+    });
+    if (!areaGate.ok) {
+      return NextResponse.json(
+        {
+          ok: false,
+          code: areaGate.code,
+          error: areaGate.error,
+          areaResult: areaGate.areaResult,
+        },
+        { status: areaGate.status }
       );
     }
     const gate = await assertPublishable({
@@ -1028,6 +1086,35 @@ export async function PATCH(
     } | null = null;
 
     if (isPublishingUuid) {
+      if (existingWsItem) {
+        const existingCard4ForRev = (
+          (existingWsItem.draftPayload as Record<string, unknown> | undefined)?.card4 ??
+          (existingWsItem.publishedSnapshot as Record<string, unknown> | null | undefined)?.card4
+        ) as Partial<Card4Data> | undefined;
+        const revCheck = checkPublishRevisionConflict({
+          expectedVersion: updateData.expectedVersion,
+          expectedCard4Hash: updateData.expectedCard4Hash ?? updateData.card4Hash,
+          currentVersion: existingWsItem.version,
+          currentCard4: existingCard4ForRev ?? null,
+          currentDocHash: existingWsItem.docHash,
+        });
+        if (revCheck.conflict) {
+          return NextResponse.json(
+            {
+              ok: false,
+              code: 'VERSION_CONFLICT',
+              conflict: true,
+              ...(typeof revCheck.currentVersion === 'number'
+                ? { currentVersion: revCheck.currentVersion }
+                : {}),
+              error:
+                revCheck.reason ||
+                '다른 화면에서 먼저 수정되어 이전 검수본을 발행할 수 없습니다. 최신 판을 다시 확인해 주세요.',
+            },
+            { status: 409 }
+          );
+        }
+      }
       const candidateBand =
         updateData.card4?.priceBand ?? updateData.ssotUpdate?.price_band ?? existingWsItem?.priceBand;
       if (candidateBand && String(candidateBand).trim().length > 0) {
@@ -1057,6 +1144,28 @@ export async function PATCH(
               ...(contentGate.violations ? { violations: contentGate.violations } : {}),
             },
             { status: contentGate.status }
+          );
+        }
+        const { pointCandidates: _omitRawCand, ...card4ForAreaGate } = updateData.card4;
+        void _omitRawCand;
+        const areaGate = await verifyLinkedImAreaForPublish({
+          supabase: serviceClient,
+          userId: guard.user!.id,
+          isAdmin: guard.role === 'admin',
+          buildingId: targetBuildingId,
+          card4: card4ForAreaGate,
+          wsItem: existingWsItem,
+          quickImRecord: getQuickImRecord(targetBuildingId),
+        });
+        if (!areaGate.ok) {
+          return NextResponse.json(
+            {
+              ok: false,
+              code: areaGate.code,
+              error: areaGate.error,
+              areaResult: areaGate.areaResult,
+            },
+            { status: areaGate.status }
           );
         }
       }
@@ -1402,6 +1511,26 @@ export async function PATCH(
             ...(contentGate.violations ? { violations: contentGate.violations } : {}),
           },
           { status: contentGate.status }
+        );
+      }
+      const areaGate = await verifyLinkedImAreaForPublish({
+        supabase: serviceClient,
+        userId: guard.user!.id,
+        isAdmin: guard.role === 'admin',
+        buildingId: targetBuildingId,
+        card4: syncedCard4Candidate,
+        wsItem: existingWsItem,
+        quickImRecord: getQuickImRecord(targetBuildingId),
+      });
+      if (!areaGate.ok) {
+        return NextResponse.json(
+          {
+            ok: false,
+            code: areaGate.code,
+            error: areaGate.error,
+            areaResult: areaGate.areaResult,
+          },
+          { status: areaGate.status }
         );
       }
     }

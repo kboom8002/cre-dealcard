@@ -106,3 +106,6 @@ dump.log
 
 # Frontier Council local pack & inbox
 /.data/qa-council/
+
+# IM v2 Co-Evolution local artifacts
+/.data/qa-im-v2/

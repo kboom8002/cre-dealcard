@@ -1,0 +1,13 @@
+CREDEAL IM Typography Bundle — SIL Open Font License (OFL 1.1)
+================================================================
+
+All bundled fonts below are licensed under the SIL Open Font License 1.1 (fsType=0, unrestricted embedding):
+1. Pretendard (v1.3.9) — Copyright (c) 2021 Kil Hyung-jin (orioncactus)
+   https://github.com/orioncactus/pretendard
+2. Gowun Batang — Copyright 2021 The Gowun Batang Project Authors (Yanghee Ryu)
+   https://github.com/google/fonts/tree/main/ofl/gowunbatang
+3. Inter (v4.1) — Copyright 2020 The Inter Project Authors (Rasmus Andersson)
+   https://github.com/rsms/inter
+
+These fonts are subsetted to KS X 1001 (2,350 Hangul syllables) + CRE domain glyphs & symbols
+for fast, zero-font-install rendering across PPTX (OOXML EOT) and Chromium Vector PDF (WOFF2).

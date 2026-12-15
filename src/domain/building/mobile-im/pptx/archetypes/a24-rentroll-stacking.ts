@@ -345,7 +345,39 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
     : [];
   const planBoxH = brokerPlan.length > 0 ? 0.34 + brokerPlan.length * 0.22 + 0.08 : 0;
   // v1.5 §9.1 각주: body.rentroll_checks 의 계산된 사실(V06·V07~V09)만 8pt 한 줄 — 있을 때만 하단 영역(SAFE_BOTTOM 이내)을 예약
-  const factsNote = typeof data.rentrollFactsNote === 'string' ? data.rentrollFactsNote.trim() : '';
+  const isNonLeasableTableRow = (r: any[]): boolean => {
+    const labelStr = [r?.[1], r?.[2]].map((c: any) => String(c ?? '')).join(' ');
+    if (!/(비임대|기계실|전기실|발전기실|주차장|공용부)/.test(labelStr)) return false;
+    const depNum = parseFloat(String(r?.[5] ?? '').replace(/,/g, '').trim());
+    const rentNum = parseFloat(String(r?.[6] ?? '').replace(/,/g, '').trim());
+    return (!Number.isFinite(depNum) || depNum <= 0) && (!Number.isFinite(rentNum) || rentNum <= 0);
+  };
+  const numCell = (c: any) => {
+    const m = String(c ?? '').match(/\d[\d,]*(?:\.\d+)?/);
+    return m ? parseFloat(m[0].replace(/,/g, '')) : NaN;
+  };
+  const preSummaryRows: any[][] = Array.isArray(data.fullTableRowsForSummary) ? data.fullTableRowsForSummary : tableRows;
+  const preNonLeasable = preSummaryRows.filter((r: any) => Array.isArray(r) && isNonLeasableTableRow(r));
+  let breakdownNote = '';
+  if (preNonLeasable.length > 0 && preSummaryRows.length > preNonLeasable.length) {
+    const nonLeaseA = preNonLeasable.reduce((acc, r) => {
+      const a = numCell(r[3]);
+      return Number.isFinite(a) ? acc + a : acc;
+    }, 0);
+    const leasedA = preSummaryRows
+      .filter((r: any) => Array.isArray(r) && !isNonLeasableTableRow(r))
+      .reduce((acc, r) => {
+        const a = numCell(r[3]);
+        return Number.isFinite(a) ? acc + a : acc;
+      }, 0);
+    if (nonLeaseA > 0 && leasedA > 0) {
+      const unitSym = data.areaInputUnit === 'pyeong' ? '평' : '㎡';
+      const f2 = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      breakdownNote = `※ 계약 임대면적 합계 ${f2(leasedA)}${unitSym} + 비임대 공용·설비 ${f2(nonLeaseA)}${unitSym} = 총 연면적 ${f2(leasedA + nonLeaseA)}${unitSym}`;
+    }
+  }
+  const rawFactsNote = typeof data.rentrollFactsNote === 'string' ? data.rentrollFactsNote.trim() : '';
+  const factsNote = [rawFactsNote, breakdownNote].filter(Boolean).join('  |  ');
   const factsH = factsNote ? (isComfort ? 0.24 : 0.20) : 0;
   const bottomLimit = 6.62 - factsH - (planBoxH > 0 ? planBoxH + 0.10 : 0); // SAFE_BOTTOM(6.75) 이내
   var spX = mx;
@@ -402,9 +434,15 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
         return m ? parseFloat(m[0].replace(/,/g, '')) : NaN;
       };
       const summaryRowsSource = Array.isArray(data.fullTableRowsForSummary) ? data.fullTableRowsForSummary : rawRows;
+      let nonLeasableArea = 0;
       for (const r of summaryRowsSource) {
-        const a = num(r[3]); if (!isNaN(a)) sums.area += a;
-        const e = num(r[4]); if (!isNaN(e)) sums.exc += e;
+        const nonLeaseRow = isNonLeasableTableRow(r);
+        const a = num(r[3]);
+        if (!isNaN(a)) {
+          if (nonLeaseRow) nonLeasableArea += a;
+          else sums.area += a;
+        }
+        const e = num(r[4]); if (!isNaN(e) && !nonLeaseRow) sums.exc += e;
         const d = num(r[5]); if (!isNaN(d)) { sums.deposit += d; seen.deposit = true; }
         const rt = num(r[6]); if (!isNaN(rt)) { sums.rent += rt; seen.rent = true; }
         const mt = num(r[7]); if (!isNaN(mt)) { sums.mgmt += mt; seen.mgmt = true; }
@@ -421,12 +459,19 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
       const roundDec = (v: number) => Math.round(v * 10 ** areaDec) / 10 ** areaDec;
       sums.area = roundDec(sums.area);
       sums.exc = roundDec(sums.exc);
-      // 합계 면적 정밀도 정합(㎡ 모드 한정): 행은 areaDec 자리 반올림 표기이므로 행 합에는 최대 (행 수 × 0.5×10^-areaDec ㎡) 오차가 있다.
-      // 대장 연면적이 그 오차 범위 안이면(= 행이 건물 전체 면적을 구성) 대장값을 그대로 표기해 개요 슬라이드와 일치시킨다.
-      // 평 모드는 대장(㎡)과 단위가 달라 스냅하지 않는다 (환산 후 스냅하면 평 표기값의 합과 어긋남).
+      const sliceNonLeasable = summaryRowsSource.filter(isNonLeasableTableRow).length;
+      const effectiveNonLeasable =
+        sliceNonLeasable > 0
+          ? sliceNonLeasable
+          : data.summaryRowLabel === '소계'
+            ? 0
+            : (Number(data.nonLeasableRowCount) > 0 && Number(data.nonLeasableRowCount) < summaryRowsSource.length
+              ? Number(data.nonLeasableRowCount)
+              : 0);
+      // 합계 면적 정밀도 정합(㎡ 모드 한정): 비임대 면적이 없는 경우에만 대장 연면적과 스냅 대조.
       const regTotal = Number(data.registerTotalAreaSqm);
       const areaRows = summaryRowsSource.filter((r: any[]) => !isNaN(num(r[3]))).length;
-      const snapToRegister = areaUnit === 'sqm' && Number.isFinite(regTotal) && regTotal > 0 && sums.area > 0
+      const snapToRegister = nonLeasableArea === 0 && areaUnit === 'sqm' && Number.isFinite(regTotal) && regTotal > 0 && sums.area > 0
         && Math.abs(sums.area - regTotal) <= areaRows * 0.5 * 10 ** -areaDec + 1e-6;
       const totalArea = snapToRegister ? regTotal : sums.area;
       const fmtTotalArea = (v: number) => snapToRegister
@@ -435,7 +480,8 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
 
       rawRows.push([
         data.summaryRowLabel || '합계',
-        `${Math.max(0, summaryRowsSource.length - (Number(data.nonLeasableRowCount) > 0 && Number(data.nonLeasableRowCount) < summaryRowsSource.length ? Number(data.nonLeasableRowCount) : 0))}개 호실`,
+        String(data.summaryUnitCountLabel || '').trim() ||
+          `${Math.max(0, summaryRowsSource.length - effectiveNonLeasable)}개 호실`,
         '-',
         sums.area > 0 ? fmtTotalArea(totalArea) : '-',
         sums.exc > 0 ? formatLeaseAreaValue(sums.exc, { decimals: areaDec }) : '-',
@@ -853,16 +899,26 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
       Array.isArray(data.fullTableRowsForColumns) && data.fullTableRowsForColumns.length > 0
         ? [...data.fullTableRowsForColumns, ...displayRows.filter((r: any) => isSummaryRowOf(r))]
         : rawRows;
+    const isOwnerOccupiedOnly = Boolean(data.isOwnerOccupiedOnly);
     const areaProj = projectBasicRentRollColumns(colSourceRows, areaUnit);
-    const HEADERS = areaProj.headers;
+    const HEADERS = isOwnerOccupiedOnly
+      ? ['층', '점유 주체', `사용면적(${areaUnit === 'pyeong' ? '평' : '㎡'})`, '인도 조건']
+      : areaProj.headers;
 
     // 셀 문자열 확정 (숫자 열은 천 단위 구분 통일: 2490.3 → 2,490.3)
     const formatProjectedRow = (row: any[]): string[] =>
-      areaProj.keep.map((ci, k) => {
-        // D7(d): '미기재/미상/확인 필요/N/A' → '-' 를 맞춤(fit) 이전에 적용 (긴 플레이스홀더가 '미기…' 로 잘리는 문제 방지)
-        const text = normalizeMissing(String(row?.[ci] ?? '').replace(/\*\*/g, ''));
-        return isNumericRentRollHeader(HEADERS[k]) ? formatNumericCell(text) : text;
-      });
+      isOwnerOccupiedOnly
+        ? [
+            normalizeMissing(String(row?.[0] ?? '')),
+            isSummaryRowOf(row) ? '전 층 매도인 자가사용' : '매도인 자가사용',
+            formatNumericCell(normalizeMissing(String(row?.[3] ?? ''))),
+            isSummaryRowOf(row) ? '인도 시기 협의' : '매수자 일정 협의',
+          ]
+        : areaProj.keep.map((ci, k) => {
+            // D7(d): '미기재/미상/확인 필요/N/A' → '-' 를 맞춤(fit) 이전에 적용 (긴 플레이스홀더가 '미기…' 로 잘리는 문제 방지)
+            const text = normalizeMissing(String(row?.[ci] ?? '').replace(/\*\*/g, ''));
+            return isNumericRentRollHeader(HEADERS[k]) ? formatNumericCell(text) : text;
+          });
     const cellTexts: string[][] = displayRows.map((row: any[]) => formatProjectedRow(row));
     const widthMeasureRows: string[][] =
       Array.isArray(data.fullTableRowsForColumns) && data.fullTableRowsForColumns.length > 0
@@ -884,7 +940,14 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
     let hasAnyDiff = false;
 
     // 열폭: 내용 폭 기반 배분 (셀 줄바꿈 방지) — 합계 = tbW
-    const colW = computeRentRollColumnWidths(HEADERS, widthMeasureRows, tbW, headerFontSize, bodyFontSize);
+    const colW = isOwnerOccupiedOnly
+      ? [
+          Number((tbW * 0.24).toFixed(3)),
+          Number((tbW * 0.24).toFixed(3)),
+          Number((tbW * 0.22).toFixed(3)),
+          Number((tbW - Number((tbW * 0.24).toFixed(3)) * 2 - Number((tbW * 0.22).toFixed(3))).toFixed(3)),
+        ]
+      : computeRentRollColumnWidths(HEADERS, widthMeasureRows, tbW, headerFontSize, bodyFontSize);
 
     // Render table
     const tableData: any[][] = [];
@@ -1012,7 +1075,7 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
                     ],
                   }
                 : {}),
-            align: isNumericRentRollHeader(HEADERS[cIdx]) ? 'right' : ((cIdx === 1 || HEADERS[cIdx] === RENTROLL_NOTE_HEADER) ? 'left' : 'center'),
+            align: isNumericRentRollHeader(HEADERS[cIdx]) ? 'right' : (!isOwnerOccupiedOnly && (cIdx === 1 || HEADERS[cIdx] === RENTROLL_NOTE_HEADER) ? 'left' : 'center'),
             fontFace: KR,
             margin: cellMargin,
           }
@@ -1033,7 +1096,10 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
     const captionFs = isComfort ? 9.6 : 8.5;
     const captionMinFs = isComfort ? 9.6 : 8.0;
     if (isR2BinderTable) {
-      slide.addText(rentRollUnitCaption(areaUnit), {
+      const rrCaptionText = isOwnerOccupiedOnly
+        ? `면적 ${areaUnit === 'pyeong' ? '평' : '㎡'} 기준`
+        : rentRollUnitCaption(areaUnit);
+      slide.addText(rrCaptionText, {
         x: tbX + tbW * 0.64, y: topY - 0.26, w: tbW * 0.36, h: 0.22,
         fontSize: captionFs, color: C.mute, align: 'right', valign: 'bottom', fontFace: KR, margin: 0,
       });

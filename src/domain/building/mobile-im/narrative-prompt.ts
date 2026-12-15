@@ -4,6 +4,7 @@
 import type { InvestmentPosture } from "@/domain/ontology";
 import type { MobileIMSectionType, MobileIMSupplementalInput, ExternalDataSnapshot } from "./types";
 import { stripRenderOnlyExternal } from "./prompt-external-slice";
+import { buildImCopyLexiconPromptGuard } from "./im-copy-lexicon-ssot";
 
 /** v3 B2B/B2C 렉시콘 프로필 */
 export type LexiconProfile = 'b2b' | 'b2c';
@@ -343,6 +344,8 @@ ${fewShotBlock}`;
 
   prompt += `\n\n## [작성 요청]
 위 데이터를 바탕으로 **${sectionType}** 섹션을 작성해 주세요. 어조는 전문적이고 객관적인 서술형으로 2~4문장의 줄글로만 작성하세요. (표 생성 절대 금지)`;
+
+  prompt += `\n\n${buildImCopyLexiconPromptGuard()}`;
 
   if (lexiconProfile) {
     prompt = applyLexiconProfile(prompt, lexiconProfile);

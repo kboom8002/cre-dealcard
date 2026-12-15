@@ -15,6 +15,7 @@ import { buildBasicImDocument } from '@/domain/building/im-core/basic-im-documen
 import { healCorruptedRegionLabel } from '@/domain/building/dealcard-publication/banding-engine';
 import { type Card4Data } from '@/lib/deal-card/card4-schema';
 import { evaluateDealCardPublishContent } from '@/lib/deal-card/publish-content-gate';
+import { reconcileAreaAgainstLinkedIm } from '@/lib/deal-card/area-band-reconcile';
 import {
   saveQuickImRecord,
   isRealUploadedPhotoUrl as isRealUploadedUrl,
@@ -622,8 +623,29 @@ export async function POST(req: NextRequest) {
   });
 
   const dealCardContentGate = evaluateDealCardPublishContent(card4ForPublic);
+  const companionAreaReconcile = reconcileAreaAgainstLinkedIm(
+    card4ForPublic,
+    {
+      buildingId,
+      ownerId: persistedOwnerId,
+      hasVerifiedBuildingId: true,
+      gfaSqm: effectiveGfaSqm,
+      landAreaSqm: effectiveLandSqm,
+    },
+    {
+      cardBuildingId: buildingId,
+      cardOwnerId: persistedOwnerId,
+      imOwnerId: persistedOwnerId,
+      imBuildingIdVerified: true,
+      imTargetStatus: 'linked',
+    },
+  );
   const canPublishCompanionDealCard =
-    effectiveStatus === 'published' && statutoryReady && dealCardContentGate.ok;
+    effectiveStatus === 'published' &&
+    statutoryReady &&
+    dealCardContentGate.ok &&
+    !companionAreaReconcile.blocked &&
+    !companionAreaReconcile.verificationPending;
   fullDocBody.card4 = card4ForPublic;
 
   saveQuickImRecord(

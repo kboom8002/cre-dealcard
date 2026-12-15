@@ -8,6 +8,7 @@ import {
 } from "@/lib/rent-roll/tsv-parser";
 import {
   resolveEffectiveRentRollStatus,
+  resolveRentRollRowAmountState,
   summarizeRentRollContracts,
 } from "@/lib/rent-roll/summarize-contracts";
 import {
@@ -43,12 +44,16 @@ const SLIDE_NO_TO_UNIT_ID: Record<string, string> = {
 
 const SLIDE6_PREVIEW_ROW_LIMIT = 4;
 
-export function formatSlidePageLabel(slideNo: string, totalSlides: number): string {
+export function resolveSlideDisplayNumber(slideNo: string): number | string {
   if (slideNo === "표지") {
-    return `1 / ${totalSlides}면`;
+    return 1;
   }
   const numericNo = Number(slideNo);
-  const displayNo = Number.isFinite(numericNo) ? numericNo + 1 : slideNo;
+  return Number.isFinite(numericNo) ? numericNo + 1 : slideNo;
+}
+
+export function formatSlidePageLabel(slideNo: string, totalSlides: number): string {
+  const displayNo = resolveSlideDisplayNumber(slideNo);
   return `${displayNo} / ${totalSlides}면`;
 }
 
@@ -85,9 +90,18 @@ function formatSlide6PreviewAmountLabel(row: RentRollRowItem): string {
   if (rowSt === "free") return "무상";
   if (rowSt === "vacant") return "공실";
   if (rowSt === "owner") return "자가";
-  return `${(row.depositManwon ?? 0).toLocaleString("ko-KR")}/${(
-    row.monthlyRentManwon ?? 0
-  ).toLocaleString("ko-KR")}만`;
+  const depState = resolveRentRollRowAmountState(row, "deposit");
+  const rentState = resolveRentRollRowAmountState(row, "monthlyRent");
+  if (depState !== "entered" && rentState !== "entered") {
+    return "금액 미입력";
+  }
+  const depText =
+    depState === "entered" ? `${(row.depositManwon ?? 0).toLocaleString("ko-KR")}` : "미입력";
+  const rentText =
+    rentState === "entered"
+      ? `${(row.monthlyRentManwon ?? 0).toLocaleString("ko-KR")}`
+      : "미입력";
+  return `${depText}/${rentText}만`;
 }
 
 function formatSlide6ModalDepositCell(row: RentRollRowItem): string {
@@ -96,6 +110,7 @@ function formatSlide6ModalDepositCell(row: RentRollRowItem): string {
   if (rowSt === "merged_contract") return "통합계약";
   if (rowSt === "free") return "무상";
   if (rowSt === "vacant" || rowSt === "owner") return "—";
+  if (resolveRentRollRowAmountState(row, "deposit") !== "entered") return "미입력";
   return `${(row.depositManwon ?? 0).toLocaleString("ko-KR")}만 원`;
 }
 
@@ -105,23 +120,33 @@ function formatSlide6ModalRentCell(row: RentRollRowItem): string {
   if (rowSt === "merged_contract") return "통합계약";
   if (rowSt === "free") return "무상";
   if (rowSt === "vacant" || rowSt === "owner") return "—";
+  if (resolveRentRollRowAmountState(row, "monthlyRent") !== "entered") return "미입력";
   return `${(row.monthlyRentManwon ?? 0).toLocaleString("ko-KR")}만 원`;
 }
 
 interface ImSlide06RentRollFooterProps {
   slide: BasicImSlideSummary;
+  displaySlideNo: number | string;
   slidePageLabel: string;
   rentRoll: RentRollRowItem[];
   disclosurePolicy?: ImDisclosurePolicy;
+  publishedRentManwon?: number | null;
+  isPublishedDirty?: boolean;
 }
 
 function ImSlide06RentRollFooter({
   slide,
+  displaySlideNo,
   slidePageLabel,
   rentRoll,
   disclosurePolicy,
+  publishedRentManwon,
+  isPublishedDirty,
 }: ImSlide06RentRollFooterProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isNarrowModal, setIsNarrowModal] = useState<boolean>(() =>
+    typeof window !== "undefined" ? window.innerWidth < 640 : false
+  );
   const viewAllBtnRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
@@ -129,16 +154,38 @@ function ImSlide06RentRollFooter({
   const wasOpenRef = useRef(false);
   const savedWindowScrollYRef = useRef(0);
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const syncViewport = () => {
+      setIsNarrowModal(window.innerWidth < 640);
+    };
+    syncViewport();
+    window.addEventListener("resize", syncViewport);
+    return () => window.removeEventListener("resize", syncViewport);
+  }, []);
+
   const resolvedDisclosure = resolveImDisclosurePolicy(disclosurePolicy);
   const contractSummary = summarizeRentRollContracts(rentRoll);
+  const showPublishedBaselineDiff =
+    Boolean(isPublishedDirty) &&
+    typeof publishedRentManwon === "number" &&
+    Math.abs(publishedRentManwon - contractSummary.totalMonthlyRentManwon) >= 1;
   const hasOmittedRows = rentRoll.length > SLIDE6_PREVIEW_ROW_LIMIT;
   const displayedCount = Math.min(SLIDE6_PREVIEW_ROW_LIMIT, rentRoll.length);
-  const depositTotalLabel = formatManwonTotalWithEokHint(
-    contractSummary.totalDepositManwon
-  );
-  const rentTotalLabel = formatManwonTotalWithEokHint(
-    contractSummary.totalMonthlyRentManwon
-  );
+  const isAllDepositMissing =
+    contractSummary.activeLeaseContractCount > 0 && contractSummary.confirmedDepositContractCount === 0;
+  const isAllRentMissing =
+    contractSummary.activeLeaseContractCount > 0 && contractSummary.confirmedRentContractCount === 0;
+  const depositTotalLabel = isAllDepositMissing
+    ? "미입력 (계산 대기)"
+    : contractSummary.hasAnyMissingDeposit
+      ? `확인분 ${formatManwonTotalWithEokHint(contractSummary.totalDepositManwon)} (${contractSummary.confirmedDepositContractCount}/${contractSummary.activeLeaseContractCount}건)`
+      : formatManwonTotalWithEokHint(contractSummary.totalDepositManwon);
+  const rentTotalLabel = isAllRentMissing
+    ? "월세 미입력 · 수익률 계산 대기"
+    : contractSummary.hasAnyMissingRent
+      ? `확인분 ${formatManwonTotalWithEokHint(contractSummary.totalMonthlyRentManwon)} (${contractSummary.confirmedRentContractCount}/${contractSummary.activeLeaseContractCount}건)`
+      : formatManwonTotalWithEokHint(contractSummary.totalMonthlyRentManwon);
 
   const closeModal = () => {
     setIsModalOpen(false);
@@ -174,8 +221,7 @@ function ImSlide06RentRollFooter({
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopImmediatePropagation();
-        setIsModalOpen(false);
-        viewAllBtnRef.current?.focus({ preventScroll: true });
+        closeModal();
         return;
       }
       if (e.key === "Tab" && dialogRef.current) {
@@ -242,27 +288,28 @@ function ImSlide06RentRollFooter({
                     id="im-slide6-full-table-title"
                     className="text-base font-extrabold text-[#0F172A] break-keep"
                   >
-                    {slide.title} · 전체 {rentRoll.length}호실 검산
+                    {displaySlideNo}면 · {slide.title} · 전체 {rentRoll.length}호실 검산
                   </h3>
                 </div>
                 <button
                   ref={closeBtnRef}
                   type="button"
                   data-testid="im-slide6-modal-close-btn"
+                  aria-label={`${displaySlideNo}면으로 돌아가기 (전체 표 닫기)`}
                   onClick={(e) => {
                     e.stopPropagation();
                     closeModal();
                   }}
                   className="min-h-[48px] min-w-[48px] px-4 py-2 rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white text-sm font-extrabold cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
                 >
-                  닫기
+                  {displaySlideNo}면으로 돌아가기
                 </button>
               </div>
 
               <div
                 ref={modalBodyRef}
                 data-testid="im-slide6-modal-body"
-                className="flex-1 overflow-y-auto p-4 space-y-3"
+                className="min-h-0 flex-1 overflow-y-auto p-4 pb-6 space-y-3"
               >
                 <div
                   data-testid="im-slide6-modal-totals"
@@ -283,69 +330,128 @@ function ImSlide06RentRollFooter({
                       월세 합계 {rentTotalLabel}
                     </span>
                   </div>
+                  {showPublishedBaselineDiff && typeof publishedRentManwon === "number" && (
+                    <div
+                      data-testid="im-slide6-modal-published-comparison"
+                      className="w-full text-sm font-bold text-[#92400E]"
+                    >
+                      기존 고객본 월세 {publishedRentManwon.toLocaleString("ko-KR")}만 원 (미반영)
+                    </div>
+                  )}
                 </div>
 
-                <div className="overflow-x-auto rounded-xl border border-slate-200">
-                  <table
-                    data-testid="im-slide6-modal-table"
-                    className="w-full text-sm text-left border-collapse"
+                {isNarrowModal ? (
+                  <div
+                    data-testid="im-slide6-modal-mobile-list"
+                    className="rounded-xl border border-slate-200 bg-white divide-y divide-slate-200 overflow-hidden"
                   >
-                    <thead className="bg-slate-50 border-b border-slate-200 text-[#334155] font-bold">
-                      <tr>
-                        <th className="py-2.5 px-3 whitespace-nowrap">층 · 호실</th>
-                        <th className="py-2.5 px-3">
-                          {resolvedDisclosure.hideTenantNames
-                            ? "임차 현황 (상호 비공개)"
-                            : "임차인 · 업종"}
-                        </th>
-                        <th className="py-2.5 px-3 text-right whitespace-nowrap">
-                          보증금
-                        </th>
-                        <th className="py-2.5 px-3 text-right whitespace-nowrap">
-                          월세
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-200 bg-white">
-                      {rentRoll.map((r, idx) => (
-                        <tr
-                          key={r.id || `${r.floor}-${idx}`}
-                          data-testid={`im-slide6-modal-row-${idx}`}
+                    {rentRoll.map((r, idx) => (
+                      <div
+                        key={r.id || `${r.floor}-${idx}`}
+                        data-testid={`im-slide6-modal-row-${idx}`}
+                        data-row-id={r.id || undefined}
+                        className="px-3.5 py-2.5 space-y-1"
+                      >
+                        <div
+                          data-testid={`im-slide6-modal-row-primary-${idx}`}
+                          className="flex items-baseline justify-between gap-2"
                         >
-                          <td className="py-2 px-3 font-bold text-[#0F172A] whitespace-nowrap">
+                          <span className="font-extrabold text-[#0F172A] break-keep min-w-0">
                             {r.floor}
                             {r.unit ? ` · ${r.unit}` : ""}
-                          </td>
-                          <td className="py-2 px-3 text-[#334155] break-keep">
+                          </span>
+                          <span className="font-mono tabular-nums font-extrabold text-[#065F46] whitespace-nowrap shrink-0">
+                            월세 {formatSlide6ModalRentCell(r)}
+                          </span>
+                        </div>
+                        <div
+                          data-testid={`im-slide6-modal-row-secondary-${idx}`}
+                          className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-sm text-[#334155]"
+                        >
+                          <span className="break-keep min-w-0">
                             {formatSlide6PreviewTenantLabel(r, resolvedDisclosure)}
+                          </span>
+                          <span className="font-mono tabular-nums font-semibold text-[#0F172A] whitespace-nowrap shrink-0">
+                            보증금 {formatSlide6ModalDepositCell(r)}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                    <div
+                      data-testid="im-slide6-modal-tfoot"
+                      className="bg-slate-50 border-t-2 border-slate-300 px-3.5 py-2.5 space-y-1 font-extrabold text-[#0F172A]"
+                    >
+                      <div className="text-sm">전체 {rentRoll.length}호실 합계</div>
+                      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 font-mono tabular-nums text-sm">
+                        <span>보증금 {depositTotalLabel}</span>
+                        <span className="text-[#065F46]">월세 {rentTotalLabel}</span>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto rounded-xl border border-slate-200">
+                    <table
+                      data-testid="im-slide6-modal-table"
+                      className="w-full text-sm text-left border-collapse"
+                    >
+                      <thead className="bg-slate-50 border-b border-slate-200 text-[#334155] font-bold">
+                        <tr>
+                          <th className="py-2.5 px-3 whitespace-nowrap">층 · 호실</th>
+                          <th className="py-2.5 px-3">
+                            {resolvedDisclosure.hideTenantNames
+                              ? "임차 현황 (상호 비공개)"
+                              : "임차인 · 업종"}
+                          </th>
+                          <th className="py-2.5 px-3 text-right whitespace-nowrap">
+                            보증금
+                          </th>
+                          <th className="py-2.5 px-3 text-right whitespace-nowrap">
+                            월세
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200 bg-white">
+                        {rentRoll.map((r, idx) => (
+                          <tr
+                            key={r.id || `${r.floor}-${idx}`}
+                            data-testid={`im-slide6-modal-row-${idx}`}
+                            data-row-id={r.id || undefined}
+                          >
+                            <td className="py-2 px-3 font-bold text-[#0F172A] whitespace-nowrap">
+                              {r.floor}
+                              {r.unit ? ` · ${r.unit}` : ""}
+                            </td>
+                            <td className="py-2 px-3 text-[#334155] break-keep">
+                              {formatSlide6PreviewTenantLabel(r, resolvedDisclosure)}
+                            </td>
+                            <td className="py-2 px-3 text-right font-mono tabular-nums text-[#0F172A] whitespace-nowrap">
+                              {formatSlide6ModalDepositCell(r)}
+                            </td>
+                            <td className="py-2 px-3 text-right font-mono tabular-nums font-bold text-[#0F172A] whitespace-nowrap">
+                              {formatSlide6ModalRentCell(r)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                      <tfoot
+                        data-testid="im-slide6-modal-tfoot"
+                        className="bg-slate-50 border-t-2 border-slate-300 font-extrabold text-[#0F172A]"
+                      >
+                        <tr>
+                          <td colSpan={2} className="py-2.5 px-3">
+                            전체 {rentRoll.length}호실 합계
                           </td>
-                          <td className="py-2 px-3 text-right font-mono tabular-nums text-[#0F172A] whitespace-nowrap">
-                            {formatSlide6ModalDepositCell(r)}
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums whitespace-nowrap">
+                            {depositTotalLabel}
                           </td>
-                          <td className="py-2 px-3 text-right font-mono tabular-nums font-bold text-[#0F172A] whitespace-nowrap">
-                            {formatSlide6ModalRentCell(r)}
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums text-[#065F46] whitespace-nowrap">
+                            {rentTotalLabel}
                           </td>
                         </tr>
-                      ))}
-                    </tbody>
-                    <tfoot
-                      data-testid="im-slide6-modal-tfoot"
-                      className="bg-slate-50 border-t-2 border-slate-300 font-extrabold text-[#0F172A]"
-                    >
-                      <tr>
-                        <td colSpan={2} className="py-2.5 px-3">
-                          전체 {rentRoll.length}호실 합계
-                        </td>
-                        <td className="py-2.5 px-3 text-right font-mono tabular-nums whitespace-nowrap">
-                          {depositTotalLabel}
-                        </td>
-                        <td className="py-2.5 px-3 text-right font-mono tabular-nums text-[#065F46] whitespace-nowrap">
-                          {rentTotalLabel}
-                        </td>
-                      </tr>
-                    </tfoot>
-                  </table>
-                </div>
+                      </tfoot>
+                    </table>
+                  </div>
+                )}
               </div>
             </div>
           </div>,
@@ -357,28 +463,10 @@ function ImSlide06RentRollFooter({
     <>
       <div
         data-testid="im-slide6-summary-footer"
-        className="px-3 py-2.5 bg-[#F8FAFC] border-t border-slate-200 flex flex-col gap-2 text-sm text-[#0F172A]"
+        className="px-3 py-2 bg-[#F8FAFC] border-t border-slate-200 flex flex-col gap-1.5 text-sm text-[#0F172A]"
       >
-        <div
-          data-testid="im-slide6-totals-readout"
-          className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 tabular-nums"
-        >
-          <span className="font-bold text-[#0F172A] break-keep">
-            보증금 합계 {depositTotalLabel}
-          </span>
-          <span className="font-extrabold text-[#065F46] break-keep">
-            월세 합계 {rentTotalLabel}
-          </span>
-        </div>
-        {contractSummary.unconfirmedUnitCount > 0 && (
-          <div className="text-sm font-semibold text-[#475569] break-keep">
-            확인 {contractSummary.confirmedUnitCount}/
-            {contractSummary.totalUnitCount}호실 기준 (미확인{" "}
-            {contractSummary.unconfirmedUnitCount}호실 제외)
-          </div>
-        )}
         {hasOmittedRows && (
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-200/80">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-slate-200/80">
             <span
               data-testid="im-slide6-omission-summary"
               className="text-sm font-bold text-[#334155] break-keep"
@@ -399,6 +487,40 @@ function ImSlide06RentRollFooter({
             >
               {rentRoll.length}호실 모두 보기
             </button>
+          </div>
+        )}
+        <div
+          data-testid="im-slide6-totals-readout"
+          className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 tabular-nums"
+        >
+          <span className="font-bold text-[#0F172A] break-keep">
+            보증금 합계 {depositTotalLabel}
+          </span>
+          <span className="font-extrabold text-[#065F46] break-keep">
+            월세 합계 {rentTotalLabel}
+          </span>
+        </div>
+        {showPublishedBaselineDiff && typeof publishedRentManwon === "number" && (
+          <div
+            data-testid="im-slide6-published-comparison"
+            className="text-sm font-bold text-[#92400E] bg-amber-50 border border-amber-200 rounded-md px-2 py-1 break-keep"
+          >
+            수정 합계 {contractSummary.totalMonthlyRentManwon.toLocaleString("ko-KR")}만 원 · 기존 고객본 {publishedRentManwon.toLocaleString("ko-KR")}만 원 (미반영)
+          </div>
+        )}
+        {contractSummary.unconfirmedUnitCount > 0 && (
+          <div className="text-sm font-semibold text-[#475569] break-keep">
+            확인 {contractSummary.confirmedUnitCount}/
+            {contractSummary.totalUnitCount}호실 기준 (미확인{" "}
+            {contractSummary.unconfirmedUnitCount}호실 제외)
+          </div>
+        )}
+        {(contractSummary.hasAnyMissingDeposit || contractSummary.hasAnyMissingRent) && (
+          <div
+            data-testid="im-slide6-pending-yield-notice"
+            className="text-sm font-bold text-[#92400E] break-keep"
+          >
+            미입력 금액이 있어 전체 수익률은 계산 대기 상태입니다
           </div>
         )}
       </div>
@@ -424,6 +546,8 @@ export interface ImSlideVisualCardProps {
   address?: string;
   locationGrades?: Partial<Record<LocationGradeKey, LocationGradeValue>>;
   disclosurePolicy?: ImDisclosurePolicy;
+  publishedRentManwon?: number | null;
+  isPublishedDirty?: boolean;
 }
 
 export function ImSlideVisualCard({
@@ -443,6 +567,8 @@ export function ImSlideVisualCard({
   address,
   locationGrades,
   disclosurePolicy,
+  publishedRentManwon,
+  isPublishedDirty,
 }: ImSlideVisualCardProps) {
   const semanticId = slide.id || slide.no;
   const slideUnitId =
@@ -459,6 +585,10 @@ export function ImSlideVisualCard({
       ? resolveClientLocationSignals(locationGrades, address)
       : [];
   const resolvedDisclosure = resolveImDisclosurePolicy(disclosurePolicy);
+  const rentSummary = summarizeRentRollContracts(rentRoll);
+  const isRentTotalConfirmed =
+    rentSummary.activeLeaseContractCount === 0 || rentSummary.confirmedRentContractCount > 0;
+  const displaySlideNo = resolveSlideDisplayNumber(slide.no);
   const slidePageLabel = formatSlidePageLabel(slide.no, totalSlides);
   const isRentRollSlide = semanticId === "06";
   const hasRentRollFooter = isRentRollSlide && rentRoll.length > 0;
@@ -474,7 +604,7 @@ export function ImSlideVisualCard({
       data-testid={`im-slide-preview-${semanticId}`}
       data-preview-unit-id={slideUnitId}
       data-preview-active={isSlideActive ? "true" : "false"}
-      aria-label={`${slide.no} ${slide.title} 편집하기`}
+      aria-label={`${displaySlideNo}면 ${slide.title} 편집하기`}
       onClick={() => {
         onCloseFullscreenIfOpen?.();
         onFocusUnit(slideUnitId);
@@ -494,6 +624,7 @@ export function ImSlideVisualCard({
       }`}
     >
       <span
+        data-testid={`im-slide-active-pill-${semanticId}`}
         aria-hidden="true"
         className={`pointer-events-none absolute right-2 top-10 z-20 inline-flex items-center px-2.5 py-0.5 rounded-full text-sm font-bold transition-opacity shadow-sm whitespace-nowrap ${
           isSlideActive
@@ -501,7 +632,7 @@ export function ImSlideVisualCard({
             : "opacity-0 group-hover/slide:opacity-100 group-focus-visible/slide:opacity-100 bg-white/95 text-[#0040DD] border border-[#007AFF]/45"
         }`}
       >
-        {isSlideActive ? "편집 중" : "✎ 눌러서 수정"}
+        {isSlideActive ? `${displaySlideNo}면 편집 중` : `✎ ${displaySlideNo}면 수정`}
       </span>
       <div
         data-theme-lock="dark"
@@ -667,6 +798,10 @@ export function ImSlideVisualCard({
                     ? `연면적: ${gfaSqm || "—"}㎡`
                     : semanticId === "05"
                     ? `용도지역: ${zoning || "미입력"}`
+                    : !isRentTotalConfirmed
+                    ? "월세 미입력 · 계산 대기"
+                    : rentSummary.hasAnyMissingRent
+                    ? `확인월세 ${totalRentManwon.toLocaleString()}만원 (${rentSummary.confirmedRentContractCount}/${rentSummary.activeLeaseContractCount}건)`
                     : `월임대료 ${totalRentManwon.toLocaleString()}만원`}
                 </span>
               </div>
@@ -733,9 +868,12 @@ export function ImSlideVisualCard({
       {slideFrameEl}
       <ImSlide06RentRollFooter
         slide={slide}
+        displaySlideNo={displaySlideNo}
         slidePageLabel={slidePageLabel}
         rentRoll={rentRoll}
         disclosurePolicy={disclosurePolicy}
+        publishedRentManwon={publishedRentManwon}
+        isPublishedDirty={isPublishedDirty}
       />
     </div>
   );

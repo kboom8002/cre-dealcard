@@ -359,6 +359,7 @@ export interface PendingDealReplacementState {
   snapshotIds: string[];
   snapshotComments: Record<string, string>;
   snapshotSavedAt: string | null;
+  snapshotServerUpdatedAt?: string | null;
   selectedEvictId: string | null;
   unresolvedIds: string[];
   conflictNotice: string | null;
@@ -2037,6 +2038,7 @@ export function useNewsletterStudioDraftState() {
         snapshotIds: [...currentIds],
         snapshotComments: { ...dealCommentsRef.current },
         snapshotSavedAt,
+        snapshotServerUpdatedAt: currentServerEditionUpdatedAt,
         selectedEvictId: null,
         unresolvedIds: plan.unresolvedIds,
         conflictNotice: null,
@@ -2044,7 +2046,7 @@ export function useNewsletterStudioDraftState() {
       });
       return plan;
     },
-    [deals, persistLocalDraft, readCurrentStoredSlotSnapshot],
+    [currentServerEditionUpdatedAt, deals, persistLocalDraft, readCurrentStoredSlotSnapshot],
   );
 
   const selectDealReplacementTarget = useCallback((evictDealId: string) => {
@@ -2118,8 +2120,13 @@ export function useNewsletterStudioDraftState() {
         (storedSavedAt !== null &&
           pending.snapshotSavedAt !== null &&
           storedSavedAt !== pending.snapshotSavedAt);
+      const serverEditionChanged = Boolean(
+        pending.snapshotServerUpdatedAt &&
+          currentServerEditionUpdatedAt &&
+          currentServerEditionUpdatedAt !== pending.snapshotServerUpdatedAt,
+      );
 
-      if (inMemoryChanged || crossTabStoredChanged) {
+      if (inMemoryChanged || crossTabStoredChanged || serverEditionChanged) {
         const latestIds = crossTabStoredChanged && storedIds ? storedIds : currentIds;
         const latestComments =
           crossTabStoredChanged && storedComments ? storedComments : dealCommentsRef.current;
@@ -2140,6 +2147,7 @@ export function useNewsletterStudioDraftState() {
           snapshotIds: [...latestIds],
           snapshotComments: { ...latestComments },
           snapshotSavedAt: storedSavedAt,
+          snapshotServerUpdatedAt: currentServerEditionUpdatedAt,
           selectedEvictId: null,
           conflictNotice:
             "다른 탭에서 추천 매물 구성이 변경되었습니다. 최신 목록을 확인한 뒤 바꿀 매물을 다시 선택해 주세요.",
@@ -2181,7 +2189,13 @@ export function useNewsletterStudioDraftState() {
     } finally {
       replaceConfirmLockRef.current = false;
     }
-  }, [deals, pendingDealReplacement, persistLocalDraft, readCurrentStoredSlotSnapshot]);
+  }, [
+    currentServerEditionUpdatedAt,
+    deals,
+    pendingDealReplacement,
+    persistLocalDraft,
+    readCurrentStoredSlotSnapshot,
+  ]);
 
   useEffect(() => {
     if (!isWorkspaceHydrated || appliedInitialParamsRef.current) return;
@@ -2211,29 +2225,38 @@ export function useNewsletterStudioDraftState() {
       return;
     }
     const rawDealsParam = (searchParams?.get?.("deals") ?? "").trim();
-    if (!rawDealsParam) {
-      handledQueryDealsRef.current = null;
-    } else if (handledQueryDealsRef.current !== rawDealsParam) {
+    const rawAddDealId = (searchParams?.get?.("addDealId") ?? "").trim();
+
+    if (!rawDealsParam) handledQueryDealsRef.current = null;
+    if (!rawAddDealId) handledAddDealIdRef.current = null;
+
+    const shouldApplyDeals = Boolean(rawDealsParam && handledQueryDealsRef.current !== rawDealsParam);
+    const shouldApplyAdd = Boolean(rawAddDealId && handledAddDealIdRef.current !== rawAddDealId);
+    if (!shouldApplyDeals && !shouldApplyAdd) return;
+
+    const batchIds: string[] = [];
+    const paramsToClean: ("addDealId" | "deals")[] = [];
+    if (shouldApplyDeals) {
       handledQueryDealsRef.current = rawDealsParam;
-      const requested = rawDealsParam
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean);
-      requestDealAddition(requested, "url");
-      cleanDealParamsFromUrl(["deals"]);
+      for (const s of rawDealsParam.split(",").map((v) => v.trim()).filter(Boolean)) {
+        if (!batchIds.includes(s)) batchIds.push(s);
+      }
+      paramsToClean.push("deals");
+    }
+    if (shouldApplyAdd) {
+      handledAddDealIdRef.current = rawAddDealId;
+      if (!batchIds.includes(rawAddDealId)) {
+        batchIds.push(rawAddDealId);
+      }
+      paramsToClean.push("addDealId");
     }
 
-    const rawAddDealId = searchParams?.get?.("addDealId") ?? "";
-    const cleanAddDealId = rawAddDealId.trim();
-    if (!cleanAddDealId) {
-      handledAddDealIdRef.current = null;
-      return;
+    if (batchIds.length > 0) {
+      requestDealAddition(batchIds, "url");
     }
-    if (handledAddDealIdRef.current === cleanAddDealId) return;
-    handledAddDealIdRef.current = cleanAddDealId;
-
-    requestDealAddition([cleanAddDealId], "url");
-    cleanDealParamsFromUrl(["addDealId"]);
+    if (paramsToClean.length > 0) {
+      cleanDealParamsFromUrl(paramsToClean);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     searchParams,
@@ -2242,6 +2265,7 @@ export function useNewsletterStudioDraftState() {
     deals,
     urlEditionId,
     editions,
+    editionId,
   ]);
 
   // UX-12: 모든 진입 경로(?step=send 직접 진입, 탭 전환, 초안 복원, 대상 세그먼트 변경)에서

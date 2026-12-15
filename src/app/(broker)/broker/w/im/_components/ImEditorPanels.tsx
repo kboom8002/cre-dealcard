@@ -135,6 +135,8 @@ export interface ImEditorPanelsProps {
   totalDepositManwon: number;
   totalRentManwon: number;
   calculatedYield: number;
+  isActualYieldComputable?: boolean;
+  actualYieldPendingReason?: string | null;
   expectedDepositManwon?: number;
   expectedRentManwon?: number;
   expectedYieldPct?: number;
@@ -272,6 +274,8 @@ export function ImEditorPanels({
   totalDepositManwon,
   totalRentManwon,
   calculatedYield,
+  isActualYieldComputable = true,
+  actualYieldPendingReason = null,
   expectedDepositManwon,
   expectedRentManwon,
   expectedYieldPct,
@@ -1553,7 +1557,9 @@ export function ImEditorPanels({
                           "0원"}
                       </span>
                       <span className="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-[#047857]">
-                        연 {calculatedYield.toFixed(2)}% (실투자금 기준)
+                        {isActualYieldComputable
+                          ? `연 ${calculatedYield.toFixed(2)}% (실투자금 기준)`
+                          : actualYieldPendingReason || "수익률 계산 대기 (임대료 미입력)"}
                       </span>
                     </>
                   )}
@@ -1648,7 +1654,7 @@ export function ImEditorPanels({
                 <RentRollGrid
                   rows={rentRoll}
                   onChange={onChangeRentRoll}
-                  docScopeKey={currentItem?.id || currentItem?.buildingId || selectedId || "draft"}
+                  docScopeKey={`actual:${currentItem?.id || currentItem?.buildingId || selectedId || "draft"}`}
                   floorsAbove={currentItem?.floorsAbove}
                   floorsBelow={currentItem?.floorsBelow}
                   buildingFloors={buildingFloors}

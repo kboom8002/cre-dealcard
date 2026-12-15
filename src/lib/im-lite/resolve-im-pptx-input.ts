@@ -28,7 +28,16 @@ import {
 import { verifyShareLinkToken } from '@/lib/security/share-link-tokens';
 import { checkRateLimit } from '@/lib/rate-limiter';
 import { createModuleLogger } from '@/lib/logger';
-import { extractImDisclosurePolicyFromBody } from '@/domain/building/mobile-im/disclosure-policy';
+import {
+  extractImDisclosurePolicyFromBody,
+  maskImAddressToDong,
+  type ImDisclosurePolicy,
+} from '@/domain/building/mobile-im/disclosure-policy';
+import {
+  buildDisclosureDenyTokens,
+  sanitizeTextWithDisclosurePolicy,
+  type DisclosureDenyTokens,
+} from '@/domain/building/mobile-im/export-leak-scanner';
 
 const log = createModuleLogger('resolve-im-render-request');
 
@@ -71,6 +80,8 @@ export interface ResolvedImRenderContext {
   supabase: any;
   buildingName: string;
   isPrivilegedViewer: boolean;
+  disclosurePolicy: ImDisclosurePolicy;
+  disclosureDenyTokens: DisclosureDenyTokens;
 }
 
 export type ResolveImRenderResult =
@@ -903,8 +914,71 @@ export async function resolveImLiteRenderRequest(
     renderBody.approved_at = fallbackCanonicalIso;
   }
 
+  const disclosurePolicy = extractImDisclosurePolicyFromBody(renderBody);
+  const rawTitleForTokens = String(doc.title || body.buildingName || 'Mobile IM');
+  const disclosureDenyTokens = buildDisclosureDenyTokens({
+    docBody: renderBody,
+    building,
+    title: rawTitleForTokens,
+    broker: effectiveBroker,
+    policy: disclosurePolicy,
+  });
+
+  // Strip raw internal-only fields from renderBody copy before passing to renderer
+  const projectedRenderBody: Record<string, any> = { ...renderBody };
+  delete projectedRenderBody.private_memo;
+  delete projectedRenderBody.privateMemo;
+  delete projectedRenderBody.internal_memo;
+  delete projectedRenderBody.internalMemo;
+  delete projectedRenderBody.owner_phone;
+  delete projectedRenderBody.ownerPhone;
+  if (projectedRenderBody.ssot_summary && typeof projectedRenderBody.ssot_summary === 'object') {
+    const clonedSsot = { ...projectedRenderBody.ssot_summary };
+    delete clonedSsot.private_memo;
+    delete clonedSsot.privateMemo;
+    delete clonedSsot.internal_memo;
+    delete clonedSsot.owner_phone;
+    delete clonedSsot.ownerPhone;
+    projectedRenderBody.ssot_summary = clonedSsot;
+  }
+
+  const maskedTitle = sanitizeTextWithDisclosurePolicy(
+    rawTitleForTokens,
+    'title',
+    disclosurePolicy,
+    disclosureDenyTokens,
+  );
+  const safeDocTitle = maskedTitle || maskImAddressToDong(rawAddr, disclosurePolicy) || '투자설명서';
+  const rawBuildingName = doc.title || body.buildingName || building?.address || '투자설명서';
+  const buildingName =
+    sanitizeTextWithDisclosurePolicy(
+      String(rawBuildingName),
+      'title',
+      disclosurePolicy,
+      disclosureDenyTokens,
+    ) ||
+    maskImAddressToDong(rawAddr, disclosurePolicy) ||
+    '투자설명서';
+
+  const docRevisionKey =
+    String(
+      doc.updated_at ||
+        projectedRenderBody.approved_at ||
+        doc.created_at ||
+        fallbackCanonicalIso ||
+        '',
+    ).trim() || undefined;
+  const grantScope = token
+    ? 'public_share_token'
+    : isPrivilegedViewer
+      ? 'broker_owner'
+      : 'public_demo';
+
   const pptxInput: MobileImPptxInput = {
     buildingId,
+    docId: doc.id || buildingId,
+    revisionKey: docRevisionKey,
+    grantScope,
     preset: resolvedPreset,
     editorialEdition: resolvedEditorialEdition,
     visualPreset: isBasicIM ? (isCustomPresetId ? 'credeal_basic' : visualPreset) : undefined,
@@ -916,11 +990,11 @@ export async function resolveImLiteRenderRequest(
     hasViolation,
     hasJointCollateral,
     releaseTier: isBasicIM ? 'fact_om' : ((body.releaseTier as ReleaseTier) || 'decision_im'),
-    disclosurePolicy: extractImDisclosurePolicyFromBody(renderBody),
+    disclosurePolicy,
     docno: body.docno ?? `IM-${buildingId.substring(0, 6).toUpperCase()}`,
     doc: {
-      title: doc.title || body.buildingName || 'Mobile IM',
-      body: renderBody,
+      title: safeDocTitle,
+      body: projectedRenderBody,
       sections: body.sections,
       created_at:
         body.approved_at ||
@@ -948,8 +1022,6 @@ export async function resolveImLiteRenderRequest(
     supabase: quickRec?.fullDocBody ? undefined : supabase,
   };
 
-  const buildingName = doc.title || body.buildingName || building?.address || '투자설명서';
-
   return {
     ok: true,
     startedAt,
@@ -961,5 +1033,7 @@ export async function resolveImLiteRenderRequest(
     supabase,
     buildingName,
     isPrivilegedViewer,
+    disclosurePolicy,
+    disclosureDenyTokens,
   };
 }

@@ -189,9 +189,10 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
     if (!isFinite(v) || isNaN(v)) return '0원';
     if (v === 0 && hasExplicitUserNoi) return '0원';
     if (v >= 100_000_000) {
-      return `${Number((v / 100_000_000).toFixed(1)).toLocaleString('ko-KR', {
+      const eokRounded = Math.round((v / 100_000_000) * 100) / 100;
+      return `${eokRounded.toLocaleString('ko-KR', {
         minimumFractionDigits: 1,
-        maximumFractionDigits: 1,
+        maximumFractionDigits: 2,
       })}억원`;
     }
     return `${Math.round(v / 10000).toLocaleString()}만원`;
@@ -278,6 +279,8 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
 
   // ── 좌측 KPI 행 산출 (토지 공시지가 / 매매가 대비 토지 비중 비교 제거) ──
   const planSummary = ysStab?.kind === 'broker_plan' ? ysStab.planSummary : undefined;
+  const isNoIncomeNoDepositInit = annualRent <= 0 && totalDeposit <= 0 && !hasTrueStabilized;
+  const zeroStr = isNoIncomeNoDepositInit ? '0원 (전 층 공실)' : '0원';
   const kpiRows: Array<[string, string, boolean]> = planSummary
     ? [
         ['연간 임대수입 (현행 → 기대)', `${fmtManwon(annualRent)} → ${fmtManwon(planSummary.newAnnualRentKrw)}`, false],
@@ -287,12 +290,12 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
         ['실투자금 (매매가−보증금)', `${fmtManwon(netInvestment)} → ${fmtManwon(planSummary.newNetPurchaseKrw)}`, true],
       ]
     : [
-        ['연간 임대수입', fmtManwon(annualRent), false],
+        ['연간 임대수입', annualRent <= 0 && isNoIncomeNoDepositInit ? zeroStr : fmtManwon(annualRent)],
         ...(userNoiBaseKrw > 0 ? ([['연간 순영업소득', fmtManwon(userNoiBaseKrw), false]] as Array<[string, string, boolean]>) : []),
-        ['승계 보증금', fmtManwon(totalDeposit), false],
-        ['매각 희망가', fmtManwon(askingPrice), false],
-        ['보증금 차감 매입가 (매매가−보증금)', fmtManwon(netInvestment), true],
-      ];
+        ['승계 보증금', totalDeposit <= 0 && isNoIncomeNoDepositInit ? zeroStr : fmtManwon(totalDeposit)],
+        ['매각 희망가', fmtManwon(askingPrice)],
+        [isNoIncomeNoDepositInit ? '매매 기준가' : '보증금 차감 매입가 (매매가−보증금)', fmtManwon(netInvestment), true],
+      ].map((r) => (r.length === 2 ? [r[0], r[1], false] as [string, string, boolean] : r as [string, string, boolean]));
 
   // ── 세로 레이아웃 예산 (SAFE_BOTTOM = 6.75 엄수) ──
   const footY = 6.42; // 6.42 + 0.24 = 6.66 <= SAFE_BOTTOM(6.75)
@@ -556,7 +559,7 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
 
     const leftStripCells: Array<{ label: string; value: string; sub: string }> = [
       {
-        label: '실투자금 비중 (보증금 차감)',
+        label: '보증금 차감 매입가 비중',
         value: eqSharePct != null ? `${eqSharePct.toFixed(1)}%` : '-',
         sub: depSharePct != null ? `보증금 비중 ${depSharePct.toFixed(1)}%` : '매매가 기준',
       },
@@ -638,16 +641,16 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
   if (!showRichRightCard) {
     const chartY = cardY;
     const chartH = cardH;
+    const askPerLandPy = landAreaSqm > 0 && askingPrice > 0 ? (askingPrice / landAreaSqm) * SQM_RATIO : 0;
+    const landUnitLine = askPerLandPy > 0 ? `대지 평당 매매가 ${fmtPyeongPrice(askPerLandPy)} 기준 · ` : '';
     L.fallbackCard(slide, rightX, chartY, rightW, chartH, {
-      badge: '지역 지표 안내',
+      badge: '단가 기준',
       badgeKind: 'brass',
-      title: '권역 지가동향 및 수익성 참고 안내',
-      leadText: '대상 권역의 한국부동산원 연간 지가변동률 및 대지 평당 매매가 비교 기준을 통해 중장기 지가 추이를 함께 검토합니다.',
+      title: '권역 지가변동률 실사 확인 필요',
+      leadText: `${landUnitLine}현재 자료에서 권역 지가변동률이 확인되지 않아 실사 단계에서 개별공시지가 추이와 인근 거래사례를 대조해야 합니다.`,
       checklist: [
-        '한국부동산원 전국지가변동률조사 최근 5개년 권역 상승률 추이',
-        '매매가·보증금 승계액 차감 실투자금 기준 임대수익률 산출',
-        '공실·자가사용 임대 전환 시 기대수익률 시나리오 분석',
-        '인근 거래 사례 및 임차 수요 변동성에 따른 수익률 민감도 점검',
+        '인근 유사 연식·규모 자산의 임대 시세(보증금·월세) 및 임대 소요기간 확인',
+        '공실 호실은 확인된 인근 임대 시세 반영 시 기대수익률 별도 산출',
       ],
       icon: 'chart',
     });
@@ -771,18 +774,28 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
         sourceText: `※ 출처: 한국부동산원 전국지가변동률조사(${roneSeries.statblId}) 기준`,
       });
     } else if (hasLandHistory) {
-      const vPoints = landHistoryPoints.map((item: { year: string; pricePerSqm: number }) => ({
-        year: item.year,
-        value: item.pricePerSqm,
-        formattedLabel: `${Math.round(item.pricePerSqm / 10_000).toLocaleString()}만`,
-      }));
+      const isBlindChart = Boolean(d.isBlind);
+      const firstPx = Number(landHistoryPoints[0]?.pricePerSqm ?? 0) || 0;
+      const vPoints = landHistoryPoints.map((item: { year: string; pricePerSqm: number }) => {
+        const idxVal = isBlindChart && firstPx > 0 ? (item.pricePerSqm / firstPx) * 100 : item.pricePerSqm;
+        return {
+          year: item.year,
+          value: idxVal,
+          formattedLabel: isBlindChart && firstPx > 0
+            ? idxVal.toFixed(1)
+            : `${Math.round(item.pricePerSqm / 10_000).toLocaleString()}만`,
+        };
+      });
+      const chartTitle = isBlindChart
+        ? `최근 ${vPoints.length}개년 개별공시지가 지수 추이 (${vPoints[0]?.year || '2022'}=100, X축=연도)`
+        : `최근 ${vPoints.length}개년 개별공시지가 추이 (만 원/㎡, X축=연도)`;
       renderVerticalLandPriceChart(slide, {
         x: innerX,
         y: verticalChartY,
         w: innerW,
         h: verticalChartH,
         points: vPoints,
-        title: `최근 ${vPoints.length}개년 지가 추이 (만원/㎡, X축=연도)`,
+        title: chartTitle,
         sourceText: '※ 출처: 국토교통부 공표 통계 기준 (투자 판단 참고 자료)',
       });
     }
@@ -842,17 +855,25 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
         x: mx + 0.20, y: bandY + 0.09, w: leftBoxW - 0.24, h: 0.24,
         fontFace: KR, fontSize: 10.2, bold: true, color: C.ink2, valign: 'middle', shrinkText: true, margin: 0,
       });
+      const vacNum = Number(d.vacancyPct ?? 0);
+      const leasedUnits = Number(d.leasedUnitCount ?? 0);
+      const isFullyVacant = vacNum >= 100 || (monthlyRentMan <= 0 && leasedUnits === 0 && vacNum > 0);
       const cashHeadline =
         monthlyRentMan > 0
-          ? `월 임대수입 약 ${monthlyRentMan.toLocaleString('ko-KR')}만원 창출`
-          : '전 층 즉시 명도 · 신규 임차 구성 가능';
-      const vacNum = Number(d.vacancyPct ?? 0);
+          ? `월 임대료 ${monthlyRentMan.toLocaleString('ko-KR')}만 원 (현행 계약 기준)`
+          : isFullyVacant
+            ? '현재 전 층 공실 · 신규 임대 구성 대상'
+            : leasedUnits > 0
+              ? `현행 ${leasedUnits}개 호실 임차 중 · 상세 임대료 실사 확인`
+              : '사옥 실사용 · 신규 임대 구성 협의 가능';
       const cashSub =
-        vacNum > 0
+        monthlyRentMan > 0 && vacNum > 0
           ? '잔여 공실 호실 신규 임대 완료 시 추가 현금흐름·수익률 상승 여력 보유'
           : monthlyRentMan > 0
-            ? '승계 보증금 차감 실질 투자금 기준 안정적 현금흐름 확보'
-            : '사옥 직접 입주 또는 업종 리포지셔닝에 유리한 구조';
+            ? '승계 보증금 차감 매입가 기준 현행 임대수익 구조'
+            : isFullyVacant
+              ? '신규 임대 검토: 층별 적정 임대료·임대 소요기간·무상임대·시설비 실사 확인 필요'
+              : '현 임대차 승계 및 실사 확인 후 운용 계획 검토';
       slide.addText(cashHeadline, {
         x: mx + 0.20, y: bandY + 0.34, w: leftBoxW - 0.24, h: 0.28,
         fontFace: KR, fontSize: 13.0, bold: true, color: C.ink, valign: 'middle', shrinkText: true, margin: 0,
@@ -896,15 +917,19 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
         fontFace: KR, fontSize: bandSubFs, bold: false, color: C.body, valign: 'middle', shrinkText: true, margin: 0,
       });
     } else {
+      const isNoIncomeNoDeposit = annualRent <= 0 && totalDeposit <= 0 && !hasTrueStabilized;
       const fallbackHeadline =
         netLandPyeongPrice > 0
-          ? `실투자금 기준 토지 ${fmtPyeongPrice(netLandPyeongPrice)}`
+          ? `${isNoIncomeNoDeposit ? '매매 희망가 기준 토지' : '보증금 차감 매입가 기준 토지'} ${fmtPyeongPrice(netLandPyeongPrice)}`
           : '권역 지가 추이 및 토지 자산가치 방어력 보유';
+      const fallbackSub = isNoIncomeNoDeposit
+        ? '현행 공실 상태(승계 보증금 0원) 기준 단가 및 인근 거래·임대 시세 검토 권장'
+        : '보증금 승계 반영 실질 매입 단가 및 주변 거래사례 비교 검토 권장';
       slide.addText(fallbackHeadline, {
         x: rightBoxX, y: bandY + 0.34, w: rightBoxW, h: 0.28,
         fontFace: KR, fontSize: 12.0, bold: true, color: C.ink, valign: 'middle', shrinkText: true, margin: 0,
       });
-      slide.addText('보증금 승계 반영 실질 매입 단가 및 주변 거래사례 비교 검토 권장', {
+      slide.addText(fallbackSub, {
         x: rightBoxX, y: bandY + 0.62, w: rightBoxW, h: 0.24,
         fontFace: KR, fontSize: bandSubFs, bold: false, color: C.body, valign: 'middle', shrinkText: true, margin: 0,
       });
@@ -912,9 +937,16 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
   }
 
   // ── 각주: 보증금 승계 및 산출 기준 (고대비 보장, Cap Rate 문구 배제) ──
-  const footnoteText = yieldSet
+  const rawFootNote = yieldSet
     ? yieldFootnote(yieldSet.assumptions)
     : '※ 보증금 승계 가정. 임대수익률은 운영비 차감 전(제세공과금 포함) 기준, 기대수익률은 공실·자가사용 임대 전환 가정치입니다.';
+  const isNoIncomeNoDepFoot = annualRent <= 0 && totalDeposit <= 0 && !hasTrueStabilized;
+  const footnoteText =
+    isNoIncomeNoDepFoot
+      ? '※ 현행 전 층 공실 기준(승계 보증금 0원). 임대수익률은 운영비 차감 전 기준입니다.'
+      : !hasTrueStabilized
+        ? '※ 보증금 승계 가정. 임대수익률은 운영비 차감 전 기준입니다(제세공과금·금융비용 별도).'
+        : rawFootNote;
   slide.addText(footnoteText, {
     x: mx, y: footY, w: cw, h: FOOTNOTE_H,
     fontSize: isComfort ? 9.6 : 8.5, color: C.mute, fontFace: KR, valign: 'middle', shrinkText: true, margin: 0,

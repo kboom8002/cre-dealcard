@@ -16,6 +16,11 @@ import { normalizeDealCardCopy } from "@/lib/deal-card/copy-limits";
 import { projectPublicDealCardDisplay } from "@/lib/deal-card/readiness";
 import { buildSanitizedDealCardPublicSnapshot } from "@/lib/deal-card/public-snapshot";
 import {
+  checkPublishRevisionConflict,
+  verifyLinkedImAreaForPublish,
+} from "@/lib/deal-card/area-band-reconcile";
+import {
+  getQuickImRecord,
   isUuid,
   markDealCardRestored,
   updateQuickImCard4,
@@ -371,6 +376,59 @@ export async function handlePatchWorkspaceUpsert(
       },
       { status: 409 }
     );
+  }
+
+  if (isExplicitPublish && existingWs) {
+    const serverDraftCard4 = (
+      (existingWs.draftPayload as Record<string, unknown> | null)?.card4 ??
+      (existingWs.publishedSnapshot as Record<string, unknown> | null)?.card4
+    ) as Partial<Card4Data> | undefined;
+    const revCheck = checkPublishRevisionConflict({
+      expectedVersion: body?.expectedVersion,
+      expectedCard4Hash: body?.expectedCard4Hash ?? body?.card4Hash,
+      currentVersion: existingWs.version,
+      currentCard4: serverDraftCard4 ?? null,
+      currentDocHash: existingWs.docHash,
+    });
+    if (revCheck.conflict) {
+      return NextResponse.json(
+        {
+          ok: false,
+          code: "VERSION_CONFLICT",
+          error:
+            revCheck.reason ||
+            "다른 화면에서 먼저 수정되어 이전 판을 발행할 수 없습니다. 최신 판을 다시 확인해 주세요.",
+          conflict: true,
+          ...(typeof revCheck.currentVersion === "number"
+            ? { currentVersion: revCheck.currentVersion }
+            : {}),
+        },
+        { status: 409 }
+      );
+    }
+  }
+
+  if (isExplicitPublish) {
+    const areaGate = await verifyLinkedImAreaForPublish({
+      supabase,
+      userId,
+      isAdmin,
+      buildingId,
+      card4: outCard4,
+      wsItem: existingWs,
+      quickImRecord: allowMemStore ? getQuickImRecord(buildingId) : null,
+    });
+    if (!areaGate.ok) {
+      return NextResponse.json(
+        {
+          ok: false,
+          code: areaGate.code,
+          error: areaGate.error,
+          areaResult: areaGate.areaResult,
+        },
+        { status: areaGate.status }
+      );
+    }
   }
 
   if (

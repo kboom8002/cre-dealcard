@@ -2,9 +2,14 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import type { RentRollRowItem, RentRollStatus } from "@/lib/rent-roll/tsv-parser";
-import { formatKoreanCurrencyReadout, parseManwonAmount } from "@/lib/rent-roll/tsv-parser";
+import {
+  formatKoreanCurrencyReadout,
+  parseManwonAmount,
+  parseManwonCellInput,
+} from "@/lib/rent-roll/tsv-parser";
 import {
   resolveEffectiveRentRollStatus,
+  resolveRentRollRowAmountState,
   summarizeRentRollContracts,
 } from "@/lib/rent-roll/summarize-contracts";
 import { parseLeaseExpiryDate } from "@/lib/rent-roll/date-parser";
@@ -384,20 +389,44 @@ export function MobileRentRollCards({
             data-testid="mobile-rent-roll-total-deposit"
             data-deposit-manwon={contractSummary.totalDepositManwon}
           >
-            총 보증금{" "}
-            {formatKoreanCurrencyReadout(contractSummary.totalDepositManwon).replace(/^=\s*/, "") ||
-              "0원"}
+            {contractSummary.activeLeaseContractCount > 0 &&
+            contractSummary.confirmedDepositContractCount === 0
+              ? "보증금 미입력 · 계산 대기"
+              : contractSummary.hasAnyMissingDeposit
+                ? `확인된 보증금 ${
+                    formatKoreanCurrencyReadout(contractSummary.totalDepositManwon).replace(
+                      /^=\s*/,
+                      "",
+                    ) || "0원"
+                  } (${contractSummary.confirmedDepositContractCount}/${contractSummary.activeLeaseContractCount}건)`
+                : `총 보증금 ${
+                    formatKoreanCurrencyReadout(contractSummary.totalDepositManwon).replace(
+                      /^=\s*/,
+                      "",
+                    ) || "0원"
+                  }`}
           </span>
           <span
             data-testid="mobile-rent-roll-total-monthly-rent"
             data-monthly-rent-manwon={contractSummary.totalMonthlyRentManwon}
             className="font-extrabold text-[#1D4ED8]"
           >
-            확인분 월합계{" "}
-            {formatKoreanCurrencyReadout(contractSummary.totalMonthlyRentManwon).replace(
-              /^=\s*/,
-              ""
-            ) || "0원"}
+            {contractSummary.activeLeaseContractCount > 0 &&
+            contractSummary.confirmedRentContractCount === 0
+              ? "월세 미입력 · 수익률 계산 대기"
+              : contractSummary.hasAnyMissingRent
+                ? `확인된 월세 ${
+                    formatKoreanCurrencyReadout(contractSummary.totalMonthlyRentManwon).replace(
+                      /^=\s*/,
+                      "",
+                    ) || "0원"
+                  } (${contractSummary.confirmedRentContractCount}/${contractSummary.activeLeaseContractCount}건 · 전체 수익률 대기)`
+                : `확인분 월합계 ${
+                    formatKoreanCurrencyReadout(contractSummary.totalMonthlyRentManwon).replace(
+                      /^=\s*/,
+                      "",
+                    ) || "0원"
+                  }`}
           </span>
         </div>
       </div>
@@ -678,45 +707,57 @@ export function MobileRentRollCards({
                   {formatKoreanCurrencyReadout(isDepositDisabled ? 0 : currentFloor.depositManwon)}
                 </span>
               </div>
-              <input
-                id={`mobile-rr-deposit-${currentRowKey}`}
-                type="text"
-                inputMode="decimal"
-                data-testid="mobile-rr-deposit-input"
-                disabled={isDepositDisabled}
-                value={
-                  isDepositDisabled
-                    ? ""
-                    : cellDraft?.key === `${currentRowKey}:deposit`
-                    ? cellDraft.value
-                    : (currentFloor.depositManwon || "")
-                }
-                placeholder={isDepositDisabled ? "-" : "0"}
-                onFocus={() =>
-                  setCellDraft({
-                    key: `${currentRowKey}:deposit`,
-                    value: currentFloor.depositManwon ? String(currentFloor.depositManwon) : "",
-                  })
-                }
-                onChange={(e) => {
-                  const raw = e.target.value;
-                  setCellDraft({ key: `${currentRowKey}:deposit`, value: raw });
-                  handleUpdateRow(safeFloorIndex, {
-                    depositManwon: parseManwonCellValue(raw),
-                  });
-                }}
-                onBlur={(e) => {
-                  setCellDraft(null);
-                  handleUpdateRow(safeFloorIndex, {
-                    depositManwon: parseManwonCellValue(e.target.value),
-                  });
-                }}
-                className={`w-full min-h-[48px] px-3 text-[max(16px,1.125rem)] font-semibold text-right tabular-nums rounded-xl border outline-none ${
-                  isDepositDisabled
-                    ? "bg-[#F1F5F9] text-[#94A3B8] border-[#CBD5E1] cursor-not-allowed"
-                    : "border-[#64748B] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/20"
-                }`}
-              />
+              {(() => {
+                const depState = resolveRentRollRowAmountState(currentFloor, "deposit");
+                const depDisplay =
+                  depState === "entered" ? String(currentFloor.depositManwon ?? 0) : "";
+                return (
+                  <input
+                    id={`mobile-rr-deposit-${currentRowKey}`}
+                    type="text"
+                    inputMode="decimal"
+                    data-testid="mobile-rr-deposit-input"
+                    data-rr-input-state={depState}
+                    disabled={isDepositDisabled}
+                    value={
+                      isDepositDisabled
+                        ? ""
+                        : cellDraft?.key === `${currentRowKey}:deposit`
+                        ? cellDraft.value
+                        : depDisplay
+                    }
+                    placeholder={isDepositDisabled ? "-" : "미입력 (0 포함)"}
+                    onFocus={() =>
+                      setCellDraft({
+                        key: `${currentRowKey}:deposit`,
+                        value: depDisplay,
+                      })
+                    }
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      setCellDraft({ key: `${currentRowKey}:deposit`, value: raw });
+                      const parsed = parseManwonCellInput(raw);
+                      handleUpdateRow(safeFloorIndex, {
+                        depositManwon: parsed.manwon,
+                        depositInputState: parsed.inputState,
+                      });
+                    }}
+                    onBlur={(e) => {
+                      setCellDraft(null);
+                      const parsed = parseManwonCellInput(e.target.value);
+                      handleUpdateRow(safeFloorIndex, {
+                        depositManwon: parsed.manwon,
+                        depositInputState: parsed.inputState,
+                      });
+                    }}
+                    className={`w-full min-h-[48px] px-3 text-[max(16px,1.125rem)] font-semibold text-right tabular-nums rounded-xl border outline-none ${
+                      isDepositDisabled
+                        ? "bg-[#F1F5F9] text-[#94A3B8] border-[#CBD5E1] cursor-not-allowed"
+                        : "border-[#64748B] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/20"
+                    }`}
+                  />
+                );
+              })()}
             </div>
 
             <div>
@@ -728,45 +769,63 @@ export function MobileRentRollCards({
                   {formatKoreanCurrencyReadout(isRentDisabled ? 0 : currentFloor.monthlyRentManwon)}
                 </span>
               </div>
-              <input
-                id={`mobile-rr-rent-${currentRowKey}`}
-                type="text"
-                inputMode="decimal"
-                data-testid="mobile-rr-rent-input"
-                disabled={isRentDisabled}
-                value={
-                  isRentDisabled
-                    ? ""
-                    : cellDraft?.key === `${currentRowKey}:rent`
-                    ? cellDraft.value
-                    : (currentFloor.monthlyRentManwon || "")
-                }
-                placeholder={isCurrentUnconfirmed ? "미확인" : isCurrentMerged ? "통합" : "0"}
-                onFocus={() =>
-                  setCellDraft({
-                    key: `${currentRowKey}:rent`,
-                    value: currentFloor.monthlyRentManwon ? String(currentFloor.monthlyRentManwon) : "",
-                  })
-                }
-                onChange={(e) => {
-                  const raw = e.target.value;
-                  setCellDraft({ key: `${currentRowKey}:rent`, value: raw });
-                  handleUpdateRow(safeFloorIndex, {
-                    monthlyRentManwon: parseManwonCellValue(raw),
-                  });
-                }}
-                onBlur={(e) => {
-                  setCellDraft(null);
-                  handleUpdateRow(safeFloorIndex, {
-                    monthlyRentManwon: parseManwonCellValue(e.target.value),
-                  });
-                }}
-                className={`w-full min-h-[48px] px-3 text-[max(16px,1.125rem)] font-semibold text-right tabular-nums rounded-xl border outline-none ${
-                  isRentDisabled
-                    ? "bg-[#F1F5F9] text-[#94A3B8] border-[#CBD5E1]"
-                    : "border-[#64748B] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/20"
-                }`}
-              />
+              {(() => {
+                const rentState = resolveRentRollRowAmountState(currentFloor, "monthlyRent");
+                const rentDisplay =
+                  rentState === "entered" ? String(currentFloor.monthlyRentManwon ?? 0) : "";
+                return (
+                  <input
+                    id={`mobile-rr-rent-${currentRowKey}`}
+                    type="text"
+                    inputMode="decimal"
+                    data-testid="mobile-rr-rent-input"
+                    data-rr-input-state={rentState}
+                    disabled={isRentDisabled}
+                    value={
+                      isRentDisabled
+                        ? ""
+                        : cellDraft?.key === `${currentRowKey}:rent`
+                        ? cellDraft.value
+                        : rentDisplay
+                    }
+                    placeholder={
+                      isCurrentUnconfirmed
+                        ? "미확인"
+                        : isCurrentMerged
+                        ? "통합"
+                        : "미입력 (0 포함)"
+                    }
+                    onFocus={() =>
+                      setCellDraft({
+                        key: `${currentRowKey}:rent`,
+                        value: rentDisplay,
+                      })
+                    }
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      setCellDraft({ key: `${currentRowKey}:rent`, value: raw });
+                      const parsed = parseManwonCellInput(raw);
+                      handleUpdateRow(safeFloorIndex, {
+                        monthlyRentManwon: parsed.manwon,
+                        monthlyRentInputState: parsed.inputState,
+                      });
+                    }}
+                    onBlur={(e) => {
+                      setCellDraft(null);
+                      const parsed = parseManwonCellInput(e.target.value);
+                      handleUpdateRow(safeFloorIndex, {
+                        monthlyRentManwon: parsed.manwon,
+                        monthlyRentInputState: parsed.inputState,
+                      });
+                    }}
+                    className={`w-full min-h-[48px] px-3 text-[max(16px,1.125rem)] font-semibold text-right tabular-nums rounded-xl border outline-none ${
+                      isRentDisabled
+                        ? "bg-[#F1F5F9] text-[#94A3B8] border-[#CBD5E1]"
+                        : "border-[#64748B] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/20"
+                    }`}
+                  />
+                );
+              })()}
             </div>
 
             <div>

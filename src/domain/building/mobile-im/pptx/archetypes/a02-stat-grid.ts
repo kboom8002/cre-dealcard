@@ -447,7 +447,7 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
     }
   }
 
-  const preparedMetrics = metrics.slice(0, 8).filter(Boolean).map((m: any) => {
+  let preparedMetrics = metrics.slice(0, 8).filter(Boolean).map((m: any) => {
     const cleanLabel = normalizeSummaryLabel(String(m.label || ''));
     const rawCardVal = String(m.value || '').replace(/\s*\([^()]*미기재[^()]*\)/g, '').trim();
     const rawCardSub = String(m.sub || '')
@@ -468,6 +468,10 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
       normCardSub,
     };
   });
+  const nonEmptyMetrics = preparedMetrics.filter((pm) => pm.normCardVal !== '-' && pm.normCardVal !== '');
+  if (nonEmptyMetrics.length >= 3) {
+    preparedMetrics = nonEmptyMetrics;
+  }
 
   const hasBrokerInput = input.data.hasBrokerInput === true || Boolean(input.data.brokerProvenanceNote);
 
@@ -605,14 +609,25 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
       const yldM = preparedMetrics.find((m) => /수익률|Cap/i.test(m.cleanLabel));
       const landM = preparedMetrics.find((m) => /대지/.test(m.cleanLabel));
       const gfaM = preparedMetrics.find((m) => /연면적/.test(m.cleanLabel));
+      const splitPySqm = (m: (typeof preparedMetrics)[number]) => {
+        const match = m.normCardVal.match(/^(.+?평)\s*\(([^()]+㎡)\)$/);
+        return {
+          py: match ? match[1].trim() : m.normCardVal,
+          sqm: match ? match[2].trim() : (m.normCardSub || ''),
+        };
+      };
       const areaCombined =
         landM && gfaM
-          ? {
-              cleanLabel: '대지면적 · 연면적',
-              normCardVal: `${landM.normCardVal} / ${gfaM.normCardVal}`,
-              unit: '',
-              normCardSub: [landM.normCardSub, gfaM.normCardSub].filter(Boolean).join(' · '),
-            }
+          ? (() => {
+              const l = splitPySqm(landM);
+              const g = splitPySqm(gfaM);
+              return {
+                cleanLabel: '대지면적 · 연면적',
+                normCardVal: `${l.py} / ${g.py}`,
+                unit: '',
+                normCardSub: [l.sqm ? `대지 ${l.sqm}` : '', g.sqm ? `연면적 ${g.sqm}` : ''].filter(Boolean).join(' · '),
+              };
+            })()
           : (landM || gfaM);
       const curated4 = [askM, eqM, yldM, areaCombined].filter(Boolean) as typeof preparedMetrics;
       for (const extra of preparedMetrics) {
@@ -694,7 +709,7 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
 
     // ③ 아키텍처 매거진: 좌측 에디토리얼 리드 레일(Pull-Quote + 테제 노트) + 우측 2×3 린넨 스탯 그리드
     if (editionId === 'editorial_monograph') {
-      const railW = 4.35;
+      const railW = 4.48;
       const stageGap = 0.38;
       const stageX = mx + railW + stageGap;
       const stageW = cw - railW - stageGap;
@@ -709,10 +724,10 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
         x: mx, y: topContentY, w: railW, h: 0.22,
         fontFace: NUM, fontSize: 9.0, bold: true, color: C.brass, charSpacing: 1.6, margin: 0,
       });
-      const pullQuote = leadSentence || keyPoints[0] || '핵심 상업·업무 권역 소재 우량 수익형 자산';
-      slide.addText(`“${pullQuote}”`, {
+      const pullQuote = leadSentence || keyPoints[0] || '핵심 상업·업무 권역 소재 우량 자산';
+      slide.addText(pullQuote, {
         x: mx, y: topContentY + 0.28, w: railW, h: 1.18,
-        fontFace: L.TITLE_KR, fontSize: 13.5, bold: true, color: C.ink,
+        fontFace: L.TITLE_KR, fontSize: 12.6, bold: true, color: C.ink,
         valign: 'top', shrinkText: true, lineSpacingMultiple: 1.28, margin: 0,
       });
       slide.addShape('line', {
@@ -746,7 +761,7 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
       const mGapX = 0.20;
       const mGapY = 0.18;
       const mCardW = (stageW - mGapX) / mCols;
-      const mCardH = 1.54;
+      const mCardH = 1.32;
       preparedMetrics.slice(0, 6).forEach((pm, i) => {
         const r = Math.floor(i / mCols);
         const c = i % mCols;
@@ -843,7 +858,7 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
             tail
               ? [
                   { text: head, options: { fontFace: KR, fontSize: 11.2, bold: true, color: 'F8FAFC' } },
-                  { text: tail, options: { fontFace: KR, fontSize: 10.0, bold: false, color: C.body } },
+                  { text: tail, options: { fontFace: KR, fontSize: 10.6, bold: false, color: 'E2E8F0' } },
                 ]
               : [{ text: head, options: { fontFace: KR, fontSize: 11.2, bold: true, color: 'F8FAFC' } }],
             { x: mx + 0.74, y: ry + 0.04, w: cw - 0.90, h: stripH - 0.08, valign: 'middle', shrinkText: true, margin: 0 },
@@ -913,11 +928,20 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
         }
       });
 
-      L.sub(slide, rightMatX, matTop, rightMatW, '심의 체크 원장');
-      const summaryLedgerRows: L.RowEntry[] = preparedMetrics.slice(0, 6).map((pm) => [
-        pm.cleanLabel.replace(/\s*\((?:매매가|보증금)[^)]*\)/g, '').trim(),
-        pm.normCardVal,
-      ]);
+      L.sub(slide, rightMatX, matTop, rightMatW, '주요 제원 요약');
+      const customLedger: L.RowEntry[] = Array.isArray(input.data.complementaryLedgerRows)
+        ? (input.data.complementaryLedgerRows as Array<[string, string]>)
+            .filter((r) => Array.isArray(r) && r.length >= 2 && r[0] && r[1])
+            .slice(0, 6)
+            .map(([k, v]) => [String(k), String(v)])
+        : [];
+      const summaryLedgerRows: L.RowEntry[] =
+        customLedger.length > 0
+          ? customLedger
+          : preparedMetrics.slice(0, 6).map((pm) => [
+              pm.cleanLabel.replace(/\s*\((?:매매가|보증금)[^)]*\)/g, '').trim(),
+              pm.normCardVal,
+            ]);
       L.rows(slide, rightMatX, ptStart, rightMatW, summaryLedgerRows, {
         rh: 0.44,
         fs: 10.0,

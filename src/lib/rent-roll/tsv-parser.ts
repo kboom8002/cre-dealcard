@@ -17,6 +17,8 @@ export type RentRollStatus =
   | 'free'
   | 'merged_contract';
 
+export type RentAmountInputState = 'missing' | 'entered' | 'invalid';
+
 export interface RentRollRowItem {
   id: string;
   floor: string;
@@ -34,12 +36,50 @@ export interface RentRollRowItem {
   depositManwon: number;
   monthlyRentManwon: number;
   maintenanceManwon: number;
+  depositInputState?: RentAmountInputState;
+  monthlyRentInputState?: RentAmountInputState;
   leaseExpiry: string;
   normalizedExpiry?: string;
   isExpired?: boolean;
   status: RentRollStatus;
   unitMistakeWarning?: string;
   note?: string;
+}
+
+export function parseManwonCellInput(
+  input: string | number | null | undefined,
+): { manwon: number; inputState: RentAmountInputState; isSuspiciousUnitMistake: boolean } {
+  if (input === null || input === undefined) {
+    return { manwon: 0, inputState: 'missing', isSuspiciousUnitMistake: false };
+  }
+  if (typeof input === 'number') {
+    if (!Number.isFinite(input) || input < 0) {
+      return { manwon: 0, inputState: 'invalid', isSuspiciousUnitMistake: false };
+    }
+    const parsed = parseManwonAmount(input);
+    return {
+      manwon: parsed.manwon,
+      inputState: 'entered',
+      isSuspiciousUnitMistake: parsed.isSuspiciousUnitMistake,
+    };
+  }
+  const trimmed = String(input).trim();
+  if (!trimmed || trimmed === '-') {
+    return { manwon: 0, inputState: 'missing', isSuspiciousUnitMistake: false };
+  }
+  const stripped = trimmed.replace(/,/g, '').replace(/만\s*원?$|원$/g, '').trim();
+  if (/^0+(?:\.0+)?$/.test(stripped)) {
+    return { manwon: 0, inputState: 'entered', isSuspiciousUnitMistake: false };
+  }
+  const parsed = parseManwonAmount(trimmed);
+  if (parsed.manwon > 0) {
+    return {
+      manwon: parsed.manwon,
+      inputState: 'entered',
+      isSuspiciousUnitMistake: parsed.isSuspiciousUnitMistake,
+    };
+  }
+  return { manwon: 0, inputState: 'invalid', isSuspiciousUnitMistake: false };
 }
 
 export type ParsedTsvRentRollRow = RentRollRowItem;
@@ -395,9 +435,9 @@ export function parseTsvRentRoll(
       rawExclusiveAreaSqm = headerMap.exclusiveAreaSqmIdx !== undefined ? cells[headerMap.exclusiveAreaSqmIdx] || '' : '';
       rawExclusiveAreaPy = headerMap.exclusiveAreaPyIdx !== undefined ? cells[headerMap.exclusiveAreaPyIdx] || '' : '';
       rawAreaPy = headerMap.areaPyIdx !== undefined ? cells[headerMap.areaPyIdx] || '' : '';
-      rawDeposit = cells[headerMap.depositIdx] || '0';
-      rawRent = cells[headerMap.rentIdx] || '0';
-      rawMaintenance = headerMap.maintIdx !== undefined ? cells[headerMap.maintIdx] || '0' : '0';
+      rawDeposit = cells[headerMap.depositIdx] ?? '';
+      rawRent = cells[headerMap.rentIdx] ?? '';
+      rawMaintenance = headerMap.maintIdx !== undefined ? cells[headerMap.maintIdx] ?? '' : '';
       rawExpiry = headerMap.expiryIdx !== undefined ? cells[headerMap.expiryIdx] || '' : '';
       rawStatus = headerMap.statusIdx !== undefined ? cells[headerMap.statusIdx] || '' : '';
       rawNote = headerMap.noteIdx !== undefined ? cells[headerMap.noteIdx] || '' : '';
@@ -405,29 +445,29 @@ export function parseTsvRentRoll(
       floor = cells[0];
       unit = cells[1];
       use = cells[2];
-      rawDeposit = cells[3];
-      rawRent = cells[4];
-      rawMaintenance = cells[5];
+      rawDeposit = cells[3] ?? '';
+      rawRent = cells[4] ?? '';
+      rawMaintenance = cells[5] ?? '';
       rawExpiry = cells[6];
       rawStatus = cells[7] || '';
     } else if (cells.length === 6) {
       floor = cells[0];
       use = cells[1];
-      rawDeposit = cells[2];
-      rawRent = cells[3];
-      rawMaintenance = cells[4];
+      rawDeposit = cells[2] ?? '';
+      rawRent = cells[3] ?? '';
+      rawMaintenance = cells[4] ?? '';
       rawExpiry = cells[5];
     } else if (cells.length === 5) {
       floor = cells[0];
-      rawDeposit = cells[1];
-      rawRent = cells[2];
-      rawMaintenance = cells[3];
+      rawDeposit = cells[1] ?? '';
+      rawRent = cells[2] ?? '';
+      rawMaintenance = cells[3] ?? '';
       rawExpiry = cells[4];
     } else {
       floor = cells[0] || `${i + 1}F`;
-      rawDeposit = cells[1] || '0';
-      rawRent = cells[2] || '0';
-      rawMaintenance = cells[3] || '0';
+      rawDeposit = cells[1] ?? '';
+      rawRent = cells[2] ?? '';
+      rawMaintenance = cells[3] ?? '';
     }
 
     const exampleNoteCandidate =
@@ -451,9 +491,9 @@ export function parseTsvRentRoll(
       rawNote = '';
     }
 
-    const parsedDep = parseManwonAmount(rawDeposit);
-    const parsedRent = parseManwonAmount(rawRent);
-    const parsedMaint = parseManwonAmount(rawMaintenance);
+    const parsedDep = parseManwonCellInput(rawDeposit);
+    const parsedRent = parseManwonCellInput(rawRent);
+    const parsedMaint = parseManwonCellInput(rawMaintenance);
 
     // Status resolution (guard against notes like "공실 아님" or "공실 체크 금지")
     let status: RentRollStatus = 'unconfirmed';
@@ -600,11 +640,13 @@ export function parseTsvRentRoll(
         : {}),
       ...(Number.isFinite(areaPyVal) && areaPyVal > 0 ? { areaPyeong: areaPyVal } : {}),
       depositManwon: parsedDep.manwon,
+      depositInputState: parsedDep.inputState,
       monthlyRentManwon:
         (status === 'vacant' || status === 'unconfirmed' || status === 'free') &&
         parsedRent.manwon === 0
           ? 0
           : parsedRent.manwon,
+      monthlyRentInputState: parsedRent.inputState,
       maintenanceManwon:
         (status === 'vacant' || status === 'unconfirmed' || status === 'free') &&
         parsedMaint.manwon === 0

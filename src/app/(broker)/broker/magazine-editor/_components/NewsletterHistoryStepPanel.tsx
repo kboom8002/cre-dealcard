@@ -252,10 +252,10 @@ export function NewsletterHistoryStepPanel({
       <section
         data-testid="edition-followup-section"
         aria-label="이번 호 후속 대응"
-        className="space-y-4 rounded-2xl border border-blue-200 bg-blue-50/40 p-4"
+        className="space-y-4 rounded-2xl border border-blue-200 bg-blue-50/40 p-4 max-w-full min-w-0 overflow-hidden"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
             <h2 className="text-base font-extrabold text-slate-900">
               1. 이번 호 후속 대응
             </h2>
@@ -266,7 +266,7 @@ export function NewsletterHistoryStepPanel({
           <Link
             href={inboxHandoffHref}
             data-testid="newsletter-handoff-inbox-link"
-            className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[#1D4ED8]/30 bg-white px-3.5 py-2 text-sm font-bold text-[#1D4ED8] hover:bg-blue-50 transition whitespace-nowrap"
+            className="inline-flex min-h-[44px] max-w-full items-center justify-center rounded-xl border border-[#1D4ED8]/30 bg-white px-3.5 py-2 text-sm font-bold text-[#1D4ED8] hover:bg-blue-50 transition break-keep text-center"
           >
             💬 이 부동산뉴스 구독·열람 고객 소통함에서 보기 →
           </Link>
@@ -323,45 +323,52 @@ export function NewsletterHistoryStepPanel({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1.4fr_auto] gap-2 border-t border-slate-100 pt-3">
-            <input
-              type="text"
-              data-testid="offline-reply-client-input"
-              aria-label="응답 고객명"
-              value={replyClientName}
-              onChange={(e) => setReplyClientName(e.target.value)}
-              placeholder="고객명 (예: 김대표)"
-              className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 placeholder:text-slate-400"
-            />
-            <select
-              data-testid="offline-reply-channel-select"
-              aria-label="응답 채널"
-              value={replyChannel}
-              onChange={(e) =>
-                setReplyChannel(e.target.value === "kakao" ? "kakao" : "phone")
-              }
-              className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-900"
-            >
-              <option value="phone">전화</option>
-              <option value="kakao">카톡</option>
-            </select>
-            <input
-              type="text"
-              data-testid="offline-reply-note-input"
-              aria-label="통화·카톡 메모"
-              value={replyNote}
-              onChange={(e) => setReplyNote(e.target.value)}
-              placeholder="메모 (예: 매수가 문의, 다음 주 미팅)"
-              className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 placeholder:text-slate-400"
-            />
-            <button
-              type="button"
-              data-testid="increment-offline-inquiry-btn"
-              onClick={handleAddOfflineReply}
-              className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-sm font-extrabold text-slate-900 hover:bg-slate-100 cursor-pointer whitespace-nowrap"
-            >
-              + 전화·카톡 답장 기록
-            </button>
+          <div
+            data-testid="offline-reply-form-grid"
+            className="flex flex-col gap-2 border-t border-slate-100 pt-3 min-w-0 max-w-full"
+          >
+            <div className="flex flex-wrap sm:flex-nowrap items-stretch gap-2 min-w-0">
+              <input
+                type="text"
+                data-testid="offline-reply-client-input"
+                aria-label="응답 고객명"
+                value={replyClientName}
+                onChange={(e) => setReplyClientName(e.target.value)}
+                placeholder="고객명 (예: 김대표)"
+                className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 placeholder:text-slate-500"
+              />
+              <select
+                data-testid="offline-reply-channel-select"
+                aria-label="응답 채널"
+                value={replyChannel}
+                onChange={(e) =>
+                  setReplyChannel(e.target.value === "kakao" ? "kakao" : "phone")
+                }
+                className="min-h-[44px] shrink-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-900"
+              >
+                <option value="phone">전화</option>
+                <option value="kakao">카톡</option>
+              </select>
+            </div>
+            <div className="flex flex-wrap sm:flex-nowrap items-stretch gap-2 min-w-0">
+              <input
+                type="text"
+                data-testid="offline-reply-note-input"
+                aria-label="통화·카톡 메모"
+                value={replyNote}
+                onChange={(e) => setReplyNote(e.target.value)}
+                placeholder="메모 (예: 매수가 문의, 다음 주 미팅)"
+                className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 placeholder:text-slate-500"
+              />
+              <button
+                type="button"
+                data-testid="increment-offline-inquiry-btn"
+                onClick={handleAddOfflineReply}
+                className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-sm font-extrabold text-slate-900 hover:bg-slate-100 cursor-pointer whitespace-nowrap"
+              >
+                + 전화·카톡 답장 기록
+              </button>
+            </div>
           </div>
 
           {mergedReplies.length > 0 && (

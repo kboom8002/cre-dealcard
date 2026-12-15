@@ -1529,7 +1529,7 @@ export function WorkspaceShell({
                 aria-controls="workspace-topbar-overflow-menu"
                 onClick={handleTopbarMenuBtnClick}
                 onKeyDown={handleTopbarMenuBtnKeyDown}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] rounded-md border border-[#CBD5E1] bg-white hover:bg-slate-50 text-sm font-bold text-[#0F172A] shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[53px] min-w-[53px] rounded-md border border-[#CBD5E1] bg-white hover:bg-slate-50 text-sm font-bold text-[#0F172A] shrink-0 cursor-pointer"
               >
                 {isTopbarMenuOpen ? <X className="h-4 w-4" aria-hidden="true" /> : <Menu className="h-4 w-4" aria-hidden="true" />}
                 <span>전체 메뉴</span>
@@ -1575,7 +1575,7 @@ export function WorkspaceShell({
                         <span
                           data-testid={`workspace-nav-badge-${link.id}`}
                           aria-label={`처리할 일 ${badge}건`}
-                          className="min-w-[22px] h-5 sm:h-6 px-1.5 rounded-full bg-[#E11D48] text-white text-sm font-bold flex items-center justify-center"
+                          className="min-w-[22px] h-5 sm:h-6 px-1.5 rounded-full bg-[#881337] text-white text-sm font-bold flex items-center justify-center"
                         >
                           {badge > 99 ? "99+" : badge}
                         </span>
@@ -1619,7 +1619,7 @@ export function WorkspaceShell({
                     aria-controls="workspace-topbar-overflow-menu"
                     onClick={handleTopbarMenuBtnClick}
                     onKeyDown={handleTopbarMenuBtnKeyDown}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] rounded-md border border-[#CBD5E1] bg-white hover:bg-slate-50 text-sm font-bold text-[#0F172A] shrink-0 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[53px] min-w-[53px] rounded-md border border-[#CBD5E1] bg-white hover:bg-slate-50 text-sm font-bold text-[#0F172A] shrink-0 cursor-pointer"
                   >
                     <Menu className="h-4 w-4" aria-hidden="true" />
                     <span>설정·메뉴</span>
@@ -1710,7 +1710,7 @@ export function WorkspaceShell({
 
           {isRailCollapsed && (
             <div
-              className="hidden lg:flex flex-1 flex-col items-center py-4 gap-2 text-sm font-bold text-[#64748B]"
+              className="hidden lg:flex flex-1 flex-col items-center py-4 gap-2 text-sm font-bold text-[#334155]"
               data-testid="workspace-rail-compact"
             >
               <span className="[writing-mode:vertical-rl] tracking-widest select-none">
@@ -2174,7 +2174,7 @@ export function WorkspaceShell({
                           focusDestinationHeading: true,
                         })
                       }
-                      className={`flex items-center justify-between gap-2 min-h-[48px] rounded-md px-3 py-2 text-sm font-bold transition-colors ${
+                      className={`flex items-center justify-between gap-2 min-h-[53px] min-w-[53px] rounded-md px-3 py-2 text-sm font-bold transition-colors ${
                         isActive
                           ? "bg-[#EFF6FF] border border-[#93C5FD] text-[#1E3A8A]"
                           : "border border-transparent text-[#0F172A] hover:bg-slate-100"
@@ -2185,7 +2185,7 @@ export function WorkspaceShell({
                         {isActive && (
                           <span
                             data-testid={`workspace-overflow-active-${link.id}`}
-                            className="inline-flex items-center gap-0.5 rounded-full bg-[#DBEAFE] px-2 py-0.5 text-xs font-extrabold text-[#1E40AF]"
+                            className="inline-flex items-center gap-0.5 rounded-full bg-[#DBEAFE] px-2 py-0.5 text-sm font-extrabold text-[#1E3A8A]"
                           >
                             <Check className="h-3.5 w-3.5" aria-hidden="true" />
                             <span>현재</span>
@@ -2195,7 +2195,7 @@ export function WorkspaceShell({
                           <span
                             data-testid={`workspace-overflow-badge-${link.id}`}
                             aria-label={`처리할 일 ${badge}건`}
-                            className="px-2 py-0.5 rounded-full bg-[#E11D48] text-white text-xs font-extrabold"
+                            className="px-2 py-0.5 rounded-full bg-[#881337] text-white text-sm font-extrabold"
                           >
                             {badge > 99 ? "99+" : badge}
                           </span>
@@ -2219,7 +2219,7 @@ export function WorkspaceShell({
                       focusDestinationHeading: true,
                     })
                   }
-                  className="inline-flex min-h-[44px] items-center rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-bold text-[#0F172A] hover:bg-slate-50"
+                  className="inline-flex min-h-[53px] min-w-[53px] items-center rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-bold text-[#0F172A] hover:bg-slate-50"
                 >
                   내 프로필
                 </Link>

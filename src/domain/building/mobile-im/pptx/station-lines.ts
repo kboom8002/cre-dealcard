@@ -156,7 +156,7 @@ export function resolveMergedStations(
     const formattedName = linesLabel ? `${group.baseName}(${linesLabel})` : group.baseName;
     const distanceM = Math.round(group.minDistanceM);
     const computedWalk = Math.max(1, Math.round(distanceM / WALK_M_PER_MIN));
-    const walkMinutes = group.explicitWalkMin ?? computedWalk;
+    const walkMinutes = distanceM > 0 ? computedWalk : (group.explicitWalkMin ?? computedWalk);
 
     merged.push({
       baseName: group.baseName,

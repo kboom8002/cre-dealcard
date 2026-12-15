@@ -138,7 +138,22 @@ export async function POST(req: NextRequest) {
       return handleArchiveThreadAction({ action, userId, buildingId, threadId });
     }
     if (REVOKE_ACTIONS.has(action)) {
-      return handleLinkRevokeAction({ action, userId, isAdmin, threadId, shareToken, body, buildingId });
+      const normalizedBody =
+        (action === 'revoke_link' || action === 'revoke') &&
+        shareToken &&
+        body?.scope !== 'building' &&
+        !body?.scope
+          ? { ...body, scope: 'thread' }
+          : body;
+      return handleLinkRevokeAction({
+        action,
+        userId,
+        isAdmin,
+        threadId,
+        shareToken,
+        body: normalizedBody,
+        buildingId,
+      });
     }
     if (CORRECTION_ACTIONS.has(action)) {
       return handleCorrectionNoticeAction({ action, userId, isAdmin, buildingId, threadId, body });

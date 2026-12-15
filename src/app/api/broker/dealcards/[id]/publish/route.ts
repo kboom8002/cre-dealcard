@@ -6,6 +6,11 @@ import { assertBuildingOwner } from '@/lib/authz/assert-owner';
 import { assertPublishable } from '@/lib/legal/publish-gate';
 import { evaluateDealCardPublishContent } from '@/lib/deal-card/publish-content-gate';
 import {
+  checkPublishRevisionConflict,
+  verifyLinkedImAreaForPublish,
+} from '@/lib/deal-card/area-band-reconcile';
+import type { Card4Data } from '@/lib/deal-card/card4-schema';
+import {
   assertLegacyOrDbOwnership,
   buildSanitizedDealCardPublicSnapshot,
   getWorkspaceItemByAnyId,
@@ -432,6 +437,57 @@ export async function POST(
           ...(contentGate.violations ? { violations: contentGate.violations } : {}),
         },
         { status: contentGate.status }
+      );
+    }
+
+    if (wsItem) {
+      const serverDraftCard4 = (
+        (wsItem.draftPayload as Record<string, unknown> | null)?.card4 ??
+        (wsItem.publishedSnapshot as Record<string, unknown> | null)?.card4
+      ) as Partial<Card4Data> | undefined;
+      const revCheck = checkPublishRevisionConflict({
+        expectedVersion: reqBody?.expectedVersion,
+        expectedCard4Hash: reqBody?.expectedCard4Hash ?? reqBody?.card4Hash,
+        currentVersion: wsItem.version,
+        currentCard4: serverDraftCard4 ?? null,
+        currentDocHash: wsItem.docHash,
+      });
+      if (revCheck.conflict) {
+        return NextResponse.json(
+          {
+            ok: false,
+            code: 'VERSION_CONFLICT',
+            conflict: true,
+            ...(typeof revCheck.currentVersion === 'number'
+              ? { currentVersion: revCheck.currentVersion }
+              : {}),
+            error:
+              revCheck.reason ||
+              '다른 화면에서 먼저 수정되어 이전 검수본을 발행할 수 없습니다. 최신 판을 다시 확인해 주세요.',
+          },
+          { status: 409 }
+        );
+      }
+    }
+
+    const areaGate = await verifyLinkedImAreaForPublish({
+      supabase,
+      userId: user!.id,
+      isAdmin: guard.role === 'admin',
+      buildingId: targetBuildingId,
+      card4: wsExistingCard4 as Partial<Card4Data> | undefined,
+      wsItem,
+      quickImRecord: getQuickImRecord(targetBuildingId) || getQuickImRecord(dealcardId),
+    });
+    if (!areaGate.ok) {
+      return NextResponse.json(
+        {
+          ok: false,
+          code: areaGate.code,
+          error: areaGate.error,
+          areaResult: areaGate.areaResult,
+        },
+        { status: areaGate.status }
       );
     }
 

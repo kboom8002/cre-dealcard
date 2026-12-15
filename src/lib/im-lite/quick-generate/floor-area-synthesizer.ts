@@ -525,8 +525,14 @@ export function buildMappedFloorLeasesAndVacancy(params: {
             ...(firstContractVal ? { first_contract_date: firstContractVal } : {}),
             deposit_manwon: depMan,
             deposit_krw: depMan * 10000,
+            ...(r.depositInputState || r.deposit_input_state
+              ? { deposit_input_state: r.depositInputState ?? r.deposit_input_state }
+              : {}),
             rent_manwon: rentMan,
             rent_krw: rentMan * 10000,
+            ...(r.monthlyRentInputState || r.monthly_rent_input_state
+              ? { monthly_rent_input_state: r.monthlyRentInputState ?? r.monthly_rent_input_state }
+              : {}),
             mgmt_fee_manwon: mgmtMan,
             lease_state: leaseStateLabel,
             is_vacant: isVacant,

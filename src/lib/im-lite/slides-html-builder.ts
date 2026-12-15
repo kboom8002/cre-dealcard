@@ -11,9 +11,14 @@ import { triageLandUseRegulations } from '@/lib/external/land-use-api';
 import { resolveCanonicalAxiosHighlights } from '@/lib/im-lite/axios-highlights-normalizer';
 import {
   extractImDisclosurePolicyFromBody,
+  maskImAddressInProse,
   maskImAddressToDong,
   maskImTenantDisplay,
 } from '@/domain/building/mobile-im/disclosure-policy';
+import {
+  buildDisclosureDenyTokens,
+  sanitizeTextWithDisclosurePolicy,
+} from '@/domain/building/mobile-im/export-leak-scanner';
 import type { InvestmentPosture } from '@/domain/ontology';
 
 type GalleryPhotoInput = Parameters<typeof planGallerySlides>[0][number];
@@ -141,21 +146,78 @@ export function buildSlidesHtmlExport(params: {
   const parcelCount = Number(ssot.parcel_count ?? (parcels.length > 0 ? parcels.length : 1)) || 1;
 
   const disclosurePolicy = extractImDisclosurePolicyFromBody(content);
+  const denyTokens = buildDisclosureDenyTokens({
+    docBody: content,
+    building,
+    title,
+    broker: {
+      office_address: brokerInfo.officeAddress,
+      phone: brokerInfo.phone,
+      company_name: brokerInfo.company,
+      display_name: brokerInfo.displayName,
+      representative_name: brokerInfo.representativeName,
+      registration_no: brokerInfo.licenseNumber,
+    },
+    policy: disclosurePolicy,
+  });
+  const maskAddrStr = (raw: string): string => {
+    if (!raw) return raw;
+    if (!disclosurePolicy.hideAddressDetail) {
+      return sanitizeTextWithDisclosurePolicy(raw, 'prose', disclosurePolicy, denyTokens);
+    }
+    return sanitizeTextWithDisclosurePolicy(
+      maskImAddressToDong(raw, disclosurePolicy),
+      'address',
+      disclosurePolicy,
+      denyTokens,
+    );
+  };
+  const maskProseStr = (raw: string): string =>
+    sanitizeTextWithDisclosurePolicy(
+      maskImAddressInProse(raw, disclosurePolicy),
+      'prose',
+      disclosurePolicy,
+      denyTokens,
+    );
+  const maskTitleStr = (raw: string): string =>
+    sanitizeTextWithDisclosurePolicy(raw, 'title', disclosurePolicy, denyTokens);
+  const maskCaptionStr = (raw: unknown, fallback = ''): string => {
+    const rawStr = typeof raw === 'string' ? raw : raw == null ? '' : String(raw);
+    const preMasked = maskProseStr(rawStr.replace(/_+/g, ' '));
+    const base = sanitizeSlidePhotoCaption(preMasked, fallback);
+    const cleaned = sanitizeTextWithDisclosurePolicy(
+      maskImAddressInProse(base, disclosurePolicy),
+      'caption',
+      disclosurePolicy,
+      denyTokens,
+    );
+    return cleaned || fallback;
+  };
+
   const rawAddr = ssot.address || content?.resolved_address || building?.address || '-';
-  const addr = maskImAddressToDong(
-    normalizeMultiLotAddressDisplay(String(rawAddr), parcelCount),
-    disclosurePolicy
+  const addr = maskAddrStr(
+    disclosurePolicy.hideAddressDetail
+      ? String(rawAddr)
+      : normalizeMultiLotAddressDisplay(String(rawAddr), parcelCount),
   );
   const rawRoadAddr = String(ssot.road_address || br.newPlatPlc || '').trim();
   const roadAddr = disclosurePolicy.hideAddressDetail
-    ? maskImAddressToDong(rawRoadAddr, disclosurePolicy)
+    ? maskAddrStr(rawRoadAddr)
     : rawRoadAddr;
-  const jibunAddr = maskImAddressToDong(
-    normalizeMultiLotAddressDisplay(
-      String(ssot.jibun_address || lup.ldCodeNm || rawAddr || '-'),
-      parcelCount
-    ),
-    disclosurePolicy
+  const displayAddrLine =
+    roadAddr &&
+    roadAddr !== addr &&
+    roadAddr !== '상세 위치 비공개' &&
+    !addr.startsWith(roadAddr)
+      ? `${addr} (${roadAddr})`
+      : addr;
+  const jibunAddr = maskAddrStr(
+    disclosurePolicy.hideAddressDetail
+      ? String(ssot.jibun_address || lup.ldCodeNm || rawAddr || '-')
+      : normalizeMultiLotAddressDisplay(
+          String(ssot.jibun_address || lup.ldCodeNm || rawAddr || '-'),
+          parcelCount
+        ),
   );
 
   const askManwon = Number(ssot.asking_price_manwon ?? content?.askingPriceManwon ?? 0);
@@ -207,14 +269,19 @@ export function buildSlidesHtmlExport(params: {
     content?.axiosHighlights,
     hero?.keyPoints
   );
-  const points =
+  const points = (
     canonicalPoints && canonicalPoints.length > 0
       ? canonicalPoints
       : [
           { headline: `${zoning !== '-' ? zoning : '핵심 권역'} 입지 여건`, brief: '', tone: 'amber' as const },
           { headline: grossYieldNum > 0 ? `현행 임대수익률 ${grossYield}` : '임차 구성 현황', brief: '', tone: 'sky' as const },
           { headline: landSqm > 0 ? `대지 ${(landSqm * 0.3025).toFixed(1)}평 규모 자산` : '토지·건물 일괄 매각', brief: '', tone: 'mint' as const },
-        ];
+        ]
+  ).map((pt) => ({
+    ...pt,
+    headline: maskProseStr(String(pt.headline || '')),
+    brief: pt.brief ? maskProseStr(String(pt.brief)) : '',
+  }));
 
   const rawPhotos: any[] =
     Array.isArray(content?.photos_v2) && content.photos_v2.length > 0
@@ -227,7 +294,7 @@ export function buildSlidesHtmlExport(params: {
     .map((p, idx) => ({
       url: String(p.url).trim(),
       category: (p.category || (idx === 0 ? 'exterior' : 'interior')) as any,
-      caption: sanitizeSlidePhotoCaption(p.caption || p.name, ''),
+      caption: maskCaptionStr(p.caption || p.name, ''),
       isHero: Boolean(p.isHero ?? idx === 0),
       ...(p.role ? { role: p.role } : {}),
     }));
@@ -311,7 +378,11 @@ export function buildSlidesHtmlExport(params: {
 
   const bodySlidesHtml: Array<(slideNo: string) => string> = [];
   const docDate = (generatedAt || new Date().toISOString()).slice(0, 10).replace(/-/g, '.');
-  const cleanTitle = deduplicateCoverTitleRegions(title || ssot.building_name || '투자설명서');
+  const rawTitleCandidate = title || ssot.building_name || '투자설명서';
+  const maskedTitleBase = disclosurePolicy.hideAddressDetail
+    ? maskTitleStr(rawTitleCandidate) || `${addr !== '-' ? `${addr} ` : ''}상업용 빌딩`.trim()
+    : rawTitleCandidate;
+  const cleanTitle = deduplicateCoverTitleRegions(maskedTitleBase || '투자설명서');
   const titleWithMeta =
     /\([^)]*(?:억|만|협의)[^)]*\)/.test(cleanTitle) || askPrice === '가격 협의'
       ? cleanTitle
@@ -350,7 +421,7 @@ export function buildSlidesHtmlExport(params: {
 
   // ── 02 물건 개요 (Property Overview) ──
   const rawOverviewRows: Array<[string, string]> = [
-    ['소재지', roadAddr && roadAddr !== addr ? `${addr} (${roadAddr})` : addr],
+    ['소재지', displayAddrLine],
     ['대지면적', landSqm > 0 ? `${landSqm.toLocaleString()}㎡ (${(landSqm * 0.3025).toFixed(1)}평)` : ''],
     ['연면적', gfaSqm > 0 ? `${gfaSqm.toLocaleString()}㎡ (${(gfaSqm * 0.3025).toFixed(1)}평)` : ''],
     ['용도지역 / 지목', [zoning !== '-' ? zoning : '', jimok].filter(Boolean).join(' · ')],
@@ -440,7 +511,7 @@ export function buildSlidesHtmlExport(params: {
           Number(poiCounts?.busStop || 0) > 0 ? ` · 버스정류장 ${Number(poiCounts.busStop)}개소` : ''
         } 분포`
       : '주변 업무·근린상업 시설 및 생활 편의 인프라 인접 권역';
-  const locNote = String(content?.broker_extras?.location_note || '').trim();
+  const locNote = maskProseStr(String(content?.broker_extras?.location_note || '').trim());
 
   const mergedStationsForHtml = mergeSubwayLinesFromSpots(
     nearestSt,
@@ -468,7 +539,7 @@ export function buildSlidesHtmlExport(params: {
         });
 
   const locSpecRows: Array<[string, string]> = [
-    ['소재지', roadAddr && roadAddr !== addr ? `${addr} (${roadAddr})` : addr],
+    ['소재지', displayAddrLine],
     ['대중교통', stLine || '인근 주요 간선도로 및 대중교통 정류장 이용이 편리한 입지'],
     ['배후·상권', poiLine],
     ...(locNote ? [['중개사 입지 메모', locNote] as [string, string]] : []),
@@ -483,7 +554,7 @@ export function buildSlidesHtmlExport(params: {
             locationMapSrc
               ? `<div class="media-frame">
                   <img src="${escapeHtml(locationMapSrc)}" alt="본건 위치도" crossorigin="anonymous" />
-                  <p class="sub-note" style="margin-top:6px;">대상지 위치도 (${escapeHtml(roadAddr || addr)})</p>
+                  <p class="sub-note" style="margin-top:6px;">대상지 위치도 (${escapeHtml(addr)})</p>
                 </div>`
               : ''
           }
@@ -511,7 +582,7 @@ export function buildSlidesHtmlExport(params: {
                         <span style="font-size:13.5px;font-weight:800;color:#0F172A;">${escapeHtml(String(sig.label || ''))}</span>
                         <span style="background:${meta.pillBg};color:${meta.pillText};font-size:12px;font-weight:800;padding:2px 8px;border-radius:999px;white-space:nowrap;">${escapeHtml(String(sig.grade || '양호'))} ${meta.dots}</span>
                       </div>
-                      <div style="font-size:12.5px;color:#334155;font-weight:600;">${escapeHtml(String(sig.basis || ''))}${sig.isManual ? ' · 중개사 지정' : ''}</div>
+                      <div style="font-size:12.5px;color:#334155;font-weight:600;">${escapeHtml(maskProseStr(String(sig.basis || '')))}${sig.isManual ? ' · 중개사 지정' : ''}</div>
                     </div>`;
                   })
                   .join('')}
@@ -551,7 +622,7 @@ export function buildSlidesHtmlExport(params: {
     officialPriceSqm > 0
       ? `${officialPriceSqm.toLocaleString()}원/㎡ (평당 약 ${Math.round((officialPriceSqm * 3.305785) / 10000).toLocaleString()}만원)`
       : '국토교통부 개별공시지가 고시 기준';
-  const rawOtherLaws = String(lup?.etcLawAreaDstrcNm || content?.broker_extras?.regulation_note || '').trim();
+  const rawOtherLaws = maskProseStr(String(lup?.etcLawAreaDstrcNm || content?.broker_extras?.regulation_note || '').trim());
   const triagedLaws = triageLandUseRegulations(rawOtherLaws);
   const otherLawsHtml =
     triagedLaws.primaryText || triagedLaws.secondaryText
@@ -632,7 +703,7 @@ export function buildSlidesHtmlExport(params: {
       const bodyRows = chunk
         .map((r: any) => {
           const floor = escapeHtml(String(r.floor ?? '-'));
-          const tenant = escapeHtml(maskImTenantDisplay(r, disclosurePolicy, '-'));
+          const tenant = escapeHtml(maskProseStr(maskImTenantDisplay(r, disclosurePolicy, '-')));
           const dep = Number(r.deposit_manwon ?? r.depositManwon ?? 0);
           const rent = Number(r.rent_manwon ?? r.monthlyRentManwon ?? 0);
           const mgmt = Number(r.mgmt_fee_manwon ?? r.managementFeeManwon ?? 0);
@@ -794,7 +865,7 @@ export function buildSlidesHtmlExport(params: {
                 .slice(0, 8)
                 .map(
                   (c: any) => `<tr>
-                <td style="text-align:left;font-weight:700;">${escapeHtml(String(c.address || c.name || '-'))}</td>
+                <td style="text-align:left;font-weight:700;">${escapeHtml(c.address ? maskAddrStr(String(c.address)) : maskProseStr(String(c.name || '-')))}</td>
                 <td>${escapeHtml(String(c.deal_date || c.dealDate || '-'))}</td>
                 <td>${escapeHtml(String(c.zoning || '-'))}</td>
                 <td>${Number(c.land_area_sqm || 0) > 0 ? `${Number(c.land_area_sqm).toLocaleString()}㎡` : '-'}</td>
@@ -824,7 +895,7 @@ export function buildSlidesHtmlExport(params: {
               ${gSpec.photos
                 .slice(0, 6)
                 .map((p, idx) => {
-                  const cleanCap = sanitizeSlidePhotoCaption(p.caption, `${gSpec.title} ${idx + 1}`);
+                  const cleanCap = maskCaptionStr(p.caption, `${gSpec.title} ${idx + 1}`);
                   return `
                 <div>
                   <img src="${escapeHtml(String(p.url || ''))}" alt="${escapeHtml(cleanCap)}" style="height:${imgHeight}px;" crossorigin="anonymous" />
@@ -858,8 +929,8 @@ export function buildSlidesHtmlExport(params: {
   const cleanLicenseValue = String(brokerInfo.licenseNumber || '')
     .replace(/^\s*등록번호\s*[:：]?\s*/i, '')
     .trim();
-  const handoverLine = String(content?.handover_note ?? ssot?.handover_note ?? '').trim();
-  const closingLine = String(content?.closingLine ?? content?.closing_line ?? ssot?.closing_line ?? '').trim();
+  const handoverLine = maskProseStr(String(content?.handover_note ?? ssot?.handover_note ?? '').trim());
+  const closingLine = maskProseStr(String(content?.closingLine ?? content?.closing_line ?? ssot?.closing_line ?? '').trim());
 
   bodySlidesHtml.push((slideNo) => `
     <section class="im-slide-page" data-slide-key="closing">
@@ -967,7 +1038,7 @@ export function buildSlidesHtmlExport(params: {
     <div style="font-size:15px;font-weight:800;letter-spacing:0.16em;color:#F59E0B;">INVESTMENT MEMORANDUM</div>
     <div>
       <h1 style="font-size:40px;font-weight:900;line-height:1.28;margin-bottom:16px;">${escapeHtml(titleWithMeta)}</h1>
-      <p style="font-size:19px;color:#CBD5E1;">${escapeHtml(roadAddr && roadAddr !== addr ? `${addr} (${roadAddr})` : addr)}</p>
+      <p style="font-size:19px;color:#CBD5E1;">${escapeHtml(displayAddrLine)}</p>
       <p style="font-size:22px;font-weight:800;color:#FDE68A;margin-top:16px;">매매 희망가 ${escapeHtml(String(askPrice))}</p>
     </div>
     <div style="display:flex;justify-content:space-between;align-items:flex-end;border-top:1px solid #334155;padding-top:18px;font-size:15px;color:#E2E8F0;">

@@ -171,29 +171,68 @@ function resolveAccessibleFocusCandidate(
   return containerEl;
 }
 
-function scrollIntoSafeVisibleZone(targetEl: HTMLElement): void {
-  if (typeof targetEl.scrollIntoView === "function") {
-    targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+function computeSafeVisibleVerticalBounds(viewportHeight: number): {
+  safeTop: number;
+  safeBottom: number;
+} {
+  let safeTop = 14;
+  let safeBottom = viewportHeight - 14;
+  if (typeof document === "undefined") {
+    return { safeTop, safeBottom };
   }
-  if (typeof window === "undefined" || typeof document === "undefined") return;
 
-  const topBar =
-    document.querySelector<HTMLElement>('[data-testid="workspace-topbar"]') ||
-    document.querySelector<HTMLElement>("header");
-  const bottomBar =
-    document.querySelector<HTMLElement>('[data-testid="workspace-bottom-nav"]') ||
-    document.querySelector<HTMLElement>('[data-testid="workspace-primary-action-bar"]');
+  const topSelectors = [
+    '[data-testid="workspace-topbar"]',
+    "header",
+    '[data-testid="newsletter-step-tabs"]',
+    '[data-testid="im-step-tabs"]',
+    '[data-testid="workspace-col-editor"] .sticky.top-0',
+    '[data-testid="workspace-editor-scroll"] .sticky',
+  ];
+  for (const sel of topSelectors) {
+    const els = document.querySelectorAll<HTMLElement>(sel);
+    for (const el of els) {
+      if (el.closest('.hidden, [aria-hidden="true"]')) continue;
+      const r = el.getBoundingClientRect();
+      if (r.height > 0 && r.top >= -4 && r.bottom <= viewportHeight * 0.5) {
+        safeTop = Math.max(safeTop, r.bottom + 14);
+      }
+    }
+  }
 
+  const bottomSelectors = [
+    '[data-testid="workspace-bottom-nav"]',
+    '[data-testid="workspace-primary-action-bar"]',
+    '[data-testid="workspace-primary-action-mirror"]',
+    '[data-testid="workspace-compact-inline-primary-action"]',
+    '[data-testid="workspace-primary-action-container"]',
+    '[data-testid="newsletter-sticky-action-bar"]',
+    '[data-testid="public-dealcard-sticky-cta"]',
+    '[data-testid="workspace-col-editor"] .sticky.bottom-0',
+  ];
+  for (const sel of bottomSelectors) {
+    const els = document.querySelectorAll<HTMLElement>(sel);
+    for (const el of els) {
+      if (el.closest('.hidden, [aria-hidden="true"]')) continue;
+      const cs =
+        typeof window !== "undefined" && typeof window.getComputedStyle === "function"
+          ? window.getComputedStyle(el)
+          : null;
+      if (cs && (cs.display === "none" || cs.visibility === "hidden")) continue;
+      const r = el.getBoundingClientRect();
+      if (r.height > 0 && r.top >= viewportHeight * 0.45 && r.bottom >= viewportHeight - 28) {
+        safeBottom = Math.min(safeBottom, r.top - 14);
+      }
+    }
+  }
+
+  return { safeTop, safeBottom };
+}
+
+function adjustScrollWithinSafeZone(targetEl: HTMLElement): void {
+  if (typeof window === "undefined") return;
   const viewportHeight = window.innerHeight || 844;
-  const topRect = topBar?.getBoundingClientRect();
-  const bottomRect = bottomBar?.getBoundingClientRect();
-  const safeTop =
-    topRect && topRect.height > 0 && topRect.top <= 4 ? topRect.bottom + 12 : 12;
-  const safeBottom =
-    bottomRect && bottomRect.height > 0 && bottomRect.bottom >= viewportHeight - 4
-      ? bottomRect.top - 12
-      : viewportHeight - 12;
-
+  const { safeTop, safeBottom } = computeSafeVisibleVerticalBounds(viewportHeight);
   const targetRect = targetEl.getBoundingClientRect();
   if (targetRect.height <= 0 || safeBottom <= safeTop) return;
 
@@ -206,12 +245,44 @@ function scrollIntoSafeVisibleZone(targetEl: HTMLElement): void {
       window.scrollBy(0, delta);
     }
   } else if (targetRect.bottom > safeBottom) {
-    const delta = targetRect.bottom - safeBottom;
+    const desiredShift = targetRect.bottom - safeBottom;
+    // Never push the top edge of a tall element above safeTop
+    const maxSafeShift = Math.max(0, targetRect.top - safeTop);
+    const delta = Math.min(desiredShift, maxSafeShift || desiredShift);
     if (scrollParent) {
       scrollParent.scrollTop += delta;
     } else if (typeof window.scrollBy === "function") {
       window.scrollBy(0, delta);
     }
+  }
+}
+
+function scrollIntoSafeVisibleZone(targetEl: HTMLElement): void {
+  if (typeof targetEl.scrollIntoView === "function") {
+    // Immediate positioning ensures synchronous & next-frame obstacle measurement uses real post-scroll geometry
+    targetEl.scrollIntoView({ behavior: "auto", block: "center" });
+  }
+  if (typeof window === "undefined" || typeof document === "undefined") return;
+
+  adjustScrollWithinSafeZone(targetEl);
+
+  const scrollParent = targetEl.closest<HTMLElement>(".overflow-y-auto");
+  let userScrolledAfterJump = false;
+  const markUserScrolled = () => {
+    userScrolledAfterJump = true;
+  };
+  const listenerTarget: EventTarget = scrollParent || window;
+  listenerTarget.addEventListener("wheel", markUserScrolled, { passive: true, once: true });
+  listenerTarget.addEventListener("touchstart", markUserScrolled, { passive: true, once: true });
+
+  if (typeof window.requestAnimationFrame === "function") {
+    window.requestAnimationFrame(() => {
+      listenerTarget.removeEventListener("wheel", markUserScrolled);
+      listenerTarget.removeEventListener("touchstart", markUserScrolled);
+      if (!userScrolledAfterJump && targetEl.isConnected) {
+        adjustScrollWithinSafeZone(targetEl);
+      }
+    });
   }
 }
 

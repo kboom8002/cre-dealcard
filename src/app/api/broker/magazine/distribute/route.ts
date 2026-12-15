@@ -60,7 +60,24 @@ export async function POST(req: NextRequest) {
     }
 
     const action = typeof body.action === "string" ? body.action : undefined;
-    const editionId = typeof body.editionId === "string" && body.editionId ? body.editionId : undefined;
+    const editionId = typeof body.editionId === "string" && body.editionId.trim() ? body.editionId.trim() : undefined;
+    const batchId = typeof body.batchId === "string" && body.batchId.trim() ? body.batchId.trim() : undefined;
+    const scheduleKey =
+      typeof body.scheduleKey === "string" && body.scheduleKey.trim()
+        ? body.scheduleKey.trim()
+        : undefined;
+    const approvalPlanKey =
+      typeof body.approvalPlanKey === "string" && body.approvalPlanKey.trim()
+        ? body.approvalPlanKey.trim()
+        : typeof body.expectedApprovalPlanKey === "string" && body.expectedApprovalPlanKey.trim()
+          ? body.expectedApprovalPlanKey.trim()
+          : undefined;
+    const expectedUpdatedAt =
+      typeof body.expectedUpdatedAt === "string" && body.expectedUpdatedAt.trim()
+        ? body.expectedUpdatedAt.trim()
+        : typeof body.confirmedServerUpdatedAt === "string" && body.confirmedServerUpdatedAt.trim()
+          ? body.confirmedServerUpdatedAt.trim()
+          : undefined;
     const clientRequestId =
       typeof body.clientRequestId === "string" && body.clientRequestId.trim()
         ? body.clientRequestId.trim()
@@ -68,40 +85,107 @@ export async function POST(req: NextRequest) {
     const supabase = createServiceClient();
 
     if (action === "cancel_schedule") {
-      if (editionId) {
-        const ownRow = await assertOwnsRow<{ id: string }>(supabase, "magazine_editions", editionId, ctx, {
-          select: "id",
-        });
-        if (!ownRow) return notFoundResponse();
+      if (!editionId) {
+        return jsonError(
+          "EDITION_ID_REQUIRED",
+          "예약 발송을 취소할 에디션 ID가 필요합니다.",
+          400,
+        );
       }
-      let cancelQ = supabase
-        .from(DISPATCH_LEDGER_TABLE)
-        .delete()
-        .in("broker_id", ctx.brokerKeys)
-        .eq("status", "retryable")
-        .eq("blocked_reason", "SCHEDULED_0830");
-      if (editionId) {
-        cancelQ = cancelQ.eq("edition_id", editionId);
-      }
-      const { data: cancelledRows, error: cancelErr, count: cancelledRawCount } = await cancelQ.select("id");
-      if (cancelErr) {
-        if (
-          isMissingLedgerColumn(cancelErr) ||
-          cancelErr.code === "42P01" ||
-          cancelErr.code === "PGRST205"
-        ) {
-          return jsonError("SCHEDULE_UNAVAILABLE", "예약 발송 대기열 스키마가 준비되지 않았습니다.", 503);
+      const ownRow = await assertOwnsRow<{ id: string }>(supabase, "magazine_editions", editionId, ctx, {
+        select: "id",
+      });
+      if (!ownRow) return notFoundResponse();
+
+      let cancelledCount = 0;
+      if (batchId || scheduleKey) {
+        const { data: schedRows, error: schedQueryErr } = await supabase
+          .from(DISPATCH_LEDGER_TABLE)
+          .select("id, idempotency_key, payload")
+          .in("broker_id", ctx.brokerKeys)
+          .eq("status", "retryable")
+          .eq("blocked_reason", "SCHEDULED_0830")
+          .eq("edition_id", editionId);
+        if (schedQueryErr) {
+          if (
+            isMissingLedgerColumn(schedQueryErr) ||
+            schedQueryErr.code === "42P01" ||
+            schedQueryErr.code === "PGRST205"
+          ) {
+            return jsonError("SCHEDULE_UNAVAILABLE", "예약 발송 대기열 스키마가 준비되지 않았습니다.", 503);
+          }
+          throw new Error(`예약 발송 취소 조회 실패: ${schedQueryErr.message}`);
         }
-        throw new Error(`예약 발송 취소 실패: ${cancelErr.message}`);
+        const matchedIds = (Array.isArray(schedRows) ? schedRows : [])
+          .filter((raw) => {
+            if (!raw || typeof raw !== "object") return false;
+            const rec = raw as {
+              id?: unknown;
+              idempotency_key?: unknown;
+              payload?: Record<string, unknown> | null;
+            };
+            const p = rec.payload && typeof rec.payload === "object" ? rec.payload : null;
+            const batchOk = !batchId || p?.batchId === batchId;
+            const schedOk =
+              !scheduleKey ||
+              p?.scheduleKey === scheduleKey ||
+              p?.editionKey === scheduleKey ||
+              (typeof rec.idempotency_key === "string" &&
+                rec.idempotency_key.startsWith(scheduleKey));
+            return batchOk && schedOk && typeof rec.id === "string";
+          })
+          .map((raw) => (raw as { id: string }).id);
+
+        if (matchedIds.length > 0) {
+          const { data: delRows, error: delErr, count: delRawCount } = await supabase
+            .from(DISPATCH_LEDGER_TABLE)
+            .delete()
+            .in("id", matchedIds)
+            .eq("edition_id", editionId)
+            .eq("status", "retryable")
+            .eq("blocked_reason", "SCHEDULED_0830")
+            .select("id");
+          if (delErr) {
+            throw new Error(`예약 발송 취소 실패: ${delErr.message}`);
+          }
+          cancelledCount = Array.isArray(delRows)
+            ? delRows.length
+            : typeof delRawCount === "number"
+              ? delRawCount
+              : matchedIds.length;
+        }
+      } else {
+        const { data: cancelledRows, error: cancelErr, count: cancelledRawCount } = await supabase
+          .from(DISPATCH_LEDGER_TABLE)
+          .delete()
+          .in("broker_id", ctx.brokerKeys)
+          .eq("status", "retryable")
+          .eq("blocked_reason", "SCHEDULED_0830")
+          .eq("edition_id", editionId)
+          .select("id");
+        if (cancelErr) {
+          if (
+            isMissingLedgerColumn(cancelErr) ||
+            cancelErr.code === "42P01" ||
+            cancelErr.code === "PGRST205"
+          ) {
+            return jsonError("SCHEDULE_UNAVAILABLE", "예약 발송 대기열 스키마가 준비되지 않았습니다.", 503);
+          }
+          throw new Error(`예약 발송 취소 실패: ${cancelErr.message}`);
+        }
+        cancelledCount = Array.isArray(cancelledRows)
+          ? cancelledRows.length
+          : typeof cancelledRawCount === "number"
+            ? cancelledRawCount
+            : 0;
       }
-      const cancelledCount = Array.isArray(cancelledRows)
-        ? cancelledRows.length
-        : typeof cancelledRawCount === "number"
-          ? cancelledRawCount
-          : 0;
+
       return NextResponse.json({
         ok: true,
         success: true,
+        editionId,
+        ...(batchId ? { batchId } : {}),
+        ...(scheduleKey ? { scheduleKey } : {}),
         cancelled: cancelledCount,
         message:
           cancelledCount > 0
@@ -125,29 +209,34 @@ export async function POST(req: NextRequest) {
       return jsonError("BAD_REQUEST", "target은 all, buyer, seller 중 하나여야 합니다.", 400);
     }
 
-    // 소유한 에디션만 대상 (불일치는 404) + 발행 여부 확인 + 정본 발행일(issueDate) 도출
+    // 소유한 에디션만 대상 (불일치는 404) + 발행 여부 확인 + 정본 발행일(issueDate) 도출 + G05 승인판 검증
     let published: boolean | null = null;
+    let editionUpdatedAt: string | null = null;
     if (editionId) {
       let row = await assertOwnsRow<{
         id: string;
         status: string;
+        title?: string | null;
         issue_date?: string | null;
         published_at?: string | null;
+        updated_at?: string | null;
         content?: Record<string, unknown> | null;
       }>(supabase, "magazine_editions", editionId, ctx, {
-        select: "id, status, issue_date, published_at, content",
+        select: "id, status, title, issue_date, published_at, updated_at, content",
       });
       if (!row) {
         row = await assertOwnsRow<{
           id: string;
           status: string;
+          title?: string | null;
           content?: Record<string, unknown> | null;
         }>(supabase, "magazine_editions", editionId, ctx, {
-          select: "id, status, content",
+          select: "id, status, title, content",
         });
       }
       if (!row) return notFoundResponse();
       published = row.status === "published";
+      editionUpdatedAt = typeof row.updated_at === "string" ? row.updated_at : null;
       // P2-2: 발행되지 않은(초안·검토 대기) 에디션은 발송하지 않는다 — 수신자 링크가 빈 페이지/이전 호를 가리키게 된다.
       if (!published) {
         return jsonError("EDITION_NOT_PUBLISHED", "발행되지 않은 에디션은 발송할 수 없습니다. 먼저 발행해 주세요.", 409);
@@ -156,6 +245,39 @@ export async function POST(req: NextRequest) {
         row.content && typeof row.content === "object" && !Array.isArray(row.content)
           ? (row.content as Record<string, unknown>)
           : null;
+      if (expectedUpdatedAt && editionUpdatedAt && editionUpdatedAt !== expectedUpdatedAt) {
+        return jsonError(
+          "EDITION_REVISION_CONFLICT",
+          "에디션이 수정되어 최신 원고 판을 다시 확인한 뒤 발송해 주세요.",
+          409,
+        );
+      }
+      if (approvalPlanKey) {
+        const serverPlanKey =
+          (typeof rowContent?.approvalPlanKey === "string" && rowContent.approvalPlanKey.trim()) ||
+          (typeof rowContent?.approval_plan_key === "string" && rowContent.approval_plan_key.trim()) ||
+          (typeof rowContent?.revisionKey === "string" && rowContent.revisionKey.trim()) ||
+          null;
+        if (serverPlanKey && serverPlanKey !== approvalPlanKey) {
+          return jsonError(
+            "APPROVAL_PLAN_STALE",
+            "승인된 원고 판이 최신 내용과 달라 발송을 중단했습니다.",
+            409,
+          );
+        }
+        if (
+          typeof row.title === "string" &&
+          row.title.trim() &&
+          title.trim() &&
+          row.title.trim() !== title.trim()
+        ) {
+          return jsonError(
+            "APPROVAL_PLAN_STALE",
+            "승인 후 에디션 제목이 변경되어 발송을 중단했습니다.",
+            409,
+          );
+        }
+      }
       const canonicalDbDate =
         (typeof rowContent?.issueDate === "string" && parseIssueDate(rowContent.issueDate)
           ? rowContent.issueDate
@@ -210,14 +332,22 @@ export async function POST(req: NextRequest) {
       market_temp: marketTemp,
       date: issueDate,
       target,
+      ...(approvalPlanKey ? { approvalPlanKey } : {}),
+      ...(expectedUpdatedAt || editionUpdatedAt
+        ? { expectedEditionUpdatedAt: expectedUpdatedAt ?? editionUpdatedAt }
+        : {}),
+      ...(batchId ? { batchId } : {}),
+      ...(scheduleKey ? { scheduleKey } : {}),
+      ...(clientRequestId ? { clientRequestId } : {}),
     };
 
     const scheduleMorning = body.scheduleMorning === true;
     const forceAsync = body.async === true || scheduleMorning;
     const forceSync = body.sync === true && !scheduleMorning;
 
-    const idempotencyKey = clientRequestId
-      ? `${ctx.userId}:${editionId ?? issueDate}:${target}:${scheduleMorning ? "sched" : "now"}:${clientRequestId}`
+    const idempotencyToken = clientRequestId || approvalPlanKey || null;
+    const idempotencyKey = idempotencyToken
+      ? `${ctx.userId}:${editionId ?? issueDate}:${target}:${scheduleMorning ? "sched" : "now"}:${approvalPlanKey ?? ""}:${clientRequestId ?? "plan"}`
       : null;
 
     if (idempotencyKey) {
@@ -255,26 +385,48 @@ export async function POST(req: NextRequest) {
 
     if (useAsyncQueue) {
       let promotedScheduledCount = 0;
-      if (!scheduleMorning) {
-        // M-04: 08:30 예약 상태 행이 있다면 즉시 발송 워커 대상으로 승격한다.
+      if (!scheduleMorning && editionId && !batchId && !scheduleKey) {
+        // M-04 + G05: 같은 에디션·같은 세그먼트의 08:30 예약 행만 선택적으로 승격하며 타 에디션·타 배치는 절대 승격하지 않는다.
         const nowIso = new Date().toISOString();
-        let promoteQ = supabase
+        const { data: candidateSchedRows, error: schedSelErr } = await supabase
           .from(DISPATCH_LEDGER_TABLE)
-          .update({
-            status: "pending_worker",
-            next_attempt_at: nowIso,
-            blocked_reason: null,
-            updated_at: nowIso,
-          })
+          .select("id, payload")
           .in("broker_id", ctx.brokerKeys)
           .eq("status", "retryable")
-          .eq("blocked_reason", "SCHEDULED_0830");
-        if (editionId) {
-          promoteQ = promoteQ.eq("edition_id", editionId);
-        }
-        const { data: promotedRows, error: promoteErr } = await promoteQ.select("id");
-        if (!promoteErr && Array.isArray(promotedRows)) {
-          promotedScheduledCount = promotedRows.length;
+          .eq("blocked_reason", "SCHEDULED_0830")
+          .eq("edition_id", editionId);
+        if (!schedSelErr && Array.isArray(candidateSchedRows)) {
+          const matchingIds = candidateSchedRows
+            .filter((raw) => {
+              if (!raw || typeof raw !== "object") return false;
+              const rec = raw as { id?: unknown; payload?: Record<string, unknown> | null };
+              if (typeof rec.id !== "string") return false;
+              const p = rec.payload && typeof rec.payload === "object" ? rec.payload : null;
+              if (p?.batchId || p?.scheduleKey) return false;
+              if (target !== "all" && p?.targetSegment && p.targetSegment !== target) {
+                return false;
+              }
+              return true;
+            })
+            .map((raw) => (raw as { id: string }).id);
+          if (matchingIds.length > 0) {
+            const { data: promotedRows, error: promoteErr } = await supabase
+              .from(DISPATCH_LEDGER_TABLE)
+              .update({
+                status: "pending_worker",
+                next_attempt_at: nowIso,
+                blocked_reason: null,
+                updated_at: nowIso,
+              })
+              .in("id", matchingIds)
+              .eq("edition_id", editionId)
+              .eq("status", "retryable")
+              .eq("blocked_reason", "SCHEDULED_0830")
+              .select("id");
+            if (!promoteErr && Array.isArray(promotedRows)) {
+              promotedScheduledCount = promotedRows.length;
+            }
+          }
         }
       }
 
@@ -378,6 +530,22 @@ export async function POST(req: NextRequest) {
       };
     }
 
+    if (!result.ok && result.blockedReason) {
+      return {
+        status: 409,
+        body: {
+          ok: false,
+          success: false,
+          error: { code: result.blockedReason, message: result.message },
+          blocked: result.blockedReason,
+          message: result.message,
+          published,
+          sent: 0,
+          result,
+        },
+      };
+    }
+
     log.info(`[api/broker/magazine/distribute] Completed for broker ${ctx.slug}`, {
       sent: result.sent,
       recorded: result.recorded,
@@ -405,15 +573,73 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(outcome.body, { status: outcome.status });
     }
 
-    const promise = executeDispatch();
+    const runIdempotentDispatch = async (): Promise<{
+      status: number;
+      body: Record<string, unknown>;
+      fromPersistedLedger?: boolean;
+    }> => {
+      // G05: 인메모리 캐시 미스(응답 유실 재시도/콜드스타트) 시 영속 원장(activity_events) 멱등 조회
+      try {
+        const ledgerLookup = await supabase
+          .from("activity_events")
+          .select("metadata")
+          .eq("actor_id", ctx.userId)
+          .eq("event_type", "magazine_distribute_request")
+          .order("created_at", { ascending: false })
+          .limit(50);
+        if (!ledgerLookup.error && Array.isArray(ledgerLookup.data)) {
+          const hit = (ledgerLookup.data as Array<{ metadata?: Record<string, unknown> | null }>).find(
+            (r) => r?.metadata?.idempotency_key === idempotencyKey && r?.metadata?.response,
+          );
+          if (hit?.metadata?.response && typeof hit.metadata.response === "object") {
+            const persistedBody = hit.metadata.response as Record<string, unknown>;
+            const persistedStatus =
+              typeof hit.metadata.status === "number" ? hit.metadata.status : 200;
+            return {
+              status: persistedStatus,
+              body: { ...persistedBody, deduplicated: true },
+              fromPersistedLedger: true,
+            };
+          }
+        }
+      } catch {
+        // 테스트 목/스키마 미적용 시 인메모리 및 sendGate 원장 멱등성으로 계속 진행
+      }
+      return executeDispatch();
+    };
+
+    const promise = runIdempotentDispatch();
     INFLIGHT_DISTRIBUTE_REQUESTS.set(idempotencyKey, promise);
     try {
       const outcome = await promise;
-      RECENT_DISTRIBUTE_IDEMPOTENCY.set(idempotencyKey, {
-        ts: Date.now(),
-        status: outcome.status,
-        body: outcome.body,
-      });
+      if (outcome.status < 500) {
+        RECENT_DISTRIBUTE_IDEMPOTENCY.set(idempotencyKey, {
+          ts: Date.now(),
+          status: outcome.status,
+          body: outcome.body,
+        });
+        if (!outcome.fromPersistedLedger) {
+          try {
+            await supabase.from("activity_events").insert({
+              actor_id: ctx.userId,
+              actor_role: "broker",
+              event_type: "magazine_distribute_request",
+              entity_type: "magazine_editions",
+              metadata: {
+                broker_id: ctx.slug,
+                edition_id: editionId ?? null,
+                idempotency_key: idempotencyKey,
+                client_request_id: clientRequestId ?? null,
+                approval_plan_key: approvalPlanKey ?? null,
+                status: outcome.status,
+                response: outcome.body,
+              },
+            });
+          } catch {
+            // ignore ledger insert errors on mocks without activity_events
+          }
+        }
+      }
       return NextResponse.json(outcome.body, { status: outcome.status });
     } finally {
       INFLIGHT_DISTRIBUTE_REQUESTS.delete(idempotencyKey);

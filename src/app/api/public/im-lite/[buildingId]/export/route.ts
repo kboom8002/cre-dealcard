@@ -19,6 +19,17 @@ import {
   verifyShareLinkToken,
 } from '@/lib/security/share-link-tokens';
 import {
+  extractImDisclosurePolicyFromBody,
+  maskImAddressInProse,
+  maskImAddressToDong,
+} from '@/domain/building/mobile-im/disclosure-policy';
+import {
+  buildDisclosureDenyTokens,
+  buildExportLeakBlockedPayload,
+  sanitizeTextWithDisclosurePolicy,
+  scanHtmlForLeaks,
+} from '@/domain/building/mobile-im/export-leak-scanner';
+import {
   allowDealPublicMemoryFallback,
   buildGovernanceUnavailableResponse,
   buildLinkRevokedResponse,
@@ -210,6 +221,49 @@ function buildHtmlExport({
     return '#2563eb';
   };
 
+  const disclosurePolicy = extractImDisclosurePolicyFromBody(content);
+  const denyTokens = buildDisclosureDenyTokens({
+    docBody: content,
+    building,
+    title,
+    broker: {
+      office_address: brokerInfo.officeAddress,
+      phone: brokerInfo.phone,
+      company_name: brokerInfo.company,
+      display_name: brokerInfo.displayName,
+      representative_name: brokerInfo.representativeName,
+      registration_no: brokerInfo.licenseNumber,
+    },
+    policy: disclosurePolicy,
+  });
+  const maskProse = (s: string): string => {
+    let out = sanitizeTextWithDisclosurePolicy(
+      maskImAddressInProse(s, disclosurePolicy),
+      'prose',
+      disclosurePolicy,
+      denyTokens,
+    );
+    if (disclosurePolicy.hideTenantNames && denyTokens.tenantNameTokens.length > 0) {
+      for (const tName of denyTokens.tenantNameTokens) {
+        if (tName.length >= 2 && out.includes(tName)) {
+          out = out.split(tName).join('임차업종');
+        }
+      }
+    }
+    return out;
+  };
+  const maskAddr = (s: string): string =>
+    sanitizeTextWithDisclosurePolicy(
+      maskImAddressToDong(s, disclosurePolicy),
+      'address',
+      disclosurePolicy,
+      denyTokens,
+    );
+  const safeTitle =
+    sanitizeTextWithDisclosurePolicy(title, 'title', disclosurePolicy, denyTokens) ||
+    maskAddr(String(content?.ssot_summary?.address || building?.area_signal || '')) ||
+    '투자설명서';
+
   const ssot = (content?.ssot_summary && typeof content.ssot_summary === 'object' ? content.ssot_summary : {}) as Record<string, any>;
   const askManwon = Number(ssot.asking_price_manwon ?? content?.asking_price_manwon ?? 0);
   const formattedSsotAsk =
@@ -219,7 +273,7 @@ function buildHtmlExport({
         : `${Math.round(askManwon).toLocaleString()}만 원`
       : '';
   const archetype = heroCard.assetType || ssot.main_purpose || ssot.main_usage || building?.asset_type || '상업용 빌딩';
-  const region = heroCard.areaSignal || ssot.area_signal || building?.area_signal || '핵심 권역';
+  const region = maskAddr(String(heroCard.areaSignal || ssot.area_signal || building?.area_signal || '핵심 권역'));
   const askingPrice = heroCard.askingPriceDisplay || formattedSsotAsk || building?.price_band || '별도문의';
   const grossYieldVal = Number(ssot.gross_yield_pct ?? heroCard.grossYieldPct ?? 0);
   const capRateVal = Number(ssot.cap_rate_pct ?? heroCard.capRateBase ?? content?.financials?.capRate?.base ?? content?.financials?.capRate ?? 0);
@@ -268,13 +322,15 @@ function buildHtmlExport({
     })
     .map(
       (s) => {
-        const mdText = s.markdown || s.content || s.narrative || '';
+        const rawMdText = s.markdown || s.content || s.narrative || '';
+        const mdText = maskProse(String(rawMdText));
         const badgeText = getConfidenceBadge(s.confidence, s.section_type, mdText);
         const confBadge = badgeText ? `<span class="confidence-badge">${badgeText}</span>` : '';
-        const boundaryNote = (s.boundary_note || s.confidence_note) ? `<div class="boundary-note">ℹ️ ${escapeHtml(s.boundary_note || s.confidence_note)}</div>` : '';
+        const rawBoundary = s.boundary_note || s.confidence_note;
+        const boundaryNote = rawBoundary ? `<div class="boundary-note">ℹ️ ${escapeHtml(maskProse(String(rawBoundary)))}</div>` : '';
         return `<section class="im-section">
   <div class="section-header">
-    <h2>${escapeHtml(s.title)} ${confBadge}</h2>
+    <h2>${escapeHtml(maskProse(String(s.title || '')))} ${confBadge}</h2>
   </div>
   <div class="section-content">${markdownToHtml(mdText)}</div>
   ${boundaryNote}
@@ -304,9 +360,9 @@ function buildHtmlExport({
               <tbody>
                 ${ancillaryIncomes.map((item: any) => `
                   <tr>
-                    <td>${escapeHtml(item.label || item.type || '')}</td>
+                    <td>${escapeHtml(maskProse(String(item.label || item.type || '')))}</td>
                     <td>${item.annualAmountKrw ? item.annualAmountKrw.toLocaleString() + '원' : '-'}</td>
-                    <td>${escapeHtml(item.note || '')}</td>
+                    <td>${escapeHtml(maskProse(String(item.note || '')))}</td>
                   </tr>
                 `).join('')}
               </tbody>
@@ -329,9 +385,9 @@ function buildHtmlExport({
               <tbody>
                 ${incomeScenarios.map((sc: any) => `
                   <tr>
-                    <td>${escapeHtml(sc.name || '')}</td>
+                    <td>${escapeHtml(maskProse(String(sc.name || '')))}</td>
                     <td>${sc.yieldPct ? sc.yieldPct + '%' : '-'}</td>
-                    <td>${escapeHtml(sc.description || '')}</td>
+                    <td>${escapeHtml(maskProse(String(sc.description || '')))}</td>
                   </tr>
                 `).join('')}
               </tbody>
@@ -356,7 +412,7 @@ function buildHtmlExport({
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${escapeHtml(title)} — CREDEAL 투자설명서</title>
+  <title>${escapeHtml(safeTitle)} — CREDEAL 투자설명서</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@400;500;600;700;800;900&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -696,7 +752,7 @@ function buildHtmlExport({
   <div class="header">
     <div class="brand-header">CREDEAL Mobile IM</div>
     <h1>
-      ${escapeHtml(title)}
+      ${escapeHtml(safeTitle)}
       <span class="data-grade-badge">${escapeHtml(grade)}</span>
       <span class="archetype-badge">${escapeHtml(archetype)}</span>
     </h1>
@@ -1158,28 +1214,46 @@ export async function GET(
   const formatParam = searchParams.get('format');
   const autoprint = searchParams.get('autoprint') === '1';
 
+  const exportPolicy = extractImDisclosurePolicyFromBody(content);
+  let exportDenyTokens = buildDisclosureDenyTokens({
+    docBody: content,
+    building,
+    title: doc.title,
+    broker: {
+      office_address: brokerInfo.officeAddress,
+      phone: brokerInfo.phone,
+      company_name: brokerInfo.company,
+      display_name: brokerInfo.displayName,
+      representative_name: brokerInfo.representativeName,
+      registration_no: brokerInfo.licenseNumber,
+    },
+    policy: exportPolicy,
+  });
+
   let html: string | null = null;
   if (formatParam === 'slides') {
+    const { resolveImLiteRenderRequest } = await import('@/lib/im-lite/resolve-im-pptx-input');
+    const resolved = await resolveImLiteRenderRequest(req, buildingId, {
+      rateLimitBucket: 'public_im_pdf',
+      labelKo: '슬라이드 미리보기',
+    });
+    if (!resolved.ok) {
+      return resolved.response;
+    }
+    exportDenyTokens = resolved.disclosureDenyTokens;
     try {
-      const { resolveImLiteRenderRequest } = await import('@/lib/im-lite/resolve-im-pptx-input');
       const { MobileImPptxRenderer, resolveDeckVisualAssetsForPdf } = await import(
         '@/domain/building/mobile-im/pptx/pptx-renderer'
       );
       const { renderPreparedDeckToVectorHtml } = await import(
         '@/domain/building/mobile-im/pdf/basic-im-vector-html'
       );
-      const resolved = await resolveImLiteRenderRequest(req, buildingId, {
-        rateLimitBucket: 'public_im_pdf',
-        labelKo: '슬라이드 미리보기',
+      const deck = await new MobileImPptxRenderer().prepareDeck(resolved.pptxInput);
+      await resolveDeckVisualAssetsForPdf(deck);
+      html = await renderPreparedDeckToVectorHtml(deck, {
+        embedFonts: true,
+        autoprint,
       });
-      if (resolved.ok) {
-        const deck = await new MobileImPptxRenderer().prepareDeck(resolved.pptxInput);
-        await resolveDeckVisualAssetsForPdf(deck);
-        html = await renderPreparedDeckToVectorHtml(deck, {
-          embedFonts: true,
-          autoprint,
-        });
-      }
     } catch {
       html = null;
     }
@@ -1206,6 +1280,11 @@ export async function GET(
             generatedAt: (content?.generated_at as string) ?? doc.created_at,
             qrDataUri,
           });
+  }
+
+  const htmlScan = scanHtmlForLeaks(html, exportDenyTokens, exportPolicy);
+  if (!htmlScan.ok) {
+    return NextResponse.json(buildExportLeakBlockedPayload(htmlScan), { status: 422 });
   }
 
   return new NextResponse(html, {

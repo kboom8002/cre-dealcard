@@ -1,0 +1,1157 @@
+/**
+ * @file src/lib/qa/im-v2-cold-holdout-seeds.ts
+ * @description 8종 100% 가상 Cold Holdout PPTX/Vector PDF IM 테스트 시드 (`CC-05` Egress Safe).
+ *
+ * 엄격 불변식:
+ *  - 실매물 골든(`owner-seocho-r3`, `income-wellbing-r3` 등) 및 `KNOWN_SOURCE_BUILDING_AND_LANDMARK_NEEDLES` 0건.
+ *  - 실제 서울·수도권 행정구(`용산구`, `강남구`, `서초구` 등) 및 지번/도로명/전화/이메일/등록번호/PNU 미사용.
+ *  - 모든 buildingId는 `DEMO_SYNTHETIC_UUIDS`만 사용.
+ */
+
+import type { InvestmentPosture } from '@/domain/ontology';
+import type { MobileImPptxInput } from '@/domain/building/mobile-im/pptx/pptx-renderer';
+import {
+  EDITORIAL_EDITION_IDS,
+  type EditorialEditionId,
+} from '@/domain/building/mobile-im/pptx/pptx-theme';
+import type { BasicImEnrichment } from '@/domain/building/mobile-im/pptx/basic-im-enrichment';
+import { DEMO_SYNTHETIC_UUIDS } from './frontier-council/vocab';
+
+export interface ImV2ExpectedFacts {
+  askingPriceManwon: number;
+  askingPriceLabel: string;
+  landAreaSqm: number;
+  grossAreaSqm: number;
+  monthlyRentManwon?: number;
+  depositManwon?: number;
+  expectedYieldPct?: number;
+  isBlind?: boolean;
+  hasPhotos?: boolean;
+  expectRentRollPagesMin?: number;
+  expectA26Modes?: Array<'points' | 'regulation' | 'comps'>;
+}
+
+export interface ImV2HoldoutCaseSpec {
+  caseId: string;
+  titleKo: string;
+  posture: InvestmentPosture;
+  editorialEdition: EditorialEditionId;
+  showcaseAllSixEditions?: boolean;
+  isBlind?: boolean;
+  notes: string;
+  expectedFacts: ImV2ExpectedFacts;
+  offlineEnrichment?: Partial<BasicImEnrichment>;
+  buildBody: () => Record<string, any>;
+  buildingMeta: {
+    id: string;
+    name: string;
+    address: string;
+    lat: number;
+    lng: number;
+    asset_type: string;
+    investment_posture: InvestmentPosture;
+    asking_price_manwon: number;
+    land_area_sqm: number;
+    total_area_sqm: number;
+    use_zone: string;
+    built_year: number;
+    floors_above: number;
+    floors_below: number;
+    zoning: string;
+    bcr_pct: number;
+    far_pct: number;
+    parking_spaces: number;
+    elevators: number;
+  };
+  brokerMeta: {
+    display_name: string;
+    representative_name: string;
+    company_name: string;
+    phone: string;
+    email: string;
+    registration_no: string;
+    office_address: string;
+  };
+}
+
+function build18RowIncomeRentRoll() {
+  const floors = [
+    '지하 1층',
+    '1층 A',
+    '1층 B',
+    '2층 A',
+    '2층 B',
+    '3층 A',
+    '3층 B',
+    '4층',
+    '5층 A',
+    '5층 B',
+    '6층',
+    '7층',
+    '8층 A',
+    '8층 B',
+    '9층',
+    '10층',
+    '11층',
+    '12층',
+  ];
+  const tenants = [
+    '솔빛피트니스',
+    '모닝스페셜티카페',
+    '데일리약국',
+    '가람치과의원',
+    '서원세무회계',
+    '미래법무법인',
+    '한별IT솔루션',
+    '청람아키텍츠',
+    '리드컨설팅',
+    '다온에셋',
+    '브릿지마케팅',
+    '세움특허법인',
+    '루트데이터랩',
+    '온빛의료기기',
+    '글로벌트레이드',
+    '밸류리서치',
+    '노바바이오',
+    '프라임코퍼레이션',
+  ];
+  const sectors = [
+    '피트니스',
+    '카페',
+    '약국',
+    '치과의원',
+    '세무·회계',
+    '법무법인',
+    'IT·소프트웨어',
+    '건축설계',
+    '경영컨설팅',
+    '자산관리',
+    '마케팅',
+    '특허법인',
+    '데이터·AI',
+    '의료기기',
+    '무역',
+    '리서치',
+    '바이오',
+    '일반오피스',
+  ];
+  return floors.map((floor, idx) => {
+    const areaSqm = idx % 3 === 0 ? 155.0 : idx % 2 === 0 ? 112.0 : 88.0;
+    const exclusiveSqm = Number((areaSqm * 0.78).toFixed(1));
+    const depManwon = idx === 1 || idx === 2 ? 10000 : 5000;
+    const rentManwon = idx === 1 || idx === 2 ? 650 : 260 + (idx % 4) * 20;
+    return {
+      floor,
+      tenant_name: tenants[idx],
+      tenant_type: sectors[idx] || '업무시설',
+      area_sqm: areaSqm,
+      exclusive_area_sqm: exclusiveSqm,
+      deposit_manwon: depManwon,
+      rent_manwon: rentManwon,
+      admin_fee_manwon: 40,
+      lease_state: '임대중',
+      contract_end: `202${7 + (idx % 3)}.0${1 + (idx % 9)}`,
+    };
+  });
+}
+
+function buildStandardEnrichment(
+  regionZone: string,
+  opts: {
+    includeRoneHistory: boolean;
+    stationName: string;
+    stationLine: string;
+    walkMinutes: number;
+    distanceM: number;
+    facilityName: string;
+    facilityDistanceM?: number;
+    bcrMax?: number;
+    farMax?: number;
+    officialLimits?: boolean;
+    poiCounts?: { restaurant: number; cafe: number; convenience: number };
+    aptHouseholds?: number;
+    aptComplexes?: number;
+    landPriceCagr?: number;
+  },
+): Partial<BasicImEnrichment> {
+  const facilityDist = opts.facilityDistanceM ?? (opts.distanceM + 170);
+  const facilityWalk = Math.max(1, Math.round(facilityDist / 80));
+  const cagr = opts.landPriceCagr ?? 4.3;
+  const basePx = 10_740_000;
+  const factor = 1 + cagr / 100;
+  return {
+    hasCadastralMap: false,
+    cadastralMapImage: null,
+    locationPoi: {
+      nearestStation: {
+        name: opts.stationName,
+        line: opts.stationLine,
+        walkMinutes: opts.walkMinutes,
+        distanceM: opts.distanceM,
+      },
+      keySpots: [
+        {
+          name: opts.stationName,
+          category: 'subway',
+          walkMinutes: opts.walkMinutes,
+          distanceM: opts.distanceM,
+        },
+        {
+          name: opts.facilityName,
+          category: 'landmark',
+          walkMinutes: facilityWalk,
+          distanceM: facilityDist,
+        },
+      ],
+      ...(opts.poiCounts ? { poiCounts: opts.poiCounts } : {}),
+      ...(opts.aptHouseholds
+        ? {
+            apartmentHouseholds: opts.aptHouseholds,
+            apartmentComplexCount: opts.aptComplexes ?? 6,
+          }
+        : {}),
+    },
+    landUsePlan: {
+      zoningDistrict: regionZone,
+      ...(opts.officialLimits && opts.bcrMax && opts.farMax
+        ? {
+            buildingCoverageMax: opts.bcrMax,
+            floorAreaRatioMax: opts.farMax,
+            limitsSource: 'official' as const,
+          }
+        : {}),
+    },
+    landPriceHistory: opts.includeRoneHistory
+      ? ({
+          cagrPct: cagr,
+          history: [0, 1, 2, 3, 4].map((i) => ({
+            year: String(2022 + i),
+            pricePerSqm: Math.round((basePx * Math.pow(factor, i)) / 10_000) * 10_000,
+          })),
+        } as any)
+      : null,
+  };
+}
+
+const DEFAULT_BROKER = {
+  display_name: '김가상 공인중개사',
+  representative_name: '김가상',
+  company_name: '샘플공인중개사사무소',
+  phone: '대표번호 [비공개]',
+  email: '문의 [비공개]',
+  registration_no: '[비공개]',
+  office_address: '샘플특별시 한빛구 업무중심권역 (가상)',
+};
+
+export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
+  {
+    caseId: 'IM-LIVE-01',
+    titleKo: '샘플권역 수익형 코어 빌딩 (한빛코어빌딩)',
+    posture: 'income',
+    editorialEdition: 'institutional_standard',
+    notes: 'Core income urban asset · Studio AI 3-tone check target',
+    expectedFacts: {
+      askingPriceManwon: 1_850_000,
+      askingPriceLabel: '185억',
+      landAreaSqm: 480.0,
+      grossAreaSqm: 1410.0,
+      monthlyRentManwon: 5400,
+      depositManwon: 90000,
+      expectedYieldPct: 3.68,
+      hasPhotos: true,
+    },
+    offlineEnrichment: buildStandardEnrichment('제3종일반주거지역', {
+      includeRoneHistory: true,
+      stationName: '가상중앙역',
+      stationLine: '2호선',
+      walkMinutes: 4,
+      distanceM: 290,
+      facilityName: '청람환승센터',
+      officialLimits: false,
+      poiCounts: { restaurant: 92, cafe: 28, convenience: 14 },
+      aptHouseholds: 1850,
+      aptComplexes: 5,
+      landPriceCagr: 4.3,
+    }),
+    buildingMeta: {
+      id: DEMO_SYNTHETIC_UUIDS[0],
+      name: '한빛코어빌딩',
+      address: '샘플특별시 한빛구 청람대로 일대',
+      lat: 37.51,
+      lng: 127.04,
+      asset_type: '근린생활·업무시설',
+      investment_posture: 'income',
+      asking_price_manwon: 1_850_000,
+      land_area_sqm: 480.0,
+      total_area_sqm: 1410.0,
+      use_zone: '제3종일반주거지역',
+      built_year: 2019,
+      floors_above: 6,
+      floors_below: 1,
+      zoning: '제3종일반주거지역',
+      bcr_pct: 48.2,
+      far_pct: 233.3,
+      parking_spaces: 14,
+      elevators: 1,
+    },
+    brokerMeta: DEFAULT_BROKER,
+    buildBody: () => ({
+      buildingName: '한빛코어빌딩',
+      address: '샘플특별시 한빛구 청람대로 일대',
+      posture: 'income',
+      editorialEdition: 'institutional_standard',
+      tier: 'basic',
+      asking_price_manwon: 1_850_000,
+      ssot_summary: {
+        address: '샘플특별시 한빛구 청람대로 일대',
+        area_signal: '샘플권역 업무중심지구',
+        asking_price_manwon: 1_850_000,
+        land_area_sqm: 480.0,
+        total_gross_area_sqm: 1410.0,
+        zoning: '제3종일반주거지역',
+        completion_year: 2019,
+        floors_above: 6,
+        floors_below: 1,
+        bcr_pct: 48.2,
+        far_pct: 233.3,
+        parking_spaces: 14,
+        elevators: 1,
+        station_name: '가상중앙역',
+        station_walk_min: 4,
+        road_condition: '왕복 4차선 대로변',
+        monthly_rent_total_manwon: 5400,
+        monthly_rent_total_krw: 54_000_000,
+        total_deposit_manwon: 90000,
+        deposit_total_manwon: 90000,
+        as_of_date: '2026-12-01',
+      },
+      heroCard: {
+        askingPrice: '185억 원',
+        posture: 'income',
+      },
+      floor_leases: [
+        { floor: '지하 1층', tenant_name: '가람스크린골프', tenant_type: '운동시설', area_sqm: 290.0, exclusive_area_sqm: 225.0, deposit_manwon: 15000, rent_manwon: 850, lease_state: '임대중' },
+        { floor: '1층', tenant_name: '모닝스페셜티카페', tenant_type: '카페·근생', area_sqm: 210.0, exclusive_area_sqm: 170.0, deposit_manwon: 25000, rent_manwon: 1450, lease_state: '임대중' },
+        { floor: '2층', tenant_name: '청람내과의원', tenant_type: '병의원', area_sqm: 220.0, exclusive_area_sqm: 180.0, deposit_manwon: 18000, rent_manwon: 1100, lease_state: '임대중' },
+        { floor: '3~4층', tenant_name: '세움법무회계', tenant_type: '업무시설', area_sqm: 345.0, exclusive_area_sqm: 280.0, deposit_manwon: 20000, rent_manwon: 1200, lease_state: '임대중' },
+        { floor: '5~6층', tenant_name: '한빛데이터랩', tenant_type: '업무시설', area_sqm: 345.0, exclusive_area_sqm: 280.0, deposit_manwon: 12000, rent_manwon: 800, lease_state: '임대중' },
+      ],
+      broker_extras: {
+        investment_points: [
+          '1층 카페·2층 의원 등 생활 밀착형 근생 임차인이 장기 임대 계약을 유지 중입니다.',
+          '왕복 4차선 대로변 코너 입지로 가시성 및 차량 접근성이 양호합니다.',
+        ],
+      },
+    }),
+  },
+
+  {
+    caseId: 'IM-LIVE-02',
+    titleKo: '샘플권역 사옥형 오피스빌딩 (청람엔지니어링사옥)',
+    posture: 'owner_occupied',
+    editorialEdition: 'heritage_comfort',
+    notes: 'Owner-occupied HQ · Gowun Batang serif · Heritage Comfort AAA contrast',
+    expectedFacts: {
+      askingPriceManwon: 1_600_000,
+      askingPriceLabel: '160억',
+      landAreaSqm: 520.0,
+      grossAreaSqm: 1650.0,
+      hasPhotos: true,
+    },
+    offlineEnrichment: buildStandardEnrichment('일반상업지역', {
+      includeRoneHistory: true,
+      stationName: '가상미래역',
+      stationLine: '9호선',
+      walkMinutes: 5,
+      distanceM: 360,
+      facilityName: '미래테크센터',
+      officialLimits: false,
+      poiCounts: { restaurant: 110, cafe: 34, convenience: 12 },
+      aptHouseholds: 1420,
+      aptComplexes: 4,
+      landPriceCagr: 4.1,
+    }),
+    buildingMeta: {
+      id: DEMO_SYNTHETIC_UUIDS[1],
+      name: '청람엔지니어링사옥',
+      address: '샘플특별시 한빛구 미래밸리 일대',
+      lat: 37.52,
+      lng: 127.05,
+      asset_type: '업무시설(사옥)',
+      investment_posture: 'owner_occupied',
+      asking_price_manwon: 1_600_000,
+      land_area_sqm: 520.0,
+      total_area_sqm: 1650.0,
+      use_zone: '일반상업지역',
+      built_year: 2021,
+      floors_above: 5,
+      floors_below: 2,
+      zoning: '일반상업지역',
+      bcr_pct: 58.0,
+      far_pct: 238.5,
+      parking_spaces: 18,
+      elevators: 2,
+    },
+    brokerMeta: DEFAULT_BROKER,
+    buildBody: () => ({
+      buildingName: '청람엔지니어링사옥',
+      address: '샘플특별시 한빛구 미래밸리 일대',
+      posture: 'owner_occupied',
+      editorialEdition: 'heritage_comfort',
+      tier: 'basic',
+      asking_price_manwon: 1_600_000,
+      ssot_summary: {
+        address: '샘플특별시 한빛구 미래밸리 일대',
+        area_signal: '미래업무밸리',
+        asking_price_manwon: 1_600_000,
+        land_area_sqm: 520.0,
+        total_gross_area_sqm: 1650.0,
+        zoning: '일반상업지역',
+        completion_year: 2021,
+        floors_above: 5,
+        floors_below: 2,
+        bcr_pct: 58.0,
+        far_pct: 238.5,
+        parking_spaces: 18,
+        elevators: 2,
+        station_name: '가상미래역',
+        station_walk_min: 5,
+        road_condition: '전면 15m · 측면 8m 각지',
+        as_of_date: '2026-12-01',
+      },
+      heroCard: {
+        askingPrice: '160억 원',
+        posture: 'owner_occupied',
+      },
+      floor_leases: [
+        { floor: '지하 2층~지상 5층', tenant_name: '자가사용', area_sqm: 1650.0, deposit_manwon: 0, rent_manwon: 0, lease_state: '자가사용', is_vacant: false },
+      ],
+    }),
+  },
+
+  {
+    caseId: 'IM-LIVE-03',
+    titleKo: '서원구 한솔역세권 3필지 개발 부지',
+    posture: 'development',
+    editorialEdition: 'swiss_minimal_modern',
+    notes: 'Development posture · 3 parcels & multi-zoning · Swiss Minimal Modern',
+    expectedFacts: {
+      askingPriceManwon: 2_200_000,
+      askingPriceLabel: '220억',
+      landAreaSqm: 640.0,
+      grossAreaSqm: 980.0,
+      hasPhotos: true,
+    },
+    offlineEnrichment: {
+      ...buildStandardEnrichment('준주거지역 · 제2종일반주거지역', {
+        includeRoneHistory: true,
+        stationName: '가상한솔역',
+        stationLine: '3호선',
+        walkMinutes: 3,
+        distanceM: 220,
+        facilityName: '한솔복합역사',
+        officialLimits: false,
+        poiCounts: { restaurant: 78, cafe: 22, convenience: 9 },
+        aptHouseholds: 2100,
+        aptComplexes: 6,
+        landPriceCagr: 4.5,
+      }),
+      landUsePlan: {
+        zoningDistrict: '준주거지역 / 제2종일반주거지역',
+        zoningShares: [
+          { zoneName: '준주거지역', areaSqm: 384.0, ratioPct: 60 },
+          { zoneName: '제2종일반주거지역', areaSqm: 256.0, ratioPct: 40 },
+        ],
+      },
+    },
+    buildingMeta: {
+      id: DEMO_SYNTHETIC_UUIDS[2],
+      name: '서원구 한솔역세권 3필지 개발 부지',
+      address: '샘플시 서원구 한솔대로 일대',
+      lat: 37.53,
+      lng: 127.02,
+      asset_type: '근린생활시설·개발부지',
+      investment_posture: 'development',
+      asking_price_manwon: 2_200_000,
+      land_area_sqm: 640.0,
+      total_area_sqm: 980.0,
+      use_zone: '준주거지역 / 제2종일반주거지역',
+      built_year: 1998,
+      floors_above: 4,
+      floors_below: 1,
+      zoning: '준주거지역 · 제2종일반주거지역',
+      bcr_pct: 48.0,
+      far_pct: 125.0,
+      parking_spaces: 6,
+      elevators: 0,
+    },
+    brokerMeta: DEFAULT_BROKER,
+    buildBody: () => ({
+      buildingName: '서원구 한솔역세권 3필지 개발 부지',
+      address: '샘플시 서원구 한솔대로 일대',
+      posture: 'development',
+      editorialEdition: 'swiss_minimal_modern',
+      tier: 'basic',
+      asking_price_manwon: 2_200_000,
+      parcels: [
+        { areaSqm: 240.0, zoning: '준주거지역' },
+        { areaSqm: 144.0, zoning: '준주거지역' },
+        { areaSqm: 256.0, zoning: '제2종일반주거지역' },
+      ],
+      developmentSpec: {
+        use: 'office',
+        targetScalePyeong: 780,
+        maxFAR: 320,
+      },
+      ssot_summary: {
+        building_name: '한솔역세권 3필지 개발 부지',
+        address: '샘플시 서원구 한솔대로 일대',
+        area_signal: '한솔역세권',
+        asking_price_manwon: 2_200_000,
+        land_area_sqm: 640.0,
+        total_gross_area_sqm: 980.0,
+        parcel_count: 3,
+        zoning: '준주거지역 · 제2종일반주거지역',
+        completion_year: 1998,
+        floors_above: 4,
+        floors_below: 1,
+        bcr_pct: 48.0,
+        far_pct: 125.0,
+        station_name: '가상한솔역',
+        station_walk_min: 3,
+        road_condition: '전면 20m 대로 · 이면 6m 양면',
+        as_of_date: '2026-12-01',
+      },
+      heroCard: {
+        askingPrice: '220억 원',
+        posture: 'development',
+      },
+    }),
+  },
+
+  {
+    caseId: 'IM-LIVE-04',
+    titleKo: '샘플권역 운영형 부티크 스테이 (다온스테이)',
+    posture: 'operating',
+    editorialEdition: 'editorial_monograph',
+    notes: 'Operating hospitality posture · Gowun Batang serif + Magazine Masthead',
+    expectedFacts: {
+      askingPriceManwon: 1_480_000,
+      askingPriceLabel: '148억',
+      landAreaSqm: 390.0,
+      grossAreaSqm: 1520.0,
+      hasPhotos: true,
+    },
+    offlineEnrichment: buildStandardEnrichment('일반상업지역', {
+      includeRoneHistory: true,
+      stationName: '가상아트역',
+      stationLine: '6호선',
+      walkMinutes: 4,
+      distanceM: 280,
+      facilityName: '아트밸리광장',
+      officialLimits: false,
+      poiCounts: { restaurant: 128, cafe: 42, convenience: 15 },
+      aptHouseholds: 1180,
+      aptComplexes: 4,
+      landPriceCagr: 4.0,
+    }),
+    buildingMeta: {
+      id: DEMO_SYNTHETIC_UUIDS[3],
+      name: '다온부티크스테이',
+      address: '샘플특별시 한빛구 문화예술거리 일대',
+      lat: 37.55,
+      lng: 126.98,
+      asset_type: '숙박시설(스테이)',
+      investment_posture: 'operating',
+      asking_price_manwon: 1_480_000,
+      land_area_sqm: 390.0,
+      total_area_sqm: 1520.0,
+      use_zone: '일반상업지역',
+      built_year: 2020,
+      floors_above: 8,
+      floors_below: 1,
+      zoning: '일반상업지역',
+      bcr_pct: 59.0,
+      far_pct: 342.0,
+      parking_spaces: 10,
+      elevators: 1,
+    },
+    brokerMeta: DEFAULT_BROKER,
+    buildBody: () => ({
+      buildingName: '다온부티크스테이',
+      address: '샘플특별시 한빛구 문화예술거리 일대',
+      posture: 'operating',
+      editorialEdition: 'editorial_monograph',
+      tier: 'basic',
+      asking_price_manwon: 1_480_000,
+      hotel_operating: {
+        total_rooms: 48,
+        adr_krw: 135000,
+        occupancy_rate_pct: 82,
+        revpar_krw: 110700,
+        gop_margin_pct: 41,
+        operator_name: '다온호스피탈리티',
+      },
+      ssot_summary: {
+        address: '샘플특별시 한빛구 문화예술거리 일대',
+        area_signal: '문화관광특구 인근',
+        asking_price_manwon: 1_480_000,
+        land_area_sqm: 390.0,
+        total_gross_area_sqm: 1520.0,
+        zoning: '일반상업지역',
+        completion_year: 2020,
+        floors_above: 8,
+        floors_below: 1,
+        bcr_pct: 59.0,
+        far_pct: 342.0,
+        parking_spaces: 10,
+        elevators: 1,
+        station_name: '가상아트역',
+        station_walk_min: 4,
+        road_condition: '문화관광특구 인접 전면 12m 도로',
+        as_of_date: '2026-12-01',
+      },
+      heroCard: {
+        askingPrice: '148억 원',
+        posture: 'operating',
+      },
+    }),
+  },
+
+  {
+    caseId: 'IM-LIVE-05',
+    titleKo: '샘플권역 매매형 빌딩 · A26 비교사례 (미래센트럴타워)',
+    posture: 'trading',
+    editorialEdition: 'deal_sheet_compact',
+    notes: 'Trading posture · A26 comps + Deal Sheet Compact',
+    expectedFacts: {
+      askingPriceManwon: 2_650_000,
+      askingPriceLabel: '265억',
+      landAreaSqm: 560.0,
+      grossAreaSqm: 2640.0,
+      expectA26Modes: ['comps'],
+      hasPhotos: true,
+    },
+    offlineEnrichment: buildStandardEnrichment('일반상업지역', {
+      includeRoneHistory: true,
+      stationName: '가상센트럴역',
+      stationLine: '2호선',
+      walkMinutes: 3,
+      distanceM: 210,
+      facilityName: '가람금융타운',
+      officialLimits: false,
+      poiCounts: { restaurant: 146, cafe: 48, convenience: 16 },
+      aptHouseholds: 2650,
+      aptComplexes: 7,
+      landPriceCagr: 4.4,
+    }),
+    buildingMeta: {
+      id: DEMO_SYNTHETIC_UUIDS[4],
+      name: '미래센트럴타워',
+      address: '샘플특별시 가람구 중앙업무대로 일대',
+      lat: 37.50,
+      lng: 127.03,
+      asset_type: '업무·상업시설',
+      investment_posture: 'trading',
+      asking_price_manwon: 2_650_000,
+      land_area_sqm: 560.0,
+      total_area_sqm: 2640.0,
+      use_zone: '일반상업지역',
+      built_year: 2016,
+      floors_above: 12,
+      floors_below: 2,
+      zoning: '일반상업지역',
+      bcr_pct: 56.5,
+      far_pct: 412.0,
+      parking_spaces: 24,
+      elevators: 2,
+    },
+    brokerMeta: DEFAULT_BROKER,
+    buildBody: () => {
+      const leases = build18RowIncomeRentRoll().slice(0, 8);
+      const totalDep = leases.reduce((s, r) => s + r.deposit_manwon, 0);
+      const totalRent = leases.reduce((s, r) => s + r.rent_manwon, 0);
+      return {
+        buildingName: '미래센트럴타워',
+        address: '샘플특별시 가람구 중앙업무대로 일대',
+        posture: 'trading',
+        editorialEdition: 'deal_sheet_compact',
+        tier: 'basic',
+        asking_price_manwon: 2_650_000,
+        ssot_summary: {
+          address: '샘플특별시 가람구 중앙업무대로 일대',
+          area_signal: '가람비즈니스지구',
+          asking_price_manwon: 2_650_000,
+          land_area_sqm: 560.0,
+          total_gross_area_sqm: 2640.0,
+          zoning: '일반상업지역',
+          completion_year: 2016,
+          floors_above: 12,
+          floors_below: 2,
+          bcr_pct: 56.5,
+          far_pct: 412.0,
+          parking_spaces: 24,
+          elevators: 2,
+          station_name: '가상센트럴역',
+          station_walk_min: 3,
+          road_condition: '전면 25m 대로변',
+          monthly_rent_total_manwon: totalRent,
+          monthly_rent_total_krw: totalRent * 10_000,
+          total_deposit_manwon: totalDep,
+          deposit_total_manwon: totalDep,
+          as_of_date: '2026-12-01',
+        },
+        heroCard: {
+          askingPrice: '265억 원',
+          posture: 'trading',
+        },
+        floor_leases: leases,
+        broker_extras: {
+          investment_points: [
+            '12층 규모 중대형 빌딩으로 다양한 업종의 8개 주요 임차인이 장기 임대 계약을 유지하고 있습니다.',
+            '인근 동일 용도지역 거래 사례 대비 토지 평당가 수준이 합리적으로 형성되어 있습니다.',
+          ],
+          closing_line: '상세 임대차계약서 사본 및 실사 일정 조율은 전담 자문팀으로 문의하시기 바랍니다.',
+          market_comps: [
+            {
+              kind: 'transaction',
+              location: '가람대로 동측 인근',
+              road_side: '대로변',
+              station_name: '가상센트럴역',
+              station_walk_min: 5,
+              land_area_pyeong: 158.0,
+              gfa_pyeong: 760.0,
+              price_eok: 258,
+              land_price_per_pyeong_manwon: 16329,
+              note: '최근 실거래 사례 (가상)',
+              selected: true,
+              source: 'broker',
+            },
+            {
+              kind: 'transaction',
+              location: '가람비즈니스 서측 블럭',
+              road_side: '전면 20m 대로변',
+              station_name: '가상센트럴역',
+              station_walk_min: 4,
+              land_area_pyeong: 165.0,
+              gfa_pyeong: 790.0,
+              price_eok: 274,
+              land_price_per_pyeong_manwon: 16606,
+              note: '최근 실거래 사례 2 (가상)',
+              selected: true,
+              source: 'broker',
+            },
+            {
+              kind: 'transaction',
+              location: '가람금융타운 남측 인접',
+              road_side: '코너 15m',
+              station_name: '가람역',
+              station_walk_min: 6,
+              land_area_pyeong: 152.0,
+              gfa_pyeong: 710.0,
+              price_eok: 244,
+              land_price_per_pyeong_manwon: 16053,
+              note: '최근 실거래 사례 3 (가상)',
+              selected: true,
+              source: 'broker',
+            },
+            {
+              kind: 'listing',
+              location: '가람역 북측 이면',
+              road_side: '12m 이면',
+              station_name: '가람역',
+              station_walk_min: 4,
+              land_area_pyeong: 174.0,
+              gfa_pyeong: 810.0,
+              price_eok: 279,
+              land_price_per_pyeong_manwon: 16034,
+              note: '인근 매각 호가 (가상)',
+              selected: true,
+              source: 'broker_listing',
+            },
+            {
+              kind: 'listing',
+              location: '센트럴역 3번 출구 인근',
+              road_side: '15m 도로',
+              station_name: '가상센트럴역',
+              station_walk_min: 3,
+              land_area_pyeong: 180.0,
+              gfa_pyeong: 840.0,
+              price_eok: 295,
+              land_price_per_pyeong_manwon: 16389,
+              note: '인근 매각 호가 2 (가상)',
+              selected: true,
+              source: 'broker_listing',
+            },
+          ],
+        },
+      };
+    },
+  },
+
+  {
+    caseId: 'IM-LIVE-06',
+    titleKo: '비서울 광역권역 · 전층 공실 다크 에디션 (광역비즈니스센터)',
+    posture: 'income',
+    editorialEdition: 'sovereign_dark_prestige',
+    notes: 'Non-Seoul regional city (R-ONE unlinked) · 0% occupancy (vacant) · Sovereign Dark Prestige',
+    expectedFacts: {
+      askingPriceManwon: 950_000,
+      askingPriceLabel: '95억',
+      landAreaSqm: 410.0,
+      grossAreaSqm: 1280.0,
+      monthlyRentManwon: 0,
+      hasPhotos: true,
+    },
+    offlineEnrichment: buildStandardEnrichment('준주거지역', {
+      includeRoneHistory: false,
+      stationName: '가상해오름역',
+      stationLine: '광역 1호선',
+      walkMinutes: 5,
+      distanceM: 400,
+      facilityName: '해오름환승센터',
+      facilityDistanceM: 560,
+      officialLimits: false,
+    }),
+    buildingMeta: {
+      id: DEMO_SYNTHETIC_UUIDS[5],
+      name: '가상광역비즈니스센터',
+      address: '가상광역시 해오름구 중심상업권역 일대',
+      lat: 35.16,
+      lng: 129.06,
+      asset_type: '업무·근생시설',
+      investment_posture: 'income',
+      asking_price_manwon: 950_000,
+      land_area_sqm: 410.0,
+      total_area_sqm: 1280.0,
+      use_zone: '준주거지역',
+      built_year: 2018,
+      floors_above: 5,
+      floors_below: 1,
+      zoning: '준주거지역',
+      bcr_pct: 57.0,
+      far_pct: 258.5,
+      parking_spaces: 12,
+      elevators: 1,
+    },
+    brokerMeta: DEFAULT_BROKER,
+    buildBody: () => ({
+      buildingName: '가상광역비즈니스센터',
+      address: '가상광역시 해오름구 중심상업권역 일대',
+      posture: 'income',
+      editorialEdition: 'sovereign_dark_prestige',
+      tier: 'basic',
+      asking_price_manwon: 950_000,
+      ssot_summary: {
+        address: '가상광역시 해오름구 중심상업권역 일대',
+        area_signal: '해오름중심권역',
+        asking_price_manwon: 950_000,
+        land_area_sqm: 410.0,
+        total_gross_area_sqm: 1280.0,
+        zoning: '준주거지역',
+        completion_year: 2018,
+        floors_above: 5,
+        floors_below: 1,
+        bcr_pct: 57.0,
+        far_pct: 258.5,
+        parking_spaces: 12,
+        elevators: 1,
+        station_name: '가상해오름역',
+        station_walk_min: 5,
+        road_condition: '전면 15m 왕복 4차선',
+        monthly_rent_total_manwon: 0,
+        monthly_rent_total_krw: 0,
+        total_deposit_manwon: 0,
+        deposit_total_manwon: 0,
+        as_of_date: '2026-12-01',
+      },
+      heroCard: {
+        askingPrice: '95억 원',
+        posture: 'income',
+      },
+      floor_leases: [
+        { floor: '지하 1층', tenant_name: '공실', area_sqm: 220.0, deposit_manwon: 0, rent_manwon: 0, lease_state: '공실', is_vacant: true },
+        { floor: '1층', tenant_name: '공실', area_sqm: 250.0, deposit_manwon: 0, rent_manwon: 0, lease_state: '공실', is_vacant: true },
+        { floor: '2층', tenant_name: '공실', area_sqm: 250.0, deposit_manwon: 0, rent_manwon: 0, lease_state: '공실', is_vacant: true },
+        { floor: '3~5층', tenant_name: '공실', area_sqm: 560.0, deposit_manwon: 0, rent_manwon: 0, lease_state: '공실', is_vacant: true },
+      ],
+    }),
+  },
+
+  {
+    caseId: 'IM-LIVE-07',
+    titleKo: '실사진 비공개 · 블라인드 매각 + A26 규제카드 (한빛블라인드)',
+    posture: 'income',
+    editorialEdition: 'institutional_standard',
+    isBlind: true,
+    notes: 'No-photo abstract cover + Blind mode + A26 regulation notes',
+    expectedFacts: {
+      askingPriceManwon: 1_320_000,
+      askingPriceLabel: '132억',
+      landAreaSqm: 340.0,
+      grossAreaSqm: 913.0,
+      monthlyRentManwon: 3900,
+      depositManwon: 60000,
+      isBlind: true,
+      hasPhotos: false,
+      expectA26Modes: ['regulation'],
+    },
+    offlineEnrichment: buildStandardEnrichment('제2종일반주거지역', {
+      includeRoneHistory: true,
+      stationName: '가상서원역',
+      stationLine: '3호선',
+      walkMinutes: 5,
+      distanceM: 380,
+      facilityName: '인근 의료시설 (NDA 후 세부 공개)',
+      facilityDistanceM: 520,
+      officialLimits: false,
+      poiCounts: { restaurant: 64, cafe: 19, convenience: 8 },
+      aptHouseholds: 1580,
+      aptComplexes: 4,
+      landPriceCagr: 3.8,
+    }),
+    buildingMeta: {
+      id: DEMO_SYNTHETIC_UUIDS[6],
+      name: '가상은닉대상빌딩',
+      address: '샘플특별시 서원구 중심상권 권역',
+      lat: 37.54,
+      lng: 127.01,
+      asset_type: '근린생활시설',
+      investment_posture: 'income',
+      asking_price_manwon: 1_320_000,
+      land_area_sqm: 340.0,
+      total_area_sqm: 913.0,
+      use_zone: '제2종일반주거지역',
+      built_year: 2017,
+      floors_above: 5,
+      floors_below: 1,
+      zoning: '제2종일반주거지역',
+      bcr_pct: 55.0,
+      far_pct: 197.9,
+      parking_spaces: 9,
+      elevators: 1,
+    },
+    brokerMeta: DEFAULT_BROKER,
+    buildBody: () => ({
+      buildingName: '가상은닉대상빌딩',
+      address: '샘플특별시 서원구 중심상권 권역',
+      posture: 'income',
+      editorialEdition: 'institutional_standard',
+      tier: 'basic',
+      blind: true,
+      is_blind: true,
+      asking_price_manwon: 1_320_000,
+      ssot_summary: {
+        address: '샘플특별시 서원구 중심상권 권역',
+        area_signal: '서원중심권역',
+        asking_price_manwon: 1_320_000,
+        land_area_sqm: 340.0,
+        total_gross_area_sqm: 913.0,
+        zoning: '제2종일반주거지역',
+        completion_year: 2017,
+        floors_above: 5,
+        floors_below: 1,
+        bcr_pct: 55.0,
+        far_pct: 197.9,
+        parking_spaces: 9,
+        elevators: 1,
+        station_name: '가상서원역',
+        station_walk_min: 5,
+        road_condition: '전면 10m 보행자우선도로',
+        monthly_rent_total_manwon: 3900,
+        monthly_rent_total_krw: 39_000_000,
+        total_deposit_manwon: 60000,
+        deposit_total_manwon: 60000,
+        as_of_date: '2026-12-01',
+      },
+      heroCard: {
+        askingPrice: '132억 원',
+        posture: 'income',
+      },
+      floor_leases: [
+        { floor: '지하 1층~1층', tenant_name: '생활근생임차인', tenant_type: '근린생활시설', area_sqm: 413.0, deposit_manwon: 35000, rent_manwon: 2200, lease_state: '임대중' },
+        { floor: '2~5층', tenant_name: '일반오피스임차인', tenant_type: '의원·업무', area_sqm: 500.0, deposit_manwon: 25000, rent_manwon: 1700, lease_state: '임대중' },
+      ],
+      broker_extras: {
+        regulatory_notes: [
+          {
+            kind: 'district_plan',
+            title: '역세권 지구단위계획 구역(세부 명칭 NDA 후 공개)',
+            detail: '지자체 지구단위계획 지침 확인 필요 — 신축 시 가로활성화 용도 권장.',
+            basis: '지자체 지구단위계획 고시 (NDA 후 세부 공개)',
+          },
+          {
+            kind: 'other',
+            title: '차량 진출입 시간 조율 필요',
+            detail: '전면 보행자우선도로 구간으로 주간 화물·차량 진출입 시간 사전 협의 필요.',
+            basis: '전면 보행자우선도로 구간 (세부 고시 NDA 후 확인)',
+          },
+        ],
+      },
+    }),
+  },
+
+  {
+    caseId: 'IM-LIVE-08',
+    titleKo: '6대 에디션 · 18호실 2면 렌트롤 쇼케이스 (가람프라임빌딩)',
+    posture: 'income',
+    editorialEdition: 'institutional_standard',
+    showcaseAllSixEditions: true,
+    notes: 'Rendered across all 6 Editorial Editions · 18-row 2-page rent roll',
+    expectedFacts: {
+      askingPriceManwon: 2_650_000,
+      askingPriceLabel: '265억',
+      landAreaSqm: 560.0,
+      grossAreaSqm: 2230.0,
+      expectRentRollPagesMin: 2,
+      hasPhotos: true,
+    },
+    offlineEnrichment: buildStandardEnrichment('일반상업지역', {
+      includeRoneHistory: true,
+      stationName: '가상프라임역',
+      stationLine: '2호선',
+      walkMinutes: 3,
+      distanceM: 240,
+      facilityName: '가람프라임몰',
+      facilityDistanceM: 400,
+      officialLimits: false,
+      poiCounts: { restaurant: 162, cafe: 52, convenience: 18 },
+      aptHouseholds: 2940,
+      aptComplexes: 8,
+      landPriceCagr: 4.6,
+    }),
+    buildingMeta: {
+      id: DEMO_SYNTHETIC_UUIDS[0],
+      name: '가람프라임빌딩',
+      address: '샘플특별시 가람구 프라임거리 일대',
+      lat: 37.51,
+      lng: 127.03,
+      asset_type: '업무·상업시설',
+      investment_posture: 'income',
+      asking_price_manwon: 2_650_000,
+      land_area_sqm: 560.0,
+      total_area_sqm: 2230.0,
+      use_zone: '일반상업지역',
+      built_year: 2022,
+      floors_above: 12,
+      floors_below: 2,
+      zoning: '일반상업지역',
+      bcr_pct: 58.2,
+      far_pct: 352.7,
+      parking_spaces: 22,
+      elevators: 2,
+    },
+    brokerMeta: DEFAULT_BROKER,
+    buildBody: () => {
+      const leasableRows = build18RowIncomeRentRoll();
+      const nonLeasableB2 = {
+        floor: '지하 2층',
+        tenant_name: '기계실·주차장',
+        tenant_type: '기계실',
+        use: '기계실',
+        area_sqm: 100.0,
+        exclusive_area_sqm: 0,
+        deposit_manwon: 0,
+        rent_manwon: 0,
+        lease_state: '공용부',
+        is_vacant: false,
+      };
+      const leases = [...leasableRows, nonLeasableB2];
+      const totalDep = leasableRows.reduce((s, r) => s + r.deposit_manwon, 0);
+      const totalRent = leasableRows.reduce((s, r) => s + r.rent_manwon, 0);
+      return {
+        buildingName: '가람프라임빌딩',
+        address: '샘플특별시 가람구 프라임거리 일대',
+        posture: 'income',
+        editorialEdition: 'institutional_standard',
+        tier: 'basic',
+        asking_price_manwon: 2_650_000,
+        ssot_summary: {
+          address: '샘플특별시 가람구 프라임거리 일대',
+          area_signal: '가람프라임권역',
+          asking_price_manwon: 2_650_000,
+          land_area_sqm: 560.0,
+          total_gross_area_sqm: 2230.0,
+          zoning: '일반상업지역',
+          completion_year: 2022,
+          floors_above: 12,
+          floors_below: 2,
+          bcr_pct: 58.2,
+          far_pct: 352.7,
+          parking_spaces: 22,
+          elevators: 2,
+          station_name: '가상프라임역',
+          station_walk_min: 3,
+          road_condition: '전면 18m 도로 · 측면 8m 각지',
+          monthly_rent_total_manwon: totalRent,
+          monthly_rent_total_krw: totalRent * 10_000,
+          total_deposit_manwon: totalDep,
+          deposit_total_manwon: totalDep,
+          as_of_date: '2026-12-01',
+        },
+        heroCard: {
+          askingPrice: '265억 원',
+          posture: 'income',
+        },
+        floor_leases: leases,
+      };
+    },
+  },
+];
+
+export const ALL_EDITORIAL_EDITIONS: readonly EditorialEditionId[] = EDITORIAL_EDITION_IDS;
+
+export function buildSyntheticMobileImInput(
+  seed: ImV2HoldoutCaseSpec,
+  opts?: {
+    editionOverride?: EditorialEditionId;
+    syntheticPhotosDataUris?: { exteriorDataUri: string; interiorDataUri: string };
+  },
+): MobileImPptxInput {
+  const edition = opts?.editionOverride ?? seed.editorialEdition;
+  const body = seed.buildBody();
+  body.editorialEdition = edition;
+
+  if (!seed.isBlind && opts?.syntheticPhotosDataUris) {
+    body.photos_v2 = [
+      { url: opts.syntheticPhotosDataUris.exteriorDataUri, category: 'exterior', caption: `${seed.buildingMeta.name} 외관 (샘플 이미지)` },
+      { url: opts.syntheticPhotosDataUris.interiorDataUri, category: 'interior', caption: `${seed.buildingMeta.name} 기준층 내부 (샘플 이미지)` },
+    ];
+  } else if (seed.isBlind) {
+    body.photos_v2 = [];
+  }
+
+  return {
+    buildingId: seed.buildingMeta.id,
+    preset: 'credeal_basic',
+    visualPreset: 'credeal_basic',
+    editorialEdition: edition,
+    posture: seed.posture,
+    grade: 'A',
+    releaseTier: 'fact_om',
+    docno: `IM-${seed.caseId.replace(/[^A-Z0-9]/g, '')}`,
+    doc: {
+      title: seed.titleKo,
+      body,
+      sections: body.sections,
+    },
+    building: seed.buildingMeta,
+    broker: seed.brokerMeta,
+    disclosurePolicy: seed.isBlind
+      ? {
+          isBlind: true,
+          maskExactAddress: true,
+          hideAddressDetail: true,
+          hideBuildingName: true,
+          hideTenantNames: true,
+          hideBrokerContact: false,
+        } as any
+      : undefined,
+    watermark: {
+      requesterName: 'CREDEAL-QA',
+      phoneLast4: '0000',
+      timestamp: '2026-12-01',
+    },
+    provenance: {},
+  };
+}

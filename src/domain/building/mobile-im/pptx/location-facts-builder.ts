@@ -40,7 +40,7 @@ export interface BuildBasicLocationRightParams {
   existingRight?: any;
 }
 
-export type LocationGradeLevel = '우수' | '양호' | '보통' | '보완 필요';
+export type LocationGradeLevel = '우수' | '양호' | '보통' | '보완 필요' | '확인 필요';
 export type LocationGradeKey = 'walk' | 'transit' | 'commercial' | 'amenity';
 
 export interface LocationGradeItem {
@@ -51,7 +51,7 @@ export interface LocationGradeItem {
   isManual?: boolean;
 }
 
-const VALID_LOCATION_GRADE_LEVELS = new Set<LocationGradeLevel>(['우수', '양호', '보통', '보완 필요']);
+const VALID_LOCATION_GRADE_LEVELS = new Set<LocationGradeLevel>(['우수', '양호', '보통', '보완 필요', '확인 필요']);
 
 export function computeLocationFourGrades(params: {
   mergedStations: MergedSubwayStation[];
@@ -130,15 +130,16 @@ export function computeLocationFourGrades(params: {
     commercialPoiCount > 0 ? `주변 상가 ${commercialPoiCount.toLocaleString('ko-KR')}곳` : '',
     aptHouseholds > 0 ? `${aptHouseholds.toLocaleString('ko-KR')}세대 배후` : '',
   ].filter(Boolean);
-  const commercialBasis = commercialParts.slice(0, 2).join(' · ') || '근린·업무 배후 형성';
+  const commercialBasis =
+    commercialParts.slice(0, 2).join(' · ') || '상권·배후 자료 미확보 (현장 확인)';
   if (commercialPoiCount >= 120 || aptHouseholds >= 2500) commercialAuto = '우수';
   else if (commercialPoiCount >= 35 || aptHouseholds >= 800) commercialAuto = '양호';
   else if (commercialPoiCount > 0 || aptHouseholds > 0) commercialAuto = '보통';
-  else commercialAuto = '보완 필요';
+  else commercialAuto = '확인 필요';
 
   // 4번째 축: 권역 지가·시장 시그널 (한국부동산원 R-ONE 지가변동률 → V-World 개별공시지가 CAGR → 미조회 보수적 안내)
   let marketAuto: LocationGradeLevel = '보통';
-  let marketBasis = '권역 상업·업무 인프라';
+  let marketBasis = '권역 지가 통계 미확보 (실사 확인)';
   const roneSeries =
     pnu || sigunguCode || address
       ? getRegionalLandPriceRateSeries({
@@ -163,20 +164,17 @@ export function computeLocationFourGrades(params: {
     else if (rate >= 0) marketAuto = '보통';
     else marketAuto = '보완 필요';
   } else if (cagrVal !== null) {
-    const yrs =
-      Array.isArray(landPriceHistory?.history) && landPriceHistory!.history!.length >= 2
-        ? `${landPriceHistory!.history!.length}년 `
-        : '';
+    const ptsCount = Array.isArray(landPriceHistory?.history) ? landPriceHistory!.history!.length : 0;
+    const spanYrs = ptsCount >= 2 ? Math.max(1, ptsCount - 1) : 0;
+    const yrs = spanYrs > 0 ? `${spanYrs}년 ` : '';
     marketBasis = `개별공시지가 ${yrs}연 ${cagrVal >= 0 ? '+' : ''}${cagrVal.toFixed(1)}%`;
     if (cagrVal >= 4.0) marketAuto = '우수';
     else if (cagrVal >= 2.0) marketAuto = '양호';
     else if (cagrVal >= 0) marketAuto = '보통';
     else marketAuto = '보완 필요';
   } else {
-    const topFacility = facilityLabels[0]?.replace(/\s+도보.*$/, '').replace(/\s+\(약.*$/, '') || '';
-    marketBasis = topFacility ? `지가 미조회 · ${topFacility} 인접` : '지가변동 미조회 · 생활인프라';
-    if (facilityLabels.length >= 2 && convCount >= 5) marketAuto = '양호';
-    else marketAuto = '보통';
+    marketBasis = '권역 지가 통계 미확보 (실사 확인)';
+    marketAuto = '확인 필요';
   }
 
   const defs: Array<{ key: LocationGradeKey; label: string; autoGrade: LocationGradeLevel; basis: string }> = [
@@ -321,9 +319,9 @@ function formatRoadAccessRow(
     roadPart = `${roadName}(${kind}) 접면`;
     roadSummaryShort = roadName;
   } else if (roadSide) {
-    const prefix = /^(광대|중로)/.test(roadSide) ? '대로변' : '도로';
-    roadPart = `${prefix}(${roadSide}) 접면`;
-    roadSummaryShort = `${prefix}(${roadSide})`;
+    const prefix = /^(광대|중로)/.test(roadSide) ? '대로변' : '';
+    roadPart = prefix ? `${prefix}(${roadSide}) 접면` : `${roadSide} 접면`;
+    roadSummaryShort = prefix ? `${prefix}(${roadSide})` : roadSide;
   }
 
   // 최근접 IC / JC / 나들목 탐색 (보행 진출입로·고가차도진입로·주차장 제외)
@@ -646,13 +644,14 @@ export function buildBasicLocationRightData(
   const convCount = Number(poiCounts.convenience ?? 0);
 
   if (foodCount > 0 || cafeCount > 0 || convCount > 0) {
-    const countTokens: string[] = [];
-    if (foodCount > 0) countTokens.push(`음식점 ${foodCount.toLocaleString('ko-KR')}`);
-    if (cafeCount > 0) countTokens.push(`카페 ${cafeCount.toLocaleString('ko-KR')}`);
-    if (convCount > 0) countTokens.push(`편의점 ${convCount.toLocaleString('ko-KR')}`);
+    const baseTokens: string[] = [];
+    if (foodCount > 0) baseTokens.push(`음식점 ${foodCount.toLocaleString('ko-KR')}`);
+    if (cafeCount > 0) baseTokens.push(`카페 ${cafeCount.toLocaleString('ko-KR')}`);
+    const basePart = baseTokens.length > 0 ? `${baseTokens.join('·')}곳` : '';
+    const convPart = convCount > 0 ? `편의점 ${convCount.toLocaleString('ko-KR')}곳` : '';
     const totalCommercial = foodCount + cafeCount + convCount;
     const totalSuffix = totalCommercial > 0 ? ` (총 ${totalCommercial.toLocaleString('ko-KR')}곳)` : '';
-    const joinedCounts = countTokens.join('·').replace(/곳$/, '') + '곳' + totalSuffix;
+    const joinedCounts = [basePart, convPart].filter(Boolean).join(' · ') + totalSuffix;
     catchmentParts.push(`반경 500m ${joinedCounts}`);
   }
 

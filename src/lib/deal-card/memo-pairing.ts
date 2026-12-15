@@ -13,6 +13,11 @@
 
 import type { Card4Data, DealCardGenerationSource, DealCardPosture } from "./card4-schema";
 import { m2ToPyeong } from "@/domain/building/im-core/facts/area";
+import {
+  reconcileAreaAgainstLinkedIm,
+  type AreaReconciliationResult,
+  type ReconcileAreaContext,
+} from "./area-band-reconcile";
 import { formatPriceRange, parseKoreanPriceKrw, validateBlindPriceBand } from "./price-band";
 import { cleanBlindPoints, validateBlindPoints } from "./blind-guard";
 import {
@@ -1281,6 +1286,9 @@ export function parseMemoIntoCard4(
 
 export interface LinkedImSpecSummary {
   buildingId: string;
+  ownerId?: string | null;
+  hasVerifiedBuildingId?: boolean;
+  lookupFailed?: boolean;
   title?: string;
   gfaSqm?: number | string | null;
   landAreaSqm?: number | string | null;
@@ -1491,29 +1499,13 @@ export function formatTrueBlindAreaBand(params: {
 
 export interface Card4ImReconciliationResult {
   hasMismatch: boolean;
+  verificationPending?: boolean;
+  blocked?: boolean;
   reasons: string[];
   summaryLabel: string;
+  brokerComparisonLabel?: string;
+  areaResult?: AreaReconciliationResult;
   reconciledCard4: Card4Data;
-}
-
-function parseAreaLabelPyung(areaLabel?: string | null): {
-  kind: "gfa" | "land" | "unknown";
-  pyung: number | null;
-} {
-  const clean = String(areaLabel || "").trim();
-  if (!clean) return { kind: "unknown", pyung: null };
-  const kind = /토지|대지/.test(clean) ? "land" : /연면적|건평/.test(clean) ? "gfa" : "unknown";
-  const pyMatch = clean.match(/([\d,]+(?:\.\d+)?)\s*평/);
-  if (pyMatch) {
-    const val = parseFloat(pyMatch[1].replace(/,/g, ""));
-    return { kind, pyung: Number.isFinite(val) && val > 0 ? Math.round(val) : null };
-  }
-  const sqmMatch = clean.match(/([\d,]+(?:\.\d+)?)\s*(?:㎡|m2)/i);
-  if (sqmMatch) {
-    const val = parseFloat(sqmMatch[1].replace(/,/g, ""));
-    return { kind, pyung: Number.isFinite(val) && val > 0 ? Math.round(m2ToPyeong(val)) : null };
-  }
-  return { kind, pyung: null };
 }
 
 function isPriceBandCoveringAskingManwon(priceBand: string, askingPriceManwon: number): boolean {
@@ -1541,17 +1533,27 @@ function isPriceBandCoveringAskingManwon(priceBand: string, askingPriceManwon: n
 
 /**
  * 동일 매물(`buildingId`)에 연결된 IM 원장(연면적·대지면적·희망 매매가)과 딜카드 4칸 표기가
- * 충돌할 때(예: 대지 145평을 연면적 145평으로 표기, 80~90억 vs 115억) 이를 감지하고 정합화된 Card4를 계산한다.
+ * 충돌할 때(예: 대지 145평을 연면적 145평으로 표기, 80~90억 vs 115억, 구간 밖 연면적)
+ * 이를 감지하고 정합화된 Card4를 계산한다.
  */
 export function reconcileCard4WithLinkedIm(
   card4: Card4Data,
-  linkedIm?: LinkedImSpecSummary | null
+  linkedIm?: LinkedImSpecSummary | null,
+  ctx?: ReconcileAreaContext,
 ): Card4ImReconciliationResult {
-  if (!linkedIm) {
+  const areaResult = reconcileAreaAgainstLinkedIm(card4, linkedIm, ctx);
+
+  if (!linkedIm || areaResult.status === "verification_pending" && !areaResult.imRawSqm) {
     return {
       hasMismatch: false,
-      reasons: [],
+      verificationPending: areaResult.verificationPending,
+      blocked: areaResult.blocked,
+      reasons: areaResult.reason ? [areaResult.reason] : [],
       summaryLabel: "",
+      ...(areaResult.brokerComparisonLabel
+        ? { brokerComparisonLabel: areaResult.brokerComparisonLabel }
+        : {}),
+      areaResult,
       reconciledCard4: card4,
     };
   }
@@ -1567,46 +1569,27 @@ export function reconcileCard4WithLinkedIm(
 
   const reasons: string[] = [];
   const nextCard4: Card4Data = { ...card4 };
-  const parsedArea = parseAreaLabelPyung(card4.area);
-  const expectsLand = card4.posture === "value_add";
 
-  if (!expectsLand && imGfaPyung) {
-    const cardPyung = parsedArea.pyung ?? card4.gfaPyung ?? null;
-    if (
-      cardPyung !== null &&
-      Math.abs(cardPyung - imGfaPyung) / Math.max(imGfaPyung, 1) > 0.12
-    ) {
-      const swappedWithLand =
-        imLandPyung !== null && Math.abs(cardPyung - imLandPyung) <= 3;
-      reasons.push(
-        swappedWithLand
-          ? `대지면적(${imLandPyung.toLocaleString("ko-KR")}평)이 연면적으로 들어가 있습니다 → IM 연면적 ${imGfaPyung.toLocaleString("ko-KR")}평`
-          : `면적 불일치 (딜카드 ${cardPyung.toLocaleString("ko-KR")}평 vs IM 연면적 ${imGfaPyung.toLocaleString("ko-KR")}평)`
-      );
-      nextCard4.gfaPyung = imGfaPyung;
-      if (imLandPyung) nextCard4.landAreaPyung = imLandPyung;
-      nextCard4.area = `연면적 ${imGfaPyung.toLocaleString("ko-KR")}평`;
-    } else if (parsedArea.kind === "land" && imGfaPyung > 0) {
-      reasons.push(
-        `임대·사옥 유형에 토지면적이 표시됨 → IM 연면적 ${imGfaPyung.toLocaleString("ko-KR")}평`
-      );
-      nextCard4.gfaPyung = imGfaPyung;
-      if (imLandPyung) nextCard4.landAreaPyung = imLandPyung;
-      nextCard4.area = `연면적 ${imGfaPyung.toLocaleString("ko-KR")}평`;
+  if (areaResult.hasMismatch) {
+    if (areaResult.reason) reasons.push(areaResult.reason);
+    if (areaResult.suggestedPublicArea) {
+      nextCard4.area = areaResult.suggestedPublicArea;
     }
-  } else if (expectsLand && imLandPyung) {
-    const cardPyung = parsedArea.pyung ?? card4.landAreaPyung ?? null;
-    if (
-      cardPyung !== null &&
-      Math.abs(cardPyung - imLandPyung) / Math.max(imLandPyung, 1) > 0.12
-    ) {
-      reasons.push(
-        `토지면적 불일치 (딜카드 ${cardPyung.toLocaleString("ko-KR")}평 vs IM 대지 ${imLandPyung.toLocaleString("ko-KR")}평)`
-      );
-      nextCard4.landAreaPyung = imLandPyung;
-      if (imGfaPyung) nextCard4.gfaPyung = imGfaPyung;
-      nextCard4.area = `토지 ${imLandPyung.toLocaleString("ko-KR")}평`;
+    if (areaResult.suggestBandPolicy) {
+      nextCard4.disclosurePolicy = {
+        regionLevel: nextCard4.disclosurePolicy?.regionLevel ?? "dong",
+        areaMode: "band",
+      };
+      delete nextCard4.gfaPyung;
+      delete nextCard4.landAreaPyung;
+    } else {
+      if (areaResult.suggestedGfaPyung) nextCard4.gfaPyung = areaResult.suggestedGfaPyung;
+      if (areaResult.suggestedLandAreaPyung) {
+        nextCard4.landAreaPyung = areaResult.suggestedLandAreaPyung;
+      }
     }
+  } else if (areaResult.verificationPending && areaResult.reason) {
+    reasons.push(areaResult.reason);
   }
 
   if (imAskingManwon > 0 && !isPriceBandCoveringAskingManwon(card4.priceBand, imAskingManwon)) {
@@ -1897,10 +1880,19 @@ export function reconcileCard4WithLinkedIm(
     imAskingManwon > 0 ? `매매가 ${Math.round((imAskingManwon / 10_000) * 10) / 10}억` : "",
   ].filter(Boolean);
 
+  const nonAreaMismatch =
+    reasons.length > (areaResult.verificationPending && areaResult.reason ? 1 : 0);
+
   return {
-    hasMismatch: reasons.length > 0,
+    hasMismatch: areaResult.hasMismatch || (nonAreaMismatch && !areaResult.verificationPending),
+    verificationPending: areaResult.verificationPending,
+    blocked: areaResult.blocked || reasons.length > 0,
     reasons,
     summaryLabel: imSpecParts.join(" · "),
+    ...(areaResult.brokerComparisonLabel
+      ? { brokerComparisonLabel: areaResult.brokerComparisonLabel }
+      : {}),
+    areaResult,
     reconciledCard4: nextCard4,
   };
 }

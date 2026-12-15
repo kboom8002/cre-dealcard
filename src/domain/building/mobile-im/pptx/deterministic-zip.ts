@@ -1,4 +1,5 @@
 import JSZip from 'jszip';
+import { embedFontsInPptxZip } from './font-embedder';
 
 const DEFAULT_CANONICAL_ISO = '2026-01-01T00:00:00.000Z';
 
@@ -23,10 +24,17 @@ function resolveCanonicalDate(isoCandidate?: unknown): { date: Date; iso: string
  */
 export async function canonicalizePptxZipTimestamps(
   rawBuffer: Buffer,
-  fixedIsoTimestamp?: unknown
+  fixedIsoTimestamp?: unknown,
+  options?: { embedFonts?: boolean; forceFontFamilies?: readonly string[] }
 ): Promise<Buffer> {
   const { date: fixedDate, iso: fixedIso } = resolveCanonicalDate(fixedIsoTimestamp);
   const loaded = await JSZip.loadAsync(rawBuffer);
+  if (options?.embedFonts !== false) {
+    await embedFontsInPptxZip(loaded, {
+      enabled: true,
+      forceFamilies: options?.forceFontFamilies,
+    });
+  }
   const sortedNames = Object.keys(loaded.files)
     .filter((name) => !loaded.files[name].dir)
     .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));

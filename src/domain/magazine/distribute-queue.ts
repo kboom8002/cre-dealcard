@@ -120,6 +120,14 @@ interface QueuedPayload {
   date: string;
   cadence?: string;
   kakaoTemplateId: string;
+  targetSegment?: string;
+  approvalPlanKey?: string;
+  expectedEditionUpdatedAt?: string | null;
+  batchId?: string;
+  scheduleKey?: string;
+  clientRequestId?: string;
+  scheduledForIso?: string;
+  requireReverify?: boolean;
   // 레거시 큐 잔여 행 호환 전용(신규 enqueue는 원문 PII를 payload에 저장하지 않는다)
   sub?: SubscriberRow;
 }
@@ -221,6 +229,15 @@ export async function enqueueMagazineDispatch(
       date: issueDate,
       ...(rawType ? { cadence: rawType } : {}),
       kakaoTemplateId: KAKAO_TEMPLATE_WEEKLY_ISSUE,
+      targetSegment: target,
+      ...(edition.approvalPlanKey ? { approvalPlanKey: edition.approvalPlanKey } : {}),
+      ...(edition.expectedEditionUpdatedAt
+        ? { expectedEditionUpdatedAt: edition.expectedEditionUpdatedAt }
+        : {}),
+      ...(edition.batchId ? { batchId: edition.batchId } : {}),
+      ...(edition.scheduleKey ? { scheduleKey: edition.scheduleKey } : {}),
+      ...(edition.clientRequestId ? { clientRequestId: edition.clientRequestId } : {}),
+      ...(scheduledForIso ? { scheduledForIso, requireReverify: true } : {}),
     };
     return {
       idempotency_key: idempotencyKey,
@@ -604,6 +621,11 @@ export async function processMagazineDispatchQueueBatch(
   const sentTodayCache = new Map<string, Set<string>>();
   const segmentInsertCache = new Map<string, string>();
   const editionHydrationCache = new Map<string, HydratedOutboundEdition>();
+  const editionVerificationCache = new Map<
+    string,
+    | { ok: true }
+    | { ok: false; retryable?: boolean; reason: string; error: string }
+  >();
   const baseUrl = resolveBaseUrl();
   let sent = 0;
   let recorded = 0;
@@ -787,6 +809,33 @@ export async function processMagazineDispatchQueueBatch(
     }
 
     const subSnapshot: SubscriberRow = { ...sourceSub };
+    const consentStatus = String(subSnapshot.consent_status ?? '').trim().toLowerCase();
+    if (
+      (subSnapshot.status && subSnapshot.status !== 'active') ||
+      consentStatus === 'unsubscribed' ||
+      consentStatus === 'revoked' ||
+      consentStatus === 'withdrawn'
+    ) {
+      subSnapshot.suppressed = true;
+      if (!subSnapshot.unsubscribed_at) {
+        subSnapshot.unsubscribed_at = nowIso;
+      }
+    }
+    if (
+      row.payload.targetSegment &&
+      row.payload.targetSegment !== 'all' &&
+      !segmentMatches(row.payload.targetSegment as 'all' | 'buyer' | 'seller', subSnapshot.segment)
+    ) {
+      await settleClaimed(row.id, {
+        status: 'blocked',
+        blocked_reason: 'SEGMENT_CHANGED',
+        error: 'subscriber segment no longer matches target',
+        attempt_count: nextAttemptCount,
+        updated_at: nowIso,
+      });
+      blocked += 1;
+      return 'continue';
+    }
     const preferredCadence =
       subSnapshot.preferred_cadence ?? extractPreferredCadenceFromProfile(subSnapshot.interest_profile);
     if (preferredCadence) {
@@ -830,6 +879,152 @@ export async function processMagazineDispatchQueueBatch(
       });
       blocked += 1;
       return 'continue';
+    }
+
+    // G05: 발송 직전 에디션 승인판/발행상태 재검증 (예약 발송·approvalPlanKey·expectedEditionUpdatedAt 대상)
+    if (row.edition_id && isUuid(row.edition_id)) {
+      const strictReverify = Boolean(
+        row.payload.approvalPlanKey ||
+          row.payload.expectedEditionUpdatedAt ||
+          row.payload.requireReverify ||
+          row.payload.scheduledForIso ||
+          row.blocked_reason === 'SCHEDULED_0830',
+      );
+      const verifyCacheKey = [
+        row.edition_id,
+        row.payload.approvalPlanKey ?? '',
+        row.payload.expectedEditionUpdatedAt ?? '',
+        row.payload.title ?? '',
+        strictReverify ? '1' : '0',
+      ].join(':');
+      let edVerify = editionVerificationCache.get(verifyCacheKey);
+      if (!edVerify) {
+        try {
+          let edRes = await supabase
+            .from('magazine_editions')
+            .select('id, status, title, content, updated_at')
+            .eq('id', row.edition_id)
+            .maybeSingle();
+          if (
+            edRes.error &&
+            ((edRes.error as { code?: string }).code === '42703' ||
+              (edRes.error as { code?: string }).code === 'PGRST204' ||
+              /column .* does not exist|schema cache/i.test(edRes.error.message ?? ''))
+          ) {
+            edRes = await supabase
+              .from('magazine_editions')
+              .select('id, status, title, content')
+              .eq('id', row.edition_id)
+              .maybeSingle();
+          }
+          if (edRes.error) {
+            const errObj = edRes.error as { code?: string; message?: string };
+            const isMissingTable =
+              errObj.code === '42P01' ||
+              errObj.code === 'PGRST205' ||
+              /does not exist|schema cache/i.test(errObj.message ?? '');
+            edVerify =
+              !strictReverify && isMissingTable
+                ? { ok: true }
+                : {
+                    ok: false,
+                    retryable: true,
+                    reason: 'EDITION_VERIFY_FAILED',
+                    error: errObj.message ?? 'edition verification query failed',
+                  };
+          } else if (!edRes.data) {
+            edVerify = strictReverify
+              ? {
+                  ok: false,
+                  reason: 'EDITION_NOT_FOUND',
+                  error: 'edition no longer exists at dispatch time',
+                }
+              : { ok: true };
+          } else {
+            const edRow = edRes.data as Record<string, unknown>;
+            if (typeof edRow.status === 'string' && edRow.status !== 'published') {
+              edVerify = {
+                ok: false,
+                reason: 'EDITION_NOT_PUBLISHED',
+                error: `edition status=${edRow.status}`,
+              };
+            } else if (
+              row.payload.expectedEditionUpdatedAt &&
+              typeof edRow.updated_at === 'string' &&
+              edRow.updated_at !== row.payload.expectedEditionUpdatedAt
+            ) {
+              edVerify = {
+                ok: false,
+                reason: 'APPROVAL_PLAN_STALE',
+                error: 'edition updated_at changed after approval',
+              };
+            } else if (row.payload.approvalPlanKey) {
+              const content =
+                edRow.content && typeof edRow.content === 'object' && !Array.isArray(edRow.content)
+                  ? (edRow.content as Record<string, unknown>)
+                  : null;
+              const serverPlanKey =
+                (typeof content?.approvalPlanKey === 'string' && content.approvalPlanKey.trim()) ||
+                (typeof content?.approval_plan_key === 'string' && content.approval_plan_key.trim()) ||
+                (typeof content?.revisionKey === 'string' && content.revisionKey.trim()) ||
+                null;
+              if (serverPlanKey && serverPlanKey !== row.payload.approvalPlanKey) {
+                edVerify = {
+                  ok: false,
+                  reason: 'APPROVAL_PLAN_STALE',
+                  error: 'approvalPlanKey mismatch at dispatch time',
+                };
+              } else if (
+                typeof edRow.title === 'string' &&
+                edRow.title.trim() &&
+                row.payload.title.trim() &&
+                edRow.title.trim() !== row.payload.title.trim()
+              ) {
+                edVerify = {
+                  ok: false,
+                  reason: 'APPROVAL_PLAN_STALE',
+                  error: 'edition title changed after approval',
+                };
+              } else {
+                edVerify = { ok: true };
+              }
+            } else {
+              edVerify = { ok: true };
+            }
+          }
+        } catch (verifyErr) {
+          edVerify = {
+            ok: false,
+            retryable: true,
+            reason: 'EDITION_VERIFY_FAILED',
+            error: verifyErr instanceof Error ? verifyErr.message : String(verifyErr),
+          };
+        }
+        editionVerificationCache.set(verifyCacheKey, edVerify);
+      }
+
+      if (!edVerify.ok) {
+        if (edVerify.retryable) {
+          await settleClaimed(row.id, {
+            status: 'retryable',
+            blocked_reason: edVerify.reason,
+            error: edVerify.error.slice(0, 300),
+            attempt_count: prevAttempts,
+            updated_at: nowIso,
+          });
+          deferred += 1;
+        } else {
+          await settleClaimed(row.id, {
+            status: 'blocked',
+            blocked_reason: edVerify.reason,
+            error: edVerify.error.slice(0, 300),
+            attempt_count: nextAttemptCount,
+            updated_at: nowIso,
+          });
+          blocked += 1;
+        }
+        return 'continue';
+      }
     }
 
     let hydratedEdition: HydratedOutboundEdition = {};

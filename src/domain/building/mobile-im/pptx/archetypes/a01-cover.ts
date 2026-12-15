@@ -306,11 +306,12 @@ function renderCommonCoverContent(
         (d as Record<string, any>)?.brokerOffice?.representativeName ||
         (d as Record<string, any>)?.brokerOffice?.representative
     );
-    const primaryBrand = companyName || brokerName || '매각 투자설명서';
+    const isBlindNoBroker = !companyName && !brokerName;
+    const primaryBrand = companyName || brokerName || '비공개 매각 · 상세 정보는 비밀유지계약(NDA) 체결 후 제공';
     slide.addText(primaryBrand, {
       x: M, y: 5.65, w: 7.50, h: 0.36,
-      fontSize: 16, bold: true, color: 'FFFFFF',
-      fontFace: KR, margin: 0,
+      fontSize: isBlindNoBroker ? 12.5 : 16, bold: true, color: 'FFFFFF',
+      fontFace: KR, margin: 0, shrinkText: true,
     });
 
     const brokerPhone = cleanBrokerVal(d.brokerPhone || d.phone);
@@ -342,9 +343,9 @@ function renderCommonCoverContent(
       staffLabel,
       docDate,
       brokerPhone,
-      registrationNo ? `등록번호 ${registrationNo}` : '',
+      registrationNo ? `등록번호 ${String(registrationNo).replace(/^등록번호\s*[:：]?\s*/, '').trim()}` : '',
     ].filter(Boolean).join('  |  ');
-    const secondaryAddrLine = officeAddress ? `소재지 ${officeAddress}` : '';
+    const secondaryAddrLine = officeAddress ? `사무소 소재지 ${officeAddress}` : '';
     const secondaryBlock = [secondaryMetaLine, secondaryAddrLine].filter(Boolean).join('\n');
 
     if (secondaryBlock) {
@@ -496,7 +497,7 @@ function renderCommonCoverContent(
     companyName,
     proRepLabel,
     proStaffLabel,
-    proRegNo ? `등록번호 ${proRegNo}` : '',
+    proRegNo ? `등록번호 ${String(proRegNo).replace(/^등록번호\s*[:：]?\s*/, '').trim()}` : '',
     proPhone,
   ]
     .filter(Boolean)
@@ -568,7 +569,7 @@ async function renderEditionBasicCover(
   const docDate = String(d.documentDate || '').trim();
   const cleanBrokerName = brokerName.replace(/^담당\s*(?:자)?\s*[:：]?\s*/, '').trim();
   const cleanRepName = representativeName.replace(/^대표\s*(?:자)?\s*[:：]?\s*/, '').trim();
-  const primaryBrand = companyName || brokerName || '매각 투자설명서';
+  const primaryBrand = companyName || brokerName || '비공개 매각 · 상세 정보는 비밀유지계약(NDA) 체결 후 제공';
   const summaryItems: Array<{ label: string; value: string }> = Array.isArray(d.coverSummaryItems)
     ? d.coverSummaryItems
     : [];
@@ -580,9 +581,9 @@ async function renderEditionBasicCover(
       : '',
     docDate,
     brokerPhone,
-    registrationNo ? `등록번호 ${registrationNo}` : '',
+    registrationNo ? `등록번호 ${String(registrationNo).replace(/^등록번호\s*[:：]?\s*/, '').trim()}` : '',
   ].filter(Boolean);
-  const secondaryAddrLine = officeAddress ? `소재지 ${officeAddress}` : '';
+  const secondaryAddrLine = officeAddress ? `사무소 소재지 ${officeAddress}` : '';
   const formatSecondaryBlock = (sep: string): string =>
     [secondaryMetaParts.join(sep), secondaryAddrLine].filter(Boolean).join('\n');
   const hasSecondaryBlock = secondaryMetaParts.length > 0 || Boolean(secondaryAddrLine);
@@ -613,15 +614,7 @@ async function renderEditionBasicCover(
       });
     }
     const isPortrait = coverImg.width && coverImg.height ? coverImg.height / coverImg.width > 1.38 : false;
-    if (isPortrait) {
-      addImageFit(slide, coverImg.base64, slot, coverImg.width, coverImg.height, 'contain');
-    } else {
-      slide.addImage({
-        data: coverImg.base64,
-        x: slot.x, y: slot.y, w: slot.w, h: slot.h,
-        sizing: { type: 'cover', w: slot.w, h: slot.h },
-      });
-    }
+    addImageFit(slide, coverImg.base64, slot, coverImg.width, coverImg.height, isPortrait ? 'contain' : 'cover');
     return true;
   };
 
@@ -826,14 +819,18 @@ async function renderEditionBasicCover(
     const rightW = cw - leftW - 0.42;
     const mainFs = mainTitle.length > 22 ? 23 : mainTitle.length > 16 ? 27 : 31;
 
-    slide.addText(mainTitle, {
-      x: mx, y: 1.48, w: leftW, h: 1.35,
-      fontFace: TITLE_KR, fontSize: mainFs, bold: true, color: C.ink, margin: 0, shrinkText: true, lineSpacingMultiple: 1.18,
-    });
     if (parenMeta) {
-      slide.addText(parenMeta, {
-        x: mx, y: 2.86, w: leftW, h: 0.38,
-        fontFace: KR, fontSize: 14.5, bold: true, color: C.brass, margin: 0,
+      slide.addText(
+        [
+          { text: `${mainTitle} `, options: { fontFace: TITLE_KR, fontSize: mainFs, bold: true, color: C.ink, breakLine: true } },
+          { text: parenMeta, options: { fontFace: KR, fontSize: Math.max(15, mainFs - 8), bold: true, color: C.brass } },
+        ] as any,
+        { x: mx, y: 1.48, w: leftW, h: 1.48, margin: 0, valign: 'top', shrinkText: true, lineSpacingMultiple: 1.24 },
+      );
+    } else {
+      slide.addText(mainTitle, {
+        x: mx, y: 1.48, w: leftW, h: 1.20,
+        fontFace: TITLE_KR, fontSize: mainFs, bold: true, color: C.ink, margin: 0, shrinkText: true, lineSpacingMultiple: 1.20,
       });
     }
 
@@ -956,9 +953,9 @@ async function renderEditionBasicCover(
     const slide = L.light(input.pres);
     slide.addShape('rect', { x: 0, y: 0, w: W, h: 1.08, fill: { color: C.ink } });
     slide.addShape('rect', { x: 0, y: 1.08, w: W, h: 0.05, fill: { color: C.brass } });
-    slide.addText('INVESTMENT COMMITTEE FACT SHEET  ·  투 자 심 의 자 료', {
+    slide.addText('DEAL FACT SHEET  ·  매각 요약서', {
       x: mx, y: 0.28, w: cw * 0.72, h: 0.24,
-      fontFace: KR, fontSize: 10.0, bold: true, color: 'E0F2FE', margin: 0,
+      fontFace: KR, fontSize: 10.0, bold: true, color: 'E0F2FE', charSpacing: 1.2, margin: 0,
     });
     slide.addText(input.docno || '', {
       x: mx + cw * 0.72, y: 0.28, w: cw * 0.28, h: 0.24,
@@ -966,7 +963,7 @@ async function renderEditionBasicCover(
     });
     slide.addText(primaryBrand, {
       x: mx, y: 0.56, w: cw, h: 0.32,
-      fontFace: KR, fontSize: 13.5, bold: true, color: 'FFFFFF', margin: 0,
+      fontFace: KR, fontSize: 11.5, bold: true, color: 'FFFFFF', margin: 0,
     });
 
     const leftW = 7.10;
@@ -992,8 +989,8 @@ async function renderEditionBasicCover(
     if (summaryItems.length > 0) {
       const tblRows = [
         [
-          { text: '핵심 심의 항목', options: { fill: { color: C.ink }, color: 'FFFFFF', bold: true, fontSize: 9.8, fontFace: KR, margin: [4, 8, 4, 8] } },
-          { text: '검토 기준 수치', options: { fill: { color: C.ink }, color: 'FFFFFF', bold: true, fontSize: 9.8, fontFace: KR, align: 'right', margin: [4, 8, 4, 8] } },
+          { text: '핵심 항목', options: { fill: { color: C.ink }, color: 'FFFFFF', bold: true, fontSize: 9.8, fontFace: KR, margin: [4, 8, 4, 8] } },
+          { text: '기준 수치', options: { fill: { color: C.ink }, color: 'FFFFFF', bold: true, fontSize: 9.8, fontFace: KR, align: 'right', margin: [4, 8, 4, 8] } },
         ],
         ...summaryItems.map((it, idx) => [
           {

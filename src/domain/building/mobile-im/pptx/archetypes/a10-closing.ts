@@ -65,10 +65,32 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
       : '0B1120';
 
   // ── 상단: 다음 단계 (프로세스 3단계 가로 바) ──
+  const closingPosture = String((input.data as any)?.posture || '').toLowerCase();
+  const isBlindClosing = Boolean((input.data as any)?.isBlind);
+  const isAllVacantClosing = Boolean((input.data as any)?.isAllVacant);
+  const step1Desc = isBlindClosing
+    ? '본 자료를 전달한 담당자(자료번호 기준)에게 관심 표명 및 NDA 요청'
+    : '담당 중개사에게 초기 관심 표명 및 상담 요청';
+  const step2Desc = isBlindClosing
+    ? 'NDA 체결 후 전담 매각자문사 안내 및 비식별 상세 요약 제공'
+    : closingPosture === 'development'
+      ? 'NDA 체결 후 필지별 공부·규모 검토안·명도 현황 제공'
+      : closingPosture === 'owner_occupied'
+        ? 'NDA 체결 후 도면·시설 점검 이력·인도 일정 자료 제공'
+        : closingPosture === 'operating'
+          ? 'NDA 체결 후 위탁운영계약서·월별 객실 매출 및 영업이익 명세 제공'
+          : isAllVacantClosing
+            ? 'NDA 체결 후 층별 도면·설비 점검 이력·인근 임대 시세 자료 제공'
+            : '비밀유지계약 후 상세 임대차·재무 자료 제공';
+  const step3Desc = isBlindClosing
+    ? '현장 실사 후 의향서(LOI) 접수 시 세부 필지·소유권·임대차 원본 열람'
+    : closingPosture === 'development'
+      ? '필지 경계·접도·명도 현황 및 인허가 여건 확인 후 의향서(LOI) 제출'
+      : '건물 컨디션 및 설비 직접 확인 후 의향서(LOI) 제출';
   const processSteps = [
-    { num: '01', title: '관심 표명', desc: '담당 중개사에게 초기 관심 표명 및 상담 요청' },
-    { num: '02', title: 'NDA 체결', desc: '비밀유지계약 후 상세 임대차·재무 자료 제공' },
-    { num: '03', title: '현장 실사', desc: '건물 컨디션 및 설비 직접 확인 후 의향서(LOI) 제출' },
+    { num: '01', title: '관심 표명', desc: step1Desc },
+    { num: '02', title: 'NDA 체결', desc: step2Desc },
+    { num: '03', title: '현장 실사', desc: step3Desc },
   ];
 
   const stepGap = 0.16;
@@ -212,7 +234,34 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
   }
 
   let afterBrokerY = brokerSectionY;
-  if (hasBrokerInfo) {
+  if (hasBrokerInfo || isBlindClosing) {
+    if (!hasBrokerInfo && isBlindClosing) {
+      L.sub(slide, mx, brokerSectionY, cw, '비공개 매각 · 전담 자문 창구 안내', !useLightClosing);
+      const contactY = brokerSectionY + 0.34;
+      const contactH = isBasicClosing ? 1.80 : 1.50;
+      slide.addShape(isComfort || isSwiss ? 'rect' : 'roundRect', {
+        x: mx, y: contactY, w: cw, h: contactH,
+        ...(isComfort || isSwiss ? {} : { rectRadius: 0.06 }),
+        fill: { color: cardBg },
+        line: { color: isSwiss ? C.line : accentFg, width: 0.9 },
+      });
+      slide.addShape('rect', {
+        x: mx + 0.18, y: contactY + 0.18, w: 0.06, h: contactH - 0.36,
+        fill: { color: accentFg }, line: { color: accentFg, width: 0 },
+      });
+      slide.addText('NDA 체결 후 비식별 상세 요약 제공 · LOI 접수 후 공부·임대차 원본 열람', {
+        x: mx + 0.40, y: contactY + 0.34, w: cw - 0.70, h: 0.40,
+        fontFace: KR, fontSize: 14, bold: true, color: primaryFg, margin: 0,
+      });
+      slide.addText(
+        `본 매물은 매도인 요청에 따라 블라인드 모드로 운영됩니다. 본 자료를 전달해 드린 전담 매각자문 담당자에게 자료번호(${input.docno})로 회신해 주시면 NDA 체결 후 상세 요약 및 자문 창구를 안내해 드립니다.`,
+        {
+          x: mx + 0.40, y: contactY + 0.82, w: cw - 0.70, h: 0.74,
+          fontFace: KR, fontSize: 11, color: muteFg, valign: 'top', lineSpacingMultiple: 1.32, margin: 0,
+        },
+      );
+      afterBrokerY = contactY + contactH + 0.18;
+    } else if (hasBrokerInfo) {
     L.sub(slide, mx, brokerSectionY, cw, '담당 매각자문 · 중개사무소 법정 표시사항', !useLightClosing);
     const contactY = brokerSectionY + 0.34;
     const contactH = isBasicClosing ? (closingLine ? 1.92 : 2.18) : 1.55;
@@ -250,7 +299,9 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
     const statutoryPairs: Array<{ k: string; v: string }> = [
       ...(broker.company ? [{ k: '상호', v: broker.company }] : []),
       ...(broker.representativeName ? [{ k: '대표자', v: broker.representativeName }] : []),
-      ...(broker.registrationNo ? [{ k: '등록번호', v: broker.registrationNo }] : []),
+      ...(broker.registrationNo
+        ? [{ k: '등록번호', v: String(broker.registrationNo).replace(/^등록번호\s*[:：]?\s*/, '').trim() }]
+        : []),
       ...(broker.officeAddress ? [{ k: '소재지', v: broker.officeAddress }] : []),
       ...(broker.phone && !contactLine ? [{ k: '연락처', v: broker.phone }] : []),
     ];
@@ -378,6 +429,7 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
       });
     }
     afterBrokerY = contactY + contactH + 0.18;
+    }
   } else if (logoImg) {
     slide.addImage({
       data: logoImg.base64,
@@ -393,17 +445,18 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
   if (isBasicClosing) {
     // ── Basic IM: 하단 1줄 미세 면책 안내 (카드·제목 박스 제거, 법적 보호용 최소 표기) ──
     const singleLineDisclaimer =
-      '※ 면책 안내: 본 자료는 매수 검토 참고용이며 공부 및 현장 실사를 통해 최종 확인하시기 바랍니다.';
+      '※ 면책 안내: 본 자료는 기준일 현재 확보 자료 기반 매수 검토 참고용이며 정확성·완전성을 보증하지 않습니다. 최종 조건은 공부·실사 결과에 따라 변경될 수 있으며 무단 복제·배포를 금합니다.';
     slide.addText(singleLineDisclaimer, {
       x: mx,
-      y: 6.44,
+      y: 6.32,
       w: cw,
-      h: 0.28,
+      h: 0.38,
       fontFace: KR,
       fontSize: isComfort ? 9.6 : 8,
       color: muteFg,
       align: 'left',
       valign: 'middle',
+      lineSpacingMultiple: 1.18,
       shrinkText: true,
       margin: 0,
     });

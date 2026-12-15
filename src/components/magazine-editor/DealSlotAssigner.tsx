@@ -111,6 +111,8 @@ export function DealSlotAssigner({
     return [...picked, ...rest];
   }, [deals, selectedDealIds]);
 
+  const pendingFocusRestoreIdRef = React.useRef<string | null>(null);
+
   return (
     <EditorSectionCard
       data-testid="deal-slot-assigner"
@@ -200,21 +202,36 @@ export function DealSlotAssigner({
               >
                 <label
                   htmlFor={`deal-checkbox-${deal.id}`}
-                  className={`flex min-h-[48px] w-full items-center justify-between gap-3 ${
+                  className={`flex min-h-[48px] w-full flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 ${
                     isDisabledByCap ? "cursor-not-allowed" : "cursor-pointer"
                   }`}
                 >
-                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                  <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
                     <input
                       id={`deal-checkbox-${deal.id}`}
                       type="checkbox"
                       checked={isSelected}
                       disabled={isDisabledByCap}
-                      onChange={() => onToggleDeal(deal.id)}
+                      onChange={() => {
+                        pendingFocusRestoreIdRef.current = deal.id;
+                        onToggleDeal(deal.id);
+                        if (typeof window !== "undefined") {
+                          window.requestAnimationFrame(() => {
+                            const targetId = pendingFocusRestoreIdRef.current;
+                            if (targetId && typeof document !== "undefined") {
+                              const el = document.getElementById(`deal-checkbox-${targetId}`);
+                              if (el && document.activeElement !== el) {
+                                el.focus({ preventScroll: true });
+                              }
+                            }
+                            pendingFocusRestoreIdRef.current = null;
+                          });
+                        }
+                      }}
                       aria-label={checkboxAriaLabel}
-                      className="h-5 w-5 shrink-0 rounded border-[#94A3B8] text-[#1D4ED8] focus:ring-[#1D4ED8] disabled:cursor-not-allowed"
+                      className="mt-1 h-5 w-5 shrink-0 rounded border-[#94A3B8] text-[#1D4ED8] focus:ring-[#1D4ED8] disabled:cursor-not-allowed sm:mt-0"
                     />
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-md border border-[#CBD5E1] bg-[#F1F5F9]">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md border border-[#CBD5E1] bg-[#F1F5F9] sm:h-12 sm:w-12">
                       {deal.photoUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
@@ -259,7 +276,7 @@ export function DealSlotAssigner({
 
                   <span
                     aria-hidden="true"
-                    className={`shrink-0 inline-flex min-h-[44px] items-center rounded-md border px-3 py-1.5 text-sm font-bold transition ${
+                    className={`self-start sm:self-center shrink-0 inline-flex min-h-[44px] items-center rounded-md border px-3 py-1.5 text-sm font-bold transition ${
                       isSelected
                         ? "border-[#1E293B] bg-[#1E293B] text-white"
                         : isDisabledByCap

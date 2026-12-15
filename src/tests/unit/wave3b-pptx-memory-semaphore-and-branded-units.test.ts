@@ -241,8 +241,8 @@ describe('Wave 3B: PPTX/Sharp Memory Physics, Render Semaphore, Branded Units & 
   describe('4. Typography Proxy JSON Serialization (`imlib.ts`)', () => {
     it('[Positive] serializes KR and TITLE_KR as resolved font strings instead of `{}`', async () => {
       const serializedDefault = JSON.stringify({ font: KR, titleFont: TITLE_KR });
-      expect(serializedDefault).toBe('{"font":"맑은 고딕","titleFont":"맑은 고딕"}');
-      expect(`${KR}`).toBe('맑은 고딕');
+      expect(serializedDefault).toBe('{"font":"Pretendard","titleFont":"Pretendard"}');
+      expect(`${KR}`).toBe('Pretendard');
 
       const customTheme = { ...getPptxTheme('credeal_pro'), bodyFont: 'Pretendard', titleFont: 'Noto Serif KR' };
       const serializedIsolated = await withThemeIsolation(customTheme, async () =>

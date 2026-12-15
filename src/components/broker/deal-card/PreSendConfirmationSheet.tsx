@@ -23,15 +23,32 @@ import {
   splitSemanticAreaRangeLabel,
 } from '@/lib/deal-card/readiness';
 import type { BlindViolation } from '@/lib/deal-card/blind-guard';
+import { reconcileAreaAgainstLinkedIm } from '@/lib/deal-card/area-band-reconcile';
+import type { Card4ImReconciliationResult } from '@/lib/deal-card/memo-pairing';
 import { repairDealCardLine } from '@/lib/deal-card/copy-limits';
 import { DealCardLineText } from '@/components/broker/deal-card/DealCardLineText';
 import { copyText, COPY_FAILED_MESSAGE } from '@/lib/ux/clipboard';
 import { getSiteOrigin, shareKakaoFeed } from '@/lib/kakao/share';
-import { TERMS } from '@/lib/ux/lexicon';
+import { formatRelativeKo, TERMS } from '@/lib/ux/lexicon';
 
 export interface PreSendPublishError {
   message: string;
   code?: string;
+}
+
+export interface PreSendPublishedSnapshotSummary {
+  isPublished: boolean;
+  publishedAt?: string | null;
+  version?: number | null;
+  headline?: string | null;
+  area?: string | null;
+  priceBand?: string | null;
+  hasUnpublishedEdits?: boolean;
+}
+
+export interface PreSendExpectedRevision {
+  version?: number | null;
+  card4Hash?: string | null;
 }
 
 export interface PreSendConfirmationSheetProps {
@@ -55,6 +72,10 @@ export interface PreSendConfirmationSheetProps {
   publishError?: PreSendPublishError | null;
   onClearPublishError?: () => void;
   isStaleRevision?: boolean;
+  imReconciliation?: Card4ImReconciliationResult | null;
+  imVerificationPending?: boolean;
+  currentPublishedSnapshotSummary?: PreSendPublishedSnapshotSummary | null;
+  expectedRevision?: PreSendExpectedRevision | number | null;
 }
 
 const SYNTHETIC_PRIVATE_MARKER_RE = /\bTEST-PRIVATE-[A-Z0-9-]+\b/g;
@@ -121,6 +142,10 @@ export function PreSendConfirmationSheet({
   publishError,
   onClearPublishError,
   isStaleRevision = false,
+  imReconciliation = null,
+  imVerificationPending = false,
+  currentPublishedSnapshotSummary = null,
+  expectedRevision = null,
 }: PreSendConfirmationSheetProps) {
   const [flushResult, setFlushResult] = useState<{
     target: Card4Data;
@@ -406,12 +431,47 @@ export function PreSendConfirmationSheet({
     };
   };
 
+  const fallbackAreaReconciliation = imReconciliation
+    ? null
+    : reconcileAreaAgainstLinkedIm(card4, null);
+  const effectiveAreaResult = imReconciliation?.areaResult ?? fallbackAreaReconciliation;
+  const hasImAreaConflict = Boolean(
+    effectiveAreaResult?.hasMismatch ||
+      (imReconciliation?.hasMismatch &&
+        imReconciliation.reasons.some((r) => /면적|연면적|대지|토지/.test(r))) ||
+      publishError?.code === 'AREA_BAND_MISMATCH',
+  );
+  const isAreaVerificationPending = Boolean(
+    imVerificationPending ||
+      effectiveAreaResult?.verificationPending ||
+      imReconciliation?.verificationPending ||
+      publishError?.code === 'AREA_VERIFICATION_PENDING',
+  );
+  const hasAreaBlock = hasImAreaConflict || isAreaVerificationPending;
+  const brokerAreaComparisonReadout =
+    effectiveAreaResult?.brokerComparisonLabel ||
+    imReconciliation?.brokerComparisonLabel ||
+    effectiveAreaResult?.reason ||
+    (imReconciliation?.reasons || []).filter((r) => /면적|연면적|대지|토지|건물|제안서|IM/.test(r)).join(' · ') ||
+    '';
+
+  const effectivePublishedSummary: PreSendPublishedSnapshotSummary =
+    currentPublishedSnapshotSummary ?? {
+      isPublished: Boolean(isPublished),
+    };
+  const expectedRevisionVersion =
+    typeof expectedRevision === 'number'
+      ? expectedRevision
+      : expectedRevision?.version ?? null;
+  void expectedRevisionVersion;
+
   const isAllValid =
     Boolean(dealId) &&
     saveStepState === 'done' &&
     readiness.canPublish &&
     syntheticViolations.length === 0 &&
-    !isStaleConflict;
+    !isStaleConflict &&
+    !hasAreaBlock;
 
   const jumpToEditorUnit = (unitId: string, fieldLabel?: string) => {
     skipRestoreFocusRef.current = true;
@@ -627,7 +687,113 @@ export function PreSendConfirmationSheet({
           </button>
         </div>
 
-        <div className="px-5 pb-6 pt-4 sm:px-8 sm:pb-8 sm:pt-5 space-y-5">
+        <div className="px-5 pb-6 pt-3 sm:px-8 sm:pb-8 sm:pt-4 space-y-4">
+          {/* Top Status & Critical Guard Banners (immediately visible above fold at 390x844 @ 21px & 375x400) */}
+          <div
+            data-testid="presend-publish-status-banner"
+            className={`rounded-xl border px-3.5 py-2.5 text-sm font-bold break-keep ${
+              effectivePublishedSummary.isPublished
+                ? effectivePublishedSummary.hasUnpublishedEdits
+                  ? 'border-amber-300 bg-amber-50 text-amber-950'
+                  : 'border-emerald-200 bg-emerald-50/80 text-emerald-950'
+                : 'border-slate-200 bg-slate-50 text-slate-800'
+            }`}
+          >
+            {effectivePublishedSummary.isPublished ? (
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <span>
+                  현재 고객에게 보이는 판
+                  {typeof effectivePublishedSummary.version === 'number'
+                    ? ` (v${effectivePublishedSummary.version})`
+                    : ''}
+                  {effectivePublishedSummary.hasUnpublishedEdits
+                    ? ' · 수정 중인 초안 반영 전'
+                    : ' · 공개 중'}
+                </span>
+                {effectivePublishedSummary.publishedAt && (
+                  <span className="text-xs font-semibold opacity-80">
+                    {formatRelativeKo(effectivePublishedSummary.publishedAt) || '반영됨'}
+                  </span>
+                )}
+              </div>
+            ) : (
+              <span>아직 고객에게 공개되지 않았어요 (초안 검수 중)</span>
+            )}
+            {effectivePublishedSummary.isPublished &&
+              (effectivePublishedSummary.area || effectivePublishedSummary.priceBand) && (
+                <p className="mt-1 text-xs font-semibold opacity-90">
+                  {[effectivePublishedSummary.area, effectivePublishedSummary.priceBand]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+              )}
+          </div>
+
+          {hasAreaBlock && (
+            <div
+              role="alert"
+              data-testid="presend-im-area-conflict-alert"
+              className="p-4 rounded-xl border-2 border-red-400 bg-red-50 text-red-950 space-y-2.5"
+            >
+              <div className="space-y-1">
+                <p className="text-base font-extrabold text-red-950 break-keep">
+                  ⚠ 면적이 서로 달라요. 카드와 제안서를 확인해 주세요.
+                </p>
+                <p className="text-sm font-semibold text-red-900 break-keep">
+                  불일치가 사라질 때까지 고객용 공개와 복사를 보류합니다.
+                </p>
+                {brokerAreaComparisonReadout && (
+                  <p
+                    data-testid="presend-im-area-broker-readout"
+                    className="rounded-lg border border-red-200 bg-white/90 px-3 py-2 text-sm font-bold text-red-950 break-keep"
+                  >
+                    중개사 확인용: {brokerAreaComparisonReadout}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                data-testid="presend-jump-im-area-btn"
+                onClick={() => {
+                  jumpToEditorUnit('dc-unit-area', TERMS.areaLabel);
+                }}
+                className="w-full sm:w-auto min-h-[53px] px-4 py-2.5 rounded-xl bg-red-700 hover:bg-red-800 text-white text-base font-extrabold transition cursor-pointer"
+              >
+                면적 확인하기
+              </button>
+            </div>
+          )}
+
+          {isStaleRevision && !publishError && (
+            <div
+              role="alert"
+              data-testid="presend-stale-revision-alert"
+              className="p-4 rounded-xl border border-red-300 bg-red-50 text-red-900 text-sm font-bold break-keep"
+            >
+              ⚠ 다른 창에서 매물 내용이 갱신되어 이전 판은 바로 발행하지 않았습니다. 최신 판을 불러온 뒤 다시 확인해 주세요.
+            </div>
+          )}
+
+          {publishError && (
+            <div
+              role="alert"
+              data-testid="presend-publish-error"
+              className="p-4 rounded-xl border border-red-300 bg-red-50 text-red-900 space-y-2.5"
+            >
+              <p className="text-sm font-bold leading-relaxed">⚠ {publishError.message}</p>
+              {publishError.code === 'STATUTORY_DISCLOSURE_INCOMPLETE' && (
+                <Link
+                  href="/broker/profile"
+                  data-testid="presend-profile-link"
+                  onClick={handleClose}
+                  className="inline-flex min-h-[48px] items-center justify-center rounded-xl bg-red-700 hover:bg-red-800 px-4 py-2 text-sm font-extrabold text-white transition"
+                >
+                  중개사 프로필 완성하기 →
+                </Link>
+              )}
+            </div>
+          )}
+
           {/* 3 Clear Preview Blocks (COMMON-08): 1. 카톡 말풍선 / 2. 복사될 요약문+상세 / 3. 숨기는 비공개 정보 */}
           <div className="space-y-4">
             <div data-testid="presend-block-bubble" className="space-y-1.5">
@@ -727,15 +893,6 @@ export function PreSendConfirmationSheet({
           </div>
 
           {/* Validation / Save Alerts (only shown when something needs attention) */}
-          {isStaleRevision && !publishError && (
-            <div
-              role="alert"
-              data-testid="presend-stale-revision-alert"
-              className="p-4 rounded-xl border border-red-300 bg-red-50 text-red-900 text-sm font-bold break-keep"
-            >
-              ⚠ 다른 창에서 매물 내용이 갱신되어 이전 판은 바로 발행하지 않았습니다. 최신 판을 불러온 뒤 다시 확인해 주세요.
-            </div>
-          )}
 
           {missingRequired.length > 0 && (
             <div
@@ -904,26 +1061,6 @@ export function PreSendConfirmationSheet({
                 >
                   가격 구간으로 맞추기
                 </button>
-              )}
-            </div>
-          )}
-
-          {publishError && (
-            <div
-              role="alert"
-              data-testid="presend-publish-error"
-              className="p-4 rounded-xl border border-red-300 bg-red-50 text-red-900 space-y-2.5"
-            >
-              <p className="text-sm font-bold leading-relaxed">⚠ {publishError.message}</p>
-              {publishError.code === 'STATUTORY_DISCLOSURE_INCOMPLETE' && (
-                <Link
-                  href="/broker/profile"
-                  data-testid="presend-profile-link"
-                  onClick={handleClose}
-                  className="inline-flex min-h-[48px] items-center justify-center rounded-xl bg-red-700 hover:bg-red-800 px-4 py-2 text-sm font-extrabold text-white transition"
-                >
-                  중개사 프로필 완성하기 →
-                </Link>
               )}
             </div>
           )}

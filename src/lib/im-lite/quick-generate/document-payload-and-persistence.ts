@@ -93,6 +93,31 @@ export async function evaluateQuickGeneratePublishGate(params: {
   let statutoryReady = false;
   let sharedServiceSupabase: any = null;
 
+  if (explicitPublishRequested && !preservePublished) {
+    const rawRentRollCheck = Array.isArray((fullDocBody as any)?.rent_roll)
+      ? (fullDocBody as any).rent_roll
+      : Array.isArray(body.rentRoll)
+        ? body.rentRoll
+        : [];
+    const rrCompleteness = summarizeRentRollContracts(rawRentRollCheck);
+    if (rrCompleteness.activeLeaseContractCount > 0 && !rrCompleteness.isYieldComputable) {
+      return {
+        ok: false,
+        response: NextResponse.json(
+          {
+            ok: false,
+            code: 'IM_RENTROLL_AMOUNTS_INCOMPLETE',
+            error:
+              '임대중 호실의 보증금 또는 월세가 비어 있어 확정 수익률이 포함된 고객 공개를 보류했습니다. 비공개 초안으로 저장됩니다.',
+            missingDepositContractCount: rrCompleteness.missingDepositContractCount,
+            missingRentContractCount: rrCompleteness.missingRentContractCount,
+          },
+          { status: 422 },
+        ),
+      };
+    }
+  }
+
   if (requestedStatus === 'published' && !preservePublished) {
     const rawHighlights = Array.isArray(body.axiosHighlights)
       ? body.axiosHighlights

@@ -141,6 +141,6 @@ export const WORKSPACE_IDENTITY: Readonly<
     doorAccentBgClass:
       "bg-[#DBEAFE] text-[#1E40AF] border border-[#93C5FD] shadow-2xs",
     doorBadgeHighlightClass:
-      "bg-[#2563EB]/12 text-[#1E40AF] border-[#2563EB]/26 hover:bg-[#2563EB]/18 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)]",
+      "bg-[#2563EB]/12 text-[#1E3A8A] border-[#2563EB]/26 hover:bg-[#2563EB]/18 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)]",
   },
 } as const;

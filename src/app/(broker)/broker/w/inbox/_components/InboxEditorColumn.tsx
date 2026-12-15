@@ -590,38 +590,39 @@ export function InboxEditorColumn({
             </div>
           )}
 
-          {/* 익명 매물 반응 확인 및 고객 연결 배너 (W06 · L05) */}
+          {/* 익명 매물 반응 확인 및 고객 연결 배너 (W06 · L05 · R2-G08-02) */}
           {isAnon && (
-            <div className="@container">
-              <div
-                data-testid="inbox-anon-convert-card"
-                className="flex flex-col @md:flex-row @md:flex-wrap @md:items-center @md:justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3"
-              >
-                <div className="min-w-[14rem] flex-1 basis-[16rem] space-y-1">
-                  <p className="text-sm font-bold text-amber-950 break-words">
-                    {cleanBuildingLabel} · 익명 열람 {activeThread.openCount}회
-                  </p>
-                  <p className="text-sm text-amber-900 break-keep">
-                    고객 신원은 아직 확인되지 않았습니다. 실제 통화나 문의가 확인된 경우에만 근거를 선택해 고객에 연결할 수 있습니다.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  data-testid="inbox-convert-anon-btn"
-                  onClick={() => onConvertAnonToClient?.(activeThread)}
-                  className="inline-flex min-h-[44px] w-full @md:w-auto shrink-0 items-center justify-center rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] px-3.5 py-2 text-center text-sm font-bold leading-snug text-white whitespace-normal break-keep transition cursor-pointer"
-                >
-                  문의 확인 후 고객 연결
-                </button>
+            <div
+              data-testid="inbox-anon-convert-card"
+              className="flex flex-col items-stretch gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 min-w-0 w-full"
+            >
+              <div className="w-full min-w-0 space-y-1">
+                <p className="text-sm font-bold text-amber-950 break-keep [overflow-wrap:anywhere]">
+                  {cleanBuildingLabel} · 익명 열람 {activeThread.openCount}회
+                </p>
+                <p className="text-sm font-semibold text-amber-900 break-keep [overflow-wrap:anywhere]">
+                  익명 관심 매물 1건 · 같은 매물 열람 {activeThread.openCount}회
+                </p>
+                <p className="text-sm text-amber-900 break-keep [overflow-wrap:anywhere]">
+                  고객 신원은 아직 확인되지 않았습니다. 실제 통화나 문의가 확인된 경우에만 근거를 선택해 고객에 연결할 수 있습니다.
+                </p>
               </div>
+              <button
+                type="button"
+                data-testid="inbox-convert-anon-btn"
+                onClick={() => onConvertAnonToClient?.(activeThread)}
+                className="inline-flex min-h-[44px] w-full items-center justify-center rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] px-3.5 py-2 text-center text-sm font-bold leading-snug text-white whitespace-normal break-keep transition cursor-pointer"
+              >
+                문의 확인 후 고객 연결
+              </button>
             </div>
           )}
 
-          {/* 지금 처리할 1순위 행동 배너 (V-I01) */}
-          {actionQueueItem && (
+          {/* 지금 처리할 1순위 행동 배너 (V-I01) — 익명 항목에는 중복 CTA를 노출하지 않음 */}
+          {actionQueueItem && !isAnon && (
             <div
               data-testid="inbox-primary-action-banner"
-              className={`rounded-lg border px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 ${
+              className={`rounded-lg border px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 min-w-0 w-full ${
                 actionQueueItem.priority === 1
                   ? "border-amber-300 bg-amber-50/90 text-amber-950"
                   : actionQueueItem.priority === 2
@@ -629,11 +630,11 @@ export function InboxEditorColumn({
                   : "border-[#CBD5E1] bg-[#F8FAFC] text-[#0F172A]"
               }`}
             >
-              <div className="min-w-0 flex-1 space-y-0.5">
+              <div className="w-full min-w-0 sm:flex-1 space-y-0.5">
                 <span className="inline-flex items-center rounded bg-white/90 border border-current/20 px-2 py-0.5 text-sm font-extrabold">
                   지금 할 일 · {actionQueueItem.reasonBadge}
                 </span>
-                <p className="text-sm font-bold break-keep">
+                <p className="text-sm font-bold break-keep [overflow-wrap:anywhere]">
                   {actionQueueItem.reasonDetail}
                 </p>
               </div>
@@ -668,17 +669,13 @@ export function InboxEditorColumn({
                     document.querySelector<HTMLElement>("#inbox-call-note-input")?.focus?.();
                     return;
                   }
-                  if (actionQueueItem.isAnonymous) {
-                    onConvertAnonToClient?.(activeThread);
-                    return;
-                  }
                   const outboundEl = document.querySelector<HTMLElement>(
                     '[data-testid="inbox-outbound-channel-bar"]',
                   );
                   outboundEl?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
                   document.querySelector<HTMLElement>('[data-testid="inbox-copy-bundle-btn"]')?.focus?.();
                 }}
-                className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] px-3.5 py-2 text-sm font-bold text-white cursor-pointer disabled:opacity-50"
+                className="inline-flex min-h-[44px] w-full sm:w-auto shrink-0 items-center justify-center rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] px-3.5 py-2 text-sm font-bold text-white cursor-pointer disabled:opacity-50 break-keep"
               >
                 {actionQueueItem.primaryActionLabel}
               </button>
@@ -691,10 +688,10 @@ export function InboxEditorColumn({
             aria-label={disambiguator ? `${displayTitle} (${disambiguator})` : displayTitle}
             bodyClassName="p-4 space-y-3"
           >
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0 flex-1">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-start sm:justify-between gap-3">
+              <div className="w-full min-w-0 sm:flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-lg font-bold text-[#1D1D1F]">
+                  <h2 className="text-lg font-bold text-[#1D1D1F] break-keep [overflow-wrap:anywhere]">
                     {displayTitle}
                   </h2>
                   {disambiguator && (

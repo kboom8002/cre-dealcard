@@ -114,9 +114,9 @@ describe('PPTX Basic IM Studio — 10-Slide Defaults & Override Applier', () => 
           pageNumberFormat: 'total',
         },
       });
-      // Must preserve presetId = 'credeal_basic' and 맑은 고딕 font for Basic IM renderer compatibility
+      // Must preserve presetId = 'credeal_basic' and Basic IM canonical font for renderer compatibility
       expect(themed.presetId).toBe('credeal_basic');
-      expect(themed.titleFont).toBe('맑은 고딕');
+      expect(themed.titleFont).toBe('Pretendard');
       expect(themed.bg).toBe('FFFFFF');
       expect(themed.companyName).toBe('프리미엄중개법인');
       expect(themed.companyTagline).toBe('Commercial Real Estate Advisory');

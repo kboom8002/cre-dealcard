@@ -170,6 +170,7 @@ export interface ActiveThemeContext {
   CD: Record<string, string>;
   KR: string;
   TITLE_KR: string;
+  NUM: string;
   THEME_META: {
     coverStyle: string;
     layoutStyle: string;
@@ -303,9 +304,10 @@ export const CD: Record<string, string> = createThemeProxy(rawCD, ctx => ctx.CD)
 // §4 타이포
 // ════════════════════════════════════════
 
-const rawTypography: { KR: string; TITLE_KR: string } = {
-  KR: '맑은 고딕',
-  TITLE_KR: '맑은 고딕',
+const rawTypography: { KR: string; TITLE_KR: string; NUM: string } = {
+  KR: 'Pretendard',
+  TITLE_KR: 'Pretendard',
+  NUM: 'Inter',
 };
 
 /**
@@ -315,7 +317,7 @@ const rawTypography: { KR: string; TITLE_KR: string } = {
  * while remaining 100% backward-compatible with archetype call sites importing KR and TITLE_KR.
  */
 function createTypographyProxy(
-  key: 'KR' | 'TITLE_KR',
+  key: 'KR' | 'TITLE_KR' | 'NUM',
   fallback: string
 ): string {
   const currentValue = (): string => {
@@ -422,9 +424,9 @@ function createTypographyProxy(
   }) as unknown as string;
 }
 
-export const KR: string = createTypographyProxy('KR', '맑은 고딕');
-export const TITLE_KR: string = createTypographyProxy('TITLE_KR', '맑은 고딕');
-export const NUM = 'Arial';
+export const KR: string = createTypographyProxy('KR', 'Pretendard');
+export const TITLE_KR: string = createTypographyProxy('TITLE_KR', 'Pretendard');
+export const NUM: string = createTypographyProxy('NUM', 'Inter');
 
 // ════════════════════════════════════════
 // §3.1 테마 동적 주입
@@ -512,8 +514,9 @@ export function buildThemeContext(theme: PptxThemeTokens): ActiveThemeContext {
     navy:          theme.darkBorder || '475569',
   };
 
-  const themeKR = theme.bodyFont || '맑은 고딕';
+  const themeKR = theme.bodyFont || 'Pretendard';
   const themeTITLE_KR = theme.titleFont || themeKR;
+  const themeNUM = theme.numFont || 'Inter';
 
   const themeMeta = {
     coverStyle:       theme.coverStyle,
@@ -544,6 +547,7 @@ export function buildThemeContext(theme: PptxThemeTokens): ActiveThemeContext {
     CD: themeCD,
     KR: themeKR,
     TITLE_KR: themeTITLE_KR,
+    NUM: themeNUM,
     THEME_META: themeMeta,
     PV: themePV,
   };
@@ -610,16 +614,18 @@ export function setActiveTheme(theme: PptxThemeTokens): void {
   });
 
   // ── 타이포 ──
-  const nextKR = theme.bodyFont || '맑은 고딕';
+  const nextKR = theme.bodyFont || 'Pretendard';
   const nextTitleKR = theme.titleFont || nextKR;
+  const nextNUM = theme.numFont || 'Inter';
   if (store) {
     store.KR = nextKR;
     store.TITLE_KR = nextTitleKR;
+    store.NUM = nextNUM;
   } else {
     rawTypography.KR = nextKR;
     rawTypography.TITLE_KR = nextTitleKR;
+    rawTypography.NUM = nextNUM;
   }
-  // NUM은 항상 Arial (숫자/라틴 전용)
 
   // ── 메타 ──
   Object.assign(targetMeta, {
@@ -739,15 +745,17 @@ export function resolveInstitutionalMicroKicker(rawKicker: string, cleanTitle: s
   const suffix = pageFraction ? ` (${pageFraction})` : '';
 
   if (/기대수익률\s*임대차|Expected\s*Rent\s*Roll/i.test(t)) return `PRO-FORMA RENT ROLL${suffix}`;
+  if (/점유|인도|Occupancy|Handover/i.test(t)) return `OCCUPANCY & HANDOVER${suffix}`;
   if (/임대차|렌트롤|스태킹|Rent\s*Roll|Stacking/i.test(t)) return `RENT ROLL & TENANCY${suffix}`;
   if (/요약|핵심\s*투자\s*지표|Executive\s*Summary|Summary/i.test(t)) return 'EXECUTIVE SUMMARY';
   if (/물건\s*개요|건축물\s*개요|자산\s*개요|Property\s*Overview|Building/i.test(t)) return 'PROPERTY OVERVIEW';
   if (/입지|접근성|교통|Location/i.test(t)) return 'LOCATION & ACCESSIBILITY';
   if (/토지|용도지역|지적|Land|Zoning/i.test(t)) return 'LAND & ZONING REGULATION';
   if (/수익률|밸류에이션|재무|Yield|Valuation/i.test(t)) return 'YIELD & VALUATION';
+  if (/실사|Inspection/i.test(t)) return `SITE INSPECTION${suffix}`;
   if (/사진|전경|갤러리|Gallery|Photo/i.test(t)) return `PROPERTY GALLERY${suffix}`;
   if (/문의|유의사항|면책|Closing|Disclaimer/i.test(t)) return 'INQUIRY & DISCLAIMER';
-  if (/시세|거래\s*사례|실거래|Comparable/i.test(t)) return 'MARKET COMPARABLES';
+  if (/시세|거래\s*사례|실거래|Comparable|Market\s*Comps/i.test(t)) return 'MARKET COMPS';
   if (/매입\s*후|전략|밸류애드|Value/i.test(t)) return 'VALUE-ADD STRATEGY';
 
   const asciiOnly = String(rawKicker || '').trim();
@@ -763,10 +771,11 @@ export function resolveKoreanChapterLabel(numStr: string, rawKicker: string, cle
   const chPrefix = Number.isFinite(chNum) && chNum > 0 ? `제${chNum}장` : '';
 
   let korSection = '매각 브리핑';
-  if (/요약|핵심\s*투자|Summary/i.test(t)) korSection = '핵심 투자 요약';
+  if (/요약|핵심\s*투자|Summary/i.test(t)) korSection = cleanTitle === '요약' ? '핵심 투자 개요' : '핵심 투자 요약';
   else if (/물건\s*개요|건축물|자산\s*개요|Overview/i.test(t)) korSection = '건축물 및 매매 개요';
   else if (/입지|접근성|교통|Location/i.test(t)) korSection = '입지 및 교통 여건';
   else if (/토지|용도지역|지적|Land/i.test(t)) korSection = '토지 및 공법 현황';
+  else if (/점유|인도|Occupancy|Handover/i.test(t)) korSection = '층별 점유 및 인도 개요';
   else if (/임대차|렌트롤|스태킹|Rent\s*Roll/i.test(t)) korSection = '층별 임대차 현황';
   else if (/수익률|밸류에이션|재무|Yield/i.test(t)) korSection = '매매가 및 수익 구조';
   else if (/시세|거래\s*사례|실거래|Comparable/i.test(t)) korSection = '주변 시세 및 실거래 비교';
@@ -939,7 +948,8 @@ function renderNonStandardEditionHeader(
 
     case 'ic_deal_ribbon': {
       const ribbonText = THEME_META.dealRibbonText;
-      const hasRibbon = Boolean(ribbonText && !onDark);
+      const suppressOnThisSlide = /요약|Executive\s*Summary|Summary|현장\s*사진|현장\s*실사|문의|유의사항|Gallery|Inspection|Closing/i.test(`${cleanKicker} ${cleanTitle}`);
+      const hasRibbon = Boolean(ribbonText && !onDark && !suppressOnThisSlide);
       const ribbonW = hasRibbon ? 4.65 : 0;
       const availTitleW = hasRibbon ? cw - ribbonW - 0.22 : cw;
       const safeHeaderW = availTitleW / 1.08;
@@ -968,14 +978,32 @@ function renderNonStandardEditionHeader(
           x: rx, y: 0.38, w: 0.05, h: 0.56,
           fill: { color: C.ink },
         });
-        s.addText('IC DEAL TICKET', {
-          x: rx + 0.14, y: 0.41, w: ribbonW - 0.22, h: 0.18,
-          fontFace: NUM, fontSize: 8.2, bold: true, color: C.brass, charSpacing: 1.2, valign: 'middle', margin: 0,
-        });
-        s.addText(ribbonText, {
-          x: rx + 0.14, y: 0.60, w: ribbonW - 0.22, h: 0.30,
-          fontFace: KR, fontSize: 9.5, bold: true, color: C.ink, valign: 'middle', shrinkText: true, margin: 0,
-        });
+        const [ribbonTopLine, ribbonBotLine] = ribbonText.includes('\n')
+          ? ribbonText.split('\n', 2)
+          : ['', ribbonText];
+        if (ribbonTopLine) {
+          s.addText('DEAL SUMMARY', {
+            x: rx + 0.14, y: 0.41, w: 1.45, h: 0.18,
+            fontFace: NUM, fontSize: 8.2, bold: true, color: C.brass, charSpacing: 1.2, valign: 'middle', margin: 0,
+          });
+          s.addText(ribbonTopLine, {
+            x: rx + 1.60, y: 0.41, w: ribbonW - 1.68, h: 0.18,
+            fontFace: KR, fontSize: 8.6, bold: true, color: C.ink, align: 'right', valign: 'middle', shrinkText: true, margin: 0,
+          });
+          s.addText(ribbonBotLine, {
+            x: rx + 0.14, y: 0.60, w: ribbonW - 0.22, h: 0.30,
+            fontFace: KR, fontSize: 9.5, bold: true, color: C.ink, valign: 'middle', shrinkText: true, margin: 0,
+          });
+        } else {
+          s.addText('DEAL SUMMARY', {
+            x: rx + 0.14, y: 0.41, w: ribbonW - 0.22, h: 0.18,
+            fontFace: NUM, fontSize: 8.2, bold: true, color: C.brass, charSpacing: 1.2, valign: 'middle', margin: 0,
+          });
+          s.addText(ribbonText, {
+            x: rx + 0.14, y: 0.60, w: ribbonW - 0.22, h: 0.30,
+            fontFace: KR, fontSize: 9.5, bold: true, color: C.ink, valign: 'middle', shrinkText: true, margin: 0,
+          });
+        }
       }
 
       const ruleY = isTwoLine ? titleY + titleH + 0.05 : 1.06;
@@ -2191,7 +2219,7 @@ export function rows(
       const valMaxFs = hasExplicitNewline
         ? Math.min(fs, editionId === 'heritage_comfort' ? 11.2 : 10.2)
         : Math.min(fs, scale.L4_SPEC_VALUE + 0.5);
-      const valLineSpacing = hasExplicitNewline ? 1.12 : (editionId === 'heritage_comfort' ? 1.22 : 1.15);
+      const valLineSpacing = hasExplicitNewline ? 1.12 : (editionId === 'heritage_comfort' ? 1.12 : 1.15);
       const valPadX = useInset ? 0.16 : 0.06;
       const valEffectiveW = valW - valPadX - 0.08;
       const valOpts = { minFontSize: minSpecFs, maxFontSize: valMaxFs, targetLines: 2, lineSpacingMultiple: valLineSpacing };

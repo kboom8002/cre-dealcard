@@ -8,6 +8,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { resolveImLiteRenderRequest } from '@/lib/im-lite/resolve-im-pptx-input';
 import { recordFunnelEvent } from '@/lib/observability/funnel-slo';
 import { createModuleLogger } from '@/lib/logger';
+import {
+  buildExportLeakBlockedPayload,
+  scanPptxBufferForLeaks,
+} from '@/domain/building/mobile-im/export-leak-scanner';
+import { IM_DISCLOSURE_POLICY_IMPL_VERSION } from '@/domain/building/mobile-im/disclosure-policy';
 
 const log = createModuleLogger('route');
 
@@ -29,7 +34,16 @@ export async function GET(
     return resolved.response;
   }
 
-  const { startedAt, pptxInput, effectiveTier, quickRec, supabase, buildingName } = resolved;
+  const {
+    startedAt,
+    pptxInput,
+    effectiveTier,
+    quickRec,
+    supabase,
+    buildingName,
+    disclosurePolicy,
+    disclosureDenyTokens,
+  } = resolved;
 
   try {
     const { MobileImPptxRenderer } = await import(
@@ -37,6 +51,26 @@ export async function GET(
     );
     const renderer = new MobileImPptxRenderer();
     const result = await renderer.render(pptxInput);
+
+    const leakScan = await scanPptxBufferForLeaks(
+      result.buffer,
+      disclosureDenyTokens,
+      disclosurePolicy,
+    );
+    if (!leakScan.ok) {
+      log.warn(
+        {
+          buildingId,
+          errorCode: leakScan.errorCode,
+          locations: leakScan.hits.slice(0, 5).map((h) => ({
+            category: h.category,
+            location: h.location,
+          })),
+        },
+        '[PPTX] Export blocked by pre-export disclosure leak scanner',
+      );
+      return NextResponse.json(buildExportLeakBlockedPayload(leakScan), { status: 422 });
+    }
 
     const safeName =
       buildingName
@@ -46,8 +80,20 @@ export async function GET(
 
     if (!quickRec?.fullDocBody && searchParams.get('direct') !== '1') {
       const { createHash } = await import('crypto');
+      const scopeTag = createHash('sha256')
+        .update(
+          JSON.stringify({
+            docId: pptxInput.docId ?? null,
+            revisionKey: pptxInput.revisionKey ?? null,
+            disclosurePolicy,
+            policyImplVersion: IM_DISCLOSURE_POLICY_IMPL_VERSION,
+            grantScope: pptxInput.grantScope ?? null,
+          }),
+        )
+        .digest('hex')
+        .slice(0, 8);
       const contentHash16 = createHash('sha256').update(result.buffer).digest('hex').slice(0, 16);
-      const filePath = `im-pptx/${buildingId}/${effectiveTier}_${contentHash16}.pptx`;
+      const filePath = `im-pptx/${buildingId}/${effectiveTier}_${scopeTag}_${contentHash16}.pptx`;
 
       const { error: uploadError } = await supabase.storage
         .from('Exports')
