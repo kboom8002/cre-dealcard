@@ -537,7 +537,7 @@ export function MonthlyGlassStatCard({
                         >
                           <span
                             aria-hidden="true"
-                            className="inline-block h-0 w-3.5 shrink-0 border-t-2 border-dashed border-emerald-600"
+                            className="inline-block h-0 min-w-[18px] w-4 shrink-0 border-t-2 border-dashed border-emerald-600"
                           />
                           <span className="break-keep">{legendText}</span>
                         </div>

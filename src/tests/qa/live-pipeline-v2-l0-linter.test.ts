@@ -1647,7 +1647,7 @@ describe("Wave 1 SSOT: finalizeDealCardCopyLine & L0 Pre-LLM Linter", () => {
       sourceContext: "영등포구 여의도동 / 2021년 로비 리모델링 / B1~B4 임대 내역 미확인 / 월세 1억 1,500만 / CA 체결 후 제공",
     });
     expect(ybd).toMatch(/1억\s*원대입니다\. 지하층 임대 현황은 미확인이며/);
-    expect(ybd).toContain("비밀유지계약(CA) 체결 후 드립니다.");
+    expect(ybd).toContain("비밀유지계약(CA) 체결 후 제공해 드립니다.");
 
     // 7) v7 Round 3 L0 P0 가드: buyer 차환 금지, negative 선방 금지, ~동향 목차표지 금지, 기반시설 검토안 창작 금지, 당사 예시 누락 금지, 보유세 12위 누락 금지, 2층 공실 생략 금지
     const seogyoDeal = makeCleanDeal("DC-GEN2-02", {

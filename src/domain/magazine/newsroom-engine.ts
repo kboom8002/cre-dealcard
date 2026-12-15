@@ -663,18 +663,35 @@ export async function runUnifiedNewsroomEdition(
     }
   }
 
-  // 6.5) 결정론적 법령·기간 정밀화 안전망 (21px 큰글씨 글자수 상한과 충돌 없이 비주거 한정·CBRE 연간 기간 보장)
+  // 6.5) 결정론적 띄어쓰기·조사·기간 정밀화 안전망 (원문에 없는 법령 문구·사실 삽입 절대 금지)
   const hasCbreAnnualSource = enrichedRawPool.some((s) => /CBRE/i.test(`${s.title} ${s.summary}`) && /1년간|올해\s*9월/.test(`${s.title} ${s.summary}`));
+  const cleanOrthography = (text: string): string =>
+    text
+      .replace(/한국부동산원\s+R-ONE(?:의|\s*기준)?\s+((?:20\d\d년\s*)?[1-4]분기)/g, "한국부동산원의 $1")
+      .replace(/(?<!한국부동산원\s)\bR-ONE(?:의|\s*기준)?\s+((?:20\d\d년\s*)?[1-4]분기)/g, "한국부동산원의 $1")
+      .replace(/한국부동산원\s+한국부동산원의/g, "한국부동산원의")
+      .replace(/(?<!한국)부동산원\s+((?:20\d\d년\s*)?[1-4]분기)\s+(?!조사|집계|발표|임대동향|통계)/g, "한국부동산원의 $1 ")
+      .replace(/한국부동산원\s+((?:20\d\d년\s*)?[1-4]분기)\s+(?!조사|집계|발표|임대동향|통계)/g, "한국부동산원의 $1 ")
+      .replace(/11조7,427억\s*원/g, "11조 7,427억 원")
+      .replace(/현장서(?=\s)/g, "현장에서")
+      .replace(/\b3차례/g, "세 차례")
+      .replace(/\b2차례/g, "두 차례");
+
+  headline = headline
+    .replace(/(?<![가-힣])([가-힣]{2,4})공실(?=\s|[.,·?!]|$|률|이|은|을|도)/g, (m, prefix: string) =>
+      /^(?:극저|초저|저|고|무|부분|단기|장기|만성|일시|자연|실질|표면|평균|상가|오피스)$/.test(prefix) ? m : `${prefix} 공실`,
+    )
+    .replace(/,(?=[가-힣A-Za-z])/g, ", ");
+  briefingBody = cleanOrthography(briefingBody).replace(/로\s*나옵니다\./g, "로 집계됐습니다.");
   unitIssues = unitIssues.map((issue) => {
-    let brief = issue.brief;
-    if (/별도합산/.test(brief) && /80억/.test(brief) && !/(?:비주거(?:용)?|상업용|상가|오피스)\s*건물/.test(brief)) {
-      brief = brief.replace(/(^|\s)건물(?:분|은|이|을)?\s*(?:빼고|뺀|제외)(?:,)?/g, "$1비주거 건물 제외,");
-      if (input.isXlarge && Array.from(brief).length > 130) {
-        brief = brief.replace(/공시가격/g, "공시가").replace(/초과\s*여부를/g, "초과를");
-      }
-    }
+    let brief = cleanOrthography(issue.brief);
     if (hasCbreAnnualSource && /CBRE/i.test(brief) && /60%/.test(brief)) {
-      brief = brief.replace(/10월\s*(?:조사|분석|집계|발표)에서/g, "연간 분석에서");
+      brief = brief
+        .replace(/10월\s*(?:조사|분석|집계|발표)에서/g, "최근 1년 분석에서")
+        .replace(/올해\s*9월까지(?!\s*1년)/g, "최근 1년간(지난해 10월~올해 9월)");
+      if (/강남대로\s*매출의/.test(brief) && !/추정\s*매출/.test(brief)) {
+        brief = brief.replace(/강남대로\s*매출의/, "강남대로 상권 추정 매출의");
+      }
     }
     return brief === issue.brief ? issue : { ...issue, brief };
   });

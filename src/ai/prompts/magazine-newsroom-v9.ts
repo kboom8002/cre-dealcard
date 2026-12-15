@@ -185,13 +185,13 @@ export function buildV9HolisticEditionPrompt(
   const slotPlanBlock = [
     `## 이번 호 편성표 (slotPlan — 지정된 역할·종결·글자 수 엄수)`,
     `- headline (${slotPlan.headlineChars[0]}~${slotPlan.headlineChars[1]}자, 체언형·서술어/말줄임표/화살표/연도·분기 접두어 금지): ${slotPlan.headlineFormula}`,
-    `- 공통 문체·정합 잠금: (1) 표지에 쓴 % 수치는 briefing 또는 issues[0].factLine에 반드시 1회 재등장·해설(호 전체 정확히 2회, 표지·본문 단절 금지). (2) 모든 이슈는 정확히 factLine(1문장) + actionLine(1문장) = 2문장. (3) 원천에 없는 '잠정' 추가 금지, '조건부 가결' 누락 금지, 기사 게재일을 서울시 발표일로 표기 금지('12월 4일 보도에 따르면'), 한은 7·8·11월 인상(10월 동결)을 '연속 인상' 표기 금지. (4) 비주거 종부세 제외 언급 시 반드시 '상업용(비주거) 건물분' 한정. (5) ${cadence === "monthly" ? "월간호이므로 '이번 주' 절대 금지" : "주제별 시제 다양화"}. (6) 한글·숫자 띄어쓰기('공실 4.10%'), 공식 상권명('분당역세권'), 정중한 격식체('~습니다/~입니다') 엄수.`,
+    `- 공통 문체·정합 잠금: (1) 표지는 반드시 핵심 수치와 판단을 포함하며(숫자 없는 주제명 단독·',금리' 절단 금지), 표지에 쓴 % 수치는 briefing 또는 issues[0].factLine에 반드시 1회 재등장·해설(호 전체 정확히 2회). (2) 모든 이슈는 정확히 factLine(1문장) + actionLine(1문장) = 2문장, 제목과 factLine의 권역·수치가 정확히 일치해야 함. (3) 원천에 없는 연도('2024년')·'잠정'·법령 기준일('6월 1일 전')·공제액('80억 원') 임의 삽입 금지, '조건부 가결' 누락 금지, 기사 게재일을 서울시 발표일로 표기 금지, 한은 7·8·11월 인상을 '연속 인상' 표기 금지. (4) 이슈 제목은 '한국부동산원,'·'한국은행,'·'국회예산정책처,'·'CBRE 코리아,' 같은 통신사식 기관명 머리말 없이 권역·지표·사건을 바로 앞세운 경제지 헤드라인으로 쓰며, 전국 통계 제목에 특정 권역명을 억지로 붙이지 말 것. (5) ${cadence === "monthly" ? "월간호이므로 '이번 주' 절대 금지 · 근거 없는 '이달 안에'/'만기 석 달 전' 금지" : "주제별 시제 다양화"}. (6) 띄어쓰기('압구정 공실', '11조 7,427억 원', '약 10.5조 원', '2027~2031년', 쉼표 뒤 공백)·완전한 금융어('기준금리', '대출금리', '금리 확정 시점')·공식 상권명('분당역세권')·'중대형 상가' 구분·정중한 격식체 엄수.`,
     `- briefing[0] (${slotPlan.briefingChars[0]}~${slotPlan.briefingChars[1]}자): ${slotPlan.briefingRoles[0]}`,
     `- briefing[1] (${slotPlan.briefingChars[0]}~${slotPlan.briefingChars[1]}자): ${slotPlan.briefingRoles[1]}`,
     `- briefing[2] (${slotPlan.briefingChars[0]}~${slotPlan.briefingChars[1]}자): ${slotPlan.briefingRoles[2]}`,
     ...slotPlan.issues.map(
       (p) =>
-        `- issues[${p.issueIndex}] (id="${p.issueId}" · ${p.issueType}): title=${p.titleChars[0]}~${p.titleChars[1]}자(권역·자산·핵심 변화 체언형, 기관명+조사/발표/집계 및 '확인 필요' 중복 지양) | factLine=${p.factChars[0]}~${p.factChars[1]}자(기관·시점·구체 수치 1문장, ${isXlarge ? "최대 60자" : "최대 72자"}) | actionLine=${p.actionChars[0]}~${p.actionChars[1]}자(fact+action 합계 ${isXlarge ? "124자" : "138자"} 이내 · 시점="${p.timeframeCue}" · 자문축="${p.angle}" · 지정종결=${p.ending.id}("${p.ending.pattern}"))`,
+        `- issues[${p.issueIndex}] (id="${p.issueId}" · ${p.issueType}): title=${p.titleChars[0]}~${p.titleChars[1]}자(기관명 머리말 금지 · 권역·지표·핵심 변화 체언형 · 어말 절단 금지 · 전국 통계에 지역명 억지 부착 금지) | factLine=${p.factChars[0]}~${p.factChars[1]}자(기관·시점·구체 수치 1문장, ${isXlarge ? "최대 64자" : "최대 72자"}) | actionLine=${p.actionChars[0]}~${p.actionChars[1]}자(fact+action 합계 ${isXlarge ? "128자" : "140자"} 이내 · 자문축="${p.angle}" · 지정종결=${p.ending.id}("${p.ending.pattern}"))`,
     ),
   ].join("\n");
 

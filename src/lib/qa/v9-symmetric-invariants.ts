@@ -232,6 +232,38 @@ export function checkV9SymmetricInvariants(
         fixInstruction: "'한국부동산원 조사에서 2026년 3분기 ...' 또는 '한국부동산원의 2026년 3분기 ...'로 조사를 복원하십시오.",
       });
     }
+    const agencyRecorded = t.match(/한국부동산원[은이]\s+[^.\n]{0,48}기록했/);
+    if (agencyRecorded) {
+      push({
+        slotId: s.slotId,
+        invariantId: "INV-03",
+        severity: "S0",
+        exactQuote: agencyRecorded[0],
+        message: "통계 조사 기관('한국부동산원')이 공실률을 '기록했다'고 서술해 주어와 서술어가 어긋났습니다.",
+        fixInstruction: "'한국부동산원 조사에서 2026년 3분기 오피스 공실률은 분당·판교 4.10%, 분당역세권 10.91%였습니다.'처럼 기관과 지표를 분리하십시오.",
+      });
+    }
+    if (/(?:한국부동산원\s+한국부동산원|한국은행\s+한국은행)/.test(t)) {
+      push({
+        slotId: s.slotId,
+        invariantId: "INV-15",
+        severity: "S0",
+        exactQuote: t.slice(0, 32),
+        message: "기관명이 두 번 중복 노출됐습니다.",
+        fixInstruction: "중복된 기관명을 1회로 정리하십시오.",
+      });
+    }
+    if (/잔금\s*전\s*확정일|평당가를\s*못\s*내/.test(t)) {
+      const mColloq = t.match(/잔금\s*전\s*확정일|평당가를\s*못\s*내/);
+      push({
+        slotId: s.slotId,
+        invariantId: "INV-15",
+        severity: "S1",
+        exactQuote: mColloq?.[0] ?? t.slice(0, 32),
+        message: "어색한 축약('잔금 전 확정일') 또는 구어체('평당가를 못 내')가 쓰였습니다.",
+        fixInstruction: "'잔금 전 금리 확정 시점' 또는 '평당가 표본이 부족해'처럼 격식체 현업 어휘로 고치십시오.",
+      });
+    }
     const seoulBuild = t.match(/서울시[는가가]?\s*(?:(?!\.\s)[^\n]){0,24}(?:아파트를|건물을|공동주택을)\s*짓/);
     if (seoulBuild) {
       push({
@@ -383,14 +415,17 @@ export function checkV9SymmetricInvariants(
         fixInstruction: "'10월 확정 실거래는 1건으로 평당가 표본이 부족합니다.'처럼 마감월에서 '잠정'을 제거하십시오.",
       });
     }
-    if (/부동산플래닛[^.\n]{0,28}잠정/.test(t)) {
+    if (
+      /부동산플래닛[^.\n]{0,28}잠정/.test(t) ||
+      (/부동산플래닛/.test(ctx) && /(?:오피스빌딩|거래액)[^.\n]{0,22}잠정|잠정\s*집계/.test(t))
+    ) {
       push({
         slotId: s.slotId,
         invariantId: "INV-08",
         severity: "S0",
         exactQuote: t.slice(0, 42),
         message: "원문에 없는 '잠정' 한정어를 부동산플래닛 거래액 집계에 임의 추가했습니다.",
-        fixInstruction: "'잠정' 단어를 제거하고 '부동산플래닛 집계 10월 서울 오피스빌딩 거래액 8,815억 원'으로 원문 그대로 쓰십시오.",
+        fixInstruction: "'잠정' 단어를 제거하고 '서울 오피스빌딩 10월 거래액, 대형 거래 1건에 급증' 또는 '부동산플래닛 집계 10월 서울 오피스빌딩 거래액 8,815억 원'으로 원문 그대로 쓰십시오.",
       });
     }
     if (/표본별\s*편차는\s*확인할\s*수\s*없습니다/.test(t)) {
@@ -426,7 +461,7 @@ export function checkV9SymmetricInvariants(
         exactQuote: badCreTax[0],
         message: "순수 비주거 상가·오피스 건물 자체는 종부세 대상이 아니며 부속토지(별도합산 80억 원 초과) 기준인데 '건물/매물의 공시가격'으로 오기재했습니다.",
         fixInstruction:
-          "'상업용 빌딩 건물 자체는 종부세 제외이며 부속토지 공시지가 기반 과세가격(소유자별 전국 별도합산 합계 80억 원 초과) 기준'으로 정정하십시오.",
+          "'건물 공시가격' 표현을 빼고 '개정 세법이 건물 부속 토지의 세 부담에 미치는 영향을 세무사와 확인해 보시기 바랍니다.'로 정정하십시오.",
       });
     }
     if (/80억/.test(t) && /종부세|종합부동산세|별도합산/.test(t)) {
@@ -439,7 +474,8 @@ export function checkV9SymmetricInvariants(
           severity: "S0",
           exactQuote: t.slice(0, 44),
           message: "상업용 빌딩 종부세 80억 원 기준에 '소유자별(납세의무자별) 전국 별도합산' 요건이 누락됐습니다.",
-          fixInstruction: "반드시 '소유자별 전국 별도합산 토지 공시가격 80억 원 초과 여부'로 과세 구분과 합산 주체를 명시하십시오.",
+          fixInstruction:
+            "원문에 없는 '80억 원' 기준을 빼고 '개정 세법이 건물 부속 토지의 세 부담에 미치는 영향을 세무사와 확인해 보시기 바랍니다.'로 고치십시오.",
         });
       }
     }
@@ -452,35 +488,67 @@ export function checkV9SymmetricInvariants(
         exactQuote: badPropTaxMerge[0],
         message: "재산세(시군구별 과세)를 전국 토지 합산과 혼동하거나 독자에게 거시 총조세 비중 자체를 확인하라는 어색한 자문입니다.",
         fixInstruction:
-          "상속·증여 평가기준일과 매매·감정 시가 자료 확인 또는 소유자별 전국 별도합산 토지 공시가격 80억 원 초과 여부 확인으로 고치십시오.",
+          "증여와 상속 방식 및 건물 가액 평가 기준을 세무사와 미리 상의하거나, 개정 세법이 부속 토지 세 부담에 미치는 영향을 세무사와 확인하도록 고치십시오.",
       });
     }
-    // 비주거 한정 없이 '건물은 종부세 제외' / '건물 빼고' / '건물 뺀' / '건물 제외' / '건물분 제외' 일괄 단정 차단 (주택·복합건물 오인 방지)
-    const bareBldgExcl = t.match(/(?:^|\s)건물(?:분|은|이|을)?\s*(?:종부세\s*제외|빼고|뺀|제외)/);
-    if (bareBldgExcl && !/(?:상업용|비주거(?:용)?|상가|오피스)\s*건물/.test(t)) {
+    // 비주거 한정 없이 '건물은 종부세 제외' 일괄 단정 + '6월 1일 전' 법정 기준일 혼동 + 개조식 세무 파편('비주거 건물 빼고/제외, 80억 초과를') 원천 차단
+    const badTaxDate = t.match(/6월\s*1일\s*전(?:에)?/);
+    if (badTaxDate && /종부세|별도합산|80억|과세|토지/.test(t)) {
+      push({
+        slotId: s.slotId,
+        invariantId: "INV-09",
+        severity: "S0",
+        exactQuote: badTaxDate[0],
+        message: "법정 과세기준일('6월 1일 현재')과 사전 점검 시점을 혼동해 '6월 1일 전'으로 오기재했습니다.",
+        fixInstruction:
+          "원문에 없는 과세기준일·80억 공제 문구 대신 '개정 세법 내용이 보유(또는 관심) 건물 부속 토지의 세 부담에 영향을 주는지 세무사와 확인해 보시기 바랍니다.'처럼 자연스럽게 쓰십시오.",
+      });
+    }
+    const bareBldgExcl = t.match(/(?:^|\s)(?:비주거(?:용)?\s*)?건물(?:분|은|이|을)?\s*(?:종부세\s*제외|빼고|뺀|제외,)/);
+    if (bareBldgExcl) {
       push({
         slotId: s.slotId,
         invariantId: "INV-09",
         severity: "S0",
         exactQuote: bareBldgExcl[0].trim(),
-        message: "'상업용(비주거)' 한정 없이 건물 일괄 제외로 단정해 주택·복합건물 과세와 혼동됩니다.",
+        message: "비주거 한정 누락 또는 구어체·개조식 압축('건물 빼고'/'비주거건물 제외,') 세무 문장입니다.",
         fixInstruction:
-          "반드시 56자 이내로 '비주거 건물 제외, 6월 1일 전 소유자별 전국 별도합산 토지 80억 원 초과를 확인하는 일이 먼저입니다.'처럼 '공시가격·여부'를 줄이고 '비주거'를 넣으십시오.",
+          "원문에 없는 종부세 세부 요건을 억지 압축하지 말고 '개정 세법이 보유(또는 관심) 건물 부속 토지의 세 부담을 얼마나 바꾸는지 세무사와 미리 확인해 보시기 바랍니다.'로 고치십시오.",
       });
     }
-    // 근거 없는 '승계일' / 시니어 결례 문구('상속·증여 시점을 이번 주에 확인') 차단
-    const badSuccession = t.match(/승계일|상속·?증여\s*시점을?\s*이번\s*주/);
+    if (s.kind === "title" && /상업용\s*빌딩\s*보유세/.test(t) && /실거주\s*중심\s*세제개편/.test(ctx)) {
+      push({
+        slotId: s.slotId,
+        invariantId: "INV-02",
+        severity: "S0",
+        exactQuote: t,
+        message: "원문은 실거주 중심 개정세법 전체 세수 추계인데 제목을 '상업용 빌딩 보유세' 이슈로 과장했습니다.",
+        fixInstruction: "'개정세법, 5년간 종부세 10.5조 원 증가 추계'처럼 원문 범위대로 쓰십시오.",
+      });
+    }
+    if (/OECD/i.test(t) && /2024년/.test(t) && !/2024년/.test(ctx)) {
+      push({
+        slotId: s.slotId,
+        invariantId: "INV-01",
+        severity: "S0",
+        exactQuote: "2024년",
+        message: "투입된 OECD 기사 원문에 없는 '2024년' 기준연도를 임의 삽입했습니다.",
+        fixInstruction: "'2024년'을 삭제하고 'OECD 집계에서 한국의 총조세 대비...'로 원문에 있는 사실만 쓰십시오.",
+      });
+    }
+    // 근거 없는 '승계일' / 시니어 결례 문구('상속·증여 시점을 이번 주에 확인') / 난해한 압축 조어('상증세법 평가기간 시가', '증여·상속 비중') 차단
+    const badSuccession = t.match(/승계일|상속·?증여\s*시점을?\s*이번\s*주|상증세법\s*평가기간\s*시가|증여·상속\s*비중/);
     if (badSuccession) {
       push({
         slotId: s.slotId,
         invariantId: "INV-09",
         severity: "S0",
         exactQuote: badSuccession[0],
-        message: `원문 근거 없는 접합어 또는 고령 건물주에게 부적절한 표현('${badSuccession[0]}')이 쓰였습니다.`,
-        fixInstruction: "보유세 카드는 '매년 6월 1일 과세기준일 전 부속토지 합계 확인'으로, 승계 카드는 '증여 일정과 시가 평가 기준을 세무사와 미리 상의'로 고치십시오.",
+        message: `원문 근거 없는 접합어 또는 시니어 독자가 해독하기 어려운 압축 조어('${badSuccession[0]}')가 쓰였습니다.`,
+        fixInstruction: "'승계를 계획하신다면 증여와 상속을 어떻게 나눌지, 건물 가액을 어떤 기준으로 평가받는지 세무사와 미리 상의해 보시길 권합니다.'로 자연스럽게 풀어 쓰십시오.",
       });
     }
-    // 월간호에 '이번 주' 시제 혼입 전면 차단
+    // 월간호에 '이번 주' 시제 혼입 + 근거 없는 '이달 안에 ... 때입니다' / '만기 석 달 전 만기일' 순환 논리 차단
     if (edition.cadence === "monthly" && /이번\s*주/.test(t)) {
       push({
         slotId: s.slotId,
@@ -488,7 +556,105 @@ export function checkV9SymmetricInvariants(
         severity: "S0",
         exactQuote: "이번 주",
         message: "월간호(monthly)에 주간호 시제 표현('이번 주')이 혼입됐습니다.",
-        fixInstruction: "'이번 주'를 제거하고 '이달 안에'·'만기 석 달 전에'·'재계약 전에'·'6월 1일 전에' 등 월간 호흡 표현으로 교체하십시오.",
+        fixInstruction: "'이번 주'를 제거하고 '재계약 전에'·'만기 연장 전에'·'취득 전에' 등 사안에 맞는 자연스러운 표현으로 교체하십시오.",
+      });
+    }
+    const circularTiming = t.match(/만기\s*석\s*달\s*전[^.\n]{0,20}만기일|이달\s*안에[^.\n]{0,44}때입니다|비교\s*시[^.\n]{0,38}비교|선제[^.\n]{0,14}먼저/);
+    if (circularTiming) {
+      push({
+        slotId: s.slotId,
+        invariantId: "INV-15",
+        severity: "S1",
+        exactQuote: circularTiming[0].slice(0, 36),
+        message: `순환 논리·동어반복 표현('${circularTiming[0].slice(0, 24)}')이 검출됐습니다.`,
+        fixInstruction: "중복된 동사/시점 표현을 빼고 자연스러운 중개 자문 1문장으로 다듬으십시오.",
+      });
+    }
+    // 압축 절단 결함 차단: 압구정공실 / 인상 전 기준보다 / 잔금 전 확정 시점 / 전월보다 약 12배였습니다 / 평당 누락 중앙값 / 전국 통계 억지 권역화
+    const gluedVacancy = t.match(/(?<![가-힣])([가-힣]{2,4})공실(?=\s|[.,·?!]|$|률|이|은|을|도)/);
+    if (gluedVacancy && !/^(?:극저|초저|저|고|무|부분|단기|장기|만성|일시|자연|실질|표면|평균|상가|오피스)$/.test(gluedVacancy[1])) {
+      push({
+        slotId: s.slotId,
+        invariantId: "INV-15",
+        severity: "S0",
+        exactQuote: gluedVacancy[0],
+        message: `글자 수를 줄이려 '${gluedVacancy[0]}' 띄어쓰기를 생략했습니다.`,
+        fixInstruction: `'${gluedVacancy[1]} 공실'로 띄어쓰기를 복원하십시오.`,
+      });
+    }
+    if (/인상\s*전\s*기준보다|기업\s*신규\s*대출\s*잠정|잔금\s*전\s*확정\s*시점/.test(t)) {
+      const mCut = t.match(/인상\s*전\s*기준보다|기업\s*신규\s*대출\s*잠정|잔금\s*전\s*확정\s*시점/);
+      push({
+        slotId: s.slotId,
+        invariantId: "INV-15",
+        severity: "S0",
+        exactQuote: mCut?.[0] ?? t.slice(0, 32),
+        message: "압축 과정에서 '금리'('기준금리'/'대출금리'/'금리 확정 시점')가 탈락한 비문입니다.",
+        fixInstruction: "반드시 '기준금리', '신규 기업대출금리', '잔금 전 금리 확정 시점'으로 완전한 금융 용어를 복원하십시오.",
+      });
+    }
+    if (/전월보다\s*약?\s*12배였/.test(t)) {
+      push({
+        slotId: s.slotId,
+        invariantId: "INV-15",
+        severity: "S0",
+        exactQuote: "전월보다 약 12배였",
+        message: "'전월보다 12배였습니다'는 비문이며 대형 거래 집중(48%) 설명이 빠졌습니다.",
+        fixInstruction: "'부동산플래닛에 따르면 10월 서울 오피스빌딩 거래액은 8,815억 원으로 전월의 약 12배였고, 삼성동 대형 거래 1건이 48%를 차지했습니다.'로 고치십시오.",
+      });
+    }
+    if (s.kind === "briefing" && /중앙값(?:은|이)?\s*[\d,]+\s*만\s*원/.test(t) && !/평당/.test(t)) {
+      push({
+        slotId: s.slotId,
+        invariantId: "INV-04",
+        severity: "S0",
+        exactQuote: t.slice(0, 44),
+        message: "평당가 중앙값(만 원)에서 '연면적 평당' 단위가 빠져 건물 전체 가격으로 오독됩니다.",
+        fixInstruction: "'연면적 평당 중앙값 N만 원(M건 참고용)'처럼 반드시 '평당' 단위와 표본 건수를 함께 명시하거나, 표본 부족 한계만 간결히 밝히십시오.",
+      });
+    }
+    if (s.kind === "briefing" && /통건물(?:의|은|이)?\s*10월\s*거래(?:는|가)\s*[^.\n]{0,24}(?:참고값|참고치)입니다/.test(t)) {
+      push({
+        slotId: s.slotId,
+        invariantId: "INV-03",
+        severity: "S1",
+        exactQuote: t.slice(0, 44),
+        message: "'거래는 … 참고값입니다'로 주어와 서술어가 호응하지 않습니다.",
+        fixInstruction: "'[권역] 통건물 거래는 10월 N건에 그쳐 연면적 평당가는 참고용입니다.'처럼 주술을 맞추십시오.",
+      });
+    }
+    if (s.kind === "headline" && /선별\s*기준은\s*업종/.test(t) && /논현|도산/.test(ctx)) {
+      push({
+        slotId: "headline",
+        invariantId: "INV-16",
+        severity: "S0",
+        exactQuote: "선별 기준은 업종",
+        message: "원문은 테헤란로(3.90%) vs 논현·도산(9.28%) 입지 격차인데 표지가 '선별 기준은 업종'으로 논지를 왜곡했습니다.",
+        fixInstruction: "'테헤란로 공실 3.90%, 논현·도산 9.28%'처럼 원문의 입지 격차를 표지에 반영하십시오.",
+      });
+    }
+    if (s.kind === "headline" && edition.cadence === "monthly" && /공동주택/.test(t)) {
+      push({
+        slotId: "headline",
+        invariantId: "INV-16",
+        severity: "S0",
+        exactQuote: "공동주택",
+        message: "상업용 빌딩 월간호 표지에 주거용 '공동주택'을 앞세워 상단 브리핑(통건물·금리·상가 공실)과 논지가 단절됐습니다.",
+        fixInstruction: "브리핑에 등장하는 상업용 핵심 지표(예: '잠실·송파 상가 공실 16.05%, 천호 9.49%')로 표지를 교체하십시오.",
+      });
+    }
+    if (
+      s.kind === "title" &&
+      /(?:송파·용산|송파·강동|여의도·송파|전국\s*인수\s*금융)/.test(t) &&
+      (/상속·?증여세|OECD|기준금리|인수\s*금융/.test(t))
+    ) {
+      push({
+        slotId: s.slotId,
+        invariantId: "INV-10",
+        severity: "S1",
+        exactQuote: t,
+        message: "전국 거시 통계(OECD 조세·한국은행 기준금리) 제목에 특정 권역명이나 '전국 인수 금융'을 억지로 붙였습니다.",
+        fixInstruction: "'한국 상속·증여세 비중, OECD 1위' 또는 '기준금리 연 3.25%, 빌딩 인수 대출 부담'처럼 담백하게 쓰십시오.",
       });
     }
     // 브리핑 주어·명칭·어미 결손 및 빈 메타 문장 차단
@@ -633,7 +799,7 @@ export function checkV9SymmetricInvariants(
           exactQuote: t,
           message: "negative(리스크 방어) 호 표지에 양호한 저공실 수치(<5%)만 단독 배치해 취약 상권 대비가 누락됐습니다.",
           fixInstruction:
-            "반드시 24자 이내로 '양호 A X%, 취약 B Y%' 대비 구조로 쓰십시오(예: '압구정 4.87%, 청담 26.40%' 또는 '판교 4.10%, 분당역세권 10.91%').",
+          "반드시 23자 이내로 '양호 A X%, 취약 B Y%' 대비 구조로 쓰십시오(예: '성수 공실 4.37%, 청담 26.40%' 또는 '판교 4.10%, 분당역세권 10.91%').",
         });
       }
     }
@@ -680,10 +846,51 @@ export function checkV9SymmetricInvariants(
       push({
         slotId: s.slotId,
         invariantId: "INV-15",
-        severity: "S2",
+        severity: s.kind === "headline" || s.kind === "title" ? "S0" : "S1",
         exactQuote: t.slice(0, 32),
         message: "쉼표(,) 뒤에 공백이 누락됐습니다.",
         fixInstruction: "쉼표 뒤에 한 칸 띄어쓰기를 넣으십시오.",
+      });
+    }
+    if ((s.kind === "headline" || s.kind === "title") && (/\s(?:밑|위|밖|안|앞|뒤|폭|률|세|건|억|조)$/.test(t.trim()) || (s.kind === "headline" && /,\s*금리$/.test(t.trim())))) {
+      push({
+        slotId: s.slotId,
+        invariantId: "INV-15",
+        severity: "S0",
+        exactQuote: t,
+        message: "제목 끝이 글자 수 압축으로 절단('평균 밑', ', 금리' 등)된 비문입니다.",
+        fixInstruction: "절단 없이 완결된 체언형 헤드라인으로 고치십시오(예: '영등포 오피스 공실 4.74%, 변수는 금리' 또는 '영등포·당산 오피스 공실, 서울 평균 하회').",
+      });
+    }
+    if (s.kind === "headline" && !/\d/.test(t) && Array.from(t.trim()).length < 18) {
+      push({
+        slotId: "headline",
+        invariantId: "INV-16",
+        severity: "S0",
+        exactQuote: t,
+        message: "표지 제목이 수치와 판단 없는 단순 주제 나열입니다.",
+        fixInstruction: "16~24자 이내로 핵심 수치와 대비/판단을 담으십시오(예: '테헤란로 공실 3.90%, 논현·도산 9.28%').",
+      });
+    }
+    if (s.kind === "headline" && /분당역세권/.test(ctx) && /(?<!분당)역세권\s*10\.91%/.test(t)) {
+      push({
+        slotId: "headline",
+        invariantId: "INV-15",
+        severity: "S1",
+        exactQuote: t,
+        message: "공식 상권명 '분당역세권'을 일반명사 '역세권'으로 축약했습니다.",
+        fixInstruction: "'판교 4.10%, 분당역세권 10.91%'처럼 공식 상권명을 살려 23자 이내로 쓰십시오.",
+      });
+    }
+    const crammedNum = t.match(/20\d\d~20\d\d\s+[가-힣]|\d+조\d{4}억|약\d+(?:\.\d+)?조원/);
+    if (crammedNum) {
+      push({
+        slotId: s.slotId,
+        invariantId: "INV-15",
+        severity: "S0",
+        exactQuote: crammedNum[0],
+        message: `글자 수를 줄이려 연도 단위('년')나 금액 쉼표·띄어쓰기를 생략('${crammedNum[0]}')했습니다.`,
+        fixInstruction: "'2027~2031년', '11조 7,427억 원', '약 10.5조 원'처럼 표준 한국어 숫자·단위 띄어쓰기를 복원하십시오.",
       });
     }
     const tightKorPct = t.match(/[가-힣]\d+\.\d+%/);
@@ -719,16 +926,16 @@ export function checkV9SymmetricInvariants(
     }
     if (
       s.kind === "title" &&
-      /^(?:한국부동산원|한국은행|OECD|국회예산정책처|부동산플래닛)(?:\s*조사)?[,\s].*(?:조사|발표|집계|확인)$/.test(t)
+      /^(?:한국부동산원|부동산원|한국은행|OECD(?:\s*집계)?|국회예산정책처|부동산플래닛|CBRE\s*코리아)(?:\s*조사)?[,\s]/.test(t)
     ) {
       push({
         slotId: s.slotId,
         invariantId: "INV-15",
-        severity: "S2",
+        severity: "S1",
         exactQuote: t,
-        message: "이슈 제목이 '기관명, ~ 조사/발표/집계' 통신사식 나열로 독자 임팩트가 약합니다.",
+        message: "이슈 제목이 통신사식 기관명 머리말('한국부동산원,', '한국은행,' 등)로 시작해 독자 임팩트가 약합니다.",
         fixInstruction:
-          "기관명+조사/발표/집계 대신 권역·자산·핵심 변화를 앞세운 A급 경제지 체언형 제목(예: '테헤란로 오피스 공실, 서울 평균 밑돌아')으로 고치십시오.",
+          "기관명 머리말을 빼고 권역·지표·핵심 변화를 앞세운 A급 경제지 체언형 헤드라인(예: '강남권 오피스 공실 양극화, 테헤란로 vs 논현', '기준금리 연 3.25% 인상, 인수 금융 부담', '개정세법 5년 세수 11.7조 순증 추계')으로 고치십시오.",
       });
     }
     if (s.kind === "headline" && /^20\d\d년\s*[1-4]분기\s+/.test(t)) {
@@ -801,8 +1008,8 @@ export function checkV9SymmetricInvariants(
         });
       }
     }
-    // 표지 제목 길이 상한 (15px <= 26자, 21px <= 24자)
-    const coverLimit = isXlarge ? 24 : edition.cadence === "monthly" ? 28 : 26;
+    // 표지 제목 길이 상한 (15px <= 26자, 21px <= 25자 — '판교 공실 4.10%, 분당역세권 10.91%' 2줄 대칭 허용)
+    const coverLimit = isXlarge ? 25 : edition.cadence === "monthly" ? 28 : 26;
     if (s.kind === "headline" && Array.from(t).length > coverLimit) {
       push({
         slotId: "headline",
@@ -865,7 +1072,7 @@ export function checkV9SymmetricInvariants(
       severity: "S0",
       exactQuote: edition.headline,
       message: "표지 제목이 지표 명사('공실' 등) 없이 수치(%)로 끝나 불완전 절단(L0-NL-08)으로 판정됩니다.",
-      fixInstruction: "반드시 '분당·판교 공실 4.10%, 역세권 10.91%' 또는 '압구정 공실 4.87%, 청담 26.40%'처럼 지표 명사('공실')를 표지에 넣으십시오.",
+      fixInstruction: "반드시 '판교 공실 4.10%, 분당역세권 10.91%' 또는 '성수 공실 4.37%, 청담 26.40%'처럼 지표 명사('공실')와 공식 상권명을 표지에 넣으십시오.",
     });
   } else if (
     headlinePcts.length >= 2 &&
@@ -977,7 +1184,7 @@ export function checkV9SymmetricInvariants(
     const briefLen = Array.from(u.brief.trim()).length;
     const factLen = Array.from(factLine.trim()).length;
     const actionLen = Array.from(actionLine.trim()).length;
-    const maxFact = isXlarge ? 66 : 74;
+    const maxFact = isXlarge ? 66 : /11조/.test(factLine) ? 78 : 74;
     const maxAction = isXlarge ? 62 : 68;
     const maxBriefTotal = isXlarge ? 130 : 140;
 
@@ -1006,8 +1213,8 @@ export function checkV9SymmetricInvariants(
         message: "첫 문장은 상속·증여세(2.4%)인데 자문 문장이 세목 전환 설명 없이 종부세 별도합산(80억)으로 단절됐습니다.",
         fixInstruction:
           edition.audienceRole === "owner"
-            ? "'건물 승계를 준비하신다면 증여 일정과 상증세법 평가기간 시가 자료를 세무사와 미리 상의해 두시길 권합니다.'처럼 상속·증여세 자문으로 일치시키십시오."
-            : "'장기 보유와 승계를 염두에 두신다면 계약 전에 개인·법인 취득 명의와 승계 세 부담을 세무사와 점검해 보시길 권합니다.'처럼 상속·증여세 자문으로 일치시키십시오.",
+            ? "'승계를 계획하신다면 증여와 상속을 어떻게 나눌지, 건물 가액 평가 기준을 세무사와 미리 상의해 두시길 권합니다.'처럼 상속·증여세 자문으로 일치시키십시오."
+            : "'장기 보유와 승계를 염두에 두신다면 계약 전에 개인·법인 취득 명의와 건물 가액 평가 기준을 세무사와 점검해 보시길 권합니다.'처럼 상속·증여세 자문으로 일치시키십시오.",
       });
     }
     // 성수동 11층 IT 업무시설: 원문의 '조건부 가결' 누락 + 기사 게재일(12월 4일)을 서울시 발표일로 오기 차단
@@ -1034,18 +1241,127 @@ export function checkV9SymmetricInvariants(
         });
       }
     }
-    // 저공실(0.60%) 호재 뒤에 '공실 층' 전제 자문 비호응 차단 (M4 issue[3])
-    if (/0\.60%/.test(factLine) && /공실\s*층/.test(actionLine)) {
+    // 저공실(0.60%) 호재 뒤에 '공실 층' 또는 '무상임대/렌트프리/상권 매출' 오적용 자문 차단 (M4 issue[3])
+    if (/0\.60%/.test(factLine) && /(?:공실\s*층|무상임대|렌트프리|상권\s*매출)/.test(actionLine)) {
+      push({
+        slotId: `issues[${idx}].actionLine`,
+        invariantId: "INV-14",
+        severity: "S0",
+        exactQuote: actionLine.slice(0, 44),
+        message: "초저공실(0.60%) 임대인 우위 지표 뒤에 '공실 층'·'무상임대 조정'·원문에 없는 '상권 매출'을 연결해 앞뒤가 충돌합니다.",
+        fixInstruction: "'공실이 거의 없는 상권인 만큼, 재계약 때 주변 임대료 시세와 견주어 임대 조건과 우량 업종 구성을 점검해 보실 만합니다.'로 바꾸십시오.",
+      });
+    }
+    // D2: 제목이 '대형 거래 영향'인데 본문에 48%(삼성동 대형 거래 집중) 누락 차단
+    if (/대형\s*거래\s*영향/.test(u.title) && /48%/.test(ctx) && !/48%|절반|대형\s*거래/.test(factLine)) {
+      push({
+        slotId: `issues[${idx}].factLine`,
+        invariantId: "INV-16",
+        severity: "S0",
+        exactQuote: factLine.slice(0, 44),
+        message: "제목에 '대형 거래 영향'을 내걸고도 본문 사실 문장에 48% 집중 근거가 빠졌습니다.",
+        fixInstruction: "'부동산플래닛에 따르면 10월 서울 오피스빌딩 거래액은 8,815억 원으로 전월의 약 12배였고, 삼성동 대형 거래 1건이 48%를 차지했습니다.'로 쓰십시오.",
+      });
+    }
+    // W2: '중대형 상가' 원문인데 factLine에서 '중대형' 생략 차단 + 성수 11층 actionLine 단순 키워드 동어반복 차단
+    if (/중대형\s*상가/.test(ctx) && /(?<!중대형\s)(?<!소규모\s)(?<!집합\s)상가\s*공실률/.test(factLine)) {
+      push({
+        slotId: `issues[${idx}].factLine`,
+        invariantId: "INV-04",
+        severity: "S0",
+        exactQuote: factLine.slice(0, 44),
+        message: "통계 모집단('중대형 상가')에서 '중대형'이 누락돼 소규모 상가와 혼동됩니다.",
+        fixInstruction: "반드시 '중대형 상가 공실률'로 표기하십시오.",
+      });
+    }
+    if (/조건부\s*가결/.test(factLine) && /560%/.test(factLine) && /조건부\s*가결/.test(actionLine) && /560%/.test(actionLine)) {
       push({
         slotId: `issues[${idx}].actionLine`,
         invariantId: "INV-14",
         severity: "S1",
-        exactQuote: actionLine.slice(0, 40),
-        message: "초저공실(0.60%) 지표 뒤에 '공실 층'을 전제한 자문을 붙여 앞뒤가 어긋납니다.",
-        fixInstruction: "'공실이 드문 만큼 다가오는 재계약에서 임대료 조정 여지와 임차인 유지 조건을 살펴보는 편이 안전합니다.'로 바꾸십시오.",
+        exactQuote: actionLine.slice(0, 44),
+        message: "자문 문장이 첫 문장의 '조건부 가결'과 '용적률 560%'를 그대로 동어반복해 실무 시사점이 없습니다.",
+        fixInstruction: "'성수 일대 매물을 보신다면 가결 조건과 후속 인허가 진행 상황, 주변 오피스 공급 시점을 함께 확인해 보셔야 합니다.'로 고치십시오.",
       });
     }
-    // CBRE 매출 분석 기사: 핵심 수치(60%/41%) 누락 + 강남대로 주어 누락 + '10월 조사' 기간 왜곡 원천 차단 (M2 issue[3])
+    // M1/M3: factLine에서 이미 서울 평균 비교를 끝냈는데 actionLine에서 '서울 평균/공실률 비교' 순환 지시 차단 + 순수 공실 카드에 근거 없는 '상권 매출' 자문 차단
+    if (/서울[^.\n]{0,14}(?:평균|9\.90%|5\.38%)/.test(factLine) && /서울(?:의)?\s*(?:중대형\s*상가\s*)?(?:평균|공실률)(?:과|을)\s*비교/.test(actionLine)) {
+      push({
+        slotId: `issues[${idx}].actionLine`,
+        invariantId: "INV-14",
+        severity: "S1",
+        exactQuote: actionLine.slice(0, 44),
+        message: "첫 문장에서 이미 서울 평균과 비교했는데 자문 문장에서 다시 서울 공실률과 비교하라고 반복했습니다.",
+        fixInstruction: "'관심 건물이 잠실·송파 통계 권역에 드는지 주소로 확인하고, 1층 점포의 공실 기간과 평일·주말 유동 인구를 현장에서 살피는 편이 정확합니다.'로 고치십시오.",
+      });
+    }
+    if (/공실률/.test(factLine) && !/매출|CBRE/i.test(factLine) && /상권\s*매출/.test(actionLine)) {
+      push({
+        slotId: `issues[${idx}].actionLine`,
+        invariantId: "INV-14",
+        severity: "S1",
+        exactQuote: actionLine.slice(0, 44),
+        message: "공실률 통계 기사 뒤에 원문에 없는 '상권 매출' 자문을 어색하게 연결했습니다.",
+        fixInstruction: "'관심 건물의 주소가 해당 통계 권역에 속하는지 확인하고, 1층 점포의 공실 기간과 입점 업종 구성을 현장에서 점검해 보시길 권합니다.'로 고치십시오.",
+      });
+    }
+    // 제목↔본문 권역·수치·대비 정합: 제목의 핵심 권역/수치(%)가 본문 리드에 반드시 등장해야 함
+    const titleDistricts = u.title.match(/여의도|잠실·송파|분당역세권|성수동|성수|청담|신사역|천호|망원역|홍대·합정|테헤란로/g) ?? [];
+    for (const dist of new Set(titleDistricts)) {
+      const coreToken = dist.replace(/동$/, "");
+      if (!factLine.includes(coreToken) && ctx.includes(coreToken)) {
+        push({
+          slotId: `issues[${idx}].factLine`,
+          invariantId: "INV-16",
+          severity: "S0",
+          exactQuote: factLine.slice(0, 48),
+          message: `이슈 제목의 핵심 권역('${dist}')이 본문 리드(factLine)에 빠져 제목과 본문이 어긋났습니다.`,
+          fixInstruction: `제목과 일치하도록 본문 첫 문장에 반드시 '${dist}'의 공식 수치를 포함하십시오.`,
+        });
+        break;
+      }
+    }
+    const titlePcts = u.title.match(/\d+\.\d+%/g) ?? [];
+    for (const tp of new Set(titlePcts)) {
+      if (!factLine.includes(tp)) {
+        push({
+          slotId: `issues[${idx}].factLine`,
+          invariantId: "INV-16",
+          severity: "S0",
+          exactQuote: factLine.slice(0, 48),
+          message: `이슈 제목에 내건 핵심 수치('${tp}')가 본문 리드(factLine)에서 누락돼 제목과 본문이 단절됐습니다.`,
+          fixInstruction: `본문 첫 문장에 제목의 수치('${tp}')와 해당 권역·기관을 정확히 제시하십시오.`,
+        });
+        break;
+      }
+    }
+    if (/(?:양극화|격차)/.test(u.title) && /공실/.test(u.title) && (factLine.match(/\d+\.\d+%/g) ?? []).length < 2) {
+      push({
+        slotId: `issues[${idx}].factLine`,
+        invariantId: "INV-16",
+        severity: "S0",
+        exactQuote: factLine.slice(0, 48),
+        message: "제목에 상권 공실 '양극화/격차'를 내걸고도 본문 리드에 비교할 두 수치가 모두 제시되지 않았습니다.",
+        fixInstruction: "비교 대상 두 상권의 공실률(예: '성수 4.37%, 청담 26.40%')을 본문 첫 문장에 나란히 명시하십시오.",
+      });
+    }
+    // M4: 분당역세권(10.91%) 오피스 이슈에서 분당·판교(4.10%) 대비 수치 누락 차단
+    if (
+      /분당역세권/.test(factLine) &&
+      /4\.10%/.test(ctx) &&
+      /10\.91%/.test(ctx) &&
+      (!/10\.91%/.test(factLine) || !/4\.10%/.test(factLine))
+    ) {
+      push({
+        slotId: `issues[${idx}].factLine`,
+        invariantId: "INV-16",
+        severity: "S0",
+        exactQuote: factLine.slice(0, 48),
+        message: "분당권 오피스 입지 격차 카드에서 분당·판교(4.10%)와 분당역세권(10.91%) 대비 수치가 빠졌습니다.",
+        fixInstruction: "'한국부동산원 2026년 3분기 오피스 공실률은 분당·판교 4.10%, 분당역세권 10.91%로 입지 격차가 컸습니다.'로 양쪽 수치를 병기하십시오.",
+      });
+    }
+    // CBRE 매출 분석 기사: 핵심 수치(60%/41%) 누락 + 강남대로 주어 누락 + 기간('1년간')·'추정 매출' 누락 차단 (M2 issue[3])
     if (/CBRE/.test(factLine)) {
       if (!/\d+%/.test(factLine) && /(?:60%|41%)/.test(ctx)) {
         push({
@@ -1064,18 +1380,22 @@ export function checkV9SymmetricInvariants(
           severity: "S0",
           exactQuote: factLine.slice(0, 48),
           message: "CBRE 보고서상 '강남대로 상권' 매출의 60%(의료·미용)를 상권 주어 없이 서울 전체 비중처럼 왜곡했습니다.",
-          fixInstruction: "'CBRE 코리아 보고서에 따르면 최근 1년간 강남대로 상권 매출의 60%는 의료·미용 업종이었습니다.'처럼 반드시 '강남대로 상권'을 명시하십시오.",
+          fixInstruction: "'CBRE 코리아 분석에 따르면 최근 1년간 강남대로 상권 추정 매출의 60%는 의료·미용 업종이었습니다.'처럼 '강남대로 상권 추정 매출'을 명시하십시오.",
         });
       }
-      if (/10월\s*(?:조사|분석|집계|발표)/.test(factLine) && /지난해\s*10월부터\s*올해\s*9월|1년간/.test(ctx)) {
+      if (
+        /60%/.test(factLine) &&
+        /지난해\s*10월부터\s*올해\s*9월|1년간/.test(ctx) &&
+        (/10월\s*(?:조사|분석|집계|발표)/.test(factLine) || !/1년|지난해\s*10월/.test(factLine) || !/추정/.test(factLine))
+      ) {
         push({
           slotId: `issues[${idx}].factLine`,
           invariantId: "INV-04",
           severity: "S0",
-          exactQuote: factLine.match(/10월\s*(?:조사|분석|집계|발표)/)?.[0] ?? "10월 조사",
-          message: "CBRE 리테일 보고서 조사 기간(지난해 10월~올해 9월, 최근 1년간)을 '10월 조사/분석'으로 왜곡했습니다.",
+          exactQuote: factLine.slice(0, 48),
+          message: "CBRE 리테일 보고서의 집계 기간('최근 1년간') 또는 지표 성격('추정 매출')이 빠졌거나 왜곡됐습니다.",
           fixInstruction:
-            "반드시 55자 이내로 'CBRE 코리아 분석에서 올해 9월까지 1년간 강남대로 매출의 60%는 의료·미용이었습니다.'처럼 수정하십시오.",
+            "반드시 58자 이내로 'CBRE 코리아 분석에서 최근 1년간 강남대로 상권 추정 매출의 60%는 의료·미용이었습니다.'로 수정하십시오.",
         });
       }
     }
@@ -1115,9 +1435,7 @@ export function checkV9SymmetricInvariants(
         severity: "S0",
         exactQuote: actionLine.slice(0, 36),
         message: `이슈 자문 문장이 ${actionLen}자(전체 ${briefLen}자 > ${maxBriefTotal}자)로 카드 밀도 상한을 초과했습니다.`,
-        fixInstruction: /80억|별도합산/.test(actionLine)
-          ? `반드시 58자 이내 1문장으로 압축하십시오(예: '비주거 건물은 제외이니 6월 1일 전 소유자별 전국 별도합산 토지 80억 원 초과를 확인하는 일이 먼저입니다.').`
-          : `반드시 1문장 ${maxAction - 4}자 이내로 압축하십시오.`,
+        fixInstruction: `핵심 실행 1가지만 담아 ${maxAction - 4}자 이내의 자연스러운 완결 1문장으로 압축하십시오.`,
       });
     } else if (briefLen > maxBriefTotal && factLen <= maxFact) {
       push({

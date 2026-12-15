@@ -62,7 +62,7 @@ function baseSnapshot(overrides: Partial<V9EditionSnapshot> = {}): V9EditionSnap
         id: "iss-2",
         channel: "macro_finance",
         memoTone: "amber",
-        title: "한국은행 금통위, 11월 기준금리 추가 인상",
+        title: "11월 기준금리 연 3.25% 인상, 빌딩 인수 금융 부담",
         brief:
           "한국은행 기준금리는 7~11월 세 차례 누적 0.75%p 올라 연 3.25%가 됐습니다. 대출 비중과 고정·변동 금리 조건을 은행 두 곳 이상에서 견줘 보실 때입니다.",
         sources: ["한국은행"],
@@ -368,7 +368,7 @@ describe("v9 Co-Architect Editorial OS + Claim-IR + Symmetric Invariants + Visua
     expect(m2m4Extra.some((v) => v.invariantId === "INV-16" && v.slotId === "headline" && v.severity === "S0")).toBe(true);
     expect(m2m4Extra.some((v) => v.invariantId === "INV-07" && v.severity === "S0")).toBe(true);
     expect(m2m4Extra.some((v) => v.invariantId === "INV-04" && v.message.includes("강남대로 상권"))).toBe(true);
-    expect(m2m4Extra.some((v) => v.invariantId === "INV-04" && v.exactQuote === "10월 조사")).toBe(true);
+    expect(m2m4Extra.some((v) => v.invariantId === "INV-04" && v.exactQuote.includes("10월 조사"))).toBe(true);
     expect(m2m4Extra.some((v) => v.invariantId === "INV-09" && v.exactQuote === "건물 뺀")).toBe(true);
     expect(m2m4Extra.some((v) => v.invariantId === "INV-10" && v.exactQuote === "재계약")).toBe(true);
     expect(m2m4Extra.some((v) => v.invariantId === "INV-16" && v.slotId === "issues[1].factLine")).toBe(true);
@@ -456,5 +456,67 @@ describe("v9 Co-Architect Editorial OS + Claim-IR + Symmetric Invariants + Visua
     expect(r2Bad.some((v) => v.invariantId === "INV-10" && v.exactQuote === "이번 주")).toBe(true);
     expect(r2Bad.some((v) => v.slotId === "briefing[0]" && v.invariantId === "INV-10")).toBe(true);
     expect(r2Bad.some((v) => v.slotId === "briefing[1]" && v.invariantId === "INV-10")).toBe(true);
+  });
+
+  it("v9 R3 자가오염 제거 가드가 6월 1일 전·압구정공실·미근거 OECD 2024년·0.60%+무상임대·공동주택 표지·선별 기준은 업종을 S0 차단한다", () => {
+    const r3Bad = checkV9SymmetricInvariants(
+      baseSnapshot({
+        cadence: "monthly",
+        audienceRole: "owner",
+        toneStance: "positive",
+        headline: "공동주택 거래 늘며 선별 기준은 업종",
+        briefingBody: [
+          "• 10월 거래 중앙값 4,901만 원은 10월 인상 전 기준보다 낮습니다.",
+          "• 전월보다 약 12배였습니다.",
+          "• 대출 견적 비교 시 만기 석 달 전 만기일과 가산금리를 비교해 보세요.",
+        ].join("\n"),
+        groundingContext:
+          "테헤란로 3.90% / 논현·도산 9.28% / OECD 38개국 중 총조세 대비 상속·증여세 비중 2.4% / 개정세법 11조 7,427억 원, 종부세 10.5조 원 실거주 중심 세제개편 / 압구정 중대형 상가 공실 4.87% / 청담 26.40% / 성남 중대형 상가 공실 0.60%",
+        unitIssues: [
+          {
+            id: "r3-tax",
+            channel: "tax_wealth",
+            memoTone: "peach",
+            title: "상업용 빌딩 보유세 10.5조 원 부담",
+            brief:
+              "국회예산정책처는 2027~2031년 개정세법 전체 세수가 11조 7,427억 원 순증하고 종부세가 10.5조 원 늘 것으로 추계했습니다. 비주거 건물 제외, 6월 1일 전 소유자별 전국 별도합산 80억 원 초과 여부를 세무사와 확인하실 때입니다.",
+            sources: ["매일경제"],
+          },
+          {
+            id: "r3-oecd",
+            channel: "tax_wealth",
+            memoTone: "peach",
+            title: "송파·강동 건물주, OECD 상속·증여세 비중 1위",
+            brief:
+              "OECD에 따르면 2024년 한국의 총조세 대비 상속·증여세 비중은 2.4%로 38개국 중 1위입니다. 증여·상속 비중과 상증세법 평가기간 시가를 미리 점검해 보세요.",
+            sources: ["문화일보"],
+          },
+          {
+            id: "r3-low",
+            channel: "commercial_trend",
+            memoTone: "mint",
+            title: "압구정공실 4.87%·성남 중대형 0.60%",
+            brief:
+              "한국부동산원 3분기 성남 중대형 상가 공실률은 0.60%입니다. 공실 부담이 커진 만큼 무상임대 재설계를 검토해 보세요.",
+            sources: ["한국부동산원"],
+          },
+        ],
+      }),
+    );
+
+    expect(r3Bad.some((v) => v.slotId === "headline" && v.message.includes("공동주택"))).toBe(true);
+    expect(r3Bad.some((v) => v.slotId === "headline" && v.message.includes("업종"))).toBe(true);
+    expect(r3Bad.some((v) => v.slotId === "briefing[0]" && v.message.includes("평당"))).toBe(true);
+    expect(r3Bad.some((v) => v.slotId === "briefing[0]" && v.exactQuote.includes("인상 전 기준보다"))).toBe(true);
+    expect(r3Bad.some((v) => v.slotId === "briefing[1]" && v.message.includes("12배"))).toBe(true);
+    expect(r3Bad.some((v) => v.slotId === "briefing[2]" && v.message.includes("비교"))).toBe(true);
+    expect(r3Bad.some((v) => v.exactQuote.includes("6월 1일 전") && v.severity === "S0")).toBe(true);
+    expect(r3Bad.some((v) => v.exactQuote.includes("비주거 건물 제외") && v.severity === "S0")).toBe(true);
+    expect(r3Bad.some((v) => v.exactQuote.includes("상업용 빌딩 보유세") && v.severity === "S0")).toBe(true);
+    expect(r3Bad.some((v) => v.exactQuote === "2024년" && v.severity === "S0")).toBe(true);
+    expect(r3Bad.some((v) => /증여·상속 비중|상증세법 평가기간 시가/.test(v.exactQuote) && v.severity === "S0")).toBe(true);
+    expect(r3Bad.some((v) => v.exactQuote === "압구정공실" && v.severity === "S0")).toBe(true);
+    expect(r3Bad.some((v) => v.message.includes("0.60%") && v.severity === "S0")).toBe(true);
+    expect(r3Bad.some((v) => v.exactQuote.includes("송파·강동") && v.severity === "S1")).toBe(true);
   });
 });

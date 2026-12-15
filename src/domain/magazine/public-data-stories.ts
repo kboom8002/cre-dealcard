@@ -147,7 +147,12 @@ export async function buildPublicDataCreStories(
       const qKo = formatQuarterKo(seoulRetail.period_label);
       const seoulVal = Number(seoulRetail.value);
 
-      if (hasRegionOverlap(expanded, ["강남", "서초", "역삼", "대치", "반포", "신사", "청담", "압구정"])) {
+      const hasSeongsuAndGangnamBearish =
+        opts.toneStance === "negative" &&
+        hasRegionOverlap(expanded, ["성수", "성동", "서울숲", "왕십리", "뚝섬"]) &&
+        hasRegionOverlap(expanded, ["강남", "서초", "청담", "신사", "압구정"]);
+
+      if (!hasSeongsuAndGangnamBearish && hasRegionOverlap(expanded, ["강남", "서초", "역삼", "대치", "반포", "신사", "청담", "압구정"])) {
         const gangnamdaero = getLatestByKey(rows, "RONE_RETAIL_VACANCY", "gbd_gangnamdaero");
         const apgujeong = getLatestByKey(rows, "RONE_RETAIL_VACANCY", "gbd_apgujeong");
         const cheongdam = getLatestByKey(rows, "RONE_RETAIL_VACANCY", "gbd_cheongdam");
@@ -219,7 +224,23 @@ export async function buildPublicDataCreStories(
               sentiment: "bearish",
               importance: 10,
             });
-          } else if (!hasGangnamBearish) {
+          } else if (hasGangnamBearish) {
+            const cheongdam = getLatestByKey(rows, "RONE_RETAIL_VACANCY", "gbd_cheongdam");
+            const apgujeong = getLatestByKey(rows, "RONE_RETAIL_VACANCY", "gbd_apgujeong");
+            const sinsa = getLatestByKey(rows, "RONE_RETAIL_VACANCY", "gbd_sinsa");
+            if (cheongdam) {
+              pushStory({
+                id: `pub-rone-retail-seongsu-gangnam-${seoulRetail.period_label}`,
+                title: `성수 중대형 상가 공실 ${fmtPct(seongsuRet.value)} 대비 청담 ${fmtPct(cheongdam.value)}, 상권 격차 뚜렷`,
+                summary: `한국부동산원 R-ONE ${qKo} 중대형 상가 공실률은 성수(뚝섬) ${fmtPct(seongsuRet.value)}${apgujeong ? `·압구정 ${fmtPct(apgujeong.value)}` : ""}로 서울 중대형 상가 평균(${fmtPct(seoulVal)})의 절반 이하를 유지한 반면, 강남권 ${sinsa ? `신사역 ${fmtPct(sinsa.value)}·` : ""}청담은 ${fmtPct(cheongdam.value)}로 크게 높아 성수·성동권과 강남권 안에서도 상권별 공실 격차가 뚜렷합니다.`,
+                source: "공공데이터 분석 · 한국부동산원 R-ONE",
+                channel: "commercial_trend",
+                topic: "commercial_trend",
+                sentiment: "bearish",
+                importance: 11,
+              });
+            }
+          } else {
             pushStory({
               id: `pub-rone-retail-seongsu-${seoulRetail.period_label}`,
               title: `성수(뚝섬) 중대형 상가 공실 ${fmtPct(seongsuRet.value)}, 서울 평균(${fmtPct(seoulVal)})의 절반 이하`,
@@ -256,12 +277,15 @@ export async function buildPublicDataCreStories(
       if (hasRegionOverlap(expanded, ["송파", "잠실", "문정", "강동", "천호", "용산", "한남", "이태원"])) {
         const jamsil = getLatestByKey(rows, "RONE_RETAIL_VACANCY", "songpa_gangdong");
         const cheonho = getLatestByKey(rows, "RONE_RETAIL_VACANCY", "gangdong_cheonho");
-        const yongsan = getLatestByKey(rows, "RONE_RETAIL_VACANCY", "yongsan_station");
-        const itaewon = getLatestByKey(rows, "RONE_RETAIL_VACANCY", "yongsan_itaewon");
+        const hasYongsan = hasRegionOverlap(expanded, ["용산", "한남", "이태원"]);
+        const yongsan = hasYongsan ? getLatestByKey(rows, "RONE_RETAIL_VACANCY", "yongsan_station") : null;
+        const itaewon = hasYongsan ? getLatestByKey(rows, "RONE_RETAIL_VACANCY", "yongsan_itaewon") : null;
         if (jamsil && (yongsan || cheonho)) {
           pushStory({
             id: `pub-rone-retail-ys-sp-${seoulRetail.period_label}`,
-            title: `잠실·송파 상가 공실 ${fmtPct(jamsil.value)}·용산 ${fmtPct(yongsan?.value ?? itaewon?.value ?? seoulVal)}, 서울 평균 상회`,
+            title: yongsan
+              ? `잠실·송파 상가 공실 ${fmtPct(jamsil.value)}·용산 ${fmtPct(yongsan.value)}, 서울 평균 상회`
+              : `잠실·송파 상가 공실 ${fmtPct(jamsil.value)}, 강동 천호 ${fmtPct(cheonho!.value)}와 격차`,
             summary: `한국부동산원 R-ONE ${qKo} 중대형 상가 공실률은 잠실·송파 ${fmtPct(jamsil.value)}${yongsan ? `, 용산역 ${fmtPct(yongsan.value)}` : ""}${itaewon ? `, 이태원 ${fmtPct(itaewon.value)}` : ""}로 서울 평균(${fmtPct(seoulVal)})을 웃돌았습니다.${cheonho ? ` 강동 천호는 ${fmtPct(cheonho.value)}로 서울 평균과 비슷한 수준을 유지했습니다.` : ""}`,
             source: "공공데이터 분석 · 한국부동산원 R-ONE",
             channel: "commercial_trend",

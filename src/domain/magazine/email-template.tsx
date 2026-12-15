@@ -107,7 +107,7 @@ export interface MagazineEmailInput extends Omit<BaseMagazineEmailInput, 'editio
 export function wrapKoreanUnitsNowrapHtml(escapedHtml: string): string {
   if (!escapedHtml) return '';
   return escapedHtml.replace(
-    /(?:(?:서울|전국|강남|서초|성수|여의도|분당·판교)\s+\d[\d,.]*\s*(?:%p|%포인트|%)|(?:넉|한)\s+달(?:여)?(?:\s+새)?|전\s+층|\d[\d,.]*(?:\s*(?:~|-|∼)\s*\d[\d,.]*)?\s*(?:조\s*원|억\s*원|만\s*원|조|억|만|원|%p|%포인트|%|bp|㎡|평|층|가구|건|배|곳|대|분|위)(?:의|은|는|이|가|을|를|에|로|과|와|도|만)?)/g,
+    /(?:(?:서울|전국|강남|서초|성수|여의도|분당·판교)\s+\d[\d,.]*\s*(?:%p|%포인트|%)(?:였습니다\.?|입니다\.?|있습니다\.?)?|(?:분당·판교|송파·강동|여의도·송파|홍대·합정|잠실·송파|논현·도산|성수·성동|인수\s+금융|세\s+차례|두\s+차례)|(?:넉|한)\s+달(?:여)?(?:\s+새)?|전\s+층|\d[\d,.]*(?:\s*(?:~|-|∼)\s*\d[\d,.]*)?\s*(?:조\s*원|억\s*원|만\s*원|조|억|만|원|%p|%포인트|%|bp|㎡|평|층|가구|건|배|곳|대|분|위)(?:였습니다\.?|입니다\.?|있습니다\.?|의|은|는|이|가|을|를|에|로|과|와|도|만)?)/g,
     '<span style="white-space:nowrap;">$&</span>',
   );
 }
@@ -364,8 +364,19 @@ function monthlyChartsHtml(
   const fsChDelta = isXlarge ? 17 : 15;
 
   const rows = valid.map((c) => {
-    const seriesTable =
-      c.series.length > 0
+    const lowSampleRowsCount = c.series.filter((ptItem) =>
+      /표본\s*(?:부족|없음)/.test(`${ptItem.value ?? ''} ${ptItem.secondary ?? ''}`),
+    ).length;
+    const isEmailLowSampleCompact = isXlarge && c.series.length >= 4 && lowSampleRowsCount >= 4;
+    const compactReadingGuide = isEmailLowSampleCompact
+      ? (c.readingGuide.split(/(?<=[.!?])\s+/)[0] ?? c.readingGuide)
+      : c.readingGuide;
+    const seriesTable = isEmailLowSampleCompact
+      ? `<div style="margin-top:8px;padding:10px 12px;background-color:#ffffff;border:1px solid ${COLORS.border};font-size:${fsTbl}px;line-height:1.55;color:${COLORS.text};">` +
+        `<strong>표본 부족 (월 3건 미만 다수)</strong><br>` +
+        `${wrapKoreanUnitsNowrapHtml(escapeHtml(c.deltaText || '최근 3개월 거래 표본이 적어 단월 시세 단정은 어렵습니다.'))}` +
+        `</div>`
+      : c.series.length > 0
         ? `<table role="table" width="100%" cellpadding="4" cellspacing="0" border="0" style="margin-top:8px;border-collapse:collapse;font-size:${fsTbl}px;color:${COLORS.text};">` +
           `<thead><tr style="border-bottom:1px solid ${COLORS.border};"><th align="left" style="color:${COLORS.muted};">기준</th><th align="right" style="color:${COLORS.muted};">수치</th></tr></thead>` +
           `<tbody>${c.series
@@ -382,13 +393,13 @@ function monthlyChartsHtml(
       `<tr><td style="padding:12px 16px;border-bottom:1px solid ${COLORS.border};font-family:${FONT};word-break:keep-all;">` +
       `<div style="font-size:${fsChTitle}px;font-weight:bold;color:${COLORS.text};">${escapeHtml(c.title)}</div>` +
       (c.value
-        ? `<div style="font-size:${fsChVal}px;font-weight:bold;line-height:1.5;color:${COLORS.link};padding-top:2px;">${c.label ? `${escapeHtml(c.label)}: ` : ''}${escapeHtml(c.value)}</div>`
+        ? `<div style="font-size:${fsChVal}px;font-weight:bold;line-height:1.5;color:${COLORS.link};padding-top:2px;">${c.label ? `${escapeHtml(c.label)}: ` : ''}${wrapKoreanUnitsNowrapHtml(escapeHtml(c.value))}</div>`
         : '') +
-      (c.deltaText
-        ? `<div style="font-size:${fsChDelta}px;line-height:1.55;color:${COLORS.muted};">${escapeHtml(c.deltaText)}</div>`
+      (c.deltaText && !isEmailLowSampleCompact
+        ? `<div style="font-size:${fsChDelta}px;line-height:1.55;color:${COLORS.muted};">${wrapKoreanUnitsNowrapHtml(escapeHtml(c.deltaText))}</div>`
         : '') +
-      (c.readingGuide
-        ? `<div style="font-size:${fsGuide}px;line-height:1.5;color:${COLORS.text};padding-top:4px;">읽는 법: ${escapeHtml(c.readingGuide)}</div>`
+      (compactReadingGuide
+        ? `<div style="font-size:${fsGuide}px;line-height:1.5;color:${COLORS.text};padding-top:4px;">읽는 법: ${wrapKoreanUnitsNowrapHtml(escapeHtml(compactReadingGuide))}</div>`
         : '') +
       seriesTable +
       (c.authorityLabel || c.asOf
