@@ -4,6 +4,7 @@ import {
   normalizeMonthlyRegionKey,
 } from '@/domain/magazine/monthly-stats-charts';
 import {
+  deduplicateWholeBuildingTxRows,
   hydrateMonthlyChartsFromRpcRows,
   REGION_SIGUNGU_CODES,
 } from '@/domain/magazine/monthly-stats-hydration';
@@ -77,8 +78,36 @@ describe('Newsletter Phase 2/3 Advancement (Packages A–D)', () => {
         ],
       });
       const bokChart = bbdCharts.find((c) => c.chartType === 'bok_loan_rate_cap_spread');
-      expect(bokChart?.buyerImplication).toContain('당사 참고 예시');
+      expect(bokChart?.buyerImplication).toContain('한국은행 기준금리');
+      expect(bokChart?.buyerImplication).not.toContain('당사 참고 예시');
       expect(bokChart?.buyerImplication).not.toContain('충분히 감당');
+
+      // v8 R4: 60일 롤링 동일 물건·동일 금액 실거래 중복 제거 (M3 36일 간격 / M4 29일 간격 재신고 검증)
+      const dedupRes = deduplicateWholeBuildingTxRows([
+        {
+          sigungu_code: '41135',
+          dong: '구미동',
+          address: '성남시 분당구 구미동 2**',
+          transaction_date: '2026-07-01',
+          transaction_price: 6_500_000_000,
+          building_area: 1347.96,
+          land_area: 625.6,
+          building_type: '일반',
+        },
+        {
+          sigungu_code: '41135',
+          dong: '구미동',
+          address: '성남시 분당구 구미동 2**',
+          transaction_date: '2026-07-30',
+          transaction_price: 6_500_000_000,
+          building_area: 1347.96,
+          land_area: 625.6,
+          building_type: '일반',
+        },
+      ]);
+      expect(dedupRes.removedCount).toBe(1);
+      expect(dedupRes.deduplicated).toHaveLength(1);
+      expect(dedupRes.deduplicated[0].transaction_date).toBe('2026-07-30');
 
       const sanitizedDeal = finalizeNewsletterDealCommentSSOT(
         '천호동에서 지하철역까지 걸어서 갈 수 있는 근린생활시설입니다. 매매가 협의가 가능하며 세부 면적은 확인이 필요합니다.',
@@ -89,7 +118,8 @@ describe('Newsletter Phase 2/3 Advancement (Packages A–D)', () => {
         },
       );
       expect(sanitizedDeal).not.toContain('협의');
-      expect(sanitizedDeal).toContain('건축물대장 확인 후');
+      expect(sanitizedDeal).toContain('건축물대장');
+      expect(sanitizedDeal).toContain('임대차 자료');
 
       const email = renderMagazineEmail({
         brokerName: '판교밸리빌딩중개법인',

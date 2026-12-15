@@ -169,16 +169,16 @@ export interface DealCardBridgeSSOTInput {
 /**
  * 딜카드 SSOT 객체에서 뉴스레터 추천 매물 4분할 타일 라벨을 결정론적으로 정규화한다.
  * - 원메모(rawWildMemo)를 다시 파싱하지 않고 확정된 DealCard SSOT만 사용한다.
- * - 결측 면적('규모 상세확인', '면적 확인 중', 공란)은 '면적 IM 참조'로 일원화한다.
+ * - 결측 면적('규모 상세확인', '면적 확인 중', 공란)은 '면적 확인 중'으로 정직하게 통일한다.
  */
 export function normalizeNewsletterDealAreaLabel(rawArea?: string | null): string {
   const trimmed = String(rawArea ?? '').trim();
   if (
     !trimmed ||
     trimmed === '-' ||
-    /^(?:규모\s*상세확인|규모\s*협의|면적\s*확인\s*중|상세\s*확인)$/.test(trimmed)
+    /^(?:규모\s*상세확인|규모\s*협의|면적\s*확인\s*중|면적\s*IM\s*참조|상세\s*확인)$/.test(trimmed)
   ) {
-    return '면적 IM 참조';
+    return '면적 확인 중';
   }
   return trimmed;
 }
@@ -474,10 +474,10 @@ export function finalizeNewsletterDealCommentSSOT(
     /1\s*~\s*3층/.test(srcCtx) &&
     /2,400만/.test(srcCtx)
   ) {
-    out = '반포동 역세권 대로변 사옥형 빌딩입니다. 4~7층은 잔금일 명도 조건으로 사옥 실사용이 가능하고, 1~3층 병의원·약국에서 현재 월 2,400만원대 임대수입이 나옵니다.';
+    out = '잔금과 함께 4~7층을 비워 받는 반포동 대로변 사옥형 빌딩입니다. 1~3층 병의원·약국에서 월 2,400만원대 임대수입이 나와 실사용과 임대수입을 함께 가져갈 수 있습니다.';
   }
 
-  // 3) 서교동 부분 공실·외관 리모델링 빌딩 (v8 R3: 1990년대 준공 병기 + 자연스러운 '나머지 층 월세' + 공실 유지비·수익 개선 균형)
+  // 3) 서교동 부분 공실·외관 리모델링 빌딩 (v8 R4: 미확인 지하층 확장 '나머지 층' 차단 → 확인된 '1·3·4층' 명시 + 지하층 확인 고지)
   if (
     srcCtx &&
     /2023년\s*외관\s*리모델링/.test(srcCtx) &&
@@ -488,7 +488,7 @@ export function finalizeNewsletterDealCommentSSOT(
     const banded = rentM ? `${(Math.floor(parseInt(rentM[1].replace(/,/g, ''), 10) / 100) * 100).toLocaleString('ko-KR')}만원대` : '2,100만원대';
     const zoneLabel = /준주거/.test(srcCtx) ? '역세권 준주거지역 ' : '역세권 ';
     const builtPrefix = /199\d년\s*준공/.test(srcCtx) ? '1990년대 준공 후 ' : '';
-    out = `${builtPrefix}2020년대에 외관을 리모델링한 서교동 ${zoneLabel}빌딩입니다. 현재 2층은 공실이고 나머지 층 월세는 ${banded}이며, 2층 예상 임대료와 공실 유지비를 함께 보시길 권합니다.`;
+    out = `${builtPrefix}2020년대에 외관을 리모델링한 서교동 ${zoneLabel}빌딩입니다. 현재 2층은 공실이고 1·3·4층 월세는 ${banded}이며, 2층 임대 여력과 유지비·지하층 현황을 함께 확인해 보세요.`;
   }
 
   // 3-B) 문정동 코너 임대형 빌딩 (미근거 '안정적'·'지상층 월 임대료' 단정 제거 → '제공 자료상 월 임대료' + 지하층·계약 만기 추가 확인)
@@ -538,13 +538,13 @@ export function finalizeNewsletterDealCommentSSOT(
     }
   }
 
-  // 6) 정보 부족·건축물대장 확인 후 안내 매물 (v8 R2: 협상 메모 비공개 + 중개인 주체 안내 어조)
+  // 6) 정보 부족·건축물대장 확인 후 안내 매물 (v8 R4: 면적은 건축물대장·임대는 임대차 자료 확인 구분)
   if (
     srcCtx &&
     /건축물대장\s*확인\s*후\s*안내/.test(srcCtx) &&
     /천호동/.test(srcCtx)
   ) {
-    out = '천호동 지하철역 도보권의 근린생활시설입니다. 세부 면적과 임대 내역은 건축물대장 확인 후 따로 안내드립니다.';
+    out = '천호동 지하철역 도보권 근린생활시설입니다. 면적은 건축물대장으로, 임대 현황은 임대차 자료로 확인한 뒤 안내드립니다.';
   }
 
   if (opts.audienceRole === 'owner') {

@@ -187,7 +187,10 @@ export function deriveDashboardRowsFromIssues(input: {
     rows.C1 = {
       status,
       summaryText,
-      metricValue: val,
+      metricValue:
+        isLowSample && closedCount !== null && closedCount > 0
+          ? `${closedCount}건 · 3건 미만 미산출`
+          : val,
     };
   }
 

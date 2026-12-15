@@ -390,18 +390,52 @@ function monthlyDashboardHtml(
   if (rawRows.length === 0) return { html: '', lines: [] };
   const activeRows = rawRows.filter((r) => pt(r.status, 24) !== '소식 없음');
   if (activeRows.length === 0) return { html: '', lines: [] };
+  const isStackedSenior = fontSizePx >= 17;
+  const formatMetricTail = (sum: string, mv: string): string => {
+    if (!mv) return '';
+    // 이중 괄호 방지 및 요약문과 중복되는 저표본 문구 생략
+    const flatMv = mv.replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!flatMv) return '';
+    if (sum.includes(flatMv) || (/표본\s*부족|미산출/.test(flatMv) && /산출/.test(sum))) {
+      return '';
+    }
+    return ` · ${wrapKoreanUnitsNowrapHtml(escapeHtml(flatMv))}`;
+  };
+  const lines = activeRows.map(
+    (r) => `- ${formatReaderDashboardCategory(pt(r.categoryLabel, 40))} | ${pt(r.status, 24)} | ${ptSentenceSafe(r.summaryText, 180)}`,
+  );
+  if (isStackedSenior) {
+    const stackedCards = activeRows
+      .map((r) => {
+        const cat = formatReaderDashboardCategory(pt(r.categoryLabel, 40));
+        const st = pt(r.status, 24);
+        const sum = ptSentenceSafe(r.summaryText, 180);
+        const mv = pt(r.metricValue, 60);
+        return (
+          `<tr><td style="padding:12px 14px;border-bottom:1px solid ${COLORS.border};font-family:${FONT};word-break:keep-all;overflow-wrap:break-word;">` +
+          `<div style="font-size:${fontSizePx}px;line-height:1.45;margin-bottom:4px;">` +
+          `<strong style="color:${COLORS.text};">${escapeHtml(cat)}</strong>` +
+          ` <span style="color:${COLORS.link};font-weight:bold;">· ${escapeHtml(st)}</span>` +
+          `</div>` +
+          `<div style="font-size:${fontSizePx}px;line-height:1.65;color:${COLORS.text};">${wrapKoreanUnitsNowrapHtml(escapeHtml(sum))}${formatMetricTail(sum, mv)}</div>` +
+          `</td></tr>`
+        );
+      })
+      .join('');
+    const html =
+      sectionTitle('이달의 핵심 분야 요약') +
+      `<tr><td class="mag-pad" style="padding:0 28px 8px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${COLORS.panelBg}" style="background-color:${COLORS.panelBg};border:1px solid ${COLORS.border};">${stackedCards}</table></td></tr>`;
+    return { html, lines };
+  }
   const rowsHtml = activeRows
     .map((r) => {
       const cat = formatReaderDashboardCategory(pt(r.categoryLabel, 40));
       const st = pt(r.status, 24);
       const sum = ptSentenceSafe(r.summaryText, 180);
       const mv = pt(r.metricValue, 60);
-      return `<tr style="border-bottom:1px solid ${COLORS.border};"><td style="padding:6px 8px;font-weight:bold;color:${COLORS.text};white-space:nowrap;">${escapeHtml(cat)}</td><td style="padding:6px 8px;font-weight:bold;color:${COLORS.link};white-space:nowrap;">${escapeHtml(st)}</td><td style="padding:6px 8px;color:${COLORS.text};word-break:keep-all;">${wrapKoreanUnitsNowrapHtml(escapeHtml(sum))}${mv ? ` (${wrapKoreanUnitsNowrapHtml(escapeHtml(mv))})` : ''}</td></tr>`;
+      return `<tr style="border-bottom:1px solid ${COLORS.border};"><td style="padding:6px 8px;font-weight:bold;color:${COLORS.text};white-space:nowrap;">${escapeHtml(cat)}</td><td style="padding:6px 8px;font-weight:bold;color:${COLORS.link};white-space:nowrap;">${escapeHtml(st)}</td><td style="padding:6px 8px;color:${COLORS.text};word-break:keep-all;">${wrapKoreanUnitsNowrapHtml(escapeHtml(sum))}${formatMetricTail(sum, mv)}</td></tr>`;
     })
     .join('');
-  const lines = activeRows.map(
-    (r) => `- ${formatReaderDashboardCategory(pt(r.categoryLabel, 40))} | ${pt(r.status, 24)} | ${ptSentenceSafe(r.summaryText, 180)}`,
-  );
   const html =
     sectionTitle('이달의 핵심 분야 요약') +
     `<tr><td class="mag-pad" style="padding:0 28px 8px;"><table role="table" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${COLORS.panelBg}" style="background-color:${COLORS.panelBg};border:1px solid ${COLORS.border};border-collapse:collapse;font-family:${FONT};font-size:${fontSizePx}px;line-height:1.5;"><thead><tr style="border-bottom:1px solid ${COLORS.border};background-color:${COLORS.cardBg};"><th align="left" style="padding:6px 8px;white-space:nowrap;">분야</th><th align="left" style="padding:6px 8px;white-space:nowrap;">흐름</th><th align="left" style="padding:6px 8px;">핵심 요약</th></tr></thead><tbody>${rowsHtml}</tbody></table></td></tr>`;
@@ -643,7 +677,10 @@ export function renderMagazineEmail(input: MagazineEmailInput): MagazineEmailRen
           .map(
             (n) =>
               `<tr><td style="padding:12px 14px;border-bottom:1px solid ${COLORS.border};font-family:${FONT};word-break:keep-all;overflow-wrap:break-word;">` +
-              `<div style="font-size:${fsNewsTitle}px;font-weight:bold;line-height:1.5;color:#111111;">• ${wrapKoreanUnitsNowrapHtml(escapeHtml(n.title))}${n.source ? ` <span style="display:inline-block;padding:1px 6px;border:1px solid ${COLORS.border};background-color:${COLORS.cardBg};font-size:${fsMeta}px;font-weight:bold;color:${COLORS.muted};">${escapeHtml(n.source)}${n.pubDate ? ` · ${escapeHtml(n.pubDate)}` : ''}</span>` : ''}</div>` +
+              `<div style="font-size:${fsNewsTitle}px;font-weight:bold;line-height:1.5;color:#111111;">• ${wrapKoreanUnitsNowrapHtml(escapeHtml(n.title))}</div>` +
+              (n.source
+                ? `<div style="padding-top:3px;"><span style="display:inline-block;padding:1px 6px;border:1px solid ${COLORS.border};background-color:${COLORS.cardBg};font-size:${fsMeta}px;font-weight:bold;color:${COLORS.muted};">${escapeHtml(n.source)}${n.pubDate ? ` · ${escapeHtml(n.pubDate)}` : ''}</span></div>`
+                : '') +
               (n.brief
                 ? `<div style="font-size:${fsNewsBrief}px;line-height:1.65;color:#111111;padding-top:4px;">${wrapKoreanUnitsNowrapHtml(escapeHtml(n.brief))}</div>`
                 : '') +
@@ -745,7 +782,7 @@ ${blocks.join('\n')}
   textParts.push('', `▶ 매거진 전체 보기: ${viewUrl}`);
   if (telHref && contact) textParts.push(`▶ 전화 상담: ${contact}`);
   if (charts.lines.length) textParts.push('', '[이달의 주요 시장 지표]', ...charts.lines);
-  if (dashboard.lines.length) textParts.push('', '[이달의 전 분류 점검표]', ...dashboard.lines);
+  if (dashboard.lines.length) textParts.push('', '[이달의 핵심 분야 요약]', ...dashboard.lines);
   if (fieldComment) textParts.push('', '[현장 노트]', ...(fieldQ ? [`Q. ${fieldQ}`] : []), fieldComment);
   if (deals.lines.length) textParts.push('', `[${deals.heading}]`, ...deals.lines);
   if (news.length) {

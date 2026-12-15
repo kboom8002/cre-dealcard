@@ -577,7 +577,7 @@ describe("Wave 1 SSOT: finalizeDealCardCopyLine & L0 Pre-LLM Linter", () => {
     );
     expect(bandedBridge).toContain("1억원대");
     expect(bandedBridge).not.toContain("1,500만원대");
-    expect(normalizeNewsletterDealAreaLabel("규모 상세확인")).toBe("면적 IM 참조");
+    expect(normalizeNewsletterDealAreaLabel("규모 상세확인")).toBe("면적 확인 중");
 
     // 3) Statutory tax period & duplicate noun stem repair
     const fixedCopy = normalizeMagazineEditorialCopy(
@@ -1075,7 +1075,7 @@ describe("Wave 1 SSOT: finalizeDealCardCopyLine & L0 Pre-LLM Linter", () => {
       audienceRole: "owner",
       sourceContext: "강남구 대치동 / 1층 리테일, 2~5층 학원·의원 지상 전 층 임대중 / 월세 3,450만",
     });
-    expect(daechiOwner).toContain("대치동 임대 빌딩");
+    expect(daechiOwner).toContain("대치동 빌딩");
     expect(daechiOwner).toContain("보유 건물");
 
     // 3) 국토부·PM 귀속 교정 및 48% 부동산플래닛 분모 보존
@@ -1218,7 +1218,9 @@ describe("Wave 1 SSOT: finalizeDealCardCopyLine & L0 Pre-LLM Linter", () => {
       },
     );
     expect(seogyoV6).not.toContain("외관만");
-    expect(seogyoV6).toContain("외관 리모델링을 마친");
+    expect(seogyoV6).toContain("외관을 리모델링한");
+    expect(seogyoV6).toContain("1·3·4층");
+    expect(seogyoV6).not.toContain("나머지 층");
 
     const daechiOwnerV6 = finalizeNewsletterDealCommentSSOT("대치동 임대형 빌딩은 지상층 만실입니다.", {
       region: "강남구 대치동",
@@ -1226,7 +1228,7 @@ describe("Wave 1 SSOT: finalizeDealCardCopyLine & L0 Pre-LLM Linter", () => {
       sourceContext: "강남구 대치동 / 1층 리테일, 2~5층 학원·의원 지상 전 층 임대중 / 월세 3,450만",
     });
     expect(daechiOwnerV6).not.toContain("수익");
-    expect(daechiOwnerV6).toContain("비교 사례");
+    expect(daechiOwnerV6).toContain("비교해 볼 사례");
 
     // 6) Policy 3-B: off-region foreign-subzone articles capped at max 1 after minVariableCount
     const policy3bIssues = clusterArticlesIntoFiveIssues(
@@ -1484,7 +1486,7 @@ describe("Wave 1 SSOT: finalizeDealCardCopyLine & L0 Pre-LLM Linter", () => {
       audienceRole: "buyer",
       sourceContext: "용산구 한남동 / 승강기 유, 자주식 주차 8대 / 전 층 명도 완료로 잔금 후 즉시 사옥 입주 가능",
     });
-    expect(hannamComment).toContain("자주식 주차 8대");
+    expect(hannamComment).toContain("자주식 주차시설");
 
     // 7) L0-NL-14: 관료체 어미·연준 4.25% 축약·뉴스없는 집합건물 통계·14일간 10건 미출처·관련 중복·프라임 과장 차단
     const baseNl = makeCleanNewsletter();
@@ -1627,7 +1629,9 @@ describe("Wave 1 SSOT: finalizeDealCardCopyLine & L0 Pre-LLM Linter", () => {
       sourceContext: "마포구 서교동 455-12 / 1995년 준공 / 2023년 외관 리모델링 / 2층 공실 / 월세 2,150만원",
     });
     expect(seogyo).toContain("현재 2층은 공실");
-    expect(seogyo).toContain("2층 임대 여지");
+    expect(seogyo).toContain("2층 임대 여력");
+    expect(seogyo).toContain("1·3·4층");
+    expect(seogyo).toContain("지하층 현황");
 
     const ybd = finalizeNewsletterDealCommentSSOT("여의도 오피스", {
       region: "여의도권",
@@ -1636,7 +1640,7 @@ describe("Wave 1 SSOT: finalizeDealCardCopyLine & L0 Pre-LLM Linter", () => {
       audienceRole: "buyer",
       sourceContext: "영등포구 여의도동 / 2021년 로비 리모델링 / B1~B4 임대 내역 미확인 / 월세 1억 1,500만 / CA 체결 후 제공",
     });
-    expect(ybd).toContain("1억원대이고 지하층 임대 현황은 미확인이며");
+    expect(ybd).toContain("1억원대입니다. 지하층 임대 현황은 미확인이며");
     expect(ybd).toContain("비밀유지계약(CA) 체결 후 드립니다.");
 
     // 7) v7 Round 3 L0 P0 가드: buyer 차환 금지, negative 선방 금지, ~동향 목차표지 금지, 기반시설 검토안 창작 금지, 당사 예시 누락 금지, 보유세 12위 누락 금지, 2층 공실 생략 금지
@@ -1785,7 +1789,7 @@ describe("Wave 1 SSOT: finalizeDealCardCopyLine & L0 Pre-LLM Linter", () => {
       audienceRole: "owner",
       sourceContext: "강남구 대치동 / 1층 리테일, 2~5층 학원·의원 지상 전 층 임대중 / 월세 3,450만",
     });
-    expect(daechiOwnerR4).toContain("보유 건물의 임대면적과 보증금");
-    expect(daechiOwnerR4).toContain("비교 사례");
+    expect(daechiOwnerR4).toContain("보증금 5억 원");
+    expect(daechiOwnerR4).toContain("보유 건물의 임대 조건");
   });
 });

@@ -619,24 +619,15 @@ async function fetchLiveMonthlyChartsForRegion(
       rpcMonthlyRows = null;
     }
 
-    const districtOrExpr = keywords
-      .flatMap((kw) => [
-        `district.ilike.%${kw}%`,
-        `dong.ilike.%${kw}%`,
-        `address.ilike.%${kw}%`,
-      ])
-      .join(",");
-
     const [txRes, rentalRes, commRes, bokRes] = await Promise.all([
       supabase
         .from("external_transactions")
         .select(
-          "transaction_date, transaction_price, building_area, land_area, district, dong, address, raw_data",
+          "transaction_date, transaction_price, building_area, land_area, sigungu_code, district, dong, address, usage_type, building_type, cdeal_type, share_dealing_type, raw_data",
         )
         .gte("transaction_date", sixMonthsAgo)
-        .or(districtOrExpr)
         .order("transaction_date", { ascending: false })
-        .limit(500),
+        .limit(4000),
       supabase
         .from("rental_trend_data")
         .select("region, quarter, vacancy_rate, rental_index")
@@ -652,11 +643,14 @@ async function fetchLiveMonthlyChartsForRegion(
 
     const rawTxs = Array.isArray(txRes.data) ? (txRes.data as DbTransactionRow[]) : [];
     const matchedTxs = rawTxs.filter((r) => {
-      const hay = `${r.district ?? ""} ${r.dong ?? ""} ${r.address ?? ""}`;
-      return (
-        keywords.some((kw) => hay.includes(kw)) ||
-        sigunguCodes.includes(String(r.district ?? ""))
-      );
+      const rd = (r.raw_data && typeof r.raw_data === "object" ? r.raw_data : {}) as Record<string, unknown>;
+      const sc = String(r.sigungu_code ?? "");
+      const rdSc = String(rd.sigunguCode ?? "");
+      const dist = String(r.district ?? "");
+      const hay = `${dist} ${r.dong ?? ""} ${r.address ?? ""}`;
+      const matchedSc = sigunguCodes.some((c) => sc === c || dist === c || rdSc === c);
+      const matchedKw = keywords.some((kw) => kw && hay.includes(kw));
+      return matchedSc || matchedKw;
     });
     const rentalRows = Array.isArray(rentalRes.data)
       ? (rentalRes.data as DbRentalTrendRow[])
@@ -666,6 +660,21 @@ async function fetchLiveMonthlyChartsForRegion(
       : []
     ).filter((r) => keywords.some((kw) => String(r.district_name ?? "").includes(kw)));
     const bokLoanRates = Array.isArray(bokRes) ? bokRes : [];
+
+    // v8 R4: 60일 롤링 동일 물건·동일 금액 중복 제거 + 최근 3개월 통합 참고 중앙값이 반영된 DB 직접 집계 SSOT 우선 사용
+    if (matchedTxs.length >= 2) {
+      return hydrateMonthlyChartsFromDbRows({
+        regionKey,
+        yearMonth,
+        pair,
+        transactions: matchedTxs,
+        rentalRows,
+        commercialRows: matchedComm,
+        bokLoanRates,
+        audienceRole,
+        includeConstructionCostChart,
+      });
+    }
 
     const hasRpcLiveTx =
       Array.isArray(rpcMonthlyRows) &&
@@ -1241,9 +1250,29 @@ async function runV2NewsletterCase(
   // ── v8 Production-Direct: 실제 프로덕션 단일 통합 뉴스룸 엔진(`runUnifiedNewsroomEdition`) 직출 호출 ──
   // (EventDossier 다중출처 합성 + Newsworthiness Gate 68/58점 + Fail-Closed 저작권 방화벽 +
   //  Holistic Desk + L0 14규칙 + 10어절 직복제 차단 + 최대 2회 Pinpoint 교정)
+  const dealPostureHints = attachedDeals.map((d) => {
+    const region = d.finalCard4.region;
+    const isVacantOwnerOcc = /전\s*층\s*명도\s*완료|월세\s*0원/.test(d.rawWildMemo);
+    const isDev = d.finalCard4.posture === "value_add" && /신축부지|개발부지/.test(d.rawWildMemo);
+    if (isVacantOwnerOcc) {
+      return `${region}(전 층 명도 완료·현재 공실 사옥형 — 임차인 없으므로 재계약 의사 확인 금지, 입주 전 공사비·이자·관리비 점검)`;
+    }
+    if (isDev) {
+      return `${region}(명도 협의 완료 신축부지 — 임대차 만기 언급 금지, 신축 인허가·명도 이행 여건)`;
+    }
+    if (/학원/.test(d.rawWildMemo)) {
+      return `${region}(준공 근생 빌딩·학원/의원 임대 중 — '후보지' 표현 금지, 학원가 임차 수요·계약 만기)`;
+    }
+    return `${region}(준공 ${d.finalCard4.use} — '후보지' 표현 금지)`;
+  });
   const dealRegionHint =
     attachedDeals.length > 0
-      ? `이번 호 동봉 추천 매물 권역: ${Array.from(new Set(attachedDeals.map((d) => d.finalCard4.region))).join(", ")}. 브리핑 3줄차 체크포인트는 설정 권역 및 위 추천 매물 권역과 자연스럽게 호응하도록 작성하십시오.`
+      ? [
+          `이번 호 추천 매물 성격: ${dealPostureHints.join(" / ")}. ('연결 매물'·'동봉 빌딩' 같은 시스템어 대신 구체 지역명 매물/빌딩으로 자연스럽게 지칭하십시오.)`,
+          seed.audienceRole === "owner"
+            ? `건물주(owner) 호이므로 브리핑 3줄차에서 추천 매물의 임대차를 실사하라고 쓰지 말고, 독자가 보유한 건물의 임대차 만기·대출 만기 대응을 안내하십시오.`
+            : `브리핑 3줄차와 이슈 해설은 위 추천 매물의 실제 성격(명도 완료 공실 여부·신축부지 여부·준공 건물 여부)과 절대 모순되지 않게 작성하십시오.`,
+        ].join(" ")
       : undefined;
 
   const warnings: string[] = [];
@@ -1265,6 +1294,7 @@ async function runV2NewsletterCase(
     brokerStyleGuidelines: dealRegionHint,
     usedHeadlines,
     isXlarge: seed.defaultFontScale === "xlarge",
+    selectedDeals,
     maxRepairAttempts: 3,
   });
 

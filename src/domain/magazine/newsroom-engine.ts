@@ -85,6 +85,9 @@ export interface UnifiedNewsroomInput {
   brokerStyleGuidelines?: string;
   usedHeadlines?: readonly string[];
   isXlarge?: boolean;
+  /** 동봉 추천 매물 메타(L0 매물 포스처 교차 검증용) */
+  selectedDeals?: LiveNewsletterCaseRecord["selectedDeals"];
+  dealComments?: Record<string, string>;
   /** 최대 L0 핀포인트 교정 횟수 (기본 1) */
   maxRepairAttempts?: number;
 }
@@ -236,6 +239,8 @@ function buildLintableRecord(params: {
   rawSourcePool: readonly NewsPoolItem[];
   monthlyCharts?: readonly MonthlyRegionalChart[];
   isXlarge?: boolean;
+  selectedDeals?: LiveNewsletterCaseRecord["selectedDeals"];
+  dealComments?: Record<string, string>;
 }): LiveNewsletterCaseRecord {
   const cadenceNorm = params.cadence === "special" ? "daily" : params.cadence;
   return {
@@ -271,8 +276,8 @@ function buildLintableRecord(params: {
     headline: params.headline,
     briefingBody: params.briefingBody,
     unitIssues: [...params.unitIssues],
-    selectedDeals: [],
-    dealComments: {},
+    selectedDeals: params.selectedDeals ? [...params.selectedDeals] : [],
+    dealComments: params.dealComments ? { ...params.dealComments } : {},
     clusterUsedFallback: false,
     modelSlug: "prod-newsroom-v7",
     latencyMs: 0,
@@ -294,7 +299,7 @@ export async function runUnifiedNewsroomEdition(
   const voicePreset = input.voicePreset ?? "calm_advisor";
   const preferredRegions = input.preferredRegions ?? [];
   const excludeSet = new Set(input.excludeEventClusterIds ?? []);
-  const coverMax = input.isXlarge ? 24 : input.cadence === "daily" ? 23 : 30;
+  const coverMax = input.isXlarge ? 24 : input.cadence === "daily" ? 23 : input.cadence === "monthly" ? 35 : 30;
 
   // 1) 권원/Fact-Atom 보강 + 다중 출처 EventDossier 합성 + 경쟁사 PR/KOGL-4/직전 호 중복 제거
   const enrichedRawPool = enrichPoolWithEventDossiers(ensureFactAtomsOnPool(input.sourcePool)).filter((item) => {
@@ -470,6 +475,8 @@ export async function runUnifiedNewsroomEdition(
       rawSourcePool: enrichedRawPool,
       monthlyCharts: input.cadence === "monthly" ? input.monthlyCharts : undefined,
       isXlarge: input.isXlarge,
+      selectedDeals: input.selectedDeals,
+      dealComments: input.dealComments,
     });
     const rawViolations = lintNewsletterRecordV2(rec);
     // API 경로에서 monthlyCharts 미전달 시 차트 부재 L0-NL-05 오탐만 제외

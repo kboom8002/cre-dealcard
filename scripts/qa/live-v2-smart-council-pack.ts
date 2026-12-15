@@ -19,8 +19,10 @@ dotenv.config({ path: path.resolve(process.cwd(), ".env") });
 
 import { createServiceClient } from "@/lib/supabase/service";
 import {
+  deduplicateWholeBuildingTxRows,
   REGION_DISTRICT_KEYWORDS,
   REGION_SIGUNGU_CODES,
+  type DbTransactionRow,
 } from "@/domain/magazine/monthly-stats-hydration";
 import { FRONTIER_PROVIDERS } from "@/lib/qa/frontier-council/vocab";
 import {
@@ -108,8 +110,8 @@ async function main(): Promise<void> {
 
   const catalog = buildLive14GroundingCatalog(filteredDataset, dataset.dealCardCases);
   const evaluatedBuild = newsletterOnly
-    ? `cre-live-v8-nl-r3-${resolveGitShortSha()}`
-    : `cre-live-v8-r3-${resolveGitShortSha()}`;
+    ? `cre-live-v8-nl-r4-${resolveGitShortSha()}`
+    : `cre-live-v8-r4-${resolveGitShortSha()}`;
 
   // v7 R2 Bundle ↔ Live Dataset 전 슬롯 100% 텍스트 일치 잠금 (신사역≠강림역 · 3.5%로 12위≠중심로 위 영구 차단)
   const normEq = (s: string) => s.replace(/\s+/g, " ").trim();
@@ -286,22 +288,13 @@ async function main(): Promise<void> {
         const ymRange = ["2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"];
         const { data: rawRows } = await supabase
           .from("external_transactions")
-          .select("transaction_date, transaction_price, building_area, usage_type, building_type, cdeal_type, share_dealing_type, sigungu_code, district, dong, address, raw_data")
+          .select("transaction_date, transaction_price, building_area, land_area, usage_type, building_type, cdeal_type, share_dealing_type, sigungu_code, district, dong, address, raw_data")
           .gte("transaction_date", "2026-06-01")
           .lt("transaction_date", "2026-12-01")
           .limit(4000);
         if (!Array.isArray(rawRows) || rawRows.length === 0) continue;
-        const buckets = new Map<string, number[]>();
-        for (const ym of ymRange) buckets.set(ym, []);
-        for (const row of rawRows as Array<Record<string, unknown>>) {
-          const price = Number(row.transaction_price ?? 0);
-          const bArea = Number(row.building_area ?? 0);
+        const matchedRegionRows = (rawRows as DbTransactionRow[]).filter((row) => {
           const rd = (row.raw_data && typeof row.raw_data === "object" ? row.raw_data : {}) as Record<string, unknown>;
-          const ym = String(row.transaction_date ?? "").slice(0, 7);
-          if (!buckets.has(ym) || price <= 0) continue;
-          if (String(row.usage_type ?? "") === "집합" || String(row.building_type ?? "") === "집합" || String(rd.buildingType ?? "") === "집합") continue;
-          if (String(row.cdeal_type ?? "") === "O" || String(rd.cdeal_type ?? "") === "O") continue;
-          if (String(row.share_dealing_type ?? "") === "지분" || String(rd.shareDealingType ?? "") === "지분") continue;
           const sc = String(row.sigungu_code ?? "");
           const rdSc = String(rd.sigunguCode ?? "");
           const dist = String(row.district ?? "");
@@ -309,12 +302,22 @@ async function main(): Promise<void> {
           const addr = String(row.address ?? "");
           const matchedSc = sigunguCodes.some((c) => sc === c || dist === c || rdSc === c);
           const matchedKw = keywords.some((kw) => kw && (dist.includes(kw) || dong.includes(kw) || addr.includes(kw)));
-          if (!matchedSc && !matchedKw) continue;
+          return matchedSc || matchedKw;
+        });
+        const { deduplicated: dedupRows, removedCount: dedupRemoved } = deduplicateWholeBuildingTxRows(matchedRegionRows);
+        const buckets = new Map<string, number[]>();
+        for (const ym of ymRange) buckets.set(ym, []);
+        for (const row of dedupRows) {
+          const price = Number(row.transaction_price ?? 0);
+          const bArea = Number(row.building_area ?? 0);
+          const ym = String(row.transaction_date ?? "").slice(0, 7);
+          if (!buckets.has(ym) || price <= 0) continue;
           if (bArea > 0) {
             const ppy = (price / (bArea * 0.3025)) / 10000;
             buckets.get(ym)!.push(ppy);
           }
         }
+        const dedupLabel = dedupRemoved > 0 ? `, 60일 내 동일물건 재신고 중복 ${dedupRemoved}건 제거` : "";
         const monthAuditSummaries = ymRange.map((ym) => {
           const vals = [...(buckets.get(ym) ?? [])].sort((a, b) => a - b);
           const rawDecimalList = vals.map((v) => v.toFixed(1));
@@ -342,7 +345,7 @@ async function main(): Promise<void> {
               })()
             : "";
         anonymizedMedianLines.push(
-          `  - **${mNl.id} 비식별 월별 연면적 평당가 검산표** (시군구코드 \`${sigunguCodes.join(",")}\`, 산식 \`PERCENTILE_CONT(0.5) of price/(bldg_m2*0.3025)/10000\` 원시 소수 중앙값 산출 후 최종 정수 반올림 \`Math.round\`, 주소·지번·계약일 100% 비포함): ${monthAuditSummaries.join(" | ")}${pooled3mNote}`,
+          `  - **${mNl.id} 비식별 월별 연면적 평당가 검산표** (시군구코드 \`${sigunguCodes.join(",")}\`${dedupLabel}, 산식 \`PERCENTILE_CONT(0.5) of price/(bldg_m2*0.3025)/10000\` 원시 소수 중앙값 산출 후 최종 정수 반올림 \`Math.round\`, 주소·지번·계약일 100% 비포함): ${monthAuditSummaries.join(" | ")}${pooled3mNote}`,
         );
       }
     } catch {
@@ -363,7 +366,7 @@ async function main(): Promise<void> {
     `  - 국토교통부 상업·업무용 실거래가 공개시스템 (\`RTMSDataSvcNrgTrade\`, 통건물 전용 — 계약해제 \`O\`·집합구분·지분거래 제외, 6개월 DB 영속 집계)`,
     ...anonymizedMedianLines,
     `  - 한국은행 ECOS 예금은행 기업대출금리(신규취급액, 통계표 \`121Y006\`, 2026.05 연 4.13% → 2026.10 연 4.55% 잠정치 공식 실측)`,
-    `  - 한국은행 금융통화위원회 기준금리 발표 (2026.11.26 기준 연 3.25% 공식, 7·8·11월 세 차례 누적 +0.75%p) · 권역 기대수익률은 당사 권역 참고 예시로 분리 표기`,
+    `  - 한국은행 금융통화위원회 기준금리 발표 (2026.11.26 기준 연 3.25% 공식, 7·8·11월 세 차례 누적 +0.75%p) · 월간 차트 02는 100% 공식 한국은행 기업대출금리(4.13%→4.55%)와 기준금리(3.25%, 가산폭 +1.30%p)만 비교`,
       ...(domReport
         ? [
             `- L2 실 Next.js Playwright DOM 감사: P0=${domReport.p0DefectCount}건 · P1=${domReport.p1FindingCount}건 (가로 넘침/겹침/잘림 실측 완료${domP1Details.length > 0 ? ` · P1 상세: ${domP1Details.join(" / ")}` : " · P1 0건"})`,

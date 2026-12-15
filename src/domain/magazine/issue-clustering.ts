@@ -2725,8 +2725,8 @@ export function clusterArticlesIntoFiveIssues(
     }
   }
 
-  // v8 R3 Multi-Region Secondary Floor: 복수 권역(예: 여의도+송파) 구독 시 1순위 권역이 2슬롯 이상 독점하고
-  // 2순위 권역이 0건으로 누락된 경우, 동일 채널의 2순위 권역 기사로 중복 슬롯을 교체해 권역·매물 브릿지를 복원한다.
+  // v8 R4 Symmetric Multi-Region Balance: 복수 권역(예: 여의도+송파, 성수+강남) 구독 시
+  // 한 권역이 2슬롯 이상 독점하고 다른 핵심 권역이 0건으로 누락된 경우, 중복 슬롯을 누락 권역의 최우선 기사로 교체한다.
   if ((opts.preferredRegions ?? []).length >= 2 && orderedClusters.length >= 2) {
     const primaryRegionKws = expandRegionKeywords([opts.preferredRegions![0]]);
     const secondaryRegionKws = expandRegionKeywords([opts.preferredRegions![1]]);
@@ -2734,26 +2734,32 @@ export function clusterArticlesIntoFiveIssues(
       const hay = `${item.title ?? ''} ${item.summary ?? ''}`;
       return kws.some((rk) => rk.length >= 2 && hay.includes(rk));
     };
-    const currentTop = orderedClusters.slice(0, targetCount);
-    const primaryIdxList = currentTop
-      .map((c, idx) => (matchesKws(c.primary, primaryRegionKws) ? idx : -1))
-      .filter((idx) => idx >= 0);
-    const hasSecondaryInTop = currentTop.some((c) => matchesKws(c.primary, secondaryRegionKws));
-    if (primaryIdxList.length >= 2 && !hasSecondaryInTop) {
-      const replaceIdx = primaryIdxList[primaryIdxList.length - 1];
-      if (!isMustCarryCluster(currentTop[replaceIdx])) {
+    const balanceMissingRegion = (
+      dominantKws: readonly string[],
+      missingKws: readonly string[],
+    ) => {
+      const currentTop = orderedClusters.slice(0, targetCount);
+      const dominantIdxList = currentTop
+        .map((c, idx) => (matchesKws(c.primary, dominantKws) ? idx : -1))
+        .filter((idx) => idx >= 0);
+      const hasMissingInTop = currentTop.some((c) => matchesKws(c.primary, missingKws));
+      if (dominantIdxList.length < 2 || hasMissingInTop) return;
+      const currentTopIds = new Set(currentTop.map((c) => String(c.primary.id ?? c.primary.title)));
+      const candidatePool = [
+        ...orderedClusters.slice(targetCount),
+        ...pool
+          .filter((p) => !currentTopIds.has(String(p.item.id ?? p.item.title)))
+          .map((p) => ({ primary: p.item, related: [] as NewsPoolItem[], channel: p.channel })),
+      ];
+      for (let d = dominantIdxList.length - 1; d >= 0; d -= 1) {
+        const replaceIdx = dominantIdxList[d];
+        if (isMustCarryCluster(currentTop[replaceIdx])) continue;
         const targetCh = currentTop[replaceIdx].channel;
-        const currentTopIds = new Set(currentTop.map((c) => String(c.primary.id ?? c.primary.title)));
-        const secCands = [
-          ...orderedClusters.slice(targetCount),
-          ...pool
-            .filter((p) => !currentTopIds.has(String(p.item.id ?? p.item.title)))
-            .map((p) => ({ primary: p.item, related: [] as NewsPoolItem[], channel: p.channel })),
-        ]
+        const cands = candidatePool
           .filter(
             (c) =>
               c.channel === targetCh &&
-              matchesKws(c.primary, secondaryRegionKws) &&
+              matchesKws(c.primary, missingKws) &&
               isCultureRelevant(c.primary, c.channel) &&
               !currentTop.some((t) => areArticlesSameEvent(t.primary.title, c.primary.title)),
           )
@@ -2762,9 +2768,35 @@ export function clusterArticlesIntoFiveIssues(
               (scoreById.get(String(b.primary.id ?? b.primary.title)) ?? 0) -
               (scoreById.get(String(a.primary.id ?? a.primary.title)) ?? 0),
           );
-        if (secCands.length > 0) {
-          orderedClusters[replaceIdx] = secCands[0];
+        if (cands.length > 0) {
+          orderedClusters[replaceIdx] = cands[0];
+          break;
         }
+      }
+    };
+    balanceMissingRegion(primaryRegionKws, secondaryRegionKws);
+    balanceMissingRegion(secondaryRegionKws, primaryRegionKws);
+  }
+
+  // v8 R4 Commercial-Priority Lead Ordering: 상업용 빌딩 매거진 1번 카드에 아파트·공동주택 정비안이 올라온 경우,
+  // 같은 호의 상업용 공실·오피스·상가 핵심 이슈를 1번으로 승격하고 아파트 안건은 후순위로 배치한다.
+  if (orderedClusters.length >= 2) {
+    const topSlice = orderedClusters.slice(0, targetCount);
+    const firstTitleOnly = `${topSlice[0].primary.title ?? ''}`;
+    const isAptOnlyLead =
+      /아파트|재건축|정비계획|공동주택/.test(firstTitleOnly) &&
+      !/오피스|상가|지식산업센터|업무시설|꼬마빌딩|빌딩|근린생활/.test(firstTitleOnly);
+    if (isAptOnlyLead) {
+      const commercialIdx = topSlice.findIndex((c, idx) => {
+        if (idx === 0) return false;
+        const h = `${c.primary.title ?? ''} ${c.primary.summary ?? ''}`;
+        return /공실률|중대형\s*상가|오피스|빌딩/.test(h);
+      });
+      if (commercialIdx > 0) {
+        const leadApt = orderedClusters[0];
+        const promotedCommercial = orderedClusters[commercialIdx];
+        orderedClusters[0] = promotedCommercial;
+        orderedClusters[commercialIdx] = leadApt;
       }
     }
   }

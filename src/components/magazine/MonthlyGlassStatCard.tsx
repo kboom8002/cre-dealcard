@@ -472,7 +472,10 @@ export function MonthlyGlassStatCard({
                     >
                       <span>0%</span>
                       {chart.referenceLine && (
-                        <span className="monthly-stat-axis-ref">기준선 {chart.referenceLine.displayValue}</span>
+                        <span className="monthly-stat-axis-ref">
+                          {/기준금리/.test(chart.referenceLine.label) ? "기준금리" : "기준선"}{" "}
+                          {chart.referenceLine.displayValue}
+                        </span>
                       )}
                       <span>{axisMax.toFixed(1)}%</span>
                     </div>
