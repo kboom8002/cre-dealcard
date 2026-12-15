@@ -31,6 +31,7 @@ import {
   type MagazineTaxClinicInput,
 } from './templates/types';
 import { assertAbsoluteHttpsUrl, toTelHref } from './templates/url-guard';
+import { sanitizeBlindDealTitleV9 } from './visual-budget-v9';
 
 export type MagazineCadenceKind = 'daily' | 'weekly' | 'monthly' | 'special';
 
@@ -111,13 +112,20 @@ export function wrapKoreanUnitsNowrapHtml(escapedHtml: string): string {
   );
 }
 
-/** 이메일 제목·불릿 말미 1어절 고아 개행('12위', '재계산', '9.90%' 단독 낙하) 방지 */
-function wrapEmailTitleNoOrphanHtml(rawText: string): string {
+/** 이메일 제목·표지·요약 행 앞머리 고립('분당·판교') 및 말미 1어절 고아 개행('인상', '12위', '9.90%' 단독 낙하) 방지 */
+function wrapEmailTitleNoOrphanHtml(rawText: string, opts: { isCover?: boolean } = {}): string {
   const escaped = escapeHtml(rawText);
-  const withUnits = wrapKoreanUnitsNowrapHtml(escaped);
+  let withUnits = wrapKoreanUnitsNowrapHtml(escaped);
+  // 표지(cover) 1행 짧은 권역명 고립 방지 ('분당·판교 오피스' -> '분당·판교&nbsp;오피스')
+  if (opts.isCover) {
+    withUnits = withUnits.replace(
+      /^([^\s<>]{1,6})\s+([^\s<>]{1,5})(?=\s)/,
+      '$1&nbsp;$2',
+    );
+  }
   // 말미 공백 뒤 마지막 짧은 어절(또는 nowrap span)을 직전 어절과 &nbsp;로 묶음
   return withUnits.replace(
-    /([^\s<>]+)\s+(<span style="white-space:nowrap;">[^<]{1,18}<\/span>|[^\s<>]{1,6})$/,
+    /([^\s<>]+|<span style="white-space:nowrap;">[^<]{1,22}<\/span>)\s+(<span style="white-space:nowrap;">[^<]{1,18}<\/span>|[^\s<>]{1,6})$/,
     '$1&nbsp;$2',
   );
 }
@@ -262,10 +270,14 @@ function dealsHtml(
   let hasDates = false;
   let hasListings = false;
   for (const d of (deals ?? []).slice(0, 3)) {
-    const title = pt(d.title, 60);
-    if (!title) continue;
-    // 공개 지번은 동 단위까지만(maskAddress) — 정확 지번 노출 금지
+    const rawTitle = pt(d.title, 60);
+    if (!rawTitle) continue;
+    // 공개 지번은 동 단위까지만(maskAddress) + 이메일 매물 제목 임차인 추정 단서('대형 브랜드' 등) 차단
     const addr = d.address ? pt(maskAddress(d.address), 60) : '';
+    const title = sanitizeBlindDealTitleV9(rawTitle, {
+      regionBand: addr || '주요 권역',
+      usageOrScale: '상업용 빌딩',
+    });
     const areaLabel = d.areaLabel ? pt(d.areaLabel, 40) : '';
     const price = formatKrwAmount(d.price);
     const date = formatDateDots(d.date);
@@ -279,7 +291,7 @@ function dealsHtml(
     const dealHref = resolveDealHref(d.dealUrl, viewOrigin);
     rows.push(
       `<tr><td style="padding:12px 16px;border-bottom:1px solid ${COLORS.border};font-family:${FONT};word-break:keep-all;overflow-wrap:break-word;">` +
-        `<div style="font-size:16px;font-weight:bold;line-height:1.55;color:${COLORS.text};">${escapeHtml(title)}</div>` +
+        `<div data-testid="email-deal-title" style="font-size:16px;font-weight:bold;line-height:1.55;color:${COLORS.text};">${escapeHtml(title)}</div>` +
         (meta.length
           ? `<div style="font-size:14px;line-height:1.65;color:${COLORS.muted};">${meta.map((m) => escapeHtml(m)).join(' · ')}</div>`
           : '') +
@@ -428,7 +440,7 @@ function monthlyDashboardHtml(
           `<strong style="color:${COLORS.text};">${escapeHtml(cat)}</strong>` +
           ` <span style="color:${COLORS.link};font-weight:bold;">· ${escapeHtml(st)}</span>` +
           `</div>` +
-          `<div style="font-size:${fontSizePx}px;line-height:1.65;color:${COLORS.text};">${wrapKoreanUnitsNowrapHtml(escapeHtml(sum))}${formatMetricTail(sum, mv)}</div>` +
+          `<div data-testid="email-summary-item" style="font-size:${fontSizePx}px;line-height:1.65;color:${COLORS.text};">${wrapEmailTitleNoOrphanHtml(sum)}${formatMetricTail(sum, mv)}</div>` +
           `</td></tr>`
         );
       })
@@ -618,7 +630,7 @@ export function renderMagazineEmail(input: MagazineEmailInput): MagazineEmailRen
   blocks.push(
     `<tr><td class="mag-pad" style="padding:24px 28px 8px;font-family:${FONT};word-break:keep-all;">` +
       `<div style="font-size:${fsMeta}px;font-weight:bold;line-height:1.5;color:${COLORS.muted};letter-spacing:0.5px;">(광고) ${escapeHtml(broker)} ${escapeHtml(cadenceSubtitle)}</div>` +
-      `<h1 style="margin:8px 0 6px;font-size:${fsH1}px;line-height:1.4;color:${COLORS.text};font-weight:bold;word-break:keep-all;text-wrap:balance;">${wrapEmailTitleNoOrphanHtml(title || cadenceSubtitle)}</h1>` +
+      `<h1 data-testid="email-cover-title" style="margin:8px 0 6px;font-size:${fsH1}px;line-height:1.4;color:${COLORS.text};font-weight:bold;word-break:keep-all;text-wrap:balance;">${wrapEmailTitleNoOrphanHtml(title || cadenceSubtitle, { isCover: true })}</h1>` +
       (headerDateLine ? `<div style="font-size:${fsMeta}px;line-height:1.5;color:${COLORS.muted};">${escapeHtml(headerDateLine)}</div>` : '') +
       (showTempBadge && tempKey
         ? `<div style="padding-top:10px;"><span style="display:inline-block;padding:5px 14px;border:1px solid ${TEMP_COLOR[tempKey]};font-size:${fsMeta}px;font-weight:bold;line-height:1.4;color:${TEMP_COLOR[tempKey]};background-color:${COLORS.cardBg};">시장 상태: ${escapeHtml(readerMarketLabel)}</span></div>`
@@ -688,7 +700,7 @@ export function renderMagazineEmail(input: MagazineEmailInput): MagazineEmailRen
           .map(
             (n) =>
               `<tr><td style="padding:12px 14px;border-bottom:1px solid ${COLORS.border};font-family:${FONT};word-break:keep-all;overflow-wrap:break-word;">` +
-              `<div style="font-size:${fsNewsTitle}px;font-weight:bold;line-height:1.5;color:#111111;text-wrap:balance;">• ${wrapEmailTitleNoOrphanHtml(n.title)}</div>` +
+              `<div data-testid="email-issue-title" style="font-size:${fsNewsTitle}px;font-weight:bold;line-height:1.5;color:#111111;text-wrap:balance;">• ${wrapEmailTitleNoOrphanHtml(n.title)}</div>` +
               (n.source
                 ? `<div style="padding-top:3px;"><span style="display:inline-block;padding:1px 6px;border:1px solid ${COLORS.border};background-color:${COLORS.cardBg};font-size:${fsMeta}px;font-weight:bold;color:${COLORS.muted};">${escapeHtml(n.source)}${n.pubDate ? ` · ${escapeHtml(n.pubDate)}` : ''}</span></div>`
                 : '') +
@@ -720,6 +732,9 @@ export function renderMagazineEmail(input: MagazineEmailInput): MagazineEmailRen
       ? input.downgradeFrequencyUrl.trim()
       : `${unsubUrl}${unsubUrl.includes('?') ? '&' : '?'}action=downgrade_monthly`;
 
+  const normalizedCadence = String(input.edition.cadence ?? '').trim().toLowerCase();
+  const isMonthlyCadence = normalizedCadence === 'monthly';
+
   const footerLines: string[] = [];
   footerLines.push(
     '본 소식지는 정보 제공 목적이며, 개별 투자·세무 자문이 아닙니다. 거래 전 전문가와 확인하시기 바랍니다.',
@@ -729,13 +744,16 @@ export function renderMagazineEmail(input: MagazineEmailInput): MagazineEmailRen
       ? `이 메일은 ${escapeHtml(consentDateKo)} 광고성 정보 수신에 동의하신 분께 발송되었습니다.`
       : '이 메일은 광고성 정보 수신에 동의하신 분께 발송되었습니다.',
   );
+  const frequencyActionHtml = isMonthlyCadence
+    ? ''
+    : `<a href="${escapeHtml(downgradeUrl)}" target="_blank" style="display:inline-block;margin-top:8px;padding:12px 16px;border:1px solid ${COLORS.border};background-color:${COLORS.panelBg};color:${COLORS.text};font-family:${FONT};font-size:14px;font-weight:bold;line-height:1.4;text-decoration:underline;">메일이 잦으신가요? 월 1회 핵심 요약만 받기</a>`;
   footerLines.push(
-    `더 이상 받고 싶지 않으시면 아래 버튼을 눌러 주세요. 즉시 처리됩니다.<br>` +
+    `${isMonthlyCadence ? '월간 권역 결산호를 구독 중입니다. ' : ''}더 이상 받고 싶지 않으시면 아래 버튼을 눌러 주세요. 즉시 처리됩니다.<br>` +
       `<a href="${escapeHtml(unsubUrl)}" target="_blank" style="display:inline-block;margin-top:8px;margin-right:8px;padding:12px 20px;border:1px solid ${COLORS.muted};background-color:${COLORS.cardBg};color:${COLORS.link};font-family:${FONT};font-size:15px;font-weight:bold;line-height:1.4;text-decoration:underline;">수신거부 (Unsubscribe)</a>` +
-      `<a href="${escapeHtml(downgradeUrl)}" target="_blank" style="display:inline-block;margin-top:8px;padding:12px 16px;border:1px solid ${COLORS.border};background-color:${COLORS.panelBg};color:${COLORS.text};font-family:${FONT};font-size:14px;font-weight:bold;line-height:1.4;text-decoration:underline;">메일이 잦으신가요? 월 1회 핵심 요약만 받기</a>`,
+      frequencyActionHtml,
   );
   blocks.push(
-    `<tr><td class="mag-pad" style="padding:20px 28px 24px;border-top:1px solid ${COLORS.border};font-family:${FONT};font-size:14px;line-height:1.8;color:${COLORS.muted};word-break:keep-all;font-variant-numeric:tabular-nums;">${senderSignatureHtml}${footerLines.join('<br>')}</td></tr>`,
+    `<tr><td data-testid="email-footer" data-cadence="${escapeHtml(normalizedCadence || 'weekly')}" class="mag-pad" style="padding:20px 28px 24px;border-top:1px solid ${COLORS.border};font-family:${FONT};font-size:14px;line-height:1.8;color:${COLORS.muted};word-break:keep-all;font-variant-numeric:tabular-nums;">${senderSignatureHtml}${footerLines.join('<br>')}</td></tr>`,
   );
 
   const html = `<!DOCTYPE html>
@@ -810,7 +828,7 @@ ${blocks.join('\n')}
     '본 소식지는 정보 제공 목적이며, 개별 투자·세무 자문이 아닙니다. 거래 전 전문가와 확인하시기 바랍니다.',
     `전송자: ${broker}${officeName && officeName !== broker ? ` · 상호 ${officeName}` : ''}${contact ? ` · 연락처 ${contact}` : ''}${address ? ` · ${address}` : ''}${email ? ` · 전자우편 ${email}` : ''}${repName ? ` · 대표자 ${repName}` : ''}${regNo ? ` · 중개사무소 등록번호 ${regNo}` : ''}`,
     consentDateKo ? `이 메일은 ${consentDateKo} 광고성 정보 수신에 동의하신 분께 발송되었습니다.` : '이 메일은 광고성 정보 수신에 동의하신 분께 발송되었습니다.',
-    `월 1회 핵심 요약만 받기: ${downgradeUrl}`,
+    ...(isMonthlyCadence ? [] : [`월 1회 핵심 요약만 받기: ${downgradeUrl}`]),
     `Unsubscribe / 수신거부: ${unsubUrl}`,
   );
   const text = textParts.join('\n');

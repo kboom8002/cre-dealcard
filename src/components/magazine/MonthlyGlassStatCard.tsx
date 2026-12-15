@@ -10,6 +10,7 @@
 import React from "react";
 import type { MonthlyRegionalChart } from "@/domain/magazine/types";
 import { KoreanSafeText } from "@/components/common/KoreanSafeText";
+import { formatReferenceLineLegend } from "@/domain/magazine/visual-budget-v9";
 
 export type MonthlyGlassStatSize = "preview" | "viewer";
 
@@ -110,13 +111,50 @@ export function MonthlyGlassStatCard({
     ? chart.subtitle.replace(/^막대:\s*월\s*거래건수\(건\)\s*·\s*하단(?: 수치)?:/, "표: 월별 거래건수(건) · 우측:")
     : "";
 
+  // v9 Gemini Low-Sample Compact Mode: 실거래 월간 차트에서 유효 마감월(n>=3)이 2개월 이하(예: M4 5/6개월 표본 부족)면
+  // 6행 빈 표 + 8줄 해설 박스를 접고 3개월 합산·참고 중앙값 컴팩트 요약 카드로 전환한다.
+  const isMolitTxChart = String(chart.chartType).startsWith("molit_");
+  const closedSeriesPoints = series.filter((pt) => !/잠정/.test(pt.label));
+  const validClosedMonthsCount = isMolitTxChart
+    ? closedSeriesPoints.filter(
+        (pt) =>
+          pt.primaryValue >= 3 &&
+          Boolean(pt.displaySecondary) &&
+          !/부족|없음|미산출/.test(pt.displaySecondary ?? ""),
+      ).length
+    : series.length;
+  const isLowSampleCompact =
+    isMolitTxChart &&
+    series.length >= 4 &&
+    (validClosedMonthsCount <= 2 || closedSeriesPoints.length - validClosedMonthsCount >= 4);
+  const sixMonthTotalDeals = isMolitTxChart
+    ? series.reduce((acc, pt) => acc + (Number.isFinite(pt.primaryValue) ? pt.primaryValue : 0), 0)
+    : 0;
+  const recent3mClosedPoints = closedSeriesPoints.slice(-3);
+  const recent3mTotalDeals = recent3mClosedPoints.reduce(
+    (acc, pt) => acc + (Number.isFinite(pt.primaryValue) ? pt.primaryValue : 0),
+    0,
+  );
+  const refMedianMatch = String(chart.highlightMetric?.deltaText ?? "").match(
+    /참고\s*중앙값\s*([\d,]+\s*만\s*원)/,
+  );
+  const compactRefMedianLabel = refMedianMatch ? refMedianMatch[1] : null;
+  const compactInsightText = (() => {
+    const raw = String(chart.buyerImplication ?? "").trim();
+    if (!raw) return "";
+    const firstSentence = raw.split(/(?<=[.!?])\s+/)[0] ?? raw;
+    return Array.from(firstSentence).length <= 68 ? firstSentence : raw;
+  })();
+
   return (
     <div
       data-testid={cardTestId}
       data-card-style="glass"
       data-contrast-tier="wcag-aaa"
       data-source-mode={chart.sourceMode ?? "default"}
-      data-has-inline-table={!isHorizontalComparison && series.length > 0 ? "true" : undefined}
+      data-low-sample={isLowSampleCompact ? "true" : undefined}
+      data-valid-months={isMolitTxChart ? String(validClosedMonthsCount) : undefined}
+      data-has-inline-table={!isHorizontalComparison && !isLowSampleCompact && series.length > 0 ? "true" : undefined}
       className="relative isolate overflow-hidden rounded-3xl border"
       style={{
         background: theme.glassBackground,
@@ -473,26 +511,74 @@ export function MonthlyGlassStatCard({
                 })}
                 {isLiveBokRateSeries && (() => {
                   const axisMax = Math.max(5.5, Math.ceil((maxPrimary + 0.5) * 2) / 2);
+                  const legendText = chart.referenceLine
+                    ? formatReferenceLineLegend(
+                        /계단선/.test(chart.referenceLine.label)
+                          ? "동월 기준금리"
+                          : /기준금리/.test(chart.referenceLine.label)
+                            ? "기준금리"
+                            : chart.referenceLine.label,
+                        chart.referenceLine.displayValue,
+                      )
+                    : null;
                   return (
-                    <div
-                      data-testid="monthly-stat-zero-axis"
-                      className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 pt-1 border-t border-slate-200/80 text-sm font-semibold text-slate-500 tabular-nums"
-                    >
-                      <span>0%</span>
-                      {chart.referenceLine && (
-                        <span className="monthly-stat-axis-ref">
-                          {/계단선/.test(chart.referenceLine.label)
-                            ? "동월 기준금리"
-                            : /기준금리/.test(chart.referenceLine.label)
-                              ? "기준금리"
-                              : "기준선"}{" "}
-                          {chart.referenceLine.displayValue}
-                        </span>
+                    <div className="pt-1 border-t border-slate-200/80 space-y-1">
+                      <div
+                        data-testid="monthly-stat-zero-axis"
+                        className="flex w-full flex-nowrap items-center justify-between whitespace-nowrap text-sm font-semibold text-slate-500 tabular-nums"
+                      >
+                        <span className="shrink-0">0%</span>
+                        <span className="shrink-0">{axisMax.toFixed(1)}%</span>
+                      </div>
+                      {legendText && (
+                        <div
+                          data-testid="monthly-stat-ref-legend"
+                          className="monthly-stat-axis-ref flex items-center gap-1.5 text-sm font-semibold text-emerald-800/90 tabular-nums"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="inline-block h-0 w-3.5 shrink-0 border-t-2 border-dashed border-emerald-600"
+                          />
+                          <span className="break-keep">{legendText}</span>
+                        </div>
                       )}
-                      <span>{axisMax.toFixed(1)}%</span>
                     </div>
                   );
                 })()}
+              </div>
+            ) : isLowSampleCompact ? (
+              <div
+                data-testid="monthly-stat-low-sample-summary"
+                className="space-y-2.5"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    data-testid="monthly-stat-low-sample-badge"
+                    className="inline-flex items-center whitespace-nowrap rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-sm font-extrabold text-amber-950"
+                  >
+                    표본 부족 (월 3건 미만)
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50/90 p-3">
+                  <div className="flex flex-col">
+                    <span className="text-xs font-semibold text-slate-500">최근 3개월 실거래</span>
+                    <strong className="mt-0.5 text-base font-extrabold tabular-nums text-slate-900 whitespace-nowrap">
+                      합산 {recent3mTotalDeals}건
+                    </strong>
+                    <span className="mt-0.5 text-xs text-slate-500 whitespace-nowrap">
+                      6개월 누적 {sixMonthTotalDeals}건
+                    </span>
+                  </div>
+                  <div className="flex flex-col border-l border-slate-200 pl-2.5">
+                    <span className="text-xs font-semibold text-slate-500">3개월 참고 중앙값</span>
+                    <strong className="mt-0.5 text-base font-extrabold tabular-nums text-slate-900 whitespace-nowrap">
+                      {compactRefMedianLabel ?? "산출 보류"}
+                    </strong>
+                    <span className="mt-0.5 text-xs text-slate-500 break-keep">
+                      단독 월 시세 단정 주의
+                    </span>
+                  </div>
+                </div>
               </div>
             ) : (
               <div
@@ -711,8 +797,8 @@ export function MonthlyGlassStatCard({
           </div>
         )}
 
-        {/* 4. 핵심 시사점 (매수자/건물주 역할 분기 — preview에서는 참고 벤치마크 중복 장문 압축) */}
-        {chart.buyerImplication && series.length > 0 && !(isPreview && chart.sourceMode === "reference_benchmark") && (
+        {/* 4. 핵심 시사점 (저표본 컴팩트 카드에서는 8줄 과밀 방지를 위해 생략, 일반 차트는 1문장 압축) */}
+        {compactInsightText && series.length > 0 && !isLowSampleCompact && !(isPreview && chart.sourceMode === "reference_benchmark") && (
           <div
             className="monthly-stat-check-box rounded-2xl border px-3 py-2 text-sm font-medium leading-relaxed break-keep"
             style={{
@@ -724,7 +810,7 @@ export function MonthlyGlassStatCard({
             <strong className="font-extrabold" style={{ color: "#065F46" }}>
               {audienceRole === "owner" ? "💡 건물주 체크포인트:" : "💡 매수자 체크포인트:"}
             </strong>{" "}
-            {chart.buyerImplication}
+            <KoreanSafeText text={compactInsightText} />
           </div>
         )}
 

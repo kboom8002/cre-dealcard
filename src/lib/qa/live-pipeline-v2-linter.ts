@@ -822,7 +822,7 @@ export function lintNewsletterRecordV2(
         /공실/.test(dc.rawWildMemo) &&
         /월(?:세|\s*임대료)?\s*[\d,]+\s*만/.test(dc.rawWildMemo) &&
         !/단기\s*임시|임시\s*임대|월세\s*0원/.test(dc.rawWildMemo) &&
-        !/[\d,]+만원대|[\d,]+억원대/.test(comment)
+        !/[\d,]+\s*만\s*원대|[\d,]+\s*억\s*원대/.test(comment)
       ) {
         push("L0-NL-10", `dealComments[${deal.id}]`, "P0", comment, "부분 공실 수익형 매물의 현행 월 임대료 구간이 추천 코멘트에서 누락되었습니다.");
       }
@@ -1289,7 +1289,11 @@ export function lintNewsletterRecordV2(
         "여의도·송파 권역 호의 풍납동 기사 제목에 설정 권역 밖 '신사역'이 혼입되었습니다.",
       );
     }
-    if (/11조\s*7,?427억/.test(u.brief) && /10\.5조/.test(rawAllText) && !/10\.5조|종부세/.test(u.brief.split(/(?<=[.!?])\s+/)[0] ?? "")) {
+    if (
+      /11조\s*7,?427억/.test(u.brief) &&
+      /10\.5조/.test(rawAllText) &&
+      !/10\.5조|종부세/.test(u.brief.split(/(?<=[.!?])\s+/)[0] ?? "")
+    ) {
       push(
         "L0-NL-04",
         `issue[${i}].brief`,
@@ -1548,7 +1552,7 @@ export function lintNewsletterRecordV2(
       "allCopy",
       "P0",
       generatedNewsBody.match(/11월\s*(?:기준금리\s*)?(?:연\s*)?3\.25%\s*인상/)?.[0] ?? "11월 3.25% 인상",
-      "기준금리 수준(연 3.25%)이 인상 폭처럼 읽히는 '11월 3.25% 인상' 표현이 검출되었습니다 ('11월 기준금리 인상(연 3.25%) 전' 사용 필수).",
+      "기준금리 수준(연 3.25%)이 인상 폭처럼 읽히는 '11월 3.25% 인상' 표현이 검출되었습니다 ('11월 기준금리 0.25%p 인상(연 3.25%) 전' 사용 필수).",
     );
   }
   for (let i = 0; i < nl.unitIssues.length; i += 1) {

@@ -21,6 +21,7 @@ import { LIVE_V2_GEN2_SHOWCASE_DATASET } from "@/lib/qa/live-v2-gen2-snapshot";
 import type { LiveShowcaseFontScale } from "@/lib/qa/live-14case-showcase-types";
 import { renderMagazineEmail } from "@/domain/magazine/email-template";
 import { buildMonthlyDashboard, deriveDashboardRowsFromIssues } from "@/domain/magazine/monthly-dashboard";
+import { runV9VisualDomAudit, type L2VisualDefect } from "./l2-visual-gates-v9";
 
 export interface DomCaseAuditMetric {
   caseId: string;
@@ -37,6 +38,7 @@ export interface DomCaseAuditMetric {
   xlargeSmallFonts: Array<{ tag: string; text: string; fontSizePx: number }>;
   hierarchyInversions: Array<{ title: string; titlePx: number; briefPx: number }>;
   truncatedDealComments: Array<{ text: string; scrollW: number; clientW: number; scrollH: number; clientH: number }>;
+  v9VisualDefects?: L2VisualDefect[];
   p0DefectCount: number;
   p1FindingCount: number;
   screenshotPath: string;
@@ -51,6 +53,7 @@ export interface EmailSurfaceAuditMetric {
   hasAdPrefix: boolean;
   hasUnsubscribeLink: boolean;
   hasNowrapSpans: boolean;
+  v9VisualDefects?: L2VisualDefect[];
   passed: boolean;
   screenshotPath: string;
 }
@@ -574,6 +577,17 @@ async function main(): Promise<void> {
           };
         });
 
+        const matchedNl = dataset.newsletterCases.find((n) => n.id === target.id);
+        const v9VisualDefects =
+          target.category === "newsletter" && matchedNl
+            ? await runV9VisualDomAudit(page, {
+                surface: target.scale === "xlarge" ? "web-21" : "web-15",
+                cadence: matchedNl.cadence,
+              })
+            : [];
+        const v9S1Count = v9VisualDefects.filter((d) => d.severity === "S1").length;
+        const v9S2Count = v9VisualDefects.filter((d) => d.severity === "S2").length;
+
         const p0DefectCount =
           (evalRes.horizontalOverflowPx > 2 ? 1 : 0) +
           evalRes.clippedElements.length +
@@ -582,9 +596,10 @@ async function main(): Promise<void> {
           evalRes.xlargeHeaderWraps.length +
           evalRes.xlargeSmallFonts.length +
           evalRes.hierarchyInversions.length +
-          evalRes.truncatedDealComments.length;
+          evalRes.truncatedDealComments.length +
+          v9S1Count;
         const p1FindingCount =
-          evalRes.smallTouchTargets.length + evalRes.orphanWrapHeadings.length;
+          evalRes.smallTouchTargets.length + evalRes.orphanWrapHeadings.length + v9S2Count;
 
         caseMetrics.push({
           caseId: target.id,
@@ -592,14 +607,20 @@ async function main(): Promise<void> {
           fontScale: target.scale,
           viewport: "390px frame (412x900 @2x)",
           ...evalRes,
+          v9VisualDefects,
           p0DefectCount,
           p1FindingCount,
           screenshotPath: path.relative(ROOT, pngPath).replace(/\\/g, "/"),
         });
 
         console.log(
-          `  - ${target.id} (${target.scale}): overflow=${evalRes.horizontalOverflowPx}px clip=${evalRes.clippedElements.length} overlap=${evalRes.overlappingPairs.length} lineStartBad=${evalRes.lineStartForbiddenTokens.length} xlargeHdrWrap=${evalRes.xlargeHeaderWraps.length} xlargeSmall=${evalRes.xlargeSmallFonts.length} orphan=${evalRes.orphanWrapHeadings.length}`,
+          `  - ${target.id} (${target.scale}): overflow=${evalRes.horizontalOverflowPx}px clip=${evalRes.clippedElements.length} overlap=${evalRes.overlappingPairs.length} lineStartBad=${evalRes.lineStartForbiddenTokens.length} xlargeHdrWrap=${evalRes.xlargeHeaderWraps.length} xlargeSmall=${evalRes.xlargeSmallFonts.length} orphan=${evalRes.orphanWrapHeadings.length} v9Vis=${v9VisualDefects.length}`,
         );
+        if (v9VisualDefects.length > 0) {
+          for (const d of v9VisualDefects) {
+            console.log(`      [${d.gateId}/${d.severity}] ${d.message} (${d.measuredValue})`);
+          }
+        }
       }
 
       // 4지면 이메일 HTML 실렌더링 감사 (표준 NL-GEN2-M3 + 시니어 21px xlarge NL-GEN2-M4)
@@ -699,6 +720,10 @@ async function main(): Promise<void> {
             const nowrapCount = document.querySelectorAll('span[style*="white-space:nowrap"]').length;
             return { overflowPx, minBodyFontPx, nowrapCount };
           });
+          const emailV9Defects = await runV9VisualDomAudit(emailPage, {
+            surface: emailScale === "xlarge" ? "email-21" : "email-15",
+            cadence: nl.cadence,
+          });
           const hasAdPrefix = rendered.subject.startsWith("(광고)");
           const hasUnsubscribeLink = rendered.html.includes("수신거부");
           const hasNowrapSpans = eMetrics.nowrapCount > 0;
@@ -706,7 +731,13 @@ async function main(): Promise<void> {
             eMetrics.overflowPx <= 2 &&
             hasAdPrefix &&
             hasUnsubscribeLink &&
-            (emailScale !== "xlarge" || eMetrics.minBodyFontPx >= 18);
+            (emailScale !== "xlarge" || eMetrics.minBodyFontPx >= 18) &&
+            emailV9Defects.filter((d) => d.severity === "S1").length === 0;
+          if (emailV9Defects.length > 0) {
+            for (const d of emailV9Defects) {
+              console.log(`      [EMAIL ${nl.id} ${d.gateId}/${d.severity}] ${d.message} (${d.measuredValue})`);
+            }
+          }
           emailSurfaceAudits.push({
             caseId: nl.id,
             fontScale: emailScale,
@@ -716,6 +747,7 @@ async function main(): Promise<void> {
             hasAdPrefix,
             hasUnsubscribeLink,
             hasNowrapSpans,
+            v9VisualDefects: emailV9Defects,
             passed,
             screenshotPath: path.relative(ROOT, emailPngPath).replace(/\\/g, "/"),
           });

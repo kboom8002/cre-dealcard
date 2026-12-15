@@ -1363,20 +1363,24 @@ select {
 }
 [data-font-scale="xlarge"] .nl-deal-quad-cell,
 [data-reader-scale="xlarge"] .nl-deal-quad-cell {
-  padding: 9px 7px;
+  padding: 10px 10px;
   justify-content: center;
   text-align: center;
 }
 [data-font-scale="xlarge"] .nl-deal-quad-cell span,
 [data-reader-scale="xlarge"] .nl-deal-quad-cell span {
   font-size: 18px !important;
-  font-weight: 900 !important;
+  font-weight: 800 !important;
   letter-spacing: -0.03em;
   line-height: 1.25;
   display: block !important;
   -webkit-line-clamp: unset !important;
   overflow: visible !important;
   word-break: keep-all;
+}
+[data-font-scale="xlarge"] [data-testid^="preview-postit-brief-"],
+[data-reader-scale="xlarge"] [data-testid^="preview-postit-brief-"] {
+  letter-spacing: -0.025em;
 }
 [data-font-scale="xlarge"] .monthly-stat-subtitle-chart,
 [data-reader-scale="xlarge"] .monthly-stat-subtitle-chart {

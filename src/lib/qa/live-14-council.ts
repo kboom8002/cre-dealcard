@@ -16,6 +16,7 @@ import {
   type BlindControlVerificationResult,
 } from "./frontier-council/controls";
 import { inferPublisherFromUrl } from "../../domain/magazine/news-channels";
+import { formatReferenceLineLegend } from "../../domain/magazine/visual-budget-v9";
 import { fictionalizeShowcaseTextForEgress } from "./frontier-council/showcase-22-council";
 import type { CouncilControlScores } from "./frontier-council/types";
 import {
@@ -502,7 +503,7 @@ function buildNewsletterCaseGrounding(
         ch.asOf !== "시장 기준 참고치 기준" &&
         !String(ch.authorityLabel ?? "").includes(ch.asOf);
       const refSuffix = ch.referenceLine
-        ? ` | 기준선=${ch.referenceLine.label}:${ch.referenceLine.displayValue}`
+        ? ` | 기준선=${formatReferenceLineLegend(ch.referenceLine.label, ch.referenceLine.displayValue)}`
         : "";
       const chartText = scrubPublicNewsTextForEgress(
         `[${ch.regionLabel}] ${ch.title} | 대표값=${ch.highlightMetric?.value ?? ""} (${ch.highlightMetric?.deltaText ?? ""}) | ${ch.sourceMode === "reference_benchmark" ? "항목" : "시계열"}=[${seriesSummary}]${refSuffix} | 출처=${ch.authorityLabel}${showAsOf ? ` (${ch.asOf})` : ""}`,

@@ -35,6 +35,7 @@ import {
 } from "@/ai/prompts/magazine-newsroom-v7";
 import { buildPublicDataCreStories } from "@/domain/magazine/public-data-stories";
 import { runUnifiedNewsroomEdition } from "@/domain/magazine/newsroom-engine";
+import { formatReferenceLineLegend, sanitizeBlindDealTitleV9 } from "@/domain/magazine/visual-budget-v9";
 import { enrichPoolWithEventDossiers } from "@/domain/magazine/event-dossier";
 import {
   DealCardCopyLLMOutputSchema,
@@ -755,11 +756,13 @@ function buildAssignableDealFromRecord(dc: LiveDealCardCaseRecord): AssignableDe
       : isDevSite && /[가-힣]+동\d가/.test(c.region)
         ? c.region.replace(/[가-힣]+동\d가/, "핵심 권역")
         : c.region;
-  const elevatedTitle = (c.headline || summary.headline)
-    .replace(/성수동\d가/g, "서울숲권")
-    .replace(/(?:매매가|매가|가격)\s*협의(?:가)?\s*(?:가능)?\s*/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
+  const elevatedTitle = sanitizeBlindDealTitleV9(
+    (c.headline || summary.headline)
+      .replace(/성수동\d가/g, "서울숲권")
+      .replace(/(?:매매가|매가|가격)\s*협의(?:가)?\s*(?:가능)?\s*/g, "")
+      .replace(/\s+/g, " ")
+      .trim(),
+  );
 
   return {
     id: dc.id,
@@ -1126,7 +1129,9 @@ async function runV2NewsletterCase(
                     .filter(Boolean)
                     .join(" · ")
                 : `대표값=${ch.highlightMetric?.value ?? ""} (${ch.highlightMetric?.deltaText ?? ""})${
-                    ch.referenceLine ? ` · 기준선=${ch.referenceLine.label} ${ch.referenceLine.displayValue}` : ""
+                    ch.referenceLine
+                      ? ` · 기준선=${formatReferenceLineLegend(ch.referenceLine.label, ch.referenceLine.displayValue)}`
+                      : ""
                   }`;
             return `- [${ch.regionLabel}] ${ch.title}: ${summaryLine} (출처: ${ch.authorityLabel})`;
           })
@@ -1318,8 +1323,15 @@ async function runV2NewsletterCase(
     usedHeadlines,
     isXlarge: seed.defaultFontScale === "xlarge",
     selectedDeals,
-    maxRepairAttempts: 3,
+    maxRepairAttempts: 2,
+    enableLocalCritic: true,
   });
+
+  if (unified.localCriticReport) {
+    console.log(
+      `  [v9-critic] ${seed.id}: avg=${unified.localCriticReport.averageScore.toFixed(2)} (ed=${unified.localCriticReport.editorialScore}, fo=${unified.localCriticReport.forensicScore}, vi=${unified.localCriticReport.visualScore}) | patched=${unified.slotFreezePatchedSlots?.length ?? 0} | invRemain=${unified.v9Invariants?.length ?? 0}`,
+    );
+  }
 
   const clusterUsedFallback = !unified.usedHolisticDesk;
   if (clusterUsedFallback) {

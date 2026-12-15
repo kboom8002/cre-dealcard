@@ -16,13 +16,26 @@ import { z } from "zod";
 import { callMagazineJson, sanitizeReaderText } from "@/lib/magazine/llm-guard";
 import { createModuleLogger } from "@/lib/logger";
 import {
-  buildV7HolisticEditionPrompt,
-  buildV7PinpointRepairPrompt,
-  finalizeV7HolisticEdition,
   type V7HolisticEditionOutput,
   type V7ToneStance,
   type V7VoicePreset,
 } from "@/ai/prompts/magazine-newsroom-v7";
+import {
+  buildV9HolisticEditionPrompt,
+  finalizeV9HolisticEdition,
+} from "@/ai/prompts/magazine-newsroom-v9";
+import {
+  applySlotFreezePinpointRepairs,
+  normalizeSlotIdForV9,
+  runLocal3PerspectiveCritic,
+  type Local3CriticResult,
+  type UnifiedSlotFix,
+} from "./local-critic-loop";
+import {
+  checkV9SymmetricInvariants,
+  type SymmetricInvariantViolation,
+  type V9EditionSnapshot,
+} from "@/lib/qa/v9-symmetric-invariants";
 import {
   clusterArticlesIntoFiveIssues,
   parseMarketBriefingBullets,
@@ -88,8 +101,10 @@ export interface UnifiedNewsroomInput {
   /** 동봉 추천 매물 메타(L0 매물 포스처 교차 검증용) */
   selectedDeals?: LiveNewsletterCaseRecord["selectedDeals"];
   dealComments?: Record<string, string>;
-  /** 최대 L0 핀포인트 교정 횟수 (기본 1) */
+  /** 최대 L0/불변식 Slot-Freeze 수선 횟수 (기본 2) */
   maxRepairAttempts?: number;
+  /** v9 로컬 3-관점 고속 비평가(편집·포렌식/세법·비주얼) + Slot-Freeze 자동 수렴 활성화 */
+  enableLocalCritic?: boolean;
 }
 
 export interface UnifiedNewsroomOutput {
@@ -98,6 +113,9 @@ export interface UnifiedNewsroomOutput {
   unitIssues: AxiosUnitIssue[];
   l0Violations: L0Violation[];
   l0P0Count: number;
+  v9Invariants?: SymmetricInvariantViolation[];
+  localCriticReport?: Local3CriticResult;
+  slotFreezePatchedSlots?: string[];
   verbatimCleanedCount: number;
   usedHolisticDesk: boolean;
   model: string;
@@ -299,7 +317,7 @@ export async function runUnifiedNewsroomEdition(
   const voicePreset = input.voicePreset ?? "calm_advisor";
   const preferredRegions = input.preferredRegions ?? [];
   const excludeSet = new Set(input.excludeEventClusterIds ?? []);
-  const coverMax = input.isXlarge ? 26 : input.cadence === "daily" ? 23 : input.cadence === "monthly" ? 35 : 30;
+  const coverMax = input.isXlarge ? 22 : input.cadence === "monthly" ? 26 : 24;
 
   // 1) 권원/Fact-Atom 보강 + 다중 출처 EventDossier 합성 + 경쟁사 PR/KOGL-4/직전 호 중복 제거
   const enrichedRawPool = enrichPoolWithEventDossiers(ensureFactAtomsOnPool(input.sourcePool)).filter((item) => {
@@ -401,8 +419,15 @@ export async function runUnifiedNewsroomEdition(
           .trim() || undefined
       : input.cadenceDigestSummary;
 
-  // 4) 단일 통합 편집 데스크(v7 Holistic Desk) 1회 호출
-  const { systemPrompt, userPrompt, groundingContext } = buildV7HolisticEditionPrompt({
+  // 4) v9 Positive Editorial OS 통합 편집 데스크 1회 호출 (Claim-IR + SlotPlan + Golden Copy Bank)
+  const selectedDealSummary =
+    input.selectedDeals && input.selectedDeals.length > 0
+      ? input.selectedDeals
+          .map((d) => `${d.address ?? ""} ${d.title ?? ""} (${d.assetType ?? ""} ${d.priceBand ?? d.price ?? ""})`.trim())
+          .join(" | ")
+      : undefined;
+
+  const v9Prompt = buildV9HolisticEditionPrompt({
     cadence: input.cadence,
     monthLabel: input.monthLabel,
     issueDate: input.issueDate,
@@ -414,11 +439,14 @@ export async function runUnifiedNewsroomEdition(
     candidateIssues: safeBaselineIssues,
     safeSourcePool: safePool,
     monthlyChartSummary: input.cadence === "monthly" ? input.monthlyChartSummary : undefined,
+    monthlyCharts: input.cadence === "monthly" ? input.monthlyCharts : undefined,
     isLowSampleMonthlyTx: input.cadence === "monthly" ? input.isLowSampleMonthlyTx : undefined,
     cadenceDigestSummary: effectiveCadenceDigest,
     brokerStyleGuidelines: input.brokerStyleGuidelines,
     usedHeadlines: input.usedHeadlines,
+    selectedDealSummary,
   });
+  const { systemPrompt, userPrompt, groundingContext, slotPlan, allowedFactsBySlot } = v9Prompt;
 
   let headline = safeBaselineIssues[0].title;
   let briefingBody = safeBaselineIssues
@@ -431,37 +459,43 @@ export async function runUnifiedNewsroomEdition(
   let tokens = 0;
   let isMock = false;
 
-  try {
-    const { data, response } = await callMagazineJson(
-      {
-        label: `newsroom.v7.${input.cadence}`,
-        tier: "terra",
-        temperature: 0.35,
-        maxTokens: 1600,
-        systemPrompt,
-        userPrompt,
-      },
-      v7OutputSchema,
-    );
-    const finalized = finalizeV7HolisticEdition(data as Partial<V7HolisticEditionOutput>, safeBaselineIssues, {
-      coverMax,
-      groundingContext,
-      fallbackHeadline: safeBaselineIssues[0]?.title,
-    });
-    headline = finalized.headline;
-    briefingBody = finalized.briefingBody;
-    unitIssues = finalized.unitIssues;
-    usedHolisticDesk = true;
-    model = response.model;
-    tokens += response.tokens;
-    isMock = response.isMock;
-  } catch (err) {
-    log.warn("[newsroom-engine] holistic desk call failed — falling back to safe fact-atom draft", {
-      error: err instanceof Error ? err.message : String(err),
-    });
+  for (let deskAttempt = 0; deskAttempt < 2 && !usedHolisticDesk; deskAttempt += 1) {
+    try {
+      const { data, response } = await callMagazineJson(
+        {
+          label: `newsroom.v9.${input.cadence}${deskAttempt > 0 ? ".retry" : ""}`,
+          tier: "terra",
+          temperature: 0.3,
+          maxTokens: 1600,
+          systemPrompt,
+          userPrompt,
+        },
+        v7OutputSchema,
+      );
+      const finalized = finalizeV9HolisticEdition(data as Partial<V7HolisticEditionOutput>, safeBaselineIssues, {
+        coverMax,
+        groundingContext,
+        fallbackHeadline: safeBaselineIssues[0]?.title,
+      });
+      headline = finalized.headline;
+      briefingBody = finalized.briefingBody;
+      unitIssues = finalized.unitIssues;
+      usedHolisticDesk = true;
+      model = response.model;
+      tokens += response.tokens;
+      isMock = response.isMock;
+    } catch (err) {
+      log.warn("[newsroom-engine] v9 holistic desk call failed", {
+        attempt: deskAttempt + 1,
+        error: err instanceof Error ? err.message : String(err),
+      });
+      if (deskAttempt === 0) {
+        await new Promise((r) => setTimeout(r, 2500));
+      }
+    }
   }
 
-  // 5) 프로덕션 L0 검증 (`lintNewsletterRecordV2` + `findVerbatimCopyOverlap`)
+  // 5) 프로덕션 L0 + v9 15대 대칭 불변식 동시 검증
   const runL0Check = (curHeadline: string, curBriefing: string, curIssues: readonly AxiosUnitIssue[]) => {
     const rec = buildLintableRecord({
       cadence: input.cadence,
@@ -485,59 +519,147 @@ export async function runUnifiedNewsroomEdition(
       : rawViolations;
   };
 
+  const makeV9Snapshot = (d: {
+    headline: string;
+    briefingBody: string;
+    unitIssues: readonly AxiosUnitIssue[];
+  }): V9EditionSnapshot => ({
+    cadence: input.cadence,
+    audienceRole,
+    toneStance,
+    isXlarge: input.isXlarge,
+    isLowSampleMonthlyTx: input.isLowSampleMonthlyTx,
+    preferredRegions,
+    headline: d.headline,
+    briefingBody: d.briefingBody,
+    unitIssues: d.unitIssues,
+    groundingContext,
+    selectedDeals: input.selectedDeals?.map((s) => ({
+      id: s.id,
+      title: s.title,
+      memo: `${s.address ?? ""} ${s.assetType ?? ""} ${s.areaLabel ?? ""} ${s.priceBand ?? s.price ?? ""}`.trim(),
+      occupancy: s.isLandDev ? "신축부지" : "",
+      region: s.address,
+    })),
+    dealComments: input.dealComments,
+  });
+
   let violations = runL0Check(headline, briefingBody, unitIssues);
   let p0Violations = violations.filter((v) => v.severity === "P0");
+  let v9Invariants = checkV9SymmetricInvariants(makeV9Snapshot({ headline, briefingBody, unitIssues }));
+  const slotFreezePatchedSlots: string[] = [];
 
-  // 6) L0 P0 위반 감지 시 최대 maxRepairAttempts회 핀포인트 재집필(Pinpoint Rewrite)
-  const maxRepairs = input.maxRepairAttempts ?? 1;
-  for (let repairIdx = 0; repairIdx < maxRepairs && usedHolisticDesk && p0Violations.length > 0; repairIdx += 1) {
-    try {
-      const repairPrompt = buildV7PinpointRepairPrompt({
-        currentDraft: { headline, briefingBody, unitIssues },
-        violations: p0Violations.slice(0, 8),
-        groundingContext,
-        audienceRole,
-        coverMax,
+  // 6) v9 Slot-Freeze 핀포인트 수선 (실패 슬롯만 격리 재집필 — 통과 슬롯 바이트 불변 동결!)
+  const maxRepairs = input.maxRepairAttempts ?? 3;
+  for (let repairIdx = 0; repairIdx < maxRepairs && usedHolisticDesk; repairIdx += 1) {
+    const combinedFixes: UnifiedSlotFix[] = [];
+    for (const inv of v9Invariants) {
+      combinedFixes.push({
+        slotId: inv.slotId,
+        severity: inv.severity,
+        source: "invariant",
+        code: inv.invariantId,
+        exactQuote: inv.exactQuote,
+        fixInstruction: `${inv.message} ${inv.fixInstruction}`,
       });
-      const { data: repaired, response: repairRes } = await callMagazineJson(
-        {
-          label: `newsroom.v7.repair.${input.cadence}`,
-          tier: "terra",
-          temperature: 0.2,
-          maxTokens: 1600,
-          systemPrompt: repairPrompt.systemPrompt,
-          userPrompt: repairPrompt.userPrompt,
-        },
-        v7OutputSchema,
-      );
-      const finalizedRepair = finalizeV7HolisticEdition(
-        repaired as Partial<V7HolisticEditionOutput>,
-        safeBaselineIssues,
-        {
-          coverMax,
-          groundingContext,
-          fallbackHeadline: headline,
-        },
-      );
-      const repairedViolations = runL0Check(
-        finalizedRepair.headline,
-        finalizedRepair.briefingBody,
-        finalizedRepair.unitIssues,
-      );
-      const repairedP0 = repairedViolations.filter((v) => v.severity === "P0");
-      if (repairedP0.length <= p0Violations.length) {
-        headline = finalizedRepair.headline;
-        briefingBody = finalizedRepair.briefingBody;
-        unitIssues = finalizedRepair.unitIssues;
-        violations = repairedViolations;
-        p0Violations = repairedP0;
-      }
-      tokens += repairRes.tokens;
+    }
+    for (const l0 of p0Violations) {
+      const normSlot = normalizeSlotIdForV9(l0.slotId, unitIssues.length);
+      if (!normSlot) continue;
+      combinedFixes.push({
+        slotId: normSlot,
+        severity: "S0",
+        source: "l0",
+        code: l0.ruleId,
+        exactQuote: l0.excerpt.slice(0, 48),
+        fixInstruction: l0.message,
+      });
+    }
+    if (combinedFixes.length === 0) break;
+
+    try {
+      const patchRes = await applySlotFreezePinpointRepairs({
+        draft: { headline, briefingBody, unitIssues },
+        fixes: combinedFixes,
+        snapshotFactory: makeV9Snapshot,
+        countExtraP0: (d) =>
+          runL0Check(d.headline, d.briefingBody, d.unitIssues).filter((v) => v.severity === "P0").length,
+        slotPlan,
+        allowedFactsBySlot,
+        maxSlotsToPatch: 8,
+      });
+      tokens += patchRes.tokensUsed;
+      if (patchRes.patchedSlots.length === 0) break;
+      headline = patchRes.headline;
+      briefingBody = patchRes.briefingBody;
+      unitIssues = patchRes.unitIssues;
+      slotFreezePatchedSlots.push(...patchRes.patchedSlots);
+      violations = runL0Check(headline, briefingBody, unitIssues);
+      p0Violations = violations.filter((v) => v.severity === "P0");
+      v9Invariants = patchRes.remainingInvariants;
     } catch (err) {
-      log.warn("[newsroom-engine] pinpoint repair failed — keeping initial holistic draft", {
+      log.warn("[newsroom-engine] v9 slot-freeze repair failed — keeping current frozen draft", {
         error: err instanceof Error ? err.message : String(err),
       });
       break;
+    }
+  }
+
+  // 6b) v9 로컬 3-관점 고속 비평가 + Slot-Freeze 최종 수렴 (옵션 활성화 시)
+  let localCriticReport: Local3CriticResult | undefined;
+  if (input.enableLocalCritic && usedHolisticDesk) {
+    try {
+      const critic1 = await runLocal3PerspectiveCritic({
+        snapshot: makeV9Snapshot({ headline, briefingBody, unitIssues }),
+        slotPlan,
+        allowedFactsBySlot,
+      });
+      tokens += critic1.tokensUsed;
+      localCriticReport = critic1;
+
+      const urgentCriticFixes = critic1.verifiedFixes.filter(
+        (f) => f.severity === "S0" || f.severity === "S1" || (f.severity === "S2" && critic1.averageScore < 4.6),
+      );
+      if (urgentCriticFixes.length > 0) {
+        const criticPatch = await applySlotFreezePinpointRepairs({
+          draft: { headline, briefingBody, unitIssues },
+          fixes: urgentCriticFixes,
+          snapshotFactory: makeV9Snapshot,
+          countExtraP0: (d) =>
+            runL0Check(d.headline, d.briefingBody, d.unitIssues).filter((v) => v.severity === "P0").length,
+          slotPlan,
+          allowedFactsBySlot,
+          maxSlotsToPatch: 5,
+        });
+        tokens += criticPatch.tokensUsed;
+        if (criticPatch.patchedSlots.length > 0) {
+          headline = criticPatch.headline;
+          briefingBody = criticPatch.briefingBody;
+          unitIssues = criticPatch.unitIssues;
+          slotFreezePatchedSlots.push(...criticPatch.patchedSlots.map((s) => `critic:${s}`));
+          violations = runL0Check(headline, briefingBody, unitIssues);
+          p0Violations = violations.filter((v) => v.severity === "P0");
+          v9Invariants = criticPatch.remainingInvariants;
+
+          // 패치 후에도 S0/S1 또는 L0 P0가 남아 있을 때만 2차 3-비평가 재호출 (이미 0건이면 즉시 고속 수렴)
+          const stillHasSevere =
+            p0Violations.length > 0 ||
+            v9Invariants.some((v) => v.severity === "S0" || v.severity === "S1");
+          if (stillHasSevere) {
+            const critic2 = await runLocal3PerspectiveCritic({
+              snapshot: makeV9Snapshot({ headline, briefingBody, unitIssues }),
+              slotPlan,
+              allowedFactsBySlot,
+            });
+            tokens += critic2.tokensUsed;
+            localCriticReport = critic2;
+          }
+        }
+      }
+    } catch (err) {
+      log.warn("[newsroom-engine] local 3-perspective critic failed — continuing with verified draft", {
+        error: err instanceof Error ? err.message : String(err),
+      });
     }
   }
 
@@ -591,6 +713,9 @@ export async function runUnifiedNewsroomEdition(
     unitIssues,
     l0Violations: violations,
     l0P0Count: p0Violations.length,
+    v9Invariants,
+    localCriticReport,
+    slotFreezePatchedSlots,
     verbatimCleanedCount,
     usedHolisticDesk,
     model,

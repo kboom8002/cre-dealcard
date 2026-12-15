@@ -43,6 +43,7 @@ import {
   resolveEditionPublicDateAndHeader,
 } from "@/lib/magazine/edition-public-date";
 import { resolveCanonicalDealSummary } from "@/lib/deal-card/canonical-summary";
+import { normalizeDealQuadCellV9 } from "@/domain/magazine/visual-budget-v9";
 import { findUnitNumberDivergence } from "@/lib/magazine/issue-reconcile";
 
 export interface NewsletterPreviewCardProps {
@@ -492,11 +493,11 @@ export function NewsletterPreviewCard({
                   assetType: deal.assetType,
                   explicitAreaLabel: deal.areaLabel,
                 });
-                const quadUse = summary.use;
+                const quadUse = normalizeDealQuadCellV9("usage", summary.use, true);
                 const quadArea =
                   summary.areaLabel && summary.areaLabel !== "규모 상세확인"
                     ? summary.areaLabel
-                    : "면적 IM 참조";
+                    : "면적 확인 중";
                 const quadPrice =
                   (deal.priceBand && deal.priceBand.trim()) ||
                   (deal.price && deal.price !== "-" ? deal.price : "가격 협의");
@@ -515,23 +516,23 @@ export function NewsletterPreviewCard({
                           data-theme-lock="dark"
                           className="nl-deal-quad-grid grid grid-cols-2 grid-rows-2 bg-[#0F172A] text-white"
                         >
-                          <div className="nl-deal-quad-cell flex items-center justify-center border-b border-r border-slate-400/25 px-3 py-2 text-center">
-                            <span className="line-clamp-1 text-sm font-extrabold text-slate-50">
+                          <div data-testid="deal-quad-cell" className="nl-deal-quad-cell flex items-center justify-center border-b border-r border-slate-400/25 px-3 py-2 text-center">
+                            <span data-testid="deal-quad-value" className="line-clamp-1 text-sm font-extrabold text-slate-50">
                               {quadRegion}
                             </span>
                           </div>
-                          <div className="nl-deal-quad-cell flex items-center justify-center border-b border-slate-400/25 px-3 py-2 text-center">
-                            <span className="line-clamp-1 text-sm font-extrabold text-sky-300">
+                          <div data-testid="deal-quad-cell" className="nl-deal-quad-cell flex items-center justify-center border-b border-slate-400/25 px-3 py-2 text-center">
+                            <span data-testid="deal-quad-value" className="line-clamp-1 text-sm font-extrabold text-sky-300">
                               {quadUse}
                             </span>
                           </div>
-                          <div className="nl-deal-quad-cell flex items-center justify-center border-r border-slate-400/25 px-3 py-2 text-center">
-                            <span className="line-clamp-1 text-sm font-extrabold text-slate-200">
+                          <div data-testid="deal-quad-cell" className="nl-deal-quad-cell flex items-center justify-center border-r border-slate-400/25 px-3 py-2 text-center">
+                            <span data-testid="deal-quad-value" className="line-clamp-1 text-sm font-extrabold text-slate-200">
                               {quadArea}
                             </span>
                           </div>
-                          <div className="nl-deal-quad-cell flex items-center justify-center px-3 py-2 text-center">
-                            <span className="line-clamp-1 text-sm font-extrabold text-amber-400">
+                          <div data-testid="deal-quad-cell" className="nl-deal-quad-cell flex items-center justify-center px-3 py-2 text-center">
+                            <span data-testid="deal-quad-value" className="line-clamp-1 text-sm font-extrabold text-amber-400">
                               {quadPrice}
                             </span>
                           </div>

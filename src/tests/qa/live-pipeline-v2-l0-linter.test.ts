@@ -1007,7 +1007,7 @@ describe("Wave 1 SSOT: finalizeDealCardCopyLine & L0 Pre-LLM Linter", () => {
     );
     expect(seogyoComment).not.toContain("52평");
     expect(seogyoComment).not.toContain("준공·2020년대 외관 리모델링을 마친");
-    expect(seogyoComment).toContain("2,100만원대");
+    expect(seogyoComment).toMatch(/2,100만\s*원대/);
 
     const yeouidoComment = finalizeNewsletterDealCommentSSOT(
       "여의도권 대로변 오피스로 지상층에 금융사와 대기업 계열사가 입주해 만실 운영 중입니다.",
@@ -1224,7 +1224,7 @@ describe("Wave 1 SSOT: finalizeDealCardCopyLine & L0 Pre-LLM Linter", () => {
     );
     expect(seogyoV6).not.toContain("외관만");
     expect(seogyoV6).toContain("외관을 리모델링");
-    expect(seogyoV6).toContain("월 임대료는 2,100만원대");
+    expect(seogyoV6).toMatch(/월 임대료는 2,100만\s*원대/);
     expect(seogyoV6).toContain("1·3·4층");
     expect(seogyoV6).not.toContain("나머지 층");
 
@@ -1635,7 +1635,7 @@ describe("Wave 1 SSOT: finalizeDealCardCopyLine & L0 Pre-LLM Linter", () => {
       sourceContext: "마포구 서교동 455-12 / 1995년 준공 / 2023년 외관 리모델링 / 2층 공실 / 월세 2,150만원",
     });
     expect(seogyo).toContain("현재 2층은 공실");
-    expect(seogyo).toContain("2층 임대 여력");
+    expect(seogyo).not.toContain("임대 여력");
     expect(seogyo).toContain("1·3·4층");
     expect(seogyo).toContain("지하층 현황");
 
@@ -1795,7 +1795,8 @@ describe("Wave 1 SSOT: finalizeDealCardCopyLine & L0 Pre-LLM Linter", () => {
       audienceRole: "owner",
       sourceContext: "강남구 대치동 / 1층 리테일, 2~5층 학원·의원 지상 전 층 임대중 / 월세 3,450만",
     });
-    expect(daechiOwnerR4).toContain("보증금 5억 원");
+    expect(daechiOwnerR4).not.toContain("보증금 5억 원");
+    expect(daechiOwnerR4).toMatch(/3,400만\s*원대/);
     expect(daechiOwnerR4).toContain("보유 건물의 임대 조건");
   });
 
