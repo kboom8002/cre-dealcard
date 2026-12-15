@@ -107,28 +107,130 @@ export function validateEditorUnitTargets<TTab extends string = string>(
 
 export interface UseEditorPreviewSyncOptions<TTab extends string = string> {
   units: Record<string, EditorUnitTarget<TTab>>;
+  activeTab?: TTab;
   onSelectTab?: (tab: TTab) => void;
   previewRootSelector?: string;
   onMissingTarget?: (unitId: string, target: EditorUnitTarget<TTab>) => void;
 }
 
+function findPreviewScrollElement(previewRootSelector: string): HTMLElement | null {
+  if (typeof document === "undefined") return null;
+  const drawer = document.querySelector<HTMLElement>(
+    '[data-testid="workspace-preview-drawer"] .overflow-y-auto'
+  );
+  if (drawer) return drawer;
+  const root = document.querySelector<HTMLElement>(previewRootSelector);
+  if (!root) return null;
+  const ancestorScroll = root.closest<HTMLElement>(".overflow-y-auto");
+  if (ancestorScroll) return ancestorScroll;
+  const childScroll = root.querySelector<HTMLElement>(".overflow-y-auto");
+  if (childScroll && (childScroll.scrollTop > 0 || root.scrollTop === 0)) {
+    return childScroll;
+  }
+  return root;
+}
+
+function resolveAccessibleFocusCandidate(
+  containerEl: HTMLElement | null,
+  rawFocusEl: HTMLElement | null
+): HTMLElement | null {
+  const isUsable = (el: HTMLElement | null): el is HTMLElement => {
+    if (!el) return false;
+    if (el.closest('.hidden, [aria-hidden="true"]')) return false;
+    if ((el as HTMLInputElement | HTMLButtonElement).disabled) return false;
+    return true;
+  };
+
+  if (isUsable(rawFocusEl)) {
+    if (rawFocusEl.matches("input, textarea, select, button, [tabindex]")) {
+      return rawFocusEl;
+    }
+    const inner = rawFocusEl.querySelector<HTMLElement>(
+      'input:not([type="hidden"]):not([disabled]), textarea:not([disabled]), select:not([disabled]), button:not([disabled]), [tabindex]'
+    );
+    if (isUsable(inner)) return inner;
+    return rawFocusEl;
+  }
+
+  if (!containerEl || containerEl.closest('.hidden, [aria-hidden="true"]')) {
+    return null;
+  }
+
+  const interactive = Array.from(
+    containerEl.querySelectorAll<HTMLElement>(
+      'input:not([type="hidden"]):not([disabled]), textarea:not([disabled]), select:not([disabled]), button:not([disabled])'
+    )
+  ).find((el) => isUsable(el));
+  if (interactive) return interactive;
+
+  const landmark = Array.from(
+    containerEl.querySelectorAll<HTMLElement>("[tabindex]")
+  ).find((el) => isUsable(el));
+  if (landmark) return landmark;
+
+  return containerEl;
+}
+
+function scrollIntoSafeVisibleZone(targetEl: HTMLElement): void {
+  if (typeof targetEl.scrollIntoView === "function") {
+    targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+  if (typeof window === "undefined" || typeof document === "undefined") return;
+
+  const topBar =
+    document.querySelector<HTMLElement>('[data-testid="workspace-topbar"]') ||
+    document.querySelector<HTMLElement>("header");
+  const bottomBar =
+    document.querySelector<HTMLElement>('[data-testid="workspace-bottom-nav"]') ||
+    document.querySelector<HTMLElement>('[data-testid="workspace-primary-action-bar"]');
+
+  const viewportHeight = window.innerHeight || 844;
+  const topRect = topBar?.getBoundingClientRect();
+  const bottomRect = bottomBar?.getBoundingClientRect();
+  const safeTop =
+    topRect && topRect.height > 0 && topRect.top <= 4 ? topRect.bottom + 12 : 12;
+  const safeBottom =
+    bottomRect && bottomRect.height > 0 && bottomRect.bottom >= viewportHeight - 4
+      ? bottomRect.top - 12
+      : viewportHeight - 12;
+
+  const targetRect = targetEl.getBoundingClientRect();
+  if (targetRect.height <= 0 || safeBottom <= safeTop) return;
+
+  const scrollParent = targetEl.closest<HTMLElement>(".overflow-y-auto");
+  if (targetRect.top < safeTop) {
+    const delta = targetRect.top - safeTop;
+    if (scrollParent) {
+      scrollParent.scrollTop += delta;
+    } else if (typeof window.scrollBy === "function") {
+      window.scrollBy(0, delta);
+    }
+  } else if (targetRect.bottom > safeBottom) {
+    const delta = targetRect.bottom - safeBottom;
+    if (scrollParent) {
+      scrollParent.scrollTop += delta;
+    } else if (typeof window.scrollBy === "function") {
+      window.scrollBy(0, delta);
+    }
+  }
+}
+
 function applyPulseAndFocus(editorSelector: string, focusSelector?: string): boolean {
   if (typeof document === "undefined") return false;
   const containerEl = document.querySelector<HTMLElement>(editorSelector);
-  const focusEl = focusSelector
+  const rawFocusEl = focusSelector
     ? document.querySelector<HTMLElement>(focusSelector)
     : containerEl;
 
-  const targetForVisibility = focusEl || containerEl;
-  if (!targetForVisibility) return false;
-  if (targetForVisibility.closest(".hidden")) return false;
+  const resolvedFocusEl = resolveAccessibleFocusCandidate(containerEl, rawFocusEl);
+  if (!resolvedFocusEl) return false;
 
-  const scrollTarget = containerEl || focusEl;
-  if (scrollTarget && typeof scrollTarget.scrollIntoView === "function") {
-    scrollTarget.scrollIntoView({ behavior: "smooth", block: "center" });
+  const scrollTarget = resolvedFocusEl || containerEl;
+  if (scrollTarget) {
+    scrollIntoSafeVisibleZone(scrollTarget);
   }
 
-  if (containerEl) {
+  if (containerEl && !containerEl.closest('.hidden, [aria-hidden="true"]')) {
     containerEl.classList.remove("ws-editor-unit-pulse");
     // Trigger reflow to restart CSS keyframe animation without JS timers
     void containerEl.offsetWidth;
@@ -140,43 +242,98 @@ function applyPulseAndFocus(editorSelector: string, focusSelector?: string): boo
     containerEl.addEventListener("animationend", cleanup);
   }
 
-  if (focusEl && typeof focusEl.focus === "function") {
-    const focusable =
-      focusEl.matches("input, textarea, select, button, [tabindex]")
-        ? focusEl
-        : focusEl.querySelector<HTMLElement>(
-            'input:not([type="hidden"]):not([disabled]), textarea:not([disabled]), select:not([disabled]), button:not([disabled])'
-          );
-    (focusable || focusEl).focus({ preventScroll: true });
+  if (typeof resolvedFocusEl.focus === "function") {
+    resolvedFocusEl.focus({ preventScroll: true });
   }
 
   return true;
 }
 
+export interface EditorFocusRequestRecord<TTab extends string = string> {
+  unitId: string;
+  seq: number;
+  targetTab?: TTab;
+  previousPreviewScrollTop: number | null;
+}
+
 export function useEditorPreviewSync<TTab extends string = string>({
   units,
+  activeTab,
   onSelectTab,
   previewRootSelector = '[data-testid="workspace-col-preview"]',
   onMissingTarget,
 }: UseEditorPreviewSyncOptions<TTab>) {
   const [activeUnitId, setActiveUnitId] = useState<string | null>(null);
-  const [focusRequest, setFocusRequest] = useState<{ unitId: string; seq: number } | null>(null);
+  const [focusRequest, setFocusRequest] = useState<EditorFocusRequestRecord<TTab> | null>(
+    null
+  );
+  const [lastPreviewScrollTop, setLastPreviewScrollTop] = useState<number | null>(null);
+  const activeFocusSeqRef = useRef<number>(0);
+  const previousPreviewScrollTopRef = useRef<number | null>(null);
+  const enteredTargetTabRef = useRef<boolean>(false);
+  const pendingLateFocusRef = useRef<{
+    unitId: string;
+    seq: number;
+    targetTab?: TTab;
+    usedFallbackSelector?: string;
+  } | null>(null);
+
   const unitsRef = useRef(units);
   useEffect(() => {
     unitsRef.current = units;
   }, [units]);
+  const activeTabRef = useRef(activeTab);
+  activeTabRef.current = activeTab;
   const onMissingTargetRef = useRef(onMissingTarget);
   useEffect(() => {
     onMissingTargetRef.current = onMissingTarget;
   }, [onMissingTarget]);
 
+  const cancelPendingFocus = useCallback(() => {
+    activeFocusSeqRef.current += 1;
+    pendingLateFocusRef.current = null;
+    enteredTargetTabRef.current = false;
+    setFocusRequest(null);
+  }, []);
+
+  // C08-4: If the user navigates away to another step/tab after initiating a jump, cancel stale focus
+  useEffect(() => {
+    if (activeTab === undefined) return;
+    if (focusRequest && focusRequest.targetTab !== undefined) {
+      if (activeTab === focusRequest.targetTab) {
+        enteredTargetTabRef.current = true;
+      } else if (enteredTargetTabRef.current) {
+        cancelPendingFocus();
+      }
+    }
+    if (
+      pendingLateFocusRef.current &&
+      pendingLateFocusRef.current.targetTab !== undefined &&
+      activeTab !== pendingLateFocusRef.current.targetTab
+    ) {
+      pendingLateFocusRef.current = null;
+    }
+  }, [activeTab, cancelPendingFocus, focusRequest]);
+
   // Post-commit DOM focus & pulse: runs after tab switch and disclosure state updates commit
   useEffect(() => {
     if (!focusRequest) return;
+    const reqSeq = focusRequest.seq;
+    if (activeFocusSeqRef.current !== reqSeq) return;
+
     const target = unitsRef.current[focusRequest.unitId];
     if (!target || target.onCustomActivate) return;
 
+    if (
+      activeTabRef.current !== undefined &&
+      target.tab !== undefined &&
+      activeTabRef.current !== target.tab
+    ) {
+      return;
+    }
+
     const notifyMissing = () => {
+      if (activeFocusSeqRef.current !== reqSeq) return;
       onMissingTargetRef.current?.(focusRequest.unitId, target);
       if (process.env.NODE_ENV !== "production") {
         console.warn(
@@ -185,25 +342,135 @@ export function useEditorPreviewSync<TTab extends string = string>({
       }
     };
 
-    const ok = applyPulseAndFocus(target.editorSelector, target.focusSelector);
-    if (!ok) {
-      if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
-        const id = window.requestAnimationFrame(() => {
-          const rafOk = applyPulseAndFocus(target.editorSelector, target.focusSelector);
-          if (!rafOk) {
-            notifyMissing();
-          }
-        });
-        return () => window.cancelAnimationFrame(id);
+    const recordCompletion = () => {
+      if (target.focusSelector === "#deal-slot-assigner-heading") {
+        pendingLateFocusRef.current = {
+          unitId: focusRequest.unitId,
+          seq: reqSeq,
+          targetTab: target.tab,
+          usedFallbackSelector: target.focusSelector,
+        };
+      } else {
+        pendingLateFocusRef.current = null;
       }
-      notifyMissing();
+    };
+
+    const ok = applyPulseAndFocus(target.editorSelector, target.focusSelector);
+    if (ok) {
+      recordCompletion();
+      return;
     }
-  }, [focusRequest]);
+
+    if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+      let rafId = 0;
+      let attempts = 0;
+      const tryFrame = () => {
+        if (activeFocusSeqRef.current !== reqSeq) return;
+        if (
+          activeTabRef.current !== undefined &&
+          target.tab !== undefined &&
+          activeTabRef.current !== target.tab
+        ) {
+          return;
+        }
+        attempts += 1;
+        const latestTarget = unitsRef.current[focusRequest.unitId] ?? target;
+        const rafOk = applyPulseAndFocus(
+          latestTarget.editorSelector,
+          latestTarget.focusSelector
+        );
+        if (rafOk) {
+          recordCompletion();
+          return;
+        }
+        if (attempts < 3) {
+          rafId = window.requestAnimationFrame(tryFrame);
+        } else {
+          notifyMissing();
+        }
+      };
+      rafId = window.requestAnimationFrame(tryFrame);
+      return () => window.cancelAnimationFrame(rafId);
+    }
+    notifyMissing();
+  }, [focusRequest, activeTab]);
+
+  // If candidate rows arrive while the user is STILL on the same requested tab & sequence, focus the newly mounted row;
+  // if the user already navigated away (C08-4), pendingLateFocusRef was cleared so zero hijack occurs.
+  useEffect(() => {
+    const pending = pendingLateFocusRef.current;
+    if (!pending) return;
+    if (activeFocusSeqRef.current !== pending.seq) {
+      pendingLateFocusRef.current = null;
+      return;
+    }
+    if (
+      activeTab !== undefined &&
+      pending.targetTab !== undefined &&
+      activeTab !== pending.targetTab
+    ) {
+      pendingLateFocusRef.current = null;
+      return;
+    }
+    const updatedTarget = units[pending.unitId];
+    if (
+      updatedTarget &&
+      updatedTarget.focusSelector &&
+      updatedTarget.focusSelector !== pending.usedFallbackSelector
+    ) {
+      pendingLateFocusRef.current = null;
+      applyPulseAndFocus(updatedTarget.editorSelector, updatedTarget.focusSelector);
+    }
+  }, [activeTab, units]);
+
+  const restorePreviewScrollPosition = useCallback(() => {
+    const savedTop = previousPreviewScrollTopRef.current;
+    if (savedTop === null) return false;
+    const applyRestore = () => {
+      const el = findPreviewScrollElement(previewRootSelector);
+      if (el) {
+        el.scrollTop = savedTop;
+        return true;
+      }
+      return false;
+    };
+    if (applyRestore()) return true;
+    if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+      window.requestAnimationFrame(() => {
+        applyRestore();
+      });
+    }
+    return false;
+  }, [previewRootSelector]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onRestoreEvent = () => {
+      restorePreviewScrollPosition();
+    };
+    const onDocumentClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('[data-testid="workspace-editor-preview-drawer-btn"]')) {
+        restorePreviewScrollPosition();
+      }
+    };
+    window.addEventListener("workspace:restore-preview-scroll", onRestoreEvent);
+    document.addEventListener("click", onDocumentClick);
+    return () => {
+      window.removeEventListener("workspace:restore-preview-scroll", onRestoreEvent);
+      document.removeEventListener("click", onDocumentClick);
+    };
+  }, [restorePreviewScrollPosition]);
 
   const focusEditorUnit = useCallback(
     (unitId: string) => {
       const target = unitsRef.current[unitId];
       if (!target) return;
+
+      const previewScrollEl = findPreviewScrollElement(previewRootSelector);
+      const capturedScrollTop = previewScrollEl ? previewScrollEl.scrollTop : null;
+      previousPreviewScrollTopRef.current = capturedScrollTop;
+      setLastPreviewScrollTop(capturedScrollTop);
 
       setActiveUnitId(unitId);
       target.onBeforeFocus?.();
@@ -213,6 +480,13 @@ export function useEditorPreviewSync<TTab extends string = string>({
         return;
       }
 
+      const nextSeq = activeFocusSeqRef.current + 1;
+      activeFocusSeqRef.current = nextSeq;
+      enteredTargetTabRef.current =
+        activeTabRef.current === undefined ||
+        target.tab === undefined ||
+        activeTabRef.current === target.tab;
+
       if (target.tab !== undefined) {
         onSelectTab?.(target.tab);
       }
@@ -220,14 +494,24 @@ export function useEditorPreviewSync<TTab extends string = string>({
       if (typeof window !== "undefined") {
         window.dispatchEvent(
           new CustomEvent("workspace:focus-editor", {
-            detail: { unitId, label: target.label },
+            detail: {
+              unitId,
+              label: target.label,
+              seq: nextSeq,
+              previousPreviewScrollTop: capturedScrollTop,
+            },
           })
         );
       }
 
-      setFocusRequest((prev) => ({ unitId, seq: (prev?.seq ?? 0) + 1 }));
+      setFocusRequest({
+        unitId,
+        seq: nextSeq,
+        targetTab: target.tab,
+        previousPreviewScrollTop: capturedScrollTop,
+      });
     },
-    [onSelectTab]
+    [onSelectTab, previewRootSelector]
   );
 
   const notifyEditorFocus = useCallback(
@@ -273,7 +557,11 @@ export function useEditorPreviewSync<TTab extends string = string>({
   return {
     activeUnitId,
     setActiveUnitId,
+    focusRequest,
+    lastPreviewScrollTop,
     focusEditorUnit,
     notifyEditorFocus,
+    cancelPendingFocus,
+    restorePreviewScrollPosition,
   };
 }

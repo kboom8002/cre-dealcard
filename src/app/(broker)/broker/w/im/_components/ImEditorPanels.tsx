@@ -1648,6 +1648,7 @@ export function ImEditorPanels({
                 <RentRollGrid
                   rows={rentRoll}
                   onChange={onChangeRentRoll}
+                  docScopeKey={currentItem?.id || currentItem?.buildingId || selectedId || "draft"}
                   floorsAbove={currentItem?.floorsAbove}
                   floorsBelow={currentItem?.floorsBelow}
                   buildingFloors={buildingFloors}
@@ -1789,6 +1790,7 @@ export function ImEditorPanels({
               <RentRollGrid
                 rows={expectedRentRoll}
                 onChange={(rows) => onChangeExpectedRentRoll?.(rows)}
+                docScopeKey={`expected:${currentItem?.id || currentItem?.buildingId || selectedId || "draft"}`}
                 floorsAbove={currentItem?.floorsAbove}
                 floorsBelow={currentItem?.floorsBelow}
                 buildingFloors={buildingFloors}

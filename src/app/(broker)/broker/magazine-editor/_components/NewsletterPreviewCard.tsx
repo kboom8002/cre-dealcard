@@ -463,7 +463,8 @@ export function NewsletterPreviewCard({
           as="section"
           testId="preview-featured-deals-section"
           unitId="nl-unit-deals"
-          label="추천 매물 고르기"
+          label="추천 매물 고치기"
+          badgeText="✎ 추천 매물 고치기"
           isActive={activeUnitId === "nl-unit-deals"}
           onActivate={onFocusEditorUnit}
           className="rounded-xl space-y-3 px-2.5 pt-3.5 pb-2 -mx-2.5"

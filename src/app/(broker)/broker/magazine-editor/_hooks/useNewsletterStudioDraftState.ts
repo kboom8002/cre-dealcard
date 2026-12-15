@@ -15,7 +15,10 @@ import {
   writeScopedWorkspaceJson,
 } from "@/lib/workspace/storage-namespace";
 import type { AutoIssueMetadata } from "@/components/magazine-editor/IssueMetadataForm";
-import type { AssignableDealItem } from "@/components/magazine-editor/DealSlotAssigner";
+import {
+  MAX_NEWSLETTER_FEATURED_DEALS,
+  type AssignableDealItem,
+} from "@/components/magazine-editor/DealSlotAssigner";
 import type { NewsletterTargetSegment } from "@/components/broker/studio/SendListSummaryBar";
 import type { MonthlyRegionKey } from "@/domain/magazine/monthly-stats-charts";
 import {
@@ -80,6 +83,7 @@ import {
   executeRemoteEditionRestore,
 } from "../_lib/edition-helpers";
 import {
+  resolveNewsletterSendDecision,
   syncServerRegionFocusMap,
 } from "../_lib/edition-dispatch";
 import {
@@ -125,52 +129,240 @@ function isLocalDraftDifferentFromServer(
   return false;
 }
 
-export function mergeAddedDealId(
-  currentIds: string[],
-  addDealId: string,
-  availableDeals: Array<{ id: string; buildingId?: string | null; title?: string }>,
-  maxFeatured = 6,
-): {
+export interface CandidateDealLike {
+  id: string;
+  buildingId?: string | null;
+  imId?: string | null;
+  title?: string;
+  address?: string;
+}
+
+export function matchCandidateDeal<T extends CandidateDealLike>(
+  rawId: string,
+  availableDeals: readonly T[],
+): T | null {
+  const clean = (rawId ?? "").trim();
+  if (!clean) return null;
+  const direct = availableDeals.find(
+    (d) =>
+      d.id === clean ||
+      (Boolean(d.buildingId) && d.buildingId === clean) ||
+      (Boolean(d.imId) && d.imId === clean),
+  );
+  if (direct) return direct;
+  if (clean.startsWith("im-") && clean.length > 3) {
+    const stripped = clean.slice(3);
+    return (
+      availableDeals.find(
+        (d) =>
+          d.id === stripped ||
+          (Boolean(d.buildingId) && d.buildingId === stripped),
+      ) ?? null
+    );
+  }
+  return null;
+}
+
+export function isCandidateAlreadySelected(
+  candidate: CandidateDealLike,
+  currentIds: readonly string[],
+): boolean {
+  return currentIds.some(
+    (cid) =>
+      cid === candidate.id ||
+      (Boolean(candidate.buildingId) && cid === candidate.buildingId) ||
+      (Boolean(candidate.imId) && cid === candidate.imId),
+  );
+}
+
+export interface MergeAddedDealResult {
   nextIds: string[];
   addedId: string | null;
   alreadyIncluded: boolean;
+  requiresReplacement: boolean;
+  unresolved: boolean;
+  candidateDealId: string | null;
   matchedTitle?: string;
-  evictedId?: string | null;
-} {
+  evictedId: null;
+}
+
+export function mergeAddedDealId(
+  currentIds: string[],
+  addDealId: string,
+  availableDeals: Array<{
+    id: string;
+    buildingId?: string | null;
+    imId?: string | null;
+    title?: string;
+  }>,
+  maxFeatured = MAX_NEWSLETTER_FEATURED_DEALS,
+): MergeAddedDealResult {
   const clean = (addDealId ?? "").trim();
   if (!clean) {
-    return { nextIds: currentIds, addedId: null, alreadyIncluded: false, evictedId: null };
+    return {
+      nextIds: currentIds,
+      addedId: null,
+      alreadyIncluded: false,
+      requiresReplacement: false,
+      unresolved: false,
+      candidateDealId: null,
+      evictedId: null,
+    };
   }
-  const matched = availableDeals.find(
-    (d) => d.id === clean || d.buildingId === clean,
-  );
-  const targetId = matched ? matched.id : clean;
-  const matchedTitle = matched?.title;
 
-  if (currentIds.includes(targetId)) {
+  const matched = matchCandidateDeal(clean, availableDeals);
+  if (!matched) {
+    return {
+      nextIds: currentIds,
+      addedId: null,
+      alreadyIncluded: false,
+      requiresReplacement: false,
+      unresolved: true,
+      candidateDealId: null,
+      evictedId: null,
+    };
+  }
+
+  const targetId = matched.id;
+  const matchedTitle = matched.title;
+
+  if (isCandidateAlreadySelected(matched, currentIds)) {
     return {
       nextIds: currentIds,
       addedId: targetId,
       alreadyIncluded: true,
+      requiresReplacement: false,
+      unresolved: false,
+      candidateDealId: targetId,
       matchedTitle,
       evictedId: null,
     };
   }
 
-  const evictedId =
-    currentIds.length >= maxFeatured ? currentIds[maxFeatured - 1] ?? null : null;
-  const nextIds =
-    currentIds.length >= maxFeatured
-      ? [targetId, ...currentIds.slice(0, maxFeatured - 1)]
-      : [...currentIds, targetId];
+  if (currentIds.length >= maxFeatured) {
+    return {
+      nextIds: currentIds,
+      addedId: null,
+      alreadyIncluded: false,
+      requiresReplacement: true,
+      unresolved: false,
+      candidateDealId: targetId,
+      matchedTitle,
+      evictedId: null,
+    };
+  }
 
   return {
-    nextIds,
+    nextIds: [...currentIds, targetId],
     addedId: targetId,
     alreadyIncluded: false,
+    requiresReplacement: false,
+    unresolved: false,
+    candidateDealId: targetId,
     matchedTitle,
-    evictedId,
+    evictedId: null,
   };
+}
+
+export interface PlannedFeaturedDealAdditions<T extends CandidateDealLike> {
+  kind: "noop" | "already_included" | "unresolved" | "added" | "requires_replacement";
+  nextIds: string[];
+  incomingDeals: T[];
+  alreadyIncludedDeals: T[];
+  unresolvedIds: string[];
+}
+
+export function planFeaturedDealAdditions<T extends CandidateDealLike>(
+  currentIds: string[],
+  requestedIds: readonly string[],
+  availableDeals: readonly T[],
+  maxFeatured = MAX_NEWSLETTER_FEATURED_DEALS,
+): PlannedFeaturedDealAdditions<T> {
+  const cleanedRequests = requestedIds.map((r) => (r ?? "").trim()).filter(Boolean);
+  if (cleanedRequests.length === 0) {
+    return {
+      kind: "noop",
+      nextIds: currentIds,
+      incomingDeals: [],
+      alreadyIncludedDeals: [],
+      unresolvedIds: [],
+    };
+  }
+
+  const unresolvedIds: string[] = [];
+  const alreadyIncludedDeals: T[] = [];
+  const incomingDeals: T[] = [];
+  const seenIncomingIds = new Set<string>();
+  const seenAlreadyIds = new Set<string>();
+
+  for (const rawId of cleanedRequests) {
+    const matched = matchCandidateDeal(rawId, availableDeals);
+    if (!matched) {
+      if (!unresolvedIds.includes(rawId)) unresolvedIds.push(rawId);
+      continue;
+    }
+    if (isCandidateAlreadySelected(matched, currentIds)) {
+      if (!seenAlreadyIds.has(matched.id)) {
+        seenAlreadyIds.add(matched.id);
+        alreadyIncludedDeals.push(matched);
+      }
+      continue;
+    }
+    if (!seenIncomingIds.has(matched.id)) {
+      seenIncomingIds.add(matched.id);
+      incomingDeals.push(matched);
+    }
+  }
+
+  if (incomingDeals.length === 0) {
+    if (unresolvedIds.length > 0) {
+      return {
+        kind: "unresolved",
+        nextIds: currentIds,
+        incomingDeals: [],
+        alreadyIncludedDeals,
+        unresolvedIds,
+      };
+    }
+    return {
+      kind: alreadyIncludedDeals.length > 0 ? "already_included" : "noop",
+      nextIds: currentIds,
+      incomingDeals: [],
+      alreadyIncludedDeals,
+      unresolvedIds: [],
+    };
+  }
+
+  const remainingSlots = Math.max(0, maxFeatured - currentIds.length);
+  if (unresolvedIds.length === 0 && incomingDeals.length <= remainingSlots) {
+    return {
+      kind: "added",
+      nextIds: [...currentIds, ...incomingDeals.map((d) => d.id)],
+      incomingDeals,
+      alreadyIncludedDeals,
+      unresolvedIds: [],
+    };
+  }
+
+  return {
+    kind: "requires_replacement",
+    nextIds: currentIds,
+    incomingDeals,
+    alreadyIncludedDeals,
+    unresolvedIds,
+  };
+}
+
+export interface PendingDealReplacementState {
+  incomingDeals: AssignableDealItem[];
+  selectedIncomingId: string;
+  snapshotIds: string[];
+  snapshotComments: Record<string, string>;
+  snapshotSavedAt: string | null;
+  selectedEvictId: string | null;
+  unresolvedIds: string[];
+  conflictNotice: string | null;
+  source: "url" | "manual";
 }
 
 export function useNewsletterStudioDraftState() {
@@ -309,6 +501,17 @@ export function useNewsletterStudioDraftState() {
     setTodayStr(todayKst());
   }, []);
   const [sendDisabled, setSendDisabled] = useState<boolean>(false);
+  const [subscribersLoading, setSubscribersLoading] = useState<boolean>(
+    () => typeof fetch !== "undefined",
+  );
+  const [subscribersLoadError, setSubscribersLoadError] = useState<string | null>(null);
+  const [userExplicitlyChoseWebOnly, setUserExplicitlyChoseWebOnly] = useState<boolean>(false);
+  const [isDealsCatalogLoaded, setIsDealsCatalogLoaded] = useState<boolean>(
+    () => typeof fetch === "undefined",
+  );
+  const [pendingDealReplacement, setPendingDealReplacement] =
+    useState<PendingDealReplacementState | null>(null);
+  const replaceConfirmLockRef = useRef<boolean>(false);
   const [statusBanner, setStatusBanner] = useState<StatusBannerState | null>(null);
   const [pendingDeleteEdition, setPendingDeleteEdition] = useState<SavedEditionSummary | null>(
     null,
@@ -345,8 +548,11 @@ export function useNewsletterStudioDraftState() {
   const initialNewParamRef = useRef<boolean>(isNewParam);
   const hasHandledNewQueryRef = useRef<boolean>(isNewParam);
   const handledAddDealIdRef = useRef<string | null>(null);
+  const handledQueryDealsRef = useRef<string | null>(null);
   const selectedDealIdsRef = useRef<string[]>(selectedDealIds);
   selectedDealIdsRef.current = selectedDealIds;
+  const dealCommentsRef = useRef<Record<string, string>>(dealComments);
+  dealCommentsRef.current = dealComments;
 
   const syncUrlParams = useCallback(
     (
@@ -408,6 +614,8 @@ export function useNewsletterStudioDraftState() {
         setRegionFocus("");
         lastSyncedRegionFocusRef.current = "";
         setSendMode("now");
+        setUserExplicitlyChoseWebOnly(false);
+        userSelectedSendModeRef.current = false;
         setMarketTemp(null);
         setToneStance("neutral");
         setShowMarketTempBadge(false);
@@ -465,6 +673,14 @@ export function useNewsletterStudioDraftState() {
       if (data.targetSegment) setTargetSegment(data.targetSegment);
       if (data.selectedDealIds) setSelectedDealIds(data.selectedDealIds);
       if (data.dealComments) setDealComments(data.dealComments);
+      if (parsed.sendMode === "web_only") {
+        setSendMode("web_only");
+        setUserExplicitlyChoseWebOnly(true);
+        userSelectedSendModeRef.current = true;
+      } else if (parsed.sendMode === "schedule_0830" || parsed.sendMode === "now") {
+        setSendMode(parsed.sendMode);
+        setUserExplicitlyChoseWebOnly(false);
+      }
       if (data.preferredPrefs) {
         setPreferredRegions(data.preferredPrefs.preferredRegions);
         setPreferredChannels(data.preferredPrefs.preferredChannels);
@@ -732,6 +948,8 @@ export function useNewsletterStudioDraftState() {
     ) => {
       bumpEditionGeneration();
       userSelectedSendModeRef.current = false;
+      setUserExplicitlyChoseWebOnly(false);
+      setPendingDealReplacement(null);
       const targetSlotKey = makeSlotStorageKey(
         ed.id,
         ed.cadence ?? "monthly",
@@ -1199,7 +1417,11 @@ export function useNewsletterStudioDraftState() {
     }
 
     async function loadInitialWorkspace() {
-      if (typeof fetch === "undefined") return;
+      if (typeof fetch === "undefined") {
+        setSubscribersLoading(false);
+        setIsDealsCatalogLoaded(true);
+        return;
+      }
       const resetEditorFieldsToBlank = () => {
         restoredLocalIssuesRef.current = false;
         hydratedSlotKeyRef.current = null;
@@ -1213,6 +1435,8 @@ export function useNewsletterStudioDraftState() {
         setRegionFocus("");
         lastSyncedRegionFocusRef.current = "";
         setSendMode("now");
+        setUserExplicitlyChoseWebOnly(false);
+        userSelectedSendModeRef.current = false;
         setMarketTemp(null);
         setToneStance("neutral");
         setShowMarketTempBadge(false);
@@ -1259,11 +1483,16 @@ export function useNewsletterStudioDraftState() {
           return;
         }
 
-        if (editionsRes && !editionsRes.ok && editionsRes.status !== 404) {
+        if (!editionsRes) {
+          setSubscribersLoadError("수신 대상을 확인하지 못했어요");
+        } else if (!editionsRes.ok && editionsRes.status !== 404) {
+          setSubscribersLoadError("수신 대상을 확인하지 못했어요");
           setStatusBanner({
             tone: "error",
             message: "뉴스레터 목록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.",
           });
+        } else {
+          setSubscribersLoadError(null);
         }
 
         if (editionsRes && editionsRes.ok) {
@@ -1327,12 +1556,15 @@ export function useNewsletterStudioDraftState() {
             const parsedSegEligible = parseSegRecord(edJson.segmentEligibleCounts);
             if (parsedSegEligible) setSegmentEligibleCounts(parsedSegEligible);
             const bootstrapMeta = edJson.meta as { sendEnabled?: unknown } | undefined;
+            const bootstrapRt = edJson.sendRuntimeStatus as { sendEnabled?: unknown } | undefined;
             const bootstrapSendEnabled =
-              typeof bootstrapMeta?.sendEnabled === "boolean"
-                ? bootstrapMeta.sendEnabled
-                : typeof edJson.sendEnabled === "boolean"
-                ? edJson.sendEnabled
-                : undefined;
+              typeof bootstrapRt?.sendEnabled === "boolean"
+                ? bootstrapRt.sendEnabled
+                : typeof bootstrapMeta?.sendEnabled === "boolean"
+                  ? bootstrapMeta.sendEnabled
+                  : typeof edJson.sendEnabled === "boolean"
+                    ? edJson.sendEnabled
+                    : undefined;
             if (typeof bootstrapSendEnabled === "boolean") {
               setSendDisabled(!bootstrapSendEnabled);
             }
@@ -1651,6 +1883,7 @@ export function useNewsletterStudioDraftState() {
         }
       } catch {
         if (mounted) {
+          setSubscribersLoadError("수신 대상을 확인하지 못했어요");
           setStatusBanner({
             tone: "error",
             message: "초기 데이터를 불러오는 중 오류가 발생했어요. 로컬 작성 내용은 안전하게 유지됩니다.",
@@ -1659,6 +1892,8 @@ export function useNewsletterStudioDraftState() {
       } finally {
         if (mounted) {
           hydratedRef.current = true;
+          setSubscribersLoading(false);
+          setIsDealsCatalogLoaded(true);
           setIsWorkspaceHydrated(true);
         }
       }
@@ -1699,6 +1934,255 @@ export function useNewsletterStudioDraftState() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [urlEditionId, urlCadence, editions]);
 
+  const readCurrentStoredSlotSnapshot = useCallback(() => {
+    if (typeof window === "undefined") return null;
+    try {
+      const activeScopeUid = resolveNewsletterScopeUid(
+        brokerId,
+        brokerSlug,
+        scopeUidRef.current,
+      );
+      const slotKey = makeSlotStorageKey(editionId, cadence, effectiveSlotSlug);
+      return readScopedWorkspaceJson<Record<string, unknown> | null>(
+        slotKey,
+        activeScopeUid,
+        null,
+      );
+    } catch {
+      return null;
+    }
+  }, [brokerId, brokerSlug, cadence, editionId, effectiveSlotSlug]);
+
+  const cleanDealParamsFromUrl = useCallback(
+    (keysToDelete: readonly ("addDealId" | "deals")[]) => {
+      try {
+        const baseSearch =
+          (typeof window !== "undefined" && window.location.search) ||
+          searchParams?.toString?.() ||
+          "";
+        const params = new URLSearchParams(baseSearch);
+        let changed = false;
+        for (const k of keysToDelete) {
+          if (params.has(k)) {
+            params.delete(k);
+            changed = true;
+          }
+        }
+        const qs = params.toString();
+        const nextUrl = qs ? `${pathname}?${qs}` : pathname;
+        router?.replace?.(nextUrl);
+        if (
+          changed &&
+          typeof window !== "undefined" &&
+          typeof window.history?.replaceState === "function"
+        ) {
+          window.history.replaceState(window.history.state, "", nextUrl);
+        }
+      } catch {
+        // ignore router mock edge cases
+      }
+    },
+    [pathname, router, searchParams],
+  );
+
+  const requestDealAddition = useCallback(
+    (requestedIds: readonly string[], source: "url" | "manual" = "manual") => {
+      const currentIds = selectedDealIdsRef.current;
+      const plan = planFeaturedDealAdditions(
+        currentIds,
+        requestedIds,
+        deals,
+        MAX_NEWSLETTER_FEATURED_DEALS,
+      );
+
+      if (plan.kind === "noop") return plan;
+
+      if (plan.kind === "already_included") {
+        setActiveStep("content");
+        setStatusBanner({
+          tone: "success",
+          message: "✓ 해당 딜카드는 이미 이번 호 추천 매물에 포함되어 있습니다.",
+        });
+        return plan;
+      }
+
+      if (plan.kind === "unresolved") {
+        setActiveStep("content");
+        setStatusBanner({
+          tone: "warning",
+          message:
+            "요청한 매물을 현재 등록 매물 목록에서 확인하지 못해 기존 추천 매물 구성을 그대로 유지했습니다.",
+        });
+        return plan;
+      }
+
+      if (plan.kind === "added") {
+        setSelectedDealIds(plan.nextIds);
+        persistLocalDraft({ selectedDealIds: plan.nextIds });
+        setActiveStep("content");
+        setStatusBanner({
+          tone: "success",
+          message: "✓ 선택한 딜카드를 이번 호 추천 매물에 담았습니다.",
+        });
+        return plan;
+      }
+
+      const storedSlot = readCurrentStoredSlotSnapshot();
+      const snapshotSavedAt =
+        storedSlot && typeof storedSlot.savedAt === "string" ? storedSlot.savedAt : null;
+      setActiveStep("content");
+      setPendingDealReplacement({
+        incomingDeals: plan.incomingDeals,
+        selectedIncomingId: plan.incomingDeals[0]?.id ?? "",
+        snapshotIds: [...currentIds],
+        snapshotComments: { ...dealCommentsRef.current },
+        snapshotSavedAt,
+        selectedEvictId: null,
+        unresolvedIds: plan.unresolvedIds,
+        conflictNotice: null,
+        source,
+      });
+      return plan;
+    },
+    [deals, persistLocalDraft, readCurrentStoredSlotSnapshot],
+  );
+
+  const selectDealReplacementTarget = useCallback((evictDealId: string) => {
+    setPendingDealReplacement((prev) =>
+      prev ? { ...prev, selectedEvictId: evictDealId, conflictNotice: null } : null,
+    );
+  }, []);
+
+  const selectDealReplacementIncoming = useCallback((incomingDealId: string) => {
+    setPendingDealReplacement((prev) =>
+      prev ? { ...prev, selectedIncomingId: incomingDealId, conflictNotice: null } : null,
+    );
+  }, []);
+
+  const cancelDealReplacement = useCallback(() => {
+    replaceConfirmLockRef.current = false;
+    setPendingDealReplacement(null);
+  }, []);
+
+  useEffect(() => {
+    if (!pendingDealReplacement || typeof window === "undefined") return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        cancelDealReplacement();
+      }
+    };
+    const onPopState = () => {
+      cancelDealReplacement();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("popstate", onPopState);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("popstate", onPopState);
+    };
+  }, [cancelDealReplacement, pendingDealReplacement]);
+
+  const confirmDealReplacement = useCallback((): boolean => {
+    const pending = pendingDealReplacement;
+    if (!pending || replaceConfirmLockRef.current) return false;
+    const incomingDeal =
+      pending.incomingDeals.find((d) => d.id === pending.selectedIncomingId) ??
+      pending.incomingDeals[0];
+    if (!incomingDeal) return false;
+
+    replaceConfirmLockRef.current = true;
+    try {
+      const currentIds = selectedDealIdsRef.current;
+      const storedSlot = readCurrentStoredSlotSnapshot();
+      const storedIds =
+        storedSlot && Array.isArray(storedSlot.selectedDealIds)
+          ? storedSlot.selectedDealIds.filter((v): v is string => typeof v === "string")
+          : null;
+      const storedSavedAt =
+        storedSlot && typeof storedSlot.savedAt === "string" ? storedSlot.savedAt : null;
+      const storedComments: Record<string, string> | null =
+        storedSlot && storedSlot.dealComments && typeof storedSlot.dealComments === "object"
+          ? Object.fromEntries(
+              Object.entries(storedSlot.dealComments as Record<string, unknown>).filter(
+                (entry): entry is [string, string] => typeof entry[1] === "string",
+              ),
+            )
+          : null;
+
+      const inMemoryChanged =
+        JSON.stringify(currentIds) !== JSON.stringify(pending.snapshotIds);
+      const crossTabStoredChanged =
+        (storedIds !== null &&
+          JSON.stringify(storedIds) !== JSON.stringify(pending.snapshotIds)) ||
+        (storedSavedAt !== null &&
+          pending.snapshotSavedAt !== null &&
+          storedSavedAt !== pending.snapshotSavedAt);
+
+      if (inMemoryChanged || crossTabStoredChanged) {
+        const latestIds = crossTabStoredChanged && storedIds ? storedIds : currentIds;
+        const latestComments =
+          crossTabStoredChanged && storedComments ? storedComments : dealCommentsRef.current;
+        if (crossTabStoredChanged && storedIds) {
+          setSelectedDealIds(storedIds);
+          if (storedComments) setDealComments(storedComments);
+        }
+        if (isCandidateAlreadySelected(incomingDeal, latestIds)) {
+          setPendingDealReplacement(null);
+          setStatusBanner({
+            tone: "info",
+            message: "다른 탭에서 이미 해당 매물이 반영되어 중복 추가하지 않았습니다.",
+          });
+          return false;
+        }
+        setPendingDealReplacement({
+          ...pending,
+          snapshotIds: [...latestIds],
+          snapshotComments: { ...latestComments },
+          snapshotSavedAt: storedSavedAt,
+          selectedEvictId: null,
+          conflictNotice:
+            "다른 탭에서 추천 매물 구성이 변경되었습니다. 최신 목록을 확인한 뒤 바꿀 매물을 다시 선택해 주세요.",
+        });
+        return false;
+      }
+
+      const needsEviction = currentIds.length >= MAX_NEWSLETTER_FEATURED_DEALS;
+      if (needsEviction && (!pending.selectedEvictId || !currentIds.includes(pending.selectedEvictId))) {
+        return false;
+      }
+
+      const nextIds =
+        pending.selectedEvictId && currentIds.includes(pending.selectedEvictId)
+          ? currentIds.map((id) => (id === pending.selectedEvictId ? incomingDeal.id : id))
+          : [...currentIds, incomingDeal.id].slice(0, MAX_NEWSLETTER_FEATURED_DEALS);
+
+      const nextComments = { ...dealCommentsRef.current };
+      if (pending.selectedEvictId) {
+        delete nextComments[pending.selectedEvictId];
+      }
+      delete nextComments[incomingDeal.id];
+
+      const evictedDeal = pending.selectedEvictId
+        ? matchCandidateDeal(pending.selectedEvictId, deals)
+        : null;
+
+      setSelectedDealIds(nextIds);
+      setDealComments(nextComments);
+      setPendingDealReplacement(null);
+      persistLocalDraft({ selectedDealIds: nextIds, dealComments: nextComments });
+      setStatusBanner({
+        tone: "success",
+        message: evictedDeal?.title
+          ? `✓ ${evictedDeal.title} 대신 ${incomingDeal.title} 매물을 추천 매물에 담았습니다.`
+          : `✓ ${incomingDeal.title} 매물을 추천 매물에 담았습니다.`,
+      });
+      return true;
+    } finally {
+      replaceConfirmLockRef.current = false;
+    }
+  }, [deals, pendingDealReplacement, persistLocalDraft, readCurrentStoredSlotSnapshot]);
+
   useEffect(() => {
     if (!isWorkspaceHydrated || appliedInitialParamsRef.current) return;
     appliedInitialParamsRef.current = true;
@@ -1706,9 +2190,6 @@ export function useNewsletterStudioDraftState() {
     let cancelled = false;
     queueMicrotask(() => {
       if (cancelled) return;
-      if (action.dealIds.length > 0) {
-        setSelectedDealIds((prev) => Array.from(new Set([...action.dealIds, ...prev])));
-      }
       if (action.insightsTab) {
         setInsightsTab(action.insightsTab);
         setActiveStep("history");
@@ -1721,7 +2202,27 @@ export function useNewsletterStudioDraftState() {
   }, [isWorkspaceHydrated, searchParams]);
 
   useEffect(() => {
-    if (!isWorkspaceHydrated) return;
+    if (!isWorkspaceHydrated || !isDealsCatalogLoaded) return;
+    if (
+      urlEditionId &&
+      editions.some((e) => e.id === urlEditionId) &&
+      lastSyncedEditionQueryRef.current !== urlEditionId
+    ) {
+      return;
+    }
+    const rawDealsParam = (searchParams?.get?.("deals") ?? "").trim();
+    if (!rawDealsParam) {
+      handledQueryDealsRef.current = null;
+    } else if (handledQueryDealsRef.current !== rawDealsParam) {
+      handledQueryDealsRef.current = rawDealsParam;
+      const requested = rawDealsParam
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      requestDealAddition(requested, "url");
+      cleanDealParamsFromUrl(["deals"]);
+    }
+
     const rawAddDealId = searchParams?.get?.("addDealId") ?? "";
     const cleanAddDealId = rawAddDealId.trim();
     if (!cleanAddDealId) {
@@ -1731,34 +2232,115 @@ export function useNewsletterStudioDraftState() {
     if (handledAddDealIdRef.current === cleanAddDealId) return;
     handledAddDealIdRef.current = cleanAddDealId;
 
-    const res = mergeAddedDealId(selectedDealIdsRef.current, cleanAddDealId, deals);
-    if (!res.addedId) return;
-
-    setSelectedDealIds(res.nextIds);
-    persistLocalDraft({ selectedDealIds: res.nextIds });
-    setActiveStep("content");
-    setStatusBanner({
-      tone: res.evictedId ? "info" : "success",
-      message: res.alreadyIncluded
-        ? "✓ 해당 딜카드는 이미 이번 호 추천 매물에 포함되어 있습니다."
-        : res.evictedId
-          ? "⚠ 추천 매물 6건 한도가 차서 기존 마지막 매물 대신 새 매물을 담았습니다. 아래 목록에서 구성을 조정할 수 있어요."
-          : "✓ 선택한 딜카드를 이번 호 추천 매물에 담았습니다.",
-    });
-
-    try {
-      const baseSearch =
-        searchParams?.toString?.() ||
-        (typeof window !== "undefined" ? window.location.search : "");
-      const params = new URLSearchParams(baseSearch);
-      params.delete("addDealId");
-      const qs = params.toString();
-      router?.replace?.(qs ? `${pathname}?${qs}` : pathname);
-    } catch {
-      // ignore router mock edge cases
-    }
+    requestDealAddition([cleanAddDealId], "url");
+    cleanDealParamsFromUrl(["addDealId"]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams, isWorkspaceHydrated, deals]);
+  }, [
+    searchParams,
+    isWorkspaceHydrated,
+    isDealsCatalogLoaded,
+    deals,
+    urlEditionId,
+    editions,
+  ]);
+
+  // UX-12: 모든 진입 경로(?step=send 직접 진입, 탭 전환, 초안 복원, 대상 세그먼트 변경)에서
+  // 수신 가능 0명 또는 발송 중지 상태일 때 유효 선택을 web_only로 일관 동기화하고, 복구 시 자동 승격하지 않는다.
+  useEffect(() => {
+    if (subscribersLoading || subscribersLoadError) return;
+    const audienceCount = segmentCounts ? segmentCounts[targetSegment] : subscriberCount;
+    const eligibleCount = segmentEligibleCounts
+      ? segmentEligibleCounts[targetSegment]
+      : audienceCount;
+    const decision = resolveNewsletterSendDecision({
+      desiredMode: sendMode,
+      userExplicitlyChoseWebOnly,
+      subscribersLoading,
+      subscribersLoadError,
+      subscriberCount,
+      selectedAudienceCount: audienceCount,
+      eligibleAudienceCount: eligibleCount,
+      sendDisabled,
+    });
+    if (
+      (decision.emailBlockReason === "zero_recipients" ||
+        decision.emailBlockReason === "paused" ||
+        decision.emailBlockReason === "provider_unconfigured") &&
+      sendMode !== "web_only"
+    ) {
+      setSendMode("web_only");
+    }
+  }, [
+    subscribersLoading,
+    subscribersLoadError,
+    segmentCounts,
+    segmentEligibleCounts,
+    targetSegment,
+    subscriberCount,
+    sendDisabled,
+    sendMode,
+    userExplicitlyChoseWebOnly,
+  ]);
+
+  const reloadSubscriberEligibility = useCallback(async () => {
+    if (typeof fetch === "undefined") return;
+    setSubscribersLoading(true);
+    setSubscribersLoadError(null);
+    try {
+      const res = await fetch("/api/magazine/editions?broker_id=me&type=all&limit=50", {
+        cache: "no-store",
+      });
+      if (!res.ok && res.status !== 404) {
+        setSubscribersLoadError("수신 대상을 확인하지 못했어요");
+        return;
+      }
+      const edJson = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+      if (!edJson || typeof edJson !== "object") {
+        setSubscribersLoadError("수신 대상을 확인하지 못했어요");
+        return;
+      }
+      if (typeof edJson.subscriberCount === "number") {
+        setSubscriberCount(edJson.subscriberCount);
+      }
+      if (typeof edJson.highInterestCount === "number") {
+        setHighInterestCount(edJson.highInterestCount);
+      }
+      const parseSeg = (rawSeg: unknown) => {
+        if (!rawSeg || typeof rawSeg !== "object") return null;
+        const rec = rawSeg as Record<string, unknown>;
+        if (
+          typeof rec.all === "number" &&
+          typeof rec.buyer === "number" &&
+          typeof rec.seller === "number"
+        ) {
+          return { all: rec.all, buyer: rec.buyer, seller: rec.seller };
+        }
+        return null;
+      };
+      const parsedSeg = parseSeg(edJson.segmentCounts);
+      if (parsedSeg) setSegmentCounts(parsedSeg);
+      const parsedElig = parseSeg(edJson.segmentEligibleCounts);
+      if (parsedElig) setSegmentEligibleCounts(parsedElig);
+      const meta = edJson.meta as { sendEnabled?: unknown } | undefined;
+      const rt = edJson.sendRuntimeStatus as { sendEnabled?: unknown } | undefined;
+      const rawEnabled =
+        typeof rt?.sendEnabled === "boolean"
+          ? rt.sendEnabled
+          : typeof meta?.sendEnabled === "boolean"
+            ? meta.sendEnabled
+            : typeof edJson.sendEnabled === "boolean"
+              ? edJson.sendEnabled
+              : undefined;
+      if (typeof rawEnabled === "boolean") {
+        setSendDisabled(!rawEnabled);
+      }
+      setSubscribersLoadError(null);
+    } catch {
+      setSubscribersLoadError("수신 대상을 확인하지 못했어요");
+    } finally {
+      setSubscribersLoading(false);
+    }
+  }, []);
 
   const handleChangeActiveIssueIndex = useCallback(
     (nextIndex: number) => {
@@ -1846,6 +2428,8 @@ export function useNewsletterStudioDraftState() {
     (overrideCadence?: NewsletterCadence) => {
       bumpEditionGeneration();
       userSelectedSendModeRef.current = false;
+      setUserExplicitlyChoseWebOnly(false);
+      setPendingDealReplacement(null);
       setPendingLocalDraftRestore(null);
       persistCurrentSlotIfDirty();
       const nextCadence = overrideCadence ?? cadence;
@@ -2553,6 +3137,20 @@ export function useNewsletterStudioDraftState() {
     setInsightsTab,
     todayStr,
     sendDisabled,
+    setSendDisabled,
+    subscribersLoading,
+    subscribersLoadError,
+    setSubscribersLoadError,
+    reloadSubscriberEligibility,
+    userExplicitlyChoseWebOnly,
+    setUserExplicitlyChoseWebOnly,
+    isDealsCatalogLoaded,
+    pendingDealReplacement,
+    requestDealAddition,
+    selectDealReplacementTarget,
+    selectDealReplacementIncoming,
+    confirmDealReplacement,
+    cancelDealReplacement,
     statusBanner,
     setStatusBanner,
     pendingDeleteEdition,

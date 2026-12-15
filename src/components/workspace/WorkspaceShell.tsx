@@ -3,7 +3,8 @@
 import React, { useState, useEffect, useCallback, useRef, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Menu, RefreshCw, X } from "lucide-react";
+import { Check, Menu, RefreshCw, X } from "lucide-react";
+import { useSeniorHelp } from "@/components/help/SeniorHelpContext";
 import { WorkspaceBottomNav, DEFAULT_WORKSPACE_TABS } from "./WorkspaceBottomNav";
 import { SAVE_STATE_LABELS, formatRelativeKo, type HonestSaveState } from "@/lib/ux/lexicon";
 import { WORKSPACE_IDENTITY, type WorkspaceServiceId } from "@/lib/ux/workspace-identity";
@@ -203,6 +204,24 @@ const WORKSPACE_DEFAULT_EDITOR_TITLES: Record<
   common: "내용 입력",
 };
 
+function getTopbarMenuFocusableItems(menuEl: HTMLElement | null): HTMLElement[] {
+  if (!menuEl) return [];
+  const nodes = Array.from(
+    menuEl.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    ),
+  );
+  return nodes.filter((el) => {
+    if (el.hasAttribute("disabled")) return false;
+    if (el.closest("[hidden], [aria-hidden='true']")) return false;
+    if (typeof window !== "undefined" && typeof window.getComputedStyle === "function") {
+      const cs = window.getComputedStyle(el);
+      if (cs.display === "none" || cs.visibility === "hidden") return false;
+    }
+    return true;
+  });
+}
+
 export function WorkspaceShell({
   workspace,
   listTitle = "목록 선택",
@@ -330,13 +349,36 @@ export function WorkspaceShell({
   } | null>(null);
   const topbarRef = useRef<HTMLElement | null>(null);
   const topbarOverflowMenuBtnRef = useRef<HTMLButtonElement | null>(null);
+  const topbarOverflowMenuRef = useRef<HTMLDivElement | null>(null);
+  const workspaceBodyRef = useRef<HTMLDivElement | null>(null);
   const [topbarCollapseTier, setTopbarCollapseTier] = useState<0 | 1 | 2>(0);
+  const lastTopbarEvalInputsRef = useRef<{
+    vw: number;
+    scale: string;
+    compact: boolean;
+  } | null>(null);
   const [isTopbarMenuOpen, setIsTopbarMenuOpen] = useState(false);
   const editorScrollRef = useRef<HTMLDivElement | null>(null);
+  const previewScrollRef = useRef<HTMLDivElement | null>(null);
+  const listHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const editorHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const previewDrawerAsideRef = useRef<HTMLElement | null>(null);
   const previewDrawerHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const drawerTriggerRef = useRef<HTMLElement | null>(null);
   const mobileEditorTabBtnRef = useRef<HTMLButtonElement | null>(null);
+  const suppressMenuClickFromEnterRef = useRef(false);
+  const pendingDestinationHeadingFocusRef = useRef(false);
+  const scrollLockSnapshotRef = useRef<{
+    bodyOverflow: string;
+    htmlOverflow: string;
+    editorOverflow: string;
+    editorScrollTop: number;
+    listOverflow: string;
+    listScrollTop: number;
+    previewOverflow: string;
+    previewScrollTop: number;
+  } | null>(null);
+  const { isDrawerOpen: isSeniorHelpDrawerOpen } = useSeniorHelp();
   const mobileKeyboardSafeZone = useMobileKeyboardSafeZone();
   const [viewportMetrics, setViewportMetrics] = useState<{ width: number; height: number }>({
     width: 1280,
@@ -496,24 +538,41 @@ export function WorkspaceShell({
   useEffect(() => {
     if (typeof window === "undefined") return;
     const evaluateTopbar = () => {
-      const vw = window.innerWidth || 1280;
+      const vw = Math.round(window.innerWidth || 1280);
       const isXlarge = currentFontScale === "xlarge";
       const isLarge = currentFontScale === "large" || isXlarge;
-      let nextTier: 0 | 1 | 2 = 0;
+      let baseTier: 0 | 1 | 2 = 0;
       if (
         isCompactEditorLayout ||
         (vw < 420 && isXlarge) ||
         (vw >= 640 && vw < 1160 && isLarge)
       ) {
-        nextTier = 2;
+        baseTier = 2;
       } else if ((vw >= 640 && vw < 960) || (vw >= 640 && vw < 1360 && isXlarge)) {
-        nextTier = 1;
+        baseTier = 1;
       }
+      const prevInputs = lastTopbarEvalInputsRef.current;
+      const inputsChanged =
+        !prevInputs ||
+        prevInputs.vw !== vw ||
+        prevInputs.scale !== currentFontScale ||
+        prevInputs.compact !== isCompactEditorLayout;
+      lastTopbarEvalInputsRef.current = {
+        vw,
+        scale: currentFontScale,
+        compact: isCompactEditorLayout,
+      };
       const headerEl = topbarRef.current;
-      if (headerEl && headerEl.scrollWidth > headerEl.clientWidth + 2 && nextTier < 2) {
-        nextTier = (nextTier + 1) as 1 | 2;
-      }
-      setTopbarCollapseTier(nextTier);
+      const overflows = Boolean(
+        headerEl && headerEl.scrollWidth > headerEl.clientWidth + 2,
+      );
+      setTopbarCollapseTier((prevTier) => {
+        const floor = (inputsChanged ? baseTier : Math.max(prevTier, baseTier)) as 0 | 1 | 2;
+        if (overflows && floor < 2) {
+          return (floor + 1) as 1 | 2;
+        }
+        return floor;
+      });
     };
     evaluateTopbar();
     let ro: ResizeObserver | null = null;
@@ -528,18 +587,344 @@ export function WorkspaceShell({
     };
   }, [currentFontScale, isCompactEditorLayout]);
 
+  const isTopbarLinkActive = useCallback(
+    (link: (typeof WS_TOPBAR_LINKS)[number]): boolean => {
+      if (workspace !== "common") {
+        return link.id === workspace;
+      }
+      if (link.id === "home") {
+        return pathname === "/broker";
+      }
+      if (link.id === "magazine") {
+        return (
+          pathname.startsWith("/broker/magazine-editor") ||
+          pathname.startsWith("/broker/w/magazine") ||
+          pathname.startsWith("/broker/w/newsletter")
+        );
+      }
+      return pathname.startsWith(link.href);
+    },
+    [workspace, pathname],
+  );
+
+  const releaseTopbarMenuLocks = useCallback(() => {
+    if (typeof document === "undefined") return;
+    const snap = scrollLockSnapshotRef.current;
+    if (snap) {
+      document.body.style.overflow = snap.bodyOverflow;
+      document.documentElement.style.overflow = snap.htmlOverflow;
+      if (editorScrollRef.current) {
+        editorScrollRef.current.style.overflowY = snap.editorOverflow;
+        editorScrollRef.current.scrollTop = snap.editorScrollTop;
+      }
+      if (listContainerRef.current) {
+        listContainerRef.current.style.overflowY = snap.listOverflow;
+        listContainerRef.current.scrollTop = snap.listScrollTop;
+      }
+      if (previewScrollRef.current) {
+        previewScrollRef.current.style.overflowY = snap.previewOverflow;
+        previewScrollRef.current.scrollTop = snap.previewScrollTop;
+      }
+      scrollLockSnapshotRef.current = null;
+    }
+    delete document.body.dataset.workspaceMenuScrollLock;
+  }, []);
+
+  const focusDestinationScreenHeading = useCallback(() => {
+    if (typeof document === "undefined") return;
+    const candidates: Array<HTMLElement | null> = [
+      mobileView === "list"
+        ? listHeadingRef.current
+        : mobileView === "preview"
+          ? previewDrawerHeadingRef.current
+          : editorHeadingRef.current,
+      editorHeadingRef.current,
+      listHeadingRef.current,
+      document.querySelector<HTMLElement>(
+        'main h1, [data-testid="workspace-col-editor"] h2, main h2, h1, h2',
+      ),
+    ];
+    for (const el of candidates) {
+      if (!el || !el.isConnected) continue;
+      if (el.closest("[hidden], [aria-hidden='true']")) continue;
+      if (typeof window !== "undefined" && typeof window.getComputedStyle === "function") {
+        const cs = window.getComputedStyle(el);
+        if (cs.display === "none" || cs.visibility === "hidden") continue;
+      }
+      if (!el.hasAttribute("tabindex")) {
+        el.setAttribute("tabindex", "-1");
+      }
+      el.focus({ preventScroll: true });
+      return;
+    }
+  }, [mobileView]);
+
+  const closeTopbarMenu = useCallback(
+    (opts?: { restoreFocus?: boolean; focusDestinationHeading?: boolean }) => {
+      releaseTopbarMenuLocks();
+      setIsTopbarMenuOpen(false);
+      if (opts?.focusDestinationHeading) {
+        pendingDestinationHeadingFocusRef.current = true;
+        if (typeof window !== "undefined") {
+          const runHeadingFocus = () => {
+            if (!pendingDestinationHeadingFocusRef.current) return;
+            pendingDestinationHeadingFocusRef.current = false;
+            focusDestinationScreenHeading();
+          };
+          if (typeof window.requestAnimationFrame === "function") {
+            window.requestAnimationFrame(runHeadingFocus);
+          } else {
+            setTimeout(runHeadingFocus, 0);
+          }
+        }
+        return;
+      }
+      if (opts?.restoreFocus && typeof window !== "undefined") {
+        topbarOverflowMenuBtnRef.current?.focus({ preventScroll: true });
+        const restore = () => {
+          const btn = topbarOverflowMenuBtnRef.current;
+          if (btn && btn.isConnected) {
+            btn.focus({ preventScroll: true });
+          }
+        };
+        if (typeof window.requestAnimationFrame === "function") {
+          window.requestAnimationFrame(restore);
+        } else {
+          setTimeout(restore, 0);
+        }
+      }
+    },
+    [releaseTopbarMenuLocks, focusDestinationScreenHeading],
+  );
+
+  const openTopbarMenu = useCallback(() => {
+    setIsTopbarMenuOpen(true);
+  }, []);
+
+  const handleTopbarMenuBtnToggle = useCallback(() => {
+    if (isTopbarMenuOpen) {
+      closeTopbarMenu({ restoreFocus: true });
+    } else {
+      openTopbarMenu();
+    }
+  }, [isTopbarMenuOpen, closeTopbarMenu, openTopbarMenu]);
+
+  const handleTopbarMenuBtnClick = useCallback(() => {
+    if (suppressMenuClickFromEnterRef.current) {
+      suppressMenuClickFromEnterRef.current = false;
+      return;
+    }
+    handleTopbarMenuBtnToggle();
+  }, [handleTopbarMenuBtnToggle]);
+
+  const handleTopbarMenuBtnKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLButtonElement>) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        suppressMenuClickFromEnterRef.current = true;
+        setTimeout(() => {
+          suppressMenuClickFromEnterRef.current = false;
+        }, 0);
+        handleTopbarMenuBtnToggle();
+      } else if (e.key === "ArrowDown" && !isTopbarMenuOpen) {
+        e.preventDefault();
+        openTopbarMenu();
+      }
+    },
+    [handleTopbarMenuBtnToggle, isTopbarMenuOpen, openTopbarMenu],
+  );
+
   useEffect(() => {
     if (!isTopbarMenuOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        setIsTopbarMenuOpen(false);
-        window.requestAnimationFrame(() => topbarOverflowMenuBtnRef.current?.focus());
+    if (typeof document === "undefined") return;
+
+    if (!scrollLockSnapshotRef.current) {
+      scrollLockSnapshotRef.current = {
+        bodyOverflow: document.body.style.overflow,
+        htmlOverflow: document.documentElement.style.overflow,
+        editorOverflow: editorScrollRef.current?.style.overflowY ?? "",
+        editorScrollTop: editorScrollRef.current?.scrollTop ?? 0,
+        listOverflow: listContainerRef.current?.style.overflowY ?? "",
+        listScrollTop: listContainerRef.current?.scrollTop ?? 0,
+        previewOverflow: previewScrollRef.current?.style.overflowY ?? "",
+        previewScrollTop: previewScrollRef.current?.scrollTop ?? 0,
+      };
+    }
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
+    document.body.dataset.workspaceMenuScrollLock = "true";
+    if (editorScrollRef.current) {
+      editorScrollRef.current.style.overflowY = "hidden";
+    }
+    if (listContainerRef.current) {
+      listContainerRef.current.style.overflowY = "hidden";
+    }
+    if (previewScrollRef.current) {
+      previewScrollRef.current.style.overflowY = "hidden";
+    }
+
+    const focusFirstItem = () => {
+      const menuEl = topbarOverflowMenuRef.current;
+      const items = getTopbarMenuFocusableItems(menuEl);
+      if (items.length > 0) {
+        items[0].focus({ preventScroll: true });
       }
     };
+    focusFirstItem();
+    const rafId =
+      typeof window !== "undefined" && typeof window.requestAnimationFrame === "function"
+        ? window.requestAnimationFrame(() => {
+            const menuEl = topbarOverflowMenuRef.current;
+            if (menuEl && !menuEl.contains(document.activeElement)) {
+              focusFirstItem();
+            }
+          })
+        : null;
+
+    const focusMenuItemAt = (items: HTMLElement[], nextIdx: number) => {
+      const target = items[nextIdx];
+      const menuEl = topbarOverflowMenuRef.current;
+      if (!target) return;
+      target.focus({ preventScroll: true });
+      if (menuEl) {
+        const menuRect = menuEl.getBoundingClientRect();
+        const itemRect = target.getBoundingClientRect();
+        if (menuRect.height > 0 && itemRect.height > 0) {
+          if (itemRect.bottom > menuRect.bottom) {
+            menuEl.scrollTop += itemRect.bottom - menuRect.bottom + 8;
+          } else if (itemRect.top < menuRect.top) {
+            menuEl.scrollTop -= menuRect.top - itemRect.top + 8;
+          }
+        }
+      }
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      const menuEl = topbarOverflowMenuRef.current;
+      if (e.key === "Escape") {
+        if (menuEl?.querySelector('[data-testid="workspace-help-menu"]')) {
+          return;
+        }
+        e.preventDefault();
+        e.stopPropagation();
+        closeTopbarMenu({ restoreFocus: true });
+        return;
+      }
+
+      if (
+        e.key === "Tab" ||
+        e.key === "ArrowDown" ||
+        e.key === "ArrowUp" ||
+        e.key === "Home" ||
+        e.key === "End"
+      ) {
+        const items = getTopbarMenuFocusableItems(menuEl);
+        if (items.length === 0) {
+          e.preventDefault();
+          return;
+        }
+        const active = document.activeElement as HTMLElement | null;
+        const currentIdx = active ? items.indexOf(active) : -1;
+        e.preventDefault();
+
+        if (e.key === "Home") {
+          focusMenuItemAt(items, 0);
+          return;
+        }
+        if (e.key === "End") {
+          focusMenuItemAt(items, items.length - 1);
+          return;
+        }
+        const moveBackward = (e.key === "Tab" && e.shiftKey) || e.key === "ArrowUp";
+        if (moveBackward) {
+          const prevIdx = currentIdx <= 0 ? items.length - 1 : currentIdx - 1;
+          focusMenuItemAt(items, prevIdx);
+        } else {
+          const nextIdx =
+            currentIdx === -1 || currentIdx >= items.length - 1 ? 0 : currentIdx + 1;
+          focusMenuItemAt(items, nextIdx);
+        }
+      }
+    };
+
+    const preventBackgroundScroll = (e: Event) => {
+      const menuEl = topbarOverflowMenuRef.current;
+      if (menuEl && e.target instanceof Node && menuEl.contains(e.target)) {
+        return;
+      }
+      if (e.cancelable) {
+        e.preventDefault();
+      }
+    };
+
+    const onFeedbackOpen = () => {
+      closeTopbarMenu({ restoreFocus: false });
+    };
+
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [isTopbarMenuOpen]);
+    document.addEventListener("wheel", preventBackgroundScroll, { passive: false });
+    document.addEventListener("touchmove", preventBackgroundScroll, { passive: false });
+    if (typeof window !== "undefined") {
+      window.addEventListener("credeal:open-feedback", onFeedbackOpen);
+    }
+    return () => {
+      if (rafId !== null && typeof window !== "undefined") {
+        window.cancelAnimationFrame(rafId);
+      }
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("wheel", preventBackgroundScroll);
+      document.removeEventListener("touchmove", preventBackgroundScroll);
+      if (typeof window !== "undefined") {
+        window.removeEventListener("credeal:open-feedback", onFeedbackOpen);
+      }
+      releaseTopbarMenuLocks();
+    };
+  }, [isTopbarMenuOpen, closeTopbarMenu, releaseTopbarMenuLocks]);
+
+  useEffect(() => {
+    if (topbarCollapseTier === 0 && isTopbarMenuOpen) {
+      closeTopbarMenu({ restoreFocus: false });
+    }
+  }, [topbarCollapseTier, isTopbarMenuOpen, closeTopbarMenu]);
+
+  useEffect(() => {
+    if (isSeniorHelpDrawerOpen && isTopbarMenuOpen) {
+      closeTopbarMenu({ restoreFocus: false });
+    }
+  }, [isSeniorHelpDrawerOpen, isTopbarMenuOpen, closeTopbarMenu]);
+
+  const routeSignature = `${pathname}|${searchParams.toString()}`;
+  const prevRouteSignatureRef = useRef(routeSignature);
+  useEffect(() => {
+    if (prevRouteSignatureRef.current !== routeSignature) {
+      prevRouteSignatureRef.current = routeSignature;
+      releaseTopbarMenuLocks();
+      setIsTopbarMenuOpen(false);
+      if (pendingDestinationHeadingFocusRef.current) {
+        pendingDestinationHeadingFocusRef.current = false;
+        if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+          window.requestAnimationFrame(() => focusDestinationScreenHeading());
+        } else {
+          focusDestinationScreenHeading();
+        }
+      }
+    }
+  }, [routeSignature, releaseTopbarMenuLocks, focusDestinationScreenHeading]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handleHistoryRestore = () => {
+      releaseTopbarMenuLocks();
+      setIsTopbarMenuOpen(false);
+    };
+    window.addEventListener("popstate", handleHistoryRestore);
+    window.addEventListener("pageshow", handleHistoryRestore);
+    return () => {
+      window.removeEventListener("popstate", handleHistoryRestore);
+      window.removeEventListener("pageshow", handleHistoryRestore);
+      releaseTopbarMenuLocks();
+    };
+  }, [releaseTopbarMenuLocks]);
 
   const derivedSelectionAnnouncement = activeBuildingId
     ? selectedLabel
@@ -1104,6 +1489,7 @@ export function WorkspaceShell({
       <div
         data-testid="workspace-shell"
         data-workspace={workspace}
+        data-topbar-menu-open={isTopbarMenuOpen ? "true" : "false"}
         className="flex flex-col h-[100dvh] bg-[#F1F5F9] text-[#0F172A] overflow-hidden"
       >
         {/* ── Aria Live Announcement Region ── */}
@@ -1137,7 +1523,9 @@ export function WorkspaceShell({
                 data-testid="workspace-topbar-menu-btn"
                 aria-haspopup="menu"
                 aria-expanded={isTopbarMenuOpen}
-                onClick={() => setIsTopbarMenuOpen((prev) => !prev)}
+                aria-controls="workspace-topbar-overflow-menu"
+                onClick={handleTopbarMenuBtnClick}
+                onKeyDown={handleTopbarMenuBtnKeyDown}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] rounded-md border border-[#CBD5E1] bg-white hover:bg-slate-50 text-sm font-bold text-[#0F172A] shrink-0 cursor-pointer"
               >
                 {isTopbarMenuOpen ? <X className="h-4 w-4" aria-hidden="true" /> : <Menu className="h-4 w-4" aria-hidden="true" />}
@@ -1151,14 +1539,7 @@ export function WorkspaceShell({
                 className="hidden sm:flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar min-w-0 flex-1 bg-slate-100 p-1 rounded-lg border border-[#CBD5E1] max-w-fit"
               >
                 {WS_TOPBAR_LINKS.map((link) => {
-                  const isActive =
-                    link.id === workspace ||
-                    (link.id === "home" && pathname === "/broker") ||
-                    (link.id === "magazine" &&
-                      (pathname.startsWith("/broker/magazine-editor") ||
-                        pathname.startsWith("/broker/w/magazine") ||
-                        pathname.startsWith("/broker/w/newsletter"))) ||
-                    (link.id !== "home" && pathname.startsWith(link.href));
+                  const isActive = isTopbarLinkActive(link);
                   const badge = link.id !== "home" ? effectiveBadges[link.id as "dealcards" | "im" | "magazine" | "inbox"] : undefined;
 
                   const activeClass =
@@ -1232,7 +1613,9 @@ export function WorkspaceShell({
                     data-testid="workspace-topbar-menu-btn"
                     aria-haspopup="menu"
                     aria-expanded={isTopbarMenuOpen}
-                    onClick={() => setIsTopbarMenuOpen((prev) => !prev)}
+                    aria-controls="workspace-topbar-overflow-menu"
+                    onClick={handleTopbarMenuBtnClick}
+                    onKeyDown={handleTopbarMenuBtnKeyDown}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] rounded-md border border-[#CBD5E1] bg-white hover:bg-slate-50 text-sm font-bold text-[#0F172A] shrink-0 cursor-pointer"
                   >
                     <Menu className="h-4 w-4" aria-hidden="true" />
@@ -1262,58 +1645,17 @@ export function WorkspaceShell({
               </div>
             </>
           )}
-
-          {isTopbarMenuOpen && (
-            <div
-              role="menu"
-              data-testid="workspace-topbar-overflow-menu"
-              aria-label="전체 메뉴 및 설정"
-              className="absolute right-2.5 top-full mt-1.5 w-72 max-w-[calc(100vw-20px)] rounded-2xl border border-slate-200 bg-white p-2 shadow-xl z-50 space-y-1.5"
-            >
-              <div className="space-y-1">
-                {WS_TOPBAR_LINKS.map((link) => {
-                  const badge = link.id !== "home" ? effectiveBadges[link.id as "dealcards" | "im" | "magazine" | "inbox"] : undefined;
-                  const linkHref =
-                    link.id === "inbox" && badge && badge > 0
-                      ? "/broker/w/inbox?filter=todo"
-                      : link.href;
-                  return (
-                    <Link
-                      key={link.id}
-                      href={linkHref}
-                      role="menuitem"
-                      onClick={() => setIsTopbarMenuOpen(false)}
-                      className="flex items-center justify-between gap-2 min-h-[44px] rounded-xl px-3 py-2 text-sm font-bold text-[#0F172A] hover:bg-slate-100"
-                    >
-                      <span>{link.label}</span>
-                      {badge && badge > 0 ? (
-                        <span className="px-2 py-0.5 rounded-full bg-[#E11D48] text-white text-xs font-extrabold">
-                          {badge}
-                        </span>
-                      ) : null}
-                    </Link>
-                  );
-                })}
-              </div>
-              <div className="border-t border-slate-200 pt-2 flex flex-wrap items-center gap-1.5">
-                <MobileFontScaleButton />
-                <WorkspaceHelpButton workspace={workspace as HelpWorkspaceKey} />
-                <Link
-                  href="/broker/profile"
-                  role="menuitem"
-                  onClick={() => setIsTopbarMenuOpen(false)}
-                  className="inline-flex min-h-[44px] items-center rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm font-bold text-[#0F172A] hover:bg-slate-50"
-                >
-                  내 프로필
-                </Link>
-              </div>
-            </div>
-          )}
         </header>
 
       {/* ── 3-Column Workspace Body ── */}
       <div
-        className="flex-1 flex overflow-hidden relative"
+        ref={workspaceBodyRef}
+        data-testid="workspace-body"
+        inert={isTopbarMenuOpen || undefined}
+        aria-hidden={isTopbarMenuOpen || undefined}
+        className={`flex-1 flex overflow-hidden relative ${
+          isTopbarMenuOpen ? "pointer-events-none select-none" : ""
+        }`}
         style={
           {
             "--ws-list-w": `${listColWidth}px`,
@@ -1342,7 +1684,9 @@ export function WorkspaceShell({
           {/* List Header */}
           <div className="min-h-[52px] border-b border-[#CBD5E1] px-4 flex items-center justify-between gap-2 shrink-0 bg-white">
             <h2
-              className={`text-lg font-bold text-[#0F172A] tracking-tight whitespace-nowrap truncate ${
+              ref={listHeadingRef}
+              tabIndex={-1}
+              className={`text-lg font-bold text-[#0F172A] tracking-tight whitespace-nowrap truncate focus:outline-none ${
                 isRailCollapsed ? "lg:hidden" : ""
               }`}
             >
@@ -1423,7 +1767,11 @@ export function WorkspaceShell({
                     ‹ 목록으로
                   </button>
                 )}
-                <h2 className="text-base sm:text-lg font-bold text-[#0F172A] tracking-tight whitespace-nowrap truncate">
+                <h2
+                  ref={editorHeadingRef}
+                  tabIndex={-1}
+                  className="text-base sm:text-lg font-bold text-[#0F172A] tracking-tight whitespace-nowrap truncate focus:outline-none"
+                >
                   {resolvedEditorTitle}
                 </h2>
               </div>
@@ -1722,7 +2070,11 @@ export function WorkspaceShell({
           </div>
 
           {/* Real Preview Content (single scroll container) */}
-          <div className="flex-1 overflow-y-auto p-3 bg-[#F1F5F9]">
+          <div
+            ref={previewScrollRef}
+            data-testid="workspace-preview-scroll"
+            className="flex-1 overflow-y-auto p-3 bg-[#F1F5F9]"
+          >
             {previewSlot}
           </div>
 
@@ -1739,11 +2091,137 @@ export function WorkspaceShell({
       </div>
 
         {/* ── Mobile 5-Tab Bottom Navigation (<1024px) ── */}
-        <WorkspaceBottomNav
-          tabs={bottomTabs}
-          activeTabId={workspace}
-          hideOnDetail={mobileView !== "list"}
-        />
+        <div
+          data-testid="workspace-bottom-nav-slot"
+          inert={isTopbarMenuOpen || undefined}
+          aria-hidden={isTopbarMenuOpen || undefined}
+          className={isTopbarMenuOpen ? "pointer-events-none" : undefined}
+        >
+          <WorkspaceBottomNav
+            tabs={bottomTabs}
+            activeTabId={workspace}
+            hideOnDetail={mobileView !== "list"}
+          />
+        </div>
+
+        {/* ── Top-Level Overflow Menu Layer (UX-01: outside <header> z-30 stacking context) ── */}
+        {isTopbarMenuOpen && (
+          <div
+            data-testid="workspace-topbar-menu-layer"
+            className="fixed inset-0 z-[80]"
+          >
+            <div
+              data-testid="workspace-topbar-menu-backdrop"
+              data-modal-backdrop="true"
+              aria-hidden="true"
+              onPointerDown={(e) => {
+                e.stopPropagation();
+              }}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+              }}
+              onTouchStart={(e) => {
+                e.stopPropagation();
+              }}
+              onWheel={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+              }}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                closeTopbarMenu({ restoreFocus: true });
+              }}
+              className="fixed inset-0 z-[80] bg-slate-900/20 backdrop-blur-[1px] touch-none select-none"
+            />
+            <div
+              ref={topbarOverflowMenuRef}
+              id="workspace-topbar-overflow-menu"
+              role="menu"
+              data-testid="workspace-topbar-overflow-menu"
+              aria-label="전체 메뉴 및 설정"
+              className="fixed right-2.5 top-14 mt-1.5 z-[81] w-72 max-w-[calc(100vw-20px)] max-h-[calc(100dvh-4.25rem)] overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-2 shadow-xl space-y-1.5"
+            >
+              <div className="space-y-1">
+                {WS_TOPBAR_LINKS.map((link) => {
+                  const isActive = isTopbarLinkActive(link);
+                  const badge =
+                    link.id !== "home"
+                      ? effectiveBadges[link.id as "dealcards" | "im" | "magazine" | "inbox"]
+                      : undefined;
+                  const linkHref =
+                    link.id === "inbox" && badge && badge > 0
+                      ? "/broker/w/inbox?filter=todo"
+                      : link.href;
+                  return (
+                    <Link
+                      key={link.id}
+                      href={linkHref}
+                      prefetch={false}
+                      role="menuitem"
+                      data-testid={`workspace-overflow-nav-${link.id}`}
+                      data-active={isActive ? "true" : undefined}
+                      aria-current={isActive ? "page" : undefined}
+                      onClick={() =>
+                        closeTopbarMenu({
+                          restoreFocus: false,
+                          focusDestinationHeading: true,
+                        })
+                      }
+                      className={`flex items-center justify-between gap-2 min-h-[48px] rounded-md px-3 py-2 text-sm font-bold transition-colors ${
+                        isActive
+                          ? "bg-[#EFF6FF] border border-[#93C5FD] text-[#1E3A8A]"
+                          : "border border-transparent text-[#0F172A] hover:bg-slate-100"
+                      }`}
+                    >
+                      <span className="truncate">{link.label}</span>
+                      <span className="inline-flex items-center gap-1.5 shrink-0">
+                        {isActive && (
+                          <span
+                            data-testid={`workspace-overflow-active-${link.id}`}
+                            className="inline-flex items-center gap-0.5 rounded-full bg-[#DBEAFE] px-2 py-0.5 text-xs font-extrabold text-[#1E40AF]"
+                          >
+                            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>현재</span>
+                          </span>
+                        )}
+                        {badge && badge > 0 ? (
+                          <span
+                            data-testid={`workspace-overflow-badge-${link.id}`}
+                            aria-label={`처리할 일 ${badge}건`}
+                            className="px-2 py-0.5 rounded-full bg-[#E11D48] text-white text-xs font-extrabold"
+                          >
+                            {badge > 99 ? "99+" : badge}
+                          </span>
+                        ) : null}
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
+              <div className="border-t border-slate-200 pt-2 flex flex-wrap items-center gap-1.5">
+                <MobileFontScaleButton />
+                <WorkspaceHelpButton workspace={workspace as HelpWorkspaceKey} />
+                <Link
+                  href="/broker/profile"
+                  prefetch={false}
+                  role="menuitem"
+                  data-testid="workspace-overflow-nav-profile"
+                  onClick={() =>
+                    closeTopbarMenu({
+                      restoreFocus: false,
+                      focusDestinationHeading: true,
+                    })
+                  }
+                  className="inline-flex min-h-[44px] items-center rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-bold text-[#0F172A] hover:bg-slate-50"
+                >
+                  내 프로필
+                </Link>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* ── In-App QA Pin Widget (?qa=1 검수 세션에서만 표시) ── */}
         <QaFeedbackPinWidget workspace={workspace} />

@@ -113,7 +113,7 @@ export function ImFullscreenModal({
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
-                발표자료 10면
+                발표자료 {basicImSlides.length > 0 ? `${basicImSlides.length}면` : "10면"}
               </button>
             </div>
           </div>

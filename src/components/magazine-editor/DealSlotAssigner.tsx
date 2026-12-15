@@ -30,6 +30,7 @@ export interface DealSlotAssignerProps {
   deals: AssignableDealItem[];
   selectedDealIds: string[];
   onToggleDeal: (dealId: string) => void;
+  onRequestReplaceDeal?: (dealId: string) => void;
   dealComments?: Record<string, string>;
   onChangeDealComment?: (dealId: string, comment: string) => void;
   toneStance?: NewsletterToneStance;
@@ -62,6 +63,7 @@ export function DealSlotAssigner({
   deals,
   selectedDealIds,
   onToggleDeal,
+  onRequestReplaceDeal,
   dealComments = {},
   onChangeDealComment,
   toneStance = "positive",
@@ -91,13 +93,21 @@ export function DealSlotAssigner({
     return counts;
   }, [deals]);
   const orderedDeals = React.useMemo(() => {
-    const selectedSet = new Set(selectedDealIds);
     const picked: AssignableDealItem[] = [];
-    const rest: AssignableDealItem[] = [];
-    for (const d of deals) {
-      if (selectedSet.has(d.id)) picked.push(d);
-      else rest.push(d);
+    const pickedIds = new Set<string>();
+    for (const selId of selectedDealIds) {
+      const found = deals.find(
+        (d) =>
+          d.id === selId ||
+          ((d as { buildingId?: string | null }).buildingId &&
+            (d as { buildingId?: string | null }).buildingId === selId),
+      );
+      if (found && !pickedIds.has(found.id)) {
+        picked.push(found);
+        pickedIds.add(found.id);
+      }
     }
+    const rest = deals.filter((d) => !pickedIds.has(d.id));
     return [...picked, ...rest];
   }, [deals, selectedDealIds]);
 
@@ -107,7 +117,12 @@ export function DealSlotAssigner({
       ariaLabel="뉴스레터 추천 매물 고르기"
       className="border-slate-200 bg-white text-slate-900"
       title={
-        <span className="inline-flex items-center gap-2">
+        <span
+          id="deal-slot-assigner-heading"
+          data-testid="deal-slot-assigner-heading"
+          tabIndex={-1}
+          className="inline-flex items-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] rounded"
+        >
           <Building2 className="h-4 w-4 text-[#1D4ED8]" aria-hidden="true" />
           <span>추천 매물 고르기</span>
         </span>
@@ -255,6 +270,19 @@ export function DealSlotAssigner({
                     {isSelected ? "✓ 선택됨" : isDisabledByCap ? `${MAX_NEWSLETTER_FEATURED_DEALS}건 한도` : "+ 담기"}
                   </span>
                 </label>
+
+                {isDisabledByCap && onRequestReplaceDeal && (
+                  <div className="flex items-center justify-end pt-1">
+                    <button
+                      type="button"
+                      data-testid={`deal-slot-replace-trigger-${deal.id}`}
+                      onClick={() => onRequestReplaceDeal(deal.id)}
+                      className="inline-flex min-h-[44px] items-center rounded-md border border-[#1D4ED8] bg-white px-3 py-1.5 text-sm font-bold text-[#1E3A8A] hover:bg-blue-50 cursor-pointer"
+                    >
+                      기존 6개 중 1개와 바꾸기
+                    </button>
+                  </div>
+                )}
 
                 {isSelected && onChangeDealComment && (
                   <FieldGroupWell

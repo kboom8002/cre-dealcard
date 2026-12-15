@@ -81,6 +81,7 @@ export interface UseNewsletterCurationAndChartsParams {
   audienceRole?: "buyer" | "owner";
   selectedDealIds: string[];
   setSelectedDealIds: React.Dispatch<React.SetStateAction<string[]>>;
+  onRequestDealReplacement?: (dealId: string) => void;
   setDealComments: React.Dispatch<React.SetStateAction<Record<string, string>>>;
   setSections: React.Dispatch<React.SetStateAction<{ id: string; enabled: boolean }[]>>;
   preferredRegions: string[];
@@ -129,6 +130,7 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
     audienceRole = "buyer",
     selectedDealIds,
     setSelectedDealIds,
+    onRequestDealReplacement,
     setDealComments,
     setSections,
     preferredRegions,
@@ -383,21 +385,21 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
 
   const handleToggleDeal = useCallback(
     (dealId: string) => {
-      setSelectedDealIds((prev) => {
-        if (prev.includes(dealId)) {
-          const next = prev.filter((id) => id !== dealId);
-          persistLocalDraft({ selectedDealIds: next });
-          return next;
-        }
-        if (prev.length >= MAX_NEWSLETTER_FEATURED_DEALS) {
-          return prev;
-        }
-        const next = [...prev, dealId];
+      if (selectedDealIds.includes(dealId)) {
+        const next = selectedDealIds.filter((id) => id !== dealId);
+        setSelectedDealIds(next);
         persistLocalDraft({ selectedDealIds: next });
-        return next;
-      });
+        return;
+      }
+      if (selectedDealIds.length >= MAX_NEWSLETTER_FEATURED_DEALS) {
+        onRequestDealReplacement?.(dealId);
+        return;
+      }
+      const next = [...selectedDealIds, dealId];
+      setSelectedDealIds(next);
+      persistLocalDraft({ selectedDealIds: next });
     },
-    [persistLocalDraft, setSelectedDealIds],
+    [onRequestDealReplacement, persistLocalDraft, selectedDealIds, setSelectedDealIds],
   );
 
   const handleChangeDealComment = useCallback(

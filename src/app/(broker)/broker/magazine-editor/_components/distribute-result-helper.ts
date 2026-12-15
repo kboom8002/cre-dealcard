@@ -44,11 +44,22 @@ export function formatDistributeOutcomeBanner(
 ): DistributeOutcomeCardData {
   const j = distJson ?? {};
   const result = (j.result && typeof j.result === 'object' ? j.result : {}) as Record<string, unknown>;
-  const sent = num(j.sent ?? result.sent);
-  const queued = num(j.queued ?? result.queued);
-  const recorded = num(j.recorded ?? result.recorded);
-  const failed = num(j.failed ?? result.failed);
+  const stats = (j.stats && typeof j.stats === 'object' ? j.stats : {}) as Record<string, unknown>;
   const dryRun = j.dryRun === true || result.dryRun === true;
+  const isErrorResponse =
+    statusCode >= 400 ||
+    j.ok === false ||
+    j.success === false ||
+    result.ok === false ||
+    result.success === false;
+  const rawSent = num(j.sent ?? result.sent ?? stats.deliveredCount);
+  const rawQueued = num(j.queued ?? result.queued ?? stats.queuedCount);
+  const rawRecorded = num(j.recorded ?? result.recorded);
+  const failed = num(j.failed ?? result.failed ?? stats.failedCount);
+  // C12-4: 시험용(dryRun)·전달 실패·오류 응답을 성공 발송 건수(sent)에 합산하지 않는다
+  const sent = dryRun || isErrorResponse ? 0 : rawSent;
+  const queued = isErrorResponse ? 0 : rawQueued;
+  const recorded = dryRun ? Math.max(rawRecorded, rawSent) : rawRecorded;
 
   const blockedByCode = new Map<string, { code: string; label: string; count: number }>();
   const rawBlockedMap =
@@ -102,6 +113,29 @@ export function formatDistributeOutcomeBanner(
         blockedReasons.length > 0
           ? blockedReasons
           : [{ code: 'STATUTORY_DISCLOSURE_INCOMPLETE', label: DISTRIBUTE_BLOCK_LABELS.STATUTORY_DISCLOSURE_INCOMPLETE, count: 1 }],
+      dryRun,
+    };
+  }
+
+  if (isErrorResponse) {
+    const errMsg =
+      typeof j.error === 'string'
+        ? j.error
+        : typeof errObj?.message === 'string'
+          ? errObj.message
+          : typeof j.message === 'string'
+            ? j.message
+            : '이메일 발송 요청을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.';
+    return {
+      tone: 'error',
+      title: '이메일 발송에 실패했습니다 (발송 0건)',
+      message: errMsg,
+      sent: 0,
+      queued: 0,
+      recorded: 0,
+      failed: Math.max(failed, 1),
+      blockedTotal,
+      blockedReasons,
       dryRun,
     };
   }

@@ -406,6 +406,12 @@ export function readScopedWorkspaceJson<T>(
   }
 }
 
+export interface VerifiedScopedWriteResult<T> {
+  deviceSaved: boolean;
+  scopedKey: string;
+  readBack: T | null;
+}
+
 export function writeScopedWorkspaceJson<T>(
   baseKey: string,
   userId: string | null | undefined,
@@ -439,6 +445,63 @@ export function writeScopedWorkspaceJson<T>(
     if (options?.rethrowQuotaError) {
       throw err;
     }
+  }
+}
+
+export function writeAndVerifyScopedWorkspaceJson<T>(
+  baseKey: string,
+  userId: string | null | undefined,
+  data: T,
+  verifyPredicate?: (readBack: T) => boolean,
+  options?: { storage?: Storage }
+): VerifiedScopedWriteResult<T> {
+  consumeLogoutPurgeSignal(options?.storage);
+  const targetStorage = resolveDefaultLocalStorage(options?.storage);
+  const uid = normalizeWorkspaceUserId(userId);
+  const scopedKey = scopedWorkspaceStorageKey(baseKey, uid);
+
+  if (!targetStorage) {
+    return { deviceSaved: false, scopedKey, readBack: null };
+  }
+
+  try {
+    const serialized = JSON.stringify(data);
+    targetStorage.setItem(scopedKey, serialized);
+    if (uid) {
+      try {
+        targetStorage.removeItem(baseKey);
+        targetStorage.removeItem(`${baseKey}:anon`);
+      } catch {
+        // Non-fatal cleanup error; read-back verification below is authoritative
+      }
+    } else {
+      try {
+        const lastActive = normalizeWorkspaceUserId(
+          targetStorage.getItem(LAST_ACTIVE_USER_KEY)
+        );
+        if (!lastActive) {
+          targetStorage.setItem(baseKey, serialized);
+        }
+      } catch {
+        // Non-fatal mirror error; scopedKey read-back below is authoritative
+      }
+    }
+
+    const rawReadBack = targetStorage.getItem(scopedKey);
+    if (rawReadBack === null) {
+      return { deviceSaved: false, scopedKey, readBack: null };
+    }
+    const parsed = JSON.parse(rawReadBack) as T;
+    const verified = verifyPredicate
+      ? Boolean(verifyPredicate(parsed))
+      : rawReadBack === serialized;
+    return {
+      deviceSaved: verified,
+      scopedKey,
+      readBack: verified ? parsed : null,
+    };
+  } catch {
+    return { deviceSaved: false, scopedKey, readBack: null };
   }
 }
 

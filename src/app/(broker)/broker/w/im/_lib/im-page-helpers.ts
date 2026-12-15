@@ -4,12 +4,15 @@ import {
   readScopedWorkspaceJson,
   writeScopedWorkspaceJson,
 } from "@/lib/workspace/storage-namespace";
+import { stripImPrefixFromUuid } from "@/domain/im/canonical-im-collection";
 import type { RentRollRowItem } from "@/lib/rent-roll/tsv-parser";
 import {
   IM_STORAGE_KEY,
+  INITIAL_IM_IDS,
   SAMPLE_SEED_IDS,
   inferPhotoCategoryFromFilename,
   isRealUploadedPhotoUrl,
+  isSampleSeedImItem,
   resolveKnownTestAssetUrl,
   sortImWorkspaceItems,
   type ImListItem,
@@ -312,25 +315,71 @@ export function reconcileServerImListWithLocal(params: {
 } {
   const { serverList, baseLocal, uid, inFlightDeletedIds, currentSelectedId } = params;
   let nextSelectedId = currentSelectedId;
-  const serverIds = new Set(serverList.map((s) => s.id));
-  const serverBuildingIds = new Set(serverList.map((s) => s.buildingId).filter(Boolean));
-  const localById = new Map(baseLocal.map((l) => [l.id, l]));
-  const localByBuildingId = new Map(
-    baseLocal.filter((l) => Boolean(l.buildingId)).map((l) => [l.buildingId, l])
+  const safeServerList = serverList.filter(
+    (s) => !(s.ownerUserId && uid && s.ownerUserId !== uid)
   );
+  const safeLocal = baseLocal.filter(
+    (l) => !(l.ownerUserId && uid && l.ownerUserId !== uid)
+  );
+  const serverIds = new Set<string>();
+  const serverCanonicalIds = new Set<string>();
+  const srvBldCount = new Map<string, number>();
+  for (const s of safeServerList) {
+    serverIds.add(s.id);
+    const stripped = stripImPrefixFromUuid(s.id);
+    if (stripped) serverIds.add(stripped);
+    if (s.canonicalId) serverCanonicalIds.add(s.canonicalId);
+    if (s.buildingId) {
+      srvBldCount.set(s.buildingId, (srvBldCount.get(s.buildingId) || 0) + 1);
+    }
+  }
+  const localById = new Map<string, ImListItem>();
+  const localByCanonicalId = new Map<string, ImListItem>();
+  const localByBuildingId = new Map<string, ImListItem>();
+  for (const l of safeLocal) {
+    localById.set(l.id, l);
+    const stripped = stripImPrefixFromUuid(l.id);
+    if (stripped) localById.set(stripped, l);
+    if (l.canonicalId) localByCanonicalId.set(l.canonicalId, l);
+    if (l.buildingId && !localByBuildingId.has(l.buildingId)) {
+      localByBuildingId.set(l.buildingId, l);
+    }
+  }
   const matchedLocalIds = new Set<string>();
   const nextList: ImListItem[] = [];
 
-  for (const srv of serverList) {
+  for (const srv of safeServerList) {
     if (
       inFlightDeletedIds.has(srv.id) ||
-      (srv.buildingId && inFlightDeletedIds.has(srv.buildingId))
+      (srv.canonicalId && inFlightDeletedIds.has(srv.canonicalId)) ||
+      (srv.buildingId &&
+        inFlightDeletedIds.has(srv.buildingId) &&
+        (srvBldCount.get(srv.buildingId) || 0) <= 1)
     ) {
       continue;
     }
-    const loc =
+    const allowBldFallback = (srvBldCount.get(srv.buildingId || "") || 0) <= 1;
+    const bldCandidate =
+      allowBldFallback && srv.buildingId
+        ? localByBuildingId.get(srv.buildingId)
+        : undefined;
+    const canUseBldCandidate = Boolean(
+      bldCandidate &&
+        !matchedLocalIds.has(bldCandidate.id) &&
+        (!srv.canonicalId ||
+          !bldCandidate.canonicalId ||
+          srv.canonicalId === bldCandidate.canonicalId)
+    );
+    const directCandidate =
+      (srv.canonicalId ? localByCanonicalId.get(srv.canonicalId) : undefined) ||
       localById.get(srv.id) ||
-      (srv.buildingId ? localByBuildingId.get(srv.buildingId) : undefined);
+      localById.get(stripImPrefixFromUuid(srv.id));
+    const loc =
+      directCandidate && !matchedLocalIds.has(directCandidate.id)
+        ? directCandidate
+        : canUseBldCandidate
+          ? bldCandidate
+          : undefined;
     if (loc) {
       matchedLocalIds.add(loc.id);
     }
@@ -345,21 +394,47 @@ export function reconcileServerImListWithLocal(params: {
     if (!keepLocal && loc && loc.id === nextSelectedId && srv.id !== loc.id) {
       nextSelectedId = srv.id;
     }
-    nextList.push(keepLocal ? loc! : { ...srv, ...(uid ? { ownerUserId: uid } : {}) });
+    nextList.push(
+      keepLocal
+        ? { ...loc!, ...(uid ? { ownerUserId: uid } : {}) }
+        : { ...srv, ...(uid ? { ownerUserId: uid } : {}) }
+    );
   }
 
-  for (const loc of baseLocal) {
+  for (const loc of safeLocal) {
+    if (
+      inFlightDeletedIds.has(loc.id) ||
+      (loc.canonicalId && inFlightDeletedIds.has(loc.canonicalId)) ||
+      (loc.buildingId && inFlightDeletedIds.has(loc.buildingId))
+    ) {
+      continue;
+    }
+    const isSeedRow =
+      INITIAL_IM_IDS.has(loc.id) ||
+      SAMPLE_SEED_IDS.has(loc.id) ||
+      SAMPLE_SEED_IDS.has(loc.buildingId || "") ||
+      isSampleSeedImItem(loc);
+    if (isSeedRow && !loc.isDirty) {
+      continue;
+    }
+    const strippedLocId = stripImPrefixFromUuid(loc.id);
     const alreadyMatched =
       matchedLocalIds.has(loc.id) ||
       serverIds.has(loc.id) ||
-      Boolean(loc.buildingId && serverBuildingIds.has(loc.buildingId));
-    if (
-      !alreadyMatched &&
-      !SAMPLE_SEED_IDS.has(loc.id) &&
-      !SAMPLE_SEED_IDS.has(loc.buildingId || "")
-    ) {
-      nextList.push(loc);
+      Boolean(strippedLocId && serverIds.has(strippedLocId)) ||
+      Boolean(loc.canonicalId && serverCanonicalIds.has(loc.canonicalId));
+    const isUnsavedLocalDraft = Boolean(
+      loc.isDirty ||
+        loc.hasUnpublishedEdits ||
+        (loc.id.startsWith("im-doc-fresh-") && !loc.documentId && !loc.canonicalId)
+    );
+    if (!alreadyMatched && isUnsavedLocalDraft) {
+      nextList.push(uid ? { ...loc, ownerUserId: uid } : loc);
     }
+  }
+
+  if (nextSelectedId && !nextList.some((it) => it.id === nextSelectedId)) {
+    nextSelectedId = sortImWorkspaceItems(nextList)[0]?.id || "";
   }
 
   const sortedNext = sortImWorkspaceItems(nextList);

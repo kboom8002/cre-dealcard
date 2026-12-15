@@ -194,8 +194,8 @@ describe('Wave 2 Track A — DealCard UX Contracts (R01, R04, R05, R06, R19, DEA
 
     expect(container.querySelector('[data-testid="presend-target-identity"]')?.textContent).toContain('[SC-007]');
     expect(container.querySelector('[data-testid="presend-target-identity"]')?.textContent).toContain('서초 김대표 사옥');
-    expect(container.querySelector('[data-testid="presend-kakao-btn"]')?.textContent).toContain('공개 링크 만들고 카톡 공유');
-    expect(container.querySelector('[data-testid="presend-copy-btn"]')?.textContent).toContain('공개 링크 만들고 복사');
+    expect(container.querySelector('[data-testid="presend-kakao-btn"]')?.textContent).toContain('공개 링크 만들고 카톡 열기');
+    expect(container.querySelector('[data-testid="presend-copy-btn"]')?.textContent).toContain('공개 링크 만들고 링크 복사');
 
     // Publish succeeds, copy fails -> selectable URL box + retry copy WITHOUT re-calling onCopyLink
     await act(async () => {
@@ -227,7 +227,7 @@ describe('Wave 2 Track A — DealCard UX Contracts (R01, R04, R05, R06, R19, DEA
         />,
       );
     });
-    expect(container.querySelector('[data-testid="presend-kakao-btn"]')?.textContent).toContain('카톡으로 다시 공유');
+    expect(container.querySelector('[data-testid="presend-kakao-btn"]')?.textContent).toContain('카톡 공유 창 다시 열기');
     expect(container.querySelector('[data-testid="presend-copy-summary-btn"]')?.textContent).toContain('요약문+링크 다시 복사');
   });
 

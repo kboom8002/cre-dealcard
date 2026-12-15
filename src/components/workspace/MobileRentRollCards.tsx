@@ -64,10 +64,22 @@ export function formatAreaValueForDisplay(
   return String(areaSqm);
 }
 
+export interface MobileRentRollFocusRequest {
+  nonce: number;
+  rowId?: string | null;
+  rowIndex?: number | null;
+  target: "card" | "deposit";
+}
+
 export interface MobileRentRollCardsProps {
   rows: RentRollRowItem[];
   onChange: (rows: RentRollRowItem[]) => void;
   onAddFloor?: () => void;
+  onRequestDeleteRow?: (rowId: string | undefined, rowIndex: number) => void;
+  activeRowId?: string | null;
+  onActiveRowChange?: (rowId: string | null) => void;
+  focusRequest?: MobileRentRollFocusRequest | null;
+  undoBannerSlot?: React.ReactNode;
   areaDisplayUnit?: "sqm" | "pyeong";
   className?: string;
 }
@@ -76,14 +88,93 @@ export function MobileRentRollCards({
   rows,
   onChange,
   onAddFloor,
+  onRequestDeleteRow,
+  activeRowId = null,
+  onActiveRowChange,
+  focusRequest = null,
+  undoBannerSlot,
   areaDisplayUnit = "sqm",
   className = "",
 }: MobileRentRollCardsProps) {
   const [activeFloorIndex, setActiveFloorIndex] = useState<number>(0);
   const [cellDraft, setCellDraft] = useState<{ key: string; value: string } | null>(null);
+  const [isCountHelpOpen, setIsCountHelpOpen] = useState<boolean>(false);
+  const [focusTick, setFocusTick] = useState<number>(0);
+  const containerRef = useRef<HTMLDivElement>(null);
   const prevNonVacantRef = useRef<Record<string, { use: string; tenantName?: string }>>({});
+  const lastHandledNonceRef = useRef<number | null>(null);
+  const pendingDomFocusRef = useRef<{
+    rowIdx: number;
+    rowId: string | null;
+    target: "card" | "deposit";
+  } | null>(null);
 
   const safeFloorIndex = rows.length > 0 ? Math.min(activeFloorIndex, rows.length - 1) : 0;
+
+  useEffect(() => {
+    if (!activeRowId) return;
+    const idx = rows.findIndex((r) => r.id === activeRowId);
+    if (idx >= 0 && idx !== safeFloorIndex) {
+      setActiveFloorIndex(idx);
+    }
+  }, [activeRowId, rows, safeFloorIndex]);
+
+  useEffect(() => {
+    if (!focusRequest || focusRequest.nonce === lastHandledNonceRef.current) return;
+    lastHandledNonceRef.current = focusRequest.nonce;
+    const byIdIdx = focusRequest.rowId
+      ? rows.findIndex((r) => r.id === focusRequest.rowId)
+      : -1;
+    const resolvedIdx =
+      byIdIdx >= 0
+        ? byIdIdx
+        : typeof focusRequest.rowIndex === "number" &&
+          focusRequest.rowIndex >= 0 &&
+          focusRequest.rowIndex < rows.length
+        ? focusRequest.rowIndex
+        : -1;
+    if (resolvedIdx >= 0) {
+      setCellDraft(null);
+      setActiveFloorIndex(resolvedIdx);
+      pendingDomFocusRef.current = {
+        rowIdx: resolvedIdx,
+        rowId: rows[resolvedIdx]?.id ?? null,
+        target: focusRequest.target,
+      };
+      setFocusTick((t) => t + 1);
+    }
+  }, [focusRequest, rows]);
+
+  useEffect(() => {
+    const pending = pendingDomFocusRef.current;
+    if (!pending || !containerRef.current) return;
+    const targetIdx = pending.rowId
+      ? rows.findIndex((r) => r.id === pending.rowId)
+      : pending.rowIdx;
+    const effectiveIdx = targetIdx >= 0 ? targetIdx : pending.rowIdx;
+    if (effectiveIdx !== safeFloorIndex) return;
+
+    pendingDomFocusRef.current = null;
+    if (pending.target === "deposit") {
+      const depInput = containerRef.current.querySelector<HTMLInputElement>(
+        '[data-testid="mobile-rr-deposit-input"]'
+      );
+      if (depInput && !depInput.disabled) {
+        depInput.scrollIntoView?.({ block: "nearest" });
+        depInput.focus();
+        depInput.select?.();
+        return;
+      }
+    }
+    const tabSelector = pending.rowId
+      ? `[data-testid="mobile-rr-floor-tab-${pending.rowId}"]`
+      : `[data-testid="mobile-rr-floor-tab-${effectiveIdx}"]`;
+    const tabBtn = containerRef.current.querySelector<HTMLButtonElement>(tabSelector);
+    if (tabBtn) {
+      tabBtn.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+      tabBtn.focus();
+    }
+  }, [safeFloorIndex, rows, focusTick]);
 
   const handleUpdateRow = (index: number, patch: Partial<RentRollRowItem>) => {
     if (index < 0 || index >= rows.length) return;
@@ -139,7 +230,12 @@ export function MobileRentRollCards({
   };
 
   const handleDeleteRow = (index: number) => {
-    if (rows.length <= 1 || index < 0 || index >= rows.length) return;
+    if (index < 0 || index >= rows.length) return;
+    if (onRequestDeleteRow) {
+      onRequestDeleteRow(rows[index]?.id, index);
+      return;
+    }
+    if (rows.length <= 1) return;
     const next = rows.filter((_, idx) => idx !== index);
     onChange(next);
     if (safeFloorIndex >= next.length) {
@@ -148,6 +244,23 @@ export function MobileRentRollCards({
   };
 
   const contractSummary = summarizeRentRollContracts(rows);
+
+  const handleJumpToFirstUnentered = () => {
+    const targetIdx = contractSummary.firstUnenteredOccupiedRowIndex;
+    if (targetIdx === null || targetIdx < 0 || targetIdx >= rows.length) return;
+    const targetRow = rows[targetIdx];
+    setCellDraft(null);
+    setActiveFloorIndex(targetIdx);
+    if (targetRow?.id) {
+      onActiveRowChange?.(targetRow.id);
+    }
+    pendingDomFocusRef.current = {
+      rowIdx: targetIdx,
+      rowId: targetRow?.id ?? null,
+      target: "deposit",
+    };
+    setFocusTick((t) => t + 1);
+  };
   const basicFilledCount = rows.filter((r) =>
     Boolean(r.floor?.trim() && (r.unit?.trim() || r.use?.trim()))
   ).length;
@@ -182,27 +295,109 @@ export function MobileRentRollCards({
   };
 
   return (
-    <div className={`space-y-4 ${className}`} data-testid="mobile-rent-roll-cards">
-      {/* Contract confirmation & confirmed monthly sum banner */}
+    <div
+      ref={containerRef}
+      className={`space-y-4 ${className}`}
+      data-testid="mobile-rent-roll-cards"
+    >
+      {/* Shared undo / delete-confirmation slot positioned above floor cards so never obscured */}
+      {undoBannerSlot}
+
+      {/* UX-06: Distinct unit status, aggregated contracts, missing amounts & confirmed sums */}
       <div
         data-testid="mobile-rent-roll-summary"
-        className="rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3.5 py-2.5 text-sm space-y-1"
+        className="rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3.5 py-2.5 text-sm space-y-2"
       >
         <div className="flex flex-wrap items-center justify-between gap-2 font-bold text-[#0F172A]">
           <span>
             기본 정보 {basicFilledCount}/{contractSummary.totalUnitCount}
           </span>
-          <span className="text-[#475569]">
-            {contractSummary.unconfirmedUnitCount > 0
-              ? `계약 확인 ${contractSummary.confirmedUnitCount}/${contractSummary.totalUnitCount}호실 (미확인 ${contractSummary.unconfirmedUnitCount}호실)`
-              : `계약 확인 ${contractSummary.confirmedUnitCount}/${contractSummary.totalUnitCount}호실`}
-          </span>
+          <button
+            type="button"
+            data-testid="mobile-rent-roll-count-help-btn"
+            aria-expanded={isCountHelpOpen}
+            aria-controls="mobile-rent-roll-count-help-panel"
+            onClick={() => setIsCountHelpOpen((prev) => !prev)}
+            className="min-h-[44px] px-3 py-1 rounded-lg border border-[#CBD5E1] bg-white text-sm font-bold text-[#1D4ED8] hover:bg-[#EFF6FF] cursor-pointer"
+          >
+            어떻게 셌나요?
+          </button>
         </div>
-        <div className="flex items-center justify-between text-sm font-extrabold text-[#1D4ED8]">
-          <span>확인분 월합계</span>
-          <span>
-            {formatKoreanCurrencyReadout(contractSummary.totalMonthlyRentManwon).replace(/^=\s*/, "") ||
+
+        <div
+          data-testid="mobile-rent-roll-contract-counts"
+          className="flex flex-wrap items-center gap-x-2 gap-y-1.5 font-bold text-[#334155] tabular-nums"
+        >
+          <span data-testid="mobile-rent-roll-status-units">
+            {contractSummary.unconfirmedUnitCount > 0
+              ? `상태 확인 ${contractSummary.confirmedUnitCount}/${contractSummary.totalUnitCount}호실 (미확인 ${contractSummary.unconfirmedUnitCount}호실)`
+              : `상태 확인 ${contractSummary.confirmedUnitCount}/${contractSummary.totalUnitCount}호실`}
+          </span>
+          <span aria-hidden="true" className="text-[#94A3B8]">
+            ·
+          </span>
+          <span data-testid="mobile-rent-roll-aggregated-contracts">
+            집계 계약 {contractSummary.confirmedContractCount}건
+          </span>
+          <span aria-hidden="true" className="text-[#94A3B8]">
+            ·
+          </span>
+          {contractSummary.unenteredOccupiedCount > 0 ? (
+            <button
+              type="button"
+              data-testid="mobile-rent-roll-unentered-jump-btn"
+              onClick={handleJumpToFirstUnentered}
+              className="min-h-[44px] px-2.5 py-1 rounded-lg border border-amber-400 bg-amber-50 text-sm font-extrabold text-amber-950 hover:bg-amber-100 underline decoration-amber-600 underline-offset-2 cursor-pointer inline-flex items-center gap-1"
+            >
+              <span>임대 금액 미입력 {contractSummary.unenteredOccupiedCount}호실</span>
+              <span aria-hidden="true">→</span>
+            </button>
+          ) : (
+            <span data-testid="mobile-rent-roll-unentered-zero" className="text-[#475569]">
+              임대 금액 미입력 0호실
+            </span>
+          )}
+        </div>
+
+        {isCountHelpOpen && (
+          <div
+            id="mobile-rent-roll-count-help-panel"
+            role="region"
+            aria-label="임대차 집계 기준 안내"
+            data-testid="mobile-rent-roll-count-help-panel"
+            className="rounded-lg border border-[#CBD5E1] bg-white p-3 text-sm text-[#334155] space-y-1.5"
+          >
+            <p>
+              <strong className="text-[#0F172A]">상태 확인 호실:</strong> &lsquo;미확인&rsquo;을 제외한 전체 호실 수입니다 (임대중·공실·자가·무상·통합계약 포함).
+            </p>
+            <p>
+              <strong className="text-[#0F172A]">집계 계약 건수:</strong> 금액(보증금 또는 월세)이 입력된 임대 호실과 자가·무상 호실 수입니다 (통합계약 묶음은 1건으로 합산하며 임대료도 1회만 더함, 공실·미확인·금액 미입력 임대호실 제외).
+            </p>
+            <p>
+              <strong className="text-[#0F172A]">임대 금액 미입력:</strong> &lsquo;임대중&rsquo; 상태이나 보증금·월세가 모두 비어 있는 호실 수입니다. 누르면 첫 미입력 호실의 보증금 입력칸으로 이동합니다.
+            </p>
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#E2E8F0] text-sm font-bold text-[#334155]">
+          <span
+            data-testid="mobile-rent-roll-total-deposit"
+            data-deposit-manwon={contractSummary.totalDepositManwon}
+          >
+            총 보증금{" "}
+            {formatKoreanCurrencyReadout(contractSummary.totalDepositManwon).replace(/^=\s*/, "") ||
               "0원"}
+          </span>
+          <span
+            data-testid="mobile-rent-roll-total-monthly-rent"
+            data-monthly-rent-manwon={contractSummary.totalMonthlyRentManwon}
+            className="font-extrabold text-[#1D4ED8]"
+          >
+            확인분 월합계{" "}
+            {formatKoreanCurrencyReadout(contractSummary.totalMonthlyRentManwon).replace(
+              /^=\s*/,
+              ""
+            ) || "0원"}
           </span>
         </div>
       </div>
@@ -218,13 +413,16 @@ export function MobileRentRollCards({
             <button
               key={row.id || idx}
               type="button"
+              data-testid={`mobile-rr-floor-tab-${row.id || idx}`}
+              data-rr-row-id={row.id || undefined}
               onClick={() => {
                 setCellDraft(null);
                 setActiveFloorIndex(idx);
+                if (row.id) onActiveRowChange?.(row.id);
               }}
               className={`min-h-[48px] px-4 py-2 rounded-xl text-base font-bold border transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
                 isActive
-                  ? "bg-[#0F172A] text-white border-[#0F172A] shadow-sm"
+                  ? "bg-[#1E293B] text-white border-[#1E293B] shadow-sm"
                   : isVacant
                   ? "bg-[#FEF3C7] text-[#92400E] border-[#FDE68A]"
                   : isUnconf
@@ -255,9 +453,31 @@ export function MobileRentRollCards({
         )}
       </div>
 
+      {rows.length === 0 && (
+        <div
+          data-testid="mobile-rr-empty-state"
+          className="rounded-2xl border border-[#CBD5E1] bg-white p-5 text-center space-y-3"
+        >
+          <p className="text-base font-bold text-[#334155]">등록된 호실이 없습니다.</p>
+          {onAddFloor && (
+            <button
+              type="button"
+              onClick={onAddFloor}
+              className="min-h-[48px] px-4 py-2 rounded-xl text-base font-bold bg-[#1D4ED8] text-white hover:bg-[#1E40AF] cursor-pointer"
+            >
+              + 새 층 추가
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Active Floor Card Detail */}
       {currentFloor && (
-        <div className="bg-white rounded-2xl border-2 border-[#CBD5E1] p-5 shadow-sm space-y-4">
+        <div
+          data-testid="mobile-rr-active-card"
+          data-rr-row-id={currentFloor.id || undefined}
+          className="bg-white rounded-2xl border-2 border-[#CBD5E1] p-5 shadow-sm space-y-4"
+        >
           <div className="flex items-center justify-between pb-3 border-b border-[#E2E8F0]">
             <div className="flex items-center gap-2">
               <span className="text-xl font-extrabold text-[#0F172A]">
@@ -268,11 +488,12 @@ export function MobileRentRollCards({
               </span>
             </div>
 
-            {rows.length > 1 && (
+            {(Boolean(onRequestDeleteRow) || rows.length > 1) && (
               <button
                 type="button"
+                data-testid="mobile-rr-delete-row-btn"
                 onClick={() => handleDeleteRow(safeFloorIndex)}
-                className="text-sm font-semibold text-[#991B1B] hover:underline cursor-pointer min-h-[48px] px-2 flex items-center"
+                className="text-sm font-semibold text-[#991B1B] hover:underline cursor-pointer min-h-[48px] px-3 flex items-center"
               >
                 삭제
               </button>
@@ -508,8 +729,10 @@ export function MobileRentRollCards({
                 </span>
               </div>
               <input
+                id={`mobile-rr-rent-${currentRowKey}`}
                 type="text"
                 inputMode="decimal"
+                data-testid="mobile-rr-rent-input"
                 disabled={isRentDisabled}
                 value={
                   isRentDisabled

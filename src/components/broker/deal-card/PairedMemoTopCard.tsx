@@ -19,6 +19,29 @@ export interface SelectiveMemoApplyPrompt {
   onDismiss: () => void;
 }
 
+export interface MemoOnlyPersistenceBanner {
+  kind:
+    | "saving"
+    | "saved"
+    | "device_only_rejected"
+    | "uncertain"
+    | "both_failed";
+  deviceSaved: boolean;
+  savedAtIso?: string | null;
+  canRetry?: boolean;
+  onRetrySave?: () => void;
+}
+
+function formatConfirmedMemoSaveTime(iso?: string | null): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (!Number.isFinite(d.getTime())) return null;
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  const ss = String(d.getSeconds()).padStart(2, "0");
+  return `${hh}:${mm}:${ss}`;
+}
+
 export interface PairedMemoTopCardProps {
   mode: "capture" | "paired";
   memoText: string;
@@ -32,6 +55,7 @@ export interface PairedMemoTopCardProps {
   onOpenMemoImportModal: () => void;
   isGenerating: boolean;
   memoSaveStatus?: "idle" | "saving" | "saved";
+  memoPersistenceBanner?: MemoOnlyPersistenceBanner | null;
   generationSource?: DealCardGenerationSource;
   textareaRef?: React.RefObject<HTMLTextAreaElement | null>;
   selectiveApplyPrompt?: SelectiveMemoApplyPrompt | null;
@@ -50,6 +74,7 @@ export function PairedMemoTopCard({
   onOpenMemoImportModal,
   isGenerating,
   memoSaveStatus = "idle",
+  memoPersistenceBanner = null,
   generationSource = "ai_memo",
   textareaRef,
   selectiveApplyPrompt = null,
@@ -218,7 +243,12 @@ export function PairedMemoTopCard({
                     <button
                       type="button"
                       data-testid="dealcard-save-memo-only-btn"
-                      disabled={!hasMemo || isGenerating}
+                      disabled={
+                        !hasMemo ||
+                        isGenerating ||
+                        (memoPersistenceBanner?.kind === "saving" &&
+                          !memoPersistenceBanner.canRetry)
+                      }
                       onClick={onSaveMemoOnly}
                       className="min-h-[44px] px-2 py-1 rounded text-[#475569] hover:text-[#0F172A] hover:bg-slate-100 font-semibold transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
                     >
@@ -243,6 +273,110 @@ export function PairedMemoTopCard({
                       className="min-h-[44px] px-2 py-1 rounded text-[#475569] hover:text-[#0F172A] hover:bg-slate-100 font-semibold transition-colors cursor-pointer whitespace-nowrap"
                     >
                       메모 없이 직접 입력
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {memoPersistenceBanner && memoPersistenceBanner.kind === "saving" && (
+                <div
+                  role="status"
+                  data-testid="memo-persistence-banner"
+                  data-persistence-state="saving"
+                  data-device-saved={memoPersistenceBanner.deviceSaved ? "true" : "false"}
+                  className="rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold text-[#334155]"
+                >
+                  {memoPersistenceBanner.deviceSaved
+                    ? "기기에 보관했어요 · 서버에 저장하는 중…"
+                    : "서버에 저장하는 중…"}
+                </div>
+              )}
+
+              {memoPersistenceBanner && memoPersistenceBanner.kind === "saved" && (
+                <div
+                  role="status"
+                  data-testid="memo-persistence-saved-status"
+                  data-persistence-state="saved"
+                  data-saved-at={memoPersistenceBanner.savedAtIso || ""}
+                  className="rounded-lg border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-sm font-semibold text-emerald-950"
+                >
+                  서버 저장 확인됨
+                  {formatConfirmedMemoSaveTime(memoPersistenceBanner.savedAtIso)
+                    ? ` · ${formatConfirmedMemoSaveTime(memoPersistenceBanner.savedAtIso)}`
+                    : ""}
+                </div>
+              )}
+
+              {memoPersistenceBanner &&
+                memoPersistenceBanner.kind === "device_only_rejected" && (
+                  <div
+                    role="status"
+                    data-testid="memo-persistence-banner"
+                    data-persistence-state="device-only-rejected"
+                    data-device-saved="true"
+                    className="rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-amber-950 flex flex-wrap items-center justify-between gap-2"
+                  >
+                    <p className="text-sm font-bold break-keep">
+                      이 기기에 임시 보관했어요. 다른 기기에서는 아직 볼 수 없어요
+                    </p>
+                    {memoPersistenceBanner.onRetrySave && (
+                      <button
+                        type="button"
+                        data-testid="memo-persistence-retry-btn"
+                        onClick={memoPersistenceBanner.onRetrySave}
+                        className="min-h-[44px] px-3.5 py-1.5 rounded-lg border border-amber-400 bg-white hover:bg-amber-100 text-sm font-bold text-amber-950 cursor-pointer shrink-0 whitespace-nowrap"
+                      >
+                        다시 저장
+                      </button>
+                    )}
+                  </div>
+                )}
+
+              {memoPersistenceBanner && memoPersistenceBanner.kind === "uncertain" && (
+                <div
+                  role="status"
+                  data-testid="memo-persistence-banner"
+                  data-persistence-state="uncertain"
+                  data-device-saved={memoPersistenceBanner.deviceSaved ? "true" : "false"}
+                  className="rounded-lg border border-blue-300 bg-blue-50 px-3.5 py-2.5 text-blue-950 flex flex-wrap items-center justify-between gap-2"
+                >
+                  <p className="text-sm font-bold break-keep">
+                    {memoPersistenceBanner.deviceSaved
+                      ? "저장 결과를 확인하고 있어요 · 이 기기에 임시 보관되어 있어요"
+                      : "저장 결과를 확인하고 있어요 · 기기 보관은 아직 확인되지 않았어요"}
+                  </p>
+                  {memoPersistenceBanner.onRetrySave && (
+                    <button
+                      type="button"
+                      data-testid="memo-persistence-retry-btn"
+                      onClick={memoPersistenceBanner.onRetrySave}
+                      className="min-h-[44px] px-3.5 py-1.5 rounded-lg border border-blue-400 bg-white hover:bg-blue-100 text-sm font-bold text-blue-950 cursor-pointer shrink-0 whitespace-nowrap"
+                    >
+                      다시 저장
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {memoPersistenceBanner && memoPersistenceBanner.kind === "both_failed" && (
+                <div
+                  role="alert"
+                  data-testid="memo-persistence-banner"
+                  data-persistence-state="both-failed"
+                  data-device-saved="false"
+                  className="rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-rose-950 flex flex-wrap items-center justify-between gap-2"
+                >
+                  <p className="text-sm font-bold break-keep">
+                    저장하지 못했어요. 입력한 내용은 이 화면에 남아 있어요
+                  </p>
+                  {memoPersistenceBanner.onRetrySave && (
+                    <button
+                      type="button"
+                      data-testid="memo-persistence-retry-btn"
+                      onClick={memoPersistenceBanner.onRetrySave}
+                      className="min-h-[44px] px-3.5 py-1.5 rounded-lg border border-rose-400 bg-white hover:bg-rose-100 text-sm font-bold text-[#991B1B] cursor-pointer shrink-0 whitespace-nowrap"
+                    >
+                      다시 저장
                     </button>
                   )}
                 </div>

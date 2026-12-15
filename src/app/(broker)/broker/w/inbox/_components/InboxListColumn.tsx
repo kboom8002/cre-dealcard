@@ -30,6 +30,7 @@ import {
 } from "./inbox-types";
 import type { BrokerActionQueueItem } from "@/domain/inbox/action-queue";
 
+// UX-11: 기존 "전체 고객 보기" 버튼을 "고객·열람 전체 보기"(filter=all)로 통일하고 구독·등록 필터와 분리
 export interface InboxBuildingContextProp {
   id: string;
   label: string;
@@ -72,6 +73,7 @@ export interface InboxListColumnProps {
   editionContext?: { id?: string; label?: string; fallbackToSubscribers?: boolean } | null;
   onClearEditionContext?: () => void;
   onShowAllSubscribers?: () => void;
+  onShowAllScope?: () => void;
   buildingContext?: InboxBuildingContextProp | null;
   onClearBuildingContext?: () => void;
   onViewBuildingAnonymous?: () => void;
@@ -119,6 +121,7 @@ export function InboxListColumn({
   editionContext = null,
   onClearEditionContext,
   onShowAllSubscribers,
+  onShowAllScope,
   buildingContext = null,
   onClearBuildingContext,
   onViewBuildingAnonymous,
@@ -164,6 +167,24 @@ export function InboxListColumn({
     matchesInboxThreadFilter(t, "anonymous", "")
   ).length;
   const dueCallbackCount = scopeThreads.filter((t) => isCallbackDueTodayOrPast(t)).length;
+  const totalUnarchivedThreads = React.useMemo(
+    () => threads.filter((t) => !t.isArchived),
+    [threads],
+  );
+  const totalRegisteredCount = React.useMemo(
+    () =>
+      totalUnarchivedThreads.filter((t) =>
+        matchesInboxThreadFilter(t, "registered", ""),
+      ).length,
+    [totalUnarchivedThreads],
+  );
+  const totalAnonymousCount = React.useMemo(
+    () =>
+      totalUnarchivedThreads.filter((t) =>
+        matchesInboxThreadFilter(t, "anonymous", ""),
+      ).length,
+    [totalUnarchivedThreads],
+  );
 
   const baseTabThreads = scopeThreads.filter((t) =>
     matchesInboxThreadFilter(t, activeFilter, searchQuery)
@@ -339,14 +360,20 @@ export function InboxListColumn({
                   </p>
                 )}
               </div>
-              {onClearBuildingContext && (
+              {(onShowAllScope || onClearBuildingContext) && (
                 <button
                   type="button"
                   data-testid="inbox-clear-building-context-btn"
-                  onClick={onClearBuildingContext}
+                  onClick={() => {
+                    if (onShowAllScope) {
+                      onShowAllScope();
+                      return;
+                    }
+                    onClearBuildingContext?.();
+                  }}
                   className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-md border border-emerald-300 bg-white px-2.5 py-1 text-sm font-bold text-[#065F46] hover:bg-emerald-100/60 cursor-pointer whitespace-nowrap"
                 >
-                  전체 보기
+                  고객·열람 전체 보기
                 </button>
               )}
             </div>
@@ -378,14 +405,20 @@ export function InboxListColumn({
             <span className="min-w-0 flex-1 truncate font-bold text-[#1E3A8A]">
               📰 {editionContext.label ? `${editionContext.label} 열람 고객` : "선택한 부동산뉴스 열람 고객"}
             </span>
-            {onClearEditionContext && (
+            {(onShowAllScope || onClearEditionContext) && (
               <button
                 type="button"
                 data-testid="inbox-clear-edition-context-btn"
-                onClick={onClearEditionContext}
+                onClick={() => {
+                  if (onShowAllScope) {
+                    onShowAllScope();
+                    return;
+                  }
+                  onClearEditionContext?.();
+                }}
                 className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-md border border-blue-300 bg-white px-2.5 py-1 text-sm font-bold text-[#1D4ED8] hover:bg-blue-100/60 cursor-pointer whitespace-nowrap"
               >
-                전체 보기
+                고객·열람 전체 보기
               </button>
             )}
           </div>
@@ -446,6 +479,7 @@ export function InboxListColumn({
           return (
             <button
               key={flt.key}
+              id={`inbox-filter-${flt.key}`}
               type="button"
               role="tab"
               aria-selected={isSelected}
@@ -462,6 +496,17 @@ export function InboxListColumn({
           );
         })}
       </div>
+
+      {/* 단위 분리 요약: 실명 등록 고객(명) vs 익명 열람(건/회) (UX-11 C11-1) */}
+      <p
+        data-testid="inbox-unit-separation-summary"
+        className="px-0.5 text-sm font-semibold text-[#475569] break-keep"
+      >
+        등록 고객 {registeredCount}명 · 익명 열람 {anonymousCount}건
+        {scopeSummary.anonymousViewCount > anonymousCount
+          ? ` (누적 ${scopeSummary.anonymousViewCount}회)`
+          : ""}
+      </p>
 
       {/* 오늘 할 일 우선 필터 칩 (V-I01) */}
       <div className="flex flex-wrap items-center gap-1.5">
@@ -725,7 +770,7 @@ export function InboxListColumn({
               onClick={() => onFilterChange("registered")}
               className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-[#CBD5E1] bg-white px-4 py-2 text-sm font-bold text-[#334155] hover:bg-slate-50 cursor-pointer"
             >
-              등록 고객 전체 보기
+              등록 고객 보기
             </button>
           </div>
         ) : filteredThreads.length === 0 ? (
@@ -748,6 +793,14 @@ export function InboxListColumn({
                 ? "현재 승인 대기 중인 요청이 없습니다."
                 : "선택한 조건에 맞는 고객이 없습니다."}
             </p>
+            {totalUnarchivedThreads.length > 0 && (
+              <p
+                data-testid="inbox-empty-unit-summary"
+                className="text-sm font-semibold text-[#475569] break-keep"
+              >
+                등록 고객 {totalRegisteredCount}명 · 익명 열람 {totalAnonymousCount}건
+              </p>
+            )}
             <div className="flex flex-wrap items-center justify-center gap-2">
               {buildingContext &&
                 buildingContext.id &&
@@ -778,6 +831,10 @@ export function InboxListColumn({
                 type="button"
                 data-testid="inbox-empty-show-all-clients-btn"
                 onClick={() => {
+                  if (onShowAllScope) {
+                    onShowAllScope();
+                    return;
+                  }
                   onSearchChange("");
                   if (hotOnly && onToggleHotOnly) onToggleHotOnly();
                   if (buildingContext?.id && onClearBuildingContext) onClearBuildingContext();
@@ -786,7 +843,7 @@ export function InboxListColumn({
                 }}
                 className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-[#CBD5E1] bg-white px-4 py-2 text-sm font-semibold text-[#334155] hover:bg-slate-50 cursor-pointer"
               >
-                전체 고객 보기
+                고객·열람 전체 보기
               </button>
             </div>
           </div>

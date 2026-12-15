@@ -32,7 +32,11 @@ import {
 import { copyText } from "@/lib/ux/clipboard";
 import type { DistributeOutcomeCardData } from "./distribute-result-helper";
 import type { NewsletterStepKey } from "./magazine-workspace-types";
-import type { NewsletterPublishOriginState } from "../_lib/edition-dispatch";
+import {
+  resolveNewsletterSendDecision,
+  type NewsletterPublishOriginState,
+  type NewsletterSendDecision,
+} from "../_lib/edition-dispatch";
 
 export type SendDeliveryMode = "now" | "schedule_0830" | "web_only";
 
@@ -53,7 +57,13 @@ export interface NewsletterSendStepPanelProps {
   segmentCounts?: { all: number; buyer: number; seller: number } | null;
   segmentEligibleCounts?: { all: number; buyer: number; seller: number } | null;
   selectedAudienceCount?: number;
+  eligibleAudienceCount?: number;
   emailBlocked?: boolean;
+  sendDisabled?: boolean;
+  subscribersLoading?: boolean;
+  subscribersLoadError?: string | null;
+  onReloadSubscribers?: () => void;
+  sendDecision?: NewsletterSendDecision;
   sending: boolean;
   isPublished?: boolean;
   isDirty?: boolean;
@@ -129,7 +139,13 @@ export function NewsletterSendStepPanel({
   segmentCounts = null,
   segmentEligibleCounts = null,
   selectedAudienceCount,
+  eligibleAudienceCount,
   emailBlocked: emailBlockedProp,
+  sendDisabled = false,
+  subscribersLoading = false,
+  subscribersLoadError = null,
+  onReloadSubscribers,
+  sendDecision: controlledSendDecision,
   sending,
   isPublished = false,
   isDirty = false,
@@ -169,25 +185,41 @@ export function NewsletterSendStepPanel({
   const [useShortUrl, setUseShortUrl] = useState(true);
   const [vipCopied, setVipCopied] = useState(false);
   const [vipCopyError, setVipCopyError] = useState(false);
+  const [missingWebPublishHandlerError, setMissingWebPublishHandlerError] = useState<string | null>(
+    null,
+  );
   useEffect(() => {
     setClientQuietHours(isQuietHoursKst(new Date()));
   }, []);
+  useEffect(() => {
+    if (onPublishWebOnly) {
+      setMissingWebPublishHandlerError(null);
+    }
+  }, [onPublishWebOnly]);
 
   const resolvedAudienceCount =
     selectedAudienceCount ??
     (segmentCounts ? segmentCounts[targetSegment] : subscriberCount);
-  const resolvedEligibleCount = segmentEligibleCounts
-    ? segmentEligibleCounts[targetSegment]
-    : resolvedAudienceCount;
-  const emailBlocked =
-    emailBlockedProp ??
-    (subscriberCount === 0 ||
-      resolvedAudienceCount === 0 ||
-      resolvedEligibleCount === 0 ||
-      Boolean(
-        sendRuntimeStatus &&
-          (!sendRuntimeStatus.sendEnabled || !sendRuntimeStatus.hasResendKey),
-      ));
+  const resolvedEligibleCount =
+    eligibleAudienceCount ??
+    (segmentEligibleCounts
+      ? segmentEligibleCounts[targetSegment]
+      : resolvedAudienceCount);
+  const rawDesiredSendMode = controlledSendMode ?? localSendMode;
+  const computedDecision = resolveNewsletterSendDecision({
+    desiredMode: rawDesiredSendMode,
+    userExplicitlyChoseWebOnly: rawDesiredSendMode === "web_only",
+    subscribersLoading,
+    subscribersLoadError,
+    subscriberCount,
+    selectedAudienceCount: resolvedAudienceCount,
+    eligibleAudienceCount: resolvedEligibleCount,
+    sendDisabled,
+    sendRuntimeStatus,
+    headline,
+  });
+  const decision = controlledSendDecision ?? computedDecision;
+  const emailBlocked = emailBlockedProp ?? decision.emailBlocked;
 
   const derivedShortUrl = React.useMemo(() => {
     if (shortPublicUrl) return shortPublicUrl;
@@ -290,8 +322,28 @@ export function NewsletterSendStepPanel({
       setVipCopyError(true);
     }
   };
-  const sendMode = controlledSendMode ?? localSendMode;
+  const sendMode: SendDeliveryMode = controlledSendDecision
+    ? controlledSendDecision.selectedRadioMode === "web_only"
+      ? "web_only"
+      : controlledSendDecision.effectiveMode
+    : rawDesiredSendMode;
+  const selectedRadioMode: SendDeliveryMode | null = controlledSendDecision
+    ? controlledSendDecision.selectedRadioMode
+    : rawDesiredSendMode;
+  const emailRadiosDisabled = decision.emailRadiosDisabled || Boolean(emailBlockedProp);
+  const emailDisabledReasonLabel =
+    decision.emailDisabledReasonLabel ??
+    (emailBlocked
+      ? sendDisabled || (sendRuntimeStatus && !sendRuntimeStatus.sendEnabled)
+        ? "이메일 발송이 중지됐어요"
+        : "수신 가능 0명"
+      : null);
+
   const updateSendMode = (nextMode: SendDeliveryMode) => {
+    if (nextMode !== "web_only" && emailRadiosDisabled) {
+      return;
+    }
+    setMissingWebPublishHandlerError(null);
     setLocalSendMode(nextMode);
     onChangeSendMode?.(nextMode);
   };
@@ -303,16 +355,23 @@ export function NewsletterSendStepPanel({
         !sendRuntimeStatus.hasResendKey),
   );
 
-  const handlePrimaryStep3Execute = () => {
-    if (sendMode === "web_only") {
-      if (onPublishWebOnly) {
-        onPublishWebOnly();
-      } else {
-        onCopyLink();
-      }
+  const triggerWebOnlyPublishFailClosed = () => {
+    if (!onPublishWebOnly) {
+      setMissingWebPublishHandlerError(
+        "웹 공개 처리기가 연결되지 않아 발행을 중단했습니다. 이메일이나 다른 발송으로 넘어가지 않습니다.",
+      );
       return;
     }
-    if (emailBlocked) {
+    setMissingWebPublishHandlerError(null);
+    onPublishWebOnly();
+  };
+
+  const handlePrimaryStep3Execute = () => {
+    if (sendMode === "web_only") {
+      triggerWebOnlyPublishFailClosed();
+      return;
+    }
+    if (emailBlocked || selectedRadioMode === null) {
       return;
     }
     if (sendMode === "schedule_0830") {
@@ -594,7 +653,9 @@ export function NewsletterSendStepPanel({
               className="grid grid-cols-1 sm:grid-cols-3 gap-2.5"
             >
             {SEND_MODE_OPTIONS.map((opt) => {
-              const selected = sendMode === opt.id;
+              const isEmailOption = opt.id === "now" || opt.id === "schedule_0830";
+              const optionDisabled = isEmailOption && emailRadiosDisabled;
+              const selected = selectedRadioMode === opt.id && !optionDisabled;
               const Icon =
                 opt.id === "now"
                   ? Send
@@ -606,13 +667,17 @@ export function NewsletterSendStepPanel({
                   key={opt.id}
                   type="button"
                   role="radio"
+                  disabled={optionDisabled}
+                  aria-disabled={optionDisabled}
                   aria-checked={selected}
                   data-testid={`send-mode-${opt.id === "schedule_0830" ? "schedule" : opt.id === "web_only" ? "web-only" : "now"}`}
                   onClick={() => updateSendMode(opt.id)}
-                  className={`min-h-[48px] rounded-md border p-3 text-left transition flex flex-col justify-between gap-1.5 cursor-pointer ${
-                    selected
-                      ? "border-[#1D4ED8] bg-blue-50/90 text-[#1E3A8A] ring-1 ring-[#1D4ED8]/20"
-                      : "border-[#CBD5E1] bg-[#F8FAFC] text-[#1D1D1F] hover:bg-white"
+                  className={`min-h-[48px] rounded-md border p-3 text-left transition flex flex-col justify-between gap-1.5 ${
+                    optionDisabled
+                      ? "border-slate-200 bg-slate-100/80 text-slate-500 cursor-not-allowed opacity-75"
+                      : selected
+                        ? "border-[#1D4ED8] bg-blue-50/90 text-[#1E3A8A] ring-1 ring-[#1D4ED8]/20 cursor-pointer"
+                        : "border-[#CBD5E1] bg-[#F8FAFC] text-[#1D1D1F] hover:bg-white cursor-pointer"
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -625,22 +690,77 @@ export function NewsletterSendStepPanel({
                     )}
                   </div>
                   <span className="text-sm font-medium text-[#515154] leading-snug">
-                    {opt.description}
+                    {optionDisabled && emailDisabledReasonLabel
+                      ? emailDisabledReasonLabel
+                      : opt.description}
                   </span>
                 </button>
               );
             })}
           </div>
 
-          {sendMode === "schedule_0830" && (
+          {decision.emailBlockReason === "checking" && (
+            <p
+              role="status"
+              data-testid="send-eligibility-checking-notice"
+              className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700"
+            >
+              대상 확인 중 · 수신 가능 고객 수를 확인하는 동안 이메일 즉시·예약 발송은 잠겨 있습니다.
+            </p>
+          )}
+          {decision.emailBlockReason === "query_error" && (
+            <div
+              role="alert"
+              data-testid="send-eligibility-error-notice"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-rose-300 bg-rose-50 px-3 py-2 text-sm font-bold text-rose-900"
+            >
+              <span>수신 대상을 확인하지 못했어요 · 이메일 발송이 잠겨 있습니다.</span>
+              {onReloadSubscribers && (
+                <button
+                  type="button"
+                  data-testid="reload-subscribers-btn"
+                  onClick={onReloadSubscribers}
+                  className="min-h-[44px] rounded-md border border-rose-400 bg-white px-3 py-1.5 text-sm font-bold text-rose-900 hover:bg-rose-100 cursor-pointer"
+                >
+                  다시 불러오기
+                </button>
+              )}
+            </div>
+          )}
+          {missingWebPublishHandlerError && (
+            <p
+              role="alert"
+              data-testid="web-publish-handler-missing-error"
+              className="rounded-md border border-rose-300 bg-rose-50 px-3 py-2 text-sm font-bold text-rose-900"
+            >
+              {missingWebPublishHandlerError}
+            </p>
+          )}
+
+          {selectedRadioMode === "schedule_0830" && !emailRadiosDisabled && (
             <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-950">
               오전 08:30 예약 발송 선택됨 (아직 예약 등록 전 · 아래 실행 버튼을 눌러야 서버 예약이 확정됩니다)
             </p>
           )}
-          {sendMode === "web_only" && (
-            <p className="rounded-md border border-[#CBD5E1] bg-white px-3 py-2 text-sm font-semibold text-[#334155]">
-              웹 링크만 발행 선택됨: 이메일을 보내지 않고 공개 독자 링크만 생성합니다.
-            </p>
+          {selectedRadioMode === "web_only" && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#CBD5E1] bg-white px-3 py-2 text-sm font-semibold text-[#334155]">
+              <span>
+                웹에만 공개 · 이메일 0명: 이메일을 보내지 않고 공개 독자 링크만 생성합니다.
+              </span>
+              {emailBlocked &&
+                decision.emailBlockReason !== "query_error" &&
+                decision.emailBlockReason !== "checking" &&
+                onReloadSubscribers && (
+                  <button
+                    type="button"
+                    data-testid="reload-subscribers-btn"
+                    onClick={onReloadSubscribers}
+                    className="min-h-[44px] rounded-md border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-1 text-sm font-bold text-[#334155] hover:bg-slate-100 cursor-pointer shrink-0"
+                  >
+                    수신 대상 다시 확인
+                  </button>
+                )}
+            </div>
           )}
           </div>
 
@@ -987,7 +1107,7 @@ export function NewsletterSendStepPanel({
               type="button"
               data-testid="step3-publish-web-only-btn"
               disabled={sending}
-              onClick={() => (onPublishWebOnly ? onPublishWebOnly() : onCopyLink())}
+              onClick={triggerWebOnlyPublishFailClosed}
               className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-amber-400 bg-white px-3.5 py-2 text-sm font-extrabold text-amber-950 hover:bg-amber-100 disabled:opacity-50 cursor-pointer"
             >
               <Link2 className="h-4 w-4" aria-hidden="true" />
@@ -1023,7 +1143,11 @@ export function NewsletterSendStepPanel({
             type="button"
             data-testid="newsletter-step3-send-btn"
             onClick={handlePrimaryStep3Execute}
-            disabled={sending || (sendMode !== "web_only" && emailBlocked)}
+            disabled={
+              sending ||
+              selectedRadioMode === null ||
+              (sendMode !== "web_only" && emailBlocked)
+            }
             aria-busy={sending}
             className="hidden xl:inline-flex min-h-[52px] items-center justify-center gap-2 rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] px-6 py-3 text-base font-bold text-white transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >

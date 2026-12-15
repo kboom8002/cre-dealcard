@@ -68,6 +68,8 @@ export interface ImListSidebarProps {
   onDeleteItem: (item: ImListItem, e: React.MouseEvent) => void;
   loadError?: string | null;
   onRetryLoad?: () => void;
+  isSyncing?: boolean;
+  isTruncated?: boolean;
 }
 
 export function ImListSidebar({
@@ -85,6 +87,8 @@ export function ImListSidebar({
   onDeleteItem,
   loadError = null,
   onRetryLoad,
+  isSyncing = false,
+  isTruncated = false,
 }: ImListSidebarProps) {
   const activeImPostureTab =
     postureFilter !== "all"
@@ -99,11 +103,36 @@ export function ImListSidebar({
     <WorkspaceListPanel
       testId="im-list-slot"
       bodyLabel={
-        hasActiveFilter
-          ? <>검색 결과 {realCount}건</>
-          : isRawEmpty || realCount > 0
-            ? <>보유 제안서(IM) {realCount}건</>
-            : <>체험 예시 · 내 제안서 0건</>
+        loadError ? (
+          realCount > 0 ? (
+            <span data-testid="im-list-error-status">
+              전체 건수 확인 불가 · 기기 보관 {realCount}건
+            </span>
+          ) : (
+            <span data-testid="im-list-error-status">
+              제안서(IM) 확인 불가 · 다시 시도
+            </span>
+          )
+        ) : isSyncing ? (
+          realCount > 0 ? (
+            <span data-testid="im-list-syncing-status">
+              제안서(IM) 동기화 확인 중 · 임시 {realCount}건
+            </span>
+          ) : (
+            <span data-testid="im-list-syncing-status">
+              제안서(IM) 목록 확인 중...
+            </span>
+          )
+        ) : hasActiveFilter ? (
+          <>검색 결과 {realCount}건</>
+        ) : isRawEmpty || realCount > 0 ? (
+          <>
+            보유 제안서(IM) {realCount}
+            {isTruncated ? "건+" : "건"}
+          </>
+        ) : (
+          <>체험 예시 · 내 제안서 0건</>
+        )
       }
       controls={
         <>
@@ -188,6 +217,18 @@ export function ImListSidebar({
                 </div>
               }
             />
+            {onRetryLoad && !loadError && (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  data-testid="im-manual-sync-btn"
+                  onClick={onRetryLoad}
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-[#CBD5E1] bg-white hover:bg-slate-50 px-3 py-1.5 text-sm font-semibold text-[#334155] transition-colors cursor-pointer"
+                >
+                  {isSyncing ? "다시 확인하기" : "목록 새로고침"}
+                </button>
+              </div>
+            )}
           </div>
         </>
       }

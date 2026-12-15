@@ -119,6 +119,8 @@ export interface UseImServerHydrationOptions {
   onFreshDraftCreated?: (buildingId: string) => void;
   onLoadError?: (message: string) => void;
   onLoadSuccess?: () => void;
+  syncGenerationRef?: React.MutableRefObject<number>;
+  setIsTruncated?: React.Dispatch<React.SetStateAction<boolean>>;
 }
 
 export function useImServerHydration({
@@ -150,6 +152,8 @@ export function useImServerHydration({
   onFreshDraftCreated,
   onLoadError,
   onLoadSuccess,
+  syncGenerationRef,
+  setIsTruncated,
 }: UseImServerHydrationOptions) {
   const onLoadErrorRef = useRef(onLoadError);
   onLoadErrorRef.current = onLoadError;
@@ -158,9 +162,17 @@ export function useImServerHydration({
   const profileUidPromiseRef = useRef<Promise<string | null> | null>(null);
   const summaryHydratedRef = useRef(false);
   useEffect(() => {
+    const profileStartGen = syncGenerationRef?.current ?? 0;
     profileUidPromiseRef.current = fetch("/api/broker/profile")
       .then((res) => {
         if (res.status === 401 || res.status === 403) {
+          if (
+            syncGenerationRef &&
+            summaryHydratedRef.current &&
+            syncGenerationRef.current > profileStartGen + 1
+          ) {
+            return null;
+          }
           purgeWorkspaceClientStorage();
           currentUserIdRef.current = null;
           hydratedUserIdRef.current = null;
@@ -176,6 +188,16 @@ export function useImServerHydration({
         const profileUid = normalizeWorkspaceUserId(
           p.id || p.user_id || p.broker?.user_id || p.broker?.id
         );
+        if (
+          syncGenerationRef &&
+          summaryHydratedRef.current &&
+          syncGenerationRef.current > profileStartGen + 1 &&
+          currentUserIdRef.current &&
+          profileUid &&
+          currentUserIdRef.current !== profileUid
+        ) {
+          return currentUserIdRef.current;
+        }
         let switchedByProfile = false;
         if (profileUid) {
           const syncRes = syncActiveBrokerSessionStorage(profileUid);
@@ -343,6 +365,7 @@ export function useImServerHydration({
       // ignore
     }
 
+    const reqGen = syncGenerationRef ? ++syncGenerationRef.current : 1;
     const suffix = initialQueryId
       ? `?buildingId=${encodeURIComponent(initialQueryId)}`
       : "";
@@ -362,12 +385,23 @@ export function useImServerHydration({
         .catch(() => ({ __networkError: true } as const)),
     ])
       .then(([browserAuthUid, profileResolvedUid, data]) => {
+        if (syncGenerationRef && reqGen !== syncGenerationRef.current) {
+          return;
+        }
         summaryHydratedRef.current = true;
         const authUid = browserAuthUid ?? profileResolvedUid;
         if (data && ("__httpError" in data || "__networkError" in data)) {
           onLoadErrorRef.current?.(
             "제안서(IM) 목록을 불러오지 못했습니다. 다시 불러오기를 눌러 주세요."
           );
+          if (
+            authUid &&
+            itemsRef.current.length > 0 &&
+            itemsRef.current.every((it) => isSampleSeedImItem(it) && !it.isDirty)
+          ) {
+            itemsRef.current = [];
+            setItems([]);
+          }
           if (initialQueryId && !freshStarterItem) {
             const { match: localFound } = resolveImTargetCandidates(
               itemsRef.current,
@@ -415,6 +449,7 @@ export function useImServerHydration({
         }
 
         if (data?.ok) {
+          setIsTruncated?.(Boolean(data.imTruncated));
           onLoadSuccessRef.current?.();
         }
 
@@ -463,7 +498,9 @@ export function useImServerHydration({
           : null;
 
         if (data?.ok && hasServerArray && serverList !== null) {
-          const effectiveServerList: ImListItem[] = serverList;
+          const effectiveServerList: ImListItem[] = serverList.filter(
+            (srv) => !(srv?.ownerUserId && resolvedUid && srv.ownerUserId !== resolvedUid)
+          );
           setItems((prev) => {
             const rawLocalBase =
               scopedLocalForResolvedUser !== null
@@ -474,10 +511,16 @@ export function useImServerHydration({
                 !(loc.ownerUserId && resolvedUid && loc.ownerUserId !== resolvedUid)
             );
             const localMap = new Map<string, ImListItem>();
+            const localByCanonicalId = new Map<string, ImListItem>();
+            const localBldMap = new Map<string, ImListItem>();
             for (const it of safePrev) {
               localMap.set(it.id, it);
               const stripped = stripImPrefixFromUuid(it.id);
               if (stripped) localMap.set(stripped, it);
+              if (it.canonicalId) localByCanonicalId.set(it.canonicalId, it);
+              if (it.buildingId && !localBldMap.has(it.buildingId)) {
+                localBldMap.set(it.buildingId, it);
+              }
             }
             const srvBldCount = new Map<string, number>();
             for (const srv of effectiveServerList) {
@@ -485,14 +528,31 @@ export function useImServerHydration({
                 srvBldCount.set(srv.buildingId, (srvBldCount.get(srv.buildingId) || 0) + 1);
               }
             }
-            const localBldMap = new Map(safePrev.map((it) => [it.buildingId, it]));
+            const matchedLocalIds = new Set<string>();
             const srvItems: ImListItem[] = effectiveServerList.map(
               (srv: ImListItem) => {
                 const allowBldFallback = (srvBldCount.get(srv.buildingId) || 0) <= 1;
-                const local =
+                const bldCand = allowBldFallback ? localBldMap.get(srv.buildingId) : undefined;
+                const canUseBldCand = Boolean(
+                  bldCand &&
+                    !matchedLocalIds.has(bldCand.id) &&
+                    (!srv.canonicalId ||
+                      !bldCand.canonicalId ||
+                      srv.canonicalId === bldCand.canonicalId)
+                );
+                const directCand =
+                  (srv.canonicalId ? localByCanonicalId.get(srv.canonicalId) : undefined) ||
                   localMap.get(srv.id) ||
-                  localMap.get(stripImPrefixFromUuid(srv.id)) ||
-                  (allowBldFallback ? localBldMap.get(srv.buildingId) : undefined);
+                  localMap.get(stripImPrefixFromUuid(srv.id));
+                const local =
+                  directCand && !matchedLocalIds.has(directCand.id)
+                    ? directCand
+                    : canUseBldCand
+                      ? bldCand
+                      : undefined;
+                if (local) {
+                  matchedLocalIds.add(local.id);
+                }
                 const hasLocalEdits = Boolean(
                   local?.isDirty || local?.hasUnpublishedEdits
                 );
@@ -597,26 +657,13 @@ export function useImServerHydration({
                 };
               }
             );
-            const normalizeDedupeKey = (
-              it: Pick<ImListItem, "address" | "title">
-            ) => {
-              const a = (it.address || "")
-                .replace(/\s+/g, " ")
-                .trim()
-                .toLowerCase();
-              const t = (it.title || "")
-                .replace(/\s+/g, " ")
-                .trim()
-                .toLowerCase();
-              if (!a || !t || t === "새 im") return "";
-              return `${a}::${t}`;
-            };
-            const srvAddressTitleKeys = new Set(
-              srvItems.map((s) => normalizeDedupeKey(s)).filter(Boolean)
-            );
+            // UX-05 (C05-2): Never merge or drop distinct documents based on title/address alone.
             const localOnlyItems: ImListItem[] = [];
             for (const loc of safePrev) {
               if (loc.ownerUserId && resolvedUid && loc.ownerUserId !== resolvedUid) {
+                continue;
+              }
+              if (matchedLocalIds.has(loc.id)) {
                 continue;
               }
               const isSeedRow =
@@ -627,32 +674,18 @@ export function useImServerHydration({
               if (isSeedRow && !loc.isDirty) {
                 continue;
               }
-              const isExplicitlyRequested =
-                Boolean(initialQueryId) &&
-                (loc.id === initialQueryId || loc.buildingId === initialQueryId);
-              const isCurrentlySelectedByUser =
-                userInteractedRef.current &&
-                (loc.id === selectedIdRef.current ||
-                  loc.buildingId === selectedIdRef.current);
               const isUserCreatedOrEdited =
-                (!isSeedRow && Boolean(loc.isDirty)) ||
-                (loc.id.startsWith("im-doc-fresh-") && !loc.documentId);
-              const locKey = normalizeDedupeKey(loc);
-              const hasSameServerDeal =
-                Boolean(locKey) &&
-                !loc.isDirty &&
-                !isExplicitlyRequested &&
-                !isCurrentlySelectedByUser &&
-                srvAddressTitleKeys.has(locKey);
-              if (
-                !hasSameServerDeal &&
-                (isUserCreatedOrEdited ||
-                  isExplicitlyRequested ||
-                  isCurrentlySelectedByUser) &&
-                !srvItems.some(
-                  (s) => s.id === loc.id || s.buildingId === loc.buildingId
-                )
-              ) {
+                (!isSeedRow && Boolean(loc.isDirty || loc.hasUnpublishedEdits)) ||
+                (loc.id.startsWith("im-doc-fresh-") && !loc.documentId && !loc.canonicalId);
+              const strippedLocId = stripImPrefixFromUuid(loc.id);
+              const hasSameCanonicalServerDoc = srvItems.some(
+                (s) =>
+                  s.id === loc.id ||
+                  (strippedLocId && stripImPrefixFromUuid(s.id) === strippedLocId) ||
+                  (strippedLocId && s.id === strippedLocId) ||
+                  (loc.canonicalId && s.canonicalId === loc.canonicalId)
+              );
+              if (isUserCreatedOrEdited && !hasSameCanonicalServerDoc) {
                 localOnlyItems.push(
                   resolvedUid ? { ...loc, ownerUserId: resolvedUid } : loc
                 );
@@ -674,7 +707,6 @@ export function useImServerHydration({
             );
             const seenIds = new Set<string>();
             const seenGroupKeys = new Set<string>();
-            const seenAddrTitleKeys = new Set<string>();
             const mergedDeduped = prioritizedCandidates.filter((it) => {
               const isExplicitTarget = Boolean(
                 initialQueryId &&
@@ -691,14 +723,8 @@ export function useImServerHydration({
               }
               const groupKey = resolveCanonicalImGroupKey(it);
               if (groupKey) {
-                const dedupeKey = canonicalToken ? `${groupKey}::${canonicalToken}` : groupKey;
-                if (!isExplicitTarget && seenGroupKeys.has(dedupeKey)) return false;
-                seenGroupKeys.add(dedupeKey);
-              }
-              const key = normalizeDedupeKey(it);
-              if (key && !it.title.includes("(사본)") && !canonicalToken) {
-                if (!isExplicitTarget && seenAddrTitleKeys.has(key)) return false;
-                seenAddrTitleKeys.add(key);
+                if (!isExplicitTarget && seenGroupKeys.has(groupKey)) return false;
+                seenGroupKeys.add(groupKey);
               }
               return true;
             });
@@ -908,7 +934,9 @@ export function useImServerHydration({
         // Offline / test fallback
       })
       .finally(() => {
-        setIsHydrated(true);
+        if (!syncGenerationRef || reqGen === syncGenerationRef.current) {
+          setIsHydrated(true);
+        }
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [buildingIdParam, applyItemToFormState, persistImItems]);

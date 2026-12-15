@@ -197,7 +197,7 @@ describe("DealCard Memo-First Authoring, 1:1 Pairing & 3-Group List", () => {
     expect(regionInput.value).toBe("마포구 서교동");
     expect(useInput.value).toBe("근린생활시설");
     expect(areaInput.value).toBe("연면적 200평 이상 300평 미만");
-    expect(priceInput.value).toBe("80~90억");
+    expect(priceInput.value).toBe("80억대");
     expect(headlineInput.value).toBe("홍대입구역 도보 3분 만실 코너");
 
     // Classified into '✨ AI 메모 생성 딜카드' group in left list
@@ -222,6 +222,7 @@ describe("DealCard Memo-First Authoring, 1:1 Pairing & 3-Group List", () => {
   });
 
   it("[MF-02] saves unconverted memo via '[메모만 저장해두기]' into '📝 딜카드 미생성 메모' group and converts it to '✨ AI 메모 생성 딜카드' in 1 click", async () => {
+    const canonicalSavedMemoId = "11111111-2222-4333-8444-555555555101";
     global.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === "string" ? input : input.toString();
       if (url.includes("/api/broker/workspace/summary") && init?.method === "PATCH") {
@@ -230,12 +231,14 @@ describe("DealCard Memo-First Authoring, 1:1 Pairing & 3-Group List", () => {
           return new Response(
             JSON.stringify({
               ok: true,
+              persisted: true,
               action: "save_memo_only",
               memo: {
-                id: "memo-saved-101",
+                id: canonicalSavedMemoId,
                 memoText: body.memoText,
                 routingType: "new_deal",
                 createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString(),
               },
             }),
             { status: 200 }
@@ -280,14 +283,14 @@ describe("DealCard Memo-First Authoring, 1:1 Pairing & 3-Group List", () => {
     });
 
     const unconvertedRow = container.querySelector(
-      '[data-testid="unconverted-memo-item-memo-saved-101"]'
+      `[data-testid="unconverted-memo-item-${canonicalSavedMemoId}"]`
     ) as HTMLElement;
     expect(unconvertedRow).not.toBeNull();
     expect(unconvertedRow.textContent).toContain("강남구 역삼동 사옥빌딩");
 
     // Convert to DealCard in 1 click from the unconverted memo row
     const quickGenBtn = container.querySelector(
-      '[data-testid="unconverted-memo-generate-memo-saved-101"]'
+      `[data-testid="unconverted-memo-generate-${canonicalSavedMemoId}"]`
     ) as HTMLButtonElement;
     await act(async () => {
       quickGenBtn.click();
@@ -295,12 +298,12 @@ describe("DealCard Memo-First Authoring, 1:1 Pairing & 3-Group List", () => {
 
     // Removed from unconverted memos and added to AI Memo DealCards!
     expect(
-      container.querySelector('[data-testid="unconverted-memo-item-memo-saved-101"]')
+      container.querySelector(`[data-testid="unconverted-memo-item-${canonicalSavedMemoId}"]`)
     ).toBeNull();
     const aiSection = container.querySelector(
       '[data-testid="dealcard-group-section-ai_memo"]'
     ) as HTMLElement;
-    expect(aiSection.textContent).toContain("강남구 역삼동 업무시설");
+    expect(aiSection.textContent).toContain("강남구 역삼동 사옥형 빌딩");
   });
 
   it("[MF-03] edits paired memo independently without clobbering manual DealCard copy, and supports explicit '[↻ 메모 내용으로 딜카드 다시 채우기]' + 1-click Undo", async () => {

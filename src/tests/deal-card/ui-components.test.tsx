@@ -115,13 +115,14 @@ describe('WP-P1-05 & WP-P1-08 & WP-P1-09: Deal Card UI Components (Static HTML R
         />
       );
 
-      expect(html).toContain('카톡으로 보낼까요?');
+      expect(html).toContain('고객에게 보일 내용 확인');
+      expect(html).toContain('상세 번지·소유주 연락처·임차인 상호·비공개 메모 비노출');
       expect(html).toContain('강남구 신사동');
       expect(html).toContain('근린생활시설');
       expect(html).toContain('연면적 350평');
       expect(html).toContain('90~100억');
-      expect(html).toContain('카카오톡으로 보내기');
-      expect(html).toContain('링크 복사');
+      expect(html).toContain('공개 링크 만들고 카톡 열기');
+      expect(html).toContain('공개 링크 만들고 링크 복사');
       expect(html).not.toContain('SHA-256');
     });
 

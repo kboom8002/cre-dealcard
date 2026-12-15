@@ -44,8 +44,11 @@ import {
   NewsletterPrimaryActionButton,
 } from "./_components/NewsletterPreviewSlot";
 import { buildNewsletterEditorSyncUnits } from "./_lib/edition-helpers";
+import { resolveNewsletterSendDecision } from "./_lib/edition-dispatch";
 import {
+  matchCandidateDeal,
   mergeAddedDealId,
+  planFeaturedDealAdditions,
   useNewsletterStudioDraftState,
 } from "./_hooks/useNewsletterStudioDraftState";
 import { useNewsletterCurationAndCharts } from "./_hooks/useNewsletterCurationAndCharts";
@@ -54,12 +57,12 @@ import { useNewsletterPublishAndDispatch } from "./_hooks/useNewsletterPublishAn
 export {
   getPrimaryTabsForCadence, type EditorPrimaryTabKey, type EditorPrimaryTabDef, type NewsletterStepKey,
 } from "./_components/magazine-workspace-types";
-export { mergeAddedDealId };
+export { mergeAddedDealId, planFeaturedDealAdditions, resolveNewsletterSendDecision };
 
 const PRIMARY_STEP_TABS: readonly { key: Exclude<NewsletterStepKey, "history">; label: string; shortDesc: string }[] = [
-  { key: "title", label: "1. 초안·제목", shortDesc: "AI 초안 생성 및 표지 제목" },
-  { key: "content", label: "2. 내용 다듬기", shortDesc: "시장 브리핑과 추천 매물" },
-  { key: "send", label: "3. 보내기", shortDesc: "카톡 전달 및 이메일 발송" },
+  { key: "title", label: "제목", shortDesc: "AI 초안 생성 및 표지 제목" },
+  { key: "content", label: "내용", shortDesc: "시장 브리핑과 추천 매물" },
+  { key: "send", label: "보내기", shortDesc: "카톡 전달 및 이메일 발송" },
 ] as const;
 
 const HISTORY_STEP_TAB = {
@@ -83,6 +86,9 @@ function MagazineEditorWorkspace() {
     deals: s.deals,
     audienceRole: s.targetSegment === "seller" ? "owner" : "buyer",
     selectedDealIds: s.selectedDealIds, setSelectedDealIds: s.setSelectedDealIds,
+    onRequestDealReplacement: (dealId) => {
+      s.requestDealAddition([dealId], "manual");
+    },
     setDealComments: s.setDealComments, setSections: s.setSections,
     preferredRegions: s.preferredRegions, setPreferredRegions: s.setPreferredRegions,
     preferredChannels: s.preferredChannels, setPreferredChannels: s.setPreferredChannels,
@@ -105,10 +111,18 @@ function MagazineEditorWorkspace() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const selectedDeals = useMemo(
-    () => s.deals.filter((d) => s.selectedDealIds.includes(d.id)),
-    [s.deals, s.selectedDealIds],
-  );
+  const selectedDeals = useMemo(() => {
+    const ordered: typeof s.deals = [];
+    const seen = new Set<string>();
+    for (const id of s.selectedDealIds) {
+      const matched = matchCandidateDeal(id, s.deals);
+      if (matched && !seen.has(matched.id)) {
+        seen.add(matched.id);
+        ordered.push(matched);
+      }
+    }
+    return ordered;
+  }, [s.deals, s.selectedDealIds]);
   const isSectionEnabled = useCallback(
     (id: string) => {
       const found = s.sections.find((sec) => sec.id === id);
@@ -139,6 +153,14 @@ function MagazineEditorWorkspace() {
   const [conflictMergeNotice, setConflictMergeNotice] = useState<string | null>(null);
   const [localDraftCompareOpen, setLocalDraftCompareOpen] = useState(false);
   const [toneAck, setToneAck] = useState<ToneAckSignature | null>(null);
+  const [dealsExpanded, setDealsExpanded] = useState<boolean>(
+    () => s.selectedDealIds.length > 0,
+  );
+  useEffect(() => {
+    if (s.selectedDealIds.length > 0 && isSectionEnabled("featured_deals")) {
+      setDealsExpanded(true);
+    }
+  }, [isSectionEnabled, s.selectedDealIds.length]);
   const audienceRole: "buyer" | "owner" = s.targetSegment === "seller" ? "owner" : "buyer";
 
   useEffect(() => {
@@ -169,6 +191,15 @@ function MagazineEditorWorkspace() {
     deals: s.deals, selectedDealIds: s.selectedDealIds, dealComments: s.dealComments,
     unitIssues: s.unitIssues, preferredRegions: s.preferredRegions, preferredChannels: s.preferredChannels,
     sections: s.sections, isSectionEnabled, targetSegment: s.targetSegment, sendMode: s.sendMode,
+    userExplicitlyChoseWebOnly: s.userExplicitlyChoseWebOnly,
+    sendDisabled: s.sendDisabled,
+    setSendDisabled: s.setSendDisabled,
+    subscribersLoading: s.subscribersLoading,
+    subscribersLoadError: s.subscribersLoadError,
+    setSubscribersLoadError: s.setSubscribersLoadError,
+    onForceWebOnlySendMode: () => {
+      s.setSendMode("web_only");
+    },
     subscriberCount: s.subscriberCount,
     selectedAudienceCount,
     eligibleAudienceCount,
@@ -214,6 +245,7 @@ function MagazineEditorWorkspace() {
         selectedDealIds: s.selectedDealIds,
         isSectionEnabled,
         onEnableSection: (id) => curation.handleToggleSection(id, true),
+        onExpandDeals: () => setDealsExpanded(true),
         onOpenStatTune: () => s.setStatTuneOpen(true),
         onShowBrokerProfileNotice: () =>
           s.setStatusBanner({
@@ -235,6 +267,7 @@ function MagazineEditorWorkspace() {
 
   const sync = useEditorPreviewSync<NewsletterStepKey>({
     units: editorSyncUnits,
+    activeTab: s.activeStep,
     onSelectTab: selectStepFromSync,
   });
 
@@ -313,11 +346,11 @@ function MagazineEditorWorkspace() {
           {(() => {
             return (
               <>
-                <div className="flex flex-wrap sm:flex-nowrap items-stretch gap-1.5">
+                <div className="flex flex-col sm:flex-row sm:items-stretch gap-1.5">
                   <div
                     role="tablist"
                     aria-label="뉴스레터 작성 3단계"
-                    className="grid flex-1 grid-cols-3 gap-1 rounded-lg border border-[#CBD5E1] bg-slate-200/75 p-1"
+                    className="grid w-full sm:flex-1 grid-cols-3 gap-1 rounded-lg border border-[#CBD5E1] bg-slate-200/75 p-1"
                   >
                     {PRIMARY_STEP_TABS.map((tab) => {
                       const selected = s.activeStep === tab.key;
@@ -340,14 +373,18 @@ function MagazineEditorWorkspace() {
                           aria-selected={selected}
                           aria-controls={`newsletter-panel-${tab.key}`}
                           data-testid={`step-tab-${tab.key}`}
-                          onClick={() => s.handleSelectStep(tab.key)}
-                          className={`min-h-[44px] rounded-md px-2.5 py-1.5 text-sm font-bold transition-colors flex items-center justify-center gap-1 overflow-hidden cursor-pointer ${
+                          data-done={isDone ? "true" : "false"}
+                          onClick={() => {
+                            sync.cancelPendingFocus();
+                            s.handleSelectStep(tab.key);
+                          }}
+                          className={`min-h-[44px] rounded-md px-2 py-1.5 text-sm font-bold transition-colors flex items-center justify-center gap-1 cursor-pointer ${
                             selected
                               ? "bg-white text-slate-900 shadow-2xs border border-[#CBD5E1]"
                               : "text-[#475569] hover:text-slate-900 hover:bg-white/60 border border-transparent"
                           }`}
                         >
-                          <span className="truncate">{tab.label}</span>
+                          <span className="whitespace-nowrap">{tab.label}</span>
                           {isStaleContentDraft ? (
                             <span
                               aria-hidden="true"
@@ -369,8 +406,11 @@ function MagazineEditorWorkspace() {
                     aria-selected={s.activeStep === "history"}
                     aria-controls="newsletter-panel-history"
                     data-testid="step-tab-history"
-                    onClick={() => s.handleSelectStep(HISTORY_STEP_TAB.key)}
-                    className={`min-h-[44px] rounded-lg border px-3 py-1.5 text-sm font-bold transition-colors flex items-center justify-center gap-1 shrink-0 whitespace-nowrap cursor-pointer ${
+                    onClick={() => {
+                      sync.cancelPendingFocus();
+                      s.handleSelectStep(HISTORY_STEP_TAB.key);
+                    }}
+                    className={`min-h-[44px] w-full sm:w-auto rounded-lg border px-3 py-1.5 text-sm font-bold transition-colors flex items-center justify-center gap-1 shrink-0 whitespace-nowrap cursor-pointer ${
                       s.activeStep === "history"
                         ? "border-[#1D4ED8] bg-blue-50 text-[#1E3A8A]"
                         : "border-[#CBD5E1] bg-white text-[#475569] hover:bg-[#F8FAFC]"
@@ -720,7 +760,13 @@ function MagazineEditorWorkspace() {
             onRecordEditedIssueId={s.recordEditedIssueId}
             newsPool={s.newsPool} preferredRegions={s.preferredRegions} preferredChannels={s.preferredChannels}
             deals={s.deals} selectedDeals={selectedDeals} selectedDealIds={s.selectedDealIds}
-            onToggleDeal={curation.handleToggleDeal} dealComments={s.dealComments}
+            onToggleDeal={curation.handleToggleDeal}
+            onRequestReplaceDeal={(dealId) => {
+              s.requestDealAddition([dealId], "manual");
+            }}
+            dealsExpanded={dealsExpanded}
+            onChangeDealsExpanded={setDealsExpanded}
+            dealComments={s.dealComments}
             onChangeDealComment={curation.handleChangeDealComment}
             isAiClustering={s.isAiClustering}
             onAiClusterIssues={() => void curation.handleAiClusterIssues()}
@@ -747,15 +793,23 @@ function MagazineEditorWorkspace() {
             briefingEnabled={isSectionEnabled("field_note")} dealsEnabled={isSectionEnabled("featured_deals")}
             newsEnabled={isSectionEnabled("news_curation")} targetSegment={s.targetSegment}
             onChangeTargetSegment={(nextSeg) => { s.setTargetSegment(nextSeg); s.persistLocalDraft({ targetSegment: nextSeg }); }}
-            sendMode={s.sendMode}
+            sendMode={dispatch.sendDecision.effectiveMode}
             onChangeSendMode={(nextMode) => {
               s.userSelectedSendModeRef.current = true;
+              s.setUserExplicitlyChoseWebOnly(nextMode === "web_only");
               s.setSendMode(nextMode);
-              s.persistLocalDraft({ sendMode: nextMode });
+              s.persistLocalDraft({ sendMode: nextMode }, { skipUserEdit: true });
             }}
             subscriberCount={s.subscriberCount} highInterestCount={s.highInterestCount}
             segmentCounts={s.segmentCounts} segmentEligibleCounts={s.segmentEligibleCounts}
-            selectedAudienceCount={selectedAudienceCount} emailBlocked={dispatch.emailBlocked}
+            selectedAudienceCount={selectedAudienceCount}
+            eligibleAudienceCount={eligibleAudienceCount}
+            emailBlocked={dispatch.emailBlocked}
+            sendDisabled={s.sendDisabled}
+            subscribersLoading={s.subscribersLoading}
+            subscribersLoadError={s.subscribersLoadError}
+            onReloadSubscribers={() => void s.reloadSubscriberEligibility()}
+            sendDecision={dispatch.sendDecision}
             sending={dispatch.sending} isPublished={s.isPublished}
             isDirty={previewLifecycle === "published_dirty"}
             isPastPublished={Boolean(s.todayStr) && s.isPublished && s.issueDateStr < s.todayStr}
@@ -883,9 +937,10 @@ function MagazineEditorWorkspace() {
         subscriberCount={s.subscriberCount}
         selectedAudienceCount={selectedAudienceCount}
         emailBlocked={dispatch.emailBlocked}
+        sendDecision={dispatch.sendDecision}
         sending={dispatch.sending}
         saveState={s.saveState}
-        sendMode={s.sendMode}
+        sendMode={dispatch.sendDecision.effectiveMode}
         onDraftSaveClick={() => void dispatch.handleDraftSaveClick()}
         onSelectSendStep={() => s.handleSelectStep("send")}
         onSendSelected={(opts) => void dispatch.handleSendSelected(opts)}
@@ -1275,6 +1330,194 @@ function MagazineEditorWorkspace() {
         </div>
       )}
 
+      {s.pendingDealReplacement && (() => {
+        const pending = s.pendingDealReplacement;
+        const incomingDeal =
+          pending.incomingDeals.find((d) => d.id === pending.selectedIncomingId) ??
+          pending.incomingDeals[0];
+        const needsEviction = pending.snapshotIds.length >= 6;
+        const selectedEvictDeal = pending.selectedEvictId
+          ? matchCandidateDeal(pending.selectedEvictId, s.deals)
+          : null;
+        const evictLabel = selectedEvictDeal?.title ?? pending.selectedEvictId ?? "";
+        const incomingLabel = incomingDeal?.title ?? "새 매물";
+
+        return (
+          <div
+            data-testid="newsletter-deal-replace-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label="추천 매물 교체 선택"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          >
+            <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-xl space-y-4">
+              <div className="space-y-1">
+                <h2 className="text-lg font-extrabold text-slate-900">
+                  {needsEviction
+                    ? "추천 매물이 6개 찼어요. 어느 매물을 바꿀까요?"
+                    : "남은 자리보다 요청한 매물이 많아요. 반영할 매물을 골라 주세요."}
+                </h2>
+                <p className="text-sm font-medium text-slate-600">
+                  확인하기 전까지 기존 추천 매물과 추천글은 바뀌거나 자동 저장되지 않습니다.
+                </p>
+              </div>
+
+              {pending.conflictNotice && (
+                <div
+                  role="alert"
+                  data-testid="deal-replace-conflict-alert"
+                  className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-sm font-bold text-amber-950"
+                >
+                  {pending.conflictNotice}
+                </div>
+              )}
+
+              {pending.unresolvedIds.length > 0 && (
+                <div
+                  role="status"
+                  data-testid="deal-replace-unresolved-alert"
+                  className="rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-800"
+                >
+                  확인되지 않은 매물 식별자({pending.unresolvedIds.length}건)는 제외하고 등록된 매물만 표시합니다.
+                </div>
+              )}
+
+              {pending.incomingDeals.length > 1 ? (
+                <div
+                  role="radiogroup"
+                  aria-label="새로 넣을 매물 선택"
+                  className="rounded-xl border border-blue-200 bg-blue-50/60 p-3.5 space-y-2"
+                >
+                  <p className="text-sm font-extrabold text-blue-950">
+                    새로 넣을 매물 선택 ({pending.incomingDeals.length}건 요청됨)
+                  </p>
+                  <div className="space-y-1.5">
+                    {pending.incomingDeals.map((cand) => {
+                      const active = incomingDeal?.id === cand.id;
+                      return (
+                        <button
+                          key={cand.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          data-testid={`replace-incoming-option-${cand.id}`}
+                          onClick={() => s.selectDealReplacementIncoming(cand.id)}
+                          className={`w-full min-h-[44px] rounded-lg border px-3 py-2 text-left text-sm font-bold transition cursor-pointer ${
+                            active
+                              ? "border-[#1D4ED8] bg-white text-[#1E3A8A]"
+                              : "border-slate-200 bg-white/70 text-slate-800 hover:bg-white"
+                          }`}
+                        >
+                          {cand.title} · {cand.address}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : (
+                incomingDeal && (
+                  <div
+                    data-testid="deal-replace-incoming-summary"
+                    className="rounded-xl border border-blue-200 bg-blue-50/60 px-3.5 py-3 space-y-0.5"
+                  >
+                    <p className="text-sm font-bold text-blue-900">새로 넣을 매물</p>
+                    <p className="text-base font-extrabold text-slate-900">
+                      {incomingDeal.title}
+                    </p>
+                    <p className="text-sm font-medium text-slate-600">
+                      {incomingDeal.address} · 희망가 {incomingDeal.priceBand || incomingDeal.price}
+                    </p>
+                  </div>
+                )
+              )}
+
+              {pending.snapshotIds.length > 0 && (
+                <div
+                  role="radiogroup"
+                  aria-label="교체할 기존 추천 매물 선택"
+                  className="space-y-2"
+                >
+                  <p className="text-sm font-bold text-slate-800">
+                    {needsEviction
+                      ? "현재 담긴 6개 중 뺄 매물 1개를 선택하세요"
+                      : "남은 빈자리에 바로 넣거나 기존 매물과 바꿀 수 있습니다"}
+                  </p>
+                  <div className="space-y-2">
+                    {pending.snapshotIds.map((dealId, logicalIdx) => {
+                      const matched = matchCandidateDeal(dealId, s.deals);
+                      const title = matched?.title ?? dealId;
+                      const address = matched?.address ?? "";
+                      const hasCustomComment = Boolean(
+                        (pending.snapshotComments[dealId] ?? "").trim(),
+                      );
+                      const isChosen = pending.selectedEvictId === dealId;
+                      return (
+                        <button
+                          key={dealId}
+                          type="button"
+                          role="radio"
+                          aria-checked={isChosen}
+                          data-testid={`replace-target-option-${dealId}`}
+                          onClick={() => s.selectDealReplacementTarget(dealId)}
+                          className={`w-full min-h-[48px] rounded-xl border p-3 text-left transition space-y-1 cursor-pointer ${
+                            isChosen
+                              ? "border-[#1D4ED8] bg-blue-50/90 text-[#1E3A8A] ring-1 ring-[#1D4ED8]/25"
+                              : "border-slate-200 bg-white text-slate-900 hover:bg-slate-50"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-sm font-extrabold">
+                              {logicalIdx + 1}. {title}
+                            </span>
+                            <span className="text-sm font-bold text-slate-600 shrink-0">
+                              {isChosen ? "교체 대상 선택됨" : "선택"}
+                            </span>
+                          </div>
+                          {address && (
+                            <p className="text-sm font-medium text-slate-600">{address}</p>
+                          )}
+                          {hasCustomComment && (
+                            <p className="text-sm font-semibold text-amber-900">
+                              전용 추천글 있음 · 교체 시 새 매물에 이어지지 않고 삭제됩니다
+                            </p>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 pt-3">
+                <button
+                  type="button"
+                  data-testid="cancel-deal-replace-btn"
+                  onClick={s.cancelDealReplacement}
+                  className="min-h-[44px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  {needsEviction ? "기존 6개 유지" : "기존 구성 유지"}
+                </button>
+                <button
+                  type="button"
+                  data-testid="confirm-deal-replace-btn"
+                  disabled={needsEviction && !pending.selectedEvictId}
+                  onClick={() => {
+                    s.confirmDealReplacement();
+                  }}
+                  className="min-h-[44px] rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-2 text-sm font-extrabold text-white disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  {pending.selectedEvictId
+                    ? `${evictLabel} 대신 ${incomingLabel} 넣기`
+                    : needsEviction
+                      ? "바꿀 매물을 선택해 주세요"
+                      : `${incomingLabel} 넣기`}
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
       {dispatch.pendingSendConfirm && (
         <div
           data-testid="w04-send-confirm-modal"
@@ -1298,6 +1541,36 @@ function MagazineEditorWorkspace() {
                 {dispatch.pendingSendConfirm.countChangedNotice}
               </div>
             )}
+            <dl
+              data-testid="send-confirm-summary-meta"
+              className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-1.5 text-sm"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <dt className="font-semibold text-slate-600">발송 매체</dt>
+                <dd className="font-bold text-slate-900">
+                  {dispatch.pendingSendConfirm.channelLabel}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <dt className="font-semibold text-slate-600">수신 대상</dt>
+                <dd className="font-bold text-slate-900">
+                  {dispatch.pendingSendConfirm.audienceLabel} · 수신 가능{" "}
+                  {dispatch.pendingSendConfirm.eligibleCount}명
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <dt className="font-semibold text-slate-600">발송 시점</dt>
+                <dd className="font-bold text-slate-900">
+                  {dispatch.pendingSendConfirm.scheduleLabel}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <dt className="font-semibold text-slate-600">발송 원고 판</dt>
+                <dd className="font-bold text-slate-900">
+                  {dispatch.pendingSendConfirm.revisionDisplayLabel}
+                </dd>
+              </div>
+            </dl>
             <p className="text-sm text-slate-700">
               {dispatch.pendingSendConfirm.requiresPublishFirst
                 ? "공개 링크가 생성되며 동시에 선택한 수신 대상에게만 발송됩니다."

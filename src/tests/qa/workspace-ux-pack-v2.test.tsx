@@ -157,7 +157,7 @@ describe("Phase 2-B Pack v2 (Edge + Interactive Flow + Buyer Recipient) & Wave 7
     expect(report.autoPatchQueue.length).toBeGreaterThanOrEqual(3);
   });
 
-  it("reports evictedId when mergeAddedDealId hits maxFeatured cap and renders Inbox building/edition context banners", async () => {
+  it("requests explicit replacement without evicting tail when mergeAddedDealId hits maxFeatured cap and renders Inbox building/edition context banners", async () => {
     const deals = [
       { id: "d1", buildingId: "b1", title: "매물1" },
       { id: "d2", buildingId: "b2", title: "매물2" },
@@ -165,12 +165,16 @@ describe("Phase 2-B Pack v2 (Edge + Interactive Flow + Buyer Recipient) & Wave 7
       { id: "d4", buildingId: "b4", title: "매물4" },
     ];
     const notFull = mergeAddedDealId(["d1", "d2"], "b3", deals, 3);
+    expect(notFull.requiresReplacement).toBe(false);
     expect(notFull.evictedId).toBeNull();
     expect(notFull.nextIds).toEqual(["d1", "d2", "d3"]);
 
     const full = mergeAddedDealId(["d1", "d2", "d3"], "b4", deals, 3);
-    expect(full.evictedId).toBe("d3");
-    expect(full.nextIds).toEqual(["d4", "d1", "d2"]);
+    expect(full.requiresReplacement).toBe(true);
+    expect(full.candidateDealId).toBe("d4");
+    expect(full.addedId).toBeNull();
+    expect(full.evictedId).toBeNull();
+    expect(full.nextIds).toEqual(["d1", "d2", "d3"]);
 
     const sampleThread: InboxThreadItem = {
       id: "t-1",

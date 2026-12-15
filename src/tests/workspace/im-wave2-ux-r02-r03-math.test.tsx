@@ -910,7 +910,10 @@ describe("Wave 2 Track B: IM UX-01..UX-17 & R02/R03/77억 Math", () => {
       />
     );
     expect(gridHtml).toContain('placeholder="미입력"');
-    expect(gridHtml).toContain("계약 확인 1건 / 미입력 0건");
+    expect(gridHtml).toContain("상태 확인 2/2호실");
+    expect(gridHtml).toContain("집계 계약 1건");
+    expect(gridHtml).toContain("임대 금액 미입력 0호실");
+    expect(gridHtml).not.toContain("계약 확인");
     expect(gridHtml).toContain("통합:GRP-A");
 
     // COMMON-01: resume key prefix check

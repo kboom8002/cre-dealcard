@@ -93,6 +93,9 @@ export interface NewsletterContentStepPanelProps {
   selectedDeals: AssignableDealItem[];
   selectedDealIds: string[];
   onToggleDeal: (dealId: string) => void;
+  onRequestReplaceDeal?: (dealId: string) => void;
+  dealsExpanded?: boolean;
+  onChangeDealsExpanded?: (expanded: boolean) => void;
   dealComments: Record<string, string>;
   onChangeDealComment: (dealId: string, comment: string) => void;
   isAiClustering: boolean;
@@ -153,6 +156,9 @@ export function NewsletterContentStepPanel({
   selectedDeals,
   selectedDealIds,
   onToggleDeal,
+  onRequestReplaceDeal,
+  dealsExpanded: controlledDealsExpanded,
+  onChangeDealsExpanded,
   dealComments,
   onChangeDealComment,
   isAiClustering,
@@ -172,7 +178,18 @@ export function NewsletterContentStepPanel({
   const [localStatTuneOpen, setLocalStatTuneOpen] = React.useState<boolean>(() =>
     monthlyCharts.some((c) => c.sourceMode === "broker_custom"),
   );
-  const [dealsExpanded, setDealsExpanded] = React.useState<boolean>(false);
+  const [localDealsExpanded, setLocalDealsExpanded] = React.useState<boolean>(
+    () => selectedDealIds.length > 0,
+  );
+  const dealsExpanded = controlledDealsExpanded ?? localDealsExpanded;
+  const setDealsExpanded = React.useCallback(
+    (next: boolean | ((prev: boolean) => boolean)) => {
+      const resolved = typeof next === "function" ? next(dealsExpanded) : next;
+      setLocalDealsExpanded(resolved);
+      onChangeDealsExpanded?.(resolved);
+    },
+    [dealsExpanded, onChangeDealsExpanded],
+  );
   const [candidateTrayOpen, setCandidateTrayOpen] = React.useState<boolean>(false);
 
   const crossSurfaceDivergences = React.useMemo(
@@ -768,30 +785,43 @@ export function NewsletterContentStepPanel({
         </div>
       )}
 
-      {/* 3. 추천 매물 고르기 (기본 접힘 · 선택된 매물이 있거나 펼치기 시 확장) */}
+      {/* 3. 추천 매물 고르기 (기본 접힘 · 선택된 매물이 있거나 펼치기 시 확장, 비포함 코너는 자동 재활성화 금지) */}
       <div
+        className="space-y-2"
         onFocusCapture={(e) => {
           const target = e.target as HTMLElement | null;
           const itemEl = target?.closest("[data-testid^='deal-slot-item-']");
           const testId = itemEl?.getAttribute("data-testid") ?? "";
           const dealId = testId.replace("deal-slot-item-", "");
           if (dealId) {
-            setDealsExpanded(true);
+            if (isSectionEnabled("featured_deals")) {
+              setDealsExpanded(true);
+            }
             onNotifyEditorFocus(`nl-unit-deal-${dealId}`);
           } else {
             onNotifyEditorFocus("nl-unit-deals");
           }
         }}
       >
+        {!isSectionEnabled("featured_deals") && (
+          <div
+            data-testid="deals-section-disabled-notice"
+            role="status"
+            className="rounded-lg border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-700"
+          >
+            이번 호에서 추천 매물 코너가 꺼져 있습니다. 상단 코너 구성에서 켜기 전에는 독자 화면에 노출되지 않습니다.
+          </div>
+        )}
         <DealSlotAssigner
           deals={deals}
           selectedDealIds={selectedDealIds}
           onToggleDeal={onToggleDeal}
+          onRequestReplaceDeal={onRequestReplaceDeal}
           dealComments={dealComments}
           onChangeDealComment={onChangeDealComment}
           toneStance={toneStance}
           defaultExpanded={false}
-          expanded={dealsExpanded}
+          expanded={isSectionEnabled("featured_deals") ? dealsExpanded : false}
           onToggleExpanded={() => setDealsExpanded((prev) => !prev)}
         />
       </div>

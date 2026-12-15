@@ -8,6 +8,7 @@ import {
   normalizeFloorName,
 } from "@/lib/rent-roll/tsv-parser";
 import {
+  findDependentMergedContractRows,
   resolveEffectiveRentRollStatus,
   summarizeRentRollContracts,
 } from "@/lib/rent-roll/summarize-contracts";
@@ -15,6 +16,7 @@ import { parseLeaseExpiryDate } from "@/lib/rent-roll/date-parser";
 import { PYEONG_TO_SQM_V15 } from "@/domain/building/mobile-im/rentroll-meta";
 import {
   MobileRentRollCards,
+  type MobileRentRollFocusRequest,
   formatAreaValueForDisplay,
   parseAreaCellValue,
   parseManwonCellValue,
@@ -55,6 +57,92 @@ export interface RentRollGridProps {
   onOpenUnifiedIntake?: () => void;
   /** 빈 표(0행) 시작 카드에서 '주소로 대장 층 불러오기' 실행 */
   onRequestAddressLookup?: () => void;
+  /** 문서(IM/매물)별 삭제 복구·되돌리기 격리 키 (UX-03: 매물 A↔B 전환 시 이력 격리) */
+  docScopeKey?: string;
+}
+
+interface DeletedRowRecord {
+  row: RentRollRowItem;
+  prevNeighborId: string | null;
+  nextNeighborId: string | null;
+  originalIndex: number;
+}
+
+interface DetachedDependentRecord {
+  rowId: string;
+  beforePatch: {
+    status: RentRollStatus;
+    contractGroup?: string;
+    parentContractId?: string;
+    depositManwon: number;
+    monthlyRentManwon: number;
+    maintenanceManwon: number;
+  };
+}
+
+type RentRollUndoLedgerEntry =
+  | {
+      kind: "delete_row";
+      eventId: string;
+      docScopeKey: string;
+      label: string;
+      deletedRows: DeletedRowRecord[];
+      detachedDependents: DetachedDependentRecord[];
+      prevFocusRowId: string | null;
+      prevRowIndex: number;
+      consumed: boolean;
+      bannerDismissed: boolean;
+    }
+  | {
+      kind: "table_snapshot";
+      eventId: string;
+      docScopeKey: string;
+      snapshotRows: RentRollRowItem[];
+      consumed: boolean;
+    };
+
+interface PendingDeleteConfirmation {
+  docScopeKey: string;
+  targetRowId: string | null;
+  targetIndex: number;
+  targetLabel: string;
+  reason: "merged_anchor" | "last_row";
+  affectedLabels: string[];
+}
+
+export function formatKoreanRowDeleteLabel(row: Pick<RentRollRowItem, "floor" | "unit">): string {
+  const rawFloor = String(row.floor ?? "").trim();
+  let floorLabel = rawFloor;
+  const groundMatch = rawFloor.match(/^(\d+)\s*F$/i);
+  const basementMatch = rawFloor.match(/^B(\d+)\s*F?$/i);
+  if (groundMatch) {
+    floorLabel = `${groundMatch[1]}층`;
+  } else if (basementMatch) {
+    floorLabel = `B${basementMatch[1]}층`;
+  } else if (/^\d+$/.test(rawFloor)) {
+    floorLabel = `${rawFloor}층`;
+  }
+  const rawUnit = String(row.unit ?? "").trim();
+  const cleanUnit = rawUnit && rawUnit !== "-" ? rawUnit : "";
+  if (floorLabel && cleanUnit) return `${floorLabel} ${cleanUnit}`;
+  if (floorLabel) return `${floorLabel} 호실`;
+  if (cleanUnit) return cleanUnit;
+  return "선택 호실";
+}
+
+function withKoreanObjectParticle(label: string): string {
+  const trimmed = label.trim();
+  if (!trimmed) return "선택 호실을";
+  const lastCode = trimmed.charCodeAt(trimmed.length - 1);
+  if (lastCode >= 0xac00 && lastCode <= 0xd7a3) {
+    const hasJong = (lastCode - 0xac00) % 28 !== 0;
+    return `${trimmed}${hasJong ? "을" : "를"}`;
+  }
+  const lastChar = trimmed[trimmed.length - 1];
+  if (/[013678lmLMnNrR]/.test(lastChar)) {
+    return `${trimmed}을`;
+  }
+  return `${trimmed}를`;
 }
 
 export function hasExistingRentRollData(rows?: RentRollRowItem[]): boolean {
@@ -196,8 +284,12 @@ export function RentRollGrid({
   defaultCompactColumns = false,
   onOpenUnifiedIntake,
   onRequestAddressLookup,
+  docScopeKey = "default",
 }: RentRollGridProps) {
-  const [isMobile, setIsMobile] = useState<boolean>(false);
+  const effectiveDocScopeKey = String(docScopeKey || "default").trim() || "default";
+  const [isMobile, setIsMobile] = useState<boolean>(() =>
+    typeof window !== "undefined" ? window.innerWidth < 640 : false
+  );
   const [isCompact, setIsCompact] = useState<boolean>(false);
   const [pasteNotice, setPasteNotice] = useState<string | null>(null);
   const [activeCell, setActiveCell] = useState<{ rowIdx: number; colKey: string } | null>(null);
@@ -212,13 +304,54 @@ export function RentRollGrid({
   const [showExclusiveArea, setShowExclusiveArea] = useState<boolean>(false);
   const [showAllColumns, setShowAllColumns] = useState<boolean>(() => !defaultCompactColumns);
   const [internalAreaUnit, setInternalAreaUnit] = useState<"sqm" | "pyeong">("sqm");
-  const [undoStack, setUndoStack] = useState<RentRollRowItem[][]>([]);
+  const [undoLedger, setUndoLedger] = useState<RentRollUndoLedgerEntry[]>([]);
+  const [pendingDeleteConfirm, setPendingDeleteConfirm] =
+    useState<PendingDeleteConfirmation | null>(null);
+  const [isRecentDeletesOpen, setIsRecentDeletesOpen] = useState<boolean>(false);
+  const [isCountHelpOpen, setIsCountHelpOpen] = useState<boolean>(false);
+  const [mobileFocusRequest, setMobileFocusRequest] =
+    useState<MobileRentRollFocusRequest | null>(null);
+  const [internalActiveRowId, setInternalActiveRowId] = useState<string | null>(null);
   const [contextMenuRowIdx, setContextMenuRowIdx] = useState<number | null>(null);
   const prevNonVacantRef = useRef<Record<string, { use: string; tenantName?: string }>>({});
   const containerRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
+  const rowsRef = useRef<RentRollRowItem[]>(rows);
+  rowsRef.current = rows;
+  const docScopeKeyRef = useRef<string>(effectiveDocScopeKey);
+  docScopeKeyRef.current = effectiveDocScopeKey;
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const onActiveRowChangeRef = useRef(onActiveRowChange);
+  onActiveRowChangeRef.current = onActiveRowChange;
+  const undoLedgerRef = useRef<RentRollUndoLedgerEntry[]>(undoLedger);
+  undoLedgerRef.current = undoLedger;
+  const consumedEventIdsRef = useRef<Set<string>>(new Set());
+  const eventSeqRef = useRef<number>(0);
+  const focusNonceRef = useRef<number>(0);
+  const userClearedAllRowsByScopeRef = useRef<Set<string>>(new Set());
 
   const effectiveAreaUnit: "sqm" | "pyeong" = areaDisplayUnit ?? internalAreaUnit;
+  const effectiveActiveRowId = activeRowId ?? internalActiveRowId;
+
+  const notifyActiveRowChange = useCallback((rowId: string | null) => {
+    setInternalActiveRowId(rowId);
+    onActiveRowChangeRef.current?.(rowId);
+  }, []);
+
+  useEffect(() => {
+    setPendingDeleteConfirm(null);
+    setIsRecentDeletesOpen(false);
+    setPasteNotice(null);
+    setCellDraft(null);
+    setContextMenuRowIdx(null);
+  }, [effectiveDocScopeKey]);
+
+  useEffect(() => {
+    if (rows && rows.length > 0) {
+      userClearedAllRowsByScopeRef.current.delete(effectiveDocScopeKey);
+    }
+  }, [rows, effectiveDocScopeKey]);
 
   useEffect(() => {
     if (areaDisplayUnit) return;
@@ -246,25 +379,195 @@ export function RentRollGrid({
     }
   };
 
+  // UX-06: 기존 "계약 확인" 모호 라벨을 상태 확인 / 집계 계약 / 임대 금액 미입력으로 분리
+  const appendUndoEntry = useCallback((entry: RentRollUndoLedgerEntry) => {
+    setUndoLedger((prev) => {
+      const next = [...prev.slice(-29), entry];
+      undoLedgerRef.current = next;
+      return next;
+    });
+  }, []);
+
   const commitRowsWithUndo = useCallback(
     (nextRows: RentRollRowItem[], recordHistory = true) => {
       if (recordHistory) {
-        setUndoStack((prev) => [...prev.slice(-19), rows.map((r) => ({ ...r }))]);
+        const snapshotEntry: RentRollUndoLedgerEntry = {
+          kind: "table_snapshot",
+          eventId: `snap-${++eventSeqRef.current}-${Date.now()}`,
+          docScopeKey: docScopeKeyRef.current,
+          snapshotRows: rowsRef.current.map((r) => ({ ...r })),
+          consumed: false,
+        };
+        appendUndoEntry(snapshotEntry);
       }
-      onChange(nextRows);
+      onChangeRef.current(nextRows);
     },
-    [rows, onChange],
+    [appendUndoEntry],
   );
 
-  const handleUndoHistory = useCallback(() => {
-    if (undoStack.length === 0) return;
-    const previous = undoStack[undoStack.length - 1];
-    setUndoStack((prev) => prev.slice(0, -1));
+  const restoreDeleteEntry = useCallback(
+    (targetEventId?: string): boolean => {
+      const currentScope = docScopeKeyRef.current;
+      const ledger = undoLedgerRef.current;
+      let targetEntry: Extract<RentRollUndoLedgerEntry, { kind: "delete_row" }> | undefined;
+      if (targetEventId) {
+        const found = ledger.find(
+          (e) =>
+            e.kind === "delete_row" &&
+            e.eventId === targetEventId &&
+            e.docScopeKey === currentScope
+        );
+        if (found && found.kind === "delete_row") targetEntry = found;
+      } else {
+        for (let i = ledger.length - 1; i >= 0; i -= 1) {
+          const item = ledger[i];
+          if (
+            item.kind === "delete_row" &&
+            item.docScopeKey === currentScope &&
+            !item.consumed &&
+            !consumedEventIdsRef.current.has(item.eventId)
+          ) {
+            targetEntry = item;
+            break;
+          }
+        }
+      }
+
+      if (
+        !targetEntry ||
+        targetEntry.consumed ||
+        consumedEventIdsRef.current.has(targetEntry.eventId)
+      ) {
+        return false;
+      }
+
+      const consumedId = targetEntry.eventId;
+      consumedEventIdsRef.current.add(consumedId);
+      setUndoLedger((prev) => {
+        const next = prev.map((e) =>
+          e.eventId === consumedId ? { ...e, consumed: true } : e
+        );
+        undoLedgerRef.current = next;
+        return next;
+      });
+
+      const working = rowsRef.current.map((r) => ({ ...r }));
+
+      // 1) Restore detached dependent merged_contract rows ONLY if untouched since detach
+      for (const depRec of targetEntry.detachedDependents) {
+        const depIdx = working.findIndex((r) => r.id === depRec.rowId);
+        if (depIdx < 0) continue;
+        const cur = working[depIdx];
+        const untouchedSinceDetach =
+          resolveEffectiveRentRollStatus(cur) === "unconfirmed" &&
+          !cur.contractGroup &&
+          !cur.parentContractId &&
+          (cur.depositManwon || 0) === 0 &&
+          (cur.monthlyRentManwon || 0) === 0 &&
+          (cur.maintenanceManwon || 0) === 0;
+        if (untouchedSinceDetach) {
+          working[depIdx] = {
+            ...cur,
+            ...depRec.beforePatch,
+          };
+        }
+      }
+
+      // 2) Re-insert only missing deleted row(s) next to prev/next neighbors without overwriting other rows
+      for (const delRec of targetEntry.deletedRows) {
+        const rowId = String(delRec.row.id ?? "").trim();
+        if (rowId && working.some((r) => r.id === rowId)) {
+          continue;
+        }
+        let insertAt = -1;
+        if (delRec.prevNeighborId) {
+          const prevIdx = working.findIndex((r) => r.id === delRec.prevNeighborId);
+          if (prevIdx >= 0) {
+            insertAt = prevIdx + 1;
+          }
+        }
+        if (insertAt < 0 && delRec.nextNeighborId) {
+          const nextIdx = working.findIndex((r) => r.id === delRec.nextNeighborId);
+          if (nextIdx >= 0) {
+            insertAt = nextIdx;
+          }
+        }
+        if (insertAt < 0) {
+          insertAt = Math.min(Math.max(0, delRec.originalIndex), working.length);
+        }
+        working.splice(insertAt, 0, { ...delRec.row });
+      }
+
+      if (working.length > 0) {
+        userClearedAllRowsByScopeRef.current.delete(currentScope);
+      }
+
+      setCellDraft(null);
+      setPendingDeleteConfirm(null);
+      onChangeRef.current(working);
+
+      const primaryRow = targetEntry.deletedRows[0]?.row;
+      const restoredIdx =
+        primaryRow?.id ? working.findIndex((r) => r.id === primaryRow.id) : -1;
+      const finalIdx =
+        restoredIdx >= 0
+          ? restoredIdx
+          : Math.min(targetEntry.prevRowIndex, Math.max(0, working.length - 1));
+      const finalRowId = working[finalIdx]?.id ?? null;
+
+      if (finalRowId) {
+        notifyActiveRowChange(finalRowId);
+      }
+      if (working.length > 0) {
+        setActiveCell({ rowIdx: finalIdx, colKey: "floor" });
+        setMobileFocusRequest({
+          nonce: ++focusNonceRef.current,
+          rowId: finalRowId,
+          rowIndex: finalIdx,
+          target: "card",
+        });
+      }
+      return true;
+    },
+    [notifyActiveRowChange],
+  );
+
+  const handleUndoHistory = useCallback((): boolean => {
+    const currentScope = docScopeKeyRef.current;
+    const ledger = undoLedgerRef.current;
+    let topEntry: RentRollUndoLedgerEntry | undefined;
+    for (let i = ledger.length - 1; i >= 0; i -= 1) {
+      const candidate = ledger[i];
+      if (
+        candidate.docScopeKey === currentScope &&
+        !candidate.consumed &&
+        !consumedEventIdsRef.current.has(candidate.eventId)
+      ) {
+        topEntry = candidate;
+        break;
+      }
+    }
+    if (!topEntry) return false;
+
+    if (topEntry.kind === "delete_row") {
+      return restoreDeleteEntry(topEntry.eventId);
+    }
+
+    const consumedId = topEntry.eventId;
+    consumedEventIdsRef.current.add(consumedId);
+    setUndoLedger((prev) => {
+      const next = prev.map((e) =>
+        e.eventId === consumedId ? { ...e, consumed: true } : e
+      );
+      undoLedgerRef.current = next;
+      return next;
+    });
     setCellDraft(null);
     setPasteNotice("↩ 이전 표 상태로 되돌렸습니다.");
     setTimeout(() => setPasteNotice(null), 4000);
-    onChange(previous);
-  }, [undoStack, onChange]);
+    onChangeRef.current(topEntry.snapshotRows.map((r) => ({ ...r })));
+    return true;
+  }, [restoreDeleteEntry]);
 
   // Responsive width detection (<640px mobile cards; desktop always shows single-header Excel table)
   useEffect(() => {
@@ -293,14 +596,23 @@ export function RentRollGrid({
     };
   }, []);
 
-  // Pre-fill scaffolding if rows empty
+  // Pre-fill scaffolding if rows empty (unless user explicitly deleted the last row in this doc)
   useEffect(() => {
     if (disableAutoScaffold) return;
+    if (userClearedAllRowsByScopeRef.current.has(effectiveDocScopeKey)) return;
     if (!rows || rows.length === 0) {
       const scaffold = generateFloorScaffolding(floorsAbove, floorsBelow, buildingFloors);
       onChange(scaffold);
     }
-  }, [disableAutoScaffold, rows, floorsAbove, floorsBelow, buildingFloors, onChange]);
+  }, [
+    disableAutoScaffold,
+    rows,
+    floorsAbove,
+    floorsBelow,
+    buildingFloors,
+    onChange,
+    effectiveDocScopeKey,
+  ]);
 
   const handleUpdateRow = (index: number, patch: Partial<RentRollRowItem>) => {
     if (index < 0 || index >= rows.length) return;
@@ -476,28 +788,161 @@ export function RentRollGrid({
     [commitRowsWithUndo, rows],
   );
 
+  const executeDeleteRowAtIndex = useCallback(
+    (index: number) => {
+      const currentRows = rowsRef.current;
+      if (index < 0 || index >= currentRows.length) return;
+      const removed = currentRows[index];
+      if (!removed) return;
+
+      const currentScope = docScopeKeyRef.current;
+      const prevNeighborId = index > 0 ? currentRows[index - 1]?.id || null : null;
+      const nextNeighborId =
+        index < currentRows.length - 1 ? currentRows[index + 1]?.id || null : null;
+
+      const dependents = findDependentMergedContractRows(currentRows, index);
+      const dependentIndexSet = new Set<number>(dependents.map((d) => d.index));
+      const detachedDependents: DetachedDependentRecord[] = [];
+      for (const dep of dependents) {
+        if (dep.row.id) {
+          detachedDependents.push({
+            rowId: dep.row.id,
+            beforePatch: {
+              status: dep.row.status,
+              contractGroup: dep.row.contractGroup,
+              parentContractId: dep.row.parentContractId,
+              depositManwon: dep.row.depositManwon,
+              monthlyRentManwon: dep.row.monthlyRentManwon,
+              maintenanceManwon: dep.row.maintenanceManwon,
+            },
+          });
+        }
+      }
+
+      const nextRows: RentRollRowItem[] = [];
+      for (let idx = 0; idx < currentRows.length; idx += 1) {
+        if (idx === index) continue;
+        const r = currentRows[idx];
+        if (dependentIndexSet.has(idx)) {
+          nextRows.push({
+            ...r,
+            status: "unconfirmed",
+            contractGroup: undefined,
+            parentContractId: undefined,
+            depositManwon: 0,
+            monthlyRentManwon: 0,
+            maintenanceManwon: 0,
+          });
+        } else {
+          nextRows.push(r);
+        }
+      }
+
+      if (nextRows.length === 0) {
+        userClearedAllRowsByScopeRef.current.add(currentScope);
+      }
+
+      const deleteEntry: RentRollUndoLedgerEntry = {
+        kind: "delete_row",
+        eventId: `del-${++eventSeqRef.current}-${Date.now()}`,
+        docScopeKey: currentScope,
+        label: formatKoreanRowDeleteLabel(removed),
+        deletedRows: [
+          {
+            row: { ...removed },
+            prevNeighborId,
+            nextNeighborId,
+            originalIndex: index,
+          },
+        ],
+        detachedDependents,
+        prevFocusRowId: removed.id || null,
+        prevRowIndex: index,
+        consumed: false,
+        bannerDismissed: false,
+      };
+
+      appendUndoEntry(deleteEntry);
+      setCellDraft(null);
+      setPendingDeleteConfirm(null);
+      onChangeRef.current(nextRows);
+    },
+    [appendUndoEntry],
+  );
+
+  const handleRequestDeleteRow = useCallback(
+    (rowId: string | undefined, fallbackIndex: number) => {
+      const currentRows = rowsRef.current;
+      const byIdIdx = rowId ? currentRows.findIndex((r) => r.id === rowId) : -1;
+      const targetIndex =
+        byIdIdx >= 0
+          ? byIdIdx
+          : fallbackIndex >= 0 && fallbackIndex < currentRows.length
+          ? fallbackIndex
+          : -1;
+      if (targetIndex < 0 || targetIndex >= currentRows.length) return;
+
+      const targetRow = currentRows[targetIndex];
+      if (!targetRow) return;
+
+      const dependents = findDependentMergedContractRows(currentRows, targetIndex);
+      const isLastRow = currentRows.length === 1;
+      if (dependents.length > 0 || isLastRow) {
+        setPendingDeleteConfirm({
+          docScopeKey: docScopeKeyRef.current,
+          targetRowId: targetRow.id || null,
+          targetIndex,
+          targetLabel: formatKoreanRowDeleteLabel(targetRow),
+          reason: dependents.length > 0 ? "merged_anchor" : "last_row",
+          affectedLabels:
+            dependents.length > 0
+              ? dependents.map((d) => formatKoreanRowDeleteLabel(d.row))
+              : [formatKoreanRowDeleteLabel(targetRow)],
+        });
+        return;
+      }
+
+      executeDeleteRowAtIndex(targetIndex);
+    },
+    [executeDeleteRowAtIndex],
+  );
+
   const handleDeleteRow = (index: number) => {
-    if (rows.length <= 1) return;
-    const removed = rows[index];
-    const nextRows = rows.filter((_, idx) => idx !== index);
-    commitRowsWithUndo(nextRows);
-    if (removed) {
-      setDeletedRowBackup({ row: removed, index });
+    handleRequestDeleteRow(rows[index]?.id, index);
+  };
+
+  const handleConfirmPendingDelete = () => {
+    if (!pendingDeleteConfirm || pendingDeleteConfirm.docScopeKey !== effectiveDocScopeKey) {
+      setPendingDeleteConfirm(null);
+      return;
+    }
+    const currentRows = rowsRef.current;
+    const byIdIdx = pendingDeleteConfirm.targetRowId
+      ? currentRows.findIndex((r) => r.id === pendingDeleteConfirm.targetRowId)
+      : -1;
+    const resolvedIdx =
+      byIdIdx >= 0
+        ? byIdIdx
+        : pendingDeleteConfirm.targetIndex >= 0 &&
+          pendingDeleteConfirm.targetIndex < currentRows.length
+        ? pendingDeleteConfirm.targetIndex
+        : -1;
+    setPendingDeleteConfirm(null);
+    if (resolvedIdx >= 0) {
+      executeDeleteRowAtIndex(resolvedIdx);
     }
   };
 
-  const [deletedRowBackup, setDeletedRowBackup] = useState<{
-    row: RentRollRowItem;
-    index: number;
-  } | null>(null);
-
-  const handleUndoDeleteRow = () => {
-    if (!deletedRowBackup) return;
-    const next = [...rows];
-    const insertAt = Math.min(Math.max(0, deletedRowBackup.index), next.length);
-    next.splice(insertAt, 0, deletedRowBackup.row);
-    onChange(next);
-    setDeletedRowBackup(null);
+  const dismissDeleteBanner = (eventId: string) => {
+    setUndoLedger((prev) => {
+      const next = prev.map((e) =>
+        e.kind === "delete_row" && e.eventId === eventId
+          ? { ...e, bannerDismissed: true }
+          : e
+      );
+      undoLedgerRef.current = next;
+      return next;
+    });
   };
 
   // TSV Clipboard Paste Handler
@@ -719,13 +1164,45 @@ export function RentRollGrid({
     focusGridCell(activeCell.rowIdx, activeCell.colKey);
   }, [activeCell, rows.length, focusGridCell]);
 
+  // Global Ctrl+Z / Cmd+Z handler across mobile (<640px) and desktop (>=640px), strictly scoped to visible RentRollGrid
+  useEffect(() => {
+    const onWindowKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      if ((e as unknown as { isComposing?: boolean }).isComposing) return;
+      if (!((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z")) {
+        return;
+      }
+      const containerEl = containerRef.current;
+      if (!containerEl || !document.body.contains(containerEl)) return;
+      if (containerEl.closest(".hidden") || containerEl.closest("[hidden]")) return;
+
+      const activeEl = document.activeElement as HTMLElement | null;
+      if (
+        activeEl &&
+        activeEl !== document.body &&
+        (activeEl.tagName === "INPUT" ||
+          activeEl.tagName === "TEXTAREA" ||
+          activeEl.tagName === "SELECT" ||
+          activeEl.isContentEditable) &&
+        !containerEl.contains(activeEl)
+      ) {
+        return;
+      }
+
+      if (handleUndoHistory()) {
+        e.preventDefault();
+      }
+    };
+    window.addEventListener("keydown", onWindowKeyDown);
+    return () => window.removeEventListener("keydown", onWindowKeyDown);
+  }, [handleUndoHistory]);
+
   // Keyboard navigation across cells (Excel-like ArrowUp/Down, Enter, Ctrl+D, Ctrl+Z)
   const handleKeyDown = (e: React.KeyboardEvent, rowIdx: number, colKey: string) => {
     if ((e.nativeEvent as { isComposing?: boolean })?.isComposing) return;
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z") {
-      if (undoStack.length > 0) {
+      if (handleUndoHistory()) {
         e.preventDefault();
-        handleUndoHistory();
       }
       return;
     }
@@ -804,20 +1281,197 @@ export function RentRollGrid({
       totalUnitCount: summary.totalUnitCount,
       unconfirmedUnitCount: summary.unconfirmedUnitCount,
       groupedContractCount: summary.groupedContractCount,
+      firstUnenteredRowIndex: summary.firstUnenteredOccupiedRowIndex,
+      firstUnenteredRowId: summary.firstUnenteredOccupiedRowId,
       basicFilledCount,
     };
   }, [rows, askingPriceManwon]);
 
+  const handleJumpToFirstUnenteredDesktop = useCallback(() => {
+    const targetIdx = totals.firstUnenteredRowIndex;
+    if (targetIdx === null || targetIdx < 0 || targetIdx >= rows.length) return;
+    const targetRow = rows[targetIdx];
+    if (targetRow?.id) {
+      notifyActiveRowChange(targetRow.id);
+    }
+    setActiveCell({ rowIdx: targetIdx, colKey: "depositManwon" });
+    const cellEl = gridRef.current?.querySelector<HTMLInputElement>(
+      `input[data-rr-row="${targetIdx}"][data-rr-col="depositManwon"]`
+    );
+    cellEl?.scrollIntoView?.({ block: "nearest" });
+    focusGridCell(targetIdx, "depositManwon");
+  }, [totals.firstUnenteredRowIndex, rows, notifyActiveRowChange, focusGridCell]);
+
+  const scopedUnconsumedEntries = useMemo(
+    () =>
+      undoLedger.filter(
+        (entry) => entry.docScopeKey === effectiveDocScopeKey && !entry.consumed
+      ),
+    [undoLedger, effectiveDocScopeKey]
+  );
+
+  const scopedDeleteEntries = useMemo(
+    () =>
+      scopedUnconsumedEntries.filter(
+        (
+          entry
+        ): entry is Extract<RentRollUndoLedgerEntry, { kind: "delete_row" }> =>
+          entry.kind === "delete_row"
+      ),
+    [scopedUnconsumedEntries]
+  );
+
+  const latestBannerDeleteEntry = useMemo(() => {
+    for (let i = scopedDeleteEntries.length - 1; i >= 0; i -= 1) {
+      if (!scopedDeleteEntries[i].bannerDismissed) {
+        return scopedDeleteEntries[i];
+      }
+    }
+    return null;
+  }, [scopedDeleteEntries]);
+
+  const activePendingDeleteConfirm =
+    pendingDeleteConfirm && pendingDeleteConfirm.docScopeKey === effectiveDocScopeKey
+      ? pendingDeleteConfirm
+      : null;
+
   const activeRow =
     (activeCell && rows[activeCell.rowIdx]) ||
-    (activeRowId ? rows.find((r) => r.id === activeRowId) : null) ||
+    (effectiveActiveRowId ? rows.find((r) => r.id === effectiveActiveRowId) : null) ||
     null;
   const showExclusiveCol =
     showExclusiveArea || rows.some((r) => (r.exclusiveAreaSqm ?? 0) > 0);
 
+  const sharedDeleteControlsNode =
+    activePendingDeleteConfirm || latestBannerDeleteEntry || scopedDeleteEntries.length > 0 ? (
+      <div className="space-y-2" data-testid="rentroll-delete-controls-region">
+        {activePendingDeleteConfirm && (
+          <div
+            role="alertdialog"
+            aria-label="호실 삭제 확인"
+            data-testid="rentroll-delete-confirm-dialog"
+            className="rounded-xl border-2 border-[#DC2626] bg-[#FEF2F2] p-3.5 text-sm text-[#7F1D1D] space-y-2.5"
+          >
+            <div className="space-y-1">
+              <p className="font-extrabold text-[#7F1D1D]">
+                {activePendingDeleteConfirm.reason === "merged_anchor"
+                  ? `통합계약 기준 호실(${activePendingDeleteConfirm.targetLabel})을 삭제할까요?`
+                  : `마지막 남은 호실(${activePendingDeleteConfirm.targetLabel})을 삭제할까요?`}
+              </p>
+              <p
+                data-testid="rentroll-delete-affected-rooms"
+                className="font-bold text-[#991B1B]"
+              >
+                {activePendingDeleteConfirm.reason === "merged_anchor"
+                  ? `영향받는 통합계약 호실: ${activePendingDeleteConfirm.affectedLabels.join(", ")}`
+                  : `영향받는 호실: ${activePendingDeleteConfirm.targetLabel} (삭제 후 되돌리기 가능)`}
+              </p>
+              {activePendingDeleteConfirm.reason === "merged_anchor" && (
+                <p className="text-sm text-[#7F1D1D]">
+                  삭제 시 연결된 통합계약 보조 호실은 미확인 상태로 전환되어 고아 계약이 남지 않으며, 되돌리기로 함께 복구할 수 있습니다.
+                </p>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                data-testid="rentroll-delete-confirm-cancel"
+                onClick={() => setPendingDeleteConfirm(null)}
+                className="min-h-[44px] px-4 py-1.5 rounded-lg border border-[#CBD5E1] bg-white text-sm font-bold text-[#334155] hover:bg-[#F8FAFC] cursor-pointer"
+              >
+                취소
+              </button>
+              <button
+                type="button"
+                data-testid="rentroll-delete-confirm-submit"
+                onClick={handleConfirmPendingDelete}
+                className="min-h-[44px] px-4 py-1.5 rounded-lg bg-[#991B1B] hover:bg-[#7F1D1D] text-white text-sm font-extrabold cursor-pointer"
+              >
+                삭제
+              </button>
+            </div>
+          </div>
+        )}
+
+        {latestBannerDeleteEntry && (
+          <div
+            role="status"
+            aria-live="polite"
+            data-testid="rentroll-undo-delete-banner"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400 bg-amber-50 px-3.5 py-2 text-sm font-bold text-amber-950"
+          >
+            <span>{withKoreanObjectParticle(latestBannerDeleteEntry.label)} 삭제했어요</span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                data-testid="rentroll-undo-delete-btn"
+                onClick={() => restoreDeleteEntry(latestBannerDeleteEntry.eventId)}
+                className="min-h-[44px] rounded-lg border border-amber-600 bg-white px-3.5 py-1.5 text-sm font-extrabold text-amber-950 hover:bg-amber-100 cursor-pointer"
+              >
+                되돌리기
+              </button>
+              <button
+                type="button"
+                data-testid="rentroll-undo-banner-dismiss-btn"
+                onClick={() => dismissDeleteBanner(latestBannerDeleteEntry.eventId)}
+                className="min-h-[44px] rounded-lg px-2.5 py-1.5 text-sm font-semibold text-amber-900 hover:bg-amber-100 cursor-pointer"
+              >
+                접기
+              </button>
+            </div>
+          </div>
+        )}
+
+        {scopedDeleteEntries.length > 0 && (
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-end">
+              <button
+                type="button"
+                data-testid="rentroll-recent-deletes-toggle"
+                aria-expanded={isRecentDeletesOpen}
+                onClick={() => setIsRecentDeletesOpen((prev) => !prev)}
+                className="min-h-[44px] px-3 py-1 rounded-lg border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] text-sm font-bold text-[#334155] cursor-pointer"
+              >
+                최근 삭제 복구 ({scopedDeleteEntries.length}건) {isRecentDeletesOpen ? "▴" : "▾"}
+              </button>
+            </div>
+            {isRecentDeletesOpen && (
+              <div
+                data-testid="rentroll-recent-deletes-panel"
+                className="rounded-xl border border-[#CBD5E1] bg-white p-3 space-y-2 text-sm"
+              >
+                {[...scopedDeleteEntries].reverse().map((entry) => (
+                  <div
+                    key={entry.eventId}
+                    className="flex flex-wrap items-center justify-between gap-2 border-b last:border-b-0 border-[#E2E8F0] pb-1.5 last:pb-0"
+                  >
+                    <span className="font-bold text-[#0F172A]">
+                      {entry.label} 삭제됨
+                    </span>
+                    <button
+                      type="button"
+                      data-testid={`rentroll-recent-restore-btn-${entry.eventId}`}
+                      onClick={() => restoreDeleteEntry(entry.eventId)}
+                      className="min-h-[44px] px-3 py-1 rounded-lg border border-[#1D4ED8] bg-[#EFF6FF] hover:bg-[#DBEAFE] text-sm font-extrabold text-[#1D4ED8] cursor-pointer"
+                    >
+                      되돌리기
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    ) : null;
+
   if (isMobile) {
     return (
-      <div onPaste={handlePaste}>
+      <div
+        ref={containerRef}
+        onPaste={handlePaste}
+        data-testid="rent-roll-mobile-container"
+      >
         {pasteNotice && (
           <div className="p-3 mb-3 bg-[#FEF3C7] text-[#92400E] text-sm font-semibold rounded-xl border border-[#FDE68A]">
             {pasteNotice}
@@ -827,6 +1481,11 @@ export function RentRollGrid({
           rows={rows}
           onChange={onChange}
           onAddFloor={handleAddRow}
+          onRequestDeleteRow={handleRequestDeleteRow}
+          activeRowId={effectiveActiveRowId}
+          onActiveRowChange={notifyActiveRowChange}
+          focusRequest={mobileFocusRequest}
+          undoBannerSlot={sharedDeleteControlsNode}
           areaDisplayUnit={effectiveAreaUnit}
           className={className}
         />
@@ -921,11 +1580,13 @@ export function RentRollGrid({
           >
             📋 표 붙여넣기
           </button>
-          {undoStack.length > 0 && (
+          {scopedUnconsumedEntries.length > 0 && (
             <button
               type="button"
               data-testid="rent-roll-undo-btn"
-              onClick={handleUndoHistory}
+              onClick={() => {
+                handleUndoHistory();
+              }}
               className="min-h-[44px] px-3 py-1.5 rounded-md bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-950 text-sm font-bold cursor-pointer transition whitespace-nowrap"
             >
               ↩ 되돌리기
@@ -1052,6 +1713,9 @@ export function RentRollGrid({
           </div>
         </div>
       )}
+
+      {/* Shared non-obscured delete confirmation, undo bar & recent-delete disclosure */}
+      {sharedDeleteControlsNode}
 
       {/* Spreadsheet Table (Single Header Row, Compact Excel Ergonomics) */}
       <div
@@ -1197,7 +1861,7 @@ export function RentRollGrid({
                       setActiveCell((prev) =>
                         prev?.rowIdx === idx ? prev : { rowIdx: idx, colKey: "floor" }
                       );
-                      if (row.id) onActiveRowChange?.(row.id);
+                      if (row.id) notifyActiveRowChange(row.id);
                     }}
                     className={`transition-colors ${
                       isActiveResumeRow
@@ -1663,16 +2327,11 @@ export function RentRollGrid({
                           <button
                             type="button"
                             data-testid={`rentroll-delete-row-${idx}`}
-                            disabled={rows.length <= 1}
                             onClick={() => {
                               setContextMenuRowIdx(null);
                               handleDeleteRow(idx);
                             }}
-                            className={`min-h-[44px] px-2.5 py-1 rounded-md text-left text-sm font-bold cursor-pointer whitespace-nowrap ${
-                              rows.length <= 1
-                                ? "text-[#CBD5E1] cursor-not-allowed"
-                                : "text-[#991B1B] hover:bg-[#FEE2E2]"
-                            }`}
+                            className="min-h-[44px] px-2.5 py-1 rounded-md text-left text-sm font-bold cursor-pointer whitespace-nowrap text-[#991B1B] hover:bg-[#FEE2E2]"
                             title={`${row.floor || `${idx + 1}F`} 줄 지우기 (되돌리기 가능)`}
                             aria-label={`${row.floor || `${idx + 1}층`} ${row.unit || ""} 줄 지우기`.trim()}
                           >
@@ -1732,28 +2391,8 @@ export function RentRollGrid({
               </div>
             )}
 
-          {deletedRowBackup && (
-            <div
-              role="status"
-              data-testid="rentroll-undo-delete-banner"
-              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-sm font-bold text-amber-950"
-            >
-              <span>
-                {deletedRowBackup.row.floor || "선택"} 줄을 지웠어요 (합계 즉시 갱신)
-              </span>
-              <button
-                type="button"
-                data-testid="rentroll-undo-delete-btn"
-                onClick={handleUndoDeleteRow}
-                className="min-h-[44px] rounded-md border border-amber-500 bg-white px-3 py-1 text-sm font-extrabold text-amber-950 hover:bg-amber-100 cursor-pointer"
-              >
-                방금 지운 줄 되돌리기
-              </button>
-            </div>
-          )}
-
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
               <span className="text-sm sm:text-base font-extrabold text-[#0F172A]">
                 합계 ({rows.length}개 호실)
               </span>
@@ -1763,17 +2402,53 @@ export function RentRollGrid({
               >
                 · 기본 정보 {totals.basicFilledCount}/{totals.totalUnitCount}
               </span>
-              <span
+              <div
                 data-testid="rent-roll-contract-counts"
-                className="text-sm font-bold text-[#475569] tabular-nums"
+                className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-bold text-[#334155] tabular-nums"
               >
-                {totals.unconfirmedUnitCount > 0
-                  ? `· 계약 확인 ${totals.confirmedUnitCount}/${totals.totalUnitCount}호실 (미확인 ${totals.unconfirmedUnitCount}호실)`
-                  : `· 계약 확인 ${totals.confirmedUnitCount}/${totals.totalUnitCount}호실 · 계약 확인 ${totals.confirmedCount}건 / 미입력 ${totals.unenteredCount}건`}
-                {totals.groupedContractCount > 0
-                  ? ` (통합계약 ${totals.groupedContractCount}건)`
-                  : ""}
-              </span>
+                <span aria-hidden="true" className="text-[#94A3B8]">
+                  ·
+                </span>
+                <span data-testid="rent-roll-status-units">
+                  {totals.unconfirmedUnitCount > 0
+                    ? `상태 확인 ${totals.confirmedUnitCount}/${totals.totalUnitCount}호실 (미확인 ${totals.unconfirmedUnitCount}호실)`
+                    : `상태 확인 ${totals.confirmedUnitCount}/${totals.totalUnitCount}호실`}
+                </span>
+                <span aria-hidden="true" className="text-[#94A3B8]">
+                  ·
+                </span>
+                <span data-testid="rent-roll-aggregated-contracts">
+                  집계 계약 {totals.confirmedCount}건
+                </span>
+                <span aria-hidden="true" className="text-[#94A3B8]">
+                  ·
+                </span>
+                {totals.unenteredCount > 0 ? (
+                  <button
+                    type="button"
+                    data-testid="rent-roll-unentered-jump-btn"
+                    onClick={handleJumpToFirstUnenteredDesktop}
+                    className="min-h-[44px] px-2.5 py-1 rounded-lg border border-amber-400 bg-amber-50 text-sm font-extrabold text-amber-950 hover:bg-amber-100 underline decoration-amber-600 underline-offset-2 cursor-pointer inline-flex items-center gap-1"
+                  >
+                    <span>임대 금액 미입력 {totals.unenteredCount}호실</span>
+                    <span aria-hidden="true">→</span>
+                  </button>
+                ) : (
+                  <span data-testid="rent-roll-unentered-zero" className="text-[#475569]">
+                    임대 금액 미입력 0호실
+                  </span>
+                )}
+                <button
+                  type="button"
+                  data-testid="rent-roll-count-help-btn"
+                  aria-expanded={isCountHelpOpen}
+                  aria-controls="rent-roll-count-help-panel"
+                  onClick={() => setIsCountHelpOpen((prev) => !prev)}
+                  className="min-h-[44px] px-2.5 py-1 rounded-lg border border-[#CBD5E1] bg-white text-sm font-bold text-[#1D4ED8] hover:bg-[#EFF6FF] cursor-pointer"
+                >
+                  어떻게 셌나요?
+                </button>
+              </div>
               {totals.grossYieldPct !== null && (
                 <span
                   title="임대수익률(Gross Yield, 실투자금 기준) = 연간 임대료 ÷ (매매가 − 보증금), 운영비 차감 전"
@@ -1804,17 +2479,45 @@ export function RentRollGrid({
             </span>
           </div>
 
+          {isCountHelpOpen && (
+            <div
+              id="rent-roll-count-help-panel"
+              role="region"
+              aria-label="임대차 집계 기준 안내"
+              data-testid="rent-roll-count-help-panel"
+              className="rounded-lg border border-[#CBD5E1] bg-white p-3 text-sm text-[#334155] space-y-1.5"
+            >
+              <p>
+                <strong className="text-[#0F172A]">상태 확인 호실:</strong> &lsquo;미확인&rsquo;을 제외한 전체 호실 수입니다 (임대중·공실·자가·무상·통합계약 포함).
+              </p>
+              <p>
+                <strong className="text-[#0F172A]">집계 계약 건수:</strong> 금액(보증금 또는 월세)이 입력된 임대 호실과 자가·무상 호실 수입니다 (통합계약 묶음은 1건으로 합산하며 임대료도 1회만 더함, 공실·미확인·금액 미입력 임대호실 제외).
+              </p>
+              <p>
+                <strong className="text-[#0F172A]">임대 금액 미입력:</strong> &lsquo;임대중&rsquo; 상태이나 보증금·월세가 모두 비어 있는 호실 수입니다. 누르면 첫 미입력 호실의 보증금 입력칸으로 이동합니다.
+              </p>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1.5 border-t border-[#E2E8F0]">
             <div className="flex items-baseline justify-between sm:block">
               <div className="text-sm font-semibold text-[#64748B]">총 보증금</div>
-              <div className="text-sm sm:text-base font-extrabold text-[#1D4ED8] tabular-nums">
+              <div
+                data-testid="rent-roll-total-deposit"
+                data-deposit-manwon={totals.totalDeposit}
+                className="text-sm sm:text-base font-extrabold text-[#1D4ED8] tabular-nums"
+              >
                 {formatKoreanCurrencyReadout(totals.totalDeposit).replace(/^=\s*/, "") ||
                   `${totals.totalDeposit.toLocaleString()}만 원`}
               </div>
             </div>
             <div className="flex items-baseline justify-between sm:block">
               <div className="text-sm font-semibold text-[#64748B]">확인분 월합계</div>
-              <div className="text-sm sm:text-base font-extrabold text-[#1D4ED8] tabular-nums">
+              <div
+                data-testid="rent-roll-total-monthly-rent"
+                data-monthly-rent-manwon={totals.totalRent}
+                className="text-sm sm:text-base font-extrabold text-[#1D4ED8] tabular-nums"
+              >
                 {formatKoreanCurrencyReadout(totals.totalRent).replace(/^=\s*/, "") ||
                   `${totals.totalRent.toLocaleString()}만 원`}
               </div>

@@ -18,6 +18,7 @@
  */
 
 import { test, expect, type Page } from "@playwright/test";
+import * as crypto from "crypto";
 import * as path from "path";
 import * as dotenv from "dotenv";
 import { createClient } from "@supabase/supabase-js";
@@ -98,6 +99,29 @@ async function resolvePublicSeedUrls(): Promise<{ dcUrl: string | null; imUrl: s
       if (!imUrl && (row.document_type === "im_lite" || row.document_type === "mobile_im")) {
         imUrl = `/im-lite/${bid}`;
       }
+    }
+  }
+
+  if (imUrl && !imUrl.includes("token=")) {
+    const matchBid = imUrl.match(/\/im-lite\/([^/?#]+)/)?.[1];
+    if (matchBid) {
+      const s1 = (process.env.SHARE_LINK_SECRET || "").trim();
+      const s2 = (process.env.NEXTAUTH_SECRET || "").trim();
+      const secret =
+        s1.length >= 32 ? s1 : s2.length >= 32 ? s2 : "credeal-share-link-hmac-secret-v1";
+      const payloadB64 = Buffer.from(
+        JSON.stringify({
+          b: decodeURIComponent(matchBid),
+          u: "",
+          r: "",
+          exp: Date.now() + 86_400_000,
+          n: crypto.randomBytes(6).toString("hex"),
+        }),
+        "utf-8"
+      ).toString("base64url");
+      const sigB64 = crypto.createHmac("sha256", secret).update(payloadB64).digest("base64url");
+      const token = `slk.${payloadB64}.${sigB64}`;
+      imUrl = `${imUrl}${imUrl.includes("?") ? "&" : "?"}token=${encodeURIComponent(token)}`;
     }
   }
 
@@ -255,8 +279,14 @@ async function probeWorkspacePhysicsAndContrast(
       }
     }
 
-    const desktopPrimary = document.querySelector('[data-testid="workspace-primary-action-container"] button');
-    const mirrorPrimary = document.querySelector('[data-testid="workspace-primary-action-mirror"] button');
+    const desktopPrimaryVisible = Array.from(
+      document.querySelectorAll('[data-testid="workspace-primary-action-container"] button')
+    ).some(isVisible);
+    const mirrorPrimaryVisible = Array.from(
+      document.querySelectorAll(
+        '[data-testid="workspace-primary-action-mirror"] button, [data-testid="workspace-compact-inline-primary-action"] button'
+      )
+    ).some(isVisible);
     const mobileListScreenVisible =
       window.innerWidth < 1024 &&
       Boolean(document.querySelector('[data-testid="workspace-col-list"]')) &&
@@ -271,12 +301,21 @@ async function probeWorkspacePhysicsAndContrast(
         '[data-testid="inbox-copy-bundle-btn"], [data-testid="inbox-send-email-btn"], [data-testid="approve-gate-primary-btn"], [data-testid="inbox-empty-open-list-btn"], [data-testid="inbox-editor-slot"]'
       )
     ).find(isVisible);
+    const inlineStepOrMemoPrimary =
+      window.innerWidth < 1280
+        ? Array.from(
+            document.querySelectorAll(
+              '[data-testid="next-to-content-btn"], [data-testid="next-to-send-btn"], [data-testid="newsletter-draft-save-btn"], [data-testid="dealcard-generate-from-memo-btn"], [data-testid="dealcard-save-memo-only-btn"], [data-testid="dealcard-reparse-memo-btn"], [data-testid="workspace-mirror-preview-btn"]'
+            )
+          ).find(isVisible)
+        : null;
     const primaryActionVisible =
       currentWsKey === "inbox"
         ? Boolean(inboxPrimary || mobileListPrimary)
         : Boolean(
-            (desktopPrimary && isVisible(desktopPrimary)) ||
-              (mirrorPrimary && isVisible(mirrorPrimary)) ||
+            desktopPrimaryVisible ||
+              mirrorPrimaryVisible ||
+              inlineStepOrMemoPrimary ||
               mobileListPrimary
           );
 

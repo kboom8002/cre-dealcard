@@ -47,6 +47,7 @@ export function buildNewsletterEditorSyncUnits(params: {
   selectedDealIds: readonly string[];
   isSectionEnabled: (sectionId: string) => boolean;
   onEnableSection: (sectionId: string) => void;
+  onExpandDeals?: () => void;
   onOpenStatTune: () => void;
   onShowBrokerProfileNotice: () => void;
 }): Record<string, EditorUnitTarget<NewsletterStepKey>> {
@@ -55,6 +56,7 @@ export function buildNewsletterEditorSyncUnits(params: {
     selectedDealIds,
     isSectionEnabled,
     onEnableSection,
+    onExpandDeals,
     onOpenStatTune,
     onShowBrokerProfileNotice,
   } = params;
@@ -62,6 +64,25 @@ export function buildNewsletterEditorSyncUnits(params: {
   const ensureSection = (id: string) => {
     if (!isSectionEnabled(id)) onEnableSection(id);
   };
+
+  const dealsSectionEnabled = isSectionEnabled("featured_deals");
+  const firstSelectedDealInCatalog = selectedDealIds
+    .map((selId) =>
+      deals.find(
+        (d) =>
+          d.id === selId ||
+          ((d as { buildingId?: string | null }).buildingId &&
+            (d as { buildingId?: string | null }).buildingId === selId),
+      ),
+    )
+    .find((d): d is AssignableDealItem => Boolean(d));
+
+  const dealsFocusSelector =
+    !dealsSectionEnabled || deals.length === 0
+      ? "#deal-slot-assigner-heading"
+      : firstSelectedDealInCatalog
+        ? `#deal-checkbox-${firstSelectedDealInCatalog.id}`
+        : `#deal-checkbox-${deals[0]!.id}`;
 
   const map: Record<string, EditorUnitTarget<NewsletterStepKey>> = {
     "nl-unit-ai-draft": {
@@ -117,11 +138,15 @@ export function buildNewsletterEditorSyncUnits(params: {
     },
     "nl-unit-deals": {
       unitId: "nl-unit-deals",
-      label: "추천 매물 고르기",
+      label: "추천 매물 고치기",
       tab: "content",
-      onBeforeFocus: () => ensureSection("featured_deals"),
+      onBeforeFocus: () => {
+        if (isSectionEnabled("featured_deals")) {
+          onExpandDeals?.();
+        }
+      },
       editorSelector: '[data-testid="deal-slot-assigner"]',
-      focusSelector: deals[0] ? `#deal-checkbox-${deals[0].id}` : undefined,
+      focusSelector: dealsFocusSelector,
     },
     "nl-unit-send": {
       unitId: "nl-unit-send",
@@ -149,15 +174,31 @@ export function buildNewsletterEditorSyncUnits(params: {
   }
 
   for (const deal of deals) {
+    const isDealSelected = selectedDealIds.some(
+      (selId) =>
+        selId === deal.id ||
+        ((deal as { buildingId?: string | null }).buildingId &&
+          (deal as { buildingId?: string | null }).buildingId === selId),
+    );
+    const dealFocusSelector = !dealsSectionEnabled
+      ? "#deal-slot-assigner-heading"
+      : isDealSelected
+        ? `#deal-comment-input-${deal.id}`
+        : selectedDealIds.length >= 6
+          ? `[data-testid="deal-slot-replace-trigger-${deal.id}"]`
+          : `#deal-checkbox-${deal.id}`;
+
     map[`nl-unit-deal-${deal.id}`] = {
       unitId: `nl-unit-deal-${deal.id}`,
       label: `${deal.title} 추천글`,
       tab: "content",
-      onBeforeFocus: () => ensureSection("featured_deals"),
+      onBeforeFocus: () => {
+        if (isSectionEnabled("featured_deals")) {
+          onExpandDeals?.();
+        }
+      },
       editorSelector: `[data-testid="deal-slot-item-${deal.id}"]`,
-      focusSelector: selectedDealIds.includes(deal.id)
-        ? `#deal-comment-input-${deal.id}`
-        : `#deal-checkbox-${deal.id}`,
+      focusSelector: dealFocusSelector,
     };
   }
 

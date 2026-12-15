@@ -66,7 +66,10 @@ import {
   sortThreadsByActionQueue,
   type BrokerActionQueueItem,
 } from "@/domain/inbox/action-queue";
-import { InboxEditorColumn } from "./_components/InboxEditorColumn";
+import {
+  InboxEditorColumn,
+  evaluatePendingGateEligibility,
+} from "./_components/InboxEditorColumn";
 import {
   InboxPreviewColumn,
   type InboxAlimtalkTemplateId,
@@ -133,6 +136,76 @@ function matchesThreadQueryAlias(t: InboxThreadItem, target: string): boolean {
   if (strippedTarget && t.crmClientId && t.crmClientId === strippedTarget) return true;
   if (clean === `custom_${strippedId}` || clean === `cli-${strippedId}`) return true;
   return false;
+}
+
+function filterThreadsByEditionContext(
+  list: ReadonlyArray<InboxThreadItem>,
+  editionCtx: { id?: string; label?: string } | null
+): InboxThreadItem[] {
+  if (!editionCtx || (!editionCtx.id && !editionCtx.label)) {
+    return [...list];
+  }
+  const edId = (editionCtx.id || "").trim().toLowerCase();
+  const edLbl = (editionCtx.label || "").trim().toLowerCase();
+  return list.filter((t) =>
+    t.events.some((ev) => {
+      const isMagEvent =
+        ev.sourceEventType === "magazine_view" ||
+        ev.sourceEventType === "magazine_section_view" ||
+        ev.sourceEventType === "magazine_to_im_click" ||
+        Boolean(ev.editionId);
+      if (!isMagEvent && !edId) return false;
+      if (edId) {
+        const evEdId = (ev.editionId || "").trim().toLowerCase();
+        if (evEdId) return evEdId === edId;
+        return isMagEvent && (ev.description || "").toLowerCase().includes(edId);
+      }
+      return (
+        Boolean(edLbl) &&
+        isMagEvent &&
+        (ev.description || "").toLowerCase().includes(edLbl)
+      );
+    })
+  );
+}
+
+function buildInboxQueryParams(state: {
+  filter?: InboxFilterType | null;
+  buildingId?: string;
+  buildingLabel?: string;
+  intent?: "inquiries" | "reactions" | "";
+  preserveIntentParam?: boolean;
+  edition?: { id?: string; label?: string } | null;
+  threadId?: string;
+  searchQuery?: string;
+  hotOnly?: boolean;
+  includeArchived?: boolean;
+}): URLSearchParams {
+  const params = new URLSearchParams();
+  if (state.filter) {
+    params.set("filter", state.filter === "views" ? "viewing" : state.filter);
+  }
+  const cleanBld = (state.buildingId || "").trim();
+  if (cleanBld) {
+    params.set("buildingId", cleanBld);
+    if (state.buildingLabel?.trim()) {
+      params.set("buildingLabel", state.buildingLabel.trim());
+    }
+    if (state.intent === "inquiries" || (state.preserveIntentParam && state.intent)) {
+      params.set("intent", state.intent);
+    }
+  }
+  const cleanEdId = (state.edition?.id || "").trim();
+  const cleanEdLbl = (state.edition?.label || "").trim();
+  if (cleanEdId) params.set("editionId", cleanEdId);
+  if (cleanEdLbl) params.set("editionLabel", cleanEdLbl);
+  const cleanThread = (state.threadId || "").trim();
+  if (cleanThread) params.set("thread", cleanThread);
+  const cleanQ = (state.searchQuery || "").trim();
+  if (cleanQ) params.set("q", cleanQ);
+  if (state.hotOnly) params.set("hot", "1");
+  if (state.includeArchived) params.set("includeArchived", "1");
+  return params;
 }
 
 interface PendingAiCandidate {
@@ -215,9 +288,26 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
     groupAnonymousInboxThreads(initialThreads.map(normalizeServerThread))
   );
   const [inventory, setInventory] = useState<BrokerInventoryDeal[]>([]);
+  const initUrlFilter = parseFilterParam(searchParams.get("filter"));
+  const urlBuildingId = searchParams.get("buildingId")?.trim() || "";
+  const urlBuildingLabel = searchParams.get("buildingLabel")?.trim() || "";
+  const rawUrlIntent = searchParams.get("intent")?.trim().toLowerCase() || "";
+  const urlIntent: "inquiries" | "reactions" =
+    rawUrlIntent === "inquiries" ? "inquiries" : "reactions";
+  const urlEditionId = searchParams.get("editionId")?.trim() || "";
+  const urlEditionLabel = searchParams.get("editionLabel")?.trim() || "";
+  const initUrlThreadParam =
+    searchParams.get("thread") ||
+    searchParams.get("threadId") ||
+    searchParams.get("id") ||
+    searchParams.get("clientId") ||
+    "";
+  const initUrlQuery = searchParams.get("q")?.trim() || "";
+  const initUrlHot = searchParams.get("hot") === "1";
+
   const [activeFilter, setActiveFilter] = useState<InboxFilterType>(() => {
-    const urlFilter = parseFilterParam(searchParams.get("filter"));
-    if (urlFilter) return urlFilter;
+    if (initUrlFilter) return initUrlFilter;
+    if (urlEditionId || urlEditionLabel) return "newsletter";
     const initGrouped = groupAnonymousInboxThreads(
       initialThreads.map(normalizeServerThread)
     );
@@ -229,81 +319,62 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
     }
     return "registered";
   });
-  const [hotOnly, setHotOnly] = useState<boolean>(false);
-  const urlBuildingId = searchParams.get("buildingId")?.trim() || "";
-  const urlIntent: "inquiries" | "reactions" =
-    searchParams.get("intent")?.trim().toLowerCase() === "inquiries"
-      ? "inquiries"
-      : "reactions";
+  const [hotOnly, setHotOnly] = useState<boolean>(() => initUrlHot);
   const [buildingFilterId, setBuildingFilterId] = useState<string>(() => urlBuildingId);
+  const [buildingIntent, setBuildingIntent] = useState<"inquiries" | "reactions">(
+    () => urlIntent
+  );
   const [buildingScopeViewMode, setBuildingScopeViewMode] = useState<
     "inquiries" | "anonymous" | "all"
   >(() => (urlBuildingId && urlIntent === "inquiries" ? "inquiries" : "all"));
-  useEffect(() => {
-    setBuildingFilterId(urlBuildingId);
-    if (urlBuildingId) {
-      setBuildingScopeViewMode(urlIntent === "inquiries" ? "inquiries" : "all");
-    } else {
-      setBuildingScopeViewMode("all");
-    }
-  }, [urlBuildingId, urlIntent]);
-  const handleClearBuildingContext = useCallback(() => {
-    setBuildingFilterId("");
-    setBuildingScopeViewMode("all");
-    const nextParams = new URLSearchParams(searchParams.toString());
-    nextParams.delete("buildingId");
-    nextParams.delete("intent");
-    const qs = nextParams.toString();
-    try {
-      router?.replace?.(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
-    } catch {
-      // ignore in test harnesses
-    }
-  }, [pathname, router, searchParams]);
-  const urlEditionId = searchParams.get("editionId")?.trim() || "";
-  const urlEditionLabel = searchParams.get("editionLabel")?.trim() || "";
-  const activeEditionContext =
+  const [editionFilter, setEditionFilter] = useState<{
+    id: string;
+    label: string;
+  } | null>(() =>
     urlEditionId || urlEditionLabel
       ? { id: urlEditionId, label: urlEditionLabel }
-      : null;
-  const handleClearEditionContext = useCallback(() => {
-    setActiveFilter("registered");
-    const nextParams = new URLSearchParams(searchParams.toString());
-    nextParams.delete("editionId");
-    nextParams.delete("editionLabel");
-    if (nextParams.get("filter") === "newsletter") {
-      nextParams.set("filter", "registered");
-    }
-    const qs = nextParams.toString();
-    try {
-      router?.replace?.(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
-    } catch {
-      // ignore in test harnesses
-    }
-  }, [pathname, router, searchParams]);
-  const handleShowAllSubscribers = useCallback(() => {
-    setActiveFilter("newsletter");
-    const nextParams = new URLSearchParams(searchParams.toString());
-    nextParams.delete("editionId");
-    nextParams.delete("editionLabel");
-    nextParams.set("filter", "newsletter");
-    const qs = nextParams.toString();
-    try {
-      router?.replace?.(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
-    } catch {
-      // ignore in test harnesses
-    }
-  }, [pathname, router, searchParams]);
+      : null
+  );
+  const activeEditionContext = editionFilter;
   const [newClientDialogTitle, setNewClientDialogTitle] = useState<string>("신규 고객 등록");
   const [isAnonConversionModal, setIsAnonConversionModal] = useState<boolean>(false);
   const [includeArchived, setIncludeArchived] = useState<boolean>(
     () => searchParams.get("includeArchived") === "1"
   );
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState<string>(() => initUrlQuery);
+  const [awaitingExplicitSelection, setAwaitingExplicitSelection] = useState<boolean>(
+    () =>
+      initUrlFilter === "all" &&
+      !initUrlThreadParam &&
+      !urlBuildingId &&
+      !urlEditionId &&
+      !urlEditionLabel
+  );
+  const [permissionBlockedByThreadId, setPermissionBlockedByThreadId] = useState<
+    Record<string, boolean>
+  >({});
   const [selectedId, setSelectedId] = useState<string>(() => {
+    if (
+      initUrlFilter === "all" &&
+      !initUrlThreadParam &&
+      !urlBuildingId &&
+      !urlEditionId &&
+      !urlEditionLabel
+    ) {
+      return "";
+    }
     const initGrouped = groupAnonymousInboxThreads(
       initialThreads.map(normalizeServerThread)
     );
+    if (initUrlThreadParam) {
+      const pool = urlBuildingId
+        ? initGrouped.filter(
+            (t) => Boolean(t.buildingId) && t.buildingId.trim() === urlBuildingId
+          )
+        : initGrouped;
+      const matched = pool.find((t) => matchesThreadQueryAlias(t, initUrlThreadParam));
+      if (matched) return matched.id;
+    }
     if (urlBuildingId) {
       const summary = summarizeBuildingInboxScope(initGrouped, {
         buildingId: urlBuildingId,
@@ -311,6 +382,28 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
       });
       const pool =
         urlIntent === "inquiries" ? summary.inquiryThreads : summary.scopedThreads;
+      return pickDefaultInboxThreadId(pool);
+    }
+    if (urlEditionId || urlEditionLabel) {
+      const edBase = initGrouped.filter(
+        (t) =>
+          !t.isArchived &&
+          matchesInboxThreadFilter(t, initUrlFilter ?? "newsletter", initUrlQuery) &&
+          (!initUrlHot || isPriorityHotThread(t))
+      );
+      const edReaders = filterThreadsByEditionContext(edBase, {
+        id: urlEditionId,
+        label: urlEditionLabel,
+      });
+      return pickDefaultInboxThreadId(edReaders);
+    }
+    if (initUrlFilter || initUrlQuery || initUrlHot) {
+      const pool = initGrouped.filter(
+        (t) =>
+          !t.isArchived &&
+          matchesInboxThreadFilter(t, initUrlFilter ?? "all", initUrlQuery) &&
+          (!initUrlHot || isPriorityHotThread(t))
+      );
       return pickDefaultInboxThreadId(pool);
     }
     return pickDefaultInboxThreadId(initGrouped);
@@ -392,7 +485,45 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
   const latestAiReqByThreadRef = useRef<Record<string, number>>({});
   const lastSyncedQueryKeyRef = useRef<string | null>(null);
   const lastPushedQueryKeyRef = useRef<string | null>(null);
-  const lastSyncedFilterParamRef = useRef<string | null>(null);
+  const lastSyncedFilterParamRef = useRef<string | null>(searchParams.get("filter"));
+  const lastObservedUrlSearchRef = useRef<string>(searchParams.toString());
+  const lastAppliedUrlSearchRef = useRef<string>(searchParams.toString());
+  const userExplicitFilterRef = useRef<InboxFilterType | null>(initUrlFilter);
+  const awaitingExplicitSelectionRef = useRef<boolean>(awaitingExplicitSelection);
+  const pendingUrlThreadTargetRef = useRef<string>(
+    selectedId ? "" : initUrlThreadParam
+  );
+  const buildingFilterIdRef = useRef<string>(buildingFilterId);
+  const buildingIntentRef = useRef<"inquiries" | "reactions">(buildingIntent);
+  const editionFilterRef = useRef<{ id: string; label: string } | null>(editionFilter);
+  useEffect(() => {
+    awaitingExplicitSelectionRef.current = awaitingExplicitSelection;
+    buildingFilterIdRef.current = buildingFilterId;
+    buildingIntentRef.current = buildingIntent;
+    editionFilterRef.current = editionFilter;
+  }, [awaitingExplicitSelection, buildingFilterId, buildingIntent, editionFilter]);
+
+  const commitInboxUrl = useCallback(
+    (nextParams: URLSearchParams) => {
+      const qs = nextParams.toString();
+      const rawFilterVal = nextParams.get("filter");
+      const rawTargetVal =
+        nextParams.get("thread") ||
+        nextParams.get("buildingId") ||
+        "";
+      const rawIntentVal = nextParams.get("intent")?.trim().toLowerCase() || "";
+      lastAppliedUrlSearchRef.current = qs;
+      lastSyncedFilterParamRef.current = rawFilterVal;
+      lastPushedQueryKeyRef.current = `${rawTargetVal}::${rawIntentVal}::${rawFilterVal || ""}`;
+      const targetHref = qs ? `${pathname}?${qs}` : pathname;
+      try {
+        router?.replace?.(targetHref, { scroll: false });
+      } catch {
+        // ignore router errors in isolated test harnesses
+      }
+    },
+    [pathname, router]
+  );
 
   const purgeInboxLocalStorage = useCallback(() => {
     try {
@@ -421,46 +552,34 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
     [currentBrokerId]
   );
 
-  // Explicit thread selection helper — updates selection, locks query sync ref, and updates URL (INBOX-01 / PT-201 / W05)
+  // Explicit thread selection helper — updates selection, locks query sync ref, and updates URL (INBOX-01 / PT-201 / W05 / UX-11)
   const selectThread = (nextId: string, nextFilterOverride?: InboxFilterType) => {
     if (!nextId) return;
-    const currentRawTarget =
-      searchParams.get("thread") ||
-      searchParams.get("threadId") ||
-      searchParams.get("id") ||
-      searchParams.get("clientId") ||
-      searchParams.get("buildingId") ||
-      "";
-    const currentRawFilter = searchParams.get("filter") || "";
-    const currentKey = `${currentRawTarget}::${currentRawFilter}`;
-
-    const nextParams = new URLSearchParams(searchParams.toString());
-    nextParams.set("thread", nextId);
-    nextParams.delete("id");
-    nextParams.delete("threadId");
-    nextParams.delete("clientId");
-    // W05: Preserve buildingId & intent across selectThread
+    pendingUrlThreadTargetRef.current = "";
+    awaitingExplicitSelectionRef.current = false;
+    setAwaitingExplicitSelection(false);
     if (nextFilterOverride) {
-      nextParams.set(
-        "filter",
-        nextFilterOverride === "views" ? "viewing" : nextFilterOverride
-      );
+      userExplicitFilterRef.current = nextFilterOverride;
     }
 
-    const nextKey = `${nextId}::${nextParams.get("filter") || ""}`;
-    lastSyncedQueryKeyRef.current = currentKey;
-    lastPushedQueryKeyRef.current = nextKey;
+    const effectiveFilter = nextFilterOverride ?? parseFilterParam(searchParams.get("filter"));
+    const preserveIntent = Boolean(searchParams.get("intent"));
+    const nextParams = buildInboxQueryParams({
+      filter: effectiveFilter,
+      buildingId: buildingFilterId,
+      buildingLabel: urlBuildingLabel,
+      intent: buildingIntent,
+      preserveIntentParam: preserveIntent,
+      edition: editionFilter,
+      threadId: nextId,
+      searchQuery,
+      hotOnly,
+      includeArchived,
+    });
 
     setSelectedId(nextId);
     setMobileStayOnList(false);
-
-    const qs = nextParams.toString();
-    const targetHref = qs ? `${pathname}?${qs}` : pathname;
-    try {
-      router?.replace?.(targetHref, { scroll: false });
-    } catch {
-      // ignore router errors in isolated test harnesses
-    }
+    commitInboxUrl(nextParams);
   };
 
   const getScopedPoolForSelection = useCallback(
@@ -468,11 +587,15 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
       list: InboxThreadItem[],
       filterVal: InboxFilterType,
       queryVal: string,
-      hotVal: boolean
+      hotVal: boolean,
+      editionOverride?: { id?: string; label?: string } | null,
+      buildingIdOverride?: string
     ): InboxThreadItem[] => {
-      if (buildingFilterId) {
+      const effectiveBldId =
+        buildingIdOverride !== undefined ? buildingIdOverride : buildingFilterId;
+      if (effectiveBldId) {
         const summary = summarizeBuildingInboxScope(list, {
-          buildingId: buildingFilterId,
+          buildingId: effectiveBldId,
           includeArchived,
         });
         const scopedBase =
@@ -485,39 +608,88 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
           ? scopedBase.filter((t) => matchesInboxThreadFilter(t, "all", queryVal))
           : scopedBase;
       }
-      return list.filter(
+      const base = list.filter(
         (t) =>
           !t.isArchived &&
           matchesInboxThreadFilter(t, filterVal, queryVal) &&
           (!hotVal || isPriorityHotThread(t))
       );
+      const effectiveEd =
+        editionOverride !== undefined ? editionOverride : editionFilter;
+      if (effectiveEd && (effectiveEd.id || effectiveEd.label)) {
+        return filterThreadsByEditionContext(base, effectiveEd);
+      }
+      return base;
     },
-    [buildingFilterId, buildingScopeViewMode, includeArchived]
+    [buildingFilterId, buildingScopeViewMode, includeArchived, editionFilter]
   );
 
   const handleSearchChange = (nextQuery: string) => {
+    pendingUrlThreadTargetRef.current = "";
     setSearchQuery(nextQuery);
     const nextFiltered = getScopedPoolForSelection(threads, activeFilter, nextQuery, hotOnly);
-    if (!nextFiltered.some((t) => t.id === selectedId)) {
-      setSelectedId(nextFiltered[0]?.id || "");
+    let nextSelected = selectedId;
+    if (awaitingExplicitSelectionRef.current) {
+      nextSelected = "";
+    } else if (!nextFiltered.some((t) => t.id === selectedId)) {
+      nextSelected = nextFiltered[0]?.id || "";
+      setSelectedId(nextSelected);
     }
+    const nextParams = buildInboxQueryParams({
+      filter: userExplicitFilterRef.current ?? parseFilterParam(searchParams.get("filter")),
+      buildingId: buildingFilterId,
+      buildingLabel: urlBuildingLabel,
+      intent: buildingIntent,
+      preserveIntentParam: Boolean(searchParams.get("intent")),
+      edition: editionFilter,
+      threadId: searchParams.get("thread") ? nextSelected : "",
+      searchQuery: nextQuery,
+      hotOnly,
+      includeArchived,
+    });
+    commitInboxUrl(nextParams);
   };
 
   const handleFilterChange = (nextFilter: InboxFilterType) => {
+    pendingUrlThreadTargetRef.current = "";
+    userExplicitFilterRef.current = nextFilter;
+    awaitingExplicitSelectionRef.current = false;
+    setAwaitingExplicitSelection(false);
+    buildingFilterIdRef.current = "";
     setBuildingFilterId("");
     setBuildingScopeViewMode("all");
-    setActiveFilter(nextFilter);
-    const nextFiltered = threads.filter(
-      (t) =>
-        matchesInboxThreadFilter(t, nextFilter, searchQuery) &&
-        (!hotOnly || isPriorityHotThread(t))
-    );
-    if (!nextFiltered.some((t) => t.id === selectedId)) {
-      setSelectedId(nextFiltered[0]?.id || "");
+    const nextEdition = nextFilter === "newsletter" ? editionFilter : null;
+    if (nextFilter !== "newsletter") {
+      editionFilterRef.current = null;
+      setEditionFilter(null);
     }
+    setActiveFilter(nextFilter);
+    const nextFiltered = getScopedPoolForSelection(
+      threads,
+      nextFilter,
+      searchQuery,
+      hotOnly,
+      nextEdition,
+      ""
+    );
+    const nextSelected = nextFiltered.some((t) => t.id === selectedId)
+      ? selectedId
+      : nextFiltered[0]?.id || "";
+    if (nextSelected !== selectedId) {
+      setSelectedId(nextSelected);
+    }
+    const nextParams = buildInboxQueryParams({
+      filter: nextFilter,
+      edition: nextEdition,
+      searchQuery,
+      hotOnly,
+      includeArchived,
+    });
+    commitInboxUrl(nextParams);
   };
 
   const handleToggleHotOnly = () => {
+    pendingUrlThreadTargetRef.current = "";
     setHotOnly((prev) => {
       const nextHot = !prev;
       const nextFiltered = getScopedPoolForSelection(
@@ -526,9 +698,26 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
         searchQuery,
         nextHot
       );
-      if (!nextFiltered.some((t) => t.id === selectedId)) {
-        setSelectedId(nextFiltered[0]?.id || "");
+      let nextSelected = selectedId;
+      if (awaitingExplicitSelectionRef.current) {
+        nextSelected = "";
+      } else if (!nextFiltered.some((t) => t.id === selectedId)) {
+        nextSelected = nextFiltered[0]?.id || "";
+        setSelectedId(nextSelected);
       }
+      const nextParams = buildInboxQueryParams({
+        filter: userExplicitFilterRef.current ?? parseFilterParam(searchParams.get("filter")),
+        buildingId: buildingFilterId,
+        buildingLabel: urlBuildingLabel,
+        intent: buildingIntent,
+        preserveIntentParam: Boolean(searchParams.get("intent")),
+        edition: editionFilter,
+        threadId: searchParams.get("thread") ? nextSelected : "",
+        searchQuery,
+        hotOnly: nextHot,
+        includeArchived,
+      });
+      commitInboxUrl(nextParams);
       return nextHot;
     });
   };
@@ -656,17 +845,26 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
               const queryFilter = parseFilterParam(
                 searchParamsRef.current.get("filter")
               );
-              const activeBldId = searchParamsRef.current.get("buildingId")?.trim() || "";
-              const activeIntent =
-                searchParamsRef.current.get("intent")?.trim().toLowerCase() === "inquiries"
-                  ? "inquiries"
-                  : "reactions";
-              if (opts?.switchToAllOnImport || (!hasPriorityItems && !queryFilter)) {
+              const effectiveExplicitFilter =
+                userExplicitFilterRef.current ?? queryFilter;
+              const activeBldId = buildingFilterIdRef.current;
+              const activeIntent = buildingIntentRef.current;
+              const activeEd = editionFilterRef.current;
+
+              if (opts?.switchToAllOnImport) {
+                userExplicitFilterRef.current = "all";
                 setActiveFilter("all");
-              } else if (!queryFilter && hasPriorityItems) {
+              } else if (!effectiveExplicitFilter && activeEd) {
+                setActiveFilter("newsletter");
+              } else if (!effectiveExplicitFilter && !hasPriorityItems) {
+                setActiveFilter("all");
+              } else if (!effectiveExplicitFilter && hasPriorityItems) {
                 setActiveFilter("registered");
               }
               setSelectedId((curr) => {
+                if (awaitingExplicitSelectionRef.current && !opts?.switchToAllOnImport) {
+                  return "";
+                }
                 if (activeBldId) {
                   const summary = summarizeBuildingInboxScope(grouped, {
                     buildingId: activeBldId,
@@ -681,20 +879,39 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
                   }
                   return pickDefaultInboxThreadId(scopedPool);
                 }
+                if (activeEd && (activeEd.id || activeEd.label)) {
+                  const edPool = filterThreadsByEditionContext(
+                    grouped.filter(
+                      (t) =>
+                        !t.isArchived &&
+                        matchesInboxThreadFilter(
+                          t,
+                          effectiveExplicitFilter ?? "newsletter",
+                          ""
+                        )
+                    ),
+                    activeEd
+                  );
+                  if (curr && edPool.some((t) => t.id === curr)) {
+                    return curr;
+                  }
+                  return pickDefaultInboxThreadId(edPool);
+                }
                 if (curr && grouped.some((t) => t.id === curr)) {
                   const curThread = grouped.find((t) => t.id === curr);
                   if (
-                    !queryFilter ||
-                    (curThread && matchesInboxThreadFilter(curThread, queryFilter, ""))
+                    !effectiveExplicitFilter ||
+                    (curThread &&
+                      matchesInboxThreadFilter(curThread, effectiveExplicitFilter, ""))
                   ) {
                     return curr;
                   }
                 }
-                if (queryFilter) {
+                if (effectiveExplicitFilter) {
                   const queryMatch = grouped.find((t) =>
-                    matchesInboxThreadFilter(t, queryFilter, "")
+                    matchesInboxThreadFilter(t, effectiveExplicitFilter, "")
                   );
-                  if (queryMatch) return queryMatch.id;
+                  return queryMatch ? queryMatch.id : "";
                 }
                 return pickDefaultInboxThreadId(grouped);
               });
@@ -712,22 +929,107 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
     [purgeInboxLocalStorage, includeArchived]
   );
 
+  // Unified "고객·열람 전체 보기" handler shared by InboxListColumn & InboxEditorColumn (UX-11 C11-1, C11-2)
+  const handleShowAllScope = useCallback(() => {
+    const wasArchived = includeArchived;
+    pendingUrlThreadTargetRef.current = "";
+    userExplicitFilterRef.current = "all";
+    awaitingExplicitSelectionRef.current = true;
+    buildingFilterIdRef.current = "";
+    editionFilterRef.current = null;
+
+    setAwaitingExplicitSelection(true);
+    setSelectedId("");
+    setBuildingFilterId("");
+    setBuildingIntent("reactions");
+    setBuildingScopeViewMode("all");
+    setEditionFilter(null);
+    setSearchQuery("");
+    setHotOnly(false);
+    if (wasArchived) {
+      setIncludeArchived(false);
+    }
+    setActiveFilter("all");
+
+    const nextParams = buildInboxQueryParams({
+      filter: "all",
+    });
+    commitInboxUrl(nextParams);
+
+    if (wasArchived) {
+      void refreshInboxFromServer({ includeArchivedOverride: false });
+    }
+  }, [commitInboxUrl, includeArchived, refreshInboxFromServer]);
+
+  // "전체 구독 고객 보기" — clears ONLY edition restriction while preserving newsletter subscriber scope (UX-11 C11-3)
+  const handleShowAllSubscribers = useCallback(() => {
+    pendingUrlThreadTargetRef.current = "";
+    userExplicitFilterRef.current = "newsletter";
+    awaitingExplicitSelectionRef.current = true;
+    editionFilterRef.current = null;
+
+    setAwaitingExplicitSelection(true);
+    setSelectedId("");
+    setEditionFilter(null);
+    setActiveFilter("newsletter");
+
+    const nextParams = buildInboxQueryParams({
+      filter: "newsletter",
+      buildingId: buildingFilterId,
+      buildingLabel: urlBuildingLabel,
+      intent: buildingIntent,
+      preserveIntentParam: Boolean(searchParams.get("intent")),
+      edition: null,
+      searchQuery,
+      hotOnly,
+      includeArchived,
+    });
+    commitInboxUrl(nextParams);
+  }, [
+    buildingFilterId,
+    buildingIntent,
+    commitInboxUrl,
+    hotOnly,
+    includeArchived,
+    searchParams,
+    searchQuery,
+    urlBuildingLabel,
+  ]);
+
+  const handleClearBuildingContext = handleShowAllScope;
+  const handleClearEditionContext = handleShowAllScope;
+
   const handleToggleIncludeArchived = useCallback(() => {
     setIncludeArchived((prev) => {
       const next = !prev;
-      const nextParams = new URLSearchParams(searchParams.toString());
-      if (next) nextParams.set("includeArchived", "1");
-      else nextParams.delete("includeArchived");
-      const qs = nextParams.toString();
-      try {
-        router?.replace?.(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
-      } catch {
-        // ignore in test harnesses
-      }
+      const nextParams = buildInboxQueryParams({
+        filter: userExplicitFilterRef.current ?? parseFilterParam(searchParams.get("filter")),
+        buildingId: buildingFilterId,
+        buildingLabel: urlBuildingLabel,
+        intent: buildingIntent,
+        preserveIntentParam: Boolean(searchParams.get("intent")),
+        edition: editionFilter,
+        threadId: searchParams.get("thread") ? selectedId : "",
+        searchQuery,
+        hotOnly,
+        includeArchived: next,
+      });
+      commitInboxUrl(nextParams);
       void refreshInboxFromServer({ includeArchivedOverride: next });
       return next;
     });
-  }, [pathname, router, searchParams, refreshInboxFromServer]);
+  }, [
+    buildingFilterId,
+    buildingIntent,
+    commitInboxUrl,
+    editionFilter,
+    hotOnly,
+    refreshInboxFromServer,
+    searchParams,
+    searchQuery,
+    selectedId,
+    urlBuildingLabel,
+  ]);
 
   const handleLoadMoreClients = async () => {
     if (loadingMoreClients || !hasMoreClients) return;
@@ -769,95 +1071,186 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [showNewClientModal, editingClientOpen]);
 
-  // Sync selection & filter from URL query params ONCE per URL change
-  useEffect(() => {
-    const rawFilter = searchParams.get("filter");
-    const parsedFilter = parseFilterParam(rawFilter);
-    let nextFilterToSet: InboxFilterType | null = null;
-    if (parsedFilter && lastSyncedFilterParamRef.current !== rawFilter) {
+  // Unified external URL & browser Back/Forward (popstate) synchronizer (UX-11 C11-1, C11-2)
+  const applyExternalUrlParams = useCallback(
+    (params: URLSearchParams) => {
+      const rawFilter = params.get("filter");
+      const parsedFilter = parseFilterParam(rawFilter);
+      const bIdParam = params.get("buildingId")?.trim() || "";
+      const rawIntentParam = params.get("intent")?.trim().toLowerCase() || "";
+      const nextIntent: "inquiries" | "reactions" =
+        rawIntentParam === "inquiries" ? "inquiries" : "reactions";
+      const edIdParam = params.get("editionId")?.trim() || "";
+      const edLblParam = params.get("editionLabel")?.trim() || "";
+      const nextEd =
+        edIdParam || edLblParam ? { id: edIdParam, label: edLblParam } : null;
+      const qParam = params.get("q")?.trim() || "";
+      const hotParam = params.get("hot") === "1";
+      const archParam = params.get("includeArchived") === "1";
+      const threadParam =
+        params.get("thread") ||
+        params.get("threadId") ||
+        params.get("id") ||
+        params.get("clientId") ||
+        "";
+
+      let resolvedFilter: InboxFilterType;
+      if (parsedFilter) {
+        resolvedFilter = parsedFilter;
+        userExplicitFilterRef.current = parsedFilter;
+      } else if (nextEd) {
+        resolvedFilter = "newsletter";
+        userExplicitFilterRef.current = null;
+      } else {
+        userExplicitFilterRef.current = null;
+        resolvedFilter =
+          threads.length > 0 &&
+          !threads.some((t) => matchesInboxThreadFilter(t, "registered", ""))
+            ? "all"
+            : "registered";
+      }
+
       lastSyncedFilterParamRef.current = rawFilter;
-      nextFilterToSet = parsedFilter;
-    } else if (!rawFilter) {
-      lastSyncedFilterParamRef.current = null;
-    }
+      buildingFilterIdRef.current = bIdParam;
+      buildingIntentRef.current = nextIntent;
+      editionFilterRef.current = nextEd;
 
-    const threadParam =
-      searchParams.get("thread") ||
-      searchParams.get("threadId") ||
-      searchParams.get("id") ||
-      searchParams.get("clientId") ||
-      "";
-    const bIdParam = searchParams.get("buildingId")?.trim() || "";
-    const intentParam = searchParams.get("intent")?.trim().toLowerCase() || "";
-    const queryTarget = threadParam || bIdParam;
-    const queryKey = `${queryTarget}::${intentParam}::${rawFilter || ""}`;
+      setBuildingFilterId(bIdParam);
+      setBuildingIntent(nextIntent);
+      setBuildingScopeViewMode(
+        bIdParam && nextIntent === "inquiries" ? "inquiries" : "all"
+      );
+      setEditionFilter(nextEd);
+      setSearchQuery(qParam);
+      setHotOnly(hotParam);
+      setIncludeArchived(archParam);
 
-    let matchedThreadId: string | null = null;
-    if (!queryTarget) {
-      lastSyncedQueryKeyRef.current = null;
-    } else if (
-      lastSyncedQueryKeyRef.current !== queryKey &&
-      lastPushedQueryKeyRef.current !== queryKey
-    ) {
       if (threadParam) {
         const pool = bIdParam
-          ? threads.filter((t) => Boolean(t.buildingId) && t.buildingId === bIdParam)
+          ? threads.filter(
+              (t) => Boolean(t.buildingId) && t.buildingId.trim() === bIdParam
+            )
           : threads;
         const match = pool.find((t) => matchesThreadQueryAlias(t, threadParam));
         if (match) {
-          lastSyncedQueryKeyRef.current = queryKey;
-          matchedThreadId = match.id;
-          const effectiveFilter = parsedFilter ?? activeFilter;
-          if (!matchesInboxThreadFilter(match, effectiveFilter, "")) {
-            nextFilterToSet = "all";
+          pendingUrlThreadTargetRef.current = "";
+          awaitingExplicitSelectionRef.current = false;
+          setAwaitingExplicitSelection(false);
+          if (!matchesInboxThreadFilter(match, resolvedFilter, "")) {
+            resolvedFilter = "all";
+            userExplicitFilterRef.current = "all";
           }
+          setActiveFilter(resolvedFilter);
+          setSelectedId(match.id);
+          setMobileStayOnList(false);
+          return;
         }
-      } else if (bIdParam) {
+        pendingUrlThreadTargetRef.current = threadParam;
+      } else {
+        pendingUrlThreadTargetRef.current = "";
+      }
+
+      setActiveFilter(resolvedFilter);
+
+      const isCleanShowAllEntry =
+        parsedFilter === "all" && !threadParam && !bIdParam && !nextEd;
+      if (isCleanShowAllEntry) {
+        awaitingExplicitSelectionRef.current = true;
+        setAwaitingExplicitSelection(true);
+        setSelectedId("");
+        return;
+      }
+
+      awaitingExplicitSelectionRef.current = false;
+      setAwaitingExplicitSelection(false);
+
+      if (bIdParam) {
         const summary = summarizeBuildingInboxScope(threads, {
           buildingId: bIdParam,
-          includeArchived,
+          includeArchived: archParam,
         });
         const scopedPool =
-          intentParam === "inquiries" ? summary.inquiryThreads : summary.scopedThreads;
-        lastSyncedQueryKeyRef.current = queryKey;
-        matchedThreadId = pickDefaultInboxThreadId(scopedPool);
+          nextIntent === "inquiries"
+            ? summary.inquiryThreads
+            : summary.scopedThreads;
+        setSelectedId(pickDefaultInboxThreadId(scopedPool));
+        return;
       }
-    }
 
-    if (nextFilterToSet === null && matchedThreadId === null) {
+      if (nextEd) {
+        const edPool = filterThreadsByEditionContext(
+          threads.filter(
+            (t) =>
+              !t.isArchived &&
+              matchesInboxThreadFilter(t, resolvedFilter, qParam) &&
+              (!hotParam || isPriorityHotThread(t))
+          ),
+          nextEd
+        );
+        setSelectedId(pickDefaultInboxThreadId(edPool));
+        return;
+      }
+
+      const pool = threads.filter(
+        (t) =>
+          (!archParam ? !t.isArchived : t.isArchived === true) &&
+          matchesInboxThreadFilter(t, archParam ? "all" : resolvedFilter, qParam) &&
+          (!hotParam || isPriorityHotThread(t))
+      );
+      setSelectedId(pickDefaultInboxThreadId(pool));
+    },
+    [threads]
+  );
+
+  // Sync external URL query param changes ONCE per URL change without reverting UI commits
+  useEffect(() => {
+    const currentSearchStr = searchParams.toString();
+    if (currentSearchStr === lastObservedUrlSearchRef.current) {
       return;
     }
+    lastObservedUrlSearchRef.current = currentSearchStr;
+    if (currentSearchStr === lastAppliedUrlSearchRef.current) {
+      return;
+    }
+    lastAppliedUrlSearchRef.current = currentSearchStr;
+    applyExternalUrlParams(new URLSearchParams(currentSearchStr));
+  }, [searchParams, applyExternalUrlParams]);
 
-    let cancelled = false;
-    queueMicrotask(() => {
-      if (cancelled) return;
-      if (nextFilterToSet !== null) {
-        setActiveFilter(nextFilterToSet);
-        if (matchedThreadId === null && !bIdParam) {
-          const targetFilter = nextFilterToSet;
-          setSelectedId((curr) => {
-            const curThread = threads.find((t) => t.id === curr);
-            if (curThread && matchesInboxThreadFilter(curThread, targetFilter, "")) {
-              return curr;
-            }
-            const firstMatch = threads.find((t) =>
-              matchesInboxThreadFilter(t, targetFilter, "")
-            );
-            return firstMatch ? firstMatch.id : curr;
-          });
-        }
-      }
-      if (matchedThreadId !== null) {
-        setSelectedId(matchedThreadId);
-        if (matchedThreadId) {
-          setMobileStayOnList(false);
-        }
-      }
-    });
-    return () => {
-      cancelled = true;
+  // Resolve deferred ?thread= target once async server threads arrive on initial load
+  useEffect(() => {
+    const deferredTarget = pendingUrlThreadTargetRef.current;
+    if (!deferredTarget || threads.length === 0) return;
+    const pool = buildingFilterId
+      ? threads.filter(
+          (t) => Boolean(t.buildingId) && t.buildingId.trim() === buildingFilterId
+        )
+      : threads;
+    const match = pool.find((t) => matchesThreadQueryAlias(t, deferredTarget));
+    if (!match) return;
+    pendingUrlThreadTargetRef.current = "";
+    awaitingExplicitSelectionRef.current = false;
+    setAwaitingExplicitSelection(false);
+    if (!matchesInboxThreadFilter(match, activeFilter, "")) {
+      userExplicitFilterRef.current = "all";
+      setActiveFilter("all");
+    }
+    setSelectedId(match.id);
+    setMobileStayOnList(false);
+  }, [threads, buildingFilterId, activeFilter]);
+
+  // Listen to browser Back/Forward (popstate) so history entries stay 100% synced even outside Next router mock
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onPopState = () => {
+      const locSearch = (window.location?.search || "").replace(/^\?/, "");
+      if (locSearch === lastAppliedUrlSearchRef.current) return;
+      lastAppliedUrlSearchRef.current = locSearch;
+      lastObservedUrlSearchRef.current = locSearch;
+      applyExternalUrlParams(new URLSearchParams(locSearch));
     };
-  }, [searchParams, threads, activeFilter, includeArchived]);
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [applyExternalUrlParams]);
 
   const pendingThreads = useMemo(
     () => threads.filter((t) => t.status === "pending_gate" || t.gateStatus === "pending"),
@@ -921,7 +1314,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
             buildingScopeViewMode === "inquiries"
               ? summary.inquiryCount
               : summary.scopedThreads.length,
-          intent: urlIntent,
+          intent: buildingIntent,
           viewMode: buildingScopeViewMode,
           inquiryCount: summary.inquiryCount,
           anonymousViewCount: summary.anonymousViewCount,
@@ -941,29 +1334,8 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
         (!hotOnly || isPriorityHotThread(t))
     );
 
-    if (activeEditionContext && activeFilter === "newsletter") {
-      const edId = (activeEditionContext.id || "").trim().toLowerCase();
-      const edLbl = (activeEditionContext.label || "").trim().toLowerCase();
-      const verifiedReaders = base.filter((t) =>
-        t.events.some((ev) => {
-          const isMagEvent =
-            ev.sourceEventType === "magazine_view" ||
-            ev.sourceEventType === "magazine_section_view" ||
-            ev.sourceEventType === "magazine_to_im_click" ||
-            Boolean(ev.editionId);
-          if (!isMagEvent && !edId) return false;
-          if (edId) {
-            const evEdId = (ev.editionId || "").trim().toLowerCase();
-            if (evEdId) return evEdId === edId;
-            return isMagEvent && (ev.description || "").toLowerCase().includes(edId);
-          }
-          return (
-            Boolean(edLbl) &&
-            isMagEvent &&
-            (ev.description || "").toLowerCase().includes(edLbl)
-          );
-        })
-      );
+    if (activeEditionContext && (activeEditionContext.id || activeEditionContext.label)) {
+      const verifiedReaders = filterThreadsByEditionContext(base, activeEditionContext);
       return {
         filteredThreads: verifiedReaders,
         activeBuildingContext: null,
@@ -1000,7 +1372,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
     hotOnly,
     buildingFilterId,
     buildingScopeViewMode,
-    urlIntent,
+    buildingIntent,
     initialLoading,
     loadingMoreClients,
     hasMoreClients,
@@ -1014,6 +1386,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
 
   const activeThread = useMemo(() => {
     if (threads.length === 0 || filteredThreads.length === 0) return null;
+    if (awaitingExplicitSelection && !selectedId) return null;
     if (selectedId) {
       const inFiltered = filteredThreads.find((t) => t.id === selectedId);
       if (inFiltered) return inFiltered;
@@ -1023,7 +1396,15 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
       }
     }
     return filteredThreads[0] || null;
-  }, [threads, filteredThreads, selectedId, buildingFilterId, activeEditionContext, includeArchived]);
+  }, [
+    threads,
+    filteredThreads,
+    selectedId,
+    awaitingExplicitSelection,
+    buildingFilterId,
+    activeEditionContext,
+    includeArchived,
+  ]);
 
   const inboxPreviewUnits = useMemo<Record<string, EditorUnitTarget<InboxEditorTabType>>>(
     () => ({
@@ -1383,7 +1764,14 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
       activeThread?.shareUrl ||
       (lastIssuedUrl?.threadId === activeThread?.id ? lastIssuedUrl?.url : "") ||
       "";
-    if (!activeThread || !sharePath || activeThread.status === "revoked") return;
+    if (
+      !activeThread ||
+      isAnonymousViewerThread(activeThread) ||
+      !sharePath ||
+      activeThread.status === "revoked"
+    ) {
+      return;
+    }
     const origin =
       typeof window !== "undefined" && window.location?.origin
         ? window.location.origin
@@ -1397,6 +1785,22 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
   };
 
   const handleApproveAndSendIm = async (targetThread: InboxThreadItem) => {
+    const eligibility = evaluatePendingGateEligibility(targetThread, {
+      inventory,
+      buildingContextId: buildingFilterId || null,
+      permissionBlocked: Boolean(permissionBlockedByThreadId[targetThread.id]),
+      allowRejectedReapprove: targetThread.gateStatus === "rejected",
+    });
+    if (!eligibility.canApprove) {
+      if (eligibility.blockMessage) {
+        patchThreadDraft(targetThread.id, targetThread, {
+          inlineError: eligibility.blockMessage,
+        });
+        showUndoToast({ message: eligibility.blockMessage, variant: "destructive" });
+      }
+      return;
+    }
+
     let apiRes = await postJsonHonest(
       `approve:${targetThread.id}`,
       "/api/broker/inbox/actions",
@@ -1439,6 +1843,16 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
     }
 
     if (!apiRes.ok) {
+      if (
+        apiRes.error.includes("권한") ||
+        apiRes.error.includes("다른 중개인") ||
+        apiRes.error.includes("HTTP 403")
+      ) {
+        setPermissionBlockedByThreadId((prev) => ({
+          ...prev,
+          [targetThread.id]: true,
+        }));
+      }
       if (apiRes.error.includes("연결된 매물이 없습니다")) {
         setSelectedId(targetThread.id);
       }
@@ -1522,6 +1936,9 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
   };
 
   const handleRejectRequest = async (targetThread: InboxThreadItem) => {
+    if (isAnonymousViewerThread(targetThread) || targetThread.id.startsWith("view_")) {
+      return;
+    }
     const apiRes = await postJsonHonest(
       `reject:${targetThread.id}`,
       "/api/broker/inbox/actions",
@@ -1642,7 +2059,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
   };
 
   const handlePrepareCopyBundle = async () => {
-    if (!activeThread) return;
+    if (!activeThread || isAnonymousViewerThread(activeThread)) return;
     const targetThread = activeThread;
     const targetThreadId = targetThread.id;
     const snapshotHeadline = kakaoHeadline;
@@ -1757,7 +2174,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
   };
 
   const handleRetryCopyBundle = async () => {
-    if (!activeThread || !copiedBundlePreview) return;
+    if (!activeThread || isAnonymousViewerThread(activeThread) || !copiedBundlePreview) return;
     const targetThread = activeThread;
     const targetThreadId = targetThread.id;
     const previewSnapshot = copiedBundlePreview;
@@ -1813,7 +2230,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
   };
 
   const handleSendInboxEmail = async () => {
-    if (!activeThread) return;
+    if (!activeThread || isAnonymousViewerThread(activeThread)) return;
     const targetThread = activeThread;
     const targetThreadId = targetThread.id;
     const targetEmail = outboundEmail.trim() || (targetThread.clientEmail || "").trim();
@@ -1905,7 +2322,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
   };
 
   const handleSendInboxAlimtalk = async () => {
-    if (!activeThread) return;
+    if (!activeThread || isAnonymousViewerThread(activeThread)) return;
     if (subscriptionTier === "free") {
       setShowAlimtalkUpgradeSheet(true);
       showUndoToast({ message: ALIMTALK_EARLY_ACCESS_NOTICE, variant: "info" });
@@ -2026,7 +2443,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
 
   // Per-thread link lock by default (scope: "thread"), or building-level when explicitly checked
   const handleConfirmLockLink = async () => {
-    if (!activeThread) return;
+    if (!activeThread || isAnonymousViewerThread(activeThread)) return;
     const targetThread = activeThread;
     const effectiveScope: "thread" | "building" =
       lockEntireBuilding && Boolean(targetThread.buildingId.trim())
@@ -2097,7 +2514,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
   };
 
   const handleUnlockLink = async () => {
-    if (!activeThread) return;
+    if (!activeThread || isAnonymousViewerThread(activeThread)) return;
     const targetThread = activeThread;
 
     const apiRes = await postJsonHonest(
@@ -2141,7 +2558,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
   };
 
   const handleToggleNewsletter = async () => {
-    if (!activeThread) return;
+    if (!activeThread || isAnonymousViewerThread(activeThread)) return;
     const targetThread = activeThread;
     const nextSubscribed = !Boolean(targetThread.newsletterSubscribed);
 
@@ -2207,7 +2624,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
 
   const handlePublishCorrectionNotice = async (thread?: InboxThreadItem) => {
     const targetThread = thread ?? activeThread;
-    if (!targetThread) return;
+    if (!targetThread || isAnonymousViewerThread(targetThread)) return;
     const msgText =
       correctionNoticeText.trim() ||
       `${targetThread.buildingTitle} 매물 제원 및 임대 현황이 최신 기준으로 업데이트되었습니다.`;
@@ -2257,7 +2674,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
 
   const handleClearCorrectionNotice = async (thread?: InboxThreadItem) => {
     const targetThread = thread ?? activeThread;
-    if (!targetThread) return;
+    if (!targetThread || isAnonymousViewerThread(targetThread)) return;
 
     const apiRes = await postJsonHonest(
       `corr-clear:${targetThread.id}`,
@@ -3515,6 +3932,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
             }
             onClearEditionContext={handleClearEditionContext}
             onShowAllSubscribers={handleShowAllSubscribers}
+            onShowAllScope={handleShowAllScope}
             buildingContext={activeBuildingContext}
             onClearBuildingContext={handleClearBuildingContext}
             onViewBuildingAnonymous={() => setBuildingScopeViewMode("anonymous")}
@@ -3532,13 +3950,19 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
             hasAnyThreads={threads.length > 0}
             buildingContext={activeBuildingContext}
             editionContext={activeEditionContext}
-            onClearFilterContext={() => {
-              setSearchQuery("");
-              if (hotOnly) setHotOnly(false);
-              if (buildingFilterId) handleClearBuildingContext();
-              if (activeEditionContext) handleClearEditionContext();
-              setActiveFilter("all");
-            }}
+            hasActiveScopeRestriction={Boolean(
+              buildingFilterId ||
+                activeEditionContext ||
+                activeFilter !== "all" ||
+                searchQuery.trim() ||
+                hotOnly ||
+                includeArchived
+            )}
+            inventory={inventory}
+            permissionBlocked={
+              activeThread ? Boolean(permissionBlockedByThreadId[activeThread.id]) : false
+            }
+            onClearFilterContext={handleShowAllScope}
             onViewBuildingAnonymous={() => setBuildingScopeViewMode("anonymous")}
             onShowAllSubscribers={handleShowAllSubscribers}
             inlineActionError={effectiveInlineError}

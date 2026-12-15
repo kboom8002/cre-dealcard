@@ -21,12 +21,210 @@ import {
 
 import type { HonestSaveState } from "@/lib/ux/lexicon";
 import type { AutosaveStatus } from "@/components/magazine-editor/useEditionAutosave";
+import type { SendDeliveryMode } from "../_components/NewsletterSendStepPanel";
 
 export type NewsletterPublishOriginState =
   | "private_draft"
   | "published_clean"
   | "published_dirty"
   | "conflict_or_error";
+
+export type NewsletterEmailBlockReason =
+  | "none"
+  | "checking"
+  | "query_error"
+  | "paused"
+  | "provider_unconfigured"
+  | "zero_recipients";
+
+export interface NewsletterSendRuntimeStatus {
+  sendEnabled: boolean;
+  dryRun: boolean;
+  hasResendKey: boolean;
+}
+
+export interface NewsletterSendDecisionInput {
+  desiredMode: SendDeliveryMode;
+  userExplicitlyChoseWebOnly?: boolean;
+  subscribersLoading?: boolean;
+  subscribersLoadError?: string | null;
+  subscriberCount: number;
+  selectedAudienceCount?: number;
+  eligibleAudienceCount?: number;
+  sendDisabled?: boolean;
+  sendRuntimeStatus?: NewsletterSendRuntimeStatus | null;
+  headline?: string;
+}
+
+export interface NewsletterSendDecision {
+  desiredMode: SendDeliveryMode;
+  effectiveMode: SendDeliveryMode;
+  selectedRadioMode: SendDeliveryMode | null;
+  audienceCount: number;
+  eligibleCount: number;
+  emailBlockReason: NewsletterEmailBlockReason;
+  emailAllowed: boolean;
+  emailBlocked: boolean;
+  emailRadiosDisabled: boolean;
+  emailDisabledReasonLabel: string | null;
+  hasRequiredTitle: boolean;
+  canExecuteEmailDispatch: boolean;
+  canExecuteWebOnlyPublish: boolean;
+  primarySendStepLabel: string;
+}
+
+export function resolveNewsletterSendDecision(
+  input: NewsletterSendDecisionInput,
+): NewsletterSendDecision {
+  const audienceCount = Math.max(
+    0,
+    input.selectedAudienceCount ?? input.subscriberCount ?? 0,
+  );
+  const eligibleCount = Math.max(
+    0,
+    input.eligibleAudienceCount ?? audienceCount,
+  );
+  const hasLoadError = Boolean(
+    input.subscribersLoadError && input.subscribersLoadError.trim().length > 0,
+  );
+  const isPaused =
+    input.sendDisabled === true ||
+    (input.sendRuntimeStatus !== null &&
+      input.sendRuntimeStatus !== undefined &&
+      input.sendRuntimeStatus.sendEnabled === false);
+  const isProviderMissing =
+    input.sendRuntimeStatus !== null &&
+    input.sendRuntimeStatus !== undefined &&
+    input.sendRuntimeStatus.hasResendKey === false;
+
+  let emailBlockReason: NewsletterEmailBlockReason = "none";
+  if (input.subscribersLoading) {
+    emailBlockReason = "checking";
+  } else if (hasLoadError) {
+    emailBlockReason = "query_error";
+  } else if (isPaused) {
+    emailBlockReason = "paused";
+  } else if (isProviderMissing) {
+    emailBlockReason = "provider_unconfigured";
+  } else if (
+    (input.subscriberCount ?? 0) <= 0 ||
+    audienceCount <= 0 ||
+    eligibleCount <= 0
+  ) {
+    emailBlockReason = "zero_recipients";
+  }
+
+  const emailAllowed = emailBlockReason === "none";
+  const emailBlocked = !emailAllowed;
+  const emailRadiosDisabled = !emailAllowed;
+
+  const emailDisabledReasonLabel: string | null =
+    emailBlockReason === "checking"
+      ? "대상 확인 중"
+      : emailBlockReason === "query_error"
+        ? "수신 대상을 확인하지 못했어요 · 다시 불러오기"
+        : emailBlockReason === "paused"
+          ? "이메일 발송이 중지됐어요"
+          : emailBlockReason === "provider_unconfigured"
+            ? "이메일 발송 설정이 준비되지 않았어요"
+            : emailBlockReason === "zero_recipients"
+              ? "수신 가능 0명"
+              : null;
+
+  const explicitWebOnly =
+    input.userExplicitlyChoseWebOnly === true || input.desiredMode === "web_only";
+
+  let effectiveMode: SendDeliveryMode = input.desiredMode;
+  let selectedRadioMode: SendDeliveryMode | null = input.desiredMode;
+
+  if (explicitWebOnly) {
+    effectiveMode = "web_only";
+    selectedRadioMode = "web_only";
+  } else if (
+    emailBlockReason === "zero_recipients" ||
+    emailBlockReason === "paused" ||
+    emailBlockReason === "provider_unconfigured"
+  ) {
+    effectiveMode = "web_only";
+    selectedRadioMode = "web_only";
+  } else if (
+    emailBlockReason === "checking" ||
+    emailBlockReason === "query_error"
+  ) {
+    effectiveMode = input.desiredMode;
+    selectedRadioMode = null;
+  }
+
+  const hasRequiredTitle =
+    input.headline === undefined ? true : input.headline.trim().length > 0;
+  const canExecuteEmailDispatch =
+    emailAllowed &&
+    (effectiveMode === "now" || effectiveMode === "schedule_0830") &&
+    hasRequiredTitle;
+  const canExecuteWebOnlyPublish =
+    selectedRadioMode === "web_only" && hasRequiredTitle;
+
+  let primarySendStepLabel: string;
+  if (!hasRequiredTitle) {
+    primarySendStepLabel =
+      selectedRadioMode === "web_only" || eligibleCount <= 0
+        ? "1단계 제목 입력 후 웹에만 공개"
+        : `1단계 제목 입력 후 ${eligibleCount}명에게 보내기`;
+  } else if (selectedRadioMode === "web_only") {
+    primarySendStepLabel = "웹에만 공개 · 이메일 0명";
+  } else if (emailBlockReason === "checking") {
+    primarySendStepLabel = "대상 확인 중";
+  } else if (emailBlockReason === "query_error") {
+    primarySendStepLabel = "수신 대상을 확인하지 못했어요";
+  } else if (effectiveMode === "schedule_0830") {
+    primarySendStepLabel = `오전 08:30 예약 발송 (${eligibleCount}명)`;
+  } else {
+    primarySendStepLabel =
+      eligibleCount > 0
+        ? `웹 공개 후 ${eligibleCount}명에게 이메일 보내기`
+        : "구독자에게 보내기";
+  }
+
+  return {
+    desiredMode: input.desiredMode,
+    effectiveMode,
+    selectedRadioMode,
+    audienceCount,
+    eligibleCount,
+    emailBlockReason,
+    emailAllowed,
+    emailBlocked,
+    emailRadiosDisabled,
+    emailDisabledReasonLabel,
+    hasRequiredTitle,
+    canExecuteEmailDispatch,
+    canExecuteWebOnlyPublish,
+    primarySendStepLabel,
+  };
+}
+
+export function computeNewsletterDraftRevisionKey(params: {
+  editionId: string | null;
+  headline: string;
+  briefingBody: string;
+  selectedDealIds: readonly string[];
+  dealComments: Readonly<Record<string, string>>;
+  unitIssueCount: number;
+  targetSegment: NewsletterTargetSegment;
+}): string {
+  const orderedComments = params.selectedDealIds
+    .map((id) => `${id}:${(params.dealComments[id] ?? "").trim()}`)
+    .join("|");
+  return [
+    params.editionId ?? "new",
+    params.targetSegment,
+    params.headline.trim(),
+    params.briefingBody.trim().length,
+    params.selectedDealIds.join(","),
+    orderedComments,
+    params.unitIssueCount,
+  ].join("::");
+}
 
 export function resolvePublishOriginState(params: {
   isPublished: boolean;
@@ -68,9 +266,13 @@ export interface LiveSendPreflightResult {
     hasResendKey: boolean;
   } | null;
   emailBlocked: boolean;
+  queryError: string | null;
+  latestEditionUpdatedAt: string | null;
+  latestEditionHeadline: string | null;
 }
 
 export async function fetchLiveSendPreflight(params: {
+  editionId?: string | null;
   targetSegment: NewsletterTargetSegment;
   fallbackSubscriberCount: number;
   fallbackSegmentCounts?: { all: number; buyer: number; seller: number } | null;
@@ -80,11 +282,19 @@ export async function fetchLiveSendPreflight(params: {
     dryRun: boolean;
     hasResendKey: boolean;
   } | null;
+  fallbackSendDisabled?: boolean;
 }): Promise<LiveSendPreflightResult> {
   let subscriberCount = params.fallbackSubscriberCount;
   let segmentCounts = params.fallbackSegmentCounts ?? null;
   let segmentEligibleCounts = params.fallbackSegmentEligibleCounts ?? null;
-  let sendRuntimeStatus = params.fallbackRuntimeStatus ?? null;
+  let sendRuntimeStatus =
+    params.fallbackRuntimeStatus ??
+    (params.fallbackSendDisabled
+      ? { sendEnabled: false, dryRun: false, hasResendKey: true }
+      : null);
+  let queryError: string | null = null;
+  let latestEditionUpdatedAt: string | null = null;
+  let latestEditionHeadline: string | null = null;
 
   if (typeof fetch !== "undefined") {
     try {
@@ -96,9 +306,13 @@ export async function fetchLiveSendPreflight(params: {
           cache: "no-store",
         }).catch(() => null),
       ]);
-      if (edRes && edRes.ok) {
+      if (!edRes || (!edRes.ok && edRes.status !== 404)) {
+        queryError = "수신 대상을 확인하지 못했어요";
+      } else if (edRes.ok) {
         const edJson = (await edRes.json().catch(() => null)) as Record<string, unknown> | null;
-        if (edJson && typeof edJson === "object") {
+        if (!edJson || typeof edJson !== "object") {
+          queryError = "수신 대상을 확인하지 못했어요";
+        } else {
           if (typeof edJson.subscriberCount === "number") {
             subscriberCount = edJson.subscriberCount;
           }
@@ -118,13 +332,52 @@ export async function fetchLiveSendPreflight(params: {
           if (parsedSeg) segmentCounts = parsedSeg;
           const parsedElig = parseSeg(edJson.segmentEligibleCounts);
           if (parsedElig) segmentEligibleCounts = parsedElig;
-          const meta = edJson.meta as { sendEnabled?: unknown } | undefined;
-          if (typeof meta?.sendEnabled === "boolean") {
+
+          const edRt = edJson.sendRuntimeStatus as Record<string, unknown> | null | undefined;
+          if (
+            edRt &&
+            typeof edRt === "object" &&
+            typeof edRt.sendEnabled === "boolean" &&
+            typeof edRt.dryRun === "boolean" &&
+            typeof edRt.hasResendKey === "boolean"
+          ) {
             sendRuntimeStatus = {
-              sendEnabled: meta.sendEnabled,
-              dryRun: sendRuntimeStatus?.dryRun ?? false,
-              hasResendKey: sendRuntimeStatus?.hasResendKey ?? true,
+              sendEnabled: edRt.sendEnabled,
+              dryRun: edRt.dryRun,
+              hasResendKey: edRt.hasResendKey,
             };
+          } else {
+            const meta = edJson.meta as { sendEnabled?: unknown } | undefined;
+            const rawSendEnabled =
+              typeof meta?.sendEnabled === "boolean"
+                ? meta.sendEnabled
+                : typeof edJson.sendEnabled === "boolean"
+                  ? edJson.sendEnabled
+                  : undefined;
+            if (typeof rawSendEnabled === "boolean") {
+              sendRuntimeStatus = {
+                sendEnabled: rawSendEnabled,
+                dryRun: sendRuntimeStatus?.dryRun ?? false,
+                hasResendKey: sendRuntimeStatus?.hasResendKey ?? true,
+              };
+            }
+          }
+
+          if (params.editionId && Array.isArray(edJson.editions)) {
+            const matchedRow = edJson.editions.find(
+              (row): row is Record<string, unknown> =>
+                Boolean(row && typeof row === "object" && (row as Record<string, unknown>).id === params.editionId),
+            );
+            if (matchedRow) {
+              if (typeof matchedRow.updated_at === "string") {
+                latestEditionUpdatedAt = matchedRow.updated_at;
+              } else if (typeof matchedRow.updatedAt === "string") {
+                latestEditionUpdatedAt = matchedRow.updatedAt;
+              }
+              if (typeof matchedRow.title === "string") {
+                latestEditionHeadline = matchedRow.title;
+              }
+            }
           }
         }
       }
@@ -148,7 +401,7 @@ export async function fetchLiveSendPreflight(params: {
         }
       }
     } catch {
-      // keep fallback snapshot when offline
+      queryError = "수신 대상을 확인하지 못했어요";
     }
   }
 
@@ -158,14 +411,16 @@ export async function fetchLiveSendPreflight(params: {
   const eligibleCount = segmentEligibleCounts
     ? segmentEligibleCounts[params.targetSegment]
     : audienceCount;
-  const emailBlocked =
-    subscriberCount === 0 ||
-    audienceCount === 0 ||
-    eligibleCount === 0 ||
-    Boolean(
-      sendRuntimeStatus &&
-        (!sendRuntimeStatus.sendEnabled || !sendRuntimeStatus.hasResendKey),
-    );
+  const decision = resolveNewsletterSendDecision({
+    desiredMode: "now",
+    subscribersLoading: false,
+    subscribersLoadError: queryError,
+    subscriberCount,
+    selectedAudienceCount: audienceCount,
+    eligibleAudienceCount: eligibleCount,
+    sendDisabled: params.fallbackSendDisabled,
+    sendRuntimeStatus,
+  });
 
   return {
     subscriberCount,
@@ -173,7 +428,10 @@ export async function fetchLiveSendPreflight(params: {
     segmentEligibleCounts,
     eligibleCount,
     sendRuntimeStatus,
-    emailBlocked,
+    emailBlocked: decision.emailBlocked,
+    queryError,
+    latestEditionUpdatedAt,
+    latestEditionHeadline,
   };
 }
 

@@ -12,9 +12,13 @@ import {
 import { computeBrokerInboxPendingCount } from "@/lib/inbox/inbox-pending-count";
 import { computeBrokerStatutoryCompleteness } from "@/lib/legal/broker-statutory-disclosure";
 import {
+  CANONICAL_IM_FETCH_LIMITS,
+  buildImAliasSet,
   isSampleImSeedId,
+  normalizeCanonicalImAlias,
   selectCanonicalImRepresentatives,
   stripImPrefixFromUuid,
+  type CanonicalImCandidate,
 } from "@/domain/im/canonical-im-collection";
 import {
   selectTodayScheduledCallbacksKst,
@@ -103,6 +107,7 @@ export interface AggregatedBrokerHomeData {
   pendingRequestPreview?: BrokerHomePendingRequestPreview | null;
   scheduledCallbacks?: BrokerHomeScheduledCallback[];
   health?: BrokerHomeHealthStatus;
+  imTruncated?: boolean;
   doors: {
     dealcards: BrokerDoorConfig;
     im: BrokerDoorConfig;
@@ -142,6 +147,14 @@ interface MergedBuildingRow {
   updated_at?: string | null;
   status: string;
   kind?: "dealcard" | "im";
+}
+
+interface HomeImCandidateRow extends CanonicalImCandidate {
+  id: string;
+  buildingId: string;
+  name: string;
+  address?: string;
+  area_signal: string;
 }
 
 type LooseQuery = {
@@ -317,7 +330,7 @@ export async function getAggregatedBrokerHomeData(
     lifecycleQuery = lifecycleQuery.order("created_at", { ascending: false });
   }
   if (lifecycleQuery && typeof lifecycleQuery.limit === "function") {
-    lifecycleQuery = lifecycleQuery.limit(500);
+    lifecycleQuery = lifecycleQuery.limit(CANONICAL_IM_FETCH_LIMITS.lifecycleEvents);
   }
 
   const [profileRes, brokerRow, buildingsRes, activityRes, lifecycleRes, wsRes] = await Promise.all([
@@ -333,20 +346,23 @@ export async function getAggregatedBrokerHomeData(
       .neq("status", "archived")
       .eq("owner_id", userId)
       .order("updated_at", { ascending: false })
-      .limit(20),
+      .limit(CANONICAL_IM_FETCH_LIMITS.buildings + 1),
     dbClient
       .from("activity_events")
       .select("id, entity_type, event_type, entity_id, actor_id, metadata, created_at")
       .or(`actor_id.eq.${userId},broker_id.eq.${userId}`)
       .order("created_at", { ascending: false })
-      .limit(100),
-    safeResolveList<ActivityEventRow>(lifecycleQuery, 500).catch(() => ({
+      .limit(200),
+    safeResolveList<ActivityEventRow>(
+      lifecycleQuery,
+      CANONICAL_IM_FETCH_LIMITS.lifecycleEvents,
+    ).catch(() => ({
       data: [] as ActivityEventRow[],
       error: null,
     })),
     listWorkspaceItemsForOwner(dbClient, {
       ownerId: userId,
-      limit: 200,
+      limit: CANONICAL_IM_FETCH_LIMITS.workspaceItems + 1,
       includeArchived: true,
     }).catch(() => ({
       items: [] as WorkspaceItemRecord[],
@@ -425,17 +441,50 @@ export async function getAggregatedBrokerHomeData(
     );
     return combined;
   })();
-  const wsItemsAll = (wsRes.items || []).filter((item) => item.ownerId === userId);
+  const rawWsItemsOwner = (wsRes.items || []).filter((item) => item.ownerId === userId);
+  const wsTruncated = rawWsItemsOwner.length > CANONICAL_IM_FETCH_LIMITS.workspaceItems;
+  const wsItemsAll = wsTruncated
+    ? rawWsItemsOwner.slice(0, CANONICAL_IM_FETCH_LIMITS.workspaceItems)
+    : rawWsItemsOwner;
   const wsItems = wsItemsAll.filter((item) => !item.deletedAt && item.status !== "archived");
+
+  const activeDealAliasSet = new Set<string>();
+  const activeImAliasSet = new Set<string>();
   const activeWsDealUpdatedMs = new Map<string, number>();
+  const activeWsImUpdatedMs = new Map<string, number>();
+
   for (const activeIt of wsItems) {
-    if (activeIt.kind !== "dealcard") continue;
+    const payloadObj = (activeIt.draftPayload || {}) as Record<string, unknown>;
+    const innerIm = (
+      payloadObj.imItem && typeof payloadObj.imItem === "object"
+        ? payloadObj.imItem
+        : payloadObj
+    ) as Record<string, unknown>;
+    const innerImId = typeof innerIm.id === "string" ? innerIm.id.trim() : "";
     const updMs = new Date(activeIt.updatedAt || 0).getTime();
-    for (const alias of [activeIt.id, activeIt.buildingId, activeIt.legacyId].filter((x): x is string => Boolean(x))) {
-      const prevMs = activeWsDealUpdatedMs.get(alias) ?? 0;
-      if (updMs > prevMs) activeWsDealUpdatedMs.set(alias, updMs);
+    const rawAliases = [
+      activeIt.id,
+      activeIt.buildingId,
+      activeIt.legacyId,
+      activeIt.kind === "im" ? normalizeImBuildingAlias(activeIt.legacyId) : "",
+      activeIt.kind === "im" ? innerImId : "",
+    ].filter((x): x is string => Boolean(x));
+
+    if (activeIt.kind === "dealcard") {
+      for (const alias of rawAliases) {
+        activeDealAliasSet.add(alias);
+        const prevMs = activeWsDealUpdatedMs.get(alias) ?? 0;
+        if (updMs > prevMs) activeWsDealUpdatedMs.set(alias, updMs);
+      }
+    } else if (activeIt.kind === "im") {
+      for (const alias of rawAliases) {
+        activeImAliasSet.add(alias);
+        const prevMs = activeWsImUpdatedMs.get(alias) ?? 0;
+        if (updMs > prevMs) activeWsImUpdatedMs.set(alias, updMs);
+      }
     }
   }
+
   const deletedBuildingIds = new Set<string>();
   const restoredOrActiveBuildingIds = new Set<string>();
   const customUpsertedBuildings = new Map<
@@ -444,6 +493,27 @@ export async function getAggregatedBrokerHomeData(
   >();
   const deletedImIds = new Set<string>();
   const restoredImIds = new Set<string>();
+  const customImActivityMap = new Map<string, HomeImCandidateRow>();
+
+  for (const item of wsItemsAll) {
+    if (item.deletedAt || item.status === "archived") {
+      const aliases = [
+        item.id,
+        item.buildingId,
+        item.legacyId,
+        item.kind === "im" ? normalizeImBuildingAlias(item.legacyId) : "",
+      ].filter((x): x is string => Boolean(x));
+      if (item.kind === "im") {
+        aliases.forEach((k) => {
+          if (!activeImAliasSet.has(k)) deletedImIds.add(k);
+        });
+      } else if (item.kind === "dealcard") {
+        aliases.forEach((k) => {
+          if (!activeDealAliasSet.has(k)) deletedBuildingIds.add(k);
+        });
+      }
+    }
+  }
 
   for (const act of activities) {
     const meta = (
@@ -490,59 +560,52 @@ export async function getAggregatedBrokerHomeData(
         }
       }
     } else if (act.event_type === "im_deleted") {
-      for (const alias of [bId, imMetaId, normalizeImBuildingAlias(imMetaId)].filter(Boolean)) {
+      const actMs = new Date(act.created_at || 0).getTime();
+      const targetImAliases = imMetaId && imMetaId !== bId
+        ? [imMetaId, normalizeImBuildingAlias(imMetaId), ...(activeImAliasSet.has(bId) ? [] : [bId])]
+        : [bId, imMetaId, normalizeImBuildingAlias(imMetaId)];
+      for (const alias of targetImAliases.filter(Boolean)) {
+        const activeWsMs = activeWsImUpdatedMs.get(alias);
+        if (typeof activeWsMs === "number" && actMs > 0 && activeWsMs > actMs + 2000) {
+          continue;
+        }
         if (!restoredImIds.has(alias)) deletedImIds.add(alias);
       }
     } else if (act.event_type === "im_restored" || act.event_type === "im_upserted") {
       const hasValidPayload = Boolean(meta.im_item && typeof meta.im_item === "object");
       if (!hasValidPayload) continue;
-      const normImBld = normalizeImBuildingAlias(imMetaId || bId);
-      if (!deletedImIds.has(bId) && !deletedImIds.has(normImBld)) {
-        restoredImIds.add(normImBld || bId);
-      }
-    }
-  }
-
-  // Canonical workspace_items (dealcard & im) for this owner
-  const activeDealAliasSet = new Set<string>();
-  const activeImAliasSet = new Set<string>();
-  for (const activeIt of wsItems) {
-    const rawAliases = [
-      activeIt.id,
-      activeIt.buildingId,
-      activeIt.legacyId,
-      activeIt.kind === "im" ? normalizeImBuildingAlias(activeIt.legacyId) : "",
-    ].filter((x): x is string => Boolean(x));
-    if (activeIt.kind === "im") {
-      rawAliases.forEach((k) => activeImAliasSet.add(k));
-    } else if (activeIt.kind === "dealcard") {
-      rawAliases.forEach((k) => activeDealAliasSet.add(k));
-    }
-  }
-  for (const item of wsItemsAll) {
-    if (item.deletedAt || item.status === "archived") {
-      const aliases = [
-        item.id,
-        item.buildingId,
-        item.legacyId,
-        item.kind === "im" ? normalizeImBuildingAlias(item.legacyId) : "",
-      ].filter((x): x is string => Boolean(x));
-      if (item.kind === "im") {
-        aliases.forEach((k) => {
-          if (!activeImAliasSet.has(k)) deletedImIds.add(k);
-        });
-      } else if (item.kind === "dealcard") {
-        aliases.forEach((k) => {
-          if (!activeDealAliasSet.has(k)) deletedBuildingIds.add(k);
-        });
+      const imItemObj = meta.im_item as Record<string, unknown>;
+      const actImKey = String(imMetaId || imItemObj.id || bId).trim();
+      const normImBld = normalizeImBuildingAlias(actImKey || bId);
+      if (!deletedImIds.has(actImKey) && !deletedImIds.has(bId) && !deletedImIds.has(normImBld)) {
+        restoredImIds.add(actImKey || normImBld || bId);
+        if (bId) restoredImIds.add(bId);
+        if (actImKey && !customImActivityMap.has(actImKey)) {
+          const actBldId = String(imItemObj.buildingId || bId || actImKey).trim();
+          const actTitle = String(imItemObj.title || imItemObj.address || "작업 중인 IM").trim();
+          const actAddr = typeof imItemObj.address === "string" ? imItemObj.address.trim() : "";
+          customImActivityMap.set(actImKey, {
+            id: actImKey,
+            buildingId: actBldId,
+            documentId:
+              typeof imItemObj.documentId === "string" ? imItemObj.documentId.trim() : null,
+            name: actTitle,
+            address: actAddr || undefined,
+            area_signal: actAddr || actTitle || "서울 핵심 권역",
+            status: typeof imItemObj.status === "string" ? imItemObj.status : "draft",
+            updatedAt: act.created_at ?? null,
+            createdAt: act.created_at ?? null,
+            ownerId: userId,
+            source: "activity_event",
+          });
+        }
       }
     }
   }
 
   const canonicalDealMap = new Map<string, MergedBuildingRow>();
   const seenDealAliases = new Set<string>();
-  const canonicalImRows: MergedBuildingRow[] = [];
-  const seenImKeys = new Set<string>();
+  const wsImCandidates: HomeImCandidateRow[] = [];
 
   for (const item of wsItems) {
     if (
@@ -568,41 +631,83 @@ export async function getAggregatedBrokerHomeData(
         : "") ||
       item.legacyId ||
       item.id;
-    if (item.kind === "dealcard" && aliases.some((a) => deletedBuildingIds.has(a))) {
-      continue;
-    }
-    if (item.kind === "im" && aliases.some((a) => deletedImIds.has(a))) {
-      continue;
-    }
-    const row: MergedBuildingRow = {
-      id: canonicalKey,
-      address: item.address || undefined,
-      name: item.title || item.address || (item.kind === "im" ? "작업 중인 IM" : "작업 중인 딜카드"),
-      area_signal: item.address || item.title || "서울 핵심 권역",
-      created_at: item.createdAt,
-      updated_at: item.updatedAt,
-      status: item.status,
-      kind: item.kind,
-    };
 
-    if (item.kind === "im") {
-      if (!seenImKeys.has(canonicalKey)) {
-        seenImKeys.add(canonicalKey);
-        aliases.forEach((k) => seenImKeys.add(k));
-        canonicalImRows.push(row);
-      } else {
-        aliases.forEach((k) => seenImKeys.add(k));
+    if (item.kind === "dealcard") {
+      if (aliases.some((a) => deletedBuildingIds.has(a))) {
+        continue;
       }
-    } else if (item.kind === "dealcard") {
+      const row: MergedBuildingRow = {
+        id: canonicalKey,
+        address: item.address || undefined,
+        name: item.title || item.address || "작업 중인 딜카드",
+        area_signal: item.address || item.title || "서울 핵심 권역",
+        created_at: item.createdAt,
+        updated_at: item.updatedAt,
+        status: item.status,
+        kind: item.kind,
+      };
       if (!canonicalDealMap.has(canonicalKey)) {
         canonicalDealMap.set(canonicalKey, row);
         aliases.forEach((k) => seenDealAliases.add(k));
         restoredOrActiveBuildingIds.add(canonicalKey);
       }
+    } else if (item.kind === "im") {
+      const payload = (item.draftPayload || {}) as Record<string, unknown>;
+      const imObj = (
+        payload.imItem && typeof payload.imItem === "object" ? payload.imItem : payload
+      ) as Record<string, unknown>;
+      const inferredBldUuid =
+        normalizedImLegacyBld ||
+        stripImPrefixFromUuid(typeof imObj.id === "string" ? imObj.id : "") ||
+        stripImPrefixFromUuid(typeof imObj.buildingId === "string" ? imObj.buildingId : "");
+      const rawVerifiedBld = String(
+        item.buildingId || imObj.buildingId || inferredBldUuid || "",
+      ).trim();
+      const preferredDocId = String(imObj.id || item.legacyId || item.id).trim();
+      const preferredBldId = rawVerifiedBld || String(item.legacyId || item.id).trim();
+      const docDocumentId =
+        typeof imObj.documentId === "string" && imObj.documentId.trim()
+          ? imObj.documentId.trim()
+          : null;
+      const ownImAliases = buildImAliasSet([item.id, preferredDocId, docDocumentId]);
+      let isOwnImDeleted = false;
+      for (const a of ownImAliases) {
+        if (deletedImIds.has(a)) {
+          isOwnImDeleted = true;
+          break;
+        }
+      }
+      if (isOwnImDeleted) continue;
+
+      const resolvedName = String(
+        imObj.title || item.title || imObj.address || item.address || "작업 중인 IM",
+      ).trim();
+      const resolvedAddr = String(imObj.address || item.address || "").trim();
+      wsImCandidates.push({
+        id: preferredDocId,
+        canonicalId: item.id,
+        legacyId: item.legacyId,
+        documentId: docDocumentId,
+        buildingId: preferredBldId,
+        name: resolvedName,
+        address: resolvedAddr || undefined,
+        area_signal: resolvedAddr || resolvedName || "서울 핵심 권역",
+        status: item.status === "published" || item.status === "sent" ? "published" : "draft",
+        updatedAt: item.updatedAt,
+        createdAt: item.createdAt,
+        ownerId: userId,
+        source: "workspace_item",
+      });
     }
   }
 
-  const dbBuildings: MergedBuildingRow[] = ((buildingsRes.data || []) as DbBuildingRow[]).map(
+  const rawDbBuildingsRows = (buildingsRes.data || []) as DbBuildingRow[];
+  const buildingsTruncated = rawDbBuildingsRows.length > CANONICAL_IM_FETCH_LIMITS.buildings;
+  const boundedDbBuildingsRows = buildingsTruncated
+    ? rawDbBuildingsRows.slice(0, CANONICAL_IM_FETCH_LIMITS.buildings)
+    : rawDbBuildingsRows;
+
+  const dbBuildings: MergedBuildingRow[] = boundedDbBuildingsRows.map(
     (b) => {
       const layers = (
         b.layers && typeof b.layers === "object" ? b.layers : {}
@@ -628,21 +733,36 @@ export async function getAggregatedBrokerHomeData(
   );
 
   // Gate in-memory quick records strictly behind allowDealPublicMemoryFallback() AND ownerId === userId
-  const quickOwned: MergedBuildingRow[] = allowMem
+  const quickOwnedRaw = allowMem
     ? listAllQuickImRecords()
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         .filter((r) => Boolean(r) && (r as any).ownerId === userId && !isDealCardDeleted(r.buildingId))
-        .map((r) => ({
-          id: r.buildingId,
-          address: r.address,
-          name: r.buildingName || `${r.card4.region} ${r.card4.use}`.trim(),
-          area_signal: r.card4.region,
-          created_at: r.createdAt,
-          updated_at: r.updatedAt,
-          status: "public_signal_ready",
-          kind: "dealcard",
-        }))
     : [];
+  const quickOwned: MergedBuildingRow[] = quickOwnedRaw.map((r) => ({
+    id: r.buildingId,
+    address: r.address,
+    name: r.buildingName || `${r.card4.region} ${r.card4.use}`.trim(),
+    area_signal: r.card4.region,
+    created_at: r.createdAt,
+    updated_at: r.updatedAt,
+    status: "public_signal_ready",
+    kind: "dealcard",
+  }));
+  const quickOwnedImCandidates: HomeImCandidateRow[] = quickOwnedRaw
+    .filter((r) => Boolean(r.documentId || r.buildingId))
+    .map((r) => ({
+      id: String(r.documentId || r.buildingId),
+      documentId: r.documentId || null,
+      buildingId: r.buildingId,
+      name: r.buildingName || `${r.card4.region} ${r.card4.use}`.trim(),
+      address: r.address || undefined,
+      area_signal: r.card4.region || r.address || "서울 핵심 권역",
+      status: "published",
+      updatedAt: r.updatedAt,
+      createdAt: r.createdAt,
+      ownerId: userId,
+      source: "quick_memory",
+    }));
 
   const liveUuidSet = new Set<string>(
     dbBuildings.map((b) => b.id).filter((id) => UUID_RE.test(id)),
@@ -694,39 +814,6 @@ export async function getAggregatedBrokerHomeData(
     );
 
   const totalBuildings = activeDealcards.length;
-  const recentBuilding = activeDealcards[0] || null;
-
-  // Compute IM count & pending inbox count using canonical representative rules (W08 parity with get-summary)
-  const canonicalRepresentatives = selectCanonicalImRepresentatives(
-    canonicalImRows.map((row) => ({
-      id: row.id,
-      canonicalId: row.id,
-      buildingId: row.id,
-      status: row.status,
-      updatedAt: row.updated_at,
-      createdAt: row.created_at,
-      row,
-    })),
-    deletedImIds,
-  );
-  const distinctImUnits = new Set<string>(
-    canonicalRepresentatives.map((rep) => rep.id),
-  );
-  for (const restoredId of restoredImIds) {
-    const cleanRestored = stripImPrefixFromUuid(restoredId) || restoredId;
-    if (
-      cleanRestored &&
-      !isSampleImSeedId([cleanRestored, restoredId]) &&
-      !deletedImIds.has(restoredId) &&
-      !deletedImIds.has(cleanRestored) &&
-      !seenImKeys.has(restoredId) &&
-      !seenImKeys.has(cleanRestored)
-    ) {
-      distinctImUnits.add(cleanRestored);
-    }
-  }
-
-  let imCount = distinctImUnits.size;
 
   const dealsQueryOk = !buildingsRes?.error || wsRes.tableAvailable !== false;
   let imQueryOk = !buildingsRes?.error && wsRes.tableAvailable !== false;
@@ -734,19 +821,43 @@ export async function getAggregatedBrokerHomeData(
   let magazineQueryOk = false;
 
   let pendingInboxCount = 0;
+  let docsTruncated = false;
+  const docImCandidates: HomeImCandidateRow[] = [];
+
   try {
-    const dbBldIds = dbBuildings.map((b) => b.id);
+    const ownerBldIds = Array.from(
+      new Set([
+        ...dbBuildings.map((b) => b.id),
+        ...wsItems
+          .map((it) => (typeof it.buildingId === "string" ? it.buildingId.trim() : ""))
+          .filter((id) => Boolean(id) && UUID_RE.test(id)),
+      ]),
+    );
+    let docObjQuery: unknown = null;
+    if (ownerBldIds.length > 0) {
+      let q: any = dbClient
+        .from("document_objects")
+        .select("id, building_id, document_type, title, status, updated_at, created_at")
+        .in("building_id", ownerBldIds)
+        .in("document_type", ["mobile_im", "im_lite", "im_lite_draft"])
+        .neq("status", "archived");
+      if (q && typeof q.order === "function") {
+        q = q.order("created_at", { ascending: false });
+      }
+      docObjQuery = q;
+    }
+
     const [docsRes, computedPending] = await Promise.all([
-      dbBldIds.length > 0
-        ? safeResolveList<{ id?: string; building_id?: string; document_type?: string; status?: string }>(
-            dbClient
-              .from("document_objects")
-              .select("id, building_id, document_type, status")
-              .in("building_id", dbBldIds)
-              .in("document_type", ["mobile_im", "im_lite", "im_lite_draft"])
-              .neq("status", "archived"),
-            30,
-          )
+      docObjQuery
+        ? safeResolveList<{
+            id?: string;
+            building_id?: string;
+            document_type?: string;
+            title?: string | null;
+            status?: string;
+            updated_at?: string | null;
+            created_at?: string | null;
+          }>(docObjQuery, CANONICAL_IM_FETCH_LIMITS.documents + 1)
         : Promise.resolve({ data: [], error: null }),
       getInboxPendingCount(dbClient, userId, {
         wsItems: wsItemsAll,
@@ -758,50 +869,93 @@ export async function getAggregatedBrokerHomeData(
       imQueryOk = false;
     }
 
-    if (docsRes.data.length > 0) {
-      for (const d of docsRes.data) {
-        const bId = String(d.building_id || d.id || "").trim();
-        const docId = String(d.id || "").trim();
-        if (
-          !bId ||
-          isSampleImSeedId([bId, docId]) ||
-          deletedImIds.has(bId) ||
-          deletedImIds.has(`im-${bId}`) ||
-          (docId && deletedImIds.has(docId))
-        ) {
-          continue;
-        }
-        if (!seenImKeys.has(bId) && !seenImKeys.has(`im-${bId}`)) {
-          distinctImUnits.add(bId);
-        }
-      }
-      imCount = distinctImUnits.size;
+    if (docsRes.data.length > CANONICAL_IM_FETCH_LIMITS.documents) {
+      docsTruncated = true;
+    }
+    const boundedDocs = docsTruncated
+      ? docsRes.data.slice(0, CANONICAL_IM_FETCH_LIMITS.documents)
+      : docsRes.data;
+    const dbBuildingById = new Map(dbBuildings.map((b) => [b.id, b]));
+
+    for (const d of boundedDocs) {
+      const bId = String(d.building_id || d.id || "").trim();
+      const docId = String(d.id || bId).trim();
+      if (!bId && !docId) continue;
+      const bldMeta = dbBuildingById.get(bId);
+      const isPub = d.status === "published" || d.status === "broker_reviewed";
+      docImCandidates.push({
+        id: docId,
+        documentId: docId,
+        buildingId: bId || docId,
+        name:
+          (typeof d.title === "string" && d.title.trim()) ||
+          bldMeta?.name ||
+          "작업 중인 IM",
+        address: bldMeta?.address,
+        area_signal: bldMeta?.area_signal || "서울 핵심 권역",
+        status: isPub ? "published" : "draft",
+        updatedAt: d.updated_at ?? d.created_at ?? bldMeta?.updated_at ?? null,
+        createdAt: d.created_at ?? bldMeta?.created_at ?? null,
+        ownerId: userId,
+        source: "document_object",
+      });
     }
   } catch {
     imQueryOk = false;
     inboxQueryOk = false;
   }
 
-  const recentImItem = canonicalImRows.sort(
-    (a, b) =>
-      new Date(b.updated_at || b.created_at || 0).getTime() -
-      new Date(a.updated_at || a.created_at || 0).getTime(),
-  )[0] || null;
+  const allImCandidates: HomeImCandidateRow[] = [
+    ...wsImCandidates,
+    ...Array.from(customImActivityMap.values()),
+    ...quickOwnedImCandidates,
+    ...docImCandidates,
+  ];
+  const canonicalImRepresentatives = selectCanonicalImRepresentatives(
+    allImCandidates,
+    deletedImIds,
+    { activeOwnerId: userId },
+  );
+  const imCount = canonicalImRepresentatives.length;
+  const imTruncated = Boolean(buildingsTruncated || wsTruncated || docsTruncated);
+
+  const imRepCountByBuilding = new Map<string, number>();
+  for (const rep of canonicalImRepresentatives) {
+    const bKey = normalizeCanonicalImAlias(rep.buildingId) || rep.buildingId;
+    if (bKey) {
+      imRepCountByBuilding.set(bKey, (imRepCountByBuilding.get(bKey) || 0) + 1);
+    }
+  }
+
+  const buildHomeImHref = (rep: HomeImCandidateRow, opts: { isDraft: boolean }): string => {
+    const bKey = normalizeCanonicalImAlias(rep.buildingId) || rep.buildingId || rep.id;
+    const hasSharedBuilding = (imRepCountByBuilding.get(bKey) || 0) > 1;
+    const needsExactDocId =
+      hasSharedBuilding || Boolean(rep.canonicalId && rep.id && rep.id !== rep.buildingId);
+    const params = new URLSearchParams();
+    params.set("buildingId", rep.buildingId || rep.id);
+    if (needsExactDocId && rep.id) {
+      params.set("id", rep.id);
+    }
+    if (opts.isDraft) {
+      params.set("tab", "editor");
+    }
+    return `/broker/w/im?${params.toString()}`;
+  };
 
   let activeEditionsCount = 0;
-  let recentDraftEdition: {
-    id: string;
-    title: string;
-    lastStep?: string;
-    updated_at: string | null;
-    created_at: string | null;
-  } | null = null;
-  let recentPublishedEdition: {
+  let recentDraftEditions: Array<{
     id: string;
     title: string;
     updated_at: string | null;
     created_at: string | null;
-  } | null = null;
+  }> = [];
+  let recentPublishedEditions: Array<{
+    id: string;
+    title: string;
+    updated_at: string | null;
+    created_at: string | null;
+  }> = [];
   try {
     const brokerKeys = Array.from(
       new Set([brokerSlug, userId].filter((v): v is string => Boolean(v))),
@@ -873,17 +1027,19 @@ export async function getAggregatedBrokerHomeData(
           updated_at?: string | null;
           created_at?: string | null;
         }>;
-        if (draftEds[0]?.id) {
-          recentDraftEdition = {
-            id: String(draftEds[0].id),
+        recentDraftEditions = draftEds
+          .filter((row) => Boolean(row?.id))
+          .slice(0, 4)
+          .map((row) => ({
+            id: String(row.id),
             title:
-              String(draftEds[0].title || "").trim() ||
-              String(draftEds[0].edition_label || "").trim() ||
+              String(row.title || "").trim() ||
+              String(row.edition_label || "").trim() ||
               "작성 중인 부동산뉴스",
-            updated_at: draftEds[0].updated_at ?? null,
-            created_at: draftEds[0].created_at ?? null,
-          };
-        }
+            updated_at: row.updated_at ?? null,
+            created_at: row.created_at ?? null,
+          }));
+
         const pubEds = nonArchived
           .filter((row: { status?: string | null }) => row?.status === "published")
           .sort(sortByRecency) as Array<{
@@ -893,17 +1049,18 @@ export async function getAggregatedBrokerHomeData(
           updated_at?: string | null;
           created_at?: string | null;
         }>;
-        if (pubEds[0]?.id) {
-          recentPublishedEdition = {
-            id: String(pubEds[0].id),
+        recentPublishedEditions = pubEds
+          .filter((row) => Boolean(row?.id))
+          .slice(0, 4)
+          .map((row) => ({
+            id: String(row.id),
             title:
-              String(pubEds[0].title || "").trim() ||
-              String(pubEds[0].edition_label || "").trim() ||
+              String(row.title || "").trim() ||
+              String(row.edition_label || "").trim() ||
               "공개한 부동산뉴스",
-            updated_at: pubEds[0].updated_at ?? null,
-            created_at: pubEds[0].created_at ?? null,
-          };
-        }
+            updated_at: row.updated_at ?? null,
+            created_at: row.created_at ?? null,
+          }));
       }
     }
   } catch {
@@ -945,26 +1102,26 @@ export async function getAggregatedBrokerHomeData(
       });
     }
   }
-  for (const imRow of canonicalImRows) {
-    if (!isPublishedOrDoneStatus(imRow.status)) {
+  for (const imRep of canonicalImRepresentatives) {
+    if (!isPublishedOrDoneStatus(imRep.status)) {
       draftCandidates.push({
-        id: imRow.id,
-        title: imRow.name || imRow.address || imRow.area_signal || "작업 중인 제안서(IM)",
-        updated_at: imRow.updated_at,
-        created_at: imRow.created_at,
-        href: `/broker/w/im?buildingId=${encodeURIComponent(imRow.id)}&tab=editor`,
+        id: imRep.id,
+        title: imRep.name || imRep.address || imRep.area_signal || "작업 중인 제안서(IM)",
+        updated_at: imRep.updatedAt,
+        created_at: imRep.createdAt,
+        href: buildHomeImHref(imRep, { isDraft: true }),
         kind: "im",
         isDraft: true,
       });
     }
   }
-  if (recentDraftEdition) {
+  for (const draftEd of recentDraftEditions) {
     draftCandidates.push({
-      id: recentDraftEdition.id,
-      title: recentDraftEdition.title,
-      updated_at: recentDraftEdition.updated_at,
-      created_at: recentDraftEdition.created_at,
-      href: `/broker/w/newsletter?editionId=${encodeURIComponent(recentDraftEdition.id)}`,
+      id: draftEd.id,
+      title: draftEd.title,
+      updated_at: draftEd.updated_at,
+      created_at: draftEd.created_at,
+      href: `/broker/w/newsletter?editionId=${encodeURIComponent(draftEd.id)}`,
       kind: "magazine",
       isDraft: true,
     });
@@ -988,39 +1145,42 @@ export async function getAggregatedBrokerHomeData(
     hasConfirmedDelivery: boolean;
     kind: "dealcard" | "im" | "magazine";
   }> = [];
-  if (recentBuilding) {
-    const isPub = recentBuilding.status === "published" || recentBuilding.status === "sent";
+  for (const bld of activeDealcards.slice(0, 6)) {
+    const isPub =
+      bld.status === "published" || bld.status === "sent" || bld.status === "public_signal_ready";
     recentPublishedCandidates.push({
-      id: recentBuilding.id,
-      title: recentBuilding.name || recentBuilding.address || recentBuilding.area_signal || "작업 중인 매물",
-      updated_at: recentBuilding.updated_at,
-      created_at: recentBuilding.created_at,
-      href: `/broker/w/dealcards?buildingId=${encodeURIComponent(recentBuilding.id)}`,
-      statusText: recentBuilding.status === "archived" ? "보관됨" : isPub ? "발행됨" : "작업 중",
-      hasConfirmedDelivery: confirmedDealcardDeliveryIds.has(recentBuilding.id),
+      id: bld.id,
+      title: bld.name || bld.address || bld.area_signal || "작업 중인 매물",
+      updated_at: bld.updated_at,
+      created_at: bld.created_at,
+      href: isPub
+        ? `/broker/w/dealcards?buildingId=${encodeURIComponent(bld.id)}`
+        : `/broker/w/dealcards?buildingId=${encodeURIComponent(bld.id)}&tab=editor`,
+      statusText: bld.status === "archived" ? "보관됨" : isPub ? "발행됨" : "작업 중",
+      hasConfirmedDelivery: confirmedDealcardDeliveryIds.has(bld.id),
       kind: "dealcard",
     });
   }
-  if (recentImItem) {
-    const isPub = recentImItem.status === "published" || recentImItem.status === "sent";
+  for (const imRep of canonicalImRepresentatives.slice(0, 6)) {
+    const isPub = imRep.status === "published" || imRep.status === "sent";
     recentPublishedCandidates.push({
-      id: recentImItem.id,
-      title: recentImItem.name || recentImItem.address || recentImItem.area_signal || "작업 중인 제안서(IM)",
-      updated_at: recentImItem.updated_at,
-      created_at: recentImItem.created_at,
-      href: `/broker/w/im?buildingId=${encodeURIComponent(recentImItem.id)}`,
-      statusText: recentImItem.status === "archived" ? "보관됨" : isPub ? "발행됨" : "작업 중",
+      id: imRep.id,
+      title: imRep.name || imRep.address || imRep.area_signal || "작업 중인 제안서(IM)",
+      updated_at: imRep.updatedAt,
+      created_at: imRep.createdAt,
+      href: buildHomeImHref(imRep, { isDraft: !isPub }),
+      statusText: imRep.status === "archived" ? "보관됨" : isPub ? "발행됨" : "작업 중",
       hasConfirmedDelivery: false,
       kind: "im",
     });
   }
-  if (recentPublishedEdition) {
+  for (const pubEd of recentPublishedEditions) {
     recentPublishedCandidates.push({
-      id: recentPublishedEdition.id,
-      title: recentPublishedEdition.title,
-      updated_at: recentPublishedEdition.updated_at,
-      created_at: recentPublishedEdition.created_at,
-      href: `/broker/w/newsletter?editionId=${encodeURIComponent(recentPublishedEdition.id)}`,
+      id: pubEd.id,
+      title: pubEd.title,
+      updated_at: pubEd.updated_at,
+      created_at: pubEd.created_at,
+      href: `/broker/w/newsletter?editionId=${encodeURIComponent(pubEd.id)}`,
       statusText: "발행됨",
       hasConfirmedDelivery: false,
       kind: "magazine",
@@ -1060,24 +1220,26 @@ export async function getAggregatedBrokerHomeData(
     };
   }
 
-  const recentActivitiesMap = new Map<string, BrokerHomeResumeItem>();
+  const combinedRecentEntries: Array<{
+    item: BrokerHomeResumeItem;
+    ts: number;
+  }> = [];
   for (const dc of draftCandidates) {
-    const key = `${dc.kind}:${dc.id}`;
-    if (!recentActivitiesMap.has(key)) {
-      recentActivitiesMap.set(key, {
+    combinedRecentEntries.push({
+      item: {
         id: dc.id,
         title: dc.title,
         timeAgo: formatRelativeTime(dc.updated_at || dc.created_at),
         href: dc.href,
         statusText: "작업 중",
         kind: dc.kind,
-      });
-    }
+      },
+      ts: new Date(dc.updated_at || dc.created_at || 0).getTime() || 0,
+    });
   }
   for (const pc of recentPublishedCandidates) {
-    const key = `${pc.kind}:${pc.id}`;
-    if (!recentActivitiesMap.has(key)) {
-      recentActivitiesMap.set(key, {
+    combinedRecentEntries.push({
+      item: {
         id: pc.id,
         title: pc.title,
         timeAgo: formatRelativeTime(pc.updated_at || pc.created_at),
@@ -1085,10 +1247,25 @@ export async function getAggregatedBrokerHomeData(
         statusText: pc.statusText,
         hasConfirmedDelivery: pc.hasConfirmedDelivery,
         kind: pc.kind,
-      });
-    }
+      },
+      ts: new Date(pc.updated_at || pc.created_at || 0).getTime() || 0,
+    });
   }
-  const recentActivities = Array.from(recentActivitiesMap.values()).slice(0, 4);
+  combinedRecentEntries.sort((a, b) => b.ts - a.ts);
+
+  const seenActivityKeys = new Set<string>();
+  const seenActivityHrefs = new Set<string>();
+  const recentActivities: BrokerHomeResumeItem[] = [];
+  for (const entry of combinedRecentEntries) {
+    const key = `${entry.item.kind}:${entry.item.id}`;
+    if (seenActivityKeys.has(key) || seenActivityHrefs.has(entry.item.href)) {
+      continue;
+    }
+    seenActivityKeys.add(key);
+    seenActivityHrefs.add(entry.item.href);
+    recentActivities.push(entry.item);
+    if (recentActivities.length >= 6) break;
+  }
 
   const viewsCount = activities.filter(
     (a) =>
@@ -1201,8 +1378,6 @@ export async function getAggregatedBrokerHomeData(
         ? `열람 ${viewsCount}회`
         : "새 소식 없음";
 
-  const recentImTarget = recentImItem || recentBuilding;
-
   const doors: AggregatedBrokerHomeData["doors"] = {
     magazine: {
       id: "magazine",
@@ -1253,7 +1428,9 @@ export async function getAggregatedBrokerHomeData(
         label: !imQueryOk
           ? "확인 불가"
           : imCount > 0
-            ? `보유 ${imCount}건`
+            ? imTruncated
+              ? `보유 ${imCount}건+`
+              : `보유 ${imCount}건`
             : "0건",
         href: "/broker/w/im",
         highlight: imQueryOk && imCount > 0,
@@ -1286,6 +1463,7 @@ export async function getAggregatedBrokerHomeData(
     recentActivities,
     pendingRequestPreview,
     scheduledCallbacks,
+    imTruncated,
     health: {
       dealsOk: dealsQueryOk,
       imOk: imQueryOk,

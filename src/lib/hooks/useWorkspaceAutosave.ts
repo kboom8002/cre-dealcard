@@ -342,10 +342,11 @@ export function useWorkspaceAutosave<T>(
 
           // Only update visible UI status if flushedKey is STILL the currently selected item!
           if (activeKeyRef.current === flushedKey) {
+            const activeCurrentJson = JSON.stringify(dataRef.current);
             if (
               pendingSaveTimerRef.current &&
               pendingTimerKeyRef.current === flushedKey &&
-              lastSavedJsonRef.current === JSON.stringify(dataRef.current)
+              lastSavedJsonRef.current === activeCurrentJson
             ) {
               clearTimeout(pendingSaveTimerRef.current);
               pendingSaveTimerRef.current = null;
@@ -356,7 +357,24 @@ export function useWorkspaceAutosave<T>(
             }
             setLastSavedAt(savedAtNow);
             setError(null);
-            setStatus('saved');
+            if (lastSavedJsonRef.current !== activeCurrentJson) {
+              setStatus('dirty');
+              if (
+                readyRef.current &&
+                enabledRef.current &&
+                !pendingSaveTimerRef.current &&
+                !cancelledKeysRef.current.has(flushedKey)
+              ) {
+                pendingTimerKeyRef.current = flushedKey;
+                pendingSaveTimerRef.current = setTimeout(() => {
+                  pendingSaveTimerRef.current = null;
+                  pendingTimerKeyRef.current = null;
+                  void executeSave(false, flushedKey);
+                }, debounceMsRef.current);
+              }
+            } else {
+              setStatus('saved');
+            }
           }
           return true;
         } catch (err: unknown) {
@@ -683,7 +701,14 @@ export function useWorkspaceAutosave<T>(
       return;
     }
 
-    if (lastSavedJsonRef.current === currentJson) {
+    const hasInFlightPayloadMismatch = Boolean(
+      inFlightPromiseRef.current &&
+        inFlightMetaRef.current &&
+        inFlightMetaRef.current.key === id &&
+        inFlightMetaRef.current.json !== currentJson
+    );
+
+    if (lastSavedJsonRef.current === currentJson && !hasInFlightPayloadMismatch) {
       if (pendingSaveTimerRef.current) {
         clearTimeout(pendingSaveTimerRef.current);
         pendingSaveTimerRef.current = null;

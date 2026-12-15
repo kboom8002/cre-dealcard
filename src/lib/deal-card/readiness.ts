@@ -470,6 +470,51 @@ export function resolvePublicDealCardRegion(card4: Partial<Card4Data>): string {
   return region;
 }
 
+export interface SemanticAreaRangeDisplay {
+  /** Original projected area label with 100% preserved semantics and units */
+  raw: string;
+  /** First semantic clause (e.g. "연면적 300평 이상") */
+  primaryLine: string;
+  /** Optional second semantic clause at range boundary (e.g. "400평 미만") */
+  secondaryLine: string | null;
+  /** True when multi-bound or long area clause should take a full row in narrow 2-col strips */
+  isCompoundRange: boolean;
+}
+
+/**
+ * Splits a projected public area label strictly at its semantic range boundary
+ * (e.g. "연면적 300평 이상 400평 미만" -> ["연면적 300평 이상", "400평 미만"]) without rounding,
+ * abbreviating, or altering privacy/disclosure policy values.
+ */
+export function splitSemanticAreaRangeLabel(
+  areaLabel: string | null | undefined,
+): SemanticAreaRangeDisplay {
+  const raw = (areaLabel ?? '').trim();
+  if (!raw) {
+    return {
+      raw: '',
+      primaryLine: '',
+      secondaryLine: null,
+      isCompoundRange: false,
+    };
+  }
+  const rangeMatch = raw.match(/^(.+?\s*(?:이상|초과))\s+(.+?\s*(?:미만|이하))$/);
+  if (rangeMatch) {
+    return {
+      raw,
+      primaryLine: rangeMatch[1].trim(),
+      secondaryLine: rangeMatch[2].trim(),
+      isCompoundRange: true,
+    };
+  }
+  return {
+    raw,
+    primaryLine: raw,
+    secondaryLine: null,
+    isCompoundRange: raw.length >= 13,
+  };
+}
+
 export interface PublicDealCardDisplayProjection {
   region: string;
   use: string;

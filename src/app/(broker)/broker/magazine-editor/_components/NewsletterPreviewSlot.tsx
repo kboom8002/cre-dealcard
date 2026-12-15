@@ -32,7 +32,10 @@ import type {
 } from "./magazine-workspace-types";
 import { NewsletterPreviewCard } from "./NewsletterPreviewCard";
 import type { SendDeliveryMode } from "./NewsletterSendStepPanel";
-import type { NewsletterPublishOriginState } from "../_lib/edition-dispatch";
+import type {
+  NewsletterPublishOriginState,
+  NewsletterSendDecision,
+} from "../_lib/edition-dispatch";
 
 export interface NewsletterPreviewBodyProps {
   previewLifecycle: PreviewLifecycleState;
@@ -271,6 +274,7 @@ export interface NewsletterPrimaryActionButtonProps {
   subscriberCount?: number;
   selectedAudienceCount?: number;
   emailBlocked?: boolean;
+  sendDecision?: NewsletterSendDecision;
   sending: boolean;
   saveState: HonestSaveState;
   sendMode?: SendDeliveryMode;
@@ -292,40 +296,66 @@ export function NewsletterPrimaryActionButton({
   headline,
   subscriberCount = 0,
   selectedAudienceCount,
-  emailBlocked = false,
+  emailBlocked: emailBlockedProp = false,
+  sendDecision,
   sending,
   saveState,
-  sendMode = "now",
+  sendMode: sendModeProp = "now",
   onDraftSaveClick,
   onSelectSendStep,
   onSendSelected,
   onPublishWebOnly,
   onOpenConflictCompare,
 }: NewsletterPrimaryActionButtonProps) {
-  const effectiveAudienceCount = selectedAudienceCount ?? subscriberCount;
+  const [missingHandlerError, setMissingHandlerError] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    if (onPublishWebOnly) setMissingHandlerError(null);
+  }, [onPublishWebOnly]);
+
+  const effectiveSendMode: SendDeliveryMode = sendDecision
+    ? sendDecision.selectedRadioMode === "web_only"
+      ? "web_only"
+      : sendDecision.effectiveMode
+    : sendModeProp;
+  const emailBlocked = sendDecision ? sendDecision.emailBlocked : emailBlockedProp;
+  const isCheckingOrQueryError =
+    sendDecision !== undefined &&
+    sendDecision.selectedRadioMode === null &&
+    (sendDecision.emailBlockReason === "checking" ||
+      sendDecision.emailBlockReason === "query_error");
+
+  const effectiveAudienceCount = sendDecision
+    ? sendDecision.eligibleCount
+    : (selectedAudienceCount ?? subscriberCount);
   const isSendActionBlocked =
     activeStep === "send" &&
     !(isPublished && previewLifecycle === "published_dirty") &&
-    sendMode !== "web_only" &&
-    emailBlocked;
+    (isCheckingOrQueryError || (effectiveSendMode !== "web_only" && emailBlocked));
   const missingCoverTitle =
     headline !== undefined &&
     !headline.trim() &&
     !(isPublished && previewLifecycle === "published_dirty");
 
+  const executeWebOnlyFailClosed = () => {
+    if (!onPublishWebOnly) {
+      setMissingHandlerError(
+        "웹 공개 처리기가 연결되지 않아 발행을 중단했습니다. 이메일이나 예약 발송으로 넘어가지 않습니다.",
+      );
+      return;
+    }
+    setMissingHandlerError(null);
+    onPublishWebOnly();
+  };
+
   const handleModeDispatch = () => {
-    if (sendMode === "web_only") {
-      if (onPublishWebOnly) {
-        onPublishWebOnly();
-      } else {
-        onSendSelected();
-      }
+    if (effectiveSendMode === "web_only") {
+      executeWebOnlyFailClosed();
       return;
     }
-    if (emailBlocked) {
+    if (emailBlocked || isCheckingOrQueryError) {
       return;
     }
-    if (sendMode === "schedule_0830") {
+    if (effectiveSendMode === "schedule_0830") {
       onSendSelected({ scheduleMorning: true });
       return;
     }
@@ -344,13 +374,14 @@ export function NewsletterPrimaryActionButton({
           ? onOpenConflictCompare
           : isPublished && previewLifecycle === "published_dirty"
             ? onDraftSaveClick
-            : sendMode === "web_only"
-              ? () => (onPublishWebOnly ? onPublishWebOnly() : onSendSelected())
-              : missingCoverTitle
-                ? () => onSendSelected()
-                : activeStep !== "send"
-                  ? onSelectSendStep
-                  : handleModeDispatch
+            : missingCoverTitle
+              ? () =>
+                  effectiveSendMode === "web_only"
+                    ? executeWebOnlyFailClosed()
+                    : onSendSelected()
+              : activeStep !== "send"
+                ? onSelectSendStep
+                : handleModeDispatch
       }
       disabled={sending || saveState === "saving" || (!isConflictOrError && isSendActionBlocked)}
       aria-busy={sending || saveState === "saving"}
@@ -372,8 +403,8 @@ export function NewsletterPrimaryActionButton({
           <Send className="h-5 w-5" aria-hidden="true" />
           <span>
             {activeStep === "send"
-              ? effectiveAudienceCount === 0 || sendMode === "web_only"
-                ? "1단계 제목 입력 후 웹 링크 발행"
+              ? effectiveAudienceCount === 0 || effectiveSendMode === "web_only"
+                ? "1단계 제목 입력 후 웹에만 공개"
                 : `1단계 제목 입력 후 ${effectiveAudienceCount}명에게 보내기`
               : "보내기 전 확인하기"}
           </span>
@@ -388,15 +419,20 @@ export function NewsletterPrimaryActionButton({
           <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
           <span>발행 완료 · 공유</span>
         </>
-      ) : sendMode === "web_only" ? (
-        <>
-          <Link2 className="h-5 w-5" aria-hidden="true" />
-          <span>웹 링크만 발행·복사</span>
-        </>
       ) : activeStep !== "send" ? (
         <>
           <Send className="h-5 w-5" aria-hidden="true" />
           <span>받는 고객 확인 후 보내기</span>
+        </>
+      ) : isCheckingOrQueryError && sendDecision ? (
+        <>
+          <AlertCircle className="h-5 w-5" aria-hidden="true" />
+          <span>{sendDecision.primarySendStepLabel}</span>
+        </>
+      ) : effectiveSendMode === "web_only" ? (
+        <>
+          <Link2 className="h-5 w-5" aria-hidden="true" />
+          <span>웹에만 공개 · 이메일 0명</span>
         </>
       ) : isSendActionBlocked ? (
         <>
@@ -407,43 +443,63 @@ export function NewsletterPrimaryActionButton({
               : "이메일 발송 불가 · 웹 공개만 가능"}
           </span>
         </>
-      ) : sendMode === "schedule_0830" ? (
+      ) : effectiveSendMode === "schedule_0830" ? (
         <>
           <CalendarClock className="h-5 w-5" aria-hidden="true" />
-          <span>오전 08:30 예약 발송 준비</span>
+          <span>
+            {effectiveAudienceCount > 0
+              ? `오전 08:30 예약 발송 (${effectiveAudienceCount}명)`
+              : "오전 08:30 예약 발송 준비"}
+          </span>
         </>
       ) : isPublished && previewLifecycle === "published_clean" ? (
         <>
           <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
-          <span>다시 보내기</span>
+          <span>
+            {effectiveAudienceCount > 0
+              ? `${effectiveAudienceCount}명에게 다시 이메일 보내기`
+              : "다시 보내기"}
+          </span>
         </>
       ) : (
         <>
           <Send className="h-5 w-5" aria-hidden="true" />
           <span>
-            {effectiveAudienceCount > 0 ? `구독자 ${effectiveAudienceCount}명에게 보내기` : "구독자에게 보내기"}
+            {effectiveAudienceCount > 0
+              ? `웹 공개 후 ${effectiveAudienceCount}명에게 이메일 보내기`
+              : "구독자에게 보내기"}
           </span>
         </>
       )}
     </button>
   );
 
-  const showSecondaryWebOnly = isSendActionBlocked && !missingCoverTitle;
+  const showSecondaryWebOnly =
+    isSendActionBlocked && !missingCoverTitle && !isCheckingOrQueryError;
   const showMissingTitleHint = missingCoverTitle && activeStep !== "send";
 
-  if (!showSecondaryWebOnly && !showMissingTitleHint) {
+  if (!showSecondaryWebOnly && !showMissingTitleHint && !missingHandlerError) {
     return primaryButton;
   }
 
   return (
     <div className="space-y-1.5">
       {primaryButton}
+      {missingHandlerError && (
+        <p
+          role="alert"
+          data-testid="web-publish-handler-missing-error"
+          className="rounded-md border border-rose-300 bg-rose-50 px-3 py-2 text-sm font-bold text-rose-900"
+        >
+          {missingHandlerError}
+        </p>
+      )}
       {showSecondaryWebOnly && (
         <button
           type="button"
           data-testid="newsletter-primary-web-only-btn"
           disabled={sending || saveState === "saving"}
-          onClick={() => (onPublishWebOnly ? onPublishWebOnly() : onSendSelected())}
+          onClick={executeWebOnlyFailClosed}
           className="w-full inline-flex min-h-[48px] items-center justify-center gap-2 rounded-md border border-[#1D4ED8] bg-white px-4 py-2 text-sm font-extrabold text-[#1D4ED8] hover:bg-blue-50 disabled:opacity-50 cursor-pointer"
         >
           <Link2 className="h-4 w-4" aria-hidden="true" />

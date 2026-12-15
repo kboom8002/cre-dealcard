@@ -43,6 +43,10 @@ import {
   mergeWorkspaceDealCard,
   mergeWorkspaceIm,
 } from "./get-summary-mergers";
+import {
+  CANONICAL_IM_FETCH_LIMITS,
+  selectCanonicalImRepresentatives,
+} from "@/domain/im/canonical-im-collection";
 
 export interface GetSummaryContext {
   supabase: any;
@@ -91,7 +95,9 @@ export async function handleGetWorkspaceSummary(ctx: GetSummaryContext) {
       : null;
   if (bldQuery && typeof bldQuery.neq === "function") bldQuery = bldQuery.neq("status", "archived");
   if (bldQuery && typeof bldQuery.order === "function") bldQuery = bldQuery.order("updated_at", { ascending: false });
-  if (bldQuery && typeof bldQuery.limit === "function") bldQuery = bldQuery.limit(20);
+  if (bldQuery && typeof bldQuery.limit === "function") {
+    bldQuery = bldQuery.limit(CANONICAL_IM_FETCH_LIMITS.buildings + 1);
+  }
   if (bldQuery && !isAdmin && typeof bldQuery.eq === "function") bldQuery = bldQuery.eq("owner_id", userId);
 
   const LIFECYCLE_TOMBSTONE_TYPES = [
@@ -145,11 +151,11 @@ export async function handleGetWorkspaceSummary(ctx: GetSummaryContext) {
   if (memoQuery && typeof memoQuery.order === "function") memoQuery = memoQuery.order("created_at", { ascending: false });
   if (memoQuery && typeof memoQuery.limit === "function") memoQuery = memoQuery.limit(60);
 
-  const [wsRes, bldRes, actRes, lifecycleActRes, memoRes] = await Promise.all([
+  const [wsResRaw, bldRes, actRes, lifecycleActRes, memoRes] = await Promise.all([
     listWorkspaceItemsForOwner(supabase, {
       ownerId: userId,
       isAdmin,
-      limit: 500,
+      limit: CANONICAL_IM_FETCH_LIMITS.workspaceItems + 1,
       includeArchived: true,
     }).catch(() => ({
       items: [] as WorkspaceItemRecord[],
@@ -160,6 +166,13 @@ export async function handleGetWorkspaceSummary(ctx: GetSummaryContext) {
     safeRunQuery<{ data: any[] | null }>(lifecycleActQuery, { data: [] }),
     safeRunQuery<{ data: any[] | null }>(memoQuery, { data: [] }),
   ]);
+  const wsTruncated = wsResRaw.items.length > CANONICAL_IM_FETCH_LIMITS.workspaceItems;
+  const wsRes = {
+    ...wsResRaw,
+    items: wsTruncated
+      ? wsResRaw.items.slice(0, CANONICAL_IM_FETCH_LIMITS.workspaceItems)
+      : wsResRaw.items,
+  };
 
   const mergedActivityEvents = (() => {
     const seenIds = new Set<string>();
@@ -182,7 +195,11 @@ export async function handleGetWorkspaceSummary(ctx: GetSummaryContext) {
     return combined;
   })();
 
-  const buildings = [...(bldRes?.data || [])];
+  const rawBuildings = [...(bldRes?.data || [])];
+  const buildingsTruncated = rawBuildings.length > CANONICAL_IM_FETCH_LIMITS.buildings;
+  const buildings = buildingsTruncated
+    ? rawBuildings.slice(0, CANONICAL_IM_FETCH_LIMITS.buildings)
+    : rawBuildings;
   if (targetId && isUuid(targetId) && !buildings.some((b) => b.id === targetId)) {
     const check = await assertBuildingOwner(supabase, targetId, userId, {
       allowAdmin: true,
@@ -203,7 +220,15 @@ export async function handleGetWorkspaceSummary(ctx: GetSummaryContext) {
     }
   }
 
-  const buildingIds = buildings.map((b) => b.id);
+  const buildingIds = Array.from(
+    new Set([
+      ...buildings.map((b) => b.id),
+      ...wsRes.items
+        .filter((it) => !it.deletedAt && it.status !== "archived")
+        .map((it) => (typeof it.buildingId === "string" ? it.buildingId.trim() : ""))
+        .filter((id) => Boolean(id) && isUuid(id)),
+    ])
+  );
   let docQuery: any =
     buildingIds.length > 0 && supabase && typeof supabase.from === "function"
       ? supabase
@@ -218,10 +243,14 @@ export async function handleGetWorkspaceSummary(ctx: GetSummaryContext) {
   }
   if (docQuery && typeof docQuery.neq === "function") docQuery = docQuery.neq("status", "archived");
   if (docQuery && typeof docQuery.order === "function") docQuery = docQuery.order("created_at", { ascending: false });
-  if (docQuery && typeof docQuery.limit === "function") docQuery = docQuery.limit(120);
+  if (docQuery && typeof docQuery.limit === "function") {
+    docQuery = docQuery.limit(CANONICAL_IM_FETCH_LIMITS.documents + 1);
+  }
 
   const docsDataRes = await safeRunQuery<{ data: any[] | null }>(docQuery, { data: [] });
-  const docs = (docsDataRes?.data || []) as any[];
+  const rawDocs = (docsDataRes?.data || []) as any[];
+  const docsTruncated = rawDocs.length > CANONICAL_IM_FETCH_LIMITS.documents;
+  const docs = docsTruncated ? rawDocs.slice(0, CANONICAL_IM_FETCH_LIMITS.documents) : rawDocs;
 
   // Map legacy buildings -> dealcards
   const dealcards: Array<Record<string, any>> = buildings.map((b) => {
@@ -394,9 +423,22 @@ export async function handleGetWorkspaceSummary(ctx: GetSummaryContext) {
   const activeWsDealAliases = new Set<string>();
   const activeWsDealUpdatedMs = new Map<string, number>();
   const activeWsImAliases = new Set<string>();
+  const activeWsImUpdatedMs = new Map<string, number>();
   for (const wsIt of wsRes.items) {
     if (wsIt.status === "archived" || wsIt.deletedAt) continue;
-    const aliases = [wsIt.id, wsIt.buildingId, wsIt.legacyId].filter((v): v is string => Boolean(v));
+    const payloadObj = (wsIt.draftPayload || {}) as Record<string, any>;
+    const innerIm = (
+      payloadObj.imItem && typeof payloadObj.imItem === "object"
+        ? payloadObj.imItem
+        : payloadObj
+    ) as Record<string, any>;
+    const innerImId = typeof innerIm.id === "string" ? innerIm.id.trim() : "";
+    const aliases = [
+      wsIt.id,
+      wsIt.buildingId,
+      wsIt.legacyId,
+      wsIt.kind === "im" ? innerImId : "",
+    ].filter((v): v is string => Boolean(v));
     const updMs = new Date(wsIt.updatedAt || 0).getTime();
     if (wsIt.kind === "dealcard") {
       for (const a of aliases) {
@@ -405,7 +447,11 @@ export async function handleGetWorkspaceSummary(ctx: GetSummaryContext) {
         if (updMs > prevMs) activeWsDealUpdatedMs.set(a, updMs);
       }
     } else if (wsIt.kind === "im") {
-      aliases.forEach((a) => activeWsImAliases.add(a));
+      for (const a of aliases) {
+        activeWsImAliases.add(a);
+        const prevMs = activeWsImUpdatedMs.get(a) ?? 0;
+        if (updMs > prevMs) activeWsImUpdatedMs.set(a, updMs);
+      }
     }
   }
   for (const wsIt of wsRes.items) {
@@ -483,11 +529,29 @@ export async function handleGetWorkspaceSummary(ctx: GetSummaryContext) {
       continue;
     }
     if (act.event_type === "im_deleted" && imKey) {
+      const actMs = new Date(act.created_at || 0).getTime();
       const strippedImKey = imKey.replace(/^im-/i, "");
       if (!restoredOrActiveImIds.has(imKey) && !restoredOrActiveImIds.has(strippedImKey)) {
-        deletedImIds.add(imKey);
-        if (strippedImKey && strippedImKey !== imKey) deletedImIds.add(strippedImKey);
-        if (bId && bId !== userId) deletedImIds.add(bId);
+        const metaImId = typeof meta.im_id === "string" ? meta.im_id.trim() : "";
+        const targetAliases =
+          metaImId && metaImId !== bId
+            ? [
+                imKey,
+                ...(strippedImKey && strippedImKey !== imKey ? [strippedImKey] : []),
+                ...(bId && bId !== userId && !activeWsImAliases.has(bId) ? [bId] : []),
+              ]
+            : [
+                imKey,
+                ...(strippedImKey && strippedImKey !== imKey ? [strippedImKey] : []),
+                ...(bId && bId !== userId ? [bId] : []),
+              ];
+        for (const alias of targetAliases) {
+          const activeWsMs = activeWsImUpdatedMs.get(alias);
+          if (typeof activeWsMs === "number" && actMs > 0 && activeWsMs > actMs + 2000) {
+            continue;
+          }
+          deletedImIds.add(alias);
+        }
       }
       continue;
     }
@@ -589,10 +653,30 @@ export async function handleGetWorkspaceSummary(ctx: GetSummaryContext) {
   const memPairingByBuilding = getUserMap(memoMem.pairingByUserBuilding, userId);
 
   const pairedMemoRowByBuilding = new Map<string, { id: string; memoText: string; routingType?: string }>();
-  const unconvertedMemoMap = new Map<string, UnconvertedMemoItem>();
+  const unconvertedMemoMap = new Map<
+    string,
+    UnconvertedMemoItem & { clientRequestKey?: string; ownerUserId?: string }
+  >();
+  const promotedTempMemoIds = new Set<string>();
+  const requestKeyByCanonicalMemoId = new Map<string, string>();
+  for (const act of mergedActivityEvents) {
+    if (act.event_type !== "unconverted_memo_saved") continue;
+    const meta = (act.metadata as Record<string, unknown>) || {};
+    const mId = String(meta.memo_id || act.entity_id || "").trim();
+    const tempId = typeof meta.temp_memo_id === "string" ? meta.temp_memo_id.trim() : "";
+    const reqKey =
+      typeof meta.client_request_key === "string" ? meta.client_request_key.trim() : "";
+    if (mId && isUuid(mId)) {
+      if (tempId && tempId !== mId) promotedTempMemoIds.add(tempId);
+      if (reqKey && !requestKeyByCanonicalMemoId.has(mId)) {
+        requestKeyByCanonicalMemoId.set(mId, reqKey);
+      }
+    }
+  }
 
   for (const m of (memoRes?.data || []) as any[]) {
     if (!m?.id || typeof m.memo_text !== "string") continue;
+    if (m.user_id !== undefined && m.user_id !== null && String(m.user_id) !== userId) continue;
     const mId = String(m.id);
     if (actDeletedMemoIds.has(mId) || memDeletedMemos.has(mId)) continue;
     const pairedTag = Array.isArray(m.tags)
@@ -613,27 +697,50 @@ export async function handleGetWorkspaceSummary(ctx: GetSummaryContext) {
         });
       }
     } else if (m.status !== "converted") {
+      const reqKey = requestKeyByCanonicalMemoId.get(mId);
       unconvertedMemoMap.set(mId, {
         id: mId,
+        ownerUserId: userId,
         memoText: m.memo_text,
         routingType: String(m.routing_type || "new_deal"),
         routingSummary: m.routing_summary || null,
         createdAt: m.created_at || new Date().toISOString(),
         updatedAt: m.updated_at || null,
         isPinned: Boolean(m.is_pinned),
+        ...(reqKey ? { clientRequestKey: reqKey } : {}),
       });
     }
   }
 
   for (const [mId, item] of actUnconvertedMemos.entries()) {
+    if (promotedTempMemoIds.has(mId)) continue;
     if (actDeletedMemoIds.has(mId) || memDeletedMemos.has(mId)) continue;
     if (actConvertedMemoToBuilding.has(mId) || memConvertedMap.has(mId)) continue;
-    if (!unconvertedMemoMap.has(mId)) unconvertedMemoMap.set(mId, item);
+    if (!unconvertedMemoMap.has(mId)) {
+      const reqKey = requestKeyByCanonicalMemoId.get(mId);
+      unconvertedMemoMap.set(mId, {
+        ...item,
+        ownerUserId: userId,
+        ...(reqKey ? { clientRequestKey: reqKey } : {}),
+      });
+    }
   }
   for (const [mId, item] of memUnconverted.entries()) {
+    if (promotedTempMemoIds.has(mId)) continue;
     if (actDeletedMemoIds.has(mId) || memDeletedMemos.has(mId)) continue;
     if (actConvertedMemoToBuilding.has(mId) || memConvertedMap.has(mId)) continue;
-    unconvertedMemoMap.set(mId, item);
+    const prev = unconvertedMemoMap.get(mId);
+    const memWithReq = item as UnconvertedMemoItem & {
+      clientRequestKey?: string;
+      ownerUserId?: string;
+    };
+    const reqKey =
+      memWithReq.clientRequestKey || prev?.clientRequestKey || requestKeyByCanonicalMemoId.get(mId);
+    unconvertedMemoMap.set(mId, {
+      ...item,
+      ownerUserId: userId,
+      ...(reqKey ? { clientRequestKey: reqKey } : {}),
+    });
   }
   const unconvertedMemos = Array.from(unconvertedMemoMap.values()).sort((a, b) => {
     const pinDiff = (b.isPinned ? 1 : 0) - (a.isPinned ? 1 : 0);
@@ -804,48 +911,55 @@ export async function handleGetWorkspaceSummary(ctx: GetSummaryContext) {
     imList.unshift(mergedIm);
   }
 
-  // Authoritative canonical workspace_items overlay for IMs (overrides older activity_events snapshots)
+  // Authoritative canonical workspace_items overlay for IMs (overrides older activity_events snapshots
+  // while preserving distinct sibling workspace IM documents sharing one buildingId — C05-2)
   for (const wsItem of [...wsRes.items].reverse()) {
     if (wsItem.status === "archived" || wsItem.deletedAt) continue;
     if (wsItem.kind === "im") {
       try {
+        const payloadObj = (wsItem.draftPayload || {}) as Record<string, any>;
+        const innerIm = (
+          payloadObj.imItem && typeof payloadObj.imItem === "object"
+            ? payloadObj.imItem
+            : payloadObj
+        ) as Record<string, any>;
+        const targetImDocId = String(innerIm.id || wsItem.legacyId || wsItem.id).trim();
+        const shieldedSiblings: ImSummaryItem[] = [];
+        for (let i = imList.length - 1; i >= 0; i--) {
+          const existing = imList[i];
+          if (
+            existing.canonicalId &&
+            existing.canonicalId !== wsItem.id &&
+            existing.id !== targetImDocId
+          ) {
+            shieldedSiblings.unshift(existing);
+            imList.splice(i, 1);
+          }
+        }
         mergeWorkspaceIm(wsItem, imList, brokerProfile);
+        if (shieldedSiblings.length > 0) {
+          imList.push(...shieldedSiblings);
+        }
       } catch (err) {
         console.warn("[workspace/summary] skipping malformed im item:", wsItem.id, err);
       }
     }
   }
 
-  const seenImIds = new Set<string>();
-  const seenImBldKeys = new Set<string>();
-  const finalImList = imList.filter((im) => {
-    const idTrim = String(im.id || "").trim();
-    const bldTrim = String(im.buildingId || "").trim();
-    const canonicalTrim = String(im.canonicalId || "").trim();
-    const legacyTrim = String(im.legacyId || "").trim();
-    if (/^im-doc-0[1-3]$/.test(idTrim) || /^im-doc-0[1-3]$/.test(legacyTrim)) {
-      return false;
-    }
-    if (
-      (idTrim && deletedImIds.has(idTrim)) ||
-      (bldTrim && deletedImIds.has(bldTrim)) ||
-      (legacyTrim && deletedImIds.has(legacyTrim)) ||
-      (canonicalTrim && deletedImIds.has(canonicalTrim))
-    ) {
-      return false;
-    }
-    if (idTrim) {
-      if (seenImIds.has(idTrim)) return false;
-      seenImIds.add(idTrim);
-    }
-    // Preserve distinct workspace IM items (unique canonicalId) sharing one buildingId;
-    // only deduplicate legacy/synthetic items without distinct canonicalIds.
-    if (bldTrim && isUuid(bldTrim) && !canonicalTrim) {
-      if (seenImBldKeys.has(bldTrim)) return false;
-      seenImBldKeys.add(bldTrim);
-    }
-    return true;
+  const taggedImCandidates = imList.map((im) => ({
+    ...im,
+    source: (im.canonicalId ? "workspace_item" : "document_object") as
+      | "workspace_item"
+      | "document_object",
+  }));
+  const canonicalImReps = selectCanonicalImRepresentatives(taggedImCandidates, deletedImIds, {
+    activeOwnerId: isAdmin ? null : userId,
   });
+  const finalImList: ImSummaryItem[] = canonicalImReps.map(({ source: _src, ...rest }) => {
+    void _src;
+    return rest as ImSummaryItem;
+  });
+  const imTruncated = Boolean(buildingsTruncated || wsTruncated || docsTruncated);
 
   // Never allow demo seeds in real production
   const cleanDealcards = isRealProductionRuntime()
@@ -903,6 +1017,7 @@ export async function handleGetWorkspaceSummary(ctx: GetSummaryContext) {
     unconvertedMemos,
     imList: finalImList,
     ims: finalImList,
+    imTruncated,
     brokerProfile,
     ...(missingTarget ? { missingTarget } : {}),
   };

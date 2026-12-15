@@ -1007,13 +1007,19 @@ describe("Live Follow-up Wave 2 Track B: W01 / W05 / W08 / W09 / W11", () => {
       <RentRollGrid rows={contractRows} onChange={vi.fn()} />
     );
     expect(gridHtml).toContain("기본 정보");
-    expect(gridHtml).toContain("계약 확인 4/5호실 (미확인 1호실)");
+    expect(gridHtml).toContain("상태 확인 4/5호실 (미확인 1호실)");
+    expect(gridHtml).toContain("집계 계약 3건");
+    expect(gridHtml).toContain("임대 금액 미입력 0호실");
+    expect(gridHtml).not.toContain("계약 확인");
     expect(gridHtml).toContain("확인분 월합계");
 
     const mobileHtml = renderToStaticMarkup(
       <MobileRentRollCards rows={contractRows} onChange={vi.fn()} />
     );
-    expect(mobileHtml).toContain("계약 확인 4/5호실 (미확인 1호실)");
+    expect(mobileHtml).toContain("상태 확인 4/5호실 (미확인 1호실)");
+    expect(mobileHtml).toContain("집계 계약 3건");
+    expect(mobileHtml).toContain("임대 금액 미입력 0호실");
+    expect(mobileHtml).not.toContain("계약 확인");
     expect(mobileHtml).toContain("확인분 월합계");
 
     const readinessHtml = renderToStaticMarkup(

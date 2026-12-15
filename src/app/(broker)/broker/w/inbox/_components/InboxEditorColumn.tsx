@@ -28,11 +28,163 @@ import {
   getInboxThreadDisplayTitle,
   isAnonymousViewerThread,
   isValidCallPhone,
+  matchesInboxThreadFilter,
   stripInternalTestPrefix,
 } from "./inbox-types";
 import type { BrokerActionQueueItem } from "@/domain/inbox/action-queue";
 
+// UX-11: 기존 "전체 고객 보기" 버튼을 "고객·열람 전체 보기"(filter=all)로 통일하고 단위 분리 요약 추가
 const EMAIL_VALID_RE = /^[^\s@<>()[\]\\,;:\s]+@[^\s@<>()[\]\\,;:\s]+\.[^\s@<>()[\]\\,;:\s]{2,}$/;
+
+export interface PendingGateEligibility {
+  canApprove: boolean;
+  hasVerifiedTarget: boolean;
+  hasVerifiedBuilding: boolean;
+  hasVerifiedMaterial: boolean;
+  hasVerifiedPermission: boolean;
+  blockCode:
+    | "none"
+    | "missing_building"
+    | "missing_material"
+    | "invalid_target"
+    | "permission_mismatch";
+  blockMessage: string | null;
+}
+
+export function evaluatePendingGateEligibility(
+  thread: InboxThreadItem | null | undefined,
+  options: {
+    inventory?: ReadonlyArray<BrokerInventoryDeal>;
+    buildingContextId?: string | null;
+    permissionBlocked?: boolean;
+    allowRejectedReapprove?: boolean;
+  } = {},
+): PendingGateEligibility {
+  if (!thread) {
+    return {
+      canApprove: false,
+      hasVerifiedTarget: false,
+      hasVerifiedBuilding: false,
+      hasVerifiedMaterial: false,
+      hasVerifiedPermission: false,
+      blockCode: "invalid_target",
+      blockMessage: "요청 고객 정보가 확인되지 않아 승인할 수 없어요",
+    };
+  }
+
+  const cleanBuildingId = (thread.buildingId || "").trim();
+  const cleanPendingBuildingTitle = stripInternalTestPrefix(
+    (thread.buildingTitle || "").trim(),
+  );
+  const hasVerifiedBuilding =
+    Boolean(cleanBuildingId) &&
+    Boolean(cleanPendingBuildingTitle) &&
+    cleanPendingBuildingTitle !== "매물" &&
+    cleanPendingBuildingTitle !== "요청 매물" &&
+    cleanPendingBuildingTitle !== "관심 매물 미지정" &&
+    !cleanPendingBuildingTitle.includes("삭제된 매물");
+
+  const cleanRequesterName = stripInternalTestPrefix(
+    (thread.clientName || "").trim(),
+  );
+  const inquiryRecordsMatch =
+    !Array.isArray(thread.inquiryRecords) ||
+    thread.inquiryRecords.length === 0 ||
+    thread.inquiryRecords.some(
+      (rec) =>
+        !rec?.buildingId?.trim() || rec.buildingId.trim() === cleanBuildingId,
+    );
+  const hasVerifiedTarget =
+    !isAnonymousViewerThread(thread) &&
+    !thread.id.startsWith("view_") &&
+    !thread.id.startsWith("sub_") &&
+    Boolean(cleanRequesterName) &&
+    !/^(?:익명\s*열람객|미확인\s*열람객|열람객|이름\s*미입력\s*고객)$/i.test(
+      cleanRequesterName,
+    ) &&
+    inquiryRecordsMatch;
+
+  const matchedDeal = options.inventory?.find(
+    (d) => (d.buildingId || "").trim() === cleanBuildingId,
+  );
+  const hasVerifiedMaterial =
+    hasVerifiedBuilding &&
+    thread.hasIm !== false &&
+    matchedDeal?.hasIm !== false &&
+    matchedDeal?.isDeleted !== true &&
+    matchedDeal?.status !== "deleted";
+
+  const cleanContextBuildingId = (options.buildingContextId || "").trim();
+  const statusMatches = options.allowRejectedReapprove
+    ? (thread.status === "pending_gate" || thread.gateStatus === "rejected") &&
+      thread.gateStatus !== "approved"
+    : thread.status === "pending_gate" &&
+      thread.gateStatus !== "approved" &&
+      thread.gateStatus !== "rejected";
+  const scopeMatches =
+    !cleanContextBuildingId || cleanContextBuildingId === cleanBuildingId;
+  const hasVerifiedPermission =
+    statusMatches && scopeMatches && !options.permissionBlocked;
+
+  if (!hasVerifiedBuilding) {
+    return {
+      canApprove: false,
+      hasVerifiedTarget,
+      hasVerifiedBuilding,
+      hasVerifiedMaterial,
+      hasVerifiedPermission,
+      blockCode: "missing_building",
+      blockMessage:
+        "연결된 매물이 확인되지 않아 바로 승인할 수 없어요 · 먼저 매물을 확인해 주세요",
+    };
+  }
+  if (!hasVerifiedTarget) {
+    return {
+      canApprove: false,
+      hasVerifiedTarget,
+      hasVerifiedBuilding,
+      hasVerifiedMaterial,
+      hasVerifiedPermission,
+      blockCode: "invalid_target",
+      blockMessage:
+        "요청 고객과 대상 매물 정보가 일치하지 않아 바로 승인할 수 없어요",
+    };
+  }
+  if (!hasVerifiedMaterial) {
+    return {
+      canApprove: false,
+      hasVerifiedTarget,
+      hasVerifiedBuilding,
+      hasVerifiedMaterial,
+      hasVerifiedPermission,
+      blockCode: "missing_material",
+      blockMessage:
+        "요청된 매물의 제안서(IM) 자료가 준비되지 않아 바로 승인할 수 없어요 · 먼저 제안서를 확인해 주세요",
+    };
+  }
+  if (!hasVerifiedPermission) {
+    return {
+      canApprove: false,
+      hasVerifiedTarget,
+      hasVerifiedBuilding,
+      hasVerifiedMaterial,
+      hasVerifiedPermission,
+      blockCode: "permission_mismatch",
+      blockMessage:
+        "요청 매물의 접근 권한 또는 선택 범위가 일치하지 않아 승인할 수 없어요",
+    };
+  }
+
+  return {
+    canApprove: true,
+    hasVerifiedTarget: true,
+    hasVerifiedBuilding: true,
+    hasVerifiedMaterial: true,
+    hasVerifiedPermission: true,
+    blockCode: "none",
+    blockMessage: null,
+  };
+}
 
 function formatBasisLabel(basis?: string | null, gateStatus?: string): string {
   if (basis === "im_request" || gateStatus === "pending") return "IM 열람 요청";
@@ -58,6 +210,9 @@ export interface InboxEditorColumnProps {
     anonymousViewCount?: number;
   } | null;
   editionContext?: { id?: string; label?: string } | null;
+  hasActiveScopeRestriction?: boolean;
+  inventory?: ReadonlyArray<BrokerInventoryDeal>;
+  permissionBlocked?: boolean;
   onClearFilterContext?: () => void;
   onViewBuildingAnonymous?: () => void;
   onShowAllSubscribers?: () => void;
@@ -124,6 +279,9 @@ export function InboxEditorColumn({
   hasAnyThreads = false,
   buildingContext = null,
   editionContext = null,
+  hasActiveScopeRestriction = false,
+  inventory = [],
+  permissionBlocked = false,
   onClearFilterContext,
   onViewBuildingAnonymous,
   onShowAllSubscribers,
@@ -240,6 +398,43 @@ export function InboxEditorColumn({
         activeThread.openCount > 0 ||
         (activeThread.focusedSections && activeThread.focusedSections.length > 0))
   );
+  const unarchivedAllThreads = React.useMemo(
+    () => allThreads.filter((t) => !t.isArchived),
+    [allThreads],
+  );
+  const totalRegisteredCount = React.useMemo(
+    () =>
+      unarchivedAllThreads.filter((t) =>
+        matchesInboxThreadFilter(t, "registered", ""),
+      ).length,
+    [unarchivedAllThreads],
+  );
+  const totalAnonymousCount = React.useMemo(
+    () =>
+      unarchivedAllThreads.filter((t) =>
+        matchesInboxThreadFilter(t, "anonymous", ""),
+      ).length,
+    [unarchivedAllThreads],
+  );
+  const pendingGateEligibility = React.useMemo(
+    () =>
+      evaluatePendingGateEligibility(activeThread, {
+        inventory,
+        buildingContextId: buildingContext?.id,
+        permissionBlocked,
+      }),
+    [activeThread, inventory, buildingContext?.id, permissionBlocked],
+  );
+  const reapproveGateEligibility = React.useMemo(
+    () =>
+      evaluatePendingGateEligibility(activeThread, {
+        inventory,
+        buildingContextId: buildingContext?.id,
+        permissionBlocked,
+        allowRejectedReapprove: true,
+      }),
+    [activeThread, inventory, buildingContext?.id, permissionBlocked],
+  );
 
   return (
     <div
@@ -264,13 +459,21 @@ export function InboxEditorColumn({
           </h2>
           <p className="mt-2 text-base text-[#515154]">
             {editionContext && (editionContext.id || editionContext.label)
-              ? "이 호에서 확인된 뉴스레터 열람 기록이 아직 없습니다. 필요하시면 전체 구독 고객 보기로 전환해 주세요."
+              ? "이 호에서 확인된 뉴스레터 열람 기록이 아직 없습니다. 전체 구독 고객 보기 또는 고객·열람 전체 보기로 전환해 주세요."
               : buildingContext && buildingContext.id
               ? "다른 매물이나 고객에게 잘못 발송되지 않도록 선택된 매물 범위가 비어 있을 때는 발송 창을 숨깁니다."
               : hasAnyThreads
               ? "딜카드·IM 전용 링크 발송과 승인 응대를 바로 시작할 수 있어요."
               : "아직 들어온 자료 요청이 없어요. 고객 목록에서 단골 매수인을 등록하거나 명단을 불러오면 전용 링크 발송을 바로 시작할 수 있어요."}
           </p>
+          {unarchivedAllThreads.length > 0 && (
+            <p
+              data-testid="inbox-editor-unit-summary"
+              className="mt-2 text-sm font-semibold text-[#475569]"
+            >
+              등록 고객 {totalRegisteredCount}명 · 익명 열람 {totalAnonymousCount}건
+            </p>
+          )}
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
             {buildingContext &&
               buildingContext.id &&
@@ -297,16 +500,17 @@ export function InboxEditorColumn({
                 전체 구독 고객 보기
               </button>
             )}
-            {(buildingContext?.id || editionContext) && onClearFilterContext && (
-              <button
-                type="button"
-                data-testid="inbox-editor-clear-filter-btn"
-                onClick={onClearFilterContext}
-                className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-[#CBD5E1] bg-white px-4 py-2 text-sm font-bold text-[#334155] hover:bg-slate-50 cursor-pointer"
-              >
-                전체 고객 보기
-              </button>
-            )}
+            {(Boolean(buildingContext?.id) || Boolean(editionContext) || hasActiveScopeRestriction) &&
+              onClearFilterContext && (
+                <button
+                  type="button"
+                  data-testid="inbox-editor-clear-filter-btn"
+                  onClick={onClearFilterContext}
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-[#CBD5E1] bg-white px-4 py-2 text-sm font-bold text-[#334155] hover:bg-slate-50 cursor-pointer"
+                >
+                  고객·열람 전체 보기
+                </button>
+              )}
             <button
               type="button"
               data-testid="inbox-empty-open-list-btn"
@@ -436,14 +640,20 @@ export function InboxEditorColumn({
               <button
                 type="button"
                 data-testid="inbox-primary-action-cta"
-                disabled={Boolean(busyAction)}
+                disabled={
+                  Boolean(busyAction) ||
+                  (actionQueueItem.reason === "pending_gate" && !pendingGateEligibility.canApprove)
+                }
                 onClick={() => {
                   if (actionQueueItem.reason === "pending_gate") {
+                    if (!pendingGateEligibility.canApprove) return;
                     const approveBtn = document.querySelector<HTMLButtonElement>(
                       '[data-testid="approve-gate-primary-btn"]',
                     );
-                    if (approveBtn && !approveBtn.disabled) {
-                      approveBtn.click();
+                    if (approveBtn) {
+                      if (!approveBtn.disabled) {
+                        approveBtn.click();
+                      }
                       return;
                     }
                     onApproveAndSendIm(activeThread);
@@ -725,20 +935,16 @@ export function InboxEditorColumn({
             )}
           </EditorSectionCard>
 
-          {/* 조건부 긴급 액션 카드 (승인 대기 / 링크 잠김 / 요청 거절됨) */}
-          {(activeThread.status === "pending_gate" ||
-            activeThread.status === "revoked" ||
-            activeThread.gateStatus === "rejected") && (
+          {/* 조건부 긴급 액션 카드 (승인 대기 / 링크 잠김 / 요청 거절됨) — 익명 열람에는 노출하지 않음 (C11-4) */}
+          {!isAnon &&
+            (activeThread.status === "pending_gate" ||
+              activeThread.status === "revoked" ||
+              activeThread.gateStatus === "rejected") && (
             <div data-testid="inbox-tab-panel-todo" className="space-y-3">
               {activeThread.status === "pending_gate" ? (() => {
                 const cleanPendingBuildingTitle = stripInternalTestPrefix(
                   (activeThread.buildingTitle || "").trim(),
                 );
-                const hasVerifiedPendingBuilding =
-                  Boolean(activeThread.buildingId?.trim()) &&
-                  Boolean(cleanPendingBuildingTitle) &&
-                  cleanPendingBuildingTitle !== "매물" &&
-                  cleanPendingBuildingTitle !== "요청 매물";
                 return (
                 <div
                   data-testid="inbox-pending-gate-card"
@@ -779,20 +985,30 @@ export function InboxEditorColumn({
                     {cleanPendingBuildingTitle || "매물 미연결"} ·{" "}
                     {formatHumanListTime(activeThread.lastActivityAt || activeThread.updatedAt)}
                   </div>
-                  {!hasVerifiedPendingBuilding && (
+                  {!pendingGateEligibility.hasVerifiedBuilding ? (
                     <p
                       data-testid="inbox-pending-missing-building-guard"
                       className="rounded-md border border-rose-300 bg-rose-50 px-3 py-2 text-sm font-bold text-[#991B1B] break-keep"
                     >
                       연결된 매물이 확인되지 않아 바로 승인할 수 없어요 · 먼저 매물을 확인해 주세요
                     </p>
-                  )}
+                  ) : !pendingGateEligibility.canApprove && pendingGateEligibility.blockMessage ? (
+                    <p
+                      data-testid="inbox-pending-approval-guard"
+                      className="rounded-md border border-rose-300 bg-rose-50 px-3 py-2 text-sm font-bold text-[#991B1B] break-keep"
+                    >
+                      {pendingGateEligibility.blockMessage}
+                    </p>
+                  ) : null}
                   <div className="flex flex-wrap items-center gap-3">
                     <button
                       type="button"
                       data-testid="approve-gate-primary-btn"
-                      disabled={Boolean(busyAction) || !hasVerifiedPendingBuilding}
-                      onClick={() => onApproveAndSendIm(activeThread)}
+                      disabled={Boolean(busyAction) || !pendingGateEligibility.canApprove}
+                      onClick={() => {
+                        if (!pendingGateEligibility.canApprove) return;
+                        onApproveAndSendIm(activeThread);
+                      }}
                       className="inline-flex min-h-[48px] flex-1 min-w-[180px] items-center justify-center rounded-md bg-[#047857] hover:bg-emerald-800 px-5 py-2.5 text-base font-bold text-white transition disabled:opacity-50 cursor-pointer"
                     >
                       {busyAction === `approve:${activeThread.id}`
@@ -811,7 +1027,7 @@ export function InboxEditorColumn({
                   </div>
                   <p
                     data-testid="inbox-pending-reject-reassurance"
-                    className="text-sm font-medium text-[#64748B] break-keep"
+                    className="text-sm font-medium text-[#475569] break-keep"
                   >
                     거절해도 고객에게 자동 알림이 가지 않으며, 나중에 다시 승인할 수 있어요.
                   </p>
@@ -861,8 +1077,11 @@ export function InboxEditorColumn({
                   <button
                     type="button"
                     data-testid="inbox-todo-reapprove-btn"
-                    disabled={Boolean(busyAction)}
-                    onClick={() => onApproveAndSendIm(activeThread)}
+                    disabled={Boolean(busyAction) || !reapproveGateEligibility.canApprove}
+                    onClick={() => {
+                      if (!reapproveGateEligibility.canApprove) return;
+                      onApproveAndSendIm(activeThread);
+                    }}
                     className="inline-flex min-h-[48px] w-full items-center justify-center rounded-md bg-[#047857] hover:bg-emerald-800 px-5 py-2.5 text-base font-bold text-white transition disabled:opacity-50 cursor-pointer"
                   >
                     {busyAction === `approve:${activeThread.id}`
@@ -1400,18 +1619,17 @@ export function InboxEditorColumn({
             );
             if (!isAnon) return outboundSectionCard;
             return (
-              <details
-                data-testid="inbox-anon-outbound-disclosure"
-                className="rounded-lg border border-[#CBD5E1] bg-white"
+              <div
+                data-testid="inbox-anon-no-outbound-card"
+                className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-4 py-3.5 text-sm text-[#334155] space-y-1"
               >
-                <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-2 px-4 py-2.5 text-sm font-bold text-[#334155] hover:bg-slate-50">
-                  <span>연락처를 먼저 등록해야 보낼 수 있어요 · 문구만 미리 작성하려면 펼치기</span>
-                  <span aria-hidden="true">▾</span>
-                </summary>
-                <div className="border-t border-[#E2E8F0] p-3">
-                  {outboundSectionCard}
-                </div>
-              </details>
+                <p className="font-bold text-[#1D1D1F]">
+                  개인별 자료 발송 · 전용 링크 잠금 비활성
+                </p>
+                <p className="leading-relaxed break-keep">
+                  익명 열람 기록은 특정 고객이 확인되지 않은 반응이므로 개인별 메시지 발송이나 고객 전용 링크 잠금을 제공하지 않습니다. 실제 문의나 통화가 확인된 경우에만 고객 연결 후 안내를 보낼 수 있습니다.
+                </p>
+              </div>
             );
           })()}
         </>

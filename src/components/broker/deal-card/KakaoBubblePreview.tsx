@@ -23,7 +23,10 @@ import { POSTIT_TONE_STYLES } from '@/components/broker/deal-card/Card4ConfirmCa
 import { DealCardLineText } from '@/components/broker/deal-card/DealCardLineText';
 import { PreviewEditableUnit } from '@/components/workspace/preview-sync/PreviewEditableUnit';
 import { normalizePriceBandInput } from '@/lib/deal-card/price-band';
-import { projectPublicDealCardDisplay } from '@/lib/deal-card/readiness';
+import {
+  projectPublicDealCardDisplay,
+  splitSemanticAreaRangeLabel,
+} from '@/lib/deal-card/readiness';
 import { TERMS } from '@/lib/ux/lexicon';
 
 export type DealCardPreviewViewFilter = 'all' | 'bubble' | 'detail';
@@ -165,6 +168,7 @@ export function KakaoBubblePreview({
   const useText = publicDisplay.use || '—';
   const resolvedArea = publicDisplay.area;
   const areaText = resolvedArea || '—';
+  const areaParts = splitSemanticAreaRangeLabel(resolvedArea);
   const priceText = publicDisplay.priceBand || normalizePriceBandInput(card4.priceBand) || '—';
   const cleanBrokerName = brokerName?.trim() || '중개사 프로필 미설정';
   const hasConfiguredBroker =
@@ -309,19 +313,41 @@ export function KakaoBubblePreview({
                   badgeText="✎"
                   activeBadgeText="편집"
                   testId="og-quadrant-area"
-                  className="flex items-center justify-center p-2 border-r border-slate-700/80 text-center"
+                  className="min-w-0 flex items-center justify-center p-2 border-r border-slate-700/80 text-center"
                 >
-                  <span className="font-black text-slate-100 leading-tight text-base break-keep">
-                    {areaText}
+                  <span
+                    className={`font-black text-slate-100 leading-tight tabular-nums break-keep ${
+                      areaParts.secondaryLine ? 'text-[15px]' : 'text-base'
+                    }`}
+                  >
+                    {areaParts.secondaryLine ? (
+                      <>
+                        <span className="block">{areaParts.primaryLine}</span>{' '}
+                        <span className="block">{areaParts.secondaryLine}</span>
+                      </>
+                    ) : (
+                      areaText
+                    )}
                   </span>
                 </PreviewEditableUnit>
               ) : (
                 <div
                   data-testid="og-quadrant-area"
-                  className="flex items-center justify-center p-2 border-r border-slate-700/80 text-center"
+                  className="min-w-0 flex items-center justify-center p-2 border-r border-slate-700/80 text-center"
                 >
-                  <span className="font-black text-slate-100 leading-tight text-base break-keep">
-                    {areaText}
+                  <span
+                    className={`font-black text-slate-100 leading-tight tabular-nums break-keep ${
+                      areaParts.secondaryLine ? 'text-[15px]' : 'text-base'
+                    }`}
+                  >
+                    {areaParts.secondaryLine ? (
+                      <>
+                        <span className="block">{areaParts.primaryLine}</span>{' '}
+                        <span className="block">{areaParts.secondaryLine}</span>
+                      </>
+                    ) : (
+                      areaText
+                    )}
                   </span>
                 </div>
               )}
@@ -337,18 +363,18 @@ export function KakaoBubblePreview({
                   badgeText="✎"
                   activeBadgeText="편집"
                   testId="og-quadrant-price"
-                  className="flex items-center justify-center p-2 text-center"
+                  className="min-w-0 flex items-center justify-center p-2 text-center"
                 >
-                  <span className="font-black text-amber-400 leading-tight text-base break-keep">
+                  <span className="font-black text-amber-400 leading-tight text-base tabular-nums break-keep whitespace-nowrap">
                     {priceText}
                   </span>
                 </PreviewEditableUnit>
               ) : (
                 <div
                   data-testid="og-quadrant-price"
-                  className="flex items-center justify-center p-2 text-center"
+                  className="min-w-0 flex items-center justify-center p-2 text-center"
                 >
-                  <span className="font-black text-amber-400 leading-tight text-base break-keep">
+                  <span className="font-black text-amber-400 leading-tight text-base tabular-nums break-keep whitespace-nowrap">
                     {priceText}
                   </span>
                 </div>
@@ -412,27 +438,43 @@ export function KakaoBubblePreview({
           >
             {/* Compact 4-Item Summary Strip at top of detail view */}
             <div className="rounded-xl bg-white border border-slate-200 p-3.5 space-y-2.5 shadow-2xs">
-              <div className="grid grid-cols-2 gap-2 text-center text-[14px] font-extrabold">
-                <div className="flex items-center justify-center py-2 px-1.5 rounded-lg bg-[#F3F2EE] border border-slate-200 text-slate-900 whitespace-nowrap">
+              <div className="grid grid-cols-2 gap-2 text-center text-sm font-extrabold">
+                <div
+                  data-testid="dealcard-detail-region-chip"
+                  className="min-w-0 flex items-center justify-center py-2 px-2 rounded-lg bg-[#F3F2EE] border border-slate-200 text-slate-900 leading-snug break-keep"
+                >
                   {regionText}
                 </div>
-                <div className="flex items-center justify-center py-2 px-1.5 rounded-lg bg-sky-50 border border-sky-200 text-sky-900 whitespace-nowrap">
+                <div
+                  data-testid="dealcard-detail-use-chip"
+                  className="min-w-0 flex items-center justify-center py-2 px-2 rounded-lg bg-sky-50 border border-sky-200 text-sky-900 leading-snug break-keep"
+                >
                   {useText}
                 </div>
                 {resolvedArea ? (
                   <div
                     data-testid="dealcard-detail-area-chip"
-                    className="flex items-center justify-center py-2 px-1.5 rounded-lg bg-[#F3F2EE] border border-slate-200 text-slate-800 whitespace-nowrap"
+                    className={`min-w-0 flex items-center justify-center py-2 px-2 rounded-lg bg-[#F3F2EE] border border-slate-200 text-slate-800 leading-snug tabular-nums break-keep ${
+                      areaParts.isCompoundRange ? 'col-span-2' : ''
+                    }`}
                   >
-                    {resolvedArea}
+                    {areaParts.secondaryLine ? (
+                      <span className="inline-block text-center">
+                        <span className="block">{areaParts.primaryLine}</span>{' '}
+                        <span className="block">{areaParts.secondaryLine}</span>
+                      </span>
+                    ) : (
+                      <span>{resolvedArea}</span>
+                    )}
                   </div>
                 ) : null}
                 <div
-                  className={`flex items-center justify-center py-2 px-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-950 whitespace-nowrap ${
-                    resolvedArea ? '' : 'col-span-2'
+                  data-testid="dealcard-detail-price-chip"
+                  className={`min-w-0 flex items-center justify-center py-2 px-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-950 leading-snug tabular-nums break-keep whitespace-nowrap ${
+                    !resolvedArea || areaParts.isCompoundRange ? 'col-span-2' : ''
                   }`}
                 >
-                  {priceText}
+                  <span>{priceText}</span>
                 </div>
               </div>
               <DealCardLineText
@@ -450,7 +492,8 @@ export function KakaoBubblePreview({
               </span>
 
               {([0, 1, 2] as const).map((idx) => {
-                const ptTitle = repairDealCardLine(card4.points[idx] || '') || '—';
+                const ptTitle =
+                  repairDealCardLine(publicDisplay.points[idx] || card4.points[idx] || '') || '—';
                 const toneKey: DealCardPointTone = card4.pointTones?.[idx] || DEFAULT_TONES[idx];
                 const toneStyle = POSTIT_TONE_STYLES[toneKey] || POSTIT_TONE_STYLES.amber;
 

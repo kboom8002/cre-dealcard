@@ -72,6 +72,364 @@ function repoErrorResponse(err: unknown) {
   );
 }
 
+const PROD_MEMO_REQUEST_KEY_CACHE = new Map<string, Map<string, string>>();
+const IN_FLIGHT_MEMO_SAVE_BY_USER_KEY = new Map<
+  string,
+  Promise<{ canonicalId?: string }>
+>();
+
+function getMemoRequestKeyMapForUser(userId: string): Map<string, string> {
+  if (isWorkspaceMemoryEnabled()) {
+    const memoMem = getWorkspaceMemoMemory() as unknown as {
+      __ux02MemoIdByRequestKeyByUser?: Map<string, Map<string, string>>;
+    };
+    if (!memoMem.__ux02MemoIdByRequestKeyByUser) {
+      memoMem.__ux02MemoIdByRequestKeyByUser = new Map();
+    }
+    return getUserMap(memoMem.__ux02MemoIdByRequestKeyByUser, userId);
+  }
+  let userMap = PROD_MEMO_REQUEST_KEY_CACHE.get(userId);
+  if (!userMap) {
+    if (PROD_MEMO_REQUEST_KEY_CACHE.size > 200) {
+      const oldestUser = PROD_MEMO_REQUEST_KEY_CACHE.keys().next().value;
+      if (oldestUser) PROD_MEMO_REQUEST_KEY_CACHE.delete(oldestUser);
+    }
+    userMap = new Map();
+    PROD_MEMO_REQUEST_KEY_CACHE.set(userId, userMap);
+  }
+  if (userMap.size > 300) {
+    const oldestKey = userMap.keys().next().value;
+    if (oldestKey) userMap.delete(oldestKey);
+  }
+  return userMap;
+}
+
+async function findCanonicalMemoIdByRequestKey(
+  supabase: ReturnType<typeof createServiceClient>,
+  userId: string,
+  clientRequestKey: string
+): Promise<string | null> {
+  if (!clientRequestKey) return null;
+  const cached = getMemoRequestKeyMapForUser(userId).get(clientRequestKey);
+  if (cached && isUuid(cached)) {
+    return cached;
+  }
+  if (!supabase || typeof supabase.from !== "function") return null;
+  try {
+    let q: any = supabase
+      .from("activity_events")
+      .select("entity_id, metadata, created_at")
+      .eq("actor_id", userId);
+    if (q && typeof q.eq === "function") {
+      q = q.eq("event_type", "unconverted_memo_saved");
+    } else if (q && typeof q.in === "function") {
+      q = q.in("event_type", ["unconverted_memo_saved"]);
+    }
+    if (q && typeof q.order === "function") {
+      q = q.order("created_at", { ascending: false });
+    }
+    if (q && typeof q.limit === "function") {
+      q = q.limit(50);
+    }
+    const res = q && typeof q.then === "function" ? await q : null;
+    const rows = Array.isArray(res?.data) ? res.data : [];
+    for (const row of rows) {
+      const meta =
+        row && typeof row.metadata === "object" && row.metadata
+          ? (row.metadata as Record<string, unknown>)
+          : null;
+      if (!meta || meta.client_request_key !== clientRequestKey) continue;
+      const candidate = String(meta.memo_id || row.entity_id || "").trim();
+      if (isUuid(candidate)) {
+        getMemoRequestKeyMapForUser(userId).set(clientRequestKey, candidate);
+        return candidate;
+      }
+    }
+  } catch {
+    // Non-fatal; primary broker_memos write verification remains authoritative
+  }
+  return null;
+}
+
+type BrokerMemoPrimaryWriteResult =
+  | {
+      ok: true;
+      canonicalId: string;
+      createdAt: string;
+      updatedAt: string;
+      deduplicated: boolean;
+    }
+  | {
+      ok: false;
+      status: number;
+      code: string;
+      error: string;
+    };
+
+async function persistConfirmedBrokerMemo(params: {
+  supabase: ReturnType<typeof createServiceClient>;
+  userId: string;
+  incomingMemoId: string;
+  clientRequestKey: string;
+  rawMemoText: string;
+  routingType: string;
+  routingSummary: string;
+  nowIso: string;
+}): Promise<BrokerMemoPrimaryWriteResult> {
+  const {
+    supabase,
+    userId,
+    incomingMemoId,
+    clientRequestKey,
+    rawMemoText,
+    routingType,
+    routingSummary,
+    nowIso,
+  } = params;
+
+  if (!supabase || typeof supabase.from !== "function") {
+    return {
+      ok: false,
+      status: 503,
+      code: "MEMO_STORAGE_UNAVAILABLE",
+      error: "메모 저장소에 연결하지 못했습니다.",
+    };
+  }
+
+  try {
+    const explicitUuid = incomingMemoId && isUuid(incomingMemoId) ? incomingMemoId : "";
+    const idempotentUuid =
+      !explicitUuid && clientRequestKey
+        ? await findCanonicalMemoIdByRequestKey(supabase, userId, clientRequestKey)
+        : null;
+    const targetUuid = explicitUuid || idempotentUuid || "";
+
+    if (targetUuid) {
+      const selRes: any = await supabase
+        .from("broker_memos")
+        .select("id, user_id, created_at, updated_at")
+        .eq("id", targetUuid)
+        .maybeSingle();
+
+      if (selRes?.error) {
+        return {
+          ok: false,
+          status: 503,
+          code: "MEMO_DB_READ_FAILED",
+          error: "메모 저장소를 확인하지 못했습니다.",
+        };
+      }
+
+      const existingRow = selRes?.data as
+        | { id?: string; user_id?: string | null; created_at?: string; updated_at?: string }
+        | null
+        | undefined;
+
+      if (existingRow) {
+        if (
+          existingRow.user_id !== undefined &&
+          existingRow.user_id !== null &&
+          String(existingRow.user_id) !== userId
+        ) {
+          return {
+            ok: false,
+            status: 403,
+            code: "FORBIDDEN",
+            error: "다른 계정의 메모는 저장할 수 없습니다.",
+          };
+        }
+
+        let updQ: any = supabase
+          .from("broker_memos")
+          .update({
+            memo_text: rawMemoText,
+            routing_type: routingType,
+            routing_summary: routingSummary,
+            status: "saved",
+          })
+          .eq("id", targetUuid);
+        if (updQ && typeof updQ.eq === "function") {
+          updQ = updQ.eq("user_id", userId);
+        }
+
+        let updRow: any = null;
+        let updErr: any = null;
+        if (updQ && typeof updQ.select === "function") {
+          const selUpd = updQ.select("id, user_id, created_at, updated_at");
+          const r =
+            typeof selUpd?.maybeSingle === "function"
+              ? await selUpd.maybeSingle()
+              : typeof selUpd?.single === "function"
+              ? await selUpd.single()
+              : await selUpd;
+          updRow = Array.isArray(r?.data) ? r.data[0] : (r?.data ?? null);
+          updErr = r?.error ?? null;
+          if (!updErr && (!updRow || !updRow.id || !isUuid(String(updRow.id)))) {
+            return {
+              ok: false,
+              status: 503,
+              code: "MEMO_WRITE_UNCONFIRMED",
+              error: "메모 저장 결과를 확인하지 못했습니다.",
+            };
+          }
+          if (
+            !updErr &&
+            updRow?.user_id !== undefined &&
+            updRow?.user_id !== null &&
+            String(updRow.user_id) !== userId
+          ) {
+            return {
+              ok: false,
+              status: 403,
+              code: "FORBIDDEN",
+              error: "메모 소유자 정보가 일치하지 않습니다.",
+            };
+          }
+        } else {
+          const r = await updQ;
+          updErr = r?.error ?? null;
+          if (!updErr && r?.count === 0) {
+            return {
+              ok: false,
+              status: 503,
+              code: "MEMO_WRITE_UNCONFIRMED",
+              error: "수정된 메모를 확인하지 못했습니다.",
+            };
+          }
+          updRow = r?.data ?? existingRow;
+        }
+
+        if (updErr) {
+          return {
+            ok: false,
+            status: 503,
+            code: "MEMO_DB_WRITE_FAILED",
+            error: "메모를 서버에 저장하지 못했습니다.",
+          };
+        }
+
+        const confirmedId = String(updRow?.id || existingRow.id || targetUuid).trim();
+        if (!isUuid(confirmedId)) {
+          return {
+            ok: false,
+            status: 503,
+            code: "MEMO_WRITE_UNCONFIRMED",
+            error: "서버 메모 정식 ID를 확인하지 못했습니다.",
+          };
+        }
+
+        return {
+          ok: true,
+          canonicalId: confirmedId,
+          createdAt:
+            typeof updRow?.created_at === "string" && updRow.created_at
+              ? updRow.created_at
+              : typeof existingRow.created_at === "string" && existingRow.created_at
+              ? existingRow.created_at
+              : nowIso,
+          updatedAt:
+            typeof updRow?.updated_at === "string" && updRow.updated_at
+              ? updRow.updated_at
+              : nowIso,
+          deduplicated: Boolean(idempotentUuid && !explicitUuid),
+        };
+      }
+
+      if (explicitUuid) {
+        return {
+          ok: false,
+          status: 404,
+          code: "MEMO_NOT_FOUND",
+          error: "대상 메모를 찾을 수 없습니다.",
+        };
+      }
+
+      if (clientRequestKey) {
+        getMemoRequestKeyMapForUser(userId).delete(clientRequestKey);
+      }
+    }
+
+    const insBase: any = supabase.from("broker_memos").insert({
+      user_id: userId,
+      memo_text: rawMemoText,
+      routing_type: routingType,
+      routing_summary: routingSummary,
+      status: "saved",
+    });
+
+    let insRow: any = null;
+    let insErr: any = null;
+    if (insBase && typeof insBase.select === "function") {
+      const selIns = insBase.select("id, user_id, created_at, updated_at");
+      const r =
+        typeof selIns?.maybeSingle === "function"
+          ? await selIns.maybeSingle()
+          : typeof selIns?.single === "function"
+          ? await selIns.single()
+          : await selIns;
+      insRow = Array.isArray(r?.data) ? r.data[0] : (r?.data ?? null);
+      insErr = r?.error ?? null;
+    } else {
+      const r = await insBase;
+      insRow = Array.isArray(r?.data) ? r.data[0] : (r?.data ?? null);
+      insErr = r?.error ?? null;
+    }
+
+    if (insErr) {
+      return {
+        ok: false,
+        status: 503,
+        code: "MEMO_DB_WRITE_FAILED",
+        error: "메모를 서버에 저장하지 못했습니다.",
+      };
+    }
+
+    const confirmedId = typeof insRow?.id === "string" ? insRow.id.trim() : "";
+    if (!confirmedId || !isUuid(confirmedId)) {
+      return {
+        ok: false,
+        status: 503,
+        code: "MEMO_WRITE_UNCONFIRMED",
+        error: "서버 메모 정식 ID를 확인하지 못했습니다.",
+      };
+    }
+
+    if (
+      insRow?.user_id !== undefined &&
+      insRow?.user_id !== null &&
+      String(insRow.user_id) !== userId
+    ) {
+      return {
+        ok: false,
+        status: 403,
+        code: "FORBIDDEN",
+        error: "메모 소유자 정보가 일치하지 않습니다.",
+      };
+    }
+
+    return {
+      ok: true,
+      canonicalId: confirmedId,
+      createdAt:
+        typeof insRow?.created_at === "string" && insRow.created_at
+          ? insRow.created_at
+          : nowIso,
+      updatedAt:
+        typeof insRow?.updated_at === "string" && insRow.updated_at
+          ? insRow.updated_at
+          : nowIso,
+      deduplicated: false,
+    };
+  } catch {
+    return {
+      ok: false,
+      status: 503,
+      code: "MEMO_DB_WRITE_FAILED",
+      error: "메모를 서버에 저장하지 못했습니다.",
+    };
+  }
+}
+
 export async function handleMemoOnlyActions(
   ctx: PatchContext
 ): Promise<NextResponse | null> {
@@ -83,7 +441,10 @@ export async function handleMemoOnlyActions(
   if (action === "save_memo_only") {
     const rawMemoText = typeof body?.memoText === "string" ? body.memoText : "";
     if (!rawMemoText.trim()) {
-      return NextResponse.json({ ok: false, error: "메모 내용을 입력해 주세요." }, { status: 400 });
+      return NextResponse.json(
+        { ok: false, persisted: false, error: "메모 내용을 입력해 주세요." },
+        { status: 400 }
+      );
     }
     const routingType =
       typeof body?.routingType === "string" && body.routingType.trim()
@@ -91,64 +452,94 @@ export async function handleMemoOnlyActions(
         : "new_deal";
     const routingSummary =
       typeof body?.routingSummary === "string" ? body.routingSummary.trim() : "";
-    const nowIso = new Date().toISOString();
-    let memoId =
+    const incomingMemoId =
       typeof body?.memoId === "string" && body.memoId.trim()
         ? body.memoId.trim()
-        : `memo-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        : "";
+    const explicitTempMemoId =
+      typeof body?.tempMemoId === "string" && body.tempMemoId.trim()
+        ? body.tempMemoId.trim()
+        : incomingMemoId && !isUuid(incomingMemoId)
+        ? incomingMemoId
+        : "";
+    const clientRequestKey =
+      typeof body?.clientRequestKey === "string" && body.clientRequestKey.trim()
+        ? body.clientRequestKey.trim().slice(0, 160)
+        : "";
+    const nowIso = new Date().toISOString();
 
-    try {
-      if (supabase && typeof supabase.from === "function") {
-        if (body?.memoId && isUuid(String(body.memoId))) {
-          const { data: existingRow } = await supabase
-            .from("broker_memos")
-            .select("id, user_id")
-            .eq("id", String(body.memoId))
-            .maybeSingle();
-          if (existingRow && existingRow.user_id === userId) {
-            await supabase
-              .from("broker_memos")
-              .update({
-                memo_text: rawMemoText,
-                routing_type: routingType,
-                routing_summary: routingSummary,
-                status: "saved",
-              })
-              .eq("id", String(body.memoId));
-            memoId = String(body.memoId);
-          }
-        } else {
-          const insQ = supabase.from("broker_memos").insert({
-            user_id: userId,
-            memo_text: rawMemoText,
-            routing_type: routingType,
-            routing_summary: routingSummary,
-            status: "saved",
-          }) as unknown as {
-            select?: (cols: string) => {
-              maybeSingle: () => Promise<{ data?: { id?: string } | null }>;
-            };
-          };
-          const { data: insRow } =
-            typeof insQ?.select === "function"
-              ? await insQ.select("id, created_at").maybeSingle()
-              : { data: null };
-          if (insRow?.id) memoId = String(insRow.id);
-        }
+    const inFlightKey = clientRequestKey ? `${userId}::${clientRequestKey}` : "";
+    if (inFlightKey) {
+      const priorInFlight = IN_FLIGHT_MEMO_SAVE_BY_USER_KEY.get(inFlightKey);
+      if (priorInFlight) {
+        await priorInFlight.catch(() => ({}));
       }
-    } catch {
-      // Fallback to activity_events
     }
 
-    const savedMemo: UnconvertedMemoItem = {
+    let resolveInFlight: ((val: { canonicalId?: string }) => void) | undefined;
+    if (inFlightKey) {
+      const lockPromise = new Promise<{ canonicalId?: string }>((resolve) => {
+        resolveInFlight = resolve;
+      });
+      IN_FLIGHT_MEMO_SAVE_BY_USER_KEY.set(inFlightKey, lockPromise);
+    }
+
+    let writeResult: BrokerMemoPrimaryWriteResult;
+    try {
+      writeResult = await persistConfirmedBrokerMemo({
+        supabase,
+        userId,
+        incomingMemoId,
+        clientRequestKey,
+        rawMemoText,
+        routingType,
+        routingSummary,
+        nowIso,
+      });
+      if (writeResult.ok && clientRequestKey) {
+        getMemoRequestKeyMapForUser(userId).set(clientRequestKey, writeResult.canonicalId);
+      }
+      if (resolveInFlight) {
+        resolveInFlight(writeResult.ok ? { canonicalId: writeResult.canonicalId } : {});
+      }
+    } finally {
+      if (inFlightKey) {
+        IN_FLIGHT_MEMO_SAVE_BY_USER_KEY.delete(inFlightKey);
+      }
+    }
+
+    if (!writeResult.ok) {
+      return NextResponse.json(
+        {
+          ok: false,
+          action: "save_memo_only",
+          persisted: false,
+          storageStatus: "unconfirmed",
+          code: writeResult.code,
+          error: writeResult.error,
+        },
+        { status: writeResult.status }
+      );
+    }
+
+    const memoId = writeResult.canonicalId;
+    const savedMemo: UnconvertedMemoItem & {
+      ownerUserId?: string;
+      clientRequestKey?: string;
+    } = {
       id: memoId,
+      ownerUserId: userId,
       memoText: rawMemoText,
       routingType,
       routingSummary: routingSummary || null,
-      createdAt: nowIso,
-      updatedAt: nowIso,
+      createdAt: writeResult.createdAt,
+      updatedAt: writeResult.updatedAt,
+      ...(clientRequestKey ? { clientRequestKey } : {}),
     };
     if (isWorkspaceMemoryEnabled()) {
+      if (explicitTempMemoId && explicitTempMemoId !== memoId) {
+        memUnconverted.delete(explicitTempMemoId);
+      }
       memDeletedMemos.delete(memoId);
       memUnconverted.set(memoId, savedMemo);
     }
@@ -158,16 +549,20 @@ export async function handleMemoOnlyActions(
         actor_id: userId,
         event_type: "unconverted_memo_saved",
         entity_type: "memo",
-        entity_id: isUuid(memoId) ? memoId : userId,
+        entity_id: memoId,
         metadata: {
           memo_id: memoId,
+          ...(explicitTempMemoId && explicitTempMemoId !== memoId
+            ? { temp_memo_id: explicitTempMemoId }
+            : {}),
+          ...(clientRequestKey ? { client_request_key: clientRequestKey } : {}),
           memo_text: rawMemoText,
           routing_type: routingType,
           routing_summary: routingSummary,
         },
       });
     } catch {
-      // Non-blocking
+      // Non-blocking audit event after primary broker_memos write succeeded
     }
 
     return NextResponse.json({
@@ -175,6 +570,9 @@ export async function handleMemoOnlyActions(
       action: "save_memo_only",
       memo: savedMemo,
       persisted: true,
+      savedAt: writeResult.updatedAt,
+      ...(writeResult.deduplicated ? { deduplicated: true } : {}),
+      ...(clientRequestKey ? { clientRequestKey } : {}),
     });
   }
 

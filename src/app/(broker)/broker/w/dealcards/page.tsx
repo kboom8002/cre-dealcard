@@ -23,7 +23,10 @@ import {
   resolvePublicDealCardArea,
   resolvePublicDealCardRegion,
 } from "@/lib/deal-card/readiness";
-import type { SelectiveMemoApplyPrompt } from "@/components/broker/deal-card/PairedMemoTopCard";
+import type {
+  MemoOnlyPersistenceBanner,
+  SelectiveMemoApplyPrompt,
+} from "@/components/broker/deal-card/PairedMemoTopCard";
 
 import {
   type PreSendPublishError,
@@ -65,6 +68,7 @@ import { copyText } from "@/lib/ux/clipboard";
 import { getSiteOrigin } from "@/lib/kakao/share";
 import { TERMS } from "@/lib/ux/lexicon";
 import {
+  LAST_ACTIVE_USER_KEY,
   extractWorkspaceResponseUserId,
   getLastActiveBrokerUserId,
   normalizeWorkspaceUserId,
@@ -72,6 +76,7 @@ import {
   readScopedWorkspaceJson,
   resolveBrowserBrokerUserId,
   syncActiveBrokerSessionStorage,
+  writeAndVerifyScopedWorkspaceJson,
   writeScopedWorkspaceJson,
 } from "@/lib/workspace/storage-namespace";
 import {
@@ -102,6 +107,39 @@ import {
 } from "@/components/broker/deal-card/KakaoBubblePreview";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MEMO_SAVE_CONFIRM_TIMEOUT_MS = 5000;
+
+type PersistedMemoSyncStatus = "idle" | "saving" | "saved" | "rejected" | "uncertain";
+
+type Ux02ScopedMemoItem = ScopedUnconvertedMemoItem & {
+  clientRequestKey?: string;
+  originTempId?: string;
+  editSeq?: number;
+  serverSyncStatus?: PersistedMemoSyncStatus;
+  serverSavedAt?: string | null;
+};
+
+interface LogicalMemoDraftMeta {
+  ownerKey: string;
+  originTempId: string;
+  clientRequestKey: string;
+  editSeq: number;
+  committedSeq: number;
+  canonicalId?: string;
+  createdAt: string;
+}
+
+interface ActiveMemoRuntimeState {
+  targetKey: string;
+  memoId: string;
+  originTempId: string;
+  ownerUserId: string | null;
+  clientRequestKey: string;
+  requestSeq: number;
+  deviceSaved: boolean;
+  serverPhase: PersistedMemoSyncStatus;
+  serverSavedAt: string | null;
+}
 
 type HydratedDealCardItem = BuildingListItem & {
   version?: number;
@@ -300,7 +338,12 @@ function DealCardsWorkspaceInner() {
   const [items, setItems] = useState<BuildingListItem[]>(() =>
     allowInitialDemoSeed() ? sortDealCardsNewestFirst(INITIAL_BUILDINGS) : []
   );
-  const [unconvertedMemos, setUnconvertedMemos] = useState<ScopedUnconvertedMemoItem[]>([]);
+  const [unconvertedMemos, setUnconvertedMemos] = useState<Ux02ScopedMemoItem[]>([]);
+  const [activeMemoRuntime, setActiveMemoRuntime] = useState<ActiveMemoRuntimeState | null>(null);
+  const [pendingMemoDeparture, setPendingMemoDeparture] = useState<{
+    label: string;
+    proceed: () => void;
+  } | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(
     () =>
       buildingIdParam ||
@@ -390,6 +433,87 @@ function DealCardsWorkspaceInner() {
   const hydratedUserIdRef = useRef<string | null>(currentUserIdRef.current);
   const itemsRef = useRef<BuildingListItem[]>(items);
   itemsRef.current = items;
+  const unconvertedMemosRef = useRef<Ux02ScopedMemoItem[]>(unconvertedMemos);
+  unconvertedMemosRef.current = unconvertedMemos;
+  const activeMemoRuntimeRef = useRef<ActiveMemoRuntimeState | null>(activeMemoRuntime);
+  activeMemoRuntimeRef.current = activeMemoRuntime;
+  const logicalMemoMetaByTargetRef = useRef<Map<string, LogicalMemoDraftMeta>>(new Map());
+  const promotedMemoTempToCanonicalRef = useRef<Map<string, string>>(new Map());
+  const committedSeqByRequestKeyRef = useRef<Map<string, number>>(new Map());
+  const latestAttemptByRequestKeyRef = useRef<Map<string, number>>(new Map());
+  const memoSaveAttemptSeqRef = useRef(0);
+  const memoConfirmTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
+  const memoDraftDeviceSavedByTargetRef = useRef<Map<string, boolean>>(new Map());
+  const memoUntouchedSinceSaveByTargetRef = useRef<Map<string, boolean>>(new Map());
+
+  const clearMemoConfirmTimers = useCallback(() => {
+    for (const timer of memoConfirmTimersRef.current) {
+      clearTimeout(timer);
+    }
+    memoConfirmTimersRef.current.clear();
+  }, []);
+
+  const resetMemoRuntimeForAccountSwitch = useCallback(() => {
+    clearMemoConfirmTimers();
+    logicalMemoMetaByTargetRef.current.clear();
+    promotedMemoTempToCanonicalRef.current.clear();
+    committedSeqByRequestKeyRef.current.clear();
+    latestAttemptByRequestKeyRef.current.clear();
+    memoDraftDeviceSavedByTargetRef.current.clear();
+    memoUntouchedSinceSaveByTargetRef.current.clear();
+    activeMemoRuntimeRef.current = null;
+    setActiveMemoRuntime(null);
+    setPendingMemoDeparture(null);
+  }, [clearMemoConfirmTimers]);
+
+  const getOrCreateLogicalMemoMeta = useCallback(
+    (
+      targetKey: string,
+      seedMemo: Ux02ScopedMemoItem | null | undefined,
+      ownerUid: string | null
+    ): LogicalMemoDraftMeta => {
+      const ownerKey = normalizeWorkspaceUserId(ownerUid) || "anon";
+      const existing = logicalMemoMetaByTargetRef.current.get(targetKey);
+      if (existing && existing.ownerKey === ownerKey) {
+        if (seedMemo?.id && UUID_RE.test(seedMemo.id) && !existing.canonicalId) {
+          existing.canonicalId = seedMemo.id;
+          logicalMemoMetaByTargetRef.current.set(seedMemo.id, existing);
+        }
+        return existing;
+      }
+      const originTempId =
+        seedMemo?.originTempId ||
+        (seedMemo?.id && !UUID_RE.test(seedMemo.id)
+          ? seedMemo.id
+          : `memo-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`);
+      const clientRequestKey =
+        seedMemo?.clientRequestKey || `mreq:${ownerKey}:${originTempId}`;
+      const canonicalId =
+        seedMemo?.id && UUID_RE.test(seedMemo.id)
+          ? seedMemo.id
+          : promotedMemoTempToCanonicalRef.current.get(originTempId);
+      const editSeq =
+        typeof seedMemo?.editSeq === "number" && seedMemo.editSeq > 0
+          ? seedMemo.editSeq
+          : 1;
+      const meta: LogicalMemoDraftMeta = {
+        ownerKey,
+        originTempId,
+        clientRequestKey,
+        editSeq,
+        committedSeq: seedMemo?.serverSyncStatus === "saved" ? editSeq : 0,
+        ...(canonicalId ? { canonicalId } : {}),
+        createdAt: seedMemo?.createdAt || new Date().toISOString(),
+      };
+      logicalMemoMetaByTargetRef.current.set(targetKey, meta);
+      logicalMemoMetaByTargetRef.current.set(originTempId, meta);
+      if (canonicalId) {
+        logicalMemoMetaByTargetRef.current.set(canonicalId, meta);
+      }
+      return meta;
+    },
+    []
+  );
 
   const persistItems = useCallback(
     (nextItems: BuildingListItem[], explicitUserId?: string | null) => {
@@ -405,7 +529,7 @@ function DealCardsWorkspaceInner() {
   );
 
   const persistUnconvertedMemos = useCallback(
-    (nextMemos: ScopedUnconvertedMemoItem[], explicitUserId?: string | null) => {
+    (nextMemos: Ux02ScopedMemoItem[], explicitUserId?: string | null) => {
       const uid = normalizeWorkspaceUserId(
         explicitUserId !== undefined ? explicitUserId : currentUserIdRef.current
       );
@@ -413,6 +537,106 @@ function DealCardsWorkspaceInner() {
         ? nextMemos.map((m) => (m.ownerUserId ? m : { ...m, ownerUserId: uid }))
         : nextMemos;
       writeScopedWorkspaceJson(UNCONVERTED_MEMO_STORAGE_KEY, uid, stamped);
+    },
+    []
+  );
+
+  const persistAndVerifyUnconvertedMemos = useCallback(
+    (
+      nextMemos: Ux02ScopedMemoItem[],
+      explicitUserId: string | null | undefined,
+      verifyTarget: { id: string; memoText: string; editSeq?: number }
+    ): boolean => {
+      const uid = normalizeWorkspaceUserId(
+        explicitUserId !== undefined ? explicitUserId : currentUserIdRef.current
+      );
+      const stamped = uid
+        ? nextMemos.map((m) => ({ ...m, ownerUserId: uid }))
+        : nextMemos;
+      const res = writeAndVerifyScopedWorkspaceJson<Ux02ScopedMemoItem[]>(
+        UNCONVERTED_MEMO_STORAGE_KEY,
+        uid,
+        stamped,
+        (readBack) =>
+          Array.isArray(readBack) &&
+          readBack.some(
+            (entry) =>
+              entry &&
+              entry.id === verifyTarget.id &&
+              entry.memoText === verifyTarget.memoText &&
+              (verifyTarget.editSeq === undefined || entry.editSeq === verifyTarget.editSeq) &&
+              (!uid || entry.ownerUserId === uid)
+          )
+      );
+      return res.deviceSaved;
+    },
+    []
+  );
+
+  const mergeServerAndLocalUnconvertedMemos = useCallback(
+    (
+      rawServerMemos: UnconvertedMemoItem[],
+      baseLocalMemos: Ux02ScopedMemoItem[],
+      resolvedUid: string | null
+    ): {
+      mergedMemos: Ux02ScopedMemoItem[];
+      promotedTempToCanonical: Map<string, string>;
+    } => {
+      const promotedTempToCanonical = new Map<string, string>();
+      const srvMemos: Ux02ScopedMemoItem[] = rawServerMemos.map((raw) => {
+        const typed = raw as Ux02ScopedMemoItem;
+        const confirmedAt = typed.updatedAt || typed.createdAt || null;
+        return {
+          ...typed,
+          ...(resolvedUid ? { ownerUserId: resolvedUid } : {}),
+          serverSyncStatus: "saved",
+          serverSavedAt: confirmedAt,
+        };
+      });
+      const srvById = new Map<string, Ux02ScopedMemoItem>();
+      const srvByReqKey = new Map<string, Ux02ScopedMemoItem>();
+      for (const sm of srvMemos) {
+        srvById.set(sm.id, sm);
+        if (sm.clientRequestKey) {
+          srvByReqKey.set(sm.clientRequestKey, sm);
+        }
+      }
+
+      const localOnly: Ux02ScopedMemoItem[] = [];
+      for (const loc of baseLocalMemos) {
+        if (!loc) continue;
+        if (loc.ownerUserId && resolvedUid && loc.ownerUserId !== resolvedUid) {
+          continue;
+        }
+        const promotedViaRef =
+          promotedMemoTempToCanonicalRef.current.get(loc.id) ||
+          (loc.originTempId
+            ? promotedMemoTempToCanonicalRef.current.get(loc.originTempId)
+            : undefined);
+        if (promotedViaRef && srvById.has(promotedViaRef)) {
+          if (loc.id !== promotedViaRef) {
+            promotedTempToCanonical.set(loc.id, promotedViaRef);
+          }
+          continue;
+        }
+        if (loc.clientRequestKey && srvByReqKey.has(loc.clientRequestKey)) {
+          const matchedSrv = srvByReqKey.get(loc.clientRequestKey)!;
+          if (loc.id !== matchedSrv.id) {
+            promotedTempToCanonical.set(loc.id, matchedSrv.id);
+            promotedMemoTempToCanonicalRef.current.set(loc.id, matchedSrv.id);
+          }
+          continue;
+        }
+        if (srvById.has(loc.id)) {
+          continue;
+        }
+        localOnly.push(loc);
+      }
+
+      return {
+        mergedMemos: [...srvMemos, ...localOnly],
+        promotedTempToCanonical,
+      };
     },
     []
   );
@@ -526,10 +750,54 @@ function DealCardsWorkspaceInner() {
   resolvedActiveIdRef.current = resolvedActiveId;
   currentCard4Ref.current = effectiveCard4;
 
-  const selectDealCard = useCallback(
+  const shouldGuardUnsavedMemoDeparture = useCallback((): boolean => {
+    const activeMemoItem = selectedMemoOnly as Ux02ScopedMemoItem | null;
+    const curActiveDeal = resolvedActiveIdRef.current
+      ? itemsRef.current.find((it) => it.id === resolvedActiveIdRef.current) ?? null
+      : null;
+    const inCaptureOrMemoOnly = Boolean(
+      activeMemoItem || curActiveDeal?.awaitingMemoGeneration
+    );
+    if (!inCaptureOrMemoOnly) return false;
+
+    const liveText = activeMemoItem
+      ? activeMemoItem.memoText || ""
+      : curActiveDeal?.memoText || "";
+    if (!liveText.trim()) return false;
+
+    const runtime = activeMemoRuntimeRef.current;
+    const activeTargetKey = activeMemoItem?.id || curActiveDeal?.id || "";
+
+    // Case 1: Save attempted and device storage could NOT be verified while server is not confirmed
+    if (
+      runtime &&
+      (!activeTargetKey ||
+        runtime.targetKey === activeTargetKey ||
+        runtime.memoId === activeTargetKey ||
+        runtime.originTempId === activeTargetKey) &&
+      !runtime.deviceSaved &&
+      runtime.serverPhase !== "saved"
+    ) {
+      return true;
+    }
+
+    // Case 2: User typed edits in capture/memo-only mode that are not safely stored on device
+    if (activeTargetKey) {
+      const untouched = memoUntouchedSinceSaveByTargetRef.current.get(activeTargetKey);
+      const draftDeviceSaved = memoDraftDeviceSavedByTargetRef.current.get(activeTargetKey);
+      if (untouched === false && (draftDeviceSaved === false || !activeMemoItem)) {
+        return true;
+      }
+    }
+
+    return false;
+  }, [selectedMemoOnly]);
+
+  const executeSelectDealCard = useCallback(
     (nextId: string, options?: { syncUrl?: boolean }) => {
       if (!nextId) return;
       userInteractedRef.current = true;
+      setPendingMemoDeparture(null);
       setMissingTargetDismissed(false);
       setSelectiveApplyPrompt(null);
       setReturnToPreSendLabel(null);
@@ -546,9 +814,27 @@ function DealCardsWorkspaceInner() {
     [router]
   );
 
-  const selectUnconvertedMemo = useCallback(
+  const selectDealCard = useCallback(
+    (nextId: string, options?: { syncUrl?: boolean }) => {
+      if (!nextId) return;
+      const isSwitchingTarget =
+        selectedMemoOnly !== null || nextId !== resolvedActiveIdRef.current;
+      if (isSwitchingTarget && shouldGuardUnsavedMemoDeparture()) {
+        setPendingMemoDeparture({
+          label: "다른 매물로 이동",
+          proceed: () => executeSelectDealCard(nextId, options),
+        });
+        return;
+      }
+      executeSelectDealCard(nextId, options);
+    },
+    [executeSelectDealCard, selectedMemoOnly, shouldGuardUnsavedMemoDeparture]
+  );
+
+  const executeSelectUnconvertedMemo = useCallback(
     (memo: UnconvertedMemoItem) => {
       userInteractedRef.current = true;
+      setPendingMemoDeparture(null);
       setMissingTargetDismissed(false);
       setSelectiveApplyPrompt(null);
       setReturnToPreSendLabel(null);
@@ -564,12 +850,27 @@ function DealCardsWorkspaceInner() {
     [router]
   );
 
+  const selectUnconvertedMemo = useCallback(
+    (memo: UnconvertedMemoItem) => {
+      if (memo.id !== selectedMemoOnlyId && shouldGuardUnsavedMemoDeparture()) {
+        setPendingMemoDeparture({
+          label: "다른 메모로 이동",
+          proceed: () => executeSelectUnconvertedMemo(memo),
+        });
+        return;
+      }
+      executeSelectUnconvertedMemo(memo);
+    },
+    [executeSelectUnconvertedMemo, selectedMemoOnlyId, shouldGuardUnsavedMemoDeparture]
+  );
+
   useEffect(() => {
     const initialUid = currentUserIdRef.current;
     hydratedUserIdRef.current = initialUid;
 
+    let hydratedUnsyncedMemoId: string | null = null;
     try {
-      const parsedMemos = readScopedWorkspaceJson<ScopedUnconvertedMemoItem[]>(
+      const parsedMemos = readScopedWorkspaceJson<Ux02ScopedMemoItem[]>(
         UNCONVERTED_MEMO_STORAGE_KEY,
         initialUid,
         []
@@ -579,13 +880,21 @@ function DealCardsWorkspaceInner() {
           (m) => !(m?.ownerUserId && initialUid && m.ownerUserId !== initialUid)
         );
         if (ownedMemos.length > 0) {
+          unconvertedMemosRef.current = ownedMemos;
           setUnconvertedMemos(ownedMemos);
+          const firstUnsynced = ownedMemos.find(
+            (m) => m.serverSyncStatus === "rejected" || m.serverSyncStatus === "uncertain"
+          );
+          if (firstUnsynced) {
+            hydratedUnsyncedMemoId = firstUnsynced.id;
+          }
         }
       }
     } catch {
       // ignore
     }
 
+    let hasNonSampleOwnedLocalDealCard = false;
     try {
       const parsed = readScopedWorkspaceJson<BuildingListItem[]>(
         DEALCARDS_STORAGE_KEY,
@@ -595,6 +904,9 @@ function DealCardsWorkspaceInner() {
       if (Array.isArray(parsed) && parsed.length > 0) {
         const ownedLocal = parsed.filter(
           (it) => !(it?.ownerUserId && initialUid && it.ownerUserId !== initialUid)
+        );
+        hasNonSampleOwnedLocalDealCard = ownedLocal.some(
+          (it) => !INITIAL_IDS.has(it.id)
         );
         if (ownedLocal.length > 0 && !initialFreshParamRef.current) {
           const hydratedLocal = sortDealCardsNewestFirst(
@@ -635,6 +947,16 @@ function DealCardsWorkspaceInner() {
       // ignore storage error
     }
 
+    if (
+      hydratedUnsyncedMemoId &&
+      !initialBuildingIdParamRef.current &&
+      !initialMemoIdParamRef.current &&
+      !initialFreshParamRef.current &&
+      !hasNonSampleOwnedLocalDealCard
+    ) {
+      setSelectedMemoOnlyId(hydratedUnsyncedMemoId);
+    }
+
     const initQueryId = initialBuildingIdParamRef.current;
     const initMemoQueryId = initialMemoIdParamRef.current;
     const queryParams = new URLSearchParams();
@@ -669,10 +991,12 @@ function DealCardsWorkspaceInner() {
         setSummaryLoadError(null);
         if (data && "__unauthorized" in data && data.__unauthorized) {
           purgeWorkspaceClientStorage();
+          resetMemoRuntimeForAccountSwitch();
           currentUserIdRef.current = null;
           hydratedUserIdRef.current = null;
           userEditedIdsRef.current.clear();
           serverVersionByIdRef.current.clear();
+          unconvertedMemosRef.current = [];
           setUnconvertedMemos([]);
           const seedItems = allowInitialDemoSeed()
             ? sortDealCardsNewestFirst(INITIAL_BUILDINGS.map((it) => hydrateDealCardItem(it)))
@@ -707,14 +1031,16 @@ function DealCardsWorkspaceInner() {
           currentUserIdRef.current = resolvedUid;
           hydratedUserIdRef.current = resolvedUid;
           if (switchedAccount) {
+            resetMemoRuntimeForAccountSwitch();
             userEditedIdsRef.current.clear();
             userInteractedRef.current = false;
+            setSelectedMemoOnlyId(null);
           }
         }
 
         const scopedMemosForResolvedUser =
           switchedAccount || uidChangedSinceHydration
-            ? readScopedWorkspaceJson<ScopedUnconvertedMemoItem[]>(
+            ? readScopedWorkspaceJson<Ux02ScopedMemoItem[]>(
                 UNCONVERTED_MEMO_STORAGE_KEY,
                 resolvedUid,
                 []
@@ -791,26 +1117,49 @@ function DealCardsWorkspaceInner() {
               scopedMemosForResolvedUser !== null
                 ? scopedMemosForResolvedUser
                 : prevLocalMemos;
-            const srvMemos: ScopedUnconvertedMemoItem[] = (
-              data.unconvertedMemos as UnconvertedMemoItem[]
-            ).map((m) => (resolvedUid ? { ...m, ownerUserId: resolvedUid } : m));
-            const srvIds = new Set(srvMemos.map((m) => m.id));
-            const localOnly = baseLocalMemos.filter(
-              (m) =>
-                !srvIds.has(m.id) &&
-                !(m.ownerUserId && resolvedUid && m.ownerUserId !== resolvedUid)
-            );
-            const mergedMemos = [...srvMemos, ...localOnly];
+            const { mergedMemos, promotedTempToCanonical } =
+              mergeServerAndLocalUnconvertedMemos(
+                data.unconvertedMemos as UnconvertedMemoItem[],
+                baseLocalMemos,
+                resolvedUid
+              );
+            unconvertedMemosRef.current = mergedMemos;
             persistUnconvertedMemos(mergedMemos, resolvedUid);
+
+            const initMemoQuery = initialMemoIdParamRef.current;
+            const promotedInitQuery = initMemoQuery
+              ? promotedTempToCanonical.get(initMemoQuery) || initMemoQuery
+              : null;
             if (
-              initialMemoIdParamRef.current &&
-              mergedMemos.some((m) => m.id === initialMemoIdParamRef.current)
+              promotedInitQuery &&
+              mergedMemos.some((m) => m.id === promotedInitQuery)
             ) {
-              setSelectedMemoOnlyId(initialMemoIdParamRef.current);
+              setSelectedMemoOnlyId(promotedInitQuery);
+              if (initMemoQuery && promotedInitQuery !== initMemoQuery) {
+                router.replace(
+                  `/broker/w/dealcards?memoId=${encodeURIComponent(promotedInitQuery)}&tab=editor`
+                );
+              }
+            } else {
+              setSelectedMemoOnlyId((prevSel) => {
+                if (!prevSel) return prevSel;
+                const promotedSel = promotedTempToCanonical.get(prevSel);
+                if (promotedSel && mergedMemos.some((m) => m.id === promotedSel)) {
+                  router.replace(
+                    `/broker/w/dealcards?memoId=${encodeURIComponent(promotedSel)}&tab=editor`
+                  );
+                  return promotedSel;
+                }
+                if (switchedAccount && !mergedMemos.some((m) => m.id === prevSel)) {
+                  return null;
+                }
+                return prevSel;
+              });
             }
             return mergedMemos;
           });
         } else if (scopedMemosForResolvedUser !== null) {
+          unconvertedMemosRef.current = scopedMemosForResolvedUser;
           setUnconvertedMemos(scopedMemosForResolvedUser);
         }
 
@@ -1618,7 +1967,76 @@ function DealCardsWorkspaceInner() {
           setAccountIms(nextAccountIms);
         }
 
+        const syncResolvedUid =
+          extractWorkspaceResponseUserId(data) ??
+          (await resolveBrowserBrokerUserId()) ??
+          currentUserIdRef.current;
+        let switchedDuringSync = false;
+        if (syncResolvedUid && syncResolvedUid !== currentUserIdRef.current) {
+          syncActiveBrokerSessionStorage(syncResolvedUid);
+          resetMemoRuntimeForAccountSwitch();
+          currentUserIdRef.current = syncResolvedUid;
+          hydratedUserIdRef.current = syncResolvedUid;
+          userEditedIdsRef.current.clear();
+          serverVersionByIdRef.current.clear();
+          syncedServerIdsRef.current.clear();
+          setSyncedServerIds(new Set());
+          setSelectedMemoOnlyId(null);
+          switchedDuringSync = true;
+          const nextUserLocalItems = readScopedWorkspaceJson<BuildingListItem[]>(
+            DEALCARDS_STORAGE_KEY,
+            syncResolvedUid,
+            []
+          ).filter(
+            (it) =>
+              !(it?.ownerUserId && it.ownerUserId !== syncResolvedUid)
+          );
+          itemsRef.current = nextUserLocalItems;
+        }
+
         const uid = currentUserIdRef.current;
+        if (Array.isArray(data.unconvertedMemos)) {
+          setUnconvertedMemos((prevLocalMemos) => {
+            const baseLocal = switchedDuringSync
+              ? readScopedWorkspaceJson<Ux02ScopedMemoItem[]>(
+                  UNCONVERTED_MEMO_STORAGE_KEY,
+                  uid,
+                  []
+                ).filter((m) => !(m?.ownerUserId && uid && m.ownerUserId !== uid))
+              : prevLocalMemos;
+            const { mergedMemos, promotedTempToCanonical } =
+              mergeServerAndLocalUnconvertedMemos(
+                data.unconvertedMemos as UnconvertedMemoItem[],
+                baseLocal,
+                uid
+              );
+            unconvertedMemosRef.current = mergedMemos;
+            persistUnconvertedMemos(mergedMemos, uid);
+            setSelectedMemoOnlyId((prevSel) => {
+              if (!prevSel) return prevSel;
+              const promotedSel = promotedTempToCanonical.get(prevSel);
+              if (promotedSel && mergedMemos.some((m) => m.id === promotedSel)) {
+                router.replace(
+                  `/broker/w/dealcards?memoId=${encodeURIComponent(promotedSel)}&tab=editor`
+                );
+                return promotedSel;
+              }
+              if (switchedDuringSync && !mergedMemos.some((m) => m.id === prevSel)) {
+                return null;
+              }
+              return prevSel;
+            });
+            return mergedMemos;
+          });
+        } else if (switchedDuringSync) {
+          const nextUserMemos = readScopedWorkspaceJson<Ux02ScopedMemoItem[]>(
+            UNCONVERTED_MEMO_STORAGE_KEY,
+            uid,
+            []
+          ).filter((m) => !(m?.ownerUserId && uid && m.ownerUserId !== uid));
+          unconvertedMemosRef.current = nextUserMemos;
+          setUnconvertedMemos(nextUserMemos);
+        }
         const syncServerSavedAt: Record<string, string> = {};
         const serverAliasIds = new Set<string>();
         const serverAliasToCanonical = new Map<string, string>();
@@ -1791,7 +2209,14 @@ function DealCardsWorkspaceInner() {
         setIsManualSyncing(false);
       }
     },
-    [persistItems, showUndoToast]
+    [
+      mergeServerAndLocalUnconvertedMemos,
+      persistItems,
+      persistUnconvertedMemos,
+      resetMemoRuntimeForAccountSwitch,
+      router,
+      showUndoToast,
+    ]
   );
 
   useEffect(() => {
@@ -1835,8 +2260,93 @@ function DealCardsWorkspaceInner() {
       if (memoSaveTimerRef.current) {
         clearTimeout(memoSaveTimerRef.current);
       }
+      clearMemoConfirmTimers();
     };
-  }, []);
+  }, [clearMemoConfirmTimers]);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof document === "undefined") return;
+    const handleBeforeUnload = (ev: BeforeUnloadEvent) => {
+      if (!shouldGuardUnsavedMemoDeparture()) return;
+      ev.preventDefault();
+      ev.returnValue = "";
+    };
+    const handleAccountStorageSwitch = (ev: StorageEvent) => {
+      if (ev.key !== LAST_ACTIVE_USER_KEY) return;
+      const nextUid = normalizeWorkspaceUserId(ev.newValue);
+      if (nextUid === normalizeWorkspaceUserId(currentUserIdRef.current)) return;
+      resetMemoRuntimeForAccountSwitch();
+      currentUserIdRef.current = nextUid;
+      hydratedUserIdRef.current = nextUid;
+      userEditedIdsRef.current.clear();
+      serverVersionByIdRef.current.clear();
+      const nextMemos = readScopedWorkspaceJson<Ux02ScopedMemoItem[]>(
+        UNCONVERTED_MEMO_STORAGE_KEY,
+        nextUid,
+        []
+      ).filter((m) => !(m?.ownerUserId && nextUid && m.ownerUserId !== nextUid));
+      unconvertedMemosRef.current = nextMemos;
+      setUnconvertedMemos(nextMemos);
+      setSelectedMemoOnlyId(null);
+      const nextItems = readScopedWorkspaceJson<BuildingListItem[]>(
+        DEALCARDS_STORAGE_KEY,
+        nextUid,
+        []
+      ).filter((it) => !(it?.ownerUserId && nextUid && it.ownerUserId !== nextUid));
+      itemsRef.current = nextItems;
+      setItems(nextItems);
+    };
+    const handleCaptureNavClick = (ev: MouseEvent) => {
+      if (ev.defaultPrevented) return;
+      if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey || ev.button !== 0) return;
+      const targetEl = ev.target instanceof Element ? ev.target : null;
+      if (!targetEl) return;
+      if (targetEl.closest('[data-testid="memo-unsaved-departure-guard"]')) return;
+
+      const mobileListBtn = targetEl.closest<HTMLButtonElement>(
+        '[data-testid="ws-mobile-tab-list"]'
+      );
+      if (mobileListBtn && shouldGuardUnsavedMemoDeparture()) {
+        const runtime = activeMemoRuntimeRef.current;
+        const deviceDefinitelyFailed = Boolean(runtime && !runtime.deviceSaved);
+        if (deviceDefinitelyFailed) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          setPendingMemoDeparture({
+            label: "목록으로 이동",
+            proceed: () => {
+              mobileListBtn.click();
+            },
+          });
+          return;
+        }
+      }
+
+      const anchor = targetEl.closest<HTMLAnchorElement>("a[href]");
+      if (!anchor) return;
+      if (anchor.target === "_blank" || anchor.hasAttribute("download")) return;
+      const rawHref = anchor.getAttribute("href") || "";
+      if (!rawHref || rawHref.startsWith("#") || rawHref.startsWith("javascript:")) return;
+      if (!shouldGuardUnsavedMemoDeparture()) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      setPendingMemoDeparture({
+        label: "다른 화면으로 이동",
+        proceed: () => {
+          router.push(rawHref);
+        },
+      });
+    };
+
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    window.addEventListener("storage", handleAccountStorageSwitch);
+    document.addEventListener("click", handleCaptureNavClick, true);
+    return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+      window.removeEventListener("storage", handleAccountStorageSwitch);
+      document.removeEventListener("click", handleCaptureNavClick, true);
+    };
+  }, [resetMemoRuntimeForAccountSwitch, router, shouldGuardUnsavedMemoDeparture]);
 
   const handleCardChangeFor = useCallback(
     (
@@ -2023,19 +2533,59 @@ function DealCardsWorkspaceInner() {
     (nextText: string) => {
       const activeUid = currentUserIdRef.current;
       if (selectedMemoOnly) {
-        setUnconvertedMemos((prev) => {
-          const next = prev.map((m) =>
-            m.id === selectedMemoOnly.id
-              ? {
-                  ...m,
-                  ...(activeUid ? { ownerUserId: activeUid } : {}),
-                  memoText: nextText,
-                  updatedAt: new Date().toISOString(),
-                }
-              : m
-          );
-          persistUnconvertedMemos(next, activeUid);
-          return next;
+        const typedSelected = selectedMemoOnly as Ux02ScopedMemoItem;
+        const meta = getOrCreateLogicalMemoMeta(
+          typedSelected.id,
+          typedSelected,
+          activeUid
+        );
+        meta.editSeq += 1;
+        const nextSeq = meta.editSeq;
+        memoUntouchedSinceSaveByTargetRef.current.set(typedSelected.id, false);
+        const nowIso = new Date().toISOString();
+        const nextMemos = unconvertedMemosRef.current.map((m) =>
+          m.id === typedSelected.id
+            ? {
+                ...m,
+                ...(activeUid ? { ownerUserId: activeUid } : {}),
+                memoText: nextText,
+                updatedAt: nowIso,
+                editSeq: nextSeq,
+                clientRequestKey: m.clientRequestKey || meta.clientRequestKey,
+                originTempId: m.originTempId || meta.originTempId,
+                serverSyncStatus:
+                  m.serverSyncStatus === "saved" ? ("idle" as const) : m.serverSyncStatus,
+              }
+            : m
+        );
+        const verifiedDevice = persistAndVerifyUnconvertedMemos(nextMemos, activeUid, {
+          id: typedSelected.id,
+          memoText: nextText,
+          editSeq: nextSeq,
+        });
+        memoDraftDeviceSavedByTargetRef.current.set(typedSelected.id, verifiedDevice);
+        unconvertedMemosRef.current = nextMemos;
+        setUnconvertedMemos(nextMemos);
+        setActiveMemoRuntime((prev) => {
+          if (!prev) return prev;
+          if (
+            prev.memoId !== typedSelected.id &&
+            prev.targetKey !== typedSelected.id &&
+            prev.originTempId !== typedSelected.id
+          ) {
+            return prev;
+          }
+          if (prev.serverPhase === "saved") {
+            return {
+              ...prev,
+              deviceSaved: verifiedDevice,
+              serverPhase: "idle",
+            };
+          }
+          return {
+            ...prev,
+            deviceSaved: verifiedDevice,
+          };
         });
         return;
       }
@@ -2052,23 +2602,43 @@ function DealCardsWorkspaceInner() {
       const targetItem = itemsRef.current.find((it) => it.id === targetId);
       const isAwaiting = Boolean(targetItem?.awaitingMemoGeneration);
 
-      setItems((prev) => {
-        const nowIso = new Date().toISOString();
-        const next = prev.map((it) =>
-          it.id === targetId
-            ? ({
-                ...it,
-                ...(activeUid ? { ownerUserId: activeUid } : {}),
-                memoText: nextText,
-                updatedAt: nowIso,
-                updatedAtIso: nowIso,
-              } as BuildingListItem)
-            : it
+      if (isAwaiting) {
+        const meta = getOrCreateLogicalMemoMeta(targetId, null, activeUid);
+        meta.editSeq += 1;
+        memoUntouchedSinceSaveByTargetRef.current.set(targetId, false);
+      }
+
+      const nowIso = new Date().toISOString();
+      const nextDealItems = itemsRef.current.map((it) =>
+        it.id === targetId
+          ? ({
+              ...it,
+              ...(activeUid ? { ownerUserId: activeUid } : {}),
+              memoText: nextText,
+              updatedAt: nowIso,
+              updatedAtIso: nowIso,
+            } as BuildingListItem)
+          : it
+      );
+      itemsRef.current = nextDealItems;
+      if (isAwaiting) {
+        const uidNorm = normalizeWorkspaceUserId(activeUid);
+        const stampedItems = uidNorm
+          ? nextDealItems.map((it) => (it.ownerUserId ? it : { ...it, ownerUserId: uidNorm }))
+          : nextDealItems;
+        const verifiedDraft = writeAndVerifyScopedWorkspaceJson<BuildingListItem[]>(
+          DEALCARDS_STORAGE_KEY,
+          uidNorm,
+          stampedItems,
+          (readBack) =>
+            Array.isArray(readBack) &&
+            readBack.some((it) => it && it.id === targetId && it.memoText === nextText)
         );
-        itemsRef.current = next;
-        persistItems(next, activeUid);
-        return next;
-      });
+        memoDraftDeviceSavedByTargetRef.current.set(targetId, verifiedDraft.deviceSaved);
+      } else {
+        persistItems(nextDealItems, activeUid);
+      }
+      setItems(nextDealItems);
 
       if (!isAwaiting) {
         setMemoSaveStatus("saving");
@@ -2107,12 +2677,25 @@ function DealCardsWorkspaceInner() {
         }, 700);
       }
     },
-    [persistItems, persistUnconvertedMemos, selectedMemoOnly]
+    [
+      ensureDraftItemForActiveWorkspace,
+      getOrCreateLogicalMemoMeta,
+      persistAndVerifyUnconvertedMemos,
+      persistItems,
+      selectedMemoOnly,
+    ]
   );
 
   const handleGenerateFromMemo = useCallback(
     async (explicitMemoOverride?: UnconvertedMemoItem) => {
       const targetMemoOnly = explicitMemoOverride ?? selectedMemoOnly;
+      setPendingMemoDeparture(null);
+      if (targetMemoOnly) {
+        memoUntouchedSinceSaveByTargetRef.current.set(targetMemoOnly.id, true);
+      } else if (resolvedActiveIdRef.current) {
+        memoUntouchedSinceSaveByTargetRef.current.set(resolvedActiveIdRef.current, true);
+      }
+      setActiveMemoRuntime(null);
 
       if (targetMemoOnly) {
         const rawText = targetMemoOnly.memoText.trim();
@@ -2430,14 +3013,240 @@ function DealCardsWorkspaceInner() {
   );
 
   const handleSaveMemoOnly = useCallback(async () => {
-    const rawText = selectedMemoOnly
-      ? selectedMemoOnly.memoText.trim()
-      : (activeItem?.memoText || "").trim();
-    if (!rawText) return;
+    const targetMemo = selectedMemoOnly as Ux02ScopedMemoItem | null;
+    const sourceDraftId =
+      !targetMemo && activeItem?.awaitingMemoGeneration ? activeItem.id : null;
+    const rawMemoValue = targetMemo
+      ? targetMemo.memoText || ""
+      : activeItem?.memoText || "";
+    const trimmedMemo = rawMemoValue.trim();
+    if (!trimmedMemo) return;
 
+    // 1. Lock owner, temporary/canonical ID, edit sequence, and idempotent clientRequestKey up front
+    const lockedOwnerUserId = normalizeWorkspaceUserId(currentUserIdRef.current);
+    const ownerScopeKey = lockedOwnerUserId || "anon";
+    const targetKey = targetMemo?.id || sourceDraftId || "__capture__";
+    const meta = getOrCreateLogicalMemoMeta(targetKey, targetMemo, lockedOwnerUserId);
+    const requestSeq = Math.max(1, meta.editSeq);
+    const clientRequestKey = meta.clientRequestKey;
+    const scopedReqKey = `${ownerScopeKey}::${clientRequestKey}`;
+
+    const curRuntime = activeMemoRuntimeRef.current;
+    if (
+      curRuntime &&
+      curRuntime.serverPhase === "saving" &&
+      curRuntime.clientRequestKey === clientRequestKey &&
+      curRuntime.requestSeq === requestSeq &&
+      normalizeWorkspaceUserId(curRuntime.ownerUserId) === lockedOwnerUserId
+    ) {
+      // Prevent duplicate transmission of the exact same in-flight revision
+      return;
+    }
+
+    const attemptId = ++memoSaveAttemptSeqRef.current;
+    latestAttemptByRequestKeyRef.current.set(scopedReqKey, attemptId);
+
+    const knownCanonicalId =
+      (targetMemo?.id && UUID_RE.test(targetMemo.id) ? targetMemo.id : null) ||
+      (meta.canonicalId && UUID_RE.test(meta.canonicalId) ? meta.canonicalId : null) ||
+      promotedMemoTempToCanonicalRef.current.get(meta.originTempId) ||
+      null;
+    const effectiveLocalId = knownCanonicalId || targetMemo?.id || meta.originTempId;
+    const routingType = targetMemo?.routingType || "new_deal";
+    const routingSummary = targetMemo?.routingSummary ?? null;
+    const createdAtIso = targetMemo?.createdAt || meta.createdAt || new Date().toISOString();
     const nowIso = new Date().toISOString();
-    let memoId =
-      selectedMemoOnly?.id || `memo-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+
+    const replaceOrPrependMemo = (
+      list: Ux02ScopedMemoItem[],
+      replacement: Ux02ScopedMemoItem,
+      removeIds: ReadonlySet<string>
+    ): Ux02ScopedMemoItem[] => {
+      const next: Ux02ScopedMemoItem[] = [];
+      let inserted = false;
+      for (const item of list) {
+        const matchesAlias =
+          removeIds.has(item.id) ||
+          (Boolean(item.originTempId) && removeIds.has(item.originTempId!)) ||
+          (Boolean(item.clientRequestKey) && item.clientRequestKey === clientRequestKey);
+        if (matchesAlias) {
+          if (!inserted) {
+            next.push(replacement);
+            inserted = true;
+          }
+        } else {
+          next.push(item);
+        }
+      }
+      if (!inserted) {
+        next.unshift(replacement);
+      }
+      return next;
+    };
+
+    const aliasSetForLocal = new Set<string>([
+      effectiveLocalId,
+      meta.originTempId,
+      ...(knownCanonicalId ? [knownCanonicalId] : []),
+    ]);
+
+    // 2. Attempt verified device write BEFORE server response (never clear raw input on failure!)
+    const savingLocalEntry: Ux02ScopedMemoItem = {
+      id: effectiveLocalId,
+      ...(lockedOwnerUserId ? { ownerUserId: lockedOwnerUserId } : {}),
+      memoText: rawMemoValue,
+      routingType,
+      routingSummary,
+      createdAt: createdAtIso,
+      updatedAt: nowIso,
+      clientRequestKey,
+      originTempId: meta.originTempId,
+      editSeq: requestSeq,
+      serverSyncStatus: "saving",
+      serverSavedAt: targetMemo?.serverSavedAt ?? null,
+    };
+    const candidateLocalList = replaceOrPrependMemo(
+      unconvertedMemosRef.current,
+      savingLocalEntry,
+      aliasSetForLocal
+    );
+    const initialDeviceSaved = persistAndVerifyUnconvertedMemos(
+      candidateLocalList,
+      lockedOwnerUserId,
+      {
+        id: effectiveLocalId,
+        memoText: rawMemoValue,
+        editSeq: requestSeq,
+      }
+    );
+    memoDraftDeviceSavedByTargetRef.current.set(targetKey, initialDeviceSaved);
+    memoDraftDeviceSavedByTargetRef.current.set(effectiveLocalId, initialDeviceSaved);
+
+    if (initialDeviceSaved) {
+      memoUntouchedSinceSaveByTargetRef.current.set(targetKey, true);
+      memoUntouchedSinceSaveByTargetRef.current.set(effectiveLocalId, true);
+      unconvertedMemosRef.current = candidateLocalList;
+      setUnconvertedMemos(candidateLocalList);
+      logicalMemoMetaByTargetRef.current.set(effectiveLocalId, meta);
+
+      if (sourceDraftId && !INITIAL_IDS.has(sourceDraftId)) {
+        const remainingDeals = itemsRef.current.filter((it) => it.id !== sourceDraftId);
+        itemsRef.current = remainingDeals;
+        persistItems(remainingDeals, lockedOwnerUserId);
+        setItems(remainingDeals);
+        if (resolvedActiveIdRef.current === sourceDraftId) {
+          resolvedActiveIdRef.current = null;
+          setSelectedId(null);
+        }
+      }
+      setSelectedMemoOnlyId(effectiveLocalId);
+      router.replace(
+        `/broker/w/dealcards?memoId=${encodeURIComponent(effectiveLocalId)}&tab=editor`
+      );
+    }
+
+    const savingRuntime: ActiveMemoRuntimeState = {
+      targetKey: initialDeviceSaved ? effectiveLocalId : targetKey,
+      memoId: effectiveLocalId,
+      originTempId: meta.originTempId,
+      ownerUserId: lockedOwnerUserId,
+      clientRequestKey,
+      requestSeq,
+      deviceSaved: initialDeviceSaved,
+      serverPhase: "saving",
+      serverSavedAt: null,
+    };
+    activeMemoRuntimeRef.current = savingRuntime;
+    setActiveMemoRuntime(savingRuntime);
+
+    // Helper to read latest live text if user continues editing while request is in flight
+    const readLatestLiveText = (): string => {
+      const candidates = [
+        meta.canonicalId,
+        knownCanonicalId,
+        effectiveLocalId,
+        meta.originTempId,
+      ].filter((v): v is string => Boolean(v));
+      for (const cid of candidates) {
+        const foundMemo = unconvertedMemosRef.current.find((m) => m.id === cid);
+        if (foundMemo) return foundMemo.memoText;
+      }
+      if (sourceDraftId) {
+        const foundDraft = itemsRef.current.find((it) => it.id === sourceDraftId);
+        if (foundDraft && typeof foundDraft.memoText === "string") {
+          return foundDraft.memoText;
+        }
+      }
+      return rawMemoValue;
+    };
+
+    // 3. Arm client confirmation timer so a hung response transitions to honest "uncertain" state
+    let confirmTimedOut = false;
+    const confirmTimer = setTimeout(() => {
+      memoConfirmTimersRef.current.delete(confirmTimer);
+      confirmTimedOut = true;
+      if (normalizeWorkspaceUserId(currentUserIdRef.current) !== lockedOwnerUserId) {
+        return;
+      }
+      if (latestAttemptByRequestKeyRef.current.get(scopedReqKey) !== attemptId) {
+        return;
+      }
+      const committedSoFar = committedSeqByRequestKeyRef.current.get(scopedReqKey) ?? 0;
+      if (committedSoFar >= requestSeq) {
+        return;
+      }
+
+      const liveText = readLatestLiveText();
+      let verifiedDeviceOnTimeout = initialDeviceSaved;
+      if (initialDeviceSaved) {
+        const uncertainEntry: Ux02ScopedMemoItem = {
+          ...savingLocalEntry,
+          memoText: liveText,
+          editSeq: meta.editSeq,
+          updatedAt: new Date().toISOString(),
+          serverSyncStatus: "uncertain",
+        };
+        const uncertainList = replaceOrPrependMemo(
+          unconvertedMemosRef.current,
+          uncertainEntry,
+          aliasSetForLocal
+        );
+        verifiedDeviceOnTimeout = persistAndVerifyUnconvertedMemos(
+          uncertainList,
+          lockedOwnerUserId,
+          {
+            id: effectiveLocalId,
+            memoText: liveText,
+            editSeq: meta.editSeq,
+          }
+        );
+        if (verifiedDeviceOnTimeout) {
+          unconvertedMemosRef.current = uncertainList;
+          setUnconvertedMemos(uncertainList);
+        }
+      }
+
+      const uncertainRuntime: ActiveMemoRuntimeState = {
+        targetKey: verifiedDeviceOnTimeout ? effectiveLocalId : targetKey,
+        memoId: effectiveLocalId,
+        originTempId: meta.originTempId,
+        ownerUserId: lockedOwnerUserId,
+        clientRequestKey,
+        requestSeq,
+        deviceSaved: verifiedDeviceOnTimeout,
+        serverPhase: "uncertain",
+        serverSavedAt: null,
+      };
+      activeMemoRuntimeRef.current = uncertainRuntime;
+      setActiveMemoRuntime(uncertainRuntime);
+    }, MEMO_SAVE_CONFIRM_TIMEOUT_MS);
+    memoConfirmTimersRef.current.add(confirmTimer);
+
+    // 4. Execute PATCH and classify server response strictly
+    let outcome: "saved" | "rejected" | "uncertain" = "uncertain";
+    let confirmedCanonicalId: string | null = null;
+    let confirmedSavedAtIso: string | null = null;
+    let serverReturnedMemo: Record<string, unknown> | null = null;
 
     try {
       const res = await fetch("/api/broker/workspace/summary", {
@@ -2445,54 +3254,299 @@ function DealCardsWorkspaceInner() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "save_memo_only",
-          ...(selectedMemoOnly?.id ? { memoId: selectedMemoOnly.id } : {}),
-          memoText: rawText,
-          routingType: selectedMemoOnly?.routingType || "new_deal",
+          memoId: effectiveLocalId,
+          tempMemoId: meta.originTempId,
+          clientRequestKey,
+          memoText: trimmedMemo,
+          routingType,
+          ...(routingSummary ? { routingSummary } : {}),
         }),
       });
-      const json = await res.json().catch(() => null);
-      if (json?.memo?.id) {
-        memoId = String(json.memo.id);
+
+      if (res.status === 408 || res.status === 504) {
+        outcome = "uncertain";
+      } else if (!res.ok) {
+        outcome = "rejected";
+      } else {
+        let parsedJson: Record<string, unknown> | null = null;
+        let jsonMalformed = false;
+        try {
+          if (typeof res.text === "function") {
+            const rawBody = await res.text();
+            parsedJson = JSON.parse(rawBody) as Record<string, unknown>;
+          } else {
+            parsedJson = (await res.json()) as Record<string, unknown>;
+          }
+          if (!parsedJson || typeof parsedJson !== "object" || Array.isArray(parsedJson)) {
+            jsonMalformed = true;
+            parsedJson = null;
+          }
+        } catch {
+          jsonMalformed = true;
+          parsedJson = null;
+        }
+
+        if (jsonMalformed || !parsedJson) {
+          outcome = "uncertain";
+        } else if (parsedJson.ok !== true || parsedJson.persisted !== true) {
+          outcome = "rejected";
+        } else {
+          const memoObj =
+            parsedJson.memo && typeof parsedJson.memo === "object"
+              ? (parsedJson.memo as Record<string, unknown>)
+              : null;
+          const candidateId =
+            typeof memoObj?.id === "string" ? memoObj.id.trim() : "";
+          const responseOwner =
+            normalizeWorkspaceUserId(
+              typeof memoObj?.ownerUserId === "string" ? memoObj.ownerUserId : null
+            ) ??
+            normalizeWorkspaceUserId(
+              typeof memoObj?.user_id === "string" ? memoObj.user_id : null
+            ) ??
+            normalizeWorkspaceUserId(
+              typeof memoObj?.userId === "string" ? memoObj.userId : null
+            ) ??
+            normalizeWorkspaceUserId(
+              typeof parsedJson.ownerUserId === "string"
+                ? parsedJson.ownerUserId
+                : null
+            ) ??
+            extractWorkspaceResponseUserId(parsedJson);
+
+          const expectedOwner =
+            lockedOwnerUserId ?? normalizeWorkspaceUserId(currentUserIdRef.current);
+          const ownerMismatch = Boolean(
+            responseOwner && expectedOwner && responseOwner !== expectedOwner
+          );
+
+          if (!candidateId || !UUID_RE.test(candidateId) || ownerMismatch) {
+            outcome = "rejected";
+          } else {
+            outcome = "saved";
+            confirmedCanonicalId = candidateId;
+            serverReturnedMemo = memoObj;
+            confirmedSavedAtIso =
+              (typeof parsedJson.savedAt === "string" &&
+              isValidIsoTimestamp(parsedJson.savedAt)
+                ? parsedJson.savedAt
+                : undefined) ??
+              (typeof memoObj?.updatedAt === "string" &&
+              isValidIsoTimestamp(memoObj.updatedAt)
+                ? memoObj.updatedAt
+                : undefined) ??
+              (typeof memoObj?.createdAt === "string" &&
+              isValidIsoTimestamp(memoObj.createdAt)
+                ? memoObj.createdAt
+                : undefined) ??
+              new Date().toISOString();
+          }
+        }
       }
     } catch {
-      // 오프라인/로컬 폴백
+      // Network failure / aborted connection: server may or may not have persisted
+      outcome = "uncertain";
+    } finally {
+      clearTimeout(confirmTimer);
+      memoConfirmTimersRef.current.delete(confirmTimer);
     }
 
-    const activeUid = currentUserIdRef.current;
-    const savedMemoObj: ScopedUnconvertedMemoItem = {
-      id: memoId,
-      ...(activeUid ? { ownerUserId: activeUid } : {}),
-      memoText: rawText,
-      routingType: selectedMemoOnly?.routingType || "new_deal",
-      createdAt: selectedMemoOnly?.createdAt || nowIso,
-      updatedAt: nowIso,
+    // 5. Account switch & stale response generation guards (C02-4)
+    if (normalizeWorkspaceUserId(currentUserIdRef.current) !== lockedOwnerUserId) {
+      return;
+    }
+
+    const committedSeq = committedSeqByRequestKeyRef.current.get(scopedReqKey) ?? 0;
+    const latestAttempt = latestAttemptByRequestKeyRef.current.get(scopedReqKey) ?? 0;
+    if (requestSeq < committedSeq || attemptId < latestAttempt) {
+      // Newer save/retry already started or succeeded — never clobber current draft or re-toast!
+      if (outcome === "saved" && confirmedCanonicalId) {
+        promotedMemoTempToCanonicalRef.current.set(meta.originTempId, confirmedCanonicalId);
+        meta.canonicalId = confirmedCanonicalId;
+      }
+      return;
+    }
+
+    // 6. Apply verified outcome
+    const liveTextAfterFetch = readLatestLiveText();
+    const hasNewerEditsInFlight = meta.editSeq > requestSeq;
+
+    if (outcome === "saved" && confirmedCanonicalId) {
+      committedSeqByRequestKeyRef.current.set(scopedReqKey, requestSeq);
+      promotedMemoTempToCanonicalRef.current.set(meta.originTempId, confirmedCanonicalId);
+      meta.canonicalId = confirmedCanonicalId;
+      meta.committedSeq = Math.max(meta.committedSeq, requestSeq);
+      logicalMemoMetaByTargetRef.current.set(confirmedCanonicalId, meta);
+
+      const finalMemoText = hasNewerEditsInFlight
+        ? liveTextAfterFetch
+        : typeof serverReturnedMemo?.memoText === "string"
+        ? serverReturnedMemo.memoText
+        : rawMemoValue;
+      const finalSavedAt = confirmedSavedAtIso || new Date().toISOString();
+
+      const canonicalMemoEntry: Ux02ScopedMemoItem = {
+        id: confirmedCanonicalId,
+        ...(lockedOwnerUserId ? { ownerUserId: lockedOwnerUserId } : {}),
+        memoText: finalMemoText,
+        routingType:
+          typeof serverReturnedMemo?.routingType === "string" &&
+          serverReturnedMemo.routingType
+            ? serverReturnedMemo.routingType
+            : routingType,
+        routingSummary:
+          serverReturnedMemo?.routingSummary !== undefined
+            ? (serverReturnedMemo.routingSummary as string | null)
+            : routingSummary,
+        createdAt:
+          typeof serverReturnedMemo?.createdAt === "string" &&
+          serverReturnedMemo.createdAt
+            ? serverReturnedMemo.createdAt
+            : createdAtIso,
+        updatedAt: hasNewerEditsInFlight ? new Date().toISOString() : finalSavedAt,
+        clientRequestKey,
+        originTempId: meta.originTempId,
+        editSeq: meta.editSeq,
+        serverSyncStatus: hasNewerEditsInFlight ? "idle" : "saved",
+        serverSavedAt: finalSavedAt,
+      };
+
+      const removeTempAndOldAliases = new Set<string>([
+        effectiveLocalId,
+        meta.originTempId,
+        confirmedCanonicalId,
+      ]);
+      const promotedList = replaceOrPrependMemo(
+        unconvertedMemosRef.current,
+        canonicalMemoEntry,
+        removeTempAndOldAliases
+      );
+      const postDeviceVerified = persistAndVerifyUnconvertedMemos(
+        promotedList,
+        lockedOwnerUserId,
+        {
+          id: confirmedCanonicalId,
+          memoText: finalMemoText,
+          editSeq: meta.editSeq,
+        }
+      );
+      unconvertedMemosRef.current = promotedList;
+      setUnconvertedMemos(promotedList);
+      memoDraftDeviceSavedByTargetRef.current.set(
+        confirmedCanonicalId,
+        postDeviceVerified || initialDeviceSaved
+      );
+      if (!hasNewerEditsInFlight) {
+        memoUntouchedSinceSaveByTargetRef.current.set(targetKey, true);
+        memoUntouchedSinceSaveByTargetRef.current.set(effectiveLocalId, true);
+        memoUntouchedSinceSaveByTargetRef.current.set(confirmedCanonicalId, true);
+        setPendingMemoDeparture(null);
+      }
+
+      if (sourceDraftId && !INITIAL_IDS.has(sourceDraftId)) {
+        const remainingDeals = itemsRef.current.filter((it) => it.id !== sourceDraftId);
+        if (remainingDeals.length !== itemsRef.current.length) {
+          itemsRef.current = remainingDeals;
+          persistItems(remainingDeals, lockedOwnerUserId);
+          setItems(remainingDeals);
+        }
+        if (resolvedActiveIdRef.current === sourceDraftId) {
+          resolvedActiveIdRef.current = null;
+          setSelectedId(null);
+        }
+      }
+
+      setSelectedMemoOnlyId(confirmedCanonicalId);
+      router.replace(
+        `/broker/w/dealcards?memoId=${encodeURIComponent(confirmedCanonicalId)}&tab=editor`
+      );
+
+      const savedRuntime: ActiveMemoRuntimeState = {
+        targetKey: confirmedCanonicalId,
+        memoId: confirmedCanonicalId,
+        originTempId: meta.originTempId,
+        ownerUserId: lockedOwnerUserId,
+        clientRequestKey,
+        requestSeq,
+        deviceSaved: postDeviceVerified || initialDeviceSaved,
+        serverPhase: hasNewerEditsInFlight ? "idle" : "saved",
+        serverSavedAt: finalSavedAt,
+      };
+      activeMemoRuntimeRef.current = savedRuntime;
+      setActiveMemoRuntime(savedRuntime);
+
+      if (!confirmTimedOut || !hasNewerEditsInFlight) {
+        showUndoToast({
+          message:
+            "메모를 '딜카드 미생성 메모' 그룹에 저장했어요. 언제든 눌러서 생성할 수 있습니다.",
+          variant: "success",
+        });
+      }
+      return;
+    }
+
+    // Server rejected OR uncertain — NEVER show success toast!
+    let finalDeviceSaved = initialDeviceSaved;
+    if (initialDeviceSaved) {
+      const unsyncedEntry: Ux02ScopedMemoItem = {
+        ...savingLocalEntry,
+        memoText: liveTextAfterFetch,
+        editSeq: meta.editSeq,
+        updatedAt: new Date().toISOString(),
+        serverSyncStatus: outcome,
+        serverSavedAt: null,
+      };
+      const updatedLocalList = replaceOrPrependMemo(
+        unconvertedMemosRef.current,
+        unsyncedEntry,
+        aliasSetForLocal
+      );
+      finalDeviceSaved = persistAndVerifyUnconvertedMemos(
+        updatedLocalList,
+        lockedOwnerUserId,
+        {
+          id: effectiveLocalId,
+          memoText: liveTextAfterFetch,
+          editSeq: meta.editSeq,
+        }
+      );
+      if (finalDeviceSaved) {
+        unconvertedMemosRef.current = updatedLocalList;
+        setUnconvertedMemos(updatedLocalList);
+        setSelectedMemoOnlyId(effectiveLocalId);
+        router.replace(
+          `/broker/w/dealcards?memoId=${encodeURIComponent(effectiveLocalId)}&tab=editor`
+        );
+      }
+    }
+
+    if (!finalDeviceSaved) {
+      memoDraftDeviceSavedByTargetRef.current.set(targetKey, false);
+      memoUntouchedSinceSaveByTargetRef.current.set(targetKey, false);
+    }
+
+    const failureRuntime: ActiveMemoRuntimeState = {
+      targetKey: finalDeviceSaved ? effectiveLocalId : targetKey,
+      memoId: effectiveLocalId,
+      originTempId: meta.originTempId,
+      ownerUserId: lockedOwnerUserId,
+      clientRequestKey,
+      requestSeq,
+      deviceSaved: finalDeviceSaved,
+      serverPhase: outcome,
+      serverSavedAt: null,
     };
-
-    setUnconvertedMemos((prev) => {
-      const exists = prev.some((m) => m.id === memoId);
-      const next = exists
-        ? prev.map((m) => (m.id === memoId ? savedMemoObj : m))
-        : [savedMemoObj, ...prev];
-      persistUnconvertedMemos(next);
-      return next;
-    });
-
-    if (!selectedMemoOnly && activeItem?.awaitingMemoGeneration && itemsRef.current.length > 1) {
-      const draftId = activeItem.id;
-      setItems((prev) => {
-        const remaining = prev.filter((it) => it.id !== draftId);
-        persistItems(remaining);
-        return remaining;
-      });
-    }
-
-    setSelectedMemoOnlyId(memoId);
-    router.replace(`/broker/w/dealcards?memoId=${encodeURIComponent(memoId)}&tab=editor`);
-    showUndoToast({
-      message: "메모를 '딜카드 미생성 메모' 그룹에 저장했어요. 언제든 눌러서 생성할 수 있습니다.",
-      variant: "success",
-    });
-  }, [activeItem, persistItems, persistUnconvertedMemos, router, selectedMemoOnly, showUndoToast]);
+    activeMemoRuntimeRef.current = failureRuntime;
+    setActiveMemoRuntime(failureRuntime);
+  }, [
+    activeItem,
+    getOrCreateLogicalMemoMeta,
+    persistAndVerifyUnconvertedMemos,
+    persistItems,
+    router,
+    selectedMemoOnly,
+    showUndoToast,
+  ]);
 
   const handleSkipMemoManual = useCallback(() => {
     const activeUid = currentUserIdRef.current;
@@ -2878,7 +3932,7 @@ function DealCardsWorkspaceInner() {
     [persistItems, showUndoToast]
   );
 
-  const handleCreateNew = useCallback(() => {
+  const executeCreateNew = useCallback(() => {
     const activeUid = currentUserIdRef.current;
     const newId = `bld-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const nowIso = new Date().toISOString();
@@ -2898,6 +3952,9 @@ function DealCardsWorkspaceInner() {
       awaitingMemoGeneration: true,
     } as HydratedDealCardItem;
     userInteractedRef.current = true;
+    setPendingMemoDeparture(null);
+    activeMemoRuntimeRef.current = null;
+    setActiveMemoRuntime(null);
     setMissingTargetDismissed(false);
     setSelectiveApplyPrompt(null);
     setReturnToPreSendLabel(null);
@@ -2929,6 +3986,17 @@ function DealCardsWorkspaceInner() {
       variant: "success",
     });
   }, [persistItems, router, showUndoToast]);
+
+  const handleCreateNew = useCallback(() => {
+    if (shouldGuardUnsavedMemoDeparture()) {
+      setPendingMemoDeparture({
+        label: "새 딜카드 메모창 열기",
+        proceed: () => executeCreateNew(),
+      });
+      return;
+    }
+    executeCreateNew();
+  }, [executeCreateNew, shouldGuardUnsavedMemoDeparture]);
 
   const handleFillSample = () => {
     const targetId =
@@ -3819,8 +4887,166 @@ function DealCardsWorkspaceInner() {
       ? conflictRecovery
       : null;
 
+  const activeMemoPersistenceBanner = useMemo((): MemoOnlyPersistenceBanner | null => {
+    if (!isAwaitingMemoGeneration) return null;
+    const typedMemo = selectedMemoOnly as Ux02ScopedMemoItem | null;
+    const activeTargetKey =
+      typedMemo?.id || (activeItem?.awaitingMemoGeneration ? activeItem.id : "") || "__capture__";
+    const curOwner = normalizeWorkspaceUserId(currentUserIdRef.current);
+
+    if (
+      activeMemoRuntime &&
+      normalizeWorkspaceUserId(activeMemoRuntime.ownerUserId) === curOwner &&
+      (activeMemoRuntime.targetKey === activeTargetKey ||
+        activeMemoRuntime.memoId === activeTargetKey ||
+        activeMemoRuntime.originTempId === activeTargetKey ||
+        (!typedMemo && !activeItem && activeMemoRuntime.targetKey === "__capture__"))
+    ) {
+      const meta = logicalMemoMetaByTargetRef.current.get(activeTargetKey);
+      const currentSeq = meta?.editSeq ?? activeMemoRuntime.requestSeq;
+      if (activeMemoRuntime.serverPhase === "saving") {
+        return {
+          kind: "saving",
+          deviceSaved: activeMemoRuntime.deviceSaved,
+          canRetry: currentSeq > activeMemoRuntime.requestSeq,
+          onRetrySave: () => {
+            void handleSaveMemoOnly();
+          },
+        };
+      }
+      if (activeMemoRuntime.serverPhase === "saved") {
+        return {
+          kind: "saved",
+          deviceSaved: activeMemoRuntime.deviceSaved,
+          savedAtIso: activeMemoRuntime.serverSavedAt,
+        };
+      }
+      if (activeMemoRuntime.serverPhase === "rejected") {
+        return activeMemoRuntime.deviceSaved
+          ? {
+              kind: "device_only_rejected",
+              deviceSaved: true,
+              canRetry: true,
+              onRetrySave: () => {
+                void handleSaveMemoOnly();
+              },
+            }
+          : {
+              kind: "both_failed",
+              deviceSaved: false,
+              canRetry: true,
+              onRetrySave: () => {
+                void handleSaveMemoOnly();
+              },
+            };
+      }
+      if (activeMemoRuntime.serverPhase === "uncertain") {
+        return {
+          kind: "uncertain",
+          deviceSaved: activeMemoRuntime.deviceSaved,
+          canRetry: true,
+          onRetrySave: () => {
+            void handleSaveMemoOnly();
+          },
+        };
+      }
+    }
+
+    if (typedMemo?.serverSyncStatus === "rejected") {
+      return {
+        kind: "device_only_rejected",
+        deviceSaved: true,
+        canRetry: true,
+        onRetrySave: () => {
+          void handleSaveMemoOnly();
+        },
+      };
+    }
+    if (typedMemo?.serverSyncStatus === "uncertain") {
+      return {
+        kind: "uncertain",
+        deviceSaved: true,
+        canRetry: true,
+        onRetrySave: () => {
+          void handleSaveMemoOnly();
+        },
+      };
+    }
+    if (typedMemo?.serverSyncStatus === "saved" && typedMemo.serverSavedAt) {
+      return {
+        kind: "saved",
+        deviceSaved: true,
+        savedAtIso: typedMemo.serverSavedAt,
+      };
+    }
+
+    return null;
+  }, [
+    activeItem,
+    activeMemoRuntime,
+    handleSaveMemoOnly,
+    isAwaitingMemoGeneration,
+    selectedMemoOnly,
+  ]);
+
   const editorSlot = (
     <div className="space-y-3">
+      {pendingMemoDeparture && (
+        <div
+          role="alertdialog"
+          aria-labelledby="memo-departure-guard-title"
+          data-testid="memo-unsaved-departure-guard"
+          className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-rose-950 space-y-2.5"
+        >
+          <p id="memo-departure-guard-title" className="text-sm font-extrabold text-[#991B1B] break-keep">
+            아직 보관되지 않은 메모가 있어요. 지금 다른 화면으로 이동하면 입력한 내용이 사라질 수 있습니다.
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              data-testid="memo-departure-continue-editing-btn"
+              onClick={() => {
+                setPendingMemoDeparture(null);
+                setTimeout(() => {
+                  memoTextareaRef.current?.focus();
+                }, 20);
+              }}
+              className="min-h-[44px] px-3.5 py-1.5 rounded-lg bg-[#0F172A] hover:bg-slate-800 text-sm font-bold text-white cursor-pointer"
+            >
+              계속 쓰기
+            </button>
+            <button
+              type="button"
+              data-testid="memo-departure-retry-save-btn"
+              onClick={() => {
+                void handleSaveMemoOnly();
+              }}
+              className="min-h-[44px] px-3.5 py-1.5 rounded-lg border border-rose-400 bg-white hover:bg-rose-100 text-sm font-bold text-[#991B1B] cursor-pointer"
+            >
+              다시 저장
+            </button>
+            <button
+              type="button"
+              data-testid="memo-departure-discard-btn"
+              onClick={() => {
+                const action = pendingMemoDeparture.proceed;
+                const activeTargetKey =
+                  selectedMemoOnly?.id || resolvedActiveIdRef.current || "";
+                if (activeTargetKey) {
+                  memoUntouchedSinceSaveByTargetRef.current.set(activeTargetKey, true);
+                }
+                activeMemoRuntimeRef.current = null;
+                setActiveMemoRuntime(null);
+                setPendingMemoDeparture(null);
+                action();
+              }}
+              className="min-h-[44px] px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-sm font-semibold text-slate-700 cursor-pointer"
+            >
+              저장 안 하고 이동
+            </button>
+          </div>
+        </div>
+      )}
       {activeConflict && (
         <div
           role="alert"
@@ -3908,6 +5134,7 @@ function DealCardsWorkspaceInner() {
       isGeneratingFromMemo={isGeneratingFromMemo}
       justRefilledTick={justRefilledTick}
       memoSaveStatus={memoSaveStatus}
+      memoPersistenceBanner={activeMemoPersistenceBanner}
       activeGenerationSource={activeGenerationSource}
       memoTextareaRef={memoTextareaRef}
       editorTargetId={editorTargetId}

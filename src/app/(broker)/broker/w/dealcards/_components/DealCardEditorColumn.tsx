@@ -6,6 +6,7 @@ import { ArrowRight } from "lucide-react";
 import { Card4ConfirmCard } from "@/components/broker/deal-card/Card4ConfirmCard";
 import {
   PairedMemoTopCard,
+  type MemoOnlyPersistenceBanner,
   type SelectiveMemoApplyPrompt,
 } from "@/components/broker/deal-card/PairedMemoTopCard";
 import type { PreviewLifecycleState } from "@/components/workspace/preview-sync/useEditorPreviewSync";
@@ -30,6 +31,7 @@ export interface DealCardEditorColumnProps {
   activeMemoText: string;
   isGeneratingFromMemo: boolean;
   memoSaveStatus: "idle" | "saving" | "saved";
+  memoPersistenceBanner?: MemoOnlyPersistenceBanner | null;
   activeGenerationSource: DealCardGenerationSource;
   memoTextareaRef: React.RefObject<HTMLTextAreaElement | null>;
   editorTargetId: string;
@@ -93,6 +95,7 @@ export function DealCardEditorColumn({
   activeMemoText,
   isGeneratingFromMemo,
   memoSaveStatus,
+  memoPersistenceBanner = null,
   activeGenerationSource,
   memoTextareaRef,
   editorTargetId,
@@ -692,6 +695,7 @@ export function DealCardEditorColumn({
             onOpenMemoImportModal={onOpenMemoImportModal}
             isGenerating={isGeneratingFromMemo}
             memoSaveStatus={memoSaveStatus}
+            memoPersistenceBanner={memoPersistenceBanner}
             generationSource={activeGenerationSource}
             textareaRef={memoTextareaRef}
             selectiveApplyPrompt={selectiveApplyPrompt}

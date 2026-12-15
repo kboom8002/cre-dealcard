@@ -39,8 +39,12 @@ import {
   type EditorUnitTarget,
 } from "@/components/workspace/preview-sync";
 import {
+  extractWorkspaceResponseUserId,
   getLastActiveBrokerUserId,
   normalizeWorkspaceUserId,
+  purgeWorkspaceClientStorage,
+  readScopedWorkspaceJson,
+  syncActiveBrokerSessionStorage,
   writeScopedWorkspaceJson,
 } from "@/lib/workspace/storage-namespace";
 
@@ -261,6 +265,8 @@ function ImWorkspaceInner() {
   );
   const brokerSectionTouchedRef = useRef<boolean>(false);
   const [isHydrated, setIsHydrated] = useState(false);
+  const [isImListTruncated, setIsImListTruncated] = useState(false);
+  const syncGenerationRef = useRef<number>(0);
 
   useEffect(() => {
     latestPhotoEntriesRef.current = photoEntries;
@@ -689,6 +695,8 @@ function ImWorkspaceInner() {
     onLoadSuccess: () => {
       setSummaryLoadError(null);
     },
+    syncGenerationRef,
+    setIsTruncated: setIsImListTruncated,
   });
 
   const actualContractSummary = useMemo(
@@ -1012,6 +1020,7 @@ function ImWorkspaceInner() {
 
   const [isManualSyncing, setIsManualSyncing] = useState(false);
   const manualSyncBusyRef = useRef(false);
+  const activeSyncFlightCountRef = useRef(0);
   const lastAutoSyncPullAtRef = useRef(0);
   const lastPublishGraceUntilRef = useRef(0);
   const inFlightDeletedImIdsRef = useRef<Set<string>>(new Set());
@@ -1022,7 +1031,9 @@ function ImWorkspaceInner() {
 
   const handleManualSync = useCallback(
     async (opts?: { silent?: boolean }) => {
-      if (manualSyncBusyRef.current) return;
+      if (opts?.silent && manualSyncBusyRef.current) return;
+      const reqGen = ++syncGenerationRef.current;
+      activeSyncFlightCountRef.current += 1;
       manualSyncBusyRef.current = true;
       if (!opts?.silent) setIsManualSyncing(true);
       try {
@@ -1032,10 +1043,19 @@ function ImWorkspaceInner() {
         const res = await fetch("/api/broker/workspace/summary", {
           cache: "no-store",
         });
-        if (res.status === 401 || res.status === 403) return;
+        if (reqGen !== syncGenerationRef.current) return;
+        if (res.status === 401 || res.status === 403) {
+          purgeWorkspaceClientStorage();
+          currentUserIdRef.current = null;
+          hydratedUserIdRef.current = null;
+          userInteractedRef.current = false;
+          setIsHydrated(true);
+          return;
+        }
         if (!res.ok) {
           const msg = "제안서(IM) 목록을 불러오지 못했습니다. 다시 불러오기를 눌러 주세요.";
           setSummaryLoadError(msg);
+          setIsHydrated(true);
           if (!opts?.silent) {
             showUndoToast({
               message: msg,
@@ -1045,9 +1065,11 @@ function ImWorkspaceInner() {
           return;
         }
         const data = await res.json().catch(() => null);
+        if (reqGen !== syncGenerationRef.current) return;
         if (!data?.ok) {
           const msg = "제안서(IM) 목록 응답을 확인하지 못했습니다. 다시 불러오기를 눌러 주세요.";
           setSummaryLoadError(msg);
+          setIsHydrated(true);
           if (!opts?.silent) {
             showUndoToast({
               message: msg,
@@ -1057,44 +1079,44 @@ function ImWorkspaceInner() {
           return;
         }
         setSummaryLoadError(null);
-        const hasServerArray = Array.isArray(data.ims) || Array.isArray(data.imList);
-        const serverList =
-          Array.isArray(data.ims) && data.ims.length > 0
-            ? (data.ims as ImListItem[])
-            : Array.isArray(data.imList) && data.imList.length > 0
-            ? (data.imList as ImListItem[])
-            : [];
-        if (serverList.length === 0) {
-          if (hasServerArray && currentUserIdRef.current) {
-            const nonSampleLocal = itemsRef.current.filter((it) => !isSampleSeedImItem(it));
-            if (nonSampleLocal.length !== itemsRef.current.length) {
-              itemsRef.current = nonSampleLocal;
-              setItems(nonSampleLocal);
-              persistImItems(nonSampleLocal, currentUserIdRef.current);
-              if (
-                nonSampleLocal.length === 0 ||
-                !nonSampleLocal.some((it) => it.id === selectedIdRef.current)
-              ) {
-                const nextSel = nonSampleLocal[0]?.id || "";
-                selectedIdRef.current = nextSel;
-                setSelectedId(nextSel);
-              }
-            }
+        setIsImListTruncated(Boolean(data.imTruncated));
+        setIsHydrated(true);
+
+        const responseUid = extractWorkspaceResponseUserId(data);
+        const prevUid = currentUserIdRef.current;
+        let switchedAccount = false;
+        if (responseUid) {
+          const syncRes = syncActiveBrokerSessionStorage(responseUid);
+          switchedAccount =
+            syncRes.switched || Boolean(prevUid && prevUid !== responseUid);
+          currentUserIdRef.current = responseUid;
+          hydratedUserIdRef.current = responseUid;
+          if (switchedAccount) {
+            userInteractedRef.current = false;
+            inFlightDeletedImIdsRef.current.clear();
           }
-          if (hasServerArray && buildingIdParam && !isFreshParam && !awaitingExplicitSelection) {
-            const { match: localMatch, ambiguous: localAmbiguous } = resolveImTargetCandidates(
-              itemsRef.current,
-              buildingIdParam,
-              exactImIdParam
-            );
-            if (!localMatch && localAmbiguous.length <= 1) {
-              setMissingTargetBuildingId(buildingIdParam);
-            }
-          }
-          return;
         }
 
         const uid = currentUserIdRef.current;
+        const baseLocalSource = switchedAccount
+          ? readScopedWorkspaceJson<ImListItem[]>(IM_STORAGE_KEY, uid, []).filter(
+              (it) => !(it?.ownerUserId && uid && it.ownerUserId !== uid)
+            )
+          : itemsRef.current.filter(
+              (it) => !(it?.ownerUserId && uid && it.ownerUserId !== uid)
+            );
+
+        const hasServerArray = Array.isArray(data.ims) || Array.isArray(data.imList);
+        const serverList = Array.isArray(data.ims)
+          ? (data.ims as ImListItem[])
+          : Array.isArray(data.imList)
+          ? (data.imList as ImListItem[])
+          : [];
+
+        if (!hasServerArray) {
+          return;
+        }
+
         const {
           sortedNext,
           nextSelectedId,
@@ -1103,10 +1125,10 @@ function ImWorkspaceInner() {
           currentSelectedNext,
         } = reconcileServerImListWithLocal({
           serverList,
-          baseLocal: itemsRef.current,
+          baseLocal: baseLocalSource,
           uid,
           inFlightDeletedIds: inFlightDeletedImIdsRef.current,
-          currentSelectedId: selectedIdRef.current,
+          currentSelectedId: switchedAccount ? "" : selectedIdRef.current,
         });
         if (buildingIdParam && !isFreshParam && !awaitingExplicitSelection) {
           const { match: targetMatch, ambiguous: targetAmbiguous } = resolveImTargetCandidates(
@@ -1148,14 +1170,30 @@ function ImWorkspaceInner() {
           selectedIdRef.current = nextSelectedId;
           setSelectedId(nextSelectedId);
         }
-        if (opts?.silent && unchangedForSilentPull) {
+        if (opts?.silent && !switchedAccount && unchangedForSilentPull) {
           return;
         }
 
         itemsRef.current = sortedNext;
         setItems(sortedNext);
         persistImItems(sortedNext, uid);
-        if (
+        if (switchedAccount && sortedNext.length === 0) {
+          applyItemToFormState(
+            createBlankImItem({
+              id: "",
+              buildingId: "",
+              ownerUserId: uid,
+              brokerName: profileDefaultsRef.current.brokerName,
+              brokerageName: profileDefaultsRef.current.brokerageName,
+              brokerPhone: profileDefaultsRef.current.brokerPhone,
+            })
+          );
+        } else if (
+          switchedAccount &&
+          currentSelectedNext
+        ) {
+          applyItemToFormState(currentSelectedNext);
+        } else if (
           !autosaveRef.current.dirty &&
           Date.now() > lastPublishGraceUntilRef.current &&
           currentSelectedNext &&
@@ -1165,18 +1203,38 @@ function ImWorkspaceInner() {
           applyItemToFormState(currentSelectedNext);
         }
       } catch {
+        if (reqGen !== syncGenerationRef.current) return;
+        const msg = "네트워크 오류로 서버 동기화에 실패했습니다. 연결을 확인해 주세요.";
+        setSummaryLoadError(msg);
+        setIsHydrated(true);
         if (!opts?.silent) {
           showUndoToast({
-            message: "네트워크 오류로 서버 동기화에 실패했습니다. 연결을 확인해 주세요.",
+            message: msg,
             variant: "destructive",
           });
         }
       } finally {
-        manualSyncBusyRef.current = false;
-        setIsManualSyncing(false);
+        activeSyncFlightCountRef.current = Math.max(
+          0,
+          activeSyncFlightCountRef.current - 1
+        );
+        if (activeSyncFlightCountRef.current === 0) {
+          manualSyncBusyRef.current = false;
+        }
+        if (reqGen === syncGenerationRef.current) {
+          setIsManualSyncing(false);
+        }
       }
     },
-    [applyItemToFormState, persistImItems, showUndoToast]
+    [
+      applyItemToFormState,
+      awaitingExplicitSelection,
+      buildingIdParam,
+      exactImIdParam,
+      isFreshParam,
+      persistImItems,
+      showUndoToast,
+    ]
   );
 
   useEffect(() => {
@@ -3385,6 +3443,8 @@ function ImWorkspaceInner() {
             onDuplicateItem={handleDuplicateIm}
             onDeleteItem={handleDeleteIm}
             loadError={summaryLoadError}
+            isSyncing={!isHydrated || isManualSyncing}
+            isTruncated={isImListTruncated}
             onRetryLoad={() => {
               void handleManualSync();
             }}

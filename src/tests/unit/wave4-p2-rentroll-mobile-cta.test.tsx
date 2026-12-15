@@ -417,6 +417,13 @@ describe("Wave 4 Agent 1 P2 Polish (A1-11, A1-12, A3-10)", () => {
     expect(ownDeposit.disabled).toBe(true);
     expect(ownDeposit.value).toBe("");
 
+    // UX-06 mobile summary separates 상태 확인 호실, 집계 계약 건수, 임대 금액 미입력 without '계약 확인'
+    const summaryEl = container.querySelector('[data-testid="mobile-rent-roll-summary"]')!;
+    expect(summaryEl.textContent).toContain("상태 확인 3/3호실");
+    expect(summaryEl.textContent).toContain("집계 계약 2건");
+    expect(summaryEl.textContent).toContain("임대 금액 미입력 0호실");
+    expect(summaryEl.textContent).not.toContain("계약 확인");
+
     // Guard against <14px micro-pixel classes in MobileRentRollCards
     const mobileSrc = fs.readFileSync(
       path.join(process.cwd(), "src/components/workspace/MobileRentRollCards.tsx"),

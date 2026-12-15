@@ -49,6 +49,15 @@ export interface RentRollContractSummary {
   totalMaintenanceManwon: number;
   annualRentManwon: number;
   isFullOccupancyEligible: boolean;
+  firstUnenteredOccupiedRowIndex: number | null;
+  firstUnenteredOccupiedRowId: string | null;
+}
+
+export interface DependentMergedContractRowMatch<
+  TRow extends RentRollContractRowLike = RentRollContractRowLike,
+> {
+  row: TRow;
+  index: number;
 }
 
 const VALID_EXPLICIT_STATUSES = new Set<RentRollStatus>([
@@ -191,6 +200,113 @@ export function isRentRollRowRevenueExcluded(status: RentRollStatus): boolean {
 }
 
 /**
+ * Finds subsidiary / dependent integrated-contract rows that would lose their anchor
+ * if `rowsInput[targetRowIndex]` were deleted.
+ */
+export function findDependentMergedContractRows<
+  TRow extends RentRollContractRowLike,
+>(
+  rowsInput: readonly TRow[] | null | undefined,
+  targetRowIndex: number,
+): DependentMergedContractRowMatch<TRow>[] {
+  const rows = Array.isArray(rowsInput) ? rowsInput : [];
+  if (targetRowIndex < 0 || targetRowIndex >= rows.length) return [];
+  const target = rows[targetRowIndex];
+  if (!target) return [];
+
+  const targetStatus = resolveEffectiveRentRollStatus(target);
+  if (
+    targetStatus === 'merged_contract' ||
+    targetStatus === 'vacant' ||
+    targetStatus === 'unconfirmed'
+  ) {
+    return [];
+  }
+
+  const targetId = String(target.id ?? '').trim();
+  const targetGrp = String(target.contractGroup ?? target.contract_group ?? '').trim();
+  const matchedByIndex = new Map<number, DependentMergedContractRowMatch<TRow>>();
+
+  // 1) Explicit parentContractId dependents pointing to target.id
+  if (targetId) {
+    for (let idx = 0; idx < rows.length; idx += 1) {
+      if (idx === targetRowIndex) continue;
+      const r = rows[idx];
+      if (!r) continue;
+      const pid = String(r.parentContractId ?? r.parent_contract_id ?? '').trim();
+      if (pid && pid === targetId) {
+        matchedByIndex.set(idx, { row: r, index: idx });
+      }
+    }
+  }
+
+  // 2) Shared contractGroup dependents when target is the sole remaining anchor for that group
+  if (targetGrp) {
+    const groupSiblings: DependentMergedContractRowMatch<TRow>[] = [];
+    let otherValidAnchors = 0;
+    for (let idx = 0; idx < rows.length; idx += 1) {
+      if (idx === targetRowIndex) continue;
+      const r = rows[idx];
+      if (!r) continue;
+      const rGrp = String(r.contractGroup ?? r.contract_group ?? '').trim();
+      if (rGrp !== targetGrp) continue;
+      groupSiblings.push({ row: r, index: idx });
+
+      const rSt = resolveEffectiveRentRollStatus(r);
+      const rDep = getRentRollRowDepositManwon(r);
+      const rRent = getRentRollRowMonthlyRentManwon(r);
+      const rPid = String(r.parentContractId ?? r.parent_contract_id ?? '').trim();
+      const pointsToTarget = Boolean(targetId && rPid === targetId);
+      if (
+        !pointsToTarget &&
+        rSt !== 'merged_contract' &&
+        rSt !== 'vacant' &&
+        rSt !== 'unconfirmed' &&
+        (rDep > 0 || rRent > 0 || rSt === 'owner' || rSt === 'free')
+      ) {
+        otherValidAnchors += 1;
+      }
+    }
+
+    if (groupSiblings.length > 0 && otherValidAnchors === 0) {
+      for (const sib of groupSiblings) {
+        matchedByIndex.set(sib.index, sib);
+      }
+    }
+  }
+
+  // 3) Unlinked manual merged_contract rows when target is the sole non-merged active contract row
+  if (matchedByIndex.size === 0) {
+    let otherActiveAnchors = 0;
+    const unlinkedMerged: DependentMergedContractRowMatch<TRow>[] = [];
+    for (let idx = 0; idx < rows.length; idx += 1) {
+      if (idx === targetRowIndex) continue;
+      const r = rows[idx];
+      if (!r) continue;
+      const rSt = resolveEffectiveRentRollStatus(r);
+      const rGrp = String(r.contractGroup ?? r.contract_group ?? '').trim();
+      const rPid = String(r.parentContractId ?? r.parent_contract_id ?? '').trim();
+      if (rSt === 'merged_contract' && !rGrp && !rPid) {
+        unlinkedMerged.push({ row: r, index: idx });
+      } else if (
+        rSt === 'occupied' ||
+        rSt === 'owner' ||
+        rSt === 'free'
+      ) {
+        otherActiveAnchors += 1;
+      }
+    }
+    if (unlinkedMerged.length > 0 && otherActiveAnchors === 0) {
+      for (const um of unlinkedMerged) {
+        matchedByIndex.set(um.index, um);
+      }
+    }
+  }
+
+  return Array.from(matchedByIndex.values()).sort((a, b) => a.index - b.index);
+}
+
+/**
  * Shared pure aggregator for RentRoll contracts & amounts:
  * - Excludes 'vacant', 'owner', 'unconfirmed', 'free' from rent/deposit/maint totals.
  * - Deduplicates amounts across integrated contracts sharing `contractGroup` or `parentContractId`
@@ -200,7 +316,15 @@ export function isRentRollRowRevenueExcluded(status: RentRollStatus): boolean {
 export function summarizeRentRollContracts(
   rowsInput: readonly RentRollContractRowLike[] | null | undefined,
 ): RentRollContractSummary {
-  const rows = Array.isArray(rowsInput) ? rowsInput.filter(Boolean) : [];
+  const rawList = Array.isArray(rowsInput) ? rowsInput : [];
+  const indexedRows: Array<{ row: RentRollContractRowLike; inputIndex: number }> = [];
+  for (let i = 0; i < rawList.length; i += 1) {
+    const item = rawList[i];
+    if (item) {
+      indexedRows.push({ row: item, inputIndex: i });
+    }
+  }
+  const rows = indexedRows.map((entry) => entry.row);
   if (rows.length === 0) {
     return {
       totalUnitCount: 0,
@@ -220,6 +344,8 @@ export function summarizeRentRollContracts(
       totalMaintenanceManwon: 0,
       annualRentManwon: 0,
       isFullOccupancyEligible: false,
+      firstUnenteredOccupiedRowIndex: null,
+      firstUnenteredOccupiedRowId: null,
     };
   }
 
@@ -258,11 +384,13 @@ export function summarizeRentRollContracts(
   let confirmedContractCount = 0;
   let unenteredOccupiedCount = 0;
   let confirmedRentRollAmountUnits = 0;
+  let firstUnenteredOccupiedRowIndex: number | null = null;
+  let firstUnenteredOccupiedRowId: string | null = null;
 
   const summedGroupKeys = new Set<string>();
   const countedContractGroups = new Set<string>();
 
-  for (const r of rows) {
+  for (const { row: r, inputIndex } of indexedRows) {
     const st = resolveEffectiveRentRollStatus(r);
     const dep = getRentRollRowDepositManwon(r);
     const rent = getRentRollRowMonthlyRentManwon(r);
@@ -336,6 +464,10 @@ export function summarizeRentRollContracts(
       }
     } else {
       unenteredOccupiedCount += 1;
+      if (firstUnenteredOccupiedRowIndex === null) {
+        firstUnenteredOccupiedRowIndex = inputIndex;
+        firstUnenteredOccupiedRowId = String(r.id ?? '').trim() || null;
+      }
     }
 
     if (grpKey) {
@@ -379,5 +511,7 @@ export function summarizeRentRollContracts(
       unconfirmedUnitCount === 0 &&
       vacantUnitCount === 0 &&
       occupiedUnitCount > 0,
+    firstUnenteredOccupiedRowIndex,
+    firstUnenteredOccupiedRowId,
   };
 }

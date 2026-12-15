@@ -86,7 +86,7 @@ describe("G-UX-06: 4-Door Funnel Continuity Oracle", () => {
       expect(dupByCanonical.nextIds).toEqual(firstAdd.nextIds);
     });
 
-    it("mergeAddedDealId preserves maxFeatured cap by prepending new deal and trimming tail", () => {
+    it("mergeAddedDealId preserves maxFeatured cap without auto-evicting existing deals and requests explicit replacement (UX-13)", () => {
       const capped = mergeAddedDealId(
         ["deal-uuid-1", "deal-uuid-2", "deal-uuid-3"],
         "bld-test-4",
@@ -94,9 +94,12 @@ describe("G-UX-06: 4-Door Funnel Continuity Oracle", () => {
         3
       );
       expect(capped.alreadyIncluded).toBe(false);
-      expect(capped.addedId).toBe("deal-uuid-4");
+      expect(capped.requiresReplacement).toBe(true);
+      expect(capped.candidateDealId).toBe("deal-uuid-4");
+      expect(capped.addedId).toBeNull();
+      expect(capped.evictedId).toBeNull();
       expect(capped.nextIds).toHaveLength(3);
-      expect(capped.nextIds).toEqual(["deal-uuid-4", "deal-uuid-1", "deal-uuid-2"]);
+      expect(capped.nextIds).toEqual(["deal-uuid-1", "deal-uuid-2", "deal-uuid-3"]);
     });
 
     it("DealCardPreviewColumn (published_clean) renders newsletter & IM handoff links without an extra 56px primary button", () => {
