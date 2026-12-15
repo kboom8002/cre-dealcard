@@ -1300,6 +1300,16 @@ select {
 [data-reader-scale="xlarge"] .monthly-stat-bar-badge {
   white-space: nowrap;
 }
+[data-font-scale="xlarge"] .monthly-stat-bar-row,
+[data-reader-scale="xlarge"] .monthly-stat-bar-row {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+[data-font-scale="xlarge"] .monthly-stat-bar-label,
+[data-reader-scale="xlarge"] .monthly-stat-bar-label {
+  white-space: normal;
+}
 [data-font-scale="xlarge"] .monthly-stat-pill,
 [data-reader-scale="xlarge"] .monthly-stat-pill {
   white-space: normal;

@@ -21,6 +21,8 @@ import {
   assembleBrokerEditionFromEnsemble,
 } from "@/domain/magazine/v10-realtime-assembler";
 import { assembleEditionRequestSchema } from "@/app/api/broker/studio/assemble-edition/route";
+import { calculateCost } from "@/ai/cost-tracker";
+import { evaluateCreNewsworthiness } from "@/domain/magazine/newsworthiness-gate";
 import { V9_ACTION_ENDINGS } from "@/ai/prompts/v9/editorial-matrix";
 import { checkV9SymmetricInvariants } from "@/lib/qa/v9-symmetric-invariants";
 
@@ -401,5 +403,47 @@ describe("v10 공용 마스터 앙상블 배치 + 1초 실시간 커스터마이
       cadence: "yearly",
     });
     expect(badParsed.success).toBe(false);
+  });
+
+  it("evaluateCreNewsworthiness는 강원 영동·서울기술이야기·누구나 클래식·휴먼타운 2.0 저가치 기사를 차단한다", () => {
+    const noiseSamples = [
+      {
+        title: "강원 영동 실물경제 동향 발표",
+        summary: "한국은행 강원본부는 2026년 10월 영동지역 실물경제 동향을 발표했습니다.",
+        channel: "economy_finance" as const,
+      },
+      {
+        title: "서울 재개발·보행환경 개선 소식",
+        summary: "서울시는 2026년 12월호 서울기술이야기에 재개발 소식을 담았습니다.",
+        channel: "real_estate" as const,
+      },
+      {
+        title: "누구나 클래식 행복동행석 신청",
+        summary: "세종문화회관은 2027년 1월 대극장에서 누구나 클래식 공연을 진행합니다.",
+        channel: "culture_lifestyle" as const,
+      },
+      {
+        title: "망우동 특별건축구역 지정",
+        summary: "서울시는 망우동 일대를 휴먼타운 2.0 특별건축구역으로 지정했습니다.",
+        channel: "real_estate" as const,
+      },
+    ];
+    for (const sample of noiseSamples) {
+      const res = evaluateCreNewsworthiness(sample, { cadence: "monthly" });
+      expect(res.passed).toBe(false);
+    }
+  });
+
+  it("cleanV10Orthography는 지명 접두사·설명체 어미·가정 수익률을 교정하고 cost-tracker는 gpt-6-luna 단가를 계산한다", () => {
+    expect(cleanV10Orthography("명동 관심 건물의 임대 조건을 참고합니다.", "buyer")).toBe(
+      "관심 건물의 임대 조건을 참고해 보시길 권합니다.",
+    );
+    expect(cleanV10Orthography("수서 보유 건물의 매각 시점을 비교합니다.", "owner")).toBe(
+      "보유 건물의 매각 시점을 비교해 보실 때입니다.",
+    );
+    expect(cleanV10Orthography("성수 오피스 가정 수익률 웃도는 금리")).toBe(
+      "성수 오피스 당사 예시 수익률 웃도는 금리",
+    );
+    expect(calculateCost("gpt-6-luna", 800_000, 200_000)).toBeCloseTo(1.6, 6);
   });
 });

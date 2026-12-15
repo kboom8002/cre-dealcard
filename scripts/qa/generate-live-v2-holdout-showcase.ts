@@ -164,6 +164,15 @@ import {
   lintNewsletterRecordV2,
   selectSmartCouncilSubset,
 } from "@/lib/qa/live-pipeline-v2-linter";
+import {
+  loadVerifiedIssueAtoms,
+  loadVerifiedMasterEnsemble,
+} from "@/domain/magazine/v10-ensemble-repository";
+import { assembleBrokerEditionFromEnsemble } from "@/domain/magazine/v10-realtime-assembler";
+import {
+  normalizeV10EnsembleRegionKey,
+  resolvePeriodKeyForCadence,
+} from "@/domain/magazine/v10-ensemble-types";
 import { createServiceClient } from "@/lib/supabase/service";
 import { POSTURE_LABELS } from "@/lib/ux/lexicon";
 import {
@@ -1080,6 +1089,7 @@ async function runV2NewsletterCase(
   usedHeadlines: string[],
   usedEventClusterIds: Set<string>,
   usedIssueTitles: string[],
+  useV10Engine = false,
 ): Promise<LiveNewsletterCaseRecord> {
   const startedAt = Date.now();
   const preferredRegions = normalizePreferredRegions(seed.preferredRegions);
@@ -1304,46 +1314,151 @@ async function runV2NewsletterCase(
       : undefined;
 
   const warnings: string[] = [];
-  const unified = await runUnifiedNewsroomEdition({
-    cadence: seed.cadence,
-    monthLabel: seed.yearMonthLabel,
-    issueDate: effectiveIssueDate,
-    audienceRole: seed.audienceRole,
-    toneStance: seed.toneStance,
-    voicePreset: seed.voicePreset,
-    preferredRegions,
-    preferredChannels,
-    sourcePool: effectiveCadencePool,
-    excludeEventClusterIds: Array.from(usedEventClusterIds),
-    monthlyChartSummary: seed.cadence === "monthly" ? monthlyStatsSummary : undefined,
-    monthlyCharts: seed.cadence === "monthly" ? monthlyCharts : undefined,
-    isLowSampleMonthlyTx,
-    cadenceDigestSummary: cadenceDigest.summaryLines.join("\n") || undefined,
-    brokerStyleGuidelines: dealRegionHint,
-    usedHeadlines,
-    isXlarge: seed.defaultFontScale === "xlarge",
-    selectedDeals,
-    maxRepairAttempts: 2,
-    enableLocalCritic: true,
-  });
+  let headline = "";
+  let briefingBody = "";
+  let unitIssues: AxiosUnitIssue[] = [];
+  let effectiveMonthlyCharts: MonthlyRegionalChart[] = monthlyCharts;
+  let clusterUsedFallback = false;
+  let effectiveModelSlug = modelSlug;
+  let effectiveLatencyMs: number | null = null;
 
-  if (unified.localCriticReport) {
-    console.log(
-      `  [v9-critic] ${seed.id}: avg=${unified.localCriticReport.averageScore.toFixed(2)} (ed=${unified.localCriticReport.editorialScore}, fo=${unified.localCriticReport.forensicScore}, vi=${unified.localCriticReport.visualScore}) | patched=${unified.slotFreezePatchedSlots?.length ?? 0} | invRemain=${unified.v9Invariants?.length ?? 0}`,
-    );
-  }
+  const v10MatchedAtoms: Array<{
+    id: string;
+    title: string;
+    factLine: string;
+    channel: string;
+    licenseKind: string;
+    source: string;
+    url?: string;
+    publishedAt?: string;
+  }> = [];
 
-  const clusterUsedFallback = !unified.usedHolisticDesk;
-  if (clusterUsedFallback) {
-    warnings.push("runUnifiedNewsroomEdition Holistic Desk 폴백 발생");
-  }
-  if (unified.verbatimCleanedCount > 0) {
-    warnings.push(`저작권 10어절 직복제 안전 치환 ${unified.verbatimCleanedCount}건`);
-  }
+  if (useV10Engine) {
+    const supabase = createServiceClient();
+    const regionKey = normalizeV10EnsembleRegionKey(preferredRegions);
+    const ensemble = await loadVerifiedMasterEnsemble(supabase, {
+      cadence: seed.cadence,
+      regionKey,
+      audienceRole: seed.audienceRole,
+      toneStance: seed.toneStance,
+      preferredPeriodKey: resolvePeriodKeyForCadence(seed.cadence),
+    });
+    if (!ensemble) {
+      throw new Error(
+        `[v10 showcase] verified 마스터 앙상블 없음 (${seed.id}: ${seed.cadence}/${regionKey}/${seed.audienceRole}/${seed.toneStance})`,
+      );
+    }
+    const atomPool = await loadVerifiedIssueAtoms(supabase, {
+      cadence: seed.cadence,
+      periodKey: ensemble.periodKey,
+      limit: 50,
+    });
+    const v10Deals = attachedDeals.map((dc) => {
+      const c = dc.finalCard4;
+      const isDevSite = c.posture === "value_add" && /신축부지|개발부지/.test(dc.rawWildMemo);
+      const isCaGatedPrimeAsset = /CA|기밀/.test(dc.rawWildMemo) || (c.gfaPyung ?? 0) >= 1000;
+      const hasSelfParking = /자주식/.test(dc.rawWildMemo);
+      const hasCreditEvidence = /신용등급|연체\s*없|지급보증|신용\s*우수/.test(dc.rawWildMemo);
+      return {
+        id: dc.id,
+        title: c.headline,
+        region: c.region,
+        gfaPyung: c.gfaPyung,
+        isCaGatedPrimeAsset,
+        isDevSite,
+        hasSelfParking,
+        hasCreditEvidence,
+        sourceContext: dc.rawWildMemo,
+        comment: `${c.region} ${c.use}, ${c.points.slice(0, 2).join(", ")}`,
+      };
+    });
+    const assembled = assembleBrokerEditionFromEnsemble({
+      ensemble,
+      atomPool,
+      preferredRegions,
+      preferredChannels,
+      voicePreset: seed.voicePreset,
+      deals: v10Deals,
+      isXlarge: seed.defaultFontScale === "xlarge",
+      maxIssues: expectedIssueCount,
+    });
+    headline = assembled.headline;
+    briefingBody = assembled.briefingBody;
+    unitIssues = assembled.unitIssues;
+    effectiveMonthlyCharts =
+      seed.cadence === "monthly"
+        ? assembled.monthlyCharts.length > 0
+          ? assembled.monthlyCharts
+          : monthlyCharts
+        : [];
+    clusterUsedFallback = false;
+    effectiveModelSlug = "v10-ensemble-assembler";
+    effectiveLatencyMs = assembled.meta.latencyMs;
+    if (assembled.meta.fallbackToDefaultIssues) {
+      warnings.push("v10 Layer C 기본 스냅샷 이슈 폴백 사용");
+    }
+    for (const iss of unitIssues) {
+      const atom = atomPool.find(
+        (a) =>
+          a.id === iss.id ||
+          (iss.eventClusterId && a.eventClusterId === iss.eventClusterId) ||
+          a.title === iss.title,
+      );
+      if (atom) {
+        v10MatchedAtoms.push({
+          id: atom.id,
+          title: atom.title,
+          factLine: atom.factLine,
+          channel: atom.channel,
+          licenseKind: atom.licenseKind,
+          source: atom.sources[0]?.source || iss.sources[0] || "업계 보도",
+          url: atom.sources[0]?.url ?? iss.url ?? undefined,
+          publishedAt: atom.sourcePublishedAt ?? iss.publishedAtYmd ?? undefined,
+        });
+      }
+    }
+  } else {
+    const unified = await runUnifiedNewsroomEdition({
+      cadence: seed.cadence,
+      monthLabel: seed.yearMonthLabel,
+      issueDate: effectiveIssueDate,
+      audienceRole: seed.audienceRole,
+      toneStance: seed.toneStance,
+      voicePreset: seed.voicePreset,
+      preferredRegions,
+      preferredChannels,
+      sourcePool: effectiveCadencePool,
+      excludeEventClusterIds: Array.from(usedEventClusterIds),
+      monthlyChartSummary: seed.cadence === "monthly" ? monthlyStatsSummary : undefined,
+      monthlyCharts: seed.cadence === "monthly" ? monthlyCharts : undefined,
+      isLowSampleMonthlyTx,
+      cadenceDigestSummary: cadenceDigest.summaryLines.join("\n") || undefined,
+      brokerStyleGuidelines: dealRegionHint,
+      usedHeadlines,
+      isXlarge: seed.defaultFontScale === "xlarge",
+      selectedDeals,
+      maxRepairAttempts: 2,
+      enableLocalCritic: true,
+    });
 
-  const headline = unified.headline;
-  const briefingBody = unified.briefingBody;
-  const unitIssues = unified.unitIssues;
+    if (unified.localCriticReport) {
+      console.log(
+        `  [v9-critic] ${seed.id}: avg=${unified.localCriticReport.averageScore.toFixed(2)} (ed=${unified.localCriticReport.editorialScore}, fo=${unified.localCriticReport.forensicScore}, vi=${unified.localCriticReport.visualScore}) | patched=${unified.slotFreezePatchedSlots?.length ?? 0} | invRemain=${unified.v9Invariants?.length ?? 0}`,
+      );
+    }
+
+    clusterUsedFallback = !unified.usedHolisticDesk;
+    if (clusterUsedFallback) {
+      warnings.push("runUnifiedNewsroomEdition Holistic Desk 폴백 발생");
+    }
+    if (unified.verbatimCleanedCount > 0) {
+      warnings.push(`저작권 10어절 직복제 안전 치환 ${unified.verbatimCleanedCount}건`);
+    }
+
+    headline = unified.headline;
+    briefingBody = unified.briefingBody;
+    unitIssues = unified.unitIssues;
+  }
 
   // 최종 출력 이슈(unitIssues)와 1:1 원문 근거 매핑 (ChatGPT Forensic Auditor 추적성 보장)
   const matchedRawArticles: LiveSourceArticleProvenance[] = [];
@@ -1379,6 +1494,26 @@ async function runV2NewsletterCase(
         areArticlesSameEvent(a.title, iss.title),
     );
     for (const m of matchedList.slice(0, 2)) pushRawProvenance(m);
+    if (matchedList.length === 0 && useV10Engine) {
+      const atomMatch = v10MatchedAtoms.find(
+        (a) => a.id === iss.id || a.title === iss.title,
+      );
+      if (atomMatch) {
+        pushRawProvenance({
+          id: atomMatch.id,
+          title: atomMatch.title,
+          summary:
+            atomMatch.licenseKind === "public_stat_open" || atomMatch.licenseKind === "gov_notice_fact"
+              ? atomMatch.factLine
+              : "",
+          source: atomMatch.source,
+          url: atomMatch.url,
+          publishedAt: atomMatch.publishedAt,
+          channel: atomMatch.channel as SpecificNewsChannelId,
+          fetchOrigin: "supabase_db",
+        });
+      }
+    }
   }
   for (const art of effectiveCadencePool) {
     if (matchedRawArticles.length >= (seed.cadence === "daily" ? 6 : 9)) break;
@@ -1495,15 +1630,15 @@ async function runV2NewsletterCase(
     brokerOffice: seed.brokerOffice,
     brokerPhone: seed.brokerPhone,
     rawCandidateArticles: matchedRawArticles,
-    monthlyCharts,
+    monthlyCharts: effectiveMonthlyCharts,
     headline,
     briefingBody,
     unitIssues,
     selectedDeals,
     dealComments,
     clusterUsedFallback,
-    modelSlug,
-    latencyMs: Date.now() - startedAt,
+    modelSlug: effectiveModelSlug,
+    latencyMs: effectiveLatencyMs ?? Date.now() - startedAt,
     warnings: Array.from(new Set(warnings)),
     oracles: [],
   };
@@ -1515,13 +1650,15 @@ async function runV2NewsletterCase(
   record.oracles = [
     {
       id: "NL-OR-01",
-      label: "실수집 뉴스 + 실 LLM 클러스터링 직출 · 채널 비중복",
+      label: useV10Engine
+        ? "v10 공용 앙상블 1초 실시간 조합 · 채널 비중복"
+        : "실수집 뉴스 + 실 LLM 클러스터링 직출 · 채널 비중복",
       passed:
         !clusterUsedFallback &&
         unitIssues.length >= minExpectedIssueCount &&
         unitIssues.length <= expectedIssueCount &&
         new Set(unitIssues.map((u) => u.channel)).size === unitIssues.length,
-      detail: `${modelSlug} 실시간 생성 · 이슈 ${unitIssues.length}건(${minExpectedIssueCount}~${expectedIssueCount}건 가변허용) (${record.latencyMs}ms)`,
+      detail: `${effectiveModelSlug} ${useV10Engine ? "1초 조합" : "실시간 생성"} · 이슈 ${unitIssues.length}건(${minExpectedIssueCount}~${expectedIssueCount}건 가변허용) (${record.latencyMs}ms)`,
       severity: "S0",
     },
     {
@@ -1587,6 +1724,7 @@ async function main(): Promise<void> {
   const onlyIds = parseOnlyIds(process.argv.slice(2));
   const newslettersOnly =
     process.argv.includes("--newsletters-only") || process.argv.includes("--newsletter-only");
+  const useV10Engine = process.argv.some((a) => a === "--engine=v10");
   const modelSlug = getModel("terra");
   fs.mkdirSync(DATA_OUT_DIR, { recursive: true });
 
@@ -1644,7 +1782,9 @@ async function main(): Promise<void> {
 
   const dealCardMap = new Map(dealCardCases.map((d) => [d.id, d]));
 
-  console.log(`[3/4] v8 Production-Direct Cold Holdout 뉴스레터 ${GEN2_NEWSLETTER_SEEDS.length}종 생성 중...`);
+  console.log(
+    `[3/4] ${useV10Engine ? "v10 공용 앙상블 1초 실시간 조합" : "v8 Production-Direct"} Cold Holdout 뉴스레터 ${GEN2_NEWSLETTER_SEEDS.length}종 생성 중...`,
+  );
   const newsletterCases: LiveNewsletterCaseRecord[] = [];
   const usedHeadlines: string[] = [];
   // v6: 동일 발행 주기 + 동일 발행인(브로커) 교차 호 사건 중복 동시 차단 (W1≠M1, D1/D2≠M2 보장)
@@ -1730,6 +1870,7 @@ async function main(): Promise<void> {
           [...usedHeadlines],
           mergedExcludeIds,
           mergedExcludeTitles,
+          useV10Engine,
         );
       }),
     );

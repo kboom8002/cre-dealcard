@@ -139,6 +139,31 @@ export function serializeMonthlyChartsForGrounding(
     .join("\n");
 }
 
+export function compactActionForXlarge(factLine: string, actionLine: string): string {
+  const cleanFact = String(factLine ?? "").trim();
+  let out = String(actionLine ?? "").replace(/\s+/g, " ").trim();
+  if (!out || cleanFact.length + out.length <= 102) return out;
+
+  out = out
+    .replace(/여러\s*금융기관에서\s*/g, "금융기관별로 ")
+    .replace(/(?:함께|미리|사전에|차분히|충분히|우선|먼저|현재|다시|꼼꼼히|철저히)\s+/g, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+
+  if (cleanFact.length + out.length > 102) {
+    out = out
+      .replace(/기존\s+임차인의\s*/g, "")
+      .replace(/임차인의\s+계약\s*현황을/g, "계약 현황을")
+      .replace(/보유\s+건물의\s*/g, "건물 ")
+      .replace(/관심\s+건물의\s*/g, "매물 ")
+      .replace(/자금\s*계획에\s*/g, "자금에 ")
+      .replace(/주변\s+임대료\s*수준과\s*/g, "임대료와 ")
+      .replace(/\s{2,}/g, " ")
+      .trim();
+  }
+  return out;
+}
+
 function splitIssueFactAction(brief: string): { factLine: string; actionLine: string } {
   const parts = String(brief ?? "")
     .split(/(?<=[.!?])\s+/)
@@ -256,12 +281,15 @@ export function assembleBrokerEditionFromEnsemble(
       atom.actionVariants[ensemble.audienceRole]?.[ensemble.toneStance] ||
       atom.actionVariants.buyer.neutral ||
       "";
-    const styledAction = applyVoicePresetDeterministically(
+    const rawStyledAction = applyVoicePresetDeterministically(
       baseAction,
       voicePreset,
       idx,
       usedEndingIds,
     );
+    const styledAction = input.isXlarge
+      ? compactActionForXlarge(atom.factLine, rawStyledAction)
+      : rawStyledAction;
     return {
       id: atom.id || `v10-atom-${idx}`,
       channel: atom.channel,
@@ -305,12 +333,15 @@ export function assembleBrokerEditionFromEnsemble(
     const usedEndingIds = new Set<string>();
     unitIssues = filteredSnapshot.slice(0, desiredCount).map((u, idx) => {
       const { factLine, actionLine } = splitIssueFactAction(u.brief);
-      const styledAction = applyVoicePresetDeterministically(
+      const rawStyledAction = applyVoicePresetDeterministically(
         actionLine,
         voicePreset,
         idx,
         usedEndingIds,
       );
+      const styledAction = input.isXlarge
+        ? compactActionForXlarge(factLine, rawStyledAction)
+        : rawStyledAction;
       return {
       ...u,
       memoTone:
@@ -358,12 +389,15 @@ export function assembleBrokerEditionFromEnsemble(
     const usedEndingIds = new Set<string>();
     unitIssues = filteredSnapshot.slice(0, desiredCount).map((u, idx) => {
       const { factLine, actionLine } = splitIssueFactAction(u.brief);
-      const styledAction = applyVoicePresetDeterministically(
+      const rawStyledAction = applyVoicePresetDeterministically(
         actionLine,
         voicePreset,
         idx,
         usedEndingIds,
       );
+      const styledAction = input.isXlarge
+        ? compactActionForXlarge(factLine, rawStyledAction)
+        : rawStyledAction;
       return {
       ...u,
       memoTone:
@@ -374,12 +408,19 @@ export function assembleBrokerEditionFromEnsemble(
     });
     s0Count = runS0Check(unitIssues);
     if (s0Count > 0) {
-      unitIssues = filteredSnapshot.slice(0, desiredCount).map((u) => ({
-        ...u,
-        memoTone:
-          (u.channel && CHANNEL_FIXED_TONE[u.channel as SpecificNewsChannelId]) ||
-          u.memoTone,
-      }));
+      unitIssues = filteredSnapshot.slice(0, desiredCount).map((u) => {
+        const { factLine, actionLine } = splitIssueFactAction(u.brief);
+        const xlargeAction = input.isXlarge
+          ? compactActionForXlarge(factLine, actionLine)
+          : actionLine;
+        return {
+          ...u,
+          memoTone:
+            (u.channel && CHANNEL_FIXED_TONE[u.channel as SpecificNewsChannelId]) ||
+            u.memoTone,
+          brief: xlargeAction ? `${factLine} ${xlargeAction}`.trim() : u.brief,
+        };
+      });
       s0Count = runS0Check(unitIssues);
     }
   }

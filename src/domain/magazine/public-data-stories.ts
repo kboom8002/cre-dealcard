@@ -73,6 +73,20 @@ function hasRegionOverlap(expanded: readonly string[], targets: readonly string[
   return targets.some((t) => expanded.some((rk) => rk.includes(t) || t.includes(rk)));
 }
 
+function inferPublicStoryRegions(title: string, summary: string, explicit?: string[]): string[] {
+  if (explicit && explicit.length > 0) return explicit;
+  const hay = `${title} ${summary}`;
+  const detected: string[] = [];
+  if (/강남|서초|테헤란로|논현|도산대로|청담|압구정|신사역/.test(hay)) detected.push("gbd");
+  if (/성수|성동|뚝섬|서울숲|왕십리/.test(hay)) detected.push("seongsu");
+  if (/여의도|영등포|당산/.test(hay)) detected.push("ybd");
+  if (/마포|홍대|합정|서교|망원|연남|신촌|용산|한남|이태원/.test(hay)) detected.push("mapo_yongsan");
+  if (/송파|잠실|문정|강동|천호/.test(hay)) detected.push("songpa_gangdong");
+  if (/분당|판교|정자|서현|성남/.test(hay)) detected.push("bundang_pangyo");
+  if (/도심|CBD|종로|중구|명동|광화문|을지로/.test(hay)) detected.push("cbd");
+  return detected.length > 0 ? Array.from(new Set(detected)) : ["all"];
+}
+
 /**
  * Supabase `market_macro_series`에서 공식 R-ONE·BOK ECOS·SEMAS 최신 시계열을 읽어
  * 설정 권역·독자 역할에 직결되는 100% 저작권 프리 공공데이터 오리지널 CRE 뉴스 후보를 생성한다.
@@ -85,6 +99,7 @@ export async function buildPublicDataCreStories(
     cadence?: "daily" | "weekly" | "monthly" | "special";
     toneStance?: "positive" | "neutral" | "negative";
     issueDateIso?: string;
+    includeAllMajorRegions?: boolean;
   } = {},
 ): Promise<NewsPoolItem[]> {
   try {
@@ -113,7 +128,9 @@ export async function buildPublicDataCreStories(
       topic: string;
       importance: number;
       sentiment?: "bullish" | "bearish" | "neutral";
+      regions?: string[];
     }) => {
+      const resolvedRegions = inferPublicStoryRegions(s.title, s.summary, s.regions);
       const factAtoms = extractStructuredFactAtoms({
         title: s.title,
         summary: s.summary,
@@ -132,6 +149,7 @@ export async function buildPublicDataCreStories(
         channel: s.channel,
         topic: s.topic,
         sentiment: s.sentiment ?? "neutral",
+        regions: resolvedRegions,
         importance_score: s.importance,
         licenseKind: "public_stat_open",
         sourceTier: "official_kogl1",
@@ -148,6 +166,7 @@ export async function buildPublicDataCreStories(
       const seoulVal = Number(seoulRetail.value);
 
       const hasSeongsuAndGangnamBearish =
+        !opts.includeAllMajorRegions &&
         opts.toneStance === "negative" &&
         hasRegionOverlap(expanded, ["성수", "성동", "서울숲", "왕십리", "뚝섬"]) &&
         hasRegionOverlap(expanded, ["강남", "서초", "청담", "신사", "압구정"]);
@@ -188,9 +207,10 @@ export async function buildPublicDataCreStories(
           : null;
         if (seongsuRet) {
           const hasGangnamBearish =
+            !opts.includeAllMajorRegions &&
             opts.toneStance === "negative" &&
             hasRegionOverlap(expanded, ["강남", "서초", "청담", "신사", "압구정"]);
-          if (opts.toneStance === "negative" && cheonho) {
+          if (!opts.includeAllMajorRegions && opts.toneStance === "negative" && cheonho) {
             pushStory({
               id: `pub-rone-retail-seongsu-contrast-${seoulRetail.period_label}`,
               title: `성수 중대형 상가 공실 ${fmtPct(seongsuRet.value)}, 강동 천호 ${fmtPct(cheonho.value)}${hongdae ? `·마포 ${fmtPct(hongdae.value)}` : ""}와 상권 격차`,
@@ -374,8 +394,10 @@ export async function buildPublicDataCreStories(
           channel: "real_estate",
           topic: "rental",
           importance: 10,
+          regions: ["ybd"],
         });
-      } else if (hasRegionOverlap(expanded, ["강남", "서초"]) && teheranOff && nonhyeonOff) {
+      }
+      if ((opts.includeAllMajorRegions || !hasRegionOverlap(expanded, ["여의도", "영등포", "YBD", "송파"]) || !ybdOff) && hasRegionOverlap(expanded, ["강남", "서초"]) && teheranOff && nonhyeonOff) {
         const gbdRatio = (nonhyeonOff.value / Math.max(0.1, teheranOff.value)).toFixed(1);
         const gbdGapPp = (nonhyeonOff.value - teheranOff.value).toFixed(2);
         pushStory({
