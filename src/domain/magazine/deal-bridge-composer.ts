@@ -180,7 +180,11 @@ export function normalizeNewsletterDealAreaLabel(rawArea?: string | null): strin
   ) {
     return '면적 확인 중';
   }
-  return trimmed;
+  const compactRange = trimmed.replace(
+    /(연면적|토지|대지)\s*(\d[\d,]*)\s*평\s*이상\s*\d[\d,]*\s*평\s*미만/g,
+    '$1 $2평대',
+  );
+  return compactRange;
 }
 
 /**

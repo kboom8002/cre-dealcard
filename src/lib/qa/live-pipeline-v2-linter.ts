@@ -715,6 +715,24 @@ export function lintNewsletterRecordV2(
         "결측 면적 타일에 내부 플레이스홀더('규모 상세확인') 또는 미준비 자료 암시('면적 IM 참조')가 노출되었습니다 ('면적 확인 중' 사용 필수).",
       );
     }
+    if (/평\s*이상\s*\d[\d,]*\s*평\s*미만/.test(String(deal.areaLabel ?? ""))) {
+      push(
+        "L0-NL-10",
+        `selectedDeals[${deal.id}].areaLabel`,
+        "P0",
+        String(deal.areaLabel ?? ""),
+        "4분할 매물 타일 면적 라벨이 장문 구간('N평 이상 M평 미만')으로 남아 말줄임('…')을 유발합니다 ('연면적 300평대' 축약 필수).",
+      );
+    }
+    if (/매매가\s*협의|매가\s*협의|가격\s*협의|급매|네고/.test(String(deal.title ?? ""))) {
+      push(
+        "L0-NL-10",
+        `selectedDeals[${deal.id}].title`,
+        "P0",
+        String(deal.title ?? ""),
+        "매도인 협상 메모('매가 협의' 등)가 공개 추천 매물 제목(이메일 포함)에 노출되었습니다.",
+      );
+    }
     const dc = dealMap?.get(deal.id);
     const comment = nl.dealComments[deal.id] ?? "";
     if (!comment || comment.trim().length < 20) {

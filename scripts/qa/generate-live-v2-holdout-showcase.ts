@@ -736,7 +736,11 @@ function buildAssignableDealFromRecord(dc: LiveDealCardCaseRecord): AssignableDe
       : isDevSite && /[가-힣]+동\d가/.test(c.region)
         ? c.region.replace(/[가-힣]+동\d가/, "핵심 권역")
         : c.region;
-  const elevatedTitle = (c.headline || summary.headline).replace(/성수동\d가/g, "서울숲권");
+  const elevatedTitle = (c.headline || summary.headline)
+    .replace(/성수동\d가/g, "서울숲권")
+    .replace(/(?:매매가|매가|가격)\s*협의(?:가)?\s*(?:가능)?\s*/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
 
   return {
     id: dc.id,
@@ -1550,7 +1554,8 @@ function buildL0L1ReportMarkdown(
 
 async function main(): Promise<void> {
   const onlyIds = parseOnlyIds(process.argv.slice(2));
-  const newslettersOnly = process.argv.includes("--newsletters-only");
+  const newslettersOnly =
+    process.argv.includes("--newsletters-only") || process.argv.includes("--newsletter-only");
   const modelSlug = getModel("terra");
   fs.mkdirSync(DATA_OUT_DIR, { recursive: true });
 
