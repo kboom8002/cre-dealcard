@@ -359,14 +359,18 @@ export function MonthlyGlassStatCard({
                     ((pt.primaryValue - domainMin) / Math.max(0.2, domainMax - domainMin)) * 100,
                   );
                   const barWidthPct = Math.max(8, Math.min(100, rawPct));
+                  const effectiveRefValue =
+                    isLiveBokRateSeries && typeof pt.secondaryValue === "number"
+                      ? pt.secondaryValue
+                      : chart.referenceLine?.value;
                   const refMarkerPct =
-                    isLiveBokRateSeries && chart.referenceLine
+                    isLiveBokRateSeries && typeof effectiveRefValue === "number"
                       ? Math.max(
                           6,
                           Math.min(
                             96,
                             Math.round(
-                              ((chart.referenceLine.value - domainMin) /
+                              ((effectiveRefValue - domainMin) /
                                 Math.max(0.2, domainMax - domainMin)) *
                                 100,
                             ),
@@ -454,7 +458,11 @@ export function MonthlyGlassStatCard({
                         {refMarkerPct !== null && (
                           <span
                             aria-hidden="true"
-                            title={chart.referenceLine?.label}
+                            title={
+                              typeof pt.secondaryValue === "number"
+                                ? `${pt.label} 동월 기준금리 연 ${pt.secondaryValue.toFixed(2)}%`
+                                : chart.referenceLine?.label
+                            }
                             className="pointer-events-none absolute inset-y-0 w-0.5 bg-indigo-900/75"
                             style={{ left: `${refMarkerPct}%` }}
                           />
@@ -473,7 +481,11 @@ export function MonthlyGlassStatCard({
                       <span>0%</span>
                       {chart.referenceLine && (
                         <span className="monthly-stat-axis-ref">
-                          {/기준금리/.test(chart.referenceLine.label) ? "기준금리" : "기준선"}{" "}
+                          {/계단선/.test(chart.referenceLine.label)
+                            ? "동월 기준금리"
+                            : /기준금리/.test(chart.referenceLine.label)
+                              ? "기준금리"
+                              : "기준선"}{" "}
                           {chart.referenceLine.displayValue}
                         </span>
                       )}
@@ -499,8 +511,8 @@ export function MonthlyGlassStatCard({
               >
                 <div className="monthly-stat-table-header hidden border-b border-slate-300 pb-1.5 text-sm font-extrabold text-slate-600">
                   <span>월</span>
-                  <span>거래건수</span>
-                  <span>평당가(중앙)</span>
+                  <span>건수</span>
+                  <span>평당 중앙값</span>
                 </div>
                 {series.map((pt, idx) => {
                   const rawPct = Math.round((pt.primaryValue / maxPrimary) * 100);

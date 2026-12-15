@@ -468,7 +468,7 @@ export function finalizeNewsletterDealCommentSSOT(
     }
   }
 
-  // 2) 반포동 대로변 사옥형 (4~7층 잔금일 명도 + 1~3층 병의원·약국 2,400만원대, 기계식 주차 → 자주식 0건)
+  // 2) 반포동 대로변 사옥형 (4~7층 잔금일 명도 + 1~3층 병의원·약국 2,400만원대, 기계식 주차 → 자주식 0건 · 구어체/중복 제거)
   if (
     opts.audienceRole !== 'owner' &&
     srcCtx &&
@@ -478,10 +478,10 @@ export function finalizeNewsletterDealCommentSSOT(
     /1\s*~\s*3층/.test(srcCtx) &&
     /2,400만/.test(srcCtx)
   ) {
-    out = '잔금과 함께 4~7층을 비워 받는 반포동 대로변 사옥형 빌딩입니다. 1~3층 병의원·약국에서 월 2,400만원대 임대수입이 나와 실사용과 임대수입을 함께 가져갈 수 있습니다.';
+    out = '잔금일 4~7층 명도 조건의 반포동 대로변 사옥형 빌딩입니다. 1~3층 병의원·약국 월 임대료가 2,400만원대여서 사옥 사용과 임대수익을 함께 가져갈 수 있습니다.';
   }
 
-  // 3) 서교동 부분 공실·외관 리모델링 빌딩 (v8 R4: 미확인 지하층 확장 '나머지 층' 차단 → 확인된 '1·3·4층' 명시 + 지하층 확인 고지)
+  // 3) 서교동 부분 공실·외관 리모델링 빌딩 (v8 R5: 장점 전면 배치 + '월 임대료' 통일 + 미확인 지하층 분리 공시)
   if (
     srcCtx &&
     /2023년\s*외관\s*리모델링/.test(srcCtx) &&
@@ -491,8 +491,8 @@ export function finalizeNewsletterDealCommentSSOT(
     const rentM = srcCtx.match(/월(?:세|\s*임대료)?\s*([\d,]+)\s*만/);
     const banded = rentM ? `${(Math.floor(parseInt(rentM[1].replace(/,/g, ''), 10) / 100) * 100).toLocaleString('ko-KR')}만원대` : '2,100만원대';
     const zoneLabel = /준주거/.test(srcCtx) ? '역세권 준주거지역 ' : '역세권 ';
-    const builtPrefix = /199\d년\s*준공/.test(srcCtx) ? '1990년대 준공 후 ' : '';
-    out = `${builtPrefix}2020년대에 외관을 리모델링한 서교동 ${zoneLabel}빌딩입니다. 현재 2층은 공실이고 1·3·4층 월세는 ${banded}이며, 2층 임대 여력과 유지비·지하층 현황을 함께 확인해 보세요.`;
+    const builtClause = /199\d년\s*준공/.test(srcCtx) ? '1990년대 준공 후 2020년대에 외관을 리모델링했습니다.' : '2020년대에 외관을 리모델링했습니다.';
+    out = `서교동 ${zoneLabel}빌딩으로 ${builtClause} 현재 2층은 공실이고 1·3·4층 월 임대료는 ${banded}이며, 2층 임대 여력과 유지비·지하층 현황을 함께 확인해 보세요.`;
   }
 
   // 3-B) 문정동 코너 임대형 빌딩 (미근거 '안정적'·'지상층 월 임대료' 단정 제거 → '제공 자료상 월 임대료' + 지하층·계약 만기 추가 확인)
@@ -542,13 +542,13 @@ export function finalizeNewsletterDealCommentSSOT(
     }
   }
 
-  // 6) 정보 부족·건축물대장 확인 후 안내 매물 (v8 R4: 면적은 건축물대장·임대는 임대차 자료 확인 구분)
+  // 6) 정보 부족·건축물대장 확인 후 안내 매물 (v8 R5: 50억대 진입가 훅 + 건축물대장·임대차 자료 분리 공시, 급매/협의 차단 유지)
   if (
     srcCtx &&
     /건축물대장\s*확인\s*후\s*안내/.test(srcCtx) &&
     /천호동/.test(srcCtx)
   ) {
-    out = '천호동 지하철역 도보권 근린생활시설입니다. 면적은 건축물대장으로, 임대 현황은 임대차 자료로 확인한 뒤 안내드립니다.';
+    out = '천호동 지하철역 도보권 50억대 근린생활시설입니다. 면적은 건축물대장으로, 임대 현황은 임대차 자료로 확인한 뒤 안내드립니다.';
   }
 
   if (opts.audienceRole === 'owner') {

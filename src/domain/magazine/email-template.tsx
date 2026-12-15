@@ -106,8 +106,19 @@ export interface MagazineEmailInput extends Omit<BaseMagazineEmailInput, 'editio
 export function wrapKoreanUnitsNowrapHtml(escapedHtml: string): string {
   if (!escapedHtml) return '';
   return escapedHtml.replace(
-    /(\d[\d,.]*(?:\s*(?:~|-|∼)\s*\d[\d,.]*)?\s*(?:조\s*원|억\s*원|만\s*원|조|억|만|원|%p|%포인트|%|bp|㎡|평|층|가구|건|배|곳|대|분)(?:의|은|는|이|가|을|를|에|로|과|와|도|만)?)/g,
-    '<span style="white-space:nowrap;">$1</span>',
+    /(?:(?:서울|전국|강남|서초|성수|여의도|분당·판교)\s+\d[\d,.]*\s*(?:%p|%포인트|%)|(?:넉|한)\s+달(?:여)?(?:\s+새)?|전\s+층|\d[\d,.]*(?:\s*(?:~|-|∼)\s*\d[\d,.]*)?\s*(?:조\s*원|억\s*원|만\s*원|조|억|만|원|%p|%포인트|%|bp|㎡|평|층|가구|건|배|곳|대|분|위)(?:의|은|는|이|가|을|를|에|로|과|와|도|만)?)/g,
+    '<span style="white-space:nowrap;">$&</span>',
+  );
+}
+
+/** 이메일 제목·불릿 말미 1어절 고아 개행('12위', '재계산', '9.90%' 단독 낙하) 방지 */
+function wrapEmailTitleNoOrphanHtml(rawText: string): string {
+  const escaped = escapeHtml(rawText);
+  const withUnits = wrapKoreanUnitsNowrapHtml(escaped);
+  // 말미 공백 뒤 마지막 짧은 어절(또는 nowrap span)을 직전 어절과 &nbsp;로 묶음
+  return withUnits.replace(
+    /([^\s<>]+)\s+(<span style="white-space:nowrap;">[^<]{1,18}<\/span>|[^\s<>]{1,6})$/,
+    '$1&nbsp;$2',
   );
 }
 
@@ -607,7 +618,7 @@ export function renderMagazineEmail(input: MagazineEmailInput): MagazineEmailRen
   blocks.push(
     `<tr><td class="mag-pad" style="padding:24px 28px 8px;font-family:${FONT};word-break:keep-all;">` +
       `<div style="font-size:${fsMeta}px;font-weight:bold;line-height:1.5;color:${COLORS.muted};letter-spacing:0.5px;">(광고) ${escapeHtml(broker)} ${escapeHtml(cadenceSubtitle)}</div>` +
-      `<h1 style="margin:8px 0 6px;font-size:${fsH1}px;line-height:1.4;color:${COLORS.text};font-weight:bold;word-break:keep-all;">${wrapKoreanUnitsNowrapHtml(escapeHtml(title || cadenceSubtitle))}</h1>` +
+      `<h1 style="margin:8px 0 6px;font-size:${fsH1}px;line-height:1.4;color:${COLORS.text};font-weight:bold;word-break:keep-all;text-wrap:balance;">${wrapEmailTitleNoOrphanHtml(title || cadenceSubtitle)}</h1>` +
       (headerDateLine ? `<div style="font-size:${fsMeta}px;line-height:1.5;color:${COLORS.muted};">${escapeHtml(headerDateLine)}</div>` : '') +
       (showTempBadge && tempKey
         ? `<div style="padding-top:10px;"><span style="display:inline-block;padding:5px 14px;border:1px solid ${TEMP_COLOR[tempKey]};font-size:${fsMeta}px;font-weight:bold;line-height:1.4;color:${TEMP_COLOR[tempKey]};background-color:${COLORS.cardBg};">시장 상태: ${escapeHtml(readerMarketLabel)}</span></div>`
@@ -677,7 +688,7 @@ export function renderMagazineEmail(input: MagazineEmailInput): MagazineEmailRen
           .map(
             (n) =>
               `<tr><td style="padding:12px 14px;border-bottom:1px solid ${COLORS.border};font-family:${FONT};word-break:keep-all;overflow-wrap:break-word;">` +
-              `<div style="font-size:${fsNewsTitle}px;font-weight:bold;line-height:1.5;color:#111111;">• ${wrapKoreanUnitsNowrapHtml(escapeHtml(n.title))}</div>` +
+              `<div style="font-size:${fsNewsTitle}px;font-weight:bold;line-height:1.5;color:#111111;text-wrap:balance;">• ${wrapEmailTitleNoOrphanHtml(n.title)}</div>` +
               (n.source
                 ? `<div style="padding-top:3px;"><span style="display:inline-block;padding:1px 6px;border:1px solid ${COLORS.border};background-color:${COLORS.cardBg};font-size:${fsMeta}px;font-weight:bold;color:${COLORS.muted};">${escapeHtml(n.source)}${n.pubDate ? ` · ${escapeHtml(n.pubDate)}` : ''}</span></div>`
                 : '') +

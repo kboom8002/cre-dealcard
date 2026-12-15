@@ -293,22 +293,19 @@ export async function buildPublicDataCreStories(
         }
       }
 
-      // 분당·판교(BBD) R-ONE 상권·오피스 공실 카드 (S-B3 확장)
+      // 분당·판교(BBD) R-ONE 중대형 상가 공실 카드 (상권·트렌드 mint 채널 고정 · 서울 중대형 상가 평균과 동일 자산군 비교)
       if (hasRegionOverlap(expanded, ["분당", "판교", "정자", "서현", "성남", "BBD"])) {
         const bbdRetPair = getLatestPairByKey(rows, "RONE_RETAIL_VACANCY", "bundang_pangyo");
-        const bbdOffPair = getLatestPairByKey(rows, "RONE_OFFICE_VACANCY", "bundang_pangyo");
-        if (bbdRetPair || bbdOffPair) {
-          const primary = bbdOffPair?.[0] ?? bbdRetPair![0];
-          const primaryPrev = bbdOffPair?.[1] ?? bbdRetPair?.[1] ?? null;
-          const qoqTxt = formatQoqDelta(primary, primaryPrev);
+        if (bbdRetPair) {
+          const qoqTxt = formatQoqDelta(bbdRetPair[0], bbdRetPair[1]);
           pushStory({
-            id: `pub-rone-bbd-${primary.period_label}`,
-            title: `분당·판교 ${bbdOffPair ? `오피스 공실 ${fmtPct(bbdOffPair[0].value)}` : `중대형 상가 공실 ${fmtPct(bbdRetPair![0].value)}`}${qoqTxt ? ` ${qoqTxt}` : ""}`,
-            summary: `한국부동산원 R-ONE ${qKo} 조사 기준 분당·판교 권역${bbdOffPair ? ` 오피스 공실률은 ${fmtPct(bbdOffPair[0].value)}${formatQoqDelta(bbdOffPair[0], bbdOffPair[1])}` : ""}${bbdRetPair ? `${bbdOffPair ? `, 중대형 상가 공실률은 ` : " 중대형 상가 공실률은 "}${fmtPct(bbdRetPair[0].value)}${formatQoqDelta(bbdRetPair[0], bbdRetPair[1])}` : ""}로 집계됐습니다. 서울 평균(${fmtPct(seoulVal)})과 비교해 판교·분당 테크 배후 상권의 임차 체력을 점검할 수 있습니다.`,
+            id: `pub-rone-retail-bbd-${bbdRetPair[0].period_label}`,
+            title: `분당·판교 중대형 상가 공실 ${fmtPct(bbdRetPair[0].value)}${qoqTxt ? ` ${qoqTxt}` : ""}, 서울 평균 ${fmtPct(seoulVal)} 대비 극저공실`,
+            summary: `한국부동산원 R-ONE ${qKo} 조사에서 분당·판교 중대형 상가 공실률은 ${fmtPct(bbdRetPair[0].value)}${qoqTxt ? ` ${qoqTxt}` : ""}로 서울 중대형 상가 평균(${fmtPct(seoulVal)})을 크게 밑돌았습니다. 테크 배후 직장인 수요가 탄탄한 역세권 상가의 임차 체력을 가늠할 지표입니다.`,
             source: "공공데이터 분석 · 한국부동산원 R-ONE",
-            channel: bbdOffPair ? "real_estate" : "commercial_trend",
-            topic: bbdOffPair ? "rental" : "commercial_trend",
-            sentiment: Number(primary.value) <= seoulVal ? "bullish" : "neutral",
+            channel: "commercial_trend",
+            topic: "commercial_trend",
+            sentiment: Number(bbdRetPair[0].value) <= seoulVal ? "bullish" : "neutral",
             importance: 10,
           });
         }
@@ -369,6 +366,27 @@ export async function buildPublicDataCreStories(
       }
     }
 
+    // 분당·판교(BBD) R-ONE 오피스 공실 카드 (seoulOff 유무와 무관하게 독립 발행, real_estate sky 채널 고정)
+    if (hasRegionOverlap(expanded, ["분당", "판교", "정자", "서현", "성남", "BBD"])) {
+      const bbdOffPair = getLatestPairByKey(rows, "RONE_OFFICE_VACANCY", "bundang_pangyo");
+      const bundangStationOff = getLatestByKey(rows, "RONE_OFFICE_VACANCY", "bundang_station");
+      if (bbdOffPair) {
+        const bbdQKo = formatQuarterKo(bbdOffPair[0].period_label);
+        const qoqTxt = formatQoqDelta(bbdOffPair[0], bbdOffPair[1]);
+        const seoulOffVal = seoulOff ? Number(seoulOff.value) : null;
+        pushStory({
+          id: `pub-rone-office-bbd-${bbdOffPair[0].period_label}`,
+          title: `분당·판교 오피스 공실 ${fmtPct(bbdOffPair[0].value)}${bundangStationOff ? `, 분당역세권 ${fmtPct(bundangStationOff.value)}와 격차` : qoqTxt ? ` ${qoqTxt}` : ""}`,
+          summary: `한국부동산원 R-ONE ${bbdQKo} 오피스 공실률은 분당·판교 ${fmtPct(bbdOffPair[0].value)}${qoqTxt ? ` ${qoqTxt}` : ""}${seoulOffVal !== null ? `로 서울 오피스 평균(${fmtPct(seoulOffVal)})보다 낮았습니다.` : "로 집계됐습니다."}${bundangStationOff ? ` 반면 분당역세권 오피스 공실률은 ${fmtPct(bundangStationOff.value)}로 높아 같은 성남·분당권 안에서도 세부 입지별 격차가 큽니다.` : ""}`,
+          source: "공공데이터 분석 · 한국부동산원 R-ONE",
+          channel: "real_estate",
+          topic: "rental",
+          sentiment: bundangStationOff && bundangStationOff.value > 8 ? "bearish" : "neutral",
+          importance: 10,
+        });
+      }
+    }
+
     // ── 3) 한국은행 ECOS 채권·기업대출 금리 커브 (economy_finance) ──
     const loanPair = getLatestPairByKey(rows, "BOK_CORP_LOAN_NEW", "national");
     const ktb3Pair = getLatestPairByKey(rows, "BOK_KTB_3Y", "national");
@@ -387,7 +405,7 @@ export async function buildPublicDataCreStories(
       pushStory({
         id: `pub-bok-curve-${loanCur.period_label}`,
         title: `기업 신규 대출금리(잠정) 연 ${loanCur.value.toFixed(2)}% · 국고채 3년물 연 ${ktbCur.value.toFixed(2)}%`,
-        summary: `한국은행 ECOS 공식 통계 기준 ${ymKo} 예금은행 신규 기업대출금리(잠정)는 연 ${loanCur.value.toFixed(2)}%(${loanDiffTxt})를 기록했습니다. ${ktbYmKo} 국고채 3년물은 연 ${ktbCur.value.toFixed(2)}%${aa3Latest ? `, 회사채(AA- 3년)는 연 ${aa3Latest.value.toFixed(2)}%` : ""}${baseLatest ? `, 한은 기준금리는 연 ${baseLatest.value.toFixed(2)}%` : ""}로 상업용 빌딩 담보대출 조달 비용 부담이 이어지고 있습니다.`,
+        summary: `한국은행 ECOS 공식 통계 기준 ${ymKo} 예금은행 신규 기업대출금리(잠정)는 연 ${loanCur.value.toFixed(2)}%(${loanDiffTxt})를 기록했습니다. ${ktbYmKo} 국고채 3년물은 연 ${ktbCur.value.toFixed(2)}%${aa3Latest ? `, 회사채(AA- 3년)는 연 ${aa3Latest.value.toFixed(2)}%` : ""}${baseLatest ? `, 이후 인상된 한은 기준금리는 연 ${baseLatest.value.toFixed(2)}%` : ""}로 상업용 빌딩 담보대출 조달 비용 부담이 이어지고 있습니다.`,
         source: "공공데이터 분석 · 한국은행 ECOS",
         channel: "economy_finance",
         topic: "rate",

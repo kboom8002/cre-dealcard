@@ -195,13 +195,20 @@ export function deriveDashboardRowsFromIssues(input: {
   }
 
   for (const issue of input.issues) {
-    const combined = `${issue.title ?? ''} ${issue.what ?? ''} ${issue.brief ?? ''}`.trim();
+    const titleHead = `${issue.title ?? ''} ${issue.what ?? ''}`.trim();
+    const combined = `${titleHead} ${issue.brief ?? ''}`.trim();
     if (!combined) continue;
+    // 제목·핵심요약 우선 분류 (actionLine 말미의 '관리비'/'이자' 단어가 본 주제를 덮어쓰는 오분류 방지)
+    const headlineCode = titleHead ? classifyEventCategory(titleHead) : 'C1';
+    const hasExplicitHeadlineSignal =
+      headlineCode !== 'C1' || /실거래|거래량|매매|거래금액|통건물|꼬마빌딩/.test(titleHead);
     const rawCode =
       typeof issue.primaryCategory === 'string' &&
       CORE_CATEGORIES.includes(issue.primaryCategory as Exclude<EventCategoryCode, 'culture_lifestyle'>)
         ? (issue.primaryCategory as Exclude<EventCategoryCode, 'culture_lifestyle'>)
-        : classifyEventCategory(combined);
+        : hasExplicitHeadlineSignal
+          ? headlineCode
+          : classifyEventCategory(combined);
     if (rawCode === 'culture_lifestyle') continue;
 
     const rawSummary = (issue.what || issue.title || issue.brief || '')

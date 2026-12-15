@@ -525,8 +525,22 @@ export function lintNewsletterRecordV2(
   if (nl.cadence === "monthly" && /(?:당사\s*예시|참고\s*수익률)/.test(headlineTrim)) {
     push("L0-NL-08", "headline", "P0", headlineTrim, "월간호 표지 제목에 공식 지표 대신 내부 가정치 용어('당사 예시/참고 수익률')가 사용되었습니다.");
   }
-  if (/대비[^.\n]{1,18}공실$|(?:오피스|상가)\s+공실$|[와과]\s*갱신$|의\s*셈법$|평당가\s*공백$|지역차$/.test(headlineTrim)) {
-    push("L0-NL-08", "headline", "P0", headlineTrim, "표지 제목이 미완결/어색한 명사('공실', '~와 갱신', '~의 셈법', '평당가 공백', '지역차')로 종결되었습니다.");
+  if (/대비[^.\n]{1,18}공실$|(?:오피스|상가)\s+공실$|[와과]\s*(?:갱신|거래)$|%\s*와\s*[가-힣]+\s*대비$|,\s*전월\s*\d+건$|의\s*셈법$|평당가\s*공백$|지역차$|공실(?:률)?[^.\n]{0,12}강세/.test(headlineTrim)) {
+    push("L0-NL-08", "headline", "P0", headlineTrim, "표지 제목이 미완결/어색한 표현('1.19%와 상가 대비', '~평당가와 거래', ', 전월 8건', '공실 강세', '~의 셈법')으로 끝났습니다.");
+  }
+  const hasLowSampleTxChart =
+    nl.cadence === "monthly" &&
+    nl.monthlyCharts.some(
+      (c) => c.chartType === "molit_tx_price_trend" && Boolean(c.highlightMetric?.value && /표본\s*부족/.test(c.highlightMetric.value)),
+    );
+  if (hasLowSampleTxChart && /평당가/.test(headlineTrim) && !/(?:3개월|참고)[^.\n]{0,12}\d[\d,]*만/.test(headlineTrim)) {
+    push(
+      "L0-NL-08",
+      "headline",
+      "P0",
+      headlineTrim,
+      "마감월 실거래 저표본(3건 미만·단월 평당가 미산출) 호의 표지 제목에 수치 없는 '평당가'를 앞세웠습니다 (거래 급감형 또는 공실률형 표지 사용 필수).",
+    );
   }
   if (nl.cadence === "monthly" && /평당가/.test(headlineTrim)) {
     if (!/통건물/.test(headlineTrim)) {
@@ -937,31 +951,41 @@ export function lintNewsletterRecordV2(
     push("L0-NL-10", "dealComments", "P0", commentText, "건물주(owner) 뉴스레터에 매수자 실사·즉시입주 권유 문구가 포함되었습니다.");
   }
 
-  // L0-NL-12 (v6): 브리핑 ↔ 이슈 제목·첫 문장 복붙 방지 (어절 Jaccard >= 0.80 차단)
+  // L0-NL-12 (v8 R5): 브리핑 ↔ 이슈 제목·첫 문장·actionLine(2문장) 복붙 방지
   const tokSet = (s: string) =>
     new Set((String(s ?? "").match(/[가-힣A-Za-z0-9]{2,}/g) ?? []).map((t) => t.toLowerCase()));
   for (let bi = 0; bi < briefingParsed.items.length; bi += 1) {
     const bTokens = tokSet(briefingParsed.items[bi]);
     if (bTokens.size < 4) continue;
     for (let ui = 0; ui < nl.unitIssues.length; ui += 1) {
-      const firstSent = nl.unitIssues[ui].brief.split(/(?<=[.!?])\s+/)[0] ?? "";
-      for (const cmp of [nl.unitIssues[ui].title, firstSent]) {
-        const cTokens = tokSet(cmp);
+      const issueSents = nl.unitIssues[ui].brief.split(/(?<=[.!?])\s+/).filter(Boolean);
+      const firstSent = issueSents[0] ?? "";
+      const actionSent = issueSents.slice(1).join(" ");
+      const targets: Array<{ text: string; threshold: number; label: string }> = [
+        { text: nl.unitIssues[ui].title, threshold: 0.82, label: "제목" },
+        { text: firstSent, threshold: 0.80, label: "1문장" },
+        { text: actionSent, threshold: 0.56, label: "실전 해설(actionLine)" },
+      ];
+      let hit = false;
+      for (const cmp of targets) {
+        const cTokens = tokSet(cmp.text);
         if (cTokens.size < 4) continue;
         let inter = 0;
         for (const t of bTokens) if (cTokens.has(t)) inter += 1;
         const union = bTokens.size + cTokens.size - inter;
-        if (union > 0 && inter / union >= 0.82) {
+        if (union > 0 && inter / union >= cmp.threshold) {
           push(
             "L0-NL-12",
             `briefing[${bi}]`,
             "P0",
             briefingParsed.items[bi],
-            `브리핑 ${bi + 1}번 줄이 이슈 ${ui + 1}번 문장과 거의 동일하게 복제되었습니다(Jaccard=${(inter / union).toFixed(2)}).`,
+            `브리핑 ${bi + 1}번 줄이 이슈 ${ui + 1}번 ${cmp.label}과 중복됩니다(Jaccard=${(inter / union).toFixed(2)}). 서로 다른 각도로 차별화하십시오.`,
           );
+          hit = true;
           break;
         }
       }
+      if (hit) break;
     }
   }
 
@@ -1154,7 +1178,7 @@ export function lintNewsletterRecordV2(
     }
   }
   const HOLLOW_TAIL_RE =
-    /(?:확인할\s*필요가\s*있습니다|살펴볼\s*필요가\s*있습니다|살펴볼\s*수\s*있습니다|검토할\s*필요가\s*있습니다|칼럼이\s*나왔습니다)\.?$/;
+    /(?:확인할\s*필요가\s*있습니다|살펴볼\s*필요가\s*있습니다|살펴볼\s*수\s*있습니다|검토할\s*필요가\s*있습니다|상의할\s*필요가\s*있습니다|칼럼이\s*나왔습니다)\.?$/;
   for (let i = 0; i < nl.unitIssues.length; i += 1) {
     const u = nl.unitIssues[i];
     if (/(?:100\.58|임대(?:가격)?지수)/.test(u.title) && !/임대(?:가격)?지수|100\.58/.test(u.brief)) {
@@ -1472,15 +1496,16 @@ export function lintNewsletterRecordV2(
     ...briefingParsed.items,
     ...nl.unitIssues.map((u) => u.brief),
   ];
-  const repeatedEndingChecks: ReadonlyArray<{ label: string; re: RegExp }> = [
-    { label: "보시길 권합니다", re: /보시길\s*권합니다/g },
-    { label: "보시기 바랍니다", re: /보시기\s*바랍니다/g },
-    { label: "살펴보시면 좋습니다", re: /살펴보시면\s*좋습니다/g },
-    { label: "것이 좋습니다", re: /것이\s*좋습니다/g },
+  const repeatedEndingChecks: ReadonlyArray<{ label: string; re: RegExp; limit: number }> = [
+    { label: "보시길 권합니다", re: /보시길\s*권합니다/g, limit: 4 },
+    { label: "보시기 바랍니다", re: /보시기\s*바랍니다/g, limit: 4 },
+    { label: "살펴보시면 좋습니다", re: /살펴보시면\s*좋습니다/g, limit: 4 },
+    { label: "것이 좋습니다", re: /것이\s*좋습니다/g, limit: 4 },
+    { label: "~할 수 있습니다", re: /(?:비교|계산|검토|따져|점검|가늠|대비|활용|논의|판단)(?:해\s*볼?|볼)?\s*수\s*있습니다/g, limit: 4 },
   ];
   for (const ec of repeatedEndingChecks) {
     const cnt = allSentencesForEndingCheck.reduce((s, t) => s + (t.match(ec.re) ?? []).length, 0);
-    if (cnt >= 4) {
+    if (cnt >= ec.limit) {
       push(
         "L0-NL-14",
         "allCopy",
@@ -1503,9 +1528,118 @@ export function lintNewsletterRecordV2(
       );
     }
   }
-  if (/빈자리|수지\s*계산|맞물렸습니다|3\.90%의\s*경쟁력|성동구\s*사옥\s*후보지|올리면서[^.\n]{0,36}인상했습니다|연결\s*매물|동봉\s*(?:매물|빌딩)|평당가\s*(?:미산출|연면적\s*기준|표본\s*부족|집계)|전망·추계|권역\s*내\s*대비/.test(generatedNewsBody)) {
-    const m = generatedNewsBody.match(/빈자리|수지\s*계산|맞물렸습니다|3\.90%의\s*경쟁력|성동구\s*사옥\s*후보지|올리면서[^.\n]{0,36}인상했습니다|연결\s*매물|동봉\s*(?:매물|빌딩)|평당가\s*(?:미산출|연면적\s*기준|표본\s*부족|집계)|전망·추계|권역\s*내\s*대비/);
-    push("L0-NL-14", "allCopy", "P0", m?.[0] ?? "", "번역투·추상 표현·시스템어('연결 매물'/'동봉 빌딩')·저표본 어색 표지('평당가 미산출'/'평당가 집계') 또는 '전망·추계' 중복이 검출되었습니다.");
+  if (/빈자리|수지\s*계산|맞물렸습니다|3\.90%의\s*경쟁력|성동구\s*사옥\s*후보지|올리면서[^.\n]{0,36}인상했습니다|연결된\s+[가-힣]{2,8}\s*매물|연결\s*매물|동봉\s*(?:매물|빌딩)|평당가\s*(?:미산출|연면적\s*기준|표본\s*부족|집계)|전망·추계|권역\s*내\s*대비|미산출됐습니다|OECD\s+총조세\s*대비|풍납동\s*일대\s*매물|영등포역\s*상가를\s*검토할\s*때|[+-]약\s*\d|준공\s*빌딩을\s*살필\s*때/.test(generatedNewsBody)) {
+    const m = generatedNewsBody.match(/빈자리|수지\s*계산|맞물렸습니다|3\.90%의\s*경쟁력|성동구\s*사옥\s*후보지|올리면서[^.\n]{0,36}인상했습니다|연결된\s+[가-힣]{2,8}\s*매물|연결\s*매물|동봉\s*(?:매물|빌딩)|평당가\s*(?:미산출|연면적\s*기준|표본\s*부족|집계)|전망·추계|권역\s*내\s*대비|미산출됐습니다|OECD\s+총조세\s*대비|풍납동\s*일대\s*매물|영등포역\s*상가를\s*검토할\s*때|[+-]약\s*\d|준공\s*빌딩을\s*살필\s*때/);
+    push("L0-NL-14", "allCopy", "P0", m?.[0] ?? "", "시스템어('연결된 OO 매물')·보고서체('미산출됐습니다')·부호결합('+약'/'-약')·분모 오독('OECD 총조세 대비' → '한국의 총조세 대비')·비존재 매물 또는 번역투가 검출되었습니다.");
+  }
+  // v8 R5 Tier-A P0: 월간 차트02 10월 기업대출금리(4.55%) vs 11월 기준금리(3.25%) 시점 불일치(+1.30%p) 및 '11월 3.25% 인상' 오독 차단
+  if (nl.cadence === "monthly" && /4\.55%/.test(generatedNewsBody) && /1\.30%p/.test(generatedNewsBody)) {
+    push(
+      "L0-NL-04",
+      "briefing[1]",
+      "P0",
+      "10월 4.55% vs 11월 3.25% (1.30%p 시점 불일치)",
+      "10월 기업대출금리(연 4.55%)를 11월 인상 후 기준금리(연 3.25%)와 비교해 +1.30%p로 시점이 어긋났습니다 (10월 당시 기준금리 연 3.00% 대비 +1.55%p, 11월 인상분 반영 전 명시 필수).",
+    );
+  }
+  if (/11월\s*(?:기준금리\s*)?(?:연\s*)?3\.25%\s*인상/.test(generatedNewsBody)) {
+    push(
+      "L0-NL-04",
+      "allCopy",
+      "P0",
+      generatedNewsBody.match(/11월\s*(?:기준금리\s*)?(?:연\s*)?3\.25%\s*인상/)?.[0] ?? "11월 3.25% 인상",
+      "기준금리 수준(연 3.25%)이 인상 폭처럼 읽히는 '11월 3.25% 인상' 표현이 검출되었습니다 ('11월 기준금리 인상(연 3.25%) 전' 사용 필수).",
+    );
+  }
+  for (let i = 0; i < nl.unitIssues.length; i += 1) {
+    const u = nl.unitIssues[i];
+    if (/국고채\s*3년물/.test(u.title) && !/국고채/.test(u.brief)) {
+      push(
+        "L0-NL-14",
+        `issue[${i}].brief`,
+        "P0",
+        u.title,
+        "제목에 제시한 '국고채 3년물(연 3.68%)' 수치가 이슈 본문(factLine)에서 누락되었습니다 (브리핑과 차별화해 국고채·회사채 금리 커브를 factLine에 명시 필수).",
+      );
+    }
+  }
+  // v8 R5 Tier-B P0: 건물주(owner) 어조 이탈('관심 건물', '~해야 합니다' 3회+), 원문 없는 '입주 전 공사비', 행정 문서명 종결, 21px 볼드 벽, 브리핑 주어/수치 누락 차단
+  if (nl.audienceRole === "owner" && /관심\s*건물/.test(generatedNewsBody)) {
+    push("L0-NL-14", "allCopy", "P0", "관심 건물", "건물주(owner) 호에 매수자 어휘인 '관심 건물'이 사용되었습니다 ('보유 건물' 사용 필수).");
+  }
+  if (nl.audienceRole === "owner") {
+    const mustDoCount = allSentencesForEndingCheck.reduce((s, t) => s + (t.match(/해야\s*합니다/g) ?? []).length, 0);
+    if (mustDoCount >= 3) {
+      push(
+        "L0-NL-14",
+        "allCopy",
+        "P0",
+        `'~해야 합니다' ${mustDoCount}회 반복`,
+        `건물주(owner) 호에 지시형 종결어미('~해야 합니다')가 ${mustDoCount}회 반복되었습니다 (최대 2회, 권유형 '~권합니다/~바랍니다/~좋습니다' 순환 필수).`,
+      );
+    }
+  }
+  if (/입주\s*전\s*공사비/.test(generatedNewsBody) && !/공사비/.test(rawAllText)) {
+    push("L0-NL-04", "allCopy", "P0", "입주 전 공사비", "원문에 없는 가정('입주 전 공사비')을 한남동 매물 브리핑/해설에 창작했습니다.");
+  }
+  for (let i = 0; i < nl.unitIssues.length; i += 1) {
+    const u = nl.unitIssues[i];
+    if (/결정·변경안$/.test(u.title.trim())) {
+      push(
+        "L0-NL-14",
+        `issue[${i}].title`,
+        "P0",
+        u.title,
+        "이슈 제목이 서술 명사('수정가결'/'조건부 가결') 없이 행정 문서명('결정·변경안')으로 끝났습니다.",
+      );
+    }
+    if (nl.defaultFontScale === "xlarge") {
+      const leadSent = u.brief.split(/(?<=[.!?])\s+/)[0] ?? "";
+      if (charLength(leadSent) > 68) {
+        push(
+          "L0-NL-14",
+          `issue[${i}].brief`,
+          "P0",
+          `${charLength(leadSent)}자 (${leadSent.slice(0, 44)}...)`,
+          `21px 큰글씨 모드에서 이슈 1문장(볼드)이 ${charLength(leadSent)}자로 68자를 초과해 굵은 글씨 벽을 만듭니다 (56자 내외 압축 필수).`,
+        );
+      }
+    }
+    if (/대치동\s*매물/.test(u.brief) && /공실\s*기간/.test(u.brief)) {
+      push(
+        "L0-NL-14",
+        `issue[${i}].brief`,
+        "P0",
+        u.brief,
+        "지상 전 층 임대 중인 대치동 학원 빌딩에 '공실 기간을 가늠하라'고 어색하게 연결했습니다 (강남권 입지별 공실 격차·임대차 만기 일반 자문으로 교정 필수).",
+      );
+    }
+    if (
+      nl.audienceRole === "owner" &&
+      /삼성동|브이플렉스/.test(u.brief) &&
+      /인근\s*통건물/.test(u.brief) &&
+      !/성수|마포|강동|보유/.test(u.brief)
+    ) {
+      push(
+        "L0-NL-14",
+        `issue[${i}].brief`,
+        "P0",
+        u.brief,
+        "강남 삼성동 대형 거래 해설에 지시 대상 없는 '인근 통건물'을 썼습니다 ('성수·마포·강동 보유 빌딩 실거래와 구분'으로 명확화 필수).",
+      );
+    }
+  }
+  for (let bi = 0; bi < briefingParsed.items.length; bi += 1) {
+    const bLine = briefingParsed.items[bi];
+    if (bi === 0 && /서울\s*오피스\s*평균\s*공실률은\s*5\.38%로\s*강남권/.test(bLine) && !/3\.90%|9\.28%/.test(bLine)) {
+      push("L0-NL-14", "briefing[0]", "P0", bLine, "브리핑 1줄차가 서울 평균만 제시하고 강남권 내부 격차 수치(테헤란로 3.90%·논현 9.28%)를 누락했습니다.");
+    }
+    if (bi === 0 && /^서울\s*중대형\s*상가\s*평균\s*공실률은/.test(bLine) && !/성수/.test(bLine)) {
+      push("L0-NL-14", "briefing[0]", "P0", bLine, "브리핑 1줄차의 주어가 뒤바뀌고 설정 권역 핵심 수치(성수 4.37%)가 누락되었습니다.");
+    }
+    if (/8\s*~\s*10월\s*22건을\s*참고하며/.test(bLine) && !/5,070만/.test(bLine)) {
+      push("L0-NL-14", `briefing[${bi}]`, "P0", bLine, "브리핑에 8~10월 22건 참고 중앙값(5,070만 원)이 누락되고 서술어가 어색하게 접합됐습니다.");
+    }
   }
   if (
     nl.selectedDeals.length > 0 &&

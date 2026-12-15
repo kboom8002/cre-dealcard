@@ -305,33 +305,60 @@ async function main(): Promise<void> {
           return matchedSc || matchedKw;
         });
         const { deduplicated: dedupRows, removedCount: dedupRemoved } = deduplicateWholeBuildingTxRows(matchedRegionRows);
-        const buckets = new Map<string, number[]>();
-        for (const ym of ymRange) buckets.set(ym, []);
+        const buckets = new Map<string, { count: number; vals: number[] }>();
+        for (const ym of ymRange) buckets.set(ym, { count: 0, vals: [] });
         for (const row of dedupRows) {
           const price = Number(row.transaction_price ?? 0);
           const bArea = Number(row.building_area ?? 0);
           const ym = String(row.transaction_date ?? "").slice(0, 7);
-          if (!buckets.has(ym) || price <= 0) continue;
+          const bucket = buckets.get(ym);
+          if (!bucket || price <= 0) continue;
+          bucket.count += 1;
           if (bArea > 0) {
             const ppy = (price / (bArea * 0.3025)) / 10000;
-            buckets.get(ym)!.push(ppy);
+            bucket.vals.push(ppy);
           }
         }
         const dedupLabel = dedupRemoved > 0 ? `, 60일 내 동일물건 재신고 중복 ${dedupRemoved}건 제거` : "";
         const monthAuditSummaries = ymRange.map((ym) => {
-          const vals = [...(buckets.get(ym) ?? [])].sort((a, b) => a - b);
+          const bucket = buckets.get(ym) ?? { count: 0, vals: [] };
+          const vals = [...bucket.vals].sort((a, b) => a - b);
           const rawDecimalList = vals.map((v) => v.toFixed(1));
-          if (vals.length < 3) {
-            return `${ym}(n=${vals.length}, 표본 부족 미산출${vals.length > 0 ? `, 원시=[${rawDecimalList.join(",")}]` : ""})`;
+          const monthNum = Number(ym.slice(5, 7));
+          const chartPt = (txChart.series ?? []).find((s) =>
+            new RegExp(`^${monthNum}월(?:\\(잠정\\))?$`).test(String(s.label ?? "").trim()),
+          );
+          if (!chartPt) {
+            throw new Error(
+              `[차트↔검산표 불일치 차단] ${mNl.id} chart[0]에 ${monthNum}월 시리즈가 누락되었습니다.`,
+            );
+          }
+          if (Number(chartPt.primaryValue) !== bucket.count) {
+            throw new Error(
+              `[차트↔검산표 건수 불일치 차단] ${mNl.id} ${ym}: chart=${chartPt.primaryValue}건 vs DB검산=${bucket.count}건 (월초 경계 절단 또는 필터 불일치).`,
+            );
+          }
+          if (bucket.count < 3 || vals.length < 3) {
+            if (chartPt.secondaryValue !== undefined) {
+              throw new Error(
+                `[차트↔검산표 중앙값 불일치 차단] ${mNl.id} ${ym}: n=${bucket.count}<3인데 chart에 중앙값(${chartPt.secondaryValue})이 노출됨.`,
+              );
+            }
+            return `${ym}(n=${bucket.count}, 표본 부족 미산출${vals.length > 0 ? `, 원시=[${rawDecimalList.join(",")}]` : ""})`;
           }
           const mid = Math.floor(vals.length / 2);
           const rawMed = vals.length % 2 === 1 ? vals[mid] : (vals[mid - 1] + vals[mid]) / 2;
           const med = Math.round(rawMed);
-          return `${ym}(n=${vals.length}, 원시정렬=[${rawDecimalList.join(",")}], 원시중앙값=${rawMed.toFixed(1)}→반올림 ${med.toLocaleString("ko-KR")}만)`;
+          if (Number(chartPt.secondaryValue) !== med) {
+            throw new Error(
+              `[차트↔검산표 중앙값 불일치 차단] ${mNl.id} ${ym}: chart=${chartPt.secondaryValue}만 vs DB검산=${med}만.`,
+            );
+          }
+          return `${ym}(n=${bucket.count}, 원시정렬=[${rawDecimalList.join(",")}], 원시중앙값=${rawMed.toFixed(1)}→반올림 ${med.toLocaleString("ko-KR")}만)`;
         });
         // 최근 3개 마감월(8~10월) 합산 개별 표본 참고 중앙값도 병기 (저표본 월 검산 투명성)
         const pooled3mVals = ["2026-08", "2026-09", "2026-10"]
-          .flatMap((ym) => buckets.get(ym) ?? [])
+          .flatMap((ym) => buckets.get(ym)?.vals ?? [])
           .sort((a, b) => a - b);
         const pooled3mNote =
           pooled3mVals.length >= 3

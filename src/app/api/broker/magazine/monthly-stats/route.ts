@@ -16,6 +16,9 @@ import {
   REGION_DISTRICT_KEYWORDS,
   REGION_SIGUNGU_CODES,
   resolveMonthlyGraphicPair,
+  resolveMonthlyTxWindowEndDateExclusive,
+  resolveMonthlyTxWindowStartDate,
+  type BokBaseRateHistoryPoint,
   type DbCommercialDistrictRow,
   type DbRentalTrendRow,
   type DbTransactionRow,
@@ -53,7 +56,8 @@ export async function GET(request: NextRequest) {
     const keywords = REGION_DISTRICT_KEYWORDS[regionKey] ?? REGION_DISTRICT_KEYWORDS.gbd;
     const sigunguCodes = REGION_SIGUNGU_CODES[regionKey] ?? REGION_SIGUNGU_CODES.gbd;
 
-    const sixMonthsAgo = toKstDate(new Date(Date.now() - 185 * 86_400_000));
+    const windowStartDate = resolveMonthlyTxWindowStartDate(yearMonth, 6);
+    const windowEndDateExcl = yearMonth ? resolveMonthlyTxWindowEndDateExclusive(yearMonth) : undefined;
 
     // 1. 서버 측 권역별 월별 실거래 집계 RPC 우선 호출 (표본 < 3건 중앙값 억제, 빈 월 표본 없음 포함)
     let rpcMonthlyRows: RpcMonthlyTxStatRow[] | null = null;
@@ -83,15 +87,18 @@ export async function GET(request: NextRequest) {
 
     let txQuery = supabase
       .from("external_transactions")
-      .select("transaction_date, transaction_price, building_area, land_area, district, dong, address, raw_data")
-      .gte("transaction_date", sixMonthsAgo)
+      .select("transaction_date, transaction_price, building_area, land_area, sigungu_code, district, dong, address, usage_type, building_type, cdeal_type, share_dealing_type, raw_data")
+      .gte("transaction_date", windowStartDate)
       .order("transaction_date", { ascending: false })
       .limit(1500);
+    if (windowEndDateExcl && typeof (txQuery as { lt?: (col: string, val: string) => unknown }).lt === "function") {
+      txQuery = (txQuery as { lt: (col: string, val: string) => typeof txQuery }).lt("transaction_date", windowEndDateExcl);
+    }
     if (districtOrExpr && typeof (txQuery as { or?: (expr: string) => unknown }).or === "function") {
       txQuery = (txQuery as { or: (expr: string) => typeof txQuery }).or(districtOrExpr);
     }
 
-    const [txRes, rentalRes, commRes, macroRes, bokRes] = await Promise.all([
+    const [txRes, rentalRes, commRes, macroRes, bokBaseRes, bokRes] = await Promise.all([
       safeSupabaseRows<DbTransactionRow>(txQuery),
       safeSupabaseRows<DbRentalTrendRow>(
         supabase
@@ -115,6 +122,14 @@ export async function GET(request: NextRequest) {
           .eq("series_code", "BOK_CORP_LOAN_NEW")
           .order("period_label", { ascending: false })
           .limit(6),
+      ),
+      safeSupabaseRows<{ period_label: string; value: number }>(
+        supabase
+          .from("market_macro_series")
+          .select("period_label, value")
+          .eq("series_code", "BOK_BASE_RATE")
+          .order("period_label", { ascending: false })
+          .limit(18),
       ),
       fetchBokMonthlyLoanRates(6).catch(() => []),
     ]);
@@ -184,18 +199,23 @@ export async function GET(request: NextRequest) {
 
     const dbBokRates = Array.isArray(macroRes?.data)
       ? macroRes.data
-          .filter((r) => /^\d{4}-\d{2}$/.test(String(r.period_label ?? "")) && Number.isFinite(Number(r.value)))
+          .filter((r) => /^\d{4}-?\d{2}$/.test(String(r.period_label ?? "")) && Number.isFinite(Number(r.value)))
           .map((r) => {
-            const ymStr = String(r.period_label);
+            const digits = String(r.period_label).replace(/[^0-9]/g, "");
             return {
-              ym: ymStr,
-              periodLabel: `${ymStr.slice(2, 4)}.${ymStr.slice(5, 7)}`,
+              ym: digits,
+              periodLabel: `${digits.slice(2, 4)}.${digits.slice(4, 6)}`,
               corporateLoanRatePct: Number(r.value),
             };
           })
           .reverse()
       : [];
     const bokLoanRates = dbBokRates.length > 0 ? dbBokRates : Array.isArray(bokRes) ? bokRes : [];
+    const bokBaseRates: BokBaseRateHistoryPoint[] = Array.isArray(bokBaseRes?.data)
+      ? bokBaseRes.data
+          .filter((r) => r.period_label && Number.isFinite(Number(r.value)))
+          .map((r) => ({ ym: String(r.period_label), ratePct: Number(r.value) }))
+      : [];
 
     const rawCharts = hasRpcLiveTx
       ? hydrateMonthlyChartsFromRpcRows({
@@ -207,6 +227,7 @@ export async function GET(request: NextRequest) {
           rentalRows,
           commercialRows: matchedComm,
           bokLoanRates,
+          bokBaseRates,
           txCompletenessStatus,
         })
       : hydrateMonthlyChartsFromDbRows({
@@ -217,6 +238,7 @@ export async function GET(request: NextRequest) {
           rentalRows,
           commercialRows: matchedComm,
           bokLoanRates,
+          bokBaseRates,
           txCompletenessStatus,
         });
 

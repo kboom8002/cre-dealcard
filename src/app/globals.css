@@ -1389,9 +1389,9 @@ select {
 [data-font-scale="xlarge"] .monthly-stat-table-header,
 [data-reader-scale="xlarge"] .monthly-stat-table-header {
   display: grid !important;
-  grid-template-columns: 1.15fr 0.65fr 1.2fr;
+  grid-template-columns: 1.05fr 0.65fr 1.3fr;
   align-items: center;
-  gap: 4px;
+  column-gap: 10px;
 }
 [data-font-scale="xlarge"] .monthly-stat-table-header span:nth-child(2),
 [data-reader-scale="xlarge"] .monthly-stat-table-header span:nth-child(2) {
@@ -1411,10 +1411,10 @@ select {
 [data-font-scale="xlarge"] .monthly-stat-vertical-item,
 [data-reader-scale="xlarge"] .monthly-stat-vertical-item {
   display: grid !important;
-  grid-template-columns: 1.15fr 0.65fr 1.2fr;
+  grid-template-columns: 1.05fr 0.65fr 1.3fr;
   grid-template-rows: auto !important;
   align-items: center;
-  gap: 4px;
+  column-gap: 10px;
   background: transparent !important;
   border-radius: 0 !important;
   text-align: left !important;

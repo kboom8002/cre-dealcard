@@ -139,11 +139,12 @@ export function classifyEventCategory(text: string): EventCategoryCode {
   if (!t) return 'C1';
   if (/기준금리|대출금리|주택담보|기업대출|ECOS|LTV|DSR|RTI/i.test(t)) return 'C5';
   if (/세법|종부세|취득세|양도세|상속|증여|감정평가|부담부/.test(t)) return 'C8';
+  // 공실률·임대료 주제는 해설 말미의 '관리비' 점검 문구에 밀려 C7(공사·운영)로 오분류되지 않도록 우선 판별
+  if (/공실률|임대료|임대가격지수|소규모\s*상가|중대형\s*상가|일반상가|오피스\s*공실|상가\s*공실/.test(t)) return 'C2';
   if (/공사비|건축비|대수선|리모델링|관리비|시공/.test(t)) return 'C7';
-  if (/재개발|재건축|추진위|정비구역|역세권\s*개발|GTX|착공|준공|복합개발|실시계획/.test(t)) return 'C4';
+  if (/재개발|재건축|추진위|정비구역|지구단위계획|역세권\s*개발|GTX|착공|준공|복합개발|실시계획/.test(t)) return 'C4';
   if (/시행령|입법예고|대법원|판결|임대차보호법|상임법|권리금|조례/.test(t)) return 'C6';
   if (/방문객|유동인구|매출지수|관광|소비/.test(t)) return 'C3';
-  if (/공실률|임대료|임대가격지수|소규모\s*상가|일반상가|오피스\s*공실/.test(t)) return 'C2';
   if (/실거래|거래량|매매|거래금액|통건물|꼬마빌딩/.test(t)) return 'C1';
   if (/클래식|건강검진|미식|갤러리|여가|전시/.test(t)) return 'culture_lifestyle';
   return 'C1';

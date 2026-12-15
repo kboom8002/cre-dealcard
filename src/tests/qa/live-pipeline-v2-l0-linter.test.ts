@@ -10,8 +10,13 @@ import {
 } from "@/domain/magazine/issue-clustering";
 import {
   buildDefaultMonthlyGraphicPair,
+  hydrateMonthlyChartsFromDbRows,
   hydrateMonthlyChartsFromRpcRows,
+  resolveMonthlyTxWindowEndDateExclusive,
+  resolveMonthlyTxWindowStartDate,
 } from "@/domain/magazine/monthly-stats-hydration";
+import { classifyEventCategory } from "@/domain/magazine/event-taxonomy-c1-c8";
+import { deriveDashboardRowsFromIssues } from "@/domain/magazine/monthly-dashboard";
 import { evaluateCreNewsworthiness } from "@/domain/magazine/newsworthiness-gate";
 import { finalizeV7HolisticEdition } from "@/ai/prompts/magazine-newsroom-v7";
 import { scrubPublicNewsTextForEgress } from "@/lib/qa/live-14-council";
@@ -1218,7 +1223,8 @@ describe("Wave 1 SSOT: finalizeDealCardCopyLine & L0 Pre-LLM Linter", () => {
       },
     );
     expect(seogyoV6).not.toContain("외관만");
-    expect(seogyoV6).toContain("외관을 리모델링한");
+    expect(seogyoV6).toContain("외관을 리모델링");
+    expect(seogyoV6).toContain("월 임대료는 2,100만원대");
     expect(seogyoV6).toContain("1·3·4층");
     expect(seogyoV6).not.toContain("나머지 층");
 
@@ -1791,5 +1797,116 @@ describe("Wave 1 SSOT: finalizeDealCardCopyLine & L0 Pre-LLM Linter", () => {
     });
     expect(daechiOwnerR4).toContain("보증금 5억 원");
     expect(daechiOwnerR4).toContain("보유 건물의 임대 조건");
+  });
+
+  it("v8 Round 5 졸업 회귀: 월초 경계(YYYY-MM-01)·차트02 동월 기준금리(+1.55%p)·대시보드 C2 분류·L0 v8 R5 가드 전수 검증", () => {
+    // 1) 월초 경계 산출 (6월 1~12일 절단 버그 영구 봉쇄)
+    expect(resolveMonthlyTxWindowStartDate("2026-11", 6)).toBe("2026-06-01");
+    expect(resolveMonthlyTxWindowEndDateExclusive("2026-11")).toBe("2026-12-01");
+
+    // 2) 차트 02: 10월 기업대출금리(4.55%) vs 10월 당시 기준금리(3.00%) -> +1.55%p & 11.26(3.25%) 반영 전
+    const bokCharts = hydrateMonthlyChartsFromDbRows({
+      regionKey: "ybd",
+      yearMonth: "2026-11",
+      audienceRole: "owner",
+      bokLoanRates: [
+        { ym: "202605", periodLabel: "26.05", corporateLoanRatePct: 4.13 },
+        { ym: "202606", periodLabel: "26.06", corporateLoanRatePct: 4.27 },
+        { ym: "202607", periodLabel: "26.07", corporateLoanRatePct: 4.2 },
+        { ym: "202608", periodLabel: "26.08", corporateLoanRatePct: 4.3 },
+        { ym: "202609", periodLabel: "26.09", corporateLoanRatePct: 4.49 },
+        { ym: "202610", periodLabel: "26.10", corporateLoanRatePct: 4.55 },
+      ],
+      bokBaseRates: [
+        { ym: "2026-05", ratePct: 2.5 },
+        { ym: "2026-07", ratePct: 2.75 },
+        { ym: "2026-10", ratePct: 3.0 },
+        { ym: "2026-11", ratePct: 3.25 },
+      ],
+    });
+    const bokChart = bokCharts.find((c) => c.chartType === "bok_loan_rate_cap_spread")!;
+    expect(bokChart.highlightMetric?.value).toContain("10월 기준금리 연 3.00%");
+    expect(bokChart.highlightMetric?.deltaText).toContain("+1.55%p");
+    expect(bokChart.highlightMetric?.deltaText).toContain("11.26 인상(연 3.25%) 반영 전");
+    expect(bokChart.highlightMetric?.deltaText).not.toContain("+1.30%p");
+    expect(bokChart.series[0].secondaryValue).toBe(2.5);
+    expect(bokChart.series[2].secondaryValue).toBe(2.75);
+    expect(bokChart.series[5].secondaryValue).toBe(3.0);
+
+    // 3) 이메일 대시보드 C2 vs C7 분류: 상가 공실 기사에 '관리비'가 포함돼도 C2(임대·상권) 유지
+    expect(
+      classifyEventCategory("잠실·송파 상가 공실 16.05%, 공실 기간 관리비와 이자를 점검하세요"),
+    ).toBe("C2");
+    const dashRows = deriveDashboardRowsFromIssues({
+      issues: [
+        {
+          title: "잠실·송파 상가 공실 16.05%, 서울 평균 상회",
+          brief: "잠실·송파 중대형 상가 공실률은 16.05%입니다. 공실 기간 이자·관리비를 계산해야 합니다.",
+          sentiment: "bearish",
+        },
+      ],
+    });
+    expect(dashRows.C2).toBeDefined();
+    expect(dashRows.C7).toBeUndefined();
+
+    // 4) DealBridge v8 R5: 반포동 '비워 받는'/이중 '임대수입' 제거 + 천호동 50억대 훅 유지
+    const banpoR5 = finalizeNewsletterDealCommentSSOT("반포동 사옥형 빌딩", {
+      region: "서초구 반포동",
+      audienceRole: "buyer",
+      sourceContext: "서초구 반포동 사옥형 / 1~3층 한의원·치과·약국 월세 2,400만, 4~7층 잔금일 명도 조건 / 기계식 주차 14대",
+    });
+    expect(banpoR5).not.toContain("비워 받는");
+    expect((banpoR5.match(/임대수입/g) ?? []).length).toBeLessThanOrEqual(1);
+
+    const cheonhoR5 = finalizeNewsletterDealCommentSSOT("천호동 근생", {
+      region: "강동구 천호동",
+      audienceRole: "buyer",
+      sourceContext: "강동구 천호동 근생 급매 / 매가 58억 협의가능 / 면적은 건축물대장 확인 후 안내",
+    });
+    expect(cheonhoR5).toContain("50억대");
+    expect(cheonhoR5).not.toContain("급매");
+    expect(cheonhoR5).not.toContain("협의");
+
+    // 5) L0 v8 R5 P0 가드: 1.30%p 시점혼용 · 미완결 표지 · actionLine 복붙 · '연결된' · '관심 건물'(owner) · '미산출됐습니다' · 'OECD 총조세 대비' · 21px 볼드벽
+    const baseNl = makeCleanNewsletter();
+    const r5BadNl = makeCleanNewsletter("NL-V8-R5-BAD", {
+      cadence: "monthly",
+      audienceRole: "owner",
+      defaultFontScale: "xlarge",
+      headline: "여의도 오피스 공실률 1.19%와 상가 대비",
+      briefingBody: [
+        "• 서울 중대형 상가 평균 공실률은 9.90%로 천호와 비슷합니다.",
+        "• 10월 기업대출금리(잠정)는 연 4.55%로 기준금리보다 1.30%p 높아 차환 점검이 필요합니다.",
+        "• 10월 분당·판교 통건물 평당가는 표본 부족으로 미산출됐습니다.",
+      ].join("\n"),
+      unitIssues: [
+        {
+          ...baseNl.unitIssues[0],
+          channel: "real_estate",
+          memoTone: "sky",
+          title: "풍납동 33층 아파트, 지구단위계획 등 결정·변경안",
+          brief:
+            "국회예산정책처는 개정세법의 2027~2031년 세수 순증을 11조7,427억 원으로 추계했으며 종부세는 약 10.5조 원 늘고 소득·법인세는 약 6조 원 줄 것으로 봤습니다. 연결된 여의도 매물과 관심 건물의 대출 만기를 챙겨야 합니다.",
+        },
+        {
+          ...baseNl.unitIssues[1],
+          channel: "tax_wealth",
+          memoTone: "peach",
+          title: "상속·증여세 비중 OECD 1위",
+          brief: "OECD 총조세 대비 상속·증여세 비중은 2.4%로 1위입니다. 풍납동 일대 매물은 용적률을 확인해야 하며 세금도 계산해야 합니다.",
+        },
+      ],
+    });
+    const r5Msgs = lintNewsletterRecordV2(r5BadNl)
+      .filter((v) => v.severity === "P0")
+      .map((v) => v.message)
+      .join(" | ");
+    expect(r5Msgs).toContain("1.30%p");
+    expect(r5Msgs).toContain("1.19%와 상가 대비");
+    expect(r5Msgs).toContain("관심 건물");
+    expect(r5Msgs).toContain("연결된 OO 매물");
+    expect(r5Msgs).toContain("미산출됐습니다");
+    expect(r5Msgs).toContain("결정·변경안");
+    expect(r5Msgs).toContain("68자를 초과");
   });
 });

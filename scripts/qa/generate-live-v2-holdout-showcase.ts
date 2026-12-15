@@ -76,6 +76,9 @@ import {
   hydrateMonthlyChartsFromDbRows,
   hydrateMonthlyChartsFromRpcRows,
   resolveMonthlyGraphicPair,
+  resolveMonthlyTxWindowEndDateExclusive,
+  resolveMonthlyTxWindowStartDate,
+  type BokBaseRateHistoryPoint,
   type DbCommercialDistrictRow,
   type DbRentalTrendRow,
   type DbTransactionRow,
@@ -602,7 +605,8 @@ async function fetchLiveMonthlyChartsForRegion(
     const supabase = createServiceClient();
     const keywords = REGION_DISTRICT_KEYWORDS[regionKey] ?? REGION_DISTRICT_KEYWORDS.gbd;
     const sigunguCodes = REGION_SIGUNGU_CODES[regionKey] ?? REGION_SIGUNGU_CODES.gbd;
-    const sixMonthsAgo = toKstDate(new Date(Date.now() - 185 * 86_400_000));
+    const windowStartDate = resolveMonthlyTxWindowStartDate(yearMonth, 6);
+    const windowEndDateExcl = resolveMonthlyTxWindowEndDateExclusive(yearMonth);
 
     let rpcMonthlyRows: RpcMonthlyTxStatRow[] | null = null;
     try {
@@ -619,13 +623,14 @@ async function fetchLiveMonthlyChartsForRegion(
       rpcMonthlyRows = null;
     }
 
-    const [txRes, rentalRes, commRes, bokRes] = await Promise.all([
+    const [txRes, rentalRes, commRes, bokBaseRes, bokRes] = await Promise.all([
       supabase
         .from("external_transactions")
         .select(
           "transaction_date, transaction_price, building_area, land_area, sigungu_code, district, dong, address, usage_type, building_type, cdeal_type, share_dealing_type, raw_data",
         )
-        .gte("transaction_date", sixMonthsAgo)
+        .gte("transaction_date", windowStartDate)
+        .lt("transaction_date", windowEndDateExcl)
         .order("transaction_date", { ascending: false })
         .limit(4000),
       supabase
@@ -638,6 +643,12 @@ async function fetchLiveMonthlyChartsForRegion(
         .from("commercial_district")
         .select("district_name, sales_volume_index, footfall_index")
         .limit(30),
+      supabase
+        .from("market_macro_series")
+        .select("period_label, value")
+        .eq("series_code", "BOK_BASE_RATE")
+        .order("period_label", { ascending: false })
+        .limit(18),
       fetchBokMonthlyLoanRates(6).catch(() => []),
     ]);
 
@@ -660,8 +671,13 @@ async function fetchLiveMonthlyChartsForRegion(
       : []
     ).filter((r) => keywords.some((kw) => String(r.district_name ?? "").includes(kw)));
     const bokLoanRates = Array.isArray(bokRes) ? bokRes : [];
+    const bokBaseRates: BokBaseRateHistoryPoint[] = Array.isArray(bokBaseRes.data)
+      ? (bokBaseRes.data as Array<{ period_label?: string; value?: number }>)
+          .filter((r) => r.period_label && Number.isFinite(Number(r.value)))
+          .map((r) => ({ ym: String(r.period_label), ratePct: Number(r.value) }))
+      : [];
 
-    // v8 R4: 60일 롤링 동일 물건·동일 금액 중복 제거 + 최근 3개월 통합 참고 중앙값이 반영된 DB 직접 집계 SSOT 우선 사용
+    // v8 R5: 월초 경계(YYYY-MM-01) 완전 조회 + 60일 동일물건 재신고 중복 제거 + 동월 한은 기준금리 정합 비교 SSOT
     if (matchedTxs.length >= 2) {
       return hydrateMonthlyChartsFromDbRows({
         regionKey,
@@ -671,6 +687,7 @@ async function fetchLiveMonthlyChartsForRegion(
         rentalRows,
         commercialRows: matchedComm,
         bokLoanRates,
+        bokBaseRates,
         audienceRole,
         includeConstructionCostChart,
       });
@@ -691,6 +708,7 @@ async function fetchLiveMonthlyChartsForRegion(
           rentalRows,
           commercialRows: matchedComm,
           bokLoanRates,
+          bokBaseRates,
           audienceRole,
           includeConstructionCostChart,
         })
@@ -702,6 +720,7 @@ async function fetchLiveMonthlyChartsForRegion(
           rentalRows,
           commercialRows: matchedComm,
           bokLoanRates,
+          bokBaseRates,
           audienceRole,
           includeConstructionCostChart,
         });
@@ -1259,7 +1278,7 @@ async function runV2NewsletterCase(
     const isVacantOwnerOcc = /전\s*층\s*명도\s*완료|월세\s*0원/.test(d.rawWildMemo);
     const isDev = d.finalCard4.posture === "value_add" && /신축부지|개발부지/.test(d.rawWildMemo);
     if (isVacantOwnerOcc) {
-      return `${region}(전 층 명도 완료·현재 공실 사옥형 — 임차인 없으므로 재계약 의사 확인 금지, 입주 전 공사비·이자·관리비 점검)`;
+      return `${region}(전 층 명도 완료·잔금 후 즉시 입주 사옥형 — 임차인 없으므로 재계약 의사 확인·원문에 없는 '입주 전 공사비' 창작 금지, 즉시 입주 장점과 입주 전 이자·관리비 예산 점검)`;
     }
     if (isDev) {
       return `${region}(명도 협의 완료 신축부지 — 임대차 만기 언급 금지, 신축 인허가·명도 이행 여건)`;
