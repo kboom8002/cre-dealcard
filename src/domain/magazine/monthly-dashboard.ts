@@ -157,12 +157,37 @@ export function deriveDashboardRowsFromIssues(input: {
     String(c.chartType ?? '').startsWith('molit_tx'),
   );
   if (txChart?.highlightMetric?.value) {
+    const val = txChart.highlightMetric.value;
+    const delta = txChart.highlightMetric.deltaText ?? '';
+    const countMatch = val.match(/(\d+)\s*건/);
+    const closedCount = countMatch ? Number(countMatch[1]) : null;
+    const isLowSample = /표본\s*부족|표본\s*없음/.test(val) || (closedCount !== null && closedCount < 3);
+    const isDrop = /-\d+건/.test(delta);
+    const isRise = /\+\d+건/.test(delta);
+    let summaryText: string;
+    let status: MonthlyDashboardStatus;
+    if (closedCount === 0 || /0건|표본\s*없음/.test(val)) {
+      summaryText = '마감월 통건물 실거래 표본이 없어 단월 시세를 산출하기 어렵습니다.';
+      status = '지켜볼 것';
+    } else if (isLowSample) {
+      summaryText = isDrop
+        ? `마감월 통건물 거래가 ${closedCount}건으로 전월보다 크게 줄어 단월 평당가를 산출하지 않았습니다.`
+        : `마감월 통건물 거래가 ${closedCount}건에 그쳐 단월 평당가 시세를 산출하기 어렵습니다.`;
+      status = '지켜볼 것';
+    } else if (isDrop) {
+      summaryText = `마감월 통건물 거래가 전월보다 줄며 ${closedCount}건으로 집계됐습니다.`;
+      status = '엇갈림';
+    } else if (isRise) {
+      summaryText = `마감월 통건물 거래가 전월보다 늘며 ${closedCount}건으로 집계됐습니다.`;
+      status = '엇갈림';
+    } else {
+      summaryText = `마감월 통건물 거래가 ${val} 수준으로 집계됐습니다.`;
+      status = '엇갈림';
+    }
     rows.C1 = {
-      status: '엇갈림',
-      summaryText: txChart.highlightMetric.deltaText
-        ? `${txChart.highlightMetric.deltaText} 기준 선별 거래가 이어졌습니다.`
-        : '역세권·핵심 입지 중심으로 선별 거래가 이뤄졌습니다.',
-      metricValue: txChart.highlightMetric.value,
+      status,
+      summaryText,
+      metricValue: val,
     };
   }
 

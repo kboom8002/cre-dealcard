@@ -449,7 +449,7 @@ export function finalizeNewsletterDealCommentSSOT(
     out = out.replace(/의료\s*업종/g, '병의원·약국');
   }
   // v5 Track 3 (R3 정합화): 6종 핵심 매물 문법·사실 범위·지하층 미확인 3박자 완전 분리
-  // 1) 대치동 지상 전 층 임대 빌딩 (buyer vs owner 어조 분리 + 순수익 혼동 방지 + 자연스러운 한국어 주술)
+  // 1) 대치동 지상 전 층 임대 빌딩 (buyer vs owner 어조 분리 + 21px 간결화 + 자연스러운 주술)
   if (
     srcCtx &&
     /대치동/.test(srcCtx) &&
@@ -458,7 +458,7 @@ export function finalizeNewsletterDealCommentSSOT(
     /3,450만/.test(srcCtx)
   ) {
     if (opts.audienceRole === 'owner') {
-      out = '1층 리테일·상층 학원·의원이 지상층을 채운 대치동 임대 빌딩입니다. 월 임대료 3,400만원대·보증금 5억 원으로, 보유 건물의 임대 조건을 비교해 볼 수 있는 사례입니다.';
+      out = '1층 리테일과 상층 학원·의원이 입주한 대치동 빌딩입니다. 보증금 5억 원에 월 임대료 3,400만원대로, 보유 건물의 임대 조건을 비교해 볼 사례입니다.';
     } else {
       out = '대치동 학원가 역세권 코너 빌딩으로, 1층 리테일과 상층 학원·의원이 지상 전 층을 채우고 있습니다. 월 임대료 3,400만원대이며 자주식 주차 6대를 갖췄습니다.';
     }
@@ -474,10 +474,10 @@ export function finalizeNewsletterDealCommentSSOT(
     /1\s*~\s*3층/.test(srcCtx) &&
     /2,400만/.test(srcCtx)
   ) {
-    out = '반포동 대로변 사옥형 빌딩입니다. 4~7층은 잔금일 명도 조건으로 사옥 사용이 가능하며, 1~3층 병의원·약국 합산 월 임대료는 현재 2,400만원대입니다.';
+    out = '반포동 역세권 대로변 사옥형 빌딩입니다. 4~7층은 잔금일 명도 조건으로 사옥 실사용이 가능하고, 1~3층 병의원·약국에서 현재 월 2,400만원대 임대수입이 나옵니다.';
   }
 
-  // 3) 서교동 부분 공실·외관 리모델링 빌딩 (v8 R2: '준주거지역' + 양보절 논리 오류 제거 + 공실 유지비·예상 임대료 분리 확인)
+  // 3) 서교동 부분 공실·외관 리모델링 빌딩 (v8 R3: 1990년대 준공 병기 + 자연스러운 '나머지 층 월세' + 공실 유지비·수익 개선 균형)
   if (
     srcCtx &&
     /2023년\s*외관\s*리모델링/.test(srcCtx) &&
@@ -487,7 +487,8 @@ export function finalizeNewsletterDealCommentSSOT(
     const rentM = srcCtx.match(/월(?:세|\s*임대료)?\s*([\d,]+)\s*만/);
     const banded = rentM ? `${(Math.floor(parseInt(rentM[1].replace(/,/g, ''), 10) / 100) * 100).toLocaleString('ko-KR')}만원대` : '2,100만원대';
     const zoneLabel = /준주거/.test(srcCtx) ? '역세권 준주거지역 ' : '역세권 ';
-    out = `서교동 ${zoneLabel}빌딩으로, 2020년대에 외관 리모델링을 마쳤습니다. 현재 2층은 공실이고 임대 층 월세는 ${banded}이며, 2층 예상 임대료와 공실 유지비를 함께 확인하셔야 합니다.`;
+    const builtPrefix = /199\d년\s*준공/.test(srcCtx) ? '1990년대 준공 후 ' : '';
+    out = `${builtPrefix}2020년대에 외관을 리모델링한 서교동 ${zoneLabel}빌딩입니다. 현재 2층은 공실이고 나머지 층 월세는 ${banded}이며, 2층 예상 임대료와 공실 유지비를 함께 보시길 권합니다.`;
   }
 
   // 3-B) 문정동 코너 임대형 빌딩 (미근거 '안정적'·'지상층 월 임대료' 단정 제거 → '제공 자료상 월 임대료' + 지하층·계약 만기 추가 확인)
@@ -507,7 +508,7 @@ export function finalizeNewsletterDealCommentSSOT(
     /\bCA\b|비밀유지/.test(srcCtx)
   ) {
     if (/2021년\s*로비\s*리모델링/.test(srcCtx) && /B1\s*~\s*B\d\s*임대\s*내역\s*미확인/.test(srcCtx)) {
-      out = '금융사·대기업 계열사가 지상층에 입주한 여의도권 대로변 오피스입니다. 월 임대료는 1억원대이고 지하층 임대 현황은 미확인이며, 상세 자료는 비밀유지계약(CA) 체결 후 드립니다.';
+      out = '금융사·대기업 계열사가 지상층에 입주한 여의도권 대로변 오피스로, 월 임대료는 1억원대입니다. 지하층 임대 현황은 미확인이며, 상세 자료는 비밀유지계약(CA) 체결 후 드립니다.';
     } else {
       if (/B1\s*~\s*B\d\s*임대\s*내역\s*미확인/.test(srcCtx)) {
         out = out

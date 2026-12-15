@@ -119,7 +119,9 @@ describe('Newsletter Phase 2/3 Advancement (Packages A–D)', () => {
         },
       });
       expect(email.html).not.toContain('…');
-      expect(email.html).toContain('그 외 분류(세제): 이달 확정 변동 소식 없음');
+      expect(email.html).not.toContain('이달에 기준을 바꿀 확정 소식이 없었습니다');
+      expect(email.html).not.toContain('[시세·거래]');
+      expect(email.html).toContain('이달의 핵심 분야 요약');
     });
 
     it('generates CBD and Bundang/Pangyo R-ONE public stories with QoQ delta when 2+ quarters exist', async () => {

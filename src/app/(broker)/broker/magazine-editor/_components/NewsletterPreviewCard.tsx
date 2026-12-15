@@ -340,8 +340,7 @@ export function NewsletterPreviewCard({
             });
             if (!dash.checklistRows || dash.checklistRows.length === 0) return null;
             const activeRows = dash.checklistRows.filter((r) => r.status !== "소식 없음");
-            const emptyRows = dash.checklistRows.filter((r) => r.status === "소식 없음");
-            const visibleRows = activeRows.length > 0 ? activeRows : dash.checklistRows;
+            if (activeRows.length === 0) return null;
             return (
               <div
                 data-testid="preview-monthly-dashboard-checklist"
@@ -349,34 +348,33 @@ export function NewsletterPreviewCard({
               >
                 <div className="flex items-center justify-between gap-2">
                   <h4 className="text-sm font-extrabold text-slate-900">
-                    이달의 전 분류 점검표
+                    이달의 핵심 분야 요약
                   </h4>
                 </div>
                 <ul className="divide-y divide-slate-200 text-sm">
-                  {visibleRows.map((row) => (
-                    <li key={row.categoryCode} className="py-2 space-y-1">
-                      <div className="flex flex-wrap items-center justify-between gap-1.5">
-                        <span className="font-extrabold text-slate-900 break-keep">{row.categoryLabel}</span>
-                        <span className="shrink-0 whitespace-nowrap rounded-full border border-slate-300 bg-slate-50 px-2.5 py-0.5 text-xs font-bold text-slate-900">
-                          {row.status}
-                        </span>
-                      </div>
-                      {row.metricValue && (
-                        <p className="text-xs font-bold text-slate-800 break-keep">
-                          <KoreanSafeText text={row.metricValue} />
+                  {activeRows.map((row) => {
+                    const cleanLabel =
+                      row.categoryLabel.match(/^\[([^\]]+)\]/)?.[1]?.trim() || row.categoryLabel;
+                    return (
+                      <li key={row.categoryCode} className="py-2 space-y-1">
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <span className="font-extrabold text-slate-900 whitespace-nowrap">{cleanLabel}</span>
+                          <span className="shrink-0 whitespace-nowrap rounded-full border border-slate-300 bg-slate-50 px-2.5 py-0.5 text-xs font-bold text-slate-900">
+                            {row.status}
+                          </span>
+                        </div>
+                        {row.metricValue && (
+                          <p className="text-xs font-bold text-slate-800 break-keep">
+                            <KoreanSafeText text={row.metricValue} />
+                          </p>
+                        )}
+                        <p className="text-slate-700 break-keep leading-relaxed">
+                          <KoreanSafeText text={row.summaryText} />
                         </p>
-                      )}
-                      <p className="text-slate-700 break-keep leading-relaxed">
-                        <KoreanSafeText text={row.summaryText} />
-                      </p>
-                    </li>
-                  ))}
+                      </li>
+                    );
+                  })}
                 </ul>
-                {activeRows.length > 0 && emptyRows.length > 0 && (
-                  <p className="border-t border-slate-200 pt-2 text-xs text-slate-600 break-keep leading-relaxed">
-                    그 외 분류({emptyRows.map((r) => r.categoryLabel).join(" · ")}): 이달 확정 변동 소식 없음
-                  </p>
-                )}
               </div>
             );
           })()}

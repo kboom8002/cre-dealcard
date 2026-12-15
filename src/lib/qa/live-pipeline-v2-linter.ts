@@ -525,8 +525,8 @@ export function lintNewsletterRecordV2(
   if (nl.cadence === "monthly" && /(?:당사\s*예시|참고\s*수익률)/.test(headlineTrim)) {
     push("L0-NL-08", "headline", "P0", headlineTrim, "월간호 표지 제목에 공식 지표 대신 내부 가정치 용어('당사 예시/참고 수익률')가 사용되었습니다.");
   }
-  if (/대비[^.\n]{1,18}공실$|(?:오피스|상가)\s+공실$|[와과]\s*갱신$/.test(headlineTrim)) {
-    push("L0-NL-08", "headline", "P0", headlineTrim, "표지 제목이 비교 결론·핵심 수치 없이 '공실' 또는 '~와 갱신'으로 미완결 종결되었습니다.");
+  if (/대비[^.\n]{1,18}공실$|(?:오피스|상가)\s+공실$|[와과]\s*갱신$|의\s*셈법$|평당가\s*공백$|지역차$/.test(headlineTrim)) {
+    push("L0-NL-08", "headline", "P0", headlineTrim, "표지 제목이 미완결/어색한 명사('공실', '~와 갱신', '~의 셈법', '평당가 공백', '지역차')로 종결되었습니다.");
   }
   if (nl.cadence === "monthly" && /평당가/.test(headlineTrim)) {
     if (!/통건물/.test(headlineTrim)) {
@@ -535,6 +535,25 @@ export function lintNewsletterRecordV2(
     if (!/(?:강남|서초|성동|성수|영등포|여의도|마포|용산|종로|중구|송파|강동|분당|판교)/.test(headlineTrim)) {
       push("L0-NL-08", "headline", "P0", headlineTrim, "월간 통건물 평당가 표지에 권역명(예: 영등포 / 송파·강동)이 누락되었습니다.");
     }
+    if (!/\d{1,2}월/.test(headlineTrim)) {
+      push("L0-NL-08", "headline", "P0", headlineTrim, "월간 통건물 평당가 표지에 기준월(예: '10월')이 누락되었습니다.");
+    }
+  }
+  // v8 R3 Tier-A P0: 월간 표지 ↔ 직하단 브리핑 논지 단절 차단 (M2 청담 vs 성동구 / M4 공실 4.10% vs 거래 1건)
+  if (nl.cadence === "monthly") {
+    if (/청담|26\.40%/.test(headlineTrim) && !/청담|26\.40%/.test(nl.briefingBody)) {
+      push("L0-NL-08", "briefingBody", "P0", headlineTrim, "월간 표지가 '청담 공실 26.40%'인데 바로 아래 브리핑 3줄에 청담·공실 언급이 0건이라 첫 화면 논지가 단절됐습니다.");
+    }
+    if (/공실/.test(headlineTrim) && !/공실/.test(nl.briefingBody)) {
+      push("L0-NL-08", "briefingBody", "P0", headlineTrim, "월간 표지가 '공실' 지표인데 바로 아래 브리핑 3줄에 공실 설명이 0건이라 표지와 브리핑이 단절됐습니다.");
+    }
+  }
+  if (
+    nl.toneStance === "negative" &&
+    /당사\s*예시\s*수익률(?:은|이)\s*대출금리보다\s*0\.05%p\s*높습니다/.test(nl.briefingBody) &&
+    !/빠듯|부담|운영비|공실/.test(nl.briefingBody.split("\n").find((l) => /0\.05%p/.test(l)) ?? "")
+  ) {
+    push("L0-NL-04", "briefingBody", "P0", nl.briefingBody, "부정(negative) 건물주 브리핑에 공실·운영비 미차감 당사 예시 +0.05%p를 단독 안심 문장처럼 서술했습니다 ('공실·운영비를 빼면 이자 감당이 빠듯합니다' 병기 필수).");
   }
   if (nl.cadence === "monthly") {
     const txChartForCover = nl.monthlyCharts.find((c) => c.chartType === "molit_tx_price_trend");
@@ -571,7 +590,7 @@ export function lintNewsletterRecordV2(
   }
   if (
     /\d+(?:\.\d+)?\s*(?:%포인트|%p|%)$/.test(headlineTrim) &&
-    !/(?:인상|인하|동결|차이|변동|부담|확대|축소|급등|하락|돌파|전망|주의|점검|주시)/.test(headlineTrim)
+    !/(?:공실|인상|인하|동결|차이|변동|부담|확대|축소|급등|하락|돌파|전망|주의|점검|주시)/.test(headlineTrim)
   ) {
     push("L0-NL-08", "headline", "P0", headlineTrim, "표지 제목이 수치/단위(%포인트)에서 불완전하게 절단되었습니다.");
   }
@@ -1034,8 +1053,8 @@ export function lintNewsletterRecordV2(
     ];
     for (const s of checkSentences) {
       if (!/0\.75%p?/.test(s.text)) continue;
-      const hasCumQualifier = /넉\s*달|세\s*차례|7월\s*이후|7~11월|누적|합산|세\s*번/.test(s.text);
-      const hasSingleStepFraming = /(?:지난\s*11월[^.\n]{0,20}인상\s*폭은\s*0\.75%p?|연\s*3\.25%로\s*0\.75%p?\s*인상)/.test(s.text);
+      const hasCumQualifier = /넉\s*달|세\s*차례|7월\s*이후|7~11월|7·8·11월|세\s*번/.test(s.text);
+      const hasSingleStepFraming = /(?:지난\s*11월[^.\n]{0,20}인상\s*폭은\s*0\.75%p?|연\s*3\.25%로\s*0\.75%p?\s*인상|연\s*3\.25%로,\s*누적\s*0\.75%p?)/.test(s.text);
       if (!hasCumQualifier || hasSingleStepFraming) {
         push(
           "L0-NL-04",
@@ -1095,14 +1114,50 @@ export function lintNewsletterRecordV2(
     /(?:확인할\s*필요가\s*있습니다|살펴볼\s*필요가\s*있습니다|살펴볼\s*수\s*있습니다|검토할\s*필요가\s*있습니다|칼럼이\s*나왔습니다)\.?$/;
   for (let i = 0; i < nl.unitIssues.length; i += 1) {
     const u = nl.unitIssues[i];
-    if (/100\.58/.test(u.title) && !/임대(?:가격)?지수|100\.58/.test(u.brief)) {
+    if (/(?:100\.58|임대(?:가격)?지수)/.test(u.title) && !/임대(?:가격)?지수|100\.58/.test(u.brief)) {
       push(
         "L0-NL-14",
         `issue[${i}].brief`,
         "P0",
         u.title,
-        "제목에 제시한 '오피스 임대지수 100.58' 지표가 이슈 해설 본문에서 누락되었습니다.",
+        "제목에 제시한 '오피스 임대지수(100.58)' 지표가 이슈 해설 본문에서 누락되었습니다.",
       );
+    }
+    if (/상속·증여세[^.\n]{0,22}3년(?:째|\s*연속)/.test(`${u.title} ${u.brief}`)) {
+      push(
+        "L0-NL-04",
+        `issue[${i}]`,
+        "P0",
+        `${u.title} ${u.brief.slice(0, 60)}`,
+        "재산 관련 세수 전체의 3년 연속 OECD 1위를 상속·증여세 개별 세목의 연속 순위로 오적용했습니다 ('3년째' 삭제, '상속·증여세 비중 OECD 1위' 사용 필수).",
+      );
+    }
+    if (/10조\s*5,?000억/.test(`${u.title} ${u.brief}`)) {
+      push(
+        "L0-NL-04",
+        `issue[${i}].brief`,
+        "P0",
+        u.brief,
+        "원문의 반올림 요약치('10.5조원')를 '10조5,000억 원'으로 풀어 과잉 정밀화했습니다 ('약 10.5조 원' 및 '약 6조 원' 사용 필수).",
+      );
+    }
+    if (/종부세/.test(u.brief) && /80억/.test(u.brief) && (!/별도합산/.test(u.brief) || !/전국\s*합산|소유자별/.test(u.brief))) {
+      push(
+        "L0-NL-03",
+        `issue[${i}].brief`,
+        "P0",
+        u.brief,
+        "상가·업무용 빌딩 종부세 80억 원 기준에 '별도합산토지' 과세 구분 또는 '소유자별 전국 합산' 요건이 누락되었습니다 (종합합산토지 5억 원과 구분 필수).",
+      );
+    }
+    if (/(?:감당할까|될까|있을까)\??$/.test(u.title.trim())) {
+      push("L0-NL-14", `issue[${i}].title`, "P0", u.title, "이슈 제목에 연성 의문형('~할까')이 쓰였습니다 (체언형 명사구 종결 필수).");
+    }
+    if (/지구단위계획/.test(rawAllText) && /서울시의\s*결정·변경안/.test(u.brief.split(/(?<=[.!?])\s+/)[0] ?? "")) {
+      push("L0-NL-14", `issue[${i}].brief`, "P0", u.brief, "1문장에서 법정 계획명('지구단위계획 등') 없이 모호하게 '서울시의 결정·변경안'으로 축약했습니다.");
+    }
+    if (/을\s*다뤘습니다\.?|이\s*관심사입니다\.?|금리를\s*올려[^.\n]{0,18}되면서|금리와\s*자기자본\s*비중을\s*조정|협의하고[^.\n]{0,26}협의해야/.test(u.brief)) {
+      push("L0-NL-14", `issue[${i}].brief`, "P0", u.brief, "목차투('~을 다뤘습니다'/'~이 관심사입니다'), 서술어 오접합, '금리 조정' 실무 오류 또는 '협의' 중복이 검출되었습니다.");
     }
     if (/상속·증여세\s*6배/.test(u.title) && !/비중/.test(u.title)) {
       push(
@@ -1297,9 +1352,16 @@ export function lintNewsletterRecordV2(
   if (/경제협력개발기구/.test(generatedNewsBody)) {
     push("L0-NL-14", "allCopy", "P0", "경제협력개발기구", "기관명이 '경제협력개발기구'로 풀어쓰여 390px 고아 줄바꿈을 유발합니다 ('OECD'로 통일 필수).");
   }
-  if (/OECD의\s*한국\s*총조세|법인과\s*공동명의별|서울\s*평균을\s*밑돌며\s*서울\s*최저|오피스와\s*대비됩니다|통건물은\s*1건이라/.test(generatedNewsBody)) {
-    const m = generatedNewsBody.match(/OECD의\s*한국\s*총조세|법인과\s*공동명의별|서울\s*평균을\s*밑돌며\s*서울\s*최저|오피스와\s*대비됩니다|통건물은\s*1건이라/);
+  if (/OECD의\s*한국\s*총조세|법인[·과]\s*공동명의별|서울\s*평균을\s*밑돌며\s*서울\s*최저|오피스와\s*대비됩니다|통건물은\s*1건이라/.test(generatedNewsBody)) {
+    const m = generatedNewsBody.match(/OECD의\s*한국\s*총조세|법인[·과]\s*공동명의별|서울\s*평균을\s*밑돌며\s*서울\s*최저|오피스와\s*대비됩니다|통건물은\s*1건이라/);
     push("L0-NL-14", "allCopy", "P0", m?.[0] ?? "", "번역투·병렬 분류 오류·동어반복 또는 어절 누락이 검출되었습니다.");
+  }
+  if (
+    nl.toneStance === "negative" &&
+    briefingParsed.items[2] &&
+    /당사\s*예시\s*수익률은\s*연\s*\d+\.\d+%입니다/.test(briefingParsed.items[2])
+  ) {
+    push("L0-NL-14", "briefing[2]", "P0", briefingParsed.items[2], "브리핑 3줄차는 단순 수치 나열이 아니라 독자의 실전 체크포인트(공실·운영비·차환 부담 점검 등)로 마무리해야 합니다.");
   }
   const inanimateSubjMatch = generatedNewsBody.match(
     /(?:중대형\s*상가|소규모\s*상가|상가|오피스|빌딩|건물)(?:은|는)\s+[^.\n]{0,36}(?:따져야|계산해야|비교해야|살펴야|점검해야)\s*합니다/,

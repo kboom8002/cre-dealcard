@@ -552,10 +552,10 @@ function buildBokLoanRateChart(
     unit: '%',
     highlightMetric: {
       label: hasLiveRates
-        ? `전국 기업 신규 대출금리(${latestPeriodLabel}) · ${rebOfficeRegion} 참고 수익률`
+        ? `기업대출금리(${latestPeriodLabel}) · ${rebOfficeRegion} 당사 예시`
         : '당사 참고 예시 · 대출금리 vs 가정 수익률',
       value: hasLiveRates
-        ? `대출금리 연 ${latestRate.toFixed(2)}% · 참고 수익률 연 ${meta.capRatePct.toFixed(2)}%`
+        ? `대출금리 연 ${latestRate.toFixed(2)}% · 예시 수익률 연 ${meta.capRatePct.toFixed(2)}%`
         : `대출 연 ${latestRate.toFixed(2)}% vs 가정 연 ${meta.capRatePct.toFixed(2)}% (${gapPct >= 0 ? `가정 수익률이 ${Math.abs(gapPct).toFixed(2)}%p 높음` : `대출금리가 ${Math.abs(gapPct).toFixed(2)}%p 높음`})`,
       deltaText: hasLiveRates
         ? gapPct >= 0

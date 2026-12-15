@@ -1241,6 +1241,11 @@ async function runV2NewsletterCase(
   // ── v8 Production-Direct: 실제 프로덕션 단일 통합 뉴스룸 엔진(`runUnifiedNewsroomEdition`) 직출 호출 ──
   // (EventDossier 다중출처 합성 + Newsworthiness Gate 68/58점 + Fail-Closed 저작권 방화벽 +
   //  Holistic Desk + L0 14규칙 + 10어절 직복제 차단 + 최대 2회 Pinpoint 교정)
+  const dealRegionHint =
+    attachedDeals.length > 0
+      ? `이번 호 동봉 추천 매물 권역: ${Array.from(new Set(attachedDeals.map((d) => d.finalCard4.region))).join(", ")}. 브리핑 3줄차 체크포인트는 설정 권역 및 위 추천 매물 권역과 자연스럽게 호응하도록 작성하십시오.`
+      : undefined;
+
   const warnings: string[] = [];
   const unified = await runUnifiedNewsroomEdition({
     cadence: seed.cadence,
@@ -1257,6 +1262,7 @@ async function runV2NewsletterCase(
     monthlyCharts: seed.cadence === "monthly" ? monthlyCharts : undefined,
     isLowSampleMonthlyTx,
     cadenceDigestSummary: cadenceDigest.summaryLines.join("\n") || undefined,
+    brokerStyleGuidelines: dealRegionHint,
     usedHeadlines,
     isXlarge: seed.defaultFontScale === "xlarge",
     maxRepairAttempts: 3,

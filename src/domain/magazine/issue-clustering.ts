@@ -2725,6 +2725,50 @@ export function clusterArticlesIntoFiveIssues(
     }
   }
 
+  // v8 R3 Multi-Region Secondary Floor: 복수 권역(예: 여의도+송파) 구독 시 1순위 권역이 2슬롯 이상 독점하고
+  // 2순위 권역이 0건으로 누락된 경우, 동일 채널의 2순위 권역 기사로 중복 슬롯을 교체해 권역·매물 브릿지를 복원한다.
+  if ((opts.preferredRegions ?? []).length >= 2 && orderedClusters.length >= 2) {
+    const primaryRegionKws = expandRegionKeywords([opts.preferredRegions![0]]);
+    const secondaryRegionKws = expandRegionKeywords([opts.preferredRegions![1]]);
+    const matchesKws = (item: NewsPoolItem, kws: readonly string[]): boolean => {
+      const hay = `${item.title ?? ''} ${item.summary ?? ''}`;
+      return kws.some((rk) => rk.length >= 2 && hay.includes(rk));
+    };
+    const currentTop = orderedClusters.slice(0, targetCount);
+    const primaryIdxList = currentTop
+      .map((c, idx) => (matchesKws(c.primary, primaryRegionKws) ? idx : -1))
+      .filter((idx) => idx >= 0);
+    const hasSecondaryInTop = currentTop.some((c) => matchesKws(c.primary, secondaryRegionKws));
+    if (primaryIdxList.length >= 2 && !hasSecondaryInTop) {
+      const replaceIdx = primaryIdxList[primaryIdxList.length - 1];
+      if (!isMustCarryCluster(currentTop[replaceIdx])) {
+        const targetCh = currentTop[replaceIdx].channel;
+        const currentTopIds = new Set(currentTop.map((c) => String(c.primary.id ?? c.primary.title)));
+        const secCands = [
+          ...orderedClusters.slice(targetCount),
+          ...pool
+            .filter((p) => !currentTopIds.has(String(p.item.id ?? p.item.title)))
+            .map((p) => ({ primary: p.item, related: [] as NewsPoolItem[], channel: p.channel })),
+        ]
+          .filter(
+            (c) =>
+              c.channel === targetCh &&
+              matchesKws(c.primary, secondaryRegionKws) &&
+              isCultureRelevant(c.primary, c.channel) &&
+              !currentTop.some((t) => areArticlesSameEvent(t.primary.title, c.primary.title)),
+          )
+          .sort(
+            (a, b) =>
+              (scoreById.get(String(b.primary.id ?? b.primary.title)) ?? 0) -
+              (scoreById.get(String(a.primary.id ?? a.primary.title)) ?? 0),
+          );
+        if (secCands.length > 0) {
+          orderedClusters[replaceIdx] = secCands[0];
+        }
+      }
+    }
+  }
+
   // 3. 각 클러스터를 저널리즘 2단 헤드라인 + 1줄 부제 + 핵심 팩트 불릿 + 호환 브리프 + 포스트잇 5톤으로 변환
   return orderedClusters.slice(0, targetCount).map((cluster, idx) => {
     const { primary, related, channel } = cluster;

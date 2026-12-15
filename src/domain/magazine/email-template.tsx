@@ -106,7 +106,7 @@ export interface MagazineEmailInput extends Omit<BaseMagazineEmailInput, 'editio
 export function wrapKoreanUnitsNowrapHtml(escapedHtml: string): string {
   if (!escapedHtml) return '';
   return escapedHtml.replace(
-    /(\d[\d,.]*(?:\s*(?:~|-|∼)\s*\d[\d,.]*)?\s*(?:조\s*원|억\s*원|만\s*원|조|억|만|원|%p|%포인트|%|bp|㎡|평|층|가구|건|배|곳|대|분))/g,
+    /(\d[\d,.]*(?:\s*(?:~|-|∼)\s*\d[\d,.]*)?\s*(?:조\s*원|억\s*원|만\s*원|조|억|만|원|%p|%포인트|%|bp|㎡|평|층|가구|건|배|곳|대|분)(?:의|은|는|이|가|을|를|에|로|과|와|도|만)?)/g,
     '<span style="white-space:nowrap;">$1</span>',
   );
 }
@@ -376,6 +376,12 @@ function monthlyChartsHtml(
   return { html, lines };
 }
 
+function formatReaderDashboardCategory(raw: string): string {
+  const bracketed = raw.match(/^\[([^\]]+)\]/);
+  if (bracketed?.[1]) return bracketed[1].trim();
+  return raw.trim();
+}
+
 function monthlyDashboardHtml(
   dash: MagazineEmailInput['edition']['monthlyDashboard'],
   fontSizePx = 13,
@@ -383,29 +389,22 @@ function monthlyDashboardHtml(
   const rawRows = Array.isArray(dash?.checklistRows) ? dash!.checklistRows : [];
   if (rawRows.length === 0) return { html: '', lines: [] };
   const activeRows = rawRows.filter((r) => pt(r.status, 24) !== '소식 없음');
-  const emptyRows = rawRows.filter((r) => pt(r.status, 24) === '소식 없음');
-  const displayRows = activeRows.length > 0 ? activeRows : rawRows;
-  const catColWidth = fontSizePx >= 17 ? '28%' : '24%';
-  const rowsHtml = displayRows
+  if (activeRows.length === 0) return { html: '', lines: [] };
+  const rowsHtml = activeRows
     .map((r) => {
-      const cat = pt(r.categoryLabel, 40);
+      const cat = formatReaderDashboardCategory(pt(r.categoryLabel, 40));
       const st = pt(r.status, 24);
       const sum = ptSentenceSafe(r.summaryText, 180);
       const mv = pt(r.metricValue, 60);
-      return `<tr style="border-bottom:1px solid ${COLORS.border};"><td width="${catColWidth}" style="width:${catColWidth};padding:6px 8px;font-weight:bold;color:${COLORS.text};word-break:keep-all;">${escapeHtml(cat)}</td><td style="padding:6px 8px;font-weight:bold;color:${COLORS.link};white-space:nowrap;">${escapeHtml(st)}</td><td style="padding:6px 8px;color:${COLORS.text};word-break:keep-all;">${wrapKoreanUnitsNowrapHtml(escapeHtml(sum))}${mv ? ` (${wrapKoreanUnitsNowrapHtml(escapeHtml(mv))})` : ''}</td></tr>`;
+      return `<tr style="border-bottom:1px solid ${COLORS.border};"><td style="padding:6px 8px;font-weight:bold;color:${COLORS.text};white-space:nowrap;">${escapeHtml(cat)}</td><td style="padding:6px 8px;font-weight:bold;color:${COLORS.link};white-space:nowrap;">${escapeHtml(st)}</td><td style="padding:6px 8px;color:${COLORS.text};word-break:keep-all;">${wrapKoreanUnitsNowrapHtml(escapeHtml(sum))}${mv ? ` (${wrapKoreanUnitsNowrapHtml(escapeHtml(mv))})` : ''}</td></tr>`;
     })
     .join('');
-  const emptySummaryHtml =
-    activeRows.length > 0 && emptyRows.length > 0
-      ? `<tr><td colspan="3" style="padding:8px;color:${COLORS.muted};font-size:${Math.max(12, fontSizePx - 2)}px;word-break:keep-all;">그 외 분류(${escapeHtml(emptyRows.map((r) => pt(r.categoryLabel, 24)).join(' · '))}): 이달 확정 변동 소식 없음</td></tr>`
-      : '';
-  const lines = displayRows.map((r) => `- ${pt(r.categoryLabel, 40)} | ${pt(r.status, 24)} | ${ptSentenceSafe(r.summaryText, 180)}`);
-  if (activeRows.length > 0 && emptyRows.length > 0) {
-    lines.push(`- 그 외 분류(${emptyRows.map((r) => pt(r.categoryLabel, 24)).join(' · ')}): 이달 확정 변동 소식 없음`);
-  }
+  const lines = activeRows.map(
+    (r) => `- ${formatReaderDashboardCategory(pt(r.categoryLabel, 40))} | ${pt(r.status, 24)} | ${ptSentenceSafe(r.summaryText, 180)}`,
+  );
   const html =
-    sectionTitle('이달의 전 분류 점검표') +
-    `<tr><td class="mag-pad" style="padding:0 28px 8px;"><table role="table" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${COLORS.panelBg}" style="background-color:${COLORS.panelBg};border:1px solid ${COLORS.border};border-collapse:collapse;font-family:${FONT};font-size:${fontSizePx}px;line-height:1.5;"><thead><tr style="border-bottom:1px solid ${COLORS.border};background-color:${COLORS.cardBg};"><th align="left" width="${catColWidth}" style="width:${catColWidth};padding:6px 8px;white-space:nowrap;">분류</th><th align="left" style="padding:6px 8px;white-space:nowrap;">상태</th><th align="left" style="padding:6px 8px;">핵심 요약</th></tr></thead><tbody>${rowsHtml}${emptySummaryHtml}</tbody></table></td></tr>`;
+    sectionTitle('이달의 핵심 분야 요약') +
+    `<tr><td class="mag-pad" style="padding:0 28px 8px;"><table role="table" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${COLORS.panelBg}" style="background-color:${COLORS.panelBg};border:1px solid ${COLORS.border};border-collapse:collapse;font-family:${FONT};font-size:${fontSizePx}px;line-height:1.5;"><thead><tr style="border-bottom:1px solid ${COLORS.border};background-color:${COLORS.cardBg};"><th align="left" style="padding:6px 8px;white-space:nowrap;">분야</th><th align="left" style="padding:6px 8px;white-space:nowrap;">흐름</th><th align="left" style="padding:6px 8px;">핵심 요약</th></tr></thead><tbody>${rowsHtml}</tbody></table></td></tr>`;
   return { html, lines };
 }
 

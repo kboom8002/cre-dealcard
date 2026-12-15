@@ -168,8 +168,9 @@ export function MonthlyGlassStatCard({
                   boxShadow: `0 0 6px ${theme.accent}66`,
                 }}
               />
-              <span>
-                {chart.sourceMode === "reference_benchmark" ? "참고" : "통계"} {statNo} · {chart.regionLabel}
+              <span className="whitespace-nowrap">
+                {chart.sourceMode === "reference_benchmark" ? "참고" : "통계"} {statNo} ·{" "}
+                {String(chart.regionLabel ?? "").replace(/\s*\([A-Z]{2,4}\)/g, "").trim()}
               </span>
             </span>
             {sourceBadge && (
