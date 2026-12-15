@@ -183,24 +183,25 @@ export function NewsletterTitleStepPanel({
         className="rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-[#1D1D1F]"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <Calendar className="h-4 w-4 text-[#1D4ED8] shrink-0" aria-hidden="true" />
-            <span className="text-sm font-bold text-[#1D1D1F] truncate">
-              이번 호:{" "}
-              <span className="text-[#1D4ED8]">
-                {NEWSLETTER_CADENCE_META[cadence].label}
-              </span>{" "}
-              ·{" "}
-              <span className="text-[#334155]">
-                {cadence === "monthly" ? yearMonthLabel : cadenceMeta.rangeLabel}
+          <div className="flex items-start sm:items-center gap-2 min-w-0">
+            <Calendar className="h-4 w-4 text-[#1D4ED8] shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm font-bold text-[#1D1D1F] min-w-0 break-keep">
+              <span className="whitespace-nowrap">
+                이번 호:{" "}
+                <span className="text-[#1D4ED8]">
+                  {NEWSLETTER_CADENCE_META[cadence].label}
+                </span>{" "}
+                ·{" "}
+                <span className="text-[#334155]">
+                  {cadence === "monthly" ? yearMonthLabel : cadenceMeta.rangeLabel}
+                </span>
               </span>
               {preferredRegions.length > 0 && (
-                <span className="text-[#515154] font-medium">
-                  {" "}
+                <span className="text-[#515154] font-medium break-keep">
                   · {preferredRegions.slice(0, 2).join(", ")}
                 </span>
               )}
-            </span>
+            </div>
           </div>
           <button
             type="button"

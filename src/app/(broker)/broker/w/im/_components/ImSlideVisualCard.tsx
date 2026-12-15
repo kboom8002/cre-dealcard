@@ -708,17 +708,16 @@ export function ImSlideVisualCard({
         )}
       </div>
 
-      <div className="px-3 py-1.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2 text-sm shrink-0">
-        <span
-          aria-hidden={hasRentRollFooter ? "true" : undefined}
-          className="text-[#065F46] font-extrabold truncate"
-        >
-          {slide.metric}
-        </span>
-        <span className="text-slate-500 text-sm truncate max-w-[130px]">
-          {brokerageName || "전담 중개사무소"}
-        </span>
-      </div>
+      {!hasRentRollFooter && (
+        <div className="px-3 py-1.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2 text-sm shrink-0">
+          <span className="text-[#065F46] font-extrabold truncate">
+            {slide.metric}
+          </span>
+          <span className="text-slate-500 text-sm truncate max-w-[130px]">
+            {brokerageName || "전담 중개사무소"}
+          </span>
+        </div>
+      )}
     </div>
   );
 

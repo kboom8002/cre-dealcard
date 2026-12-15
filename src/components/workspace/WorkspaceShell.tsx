@@ -167,6 +167,8 @@ export interface WorkspaceShellProps {
   isEmptyCollection?: boolean;
   /** Optional wide-editor toggle for dense tables such as RentRollGrid (UX-16) */
   allowFocusExpand?: boolean;
+  /** Suppress passive '저장됨 ✓' / '자동 저장' header pill when editorHeaderActions provides its own unified save button; error & conflict alerts still render */
+  hidePassiveSaveStatusPill?: boolean;
   /** Children fallback if editorSlot is omitted */
   children?: React.ReactNode;
 }
@@ -251,6 +253,7 @@ export function WorkspaceShell({
   defaultRailCollapsed = false,
   isEmptyCollection = false,
   allowFocusExpand = false,
+  hidePassiveSaveStatusPill = false,
   children,
 }: WorkspaceShellProps) {
   const router = useRouter();
@@ -1777,13 +1780,15 @@ export function WorkspaceShell({
               </div>
 
               <div className="flex flex-wrap items-center gap-2 min-w-0">
-                {renderedSaveStatus ? (
+                {hidePassiveSaveStatusPill &&
+                saveState !== "error" &&
+                saveState !== "conflict" ? null : renderedSaveStatus ? (
                   <div
                     data-testid="workspace-save-status"
                     data-save-state={saveState}
                     role="status"
                     aria-live="polite"
-                    className={`flex items-center gap-1.5 text-sm font-semibold px-2.5 py-1 border shrink-0 ${
+                    className={`flex items-center gap-1.5 text-sm font-semibold px-2.5 py-1 border shrink-0 max-w-full ${
                       isCompactEditorLayout
                         ? "rounded whitespace-nowrap"
                         : saveState === "conflict"
@@ -1791,7 +1796,7 @@ export function WorkspaceShell({
                           : "rounded whitespace-nowrap"
                     } ${saveTone}`}
                   >
-                    <span className="truncate max-w-[140px] sm:max-w-none">
+                    <span className="truncate max-w-full">
                       {isCompactEditorLayout && saveState ? SAVE_STATE_LABELS[saveState] : renderedSaveStatus}
                     </span>
                   </div>

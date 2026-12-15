@@ -1018,6 +1018,7 @@ function MagazineEditorWorkspace() {
         selectedLabel={`${s.autoMeta.yearMonthLabel} 부동산뉴스`}
         saveState={s.saveState}
         lastSavedAt={s.lastSavedAt}
+        hidePassiveSaveStatusPill
         onRetrySave={() => {
           if (s.autosave.status === "conflict") {
             openConflictCompareModal();

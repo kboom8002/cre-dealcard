@@ -1750,9 +1750,12 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
         {/* 상단 글자 크기 조절 바 (60~70대 매수인 배려) */}
         <div
           data-testid="public-dealcard-top-bar"
-          className="flex items-center justify-between gap-2"
+          className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5"
         >
-          <span className="text-sm font-bold text-slate-800 tracking-tight">
+          <span
+            data-testid="public-dealcard-top-bar-label"
+            className="text-sm font-bold text-slate-800 tracking-tight whitespace-nowrap shrink-0"
+          >
             매물 핵심 요약
           </span>
           <ReaderFontScaleToggle variant="light" />

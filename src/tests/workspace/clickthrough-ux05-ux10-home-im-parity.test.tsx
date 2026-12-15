@@ -25,7 +25,10 @@ import {
 } from "@/domain/im/canonical-im-collection";
 import { getAggregatedBrokerHomeData } from "@/domain/broker/home-aggregated";
 import { handleGetWorkspaceSummary } from "@/lib/workspace/summary/get-summary";
-import { BrokerHome4Doors } from "@/app/(broker)/broker/_components/BrokerHome4Doors";
+import {
+  BrokerHome4Doors,
+  splitDoorBadgeResponsivePrefix,
+} from "@/app/(broker)/broker/_components/BrokerHome4Doors";
 import {
   FONT_SCALE_STORAGE_KEY,
   getFontScaleSnapshot,
@@ -1285,5 +1288,28 @@ describe("Clickthrough Acceptance: UX-05 (IM Parity) & UX-10 (Home First Viewpor
       new Set(),
     );
     expect(reps.map((r) => r.id)).toEqual(["im-A-1", "im-A-2"]);
+  });
+
+  it("Unit guard: splitDoorBadgeResponsivePrefix exposes numeric count core on mobile while preserving full canonical textContent", () => {
+    expect(splitDoorBadgeResponsivePrefix("보유 81건")).toEqual({
+      desktopOnlyPrefix: "보유 ",
+      coreLabel: "81건",
+    });
+    expect(splitDoorBadgeResponsivePrefix("보유 500건+")).toEqual({
+      desktopOnlyPrefix: "보유 ",
+      coreLabel: "500건+",
+    });
+    expect(splitDoorBadgeResponsivePrefix("상세자료 요청 2건")).toEqual({
+      desktopOnlyPrefix: "상세자료 ",
+      coreLabel: "요청 2건",
+    });
+    expect(splitDoorBadgeResponsivePrefix("열람 5회")).toEqual({
+      desktopOnlyPrefix: "",
+      coreLabel: "열람 5회",
+    });
+    expect(splitDoorBadgeResponsivePrefix("확인 불가")).toEqual({
+      desktopOnlyPrefix: "",
+      coreLabel: "확인 불가",
+    });
   });
 });

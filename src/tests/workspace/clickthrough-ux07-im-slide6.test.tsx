@@ -278,7 +278,7 @@ describe("UX-07 (P1): Slide 6 Rent-Roll Totals, Omitted-Row Full Table Modal, an
     expect(viewAllBtn.closest('[role="button"]')).toBeNull();
     expect(viewAllBtn.className).toContain("min-h-[48px]");
 
-    // 3. Totals, omission count, and CTA copy match UX-07 spec; screen-reader duplicate inner metric is aria-hidden
+    // 3. Totals, omission count, and CTA copy match UX-07 spec; duplicate inner metric strip is omitted when summary footer renders
     expect(totalsReadout.textContent).toContain("보증금 합계 8,000만 원");
     expect(totalsReadout.textContent).toContain("월세 합계 1,240만 원");
     expect(omissionSummary.textContent).toBe("8호실 전체 합계 · 4호실 표시");
@@ -286,7 +286,7 @@ describe("UX-07 (P1): Slide 6 Rent-Roll Totals, Omitted-Row Full Table Modal, an
     const innerMetricSpan = Array.from(slideFrame.querySelectorAll("span")).find((s) =>
       s.textContent?.includes("월 임대수익")
     );
-    expect(innerMetricSpan?.getAttribute("aria-hidden")).toBe("true");
+    expect(innerMetricSpan).toBeUndefined();
 
     // 4. Blind tenant disclosure masking holds on card
     for (const marker of PRIVATE_MARKERS) {

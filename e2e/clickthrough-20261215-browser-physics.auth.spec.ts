@@ -1381,6 +1381,8 @@ test.describe("Clickthrough 2026-12-15 Real-Browser Physics & Layout Verificatio
         const doors = doorIds.map((id) => {
           const cardEl = document.querySelector<HTMLElement>(`[data-testid="home-door-card-${id}"]`);
           const linkEl = document.querySelector<HTMLElement>(`[data-testid="home-task-${id}"]`);
+          const badgeEl = document.querySelector<HTMLElement>(`[data-testid="home-door-badge-${id}"]`);
+          const badgeTruncSpan = badgeEl?.querySelector<HTMLElement>(".truncate") ?? badgeEl;
           const h3El = linkEl?.querySelector<HTMLElement>("h3") || cardEl?.querySelector<HTMLElement>("h3");
           const cardRect = cardEl?.getBoundingClientRect();
           const linkRect = linkEl?.getBoundingClientRect();
@@ -1388,6 +1390,10 @@ test.describe("Clickthrough 2026-12-15 Real-Browser Physics & Layout Verificatio
           return {
             id,
             title: (h3El?.textContent || "").trim(),
+            badgeVisibleText: badgeEl ? (badgeEl.innerText || "").replace(/\s+/g, " ").trim() : null,
+            badgeOverflowPx: badgeTruncSpan
+              ? Math.max(0, badgeTruncSpan.scrollWidth - badgeTruncSpan.clientWidth)
+              : 0,
             cardRect: cardRect
               ? {
                   top: Math.round(cardRect.top * 10) / 10,
@@ -1455,6 +1461,16 @@ test.describe("Clickthrough 2026-12-15 Real-Browser Physics & Layout Verificatio
           door.cardRect!.bottom,
           `[Home ${scale} ${door.title}] card bottom <= 844px`
         ).toBeLessThanOrEqual(844);
+        expect(
+          door.badgeOverflowPx,
+          `[Home 390x844 @ ${rootPx}px ${door.title}] badge must NOT truncate (${door.badgeVisibleText})`
+        ).toBeLessThanOrEqual(1);
+        if (door.badgeVisibleText) {
+          expect(
+            door.badgeVisibleText,
+            `[Home 390x844 @ ${rootPx}px ${door.title}] badge must expose unclipped count or error label`
+          ).toMatch(/\d[\d,]*건\+?|\d[\d,]*회|확인 불가/);
+        }
       }
 
       mobileScaleMeasurements[`${rootPx}px_${scale}`] = {
@@ -1937,6 +1953,18 @@ test.describe("Clickthrough 2026-12-15 Real-Browser Physics & Layout Verificatio
         expect(rootPx).toBe(FONT_SCALE_PX[scale]);
 
         const dcProbe = await rPage.evaluate(() => {
+          const topBar = document.querySelector<HTMLElement>(
+            '[data-testid="public-dealcard-top-bar"]'
+          )!;
+          const topBarLabel =
+            document.querySelector<HTMLElement>('[data-testid="public-dealcard-top-bar-label"]') ||
+            topBar.querySelector<HTMLElement>("span")!;
+          const fontToggle = document.querySelector<HTMLElement>(
+            '[data-testid="reader-font-scale-toggle"]'
+          )!;
+          const bL = topBarLabel.getBoundingClientRect();
+          const bT = fontToggle.getBoundingClientRect();
+
           const areaCell = document.querySelector<HTMLElement>(
             '[data-testid="public-dealcard-area-cell"]'
           )!;
@@ -1983,6 +2011,10 @@ test.describe("Clickthrough 2026-12-15 Real-Browser Physics & Layout Verificatio
             intersectionAreaPx2: Math.round(ox * oy * 100) / 100,
             areaCellOverflowPx: Math.max(0, areaCell.scrollWidth - areaCell.clientWidth),
             priceCellOverflowPx: Math.max(0, priceCell.scrollWidth - priceCell.clientWidth),
+            topBarLabelHeight: Math.round(bL.height * 10) / 10,
+            topBarCenterYDeltaPx:
+              Math.round(Math.abs(bL.top + bL.height / 2 - (bT.top + bT.height / 2)) * 10) / 10,
+            topBarOverflowPx: Math.max(0, topBar.scrollWidth - topBar.clientWidth),
           };
         });
 
@@ -1992,6 +2024,15 @@ test.describe("Clickthrough 2026-12-15 Real-Browser Physics & Layout Verificatio
         expect(dcProbe.intersectionAreaPx2).toBe(0);
         expect(dcProbe.areaCellOverflowPx).toBeLessThanOrEqual(1);
         expect(dcProbe.priceCellOverflowPx).toBeLessThanOrEqual(1);
+        expect(
+          dcProbe.topBarLabelHeight,
+          `[/dc/[id] 375x660 @ ${rootPx}px] '매물 핵심 요약' must stay single-line (no vertical word stack)`
+        ).toBeLessThanOrEqual(34);
+        expect(
+          dcProbe.topBarCenterYDeltaPx,
+          `[/dc/[id] 375x660 @ ${rootPx}px] top bar label and font toggle must align on 1 row`
+        ).toBeLessThanOrEqual(12);
+        expect(dcProbe.topBarOverflowPx).toBeLessThanOrEqual(1);
 
         if (scale === "xlarge") {
           recipient21Screenshot = await captureSanitizedScreenshot(
@@ -2219,6 +2260,7 @@ test.describe("Clickthrough 2026-12-15 Real-Browser Physics & Layout Verificatio
 
       return {
         slideBadgeText: (frame.textContent || "").includes("6 / 9면"),
+        hasDuplicateInnerMetricStrip: (frame.textContent || "").includes("월 임대수익"),
         totalsText: (totals.textContent || "").replace(/\s+/g, " ").trim(),
         omissionText: (omission.textContent || "").trim(),
         viewAllBtnText: (btn.textContent || "").trim(),
@@ -2234,6 +2276,7 @@ test.describe("Clickthrough 2026-12-15 Real-Browser Physics & Layout Verificatio
     }, [...PRIVATE_MARKERS]);
 
     expect(c07_1_clipProbe.slideBadgeText).toBe(true);
+    expect(c07_1_clipProbe.hasDuplicateInnerMetricStrip).toBe(false);
     expect(c07_1_clipProbe.totalsText).toContain("8,000만 원");
     expect(c07_1_clipProbe.totalsText).toContain("1,240만 원");
     expect(c07_1_clipProbe.omissionText).toBe("8호실 전체 합계 · 4호실 표시");
@@ -2756,6 +2799,42 @@ main().catch((err) => {
 
       for (const scale of ["normal", "large", "xlarge"] as FontScaleKey[]) {
         const rootPx = await applyFontScale(page, scale);
+        const headerVisualProbe = await page.evaluate(() => {
+          const passivePill = document.querySelector<HTMLElement>(
+            '[data-testid="workspace-save-status"]'
+          );
+          const draftSaveBtn = document.querySelector<HTMLElement>(
+            '[data-testid="newsletter-draft-save-btn"]'
+          );
+          const summaryBar = document.querySelector<HTMLElement>(
+            '[data-testid="newsletter-settings-summary-bar"]'
+          );
+          const summaryTruncNodes = summaryBar
+            ? Array.from(summaryBar.querySelectorAll<HTMLElement>(".truncate"))
+            : [];
+          return {
+            hasPassiveDuplicateSavePill: Boolean(
+              passivePill &&
+                getComputedStyle(passivePill).display !== "none" &&
+                passivePill.getBoundingClientRect().height > 0
+            ),
+            draftSaveBtnOverflowPx: draftSaveBtn
+              ? Math.max(0, draftSaveBtn.scrollWidth - draftSaveBtn.clientWidth)
+              : 0,
+            summaryTruncateNodeCount: summaryTruncNodes.length,
+            summaryBarOverflowPx: summaryBar
+              ? Math.max(0, summaryBar.scrollWidth - summaryBar.clientWidth)
+              : 0,
+          };
+        });
+        expect(
+          headerVisualProbe.hasPassiveDuplicateSavePill,
+          `[C08-1 ${vp.label} @ ${rootPx}px] duplicate passive workspace-save-status pill must be suppressed`
+        ).toBe(false);
+        expect(headerVisualProbe.draftSaveBtnOverflowPx).toBeLessThanOrEqual(1);
+        expect(headerVisualProbe.summaryTruncateNodeCount).toBe(0);
+        expect(headerVisualProbe.summaryBarOverflowPx).toBeLessThanOrEqual(1);
+
         const tabs = await page.evaluate(() => {
           const ids = [
             "step-tab-title",

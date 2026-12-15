@@ -1427,7 +1427,16 @@ describe("Clickthrough Newsletter Suite: UX-08 · UX-12 · UX-13 · X05", () => 
       expect(screen.queryByTestId("preview-featured-deals-section")).toBeNull();
       expect(screen.getByTestId("deals-section-disabled-notice")).toBeTruthy();
       expect(screen.getByTestId("newsletter-draft-save-btn").textContent).toContain("저장됨 ✓");
+      // Passive duplicate gray workspace-save-status pill must NOT co-exist alongside newsletter-draft-save-btn
+      expect(screen.queryByTestId("workspace-save-status")).toBeNull();
       expect(patchCalls).toBe(0);
+
+      // Title step summary bar must expose full cadence + date + region without single-line .truncate class
+      await act(async () => {
+        fireEvent.click(screen.getByTestId("step-tab-title"));
+      });
+      const summaryBar = screen.getByTestId("newsletter-settings-summary-bar");
+      expect(summaryBar.querySelector(".truncate")).toBeNull();
     });
 
     it("C08-4: late-arriving candidate deals after user switched to another step do NOT hijack active step or focus, and preview scrollTop restores on return", async () => {

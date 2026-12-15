@@ -84,6 +84,28 @@ export function shouldShowHomeDoorBadge(badge: BrokerDoorBadge): boolean {
   return true;
 }
 
+/**
+ * Splits verbose constant prefixes ("보유 ", "상세자료 ") into a desktop-only prefix
+ * and an always-visible numeric core ("81건", "요청 2건") so 2-col mobile cards at
+ * 360~390px @ 17~21px never truncate the actual count behind "보유 …" / "상세…",
+ * while preserving exact DOM `textContent` and >=640px full labels.
+ */
+export function splitDoorBadgeResponsivePrefix(label: string): {
+  desktopOnlyPrefix: string;
+  coreLabel: string;
+} {
+  const trimmed = (label || "").trim();
+  const holdMatch = trimmed.match(/^(보유\s+)(\d[\d,]*건\+?)$/);
+  if (holdMatch) {
+    return { desktopOnlyPrefix: holdMatch[1], coreLabel: holdMatch[2] };
+  }
+  const reqMatch = trimmed.match(/^(상세자료\s+)(요청\s+\d[\d,]*건\+?)$/);
+  if (reqMatch) {
+    return { desktopOnlyPrefix: reqMatch[1], coreLabel: reqMatch[2] };
+  }
+  return { desktopOnlyPrefix: "", coreLabel: trimmed };
+}
+
 /** True when a 1~4 keydown must NOT trigger door navigation. */
 export function shouldIgnoreDoorShortcut(
   e: KeyboardEvent,
@@ -720,37 +742,51 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
                   >
                     {door.config.shortcutNumber}
                   </span>
-                  <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-900/[0.04] border border-slate-900/[0.06] flex items-center justify-center shrink-0">
+                  <span className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-slate-900/[0.04] border border-slate-900/[0.06] flex items-center justify-center shrink-0">
                     {renderDoorIcon(door.config.id)}
                   </span>
                 </div>
 
-                {showBadge && (
-                  <Link
-                    href={door.config.badge.href}
-                    data-testid={door.badgeTestId}
-                    className={`pointer-events-auto relative z-20 inline-flex min-w-0 max-w-full items-center gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 min-h-[44px] rounded-full border text-sm transition-colors ${
-                      door.config.id === "inbox" && !showPendingRequestsBanner
-                        ? `font-semibold ${door.badgeClass}`
-                        : "font-medium bg-transparent border-transparent text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A]"
-                    }`}
-                    title={
-                      door.config.badge.isError && door.config.id === "inbox"
-                        ? "요청 수를 확인하지 못했습니다"
-                        : `${door.config.title} 목록 바로가기`
-                    }
-                    aria-label={
-                      door.config.badge.isError && door.config.id === "inbox"
-                        ? "확인 불가 · 요청 수를 확인하지 못했습니다"
-                        : undefined
-                    }
-                  >
-                    <span className="truncate">{door.config.badge.label}</span>
-                    {door.config.id === "inbox" && !showPendingRequestsBanner ? (
-                      <span className="text-sm opacity-70">›</span>
-                    ) : null}
-                  </Link>
-                )}
+                {showBadge && (() => {
+                  const isHighlightedInboxPill =
+                    door.config.id === "inbox" && !showPendingRequestsBanner;
+                  const { desktopOnlyPrefix, coreLabel } = splitDoorBadgeResponsivePrefix(
+                    door.config.badge.label,
+                  );
+                  return (
+                    <Link
+                      href={door.config.badge.href}
+                      data-testid={door.badgeTestId}
+                      className={`pointer-events-auto relative z-20 inline-flex min-w-0 max-w-full items-center gap-1 py-1 sm:py-1.5 min-h-[44px] rounded-full border text-sm whitespace-nowrap transition-colors ${
+                        isHighlightedInboxPill
+                          ? `px-1.5 sm:px-2.5 font-semibold ${door.badgeClass}`
+                          : "px-1 sm:px-2.5 font-medium bg-transparent border-transparent text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A]"
+                      }`}
+                      title={
+                        door.config.badge.isError && door.config.id === "inbox"
+                          ? "요청 수를 확인하지 못했습니다"
+                          : `${door.config.title} 목록 바로가기`
+                      }
+                      aria-label={
+                        door.config.badge.isError && door.config.id === "inbox"
+                          ? "확인 불가 · 요청 수를 확인하지 못했습니다"
+                          : undefined
+                      }
+                    >
+                      <span className="truncate">
+                        {desktopOnlyPrefix ? (
+                          <span className="hidden sm:inline">{desktopOnlyPrefix}</span>
+                        ) : null}
+                        <span>{coreLabel}</span>
+                      </span>
+                      {isHighlightedInboxPill ? (
+                        <span className="hidden sm:inline text-sm opacity-70" aria-hidden="true">
+                          ›
+                        </span>
+                      ) : null}
+                    </Link>
+                  );
+                })()}
               </div>
 
               {/* Door Main Action Link (stretched across full card surface) */}

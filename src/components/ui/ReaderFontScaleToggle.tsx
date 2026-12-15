@@ -139,12 +139,14 @@ export function ReaderFontScaleToggle({
       data-testid="reader-font-scale-toggle"
       data-font-scale-step={scale}
       aria-label={`글자 크기 조절 (현재: ${stepLabel})`}
-      className={`inline-flex items-center gap-1.5 min-h-[44px] px-3 py-1.5 rounded-xl border text-sm font-extrabold transition-colors cursor-pointer whitespace-nowrap shrink-0 no-print ${toneClasses} ${className}`}
+      className={`inline-flex items-center gap-1.5 min-h-[44px] px-2.5 min-[410px]:px-3 py-1.5 rounded-xl border text-sm font-extrabold transition-colors cursor-pointer whitespace-nowrap shrink-0 no-print ${toneClasses} ${className}`}
     >
-      <span>가+ 글자 크기</span>
+      <span>
+        가+ 글자<span className="hidden min-[410px]:inline"> 크기</span>
+      </span>
       <span
         data-testid="reader-font-scale-label"
-        className={`px-2 py-0.5 rounded-md text-sm font-extrabold ${badgeClasses}`}
+        className={`px-1.5 min-[410px]:px-2 py-0.5 rounded-md text-sm font-extrabold ${badgeClasses}`}
       >
         {stepLabel}
       </span>
