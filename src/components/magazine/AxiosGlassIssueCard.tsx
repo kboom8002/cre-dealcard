@@ -296,7 +296,7 @@ export function AxiosGlassIssueCard({
                 <span className="axios-brief-lead font-semibold text-slate-900">
                   <KoreanSafeText text={factSentence} />
                 </span>{" "}
-                <span className="axios-brief-tail font-medium text-slate-700">
+                <span className="axios-brief-tail font-medium text-slate-800" style={{ color: "#1E293B" }}>
                   <KoreanSafeText text={soWhatSentence} />
                 </span>
               </>

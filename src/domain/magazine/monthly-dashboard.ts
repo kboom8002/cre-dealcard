@@ -198,17 +198,24 @@ export function deriveDashboardRowsFromIssues(input: {
     const titleHead = `${issue.title ?? ''} ${issue.what ?? ''}`.trim();
     const combined = `${titleHead} ${issue.brief ?? ''}`.trim();
     if (!combined) continue;
-    // 제목·핵심요약 우선 분류 (actionLine 말미의 '관리비'/'이자' 단어가 본 주제를 덮어쓰는 오분류 방지)
+    // 제목·핵심요약·채널 우선 분류 (국고채·회사채·기준금리 등이 C1으로 빠지거나 actionLine의 '관리비'에 덮이는 오분류 방지)
+    const issueChannel = (issue as { channel?: string }).channel;
     const headlineCode = titleHead ? classifyEventCategory(titleHead) : 'C1';
+    const isMacroRateTitle =
+      issueChannel === 'economy_finance' ||
+      issueChannel === 'macro_finance' ||
+      /국고채|회사채|기준금리|대출금리|금통위|연준|대환|차환/.test(titleHead);
     const hasExplicitHeadlineSignal =
       headlineCode !== 'C1' || /실거래|거래량|매매|거래금액|통건물|꼬마빌딩/.test(titleHead);
     const rawCode =
       typeof issue.primaryCategory === 'string' &&
       CORE_CATEGORIES.includes(issue.primaryCategory as Exclude<EventCategoryCode, 'culture_lifestyle'>)
         ? (issue.primaryCategory as Exclude<EventCategoryCode, 'culture_lifestyle'>)
-        : hasExplicitHeadlineSignal
-          ? headlineCode
-          : classifyEventCategory(combined);
+        : isMacroRateTitle && headlineCode === 'C1'
+          ? 'C2'
+          : hasExplicitHeadlineSignal
+            ? headlineCode
+            : classifyEventCategory(combined);
     if (rawCode === 'culture_lifestyle') continue;
 
     const rawSummary = (issue.what || issue.title || issue.brief || '')

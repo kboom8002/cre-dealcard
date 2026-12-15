@@ -34,6 +34,7 @@ import {
   normalizeDealQuadCellV9,
   sanitizeBlindDealTitleV9,
 } from "@/domain/magazine/visual-budget-v9";
+import { buildMonthlyDashboard, deriveDashboardRowsFromIssues } from "@/domain/magazine/monthly-dashboard";
 import { renderMagazineEmail } from "@/domain/magazine/email-template";
 
 function baseSnapshot(overrides: Partial<V9EditionSnapshot> = {}): V9EditionSnapshot {
@@ -55,7 +56,7 @@ function baseSnapshot(overrides: Partial<V9EditionSnapshot> = {}): V9EditionSnap
         memoTone: "sky",
         title: "여의도 오피스 3분기 임대동향, 공실은 낮은 편",
         brief:
-          "한국부동산원 3분기 조사에서 여의도 오피스 공실률은 서울 오피스 평균 5.38%를 밑돌았습니다. 관심 건물의 임차인별 계약 만기와 임대료 수준을 표로 받아 보시면 좋겠습니다.",
+          "한국부동산원 3분기 조사에서 여의도 오피스 공실률은 1.19%로 서울 오피스 평균 5.38%를 밑돌았습니다. 관심 건물의 임차인별 계약 만기와 임대료 수준을 표로 받아 보시면 좋겠습니다.",
         sources: ["한국부동산원"],
       },
       {
@@ -518,5 +519,77 @@ describe("v9 Co-Architect Editorial OS + Claim-IR + Symmetric Invariants + Visua
     expect(r3Bad.some((v) => v.exactQuote === "압구정공실" && v.severity === "S0")).toBe(true);
     expect(r3Bad.some((v) => v.message.includes("0.60%") && v.severity === "S0")).toBe(true);
     expect(r3Bad.some((v) => v.exactQuote.includes("송파·강동") && v.severity === "S1")).toBe(true);
+  });
+
+  it("v9 R4 졸업 가드가 OECD 발표일 오기·표지 수치 이슈 미등장·11조7,427억 순증 누락·1.55%p 시점 누락·담보 비중·대표님 비호응·C2 국고채 분류를 차단한다", () => {
+    const r4Bad = checkV9SymmetricInvariants(
+      baseSnapshot({
+        cadence: "monthly",
+        audienceRole: "owner",
+        toneStance: "negative",
+        isXlarge: true,
+        preferredRegions: ["분당·판교"],
+        headline: "분당 공실 4.10%, 역세권 10.91%",
+        briefingBody: [
+          "• 성수·성동 통건물 10월 거래는 5억원 이상 중 해제·지분을 빼 1건으로 표본이 적습니다.",
+          "• 10월 신규 기업대출금리(잠정)는 연 4.55%로 기준금리보다 1.55%p 높았습니다.",
+          "• 한국부동산원에 따르면 2026년 3분기 서울 오피스 공실률은 5.38%입니다.",
+        ].join("\n"),
+        groundingContext:
+          "분당·판교 오피스 4.10% / 분당역세권 오피스 10.91% / 분당·판교 중대형 상가 0.60% / 서울 오피스 5.38% / OECD 2.4% / 개정세법 11조 7,427억 원, 종부세 10.5조 원",
+        unitIssues: [
+          {
+            id: "r4-1",
+            channel: "tax_wealth",
+            memoTone: "peach",
+            title: "상속·증여세 비중, 총조세 대비 1위",
+            brief:
+              "OECD가 12월 14일 발표한 통계에서 한국의 총조세 대비 상속·증여세 비중은 2.4%로 38개국 중 1위였습니다. 대표님께서는 계약 전 세무사와 확인하는 일이 먼저입니다.",
+            sources: ["문화일보"],
+          },
+          {
+            id: "r4-2",
+            channel: "economy_finance",
+            memoTone: "amber",
+            title: "기준금리 0.25%p 인상과 대환 부담",
+            brief:
+              "한국은행은 11월 26일 기준금리를 0.25%p 인상해 연 3.25%로 올렸습니다. 담보 비중·고정·변동 금리와 임박 시 차환 조건을 받아 보셔야 합니다.",
+            sources: ["경제·업계 보도"],
+          },
+          {
+            id: "r4-3",
+            channel: "tax_wealth",
+            memoTone: "peach",
+            title: "개정세법 세수와 종부세 증가 추계",
+            brief:
+              "국회예산정책처는 개정세법 전체 5년 세수 11조 7,427억 원, 종부세 약 10.5조 원 증가로 봤습니다. 부속 토지의 세 부담 영향을 세무사와 확인해 두셔야 합니다.",
+            sources: ["매일경제"],
+          },
+        ],
+      }),
+    );
+
+    expect(r4Bad.some((v) => v.invariantId === "INV-01" && v.severity === "S0" && v.exactQuote.includes("12월 14일 발표"))).toBe(true);
+    expect(r4Bad.some((v) => v.invariantId === "INV-16" && v.severity === "S0" && v.message.includes("이슈 카드"))).toBe(true);
+    expect(r4Bad.some((v) => v.invariantId === "INV-16" && v.severity === "S0" && v.message.includes("분당역세권"))).toBe(true);
+    expect(r4Bad.some((v) => v.invariantId === "INV-04" && v.severity === "S0" && v.message.includes("1.55%p"))).toBe(true);
+    expect(r4Bad.some((v) => v.invariantId === "INV-06" && v.severity === "S0" && v.message.includes("순증"))).toBe(true);
+    expect(r4Bad.some((v) => v.invariantId === "INV-03" && v.severity === "S0" && v.message.includes("대표님께서는"))).toBe(true);
+    expect(r4Bad.some((v) => v.invariantId === "INV-15" && v.exactQuote === "담보 비중")).toBe(true);
+    expect(r4Bad.some((v) => v.invariantId === "INV-15" && v.message.includes("집계 조건"))).toBe(true);
+    expect(r4Bad.some((v) => v.invariantId === "INV-10" && v.slotId === "briefing[2]")).toBe(true);
+    expect(r4Bad.some((v) => v.exactQuote === "차환" && v.severity === "S2")).toBe(true);
+
+    // M2 금리·여신(국고채 3년물) 행이 C2로 분류되는지 확인
+    const m2Rows = deriveDashboardRowsFromIssues({
+      issues: [
+        { title: "성수 4.37%와 청담 26.40% 공실 격차", brief: "성수 4.37%, 청담 26.40%", primaryCategory: undefined },
+        { title: "11월 국고채 3년물 금리 연 3.68% 기록", brief: "한국은행 ECOS 11월 국고채 3년물은 연 3.68%입니다." },
+      ],
+    });
+    expect(m2Rows.C2).toBeDefined();
+    expect(m2Rows.C2?.summaryText).toContain("국고채");
+    const m2Dash = buildMonthlyDashboard({ flowSummary: "테스트", rowsByCategory: m2Rows });
+    expect(m2Dash.checklistRows.some((r) => r.categoryCode === "C2" && r.status !== "소식 없음")).toBe(true);
   });
 });

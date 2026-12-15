@@ -204,7 +204,31 @@ export function NewsletterPreviewCard({
             className="break-keep text-balance leading-snug text-xl font-extrabold text-slate-900"
           >
             {headline.trim() ? (
-              <KoreanSafeText text={headline.trim()} />
+              headline.includes(", ") ? (
+                (() => {
+                  const parts = headline.trim().split(/,\s+/);
+                  return (
+                    <>
+                      {parts.map((part, pIdx) => {
+                        const isLast = pIdx === parts.length - 1;
+                        return (
+                          <React.Fragment key={pIdx}>
+                            <KoreanSafeText text={isLast ? part : `${part},`} />
+                            {!isLast && (
+                              <>
+                                {" "}
+                                <wbr />
+                              </>
+                            )}
+                          </React.Fragment>
+                        );
+                      })}
+                    </>
+                  );
+                })()
+              ) : (
+                <KoreanSafeText text={headline.trim()} />
+              )
             ) : (
               "표지 제목이 비어 있어요 · 눌러서 1단계 제목 입력하기 →"
             )}
@@ -472,7 +496,7 @@ export function NewsletterPreviewCard({
         >
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-base font-extrabold text-slate-900">
-              추천 매물
+              {audienceRole === "owner" ? "인근 참고 사례" : "추천 매물"}
             </h3>
             <span className="text-sm font-bold text-slate-600">
               {selectedDeals.length}건
@@ -549,7 +573,11 @@ export function NewsletterPreviewCard({
                             />
                           </p>
                           <span className="self-end shrink-0 rounded-lg bg-amber-500 px-2.5 py-1 text-sm font-extrabold text-slate-950">
-                            {deal.hasIm === true ? "IM · 딜카드" : "딜카드 보기"}
+                            {audienceRole === "owner"
+                              ? "사례 보기"
+                              : deal.hasIm === true
+                                ? "IM · 딜카드"
+                                : "딜카드 보기"}
                           </span>
                         </div>
                       </div>

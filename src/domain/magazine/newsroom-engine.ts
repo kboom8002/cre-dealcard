@@ -667,11 +667,27 @@ export async function runUnifiedNewsroomEdition(
   const hasCbreAnnualSource = enrichedRawPool.some((s) => /CBRE/i.test(`${s.title} ${s.summary}`) && /1년간|올해\s*9월/.test(`${s.title} ${s.summary}`));
   const cleanOrthography = (text: string): string =>
     text
+      .replace(/OECD(?:가|는)\s*(\d{1,2}월\s*\d{1,2}일)\s*발표한\s*통계에서/g, "$1 보도된 OECD 통계에서")
+      .replace(/OECD(?:가|는)\s*(\d{1,2}월\s*\d{1,2}일)\s*발표한\s*한국의/g, "$1 보도된 OECD 통계에서 한국의")
       .replace(/한국부동산원\s+R-ONE(?:의|\s*기준)?\s+((?:20\d\d년\s*)?[1-4]분기)/g, "한국부동산원의 $1")
       .replace(/(?<!한국부동산원\s)\bR-ONE(?:의|\s*기준)?\s+((?:20\d\d년\s*)?[1-4]분기)/g, "한국부동산원의 $1")
       .replace(/한국부동산원\s+한국부동산원의/g, "한국부동산원의")
       .replace(/(?<!한국)부동산원\s+((?:20\d\d년\s*)?[1-4]분기)\s+(?!조사|집계|발표|임대동향|통계)/g, "한국부동산원의 $1 ")
       .replace(/한국부동산원\s+((?:20\d\d년\s*)?[1-4]분기)\s+(?!조사|집계|발표|임대동향|통계)/g, "한국부동산원의 $1 ")
+      .replace(/담보\s*비중·고정·변동\s*금리/g, "대출 한도(LTV), 고정·변동 금리")
+      .replace(/담보\s*비중/g, "대출 한도(LTV)")
+      .replace(/집계에서([^.\n]{4,48})집계됐습니다\./g, "집계에서$1나타났습니다.")
+      .replace(/인상해\s*(연\s*\d+\.\d+%)(?:로)?\s*올렸습니다\./g, "올려 $1로 정했습니다.")
+      .replace(/,\s*말\s*기준금리/g, ", 월말 기준금리")
+      .replace(/중대형상가/g, "중대형 상가")
+      .replace(
+        /(?<=[.\n•]\s*|^)(?:대표님|건물주|독자|소유주)(?:은|께서는|에게는)\s+([^.\n]{4,80}(?:일이\s*먼저입니다|편이\s*(?:안전|정확)합니다|수월해집니다|쉬워집니다|때입니다)\.?)/g,
+        "$1",
+      )
+      .replace(/총\s*세수\s*(11조\s*7,?427억\s*원\s*순증)/g, "전체 세수 $1")
+      .replace(/중도상환\s*조건을\s*정리하고([^.\n]{0,18})대환\s*조건을/g, "중도상환 수수료를 정리하고$1대환 조건을")
+      .replace(/韓\s*총조세/g, "한국 총조세")
+      .replace(/OECD(\d+)/g, "OECD $1")
       .replace(/11조7,427억\s*원/g, "11조 7,427억 원")
       .replace(/현장서(?=\s)/g, "현장에서")
       .replace(/\b3차례/g, "세 차례")
