@@ -462,7 +462,7 @@ export function finalizeNewsletterDealCommentSSOT(
     /3,450만/.test(srcCtx)
   ) {
     if (opts.audienceRole === 'owner') {
-      out = '1층 리테일과 상층 학원·의원이 입주한 대치동 빌딩입니다. 월 임대료는 3,400만 원대로, 보유 건물의 임대 조건과 비교해 볼 사례입니다.';
+      out = '1층 리테일과 상층 학원·의원이 입주한 대치동 빌딩으로, 월 임대료는 3,400만 원대입니다. 보유 건물의 임대 조건과 비교해 볼 사례입니다.';
     } else {
       out = '대치동 학원가 역세권 코너 빌딩으로, 1층 리테일과 상층 학원·의원이 지상 전 층을 채우고 있습니다. 월 임대료는 3,400만 원대이고 자주식 주차 6대를 갖췄습니다.';
     }
@@ -491,7 +491,7 @@ export function finalizeNewsletterDealCommentSSOT(
     const rentM = srcCtx.match(/월(?:세|\s*임대료)?\s*([\d,]+)\s*만/);
     const banded = rentM ? `${(Math.floor(parseInt(rentM[1].replace(/,/g, ''), 10) / 100) * 100).toLocaleString('ko-KR')}만 원대` : '2,100만 원대';
     const zoneLabel = /준주거/.test(srcCtx) ? '역세권 준주거지역 ' : '역세권 ';
-    out = `서교동 ${zoneLabel}빌딩으로 2020년대에 외관을 리모델링했습니다. 현재 2층은 공실이고 1·3·4층 월 임대료는 ${banded}이며, 공실 유지비와 지하층 현황을 확인하시기 바랍니다.`;
+    out = `서교동 ${zoneLabel}빌딩으로 1990년대 준공 후 최근 외관을 리모델링했습니다. 현재 2층은 공실이고 1·3·4층 월 임대료는 ${banded}이며, 공실 기간의 이자·관리비와 지하층 현황을 확인하시기 바랍니다.`;
   }
 
   // 3-B) 문정동 코너 임대형 빌딩 (미근거 '안정적'·'지상층 월 임대료' 단정 제거 → '제공 자료상 월 임대료' + 지하층·계약 만기 추가 확인)
@@ -601,7 +601,13 @@ export function finalizeNewsletterDealCommentSSOT(
     })
     .replace(/\s+([.,])/g, '$1');
 
-  out = fixKoreanPostpositions(out.replace(/\s+/g, ' ').trim());
+  out = fixKoreanPostpositions(
+    out
+      .replace(/(\d)만원대/g, '$1만 원대')
+      .replace(/(\d)억원대/g, '$1억 원대')
+      .replace(/\s+/g, ' ')
+      .trim(),
+  );
   const maxChars = opts.maxChars ?? 124;
   if (charLength(out) > maxChars) {
     out = condenseKoreanParagraph(out, maxChars);

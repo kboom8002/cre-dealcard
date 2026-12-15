@@ -663,6 +663,22 @@ export async function runUnifiedNewsroomEdition(
     }
   }
 
+  // 6.5) 결정론적 법령·기간 정밀화 안전망 (21px 큰글씨 글자수 상한과 충돌 없이 비주거 한정·CBRE 연간 기간 보장)
+  const hasCbreAnnualSource = enrichedRawPool.some((s) => /CBRE/i.test(`${s.title} ${s.summary}`) && /1년간|올해\s*9월/.test(`${s.title} ${s.summary}`));
+  unitIssues = unitIssues.map((issue) => {
+    let brief = issue.brief;
+    if (/별도합산/.test(brief) && /80억/.test(brief) && !/(?:비주거(?:용)?|상업용|상가|오피스)\s*건물/.test(brief)) {
+      brief = brief.replace(/(^|\s)건물(?:분|은|이|을)?\s*(?:빼고|뺀|제외)(?:,)?/g, "$1비주거 건물 제외,");
+      if (input.isXlarge && Array.from(brief).length > 130) {
+        brief = brief.replace(/공시가격/g, "공시가").replace(/초과\s*여부를/g, "초과를");
+      }
+    }
+    if (hasCbreAnnualSource && /CBRE/i.test(brief) && /60%/.test(brief)) {
+      brief = brief.replace(/10월\s*(?:조사|분석|집계|발표)에서/g, "연간 분석에서");
+    }
+    return brief === issue.brief ? issue : { ...issue, brief };
+  });
+
   // 7) 저작권 방화벽 최종 안전망: `publisher_link_only` 원문과 10어절 이상 직복제가 잔존하면 Fact-Atom 문장으로 결정론 교체
   let verbatimCleanedCount = 0;
   const pressSources = enrichedRawPool.filter(

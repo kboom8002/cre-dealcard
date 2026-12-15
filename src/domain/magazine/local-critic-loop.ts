@@ -326,7 +326,7 @@ export async function runLocal3PerspectiveCritic(params: {
     callMagazineJson(
       {
         label: "newsroom.v9.critic.visual",
-        tier: "terra",
+        tier: "luna",
         temperature: 0.1,
         maxTokens: 1200,
         systemPrompt: V9_VISUAL_CRITIC_SYSTEM_PROMPT,
@@ -544,7 +544,7 @@ export async function applySlotFreezePinpointRepairs(params: {
       const { data, response } = await callMagazineJson(
         {
           label: `newsroom.v9.slot_freeze.${slotId}`,
-          tier: "terra",
+          tier: info.topSeverity <= 1 ? "terra" : "luna",
           temperature: 0.15,
           maxTokens: 1024,
           systemPrompt: prompt.systemPrompt,
@@ -556,15 +556,45 @@ export async function applySlotFreezePinpointRepairs(params: {
     }),
   );
 
-  // 원자적 순차 수용: 타겟 슬롯 패치가 결정론 결함(S0/S1/L0-P0)을 악화시키지 않을 때만 커밋
+  // 원자적 수용: 먼저 결합 슬롯(예: headline ↔ briefing[2]) 교착을 깨기 위해 전체 fulfilled 패치의 일괄 적용이 엄격히 우월하면 통째로 커밋
   let baselineInv = checkV9SymmetricInvariants(params.snapshotFactory(current));
   let baselineSev = summarizeInvariantSeverity(baselineInv);
   let baselineL0P0 = params.countExtraP0(current);
 
-  for (const job of repairJobs) {
-    if (job.status !== "fulfilled") continue;
-    tokensUsed += job.value.tokens;
-    const candidate = applySingleFrozenSlotReplacement(current, job.value.slotId, job.value.text);
+  const fulfilledJobs = repairJobs
+    .filter((j): j is PromiseFulfilledResult<{ slotId: string; text: string; tokens: number }> => j.status === "fulfilled")
+    .map((j) => j.value);
+  for (const v of fulfilledJobs) tokensUsed += v.tokens;
+
+  if (fulfilledJobs.length >= 2) {
+    let batchCandidate = current;
+    for (const v of fulfilledJobs) {
+      batchCandidate = applySingleFrozenSlotReplacement(batchCandidate, v.slotId, v.text);
+    }
+    const batchInv = checkV9SymmetricInvariants(params.snapshotFactory(batchCandidate));
+    const batchSev = summarizeInvariantSeverity(batchInv);
+    const batchL0P0 = params.countExtraP0(batchCandidate);
+    const batchStrictlyBetter =
+      batchSev.s0 <= baselineSev.s0 &&
+      batchL0P0 <= baselineL0P0 &&
+      (batchSev.s0 < baselineSev.s0 || batchL0P0 < baselineL0P0);
+    if (batchStrictlyBetter && (batchSev.s0 === 0 || batchL0P0 === 0 || batchSev.s0 + batchL0P0 < baselineSev.s0 + baselineL0P0)) {
+      current = batchCandidate;
+      baselineInv = batchInv;
+      baselineSev = batchSev;
+      baselineL0P0 = batchL0P0;
+      for (const v of fulfilledJobs) patchedSlots.push(v.slotId);
+      return {
+        ...current,
+        patchedSlots,
+        tokensUsed,
+        remainingInvariants: baselineInv,
+      };
+    }
+  }
+
+  for (const jobVal of fulfilledJobs) {
+    const candidate = applySingleFrozenSlotReplacement(current, jobVal.slotId, jobVal.text);
     const candInv = checkV9SymmetricInvariants(params.snapshotFactory(candidate));
     const candSev = summarizeInvariantSeverity(candInv);
     const candL0P0 = params.countExtraP0(candidate);
@@ -572,7 +602,7 @@ export async function applySlotFreezePinpointRepairs(params: {
     // 타 슬롯에 새로운 S0/S1 회귀가 생겼는지 검사
     const otherSlotRegression = candInv.some(
       (v) =>
-        v.slotId !== job.value.slotId &&
+        v.slotId !== jobVal.slotId &&
         (v.severity === "S0" || v.severity === "S1") &&
         !baselineInv.some(
           (b) => b.slotId === v.slotId && b.invariantId === v.invariantId && b.exactQuote === v.exactQuote,
@@ -593,10 +623,10 @@ export async function applySlotFreezePinpointRepairs(params: {
       baselineInv = candInv;
       baselineSev = candSev;
       baselineL0P0 = candL0P0;
-      patchedSlots.push(job.value.slotId);
+      patchedSlots.push(jobVal.slotId);
     } else {
       log.info("[v9-slot-freeze] rejected candidate patch (regression or no improvement)", {
-        slotId: job.value.slotId,
+        slotId: jobVal.slotId,
         before: { ...baselineSev, l0P0: baselineL0P0 },
         after: { ...candSev, l0P0: candL0P0 },
       });

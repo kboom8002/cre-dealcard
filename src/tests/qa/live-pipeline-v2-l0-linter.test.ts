@@ -580,7 +580,7 @@ describe("Wave 1 SSOT: finalizeDealCardCopyLine & L0 Pre-LLM Linter", () => {
         audienceRole: "buyer",
       },
     );
-    expect(bandedBridge).toContain("1억원대");
+    expect(bandedBridge).toMatch(/1억\s*원대/);
     expect(bandedBridge).not.toContain("1,500만원대");
     expect(normalizeNewsletterDealAreaLabel("규모 상세확인")).toBe("면적 확인 중");
 
@@ -1048,7 +1048,7 @@ describe("Wave 1 SSOT: finalizeDealCardCopyLine & L0 Pre-LLM Linter", () => {
       },
     );
     expect(munjeongComment).toContain("지하층 임대 현황");
-    expect(munjeongComment).toContain("4,900만원대");
+    expect(munjeongComment).toMatch(/4,900만\s*원대/);
     expect(munjeongComment).not.toContain("안정적입니다");
     expect(munjeongComment).not.toContain("지상층 월 임대료");
 
@@ -1646,7 +1646,7 @@ describe("Wave 1 SSOT: finalizeDealCardCopyLine & L0 Pre-LLM Linter", () => {
       audienceRole: "buyer",
       sourceContext: "영등포구 여의도동 / 2021년 로비 리모델링 / B1~B4 임대 내역 미확인 / 월세 1억 1,500만 / CA 체결 후 제공",
     });
-    expect(ybd).toContain("1억원대입니다. 지하층 임대 현황은 미확인이며");
+    expect(ybd).toMatch(/1억\s*원대입니다\. 지하층 임대 현황은 미확인이며/);
     expect(ybd).toContain("비밀유지계약(CA) 체결 후 드립니다.");
 
     // 7) v7 Round 3 L0 P0 가드: buyer 차환 금지, negative 선방 금지, ~동향 목차표지 금지, 기반시설 검토안 창작 금지, 당사 예시 누락 금지, 보유세 12위 누락 금지, 2층 공실 생략 금지

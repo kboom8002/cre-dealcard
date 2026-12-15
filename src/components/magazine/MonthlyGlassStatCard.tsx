@@ -143,7 +143,7 @@ export function MonthlyGlassStatCard({
     const raw = String(chart.buyerImplication ?? "").trim();
     if (!raw) return "";
     const firstSentence = raw.split(/(?<=[.!?])\s+/)[0] ?? raw;
-    return Array.from(firstSentence).length <= 68 ? firstSentence : raw;
+    return firstSentence;
   })();
 
   return (
@@ -559,7 +559,7 @@ export function MonthlyGlassStatCard({
                     표본 부족 (월 3건 미만)
                   </span>
                 </div>
-                <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50/90 p-3">
+                <div className="monthly-stat-low-sample-grid grid grid-cols-2 gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50/90 p-3">
                   <div className="flex flex-col">
                     <span className="text-xs font-semibold text-slate-500">최근 3개월 실거래</span>
                     <strong className="mt-0.5 text-base font-extrabold tabular-nums text-slate-900 whitespace-nowrap">
@@ -569,7 +569,7 @@ export function MonthlyGlassStatCard({
                       6개월 누적 {sixMonthTotalDeals}건
                     </span>
                   </div>
-                  <div className="flex flex-col border-l border-slate-200 pl-2.5">
+                  <div className="monthly-stat-low-sample-right flex flex-col border-l border-slate-200 pl-2.5">
                     <span className="text-xs font-semibold text-slate-500">3개월 참고 중앙값</span>
                     <strong className="mt-0.5 text-base font-extrabold tabular-nums text-slate-900 whitespace-nowrap">
                       {compactRefMedianLabel ?? "산출 보류"}

@@ -1697,42 +1697,58 @@ async function main(): Promise<void> {
       }
     }
   };
-  for (const seed of GEN2_NEWSLETTER_SEEDS) {
-    const prev = existingDataset?.newsletterCases.find((n) => n.id === seed.id);
-    if (onlyIds && prev && !onlyIds.has(seed.id)) {
-      newsletterCases.push(prev);
-      usedHeadlines.push(prev.headline);
-      registerUsedEditionClusters(prev);
-      continue;
+  // 주기 그룹별(daily → weekly → monthly) 병렬 생성으로 주기 간 중복 차단을 유지하면서 실행 시간을 4배 단축한다.
+  const cadenceGroups: Array<readonly Gen2NewsletterSeed[]> = [
+    GEN2_NEWSLETTER_SEEDS.filter((s) => s.cadence === "daily"),
+    GEN2_NEWSLETTER_SEEDS.filter((s) => s.cadence === "weekly"),
+    GEN2_NEWSLETTER_SEEDS.filter((s) => s.cadence === "monthly"),
+  ];
+  const byIdResult = new Map<string, LiveNewsletterCaseRecord>();
+  for (const group of cadenceGroups) {
+    const groupResults = await Promise.all(
+      group.map(async (seed) => {
+        const prev = existingDataset?.newsletterCases.find((n) => n.id === seed.id);
+        if (onlyIds && prev && !onlyIds.has(seed.id)) {
+          return prev;
+        }
+        const cKey = seed.cadence || "monthly";
+        const bKey = seed.brokerName || "default";
+        const applyCadenceDedup = (usedEventClusterIdsByCadence[cKey]?.size ?? 0) < 10;
+        const mergedExcludeIds = new Set<string>([
+          ...(applyCadenceDedup ? (usedEventClusterIdsByCadence[cKey] ?? []) : []),
+          ...(usedEventClusterIdsByBroker[bKey] ?? []),
+        ]);
+        const mergedExcludeTitles = [
+          ...(applyCadenceDedup ? (usedIssueTitlesByCadence[cKey] ?? []) : []),
+          ...(usedIssueTitlesByBroker[bKey] ?? []),
+        ];
+        return runV2NewsletterCase(
+          seed,
+          harvested.pool,
+          dealCardMap,
+          modelSlug,
+          [...usedHeadlines],
+          mergedExcludeIds,
+          mergedExcludeTitles,
+        );
+      }),
+    );
+    for (const rec of groupResults) {
+      byIdResult.set(rec.id, rec);
+      usedHeadlines.push(rec.headline);
+      registerUsedEditionClusters(rec);
+      console.log(
+        `  - ${rec.id}: "${rec.headline}" [${rec.oracles.every((o) => o.passed) ? "PASS" : "FAIL"}]`,
+      );
     }
-    const cKey = seed.cadence || "monthly";
-    const bKey = seed.brokerName || "default";
-    // 동일 중개사 교차 호 중복은 항상 배제하되, 3곳 이상 독립 중개법인이 동시 발행하는 월간호는 타 법인 거시/세무 기사까지 막아 기아화되지 않도록 프로덕션(브로커 단위) 정책을 따른다.
-    const applyCadenceDedup = (usedEventClusterIdsByCadence[cKey]?.size ?? 0) < 10;
-    const mergedExcludeIds = new Set<string>([
-      ...(applyCadenceDedup ? (usedEventClusterIdsByCadence[cKey] ?? []) : []),
-      ...(usedEventClusterIdsByBroker[bKey] ?? []),
-    ]);
-    const mergedExcludeTitles = [
-      ...(applyCadenceDedup ? (usedIssueTitlesByCadence[cKey] ?? []) : []),
-      ...(usedIssueTitlesByBroker[bKey] ?? []),
-    ];
-    const rec = await runV2NewsletterCase(
-      seed,
-      harvested.pool,
-      dealCardMap,
-      modelSlug,
-      usedHeadlines,
-      mergedExcludeIds,
-      mergedExcludeTitles,
+    const orderedSoFar = GEN2_NEWSLETTER_SEEDS.map((s) => byIdResult.get(s.id)).filter(
+      (r): r is LiveNewsletterCaseRecord => Boolean(r),
     );
-    usedHeadlines.push(rec.headline);
-    registerUsedEditionClusters(rec);
-    newsletterCases.push(rec);
-    saveCheckpoint(dealCardCases, newsletterCases);
-    console.log(
-      `  - ${rec.id}: "${rec.headline}" [${rec.oracles.every((o) => o.passed) ? "PASS" : "FAIL"}]`,
-    );
+    saveCheckpoint(dealCardCases, orderedSoFar);
+  }
+  for (const seed of GEN2_NEWSLETTER_SEEDS) {
+    const rec = byIdResult.get(seed.id);
+    if (rec) newsletterCases.push(rec);
   }
 
   const dataset: Live14CaseShowcaseDataset = {

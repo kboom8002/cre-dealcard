@@ -1382,6 +1382,18 @@ select {
 [data-reader-scale="xlarge"] [data-testid^="preview-postit-brief-"] {
   letter-spacing: -0.025em;
 }
+[data-font-scale="xlarge"] .monthly-stat-low-sample-grid,
+[data-reader-scale="xlarge"] .monthly-stat-low-sample-grid {
+  grid-template-columns: 1fr !important;
+  gap: 10px !important;
+}
+[data-font-scale="xlarge"] .monthly-stat-low-sample-right,
+[data-reader-scale="xlarge"] .monthly-stat-low-sample-right {
+  border-left: 0 !important;
+  padding-left: 0 !important;
+  border-top: 1px solid rgba(15, 23, 42, 0.12);
+  padding-top: 10px;
+}
 [data-font-scale="xlarge"] .monthly-stat-subtitle-chart,
 [data-reader-scale="xlarge"] .monthly-stat-subtitle-chart {
   display: none !important;

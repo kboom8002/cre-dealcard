@@ -12,7 +12,13 @@
 export type V9Cadence = "daily" | "weekly" | "monthly" | "special";
 export type V9AudienceRole = "buyer" | "owner";
 export type V9ToneStance = "positive" | "neutral" | "negative";
-export type V9IssueType = "vacancy" | "rate" | "tax" | "urban" | "transaction";
+export type V9IssueType =
+  | "vacancy"
+  | "rate"
+  | "tax_holding"
+  | "tax_inheritance"
+  | "urban"
+  | "transaction";
 export type V9ActionEndingId = "E1" | "E2" | "E3" | "E4" | "E5" | "E6" | "E7" | "E8";
 
 export interface ActionEndingSpec {
@@ -72,16 +78,25 @@ export const V9_ACTION_ANGLES: Record<V9AudienceRole, Record<V9IssueType, Action
       alt: "최신 기준금리 인상 반영 후 은행별 신규 대출 견적 및 이자 부담 재계산",
       sample: "대출 비중과 고정·변동 금리 조건을 은행 두 곳 이상에서 견줘 보실 때입니다.",
     },
-    tax: {
+    tax_holding: {
       primary:
-        "취득 전 과세 기준 확인 — 상업용 건물 자체는 종부세 제외, 부속토지(별도합산 80억 원 초과) 공시가격 합산 여부 확인",
-      alt: "개정 세목이 주택분인지 토지분인지 구분해 취득 명의·세 부담을 세무사와 점검",
-      sample: "관심 건물 부속토지의 공시지가와 합산 여부를 세무사와 확인하는 일이 먼저입니다.",
+        "취득 전 토지분 종부세 확인(반드시 60자 이내 1문장) — '비주거 건물분 제외, 6월 1일 전 소유자별 전국 별도합산 토지 80억 원 초과 여부' 확인",
+      alt: "개정 세목의 주택분·비주거 부속토지분을 구분해 소유자별 전국 별도합산 80억 원 초과 여부를 60자 이내로 안내",
+      sample:
+        "비주거 건물은 제외이니 6월 1일 전 소유자별 전국 별도합산 토지 80억 원 초과 여부를 확인하실 때입니다.",
+    },
+    tax_inheritance: {
+      primary:
+        "취득 명의·승계 사전 점검 — 개인·법인 어느 명의로 취득할지와 향후 상속·증여 시가 평가 기준을 세무사와 상의(종부세 별도합산으로 건너뛰지 말 것)",
+      alt: "장기 보유·승계를 염두에 둔다면 취득 단계부터 감정평가·지분 구조를 세무사와 점검",
+      sample:
+        "장기 보유와 승계를 염두에 두신다면 계약 전에 개인·법인 취득 명의부터 세무사와 정해 두시길 권합니다.",
     },
     urban: {
-      primary: "구역 경계·결정 고시 확인 — 관심 건물이 해당 계획 구역 안인지와 고시 단계 확인",
-      alt: "높이·용적률 변경이 관심 건물의 증축·신축 여지에 미치는 범위 확인",
-      sample: "관심 건물이 해당 구역 안에 드는지 결정 고시문에서 직접 확인해 두셔야 합니다.",
+      primary:
+        "개발·지구단위계획 확인 — 대규모 정비·지구단위구역은 구역 포함·고시 단계를, 단일 필지(예: 1,289㎡) 인허가는 인근 준공업·상업 필지의 용적률 완화 가능성을 확인",
+      alt: "높이·용적률 완화가 관심 건물의 증축·신축 여지와 배후 임차 수요에 미치는 영향 확인",
+      sample: "인근 지구단위계획과 용적률 완화 가능 여부를 구청 고시에서 직접 확인해 두셔야 합니다.",
     },
     transaction: {
       primary: "비교 사례 선별 — 연면적·준공 연도·리모델링 이력이 비슷한 개별 거래와 대조",
@@ -91,8 +106,9 @@ export const V9_ACTION_ANGLES: Record<V9AudienceRole, Record<V9IssueType, Action
   },
   owner: {
     vacancy: {
-      primary: "임차인 유지·재계약 선제 협의 — 보유 건물 임차인별 만기와 재계약 의사 확인",
-      alt: "공실 층 임대 조건(업종·임대료·무상임대) 및 상가임대차법 환산보증금(서울 9억 원) 기준 확인",
+      primary:
+        "임차인 유지·재계약 선제 협의 — 고공실 상권은 임차인 만기·재계약 의사 방어, 저공실(<3%) 상권은 재계약 임대료 조정 여력 점검(저공실에 '공실 층' 전제 금지)",
+      alt: "상권 매출 업종·수요 변화에 맞춘 임대 조건·렌트프리(무상임대) 재설계(원문에 없는 법령 상수 돌출 삽입 금지)",
       sample: "1층 임차인의 계약 만기를 달력에 적어 두시면 재계약 협의가 한결 수월해집니다.",
     },
     rate: {
@@ -100,11 +116,19 @@ export const V9_ACTION_ANGLES: Record<V9AudienceRole, Record<V9IssueType, Action
       alt: "대출이자와 현행 임대수익 차이를 다시 계산해 현금흐름 여력 점검",
       sample: "대출 만기일과 금리 유형을 한 장에 정리해 주거래 은행과 먼저 상의하시면 좋겠습니다.",
     },
-    tax: {
+    tax_holding: {
       primary:
-        "보유세·승계 계획 — 보유 건물 부속토지(별도합산 80억 원 초과) 과세 기준 및 상속·증여 시점 확인",
-      alt: "개정 세목의 주택분·토지분 적용 대상을 구분해 법인·지분 승계 구조 점검",
-      sample: "보유 건물 부속토지의 공시지가 합계를 세무사와 한 번 맞춰 보는 일이 먼저입니다.",
+        "보유세(종부세) 기준 점검(반드시 58자 이내 1문장) — '비주거 건물분 제외, 6월 1일 전 소유자별 전국 별도합산 토지 80억 원 초과 여부' 확인",
+      alt: "개정 세목의 주택분·토지분 적용 대상을 구분해 6월 1일 전 소유자별 전국 별도합산 80억 원 초과 여부를 58자 이내로 안내",
+      sample:
+        "비주거 건물은 제외이니 6월 1일 전 소유자별 전국 별도합산 토지 80억 원 초과 여부를 확인하는 일이 먼저입니다.",
+    },
+    tax_inheritance: {
+      primary:
+        "자녀 승계·증여 계획 상의 — 승계 계획이 있다면 증여와 상속 비중, 상증세법 평가기간 시가 자료를 세무사와 미리 상의('상속 시점을 이번 주에 확인'·'승계일'·별도합산 혼입 금지)",
+      alt: "장기 승계를 준비하신다면 감정평가 시점과 증여 일정을 세무 전문가와 차분히 검토",
+      sample:
+        "건물 승계를 준비하신다면 증여 일정과 시가 평가 기준을 세무사와 미리 상의해 두시길 권합니다.",
     },
     urban: {
       primary: "구역 편입 여부 확인 — 보유 건물의 변경 구역 편입 및 용도·높이 완화 여지 확인",
@@ -112,9 +136,10 @@ export const V9_ACTION_ANGLES: Record<V9AudienceRole, Record<V9IssueType, Action
       sample: "보유 건물이 변경 구역에 드는지만 구청 도시계획과에 확인해 두셔도 충분합니다.",
     },
     transaction: {
-      primary: "매각 시점·희망가 근거 — 평균값 대신 보유 건물과 닮은 개별 실거래 사례 기준 수립",
+      primary:
+        "시세 판단 근거 — 대형 거래가 낀 거래 총액 기사 대신 보유 건물과 규모·입지가 비슷한 개별 실거래 사례와 비교",
       alt: "보유를 이어 갈 때의 임대수익과 매각 대안을 나란히 비교",
-      sample: "매각 시세는 평균값보다 비슷한 연면적의 개별 거래를 기준으로 삼는 편이 안전합니다.",
+      sample: "매각 시세는 거래 총액보다 비슷한 연면적의 개별 실거래를 기준으로 삼는 편이 안전합니다.",
     },
   },
 };
@@ -157,7 +182,7 @@ export function assignActionEndingsV9(
 }
 
 /**
- * 이슈의 채널·제목·요약에서 5대 자문 유형(`vacancy`/`rate`/`tax`/`urban`/`transaction`)을 분류한다.
+ * 이슈의 채널·제목·요약에서 6대 자문 유형(`vacancy`/`rate`/`tax_holding`/`tax_inheritance`/`urban`/`transaction`)을 분류한다.
  */
 export function inferV9IssueType(issue: {
   channel?: string;
@@ -167,12 +192,21 @@ export function inferV9IssueType(issue: {
   const text = `${issue.title ?? ""} ${issue.brief ?? ""}`;
   if (
     issue.channel === "tax_policy" ||
+    issue.channel === "tax_wealth" ||
     /종부세|상속세|증여세|세수|세제|세법|보유세|상증세|OECD/i.test(text)
   ) {
-    return "tax";
+    // 개정세법·종부세·보유세 중심이면 tax_holding, OECD 상속·증여세 중심이면 tax_inheritance로 엄격 분리
+    if (/종부세|종합부동산세|개정세법|11조\s*7,?427억|별도합산/.test(text)) {
+      return "tax_holding";
+    }
+    if (/상속·?증여세|상속세|증여세|상증세|OECD/i.test(text)) {
+      return "tax_inheritance";
+    }
+    return "tax_holding";
   }
   if (
     issue.channel === "macro_finance" ||
+    issue.channel === "economy_finance" ||
     /기준금리|대출금리|국고채|금통위|연준|Fed|FOMC|본\s*PF|차환|대환/i.test(text)
   ) {
     return "rate";
@@ -191,6 +225,7 @@ export interface V9IssueSlotPlan {
   issueId: string;
   issueType: V9IssueType;
   angle: string;
+  timeframeCue: string;
   ending: ActionEndingSpec;
   titleChars: [number, number];
   factChars: [number, number];
@@ -214,6 +249,7 @@ export function buildV9EditionSlotPlan(params: {
   toneStance: V9ToneStance;
   isXlarge?: boolean;
   isLowSampleMonthlyTx?: boolean;
+  preferredRegions?: readonly string[];
   issues: ReadonlyArray<{ id: string; channel?: string; title?: string; brief?: string }>;
   seed?: number;
 }): V9EditionSlotPlan {
@@ -224,28 +260,35 @@ export function buildV9EditionSlotPlan(params: {
       ? [15, 24]
       : [15, 24];
 
+  const regionHint = (params.preferredRegions ?? []).slice(0, 2).join("·") || "핵심 권역";
   const headlineFormula =
     params.toneStance === "negative"
-      ? '[권역A] 공실 X%, [권역B]는 Y% (양호 수치 단독 배치 금지 · 반드시 지표명 "공실/금리" 포함하고 취약 수치로 종결 · 연도/분기 접두어 금지)'
+      ? `[${regionHint} 권역 기준] "양호 A 공실 X%, 취약 B는 Y%" (반드시 '공실' 등 지표 명사 포함 · 쉼표로 구분 · %뒤 가운뎃점 접합 금지 · 표지 수치는 briefing 또는 issues[0]에서 반드시 1회 해설)`
       : params.toneStance === "positive"
-        ? '[권역·지표 X%], [선별 기준 또는 기회] (연도/분기 접두어 금지)'
-        : '[호재·핵심 지표 X%], 변수는 [부담 요인] (연도/분기 접두어 금지)';
+        ? `[${regionHint} 권역 기준] "A 공실 X%, B는 Y%" 또는 "A 공실 X%, 선별 기준은 OO" (반드시 '공실' 등 지표 명사 포함 · 쉼표로 구분 · 표지 수치는 briefing 또는 issues[0]에서 반드시 1회 해설)`
+        : `[${regionHint} 권역 기준] "[이슈01 핵심 권역·지표 X%], 변수는 [부담 요인]" (반드시 '공실'/'계획' 등 지표 명사 포함 · 쉼표로 구분 · 표지 수치는 briefing 또는 issues[0]에서 반드시 1회 해설)`;
 
-  const briefingChars: [number, number] = isXlarge ? [26, 40] : [28, 42];
+  const briefingChars: [number, number] = isXlarge ? [26, 44] : [28, 48];
   const briefingRoles: [string, string, string] =
     params.cadence === "monthly"
       ? [
           params.isLowSampleMonthlyTx
-            ? "차트01 풀이: 마감월 소표본 한계와 3개월 참고값의 의미(단독 시세 단정 금지)"
-            : "차트01 풀이: 마감월 거래량·단가 흐름과 표본 수(n=3~6은 시세 단정 금지)",
-          "차트02 풀이: 10월 신규 기업대출금리(연 4.55%)와 10월 말 기준금리(연 3.00%) 격차 + 11월 26일 인상(0.25%p→연 3.25%) 미반영 구분",
-          "차트 밖 핵심 사실: 권역 공실률 또는 세제·정책 중 기관·시점·수치가 있는 사실 1개(출처 없는 일반 당부 금지)",
+            ? `차트01 풀이 (반드시 권역명+통건물+10월 명시, 32~48자): 마감월 1건·소표본 한계와 3개월 참고 중앙값 안내('석 달 값' 금지)`
+            : `차트01 풀이 (반드시 권역명+통건물+10월 명시, 32~48자): 마감월 거래건수 변화와 소표본 참고 한계('표본별 편차는 확인할 수 없습니다' 금지)`,
+          "차트02 풀이 (반드시 1문장 34~48자): '10월 신규 기업대출금리는 잠정 연 4.55%로 11월 인상 전 수치입니다.'처럼 1문장 압축(2문장 분리·'한은 대출금리'·'10월 대출과' 금지)",
+          "차트 밖 핵심 사실 (32~48자): 기관·시점·구체 수치가 있는 표지 권역 공실률 또는 세제 사실 1개(오피스 5.38%·상가 9.90% 혼재 시 반드시 '서울 오피스 평균'/'서울 중대형 상가 평균' 자산유형 명시 · '권역을 구분합니다' 금지)",
         ]
       : [
-          "시장: 표지 수치의 비교 기준 또는 표지에 없는 핵심 시장 사실 1개(표지 문구 복붙 금지)",
-          "금융: 금리·대출 사실 1개(수준 연 %·변화 %p·기준 월 엄격 구분, 자문 섞지 말 것)",
-          "세제·정책·권역: 기관명 또는 법령명이 붙은 사실 1개(출처 없는 일반 당부 금지)",
+          "시장 (30~46자): 표지 수치의 비교 기준(서울 오피스/상가 평균 등 자산유형 명시) 또는 표지 핵심 수치 1회 근거 연결",
+          "금융 (30~46자): 금리·대출 사실 1개(수준 연 %·변화 %p·기준 월 엄격 구분, 자문 섞지 말 것)",
+          "세제·정책·권역 (30~46자): 기관명·구체 수치가 붙은 사실 1개(수치 없는 빈 문장 금지)",
         ];
+
+  const monthlyTimeframes =
+    params.audienceRole === "buyer"
+      ? ["이달 안에", "대출 심사 전에", "6월 1일 과세기준일 전에", "실사 단계에서", "계약 검토 전에"]
+      : ["이달 안에", "만기 석 달 전에", "6월 1일 과세기준일 전에", "재계약 전에", "계약 검토 전에"];
+  const weeklyTimeframes = ["임대차 검토 시", "대출 견적 비교 시", "계약 전에", "현장 답사 시", "세무 상담 시"];
 
   const seed =
     params.seed ??
@@ -260,15 +303,23 @@ export function buildV9EditionSlotPlan(params: {
     seenTypeCount.set(issueType, prevCount + 1);
     const angleSpec = V9_ACTION_ANGLES[params.audienceRole][issueType];
     const angle = prevCount === 0 ? angleSpec.primary : angleSpec.alt;
+    const timeframePool = params.cadence === "monthly" ? monthlyTimeframes : weeklyTimeframes;
+    const timeframeCue =
+      issueType === "tax_holding"
+        ? "6월 1일 과세기준일 전에"
+        : issueType === "tax_inheritance"
+          ? "승계·취득 계획 수립 시"
+          : timeframePool[idx % timeframePool.length];
 
     return {
       issueIndex: idx,
       issueId: issue.id,
       issueType,
       angle,
+      timeframeCue,
       ending: assignedEndings[idx] ?? V9_ACTION_ENDINGS[idx % V9_ACTION_ENDINGS.length],
       titleChars: isXlarge ? [16, 25] : [18, 28],
-      factChars: isXlarge ? [36, 56] : [40, 60],
+      factChars: isXlarge ? [36, 56] : [40, 62],
       actionChars: isXlarge ? [34, 52] : [38, 56],
     };
   });

@@ -135,6 +135,7 @@ export function buildV9HolisticEditionPrompt(
     toneStance: input.toneStance,
     isXlarge,
     isLowSampleMonthlyTx: isLowSample,
+    preferredRegions: input.preferredRegions,
     issues: input.candidateIssues.map((u) => ({
       id: u.id,
       channel: u.channel,
@@ -184,13 +185,13 @@ export function buildV9HolisticEditionPrompt(
   const slotPlanBlock = [
     `## 이번 호 편성표 (slotPlan — 지정된 역할·종결·글자 수 엄수)`,
     `- headline (${slotPlan.headlineChars[0]}~${slotPlan.headlineChars[1]}자, 체언형·서술어/말줄임표/화살표/연도·분기 접두어 금지): ${slotPlan.headlineFormula}`,
-    `- 공통 문체 잠금: 모든 브리핑·factLine·actionLine은 정중한 격식체('~습니다/~입니다', 반말 '~다.' 금지). 한글과 숫자 사이 띄어쓰기('공실 4.10%')와 공식 상권명('분당역세권')을 유지하십시오. 이슈 제목은 '한국부동산원, ~ 조사/발표/집계' 같은 통신사 형식을 반복하지 말고 권역·자산·핵심 변화(예: '테헤란로 오피스 공실률, 서울 평균 밑돌아')로 임팩트 있게 쓰십시오. actionLine은 '대표님은'을 반복하지 말고 목적어('관심 건물의...', '보유 건물의...')로 바로 시작하십시오. 10월 실거래는 확정 마감(11월만 잠정)이며 내부 보류 문구 금지.`,
+    `- 공통 문체·정합 잠금: (1) 표지에 쓴 % 수치는 briefing 또는 issues[0].factLine에 반드시 1회 재등장·해설(호 전체 정확히 2회, 표지·본문 단절 금지). (2) 모든 이슈는 정확히 factLine(1문장) + actionLine(1문장) = 2문장. (3) 원천에 없는 '잠정' 추가 금지, '조건부 가결' 누락 금지, 기사 게재일을 서울시 발표일로 표기 금지('12월 4일 보도에 따르면'), 한은 7·8·11월 인상(10월 동결)을 '연속 인상' 표기 금지. (4) 비주거 종부세 제외 언급 시 반드시 '상업용(비주거) 건물분' 한정. (5) ${cadence === "monthly" ? "월간호이므로 '이번 주' 절대 금지" : "주제별 시제 다양화"}. (6) 한글·숫자 띄어쓰기('공실 4.10%'), 공식 상권명('분당역세권'), 정중한 격식체('~습니다/~입니다') 엄수.`,
     `- briefing[0] (${slotPlan.briefingChars[0]}~${slotPlan.briefingChars[1]}자): ${slotPlan.briefingRoles[0]}`,
     `- briefing[1] (${slotPlan.briefingChars[0]}~${slotPlan.briefingChars[1]}자): ${slotPlan.briefingRoles[1]}`,
     `- briefing[2] (${slotPlan.briefingChars[0]}~${slotPlan.briefingChars[1]}자): ${slotPlan.briefingRoles[2]}`,
     ...slotPlan.issues.map(
       (p) =>
-        `- issues[${p.issueIndex}] (id="${p.issueId}" · ${p.issueType}): title=${p.titleChars[0]}~${p.titleChars[1]}자(권역·자산·핵심 변화 체언형, 통계 %·금액 반복 제외, 기관명+조사/발표/집계 종결 지양) | factLine=${p.factChars[0]}~${p.factChars[1]}자(기관·시점·수치 1문장, ${isXlarge ? "최대 60자" : "최대 72자"}) | actionLine=${p.actionChars[0]}~${p.actionChars[1]}자(fact+action 합계 ${isXlarge ? "124자" : "138자"} 이내) · 자문축="${p.angle}" · 지정종결=${p.ending.id}("${p.ending.pattern}")`,
+        `- issues[${p.issueIndex}] (id="${p.issueId}" · ${p.issueType}): title=${p.titleChars[0]}~${p.titleChars[1]}자(권역·자산·핵심 변화 체언형, 기관명+조사/발표/집계 및 '확인 필요' 중복 지양) | factLine=${p.factChars[0]}~${p.factChars[1]}자(기관·시점·구체 수치 1문장, ${isXlarge ? "최대 60자" : "최대 72자"}) | actionLine=${p.actionChars[0]}~${p.actionChars[1]}자(fact+action 합계 ${isXlarge ? "124자" : "138자"} 이내 · 시점="${p.timeframeCue}" · 자문축="${p.angle}" · 지정종결=${p.ending.id}("${p.ending.pattern}"))`,
     ),
   ].join("\n");
 

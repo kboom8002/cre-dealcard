@@ -322,6 +322,7 @@ function dealsHtml(
 
 function monthlyChartsHtml(
   charts: MagazineEmailMonthlyChartInput[] | undefined,
+  isXlarge = false,
 ): { html: string; lines: string[] } {
   const valid = (charts ?? [])
     .slice(0, 2)
@@ -355,10 +356,17 @@ function monthlyChartsHtml(
     .filter((c) => c.title);
   if (!valid.length) return { html: '', lines: [] };
 
+  const fsTbl = isXlarge ? 17 : 14;
+  const fsNote = isXlarge ? 16 : 14;
+  const fsGuide = isXlarge ? 17 : 15;
+  const fsChTitle = isXlarge ? 19 : 16;
+  const fsChVal = isXlarge ? 21 : 18;
+  const fsChDelta = isXlarge ? 17 : 15;
+
   const rows = valid.map((c) => {
     const seriesTable =
       c.series.length > 0
-        ? `<table role="table" width="100%" cellpadding="4" cellspacing="0" border="0" style="margin-top:8px;border-collapse:collapse;font-size:13px;color:${COLORS.text};">` +
+        ? `<table role="table" width="100%" cellpadding="4" cellspacing="0" border="0" style="margin-top:8px;border-collapse:collapse;font-size:${fsTbl}px;color:${COLORS.text};">` +
           `<thead><tr style="border-bottom:1px solid ${COLORS.border};"><th align="left" style="color:${COLORS.muted};">기준</th><th align="right" style="color:${COLORS.muted};">수치</th></tr></thead>` +
           `<tbody>${c.series
             .map(
@@ -368,23 +376,23 @@ function monthlyChartsHtml(
             .join('')}</tbody></table>`
         : '';
     const lagNotice = c.includeReportingLagNotice
-      ? `<div style="font-size:12px;line-height:1.5;color:${COLORS.muted};padding-top:4px;">주의: 최근 달은 실거래 신고 기한(계약 후 30일) 전이라 추후 건수가 늘어날 수 있습니다.</div>`
+      ? `<div style="font-size:${fsNote}px;line-height:1.5;color:${COLORS.muted};padding-top:4px;">주의: 최근 달은 실거래 신고 기한(계약 후 30일) 전이라 추후 건수가 늘어날 수 있습니다.</div>`
       : '';
     return (
       `<tr><td style="padding:12px 16px;border-bottom:1px solid ${COLORS.border};font-family:${FONT};word-break:keep-all;">` +
-      `<div style="font-size:15px;font-weight:bold;color:${COLORS.text};">${escapeHtml(c.title)}</div>` +
+      `<div style="font-size:${fsChTitle}px;font-weight:bold;color:${COLORS.text};">${escapeHtml(c.title)}</div>` +
       (c.value
-        ? `<div style="font-size:18px;font-weight:bold;line-height:1.5;color:${COLORS.link};padding-top:2px;">${c.label ? `${escapeHtml(c.label)}: ` : ''}${escapeHtml(c.value)}</div>`
+        ? `<div style="font-size:${fsChVal}px;font-weight:bold;line-height:1.5;color:${COLORS.link};padding-top:2px;">${c.label ? `${escapeHtml(c.label)}: ` : ''}${escapeHtml(c.value)}</div>`
         : '') +
       (c.deltaText
-        ? `<div style="font-size:14px;line-height:1.55;color:${COLORS.muted};">${escapeHtml(c.deltaText)}</div>`
+        ? `<div style="font-size:${fsChDelta}px;line-height:1.55;color:${COLORS.muted};">${escapeHtml(c.deltaText)}</div>`
         : '') +
       (c.readingGuide
-        ? `<div style="font-size:13px;line-height:1.5;color:${COLORS.text};padding-top:4px;">읽는 법: ${escapeHtml(c.readingGuide)}</div>`
+        ? `<div style="font-size:${fsGuide}px;line-height:1.5;color:${COLORS.text};padding-top:4px;">읽는 법: ${escapeHtml(c.readingGuide)}</div>`
         : '') +
       seriesTable +
       (c.authorityLabel || c.asOf
-        ? `<div style="font-size:12px;line-height:1.5;color:${COLORS.muted};padding-top:4px;">자료: ${escapeHtml(c.authorityLabel)}${c.asOf ? ` (${escapeHtml(c.asOf)})` : ''}</div>`
+        ? `<div style="font-size:${fsNote}px;line-height:1.5;color:${COLORS.muted};padding-top:4px;">자료: ${escapeHtml(c.authorityLabel)}${c.asOf ? ` (${escapeHtml(c.asOf)})` : ''}</div>`
         : '') +
       lagNotice +
       `</td></tr>`
@@ -588,7 +596,7 @@ export function renderMagazineEmail(input: MagazineEmailInput): MagazineEmailRen
 
   const viewOrigin = new URL(viewUrl).origin;
   const deals = dealsHtml(input.edition.deals, viewOrigin);
-  const charts = monthlyChartsHtml(input.edition.monthlyCharts);
+  const charts = monthlyChartsHtml(input.edition.monthlyCharts, input.fontScale === 'xlarge');
   const dashboard = monthlyDashboardHtml(
     input.edition.monthlyDashboard,
     input.fontScale === 'xlarge' ? 17 : 13,

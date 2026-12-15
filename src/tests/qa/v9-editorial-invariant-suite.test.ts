@@ -331,8 +331,48 @@ describe("v9 Co-Architect Editorial OS + Claim-IR + Symmetric Invariants + Visua
     expect(m4Bad.some((v) => v.invariantId === "INV-15" && v.exactQuote === "실4.10%")).toBe(true);
     expect(m4Bad.some((v) => v.invariantId === "INV-15" && v.exactQuote === "분당역")).toBe(true);
     expect(m4Bad.some((v) => v.invariantId === "INV-15" && v.message.includes("공실 설명이 0건"))).toBe(true);
-    expect(m4Bad.some((v) => v.invariantId === "INV-15" && v.message.includes("62자"))).toBe(true);
+    expect(m4Bad.some((v) => v.invariantId === "INV-15" && v.message.includes("66자"))).toBe(true);
     expect(m4Bad.some((v) => v.invariantId === "INV-15" && v.message.includes("통신사식"))).toBe(true);
+
+    // v9 R2 추가 가드: CBRE 강남대로 주어 누락·10월 조사 오기 / '건물 뺀' 비주거 한정 누락 / buyer '재계약' / 분당·판교 0.60% 누락
+    const m2m4Extra = checkV9SymmetricInvariants(
+      baseSnapshot({
+        cadence: "monthly",
+        audienceRole: "buyer",
+        isXlarge: true,
+        headline: "분당·판교 4.10%, 분당역세권 10.91%",
+        briefingBody:
+          "• 분당·판교 통건물 10월 거래는 1건입니다.\n• 10월 기업대출금리는 연 4.55%입니다.\n• 3분기 서울 평균 5.38%와 서울 평균 9.90%입니다.",
+        groundingContext:
+          "분당·판교 오피스 4.10% 분당역세권 10.91% 분당·판교 중대형 상가 0.60% 서울 평균 5.38% 9.90% CBRE 코리아 지난해 10월부터 올해 9월 1년간 강남대로 상권 매출 60%",
+        unitIssues: [
+          {
+            id: "cbre-1",
+            channel: "real_estate",
+            memoTone: "sky",
+            title: "서울 주요 상권 매출 동향",
+            brief: "CBRE 코리아는 10월 조사에서 의료·미용 매출 비중이 60%라고 밝혔습니다. 재계약 전에 건물 뺀 전국 별도합산 80억 원을 확인하실 때입니다.",
+            sources: ["매일경제"],
+          },
+          {
+            id: "bd-1",
+            channel: "commercial_trend",
+            memoTone: "mint",
+            title: "분당·판교 중대형 상가의 낮은 공실",
+            brief: "한국부동산원 3분기 서울 중대형 상가 평균 공실률은 9.90%입니다. 관심 건물의 1층 유동은 현장에서 확인하는 일이 먼저입니다.",
+            sources: ["한국부동산원"],
+          },
+        ],
+      }),
+    );
+    expect(m2m4Extra.some((v) => v.invariantId === "INV-16" && v.slotId === "headline" && v.severity === "S0")).toBe(true);
+    expect(m2m4Extra.some((v) => v.invariantId === "INV-07" && v.severity === "S0")).toBe(true);
+    expect(m2m4Extra.some((v) => v.invariantId === "INV-04" && v.message.includes("강남대로 상권"))).toBe(true);
+    expect(m2m4Extra.some((v) => v.invariantId === "INV-04" && v.exactQuote === "10월 조사")).toBe(true);
+    expect(m2m4Extra.some((v) => v.invariantId === "INV-09" && v.exactQuote === "건물 뺀")).toBe(true);
+    expect(m2m4Extra.some((v) => v.invariantId === "INV-10" && v.exactQuote === "재계약")).toBe(true);
+    expect(m2m4Extra.some((v) => v.invariantId === "INV-16" && v.slotId === "issues[1].factLine")).toBe(true);
+    expect(m2m4Extra.some((v) => v.invariantId === "INV-15" && v.exactQuote === "1층 유동은")).toBe(true);
 
     // 미근거 수치 창작('4.25%') + 마감월 '10월 잠정' + NABO 10.5조 누락 + 브리핑 중복 차단
     const hallucinated = checkV9SymmetricInvariants(
@@ -358,5 +398,63 @@ describe("v9 Co-Architect Editorial OS + Claim-IR + Symmetric Invariants + Visua
     expect(hallucinated.some((v) => v.invariantId === "INV-08" && v.severity === "S0")).toBe(true);
     expect(hallucinated.some((v) => v.invariantId === "INV-06" && v.severity === "S0")).toBe(true);
     expect(hallucinated.some((v) => v.slotId === "briefing[2]" && v.invariantId === "INV-15")).toBe(true);
+  });
+
+  it("v9 R2 구조 가드가 표지↔본문 단절(INV-16)·세목 점프·월간 이번주·연속인상·비주거 한정 누락·조건부가결 누락·비잠정 잠정을 S0 차단한다", () => {
+    const r2Bad = checkV9SymmetricInvariants(
+      baseSnapshot({
+        cadence: "monthly",
+        audienceRole: "buyer",
+        toneStance: "neutral",
+        headline: "영등포·당산 오피스 공실 4.74%·금리변수",
+        briefingBody: [
+          "• 10월 거래는 6건으로 줄었고 표본별 편차는 확인할 수 없습니다.",
+          "• 한은 10월 대출금리는 동월 기준금리보다 높고, 11월 인상 전입니다.",
+          "• 한국부동산원의 2026년 3분기 공실 통계는 조사 권역을 구분합니다.",
+        ].join("\n"),
+        groundingContext:
+          "영등포·당산 오피스 4.74% / 여의도 오피스 1.19% / 서울 오피스 5.38% / 한국은행 7월 8월 11월 세 차례 기준금리 인상 연 3.25% / 성수동2가 11층 IT 업무시설 용적률 560% 조건부 가결 / 부동산플래닛 10월 서울 오피스빌딩 거래액 8,815억 원 / OECD 상속·증여세 2.4%",
+        unitIssues: [
+          {
+            id: "i1",
+            channel: "real_estate",
+            memoTone: "sky",
+            title: "빌딩 인수 금융, 기준금리 연속 인상 부담",
+            brief:
+              "부동산플래닛의 10월 서울 오피스빌딩 잠정 거래액은 8,815억 원입니다. 관심 건물의 계약 조건을 이번 주에 확인해 두셔야 합니다.",
+            sources: ["매일경제"],
+          },
+          {
+            id: "i2",
+            channel: "tax_wealth",
+            memoTone: "peach",
+            title: "한국 상속·증여세 비중, OECD 38개국 1위",
+            brief:
+              "OECD에 따르면 2024년 한국의 총조세 대비 상속·증여세 비중은 2.4%입니다. 건물은 종부세 제외입니다. 관심 건물 부속토지의 소유자별 전국 별도합산 80억 원 초과 여부를 확인하실 때입니다.",
+            sources: ["문화일보"],
+          },
+          {
+            id: "i3",
+            channel: "real_estate",
+            memoTone: "sky",
+            title: "서울시 성수동 11층 IT 업무시설 계획",
+            brief:
+              "서울시는 2026년 12월 4일 성수동에 용적률 560%를 적용한 11층 IT 업무시설 계획을 밝혔습니다. 승계일을 확인하는 일이 먼저입니다.",
+            sources: ["파이낸셜뉴스"],
+          },
+        ],
+      }),
+    );
+
+    expect(r2Bad.some((v) => v.invariantId === "INV-16" && v.severity === "S0")).toBe(true);
+    expect(r2Bad.some((v) => v.invariantId === "INV-04" && v.exactQuote === "연속 인상")).toBe(true);
+    expect(r2Bad.some((v) => v.invariantId === "INV-08" && v.message.includes("부동산플래닛"))).toBe(true);
+    expect(r2Bad.some((v) => v.invariantId === "INV-09" && v.exactQuote === "건물은 종부세 제외")).toBe(true);
+    expect(r2Bad.some((v) => v.invariantId === "INV-09" && v.message.includes("상속·증여세"))).toBe(true);
+    expect(r2Bad.some((v) => v.invariantId === "INV-09" && v.exactQuote === "승계일")).toBe(true);
+    expect(r2Bad.some((v) => v.invariantId === "INV-02" && v.message.includes("조건부 가결"))).toBe(true);
+    expect(r2Bad.some((v) => v.invariantId === "INV-10" && v.exactQuote === "이번 주")).toBe(true);
+    expect(r2Bad.some((v) => v.slotId === "briefing[0]" && v.invariantId === "INV-10")).toBe(true);
+    expect(r2Bad.some((v) => v.slotId === "briefing[1]" && v.invariantId === "INV-10")).toBe(true);
   });
 });
