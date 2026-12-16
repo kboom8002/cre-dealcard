@@ -22,6 +22,12 @@ export interface MapMarkerMeta {
   imgH?: number;
   /** 대상 필지 폴리곤 경계 하이라이트 포함 여부 */
   hasPolygon?: boolean;
+  /** 뷰포트 실제 가로 폭 (m) */
+  viewWidthM?: number;
+  /** 대상 필지 개수 */
+  parcelCount?: number;
+  /** 용도지역 레이어(lt_c_uq111) 합성 여부 */
+  hasZoningLayer?: boolean;
 }
 
 let CRC_TABLE: Uint32Array | null = null;

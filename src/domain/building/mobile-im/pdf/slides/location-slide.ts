@@ -9,6 +9,20 @@ export function renderLocationSlide(
   docno: string,
   wm?: string,
 ): string {
+  const brokerMapUri = String(data.resolvedBrokerMapUri || data.brokerMapImage || '').trim();
+  const macroRaw = data.macroTransitImage;
+  const macroUri = String(
+    data.resolvedMacroTransitUri ||
+      (typeof macroRaw === 'object' && macroRaw !== null ? macroRaw.base64 ?? macroRaw.data : macroRaw) ||
+      '',
+  ).trim();
+  const macroLabels: any[] = Array.isArray(data.resolvedMacroTransitLabels)
+    ? data.resolvedMacroTransitLabels
+    : Array.isArray(data.macroTransitLabels)
+      ? data.macroTransitLabels
+      : typeof macroRaw === 'object' && macroRaw !== null && Array.isArray(macroRaw.labels)
+        ? macroRaw.labels
+        : [];
   const mapUri = data.resolvedMapDataUri || data.mapImageUrl || '';
   const overlayMeta = data.resolvedOverlayMeta || null;
   const rows: Array<[string, string]> = Array.isArray(data.right?.rows) ? data.right.rows : [];
@@ -19,17 +33,17 @@ export function renderLocationSlide(
     : [];
 
   const legendItems: Array<{ kind: 'poi' | 'walk'; n?: number; fill?: string; text: string }> = [];
-  if (overlayMeta?.pois && Array.isArray(overlayMeta.pois)) {
+  if (!brokerMapUri && !macroUri && overlayMeta?.pois && Array.isArray(overlayMeta.pois)) {
     for (const p of overlayMeta.pois) {
       legendItems.push({
         kind: 'poi',
         n: p.index,
-        fill: poiMarkerFill(p.poi?.kind || 'landmark'),
+        fill: poiMarkerFill(p.poi?.kind || 'landmark', p.poi?.poiClass),
         text: p.poi?.label || p.poi?.displayName || '',
       });
     }
   }
-  if (overlayMeta?.walkCircle) {
+  if (!brokerMapUri && !macroUri && overlayMeta?.walkCircle) {
     legendItems.push({
       kind: 'walk',
       text: `도보 ${overlayMeta.walkCircle.minutes}분 반경 (약 ${overlayMeta.walkCircle.radiusM}m)`,
@@ -45,21 +59,48 @@ export function renderLocationSlide(
   };
 
   const rawLocSrc = String(data.left?.source || '').trim();
-  const locSourceText =
-    (data.macroTransitImage || data.isSyntheticMap) &&
-    !data.brokerMapImage &&
-    !/^※\s*비식별/.test(rawLocSrc)
+  const locSourceText = brokerMapUri
+    ? String(data.brokerMapCaption || '● 위치도 (중개인 제공)')
+    : (macroUri || data.isSyntheticMap) && !/^※\s*비식별/.test(rawLocSrc)
       ? '※ 위치 개념도(자체 작성 · 축척 없음)'
       : rawLocSrc;
 
+  const badgeX = overlayMeta?.target
+    ? Math.max(8, Math.min(92, overlayMeta.target.x * 100))
+    : 50;
+  const badgeY =
+    overlayMeta?.targetTopY != null
+      ? Math.max(6, Math.min(88, overlayMeta.targetTopY * 100 - 1))
+      : overlayMeta?.target
+        ? Math.max(8, Math.min(88, overlayMeta.target.y * 100 - 8))
+        : 44;
+
+  const mapBoxContent = brokerMapUri
+    ? `<img class="fit-contain" src="${esc(brokerMapUri)}" alt="중개인 제공 위치도" />`
+    : macroUri
+      ? `<img src="${esc(macroUri)}" alt="권역 교통 접근성 약도" />${macroLabels
+          .filter((lbl) => lbl?.text)
+          .map((lbl) => {
+            const xPct = Math.max(2, Math.min(96, Number(lbl.xPct ?? 0.5) * 100));
+            const yPct = Math.max(3, Math.min(95, Number(lbl.yPct ?? 0.5) * 100));
+            const alignTr =
+              lbl.align === 'center'
+                ? 'translate(-50%, -50%)'
+                : lbl.align === 'right'
+                  ? 'translate(-100%, -50%)'
+                  : 'translate(0, -50%)';
+            const rawColor = String(lbl.color || 'FFFFFF').replace(/^#/, '');
+            return `<span class="macro-lbl" style="left:${xPct.toFixed(1)}%;top:${yPct.toFixed(1)}%;transform:${alignTr};color:#${esc(rawColor)};font-weight:${lbl.bold ? '800' : '600'};">${esc(lbl.text)}</span>`;
+          })
+          .join('')}`
+      : mapUri
+        ? `<img src="${esc(mapUri)}" alt="입지 위치도" />
+           <div class="loc-target-badge" style="left:${badgeX.toFixed(1)}%;top:${badgeY.toFixed(1)}%;">본건</div>`
+        : `<div class="photo-empty">입지 지도 정보 없음</div>`;
+
   const leftHtml = `<div class="loc-left">
     <div class="loc-map-box">
-      ${
-        mapUri
-          ? `<img src="${esc(mapUri)}" alt="입지 위치도" />
-             <div class="loc-target-badge">본건</div>`
-          : `<div class="photo-empty">입지 지도 정보 없음</div>`
-      }
+      ${mapBoxContent}
     </div>
     ${
       legendItems.length > 0
@@ -122,7 +163,6 @@ export function renderLocationSlide(
               .join('')}
           </div>${missingNote}${criteriaNote}`;
     })()}
-    ${locSourceText ? `<div class="src-note">${esc(locSourceText)}</div>` : ''}
   </div>`;
 
   return renderSlideChrome(

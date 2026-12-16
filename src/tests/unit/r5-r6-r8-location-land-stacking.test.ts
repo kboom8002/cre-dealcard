@@ -45,7 +45,7 @@ async function extractSlideXmlAndTexts(slideBuilder: (pres: PptxGenJS) => Promis
 describe('R6: V-World getLandUseAttr 분류기 및 토지이용계획확인원 합성 (land-use-api)', () => {
   it('POSITIVE: 당산동5가 11-47 (PNU 1156011500100110047) 국계법/타법령 분류 및 교육환경보호구역(저촉) 우선 병합', () => {
     const summary = synthesizeLandUseConfirmFromSnapshot({}, { pnu: '1156011500100110047' });
-    expect(summary.nationalLaw).toBe('도시지역, 준공업지역, 도로(접합)');
+    expect(summary.nationalLaw).toBe('도시지역, 준공업지역, 도로(접함)');
     expect(summary.otherLaws).toBe(
       '가축사육제한구역<가축분뇨의 관리 및 이용에 관한 법률>, 가로구역별 최고높이 제한지역<건축법>, 대공방어협조구역<군사기지 및 군사시설 보호법>, 과밀억제권역<수도권정비계획법>, (한강)폐기물매립시설 설치제한지역<한강수계 상수원수질개선 및 주민지원 등에 관한 법률>, 교육환경보호구역<교육환경 보호에 관한 법률>(저촉), 토지거래계약에관한허가구역<부동산 거래신고 등에 관한 법률>',
     );
@@ -112,7 +112,7 @@ describe('R6: A27_LAND_USE_PLAN 토지이용계획확인원 슬라이드 렌더�
     expect(joined).not.toContain('■');
     expect(joined).toContain('506.8㎡ (153.3평)');
     expect(joined).toContain("7,480,000원/㎡ (약 2,473만원/평 · '26.01)");
-    expect(joined).toContain('도시지역, 준공업지역, 도로(접합)');
+    expect(joined).toContain('도시지역, 준공업지역, 도로(접함)');
     expect(joined).toContain('교육환경보호구역(저촉)');
     expect(joined).toContain('토지거래계약에관한허가구역');
     expect(joined).not.toContain('<가축분뇨의 관리 및 이용에 관한 법률>');

@@ -25,6 +25,10 @@ import { readBrokerExtras } from '../broker-extras-slides';
 import { REGULATORY_KIND_LABELS } from '../../broker-extras';
 import { formatPyeong, SQM_RATIO } from '@/lib/utils/area-conversion';
 import { resolveOverviewSpecs, fmtPct } from '../spec-resolver';
+import {
+  evaluateNationalPlanningArticle84,
+  lookupMunicipalZoningOrdinance,
+} from '../../municipal-zoning-ordinance';
 
 const { C, KR, NUM, M, CW } = L;
 
@@ -526,6 +530,38 @@ export function buildBasicLandSlideData(params: {
 
   const brokerRegulationText = formatBrokerRegulationNotes(body);
 
+  const ordinanceReference =
+    !zoningShares && splitDistrictTokens.length <= 1
+      ? lookupMunicipalZoningOrdinance({
+          pnu,
+          address: rawJibun || roadAddress,
+          zoningDistrict,
+        })
+      : null;
+
+  const article84Note =
+    zoningShares && zoningShares.length >= 2
+      ? evaluateNationalPlanningArticle84({
+          zoningShares,
+          totalAreaSqm: effectiveAreaSqm,
+          pnu,
+          address: rawJibun || roadAddress,
+        })
+      : null;
+
+  const lotNumMatchVm = String(locationText || '').match(/((?:산\s*)?\d+(?:-\d+)?(?:\s*외\s*\d+필지)?)\s*$/);
+  const nativeLotBadge = lotNumMatchVm
+    ? [lotNumMatchVm[1], jimokText && jimokText.length <= 6 ? jimokText : ''].filter(Boolean).join(' · ')
+    : '';
+  const roadAccVm = String(enrichment?.landUsePlan?.roadAccess || ssot?.road_condition || '').trim();
+  const landShapeVm = String(enrichment?.landUsePlan?.landShape || '').trim();
+  const sitePhysicalSummary = [
+    roadAccVm && !['-', '지정되지않음'].includes(roadAccVm) ? roadAccVm : '',
+    landShapeVm && !['-', '지정되지않음'].includes(landShapeVm) ? landShapeVm : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
   return {
     ...existingLandData,
     kicker: existingLandData?.kicker || 'LAND & ZONING',
@@ -537,6 +573,10 @@ export function buildBasicLandSlideData(params: {
     building,
     body,
     ...(brokerRegulationText ? { brokerRegulationText } : {}),
+    ...(ordinanceReference ? { ordinanceReference } : {}),
+    ...(article84Note ? { article84Note } : {}),
+    ...(nativeLotBadge ? { nativeLotBadge } : {}),
+    ...(sitePhysicalSummary ? { sitePhysicalSummary } : {}),
     parcelRows: parcelRows.length >= 2 ? parcelRows : undefined,
     zoningLegend,
     zoningShares,
@@ -1203,6 +1243,20 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
             });
           }
         });
+        if (!hasAnyStatutoryMax && d.ordinanceReference?.referenceLabel && densityH >= 0.72) {
+          s.addText(`※ ${String(d.ordinanceReference.referenceLabel)}`, {
+            x: leftX + 0.16,
+            y: densityY + 0.51,
+            w: leftW - 0.30,
+            h: Math.max(0.18, densityH - 0.54),
+            fontFace: KR,
+            fontSize: isComfort ? 9.6 : 8.3,
+            color: C.mute,
+            valign: 'middle',
+            shrinkText: true,
+            margin: 0,
+          });
+        }
         }
       }
     } else if (densitySpecs.bcrMax || densitySpecs.farMax) {
@@ -1235,13 +1289,16 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
         margin: 0,
       });
     } else {
-      s.addText('공적장부 열람 및 경계 기준  |  토지이음(eum.go.kr) 원장 대조', {
+      const fallbackDensityLabel = d.ordinanceReference?.referenceLabel && !d.blindDensityLabel
+        ? `※ ${String(d.ordinanceReference.referenceLabel)}  |  토지이음 원장 대조`
+        : '공적장부 열람 및 경계 기준  |  토지이음(eum.go.kr) 원장 대조';
+      s.addText(fallbackDensityLabel, {
         x: leftX + 0.16,
         y: densityY,
         w: leftW - 0.28,
         h: densityH,
         fontFace: KR,
-        fontSize: isComfort ? 9.8 : 9.3,
+        fontSize: isComfort ? 9.8 : 9.1,
         bold: true,
         color: C.ink2,
         valign: 'middle',
@@ -1420,12 +1477,15 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
       .slice(0, 3)
       .map((z: ZoningShareItem) => `${z.zone} ${Number(z.sharePct).toFixed(1)}%`)
       .join(' / ');
-    const calloutLines =
+    const baseCalloutLines =
       rawParcelsForBox.length >= 2 && parcelBreakdown
         ? [...shareLines, parcelBreakdown]
         : [...shareLines, `비율 구성: ${ratioSummary}`];
-    const boxW = 4.10;
-    const boxH = 0.24 + calloutLines.length * 0.20;
+    const calloutLines = d.article84Note?.summary
+      ? [...baseCalloutLines, String(d.article84Note.summary)]
+      : baseCalloutLines;
+    const boxW = Math.min(rightW - 0.28, 4.35);
+    const boxH = Math.min(mapH * 0.44, 0.24 + calloutLines.length * 0.20);
     const boxX = rightX + rightW - boxW - 0.14;
     const boxY = mapY + mapH - boxH - 0.12;
 

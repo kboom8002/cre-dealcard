@@ -461,6 +461,8 @@ export function applyImDisclosurePolicyToDeck(
       land.overviewRows = maskKvRows(land.overviewRows);
     }
     if (policy.hideAddressDetail) {
+      delete land.nativeLotBadge;
+      delete land.ordinanceReference;
       if (Array.isArray(land.multiParcels)) {
         land.multiParcels = land.multiParcels.map((p, idx) => {
           const parcelRec = asRecord(p);

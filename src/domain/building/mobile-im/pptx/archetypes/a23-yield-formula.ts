@@ -836,6 +836,8 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
       const chartTitle = isBlindChart
         ? `개별공시지가 지수 추이 (${firstYrStr}=100, ${firstYrStr}~${lastYrStr}년)`
         : `개별공시지가 추이 (${firstYrStr}~${lastYrStr}, 만 원/㎡)`;
+      const lphSrc = String((d.landPriceHistory as any)?.source ?? '');
+      const lphIsOfficial = lphSrc === 'vworld_official' || lphSrc === 'data_go_kr_official';
       renderVerticalLandPriceChart(slide, {
         x: innerX,
         y: verticalChartY,
@@ -843,7 +845,9 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
         h: verticalChartH,
         points: vPoints,
         title: chartTitle,
-        sourceText: '※ 출처: 국토교통부 공표 개별공시지가 기준 (참고 자료)',
+        sourceText: lphIsOfficial
+          ? '※ 출처: 국토교통부 개별공시지가 (PNU 실측)'
+          : '※ 출처: 국토교통부 공표 개별공시지가 기준 (참고 자료)',
       });
     }
   }

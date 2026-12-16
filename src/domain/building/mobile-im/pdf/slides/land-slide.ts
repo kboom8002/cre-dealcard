@@ -1,3 +1,5 @@
+import { triageLandUseRegulations } from '@/lib/external/land-use-api';
+import { formatPyeong } from '@/lib/utils/area-conversion';
 import { esc, hex, renderSlideChrome } from './vector-shared';
 
 export function renderLandSlide(
@@ -26,6 +28,33 @@ export function renderLandSlide(
   const badgeLeftPct = markerTarget ? Math.max(14, Math.min(86, markerTarget.x * 100)) : 50;
   const badgeTopPct = markerTarget ? Math.max(16, Math.min(82, markerTarget.y * 100)) : 50;
 
+  const triagedOther = triageLandUseRegulations(confirm);
+  const otherLawsHtml =
+    triagedOther.primaryText || triagedOther.secondaryText
+      ? `${triagedOther.tier1Items
+          .map(
+            (item, idx) =>
+              `${idx > 0 ? '<span style="color:var(--mute);font-weight:400;"> · </span>' : ''}<strong${item.isCritical ? ' class="crit"' : ''}>${esc(item.text)}</strong>`,
+          )
+          .join('')}${triagedOther.secondaryText ? `<div class="sub-extra">${esc(triagedOther.secondaryText)}</div>` : ''}`
+      : esc(
+          data.brokerRegulationText
+            ? '공적장부 원문 대조 필요 (하단 중개인 확인 규제 참조)'
+            : confirm.source === 'vworld_api' || confirm.source === 'offline_snapshot'
+              ? '별도 지정 행위제한 없음 (공적장부 기준)'
+              : '다른 법령 지정 여부는 본 자료에서 미조회 — 실사 시 토지이용계획확인서 원문 확인',
+        );
+
+  const ordRefLabel =
+    !bcrMax && !farMax && !data.blindDensityLabel && data.ordinanceReference?.referenceLabel
+      ? String(data.ordinanceReference.referenceLabel)
+      : '';
+
+  const zoningShares: Array<{ zone: string; areaSqm?: number; totalAreaSqm?: number; sharePct: number }> =
+    Array.isArray(data.zoningShares) && data.zoningShares.length >= 2 ? data.zoningShares : [];
+  const nativeLotBadge = String(data.nativeLotBadge || '').trim();
+  const sitePhysicalSummary = String(data.sitePhysicalSummary || '').trim();
+
   const leftHtml = `<div class="land-left">
     <div class="land-section">
       <div class="sec-sub-label">토지개요</div>
@@ -49,15 +78,7 @@ export function renderLandSlide(
           <tr>
             <th>다른 법령 등에 따른 지역·지구등</th>
             <td>
-              ${esc(
-                confirm.otherLaws ||
-                  confirm.otherLawSummary ||
-                  (data.brokerRegulationText
-                    ? '공적장부 원문 대조 필요 (하단 중개인 확인 규제 참조)'
-                    : confirm.source === 'vworld_api' || confirm.source === 'offline_snapshot'
-                      ? '별도 지정 행위제한 없음 (공적장부 기준)'
-                      : '다른 법령 지정 여부는 본 자료에서 미조회 — 실사 시 토지이용계획확인서 원문 확인'),
-              )}
+              ${otherLawsHtml}
               ${
                 confirm.otherLawsExtraNote
                   ? `<div class="sub-extra">${esc(confirm.otherLawsExtraNote)}</div>`
@@ -81,7 +102,7 @@ export function renderLandSlide(
           </div>`
         : bcrActual > 0 || farActual > 0
           ? `<div class="land-density">
-              <div class="sec-sub-label">건축 밀도 · 공법 한도 대비 현황</div>
+              <div class="sec-sub-label">${bcrMax > 0 || farMax > 0 ? '건축 밀도 · 공법 한도 대비 현황' : '건축 밀도 · 건축물대장 현황'}</div>
               <div class="density-bars">
                 ${
                   bcrActual > 0
@@ -101,12 +122,36 @@ export function renderLandSlide(
                       </div>`
                     : ''
                 }
+                ${ordRefLabel ? `<div class="ord-note">※ ${esc(ordRefLabel)}</div>` : ''}
               </div>
             </div>`
-          : ''
+          : ordRefLabel
+            ? `<div class="land-density">
+                <div class="sec-sub-label">건축 밀도 · 조례 참고</div>
+                <div class="density-bars"><div class="ord-note" style="margin-top:0;">※ ${esc(ordRefLabel)}</div></div>
+              </div>`
+            : ''
     }
     <div class="src-note">${esc(data.source || '출처: 토지이음(eum.go.kr) · V-World 공적장부')}</div>
   </div>`;
+
+  const calloutHtml =
+    zoningShares.length >= 2
+      ? `<div class="cad-callout">
+          ${zoningShares
+            .slice(0, 3)
+            .map((z) => {
+              const pctStr = Number(z.sharePct).toFixed(1);
+              if (z.totalAreaSqm && z.totalAreaSqm > 0) {
+                const partArea = Math.round((z.totalAreaSqm * Number(z.sharePct)) / 100);
+                return `<div>• ${esc(z.zone)}: 총 ${Math.round(z.totalAreaSqm).toLocaleString('ko-KR')}㎡ 중 ${pctStr}% (${partArea.toLocaleString('ko-KR')}㎡ · ${formatPyeong(partArea, 1)}평)</div>`;
+              }
+              return `<div>• ${esc(z.zone)}: ${pctStr}%</div>`;
+            })
+            .join('')}
+          ${data.article84Note?.summary ? `<div class="sub-extra" style="margin-top:3px;">${esc(String(data.article84Note.summary))}</div>` : ''}
+        </div>`
+      : '';
 
   const rightHtml = `<div class="land-right">
     <div class="cad-map-box">
@@ -114,7 +159,9 @@ export function renderLandSlide(
         cadUri
           ? `<img src="${esc(cadUri)}" alt="다필지 지적도" />
              <div class="cad-pin" style="left:${badgeLeftPct.toFixed(1)}%;top:${badgeTopPct.toFixed(1)}%;">본건</div>
-             ${!data.enrichment?.cadastralMapImage && !data.body?.cadastralImage ? '<div style="position:absolute;top:10px;left:10px;background:rgba(255,255,255,0.92);border:1px solid var(--line);border-radius:4px;padding:3px 8px;font-size:10.5px;font-weight:700;color:var(--ink2);">위치 모식도 · 공적 지적도 원문은 실사 단계에서 확인</div>' : ''}`
+             ${nativeLotBadge && nativeLotBadge.length <= 24 ? `<div class="cad-lot-pill" style="left:${badgeLeftPct.toFixed(1)}%;top:${Math.min(88, badgeTopPct + 6.5).toFixed(1)}%;">${esc(nativeLotBadge)}</div>` : ''}
+             ${!data.enrichment?.cadastralMapImage && !data.body?.cadastralImage ? '<div style="position:absolute;top:10px;left:10px;background:rgba(255,255,255,0.92);border:1px solid var(--line);border-radius:4px;padding:3px 8px;font-size:10.5px;font-weight:700;color:var(--ink2);">위치 모식도 · 공적 지적도 원문은 실사 단계에서 확인</div>' : ''}
+             ${calloutHtml}`
           : `<div class="photo-empty">※ 용도지역 개념도 (공적 지적도 원문 실사 확인 필요)</div>`
       }
     </div>
@@ -128,6 +175,7 @@ export function renderLandSlide(
                   `<div class="cl-item"><span class="cl-swatch" style="background:${hex(lg.fillColor, 'FEE2E2')};border-color:${hex(lg.borderColor, 'EF4444')}"></span><span>${esc(lg.label)}</span></div>`,
               )
               .join('')}
+            ${sitePhysicalSummary ? `<div class="cad-site-phys">${esc(sitePhysicalSummary)}</div>` : ''}
           </div>`
         : ''
     }

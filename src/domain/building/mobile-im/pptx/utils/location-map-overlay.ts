@@ -7,7 +7,7 @@
  * 한글 명칭/거리 범례와 '본건' 라벨은 PptxGenJS 네이티브 텍스트로 a06-diagram.ts 에서 렌더링한다.
  */
 
-import type { SelectedPoi } from '../location-poi-selector';
+import type { PoiClass, SelectedPoi } from '../location-poi-selector';
 
 /** 본건 핀 SVG 캔버스 (핀 끝 = (40, 72)) */
 export const TARGET_PIN = { w: 80, h: 85, tipX: 40, tipY: 72, topY: 6 } as const;
@@ -16,21 +16,23 @@ export const TARGET_PIN = { w: 80, h: 85, tipX: 40, tipY: 72, topY: 6 } as const
 export const POI_MARKER_R = 14;
 
 /** 카테고리별 번호 마커 색상 (네이티브 범례와 동일 색상 사용) */
-export function poiMarkerFill(kind: SelectedPoi['kind']): string {
-  switch (kind) {
-    case 'station': return '#1D4ED8';
-    case 'road': return '#475569';
-    default: return '#132A3A';
+export function poiMarkerFill(kind: SelectedPoi['kind'], poiClass?: PoiClass): string {
+  if (kind === 'station') return '#1D4ED8';
+  if (kind === 'road') return '#475569';
+  if (poiClass === 'park_major' || poiClass === 'park_small' || poiClass === 'park_tourism') {
+    return '#15803D';
   }
+  return '#132A3A';
 }
 
 /**
- * 6×10 그리드 스트로크 숫자 글리프 (1~9). 폰트 미의존.
+ * 6×10 그리드 스트로크 숫자 글리프 (0~9). 폰트 미의존.
  * 반환값은 (0,0)~(6,10) 좌표계의 SVG 요소 문자열.
  */
 export function digitGlyph(d: number): string {
   const P = (dd: string) => `<path d="${dd}"/>`;
   switch (d) {
+    case 0: return '<ellipse cx="3" cy="5" rx="2.35" ry="4.5"/>';
     case 1: return P('M1.4 2.3 L3.4 0.4 L3.4 9.6');
     case 2: return P('M0.6 2.7 C0.6 0.1 5.4 0.1 5.4 2.8 C5.4 4.7 3.0 6.0 0.6 9.6 L5.6 9.6');
     case 3: return P('M0.7 1.3 C2.3 -0.2 5.3 0.2 5.3 2.5 C5.3 4.0 4.0 4.7 2.6 4.8 C4.2 4.8 5.6 5.6 5.6 7.2 C5.6 9.9 2.0 10.2 0.5 8.6');
@@ -42,6 +44,108 @@ export function digitGlyph(d: number): string {
     case 9: return `<g transform="rotate(180 3 5)">${digitGlyph(6)}</g>`;
     default: return '';
   }
+}
+
+const EXTRA_GLYPHS: Record<'k' | 'N', string> = {
+  k: '<path d="M1.0 0.4 L1.0 9.6 M5.2 3.2 L1.0 6.8 M2.4 5.6 L5.4 9.6"/>',
+  N: '<path d="M0.8 9.6 L0.8 0.6 L5.2 9.6 L5.2 0.6"/>',
+};
+
+const NICE_SCALE_METERS = [20, 50, 100, 200, 300, 500, 1000] as const;
+
+/** 지도 축척에 맞는 깔끔한 정수 축척바 거리 선택 */
+export function chooseNiceScaleBarM(
+  metersPerPx: number,
+  targetPx = 110,
+): { meters: number; barPx: number; label: string } {
+  if (!(metersPerPx > 0) || !Number.isFinite(metersPerPx)) {
+    return { meters: 100, barPx: targetPx, label: '100m' };
+  }
+  const targetM = metersPerPx * targetPx;
+  let best: number = NICE_SCALE_METERS[0];
+  let bestDist = Infinity;
+  for (const cand of NICE_SCALE_METERS) {
+    const px = cand / metersPerPx;
+    if (px < 44 || px > 190) continue;
+    const d = Math.abs(cand - targetM);
+    if (d < bestDist) {
+      bestDist = d;
+      best = cand;
+    }
+  }
+  if (bestDist === Infinity) {
+    // Fallback to closest candidate
+    for (const cand of NICE_SCALE_METERS) {
+      const d = Math.abs(cand - targetM);
+      if (d < bestDist) {
+        bestDist = d;
+        best = cand;
+      }
+    }
+  }
+  const barPx = Math.max(36, Math.min(200, Math.round(best / metersPerPx)));
+  const label = best >= 1000 ? `${best / 1000}km` : `${best}m`;
+  return { meters: best, barPx, label };
+}
+
+/** 우상단 방위표 (N + 북향 삼각 화살표, 폰트 비의존 벡터 SVG — Rule 66) */
+export function buildNorthArrowSvg(canvasW: number, canvasH: number): Buffer {
+  const badgeW = 34;
+  const badgeH = 44;
+  const bx = Math.max(8, Math.round(canvasW - badgeW - 14));
+  const by = 14;
+  const cx = bx + badgeW / 2;
+  return Buffer.from(
+    `<svg width="${canvasW}" height="${canvasH}" viewBox="0 0 ${canvasW} ${canvasH}" xmlns="http://www.w3.org/2000/svg">` +
+      `<rect x="${bx}" y="${by}" width="${badgeW}" height="${badgeH}" rx="6" fill="rgba(15,23,42,0.72)" stroke="#FFFFFF" stroke-width="1.2" stroke-opacity="0.7"/>` +
+      `<g transform="translate(${(cx - 3.6).toFixed(1)} ${(by + 6).toFixed(1)}) scale(1.2)" fill="none" stroke="#FFFFFF" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round">${EXTRA_GLYPHS.N}</g>` +
+      `<polygon points="${cx.toFixed(1)},${by + 20} ${(cx - 5.5).toFixed(1)},${by + 36} ${cx.toFixed(1)},${by + 32}" fill="#FFFFFF"/>` +
+      `<polygon points="${cx.toFixed(1)},${by + 20} ${(cx + 5.5).toFixed(1)},${by + 36} ${cx.toFixed(1)},${by + 32}" fill="#CBD5E1"/>` +
+      `</svg>`,
+  );
+}
+
+/** 우하단 축척바 (반투명 화이트 알약 + 눈금자 + 벡터 스트로크 거리 라벨, Rule 66) */
+export function buildScaleBarSvg(canvasW: number, canvasH: number, metersPerPx: number): Buffer | null {
+  if (!(metersPerPx > 0) || !Number.isFinite(metersPerPx)) return null;
+  const { barPx, label } = chooseNiceScaleBarM(metersPerPx, 108);
+  const pillW = Math.max(barPx + 24, 96);
+  const pillH = 30;
+  const px = Math.max(8, Math.round(canvasW - pillW - 14));
+  const py = Math.max(8, Math.round(canvasH - pillH - 14));
+
+  const glyphs: string[] = [];
+  const scale = 0.95;
+  const advanceMap: Record<string, number> = { m: 7.8, k: 6.4 };
+  let totalW = 0;
+  for (const ch of label) {
+    totalW += advanceMap[ch] ?? 6.8;
+  }
+  let cursorX = px + (pillW - totalW) / 2;
+  const textY = py + 5.5;
+  for (const ch of label) {
+    if (ch >= '0' && ch <= '9') {
+      glyphs.push(`<g transform="translate(${cursorX.toFixed(1)} ${textY.toFixed(1)}) scale(${scale})">${digitGlyph(Number(ch))}</g>`);
+      cursorX += 6.8;
+    } else if (ch === 'k') {
+      glyphs.push(`<g transform="translate(${cursorX.toFixed(1)} ${textY.toFixed(1)}) scale(${scale})">${EXTRA_GLYPHS.k}</g>`);
+      cursorX += 6.4;
+    } else if (ch === 'm') {
+      glyphs.push(`<g transform="translate(${cursorX.toFixed(1)} ${textY.toFixed(1)}) scale(${scale})">${WALK_MIN_LETTER_GLYPHS.m}</g>`);
+      cursorX += 7.8;
+    }
+  }
+
+  const barX0 = Math.round(px + (pillW - barPx) / 2);
+  const barX1 = barX0 + barPx;
+  const barY = py + 22;
+  return Buffer.from(
+    `<svg width="${canvasW}" height="${canvasH}" viewBox="0 0 ${canvasW} ${canvasH}" xmlns="http://www.w3.org/2000/svg">` +
+      `<rect x="${px}" y="${py}" width="${pillW}" height="${pillH}" rx="5" fill="rgba(255,255,255,0.88)" stroke="#94A3B8" stroke-width="1"/>` +
+      `<g fill="none" stroke="#0F172A" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round">${glyphs.join('')}</g>` +
+      `<path d="M${barX0} ${barY - 4} L${barX0} ${barY} L${barX1} ${barY} L${barX1} ${barY - 4}" fill="none" stroke="#0F172A" stroke-width="1.8" stroke-linecap="square"/>` +
+      `</svg>`,
+  );
 }
 
 /** 번호 마커 1개 (원 + 벡터 숫자) SVG 조각 */
@@ -192,7 +296,7 @@ export function edgeArrowSvg(cx: number, cy: number, angle: number, fill: string
 export function buildNumberedPoiLayer(placed: PlacedPoi[], canvasW: number, canvasH: number): Buffer | null {
   if (placed.length === 0) return null;
   const body = placed.map(p => {
-    const fill = poiMarkerFill(p.poi.kind);
+    const fill = poiMarkerFill(p.poi.kind, p.poi.poiClass);
     const arrow = p.edgeAngle != null ? edgeArrowSvg(p.px, p.py, p.edgeAngle, fill) : '';
     return arrow + numberedMarkerSvg(p.px, p.py, p.poi.index, fill);
   }).join('');
@@ -262,9 +366,16 @@ export function buildWalkCircleSvg(canvasW: number, canvasH: number, cx: number,
   cursorX += 4.2;
   pieces.push(`<g transform="translate(${cursorX.toFixed(1)} ${baselineY.toFixed(1)}) scale(${scale})">${WALK_MIN_LETTER_GLYPHS.n}</g>`);
 
+  const innerWalkR = Math.round(radiusPx * 0.6);
+  const innerCircleSvg =
+    safeMin === 5 && innerWalkR >= 55
+      ? `<circle cx="${cx}" cy="${cy}" r="${innerWalkR}" fill="none" stroke="#${accent}" stroke-width="1.1" stroke-dasharray="4,4" stroke-opacity="0.45"/>`
+      : '';
+
   return Buffer.from(`
     <svg width="${canvasW}" height="${canvasH}" viewBox="0 0 ${canvasW} ${canvasH}" xmlns="http://www.w3.org/2000/svg">
       <circle cx="${cx}" cy="${cy}" r="${radiusPx}" fill="rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, 0.07)" stroke="#${accent}" stroke-width="1.8" stroke-dasharray="8,5"/>
+      ${innerCircleSvg}
       <rect x="${pillX}" y="${pillY}" width="${pillW}" height="${pillH}" rx="4" fill="#${accent}" opacity="0.92"/>
       <g fill="none" stroke="#FFFFFF" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
         ${pieces.join('')}

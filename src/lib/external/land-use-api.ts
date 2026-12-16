@@ -36,7 +36,7 @@ export type LandUseData = LandUsePlanData;
 export interface LandUseRegulationItem {
   code: string;
   name: string;
-  conflict: '포함' | '저촉' | '접합';
+  conflict: '포함' | '저촉' | '접함';
   law?: string;
   formatted: string;
 }
@@ -178,17 +178,17 @@ export async function fetchLandUsePlan(pnu: string): Promise<LandUsePlanData | n
   return null;
 }
 
-function normalizeConflictStatus(cnflcAtNm?: string, cnflcAt?: string | number): '포함' | '저촉' | '접합' {
+function normalizeConflictStatus(cnflcAtNm?: string, cnflcAt?: string | number): '포함' | '저촉' | '접함' {
   const nm = String(cnflcAtNm || '').trim();
   const cd = String(cnflcAt || '').trim();
   if (nm === '저촉' || cd === '2') return '저촉';
-  if (nm === '접함' || nm === '접합' || cd === '3') return '접합';
+  if (nm === '접함' || nm === '접합' || cd === '3') return '접함';
   return '포함';
 }
 
-function conflictWeight(conflict: '포함' | '저촉' | '접합'): number {
+function conflictWeight(conflict: '포함' | '저촉' | '접함'): number {
   if (conflict === '저촉') return 3;
-  if (conflict === '접합') return 2;
+  if (conflict === '접함') return 2;
   return 1;
 }
 
@@ -288,7 +288,7 @@ export function classifyLandUseAttrFields(
 ): LandUseRegulationSummary {
   const dedupMap = new Map<
     string,
-    { code: string; name: string; conflict: '포함' | '저촉' | '접합'; isNational: boolean }
+    { code: string; name: string; conflict: '포함' | '저촉' | '접함'; isNational: boolean }
   >();
 
   let resolvedPnu = pnu;
@@ -323,8 +323,8 @@ export function classifyLandUseAttrFields(
     }
   }
 
-  const rawNational: Array<{ code: string; name: string; conflict: '포함' | '저촉' | '접합' }> = [];
-  const rawOther: Array<{ code: string; name: string; conflict: '포함' | '저촉' | '접합' }> = [];
+  const rawNational: Array<{ code: string; name: string; conflict: '포함' | '저촉' | '접함' }> = [];
+  const rawOther: Array<{ code: string; name: string; conflict: '포함' | '저촉' | '접함' }> = [];
 
   for (const entry of dedupMap.values()) {
     if (entry.isNational) {
@@ -394,7 +394,7 @@ function tier1ActionablePriority(cleanText: string): number {
   if (/\(저촉\)|절대보호구역|개발행위허가제한|건축선/.test(cleanText)) return 20;
   if (/지구단위계획|정비구역|재정비촉진|특별계획|개발진흥지구|특별건축/.test(cleanText)) return 30;
   if (/최고높이|고도지구|방화지구|경관지구|중점경관|역사문화환경|문화유산|문화재|개발제한구역/.test(cleanText)) return 40;
-  if (/\(접합\)/.test(cleanText)) return 50;
+  if (/\(접함\)|\(접합\)/.test(cleanText)) return 50;
   return 60;
 }
 
@@ -433,7 +433,7 @@ export function triageLandUseRegulations(
     const conflictMatch = withoutLaw.match(/^(.*?)\s*\((저촉|접합|접함|포함)\)\s*$/);
     const base = (conflictMatch ? conflictMatch[1] : withoutLaw).trim();
     const rawConflict = conflictMatch ? conflictMatch[2] : '';
-    const conflict = rawConflict === '접함' ? '접합' : rawConflict === '포함' ? '' : rawConflict;
+    const conflict = rawConflict === '접합' ? '접함' : rawConflict === '포함' ? '' : rawConflict;
     const full = conflict ? `${base}(${conflict})` : base;
     const prev = byBaseName.get(base);
     const rank = (c: string) => (c === '저촉' ? 3 : c === '접합' ? 2 : 1);
@@ -707,16 +707,16 @@ export function synthesizeLandUseConfirmFromSnapshot(
   for (const ov of zoningOverlap) {
     if (ov && !nationalParts.includes(ov)) nationalParts.push(ov);
   }
-  if (roadAccess && roadAccess !== '맹지' && !nationalParts.includes('도로(접합)')) {
-    nationalParts.push('도로(접합)');
+  if (roadAccess && roadAccess !== '맹지' && !nationalParts.includes('도로(접함)')) {
+    nationalParts.push('도로(접함)');
   }
 
   const nationalItems: LandUseRegulationItem[] = nationalParts.map((part) => {
-    const isRoad = part === '도로(접합)';
+    const isRoad = part === '도로(접함)';
     return {
       code: isRoad ? 'UQS100' : 'UQA',
       name: isRoad ? '도로' : part,
-      conflict: isRoad ? '접합' : '포함',
+      conflict: isRoad ? '접함' : '포함',
       formatted: part,
     };
   });

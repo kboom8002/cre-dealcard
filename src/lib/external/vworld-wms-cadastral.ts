@@ -18,6 +18,10 @@
 import { getVWorldApiKey, getVWorldReferer, getVWorldDomain } from './vworld-config';
 import { computeParcelViewport, ringsCentroid } from './cadastral-viewport';
 import { embedMapMarkerMeta } from './map-overlay-meta';
+import {
+  buildNorthArrowSvg,
+  buildScaleBarSvg,
+} from '@/domain/building/mobile-im/pptx/utils/location-map-overlay';
 
 import { createModuleLogger } from '@/lib/logger';
 const log = createModuleLogger('vworld-wms-cadastral');
@@ -293,17 +297,25 @@ function buildPolygonSvgOverlay(
   try {
     log.info(`[vworld-wfs] SVG 오버레이 생성: ${rings3857.length}개 링, bbox=(${bboxEpsg3857.minX.toFixed(0)},${bboxEpsg3857.minY.toFixed(0)})-(${bboxEpsg3857.maxX.toFixed(0)},${bboxEpsg3857.maxY.toFixed(0)}), img=${imgW}×${imgH}`);
     const polygonPaths: string[] = [];
+    const ringPointsList = rings3857.map((ring) =>
+      ring
+        .map(([x, y]) => {
+          const { px, py } = toPixel(x, y, bboxEpsg3857, imgW, imgH);
+          return `${px.toFixed(1)},${py.toFixed(1)}`;
+        })
+        .join(' '),
+    );
 
-    for (const ring of rings3857) {
-      const points = ring.map(([x, y]) => {
-        const { px, py } = toPixel(x, y, bboxEpsg3857, imgW, imgH);
-        return `${px.toFixed(1)},${py.toFixed(1)}`;
-      }).join(' ');
-
-      // 1. 외곽 흰색 테두리 (가시성 확보용)
-      polygonPaths.push(`<polygon points="${points}" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linejoin="round" />`);
-      // 2. 고대비 적색 테두리 + 반투명 적색 채우기 (Rule 64: #EF4444 계열 굵은 경계선)
-      polygonPaths.push(`<polygon points="${points}" fill="rgba(239, 68, 68, 0.20)" stroke="#EF4444" stroke-width="5.5" stroke-linejoin="round" />`);
+    // 1. 외곽 흰색 테두리를 모든 폴리곤에 선행 배치 (인접 다필지 경계선 겹침 가독성 확보)
+    for (const points of ringPointsList) {
+      polygonPaths.push(`<polygon points="${points}" fill="none" stroke="#FFFFFF" stroke-width="8.5" stroke-linejoin="round" />`);
+    }
+    // 2. 고대비 적색 테두리 + 반투명 채움 + 다필지 내부 점선 구분선 (Rule 64)
+    for (const points of ringPointsList) {
+      polygonPaths.push(`<polygon points="${points}" fill="rgba(220, 38, 38, 0.18)" stroke="#DC2626" stroke-width="5.0" stroke-linejoin="round" />`);
+      if (ringPointsList.length > 1) {
+        polygonPaths.push(`<polygon points="${points}" fill="none" stroke="#FFFFFF" stroke-width="1.4" stroke-dasharray="5,4" stroke-opacity="0.78" stroke-linejoin="round" />`);
+      }
     }
 
     // 3. 본건 단일 마커 (핀/별/텍스트 박스 이중 표시 제거) — 라벨은 PPTX 네이티브 '본건'
@@ -541,7 +553,18 @@ export async function fetchCadastralMapImage(
     }
 
     const arrayBuffer = await wmsAttempt.res.arrayBuffer();
-    const cadastralBuffer = Buffer.from(arrayBuffer);
+    let cadastralBuffer: any = Buffer.from(arrayBuffer);
+    if (sharp && isPngBuffer(cadastralBuffer)) {
+      try {
+        cadastralBuffer = await sharp(cadastralBuffer)
+          .modulate({ brightness: 0.90 })
+          .sharpen({ sigma: 0.8 })
+          .png()
+          .toBuffer();
+      } catch {
+        // Keep raw cadastralBuffer if sharp enhancement fails
+      }
+    }
 
     let zoningBuffer: Buffer | null = null;
     if (zoningAttempt && zoningAttempt.res.ok && zoningAttempt.contentType.includes('image')) {
@@ -550,10 +573,10 @@ export async function fetchCadastralMapImage(
         if (isPngBuffer(zBuf)) {
           if (sharp) {
             try {
-              // 분홍·노랑 용도지역 해칭이 지적선·지번 가독성을 해치지 않도록 알파 불투명도를 42% 소프트 틴트로 정제
+              // 분홍·노랑 용도지역 해칭이 지적선·지번 가독성을 해치지 않도록 알파 불투명도를 38% 소프트 틴트로 정제
               zoningBuffer = await sharp(zBuf)
                 .ensureAlpha()
-                .linear([1, 1, 1, 0.42], [0, 0, 0, 0])
+                .linear([1, 1, 1, 0.38], [0, 0, 0, 0])
                 .png()
                 .toBuffer();
             } catch {
@@ -578,7 +601,9 @@ export async function fetchCadastralMapImage(
       ? { x: Number((markerPx.px / w).toFixed(4)), y: Number((markerPx.py / h).toFixed(4)) }
       : null;
 
-    // ── 토지이음 스타일 합성: 크림 배경 + (선택) 용도지역 + 지적도 + 폴리곤 마커 ──
+    // ── 토지이음 스타일 합성: 크림 배경 + (선택) 용도지역 + 지적도 + 폴리곤 마커 + 방위표/축척바 ──
+    const viewWidthM = (bboxEpsg3857.maxX - bboxEpsg3857.minX) / meterToUnit;
+    const cadastralMetersPerPx = viewWidthM / w;
     let finalBuffer: any = cadastralBuffer;
 
     if (sharp) {
@@ -598,6 +623,13 @@ export async function fetchCadastralMapImage(
           compositeLayers.push({ input: svgBuf, blend: 'over' });
           log.info(`[vworld-wfs] ✅ 총 ${rings3857.length}개 필지 링 오버레이 추가 (${allPnus.length}필지)`);
         }
+      }
+
+      // 방위표(우상단) + 축척바(우하단) — Rule 66 폰트 비의존 벡터 SVG
+      compositeLayers.push({ input: buildNorthArrowSvg(w, h), blend: 'over' });
+      const cadScaleSvg = buildScaleBarSvg(w, h, cadastralMetersPerPx);
+      if (cadScaleSvg) {
+        compositeLayers.push({ input: cadScaleSvg, blend: 'over' });
       }
 
       const bgBuffer = await sharp({
@@ -626,7 +658,16 @@ export async function fetchCadastralMapImage(
     const hasPolygon = rings3857.length > 0;
     const hasOverlayMarker = Boolean(sharp && marker);
     if (hasOverlayMarker && Buffer.isBuffer(finalBuffer)) {
-      finalBuffer = embedMapMarkerMeta(finalBuffer, { v: 1, target: marker!, imgW: w, imgH: h, hasPolygon });
+      finalBuffer = embedMapMarkerMeta(finalBuffer, {
+        v: 1,
+        target: marker!,
+        imgW: w,
+        imgH: h,
+        hasPolygon,
+        viewWidthM: Math.round(viewWidthM),
+        parcelCount: Math.max(1, allPnus.length),
+        hasZoningLayer: Boolean(zoningBuffer),
+      });
     }
 
     return {

@@ -143,7 +143,7 @@ function addPoiLegend(
   const cells: Cell[] = meta.pois.map(p => ({
     kind: 'poi' as const,
     n: p.index,
-    fill: poiMarkerFill(p.poi.kind).replace('#', ''),
+    fill: poiMarkerFill(p.poi.kind, p.poi.poiClass).replace('#', ''),
     text: p.poi.label,
   }));
   if (meta.walkCircle) {

@@ -205,6 +205,8 @@ export interface LandPriceHistoryResult {
   latestPricePerSqm: number;
   /** 최초 조회 연도 공시지가 (원/㎡) */
   oldestPricePerSqm: number;
+  /** 데이터 출처 구분 (V-World 실측 / data.go.kr 실측 / CAGR 역산) */
+  source?: 'vworld_official' | 'data_go_kr_official' | 'derived_cagr';
 }
 
 /**
@@ -220,43 +222,47 @@ export async function fetchLandPriceHistory(
   years: number = 10,
 ): Promise<LandPriceHistoryResult | null> {
   const vworldKey = getVWorldApiKey();
-  if (!vworldKey) {
-    logger.warn('[fetchLandPriceHistory] VWORLD_API_KEY 미설정 — 생략');
+  const publicApiKey = getPublicDataApiKey();
+  if (!vworldKey && !publicApiKey) {
+    logger.warn('[fetchLandPriceHistory] VWORLD_API_KEY 및 공공데이터포털 API 키 미설정 — 생략');
     return null;
   }
 
   const resultsByYear = new Map<string, number>();
+  let resolvedSource: LandPriceHistoryResult['source'] = 'vworld_official';
 
-  // ── 1차: getIndvdLandPriceAttr (단일 HTTP 요청으로 최근 10개년 일괄 취득) ──
-  try {
-    const attrUrl =
-      `https://api.vworld.kr/ned/data/getIndvdLandPriceAttr` +
-      `?key=${vworldKey}&domain=${encodeURIComponent(getVWorldDomain())}` +
-      `&pnu=${pnu}&format=json&numOfRows=60&pageNo=1`;
-    const attrRes = await fetchWithRetry(attrUrl, {
-      timeoutMs: 8_000,
-      maxRetries: 1,
-      headers: { Referer: getVWorldReferer() },
-    });
-    if (attrRes.ok) {
-      const json = await attrRes.json().catch(() => null);
-      const rawFields = json?.indvdLandPrices?.field ?? json?.landCharacteristicss?.field;
-      const fields = Array.isArray(rawFields) ? rawFields : rawFields ? [rawFields] : [];
-      for (const f of fields) {
-        const yr = String(f?.stdrYear ?? '').trim();
-        const price = parseFloat(String(f?.pblntfPclnd ?? '0'));
-        if (/^\d{4}$/.test(yr) && Number.isFinite(price) && price > 0) {
-          const prev = resultsByYear.get(yr) ?? 0;
-          if (price > prev) resultsByYear.set(yr, price);
+  // ── 1차: getIndvdLandPriceAttr (V-World 단일 HTTP 요청으로 최근 10개년 일괄 취득) ──
+  if (vworldKey) {
+    try {
+      const attrUrl =
+        `https://api.vworld.kr/ned/data/getIndvdLandPriceAttr` +
+        `?key=${vworldKey}&domain=${encodeURIComponent(getVWorldDomain())}` +
+        `&pnu=${pnu}&format=json&numOfRows=60&pageNo=1`;
+      const attrRes = await fetchWithRetry(attrUrl, {
+        timeoutMs: 8_000,
+        maxRetries: 1,
+        headers: { Referer: getVWorldReferer() },
+      });
+      if (attrRes.ok) {
+        const json = await attrRes.json().catch(() => null);
+        const rawFields = json?.indvdLandPrices?.field ?? json?.landCharacteristicss?.field;
+        const fields = Array.isArray(rawFields) ? rawFields : rawFields ? [rawFields] : [];
+        for (const f of fields) {
+          const yr = String(f?.stdrYear ?? '').trim();
+          const price = parseFloat(String(f?.pblntfPclnd ?? '0'));
+          if (/^\d{4}$/.test(yr) && Number.isFinite(price) && price > 0) {
+            const prev = resultsByYear.get(yr) ?? 0;
+            if (price > prev) resultsByYear.set(yr, price);
+          }
         }
       }
+    } catch (err) {
+      logger.warn('[fetchLandPriceHistory] getIndvdLandPriceAttr 호출 실패 (getLandCharacteristics 폴백):', { err });
     }
-  } catch (err) {
-    logger.warn('[fetchLandPriceHistory] getIndvdLandPriceAttr 호출 실패 (getLandCharacteristics 폴백):', { err });
   }
 
   // ── 2차 폴백: getLandCharacteristics 연도별 배치 조회 (1차에서 <2개년일 때만) ──
-  if (resultsByYear.size < 2) {
+  if (vworldKey && resultsByYear.size < 2) {
     const currentYear = new Date().getFullYear();
     const yearRange = Array.from({ length: years }, (_, i) => currentYear - i);
     const CONCURRENCY = 5;
@@ -295,6 +301,46 @@ export async function fetchLandPriceHistory(
     }
   }
 
+  // ── 3차 폴백: data.go.kr 개별공시지가 다년도 조회 (V-World 미설정/부족 시) ──
+  if (resultsByYear.size < 2 && publicApiKey) {
+    try {
+      const dgUrl =
+        `https://apis.data.go.kr/1611000/nsdi/IndvdLandPriceService/attr/getIndvdLandPriceAttr` +
+        `?ServiceKey=${encodeURIComponent(publicApiKey)}&pnu=${pnu}&format=json&numOfRows=60&pageNo=1`;
+      const dgRes = await fetchWithRetry(dgUrl, {
+        timeoutMs: 10_000,
+        maxRetries: 1,
+      });
+      if (dgRes.ok) {
+        const json = await dgRes.json().catch(() => null);
+        const rawFields =
+          json?.indvdLandPrices?.field ??
+          json?.response?.body?.items?.item ??
+          json?.landCharacteristicss?.field;
+        const fields = Array.isArray(rawFields) ? rawFields : rawFields ? [rawFields] : [];
+        let dgAdded = 0;
+        for (const f of fields) {
+          const yr = String(f?.stdrYear ?? '').trim();
+          const price = parseFloat(String(f?.pblntfPclnd ?? f?.pclndVal ?? '0'));
+          if (/^\d{4}$/.test(yr) && Number.isFinite(price) && price > 0) {
+            const prev = resultsByYear.get(yr) ?? 0;
+            if (price > prev) {
+              resultsByYear.set(yr, price);
+              dgAdded++;
+            }
+          }
+        }
+        if (dgAdded > 0 && !vworldKey) {
+          resolvedSource = 'data_go_kr_official';
+        } else if (dgAdded > 0 && resultsByYear.size >= 2) {
+          resolvedSource = 'data_go_kr_official';
+        }
+      }
+    } catch (err) {
+      logger.warn('[fetchLandPriceHistory] data.go.kr 폴백 호출 실패:', { err });
+    }
+  }
+
   // 연도 오름차순 정렬 후 최신 N개년 추출
   const sorted = Array.from(resultsByYear.entries())
     .map(([year, pricePerSqm]) => ({ year, pricePerSqm }))
@@ -320,7 +366,7 @@ export async function fetchLandPriceHistory(
     totalGrowthPct = Math.round(totalGrowthPct * 10) / 10;
   }
 
-  logger.info(`[fetchLandPriceHistory] PNU ${pnu}: ${results.length}개년 조회 완료 (CAGR ${cagrPct ?? 'N/A'}%)`);
+  logger.info(`[fetchLandPriceHistory] PNU ${pnu}: ${results.length}개년 조회 완료 (${resolvedSource}, CAGR ${cagrPct ?? 'N/A'}%)`);
 
   return {
     history: results,
@@ -328,5 +374,6 @@ export async function fetchLandPriceHistory(
     totalGrowthPct,
     latestPricePerSqm: latest.pricePerSqm,
     oldestPricePerSqm: oldest.pricePerSqm,
+    source: resolvedSource,
   };
 }

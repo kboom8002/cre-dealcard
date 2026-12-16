@@ -60,6 +60,7 @@ export function renderLandPriceHistorySvgChart(
   points: Array<{ year: number | string; pricePerSqm?: number }>,
   cagrPct: number,
   isBlind = false,
+  priceSource?: string,
 ): string {
   const sliced = points.slice(-5);
   const firstRaw = Number(sliced[0]?.pricePerSqm ?? 0) || 0;
@@ -107,6 +108,11 @@ export function renderLandPriceHistorySvgChart(
     ? `개별공시지가 지수 추이 (${firstYr}=100, ${firstYr}~${lastYr}년)`
     : `개별공시지가 추이 (${firstYr}~${lastYr}, 만 원/㎡)`;
 
+  const isOfficialLph = priceSource === 'vworld_official' || priceSource === 'data_go_kr_official';
+  const lphSourceLine = isOfficialLph
+    ? '※ 출처: 국토교통부 개별공시지가 (PNU 실측)'
+    : '※ 출처: 국토교통부 공표 개별공시지가 기준 (참고 자료)';
+
   return `<div class="rone-chart-card">
     <div class="rone-chart-title">${esc(chartHeading)}</div>
     <svg viewBox="0 16 ${svgW} ${svgH - 22}" width="100%" height="226" style="display:block;overflow:visible;">
@@ -114,7 +120,7 @@ export function renderLandPriceHistorySvgChart(
       ${barsSvg}
     </svg>
     <div class="rone-chart-meta" style="justify-content:flex-end;">
-      <span class="src">※ 출처: 국토교통부 공표 개별공시지가 기준 (참고 자료)</span>
+      <span class="src">${lphSourceLine}</span>
     </div>
   </div>`;
 }
@@ -590,7 +596,7 @@ export function renderYieldSlide(
           <em class="yld-badge ${hasRoneData ? 'rone' : ''}">${esc(rightBadgeText)}</em>
         </div>
         ${kpiBoxesHtml}
-        ${hasRoneData ? renderRoneSvgChart(ronePts, roneSeries?.regionName || '권역', roneStats) : renderLandPriceHistorySvgChart(lphPts, lphCagrPct, Boolean(data.isBlind))}
+        ${hasRoneData ? renderRoneSvgChart(ronePts, roneSeries?.regionName || '권역', roneStats) : renderLandPriceHistorySvgChart(lphPts, lphCagrPct, Boolean(data.isBlind), data.landPriceHistory?.source)}
       </div>`
     : `<div class="yld-right">
         ${kpiBoxesHtml}

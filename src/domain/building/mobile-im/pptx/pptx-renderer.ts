@@ -440,7 +440,7 @@ export class MobileImPptxRenderer {
       const isMultiParcelDeck =
         (Array.isArray(multiPnus) && multiPnus.filter(Boolean).length > 1) ||
         /,|\s외\s*\d*\s*필지/.test(candidateAddrForParcel);
-      if (coords?.lat && coords?.lng && (!enrichment.cadastralMapImage || !enrichment.landPriceHistory || isMultiParcelDeck)) {
+      if (coords?.lat && coords?.lng && (!enrichment.cadastralMapImage || !enrichment.landPriceHistory || !enrichment.landUseRegulations || isMultiParcelDeck)) {
         try {
           const { enrichForBasicIm } = await import('./basic-im-enrichment');
           const pnu = input.doc.body?.ssot_summary?.pnu
@@ -467,6 +467,7 @@ export class MobileImPptxRenderer {
             // auto 결과의 null 이 handler 단계의 유효 값을 덮어쓰지 않도록 보호
             locationPoi: autoEnrichment.locationPoi ?? enrichment.locationPoi,
             landUsePlan: enrichment.landUsePlan ?? autoEnrichment.landUsePlan,
+            landUseRegulations: enrichment.landUseRegulations ?? autoEnrichment.landUseRegulations,
             landPrice: enrichment.landPrice ?? (autoEnrichment.landPriceHistory?.latestPricePerSqm ? { officialPricePerM2: autoEnrichment.landPriceHistory.latestPricePerSqm, baseYear: (autoEnrichment.landPriceHistory as any).latestYear } : undefined),
           };
         } catch (err) {
@@ -751,9 +752,22 @@ export class MobileImPptxRenderer {
             });
             const park = resolvedSpecs.parkingCount;
             const elev = resolvedSpecs.elevatorCount;
+            const normRegPark = normalizeBuildingRegister(enrichment?.buildingRegister);
+            const selfP = normRegPark.selfParkingCount ?? 0;
+            const mechP = normRegPark.mechanicalParkingCount ?? 0;
+            let parkSuffix = '';
+            if (park && (selfP > 0 || mechP > 0) && selfP + mechP <= park) {
+              if (selfP > 0 && mechP > 0) {
+                parkSuffix = ` (자주식 ${selfP} · 기계식 ${mechP})`;
+              } else if (selfP > 0) {
+                parkSuffix = ' (자주식)';
+              } else if (mechP > 0) {
+                parkSuffix = ' (기계식)';
+              }
+            }
             if (!park && !elev) return ['주차 / 승강기', '-'] as [string, string]; // 둘 다 부재 → 행 제거 ('-대 / -대' 방지, Rule 37)
-            if (park && elev) return ['주차 / 승강기', `${park}대 / ${elev}대`] as [string, string];
-            if (park) return ['주차', `총 ${park}대`] as [string, string];
+            if (park && elev) return ['주차 / 승강기', `${park}대 / ${elev}대${parkSuffix}`] as [string, string];
+            if (park) return ['주차', `총 ${park}대${parkSuffix}`] as [string, string];
             return ['승강기', `${elev}대`] as [string, string];
           })(),
           ...specTailRows, // 주용도 / 주구조 (알 수 없으면 행 생략)
@@ -2426,6 +2440,29 @@ export async function resolveDeckVisualAssetsForPdf(deck: PreparedSlideDeck): Pr
   const loc = deck.dataMap['location'];
   if (loc) {
     const locAny = loc as Record<string, any>;
+    if (typeof locAny.brokerMapImage === 'string' && locAny.brokerMapImage.trim()) {
+      const resolvedBrokerMap = await toInlineDataUri(locAny.brokerMapImage);
+      if (resolvedBrokerMap) locAny.resolvedBrokerMapUri = resolvedBrokerMap;
+    }
+    const macroRaw = locAny.macroTransitImage;
+    const macroImgSrc =
+      typeof macroRaw === 'object' && macroRaw !== null
+        ? (macroRaw.base64 ??
+            macroRaw.data ??
+            (Buffer.isBuffer(macroRaw) ? `data:image/png;base64,${macroRaw.toString('base64')}` : null))
+        : typeof macroRaw === 'string'
+          ? macroRaw
+          : null;
+    if (macroImgSrc) {
+      const resolvedMacro = await toInlineDataUri(macroImgSrc);
+      if (resolvedMacro) locAny.resolvedMacroTransitUri = resolvedMacro;
+      const macroLabels = Array.isArray(locAny.macroTransitLabels)
+        ? locAny.macroTransitLabels
+        : typeof macroRaw === 'object' && macroRaw !== null && Array.isArray(macroRaw.labels)
+          ? macroRaw.labels
+          : null;
+      if (macroLabels && macroLabels.length > 0) locAny.resolvedMacroTransitLabels = macroLabels;
+    }
     const coords = loc.coordinates ?? null;
     const rawSpots = Array.isArray(loc.poiSpots) ? loc.poiSpots : [];
     const poiSpots = rawSpots

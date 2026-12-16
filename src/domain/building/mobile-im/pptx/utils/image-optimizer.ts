@@ -16,6 +16,8 @@ import {
   buildNumberedPoiLayer,
   buildTargetPinSvg,
   buildWalkCircleSvg,
+  buildNorthArrowSvg,
+  buildScaleBarSvg,
   chooseWalkCircle,
   chooseLocationZoom,
   placeEdgeMarkers,
@@ -761,11 +763,15 @@ function selectAndPlacePois(
   const raw = selected.map(poi => ({ poi, ...toPx(poi.lat, poi.lng) }));
   const inside = raw.filter(r => inViewPx(r.px, r.py));
   const outside = raw.filter(r => !inViewPx(r.px, r.py));
+  const reservedCorners = [
+    { px: view.x1 - 31, py: view.y0 + 36 },
+    { px: view.x1 - 66, py: view.y1 - 29 },
+  ];
   const edgePos = placeEdgeMarkers(
     outside.map(r => ({ index: r.poi.index, angle: Math.atan2(r.py - target.cy, r.px - target.cx) })),
     view,
     target,
-    [...inside.map(r => ({ px: r.px, py: r.py })), { px: target.cx, py: target.cy - Math.round(TARGET_PIN.tipY / 2) }],
+    [...inside.map(r => ({ px: r.px, py: r.py })), { px: target.cx, py: target.cy - Math.round(TARGET_PIN.tipY / 2) }, ...reservedCorners],
   );
   return raw.map((r): PlacedPoi => {
     if (inViewPx(r.px, r.py)) return { poi: r.poi, px: r.px, py: r.py };
@@ -826,7 +832,14 @@ function buildStationLineSvg(placed: PlacedPoi[], canvasW: number, canvasH: numb
   const lines = placed
     .filter(p => p.poi.kind === 'station')
     .slice(0, 1)
-    .map(p => `<line x1="${cx}" y1="${cy}" x2="${p.px.toFixed(1)}" y2="${p.py.toFixed(1)}" stroke="#F59E0B" stroke-width="2.5" stroke-dasharray="8,6" stroke-linecap="round"/>`)
+    .map(p => {
+      const tx = p.px.toFixed(1);
+      const ty = p.py.toFixed(1);
+      return (
+        `<line x1="${cx}" y1="${cy}" x2="${tx}" y2="${ty}" stroke="#FFFFFF" stroke-width="5" stroke-opacity="0.85" stroke-dasharray="8,6" stroke-linecap="round"/>` +
+        `<line x1="${cx}" y1="${cy}" x2="${tx}" y2="${ty}" stroke="#F59E0B" stroke-width="2.6" stroke-dasharray="8,6" stroke-linecap="round"/>`
+      );
+    })
     .join('');
   if (!lines) return null;
   return Buffer.from(`<svg width="${canvasW}" height="${canvasH}" viewBox="0 0 ${canvasW} ${canvasH}" xmlns="http://www.w3.org/2000/svg">${lines}</svg>`);
@@ -942,9 +955,14 @@ export async function generateStaticMapPlaceholder(
             top: Math.max(0, Math.floor(cy - TARGET_PIN.tipY)),
           });
 
+          // 4. 방위표(우상단) + 축척바(우하단) (폰트 비의존 벡터 SVG)
+          overlays.push({ input: buildNorthArrowSvg(kakaoW, kakaoH), left: 0, top: 0 });
+          const scaleSvg = buildScaleBarSvg(kakaoW, kakaoH, metersPerPx);
+          if (scaleSvg) overlays.push({ input: scaleSvg, left: 0, top: 0 });
+
           resized = sharp(await resized.png().toBuffer()).composite(overlays);
           
-          const resizedBuffer = await resized.jpeg({ quality: 85 }).toBuffer();
+          const resizedBuffer = await resized.jpeg({ quality: 92, chromaSubsampling: '4:4:4' }).toBuffer();
           return {
             buffer: resizedBuffer,
             base64: `image/jpeg;base64,${resizedBuffer.toString('base64')}`,
@@ -1072,12 +1090,17 @@ export async function generateStaticMapPlaceholder(
           { lat: coordLat, lng: coordLng },
           options,
         );
+        const walkOsm = chooseWalkCircle(osmMeterPerPx, cropH);
+        const walkLayerOsm = walkOsm
+          ? buildWalkCircleSvg(compositeWidth, compositeHeight, targetPx, targetPy, walkOsm.radiusPx, walkOsm.minutes, C.brass)
+          : null;
         const lineOsm = buildStationLineSvg(placedOsm, compositeWidth, compositeHeight, targetPx, targetPy);
         const markerLayerOsm = buildNumberedPoiLayer(placedOsm, compositeWidth, compositeHeight);
 
         // Stage 1: Composite overlays on full-size canvas
         const compositedBuffer = await sharp(combinedBuffer)
           .composite([
+            ...(walkLayerOsm ? [{ input: walkLayerOsm, left: 0, top: 0 }] : []),
             ...(lineOsm ? [{ input: lineOsm, left: 0, top: 0 }] : []),
             ...(markerLayerOsm ? [{ input: markerLayerOsm, left: 0, top: 0 }] : []),
             {
@@ -1089,18 +1112,24 @@ export async function generateStaticMapPlaceholder(
           .png()
           .toBuffer();
 
+        const effectiveOsmMPerPx = osmMeterPerPx * (cropW / targetW);
         const osmOverlayMeta: LocationMapOverlayMeta = {
           target: { x: (targetPx - cropL) / cropW, y: (targetPy - cropT) / cropH },
           targetTopY: Math.max(0, (targetPy - TARGET_PIN.tipY + TARGET_PIN.topY - cropT) / cropH),
           pois: placedOsm.map(p => ({ index: p.poi.index, x: (p.px - cropL) / cropW, y: (p.py - cropT) / cropH, poi: p.poi })),
-          walkCircle: null,
-          metersPerPx: osmMeterPerPx * (cropW / targetW),
+          walkCircle: walkOsm ? { minutes: walkOsm.minutes, radiusM: walkOsm.radiusM } : null,
+          metersPerPx: effectiveOsmMPerPx,
         };
-        // Stage 2: Crop and resize the composited image
+        const scaleSvgOsm = buildScaleBarSvg(targetW, targetH, effectiveOsmMPerPx);
+        // Stage 2: Crop, resize, and overlay crisp vector compass + scale bar at final resolution
         const finalMapBuffer = await sharp(compositedBuffer)
           .extract({ left: cropL, top: cropT, width: cropW, height: cropH })
           .resize({ width: targetW, height: targetH })
-          .jpeg({ quality: 85 })
+          .composite([
+            { input: buildNorthArrowSvg(targetW, targetH), left: 0, top: 0 },
+            ...(scaleSvgOsm ? [{ input: scaleSvgOsm, left: 0, top: 0 }] : []),
+          ])
+          .jpeg({ quality: 92, chromaSubsampling: '4:4:4' })
           .toBuffer();
 
 
