@@ -838,6 +838,7 @@ export async function buildVerifiedIssueAtomsBatch(
               ? new Date(Date.parse(a.sourcePublishedAt) + 9 * 3_600_000).toISOString().slice(0, 10)
               : "";
           const cid = String(a.eventClusterId ?? "");
+          if (cid.includes("pub-rone-small-rent-ybd")) return true;
           if (cid.includes("pub-rone-") && pubKstYmd !== "2026-10-28") return true;
           if (cid.includes("pub-bok-curve-2026-10") && pubKstYmd !== "2026-11-25") return true;
           if (cid.includes("pub-bok-base-rate-change-2026-11") && pubKstYmd !== "2026-11-26") return true;
@@ -859,7 +860,7 @@ export async function buildVerifiedIssueAtomsBatch(
           return true;
         }
         if (
-          /영등포·?여의도\s*소규모\s*상가[^.\n]{0,18}8\.06%|분당(?!역세권)(?:·?판교)?\s*(?:중대형\s*)?상가[^.\n]{0,16}0\.60%|서울\s*상가\s*평균[^.\n]{0,14}9\.90%|국토(?:교통)?부\s*(?:집계로|자료\s*집계상|집계상|자료상)|리츠\s*공시[·와\s]*자산\s*위치/.test(
+          /(?:영등포·?여의도|여의도·?영등포)\s*소규모\s*상가[^.\n]{0,18}8\.06%|분당(?!역세권)(?:·?판교)?\s*(?:중대형\s*)?상가[^.\n]{0,16}0\.60%|서울\s*상가\s*평균[^.\n]{0,14}9\.90%|국토(?:교통)?부\s*(?:집계로|자료\s*집계상|집계상|자료상)|리츠\s*공시[·와\s]*자산\s*위치/.test(
             `${a.title} ${a.factLine}`,
           )
         ) {
@@ -1378,7 +1379,8 @@ export function selectRegionAtoms(
     if (cadence === "daily" && a.channel === "culture_lifestyle") return false;
     if (/보유세[^.\n]{0,16}3\.5%/.test(a.factLine) && !/12위/.test(a.factLine)) return false;
     if (/분당(?!역세권)(?:·?판교)?\s*(?:중대형\s*)?상가[^.\n]{0,14}0\.60%/.test(`${a.title} ${a.factLine}`)) return false;
-    if (/영등포·?여의도\s*소규모\s*상가[^.\n]{0,18}8\.06%/.test(`${a.title} ${a.factLine}`)) return false;
+    if ((a.eventClusterId ?? "").includes("pub-rone-small-rent-ybd")) return false;
+    if (/(?:영등포·?여의도|여의도·?영등포)\s*소규모\s*상가[^.\n]{0,18}8\.06%/.test(`${a.title} ${a.factLine}`)) return false;
     if (/리츠\s*공시[·와\s]*자산\s*위치/.test(`${a.title} ${a.factLine}`)) return false;
     if (
       a.licenseKind !== "public_stat_open" &&
@@ -1820,7 +1822,7 @@ export async function buildMasterEnsemblesBatch(
 3. briefingBullets는 정확히 3줄 완결 경어체(~습니다/~입니다)로 작성하며, 반드시 각 줄 공백 포함 ${R22_COPY_BUDGET.briefingTargetMinNfc}~${R22_COPY_BUDGET.briefingTargetMaxNfc}자(절대 상한 ${R22_COPY_BUDGET.briefingMaxNfc}자 초과 금지)로 압축하세요. 카드 순서([0] 권역 실거래·수급 → [1] 공실·상권 대비 또는 금리 → [2] 금리·세제, 단 표지 핵심 이슈는 [0]에 우선 배치)와 흐름을 맞추고, 상속·증여세 1위를 쓸 때는 반드시 '2024년 기준 OECD 38개국 중 1위'를 밝히세요.
 4. owner_* 조합에는 매수 권유('매입가'·'관심 건물'·'인수 대출'·'계약 전에')를 쓰지 말고 보유 자산 운영·임대차·대환·매각 시점 관점으로 작성하세요.
 5. '대출 한도(LTV)', '담보 비중', '차환'('대환' 사용), '인수 금리'('인수 대출 금리' 사용), '예정처 개정세법'('예정처는 개정세법으로' 사용), '코리아' 임의 법인 수식, '가정 수익률'('당사 예시 수익률' 사용), '~할 필요가 있습니다/~볼 수 있습니다' 공허 어미를 쓰지 마세요.
-6. [수치 3회 반복 엄격 금지] 같은 정밀 수치(%)가 표지 + 브리핑 + 이슈 카드 세 곳에 모두 등장하면 S1 결함으로 탈락합니다. 표지와 이슈 카드에 이미 들어간 % 수치는 브리핑에서 직접 숫자를 다시 쓰지 말고 대비 상권 수치·격차(%p/배수)·방향으로 풀어 쓰세요.${monthlyBriefingContract}
+6. [수치 3회 반복 금지 & 무수치 빈 브리핑 금지] 같은 정밀 수치(%)가 표지 + 브리핑 + 이슈 카드 세 곳에 모두 등장하면 S1 결함으로 탈락합니다. 표지에 이미 들어간 % 수치는 브리핑에서 다시 쓰지 말고, 반드시 표지에 쓰지 않은 다른 이슈 카드의 구체 수치(예: 다른 자산군/비교 상권 공실률 %, 서울 평균 9.90%·5.38%, 통건물 잠정 거래건수, 기준금리 연 3.25%·기업대출금리 연 4.55%, 세수 10.5조 원·2.4%)를 담은 사실 문장으로 브리핑 3줄을 채우세요(절대 수치·비교대상 없이 '~공실률은 낮았습니다'·'저공실입니다'·'두 자릿수입니다'·'오피스 공실률은 상가보다 낮습니다'·'종부세 대상에서 제외됩니다' 같은 빈 문장을 쓰지 마세요).${monthlyBriefingContract}
 
 [필수 JSON 출력 스키마 — 반드시 아래 6개 키를 모두 포함]
 {
