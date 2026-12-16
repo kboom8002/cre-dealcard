@@ -1851,7 +1851,7 @@ export async function buildMasterEnsemblesBatch(
           tier: "terra",
           temperature: 0.25,
           maxTokens: 3200,
-          timeoutMs: 110_000,
+          timeoutMs: 195_000,
           systemPrompt,
           userPrompt: JSON.stringify({
             cadence,
