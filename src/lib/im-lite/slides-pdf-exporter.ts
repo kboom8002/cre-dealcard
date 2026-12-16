@@ -13,6 +13,8 @@ export interface ExportSlidesPdfParams {
   docId?: string | null;
   filename?: string;
   editorialEdition?: string | null;
+  tier?: "basic" | "pro" | string | null;
+  token?: string | null;
 }
 
 export interface ExportSlidesPdfResult {
@@ -35,6 +37,8 @@ export async function exportSlidesToLandscapePdf({
   docId,
   filename,
   editorialEdition,
+  tier,
+  token,
 }: ExportSlidesPdfParams): Promise<ExportSlidesPdfResult> {
   if (typeof window === "undefined" || typeof document === "undefined") {
     return { ok: false, pageCount: 0 };
@@ -45,12 +49,14 @@ export async function exportSlidesToLandscapePdf({
     editorialEdition && editorialEdition !== "institutional_standard"
       ? `&editorialEdition=${encodeURIComponent(editorialEdition)}`
       : "";
+  const tierQuery = tier ? `&tier=${encodeURIComponent(tier)}` : "";
+  const tokenQuery = token ? `&token=${encodeURIComponent(token)}` : "";
   const pdfUrl = `/api/public/im-lite/${encodeURIComponent(
     buildingId
-  )}/pdf?direct=1${docQuery}${editionQuery}`;
+  )}/pdf?direct=1${docQuery}${editionQuery}${tierQuery}${tokenQuery}`;
   const slidesFallbackUrl = `/api/public/im-lite/${encodeURIComponent(
     buildingId
-  )}/export?format=slides&autoprint=1${docQuery}${editionQuery}`;
+  )}/export?format=slides&autoprint=1${docQuery}${editionQuery}${tierQuery}${tokenQuery}`;
 
   try {
     const res = await fetch(pdfUrl, { cache: "no-store" });

@@ -556,22 +556,56 @@ export function FloatingActionBar({
     }
   };
 
-  const handlePdf = () => {
+  const handlePdf = async () => {
     const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
     if (isInAppWebView(ua)) {
       setInAppWebView(true);
       setShowInAppDownloadEscape(true);
     }
     const effectiveToken = resolveEffectiveToken();
-    const params = new URLSearchParams();
-    if (docId) params.set("doc_id", docId);
-    params.set("tier", tier);
-    if (effectiveToken) params.set("token", effectiveToken);
-    window.open(
-      `/api/public/im-lite/${encodeURIComponent(buildingId)}/export?${params.toString()}`,
-      "_blank",
-      "noopener"
-    );
+    if (tier === "pro") {
+      const params = new URLSearchParams();
+      if (docId) params.set("doc_id", docId);
+      params.set("tier", tier);
+      if (effectiveToken) params.set("token", effectiveToken);
+      window.open(
+        `/api/public/im-lite/${encodeURIComponent(buildingId)}/export?${params.toString()}`,
+        "_blank",
+        "noopener"
+      );
+      return;
+    }
+
+    try {
+      const storedEdition =
+        ((doc as any)?.editorialEdition as string | undefined) ||
+        ((doc as any)?._studioThemeOverrides?.editorialEdition as string | undefined) ||
+        null;
+      const { exportSlidesToLandscapePdf } = await import("@/lib/im-lite/slides-pdf-exporter");
+      const result = await exportSlidesToLandscapePdf({
+        buildingId,
+        docId,
+        tier,
+        token: effectiveToken || null,
+        filename: title || "투자설명서",
+        editorialEdition: storedEdition,
+      });
+      if (result.ok) {
+        toast.success("PDF 다운로드가 완료되었습니다.");
+      }
+    } catch {
+      const params = new URLSearchParams();
+      if (docId) params.set("doc_id", docId);
+      params.set("tier", tier);
+      params.set("format", "slides");
+      params.set("autoprint", "1");
+      if (effectiveToken) params.set("token", effectiveToken);
+      window.open(
+        `/api/public/im-lite/${encodeURIComponent(buildingId)}/export?${params.toString()}`,
+        "_blank",
+        "noopener"
+      );
+    }
   };
 
   const handlePptxDownload = (presetKey?: string) => {

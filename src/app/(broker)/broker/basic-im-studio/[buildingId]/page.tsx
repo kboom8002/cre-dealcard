@@ -430,6 +430,7 @@ function BasicImStudioInner({
         buildingId,
         docId: project.id,
         filename: project.title || 'Basic_IM',
+        editorialEdition,
       });
       if (result.ok) {
         toast.success(`📄 16:9 가로형 PDF (${result.pageCount}면) 다운로드가 완료되었습니다!`);
@@ -439,7 +440,7 @@ function BasicImStudioInner({
     } finally {
       setDownloadingPdf(false);
     }
-  }, [project, buildingId, dirtySlideIds.size, flushAllDirtySlides]);
+  }, [project, buildingId, dirtySlideIds.size, flushAllDirtySlides, editorialEdition]);
 
   // Keyboard shortcuts: Ctrl+S (save), Alt+ArrowUp/Down/Left/Right (slide nav), ? (shortcut help), Escape (exit fullscreen / close modal & popover)
   useEffect(() => {
