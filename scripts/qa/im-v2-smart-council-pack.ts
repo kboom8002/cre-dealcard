@@ -24,7 +24,8 @@ import {
   buildImV2ProviderPrompt,
 } from '@/lib/qa/im-v2-council';
 import { KNOWN_REAL_GOLDEN_NEEDLES, type ImV2L0Report } from '@/lib/qa/im-coevolution-l0-linter';
-import type { ImV2ShowcaseDataset } from './generate-im-v2-holdout-showcase';
+import { R12_PRIVATE_MEMO_CANARY } from '@/lib/qa/im-v2-cold-holdout-seeds';
+import type { ImV2GeneratedCaseRecord, ImV2ShowcaseDataset } from './generate-im-v2-holdout-showcase';
 import type { ImV2DualAuditReport } from './run-im-v2-dual-render-audit';
 import { composeContactSheetPng } from './council-pack/contact-sheet';
 import { runFinalPackEgressAudit } from './council-pack/egress';
@@ -49,16 +50,31 @@ function listSlidePngs(dir: string, prefix: 'pptx-s' | 'pdf-s'): string[] {
     .map((f) => path.join(dir, f));
 }
 
+function findSlideIndex(
+  rec: ImV2GeneratedCaseRecord | undefined,
+  dataKey: string,
+  fallbackIdx: number,
+): number {
+  const keys = rec?.slideDataKeys;
+  if (Array.isArray(keys)) {
+    const idx = keys.indexOf(dataKey);
+    if (idx >= 0) return idx;
+  }
+  return fallbackIdx;
+}
+
 async function main(): Promise<void> {
+  const isV25 = process.argv.includes('--v25') || process.argv.includes('--profile=v2.5');
+  const layoutProfile: 'v2.0' | 'v2.5' = isV25 ? 'v2.5' : 'v2.0';
   const rootDir = process.cwd();
-  const baseDir = path.join(rootDir, '.data', 'qa-im-v2');
+  const baseDir = path.join(rootDir, '.data', isV25 ? 'qa-im-v25' : 'qa-im-v2');
   const datasetPath = path.join(baseDir, 'im-v2-dataset.json');
   const l0Path = path.join(baseDir, 'IM_V2_L0_REPORT.json');
   const l2Path = path.join(baseDir, 'IM_V2_L2_DUAL_REPORT.json');
   const rendersRoot = path.join(baseDir, 'renders');
 
   if (!fs.existsSync(datasetPath)) {
-    throw new Error(`${datasetPath} 없음 — 먼저 npm run qa:im-v2:generate 실행 필요`);
+    throw new Error(`${datasetPath} 없음 — 먼저 npm run ${isV25 ? 'qa:im-v25:generate' : 'qa:im-v2:generate'} 실행 필요`);
   }
 
   const dataset = JSON.parse(fs.readFileSync(datasetPath, 'utf8')) as ImV2ShowcaseDataset;
@@ -69,18 +85,24 @@ async function main(): Promise<void> {
     ? (JSON.parse(fs.readFileSync(l2Path, 'utf8')) as ImV2DualAuditReport)
     : null;
 
-  const packDir = path.join(rootDir, '.data', 'qa-council', 'im-v2-pack');
+  const packDir = path.join(rootDir, '.data', 'qa-council', isV25 ? 'im-v25-pack' : 'im-v2-pack');
   const promptsDir = path.join(packDir, 'prompts');
-  const inboxDir = path.join(rootDir, '.data', 'qa-council', 'im-v2-inbox');
+  const inboxDir = path.join(rootDir, '.data', 'qa-council', isV25 ? 'im-v25-inbox' : 'im-v2-inbox');
   fs.mkdirSync(promptsDir, { recursive: true });
   fs.mkdirSync(inboxDir, { recursive: true });
 
-  const evaluatedBuild = `cre-im-v2-w10-${resolveGitShortSha()}`;
+  const evaluatedBuild = isV25
+    ? `cre-im-v25-w12-${resolveGitShortSha()}`
+    : `cre-im-v2-w10-${resolveGitShortSha()}`;
+
+  const recByVariant = new Map<string, ImV2GeneratedCaseRecord>(
+    [...dataset.cases, ...dataset.editionVariants].map((r) => [r.variantKey, r]),
+  );
 
   // 1) Contact Sheet 1: Full Story Deck (`IM-LIVE-01` PPTX slides, 960x540 cells)
   const im01Pngs = listSlidePngs(path.join(rendersRoot, 'IM-LIVE-01'), 'pptx-s');
   if (im01Pngs.length === 0) {
-    throw new Error('IM-LIVE-01 PPTX PNG 없음 — 먼저 npm run qa:im-v2:dual-audit 실행 필요');
+    throw new Error(`IM-LIVE-01 PPTX PNG 없음 — 먼저 npm run ${isV25 ? 'qa:im-v25:dual-audit' : 'qa:im-v2:dual-audit'} 실행 필요`);
   }
   const sheetStoryPath = path.join(packDir, 'contact-sheet-im-story-deck.png');
   const storyRes = await composeContactSheetPng({
@@ -92,14 +114,33 @@ async function main(): Promise<void> {
     gapPx: 20,
   });
 
-  // 2) Contact Sheet 2: Posture & Edge Matrix (`IM-LIVE-02..07` Cover + Summary + special A26/RentRoll slides)
+  // 2) Contact Sheet 2: Posture & Edge Matrix
   const matrixCells: Array<{ pngPath: string }> = [];
-  for (const cid of ['IM-LIVE-02', 'IM-LIVE-03', 'IM-LIVE-04', 'IM-LIVE-05', 'IM-LIVE-06', 'IM-LIVE-07']) {
-    const pngs = listSlidePngs(path.join(rendersRoot, cid), 'pptx-s');
-    if (pngs[0]) matrixCells.push({ pngPath: pngs[0] });
-    if (pngs[1]) matrixCells.push({ pngPath: pngs[1] });
-    if ((cid === 'IM-LIVE-05' || cid === 'IM-LIVE-07') && pngs[pngs.length - 2]) {
-      matrixCells.push({ pngPath: pngs[pngs.length - 2] });
+  if (isV25) {
+    const matrixTargets: Array<[string, string[]]> = [
+      ['IM-LIVE-02', ['summary', 'hqOccupancy', 'hqCostCompare']],
+      ['IM-LIVE-03', ['cover', 'summary', 'devParcel']],
+      ['IM-LIVE-04', ['summary', 'location', 'hotelOps']],
+      ['IM-LIVE-05', ['summary', 'rentRoll', 'tradingValueAdd']],
+      ['IM-LIVE-06', ['summary', 'rentRoll', 'yieldFormula']],
+      ['IM-LIVE-07', ['cover', 'summary', 'rentRoll']],
+    ];
+    for (const [cid, keys] of matrixTargets) {
+      const pngs = listSlidePngs(path.join(rendersRoot, cid), 'pptx-s');
+      const rec = recByVariant.get(cid);
+      for (let i = 0; i < keys.length; i++) {
+        const idx = findSlideIndex(rec, keys[i], i);
+        if (pngs[idx]) matrixCells.push({ pngPath: pngs[idx] });
+      }
+    }
+  } else {
+    for (const cid of ['IM-LIVE-02', 'IM-LIVE-03', 'IM-LIVE-04', 'IM-LIVE-05', 'IM-LIVE-06', 'IM-LIVE-07']) {
+      const pngs = listSlidePngs(path.join(rendersRoot, cid), 'pptx-s');
+      if (pngs[0]) matrixCells.push({ pngPath: pngs[0] });
+      if (pngs[1]) matrixCells.push({ pngPath: pngs[1] });
+      if ((cid === 'IM-LIVE-05' || cid === 'IM-LIVE-07') && pngs[pngs.length - 2]) {
+        matrixCells.push({ pngPath: pngs[pngs.length - 2] });
+      }
     }
   }
   const sheetMatrixPath = path.join(packDir, 'contact-sheet-im-posture-matrix.png');
@@ -113,26 +154,52 @@ async function main(): Promise<void> {
   });
 
   // 3) Contact Sheet 3: Dual-Channel Parity (PPTX COM left vs Vector PDF right)
-  const parityPairs: Array<[string, number]> = [
-    ['IM-LIVE-02', 0], // heritage_comfort serif cover
-    ['IM-LIVE-02', 1], // heritage_comfort serif summary
-    ['IM-LIVE-06', 1], // sovereign_dark_prestige dark summary
-    ['IM-LIVE-08__swiss_minimal_modern', 1], // swiss minimal hairline summary
-    ['IM-LIVE-08__editorial_monograph', 0], // editorial monograph cover
-    ['IM-LIVE-04', 1], // editorial monograph operating summary
-    ['IM-LIVE-05', 5], // deal_sheet_compact A26 market comps
-    ['IM-LIVE-08', 5], // 18-row rent roll page 1
-    ['IM-LIVE-08', 6], // 18-row rent roll page 2
-    ['IM-LIVE-01', 6], // yield formula & sensitivity
-  ];
   const parityCells: Array<{ pngPath: string }> = [];
-  for (const [vk, sIdx] of parityPairs) {
-    const pptxPngs = listSlidePngs(path.join(rendersRoot, vk), 'pptx-s');
-    const pdfPngs = listSlidePngs(path.join(rendersRoot, vk), 'pdf-s');
-    const p = pptxPngs[sIdx] ?? pptxPngs[1] ?? pptxPngs[0];
-    const h = pdfPngs[sIdx] ?? pdfPngs[1] ?? pdfPngs[0];
-    if (p && h) {
-      parityCells.push({ pngPath: p }, { pngPath: h });
+  if (isV25) {
+    const v25Pairs: Array<[string, string, number]> = [
+      ['IM-LIVE-01', 'rentRoll', 5],
+      ['IM-LIVE-02', 'hqOccupancy', 5],
+      ['IM-LIVE-02', 'hqCostCompare', 6],
+      ['IM-LIVE-03', 'devParcel', 5],
+      ['IM-LIVE-04', 'hotelOps', 5],
+      ['IM-LIVE-05', 'tradingValueAdd', 6],
+      ['IM-LIVE-06', 'yieldFormula', 6],
+      ['IM-LIVE-07', 'rentRoll', 5],
+      ['IM-LIVE-08__editorial_monograph', 'cover', 0],
+      ['IM-LIVE-01', 'yieldFormula', 6],
+    ];
+    for (const [vk, dataKey, fallbackIdx] of v25Pairs) {
+      const rec = recByVariant.get(vk);
+      const sIdx = findSlideIndex(rec, dataKey, fallbackIdx);
+      const pptxPngs = listSlidePngs(path.join(rendersRoot, vk), 'pptx-s');
+      const pdfPngs = listSlidePngs(path.join(rendersRoot, vk), 'pdf-s');
+      const p = pptxPngs[sIdx] ?? pptxPngs[1] ?? pptxPngs[0];
+      const h = pdfPngs[sIdx] ?? pdfPngs[1] ?? pdfPngs[0];
+      if (p && h) {
+        parityCells.push({ pngPath: p }, { pngPath: h });
+      }
+    }
+  } else {
+    const parityPairs: Array<[string, number]> = [
+      ['IM-LIVE-02', 0], // heritage_comfort serif cover
+      ['IM-LIVE-02', 1], // heritage_comfort serif summary
+      ['IM-LIVE-06', 1], // sovereign_dark_prestige dark summary
+      ['IM-LIVE-08__swiss_minimal_modern', 1], // swiss minimal hairline summary
+      ['IM-LIVE-08__editorial_monograph', 0], // editorial monograph cover
+      ['IM-LIVE-04', 1], // editorial monograph operating summary
+      ['IM-LIVE-05', 5], // deal_sheet_compact A26 market comps
+      ['IM-LIVE-08', 5], // 18-row rent roll page 1
+      ['IM-LIVE-08', 6], // 18-row rent roll page 2
+      ['IM-LIVE-01', 6], // yield formula & sensitivity
+    ];
+    for (const [vk, sIdx] of parityPairs) {
+      const pptxPngs = listSlidePngs(path.join(rendersRoot, vk), 'pptx-s');
+      const pdfPngs = listSlidePngs(path.join(rendersRoot, vk), 'pdf-s');
+      const p = pptxPngs[sIdx] ?? pptxPngs[1] ?? pptxPngs[0];
+      const h = pdfPngs[sIdx] ?? pdfPngs[1] ?? pdfPngs[0];
+      if (p && h) {
+        parityCells.push({ pngPath: p }, { pngPath: h });
+      }
     }
   }
   const sheetParityPath = path.join(packDir, 'contact-sheet-im-dual-parity.png');
@@ -148,6 +215,7 @@ async function main(): Promise<void> {
   // 4) Evidence Bundle, Prompts & Manifest
   const bundleMd = buildImV2EvidenceBundleMarkdown({
     evaluatedBuild,
+    layoutProfile,
     cases: dataset.cases,
     l0Report,
   });
@@ -159,7 +227,7 @@ async function main(): Promise<void> {
   ];
 
   for (const provider of FRONTIER_PROVIDERS) {
-    const pText = buildImV2ProviderPrompt(provider, evaluatedBuild);
+    const pText = buildImV2ProviderPrompt(provider, evaluatedBuild, layoutProfile);
     const pPath = path.join(promptsDir, `${provider}.md`);
     fs.writeFileSync(pPath, pText, 'utf8');
     writtenFiles.push({ where: `prompts/${provider}.md`, absPath: pPath, text: pText });
@@ -167,6 +235,7 @@ async function main(): Promise<void> {
 
   const manifest = {
     schemaVersion: 'cre-im-v2-council-pack/1.0',
+    layoutProfile,
     evaluatedBuild,
     generatedAt: new Date().toISOString(),
     caseIds: dataset.cases.map((c) => c.caseId),
@@ -190,7 +259,9 @@ async function main(): Promise<void> {
     rootDir,
     packDir,
     writtenFiles,
-    extraNeedles: KNOWN_REAL_GOLDEN_NEEDLES,
+    extraNeedles: isV25
+      ? [...KNOWN_REAL_GOLDEN_NEEDLES, ...Object.values(R12_PRIVATE_MEMO_CANARY)]
+      : KNOWN_REAL_GOLDEN_NEEDLES,
   });
   if (!egressAudit.passed) {
     for (const h of egressAudit.hits) {
@@ -199,7 +270,7 @@ async function main(): Promise<void> {
     throw new Error(`CC-05 Final Egress Audit FAILED (${egressAudit.hits.length} hits)`);
   }
 
-  console.log(`✅ IM-V2 Smart Council Pack 생성 및 EGRESS_AUDIT PASS (0 hits)!`);
+  console.log(`✅ IM-${isV25 ? 'V25' : 'V2'} Smart Council Pack 생성 및 EGRESS_AUDIT PASS (0 hits)!`);
   console.log(`  - Pack Dir: ${packDir}`);
   console.log(`  - Story Sheet: ${storyRes.cellCount} cells (960x540)`);
   console.log(`  - Matrix Sheet: ${matrixRes.cellCount} cells (960x540)`);

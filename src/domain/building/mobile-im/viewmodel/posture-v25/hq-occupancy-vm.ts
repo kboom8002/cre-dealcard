@@ -67,31 +67,31 @@ export function classifyHqHandoverBucket(row: Record<string, any>): {
   label: string;
 } {
   const explicit = str(row.handover_status ?? row.handoverStatus);
-  if (explicit === 'vacated') return { bucket: 'vacated', label: '인도 완료 (공실)' };
-  if (explicit === 'written_agreement') return { bucket: 'written_agreement', label: '명도 합의 완료' };
-  if (explicit === 'occupied_negotiating') return { bucket: 'occupied_negotiating', label: '점유 중 (인도 협의)' };
-  if (explicit === 'unverified') return { bucket: 'unverified', label: '인도 조건 확인 전' };
+  if (explicit === 'vacated') return { bucket: 'vacated', label: '인도 완료' };
+  if (explicit === 'written_agreement') return { bucket: 'written_agreement', label: '서면 합의' };
+  if (explicit === 'occupied_negotiating') return { bucket: 'occupied_negotiating', label: '점유 협의' };
+  if (explicit === 'unverified') return { bucket: 'unverified', label: '확인 전' };
 
   const combined = [row.handover_basis, row.handoverBasis, row.lease_state, row.leaseState, row.note, row.notes, row.tenant_name, row.tenantName]
     .map(str)
     .join(' ');
   const isOwnerUse = /자가\s*사용/.test(combined);
   if (AGREEMENT_RE.test(combined)) {
-    return { bucket: 'written_agreement', label: '서면 합의 확인' };
+    return { bucket: 'written_agreement', label: '서면 합의' };
   }
   if (VACATED_RE.test(combined) && !NEGOTIATING_RE.test(combined)) {
-    return { bucket: 'vacated', label: '인도 완료 (공실)' };
+    return { bucket: 'vacated', label: '인도 완료' };
   }
   if (row.is_vacant === true && !isOwnerUse && !str(row.tenant_name ?? row.tenantName)) {
-    return { bucket: 'vacated', label: '인도 완료 (공실)' };
+    return { bucket: 'vacated', label: '인도 완료' };
   }
   if (isOwnerUse) {
-    return { bucket: 'occupied_negotiating', label: '매도인 사용 중 · 일정 협의' };
+    return { bucket: 'occupied_negotiating', label: '매도인 점유(협의)' };
   }
   if (NEGOTIATING_RE.test(combined) || (Number(row.rent_manwon ?? row.monthly_rent_manwon ?? 0) > 0)) {
-    return { bucket: 'occupied_negotiating', label: '임차 점유 중 (협의)' };
+    return { bucket: 'occupied_negotiating', label: '임차 점유(협의)' };
   }
-  return { bucket: 'unverified', label: '확인 전 (실사 필요)' };
+  return { bucket: 'unverified', label: '확인 전' };
 }
 
 export function buildHqOccupancyVm(params: {
@@ -136,12 +136,12 @@ export function buildHqOccupancyVm(params: {
       const customPlan = str(r.hq_plan ?? r.usage_plan);
       const defaultPlan =
         cls.bucket === 'vacated' || cls.bucket === 'written_agreement'
-          ? '사옥 즉시 사용 후보'
+          ? '사옥 즉시 활용'
           : cls.bucket === 'occupied_negotiating'
             ? /임대|임차/.test(cls.label)
-              ? '만기·명도 후 사옥 전환'
-              : '잔금 일정 맞춰 명도 협의'
-            : '점유 관계 확인 후 결정';
+              ? '명도 후 전환'
+              : '잔금 일정 협의'
+            : '실사 후 확정';
 
       sourceRows.push({
         floor,

@@ -249,6 +249,7 @@ function normalizeSpan(s: string): string {
 
 export function buildImV2EvidenceBundleMarkdown(opts: {
   evaluatedBuild: string;
+  layoutProfile?: 'v2.0' | 'v2.5';
   cases: ReadonlyArray<{
     caseId: string;
     variantKey: string;
@@ -268,13 +269,20 @@ export function buildImV2EvidenceBundleMarkdown(opts: {
   }>;
   l0Report?: ImV2L0Report | null;
 }): string {
+  const isV25 = opts.layoutProfile === 'v2.5';
   const lines: string[] = [
-    `# IM Co-Evolution v2 — External Frontier Council Evidence Bundle`,
+    `# IM Co-Evolution ${isV25 ? 'v2.5 (R12 · 5대 포스처 심화)' : 'v2'} — External Frontier Council Evidence Bundle`,
     ``,
     `- **Build**: \`${opts.evaluatedBuild}\``,
+    `- **Layout Profile**: \`${opts.layoutProfile ?? 'v2.0'}\``,
     `- **Generated At**: ${new Date().toISOString()}`,
     `- **Privacy Policy**: 100% Synthetic Cold Holdouts (\`CC-05\` Egress Audited, Zero Real Property / Zero PII)`,
     `- **Fonts**: Native OOXML Embedded \`.fntdata\` (PPTX) + Embedded \`.woff2\` (Vector PDF)`,
+    ...(isV25
+      ? [
+          `- **R12 v2.5 Focus**: 임대형 하단 임대안정성 패널(\`A24\`) · 전층 공실 좌우 분할(\`A23\`) · 사옥 점유/자가vs임차(\`A28\`/\`A23\`) · 개발 필지/제84조(\`A29\`) · 매매 실거래/호가 분리(\`A26\`) · 운영 숙박 KPI(\`A30\`) 검증`,
+        ]
+      : []),
     ``,
   ];
 
@@ -320,16 +328,23 @@ export function buildImV2EvidenceBundleMarkdown(opts: {
 export function buildImV2ProviderPrompt(
   provider: FrontierProvider,
   evaluatedBuild: string,
+  layoutProfile: 'v2.0' | 'v2.5' = 'v2.0',
 ): string {
   const role = IM_V2_FRONTIER_ROLES[provider];
+  const isV25 = layoutProfile === 'v2.5';
   return [
-    `# CREDEAL IM Co-Evolution v2 Frontier Audit — ${role.labelKo}`,
+    `# CREDEAL IM Co-Evolution ${isV25 ? 'v2.5 (R12)' : 'v2'} Frontier Audit — ${role.labelKo}`,
     ``,
     `당신은 **${role.labelKo}** (${provider.toUpperCase()}) 역할을 수행합니다.`,
     `첨부된 \`im-evidence-bundle.md\`와 3장의 고해상도 인화지(\`contact-sheet-im-story-deck.png\`, \`contact-sheet-im-posture-matrix.png\`, \`contact-sheet-im-dual-parity.png\`)를 정밀 검수하고, **JSON 객체 하나만** 출력하세요.`,
     ``,
     `## 심사 초점`,
     `- ${role.focus}`,
+    ...(isV25
+      ? [
+          `- [R12 v2.5 5대 포스처 심화 확인] 사옥(\`A28\`·\`A23 hqCostCompare\`), 개발(\`A29\` 제84조·3필지), 매매(\`A26\` 실거래·호가 분리), 운영(\`A30\` 숙박 KPI), 전층 공실(\`A23\` 좌우 분할)의 실수·미입력 차단, 가독성 및 PPTX↔PDF 정합성을 중점 심사하세요.`,
+        ]
+      : []),
     ``,
     `## 평가 축 (1.0 ~ 5.0점)`,
     ...IM_V2_ASPECTS.map((a) => `- \`${a.id}\`: ${a.label} — ${a.desc}`),

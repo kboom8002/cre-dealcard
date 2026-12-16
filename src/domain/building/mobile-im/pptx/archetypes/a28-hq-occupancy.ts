@@ -37,7 +37,7 @@ export function buildA28HqOccupancy(input: ArchetypeInput): ArchetypeOutput {
     return { slide, warnings };
   }
 
-  const cardBg = isDark ? (edSpec.surfaceHex || '141D2E') : C.white;
+  const cardBg = isDark ? (edSpec.surfaceHex || '141D2E') : (edSpec.surfaceHex || C.bg || 'FFFFFF');
   const softBg = isDark ? '18243E' : C.tint;
   const gutterV = 0.16;
 
@@ -146,7 +146,7 @@ export function buildA28HqOccupancy(input: ArchetypeInput): ArchetypeOutput {
     text,
     options: {
       fill: { color: edSpec.tableHeaderBg || C.navy || '132A3A' },
-      color: edSpec.tableHeaderFg || C.white || 'FFFFFF',
+      color: edSpec.tableHeaderFg || 'FFFFFF',
       fontSize: 9.2,
       bold: true,
       fontFace: KR,
@@ -162,7 +162,7 @@ export function buildA28HqOccupancy(input: ArchetypeInput): ArchetypeOutput {
   const tableRows: any[][] = [headers.map(headerCellOpts)];
 
   displayRows.forEach((r, idx) => {
-    const bg = idx % 2 === 0 ? (edSpec.tableOddRowBg || C.white) : (edSpec.tableEvenRowBg || C.tint);
+    const bg = idx % 2 === 0 ? (edSpec.tableEvenRowBg || cardBg) : (edSpec.tableOddRowBg || C.tint);
     const isConfirmed = r.bucket === 'vacated' || r.bucket === 'written_agreement';
     const cells = [r.floor, r.use, r.areaDisplay, r.handoverLabel, r.planLabel];
     tableRows.push(

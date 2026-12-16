@@ -122,6 +122,9 @@ export function buildDevLandParcelVm(params: {
     if (art84.rule === 'article84_weighted_under_limit' && art84.weightedBcrPct != null && art84.weightedFarPct != null) {
       ordinanceVal = `${art84.weightedBcrPct}% / ${art84.weightedFarPct}% (가중)`;
       ordinanceSub = `국토계획법 제84조 가중평균 · 인허가 확인 필요`;
+    } else if (art84.rule === 'article84_weighted_under_limit') {
+      ordinanceVal = '면적 가중평균 적용 대상';
+      ordinanceSub = `국토계획법 제84조(${art84.limitThresholdSqm}㎡ 이하) · 관할 조례·인허가 확인 필요`;
     } else if (art84.rule === 'article84_green_separate') {
       ordinanceVal = '구역별 분리 적용 (녹지 특칙)';
       ordinanceSub = '녹지지역 혼재 · 단일 가중평균 미적용 (인허가 확인 필요)';
@@ -251,7 +254,7 @@ export function buildDevLandParcelVm(params: {
   const rawOtherLaws = str(params.otherLawsText);
   const permitHit = /토지거래허가/.test(rawOtherLaws);
   const districtHit = /지구단위/.test(rawOtherLaws);
-  const otherLawsNote = rawOtherLaws && !/^미조회/.test(rawOtherLaws)
+  const otherLawsNote = rawOtherLaws && !/미조회/.test(rawOtherLaws)
     ? `토지이용규제: ${rawOtherLaws.slice(0, 88)}`
     : null;
 
@@ -271,13 +274,23 @@ export function buildDevLandParcelVm(params: {
 
   const mode: 'numeric' | 'verification' = hasPlannedScale ? 'numeric' : 'verification';
 
+  const article84Summary = art84
+    ? `개발 규모 검토(국토계획법 제84조 · 기준 ${art84.limitThresholdSqm}㎡): ${
+        art84.rule === 'article84_weighted_under_limit'
+          ? '혼재 구역 가중평균 적용 대상 — 건축제한은 최대면적 용도지역 기준 적용'
+          : art84.rule === 'article84_green_separate'
+            ? '녹지지역 혼재로 각 구역별 건폐·용적률 분리 검토'
+            : '최소 구획 기준 초과로 각 용도지역별 건폐·용적률 분리 검토'
+      }`
+    : null;
+
   return {
     mode,
     kpis: [kpi1, kpi2, kpi3, kpi4],
     parcels,
     parcelHeaderNote,
     parcelSumMismatchNote,
-    article84Summary: art84?.summary ?? null,
+    article84Summary,
     otherLawsNote,
     checklistRows,
     legalNotice: POSTURE_LEGAL_ONE_LINERS.development[mode],

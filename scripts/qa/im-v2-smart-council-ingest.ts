@@ -43,18 +43,19 @@ function loadInboxReplies(inboxDir: string): Partial<Record<FrontierProvider, st
 }
 
 async function main(): Promise<void> {
+  const isV25 = process.argv.includes('--v25') || process.argv.includes('--profile=v2.5');
   const cwd = process.cwd();
   const councilDir = path.join(cwd, '.data', 'qa-council');
-  const inboxDir = path.join(councilDir, 'im-v2-inbox');
-  const manifestPath = path.join(councilDir, 'im-v2-pack', 'pack-manifest.json');
-  const datasetPath = path.join(cwd, '.data', 'qa-im-v2', 'im-v2-dataset.json');
+  const inboxDir = path.join(councilDir, isV25 ? 'im-v25-inbox' : 'im-v2-inbox');
+  const manifestPath = path.join(councilDir, isV25 ? 'im-v25-pack' : 'im-v2-pack', 'pack-manifest.json');
+  const datasetPath = path.join(cwd, '.data', isV25 ? 'qa-im-v25' : 'qa-im-v2', 'im-v2-dataset.json');
   fs.mkdirSync(inboxDir, { recursive: true });
 
   if (!fs.existsSync(datasetPath)) {
-    throw new Error(`${datasetPath} 없음 — 먼저 npm run qa:im-v2:generate 실행 필요`);
+    throw new Error(`${datasetPath} 없음 — 먼저 npm run ${isV25 ? 'qa:im-v25:generate' : 'qa:im-v2:generate'} 실행 필요`);
   }
 
-  let evaluatedBuild = 'cre-im-v2-latest';
+  let evaluatedBuild = isV25 ? 'cre-im-v25-latest' : 'cre-im-v2-latest';
   if (fs.existsSync(manifestPath)) {
     try {
       const mf = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as { evaluatedBuild?: string };
@@ -67,7 +68,7 @@ async function main(): Promise<void> {
   const rawReplies = loadInboxReplies(inboxDir);
   if (Object.keys(rawReplies).length === 0) {
     console.error(
-      `수거된 응답이 없습니다. .data/qa-council/im-v2-inbox/{claude,chatgpt,gemini}.json 에 응답을 저장한 뒤 실행하세요.`,
+      `수거된 응답이 없습니다. ${path.relative(cwd, inboxDir).replace(/\\/g, '/')}/{claude,chatgpt,gemini}.json 에 응답을 저장한 뒤 실행하세요.`,
     );
     process.exit(1);
   }
@@ -81,12 +82,12 @@ async function main(): Promise<void> {
     builderProvider: 'gemini',
   });
 
-  const outJson = path.join(councilDir, 'im-v2-council-latest.json');
-  const outMd = path.join(councilDir, 'IM_V2_COUNCIL_REPORT.md');
+  const outJson = path.join(councilDir, isV25 ? 'im-v25-council-latest.json' : 'im-v2-council-latest.json');
+  const outMd = path.join(councilDir, isV25 ? 'IM_V25_COUNCIL_REPORT.md' : 'IM_V2_COUNCIL_REPORT.md');
   fs.writeFileSync(outJson, JSON.stringify(report, null, 2), 'utf8');
   fs.writeFileSync(outMd, renderImV2CouncilMarkdown(report), 'utf8');
 
-  console.log(`✅ IM-V2 Smart Council 합의 리포트 완료!`);
+  console.log(`✅ IM-${isV25 ? 'V25' : 'V2'} Smart Council 합의 리포트 완료!`);
   console.log(`  - 정족수 평균: ${report.overallQuorumMean ?? 'N/A'} / 5.00`);
   console.log(
     `  - Tier A=${report.tierAActions.length}건 · Tier B=${report.tierBActions.length}건 · Tier C=${report.tierCHumanChoices.length}건`,

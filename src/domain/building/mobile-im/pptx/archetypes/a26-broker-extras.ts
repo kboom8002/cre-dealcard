@@ -428,8 +428,9 @@ function renderValueAdd(slide: Slide, data: Record<string, any>): void {
   const vm = data.v25TradingValueAdd as TradingValueAddVm | undefined;
   if (!vm) return;
 
-  const isDark = L.getEditionSpec().isDarkCanvas;
-  const cardBg = isDark ? (L.getEditionSpec().surfaceHex || '141D2E') : C.white;
+  const edSpecVA = L.getEditionSpec();
+  const isDark = edSpecVA.isDarkCanvas;
+  const cardBg = isDark ? (edSpecVA.surfaceHex || '141D2E') : (edSpecVA.surfaceHex || C.bg || 'FFFFFF');
   const softBg = isDark ? '18243E' : C.tint;
   const halfW = Number(((CW - 0.24) / 2).toFixed(2));
   const rx = Number((M + halfW + 0.24).toFixed(2));
@@ -502,7 +503,7 @@ function renderValueAdd(slide: Slide, data: Record<string, any>): void {
     fill: { color: softBg }, line: { color: C.line, width: 0.7 },
   });
   slide.addShape('rect', { x: rx, y: 1.50, w: halfW, h: 0.04, fill: { color: C.slate } });
-  slide.addText('밸류업 물리 · 법적 실사 검토', {
+  slide.addText('가치개선 물리 · 법적 실사 검토', {
     x: rx + 0.16, y: 1.60, w: halfW - 0.32, h: 0.24,
     fontFace: KR, fontSize: 10.2, bold: true, color: C.ink, margin: 0,
   });

@@ -75,7 +75,6 @@ export function buildHotelOpsVm(params: {
 
   const src = str(params.opsSource ?? be.hotel_ops_source) || '운영사·중개인 제공 (미검증)';
   const period = str(params.opsPeriod ?? be.hotel_ops_period) || '기준 기간 확인 필요';
-  const srcPeriod = `${src} · ${period}`;
 
   const pricePerRoomKrw = rooms != null && params.askingPriceKrw > 0 ? Math.round(params.askingPriceKrw / rooms) : null;
   const monthlyRevPerRoomKrw =
@@ -95,24 +94,27 @@ export function buildHotelOpsVm(params: {
     {
       label: '평균 가동률 (OCC)',
       value: occ != null ? `${occ.toFixed(1)}%` : soldZero ? '0% (판매 실적 확인)' : '결산 자료 확인 필요',
-      sourceAndPeriod: occ != null ? srcPeriod : '월별 객실 판매 내역 요청',
+      sourceAndPeriod: occ != null ? `가동률 · ${src}` : '월별 객실 판매 내역 요청',
     },
     {
       label: '평균 객실요금 (ADR)',
       value: adr != null ? `${Math.round(adr).toLocaleString('ko-KR')}원` : '결산 자료 확인 필요',
-      sourceAndPeriod: adr != null ? srcPeriod : 'OTA·직판 정산서 확인',
+      sourceAndPeriod: adr != null ? `조사 기간: ${period}` : 'OTA·직판 정산서 확인',
     },
     {
-      label: '객실당 월평균 매출 (RevPAR)',
+      label: '객실당 월평균 매출',
       value:
         monthlyRevPerRoomKrw != null
-          ? revpar != null
-            ? `월 ${Math.round(monthlyRevPerRoomKrw / 10_000).toLocaleString('ko-KR')}만 (RevPAR ${Math.round(revpar).toLocaleString('ko-KR')}원)`
-            : `월 ${Math.round(monthlyRevPerRoomKrw / 10_000).toLocaleString('ko-KR')}만 원`
+          ? `월 ${Math.round(monthlyRevPerRoomKrw / 10_000).toLocaleString('ko-KR')}만 원`
           : revpar != null
             ? `RevPAR ${Math.round(revpar).toLocaleString('ko-KR')}원`
             : '손익 자료 확인 후 산정',
-      sourceAndPeriod: monthlyRevPerRoomKrw != null || revpar != null ? srcPeriod : '세무 신고·결산서 대조 필요',
+      sourceAndPeriod:
+        monthlyRevPerRoomKrw != null && revpar != null
+          ? `RevPAR ${Math.round(revpar).toLocaleString('ko-KR')}원 · 결산 환산`
+          : monthlyRevPerRoomKrw != null || revpar != null
+            ? `결산 기준 · ${period}`
+            : '세무 신고·결산서 대조 필요',
       accent: Boolean(monthlyRevPerRoomKrw != null || revpar != null),
     },
   ];

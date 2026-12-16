@@ -147,8 +147,9 @@ function renderReportMarkdown(report: ImV2DualAuditReport): string {
 }
 
 async function main(): Promise<void> {
+  const isV25 = process.argv.includes('--v25') || process.argv.includes('--profile=v2.5');
   const rootDir = process.cwd();
-  const baseDir = path.join(rootDir, '.data', 'qa-im-v2');
+  const baseDir = path.join(rootDir, '.data', isV25 ? 'qa-im-v25' : 'qa-im-v2');
   const datasetPath = path.join(baseDir, 'im-v2-dataset.json');
   if (!fs.existsSync(datasetPath)) {
     throw new Error(`${datasetPath} 없음 — 먼저 npm run qa:im-v2:generate 실행 필요`);

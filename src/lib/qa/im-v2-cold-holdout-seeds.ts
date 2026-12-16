@@ -1165,16 +1165,88 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
 
 export const ALL_EDITORIAL_EDITIONS: readonly EditorialEditionId[] = EDITORIAL_EDITION_IDS;
 
+export const R12_PRIVATE_MEMO_CANARY = {
+  sell_reason: 'R12_PRIVATE_CANARY_SELL_REASON',
+  price_flexibility: 'R12_PRIVATE_CANARY_FLEX',
+} as const;
+
+function applyV25HoldoutOverlay(seed: ImV2HoldoutCaseSpec, body: Record<string, any>): Record<string, any> {
+  const nextBody: Record<string, any> = {
+    ...body,
+    broker_extras: {
+      ...(body.broker_extras ?? {}),
+      layout_profile: 'v2.5' as const,
+    },
+  };
+
+  if (seed.caseId === 'IM-LIVE-01' && Array.isArray(nextBody.floor_leases)) {
+    nextBody.floor_leases = nextBody.floor_leases.map((row: Record<string, any>, idx: number) => {
+      if (idx === 1) return { ...row, lease_start: '2021.03' };
+      if (idx === 2) return { ...row, lease_start: '2022.06' };
+      return row;
+    });
+  } else if (seed.caseId === 'IM-LIVE-02') {
+    nextBody.broker_extras = {
+      ...nextBody.broker_extras,
+      hq_handover_note: '잔금일 기준 매도인 전 층 일괄 인도 협의 가능(세부 일정 특약 확정)',
+      hq_signage_note: '전면부 파사드 간판 및 건물 명칭 병기 가능 여부 매도인 협의',
+      hq_benchmark_rent_per_py_manwon: 12,
+      hq_benchmark_source: '미래밸리 인근 중형 오피스 임대 호가(가상)',
+      hq_benchmark_as_of: '2026.12',
+      private_broker_memo: { ...R12_PRIVATE_MEMO_CANARY },
+    };
+  } else if (seed.caseId === 'IM-LIVE-03') {
+    nextBody.broker_extras = {
+      ...nextBody.broker_extras,
+      planned_far_pct: 320,
+      bulk_sale_confirmed: true,
+      eviction_responsibility: '매도인 잔금 전 명도 조건(세부 합의서 실사 확인)',
+      road_share_included_in_price: true,
+    };
+  } else if (seed.caseId === 'IM-LIVE-04') {
+    nextBody.broker_extras = {
+      ...nextBody.broker_extras,
+      lodging_license_type: '일반숙박업',
+      operating_structure: '위탁',
+      management_contract_remaining: '잔여 3년(협의 해지 조건 실사 확인)',
+      ffe_employment_note: '집기·비품(FF&E) 일괄 승계 및 직원 승계 조건 실사 확인',
+      hotel_ops_source: '운영사 제출 최근 12개월 결산(가상)',
+      hotel_ops_period: '2025.12~2026.11',
+      gop_definition_confirmed: true,
+      room_mix_note: '스탠다드 32실 · 디럭스 12실 · 스위트 4실',
+      last_renovation_year: 2024,
+    };
+  } else if (seed.caseId === 'IM-LIVE-05') {
+    nextBody.broker_extras = {
+      ...nextBody.broker_extras,
+      eviction_note: '주요 임차인 잔여 만기 2027~2029년 분산 · 갱신 시 명도 협의 검토',
+      seismic_confirmed: true,
+    };
+  } else if (seed.caseId === 'IM-LIVE-06') {
+    nextBody.broker_extras = {
+      ...nextBody.broker_extras,
+      vacancy_reason: '기존 사옥 임차인 이전 완료에 따른 전 층 명도',
+      vacancy_since: '2026.09',
+    };
+  }
+
+  return nextBody;
+}
+
 export function buildSyntheticMobileImInput(
   seed: ImV2HoldoutCaseSpec,
   opts?: {
     editionOverride?: EditorialEditionId;
     syntheticPhotosDataUris?: { exteriorDataUri: string; interiorDataUri: string };
+    layoutProfile?: 'v2.0' | 'v2.5';
   },
 ): MobileImPptxInput {
   const edition = opts?.editionOverride ?? seed.editorialEdition;
-  const body = seed.buildBody();
+  let body = seed.buildBody();
   body.editorialEdition = edition;
+  if (opts?.layoutProfile === 'v2.5') {
+    body = applyV25HoldoutOverlay(seed, body);
+  }
 
   if (!seed.isBlind && opts?.syntheticPhotosDataUris) {
     body.photos_v2 =

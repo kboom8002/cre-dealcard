@@ -38,6 +38,7 @@ export interface ImV2GeneratedCaseRecord {
   caseId: string;
   variantKey: string;
   posture: string;
+  layoutProfile?: 'v2.0' | 'v2.5';
   editorialEdition: EditorialEditionId;
   titleKo: string;
   notes: string;
@@ -47,6 +48,7 @@ export interface ImV2GeneratedCaseRecord {
   pptxSizeBytes: number;
   pptxSlideCount: number;
   htmlSlideCount: number;
+  slideDataKeys?: string[];
   embeddedFontFamilies: string[];
   pptxSlideTexts: string[];
   htmlSlideTexts: string[];
@@ -64,6 +66,7 @@ export interface ImV2GeneratedCaseRecord {
 
 export interface ImV2ShowcaseDataset {
   schemaVersion: 'cre-im-v2-dataset/1.0';
+  layoutProfile?: 'v2.0' | 'v2.5';
   generatedAt: string;
   mode: 'offline-deterministic' | 'live-llm';
   cases: ImV2GeneratedCaseRecord[];
@@ -180,12 +183,14 @@ async function renderOneVariant(
   htmlOutDir: string,
   photos: { exteriorDataUri: string; interiorDataUri: string },
   includeCopySamples: boolean,
+  layoutProfile: 'v2.0' | 'v2.5',
 ): Promise<ImV2GeneratedCaseRecord> {
   resetOfflineGuardLog();
   setOfflineEnrichment(seed.offlineEnrichment ?? null);
   const input = buildSyntheticMobileImInput(seed, {
     editionOverride: edition,
     syntheticPhotosDataUris: photos,
+    layoutProfile,
   });
 
   const renderer = new MobileImPptxRenderer();
@@ -194,6 +199,7 @@ async function renderOneVariant(
   const deck = await renderer.prepareDeck(input);
   await resolveDeckVisualAssetsForPdf(deck);
   const html = await renderPreparedDeckToVectorHtml(deck, { embedFonts: true });
+  const slideDataKeys = deck.sequence.map((s) => s.dataKey);
 
   const pptxPath = path.join(pptxOutDir, `${variantKey}.pptx`);
   const htmlPath = path.join(htmlOutDir, `${variantKey}.html`);
@@ -240,6 +246,7 @@ async function renderOneVariant(
     caseId: seed.caseId,
     variantKey,
     posture: seed.posture,
+    layoutProfile,
     editorialEdition: edition,
     titleKo: seed.titleKo,
     notes: seed.notes,
@@ -249,6 +256,7 @@ async function renderOneVariant(
     pptxSizeBytes: pptxOut.fileSizeBytes,
     pptxSlideCount: pptxOut.slideCount,
     htmlSlideCount: htmlInfo.slideTexts.length,
+    slideDataKeys,
     embeddedFontFamilies,
     pptxSlideTexts,
     htmlSlideTexts: htmlInfo.slideTexts,
@@ -262,8 +270,10 @@ async function renderOneVariant(
 
 async function main(): Promise<void> {
   const isLiveLlm = process.argv.includes('--live-llm');
+  const isV25 = process.argv.includes('--v25') || process.argv.includes('--profile=v2.5');
+  const layoutProfile: 'v2.0' | 'v2.5' = isV25 ? 'v2.5' : 'v2.0';
   const rootDir = process.cwd();
-  const baseDir = path.join(rootDir, '.data', 'qa-im-v2');
+  const baseDir = path.join(rootDir, '.data', isV25 ? 'qa-im-v25' : 'qa-im-v2');
   const pptxDir = path.join(baseDir, 'pptx');
   const htmlDir = path.join(baseDir, 'html');
   const editionsPptxDir = path.join(baseDir, 'editions', 'pptx');
@@ -280,7 +290,7 @@ async function main(): Promise<void> {
   const editionVariants: ImV2GeneratedCaseRecord[] = [];
 
   for (const seed of IM_V2_COLD_HOLDOUT_SEEDS) {
-    console.log(`[IM-V2 Generate] ${seed.caseId} (${seed.posture} / ${seed.editorialEdition})...`);
+    console.log(`[IM-${isV25 ? 'V25' : 'V2'} Generate] ${seed.caseId} (${seed.posture} / ${seed.editorialEdition})...`);
     const rec = await renderOneVariant(
       seed,
       seed.caseId,
@@ -289,6 +299,7 @@ async function main(): Promise<void> {
       htmlDir,
       photos,
       seed.caseId === 'IM-LIVE-01',
+      layoutProfile,
     );
     cases.push(rec);
     console.log(
@@ -298,7 +309,7 @@ async function main(): Promise<void> {
     if (seed.showcaseAllSixEditions) {
       for (const ed of ALL_EDITORIAL_EDITIONS) {
         const vKey = `${seed.caseId}__${ed}`;
-        const vRec = await renderOneVariant(seed, vKey, ed, editionsPptxDir, editionsHtmlDir, photos, false);
+        const vRec = await renderOneVariant(seed, vKey, ed, editionsPptxDir, editionsHtmlDir, photos, false, layoutProfile);
         editionVariants.push(vRec);
       }
       console.log(`  -> 6 Editorial Edition variants rendered for ${seed.caseId}`);
@@ -307,6 +318,7 @@ async function main(): Promise<void> {
 
   const dataset: ImV2ShowcaseDataset = {
     schemaVersion: 'cre-im-v2-dataset/1.0',
+    layoutProfile,
     generatedAt: new Date().toISOString(),
     mode: isLiveLlm ? 'live-llm' : 'offline-deterministic',
     cases,

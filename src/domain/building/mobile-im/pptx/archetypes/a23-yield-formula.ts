@@ -159,7 +159,7 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
   const mxEarly = L.getMarginX();
   const cwEarly = L.getContentW();
   if (v25VacSplit) {
-    const cardBg = isDarkEarly ? (edSpecEarly.surfaceHex || '141D2E') : C.white;
+    const cardBg = isDarkEarly ? (edSpecEarly.surfaceHex || '141D2E') : (edSpecEarly.surfaceHex || C.bg || 'FFFFFF');
     const softBg = isDarkEarly ? '18243E' : C.tint;
     slide.addShape('rect', {
       x: mxEarly, y: 1.48, w: cwEarly, h: 0.72,
@@ -234,7 +234,7 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
   }
 
   if (v25HqCompare) {
-    const cardBg = isDarkEarly ? (edSpecEarly.surfaceHex || '141D2E') : C.white;
+    const cardBg = isDarkEarly ? (edSpecEarly.surfaceHex || '141D2E') : (edSpecEarly.surfaceHex || C.bg || 'FFFFFF');
     const softBg = isDarkEarly ? '18243E' : C.tint;
     slide.addShape('rect', {
       x: mxEarly, y: 1.48, w: cwEarly, h: 0.52,

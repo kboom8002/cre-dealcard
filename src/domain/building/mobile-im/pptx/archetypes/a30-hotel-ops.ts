@@ -31,7 +31,7 @@ export function buildA30HotelOps(input: ArchetypeInput): ArchetypeOutput {
     return { slide, warnings };
   }
 
-  const cardBg = isDark ? (edSpec.surfaceHex || '141D2E') : C.white;
+  const cardBg = isDark ? (edSpec.surfaceHex || '141D2E') : (edSpec.surfaceHex || C.bg || 'FFFFFF');
   const softBg = isDark ? '18243E' : C.tint;
 
   // ── 상단 4 KPI ──

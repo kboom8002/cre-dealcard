@@ -133,7 +133,7 @@ function buildBasicDeckSequence(input: DeckSequenceInput): SlideSpec[] {
         sequence.push({
           archetype: 'A26',
           kicker: 'VALUE-ADD & COMPS',
-          title: '가격 근거 및 밸류업 실사',
+          title: '가격 근거 및 가치개선 실사',
           dataKey: 'tradingValueAdd',
         });
       } else if (posture === 'operating') {

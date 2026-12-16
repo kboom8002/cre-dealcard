@@ -342,7 +342,7 @@ export function renderBrokerExtrasSlide(
         ${renderCompList('인근 매각 호가 (제시 기준 · 미거래)', vm.askingListings, '인근 유사 매물 호가 사례 미입력')}
       </div>
       <div class="v25-panel-card tint">
-        <div class="v25-panel-head">밸류업 물리 · 법적 실사 검토</div>
+        <div class="v25-panel-head">가치개선 물리 · 법적 실사 검토</div>
         <div class="v25-chk-list">
           ${vm.valueAddRows
             .slice(0, 4)

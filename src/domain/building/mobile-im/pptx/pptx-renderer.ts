@@ -2036,12 +2036,22 @@ export class MobileImPptxRenderer {
           Number(ssotC2.total_gross_area_sqm ?? enrichment?.buildingRegister?.totArea ?? input.building?.total_area_sqm ?? 0) || 0;
         const exclSqmC2 =
           Number(ssotC2.exclusive_area_sqm ?? enrichment?.buildingRegister?.exclusiveAreaSqm ?? 0) || null;
+        const fallbackParkingC2 = Number(ssotC2.parking_spaces ?? input.building?.parking_spaces ?? 0) || null;
+        const fallbackElevatorsC2 = Number(ssotC2.elevators ?? input.building?.elevators ?? 0) || null;
         const regC2 = enrichment?.buildingRegister
           ? {
               ...enrichment.buildingRegister,
+              parkingCount: enrichment.buildingRegister.parkingCount ?? fallbackParkingC2,
+              elevatorCount: enrichment.buildingRegister.elevatorCount ?? fallbackElevatorsC2,
+              mainPurpose: enrichment.buildingRegister.mainPurpose ?? (input.building?.asset_type || null),
               hasViolation: Boolean(input.hasViolation || enrichment.buildingRegister.hasViolation),
             }
-          : { hasViolation: Boolean(input.hasViolation) };
+          : {
+              parkingCount: fallbackParkingC2,
+              elevatorCount: fallbackElevatorsC2,
+              mainPurpose: input.building?.asset_type || null,
+              hasViolation: Boolean(input.hasViolation),
+            };
 
         if (posture === 'income') {
           if (
@@ -2067,10 +2077,10 @@ export class MobileImPptxRenderer {
               brokerExtras: brokerC2,
               expectedRentRoll: input.doc.body?.expected_rent_roll,
               rentRollMeta: input.doc.body?.rent_roll_meta ?? null,
-              parkingSummary: enrichment?.buildingRegister?.parkingCount
-                ? `총 ${enrichment.buildingRegister.parkingCount}대`
+              parkingSummary: regC2.parkingCount
+                ? `총 ${regC2.parkingCount}대`
                 : null,
-              elevatorCount: enrichment?.buildingRegister?.elevatorCount ?? null,
+              elevatorCount: regC2.elevatorCount ?? null,
             });
             if (vacSplitVm) {
               (dataMap['yieldFormula'] as any).v25VacancySplit = vacSplitVm;
@@ -2131,6 +2141,18 @@ export class MobileImPptxRenderer {
         );
 
         if (posture === 'development') {
+          const rawLandZoningShares = (dataMap['land'] as any)?.zoningShares;
+          const rawEnrichZoningShares = enrichment?.landUsePlan?.zoningShares;
+          const normalizedZoningSharesC2 =
+            Array.isArray(rawEnrichZoningShares) && rawEnrichZoningShares.length > 0
+              ? rawEnrichZoningShares.map((s: any) => ({
+                  zone: String(s.zoneName ?? s.zone ?? ''),
+                  areaSqm: s.areaSqm != null ? Number(s.areaSqm) : undefined,
+                  sharePct: Number(s.ratioPct ?? s.sharePct ?? 0) || 0,
+                }))
+              : Array.isArray(rawLandZoningShares)
+                ? rawLandZoningShares
+                : null;
           const devVm = buildDevLandParcelVm({
             landAreaSqm: Number(ssotC2.land_area_sqm ?? enrichment?.landUsePlan?.lndpclAr ?? 0) || null,
             roadShareSqm: Number(brokerC2.road_share_sqm ?? ssotC2.road_share_sqm ?? 0) || null,
@@ -2142,9 +2164,7 @@ export class MobileImPptxRenderer {
             pnu: String(ssotC2.pnu ?? input.doc.body?.pnu ?? input.building?.pnu ?? ''),
             address: String(dualAddrForDeck.singleLine || ssotC2.address || input.building?.address || ''),
             zoningDistrict: String(overviewC2.zoning || ssotC2.zoning_district || input.building?.use_zone || ''),
-            zoningShares: Array.isArray((dataMap['land'] as any)?.zoningShares)
-              ? (dataMap['land'] as any).zoningShares
-              : null,
+            zoningShares: normalizedZoningSharesC2,
             parcels: Array.isArray(input.doc.body?.parcels) ? input.doc.body.parcels : null,
             otherLawsText: String(input.doc.body?.landUseConfirm?.otherLaws || enrichment?.landUsePlan?.otherLaws || ''),
             plannedFarPct: Number(brokerC2.planned_far_pct ?? memoFactsC2.development.maxFarPct ?? 0) || null,
@@ -2207,7 +2227,7 @@ export class MobileImPptxRenderer {
             isBlind: isBlindInputC2,
           });
           dataMap['tradingValueAdd'] = {
-            title: '가격 근거 및 밸류업 실사',
+            title: '가격 근거 및 가치개선 실사',
             kicker: 'VALUE-ADD & COMPS',
             mode: 'value_add',
             content: '',

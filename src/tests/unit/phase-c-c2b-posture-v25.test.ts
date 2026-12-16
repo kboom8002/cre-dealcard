@@ -84,6 +84,18 @@ describe('Phase C Wave C2b — 개발(A29)·밸류업(A26)·운영(A30) v2.5 심
     expect(greenMixed.mode).toBe('numeric');
     expect(greenMixed.kpis[1].value).toContain('녹지');
 
+    const unregWeighted = buildDevLandParcelVm({
+      landAreaSqm: 640,
+      askingPriceKrw: 22_000_000_000,
+      address: '샘플시 서원구 한솔대로 일대',
+      zoningShares: [
+        { zone: '준주거지역', areaSqm: 384, sharePct: 60 },
+        { zone: '제2종일반주거지역', areaSqm: 256, sharePct: 40 },
+      ],
+    });
+    expect(unregWeighted.kpis[1].value).toBe('면적 가중평균 적용 대상');
+    expect(unregWeighted.kpis[1].sub).toContain('330㎡ 이하');
+
     const pres = new PptxGenJS();
     pres.layout = 'LAYOUT_WIDE';
     await buildA29DevParcel({ pres, slideNum: 6, data: { vm: unconfirmed }, docno: 'IM-C2B', grade: 'B', provenance: {} });
@@ -124,13 +136,28 @@ describe('Phase C Wave C2b — 개발(A29)·밸류업(A26)·운영(A30) v2.5 심
     expect(vmSingle.singleCompBadge).toContain('단일 사례');
     expect(vmSingle.rentComparison).toBeNull();
 
+    const vmSnakeCase = buildTradingValueAddVm({
+      askingPriceKrw: 26_500_000_000,
+      landAreaSqm: 560,
+      comparables: [
+        { kind: 'transaction', location: '가람대로 동측', land_area_pyeong: 158, price_eok: 258, land_price_per_pyeong_manwon: 16329, note: '2026.08 실거래', source: 'broker' },
+        { kind: 'transaction', location: '가람비즈니스 서측', land_area_pyeong: 165, price_eok: 274, land_price_per_pyeong_manwon: 16606, note: '2026.07 실거래', source: 'broker' },
+        { kind: 'transaction', location: '가람금융타운 남측', land_area_pyeong: 152, price_eok: 244, land_price_per_pyeong_manwon: 16053, note: '2026.06 실거래', source: 'broker' },
+        { kind: 'listing', location: '가상가람역 북측', land_area_pyeong: 174, price_eok: 279, land_price_per_pyeong_manwon: 16034, note: '2026.10 호가', source: 'broker_listing' },
+        { kind: 'listing', location: '가상센트럴역 3출구', land_area_pyeong: 180, price_eok: 295, land_price_per_pyeong_manwon: 16389, note: '2026.11 호가', source: 'broker_listing' },
+      ],
+    });
+    expect(vmSnakeCase.actualSales.length).toBe(3);
+    expect(vmSnakeCase.askingListings.length).toBe(2);
+    expect(vmSnakeCase.actualSales[0].dateText).toBe('2026.08');
+
     const pres = new PptxGenJS();
     pres.layout = 'LAYOUT_WIDE';
-    const data = { mode: 'value_add', title: '가격 근거 및 밸류업 실사', v25TradingValueAdd: vmSingle };
+    const data = { mode: 'value_add', title: '가격 근거 및 가치개선 실사', v25TradingValueAdd: vmSingle };
     await buildA26BrokerExtras({ pres, slideNum: 6, data, docno: 'IM-C2B', grade: 'B', provenance: {} });
     const zip = await JSZip.loadAsync((await pres.write({ outputType: 'nodebuffer' })) as Buffer);
     const slideXml = await zip.file('ppt/slides/slide1.xml')!.async('string');
-    const html = renderBrokerExtrasSlide(6, 'VALUE-ADD & COMPS', '가격 근거 및 밸류업 실사', data, 'IM-C2B');
+    const html = renderBrokerExtrasSlide(6, 'VALUE-ADD & COMPS', '가격 근거 및 가치개선 실사', data, 'IM-C2B');
     expect(slideXml).toContain('단일 사례');
     expect(html).toContain('단일 사례');
     expect(slideXml).not.toContain('취소 2번지');
@@ -203,6 +230,10 @@ describe('Phase C Wave C2b — 개발(A29)·밸류업(A26)·운영(A30) v2.5 심
         await resolveDeckVisualAssetsForPdf(deck);
         const htmlText = await renderPreparedDeckToVectorHtml(deck, { embedFonts: true });
 
+        if (cid === 'IM-LIVE-03') {
+          expect(htmlText).toContain('면적 가중평균 적용 대상');
+          expect(htmlText).not.toContain('최소 구획 기준면적 초과');
+        }
         expect(htmlText).not.toMatch(/class="(?:gen-blocks|gen-prose)"/);
         const l0 = await lintImV2Case({
           caseId: seed!.caseId,

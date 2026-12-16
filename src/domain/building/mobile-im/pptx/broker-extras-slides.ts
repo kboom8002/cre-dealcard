@@ -168,6 +168,61 @@ export function readBrokerExtras(body: unknown): BrokerExtras | null {
   if (r.summary_yield_basis === 'auto' || r.summary_yield_basis === 'current' || r.summary_yield_basis === 'stabilized') {
     out.summary_yield_basis = r.summary_yield_basis;
   }
+  if (r.layout_profile === 'v2.0' || r.layout_profile === 'v2.5') {
+    out.layout_profile = r.layout_profile;
+  }
+
+  // Wave C3 v2.5 포스처 심화 필드 보존 (단, private_broker_memo는 인쇄/PPTX 경로 비공개 유지를 위해 의도적으로 제외)
+  const v25StrKeys = [
+    'vacancy_reason',
+    'vacancy_since',
+    'vacancy_carrying_cost_note',
+    'hq_handover_note',
+    'hq_signage_note',
+    'hq_benchmark_source',
+    'hq_benchmark_as_of',
+    'hq_ownership_cost_note',
+    'eviction_responsibility',
+    'eviction_note',
+    'lodging_license_type',
+    'operating_structure',
+    'management_contract_remaining',
+    'management_termination_terms',
+    'ffe_employment_note',
+    'hotel_ops_source',
+    'hotel_ops_period',
+    'room_mix_note',
+  ] as const;
+  for (const k of v25StrKeys) {
+    const v = str(r[k]);
+    if (v) (out as Record<string, unknown>)[k] = v;
+  }
+  const v25NumKeys = [
+    'monthly_mgmt_fee_krw',
+    'hq_benchmark_rent_per_py_manwon',
+    'hq_benchmark_monthly_rent_manwon',
+    'hq_annual_ownership_cost_krw',
+    'planned_far_pct',
+    'planned_gfa_sqm',
+    'road_share_sqm',
+    'road_width_m',
+    'last_renovation_year',
+  ] as const;
+  for (const k of v25NumKeys) {
+    const n = posNum(r[k]);
+    if (n !== undefined) (out as Record<string, unknown>)[k] = n;
+  }
+  const v25BoolKeys = [
+    'prelim_design_attached',
+    'bulk_sale_confirmed',
+    'handover_agreement_confirmed',
+    'road_share_included_in_price',
+    'seismic_confirmed',
+    'gop_definition_confirmed',
+  ] as const;
+  for (const k of v25BoolKeys) {
+    if (typeof r[k] === 'boolean') (out as Record<string, unknown>)[k] = r[k];
+  }
 
   dedupeBrokerPointsAgainstLocation(out);
   return Object.keys(out).length > 0 ? out : null;

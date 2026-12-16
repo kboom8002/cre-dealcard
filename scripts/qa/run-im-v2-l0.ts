@@ -10,12 +10,16 @@ import {
   renderImV2L0Markdown,
   type ImV2CaseInputForL0,
 } from '@/lib/qa/im-coevolution-l0-linter';
-import { IM_V2_COLD_HOLDOUT_SEEDS } from '@/lib/qa/im-v2-cold-holdout-seeds';
+import {
+  IM_V2_COLD_HOLDOUT_SEEDS,
+  R12_PRIVATE_MEMO_CANARY,
+} from '@/lib/qa/im-v2-cold-holdout-seeds';
 import type { ImV2ShowcaseDataset } from './generate-im-v2-holdout-showcase';
 
 async function main(): Promise<void> {
+  const isV25 = process.argv.includes('--v25') || process.argv.includes('--profile=v2.5');
   const rootDir = process.cwd();
-  const baseDir = path.join(rootDir, '.data', 'qa-im-v2');
+  const baseDir = path.join(rootDir, '.data', isV25 ? 'qa-im-v25' : 'qa-im-v2');
   const datasetPath = path.join(baseDir, 'im-v2-dataset.json');
   if (!fs.existsSync(datasetPath)) {
     throw new Error(`${datasetPath} 없음 — 먼저 npm run qa:im-v2:generate 실행 필요`);
@@ -40,6 +44,7 @@ async function main(): Promise<void> {
       htmlSlideCount: rec.htmlSlideCount,
       expectedFacts: rec.expectedFacts,
       blindRawBuildingName: seed?.isBlind ? seed.buildingMeta.name : undefined,
+      ...(isV25 && rec.caseId === 'IM-LIVE-02' ? { privateBrokerMemo: R12_PRIVATE_MEMO_CANARY } : {}),
       channelCopySamples: rec.channelCopySamples,
     };
   });
@@ -50,7 +55,7 @@ async function main(): Promise<void> {
   fs.writeFileSync(outJson, JSON.stringify(report, null, 2), 'utf8');
   fs.writeFileSync(outMd, renderImV2L0Markdown(report), 'utf8');
 
-  console.log(`✅ IM-V2 L0 Audit 완료: cases=${report.totalCases}, P0=${report.p0Count}, P1=${report.p1Count}`);
+  console.log(`✅ IM-${isV25 ? 'V25' : 'V2'} L0 Audit 완료: cases=${report.totalCases}, P0=${report.p0Count}, P1=${report.p1Count}`);
   if (report.p1Count > 0) {
     for (const c of report.cases) {
       for (const f of c.findings.filter((x) => x.severity === 'P1')) {

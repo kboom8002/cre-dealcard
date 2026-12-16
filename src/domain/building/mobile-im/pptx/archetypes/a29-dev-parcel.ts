@@ -36,7 +36,7 @@ export function buildA29DevParcel(input: ArchetypeInput): ArchetypeOutput {
     return { slide, warnings };
   }
 
-  const cardBg = isDark ? (edSpec.surfaceHex || '141D2E') : C.white;
+  const cardBg = isDark ? (edSpec.surfaceHex || '141D2E') : (edSpec.surfaceHex || C.bg || 'FFFFFF');
   const softBg = isDark ? '18243E' : C.tint;
 
   // ── 상단 4 KPI 스트립 (y=1.48, h=1.08) ──
@@ -95,7 +95,7 @@ export function buildA29DevParcel(input: ArchetypeInput): ArchetypeOutput {
       text: h,
       options: {
         fill: { color: edSpec.tableHeaderBg || C.navy || '132A3A' },
-        color: edSpec.tableHeaderFg || C.white || 'FFFFFF',
+        color: edSpec.tableHeaderFg || 'FFFFFF',
         fontSize: 8.8, bold: true, fontFace: KR, align: 'center' as const, valign: 'middle' as const,
       },
     })),
@@ -103,7 +103,7 @@ export function buildA29DevParcel(input: ArchetypeInput): ArchetypeOutput {
       ? pRows.map((p, idx) => [p.jibun, p.jimok, p.areaDisplay, p.zoning].map((cell, ci) => ({
           text: cell,
           options: {
-            fill: { color: idx % 2 === 0 ? (edSpec.tableOddRowBg || C.white) : (edSpec.tableEvenRowBg || C.tint) },
+            fill: { color: idx % 2 === 0 ? (edSpec.tableEvenRowBg || cardBg) : (edSpec.tableOddRowBg || C.tint) },
             color: C.ink, fontSize: 8.6, fontFace: ci === 2 ? NUM : KR,
             align: ci === 1 ? ('center' as const) : ('left' as const), valign: 'middle' as const,
             border: { type: 'solid' as const, color: C.line, pt: 0.5 },

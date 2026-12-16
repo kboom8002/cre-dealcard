@@ -534,7 +534,10 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
   const tableBudgetH = bottomLimit - topY - (truncated ? 0.22 : 0);
   // Compact / balanced 2-page rent-roll tables (<=9 total rows incl. header+summary) expand rowH up to 0.45"
   // to stay balanced (<30% bottom blank) while keeping >=10-row decks bit-for-bit identical.
-  const maxRowH = totalRenderRows <= 9 ? 0.45 : 0.36;
+  const hasV25IncomePanel = Boolean(data.v25IncomePanel) && !isOwnerOccupiedOnly;
+  const maxRowH = hasV25IncomePanel
+    ? (totalRenderRows <= 6 ? 0.40 : 0.35)
+    : (totalRenderRows <= 9 ? 0.45 : 0.36);
   const rowH = hasTable ? Math.max(0.22, Math.min(maxRowH, tableBudgetH / totalRenderRows)) : 0.32;
   const bodyFontSize = isComfort
     ? (rowH >= 0.34 ? 11.0 : 10.2)
@@ -1261,9 +1264,9 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
     }
     const v25Panel = data.v25IncomePanel as IncomeRentrollPanelVm | undefined;
     if (!isOwnerOccupiedOnly && !isExpectedSlide && v25Panel) {
-      const pY = topY + totalRenderRows * rowH + 0.20;
+      const pY = topY + totalRenderRows * rowH + 0.18;
       const availH = bottomLimit - pY;
-      if (availH >= 1.50) {
+      if (availH >= 1.35) {
         const panelH = Math.min(2.15, availH - 0.04);
         const leftW = Number((tbW * 0.36).toFixed(2));
         const gapP = 0.22;
@@ -1341,7 +1344,7 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
           y: pY,
           w: rightW,
           h: panelH,
-          fill: { color: isDark ? edSpec.surfaceHex : C.white },
+          fill: { color: isDark ? edSpec.surfaceHex : (edSpec.surfaceHex || C.bg || 'FFFFFF') },
           line: { color: C.line, width: 0.7 },
         });
         slide.addText(v25Panel.chartTitle, {

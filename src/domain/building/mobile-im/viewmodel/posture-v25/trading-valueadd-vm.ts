@@ -97,18 +97,24 @@ export function buildTradingValueAddVm(params: {
       CANCELED_RE.test([c.status, c.cdealType, c.note, c.remarks].map(str).join(' '));
     if (cancelFlag) continue;
 
-    const addrRaw = str(c.address ?? c.name ?? c.buildingName) || '인근 비교 사례';
+    const addrRaw = str(c.address ?? c.location ?? c.name ?? c.buildingName) || '인근 비교 사례';
     const label = params.isBlind ? `인근 사례 (${str(c.zone ?? c.use) || '유사 용도'})` : addrRaw;
-    const dateText = str(c.dealDate ?? c.deal_date ?? c.contractDate ?? c.asOf ?? c.date) || '일자 확인';
-    const priceMan = pos(c.priceManwon ?? c.price_manwon) ?? (pos(c.priceKrw ?? c.price_krw) ? Math.round((pos(c.priceKrw ?? c.price_krw) as number) / 10_000) : null);
+    const dateText =
+      str(c.dealDate ?? c.deal_date ?? c.contractDate ?? c.asOf ?? c.as_of ?? c.date) ||
+      (str(c.note).match(/20\d{2}\.\d{1,2}/)?.[0] ?? '') ||
+      '일자 확인';
+    const priceMan =
+      pos(c.priceManwon ?? c.price_manwon) ??
+      (pos(c.price_eok) ? Math.round((pos(c.price_eok) as number) * 10_000) : null) ??
+      (pos(c.priceKrw ?? c.price_krw) ? Math.round((pos(c.priceKrw ?? c.price_krw) as number) / 10_000) : null);
     const dedupKey = `${addrRaw.replace(/\s+/g, '')}|${dateText}|${priceMan ?? 0}`;
     if (seenKeys.has(dedupKey)) continue;
     seenKeys.add(dedupKey);
 
     const compLandSqm = pos(c.landAreaSqm ?? c.land_area_sqm ?? c.platArea);
-    const compLandPy = pos(c.landAreaPyeong) ?? (compLandSqm != null ? sqmToPyeong(compLandSqm) : null);
+    const compLandPy = pos(c.landAreaPyeong ?? c.land_area_pyeong) ?? (compLandSqm != null ? sqmToPyeong(compLandSqm) : null);
     const unitPerPy =
-      pos(c.landUnitPriceManwon ?? c.unitPriceManPerPy ?? c.pricePerPyeongManwon) ??
+      pos(c.landUnitPriceManwon ?? c.land_price_per_pyeong_manwon ?? c.unitPriceManPerPy ?? c.pricePerPyeongManwon) ??
       (priceMan != null && compLandPy != null && compLandPy > 0 ? Math.round(priceMan / compLandPy) : null);
 
     const builtYr = pos(c.builtYear ?? c.built_year ?? c.completionYear);

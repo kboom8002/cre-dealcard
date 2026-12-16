@@ -9,7 +9,6 @@
  */
 
 import { sqmToPyeong } from '@/lib/utils/area-conversion';
-import { POSTURE_LEGAL_ONE_LINERS } from './fact-guards';
 
 export interface HqCostCompareVm {
   mode: 'numeric' | 'verification';
@@ -116,6 +115,11 @@ export function buildHqCostCompareVm(params: {
 
   const mode = ownershipCard.mode === 'numeric' ? 'numeric' : 'verification';
 
+  const legalNotice =
+    mode === 'numeric'
+      ? '※ 자가 보유 반복비(이자·재산세·관리비)와 임차료 비교는 입력 기준이며 취득세·원금 상환 및 향후 자산가치 변동은 별도 검토합니다.'
+      : '※ 제시된 임차료는 비교 참고 기준이며 대출 한도·금리, 취득세·유지관리비 확인 후 자가 매입 총비용을 산정합니다.';
+
   return {
     mode,
     scopeLabel: areaPy > 0 ? `비교 기준 범위: ${areaPy.toFixed(1)}평 (${Math.round(areaSqm).toLocaleString('ko-KR')}㎡)` : '비교 기준 범위: 동일 사옥 전체',
@@ -127,6 +131,6 @@ export function buildHqCostCompareVm(params: {
       sourceLine: `출처: ${srcText}${asOfText}`,
     },
     ownershipCard,
-    legalNotice: POSTURE_LEGAL_ONE_LINERS.owner_occupied[mode],
+    legalNotice,
   };
 }
