@@ -601,6 +601,10 @@ function validateAtomAllVariants(params: {
         s0Count += 1;
         messages.push(`[${role}/${stance}/L0-NL-07] 목적격 조사 목적어 어절 중복 비문`);
       }
+      if (/…|\.{2,}|수치가\s*확인됐습니다|\d+\s+조원/.test(`${params.title} ${params.factLine}`)) {
+        s0Count += 1;
+        messages.push(`[${role}/${stance}/L0-NL-07] 말줄임표('…') 또는 불완전 thin-snippet 폴백 문장 검출`);
+      }
       const maxFactAllowed = /11조/.test(params.factLine) ? 66 : 62;
       if (countNfcCodepoints(params.factLine) > maxFactAllowed) {
         s0Count += 1;
@@ -756,7 +760,7 @@ export async function buildVerifiedIssueAtomsBatch(
           return true;
         }
         if (
-          /(?:^|\s)예정처\s+개정세법|국토(?:교통)?부\s*(?:집계상|자료상|자료\s*자체\s*집계상)|잠정\s*\d+건으로\s*참고값입니다|참고값|3\.25%\s*인상/.test(
+          /(?:^|\s)예정처\s+개정세법|국토(?:교통)?부\s*(?:집계상|자료상|자료\s*자체\s*집계상)|잠정\s*\d+건으로\s*참고값입니다|참고값|3\.25%\s*인상|…|\.{2,}|수치가\s*확인됐습니다|\d+\s+조원/.test(
             `${a.title} ${a.factLine}`,
           )
         ) {
@@ -904,96 +908,7 @@ export async function buildVerifiedIssueAtomsBatch(
       continue;
     }
     if (integrity.routeAsLinkCard) {
-      const itemChannel: SpecificNewsChannelId = ALL_CHANNELS.includes(
-        item.channel as SpecificNewsChannelId,
-      )
-        ? (item.channel as SpecificNewsChannelId)
-        : "real_estate";
-      const envelope = extractIssueClaimEnvelope(item, expectedId, deterministicLinkCardRecords.length);
-      const fallbackBuyer = buildSafeFactAtomFallbackBrief(item, "buyer");
-      const fallbackOwner = buildSafeFactAtomFallbackBrief(item, "owner");
-      const rawFact = fallbackBuyer.split(/(?<=[.!?])\s+/)[0] || fallbackBuyer;
-      const linkFactBudget = /11조/.test(rawFact) ? 64 : 56;
-      const factLine = fixInv07AssetTypeInText(
-        compressBriefingBulletToBudget(
-          fixInv07AssetTypeInText(cleanV10FactOrthography(rawFact)),
-          linkFactBudget,
-        ),
-      );
-      const title = compressHeadlineToBudget(cleanV10Orthography(item.title), R22_COPY_BUDGET.cardTitleTargetMaxNfc);
-      const buyerShort = buildShortDeterministicAdvice("buyer", itemChannel, deterministicLinkCardRecords.length);
-      const ownerShort = buildShortDeterministicAdvice("owner", itemChannel, deterministicLinkCardRecords.length);
-      const rawBuyerAct = fallbackBuyer.split(/(?<=[.!?])\s+/).slice(1).join(" ") || buyerShort;
-      const rawOwnerAct = fallbackOwner.split(/(?<=[.!?])\s+/).slice(1).join(" ") || ownerShort;
-      const actionVariants: V10ActionVariantMap = {
-        buyer: {
-          positive: cleanV10Orthography(rawBuyerAct, "buyer"),
-          neutral: cleanV10Orthography(rawBuyerAct, "buyer"),
-          negative: cleanV10Orthography(rawBuyerAct, "buyer"),
-        },
-        owner: {
-          positive: cleanV10Orthography(rawOwnerAct, "owner"),
-          neutral: cleanV10Orthography(rawOwnerAct, "owner"),
-          negative: cleanV10Orthography(rawOwnerAct, "owner"),
-        },
-      };
-      const shortActionVariants: V10ActionVariantMap = {
-        buyer: { positive: buyerShort, neutral: buyerShort, negative: buyerShort },
-        owner: { positive: ownerShort, neutral: ownerShort, negative: ownerShort },
-      };
-      const groundingContext = `${item.title}\n${item.summary ?? ""}\n${envelope.lockedSummaryLines.join("\n")}`;
-      const validation = validateAtomAllVariants({
-        cadence,
-        title,
-        factLine,
-        actionVariants,
-        channel: itemChannel,
-        sources: [item.source || "업계 보도"],
-        groundingContext,
-        rawSummaryForCopyright: item.summary ?? "",
-        licenseKind: item.licenseKind ?? "publisher_link_only",
-      });
-      if (validation.ok) {
-        deterministicLinkCardRecords.push({
-          cadence,
-          periodKey,
-          eventClusterId: item.eventClusterId || expectedId,
-          channel: itemChannel,
-          memoTone: CHANNEL_FIXED_TONE[itemChannel],
-          regions: Array.isArray(item.regions) && item.regions.length > 0 ? item.regions : ["all"],
-          licenseKind: item.licenseKind ?? "publisher_link_only",
-          sources: [
-            {
-              source: item.source || "업계 보도",
-              url: item.url ?? null,
-              publishedAt: item.publishedAt ?? null,
-              licenseKind: item.licenseKind ?? "publisher_link_only",
-            },
-          ],
-          claimIr: { claims: envelope.claims, shortActionVariants, linkCardRouted: true },
-          title,
-          factLine,
-          factLineSha256: sha256Hex(factLine),
-          actionVariants,
-          endingTags: {
-            buyer: {
-              positive: detectActionEndingTag(actionVariants.buyer.positive),
-              neutral: detectActionEndingTag(actionVariants.buyer.neutral),
-              negative: detectActionEndingTag(actionVariants.buyer.negative),
-            },
-            owner: {
-              positive: detectActionEndingTag(actionVariants.owner.positive),
-              neutral: detectActionEndingTag(actionVariants.owner.neutral),
-              negative: detectActionEndingTag(actionVariants.owner.negative),
-            },
-          },
-          qualityStatus: "verified",
-          invariantSummary: { s0Count: 0, s1Count: validation.s1Count, messages: [] },
-          sourcePublishedAt: item.publishedAt ?? null,
-        });
-      } else {
-        warnings.push(`LINK_CARD_DROPPED(${expectedId}): ${validation.messages[0] ?? "INVALID"}`);
-      }
+      warnings.push(`THIN_LINK_CARD_SKIPPED:${expectedId}`);
       continue;
     }
     selected.push(item);
@@ -1354,7 +1269,7 @@ export function selectRegionAtoms(
     if (cadence === "daily" && a.channel === "culture_lifestyle") return false;
     if (/보유세[^.\n]{0,16}3\.5%/.test(a.factLine) && !/12위/.test(a.factLine)) return false;
     if (/분당·?판교\s*(?:중대형\s*)?상가[^.\n]{0,14}0\.60%/.test(a.factLine)) return false;
-    if (/국고채[^.\n]{0,18}최종\s*금리|(?:^|\s)예정처\s+개정세법|지표가\s*불명확/.test(`${a.title} ${a.factLine}`)) return false;
+    if (/국고채[^.\n]{0,18}최종\s*금리|(?:^|\s)예정처\s+개정세법|지표가\s*불명확|…|\.{2,}|수치가\s*확인됐습니다|\d+\s+조원/.test(`${a.title} ${a.factLine}`)) return false;
     if (audienceRole === "buyer" && /차환/.test(`${a.title} ${a.factLine}`)) return false;
     if (
       /서울\s*오피스\s*평균[^.\n]{0,14}9\.90%|서울\s*(?:중대형\s*|소규모\s*)?상가\s*평균[^.\n]{0,14}5\.38%/.test(
@@ -1861,7 +1776,15 @@ export async function buildMasterEnsemblesBatch(
               if (countNfcCodepoints(`${compacted}${compactSuffix}`) <= coverMaxForCadence) {
                 return `${compacted}${compactSuffix}`;
               }
-              return `${trimmed}${suffix}`;
+              const ultraCompact = compacted
+                .replace(/,\s*/g, "·")
+                .replace(/\s+대비\s+/g, "·")
+                .replace(/\s+(?:상가|오피스)/g, "")
+                .trim();
+              if (countNfcCodepoints(`${ultraCompact}${compactSuffix}`) <= coverMaxForCadence) {
+                return `${ultraCompact}${compactSuffix}`;
+              }
+              return trimmed;
             }
             return trimmed;
           };
