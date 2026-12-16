@@ -32,7 +32,10 @@ import {
   persistTrendAnalysisRevisions,
 } from "@/domain/trends/analysis-engine";
 import { checkV9SymmetricInvariants } from "@/lib/qa/v9-symmetric-invariants";
-import type { V10IssueAtomRecord } from "@/domain/magazine/v10-ensemble-types";
+import {
+  toPreferredRegionLabelsForV10Key,
+  type V10IssueAtomRecord,
+} from "@/domain/magazine/v10-ensemble-types";
 
 function makeAtom(overrides: Partial<V10IssueAtomRecord> = {}): V10IssueAtomRecord {
   const factLine =
@@ -528,5 +531,76 @@ describe("CREDEAL v10.1 / R2.3 Whitebox Regression Gates (F02–F11, EG-01–EG-
     const l0FreshViolations = l0Check.filter((v) => v.ruleId === "L0-NL-01" && v.slotId.includes("publishedAt"));
     expect(l0FreshViolations.some((v) => v.slotId === "issue[0].publishedAt")).toBe(false);
     expect(l0FreshViolations.some((v) => v.slotId === "issue[1].publishedAt")).toBe(true);
+  });
+
+  it("v10.1.2: '2026 Q3' 공백 파싱 · songpa/mapo 분리 · seoul_all 라벨 · 월간 금리 INV-10/INV-03 교정", async () => {
+    const fakeRows = [
+      { provider: "reb_rone", series_code: "RONE_RETAIL_VACANCY", region_key: "seoul", period_label: "2026 Q3", value: 9.90, unit: "%" },
+      { provider: "reb_rone", series_code: "RONE_RETAIL_VACANCY", region_key: "songpa_gangdong", period_label: "2026 Q3", value: 16.05, unit: "%" },
+      { provider: "reb_rone", series_code: "RONE_RETAIL_VACANCY", region_key: "gangdong_cheonho", period_label: "2026 Q3", value: 9.49, unit: "%" },
+      { provider: "reb_rone", series_code: "RONE_RETAIL_VACANCY", region_key: "yongsan_station", period_label: "2026 Q3", value: 11.2, unit: "%" },
+    ];
+    const mockSupabase = {
+      from: (table: string) => ({
+        select: () => ({
+          in: () => ({
+            order: () => ({
+              limit: async () => ({ data: table === "market_macro_series" ? fakeRows : [], error: null }),
+            }),
+          }),
+          gte: () => ({
+            order: () => ({
+              limit: async () => ({ data: [], error: null }),
+            }),
+          }),
+        }),
+      }),
+    } as unknown as SupabaseClient;
+
+    const stories = await buildPublicDataCreStories(mockSupabase, {
+      preferredRegions: ["강남·서초", "송파·강동", "마포·용산"],
+      cadence: "monthly",
+      includeAllMajorRegions: true,
+    });
+    const spStory = stories.find((s) => s.id.startsWith("pub-rone-retail-ys-sp"));
+    expect(spStory?.publishedAt).toBe("2026-10-28T00:00:00+09:00");
+    expect(spStory?.regions).toEqual(["songpa_gangdong"]);
+
+    // multi-region 태그가 남아 있어도 잠실·송파 언급 원자는 mapo에서 격리됨
+    const contaminatedAtom = makeAtom({
+      id: "a-songpa-in-mapo",
+      regions: ["songpa_gangdong", "mapo_yongsan"],
+      channel: "commercial_trend",
+      title: "잠실·송파 중대형 상가 공실 부담",
+      factLine: "한국부동산원의 3분기 잠실·송파 중대형 상가 공실률은 16.05%입니다.",
+    });
+    const cleanMapoAtom = makeAtom({
+      id: "a-mapo-pure",
+      regions: ["mapo_yongsan"],
+      channel: "commercial_trend",
+      title: "마포권 중대형 상가 공실 격차",
+      factLine: "한국부동산원의 3분기 마포 홍대·합정 중대형 상가 공실률은 8.39%입니다.",
+    });
+    const mapoSelected = selectRegionAtoms(
+      [contaminatedAtom, cleanMapoAtom],
+      "mapo",
+      3,
+      "monthly",
+      "buyer",
+    );
+    expect(mapoSelected.some((a) => a.id === "a-songpa-in-mapo")).toBe(false);
+    expect(mapoSelected.some((a) => a.id === "a-mapo-pure")).toBe(true);
+
+    // seoul_all 라벨 포함 확인
+    expect(toPreferredRegionLabelsForV10Key("seoul_all")).toContain("서울 전체");
+
+    // 월간 브리핑 INV-10/INV-03 교정
+    const fixedLoan = cleanV10Orthography(
+      "한국은행의 10월 신규 기업대출금리는 잠정 연 4.55%, 11월 인상 전입니다.",
+      "buyer",
+    );
+    expect(fixedLoan).toContain("예금은행의 10월 신규 기업대출금리");
+    expect(fixedLoan).not.toMatch(/한국은행의\s*10월\s*신규/);
+    expect(fixedLoan).toMatch(/인상\s*전\s*수치입니다\.$/);
   });
 });

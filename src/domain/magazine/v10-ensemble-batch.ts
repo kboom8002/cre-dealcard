@@ -191,9 +191,9 @@ export function cleanV10FactOrthography(text: string): string {
     .replace(/↑/g, " 상승")
     .replace(/↓/g, " 하락")
     .replace(/([가-힣])(\d+(?:\.\d+)?%)/g, "$1 $2")
-    .replace(/한국부동산원\s+R-ONE(?:의|\s*기준)?\s+((?:20\d\d년\s*)?[1-4]분기)/g, "한국부동산원의 $1")
-    .replace(/한국부동산원\s+(20\d\d년\s*[1-4]분기)\s+(오피스|중대형|상가)/g, "한국부동산원의 $1 $2")
-    .replace(/(?<!한국부동산원\s)\bR-ONE(?:의|\s*기준)?\s+((?:20\d\d년\s*)?[1-4]분기)/g, "한국부동산원의 $1")
+    .replace(/한국부동산원\s+R-ONE(?:의|\s*기준)?\s+((?:(?:20)?\d\d년\s*)?[1-4]분기)/g, "한국부동산원의 $1")
+    .replace(/한국부동산원\s+((?:(?:20)?\d\d년\s*)?[1-4]분기)\s+(오피스|중대형|상가)/g, "한국부동산원의 $1 $2")
+    .replace(/(?<!한국부동산원\s)\bR-ONE(?:의|\s*기준)?\s+((?:(?:20)?\d\d년\s*)?[1-4]분기)/g, "한국부동산원의 $1")
     .replace(/담보\s*비중·고정·변동\s*금리/g, "대출 가능 금액과 담보인정비율(LTV), 고정·변동 금리")
     .replace(/담보\s*비중/g, "대출 가능 금액과 담보인정비율(LTV)")
     .replace(/(?:대출\s*)?한도\s*\(\s*(?:LTV|대출\s*한도\s*비율)\s*\)/g, "대출 가능 금액과 담보인정비율(LTV)")
@@ -209,7 +209,7 @@ export function cleanV10FactOrthography(text: string): string {
     .replace(/11조7,427억\s*원/g, "11조 7,427억 원")
     .replace(/현장서(?=\s)/g, "현장에서")
     .replace(/,(?=[가-힣A-Za-z])/g, ", ")
-    .replace(/한국부동산원\s+(202\d년\s*[1-4]분기|[1-4]분기)\s+/g, "한국부동산원의 $1 ")
+    .replace(/한국부동산원\s+((?:(?:20)?\d\d년\s*)?[1-4]분기)\s+(?!조사|집계|발표|임대동향|통계)/g, "한국부동산원의 $1 ")
     .replace(/[ \t]+/g, " ")
     .trim();
   if (out && /(?:다|요|죠)$/.test(out)) {
@@ -229,9 +229,9 @@ export function cleanV10Orthography(text: string, audienceRole?: V10AudienceRole
     .replace(/↑/g, " 상승")
     .replace(/↓/g, " 하락")
     .replace(/([가-힣])(\d+(?:\.\d+)?%)/g, "$1 $2")
-    .replace(/한국부동산원\s+R-ONE(?:의|\s*기준)?\s+((?:20\d\d년\s*)?[1-4]분기)/g, "한국부동산원의 $1")
-    .replace(/한국부동산원\s+(20\d\d년\s*[1-4]분기)\s+(오피스|중대형|상가)/g, "한국부동산원의 $1 $2")
-    .replace(/(?<!한국부동산원\s)\bR-ONE(?:의|\s*기준)?\s+((?:20\d\d년\s*)?[1-4]분기)/g, "한국부동산원의 $1")
+    .replace(/한국부동산원\s+R-ONE(?:의|\s*기준)?\s+((?:(?:20)?\d\d년\s*)?[1-4]분기)/g, "한국부동산원의 $1")
+    .replace(/한국부동산원\s+((?:(?:20)?\d\d년\s*)?[1-4]분기)\s+(오피스|중대형|상가)/g, "한국부동산원의 $1 $2")
+    .replace(/(?<!한국부동산원\s)\bR-ONE(?:의|\s*기준)?\s+((?:(?:20)?\d\d년\s*)?[1-4]분기)/g, "한국부동산원의 $1")
     .replace(/담보\s*비중·고정·변동\s*금리/g, "대출 가능 금액과 담보인정비율(LTV), 고정·변동 금리")
     .replace(/담보\s*비중/g, "대출 가능 금액과 담보인정비율(LTV)")
     .replace(/(?:대출\s*)?한도\s*\(\s*(?:LTV|대출\s*한도\s*비율)\s*\)/g, "대출 가능 금액과 담보인정비율(LTV)")
@@ -249,7 +249,9 @@ export function cleanV10Orthography(text: string, audienceRole?: V10AudienceRole
     .replace(/,(?=[가-힣A-Za-z])/g, ", ")
     .replace(/(?:명동|종로|신당동|망우동|수서)\s+(관심|보유)\s*건물/g, "$1 건물")
     .replace(/가정\s*수익률|수익률\s*가정/g, "당사 예시 수익률")
-    .replace(/한국부동산원\s+(202\d년\s*[1-4]분기|[1-4]분기)\s+/g, "한국부동산원의 $1 ")
+    .replace(/한국부동산원\s+((?:(?:20)?\d\d년\s*)?[1-4]분기)\s+(?!조사|집계|발표|임대동향|통계)/g, "한국부동산원의 $1 ")
+    .replace(/(?:한은|한국은행)(?:의)?\s*((?:\d{1,2}월\s*)?(?:신규\s*)?기업대출금리)/g, "예금은행의 $1")
+    .replace(/인상\s*전입니다\.?$/u, "인상 전 수치입니다.")
     .replace(/([가-힣]{2,})(을|를)\s+(살펴|확인해|검토해|따져|비교해)\s+([가-힣]{1,6})\s+\1(을|를)/g, "$1$2 $3 $4 방안을")
     .replace(/조건(을|를)\s+([가-힣]{2,6})\s+([가-힣]{2,6})\s+조건(을|를)/g, "조건$1 $2 $3 방안$4");
 
@@ -605,12 +607,13 @@ export async function buildVerifiedIssueAtomsBatch(
 }> {
   const cadence = opts.cadence;
   const periodKey = opts.periodKey ?? resolvePeriodKeyForCadence(cadence);
-  const maxAtoms = Math.max(6, Math.min(opts.maxAtoms ?? 24, 32));
+  const maxAtoms = Math.max(6, Math.min(opts.maxAtoms ?? 18, 28));
   const warnings: string[] = [];
   let tokensUsed = 0;
 
   // 당기 잔존 비적격 verified 원자 정리 (다른 기간 원자는 절대 건드리지 않고 페이지 끝까지 확인 후 실제 반영 건수만 기록)
   const effectiveCadence = cadence === "special" ? "daily" : cadence;
+  const survivingClusterIds = new Set<string>();
   try {
     const existingVerified = await loadAllVerifiedIssueAtomsForPeriod(supabase, cadence, periodKey);
     const staleIds = existingVerified
@@ -626,6 +629,19 @@ export async function buildVerifiedIssueAtomsBatch(
         }
         const maxFactAllowed = /11조/.test(a.factLine) ? 66 : 62;
         if (countNfcCodepoints(a.factLine) > maxFactAllowed) return true;
+        if (
+          a.sourcePublishedAt &&
+          (a.sourcePublishedAt.startsWith("2025-12-31") ||
+            a.sourcePublishedAt.startsWith("2026-01-01"))
+        ) {
+          return true;
+        }
+        if (
+          (a.eventClusterId ?? "").includes("pub-rone-retail-ys-sp") &&
+          a.regions.includes("mapo_yongsan")
+        ) {
+          return true;
+        }
         if (
           a.licenseKind !== "public_stat_open" &&
           a.sourcePublishedAt &&
@@ -646,6 +662,12 @@ export async function buildVerifiedIssueAtomsBatch(
       })
       .map((a) => a.id)
       .filter(Boolean);
+    const staleIdSet = new Set(staleIds);
+    for (const a of existingVerified) {
+      if (!staleIdSet.has(a.id) && a.eventClusterId) {
+        survivingClusterIds.add(a.eventClusterId);
+      }
+    }
     if (staleIds.length > 0) {
       const purgeRes = await demoteStaleIssueAtoms(supabase, {
         cadence,
@@ -728,9 +750,15 @@ export async function buildVerifiedIssueAtomsBatch(
 
   const deterministicLinkCardRecords: Array<Omit<V10IssueAtomRecord, "id">> = [];
   const selected: NewsPoolItem[] = [];
+  let reusedCount = 0;
   for (const item of candidatesBeforeIntegrity) {
-    const integrity = validateClaimTupleIntegrity(item);
     const expectedId = String(item.id || item.eventClusterId || item.title);
+    const clusterId = String(item.eventClusterId || expectedId);
+    if (survivingClusterIds.has(clusterId) || survivingClusterIds.has(expectedId)) {
+      reusedCount += 1;
+      continue;
+    }
+    const integrity = validateClaimTupleIntegrity(item);
     if (!integrity.valid) {
       warnings.push(`THIN_SNIPPET_DROPPED:${expectedId}`);
       continue;
@@ -831,7 +859,7 @@ export async function buildVerifiedIssueAtomsBatch(
     selected.push(item);
   }
 
-  const chunkSize = 4;
+  const chunkSize = 3;
   const chunks: Array<{ offset: number; items: NewsPoolItem[] }> = [];
   for (let i = 0; i < selected.length; i += chunkSize) {
     chunks.push({ offset: i, items: selected.slice(i, i + chunkSize) });
@@ -897,32 +925,18 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
     }));
 
     try {
-      const invokeChunk = () =>
-        callMagazineJson(
-          {
-            label: `v10.batch.atoms.${cadence}.${i}`,
-            tier: "terra",
-            temperature: 0.2,
-            maxTokens: 3600,
-            timeoutMs: 120_000,
-            systemPrompt,
-            userPrompt: JSON.stringify({ cadence, items: promptItems }),
-          },
-          atomChunkResponseSchema,
-        );
-      let llmRes;
-      try {
-        llmRes = await invokeChunk();
-      } catch (firstErr) {
-        const msg = firstErr instanceof Error ? firstErr.message : String(firstErr);
-        if (/aborted|timeout|timed out/i.test(msg)) {
-          await new Promise((res) => setTimeout(res, 1500));
-          llmRes = await invokeChunk();
-        } else {
-          throw firstErr;
-        }
-      }
-      const { data, response } = llmRes;
+      const { data, response } = await callMagazineJson(
+        {
+          label: `v10.batch.atoms.${cadence}.${i}`,
+          tier: "terra",
+          temperature: 0.2,
+          maxTokens: 3200,
+          timeoutMs: 80_000,
+          systemPrompt,
+          userPrompt: JSON.stringify({ cadence, items: promptItems }),
+        },
+        atomChunkResponseSchema,
+      );
       chunkTokens += response.tokens;
 
       const atomsById = new Map(data.atoms.map((a) => [a.id, a]));
@@ -1098,18 +1112,23 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
     }
   }
 
-  const upsertRes = await upsertV10IssueAtoms(supabase, records);
-  if (upsertRes.migrationPending) {
-    warnings.push("MIGRATION_PENDING:newsletter_issue_atoms");
-  } else if (upsertRes.error) {
-    warnings.push(`ATOM_UPSERT_ERROR: ${upsertRes.error}`);
+  if (reusedCount > 0) {
+    warnings.push(`REUSED_VERIFIED_ATOMS:${reusedCount}`);
+  }
+  if (records.length > 0) {
+    const upsertRes = await upsertV10IssueAtoms(supabase, records);
+    if (upsertRes.migrationPending) {
+      warnings.push("MIGRATION_PENDING:newsletter_issue_atoms");
+    } else if (upsertRes.error) {
+      warnings.push(`ATOM_UPSERT_ERROR: ${upsertRes.error}`);
+    }
   }
 
   const verifiedCount = records.filter((r) => r.qualityStatus === "verified").length;
   const rejectedCount = records.length - verifiedCount;
   return {
     periodKey,
-    atomsVerified: verifiedCount,
+    atomsVerified: verifiedCount + reusedCount,
     atomsRejected: rejectedCount,
     tokensUsed,
     warnings,
@@ -1163,16 +1182,14 @@ export function selectRegionAtoms(
       return true;
     }
     if (!allowedTags) return false;
-    if (regs.some((r) => allowedTags.includes(r))) return true;
-    // 전국/서울 거시 원자는 타 권역 지명 혼입이 없는 경우에만 허용
-    const isPureMacro = regs.every((r) => r === "all" || r === "seoul_all" || r === "national" || r === "macro");
-    if (!isPureMacro) return false;
     const text = `${a.title} ${a.factLine}`;
     for (const pat of REGION_FOREIGN_ANCHOR_PATTERNS) {
       if (pat.key === regionKey) continue;
       if (pat.re.test(text)) return false;
     }
-    return true;
+    if (regs.some((r) => allowedTags.includes(r))) return true;
+    // 전국/서울 거시 원자는 타 권역 지명 혼입이 없는 경우에만 허용
+    return regs.every((r) => r === "all" || r === "seoul_all" || r === "national" || r === "macro");
   };
 
   const effectiveCadenceForSelect = cadence === "special" ? "daily" : cadence;
@@ -1533,56 +1550,38 @@ export async function buildMasterEnsemblesBatch(
 }`;
 
     try {
-      const invokeRegion = () =>
-        callMagazineJson(
-          {
-            label: `v10.batch.ensemble.${cadence}.${regionKey}`,
-            tier: "terra",
-            temperature: 0.25,
-            maxTokens: 3800,
-            timeoutMs: 120_000,
-            systemPrompt,
-            userPrompt: JSON.stringify({
-              cadence,
-              periodKey,
-              regionKey,
-              regionLabels: toPreferredRegionLabelsForV10Key(regionKey),
-              buyerIssues: regionAtomsBuyer.map((a) => ({
-                id: a.id,
-                channel: a.channel,
-                title: a.title,
-                factLine: a.factLine,
-                regions: a.regions,
-              })),
-              ownerIssues: regionAtomsOwner.map((a) => ({
-                id: a.id,
-                channel: a.channel,
-                title: a.title,
-                factLine: a.factLine,
-                regions: a.regions,
-              })),
-              ...(chartFacts ? { monthlyCharts: chartFacts } : {}),
-            }),
-          },
-          regionEnsemblesResponseSchema,
-        );
-
-      let regionLlmRes;
-      try {
-        regionLlmRes = await invokeRegion();
-      } catch (firstErr) {
-        const msg = firstErr instanceof Error ? firstErr.message : String(firstErr);
-        if (
-          /aborted|timeout|timed out/i.test(msg) &&
-          (!opts.softDeadlineMs || Date.now() < opts.softDeadlineMs - 30_000)
-        ) {
-          await new Promise((res) => setTimeout(res, 1500));
-          regionLlmRes = await invokeRegion();
-        } else {
-          throw firstErr;
-        }
-      }
-      const { data, response } = regionLlmRes;
+      const { data, response } = await callMagazineJson(
+        {
+          label: `v10.batch.ensemble.${cadence}.${regionKey}`,
+          tier: "terra",
+          temperature: 0.25,
+          maxTokens: 3800,
+          timeoutMs: 85_000,
+          systemPrompt,
+          userPrompt: JSON.stringify({
+            cadence,
+            periodKey,
+            regionKey,
+            regionLabels: toPreferredRegionLabelsForV10Key(regionKey),
+            buyerIssues: regionAtomsBuyer.map((a) => ({
+              id: a.id,
+              channel: a.channel,
+              title: a.title,
+              factLine: a.factLine,
+              regions: a.regions,
+            })),
+            ownerIssues: regionAtomsOwner.map((a) => ({
+              id: a.id,
+              channel: a.channel,
+              title: a.title,
+              factLine: a.factLine,
+              regions: a.regions,
+            })),
+            ...(chartFacts ? { monthlyCharts: chartFacts } : {}),
+          }),
+        },
+        regionEnsemblesResponseSchema,
+      );
 
       for (const role of AUDIENCE_ROLES) {
         const roleAtoms = role === "owner" ? regionAtomsOwner : regionAtomsBuyer;

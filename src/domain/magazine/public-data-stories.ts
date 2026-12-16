@@ -72,7 +72,7 @@ function deriveOfficialPeriodPublishedIso(
   periodLabel: string,
   releaseMode: "month_end" | "next_month_28" = "next_month_28",
 ): string {
-  const qMatch = String(periodLabel ?? "").match(/^(\d{4})(?:-?Q|-)([1-4])$/);
+  const qMatch = String(periodLabel ?? "").match(/^(\d{4})(?:[\s-]*Q|[\s-])([1-4])$/);
   if (qMatch) {
     const y = Number(qMatch[1]);
     const q = Number(qMatch[2]);
@@ -177,7 +177,7 @@ export async function buildPublicDataCreStories(
     }) => {
       const periodFromId =
         s.observedPeriod ||
-        s.id.match(/(20\d{2}(?:-?Q[1-4]|-[1-4]|-\d{2}|\d{2}))$/)?.[1] ||
+        s.id.match(/(20\d{2}(?:[\s-]*Q[1-4]|[\s-][1-4]|-\d{2}|\d{2}))$/)?.[1] ||
         "";
       const officialPubIso = deriveOfficialPeriodPublishedIso(
         periodFromId,
@@ -367,7 +367,7 @@ export async function buildPublicDataCreStories(
       if (hasRegionOverlap(expanded, ["송파", "잠실", "문정", "강동", "천호", "용산", "한남", "이태원"])) {
         const jamsil = getLatestByKey(rows, "RONE_RETAIL_VACANCY", "songpa_gangdong");
         const cheonho = getLatestByKey(rows, "RONE_RETAIL_VACANCY", "gangdong_cheonho");
-        const hasYongsan = hasRegionOverlap(expanded, ["용산", "한남", "이태원"]);
+        const hasYongsan = !opts.includeAllMajorRegions && hasRegionOverlap(expanded, ["용산", "한남", "이태원"]);
         const yongsan = hasYongsan ? getLatestByKey(rows, "RONE_RETAIL_VACANCY", "yongsan_station") : null;
         const itaewon = hasYongsan ? getLatestByKey(rows, "RONE_RETAIL_VACANCY", "yongsan_itaewon") : null;
         if (jamsil && (yongsan || cheonho)) {
@@ -382,6 +382,7 @@ export async function buildPublicDataCreStories(
             topic: "commercial_trend",
             sentiment: "bearish",
             importance: 10,
+            regions: yongsan ? ["songpa_gangdong", "mapo_yongsan"] : ["songpa_gangdong"],
           });
         }
       }

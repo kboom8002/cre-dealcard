@@ -120,7 +120,7 @@ const REGION_KEY_TO_LABELS: Readonly<Record<V10EnsembleRegionKey, readonly strin
   songpa: ["잠실·송파·강동"],
   bundang: ["분당·판교"],
   west_gyeonggi: ["부천·인천·경기서부"],
-  seoul_all: ["강남·서초", "성수·왕십리", "여의도·영등포·당산"],
+  seoul_all: ["서울 전체", "강남·서초", "성수·왕십리", "여의도·영등포·당산"],
 };
 
 const STANDARD_CODE_TO_V10_REGION: Readonly<Record<string, V10EnsembleRegionKey>> = {

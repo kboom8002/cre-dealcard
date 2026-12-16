@@ -423,6 +423,10 @@ export function compressBriefingBulletToBudget(
     (t) => t.replace(/수준을\s*유지했습니다\.?$/u, "수준입니다."),
     (t) => t.replace(/대비해\s+/g, "대비 ").replace(/기준으로\s+/g, "기준 "),
     (t) => t.replace(/보도에는\s+(.+)$/u, "보도에서 $1"),
+    (t) => t.replace(/임대동향조사에서\s*/g, "").replace(/공실률은\s+/g, "공실은 ").replace(/잠정\s+연\s+/g, "잠정 "),
+    (t) => t.replace(/\s*(?:으로|로)\s*(?:집계|조사)됐습니다\.?$/u, "입니다."),
+    (t) => t.replace(/한국부동산원의?\s+/g, "").replace(/예금은행의?\s+/g, "은행 "),
+    (t) => t.replace(/,\s*11월\s*인상\s*전\s*수치입니다\.?$/u, "입니다."),
   ];
 
   for (const fn of steps) {
