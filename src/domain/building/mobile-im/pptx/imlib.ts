@@ -2229,6 +2229,13 @@ export function rows(
           const f = fitTextToBox(cand, valEffectiveW, rowH, { ...valOpts, allowTruncate: false });
           if (f.lines.length <= 2 && f.requiredHeight <= rowH + 0.01) { valFit = f; break; }
         }
+        const financialTokens = value.match(/(?:월\s*[\d,]+(?:\.\d+)?\s*(?:만\s*원|억)|보증금\s*[\d,]+(?:\.\d+)?\s*(?:만\s*원|억)|[\d,]+(?:\.\d+)?\s*억(?:\s*원)?|[\d,]+(?:\.\d+)?\s*만\s*원)/g);
+        if (financialTokens && valFit.displayText.length < value.length) {
+          const dropped = financialTokens.filter((tok) => !valFit.displayText.includes(tok.trim()));
+          if (dropped.length > 0) {
+            console.warn(`[IMLIB-TRUNCATED] label="${label}" dropped financial token(s): ${dropped.join(', ')} -> "${valFit.displayText}"`);
+          }
+        }
       }
       const alignRight = isNoBoxSwiss || isIcZebra;
       s.addText(valFit.displayText, {

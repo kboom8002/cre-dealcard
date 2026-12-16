@@ -16,6 +16,8 @@ type UnknownRecord = Record<string, unknown>;
 type KvRow = [unknown, unknown];
 type GenericRow = unknown[];
 
+const antiTriangulatedSections = new WeakSet<object>();
+
 interface TenantCandidate {
   name: string;
   use: string;
@@ -394,7 +396,7 @@ export function applyImDisclosurePolicyToDeck(
   // ── 3. Location & Commute ──
   for (const locKey of ['location', 'commute']) {
     const loc = asRecord(dataMap[locKey]);
-    if (!loc || (loc as any)._blindAntiTriangulated) continue;
+    if (!loc || antiTriangulatedSections.has(loc)) continue;
     if (policy.hideAddressDetail) {
       loc.isBlind = true;
     }
@@ -904,7 +906,7 @@ function applyBlindAntiTriangulation(
 
   // 1) Cover
   const cov = asRecord(dataMap['cover']);
-  if (cov && !(cov as any)._blindAntiTriangulated) {
+  if (cov && !antiTriangulatedSections.has(cov)) {
     if (typeof cov.title === 'string') {
       cov.title = cov.title.replace(/근생\s*빌딩/g, '근린생활시설');
     }
@@ -925,7 +927,7 @@ function applyBlindAntiTriangulation(
         return rec;
       });
     }
-    (cov as any)._blindAntiTriangulated = true;
+    antiTriangulatedSections.add(cov);
   }
 
   // 2) Building (Slide 03)
@@ -936,7 +938,7 @@ function applyBlindAntiTriangulation(
   const knownGfaSqm = ssotGfaSqm || initExtracted.gfaSqm;
   let knownBcrApprox = ssotBcr > 0 ? roundToNearestFive(ssotBcr) : 0;
   let knownFarApprox = ssotFar > 0 ? Math.round(ssotFar / 10) * 10 : 0;
-  if (bldg && !(bldg as any)._blindAntiTriangulated) {
+  if (bldg && !antiTriangulatedSections.has(bldg)) {
     const left = asRecord(bldg.left);
     const rows = Array.isArray(left?.rows) ? (left.rows as KvRow[]) : [];
     if (left && rows.length > 0) {
@@ -1007,7 +1009,7 @@ function applyBlindAntiTriangulation(
         p2.value = `${landUnitDisp} (개략)`;
       }
     }
-    (bldg as any)._blindAntiTriangulated = true;
+    antiTriangulatedSections.add(bldg);
   }
 
   // 3) Summary (Slide 02)
@@ -1023,7 +1025,7 @@ function applyBlindAntiTriangulation(
     return !/^(?:공실|비임대|기계실|주차장|공용부)$/.test(st);
   }).length;
   const sum = asRecord(dataMap['summary']);
-  if (sum && !(sum as any)._blindAntiTriangulated) {
+  if (sum && !antiTriangulatedSections.has(sum)) {
     if (Array.isArray(sum.metrics)) {
       sum.metrics = sum.metrics.map((m) => {
         const rec = asRecord(m);
@@ -1131,13 +1133,13 @@ function applyBlindAntiTriangulation(
       sum.brokerProvenanceNote =
         '※ 블라인드 매각 원칙에 따라 임차인별 계약서 사본·정밀 공부·관리비 정산 내역은 NDA 체결 후 제공합니다.';
     }
-    (sum as any)._blindAntiTriangulated = true;
+    antiTriangulatedSections.add(sum);
   }
 
   // 4) Location (Slide 04)
   for (const locKey of ['location', 'commute']) {
     const loc = asRecord(dataMap[locKey]);
-    if (!loc || (loc as any)._blindAntiTriangulated) continue;
+    if (!loc || antiTriangulatedSections.has(loc)) continue;
     const locLeft = asRecord(loc.left);
     if (locLeft) {
       locLeft.source = '※ 비식별 위치 개념도 · 실제 위치·정밀 자료는 NDA 체결 후 제공';
@@ -1206,10 +1208,10 @@ function applyBlindAntiTriangulation(
         });
       }
     }
-    (loc as any)._blindAntiTriangulated = true;
+    antiTriangulatedSections.add(loc);
   }
 
-  // 5) Land (Slide 05) — buildBasicLandSlideData runs after pass 1 and resets overviewRows, so keep idempotent without _blindAntiTriangulated lock
+  // 5) Land (Slide 05) — buildBasicLandSlideData runs after pass 1 and resets overviewRows, so keep idempotent without WeakSet lock
   const land = asRecord(dataMap['land']);
   if (land) {
     if (Array.isArray(land.overviewRows)) {
@@ -1243,7 +1245,7 @@ function applyBlindAntiTriangulation(
   for (const key of Object.keys(dataMap)) {
     if (key !== 'rentRoll' && !key.startsWith('rentRoll_') && key !== 'expectedRentRoll') continue;
     const sec = asRecord(dataMap[key]);
-    if (!sec || (sec as any)._blindAntiTriangulated) continue;
+    if (!sec || antiTriangulatedSections.has(sec)) continue;
     sec.isBlindAreaRounded = true;
     const round10 = (v: unknown): string => {
       const n = Number(String(v ?? '').replace(/,/g, '').replace(/[^0-9.]/g, ''));
@@ -1327,12 +1329,12 @@ function applyBlindAntiTriangulation(
       ? '※ 블라인드 단계에서는 재식별 방지를 위해 호실별 층·업종·면적·임대료 세부 내역을 비공개 처리하고 합계(총보증금·총월세·연면적 구간)만 공개합니다.'
       : '※ 블라인드 단계에서는 재식별 방지를 위해 면적을 10㎡ 단위로 반올림 표기하며, 정밀 면적은 NDA 후 제공합니다.';
     sec.rentrollFactsNote = blindAreaNote;
-    (sec as any)._blindAntiTriangulated = true;
+    antiTriangulatedSections.add(sec);
   }
 
   // 7) Yield (Slide 07)
   const yld = asRecord(dataMap['yieldFormula']);
-  if (yld && !(yld as any)._blindAntiTriangulated) {
+  if (yld && !antiTriangulatedSections.has(yld)) {
     yld.isBlind = true;
     const askWon = Number(yld.askingPrice ?? 0);
     const askManwon = askWon > 0 ? askWon / 10_000 : 0;
@@ -1347,16 +1349,16 @@ function applyBlindAntiTriangulation(
       yld.blindGfaUnitLabel = `${formatOutwardUnitRangePerPy(askManwon, gfaB.minPy, gfaB.maxPy)} (개략)`;
       yld.blindGfaSubLabel = `연면적 ${gfaB.label} 기준`;
     }
-    (yld as any)._blindAntiTriangulated = true;
+    antiTriangulatedSections.add(yld);
   }
 
   // 8) Closing (Slide 09)
   const closing = asRecord(dataMap['closing']);
-  if (closing && !(closing as any)._blindAntiTriangulated) {
+  if (closing && !antiTriangulatedSections.has(closing)) {
     const bc = asRecord(closing.brokerContact);
     if (bc) {
       bc.ndaDeskGuide = 'NDA 접수: 담당 중개사에게 자료번호 기준 회신';
     }
-    (closing as any)._blindAntiTriangulated = true;
+    antiTriangulatedSections.add(closing);
   }
 }

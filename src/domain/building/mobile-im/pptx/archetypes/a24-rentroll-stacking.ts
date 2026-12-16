@@ -21,6 +21,11 @@ import {
   normalizeBuildingUseCategory,
   type BuildingRegisterFloor,
 } from '@/lib/external/building-register-api';
+import {
+  buildOwnerOccupiedRentRollHeaders,
+  applyBlindAreaColumnHeader,
+  resolveRentRollUnitCaption,
+} from '../../viewmodel';
 
 export interface ArchetypeInput {
   pres: PptxGenJS;
@@ -924,10 +929,8 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
         ? data.blindAreaColumnHeader.trim()
         : '';
     const HEADERS = isOwnerOccupiedOnly
-      ? ['층', '용도 (현황)', '점유 주체', `사용면적(${areaUnit === 'pyeong' ? '평' : '㎡'})`, '인도 조건']
-      : areaProj.headers.map((h, idx) =>
-          blindAreaHeaderStr && idx === 3 && /임대면적|계약면적|면적/.test(h) ? blindAreaHeaderStr : h,
-        );
+      ? buildOwnerOccupiedRentRollHeaders(areaUnit)
+      : applyBlindAreaColumnHeader(areaProj.headers, blindAreaHeaderStr);
 
     // 셀 문자열 확정 (숫자 열은 천 단위 구분 통일: 2490.3 → 2,490.3)
     const formatProjectedRow = (row: any[]): string[] =>
@@ -1143,9 +1146,7 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
     const captionFs = isComfort ? 9.6 : 8.5;
     const captionMinFs = isComfort ? 9.6 : 8.0;
     if (isR2BinderTable || Boolean(data.blindAreaColumnHeader)) {
-      const rrCaptionText = isOwnerOccupiedOnly
-        ? `면적 ${areaUnit === 'pyeong' ? '평' : '㎡'} 기준`
-        : rentRollUnitCaption(areaUnit);
+      const rrCaptionText = resolveRentRollUnitCaption({ isOwnerOccupiedOnly, areaUnit });
       slide.addText(rrCaptionText, {
         x: tbX + tbW * 0.64, y: topY - 0.26, w: tbW * 0.36, h: 0.22,
         fontSize: captionFs, color: C.mute, align: 'right', valign: 'bottom', fontFace: KR, margin: 0,

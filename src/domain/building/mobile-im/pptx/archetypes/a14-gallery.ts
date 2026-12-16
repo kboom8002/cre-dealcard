@@ -7,6 +7,7 @@ import { addImageFit } from '../utils/image-fit';
 import type { PhotoMeta } from '../../types';
 import type { GalleryLayoutType } from '../gallery-planner';
 import { PHOTO_CATEGORY_LABELS } from '../../photo-url-transformer';
+import { buildGalleryFallbackViewModel } from '../../viewmodel';
 
 export interface ArchetypeInput {
   pres: PptxGenJS;
@@ -121,33 +122,30 @@ export async function buildA14Gallery(input: ArchetypeInput): Promise<ArchetypeO
       fill: { color: C.brass }, line: { color: C.brass, width: 0 },
     });
     const isBlindFb = Boolean(input.data?.isBlind);
+    const fbVm = buildGalleryFallbackViewModel({ isBlind: isBlindFb });
     slide.addText(
-      'SITE INSPECTION CHECKLIST · 4대 실사 점검 항목',
+      fbVm.eyebrow,
       {
         x: fbMx + 0.30, y: panelY + 0.22, w: fbCw - 0.60, h: 0.24,
         fontFace: L.NUM, fontSize: 9.5, bold: true, color: C.brass, charSpacing: 1.4, margin: 0,
       },
     );
     slide.addText(
-      isBlindFb
-        ? '비공개 매각 원칙에 따라 현장 사진은 NDA 체결 후 별도 제공됩니다'
-        : '현장 사진은 실사 단계에서 확인하며, 아래 4대 핵심 항목을 우선 점검합니다',
+      fbVm.headline,
       {
         x: fbMx + 0.30, y: panelY + 0.48, w: fbCw - 0.60, h: 0.34,
         fontFace: KR, fontSize: 15.0, bold: true, color: C.ink, shrinkText: true, margin: 0,
       },
     );
-    slide.addText('내·외관 마감 및 주요 설비 사양은 현장 방문 실사를 통해 직접 확인하시기 바랍니다.', {
+    slide.addText(fbVm.subtitle, {
       x: fbMx + 0.30, y: panelY + 0.84, w: fbCw - 0.60, h: 0.24,
       fontFace: KR, fontSize: 10.5, color: C.body, shrinkText: true, margin: 0,
     });
 
-    const cards = [
-      { no: '01 · 외벽 · 진입 동선', head: '전면 도로 접면 및 외벽 마감 상태', body: '외벽 마감재 상태, 균열·누수 흔적 및 차량 진출입 동선 정밀 점검', accent: C.brass },
-      { no: '02 · 승강기 · 기계설비', head: '설비 내구연한 및 정기검사 이력', body: '승강기·기계식 주차설비·수배전반·냉난방 설비 유지관리 이력 및 교체 주기 확인', accent: C.ink },
-      { no: '03 · 방수 · 공용부', head: '옥상·지하층 결로 및 공용부 관리', body: '옥상 방수층 상태, 지하층 결로·누수 여부 및 로비·계단실·화장실 관리 수준 확인', accent: C.ink },
-      { no: '04 · 주차 · 층고 실측', head: '법정 주차대수 및 유효 층고 검증', body: '주차대수·회전반경·층별 유효 층고 실측 검증 및 주요 설비 운영 상태 점검', accent: C.brass },
-    ];
+    const cards = fbVm.cards.map((c) => ({
+      ...c,
+      accent: c.accentKind === 'brass' ? C.brass : C.ink,
+    }));
     const gridGap = 0.20;
     const gridW = (fbCw - 0.60 - gridGap) / 2;
     const gridTop = panelY + 1.26;

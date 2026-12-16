@@ -16,6 +16,7 @@ import * as L from '../imlib';
 import { C, M, CW, KR } from '../imlib';
 import type { ProvenanceKind } from '../imlib';
 import type { RegulationCard } from '../broker-extras-slides';
+import { classifyCompsCardTone, normalizeCompsHeader } from '../../viewmodel';
 
 export interface ArchetypeInput {
   pres: PptxGenJS;
@@ -327,7 +328,7 @@ function renderComps(slide: Slide, data: Record<string, any>): void {
   const bfs = rh < 0.34 ? 9.0 : (head.length >= 7 ? 9.5 : 10.2);
   const hfs = rh < 0.34 ? 9.2 : (head.length >= 7 ? 9.8 : 10.5);
 
-  const displayHead = head.map((h) => (h === '본건 대비' ? '사례 대비' : h));
+  const displayHead = head.map(normalizeCompsHeader);
   const bottom = L.styledTable(slide, M, TOP, CW, displayHead, rows, colW, {
     rh, bfs, hfs, autoPage: false, colAlign,
   });
@@ -338,16 +339,17 @@ function renderComps(slide: Slide, data: Record<string, any>): void {
     const cwid = (CW - gap * (cards.length - 1)) / cards.length;
     cards.forEach((c, i) => {
       const x = M + i * (cwid + gap);
-      const isGap = c.label === '괴리율';
-      const isNegativeGap = isGap && String(c.value || '').trim().startsWith('-');
+      const tone = classifyCompsCardTone(c.label, c.value);
+      const isNegativeGap = tone === 'negative_gap';
+      const isPositiveGap = tone === 'positive_gap';
       slide.addShape('roundRect', {
         x, y, w: cwid, h: ch, rectRadius: 0.05,
-        fill: { color: isNegativeGap ? 'ECFDF5' : isGap ? C.brassT : 'F3F6F7' },
-        line: { color: isNegativeGap ? '10B981' : isGap ? C.brassS : 'E2E8EC', width: 0.75 },
+        fill: { color: isNegativeGap ? 'ECFDF5' : isPositiveGap ? C.brassT : 'F3F6F7' },
+        line: { color: isNegativeGap ? '10B981' : isPositiveGap ? C.brassS : 'E2E8EC', width: 0.75 },
       });
       slide.addText(c.label, { x: x + 0.14, y: y + 0.05, w: cwid - 0.28, h: 0.20, fontFace: KR, fontSize: 9.5, bold: true, color: C.mute2, margin: 0, valign: 'middle' });
       const vf = L.fitTextToBox(c.value, cwid - 0.28, 0.32, { minFontSize: 11, maxFontSize: 19, targetLines: 1, allowTruncate: false });
-      slide.addText(c.value, { x: x + 0.14, y: y + 0.26, w: cwid - 0.28, h: 0.32, fontFace: KR, fontSize: vf.fontSize, bold: true, color: isNegativeGap ? '0F766E' : isGap ? (C.brassD || '8A6A1F') : C.ink, margin: 0, valign: 'middle' });
+      slide.addText(c.value, { x: x + 0.14, y: y + 0.26, w: cwid - 0.28, h: 0.32, fontFace: KR, fontSize: vf.fontSize, bold: true, color: isNegativeGap ? '0F766E' : isPositiveGap ? (C.brassD || '8A6A1F') : C.ink, margin: 0, valign: 'middle' });
       slide.addText(c.sub, { x: x + 0.14, y: y + 0.59, w: cwid - 0.28, h: 0.20, fontFace: KR, fontSize: 8.5, color: C.mute2, margin: 0, valign: 'middle', shrinkText: true });
     });
     y += ch + 0.10;

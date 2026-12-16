@@ -62,6 +62,7 @@ import { verifiedLegalLimitsFromSsot } from './binder/legal-limits';
 import { resolveDualLineAddress } from './address-display';
 import { buildBasicLocationRightData } from './location-facts-builder';
 import { buildBasicLandSlideData } from './archetypes/a27-land-use-plan';
+import { buildSummaryComplementaryLedgerRows } from './builders/summary-ledger-builder';
 import { getRegionalLandPriceRateSeries } from '@/lib/external/rone-api';
 import { applyStudioThemeOverrides, applyStudioSlideOverrides } from './studio-overrides-applier';
 import { splitFloorAndUnit } from '../floor-unit-resolver';
@@ -1476,16 +1477,6 @@ export class MobileImPptxRenderer {
               `매입 후 전략 — 전환 시 안정화 기대수익률 ${stabVal.toFixed(2)}%${deltaTag} · 중개인입력`;
           }
         }
-        if (deckDisclosurePolicy) {
-          applyImDisclosurePolicyToDeck(
-            dataMap as Record<string, unknown>,
-            deckDisclosurePolicy,
-            input.doc.body as Record<string, unknown> | undefined,
-            input.building as Record<string, unknown> | undefined,
-            input.broker as Record<string, unknown> | undefined,
-          );
-        }
-
       if (isBasicPreset) {
           dataMap['land'] = buildBasicLandSlideData({
             existingLandData: dataMap['land'],
@@ -2287,117 +2278,14 @@ export class MobileImPptxRenderer {
 
       // Deal Sheet Compact용 보완 검토 원장(상단 6대 KPI와 비중복 지표 구성)
       if (dataMap['summary']) {
-        const ssotL = input.doc.body?.ssot_summary ?? {};
-        const bldgL = input.building ?? {};
-        const askL = Number(ssotL.asking_price_manwon ?? input.doc.body?.asking_price_manwon ?? 0);
-        const landL = Number(ssotL.land_area_sqm ?? bldgL.land_area_sqm ?? 0);
-        const gfaL = Number(ssotL.total_gross_area_sqm ?? bldgL.total_gross_area_sqm ?? 0);
-        const compRows: Array<[string, string]> = [];
-        if (posture === 'trading') {
-          const autoYsComp = buildYieldSetFromBody(input.doc.body as Record<string, any>);
-          const depManComp = Math.round(autoYsComp.assumptions.depositKrw / 10_000);
-          if (askL > 0 && depManComp > 0 && askL > depManComp) {
-            const eqManComp = askL - depManComp;
-            compRows.push([
-              '보증금 차감 매입가',
-              eqManComp >= 10_000
-                ? `${Number((eqManComp / 10_000).toFixed(1)).toLocaleString('ko-KR', { maximumFractionDigits: 1 })}억 원`
-                : `${eqManComp.toLocaleString('ko-KR')}만 원`,
-            ]);
-          }
-          if (askL > 0 && gfaL > 0) {
-            const gpy = Math.round(askL / sqmToPyeong(gfaL));
-            compRows.push(['연면적 평당 매매가', `${gpy.toLocaleString('ko-KR')}만 원/평`]);
-          }
-          const bcrVal = Number(ssotL.bcr_pct ?? bldgL.bcr_pct ?? 0);
-          const farVal = Number(ssotL.far_pct ?? bldgL.far_pct ?? 0);
-          if (bcrVal > 0 && farVal > 0) {
-            compRows.push(['건폐율 / 용적률', `${bcrVal}% / ${farVal}%`]);
-          }
-          const yr = Number(ssotL.built_year ?? bldgL.built_year ?? 0);
-          const flA = Number(ssotL.floors_above ?? bldgL.floors_above ?? 0);
-          const flB = Number(ssotL.floors_below ?? bldgL.floors_below ?? 0);
-          if (yr > 0 || flA > 0) {
-            const scalePart = flA > 0 ? (flB > 0 ? `지하 ${flB}층 · 지상 ${flA}층` : `지상 ${flA}층`) : '';
-            compRows.push(['준공 · 규모', [yr > 0 ? `${yr}년` : '', scalePart].filter(Boolean).join(' · ')]);
-          }
-          const leaseArrTr = Array.isArray(input.doc.body?.floor_leases) ? input.doc.body.floor_leases : [];
-          if (leaseArrTr.length > 0) {
-            const activeTrRows = leaseArrTr.filter((r: any) => r && !r.is_vacant && String(r.lease_state ?? '') !== '공실');
-            const occTr = summarizeLeaseOccupancy(leaseArrTr.filter(Boolean));
-            if (occTr.leased > 0) {
-              const summed = sumLeasedRentRoll(leaseArrTr.filter(Boolean));
-              const leasedSqmTr = activeTrRows.reduce((s: number, r: any) => s + (Number(r.area_sqm) || 0), 0);
-              const partialPctTr = gfaL > 0 && leasedSqmTr > 0 && leasedSqmTr < gfaL * 0.85
-                ? Math.round((leasedSqmTr / gfaL) * 100)
-                : 0;
-              const leaseScopeStr = partialPctTr > 0
-                ? `(임대 ${Math.round(leasedSqmTr).toLocaleString('ko-KR')}㎡·${partialPctTr}%)`
-                : '';
-              const depEokStr = summed.depositManwon >= 10000
-                ? `${Number((summed.depositManwon / 10000).toFixed(2)).toLocaleString('ko-KR')}억 원`
-                : `${summed.depositManwon.toLocaleString('ko-KR')}만 원`;
-              compRows.push([
-                '현행 임대차',
-                `${occTr.leased}개 호실${leaseScopeStr} · 보증금 ${depEokStr} · 월 ${summed.monthlyRentManwon.toLocaleString('ko-KR')}만 원`,
-              ]);
-            }
-          }
-          const parkN = Number(bldgL.parking_spaces ?? ssotL.parking_spaces ?? 0);
-          const elevN = Number(bldgL.elevators ?? ssotL.elevators ?? bldgL.elevator_count ?? ssotL.elevator_count ?? 0);
-          if (parkN > 0 || elevN > 0) {
-            const peVal = parkN > 0 && elevN > 0 ? `${parkN}대 / ${elevN}대` : parkN > 0 ? `${parkN}대` : `${elevN}대`;
-            compRows.push(['주차 / 승강기', peVal]);
-          }
-        } else {
-        if (askL > 0 && landL > 0) {
-          const lpy = Math.round(askL / sqmToPyeong(landL));
-          compRows.push([
-            '토지 평당 매매가',
-            lpy >= 10_000 ? `${(lpy / 10_000).toFixed(2)}억/평 (${lpy.toLocaleString('ko-KR')}만 원)` : `${lpy.toLocaleString('ko-KR')}만 원/평`,
-          ]);
-        }
-        if (askL > 0 && gfaL > 0) {
-          const gpy = Math.round(askL / sqmToPyeong(gfaL));
-          compRows.push(['연면적 평당 매매가', `${gpy.toLocaleString('ko-KR')}만 원/평`]);
-        }
-        const bcrVal = Number(ssotL.bcr_pct ?? bldgL.bcr_pct ?? 0);
-        const farVal = Number(ssotL.far_pct ?? bldgL.far_pct ?? 0);
-        if (bcrVal > 0 && farVal > 0) {
-          compRows.push(['건폐율 / 용적률', `${bcrVal}% / ${farVal}%`]);
-        }
-        const yr = Number(ssotL.built_year ?? bldgL.built_year ?? 0);
-        const flA = Number(ssotL.floors_above ?? bldgL.floors_above ?? 0);
-        const flB = Number(ssotL.floors_below ?? bldgL.floors_below ?? 0);
-        if (yr > 0 || flA > 0) {
-          const scalePart = flA > 0 ? (flB > 0 ? `지하 ${flB}층 · 지상 ${flA}층` : `지상 ${flA}층`) : '';
-          compRows.push(['준공 · 규모', [yr > 0 ? `${yr}년` : '', scalePart].filter(Boolean).join(' · ')]);
-        }
-        const leaseArr = Array.isArray(input.doc.body?.floor_leases) ? input.doc.body.floor_leases : [];
-        if (leaseArr.length > 0) {
-          const occS = summarizeLeaseOccupancy(leaseArr.filter(Boolean));
-          if (occS.leased > 0) {
-            const summed = sumLeasedRentRoll(leaseArr.filter(Boolean));
-            const depEokStr = summed.depositManwon >= 10000
-              ? `${Number((summed.depositManwon / 10000).toFixed(2)).toLocaleString('ko-KR')}억 원`
-              : `${summed.depositManwon.toLocaleString('ko-KR')}만 원`;
-            compRows.push([
-              '현행 임대차',
-              `${occS.leased}개 호실 · 보증금 ${depEokStr} · 월 ${summed.monthlyRentManwon.toLocaleString('ko-KR')}만 원`,
-            ]);
-          } else {
-            compRows.push(['임대차 구성', `임차 ${occS.leased} / 공실 ${occS.vacant}개 호실`]);
-          }
-        }
-        const compsGap = (dataMap['brokerComps'] as any)?.summaryCards?.find?.((c: any) => c.label === '괴리율')?.value;
-        if (compsGap) {
-          compRows.push(['인근 실거래 대비', `${String(compsGap)} (중개인·미검증)`]);
-        } else if (bldgL.parking_spaces != null && Number(bldgL.parking_spaces) > 0) {
-          compRows.push(['주차 대수', `${bldgL.parking_spaces}대`]);
-        }
-        }
+        const compRows = buildSummaryComplementaryLedgerRows({
+          posture,
+          body: input.doc.body as Record<string, any> | undefined,
+          building: input.building as Record<string, any> | undefined,
+          brokerCompsSummaryCards: (dataMap['brokerComps'] as any)?.summaryCards,
+        });
         if (compRows.length > 0) {
-          dataMap['summary'].complementaryLedgerRows = compRows.slice(0, 6);
+          dataMap['summary'].complementaryLedgerRows = compRows;
         }
       }
       // ── 2b. 공동담보 경고 블록 주입 (hasJointCollateral) ──
@@ -2524,20 +2412,6 @@ export class MobileImPptxRenderer {
           ].slice(0, 3);
         }
       }
-      if (deckDisclosurePolicy) {
-        if (Boolean((input.disclosurePolicy as any)?.isBlind || input.doc.body?.is_blind || input.doc.body?.blind)) {
-          if (dataMap['gallery']) (dataMap['gallery'] as any).isBlind = true;
-          if (dataMap['yieldFormula']) (dataMap['yieldFormula'] as any).isBlind = true;
-        }
-        applyImDisclosurePolicyToDeck(
-          dataMap as Record<string, unknown>,
-          deckDisclosurePolicy,
-          input.doc.body as Record<string, unknown> | undefined,
-          input.building as Record<string, unknown> | undefined,
-          input.broker as Record<string, unknown> | undefined,
-        );
-      }
-
       if (isBasicPreset) {
         normalizeAreaRowsPrecision(dataMap, {
           totArea: Number(enrichment?.buildingRegister?.totalArea ?? enrichment?.buildingRegister?.totArea) || null,
@@ -2638,6 +2512,13 @@ export class MobileImPptxRenderer {
       }
 
       if (deckDisclosurePolicy) {
+        const isBlindInput = Boolean(
+          (input.disclosurePolicy as any)?.isBlind || input.doc.body?.is_blind || input.doc.body?.blind,
+        );
+        if (isBlindInput) {
+          if (dataMap['gallery']) (dataMap['gallery'] as any).isBlind = true;
+          if (dataMap['yieldFormula']) (dataMap['yieldFormula'] as any).isBlind = true;
+        }
         applyImDisclosurePolicyToDeck(
           dataMap as Record<string, unknown>,
           deckDisclosurePolicy,
@@ -2645,6 +2526,15 @@ export class MobileImPptxRenderer {
           input.building as Record<string, unknown> | undefined,
           input.broker as Record<string, unknown> | undefined,
         );
+        if (
+          isBlindInput &&
+          computedRibbonText &&
+          !/~\s*\d+/.test(computedRibbonText) &&
+          /\d+(?:\.\d+)?\s*㎡/.test(computedRibbonText)
+        ) {
+          computedRibbonText = undefined;
+          setDealRibbonText('');
+        }
       }
 
       const projectedInput = deckDisclosurePolicy

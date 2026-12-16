@@ -3,6 +3,7 @@ import * as L from '../imlib';
 import { C, M, CW, KR, NUM, CD, THEME_META } from '../imlib';
 import type { ProvenanceKind } from '../imlib';
 import { optimizeImageForPptx } from '../utils/image-optimizer';
+import { buildClosingStepsViewModel } from '../../viewmodel';
 
 export interface ArchetypeInput {
   pres: PptxGenJS;
@@ -68,32 +69,11 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
   const closingPosture = String((input.data as any)?.posture || '').toLowerCase();
   const isBlindClosing = Boolean((input.data as any)?.isBlind);
   const isAllVacantClosing = Boolean((input.data as any)?.isAllVacant);
-  const step1Desc = isBlindClosing
-    ? '담당 중개사에게 자료번호를 알려 관심을 표명하고 NDA 체결을 신청합니다'
-    : '담당 중개사에게 관심을 표명하고 상담을 요청합니다';
-  const step2Desc = isBlindClosing
-    ? '비밀유지계약 체결 후 소재지·공부 사본과 임대차 세부 내역을 제공합니다'
-    : closingPosture === 'development'
-      ? '비밀유지계약 체결 후 필지별 공부·토지이용계획확인서·신축 검토안·명도 현황 자료를 제공합니다'
-      : closingPosture === 'owner_occupied'
-        ? '비밀유지계약 체결 후 층별 도면·설비 유지관리 이력·점유 인도 일정 자료를 제공합니다'
-        : closingPosture === 'operating'
-          ? '비밀유지계약 체결 후 위탁운영계약서·최근 12개월 객실 실적·매출·비용 명세를 제공합니다'
-          : isAllVacantClosing
-            ? '비밀유지계약 체결 후 층별 도면·설비 점검 이력·인근 임대 시세 자료를 제공합니다'
-            : '비밀유지계약 체결 후 상세 임대차 계약서·재무 자료를 제공합니다';
-  const step3Desc = isBlindClosing
-    ? '현장 실사로 건물 상태·설비를 확인한 뒤 의향서(LOI)를 제출합니다'
-    : closingPosture === 'development'
-      ? '필지 경계·접도·명도 현황과 인허가 여건 확인 후 의향서(LOI)를 제출합니다'
-      : closingPosture === 'owner_occupied'
-        ? '건물 상태·설비 사양과 인도 조건을 직접 확인한 뒤 의향서(LOI)를 제출합니다'
-        : '건물 상태와 주요 설비를 직접 확인한 뒤 의향서(LOI)를 제출합니다';
-  const processSteps = [
-    { num: '01', title: '관심 표명', desc: step1Desc },
-    { num: '02', title: 'NDA 체결', desc: step2Desc },
-    { num: '03', title: '현장 실사', desc: step3Desc },
-  ];
+  const processSteps = buildClosingStepsViewModel({
+    posture: closingPosture,
+    isBlind: isBlindClosing,
+    isAllVacant: isAllVacantClosing,
+  });
 
   const stepGap = 0.16;
   const stepW = (cw - stepGap * 2) / 3;

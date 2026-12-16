@@ -51,37 +51,40 @@ interface CachedFontBundle {
 
 let cachedBundle: CachedFontBundle | null | undefined;
 
-function resolveImFontsDir(): string | null {
-  const candidates = [
-    path.join(process.cwd(), 'public', 'fonts', 'im'),
-    path.resolve(__dirname, '..', '..', '..', '..', '..', 'public', 'fonts', 'im'),
-  ];
-  for (const dir of candidates) {
-    if (fs.existsSync(path.join(dir, 'manifest.json'))) {
-      return dir;
-    }
-  }
-  return null;
-}
+const KNOWN_IM_FNTDATA_FILES = [
+  'Pretendard-Regular.fntdata',
+  'Pretendard-Bold.fntdata',
+  'GowunBatang-Regular.fntdata',
+  'GowunBatang-Bold.fntdata',
+  'Inter-Regular.fntdata',
+  'Inter-Bold.fntdata',
+] as const;
 
 export function loadImFontBundle(forceReload = false): CachedFontBundle | null {
   if (!forceReload && cachedBundle !== undefined) {
     return cachedBundle;
   }
-  const dir = resolveImFontsDir();
-  if (!dir) {
+  const cwdFontsDir = path.join(/*turbopackIgnore: true*/ process.cwd(), 'public', 'fonts', 'im');
+  const relFontsDir = path.resolve(/*turbopackIgnore: true*/ __dirname, '..', '..', '..', '..', '..', 'public', 'fonts', 'im');
+  const dir = fs.existsSync(/*turbopackIgnore: true*/ path.join(/*turbopackIgnore: true*/ cwdFontsDir, 'manifest.json'))
+    ? cwdFontsDir
+    : relFontsDir;
+  const manifestPath = path.join(/*turbopackIgnore: true*/ dir, 'manifest.json');
+  if (!fs.existsSync(/*turbopackIgnore: true*/ manifestPath)) {
     cachedBundle = null;
     return null;
   }
   try {
     const manifest = JSON.parse(
-      fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'),
+      fs.readFileSync(/*turbopackIgnore: true*/ manifestPath, 'utf8'),
     ) as ImFontManifest;
+    const wanted = new Set(manifest.fonts.map((e) => e.fntdataFile));
     const buffers = new Map<string, Buffer>();
-    for (const entry of manifest.fonts) {
-      const fntPath = path.join(dir, entry.fntdataFile);
-      if (fs.existsSync(fntPath)) {
-        buffers.set(entry.fntdataFile, fs.readFileSync(fntPath));
+    for (const staticName of KNOWN_IM_FNTDATA_FILES) {
+      if (!wanted.has(staticName)) continue;
+      const fntPath = path.join(/*turbopackIgnore: true*/ dir, staticName);
+      if (fs.existsSync(/*turbopackIgnore: true*/ fntPath)) {
+        buffers.set(staticName, fs.readFileSync(/*turbopackIgnore: true*/ fntPath));
       }
     }
     cachedBundle = { manifest, buffers };
