@@ -16,6 +16,8 @@ import {
   type RegionalLandPriceRateSeries,
 } from '@/lib/external/rone-api';
 import { buildYieldSharedLabels } from '../../viewmodel';
+import type { VacancySplitVm } from '../../viewmodel/posture-v25/vacancy-split-vm';
+import type { HqCostCompareVm } from '../../viewmodel/posture-v25/hq-cost-compare-vm';
 
 export interface ArchetypeInput {
   pres: PptxGenJS;
@@ -150,6 +152,155 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
   L.head(slide, input.slideNum, input.data.kicker || 'YIELD', input.data.title || '투자수익률 분석');
 
   const d = input.data;
+  const v25VacSplit = d.v25VacancySplit as VacancySplitVm | undefined;
+  const v25HqCompare = d.v25HqCostCompare as HqCostCompareVm | undefined;
+  const edSpecEarly = L.getEditionSpec();
+  const isDarkEarly = edSpecEarly.isDarkCanvas;
+  const mxEarly = L.getMarginX();
+  const cwEarly = L.getContentW();
+  if (v25VacSplit) {
+    const cardBg = isDarkEarly ? (edSpecEarly.surfaceHex || '141D2E') : C.white;
+    const softBg = isDarkEarly ? '18243E' : C.tint;
+    slide.addShape('rect', {
+      x: mxEarly, y: 1.48, w: cwEarly, h: 0.72,
+      fill: { color: softBg }, line: { color: C.line, width: 0.7 },
+    });
+    slide.addShape('rect', {
+      x: mxEarly, y: 1.48, w: 0.06, h: 0.72, fill: { color: C.brass },
+    });
+    slide.addText(v25VacSplit.bannerHeadline, {
+      x: mxEarly + 0.16, y: 1.54, w: cwEarly - 0.30, h: 0.28,
+      fontFace: KR, fontSize: 12.2, bold: true, color: C.ink, margin: 0, shrinkText: true,
+    });
+    slide.addText(v25VacSplit.bannerDetail, {
+      x: mxEarly + 0.16, y: 1.84, w: cwEarly - 0.30, h: 0.26,
+      fontFace: KR, fontSize: 9.0, color: C.body, margin: 0, shrinkText: true,
+    });
+
+    const halfW = Number(((cwEarly - 0.24) / 2).toFixed(2));
+    const cards = [
+      { x: mxEarly, c: v25VacSplit.leftCard, borderColor: C.line, topBar: C.slate },
+      { x: mxEarly + halfW + 0.24, c: v25VacSplit.rightCard, borderColor: C.brass, topBar: C.brass },
+    ];
+    cards.forEach(({ x, c, borderColor, topBar }) => {
+      slide.addShape('rect', {
+        x, y: 2.36, w: halfW, h: 3.88,
+        fill: { color: cardBg }, line: { color: borderColor, width: 0.8 },
+      });
+      slide.addShape('rect', {
+        x, y: 2.36, w: halfW, h: 0.045, fill: { color: topBar },
+      });
+      slide.addText(c.title, {
+        x: x + 0.18, y: 2.48, w: halfW - 0.36, h: 0.28,
+        fontFace: KR, fontSize: 11.2, bold: true, color: C.ink, margin: 0,
+      });
+      slide.addText(c.heroLabel, {
+        x: x + 0.18, y: 2.82, w: halfW - 0.36, h: 0.22,
+        fontFace: KR, fontSize: 8.8, color: C.mute, margin: 0,
+      });
+      slide.addText(c.heroValue, {
+        x: x + 0.18, y: 3.06, w: halfW - 0.36, h: 0.36,
+        fontFace: NUM, fontSize: 16.0, bold: true,
+        color: c.mode === 'numeric' ? (isDarkEarly ? 'FBBF24' : C.brassD || C.brass) : C.ink,
+        margin: 0, shrinkText: true,
+      });
+      c.rows.slice(0, 4).forEach((r, ri) => {
+        const ry = 3.56 + ri * 0.54;
+        slide.addShape('line', {
+          x: x + 0.18, y: ry, w: halfW - 0.36, h: 0, line: { color: C.line, width: 0.5 },
+        });
+        slide.addText(r.label, {
+          x: x + 0.18, y: ry + 0.06, w: halfW * 0.42, h: 0.40,
+          fontFace: KR, fontSize: 9.0, bold: true, color: C.mute, margin: 0, valign: 'middle', shrinkText: true,
+        });
+        slide.addText(r.value, {
+          x: x + 0.18 + halfW * 0.42, y: ry + 0.06, w: halfW * 0.58 - 0.36, h: 0.40,
+          fontFace: KR, fontSize: 9.4, bold: true, color: C.ink, align: 'right', valign: 'middle', margin: 0, shrinkText: true,
+        });
+      });
+      slide.addText(c.footnote, {
+        x: x + 0.18, y: 5.90, w: halfW - 0.36, h: 0.24,
+        fontFace: KR, fontSize: 8.2, color: C.mute, margin: 0, shrinkText: true,
+      });
+    });
+
+    slide.addText(v25VacSplit.legalNotice, {
+      x: mxEarly, y: 6.38, w: cwEarly, h: 0.24,
+      fontFace: KR, fontSize: 8.2, color: C.mute, margin: 0, shrinkText: true,
+    });
+    if (input.watermarkText) L.watermark(slide, input.watermarkText, false);
+    L.foot(slide, input.slideNum, input.docno);
+    return { slide, warnings };
+  }
+
+  if (v25HqCompare) {
+    const cardBg = isDarkEarly ? (edSpecEarly.surfaceHex || '141D2E') : C.white;
+    const softBg = isDarkEarly ? '18243E' : C.tint;
+    slide.addShape('rect', {
+      x: mxEarly, y: 1.48, w: cwEarly, h: 0.52,
+      fill: { color: softBg }, line: { color: C.line, width: 0.7 },
+    });
+    slide.addText(v25HqCompare.scopeLabel, {
+      x: mxEarly + 0.16, y: 1.54, w: cwEarly - 0.32, h: 0.38,
+      fontFace: KR, fontSize: 10.8, bold: true, color: C.ink, margin: 0, valign: 'middle',
+    });
+
+    const halfW = Number(((cwEarly - 0.24) / 2).toFixed(2));
+    slide.addShape('rect', {
+      x: mxEarly, y: 2.18, w: halfW, h: 3.92,
+      fill: { color: cardBg }, line: { color: C.line, width: 0.8 },
+    });
+    slide.addShape('rect', { x: mxEarly, y: 2.18, w: halfW, h: 0.045, fill: { color: C.slate } });
+    slide.addText(v25HqCompare.leaseCard.title, {
+      x: mxEarly + 0.20, y: 2.34, w: halfW - 0.40, h: 0.28,
+      fontFace: KR, fontSize: 11.4, bold: true, color: C.ink, margin: 0,
+    });
+    slide.addText(v25HqCompare.leaseCard.annualRentLabel, {
+      x: mxEarly + 0.20, y: 2.74, w: halfW - 0.40, h: 0.46,
+      fontFace: NUM, fontSize: 22.0, bold: true, color: C.ink, margin: 0, shrinkText: true,
+    });
+    slide.addText(v25HqCompare.leaseCard.monthlyRentLabel, {
+      x: mxEarly + 0.20, y: 3.26, w: halfW - 0.40, h: 0.28,
+      fontFace: KR, fontSize: 9.8, bold: true, color: C.body, margin: 0,
+    });
+    slide.addText(`${v25HqCompare.leaseCard.basisLine}\n${v25HqCompare.leaseCard.sourceLine}`, {
+      x: mxEarly + 0.20, y: 3.72, w: halfW - 0.40, h: 1.60,
+      fontFace: KR, fontSize: 9.2, color: C.mute, margin: 0, valign: 'top',
+    });
+
+    const rx = mxEarly + halfW + 0.24;
+    slide.addShape('rect', {
+      x: rx, y: 2.18, w: halfW, h: 3.92,
+      fill: { color: cardBg }, line: { color: C.brass, width: 0.85 },
+    });
+    slide.addShape('rect', { x: rx, y: 2.18, w: halfW, h: 0.045, fill: { color: C.brass } });
+    slide.addText(v25HqCompare.ownershipCard.title, {
+      x: rx + 0.20, y: 2.34, w: halfW - 0.40, h: 0.28,
+      fontFace: KR, fontSize: 11.4, bold: true, color: C.ink, margin: 0, shrinkText: true,
+    });
+    slide.addText(v25HqCompare.ownershipCard.annualCostLabel, {
+      x: rx + 0.20, y: 2.74, w: halfW - 0.40, h: 0.46,
+      fontFace: NUM, fontSize: v25HqCompare.ownershipCard.mode === 'numeric' ? 22.0 : 15.0, bold: true,
+      color: v25HqCompare.ownershipCard.mode === 'numeric' ? (isDarkEarly ? 'FBBF24' : C.brassD || C.brass) : C.ink,
+      margin: 0, shrinkText: true,
+    });
+    slide.addText(`${v25HqCompare.ownershipCard.askingPriceLabel} · ${v25HqCompare.ownershipCard.diffLine}`, {
+      x: rx + 0.20, y: 3.26, w: halfW - 0.40, h: 0.34,
+      fontFace: KR, fontSize: 9.6, bold: true, color: C.body, margin: 0, shrinkText: true,
+    });
+    slide.addText(v25HqCompare.ownershipCard.noteLine, {
+      x: rx + 0.20, y: 3.72, w: halfW - 0.40, h: 1.60,
+      fontFace: KR, fontSize: 9.2, color: C.mute, margin: 0, valign: 'top',
+    });
+
+    slide.addText(v25HqCompare.legalNotice, {
+      x: mxEarly, y: 6.38, w: cwEarly, h: 0.24,
+      fontFace: KR, fontSize: 8.2, color: C.mute, margin: 0, shrinkText: true,
+    });
+    if (input.watermarkText) L.watermark(slide, input.watermarkText, false);
+    L.foot(slide, input.slideNum, input.docno);
+    return { slide, warnings };
+  }
   const annualRent = d.annualRent ?? 0;
   const totalDeposit = d.totalDeposit ?? 0;
   const askingPrice = d.askingPrice ?? 0;

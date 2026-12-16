@@ -8,6 +8,7 @@ import {
   buildOwnerOccupiedRentRollHeaders,
   resolveRentRollUnitCaption,
 } from '../../viewmodel';
+import type { IncomeRentrollPanelVm } from '../../viewmodel/posture-v25/income-rentroll-panel-vm';
 import { esc, renderSlideChrome } from './vector-shared';
 
 export function isNonLeasableRentRollRowHtml(row: unknown[]): boolean {
@@ -216,6 +217,41 @@ export function renderRentRollSlide(
     .filter(Boolean)
     .join(' · ');
 
+  const v25Panel = !isOwnerOccupiedOnly && !isExpected
+    ? (data.v25IncomePanel as IncomeRentrollPanelVm | undefined)
+    : undefined;
+  const v25PanelHtml = v25Panel
+    ? `<div class="v25-rr-panel">
+        <div class="v25-rr-left">
+          <div class="v25-rr-kicker">임차 안정성 요약</div>
+          <div class="v25-rr-headline">${esc(v25Panel.concentrationHeadline)}</div>
+          <div class="v25-rr-detail">${esc(v25Panel.concentrationDetail)}</div>
+          ${v25Panel.tenureLine ? `<div class="v25-rr-meta">${esc(v25Panel.tenureLine)}</div>` : ''}
+          ${v25Panel.recentActivityLine ? `<div class="v25-rr-meta">${esc(v25Panel.recentActivityLine)}</div>` : ''}
+        </div>
+        <div class="v25-rr-right">
+          <div class="v25-rr-chart-title">${esc(v25Panel.chartTitle)}</div>
+          ${
+            v25Panel.mode === 'verification' || v25Panel.bars.length === 0
+              ? `<ul class="v25-rr-checks">${v25Panel.verificationChecklist.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>`
+              : `<div class="v25-rr-bars">
+                  ${v25Panel.bars
+                    .slice(0, 4)
+                    .map(
+                      (b) => `<div class="v25-rr-bar-row">
+                        <span class="v25-rr-lbl${b.isUnknown ? ' unknown' : ''}">${esc(b.label)}</span>
+                        <div class="v25-rr-track"><div class="v25-rr-fill${b.isUnknown ? ' unknown' : ''}" style="width:${Math.min(100, Math.max(2, b.pct)).toFixed(1)}%"></div></div>
+                        <span class="v25-rr-pct">${b.pct.toFixed(1)}% (${b.count}건)</span>
+                      </div>`,
+                    )
+                    .join('')}
+                </div>`
+          }
+          ${v25Panel.switchReasonNote ? `<div class="v25-rr-switch-note">※ ${esc(v25Panel.switchReasonNote)}</div>` : ''}
+        </div>
+      </div>`
+    : '';
+
   return renderSlideChrome(
     slideNum,
     kicker || 'RENT ROLL',
@@ -284,6 +320,7 @@ export function renderRentRollSlide(
         </tr>
       </tfoot>
     </table>
+    ${v25PanelHtml}
     ${
       isOwnerOccupiedOnly
         ? `<div style="margin-top:8px;background:var(--tint);border:1px solid var(--line);border-top:3px solid var(--brass);border-radius:4px;padding:12px 15px;">

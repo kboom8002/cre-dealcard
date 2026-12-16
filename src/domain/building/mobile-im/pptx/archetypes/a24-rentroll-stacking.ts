@@ -1,6 +1,6 @@
 import type PptxGenJS from 'pptxgenjs';
 import * as L from '../imlib';
-import { C, CD, KR, M, CW, light } from '../imlib';
+import { C, CD, KR, NUM, M, CW, light } from '../imlib';
 import type { ProvenanceKind } from '../imlib';
 import { calculateSetbackRatio, inferTenantCategory } from './a22-stacking-plan';
 import type { StackingPlanFloor } from '../../types';
@@ -26,6 +26,7 @@ import {
   applyBlindAreaColumnHeader,
   resolveRentRollUnitCaption,
 } from '../../viewmodel';
+import type { IncomeRentrollPanelVm } from '../../viewmodel/posture-v25/income-rentroll-panel-vm';
 
 export interface ArchetypeInput {
   pres: PptxGenJS;
@@ -1257,6 +1258,180 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
           fontFace: KR, fontSize: isComfort ? 9.8 : 9.2, color: C.body, margin: 0, valign: 'middle', shrinkText: true,
         });
       });
+    }
+    const v25Panel = data.v25IncomePanel as IncomeRentrollPanelVm | undefined;
+    if (!isOwnerOccupiedOnly && !isExpectedSlide && v25Panel) {
+      const pY = topY + totalRenderRows * rowH + 0.20;
+      const availH = bottomLimit - pY;
+      if (availH >= 1.50) {
+        const panelH = Math.min(2.15, availH - 0.04);
+        const leftW = Number((tbW * 0.36).toFixed(2));
+        const gapP = 0.22;
+        const rightX = tbX + leftW + gapP;
+        const rightW = Number((tbW - leftW - gapP).toFixed(2));
+        const panelFill = isDark ? edSpec.surfaceHex : C.tint;
+
+        slide.addShape('rect', {
+          x: tbX,
+          y: pY,
+          w: leftW,
+          h: panelH,
+          fill: { color: panelFill },
+          line: { color: C.line, width: 0.7 },
+        });
+        slide.addShape('rect', {
+          x: tbX,
+          y: pY,
+          w: leftW,
+          h: 0.04,
+          fill: { color: C.brass },
+        });
+        slide.addText('임차 안정성 요약', {
+          x: tbX + 0.14,
+          y: pY + 0.10,
+          w: leftW - 0.28,
+          h: 0.22,
+          fontFace: KR,
+          fontSize: 9.2,
+          bold: true,
+          color: C.mute,
+          margin: 0,
+        });
+        slide.addText(v25Panel.concentrationHeadline, {
+          x: tbX + 0.14,
+          y: pY + 0.34,
+          w: leftW - 0.28,
+          h: 0.30,
+          fontFace: KR,
+          fontSize: 11.2,
+          bold: true,
+          color: C.ink,
+          margin: 0,
+          shrinkText: true,
+        });
+        slide.addText(v25Panel.concentrationDetail, {
+          x: tbX + 0.14,
+          y: pY + 0.66,
+          w: leftW - 0.28,
+          h: 0.24,
+          fontFace: KR,
+          fontSize: 8.6,
+          color: C.body,
+          margin: 0,
+          shrinkText: true,
+        });
+        const metaLines = [v25Panel.tenureLine, v25Panel.recentActivityLine].filter(Boolean);
+        if (metaLines.length > 0) {
+          slide.addText(metaLines.join('\n'), {
+            x: tbX + 0.14,
+            y: pY + 0.94,
+            w: leftW - 0.28,
+            h: Math.max(0.32, panelH - 1.02),
+            fontFace: KR,
+            fontSize: 8.6,
+            color: C.ink2,
+            margin: 0,
+            valign: 'top',
+            shrinkText: true,
+          });
+        }
+
+        slide.addShape('rect', {
+          x: rightX,
+          y: pY,
+          w: rightW,
+          h: panelH,
+          fill: { color: isDark ? edSpec.surfaceHex : C.white },
+          line: { color: C.line, width: 0.7 },
+        });
+        slide.addText(v25Panel.chartTitle, {
+          x: rightX + 0.16,
+          y: pY + 0.10,
+          w: rightW - 0.32,
+          h: 0.24,
+          fontFace: KR,
+          fontSize: 9.6,
+          bold: true,
+          color: C.ink,
+          margin: 0,
+        });
+        if (v25Panel.mode === 'verification' || v25Panel.bars.length === 0) {
+          slide.addText(v25Panel.verificationChecklist.map((c) => `• ${c}`).join('\n'), {
+            x: rightX + 0.16,
+            y: pY + 0.40,
+            w: rightW - 0.32,
+            h: panelH - 0.50,
+            fontFace: KR,
+            fontSize: 9.2,
+            color: C.body,
+            margin: 0,
+            valign: 'top',
+          });
+        } else {
+          const bars = v25Panel.bars.slice(0, 4);
+          const barAreaY = pY + 0.38;
+          const barRowH = Math.min(0.34, (panelH - (v25Panel.switchReasonNote ? 0.64 : 0.44)) / Math.max(1, bars.length));
+          const lblW = Math.min(1.65, rightW * 0.24);
+          const trackW = rightW - lblW - 1.45;
+          bars.forEach((b, bi) => {
+            const by = barAreaY + bi * barRowH;
+            slide.addText(b.label, {
+              x: rightX + 0.16,
+              y: by,
+              w: lblW,
+              h: barRowH,
+              fontFace: KR,
+              fontSize: 8.8,
+              bold: true,
+              color: b.isUnknown ? C.mute : C.ink,
+              margin: 0,
+              valign: 'middle',
+              shrinkText: true,
+            });
+            slide.addShape('rect', {
+              x: rightX + 0.18 + lblW,
+              y: by + barRowH * 0.28,
+              w: trackW,
+              h: barRowH * 0.44,
+              fill: { color: isDark ? '253657' : 'E2E8F0' },
+            });
+            const fillW = Math.max(0.06, (trackW * Math.min(100, Math.max(0, b.pct))) / 100);
+            slide.addShape('rect', {
+              x: rightX + 0.18 + lblW,
+              y: by + barRowH * 0.28,
+              w: fillW,
+              h: barRowH * 0.44,
+              fill: { color: b.isUnknown ? C.mute : C.brass },
+            });
+            slide.addText(`${b.pct.toFixed(1)}% (${b.count}건)`, {
+              x: rightX + 0.22 + lblW + trackW,
+              y: by,
+              w: 1.06,
+              h: barRowH,
+              fontFace: NUM,
+              fontSize: 8.6,
+              bold: true,
+              color: C.ink2,
+              align: 'right',
+              valign: 'middle',
+              margin: 0,
+            });
+          });
+          if (v25Panel.switchReasonNote) {
+            slide.addText(`※ ${v25Panel.switchReasonNote}`, {
+              x: rightX + 0.16,
+              y: pY + panelH - 0.24,
+              w: rightW - 0.32,
+              h: 0.18,
+              fontFace: KR,
+              fontSize: 8.2,
+              color: C.mute,
+              margin: 0,
+              shrinkText: true,
+            });
+          }
+        }
+      }
     }
   }
 

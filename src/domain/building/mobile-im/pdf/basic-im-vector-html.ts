@@ -23,6 +23,7 @@ import { renderLocationSlide } from './slides/location-slide';
 import { renderLandSlide } from './slides/land-slide';
 import { renderRentRollSlide } from './slides/rentroll-slide';
 import { renderYieldSlide } from './slides/yield-slide';
+import { renderHqOccupancySlide } from './slides/hq-occupancy-slide';
 import {
   renderBrokerExtrasSlide,
   renderClosingSlide,
@@ -90,7 +91,9 @@ export async function renderPreparedDeckToVectorHtml(
       effArchetype === 'A24'
     ) {
       rawSlideHtml = renderRentRollSlide(currentSlideNum, effKicker, title, data, safeDocNo, wm);
-    } else if (spec.dataKey === 'yieldFormula' || effArchetype === 'A23') {
+    } else if (spec.dataKey === 'hqOccupancy' || effArchetype === 'A28') {
+      rawSlideHtml = renderHqOccupancySlide(currentSlideNum, effKicker, title, data, safeDocNo, wm);
+    } else if (spec.dataKey === 'yieldFormula' || spec.dataKey === 'hqCostCompare' || effArchetype === 'A23') {
       rawSlideHtml = renderYieldSlide(currentSlideNum, effKicker, title, data, safeDocNo, wm);
     } else if (
       spec.dataKey === 'gallery' ||

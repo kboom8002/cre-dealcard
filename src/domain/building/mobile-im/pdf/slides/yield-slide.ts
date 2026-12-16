@@ -1,6 +1,8 @@
 import { computeLandPriceRateStats, getRegionalLandPriceRateSeries } from '@/lib/external/rone-api';
 import { formatPyeong, sqmToPyeong } from '@/lib/utils/area-conversion';
 import { buildYieldSharedLabels } from '../../viewmodel';
+import type { VacancySplitVm } from '../../viewmodel/posture-v25/vacancy-split-vm';
+import type { HqCostCompareVm } from '../../viewmodel/posture-v25/hq-cost-compare-vm';
 import { esc, renderSlideChrome } from './vector-shared';
 
 export function renderRoneSvgChart(
@@ -133,6 +135,72 @@ export function renderYieldSlide(
   docno: string,
   wm?: string,
 ): string {
+  const v25VacSplit = data?.v25VacancySplit as VacancySplitVm | undefined;
+  if (v25VacSplit) {
+    const renderCard = (c: VacancySplitVm['leftCard'], isRight: boolean) => `<div class="v25-split-card${isRight ? ' accent' : ''}">
+      <div class="v25-sc-title">${esc(c.title)}</div>
+      <div class="v25-sc-lbl">${esc(c.heroLabel)}</div>
+      <div class="v25-sc-val${c.mode === 'numeric' ? ' accent' : ''}">${esc(c.heroValue)}</div>
+      <table class="v25-sc-table">
+        <tbody>
+          ${c.rows.slice(0, 4).map((r) => `<tr><th>${esc(r.label)}</th><td>${esc(r.value)}</td></tr>`).join('')}
+        </tbody>
+      </table>
+      <div class="v25-sc-foot">${esc(c.footnote)}</div>
+    </div>`;
+
+    return renderSlideChrome(
+      slideNum,
+      kicker || 'YIELD & VACANCY',
+      title || '공실 현황 및 전환 조건',
+      docno,
+      `<div class="v25-vac-split">
+        <div class="v25-vac-banner">
+          <div class="v25-hq-headline">${esc(v25VacSplit.bannerHeadline)}</div>
+          <div class="v25-hq-subline">${esc(v25VacSplit.bannerDetail)}</div>
+        </div>
+        <div class="v25-split-grid">
+          ${renderCard(v25VacSplit.leftCard, false)}
+          ${renderCard(v25VacSplit.rightCard, true)}
+        </div>
+        <div class="v25-legal-line">${esc(v25VacSplit.legalNotice)}</div>
+      </div>`,
+      { watermarkText: wm },
+    );
+  }
+
+  const v25HqCompare = data?.v25HqCostCompare as HqCostCompareVm | undefined;
+  if (v25HqCompare) {
+    return renderSlideChrome(
+      slideNum,
+      kicker || 'HQ COST COMPARE',
+      title || '자가 vs 임차 비용 비교',
+      docno,
+      `<div class="v25-hq-compare">
+        <div class="v25-vac-banner">
+          <div class="v25-hq-headline">${esc(v25HqCompare.scopeLabel)}</div>
+        </div>
+        <div class="v25-split-grid">
+          <div class="v25-split-card">
+            <div class="v25-sc-title">${esc(v25HqCompare.leaseCard.title)}</div>
+            <div class="v25-sc-val">${esc(v25HqCompare.leaseCard.annualRentLabel)}</div>
+            <div class="v25-cmp-sub">${esc(v25HqCompare.leaseCard.monthlyRentLabel)}</div>
+            <div class="v25-cmp-note">${esc(v25HqCompare.leaseCard.basisLine)}</div>
+            <div class="v25-sc-foot">${esc(v25HqCompare.leaseCard.sourceLine)}</div>
+          </div>
+          <div class="v25-split-card accent">
+            <div class="v25-sc-title">${esc(v25HqCompare.ownershipCard.title)}</div>
+            <div class="v25-sc-val${v25HqCompare.ownershipCard.mode === 'numeric' ? ' accent' : ''}">${esc(v25HqCompare.ownershipCard.annualCostLabel)}</div>
+            <div class="v25-cmp-sub">${esc(v25HqCompare.ownershipCard.askingPriceLabel)} · ${esc(v25HqCompare.ownershipCard.diffLine)}</div>
+            <div class="v25-cmp-note">${esc(v25HqCompare.ownershipCard.noteLine)}</div>
+          </div>
+        </div>
+        <div class="v25-legal-line">${esc(v25HqCompare.legalNotice)}</div>
+      </div>`,
+      { watermarkText: wm },
+    );
+  }
+
   const annualRent = Number(data.annualRent ?? 0) || 0;
   const totalDeposit = Number(data.totalDeposit ?? 0) || 0;
   const askingPrice = Number(data.askingPrice ?? 0) || 0;

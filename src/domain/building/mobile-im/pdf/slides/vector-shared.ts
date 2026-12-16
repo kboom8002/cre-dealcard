@@ -107,13 +107,13 @@ export function isSlideRenderable(spec: any, slideData: any): boolean {
     }
   }
   const isStaticSlide =
-    ['cover', 'closing', 'gallery', 'summary', 'yieldFormula', 'stackingPlan', 'agenda', 'rentRoll', 'land', 'location'].includes(
+    ['cover', 'closing', 'gallery', 'summary', 'yieldFormula', 'hqOccupancy', 'hqCostCompare', 'stackingPlan', 'agenda', 'rentRoll', 'land', 'location'].includes(
       spec.dataKey,
     ) ||
     String(spec.dataKey || '').startsWith('gallery_') ||
     String(spec.dataKey || '').startsWith('rentRoll_') ||
     String(spec.dataKey || '').includes('divider') ||
-    ['A06', 'A14', 'A22', 'A23', 'A24', 'A25', 'A26', 'A27'].includes(spec.archetype);
+    ['A06', 'A14', 'A22', 'A23', 'A24', 'A25', 'A26', 'A27', 'A28'].includes(spec.archetype);
 
   const hasContent =
     slideData &&
@@ -148,6 +148,10 @@ export function isSlideRenderable(spec: any, slideData: any): boolean {
       slideData.mapImageUrl != null ||
       slideData.coordinates != null ||
       slideData.cadastralImage != null ||
+      slideData.vm != null ||
+      slideData.v25IncomePanel != null ||
+      slideData.v25VacancySplit != null ||
+      slideData.v25HqCostCompare != null ||
       Boolean(slideData.markdown && String(slideData.markdown).trim().length > 0));
 
   return Boolean(hasContent || isStaticSlide);

@@ -127,6 +127,26 @@ function buildBasicDeckSequence(input: DeckSequenceInput): SlideSpec[] {
   for (const slot of BASIC_IM_SLIDE_CONTRACT) {
     // 필수 여부 판정: income 전용 슬롯은 income 포스처에서만 포함
     // 단, owner_occupied에서도 렌트롤(A24)은 hasRentRoll이면 공실 현황으로 포함 (D45)
+    // v2.5 사옥형(owner_occupied): rentRoll 슬롯을 A28(hqOccupancy)로 대체 + 조건부 hqCostCompare 삽입
+    if (input.layoutProfile === 'v2.5' && posture === 'owner_occupied' && slot.dataKey === 'rentRoll') {
+      sequence.push({
+        archetype: 'A28',
+        kicker: 'HQ OCCUPANCY',
+        title: '점유·인도 및 공간 활용',
+        dataKey: 'hqOccupancy',
+      });
+      if (da.hasHqBenchmarkRent === true) {
+        sequence.push({
+          archetype: 'A23',
+          kicker: 'HQ COST COMPARE',
+          title: '자가 vs 임차 비용 비교',
+          dataKey: 'hqCostCompare',
+        });
+      }
+      pushBrokerSlides(slot.seq);
+      continue;
+    }
+
     if (slot.required === 'income' && posture !== 'income') {
       const hasExplicitExpectedRentRoll = Boolean(
         input.hasExpectedRentRoll || (da as any).hasExpectedRentRoll === true,
@@ -206,7 +226,7 @@ function buildBasicDeckSequence(input: DeckSequenceInput): SlideSpec[] {
   let filtered = sequence.filter(s => !s.suppress);
   if (filtered.length > BASIC_IM_BOUNDS.maxSlides) {
     const requiredDataKeys = new Set<string>([
-      'cover', 'summary', 'building', 'location', 'land', 'closing',
+      'cover', 'summary', 'building', 'location', 'land', 'hqOccupancy', 'hqCostCompare', 'closing',
       ...BASIC_IM_BROKER_SLIDE_KEYS,
       ...(posture === 'income' ? ['rentRoll', 'rentRoll_1', 'rentRoll_2', 'yieldFormula'] : []),
       'gallery_0', 'gallery_1',

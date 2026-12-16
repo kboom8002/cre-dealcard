@@ -36,6 +36,8 @@ export interface DataAvailability {
   hasBrokerComps?: boolean;      // 인근 시세 비교 ≥1행 → '인근 시세 비교' 면
   // Pro·개발형 전용 — 명도 대상(임대 중 호실)이 있고 analyzeEviction 결과가 산출됨 → '명도 분석(추정)' 면. Basic 은 읽지 않는다.
   hasEvictionEstimate?: boolean;
+  // Basic IM v2.5 사옥형 조건부 자가 vs 임차 비교 면(기준 임차료 입력 시만)
+  hasHqBenchmarkRent?: boolean;
 }
 
 

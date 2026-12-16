@@ -754,6 +754,23 @@ export function applyImDisclosurePolicyToDeck(
     if (typeof sec.commonNote === 'string') {
       sec.commonNote = maskProse(sec.commonNote);
     }
+    const v25Panel = asRecord(sec.v25IncomePanel);
+    if (v25Panel) {
+      if (typeof v25Panel.concentrationHeadline === 'string') {
+        v25Panel.concentrationHeadline = maskProse(v25Panel.concentrationHeadline);
+      }
+      if (typeof v25Panel.concentrationDetail === 'string') {
+        v25Panel.concentrationDetail = maskProse(v25Panel.concentrationDetail);
+      }
+      if (Array.isArray(v25Panel.bars)) {
+        v25Panel.bars = v25Panel.bars.map((bar) => {
+          const rec = asRecord(bar);
+          return rec && typeof rec.label === 'string'
+            ? { ...rec, label: maskProse(rec.label) }
+            : bar;
+        });
+      }
+    }
   }
 
   // ── 9. Closing ──

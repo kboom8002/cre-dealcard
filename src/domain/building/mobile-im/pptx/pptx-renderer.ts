@@ -59,7 +59,11 @@ import { resolveOverviewSpecs, buildOverviewSpecRows, isMissingSpecValue } from 
 import { brokerMemoTextOf, parseBuildingSpecMemoFacts } from './binder/broker-memo-facts';
 import { normalizeAreaRowsPrecision } from './binder/area-precision';
 import { resolveDisplayAreas, isRegisterTrustworthy } from './binder/display-areas';
-import { extractCommonSiteRiskFlags } from '../viewmodel/posture-v25/fact-guards';
+import { extractCommonSiteRiskFlags, hasVerifiedFullVacancy } from '../viewmodel/posture-v25/fact-guards';
+import { buildIncomeRentrollPanelVm } from '../viewmodel/posture-v25/income-rentroll-panel-vm';
+import { buildVacancySplitVm } from '../viewmodel/posture-v25/vacancy-split-vm';
+import { buildHqOccupancyVm } from '../viewmodel/posture-v25/hq-occupancy-vm';
+import { buildHqCostCompareVm } from '../viewmodel/posture-v25/hq-cost-compare-vm';
 import { verifiedLegalLimitsFromSsot } from './binder/legal-limits';
 import { resolveDualLineAddress } from './address-display';
 import { buildBasicLocationRightData } from './location-facts-builder';
@@ -507,6 +511,13 @@ export class MobileImPptxRenderer {
           hasEvictionEstimate: posture === 'development' && buildProEvictionData(input.doc.body) !== null,
           // D4/D8: 중개인 제공 정보 면 (body.broker_extras + photos_v2 문서 이미지) — 입력 없으면 모두 false
           ...deriveBrokerAvailability(input.doc.body),
+          hasHqBenchmarkRent: (() => {
+            const be = readBrokerExtras(input.doc.body) as Record<string, any> | null;
+            return (
+              Number(be?.hq_benchmark_rent_per_py_manwon ?? 0) > 0 ||
+              Number(be?.hq_benchmark_monthly_rent_manwon ?? 0) > 0
+            );
+          })(),
         },
         // D37 C-3: ReleaseTier 전달 → tier 기반 면 제어 활성화
         releaseTier: input.releaseTier,
@@ -1993,6 +2004,104 @@ export class MobileImPptxRenderer {
             dataMap['rentRoll'] = paged.paginatedPrimary as any;
             for (const cont of paged.continuationSlides) {
               dataMap[cont.dataKey] = cont.data as any;
+            }
+          }
+        }
+      }
+
+      // Wave C2a: layoutProfile === 'v2.5' 전용 포스처 심화 ViewModel 바인딩 (v2.0 덱에는 미부착)
+      if (isBasicForced && sequenceInput.layoutProfile === 'v2.5') {
+        const ssotC2 = input.doc.body?.ssot_summary ?? {};
+        const brokerC2 = (readBrokerExtras(input.doc.body) ?? {}) as Record<string, any>;
+        const rawLeasesC2 = input.doc.body?.floor_leases ?? input.doc.body?.rent_roll;
+        const isBlindInputC2 = Boolean(
+          (input.disclosurePolicy as any)?.isBlind || input.doc.body?.is_blind || input.doc.body?.blind,
+        );
+        const askManwonC2 = Number(ssotC2.asking_price_manwon ?? input.building?.asking_price_manwon ?? 0) || 0;
+        const askKrwC2 = askManwonC2 * 10_000;
+        const gfaSqmC2 =
+          Number(ssotC2.total_gross_area_sqm ?? enrichment?.buildingRegister?.totArea ?? input.building?.total_area_sqm ?? 0) || 0;
+        const exclSqmC2 =
+          Number(ssotC2.exclusive_area_sqm ?? enrichment?.buildingRegister?.exclusiveAreaSqm ?? 0) || null;
+        const regC2 = enrichment?.buildingRegister
+          ? {
+              ...enrichment.buildingRegister,
+              hasViolation: Boolean(input.hasViolation || enrichment.buildingRegister.hasViolation),
+            }
+          : { hasViolation: Boolean(input.hasViolation) };
+
+        if (posture === 'income') {
+          if (
+            dataMap['rentRoll'] &&
+            (sequenceInput.rentRollSlideCount ?? 1) === 1 &&
+            !(Array.isArray((dataMap['rentRoll'] as any).brokerPostAcquisitionPlan) &&
+              (dataMap['rentRoll'] as any).brokerPostAcquisitionPlan.length > 0)
+          ) {
+            const panelVm = buildIncomeRentrollPanelVm({
+              floorLeases: rawLeasesC2,
+              isBlind: isBlindInputC2,
+            });
+            if (panelVm) {
+              (dataMap['rentRoll'] as any).v25IncomePanel = panelVm;
+            }
+          }
+          if (dataMap['yieldFormula'] && hasVerifiedFullVacancy(rawLeasesC2)) {
+            const vacSplitVm = buildVacancySplitVm({
+              floorLeases: rawLeasesC2,
+              askingPriceKrw: askKrwC2,
+              landAreaSqm: Number(ssotC2.land_area_sqm ?? 0) || null,
+              grossFloorAreaSqm: gfaSqmC2 || null,
+              brokerExtras: brokerC2,
+              expectedRentRoll: input.doc.body?.expected_rent_roll,
+              rentRollMeta: input.doc.body?.rent_roll_meta ?? null,
+              parkingSummary: enrichment?.buildingRegister?.parkingCount
+                ? `총 ${enrichment.buildingRegister.parkingCount}대`
+                : null,
+              elevatorCount: enrichment?.buildingRegister?.elevatorCount ?? null,
+            });
+            if (vacSplitVm) {
+              (dataMap['yieldFormula'] as any).v25VacancySplit = vacSplitVm;
+            }
+          }
+        }
+
+        if (posture === 'owner_occupied') {
+          const hqVm = buildHqOccupancyVm({
+            floorLeases: rawLeasesC2,
+            grossFloorAreaSqm: gfaSqmC2 || null,
+            exclusiveAreaSqm: exclSqmC2,
+            buildingRegister: regC2,
+            brokerExtras: brokerC2,
+            isBlind: isBlindInputC2,
+          });
+          dataMap['hqOccupancy'] = {
+            title: '점유·인도 및 공간 활용',
+            kicker: 'HQ OCCUPANCY',
+            content: '',
+            tables: [],
+            metrics: {},
+            vm: hqVm,
+          };
+          if (sequenceInput.dataAvailability?.hasHqBenchmarkRent) {
+            const cmpVm = buildHqCostCompareVm({
+              askingPriceKrw: askKrwC2,
+              usableAreaSqm: gfaSqmC2 || null,
+              benchmarkRentPerPyManwon: brokerC2.hq_benchmark_rent_per_py_manwon ?? null,
+              benchmarkMonthlyRentManwon: brokerC2.hq_benchmark_monthly_rent_manwon ?? null,
+              benchmarkSource: brokerC2.hq_benchmark_source ?? null,
+              benchmarkAsOf: brokerC2.hq_benchmark_as_of ?? null,
+              annualOwnershipRecurringCostKrw: brokerC2.hq_annual_ownership_cost_krw ?? null,
+              ownershipCostNote: brokerC2.hq_ownership_cost_note ?? null,
+            });
+            if (cmpVm) {
+              dataMap['hqCostCompare'] = {
+                title: '자가 vs 임차 비용 비교',
+                kicker: 'HQ COST COMPARE',
+                content: '',
+                tables: [],
+                metrics: {},
+                v25HqCostCompare: cmpVm,
+              };
             }
           }
         }

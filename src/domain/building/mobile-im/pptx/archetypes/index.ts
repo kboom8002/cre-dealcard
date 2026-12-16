@@ -22,6 +22,7 @@ import { buildA24RentrollStacking } from './a24-rentroll-stacking';
 import { buildA25ChapterDivider } from './a25-chapter-divider';
 import { buildA26BrokerExtras } from './a26-broker-extras';
 import { buildA27LandUsePlan } from './a27-land-use-plan';
+import { buildA28HqOccupancy } from './a28-hq-occupancy';
 
 export * from './a01-cover'; // For Types
 export { buildA15Thesis, type ThesisPillar } from './a15-thesis';
@@ -78,6 +79,7 @@ export const SLIDE_ARCHETYPE_REGISTRY: Record<string, any> = {
   A26: buildA26BrokerExtras, // D4/D8: Basic IM 중개인 제공 정보 면 (시세 비교)
   A27: buildA27LandUsePlan, // R6: Basic IM 토지이용계획확인원 양식 토지 면
   A27_LAND_USE_PLAN: buildA27LandUsePlan,
+  A28: buildA28HqOccupancy, // Phase C Wave C2a: 사옥형 점유·인도 및 공간 활용
 };
 
 /** @deprecated D30 M-17: SLIDE_ARCHETYPE_REGISTRY로 개명됨 */

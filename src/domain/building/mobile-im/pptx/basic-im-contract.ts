@@ -132,6 +132,7 @@ export const BASIC_IM_ALLOWED = new Set([
   'A24',  // RentrollStacking
   'A26',  // BrokerExtras — 중개인 제공 정보 면 (시세 비교)
   'A27',  // LandParcel — 토지 및 필지 상세 (R7)
+  'A28',  // HqOccupancy — 사옥형 점유·인도 및 공간 활용 (Basic IM v2.5)
 ] as const);
 
 /**
@@ -151,7 +152,7 @@ export const ALL_ARCHETYPE_IDS = [
   'A01', 'A02', 'A03', 'A04', 'A05', 'A06', 'A07', 'A08', 'A09', 'A10',
   'A11', 'A12', 'A13', 'A14', 'A15', 'A16', 'A17', 'A18',
   'A19', 'A20', 'A21',
-  'A22', 'A23', 'A24', 'A25', 'A26', 'A27',
+  'A22', 'A23', 'A24', 'A25', 'A26', 'A27', 'A28',
 ] as const;
 
 // ═══════════════════════════════════════════════════════════════════
