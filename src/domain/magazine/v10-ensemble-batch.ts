@@ -23,6 +23,15 @@ import {
 import { extractIssueClaimEnvelope } from "./claim-ir";
 import { CHANNEL_FIXED_TONE } from "./issue-clustering";
 import {
+  normalizePublisherSource,
+  validateClaimTupleIntegrity,
+} from "@/domain/external/fact-card-extractor";
+import {
+  buildEightTrendAnalyses,
+  loadTrendDatasetsFromSupabase,
+  persistTrendAnalysisRevisions,
+} from "@/domain/trends/analysis-engine";
+import {
   ensureFactAtomsOnPool,
   buildSafeFactAtomFallbackBrief,
 } from "./newsroom-engine";
@@ -77,6 +86,13 @@ import {
 } from "./monthly-series-converters";
 import {
   SEOUL_25_SIGUNGU_CODES,
+  R22_COPY_BUDGET,
+  applyKoreanOrphanNbspGuard,
+  buildShortDeterministicAdvice,
+  compressBriefingBulletToBudget,
+  compressHeadlineToBudget,
+  countNfcCodepoints,
+  evaluateNewEditionApprovalContract,
   fitAdviceToRemainingBudget,
   sha256Hex,
 } from "./r22-contracts";
@@ -107,6 +123,12 @@ const ALL_CHANNELS: readonly SpecificNewsChannelId[] = [
   "culture_lifestyle",
 ];
 
+const atomActionRoleVariantsSchema = z.object({
+  positive: z.string().min(6).max(200),
+  neutral: z.string().min(6).max(200),
+  negative: z.string().min(6).max(200),
+});
+
 const atomChunkResponseSchema = z.object({
   atoms: z
     .array(
@@ -115,17 +137,15 @@ const atomChunkResponseSchema = z.object({
         title: z.string().min(4).max(80),
         factLine: z.string().min(8).max(200),
         actionVariants: z.object({
-          buyer: z.object({
-            positive: z.string().min(6).max(200),
-            neutral: z.string().min(6).max(200),
-            negative: z.string().min(6).max(200),
-          }),
-          owner: z.object({
-            positive: z.string().min(6).max(200),
-            neutral: z.string().min(6).max(200),
-            negative: z.string().min(6).max(200),
-          }),
+          buyer: atomActionRoleVariantsSchema,
+          owner: atomActionRoleVariantsSchema,
         }),
+        shortActionVariants: z
+          .object({
+            buyer: atomActionRoleVariantsSchema,
+            owner: atomActionRoleVariantsSchema,
+          })
+          .optional(),
       }),
     )
     .min(1),
@@ -162,6 +182,7 @@ export function cleanV10FactOrthography(text: string): string {
     .replace(/쿠시먼앤드웨이크필드\s*코리아/g, "쿠시먼앤드웨이크필드")
     .replace(/OECD(?:가|는)\s*(\d{1,2}월\s*\d{1,2}일)\s*발표한\s*통계에서/g, "$1 보도된 OECD 통계에서")
     .replace(/OECD(?:가|는)\s*(\d{1,2}월\s*\d{1,2}일)\s*발표한\s*한국의/g, "$1 보도된 OECD 통계에서 한국의")
+    .replace(/([가-힣])해보시길/g, "$1해 보시길")
     .replace(/한국부동산원\s+R-ONE(?:의|\s*기준)?\s+((?:20\d\d년\s*)?[1-4]분기)/g, "한국부동산원의 $1")
     .replace(/한국부동산원\s+(20\d\d년\s*[1-4]분기)\s+(오피스|중대형|상가)/g, "한국부동산원의 $1 $2")
     .replace(/(?<!한국부동산원\s)\bR-ONE(?:의|\s*기준)?\s+((?:20\d\d년\s*)?[1-4]분기)/g, "한국부동산원의 $1")
@@ -195,6 +216,8 @@ export function cleanV10Orthography(text: string, audienceRole?: V10AudienceRole
     .replace(/쿠시먼앤드웨이크필드\s*코리아/g, "쿠시먼앤드웨이크필드")
     .replace(/OECD(?:가|는)\s*(\d{1,2}월\s*\d{1,2}일)\s*발표한\s*통계에서/g, "$1 보도된 OECD 통계에서")
     .replace(/OECD(?:가|는)\s*(\d{1,2}월\s*\d{1,2}일)\s*발표한\s*한국의/g, "$1 보도된 OECD 통계에서 한국의")
+    .replace(/([가-힣])해보시길/g, "$1해 보시길")
+    .replace(/%포인트/g, "%p")
     .replace(/한국부동산원\s+R-ONE(?:의|\s*기준)?\s+((?:20\d\d년\s*)?[1-4]분기)/g, "한국부동산원의 $1")
     .replace(/한국부동산원\s+(20\d\d년\s*[1-4]분기)\s+(오피스|중대형|상가)/g, "한국부동산원의 $1 $2")
     .replace(/(?<!한국부동산원\s)\bR-ONE(?:의|\s*기준)?\s+((?:20\d\d년\s*)?[1-4]분기)/g, "한국부동산원의 $1")
@@ -300,30 +323,54 @@ function scoreCandidateForCadence(item: NewsPoolItem, cadence: V10EnsembleCadenc
   const hay = `${item.title} ${item.summary ?? ""}`;
   const regs = item.regions ?? [];
   const hasMajorRegion = regs.some((r) => MAJOR_CRE_REGION_SET.has(r));
+  const idStr = String(item.id ?? "");
+  const isEventDrivenPublicStat =
+    idStr.startsWith("pub-bok-base-rate-change") ||
+    idStr.startsWith("pub-molit-recent-") ||
+    idStr.startsWith("pub-bok-curve-");
+  const isQuarterlyStaticRone =
+    item.licenseKind === "public_stat_open" &&
+    (idStr.startsWith("pub-rone-") || /3분기/.test(hay)) &&
+    !isEventDrivenPublicStat;
 
-  if (item.licenseKind === "public_stat_open") score += cadence === "monthly" ? 95 : 80;
-  else if (item.licenseKind === "gov_notice_fact") score += 45;
+  if (isEventDrivenPublicStat) score += cadence === "monthly" ? 100 : 95;
+  else if (isQuarterlyStaticRone) score += cadence === "monthly" ? 90 : cadence === "weekly" ? 42 : 24;
+  else if (item.licenseKind === "public_stat_open") score += cadence === "monthly" ? 90 : 60;
+  else if (item.licenseKind === "gov_notice_fact") score += 62;
   if (hasMajorRegion) score += 35;
   if (regs.every((r) => r === "seoul_other")) score -= 25;
 
+  const pubMs = Date.parse(item.publishedAt ?? "");
+  const ageDays = Number.isFinite(pubMs) ? (Date.now() - pubMs) / 86_400_000 : 99;
   if (cadence === "daily" || cadence === "special") {
-    const pubMs = Date.parse(item.publishedAt ?? "");
-    const ageDays = Number.isFinite(pubMs) ? (Date.now() - pubMs) / 86_400_000 : 99;
-    if (ageDays <= 2) score += 55;
-    else if (ageDays <= 5) score += 40;
+    if (ageDays <= 2) score += 95;
+    else if (ageDays <= 4) score += 68;
+    else if (ageDays <= 7) score += 35;
+    else if (isQuarterlyStaticRone) score -= 18;
     if (/특별건축구역/.test(hay)) score -= 25;
   } else if (cadence === "weekly") {
+    if (ageDays <= 7) score += 75;
     if (item.sourceTier === "research_house") score += 45;
-    if ((item.coverageCount ?? 1) >= 2) score += 35;
+    if ((item.coverageCount ?? 1) >= 2) score += 40;
   } else if (cadence === "monthly") {
     if (item.sourceTier === "research_house") score += 50;
-    if (/오피스\s*거래|통건물|세제|종부세|기준금리|기업대출|공실률|임대지수/.test(hay)) score += 25;
+    if (/오피스\s*거래|통건물|세제|종부세|기준금리|기업대출|공실률|임대지수/.test(hay)) score += 30;
     if (/특별건축구역/.test(hay)) score -= 20;
   }
 
   score += (item.importance_score ?? 7) * 2;
   return score;
 }
+
+const CANONICAL_POOL_REGIONS = [
+  "gbd",
+  "seongsu",
+  "mapo_yongsan",
+  "cbd",
+  "ybd",
+  "songpa_gangdong",
+  "bundang_pangyo",
+] as const;
 
 function pickBalancedAtomCandidates(
   pool: readonly NewsPoolItem[],
@@ -340,6 +387,28 @@ function pickBalancedAtomCandidates(
     cadence === "daily"
       ? ALL_CHANNELS.filter((ch) => ch !== "culture_lifestyle")
       : ALL_CHANNELS;
+
+  // Step A.2: 7대 권역 최소 1건씩 우선 예약해 권역 하드 격리 시 희소 권역(seongsu·ybd·songpa·bundang) 고갈을 방지한다.
+  for (const reg of CANONICAL_POOL_REGIONS) {
+    if (selected.length >= maxAtoms) break;
+    const regCand = rankedPool.find((item) => {
+      if (cadence === "daily" && item.channel === "culture_lifestyle") return false;
+      const key = String(item.eventClusterId || item.id || item.title);
+      if (usedIds.has(key)) return false;
+      return Array.isArray(item.regions) && item.regions.includes(reg);
+    });
+    if (regCand) {
+      const key = String(regCand.eventClusterId || regCand.id || regCand.title);
+      usedIds.add(key);
+      const regCh = (
+        ALL_CHANNELS.includes(regCand.channel as SpecificNewsChannelId)
+          ? regCand.channel
+          : "real_estate"
+      ) as SpecificNewsChannelId;
+      channelCounts.set(regCh, (channelCounts.get(regCh) ?? 0) + 1);
+      selected.push(regCand);
+    }
+  }
 
   for (let round = 0; round < 5 && selected.length < maxAtoms; round += 1) {
     for (const ch of allowedChannels) {
@@ -481,7 +550,7 @@ export async function buildVerifiedIssueAtomsBatch(
 }> {
   const cadence = opts.cadence;
   const periodKey = opts.periodKey ?? resolvePeriodKeyForCadence(cadence);
-  const maxAtoms = Math.max(6, Math.min(opts.maxAtoms ?? 18, 24));
+  const maxAtoms = Math.max(6, Math.min(opts.maxAtoms ?? 24, 32));
   const warnings: string[] = [];
   let tokensUsed = 0;
 
@@ -553,8 +622,17 @@ export async function buildVerifiedIssueAtomsBatch(
   }
   const dossierPool = enrichPoolWithEventDossiers(newsGatePassed);
 
-  const selected = pickBalancedAtomCandidates(dossierPool, maxAtoms, cadence);
-  if (selected.length === 0) {
+  const candidatesBeforeIntegrity = pickBalancedAtomCandidates(dossierPool, maxAtoms, cadence).map(
+    (item) => ({
+      ...item,
+      source: normalizePublisherSource({
+        source: item.source,
+        url: item.url,
+        title: item.title,
+      }),
+    }),
+  );
+  if (candidatesBeforeIntegrity.length === 0) {
     return {
       periodKey,
       atomsVerified: 0,
@@ -562,6 +640,108 @@ export async function buildVerifiedIssueAtomsBatch(
       tokensUsed: 0,
       warnings: ["EMPTY_CANDIDATE_POOL"],
     };
+  }
+
+  const deterministicLinkCardRecords: Array<Omit<V10IssueAtomRecord, "id">> = [];
+  const selected: NewsPoolItem[] = [];
+  for (const item of candidatesBeforeIntegrity) {
+    const integrity = validateClaimTupleIntegrity(item);
+    const expectedId = String(item.id || item.eventClusterId || item.title);
+    if (!integrity.valid) {
+      warnings.push(`THIN_SNIPPET_DROPPED:${expectedId}`);
+      continue;
+    }
+    if (integrity.routeAsLinkCard) {
+      const itemChannel: SpecificNewsChannelId = ALL_CHANNELS.includes(
+        item.channel as SpecificNewsChannelId,
+      )
+        ? (item.channel as SpecificNewsChannelId)
+        : "real_estate";
+      const envelope = extractIssueClaimEnvelope(item, expectedId, deterministicLinkCardRecords.length);
+      const fallbackBuyer = buildSafeFactAtomFallbackBrief(item, "buyer");
+      const fallbackOwner = buildSafeFactAtomFallbackBrief(item, "owner");
+      const rawFact = fallbackBuyer.split(/(?<=[.!?])\s+/)[0] || fallbackBuyer;
+      const factLine = compressBriefingBulletToBudget(
+        cleanV10FactOrthography(rawFact),
+        R22_COPY_BUDGET.cardFactTargetMaxNfc,
+      );
+      const title = compressHeadlineToBudget(cleanV10Orthography(item.title), R22_COPY_BUDGET.cardTitleTargetMaxNfc);
+      const buyerShort = buildShortDeterministicAdvice("buyer", itemChannel, deterministicLinkCardRecords.length);
+      const ownerShort = buildShortDeterministicAdvice("owner", itemChannel, deterministicLinkCardRecords.length);
+      const rawBuyerAct = fallbackBuyer.split(/(?<=[.!?])\s+/).slice(1).join(" ") || buyerShort;
+      const rawOwnerAct = fallbackOwner.split(/(?<=[.!?])\s+/).slice(1).join(" ") || ownerShort;
+      const actionVariants: V10ActionVariantMap = {
+        buyer: {
+          positive: cleanV10Orthography(rawBuyerAct, "buyer"),
+          neutral: cleanV10Orthography(rawBuyerAct, "buyer"),
+          negative: cleanV10Orthography(rawBuyerAct, "buyer"),
+        },
+        owner: {
+          positive: cleanV10Orthography(rawOwnerAct, "owner"),
+          neutral: cleanV10Orthography(rawOwnerAct, "owner"),
+          negative: cleanV10Orthography(rawOwnerAct, "owner"),
+        },
+      };
+      const shortActionVariants: V10ActionVariantMap = {
+        buyer: { positive: buyerShort, neutral: buyerShort, negative: buyerShort },
+        owner: { positive: ownerShort, neutral: ownerShort, negative: ownerShort },
+      };
+      const groundingContext = `${item.title}\n${item.summary ?? ""}\n${envelope.lockedSummaryLines.join("\n")}`;
+      const validation = validateAtomAllVariants({
+        cadence,
+        title,
+        factLine,
+        actionVariants,
+        channel: itemChannel,
+        sources: [item.source || "업계 보도"],
+        groundingContext,
+        rawSummaryForCopyright: item.summary ?? "",
+        licenseKind: item.licenseKind ?? "publisher_link_only",
+      });
+      if (validation.ok) {
+        deterministicLinkCardRecords.push({
+          cadence,
+          periodKey,
+          eventClusterId: item.eventClusterId || expectedId,
+          channel: itemChannel,
+          memoTone: CHANNEL_FIXED_TONE[itemChannel],
+          regions: Array.isArray(item.regions) && item.regions.length > 0 ? item.regions : ["all"],
+          licenseKind: item.licenseKind ?? "publisher_link_only",
+          sources: [
+            {
+              source: item.source || "업계 보도",
+              url: item.url ?? null,
+              publishedAt: item.publishedAt ?? null,
+              licenseKind: item.licenseKind ?? "publisher_link_only",
+            },
+          ],
+          claimIr: { claims: envelope.claims, shortActionVariants, linkCardRouted: true },
+          title,
+          factLine,
+          factLineSha256: sha256Hex(factLine),
+          actionVariants,
+          endingTags: {
+            buyer: {
+              positive: detectActionEndingTag(actionVariants.buyer.positive),
+              neutral: detectActionEndingTag(actionVariants.buyer.neutral),
+              negative: detectActionEndingTag(actionVariants.buyer.negative),
+            },
+            owner: {
+              positive: detectActionEndingTag(actionVariants.owner.positive),
+              neutral: detectActionEndingTag(actionVariants.owner.neutral),
+              negative: detectActionEndingTag(actionVariants.owner.negative),
+            },
+          },
+          qualityStatus: "verified",
+          invariantSummary: { s0Count: 0, s1Count: validation.s1Count, messages: [] },
+          sourcePublishedAt: item.publishedAt ?? null,
+        });
+      } else {
+        warnings.push(`LINK_CARD_DROPPED(${expectedId}): ${validation.messages[0] ?? "INVALID"}`);
+      }
+      continue;
+    }
+    selected.push(item);
   }
 
   const chunkSize = 4;
@@ -572,14 +752,14 @@ export async function buildVerifiedIssueAtomsBatch(
 
   const systemPrompt = `${V9_POSITIVE_STYLEBOOK}
 
-[v10 Layer A 원자 생성 계약]
-1. 각 입력 기사 id에 대해 title(30자 이하 체언형 경제지 제목, %·금액 통계 나열 지양), 불변 factLine(기관·시점·원문 수치 포함 1문장, 반드시 공백 포함 40~66자 이내 / 절대 70자 초과 금지), 그리고 독자×관점 6종 actionVariants를 아래 정확한 JSON 스키마로만 반환합니다.
-   - 개정세법 기사는 factLine에 반드시 '5년간 세수 11조 7,427억 원 순증'과 '종부세 약 10.5조 원 증가'를 함께 쓰고('개정세법 전체로' 대신 '개정세법으로' 사용), title에 '전망/추계'를 포함하세요. CBRE 상권 매출 기사는 '강남대로 의료·미용 60%' 등 핵심 분석 수치를 포함하세요.
-   - OECD 조세·보유세 기사에서 보유세 비중 '3.5%'를 언급하면 반드시 '38개국 중 12위'를 함께 쓰세요.
-   - 분당·판교 오피스 기사는 '분당·판교 4.10%'와 '분당역세권 10.91%'를, 마포·강남 등 상권 격차 기사는 비교 대상 두 권역 수치를 모두 factLine에 포함하세요.
-2. actionVariants.buyer.* 는 반드시 매수·사옥 검토자 관점('관심 건물·매입가·인수 대출·실사', '재계약'·'보유 건물'·'대환' 금지), actionVariants.owner.* 는 반드시 기존 건물주 관점('보유 건물·재계약·대환·보유세·매각 시점', '관심 건물'·'인수 대출'·'자기자본 비중' 금지)으로 작성하세요.
+[v10 Layer A 원자 생성 계약 — R2.2 단일 예산]
+1. 각 입력 기사 id에 대해 title(${R22_COPY_BUDGET.cardTitleTargetMaxNfc}자 이하 체언형 경제지 제목, %·금액 통계 나열 지양), 불변 factLine(기관·시점·원문 수치 포함 완결 1문장, 반드시 공백 포함 ${R22_COPY_BUDGET.cardFactTargetMinNfc}~${R22_COPY_BUDGET.cardFactTargetMaxNfc}자 이내 / 절대 58자 초과 금지), 그리고 독자×관점 6종 actionVariants(${R22_COPY_BUDGET.cardActionTargetMinNfc}~${R22_COPY_BUDGET.cardActionTargetMaxNfc}자) + 짧은 변주 shortActionVariants(${R22_COPY_BUDGET.cardShortActionTargetMinNfc}~${R22_COPY_BUDGET.cardShortActionTargetMaxNfc}자)를 반환합니다(factLine+actionLine 합계 <= ${R22_COPY_BUDGET.cardBriefMaxNfc}자).
+   - 개정세법 기사는 factLine에 '5년간 세수 11조 7,427억 원 순증'과 '종부세 약 10.5조 원 증가'를 함께 쓰고('개정세법 전체로' 대신 '개정세법으로' 사용), title에 '전망/추계'를 포함하세요. CBRE 등 리서치 기사는 원문에 명시된 상권명·집계기간·핵심 수치(%)를 그대로 유지하세요.
+   - OECD 조세·보유세 기사에서 보유세 비중 '3.5%'를 언급하면 반드시 '38개국 중 12위'를, 통계 기준연도('2024년')와 보도일을 구분해 쓰세요.
+   - 판교테크노밸리·분당역세권 등 세부 상권명은 원문 명칭 그대로 쓰고, 상권 격차 기사는 비교 대상 두 수치를 모두 factLine에 포함하세요.
+2. actionVariants.buyer.* 는 매수·사옥 검토자 관점('관심 건물·매입가·인수 대출·실사', '재계약'·'보유 건물'·'대환' 금지), actionVariants.owner.* 는 기존 건물주 관점('보유 건물·재계약·대환·보유세·매각 시점', '관심 건물'·'인수 대출'·'자기자본 비중' 금지)으로 작성하세요.
    - actionVariants에는 기사의 특정 지명('명동 관심 건물', '수서 보유 건물')을 넣지 말고 반드시 권역 중립 표현('관심 건물', '보유 건물', '해당 권역 건물')을 쓰세요.
-   - 각 actionLine은 35~68자 완결 자문 경어체('~보시길 권합니다.', '~보실 때입니다.', '~두셔야 합니다.', '~편이 안전합니다.', '~보시면 좋겠습니다.', '~두시면 유리합니다.') 1문장으로 끝내세요. 절대 단조로운 설명체('참고합니다.', '확인합니다.', '비교합니다.', '반영합니다.'), '~하십시오.'·'~보십시오.'·'~할 필요가 있습니다'·'~볼 수 있습니다', 문두 '독자님은/대표님은', '점검' 남발을 쓰지 마세요.
+   - 각 actionLine·shortActionLine은 완결 자문 경어체('~보시길 권합니다.', '~보실 때입니다.', '~두셔야 합니다.', '~편이 안전합니다.', '~보시면 좋겠습니다.') 1문장으로 끝내세요. 절대 설명체('참고합니다.', '확인합니다.'), '~하십시오.'·'~할 필요가 있습니다', '점검' 남발을 쓰지 마세요.
 3. 절대 원문에 없는 수치·법인 수식('코리아')·법령일('6월 1일 전')·공제액('80억 원')을 추가하지 말고, '담보 비중'·'대출 한도(LTV)' 대신 '대출 가능 금액과 담보인정비율(LTV)'을 사용하세요.
 
 ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
@@ -592,6 +772,10 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
       "title": "...",
       "factLine": "...",
       "actionVariants": {
+        "buyer": { "positive": "...", "neutral": "...", "negative": "..." },
+        "owner": { "positive": "...", "neutral": "...", "negative": "..." }
+      },
+      "shortActionVariants": {
         "buyer": { "positive": "...", "neutral": "...", "negative": "..." },
         "owner": { "positive": "...", "neutral": "...", "negative": "..." }
       }
@@ -668,9 +852,15 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
               factLine,
           );
         }
+        if (countNfcCodepoints(factLine) > 62) {
+          factLine = compressBriefingBulletToBudget(factLine, 60);
+        }
         const factLineSha256 = sha256Hex(factLine);
 
-        const title = cleanV10Orthography(gen.title).slice(0, 44);
+        const title = compressHeadlineToBudget(
+          cleanV10Orthography(gen.title),
+          R22_COPY_BUDGET.cardTitleTargetMaxNfc,
+        );
         const actionVariants: V10ActionVariantMap = {
           buyer: {
             positive: cleanV10Orthography(gen.actionVariants.buyer.positive, "buyer"),
@@ -684,6 +874,20 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
           },
         };
 
+        const shortActionVariants = gen.shortActionVariants
+          ? {
+              buyer: {
+                positive: cleanV10Orthography(gen.shortActionVariants.buyer.positive, "buyer"),
+                neutral: cleanV10Orthography(gen.shortActionVariants.buyer.neutral, "buyer"),
+                negative: cleanV10Orthography(gen.shortActionVariants.buyer.negative, "buyer"),
+              },
+              owner: {
+                positive: cleanV10Orthography(gen.shortActionVariants.owner.positive, "owner"),
+                neutral: cleanV10Orthography(gen.shortActionVariants.owner.neutral, "owner"),
+                negative: cleanV10Orthography(gen.shortActionVariants.owner.negative, "owner"),
+              },
+            }
+          : undefined;
         const groundingContext = `${srcItem.title}\n${srcItem.summary ?? ""}\n${claimEnvelopes[k].lockedSummaryLines.join("\n")}`;
         const validation = validateAtomAllVariants({
           cadence,
@@ -730,7 +934,10 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
               licenseKind,
             },
           ],
-          claimIr: { claims: claimEnvelopes[k].claims },
+          claimIr: {
+            claims: claimEnvelopes[k].claims,
+            ...(shortActionVariants ? { shortActionVariants } : {}),
+          },
           title,
           factLine,
           factLineSha256,
@@ -754,9 +961,9 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
     return { chunkRecords, chunkWarnings, chunkTokens };
   };
 
-  const records: Array<Omit<V10IssueAtomRecord, "id">> = [];
-  for (let b = 0; b < chunks.length; b += 2) {
-    const batch = chunks.slice(b, b + 2);
+  const records: Array<Omit<V10IssueAtomRecord, "id">> = [...deterministicLinkCardRecords];
+  for (let b = 0; b < chunks.length; b += 5) {
+    const batch = chunks.slice(b, b + 5);
     const results = await Promise.all(batch.map(processChunk));
     for (const r of results) {
       tokensUsed += r.chunkTokens;
@@ -783,30 +990,89 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
   };
 }
 
-function selectRegionAtoms(
+const REGION_HARD_ALLOWLIST: Readonly<Record<Exclude<V10EnsembleRegionKey, "seoul_all" | "west_gyeonggi">, readonly string[]>> = {
+  gbd: ["gbd"],
+  seongsu: ["seongsu"],
+  mapo: ["mapo", "mapo_yongsan"],
+  ybd: ["ybd"],
+  songpa: ["songpa", "songpa_gangdong"],
+  bundang: ["bundang", "bundang_pangyo"],
+  cbd: ["cbd"],
+};
+
+const REGION_FOREIGN_ANCHOR_PATTERNS: ReadonlyArray<{
+  key: Exclude<V10EnsembleRegionKey, "seoul_all" | "west_gyeonggi">;
+  re: RegExp;
+}> = [
+  { key: "bundang", re: /분당|판교|분당역세권|판교테크노밸리|성남시\s*분당/ },
+  { key: "gbd", re: /강남대로|테헤란로|논현·도산|청담|압구정|삼성동\s*브이플렉스|강남권/ },
+  { key: "ybd", re: /여의도|영등포|당산|문래/ },
+  { key: "seongsu", re: /성수|뚝섬|성동구|서울숲|왕십리/ },
+  { key: "songpa", re: /송파|잠실|문정동|풍납동|강동\s*천호/ },
+  { key: "mapo", re: /마포|홍대|합정|서교동|망원|용산|한남동/ },
+  { key: "cbd", re: /도심\(CBD\)|종로|을지로|광화문|명동/ },
+];
+
+/**
+ * 권역 하드 격리(`INV-REG-01`) + 세그먼트 적합성(`EG-08`) 기반 이슈 원자 선별기.
+ * - 타 권역 공공통계/뉴스 폴백 혼입을 0건으로 차단한다.
+ */
+export function selectRegionAtoms(
   atoms: readonly V10IssueAtomRecord[],
   regionKey: V10EnsembleRegionKey,
   count: number,
   cadence: V10EnsembleCadence,
+  audienceRole?: V10AudienceRole,
 ): V10IssueAtomRecord[] {
-  const scored = [...atoms]
-    .filter((a) => {
-      if (cadence === "daily" && a.channel === "culture_lifestyle") return false;
-      if (/보유세[^.\n]{0,16}3\.5%/.test(a.factLine) && !/12위/.test(a.factLine)) return false;
+  const allowedTags =
+    regionKey !== "seoul_all" && regionKey !== "west_gyeonggi"
+      ? REGION_HARD_ALLOWLIST[regionKey]
+      : null;
+
+  const isRegionEligible = (a: V10IssueAtomRecord): boolean => {
+    const regs = Array.isArray(a.regions) && a.regions.length > 0 ? a.regions : ["all"];
+    if (regionKey === "seoul_all") {
+      // 분당·판교(경기도 41135) 단독 원자는 서울 25구 공통호에서 제외
+      if (regs.every((r) => r === "bundang" || r === "bundang_pangyo")) return false;
       return true;
-    })
-    .map((a) => {
+    }
+    if (!allowedTags) return false;
+    if (regs.some((r) => allowedTags.includes(r))) return true;
+    // 전국/서울 거시 원자는 타 권역 지명 혼입이 없는 경우에만 허용
+    const isPureMacro = regs.every((r) => r === "all" || r === "seoul_all" || r === "national" || r === "macro");
+    if (!isPureMacro) return false;
+    const text = `${a.title} ${a.factLine}`;
+    for (const pat of REGION_FOREIGN_ANCHOR_PATTERNS) {
+      if (pat.key === regionKey) continue;
+      if (pat.re.test(text)) return false;
+    }
+    return true;
+  };
+
+  const baseEligible = [...atoms].filter((a) => {
+    if (cadence === "daily" && a.channel === "culture_lifestyle") return false;
+    if (/보유세[^.\n]{0,16}3\.5%/.test(a.factLine) && !/12위/.test(a.factLine)) return false;
+    return isRegionEligible(a);
+  });
+
+  // EG-08: 매수자(buyer) 호에서는 상속·증여세 카드를 건물주(owner) 전용으로 분리한다(대체 카드가 충분할 때).
+  const nonInheritanceEligible =
+    audienceRole === "buyer"
+      ? baseEligible.filter((a) => !/상속|증여/.test(`${a.title} ${a.factLine}`))
+      : baseEligible;
+  const effectivePool = nonInheritanceEligible.length >= count ? nonInheritanceEligible : baseEligible;
+
+  const scored = effectivePool.map((a) => {
     const regionMatch =
       regionKey !== "seoul_all" &&
-      (a.regions.includes(regionKey) ||
-        (regionKey === "mapo" && a.regions.includes("mapo_yongsan")) ||
-        (regionKey === "songpa" && a.regions.includes("songpa_gangdong")) ||
-        (regionKey === "bundang" && a.regions.includes("bundang_pangyo")));
+      Boolean(allowedTags && a.regions.some((r) => allowedTags.includes(r)));
     const isPublicStat = a.licenseKind === "public_stat_open";
-    const cbdOnly = a.regions.includes("cbd") && !a.regions.some((r) => r !== "cbd");
-    let score = regionMatch ? 300 : 10;
-    if (isPublicStat) score += regionMatch ? 150 : 60;
-    if (regionKey !== "cbd" && regionKey !== "seoul_all" && cbdOnly) score -= 80;
+    const pubMs = Date.parse(a.sourcePublishedAt ?? "");
+    const ageDays = Number.isFinite(pubMs) ? (Date.now() - pubMs) / 86_400_000 : 99;
+    let score = regionMatch ? 340 : 40;
+    if (isPublicStat) score += regionMatch ? 120 : 40;
+    if (cadence === "daily" && ageDays <= 3) score += 80;
+    else if (cadence === "weekly" && ageDays <= 7) score += 60;
     return { atom: a, score };
   });
   scored.sort((a, b) => b.score - a.score);
@@ -929,6 +1195,8 @@ export async function buildMasterEnsemblesBatch(
     phase?: "all" | "atoms" | "ensembles";
     regionKeys?: readonly V10EnsembleRegionKey[];
     batchRunId?: string | null;
+    softDeadlineMs?: number;
+    force?: boolean;
   },
 ): Promise<{
   periodKey: string;
@@ -986,24 +1254,82 @@ export async function buildMasterEnsemblesBatch(
   }
 
   const issueCount = cadence === "daily" ? 3 : cadence === "monthly" ? 4 : 4;
+  const coverMaxForCadence =
+    cadence === "monthly"
+      ? R22_COPY_BUDGET.coverMaxNfc.monthly
+      : cadence === "weekly"
+        ? R22_COPY_BUDGET.coverMaxNfc.weekly
+        : R22_COPY_BUDGET.coverMaxNfc.daily;
   const targetYm =
     cadence === "monthly" && /^\d{4}-\d{2}$/.test(periodKey)
       ? periodKey
       : previousMonthKst();
   const toSave: Array<Omit<V10MasterEnsembleRecord, "id">> = [];
+  let persistedVerifiedSaved = 0;
+  let persistedRejectedLogged = 0;
+  let persistedTotalSaved = 0;
 
   const processRegion = async (regionKey: V10EnsembleRegionKey) => {
     const regionSave: Array<Omit<V10MasterEnsembleRecord, "id">> = [];
     const regionWarnings: string[] = [];
     let regionTokens = 0;
 
-    const regionAtoms = selectRegionAtoms(atoms, regionKey, issueCount, cadence);
-    if (regionAtoms.length === 0) {
+    const regionAtomsBuyer = selectRegionAtoms(atoms, regionKey, issueCount, cadence, "buyer");
+    const regionAtomsOwner = selectRegionAtoms(atoms, regionKey, issueCount, cadence, "owner");
+    const unionMap = new Map<string, V10IssueAtomRecord>();
+    for (const a of [...regionAtomsBuyer, ...regionAtomsOwner]) {
+      unionMap.set(a.id, a);
+    }
+    const regionAtomsUnion = Array.from(unionMap.values());
+    if (regionAtomsUnion.length === 0) {
+      regionWarnings.push(`THIN_REGION_CANDIDATES:${regionKey}`);
       return { regionSave, regionWarnings, regionTokens };
+    }
+    if (regionAtomsBuyer.length < 3) {
+      regionWarnings.push(`DEFER_OR_THIN_REGION(${regionKey}): eligible=${regionAtomsBuyer.length}/3`);
+    }
+
+    // 동일 적격 원자 집합이 이미 verified(R2.2 예산 충족)로 적재돼 있으면 중복 LLM 호출을 건너뛴다(P2 ③-6).
+    if (!opts.force) {
+      try {
+        const { data: existingRows } = await supabase
+          .from("newsletter_master_ensembles")
+          .select("audience_role, tone_stance, default_atom_ids, headline, briefing_bullets, unit_issues_snapshot, quality_status")
+          .eq("cadence", cadence)
+          .eq("period_key", periodKey)
+          .eq("region_key", regionKey)
+          .eq("quality_status", "verified");
+        if (Array.isArray(existingRows) && existingRows.length >= 6) {
+          const buyerSig = regionAtomsBuyer.map((a) => a.id).join(",");
+          const ownerSig = regionAtomsOwner.map((a) => a.id).join(",");
+          const allMatchAndFit = existingRows.every((r: Record<string, unknown>) => {
+            const role = String(r.audience_role);
+            const sig = Array.isArray(r.default_atom_ids) ? r.default_atom_ids.join(",") : "";
+            const expectedSig = role === "owner" ? ownerSig : buyerSig;
+            if (sig !== expectedSig) return false;
+            const hLen = countNfcCodepoints(String(r.headline ?? ""));
+            const bullets = Array.isArray(r.briefing_bullets) ? (r.briefing_bullets as string[]) : [];
+            const issues = Array.isArray(r.unit_issues_snapshot) ? (r.unit_issues_snapshot as Array<{ brief?: string }>) : [];
+            return (
+              hLen >= R22_COPY_BUDGET.coverMinNfc &&
+              hLen <= coverMaxForCadence &&
+              bullets.length === 3 &&
+              bullets.every((b) => countNfcCodepoints(b) <= R22_COPY_BUDGET.briefingMaxNfc) &&
+              issues.every((u) => countNfcCodepoints(u?.brief ?? "") <= R22_COPY_BUDGET.cardBriefMaxNfc)
+            );
+          });
+          if (allMatchAndFit) {
+            regionWarnings.push(`SKIPPED_UNCHANGED_VERIFIED_REGION:${regionKey}`);
+            return { regionSave, regionWarnings, regionTokens };
+          }
+        }
+      } catch {
+        // non-fatal skip check
+      }
     }
 
     const groundingContext = [
-      ...regionAtoms.map(
+      ...regionAtomsUnion.map(
         (a, i) =>
           `[이슈#${i + 1} (${a.channel})] ${a.title}\n사실: ${a.factLine}\n지역:${a.regions.join(",")}`,
       ),
@@ -1042,18 +1368,18 @@ export async function buildMasterEnsemblesBatch(
                   : "서울";
     const monthlyBriefingContract =
       cadence === "monthly"
-        ? `\n7. [월간호 브리핑 계약] briefingBullets[0]은 반드시 '${monthlyRegionLead} 통건물 거래는 ~'처럼 '강남·서초/성수/서울' 권역명+통건물 주어로 월간 수급 흐름을 씁니다('테헤란로'만 단독 표기 금지). [1]은 월간 금리·자금 추이, [2]는 표지 핵심 공실·세제 팩트로 작성하며, '이번 주'·'이달 안에' 같은 시점 오기를 절대 쓰지 마세요.`
+        ? `\n7. [월간호 브리핑 계약] briefingBullets[0]은 반드시 '${monthlyRegionLead} 통건물 거래 ~'처럼 '${monthlyRegionLead}'+통건물 주어로 월간 거래 추이를 씁니다('테헤란로'만 단독 표기 금지). [1]은 월간 대출·기준금리 추이, [2]는 표지·이슈 핵심 공실 또는 세제 팩트로 작성하며 '이번 주'·'이달 안에' 같은 시점 오기를 절대 쓰지 마세요. 표지는 가능하면 실거래·금리 변화(예: '성동구 통건물 10월 1건 급감')를 우선 내세우세요.`
         : "";
 
     const systemPrompt = `${V9_POSITIVE_STYLEBOOK}
 
-[v10 Layer B 마스터 앙상블 6조합 일괄 생성 계약]
-1. 입력된 확정 이슈 원자(factLine)와${cadence === "monthly" ? " 월간 차트 팩트만을" : " 사실만을"} 근거로, 6개 조합(buyer_positive, buyer_neutral, buyer_negative, owner_positive, owner_neutral, owner_negative)의 표지 headline과 브리핑 3줄(briefingBullets)을 작성합니다.
-2. 표지(headline)는 14~26자(21px 고려 25자 이하) 체언형으로 작성하고, 반드시 핵심 수치(%) 또는 금액 1개 이상을 포함하세요(수치 없는 추상 표지 '자금 조건과 승계 부담' 금지).${regionKey !== "seoul_all" ? ` 대상 권역(${monthlyRegionLead}) 이슈나 차트가 존재할 경우 표지와 브리핑[0]은 반드시 '${monthlyRegionLead}' 중심 사실로 시작하세요(타 권역 '명동' 표지 노출 금지).` : ""} negative 조합 표지에는 저공실(<5%) 수치만 단독 배치하지 말고 취약 지표(예: 분당역세권 공실 10.91%, 기업대출 4.55%, 양호 A vs 취약 B 대비)를 반드시 포함하세요.
-3. briefingBullets는 정확히 3줄 완결 경어체(~습니다/~입니다, 각 30~54자)로 작성하며, 3줄이 서로 다른 이슈(1: 시장/수급, 2: 금리/금융, 3: 세제/입지/실행)를 다루어 중복을 피하세요.
+[v10.1 Layer B 마스터 앙상블 6조합 생성 계약 — R2.2 단일 예산]
+1. 입력된 확정 이슈 원자(buyer_* 조합은 반드시 buyerIssues와 차트만, owner_* 조합은 반드시 ownerIssues와 차트만 근거 — 예: ownerIssues 전용 상속·증여세를 buyer_* 표지·브리핑에 절대 혼입 금지)로 6개 조합의 표지 headline과 브리핑 3줄(briefingBullets)을 작성합니다.
+2. 표지(headline)는 반드시 공백 포함 ${R22_COPY_BUDGET.coverMinNfc}~${coverMaxForCadence}자 체언형으로 작성하고, 단일 수치 나열 대신 비교·변화 훅과 핵심 수치(%)·금액 1개 이상을 포함하세요(수치 없는 추상 표지 금지).${regionKey !== "seoul_all" ? ` 대상 권역(${monthlyRegionLead}) 이슈나 차트가 존재하면 표지와 브리핑[0]은 반드시 '${monthlyRegionLead}' 중심 사실로 시작하고 타 권역 지명·지표를 절대 혼입하지 마세요.` : ""} negative 조합 표지에는 저공실(<5%) 수치만 단독 배치하지 말고 취약·부담 지표(예: 기업대출 4.55%, 양호 A vs 취약 B 대비)를 함께 배치하세요.
+3. briefingBullets는 정확히 3줄 완결 경어체(~습니다/~입니다)로 작성하며, 반드시 각 줄 공백 포함 ${R22_COPY_BUDGET.briefingTargetMinNfc}~${R22_COPY_BUDGET.briefingTargetMaxNfc}자(절대 상한 ${R22_COPY_BUDGET.briefingMaxNfc}자 초과 금지)로 압축하세요. '한국부동산원 R-ONE의 2026년 3분기 조사에서' 같은 긴 기관 접두어를 빼고 권역·지표·수치·핵심 시점만 담으며, 3줄이 서로 다른 이슈(1: 시장/수급, 2: 금리/금융, 3: 세제/입지)를 다루세요.
 4. owner_* 조합에는 매수 권유('매입가'·'관심 건물'·'인수 대출')를 쓰지 말고 보유 자산 운영·임대차·대환·매각 시점 관점으로 작성하세요.
-5. '대출 한도(LTV)', '담보 비중', '차환'('대환' 사용), '코리아' 임의 법인 수식, '가정 수익률'·'수익률 가정'('당사 예시 수익률' 사용), '점검' 남발('확인'·'검토'·'비교' 우선), '~할 필요가 있습니다/~볼 수 있습니다' 공허 어미를 쓰지 마세요.
-6. [문장 복붙 금지] briefingBullets[0..2]는 입력된 issue.title / issue.factLine 문장을 어순·조사까지 그대로 반복하지 마십시오(Jaccard 어휘 중복 40% 미만). 기관·수치는 유지하되, 완전히 다른 어순과 시장 맥락·대비 시선으로 34~54자 이내 1문장('~습니다./~입니다.')으로 새롭게 요약하세요.${monthlyBriefingContract}
+5. '대출 한도(LTV)', '담보 비중', '차환'('대환' 사용), '코리아' 임의 법인 수식, '가정 수익률'('당사 예시 수익률' 사용), '점검' 남발('확인'·'검토'·'비교' 우선), '~할 필요가 있습니다/~볼 수 있습니다' 공허 어미를 쓰지 마세요.
+6. [문장 복붙 & 수치 과반복 금지] briefingBullets[0..2]는 입력 issue.factLine 문장을 그대로 복붙하지 마세요. 또한 같은 정밀 수치(%)가 표지·브리핑·이슈 카드 통틀어 3회 이상 반복되지 않게 1~2회만 쓰고 나머지는 대비·맥락으로 풀어쓰세요.${monthlyBriefingContract}
 
 [필수 JSON 출력 스키마 — 반드시 아래 6개 키를 모두 포함]
 {
@@ -1081,7 +1407,14 @@ export async function buildMasterEnsemblesBatch(
             periodKey,
             regionKey,
             regionLabels: toPreferredRegionLabelsForV10Key(regionKey),
-            issues: regionAtoms.map((a) => ({
+            buyerIssues: regionAtomsBuyer.map((a) => ({
+              id: a.id,
+              channel: a.channel,
+              title: a.title,
+              factLine: a.factLine,
+              regions: a.regions,
+            })),
+            ownerIssues: regionAtomsOwner.map((a) => ({
               id: a.id,
               channel: a.channel,
               title: a.title,
@@ -1095,6 +1428,15 @@ export async function buildMasterEnsemblesBatch(
       );
 
       for (const role of AUDIENCE_ROLES) {
+        const roleAtoms = role === "owner" ? regionAtomsOwner : regionAtomsBuyer;
+        if (roleAtoms.length === 0) continue;
+        const roleGroundingContext = [
+          ...roleAtoms.map(
+            (a, i) =>
+              `[이슈#${i + 1} (${a.channel})] ${a.title}\n사실: ${a.factLine}\n지역:${a.regions.join(",")}`,
+          ),
+        ].join("\n\n");
+
         for (const stance of TONE_STANCES) {
           const comboKey = `${role}_${stance}` as keyof typeof data.combos;
           const combo = data.combos[comboKey];
@@ -1108,15 +1450,25 @@ export async function buildMasterEnsemblesBatch(
               )
             ) {
               const suffix = stance === "negative" ? " 부담" : " 주의";
-              return trimmed.length + suffix.length <= 27 ? `${trimmed}${suffix}` : trimmed;
+              return trimmed.length + suffix.length <= coverMaxForCadence
+                ? `${trimmed}${suffix}`
+                : trimmed;
             }
             return trimmed;
           };
 
-          let headline = fixTrailingPctHeadline(cleanV10Orthography(combo.headline, role));
+          let headline = compressHeadlineToBudget(
+            fixTrailingPctHeadline(cleanV10Orthography(combo.headline, role)),
+            coverMaxForCadence,
+          );
           let briefingBullets = combo.briefingBullets
             .slice(0, 3)
-            .map((b) => cleanV10Orthography(b.replace(/^[•\-\s]+/, ""), role));
+            .map((b) =>
+              compressBriefingBulletToBudget(
+                cleanV10Orthography(b.replace(/^[•\-\s]+/, ""), role),
+                R22_COPY_BUDGET.briefingMaxNfc,
+              ),
+            );
 
           if (
             cadence === "monthly" &&
@@ -1125,13 +1477,19 @@ export async function buildMasterEnsemblesBatch(
               briefingBullets[0],
             )
           ) {
-            briefingBullets[0] = `${monthlyRegionLead} ${briefingBullets[0]}`;
+            briefingBullets[0] = compressBriefingBulletToBudget(
+              `${monthlyRegionLead} ${briefingBullets[0]}`,
+              R22_COPY_BUDGET.briefingMaxNfc,
+            );
           }
 
-          // 이 조합에 맞는 기본 이슈 스냅샷 구성: 사실문(factLine)은 불변 보존, 조언만 역할·예산 변환
+          // 이 조합에 맞는 기본 이슈 스냅샷 구성: 사실문(factLine)은 불변 보존, 조언만 역할·짧은 변주·결정론적 폴백으로 96자 맞춤
           const usedEndings = new Set<string>();
-          let unitIssuesSnapshot: AxiosUnitIssue[] = regionAtoms.map((a, idx) => {
+          let unitIssuesSnapshot: AxiosUnitIssue[] = roleAtoms.map((a, idx) => {
             const rawAction = a.actionVariants[role][stance] || a.actionVariants.buyer.neutral;
+            const claimIrShort = (
+              a.claimIr?.shortActionVariants as V10ActionVariantMap | undefined
+            )?.[role]?.[stance];
             const cleanFact = cleanV10FactOrthography(a.factLine);
             const cleanAction = applyVoicePresetDeterministically(
               cleanV10Orthography(rawAction, role),
@@ -1139,11 +1497,25 @@ export async function buildMasterEnsemblesBatch(
               idx,
               usedEndings,
             );
+            const fallbackShort = claimIrShort
+              ? cleanV10Orthography(claimIrShort, role)
+              : "";
+            const detShort = applyVoicePresetDeterministically(
+              buildShortDeterministicAdvice(role, a.channel, idx),
+              "calm_advisor",
+              idx + 1,
+              new Set(usedEndings),
+            );
             const budgeted = fitAdviceToRemainingBudget({
               factLine: cleanFact,
               preferredAdvice: cleanAction,
-              fallbackAdvices: [cleanV10Orthography(rawAction, role)],
-              maxTotalChars: 96,
+              fallbackAdvices: [
+                fallbackShort,
+                detShort,
+                buildShortDeterministicAdvice(role, a.channel, idx + 2),
+                cleanV10Orthography(rawAction, role),
+              ].filter(Boolean),
+              maxTotalChars: R22_COPY_BUDGET.cardBriefMaxNfc,
             });
             const endingId = detectActionEndingTag(budgeted.actionLine);
             usedEndings.add(endingId);
@@ -1151,7 +1523,7 @@ export async function buildMasterEnsemblesBatch(
               id: a.id || `atom-${idx}`,
               channel: a.channel,
               memoTone: a.memoTone,
-              title: a.title,
+              title: compressHeadlineToBudget(a.title, R22_COPY_BUDGET.cardTitleTargetMaxNfc),
               brief: budgeted.brief,
               sources: a.sources.map((s) => s.source).filter(Boolean),
               url: a.sources[0]?.url ?? undefined,
@@ -1196,7 +1568,7 @@ export async function buildMasterEnsemblesBatch(
           const chartsForRole = role === "owner" ? monthlyChartsOwner : monthlyChartsBuyer;
           const roleChartGrounding =
             cadence === "monthly" ? serializeMonthlyChartsForGrounding(chartsForRole) : "";
-          const persistedGroundingContext = [groundingContext, roleChartGrounding || chartFacts]
+          const persistedGroundingContext = [roleGroundingContext, roleChartGrounding || chartFacts]
             .filter(Boolean)
             .join("\n");
           const monthlyDashboard =
@@ -1260,7 +1632,7 @@ export async function buildMasterEnsemblesBatch(
               brokerName: "빌딩파트너",
               brokerOffice: "빌딩파트너중개",
               brokerPhone: "02-0000-0000",
-              rawCandidateArticles: regionAtoms.map((a, idx) => ({
+              rawCandidateArticles: roleAtoms.map((a, idx) => ({
                 id: a.id || `atom-${idx}`,
                 title: a.title,
                 summary: "",
@@ -1283,15 +1655,37 @@ export async function buildMasterEnsemblesBatch(
               oracles: [],
             });
 
+          const runR22Review = (h: string, bullets: string[]) =>
+            evaluateNewEditionApprovalContract({
+              cadence,
+              format: "standard",
+              headline: h,
+              briefingLines: bullets,
+              unitIssues: unitIssuesSnapshot.map((u) => ({
+                id: u.id,
+                channel: u.channel,
+                memoTone: u.memoTone,
+                title: u.title,
+                brief: u.brief,
+                sources: u.sources,
+                rights: "allowed",
+                sourceReady: true,
+              })),
+              monthlyCharts: cadence === "monthly" ? chartsForRole : [],
+              expectedRegionKey: regionKey,
+              actualRegionKey: regionKey,
+            });
+
           let l0Violations = runL0ForCandidate(headline, briefingBullets);
           let l0P0List = l0Violations.filter((v) => v.severity === "P0");
+          let r22Review = runR22Review(headline, briefingBullets);
 
-          // S0 또는 L0 P0가 headline 또는 briefing에 있으면 슬롯별로 지시사항을 통합해 최대 3슬롯 Slot-Freeze LUNA 단일 수선
+          // S0, L0 P0 또는 R2.2 계약(44/23/26자) 위반이 headline/briefing에 남았을 때만 동시 LUNA 수선
           const rawHeaderFixes: Array<{ slotId: string; line: string }> = [
             ...invViolations
               .filter(
                 (v) =>
-                  v.severity === "S0" &&
+                  (v.severity === "S0" || v.severity === "S1") &&
                   (v.slotId === "headline" || /^briefing\[\d\]$/.test(v.slotId)),
               )
               .map((v) => ({
@@ -1302,7 +1696,16 @@ export async function buildMasterEnsemblesBatch(
               .filter((v) => v.slotId === "headline" || /^briefing\[\d\]$/.test(v.slotId))
               .map((v) => ({
                 slotId: v.slotId,
-                line: `[P0/${v.ruleId}] ${v.message} 반드시 이슈 본문 문장을 그대로 반복하지 말고 36~52자 새 문장으로 작성하십시오.`,
+                line: `[P0/${v.ruleId}] ${v.message} 반드시 이슈 본문 문장을 그대로 반복하지 말고 26~40자 새 문장으로 작성하십시오.`,
+              })),
+            ...r22Review.reasons
+              .filter((r) => r.slotId === "headline" || /^briefing\[\d\]$/.test(r.slotId ?? ""))
+              .map((r) => ({
+                slotId: r.slotId as string,
+                line:
+                  r.slotId === "headline"
+                    ? `[R22/${r.code}] ${r.message} 공백 포함 12~${coverMaxForCadence}자로 압축하십시오.`
+                    : `[R22/${r.code}] ${r.message} 기관 접두어를 빼고 반드시 공백 포함 26~40자(최대 44자) 완결 1문장으로 쓰십시오.`,
               })),
           ];
           const groupedFixes = new Map<string, string[]>();
@@ -1312,52 +1715,71 @@ export async function buildMasterEnsemblesBatch(
             groupedFixes.set(item.slotId, list);
           }
           const headerFixTargets = Array.from(groupedFixes.entries())
-            .slice(0, 3)
+            .slice(0, 4)
             .map(([slotId, instructions]) => ({ slotId, instructions }));
 
-          for (const fix of headerFixTargets) {
-            try {
-              const repairPrompt = buildV9SlotFreezeRepairPrompt({
-                slotId: fix.slotId,
-                currentText:
-                  fix.slotId === "headline"
-                    ? headline
-                    : briefingBullets[Number(fix.slotId.match(/\d/)?.[0] ?? 0)] ?? "",
-                slotPlanDescription:
-                  fix.slotId === "headline"
-                    ? "표지 제목 16~26자 체언형, 본문 이슈 수치/권역 일치"
-                    : "브리핑 완결 경어체 1문장 32~52자, 이슈 1문장과 단어 복붙 금지",
-                allowedFacts: persistedGroundingContext.slice(0, 3200),
-                fixInstructions: fix.instructions,
-                usedNumbersInFrozenSlots: [],
-                usedEndingsInFrozenSlots: [],
-                lawFactSheet: V9_CRE_TAX_LEASE_FACTSHEET_SSOT,
-              });
-              const repairRes = await callMagazineJson(
-                {
-                  label: `v10.batch.repair.${regionKey}.${comboKey}.${fix.slotId}`,
-                  tier: "luna",
-                  temperature: 0.2,
-                  maxTokens: 320,
-                  timeoutMs: 25_000,
-                  systemPrompt: repairPrompt.systemPrompt,
-                  userPrompt: repairPrompt.userPrompt,
-                },
-                slotRepairResponseSchema,
-              );
-              regionTokens += repairRes.response.tokens;
+          if (
+            headerFixTargets.length > 0 &&
+            (!opts.softDeadlineMs || Date.now() < opts.softDeadlineMs)
+          ) {
+            const repairResults = await Promise.all(
+              headerFixTargets.map(async (fix) => {
+                try {
+                  const repairPrompt = buildV9SlotFreezeRepairPrompt({
+                    slotId: fix.slotId,
+                    currentText:
+                      fix.slotId === "headline"
+                        ? headline
+                        : briefingBullets[Number(fix.slotId.match(/\d/)?.[0] ?? 0)] ?? "",
+                    slotPlanDescription:
+                      fix.slotId === "headline"
+                        ? `표지 제목 ${R22_COPY_BUDGET.coverMinNfc}~${coverMaxForCadence}자 체언형, 본문 이슈 수치/권역 일치`
+                        : `브리핑 완결 경어체 1문장 26~40자(절대 44자 이하), 이슈 1문장과 단어 복붙 금지`,
+                    allowedFacts: persistedGroundingContext.slice(0, 3200),
+                    fixInstructions: fix.instructions,
+                    usedNumbersInFrozenSlots: [],
+                    usedEndingsInFrozenSlots: [],
+                    lawFactSheet: V9_CRE_TAX_LEASE_FACTSHEET_SSOT,
+                  });
+                  const repairRes = await callMagazineJson(
+                    {
+                      label: `v10.batch.repair.${regionKey}.${comboKey}.${fix.slotId}`,
+                      tier: "luna",
+                      temperature: 0.2,
+                      maxTokens: 320,
+                      timeoutMs: 25_000,
+                      systemPrompt: repairPrompt.systemPrompt,
+                      userPrompt: repairPrompt.userPrompt,
+                    },
+                    slotRepairResponseSchema,
+                  );
+                  return { fix, repairRes };
+                } catch {
+                  return null;
+                }
+              }),
+            );
+
+            for (const res of repairResults) {
+              if (!res) continue;
+              regionTokens += res.repairRes.response.tokens;
               const repaired = applySingleFrozenSlotReplacement(
                 {
                   headline,
                   briefingBody: briefingBullets.map((b) => `• ${b}`).join("\n"),
                   unitIssues: unitIssuesSnapshot,
                 },
-                fix.slotId,
-                cleanV10Orthography(repairRes.data.text, role),
+                res.fix.slotId,
+                cleanV10Orthography(res.repairRes.data.text, role),
               );
               const candidateBullets = repaired.briefingBody
                 .split("\n")
-                .map((l) => l.replace(/^[•\-\s]+/, "").trim())
+                .map((l) =>
+                  compressBriefingBulletToBudget(
+                    l.replace(/^[•\-\s]+/, "").trim(),
+                    R22_COPY_BUDGET.briefingMaxNfc,
+                  ),
+                )
                 .filter(Boolean);
               if (
                 cadence === "monthly" &&
@@ -1366,9 +1788,15 @@ export async function buildMasterEnsemblesBatch(
                   candidateBullets[0],
                 )
               ) {
-                candidateBullets[0] = `${monthlyRegionLead} ${candidateBullets[0]}`;
+                candidateBullets[0] = compressBriefingBulletToBudget(
+                  `${monthlyRegionLead} ${candidateBullets[0]}`,
+                  R22_COPY_BUDGET.briefingMaxNfc,
+                );
               }
-              const repairedHeadline = fixTrailingPctHeadline(repaired.headline);
+              const repairedHeadline = compressHeadlineToBudget(
+                fixTrailingPctHeadline(repaired.headline),
+                coverMaxForCadence,
+              );
               const candInv = checkV9SymmetricInvariants(
                 makeSnapshot(repairedHeadline, candidateBullets),
               );
@@ -1376,16 +1804,18 @@ export async function buildMasterEnsemblesBatch(
               const candL0P0 = runL0ForCandidate(repairedHeadline, candidateBullets).filter(
                 (v) => v.severity === "P0",
               ).length;
-              if (candSev.s0 + candL0P0 <= sev.s0 + l0P0List.length) {
+              const candR22 = runR22Review(repairedHeadline, candidateBullets);
+              const curScore = sev.s0 * 10 + l0P0List.length * 10 + sev.s1 * 3 + r22Review.reasons.length * 2;
+              const candScore = candSev.s0 * 10 + candL0P0 * 10 + candSev.s1 * 3 + candR22.reasons.length * 2;
+              if (candScore <= curScore) {
                 headline = repairedHeadline;
                 briefingBullets = candidateBullets;
                 invViolations = candInv;
                 sev = candSev;
                 l0Violations = runL0ForCandidate(headline, briefingBullets);
                 l0P0List = l0Violations.filter((v) => v.severity === "P0");
+                r22Review = candR22;
               }
-            } catch {
-              // keep previous snapshot
             }
           }
 
@@ -1395,18 +1825,34 @@ export async function buildMasterEnsemblesBatch(
             (chartsForRole.length === 2 &&
               chartsForRole.every((c) => !c.isPlaceholder && c.sourceMode === "public_db") &&
               new Set(chartsForRole.map((c) => c.chartType)).size === 2);
-          const passed = sev.s0 === 0 && sev.s1 === 0 && l0P0Count === 0 && observedMonthlyChartsOk;
+          const passed =
+            sev.s0 === 0 &&
+            sev.s1 === 0 &&
+            l0P0Count === 0 &&
+            observedMonthlyChartsOk &&
+            r22Review.readyForApproval;
 
-          if (!passed) {
+          if (passed) {
+            briefingBullets = briefingBullets.map((b) => applyKoreanOrphanNbspGuard(b));
+            unitIssuesSnapshot = unitIssuesSnapshot.map((u) => {
+              const guarded = applyKoreanOrphanNbspGuard(u.brief);
+              return countNfcCodepoints(guarded) <= R22_COPY_BUDGET.cardBriefMaxNfc
+                ? { ...u, brief: guarded }
+                : u;
+            });
+          } else {
             const s0Details = invViolations
               .filter((v) => v.severity === "S0" || v.severity === "S1")
               .map((v) => `${v.slotId}:${v.invariantId}:${v.message.slice(0, 48)}`);
             const p0Details = l0P0List.map(
               (v) => `${v.slotId}:${v.ruleId}:${v.message.slice(0, 48)}`,
             );
+            const r22Details = r22Review.reasons.map(
+              (r) => `${r.slotId ?? "edition"}:${r.code}:${r.message.slice(0, 44)}`,
+            );
             const chartNote = observedMonthlyChartsOk ? "" : " / CHART_PAIR_INCOMPLETE";
             regionWarnings.push(
-              `ENSEMBLE_REJECTED(${regionKey}/${comboKey}): S0=${sev.s0}, S1=${sev.s1}, P0=${l0P0Count}${chartNote} [${[...s0Details, ...p0Details].slice(0, 4).join(" / ")}]`,
+              `ENSEMBLE_REJECTED(${regionKey}/${comboKey}): S0=${sev.s0}, S1=${sev.s1}, P0=${l0P0Count}, R22=${r22Review.reasons.length}${chartNote} [${[...s0Details, ...p0Details, ...r22Details].slice(0, 4).join(" / ")}]`,
             );
           }
 
@@ -1418,16 +1864,16 @@ export async function buildMasterEnsemblesBatch(
             toneStance: stance,
             headline,
             alternativeHeadlines: combo.alternativeHeadlines
-              .map((h) => cleanV10Orthography(h, role))
+              .map((h) => compressHeadlineToBudget(cleanV10Orthography(h, role), coverMaxForCadence))
               .slice(0, 2),
             briefingBullets,
-            defaultAtomIds: regionAtoms.map((a) => a.id).filter(Boolean),
+            defaultAtomIds: roleAtoms.map((a) => a.id).filter(Boolean),
             unitIssuesSnapshot,
             monthlyCharts: cadence === "monthly" ? chartsForRole : null,
             monthlyDashboard,
             groundingContext: persistedGroundingContext,
             qualityStatus: passed ? "verified" : "rejected",
-            s0Violations: sev.s0 + l0P0Count,
+            s0Violations: sev.s0 + l0P0Count + (r22Review.readyForApproval ? 0 : r22Review.reasons.length),
             s1Violations: sev.s1,
             batchRunId: opts.batchRunId ?? null,
             verifiedAt: passed ? new Date().toISOString() : null,
@@ -1443,32 +1889,48 @@ export async function buildMasterEnsemblesBatch(
     return { regionSave, regionWarnings, regionTokens };
   };
 
-  for (let r = 0; r < targetRegions.length; r += 2) {
-    const batch = targetRegions.slice(r, r + 2);
+  for (let r = 0; r < targetRegions.length; r += 5) {
+    if (opts.softDeadlineMs && Date.now() >= opts.softDeadlineMs) {
+      warnings.push(
+        `SOFT_DEADLINE_STOPPED_REMAINING_REGIONS:${targetRegions.slice(r).join(",")}`,
+      );
+      break;
+    }
+    const batch = targetRegions.slice(r, r + 5);
     const results = await Promise.all(batch.map(processRegion));
+    const batchSave: Array<Omit<V10MasterEnsembleRecord, "id">> = [];
     for (const res of results) {
       tokensUsed += res.regionTokens;
       warnings.push(...res.regionWarnings);
       toSave.push(...res.regionSave);
+      batchSave.push(...res.regionSave);
     }
-  }
-
-  const saveRes = await upsertV10MasterEnsembles(supabase, toSave);
-  if (saveRes.migrationPending) {
-    warnings.push("MIGRATION_PENDING:newsletter_master_ensembles");
-  } else if (saveRes.error) {
-    warnings.push(`ENSEMBLE_UPSERT_ERROR: ${saveRes.error}`);
+    if (batchSave.length > 0) {
+      const saveRes = await upsertV10MasterEnsembles(supabase, batchSave);
+      if (saveRes.migrationPending) {
+        warnings.push("MIGRATION_PENDING:newsletter_master_ensembles");
+      } else if (saveRes.error) {
+        warnings.push(`ENSEMBLE_UPSERT_ERROR: ${saveRes.error}`);
+      }
+      persistedVerifiedSaved += saveRes.verifiedSaved;
+      persistedRejectedLogged += saveRes.rejectedLogged;
+      persistedTotalSaved += saveRes.saved.length;
+    }
   }
 
   const ensemblesVerified = toSave.filter((e) => e.qualityStatus === "verified").length;
   const ensemblesRejected = toSave.length - ensemblesVerified;
-  const ensemblesSaved = saveRes.saved.length;
+  if (persistedVerifiedSaved > 0 || persistedRejectedLogged > 0) {
+    warnings.push(
+      `ENSEMBLE_PERSIST_SUMMARY:verifiedSaved=${persistedVerifiedSaved},rejectedLogged=${persistedRejectedLogged}`,
+    );
+  }
   return {
     periodKey,
     cycleId,
     ensemblesVerified,
     ensemblesRejected,
-    ensemblesSaved,
+    ensemblesSaved: persistedTotalSaved,
     tokensUsed,
     warnings,
   };
@@ -1486,6 +1948,7 @@ export async function runV10EnsembleBatchPipeline(
     regionKeys?: readonly V10EnsembleRegionKey[];
     maxAtoms?: number;
     phase?: "all" | "atoms" | "ensembles";
+    force?: boolean;
   },
 ): Promise<{
   runId: string | null;
@@ -1497,11 +1960,13 @@ export async function runV10EnsembleBatchPipeline(
   ensemblesVerified: number;
   ensemblesRejected: number;
   ensemblesSaved: number;
+  trendRevisionsPersisted: number;
   totalTokens: number;
   durationMs: number;
   warnings: string[];
 }> {
   const startedAt = Date.now();
+  const softDeadlineMs = startedAt + 240_000;
   const phase = opts.phase ?? "all";
   const periodKey = opts.periodKey ?? resolvePeriodKeyForCadence(opts.cadence);
   const cycleId = opts.cycleId ?? resolveCycleIdForCadence(opts.cadence, periodKey);
@@ -1540,11 +2005,45 @@ export async function runV10EnsembleBatchPipeline(
             phase,
             regionKeys: opts.regionKeys,
             batchRunId: runId,
+            softDeadlineMs,
+            force: opts.force,
           });
+
+    let trendRevisionsPersisted = 0;
+    const trendWarnings: string[] = [];
+    if (phase !== "atoms" && Date.now() < softDeadlineMs + 30_000) {
+      const regionsForTrends = (opts.regionKeys && opts.regionKeys.length > 0
+        ? opts.regionKeys
+        : (["gbd", "seongsu", "mapo", "cbd", "ybd", "songpa", "bundang", "seoul_all"] as const)
+      ).filter((rk): rk is Exclude<V10EnsembleRegionKey, "west_gyeonggi"> => rk !== "west_gyeonggi");
+      for (const rk of regionsForTrends) {
+        try {
+          const datasets = await loadTrendDatasetsFromSupabase(supabase, rk);
+          if (!datasets.hasLiveTx) continue;
+          const details = buildEightTrendAnalyses({
+            regionKey: rk,
+            population: "whole_ge5",
+            excludeLargest: false,
+            transactionsOverride: datasets.transactions,
+            macroRows: datasets.macroRows,
+            rentalRows: datasets.rentalRows,
+            storyCount: datasets.storyCount,
+            syntheticFallbackAllowed: false,
+          });
+          const persistRes = await persistTrendAnalysisRevisions(supabase, details);
+          trendRevisionsPersisted += persistRes.persisted;
+          if (persistRes.error) {
+            trendWarnings.push(`TREND_REV_ERR(${rk}):${persistRes.error.slice(0, 80)}`);
+          }
+        } catch {
+          // non-fatal on mocked unit tests or missing RPC
+        }
+      }
+    }
 
     const durationMs = Date.now() - startedAt;
     const totalTokens = atomRes.tokensUsed + ensRes.tokensUsed;
-    const warnings = [...atomRes.warnings, ...ensRes.warnings];
+    const warnings = [...atomRes.warnings, ...ensRes.warnings, ...trendWarnings];
     const status =
       ensRes.ensemblesVerified === 0 && atomRes.atomsVerified === 0
         ? "failed"
@@ -1574,6 +2073,7 @@ export async function runV10EnsembleBatchPipeline(
         ensemblesVerified: ensRes.ensemblesVerified,
         ensemblesRejected: ensRes.ensemblesRejected,
         ensemblesSaved: ensRes.ensemblesSaved,
+        trendRevisionsPersisted,
         totalTokens,
       },
       warnings: warnings.slice(0, 10),
@@ -1590,6 +2090,7 @@ export async function runV10EnsembleBatchPipeline(
       ensemblesVerified: ensRes.ensemblesVerified,
       ensemblesRejected: ensRes.ensemblesRejected,
       ensemblesSaved: ensRes.ensemblesSaved,
+      trendRevisionsPersisted,
       totalTokens,
       durationMs,
       warnings,

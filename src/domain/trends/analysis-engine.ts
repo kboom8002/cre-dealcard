@@ -13,6 +13,7 @@ import {
   countNfcCodepoints,
   fitAdviceToRemainingBudget,
   R22_REGION_SCOPE_MAP,
+  sha256Hex,
   type R22CanonicalRegionKey,
 } from "@/domain/magazine/r22-contracts";
 import {
@@ -982,4 +983,115 @@ export function pickRolePreviewCopy(
   role: TrendAudienceRole,
 ): TrendRoleCopy {
   return detail.previews.magazine[role];
+}
+
+/**
+ * 결정론적 시장동향 분석 판본을 `trend_analysis_revisions`에 멱등하게 영속화한다(P04/P07).
+ * - `synthetic === true` 표본은 운영 원장에 저장하지 않는다.
+ * - 동일 `input_digest`면 중복 삽입하지 않고, 입력이 바뀐 경우에만 `revision + 1`을 적재한다.
+ */
+export async function persistTrendAnalysisRevisions(
+  supabase: SupabaseClient,
+  details: readonly TrendAnalysisDetail[],
+): Promise<{ persisted: number; skippedUnchanged: number; error?: string }> {
+  const realDetails = details.filter((d) => !d.synthetic);
+  if (realDetails.length === 0) {
+    return { persisted: 0, skippedUnchanged: 0 };
+  }
+  const analysisIds = realDetails.map((d) => d.analysisId);
+  try {
+    const { data: existingRows, error: fetchErr } = await supabase
+      .from("trend_analysis_revisions")
+      .select("analysis_id, revision, input_digest")
+      .in("analysis_id", analysisIds)
+      .order("revision", { ascending: false });
+
+    if (fetchErr) {
+      return { persisted: 0, skippedUnchanged: 0, error: fetchErr.message };
+    }
+
+    const latestByAnalysisId = new Map<string, { revision: number; inputDigest: string }>();
+    for (const r of (existingRows ?? []) as Array<{
+      analysis_id?: unknown;
+      revision?: unknown;
+      input_digest?: unknown;
+    }>) {
+      const aid = String(r.analysis_id ?? "");
+      if (!aid || latestByAnalysisId.has(aid)) continue;
+      latestByAnalysisId.set(aid, {
+        revision: Number(r.revision ?? 0),
+        inputDigest: String(r.input_digest ?? ""),
+      });
+    }
+
+    const inserts: Array<Record<string, unknown>> = [];
+    let skippedUnchanged = 0;
+
+    for (const d of realDetails) {
+      const inputDigest = sha256Hex(
+        JSON.stringify({
+          analysisId: d.analysisId,
+          topicKey: d.topicKey,
+          regionKey: d.regionKey,
+          population: d.activePopulation,
+          state: d.state,
+          provisional: d.provisional,
+          current: d.contract.current,
+          previous: d.contract.previous,
+          bars: d.bars,
+          tableRows: d.tableRows,
+        }),
+      ).slice(0, 32);
+
+      const prev = latestByAnalysisId.get(d.analysisId);
+      if (prev && prev.inputDigest === inputDigest) {
+        skippedUnchanged += 1;
+        continue;
+      }
+
+      const nextRev = prev ? prev.revision + 1 : d.revision;
+      const mappedState =
+        d.state === "verified" || d.state === "withheld" || d.state === "superseded"
+          ? d.state
+          : "candidate";
+
+      inserts.push({
+        analysis_id: d.analysisId,
+        revision: nextRev,
+        contract_version: d.contract.contractVersion,
+        analysis_kind: d.topicKey,
+        region_key: d.regionKey,
+        scope_version: d.contract.scope.regionVersion,
+        population: d.activePopulation,
+        as_of: d.asOf,
+        review_after: d.contract.reviewAfter,
+        input_digest: inputDigest,
+        sample_count: d.contract.current.count ?? 0,
+        is_provisional: Boolean(d.provisional),
+        state: mappedState,
+        reason_codes: d.reasonCodes ?? [],
+        payload: d,
+      });
+    }
+
+    if (inserts.length === 0) {
+      return { persisted: 0, skippedUnchanged };
+    }
+
+    const { error: insertErr } = await supabase
+      .from("trend_analysis_revisions")
+      .insert(inserts);
+
+    if (insertErr) {
+      return { persisted: 0, skippedUnchanged, error: insertErr.message };
+    }
+
+    return { persisted: inserts.length, skippedUnchanged };
+  } catch (err) {
+    return {
+      persisted: 0,
+      skippedUnchanged: 0,
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
 }

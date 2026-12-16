@@ -32,7 +32,7 @@ export const STANDARD_REGION_SPECS: readonly StandardRegionSpec[] = [
     sigunguCodes: ["11680", "11650"],
     districtNames: ["강남구", "서초구"],
     pattern:
-      /강남|서초|역삼|테헤란|논현|신사동|가로수길|압구정|청담|도산|대치|삼성동|코엑스|반포|방배|양재|수서|개포|도곡|서래마을|\bGBD\b/i,
+      /강남|서초|역삼|테헤란|논현|신사동|신사역|가로수길|압구정|청담|도산|대치|삼성동|코엑스|반포|방배|양재|교대|수서|개포|도곡|서래마을|\bGBD\b/i,
     newsSearchQuery: "강남 서초 역삼 논현 빌딩 오피스 매매 임대",
   },
   {
@@ -41,7 +41,7 @@ export const STANDARD_REGION_SPECS: readonly StandardRegionSpec[] = [
     sigunguCodes: ["11200", "11215"],
     districtNames: ["성동구", "광진구"],
     pattern:
-      /성수|성동구?|서울숲|뚝섬|왕십리|옥수동|금호동|광진구?|건대|자양동|구의동|화양동|동서울/,
+      /성수(?:동\d가|동)?|성동구?|서울숲|뚝섬|왕십리|옥수동|금호동|행당|광진구?|건대|자양동|구의동|화양동|동서울/,
     newsSearchQuery: "성수 성동구 서울숲 광진 빌딩 상권 임대 매매",
   },
   {
@@ -59,7 +59,7 @@ export const STANDARD_REGION_SPECS: readonly StandardRegionSpec[] = [
     sigunguCodes: ["11110", "11140"],
     districtNames: ["종로구", "중구"],
     pattern:
-      /종로|광화문|을지로|명동|충무로|시청역|소공동|회현|남대문|북촌|서촌|삼청동|익선동|신당동|세운|장충동|청계천|\bCBD\b/i,
+      /종로|광화문|을지로|명동|충무로|시청역?|종각|소공동|회현|남대문|북촌|서촌|삼청동|익선동|신당동|세운|장충동|청계천|\bCBD\b/i,
     newsSearchQuery: "종로 중구 광화문 을지로 명동 오피스 빌딩 개발",
   },
   {
@@ -76,7 +76,7 @@ export const STANDARD_REGION_SPECS: readonly StandardRegionSpec[] = [
     sigunguCodes: ["11710", "11740"],
     districtNames: ["송파구", "강동구"],
     pattern:
-      /송파|잠실|문정동?|방이동?|석촌|가락동?|송리단|강동구?|천호|길동|고덕|둔촌|암사|명일/,
+      /송파|잠실|문정(?:동|법조)?|방이동?|석촌|가락동?|풍납동?|송리단|강동구?|천호|길동|고덕|둔촌|암사|명일/,
     newsSearchQuery: "송파 잠실 문정 강동 천호 빌딩 오피스 상권",
   },
   {
@@ -84,7 +84,7 @@ export const STANDARD_REGION_SPECS: readonly StandardRegionSpec[] = [
     label: "분당·판교",
     sigunguCodes: ["41135"],
     districtNames: ["분당구"],
-    pattern: /분당|판교|정자동?|서현동?|수내동?|백현동?|삼평동?|야탑|성남\s*오피스|\bBBD\b/i,
+    pattern: /분당|판교(?:테크노밸리)?|정자동?|정자역|서현동?|서현역|수내동?|백현동?|삼평동?|야탑|성남\s*오피스|\bBBD\b/i,
     newsSearchQuery: "판교 분당 오피스 빌딩 공실률 매매 사옥",
   },
   {
@@ -196,6 +196,22 @@ export function detectStandardRegions(text: string): string[] {
   }
 
   return matched.length > 0 ? matched : ["all"];
+}
+
+const SEOUL_MACRO_CONFIRMED_RE =
+  /서울(?:시|특별시|권|\s*평균|\s*오피스|\s*상가|\s*빌딩)|한국은행|기준금리|국고채|회사채|기업대출|국회예산정책처|세법|종부세|상속·?증여세|금통위|연준|Fed|FOMC|수도권|국내\s*상업용/i;
+
+/**
+ * `all`을 서울 전체/거시(`seoul_all`)와 실제 미판별(`unassigned`)로 분리한다 (v10.1/R2.3 EG-02).
+ */
+export function detectStandardRegionsWithMacroSplit(text: string): string[] {
+  const base = detectStandardRegions(text);
+  if (!base.includes("all")) return base;
+  const clean = String(text ?? "").trim();
+  if (SEOUL_MACRO_CONFIRMED_RE.test(clean)) {
+    return ["seoul_all"];
+  }
+  return ["unassigned"];
 }
 
 /**

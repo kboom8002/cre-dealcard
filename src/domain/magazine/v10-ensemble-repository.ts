@@ -205,8 +205,17 @@ export async function upsertV10IssueAtoms(
 export async function upsertV10MasterEnsembles(
   supabase: SupabaseClient,
   ensembles: ReadonlyArray<Omit<V10MasterEnsembleRecord, "id">>,
-): Promise<{ saved: V10MasterEnsembleRecord[]; skippedProtected: number; migrationPending?: boolean; error?: string }> {
-  if (ensembles.length === 0) return { saved: [], skippedProtected: 0 };
+): Promise<{
+  saved: V10MasterEnsembleRecord[];
+  verifiedSaved: number;
+  rejectedLogged: number;
+  skippedProtected: number;
+  migrationPending?: boolean;
+  error?: string;
+}> {
+  if (ensembles.length === 0) {
+    return { saved: [], verifiedSaved: 0, rejectedLogged: 0, skippedProtected: 0 };
+  }
 
   // 기존 verified 마스터가 존재할 때 신규 'rejected' 결과가 기존 verified를 덮어쓰지 않도록 보호한다.
   let filteredEnsembles = [...ensembles];
@@ -245,7 +254,7 @@ export async function upsertV10MasterEnsembles(
   }
 
   if (filteredEnsembles.length === 0) {
-    return { saved: [], skippedProtected };
+    return { saved: [], verifiedSaved: 0, rejectedLogged: 0, skippedProtected };
   }
 
   const payload = filteredEnsembles.map((e) => ({
@@ -278,15 +287,33 @@ export async function upsertV10MasterEnsembles(
 
   if (error) {
     if (isMissingRelationErr(error)) {
-      return { saved: [], skippedProtected, migrationPending: true, error: error.message };
+      return {
+        saved: [],
+        verifiedSaved: 0,
+        rejectedLogged: 0,
+        skippedProtected,
+        migrationPending: true,
+        error: error.message,
+      };
     }
-    return { saved: [], skippedProtected, error: error.message };
+    return {
+      saved: [],
+      verifiedSaved: 0,
+      rejectedLogged: 0,
+      skippedProtected,
+      error: error.message,
+    };
   }
 
+  const savedRows = Array.isArray(data)
+    ? data.map((r) => mapEnsembleRow(r as Record<string, unknown>))
+    : [];
+  const verifiedSaved = savedRows.filter((r) => r.qualityStatus === "verified").length;
+  const rejectedLogged = savedRows.length - verifiedSaved;
   return {
-    saved: Array.isArray(data)
-      ? data.map((r) => mapEnsembleRow(r as Record<string, unknown>))
-      : [],
+    saved: savedRows,
+    verifiedSaved,
+    rejectedLogged,
     skippedProtected,
   };
 }

@@ -166,7 +166,7 @@ const LEGAL_STAGE_ATOMS: ReadonlyArray<{ stage: string; re: RegExp }> = [
 ];
 
 const METRIC_CAPTURE_RE =
-  /([가-힣A-Za-z·]{1,18}\s*)?((?:약\s*)?(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?\s*(?:~|-|∼|→)\s*)?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)\s*(조\s*(?:\d{1,3}(?:,\d{3})+|\d+)억\s*원|조\s*원|억\s*원|억|만\s*원|%포인트|%p|%|bp|㎡|평|층|가구|건|배|곳|개국|차례|번|세\s*이상|세|년|개월|주간)(\s*(?:돌파|초과|육박|증가|감소|인상|인하|동결|하락|상승|집중|차지|절감|차이|남음|적음|미만|이상|1위|최고|최대|늘었|줄었|올랐|내렸))?/g;
+  /([가-힣A-Za-z·]{1,18}\s*)?((?:약\s*)?(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?\s*(?:~|-|∼|→)\s*)?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)\s*(조\s*(?:\d{1,3}(?:,\d{3})*|\d+)\s*억\s*원?|억\s*(?:\d{1,4}(?:,\d{3})*|\d+)\s*만\s*원?|조\s*원|억\s*원|억|만\s*원|%포인트|%p|%|bp|㎡|평|층|가구|건|배|곳|개국|차례|번|세\s*이상|세|년|개월|주간)(\s*(?:돌파|초과|육박|증가|감소|인상|인하|동결|하락|상승|집중|차지|절감|차이|남음|적음|미만|이상|1위|최고|최대|늘었|줄었|올랐|내렸))?/g;
 
 const SCOPE_PATTERNS: ReadonlyArray<{ note: string; re: RegExp }> = [
   { note: "오피스·상가 부문 부분 매각 (건물 전체 아님)", re: /오피스·상가\s*부문/ },
@@ -262,10 +262,21 @@ export function extractStructuredFactAtoms(params: {
   for (const m of combined.matchAll(METRIC_CAPTURE_RE)) {
     const label = String(m[1] ?? "").trim();
     const numPart = String(m[2] ?? "").trim();
-    const unit = String(m[3] ?? "").replace(/\s+/g, " ").trim();
+    let unit = String(m[3] ?? "").replace(/\s+/g, " ").trim();
     const direction = String(m[4] ?? "").trim() || undefined;
-    const raw = `${numPart}${unit.startsWith("%") || unit === "㎡" || unit === "평" || unit === "층" || unit === "건" || unit === "배" || unit === "가구" ? "" : " "}${unit}`.replace(/\s+/g, " ").trim();
-    const key = `${numPart}:${unit}`;
+    // 복합 한국어 금액("1억 5,975만 원", "11조 7,427억 원")에서 unit 앞부분의 하위 단위 숫자를 분리하지 않고 단일 금액으로 보존한다(F03).
+    const compoundMatch = unit.match(/^(조|억)\s*(\d{1,4}(?:,\d{3})*)\s*(억|만)\s*(원)?$/);
+    let raw: string;
+    if (compoundMatch) {
+      const subNum = compoundMatch[2].replace(/\s+/g, "");
+      const subUnit = compoundMatch[3];
+      const suffixWon = compoundMatch[4] ? "원" : "원";
+      raw = `${numPart}${compoundMatch[1]} ${subNum}${subUnit}${suffixWon}`.replace(/\s+/g, " ").trim();
+      unit = `${compoundMatch[1]}·${subUnit}${suffixWon}`;
+    } else {
+      raw = `${numPart}${unit.startsWith("%") || unit === "㎡" || unit === "평" || unit === "층" || unit === "건" || unit === "배" || unit === "가구" ? "" : " "}${unit}`.replace(/\s+/g, " ").trim();
+    }
+    const key = `${raw}:${unit}`;
     if (seenMetricKeys.has(key)) continue;
     seenMetricKeys.add(key);
     metrics.push({ label, raw, unit, ...(direction ? { direction } : {}) });

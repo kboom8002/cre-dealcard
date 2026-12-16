@@ -104,6 +104,7 @@ export async function GET(request: NextRequest) {
       periodKey,
       cycleId,
       phase,
+      force,
       ...(regionKeys && regionKeys.length > 0 ? { regionKeys } : {}),
     });
 

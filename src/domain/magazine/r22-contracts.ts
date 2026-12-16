@@ -15,6 +15,29 @@ import type { AxiosUnitIssue, MonthlyRegionalChart } from "./types";
 
 export const R22_CONTRACT_VERSION = "p1.assembly.r2" as const;
 
+export const R22_COPY_BUDGET = {
+  coverMinNfc: 12,
+  coverMaxNfc: {
+    daily: 23,
+    weekly: 26,
+    monthly: 26,
+    special: 23,
+  },
+  briefingMaxNfc: 44,
+  briefingTargetMinNfc: 24,
+  briefingTargetMaxNfc: 40,
+  cardTitleMaxNfc: 44,
+  cardTitleTargetMaxNfc: 24,
+  cardFactTargetMinNfc: 28,
+  cardFactTargetMaxNfc: 52,
+  cardActionTargetMinNfc: 20,
+  cardActionTargetMaxNfc: 38,
+  cardShortActionTargetMinNfc: 16,
+  cardShortActionTargetMaxNfc: 28,
+  cardBriefMaxNfc: 96,
+  maxExactNumberRepeats: 2,
+} as const;
+
 export type SourceUsagePurpose =
   | "discovery"
   | "store"
@@ -258,6 +281,156 @@ export function fitAdviceToRemainingBudget(params: {
     remainingBudget,
     overflowChars: Math.max(0, totalChars - maxTotal),
   };
+}
+
+function fixInv07AssetTypeInText(
+  text: string,
+  assetHint?: "오피스" | "중대형 상가" | "상가",
+): string {
+  const clean = text.normalize("NFC");
+  if (!/서울\s*평균/.test(clean)) return clean;
+  if (/(?:오피스|상가)\s*서울\s*평균|서울\s*(?:오피스|중대형\s*상가|소규모\s*상가|상가)\s*평균/.test(clean)) {
+    return clean;
+  }
+  const inferred =
+    assetHint ??
+    (/오피스|테헤란|여의도|분당역세권|판교/.test(clean)
+      ? "오피스"
+      : /상가|뚝섬|성수|청담|압구정|신촌|천호|망원|홍대/.test(clean)
+        ? "상가"
+        : "오피스");
+  return clean.replace(/서울\s*평균/g, `서울 ${inferred} 평균`);
+}
+
+/**
+ * 결정론적 표지 제목 예산 압축기 (`headline <= maxNfc`, `R22_COPY_BUDGET`).
+ * - 공문서식 '2026년 3분기' 접두 및 '%·' 접합(`INV-15`, `INV-16`)을 선제 교정한다.
+ */
+export function compressHeadlineToBudget(headline: string, maxNfc: number): string {
+  let s = String(headline ?? "")
+    .normalize("NFC")
+    .replace(/^(?:20\d{2}|'\d{2}|\d{2})년\s*[1-4]분기\s*/u, "")
+    .replace(/(%)(?:·)/g, "$1 ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  const steps: Array<(input: string) => string> = [
+    (t) => t.replace(/2026년\s*([1-4]분기|(?:1[0-2]|[1-9])월)/g, "$1").replace(/202\d년\s*/g, ""),
+    (t) => t.replace(/한국부동산원\s*(?:R-ONE\s*)?|한국은행\s*(?:ECOS\s*)?/g, ""),
+    (t) => t.replace(/중대형\s*상가/g, "상가"),
+    (t) => t.replace(/공실률/g, "공실"),
+    (t) => t.replace(/신규\s*기업대출금리/g, "기업대출금리").replace(/예금은행\s*/g, ""),
+    (t) => t.replace(/통건물\s*실거래\s*/g, "통건물 "),
+    (t) => t.replace(/서울\s*(?:오피스|중대형\s*상가|상가)\s*평균/g, "서울 평균"),
+    (t) => t.replace(/,\s*/g, ", ").replace(/\s+대비\s+/g, " vs "),
+    (t) => t.replace(/\s*vs\s*절반/g, " 절반").replace(/,\s*서울 평균 절반/g, ", 서울 절반"),
+    (t) => t.replace(/\s*(?:격차|부담|현황|추이|전망)\s*$/u, "").trim(),
+  ];
+
+  for (const fn of steps) {
+    if (countNfcCodepoints(s) <= maxNfc) break;
+    const next = fn(s).replace(/\s+/g, " ").trim();
+    if (countNfcCodepoints(next) >= R22_COPY_BUDGET.coverMinNfc) s = next;
+  }
+
+  return s;
+}
+
+/**
+ * 결정론적 브리핑 1줄 압축 및 `INV-07` 자동 수선기 (`<= 44 NFC`, `EG-01`).
+ * - LLM 재호출 없이 기관 보일러플레이트·장황한 어미를 정리해 핵심 수치·주어·시점을 보존한 완결 1문장으로 맞춘다.
+ */
+export function compressBriefingBulletToBudget(
+  bullet: string,
+  maxNfc: number = R22_COPY_BUDGET.briefingMaxNfc,
+  contextHints?: { assetType?: "오피스" | "중대형 상가" | "상가" },
+): string {
+  let s = String(bullet ?? "")
+    .normalize("NFC")
+    .replace(/^[•\-\s]+/u, "")
+    .replace(/%포인트/g, "%p")
+    .replace(/([가-힣])해보시길/g, "$1해 보시길")
+    .replace(/([가-힣])해야/g, "$1해야")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  s = fixInv07AssetTypeInText(s, contextHints?.assetType);
+
+  const ensureCompleteSentence = (txt: string): string => {
+    const clean = txt.replace(/[.,\s]+$/u, "").trim();
+    if (!clean) return "";
+    if (/[다요죠]$/.test(clean)) return `${clean}.`;
+    return `${clean}입니다.`;
+  };
+
+  const steps: Array<(input: string) => string> = [
+    (t) => t.replace(/한국부동산원\s*R-ONE(?:의|\s*기준|\s*집계|\s*조사)?(?:에서)?\s*/g, ""),
+    (t) => t.replace(/한국부동산원(?:의|\s*기준|\s*집계|\s*조사)?(?:에서)?\s*/g, ""),
+    (t) => t.replace(/한국은행\s*ECOS(?:에\s*따르면|\s*기준|\s*공식\s*통계)?(?:에서)?\s*/g, ""),
+    (t) => t.replace(/국토교통부\s*실거래가\s*공개시스템\s*(?:기준\s*)?/g, "국토부 "),
+    (t) => t.replace(/국회예산정책처(?:에\s*따르면|\s*는)?\s*/g, "예정처 "),
+    (t) =>
+      t
+        .replace(/2026년\s*([1-4]분기)/g, "$1")
+        .replace(/2026년\s*((?:1[0-2]|[1-9])월)/g, "$1"),
+    (t) => t.replace(/의\s+([1-4]분기)\s+/g, " $1 "),
+    (t) => t.replace(/예금은행\s+신규\s+/g, "신규 ").replace(/조사를\s+기준으로\s*/g, ""),
+    (t) => t.replace(/중대형\s+상가의\s+/g, "상가 ").replace(/중대형\s+상가는\s+/g, "상가는 ").replace(/중대형\s+상가/g, "상가"),
+    (t) => t.replace(/\(신고기한 내 변동 가능\)/g, "").replace(/공실률은\s+/g, "공실은 "),
+    (t) => t.replace(/\s*(?:를|을)\s*기록했습니다\.?$/u, "입니다."),
+    (t) => t.replace(/\s*(?:로|으로)\s*(?:집계|나타났)습니다\.?$/u, "입니다."),
+    (t) => t.replace(/보도에는\s+(.+)$/u, "보도에서 $1"),
+  ];
+
+  for (const fn of steps) {
+    if (countNfcCodepoints(s) <= maxNfc) break;
+    const cand = ensureCompleteSentence(fixInv07AssetTypeInText(fn(s).replace(/\s+/g, " ").trim(), contextHints?.assetType));
+    if (cand.length >= 14) s = cand;
+  }
+
+  return ensureCompleteSentence(s);
+}
+
+/**
+ * 390px 모바일·21px 큰글씨 모드에서 문장 끝 1어절 고아 줄바꿈('입니다.', '권합니다.' 단독 4행) 방지용 NBSP 결합기.
+ * 일반 공백 1칸을 NBSP(`\u00A0`) 1칸으로 치환하므로 NFC 글자 수(`countNfcCodepoints`)가 늘지 않는다.
+ */
+export function applyKoreanOrphanNbspGuard(text: string): string {
+  return String(text ?? "")
+    .normalize("NFC")
+    .replace(
+      /\s+(입니다\.?|권합니다\.?|때입니다\.?|합니다\.?|안전합니다\.?|좋겠습니다\.?|유리합니다\.?|먼저입니다\.?|달\s*새)$/u,
+      "\u00A0$1",
+    );
+}
+
+const SHORT_ADVICE_POOL: Readonly<Record<"buyer" | "owner", readonly string[]>> = {
+  buyer: [
+    "임차 현황과 대출 한도를 먼저 따져 보시길 권합니다.",
+    "실거래 사례와 운영비를 미리 비교해 두셔야 합니다.",
+    "이자 비용과 공실 기간을 보수적으로 살피실 때입니다.",
+    "임대 조건 승계와 실사 자료를 확인하는 편이 안전합니다.",
+    "세후 현금흐름 기준을 먼저 정해 보시면 좋겠습니다.",
+  ],
+  owner: [
+    "만기 임차인의 재계약 조건을 미리 살펴보실 때입니다.",
+    "기존 대출 대환 금리와 고정 비중을 확인해 두셔야 합니다.",
+    "유지비와 공실 손익을 함께 따져 보시길 권합니다.",
+    "보유 자산 세 부담과 매각 시점을 비교하는 편이 안전합니다.",
+    "인근 임대료 수준과 갱신 일정을 점검하시면 좋겠습니다.",
+  ],
+};
+
+/**
+ * R2.2 96자 계약 준수를 보장하는 짧은 결정론적 자문 폴백 문장을 생성한다.
+ */
+export function buildShortDeterministicAdvice(
+  role: "buyer" | "owner",
+  _channel: string,
+  endingIndex: number,
+): string {
+  const list = SHORT_ADVICE_POOL[role] ?? SHORT_ADVICE_POOL.buyer;
+  return list[Math.abs(endingIndex) % list.length];
 }
 
 /**

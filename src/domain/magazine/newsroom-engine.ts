@@ -197,19 +197,27 @@ export function buildSafeFactAtomFallbackBrief(
           source: article.source,
         });
   const actor = atoms.actor || article.source || "시장";
-  const metricText = atoms.metrics
+  const contextualMetrics = atoms.metrics.filter(
+    (m) => Boolean(m.label && m.label.trim().length >= 2) || Boolean(m.direction),
+  );
+  const metricText = contextualMetrics
     .slice(0, 2)
     .map((m) => `${m.label ? `${m.label} ` : ""}${m.raw}`.trim())
     .filter(Boolean)
     .join(", ");
   const regionText = atoms.regionTokens.slice(0, 2).join("·");
+  const cleanTitle = String(atoms.eventProposition || article.title || "")
+    .replace(/^\[[^\]]+\]\s*/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 34);
   const factLine = metricText
-    ? `${actor} 발표 기준 ${regionText ? `${regionText} ` : ""}${atoms.eventType}에서 ${metricText} 수치가 확인됐습니다.`
-    : `${actor} 기준으로 ${regionText ? `${regionText} ` : ""}${atoms.eventProposition || article.title} 관련 동향이 집계됐습니다.`;
+    ? `${actor} 발표 기준 ${regionText ? `${regionText} ` : ""}${metricText} 수치가 확인됐습니다.`
+    : `${actor} 보도에 따르면 ${regionText ? `${regionText} ` : ""}${cleanTitle} 동향이 파악됐습니다.`;
   const actionLine =
     audienceRole === "owner"
-      ? "보유 건물 조건과 임대차·대출 만기 일정에 미치는 영향을 함께 점검해야 합니다."
-      : "매입 검토 시 인근 실거래가와 금융·임대 조건을 원문 기준으로 확인해야 합니다.";
+      ? "보유 건물 임대차·대출 조건에 미치는 영향을 확인해 두셔야 합니다."
+      : "매입 검토 시 인근 실거래와 임대 조건을 먼저 살펴보실 때입니다.";
   return `${factLine} ${actionLine}`;
 }
 

@@ -543,17 +543,18 @@ function resolveBokBaseRateForYm(
   history?: readonly BokBaseRateHistoryPoint[],
 ): number | null {
   const key = normalizeYm6(ymOrPeriod);
+  if (!key) return null;
   if (Array.isArray(history) && history.length > 0) {
-    if (!key) return null;
     const exact = history.find((h) => normalizeYm6(h.ym) === key);
     if (exact && Number.isFinite(exact.ratePct)) return exact.ratePct;
     const earlier = [...history]
       .map((h) => ({ k: normalizeYm6(h.ym), v: h.ratePct }))
       .filter((h) => h.k && h.k <= key && Number.isFinite(h.v))
       .sort((a, b) => b.k.localeCompare(a.k))[0];
-    return earlier ? earlier.v : null;
+    if (earlier) return earlier.v;
   }
-  if (key && key in OFFICIAL_BOK_BASE_RATE_BY_YM) {
+  // F08 수정: DB 스냅샷에 과거 월(예: 202605) 기준금리가 누락된 경우 공식 한은 월말 이력 SSOT(2.50%)로 보충하며 최신월(3.00%)을 거슬러 오적용하지 않는다.
+  if (key in OFFICIAL_BOK_BASE_RATE_BY_YM) {
     return OFFICIAL_BOK_BASE_RATE_BY_YM[key];
   }
   return null;
@@ -775,7 +776,7 @@ function buildBokLoanRateChart(
     regionLabel: hasLiveRates ? '한국은행 공식 금리' : stripRegionAbbrev(regionLabel),
     chartType: 'bok_loan_rate_cap_spread',
     title: hasLiveRates
-      ? '기업 신규 대출금리(전국)와 동월 기준금리 추이'
+      ? '기업대출금리·동월 기준금리 추이'
       : `${rebOfficeRegion} 오피스 금리·수익률 비교 예시`,
     subtitle: hasLiveRates
       ? `한국은행 예금은행 기업대출금리(신규취급액, 연 %) ${liveMonthCountLabel} · 동월 기준금리 계단선 비교`
@@ -1545,8 +1546,8 @@ export function hydrateMonthlyChartsFromRpcRows(
       regionKey,
       regionLabel: txRegionBadgeLabel,
       chartType: 'molit_tx_price_trend',
-      title: `${txDistrictHeading} 통건물 월별 실거래량 · ${unitBasisLabel} 중앙값`,
-      subtitle: `막대: 월 거래건수(건) · 하단: ${unitBasisLabel} 중앙값(만원/평)`,
+      title: `${meta.primaryDistrict} 통건물 실거래·평당가`,
+      subtitle: `${txDistrictHeading} · 막대: 거래건수(건) · 하단: ${unitBasisLabel} 중앙값(만원/평)`,
       authorityLabel: `국토교통부 실거래가 공개시스템 (${txSigunguScope} 일반 통건물 · 5억 이상 · 해제·지분 제외 · ${unitBasisLabel} 중앙값 · 3건 미만 미산출)`,
       asOf: latestIsProvisional
         ? `${completedLastYm} 마감 · ${latestYm} 신고 집계 중`

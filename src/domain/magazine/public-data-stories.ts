@@ -483,7 +483,7 @@ export async function buildPublicDataCreStories(
       }
     }
 
-    // 분당·판교(BBD) R-ONE 오피스 공실 카드 (seoulOff 유무와 무관하게 독립 발행, real_estate sky 채널 고정)
+    // 판교테크노밸리 · 분당역세권 R-ONE 오피스 공실 카드 (F05: R-ONE 520064는 '분당·판교' 전체가 아닌 '판교테크노밸리' 전용)
     if (hasRegionOverlap(expanded, ["분당", "판교", "정자", "서현", "성남", "BBD"])) {
       const bbdOffPair = getLatestPairByKey(rows, "RONE_OFFICE_VACANCY", "bundang_pangyo");
       const bundangStationOff = getLatestByKey(rows, "RONE_OFFICE_VACANCY", "bundang_station");
@@ -493,22 +493,69 @@ export async function buildPublicDataCreStories(
         const seoulOffVal = seoulOff ? Number(seoulOff.value) : null;
         pushStory({
           id: `pub-rone-office-bbd-${bbdOffPair[0].period_label}`,
-          title: `분당·판교 오피스 공실 ${fmtPct(bbdOffPair[0].value)}${bundangStationOff ? `, 분당역세권 ${fmtPct(bundangStationOff.value)}와 격차` : qoqTxt ? ` ${qoqTxt}` : ""}`,
-          summary: `한국부동산원 R-ONE ${bbdQKo} 오피스 공실률은 분당·판교 ${fmtPct(bbdOffPair[0].value)}${qoqTxt ? ` ${qoqTxt}` : ""}${seoulOffVal !== null ? `로 서울 오피스 평균(${fmtPct(seoulOffVal)})보다 낮았습니다.` : "로 집계됐습니다."}${bundangStationOff ? ` 반면 분당역세권 오피스 공실률은 ${fmtPct(bundangStationOff.value)}로 높아 같은 성남·분당권 안에서도 세부 입지별 격차가 큽니다.` : ""}`,
+          title: `판교테크노밸리 오피스 공실 ${fmtPct(bbdOffPair[0].value)}${bundangStationOff ? `, 분당역세권 ${fmtPct(bundangStationOff.value)}와 격차` : qoqTxt ? ` ${qoqTxt}` : ""}`,
+          summary: `한국부동산원 R-ONE ${bbdQKo} 오피스 공실률은 판교테크노밸리 ${fmtPct(bbdOffPair[0].value)}${qoqTxt ? ` ${qoqTxt}` : ""}${seoulOffVal !== null ? `로 서울 오피스 평균(${fmtPct(seoulOffVal)})보다 낮았습니다.` : "로 집계됐습니다."}${bundangStationOff ? ` 반면 분당역세권 오피스 공실률은 ${fmtPct(bundangStationOff.value)}로 높아 성남·분당권에서도 세부 입지별 격차가 큽니다.` : ""}`,
           source: "공공데이터 분석 · 한국부동산원 R-ONE",
           channel: "real_estate",
           topic: "rental",
           sentiment: bundangStationOff && bundangStationOff.value > 8 ? "bearish" : "neutral",
           importance: 10,
+          regions: ["bundang_pangyo"],
         });
       }
     }
 
-    // ── 3) 한국은행 ECOS 채권·기업대출 금리 커브 (economy_finance) ──
+    // ── 3) 한국은행 ECOS 채권·기업대출·기준금리 변동 이벤트 (economy_finance) ──
+    const basePairs = rows
+      .filter((r) => r.series_code === "BOK_BASE_RATE" && r.region_key === "national" && Number.isFinite(Number(r.value)))
+      .sort((a, b) => String(b.period_label).localeCompare(String(a.period_label)));
+    const baseLatest = basePairs[0] ?? null;
+    const basePrev = basePairs[1] ?? null;
+    if (baseLatest && basePrev && Number(baseLatest.value) !== Number(basePrev.value)) {
+      const diffBp = Math.round((Number(baseLatest.value) - Number(basePrev.value)) * 100);
+      const diffPpStr = `${diffBp > 0 ? "+" : ""}${(diffBp / 100).toFixed(2)}%p`;
+      const ymKo = formatYmKo(baseLatest.period_label);
+      const actionVerb = diffBp > 0 ? "인상" : "인하";
+      const mpcDateIso =
+        String(baseLatest.period_label).replace(/[^0-9]/g, "") === "202611"
+          ? "2026-11-26T10:00:00+09:00"
+          : deriveOfficialPeriodPublishedIso(baseLatest.period_label);
+      const factAtoms = extractStructuredFactAtoms({
+        title: `한은 ${ymKo} 기준금리 연 ${basePrev.value.toFixed(2)}%→${baseLatest.value.toFixed(2)}% (${diffPpStr} ${actionVerb})`,
+        summary: `한국은행 금융통화위원회는 ${ymKo} 기준금리를 연 ${basePrev.value.toFixed(2)}%에서 연 ${baseLatest.value.toFixed(2)}%로 ${diffPpStr} ${actionVerb}했습니다. 상업용 빌딩 신규 담보대출과 만기 대환 금리 산정에 직접 영향을 미치는 기준 변동입니다.`,
+        source: "공공데이터 분석 · 한국은행 ECOS",
+        channel: "economy_finance",
+        publishedAt: mpcDateIso,
+        sourceTier: "official_kogl1",
+        explicitLicenseKind: "public_stat_open",
+      });
+      const mpcPubMs = Date.parse(mpcDateIso);
+      if (!Number.isFinite(asOfMs) || !Number.isFinite(mpcPubMs) || mpcPubMs <= asOfMs) {
+        stories.push({
+          id: `pub-bok-base-rate-change-${baseLatest.period_label}`,
+          eventClusterId: `pubstat:pub-bok-base-rate-change-${baseLatest.period_label}`,
+          title: `한은 ${ymKo} 기준금리 연 ${basePrev.value.toFixed(2)}%→${baseLatest.value.toFixed(2)}% (${diffPpStr} ${actionVerb})`,
+          summary: `한국은행 금융통화위원회는 ${ymKo} 기준금리를 연 ${basePrev.value.toFixed(2)}%에서 연 ${baseLatest.value.toFixed(2)}%로 ${diffPpStr} ${actionVerb}했습니다. 상업용 빌딩 신규 담보대출과 만기 대환 금리 산정에 직접 반영됩니다.`,
+          source: "공공데이터 분석 · 한국은행 ECOS",
+          publishedAt: mpcDateIso,
+          channel: "economy_finance",
+          topic: "rate",
+          sentiment: diffBp > 0 ? "bearish" : "bullish",
+          regions: ["all"],
+          importance_score: 11,
+          licenseKind: "public_stat_open",
+          sourceTier: "official_kogl1",
+          factAtoms,
+          isCompetitorPr: false,
+          coverageCount: 1,
+        });
+      }
+    }
+
     const loanPair = getLatestPairByKey(rows, "BOK_CORP_LOAN_NEW", "national");
     const ktb3Pair = getLatestPairByKey(rows, "BOK_KTB_3Y", "national");
     const aa3Latest = getLatestByKey(rows, "BOK_CORP_BOND_AA3Y", "national");
-    const baseLatest = getLatestByKey(rows, "BOK_BASE_RATE", "national");
+    const aa3Pair = getLatestPairByKey(rows, "BOK_CORP_BOND_AA3Y", "national");
     if (loanPair && ktb3Pair) {
       const [loanCur, loanPrev] = loanPair;
       const [ktbCur] = ktb3Pair;
@@ -522,7 +569,7 @@ export async function buildPublicDataCreStories(
       pushStory({
         id: `pub-bok-curve-${loanCur.period_label}`,
         title: `기업 신규 대출금리(잠정) 연 ${loanCur.value.toFixed(2)}% · 국고채 3년물 연 ${ktbCur.value.toFixed(2)}%`,
-        summary: `한국은행 ECOS 공식 통계 기준 ${ymKo} 예금은행 신규 기업대출금리(잠정)는 연 ${loanCur.value.toFixed(2)}%(${loanDiffTxt})를 기록했습니다. ${ktbYmKo} 국고채 3년물은 연 ${ktbCur.value.toFixed(2)}%${aa3Latest ? `, 회사채(AA- 3년)는 연 ${aa3Latest.value.toFixed(2)}%` : ""}${baseLatest ? `, 이후 인상된 한은 기준금리는 연 ${baseLatest.value.toFixed(2)}%` : ""}로 상업용 빌딩 담보대출 조달 비용 부담이 이어지고 있습니다.`,
+        summary: `한국은행 ECOS 공식 통계 기준 ${ymKo} 예금은행 신규 기업대출금리(잠정)는 연 ${loanCur.value.toFixed(2)}%(${loanDiffTxt})를 기록했습니다. ${ktbYmKo} 국고채 3년물은 연 ${ktbCur.value.toFixed(2)}%${aa3Latest ? `, 회사채(AA- 3년)는 연 ${aa3Latest.value.toFixed(2)}%` : ""}${baseLatest ? `, 한은 기준금리는 연 ${baseLatest.value.toFixed(2)}%` : ""}로 상업용 빌딩 담보대출 조달 비용을 좌우합니다.`,
         source: "공공데이터 분석 · 한국은행 ECOS",
         channel: "economy_finance",
         topic: "rate",
@@ -539,15 +586,29 @@ export async function buildPublicDataCreStories(
         ktb3Diff !== null && ktb3Diff !== 0
           ? `전월 대비 ${ktb3Diff > 0 ? `+${ktb3Diff.toFixed(2)}` : ktb3Diff.toFixed(2)}%p`
           : "전월과 동일";
+      const aa3Diff =
+        aa3Pair && aa3Pair[1] ? Number((aa3Pair[0].value - aa3Pair[1].value).toFixed(2)) : null;
+      const aa3DiffTxt =
+        aa3Diff !== null && aa3Diff !== 0
+          ? `(전월 대비 ${aa3Diff > 0 ? `+${aa3Diff.toFixed(2)}` : aa3Diff.toFixed(2)}%p)`
+          : "";
       const ymKo = formatYmKo(ktb3Cur.period_label);
+      // F02: 국고채/회사채가 전월 대비 하락했을 때 '조달 부담 확대' 반대 방향 표현 금지
+      const bondHeadlineTail =
+        ktb3Diff !== null && ktb3Diff < 0
+          ? "전월 대비 하락"
+          : ktb3Diff !== null && ktb3Diff > 0
+            ? "전월 대비 상승"
+            : "고정금리 기준선";
+      const bondSentiment = ktb3Diff !== null && ktb3Diff < 0 ? "bullish" : "bearish";
       pushStory({
         id: `pub-bok-bond-spread-${ktb3Cur.period_label}`,
-        title: `국고채 3년물 연 ${ktb3Cur.value.toFixed(2)}%·회사채(AA-) 연 ${aa3Latest.value.toFixed(2)}%, 고정금리 조달 부담`,
-        summary: `한국은행 ECOS 공식 시장금리 기준 ${ymKo} 국고채 3년물은 연 ${ktb3Cur.value.toFixed(2)}%(${ktb3DiffTxt})${ktb10Latest ? `, 국고채 10년물은 연 ${ktb10Latest.value.toFixed(2)}%` : ""}, 회사채(AA- 3년)는 연 ${aa3Latest.value.toFixed(2)}%${cd91Latest ? `, CD(91일)는 연 ${cd91Latest.value.toFixed(2)}%` : ""}로 집계됐습니다. 채권금리 흐름은 상업용 빌딩 고정·혼합형 담보대출 가산금리와 차환 조건에 직접 반영됩니다.`,
+        title: `국고채 3년 연 ${ktb3Cur.value.toFixed(2)}%·회사채 연 ${aa3Latest.value.toFixed(2)}%, ${bondHeadlineTail}`,
+        summary: `한국은행 ECOS 공식 시장금리 기준 ${ymKo} 국고채 3년물은 연 ${ktb3Cur.value.toFixed(2)}%(${ktb3DiffTxt})${ktb10Latest ? `, 국고채 10년물은 연 ${ktb10Latest.value.toFixed(2)}%` : ""}, 회사채(AA- 3년)는 연 ${aa3Latest.value.toFixed(2)}%${aa3DiffTxt}${cd91Latest ? `, CD(91일)는 연 ${cd91Latest.value.toFixed(2)}%` : ""}로 집계됐습니다. 채권금리 변동 폭과 절대 금리 수준이 상업용 빌딩 고정·혼합형 담보대출 가산금리에 반영됩니다.`,
         source: "공공데이터 분석 · 한국은행 ECOS",
         channel: "economy_finance",
         topic: "rate",
-        sentiment: "bearish",
+        sentiment: bondSentiment,
         importance: 9,
       });
     }
@@ -566,8 +627,104 @@ export async function buildPublicDataCreStories(
       });
     }
 
+    // ── 4) 국토부 최근 30일 권역별 통건물 실거래 사건 원자 (EG-03 일간/주간 시의성 확보) ──
+    if (opts.cadence !== "monthly") {
+      try {
+        const txEventStories = await buildRecentRegionalTxEventStories(supabase, {
+          asOfMs: Number.isFinite(asOfMs) ? asOfMs : Date.now(),
+        });
+        for (const ev of txEventStories) {
+          stories.push(ev);
+        }
+      } catch {
+        // non-fatal when mocked supabase omits external_transactions
+      }
+    }
+
     return stories;
   } catch {
     return [];
   }
+}
+
+const TX_REGION_BUCKETS: ReadonlyArray<{
+  regionKey: string;
+  label: string;
+  sigunguCodes: readonly string[];
+}> = [
+  { regionKey: "gbd", label: "강남·서초", sigunguCodes: ["11680", "11650"] },
+  { regionKey: "seongsu", label: "성동구", sigunguCodes: ["11200"] },
+  { regionKey: "ybd", label: "영등포·여의도", sigunguCodes: ["11560"] },
+  { regionKey: "mapo_yongsan", label: "마포·용산", sigunguCodes: ["11440", "11170"] },
+  { regionKey: "songpa_gangdong", label: "송파·강동", sigunguCodes: ["11710", "11740"] },
+  { regionKey: "bundang_pangyo", label: "분당·판교", sigunguCodes: ["41135"] },
+  { regionKey: "cbd", label: "종로·중구", sigunguCodes: ["11110", "11140"] },
+];
+
+/**
+ * 최근 45일 국토부 `external_transactions` 통건물 신규 신고분을 권역별 사건 원자로 조립한다(EG-03).
+ * 계약일+30일 신고기한을 고려해 항상 잠정 집계임을 명시하며, n<3이면 가격 추세를 단정하지 않는다.
+ */
+export async function buildRecentRegionalTxEventStories(
+  supabase: SupabaseClient,
+  opts: { asOfMs?: number } = {},
+): Promise<NewsPoolItem[]> {
+  const asOfMs = opts.asOfMs ?? Date.now();
+  const cutoffIso = new Date(asOfMs - 45 * 86_400_000).toISOString().slice(0, 10);
+  const { data, error } = await supabase
+    .from("external_transactions")
+    .select("sigungu_code, transaction_date, transaction_price, building_type, cdeal_type, share_dealing_type")
+    .gte("transaction_date", cutoffIso)
+    .order("transaction_date", { ascending: false })
+    .limit(400);
+
+  if (error || !Array.isArray(data) || data.length === 0) return [];
+
+  const validRows = (data as Array<Record<string, unknown>>).filter((r) => {
+    const cancel = String(r.cdeal_type ?? "").trim();
+    const share = String(r.share_dealing_type ?? "").trim();
+    const price = Number(r.transaction_price ?? 0);
+    return !cancel && !share && Number.isFinite(price) && price >= 50_000;
+  });
+
+  const out: NewsPoolItem[] = [];
+  for (const bucket of TX_REGION_BUCKETS) {
+    const matched = validRows.filter((r) =>
+      bucket.sigunguCodes.includes(String(r.sigungu_code ?? "").trim()),
+    );
+    if (matched.length === 0) continue;
+    const latestDate = String(matched[0].transaction_date ?? "").slice(0, 10);
+    const ymLabel = latestDate ? `${Number(latestDate.slice(5, 7))}월` : "최근";
+    const pubIso = latestDate ? `${latestDate}T09:00:00+09:00` : new Date(asOfMs).toISOString();
+    const title = `${bucket.label} 통건물 실거래, 최근 ${matched.length}건 잠정 신고`;
+    const summary = `국토교통부 실거래가 공개시스템 기준 최근 45일간 ${bucket.label} 일반 통건물 실거래가 ${matched.length}건(잠정·신고기한 내 변동 가능) 신고됐습니다.${matched.length < 3 ? " 표본 3건 미만이라 대표 시세로 단정할 수 없습니다." : ` 최근 ${ymLabel} 신고 사례 중심으로 입지·규모 편차를 살필 때입니다.`}`;
+    const factAtoms = extractStructuredFactAtoms({
+      title,
+      summary,
+      source: "공공데이터 분석 · 국토교통부 실거래가",
+      channel: "real_estate",
+      publishedAt: pubIso,
+      sourceTier: "official_kogl1",
+      explicitLicenseKind: "public_stat_open",
+    });
+    out.push({
+      id: `pub-molit-recent-${bucket.regionKey}-${latestDate || "latest"}`,
+      eventClusterId: `pubstat:molit-recent-${bucket.regionKey}`,
+      title,
+      summary,
+      source: "공공데이터 분석 · 국토교통부 실거래가",
+      publishedAt: pubIso,
+      channel: "real_estate",
+      topic: "transaction",
+      sentiment: matched.length >= 3 ? "neutral" : "bearish",
+      regions: [bucket.regionKey],
+      importance_score: 10,
+      licenseKind: "public_stat_open",
+      sourceTier: "official_kogl1",
+      factAtoms,
+      isCompetitorPr: false,
+      coverageCount: 1,
+    });
+  }
+  return out;
 }

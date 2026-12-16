@@ -45,7 +45,8 @@ export type InvariantId =
   | "INV-13"
   | "INV-14"
   | "INV-15"
-  | "INV-16";
+  | "INV-16"
+  | "INV-REG-01";
 
 export interface SymmetricInvariantViolation {
   slotId: string;
@@ -478,9 +479,14 @@ export function checkV9SymmetricInvariants(
     }
 
     // INV-08 (S0/S1): 저표본(n<=6) 시세 단정 · 마감월(10월)/부동산플래닛 비잠정 통계를 '잠정'으로 오표기 차단
+    // F09 수정: 한국은행 ECOS '10월 잠정 기업대출금리' 정상 문구는 오탐하지 않고 실거래 문맥만 검사한다.
+    const isBokLoanRateSentence = /기업대출|대출금리|신규\s*취급|한국은행|ECOS/.test(t);
     if (
       /(?:2026-10\s*마감|마감월\(10월\)|10월\s*마감)/.test(ctx) &&
-      (/10월(?:은|의|에|도|\s*실거래|\s*거래)?\s*잠정/.test(t) || /10월\s*(?:실거래|거래)(?:는|가|량)?(?:(?!\.\s)[^\n]){0,14}잠정/.test(t))
+      !isBokLoanRateSentence &&
+      (/10월(?:은|의|에|도|\s*실거래|\s*거래|\s*통건물)?\s*잠정/.test(t) ||
+        /10월\s*(?:실거래|거래|통건물)(?:는|가|량|은)?(?:(?!\.\s)[^\n]){0,16}잠정/.test(t) ||
+        /잠정(?:치)?(?:인)?\s*10월\s*(?:실거래|통건물|거래)/.test(t))
     ) {
       push({
         slotId: s.slotId,
@@ -1420,6 +1426,91 @@ export function checkV9SymmetricInvariants(
     });
   }
 
+  // ── INV-REG-01 (S0): 권역 하드 격리 및 이종 자산 표지 병치 차단 ──
+  const reqRegions = edition.preferredRegions ?? [];
+  if (reqRegions.length > 0 && !reqRegions.some((r) => /서울\s*전체|seoul_all|all/i.test(r))) {
+    const reqHay = reqRegions.join(" ");
+    const allowedForeignChecks: ReadonlyArray<{
+      key: string;
+      allowRe: RegExp;
+      detectRe: RegExp;
+      label: string;
+    }> = [
+      {
+        key: "bundang",
+        allowRe: /분당|판교|정자|서현|성남|bundang/i,
+        detectRe: /분당역세권|분당·?판교|판교테크노밸리|분당구|판교/,
+        label: "분당·판교",
+      },
+      {
+        key: "gbd",
+        allowRe: /강남|서초|역삼|테헤란|논현|청담|압구정|반포|gbd/i,
+        detectRe: /테헤란로|논현·도산|청담|압구정|삼성동\s*브이플렉스|강남권\s*오피스|강남구\s*상가/,
+        label: "강남·서초(GBD)",
+      },
+      {
+        key: "ybd",
+        allowRe: /여의도|영등포|당산|문래|ybd/i,
+        detectRe: /여의도\s*오피스|영등포·?당산/,
+        label: "여의도·영등포(YBD)",
+      },
+      {
+        key: "seongsu",
+        allowRe: /성수|성동|서울숲|뚝섬|왕십리|seongsu/i,
+        detectRe: /성수(?:\(뚝섬\)|\s*(?:중대형|상가|오피스|공실))|뚝섬\s*상권/,
+        label: "성수·성동",
+      },
+      {
+        key: "songpa",
+        allowRe: /송파|잠실|문정|풍납|강동|천호|songpa/i,
+        detectRe: /잠실·?송파|문정동|강동\s*천호/,
+        label: "송파·강동",
+      },
+      {
+        key: "mapo",
+        allowRe: /마포|홍대|합정|서교|망원|용산|한남|이태원|mapo/i,
+        detectRe: /마포권|망원역|서교동|홍대·?합정|용산\s*전자상가/,
+        label: "마포·용산",
+      },
+      {
+        key: "cbd",
+        allowRe: /종로|중구|광화문|을지로|명동|도심|cbd/i,
+        detectRe: /도심\(CBD\)|종로·?중구|광화문·을지로/,
+        label: "종로·중구(CBD)",
+      },
+    ];
+    for (const chk of allowedForeignChecks) {
+      if (chk.allowRe.test(reqHay)) continue;
+      for (const s of slots) {
+        if (s.kind === "title" || s.kind === "factLine" || s.kind === "headline" || s.kind === "briefing") {
+          const hit = s.text.match(chk.detectRe);
+          if (!hit) continue;
+          if ((s.kind === "title" || s.kind === "factLine") && /인접\s*권역\s*비교/.test(s.text)) {
+            continue;
+          }
+          push({
+            slotId: s.slotId,
+            invariantId: "INV-REG-01",
+            severity: "S0",
+            exactQuote: hit[0],
+            message: `설정 권역(${reqRegions.join(", ")})과 무관한 타 권역('${chk.label}') 지표가 유입됐습니다.`,
+            fixInstruction: `설정 권역(${reqRegions.join(", ")}) 또는 서울 전체·거시(금리·세제) 자료로만 교체하십시오.`,
+          });
+        }
+      }
+    }
+  }
+  if (/성수[^.\n]{0,12}공실/.test(edition.headline) && /분당[^.\n]{0,12}공실|분당역세권/.test(edition.headline)) {
+    push({
+      slotId: "headline",
+      invariantId: "INV-REG-01",
+      severity: "S0",
+      exactQuote: edition.headline,
+      message: "표지에서 성수 상가 공실과 분당 오피스 공실 등 이종 자산·이격 권역을 직접 병치했습니다.",
+      fixInstruction: "대상 권역 내부 대비 또는 동일 자산 유형 비교 표지로 교체하십시오.",
+    });
+  }
+
   // ── INV-14 & INV-15 길이/정렬 (이슈 내부 factLine↔actionLine, 세목 일치, 2문장 규격, 조건부 가결 보존) ──
   if (
     edition.cadence === "monthly" &&
@@ -1657,33 +1748,36 @@ export function checkV9SymmetricInvariants(
         fixInstruction: "'한국부동산원 2026년 3분기 오피스 공실률은 분당·판교 4.10%, 분당역세권 10.91%로 입지 격차가 컸습니다.'로 양쪽 수치를 병기하십시오.",
       });
     }
-    // CBRE 매출 분석 기사: 핵심 수치(60%/41%) 누락 + 강남대로 주어 누락 + 기간('1년간')·'추정 매출' 누락 차단 (M2 issue[3])
+    // CBRE 매출 분석 기사: 핵심 수치(59%/60%/41%) 누락 + 강남대로 주어 누락 + 기간('1년간')·'추정 매출' 누락 차단 (F10)
     if (/CBRE/.test(factLine)) {
-      if (!/\d+%/.test(factLine) && /(?:60%|41%)/.test(ctx)) {
+      const hasPctInCtx = /\d+(?:\.\d+)?%/.test(ctx);
+      if (!/\d+(?:\.\d+)?%/.test(factLine) && hasPctInCtx) {
         push({
           slotId: `issues[${idx}].factLine`,
           invariantId: "INV-15",
           severity: "S0",
           exactQuote: factLine.slice(0, 42),
-          message: "CBRE 상권 매출 기사의 핵심 분석 수치(예: 강남대로 의료·미용 60% 또는 오후 6시 이후 41%)가 빠져 내용이 비어 있습니다.",
+          message: "CBRE 상권 매출 기사의 핵심 분석 수치(% 비중)가 빠져 내용이 비어 있습니다.",
           fixInstruction: "허용 Fact에 명시된 상권명과 CBRE 분석 수치(% 비중)를 factLine에 직접 포함하십시오.",
         });
       }
-      if (/60%/.test(factLine) && !/강남대로/.test(factLine) && /강남대로/.test(ctx)) {
+      if (/(?:59%|60%)/.test(factLine) && !/강남대로/.test(factLine) && /강남대로/.test(ctx)) {
+        const matchedPct = factLine.match(/59%|60%/)?.[0] ?? "59%";
         push({
           slotId: `issues[${idx}].factLine`,
           invariantId: "INV-04",
           severity: "S0",
           exactQuote: factLine.slice(0, 48),
-          message: "CBRE 보고서상 '강남대로 상권' 매출의 60%(의료·미용)를 상권 주어 없이 서울 전체 비중처럼 왜곡했습니다.",
-          fixInstruction: "'CBRE 코리아 분석에 따르면 최근 1년간 강남대로 상권 추정 매출의 60%는 의료·미용 업종이었습니다.'처럼 '강남대로 상권 추정 매출'을 명시하십시오.",
+          message: `CBRE 보고서상 '강남대로 상권' 매출의 ${matchedPct}(의료·미용)를 상권 주어 없이 서울 전체 비중처럼 왜곡했습니다.`,
+          fixInstruction: `'CBRE 코리아 분석에 따르면 최근 1년간 강남대로 상권 추정 매출의 ${matchedPct}는 의료·미용 업종이었습니다.'처럼 '강남대로 상권 추정 매출'을 명시하십시오.`,
         });
       }
       if (
-        /60%/.test(factLine) &&
+        /(?:59%|60%)/.test(factLine) &&
         /지난해\s*10월부터\s*올해\s*9월|1년간/.test(ctx) &&
         (/10월\s*(?:조사|분석|집계|발표)/.test(factLine) || !/1년|지난해\s*10월/.test(factLine) || !/추정/.test(factLine))
       ) {
+        const matchedPct = factLine.match(/59%|60%/)?.[0] ?? "59%";
         push({
           slotId: `issues[${idx}].factLine`,
           invariantId: "INV-04",
@@ -1691,7 +1785,7 @@ export function checkV9SymmetricInvariants(
           exactQuote: factLine.slice(0, 48),
           message: "CBRE 리테일 보고서의 집계 기간('최근 1년간') 또는 지표 성격('추정 매출')이 빠졌거나 왜곡됐습니다.",
           fixInstruction:
-            "반드시 58자 이내로 'CBRE 코리아 분석에서 최근 1년간 강남대로 상권 추정 매출의 60%는 의료·미용이었습니다.'로 수정하십시오.",
+            `반드시 58자 이내로 'CBRE 코리아 분석에서 최근 1년간 강남대로 상권 추정 매출의 ${matchedPct}는 의료·미용이었습니다.'로 수정하십시오.`,
         });
       }
     }

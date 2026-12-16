@@ -4,6 +4,7 @@ import { createServiceClient } from "@/lib/supabase/service";
 import {
   buildEightTrendAnalyses,
   loadTrendDatasetsFromSupabase,
+  persistTrendAnalysisRevisions,
   resolveSupportedTrendRegion,
   summarizeTrendAnalysis,
 } from "@/domain/trends/analysis-engine";
@@ -63,6 +64,10 @@ export async function GET(req: NextRequest) {
 
   const filtered = bookmarkedOnly ? details.filter((d) => Boolean(d.bookmarked)) : details;
   const items = filtered.map(summarizeTrendAnalysis);
+
+  if (datasets.hasLiveTx && !excludeLargest && population === "whole_ge5") {
+    void persistTrendAnalysisRevisions(supabase, details).catch(() => undefined);
+  }
 
   return NextResponse.json({
     ok: true,

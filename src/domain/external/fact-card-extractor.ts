@@ -76,7 +76,69 @@ const RESEARCH_HOUSE_RE =
 
 const TRUNCATED_TITLE_RE = /(?:\.\.\.|…|⋯)\s*$/;
 const NUMERIC_FACT_RE =
-  /(\d{1,3}(?:,\d{3})*(?:\.\d+)?)\s*(조\s*원|억\s*원|억|만\s*원|%|%p|bp|㎡|평|층|가구|건|배|곳|년|개월)/g;
+  /(\d{1,3}(?:,\d{3})*(?:\.\d+)?)\s*(조\s*(?:\d{1,4}(?:,\d{3})*|\d+)\s*억\s*원?|억\s*(?:\d{1,4}(?:,\d{3})*|\d+)\s*만\s*원?|조\s*원|억\s*원|억|만\s*원|%포인트|%p|%|bp|㎡|평|층|가구|건|배|곳|년|개월)/g;
+
+/** 실제 URL/제목의 서브브랜드 매체를 정확히 정규화한다 (예: realty.chosun.com -> 땅집고, 조선비즈 오귀속 방지). */
+export function normalizePublisherSource(params: {
+  source?: string | null;
+  url?: string | null;
+  title?: string | null;
+}): string {
+  const src = String(params.source ?? "").trim();
+  const url = String(params.url ?? "").toLowerCase();
+  const title = String(params.title ?? "");
+  if (url.includes("realty.chosun.com") || /땅집고/.test(title)) {
+    return "땅집고";
+  }
+  return src || "업계 보도";
+}
+
+export interface ClaimTupleIntegrityResult {
+  valid: boolean;
+  routeAsLinkCard: boolean;
+  reason?: "THIN_SNIPPET_DROPPED" | "LINK_CARD_ONLY";
+}
+
+const CONTEXTUAL_METRIC_LABEL_RE =
+  /[가-힣]{2,}/;
+
+/**
+ * 스니펫 빈약 기사의 숫자 토큰만 추출해 비문("3.3㎡와 1억 원, 5975만 원이 나옵니다")이 생성되는 것을
+ * LLM 호출 전 단계에서 차단하고, 적격 링크 카드 라우팅 여부를 판별한다(F03/F04, EG-04).
+ */
+export function validateClaimTupleIntegrity(item: {
+  title?: string | null;
+  summary?: string | null;
+  licenseKind?: string | null;
+  factAtoms?: StructuredFactAtoms;
+}): ClaimTupleIntegrityResult {
+  const lic = item.licenseKind ?? "publisher_link_only";
+  if (lic === "public_stat_open" || lic === "gov_notice_fact" || lic === "publisher_contracted") {
+    return { valid: true, routeAsLinkCard: false };
+  }
+  const title = String(item.title ?? "").trim();
+  const summary = String(item.summary ?? "").trim();
+  const atoms = item.factAtoms;
+  if (!title || title.length < 8) {
+    return { valid: false, routeAsLinkCard: false, reason: "THIN_SNIPPET_DROPPED" };
+  }
+  const hasActorOrStage = Boolean(atoms?.actor || atoms?.legalStage);
+  const meaningfulMetrics = (atoms?.metrics ?? []).filter(
+    (m) => Boolean(m.label && CONTEXTUAL_METRIC_LABEL_RE.test(m.label)) || Boolean(m.direction),
+  );
+  const hasFragmentedCurrencyPair =
+    /\d+(?:\.\d+)?\s*(?:㎡|평)[^\n다]{0,12}\d+(?:,\d{3})*\s*(?:억|만)\s*원?/.test(summary) &&
+    !/[다요죠][.!?]?$/.test(summary);
+  const hasRichSummary = summary.length >= 45 && !hasFragmentedCurrencyPair;
+
+  if (hasFragmentedCurrencyPair || (!hasRichSummary && meaningfulMetrics.length === 0 && !hasActorOrStage)) {
+    return { valid: true, routeAsLinkCard: true, reason: "LINK_CARD_ONLY" };
+  }
+  if ((atoms?.metrics?.length ?? 0) >= 2 && meaningfulMetrics.length <= 1 && summary.length < 36) {
+    return { valid: true, routeAsLinkCard: true, reason: "LINK_CARD_ONLY" };
+  }
+  return { valid: true, routeAsLinkCard: false };
+}
 
 const CELEBRITY_REPORT_GOSSIP_RE =
   /서장훈|권유리|비·김태희|전지현|손예진|하정우|이병헌|유재석|송혜교|이효리|임영웅|입이\s*떡|놀라운\s*시세|연예인\s*빌딩|연세\s*\d+만원/;
@@ -175,10 +237,15 @@ export function extractVerifiedNumericFacts(text: string): ExtractedNumericFact[
   const seen = new Set<string>();
   const matches = String(text ?? "").matchAll(NUMERIC_FACT_RE);
   for (const m of matches) {
-    const raw = `${m[1]}${m[2].replace(/\s+/g, "")}`;
+    let rawUnit = m[2].replace(/\s+/g, " ").trim();
+    const compoundMatch = rawUnit.match(/^(조|억)\s*(\d{1,4}(?:,\d{3})*)\s*(억|만)\s*(원)?$/);
+    const raw = compoundMatch
+      ? `${m[1]}${compoundMatch[1]} ${compoundMatch[2]}${compoundMatch[3]}원`
+      : `${m[1]}${rawUnit.replace(/\s+/g, "")}`;
+    const unit = compoundMatch ? `${compoundMatch[1]}·${compoundMatch[3]}원` : rawUnit.replace(/\s+/g, "");
     if (seen.has(raw)) continue;
     seen.add(raw);
-    found.push({ raw, unit: m[2].replace(/\s+/g, "") });
+    found.push({ raw, unit });
     if (found.length >= 8) break;
   }
   return found;

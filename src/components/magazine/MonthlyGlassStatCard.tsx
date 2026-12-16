@@ -397,10 +397,9 @@ export function MonthlyGlassStatCard({
                     ((pt.primaryValue - domainMin) / Math.max(0.2, domainMax - domainMin)) * 100,
                   );
                   const barWidthPct = Math.max(8, Math.min(100, rawPct));
-                  const effectiveRefValue =
-                    isLiveBokRateSeries && typeof pt.secondaryValue === "number"
-                      ? pt.secondaryValue
-                      : chart.referenceLine?.value;
+                  const effectiveRefValue = isLiveBokRateSeries
+                    ? (typeof pt.secondaryValue === "number" ? pt.secondaryValue : null)
+                    : chart.referenceLine?.value;
                   const refMarkerPct =
                     isLiveBokRateSeries && typeof effectiveRefValue === "number"
                       ? Math.max(
@@ -625,8 +624,10 @@ export function MonthlyGlassStatCard({
                   // 6열 세로 막대에서는 상단 부제에 '(만원/평)' 단위가 명시돼 있으므로 끝 '만' 중복 표기 제거로 1행 정렬 보장
                   const compactLabel =
                     colCount >= 5 ? pt.label.replace(/\(잠정\)/g, "*").trim() : pt.label;
-                  const secondaryText =
-                    colCount >= 5
+                  const isLowSampleSub = /표본\s*부족/.test(rawSecondaryText);
+                  const secondaryText = isLowSampleSub
+                    ? ""
+                    : colCount >= 5
                       ? rawSecondaryText
                           .replace(/^(?:연면적|대지)\s*평당가\s*중앙\s*/g, "")
                           .replace(/만\s*원?$/g, "")
@@ -675,7 +676,25 @@ export function MonthlyGlassStatCard({
                       >
                         {compactLabel}
                       </span>
-                      {secondaryText && (
+                      {isLowSampleSub ? (
+                        colCount >= 5 ? (
+                          <span
+                            data-testid="monthly-stat-low-sample-dot"
+                            title="표본 부족 (월 3건 미만)"
+                            aria-label="표본 부족 (월 3건 미만)"
+                            className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full border border-dashed border-slate-400 text-[9px] font-bold text-slate-500"
+                          >
+                            ○
+                          </span>
+                        ) : (
+                          <span
+                            title={rawSecondaryText}
+                            className="monthly-stat-v-sub max-w-full whitespace-nowrap text-center font-bold tabular-nums leading-tight text-xs text-slate-500"
+                          >
+                            표본 부족
+                          </span>
+                        )
+                      ) : secondaryText ? (
                         <span
                           title={rawSecondaryText}
                           className={`monthly-stat-v-sub max-w-full whitespace-nowrap text-center font-bold tabular-nums leading-tight ${
@@ -685,10 +704,22 @@ export function MonthlyGlassStatCard({
                         >
                           {secondaryText}
                         </span>
-                      )}
+                      ) : null}
                     </div>
                   );
                 })}
+                {colCount >= 5 &&
+                  series.some((pt) => /표본\s*부족/.test(pt.displaySecondary || "")) && (
+                    <div
+                      data-testid="monthly-stat-low-sample-legend"
+                      className="col-span-full mt-1 flex items-center justify-end gap-1.5 text-xs font-semibold text-slate-500"
+                    >
+                      <span className="inline-flex h-3 w-3 items-center justify-center rounded-full border border-dashed border-slate-400 text-[8px]">
+                        ○
+                      </span>
+                      <span>표본 부족 (월 3건 미만 · 단월 중앙값 미산출)</span>
+                    </div>
+                  )}
               </div>
             )}
           </div>
