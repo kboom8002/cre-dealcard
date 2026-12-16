@@ -13,6 +13,7 @@ import {
   extractImDisclosurePolicyFromBody,
   maskImAddressToDong,
 } from '@/domain/building/mobile-im/disclosure-policy';
+import { stripPrivateBrokerMemoFromBody } from '@/domain/building/mobile-im/broker-extras';
 import {
   buildDisclosureDenyTokens,
   buildExportLeakBlockedPayload,
@@ -40,6 +41,12 @@ export async function GET(
   const searchParams = req.nextUrl.searchParams;
   const queryEditorialEdition =
     searchParams.get('editorialEdition') || searchParams.get('edition') || undefined;
+  const rawQueryLayoutProfile =
+    searchParams.get('layoutProfile') || searchParams.get('layout_profile') || undefined;
+  const queryLayoutProfile =
+    rawQueryLayoutProfile === 'v2.0' || rawQueryLayoutProfile === 'v2.5'
+      ? rawQueryLayoutProfile
+      : undefined;
   const queryVisualPreset = searchParams.get('visualPreset') || searchParams.get('preset') || undefined;
   const queryBrandAccent = searchParams.get('brandAccent') || undefined;
   const queryCoverStyle = searchParams.get('coverStyle') || undefined;
@@ -231,10 +238,29 @@ export async function GET(
         : rawCoverStyle;
     const effectiveLayoutStyle = (queryLayoutStyle || project.layoutStyle) as any;
 
+    const effectiveLayoutProfile =
+      queryLayoutProfile ??
+      ((project as any).layoutProfile === 'v2.0' || (project as any).layoutProfile === 'v2.5'
+        ? (project as any).layoutProfile
+        : undefined) ??
+      (baseBody?.broker_extras?.layout_profile === 'v2.0' ||
+      baseBody?.broker_extras?.layout_profile === 'v2.5'
+        ? baseBody.broker_extras.layout_profile
+        : undefined);
     const fullBody: Record<string, any> = {
       ...studioDocBody,
       ...studioSlideOverrides,
       preset: 'credeal_basic',
+      ...(effectiveLayoutProfile
+        ? {
+            broker_extras: {
+              ...((studioDocBody?.broker_extras && typeof studioDocBody.broker_extras === 'object')
+                ? studioDocBody.broker_extras
+                : {}),
+              layout_profile: effectiveLayoutProfile,
+            },
+          }
+        : {}),
       ...(effectiveEditorialEdition ? { editorialEdition: effectiveEditorialEdition } : {}),
       _studioSlideOverrides: studioSlideOverrides,
       _studioInitialOverrides: initialOverrides,
@@ -401,6 +427,8 @@ export async function GET(
       ) ||
       'Basic IM';
 
+    const sanitizedBody = stripPrivateBrokerMemoFromBody(fullBody);
+
     const result = await renderer.render({
       buildingId: project.dealId,
       docId: doc?.id || project.id,
@@ -421,7 +449,7 @@ export async function GET(
       docno: baseBody.docno ?? `IM-${(project.dealId || 'UNKNOWN').substring(0, 6).toUpperCase()}`,
       doc: {
         title: coverTitle,
-        body: fullBody,
+        body: sanitizedBody,
         sections: baseBody.sections,
       },
       building: building || undefined,

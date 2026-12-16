@@ -14,6 +14,7 @@ import { getDemoMobileIM } from "@/lib/demo/mobile-im-demo-data";
 import { createServiceClient } from "@/lib/supabase/service";
 import { fetchIMData } from "@/app/(public)/im-lite/[buildingId]/fetch-im-data";
 import { resolveOrSynthesizeQuickImRecord, getInboxState } from "@/lib/im-lite/quick-generate-store";
+import { stripPrivateBrokerMemo } from "@/domain/building/mobile-im/broker-extras";
 import { verifyShareLinkToken, isBuildingShareLinkRevoked } from "@/lib/security/share-link-tokens";
 import { getServerViewer } from "@/lib/server-viewer";
 import { isOwnerOrAdmin } from "@/domain/public-projection/access";
@@ -536,7 +537,7 @@ export async function GET(
           rent_roll: rawRentRoll,
           floor_leases: rawRentRoll,
           basicImDocument: document.body.basicImDocument || undefined,
-          broker_extras: document.body.broker_extras || undefined,
+          broker_extras: stripPrivateBrokerMemo(document.body.broker_extras) || undefined,
           posture: document.body.investment_posture || document.body.posture || "income",
         };
 

@@ -7,7 +7,40 @@
  *  - 'v2.5' 포스처 심화 아키타입은 명시적으로 'v2.5' 프로파일이 활성화된 경우에만 활성화한다.
  */
 
+import { isEditorialEditionId, type EditorialEditionId } from './pptx-theme';
+
 export type BasicImLayoutProfile = 'v2.0' | 'v2.5';
+
+export type CanonicalBasicImPosture =
+  | 'income'
+  | 'owner_occupied'
+  | 'development'
+  | 'trading'
+  | 'operating';
+
+export const V25_POSTURE_DEFAULT_EDITION: Record<CanonicalBasicImPosture, EditorialEditionId> = {
+  income: 'institutional_standard',
+  owner_occupied: 'heritage_comfort',
+  development: 'swiss_minimal_modern',
+  trading: 'deal_sheet_compact',
+  operating: 'editorial_monograph',
+};
+
+export function normalizePostureForLayoutProfile(posture?: string | null): CanonicalBasicImPosture {
+  const raw = String(posture ?? '').trim().toLowerCase();
+  if (raw === 'owner_occupier' || raw === 'owner') return 'owner_occupied';
+  if (raw === 'core_income' || raw === 'value_add') return 'income';
+  if (
+    raw === 'income' ||
+    raw === 'owner_occupied' ||
+    raw === 'development' ||
+    raw === 'trading' ||
+    raw === 'operating'
+  ) {
+    return raw;
+  }
+  return 'income';
+}
 
 export function resolveBasicImLayoutProfile(
   docBody?: Record<string, any> | null,
@@ -25,4 +58,39 @@ export function resolveBasicImLayoutProfile(
     if (val === 'v2.0') return 'v2.0';
   }
   return 'v2.0';
+}
+
+export function resolveV25DefaultEditorialEdition(posture?: string | null): EditorialEditionId {
+  return V25_POSTURE_DEFAULT_EDITION[normalizePostureForLayoutProfile(posture)];
+}
+
+export function resolveDefaultLayoutProfileForNewDoc(
+  posture?: string | null,
+): BasicImLayoutProfile {
+  return normalizePostureForLayoutProfile(posture) === 'income' ? 'v2.0' : 'v2.5';
+}
+
+export function resolveEffectiveEditorialEdition(params: {
+  layoutProfile: BasicImLayoutProfile;
+  posture?: string | null;
+  explicitEdition?: unknown;
+  studioThemeEdition?: unknown;
+  bodyEdition?: unknown;
+  visualPreset?: unknown;
+}): EditorialEditionId | undefined {
+  const explicitCandidates = [
+    params.explicitEdition,
+    params.studioThemeEdition,
+    params.bodyEdition,
+    isEditorialEditionId(params.visualPreset) ? params.visualPreset : undefined,
+  ];
+  for (const candidate of explicitCandidates) {
+    if (isEditorialEditionId(candidate)) {
+      return candidate;
+    }
+  }
+  if (params.layoutProfile === 'v2.5') {
+    return resolveV25DefaultEditorialEdition(params.posture);
+  }
+  return undefined;
 }

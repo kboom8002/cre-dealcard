@@ -72,6 +72,7 @@ export interface PptxProject {
   title: string;
   themeId: string;
   editorialEdition?: EditorialEditionId;
+  layoutProfile?: 'v2.0' | 'v2.5';
   visualPreset?: string;
   brandAccent?: string;
   coverStyle?: 'institutional_masses' | 'split' | 'hero_dark' | 'corporate_card' | 'obsidian_glow';
@@ -640,6 +641,12 @@ export class PptxStudioService {
       : isEditorialEditionId(docBody?.editorialEdition)
         ? docBody.editorialEdition
         : undefined;
+    const rawLayoutProfile =
+      docBody?.broker_extras?.layout_profile ??
+      docBody?.basic_im_layout_profile ??
+      docBody?.layout_profile;
+    const initialLayoutProfile: 'v2.0' | 'v2.5' | undefined =
+      rawLayoutProfile === 'v2.5' || rawLayoutProfile === 'v2.0' ? rawLayoutProfile : undefined;
 
     const project: PptxProject = {
       id: projectId,
@@ -650,6 +657,7 @@ export class PptxStudioService {
       title,
       themeId: 'credeal_basic',
       ...(initialEdition ? { editorialEdition: initialEdition } : {}),
+      ...(initialLayoutProfile ? { layoutProfile: initialLayoutProfile } : {}),
       visualPreset: docBody?.preset || 'credeal_basic',
       coverStyle: 'institutional_masses',
       layoutStyle: 'classic',
@@ -802,6 +810,14 @@ export class PptxStudioService {
       broker: brokerInfo ?? project.buildingContext?.broker ?? null,
     };
 
+    const syncedLayoutProfile =
+      docBody?.broker_extras?.layout_profile ??
+      docBody?.basic_im_layout_profile ??
+      docBody?.layout_profile;
+    if (!project.layoutProfile && (syncedLayoutProfile === 'v2.0' || syncedLayoutProfile === 'v2.5')) {
+      project.layoutProfile = syncedLayoutProfile;
+    }
+
     if (!project.headerFooter) {
       project.headerFooter = {
         ...DEFAULT_HEADER_FOOTER,
@@ -947,6 +963,7 @@ export class PptxStudioService {
     themePatch: {
       themeId?: string;
       editorialEdition?: EditorialEditionId;
+      layoutProfile?: 'v2.0' | 'v2.5';
       visualPreset?: string;
       brandAccent?: string;
       coverStyle?: PptxProject['coverStyle'];
@@ -967,6 +984,19 @@ export class PptxStudioService {
     if (themePatch.themeId !== undefined) project.themeId = themePatch.themeId;
     if (themePatch.editorialEdition !== undefined && isEditorialEditionId(themePatch.editorialEdition)) {
       project.editorialEdition = themePatch.editorialEdition;
+    }
+    if (themePatch.layoutProfile === 'v2.0' || themePatch.layoutProfile === 'v2.5') {
+      project.layoutProfile = themePatch.layoutProfile;
+      project.buildingContext = {
+        ...(project.buildingContext ?? {}),
+        broker_extras: {
+          ...((project.buildingContext?.broker_extras &&
+            typeof project.buildingContext.broker_extras === 'object')
+            ? project.buildingContext.broker_extras
+            : {}),
+          layout_profile: themePatch.layoutProfile,
+        },
+      };
     }
     if (themePatch.visualPreset !== undefined) project.visualPreset = themePatch.visualPreset;
     if (themePatch.brandAccent !== undefined) project.brandAccent = themePatch.brandAccent;
@@ -1416,6 +1446,16 @@ export class PptxStudioService {
                 ? { _studioThemeOverrides: syncedThemeOverrides }
                 : {}),
               ...(project.editorialEdition ? { editorialEdition: project.editorialEdition } : {}),
+              ...(project.layoutProfile
+                ? {
+                    broker_extras: {
+                      ...((prevBody.broker_extras && typeof prevBody.broker_extras === 'object')
+                        ? (prevBody.broker_extras as Record<string, unknown>)
+                        : {}),
+                      layout_profile: project.layoutProfile,
+                    },
+                  }
+                : {}),
               _studioSlideTitles: studioSlideTitlesByKey,
               _studioSlideOverrides: stripHeavyBase64ForDb(studioOverridesByKey),
               _studioHiddenDataKeys: studioHiddenDataKeys,
@@ -1480,6 +1520,7 @@ export class PptxStudioService {
               title: project.title,
               themeId: project.themeId,
               editorialEdition: project.editorialEdition,
+              layoutProfile: project.layoutProfile,
               visualPreset: project.visualPreset,
               brandAccent: project.brandAccent,
               coverStyle: project.coverStyle,

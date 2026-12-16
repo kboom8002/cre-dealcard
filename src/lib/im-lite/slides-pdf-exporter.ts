@@ -13,6 +13,7 @@ export interface ExportSlidesPdfParams {
   docId?: string | null;
   filename?: string;
   editorialEdition?: string | null;
+  layoutProfile?: 'v2.0' | 'v2.5' | null;
   tier?: "basic" | "pro" | string | null;
   token?: string | null;
 }
@@ -37,6 +38,7 @@ export async function exportSlidesToLandscapePdf({
   docId,
   filename,
   editorialEdition,
+  layoutProfile,
   tier,
   token,
 }: ExportSlidesPdfParams): Promise<ExportSlidesPdfResult> {
@@ -49,14 +51,18 @@ export async function exportSlidesToLandscapePdf({
     editorialEdition && editorialEdition !== "institutional_standard"
       ? `&editorialEdition=${encodeURIComponent(editorialEdition)}`
       : "";
+  const layoutQuery =
+    layoutProfile === "v2.0" || layoutProfile === "v2.5"
+      ? `&layoutProfile=${layoutProfile}`
+      : "";
   const tierQuery = tier ? `&tier=${encodeURIComponent(tier)}` : "";
   const tokenQuery = token ? `&token=${encodeURIComponent(token)}` : "";
   const pdfUrl = `/api/public/im-lite/${encodeURIComponent(
     buildingId
-  )}/pdf?direct=1${docQuery}${editionQuery}${tierQuery}${tokenQuery}`;
+  )}/pdf?direct=1${docQuery}${editionQuery}${layoutQuery}${tierQuery}${tokenQuery}`;
   const slidesFallbackUrl = `/api/public/im-lite/${encodeURIComponent(
     buildingId
-  )}/export?format=slides&autoprint=1${docQuery}${editionQuery}${tierQuery}${tokenQuery}`;
+  )}/export?format=slides&autoprint=1${docQuery}${editionQuery}${layoutQuery}${tierQuery}${tokenQuery}`;
 
   try {
     const res = await fetch(pdfUrl, { cache: "no-store" });

@@ -39,6 +39,7 @@ import {
   type BrokerCompRowForm,
   type LocationGradeKey,
   type LocationGradeValue,
+  type PrivateBrokerMemo,
 } from "@/domain/building/mobile-im/broker-extras";
 import {
   formatImDisclosureScopeLabel,
@@ -220,6 +221,15 @@ export interface ImEditorPanelsProps {
   areaDisplayUnit?: "sqm" | "pyeong";
   onChangeAreaDisplayUnit?: (next: "sqm" | "pyeong") => void;
   onRequestAddressLookupFromRentRoll?: () => void;
+  // Wave C3: Layout profile, optional posture inputs & no-print broker private memo
+  layoutProfile?: "v2.0" | "v2.5";
+  onChangeLayoutProfile?: (next: "v2.0" | "v2.5") => void;
+  v25Fields?: Record<string, string | boolean | undefined>;
+  onChangeV25Fields?: (next: Record<string, string | boolean | undefined>) => void;
+  targetRent?: string;
+  onChangeTargetRent?: (next: string) => void;
+  privateBrokerMemo?: PrivateBrokerMemo;
+  onChangePrivateBrokerMemo?: (next: PrivateBrokerMemo) => void;
 }
 
 export function ImEditorPanels({
@@ -348,6 +358,14 @@ export function ImEditorPanels({
   areaDisplayUnit,
   onChangeAreaDisplayUnit,
   onRequestAddressLookupFromRentRoll,
+  layoutProfile = "v2.0",
+  onChangeLayoutProfile,
+  v25Fields = {},
+  onChangeV25Fields,
+  targetRent = "",
+  onChangeTargetRent,
+  privateBrokerMemo,
+  onChangePrivateBrokerMemo,
 }: ImEditorPanelsProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const exteriorFileInputRef = useRef<HTMLInputElement>(null);
@@ -440,6 +458,19 @@ export function ImEditorPanels({
   const [isExpectedImportOpen, setIsExpectedImportOpen] = useState<boolean>(false);
   const [isLocationSignalOpen, setIsLocationSignalOpen] = useState<boolean>(
     () => Object.keys(locationGrades || {}).length > 0
+  );
+  const [isV25InputsOpen, setIsV25InputsOpen] = useState<boolean>(
+    () =>
+      Object.values(v25Fields || {}).some((v) =>
+        typeof v === "boolean" ? true : typeof v === "string" ? v.trim().length > 0 : false
+      ) || Boolean(targetRent?.trim())
+  );
+  const [isPrivateMemoOpen, setIsPrivateMemoOpen] = useState<boolean>(() =>
+    Boolean(
+      privateBrokerMemo?.sell_reason?.trim() ||
+        privateBrokerMemo?.price_flexibility?.trim() ||
+        privateBrokerMemo?.internal_note?.trim()
+    )
   );
   const trendBridge = useTrendIncomingApply("im");
   const [imMarketNote, setImMarketNote] = useState<string>("");
@@ -1118,6 +1149,64 @@ export function ImEditorPanels({
               </div>
             </FieldGroupWell>
           </div>
+
+          {onChangeLayoutProfile && (
+            <div
+              data-testid="im-layout-profile-toggle"
+              className="mt-3 rounded-md border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-2.5 space-y-2"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-sm font-bold text-[#1E293B]">
+                    PPTX · PDF 지면 구성 프로파일
+                  </div>
+                  <div className="text-sm text-[#475569] break-keep">
+                    {layoutProfile === "v2.5"
+                      ? normalizedPosture === "owner_occupied"
+                        ? "v2.5 심화: 사옥 점유·인도 및 공간 활용(A28) + 헤리티지 에디션 기본 적용"
+                        : normalizedPosture === "development"
+                          ? "v2.5 심화: 개발 규모·필지·명도(A29) + 스위스 모던 에디션 기본 적용"
+                          : normalizedPosture === "trading"
+                            ? "v2.5 심화: 가격 근거·밸류업 실사(A26) 통합 + 딜시트 에디션 기본 적용"
+                            : normalizedPosture === "operating"
+                              ? "v2.5 심화: 운영 실적·구조(A30) + 모노그래프 에디션 기본 적용"
+                              : "v2.5 심화: 9면 구성 유지 · 하단 임대 안정성/전층 공실 좌우 비교 활성화"
+                      : "v2.0 표준: 기존 합의된 Basic IM 표준 구성 그대로 생성"}
+                  </div>
+                </div>
+                <div
+                  className="inline-flex rounded-md border border-[#CBD5E1] bg-white p-0.5 shrink-0"
+                  role="group"
+                  aria-label="지면 구성 프로파일"
+                >
+                  {(
+                    [
+                      { id: "v2.0", label: "v2.0 표준 구성" },
+                      { id: "v2.5", label: "v2.5 포스처 심화" },
+                    ] as const
+                  ).map((opt) => {
+                    const active = layoutProfile === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        data-testid={`im-layout-profile-${opt.id === "v2.5" ? "v25" : "v20"}-btn`}
+                        aria-pressed={active}
+                        onClick={() => onChangeLayoutProfile(opt.id)}
+                        className={`min-h-[44px] px-3 py-1.5 rounded text-sm font-bold transition cursor-pointer ${
+                          active
+                            ? "bg-[#1D4ED8] text-white"
+                            : "bg-transparent text-[#334155] hover:bg-[#F1F5F9]"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
         </EditorSectionCard>
 
         {/* 카드 3: 희망 매매가 — 첫 화면 상단에서 즉시 확인·수정 */}
@@ -1512,6 +1601,364 @@ export function ImEditorPanels({
             </FieldGroupWell>
           </div>
         </EditorSectionCard>
+
+        {onChangeV25Fields && (
+          <div
+            data-testid="im-v25-posture-inputs"
+            className="rounded-lg border border-[#CBD5E1] bg-white px-4 py-2.5"
+          >
+            <button
+              type="button"
+              data-testid="im-v25-posture-inputs-toggle"
+              aria-expanded={isV25InputsOpen}
+              onClick={() => setIsV25InputsOpen((p) => !p)}
+              className="flex min-h-[44px] w-full items-center justify-between gap-2 text-left text-sm font-bold text-[#1E293B] cursor-pointer"
+            >
+              <span>
+                포스처 심화 선택 입력 (선택 · 입력 항목만 수치형 반영)
+              </span>
+              <span className="text-sm font-semibold text-[#475569]">
+                {isV25InputsOpen ? "접기 ▴" : "펼치기 ▾"}
+              </span>
+            </button>
+            {isV25InputsOpen && (
+              <div className="pt-3 pb-1 border-t border-[#E2E8F0] space-y-3">
+                {normalizedPosture === "income" && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className={`${WORKBENCH_V4.fieldLabel} mb-1`}>공실 사유 (공실 시)</label>
+                      <input
+                        type="text"
+                        value={String(v25Fields.vacancy_reason ?? "")}
+                        onChange={(e) =>
+                          onChangeV25Fields({ ...v25Fields, vacancy_reason: e.target.value })
+                        }
+                        placeholder="예: 기존 임차인 계약 만료 후 원상복구 완료"
+                        className={`w-full ${WORKBENCH_V4.inputWell}`}
+                      />
+                    </div>
+                    <div>
+                      <label className={`${WORKBENCH_V4.fieldLabel} mb-1`}>공실 시작 시점</label>
+                      <input
+                        type="text"
+                        value={String(v25Fields.vacancy_since ?? "")}
+                        onChange={(e) =>
+                          onChangeV25Fields({ ...v25Fields, vacancy_since: e.target.value })
+                        }
+                        placeholder="예: 2026-06"
+                        className={`w-full ${WORKBENCH_V4.inputWell}`}
+                      />
+                    </div>
+                    <div>
+                      <label className={`${WORKBENCH_V4.fieldLabel} mb-1`}>월 공실 고정관리비 (원)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={String(v25Fields.monthly_mgmt_fee_krw ?? "")}
+                        onChange={(e) =>
+                          onChangeV25Fields({ ...v25Fields, monthly_mgmt_fee_krw: e.target.value })
+                        }
+                        placeholder="예: 1200000"
+                        className={`w-full ${WORKBENCH_V4.inputWell}`}
+                      />
+                    </div>
+                    {onChangeTargetRent && (
+                      <div>
+                        <label className={`${WORKBENCH_V4.fieldLabel} mb-1`}>목표 평당 월 임대료 (만원/평)</label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.1"
+                          value={targetRent}
+                          onChange={(e) => onChangeTargetRent(e.target.value)}
+                          placeholder="예: 12.5"
+                          className={`w-full ${WORKBENCH_V4.inputWell}`}
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {normalizedPosture === "owner_occupied" && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className={`${WORKBENCH_V4.fieldLabel} mb-1`}>인도·명도 협의 조건</label>
+                      <input
+                        type="text"
+                        value={String(v25Fields.hq_handover_note ?? "")}
+                        onChange={(e) =>
+                          onChangeV25Fields({ ...v25Fields, hq_handover_note: e.target.value })
+                        }
+                        placeholder="예: 잔금 후 60일 내 전 층 명도 협의 완료"
+                        className={`w-full ${WORKBENCH_V4.inputWell}`}
+                      />
+                    </div>
+                    <div>
+                      <label className={`${WORKBENCH_V4.fieldLabel} mb-1`}>간판·건물명 표기 가능 여부</label>
+                      <input
+                        type="text"
+                        value={String(v25Fields.hq_signage_note ?? "")}
+                        onChange={(e) =>
+                          onChangeV25Fields({ ...v25Fields, hq_signage_note: e.target.value })
+                        }
+                        placeholder="예: 전면 옥외간판·사옥명 변경 가능"
+                        className={`w-full ${WORKBENCH_V4.inputWell}`}
+                      />
+                    </div>
+                    <div>
+                      <label className={`${WORKBENCH_V4.fieldLabel} mb-1`}>
+                        인근 기준 임차료 (만원/평) · 입력 시 자가vs임차 비교 면 생성
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.1"
+                        value={String(v25Fields.hq_benchmark_rent_per_py_manwon ?? "")}
+                        onChange={(e) =>
+                          onChangeV25Fields({
+                            ...v25Fields,
+                            hq_benchmark_rent_per_py_manwon: e.target.value,
+                          })
+                        }
+                        placeholder="예: 11.5"
+                        className={`w-full ${WORKBENCH_V4.inputWell}`}
+                      />
+                    </div>
+                    <div>
+                      <label className={`${WORKBENCH_V4.fieldLabel} mb-1`}>비교 임차료 출처·기준</label>
+                      <input
+                        type="text"
+                        value={String(v25Fields.hq_benchmark_source ?? "")}
+                        onChange={(e) =>
+                          onChangeV25Fields({ ...v25Fields, hq_benchmark_source: e.target.value })
+                        }
+                        placeholder="예: 인근 A오피스 2026년 3분기 호가 기준"
+                        className={`w-full ${WORKBENCH_V4.inputWell}`}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {normalizedPosture === "development" && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className={`${WORKBENCH_V4.fieldLabel} mb-1`}>검토 용적률 (%)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.1"
+                        value={String(v25Fields.planned_far_pct ?? "")}
+                        onChange={(e) =>
+                          onChangeV25Fields({ ...v25Fields, planned_far_pct: e.target.value })
+                        }
+                        placeholder="예: 320"
+                        className={`w-full ${WORKBENCH_V4.inputWell}`}
+                      />
+                    </div>
+                    <div>
+                      <label className={`${WORKBENCH_V4.fieldLabel} mb-1`}>명도 책임 주체</label>
+                      <input
+                        type="text"
+                        value={String(v25Fields.eviction_responsibility ?? "")}
+                        onChange={(e) =>
+                          onChangeV25Fields({ ...v25Fields, eviction_responsibility: e.target.value })
+                        }
+                        placeholder="예: 매도인 책임 명도(잔금 전)"
+                        className={`w-full ${WORKBENCH_V4.inputWell}`}
+                      />
+                    </div>
+                    <div>
+                      <label className={`${WORKBENCH_V4.fieldLabel} mb-1`}>도로지분 면적 (㎡)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={String(v25Fields.road_share_sqm ?? "")}
+                        onChange={(e) =>
+                          onChangeV25Fields({ ...v25Fields, road_share_sqm: e.target.value })
+                        }
+                        placeholder="예: 28.5"
+                        className={`w-full ${WORKBENCH_V4.inputWell}`}
+                      />
+                    </div>
+                    <div className="flex flex-wrap items-center gap-4 pt-5">
+                      <label className="inline-flex items-center gap-2 text-sm font-semibold text-[#1E293B] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(v25Fields.prelim_design_attached)}
+                          onChange={(e) =>
+                            onChangeV25Fields({
+                              ...v25Fields,
+                              prelim_design_attached: e.target.checked,
+                            })
+                          }
+                        />
+                        <span>가설계 검토서 보유</span>
+                      </label>
+                      <label className="inline-flex items-center gap-2 text-sm font-semibold text-[#1E293B] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(v25Fields.bulk_sale_confirmed)}
+                          onChange={(e) =>
+                            onChangeV25Fields({
+                              ...v25Fields,
+                              bulk_sale_confirmed: e.target.checked,
+                            })
+                          }
+                        />
+                        <span>일괄 매각 합의</span>
+                      </label>
+                    </div>
+                  </div>
+                )}
+
+                {normalizedPosture === "trading" && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className={`${WORKBENCH_V4.fieldLabel} mb-1`}>명도 가능 시점·조건</label>
+                      <input
+                        type="text"
+                        value={String(v25Fields.eviction_note ?? "")}
+                        onChange={(e) =>
+                          onChangeV25Fields({ ...v25Fields, eviction_note: e.target.value })
+                        }
+                        placeholder="예: 잔금 후 3개월 내 일부 층 명도 협의 가능"
+                        className={`w-full ${WORKBENCH_V4.inputWell}`}
+                      />
+                    </div>
+                    {onChangeTargetRent && (
+                      <div>
+                        <label className={`${WORKBENCH_V4.fieldLabel} mb-1`}>목표 평당 월 임대료 (만원/평)</label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.1"
+                          value={targetRent}
+                          onChange={(e) => onChangeTargetRent(e.target.value)}
+                          placeholder="예: 14.0"
+                          className={`w-full ${WORKBENCH_V4.inputWell}`}
+                        />
+                      </div>
+                    )}
+                    <div className="flex items-center gap-2">
+                      <label className="inline-flex items-center gap-2 text-sm font-semibold text-[#1E293B] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(v25Fields.seismic_confirmed)}
+                          onChange={(e) =>
+                            onChangeV25Fields({
+                              ...v25Fields,
+                              seismic_confirmed: e.target.checked,
+                            })
+                          }
+                        />
+                        <span>내진설계 적용 확인 완료</span>
+                      </label>
+                    </div>
+                  </div>
+                )}
+
+                {normalizedPosture === "operating" && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className={`${WORKBENCH_V4.fieldLabel} mb-1`}>숙박 인허가 종류</label>
+                      <input
+                        type="text"
+                        value={String(v25Fields.lodging_license_type ?? "")}
+                        onChange={(e) =>
+                          onChangeV25Fields({ ...v25Fields, lodging_license_type: e.target.value })
+                        }
+                        placeholder="예: 관광숙박업(관광호텔) / 일반숙박업"
+                        className={`w-full ${WORKBENCH_V4.inputWell}`}
+                      />
+                    </div>
+                    <div>
+                      <label className={`${WORKBENCH_V4.fieldLabel} mb-1`}>운영 구조</label>
+                      <select
+                        value={String(v25Fields.operating_structure ?? "")}
+                        onChange={(e) =>
+                          onChangeV25Fields({ ...v25Fields, operating_structure: e.target.value })
+                        }
+                        className={`w-full ${WORKBENCH_V4.inputWell}`}
+                      >
+                        <option value="">미확인</option>
+                        <option value="직영">직영</option>
+                        <option value="위탁">위탁 운영</option>
+                        <option value="임대">마스터리스 · 임대</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className={`${WORKBENCH_V4.fieldLabel} mb-1`}>위탁·임대 계약 잔여기간</label>
+                      <input
+                        type="text"
+                        value={String(v25Fields.management_contract_remaining ?? "")}
+                        onChange={(e) =>
+                          onChangeV25Fields({
+                            ...v25Fields,
+                            management_contract_remaining: e.target.value,
+                          })
+                        }
+                        placeholder="예: 2028.12 만료 (사전 통보 6개월)"
+                        className={`w-full ${WORKBENCH_V4.inputWell}`}
+                      />
+                    </div>
+                    <div>
+                      <label className={`${WORKBENCH_V4.fieldLabel} mb-1`}>FF&amp;E · 고용 승계 메모</label>
+                      <input
+                        type="text"
+                        value={String(v25Fields.ffe_employment_note ?? "")}
+                        onChange={(e) =>
+                          onChangeV25Fields({ ...v25Fields, ffe_employment_note: e.target.value })
+                        }
+                        placeholder="예: 시설·비품 일체 포함 / 현장 인력 별도 협의"
+                        className={`w-full ${WORKBENCH_V4.inputWell}`}
+                      />
+                    </div>
+                    <div>
+                      <label className={`${WORKBENCH_V4.fieldLabel} mb-1`}>운영 실적 증빙 출처</label>
+                      <input
+                        type="text"
+                        value={String(v25Fields.hotel_ops_source ?? "")}
+                        onChange={(e) =>
+                          onChangeV25Fields({ ...v25Fields, hotel_ops_source: e.target.value })
+                        }
+                        placeholder="예: 운영사 손익계산서 (PMS 집계)"
+                        className={`w-full ${WORKBENCH_V4.inputWell}`}
+                      />
+                    </div>
+                    <div>
+                      <label className={`${WORKBENCH_V4.fieldLabel} mb-1`}>실적 산정 기간</label>
+                      <input
+                        type="text"
+                        value={String(v25Fields.hotel_ops_period ?? "")}
+                        onChange={(e) =>
+                          onChangeV25Fields({ ...v25Fields, hotel_ops_period: e.target.value })
+                        }
+                        placeholder="예: 최근 12개월 (2025.07~2026.06)"
+                        className={`w-full ${WORKBENCH_V4.inputWell}`}
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="inline-flex items-center gap-2 text-sm font-semibold text-[#1E293B] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(v25Fields.gop_definition_confirmed)}
+                          onChange={(e) =>
+                            onChangeV25Fields({
+                              ...v25Fields,
+                              gop_definition_confirmed: e.target.checked,
+                            })
+                          }
+                        />
+                        <span>영업총이익 산정 기준(본사 수수료·FF&amp;E 적립금 포함 여부) 확인됨</span>
+                      </label>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="pt-1 flex flex-wrap items-center justify-between gap-2">
           <span
@@ -2724,6 +3171,101 @@ export function ImEditorPanels({
               </div>
             </div>
           </FieldGroupWell>
+
+          {onChangePrivateBrokerMemo && (
+            <div
+              data-testid="im-private-broker-memo-card"
+              className="rounded-lg border border-[#F59E0B] bg-[#FFFBEB] px-3.5 py-2.5 space-y-2"
+            >
+              <button
+                type="button"
+                data-testid="im-private-broker-memo-toggle"
+                aria-expanded={isPrivateMemoOpen}
+                onClick={() => setIsPrivateMemoOpen((p) => !p)}
+                className="flex min-h-[44px] w-full items-center justify-between gap-2 text-left cursor-pointer"
+              >
+                <span className="text-sm font-bold text-[#92400E]">
+                  비공개 브로커 메모{" "}
+                  <span className="font-semibold text-[#B45309]">
+                    (인쇄·PPTX·PDF·공개 링크 절대 제외)
+                  </span>
+                </span>
+                <span className="text-sm font-semibold text-[#92400E] shrink-0">
+                  {isPrivateMemoOpen ? "접기 ▴" : "기록하기 ▾"}
+                </span>
+              </button>
+              {isPrivateMemoOpen && (
+                <div className="space-y-2.5 pt-2 border-t border-[#FDE68A]">
+                  <div>
+                    <label
+                      htmlFor="im-private-memo-sell-reason"
+                      className={`${WORKBENCH_V4.fieldLabel} mb-1 text-[#78350F]`}
+                    >
+                      매도 사유 (미팅용 내부 참고)
+                    </label>
+                    <input
+                      id="im-private-memo-sell-reason"
+                      data-testid="im-private-memo-sell-reason"
+                      type="text"
+                      value={privateBrokerMemo?.sell_reason ?? ""}
+                      onChange={(e) =>
+                        onChangePrivateBrokerMemo({
+                          ...(privateBrokerMemo || {}),
+                          sell_reason: e.target.value,
+                        })
+                      }
+                      placeholder="예: 법인 사옥 이전 자금 마련 · 매도인 비공개 요청"
+                      className={`w-full ${WORKBENCH_V4.inputWell}`}
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="im-private-memo-price-flex"
+                      className={`${WORKBENCH_V4.fieldLabel} mb-1 text-[#78350F]`}
+                    >
+                      가격 조정 여지 (구두 네고 가이드)
+                    </label>
+                    <input
+                      id="im-private-memo-price-flex"
+                      data-testid="im-private-memo-price-flex"
+                      type="text"
+                      value={privateBrokerMemo?.price_flexibility ?? ""}
+                      onChange={(e) =>
+                        onChangePrivateBrokerMemo({
+                          ...(privateBrokerMemo || {}),
+                          price_flexibility: e.target.value,
+                        })
+                      }
+                      placeholder="예: 빠른 잔금 조건 시 약 2~3% 협의 의향"
+                      className={`w-full ${WORKBENCH_V4.inputWell}`}
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="im-private-memo-internal-note"
+                      className={`${WORKBENCH_V4.fieldLabel} mb-1 text-[#78350F]`}
+                    >
+                      내부 비공개 메모
+                    </label>
+                    <textarea
+                      id="im-private-memo-internal-note"
+                      data-testid="im-private-memo-internal-note"
+                      rows={2}
+                      value={privateBrokerMemo?.internal_note ?? ""}
+                      onChange={(e) =>
+                        onChangePrivateBrokerMemo({
+                          ...(privateBrokerMemo || {}),
+                          internal_note: e.target.value,
+                        })
+                      }
+                      placeholder="예: 매도인 직통 연락 시각, 미팅 전 확인 사항 (외부 반출 차단됨)"
+                      className={`w-full ${WORKBENCH_V4.textareaWell}`}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {onChangeLocationGrades && (
             <div

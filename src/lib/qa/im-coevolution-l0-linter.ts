@@ -8,6 +8,7 @@ import { inspectPptxBinary } from '@/assurance/im-harness/observers/pptx-binary-
 import { validateEditorialHierarchyAndTautology } from '@/domain/building/mobile-im/pptx/editorial-hierarchy-validator';
 import { auditImCopyLexicon } from '@/domain/building/mobile-im/im-copy-lexicon-ssot';
 import { checkOutputInvariants, errorsOf } from '@/domain/building/mobile-im/quality/output-invariants';
+import { extractPrivateBrokerMemoTokens, type PrivateBrokerMemo } from '@/domain/building/mobile-im/broker-extras';
 import { auditEgressText } from './frontier-council/egress-guard';
 import type { ImV2ExpectedFacts } from './im-v2-cold-holdout-seeds';
 
@@ -42,6 +43,7 @@ export interface ImV2CaseInputForL0 {
   htmlSlideCount?: number;
   expectedFacts: ImV2ExpectedFacts;
   blindRawBuildingName?: string;
+  privateBrokerMemo?: PrivateBrokerMemo | null;
   channelCopySamples?: {
     summaryLead: string;
     summaryPoints: string[];
@@ -628,6 +630,25 @@ export async function lintImV2Case(input: ImV2CaseInputForL0): Promise<ImV2L0Cas
     pushFinding('L0-IM-07', 'P0', `[CC-05 반출 보안 위반] ${h.kind}: "${h.sample}"`, {
       evidence: h.sample,
     });
+  }
+
+  if (input.privateBrokerMemo) {
+    const memoTokens = extractPrivateBrokerMemoTokens(input.privateBrokerMemo);
+    for (const tok of memoTokens) {
+      if (
+        pptxJoined.includes(tok) ||
+        htmlJoined.includes(tok) ||
+        input.htmlText.includes(tok) ||
+        egressTarget.includes(tok)
+      ) {
+        pushFinding(
+          'L0-IM-07',
+          'P0',
+          `[인쇄 제외 브로커 메모 유출] 비공개 메모 토큰("${tok}")이 산출물에 노출됨`,
+          { evidence: tok },
+        );
+      }
+    }
   }
 
   if (input.expectedFacts.isBlind && input.blindRawBuildingName) {

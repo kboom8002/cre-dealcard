@@ -33,6 +33,7 @@ import {
   maskImAddressToDong,
   type ImDisclosurePolicy,
 } from '@/domain/building/mobile-im/disclosure-policy';
+import { stripPrivateBrokerMemoFromBody } from '@/domain/building/mobile-im/broker-extras';
 import {
   buildDisclosureDenyTokens,
   sanitizeTextWithDisclosurePolicy,
@@ -117,6 +118,11 @@ export async function resolveImLiteRenderRequest(
   const requestedTierParam = searchParams.get('tier');
   const presetParam = searchParams.get('preset');
   const editionParam = searchParams.get('editorialEdition') || searchParams.get('edition');
+  const layoutProfileParam = searchParams.get('layoutProfile') || searchParams.get('layout_profile');
+  const normalizedLayoutProfileParam =
+    layoutProfileParam === 'v2.0' || layoutProfileParam === 'v2.5'
+      ? layoutProfileParam
+      : undefined;
 
   if (isDemoSeedDisabledForProd(buildingId)) {
     return { ok: false, response: NextResponse.json({ error: 'Building not found' }, { status: 404 }) };
@@ -900,6 +906,14 @@ export async function resolveImLiteRenderRequest(
         },
       }
     : { ...body };
+  if (normalizedLayoutProfileParam) {
+    renderBody.broker_extras = {
+      ...(renderBody.broker_extras && typeof renderBody.broker_extras === 'object'
+        ? renderBody.broker_extras
+        : {}),
+      layout_profile: normalizedLayoutProfileParam,
+    };
+  }
   const fallbackCanonicalIso =
     renderBody?.approved_at ||
     (wsGuard.snapshot as Record<string, any> | null)?.approvedAt ||
@@ -924,12 +938,14 @@ export async function resolveImLiteRenderRequest(
     policy: disclosurePolicy,
   });
 
-  // Strip raw internal-only fields from renderBody copy before passing to renderer
-  const projectedRenderBody: Record<string, any> = { ...renderBody };
+  // Strip raw internal-only fields (including private_broker_memo) from renderBody copy before passing to renderer
+  const projectedRenderBody: Record<string, any> = stripPrivateBrokerMemoFromBody(renderBody);
   delete projectedRenderBody.private_memo;
   delete projectedRenderBody.privateMemo;
   delete projectedRenderBody.internal_memo;
   delete projectedRenderBody.internalMemo;
+  delete projectedRenderBody.private_broker_memo;
+  delete projectedRenderBody.privateBrokerMemo;
   delete projectedRenderBody.owner_phone;
   delete projectedRenderBody.ownerPhone;
   if (projectedRenderBody.ssot_summary && typeof projectedRenderBody.ssot_summary === 'object') {
@@ -937,6 +953,8 @@ export async function resolveImLiteRenderRequest(
     delete clonedSsot.private_memo;
     delete clonedSsot.privateMemo;
     delete clonedSsot.internal_memo;
+    delete clonedSsot.private_broker_memo;
+    delete clonedSsot.privateBrokerMemo;
     delete clonedSsot.owner_phone;
     delete clonedSsot.ownerPhone;
     projectedRenderBody.ssot_summary = clonedSsot;

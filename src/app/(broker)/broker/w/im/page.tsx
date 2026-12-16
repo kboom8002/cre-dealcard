@@ -26,6 +26,7 @@ import {
 import {
   EMPTY_BROKER_EXTRAS_FORM,
   brokerExtrasFormToInput,
+  brokerExtrasToForm,
   parseBrokerExtras,
   type BrokerExtrasFormState,
 } from "@/domain/building/mobile-im/broker-extras";
@@ -124,6 +125,10 @@ import {
   summarizeRentRollContracts,
 } from "@/lib/rent-roll/summarize-contracts";
 import type { EditorialEditionId } from "@/domain/building/mobile-im/pptx/pptx-theme";
+import {
+  resolveDefaultLayoutProfileForNewDoc,
+  resolveV25DefaultEditorialEdition,
+} from "@/domain/building/mobile-im/pptx/basic-im-layout-profile";
 
 export {
   isHeicLikeFile,
@@ -434,6 +439,9 @@ function ImWorkspaceInner() {
   const [imTitle, setImTitle] = useState<string>(currentItem?.title || "");
   const [selectedPptxEdition, setSelectedPptxEdition] =
     useState<EditorialEditionId>("institutional_standard");
+  const [editionExplicitlyChosen, setEditionExplicitlyChosen] = useState<boolean>(false);
+  const freshNewIdsRef = useRef<Set<string>>(new Set());
+  const layoutProfileTouchedRef = useRef<boolean>(false);
   const [address, setAddress] = useState<string>(currentItem?.address || "");
   const [askingPriceManwon, setAskingPriceManwon] = useState<number>(
     currentItem?.askingPriceManwon ?? 0
@@ -578,16 +586,35 @@ function ImWorkspaceInner() {
     setBrokerPhone(resolvedBrokerPhone);
     brokerSectionTouchedRef.current = false;
     setIsBrokerSectionOpen(!Boolean(resolvedBrokerName.trim() || resolvedBrokerPhone.trim()));
-    setBrokerExtrasForm((prev) => ({
-      ...prev,
-      ...EMPTY_BROKER_EXTRAS_FORM,
-      ...(item.brokerExtrasForm || item.brokerExtras || {}),
-      closingLine:
-        item.closingLine ??
-        item.brokerExtras?.closingLine ??
-        item.brokerExtrasForm?.closingLine ??
-        "",
-    }));
+    setBrokerExtrasForm(() => {
+      const restored = item.brokerExtrasForm
+        ? {
+            ...EMPTY_BROKER_EXTRAS_FORM,
+            ...item.brokerExtrasForm,
+          }
+        : brokerExtrasToForm(item.brokerExtras as any);
+      return {
+        ...restored,
+        closingLine:
+          item.closingLine ??
+          item.brokerExtras?.closingLine ??
+          restored.closingLine ??
+          "",
+      };
+    });
+    const hydratedLayoutProfile =
+      item.brokerExtrasForm?.layoutProfile ??
+      item.brokerExtras?.layout_profile ??
+      "v2.0";
+    layoutProfileTouchedRef.current = Boolean(
+      item.brokerExtrasForm?.layoutProfile ?? item.brokerExtras?.layout_profile
+    );
+    setEditionExplicitlyChosen(false);
+    setSelectedPptxEdition(
+      hydratedLayoutProfile === "v2.5"
+        ? resolveV25DefaultEditorialEdition(item.investmentPosture)
+        : "institutional_standard"
+    );
     setAxiosHighlights(
       item.axiosHighlights ||
         (item.id === "im-1"
@@ -1732,6 +1759,9 @@ function ImWorkspaceInner() {
     setMissingTargetBuildingId(null);
     setAmbiguousTargetCandidates([]);
     const freshIds = mintUniqueFreshImIds();
+    freshNewIdsRef.current.add(freshIds.id);
+    layoutProfileTouchedRef.current = false;
+    setEditionExplicitlyChosen(false);
     const newItem = createBlankImItem({
       id: freshIds.id,
       buildingId: freshIds.buildingId,
@@ -2454,10 +2484,13 @@ function ImWorkspaceInner() {
         ? `&doc=${encodeURIComponent(docId)}&doc_id=${encodeURIComponent(docId)}`
         : "";
       const editionQs =
-        selectedPptxEdition && selectedPptxEdition !== "institutional_standard"
+        (editionExplicitlyChosen ||
+          (selectedPptxEdition && selectedPptxEdition !== "institutional_standard"))
           ? `&editorialEdition=${encodeURIComponent(selectedPptxEdition)}`
           : "";
-      return `/api/public/im-lite/${encodeURIComponent(bId)}/pptx?direct=1${docQs}${editionQs}`;
+      const lp = brokerExtrasForm.layoutProfile;
+      const layoutQs = lp === "v2.5" || lp === "v2.0" ? `&layoutProfile=${lp}` : "";
+      return `/api/public/im-lite/${encodeURIComponent(bId)}/pptx?direct=1${docQs}${editionQs}${layoutQs}`;
     };
 
     setIsDownloadingPptx(true);
@@ -2540,7 +2573,11 @@ function ImWorkspaceInner() {
         buildingId: targetBuildingId,
         docId: targetDocId,
         filename: `${imTitle || currentItem?.title || "투자설명서"}_${stamp.fileTag}_${stamp.priceLabel}_${stamp.stampDate}`,
-        editorialEdition: selectedPptxEdition,
+        editorialEdition:
+          editionExplicitlyChosen || selectedPptxEdition !== "institutional_standard"
+            ? selectedPptxEdition
+            : undefined,
+        layoutProfile: brokerExtrasForm.layoutProfile,
       });
       if (res.ok) {
         showUndoToast({
@@ -3702,7 +3739,92 @@ function ImWorkspaceInner() {
                 setPostureMismatchWarning(true);
               }
               setInvestmentPosture(id);
-              syncCurrentItemPatch({ investmentPosture: id });
+              const activeId = currentItem?.id || selectedIdRef.current;
+              const isFresh = Boolean(activeId && freshNewIdsRef.current.has(activeId));
+              let nextProfile = brokerExtrasForm.layoutProfile ?? "v2.0";
+              if (isFresh && !layoutProfileTouchedRef.current) {
+                nextProfile = resolveDefaultLayoutProfileForNewDoc(id);
+                const nextForm: BrokerExtrasFormState = {
+                  ...brokerExtrasForm,
+                  layoutProfile: nextProfile,
+                };
+                setBrokerExtrasForm(nextForm);
+                const parsed = parseBrokerExtras(brokerExtrasFormToInput(nextForm));
+                syncCurrentItemPatch({
+                  investmentPosture: id,
+                  brokerExtrasForm: nextForm,
+                  ...(parsed.ok && parsed.value ? { brokerExtras: parsed.value } : {}),
+                });
+              } else {
+                syncCurrentItemPatch({ investmentPosture: id });
+              }
+              if (!editionExplicitlyChosen) {
+                setSelectedPptxEdition(
+                  nextProfile === "v2.5"
+                    ? resolveV25DefaultEditorialEdition(id)
+                    : "institutional_standard"
+                );
+              }
+            }}
+            layoutProfile={brokerExtrasForm.layoutProfile ?? "v2.0"}
+            onChangeLayoutProfile={(nextProfile) => {
+              layoutProfileTouchedRef.current = true;
+              const nextForm: BrokerExtrasFormState = {
+                ...brokerExtrasForm,
+                layoutProfile: nextProfile,
+              };
+              setBrokerExtrasForm(nextForm);
+              const parsed = parseBrokerExtras(brokerExtrasFormToInput(nextForm));
+              syncCurrentItemPatch({
+                brokerExtrasForm: nextForm,
+                ...(parsed.ok && parsed.value ? { brokerExtras: parsed.value } : {}),
+              });
+              if (!editionExplicitlyChosen) {
+                setSelectedPptxEdition(
+                  nextProfile === "v2.5"
+                    ? resolveV25DefaultEditorialEdition(normalizedPosture)
+                    : "institutional_standard"
+                );
+              }
+            }}
+            v25Fields={brokerExtrasForm.v25Fields || {}}
+            onChangeV25Fields={(nextFields) => {
+              const nextForm: BrokerExtrasFormState = {
+                ...brokerExtrasForm,
+                v25Fields: nextFields,
+              };
+              setBrokerExtrasForm(nextForm);
+              const parsed = parseBrokerExtras(brokerExtrasFormToInput(nextForm));
+              syncCurrentItemPatch({
+                brokerExtrasForm: nextForm,
+                ...(parsed.ok && parsed.value ? { brokerExtras: parsed.value } : {}),
+              });
+            }}
+            targetRent={brokerExtrasForm.targetRent}
+            onChangeTargetRent={(nextRent) => {
+              const nextForm: BrokerExtrasFormState = {
+                ...brokerExtrasForm,
+                targetRent: nextRent,
+              };
+              setBrokerExtrasForm(nextForm);
+              const parsed = parseBrokerExtras(brokerExtrasFormToInput(nextForm));
+              syncCurrentItemPatch({
+                brokerExtrasForm: nextForm,
+                ...(parsed.ok && parsed.value ? { brokerExtras: parsed.value } : {}),
+              });
+            }}
+            privateBrokerMemo={brokerExtrasForm.privateBrokerMemo}
+            onChangePrivateBrokerMemo={(nextMemo) => {
+              const nextForm: BrokerExtrasFormState = {
+                ...brokerExtrasForm,
+                privateBrokerMemo: nextMemo,
+              };
+              setBrokerExtrasForm(nextForm);
+              const parsed = parseBrokerExtras(brokerExtrasFormToInput(nextForm));
+              syncCurrentItemPatch({
+                brokerExtrasForm: nextForm,
+                ...(parsed.ok && parsed.value ? { brokerExtras: parsed.value } : {}),
+              });
             }}
             imTitle={imTitle}
             onChangeTitle={(next) => {
@@ -4047,7 +4169,10 @@ function ImWorkspaceInner() {
               previewLifecycle={previewLifecycle}
               generateButtonLabel={generateButtonLabel}
               selectedEdition={selectedPptxEdition}
-              onChangeEdition={setSelectedPptxEdition}
+              onChangeEdition={(ed) => {
+                setEditionExplicitlyChosen(true);
+                setSelectedPptxEdition(ed);
+              }}
               onQuickGenerate={handleQuickGenerate}
               onCopyShareLink={handleCopyImShareLink}
               onDownloadPptx={handleDownloadPptx}

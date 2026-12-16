@@ -1,4 +1,7 @@
 import {
+  extractPrivateBrokerMemoTokens,
+} from './broker-extras';
+import {
   DEFAULT_IM_DISCLOSURE_POLICY,
   maskImAddressInProse,
   maskImAddressToDong,
@@ -313,6 +316,28 @@ export function buildDisclosureDenyTokens(params: {
     for (const phoneMatch of trimmed.matchAll(PHONE_IN_MEMO_RE)) {
       if (!allowedBrokerSet.has(phoneMatch[0])) {
         ownerPhoneSet.add(phoneMatch[0]);
+      }
+    }
+  }
+
+  for (const structuredMemo of [
+    body.private_broker_memo,
+    body.privateBrokerMemo,
+    ssot.private_broker_memo,
+    ssot.privateBrokerMemo,
+    extras.private_broker_memo,
+    extras.privateBrokerMemo,
+    building.private_broker_memo,
+    building.privateBrokerMemo,
+  ]) {
+    for (const tok of extractPrivateBrokerMemoTokens(structuredMemo)) {
+      if (!allowedBrokerSet.has(tok)) {
+        privateMemoSet.add(tok);
+      }
+      for (const phoneMatch of tok.matchAll(PHONE_IN_MEMO_RE)) {
+        if (!allowedBrokerSet.has(phoneMatch[0])) {
+          ownerPhoneSet.add(phoneMatch[0]);
+        }
       }
     }
   }

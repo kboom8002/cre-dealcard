@@ -49,6 +49,7 @@ function BasicImStudioInner({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showQualityPopover, setShowQualityPopover] = useState(false);
   const [showShortcutHelp, setShowShortcutHelp] = useState(false);
+  const [layoutProfile, setLayoutProfile] = useState<'v2.0' | 'v2.5'>('v2.0');
 
   const {
     slides,
@@ -98,6 +99,11 @@ function BasicImStudioInner({
         if (!cancelled && data.ok && data.project) {
           const proj: PptxProject = data.project;
           setProject(proj);
+          const initialLp =
+            proj.layoutProfile ??
+            proj.buildingContext?.broker_extras?.layout_profile ??
+            'v2.0';
+          setLayoutProfile(initialLp === 'v2.5' ? 'v2.5' : 'v2.0');
           hydrateSlides(proj.slides || []);
           hydrateFromProject({
             editorialEdition: (initialEditionParam as any) || proj.editorialEdition,
@@ -391,6 +397,7 @@ function BasicImStudioInner({
       }
       const qs = new URLSearchParams({
         editorialEdition,
+        layoutProfile,
         visualPreset: presetId,
         coverStyle,
         layoutStyle,
@@ -431,6 +438,7 @@ function BasicImStudioInner({
         docId: project.id,
         filename: project.title || 'Basic_IM',
         editorialEdition,
+        layoutProfile,
       });
       if (result.ok) {
         toast.success(`📄 16:9 가로형 PDF (${result.pageCount}면) 다운로드가 완료되었습니다!`);
@@ -440,7 +448,43 @@ function BasicImStudioInner({
     } finally {
       setDownloadingPdf(false);
     }
-  }, [project, buildingId, dirtySlideIds.size, flushAllDirtySlides, editorialEdition]);
+    },
+    [project, buildingId, dirtySlideIds.size, flushAllDirtySlides, editorialEdition, layoutProfile]
+  );
+
+  const handleToggleLayoutProfile = useCallback(
+    async (next: 'v2.0' | 'v2.5') => {
+      if (!project || next === layoutProfile) return;
+      const prev = layoutProfile;
+      setLayoutProfile(next);
+      try {
+        const res = await fetch(`/api/broker/basic-im-studio/${project.id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'theme',
+            themePatch: { layoutProfile: next },
+          }),
+        });
+        const data = await res.json().catch(() => null);
+        if (res.ok && data?.ok && data.project) {
+          setProject(data.project);
+          toast.success(
+            next === 'v2.5'
+              ? 'v2.5 포스처 심화 프로파일이 적용되었습니다.'
+              : 'v2.0 표준 프로파일로 전환되었습니다.'
+          );
+        } else {
+          setLayoutProfile(prev);
+          toast.error(data?.error || '프로파일 변경 저장에 실패했습니다.');
+        }
+      } catch {
+        setLayoutProfile(prev);
+        toast.error('프로파일 변경 저장 중 네트워크 오류가 발생했습니다.');
+      }
+    },
+    [project, layoutProfile, setProject]
+  );
 
   // Keyboard shortcuts: Ctrl+S (save), Alt+ArrowUp/Down/Left/Right (slide nav), ? (shortcut help), Escape (exit fullscreen / close modal & popover)
   useEffect(() => {
@@ -654,6 +698,36 @@ function BasicImStudioInner({
                 />
                 <span>테마: {tokens.presetName}</span>
               </button>
+              <div
+                data-testid="studio-layout-profile-toggle"
+                role="group"
+                aria-label="스튜디오 레이아웃 프로파일"
+                className="inline-flex items-center rounded-full border border-[#CBD5E1] bg-[#F8FAFC] p-0.5"
+              >
+                {(
+                  [
+                    { id: 'v2.0', label: 'v2.0 표준' },
+                    { id: 'v2.5', label: 'v2.5 심화' },
+                  ] as const
+                ).map(opt => {
+                  const active = layoutProfile === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => void handleToggleLayoutProfile(opt.id)}
+                      className={`min-h-[44px] px-2.5 py-1 rounded-full text-xs font-extrabold transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[#1D4ED8] text-white'
+                          : 'text-[#334155] hover:bg-[#E2E8F0]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </div>

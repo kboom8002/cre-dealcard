@@ -142,6 +142,12 @@ export function resolveClientLocationSignals(
   });
 }
 
+export interface PrivateBrokerMemo {
+  sell_reason?: string;
+  price_flexibility?: string;
+  internal_note?: string;
+}
+
 export interface BrokerExtras {
   investment_points?: string[];
   closing_line?: string;
@@ -154,6 +160,48 @@ export interface BrokerExtras {
   summary_yield_basis?: 'auto' | 'current' | 'stabilized';
   /** 목표 임대료 (만원/평/월) — 안정화 수익률 산출용 */
   target_rent_per_pyeong_manwon?: number;
+  /** Wave C3: 레이아웃 프로파일 ('v2.0' 기본 | 'v2.5' 포스처 심화) */
+  layout_profile?: 'v2.0' | 'v2.5';
+  /** Wave C3: 임대/공실 보강 필드 */
+  vacancy_reason?: string;
+  vacancy_since?: string;
+  vacancy_carrying_cost_note?: string;
+  monthly_mgmt_fee_krw?: number;
+  /** Wave C3: 사옥형 보강 필드 */
+  hq_handover_note?: string;
+  hq_signage_note?: string;
+  hq_benchmark_rent_per_py_manwon?: number;
+  hq_benchmark_monthly_rent_manwon?: number;
+  hq_benchmark_source?: string;
+  hq_benchmark_as_of?: string;
+  hq_annual_ownership_cost_krw?: number;
+  hq_ownership_cost_note?: string;
+  /** Wave C3: 개발형 보강 필드 */
+  planned_far_pct?: number;
+  planned_gfa_sqm?: number;
+  prelim_design_attached?: boolean;
+  bulk_sale_confirmed?: boolean;
+  eviction_responsibility?: string;
+  handover_agreement_confirmed?: boolean;
+  road_share_sqm?: number;
+  road_share_included_in_price?: boolean;
+  road_width_m?: number;
+  /** Wave C3: 매매/밸류업형 보강 필드 */
+  eviction_note?: string;
+  seismic_confirmed?: boolean;
+  /** Wave C3: 운영(숙박)형 보강 필드 */
+  lodging_license_type?: string;
+  operating_structure?: string;
+  management_contract_remaining?: string;
+  management_termination_terms?: string;
+  ffe_employment_note?: string;
+  hotel_ops_source?: string;
+  hotel_ops_period?: string;
+  gop_definition_confirmed?: boolean;
+  room_mix_note?: string;
+  last_renovation_year?: number;
+  /** Wave C3: 인쇄·PPTX·PDF·공개 링크 절대 제외 브로커 비공개 메모 */
+  private_broker_memo?: PrivateBrokerMemo;
 }
 
 /** 클라이언트·서버 공용 한도 (단일 소스) */
@@ -178,7 +226,146 @@ export const BROKER_EXTRAS_LIMITS = {
   postAcquisitionPlanChars: 80,
   postAcquisitionUnitsMax: 10,
   postAcquisitionUnitNoteChars: 60,
+  v25FieldChars: 160,
+  privateMemoReasonChars: 200,
+  privateMemoFlexChars: 200,
+  privateMemoNoteChars: 300,
 } as const;
+
+const V25_STRING_FIELD_DEFS: ReadonlyArray<{ key: keyof BrokerExtras; label: string }> = [
+  { key: 'vacancy_reason', label: '공실 사유' },
+  { key: 'vacancy_since', label: '공실 시작 시점' },
+  { key: 'vacancy_carrying_cost_note', label: '공실 유지비 내역' },
+  { key: 'hq_handover_note', label: '사옥 명도·인도 조건' },
+  { key: 'hq_signage_note', label: '간판·건물명 표기 가능 여부' },
+  { key: 'hq_benchmark_source', label: '비교 임차료 출처' },
+  { key: 'hq_benchmark_as_of', label: '비교 임차료 기준일' },
+  { key: 'hq_ownership_cost_note', label: '보유 반복비용 내역' },
+  { key: 'eviction_responsibility', label: '명도 책임 주체' },
+  { key: 'eviction_note', label: '명도 가능 시점·조건' },
+  { key: 'lodging_license_type', label: '숙박 인허가 종류' },
+  { key: 'operating_structure', label: '운영 구조' },
+  { key: 'management_contract_remaining', label: '위탁 계약 잔여기간' },
+  { key: 'management_termination_terms', label: '계약 해지 조건' },
+  { key: 'ffe_employment_note', label: 'FF&E·고용 승계 메모' },
+  { key: 'hotel_ops_source', label: '운영 실적 증빙 출처' },
+  { key: 'hotel_ops_period', label: '운영 실적 기준 기간' },
+  { key: 'room_mix_note', label: '객실 구성 요약' },
+];
+
+const V25_NUMBER_FIELD_DEFS: ReadonlyArray<{ key: keyof BrokerExtras; label: string }> = [
+  { key: 'monthly_mgmt_fee_krw', label: '월 공실 고정관리비(원)' },
+  { key: 'hq_benchmark_rent_per_py_manwon', label: '비교 기준 임차료(만원/평)' },
+  { key: 'hq_benchmark_monthly_rent_manwon', label: '비교 월 임차료(만원)' },
+  { key: 'hq_annual_ownership_cost_krw', label: '연간 소유 반복비용(원)' },
+  { key: 'planned_far_pct', label: '검토 용적률(%)' },
+  { key: 'planned_gfa_sqm', label: '검토 연면적(㎡)' },
+  { key: 'road_share_sqm', label: '도로지분 면적(㎡)' },
+  { key: 'road_width_m', label: '접면도로 폭(m)' },
+  { key: 'last_renovation_year', label: '최근 리노베이션 연도' },
+];
+
+const V25_BOOLEAN_FIELD_DEFS: ReadonlyArray<{ key: keyof BrokerExtras; label: string }> = [
+  { key: 'prelim_design_attached', label: '가설계 첨부 여부' },
+  { key: 'bulk_sale_confirmed', label: '일괄 매각 합의 여부' },
+  { key: 'handover_agreement_confirmed', label: '명도 합의 완료 여부' },
+  { key: 'road_share_included_in_price', label: '도로지분 매매가 포함 여부' },
+  { key: 'seismic_confirmed', label: '내진설계 확인 여부' },
+  { key: 'gop_definition_confirmed', label: '영업총이익 정의 확인 여부' },
+];
+
+const V25_NUMBER_KEYS = new Set<string>(V25_NUMBER_FIELD_DEFS.map((d) => String(d.key)));
+const V25_BOOLEAN_KEYS = new Set<string>(V25_BOOLEAN_FIELD_DEFS.map((d) => String(d.key)));
+
+function cleanBooleanField(v: unknown, label: string): boolean | undefined {
+  if (v === undefined || v === null || v === '') return undefined;
+  if (typeof v === 'boolean') return v;
+  if (v === 'true') return true;
+  if (v === 'false') return false;
+  throw new ExtrasError(`${PREFIX} — ${label} 형식이 올바르지 않습니다.`);
+}
+
+function parsePrivateBrokerMemo(v: unknown): PrivateBrokerMemo | undefined {
+  if (v === undefined || v === null) return undefined;
+  if (!isRecord(v)) throw new ExtrasError(`${PREFIX} — 비공개 브로커 메모 형식이 올바르지 않습니다.`);
+  const L = BROKER_EXTRAS_LIMITS;
+  const sellReason = cleanString(v.sell_reason ?? v.sellReason, '비공개 메모 매도 사유');
+  const priceFlex = cleanString(v.price_flexibility ?? v.priceFlexibility, '비공개 메모 가격 조정 여지');
+  const internalNote = cleanString(v.internal_note ?? v.internalNote, '비공개 내부 메모');
+  const out: PrivateBrokerMemo = {};
+  if (sellReason) out.sell_reason = checkMax(sellReason, L.privateMemoReasonChars, '비공개 메모 매도 사유');
+  if (priceFlex) out.price_flexibility = checkMax(priceFlex, L.privateMemoFlexChars, '비공개 메모 가격 조정 여지');
+  if (internalNote) out.internal_note = checkMax(internalNote, L.privateMemoNoteChars, '비공개 내부 메모');
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+const PRIVATE_MEMO_SENSITIVE_KEYS = new Set([
+  'private_broker_memo',
+  'privateBrokerMemo',
+  'private_memo',
+  'privateMemo',
+  'internal_memo',
+  'internalMemo',
+]);
+
+/** 인쇄·PPTX·PDF·공개 링크 전달용 브로커 추가정보에서 비공개 브로커 메모를 비파괴 제거한다. */
+export function stripPrivateBrokerMemo<T>(extras: T): T {
+  if (!extras || typeof extras !== 'object' || Array.isArray(extras)) return extras;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(extras as Record<string, unknown>)) {
+    if (PRIVATE_MEMO_SENSITIVE_KEYS.has(k)) continue;
+    out[k] = v;
+  }
+  return out as T;
+}
+
+/** doc.body 루트/ssot_summary/broker_extras/brokerExtrasForm 전반에서 비공개 브로커 메모를 제거한 얕은 복제본 반환 */
+export function stripPrivateBrokerMemoFromBody<T>(body: T): T {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return body;
+  const src = body as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(src)) {
+    if (PRIVATE_MEMO_SENSITIVE_KEYS.has(k)) continue;
+    if (
+      (k === 'broker_extras' ||
+        k === 'brokerExtras' ||
+        k === 'brokerExtrasForm' ||
+        k === 'ssot_summary' ||
+        k === 'ssotSummary') &&
+      v &&
+      typeof v === 'object' &&
+      !Array.isArray(v)
+    ) {
+      out[k] = stripPrivateBrokerMemo(v);
+    } else {
+      out[k] = v;
+    }
+  }
+  return out as T;
+}
+
+/** L0·ExportLeakScanner 공용: 비공개 브로커 메모 객체/문자열에서 유출 감시 토큰 추출 */
+export function extractPrivateBrokerMemoTokens(memo: unknown): string[] {
+  if (!memo) return [];
+  const out = new Set<string>();
+  const addText = (raw: unknown) => {
+    if (typeof raw !== 'string') return;
+    const trimmed = raw.trim();
+    if (trimmed.length >= 2) out.add(trimmed);
+    for (const part of trimmed.split(/[·\n|;/]+/)) {
+      const p = part.trim();
+      if (p.length >= 4) out.add(p);
+    }
+  };
+  if (typeof memo === 'string') {
+    addText(memo);
+  } else if (isRecord(memo)) {
+    addText(memo.sell_reason ?? memo.sellReason);
+    addText(memo.price_flexibility ?? memo.priceFlexibility);
+    addText(memo.internal_note ?? memo.internalNote);
+  }
+  return Array.from(out);
+}
 
 export const REGULATORY_KINDS: readonly RegulatoryKind[] = ['district_plan', 'dev_restriction', 'zoning_special', 'other'];
 export const REGULATORY_KIND_LABELS: Record<RegulatoryKind, string> = {
@@ -583,6 +770,36 @@ export function parseBrokerExtras(input: unknown): BrokerExtrasParseResult {
     const rent = cleanNumber(input.target_rent_per_pyeong_manwon, '목표 임대료(평당 만원/월)');
     if (rent !== undefined) value.target_rent_per_pyeong_manwon = rent;
 
+    if (input.layout_profile !== undefined && input.layout_profile !== null && input.layout_profile !== '') {
+      const lp = input.layout_profile;
+      if (lp !== 'v2.0' && lp !== 'v2.5') {
+        throw new ExtrasError(`${PREFIX} — 레이아웃 프로파일이 올바르지 않습니다.`);
+      }
+      value.layout_profile = lp;
+    }
+
+    for (const def of V25_STRING_FIELD_DEFS) {
+      const rawStr = cleanString(input[def.key], def.label);
+      if (rawStr) {
+        (value as Record<string, unknown>)[def.key] = checkMax(rawStr, L.v25FieldChars, def.label);
+      }
+    }
+    for (const def of V25_NUMBER_FIELD_DEFS) {
+      const numVal = cleanNumber(input[def.key], def.label);
+      if (numVal !== undefined) {
+        (value as Record<string, unknown>)[def.key] = numVal;
+      }
+    }
+    for (const def of V25_BOOLEAN_FIELD_DEFS) {
+      const boolVal = cleanBooleanField(input[def.key], def.label);
+      if (boolVal !== undefined) {
+        (value as Record<string, unknown>)[def.key] = boolVal;
+      }
+    }
+
+    const privateMemo = parsePrivateBrokerMemo(input.private_broker_memo ?? input.privateBrokerMemo);
+    if (privateMemo) value.private_broker_memo = privateMemo;
+
     return { ok: true, value: hasBrokerExtras(value) ? value : undefined };
   } catch (e) {
     if (e instanceof ExtrasError) return { ok: false, error: e.message };
@@ -593,7 +810,7 @@ export function parseBrokerExtras(input: unknown): BrokerExtrasParseResult {
 /** 하나라도 비어 있지 않은 항목이 있는지 */
 export function hasBrokerExtras(x?: BrokerExtras | null): boolean {
   if (!x) return false;
-  return !!(
+  if (
     x.investment_points?.length ||
     x.closing_line ||
     x.regulatory_notes?.length ||
@@ -603,8 +820,29 @@ export function hasBrokerExtras(x?: BrokerExtras | null): boolean {
     x.post_acquisition_plan?.length ||
     x.post_acquisition_units?.length ||
     x.summary_yield_basis ||
-    (x.target_rent_per_pyeong_manwon !== undefined && x.target_rent_per_pyeong_manwon > 0)
-  );
+    (x.target_rent_per_pyeong_manwon !== undefined && x.target_rent_per_pyeong_manwon > 0) ||
+    x.layout_profile ||
+    (x.private_broker_memo &&
+      Boolean(
+        x.private_broker_memo.sell_reason ||
+          x.private_broker_memo.price_flexibility ||
+          x.private_broker_memo.internal_note,
+      ))
+  ) {
+    return true;
+  }
+  const rec = x as Record<string, unknown>;
+  for (const def of V25_STRING_FIELD_DEFS) {
+    if (typeof rec[def.key] === 'string' && String(rec[def.key]).trim().length > 0) return true;
+  }
+  for (const def of V25_NUMBER_FIELD_DEFS) {
+    const n = rec[def.key];
+    if (typeof n === 'number' && Number.isFinite(n) && n > 0) return true;
+  }
+  for (const def of V25_BOOLEAN_FIELD_DEFS) {
+    if (typeof rec[def.key] === 'boolean') return true;
+  }
+  return false;
 }
 
 /** 입력된 항목 수 (배지 표시용). 목표 임대료는 별도 입력이므로 제외 */
@@ -671,6 +909,24 @@ export function mapBrokerExtrasStrings(x: BrokerExtras, fn: (s: string) => strin
   }
   if (x.summary_yield_basis) out.summary_yield_basis = x.summary_yield_basis;
   if (x.target_rent_per_pyeong_manwon !== undefined) out.target_rent_per_pyeong_manwon = x.target_rent_per_pyeong_manwon;
+  if (x.layout_profile) out.layout_profile = x.layout_profile;
+  const srcRec = x as Record<string, unknown>;
+  const outRec = out as Record<string, unknown>;
+  for (const def of V25_STRING_FIELD_DEFS) {
+    const v = srcRec[def.key];
+    if (typeof v === 'string' && v) outRec[def.key] = fn(v);
+  }
+  for (const def of V25_NUMBER_FIELD_DEFS) {
+    const v = srcRec[def.key];
+    if (v !== undefined) outRec[def.key] = v;
+  }
+  for (const def of V25_BOOLEAN_FIELD_DEFS) {
+    const v = srcRec[def.key];
+    if (v !== undefined) outRec[def.key] = v;
+  }
+  if (x.private_broker_memo) {
+    out.private_broker_memo = { ...x.private_broker_memo };
+  }
   return out;
 }
 
@@ -707,6 +963,9 @@ export interface BrokerExtrasFormState {
   locationGrades?: Partial<Record<LocationGradeKey, LocationGradeValue>>;
   postAcquisitionPlanText: string;
   targetRent: string;
+  layoutProfile?: 'v2.0' | 'v2.5';
+  v25Fields?: Record<string, string | boolean | undefined>;
+  privateBrokerMemo?: PrivateBrokerMemo;
 }
 
 export const EMPTY_BROKER_EXTRAS_FORM: BrokerExtrasFormState = {
@@ -732,6 +991,26 @@ function formNum(s: string | undefined): number | undefined {
 
 /** 폼 상태 → parseBrokerExtras 입력 객체 (검증 전 원시 객체; NaN 은 그대로 두어 파서가 거절) */
 export function brokerExtrasFormToInput(f: BrokerExtrasFormState): Record<string, unknown> {
+  const v25Input: Record<string, unknown> = {};
+  if (f.v25Fields && typeof f.v25Fields === 'object') {
+    for (const [k, rawVal] of Object.entries(f.v25Fields)) {
+      if (rawVal === undefined || rawVal === '') continue;
+      if (V25_NUMBER_KEYS.has(k)) {
+        const parsed = typeof rawVal === 'string' ? formNum(rawVal) : rawVal;
+        if (parsed !== undefined) v25Input[k] = parsed;
+      } else if (V25_BOOLEAN_KEYS.has(k)) {
+        if (typeof rawVal === 'boolean') v25Input[k] = rawVal;
+      } else if (typeof rawVal === 'string') {
+        v25Input[k] = rawVal;
+      }
+    }
+  }
+  const hasPrivateMemo = Boolean(
+    f.privateBrokerMemo &&
+      (f.privateBrokerMemo.sell_reason?.trim() ||
+        f.privateBrokerMemo.price_flexibility?.trim() ||
+        f.privateBrokerMemo.internal_note?.trim()),
+  );
   return {
     investment_points: splitLines(f.investmentPointsText),
     closing_line: f.closingLine,
@@ -759,6 +1038,9 @@ export function brokerExtrasFormToInput(f: BrokerExtrasFormState): Record<string
     ...(f.locationGrades && Object.keys(f.locationGrades).length > 0 ? { location_grades: f.locationGrades } : {}),
     post_acquisition_plan: splitLines(f.postAcquisitionPlanText),
     target_rent_per_pyeong_manwon: formNum(f.targetRent),
+    ...(f.layoutProfile ? { layout_profile: f.layoutProfile } : {}),
+    ...v25Input,
+    ...(hasPrivateMemo ? { private_broker_memo: f.privateBrokerMemo } : {}),
   };
 }
 
@@ -784,6 +1066,29 @@ export function brokerExtrasToForm(x?: BrokerExtras | null): BrokerExtrasFormSta
   if (!x || typeof x !== 'object') {
     return { ...EMPTY_BROKER_EXTRAS_FORM, regulatoryRows: [], compRows: [], locationGrades: {} };
   }
+  const srcRec = x as Record<string, unknown>;
+  const v25Fields: Record<string, string | boolean | undefined> = {};
+  for (const def of V25_STRING_FIELD_DEFS) {
+    const val = srcRec[def.key];
+    if (typeof val === 'string' && val) v25Fields[def.key] = val;
+  }
+  for (const def of V25_NUMBER_FIELD_DEFS) {
+    const val = srcRec[def.key];
+    if (typeof val === 'number' && Number.isFinite(val)) v25Fields[def.key] = String(val);
+  }
+  for (const def of V25_BOOLEAN_FIELD_DEFS) {
+    const val = srcRec[def.key];
+    if (typeof val === 'boolean') v25Fields[def.key] = val;
+  }
+  const privateMemo =
+    x.private_broker_memo &&
+    typeof x.private_broker_memo === 'object' &&
+    (x.private_broker_memo.sell_reason ||
+      x.private_broker_memo.price_flexibility ||
+      x.private_broker_memo.internal_note)
+      ? { ...x.private_broker_memo }
+      : undefined;
+
   return {
     investmentPointsText: toStringList(x.investment_points).join('\n'),
     closingLine: typeof x.closing_line === 'string' ? x.closing_line : '',
@@ -814,6 +1119,9 @@ export function brokerExtrasToForm(x?: BrokerExtras | null): BrokerExtrasFormSta
         : {},
     postAcquisitionPlanText: toStringList(x.post_acquisition_plan).join('\n'),
     targetRent: x.target_rent_per_pyeong_manwon !== undefined ? String(x.target_rent_per_pyeong_manwon) : '',
+    ...(x.layout_profile === 'v2.0' || x.layout_profile === 'v2.5' ? { layoutProfile: x.layout_profile } : {}),
+    ...(Object.keys(v25Fields).length > 0 ? { v25Fields } : {}),
+    ...(privateMemo ? { privateBrokerMemo: privateMemo } : {}),
   };
 }
 

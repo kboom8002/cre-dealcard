@@ -22,7 +22,10 @@ import { applyBasicBrand } from './brand-skin';
 import { SLIDE_ARCHETYPE_REGISTRY, type ArchetypeInput } from './archetypes';
 import { buildDeckSequence, buildProDeckSequence, type DeckSequenceInput, type SlideSpec, type IncomeArchetype } from './deck-sequencer';
 import { BASIC_IM_EXCLUSION, BASIC_IM_ALLOWED } from './basic-im-contract';
-import { resolveBasicImLayoutProfile } from './basic-im-layout-profile';
+import {
+  resolveBasicImLayoutProfile,
+  resolveEffectiveEditorialEdition,
+} from './basic-im-layout-profile';
 import { bindSectionData } from './data-binder';
 import { validateTextBudgets } from './text-budget';
 import type { ProvenanceKind } from './imlib';
@@ -301,6 +304,7 @@ export function computeApprovedRenderCacheKey(input: MobileImPptxInput): string 
       body?._studioThemeOverrides?.editorialEdition ??
       body?.editorialEdition ??
       null,
+    layoutProfile: resolveBasicImLayoutProfile(body),
     visualPreset: input.visualPreset ?? null,
     brandAccent: input.brandAccent ?? null,
     logoUrl: input.logoUrl ?? null,
@@ -369,11 +373,37 @@ export class MobileImPptxRenderer {
     const baseTheme: PptxThemeTokens = (!input.visualPreset || input.visualPreset === 'credeal_basic')
       ? applyBasicBrand(skinned, input.brandAccent)
       : skinned;
-    const directEditionCandidate =
-      input.editorialEdition ??
-      (isEditorialEditionId(input.visualPreset) ? input.visualPreset : undefined);
-    const editionedBase: PptxThemeTokens = directEditionCandidate
-      ? applyEditorialEdition(baseTheme, directEditionCandidate)
+    const rawPosture = String(
+      input.posture
+        ?? input.doc.body?.posture
+        ?? input.doc.body?.investment_posture
+        ?? input.doc.body?.investmentPosture
+        ?? input.doc.body?.ssot_summary?.investment_posture
+        ?? input.building?.investment_posture
+        ?? 'income'
+    ).trim().toLowerCase();
+    const mappedPosture =
+      rawPosture === 'owner_occupier' || rawPosture === 'owner'
+        ? 'owner_occupied'
+        : rawPosture === 'core_income' || rawPosture === 'value_add'
+        ? 'income'
+        : rawPosture;
+    const posture = (
+      ['income', 'trading', 'owner_occupied', 'development', 'operating'].includes(mappedPosture)
+        ? mappedPosture
+        : 'income'
+    ) as InvestmentPosture;
+    const layoutProfile = resolveBasicImLayoutProfile(input.doc?.body);
+    const effectiveEditionCandidate = resolveEffectiveEditorialEdition({
+      layoutProfile,
+      posture,
+      explicitEdition: input.editorialEdition,
+      studioThemeEdition: input.doc?.body?._studioThemeOverrides?.editorialEdition,
+      bodyEdition: input.doc?.body?.editorialEdition,
+      visualPreset: input.visualPreset,
+    });
+    const editionedBase: PptxThemeTokens = effectiveEditionCandidate
+      ? applyEditorialEdition(baseTheme, effectiveEditionCandidate)
       : baseTheme;
     const theme: PptxThemeTokens = applyStudioThemeOverrides(editionedBase, input.doc?.body);
 
@@ -384,26 +414,6 @@ export class MobileImPptxRenderer {
 
     return await withThemeIsolation(theme, async () => {
       // ── 0. 사진 메타 도출 및 갤러리 플래닝 (v0.6.0) ──
-      const rawPosture = String(
-        input.posture
-          ?? input.doc.body?.posture
-          ?? input.doc.body?.investment_posture
-          ?? input.doc.body?.investmentPosture
-          ?? input.doc.body?.ssot_summary?.investment_posture
-          ?? input.building?.investment_posture
-          ?? 'income'
-      ).trim().toLowerCase();
-      const mappedPosture =
-        rawPosture === 'owner_occupier' || rawPosture === 'owner'
-          ? 'owner_occupied'
-          : rawPosture === 'core_income' || rawPosture === 'value_add'
-          ? 'income'
-          : rawPosture;
-      const posture = (
-        ['income', 'trading', 'owner_occupied', 'development', 'operating'].includes(mappedPosture)
-          ? mappedPosture
-          : 'income'
-      ) as InvestmentPosture;
       const sanitizeDeckPhotoCaption = (rawCap?: string | null): string => {
         const s = String(rawCap ?? '').trim();
         if (!s) return '';
@@ -489,7 +499,7 @@ export class MobileImPptxRenderer {
         posture,
         grade: (input.grade ?? 'B') as 'A' | 'B' | 'C',
         incomeArchetype: input.incomeArchetype,
-        layoutProfile: resolveBasicImLayoutProfile(input.doc.body),
+        layoutProfile,
         hasViolation: input.hasViolation,
         hasJointCollateral: input.hasJointCollateral,
         hasPhotos: realPhotos.length > 0,

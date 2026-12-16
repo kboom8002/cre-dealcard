@@ -33,11 +33,16 @@ import type { PatchContext } from "./patch-lifecycle";
 
 const IM_PRIVATE_INTERNAL_KEYS = new Set([
   "privateMemo",
+  "private_memo",
+  "privateBrokerMemo",
+  "private_broker_memo",
   "memoText",
   "memo_text",
   "rawMemo",
   "pairedMemoId",
   "internalNotes",
+  "internal_memo",
+  "internalMemo",
   "ownerPhone",
   "sellerPhone",
   "ownerEmail",
