@@ -413,17 +413,19 @@ function pointLand(f: SummaryFacts): string | null {
       : `토지 현황 — ${parcelCagrPrefix}개별공시지가는 ${yrs}연평균 ${cagrStr}% 상승했습니다.`;
   }
   if (!landPart) return null;
-  if (f.bcrPct && f.bcrPct > 0 && f.farPct && f.farPct > 0) {
-    return `토지 여건 — ${landPart}에 건축물대장 기준 현황 건폐율 ${fmtArea1(f.bcrPct)}% · 용적률 ${fmtArea1(f.farPct)}% 건물이 들어서 있습니다.`;
+  const { bcrPct: bcr, farPct: far } = f;
+  if (bcr && bcr > 0 && far && far > 0) {
+    return `토지 여건 — ${landPart}에 건축물대장 기준 현황 건폐율 ${fmtArea1(bcr)}% · 용적률 ${fmtArea1(far)}% 건물이 들어서 있습니다.`;
   }
   return `토지 여건 — ${landPart} 규모로 공급되는 자산입니다.`;
 }
 
 function pointFar(f: SummaryFacts): string | null {
-  if (!(f.farPct && f.farPct > 0 && f.maxFarPct && f.maxFarPct > 0)) return null;
-  const gap = f.maxFarPct - f.farPct;
+  const { farPct: far, maxFarPct } = f;
+  if (!(far && far > 0 && maxFarPct && maxFarPct > 0)) return null;
+  const gap = maxFarPct - far;
   if (gap <= 5) return null;
-  return `용적률 여유 — 현 용적률 ${fmtArea1(f.farPct)}%로, ${f.zoning ? `${f.zoning} ` : ''}법정 상한 ${fmtArea1(f.maxFarPct)}% 대비 ${fmtArea1(gap)}%p 여유가 있습니다.`;
+  return `용적률 여유 — 현 용적률 ${fmtArea1(far)}%로, ${f.zoning ? `${f.zoning} ` : ''}법정 상한 ${fmtArea1(maxFarPct)}% 대비 ${fmtArea1(gap)}%p 여유가 있습니다.`;
 }
 
 function pointSpace(f: SummaryFacts): string | null {

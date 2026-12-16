@@ -49,7 +49,10 @@ export function makeInput(opts: { ssotParking?: number; ssotElevator?: number; b
 async function parkingLine(input: MobileImPptxInput): Promise<string | null> {
   const r = await new MobileImPptxRenderer().render(input);
   const slides = await extractSlideTexts(r.buffer);
-  const all = slides.map(s => s.text).join('\n');
+  const overviewSlides = slides.filter(
+    (s) => /물건\s*개요|건축물\s*개요/.test(s.text) && !/SITE\s*INSPECTION|현장\s*실사\s*안내/.test(s.text),
+  );
+  const all = overviewSlides.map(s => s.text).join('\n');
   const hits = all.split('\n').filter(l => /주차|승강기/.test(l));
   return hits.length ? hits.join(' | ') : null;
 }

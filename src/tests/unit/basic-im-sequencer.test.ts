@@ -144,8 +144,8 @@ describe('Basic IM (credeal_basic) Sequencer Unit Test (Rule 47 & basic-im-guide
 
     const keys = devSeq.map(s => s.dataKey);
     expect(keys).not.toContain('yieldFormula');
-    expect(keys).toEqual(['cover', 'summary', 'building', 'location', 'land', 'closing']);
-    expect(devSeq.length).toBe(6);
+    expect(keys).toEqual(['cover', 'summary', 'building', 'location', 'land', 'gallery', 'closing']);
+    expect(devSeq.length).toBe(7);
   });
 
   it('minimal data availability preserves canonical 9-slide sequence with fallback cards per M4', async () => {

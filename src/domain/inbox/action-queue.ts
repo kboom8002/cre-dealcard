@@ -12,7 +12,7 @@
  * 5순위: unopened_followup — 링크 전달 후 미열람 후속 확인 필요
  */
 
-import type { InboxThreadItem } from "@/app/(broker)/broker/w/inbox/_components/inbox-types";
+import type { InboxThreadItem } from "@/domain/inbox/inbox-thread-types";
 import {
   formatKstDateYmd,
   parseKstCallbackDate,

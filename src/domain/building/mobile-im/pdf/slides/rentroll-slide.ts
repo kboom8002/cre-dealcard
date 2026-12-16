@@ -1,0 +1,305 @@
+import {
+  isBasicRentRollHeaderRow,
+  isNumericRentRollHeader,
+  projectBasicRentRollColumns,
+} from '../../pptx/rentroll-area-columns';
+import {
+  applyBlindAreaColumnHeader,
+  buildOwnerOccupiedRentRollHeaders,
+  resolveRentRollUnitCaption,
+} from '../../viewmodel';
+import { esc, renderSlideChrome } from './vector-shared';
+
+export function isNonLeasableRentRollRowHtml(row: unknown[]): boolean {
+  const joined = row.slice(0, 3).map((x) => String(x || '')).join(' ');
+  if (!/(비임대|기계실|전기실|발전기실|주차장|공용부)/.test(joined)) return false;
+  const numericTrail = row.slice(3).map((x) => String(x || '').replace(/[,\s-]/g, ''));
+  return numericTrail.slice(1).every((x) => x === '' || x === '0' || /^0(?:\.0+)?$/.test(x));
+}
+
+export function renderRentRollSlide(
+  slideNum: number,
+  kicker: string,
+  title: string,
+  data: any,
+  docno: string,
+  wm?: string,
+): string {
+  const rawHeaders: string[] = Array.isArray(data.tableHead)
+    ? data.tableHead
+    : Array.isArray(data.tables?.[0]?.headers)
+      ? data.tables[0].headers
+      : [];
+  const rawRows: any[][] = Array.isArray(data.tableRows)
+    ? data.tableRows
+    : Array.isArray(data.tables?.[0]?.rows)
+      ? data.tables[0].rows
+      : [];
+  const dataRows = rawRows.filter((r) => !/합계|총계|소계|Total/i.test(String(r?.[0] ?? '').trim()));
+  const baselineRows: any[][] = Array.isArray(data.baselineRows) ? data.baselineRows : [];
+  const isExpected = /expected/i.test(String(kicker || '')) || /기대수익률|예상/.test(String(title || ''));
+  const summarySourceRows: any[][] = Array.isArray(data.fullTableRowsForSummary)
+    ? data.fullTableRowsForSummary.filter((r: any) => !/합계|총계|소계|Total/i.test(String(r?.[0] ?? '').trim()))
+    : dataRows;
+  const colCheckRows: any[][] = Array.isArray(data.fullTableRowsForColumns)
+    ? data.fullTableRowsForColumns.filter((r: any) => !/합계|총계|소계|Total/i.test(String(r?.[0] ?? '').trim()))
+    : dataRows;
+
+  const areaUnitInput: 'sqm' | 'pyeong' = data.areaInputUnit === 'pyeong' ? 'pyeong' : 'sqm';
+  const isOwnerOccupiedOnly = Boolean(data.isOwnerOccupiedOnly);
+  let visibleColIndices: number[];
+  let headers: string[];
+  const blindAreaHeaderStr =
+    typeof data.blindAreaColumnHeader === 'string' && data.blindAreaColumnHeader.trim()
+      ? data.blindAreaColumnHeader.trim()
+      : '';
+  if (isOwnerOccupiedOnly) {
+    visibleColIndices = [0, 2, 1, 3, 9];
+    headers = buildOwnerOccupiedRentRollHeaders(areaUnitInput);
+  } else if (isBasicRentRollHeaderRow(rawHeaders)) {
+    const proj = projectBasicRentRollColumns(colCheckRows, areaUnitInput);
+    visibleColIndices = proj.keep;
+    headers = applyBlindAreaColumnHeader(proj.headers, blindAreaHeaderStr);
+  } else {
+    visibleColIndices = rawHeaders
+      .map((h, ci) => {
+        if (ci >= 2 && /관리비|월합계|비고|용도|업종|전용면적/.test(String(h || ''))) {
+          const hasVal = colCheckRows.some((r) => {
+            const v = String(r?.[ci] ?? '').trim();
+            return v !== '' && v !== '-';
+          });
+          if (!hasVal) return -1;
+        }
+        return ci;
+      })
+      .filter((ci) => ci >= 0);
+    headers = visibleColIndices.map((ci) => {
+      const h = rawHeaders[ci];
+      return blindAreaHeaderStr && ci === 3 && /임대면적|계약면적|면적/.test(String(h || ''))
+        ? blindAreaHeaderStr
+        : h;
+    });
+  }
+
+  const parseNum = (cell: unknown): number => {
+    const s = String(cell ?? '').replace(/,/g, '').trim();
+    if (!s || s === '-') return 0;
+    const n = parseFloat(s.replace(/[^0-9.-]/g, ''));
+    return Number.isFinite(n) ? n : 0;
+  };
+
+  // Separate non-leasable facility rows (기계실·주차장) from leased area & unit counts (unless owner_occupied)
+  const nonLeasableRows = isOwnerOccupiedOnly ? [] : summarySourceRows.filter((r) => isNonLeasableRentRollRowHtml(r));
+  const leasedSumRows = isOwnerOccupiedOnly
+    ? summarySourceRows
+    : summarySourceRows.filter((r) => !isNonLeasableRentRollRowHtml(r));
+  const leaseColOrig = rawHeaders.findIndex((h) => /임대면적|계약면적|면적/.test(String(h || '')));
+  const leasedAreaTotal = leaseColOrig >= 0
+    ? leasedSumRows.reduce((acc, r) => acc + parseNum(r?.[leaseColOrig]), 0)
+    : 0;
+  const nonLeasableAreaTotal = leaseColOrig >= 0
+    ? nonLeasableRows.reduce((acc, r) => acc + parseNum(r?.[leaseColOrig]), 0)
+    : 0;
+
+  // Compute column totals strictly over leasedSumRows
+  const sumRow: string[] = isOwnerOccupiedOnly
+    ? [
+        String(data.summaryRowLabel || '합계'),
+        '-',
+        '전 층 매도인 자가사용',
+        (() => {
+          const sum = leasedSumRows.reduce((acc, r) => acc + (leaseColOrig >= 0 ? parseNum(r?.[leaseColOrig]) : 0), 0);
+          return sum > 0 ? sum.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '-';
+        })(),
+        '인도 시기 협의',
+      ]
+    : visibleColIndices.map((origCi, visIdx) => {
+        const h = rawHeaders[origCi] || '';
+        const baseLbl = String(data.summaryRowLabel || '합계');
+        if (visIdx === 0) {
+          return baseLbl;
+        }
+        if (visIdx === 1) {
+          if (String(data.summaryUnitCountLabel || '').trim()) {
+            return String(data.summaryUnitCountLabel).trim();
+          }
+          const leasableCnt = leasedSumRows.filter(
+            (r) => !/자가사용|비임대|기계실|설비실/.test(r.map((x) => String(x || '')).join(' ')),
+          ).length;
+          return `${leasableCnt || leasedSumRows.length}개 호실`;
+        }
+        if (baseLbl === '소계' && typeof data.summaryRowDisplayLabel === 'string' && data.summaryRowDisplayLabel.trim() && String(h || '') === '용도') {
+          return '다음 면 계속';
+        }
+        if (origCi === 3 && typeof data.blindTotalAreaLabel === 'string' && data.blindTotalAreaLabel.trim()) {
+          return data.blindTotalAreaLabel.trim();
+        }
+        if (/보증금/.test(String(h || '')) && typeof data.blindTotalDepositLabel === 'string' && data.blindTotalDepositLabel.trim()) {
+          return data.blindTotalDepositLabel.trim();
+        }
+        if (/월임대료|월세|임대료/.test(String(h || '')) && typeof data.blindTotalRentLabel === 'string' && data.blindTotalRentLabel.trim()) {
+          return data.blindTotalRentLabel.trim();
+        }
+        if (/만기|비고|용도|업종/.test(String(h || ''))) return '-';
+        if (/면적|보증금|임대료|관리비|월합계|월세/.test(String(h || ''))) {
+          const sum = leasedSumRows.reduce((acc, r) => acc + parseNum(r?.[origCi]), 0);
+          if (sum <= 0) return '-';
+          const isArea = /면적/.test(String(h || ''));
+          return sum.toLocaleString('en-US', {
+            minimumFractionDigits: isArea ? 2 : 0,
+            maximumFractionDigits: isArea ? 2 : 0,
+          });
+        }
+        return '-';
+      });
+
+  // Compute occupancy caption strictly from rows
+  const rawCommonNoteHtml = typeof data.commonNote === 'string' ? data.commonNote.trim() : '';
+  const effectiveCommonNoteHtml =
+    isOwnerOccupiedOnly && /^(?:매도인\s*)?자가사용$/.test(rawCommonNoteHtml)
+      ? ''
+      : rawCommonNoteHtml;
+  let topLeftNote = effectiveCommonNoteHtml ? `비고(공통): ${effectiveCommonNoteHtml}` : '';
+  if (!topLeftNote && !isExpected && summarySourceRows.length > 0) {
+    const leasableRows = leasedSumRows.filter(
+      (r) => !/자가사용|비임대|기계실|설비실/.test(r.map((x) => String(x || '')).join(' ')),
+    );
+    const vacantRows = leasableRows.filter((r) =>
+      r.slice(0, 3).some((c) => String(c || '').includes('공실')),
+    );
+    if (leasableRows.length > 0 && vacantRows.length > 0) {
+      const unitVacPct = Math.round((vacantRows.length / leasableRows.length) * 1000) / 10;
+      const totalA = leaseColOrig >= 0 ? leasableRows.reduce((s, r) => s + parseNum(r?.[leaseColOrig]), 0) : 0;
+      const vacA = leaseColOrig >= 0 ? vacantRows.reduce((s, r) => s + parseNum(r?.[leaseColOrig]), 0) : 0;
+      const areaVacPct = totalA > 0 ? Math.round((vacA / totalA) * 1000) / 10 : null;
+      topLeftNote =
+        areaVacPct !== null && Math.abs(areaVacPct - unitVacPct) >= 0.5
+          ? `임대 현황: 임대가능 ${leasableRows.length}개 호실 중 공실 ${vacantRows.length}건 (면적 기준 ${areaVacPct.toFixed(1)}% · 호실 기준 ${unitVacPct.toFixed(1)}%)`
+          : `임대 현황: 임대가능 ${leasableRows.length}개 호실 중 공실 ${vacantRows.length}건 (호실 기준 ${unitVacPct.toFixed(1)}%)`;
+    }
+  }
+
+  const areaUnitLabel = data.areaInputUnit === 'sqm' ? '㎡' : '평';
+  const unitCap = resolveRentRollUnitCaption({
+    isOwnerOccupiedOnly,
+    areaUnit: data.areaInputUnit === 'sqm' ? 'sqm' : 'pyeong',
+  });
+
+  const matchBaseline = (row: any[], idx: number): any[] | undefined => {
+    if (!baselineRows.length) return undefined;
+    const fl = String(row[0] ?? '').trim();
+    const flHead = fl.split(/\s+/)[0] || fl;
+    return (
+      baselineRows.find((b) => String(b?.[0] ?? '').trim() === fl) ||
+      baselineRows.find((b) => String(b?.[0] ?? '').trim().startsWith(`${flHead} `)) ||
+      baselineRows[idx]
+    );
+  };
+
+  const isDense = dataRows.length > 10 || headers.length >= 10;
+  const nonLeasableBreakdown = (() => {
+    if (isOwnerOccupiedOnly && summarySourceRows.length > 0 && leaseColOrig >= 0) {
+      const isBmtHtml = (r: any[]) => /지하|^\s*B\d/i.test(String(r?.[0] ?? ''));
+      const gA = summarySourceRows.filter((r) => !isBmtHtml(r)).reduce((a, r) => a + parseNum(r?.[leaseColOrig]), 0);
+      const bA = summarySourceRows.filter((r) => isBmtHtml(r)).reduce((a, r) => a + parseNum(r?.[leaseColOrig]), 0);
+      if (gA > 0 && bA > 0) {
+        const f2h = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        return `※ 지상층 사용면적 ${f2h(gA)}${areaUnitLabel} + 지하층(주차·회의·기계실) ${f2h(bA)}${areaUnitLabel} = 총 연면적 ${f2h(gA + bA)}${areaUnitLabel}`;
+      }
+      return '';
+    }
+    return nonLeasableAreaTotal > 0.05 && leasedAreaTotal > 0.05
+      ? `임대가능 면적 합계 ${leasedAreaTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${areaUnitLabel} (비임대 공용·기계실 ${nonLeasableAreaTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${areaUnitLabel} 별도, 전체 ${(leasedAreaTotal + nonLeasableAreaTotal).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${areaUnitLabel})`
+      : '';
+  })();
+  const mergedFactsNote = [String(data.rentrollFactsNote || '').trim(), nonLeasableBreakdown]
+    .filter(Boolean)
+    .join(' · ');
+
+  return renderSlideChrome(
+    slideNum,
+    kicker || 'RENT ROLL',
+    title || '층별 임대차 현황',
+    docno,
+    `<div class="rr-meta-bar">
+      <span class="rr-note">${esc(topLeftNote)}</span>
+      <span class="rr-unit">${esc(unitCap)}</span>
+    </div>
+    <table class="rr-table ${isDense ? 'dense' : ''}">
+      <thead>
+        <tr>${headers.map((h) => `<th>${esc(h)}</th>`).join('')}</tr>
+      </thead>
+      <tbody>
+        ${dataRows
+          .map((row, rIdx) => {
+            const baseRow = isExpected ? matchBaseline(row, rIdx) : undefined;
+            const isVacant = row.slice(0, 3).some((c) => String(c || '').includes('공실'));
+            const isNonLeasable = !isOwnerOccupiedOnly && isNonLeasableRentRollRowHtml(row);
+            return `<tr class="${isVacant ? 'vacant-row' : ''}">
+              ${visibleColIndices
+                .map((origCi, visIdx) => {
+                  const h = headers[visIdx] || rawHeaders[origCi] || '';
+                  let cell = isOwnerOccupiedOnly
+                    ? visIdx === 1
+                      ? String(row?.[origCi] ?? '-') || '-'
+                      : visIdx === 2
+                        ? '매도인 자가사용'
+                        : visIdx === 4
+                          ? '매수자 일정 협의'
+                          : String(row?.[origCi] ?? '-')
+                    : String(row?.[origCi] ?? '-');
+                  if (!isOwnerOccupiedOnly && origCi === 0) {
+                    const fm = cell.trim().match(/^\d+F\s*\((\d+~\d+층)\)$/);
+                    if (fm) cell = fm[1];
+                  }
+                  if (isNonLeasable) {
+                    if (origCi === 1) cell = '-';
+                    else if (origCi === 2) {
+                      const cleanUse = cell.replace(/\s*\(비임대[^)]*\)/g, '').trim();
+                      cell = `${cleanUse || '기계실·주차장'} (비임대·합계 제외)`;
+                    } else if (origCi === 3 || origCi === 4) {
+                      cell = cell && cell !== '-' ? cell : '-';
+                    }
+                  }
+                  const numCls = isNumericRentRollHeader(h) ? 'num' : (!isOwnerOccupiedOnly && (origCi === 1 || h === '비고')) ? 'left' : 'ctr';
+                  const baseCell = baseRow ? String(baseRow[origCi] ?? '-') : cell;
+                  const skipDashDiff = (origCi === 3 || origCi === 4 || origCi === 7) && (baseCell === '-' || cell === '-');
+                  const changed = isExpected && baseRow && origCi >= 1 && origCi <= 8 && cell !== baseCell && !skipDashDiff;
+                  return `<td class="${numCls}${isNonLeasable ? ' muted-cell' : ''}${changed ? ' diff-cell' : ''}">${esc(cell)}</td>`;
+                })
+                .join('')}
+            </tr>`;
+          })
+          .join('')}
+      </tbody>
+      <tfoot>
+        <tr class="rr-sum-row${String(sumRow[0] || '').includes('소계') ? ' is-subtotal' : ''}">
+          ${sumRow
+            .map((cell, visIdx) => {
+              const h = headers[visIdx] || '';
+              const numCls = isNumericRentRollHeader(h) ? 'num' : visIdx === 1 ? 'left' : 'ctr';
+              return `<td class="${numCls}">${esc(cell)}</td>`;
+            })
+            .join('')}
+        </tr>
+      </tfoot>
+    </table>
+    ${
+      isOwnerOccupiedOnly
+        ? `<div style="margin-top:8px;background:var(--tint);border:1px solid var(--line);border-top:3px solid var(--brass);border-radius:4px;padding:12px 15px;">
+            <div style="font-size:12.5px;font-weight:900;color:var(--ink);margin-bottom:7px;">사옥 입주 실사 확인 항목 (층별 · 설비 제원)</div>
+            <table class="kv-clean compact">
+              <tbody>
+                <tr><th style="width:185px;">층별 전용·공용 면적</th><td>건축물대장 층별 현황 대조 (실사 시 세부 면적표 제공)</td></tr>
+                <tr><th style="width:185px;">기준층 천장고 · 바닥하중</th><td>현장 실사 및 준공도면 열람 확인 (NDA 체결 후 제공)</td></tr>
+                <tr><th style="width:185px;">수전 용량 · 냉난방 방식</th><td>설비 점검 이력 및 EHP/중앙공조 운전 현황 실사 확인</td></tr>
+                <tr><th style="width:185px;">승강기 · 주차 입출고 동선</th><td>${esc(typeof data.ownerSpecSummary === 'string' && data.ownerSpecSummary.trim() ? data.ownerSpecSummary.trim() : '실사용 동선 및 기계식·자주식 주차 제원 현장 확인')}</td></tr>
+              </tbody>
+            </table>
+          </div>`
+        : ''
+    }
+    ${mergedFactsNote ? `<div class="src-note rr-src-note">${esc(mergedFactsNote)}</div>` : ''}`,
+    { watermarkText: wm },
+  );
+}

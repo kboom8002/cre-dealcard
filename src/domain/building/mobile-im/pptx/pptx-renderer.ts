@@ -46,7 +46,7 @@ import { buildYieldSetFromBody } from '../yield-set';
 import { resolveAreaInputUnit } from '../rentroll-meta';
 import { buildRentrollFactsNote } from './binder/rentroll-check-facts';
 import { buildProEvictionData } from './binder/pro-eviction';
-import { summarizeLeaseOccupancy, isNonLeasableLeaseRow, sumLeasedRentRoll } from '../lease-vacancy';
+import { summarizeLeaseOccupancy, isNonLeasableLeaseRow } from '../lease-vacancy';
 import { addFallbackContent, resetFallbackTracker, parseInlineMarkdown } from './pptx-markdown-fallback';
 import { sqmToPyeong, formatPyeong } from '@/lib/utils/area-conversion';
 import { collectBrokerMentionTexts } from './utils/broker-mention-texts';
@@ -63,7 +63,12 @@ import { resolveDualLineAddress } from './address-display';
 import { buildBasicLocationRightData } from './location-facts-builder';
 import { buildBasicLandSlideData } from './archetypes/a27-land-use-plan';
 import { buildSummaryComplementaryLedgerRows } from './builders/summary-ledger-builder';
+import { sanitizeCoverTitleText, formatBasicCoverTitle } from './builders/cover-title-builder';
+import { buildSummaryAutoMetrics } from './builders/summary-metrics-builder';
+import { buildEditionRibbonAndCoverSummary } from './builders/cover-ribbon-builder';
+import { paginateRentRollSlides } from './builders/rentroll-pagination-builder';
 import { getRegionalLandPriceRateSeries } from '@/lib/external/rone-api';
+import { normalizeBuildingRegister } from '@/lib/external/building-register-normalize';
 import { applyStudioThemeOverrides, applyStudioSlideOverrides } from './studio-overrides-applier';
 import { splitFloorAndUnit } from '../floor-unit-resolver';
 import { parseStationName, formatStationLabel } from './binder/station-name';
@@ -80,157 +85,7 @@ import { createModuleLogger } from '@/lib/logger';
 const log = createModuleLogger('pptx-renderer');
 
 
-export { resetFallbackTracker, addFallbackContent, parseInlineMarkdown };
-
-const COVER_SIDO_PREFIX_RE = /^(?:서울특별시|서울시|서울|부산광역시|부산시|부산|대구광역시|대구시|대구|인천광역시|인천시|인천|광주광역시|광주시|광주|대전광역시|대전시|대전|울산광역시|울산시|울산|세종특별자치시|세종시|세종|경기도|경기|강원특별자치도|강원도|강원|충청북도|충북|충청남도|충남|전북특별자치도|전라북도|전북|전라남도|전남|경상북도|경북|경상남도|경남|제주특별자치도|제주도|제주)\s+/;
-
-function normalizeBasicCoverPurpose(rawPurpose?: string | null): string {
-  const s = String(rawPurpose ?? '').trim();
-  if (!s || s === '기타' || s === '미분류' || s === '미상' || s === '-') return '빌딩';
-  if (/근린생활|근생/.test(s)) return '근생';
-  if (/업무|오피스/.test(s)) return '오피스';
-  if (/숙박|호텔|모텔/.test(s)) return '숙박';
-  if (/판매|상가/.test(s)) return '상가';
-  if (/의료|병원/.test(s)) return '의료';
-  if (/교육|학원/.test(s)) return '교육';
-  if (/지식산업/.test(s)) return '지산';
-  return s.replace(/시설$/, '').trim() || '빌딩';
-}
-
-function formatBasicCoverPrice(krw?: number | null, manwon?: number | null): string {
-  const won = (typeof krw === 'number' && Number.isFinite(krw) && krw > 0)
-    ? krw
-    : ((typeof manwon === 'number' && Number.isFinite(manwon) && manwon > 0) ? manwon * 10000 : 0);
-  if (!won || !Number.isFinite(won)) return '';
-  if (won >= 1_0000_0000) {
-    const eok = won / 1_0000_0000;
-    const rounded = Number(eok.toFixed(1));
-    return `${rounded.toLocaleString('ko-KR', { maximumFractionDigits: Number.isInteger(rounded) ? 0 : 1 })}억`;
-  }
-  return `${Math.round(won / 10000).toLocaleString('en-US')}만`;
-}
-
-/**
- * 표지 제목 중복 행정구역 토큰·다중 공백 정규화기 (VIM-M01):
- * 예: "영등포구 양평동4가 영등포구 양평동  더레드빌딩 (오피스, 250억)"
- *  → "영등포구 양평동4가 더레드빌딩 (오피스, 250억)"
- */
-export function sanitizeCoverTitleText(rawTitle?: string | null): string {
-  const collapsed = String(rawTitle ?? '')
-    .replace(COVER_SIDO_PREFIX_RE, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  if (!collapsed) return '';
-
-  const trailingParenMatch = collapsed.match(/^(.*?)\s*(\([^()]+\))\s*$/);
-  const headRaw = (trailingParenMatch ? trailingParenMatch[1] : collapsed).trim();
-  const parenTail = trailingParenMatch ? trailingParenMatch[2].replace(/\s+/g, ' ').trim() : '';
-
-  const tokens = headRaw.split(' ').filter(Boolean);
-  const isSigungu = (t: string) => /^[가-힣]{1,5}(?:시|군|구)$/.test(t) && !/^(?:오피스|빌딩|상가|사옥)$/.test(t);
-  const isDong = (t: string) => /^[가-힣0-9]{1,8}(?:읍|면|동(?:\d*가)?|리|\d+가)$/.test(t);
-  const dongStemOf = (t: string) => t.replace(/\d+가$/, '');
-
-  // Pre-scan for the most specific dong token per stem (e.g. prefer '양평동4가' over '양평동')
-  const preferredDongByStem = new Map<string, string>();
-  for (const tok of tokens) {
-    if (!isDong(tok)) continue;
-    const stem = dongStemOf(tok);
-    const prev = preferredDongByStem.get(stem);
-    if (!prev || (/\d+가$/.test(tok) && !/\d+가$/.test(prev)) || tok.length > prev.length) {
-      preferredDongByStem.set(stem, tok);
-    }
-  }
-
-  const seenSigungu = new Set<string>();
-  const seenDongStem = new Set<string>();
-  const deduped: string[] = [];
-
-  for (const tok of tokens) {
-    if (isSigungu(tok)) {
-      if (seenSigungu.has(tok)) continue;
-      seenSigungu.add(tok);
-      deduped.push(tok);
-      continue;
-    }
-    if (isDong(tok)) {
-      const stem = dongStemOf(tok);
-      if (seenDongStem.has(stem)) continue;
-      seenDongStem.add(stem);
-      deduped.push(preferredDongByStem.get(stem) ?? tok);
-      continue;
-    }
-    deduped.push(tok);
-  }
-
-  const cleanHead = deduped.join(' ').replace(/\s+/g, ' ').trim();
-  return parenTail ? `${cleanHead} ${parenTail}` : cleanHead;
-}
-
-/**
- * Basic IM 표지 제목 표준 공식:
- * `{시군구} {읍면동} {건물명|주용도 빌딩} ({용도}, {매매가})`
- */
-export function formatBasicCoverTitle(params: {
-  address?: string | null;
-  buildingName?: string | null;
-  mainPurpose?: string | null;
-  askingPriceKrw?: number | null;
-  askingPriceManwon?: number | null;
-}): string {
-  const addrRaw = String(params.address ?? '').trim().replace(COVER_SIDO_PREFIX_RE, '');
-  const parenDongMatch = addrRaw.match(/\(([^)]*(?:동|읍|면|리|\d*가))\)/);
-  const cleanedAddr = addrRaw.replace(/\([^)]*\)/g, ' ').trim();
-  const tokens = cleanedAddr.split(/\s+/).filter(Boolean);
-
-  const sigunguToken = tokens.find((t) => /(?:구|군)$/.test(t)) ?? tokens.find((t) => /시$/.test(t)) ?? '';
-  const dongFromTokens = tokens.find((t) => /(?:동|읍|면|리|\d+가)$/.test(t)) ?? '';
-  const dongToken = dongFromTokens || (parenDongMatch ? parenDongMatch[1].trim() : '');
-  const locPrefix = [sigunguToken, dongToken].filter(Boolean).join(' ');
-
-  const shortPurpose = normalizeBasicCoverPurpose(params.mainPurpose);
-  const rawBldgNameCollapsed = String(params.buildingName ?? '')
-    .replace(COVER_SIDO_PREFIX_RE, '')
-    .replace(/\s+/g, ' ')
-    .replace(/\s+(?:좋은\s*선택지|추천\s*매물|급매물?)\s*$/i, '')
-    .trim();
-  // Strip leading region tokens from buildingName when they duplicate sigunguToken / dongToken (e.g. "영등포구 양평동 더레드빌딩")
-  const dongStem = dongToken.replace(/\d+가$/, '');
-  const rawNameTokens = rawBldgNameCollapsed.split(' ').filter(Boolean);
-  while (rawNameTokens.length > 1) {
-    const headTok = rawNameTokens[0];
-    const headStem = headTok.replace(/\d+가$/, '');
-    if (
-      (sigunguToken && headTok === sigunguToken) ||
-      (dongToken && (headTok === dongToken || (dongStem.length >= 2 && headStem === dongStem)))
-    ) {
-      rawNameTokens.shift();
-    } else {
-      break;
-    }
-  }
-  const rawBldgName = rawNameTokens.join(' ').trim();
-  const invalidBldgNames = new Set(['', '기타', '미분류', '미상', '-', '건물', '빌딩']);
-  const buildingLabel = !invalidBldgNames.has(rawBldgName)
-    ? rawBldgName.replace(/숙박\s*빌딩/g, '숙박시설')
-    : shortPurpose === '빌딩'
-      ? '상업용 빌딩'
-      : shortPurpose === '숙박'
-        ? '숙박시설'
-        : shortPurpose.endsWith('빌딩')
-          ? shortPurpose
-          : `${shortPurpose} 빌딩`;
-
-  const priceStr = formatBasicCoverPrice(params.askingPriceKrw, params.askingPriceManwon);
-  const labelAlreadyHasPurpose =
-    (/개발\s*부지/.test(buildingLabel) && shortPurpose === '빌딩') ||
-    (Boolean(shortPurpose) &&
-      new RegExp(shortPurpose.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(buildingLabel));
-  const metaParts = [labelAlreadyHasPurpose ? '' : shortPurpose, priceStr].filter(Boolean);
-  const head = [locPrefix, buildingLabel].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
-  const assembled = metaParts.length > 0 ? `${head} (${metaParts.join(', ')})` : head;
-  return sanitizeCoverTitleText(assembled);
-}
+export { resetFallbackTracker, addFallbackContent, parseInlineMarkdown, sanitizeCoverTitleText, formatBasicCoverTitle };
 
 export interface MobileImPptxInput {
   buildingId: string;
@@ -1980,299 +1835,21 @@ export class MobileImPptxRenderer {
       // I-03 fix + FIX-RC5: dataMap['summary'].metrics나 heroCard.stats가 비어 있을 때만 SSoT/body/building에서 자동 구성
       const existingMetrics = dataMap['summary']?.metrics;
       if ((!existingMetrics || existingMetrics.length === 0) && (!heroCard.stats || heroCard.stats.length === 0)) {
-        const ssot = input.doc.body?.ssot_summary ?? {};
-        const bldg = input.building ?? {};
-        const autoStats: Array<{label: string; value: string; unit?: string; sub?: string}> = [];
-        // SSoT 우선 소스
-        if (ssot.price_band) autoStats.push({ label: '매매 희망가', value: ssot.price_band });
-        else if (ssot.asking_price_manwon) {
-          const val = Number(ssot.asking_price_manwon);
-          const formatted =
-            val >= 10000
-              ? `${Number((val / 10000).toFixed(val % 10000 === 0 ? 0 : 1)).toLocaleString('ko-KR', { maximumFractionDigits: val % 10000 === 0 ? 0 : 1 })}억원`
-              : `${val.toLocaleString()}만원`;
-          autoStats.push({ label: '매매 희망가', value: formatted });
+        const autoRes = buildSummaryAutoMetrics({
+          posture,
+          body: input.doc.body as Record<string, any> | undefined,
+          building: input.building as Record<string, any> | undefined,
+          enrichment,
+          brokerCompsSummaryCards: (dataMap['brokerComps'] as any)?.summaryCards,
+        });
+        if (autoRes.metrics.length > 0) {
+          dataMap['summary'].metrics = autoRes.metrics;
         }
-        const autoYs = buildYieldSetFromBody(input.doc.body as Record<string, any>);
-        const asIsPct = autoYs.grossYieldNetOfDeposit;
-        const stabilizedSub =
-          autoYs.stabilized && autoYs.stabilized.kind !== 'reserve_excluded' && autoYs.stabilized.value > 0
-            ? `가정 기대 ${autoYs.stabilized.value.toFixed(2)}% (증빙 필요)`
-            : undefined;
-        const gfaNumForTr = Number(ssot.total_gross_area_sqm ?? bldg.total_gross_area_sqm ?? 0);
-        const trLeasesAll = Array.isArray(input.doc.body?.floor_leases) ? input.doc.body.floor_leases : [];
-        const trSummed = posture === 'trading' ? sumLeasedRentRoll(trLeasesAll.filter(Boolean)) : null;
-        const trMonthlyRent = trSummed?.monthlyRentManwon ?? 0;
-        const trActiveSqm = trLeasesAll
-          .filter((r: any) => r && !r.is_vacant && String(r.lease_state ?? '') !== '공실')
-          .reduce((s: number, r: any) => s + (Number(r.area_sqm) || 0), 0);
-        const trPartialPct =
-          posture === 'trading' && gfaNumForTr > 0 && trActiveSqm > 0 && trActiveSqm < gfaNumForTr * 0.85
-            ? Math.round((trActiveSqm / gfaNumForTr) * 100)
-            : 0;
-        if (asIsPct != null && asIsPct > 0) {
-          autoStats.push({
-            label: '현행 임대수익률',
-            value: `${asIsPct.toFixed(2)}%`,
-            sub:
-              stabilizedSub ??
-              (posture === 'trading'
-                ? (trMonthlyRent > 0 && trPartialPct > 0
-                    ? `월 ${trMonthlyRent.toLocaleString('ko-KR')}만 · 면적임대 ${trPartialPct}% · 운영비 차감 전 · 미검증`
-                    : trMonthlyRent > 0
-                      ? `월 ${trMonthlyRent.toLocaleString('ko-KR')}만 · 운영비 차감 전 · 미검증`
-                      : trPartialPct > 0
-                        ? `면적임대 약 ${trPartialPct}% 기준 · 운영비 차감 전 · 미검증`
-                        : '운영비 차감 전 · 중개인·미검증')
-                : '운영비 차감 전 · 보증금 승계'),
-          });
-        } else if (autoYs.stabilized && autoYs.stabilized.kind !== 'reserve_excluded' && autoYs.stabilized.value > 0) {
-          autoStats.push({
-            label: `${autoYs.stabilized.label || '기대수익률'} (참고)`,
-            value: `${autoYs.stabilized.value.toFixed(2)}%`,
-            sub: '추정치 · 증빙 필요',
-          });
-        } else if (posture === 'income' || posture === 'trading') {
-          const vacCheck = Number(ssot.vacancy_pct ?? 0);
-          if (vacCheck >= 100) {
-            autoStats.push({ label: '현행 임대수입', value: '없음 (전층 공실)' });
-          }
+        if (autoRes.hasBrokerInput && dataMap['summary']) {
+          dataMap['summary'].hasBrokerInput = true;
         }
-        const gfaNum = Number(ssot.total_gross_area_sqm ?? bldg.total_gross_area_sqm ?? enrichment?.buildingRegister?.totalArea ?? enrichment?.buildingRegister?.totArea ?? 0);
-        if (Number.isFinite(gfaNum) && gfaNum > 0 && posture !== 'development' && posture !== 'operating') {
-          autoStats.push({ label: '연면적', value: `${Number(gfaNum.toFixed(1)).toLocaleString()}㎡` });
-        } else if (posture !== 'development' && posture !== 'operating' && ssot.size_signal) {
-          autoStats.push({ label: '연면적', value: ssot.size_signal });
-        } else if (posture !== 'development' && posture !== 'operating' && bldg.total_area_pyeong) {
-          autoStats.push({ label: '연면적', value: `${bldg.total_area_pyeong}평` });
-        }
-        const landNum = Number(ssot.land_area_sqm ?? ssot.plat_area_sqm ?? bldg.land_area_sqm ?? enrichment?.buildingRegister?.platArea ?? 0);
-        if (Number.isFinite(landNum) && landNum > 0 && posture !== 'operating') {
-          autoStats.push({ label: '대지면적', value: `${Number(landNum.toFixed(1)).toLocaleString()}㎡` });
-        }
-        if (posture === 'development') {
-          const askForDev = Number(ssot.asking_price_manwon ?? input.doc.body?.asking_price_manwon ?? 0);
-          if (askForDev > 0 && landNum > 0) {
-            const devLandPyMan = Math.round(askForDev / sqmToPyeong(landNum));
-            autoStats.push({
-              label: '토지 평당 매매가',
-              value: devLandPyMan >= 10_000 ? `${(devLandPyMan / 10_000).toFixed(2)}억/평` : `${devLandPyMan.toLocaleString('ko-KR')}만 원/평`,
-            });
-          }
-          const parcelsArr = Array.isArray(input.doc.body?.parcels) ? input.doc.body.parcels : [];
-          const zoningStr = String(ssot.zoning ?? bldg.zoning ?? ssot.use_zone ?? bldg.use_zone ?? '').trim();
-          if (parcelsArr.length > 1 || zoningStr) {
-            autoStats.push({
-              label: '필지 · 용도지역',
-              value: parcelsArr.length > 1 ? `${parcelsArr.length}필지 통합` : zoningStr,
-              ...(parcelsArr.length > 1 && zoningStr ? { sub: zoningStr } : {}),
-            });
-          }
-          const devFeas = (input.doc.body?.dev_feasibility ?? input.doc.body?.developmentSpec ?? {}) as Record<string, any>;
-          const farTarget = Number(devFeas.target_far_pct ?? devFeas.max_far_pct ?? devFeas.maxFAR ?? 0);
-          const farAreaPy = landNum > 0 && farTarget > 0 ? sqmToPyeong(landNum) * (farTarget / 100) : 0;
-          const farBasisStr = String(devFeas.far_basis ?? '').trim();
-          if (farTarget > 0) {
-            autoStats.push({
-              label: '검토 용적률 (미확정)',
-              value: `약 ${farTarget}% (가정)`,
-              sub: farBasisStr || (farAreaPy > 0 ? `사업성 가정 · 용적률 산정 약 ${Math.round(farAreaPy)}평 (미확정)` : '사업성 가정 · 인허가 미확정'),
-            });
-          }
-          const targetGfaPy = Number(devFeas.target_gfa_pyeong ?? devFeas.targetScalePyeong ?? 0);
-          const excludedPy = targetGfaPy > farAreaPy && farAreaPy > 0 ? targetGfaPy - farAreaPy : 0;
-          if (targetGfaPy > 0) {
-            autoStats.push({
-              label: '검토 신축 연면적',
-              value: `약 ${Math.round(targetGfaPy).toLocaleString('ko-KR')}평`,
-              sub:
-                excludedPy > 0 && farAreaPy > 0
-                  ? `용적률 산정 약 ${Math.round(farAreaPy)}평 + 제외 약 ${Math.round(excludedPy)}평 (가정)`
-                  : '지하층 포함 검토안 (가정)',
-            });
-          } else if (Number.isFinite(gfaNum) && gfaNum > 0) {
-            autoStats.push({ label: '현황 연면적', value: `${Number(gfaNum.toFixed(1)).toLocaleString()}㎡` });
-          }
-        }
-        if (posture === 'operating') {
-          const hotel = resolveHotelOperating(input.doc.body, input.building);
-          const scaleSubParts = [
-            landNum > 0 ? `대지 ${formatPyeong(landNum, 1)}평` : '',
-            gfaNum > 0 ? `연면적 ${formatPyeong(gfaNum, 1)}평` : '',
-          ].filter(Boolean);
-          if (Number(hotel.total_rooms) > 0) {
-            autoStats.push({
-              label: '총 객실 수',
-              value: `${hotel.total_rooms}실`,
-              ...(scaleSubParts.length > 0 ? { sub: scaleSubParts.join(' · ') } : {}),
-            });
-          }
-          if (Number(hotel.adr_krw) > 0) {
-            autoStats.push({
-              label: 'ADR (판매객실 평균요금)',
-              value: `${Number(hotel.adr_krw).toLocaleString('ko-KR')}원`,
-              sub: '최근 12개월 평균 실적',
-            });
-          }
-          if (hotel.occupancy_rate_pct != null && Number.isFinite(Number(hotel.occupancy_rate_pct))) {
-            autoStats.push({
-              label: 'OCC (가동률)',
-              value: `${hotel.occupancy_rate_pct}%`,
-              sub: Number(hotel.revpar_krw) > 0
-                ? `RevPAR ${Number(hotel.revpar_krw).toLocaleString('ko-KR')}원 (ADR × OCC)`
-                : '최근 12개월 평균',
-            });
-          }
-          if (Number(hotel.annual_revenue_krw) > 0) {
-            autoStats.push({
-              label: '연 객실 매출 (추정)',
-              value: `약 ${(Number(hotel.annual_revenue_krw) / 1e8).toFixed(1)}억원`,
-              sub: '365일 객실 매출 환산 기준',
-            });
-          }
-          if (Number(hotel.annual_gop_krw) > 0) {
-            autoStats.push({
-              label: '추정 영업이익',
-              value: `약 ${(Number(hotel.annual_gop_krw) / 1e8).toFixed(1)}억원`,
-              sub:
-                hotel.gop_margin_pct != null && Number.isFinite(Number(hotel.gop_margin_pct))
-                  ? `영업이익률 ${hotel.gop_margin_pct}% 적용 (수수료 확인 필요)`
-                  : '영업이익률 적용 기준',
-            });
-          } else if (hotel.gop_margin_pct != null && Number.isFinite(Number(hotel.gop_margin_pct))) {
-            autoStats.push({ label: '영업이익률', value: `${hotel.gop_margin_pct}%`, sub: '운영사 제시 기준' });
-          } else if (hotel.operator_name) {
-            autoStats.push({ label: '운영사', value: String(hotel.operator_name) });
-          }
-          if (dataMap['summary']) {
-            dataMap['summary'].hasBrokerInput = true;
-            dataMap['summary'].brokerProvenanceNote =
-              '※ 객실·수익 지표는 운영사 제공 최근 12개월 자료(미검증) 기준이며, 영업이익률(위탁수수료 차감 여부·산출 범위)은 실사 시 확인합니다.';
-          }
-        }
-        const askMan = Number(ssot.asking_price_manwon ?? input.doc.body?.asking_price_manwon ?? 0);
-        const depMan = Math.round(autoYs.assumptions.depositKrw / 10_000);
-        if (posture !== 'owner_occupied' && Number.isFinite(askMan) && askMan > 0 && depMan > 0 && askMan > depMan) {
-          const eqMan = askMan - depMan;
-          autoStats.push({
-            label: '보증금 차감 매입가',
-            value:
-              eqMan >= 10000
-                ? `${Number((eqMan / 10000).toFixed(1)).toLocaleString('ko-KR', { maximumFractionDigits: 1 })}억원`
-                : `${eqMan.toLocaleString()}만원`,
-          });
-        }
-        // G-02: 사옥형 점유 현황 — 공실률이 아닌 소유자 사용 여부 표시
-        if (posture === 'owner_occupied') {
-          const vacVal = Number(ssot.vacancy_pct ?? 0);
-          autoStats.push({ label: '점유 현황', value: vacVal === 0 ? '매도인 자가사용' : `${vacVal}%` });
-        } else if (posture !== 'operating' && posture !== 'development') {
-          if (ssot.vacancy_signal) {
-            autoStats.push({ label: '공실 현황', value: ssot.vacancy_signal });
-          } else if (ssot.vacancy_pct != null) {
-            const vacVal = Number(Number(ssot.vacancy_pct).toFixed(1));
-            if (vacVal >= 100 && !autoStats.some((s) => s.label === '현행 임대수입')) {
-              autoStats.push({ label: '공실 현황', value: '100% 공실' });
-            } else if (vacVal < 100) {
-              autoStats.push({ label: '공실 현황', value: `${vacVal}%` });
-            }
-          }
-        }
-        if (autoStats.length < 6 && posture === 'owner_occupied') {
-          const parkSpaces = Number(bldg.parking_spaces ?? ssot.parking_spaces ?? bldg.parking_count ?? ssot.parking_count ?? 0);
-          if (Number.isFinite(parkSpaces) && parkSpaces > 0) {
-            autoStats.push({ label: '주차 대수', value: `${parkSpaces}대` });
-          }
-        }
-        const askForLandUnit = Number(ssot.asking_price_manwon ?? input.doc.body?.asking_price_manwon ?? 0);
-        if (autoStats.length < 6 && posture !== 'trading' && askForLandUnit > 0 && landNum > 0 && !autoStats.some((s) => s.label.includes('평당'))) {
-          const landPyMan = Math.round(askForLandUnit / sqmToPyeong(landNum));
-          autoStats.push({
-            label: '토지 평당 매매가',
-            value: landPyMan >= 10_000 ? `${(landPyMan / 10_000).toFixed(2)}억/평` : `${landPyMan.toLocaleString('ko-KR')}만 원/평`,
-          });
-        }
-        if (posture === 'trading' && askForLandUnit > 0 && landNum > 0) {
-          const landPyManTr = Math.round(askForLandUnit / sqmToPyeong(landNum));
-          const compsGapTr = String((dataMap['brokerComps'] as any)?.summaryCards?.find?.((c: any) => c.label === '괴리율')?.value || '').trim();
-          const trAskStat = autoStats.find((s) => s.label === '매매 희망가');
-          const trLandAreaStat = autoStats.find((s) => s.label === '대지면적');
-          const trGfaStat = autoStats.find((s) => s.label === '연면적');
-          const trYieldStat = autoStats.find((s) => s.label.includes('수익률'));
-          const trLandUnitStat = {
-            label: '토지 평당 매매가',
-            value: landPyManTr >= 10_000 ? `${(landPyManTr / 10_000).toFixed(2)}억/평` : `${landPyManTr.toLocaleString('ko-KR')}만 원/평`,
-            sub: `${landPyManTr.toLocaleString('ko-KR')}만 원/평`,
-          };
-          const trCompsStat = compsGapTr
-            ? {
-                label: '인근 실거래 대비',
-                value: compsGapTr,
-                sub: '중개인·실거래 3건 평균(미검증)',
-              }
-            : null;
-          const reorderedTr = [
-            trAskStat,
-            trLandUnitStat,
-            trCompsStat,
-            trLandAreaStat,
-            trGfaStat,
-            trYieldStat,
-          ].filter((s): s is { label: string; value: string; unit?: string; sub?: string } => Boolean(s));
-          if (reorderedTr.length >= 4) {
-            autoStats.splice(0, autoStats.length, ...reorderedTr);
-          }
-        }
-        const floorLeasesPost = Array.isArray(input.doc.body?.floor_leases)
-          ? input.doc.body.floor_leases.filter(Boolean)
-          : [];
-        const leaseOccPost = floorLeasesPost.length > 0 ? summarizeLeaseOccupancy(floorLeasesPost) : null;
-        const vacCheckPost = Number(ssot.vacancy_pct ?? 0);
-        const isIncomeAllVacantPost =
-          posture === 'income' &&
-          (vacCheckPost >= 100 ||
-            (leaseOccPost !== null && leaseOccPost.leased === 0 && leaseOccPost.vacant > 0));
-        if (isIncomeAllVacantPost && gfaNum > 0) {
-          const filteredVac = autoStats.filter((s) => s.label !== '주차 대수' && s.label !== '임대 현황');
-          while (filteredVac.length >= 6) filteredVac.pop();
-          if (filteredVac.length < 5 && bldg.built_year && !filteredVac.some((s) => s.label === '준공연도')) {
-            filteredVac.push({ label: '준공연도', value: `${bldg.built_year}년` });
-          }
-          filteredVac.push({
-            label: '임대 현황',
-            value: `전 층 공실 · ${formatPyeong(gfaNum, 1)}평(${Math.round(gfaNum).toLocaleString('ko-KR')}㎡)`,
-          });
-          autoStats.splice(0, autoStats.length, ...filteredVac);
-        }
-        if (autoStats.length < 6 && bldg.built_year && !autoStats.some((s) => s.label === '준공연도')) {
-          autoStats.push({ label: '준공연도', value: `${bldg.built_year}년` });
-        }
-        if (autoStats.length < 6 && !autoStats.some((s) => s.label === '주차 대수')) {
-          const parkSpaces = Number(bldg.parking_spaces ?? ssot.parking_spaces ?? bldg.parking_count ?? ssot.parking_count ?? 0);
-          if (Number.isFinite(parkSpaces) && parkSpaces > 0) {
-            autoStats.push({ label: '주차 대수', value: `${parkSpaces}대` });
-          }
-        }
-        if (autoStats.length < 6 && ssot.area_signal && !autoStats.some((s) => s.label === '소재지')) {
-          autoStats.push({ label: '소재지', value: ssot.area_signal });
-        } else if (autoStats.length < 6 && bldg.area_signal && !autoStats.some((s) => s.label === '소재지')) {
-          autoStats.push({ label: '소재지', value: bldg.area_signal });
-        }
-        // FIX-RC5: building 테이블 폴백 소스 확대
-        if (autoStats.length < 4) {
-          if (bldg.built_year && !autoStats.some(s => s.label === '준공연도')) {
-            autoStats.push({ label: '준공연도', value: `${bldg.built_year}년` });
-          }
-          if (bldg.floors_above && !autoStats.some(s => s.label === '규모')) {
-            const floorStr = bldg.floors_below ? `B${bldg.floors_below}/F${bldg.floors_above}` : `${bldg.floors_above}층`;
-            autoStats.push({ label: '규모', value: floorStr });
-          }
-          if (bldg.asset_type && !autoStats.some(s => s.label === '자산유형')) {
-            autoStats.push({ label: '자산유형', value: bldg.asset_type });
-          }
-        }
-        if (autoStats.length > 0) {
-          dataMap['summary'].metrics = autoStats;
+        if (autoRes.brokerProvenanceNote && dataMap['summary']) {
+          dataMap['summary'].brokerProvenanceNote = autoRes.brokerProvenanceNote;
         }
       }
 
@@ -2320,96 +1897,22 @@ export class MobileImPptxRenderer {
 
       let computedRibbonText: string | undefined;
       if (theme.editorialEdition && theme.editorialEdition !== 'institutional_standard') {
-        const sumMetrics: Array<{ label?: string; value?: string } | null> = Array.isArray(dataMap['summary']?.metrics)
-          ? (dataMap['summary'].metrics as Array<{ label?: string; value?: string } | null>)
-          : Array.isArray(dataMap['summary']?.heroCard?.stats)
-            ? (dataMap['summary'].heroCard.stats as Array<{ label?: string; value?: string } | null>)
-            : [];
-        const findStatVal = (re: RegExp) =>
-          sumMetrics.find((m) => re.test(String(m?.label || '')))?.value || '';
-        const askDisp =
-          dataMap['building']?.priceTable?.value ||
-          findStatVal(/매매|희망가|매각/) ||
-          dataMap['cover']?.priceBand ||
-          '';
-        const fallbackLandSqm = Number(input.doc.body?.ssot_summary?.land_area_sqm ?? input.building?.land_area_sqm ?? 0);
-        const fallbackGfaSqm = Number(input.doc.body?.ssot_summary?.total_gross_area_sqm ?? input.building?.total_area_sqm ?? 0);
-        const landDisp = findStatVal(/대지/) || (fallbackLandSqm > 0 ? `${Number(fallbackLandSqm.toFixed(1)).toLocaleString('ko-KR')}㎡` : '');
-        const gfaDisp = findStatVal(/연면적/) || (fallbackGfaSqm > 0 ? `${Number(fallbackGfaSqm.toFixed(1)).toLocaleString('ko-KR')}㎡` : '');
-        const yieldDisp = findStatVal(/수익률|Cap\s*Rate/i);
-        const eqDisp = findStatVal(/보증금\s*차감|실투자금/);
-        const compLedger: Array<[string, string]> = Array.isArray((dataMap['summary'] as any)?.complementaryLedgerRows)
-          ? ((dataMap['summary'] as any).complementaryLedgerRows as Array<[string, string]>)
-          : [];
-        const rawLandPyUnit =
-          findStatVal(/토지\s*평당/) ||
-          compLedger.find(([k]) => /토지\s*평당/.test(String(k || '')))?.[1] ||
-          '';
-        const landPyUnitDisp = String(rawLandPyUnit).replace(/\s*\([^)]*\)/g, '').trim();
-        const normAskDisp = String(askDisp).replace(/\s*\(VAT\s*별도\)\s*/g, '').replace(/\s+/g, '').trim();
-        const normEqDisp = String(eqDisp).replace(/\s+/g, '').trim();
-        const showCoverEq =
-          posture !== 'owner_occupied' &&
-          Boolean(eqDisp && eqDisp !== '-' && (!normAskDisp || normEqDisp !== normAskDisp));
-
-        const thirdRibbonPart =
-          posture === 'trading' && landPyUnitDisp
-            ? `평당 ${landPyUnitDisp.replace(/\/평$/, '').trim()}`
-            : yieldDisp && yieldDisp !== '-'
-              ? `수익률 ${yieldDisp}`
-              : gfaDisp
-                ? `연면적 ${gfaDisp}`
-                : '';
-        const askRibbonPart = askDisp
-          ? `매매 희망가 ${String(askDisp).replace(/\s*\(VAT\s*별도\)\s*/g, '').replace(/(\d)억원/g, '$1억 원').trim()}`
-          : '';
-        const subRibbonParts = [
-          landDisp ? `대지 ${landDisp}` : '',
-          thirdRibbonPart,
-        ].filter(Boolean);
-        if (askRibbonPart && subRibbonParts.length > 0) {
-          computedRibbonText = `${askRibbonPart}\n${subRibbonParts.join(' · ')}`;
+        const ribbonRes = buildEditionRibbonAndCoverSummary({
+          posture,
+          metrics: dataMap['summary']?.metrics as Array<{ label?: string; value?: string } | null> | undefined,
+          heroStats: dataMap['summary']?.heroCard?.stats as Array<{ label?: string; value?: string } | null> | undefined,
+          buildingPriceValue: dataMap['building']?.priceTable?.value,
+          coverPriceBand: dataMap['cover']?.priceBand,
+          complementaryLedgerRows: (dataMap['summary'] as any)?.complementaryLedgerRows,
+          fallbackLandSqm: Number(input.doc.body?.ssot_summary?.land_area_sqm ?? input.building?.land_area_sqm ?? 0),
+          fallbackGfaSqm: Number(input.doc.body?.ssot_summary?.total_gross_area_sqm ?? input.building?.total_area_sqm ?? 0),
+        });
+        if (ribbonRes.ribbonText) {
+          computedRibbonText = ribbonRes.ribbonText;
           setDealRibbonText(computedRibbonText);
-        } else {
-          const ribbonParts = [askRibbonPart, ...subRibbonParts].filter(Boolean);
-          if (ribbonParts.length > 0) {
-            computedRibbonText = ribbonParts.join(' · ');
-            setDealRibbonText(computedRibbonText);
-          }
         }
-
-        if (dataMap['cover']) {
-          const existingGfaSqm = Number(
-            input.doc.body?.ssot_summary?.total_gross_area_sqm ??
-            input.building?.total_area_sqm ??
-            0,
-          );
-          const coverAreaLabel = posture === 'development' ? '대지 · 기존 연면적' : '대지 · 연면적';
-          const coverGfaDisp =
-            posture === 'development' && existingGfaSqm > 0
-              ? `${existingGfaSqm.toLocaleString('ko-KR')}㎡`
-              : gfaDisp;
-          const fmtCoverMoney = (s: string) =>
-            String(s)
-              .replace(/\s*\(VAT\s*별도\)\s*/g, '')
-              .replace(/(\d)억원/g, '$1억 원')
-              .replace(/(\d)만원/g, '$1만 원')
-              .trim();
-          const coverEqDisp = eqDisp ? fmtCoverMoney(String(eqDisp)) : '';
-          const trCoverThird =
-            posture === 'trading' && landPyUnitDisp
-              ? [{ label: '토지 평당 매매가', value: `${landPyUnitDisp.replace(/\/평$/, '').trim()}/평` }]
-              : yieldDisp && yieldDisp !== '-'
-                ? [{ label: '현행 임대수익률', value: yieldDisp }]
-                : [];
-          (dataMap['cover'] as any).coverSummaryItems = [
-            ...(askDisp ? [{ label: '매매 희망가', value: fmtCoverMoney(String(askDisp)) }] : []),
-            ...(showCoverEq && posture !== 'trading' ? [{ label: '보증금 차감 매입가', value: coverEqDisp }] : []),
-            ...(landDisp || coverGfaDisp
-              ? [{ label: coverAreaLabel, value: [landDisp, coverGfaDisp].filter(Boolean).join(' / ') }]
-              : []),
-            ...trCoverThird,
-          ].slice(0, 3);
+        if (dataMap['cover'] && ribbonRes.coverSummaryItems) {
+          (dataMap['cover'] as any).coverSummaryItems = ribbonRes.coverSummaryItems;
         }
       }
       if (isBasicPreset) {
@@ -2422,7 +1925,7 @@ export class MobileImPptxRenderer {
         if (dataMap['rentRoll']) {
           const flsAll = Array.isArray(input.doc.body?.floor_leases) ? input.doc.body.floor_leases : [];
           const regAbove = Number(
-            enrichment?.buildingRegister?.grndFlrCnt ??
+            normalizeBuildingRegister(enrichment?.buildingRegister).floorsAbove ??
               input.doc.body?.ssot_summary?.floors_above ??
               input.building?.floors_above ??
               0,
@@ -2450,62 +1953,16 @@ export class MobileImPptxRenderer {
           }
         }
         if ((sequenceInput.rentRollSlideCount ?? 1) > 1 && dataMap['rentRoll'] && Array.isArray(dataMap['rentRoll'].tableRows)) {
-          const baseRr = dataMap['rentRoll'] as any;
-          const allRrRows = sortRentRollTopDown(
-            (baseRr.tableRows as any[][]).filter(r => !/합계|총계|소계|Total|Summary/i.test(String(r?.[0] ?? '').trim())),
-            () => false,
-          );
           const fls = Array.isArray(input.doc.body?.floor_leases) ? input.doc.body.floor_leases : [];
-          const physFlCnt = new Set(fls.map((l: any) => splitFloorAndUnit(String(l?.floor ?? ''), l?.unit_label ?? l?.unit_number ?? l?.unit).floorKey)).size;
-          const hasPlan = Array.isArray(baseRr.brokerPostAcquisitionPlan) && baseRr.brokerPostAcquisitionPlan.length > 0;
-          const p1Cap = (physFlCnt >= 11 && allRrRows.length > physFlCnt && allRrRows.length > 11) ? 11 : (hasPlan ? 11 : 14);
-          if (allRrRows.length > p1Cap) {
-            const rrSlideCnt = sequenceInput.rentRollSlideCount ?? 2;
-            const orphanTail = allRrRows.length - p1Cap;
-            // Prevent 1~3 row orphan continuation slides on 2-page rent rolls by splitting evenly (e.g. 15 -> 8 + 7 instead of 14 + 1)
-            const splitAt =
-              rrSlideCnt === 2 && orphanTail >= 1 && orphanTail <= 3 && allRrRows.length >= 8
-                ? Math.ceil(allRrRows.length / 2)
-                : p1Cap;
-            const p1Rows = allRrRows.slice(0, splitAt);
-            const restRows = allRrRows.slice(splitAt);
-            const savedPlan = baseRr.brokerPostAcquisitionPlan;
-            const savedPlanTitle = baseRr.brokerPostAcquisitionTitle;
-            dataMap['rentRoll'] = {
-              ...baseRr,
-              title: `층별 임대차 현황 (1/${rrSlideCnt})`,
-              tableRows: p1Rows,
-              tables: [{ headers: baseRr.tableHead ?? [], rows: p1Rows }],
-              fullTableRowsForStacking: allRrRows,
-              fullTableRowsForColumns: allRrRows,
-              summaryRowLabel: '소계',
-              summaryRowDisplayLabel: '소계 (다음 면 계속)',
-              brokerPostAcquisitionPlan: undefined,
-              ...(baseRr.expiryDistributionNote
-                ? {
-                    rentrollFactsNote: String(baseRr.rentrollFactsNote || '')
-                      .replace(new RegExp(`(?:\\s*·\\s*)?${String(baseRr.expiryDistributionNote).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`), '')
-                      .trim() || undefined,
-                  }
-                : {}),
-            } as any;
-            for (let p = 1; p < rrSlideCnt; p++) {
-              const isLastPage = p === rrSlideCnt - 1;
-              const sliceStart = (p - 1) * 18;
-              const pageRows = isLastPage ? restRows.slice(sliceStart) : restRows.slice(sliceStart, sliceStart + 18);
-              dataMap[`rentRoll_${p}`] = {
-                ...baseRr,
-                title: `층별 임대차 현황 (${p + 1}/${rrSlideCnt})`,
-                tableRows: pageRows,
-                tables: [{ headers: baseRr.tableHead ?? [], rows: pageRows }],
-                hideStackingPlan: true,
-                commonNote: undefined,
-                fullTableRowsForColumns: allRrRows,
-                fullTableRowsForSummary: isLastPage ? allRrRows : undefined,
-                summaryRowLabel: isLastPage ? '합계' : '소계',
-                brokerPostAcquisitionPlan: isLastPage ? savedPlan : undefined,
-                brokerPostAcquisitionTitle: isLastPage ? savedPlanTitle : undefined,
-              } as any;
+          const paged = paginateRentRollSlides({
+            baseRentRoll: dataMap['rentRoll'] as Record<string, any>,
+            floorLeases: fls,
+            rentRollSlideCount: sequenceInput.rentRollSlideCount ?? 2,
+          });
+          if (paged) {
+            dataMap['rentRoll'] = paged.paginatedPrimary as any;
+            for (const cont of paged.continuationSlides) {
+              dataMap[cont.dataKey] = cont.data as any;
             }
           }
         }

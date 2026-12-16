@@ -266,8 +266,8 @@ describe('Basic IM SOTA Render Verification Test', () => {
     // Slide 5: Land — 토지 현황 (A27 토지이용계획확인원 양식)
     // ═══════════════════════════════════════════════════
     expect(slideTexts[4]).toContain('토지 정보');
-    expect(slideTexts[4]).toContain('■ 토지개요');
-    expect(slideTexts[4]).toContain('■ 토지이용계획');
+    expect(slideTexts[4]).toContain('토지개요');
+    expect(slideTexts[4]).toContain('토지이용계획');
 
     // ═══════════════════════════════════════════════════
     // Slide 6: Rent Roll + Stacking Plan (A24)
