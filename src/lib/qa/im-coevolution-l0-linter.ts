@@ -7,6 +7,7 @@ import AdmZip from 'adm-zip';
 import { inspectPptxBinary } from '@/assurance/im-harness/observers/pptx-binary-observer';
 import { validateEditorialHierarchyAndTautology } from '@/domain/building/mobile-im/pptx/editorial-hierarchy-validator';
 import { auditImCopyLexicon } from '@/domain/building/mobile-im/im-copy-lexicon-ssot';
+import { checkOutputInvariants, errorsOf } from '@/domain/building/mobile-im/quality/output-invariants';
 import { auditEgressText } from './frontier-council/egress-guard';
 import type { ImV2ExpectedFacts } from './im-v2-cold-holdout-seeds';
 
@@ -157,6 +158,89 @@ function extractHtmlSlidesTextClean(html: string): string[] {
       .replace(/\s+/g, ' ')
       .trim(),
   );
+}
+
+export function findSlideHygieneFindings(
+  caseId: string,
+  channel: string,
+  slides: string[],
+): ImL0Finding[] {
+  const out: ImL0Finding[] = [];
+  const push = (
+    ruleId: ImL0RuleId,
+    severity: ImL0Severity,
+    message: string,
+    opts?: { slideIndex?: number; evidence?: string },
+  ) => {
+    out.push({
+      ruleId,
+      severity,
+      caseId,
+      ...(opts?.slideIndex != null ? { slideIndex: opts.slideIndex } : {}),
+      ...(opts?.evidence ? { evidence: opts.evidence.slice(0, 140) } : {}),
+      message,
+    });
+  };
+
+  const strictDupErrors = errorsOf(
+    checkOutputInvariants(slides, { strictDuplicateSentence: true }),
+  ).filter((v) => v.id === 'DUPLICATE_SENTENCE');
+  for (const v of strictDupErrors) {
+    push(
+      'L0-IM-06',
+      'P1',
+      `[${channel}] 동일 슬라이드 내 중복 문장 검출(H-05): "${v.sample}"`,
+      { slideIndex: v.unit + 1, evidence: v.sample },
+    );
+  }
+
+  slides.forEach((txt, idx) => {
+    const slideIndex = idx + 1;
+    if (txt.includes('보증금 차감 매입가 비중') && txt.includes('보증금 비중')) {
+      push(
+        'L0-IM-06',
+        'P1',
+        `[${channel}] 보완 비율 쌍(보증금 차감 매입가 비중 + 보증금 비중) 동시 출력(H-01)`,
+        { slideIndex, evidence: '보증금 차감 매입가 비중 / 보증금 비중' },
+      );
+    }
+    const vacantCount = (txt.match(/전\s*층\s*공실/g) ?? []).length;
+    if (vacantCount >= 3) {
+      push(
+        'L0-IM-06',
+        'P1',
+        `[${channel}] '전 층 공실' 문구 ${vacantCount}회 과다 반복(H-03)`,
+        { slideIndex, evidence: `전 층 공실 × ${vacantCount}` },
+      );
+    }
+    const ndaCount = (txt.match(/NDA\s*후\s*공개/g) ?? []).length;
+    if (ndaCount >= 3) {
+      push(
+        'L0-IM-06',
+        'P1',
+        `[${channel}] 'NDA 후 공개' 꼬리표 ${ndaCount}회 과다 반복(H-04)`,
+        { slideIndex, evidence: `NDA 후 공개 × ${ndaCount}` },
+      );
+    }
+    const kickerDupMatch = txt.match(/제\d+장\s*·\s*([가-힣A-Za-z0-9\s]{2,20})\s+\1/);
+    if (kickerDupMatch) {
+      push(
+        'L0-IM-06',
+        'P1',
+        `[${channel}] 장 번호 키커와 제목 중복('${kickerDupMatch[1].trim()}')(H-06)`,
+        { slideIndex, evidence: kickerDupMatch[0].trim() },
+      );
+    }
+    if (/운영비\s*차감\s*전/.test(txt) && /(?:^|[^가-힣])순수익률/.test(txt) && !/순영업소득|NOI/.test(txt)) {
+      push(
+        'L0-IM-03',
+        'P1',
+        `[${channel}] 운영비 차감 전 기준에 '순수익률' 명칭 오용(H-09)`,
+        { slideIndex, evidence: '운영비 차감 전 + 순수익률' },
+      );
+    }
+  });
+  return out;
 }
 
 export async function lintImV2Case(input: ImV2CaseInputForL0): Promise<ImV2L0CaseReport> {
@@ -518,6 +602,10 @@ export async function lintImV2Case(input: ImV2CaseInputForL0): Promise<ImV2L0Cas
       }
     }
   });
+
+  // ── L0-IM-06b: Hygiene Rules (H-01~H-09) — 보완비율·반복문구·키커중복·동일슬라이드 중복·순수익률 ──
+  findings.push(...findSlideHygieneFindings(labelId, 'pptx', pptxSlidesText));
+  findings.push(...findSlideHygieneFindings(labelId, 'html', htmlSlidesText));
 
   // ── L0-IM-07: Blind Security & CC-05 Egress Guard ────────────────────────
   const egressTarget = [

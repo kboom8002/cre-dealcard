@@ -261,7 +261,7 @@ export function renderYieldSlide(
     .trim()
     .replace(/\.+$/, '');
   const cleanAssumption = isAllVacantNoDeposit
-    ? rawAssumption.replace(/보증금 승계 가정\.?/g, '전 층 공실 · 신규 임대 구성 기준')
+    ? rawAssumption.replace(/보증금 승계 가정\.?/g, '전체 미임대 · 신규 임대 구성 기준').replace(/전\s*층\s*공실\s*상태/g, '전체 미임대 상태')
     : rawAssumption;
   const grossYieldOnAskPct =
     askingPrice > 0 && annualRent > 0 ? ((annualRent / askingPrice) * 100).toFixed(2) : '0.00';
@@ -308,9 +308,9 @@ export function renderYieldSlide(
                   <small>${vacantCountHtml > 0 ? `${vacantCountHtml}개 호실 · 즉시 입주 가능` : '신규 임차 구성 가능'}</small>
                 </div>`
               : `<div class="yld-sub-box">
-                  <span>보증금 차감 매입가 비중</span>
-                  <b>${netInvestSharePct}%</b>
-                  <small>보증금 비중 ${depositSharePct}%</small>
+                  <span>승계 보증금</span>
+                  <b>${totalDeposit > 0 ? fmtEok(totalDeposit) : '0원 (승계 없음)'}</b>
+                  <small>${totalDeposit > 0 ? `차감 매입가 ${fmtEok(netAsIs)}` : '매매가 전액 기준'}</small>
                 </div>`
           }
           ${
@@ -333,7 +333,7 @@ export function renderYieldSlide(
     hasUnconfirmedFloors || isInstitutionalPrimeOffice || (capStab > 0 && capAsIs > 0);
   const heroCostSubHtml = !hasSubYieldKpi
     ? isGenuineVacantHtml
-      ? '전 층 공실 · 현행 임대수입 없음 (승계 보증금 0원)'
+      ? '현행 임대수입 없음 · 승계 보증금 0원'
       : '운영비·제세공과금·금융비용 차감 전 (보증금 승계 기준)'
     : '';
   const leftHtml = `<div class="yld-left">
@@ -448,12 +448,12 @@ export function renderYieldSlide(
           <div style="font-size:13.5px;font-weight:900;color:var(--brassInk);margin-top:2px;">${esc(data.facilitySummaryValue || (expAnnualKrw > annualRent ? `+월 ${(monthlyExpMan - monthlyAsIsMan).toLocaleString('ko-KR')}만 원 (+${deltaPct.toFixed(2)}%p)` : `연 ${grossYieldOnAskPct}% (미차감)`))}</div>
         </div>
         <div style="background:var(--tint);border:1px solid var(--line);border-radius:6px;padding:8px 11px;">
-          <div style="font-size:11px;color:var(--mute);font-weight:700;">승계 보증금 비중</div>
-          <div style="font-size:13.5px;font-weight:900;color:var(--ink);margin-top:2px;">매매가의 ${depositSharePct}% (${fmtEok(totalDeposit)})</div>
+          <div style="font-size:11px;color:var(--mute);font-weight:700;">승계 보증금</div>
+          <div style="font-size:13.5px;font-weight:900;color:var(--ink);margin-top:2px;">${totalDeposit > 0 ? fmtEok(totalDeposit) : '0원 (승계 없음)'}</div>
         </div>
         <div style="background:var(--tint);border:1px solid var(--line);border-radius:6px;padding:8px 11px;">
-          <div style="font-size:11px;color:var(--mute);font-weight:700;">보증금 차감 매입가 비중</div>
-          <div style="font-size:13.5px;font-weight:900;color:var(--ink);margin-top:2px;">매매가의 ${netInvestSharePct}% (${fmtEok(netAsIs)})</div>
+          <div style="font-size:11px;color:var(--mute);font-weight:700;">보증금 차감 매입가</div>
+          <div style="font-size:13.5px;font-weight:900;color:var(--ink);margin-top:2px;">${fmtEok(netAsIs)}</div>
         </div>
       </div>
       <div class="rone-chart-meta" style="margin-top:2px;">
@@ -554,7 +554,7 @@ export function renderYieldSlide(
             <div class="ybb-lbl">${esc(yieldLabels.bottomLeftTitle)}</div>
             <div class="ybb-val">${
               isAllVacantNoDeposit
-                ? '전 층 공실 (신규 임대 구성 대상)'
+                ? '전체 미임대 (신규 임대 구성 대상)'
                 : deltaPct > 0.01
                   ? `전환 후 수익률 +${deltaPct.toFixed(2)}%p 개선 (${capAsIs.toFixed(2)}% → ${capStab.toFixed(2)}%)`
                   : `월 임대료 ${monthlyAsIsMan.toLocaleString('ko-KR')}만 원 (현행 계약 기준)`
@@ -572,8 +572,8 @@ export function renderYieldSlide(
             <div class="ybb-val">${
               isAllVacantNoDeposit
                 ? esc(yieldLabels.vacantFallbackHeadline)
-                : hasRoneData && gfaPerPyMan > 0
-                  ? `연면적 평당 ${gfaPerPyMan.toLocaleString('ko-KR')}만 원/평 · ${ronePts.filter((p: any) => Number(p.ratePct ?? p.value ?? 0) > 0).length}개년 지가 상승 권역`
+                : hasRoneData && netLandPerPyMan > 0
+                  ? `보증금 차감 토지 ${netLandDisp} · ${ronePts.filter((p: any) => Number(p.ratePct ?? p.value ?? 0) > 0).length}개년 지가 상승 권역`
                   : `초기 지급액 ${netEokBandHtml} (매매가 ${askEokBandHtml} − 보증금 ${depEokBandHtml})`
             }</div>
             <div class="ybb-sub">${

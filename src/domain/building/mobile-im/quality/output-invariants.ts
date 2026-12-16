@@ -84,6 +84,8 @@ function splitSentences(text: string): string[] {
 export interface InvariantOptions {
   /** 중복 문장 검사를 끌 때 사용 (표 헤더 등 반복이 자연스러운 단위) */
   skipDuplicateSentence?: boolean;
+  /** true이면 동일 슬라이드 내 중복 문장을 error로 승격 (Basic IM 품질 게이트용) */
+  strictDuplicateSentence?: boolean;
   /** 추가 목데이터 상수 */
   extraMockValues?: readonly string[];
 }
@@ -128,7 +130,14 @@ export function checkOutputInvariants(
       const seen = new Map<string, number>();
       for (const s of splitSentences(text)) seen.set(s, (seen.get(s) ?? 0) + 1);
       for (const [s, n] of seen) {
-        if (n > 1) violations.push({ id: 'DUPLICATE_SENTENCE', severity: 'warn', unit, sample: s.slice(0, 60) });
+        if (n > 1) {
+          violations.push({
+            id: 'DUPLICATE_SENTENCE',
+            severity: options.strictDuplicateSentence ? 'error' : 'warn',
+            unit,
+            sample: s.slice(0, 60),
+          });
+        }
       }
     }
   });

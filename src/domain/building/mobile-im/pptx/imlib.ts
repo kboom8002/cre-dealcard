@@ -782,6 +782,16 @@ export function resolveKoreanChapterLabel(numStr: string, rawKicker: string, cle
   else if (/사진|전경|갤러리|Gallery/i.test(t)) korSection = '현장 사진';
   else if (/문의|유의사항|면책|Closing/i.test(t)) korSection = '담당 중개사무소 안내';
 
+  // H-06: 제목(cleanTitle)과 장(chapter) 라벨이 동일 문자열(또는 연속 페이지 접두 일치)이면 키커·제목 중복 출력 방지
+  const trimmedTitle = String(cleanTitle || '').replace(/\s+/g, ' ').trim();
+  const normKor = korSection.replace(/\s+/g, ' ').trim();
+  if (trimmedTitle && (trimmedTitle === normKor || trimmedTitle.startsWith(normKor))) {
+    if (trimmedTitle.startsWith('층별 임대차 현황')) korSection = '임대차 명세';
+    else if (trimmedTitle.startsWith('현장 사진')) korSection = '자산 전경 사진';
+    else if (trimmedTitle.startsWith('물건 개요')) korSection = '건축물 · 매매 개요';
+    else korSection = `${korSection} 브리핑`;
+  }
+
   return chPrefix ? `${chPrefix}  ·  ${korSection}` : korSection;
 }
 

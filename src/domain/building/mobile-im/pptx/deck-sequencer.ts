@@ -32,6 +32,7 @@ const log = createModuleLogger('deck-sequencer');
 
 
 import type { Grade, DataAvailability } from '@/domain/building/im-core/data-availability';
+import type { BasicImLayoutProfile } from './basic-im-layout-profile';
 export type { Grade, DataAvailability };
 // D30 BL-3/M-13: 정본 수익형 9종 전체 지원
 export type IncomeArchetype = 'R-INC-01' | 'R-INC-02' | 'R-INC-03' | 'R-INC-04' | 'R-INC-05' | 'R-INC-06' | 'R-INC-07' | 'R-INC-08' | 'R-INC-09';
@@ -69,6 +70,8 @@ export interface DeckSequenceInput {
   rentRollSlideCount?: number;
   /** 기대수익률(추정수익률) 렌트롤 별도 슬라이드(6-2p) 포함 여부 */
   hasExpectedRentRoll?: boolean;
+  /** Basic IM 레이아웃 프로파일 ('v2.0' 기본 동결 | 'v2.5' 포스처 심화) */
+  layoutProfile?: BasicImLayoutProfile;
 }
 
 /** 갤러리 슬라이드 목록을 SlideSpec[]으로 생성 */

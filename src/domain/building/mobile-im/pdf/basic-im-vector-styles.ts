@@ -262,7 +262,7 @@ html, body {
   position: absolute; bottom: 18px; right: 18px; background: rgba(15,23,42,0.78); color: #F8FAFC;
   font-size: 11px; font-weight: 700; padding: 5px 12px; border-radius: 4px;
 }
-.cover-media-abstract { display: flex; flex-direction: column; align-items: center; justify-content: center; color: #F8FAFC; background: linear-gradient(135deg, #132A3A 0%, #0F172A 100%); }
+.cover-media-abstract { display: flex; flex-direction: column; align-items: center; justify-content: center; color: #F8FAFC; background-color: #132A3A; background-image: linear-gradient(135deg, #132A3A 0%, #0F172A 100%); }
 .abstract-badge { font-size: 22px; font-weight: 900; letter-spacing: 0.2em; color: #E2B75B; }
 .abstract-sub { font-size: 15px; color: #CBD5E1; margin-top: 8px; }
 
@@ -482,7 +482,7 @@ html, body {
 .rr-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .rr-table td.left { text-align: left; }
 .rr-table td.ctr { text-align: center; white-space: nowrap; }
-.rr-table td.muted-cell { color: #64748B; }
+.rr-table td.muted-cell { color: ${isDark ? '#94A3B8' : '#475569'}; }
 .rr-table td.diff-cell { font-style: italic; font-weight: 800; background: ${isDark ? '#3B2A0F' : '#FEF3C7'}; color: ${isDark ? '#FDE68A' : '#78350F'}; }
 .rr-table tfoot .rr-sum-row td { background: var(--tint); font-weight: 900; border-top: 1.5px solid var(--ink); color: var(--ink); }
 .rr-table tfoot .rr-sum-row.is-subtotal td { background: ${isDark ? '#253657' : '#E2E8F0'}; font-weight: 900; }
@@ -503,7 +503,7 @@ html, body {
 .yl-box span { display: block; font-size: 11px; font-weight: 700; color: var(--mute); margin-bottom: 2px; }
 .yl-box b { font-size: 16px; font-weight: 900; color: var(--ink); }
 .yl-box.neutral { background: ${isDark ? '#18243E' : '#F4F7FA'}; border-color: ${isDark ? 'var(--line)' : '#CBD5E1'}; }
-.yl-box.warm { background: #FBF6EC; border-color: #D4C89A; }
+.yl-box.warm { background: ${isDark ? '#231F16' : '#FBF6EC'}; border-color: ${isDark ? 'var(--brass)' : '#D4C89A'}; }
 .yl-box.warm b { color: var(--brassInk); }
 .rone-chart-card { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 11px 14px; flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
 .rone-chart-title { font-size: 12.5px; font-weight: 800; color: var(--ink2); margin-bottom: 4px; }

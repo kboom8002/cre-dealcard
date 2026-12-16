@@ -394,21 +394,26 @@ export function lookupMunicipalZoningOrdinance(params: {
 }
 
 export interface Article84EvaluationResult {
-  rule: 'article84_dominant_330' | 'article84_weighted';
+  rule: 'article84_weighted_under_limit' | 'article84_separate_over_limit' | 'article84_green_separate';
   minZoneAreaSqm?: number;
+  limitThresholdSqm?: number;
   weightedBcrPct?: number;
   weightedFarPct?: number;
   summary: string;
 }
 
 /**
- * 2개 이상 용도지역 혼재 필지에 대해 국토계획법 제84조(330㎡ 이하 특례) 및 조례 가중평균을 평가합니다.
+ * 2개 이상 용도지역 혼재 필지에 대해 국토계획법 제84조(시행령 제94조) 기준을 평가합니다.
+ * - 녹지지역 혼재 시 각 부분 규정 개별 적용 원칙 (특례 별도 검토)
+ * - 최소 부분 면적이 330㎡ 이하(노선상업지역 660㎡ 이하)일 때 건폐·용적률 면적 가중평균 + 건축제한은 최대면적 기준
+ * - 기준 초과 시 각 용도지역별 개별 적용 (단일 가중률 미적용)
  */
 export function evaluateNationalPlanningArticle84(params: {
   zoningShares?: Array<{ zone: string; areaSqm?: number; totalAreaSqm?: number; sharePct: number }> | null;
   totalAreaSqm?: number | null;
   pnu?: string | null;
   address?: string | null;
+  isRoadsideStripCommercial?: boolean;
 }): Article84EvaluationResult | null {
   const shares = params.zoningShares;
   if (!Array.isArray(shares) || shares.length < 2) return null;
@@ -429,52 +434,68 @@ export function evaluateNationalPlanningArticle84(params: {
   });
   const positiveAreas = areaPerZone.filter((a) => a > 0);
   const minZoneAreaSqm = positiveAreas.length > 0 ? Math.min(...positiveAreas) : 0;
+  const limitSqm = params.isRoadsideStripCommercial ? 660 : 330;
 
-  if (minZoneAreaSqm > 0 && minZoneAreaSqm <= 330) {
+  // 녹지지역 혼재 시 특칙 예외(녹지 최소 부분) 판단 전에는 개별 적용 원칙
+  if (shares.some((s) => /녹지/.test(String(s.zone || '')))) {
     return {
-      rule: 'article84_dominant_330',
-      minZoneAreaSqm: Math.round(minZoneAreaSqm * 10) / 10,
-      summary: '국토계획법 제84조(330㎡ 이하): 최대 면적 용도지역 기준 적용 검토 대상 (인허가 확인 필요)',
+      rule: 'article84_green_separate',
+      ...(minZoneAreaSqm > 0 ? { minZoneAreaSqm: Math.round(minZoneAreaSqm * 10) / 10 } : {}),
+      limitThresholdSqm: limitSqm,
+      summary:
+        '국토계획법 제84조(녹지지역 혼재): 각 용도지역별 건폐·용적률 개별 적용 원칙 (녹지 최소 부분 특례·인허가 별도 확인)',
     };
   }
 
-  let weightSum = 0;
-  let bcrWeighted = 0;
-  let farWeighted = 0;
-  let allResolved = true;
-  let ordTitle = '';
+  // 최소 부분 면적이 기준 이하(<= 330㎡ 또는 노선상업 <= 660㎡)일 때 건폐·용적률 가중평균
+  if (minZoneAreaSqm > 0 && minZoneAreaSqm <= limitSqm) {
+    let weightSum = 0;
+    let bcrWeighted = 0;
+    let farWeighted = 0;
+    let allResolved = true;
+    let ordTitle = '';
 
-  for (const item of shares) {
-    const ref = lookupMunicipalZoningOrdinance({
-      pnu: params.pnu,
-      address: params.address,
-      zoningDistrict: item.zone,
-    });
-    if (!ref || !(item.sharePct > 0)) {
-      allResolved = false;
-      break;
+    for (const item of shares) {
+      const ref = lookupMunicipalZoningOrdinance({
+        pnu: params.pnu,
+        address: params.address,
+        zoningDistrict: item.zone,
+      });
+      if (!ref || !(item.sharePct > 0)) {
+        allResolved = false;
+        break;
+      }
+      ordTitle = ref.ordinanceTitle;
+      bcrWeighted += ref.bcrPct * item.sharePct;
+      farWeighted += ref.farPct * item.sharePct;
+      weightSum += item.sharePct;
     }
-    ordTitle = ref.ordinanceTitle;
-    bcrWeighted += ref.bcrPct * item.sharePct;
-    farWeighted += ref.farPct * item.sharePct;
-    weightSum += item.sharePct;
-  }
 
-  if (allResolved && weightSum > 0) {
-    const weightedBcrPct = Math.round((bcrWeighted / weightSum) * 10) / 10;
-    const weightedFarPct = Math.round((farWeighted / weightSum) * 10) / 10;
+    if (allResolved && weightSum > 0) {
+      const weightedBcrPct = Math.round((bcrWeighted / weightSum) * 10) / 10;
+      const weightedFarPct = Math.round((farWeighted / weightSum) * 10) / 10;
+      return {
+        rule: 'article84_weighted_under_limit',
+        minZoneAreaSqm: Math.round(minZoneAreaSqm * 10) / 10,
+        limitThresholdSqm: limitSqm,
+        weightedBcrPct,
+        weightedFarPct,
+        summary: `국토계획법 제84조(${limitSqm}㎡ 이하): 건폐·용적 조례 가중평균 참고 ${weightedBcrPct}% / ${weightedFarPct}% · 건축제한은 최대면적 기준 (${ordTitle} · 인허가 확인 필요)`,
+      };
+    }
+
     return {
-      rule: 'article84_weighted',
-      ...(minZoneAreaSqm > 0 ? { minZoneAreaSqm: Math.round(minZoneAreaSqm * 10) / 10 } : {}),
-      weightedBcrPct,
-      weightedFarPct,
-      summary: `국토계획법 제84조 가중: 조례 가중평균 참고 ${weightedBcrPct}% / ${weightedFarPct}% (${ordTitle} · 인허가 확인 필요)`,
+      rule: 'article84_weighted_under_limit',
+      minZoneAreaSqm: Math.round(minZoneAreaSqm * 10) / 10,
+      limitThresholdSqm: limitSqm,
+      summary: `국토계획법 제84조(${limitSqm}㎡ 이하): 용도지역별 면적 가중평균 적용 검토 대상 (관할 조례·인허가 확인 필요)`,
     };
   }
 
   return {
-    rule: 'article84_weighted',
+    rule: 'article84_separate_over_limit',
     ...(minZoneAreaSqm > 0 ? { minZoneAreaSqm: Math.round(minZoneAreaSqm * 10) / 10 } : {}),
-    summary: '국토계획법 제84조: 용도지역별 면적 가중평균 적용 검토 대상 (인허가 확인 필요)',
+    limitThresholdSqm: limitSqm,
+    summary: `국토계획법 제84조(${limitSqm}㎡ 초과): 각 용도지역별 건폐·용적률·건축제한 개별 적용 원칙 (단일 가중률 미적용 · 인허가 확인 필요)`,
   };
 }

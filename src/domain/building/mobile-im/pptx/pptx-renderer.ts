@@ -22,6 +22,7 @@ import { applyBasicBrand } from './brand-skin';
 import { SLIDE_ARCHETYPE_REGISTRY, type ArchetypeInput } from './archetypes';
 import { buildDeckSequence, buildProDeckSequence, type DeckSequenceInput, type SlideSpec, type IncomeArchetype } from './deck-sequencer';
 import { BASIC_IM_EXCLUSION, BASIC_IM_ALLOWED } from './basic-im-contract';
+import { resolveBasicImLayoutProfile } from './basic-im-layout-profile';
 import { bindSectionData } from './data-binder';
 import { validateTextBudgets } from './text-budget';
 import type { ProvenanceKind } from './imlib';
@@ -58,6 +59,7 @@ import { resolveOverviewSpecs, buildOverviewSpecRows, isMissingSpecValue } from 
 import { brokerMemoTextOf, parseBuildingSpecMemoFacts } from './binder/broker-memo-facts';
 import { normalizeAreaRowsPrecision } from './binder/area-precision';
 import { resolveDisplayAreas, isRegisterTrustworthy } from './binder/display-areas';
+import { extractCommonSiteRiskFlags } from '../viewmodel/posture-v25/fact-guards';
 import { verifiedLegalLimitsFromSsot } from './binder/legal-limits';
 import { resolveDualLineAddress } from './address-display';
 import { buildBasicLocationRightData } from './location-facts-builder';
@@ -480,6 +482,7 @@ export class MobileImPptxRenderer {
         posture,
         grade: (input.grade ?? 'B') as 'A' | 'B' | 'C',
         incomeArchetype: input.incomeArchetype,
+        layoutProfile: resolveBasicImLayoutProfile(input.doc.body),
         hasViolation: input.hasViolation,
         hasJointCollateral: input.hasJointCollateral,
         hasPhotos: realPhotos.length > 0,
@@ -771,6 +774,19 @@ export class MobileImPptxRenderer {
             return ['승강기', `${elev}대`] as [string, string];
           })(),
           ...specTailRows, // 주용도 / 주구조 (알 수 없으면 행 생략)
+          ...extractCommonSiteRiskFlags({
+            buildingRegister: {
+              ...(enrichment?.buildingRegister ?? {}),
+              hasViolation: Boolean(input.hasViolation || enrichment?.buildingRegister?.hasViolation),
+              mainPurpose: enrichment?.buildingRegister?.mainPurpose || overviewSpecs.mainPurpose,
+            },
+            floorLeases: input.doc.body?.floor_leases ?? input.doc.body?.rent_roll,
+          })
+            .filter((f) => f.key === 'violation' || f.key === 'mixed_residential')
+            .map((f): [string, string] => [
+              f.key === 'violation' ? '위반건축물' : '주택 포함',
+              f.key === 'violation' ? '대장 등재 (실사 확인 필요)' : '취득세·부가세 세무 확인 필요',
+            ]),
         ].filter(([, v]) => !isMissingSpecValue(v)) as [string, string][]; // 값이 없는 행 제거 ('-' / '확인 필요' 행은 출력하지 않음)
 
         const bldgLeftSubDefault = /미조회/.test(String(input.doc.body?.landUseConfirm?.otherLaws ?? ''))

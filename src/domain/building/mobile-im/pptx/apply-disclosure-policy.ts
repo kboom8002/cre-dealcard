@@ -971,18 +971,18 @@ function applyBlindAntiTriangulation(
           return [key, val];
         }
         if (/사용승인/.test(key)) {
-          if (val.includes('년대')) return [key, val];
+          if (val.includes('년대')) return [key, val.replace(/\s*\([^)]*NDA 후[^)]*\)/g, '').trim()];
           const yrMatch = val.match(/(\d{4})/);
           const yr = ssotBuiltYear || (yrMatch ? Number(yrMatch[1]) : 0);
           const decadeLbl = bracketYearDecadeLabel(yr);
-          return decadeLbl ? [key, `${decadeLbl} 준공 (세부 연도 NDA 후 공개)`] : [key, val];
+          return decadeLbl ? [key, `${decadeLbl} 준공`] : [key, val];
         }
         if (/층수/.test(key)) {
           const abMatch = val.match(/지상\s*(\d+)\s*층/);
           const ab = abMatch ? Number(abMatch[1]) : 0;
           const hasBmt = /지하/.test(val);
           if (ab > 0) {
-            return [key, `지상 ${ab}층 내외${hasBmt ? ' · 지하층 있음 (세부 층수 NDA 후 공개)' : ''}`];
+            return [key, `지상 ${ab}층 내외${hasBmt ? ' · 지하층 있음' : ''}`];
           }
           return [key, val];
         }
@@ -1233,8 +1233,8 @@ function applyBlindAntiTriangulation(
     const bcrFinal = knownBcrApprox > 0 ? knownBcrApprox : (fallbackBcr > 0 ? roundToNearestFive(fallbackBcr) : 0);
     const farFinal = knownFarApprox > 0 ? knownFarApprox : (fallbackFar > 0 ? Math.round(fallbackFar / 10) * 10 : 0);
     land.blindDensityLabel = bcrFinal > 0 && farFinal > 0
-      ? `약 ${bcrFinal}% / 약 ${farFinal}% (개략 구간 · 세부 공부 NDA 후 공개)`
-      : '개략 비식별 처리 (세부 공부 NDA 후 공개)';
+      ? `약 ${bcrFinal}% / 약 ${farFinal}% (개략 구간)`
+      : '개략 비식별 처리';
     if (land.brokerRegulationText) {
       const curSrc = String(land.source || '출처: 토지이음(eum.go.kr) · V-World 공적장부').trim();
       if (!curSrc.includes('중개인 제공 항목 제외')) {

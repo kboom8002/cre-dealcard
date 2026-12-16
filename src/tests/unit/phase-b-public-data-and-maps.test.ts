@@ -60,20 +60,23 @@ describe('Phase B — 지자체 조례 DB · 국토계획법 제84조 · 공시�
     expect(fictional).toBeNull();
   });
 
-  it('evaluateNationalPlanningArticle84 detects <=330㎡ dominant rule vs >330㎡ ordinance weighted average', () => {
-    const dom330 = evaluateNationalPlanningArticle84({
+  it('evaluateNationalPlanningArticle84 applies weighted average when smallest zone <= 330㎡ (660㎡ strip commercial) and separate rules when exceeded or green zone mixed', () => {
+    const under330 = evaluateNationalPlanningArticle84({
       pnu: '1168010100107360001',
       totalAreaSqm: 1000,
       zoningShares: [
-        { zone: '제3종일반주거지역', areaSqm: 750, totalAreaSqm: 1000, sharePct: 75 },
-        { zone: '제2종일반주거지역', areaSqm: 250, totalAreaSqm: 1000, sharePct: 25 },
+        { zone: '준주거지역', areaSqm: 670, totalAreaSqm: 1000, sharePct: 67 },
+        { zone: '제2종일반주거지역', areaSqm: 330, totalAreaSqm: 1000, sharePct: 33 },
       ],
     });
-    expect(dom330?.rule).toBe('article84_dominant_330');
-    expect(dom330?.summary).toContain('제84조(330㎡ 이하)');
-    expect(dom330?.summary).not.toContain('법정');
+    expect(under330?.rule).toBe('article84_weighted_under_limit');
+    expect(under330?.weightedBcrPct).toBe(60);
+    expect(under330?.weightedFarPct).toBe(334);
+    expect(under330?.summary).toContain('330㎡ 이하');
+    expect(under330?.summary).toContain('조례 가중평균 참고 60% / 334%');
+    expect(under330?.summary).not.toContain('법정');
 
-    const weighted = evaluateNationalPlanningArticle84({
+    const over330 = evaluateNationalPlanningArticle84({
       pnu: '1168010100107360001',
       totalAreaSqm: 1200,
       zoningShares: [
@@ -81,11 +84,35 @@ describe('Phase B — 지자체 조례 DB · 국토계획법 제84조 · 공시�
         { zone: '제2종일반주거지역', areaSqm: 480, totalAreaSqm: 1200, sharePct: 40 },
       ],
     });
-    expect(weighted?.rule).toBe('article84_weighted');
-    expect(weighted?.weightedBcrPct).toBe(60);
-    expect(weighted?.weightedFarPct).toBe(320);
-    expect(weighted?.summary).toContain('조례 가중평균 참고 60% / 320%');
-    expect(weighted?.summary).not.toContain('법정');
+    expect(over330?.rule).toBe('article84_separate_over_limit');
+    expect(over330?.weightedBcrPct).toBeUndefined();
+    expect(over330?.weightedFarPct).toBeUndefined();
+    expect(over330?.summary).toContain('330㎡ 초과');
+    expect(over330?.summary).not.toContain('법정');
+
+    const strip660 = evaluateNationalPlanningArticle84({
+      pnu: '1168010100107360001',
+      totalAreaSqm: 1660,
+      isRoadsideStripCommercial: true,
+      zoningShares: [
+        { zone: '일반상업지역', areaSqm: 1000, totalAreaSqm: 1660, sharePct: 60.2 },
+        { zone: '제3종일반주거지역', areaSqm: 660, totalAreaSqm: 1660, sharePct: 39.8 },
+      ],
+    });
+    expect(strip660?.rule).toBe('article84_weighted_under_limit');
+    expect(strip660?.summary).toContain('660㎡ 이하');
+    expect(strip660?.weightedFarPct).toBeGreaterThan(250);
+
+    const greenMixed = evaluateNationalPlanningArticle84({
+      pnu: '1168010100107360001',
+      totalAreaSqm: 1000,
+      zoningShares: [
+        { zone: '제2종일반주거지역', areaSqm: 750, totalAreaSqm: 1000, sharePct: 75 },
+        { zone: '자연녹지지역', areaSqm: 250, totalAreaSqm: 1000, sharePct: 25 },
+      ],
+    });
+    expect(greenMixed?.rule).toBe('article84_green_separate');
+    expect(greenMixed?.weightedFarPct).toBeUndefined();
   });
 
   it('map vector overlays (North arrow, Scale bar, 4-hue POI markers) use zero <text> tags (Rule 66)', () => {

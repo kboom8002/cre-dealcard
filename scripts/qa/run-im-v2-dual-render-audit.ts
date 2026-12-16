@@ -234,17 +234,59 @@ async function main(): Promise<void> {
           const brokenImages = imgs.filter((img) => !img.complete || img.naturalWidth === 0).length;
 
           let minFontPx = 999;
+          let lowContrastCount = 0;
+          let lowContrastSample = '';
           const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
           let node: Node | null;
+          const rgbaRe = /rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?\s*\)/i;
           while ((node = walker.nextNode())) {
             if (!node.nodeValue || !node.nodeValue.trim()) continue;
             const parent = node.parentElement;
             if (!parent) continue;
             const st = getComputedStyle(parent);
             if (st.display === 'none' || st.visibility === 'hidden') continue;
+            if (parent.closest('.wm-overlay')) continue;
             const fsPx = parseFloat(st.fontSize || '12');
             if (Number.isFinite(fsPx) && fsPx > 0) {
               minFontPx = Math.min(minFontPx, fsPx);
+              if (fsPx <= 14.7) {
+                const fgMatch = (st.color || '').match(rgbaRe);
+                const fgAlpha = fgMatch && fgMatch[4] !== undefined ? Number(fgMatch[4]) : 1;
+                if (fgMatch && fgAlpha > 0.5) {
+                  let bgR = 255;
+                  let bgG = 255;
+                  let bgB = 255;
+                  let cur: HTMLElement | null = parent;
+                  while (cur) {
+                    const bgMatch = (getComputedStyle(cur).backgroundColor || '').match(rgbaRe);
+                    const bgAlpha = bgMatch && bgMatch[4] !== undefined ? Number(bgMatch[4]) : 1;
+                    if (bgMatch && bgAlpha > 0.2) {
+                      bgR = Number(bgMatch[1]);
+                      bgG = Number(bgMatch[2]);
+                      bgB = Number(bgMatch[3]);
+                      break;
+                    }
+                    cur = cur.parentElement;
+                  }
+                  const fgS = [Number(fgMatch[1]) / 255, Number(fgMatch[2]) / 255, Number(fgMatch[3]) / 255];
+                  const bgS = [bgR / 255, bgG / 255, bgB / 255];
+                  const l1 =
+                    0.2126 * (fgS[0] <= 0.03928 ? fgS[0] / 12.92 : Math.pow((fgS[0] + 0.055) / 1.055, 2.4)) +
+                    0.7152 * (fgS[1] <= 0.03928 ? fgS[1] / 12.92 : Math.pow((fgS[1] + 0.055) / 1.055, 2.4)) +
+                    0.0722 * (fgS[2] <= 0.03928 ? fgS[2] / 12.92 : Math.pow((fgS[2] + 0.055) / 1.055, 2.4));
+                  const l2 =
+                    0.2126 * (bgS[0] <= 0.03928 ? bgS[0] / 12.92 : Math.pow((bgS[0] + 0.055) / 1.055, 2.4)) +
+                    0.7152 * (bgS[1] <= 0.03928 ? bgS[1] / 12.92 : Math.pow((bgS[1] + 0.055) / 1.055, 2.4)) +
+                    0.0722 * (bgS[2] <= 0.03928 ? bgS[2] / 12.92 : Math.pow((bgS[2] + 0.055) / 1.055, 2.4));
+                  const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+                  if (ratio < 4.5) {
+                    lowContrastCount++;
+                    if (!lowContrastSample) {
+                      lowContrastSample = `"${node.nodeValue.trim().slice(0, 24)}" (${ratio.toFixed(2)}:1 @ ${fsPx.toFixed(1)}px)`;
+                    }
+                  }
+                }
+              }
             }
           }
           return {
@@ -253,6 +295,8 @@ async function main(): Promise<void> {
             overflowW,
             brokenImages,
             minFontPx: minFontPx === 999 ? 12 : Number(minFontPx.toFixed(1)),
+            lowContrastCount,
+            lowContrastSample,
           };
         });
         return { fontsLoaded, slideMetrics };
@@ -322,6 +366,15 @@ async function main(): Promise<void> {
             variantKey: rec.variantKey,
             slideIndex: m.slideIndex,
             message: `소형 캡션 텍스트(minFont=${m.minFontPx}px < 10px) 권고 하한 미달`,
+          });
+        }
+        if ((m as any).lowContrastCount > 0) {
+          findings.push({
+            severity: 'P1',
+            channel: 'html-dom',
+            variantKey: rec.variantKey,
+            slideIndex: m.slideIndex,
+            message: `소형 텍스트 명도 대비 4.5:1 미달 ${(m as any).lowContrastCount}건 (${(m as any).lowContrastSample})`,
           });
         }
 

@@ -489,7 +489,7 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
 
     if (heroCostSubH > 0) {
       const heroCostSubText = isGenuineVacantNoIncome
-        ? '전 층 공실 · 현행 임대수입 없음 (승계 보증금 0원)'
+        ? '현행 임대수입 없음 · 승계 보증금 0원'
         : '운영비·제세공과금·금융비용 차감 전 (보증금 승계 기준)';
       slide.addText(heroCostSubText, {
         x: yLabelX, y: yRowY, w: boxW - 0.34, h: heroCostSubH,
@@ -589,17 +589,19 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
     const blindGfaDisp = typeof d.blindGfaUnitLabel === 'string' && d.blindGfaUnitLabel.trim() ? d.blindGfaUnitLabel.trim() : '';
     const blindGfaSub = typeof d.blindGfaSubLabel === 'string' && d.blindGfaSubLabel.trim() ? d.blindGfaSubLabel.trim() : '';
 
+    const depEokStr = totalDeposit > 0 ? `${(totalDeposit / 1e8).toFixed(1)}억 원` : '0원';
+    const netEokStr = netInvestment > 0 ? `${(netInvestment / 1e8).toFixed(1)}억 원` : '-';
     const leftStripCells: Array<{ label: string; value: string; sub: string }> = [
       isNoIncomeNoDepositInit
         ? {
             label: '임대 가능 면적',
-            value: grossFloorAreaSqm > 0 ? `${formatPyeong(grossFloorAreaSqm, 1)}평 (${Math.round(grossFloorAreaSqm).toLocaleString('ko-KR')}㎡)` : '전 층 공실',
-            sub: vacantCountInit > 0 ? `${vacantCountInit}개 호실 · 전 층 공실` : '신규 임대 구성 가능',
+            value: grossFloorAreaSqm > 0 ? `${formatPyeong(grossFloorAreaSqm, 1)}평 (${Math.round(grossFloorAreaSqm).toLocaleString('ko-KR')}㎡)` : '전체 미임대',
+            sub: vacantCountInit > 0 ? `${vacantCountInit}개 호실 · 즉시 입주 가능` : '신규 임대 구성 가능',
           }
         : {
-            label: '보증금 차감 매입가 비중',
-            value: eqSharePct != null ? `${eqSharePct.toFixed(1)}%` : '-',
-            sub: depSharePct != null ? `보증금 비중 ${depSharePct.toFixed(1)}%` : '매매가 기준',
+            label: '승계 보증금',
+            value: totalDeposit > 0 ? depEokStr : '0원 (승계 없음)',
+            sub: totalDeposit > 0 ? `차감 매입가 ${netEokStr}` : '매매가 전액 기준',
           },
       gfaPerPyWon > 0
         ? {
@@ -958,10 +960,10 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
       const bandLast5 = roneSeries.points.slice(-5);
       const posCount = bandLast5.filter((p) => p.ratePct > 0).length;
       const unitCompare =
-        gfaPyeongPrice > 0
-          ? `연면적 평당 ${fmtPyeongPrice(gfaPyeongPrice)}`
-          : netLandPyeongPrice > 0
-            ? `보증금 차감 토지 ${fmtPyeongPrice(netLandPyeongPrice)}`
+        netLandPyeongPrice > 0
+          ? `보증금 차감 토지 ${fmtPyeongPrice(netLandPyeongPrice)}`
+          : gfaPyeongPrice > 0
+            ? `연면적 평당 ${fmtPyeongPrice(gfaPyeongPrice)}`
             : '권역 핵심 상업·업무 입지';
       const trendLabel =
         posCount === bandLast5.length

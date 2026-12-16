@@ -55,7 +55,7 @@ export interface AcquisitionPlanUnit {
 }
 
 export type LocationGradeKey = 'walk' | 'transit' | 'commercial' | 'amenity';
-export type LocationGradeValue = '우수' | '양호' | '보통' | '보완 필요';
+export type LocationGradeValue = '우수' | '양호' | '보통' | '보완 필요' | '확인 필요';
 
 export const LOCATION_SIGNAL_AXES: ReadonlyArray<{
   key: LocationGradeKey;
@@ -107,12 +107,19 @@ export const LOCATION_SIGNAL_META: Record<
     cardBorder: '#FDE68A',
     cardBg: '#FFFBEB',
   },
+  '확인 필요': {
+    dots: '○○○○',
+    pillBg: '#64748B',
+    pillText: '#FFFFFF',
+    cardBorder: '#E2E8F0',
+    cardBg: '#F8FAFC',
+  },
 };
 
-/** 클라이언트 미리보기용 경량 4단계 시그널 해석기 (수동 선택 우선, 미선택 시 주소 유무 기반 기본값) */
+/** 클라이언트 미리보기용 경량 5단계 시그널 해석기 (수동 선택 우선, 미선택 시 '확인 필요'로 주소 기반 추측 차단) */
 export function resolveClientLocationSignals(
   overrides?: Partial<Record<LocationGradeKey, LocationGradeValue>> | null,
-  address?: string | null,
+  _address?: string | null,
 ): Array<{
   key: LocationGradeKey;
   label: string;
@@ -120,20 +127,11 @@ export function resolveClientLocationSignals(
   dots: string;
   isManual: boolean;
 }> {
-  const hasSeoulCore = /(강남구|서초구|용산구|성동구|마포구|영등포구|송파구|중구|종로구)/.test(
-    String(address || ''),
-  );
-  const autoDefaults: Record<LocationGradeKey, LocationGradeValue> = {
-    walk: hasSeoulCore ? '우수' : '양호',
-    transit: '양호',
-    commercial: hasSeoulCore ? '우수' : '양호',
-    amenity: hasSeoulCore ? '우수' : '양호',
-  };
   return LOCATION_SIGNAL_AXES.map((ax) => {
     const manual = overrides?.[ax.key];
     const isValidManual =
-      manual === '우수' || manual === '양호' || manual === '보통' || manual === '보완 필요';
-    const grade = isValidManual ? manual : autoDefaults[ax.key];
+      manual === '우수' || manual === '양호' || manual === '보통' || manual === '보완 필요' || manual === '확인 필요';
+    const grade: LocationGradeValue = isValidManual ? manual : '확인 필요';
     return {
       key: ax.key,
       label: ax.label,

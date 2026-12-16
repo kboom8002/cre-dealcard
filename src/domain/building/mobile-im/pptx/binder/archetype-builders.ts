@@ -1351,16 +1351,15 @@ export function buildSummaryFromOverview(markdown: string, tables: ParsedTable[]
     // 구조화 입력(바텀시트) 우선 → 비어 있는 키만 원문 메모에서 복원. 중개인 값이 heroCard 의 기본 가정(GOP 35% 등)보다 우선
     const hotel = resolveHotelOperating(body, building);
     const won = (n: number) => `${Math.round(n).toLocaleString()}원`;
-    const opSub = `${BROKER_STATED_TAG} · 연간 운영 가정`;
     if (askPrice) metrics.push({ label: '매매 희망가', value: String(askPrice) });
     if (Number(hotel.total_rooms) > 0) metrics.push({ label: '총 객실 수', value: `${hotel.total_rooms}실` });
-    if (Number(hotel.adr_krw) > 0) metrics.push({ label: 'ADR (판매객실 평균요금)', value: won(Number(hotel.adr_krw)), sub: opSub });
+    if (Number(hotel.adr_krw) > 0) metrics.push({ label: 'ADR (판매객실 평균요금)', value: won(Number(hotel.adr_krw)), sub: `${BROKER_STATED_TAG} · 객실 평균 판매가` });
     const occ = Number(hotel.occupancy_rate_pct) || Number(heroCard.occPct) || 0;
-    if (occ > 0) metrics.push({ label: 'OCC (객실 가동률)', value: `${occ}%`, sub: opSub });
+    if (occ > 0) metrics.push({ label: 'OCC (객실 가동률)', value: `${occ}%`, sub: `${BROKER_STATED_TAG} · 평균 객실 가동률` });
     const revpar = Number(hotel.revpar_krw) || Number(heroCard.revpar) || 0;
     if (revpar > 0) metrics.push({ label: 'RevPAR (가용객실당 매출)', value: won(revpar), sub: 'ADR × 객실 가동률' });
     const gopMargin = Number(hotel.gop_margin_pct) || Number(heroCard.gopMarginPct) || 0;
-    if (gopMargin > 0) metrics.push({ label: 'GOP 영업총이익률', value: `${gopMargin}%`, sub: opSub });
+    if (gopMargin > 0) metrics.push({ label: 'GOP 영업총이익률', value: `${gopMargin}%`, sub: `${BROKER_STATED_TAG} · 영업이익률(실사 확인)` });
     const annualGopBil = Number(hotel.annual_gop_krw) > 0
       ? Math.round(Number(hotel.annual_gop_krw) / 1e7) / 10
       : (Number(heroCard.noiBaseBil) || 0);
