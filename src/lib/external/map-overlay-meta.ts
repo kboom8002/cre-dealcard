@@ -26,8 +26,12 @@ export interface MapMarkerMeta {
   viewWidthM?: number;
   /** 대상 필지 개수 */
   parcelCount?: number;
-  /** 용도지역 레이어(lt_c_uq111) 합성 여부 */
+  /** 용도지역 레이어(lt_c_uq111..114) 합성 여부 */
   hasZoningLayer?: boolean;
+  /** 도시계획시설 도로(lt_c_upisuq151) 실픽셀 합성 여부 */
+  hasUrbanRoadLayer?: boolean;
+  /** 지구단위계획구역(lt_c_upisuq161) 실픽셀 합성 여부 */
+  hasDistrictPlanLayer?: boolean;
 }
 
 let CRC_TABLE: Uint32Array | null = null;

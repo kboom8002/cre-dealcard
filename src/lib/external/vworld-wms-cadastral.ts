@@ -47,6 +47,12 @@ export interface CadastralMapResult {
   hasPolygon?: boolean;
   /** 공간 BOX 폴백 등으로 보정된 실제 PNU (19자리) */
   resolvedPnu?: string | null;
+  /** 용도지역 레이어(lt_c_uq111..114) 합성 여부 */
+  hasZoningLayer?: boolean;
+  /** 도시계획시설 도로(lt_c_upisuq151) 실픽셀 합성 여부 */
+  hasUrbanRoadLayer?: boolean;
+  /** 지구단위계획구역(lt_c_upisuq161) 실픽셀 합성 여부 */
+  hasDistrictPlanLayer?: boolean;
 }
 
 /** EPSG:3857 원점 반경 */
@@ -352,8 +358,177 @@ function fromEpsg3857(x: number, y: number): { lat: number; lng: number } {
 }
 
 /**
+ * PNG 내 불투명/반투명 픽셀이 유의미한 수(기본 64px) 이상 존재하는지 검사합니다.
+ */
+export async function hasVisibleAlphaPixels(
+  sharpMod: typeof import('sharp'),
+  pngBuf: Buffer,
+  minPixels = 64,
+): Promise<boolean> {
+  try {
+    const { data } = await sharpMod(pngBuf).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    let count = 0;
+    for (let i = 3; i < data.length; i += 4) {
+      if (data[i] > 16) {
+        count++;
+        if (count >= minPixels) return true;
+      }
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * lt_c_upisuq151(도시계획시설 도로) PNG를 토지이음 확인도면 톤으로 정제합니다.
+ * - 도로 내부 중성 백색·회색 띠: 알파를 보강해 분홍/노랑 용도지역 위에서 도로 폭을 명확히 구분
+ * - 적색 계획도로 경계선: 선명한 토지이음 계획선(#D94242)으로 정제(본건 필지 #DC2626 + 헤일로와 구분)
+ */
+export async function stylizeUrbanRoadLayer(
+  sharpMod: typeof import('sharp'),
+  pngBuf: Buffer,
+  minPixels = 64,
+): Promise<{ buffer: Buffer | null; hasData: boolean }> {
+  try {
+    const { data, info } = await sharpMod(pngBuf)
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    const out = Buffer.from(data);
+    let visibleCount = 0;
+    for (let i = 0; i < out.length; i += 4) {
+      const r = out[i];
+      const g = out[i + 1];
+      const b = out[i + 2];
+      const a = out[i + 3];
+      if (a <= 16) {
+        out[i + 3] = 0;
+        continue;
+      }
+      visibleCount++;
+      if (r > 215 && g > 215 && b > 215) {
+        // 계획도로 내부 면: 반투명 연백색으로 용도지역 채색 위 가독성 확보
+        out[i] = 255;
+        out[i + 1] = 255;
+        out[i + 2] = 255;
+        out[i + 3] = Math.min(148, Math.round(a * 1.72));
+      } else if (r > 165 && g < 175 && b < 175) {
+        // 도시계획도로 경계 적색선
+        out[i] = 217;
+        out[i + 1] = 56;
+        out[i + 2] = 56;
+        out[i + 3] = Math.min(235, Math.round(a * 1.28));
+      } else {
+        out[i + 3] = Math.min(180, a);
+      }
+    }
+    if (visibleCount < minPixels) {
+      return { buffer: null, hasData: false };
+    }
+    const pngOut = await sharpMod(out, {
+      raw: { width: info.width, height: info.height, channels: 4 },
+    })
+      .png()
+      .toBuffer();
+    return { buffer: pngOut, hasData: true };
+  } catch {
+    return { buffer: null, hasData: false };
+  }
+}
+
+/**
+ * lt_c_upisuq161(지구단위계획구역) PNG의 파랑 슬랩을
+ * 토지이음 확인도면형 섬세 사선 해칭 + 실제 구역 경계선(코발트 블루 3px, 프레임 가장자리 제외)으로 변환합니다.
+ */
+export async function stylizeDistrictPlanLayer(
+  sharpMod: typeof import('sharp'),
+  pngBuf: Buffer,
+  minPixels = 64,
+): Promise<{ buffer: Buffer | null; hasData: boolean }> {
+  try {
+    const { data, info } = await sharpMod(pngBuf)
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    const w = info.width;
+    const h = info.height;
+    const total = w * h;
+    const mask = new Uint8Array(total);
+    let visibleCount = 0;
+
+    for (let idx = 0; idx < total; idx++) {
+      const a = data[idx * 4 + 3];
+      if (a > 24) {
+        visibleCount++;
+        if (a > 32) mask[idx] = 1;
+      }
+    }
+    if (visibleCount < minPixels) {
+      return { buffer: null, hasData: false };
+    }
+
+    const out = Buffer.alloc(total * 4);
+    const hasEmptyNeighbor = (x: number, y: number): boolean => {
+      // 반경 2px 및 대각 1px 이웃 검사로 2~3px 선명한 경계선 형성
+      const offsets: Array<[number, number]> = [
+        [-2, 0], [2, 0], [0, -2], [0, 2],
+        [-1, 0], [1, 0], [0, -1], [0, 1],
+        [-1, -1], [1, -1], [-1, 1], [1, 1],
+      ];
+      for (const [dx, dy] of offsets) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx >= 0 && nx < w && ny >= 0 && ny < h && mask[ny * w + nx] === 0) {
+          return true;
+        }
+      }
+      return false;
+    };
+
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const idx = y * w + x;
+        if (mask[idx] === 0) continue;
+        const p = idx * 4;
+        const isFrameEdge = x < 3 || x >= w - 3 || y < 3 || y >= h - 3;
+
+        if (!isFrameEdge && hasEmptyNeighbor(x, y)) {
+          // 실제 지구단위계획구역 외곽 경계선: 코발트 블루 (#1D4ED8)
+          out[p] = 29;
+          out[p + 1] = 78;
+          out[p + 2] = 216;
+          out[p + 3] = 225;
+        } else if ((x + y) % 18 < 2) {
+          // 구역 내부 섬세한 45도 사선 해칭 (#2563EB, 2px 간격/18px 주기)
+          out[p] = 37;
+          out[p + 1] = 99;
+          out[p + 2] = 235;
+          out[p + 3] = 76;
+        } else {
+          // 용도지역 원색을 보존하는 초미세 블루 틴트
+          out[p] = 59;
+          out[p + 1] = 130;
+          out[p + 2] = 246;
+          out[p + 3] = 12;
+        }
+      }
+    }
+
+    const pngOut = await sharpMod(out, {
+      raw: { width: w, height: h, channels: 4 },
+    })
+      .png()
+      .toBuffer();
+    return { buffer: pngOut, hasData: true };
+  } catch {
+    return { buffer: null, hasData: false };
+  }
+}
+
+/**
  * V-World WMS GetMap으로 지적도 이미지를 취득합니다.
- * 토지이음 스타일 배경(크림 + 용도지역 lt_c_uq111) 위에 지적도 선화(lp_pa_cbnd_bonbun/bubun)를 합성합니다.
+ * 토지이음 확인도면(크림 + 4대 용도지역 lt_c_uq111..114 + 지구단위계획구역 lt_c_upisuq161 + 도시계획도로 lt_c_upisuq151) 위에 지적도 선화(lp_pa_cbnd_bonbun/bubun)를 합성합니다.
  *
  * @param lat - 건물 위도 (WGS84)
  * @param lng - 건물 경도 (WGS84)
@@ -522,11 +697,18 @@ export async function fetchCadastralMapImage(
     const isPngBuffer = (buf: Buffer | null): buf is Buffer =>
       Boolean(buf && buf.length >= 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47);
 
-    // 지적도 + 토지이음 용도지역(lt_c_uq111) WMS 병렬 취득 (Base 타일 대신 클린 크림 배경 + 용도지역·지구 채색 + 지적선)
-    const [firstAttempt, zoningAttempt] = await Promise.all([
-      fetchWmsOnce(candidateAuths[0].domain, candidateAuths[0].referer).catch(() => null),
+    // 지적도 + 전국 4대 용도지역(uq111..114) + 도시계획도로(upisuq151) + 지구단위계획구역(upisuq161) WMS 병렬 취득
+    const auth0 = candidateAuths[0];
+    const [firstAttempt, zoningMultiAttempt, urbanRoadAttempt, districtPlanAttempt] = await Promise.all([
+      fetchWmsOnce(auth0.domain, auth0.referer).catch(() => null),
       sharp
-        ? fetchWmsOnce(candidateAuths[0].domain, candidateAuths[0].referer, 'lt_c_uq111', '').catch(() => null)
+        ? fetchWmsOnce(auth0.domain, auth0.referer, 'lt_c_uq111,lt_c_uq112,lt_c_uq113,lt_c_uq114', ',,,').catch(() => null)
+        : Promise.resolve(null),
+      sharp
+        ? fetchWmsOnce(auth0.domain, auth0.referer, 'lt_c_upisuq151', '').catch(() => null)
+        : Promise.resolve(null),
+      sharp
+        ? fetchWmsOnce(auth0.domain, auth0.referer, 'lt_c_upisuq161', '').catch(() => null)
         : Promise.resolve(null),
     ]);
 
@@ -557,8 +739,8 @@ export async function fetchCadastralMapImage(
     if (sharp && isPngBuffer(cadastralBuffer)) {
       try {
         cadastralBuffer = await sharp(cadastralBuffer)
-          .modulate({ brightness: 0.90 })
-          .sharpen({ sigma: 0.8 })
+          .modulate({ brightness: 0.88 })
+          .sharpen({ sigma: 0.85 })
           .png()
           .toBuffer();
       } catch {
@@ -566,28 +748,58 @@ export async function fetchCadastralMapImage(
       }
     }
 
+    let zoningAttempt = zoningMultiAttempt;
+    if (
+      sharp &&
+      (!zoningAttempt || !zoningAttempt.res.ok || !zoningAttempt.contentType.includes('image'))
+    ) {
+      zoningAttempt = await fetchWmsOnce(auth0.domain, auth0.referer, 'lt_c_uq111', '').catch(() => null);
+    }
+
     let zoningBuffer: Buffer | null = null;
     if (zoningAttempt && zoningAttempt.res.ok && zoningAttempt.contentType.includes('image')) {
       try {
         const zBuf = Buffer.from(await zoningAttempt.res.arrayBuffer());
-        if (isPngBuffer(zBuf)) {
-          if (sharp) {
-            try {
-              // 분홍·노랑 용도지역 해칭이 지적선·지번 가독성을 해치지 않도록 알파 불투명도를 38% 소프트 틴트로 정제
-              zoningBuffer = await sharp(zBuf)
-                .ensureAlpha()
-                .linear([1, 1, 1, 0.38], [0, 0, 0, 0])
-                .png()
-                .toBuffer();
-            } catch {
-              zoningBuffer = zBuf;
-            }
-          } else {
+        if (isPngBuffer(zBuf) && sharp && (await hasVisibleAlphaPixels(sharp, zBuf))) {
+          try {
+            // 분홍·노랑·녹색 용도지역 채색이 지적선·지번 가독성을 해치지 않도록 알파 불투명도를 38% 소프트 틴트로 정제
+            zoningBuffer = await sharp(zBuf)
+              .ensureAlpha()
+              .linear([1, 1, 1, 0.38], [0, 0, 0, 0])
+              .png()
+              .toBuffer();
+          } catch {
             zoningBuffer = zBuf;
           }
         }
       } catch {
         zoningBuffer = null;
+      }
+    }
+
+    let urbanRoadBuffer: Buffer | null = null;
+    if (urbanRoadAttempt && urbanRoadAttempt.res.ok && urbanRoadAttempt.contentType.includes('image') && sharp) {
+      try {
+        const rBuf = Buffer.from(await urbanRoadAttempt.res.arrayBuffer());
+        if (isPngBuffer(rBuf)) {
+          const styled = await stylizeUrbanRoadLayer(sharp, rBuf);
+          urbanRoadBuffer = styled.hasData ? styled.buffer : null;
+        }
+      } catch {
+        urbanRoadBuffer = null;
+      }
+    }
+
+    let districtPlanBuffer: Buffer | null = null;
+    if (districtPlanAttempt && districtPlanAttempt.res.ok && districtPlanAttempt.contentType.includes('image') && sharp) {
+      try {
+        const dBuf = Buffer.from(await districtPlanAttempt.res.arrayBuffer());
+        if (isPngBuffer(dBuf)) {
+          const styled = await stylizeDistrictPlanLayer(sharp, dBuf);
+          districtPlanBuffer = styled.hasData ? styled.buffer : null;
+        }
+      } catch {
+        districtPlanBuffer = null;
       }
     }
 
@@ -601,7 +813,7 @@ export async function fetchCadastralMapImage(
       ? { x: Number((markerPx.px / w).toFixed(4)), y: Number((markerPx.py / h).toFixed(4)) }
       : null;
 
-    // ── 토지이음 스타일 합성: 크림 배경 + (선택) 용도지역 + 지적도 + 폴리곤 마커 + 방위표/축척바 ──
+    // ── 토지이음 스타일 합성: 크림 배경 + 4대 용도지역 + 지구단위계획 + 도시계획도로 + 지적도 + 폴리곤 마커 + 방위표/축척바 ──
     const viewWidthM = (bboxEpsg3857.maxX - bboxEpsg3857.minX) / meterToUnit;
     const cadastralMetersPerPx = viewWidthM / w;
     let finalBuffer: any = cadastralBuffer;
@@ -609,6 +821,8 @@ export async function fetchCadastralMapImage(
     if (sharp) {
       const compositeLayers: Array<{ input: Buffer; blend: string }> = [
         ...(zoningBuffer ? [{ input: zoningBuffer, blend: 'over' }] : []),
+        ...(districtPlanBuffer ? [{ input: districtPlanBuffer, blend: 'over' }] : []),
+        ...(urbanRoadBuffer ? [{ input: urbanRoadBuffer, blend: 'over' }] : []),
         { input: cadastralBuffer, blend: 'over' },
       ];
 
@@ -642,19 +856,30 @@ export async function fetchCadastralMapImage(
           .png()
           .toBuffer() as unknown as Buffer;
       } catch {
-        // 용도지역 레이어 합성 오류 시 지적도 + 폴리곤만 안전 합성
-        const safeLayers = compositeLayers.filter((l) => l.input !== zoningBuffer);
+        // 보조 레이어 합성 오류 시 지적도 + 폴리곤만 안전 합성
+        const optionalBuffers = new Set<Buffer>([
+          ...(zoningBuffer ? [zoningBuffer] : []),
+          ...(districtPlanBuffer ? [districtPlanBuffer] : []),
+          ...(urbanRoadBuffer ? [urbanRoadBuffer] : []),
+        ]);
+        const safeLayers = compositeLayers.filter((l) => !optionalBuffers.has(l.input));
         finalBuffer = await sharp(bgBuffer)
           .composite(safeLayers as any)
           .png()
           .toBuffer() as unknown as Buffer;
       }
-      log.info(`[vworld-wms] ✅ 지적도 + 토지이음 배경 합성 완료 (${finalBuffer.length} bytes, ${w}×${h}, zoning=${Boolean(zoningBuffer)})`);
+      log.info(
+        `[vworld-wms] ✅ 지적도 + 토지이음 배경 합성 완료 (${finalBuffer.length} bytes, ${w}×${h}, zoning=${Boolean(zoningBuffer)}, road=${Boolean(urbanRoadBuffer)}, district=${Boolean(districtPlanBuffer)})`,
+      );
     } else {
       log.info(`[vworld-wms] ✅ 지적도 이미지 취득 성공 (sharp 미사용, ${cadastralBuffer.length} bytes, ${w}×${h})`);
     }
 
-    // 마커 위치 및 폴리곤 포함 여부를 PNG tEXt 청크에 기록
+    const hasZoningLayer = Boolean(zoningBuffer);
+    const hasUrbanRoadLayer = Boolean(urbanRoadBuffer);
+    const hasDistrictPlanLayer = Boolean(districtPlanBuffer);
+
+    // 마커 위치 및 레이어 포함 여부를 PNG tEXt 청크에 기록
     const hasPolygon = rings3857.length > 0;
     const hasOverlayMarker = Boolean(sharp && marker);
     if (hasOverlayMarker && Buffer.isBuffer(finalBuffer)) {
@@ -666,7 +891,9 @@ export async function fetchCadastralMapImage(
         hasPolygon,
         viewWidthM: Math.round(viewWidthM),
         parcelCount: Math.max(1, allPnus.length),
-        hasZoningLayer: Boolean(zoningBuffer),
+        hasZoningLayer,
+        hasUrbanRoadLayer,
+        hasDistrictPlanLayer,
       });
     }
 
@@ -682,6 +909,9 @@ export async function fetchCadastralMapImage(
       viewportMode,
       hasPolygon,
       resolvedPnu,
+      hasZoningLayer,
+      hasUrbanRoadLayer,
+      hasDistrictPlanLayer,
     };
   } catch (err) {
     log.warn({ err: err }, '[vworld-wms] 지적도 이미지 취득 실패:');

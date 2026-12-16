@@ -92,6 +92,8 @@ function resolveZoningSwatchColor(zoneName: string): { fill: string; border: str
   }
   if (z.includes('녹지')) return { fill: 'B8E0B8', border: '3B873E' };
   if (z.includes('관리')) return { fill: 'D5E8D4', border: '67AB9F' };
+  if (z.includes('농림')) return { fill: 'C8E6C9', border: '2E7D32' };
+  if (z.includes('자연환경보전')) return { fill: 'B2DFDB', border: '00695C' };
   return { fill: 'DCE4EC', border: '64748B' };
 }
 
@@ -514,6 +516,20 @@ export function buildBasicLandSlideData(params: {
       label: '본건 필지 경계',
       fillColor: 'FEE2E2',
       borderColor: 'EF4444',
+    });
+  }
+  if (mapMeta?.hasUrbanRoadLayer === true) {
+    zoningLegend.push({
+      label: '도시계획도로',
+      fillColor: 'FFFFFF',
+      borderColor: 'DC2626',
+    });
+  }
+  if (mapMeta?.hasDistrictPlanLayer === true) {
+    zoningLegend.push({
+      label: '지구단위계획',
+      fillColor: 'DBEAFE',
+      borderColor: '2563EB',
     });
   }
 
@@ -1527,11 +1543,15 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
 
     let curX = rightX + 0.16;
     const maxLegendRight = rightX + rightW - 0.10;
-    for (const item of legendItems.slice(0, 4)) {
-      const swatchW = 0.22;
-      const swatchH = 0.14;
+    const isDenseLegend = legendItems.length >= 3;
+    for (const item of legendItems.slice(0, 5)) {
+      const swatchW = isDenseLegend ? 0.18 : 0.22;
+      const swatchH = isDenseLegend ? 0.13 : 0.14;
       const swatchY = legendY + (legendH - swatchH) / 2;
-      const labelW = Math.max(1.15, item.label.length * 0.14 + 0.25);
+      const labelW = isDenseLegend
+        ? Math.max(0.76, item.label.length * 0.118 + 0.16)
+        : Math.max(1.15, item.label.length * 0.14 + 0.25);
+      const itemGap = isDenseLegend ? 0.11 : 0.18;
       const badgeW = swatchW + 0.06 + labelW;
       if (curX + badgeW > maxLegendRight) break;
       s.addShape(input.pres.ShapeType.rect, {
@@ -1548,7 +1568,7 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
         w: labelW,
         h: legendH,
         fontFace: KR,
-        fontSize: isComfort ? 9.6 : 9.0,
+        fontSize: isDenseLegend ? (isComfort ? 9.2 : 8.4) : (isComfort ? 9.6 : 9.0),
         bold: true,
         color: C.ink2,
         valign: 'middle',
@@ -1556,7 +1576,7 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
         wrap: false,
         margin: 0,
       });
-      curX += swatchW + labelW + 0.18;
+      curX += swatchW + labelW + itemGap;
     }
 
     const roadAcc = String(d.enrichment?.landUsePlan?.roadAccess || d.ssot?.road_condition || '').trim();

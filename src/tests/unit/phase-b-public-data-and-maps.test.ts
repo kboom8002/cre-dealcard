@@ -1,4 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
+import sharp from 'sharp';
+import PptxGenJS from 'pptxgenjs';
+import JSZip from 'jszip';
 import {
   evaluateNationalPlanningArticle84,
   lookupMunicipalZoningOrdinance,
@@ -10,9 +13,18 @@ import {
   poiMarkerFill,
 } from '@/domain/building/mobile-im/pptx/utils/location-map-overlay';
 import { fetchLandPriceHistory } from '@/lib/external/land-price-api';
+import { embedMapMarkerMeta, readMapMarkerMeta } from '@/lib/external/map-overlay-meta';
+import {
+  fetchCadastralMapImage,
+  stylizeDistrictPlanLayer,
+  stylizeUrbanRoadLayer,
+} from '@/lib/external/vworld-wms-cadastral';
 import { renderLandSlide } from '@/domain/building/mobile-im/pdf/slides/land-slide';
 import { renderLocationSlide } from '@/domain/building/mobile-im/pdf/slides/location-slide';
-import { buildBasicLandSlideData } from '@/domain/building/mobile-im/pptx/archetypes/a27-land-use-plan';
+import {
+  buildA27LandUsePlan,
+  buildBasicLandSlideData,
+} from '@/domain/building/mobile-im/pptx/archetypes/a27-land-use-plan';
 
 describe('Phase B — 지자체 조례 DB · 국토계획법 제84조 · 공시지가 폴백 · 지도/지적도 패리티', () => {
   it('lookupMunicipalZoningOrdinance resolves Seoul/Busan/Seongnam ordinances without "법정" and returns null for fictional jurisdictions', () => {
@@ -193,5 +205,227 @@ describe('Phase B — 지자체 조례 DB · 국토계획법 제84조 · 공시�
     expect(html).toContain('#15803D');
     const sourceCount = html.split('※ 출처: 카카오맵 · 국토교통부 통계').length - 1;
     expect(sourceCount).toBe(1);
+  });
+
+  it('stylizeUrbanRoadLayer and stylizeDistrictPlanLayer handle transparent vs filled WMS overlays cleanly', async () => {
+    const emptyPng = await sharp({
+      create: { width: 80, height: 60, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } },
+    })
+      .png()
+      .toBuffer();
+
+    expect((await stylizeUrbanRoadLayer(sharp, emptyPng)).hasData).toBe(false);
+    expect((await stylizeDistrictPlanLayer(sharp, emptyPng)).hasData).toBe(false);
+
+    // Urban road: white interior + red dashed/solid border pixels
+    const roadRaw = Buffer.alloc(80 * 60 * 4);
+    for (let y = 20; y < 40; y++) {
+      for (let x = 0; x < 80; x++) {
+        const p = (y * 80 + x) * 4;
+        const isEdge = y === 20 || y === 39;
+        roadRaw[p] = 240;
+        roadRaw[p + 1] = isEdge ? 80 : 240;
+        roadRaw[p + 2] = isEdge ? 80 : 240;
+        roadRaw[p + 3] = 160;
+      }
+    }
+    const roadPng = await sharp(roadRaw, { raw: { width: 80, height: 60, channels: 4 } })
+      .png()
+      .toBuffer();
+    const styledRoad = await stylizeUrbanRoadLayer(sharp, roadPng);
+    expect(styledRoad.hasData).toBe(true);
+    expect(styledRoad.buffer).not.toBeNull();
+    const roadPx = await sharp(styledRoad.buffer!).ensureAlpha().raw().toBuffer();
+    // Red border transformed to #D94242 family, interior boosted white tint
+    const edgeIdx = (20 * 80 + 40) * 4;
+    expect(roadPx[edgeIdx]).toBe(217);
+    expect(roadPx[edgeIdx + 1]).toBe(56);
+    const midIdx = (30 * 80 + 40) * 4;
+    expect(roadPx[midIdx]).toBe(255);
+    expect(roadPx[midIdx + 3]).toBeGreaterThan(100);
+
+    // District plan: partial blue slab inside 80x60 frame (leaves frame edge untouched, highlights true boundary + subtle hatch)
+    const distRaw = Buffer.alloc(80 * 60 * 4);
+    for (let y = 15; y < 45; y++) {
+      for (let x = 15; x < 65; x++) {
+        const p = (y * 80 + x) * 4;
+        distRaw[p] = 96;
+        distRaw[p + 1] = 160;
+        distRaw[p + 2] = 255;
+        distRaw[p + 3] = 176;
+      }
+    }
+    const distPng = await sharp(distRaw, { raw: { width: 80, height: 60, channels: 4 } })
+      .png()
+      .toBuffer();
+    const styledDist = await stylizeDistrictPlanLayer(sharp, distPng);
+    expect(styledDist.hasData).toBe(true);
+    expect(styledDist.buffer).not.toBeNull();
+    const distPx = await sharp(styledDist.buffer!).ensureAlpha().raw().toBuffer();
+    // Boundary at (40, 15) should be cobalt blue #1D4ED8
+    const bIdx = (15 * 80 + 40) * 4;
+    expect(distPx[bIdx]).toBe(29);
+    expect(distPx[bIdx + 1]).toBe(78);
+    expect(distPx[bIdx + 2]).toBe(216);
+    expect(distPx[bIdx + 3]).toBe(225);
+    // Interior pixels should be subtle (alpha <= 80) so zoning colors stay readable
+    let highAlphaCount = 0;
+    for (let y = 20; y < 40; y++) {
+      for (let x = 20; x < 60; x++) {
+        if (distPx[(y * 80 + x) * 4 + 3] > 80) highAlphaCount++;
+      }
+    }
+    expect(highAlphaCount).toBe(0);
+  });
+
+  it('fetchCadastralMapImage fetches uq111..114 + upisuq151 + upisuq161, embeds layer flags in PNG meta, and falls back gracefully', async () => {
+    const prevKey = process.env.VWORLD_API_KEY;
+    process.env.VWORLD_API_KEY = 'dummy-vworld-key';
+    const makePng = async (r: number, g: number, b: number, a: number) =>
+      sharp({ create: { width: 120, height: 90, channels: 4, background: { r, g, b, alpha: a } } })
+        .png()
+        .toBuffer();
+
+    const cadPng = await makePng(60, 60, 60, 0.7);
+    const zonePng = await makePng(240, 150, 200, 0.7);
+    const roadPng = await makePng(240, 240, 240, 0.65);
+    const distPng = await makePng(96, 160, 255, 0.7);
+
+    const requestedLayers: string[] = [];
+    const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('req/data')) {
+        return new Response(
+          JSON.stringify({ response: { status: 'NOT_FOUND', result: { featureCollection: { features: [] } } } }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.includes('req/wms')) {
+        const u = new URL(url);
+        const layers = u.searchParams.get('LAYERS') || '';
+        const styles = u.searchParams.get('STYLES') ?? '';
+        requestedLayers.push(`${layers}|${styles}`);
+        if (layers === 'lp_pa_cbnd_bonbun,lp_pa_cbnd_bubun') {
+          return new Response(cadPng, { status: 200, headers: { 'Content-Type': 'image/png' } });
+        }
+        if (layers === 'lt_c_uq111,lt_c_uq112,lt_c_uq113,lt_c_uq114') {
+          return new Response(zonePng, { status: 200, headers: { 'Content-Type': 'image/png' } });
+        }
+        if (layers === 'lt_c_upisuq151') {
+          return new Response(roadPng, { status: 200, headers: { 'Content-Type': 'image/png' } });
+        }
+        if (layers === 'lt_c_upisuq161') {
+          return new Response(distPng, { status: 200, headers: { 'Content-Type': 'image/png' } });
+        }
+      }
+      return new Response('err', { status: 500 });
+    });
+
+    try {
+      const res = await fetchCadastralMapImage(37.5007, 127.0365, 120, 90, 150, '1168010100107360001');
+      expect(res).not.toBeNull();
+      expect(requestedLayers).toContain('lt_c_uq111,lt_c_uq112,lt_c_uq113,lt_c_uq114|,,,');
+      expect(requestedLayers).toContain('lt_c_upisuq151|');
+      expect(requestedLayers).toContain('lt_c_upisuq161|');
+      expect(res?.hasZoningLayer).toBe(true);
+      expect(res?.hasUrbanRoadLayer).toBe(true);
+      expect(res?.hasDistrictPlanLayer).toBe(true);
+      const meta = readMapMarkerMeta(res!.buffer);
+      expect(meta?.hasZoningLayer).toBe(true);
+      expect(meta?.hasUrbanRoadLayer).toBe(true);
+      expect(meta?.hasDistrictPlanLayer).toBe(true);
+
+      // Negative / graceful fallback: optional road & district layers return XML error
+      spy.mockImplementation(async (input) => {
+        const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+        if (url.includes('req/wms')) {
+          const layers = new URL(url).searchParams.get('LAYERS') || '';
+          if (layers === 'lp_pa_cbnd_bonbun,lp_pa_cbnd_bubun') {
+            return new Response(cadPng, { status: 200, headers: { 'Content-Type': 'image/png' } });
+          }
+          if (layers.includes('lt_c_uq111')) {
+            return new Response(zonePng, { status: 200, headers: { 'Content-Type': 'image/png' } });
+          }
+          return new Response('<ServiceExceptionReport/>', { status: 200, headers: { 'Content-Type': 'application/xml' } });
+        }
+        return new Response(JSON.stringify({}), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      });
+      const fbRes = await fetchCadastralMapImage(37.5007, 127.0365, 120, 90, 150, '1168010100107360001');
+      expect(fbRes).not.toBeNull();
+      expect(fbRes?.hasZoningLayer).toBe(true);
+      expect(fbRes?.hasUrbanRoadLayer).toBe(false);
+      expect(fbRes?.hasDistrictPlanLayer).toBe(false);
+    } finally {
+      spy.mockRestore();
+      if (prevKey !== undefined) process.env.VWORLD_API_KEY = prevKey;
+      else delete process.env.VWORLD_API_KEY;
+    }
+  });
+
+  it('PPTX A27 and PDF renderLandSlide conditionally render 도시계획도로 and 지구단위계획 legends only when mapMeta flags are true', async () => {
+    const rawPng = await sharp({
+      create: { width: 200, height: 150, channels: 4, background: { r: 248, g: 245, b: 235, alpha: 1 } },
+    })
+      .png()
+      .toBuffer();
+
+    const withOverlaysPng = embedMapMarkerMeta(rawPng, {
+      v: 1,
+      target: { x: 0.5, y: 0.5 },
+      imgW: 200,
+      imgH: 150,
+      hasPolygon: true,
+      hasZoningLayer: true,
+      hasUrbanRoadLayer: true,
+      hasDistrictPlanLayer: true,
+    });
+    const legacyPng = embedMapMarkerMeta(rawPng, {
+      v: 1,
+      target: { x: 0.5, y: 0.5 },
+      imgW: 200,
+      imgH: 150,
+      hasPolygon: true,
+      hasZoningLayer: true,
+    });
+
+    const baseEnrich = {
+      landUsePlan: { zoningDistrict: '일반상업지역', jibunAddress: '서울특별시 강남구 역삼동 736-1', landArea: 500 },
+    };
+    const withData = buildBasicLandSlideData({
+      enrichment: { ...baseEnrich, cadastralMapImage: `data:image/png;base64,${withOverlaysPng.toString('base64')}` },
+      ssot: { pnu: '1168010100107360001', land_area_sqm: 500 },
+    });
+    const legacyData = buildBasicLandSlideData({
+      enrichment: { ...baseEnrich, cadastralMapImage: `data:image/png;base64,${legacyPng.toString('base64')}` },
+      ssot: { pnu: '1168010100107360001', land_area_sqm: 500 },
+    });
+
+    expect(withData.zoningLegend.map((l: { label: string }) => l.label)).toEqual([
+      '일반상업지역',
+      '본건 필지 경계',
+      '도시계획도로',
+      '지구단위계획',
+    ]);
+    expect(legacyData.zoningLegend.map((l: { label: string }) => l.label)).toEqual([
+      '일반상업지역',
+      '본건 필지 경계',
+    ]);
+
+    const pdfWith = renderLandSlide(5, 'LAND & ZONING', '토지 정보', withData, 'IM-TEST03');
+    expect(pdfWith).toContain('도시계획도로');
+    expect(pdfWith).toContain('지구단위계획');
+
+    const pdfLegacy = renderLandSlide(5, 'LAND & ZONING', '토지 정보', legacyData, 'IM-TEST03');
+    expect(pdfLegacy).not.toContain('도시계획도로');
+    expect(pdfLegacy).not.toContain('지구단위계획');
+
+    const pres = new PptxGenJS();
+    pres.layout = 'LAYOUT_WIDE';
+    await buildA27LandUsePlan({ pres, slideNum: 5, data: withData, docno: 'IM-TEST03' });
+    const pptxBuf = (await pres.write({ outputType: 'nodebuffer' })) as Buffer;
+    const zip = await JSZip.loadAsync(pptxBuf);
+    const slideXml = await zip.file('ppt/slides/slide1.xml')!.async('string');
+    expect(slideXml).toContain('도시계획도로');
+    expect(slideXml).toContain('지구단위계획');
   });
 });

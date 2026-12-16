@@ -169,7 +169,7 @@ export function renderLandSlide(
       legend.length > 0
         ? `<div class="cad-legend">
             ${legend
-              .slice(0, 4)
+              .slice(0, 5)
               .map(
                 (lg) =>
                   `<div class="cl-item"><span class="cl-swatch" style="background:${hex(lg.fillColor, 'FEE2E2')};border-color:${hex(lg.borderColor, 'EF4444')}"></span><span>${esc(lg.label)}</span></div>`,
