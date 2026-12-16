@@ -332,6 +332,8 @@ export function compressHeadlineToBudget(headline: string, maxNfc: number): stri
     .normalize("NFC")
     .replace(/^(?:20\d{2}|'\d{2}|\d{2})년\s*[1-4]분기\s*/u, "")
     .replace(/^(?:한국부동산원|부동산원|한국은행|국회예산정책처|부동산플래닛|CBRE(?:\s*코리아)?)\s*[,:]?\s*/u, "")
+    .replace(/(11월\s*)?(?:한은\s*)?기준금리(?:를|가|는)?\s*(?:연\s*)?3\.25%\s*인상/g, "$1기준금리 연 3.25% 상향")
+    .replace(/11월\s*(?:연\s*)?3\.25%\s*인상/g, "11월 기준금리 연 3.25% 상향")
     .replace(/↑/g, " 상승")
     .replace(/↓/g, " 하락")
     .replace(/%포인트/g, "%p")
@@ -410,6 +412,12 @@ export function compressBriefingBulletToBudget(
     .replace(/([가-힣])(\d+(?:\.\d+)?%)/g, "$1 $2")
     .replace(/([가-힣])해보시길/g, "$1해 보시길")
     .replace(/^예정처\s+(?!(?:는|가|의|에)\b)/u, "예정처는 ")
+    .replace(/(11월(?:\s*26일)?\s*(?:한은\s*)?)?기준금리(?:는|가|를)?\s*(?:연\s*)?3\.25%\s*인상/g, "$1기준금리 0.25%p 인상(연 3.25%)")
+    .replace(/11월\s*(?:연\s*)?3\.25%\s*인상/g, "11월 기준금리 0.25%p 인상(연 3.25%)")
+    .replace(
+      /((?:기업대출(?:금리)?|기준금리|국고채\s*\d+년물|회사채[^%\n]{0,10})(?:\(잠정\)|\s+잠정)?[은는이가]?\s*)(?!연\s)(\d+\.\d+%)(?!p|포인트)/g,
+      "$1연 $2",
+    )
     .replace(/([가-힣])해야/g, "$1해야")
     .replace(/\s+/g, " ")
     .trim();
@@ -438,8 +446,17 @@ export function compressBriefingBulletToBudget(
         .replace(/국회예산정책처(?:\([^)]*\))?(?=\s)/g, "예정처"),
     (t) =>
       t
+        .replace(/2027~2031년\s*5년간/g, "5년간")
+        .replace(/개정세법\s*전체\s*세수가/g, "개정세법으로 세수")
+        .replace(/세수가\s+/g, "세수 ")
+        .replace(/순증하고,?\s*종부세는/g, "순증, 종부세")
+        .replace(/증가할\s*것으로\s*추계했습니다/g, "증가를 추계했습니다"),
+    (t) =>
+      t
         .replace(/OECD\s*세입통계(?:\([^)]*\))?\s*(?:에서)?/g, "OECD 통계 ")
-        .replace(/OECD\s+에서/g, "OECD 통계에서"),
+        .replace(/OECD\s+에서/g, "OECD 통계에서")
+        .replace(/2024년\s*기준\s*OECD/g, "2024년 OECD")
+        .replace(/상속·증여세\s*비중은/g, "상속·증여세는"),
     (t) => t.replace(/(?:발표에\s*따르면|조사\s*결과|집계\s*결과|공식\s*통계\s*기준)\s*/g, ""),
     (t) => t.replace(/서울특별시\s*/g, "서울 "),
     (t) =>
@@ -455,7 +472,8 @@ export function compressBriefingBulletToBudget(
     (t) => t.replace(/수준을\s*유지했습니다\.?$/u, "수준입니다."),
     (t) => t.replace(/대비해\s+/g, "대비 ").replace(/기준으로\s+/g, "기준 "),
     (t) => t.replace(/보도에는\s+(.+)$/u, "보도에서 $1"),
-    (t) => t.replace(/임대동향조사에서\s*/g, "").replace(/공실률은\s+/g, "공실은 ").replace(/잠정\s+연\s+/g, "잠정 "),
+    (t) => t.replace(/임대동향조사에서\s*/g, "").replace(/공실률은\s+/g, "공실은 "),
+    (t) => t.replace(/로\s*(?:올랐|상승했|인상됐)습니다\.?$/u, "입니다.").replace(/기준금리는\s+/g, "기준금리 "),
     (t) => t.replace(/\s*(?:으로|로)\s*(?:집계|조사)됐습니다\.?$/u, "입니다."),
     (t) => t.replace(/한국부동산원의?\s+/g, "").replace(/예금은행의?\s+/g, "은행 "),
     (t) => t.replace(/,\s*11월\s*인상\s*전\s*수치입니다\.?$/u, "입니다."),

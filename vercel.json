@@ -165,39 +165,39 @@
       "schedule": "0 0 1,15,28 * *"
     },
     {
-      "path": "/api/cron/newsletter-ensemble-batch?cadence=daily&phase=all&regions=gbd,seongsu,seoul_all",
+      "path": "/api/cron/newsletter-ensemble-batch?cadence=daily&phase=all&regions=gbd,seongsu",
       "schedule": "0 22 * * *"
     },
     {
-      "path": "/api/cron/newsletter-ensemble-batch?cadence=daily&phase=ensembles&regions=ybd,mapo,songpa",
+      "path": "/api/cron/newsletter-ensemble-batch?cadence=daily&phase=ensembles&regions=seoul_all,ybd,mapo",
       "schedule": "8 22 * * *"
     },
     {
-      "path": "/api/cron/newsletter-ensemble-batch?cadence=daily&phase=ensembles&regions=bundang,cbd",
+      "path": "/api/cron/newsletter-ensemble-batch?cadence=daily&phase=ensembles&regions=songpa,bundang,cbd",
       "schedule": "16 22 * * *"
     },
     {
-      "path": "/api/cron/newsletter-ensemble-batch?cadence=weekly&phase=all&regions=ybd,mapo,seoul_all",
+      "path": "/api/cron/newsletter-ensemble-batch?cadence=weekly&phase=all&regions=ybd,mapo",
       "schedule": "30 22 * * 0"
     },
     {
-      "path": "/api/cron/newsletter-ensemble-batch?cadence=weekly&phase=ensembles&regions=gbd,seongsu,songpa",
+      "path": "/api/cron/newsletter-ensemble-batch?cadence=weekly&phase=ensembles&regions=seoul_all,gbd,seongsu",
       "schedule": "38 22 * * 0"
     },
     {
-      "path": "/api/cron/newsletter-ensemble-batch?cadence=weekly&phase=ensembles&regions=bundang,cbd",
+      "path": "/api/cron/newsletter-ensemble-batch?cadence=weekly&phase=ensembles&regions=songpa,bundang,cbd",
       "schedule": "46 22 * * 0"
     },
     {
-      "path": "/api/cron/newsletter-ensemble-batch?cadence=monthly&phase=all&regions=ybd,seongsu,seoul_all",
+      "path": "/api/cron/newsletter-ensemble-batch?cadence=monthly&phase=all&regions=ybd,seongsu",
       "schedule": "30 0 1,15,28 * *"
     },
     {
-      "path": "/api/cron/newsletter-ensemble-batch?cadence=monthly&phase=ensembles&regions=songpa,bundang,gbd",
+      "path": "/api/cron/newsletter-ensemble-batch?cadence=monthly&phase=ensembles&regions=seoul_all,songpa,bundang",
       "schedule": "38 0 1,15,28 * *"
     },
     {
-      "path": "/api/cron/newsletter-ensemble-batch?cadence=monthly&phase=ensembles&regions=mapo,cbd",
+      "path": "/api/cron/newsletter-ensemble-batch?cadence=monthly&phase=ensembles&regions=gbd,mapo,cbd",
       "schedule": "46 0 1,15,28 * *"
     }
   ]

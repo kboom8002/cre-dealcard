@@ -31,7 +31,11 @@ import {
   fitAdviceToRemainingBudget,
   fixInv07AssetTypeInText,
 } from "@/domain/magazine/r22-contracts";
-import { cleanV10Orthography, selectRegionAtoms } from "@/domain/magazine/v10-ensemble-batch";
+import {
+  cleanV10FactOrthography,
+  cleanV10Orthography,
+  selectRegionAtoms,
+} from "@/domain/magazine/v10-ensemble-batch";
 import { lintNewsletterRecordV2 } from "@/lib/qa/live-pipeline-v2-linter";
 import { hydrateMonthlyChartsFromRpcRows } from "@/domain/magazine/monthly-stats-hydration";
 import { MonthlyGlassStatCard } from "@/components/magazine/MonthlyGlassStatCard";
@@ -816,5 +820,38 @@ describe("CREDEAL v10.1 / R2.3 Whitebox Regression Gates (F02–F11, EG-01–EG-
     expect(bokBuyerChart.subtitle).toContain("출처 한국은행 ECOS");
     expect(bokBuyerChart.highlightMetric?.value).not.toContain("10월 기준금리");
     expect(bokBuyerChart.buyerImplication).toContain("운영비를 뺀 순임대수입으로 대출 이자를");
+
+    // 7) v10.2.2 월간 금리 '연' 단위 보존·'3.25% 인상' 수준/변동 교정·OECD 44자·NABO 64자·평어 과거형 교정
+    const rateCompressed = compressBriefingBulletToBudget(
+      "10월 기업대출 잠정 4.55%, 11월 기준금리는 3.25%로 올랐습니다.",
+      44,
+    );
+    expect(rateCompressed).toContain("연 4.55%");
+    expect(rateCompressed).toContain("연 3.25%");
+    expect(rateCompressed.length).toBeLessThanOrEqual(44);
+
+    const levelDistortionFixed = cleanV10Orthography("11월 기준금리 연 3.25% 인상 전 수치입니다.");
+    expect(levelDistortionFixed).toContain("0.25%p 인상(연 3.25%)");
+    expect(levelDistortionFixed).not.toMatch(/3\.25%\s*인상/);
+
+    const oecd42 = compressBriefingBulletToBudget(
+      "한국 총조세 대비 상속·증여세는 2024년 기준 OECD 38개국 중 1위입니다.",
+      44,
+    );
+    expect(oecd42.length).toBeLessThanOrEqual(44);
+    expect(oecd42).toContain("2024년");
+    expect(oecd42).toContain("OECD 38개국 중 1위");
+
+    const nabo61 = compressBriefingBulletToBudget(
+      "예정처는 개정세법으로 2027~2031년 5년간 세수가 11조 7,427억 원 순증하고 종부세는 약 10.5조 원 증가할 것으로 추계했습니다.",
+      64,
+    );
+    expect(nabo61.length).toBeLessThanOrEqual(64);
+    expect(nabo61).toContain("11조 7,427억 원 순증");
+    expect(nabo61).toContain("종부세 약 10.5조 원");
+
+    expect(
+      cleanV10FactOrthography("한국부동산원의 2026년 3분기 중대형 상가 공실률은 성수(뚝섬) 4.37%·서울 9.90%였다."),
+    ).toMatch(/9\.90%였습니다\.$/);
   });
 });
