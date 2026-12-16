@@ -70,9 +70,9 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
   const isAllVacantClosing = Boolean((input.data as any)?.isAllVacant);
   const step1Desc = isBlindClosing
     ? '담당 중개사에게 자료번호를 알려 관심을 표명하고 NDA 체결을 신청합니다'
-    : '담당 중개사에게 초기 관심 표명 및 상담 요청';
+    : '담당 중개사에게 관심을 표명하고 상담을 요청합니다';
   const step2Desc = isBlindClosing
-    ? '비밀유지계약 체결 후 소재지·임차인·공부 등 식별 정보와 세부 자료를 제공합니다'
+    ? '비밀유지계약 체결 후 소재지·공부 사본과 임대차 세부 내역을 제공합니다'
     : closingPosture === 'development'
       ? '비밀유지계약 체결 후 필지별 공부·토지이용계획확인서·신축 검토안·명도 현황 자료를 제공합니다'
       : closingPosture === 'owner_occupied'
@@ -83,7 +83,7 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
             ? '비밀유지계약 체결 후 층별 도면·설비 점검 이력·인근 임대 시세 자료를 제공합니다'
             : '비밀유지계약 체결 후 상세 임대차 계약서·재무 자료를 제공합니다';
   const step3Desc = isBlindClosing
-    ? '실사 후 의향서(LOI) 접수 시 세부 계약서와 권리관계 원본을 열람합니다'
+    ? '현장 실사로 건물 상태·설비를 확인한 뒤 의향서(LOI)를 제출합니다'
     : closingPosture === 'development'
       ? '필지 경계·접도·명도 현황과 인허가 여건 확인 후 의향서(LOI)를 제출합니다'
       : closingPosture === 'owner_occupied'
@@ -455,8 +455,8 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
       w: cw,
       h: 0.48,
       fontFace: KR,
-      fontSize: isComfort ? 10.2 : 9.5,
-      color: useLightClosing ? C.body : 'CBD5E1',
+      fontSize: isComfort ? 10.2 : 9.8,
+      color: useLightClosing ? C.body : 'E2E8F0',
       align: 'left',
       valign: 'middle',
       lineSpacingMultiple: 1.18,

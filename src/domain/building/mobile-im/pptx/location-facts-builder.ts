@@ -506,7 +506,7 @@ function selectMajorFacilityLabels(spots: any[]): string[] {
     const walkMin = dist > 0 ? walkMinutesOf(dist) : Math.max(1, Math.round(explicitWalk));
     const label =
       dist <= 0
-        ? (explicitWalk > 0 ? `${name} 도보 ${walkMin}분 내외` : name)
+        ? (explicitWalk > 0 ? `${name} 도보 ${walkMin}분 이내` : name)
         : dist <= 1200
           ? `${name} 도보 ${walkMin}분 (약 ${dist}m)`
           : `${name} (약 ${(dist / 1000).toFixed(1)}km)`;
@@ -707,7 +707,7 @@ export function buildBasicLocationRightData(
         : '';
     const transferTag = p.lines.length >= 2 ? ' 환승 역세권' : ' 역세권';
     bulletLines.push(
-      `• 철도 교통망: ${p.formattedName}${p.distanceM > 0 ? ` 도보 ${p.walkMinutes}분(${p.distanceM}m)` : p.walkMinutes > 0 ? ` 도보 ${p.walkMinutes}분 내외` : ''}${sec}${transferTag}`,
+      `• 철도 교통망: ${p.formattedName}${p.distanceM > 0 ? ` 도보 ${p.walkMinutes}분(${p.distanceM}m)` : p.walkMinutes > 0 ? ` 도보 ${p.walkMinutes}분 이내` : ''}${sec}${transferTag}`,
     );
   }
 

@@ -1525,6 +1525,7 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
     }
   }
 
+  if (input.watermarkText) L.watermark(s, input.watermarkText, false);
   L.foot(s, input.slideNum, input.docno);
   return { slide: s, warnings: [] };
 }

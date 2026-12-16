@@ -1893,9 +1893,9 @@ export function stat(
       x, y, w, h: 0,
       line: { color: lineCol, width: 0.55 },
     });
-    s.addShape('line', {
-      x, y, w: Math.min(w, 0.72), h: 0,
-      line: { color: C.brass, width: 1.8 },
+    s.addShape('rect', {
+      x, y: y - 0.008, w: Math.min(w, 0.72), h: 0.025,
+      fill: { color: C.brass },
     });
     s.addShape('line', {
       x, y: y + h, w, h: 0,

@@ -345,7 +345,9 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
     : [];
   const planBoxH = brokerPlan.length > 0 ? 0.34 + brokerPlan.length * 0.22 + 0.08 : 0;
   // v1.5 §9.1 각주: body.rentroll_checks 의 계산된 사실(V06·V07~V09)만 8pt 한 줄 — 있을 때만 하단 영역(SAFE_BOTTOM 이내)을 예약
+  const isOwnerOccupiedOnly = Boolean(data.isOwnerOccupiedOnly);
   const isNonLeasableTableRow = (r: any[]): boolean => {
+    if (isOwnerOccupiedOnly) return false;
     const labelStr = [r?.[1], r?.[2]].map((c: any) => String(c ?? '')).join(' ');
     if (!/(비임대|기계실|전기실|발전기실|주차장|공용부)/.test(labelStr)) return false;
     const depNum = parseFloat(String(r?.[5] ?? '').replace(/,/g, '').trim());
@@ -359,7 +361,26 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
   const preSummaryRows: any[][] = Array.isArray(data.fullTableRowsForSummary) ? data.fullTableRowsForSummary : tableRows;
   const preNonLeasable = preSummaryRows.filter((r: any) => Array.isArray(r) && isNonLeasableTableRow(r));
   let breakdownNote = '';
-  if (preNonLeasable.length > 0 && preSummaryRows.length > preNonLeasable.length) {
+  const unitSymPre = data.areaInputUnit === 'pyeong' ? '평' : '㎡';
+  const f2Pre = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  if (isOwnerOccupiedOnly && preSummaryRows.length > 0) {
+    const isBmt = (r: any[]) => /지하|^\s*B\d/i.test(String(r?.[0] ?? ''));
+    const groundA = preSummaryRows
+      .filter((r: any) => Array.isArray(r) && !isBmt(r))
+      .reduce((acc, r) => {
+        const a = numCell(r[3]);
+        return Number.isFinite(a) ? acc + a : acc;
+      }, 0);
+    const basementA = preSummaryRows
+      .filter((r: any) => Array.isArray(r) && isBmt(r))
+      .reduce((acc, r) => {
+        const a = numCell(r[3]);
+        return Number.isFinite(a) ? acc + a : acc;
+      }, 0);
+    if (groundA > 0 && basementA > 0) {
+      breakdownNote = `※ 지상층 사용면적 ${f2Pre(groundA)}${unitSymPre} + 지하층(주차·회의·기계실) ${f2Pre(basementA)}${unitSymPre} = 총 연면적 ${f2Pre(groundA + basementA)}${unitSymPre}`;
+    }
+  } else if (preNonLeasable.length > 0 && preSummaryRows.length > preNonLeasable.length) {
     const nonLeaseA = preNonLeasable.reduce((acc, r) => {
       const a = numCell(r[3]);
       return Number.isFinite(a) ? acc + a : acc;
@@ -371,9 +392,7 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
         return Number.isFinite(a) ? acc + a : acc;
       }, 0);
     if (nonLeaseA > 0 && leasedA > 0) {
-      const unitSym = data.areaInputUnit === 'pyeong' ? '평' : '㎡';
-      const f2 = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      breakdownNote = `※ 계약 임대면적 합계 ${f2(leasedA)}${unitSym} + 비임대 공용·설비 ${f2(nonLeaseA)}${unitSym} = 총 연면적 ${f2(leasedA + nonLeaseA)}${unitSym}`;
+      breakdownNote = `※ 계약 임대면적 합계 ${f2Pre(leasedA)}${unitSymPre} + 비임대 공용·설비 ${f2Pre(nonLeaseA)}${unitSymPre} = 총 연면적 ${f2Pre(leasedA + nonLeaseA)}${unitSymPre}`;
     }
   }
   const rawFactsNote = typeof data.rentrollFactsNote === 'string' ? data.rentrollFactsNote.trim() : '';
@@ -418,7 +437,7 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
     const firstRowStr = (rawRows[0] || []).map((c: any) => String(c || '').trim());
     const headerKeywords = ['층수', '면적', '임차인', '보증금', '월세', '계약종료', '관리비', '호실', '업종'];
     const headerMatches = firstRowStr.filter((cell: string) => headerKeywords.some(kw => cell.includes(kw)));
-    if (headerMatches.length >= 2) {
+    if (headerMatches.length >= 2 && !firstRowStr.some((c: string) => c.includes('비공개'))) {
       rawRows.shift();
     }
 
@@ -899,11 +918,16 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
       Array.isArray(data.fullTableRowsForColumns) && data.fullTableRowsForColumns.length > 0
         ? [...data.fullTableRowsForColumns, ...displayRows.filter((r: any) => isSummaryRowOf(r))]
         : rawRows;
-    const isOwnerOccupiedOnly = Boolean(data.isOwnerOccupiedOnly);
     const areaProj = projectBasicRentRollColumns(colSourceRows, areaUnit);
+    const blindAreaHeaderStr =
+      typeof data.blindAreaColumnHeader === 'string' && data.blindAreaColumnHeader.trim()
+        ? data.blindAreaColumnHeader.trim()
+        : '';
     const HEADERS = isOwnerOccupiedOnly
-      ? ['층', '용도 (대장 기준)', '점유 주체', `사용면적(${areaUnit === 'pyeong' ? '평' : '㎡'})`, '인도 조건']
-      : areaProj.headers;
+      ? ['층', '용도 (현황)', '점유 주체', `사용면적(${areaUnit === 'pyeong' ? '평' : '㎡'})`, '인도 조건']
+      : areaProj.headers.map((h, idx) =>
+          blindAreaHeaderStr && idx === 3 && /임대면적|계약면적|면적/.test(h) ? blindAreaHeaderStr : h,
+        );
 
     // 셀 문자열 확정 (숫자 열은 천 단위 구분 통일: 2490.3 → 2,490.3)
     const formatProjectedRow = (row: any[]): string[] =>
@@ -938,13 +962,13 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
               }
             }
             if (!isSummaryRowOf(row) && isNonLeasableTableRow(row)) {
-              if (ci === 1) return '—';
+              if (ci === 1) return '-';
               if (ci === 2) {
                 const cleanUse = text.replace(/\s*\(비임대[^)]*\)/g, '').trim();
-                return `${cleanUse || '기계실·주차장'} (비임대)`;
+                return `${cleanUse || '기계실·주차장'} (비임대·합계 제외)`;
               }
               if (ci === 3 || ci === 4) {
-                return text && text !== '-' ? `(${formatNumericCell(text)})` : '—';
+                return text && text !== '-' ? formatNumericCell(text) : '-';
               }
             }
             if (data.isBlindAreaRounded && text.startsWith('약 ')) return text;
@@ -1118,7 +1142,7 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
     // 단위 표기 (binder가 ㎡·만원으로 확정한 R2 표일 때만) — 좌측 공통 비고 상자(0~62% 폭)와 겹치지 않도록 우측 36% 폭에만 배치
     const captionFs = isComfort ? 9.6 : 8.5;
     const captionMinFs = isComfort ? 9.6 : 8.0;
-    if (isR2BinderTable) {
+    if (isR2BinderTable || Boolean(data.blindAreaColumnHeader)) {
       const rrCaptionText = isOwnerOccupiedOnly
         ? `면적 ${areaUnit === 'pyeong' ? '평' : '㎡'} 기준`
         : rentRollUnitCaption(areaUnit);
@@ -1138,7 +1162,11 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
     }
     // 전 호실 공통 비고(binder 가 열에서 분리) — 단위 표기 줄 왼쪽에 1회만 표기
     // 공통 비고가 없는 현행 렌트롤 표에서는 임대가능 호실 대비 공실률 요약(비수익형 포함)을 표시
-    const rawCommonNote = typeof data.commonNote === 'string' ? data.commonNote.trim() : '';
+    const rawCommonNoteRaw = typeof data.commonNote === 'string' ? data.commonNote.trim() : '';
+    const rawCommonNote =
+      isOwnerOccupiedOnly && /^(?:매도인\s*)?자가사용$/.test(rawCommonNoteRaw)
+        ? ''
+        : rawCommonNoteRaw;
     const slideTitleStr = String(data.title || data.kicker || '');
     const isExpectedSlide =
       hasAnyDiff || /기대수익률|안정화|예상/.test(slideTitleStr);

@@ -984,7 +984,7 @@ export function mergeSubwayLinesFromSpots(
       distanceM > 0
         ? `${formattedName} 도보 ${walkMinutes}분 (약 ${distanceM}m)`
         : walkMinutes > 0
-          ? `${formattedName} 도보 ${walkMinutes}분 내외`
+          ? `${formattedName} 도보 ${walkMinutes}분 이내`
           : formattedName;
 
     merged.push({

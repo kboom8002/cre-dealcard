@@ -122,9 +122,7 @@ export async function buildA14Gallery(input: ArchetypeInput): Promise<ArchetypeO
     });
     const isBlindFb = Boolean(input.data?.isBlind);
     slide.addText(
-      isBlindFb
-        ? 'NON-DISCLOSURE INSPECTION · 4대 실사 점검 항목'
-        : 'INSPECTION CHECKLIST · 4대 핵심 점검 항목',
+      'SITE INSPECTION CHECKLIST · 4대 실사 점검 항목',
       {
         x: fbMx + 0.30, y: panelY + 0.22, w: fbCw - 0.60, h: 0.24,
         fontFace: L.NUM, fontSize: 9.5, bold: true, color: C.brass, charSpacing: 1.4, margin: 0,

@@ -819,8 +819,10 @@ function bracketSqmRange(sqm: number, step = 10): string {
 function bracketPyeongLabel(sqm: number): string {
   const py = sqm * 0.3025;
   if (py < 150) {
-    const band = Math.floor(py / 10) * 10;
-    return `약 ${band}평대`;
+    const { lo: sqLo, hi: sqHi } = bracketSqmBounds(sqm);
+    const pyLo = Math.round(sqLo * 0.3025);
+    const pyHi = Math.max(pyLo + 1, Math.round(sqHi * 0.3025));
+    return `약 ${pyLo}~${pyHi}평`;
   }
   const lo = Math.floor(py / 10) * 10;
   return `약 ${lo}~${lo + 10}평`;
@@ -852,12 +854,18 @@ function bracketSqmBounds(sqm: number, step = 10): { lo: number; hi: number } {
   return { lo, hi };
 }
 
+function bracketYearDecadeLabel(yr: number): string {
+  if (!Number.isFinite(yr) || yr < 1900) return '';
+  const decade = Math.floor(yr / 10) * 10;
+  const half = yr % 10 >= 5 ? '후반' : '초반';
+  return `${decade}년대 ${half}`;
+}
+
 function bracketPyeongBounds(sqm: number): { label: string; minPy: number; maxPy: number } {
   const py = sqm * 0.3025;
   if (py < 150) {
-    const band = Math.floor(py / 10) * 10;
     const { lo: sqLo, hi: sqHi } = bracketSqmBounds(sqm);
-    return { label: `약 ${band}평대`, minPy: sqLo * 0.3025, maxPy: sqHi * 0.3025 };
+    return { label: bracketPyeongLabel(sqm), minPy: sqLo * 0.3025, maxPy: sqHi * 0.3025 };
   }
   const lo = Math.floor(py / 10) * 10;
   return { label: `약 ${lo}~${lo + 10}평`, minPy: lo, maxPy: lo + 10 };
@@ -892,6 +900,7 @@ function applyBlindAntiTriangulation(
   const ssotGfaSqm = Number(ssotMeta.total_gross_area_sqm ?? bldgMeta.total_area_sqm ?? 0) || 0;
   const ssotBcr = Number(ssotMeta.bcr_pct ?? bldgMeta.bcr_pct ?? 0) || 0;
   const ssotFar = Number(ssotMeta.far_pct ?? bldgMeta.far_pct ?? 0) || 0;
+  const ssotBuiltYear = Number(ssotMeta.completion_year ?? bldgMeta.built_year ?? 0) || 0;
 
   // 1) Cover
   const cov = asRecord(dataMap['cover']);
@@ -927,7 +936,7 @@ function applyBlindAntiTriangulation(
   const knownGfaSqm = ssotGfaSqm || initExtracted.gfaSqm;
   let knownBcrApprox = ssotBcr > 0 ? roundToNearestFive(ssotBcr) : 0;
   let knownFarApprox = ssotFar > 0 ? Math.round(ssotFar / 10) * 10 : 0;
-  if (bldg) {
+  if (bldg && !(bldg as any)._blindAntiTriangulated) {
     const left = asRecord(bldg.left);
     const rows = Array.isArray(left?.rows) ? (left.rows as KvRow[]) : [];
     if (left && rows.length > 0) {
@@ -958,12 +967,20 @@ function applyBlindAntiTriangulation(
           return [key, val];
         }
         if (/사용승인/.test(key)) {
+          if (val.includes('년대')) return [key, val];
           const yrMatch = val.match(/(\d{4})/);
-          const yr = yrMatch ? Number(yrMatch[1]) : 0;
-          const age = yr > 1900 ? Math.max(0, 2026 - yr) : 0;
-          return yr > 0
-            ? [key, `${yr}년${age > 0 ? ` (건축 후 약 ${age}년)` : ''}`]
-            : [key, val];
+          const yr = ssotBuiltYear || (yrMatch ? Number(yrMatch[1]) : 0);
+          const decadeLbl = bracketYearDecadeLabel(yr);
+          return decadeLbl ? [key, `${decadeLbl} 준공 (세부 연도 NDA 후 공개)`] : [key, val];
+        }
+        if (/층수/.test(key)) {
+          const abMatch = val.match(/지상\s*(\d+)\s*층/);
+          const ab = abMatch ? Number(abMatch[1]) : 0;
+          const hasBmt = /지하/.test(val);
+          if (ab > 0) {
+            return [key, `지상 ${ab}층 내외${hasBmt ? ' · 지하층 있음 (세부 층수 NDA 후 공개)' : ''}`];
+          }
+          return [key, val];
         }
         if (/주차/.test(key)) {
           const pMatch = val.match(/(\d+)\s*대/);
@@ -1006,7 +1023,7 @@ function applyBlindAntiTriangulation(
     return !/^(?:공실|비임대|기계실|주차장|공용부)$/.test(st);
   }).length;
   const sum = asRecord(dataMap['summary']);
-  if (sum) {
+  if (sum && !(sum as any)._blindAntiTriangulated) {
     if (Array.isArray(sum.metrics)) {
       sum.metrics = sum.metrics.map((m) => {
         const rec = asRecord(m);
@@ -1075,23 +1092,44 @@ function applyBlindAntiTriangulation(
           .replace(gSqmRe, gCombined)
           .replace(gPyRe, bracketPyeongLabel(knownGfaSqm));
       }
-      return out.replace(/\s*\([^)]*NDA 후[^)]*\)/g, '');
+      return out
+        .replace(/(\d{4})년\s*준공/g, (_m, yStr) => {
+          const dl = bracketYearDecadeLabel(Number(yStr));
+          return dl ? `${dl} 준공` : _m;
+        })
+        .replace(/지하\s*\d+층[·/]?\s*지상\s*(\d+)층(?:\s*규모의)?/g, (_m, aStr) => `지상 ${aStr}층 내외`)
+        .replace(/\s*\([^)]*NDA 후[^)]*\)/g, '');
     };
     if (typeof sum.leadSentence === 'string') {
       sum.leadSentence = scrubExactAreasInText(sum.leadSentence);
     }
     if (Array.isArray(sum.keyPoints)) {
-      const tenantScopeText =
-        leasedCountBlind > 0 && leasedCountBlind < 3
-          ? `${leasedCountBlind}개 호실이 임차 중인 임대수익형 자산으로, 임차인별 임대차 세부 내역 및 정밀 공부는 NDA 체결 후 제공합니다.`
-          : '다수 임차인 기반 임대수익형 자산으로, 정밀 공부·건축 제원·임대차 세부 내역은 NDA 체결 후 제공합니다.';
+      const blindCatchmentPt = (() => {
+        const stName = String(ssotMeta.station_name || '').trim();
+        const stWalk = Number(ssotMeta.station_walk_min || 0);
+        const locObj = asRecord(dataMap['location']) ?? asRecord(dataMap['commute']);
+        const locR = asRecord(locObj?.right);
+        const locRows = Array.isArray(locR?.rows) ? (locR.rows as KvRow[]) : [];
+        const hhRow = locRows.find(([k]) => /배후|상권/.test(String(k ?? '')));
+        const hhRaw = String(hhRow?.[1] ?? '').replace(/,/g, '');
+        const hhMatch = hhRaw.match(/아파트\s*(\d+)\s*세대/);
+        const hhNum = hhMatch ? Number(hhMatch[1]) : 0;
+        const hhBand = hhNum >= 500 ? `반경 1km 아파트 ${Math.floor(hhNum / 500) * 500 >= 1000 ? `${Math.floor(hhNum / 500) * 500}` : Math.floor(hhNum / 500) * 500}세대 이상` : '';
+        if (stName && stWalk > 0 && hhBand) {
+          return `역세권 · 배후 — ${stName} 도보 ${stWalk}분 이내 접근성과 ${hhBand.replace(/(\d{4})/, (m) => Number(m).toLocaleString('ko-KR'))} 배후 수요를 갖추고 있습니다.`;
+        }
+        return '역세권 · 수요 기반 — 대중교통 도보 접근성과 배후 주거·상업 수요를 기반으로 안정적 임차 운용이 가능합니다.';
+      })();
       sum.keyPoints = sum.keyPoints.map((pt) => {
         const s = String(pt ?? '');
         if (/^건축\s*규모\s*[—·:-]/.test(s)) {
-          return `임대 운용 · NDA 안내 — ${tenantScopeText}`;
+          return blindCatchmentPt;
         }
         return scrubExactAreasInText(s);
       });
+      sum.hasBrokerInput = true;
+      sum.brokerProvenanceNote =
+        '※ 블라인드 매각 원칙에 따라 임차인별 계약서 사본·정밀 공부·관리비 정산 내역은 NDA 체결 후 제공합니다.';
     }
     (sum as any)._blindAntiTriangulated = true;
   }
@@ -1127,8 +1165,13 @@ function applyBlindAntiTriangulation(
             return [key, parts.length > 0 ? parts.join(' · ') : '배후 상권 세부 현황은 NDA 후 제공'];
           }
           if (/주요시설|랜드마크/.test(key)) {
-            const cleanName = val.replace(/\s*\([^)]*NDA 후[^)]*\)/g, '').replace(/\s*도보\s*\d+분.*$/, '').trim() || '인근 주요 의료시설';
-            return [key, `${cleanName} 인접`];
+            const cleanName =
+              val
+                .replace(/\s*\([^)]*NDA 후[^)]*\)/g, '')
+                .replace(/\s*도보\s*\d+분.*$/, '')
+                .replace(/^인근\s+/, '')
+                .trim() || '주요 의료시설';
+            return [key, cleanName.endsWith('인접') ? cleanName : `${cleanName} 인접`];
           }
           return [key, val.replace(/\s*\([^)]*NDA 후[^)]*\)/g, '').trim() || val];
         });
@@ -1151,15 +1194,22 @@ function applyBlindAntiTriangulation(
             }
             return { ...g, basis: parts.length > 0 ? parts.join(' · ') : '상권 현황 비공개' };
           }
-          const basisClean = String(g.basis || '').replace(/\s*\([^)]*NDA 후[^)]*\)/g, '').trim();
-          return basisClean && basisClean !== g.basis ? { ...g, basis: basisClean } : g;
+          const basisClean = String(g.basis || '')
+            .replace(/\s*\([^)]*NDA 후[^)]*\)/g, '')
+            .replace(/도보\s*(\d+)분\s*내외/g, '도보 $1분 이내')
+            .trim();
+          const finalBasis =
+            g.key === 'walk' && /도보\s*\d+분$/.test(basisClean)
+              ? `${basisClean} 이내`
+              : basisClean;
+          return finalBasis && finalBasis !== g.basis ? { ...g, basis: finalBasis } : g;
         });
       }
     }
     (loc as any)._blindAntiTriangulated = true;
   }
 
-  // 5) Land (Slide 05)
+  // 5) Land (Slide 05) — buildBasicLandSlideData runs after pass 1 and resets overviewRows, so keep idempotent without _blindAntiTriangulated lock
   const land = asRecord(dataMap['land']);
   if (land) {
     if (Array.isArray(land.overviewRows)) {
@@ -1169,7 +1219,7 @@ function applyBlindAntiTriangulation(
         if (val.includes('~') || val.includes('평대')) return [k, v];
         if (/면적/.test(key)) {
           const sqm = knownLandSqm || extractFirstNumber(val);
-          return sqm > 0 ? [key, `${bracketSqmRange(sqm)} 구간 (${bracketPyeongLabel(sqm)} · 비식별)`] : [key, val];
+          return sqm > 0 ? [key, `${bracketPyeongLabel(sqm)} (${bracketSqmRange(sqm)})`] : [key, val];
         }
         return [k, v];
       });
@@ -1187,7 +1237,6 @@ function applyBlindAntiTriangulation(
         land.source = `${curSrc} (중개인 제공 항목 제외)`;
       }
     }
-    (land as any)._blindAntiTriangulated = true;
   }
 
   // 6) Rent Roll (Slide 06+)
@@ -1235,6 +1284,10 @@ function applyBlindAntiTriangulation(
       const sumRent = sourceRowsForSum.reduce((s: number, r) => s + extractFirstNumber(String(r[rentColIdx] ?? '')), 0);
       if (sumRent > 0) sec.blindTotalRentLabel = Math.round(sumRent).toLocaleString('en-US');
     }
+    if (maskIndividualUnitsDeeply) {
+      sec.summaryUnitCountLabel = `${dataRowCount}개 호실`;
+      sec.blindAreaColumnHeader = '연면적 구간(㎡)';
+    }
     const maskRowBlind = (r: unknown, rIdx: number): unknown => {
       if (!Array.isArray(r) || r.length < 4) return r;
       const copy = [...r];
@@ -1244,7 +1297,7 @@ function applyBlindAntiTriangulation(
         copy[0] = `임차 호실 ${rIdx + 1}`;
         copy[1] = '상호 비공개';
         if (copy.length >= 3 && String(copy[2] ?? '').trim() !== '-') {
-          copy[2] = '업종 비공개';
+          copy[2] = '용도 비공개';
         }
         for (const colIdx of effectiveAreaCols) {
           if (colIdx < copy.length) copy[colIdx] = '비공개';

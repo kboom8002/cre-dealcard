@@ -75,7 +75,7 @@ async function main(): Promise<void> {
   fs.mkdirSync(promptsDir, { recursive: true });
   fs.mkdirSync(inboxDir, { recursive: true });
 
-  const evaluatedBuild = `cre-im-v2-w8-${resolveGitShortSha()}`;
+  const evaluatedBuild = `cre-im-v2-w10-${resolveGitShortSha()}`;
 
   // 1) Contact Sheet 1: Full Story Deck (`IM-LIVE-01` PPTX slides, 960x540 cells)
   const im01Pngs = listSlidePngs(path.join(rendersRoot, 'IM-LIVE-01'), 'pptx-s');
@@ -119,8 +119,10 @@ async function main(): Promise<void> {
     ['IM-LIVE-06', 1], // sovereign_dark_prestige dark summary
     ['IM-LIVE-08__swiss_minimal_modern', 1], // swiss minimal hairline summary
     ['IM-LIVE-08__editorial_monograph', 0], // editorial monograph cover
+    ['IM-LIVE-04', 1], // editorial monograph operating summary
     ['IM-LIVE-05', 5], // deal_sheet_compact A26 market comps
     ['IM-LIVE-08', 5], // 18-row rent roll page 1
+    ['IM-LIVE-08', 6], // 18-row rent roll page 2
     ['IM-LIVE-01', 6], // yield formula & sensitivity
   ];
   const parityCells: Array<{ pngPath: string }> = [];

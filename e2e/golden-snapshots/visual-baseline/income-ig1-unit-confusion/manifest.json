@@ -1,23 +1,20 @@
 {
   "version": 1,
   "name": "income-ig1-unit-confusion",
-  "approvedAt": "2026-10-28T12:52:13.014Z",
+  "approvedAt": "2026-12-16T10:00:38.708Z",
   "fingerprint": {
     "renderer": "LibreOffice 26.2 (cd7284b4c)",
     "pdfEngine": "PyMuPDF 1.26.1",
     "os": "win32",
     "width": 960,
     "fonts": [
-      "Arial-BoldMT",
-      "ArialMT",
-      "Calibri-Bold",
+      "Inter-Bold",
+      "Inter-Regular",
       "MS-Gothic",
-      "MalgunGothic",
-      "MalgunGothicBold",
-      "NotoSansCJKkr-Bold",
       "NotoSansCJKkr-Regular",
       "OpenSymbol",
-      "SegoeUIEmoji"
+      "Pretendard-Bold",
+      "Pretendard-Regular"
     ]
   },
   "slides": [

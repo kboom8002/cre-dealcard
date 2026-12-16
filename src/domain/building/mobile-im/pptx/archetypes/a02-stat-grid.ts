@@ -794,6 +794,15 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
           { h: mCardH, ...(i === 0 ? { fill: 'FBF6EC', lineCol: C.brass } : {}) },
         );
       });
+      if (hasBrokerInput) {
+        const provNote = typeof input.data.brokerProvenanceNote === 'string' && input.data.brokerProvenanceNote.trim()
+          ? input.data.brokerProvenanceNote.trim()
+          : '● 중개인입력 · 일부 지표(시세 비교·임차 경과연수·전환 가정)는 중개인 제공 자료를 포함합니다.';
+        slide.addText(provNote, {
+          x: mx, y: 6.38, w: cw, h: 0.22,
+          color: C.mute, fontFace: KR, fontSize: 8.5, margin: 0, valign: 'middle',
+        });
+      }
       if (input.watermarkText) L.watermark(slide, input.watermarkText, false);
       L.foot(slide, input.slideNum, input.docno);
       return { slide, warnings };

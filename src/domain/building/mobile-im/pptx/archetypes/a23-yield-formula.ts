@@ -679,14 +679,14 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
     const chartY = cardY;
     const chartH = cardH;
     const askPerLandPy = landAreaSqm > 0 && askingPrice > 0 ? (askingPrice / landAreaSqm) * SQM_RATIO : 0;
-    const landUnitLine = askPerLandPy > 0 ? `대지 평당 매매가 ${fmtPyeongPrice(askPerLandPy)} 기준 · ` : '';
+    const landUnitLine = askPerLandPy > 0 ? `토지 평당가 ${fmtPyeongPrice(askPerLandPy)} 기준 · ` : '';
     L.fallbackCard(slide, rightX, chartY, rightW, chartH, {
       badge: '단가 기준',
       badgeKind: 'brass',
       title: '임대 구성 및 실사 확인 항목',
-      leadText: `${landUnitLine}개별공시지가 추이 및 인근 거래사례는 실사 단계에서 제공해 드립니다.`,
+      leadText: `${landUnitLine}개별공시지가 추이 및 인근 거래사례는 실사 단계에서 제공합니다.`,
       checklist: [
-        '임대 개시 시점·무상임대(RF)·시설비(TI)·공실 유지비 실사 확인',
+        '임대 개시 시점·렌트프리(무상 임대 기간)·임차인 시설 지원금(TI)·공실 유지비 실사 확인',
         '인근 유사 연식·규모 자산의 임대 시세 반영 기대수익률 별도 산출',
       ],
       icon: 'chart',
@@ -732,7 +732,7 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
       line: { color: roneBadgeColor, width: 0.55 },
       rectRadius: 0.04,
     });
-    slide.addText(hasRoneSeries ? '한국부동산원 R-ONE' : '공공 통계 기준', {
+    slide.addText(hasRoneSeries ? '한국부동산원 R-ONE' : '공시지가: 공공통계', {
       x: rightX + rightW - 1.68, y: chartY + 0.11, w: 1.48, h: isComfort ? 0.25 : 0.22,
       color: roneBadgeColor, fontFace: KR, fontSize: isComfort ? 9.6 : 8.0, bold: true,
       align: 'center', valign: 'middle', shrinkText: true, margin: 0,
@@ -750,7 +750,7 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
 
     const kpiStripCells: Array<{ label: string; value: string; accent: boolean }> = [
       {
-        label: '대지 평당 매매가',
+        label: '대지 평당 매매가 (희망가)',
         value: blindLandDisp || (askingPerLandPyeong > 0 ? fmtPyeongPrice(askingPerLandPyeong) : '대지면적 확인 중'),
         accent: false,
       },
@@ -896,18 +896,18 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
         fontFace: KR, fontSize: bandSubFs, bold: false, color: C.body, valign: 'middle', shrinkText: true, margin: 0,
       });
     } else {
-      slide.addText('월간 현금흐름 · 임대 운용 핵심', {
-        x: mx + 0.20, y: bandY + 0.09, w: leftBoxW - 0.24, h: 0.24,
-        fontFace: KR, fontSize: 10.2, bold: true, color: C.ink2, valign: 'middle', shrinkText: true, margin: 0,
-      });
       const vacNum = Number(d.vacancyPct ?? 0);
       const leasedUnits = Number(d.leasedUnitCount ?? 0);
       const isFullyVacant = vacNum >= 100 || (monthlyRentMan <= 0 && leasedUnits === 0 && vacNum > 0);
+      slide.addText(isFullyVacant ? '공실 보유비용 · 신규 임대 검토' : '월간 현금흐름 · 임대 운용 핵심', {
+        x: mx + 0.20, y: bandY + 0.09, w: leftBoxW - 0.24, h: 0.24,
+        fontFace: KR, fontSize: 10.2, bold: true, color: C.ink2, valign: 'middle', shrinkText: true, margin: 0,
+      });
       const cashHeadline =
         monthlyRentMan > 0
           ? `월 임대료 ${monthlyRentMan.toLocaleString('ko-KR')}만 원 (현행 계약 기준)`
           : isFullyVacant
-            ? '전 층 공실 (신규 임대 구성 대상)'
+            ? `신규 임차 구성 대상 (${vacantCountInit > 0 ? `${vacantCountInit}개 호실` : '미임대'})`
             : leasedUnits > 0
               ? `현행 ${leasedUnits}개 호실 임차 중 · 상세 임대료 실사 확인`
               : '사옥 실사용 · 신규 임대 구성 협의 가능';
@@ -916,10 +916,10 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
           ? '잔여 공실 호실 신규 임대 완료 시 추가 현금흐름·수익률 상승 여력 보유'
           : monthlyRentMan > 0
             ? (netInvestment > 0 && annualRent > 0 && numCapRate > 0
-                ? `연 ${(annualRent / 1e8).toFixed(2)}억 원 ÷ 보증금 차감 매입가 ${(netInvestment / 1e8).toFixed(1)}억 원 = ${numCapRate.toFixed(2)}% (운영비·제세 차감 전)`
+                ? `연 ${(annualRent / 1e8).toFixed(2)}억 원 ÷ 보증금 차감 매입가 ${(netInvestment / 1e8).toFixed(1)}억 원 = ${numCapRate.toFixed(2)}% · 운영비·제세 차감 전`
                 : '승계 보증금 차감 매입가 기준 현행 임대수익 구조')
             : isFullyVacant
-              ? '신규 임대 검토: 층별 적정 임대료·임대 소요기간·무상임대·시설비 검토'
+              ? '신규 임대 검토: 층별 적정 임대료·소요기간·렌트프리·시설비 지원 조건 검토'
               : '현 임대차 승계 및 실사 확인 후 운용 계획 검토';
       slide.addText(cashHeadline, {
         x: mx + 0.20, y: bandY + 0.34, w: leftBoxW - 0.24, h: 0.28,
@@ -973,7 +973,7 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
       const depEokBand = totalDeposit > 0 ? `${(totalDeposit / 1e8).toFixed(1)}억` : '0억';
       const netEokBand = netInvestment > 0 ? `${(netInvestment / 1e8).toFixed(1)}억 원` : '-';
       const fallbackHeadline = isNoIncomeNoDeposit
-        ? '임대 개시 시점·공실 유지비 및 인근 임대 시세 비교'
+        ? '임대 개시 시점·공실 유지비 부담 및 인근 임대 시세 비교'
         : `초기 지급액 ${netEokBand} (매매가 ${askEokBand} − 보증금 ${depEokBand})`;
       const fallbackSub = isNoIncomeNoDeposit
         ? (askingPrice > 0

@@ -136,7 +136,8 @@ function build18RowIncomeRentRoll() {
     '일반오피스',
   ];
   return floors.map((floor, idx) => {
-    const areaSqm = idx % 3 === 0 ? 155.0 : idx % 2 === 0 ? 112.0 : 88.0;
+    const isSplitFloor = /A$|B$/.test(floor);
+    const areaSqm = floor === '지하 1층' ? 155.0 : isSplitFloor ? 82.5 : floor === '12층' ? 160.0 : 165.0;
     const exclusiveSqm = Number((areaSqm * 0.78).toFixed(1));
     const depManwon = idx === 1 || idx === 2 ? 10000 : 5000;
     const rentManwon = idx === 1 || idx === 2 ? 650 : 260 + (idx % 4) * 20;
@@ -523,7 +524,7 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
         use: 'office',
         targetScalePyeong: 780,
         maxFAR: 320,
-        far_basis: '사업성 검토 가정(조례 상한 가정 준주거 400%×60% + 제2종 200%×40% = 320% · 법정 허용치·합필·허용 용도 인허가 미확정)',
+        far_basis: '사업성 가정(준주거 400%×60% + 2종 200%×40% · 인허가 미확정)',
         existing_occupancy: '기존 건물(1998년 준공) 임대차·명도 현황 NDA 후 확인',
       },
       ssot_summary: {
@@ -588,7 +589,7 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
       address: '샘플특별시 한빛구 문화예술거리 일대',
       lat: 37.55,
       lng: 126.98,
-      asset_type: '숙박시설(스테이)',
+      asset_type: '일반숙박시설(숙박업 신고)',
       investment_posture: 'operating',
       asking_price_manwon: 1_480_000,
       land_area_sqm: 390.0,
@@ -952,7 +953,7 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
       stationLine: '3호선',
       walkMinutes: 5,
       distanceM: 0,
-      facilityName: '인근 주요 의료시설',
+      facilityName: '주요 의료시설',
       facilityDistanceM: 0,
       facilityWalkMinutes: 7,
       officialLimits: false,
@@ -1020,7 +1021,7 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
         posture: 'income',
       },
       landUseConfirm: {
-        nationalLaw: '도시지역, 제2종일반주거지역, 도로(접함)',
+        nationalLaw: '도시지역, 제2종일반주거지역, 도로(접함) (세부 지구단위계획 지정 여부는 NDA 후 공부 원문 확인)',
         otherLaws: '다른 법령 지정 여부는 본 자료에서 미조회 — 실사 및 공적장부 원문 대조 필요 (하단 중개인 제공 규제 참조)',
         article9_4: null,
       },
@@ -1032,14 +1033,14 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
         regulatory_notes: [
           {
             kind: 'district_plan',
-            title: '지구단위계획구역 포함 가능성 (중개인 제공 · 공부 미대조)',
+            title: '지구단위계획구역 세부 규제 확인 예정 (중개인 제공 · 고시문 대조 전)',
             detail: '해당 구역 지정 여부 및 건축 제한 사항은 NDA 체결 후 관할기관 고시문 원문 확인 예정.',
             basis: '중개인 제공 · 관할기관 고시문 대조 전',
           },
           {
             kind: 'other',
-            title: '전면 도로 차량 진출입 여건 확인 예정',
-            detail: '주간 화물·차량 진출입 제한 및 협의 필요 여부는 관할기관 고시 및 실사 시 확인 예정.',
+            title: '전면 도로 이용 조건 확인 예정',
+            detail: '전면 도로 이용 조건 및 관할기관 고시 사항은 NDA 체결 후 원문 확인 예정.',
             basis: '중개인 제공 · 공적장부 대조 전',
           },
         ],
@@ -1134,7 +1135,7 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
           use_apr_day: '2022.04.18',
           floors_above: 12,
           floors_below: 2,
-          bcr_pct: 58.2,
+          bcr_pct: 36.8,
           far_pct: 352.7,
           parking_spaces: 22,
           elevators: 2,
@@ -1198,7 +1199,7 @@ export function buildSyntheticMobileImInput(
     posture: seed.posture,
     grade: 'A',
     releaseTier: 'fact_om',
-    docno: `IM-${seed.caseId.replace(/[^A-Z0-9]/g, '')}`,
+    docno: seed.caseId.toUpperCase(),
     doc: {
       title: seed.titleKo,
       body,

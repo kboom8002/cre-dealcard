@@ -164,10 +164,10 @@ function buildDeterministicThreeToneSamples(seed: ImV2HoldoutCaseSpec): Record<'
       `${b.address} 소재 ${b.asset_type} 자산으로, 토지이용계획확인서상 ${b.zoning}이며 건축물대장 기준 대지 ${landFmt}㎡ · 연면적 ${gfaFmt}㎡입니다.`,
     ),
     balanced: sanitizeImCopyLexicon(
-      `${b.address}에 위치한 ${b.asset_type} 자산(매매 희망가 ${eok}억 원)으로, 보증금 ${depEok}억 원 차감 매입가 ${netBuyEok}억 원 기준 현행 임대수익률 ${yieldPct.toFixed(2)}%(연 ${annEok}억 원)를 기록하고 있습니다.`,
+      `${b.address}에 위치한 ${b.asset_type} 자산(매매 희망가 ${eok}억 원)으로, 보증금 ${depEok}억 원 차감 매입가 ${netBuyEok}억 원 기준 현행 임대수익률은 ${yieldPct.toFixed(2)}%(연 임대료 ${annEok}억 원 · 운영비 차감 전)입니다.`,
     ),
     aggressive: sanitizeImCopyLexicon(
-      `${stLabel} 거리·${b.zoning} 자산으로, ${activeLeases.length}개 호실 모두(보증금 ${depEok}억 원·월 ${rentFmt}만 원) 현행 계약을 승계한 후 임대차 갱신 시 상가건물 임대차보호법 적용 여부(환산보증금 기준)를 호실별로 확인한 뒤, 적용 범위 안에서 임대 조건 재협의를 검토할 수 있습니다.`,
+      `${stLabel} 거리·${b.zoning} 자산으로, ${activeLeases.length}개 호실(보증금 ${depEok}억 원·월 ${rentFmt}만 원) 현행 계약을 승계하며 갱신 시 주변 시세 기준 차임 협의를 검토할 수 있습니다(환산보증금 초과 호실은 5% 증액 상한 비적용·계약갱신요구권·대항력 별도 법률 검토).`,
     ),
   };
 }

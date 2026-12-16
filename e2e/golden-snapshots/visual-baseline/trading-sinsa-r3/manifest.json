@@ -1,21 +1,20 @@
 {
   "version": 1,
   "name": "trading-sinsa-r3",
-  "approvedAt": "2026-11-18T11:25:32.082Z",
+  "approvedAt": "2026-12-16T10:00:40.025Z",
   "fingerprint": {
     "renderer": "LibreOffice 26.2 (cd7284b4c)",
     "pdfEngine": "PyMuPDF 1.26.1",
     "os": "win32",
     "width": 960,
     "fonts": [
-      "Arial-BoldMT",
+      "Inter-Bold",
+      "Inter-Regular",
       "MS-Gothic",
-      "MalgunGothic",
-      "MalgunGothicBold",
-      "NotoSansCJKkr-Bold",
       "NotoSansCJKkr-Regular",
       "OpenSymbol",
-      "SegoeUIEmoji"
+      "Pretendard-Bold",
+      "Pretendard-Regular"
     ]
   },
   "slides": [

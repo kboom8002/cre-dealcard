@@ -262,9 +262,9 @@ export function pointPriceVsComps(f: SummaryFacts): string | null {
     : undefined;
   const yrs = f.landPriceYears && f.landPriceYears >= 2 ? `${f.landPriceYears}년간 ` : '';
   if (cagr != null && f.posture !== 'trading') {
-    return `가격 수준 — 토지평당 약 ${subjStr}으로 ${pvc.compsKindLabel}(${avgStr}) 대비 ${discStr} 낮고, 공시지가는 ${yrs}연 ${cagr}% 상승했습니다.`;
+    return `가격 수준 — 토지 평당가는 ${subjStr}으로 ${pvc.compsKindLabel}(${avgStr}) 대비 ${discStr} 낮고, 공시지가는 ${yrs}연 ${cagr}% 상승했습니다.`;
   }
-  return `가격 수준 — 토지평당 약 ${subjStr}으로 중개인 제공 ${pvc.compsKindLabel}(${avgStr}, 미검증) 대비 ${discStr} 낮은 수준입니다.`;
+  return `가격 수준 — 토지 평당가는 ${subjStr}으로 중개인 제공 ${pvc.compsKindLabel}(${avgStr}, 미검증) 대비 ${discStr} 낮은 수준입니다.`;
 }
 
 /**
@@ -323,11 +323,11 @@ function pointLocation(f: SummaryFacts): string | null {
   if (!st) return null;
   const hasDist = Boolean(f.stationDistanceM && f.stationDistanceM > 0);
   const walk = f.stationWalkMin && f.stationWalkMin > 0
-    ? (hasDist ? ` 도보 ${Math.round(f.stationWalkMin)}분` : ` 도보 ${Math.round(f.stationWalkMin)}분 내외`)
+    ? (hasDist ? ` 도보 ${Math.round(f.stationWalkMin)}분` : ` 도보 ${Math.round(f.stationWalkMin)}분 이내`)
     : '';
   const dist = hasDist ? `(약 ${fmtInt(f.stationDistanceM!)}m)` : '';
   const road = normalizeRoadClause(f.roadCondition);
-  return `역세권 입지 — ${st}${walk}${dist} 거리이며${road}.`;
+  return `역세권 입지 — ${st}${walk}${dist} 이내이며${road}.`;
 }
 
 function pointHotelOperating(f: SummaryFacts): string | null {
@@ -337,7 +337,7 @@ function pointHotelOperating(f: SummaryFacts): string | null {
   const gopBil = h.annualGopKrw && h.annualGopKrw > 0 ? (h.annualGopKrw / 1e8).toFixed(1) : '';
   const opPrefix = h.operatorName ? `${h.operatorName}가 위탁 운영 중이며, ` : '';
   if (revBil && gopBil && h.gopMarginPct != null && Number.isFinite(h.gopMarginPct)) {
-    return `운영 실적 — ${opPrefix}365일 객실 매출 환산(약 ${revBil}억 원) 기준 영업이익률 ${h.gopMarginPct}% 적용 시 환산 영업이익 약 ${gopBil}억 원 수준입니다(운영사 제공 · 미검증).`;
+    return `운영 실적 — ${opPrefix}제시 ADR·가동률 기준 365일 환산 연 객실 매출은 약 ${revBil}억 원(추정)입니다. 제시 영업이익률 ${h.gopMarginPct}%(수수료 차감 여부 실사 확인) 적용 시 영업이익은 약 ${gopBil}억 원으로 추산됩니다.`;
   }
   const parts: string[] = [];
   if (h.revparKrw && h.revparKrw > 0) parts.push(`RevPAR(가용객실당 매출) ${fmtInt(h.revparKrw)}원`);
@@ -374,7 +374,7 @@ function pointLease(f: SummaryFacts): string | null {
     occ = `${l.totalUnits}개 호실 중 ${l.leasedUnits}개 임차 중${parts.length ? `(${parts.join('·')})` : ''}`;
   }
   if (l.leasedUnits <= 0 && owner === 0) {
-    return `임대 현황 — 현재 ${withRoParticle(occ)} 임대수입이 없으며, 매수 후 신규 임대 구성을 설계할 수 있습니다.`;
+    return `임대 현황 — 현재 ${withRoParticle(occ)} 신규 임차인 구성을 계획할 수 있습니다(임대 개시 전 공실 유지비 별도).`;
   }
   if (l.leasedUnits <= 0) {
     return `임대 현황 — ${withRoParticle(occ)}, 인계 조건에 따라 입주·임대 구조를 설계할 수 있습니다.`;
@@ -404,13 +404,17 @@ function pointLand(f: SummaryFacts): string | null {
       f.landPriceYears && f.landPriceYears >= 1
         ? `최근 ${f.landPriceYears}년간 `
         : '';
+    const parcelCagrPrefix =
+      f.posture === 'development' && f.parcelCount && f.parcelCount > 1
+        ? `${f.parcelCount}필지 면적 가중평균 기준 `
+        : '';
     return landPart
-      ? `토지 가치 — ${landPart}로, 개별공시지가가 ${yrs}연평균 ${cagrStr}% 상승했습니다.`
-      : `토지 가치 — 개별공시지가가 ${yrs}연평균 ${cagrStr}% 상승했습니다.`;
+      ? `토지 현황 — ${landPart}이며, ${parcelCagrPrefix}개별공시지가는 ${yrs}연평균 ${cagrStr}% 상승했습니다.`
+      : `토지 현황 — ${parcelCagrPrefix}개별공시지가는 ${yrs}연평균 ${cagrStr}% 상승했습니다.`;
   }
   if (!landPart) return null;
   if (f.bcrPct && f.bcrPct > 0 && f.farPct && f.farPct > 0) {
-    return `토지 여건 — ${landPart}에 건축물대장 기준 현황 건폐율 ${fmtArea1(f.bcrPct)}% · 용적률 ${fmtArea1(f.farPct)}%가 적용되어 있습니다.`;
+    return `토지 여건 — ${landPart}에 건축물대장 기준 현황 건폐율 ${fmtArea1(f.bcrPct)}% · 용적률 ${fmtArea1(f.farPct)}% 건물이 들어서 있습니다.`;
   }
   return `토지 여건 — ${landPart} 규모로 공급되는 자산입니다.`;
 }
@@ -426,7 +430,9 @@ function pointSpace(f: SummaryFacts): string | null {
   const fl = floorsLabel(f);
   const gfa = f.gfaSqm && f.gfaSqm > 0 ? `연면적 ${fmtArea1(f.gfaSqm)}㎡` : '';
   if (!fl && !gfa) return null;
-  return '사옥 공간 — 전 층 매도인 자가사용 중이며, 매수자 입주 일정에 맞춰 인도 시기를 협의할 수 있습니다.';
+  const specSummary = [gfa, fl].filter(Boolean).join(' · ');
+  const spaceLead = specSummary ? `${specSummary} 규모 전 층을 ` : '전 층을 ';
+  return `사옥 공간 — ${spaceLead}매도인이 단독 사용 중이며, 매수자 입주 일정에 맞춰 인도 시기를 협의할 수 있습니다.`;
 }
 
 function pointBuildingScale(f: SummaryFacts): string | null {
@@ -445,13 +451,13 @@ function pointDevPlan(f: SummaryFacts): string | null {
   const maxFar = f.devMaxFarPct && f.devMaxFarPct > 0 ? `검토 용적률 약 ${fmtInt(f.devMaxFarPct)}%` : '';
   if (!scalePy && !maxFar) return null;
   const firstClause = maxFar && scalePy
-    ? `${maxFar}(조례 상한 가정·인허가 미확정) 적용 시 ${scalePy} 규모의 신축을 검토할 수 있습니다.`
+    ? `${maxFar}(사업성 가정·인허가 미확정) 적용 시 ${scalePy} 규모의 신축을 검토할 수 있습니다.`
     : maxFar
-      ? `${maxFar}(조례 상한 가정·인허가 미확정) 기준의 신축 개발을 검토할 수 있습니다.`
+      ? `${maxFar}(사업성 가정·인허가 미확정) 기준의 신축 개발을 검토할 수 있습니다.`
       : `${scalePy} 규모의 신축을 검토할 수 있습니다.`;
   const secondClause = f.parcelCount && f.parcelCount > 1
-    ? `${f.parcelCount}필지 합필 가능 여부와 허용 용도·기존 건물 명도 조건은 인허가 및 실사에서 확인합니다.`
-    : '허용 용도 및 기존 건물 명도 조건은 인허가 및 실사에서 확인합니다.';
+    ? '필지 합필과 허용 용도·명도 조건은 인허가 및 실사에서 확인합니다.'
+    : '허용 용도 및 명도 조건은 인허가 및 실사에서 확인합니다.';
   return `개발 규모 — ${firstClause} ${secondClause}`;
 }
 

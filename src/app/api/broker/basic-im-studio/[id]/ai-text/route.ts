@@ -155,36 +155,42 @@ function buildDeterministicRefinement(
     );
   }
 
+  const yieldBaseQual = yieldBase
+    ? yieldBase.includes('운영비')
+      ? yieldBase
+      : `${yieldBase}(운영비 차감 전)`
+    : '';
+
   if (fieldKey === 'investmentPoint3') {
     const vacancySignal = pickStr(overrides.vacancySignal);
     if (tone === 'conservative') {
       return finalize(
-        `${ask ? `매매 희망가 ${ask} 기준 ` : ''}${yieldBase ? `현행 임대수익률 ${yieldBase}` : '현행 임대차 계약 구조'}를 유지하고 있으며, ${vacancySignal ? `임대 현황(${vacancySignal}) 및 ` : ''}만기 도래 호실의 재계약 조건에 따라 안정적인 현금흐름 관리가 가능합니다.`,
+        `${ask ? `매매 희망가 ${ask} 기준 ` : ''}${yieldBaseQual ? `현행 임대수익률 ${yieldBaseQual}` : '현행 임대차 계약 구조'}를 유지하고 있으며, ${vacancySignal ? `임대 현황(${vacancySignal}) 및 ` : ''}만기 도래 호실의 재계약 조건에 따라 안정적인 현금흐름 관리가 가능합니다.`,
       );
     }
     if (tone === 'aggressive') {
       return finalize(
-        `${yieldBase ? `현행 수익률 ${yieldBase}에서 ` : ''}${vacancySignal ? `임대차 재편(${vacancySignal}) 및 ` : ''}공실 해소·저평가 호실 재구조화(Re-tenanting) 실행 시 ${yieldStab ? `안정화 수익률 ${yieldStab}까지 개선 여력이 확보되며, ` : '임대수익 개선 여력이 확보되며, '}${ask ? `매매가(${ask}) 대비 ` : ''}단계적인 자산가치 제고가 기대됩니다.`,
+        `${yieldBaseQual ? `현행 수익률 ${yieldBaseQual}에서 ` : ''}${vacancySignal ? `임대차 재편(${vacancySignal}) 및 ` : ''}공실 해소·저평가 호실 재구조화(Re-tenanting) 실행 시 ${yieldStab ? `안정화 수익률 ${yieldStab}까지 개선 여력이 확보되며, ` : '임대수익 개선 여력이 확보되며, '}${ask ? `매매가(${ask}) 대비 ` : ''}단계적인 자산가치 제고가 기대됩니다.`,
       );
     }
     return finalize(
-      `${ask ? `매매 희망가 ${ask} 대비 ` : ''}${yieldBase ? `현행 ${yieldBase}의 안정적 임대수익` : '안정적 임대수익 기반'}을 확보하고 있으며, ${vacancySignal ? `${vacancySignal} 관리 및 ` : ''}임대차 최적화를 통해 ${yieldStab ? `목표 수익률 ${yieldStab} 달성이` : '추가 수익성 제고가'} 기대됩니다.`,
+      `${ask ? `매매 희망가 ${ask} 대비 ` : ''}${yieldBaseQual ? `현행 ${yieldBaseQual}의 안정적 임대수익` : '안정적 임대수익 기반'}을 확보하고 있으며, ${vacancySignal ? `${vacancySignal} 관리 및 ` : ''}임대차 최적화를 통해 ${yieldStab ? `목표 수익률 ${yieldStab} 달성이` : '추가 수익성 제고가'} 기대됩니다.`,
     );
   }
 
   if (dataKey === 'highlights' || fieldKey === 'leadSentence' || fieldKey === 'keyInvestmentPoint') {
     if (tone === 'conservative') {
       return finalize(
-        `${addr} 소재 근린생활·업무시설 자산으로, 공적장부 기준 ${zoning}${landArea ? ` · 대지 ${landArea}` : ''}${grossArea ? ` · 연면적 ${grossArea}` : ''} 제원을 갖추고 있습니다.${yieldBase ? ` 현행 임대차 계약 기준 연 수익률은 ${yieldBase}입니다.` : ''}`,
+        `${addr} 소재 근린생활·업무시설 자산으로, 공적장부 기준 ${zoning}${landArea ? ` · 대지 ${landArea}` : ''}${grossArea ? ` · 연면적 ${grossArea}` : ''} 제원을 갖추고 있습니다.${yieldBaseQual ? ` 현행 임대차 계약 기준 연 수익률은 ${yieldBaseQual}입니다.` : ''}`,
       );
     }
     if (tone === 'aggressive') {
       return finalize(
-        `${transit} 역세권 입지와 ${zoning}의 핵심 입지 요건을 갖춘 수익형 빌딩입니다.${yieldBase ? ` 현행 ${yieldBase}의 안정적 현금흐름에 더해` : ''}${yieldStab ? ` 리테넌팅 및 임대차 재구조화 시 ${yieldStab}까지 수익률 개선이 예상됩니다.` : ' 안정적 임차 재편을 통한 중장기 자산가치 제고가 기대됩니다.'}`,
+        `${transit} 역세권 입지와 ${zoning}의 핵심 입지 요건을 갖춘 수익형 빌딩입니다.${yieldBaseQual ? ` 현행 ${yieldBaseQual}의 안정적 현금흐름에 더해` : ''}${yieldStab ? ` 리테넌팅 및 임대차 재구조화 시 ${yieldStab}까지 수익률 개선이 예상됩니다.` : ' 안정적 임차 재편을 통한 중장기 자산가치 제고가 기대됩니다.'}`,
       );
     }
     return finalize(
-      `${addr} (${transit}) 입지의 핵심 수익형 자산으로, ${ask ? `매매 희망가 ${ask} 기준 ` : ''}${yieldBase ? `현행 수익률 ${yieldBase}` : '안정적인 임대수익 구조'}${yieldStab ? ` 및 안정화 목표 수익률 ${yieldStab}` : ''}를 동시에 확보할 수 있는 물건입니다.`,
+      `${addr} (${transit}) 입지의 핵심 수익형 자산으로, ${ask ? `매매 희망가 ${ask} 기준 ` : ''}${yieldBaseQual ? `현행 수익률 ${yieldBaseQual}` : '안정적인 임대수익 구조'}${yieldStab ? ` 및 안정화 목표 수익률 ${yieldStab}` : ''}를 동시에 확보할 수 있는 물건입니다.`,
     );
   }
 

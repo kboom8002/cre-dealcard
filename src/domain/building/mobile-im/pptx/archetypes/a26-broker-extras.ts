@@ -281,8 +281,8 @@ function computeCompsColumnLayout(head: readonly string[]): {
 } {
   const fixedSpecs: Record<string, { w: number; align: 'left' | 'center' | 'right'; flex?: number }> = {
     '구분': { w: 0.72, align: 'center' },
-    '소재지': { w: 1.84, align: 'left', flex: 1.3 },
-    '도로': { w: 1.12, align: 'center' },
+    '소재지': { w: 1.72, align: 'left', flex: 1.15 },
+    '도로': { w: 1.38, align: 'center' },
     '지하철': { w: 1.66, align: 'left', flex: 0.2 },
     '토지면적(평)': { w: 0.98, align: 'right' },
     '연면적(평)': { w: 0.96, align: 'right' },
@@ -327,7 +327,7 @@ function renderComps(slide: Slide, data: Record<string, any>): void {
   const bfs = rh < 0.34 ? 9.0 : (head.length >= 7 ? 9.5 : 10.2);
   const hfs = rh < 0.34 ? 9.2 : (head.length >= 7 ? 9.8 : 10.5);
 
-  const displayHead = head.map((h) => (h === '본건 대비' ? '사례 대비 차이' : h));
+  const displayHead = head.map((h) => (h === '본건 대비' ? '사례 대비' : h));
   const bottom = L.styledTable(slide, M, TOP, CW, displayHead, rows, colW, {
     rh, bfs, hfs, autoPage: false, colAlign,
   });

@@ -276,12 +276,25 @@ export async function lintImV2Case(input: ImV2CaseInputForL0): Promise<ImV2L0Cas
         { slideIndex, evidence: hit.match },
       );
     }
-    const ellipsisMatch = txt.match(/[가-힣]{2,}\s*…\s*(?:$|[,.])/);
+    const ellipsisMatch = txt.match(/[가-힣A-Za-z0-9]\s*…/);
     if (ellipsisMatch) {
       pushFinding('L0-IM-03', 'P1', `[${channel}] 한국어 문장 중간 말줄임(…) 절단 의심`, {
         slideIndex,
         evidence: ellipsisMatch[0],
       });
+    }
+    for (const line of txt.split('\n')) {
+      const tLine = line.trim();
+      if (tLine.length > 15 && tLine.includes('(')) {
+        const opens = (tLine.match(/\(/g) ?? []).length;
+        const closes = (tLine.match(/\)/g) ?? []).length;
+        if (opens > closes) {
+          pushFinding('L0-IM-03', 'P0', `[${channel}] 미닫힌 괄호 문장 절단 의심`, {
+            slideIndex,
+            evidence: tLine.slice(0, 120),
+          });
+        }
+      }
     }
     const brokenUnitMatch = txt.match(/(?:전면|측면|이면|폭)\s*m\b|도보\s+분/);
     if (brokenUnitMatch) {
@@ -403,6 +416,36 @@ export async function lintImV2Case(input: ImV2CaseInputForL0): Promise<ImV2L0Cas
       pushFinding('L0-IM-04', 'P0', '보증금이 있는 자산에 승계 보증금 0만원 오표기');
     }
   }
+  if (f.isBlind && /2개\s*호실/.test(pptxJoined) && /합계\s*1개\s*호실/.test(pptxJoined)) {
+    pushFinding('L0-IM-04', 'P0', '블라인드 렌트롤 호실 수 합계 불일치 (본문 2개 호실 vs 합계 1개 호실)');
+  }
+  if (input.posture === 'owner_occupied' && /계약\s*임대면적\s*합계|비임대\s*공용·설비/.test(`${pptxJoined}\n${htmlJoined}`)) {
+    pushFinding('L0-IM-04', 'P0', '사옥형(owner_occupied) 렌트롤에 임대형 계약/비임대 문구 혼입');
+  }
+  if (pptxSlidesText.length >= 5) {
+    const s2Wm = /CREDEAL-QA/.test(pptxSlidesText[1] || '');
+    const s5Wm = /CREDEAL-QA/.test(pptxSlidesText[4] || '');
+    if (s2Wm && !s5Wm) {
+      pushFinding('L0-IM-05', 'P1', 'PPTX Slide 05(토지 정보) 하단 워터마크 푸터 스탬프 누락', { slideIndex: 5 });
+    }
+  }
+  const decadeBucketsPptx = new Set(Array.from(pptxJoined.matchAll(/(\d{4}년대\s*(?:초반|중반|후반))/g)).map((m) => m[1].replace(/\s+/g, ' ')));
+  const decadeBucketsHtml = new Set(Array.from(htmlJoined.matchAll(/(\d{4}년대\s*(?:초반|중반|후반))/g)).map((m) => m[1].replace(/\s+/g, ' ')));
+  if (decadeBucketsPptx.size > 1 || decadeBucketsHtml.size > 1) {
+    pushFinding('L0-IM-04', 'P0', `동일 덱 내 블라인드 준공 연대 구간 불일치 (${[...new Set([...decadeBucketsPptx, ...decadeBucketsHtml])].join(' vs ')})`);
+  }
+  if (pptxSlidesText.length >= 3) {
+    const s3BcrFarMatches = (pptxSlidesText[2] || '').match(/건폐율\s*\/\s*용적률/g) ?? [];
+    if (s3BcrFarMatches.length >= 2) {
+      pushFinding('L0-IM-04', 'P0', 'Slide 03 물건 개요에 건폐율 / 용적률 행 중복 출력', { slideIndex: 3 });
+    }
+  }
+  for (let i = 0; i < pptxSlidesText.length; i++) {
+    const stxt = pptxSlidesText[i] || '';
+    if ((/합계\s*2개\s*호실/.test(stxt) || /연면적\s*구간\(㎡\)/.test(stxt)) && !/만원|금액/.test(stxt)) {
+      pushFinding('L0-IM-04', 'P1', `Slide ${i + 1} 블라인드 렌트롤 금액 단위 캡션(만원) 누락`, { slideIndex: i + 1 });
+    }
+  }
   const checkStationWalkConsistency = (channel: string, slides: string[]) => {
     const map = new Map<string, Set<string>>();
     for (const s of slides) {
@@ -507,6 +550,19 @@ export async function lintImV2Case(input: ImV2CaseInputForL0): Promise<ImV2L0Cas
         'P0',
         `블라인드 매물 원 건물명("${rawName}")이 산출물에 노출됨`,
         { evidence: rawName },
+      );
+    }
+  }
+
+  if (input.expectedFacts.isBlind && input.expectedFacts.landAreaSqm && input.expectedFacts.landAreaSqm > 0) {
+    const exactLandInt = Math.round(input.expectedFacts.landAreaSqm);
+    const exactLandRe = new RegExp(`(?<![~\\d])${exactLandInt}(?:\\.0+)?\\s*㎡`);
+    if (exactLandRe.test(pptxJoined) || exactLandRe.test(htmlJoined)) {
+      pushFinding(
+        'L0-IM-07',
+        'P0',
+        `블라인드 매물 단일 대지면적 원값(${exactLandInt}㎡)이 구간화되지 않고 노출됨`,
+        { evidence: `${exactLandInt}㎡` },
       );
     }
   }
