@@ -102,18 +102,18 @@ export function isSlideRenderable(spec: any, slideData: any): boolean {
   if (!spec || spec.suppress) return false;
   if (spec.archetype === 'A26') {
     const mode = slideData?.mode;
-    if (mode !== 'points' && mode !== 'regulation' && mode !== 'comps' && mode !== 'eviction') {
+    if (mode !== 'points' && mode !== 'regulation' && mode !== 'comps' && mode !== 'eviction' && mode !== 'value_add') {
       return false;
     }
   }
   const isStaticSlide =
-    ['cover', 'closing', 'gallery', 'summary', 'yieldFormula', 'hqOccupancy', 'hqCostCompare', 'stackingPlan', 'agenda', 'rentRoll', 'land', 'location'].includes(
+    ['cover', 'closing', 'gallery', 'summary', 'yieldFormula', 'hqOccupancy', 'hqCostCompare', 'devParcel', 'tradingValueAdd', 'hotelOps', 'stackingPlan', 'agenda', 'rentRoll', 'land', 'location'].includes(
       spec.dataKey,
     ) ||
     String(spec.dataKey || '').startsWith('gallery_') ||
     String(spec.dataKey || '').startsWith('rentRoll_') ||
     String(spec.dataKey || '').includes('divider') ||
-    ['A06', 'A14', 'A22', 'A23', 'A24', 'A25', 'A26', 'A27', 'A28'].includes(spec.archetype);
+    ['A06', 'A14', 'A22', 'A23', 'A24', 'A25', 'A26', 'A27', 'A28', 'A29', 'A30'].includes(spec.archetype);
 
   const hasContent =
     slideData &&
@@ -152,6 +152,7 @@ export function isSlideRenderable(spec: any, slideData: any): boolean {
       slideData.v25IncomePanel != null ||
       slideData.v25VacancySplit != null ||
       slideData.v25HqCostCompare != null ||
+      slideData.v25TradingValueAdd != null ||
       Boolean(slideData.markdown && String(slideData.markdown).trim().length > 0));
 
   return Boolean(hasContent || isStaticSlide);

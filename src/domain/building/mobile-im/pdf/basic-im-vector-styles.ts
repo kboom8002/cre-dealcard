@@ -618,5 +618,38 @@ html, body {
 .v25-cmp-sub { font-size: 12.5px; font-weight: 800; color: var(--ink2); }
 .v25-cmp-note { font-size: 12px; color: var(--body); line-height: 1.5; }
 .v25-empty-box { background: var(--tint); border: 1px solid var(--line); border-left: 5px solid var(--brass); border-radius: 6px; padding: 18px 20px; }
-.v25-empty-title { font-size: 14.5px; font-weight: 900; color: var(--ink); margin-bottom: 6px; }`;
+.v25-empty-title { font-size: 14.5px; font-weight: 900; color: var(--ink); margin-bottom: 6px; }
+
+/* Wave C2b — Development (A29), Trading Value-Add (A26), Operating Hotel (A30) */
+.v25-dev-wrap, .v25-hotel-wrap { display: flex; flex-direction: column; gap: 12px; flex: 1; min-height: 0; }
+.v25-kpi-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.v25-kpi-card { background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--line); border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+.v25-kpi-card.accent { border-color: var(--brass); border-top-color: var(--brass); }
+.v25-kpi-card span { font-size: 11px; font-weight: 800; color: ${isDark ? '#CBD5E1' : '#475569'}; }
+.v25-kpi-card b { font-family: var(--font-num); font-size: 14.5px; font-weight: 900; color: var(--ink); line-height: 1.25; }
+.v25-kpi-card b.accent { color: var(--brassInk); }
+.v25-kpi-card small { font-size: 10.8px; color: var(--body); line-height: 1.3; }
+.v25-dev-split { display: grid; grid-template-columns: 0.52fr 0.48fr; gap: 16px; flex: 1; min-height: 0; }
+.v25-panel-card { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 12px 15px; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.v25-panel-card.tint { background: var(--tint); }
+.v25-panel-card.accent-top { border-top: 3.5px solid var(--brass); }
+.v25-panel-head { font-size: 13px; font-weight: 900; color: var(--ink); }
+.v25-compact-table th, .v25-compact-table td { padding: 6px 6px; font-size: 11px; }
+.v25-panel-notes { margin-top: auto; display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--body); line-height: 1.38; }
+.v25-chk-list { display: flex; flex-direction: column; gap: 8px; }
+.v25-chk-item { border-top: 1px solid var(--line); padding-top: 6px; }
+.v25-chk-item span { display: block; font-size: 11px; font-weight: 800; color: var(--brassInk); margin-bottom: 2px; }
+.v25-chk-item p { font-size: 11.5px; color: var(--ink); line-height: 1.4; }
+.v25-req-box { background: var(--tint); border: 1px solid var(--brass); border-left: 5px solid var(--brass); border-radius: 6px; padding: 10px 15px; }
+.v25-req-box ul { list-style: disc; padding-left: 18px; margin-top: 5px; font-size: 11.5px; color: var(--body); line-height: 1.48; }
+.v25-single-badge { font-size: 11px; font-weight: 800; color: var(--brassInk); }
+.v25-comp-sec { display: flex; flex-direction: column; gap: 5px; }
+.v25-comp-sub { font-size: 11.2px; font-weight: 800; color: ${isDark ? '#CBD5E1' : '#475569'}; }
+.v25-comp-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: var(--tint); border: 1px solid var(--line); border-radius: 5px; padding: 7px 10px; }
+.v25-comp-name { font-size: 11.5px; font-weight: 800; color: var(--ink); }
+.v25-comp-meta { font-size: 10.8px; color: ${isDark ? '#CBD5E1' : '#475569'}; }
+.v25-comp-price { font-family: var(--font-num); font-size: 12px; font-weight: 900; color: var(--ink); white-space: nowrap; }
+.v25-comp-empty { font-size: 11.2px; color: var(--body); background: var(--tint); border: 1px dashed var(--line); border-radius: 5px; padding: 8px 10px; }
+.v25-rent-cmp { margin-top: auto; background: var(--surface); border: 1px solid var(--brass); border-radius: 6px; padding: 9px 12px; display: flex; flex-direction: column; gap: 4px; }
+.v25-rent-cmp-val { font-size: 13px; font-weight: 900; color: var(--brassInk); }`;
 }

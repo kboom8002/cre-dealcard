@@ -53,7 +53,7 @@ import { sqmToPyeong, formatPyeong } from '@/lib/utils/area-conversion';
 import { collectBrokerMentionTexts } from './utils/broker-mention-texts';
 import { resolvePhysicalSpecs } from '../resolve-physical-specs';
 import { summarizeParcels, withParcelCountSuffix } from '../parcel-input';
-import { resolveBrokerMemoFacts, resolveHotelOperating } from './binder/broker-memo-facts';
+import { resolveBrokerMemoFacts, resolveHotelOperating, parseV25PostureMemoFlags } from './binder/broker-memo-facts';
 import { buildSummaryHighlights, extractSummaryFacts, isBoilerplateHighlight } from './summary-highlights';
 import { resolveOverviewSpecs, buildOverviewSpecRows, isMissingSpecValue } from './spec-resolver';
 import { brokerMemoTextOf, parseBuildingSpecMemoFacts } from './binder/broker-memo-facts';
@@ -64,6 +64,9 @@ import { buildIncomeRentrollPanelVm } from '../viewmodel/posture-v25/income-rent
 import { buildVacancySplitVm } from '../viewmodel/posture-v25/vacancy-split-vm';
 import { buildHqOccupancyVm } from '../viewmodel/posture-v25/hq-occupancy-vm';
 import { buildHqCostCompareVm } from '../viewmodel/posture-v25/hq-cost-compare-vm';
+import { buildDevLandParcelVm } from '../viewmodel/posture-v25/dev-land-parcel-vm';
+import { buildTradingValueAddVm } from '../viewmodel/posture-v25/trading-valueadd-vm';
+import { buildHotelOpsVm } from '../viewmodel/posture-v25/hotel-ops-vm';
 import { verifiedLegalLimitsFromSsot } from './binder/legal-limits';
 import { resolveDualLineAddress } from './address-display';
 import { buildBasicLocationRightData } from './location-facts-builder';
@@ -2105,6 +2108,153 @@ export class MobileImPptxRenderer {
             }
           }
         }
+
+        const memoTextC2 = brokerMemoTextOf(input.doc.body, input.building);
+        const postureMemoFlagsC2 = parseV25PostureMemoFlags(memoTextC2);
+        const memoFactsC2 = resolveBrokerMemoFacts(input.doc.body, input.building);
+        const overviewC2 = resolveOverviewSpecs(
+          enrichment,
+          ssotC2,
+          input.doc.body?.heroCard,
+          input.doc.body?.parcels,
+          { building: input.building, core: input.core?.physical },
+        );
+
+        if (posture === 'development') {
+          const devVm = buildDevLandParcelVm({
+            landAreaSqm: Number(ssotC2.land_area_sqm ?? enrichment?.landUsePlan?.lndpclAr ?? 0) || null,
+            roadShareSqm: Number(brokerC2.road_share_sqm ?? ssotC2.road_share_sqm ?? 0) || null,
+            roadShareIncludedInPrice:
+              brokerC2.road_share_included_in_price !== undefined
+                ? Boolean(brokerC2.road_share_included_in_price)
+                : null,
+            askingPriceKrw: askKrwC2,
+            pnu: String(ssotC2.pnu ?? input.doc.body?.pnu ?? input.building?.pnu ?? ''),
+            address: String(dualAddrForDeck.singleLine || ssotC2.address || input.building?.address || ''),
+            zoningDistrict: String(overviewC2.zoning || ssotC2.zoning_district || input.building?.use_zone || ''),
+            zoningShares: Array.isArray((dataMap['land'] as any)?.zoningShares)
+              ? (dataMap['land'] as any).zoningShares
+              : null,
+            parcels: Array.isArray(input.doc.body?.parcels) ? input.doc.body.parcels : null,
+            otherLawsText: String(input.doc.body?.landUseConfirm?.otherLaws || enrichment?.landUsePlan?.otherLaws || ''),
+            plannedFarPct: Number(brokerC2.planned_far_pct ?? memoFactsC2.development.maxFarPct ?? 0) || null,
+            plannedGfaSqm:
+              Number(brokerC2.planned_gfa_sqm ?? 0) ||
+              (memoFactsC2.development.plannedGfaPyung ? memoFactsC2.development.plannedGfaPyung * 3.305785 : null),
+            prelimDesignAttached: Boolean(
+              brokerC2.prelim_design_attached ||
+                postureMemoFlagsC2.prelimDesignAttached ||
+                sequenceInput.dataAvailability?.hasBrokerRegulationImages,
+            ),
+            bulkSaleConfirmed: Boolean(brokerC2.bulk_sale_confirmed || postureMemoFlagsC2.bulkSaleConfirmed),
+            evictionResponsibility: brokerC2.eviction_responsibility ?? null,
+            roadWidthMeters: Number(enrichment?.landUsePlan?.roadWidthMeters ?? brokerC2.road_width_m ?? 0) || null,
+            existingTenantCount: Array.isArray(rawLeasesC2)
+              ? rawLeasesC2.filter((r: any) => r && !r.is_vacant && !isNonLeasableLeaseRow(r)).length
+              : null,
+            handoverAgreementConfirmed:
+              postureMemoFlagsC2.handoverAgreementConfirmed || Boolean(brokerC2.handover_agreement_confirmed),
+            isBlind: isBlindInputC2,
+          });
+          dataMap['devParcel'] = {
+            title: '개발 규모·필지 및 명도 검토',
+            kicker: 'DEVELOPMENT SCALE',
+            content: '',
+            tables: [],
+            metrics: {},
+            vm: devVm,
+          };
+        }
+
+        if (posture === 'trading') {
+          const allCompsC2 = [
+            ...(Array.isArray(enrichment?.comparableTransactions) ? enrichment.comparableTransactions : []),
+            ...(Array.isArray(input.doc.body?.manual_comps) ? input.doc.body.manual_comps : []),
+            ...(Array.isArray(brokerC2.market_comps) ? brokerC2.market_comps : []),
+          ];
+          const trVm = buildTradingValueAddVm({
+            askingPriceKrw: askKrwC2,
+            landAreaSqm: Number(ssotC2.land_area_sqm ?? enrichment?.landUsePlan?.lndpclAr ?? 0) || null,
+            currentFarPct: Number(overviewC2.farNow ?? ssotC2.far_pct ?? 0) || null,
+            pnu: String(ssotC2.pnu ?? input.doc.body?.pnu ?? input.building?.pnu ?? ''),
+            address: String(dualAddrForDeck.singleLine || ssotC2.address || input.building?.address || ''),
+            zoningDistrict: String(overviewC2.zoning || ssotC2.zoning_district || input.building?.use_zone || ''),
+            builtYear: Number(ssotC2.completion_year ?? input.building?.built_year ?? 0) || null,
+            seismicConfirmed: brokerC2.seismic_confirmed ?? null,
+            evictionNote: postureMemoFlagsC2.handoverAgreementConfirmed
+              ? '명도 합의 완료 (서면 조건 확인)'
+              : (brokerC2.eviction_note ?? null),
+            comparables: allCompsC2,
+            currentMonthlyRentManwon: Number(ssotC2.monthly_rent_total_manwon ?? 0) || null,
+            targetRentPerPyManwon: Number(brokerC2.target_rent_per_pyeong_manwon ?? 0) || null,
+            expectedMonthlyRentManwon: Array.isArray(input.doc.body?.expected_rent_roll)
+              ? (input.doc.body.expected_rent_roll as any[]).reduce(
+                  (s, r) => s + (Number(r?.monthlyRentManwon ?? r?.rent_manwon ?? 0) || 0),
+                  0,
+                ) || null
+              : null,
+            grossFloorAreaSqm: gfaSqmC2 || null,
+            isBlind: isBlindInputC2,
+          });
+          dataMap['tradingValueAdd'] = {
+            title: '가격 근거 및 밸류업 실사',
+            kicker: 'VALUE-ADD & COMPS',
+            mode: 'value_add',
+            content: '',
+            tables: [],
+            metrics: {},
+            v25TradingValueAdd: trVm,
+          };
+        }
+
+        if (posture === 'operating') {
+          const hotelMeta = resolveHotelOperating(input.doc.body, input.building);
+          const hotelVm = buildHotelOpsVm({
+            askingPriceKrw: askKrwC2,
+            totalRooms: hotelMeta.total_rooms ?? brokerC2.total_rooms ?? null,
+            soldRooms: hotelMeta.sold_rooms ?? brokerC2.sold_rooms ?? null,
+            occPct: hotelMeta.occupancy_rate_pct ?? null,
+            adrKrw: hotelMeta.adr_krw ?? null,
+            revparKrw: hotelMeta.revpar_krw ?? null,
+            annualRevenueKrw: hotelMeta.annual_revenue_krw ?? null,
+            annualGopKrw: hotelMeta.annual_gop_krw ?? null,
+            gopMarginPct: hotelMeta.gop_margin_pct ?? null,
+            gopDefinitionConfirmed: brokerC2.gop_definition_confirmed ?? null,
+            opsSource: hotelMeta.source ?? brokerC2.hotel_ops_source ?? null,
+            opsPeriod: hotelMeta.period ?? brokerC2.hotel_ops_period ?? null,
+            licenseType:
+              hotelMeta.license_type ??
+              brokerC2.lodging_license_type ??
+              postureMemoFlagsC2.lodgingLicenseType,
+            roomMixNote: hotelMeta.room_mix ?? brokerC2.room_mix_note ?? null,
+            lastRenovationYear: hotelMeta.last_renovation_year ?? brokerC2.last_renovation_year ?? null,
+            operatingStructure:
+              postureMemoFlagsC2.operatingStructure ??
+              (hotelMeta.operating_model === 'direct'
+                ? '직영'
+                : hotelMeta.operating_model === 'management_contract'
+                  ? '위탁'
+                  : hotelMeta.operating_model === 'lease'
+                    ? '임대'
+                    : brokerC2.operating_structure ?? null),
+            contractRemainingNote: brokerC2.management_contract_remaining ?? null,
+            terminationTerms: brokerC2.management_termination_terms ?? null,
+            ffeReserveNote: brokerC2.ffe_employment_note ?? null,
+            brokerExtras: brokerC2,
+          });
+          dataMap['hotelOps'] = {
+            title: '운영 실적 및 운영 구조',
+            kicker: 'OPERATING PERFORMANCE',
+            content: '',
+            tables: [],
+            metrics: {},
+            vm: hotelVm,
+          };
+          if (dataMap['location']) {
+            (dataMap['location'] as any).lodgingDemandNote =
+              '숙박 수요·입지 점검: 공항·역세권 접근성, 관광·업무 배후 수요 및 인접 숙박시설 공급 현황 실사 확인';
+          }
+        }
       }
 
       if (deckDisclosurePolicy) {
@@ -2230,7 +2380,7 @@ export class MobileImPptxRenderer {
         if (spec.suppress) continue;
 
         const slideData = dataMap[spec.dataKey];
-        const isStaticSlide = ['cover', 'closing', 'gallery', 'summary', 'yieldFormula', 'stackingPlan', 'agenda', 'rentRoll', 'land', 'location'].includes(spec.dataKey)
+        const isStaticSlide = ['cover', 'closing', 'gallery', 'summary', 'yieldFormula', 'hqOccupancy', 'hqCostCompare', 'devParcel', 'tradingValueAdd', 'hotelOps', 'stackingPlan', 'agenda', 'rentRoll', 'land', 'location'].includes(spec.dataKey)
           || spec.dataKey.startsWith('gallery_')
           || spec.dataKey.startsWith('rentRoll_')
           || spec.dataKey.includes('divider')
@@ -2240,7 +2390,10 @@ export class MobileImPptxRenderer {
           || spec.archetype === 'A23'
           || spec.archetype === 'A24'
           || spec.archetype === 'A25'
-          || spec.archetype === 'A27';
+          || spec.archetype === 'A27'
+          || spec.archetype === 'A28'
+          || spec.archetype === 'A29'
+          || spec.archetype === 'A30';
         const hasContent = slideData && (
           (slideData.content && slideData.content.trim().length > 0) ||
           (slideData.tables && slideData.tables.length > 0) ||
@@ -2268,6 +2421,7 @@ export class MobileImPptxRenderer {
           ((slideData.agendaItems?.length ?? 0) > 0) ||
           (slideData.romanNumeral != null) ||
           (slideData.mapImageUrl != null || slideData.coordinates != null || slideData.cadastralImage != null) ||
+          (slideData.vm != null || slideData.v25IncomePanel != null || slideData.v25VacancySplit != null || slideData.v25HqCostCompare != null || slideData.v25TradingValueAdd != null) ||
           (Boolean(slideData.markdown && slideData.markdown.trim().length > 0))
         );
 
@@ -2310,7 +2464,7 @@ export class MobileImPptxRenderer {
           // W-PPTX-6: 빌더가 suppress 신호를 반환하면 슬라이드 생략 (유령 백지 슬라이드 방지)
           // M4: Basic IM 9면 계약 준수 — A24/rentRoll 및 canonical 기본 슬라이드는 pop/drop 방지
           if (result.suppress) {
-            if (spec.archetype === 'A24' || spec.dataKey === 'rentRoll' || (isBasicPreset && ['A06', 'A14', 'A23', 'A24', 'A27'].includes(effectiveArchetype) && !archetypeInput.data?.suppressOnEmpty)) {
+            if (spec.archetype === 'A24' || spec.dataKey === 'rentRoll' || (isBasicPreset && ['A06', 'A14', 'A23', 'A24', 'A27', 'A28', 'A29', 'A30'].includes(effectiveArchetype) && !archetypeInput.data?.suppressOnEmpty)) {
               log.warn(`[PPTX] [Suppress Prevented] ${effectiveArchetype}(${spec.dataKey}) — canonical basic slide preserved`);
             } else {
               log.info(`[PPTX] [Suppress] ${effectiveArchetype}(${spec.dataKey}) — data keys: ${Object.keys(archetypeInput.data).join(', ')}, tableRows: ${archetypeInput.data?.tableRows?.length ?? 'N/A'}, tables[0].rows: ${archetypeInput.data?.tables?.[0]?.rows?.length ?? 'N/A'}, stackingPlan: ${archetypeInput.data?.stackingPlan?.length ?? 'N/A'}`);

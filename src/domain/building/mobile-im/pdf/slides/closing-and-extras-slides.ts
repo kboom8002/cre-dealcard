@@ -4,6 +4,7 @@ import {
   classifyCompsCardTone,
   normalizeCompsHeader,
 } from '../../viewmodel';
+import type { TradingValueAddVm } from '../../viewmodel/posture-v25/trading-valueadd-vm';
 import { esc, renderSlideChrome } from './vector-shared';
 
 export function renderGallerySlide(
@@ -298,6 +299,60 @@ export function renderBrokerExtrasSlide(
         </div>`
       : '';
     inner = `<div class="a26-basis-chip">${esc(basisLabel)}</div>${statsHtml}${notesHtml}`;
+  } else if (mode === 'value_add' && data.v25TradingValueAdd) {
+    showBrokerSourceChip = false;
+    const vm = data.v25TradingValueAdd as TradingValueAddVm;
+    const renderCompList = (heading: string, list: TradingValueAddVm['actualSales'], emptyMsg: string) => `<div class="v25-comp-sec">
+      <div class="v25-comp-sub">${esc(heading)}</div>
+      ${
+        list.length > 0
+          ? list
+              .slice(0, 3)
+              .map(
+                (it) => `<div class="v25-comp-row">
+                  <div>
+                    <div class="v25-comp-name">${esc(it.label)}</div>
+                    <div class="v25-comp-meta">${esc(it.dateText)} · ${esc(it.builtYearText)} · ${esc(it.landAreaText)}</div>
+                  </div>
+                  <div class="v25-comp-price">${esc(it.unitPriceText)}</div>
+                </div>`,
+              )
+              .join('')
+          : `<div class="v25-comp-empty">${esc(emptyMsg)}</div>`
+      }
+    </div>`;
+
+    const rentCmpHtml = vm.rentComparison
+      ? `<div class="v25-rent-cmp">
+          <div class="v25-panel-head">현행 vs 목표 임대료 비교 (입력 기준 · 미보장)</div>
+          <div class="v25-rent-cmp-val">${
+            vm.rentComparison.currentMonthlyMan != null
+              ? `월 ${vm.rentComparison.currentMonthlyMan.toLocaleString('ko-KR')}만 원`
+              : '현행 확인 필요'
+          } → 목표 월 ${vm.rentComparison.targetMonthlyMan.toLocaleString('ko-KR')}만 원</div>
+          <div class="v25-comp-meta">${esc(vm.rentComparison.basisNote)}</div>
+        </div>`
+      : '';
+
+    inner = `<div class="v25-split-grid">
+      <div class="v25-panel-card accent-top">
+        <div class="v25-panel-head">비교 사례 (본건 대지 ${esc(vm.subjectUnitPriceLabel)})</div>
+        ${vm.singleCompBadge ? `<div class="v25-single-badge">${esc(vm.singleCompBadge)}</div>` : ''}
+        ${renderCompList('실거래 사례 (등기·신고 기준)', vm.actualSales, '인근 확인된 실거래 사례 없음 (국토부 실거래가 별도 확인)')}
+        ${renderCompList('인근 매각 호가 (제시 기준 · 미거래)', vm.askingListings, '인근 유사 매물 호가 사례 미입력')}
+      </div>
+      <div class="v25-panel-card tint">
+        <div class="v25-panel-head">밸류업 물리 · 법적 실사 검토</div>
+        <div class="v25-chk-list">
+          ${vm.valueAddRows
+            .slice(0, 4)
+            .map((r) => `<div class="v25-chk-item"><span>${esc(r.label)}</span><p>${esc(r.value)}</p></div>`)
+            .join('')}
+        </div>
+        ${rentCmpHtml}
+      </div>
+    </div>
+    <div class="v25-legal-line">${esc(vm.legalNotice)}</div>`;
   } else {
     return renderGenericFallbackSlide(slideNum, kicker, title, data, docno, wm);
   }

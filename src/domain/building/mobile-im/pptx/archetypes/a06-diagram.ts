@@ -732,6 +732,9 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
         footerNotes.push(`※ 자체 지표 기준(우수): ${ruleTokens.join(' · ')}`);
       }
     }
+    if (typeof input.data.lodgingDemandNote === 'string' && input.data.lodgingDemandNote.trim()) {
+      footerNotes.push(input.data.lodgingDemandNote.trim());
+    }
     if (footerNotes.length > 0 && y <= 6.20) {
       const noteBlockH = Math.min(0.46, footerNotes.length * (editionId === 'heritage_comfort' ? 0.22 : 0.19));
       slide.addText(footerNotes.join('\n'), {

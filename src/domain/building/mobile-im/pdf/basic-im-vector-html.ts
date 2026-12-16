@@ -24,6 +24,8 @@ import { renderLandSlide } from './slides/land-slide';
 import { renderRentRollSlide } from './slides/rentroll-slide';
 import { renderYieldSlide } from './slides/yield-slide';
 import { renderHqOccupancySlide } from './slides/hq-occupancy-slide';
+import { renderDevParcelSlide } from './slides/dev-parcel-slide';
+import { renderHotelOpsSlide } from './slides/hotel-ops-slide';
 import {
   renderBrokerExtrasSlide,
   renderClosingSlide,
@@ -93,6 +95,10 @@ export async function renderPreparedDeckToVectorHtml(
       rawSlideHtml = renderRentRollSlide(currentSlideNum, effKicker, title, data, safeDocNo, wm);
     } else if (spec.dataKey === 'hqOccupancy' || effArchetype === 'A28') {
       rawSlideHtml = renderHqOccupancySlide(currentSlideNum, effKicker, title, data, safeDocNo, wm);
+    } else if (spec.dataKey === 'devParcel' || effArchetype === 'A29') {
+      rawSlideHtml = renderDevParcelSlide(currentSlideNum, effKicker, title, data, safeDocNo, wm);
+    } else if (spec.dataKey === 'hotelOps' || effArchetype === 'A30') {
+      rawSlideHtml = renderHotelOpsSlide(currentSlideNum, effKicker, title, data, safeDocNo, wm);
     } else if (spec.dataKey === 'yieldFormula' || spec.dataKey === 'hqCostCompare' || effArchetype === 'A23') {
       rawSlideHtml = renderYieldSlide(currentSlideNum, effKicker, title, data, safeDocNo, wm);
     } else if (

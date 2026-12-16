@@ -238,3 +238,80 @@ export function resolveHotelOperating(body: Record<string, any> | undefined | nu
   }
   return merged;
 }
+
+export interface V25PostureMemoFlags {
+  handoverAgreementConfirmed: boolean;
+  lodgingLicenseType: '관광숙박업' | '일반숙박업' | '생활숙박시설' | null;
+  operatingStructure: '직영' | '위탁' | '임대' | null;
+  prelimDesignAttached: boolean;
+  bulkSaleConfirmed: boolean;
+}
+
+const SPECULATIVE_RE = /(?:가능|예상|희망|예정|검토|협의\s*중|검토\s*중)/;
+
+/**
+ * Phase C Wave C2b: v2.5 포스처 심화 전용 결정론 키워드 추출기.
+ * - '가능'·'예상'·'희망'·'예정' 등 불확정 수식어가 같은 절/줄에 있으면 확정값으로 승격하지 않는다.
+ */
+export function parseV25PostureMemoFlags(text: string | null | undefined): V25PostureMemoFlags {
+  const out: V25PostureMemoFlags = {
+    handoverAgreementConfirmed: false,
+    lodgingLicenseType: null,
+    operatingStructure: null,
+    prelimDesignAttached: false,
+    bulkSaleConfirmed: false,
+  };
+  const raw = typeof text === 'string' ? text : '';
+  if (!raw.trim()) return out;
+
+  const clauses = raw
+    .split(/[\r\n.;!?]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  for (const clause of clauses) {
+    const isSpeculative = SPECULATIVE_RE.test(clause);
+
+    if (
+      !out.handoverAgreementConfirmed &&
+      !isSpeculative &&
+      /(?:명도\s*합의\s*완료|서면\s*명도\s*합의|명도\s*합의서\s*체결|전\s*호실\s*명도\s*확정)/.test(clause)
+    ) {
+      out.handoverAgreementConfirmed = true;
+    }
+
+    if (!out.lodgingLicenseType && !isSpeculative) {
+      if (/관광\s*호텔|관광\s*숙박업/.test(clause)) out.lodgingLicenseType = '관광숙박업';
+      else if (/생활\s*숙박|레지던스\s*허가/.test(clause)) out.lodgingLicenseType = '생활숙박시설';
+      else if (/일반\s*숙박업|모텔|여관|일반\s*숙박\s*허가/.test(clause)) out.lodgingLicenseType = '일반숙박업';
+    }
+
+    if (!out.operatingStructure && !isSpeculative) {
+      if (/(?:직영\s*운영|소유자\s*직영|본사\s*직영|직영\s*체제)/.test(clause)) {
+        out.operatingStructure = '직영';
+      } else if (/(?:위탁\s*운영|운영\s*위탁|위탁사\s*계약|호텔\s*위탁)/.test(clause)) {
+        out.operatingStructure = '위탁';
+      } else if (/(?:일괄\s*임대\s*운영|책임\s*임대\s*운영|통임대\s*계약|임대\s*운영\s*중)/.test(clause)) {
+        out.operatingStructure = '임대';
+      }
+    }
+
+    if (
+      !out.prelimDesignAttached &&
+      !isSpeculative &&
+      /(?:가설계\s*(?:완료|첨부|확보|보유)|건축\s*계획안\s*(?:첨부|보유|완료))/.test(clause)
+    ) {
+      out.prelimDesignAttached = true;
+    }
+
+    if (
+      !out.bulkSaleConfirmed &&
+      !isSpeculative &&
+      /(?:일괄\s*매각\s*(?:확정|조건|동의|전제))/.test(clause)
+    ) {
+      out.bulkSaleConfirmed = true;
+    }
+  }
+
+  return out;
+}

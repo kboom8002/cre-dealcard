@@ -163,6 +163,11 @@ export function renderLocationSlide(
               .join('')}
           </div>${missingNote}${criteriaNote}`;
     })()}
+    ${
+      typeof data.lodgingDemandNote === 'string' && data.lodgingDemandNote.trim()
+        ? `<div class="v25-flag-strip" style="margin-top:4px;">${esc(data.lodgingDemandNote.trim())}</div>`
+        : ''
+    }
   </div>`;
 
   return renderSlideChrome(

@@ -61,7 +61,7 @@ export function truncateSingleLineLabel(
  */
 export function normalizeV25FloorTableRows<T extends V25FloorRowLike>(
   rows: readonly T[],
-  maxRows = V25_DENSITY_CAPS.maxTableRows,
+  maxRows: number = V25_DENSITY_CAPS.maxTableRows,
 ): T[] {
   if (!Array.isArray(rows) || rows.length <= maxRows) {
     return rows.map((r) => ({ ...r, mergedCount: r.mergedCount ?? 1 }));

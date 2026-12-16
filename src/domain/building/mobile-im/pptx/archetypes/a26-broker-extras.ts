@@ -17,6 +17,7 @@ import { C, M, CW, KR } from '../imlib';
 import type { ProvenanceKind } from '../imlib';
 import type { RegulationCard } from '../broker-extras-slides';
 import { classifyCompsCardTone, normalizeCompsHeader } from '../../viewmodel';
+import type { TradingValueAddVm } from '../../viewmodel/posture-v25/trading-valueadd-vm';
 
 export interface ArchetypeInput {
   pres: PptxGenJS;
@@ -422,11 +423,139 @@ function renderEviction(slide: Slide, data: Record<string, any>): void {
   }
 }
 
+// ── 모드 5: 매매·밸류업형 가격 근거 & 밸류업 실사 (Basic IM v2.5) ──
+function renderValueAdd(slide: Slide, data: Record<string, any>): void {
+  const vm = data.v25TradingValueAdd as TradingValueAddVm | undefined;
+  if (!vm) return;
+
+  const isDark = L.getEditionSpec().isDarkCanvas;
+  const cardBg = isDark ? (L.getEditionSpec().surfaceHex || '141D2E') : C.white;
+  const softBg = isDark ? '18243E' : C.tint;
+  const halfW = Number(((CW - 0.24) / 2).toFixed(2));
+  const rx = Number((M + halfW + 0.24).toFixed(2));
+
+  // 좌측: 실거래 vs 호가 분리 구획
+  slide.addShape('rect', {
+    x: M, y: 1.50, w: halfW, h: 4.58,
+    fill: { color: cardBg }, line: { color: C.line, width: 0.7 },
+  });
+  slide.addShape('rect', { x: M, y: 1.50, w: halfW, h: 0.04, fill: { color: C.brass } });
+  slide.addText(`비교 사례 (본건 대지 ${vm.subjectUnitPriceLabel})`, {
+    x: M + 0.16, y: 1.60, w: halfW - 0.32, h: 0.24,
+    fontFace: KR, fontSize: 10.2, bold: true, color: C.ink, margin: 0, shrinkText: true,
+  });
+  if (vm.singleCompBadge) {
+    slide.addText(vm.singleCompBadge, {
+      x: M + 0.16, y: 1.86, w: halfW - 0.32, h: 0.20,
+      fontFace: KR, fontSize: 8.4, bold: true, color: isDark ? 'FBBF24' : (C.brassD || C.brass), margin: 0,
+    });
+  }
+
+  let cy = vm.singleCompBadge ? 2.10 : 1.92;
+  const sections = [
+    { heading: '실거래 사례 (등기·신고 기준)', list: vm.actualSales, empty: '인근 확인된 실거래 사례 없음 (국토부 실거래가 별도 확인)' },
+    { heading: '인근 매각 호가 (제시 기준 · 미거래)', list: vm.askingListings, empty: '인근 유사 매물 호가 사례 미입력' },
+  ];
+  sections.forEach((sec) => {
+    slide.addText(sec.heading, {
+      x: M + 0.16, y: cy, w: halfW - 0.32, h: 0.22,
+      fontFace: KR, fontSize: 8.8, bold: true, color: C.mute, margin: 0,
+    });
+    cy += 0.24;
+    if (sec.list.length === 0) {
+      slide.addShape('rect', {
+        x: M + 0.16, y: cy, w: halfW - 0.32, h: 0.42,
+        fill: { color: softBg }, line: { color: C.line, width: 0.5 },
+      });
+      slide.addText(sec.empty, {
+        x: M + 0.24, y: cy + 0.04, w: halfW - 0.48, h: 0.34,
+        fontFace: KR, fontSize: 8.4, color: C.body, margin: 0, valign: 'middle', shrinkText: true,
+      });
+      cy += 0.54;
+    } else {
+      sec.list.slice(0, 3).forEach((item) => {
+        slide.addShape('rect', {
+          x: M + 0.16, y: cy, w: halfW - 0.32, h: 0.44,
+          fill: { color: softBg }, line: { color: C.line, width: 0.5 },
+        });
+        slide.addText(item.label, {
+          x: M + 0.22, y: cy + 0.03, w: halfW * 0.55, h: 0.20,
+          fontFace: KR, fontSize: 8.6, bold: true, color: C.ink, margin: 0, shrinkText: true,
+        });
+        slide.addText(`${item.dateText} · ${item.builtYearText} · ${item.landAreaText}`, {
+          x: M + 0.22, y: cy + 0.22, w: halfW * 0.62, h: 0.18,
+          fontFace: KR, fontSize: 7.8, color: C.mute, margin: 0, shrinkText: true,
+        });
+        slide.addText(item.unitPriceText, {
+          x: M + 0.16 + halfW * 0.62, y: cy + 0.04, w: halfW * 0.38 - 0.38, h: 0.36,
+          fontFace: KR, fontSize: 9.2, bold: true, color: C.ink, align: 'right', valign: 'middle', margin: 0, shrinkText: true,
+        });
+        cy += 0.49;
+      });
+      cy += 0.08;
+    }
+  });
+
+  // 우측: 밸류업 검토 & 조건부 임대료 전환 비교
+  slide.addShape('rect', {
+    x: rx, y: 1.50, w: halfW, h: 4.58,
+    fill: { color: softBg }, line: { color: C.line, width: 0.7 },
+  });
+  slide.addShape('rect', { x: rx, y: 1.50, w: halfW, h: 0.04, fill: { color: C.slate } });
+  slide.addText('밸류업 물리 · 법적 실사 검토', {
+    x: rx + 0.16, y: 1.60, w: halfW - 0.32, h: 0.24,
+    fontFace: KR, fontSize: 10.2, bold: true, color: C.ink, margin: 0,
+  });
+
+  vm.valueAddRows.slice(0, 4).forEach((vr, vi) => {
+    const ry = 1.94 + vi * 0.68;
+    slide.addShape('line', {
+      x: rx + 0.16, y: ry, w: halfW - 0.32, h: 0, line: { color: C.line, width: 0.5 },
+    });
+    slide.addText(vr.label, {
+      x: rx + 0.16, y: ry + 0.05, w: halfW - 0.32, h: 0.20,
+      fontFace: KR, fontSize: 8.6, bold: true, color: isDark ? 'FBBF24' : (C.brassD || C.brass), margin: 0,
+    });
+    slide.addText(vr.value, {
+      x: rx + 0.16, y: ry + 0.26, w: halfW - 0.32, h: 0.36,
+      fontFace: KR, fontSize: 8.8, color: C.ink, margin: 0, valign: 'top', shrinkText: true,
+    });
+  });
+
+  if (vm.rentComparison) {
+    const rcY = 4.78;
+    slide.addShape('rect', {
+      x: rx + 0.16, y: rcY, w: halfW - 0.32, h: 1.12,
+      fill: { color: cardBg }, line: { color: C.brass, width: 0.75 },
+    });
+    slide.addText('현행 vs 목표 임대료 비교 (입력 기준 · 미보장)', {
+      x: rx + 0.26, y: rcY + 0.08, w: halfW - 0.52, h: 0.22,
+      fontFace: KR, fontSize: 8.8, bold: true, color: C.ink, margin: 0,
+    });
+    const curStr = vm.rentComparison.currentMonthlyMan != null
+      ? `월 ${vm.rentComparison.currentMonthlyMan.toLocaleString('ko-KR')}만 원`
+      : '현행 확인 필요';
+    slide.addText(`${curStr}  →  목표 월 ${vm.rentComparison.targetMonthlyMan.toLocaleString('ko-KR')}만 원`, {
+      x: rx + 0.26, y: rcY + 0.36, w: halfW - 0.52, h: 0.32,
+      fontFace: KR, fontSize: 10.6, bold: true, color: isDark ? 'FBBF24' : (C.brassD || C.brass), margin: 0, shrinkText: true,
+    });
+    slide.addText(vm.rentComparison.basisNote, {
+      x: rx + 0.26, y: rcY + 0.72, w: halfW - 0.52, h: 0.28,
+      fontFace: KR, fontSize: 8.0, color: C.mute, margin: 0, shrinkText: true,
+    });
+  }
+
+  slide.addText(vm.legalNotice, {
+    x: M, y: 6.18, w: CW, h: 0.22,
+    fontFace: KR, fontSize: 8.1, color: C.mute, margin: 0, shrinkText: true,
+  });
+}
+
 export function buildA26BrokerExtras(input: ArchetypeInput): ArchetypeOutput {
   const warnings: string[] = [];
   const data = input.data || {};
   const mode = data.mode;
-  if (mode !== 'points' && mode !== 'regulation' && mode !== 'comps' && mode !== 'eviction') {
+  if (mode !== 'points' && mode !== 'regulation' && mode !== 'comps' && mode !== 'eviction' && mode !== 'value_add') {
     warnings.push(`[A26] 알 수 없는 mode(${String(mode)}) — 슬라이드 억제`);
     return { slide: undefined as any, warnings, suppress: true };
   }
@@ -438,10 +567,11 @@ export function buildA26BrokerExtras(input: ArchetypeInput): ArchetypeOutput {
     case 'regulation': renderRegulation(slide, data); break;
     case 'comps': renderComps(slide, data); break;
     case 'eviction': renderEviction(slide, data); break;
+    case 'value_add': renderValueAdd(slide, data); break;
   }
 
-  // 명도 분석은 중개인 입력이 아니다 → 중개인 출처 칩/미검증 태그를 달지 않는다 (본문의 '추정·기준일' 칩이 출처 표기)
-  if (data.mode !== 'eviction') addSourceFooter(slide, data);
+  // 명도 분석·밸류업 실사는 중개인 출처 칩과 별도로 본문 내 기준/고지 문구로 구분
+  if (data.mode !== 'eviction' && data.mode !== 'value_add') addSourceFooter(slide, data);
   if (input.watermarkText) L.watermark(slide, input.watermarkText, false);
   L.foot(slide, input.slideNum, input.docno);
   return { slide, warnings };

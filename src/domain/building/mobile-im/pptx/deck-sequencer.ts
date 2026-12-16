@@ -113,13 +113,45 @@ function buildBasicDeckSequence(input: DeckSequenceInput): SlideSpec[] {
     : BASIC_IM_OPTIONAL_SLIDES.brokerRegulationImages.afterSeq;
   const pushBrokerSlides = (seq: number): void => {
     const o = BASIC_IM_OPTIONAL_SLIDES;
+    if (input.layoutProfile === 'v2.5' && seq === 5) {
+      if (posture === 'development') {
+        sequence.push({
+          archetype: 'A29',
+          kicker: 'DEVELOPMENT SCALE',
+          title: '개발 규모·필지 및 명도 검토',
+          dataKey: 'devParcel',
+        });
+      } else if (posture === 'trading') {
+        if (da.hasRentRoll === true) {
+          sequence.push({
+            archetype: 'A24',
+            kicker: 'RENT ROLL & HANDOVER',
+            title: '층별 임대차·명도 시점',
+            dataKey: 'rentRoll',
+          });
+        }
+        sequence.push({
+          archetype: 'A26',
+          kicker: 'VALUE-ADD & COMPS',
+          title: '가격 근거 및 밸류업 실사',
+          dataKey: 'tradingValueAdd',
+        });
+      } else if (posture === 'operating') {
+        sequence.push({
+          archetype: 'A30',
+          kicker: 'OPERATING PERFORMANCE',
+          title: '운영 실적 및 운영 구조',
+          dataKey: 'hotelOps',
+        });
+      }
+    }
     if (seq === o.expectedRentRoll.afterSeq && (input.hasExpectedRentRoll || (da as any).hasExpectedRentRoll === true)) {
       sequence.push({ archetype: o.expectedRentRoll.archetype, kicker: 'Expected Rent Roll', title: o.expectedRentRoll.label, dataKey: o.expectedRentRoll.dataKey });
     }
     if (seq === o.brokerRegulationImages.afterSeq && regImages) {
       sequence.push({ archetype: o.brokerRegulationImages.archetype, kicker: 'Plan Drawings', title: o.brokerRegulationImages.label, dataKey: o.brokerRegulationImages.dataKey });
     }
-    if (seq === compsAfterSeq && da.hasBrokerComps === true) {
+    if (seq === compsAfterSeq && da.hasBrokerComps === true && !(input.layoutProfile === 'v2.5' && posture === 'trading')) {
       sequence.push({ archetype: o.brokerComps.archetype, kicker: 'Market Comps', title: o.brokerComps.label, dataKey: o.brokerComps.dataKey });
     }
   };
@@ -226,7 +258,7 @@ function buildBasicDeckSequence(input: DeckSequenceInput): SlideSpec[] {
   let filtered = sequence.filter(s => !s.suppress);
   if (filtered.length > BASIC_IM_BOUNDS.maxSlides) {
     const requiredDataKeys = new Set<string>([
-      'cover', 'summary', 'building', 'location', 'land', 'hqOccupancy', 'hqCostCompare', 'closing',
+      'cover', 'summary', 'building', 'location', 'land', 'hqOccupancy', 'hqCostCompare', 'devParcel', 'tradingValueAdd', 'hotelOps', 'closing',
       ...BASIC_IM_BROKER_SLIDE_KEYS,
       ...(posture === 'income' ? ['rentRoll', 'rentRoll_1', 'rentRoll_2', 'yieldFormula'] : []),
       'gallery_0', 'gallery_1',
