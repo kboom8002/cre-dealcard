@@ -502,7 +502,7 @@ export function compressBriefingBulletToBudget(
     (t) => t.replace(/로\s*(?:올랐|상승했|인상됐)습니다\.?$/u, "입니다.").replace(/기준금리는\s+/g, "기준금리 "),
     (t) => t.replace(/\s*(?:으로|로)\s*(?:집계|조사)됐습니다\.?$/u, "입니다."),
     (t) => t.replace(/한국부동산원의?\s+/g, "").replace(/예금은행의?\s+/g, "은행 "),
-    (t) => t.replace(/,\s*11월\s*인상\s*전\s*수치입니다\.?$/u, "입니다."),
+    (t) => t.replace(/,\s*11월\s*인상\s*전\s*수치입니다\.?$/u, "입니다.").replace(/,\s*참고(?:값|치)입니다\.?$/u, "입니다."),
     (t) => t.replace(/중대형\s+상가의\s+/g, "상가 ").replace(/중대형\s+상가는\s+/g, "상가는 ").replace(/(?<!서울\s)중대형\s+상가/g, "상가"),
   ];
 

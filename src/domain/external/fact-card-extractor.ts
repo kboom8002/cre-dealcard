@@ -138,7 +138,7 @@ export function validateClaimTupleIntegrity(item: {
   );
   const hasFragmentedCurrencyPair =
     /\d+(?:\.\d+)?\s*(?:㎡|평)[^\n다]{0,12}\d+(?:,\d{3})*\s*(?:억|만)\s*원?/.test(summary) &&
-    !/[다요죠][.!?]?$/.test(summary);
+    !/[다요죠][.!?]/.test(summary);
   const hasRichSummary = summary.length >= 45 && !hasFragmentedCurrencyPair;
 
   if (hasFragmentedCurrencyPair || (!hasRichSummary && meaningfulMetrics.length === 0 && !hasActorOrStage)) {

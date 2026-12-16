@@ -809,14 +809,18 @@ export function checkV9SymmetricInvariants(
         fixInstruction: "'연면적 평당 중앙값 N만 원(M건 참고용)'처럼 반드시 '평당' 단위와 표본 건수를 함께 명시하거나, 표본 부족 한계만 간결히 밝히십시오.",
       });
     }
-    if (s.kind === "briefing" && /통건물(?:의|은|이)?\s*10월\s*거래(?:는|가)\s*[^.\n]{0,24}(?:참고값|참고치)입니다/.test(t)) {
+    if (
+      s.kind === "briefing" &&
+      (/통건물(?:의|은|이)?\s*10월\s*거래(?:는|가)\s*[^.\n]{0,24}(?:참고값|참고치)입니다/.test(t) ||
+        /통건물(?:은|이|의)?[^.\n]{0,28},\s*(?:참고값|참고치)입니다/.test(t))
+    ) {
       push({
         slotId: s.slotId,
         invariantId: "INV-03",
-        severity: "S1",
+        severity: "S0",
         exactQuote: t.slice(0, 44),
-        message: "'거래는 … 참고값입니다'로 주어와 서술어가 호응하지 않습니다.",
-        fixInstruction: "'[권역] 통건물 거래는 10월 N건에 그쳐 연면적 평당가는 참고용입니다.'처럼 주술을 맞추십시오.",
+        message: "'통건물은/거래는 … 참고값입니다'로 주어와 서술어가 호응하지 않습니다.",
+        fixInstruction: "'국토부 공개자료 기준 최근 45일간 성동구 통건물 신고는 잠정 5건입니다.'처럼 주술을 맞추십시오.",
       });
     }
     if (s.kind === "headline" && /선별\s*기준은\s*업종/.test(t) && /논현|도산/.test(ctx)) {
