@@ -212,16 +212,16 @@ export function checkV9SymmetricInvariants(
         fixInstruction: "'영등포구(여의도 포함) 통건물 10월 거래는 6건...'처럼 상위 집계 범위를 먼저 쓰십시오.",
       });
     }
-    // v10.2 R-ONE 0.60% 표본구역 정밀화 ('분당·판교 중대형 상가 0.60%' -> '분당역세권 중대형 상가 0.60%')
-    const bbdRetailOverbroad = t.match(/분당·?판교\s*(?:중대형\s*)?상가\s*공실(?:률)?(?:은|이)?\s*0\.60%/);
+    // v10.2 / v10.3 R-ONE 0.60% 표본구역 정밀화 ('분당 상가 0.60%'·'분당·판교 중대형 상가 0.60%' -> '분당역세권 중대형 상가 0.60%')
+    const bbdRetailOverbroad = t.match(/분당(?!역세권)(?:·?판교)?\s*(?:중대형\s*)?상가[^.\n]{0,16}0\.60%/);
     if (bbdRetailOverbroad) {
       push({
         slotId: s.slotId,
         invariantId: "INV-07",
         severity: "S0",
         exactQuote: bbdRetailOverbroad[0],
-        message: "한국부동산원 R-ONE 0.60%는 분당·판교 전체가 아닌 '분당역세권' 중대형 상가 공실률입니다.",
-        fixInstruction: "'분당역세권 중대형 상가 공실률 0.60%'로 정확한 표본 상권명을 쓰십시오.",
+        message: "한국부동산원 R-ONE 0.60%는 분당이나 분당·판교 전체가 아닌 '분당역세권' 중대형 상가 공실률입니다.",
+        fixInstruction: "'분당역세권 중대형 상가 0.60%' (또는 표지 예산 시 '분당역세권 상가 공실 0.60%')로 정확한 표본 상권명을 쓰십시오.",
       });
     }
     if (
@@ -336,6 +336,19 @@ export function checkV9SymmetricInvariants(
         exactQuote: t.slice(0, 48),
         message: "개정세법 전체 5년 순증(11조 7,427억 원)을 주택 세제 단독 효과로 축소 왜곡했습니다.",
         fixInstruction: "'개정세법 전체의 영향으로 2027~2031년 세수가 11조 7,427억 원 순증'으로 전체 범위를 명시하십시오.",
+      });
+    }
+    const molitAgencyMisattr = t.match(
+      /국토(?:교통)?부\s*(?:집계로|자료\s*집계상)(?=\s|$)|국토(?:교통)?부\s*(?:집계상|자료상)[^.\n]{0,32}(?:최근\s*\d+일|45일|잠정\s*\d+건)/,
+    );
+    if (molitAgencyMisattr) {
+      push({
+        slotId: s.slotId,
+        invariantId: "INV-02",
+        severity: "S0",
+        exactQuote: molitAgencyMisattr[0],
+        message: "국토교통부 실거래 공개자료를 당사가 자체 집계한 수치인데 국토부 공식 집계 발표처럼 오표기했습니다.",
+        fixInstruction: "반드시 '국토부 공개자료 자체 집계 기준' 또는 '국토부 실거래 공개자료 기준'으로 고치십시오.",
       });
     }
 
@@ -589,6 +602,17 @@ export function checkV9SymmetricInvariants(
         exactQuote: t.slice(0, 44),
         message: "성수(4.37%)와 청담(26.40%)은 모두 중대형 상가 공실률인데 '오피스·상가 공실률은 각각'으로 자산 유형을 오기했습니다.",
         fixInstruction: "'한국부동산원의 3분기 중대형 상가 공실률은 성수 4.37%, 청담 26.40%로 서울 평균(9.90%)과 격차가 컸습니다.'로 정정하십시오.",
+      });
+    }
+    const ybdSinchonMisattr = t.match(/영등포·?여의도\s*소규모\s*상가[^.\n]{0,18}8\.06%|여의도·?영등포\s*소규모\s*상가[^.\n]{0,18}8\.06%/);
+    if (ybdSinchonMisattr) {
+      push({
+        slotId: s.slotId,
+        invariantId: "INV-07",
+        severity: "S0",
+        exactQuote: ybdSinchonMisattr[0],
+        message: "R-ONE 소규모 상가 8.06%(clsId 510005)는 서대문 신촌이 합산된 '서울 영등포신촌' 통계인데 '영등포·여의도'로 모집단을 오기했습니다.",
+        fixInstruction: "순수 YBD 표본인 '영등포역 중대형 상가(17.45%)' 또는 '영등포역 소규모 상가(4.27%)'만 사용하고 '영등포·여의도 소규모 상가 8.06%'는 제거하십시오.",
       });
     }
 
@@ -1317,6 +1341,26 @@ export function checkV9SymmetricInvariants(
         fixInstruction: "부등호·한자 없이 완전한 한국어와 '%' 단위(예: '성수 공실 4.37%, 청담 26.40%' 또는 '테헤란로 3.90%, 논현·도산 9.28%')로 쓰십시오.",
       });
     }
+    if ((s.kind === "headline" || s.kind === "title") && /(?:참고값|참고치)/.test(t)) {
+      push({
+        slotId: s.slotId,
+        invariantId: "INV-15",
+        severity: "S0",
+        exactQuote: t,
+        message: "제목에 내부 메타 태그('참고값'/'참고치')가 노출됐습니다.",
+        fixInstruction: "제목에서 ', 참고값'을 삭제하고 '성동구 통건물 잠정 5건(직전 6건)'처럼 사실 표현만 남기십시오.",
+      });
+    }
+    if ((s.kind === "headline" || s.kind === "title") && /\d+층\s+안(?=\s|수정|조건부|가결|$)/.test(t)) {
+      push({
+        slotId: s.slotId,
+        invariantId: "INV-15",
+        severity: "S1",
+        exactQuote: t,
+        message: "제목에 '33층 안'처럼 어색한 공문서 약어가 쓰였습니다.",
+        fixInstruction: "'33층 계획안' 또는 '33층 공동주택안'으로 자연스럽게 붙여 쓰십시오.",
+      });
+    }
     if (isXlarge && (s.kind === "briefing" || s.kind === "factLine" || s.kind === "actionLine")) {
       const parenCompound = t.match(/[가-힣]{3,}\([^)]{1,14}\)[은는이가을를의로와과도만]?/);
       if (parenCompound && measureVisualChars(parenCompound[0]) > V9_VISUAL_BUDGET.senior21pxToken.maxUnspacedTokenChars) {
@@ -1374,6 +1418,19 @@ export function checkV9SymmetricInvariants(
           exactQuote: t.slice(0, 36),
           message: "브리핑 한 칸이 산출 불가 안내로만 비어 있습니다.",
           fixInstruction: "최근 3개월 참고 중앙값 또는 표본 건수 한계를 시장 정보와 함께 담으십시오.",
+        });
+      }
+      if (
+        /공실(?:률)?(?:은|이)?\s+[^.\n]{0,24}(?:낮습니다|낮은\s*수준입니다|높습니다|높은\s*수준입니다)\.?$/.test(t) &&
+        !/\d+(?:\.\d+)?%|\d+(?:\.\d+)?배|서울\s*(?:오피스|중대형\s*상가|상가)\s*평균/.test(t)
+      ) {
+        push({
+          slotId: s.slotId,
+          invariantId: "INV-15",
+          severity: "S1",
+          exactQuote: t.slice(0, 42),
+          message: "브리핑 공실 문장에 구체 수치(%)나 공식 평균 비교 기준이 없어 정보 밀도가 비어 있습니다.",
+          fixInstruction: "반드시 '여의도 오피스 공실은 서울 오피스 평균 5.38%보다 낮습니다.'처럼 공식 비교 기준과 수치를 명시하십시오.",
         });
       }
     }
@@ -1445,15 +1502,15 @@ export function checkV9SymmetricInvariants(
     });
   } else if (
     headlinePcts.length >= 2 &&
-    !/(?:공실|오피스|상가|금리|수익률|비중)/.test(edition.headline)
+    !/(?:공실|금리|수익률|비중|인상|인하|하락|상승)/.test(edition.headline)
   ) {
     push({
       slotId: "headline",
       invariantId: "INV-16",
       severity: "S1",
       exactQuote: edition.headline,
-      message: "표지 제목에 % 수치 2개만 있고 무엇의 지표('공실'/'오피스' 등)인지 명사가 빠졌습니다.",
-      fixInstruction: "반드시 '공실' 또는 '오피스' 명사를 포함하십시오(예: '판교 오피스 4.10%, 분당역세권 10.91%').",
+      message: "표지 제목에 % 수치 2개만 있고 무엇의 지표('공실'/'금리' 등)인지 지표 명사가 빠졌습니다.",
+      fixInstruction: "반드시 '공실' 또는 '금리' 지표 명사를 포함하십시오(예: '압구정 상가 공실 4.87%, 청담 26.40%').",
     });
   }
   if (/\d+\.\d+%\s+\d+\.\d+%/.test(edition.headline)) {
@@ -1492,7 +1549,7 @@ export function checkV9SymmetricInvariants(
     });
   }
   if (
-    /(?:성수|강남|서초|송파|강동|분당|판교|여의도|영등포|마포|용산|종로|중구)[^,\n]{0,14}(?:와|과)\s*(?:종부세|상속세|증여세|개정세법)/.test(
+    /(?:성수|성동|강남|서초|송파|강동|분당|판교|여의도|영등포|마포|용산|종로|중구)[^\n]{0,18}(?:(?:와|과)|,\s*)(?:종부세|상속세|증여세|개정세법)/.test(
       edition.headline,
     ) ||
     /[가-힣]\s*거래와\s/.test(edition.headline)
@@ -1502,8 +1559,20 @@ export function checkV9SymmetricInvariants(
       invariantId: "INV-16",
       severity: "S1",
       exactQuote: edition.headline,
-      message: "지역 지표와 전국 세제 추계를 '와/과'로 병렬 결합해 지역 세금처럼 오독되거나 수치 없는 '거래와'가 쓰였습니다.",
-      fixInstruction: "권역 내 실거래 건수·공실 대비만으로 완결된 표지를 쓰십시오(예: '성동 통건물 잠정 5건·성수 상가 4.37%').",
+      message: "지역 지표와 전국 세제 추계를 한 표지에 병렬 결합해 지역 세금처럼 오독되거나 수치 없는 '거래와'가 쓰였습니다.",
+      fixInstruction: "권역 내 실거래 건수·공실 대비만으로 완결된 표지를 쓰십시오(예: '성동 통건물 잠정 5건·성수 공실 4.37%').",
+    });
+  }
+  if (
+    /\d+\.\d+%\s*선별$|,\s*(?:운영\s*주목|여건\s*점검|통건물\s*여건\s*점검)$/.test(edition.headline.trim())
+  ) {
+    push({
+      slotId: "headline",
+      invariantId: "INV-16",
+      severity: "S1",
+      exactQuote: edition.headline,
+      message: "표지 끝맺음이 모호한 추상어('4.87% 선별', '운영 주목', '여건 점검')로 끝나 핵심 대비 훅이 약합니다.",
+      fixInstruction: "구체적인 비교 상권 수치나 명확한 판단('압구정 상가 공실 4.87%, 청담 26.40%' 또는 '분당역세권 중대형 상가 0.60% 저공실')으로 쓰십시오.",
     });
   }
   if (
@@ -1954,6 +2023,21 @@ export function checkV9SymmetricInvariants(
       });
     }
     if (
+      /(?:금리\s*(?:하락|상승|급등|급락)|자산규모\s*(?:확대|증가|축소|감소))/.test(u.title) &&
+      !/전월|전년|전분기|대비|[+-]?\d+(?:\.\d+)?%p|\d+(?:\.\d+)?bp|에서\s*연?\s*\d|올라|내려|상승|하락|인상|인하|증가|감소|확대|축소|돌파|넘어/.test(
+        factLine,
+      )
+    ) {
+      push({
+        slotId: `issues[${idx}].title`,
+        invariantId: "INV-16",
+        severity: "S0",
+        exactQuote: u.title,
+        message: "카드 제목은 방향성 변화('하락'/'상승'/'확대')를 주장하나 본문 사실문에는 단일 시점 수준만 있고 비교·증감 근거가 없습니다.",
+        fixInstruction: "본문에 전월/전년 대비 증감 수치를 명시하거나, 제목을 '국고채 3년물 금리와 대출 조건'·'국내 리츠 자산규모 현황'처럼 중립 수준 제목으로 고치십시오.",
+      });
+    }
+    if (
       idx === 0 &&
       /강동/.test(regionStr) &&
       /천호[^.\n]{0,12}9\.49%/.test(ctx) &&
@@ -2186,6 +2270,26 @@ export function checkV9SymmetricInvariants(
       });
     }
   }
+
+  // 브리핑과 본문 카드 간 복합 정밀 금액(예: '129조 8,152억 원') 완전 동일 반복 차단 (세법 표준 추계 11조 7,427억 원은 제외)
+  const issueTextAll = edition.unitIssues.map((u) => `${u.title} ${u.brief}`).join("\n");
+  bullets.forEach((bLine, bIdx) => {
+    const complexKrw = bLine.match(/\d{2,}조\s*\d[\d,]{2,}억\s*원/g) ?? [];
+    for (const krw of complexKrw) {
+      if (/11조\s*7,?427억/.test(krw)) continue;
+      const normKrw = krw.replace(/[,\s]/g, "");
+      if (issueTextAll.replace(/[,\s]/g, "").includes(normKrw)) {
+        push({
+          slotId: `briefing[${bIdx}]`,
+          invariantId: "INV-15",
+          severity: "S1",
+          exactQuote: krw,
+          message: `브리핑 ${bIdx + 1}번 줄의 복합 정밀 금액('${krw}')이 본문 이슈 카드와 토씨까지 중복됩니다.`,
+          fixInstruction: `브리핑에서는 '약 ${krw.split("조")[0]}조 원대'로 요약하거나 다른 핵심 이슈(공실·금리·실거래) 사실을 서술하십시오.`,
+        });
+      }
+    }
+  });
 
   // 자문 종결어미(E1~E8) 중복 검사
   const endingSeen = new Map<string, string>();

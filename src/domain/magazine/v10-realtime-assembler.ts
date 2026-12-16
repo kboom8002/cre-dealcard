@@ -317,7 +317,13 @@ export function assembleBrokerEditionFromEnsemble(
       brief: budgeted.brief,
       sources: atom.sources.map((s) => s.source).filter(Boolean),
       url: atom.sources[0]?.url ?? undefined,
-      publishedAtYmd: atom.sourcePublishedAt?.slice(0, 10),
+      publishedAtYmd: atom.sourcePublishedAt
+        ? Number.isFinite(Date.parse(atom.sourcePublishedAt))
+          ? new Date(Date.parse(atom.sourcePublishedAt) + 9 * 3_600_000)
+              .toISOString()
+              .slice(0, 10)
+          : atom.sourcePublishedAt.slice(0, 10)
+        : undefined,
       eventClusterId: atom.eventClusterId,
     };
   };

@@ -655,6 +655,7 @@ function buildBokLoanRateChart(
   rates?: readonly BokMonthlyLoanRatePoint[],
   audienceRole: 'owner' | 'buyer' = 'buyer',
   bokBaseRates?: readonly BokBaseRateHistoryPoint[],
+  compactHighlightValue = false,
 ): MonthlyRegionalChart {
   const meta = REGION_BENCHMARK_META[regionKey];
   const hasLiveRates = Array.isArray(rates) && rates.length >= 2;
@@ -757,7 +758,7 @@ function buildBokLoanRateChart(
     : '동월';
   const momText =
     momDiffPct !== null && prevRate
-      ? `전월(${prevRate.label}) 대비 ${momDiffPct >= 0 ? '+' : ''}${momDiffPct.toFixed(2)}%p`
+      ? `전월비 ${momDiffPct >= 0 ? '+' : ''}${momDiffPct.toFixed(2)}%p`
       : '';
   const stepBaseDisplay =
     sameMonthBaseRatePct === null
@@ -800,7 +801,7 @@ function buildBokLoanRateChart(
         ? `기업대출금리(${latestPeriodLabel} 잠정) · 동월 기준금리`
         : '당사 참고 예시 · 대출금리 vs 가정 수익률',
       value: hasLiveRates
-        ? `대출 연 ${latestRate.toFixed(2)}% · 기준 ${
+        ? `대출 연 ${latestRate.toFixed(2)}% · ${compactHighlightValue ? '기준' : `${latestMonthShort} 기준금리`} ${
             sameMonthBaseRatePct !== null ? `연 ${sameMonthBaseRatePct.toFixed(2)}%` : '이력 없음'
           }`
         : `대출 연 ${latestRate.toFixed(2)}% vs 가정 연 ${meta.capRatePct.toFixed(2)}% (${gapPct >= 0 ? `가정 수익률이 ${Math.abs(gapPct).toFixed(2)}%p 높음` : `대출금리가 ${Math.abs(gapPct).toFixed(2)}%p 높음`})`,
@@ -1577,12 +1578,15 @@ export function hydrateMonthlyChartsFromRpcRows(
       },
       series,
       buyerImplication: (() => {
+        const gfaVsLandNote = useLandBasis ? '' : '(대지 평당가와 구분)';
         const medianStepClause =
           completedPrev.secondaryValue !== undefined &&
           completedLast.secondaryValue !== undefined &&
           completedPrev.label !== completedLast.label
-            ? ` ${unitAreaPrefix} 평당가 중앙값은 ${completedPrev.label} ${completedPrev.displaySecondary} 원에서 ${completedLast.label} ${completedLast.displaySecondary} 원으로 집계됐습니다.`
-            : '';
+            ? ` ${unitAreaPrefix} 평당가 중앙값${gfaVsLandNote}은 ${completedPrev.label} ${completedPrev.displaySecondary} 원에서 ${completedLast.label} ${completedLast.displaySecondary} 원으로 집계됐습니다.`
+            : !useLandBasis
+              ? ' 하단 단가는 대지 면적이 아닌 연면적 기준 평당가 중앙값(대지 평당가와 구분)입니다.'
+              : '';
         const sampleCaution =
           completedLast.primaryValue < 10
             ? ' 월 거래 표본이 10건 미만으로 적어 개별 거래 건물의 규모·입지에 따른 중앙값 진폭이 크므로 단기 시세 급변으로 해석하지 마시고, 3건 미만 월은 중앙값을 표시하지 않습니다.'
@@ -1616,6 +1620,7 @@ export function hydrateMonthlyChartsFromRpcRows(
     bokLoanRates: input.bokLoanRates,
     bokBaseRates: input.bokBaseRates,
     txCompletenessStatus: input.txCompletenessStatus,
+    compactHighlightValue: true,
   });
 }
 
@@ -1632,6 +1637,7 @@ function finalizeHydratedMonthlyPair(params: {
   bokLoanRates?: readonly BokMonthlyLoanRatePoint[];
   bokBaseRates?: readonly BokBaseRateHistoryPoint[];
   txCompletenessStatus?: 'complete' | 'partial' | 'confirmed_zero' | 'missing';
+  compactHighlightValue?: boolean;
 }): MonthlyRegionalChart[] {
   const { regionKey, pair, liveTxChart, transactionsForBand } = params;
   const preset = MONTHLY_REGION_PRESETS.find((p) => p.key === regionKey) ?? MONTHLY_REGION_PRESETS[0];
@@ -1729,6 +1735,7 @@ function finalizeHydratedMonthlyPair(params: {
     params.bokLoanRates,
     params.audienceRole,
     params.bokBaseRates,
+    params.compactHighlightValue ?? false,
   );
   const bandChart = buildPriceBandMixChart(
     regionKey,

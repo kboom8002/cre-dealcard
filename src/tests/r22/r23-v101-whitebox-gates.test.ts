@@ -905,4 +905,124 @@ describe("CREDEAL v10.1 / R2.3 Whitebox Regression Gates (F02–F11, EG-01–EG-
       bbdRetailWithOfficeCtx.some((v) => v.slotId === "issues[0].factLine" && v.invariantId === "INV-16"),
     ).toBe(false);
   });
+
+  it("v10.3 / R2.5: Round 3 프론티어 위원회 전수 지적(영등포신촌 8.06% 차단·분당 상가 표지 S0·NBSP 결합·참고값 제거·채널별 CTA·미근거 변화 제목·익명 출처 차단) 완전 폐쇄", () => {
+    // 1) NBSP 고아 줄바꿈 가드: 붙여 쓴 종결 어절('8152억 원입니다.', '1위입니다.', '낮습니다.')에도 NBSP 100% 결합 & 글자수 불변
+    const nbsp1 = applyKoreanOrphanNbspGuard("리츠 자산규모는 129조 8152억 원입니다.");
+    const nbsp2 = applyKoreanOrphanNbspGuard("한국 상속·증여세 비중은 2024년 OECD 38개국 중 1위입니다.");
+    const nbsp3 = applyKoreanOrphanNbspGuard("압구정 중대형 상가 공실은 4.87%로 청담보다 낮습니다.");
+    expect(nbsp1.includes("\u00A0")).toBe(true);
+    expect(nbsp2.includes("\u00A0")).toBe(true);
+    expect(nbsp3.includes("\u00A0")).toBe(true);
+    expect(countNfcCodepoints(nbsp1)).toBe(countNfcCodepoints("리츠 자산규모는 129조 8152억 원입니다."));
+
+    // 2) 제목 메타 태그(', 참고값') 제거 및 '33층 안' -> '33층 계획안', '분당역세권 중대형 상가' 보존
+    expect(compressHeadlineToBudget("성동구 통건물 잠정 5건, 참고값", 23)).toBe("성동구 통건물 잠정 5건");
+    expect(compressHeadlineToBudget("풍납 33층 안 수정가결", 26)).toBe("풍납 33층 계획안 수정가결");
+    expect(compressHeadlineToBudget("분당역세권 중대형 상가 공실 0.60%", 23)).toBe(
+      "분당역세권 중대형 상가 공실 0.60%",
+    );
+
+    // 3) 국토부 공개자료 자체 집계 귀속 정정, '서울 상가 평균 9.90%' -> '서울 중대형 상가 평균', bp(%p) 병기, '기업대출 잠정' -> '기업대출금리'
+    expect(cleanV10FactOrthography("국토부 집계로 최근 45일간 잠정 8건이 신고됐고 스프레드는 17bp였습니다.")).toContain(
+      "국토부 공개자료 자체 집계 기준",
+    );
+    expect(cleanV10FactOrthography("스프레드는 17bp였습니다.")).toContain("17bp(0.17%p)");
+    expect(
+      cleanV10Orthography("분당역세권 중대형 상가 공실은 0.60%로 서울 상가 평균 9.90%보다 낮습니다."),
+    ).toContain("서울 중대형 상가 평균 9.90%");
+    expect(
+      compressBriefingBulletToBudget("10월 기업대출 잠정 연 4.55%, 11월 기준금리 연 3.25%입니다.", 44),
+    ).toContain("기업대출금리 잠정 연 4.55%");
+
+    // 4) 채널별 짧은 결정론적 자문: 세제(tax_wealth) 카드에 임차/운영비 대신 부속토지·보유세·승계 자문 생성
+    const taxBuyerAdvice = buildShortDeterministicAdvice("buyer", "tax_wealth", 0);
+    const taxOwnerAdvice = buildShortDeterministicAdvice("owner", "tax_wealth", 1);
+    expect(taxBuyerAdvice).toMatch(/부속토지|보유세|세후/);
+    expect(taxOwnerAdvice).toMatch(/부속토지|승계|보유세/);
+
+    // 5) 익명 출처('경제·업계 보도') 및 리츠 공시 조회 단신 차단
+    expect(
+      evaluateCreNewsworthiness({
+        id: "anon-1",
+        title: "한미 금리차 축소와 환율 영향",
+        summary: "한국은행 기준금리 인상으로 한미 금리차가 17bp 축소됐다.",
+        source: "경제·업계 보도",
+        channel: "economy_finance",
+        licenseKind: "publisher_link_only",
+      }).passed,
+    ).toBe(false);
+    expect(
+      evaluateCreNewsworthiness({
+        id: "reits-portal-1",
+        title: "국토부 리츠 정보 시스템 공시·자산 위치 확인",
+        summary: "국토부는 리츠 정보 시스템에서 리츠 공시와 자산 위치를 확인할 수 있다고 안내했다.",
+        source: "연합뉴스",
+        channel: "real_estate",
+        licenseKind: "publisher_link_only",
+      }).passed,
+    ).toBe(false);
+
+    // 6) R3 Tier-A 대칭 불변식: '영등포·여의도 소규모 상가 8.06%', 표지 '분당 상가 공실 0.60%', 미근거 변화 제목, 2-% 표지 '공실' 누락 차단
+    const r3Defects = checkV9SymmetricInvariants({
+      cadence: "monthly",
+      audienceRole: "owner",
+      toneStance: "negative",
+      preferredRegions: ["여의도·영등포"],
+      headline: "압구정 상가 4.87%, 청담 26.40% 격차",
+      briefingBody:
+        "• 영등포구(여의도 포함) 통건물 10월 거래는 7건입니다.\n• 10월 기업대출금리 잠정 연 4.55%, 11월 기준금리 연 3.25%입니다.\n• 여의도 오피스 공실률은 상가보다 낮습니다.",
+      unitIssues: [
+        {
+          id: "bad-ybd-806",
+          channel: "commercial_trend",
+          memoTone: "mint",
+          title: "여의도·영등포 상가 공실, 참고값",
+          brief:
+            "한국부동산원의 2026년 3분기 영등포·여의도 소규모 상가 공실률은 8.06%입니다. 만기 임차인의 갱신 의향과 주변 임대료를 확인해 두셔야 합니다.",
+          sources: ["한국부동산원"],
+        },
+        {
+          id: "bad-trend-title",
+          channel: "economy_finance",
+          memoTone: "amber",
+          title: "국고채 금리 하락과 대환 조건",
+          brief:
+            "한국은행의 2026년 11월 국고채 3년물 금리는 연 3.68%입니다. 기존 대출 대환 금리와 고정 비중을 먼저 확인해 두셔야 합니다.",
+          sources: ["한국은행"],
+        },
+      ],
+      groundingContext: "압구정 4.87%, 청담 26.40%, 영등포·여의도 소규모 상가 8.06%, 국고채 3년물 연 3.68%",
+    });
+    expect(r3Defects.some((v) => v.invariantId === "INV-07" && v.severity === "S0")).toBe(true);
+    expect(r3Defects.some((v) => v.slotId === "issues[0].title" && v.invariantId === "INV-15" && v.severity === "S0")).toBe(true);
+    expect(r3Defects.some((v) => v.slotId === "issues[1].title" && v.invariantId === "INV-16" && v.severity === "S0")).toBe(true);
+    expect(r3Defects.some((v) => v.slotId === "headline" && v.invariantId === "INV-16")).toBe(true);
+    expect(r3Defects.some((v) => v.slotId === "briefing[2]" && v.invariantId === "INV-15")).toBe(true);
+
+    const bbdCoverOverbroad = checkV9SymmetricInvariants({
+      cadence: "daily",
+      audienceRole: "owner",
+      toneStance: "positive",
+      preferredRegions: ["분당·판교"],
+      headline: "분당 상가 공실 0.60%, 운영 주목",
+      briefingBody:
+        "• 분당역세권 중대형 상가 공실은 0.60%로 서울 중대형 상가 평균 9.90%보다 낮습니다.\n• 11월 기준금리는 0.25%p 인상된 연 3.25%입니다.\n• 한국 상속·증여세 비중은 2024년 OECD 38개국 중 1위입니다.",
+      unitIssues: [
+        {
+          id: "bbd-ret",
+          channel: "commercial_trend",
+          memoTone: "mint",
+          title: "분당역세권 중대형 상가 저공실",
+          brief:
+            "한국부동산원의 2026년 3분기 분당역세권 중대형 상가 공실률은 0.60%로 서울 중대형 상가 평균(9.90%)을 밑돌았습니다. 인근 임대료와 갱신 일정을 확인해 보시면 좋겠습니다.",
+          sources: ["한국부동산원"],
+        },
+      ],
+      groundingContext: "분당역세권 중대형 상가 0.60%, 서울 중대형 상가 평균 9.90%, 기준금리 연 3.25%, 2024년 OECD 38개국 중 1위",
+    });
+    expect(
+      bbdCoverOverbroad.some((v) => v.slotId === "headline" && v.invariantId === "INV-07" && v.severity === "S0"),
+    ).toBe(true);
+  });
 });

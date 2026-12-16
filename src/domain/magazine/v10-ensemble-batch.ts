@@ -212,7 +212,18 @@ export function cleanV10FactOrthography(text: string): string {
       /((?:기업대출(?:금리)?|기준금리|국고채\s*\d+년물|회사채[^%\n]{0,10})(?:\(잠정\)|\s+잠정)?[은는이가]?\s*)(?!연\s)(\d+\.\d+%)(?!p|포인트)/g,
       "$1연 $2",
     )
-    .replace(/국토(?:교통)?부\s*집계상/g, "국토부 공개자료 집계 기준")
+    .replace(/국토(?:교통)?부\s*(?:집계로|자료\s*집계상|집계상|자료상)/g, "국토부 공개자료 자체 집계 기준")
+    .replace(/^국토(?:교통)?부\s+(?=(?:20\d{2}년|\d{1,2}분기|\d{1,2}월|최근|상반기|하반기|기준))/u, "국토부에 따르면 ")
+    .replace(
+      /서울\s*상가\s*평균(?=(?:은|이|도|과|와|보다|을|를|\s|\()*(?:9\.90%|\(9\.90%\)))/g,
+      "서울 중대형 상가 평균",
+    )
+    .replace(/기업대출(?=\s*(?:\(잠정\)|잠정)\s*(?:연\s*)?\d)/g, "기업대출금리")
+    .replace(/(?<![0-9.])(\d{1,3})\s*bp(?!\s*\()/gi, (_m, rawBp: string) => {
+      const bpNum = Number(rawBp);
+      if (!Number.isFinite(bpNum) || bpNum <= 0) return `${rawBp}bp`;
+      return `${rawBp}bp(${(bpNum / 100).toFixed(2)}%p)`;
+    })
     .replace(/잠정\s*(\d+)건으로\s*참고값입니다/g, "잠정 $1건으로 표본이 적습니다")
     .replace(/(\d+(?:\.\d+)?(?:%|%p|원|건|배|위))였다\.?$/u, "$1였습니다.")
     .replace(/(\d+(?:\.\d+)?(?:%|%p|원|건|배|위))다\.?$/u, "$1입니다.")
@@ -265,7 +276,13 @@ export function cleanV10Orthography(text: string, audienceRole?: V10AudienceRole
       /((?:기업대출(?:금리)?|기준금리|국고채\s*\d+년물|회사채[^%\n]{0,10})(?:\(잠정\)|\s+잠정)?[은는이가]?\s*)(?!연\s)(\d+\.\d+%)(?!p|포인트)/g,
       "$1연 $2",
     )
-    .replace(/국토(?:교통)?부\s*집계상/g, "국토부 공개자료 집계 기준")
+    .replace(/국토(?:교통)?부\s*(?:집계로|자료\s*집계상|집계상|자료상)/g, "국토부 공개자료 자체 집계 기준")
+    .replace(/^국토(?:교통)?부\s+(?=(?:20\d{2}년|\d{1,2}분기|\d{1,2}월|최근|상반기|하반기|기준))/u, "국토부에 따르면 ")
+    .replace(
+      /서울\s*상가\s*평균(?=(?:은|이|도|과|와|보다|을|를|\s|\()*(?:9\.90%|\(9\.90%\)))/g,
+      "서울 중대형 상가 평균",
+    )
+    .replace(/기업대출(?=\s*(?:\(잠정\)|잠정)\s*(?:연\s*)?\d)/g, "기업대출금리")
     .replace(/잠정\s*(\d+)건으로\s*참고값입니다/g, "잠정 $1건으로 표본이 적습니다")
     .replace(/(\d+(?:\.\d+)?(?:%|%p|원|건|배|위))였다\.?$/u, "$1였습니다.")
     .replace(/(\d+(?:\.\d+)?(?:%|%p|원|건|배|위))다\.?$/u, "$1입니다.")
@@ -444,7 +461,21 @@ function pickBalancedAtomCandidates(
       ? ALL_CHANNELS.filter((ch) => ch !== "culture_lifestyle")
       : ALL_CHANNELS;
 
-  // Step A.2: 7대 권역별로 신선 언론 뉴스 1건 + 권역 최고점 후보 1건을 우선 예약해 권역 격리 및 뉴스 가치(press + public stat 균형)를 보장한다.
+  // Step A.2: 7대 권역별로 신선 언론 뉴스 1건 + 부동산(real_estate) 1건 + 상권·트렌드(commercial_trend) 1건을 우선 예약해
+  // 희소 권역(songpa·bundang 등)에서도 4채널 완비 및 권역 로컬 카드 보존을 보장한다.
+  const pushReserved = (cand: NewsPoolItem | undefined) => {
+    if (!cand || selected.length >= maxAtoms) return;
+    const key = String(cand.eventClusterId || cand.id || cand.title);
+    if (usedIds.has(key)) return;
+    usedIds.add(key);
+    const regCh = (
+      ALL_CHANNELS.includes(cand.channel as SpecificNewsChannelId)
+        ? cand.channel
+        : "real_estate"
+    ) as SpecificNewsChannelId;
+    channelCounts.set(regCh, (channelCounts.get(regCh) ?? 0) + 1);
+    selected.push(cand);
+  };
   for (const reg of CANONICAL_POOL_REGIONS) {
     if (selected.length >= maxAtoms) break;
     const pressRegCand = rankedPool.find((item) => {
@@ -454,33 +485,16 @@ function pickBalancedAtomCandidates(
       if (usedIds.has(key)) return false;
       return Array.isArray(item.regions) && item.regions.includes(reg);
     });
-    if (pressRegCand && selected.length < maxAtoms) {
-      const key = String(pressRegCand.eventClusterId || pressRegCand.id || pressRegCand.title);
-      usedIds.add(key);
-      const regCh = (
-        ALL_CHANNELS.includes(pressRegCand.channel as SpecificNewsChannelId)
-          ? pressRegCand.channel
-          : "real_estate"
-      ) as SpecificNewsChannelId;
-      channelCounts.set(regCh, (channelCounts.get(regCh) ?? 0) + 1);
-      selected.push(pressRegCand);
-    }
-    const regCand = rankedPool.find((item) => {
-      if (cadence === "daily" && item.channel === "culture_lifestyle") return false;
-      const key = String(item.eventClusterId || item.id || item.title);
-      if (usedIds.has(key)) return false;
-      return Array.isArray(item.regions) && item.regions.includes(reg);
-    });
-    if (regCand && selected.length < maxAtoms) {
-      const key = String(regCand.eventClusterId || regCand.id || regCand.title);
-      usedIds.add(key);
-      const regCh = (
-        ALL_CHANNELS.includes(regCand.channel as SpecificNewsChannelId)
-          ? regCand.channel
-          : "real_estate"
-      ) as SpecificNewsChannelId;
-      channelCounts.set(regCh, (channelCounts.get(regCh) ?? 0) + 1);
-      selected.push(regCand);
+    pushReserved(pressRegCand);
+
+    for (const targetCh of ["real_estate", "commercial_trend"] as const) {
+      const chRegCand = rankedPool.find((item) => {
+        if (item.channel !== targetCh) return false;
+        const key = String(item.eventClusterId || item.id || item.title);
+        if (usedIds.has(key)) return false;
+        return Array.isArray(item.regions) && item.regions.includes(reg);
+      });
+      pushReserved(chRegCand);
     }
   }
 
@@ -676,7 +690,7 @@ export async function buildVerifiedIssueAtomsBatch(
 }> {
   const cadence = opts.cadence;
   const periodKey = opts.periodKey ?? resolvePeriodKeyForCadence(cadence);
-  const maxAtoms = Math.max(6, Math.min(opts.maxAtoms ?? 24, 28));
+  const maxAtoms = Math.max(6, Math.min(opts.maxAtoms ?? 28, 32));
   const warnings: string[] = [];
   let tokensUsed = 0;
 
@@ -800,6 +814,44 @@ export async function buildVerifiedIssueAtomsBatch(
           return true;
         }
         if (/(?:독자|대표|건물주|소유주|매수자)(?:님)?(?:은|는|께서는)\s+/.test(JSON.stringify(a.actionVariants))) {
+          return true;
+        }
+        // v10.3 / R2.5: 구형 월말(11-28/11-27) 채권·세법 발표일·영등포신촌 8.06% 오표기·45일 직전비교 미반영·익명 '경제·업계 보도'·미근거 방향성 제목 전수 정화
+        if (
+          a.licenseKind === "public_stat_open" &&
+          a.sourcePublishedAt &&
+          /(?:2026-11-27|2026-11-28)/.test(a.sourcePublishedAt) &&
+          /bond-spread|longcurve|nabo|oecd/.test(a.eventClusterId ?? "")
+        ) {
+          return true;
+        }
+        if (
+          (a.eventClusterId ?? "").includes("molit-recent-") &&
+          !/직전\s*45일/.test(a.factLine)
+        ) {
+          return true;
+        }
+        if (
+          /영등포·?여의도\s*소규모\s*상가[^.\n]{0,18}8\.06%|분당(?!역세권)(?:·?판교)?\s*(?:중대형\s*)?상가[^.\n]{0,16}0\.60%|서울\s*상가\s*평균[^.\n]{0,14}9\.90%|국토(?:교통)?부\s*(?:집계로|자료\s*집계상|집계상|자료상)|리츠\s*공시[·와\s]*자산\s*위치/.test(
+            `${a.title} ${a.factLine}`,
+          )
+        ) {
+          return true;
+        }
+        if (
+          a.licenseKind !== "public_stat_open" &&
+          a.sources.some((s) =>
+            /^(?:경제·업계\s*보도|업계\s*보도|언론\s*보도)$/.test(String(s.source ?? "").trim()),
+          )
+        ) {
+          return true;
+        }
+        if (
+          /(?:금리\s*(?:하락|상승|급등|급락)|자산규모\s*(?:확대|증가|축소|감소))/.test(a.title) &&
+          !/전월|전년|전분기|대비|[+-]?\d+(?:\.\d+)?%p|\d+(?:\.\d+)?bp|에서\s*연?\s*\d|올라|내려|상승|하락|인상|인하|증가|감소|확대|축소|돌파|넘어/.test(
+            a.factLine,
+          )
+        ) {
           return true;
         }
         return false;
@@ -926,7 +978,9 @@ export async function buildVerifiedIssueAtomsBatch(
 1. 각 입력 기사 id에 대해 title(${R22_COPY_BUDGET.cardTitleTargetMaxNfc}자 이하 체언형 경제지 제목, %·금액 통계 나열 지양), 불변 factLine(기관·시점·원문 수치 포함 완결 1문장, 반드시 공백 포함 ${R22_COPY_BUDGET.cardFactTargetMinNfc}~${R22_COPY_BUDGET.cardFactTargetMaxNfc}자 이내 / 절대 58자 초과 금지), 그리고 독자×관점 6종 actionVariants(${R22_COPY_BUDGET.cardActionTargetMinNfc}~${R22_COPY_BUDGET.cardActionTargetMaxNfc}자) + 짧은 변주 shortActionVariants(${R22_COPY_BUDGET.cardShortActionTargetMinNfc}~${R22_COPY_BUDGET.cardShortActionTargetMaxNfc}자)를 반환합니다(factLine+actionLine 합계 <= ${R22_COPY_BUDGET.cardBriefMaxNfc}자).
    - 개정세법 기사는 factLine에 '5년간 세수 11조 7,427억 원 순증'과 '종부세 약 10.5조 원 증가'를 함께 쓰고('개정세법 전체로' 대신 '개정세법으로' 사용), title에 '전망/추계'를 포함하세요. CBRE 등 리서치 기사는 원문에 명시된 상권명·집계기간·핵심 수치(%)를 그대로 유지하세요.
    - OECD 조세·보유세 기사에서 보유세 비중 '3.5%'를 언급하면 반드시 '38개국 중 12위'를, 통계 기준연도('2024년')와 보도일을 구분해 쓰세요.
-   - 판교테크노밸리·분당역세권 등 세부 상권명은 원문 명칭 그대로 쓰고, 상권 격차 기사는 비교 대상 두 수치를 모두 factLine에 포함하세요.
+   - 판교테크노밸리·분당역세권·영등포역 등 세부 상권명은 원문 명칭 그대로 쓰고, 상권 격차 기사는 비교 대상 두 수치를 모두 factLine에 포함하세요('서울 중대형 상가 평균 9.90%'의 '중대형' 생략 금지).
+   - 채권·금리·실거래 기사에서 원문에 '전월 대비 -0.18%p'나 '직전 45일 N건, 최근 계약일 M월 D일' 같은 증감·기간 비교가 있으면 반드시 factLine에 함께 보존하고, factLine에 증감·비교 수치가 없을 때는 title에 '하락'·'상승'·'확대' 같은 변화어를 쓰지 마세요(또한 title에 ', 참고값' 태그 부착 절대 금지).
+   - 국토부 실거래 공개자료 자체 집계 기사는 '국토부 집계로'라고 쓰지 말고 반드시 '국토부 공개자료 자체 집계 기준'으로 쓰세요.
 2. actionVariants.buyer.* 는 매수·사옥 검토자 관점('관심 건물·매입가·인수 대출·실사', '재계약'·'보유 건물'·'대환' 금지), actionVariants.owner.* 는 기존 건물주 관점('보유 건물·재계약·대환·보유세·매각 시점', '관심 건물'·'인수 대출'·'자기자본 비중' 금지)으로 작성하세요.
    - actionVariants에는 기사의 특정 지명('명동 관심 건물', '수서 보유 건물')을 넣지 말고 반드시 권역 중립 표현('관심 건물', '보유 건물', '해당 권역 건물')을 쓰세요.
    - 각 actionLine·shortActionLine은 완결 자문 경어체('~보시길 권합니다.', '~보실 때입니다.', '~두셔야 합니다.', '~편이 안전합니다.', '~보시면 좋겠습니다.') 1문장으로 끝내세요. 절대 설명체('참고합니다.', '확인합니다.'), '~하십시오.'·'~할 필요가 있습니다', '점검' 남발을 쓰지 마세요.
@@ -1034,6 +1088,19 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
           cleanV10Orthography(gen.title),
           R22_COPY_BUDGET.cardTitleTargetMaxNfc,
         );
+        if (
+          /(?:금리\s*(?:하락|상승|급등|급락)|자산규모\s*(?:확대|증가|축소|감소))/.test(title) &&
+          !/전월|전년|전분기|대비|[+-]?\d+(?:\.\d+)?%p|\d+(?:\.\d+)?bp|에서\s*연?\s*\d|올라|내려|상승|하락|인상|인하|증가|감소|확대|축소|돌파|넘어/.test(
+            factLine,
+          )
+        ) {
+          title = compressHeadlineToBudget(
+            title
+              .replace(/금리\s*(?:하락|상승|급등|급락)/g, "금리 수준")
+              .replace(/자산규모\s*(?:확대|증가|축소|감소)/g, "자산규모 현황"),
+            R22_COPY_BUDGET.cardTitleTargetMaxNfc,
+          );
+        }
         const titlePctTokens = title.match(/\d+\.\d+%/g) ?? [];
         if (titlePctTokens.some((tp) => !factLine.includes(tp))) {
           const fallbackTitle = compressHeadlineToBudget(
@@ -1268,7 +1335,15 @@ export function selectRegionAtoms(
   const baseEligible = [...atoms].filter((a) => {
     if (cadence === "daily" && a.channel === "culture_lifestyle") return false;
     if (/보유세[^.\n]{0,16}3\.5%/.test(a.factLine) && !/12위/.test(a.factLine)) return false;
-    if (/분당·?판교\s*(?:중대형\s*)?상가[^.\n]{0,14}0\.60%/.test(a.factLine)) return false;
+    if (/분당(?!역세권)(?:·?판교)?\s*(?:중대형\s*)?상가[^.\n]{0,14}0\.60%/.test(`${a.title} ${a.factLine}`)) return false;
+    if (/영등포·?여의도\s*소규모\s*상가[^.\n]{0,18}8\.06%/.test(`${a.title} ${a.factLine}`)) return false;
+    if (/리츠\s*공시[·와\s]*자산\s*위치/.test(`${a.title} ${a.factLine}`)) return false;
+    if (
+      a.licenseKind !== "public_stat_open" &&
+      a.sources.some((s) => /^(?:경제·업계\s*보도|업계\s*보도|언론\s*보도)$/.test(String(s.source ?? "").trim()))
+    ) {
+      return false;
+    }
     if (/국고채[^.\n]{0,18}최종\s*금리|(?:^|\s)예정처\s+개정세법|지표가\s*불명확|…|\.{2,}|수치가\s*확인됐습니다|\d+\s+조원/.test(`${a.title} ${a.factLine}`)) return false;
     if (audienceRole === "buyer" && /차환/.test(`${a.title} ${a.factLine}`)) return false;
     if (
@@ -1318,6 +1393,15 @@ export function selectRegionAtoms(
     ) {
       score += 60;
     }
+    // 주간호 및 건물주(owner) 호에서는 11월 26일 기준금리 인상(+0.25%p, 연 3.00%→3.25%)이 10월 잠정 대출금리보다 시의성·전달력이 높다.
+    if (
+      isPublicStat &&
+      (cadence === "weekly" || audienceRole === "owner") &&
+      /기준금리[^.\n]{0,24}3\.25%/.test(`${a.title} ${a.factLine}`) &&
+      /0\.25%p|인상/.test(`${a.title} ${a.factLine}`)
+    ) {
+      score += 45;
+    }
     // 상속·증여세 2.4% 원자는 기준연도(2024년)·모집단(38개국)이 완비된 원자를 미비 원자보다 우선 선별한다.
     if (
       /상속·?증여세[^.\n]{0,24}2\.4%/.test(a.factLine) &&
@@ -1356,10 +1440,16 @@ export function selectRegionAtoms(
     if (usedChannels.has(s.atom.channel)) continue;
     const isPub = s.atom.licenseKind === "public_stat_open";
     if (isPub && publicStatChosen >= maxPublicStatCards) {
-      const remainingNonPub = scored.some(
-        (other) =>
-          other.atom.licenseKind !== "public_stat_open" && !usedChannels.has(other.atom.channel),
-      );
+      const sIsRegionMatch =
+        regionKey !== "seoul_all" &&
+        Boolean(allowedTags && s.atom.regions.some((r) => allowedTags.includes(r)));
+      const remainingNonPub = scored.some((other) => {
+        if (other.atom.licenseKind === "public_stat_open") return false;
+        if (usedChannels.has(other.atom.channel)) return false;
+        if (!sIsRegionMatch) return true;
+        // 대상 권역에 직결된 로컬 공공통계 카드(예: 분당 오피스 4.10%·10.91%, 송파 상가 16.05%)는 전국 일반 언론 단신 때문에 탈락시키지 않는다.
+        return Boolean(allowedTags && other.atom.regions.some((r) => allowedTags.includes(r)));
+      });
       if (remainingNonPub) continue;
     }
     usedChannels.add(s.atom.channel);
@@ -1677,7 +1767,7 @@ export async function buildMasterEnsemblesBatch(
             : monthlyRegionLead;
     const monthlyBriefingContract =
       cadence === "monthly"
-        ? `\n7. [월간호 브리핑·표지 엄격 계약] briefingBullets[0]은 반드시 '${monthlyTxScopeLead} 통건물 10월 거래는 N건...'처럼 차트 집계 범위('${monthlyTxScopeLead}')와 10월 마감 거래건수를 정확히 밝히며, 절대 '여의도 통건물 거래는 영등포 포함'처럼 상위·하위 범위를 뒤집지 마세요. [1]은 '10월 기업대출 잠정 연 4.55%, 11월 기준금리 연 3.25%입니다.'처럼 반드시 '연' 단위를 붙여 10월 잠정 기업대출금리와 11월 기준금리 수준(연 3.25%, 0.25%p 인상 — 절대 '3.25% 인상'으로 쓰지 마세요)을 함께 제시하고, [2]는 자산유형(오피스 vs 중대형 상가)을 명시한 권역 공실 격차 또는 핵심 세제 팩트를 쓰되(단, 표지에 '공실'을 내세운 조합은 [2]에 반드시 권역 공실 팩트를 넣어 표지와 브리핑이 이어지게 하세요), 표지에 이미 쓴 % 수치를 그대로 반복하지 말고 비교 기준(서울 평균·대비 상권·%p 격차)으로 풀어 쓰세요('이번 주'·'이달 안에' 절대 금지).\n   - 표지에 쓰는 모든 % 수치는 반드시 buyerIssues/ownerIssues 카드 factLine에 직접 등장하는 수치만 쓰세요. 두 수치를 비교할 때는 반드시 세부 상권명과 자산유형(예: '테헤란로 오피스 3.90%, 논현 9.28%')을 명시하세요.\n   - 표지에 평당가 금액을 쓸 때는 반드시 '평당가 중앙값'을 명시하고 '↑'/'↓' 화살표와 '기록' 어미를 절대 쓰지 마세요.`
+        ? `\n7. [월간호 브리핑·표지 엄격 계약] briefingBullets[0]은 반드시 '${monthlyTxScopeLead} 통건물 10월 거래는 N건...'처럼 차트 집계 범위('${monthlyTxScopeLead}')와 10월 마감 거래건수를 정확히 밝히며, 절대 '여의도 통건물 거래는 영등포 포함'처럼 상위·하위 범위를 뒤집지 마세요. [1]은 '10월 기업대출금리 잠정 연 4.55%, 11월 기준금리 연 3.25%입니다.'처럼 반드시 '기업대출금리'와 '연' 단위를 붙여 10월 잠정 기업대출금리와 11월 기준금리 수준(연 3.25%, 0.25%p 인상 — 절대 '3.25% 인상'으로 쓰지 마세요)을 함께 제시하고, [2]는 자산유형(오피스 vs 중대형 상가)과 공식 비교 기준 수치(예: '서울 오피스 평균 5.38%보다 낮습니다' — 절대 수치 없이 '상가보다 낮습니다'만 쓰지 마세요)를 명시한 권역 공실 격차 또는 핵심 세제 팩트를 쓰되, 표지에 이미 쓴 % 수치를 그대로 반복하지 마세요('이번 주'·'이달 안에' 절대 금지).\n   - 표지에 쓰는 모든 % 수치는 반드시 buyerIssues/ownerIssues 카드 factLine에 직접 등장하는 수치만 쓰세요. 두 공실 수치를 비교할 때는 반드시 세부 상권명과 '공실' 명사(예: '압구정 상가 공실 4.87%, 청담 26.40%', '테헤란로 오피스 공실 3.90%, 논현 9.28%')를 명시하세요.\n   - 표지에 평당가 금액을 쓸 때는 반드시 '평당가 중앙값'을 명시하고 '↑'/'↓' 화살표와 '기록' 어미를 절대 쓰지 마세요.`
         : "";
 
     const systemPrompt = `${V9_POSITIVE_STYLEBOOK}
@@ -1797,11 +1887,37 @@ export async function buildMasterEnsemblesBatch(
             let h = compressHeadlineToBudget(
               cleanV10Orthography(rawHeadline, role),
               coverMaxForCadence,
-            );
+            )
+              .replace(/분당(?!역세권)(?:·?판교)?\s*(?:중대형\s*)?상가(?=\s*(?:공실\s*)?0\.60%)/g, "분당역세권 중대형 상가")
+              .replace(/(\d+\.\d+%)\s*선별$/u, role === "owner" ? "$1, 임대 관리" : "$1, 선별 매입")
+              .replace(/,\s*(?:운영\s*주목|통건물\s*여건\s*점검|여건\s*점검)$/u, "");
+            if (
+              /분당역세권\s*상가/.test(h) &&
+              /0\.60%/.test(h) &&
+              countNfcCodepoints(h.replace(/분당역세권\s*상가/, "분당역세권 중대형 상가")) <= coverMaxForCadence
+            ) {
+              h = h.replace(/분당역세권\s*상가/, "분당역세권 중대형 상가");
+            }
             const pctMatches = h.match(/\d+\.\d+%/g) ?? [];
-            if (pctMatches.length >= 2 && !/(?:공실|오피스|상가|금리|수익률|비중)/.test(h)) {
-              const noun = /분당역세권|테헤란로|여의도/.test(h) ? " 오피스" : " 공실";
-              h = h.replace(/(\s*)(\d+\.\d+%)/, `${noun} $2`).replace(/\s+/g, " ").trim();
+            if (pctMatches.length >= 2 && !/(?:공실|금리|수익률|비중|인상|인하|하락|상승)/.test(h)) {
+              if (/(?:상가|오피스)/.test(h)) {
+                const withVacancy = h.replace(/(상가|오피스)(?!\s*공실)/, "$1 공실");
+                if (countNfcCodepoints(withVacancy) <= coverMaxForCadence) {
+                  h = withVacancy;
+                } else {
+                  const trimmedTail = withVacancy.replace(/\s*(?:격차|비교|대비)$/u, "").trim();
+                  if (
+                    countNfcCodepoints(trimmedTail) <= coverMaxForCadence &&
+                    !/\d+(?:\.\d+)?\s*(?:%p|%)$/.test(trimmedTail)
+                  ) {
+                    h = trimmedTail;
+                  } else {
+                    h = withVacancy.replace(/\s*(?:상가|오피스)\s+공실/, " 공실");
+                  }
+                }
+              } else {
+                h = h.replace(/(\s*)(\d+\.\d+%)/, " 공실 $2").replace(/\s+/g, " ").trim();
+              }
             }
             h = fixTrailingPctHeadline(h);
             return compressHeadlineToBudget(h, coverMaxForCadence);
@@ -1877,7 +1993,13 @@ export async function buildMasterEnsemblesBatch(
               brief: budgeted.brief,
               sources: a.sources.map((s) => s.source).filter(Boolean),
               url: a.sources[0]?.url ?? undefined,
-              publishedAtYmd: a.sourcePublishedAt?.slice(0, 10),
+              publishedAtYmd: a.sourcePublishedAt
+                ? Number.isFinite(Date.parse(a.sourcePublishedAt))
+                  ? new Date(Date.parse(a.sourcePublishedAt) + 9 * 3_600_000)
+                      .toISOString()
+                      .slice(0, 10)
+                  : a.sourcePublishedAt.slice(0, 10)
+                : undefined,
               eventClusterId: a.eventClusterId,
             };
           });
