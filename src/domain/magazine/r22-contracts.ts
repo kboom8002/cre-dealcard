@@ -287,7 +287,10 @@ export function fixInv07AssetTypeInText(
   text: string,
   assetHint?: "오피스" | "중대형 상가" | "상가",
 ): string {
-  const clean = text.normalize("NFC");
+  const clean = text
+    .normalize("NFC")
+    .replace(/,\s*서울\s+9\.90%/g, ", 서울 중대형 상가 평균 9.90%")
+    .replace(/,\s*서울\s+5\.38%/g, ", 서울 오피스 평균 5.38%");
   if (!/서울\s*평균/.test(clean)) return clean;
   if (/(?:오피스|상가)\s*서울\s*평균|서울\s*(?:오피스|중대형\s*상가|소규모\s*상가|상가)\s*평균/.test(clean)) {
     return clean;
@@ -433,7 +436,10 @@ export function compressBriefingBulletToBudget(
       t
         .replace(/국회예산정책처(?:\([^)]*\))?(?:에\s*따르면|\s*는)\s*/g, "예정처는 ")
         .replace(/국회예산정책처(?:\([^)]*\))?(?=\s)/g, "예정처"),
-    (t) => t.replace(/OECD\s*세입통계(?:\([^)]*\))?\s*/g, "OECD "),
+    (t) =>
+      t
+        .replace(/OECD\s*세입통계(?:\([^)]*\))?\s*(?:에서)?/g, "OECD 통계 ")
+        .replace(/OECD\s+에서/g, "OECD 통계에서"),
     (t) => t.replace(/(?:발표에\s*따르면|조사\s*결과|집계\s*결과|공식\s*통계\s*기준)\s*/g, ""),
     (t) => t.replace(/서울특별시\s*/g, "서울 "),
     (t) =>

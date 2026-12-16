@@ -205,8 +205,10 @@ export function cleanV10FactOrthography(text: string): string {
     )
     .replace(/개정세법\s*전체로(?=\s)/g, "개정세법으로")
     .replace(/^예정처\s+(?!(?:는|가|의|에)\b)/u, "예정처는 ")
-    .replace(/국토부\s*집계상/g, "국토부 공개자료 집계 기준")
+    .replace(/OECD\s+에서/g, "OECD 통계에서")
+    .replace(/국토(?:교통)?부\s*집계상/g, "국토부 공개자료 집계 기준")
     .replace(/잠정\s*(\d+)건으로\s*참고값입니다/g, "잠정 $1건으로 표본이 적습니다")
+    .replace(/(\d+(?:\.\d+)?(?:%|%p|원|건|배|위))다\.?$/u, "$1입니다.")
     .replace(/,\s*말\s*기준금리/g, ", 월말 기준금리")
     .replace(/중대형상가/g, "중대형 상가")
     .replace(/11조7,427억\s*원/g, "11조 7,427억 원")
@@ -246,8 +248,10 @@ export function cleanV10Orthography(text: string, audienceRole?: V10AudienceRole
     )
     .replace(/개정세법\s*전체로(?=\s)/g, "개정세법으로")
     .replace(/^예정처\s+(?!(?:는|가|의|에)\b)/u, "예정처는 ")
-    .replace(/국토부\s*집계상/g, "국토부 공개자료 집계 기준")
+    .replace(/OECD\s+에서/g, "OECD 통계에서")
+    .replace(/국토(?:교통)?부\s*집계상/g, "국토부 공개자료 집계 기준")
     .replace(/잠정\s*(\d+)건으로\s*참고값입니다/g, "잠정 $1건으로 표본이 적습니다")
+    .replace(/(\d+(?:\.\d+)?(?:%|%p|원|건|배|위))다\.?$/u, "$1입니다.")
     .replace(/인수\s*금리/g, "인수 대출 금리")
     .replace(/관심\s*건물의\s*입지별\s*사례/g, "인근 유사 입지 거래 사례")
     .replace(/,\s*말\s*기준금리/g, ", 월말 기준금리")
@@ -662,9 +666,18 @@ export async function buildVerifiedIssueAtomsBatch(
           return true;
         }
         if (
-          /서울\s*평균\s*\(?\s*(?:5\.38|9\.90)%/.test(a.factLine) &&
-          !/서울\s*(?:오피스|중대형\s*상가|소규모\s*상가)\s*평균/.test(a.factLine)
+          /서울\s*평균(?:은|이|도|\s)*\(?\s*(?:5\.38|9\.90)%/.test(a.factLine) &&
+          !/서울\s*(?:오피스|중대형\s*상가|소규모\s*상가|상가)\s*평균/.test(a.factLine)
         ) {
+          return true;
+        }
+        if (/,\s*서울\s+(?:9\.90|5\.38)%|\d+(?:\.\d+)?(?:%|%p|원|건|배|위)다\.$/.test(a.factLine)) {
+          return true;
+        }
+        if (/지표가\s*불명확|내용이\s*불명확|OECD\s+에서/.test(a.factLine)) {
+          return true;
+        }
+        if (/차환/.test(`${a.title} ${a.factLine}`)) {
           return true;
         }
         if (
@@ -693,7 +706,11 @@ export async function buildVerifiedIssueAtomsBatch(
         ) {
           return true;
         }
-        if (/(?:^|\s)예정처\s+개정세법|국토부\s*집계상|잠정\s*\d+건으로\s*참고값입니다/.test(a.factLine)) {
+        if (
+          /(?:^|\s)예정처\s+개정세법|국토(?:교통)?부\s*집계상|잠정\s*\d+건으로\s*참고값입니다|참고값/.test(
+            `${a.title} ${a.factLine}`,
+          )
+        ) {
           return true;
         }
         if (/서서울미술관|풍경채|서울\s*건축문화대상/.test(`${a.title} ${a.factLine}`)) {
@@ -1285,7 +1302,8 @@ export function selectRegionAtoms(
     if (cadence === "daily" && a.channel === "culture_lifestyle") return false;
     if (/보유세[^.\n]{0,16}3\.5%/.test(a.factLine) && !/12위/.test(a.factLine)) return false;
     if (/분당·?판교\s*(?:중대형\s*)?상가[^.\n]{0,14}0\.60%/.test(a.factLine)) return false;
-    if (/국고채[^.\n]{0,18}최종\s*금리|(?:^|\s)예정처\s+개정세법/.test(`${a.title} ${a.factLine}`)) return false;
+    if (/국고채[^.\n]{0,18}최종\s*금리|(?:^|\s)예정처\s+개정세법|지표가\s*불명확/.test(`${a.title} ${a.factLine}`)) return false;
+    if (audienceRole === "buyer" && /차환/.test(`${a.title} ${a.factLine}`)) return false;
     if (
       /서울\s*오피스\s*평균[^.\n]{0,14}9\.90%|서울\s*(?:중대형\s*|소규모\s*)?상가\s*평균[^.\n]{0,14}5\.38%/.test(
         a.factLine,
@@ -1321,8 +1339,13 @@ export function selectRegionAtoms(
     const ageDays = Number.isFinite(pubMs) ? (Date.now() - pubMs) / 86_400_000 : 99;
     let score = regionMatch ? 340 : 40;
     if (isPublicStat) score += regionMatch ? 120 : 40;
-    if (cadence === "monthly" && /4\.55%|기업\s*신규\s*대출|신규\s*기업대출/.test(`${a.title} ${a.factLine}`)) {
-      score += 50;
+    if (
+      isPublicStat &&
+      /4\.55%|기업\s*신규\s*대출|신규\s*기업대출|기준금리[^.\n]{0,20}3\.25%|11조\s*7,?427억|상속·?증여세[^.\n]{0,20}2\.4%/.test(
+        `${a.title} ${a.factLine}`,
+      )
+    ) {
+      score += 65;
     }
     if (cadence === "daily" && ageDays <= 3) score += 80;
     else if (cadence === "weekly" && ageDays <= 7) score += 60;
@@ -1681,8 +1704,8 @@ export async function buildMasterEnsemblesBatch(
           label: `v10.batch.ensemble.${cadence}.${regionKey}`,
           tier: "terra",
           temperature: 0.25,
-          maxTokens: 3800,
-          timeoutMs: 85_000,
+          maxTokens: 3200,
+          timeoutMs: 110_000,
           systemPrompt,
           userPrompt: JSON.stringify({
             cadence,
@@ -1836,7 +1859,10 @@ export async function buildMasterEnsemblesBatch(
               id: a.id || `atom-${idx}`,
               channel: a.channel,
               memoTone: a.memoTone,
-              title: compressHeadlineToBudget(a.title, R22_COPY_BUDGET.cardTitleTargetMaxNfc),
+              title: compressHeadlineToBudget(
+                cleanV10Orthography(a.title, role),
+                R22_COPY_BUDGET.cardTitleTargetMaxNfc,
+              ),
               brief: budgeted.brief,
               sources: a.sources.map((s) => s.source).filter(Boolean),
               url: a.sources[0]?.url ?? undefined,
@@ -2303,14 +2329,14 @@ export async function buildMasterEnsemblesBatch(
     return { regionSave, regionWarnings, regionTokens };
   };
 
-  for (let r = 0; r < targetRegions.length; r += 3) {
+  for (let r = 0; r < targetRegions.length; r += 2) {
     if (opts.softDeadlineMs && Date.now() >= opts.softDeadlineMs) {
       warnings.push(
         `SOFT_DEADLINE_STOPPED_REMAINING_REGIONS:${targetRegions.slice(r).join(",")}`,
       );
       break;
     }
-    const batch = targetRegions.slice(r, r + 3);
+    const batch = targetRegions.slice(r, r + 2);
     const results = await Promise.all(batch.map(processRegion));
     const batchSave: Array<Omit<V10MasterEnsembleRecord, "id">> = [];
     for (const res of results) {

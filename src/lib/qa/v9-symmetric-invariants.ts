@@ -542,8 +542,12 @@ export function checkV9SymmetricInvariants(
         fixInstruction: "'한국의 총조세 대비 상속·증여세 비중은 2.4%(38개국 중 1위), 부동산 보유세는 3.5%(12위)'로 정확히 구분하십시오.",
       });
     }
-    if (s.kind !== "headline" && /서울\s*평균\s*\(?\s*(?:5\.38|9\.90)%/.test(t) && !/서울\s*(?:오피스|중대형\s*상가|소규모\s*상가)\s*평균/.test(t)) {
-      const mAvg = t.match(/서울\s*평균\s*\(?\s*(?:5\.38|9\.90)%\)?/);
+    if (
+      s.kind !== "headline" &&
+      /서울\s*평균(?:은|이|도|\s)*\(?\s*(?:5\.38|9\.90)%/.test(t) &&
+      !/서울\s*(?:오피스|중대형\s*상가|소규모\s*상가|상가)\s*평균/.test(t)
+    ) {
+      const mAvg = t.match(/서울\s*평균(?:은|이|도|\s)*\(?\s*(?:5\.38|9\.90)%\)?/);
       const hasBothAvgs = /5\.38%/.test(allSlotsText) && /9\.90%/.test(allSlotsText);
       if (mAvg && (hasBothAvgs || !/(?:오피스|중대형\s*상가|상가)[^.\n]{0,20}서울\s*평균/.test(t))) {
         push({
@@ -1148,25 +1152,28 @@ export function checkV9SymmetricInvariants(
     }
 
     // INV-15 (S0/S1/S2): 내부 보류/프롬프트 문구 유출 차단 · 반말체(~다.) 차단 · 쉼표 공백 누락 · 21px 괄호 복합어
-    const internalLeak = t.match(/게재를\s*보류|발행을\s*보류|근거가\s*없어|증명\s*불가|제공되지\s*않았습니다/);
+    const internalLeak = t.match(
+      /게재를\s*보류|발행을\s*보류|근거가\s*없어|증명\s*불가|제공되지\s*않았습니다|지표가\s*불명확|내용이\s*불명확|확인이\s*어렵습니다/,
+    );
     if (internalLeak) {
       push({
         slotId: s.slotId,
         invariantId: "INV-15",
         severity: "S0",
         exactQuote: t.slice(0, 44),
-        message: `내부 검증·보류 문구('${internalLeak[0]}')가 독자 본문에 유출됐습니다.`,
-        fixInstruction: "보류 문구를 즉시 제거하고 허용 Fact에 명시된 검증된 기관·수치 사실 1문장으로 교체하십시오.",
+        message: `내부 검증·보류·불명확 문구('${internalLeak[0]}')가 독자 본문에 유출됐습니다.`,
+        fixInstruction: "불명확·보류 문구를 즉시 제거하고 허용 Fact에 명시된 검증된 기관·수치 사실 1문장으로 교체하십시오.",
       });
     }
     if (
       (s.kind === "briefing" || s.kind === "factLine" || s.kind === "actionLine") &&
-      /(?:않았다|없었다|이었다|였다|됐다|치다|높다|낮다|크다|적다|많다|본다|한다|된다|있다|없다)\.$/.test(t)
+      (/(?:않았다|없었다|이었다|였다|됐다|치다|높다|낮다|크다|적다|많다|본다|한다|된다|있다|없다)\.$/.test(t) ||
+        /\d+(?:\.\d+)?(?:%|%p|원|건|배|위)다\.$/.test(t))
     ) {
       push({
         slotId: s.slotId,
         invariantId: "INV-15",
-        severity: "S1",
+        severity: s.kind === "factLine" ? "S0" : "S1",
         exactQuote: t.slice(-16),
         message: "독자 브리핑/이슈 본문에 평어체(반말 '~다.')가 혼입됐습니다.",
         fixInstruction: "모든 독자 문장은 반드시 정중한 격식체('~습니다.' / '~입니다.')로 종결하십시오.",

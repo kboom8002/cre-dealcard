@@ -17,7 +17,7 @@ export class OpenAIProvider implements LLMProvider {
     if (!apiKey || apiKey === "mock_key" || apiKey === "not-configured") {
       throw new Error("[OpenAIProvider] process.env.OPENAI_API_KEY is not defined or invalid");
     }
-    this.openai = new OpenAI({ apiKey, maxRetries: 0, timeout: 60_000 });
+    this.openai = new OpenAI({ apiKey, maxRetries: 0, timeout: 95_000 });
   }
 
   async chat(
