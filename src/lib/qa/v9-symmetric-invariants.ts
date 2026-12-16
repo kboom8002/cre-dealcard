@@ -1598,7 +1598,7 @@ export function checkV9SymmetricInvariants(
   if (
     edition.cadence === "monthly" &&
     bullets.length > 0 &&
-    !/(?:영등포|여의도|성동|성수|송파|강동|분당|판교|강남|서초|마포|용산|서울)/.test(bullets[0])
+    !/(?:영등포|여의도|성동|성수|송파|강동|분당|판교|강남|서초|마포|용산|종로|중구|도심|서울)/.test(bullets[0])
   ) {
     push({
       slotId: "briefing[0]",
@@ -1939,9 +1939,11 @@ export function checkV9SymmetricInvariants(
         fixInstruction: "'한국부동산원 조사에서 2026년 3분기 중대형 상가 공실률은 성수 4.37%, 홍대·합정 8.39%, 강동 천호 9.49%였습니다.'처럼 강동 천호를 포함하십시오.",
       });
     }
-    // M4: 분당역세권(10.91%) 오피스 이슈에서 분당·판교(4.10%) 대비 수치 누락 차단
+    // M4: 분당역세권(10.91%) 오피스 이슈에서 판교테크노밸리/분당·판교(4.10%) 대비 수치 누락 차단 (중대형 상가 0.60% 카드는 제외)
     if (
       (/분당역세권/.test(u.title) || /분당역세권/.test(factLine)) &&
+      /오피스/.test(`${u.title} ${factLine}`) &&
+      !/상가|0\.60%/.test(`${u.title} ${factLine}`) &&
       /4\.10%/.test(ctx) &&
       /10\.91%/.test(ctx) &&
       (!/10\.91%/.test(factLine) || !/4\.10%/.test(factLine))

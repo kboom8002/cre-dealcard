@@ -853,5 +853,56 @@ describe("CREDEAL v10.1 / R2.3 Whitebox Regression Gates (F02–F11, EG-01–EG-
     expect(
       cleanV10FactOrthography("한국부동산원의 2026년 3분기 중대형 상가 공실률은 성수(뚝섬) 4.37%·서울 9.90%였다."),
     ).toMatch(/9\.90%였습니다\.$/);
+
+    // 8) v10.2.3 CBD 월간 브리핑 주어('종로·중구') 및 분당역세권 중대형 상가(0.60%) 카드 INV-16 오탐 방지
+    const cbdAndBbdCheck = checkV9SymmetricInvariants({
+      cadence: "monthly",
+      audienceRole: "owner",
+      toneStance: "positive",
+      preferredRegions: ["종로·중구"],
+      headline: "도심 상가 공실 11.59%, 서울 평균 상회",
+      briefingBody:
+        "• 종로·중구 통건물 10월 거래는 9건이며 평당가는 4,820만 원입니다.\n• 10월 기업대출 잠정 연 4.55%, 11월 기준금리 연 3.25%입니다.\n• 도심 중대형 상가 공실은 서울 중대형 상가 평균 9.90%보다 높습니다.",
+      unitIssues: [
+        {
+          id: "u-cbd",
+          channel: "commercial_trend",
+          memoTone: "mint",
+          title: "도심 중대형 상가 공실 격차",
+          brief:
+            "2026년 3분기 중대형 상가 공실률은 도심 11.59%, 서울 중대형 상가 평균 9.90%입니다. 만기 임차인의 재계약 조건을 미리 살피실 때입니다.",
+          sources: ["한국부동산원"],
+        },
+      ],
+      groundingContext: "종로·중구 통건물 9건, 도심 11.59%, 서울 중대형 상가 평균 9.90%",
+    });
+    expect(cbdAndBbdCheck.some((v) => v.slotId === "briefing[0]" && v.invariantId === "INV-10")).toBe(
+      false,
+    );
+
+    const bbdRetailWithOfficeCtx = checkV9SymmetricInvariants({
+      cadence: "monthly",
+      audienceRole: "owner",
+      toneStance: "positive",
+      preferredRegions: ["분당·판교"],
+      headline: "분당역세권 상가 공실 0.60% 초저공실",
+      briefingBody:
+        "• 분당구(판교 포함) 통건물 10월 거래는 4건입니다.\n• 10월 기업대출 잠정 연 4.55%, 11월 기준금리 연 3.25%입니다.\n• 판교테크노밸리 오피스 공실은 4.10%, 분당역세권은 10.91%입니다.",
+      unitIssues: [
+        {
+          id: "u-bbd-retail",
+          channel: "commercial_trend",
+          memoTone: "mint",
+          title: "분당역세권 상가 극저공실",
+          brief:
+            "2026년 3분기 중대형 상가 공실률은 분당역세권이 0.60%, 서울 중대형 상가 평균이 9.90%입니다. 인근 임대료와 갱신 일정을 확인해 보시면 좋겠습니다.",
+          sources: ["한국부동산원"],
+        },
+      ],
+      groundingContext: "분당역세권 중대형 상가 0.60%, 판교테크노밸리 4.10%, 분당역세권 오피스 10.91%",
+    });
+    expect(
+      bbdRetailWithOfficeCtx.some((v) => v.slotId === "issues[0].factLine" && v.invariantId === "INV-16"),
+    ).toBe(false);
   });
 });
