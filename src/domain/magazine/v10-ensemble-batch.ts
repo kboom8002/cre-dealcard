@@ -833,11 +833,13 @@ export async function buildVerifiedIssueAtomsBatch(
         }
         // v10.3.1 / R2.5: 공공통계 공식 발표일(KST) 불일치 재사용 원자·45일 조회구간 누락·26년 축약·서울 상가 평균('중대형' 생략) 전수 정화
         if (a.licenseKind === "public_stat_open") {
+          const cid = String(a.eventClusterId ?? "");
+          // Round 1 구형 공공통계 원자('evt_*', 생성 시각이 발표일로 오기된 레코드) 전수 정화
+          if (cid.startsWith("evt_")) return true;
           const pubKstYmd =
             a.sourcePublishedAt && Number.isFinite(Date.parse(a.sourcePublishedAt))
               ? new Date(Date.parse(a.sourcePublishedAt) + 9 * 3_600_000).toISOString().slice(0, 10)
               : "";
-          const cid = String(a.eventClusterId ?? "");
           if (cid.includes("pub-rone-small-rent-ybd")) return true;
           if (cid.includes("pub-rone-") && pubKstYmd !== "2026-10-28") return true;
           if (cid.includes("pub-bok-curve-2026-10") && pubKstYmd !== "2026-11-25") return true;
@@ -1379,6 +1381,12 @@ export function selectRegionAtoms(
     if (cadence === "daily" && a.channel === "culture_lifestyle") return false;
     if (/보유세[^.\n]{0,16}3\.5%/.test(a.factLine) && !/12위/.test(a.factLine)) return false;
     if (/분당(?!역세권)(?:·?판교)?\s*(?:중대형\s*)?상가[^.\n]{0,14}0\.60%/.test(`${a.title} ${a.factLine}`)) return false;
+    if (
+      a.licenseKind === "public_stat_open" &&
+      String(a.eventClusterId ?? "").startsWith("evt_")
+    ) {
+      return false;
+    }
     if ((a.eventClusterId ?? "").includes("pub-rone-small-rent-ybd")) return false;
     if (/(?:영등포·?여의도|여의도·?영등포)\s*소규모\s*상가[^.\n]{0,18}8\.06%/.test(`${a.title} ${a.factLine}`)) return false;
     if (/리츠\s*공시[·와\s]*자산\s*위치/.test(`${a.title} ${a.factLine}`)) return false;
