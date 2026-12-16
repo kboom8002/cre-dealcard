@@ -78,7 +78,7 @@ const TRUNCATED_TITLE_RE = /(?:\.\.\.|…|⋯)\s*$/;
 const NUMERIC_FACT_RE =
   /(\d{1,3}(?:,\d{3})*(?:\.\d+)?)\s*(조\s*(?:\d{1,4}(?:,\d{3})*|\d+)\s*억\s*원?|억\s*(?:\d{1,4}(?:,\d{3})*|\d+)\s*만\s*원?|조\s*원|억\s*원|억|만\s*원|%포인트|%p|%|bp|㎡|평|층|가구|건|배|곳|년|개월)/g;
 
-/** 실제 URL/제목의 서브브랜드 매체를 정확히 정규화한다 (예: realty.chosun.com -> 땅집고, 조선비즈 오귀속 방지). */
+/** 실제 URL/제목의 서브브랜드 매체를 정확히 정규화하고 RSS 섹션 접미어('매일경제 경제', '아시아경제 부동산' 등)를 매체명으로 통일한다. */
 export function normalizePublisherSource(params: {
   source?: string | null;
   url?: string | null;
@@ -90,7 +90,15 @@ export function normalizePublisherSource(params: {
   if (url.includes("realty.chosun.com") || /땅집고/.test(title)) {
     return "땅집고";
   }
-  return src || "업계 보도";
+  if (!src) return "업계 보도";
+  if (/^공공데이터/.test(src)) return src;
+  const cleaned = src
+    .replace(
+      /^(한국경제|매일경제|서울경제|아시아경제|파이낸셜뉴스|머니투데이|이데일리|헤럴드경제|조선비즈|연합뉴스|뉴시스|뉴스1|동아일보|중앙일보|조선일보|문화일보|한국일보|세계일보|국민일보|경향신문|한겨레|대한경제|아주경제|브릿지경제|디지털타임스|조세일보)\s+(?:부동산|경제(?:·금융)?|금융|증권|산업|정책(?:·경제)?|문화(?:·라이프|·아르떼)?|라이프|사회|정치|국제|마켓|머니|기획|이슈)$/u,
+      "$1",
+    )
+    .trim();
+  return cleaned || "업계 보도";
 }
 
 export interface ClaimTupleIntegrityResult {

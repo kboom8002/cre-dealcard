@@ -59,8 +59,10 @@ export function isArticleFreshForCadence(
   }
   const maxDays = CADENCE_FRESHNESS_MAX_DAYS[cadence] ?? 35;
   const ageDays = (referenceNowMs - pubMs) / 86_400_000;
-  // 미래 시각 오차(-2일) ~ 주기별 상한(+0.5일 타임존 여유)만 허용
-  return ageDays >= -2 && ageDays <= maxDays + 0.5;
+  const kstDayIndex = (ms: number) => Math.floor((ms + 9 * 3_600_000) / 86_400_000);
+  const calendarDiffDays = kstDayIndex(referenceNowMs) - kstDayIndex(pubMs);
+  // 미래 시각 오차(-2일) ~ 주기별 엄격 일수 상한(KST 달력일 및 경과일 모두 maxDays 이하)만 허용
+  return ageDays >= -2 && ageDays <= maxDays && calendarDiffDays <= maxDays;
 }
 
 /**
@@ -342,6 +344,10 @@ export function isFactlessOrUnderSpecifiedStub(title: string, summary: string): 
   if (/\.\.\s*$/.test(s) && !/(?:\d+(?:\.\d+)?%|\d+\s*(?:억|조|만|건))/.test(s)) {
     return true;
   }
+  // 9) v10.2: 국고채 3년물 시장 관측금리와 한은 최종 기준금리 전망 비교에서 '기준금리' 비교어가 잘려 '국고채 최종금리 예상치'로 오귀속될 위험이 있는 단편 스니펫 차단
+  if (/국고채\s*3년물/.test(`${t} ${s}`) && /최종\s*금리/.test(`${t} ${s}`) && !/기준금리/.test(s)) {
+    return true;
+  }
   return false;
 }
 
@@ -379,10 +385,13 @@ const STRONG_CHANNEL_SIGNAL_RE =
 export function hasUnanchoredMultiplierClaim(text: string): boolean {
   const s = String(text ?? "").replace(/\s+/g, " ").trim();
   if (!s) return false;
-  if (!/\d+(?:\.\d+)?\s*배\s*(?:이상\s*↑|껑충|급증|증가|뛰었|뛰어|늘었|확대|상승|돌파)/.test(s)) {
+  const hasGrowthMult = /\d+(?:\.\d+)?\s*배\s*(?:이상\s*↑|껑충|급증|증가|뛰었|뛰어|늘었|확대|상승|돌파)/.test(s);
+  const hasShockMult =
+    /(?:충격|부실|손실|위험|부담)(?:이|가|은|을|도)?\s*(?:약\s*)?\d+(?:\.\d+)?\s*배/.test(s);
+  if (!hasGrowthMult && !hasShockMult) {
     return false;
   }
-  return !/(?:전월|전달|전년|동기|대비|보다|지난해|작년|직전|기존)/.test(s);
+  return !/(?:전월|전달|전년|동기|대비|보다|지난해|작년|직전|기존|축소액|원금|모의실험)/.test(s);
 }
 
 /**
@@ -1328,8 +1337,11 @@ export function resolveNewsChannel(item: {
   const rawTopic = (item.topic ?? "").trim().toLowerCase().replace(/[\s-]+/g, "_");
   const text = `${item.title ?? ""} ${item.summary ?? ""} ${item.source ?? ""}`;
 
-  // 대형 PF 금융 조달·기관 대규모 자금 유입 기사는 상업용 금융(economy_finance) 채널로 정밀 분류한다
-  if (/(?:본\s*PF|브릿지론|PF\s*(?:마무리|조달|대출)|큰손들?\s*뭉칫돈)/i.test(item.title ?? "")) {
+  // 대형 PF 금융 조달 기사는 상업용 금융(economy_finance)으로 분류하되, 오피스·통건물 거래대금('큰손들 뭉칫돈... 오피스 거래')은 real_estate를 유지한다
+  if (
+    /(?:본\s*PF|브릿지론|PF\s*(?:마무리|조달|대출))/i.test(item.title ?? "") ||
+    (/큰손들?\s*뭉칫돈/i.test(item.title ?? "") && !REAL_ESTATE_ASSET_RE.test(item.title ?? ""))
+  ) {
     return "economy_finance";
   }
 

@@ -169,7 +169,7 @@ export async function buildPublicDataCreStories(
       title: string;
       summary: string;
       source: string;
-      channel: "real_estate" | "economy_finance" | "commercial_trend";
+      channel: "real_estate" | "economy_finance" | "commercial_trend" | "tax_wealth";
       topic: string;
       importance: number;
       sentiment?: "bullish" | "bearish" | "neutral";
@@ -408,20 +408,21 @@ export async function buildPublicDataCreStories(
         }
       }
 
-      // 분당·판교(BBD) R-ONE 중대형 상가 공실 카드 (상권·트렌드 mint 채널 고정 · 서울 중대형 상가 평균과 동일 자산군 비교)
+      // 분당역세권(BBD) R-ONE 중대형 상가 공실 카드 (상권·트렌드 mint 채널 고정 · R-ONE 표본구역 '분당역세권' 및 '서울 중대형 상가 평균' 명시)
       if (hasRegionOverlap(expanded, ["분당", "판교", "정자", "서현", "성남", "BBD"])) {
         const bbdRetPair = getLatestPairByKey(rows, "RONE_RETAIL_VACANCY", "bundang_pangyo");
         if (bbdRetPair) {
           const qoqTxt = formatQoqDelta(bbdRetPair[0], bbdRetPair[1]);
           pushStory({
             id: `pub-rone-retail-bbd-${bbdRetPair[0].period_label}`,
-            title: `분당·판교 중대형 상가 공실 ${fmtPct(bbdRetPair[0].value)}${qoqTxt ? ` ${qoqTxt}` : ""}, 서울 평균 ${fmtPct(seoulVal)} 대비 극저공실`,
-            summary: `한국부동산원 R-ONE ${qKo} 조사에서 분당·판교 중대형 상가 공실률은 ${fmtPct(bbdRetPair[0].value)}${qoqTxt ? ` ${qoqTxt}` : ""}로 서울 중대형 상가 평균(${fmtPct(seoulVal)})을 크게 밑돌았습니다. 테크 배후 직장인 수요가 탄탄한 역세권 상가의 임차 체력을 가늠할 지표입니다.`,
+            title: `분당역세권 중대형 상가 공실 ${fmtPct(bbdRetPair[0].value)}${qoqTxt ? ` ${qoqTxt}` : ""}, 서울 중대형 상가 평균(${fmtPct(seoulVal)}) 하회`,
+            summary: `한국부동산원 R-ONE ${qKo} 조사에서 분당역세권 중대형 상가 공실률은 ${fmtPct(bbdRetPair[0].value)}${qoqTxt ? ` ${qoqTxt}` : ""}로 서울 중대형 상가 평균(${fmtPct(seoulVal)})을 크게 밑돌았습니다. 역세권 직장인·배후 소비 수요가 뒷받침되는 상가의 임차 체력을 가늠할 지표입니다.`,
             source: "공공데이터 분석 · 한국부동산원 R-ONE",
             channel: "commercial_trend",
             topic: "commercial_trend",
             sentiment: Number(bbdRetPair[0].value) <= seoulVal ? "bullish" : "neutral",
             importance: 10,
+            regions: ["bundang_pangyo"],
           });
         }
       }
@@ -645,7 +646,37 @@ export async function buildPublicDataCreStories(
       });
     }
 
-    // ── 4) 국토부 최근 30일 권역별 통건물 실거래 사건 원자 (EG-03 일간/주간 시의성 확보) ──
+    // ── 3.5) 공식 조세·재정 통계 원자 (OECD 세입통계 2026 귀속연도 2024년 명시 & 국회예산정책처 나보포커스 제187호) ──
+    pushStory({
+      id: "pub-nabo-tax-revision-2026-11",
+      observedPeriod: "2026-11",
+      releaseMode: "month_end",
+      title: "개정세법 5년 세수 11.7조 순증 추계, 종부세 10.5조 증가 전망",
+      summary:
+        "국회예산정책처(나보포커스 제187호)는 개정세법으로 2027~2031년 5년간 세수가 11조 7,427억 원 순증하고 주요 세목 중 종부세는 약 10.5조 원 증가할 것으로 추계했습니다. 비주거 빌딩은 부속토지(별도합산) 과세 영향을 미리 확인할 시점입니다.",
+      source: "공공데이터 분석 · 국회예산정책처",
+      channel: "tax_wealth",
+      topic: "tax",
+      sentiment: "bearish",
+      importance: 10,
+      regions: ["all"],
+    });
+    pushStory({
+      id: "pub-oecd-inheritance-tax-2026-11",
+      observedPeriod: "2026-11",
+      releaseMode: "month_end",
+      title: "한국 총조세 대비 상속·증여세 비중 2.4%, OECD 38개국 중 1위",
+      summary:
+        "OECD 세입통계(Revenue Statistics 2026) 2024년 기준 한국의 총조세 대비 상속·증여세 비중은 2.4%로 38개국 중 1위이며 OECD 평균(0.4%)의 6배 수준입니다. 보유 빌딩 승계 시 증여·상속 분할과 감정평가 기준을 미리 점검해야 합니다.",
+      source: "공공데이터 분석 · OECD 세입통계",
+      channel: "tax_wealth",
+      topic: "inheritance",
+      sentiment: "bearish",
+      importance: 10,
+      regions: ["all"],
+    });
+
+    // ── 4) 국토부 최근 45일 권역별 통건물 실거래 사건 원자 (EG-03 일간/주간 시의성 확보) ──
     if (opts.cadence !== "monthly") {
       try {
         const txEventStories = await buildRecentRegionalTxEventStories(supabase, {
@@ -694,11 +725,13 @@ export async function buildRecentRegionalTxEventStories(
     .select("sigungu_code, transaction_date, transaction_price, building_type, cdeal_type, share_dealing_type")
     .gte("transaction_date", cutoffIso)
     .order("transaction_date", { ascending: false })
-    .limit(400);
+    .limit(1200);
 
   if (error || !Array.isArray(data) || data.length === 0) return [];
 
   const validRows = (data as Array<Record<string, unknown>>).filter((r) => {
+    const bType = String(r.building_type ?? "").trim();
+    if (bType === "집합") return false;
     const cancel = String(r.cdeal_type ?? "").trim();
     const share = String(r.share_dealing_type ?? "").trim();
     const price = Number(r.transaction_price ?? 0);
@@ -714,8 +747,8 @@ export async function buildRecentRegionalTxEventStories(
     const latestDate = String(matched[0].transaction_date ?? "").slice(0, 10);
     const ymLabel = latestDate ? `${Number(latestDate.slice(5, 7))}월` : "최근";
     const pubIso = new Date(asOfMs).toISOString();
-    const title = `${bucket.label} 통건물 실거래, 최근 ${matched.length}건 잠정 신고`;
-    const summary = `국토교통부 실거래가 공개시스템 기준 최근 45일간(최근 계약일 ${latestDate || ymLabel}) ${bucket.label} 일반 통건물 실거래가 ${matched.length}건(잠정·신고기한 내 변동 가능) 신고됐습니다.${matched.length < 3 ? " 표본 3건 미만이라 대표 시세로 단정할 수 없습니다." : ` 최근 ${ymLabel} 신고 사례 중심으로 입지·규모 편차를 살필 때입니다.`}`;
+    const title = `${bucket.label} 통건물 실거래, 최근 45일 잠정 ${matched.length}건`;
+    const summary = `국토부 실거래 공개자료 자체 집계 기준 최근 45일간(최종 계약일 ${latestDate || ymLabel}) ${bucket.label} 일반 통건물(5억 이상) 신고는 잠정 ${matched.length}건입니다.${matched.length < 3 ? " 표본 3건 미만이라 대표 시세로 단정하지 않습니다." : ` ${ymLabel} 신고 사례 중심으로 인근 유사 입지 거래가를 비교할 시점입니다.`}`;
     const factAtoms = extractStructuredFactAtoms({
       title,
       summary,

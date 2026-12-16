@@ -608,9 +608,9 @@ function buildBokBuyerImplication(params: {
       : '';
 
   if (params.audienceRole === 'owner') {
-    return `${trendLead}${subsequentNote ? `${subsequentNote},` : ''} 만기를 앞둔 건물주는 금융사별 차환 금리와 고정·변동 선택, 일부 상환 여부를 미리 점검해 보시길 권합니다.`;
+    return `${trendLead}${subsequentNote ? `${subsequentNote},` : ''} 대출 만기 전 금융사별 대환 금리와 고정·변동 비중, 일부 상환 여부를 미리 비교해 보시길 권합니다.`;
   }
-  return `${trendLead}${subsequentNote ? `${subsequentNote},` : ''} 매입 검토 시 순임대수입으로 이자와 운영비를 감당할 수 있는지 실제 대출 견적으로 확인해 보시길 권합니다.`;
+  return `${trendLead}${subsequentNote ? `${subsequentNote},` : ''} 매입 검토 시 운영비를 뺀 순임대수입으로 대출 이자를 감당할 수 있는지 실제 대출 견적으로 확인해 보시길 권합니다.`;
 }
 
 export const BOK_INSUFFICIENT_DATA_NOTE =
@@ -779,7 +779,7 @@ function buildBokLoanRateChart(
       ? '기업대출금리·동월 기준금리 추이'
       : `${rebOfficeRegion} 오피스 금리·수익률 비교 예시`,
     subtitle: hasLiveRates
-      ? `한국은행 예금은행 기업대출금리(신규취급액, 연 %) ${liveMonthCountLabel} · 동월 기준금리 계단선 비교`
+      ? `예금은행 신규 기업대출금리(출처 한국은행 ECOS, 연 %) ${liveMonthCountLabel}`
       : '공식 한국은행 기준금리와 당사 참고 시뮬레이션(총임대료 기준 · 공실/운영비 미차감) 비교',
     authorityLabel: hasLiveRates
       ? `한국은행 ECOS 예금은행 기업대출금리(${latestPeriodLabel} 잠정치) | 한은 기준금리(${latestPeriodLabel} ${
@@ -797,10 +797,10 @@ function buildBokLoanRateChart(
     ...(hasLiveRates ? { secondaryUnit: '동월 기준금리' } : {}),
     highlightMetric: {
       label: hasLiveRates
-        ? `기업대출금리(${latestPeriodLabel} 잠정) · ${latestMonthShort} 기준금리`
+        ? `기업대출금리(${latestPeriodLabel} 잠정) · 동월 기준금리`
         : '당사 참고 예시 · 대출금리 vs 가정 수익률',
       value: hasLiveRates
-        ? `대출 연 ${latestRate.toFixed(2)}% · ${latestMonthShort} 기준금리 ${
+        ? `대출 연 ${latestRate.toFixed(2)}% · 기준 ${
             sameMonthBaseRatePct !== null ? `연 ${sameMonthBaseRatePct.toFixed(2)}%` : '이력 없음'
           }`
         : `대출 연 ${latestRate.toFixed(2)}% vs 가정 연 ${meta.capRatePct.toFixed(2)}% (${gapPct >= 0 ? `가정 수익률이 ${Math.abs(gapPct).toFixed(2)}%p 높음` : `대출금리가 ${Math.abs(gapPct).toFixed(2)}%p 높음`})`,
@@ -1576,7 +1576,19 @@ export function hydrateMonthlyChartsFromRpcRows(
               : 'neutral',
       },
       series,
-      buyerImplication: `${txDistrictHeading} 일반 통건물(5억 이상) 실거래가 ${completedLast.label} 마감 기준 ${completedLast.displayPrimary} 체결되었습니다. 표본이 적어 거래 건물의 입지·규모에 따라 월별 중앙값 변동이 클 수 있으며, 3건 미만 월은 중앙값을 표시하지 않습니다.${lowSampleSupplement}`,
+      buyerImplication: (() => {
+        const medianStepClause =
+          completedPrev.secondaryValue !== undefined &&
+          completedLast.secondaryValue !== undefined &&
+          completedPrev.label !== completedLast.label
+            ? ` ${unitAreaPrefix} 평당가 중앙값은 ${completedPrev.label} ${completedPrev.displaySecondary} 원에서 ${completedLast.label} ${completedLast.displaySecondary} 원으로 집계됐습니다.`
+            : '';
+        const sampleCaution =
+          completedLast.primaryValue < 10
+            ? ' 월 거래 표본이 10건 미만으로 적어 개별 거래 건물의 규모·입지에 따른 중앙값 진폭이 크므로 단기 시세 급변으로 해석하지 마시고, 3건 미만 월은 중앙값을 표시하지 않습니다.'
+            : ' 거래 건물의 입지·규모 구성에 따라 월별 중앙값이 달라질 수 있으며, 3건 미만 월은 중앙값을 표시하지 않습니다.';
+        return `${txDistrictHeading} 일반 통건물(5억 이상) 실거래가 ${completedLast.label} 마감 기준 ${completedLast.displayPrimary} 체결되었습니다.${medianStepClause}${sampleCaution}${lowSampleSupplement}`;
+      })(),
       isPlaceholder: false,
       sourceMode: 'public_db',
       completenessStatus: input.txCompletenessStatus ?? 'complete',

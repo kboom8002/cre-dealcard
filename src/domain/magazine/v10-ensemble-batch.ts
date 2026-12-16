@@ -204,6 +204,9 @@ export function cleanV10FactOrthography(text: string): string {
       "개정세법 전체 세수가 5년간 11조 7,427억 원 순증하고, 종부세는 약 10.5조 원 증가할 것으로 추계했습니다.",
     )
     .replace(/개정세법\s*전체로(?=\s)/g, "개정세법으로")
+    .replace(/^예정처\s+(?!(?:는|가|의|에)\b)/u, "예정처는 ")
+    .replace(/국토부\s*집계상/g, "국토부 공개자료 집계 기준")
+    .replace(/잠정\s*(\d+)건으로\s*참고값입니다/g, "잠정 $1건으로 표본이 적습니다")
     .replace(/,\s*말\s*기준금리/g, ", 월말 기준금리")
     .replace(/중대형상가/g, "중대형 상가")
     .replace(/11조7,427억\s*원/g, "11조 7,427억 원")
@@ -242,6 +245,11 @@ export function cleanV10Orthography(text: string, audienceRole?: V10AudienceRole
       "개정세법 전체 세수가 5년간 11조 7,427억 원 순증하고, 종부세는 약 10.5조 원 증가할 것으로 추계했습니다.",
     )
     .replace(/개정세법\s*전체로(?=\s)/g, "개정세법으로")
+    .replace(/^예정처\s+(?!(?:는|가|의|에)\b)/u, "예정처는 ")
+    .replace(/국토부\s*집계상/g, "국토부 공개자료 집계 기준")
+    .replace(/잠정\s*(\d+)건으로\s*참고값입니다/g, "잠정 $1건으로 표본이 적습니다")
+    .replace(/인수\s*금리/g, "인수 대출 금리")
+    .replace(/관심\s*건물의\s*입지별\s*사례/g, "인근 유사 입지 거래 사례")
     .replace(/,\s*말\s*기준금리/g, ", 월말 기준금리")
     .replace(/중대형상가/g, "중대형 상가")
     .replace(/11조7,427억\s*원/g, "11조 7,427억 원")
@@ -276,6 +284,7 @@ export function cleanV10Orthography(text: string, audienceRole?: V10AudienceRole
       .replace(/차환/g, "대환")
       .replace(/관심\s*건물/g, "보유 건물")
       .replace(/인수\s*대출/g, "기존 대출")
+      .replace(/(?<!재)계약\s*전에/g, "실행 전에")
       .replace(/자기자본\s*비중/g, "고정·변동 선택과 일부 상환 여부");
   } else if (audienceRole === "buyer") {
     out = out
@@ -340,7 +349,10 @@ function scoreCandidateForCadence(item: NewsPoolItem, cadence: V10EnsembleCadenc
   const isEventDrivenPublicStat =
     idStr.startsWith("pub-bok-base-rate-change") ||
     idStr.startsWith("pub-molit-recent-") ||
-    idStr.startsWith("pub-bok-curve-");
+    idStr.startsWith("pub-bok-curve-") ||
+    idStr.startsWith("pub-bok-bond-spread-") ||
+    idStr.startsWith("pub-nabo-tax-revision-") ||
+    idStr.startsWith("pub-oecd-inheritance-tax-");
   const isQuarterlyStaticRone =
     item.licenseKind === "public_stat_open" &&
     (idStr.startsWith("pub-rone-") || /3분기/.test(hay)) &&
@@ -663,6 +675,55 @@ export async function buildVerifiedIssueAtomsBatch(
           return true;
         }
         if (/분당·?판교[^.\n]{0,16}4\.10%/.test(a.factLine) && !/판교테크노밸리/.test(a.factLine)) {
+          return true;
+        }
+        if (/분당·?판교\s*(?:중대형\s*)?상가[^.\n]{0,14}0\.60%/.test(a.factLine)) {
+          return true;
+        }
+        if (
+          /국고채[^.\n]{0,18}최종\s*금리|(?:연합뉴스|뉴시스|뉴스1|매일경제|한국경제|서울경제|아시아경제)의\s+[^.\n]{0,24}(?:예상치|전망치)/.test(
+            `${a.title} ${a.factLine}`,
+          )
+        ) {
+          return true;
+        }
+        if (
+          /(?:충격|부실|손실)(?:이|을|은)?\s*(?:약\s*)?\d+(?:\.\d+)?\s*배/.test(a.factLine) &&
+          !/(?:대비|보다|축소액|모의실험)/.test(a.factLine)
+        ) {
+          return true;
+        }
+        if (/(?:^|\s)예정처\s+개정세법|국토부\s*집계상|잠정\s*\d+건으로\s*참고값입니다/.test(a.factLine)) {
+          return true;
+        }
+        if (/서서울미술관|풍경채|서울\s*건축문화대상/.test(`${a.title} ${a.factLine}`)) {
+          return true;
+        }
+        if (/상속·?증여세[^.\n]{0,22}2\.4%/.test(a.factLine) && !/2024년/.test(a.factLine)) {
+          return true;
+        }
+        if (
+          a.sources.some((s) =>
+            /\s+(?:부동산|경제(?:·금융)?|금융|문화(?:·라이프|·아르떼)?|정책(?:·경제)?)$/.test(
+              String(s.source ?? ""),
+            ),
+          )
+        ) {
+          return true;
+        }
+        if (
+          a.regions.length >= 2 &&
+          a.licenseKind !== "public_stat_open" &&
+          /논현동|역삼동|삼성동|서초동|반포동/.test(`${a.title} ${a.factLine}`) &&
+          a.regions.includes("bundang_pangyo")
+        ) {
+          return true;
+        }
+        if (
+          a.channel === "economy_finance" &&
+          /오피스[^.\n]{0,16}거래/.test(`${a.title} ${a.factLine}`) &&
+          !/기준금리|국고채|회사채|대출금리/.test(`${a.title} ${a.factLine}`)
+        ) {
           return true;
         }
         if (/(?:독자|대표|건물주|소유주|매수자)(?:님)?(?:은|는|께서는)\s+/.test(JSON.stringify(a.actionVariants))) {
@@ -1159,14 +1220,17 @@ const REGION_FOREIGN_ANCHOR_PATTERNS: ReadonlyArray<{
   key: Exclude<V10EnsembleRegionKey, "seoul_all" | "west_gyeonggi">;
   re: RegExp;
 }> = [
-  { key: "bundang", re: /분당|판교|분당역세권|판교테크노밸리|성남시\s*분당/ },
-  { key: "gbd", re: /강남대로|테헤란로|논현·도산|청담|압구정|삼성동\s*브이플렉스|강남권/ },
-  { key: "ybd", re: /여의도|영등포|당산|문래/ },
-  { key: "seongsu", re: /성수|뚝섬|성동구|서울숲|왕십리/ },
-  { key: "songpa", re: /송파|잠실|문정동|풍납동|강동\s*천호/ },
-  { key: "mapo", re: /마포|홍대|합정|서교동|망원|용산|한남동/ },
-  { key: "cbd", re: /도심\(CBD\)|종로|을지로|광화문|명동/ },
+  { key: "bundang", re: /(?<!신|수인)분당(?!선)|판교|분당역세권|판교테크노밸리|성남시|정자동|서현동|수내동|삼평동/ },
+  { key: "gbd", re: /강남대로|테헤란로|논현·?도산|논현동|역삼동|대치동|삼성동|청담동?|압구정동?|신사동|서초동|반포동|잠원동|양재동|강남구|서초구|강남권/ },
+  { key: "ybd", re: /여의도동?|영등포구?|영등포역|당산동?|문래동?/ },
+  { key: "seongsu", re: /성수동?[12]?가?|뚝섬|성동구|서울숲|왕십리/ },
+  { key: "songpa", re: /송파구?|잠실동?|문정동|풍납동|석촌동?|가락동|강동구|천호동?|고덕동/ },
+  { key: "mapo", re: /마포구?|홍대|합정동?|서교동|망원역?|망원동|연남동|상암동|공덕동|용산구?|한남동|이태원동?/ },
+  { key: "cbd", re: /도심\(CBD\)|종로구?|중구|을지로|광화문|명동|북촌|서촌/ },
 ];
+
+const NON_TARGET_OUTER_SEOUL_GU_RE =
+  /금천구|서서울미술관|구로구|관악구|노원구|도봉구|강북구|은평구/;
 
 /**
  * 권역 하드 격리(`INV-REG-01`) + 세그먼트 적합성(`EG-08`) 기반 이슈 원자 선별기.
@@ -1193,11 +1257,25 @@ export function selectRegionAtoms(
     }
     if (!allowedTags) return false;
     const text = `${a.title} ${a.factLine}`;
+    if (NON_TARGET_OUTER_SEOUL_GU_RE.test(text)) return false;
+    if (
+      regionKey === "bundang" &&
+      /서울시\s*(?:도시·?건축|건축위|수정가결|조건부\s*가결)/.test(text)
+    ) {
+      return false;
+    }
     for (const pat of REGION_FOREIGN_ANCHOR_PATTERNS) {
       if (pat.key === regionKey) continue;
       if (pat.re.test(text)) return false;
     }
-    if (regs.some((r) => allowedTags.includes(r))) return true;
+    // 다중 권역 태깅 언론 기사는 제목·사실문에 대상 권역 지명이 직접 등장할 때만 허용(본문 노선명 오태깅 차단)
+    if (regs.some((r) => allowedTags.includes(r))) {
+      if (regs.length >= 2 && a.licenseKind !== "public_stat_open") {
+        const ownPat = REGION_FOREIGN_ANCHOR_PATTERNS.find((p) => p.key === regionKey);
+        if (ownPat && !ownPat.re.test(text)) return false;
+      }
+      return true;
+    }
     // 전국/서울 거시 원자는 타 권역 지명 혼입이 없는 경우에만 허용
     return regs.every((r) => r === "all" || r === "seoul_all" || r === "national" || r === "macro");
   };
@@ -1206,6 +1284,8 @@ export function selectRegionAtoms(
   const baseEligible = [...atoms].filter((a) => {
     if (cadence === "daily" && a.channel === "culture_lifestyle") return false;
     if (/보유세[^.\n]{0,16}3\.5%/.test(a.factLine) && !/12위/.test(a.factLine)) return false;
+    if (/분당·?판교\s*(?:중대형\s*)?상가[^.\n]{0,14}0\.60%/.test(a.factLine)) return false;
+    if (/국고채[^.\n]{0,18}최종\s*금리|(?:^|\s)예정처\s+개정세법/.test(`${a.title} ${a.factLine}`)) return false;
     if (
       /서울\s*오피스\s*평균[^.\n]{0,14}9\.90%|서울\s*(?:중대형\s*|소규모\s*)?상가\s*평균[^.\n]{0,14}5\.38%/.test(
         a.factLine,
@@ -1480,10 +1560,28 @@ export async function buildMasterEnsemblesBatch(
             const sig = Array.isArray(r.default_atom_ids) ? r.default_atom_ids.join(",") : "";
             const expectedSig = role === "owner" ? ownerSig : buyerSig;
             if (sig !== expectedSig) return false;
-            const hLen = countNfcCodepoints(String(r.headline ?? ""));
+            const hStr = String(r.headline ?? "");
+            const hLen = countNfcCodepoints(hStr);
             const bullets = Array.isArray(r.briefing_bullets) ? (r.briefing_bullets as string[]) : [];
-            const issues = Array.isArray(r.unit_issues_snapshot) ? (r.unit_issues_snapshot as Array<{ brief?: string }>) : [];
+            const issues = Array.isArray(r.unit_issues_snapshot)
+              ? (r.unit_issues_snapshot as AxiosUnitIssue[])
+              : [];
+            const roleTyped = (role === "owner" ? "owner" : "buyer") as V10AudienceRole;
+            const stanceTyped = (String(r.tone_stance ?? "neutral") as V10ToneStance);
+            const invSnap = checkV9SymmetricInvariants({
+              cadence: cadence === "special" ? "daily" : cadence,
+              audienceRole: roleTyped,
+              toneStance: stanceTyped,
+              preferredRegions: toPreferredRegionLabelsForV10Key(regionKey),
+              headline: hStr,
+              briefingBody: bullets.map((b) => `• ${b}`).join("\n"),
+              unitIssues: issues,
+              groundingContext: "",
+            });
+            const invSev = summarizeInvariantSeverity(invSnap);
             return (
+              invSev.s0 === 0 &&
+              invSev.s1 === 0 &&
               hLen >= R22_COPY_BUDGET.coverMinNfc &&
               hLen <= coverMaxForCadence &&
               bullets.length === 3 &&
@@ -1531,28 +1629,39 @@ export async function buildMasterEnsemblesBatch(
         : regionKey === "seongsu"
           ? "성수"
           : regionKey === "ybd"
-            ? "여의도"
+            ? "여의도·영등포"
             : regionKey === "mapo"
               ? "마포·용산"
               : regionKey === "songpa"
                 ? "송파·강동"
                 : regionKey === "bundang"
                   ? "분당·판교"
-                  : "서울";
+                  : regionKey === "cbd"
+                    ? "종로·중구"
+                    : "서울";
+    const monthlyTxScopeLead =
+      regionKey === "ybd"
+        ? "영등포구(여의도 포함)"
+        : regionKey === "seongsu"
+          ? "성동구(성수 포함)"
+          : regionKey === "bundang"
+            ? "분당구(판교 포함)"
+            : monthlyRegionLead;
     const monthlyBriefingContract =
       cadence === "monthly"
-        ? `\n7. [월간호 브리핑·표지 엄격 계약] briefingBullets[0]은 반드시 '${monthlyRegionLead} 통건물 거래 ~'처럼 '${monthlyRegionLead}'+통건물 주어로 월간 거래 추이를 씁니다('테헤란로'만 단독 표기 금지). [1]은 월간 대출·기준금리 추이, [2]는 표지·이슈 핵심 공실 또는 세제 팩트로 작성하며 '이번 주'·'이달 안에' 같은 시점 오기를 절대 쓰지 마세요.\n   - 표지에 쓰는 모든 % 수치는 반드시 buyerIssues/ownerIssues 카드 factLine에 직접 등장하는 수치만 쓰세요(차트에만 있고 이슈 카드에 없는 수치를 표지에 단독 쓰지 마세요). 표지에 '공실'을 쓰면 briefingBullets[2]에도 반드시 해당 권역 공실 수치를 포함하세요.\n   - 표지에 평당가 금액을 쓸 때는 반드시 '평당가 중앙값'을 명시하고 '↑'/'↓' 화살표와 '기록' 어미를 절대 쓰지 마세요.`
+        ? `\n7. [월간호 브리핑·표지 엄격 계약] briefingBullets[0]은 반드시 '${monthlyTxScopeLead} 통건물 10월 거래는 N건...'처럼 차트 집계 범위('${monthlyTxScopeLead}')와 10월 마감 거래건수를 정확히 밝히며, 절대 '여의도 통건물 거래는 영등포 포함'처럼 상위·하위 범위를 뒤집지 마세요. [1]은 '10월 기업대출 잠정 연 4.55%, 11월 기준금리는 연 3.25%로 올랐습니다.'처럼 10월 잠정 기업대출금리와 11월 기준금리 인상 사실을 함께 제시하고, [2]는 자산유형(오피스 vs 중대형 상가)을 명시한 권역 공실 격차 또는 핵심 세제 팩트를 쓰되 표지에 이미 쓴 % 수치를 그대로 반복하지 말고 비교 기준(서울 평균·대비 상권·%p 격차)으로 풀어 쓰세요('이번 주'·'이달 안에' 절대 금지).\n   - 표지에 쓰는 모든 % 수치는 반드시 buyerIssues/ownerIssues 카드 factLine에 직접 등장하는 수치만 쓰세요. 두 수치를 비교할 때는 반드시 세부 상권명과 자산유형(예: '테헤란로 오피스 3.90%, 논현 9.28%')을 명시하세요.\n   - 표지에 평당가 금액을 쓸 때는 반드시 '평당가 중앙값'을 명시하고 '↑'/'↓' 화살표와 '기록' 어미를 절대 쓰지 마세요.`
         : "";
 
     const systemPrompt = `${V9_POSITIVE_STYLEBOOK}
 
-[v10.1 Layer B 마스터 앙상블 6조합 생성 계약 — R2.2 단일 예산]
+[v10.2 Layer B 마스터 앙상블 6조합 생성 계약 — R2.2 단일 예산]
 1. 입력된 확정 이슈 원자(buyer_* 조합은 반드시 buyerIssues와 차트만, owner_* 조합은 반드시 ownerIssues와 차트만 근거 — 예: ownerIssues 전용 상속·증여세를 buyer_* 표지·브리핑에 절대 혼입 금지)로 6개 조합의 표지 headline과 브리핑 3줄(briefingBullets)을 작성합니다.
-2. 표지(headline)는 반드시 공백 포함 ${R22_COPY_BUDGET.coverMinNfc}~${coverMaxForCadence}자 체언형으로 작성하고, 단일 수치 나열 대신 비교·변화 훅과 핵심 수치(%)·금액 1개 이상을 포함하세요(수치 없는 추상 표지 금지).${regionKey !== "seoul_all" ? ` 대상 권역(${monthlyRegionLead}) 이슈나 차트가 존재하면 표지와 브리핑[0]은 반드시 '${monthlyRegionLead}' 중심 사실로 시작하고 타 권역 지명·지표를 절대 혼입하지 마세요.` : ""} negative 조합 표지에는 저공실(<5%) 수치만 단독 배치하지 말고 취약·부담 지표(예: 기업대출 4.55%, 양호 A vs 취약 B 대비)를 함께 배치하세요.
-3. briefingBullets는 정확히 3줄 완결 경어체(~습니다/~입니다)로 작성하며, 반드시 각 줄 공백 포함 ${R22_COPY_BUDGET.briefingTargetMinNfc}~${R22_COPY_BUDGET.briefingTargetMaxNfc}자(절대 상한 ${R22_COPY_BUDGET.briefingMaxNfc}자 초과 금지)로 압축하세요. '한국부동산원 R-ONE의 2026년 3분기 조사에서' 같은 긴 기관 접두어를 빼고 권역·지표·수치·핵심 시점만 담으며, 3줄이 서로 다른 이슈(1: 시장/수급, 2: 금리/금융, 3: 세제/입지)를 다루세요.
-4. owner_* 조합에는 매수 권유('매입가'·'관심 건물'·'인수 대출')를 쓰지 말고 보유 자산 운영·임대차·대환·매각 시점 관점으로 작성하세요.
-5. '대출 한도(LTV)', '담보 비중', '차환'('대환' 사용), '코리아' 임의 법인 수식, '가정 수익률'('당사 예시 수익률' 사용), '점검' 남발('확인'·'검토'·'비교' 우선), '~할 필요가 있습니다/~볼 수 있습니다' 공허 어미를 쓰지 마세요.
-6. [문장 복붙 & 수치 과반복 금지] briefingBullets[0..2]는 입력 issue.factLine 문장을 그대로 복붙하지 마세요. 또한 같은 정밀 수치(%)가 표지·브리핑·이슈 카드 통틀어 3회 이상 반복되지 않게 1~2회만 쓰고 나머지는 대비·맥락으로 풀어쓰세요.${monthlyBriefingContract}
+2. 표지(headline)는 반드시 공백 포함 ${R22_COPY_BUDGET.coverMinNfc}~${coverMaxForCadence}자 체언형으로 작성하고, 단일 수치 나열 대신 선명한 비교·변화 훅과 자산유형('오피스'/'상가'/'통건물') + 핵심 수치 1~2개를 담으세요.${regionKey !== "seoul_all" ? ` 대상 권역(${monthlyRegionLead}) 이슈나 차트가 존재하면 표지와 브리핑[0]은 대상 권역 사실로 시작하고 타 권역 지명·지표를 절대 혼입하지 마세요.` : ""}
+   - [표지 금지 패턴] '강남·서초 압구정' 같은 광역+세부 지명 중복 금지('압구정·청담 상가 공실 격차'로 표기), 본문에 없는 '임대료 조정' 창작 금지, '성수 공실과 종부세'처럼 지역 지표와 전국 세제를 '와/과'로 결합 금지, 수치 없는 '거래와' 금지, negative 조합 표지에 저공실(<5%) 단독 배치나 금리 하락 전망 배치 금지.
+3. briefingBullets는 정확히 3줄 완결 경어체(~습니다/~입니다)로 작성하며, 반드시 각 줄 공백 포함 ${R22_COPY_BUDGET.briefingTargetMinNfc}~${R22_COPY_BUDGET.briefingTargetMaxNfc}자(절대 상한 ${R22_COPY_BUDGET.briefingMaxNfc}자 초과 금지)로 압축하세요. 카드 순서([0] 권역 실거래·수급 → [1] 공실·상권 대비 또는 금리 → [2] 금리·세제, 단 표지 핵심 이슈는 [0]에 우선 배치)와 흐름을 맞추고, 상속·증여세 1위를 쓸 때는 반드시 '2024년 기준 OECD 38개국 중 1위'를 밝히세요.
+4. owner_* 조합에는 매수 권유('매입가'·'관심 건물'·'인수 대출'·'계약 전에')를 쓰지 말고 보유 자산 운영·임대차·대환·매각 시점 관점으로 작성하세요.
+5. '대출 한도(LTV)', '담보 비중', '차환'('대환' 사용), '인수 금리'('인수 대출 금리' 사용), '예정처 개정세법'('예정처는 개정세법으로' 사용), '코리아' 임의 법인 수식, '가정 수익률'('당사 예시 수익률' 사용), '~할 필요가 있습니다/~볼 수 있습니다' 공허 어미를 쓰지 마세요.
+6. [수치 3회 반복 엄격 금지] 같은 정밀 수치(%)가 표지 + 브리핑 + 이슈 카드 세 곳에 모두 등장하면 S1 결함으로 탈락합니다. 표지와 이슈 카드에 이미 들어간 % 수치는 브리핑에서 직접 숫자를 다시 쓰지 말고 대비 상권 수치·격차(%p/배수)·방향으로 풀어 쓰세요.${monthlyBriefingContract}
 
 [필수 JSON 출력 스키마 — 반드시 아래 6개 키를 모두 포함]
 {
@@ -1677,12 +1786,12 @@ export async function buildMasterEnsemblesBatch(
           if (
             cadence === "monthly" &&
             briefingBullets[0] &&
-            !/(?:영등포|여의도|성동|성수|송파|강동|분당|판교|강남|서초|마포|용산|서울)/.test(
+            !/(?:영등포|여의도|성동|성수|송파|강동|분당|판교|강남|서초|마포|용산|종로|중구|서울)/.test(
               briefingBullets[0],
             )
           ) {
             briefingBullets[0] = compressBriefingBulletToBudget(
-              `${monthlyRegionLead} ${briefingBullets[0]}`,
+              `${monthlyTxScopeLead} ${briefingBullets[0]}`,
               R22_COPY_BUDGET.briefingMaxNfc,
             );
           }
@@ -1884,14 +1993,35 @@ export async function buildMasterEnsemblesBatch(
           let l0P0List = l0Violations.filter((v) => v.severity === "P0");
           let r22Review = runR22Review(headline, briefingBullets);
 
+          const isHeaderPctRepeatS2 = (v: {
+            invariantId: string;
+            severity: string;
+            slotId: string;
+            message: string;
+          }): boolean =>
+            v.invariantId === "INV-15" &&
+            v.severity === "S2" &&
+            (v.slotId === "headline" || /^briefing\[\d\]$/.test(v.slotId)) &&
+            /회\(/.test(v.message);
+          const countHeaderPctRepeats = (list: typeof invViolations): number =>
+            list.filter(isHeaderPctRepeatS2).length;
+
           const hasHeadlineDefect =
-            invViolations.some((v) => v.slotId === "headline" && (v.severity === "S0" || v.severity === "S1")) ||
+            invViolations.some(
+              (v) =>
+                v.slotId === "headline" &&
+                (v.severity === "S0" || v.severity === "S1" || isHeaderPctRepeatS2(v)),
+            ) ||
             l0P0List.some((v) => v.slotId === "headline" || v.slotId === "titles") ||
             r22Review.reasons.some((r) => r.slotId === "headline");
 
           if (hasHeadlineDefect && combo.alternativeHeadlines.length > 0) {
             let bestScore =
-              sev.s0 * 10 + l0P0List.length * 10 + sev.s1 * 3 + r22Review.reasons.length * 2;
+              sev.s0 * 10 +
+              l0P0List.length * 10 +
+              sev.s1 * 3 +
+              r22Review.reasons.length * 2 +
+              countHeaderPctRepeats(invViolations) * 2;
             for (const altRaw of combo.alternativeHeadlines) {
               const altH = normalizeEnsembleHeadline(altRaw);
               if (!altH || altH === headline) continue;
@@ -1901,7 +2031,11 @@ export async function buildMasterEnsemblesBatch(
               const altL0P0 = altL0.filter((v) => v.severity === "P0");
               const altR22 = runR22Review(altH, briefingBullets);
               const altScore =
-                altSev.s0 * 10 + altL0P0.length * 10 + altSev.s1 * 3 + altR22.reasons.length * 2;
+                altSev.s0 * 10 +
+                altL0P0.length * 10 +
+                altSev.s1 * 3 +
+                altR22.reasons.length * 2 +
+                countHeaderPctRepeats(altInv) * 2;
               if (altScore < bestScore) {
                 bestScore = altScore;
                 headline = altH;
@@ -1921,10 +2055,10 @@ export async function buildMasterEnsemblesBatch(
             return null;
           };
 
-          // S0, L0 P0 또는 R2.2 계약(44/23/26자) 위반이 headline/briefing에 남았을 때만 동시 LUNA 수선
+          // S0/S1, L0 P0, R2.2 계약 위반 또는 3회+ 동일 수치(%) 과반복이 headline/briefing에 남았을 때 동시 LUNA 수선
           const rawHeaderFixes: Array<{ slotId: string; line: string }> = [
             ...invViolations
-              .filter((v) => v.severity === "S0" || v.severity === "S1")
+              .filter((v) => v.severity === "S0" || v.severity === "S1" || isHeaderPctRepeatS2(v))
               .flatMap((v) => {
                 const targetSlot = mapFixSlot(v.slotId);
                 return targetSlot
@@ -1975,6 +2109,27 @@ export async function buildMasterEnsemblesBatch(
               const chunkRes = await Promise.all(
                 fixChunk.map(async (fix) => {
                   try {
+                    const otherSlotsPctCounts = new Map<string, number>();
+                    if (fix.slotId !== "headline") {
+                      for (const m of new Set(headline.match(/\d+\.\d+%/g) ?? [])) {
+                        otherSlotsPctCounts.set(m, (otherSlotsPctCounts.get(m) ?? 0) + 1);
+                      }
+                    }
+                    briefingBullets.forEach((b, bIdx) => {
+                      if (`briefing[${bIdx}]` === fix.slotId) return;
+                      for (const m of new Set(b.match(/\d+\.\d+%/g) ?? [])) {
+                        otherSlotsPctCounts.set(m, (otherSlotsPctCounts.get(m) ?? 0) + 1);
+                      }
+                    });
+                    for (const u of unitIssuesSnapshot) {
+                      for (const m of new Set(`${u.title} ${u.brief}`.match(/\d+\.\d+%/g) ?? [])) {
+                        otherSlotsPctCounts.set(m, (otherSlotsPctCounts.get(m) ?? 0) + 1);
+                      }
+                    }
+                    const saturatedNumbers = Array.from(otherSlotsPctCounts.entries())
+                      .filter(([, cnt]) => cnt >= 2)
+                      .map(([num]) => num);
+
                     const repairPrompt = buildV9SlotFreezeRepairPrompt({
                       slotId: fix.slotId,
                       currentText:
@@ -1983,11 +2138,11 @@ export async function buildMasterEnsemblesBatch(
                           : briefingBullets[Number(fix.slotId.match(/\d/)?.[0] ?? 0)] ?? "",
                       slotPlanDescription:
                         fix.slotId === "headline"
-                          ? `표지 제목 ${R22_COPY_BUDGET.coverMinNfc}~${coverMaxForCadence}자 체언형, 본문 이슈 수치/권역 일치`
-                          : `브리핑 완결 경어체 1문장 26~40자(절대 44자 이하), 이슈 1문장과 단어 복붙 금지`,
+                          ? `표지 제목 ${R22_COPY_BUDGET.coverMinNfc}~${coverMaxForCadence}자 체언형, 세부 상권명·자산유형·본문 이슈 수치 일치`
+                          : `브리핑 완결 경어체 1문장 26~40자(절대 44자 이하), 이미 2회 쓰인 % 수치 재사용 금지 및 이슈 문장 복붙 금지`,
                       allowedFacts: persistedGroundingContext.slice(0, 3200),
                       fixInstructions: fix.instructions,
-                      usedNumbersInFrozenSlots: [],
+                      usedNumbersInFrozenSlots: saturatedNumbers,
                       usedEndingsInFrozenSlots: [],
                       lawFactSheet: V9_CRE_TAX_LEASE_FACTSHEET_SSOT,
                     });
@@ -2036,12 +2191,12 @@ export async function buildMasterEnsemblesBatch(
               if (
                 cadence === "monthly" &&
                 candidateBullets[0] &&
-                !/(?:영등포|여의도|성동|성수|송파|강동|분당|판교|강남|서초|마포|용산|서울)/.test(
+                !/(?:영등포|여의도|성동|성수|송파|강동|분당|판교|강남|서초|마포|용산|종로|중구|서울)/.test(
                   candidateBullets[0],
                 )
               ) {
                 candidateBullets[0] = compressBriefingBulletToBudget(
-                  `${monthlyRegionLead} ${candidateBullets[0]}`,
+                  `${monthlyTxScopeLead} ${candidateBullets[0]}`,
                   R22_COPY_BUDGET.briefingMaxNfc,
                 );
               }
@@ -2054,8 +2209,18 @@ export async function buildMasterEnsemblesBatch(
                 (v) => v.severity === "P0",
               ).length;
               const candR22 = runR22Review(repairedHeadline, candidateBullets);
-              const curScore = sev.s0 * 10 + l0P0List.length * 10 + sev.s1 * 3 + r22Review.reasons.length * 2;
-              const candScore = candSev.s0 * 10 + candL0P0 * 10 + candSev.s1 * 3 + candR22.reasons.length * 2;
+              const curScore =
+                sev.s0 * 10 +
+                l0P0List.length * 10 +
+                sev.s1 * 3 +
+                r22Review.reasons.length * 2 +
+                countHeaderPctRepeats(invViolations) * 2;
+              const candScore =
+                candSev.s0 * 10 +
+                candL0P0 * 10 +
+                candSev.s1 * 3 +
+                candR22.reasons.length * 2 +
+                countHeaderPctRepeats(candInv) * 2;
               if (candScore <= curScore) {
                 headline = repairedHeadline;
                 briefingBullets = candidateBullets;

@@ -7,7 +7,16 @@ import {
   normalizePublisherSource,
   validateClaimTupleIntegrity,
 } from "@/domain/external/fact-card-extractor";
-import { detectStandardRegionsWithMacroSplit } from "@/domain/external/collector-regions";
+import {
+  detectStandardRegions,
+  detectStandardRegionsWithMacroSplit,
+} from "@/domain/external/collector-regions";
+import {
+  hasUnanchoredMultiplierClaim,
+  isArticleFreshForCadence,
+  resolveNewsChannel,
+} from "@/domain/magazine/news-channels";
+import { evaluateCreNewsworthiness } from "@/domain/magazine/newsworthiness-gate";
 import { extractStructuredFactAtoms } from "@/domain/magazine/fact-atoms";
 import { buildSafeFactAtomFallbackBrief } from "@/domain/magazine/newsroom-engine";
 import { buildPublicDataCreStories } from "@/domain/magazine/public-data-stories";
@@ -638,5 +647,174 @@ describe("CREDEAL v10.1 / R2.3 Whitebox Regression Gates (F02–F11, EG-01–EG-
       groundingContext: "분당·판교 중대형 상가 공실률 0.60%, 서울 상가 평균 9.90%",
     });
     expect(invCheck.some((v) => v.invariantId === "INV-07" && v.severity === "S0")).toBe(true);
+  });
+
+  it("v10.2 / R2.4: Round 2 프론티어 위원회 7대 지적(신분당선 오태깅·국고채 최종금리·분당역세권 상가·예정처 조사·범위 전도·3회 반복·월간 차트) 완전 폐쇄", async () => {
+    // 1) 신분당선/수인분당선 노선명으로 인한 강남 논현동 기사의 분당 오태깅 차단
+    expect(
+      detectStandardRegions("신분당선 논현역 인근 서울시 논현동 20층 업무복합시설 수정가결"),
+    ).toEqual(["gbd"]);
+
+    const leakedNonhyeonAtom = makeAtom({
+      id: "a-nonhyeon-multi",
+      regions: ["gbd", "bundang_pangyo"],
+      licenseKind: "gov_notice_fact",
+      channel: "real_estate",
+      title: "서울시 논현동 20층 업무복합시설 수정가결",
+      factLine: "서울시는 12월 10일 논현동 20층 업무복합시설 지구단위계획을 수정가결했습니다.",
+    });
+    const leakedMuseumAtom = makeAtom({
+      id: "a-museum-award",
+      regions: ["songpa_gangdong"],
+      licenseKind: "publisher_link_only",
+      channel: "culture_lifestyle",
+      title: "서울 건축문화대상 수상",
+      factLine: "서서울미술관과 고덕 풍경채 어바니티가 한국건축문화대상 대통령상을 받았습니다.",
+    });
+    const cleanBundangOffice = makeAtom({
+      id: "a-bbd-off",
+      regions: ["bundang_pangyo"],
+      channel: "real_estate",
+      title: "판교테크노밸리 오피스 저공실",
+      factLine: "한국부동산원의 3분기 판교테크노밸리 오피스 공실률은 4.10%, 분당역세권은 10.91%입니다.",
+    });
+    expect(
+      selectRegionAtoms([leakedNonhyeonAtom, cleanBundangOffice], "bundang", 3, "daily", "owner").map(
+        (a) => a.id,
+      ),
+    ).toEqual(["a-bbd-off"]);
+    expect(
+      selectRegionAtoms([leakedMuseumAtom], "songpa", 3, "weekly", "owner"),
+    ).toHaveLength(0);
+    expect(
+      evaluateCreNewsworthiness({
+        title: "서서울미술관·고덕 풍경채 어바니티 한국건축문화대상 대통령상",
+        summary: "금천구 서서울미술관과 강동구 고덕 풍경채 어바니티가 수상했다.",
+        channel: "culture_lifestyle",
+      }).passed,
+    ).toBe(false);
+
+    // 2) KST 달력일 엄격 신선도(12월 1일 기사는 12월 16일 주간 14일 창 초과 차단) 및 무비교 배수 차단
+    expect(
+      isArticleFreshForCadence(
+        "2026-12-01T18:00:00+09:00",
+        "weekly",
+        Date.parse("2026-12-16T09:00:00+09:00"),
+      ),
+    ).toBe(false);
+    expect(hasUnanchoredMultiplierClaim("한국은행은 보험사의 PF 대출 축소 충격이 2배라고 밝혔습니다.")).toBe(
+      true,
+    );
+
+    // 3) 언론사 섹션 접미어 정규화 & 오피스 거래대금('큰손들 뭉칫돈') 채널 오분류 차단
+    expect(normalizePublisherSource({ source: "매일경제 경제" })).toBe("매일경제");
+    expect(normalizePublisherSource({ source: "아시아경제 부동산" })).toBe("아시아경제");
+    expect(
+      resolveNewsChannel({
+        channel: "economy_finance",
+        title: "큰손들 뭉칫돈…10월 서울 오피스 빌딩 거래 2.3조 돌파",
+        summary: "도심·강남권 비중이 90% 이상을 차지했다.",
+      }),
+    ).toBe("real_estate");
+
+    // 4) 분당역세권 중대형 상가 0.60% & OECD 2024년 기준 / 예정처는 조사 보존 / owner '실행 전에'
+    const fakeMacroRows = [
+      { provider: "reb_rone", series_code: "RONE_RETAIL_VACANCY", region_key: "seoul", period_label: "2026 Q3", value: 9.90, unit: "%" },
+      { provider: "reb_rone", series_code: "RONE_RETAIL_VACANCY", region_key: "bundang_pangyo", period_label: "2026 Q3", value: 0.60, unit: "%" },
+    ];
+    const mockSb = {
+      from: (table: string) => ({
+        select: () => ({
+          in: () => ({
+            order: () => ({
+              limit: async () => ({ data: table === "market_macro_series" ? fakeMacroRows : [], error: null }),
+            }),
+          }),
+          gte: () => ({
+            order: () => ({
+              limit: async () => ({ data: [], error: null }),
+            }),
+          }),
+        }),
+      }),
+    } as unknown as SupabaseClient;
+    const pubStories = await buildPublicDataCreStories(mockSb, {
+      preferredRegions: ["분당·판교"],
+      cadence: "daily",
+      includeAllMajorRegions: true,
+    });
+    const bbdRetail = pubStories.find((s) => s.id.startsWith("pub-rone-retail-bbd"));
+    expect(bbdRetail?.title).toContain("분당역세권 중대형 상가");
+    expect(bbdRetail?.summary).toContain("서울 중대형 상가 평균");
+    const oecdTax = pubStories.find((s) => s.id.startsWith("pub-oecd-inheritance-tax"));
+    expect(oecdTax?.summary).toContain("2024년 기준");
+    expect(oecdTax?.summary).toContain("38개국 중 1위");
+
+    const naboCompressed = compressBriefingBulletToBudget(
+      "국회예산정책처는 개정세법으로 5년간 세수 11조 7,427억 원 순증을 추계했습니다.",
+      44,
+    );
+    expect(naboCompressed).toContain("예정처는 개정세법으로");
+    expect(cleanV10Orthography("공실 기간과 인수 금리를 따져 보실 때입니다.", "buyer")).toContain(
+      "인수 대출 금리",
+    );
+    expect(cleanV10Orthography("보유 건물의 대출 조건을 계약 전에 따져 보실 때입니다.", "owner")).toContain(
+      "실행 전에",
+    );
+
+    // 5) 대칭 불변식: 국고채 최종금리(S0), 언론사 예상치(S0), 범위 전도(S0), 3회 수치 반복(briefing S1)
+    const r24Violations = checkV9SymmetricInvariants({
+      cadence: "monthly",
+      audienceRole: "owner",
+      toneStance: "neutral",
+      preferredRegions: ["여의도·영등포"],
+      headline: "여의도 오피스 공실 1.19%, 조달 점검",
+      briefingBody:
+        "• 여의도 통건물 거래는 영등포 포함 10월 6건입니다.\n• 연합뉴스의 16일 국고채 3년물 최종금리 예상치는 연 3.50%입니다.\n• 여의도 오피스 공실은 1.19%입니다.",
+      unitIssues: [
+        {
+          id: "u-ybd",
+          channel: "real_estate",
+          memoTone: "sky",
+          title: "여의도 오피스 초저공실",
+          brief:
+            "한국부동산원의 3분기 여의도 오피스 공실률은 1.19%입니다. 만기 임차인의 재계약 조건을 미리 살피실 때입니다.",
+          sources: ["한국부동산원"],
+        },
+      ],
+      groundingContext: "여의도 오피스 공실률 1.19%, 연 3.50%",
+    });
+    expect(r24Violations.some((v) => v.invariantId === "INV-01" && v.exactQuote.includes("최종금리"))).toBe(true);
+    expect(r24Violations.some((v) => v.invariantId === "INV-02" && v.exactQuote.includes("예상치"))).toBe(true);
+    expect(r24Violations.some((v) => v.invariantId === "INV-02" && v.exactQuote.includes("영등포 포함"))).toBe(true);
+    expect(
+      r24Violations.some(
+        (v) => v.invariantId === "INV-15" && v.severity === "S2" && v.slotId === "briefing[2]" && v.exactQuote === "1.19%",
+      ),
+    ).toBe(true);
+
+    // 6) 월간 차트 2: '10월 기준금리' 중복 제거, 출처 부제 정돈, 순임대수입 운영비 이중차감 해소
+    const buyerCharts = hydrateMonthlyChartsFromRpcRows({
+      regionKey: "gbd",
+      yearMonth: "2026-11",
+      audienceRole: "buyer",
+      rpcRows: [
+        { ym: "2026-09", tx_count: 19, gfa_median_manwon: 4364, gfa_sample_count: 19, land_median_manwon: 8000, land_sample_count: 19 },
+        { ym: "2026-10", tx_count: 23, gfa_median_manwon: 5210, gfa_sample_count: 23, land_median_manwon: 8500, land_sample_count: 23 },
+      ],
+      bokLoanRates: [
+        { ym: "202609", periodLabel: "26.09", corporateLoanRatePct: 4.49 },
+        { ym: "202610", periodLabel: "26.10", corporateLoanRatePct: 4.55 },
+      ],
+      bokBaseRates: [
+        { ym: "202609", ratePct: 3.00 },
+        { ym: "202610", ratePct: 3.00 },
+        { ym: "202611", ratePct: 3.25 },
+      ],
+    });
+    const bokBuyerChart = buyerCharts.find((c) => c.chartType === "bok_loan_rate_cap_spread")!;
+    expect(bokBuyerChart.subtitle).toContain("출처 한국은행 ECOS");
+    expect(bokBuyerChart.highlightMetric?.value).not.toContain("10월 기준금리");
+    expect(bokBuyerChart.buyerImplication).toContain("운영비를 뺀 순임대수입으로 대출 이자를");
   });
 });

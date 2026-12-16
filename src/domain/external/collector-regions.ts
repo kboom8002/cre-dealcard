@@ -84,7 +84,7 @@ export const STANDARD_REGION_SPECS: readonly StandardRegionSpec[] = [
     label: "분당·판교",
     sigunguCodes: ["41135"],
     districtNames: ["분당구"],
-    pattern: /분당|판교(?:테크노밸리)?|정자동?|정자역|서현동?|서현역|수내동?|백현동?|삼평동?|야탑|성남\s*오피스|\bBBD\b/i,
+    pattern: /(?<!신|수인)분당(?!선)|판교(?:테크노밸리)?|정자동?|정자역|서현동?|서현역|수내동?|백현동?|삼평동?|야탑|성남\s*오피스|\bBBD\b/i,
     newsSearchQuery: "판교 분당 오피스 빌딩 공실률 매매 사옥",
   },
   {

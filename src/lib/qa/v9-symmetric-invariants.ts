@@ -145,7 +145,97 @@ export function checkV9SymmetricInvariants(
         severity: "S0",
         exactQuote: oecdDateHall[0],
         message: "언론 기사 게재일(예: 12월 14일)을 통계 기관 OECD의 공식 발표일로 잘못 귀속했습니다.",
-        fixInstruction: "'12월 14일 보도된 OECD 통계에서' 또는 'OECD 집계에서'로 보도일과 발표일을 구분하십시오.",
+        fixInstruction: "'12월 14일 보도된 OECD 통계에서' 또는 'OECD 2024년 기준 집계에서'로 보도일과 기준연도를 구분하십시오.",
+      });
+    }
+    // v10.2 Tier-A 포렌식 차단: 국고채 3년물 관측금리 ↔ 한은 최종 기준금리 전망치 혼동 차단
+    const ktbTerminalConflation = t.match(/국고채[^.\n]{0,18}최종\s*금리/);
+    if (ktbTerminalConflation) {
+      push({
+        slotId: s.slotId,
+        invariantId: "INV-01",
+        severity: "S0",
+        exactQuote: ktbTerminalConflation[0],
+        message: "국고채 시장 관측금리와 한국은행 최종 기준금리 전망치를 혼합해 '국고채 최종금리'라는 오류 개념을 만들었습니다.",
+        fixInstruction: "한국은행 ECOS 공식 국고채·기업대출·기준금리 확정/잠정 사실로 교체하고 '국고채 최종금리' 표현을 제거하십시오.",
+      });
+    }
+    // v10.2 Tier-A 포렌식 차단: 언론사를 시장 전망 주체('연합뉴스의 예상치' 등)로 오귀속 차단
+    const mediaAsForecaster = t.match(
+      /(?:연합뉴스|뉴시스|뉴스1|매일경제|한국경제|서울경제|아시아경제|머니투데이|이데일리|조선비즈|파이낸셜뉴스)의\s+(?:\d{1,2}월\s*)?(?:\d{1,2}일\s*)?[^.\n]{0,24}(?:예상치|전망치)/,
+    );
+    if (mediaAsForecaster) {
+      push({
+        slotId: s.slotId,
+        invariantId: "INV-02",
+        severity: "S0",
+        exactQuote: mediaAsForecaster[0],
+        message: "보도 매체를 시장 금리·지표 전망 주체('~의 예상치')로 오귀속했습니다.",
+        fixInstruction: "공식 통계 기관(한국은행·한국부동산원·국회예산정책처·OECD) 사실 문장으로 교체하십시오.",
+      });
+    }
+    // v10.2 Tier-A 포렌식 차단: 비교 분모·모의실험 맥락 없는 '충격 2배' 단정 차단
+    const unanchoredShockMult = t.match(
+      /(?:충격|부실|손실|위험)(?:이|을|은)?\s*(?:약\s*)?\d+(?:\.\d+)?\s*배(?:로|라고|입니다)/,
+    );
+    if (unanchoredShockMult && !/(?:대비|보다|축소액|원금|평균|모의실험)/.test(t)) {
+      push({
+        slotId: s.slotId,
+        invariantId: "INV-04",
+        severity: "S0",
+        exactQuote: unanchoredShockMult[0],
+        message: "비교 기준(분모)과 모의실험 가정 없이 '충격 N배'만 단독 단정했습니다.",
+        fixInstruction: "비교 기준이 명확한 공식 금리·공실·실거래 사실 문장으로 교체하십시오.",
+      });
+    }
+    // v10.2 압축 조사 탈락('예정처 개정세법') 및 하위·상위 집계 범위 전도('여의도 통건물 거래는 영등포 포함') 차단
+    if (/(?:^|\s)예정처\s+개정세법/.test(t)) {
+      push({
+        slotId: s.slotId,
+        invariantId: "INV-03",
+        severity: "S0",
+        exactQuote: "예정처 개정세법",
+        message: "'예정처' 뒤에 주격 조사('는')가 빠져 비문이 됐습니다.",
+        fixInstruction: "'예정처는 개정세법으로...' 또는 '국회예산정책처는 개정세법으로...'로 조사를 복원하십시오.",
+      });
+    }
+    const scopeReversal = t.match(
+      /여의도\s*통건물[^.\n]{0,16}영등포(?:구)?\s*포함|성수(?:동)?\s*통건물[^.\n]{0,16}성동(?:구)?\s*포함|판교\s*통건물[^.\n]{0,16}분당(?:구)?\s*포함/,
+    );
+    if (scopeReversal) {
+      push({
+        slotId: s.slotId,
+        invariantId: "INV-02",
+        severity: "S0",
+        exactQuote: scopeReversal[0],
+        message: "상위 자치구와 하위 권역의 포함 관계가 뒤집혔습니다.",
+        fixInstruction: "'영등포구(여의도 포함) 통건물 10월 거래는 6건...'처럼 상위 집계 범위를 먼저 쓰십시오.",
+      });
+    }
+    // v10.2 R-ONE 0.60% 표본구역 정밀화 ('분당·판교 중대형 상가 0.60%' -> '분당역세권 중대형 상가 0.60%')
+    const bbdRetailOverbroad = t.match(/분당·?판교\s*(?:중대형\s*)?상가\s*공실(?:률)?(?:은|이)?\s*0\.60%/);
+    if (bbdRetailOverbroad) {
+      push({
+        slotId: s.slotId,
+        invariantId: "INV-07",
+        severity: "S0",
+        exactQuote: bbdRetailOverbroad[0],
+        message: "한국부동산원 R-ONE 0.60%는 분당·판교 전체가 아닌 '분당역세권' 중대형 상가 공실률입니다.",
+        fixInstruction: "'분당역세권 중대형 상가 공실률 0.60%'로 정확한 표본 상권명을 쓰십시오.",
+      });
+    }
+    if (
+      s.kind === "briefing" &&
+      /상속·?증여세[^.\n]{0,22}2\.4%[^.\n]{0,14}1위/.test(t) &&
+      !/OECD/i.test(t)
+    ) {
+      push({
+        slotId: s.slotId,
+        invariantId: "INV-07",
+        severity: "S1",
+        exactQuote: t.slice(0, 40),
+        message: "상속·증여세 비중 1위 문장에 비교 모집단('OECD 38개국 중 1위')이 누락됐습니다.",
+        fixInstruction: "'2024년 기준 한국 상속·증여세 비중은 OECD 38개국 중 1위입니다.'처럼 'OECD' 모집단을 명시하십시오.",
       });
     }
     // INV-03 (S0): 높임 주어 '대표님께서는/건물주께서는/독자께서는/소유주께서는' + 비높임/무주어 서술어 불호응 차단
@@ -1337,6 +1427,73 @@ export function checkV9SymmetricInvariants(
       fixInstruction: "반드시 '공실' 또는 '오피스' 명사를 포함하십시오(예: '판교 오피스 4.10%, 분당역세권 10.91%').",
     });
   }
+  // v10.2 표지 훅 품질 게이트 (권역 중복·무근거 '임대료 조정'·지역+전국세제 억지 병렬·세부상권명 누락·부정호 금리하락 표지 차단)
+  if (
+    /강남·?서초\s+(?:압구정|청담|테헤란로|논현|역삼|삼성)|분당·?판교\s+(?:판교|분당역세권)|송파·?강동\s+(?:잠실|천호|문정)|마포·?용산\s+(?:홍대|망원|한남)/.test(
+      edition.headline,
+    )
+  ) {
+    push({
+      slotId: "headline",
+      invariantId: "INV-16",
+      severity: "S1",
+      exactQuote: edition.headline,
+      message: "표지에 광역 권역명과 세부 상권명이 중복 표기돼 글자 예산을 낭비하고 어색합니다.",
+      fixInstruction:
+        "광역 접두어('강남·서초' 등)를 빼고 세부 상권명과 자산유형·대비를 선명하게 쓰십시오(예: '압구정·청담 상가 공실 21.5%p 격차', '테헤란로 오피스 3.90%, 논현 9.28%').",
+    });
+  }
+  if (/임대료\s*조정|가격\s*조정/.test(edition.headline) && !/임대료\s*조정|가격\s*조정/.test(ctx)) {
+    push({
+      slotId: "headline",
+      invariantId: "INV-16",
+      severity: "S1",
+      exactQuote: edition.headline,
+      message: "본문 근거에 없는 '임대료/가격 조정'(시장 하락 어감)을 표지에 임의 삽입했습니다.",
+      fixInstruction: "원문 사실에 부합하는 자산유형·공실·거래 대비 표현(예: '분당역세권 상가 공실 0.60% 초저공실')으로 바꾸십시오.",
+    });
+  }
+  if (
+    /(?:성수|강남|서초|송파|강동|분당|판교|여의도|영등포|마포|용산|종로|중구)[^,\n]{0,14}(?:와|과)\s*(?:종부세|상속세|증여세|개정세법)/.test(
+      edition.headline,
+    ) ||
+    /[가-힣]\s*거래와\s/.test(edition.headline)
+  ) {
+    push({
+      slotId: "headline",
+      invariantId: "INV-16",
+      severity: "S1",
+      exactQuote: edition.headline,
+      message: "지역 지표와 전국 세제 추계를 '와/과'로 병렬 결합해 지역 세금처럼 오독되거나 수치 없는 '거래와'가 쓰였습니다.",
+      fixInstruction: "권역 내 실거래 건수·공실 대비만으로 완결된 표지를 쓰십시오(예: '성동 통건물 잠정 5건·성수 상가 4.37%').",
+    });
+  }
+  if (
+    /^강남·?서초\s+공실\s+\d+\.\d+%\s*(?:대비|vs|,)\s*\d+\.\d+%/.test(edition.headline) &&
+    !/테헤란로|논현|도산|압구정|청담/.test(edition.headline)
+  ) {
+    push({
+      slotId: "headline",
+      invariantId: "INV-16",
+      severity: "S1",
+      exactQuote: edition.headline,
+      message: "표지의 두 공실 수치가 각각 어느 세부 권역·자산인지 드러나지 않습니다.",
+      fixInstruction: "'테헤란로 오피스 3.90%, 논현 9.28%'처럼 세부 상권명과 자산유형을 명시하십시오.",
+    });
+  }
+  if (
+    edition.toneStance === "negative" &&
+    /\d+(?:\.\d+)?%\s*미만\s*전망|금리\s*(?:하락|완화)\s*전망/.test(edition.headline)
+  ) {
+    push({
+      slotId: "headline",
+      invariantId: "INV-10",
+      severity: "S1",
+      exactQuote: edition.headline,
+      message: "보수·리스크 점검(negative) 호 표지에 금리 하락 호재 전망을 내걸어 관점이 어긋났습니다.",
+      fixInstruction: "고공실·대출금리 인상(연 3.25%/4.55%)·세 부담 등 점검이 필요한 리스크 지표를 표지 전면에 배치하십시오.",
+    });
+  }
   if (
     /분당역세권/.test(ctx) &&
     /0\.60%/.test(ctx) &&
@@ -1465,7 +1622,7 @@ export function checkV9SymmetricInvariants(
       {
         key: "gbd",
         allowRe: /강남|서초|역삼|테헤란|논현|청담|압구정|반포|gbd/i,
-        detectRe: /테헤란로|논현·도산|청담|압구정|삼성동\s*브이플렉스|강남권\s*오피스|강남구\s*상가/,
+        detectRe: /테헤란로|논현·?도산|논현동|역삼동|대치동|삼성동|서초동|반포동|신사동|청담|압구정|강남권\s*오피스|강남구|서초구/,
         label: "강남·서초(GBD)",
       },
       {
@@ -1498,7 +1655,30 @@ export function checkV9SymmetricInvariants(
         detectRe: /도심\(CBD\)|종로·?중구|광화문·을지로/,
         label: "종로·중구(CBD)",
       },
+      {
+        key: "seoul_outer",
+        allowRe: /금천|구로|관악|강서|노원|도봉|강북|은평/,
+        detectRe: /금천구|서서울미술관|구로구|관악구|노원구|도봉구|강북구|은평구/,
+        label: "비대상 외곽 자치구",
+      },
     ];
+    if (isNonSeoulOnly) {
+      for (const s of slots) {
+        if (s.kind === "title" || s.kind === "factLine" || s.kind === "headline" || s.kind === "briefing") {
+          const seoulCityPlanHit = s.text.match(/서울시\s*(?:도시·?건축|건축위|수정가결|조건부\s*가결)/);
+          if (seoulCityPlanHit) {
+            push({
+              slotId: s.slotId,
+              invariantId: "INV-REG-01",
+              severity: "S0",
+              exactQuote: seoulCityPlanHit[0],
+              message: `비서울 권역(${reqRegions.join(", ")}) 호에 서울시 개별 도시계획 심의 기사가 혼입됐습니다.`,
+              fixInstruction: `설정 권역(${reqRegions.join(", ")}) 또는 전국 거시(금리·세제) 자료로 교체하십시오.`,
+            });
+          }
+        }
+      }
+    }
     for (const chk of allowedForeignChecks) {
       if (chk.allowRe.test(reqHay)) continue;
       for (const s of slots) {
@@ -1949,14 +2129,20 @@ export function checkV9SymmetricInvariants(
   }
   for (const [num, slotList] of pctCounter.entries()) {
     if (slotList.length >= 3) {
-      const targetSlot = slotList[slotList.length - 1];
+      const briefingTargets = slotList.filter((id) => id.startsWith("briefing["));
+      const targetSlot =
+        briefingTargets.length > 0
+          ? briefingTargets[briefingTargets.length - 1]
+          : slotList.includes("headline")
+            ? "headline"
+            : slotList[slotList.length - 1];
       push({
         slotId: targetSlot,
         invariantId: "INV-15",
         severity: "S2",
         exactQuote: num,
         message: `동일 수치('${num}')가 한 호에서 ${slotList.length}회(${slotList.join(", ")}) 반복됐습니다.`,
-        fixInstruction: `이 슬롯에서 '${num}' 수치 반복을 빼고 비교 기준·방향·실행 판단으로 바꿔 쓰십시오.`,
+        fixInstruction: `이 슬롯에서 '${num}' 수치 직접 반복을 빼고 비교 대상 수치·격차(%p/배수)·방향으로 풀어서 서술하십시오.`,
       });
     }
   }

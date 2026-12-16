@@ -406,6 +406,7 @@ export function compressBriefingBulletToBudget(
     .replace(/%포인트/g, "%p")
     .replace(/([가-힣])(\d+(?:\.\d+)?%)/g, "$1 $2")
     .replace(/([가-힣])해보시길/g, "$1해 보시길")
+    .replace(/^예정처\s+(?!(?:는|가|의|에)\b)/u, "예정처는 ")
     .replace(/([가-힣])해야/g, "$1해야")
     .replace(/\s+/g, " ")
     .trim();
@@ -423,8 +424,16 @@ export function compressBriefingBulletToBudget(
     (t) => t.replace(/한국부동산원\s*R-ONE(?:의|\s*기준|\s*집계|\s*조사)?(?:에서)?\s*/g, ""),
     (t) => t.replace(/한국부동산원(?:의|\s*기준|\s*집계|\s*조사)?(?:에서)?\s*/g, ""),
     (t) => t.replace(/한국은행\s*ECOS(?:에\s*따르면|\s*기준|\s*공식\s*통계)?(?:에서)?\s*/g, ""),
-    (t) => t.replace(/국토교통부\s*실거래가\s*공개시스템\s*(?:기준\s*)?/g, "국토부 "),
-    (t) => t.replace(/국회예산정책처(?:에\s*따르면|\s*는)?\s*/g, "예정처 "),
+    (t) =>
+      t.replace(
+        /국토교통부\s*실거래(?:가\s*공개시스템|공개자료)\s*(?:자체\s*집계\s*)?(?:기준\s*)?/g,
+        "국토부 공개자료 ",
+      ),
+    (t) =>
+      t
+        .replace(/국회예산정책처(?:\([^)]*\))?(?:에\s*따르면|\s*는)\s*/g, "예정처는 ")
+        .replace(/국회예산정책처(?:\([^)]*\))?(?=\s)/g, "예정처"),
+    (t) => t.replace(/OECD\s*세입통계(?:\([^)]*\))?\s*/g, "OECD "),
     (t) => t.replace(/(?:발표에\s*따르면|조사\s*결과|집계\s*결과|공식\s*통계\s*기준)\s*/g, ""),
     (t) => t.replace(/서울특별시\s*/g, "서울 "),
     (t) =>
@@ -434,7 +443,6 @@ export function compressBriefingBulletToBudget(
     (t) => t.replace(/의\s+([1-4]분기)\s+/g, " $1 "),
     (t) => t.replace(/예금은행\s+신규\s+/g, "신규 ").replace(/조사를\s+기준으로\s*/g, ""),
     (t) => t.replace(/상업용\s*빌딩\s*/g, "빌딩 ").replace(/전년\s*동기\s*대비/g, "전년비").replace(/전월\s*대비/g, "전월비").replace(/전분기\s*대비/g, "전분기비"),
-    (t) => t.replace(/중대형\s+상가의\s+/g, "상가 ").replace(/중대형\s+상가는\s+/g, "상가는 ").replace(/중대형\s+상가/g, "상가"),
     (t) => t.replace(/\(신고기한 내 변동 가능\)/g, "").replace(/공실률은\s+/g, "공실은 "),
     (t) => t.replace(/\s*(?:를|을)\s*(?:기록했습니다|보였습니다)\.?$/u, "입니다."),
     (t) => t.replace(/\s*(?:로|으로)\s*(?:집계|나타났|확인됐)습니다\.?$/u, "입니다."),
@@ -445,6 +453,7 @@ export function compressBriefingBulletToBudget(
     (t) => t.replace(/\s*(?:으로|로)\s*(?:집계|조사)됐습니다\.?$/u, "입니다."),
     (t) => t.replace(/한국부동산원의?\s+/g, "").replace(/예금은행의?\s+/g, "은행 "),
     (t) => t.replace(/,\s*11월\s*인상\s*전\s*수치입니다\.?$/u, "입니다."),
+    (t) => t.replace(/중대형\s+상가의\s+/g, "상가 ").replace(/중대형\s+상가는\s+/g, "상가는 ").replace(/(?<!서울\s)중대형\s+상가/g, "상가"),
   ];
 
   for (const fn of steps) {
@@ -472,7 +481,7 @@ export function applyKoreanOrphanNbspGuard(text: string): string {
 const SHORT_ADVICE_POOL: Readonly<Record<"buyer" | "owner", readonly string[]>> = {
   buyer: [
     "임차 현황과 대출 금리를 먼저 확인해 두셔야 합니다.",
-    "공실 기간과 인수 금리를 먼저 따져 보실 때입니다.",
+    "공실 기간과 인수 대출 금리를 따져 보실 때입니다.",
     "임차 조건과 운영비를 먼저 비교해 보시길 권합니다.",
     "실사 자료와 대출 조건을 확인하는 편이 안전합니다.",
     "세후 현금흐름 기준을 먼저 세워 보시면 좋겠습니다.",

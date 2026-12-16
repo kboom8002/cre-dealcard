@@ -21,7 +21,10 @@ import {
   type NewsPoolItem,
   type SpecificNewsChannelId,
 } from './news-channels';
-import { mapPreferredRegionsToStandardCodes } from '@/domain/external/collector-regions';
+import {
+  detectStandardRegions,
+  mapPreferredRegionsToStandardCodes,
+} from '@/domain/external/collector-regions';
 import {
   classifyNewsLicenseKind,
   detectCompetitorPrArticle,
@@ -33,6 +36,7 @@ import {
   evaluateArticleFactCard,
   isCleanCreResearchReport,
   isTruncatedHeadline,
+  normalizePublisherSource,
 } from '@/domain/external/fact-card-extractor';
 import { buildPublicDataCreStories } from './public-data-stories';
 import type { MagazineDbClient } from './types';
@@ -112,10 +116,15 @@ function mapDbRowToNewsPoolItem(row: Record<string, unknown>): NewsPoolItem | nu
   }
 
   const rawSource = typeof row.source === 'string' ? row.source.trim() : '';
-  const resolvedSource =
+  const rawResolvedSource =
     !rawSource || /네이버뉴스/i.test(rawSource)
       ? inferPublisherFromUrl(rawUrl) || rawSource || undefined
       : rawSource;
+  const resolvedSource = normalizePublisherSource({
+    source: rawResolvedSource,
+    url: rawUrl,
+    title,
+  });
 
   const publishedAt =
     typeof row.published_at === 'string' && row.published_at.trim()
@@ -175,7 +184,15 @@ function mapDbRowToNewsPoolItem(row: Record<string, unknown>): NewsPoolItem | nu
   const dbRegions = Array.isArray(row.regions)
     ? (row.regions as unknown[]).filter((r): r is string => typeof r === 'string' && r.trim().length > 0)
     : [];
-  const mergedRegions = Array.from(new Set([...dbRegions, ...card.regions].filter((r) => r !== 'all')));
+  const titleSpecificRegions = detectStandardRegions(title).filter((r) => r !== 'all');
+  const cardSpecificRegions = card.regions.filter((r) => r !== 'all');
+  // 제목에 명시적 권역(예: '논현동' -> gbd)이 있으면 본문 노선명('신분당선' 등)으로 인한 레거시 다중 DB 태깅 오염을 원천 차단한다
+  const mergedRegions =
+    titleSpecificRegions.length > 0
+      ? Array.from(new Set(titleSpecificRegions))
+      : cardSpecificRegions.length > 0
+        ? Array.from(new Set(cardSpecificRegions))
+        : Array.from(new Set(dbRegions.filter((r) => r !== 'all')));
 
   const completenessScore =
     typeof row.completeness_score === 'number' && Number.isFinite(row.completeness_score)
