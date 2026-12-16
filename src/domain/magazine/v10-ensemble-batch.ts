@@ -218,6 +218,7 @@ export function cleanV10FactOrthography(text: string): string {
     .replace(/(\d+(?:\.\d+)?(?:%|%p|원|건|배|위))다\.?$/u, "$1입니다.")
     .replace(/(낮았|높았|많았|적었|컸|작았|올랐|내렸|줄었|늘었|웃돌았|밑돌았|기록했|집계됐|나타났|확인됐|조사됐|발표했|보도했|전했|설명했|추계했|정했)다\.?$/u, "$1습니다.")
     .replace(/([가-힣])였다\.?$/u, "$1였습니다.")
+    .replace(/([다요죠])[.!?]*\s+입니다\.?$/u, "$1.")
     .replace(/,\s*말\s*기준금리/g, ", 월말 기준금리")
     .replace(/중대형상가/g, "중대형 상가")
     .replace(/11조7,427억\s*원/g, "11조 7,427억 원")
@@ -270,6 +271,7 @@ export function cleanV10Orthography(text: string, audienceRole?: V10AudienceRole
     .replace(/(\d+(?:\.\d+)?(?:%|%p|원|건|배|위))다\.?$/u, "$1입니다.")
     .replace(/(낮았|높았|많았|적었|컸|작았|올랐|내렸|줄었|늘었|웃돌았|밑돌았|기록했|집계됐|나타났|확인됐|조사됐|발표했|보도했|전했|설명했|추계했|정했)다\.?$/u, "$1습니다.")
     .replace(/([가-힣])였다\.?$/u, "$1였습니다.")
+    .replace(/([다요죠])[.!?]*\s+입니다\.?$/u, "$1.")
     .replace(/인수\s*금리/g, "인수 대출 금리")
     .replace(/관심\s*건물의\s*입지별\s*사례/g, "인근 유사 입지 거래 사례")
     .replace(/,\s*말\s*기준금리/g, ", 월말 기준금리")
@@ -280,7 +282,14 @@ export function cleanV10Orthography(text: string, audienceRole?: V10AudienceRole
     .replace(/(?:명동|종로|신당동|망우동|수서)\s+(관심|보유)\s*건물/g, "$1 건물")
     .replace(/가정\s*수익률|수익률\s*가정/g, "당사 예시 수익률")
     .replace(/한국부동산원\s+((?:(?:20)?\d\d년\s*)?[1-4]분기)\s+(?!조사|집계|발표|임대동향|통계)/g, "한국부동산원의 $1 ")
-    .replace(/(?:한은|한국은행)(?:의)?\s*((?:\d{1,2}월\s*)?(?:신규\s*)?기업대출금리)/g, "예금은행의 $1")
+    .replace(
+      /(?:한은|한국은행)(?:의|\s*ECOS의?)?\s*((?:20\d{2}년\s*)?(?:\d{1,2}월\s*)?)예금은행\s*((?:신규\s*)?기업대출금리)/g,
+      "$1예금은행 $2",
+    )
+    .replace(
+      /(?:한은|한국은행)(?:의)?\s*((?:20\d{2}년\s*)?(?:\d{1,2}월\s*)?(?:신규\s*)?기업대출금리)/g,
+      "예금은행의 $1",
+    )
     .replace(/인상\s*전입니다\.?$/u, "인상 전 수치입니다.")
     .replace(/([가-힣]{2,})(을|를)\s+(살펴|확인해|검토해|따져|비교해)\s+([가-힣]{1,6})\s+\1(을|를)/g, "$1$2 $3 $4 방안을")
     .replace(/조건(을|를)\s+([가-힣]{2,6})\s+([가-힣]{2,6})\s+조건(을|를)/g, "조건$1 $2 $3 방안$4");
@@ -435,16 +444,34 @@ function pickBalancedAtomCandidates(
       ? ALL_CHANNELS.filter((ch) => ch !== "culture_lifestyle")
       : ALL_CHANNELS;
 
-  // Step A.2: 7대 권역 최소 1건씩 우선 예약해 권역 하드 격리 시 희소 권역(seongsu·ybd·songpa·bundang) 고갈을 방지한다.
+  // Step A.2: 7대 권역별로 신선 언론 뉴스 1건 + 권역 최고점 후보 1건을 우선 예약해 권역 격리 및 뉴스 가치(press + public stat 균형)를 보장한다.
   for (const reg of CANONICAL_POOL_REGIONS) {
     if (selected.length >= maxAtoms) break;
+    const pressRegCand = rankedPool.find((item) => {
+      if (cadence === "daily" && item.channel === "culture_lifestyle") return false;
+      if (item.licenseKind === "public_stat_open") return false;
+      const key = String(item.eventClusterId || item.id || item.title);
+      if (usedIds.has(key)) return false;
+      return Array.isArray(item.regions) && item.regions.includes(reg);
+    });
+    if (pressRegCand && selected.length < maxAtoms) {
+      const key = String(pressRegCand.eventClusterId || pressRegCand.id || pressRegCand.title);
+      usedIds.add(key);
+      const regCh = (
+        ALL_CHANNELS.includes(pressRegCand.channel as SpecificNewsChannelId)
+          ? pressRegCand.channel
+          : "real_estate"
+      ) as SpecificNewsChannelId;
+      channelCounts.set(regCh, (channelCounts.get(regCh) ?? 0) + 1);
+      selected.push(pressRegCand);
+    }
     const regCand = rankedPool.find((item) => {
       if (cadence === "daily" && item.channel === "culture_lifestyle") return false;
       const key = String(item.eventClusterId || item.id || item.title);
       if (usedIds.has(key)) return false;
       return Array.isArray(item.regions) && item.regions.includes(reg);
     });
-    if (regCand) {
+    if (regCand && selected.length < maxAtoms) {
       const key = String(regCand.eventClusterId || regCand.id || regCand.title);
       usedIds.add(key);
       const regCh = (
@@ -562,6 +589,10 @@ function validateAtomAllVariants(params: {
         s0Count += 1;
         messages.push(`[${role}/${stance}/L0-NL-04] 부동산 보유세 비중(3.5%) 서술에 '38개국 중 12위' 순위 맥락 누락`);
       }
+      if (/상속·?증여세[^.\n]{0,24}2\.4%/.test(params.factLine) && (!/2024년/.test(params.factLine) || !/38개국/.test(params.factLine))) {
+        s0Count += 1;
+        messages.push(`[${role}/${stance}/L0-NL-04] 상속·증여세 비중(2.4%) 서술에 '2024년' 기준연도 또는 '38개국' 모집단 누락`);
+      }
       if (/11조\s*7,?427억|11\.7조/.test(params.title) && !/전망|추계|예상/.test(params.title)) {
         s0Count += 1;
         messages.push(`[${role}/${stance}/L0-NL-04] 세수 순증 제목에 전망·추계 한정어 누락`);
@@ -641,7 +672,7 @@ export async function buildVerifiedIssueAtomsBatch(
 }> {
   const cadence = opts.cadence;
   const periodKey = opts.periodKey ?? resolvePeriodKeyForCadence(cadence);
-  const maxAtoms = Math.max(6, Math.min(opts.maxAtoms ?? 18, 28));
+  const maxAtoms = Math.max(6, Math.min(opts.maxAtoms ?? 24, 28));
   const warnings: string[] = [];
   let tokensUsed = 0;
 
@@ -725,7 +756,7 @@ export async function buildVerifiedIssueAtomsBatch(
           return true;
         }
         if (
-          /(?:^|\s)예정처\s+개정세법|국토(?:교통)?부\s*집계상|잠정\s*\d+건으로\s*참고값입니다|참고값|3\.25%\s*인상/.test(
+          /(?:^|\s)예정처\s+개정세법|국토(?:교통)?부\s*(?:집계상|자료상|자료\s*자체\s*집계상)|잠정\s*\d+건으로\s*참고값입니다|참고값|3\.25%\s*인상/.test(
             `${a.title} ${a.factLine}`,
           )
         ) {
@@ -734,7 +765,10 @@ export async function buildVerifiedIssueAtomsBatch(
         if (/서서울미술관|풍경채|서울\s*건축문화대상/.test(`${a.title} ${a.factLine}`)) {
           return true;
         }
-        if (/상속·?증여세[^.\n]{0,22}2\.4%/.test(a.factLine) && !/2024년/.test(a.factLine)) {
+        if (/상속·?증여세[^.\n]{0,24}2\.4%/.test(a.factLine) && (!/2024년/.test(a.factLine) || !/38개국/.test(a.factLine))) {
+          return true;
+        }
+        if (/(?<!재)계약\s*전에/.test(JSON.stringify(a.actionVariants.owner))) {
           return true;
         }
         if (
@@ -1356,14 +1390,34 @@ export function selectRegionAtoms(
     const pubMs = Date.parse(a.sourcePublishedAt ?? "");
     const ageDays = Number.isFinite(pubMs) ? (Date.now() - pubMs) / 86_400_000 : 99;
     let score = regionMatch ? 340 : 40;
-    if (isPublicStat) score += regionMatch ? 120 : 40;
+    if (!isPublicStat && regionMatch && cadence !== "monthly" && ageDays <= (cadence === "daily" ? 7 : 14)) {
+      score += 150;
+    } else if (isPublicStat) {
+      score += regionMatch ? 110 : 40;
+    }
     if (
       isPublicStat &&
       /4\.55%|기업\s*신규\s*대출|신규\s*기업대출|기준금리[^.\n]{0,20}3\.25%|11조\s*7,?427억|상속·?증여세[^.\n]{0,20}2\.4%/.test(
         `${a.title} ${a.factLine}`,
       )
     ) {
-      score += 65;
+      score += 60;
+    }
+    // 상속·증여세 2.4% 원자는 기준연도(2024년)·모집단(38개국)이 완비된 원자를 미비 원자보다 우선 선별한다.
+    if (
+      /상속·?증여세[^.\n]{0,24}2\.4%/.test(a.factLine) &&
+      (!/2024년/.test(a.factLine) || !/38개국/.test(a.factLine))
+    ) {
+      score -= 180;
+    }
+    // 월간호는 차트 2가 이미 10월 예금은행 신규 기업대출금리(4.55%)를 소유하므로, 카드 3에는 기준금리(3.25%)·국고채(3.68%) 등 비중복 금융 카드를 우선한다.
+    if (
+      cadence === "monthly" &&
+      a.channel === "economy_finance" &&
+      /4\.55%/.test(a.factLine) &&
+      !/3\.68%|국고채/.test(a.factLine)
+    ) {
+      score -= 120;
     }
     if (cadence === "daily" && ageDays <= 3) score += 80;
     else if (cadence === "weekly" && ageDays <= 7) score += 60;
@@ -1373,10 +1427,24 @@ export function selectRegionAtoms(
 
   const chosen: V10IssueAtomRecord[] = [];
   const usedChannels = new Set<SpecificNewsChannelId>();
+  const hasNonPublicStatOption =
+    cadence !== "monthly" && scored.some((s) => s.atom.licenseKind !== "public_stat_open");
+  const maxPublicStatCards = hasNonPublicStatOption ? Math.max(1, count - 1) : count;
+  let publicStatChosen = 0;
+
   for (const s of scored) {
     if (chosen.length >= count) break;
     if (usedChannels.has(s.atom.channel)) continue;
+    const isPub = s.atom.licenseKind === "public_stat_open";
+    if (isPub && publicStatChosen >= maxPublicStatCards) {
+      const remainingNonPub = scored.some(
+        (other) =>
+          other.atom.licenseKind !== "public_stat_open" && !usedChannels.has(other.atom.channel),
+      );
+      if (remainingNonPub) continue;
+    }
     usedChannels.add(s.atom.channel);
+    if (isPub) publicStatChosen += 1;
     chosen.push(s.atom);
   }
   return chosen;
@@ -1766,34 +1834,32 @@ export async function buildMasterEnsemblesBatch(
 
           const fixTrailingPctHeadline = (h: string): string => {
             const trimmed = h.trim();
-            if (
-              /\d+(?:\.\d+)?\s*(?:%포인트|%p|%)$/.test(trimmed) &&
-              !/(?:공실|인상|인하|동결|차이|변동|부담|확대|축소|급등|하락|돌파|전망|주의|점검|주시)/.test(
-                trimmed,
-              )
-            ) {
-              const suffix = /공실/.test(trimmed)
-                ? stance === "negative"
-                  ? " 부담"
-                  : " 주의"
-                : /\d+\.\d+%/.test(trimmed)
-                  ? " 공실"
-                  : stance === "negative"
-                    ? " 부담"
-                    : " 주의";
+            if (/\d+(?:\.\d+)?\s*(?:%포인트|%p|%)$/.test(trimmed)) {
+              const pctCnt = (trimmed.match(/\d+(?:\.\d+)?%/g) ?? []).length;
+              const suffix =
+                pctCnt >= 2
+                  ? " 격차"
+                  : /공실/.test(trimmed)
+                    ? stance === "negative"
+                      ? " 부담"
+                      : " 주목"
+                    : /\d+\.\d+%/.test(trimmed)
+                      ? " 공실"
+                      : stance === "negative"
+                        ? " 부담"
+                        : " 주의";
               if (countNfcCodepoints(`${trimmed}${suffix}`) <= coverMaxForCadence) {
                 return `${trimmed}${suffix}`;
               }
               const compacted = trimmed
-                .replace(/공실률/g, "공실")
+                .replace(/\s*공실률?/g, "")
                 .replace(/중대형\s*상가/g, "상가")
-                .replace(/\s+vs\s+/g, ", ");
-              if (countNfcCodepoints(`${compacted}${suffix}`) <= coverMaxForCadence) {
-                return `${compacted}${suffix}`;
-              }
-              const altSuffix = " 격차";
-              if (countNfcCodepoints(`${compacted}${altSuffix}`) <= coverMaxForCadence) {
-                return `${compacted}${altSuffix}`;
+                .replace(/\s+vs\s+/g, "·")
+                .replace(/\s+/g, " ")
+                .trim();
+              const compactSuffix = /공실/.test(trimmed) && !/공실/.test(compacted) ? " 공실" : suffix;
+              if (countNfcCodepoints(`${compacted}${compactSuffix}`) <= coverMaxForCadence) {
+                return `${compacted}${compactSuffix}`;
               }
               return `${trimmed}${suffix}`;
             }

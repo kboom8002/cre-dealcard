@@ -338,7 +338,8 @@ export function compressHeadlineToBudget(headline: string, maxNfc: number): stri
     .replace(/↓/g, " 하락")
     .replace(/%포인트/g, "%p")
     .replace(/([가-힣])(\d+(?:\.\d+)?%)/g, "$1 $2")
-    .replace(/(%)(?:·)/g, "$1 ")
+    .replace(/(\d+(?:\.\d+)?%)·(?=[가-힣])/g, "$1, ")
+    .replace(/(\d+\.\d+%)\s+(\d+\.\d+%)/g, "$1·$2")
     .replace(/\s+/g, " ")
     .trim();
 
@@ -391,6 +392,17 @@ export function compressHeadlineToBudget(headline: string, maxNfc: number): stri
     }
   }
 
+  const withoutDanglingCommaNoun = s
+    .replace(/,\s*(?:오피스|상가|통건물|공실|금리|세제|대출|거래|비교|분석)$/u, "")
+    .trim();
+  if (
+    withoutDanglingCommaNoun !== s &&
+    countNfcCodepoints(withoutDanglingCommaNoun) >= R22_COPY_BUDGET.coverMinNfc &&
+    !/\d+(?:\.\d+)?\s*(?:%p|%)$/.test(withoutDanglingCommaNoun)
+  ) {
+    s = withoutDanglingCommaNoun;
+  }
+
   return s;
 }
 
@@ -418,6 +430,15 @@ export function compressBriefingBulletToBudget(
       /((?:기업대출(?:금리)?|기준금리|국고채\s*\d+년물|회사채[^%\n]{0,10})(?:\(잠정\)|\s+잠정)?[은는이가]?\s*)(?!연\s)(\d+\.\d+%)(?!p|포인트)/g,
       "$1연 $2",
     )
+    .replace(
+      /(?:한은|한국은행)(?:의|\s*ECOS의?)?\s*((?:20\d{2}년\s*)?(?:\d{1,2}월\s*)?)예금은행\s*((?:신규\s*)?기업대출금리)/g,
+      "$1예금은행 $2",
+    )
+    .replace(
+      /(?:한은|한국은행)(?:의)?\s*((?:20\d{2}년\s*)?(?:\d{1,2}월\s*)?(?:신규\s*)?기업대출금리)/g,
+      "예금은행의 $1",
+    )
+    .replace(/([다요죠])[.!?]*\s+입니다\.?$/u, "$1.")
     .replace(/([가-힣])해야/g, "$1해야")
     .replace(/\s+/g, " ")
     .trim();
@@ -425,7 +446,10 @@ export function compressBriefingBulletToBudget(
   s = fixInv07AssetTypeInText(s, contextHints?.assetType);
 
   const ensureCompleteSentence = (txt: string): string => {
-    const clean = txt.replace(/[.,\s]+$/u, "").trim();
+    const clean = txt
+      .replace(/([다요죠])[.!?]*\s+입니다\.?$/u, "$1.")
+      .replace(/[.!?,\s]+$/u, "")
+      .trim();
     if (!clean) return "";
     if (/[다요죠]$/.test(clean)) return `${clean}.`;
     return `${clean}입니다.`;

@@ -41,9 +41,9 @@ const VOICE_ENDING_BANK: Readonly<Record<V10VoicePreset, readonly VoiceEndingOpt
   calm_advisor: [
     { endingId: "E4", phrase: "차분히 확인해 두셔야 합니다." },
     { endingId: "E6", phrase: "미리 살펴보시는 편이 안전합니다." },
-    { endingId: "E2", phrase: "계약 전에 따져 보실 때입니다." },
+    { endingId: "E2", phrase: "미리 따져 보실 때입니다." },
     { endingId: "E5", phrase: "사전에 확인해 보시면 좋겠습니다." },
-    { endingId: "E7", phrase: "범위부터 정리해 두셔도 충분합니다." },
+    { endingId: "E7", phrase: "차분히 정리해 두셔도 충분합니다." },
   ],
   field_broker: [
     { endingId: "E1", phrase: "현장에서 먼저 챙겨 보시길 권합니다." },

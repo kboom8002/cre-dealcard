@@ -997,14 +997,18 @@ export function checkV9SymmetricInvariants(
 
     // 브리핑 주어·명칭·어미 결손 및 빈 메타 문장 차단
     if (s.kind === "briefing") {
-      if (/(?:한은|한국은행)(?:의)?\s*(?:\d{1,2}월\s*)?(?:신규\s*)?(?:기업)?대출(?:금리)?|10월\s*대출과/.test(t)) {
+      if (
+        /(?:한은|한국은행)(?:의)?\s*(?:20\d{2}년\s*)?(?:\d{1,2}월\s*)?(?:예금은행\s*)?(?:신규\s*)?(?:기업)?대출(?:금리)?|10월\s*대출과/.test(
+          t,
+        )
+      ) {
         push({
           slotId: s.slotId,
           invariantId: "INV-10",
           severity: "S0",
           exactQuote: t.slice(0, 36),
           message: "'한은/한국은행 대출금리'(한국은행 직접 대출로 오독) 또는 '10월 대출'(금리 누락) 오표기입니다.",
-          fixInstruction: "'10월 예금은행 신규 기업대출금리는 잠정 연 4.55%로 11월 인상 전 수치입니다.'로 정확한 주체('예금은행')를 쓰십시오.",
+          fixInstruction: "'2026년 10월 예금은행 신규 기업대출금리는 잠정 연 4.55%입니다.'로 정확한 주체('예금은행')를 쓰십시오.",
         });
       }
       if (/인상\s*전입니다\.?$/.test(t) && !/수치입니다\.?$|기준입니다\.?$/.test(t)) {
@@ -1108,7 +1112,7 @@ export function checkV9SymmetricInvariants(
       }
     }
     if (edition.audienceRole === "owner" && (s.kind === "actionLine" || s.kind === "briefing")) {
-      const mBuyerLeak = t.match(/관심\s*(?:건물|빌딩)|매입(?:을|가|을\s*검토)|인수\s*대출|신규\s*매수|자기자본\s*비중/);
+      const mBuyerLeak = t.match(/관심\s*(?:건물|빌딩)|매입(?:을|가|을\s*검토)|인수\s*대출|신규\s*매수|자기자본\s*비중|(?<!재)계약\s*전에/);
       if (mBuyerLeak) {
         push({
           slotId: s.slotId,
@@ -1189,7 +1193,21 @@ export function checkV9SymmetricInvariants(
         fixInstruction: "쉼표 뒤에 한 칸 띄어쓰기를 넣으십시오.",
       });
     }
-    if ((s.kind === "headline" || s.kind === "title") && (/\s(?:밑|위|밖|안|앞|뒤|폭|률|세|건|억|조)$/.test(t.trim()) || (s.kind === "headline" && /,\s*금리$/.test(t.trim())))) {
+    if (/[다요죠][.!?]+\s*입니다/.test(t)) {
+      push({
+        slotId: s.slotId,
+        invariantId: "INV-15",
+        severity: "S0",
+        exactQuote: t.slice(-18),
+        message: "문장 종결어미 뒤에 '입니다.'가 이중 결합('낮았습니다. 입니다.')되었습니다.",
+        fixInstruction: "뒤에 덧붙은 '입니다.'를 제거해 단일 완결 문장으로 끝맺으십시오.",
+      });
+    }
+    if (
+      (s.kind === "headline" || s.kind === "title") &&
+      (/\s(?:밑|위|밖|안|앞|뒤|폭|률|세|건|억|조)$/.test(t.trim()) ||
+        (s.kind === "headline" && /,\s*(?:금리|오피스|상가|통건물|공실|세제|대출|거래|비교|분석)$/.test(t.trim())))
+    ) {
       push({
         slotId: s.slotId,
         invariantId: "INV-15",
@@ -1434,7 +1452,16 @@ export function checkV9SymmetricInvariants(
       fixInstruction: "반드시 '공실' 또는 '오피스' 명사를 포함하십시오(예: '판교 오피스 4.10%, 분당역세권 10.91%').",
     });
   }
-  // v10.2 표지 훅 품질 게이트 (권역 중복·무근거 '임대료 조정'·지역+전국세제 억지 병렬·세부상권명 누락·부정호 금리하락 표지 차단)
+  if (/\d+\.\d+%\s+\d+\.\d+%/.test(edition.headline)) {
+    push({
+      slotId: "headline",
+      invariantId: "INV-16",
+      severity: "S1",
+      exactQuote: edition.headline,
+      message: "표지에 두 % 수치가 구분자 없이 공백만으로 나열('4.87% 26.40%')돼 가독성이 떨어집니다.",
+      fixInstruction: "'압구정 4.87%·청담 26.40% 상가 격차'처럼 세부 상권명과 가운뎃점/쉼표·명사 종결로 정돈하십시오.",
+    });
+  }
   if (
     /강남·?서초\s+(?:압구정|청담|테헤란로|논현|역삼|삼성)|분당·?판교\s+(?:판교|분당역세권)|송파·?강동\s+(?:잠실|천호|문정)|마포·?용산\s+(?:홍대|망원|한남)/.test(
       edition.headline,
