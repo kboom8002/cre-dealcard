@@ -603,4 +603,40 @@ describe("CREDEAL v10.1 / R2.3 Whitebox Regression Gates (F02–F11, EG-01–EG-
     expect(fixedLoan).not.toMatch(/한국은행의\s*10월\s*신규/);
     expect(fixedLoan).toMatch(/인상\s*전\s*수치입니다\.$/);
   });
+
+  it("v10.1.3: fixInv07AssetTypeInText 분당·판교 상가 9.90% 오매칭 차단 & INV-07 자산유형-수치 모순 S0 차단", () => {
+    const retailFixed = fixInv07AssetTypeInText(
+      "한국부동산원의 2026년 3분기 분당·판교 중대형 상가 공실률은 0.60%이고, 서울 평균은 9.90%입니다.",
+    );
+    expect(retailFixed).toContain("서울 상가 평균은 9.90%");
+    expect(retailFixed).not.toContain("서울 오피스 평균");
+
+    const officeFixed = fixInv07AssetTypeInText(
+      "판교테크노밸리 오피스 공실률은 4.10%이고, 서울 평균은 5.38%입니다.",
+    );
+    expect(officeFixed).toContain("서울 오피스 평균은 5.38%");
+
+    const invCheck = checkV9SymmetricInvariants({
+      cadence: "daily",
+      audienceRole: "owner",
+      toneStance: "positive",
+      preferredRegions: ["분당·판교"],
+      headline: "분당·판교 상가 0.60%, 입지별 격차",
+      briefingBody:
+        "• 분당·판교 중대형 상가 공실률은 0.60%입니다.\n• 국고채 3년물 금리는 연 3.5% 미만입니다.\n• 분당역세권 오피스 공실률은 10.91%입니다.",
+      unitIssues: [
+        {
+          id: "u-bad-inv07",
+          channel: "commercial_trend",
+          memoTone: "mint",
+          title: "분당·판교 상가 극저공실",
+          brief:
+            "한국부동산원의 2026년 3분기 분당·판교 중대형 상가 공실률은 0.60%이고, 서울 오피스 평균은 9.90%입니다. 매각 시점을 비교하는 편이 안전합니다.",
+          sources: ["한국부동산원"],
+        },
+      ],
+      groundingContext: "분당·판교 중대형 상가 공실률 0.60%, 서울 상가 평균 9.90%",
+    });
+    expect(invCheck.some((v) => v.invariantId === "INV-07" && v.severity === "S0")).toBe(true);
+  });
 });

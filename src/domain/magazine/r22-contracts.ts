@@ -292,14 +292,32 @@ export function fixInv07AssetTypeInText(
   if (/(?:오피스|상가)\s*서울\s*평균|서울\s*(?:오피스|중대형\s*상가|소규모\s*상가|상가)\s*평균/.test(clean)) {
     return clean;
   }
-  const inferred =
-    assetHint ??
-    (/오피스|테헤란|여의도|분당역세권|판교/.test(clean)
-      ? "오피스"
-      : /상가|뚝섬|성수|청담|압구정|신촌|천호|망원|홍대/.test(clean)
-        ? "상가"
-        : "오피스");
-  return clean.replace(/서울\s*평균/g, `서울 ${inferred} 평균`);
+  const hasRetailWord = /중대형\s*상가|소규모\s*상가|상가\s*공실|상가/.test(clean);
+  const hasOfficeWord = /오피스/.test(clean);
+  return clean.replace(/서울\s*평균(\s*[^\s.,!?]{0,6}\s*\d+\.\d+%)?/g, (full, tail) => {
+    const tailStr = String(tail ?? "");
+    let inferred: "오피스" | "중대형 상가" | "상가";
+    if (assetHint) {
+      inferred = assetHint;
+    } else if (/9\.90%/.test(tailStr)) {
+      inferred = "상가";
+    } else if (/5\.38%/.test(tailStr)) {
+      inferred = "오피스";
+    } else if (hasRetailWord && !hasOfficeWord) {
+      inferred = "상가";
+    } else if (hasOfficeWord && !hasRetailWord) {
+      inferred = "오피스";
+    } else if (/9\.90%/.test(clean) && !/5\.38%/.test(clean)) {
+      inferred = "상가";
+    } else if (/5\.38%/.test(clean) && !/9\.90%/.test(clean)) {
+      inferred = "오피스";
+    } else if (/뚝섬|성수|청담|압구정|신촌|천호|망원|홍대/.test(clean)) {
+      inferred = "상가";
+    } else {
+      inferred = "오피스";
+    }
+    return full.replace(/서울\s*평균/, `서울 ${inferred} 평균`);
+  });
 }
 
 /**

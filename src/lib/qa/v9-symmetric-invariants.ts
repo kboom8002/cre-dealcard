@@ -466,6 +466,26 @@ export function checkV9SymmetricInvariants(
         });
       }
     }
+    if (/서울\s*오피스\s*평균[^.\n]{0,14}9\.90%/.test(t)) {
+      push({
+        slotId: s.slotId,
+        invariantId: "INV-07",
+        severity: "S0",
+        exactQuote: t.match(/서울\s*오피스\s*평균[^.\n]{0,14}9\.90%/)?.[0] ?? "서울 오피스 평균 9.90%",
+        message: "9.90%는 서울 중대형 상가 평균 공실률인데 '서울 오피스 평균'으로 자산 유형을 오기했습니다.",
+        fixInstruction: "'서울 상가 평균 9.90%' 또는 '서울 중대형 상가 평균 9.90%'로 정정하십시오.",
+      });
+    }
+    if (/서울\s*(?:중대형\s*|소규모\s*)?상가\s*평균[^.\n]{0,14}5\.38%/.test(t)) {
+      push({
+        slotId: s.slotId,
+        invariantId: "INV-07",
+        severity: "S0",
+        exactQuote: t.match(/서울\s*(?:중대형\s*|소규모\s*)?상가\s*평균[^.\n]{0,14}5\.38%/)?.[0] ?? "서울 상가 평균 5.38%",
+        message: "5.38%는 서울 오피스 평균 공실률인데 '서울 상가 평균'으로 자산 유형을 오기했습니다.",
+        fixInstruction: "'서울 오피스 평균 5.38%'로 정정하십시오.",
+      });
+    }
 
     if (/오피스·상가\s*공실률/.test(t) && /4\.37%/.test(t) && /26\.40%/.test(t)) {
       push({

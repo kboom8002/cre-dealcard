@@ -655,6 +655,16 @@ export async function buildVerifiedIssueAtomsBatch(
         ) {
           return true;
         }
+        if (
+          /서울\s*오피스\s*평균[^.\n]{0,14}9\.90%|서울\s*(?:중대형\s*|소규모\s*)?상가\s*평균[^.\n]{0,14}5\.38%/.test(
+            a.factLine,
+          )
+        ) {
+          return true;
+        }
+        if (/분당·?판교[^.\n]{0,16}4\.10%/.test(a.factLine) && !/판교테크노밸리/.test(a.factLine)) {
+          return true;
+        }
         if (/(?:독자|대표|건물주|소유주|매수자)(?:님)?(?:은|는|께서는)\s+/.test(JSON.stringify(a.actionVariants))) {
           return true;
         }
@@ -1196,6 +1206,13 @@ export function selectRegionAtoms(
   const baseEligible = [...atoms].filter((a) => {
     if (cadence === "daily" && a.channel === "culture_lifestyle") return false;
     if (/보유세[^.\n]{0,16}3\.5%/.test(a.factLine) && !/12위/.test(a.factLine)) return false;
+    if (
+      /서울\s*오피스\s*평균[^.\n]{0,14}9\.90%|서울\s*(?:중대형\s*|소규모\s*)?상가\s*평균[^.\n]{0,14}5\.38%/.test(
+        a.factLine,
+      )
+    ) {
+      return false;
+    }
     const maxFactAllowed = /11조/.test(a.factLine) ? 66 : 62;
     if (countNfcCodepoints(a.factLine) > maxFactAllowed) return false;
     if (
