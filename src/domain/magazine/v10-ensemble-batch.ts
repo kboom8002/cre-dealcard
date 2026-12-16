@@ -68,7 +68,11 @@ import {
   buildMonthlyDashboard,
   deriveDashboardRowsFromIssues,
 } from "./monthly-dashboard";
-import type { NewsPoolItem, SpecificNewsChannelId } from "./news-channels";
+import {
+  isArticleFreshForCadence,
+  type NewsPoolItem,
+  type SpecificNewsChannelId,
+} from "./news-channels";
 import type { AxiosUnitIssue, MonthlyRegionalChart } from "./types";
 import {
   demoteStaleIssueAtoms,
@@ -94,6 +98,7 @@ import {
   countNfcCodepoints,
   evaluateNewEditionApprovalContract,
   fitAdviceToRemainingBudget,
+  fixInv07AssetTypeInText,
   sha256Hex,
 } from "./r22-contracts";
 import {
@@ -183,6 +188,9 @@ export function cleanV10FactOrthography(text: string): string {
     .replace(/OECD(?:가|는)\s*(\d{1,2}월\s*\d{1,2}일)\s*발표한\s*통계에서/g, "$1 보도된 OECD 통계에서")
     .replace(/OECD(?:가|는)\s*(\d{1,2}월\s*\d{1,2}일)\s*발표한\s*한국의/g, "$1 보도된 OECD 통계에서 한국의")
     .replace(/([가-힣])해보시길/g, "$1해 보시길")
+    .replace(/↑/g, " 상승")
+    .replace(/↓/g, " 하락")
+    .replace(/([가-힣])(\d+(?:\.\d+)?%)/g, "$1 $2")
     .replace(/한국부동산원\s+R-ONE(?:의|\s*기준)?\s+((?:20\d\d년\s*)?[1-4]분기)/g, "한국부동산원의 $1")
     .replace(/한국부동산원\s+(20\d\d년\s*[1-4]분기)\s+(오피스|중대형|상가)/g, "한국부동산원의 $1 $2")
     .replace(/(?<!한국부동산원\s)\bR-ONE(?:의|\s*기준)?\s+((?:20\d\d년\s*)?[1-4]분기)/g, "한국부동산원의 $1")
@@ -218,6 +226,9 @@ export function cleanV10Orthography(text: string, audienceRole?: V10AudienceRole
     .replace(/OECD(?:가|는)\s*(\d{1,2}월\s*\d{1,2}일)\s*발표한\s*한국의/g, "$1 보도된 OECD 통계에서 한국의")
     .replace(/([가-힣])해보시길/g, "$1해 보시길")
     .replace(/%포인트/g, "%p")
+    .replace(/↑/g, " 상승")
+    .replace(/↓/g, " 하락")
+    .replace(/([가-힣])(\d+(?:\.\d+)?%)/g, "$1 $2")
     .replace(/한국부동산원\s+R-ONE(?:의|\s*기준)?\s+((?:20\d\d년\s*)?[1-4]분기)/g, "한국부동산원의 $1")
     .replace(/한국부동산원\s+(20\d\d년\s*[1-4]분기)\s+(오피스|중대형|상가)/g, "한국부동산원의 $1 $2")
     .replace(/(?<!한국부동산원\s)\bR-ONE(?:의|\s*기준)?\s+((?:20\d\d년\s*)?[1-4]분기)/g, "한국부동산원의 $1")
@@ -243,7 +254,7 @@ export function cleanV10Orthography(text: string, audienceRole?: V10AudienceRole
     .replace(/조건(을|를)\s+([가-힣]{2,6})\s+([가-힣]{2,6})\s+조건(을|를)/g, "조건$1 $2 $3 방안$4");
 
   out = out
-    .replace(/^(?:독자님|대표님|건물주님)(?:은|께서는)\s+/u, "")
+    .replace(/(?:^|(?<=\s))(?:독자|대표|건물주|소유주|매수자)(?:님)?(?:은|는|께서는)\s+/gu, "")
     .replace(/확인할\s*필요가\s*있습니다\.?$/u, "확인해 두셔야 합니다.")
     .replace(/살펴볼\s*필요가\s*있습니다\.?$/u, "살펴두셔야 합니다.")
     .replace(/살펴볼\s*수\s*있습니다\.?$/u, "참고해 두셔야 합니다.")
@@ -410,6 +421,43 @@ function pickBalancedAtomCandidates(
     }
   }
 
+  // Step A.2.5: 희소 권역(songpa·bundang 등)도 3~4개 서로 다른 채널이 확보되도록 핵심 순수 거시(금리·세제·서울 부동산) 3슬롯 우선 예약
+  const macroReservationChannels: readonly SpecificNewsChannelId[] = [
+    "economy_finance",
+    "tax_wealth",
+    "real_estate",
+  ];
+  for (const mCh of macroReservationChannels) {
+    if (selected.length >= maxAtoms) break;
+    const macroCand = rankedPool.find((item) => {
+      if (item.channel !== mCh) return false;
+      const regs = Array.isArray(item.regions) && item.regions.length > 0 ? item.regions : ["all"];
+      const isPureMacro = regs.every(
+        (r) => r === "all" || r === "seoul_all" || r === "national" || r === "macro",
+      );
+      if (!isPureMacro) return false;
+      const key = String(item.eventClusterId || item.id || item.title);
+      if (usedIds.has(key)) return false;
+      if (cadence === "monthly" && mCh === "economy_finance") {
+        const isCurve = String(item.id ?? "").startsWith("pub-bok-curve-");
+        const hasCurveInPool = rankedPool.some(
+          (p) =>
+            p.channel === "economy_finance" &&
+            String(p.id ?? "").startsWith("pub-bok-curve-") &&
+            !usedIds.has(String(p.eventClusterId || p.id || p.title)),
+        );
+        if (hasCurveInPool && !isCurve) return false;
+      }
+      return true;
+    });
+    if (macroCand) {
+      const key = String(macroCand.eventClusterId || macroCand.id || macroCand.title);
+      usedIds.add(key);
+      channelCounts.set(mCh, (channelCounts.get(mCh) ?? 0) + 1);
+      selected.push(macroCand);
+    }
+  }
+
   for (let round = 0; round < 5 && selected.length < maxAtoms; round += 1) {
     for (const ch of allowedChannels) {
       if (selected.length >= maxAtoms) break;
@@ -486,6 +534,13 @@ function validateAtomAllVariants(params: {
         s0Count += 1;
         messages.push(`[${role}/${stance}/L0-NL-07] 목적격 조사 목적어 어절 중복 비문`);
       }
+      const maxFactAllowed = /11조/.test(params.factLine) ? 66 : 62;
+      if (countNfcCodepoints(params.factLine) > maxFactAllowed) {
+        s0Count += 1;
+        messages.push(
+          `[${role}/${stance}/FACT_OVERFLOW] factLine이 ${countNfcCodepoints(params.factLine)}자로 상한(${maxFactAllowed}자)을 초과했습니다.`,
+        );
+      }
       const snapshot: V9EditionSnapshot = {
         cadence: params.cadence === "special" ? "daily" : params.cadence,
         audienceRole: role,
@@ -555,15 +610,39 @@ export async function buildVerifiedIssueAtomsBatch(
   let tokensUsed = 0;
 
   // 당기 잔존 비적격 verified 원자 정리 (다른 기간 원자는 절대 건드리지 않고 페이지 끝까지 확인 후 실제 반영 건수만 기록)
+  const effectiveCadence = cadence === "special" ? "daily" : cadence;
   try {
     const existingVerified = await loadAllVerifiedIssueAtomsForPeriod(supabase, cadence, periodKey);
     const staleIds = existingVerified
       .filter((a) => {
         if (cadence === "daily" && a.channel === "culture_lifestyle") return true;
-        return !evaluateCreNewsworthiness(
-          { title: a.title, summary: a.factLine, channel: a.channel },
-          { cadence: cadence === "special" ? "daily" : cadence },
-        ).passed;
+        if (
+          !evaluateCreNewsworthiness(
+            { title: a.title, summary: a.factLine, channel: a.channel },
+            { cadence: effectiveCadence },
+          ).passed
+        ) {
+          return true;
+        }
+        const maxFactAllowed = /11조/.test(a.factLine) ? 66 : 62;
+        if (countNfcCodepoints(a.factLine) > maxFactAllowed) return true;
+        if (
+          a.licenseKind !== "public_stat_open" &&
+          a.sourcePublishedAt &&
+          !isArticleFreshForCadence(a.sourcePublishedAt, effectiveCadence)
+        ) {
+          return true;
+        }
+        if (
+          /서울\s*평균\s*\(?\s*(?:5\.38|9\.90)%/.test(a.factLine) &&
+          !/서울\s*(?:오피스|중대형\s*상가|소규모\s*상가)\s*평균/.test(a.factLine)
+        ) {
+          return true;
+        }
+        if (/(?:독자|대표|건물주|소유주|매수자)(?:님)?(?:은|는|께서는)\s+/.test(JSON.stringify(a.actionVariants))) {
+          return true;
+        }
+        return false;
       })
       .map((a) => a.id)
       .filter(Boolean);
@@ -610,8 +689,13 @@ export async function buildVerifiedIssueAtomsBatch(
   const newsGatePassed = rightsSafe.filter(
     (item) => evaluateCreNewsworthiness(item, { cadence }).passed,
   );
-  // P02: 뉴스 가치 통과 0건일 때 rightsSafe 복귀 금지 — NO_ELIGIBLE_SOURCE로 보류한다.
-  if (newsGatePassed.length === 0) {
+  const freshGatePassed = newsGatePassed.filter(
+    (item) =>
+      item.licenseKind === "public_stat_open" ||
+      isArticleFreshForCadence(item.publishedAt, effectiveCadence),
+  );
+  // P02: 뉴스 가치/신선도 통과 0건일 때 rightsSafe 복귀 금지 — NO_ELIGIBLE_SOURCE로 보류한다.
+  if (freshGatePassed.length === 0) {
     return {
       periodKey,
       atomsVerified: 0,
@@ -620,7 +704,7 @@ export async function buildVerifiedIssueAtomsBatch(
       warnings: [...warnings, "NO_ELIGIBLE_SOURCE"],
     };
   }
-  const dossierPool = enrichPoolWithEventDossiers(newsGatePassed);
+  const dossierPool = enrichPoolWithEventDossiers(freshGatePassed);
 
   const candidatesBeforeIntegrity = pickBalancedAtomCandidates(dossierPool, maxAtoms, cadence).map(
     (item) => ({
@@ -661,9 +745,12 @@ export async function buildVerifiedIssueAtomsBatch(
       const fallbackBuyer = buildSafeFactAtomFallbackBrief(item, "buyer");
       const fallbackOwner = buildSafeFactAtomFallbackBrief(item, "owner");
       const rawFact = fallbackBuyer.split(/(?<=[.!?])\s+/)[0] || fallbackBuyer;
-      const factLine = compressBriefingBulletToBudget(
-        cleanV10FactOrthography(rawFact),
-        R22_COPY_BUDGET.cardFactTargetMaxNfc,
+      const linkFactBudget = /11조/.test(rawFact) ? 64 : 56;
+      const factLine = fixInv07AssetTypeInText(
+        compressBriefingBulletToBudget(
+          fixInv07AssetTypeInText(cleanV10FactOrthography(rawFact)),
+          linkFactBudget,
+        ),
       );
       const title = compressHeadlineToBudget(cleanV10Orthography(item.title), R22_COPY_BUDGET.cardTitleTargetMaxNfc);
       const buyerShort = buildShortDeterministicAdvice("buyer", itemChannel, deterministicLinkCardRecords.length);
@@ -810,18 +897,32 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
     }));
 
     try {
-      const { data, response } = await callMagazineJson(
-        {
-          label: `v10.batch.atoms.${cadence}.${i}`,
-          tier: "terra",
-          temperature: 0.2,
-          maxTokens: 3600,
-          timeoutMs: 120_000,
-          systemPrompt,
-          userPrompt: JSON.stringify({ cadence, items: promptItems }),
-        },
-        atomChunkResponseSchema,
-      );
+      const invokeChunk = () =>
+        callMagazineJson(
+          {
+            label: `v10.batch.atoms.${cadence}.${i}`,
+            tier: "terra",
+            temperature: 0.2,
+            maxTokens: 3600,
+            timeoutMs: 120_000,
+            systemPrompt,
+            userPrompt: JSON.stringify({ cadence, items: promptItems }),
+          },
+          atomChunkResponseSchema,
+        );
+      let llmRes;
+      try {
+        llmRes = await invokeChunk();
+      } catch (firstErr) {
+        const msg = firstErr instanceof Error ? firstErr.message : String(firstErr);
+        if (/aborted|timeout|timed out/i.test(msg)) {
+          await new Promise((res) => setTimeout(res, 1500));
+          llmRes = await invokeChunk();
+        } else {
+          throw firstErr;
+        }
+      }
+      const { data, response } = llmRes;
       chunkTokens += response.tokens;
 
       const atomsById = new Map(data.atoms.map((a) => [a.id, a]));
@@ -840,27 +941,52 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
           continue;
         }
 
-        let factLine = cleanV10FactOrthography(gen.factLine);
+        let factLine = fixInv07AssetTypeInText(cleanV10FactOrthography(gen.factLine));
         const licenseKind = srcItem.licenseKind ?? "publisher_link_only";
         if (
           licenseKind === "publisher_link_only" &&
           srcItem.summary &&
           findVerbatimCopyOverlap(srcItem.summary, factLine, 10) !== null
         ) {
-          factLine = cleanV10FactOrthography(
-            buildSafeFactAtomFallbackBrief(srcItem, "buyer").split(/(?<=[.!?])\s+/)[0] ||
-              factLine,
+          factLine = fixInv07AssetTypeInText(
+            cleanV10FactOrthography(
+              buildSafeFactAtomFallbackBrief(srcItem, "buyer").split(/(?<=[.!?])\s+/)[0] ||
+                factLine,
+            ),
           );
         }
-        if (countNfcCodepoints(factLine) > 62) {
-          factLine = compressBriefingBulletToBudget(factLine, 60);
+        const factBudget = /11조/.test(factLine) ? 64 : 56;
+        if (countNfcCodepoints(factLine) > factBudget) {
+          factLine = fixInv07AssetTypeInText(compressBriefingBulletToBudget(factLine, factBudget));
         }
         const factLineSha256 = sha256Hex(factLine);
 
-        const title = compressHeadlineToBudget(
+        let title = compressHeadlineToBudget(
           cleanV10Orthography(gen.title),
           R22_COPY_BUDGET.cardTitleTargetMaxNfc,
         );
+        const titlePctTokens = title.match(/\d+\.\d+%/g) ?? [];
+        if (titlePctTokens.some((tp) => !factLine.includes(tp))) {
+          const fallbackTitle = compressHeadlineToBudget(
+            cleanV10Orthography(srcItem.title.replace(/→/g, "에서 ")),
+            R22_COPY_BUDGET.cardTitleTargetMaxNfc,
+          );
+          const fallbackPcts = fallbackTitle.match(/\d+\.\d+%/g) ?? [];
+          if (fallbackTitle.length >= 4 && fallbackPcts.every((tp) => factLine.includes(tp))) {
+            title = fallbackTitle;
+          } else {
+            let cleanedTitle = title;
+            for (const tp of titlePctTokens) {
+              if (!factLine.includes(tp)) {
+                cleanedTitle = cleanedTitle.replace(tp, "");
+              }
+            }
+            cleanedTitle = cleanedTitle.replace(/\s{2,}/g, " ").replace(/[,·\s]+$/g, "").trim();
+            if (cleanedTitle.length >= 6) {
+              title = cleanedTitle;
+            }
+          }
+        }
         const actionVariants: V10ActionVariantMap = {
           buyer: {
             positive: cleanV10Orthography(gen.actionVariants.buyer.positive, "buyer"),
@@ -962,8 +1088,8 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
   };
 
   const records: Array<Omit<V10IssueAtomRecord, "id">> = [...deterministicLinkCardRecords];
-  for (let b = 0; b < chunks.length; b += 5) {
-    const batch = chunks.slice(b, b + 5);
+  for (let b = 0; b < chunks.length; b += 3) {
+    const batch = chunks.slice(b, b + 3);
     const results = await Promise.all(batch.map(processChunk));
     for (const r of results) {
       tokensUsed += r.chunkTokens;
@@ -1049,9 +1175,19 @@ export function selectRegionAtoms(
     return true;
   };
 
+  const effectiveCadenceForSelect = cadence === "special" ? "daily" : cadence;
   const baseEligible = [...atoms].filter((a) => {
     if (cadence === "daily" && a.channel === "culture_lifestyle") return false;
     if (/보유세[^.\n]{0,16}3\.5%/.test(a.factLine) && !/12위/.test(a.factLine)) return false;
+    const maxFactAllowed = /11조/.test(a.factLine) ? 66 : 62;
+    if (countNfcCodepoints(a.factLine) > maxFactAllowed) return false;
+    if (
+      a.licenseKind !== "public_stat_open" &&
+      a.sourcePublishedAt &&
+      !isArticleFreshForCadence(a.sourcePublishedAt, effectiveCadenceForSelect)
+    ) {
+      return false;
+    }
     return isRegionEligible(a);
   });
 
@@ -1071,6 +1207,9 @@ export function selectRegionAtoms(
     const ageDays = Number.isFinite(pubMs) ? (Date.now() - pubMs) / 86_400_000 : 99;
     let score = regionMatch ? 340 : 40;
     if (isPublicStat) score += regionMatch ? 120 : 40;
+    if (cadence === "monthly" && /4\.55%|기업\s*신규\s*대출|신규\s*기업대출/.test(`${a.title} ${a.factLine}`)) {
+      score += 50;
+    }
     if (cadence === "daily" && ageDays <= 3) score += 80;
     else if (cadence === "weekly" && ageDays <= 7) score += 60;
     return { atom: a, score };
@@ -1368,7 +1507,7 @@ export async function buildMasterEnsemblesBatch(
                   : "서울";
     const monthlyBriefingContract =
       cadence === "monthly"
-        ? `\n7. [월간호 브리핑 계약] briefingBullets[0]은 반드시 '${monthlyRegionLead} 통건물 거래 ~'처럼 '${monthlyRegionLead}'+통건물 주어로 월간 거래 추이를 씁니다('테헤란로'만 단독 표기 금지). [1]은 월간 대출·기준금리 추이, [2]는 표지·이슈 핵심 공실 또는 세제 팩트로 작성하며 '이번 주'·'이달 안에' 같은 시점 오기를 절대 쓰지 마세요. 표지는 가능하면 실거래·금리 변화(예: '성동구 통건물 10월 1건 급감')를 우선 내세우세요.`
+        ? `\n7. [월간호 브리핑·표지 엄격 계약] briefingBullets[0]은 반드시 '${monthlyRegionLead} 통건물 거래 ~'처럼 '${monthlyRegionLead}'+통건물 주어로 월간 거래 추이를 씁니다('테헤란로'만 단독 표기 금지). [1]은 월간 대출·기준금리 추이, [2]는 표지·이슈 핵심 공실 또는 세제 팩트로 작성하며 '이번 주'·'이달 안에' 같은 시점 오기를 절대 쓰지 마세요.\n   - 표지에 쓰는 모든 % 수치는 반드시 buyerIssues/ownerIssues 카드 factLine에 직접 등장하는 수치만 쓰세요(차트에만 있고 이슈 카드에 없는 수치를 표지에 단독 쓰지 마세요). 표지에 '공실'을 쓰면 briefingBullets[2]에도 반드시 해당 권역 공실 수치를 포함하세요.\n   - 표지에 평당가 금액을 쓸 때는 반드시 '평당가 중앙값'을 명시하고 '↑'/'↓' 화살표와 '기록' 어미를 절대 쓰지 마세요.`
         : "";
 
     const systemPrompt = `${V9_POSITIVE_STYLEBOOK}
@@ -1394,38 +1533,56 @@ export async function buildMasterEnsemblesBatch(
 }`;
 
     try {
-      const { data, response } = await callMagazineJson(
-        {
-          label: `v10.batch.ensemble.${cadence}.${regionKey}`,
-          tier: "terra",
-          temperature: 0.25,
-          maxTokens: 3800,
-          timeoutMs: 120_000,
-          systemPrompt,
-          userPrompt: JSON.stringify({
-            cadence,
-            periodKey,
-            regionKey,
-            regionLabels: toPreferredRegionLabelsForV10Key(regionKey),
-            buyerIssues: regionAtomsBuyer.map((a) => ({
-              id: a.id,
-              channel: a.channel,
-              title: a.title,
-              factLine: a.factLine,
-              regions: a.regions,
-            })),
-            ownerIssues: regionAtomsOwner.map((a) => ({
-              id: a.id,
-              channel: a.channel,
-              title: a.title,
-              factLine: a.factLine,
-              regions: a.regions,
-            })),
-            ...(chartFacts ? { monthlyCharts: chartFacts } : {}),
-          }),
-        },
-        regionEnsemblesResponseSchema,
-      );
+      const invokeRegion = () =>
+        callMagazineJson(
+          {
+            label: `v10.batch.ensemble.${cadence}.${regionKey}`,
+            tier: "terra",
+            temperature: 0.25,
+            maxTokens: 3800,
+            timeoutMs: 120_000,
+            systemPrompt,
+            userPrompt: JSON.stringify({
+              cadence,
+              periodKey,
+              regionKey,
+              regionLabels: toPreferredRegionLabelsForV10Key(regionKey),
+              buyerIssues: regionAtomsBuyer.map((a) => ({
+                id: a.id,
+                channel: a.channel,
+                title: a.title,
+                factLine: a.factLine,
+                regions: a.regions,
+              })),
+              ownerIssues: regionAtomsOwner.map((a) => ({
+                id: a.id,
+                channel: a.channel,
+                title: a.title,
+                factLine: a.factLine,
+                regions: a.regions,
+              })),
+              ...(chartFacts ? { monthlyCharts: chartFacts } : {}),
+            }),
+          },
+          regionEnsemblesResponseSchema,
+        );
+
+      let regionLlmRes;
+      try {
+        regionLlmRes = await invokeRegion();
+      } catch (firstErr) {
+        const msg = firstErr instanceof Error ? firstErr.message : String(firstErr);
+        if (
+          /aborted|timeout|timed out/i.test(msg) &&
+          (!opts.softDeadlineMs || Date.now() < opts.softDeadlineMs - 30_000)
+        ) {
+          await new Promise((res) => setTimeout(res, 1500));
+          regionLlmRes = await invokeRegion();
+        } else {
+          throw firstErr;
+        }
+      }
+      const { data, response } = regionLlmRes;
 
       for (const role of AUDIENCE_ROLES) {
         const roleAtoms = role === "owner" ? regionAtomsOwner : regionAtomsBuyer;
@@ -1449,18 +1606,49 @@ export async function buildMasterEnsemblesBatch(
                 trimmed,
               )
             ) {
-              const suffix = stance === "negative" ? " 부담" : " 주의";
-              return trimmed.length + suffix.length <= coverMaxForCadence
-                ? `${trimmed}${suffix}`
-                : trimmed;
+              const suffix = /공실/.test(trimmed)
+                ? stance === "negative"
+                  ? " 부담"
+                  : " 주의"
+                : /\d+\.\d+%/.test(trimmed)
+                  ? " 공실"
+                  : stance === "negative"
+                    ? " 부담"
+                    : " 주의";
+              if (countNfcCodepoints(`${trimmed}${suffix}`) <= coverMaxForCadence) {
+                return `${trimmed}${suffix}`;
+              }
+              const compacted = trimmed
+                .replace(/공실률/g, "공실")
+                .replace(/중대형\s*상가/g, "상가")
+                .replace(/\s+vs\s+/g, ", ");
+              if (countNfcCodepoints(`${compacted}${suffix}`) <= coverMaxForCadence) {
+                return `${compacted}${suffix}`;
+              }
+              const altSuffix = " 격차";
+              if (countNfcCodepoints(`${compacted}${altSuffix}`) <= coverMaxForCadence) {
+                return `${compacted}${altSuffix}`;
+              }
+              return `${trimmed}${suffix}`;
             }
             return trimmed;
           };
 
-          let headline = compressHeadlineToBudget(
-            fixTrailingPctHeadline(cleanV10Orthography(combo.headline, role)),
-            coverMaxForCadence,
-          );
+          const normalizeEnsembleHeadline = (rawHeadline: string): string => {
+            let h = compressHeadlineToBudget(
+              cleanV10Orthography(rawHeadline, role),
+              coverMaxForCadence,
+            );
+            const pctMatches = h.match(/\d+\.\d+%/g) ?? [];
+            if (pctMatches.length >= 2 && !/(?:공실|오피스|상가|금리|수익률|비중)/.test(h)) {
+              const noun = /분당역세권|테헤란로|여의도/.test(h) ? " 오피스" : " 공실";
+              h = h.replace(/(\s*)(\d+\.\d+%)/, `${noun} $2`).replace(/\s+/g, " ").trim();
+            }
+            h = fixTrailingPctHeadline(h);
+            return compressHeadlineToBudget(h, coverMaxForCadence);
+          };
+
+          let headline = normalizeEnsembleHeadline(combo.headline);
           let briefingBullets = combo.briefingBullets
             .slice(0, 3)
             .map((b) =>
@@ -1490,7 +1678,7 @@ export async function buildMasterEnsemblesBatch(
             const claimIrShort = (
               a.claimIr?.shortActionVariants as V10ActionVariantMap | undefined
             )?.[role]?.[stance];
-            const cleanFact = cleanV10FactOrthography(a.factLine);
+            const cleanFact = fixInv07AssetTypeInText(cleanV10FactOrthography(a.factLine));
             const cleanAction = applyVoicePresetDeterministically(
               cleanV10Orthography(rawAction, role),
               "calm_advisor",
@@ -1680,24 +1868,64 @@ export async function buildMasterEnsemblesBatch(
           let l0P0List = l0Violations.filter((v) => v.severity === "P0");
           let r22Review = runR22Review(headline, briefingBullets);
 
+          const hasHeadlineDefect =
+            invViolations.some((v) => v.slotId === "headline" && (v.severity === "S0" || v.severity === "S1")) ||
+            l0P0List.some((v) => v.slotId === "headline" || v.slotId === "titles") ||
+            r22Review.reasons.some((r) => r.slotId === "headline");
+
+          if (hasHeadlineDefect && combo.alternativeHeadlines.length > 0) {
+            let bestScore =
+              sev.s0 * 10 + l0P0List.length * 10 + sev.s1 * 3 + r22Review.reasons.length * 2;
+            for (const altRaw of combo.alternativeHeadlines) {
+              const altH = normalizeEnsembleHeadline(altRaw);
+              if (!altH || altH === headline) continue;
+              const altInv = checkV9SymmetricInvariants(makeSnapshot(altH, briefingBullets));
+              const altSev = summarizeInvariantSeverity(altInv);
+              const altL0 = runL0ForCandidate(altH, briefingBullets);
+              const altL0P0 = altL0.filter((v) => v.severity === "P0");
+              const altR22 = runR22Review(altH, briefingBullets);
+              const altScore =
+                altSev.s0 * 10 + altL0P0.length * 10 + altSev.s1 * 3 + altR22.reasons.length * 2;
+              if (altScore < bestScore) {
+                bestScore = altScore;
+                headline = altH;
+                invViolations = altInv;
+                sev = altSev;
+                l0Violations = altL0;
+                l0P0List = altL0P0;
+                r22Review = altR22;
+              }
+            }
+          }
+
+          const mapFixSlot = (slotId: string): string | null => {
+            if (slotId === "headline" || slotId === "titles") return "headline";
+            if (slotId === "briefingBody") return "briefing[2]";
+            if (/^briefing\[\d\]$/.test(slotId)) return slotId;
+            return null;
+          };
+
           // S0, L0 P0 또는 R2.2 계약(44/23/26자) 위반이 headline/briefing에 남았을 때만 동시 LUNA 수선
           const rawHeaderFixes: Array<{ slotId: string; line: string }> = [
             ...invViolations
-              .filter(
-                (v) =>
-                  (v.severity === "S0" || v.severity === "S1") &&
-                  (v.slotId === "headline" || /^briefing\[\d\]$/.test(v.slotId)),
-              )
-              .map((v) => ({
-                slotId: v.slotId,
-                line: `[${v.severity}/${v.invariantId}] ${v.fixInstruction}`,
-              })),
-            ...l0P0List
-              .filter((v) => v.slotId === "headline" || /^briefing\[\d\]$/.test(v.slotId))
-              .map((v) => ({
-                slotId: v.slotId,
-                line: `[P0/${v.ruleId}] ${v.message} 반드시 이슈 본문 문장을 그대로 반복하지 말고 26~40자 새 문장으로 작성하십시오.`,
-              })),
+              .filter((v) => v.severity === "S0" || v.severity === "S1")
+              .flatMap((v) => {
+                const targetSlot = mapFixSlot(v.slotId);
+                return targetSlot
+                  ? [{ slotId: targetSlot, line: `[${v.severity}/${v.invariantId}] ${v.fixInstruction}` }]
+                  : [];
+              }),
+            ...l0P0List.flatMap((v) => {
+              const targetSlot = mapFixSlot(v.slotId);
+              return targetSlot
+                ? [
+                    {
+                      slotId: targetSlot,
+                      line: `[P0/${v.ruleId}] ${v.message} 반드시 이슈 본문 문장을 그대로 반복하지 말고 26~40자 새 문장으로 작성하십시오.`,
+                    },
+                  ]
+                : [];
+            }),
             ...r22Review.reasons
               .filter((r) => r.slotId === "headline" || /^briefing\[\d\]$/.test(r.slotId ?? ""))
               .map((r) => ({
@@ -1722,43 +1950,51 @@ export async function buildMasterEnsemblesBatch(
             headerFixTargets.length > 0 &&
             (!opts.softDeadlineMs || Date.now() < opts.softDeadlineMs)
           ) {
-            const repairResults = await Promise.all(
-              headerFixTargets.map(async (fix) => {
-                try {
-                  const repairPrompt = buildV9SlotFreezeRepairPrompt({
-                    slotId: fix.slotId,
-                    currentText:
-                      fix.slotId === "headline"
-                        ? headline
-                        : briefingBullets[Number(fix.slotId.match(/\d/)?.[0] ?? 0)] ?? "",
-                    slotPlanDescription:
-                      fix.slotId === "headline"
-                        ? `표지 제목 ${R22_COPY_BUDGET.coverMinNfc}~${coverMaxForCadence}자 체언형, 본문 이슈 수치/권역 일치`
-                        : `브리핑 완결 경어체 1문장 26~40자(절대 44자 이하), 이슈 1문장과 단어 복붙 금지`,
-                    allowedFacts: persistedGroundingContext.slice(0, 3200),
-                    fixInstructions: fix.instructions,
-                    usedNumbersInFrozenSlots: [],
-                    usedEndingsInFrozenSlots: [],
-                    lawFactSheet: V9_CRE_TAX_LEASE_FACTSHEET_SSOT,
-                  });
-                  const repairRes = await callMagazineJson(
-                    {
-                      label: `v10.batch.repair.${regionKey}.${comboKey}.${fix.slotId}`,
-                      tier: "luna",
-                      temperature: 0.2,
-                      maxTokens: 320,
-                      timeoutMs: 25_000,
-                      systemPrompt: repairPrompt.systemPrompt,
-                      userPrompt: repairPrompt.userPrompt,
-                    },
-                    slotRepairResponseSchema,
-                  );
-                  return { fix, repairRes };
-                } catch {
-                  return null;
-                }
-              }),
-            );
+            const repairResults: Array<{
+              fix: { slotId: string; instructions: string[] };
+              repairRes: { data: z.infer<typeof slotRepairResponseSchema>; response: { tokens: number } };
+            } | null> = [];
+            for (let fIdx = 0; fIdx < headerFixTargets.length; fIdx += 2) {
+              const fixChunk = headerFixTargets.slice(fIdx, fIdx + 2);
+              const chunkRes = await Promise.all(
+                fixChunk.map(async (fix) => {
+                  try {
+                    const repairPrompt = buildV9SlotFreezeRepairPrompt({
+                      slotId: fix.slotId,
+                      currentText:
+                        fix.slotId === "headline"
+                          ? headline
+                          : briefingBullets[Number(fix.slotId.match(/\d/)?.[0] ?? 0)] ?? "",
+                      slotPlanDescription:
+                        fix.slotId === "headline"
+                          ? `표지 제목 ${R22_COPY_BUDGET.coverMinNfc}~${coverMaxForCadence}자 체언형, 본문 이슈 수치/권역 일치`
+                          : `브리핑 완결 경어체 1문장 26~40자(절대 44자 이하), 이슈 1문장과 단어 복붙 금지`,
+                      allowedFacts: persistedGroundingContext.slice(0, 3200),
+                      fixInstructions: fix.instructions,
+                      usedNumbersInFrozenSlots: [],
+                      usedEndingsInFrozenSlots: [],
+                      lawFactSheet: V9_CRE_TAX_LEASE_FACTSHEET_SSOT,
+                    });
+                    const repairRes = await callMagazineJson(
+                      {
+                        label: `v10.batch.repair.${regionKey}.${comboKey}.${fix.slotId}`,
+                        tier: "luna",
+                        temperature: 0.2,
+                        maxTokens: 320,
+                        timeoutMs: 35_000,
+                        systemPrompt: repairPrompt.systemPrompt,
+                        userPrompt: repairPrompt.userPrompt,
+                      },
+                      slotRepairResponseSchema,
+                    );
+                    return { fix, repairRes };
+                  } catch {
+                    return null;
+                  }
+                }),
+              );
+              repairResults.push(...chunkRes);
+            }
 
             for (const res of repairResults) {
               if (!res) continue;
@@ -1793,10 +2029,7 @@ export async function buildMasterEnsemblesBatch(
                   R22_COPY_BUDGET.briefingMaxNfc,
                 );
               }
-              const repairedHeadline = compressHeadlineToBudget(
-                fixTrailingPctHeadline(repaired.headline),
-                coverMaxForCadence,
-              );
+              const repairedHeadline = normalizeEnsembleHeadline(repaired.headline);
               const candInv = checkV9SymmetricInvariants(
                 makeSnapshot(repairedHeadline, candidateBullets),
               );
@@ -1889,14 +2122,14 @@ export async function buildMasterEnsemblesBatch(
     return { regionSave, regionWarnings, regionTokens };
   };
 
-  for (let r = 0; r < targetRegions.length; r += 5) {
+  for (let r = 0; r < targetRegions.length; r += 3) {
     if (opts.softDeadlineMs && Date.now() >= opts.softDeadlineMs) {
       warnings.push(
         `SOFT_DEADLINE_STOPPED_REMAINING_REGIONS:${targetRegions.slice(r).join(",")}`,
       );
       break;
     }
-    const batch = targetRegions.slice(r, r + 5);
+    const batch = targetRegions.slice(r, r + 3);
     const results = await Promise.all(batch.map(processRegion));
     const batchSave: Array<Omit<V10MasterEnsembleRecord, "id">> = [];
     for (const res of results) {

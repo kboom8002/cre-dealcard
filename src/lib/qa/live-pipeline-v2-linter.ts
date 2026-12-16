@@ -147,7 +147,20 @@ export function lintNewsletterRecordV2(
       (a) => (u.url && a.url === u.url) || areArticlesSameEvent(a.title, u.title),
     );
     const pubAt = u.publishedAt ?? matchedRaw?.publishedAt;
-    if (pubAt && !isArticleFreshForCadence(pubAt, nl.cadence, effectiveRefMs)) {
+    const isOfficialPublicStat =
+      String(matchedRaw?.id ?? u.id ?? "").startsWith("pub-") ||
+      /공공데이터\s*분석/.test(`${matchedRaw?.source ?? ""} ${(u.sources ?? []).join(" ")}`);
+    const isFresh = (() => {
+      if (!pubAt) return true;
+      if (!isOfficialPublicStat) {
+        return isArticleFreshForCadence(pubAt, nl.cadence, effectiveRefMs);
+      }
+      const pubMs = Date.parse(String(pubAt).trim());
+      if (!Number.isFinite(pubMs)) return true;
+      const ageDays = (effectiveRefMs - pubMs) / 86_400_000;
+      return ageDays >= -2 && ageDays <= 105.5;
+    })();
+    if (pubAt && !isFresh) {
       push(
         "L0-NL-01",
         `issue[${i}].publishedAt`,

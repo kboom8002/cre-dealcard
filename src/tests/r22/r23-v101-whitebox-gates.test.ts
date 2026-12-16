@@ -20,8 +20,10 @@ import {
   compressHeadlineToBudget,
   countNfcCodepoints,
   fitAdviceToRemainingBudget,
+  fixInv07AssetTypeInText,
 } from "@/domain/magazine/r22-contracts";
-import { selectRegionAtoms } from "@/domain/magazine/v10-ensemble-batch";
+import { cleanV10Orthography, selectRegionAtoms } from "@/domain/magazine/v10-ensemble-batch";
+import { lintNewsletterRecordV2 } from "@/lib/qa/live-pipeline-v2-linter";
 import { hydrateMonthlyChartsFromRpcRows } from "@/domain/magazine/monthly-stats-hydration";
 import { MonthlyGlassStatCard } from "@/components/magazine/MonthlyGlassStatCard";
 import { buildSolapiV4RequestBody } from "@/domain/magazine/send-providers";
@@ -393,5 +395,138 @@ describe("CREDEAL v10.1 / R2.3 Whitebox Regression Gates (F02–F11, EG-01–EG-
     ]);
     expect(safePool[0]?.rawSourceExcerpt).toBeUndefined();
     expect(safePool[0]?.summary).not.toContain("복사하면 안 되는");
+  });
+
+  it("v10.1.1: INV-03 높임주어 제거 · L0-NL-08/INV-15 표지 압축 · INV-07 서울평균 · L0-NL-01 공공통계 vs 언론 신선도", async () => {
+    // 1) INV-03: '건물주께서는', '독자께서는', '소유주께서는', '매수자는' 제거
+    expect(cleanV10Orthography("건물주께서는 만기 일정을 먼저 확인하는 편이 안전합니다.", "owner")).not.toMatch(
+      /건물주께서는/,
+    );
+    expect(cleanV10Orthography("독자께서는 대출 금리를 먼저 따져 보실 때입니다.", "buyer")).not.toMatch(
+      /독자께서는/,
+    );
+    expect(cleanV10Orthography("소유주께서는 재계약 조건을 확인해 두셔야 합니다.", "owner")).not.toMatch(
+      /소유주께서는/,
+    );
+    expect(cleanV10Orthography("매수자는 실사 자료를 비교하는 일이 먼저입니다.", "buyer")).not.toMatch(
+      /매수자는/,
+    );
+
+    // 2) compressHeadlineToBudget: trailing %/명사 보존 + 띄어쓰기 + 화살표 제거 + 길이 압축
+    const tightH = compressHeadlineToBudget("여의도1.19%↑, 영등포4.74% 격차 확대 현황", 23);
+    expect(tightH).not.toMatch(/↑|↓/);
+    expect(tightH).not.toContain("여의도1.19%");
+    expect(tightH).toContain("여의도 1.19%");
+    expect(tightH).not.toMatch(/\d+(?:\.\d+)?\s*(?:%p|%)$/);
+    expect(countNfcCodepoints(tightH)).toBeLessThanOrEqual(23);
+
+    // 3) fixInv07AssetTypeInText
+    expect(fixInv07AssetTypeInText("여의도 오피스 공실 1.19%, 서울 평균(5.38%) 하회입니다.")).toContain(
+      "서울 오피스 평균",
+    );
+    expect(fixInv07AssetTypeInText("성수 중대형 상가 공실 4.37%, 서울 평균(9.90%) 하회입니다.")).toContain(
+      "서울 상가 평균",
+    );
+
+    // 4) public-data-stories 2026-Q3 기간 추출 & L0-NL-01 공공통계(<=105d) vs 언론(>7d) 분기
+    const fakeRows = [
+      { provider: "reb_rone", series_code: "RONE_OFFICE_VACANCY", region_key: "seoul", period_label: "2026-Q3", value: 5.38, unit: "%" },
+      { provider: "reb_rone", series_code: "RONE_OFFICE_VACANCY", region_key: "ybd", period_label: "2026-Q3", value: 1.19, unit: "%" },
+    ];
+    const mockSupabase = {
+      from: (table: string) => ({
+        select: () => ({
+          in: () => ({
+            order: () => ({
+              limit: async () => ({ data: table === "market_macro_series" ? fakeRows : [], error: null }),
+            }),
+          }),
+          gte: () => ({
+            order: () => ({
+              limit: async () => ({ data: [], error: null }),
+            }),
+          }),
+        }),
+      }),
+    } as unknown as SupabaseClient;
+    const stories = await buildPublicDataCreStories(mockSupabase, {
+      preferredRegions: ["여의도·영등포"],
+      cadence: "daily",
+      includeAllMajorRegions: false,
+    });
+    const ybdOff = stories.find((s) => s.id.startsWith("pub-rone-office-ybd"));
+    expect(ybdOff?.publishedAt).toBe("2026-10-28T00:00:00+09:00");
+
+    const l0Check = lintNewsletterRecordV2({
+      id: "l0-fresh-check",
+      category: "newsletter",
+      title: "test",
+      subtitle: "",
+      auditFocus: "",
+      cadence: "daily",
+      toneStance: "neutral",
+      voicePreset: "calm_advisor",
+      audienceRole: "buyer",
+      defaultFontScale: "normal",
+      issueDate: "2026-12-16",
+      preferredRegions: ["여의도·영등포"],
+      preferredChannels: ["real_estate", "economy_finance", "commercial_trend"],
+      brokerName: "빌딩파트너",
+      brokerOffice: "빌딩파트너중개",
+      brokerPhone: "02-0000-0000",
+      rawCandidateArticles: [
+        {
+          id: "pub-rone-office-ybd-2026-Q3",
+          title: "여의도 오피스 공실 1.19%",
+          summary: "",
+          channel: "real_estate",
+          source: "공공데이터 분석 · 한국부동산원 R-ONE",
+          publishedAt: "2026-10-28T00:00:00+09:00",
+          fetchOrigin: "supabase_db",
+        },
+        {
+          id: "press-stale-1",
+          title: "여의도 사옥 노후 기사",
+          summary: "",
+          channel: "economy_finance",
+          source: "매일경제",
+          publishedAt: "2026-11-20T09:00:00+09:00",
+          fetchOrigin: "supabase_db",
+        },
+      ],
+      monthlyCharts: [],
+      headline: "여의도 오피스 공실 1.19%",
+      briefingBody: "• 여의도 오피스 공실은 1.19%입니다.\n• 기준금리는 연 3.25%입니다.\n• 임대 조건을 비교합니다.",
+      unitIssues: [
+        {
+          id: "pub-rone-office-ybd-2026-Q3",
+          channel: "real_estate",
+          memoTone: "sky",
+          title: "여의도 오피스 공실 1.19%",
+          brief: "한국부동산원 3분기 여의도 오피스 공실률은 1.19%입니다. 임차 현황을 확인해 두셔야 합니다.",
+          sources: ["공공데이터 분석 · 한국부동산원 R-ONE"],
+          publishedAt: "2026-10-28T00:00:00+09:00",
+        },
+        {
+          id: "press-stale-1",
+          channel: "economy_finance",
+          memoTone: "amber",
+          title: "여의도 사옥 노후 기사",
+          brief: "여의도 사옥 자금 조달 여건 변화가 관찰됐습니다. 대출 금리를 미리 비교해 보시길 권합니다.",
+          sources: ["매일경제"],
+          publishedAt: "2026-11-20T09:00:00+09:00",
+        },
+      ],
+      selectedDeals: [],
+      dealComments: {},
+      clusterUsedFallback: false,
+      modelSlug: "test",
+      latencyMs: 100,
+      warnings: [],
+      oracles: [],
+    });
+    const l0FreshViolations = l0Check.filter((v) => v.ruleId === "L0-NL-01" && v.slotId.includes("publishedAt"));
+    expect(l0FreshViolations.some((v) => v.slotId === "issue[0].publishedAt")).toBe(false);
+    expect(l0FreshViolations.some((v) => v.slotId === "issue[1].publishedAt")).toBe(true);
   });
 });

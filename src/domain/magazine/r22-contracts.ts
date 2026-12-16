@@ -283,7 +283,7 @@ export function fitAdviceToRemainingBudget(params: {
   };
 }
 
-function fixInv07AssetTypeInText(
+export function fixInv07AssetTypeInText(
   text: string,
   assetHint?: "오피스" | "중대형 상가" | "상가",
 ): string {
@@ -310,6 +310,11 @@ export function compressHeadlineToBudget(headline: string, maxNfc: number): stri
   let s = String(headline ?? "")
     .normalize("NFC")
     .replace(/^(?:20\d{2}|'\d{2}|\d{2})년\s*[1-4]분기\s*/u, "")
+    .replace(/^(?:한국부동산원|부동산원|한국은행|국회예산정책처|부동산플래닛|CBRE(?:\s*코리아)?)\s*[,:]?\s*/u, "")
+    .replace(/↑/g, " 상승")
+    .replace(/↓/g, " 하락")
+    .replace(/%포인트/g, "%p")
+    .replace(/([가-힣])(\d+(?:\.\d+)?%)/g, "$1 $2")
     .replace(/(%)(?:·)/g, "$1 ")
     .replace(/\s+/g, " ")
     .trim();
@@ -320,17 +325,47 @@ export function compressHeadlineToBudget(headline: string, maxNfc: number): stri
     (t) => t.replace(/중대형\s*상가/g, "상가"),
     (t) => t.replace(/공실률/g, "공실"),
     (t) => t.replace(/신규\s*기업대출금리/g, "기업대출금리").replace(/예금은행\s*/g, ""),
+    (t) => t.replace(/상업용\s*빌딩/g, "빌딩").replace(/오피스빌딩/g, "오피스"),
+    (t) => t.replace(/전년\s*동기\s*대비/g, "전년비").replace(/전월\s*대비/g, "전월비"),
     (t) => t.replace(/통건물\s*실거래\s*/g, "통건물 "),
     (t) => t.replace(/서울\s*(?:오피스|중대형\s*상가|상가)\s*평균/g, "서울 평균"),
+    (t) => t.replace(/기준금리\s*인상/g, "금리 인상").replace(/금리\s*부담\s*확대/g, "금리 부담"),
+    (t) => t.replace(/공실\s*격차\s*확대/g, "공실 격차").replace(/대형\s*거래\s*집중/g, "대형 거래"),
+    (t) => t.replace(/매입·?보유\s*전략/g, "전략").replace(/임대차·?자금\s*전략/g, "전략").replace(/선별\s*접근\s*필요/g, "선별 접근"),
     (t) => t.replace(/,\s*/g, ", ").replace(/\s+대비\s+/g, " vs "),
     (t) => t.replace(/\s*vs\s*절반/g, " 절반").replace(/,\s*서울 평균 절반/g, ", 서울 절반"),
-    (t) => t.replace(/\s*(?:격차|부담|현황|추이|전망)\s*$/u, "").trim(),
+    (t) => {
+      const stripped = t.replace(/\s*(?:격차|부담|현황|추이|전망)\s*$/u, "").trim();
+      return /\d+(?:\.\d+)?\s*(?:%p|%)$/.test(stripped) ? t : stripped;
+    },
   ];
 
   for (const fn of steps) {
     if (countNfcCodepoints(s) <= maxNfc) break;
     const next = fn(s).replace(/\s+/g, " ").trim();
-    if (countNfcCodepoints(next) >= R22_COPY_BUDGET.coverMinNfc) s = next;
+    if (
+      countNfcCodepoints(next) >= R22_COPY_BUDGET.coverMinNfc &&
+      !/\d+(?:\.\d+)?\s*(?:%p|%)$/.test(next)
+    ) {
+      s = next;
+    }
+  }
+
+  if (countNfcCodepoints(s) > maxNfc && s.includes(", ")) {
+    const lastCommaIdx = s.lastIndexOf(", ");
+    if (lastCommaIdx > 0) {
+      const prefix = s.slice(0, lastCommaIdx).trim();
+      const totalPcts = (s.match(/\d+(?:\.\d+)?%/g) ?? []).length;
+      const prefixPcts = (prefix.match(/\d+(?:\.\d+)?%/g) ?? []).length;
+      if (
+        countNfcCodepoints(prefix) >= R22_COPY_BUDGET.coverMinNfc &&
+        countNfcCodepoints(prefix) <= maxNfc &&
+        !/\d+(?:\.\d+)?\s*(?:%p|%)$/.test(prefix) &&
+        (totalPcts === 0 || prefixPcts >= 1)
+      ) {
+        s = prefix;
+      }
+    }
   }
 
   return s;
@@ -348,7 +383,10 @@ export function compressBriefingBulletToBudget(
   let s = String(bullet ?? "")
     .normalize("NFC")
     .replace(/^[•\-\s]+/u, "")
+    .replace(/↑/g, " 상승")
+    .replace(/↓/g, " 하락")
     .replace(/%포인트/g, "%p")
+    .replace(/([가-힣])(\d+(?:\.\d+)?%)/g, "$1 $2")
     .replace(/([가-힣])해보시길/g, "$1해 보시길")
     .replace(/([가-힣])해야/g, "$1해야")
     .replace(/\s+/g, " ")
@@ -369,16 +407,21 @@ export function compressBriefingBulletToBudget(
     (t) => t.replace(/한국은행\s*ECOS(?:에\s*따르면|\s*기준|\s*공식\s*통계)?(?:에서)?\s*/g, ""),
     (t) => t.replace(/국토교통부\s*실거래가\s*공개시스템\s*(?:기준\s*)?/g, "국토부 "),
     (t) => t.replace(/국회예산정책처(?:에\s*따르면|\s*는)?\s*/g, "예정처 "),
+    (t) => t.replace(/(?:발표에\s*따르면|조사\s*결과|집계\s*결과|공식\s*통계\s*기준)\s*/g, ""),
+    (t) => t.replace(/서울특별시\s*/g, "서울 "),
     (t) =>
       t
         .replace(/2026년\s*([1-4]분기)/g, "$1")
         .replace(/2026년\s*((?:1[0-2]|[1-9])월)/g, "$1"),
     (t) => t.replace(/의\s+([1-4]분기)\s+/g, " $1 "),
     (t) => t.replace(/예금은행\s+신규\s+/g, "신규 ").replace(/조사를\s+기준으로\s*/g, ""),
+    (t) => t.replace(/상업용\s*빌딩\s*/g, "빌딩 ").replace(/전년\s*동기\s*대비/g, "전년비").replace(/전월\s*대비/g, "전월비").replace(/전분기\s*대비/g, "전분기비"),
     (t) => t.replace(/중대형\s+상가의\s+/g, "상가 ").replace(/중대형\s+상가는\s+/g, "상가는 ").replace(/중대형\s+상가/g, "상가"),
     (t) => t.replace(/\(신고기한 내 변동 가능\)/g, "").replace(/공실률은\s+/g, "공실은 "),
-    (t) => t.replace(/\s*(?:를|을)\s*기록했습니다\.?$/u, "입니다."),
-    (t) => t.replace(/\s*(?:로|으로)\s*(?:집계|나타났)습니다\.?$/u, "입니다."),
+    (t) => t.replace(/\s*(?:를|을)\s*(?:기록했습니다|보였습니다)\.?$/u, "입니다."),
+    (t) => t.replace(/\s*(?:로|으로)\s*(?:집계|나타났|확인됐)습니다\.?$/u, "입니다."),
+    (t) => t.replace(/수준을\s*유지했습니다\.?$/u, "수준입니다."),
+    (t) => t.replace(/대비해\s+/g, "대비 ").replace(/기준으로\s+/g, "기준 "),
     (t) => t.replace(/보도에는\s+(.+)$/u, "보도에서 $1"),
   ];
 
@@ -406,18 +449,18 @@ export function applyKoreanOrphanNbspGuard(text: string): string {
 
 const SHORT_ADVICE_POOL: Readonly<Record<"buyer" | "owner", readonly string[]>> = {
   buyer: [
-    "임차 현황과 대출 한도를 먼저 따져 보시길 권합니다.",
-    "실거래 사례와 운영비를 미리 비교해 두셔야 합니다.",
-    "이자 비용과 공실 기간을 보수적으로 살피실 때입니다.",
-    "임대 조건 승계와 실사 자료를 확인하는 편이 안전합니다.",
-    "세후 현금흐름 기준을 먼저 정해 보시면 좋겠습니다.",
+    "임차 현황과 대출 금리를 먼저 확인해 두셔야 합니다.",
+    "공실 기간과 인수 금리를 먼저 따져 보실 때입니다.",
+    "임차 조건과 운영비를 먼저 비교해 보시길 권합니다.",
+    "실사 자료와 대출 조건을 확인하는 편이 안전합니다.",
+    "세후 현금흐름 기준을 먼저 세워 보시면 좋겠습니다.",
   ],
   owner: [
-    "만기 임차인의 재계약 조건을 미리 살펴보실 때입니다.",
+    "만기 임차인의 재계약 조건을 미리 살피실 때입니다.",
     "기존 대출 대환 금리와 고정 비중을 확인해 두셔야 합니다.",
     "유지비와 공실 손익을 함께 따져 보시길 권합니다.",
-    "보유 자산 세 부담과 매각 시점을 비교하는 편이 안전합니다.",
-    "인근 임대료 수준과 갱신 일정을 점검하시면 좋겠습니다.",
+    "보유 세 부담과 매각 시점을 비교하는 편이 안전합니다.",
+    "인근 임대료와 갱신 일정을 확인해 보시면 좋겠습니다.",
   ],
 };
 

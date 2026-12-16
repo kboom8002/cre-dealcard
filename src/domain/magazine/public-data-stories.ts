@@ -68,8 +68,11 @@ function parseQuarterIndex(periodLabel: string): number | null {
   return year * 4 + q;
 }
 
-function deriveOfficialPeriodPublishedIso(periodLabel: string): string {
-  const qMatch = String(periodLabel ?? "").match(/^(\d{4})[-Q]?([1-4])$/);
+function deriveOfficialPeriodPublishedIso(
+  periodLabel: string,
+  releaseMode: "month_end" | "next_month_28" = "next_month_28",
+): string {
+  const qMatch = String(periodLabel ?? "").match(/^(\d{4})(?:-?Q|-)([1-4])$/);
   if (qMatch) {
     const y = Number(qMatch[1]);
     const q = Number(qMatch[2]);
@@ -81,6 +84,9 @@ function deriveOfficialPeriodPublishedIso(periodLabel: string): string {
   if (mMatch.length === 6) {
     const y = Number(mMatch.slice(0, 4));
     const m = Number(mMatch.slice(4, 6));
+    if (releaseMode === "month_end") {
+      return `${y}-${String(m).padStart(2, "0")}-28T18:00:00+09:00`;
+    }
     const nextM = m === 12 ? 1 : m + 1;
     const nextY = m === 12 ? y + 1 : y;
     return `${nextY}-${String(nextM).padStart(2, "0")}-28T00:00:00+09:00`;
@@ -159,6 +165,7 @@ export async function buildPublicDataCreStories(
     const pushStory = (s: {
       id: string;
       observedPeriod?: string;
+      releaseMode?: "month_end" | "next_month_28";
       title: string;
       summary: string;
       source: string;
@@ -168,8 +175,14 @@ export async function buildPublicDataCreStories(
       sentiment?: "bullish" | "bearish" | "neutral";
       regions?: string[];
     }) => {
-      const periodFromId = s.observedPeriod || s.id.split("-").slice(-1)[0] || "";
-      const officialPubIso = deriveOfficialPeriodPublishedIso(periodFromId);
+      const periodFromId =
+        s.observedPeriod ||
+        s.id.match(/(20\d{2}(?:-?Q[1-4]|-[1-4]|-\d{2}|\d{2}))$/)?.[1] ||
+        "";
+      const officialPubIso = deriveOfficialPeriodPublishedIso(
+        periodFromId,
+        s.releaseMode ?? "next_month_28",
+      );
       const pubMs = Date.parse(officialPubIso);
       if (Number.isFinite(asOfMs) && Number.isFinite(pubMs) && pubMs > asOfMs) {
         return; // 미래 발표 제외
@@ -603,6 +616,8 @@ export async function buildPublicDataCreStories(
       const bondSentiment = ktb3Diff !== null && ktb3Diff < 0 ? "bullish" : "bearish";
       pushStory({
         id: `pub-bok-bond-spread-${ktb3Cur.period_label}`,
+        observedPeriod: ktb3Cur.period_label,
+        releaseMode: "month_end",
         title: `국고채 3년 연 ${ktb3Cur.value.toFixed(2)}%·회사채 연 ${aa3Latest.value.toFixed(2)}%, ${bondHeadlineTail}`,
         summary: `한국은행 ECOS 공식 시장금리 기준 ${ymKo} 국고채 3년물은 연 ${ktb3Cur.value.toFixed(2)}%(${ktb3DiffTxt})${ktb10Latest ? `, 국고채 10년물은 연 ${ktb10Latest.value.toFixed(2)}%` : ""}, 회사채(AA- 3년)는 연 ${aa3Latest.value.toFixed(2)}%${aa3DiffTxt}${cd91Latest ? `, CD(91일)는 연 ${cd91Latest.value.toFixed(2)}%` : ""}로 집계됐습니다. 채권금리 변동 폭과 절대 금리 수준이 상업용 빌딩 고정·혼합형 담보대출 가산금리에 반영됩니다.`,
         source: "공공데이터 분석 · 한국은행 ECOS",
@@ -617,6 +632,8 @@ export async function buildPublicDataCreStories(
       const ymKo = formatYmKo(ktb5Latest.period_label);
       pushStory({
         id: `pub-bok-owner-longcurve-${ktb5Latest.period_label}`,
+        observedPeriod: ktb5Latest.period_label,
+        releaseMode: "month_end",
         title: `장기 국고채 5년 ${ktb5Latest.value.toFixed(2)}% · 10년 ${ktb10Latest.value.toFixed(2)}%, 차환 금리 기준선`,
         summary: `한국은행 ECOS 공식 통계 기준 ${ymKo} 국고채 5년물은 연 ${ktb5Latest.value.toFixed(2)}%, 10년물은 연 ${ktb10Latest.value.toFixed(2)}%, 단기 CD(91일)는 연 ${cd91Latest.value.toFixed(2)}%${baseLatest ? `, 기준금리는 연 ${baseLatest.value.toFixed(2)}%` : ""}로 집계됐습니다. 장기 채권금리와 단기 조달금리 격차는 빌딩 담보대출 만기 연장 시 고정·변동금리 선택의 핵심 기준입니다.`,
         source: "공공데이터 분석 · 한국은행 ECOS",
@@ -695,9 +712,9 @@ export async function buildRecentRegionalTxEventStories(
     if (matched.length === 0) continue;
     const latestDate = String(matched[0].transaction_date ?? "").slice(0, 10);
     const ymLabel = latestDate ? `${Number(latestDate.slice(5, 7))}월` : "최근";
-    const pubIso = latestDate ? `${latestDate}T09:00:00+09:00` : new Date(asOfMs).toISOString();
+    const pubIso = new Date(asOfMs).toISOString();
     const title = `${bucket.label} 통건물 실거래, 최근 ${matched.length}건 잠정 신고`;
-    const summary = `국토교통부 실거래가 공개시스템 기준 최근 45일간 ${bucket.label} 일반 통건물 실거래가 ${matched.length}건(잠정·신고기한 내 변동 가능) 신고됐습니다.${matched.length < 3 ? " 표본 3건 미만이라 대표 시세로 단정할 수 없습니다." : ` 최근 ${ymLabel} 신고 사례 중심으로 입지·규모 편차를 살필 때입니다.`}`;
+    const summary = `국토교통부 실거래가 공개시스템 기준 최근 45일간(최근 계약일 ${latestDate || ymLabel}) ${bucket.label} 일반 통건물 실거래가 ${matched.length}건(잠정·신고기한 내 변동 가능) 신고됐습니다.${matched.length < 3 ? " 표본 3건 미만이라 대표 시세로 단정할 수 없습니다." : ` 최근 ${ymLabel} 신고 사례 중심으로 입지·규모 편차를 살필 때입니다.`}`;
     const factAtoms = extractStructuredFactAtoms({
       title,
       summary,
